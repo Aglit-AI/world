@@ -348,6 +348,7 @@ function begin(M, name, tgt, told) {
 function strike(M) {
   const m = M.k.moves[M.move], e = M.e, yaw = M.yaw, cb = G.sys.combat, big = M.k.big;
   if (!cb) return;
+  if (M.rig.bells) G.sys.audio?.play?.('clock:slam', { x: M.x, z: M.z });
   const o = { dmg: m.dmg, element: 'none', knock: big ? 7 : 4, heavy: big, kind: m.kind };
   const y = e.y;
   if (m.shape === 'arc') cb.enemyAttack(e, { type: 'arc', x: M.x, z: M.z, yaw, range: m.range, arc: 1.6 }, o);
@@ -536,7 +537,7 @@ function pose(M, dt, pd) {
     const beat = Math.min(2, Math.floor(w * 3));
     if (M.phase === 'windup' && M.chime !== beat) {
       M.chime = beat;
-      G.sys.audio?.play?.('chime', { x: M.x, z: M.z, pitch: 0.35 + beat * 0.09, vol: 0.7 });
+      G.sys.audio?.play?.('clock:tap', { x: M.x, z: M.z, pitch: 0.9 + beat * 0.12, vol: 0.7 });
     }
     for (let i = 0; i < 3; i++) {
       const u = Math.min(1, Math.max(0, w * 3 - i));
@@ -544,6 +545,16 @@ function pose(M, dt, pd) {
     }
     rig.hands.rotation.z = w ? (M.move === 'tick' ? 1 : M.move === 'alarm' ? -1 : 0) : -M.breath * 0.4;
     rig.arm.rotation.z = w ? 0 : 1.8;
+    // Three increasingly high lifts, then a firm downbeat and a springy rebound.
+    const striking = M.phase === 'active' && m;
+    const rebound = striking ? Math.min(1, M.t / m.active) : 0;
+    const lift = Math.sin((w * 3 - beat) * Math.PI);
+    const idle = 1.17 + 0.08 * Math.sin(M.breath);
+    rig.mallet.rotation.z = M.phase === 'windup' ? -(0.34 * (1 - w) + (0.73 + beat * 0.36) * lift)
+      : striking ? -idle * Math.sin(rebound * Math.PI / 2) : -idle;
+    const thump = striking ? Math.sin(rebound * Math.PI * 3) * (1 - rebound) : 0;
+    rig.drum.scale.y = 1 - 0.14 * thump;
+    rig.grin.scale.set(1 - 0.25 * w, 1 + 0.65 * lift + (striking ? 0.85 * (1 - rebound) : 0), 1);
     rig.weak.rotation.z = M.breath * 0.23;
   }
   // soft all over: it breathes, gathers itself before a blow, stretches into it and gives way when it is hit

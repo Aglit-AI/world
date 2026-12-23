@@ -44,7 +44,7 @@ function enemy(id, def) {
 }
 const oddity = limbed(() => import('./oddities.js'));
 export const KINDS = [
-  monster('dondolo', 'Don Din Dondolo', 'Bell tower boss · West of Dwampville',
+  monster('dondolo', 'Don Din Dondolo', 'Clocktower drummer · West of Dwampville',
     { boss: true, meme: true, scale: 0.29, tall: 1.8, r: 0.54, cam: 0.65, gait: 'heavy', accent: '#ffb339' },
     ['butt', 'spin', 'kick', 'stamp'], 'spin', 'charge', 'honk', 0.7),
   ...[

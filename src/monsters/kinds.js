@@ -22,7 +22,7 @@ export const MONSTERS = {
   // ---------------------------------------------------------------- Sunmeadow Vale -----------------------------------------
   dondolo: {
     id: 'dondolo', name: 'Don Din Dondolo', title: 'The Thirteenth Hour', boss: true, region: 'meadow', big: true, danger: 18, count: 1, night: false, rival: null,
-    look: 'A walking bell tower west of Dwampville. Its three bells argue over the time. On the fourth beat it strikes.',
+    look: 'A clocktower drummer west of Dwampville. Three taps settle the argument between its bells. Dodge on the fourth beat.',
     stats: { hp: 3100, atk: 104, def: 60, poise: 330, radius: 2, height: 6.2, speed: 4 },
     home: { x: -135, z: 300, r: 26 },
     habits: { day: 'marches in time', dusk: 'rings for supper', night: 'dreams of being a kitchen timer' },

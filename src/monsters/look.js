@@ -63,12 +63,44 @@ const BUILD = {
     }
     for (const [r,mat,z] of [[1.07,brass,1],[0.93,cream,1.09]])
       add(C(r,r,0.16,24), mat, 0,0,z,head).rotation.x = Math.PI / 2;
-    eyes(add, head, 0.38,-0.17,1.2,0.115);
+    // A clock with buck teeth. Keep the hands behind his eyes and grin.
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6;
+      box(head, jade, 0.052, i % 3 ? 0.094 : 0.16, 0.04, Math.sin(a)*0.82, Math.cos(a)*0.82, 1.18).rotation.z = -a;
+    }
+    eyes(add, head, 0.39,-0.12,1.33,0.145);
+    const grin = group(head, 0,-0.51,1.25);
+    add(S(0.31), INK, 0,0,0,grin).scale.set(1,0.53,0.33);
+    add(S(0.13), ROSE, 0,-0.076,0.08,grin).scale.set(1.3,0.53,0.35);
+    for (const s of [-1,1]) box(grin, cream, 0.107,0.122,0.058, s*0.061,0.088,0.106);
     const hands = group(head, 0,0,1.25);
     box(hands, INK, 0.09,0.78,0.09, 0,0.39,0);
     add(S(0.14), red, 0,0,1.32,head);
     const arm = group(hands, 0,0,0);
     box(arm, red, 0.12,0.55,0.08, 0,0.275,0.04);
+    // A tilted parade drum, laced around its belly. The sticks and drum are
+    // separate pivots so the padded head can land on the skin on beat four.
+    const drum = group(body, 0,-1.04,1.58), wood = toonMat('#873647');
+    drum.rotation.x = 0.43;
+    for (const s of [-1,1]) {
+      add(C(s > 0 ? 0.81 : 0.93, s > 0 ? 0.93 : 0.81, 0.53, 20), wood, 0,s*0.265,0,drum);
+      add(C(0.88,0.88,0.13,20), red, 0,s*0.49,0,drum);
+      add(C(0.89,0.89,0.058,20), brass, 0,s*0.43,0,drum);
+    }
+    add(C(0.8,0.8,0.07,20), cream, 0,0.535,0,drum);
+    add(C(0.32,0.32,0.02,16), red, 0,0.571,0,drum);
+    for (let i = 0; i < 16; i++) {
+      const a = i * Math.PI / 8;
+      const lace = box(drum, brass, 0.05,0.94,0.055, 0.934*Math.sin(a),0,0.934*Math.cos(a));
+      lace.rotation.set(0,a,i % 2 ? 0.39 : -0.39,'YXZ');
+    }
+    box(body, jade, 0.36,0.38,1.92, 1.36,-0.17,0.79);
+    const mallet = group(body, 1.52,-0.17,1.82);
+    mallet.rotation.z = -1.17;
+    add(S(0.29), brass, 0,0,0,mallet);
+    add(C(0.076,0.09,1.72,10), wood, -0.55,0,0,mallet).rotation.z = Math.PI / 2;
+    add(S(0.35), cream, -1.3,0,0,mallet);
+    add(C(0.36,0.36,0.14,16), red, -1.3,0,0,mallet).rotation.z = Math.PI / 2;
     const weak = group(body, 0,0,-1.38);
     box(weak, brass, 0.2,0.2,1.1, 0,0,0);
     for (const s of [-1,1]) add(new THREE.TorusGeometry(0.39,0.11,7,16), brass, s*0.42,0,-0.52,weak);
@@ -84,7 +116,7 @@ const BUILD = {
       add(S(0.15), INK, 0,-0.94,0,bell);
       bells.push(bell);
     }
-    return { body, head, legs, weak, tell, tellMat, bells, hands, arm };
+    return { body, head, legs, weak, tell, tellMat, bells, hands, arm, grin, drum, mallet };
   },
 
   thistlehop(root) {
