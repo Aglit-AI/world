@@ -14,6 +14,7 @@ import { OWN } from './plot.js';
 import { KitSet, kitHas, lane, onLane } from './kitset.js';
 import { build, figure, join, veil, shine, tintOf, GROWS, paintMat, paintIn } from './pieces.js';
 import * as tend from './tend.js';
+import { warmIn } from './warmth.js';
 import { h as el, btn, row, side, padPanel, dropSide } from './panel.js';
 
 const TURN = Math.PI / 8, HALF_PI = Math.PI / 2, UP = new THREE.Vector3(0, 1, 0);
@@ -47,7 +48,7 @@ function draw() {
     if (e.light) { const f = e.id === 'post_lamp' ? 0.5 : e.id === 'window_lamp' ? 0.24 : 0; lamps.push({ x: x + Math.sin(a) * f * k, y: y + e.light[0] * k, z: z + Math.cos(a) * f * k, glow: e.glow || tintOf(e, q[4]), s: 0.4 + e.light[1] * 0.28 * k }); if (inside) houseLights[inside.i] = (houseLights[inside.i] || 0) + 1; else cs.glows.push({ by: 'decor', x: x + Math.sin(a) * f, z: z + Math.cos(a) * f, r: e.light[1] * k, s: 0.7 }); }
     if (e.seat || e.bed) seats.push({ n, e, x, y, z, a, k, inside: !!inside });
   });
-  for (const [id, l] of lists) { const key = l.map((q) => [q.e.type, q.tint, q.x, q.y, q.z, q.a, q.k].map((v) => Math.round(v * 100)).join()).join(';'); let c = chunks.get(id); if (c && c.key === key) continue; if (c) wipe(c); c = { key, group: new THREE.Group(), id }; c.group.name = 'things ' + id; for (const m of join(l.map((q) => ({ group: build(q.e, q.tint), m: new THREE.Matrix4().compose(_p.set(q.x, q.y, q.z), _q.setFromAxisAngle(UP, q.a), _s.setScalar(q.k)) })))) { if (id[0] !== 'g' && m.material === paintMat()) m.material = paintIn(Number(id[1])); c.group.add(m); } root.add(c.group); c.l = l; c.off = new Set(); chunks.set(id, c); }
+  for (const [id, l] of lists) { const key = l.map((q) => [q.e.type, q.tint, q.x, q.y, q.z, q.a, q.k].map((v) => Math.round(v * 100)).join()).join(';'); let c = chunks.get(id); if (c && c.key === key) continue; if (c) wipe(c); c = { key, group: new THREE.Group(), id }; c.group.name = 'things ' + id; for (const m of join(l.map((q) => ({ group: build(q.e, q.tint), m: new THREE.Matrix4().compose(_p.set(q.x, q.y, q.z), _q.setFromAxisAngle(UP, q.a), _s.setScalar(q.k)) })))) { if (id[0] !== 'g' && m.material === paintMat()) m.material = paintIn(Number(id[1])); else if (id[0] === 'h' && !m.userData.isOutline) m.material = warmIn(Number(id.slice(1)), m.material); c.group.add(m); } root.add(c.group); c.l = l; c.off = new Set(); chunks.set(id, c); }
   for (const [id, c] of chunks) if (!lists.has(id)) { wipe(c); chunks.delete(id); }
   for (const [key, g] of grow) { let s = wild.get(key); if (s && s.cap < g.l.length) { drop(s); s = null; } if (!s) { const cap = Math.max(16, g.l.length * 2); s = { cap, set: new KitSet(root, g.w[0], { ...g.w[2], cap, accent: g.acc, ground: home.land.ground, ink: false }) }; wild.set(key, s); } s.set.set(g.l); s.set.dirty = true; } for (const [key, s] of wild) if (!grow.has(key)) { drop(s); wild.delete(key); }
   halos(lamps); show(); home.land.repaint(); moved = 9;

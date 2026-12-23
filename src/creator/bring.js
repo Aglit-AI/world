@@ -47,7 +47,7 @@ function sky() {
 // ---------- the thing in the hand ----------
 export function hold(e, opts = {}) {
   if (e.kind === 'item') { const d = home.part('decor'); if (d && d.choose) { letGo(); close(); d.choose(e.type, opts); tend.hush(); return; } }      // colours, walls and tables: the Furnish tool knows them
-  letGo(); held = e; tend.use('bring'); tend.hush(); again = opts.done || null; turn = opts.rot ?? 0; ghost = photo.figure(e); if (ghost) { ghost.obj.visible = false; scene.add(ghost.obj); } const k = e.kind === 'creature' ? kindOf(e.ref) : null; tool.options = k && k.spar ? [{ label: 'Calm', swatch: '#8fd08a' }, { label: 'Spar', swatch: '#e8432e' }] : null; tool.sizes = e.kind === 'scene' || e.kind === 'home' ? null : k ? (k.solo ? null : SIZES.slice(1, 5)) : fixed(e) ? null : SIZES;
+  letGo(); held = e; tend.use('bring'); tend.hush(); again = opts.done || null; turn = opts.rot ?? 0; spun = opts.rot !== undefined; ghost = photo.figure(e); if (ghost) { ghost.obj.visible = false; scene.add(ghost.obj); } const k = e.kind === 'creature' ? kindOf(e.ref) : null; tool.options = k && k.spar ? [{ label: 'Calm', swatch: '#8fd08a' }, { label: 'Spar', swatch: '#e8432e' }] : null; tool.sizes = e.kind === 'scene' || e.kind === 'home' ? null : k ? (k.solo ? null : SIZES.slice(1, 5)) : fixed(e) ? null : SIZES;
   if (tool.sizes) tend.setSize(tool.sizes.includes(opts.size) ? opts.size : 1); tool.hint = G.intent.device === 'touch' ? 'Tap where it should stand.' : G.intent.device === 'gamepad' ? 'A puts it down, Y turns it, B puts it away.' : 'Click to put it down. R turns it, [ and ] size it, Esc puts it away.'; for (const c of sheet.querySelectorAll('.card')) c.setAttribute('aria-pressed', String(c.dataset.entry === e.id)); if (!wide()) close(); else if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); tend.refresh(); tend.say(tool.hint, false);
 }
 const fixed = (e) => { const q = e.type === undefined ? null : own.itemOf(e.type); return !!(q && q.fixed); };
@@ -59,10 +59,10 @@ function why(e) {
 }
 const tool = {
   id: 'bring', group: 'things', key: 'Slash', label: 'Bring', icon: '<path d="M4 13v7h16v-7" fill="#ffc83a"/><path d="M4 13l3-4h10l3 4M12 2v9M8.5 7.5 12 11l3.500-3.500"/>', hint: 'Choose something from the list.', own: true, sizes: null, size: 1, options: null, ring: true,
-  sizeLabel: (s) => (s === 1 ? 'Normal size' : Math.round(s * 100) + ' %'), radius: (e) => (held ? reach(e) : 0.4), bad: (e) => why(e), enter() { if (!held && !isOpen) open(); }, leave() { letGo(); close(); }, turn(d) { turn = (turn + d * (held && held.kind === 'home' ? 4 : 1) + 16) % 16; },
-  preview: (e) => (held && held.kind === 'home' ? own.opsFor(held, x4(e), z4(e), { rot: turn })[0] : null),
+  sizeLabel: (s) => (s === 1 ? 'Normal size' : Math.round(s * 100) + ' %'), radius: (e) => (held ? reach(e) : 0.4), bad: (e) => why(e), enter() { if (!held && !isOpen) open(); }, leave() { letGo(); close(); }, turn(d) { spun = true; turn = (turn + d * (held && held.kind === 'home' ? 4 : 1) + 16) % 16; },
+  preview: (e) => (held && held.kind === 'home' ? own.opsFor(held, x4(e), z4(e), { rot: face(e) })[0] : null),
   down() {}, cancel() {}, up(e) {
-    if (!held) { if (!isOpen) open(); return; } if (!e.hit) return; const w = why(e); if (w) { tend.say(w, true); return; } const h = held, s = Math.round(size(e) * 4), r = own.run({ label: h.name, by: 'hand', ops: own.opsFor(h, x4(e), z4(e), { rot: turn, size4: s, manner: tool.options && e.opt === 1 ? 1 : 0 }) }); if (!r.ok) { tend.say(r.reason || WHY.unknown, true); return; } pop = 0.18; count(); if (again) { const f = again; letGo(); f(); } else if (h.kind === 'home' || h.ref === 'veyrhowl') { letGo(); tend.refresh(); tend.say(h.name + ' is here. Z takes it back.', false); }
+    if (!held) { if (!isOpen) open(); return; } if (!e.hit) return; const w = why(e); if (w) { tend.say(w, true); return; } const h = held, s = Math.round(size(e) * 4), r = own.run({ label: h.name, by: 'hand', ops: own.opsFor(h, x4(e), z4(e), { rot: face(e), size4: s, manner: tool.options && e.opt === 1 ? 1 : 0 }) }); if (!r.ok) { tend.say(r.reason || WHY.unknown, true); return; } pop = 0.18; count(); if (again) { const f = again; letGo(); f(); } else if (h.kind === 'home' || h.ref === 'veyrhowl') { letGo(); tend.refresh(); tend.say(h.name + ' is here. Z takes it back.', false); }
   },
   back() { if (held) { const f = again; letGo(); if (f) f(); else if (!isOpen && !wide()) open(); tend.refresh(); return true; } if (isOpen) { close(); return true; } return false; },
   take(ev) { if ((ev.code === 'Slash' || ev.key === '/') && ev.target !== find) { ev.preventDefault(); if (isOpen) find.focus(); else open(); return true; } if (!sheet.contains(ev.target)) return false; if (/^Arrow/.test(ev.code) && ev.target.type !== 'range') { if (ev.target === find && ev.code !== 'ArrowDown') return true; ev.preventDefault(); go(ev.code.slice(5).toLowerCase()); return true; } if (ev.code === 'Enter' && ev.target === find) { ev.preventDefault(); const b = body.querySelector('.card'); if (b) b.click(); return true; } return ev.target.tagName === 'INPUT'; },
@@ -72,7 +72,9 @@ const tool = {
     photo.work(); if (!ghost) return; const o = ghost.obj; o.visible = e.hit; if (!e.hit) return; pop = Math.max(0, pop - dt); bobT += dt; const s = size(e) * (1 - pop * 1.2); o.position.set(x4(e) / 4 + home.X0, heightAt(x4(e) / 4 + home.X0, z4(e) / 4 + home.Z0) + 0.12 + Math.sin(bobT * 4) * 0.04 + (held.kind === 'creature' ? kindOf(held.ref).hover : 0), z4(e) / 4 + home.Z0); o.rotation.y = turn * Math.PI / 8; o.scale.setScalar(s * (held.ref === 'slime' ? 1.25 : 1));
   },
 };
-let pop = 0, bobT = 0;
+let pop = 0, bobT = 0, spun = false;                                          // spun: the player turned what is in hand
+/** A house in hand turns its front door to the camera until the player turns it; everything else keeps its turn. */
+function face(e) { if (!held || held.kind !== 'home' || spun) return turn; const c = G.three.camera.position; return (turn = ((Math.round(Math.atan2(c.x - home.X0 - x4(e) / 4, c.z - home.Z0 - z4(e) / 4) / (Math.PI / 2)) % 4 + 4) % 4) * 4); }
 function stepTab(d) { const l = TABS.filter((t) => t[0] !== 'homes' || home.part('house')), i = l.findIndex((t) => t[0] === tab); tab = l[(i + d + l.length) % l.length][0]; text = find.value = ''; paint(); const b = body.querySelector('button'); if (b) b.focus({ preventScroll: true }); }
 /** Move the focus to the nearest button in a direction. */
 function go(dir) {

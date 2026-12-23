@@ -13,6 +13,7 @@ import { HOUSE, HOUSE_WORDS, EXTRAS, HOMES } from './catalog.js';
 import { WALL_IN, WALL_OUT, eachBay, bayAt, sideLen, isDoor, mainDoor, houseIn, houseOut, resizeBays } from './rules.js';
 import { kitHas } from './kitset.js';
 import { join, veil, paintIn } from './pieces.js';
+import { warmHouse } from './warmth.js';
 import * as tend from './tend.js';
 import { h as el, btn, row, side, padPanel, dropSide } from './panel.js';
 
@@ -173,7 +174,7 @@ export function update(dt) {
   for (const v of views.values()) for (const l of v.closed.leaves) { if (v.d > 60) continue; const u = l.userData, h = v.h, [x, z] = houseOut(h, u.x, u.z), d = Math.hypot(home.X0 + x - p.x, home.Z0 + z - p.z), want = d < 3 || active === h.i ? -1.75 : -0.35; u.a ??= want; if (Math.abs(want - u.a) > 0.003) { u.a += (want - u.a) * (1 - Math.exp(-7 * dt)); l.rotation.y = u.ry + u.a * -1; l.updateMatrixWorld(true); } else if (!u.set) { u.set = true; l.rotation.y = u.ry - u.a; l.updateMatrixWorld(true); } }
   // lamps and rooms follow the clock
   if (lampMat) { const u = lampMat.userData.look.u.uEmis.value, l = lin(lampPair[0]); u.set(l[0], l[1], l[2]).multiplyScalar(0.12 + 1.35 * w); }
-  const d = home.part('decor'); for (const v of views.values()) { const m = rooms[v.h.i - 1]; if (!m) continue; const k = w * (0.055 + 0.15 * Math.min(1, (d && d.lampsIn ? d.lampsIn(v.h.i) : 0) * 0.6)); m.userData.look.u.uEmis.value.set(warm[0] * k, warm[1] * k, warm[2] * k); paintIn(v.h.i).userData.look.u.uEmis.value.set(warm[0] * k * 0.6, warm[1] * k * 0.6, warm[2] * k * 0.6); }
+  const d = home.part('decor'); for (const v of views.values()) { const m = rooms[v.h.i - 1]; if (!m) continue; const k = w * (0.055 + 0.15 * Math.min(1, (d && d.lampsIn ? d.lampsIn(v.h.i) : 0) * 0.6)); m.userData.look.u.uEmis.value.set(warm[0] * k, warm[1] * k, warm[2] * k); paintIn(v.h.i).userData.look.u.uEmis.value.set(warm[0] * k * 0.6, warm[1] * k * 0.6, warm[2] * k * 0.6); warmHouse(v.h.i, warm, k * 0.9); }
   if (smoke) { smoke.visible = smokeN > 0; smoke.material.uniforms.uT.value = time; smoke.material.uniforms.uPx.value = look.stats && look.stats.pixels ? Math.sqrt(look.stats.pixels / Math.max(0.2, G.three.camera.aspect)) : 900; }
 }
 /** Light on the ground by the door lamps and through windows. */
@@ -215,16 +216,18 @@ function showSpare(v, x, z, q, bad) {
 const hideSpare = () => { if (spare) spare.group.visible = false; };
 const set = (v, quiet) => { const h = byId(sel); if (!h) return null; const r = home.apply({ t: 'house', a: 'set', i: sel, v }); if (!r.ok && r.reason && !r.same) tend.say(r.reason, true); else if (r.ok && !quiet) tend.say(tool2Hint(), false); if (r.ok) snd('ui_click'); tend.refresh(); return r; };
 const snd = (n) => { const a = G.sys.audio; if (a && a.play) a.play(n); }, tool2Hint = () => 'Changed. Z takes it back.';
-let rot = 0, raised = false, held = null;                                     // held: the house being moved
+let rot = 0, raised = false, held = null, turned = false;                     // held: the house being moved; turned: R was pressed
+/** Quarter turn that sets the front door of a house at lot (x, z) looking at the camera, unless the player turned it with R. */
+const facing = (x, z) => { if (turned) return rot; const c = G.three.camera.position; return (rot = ((Math.round(Math.atan2(c.x - home.X0 - x, c.z - home.Z0 - z) / HALF_PI) % 4) + 4) % 4); };
 function makeMark() { mark = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 0.5), new THREE.MeshBasicMaterial({ color: 0xffd76a, transparent: true, opacity: 0.35, depthTest: false, depthWrite: false })); mark.renderOrder = 19; mark.visible = false; mark.userData.noOutline = true; mark.raycast = () => {}; root.add(mark); }
 function showMark(b, h, whole) { if (!mark) makeMark(); if (!h) { mark.visible = false; return; } const [x, z] = whole ? [h.x, h.z] : houseOut(h, b.x - b.nx * 0.1, b.z - b.nz * 0.1); mark.visible = true; mark.position.set(home.X0 + x, h.y + (whole ? h.s * SH / 2 : SH / 2), home.Z0 + z); mark.rotation.y = (h.q + (whole ? 0 : b.s)) * HALF_PI; mark.scale.set(whole ? h.w + 0.3 : 1, whole ? h.s * SH + 0.2 : SH, whole ? (h.d * 2 + 0.6) * 2 : 1); }
 
 function tools() {
-  const spin = (d) => { rot = (rot + (d > 0 ? 1 : 3)) % 4; }, leave = () => { hideSpare(); showMark(null, null); lookInside(0); dropSide(); }, near = (e) => [Math.round(e.x), Math.round(e.z)];
+  const spin = (d) => { rot = (rot + (d > 0 ? 1 : 3)) % 4; turned = true; }, leave = () => { hideSpare(); showMark(null, null); lookInside(0); dropSide(); }, near = (e) => [Math.round(e.x), Math.round(e.z)];
   const reasonAt = (op) => { const v = home.plot.preview(op); return v.ok ? null : v.reason; };
-  tend.registerTool({ id: 'raise', group: 'house', key: 'Digit1', label: 'Raise', icon: '<path d="M3 12 12 4l9 8" /><path d="M5 11v9h14v-9L12 5z" fill="#e6b95a"/><path d="M10 20v-6h4v6" fill="#8a5a48"/>', hint: 'Pick a house, then press where it should stand. R turns it.', options: HOMES.map((q) => ({ label: q.name, swatch: HOUSE_WORDS.roofs[q.v.roof][1] })), enter() { raised = false; const c = G.three.camera.position; rot = ((Math.round(Math.atan2(c.x - home.focus.x, c.z - home.focus.z) / HALF_PI) % 4) + 4) % 4; }, leave,       // the door looks at the player
-    preview(e) { const v = HOMES[e.opt].v, [x, z] = near(e); return showSpare(v, x, z, rot); }, turn: spin, update(e) { if (!e.hit) hideSpare(); },
-    down(e) { const v = HOMES[e.opt].v, [x, z] = near(e), r = home.apply({ t: 'house', a: 'put', v: { ...v, x, z, q: rot } }); if (!r.ok) { tend.say(r.reason, true); snd('ui_error'); return; } snd('chest_open'); sel = Math.max(...home.plot.houses.map((h) => h.i)); const last = home.plot.houses.find((h) => h.x === x && h.z === z); if (last) sel = last.i; hideSpare(); raised = true; },
+  tend.registerTool({ id: 'raise', group: 'house', key: 'Digit1', label: 'Raise', icon: '<path d="M3 12 12 4l9 8" /><path d="M5 11v9h14v-9L12 5z" fill="#e6b95a"/><path d="M10 20v-6h4v6" fill="#8a5a48"/>', hint: 'Pick a house, then press where it should stand. R turns it.', options: HOMES.map((q) => ({ label: q.name, swatch: HOUSE_WORDS.roofs[q.v.roof][1] })), enter() { raised = false; turned = false; }, leave,
+    preview(e) { const v = HOMES[e.opt].v, [x, z] = near(e); return showSpare(v, x, z, facing(x, z)); }, turn: spin, update(e) { if (!e.hit) hideSpare(); },
+    down(e) { const v = HOMES[e.opt].v, [x, z] = near(e), r = home.apply({ t: 'house', a: 'put', v: { ...v, x, z, q: facing(x, z) } }); if (!r.ok) { tend.say(r.reason, true); snd('ui_error'); return; } snd('chest_open'); sel = Math.max(...home.plot.houses.map((h) => h.i)); const last = home.plot.houses.find((h) => h.x === x && h.z === z); if (last) sel = last.i; hideSpare(); raised = true; },
     cancel() { raised = false; }, up() { if (!raised) return; raised = false; setTimeout(() => { if (home.tending) { tend.use('refit'); tend.say('Your house stands. Change it in the panel, or furnish it under Things.', false); } }, 0); } });      // on release: changing tools during a press takes the press back
   tend.registerTool({ id: 'refit', group: 'house', key: 'Digit2', label: 'Refit', icon: '<path d="M4 20v-9l8-7 8 7v9z" fill="#f0e3cc"/><path d="M8 13h8M8 17h8"/><circle cx="10" cy="13" r="1.700" fill="#e4766c"/><circle cx="14" cy="17" r="1.700" fill="#5fa58f"/>', hint: 'Press a house to choose it, then change it in the panel.', enter() { if (!byId(sel) && home.plot.houses[0]) sel = home.plot.houses[0].i; if (byId(sel)) goTo(byId(sel)); }, leave, pad: padPanel,
     down() { const q = pickHouse(); if (q) { sel = q.h.i; tend.refresh(); } }, update() { const h = byId(sel); lookInside(h && tab === 'inside' ? sel : 0); }, panel: refitPanel });
