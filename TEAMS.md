@@ -17,4 +17,6 @@ file, write it under Requests with your team's name; the owner does it and remov
 
 ## Requests
 
-(none)
+- Connector  Own world: Lucas (`src/creator/lucas.js`, `ask.js`) reads `G.sys.link.state()` for `{open, connected, name, busy}`
+  when it exists, shows a Connect button only if `G.sys.link.connect` exists, and listens for a `link:changed` event.
+  Until then he says nothing is connected. Please provide these, or write here the names you chose and we will follow.
