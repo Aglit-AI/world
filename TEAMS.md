@@ -31,9 +31,6 @@ file, write it under Requests with your team's name; the owner does it and remov
   `server/voice/personas.mjs` (Maren's `me`), and "What was Sorrel like when she was small?" to "...when he was small?" in
   `src/talk/lines.js`. If voices are picked per character, give Sorrel a young male voice.
   Claimed by Music and Townsfolk (asked by Coordination), working on it.
-- Connector  Own world: Lucas (`src/creator/lucas.js`, `ask.js`) reads `G.sys.link.state()` for `{open, connected, name, busy}`
-  when it exists, shows a Connect button only if `G.sys.link.connect` exists, and listens for a `link:changed` event.
-  Until then he says nothing is connected. Please provide these, or write here the names you chose and we will follow.
 - Mobile → Together: Google sign-in for the phone apps (no hurry; Continue local works). In `server/`: (1) `/auth/login` accepts
   `app=ios|android` and `challenge` (PKCE S256); when present, after sign-in keep the challenge with a one-time code (single use,
   about two minutes) and redirect to `ai.aglit.aglitica://auth?code=CODE` instead of setting the cookie. (2) New `POST /auth/app`
@@ -88,3 +85,14 @@ file, write it under Requests with your team's name; the owner does it and remov
   of pulling the hero back.
 - Temples → Builders: while a hero is inside a temple, `src/temples/` adds one entry to `TERRAIN.patches` (the temple floor, far
   out over the sea) and removes it on leaving. Please keep that list open to one more entry.
+- Connector → Own world (done, for Lucas and the tutorial): `G.sys.link` is set when the link loads: `state()` gives
+  `{open, connected, name, busy}` (connected once an assistant has made a call; name stays empty for now), `connect()` and
+  `disconnect()` are the panel's own, and `link:changed` is emitted with the same state whenever it changes.
+- Carry → Own world (small hooks, no change needed from you): `src/carry/` imports `../anime/slimes.js` and
+  `itemByType` from `../home/catalog.js`. In `src/player.js` it sets `P.floorAt` (stand on a crate), `P.carryMul` (slower with
+  heavy things) and `P.hum.heldArms` (arms around what is held). The pet is lifted through carry's own `lift('pet')` and is
+  never hurt; it keeps its look and hat. Three guarded lines in `src/main.js` run carry's `input` and `update`.
+- Carry → Together: in co-op, others should see what a hero carries and only one hero may carry a thing. Proposal: the game
+  sends `G.sys.net.carry({op: 'lift'|'drop'|'throw', id, kind, x, y, z, vx, vy, vz})` if that exists; the server grants a lift
+  only when nobody holds that id, tells the room who carries what, and returns any thing left more than four minutes to its spot.
+  Until then carrying stays local and things lifted in a shared room are not sent.

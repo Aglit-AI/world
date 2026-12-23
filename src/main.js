@@ -166,6 +166,7 @@ function frame(rawDt) {
 
   // G.mode can change inside any step (a line of dialogue opens, the party falls), so it is re-read every time.
   guard('input', input.update, dt);
+  if (G.sys.carry) guard('carry input', G.sys.carry.input, dt);              // carry/: attack throws while carrying (TEAMS.md)
   const home = G.sys.home;                                  // the homestead (src/home/), when it loaded
   if (home) guard('home input', home.input, dt);
   if (net) guard('net begin', net.begin, dt);
@@ -177,6 +178,7 @@ function frame(rawDt) {
   if (G.mode === 'play' || live) guard('veyrhowl', veyrhowl.update, live ? dt : sdt);
   if (G.mode === 'play' || G.mode === 'dialogue') guard('slimes', slimes.update, dt);
   guard('pet', pet.update, dt);
+  if (G.sys.carry) guard('carry', G.sys.carry.update, dt);
   guard('hunts', updateHunts, sdt);
   if (G.mode === 'play' || live) guard('combat', combat.update, sdt);
   if (G.sys.timing) guard('timing', G.sys.timing.update, dt);
@@ -356,6 +358,7 @@ async function boot(hot) {
   const ownReady = homeReady.then(() => import('./creator/index.js')).then(async (m) => { if (await m.init(ctx)) { G.sys.homemade = m; m.join(); } }).catch((err) => console.error('[own world] not available:', err));
   ownReady.then(() => G.sys.homemade && import('./link/index.js').then((m) => m.init(ctx))).catch((err) => console.error('[link] not available:', err));   // The Creator link (LINK.md)
   await Promise.race([ownReady, new Promise((ok) => setTimeout(ok, 5000))]);
+  ownReady.then(() => import('./carry/index.js')).then((m) => { m.init(ctx); G.sys.carry = m; }).catch((err) => console.error('[carry] not available:', err));   // Picking things up (TEAMS.md, Carry)
   guard('compile', stage.compile);   // shaders up front, so the first steps do not hitch
 
   on('ui:newGame', () => { memSave = null; hotData = null; startGame(null); });

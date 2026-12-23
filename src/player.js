@@ -1822,7 +1822,7 @@ function stepGround(dt, act) {
   if (S.landLockT > 0) maxSp *= 0.2;
   steer(wishX * wishMag * maxSp, wishZ * wishMag * maxSp, (wishMag > 0.01 ? ACCEL_GROUND : DECEL_GROUND) * dt);
   if (wishMag > 0.05) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), 14, dt);
-  const gh = groundMove(dt, v.x + S.knockX, v.z + S.knockZ);
+  const gh = Math.max(groundMove(dt, v.x + S.knockX, v.z + S.knockZ), P.floorAt ? P.floorAt(p.x, p.z, p.y) : -1e9);   // carry/: crate tops (TEAMS.md)
   if (S.blocked) {
     // pushing into a climbable face grabs it after a brief moment
     const into = wishMag > 0.3 ? wishX * S.wallUX + wishZ * S.wallUZ : 0;
@@ -1909,7 +1909,7 @@ function stepAir(dt, act) {
   }
   resolveXZ(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
   const nx = _mv.x, nz = _mv.z, ny = p.y + v.y * dt;
-  const gh = heightAt(nx, nz);
+  const gh = Math.max(heightAt(nx, nz), P.floorAt ? P.floorAt(nx, nz, p.y) : -1e9);   // carry/: crate tops (TEAMS.md)
   if (gh < -C.SWIM_DEPTH && ny <= FLOAT_Y) {             // into deep water
     const sp = -v.y;
     p.x = nx; p.z = nz; p.y = ny;
