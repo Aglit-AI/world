@@ -14,6 +14,7 @@ import { toonMat, glowMat, addOutline } from '../toon.js';
 import { dangerWord } from '../gear.js';
 import { resolveCircle } from '../world.js';
 import * as heroes from '../net/heroes.js';
+import * as bellmother from './bellmother.js';
 
 /** Home ground. Team Start may move it: only these numbers. */
 export const HOME = { x: -372, z: 112, r: 30 };
@@ -363,11 +364,12 @@ export function word() {
 }
 /** Map marker: same mk() as ui.js uses for the rest. */
 export function mapHtml(mk, icon) {
-  return mk(HOME.x, HOME.z, 'mk-boss' + (gone() ? ' done' : ''), icon('boss', gone() ? '#b9b4c8' : '#e8432e'), 'wb:' + DEF.id,
+  return bellmother.mapHtml(mk, icon) + mk(HOME.x, HOME.z, 'mk-boss' + (gone() ? ' done' : ''), icon('boss', gone() ? '#b9b4c8' : '#e8432e'), 'wb:' + DEF.id,
     DEF.name + ', ' + DEF.title + ' (' + dangerWord(DEF.level) + ', ' + word() + ')');
 }
 /** The card beside the map when its marker is picked. */
 export function mapCard(id) {
+  if (id === 'bellmother') return bellmother.mapCard(id);
   if (id !== DEF.id) return '';
   const s = save(), w = word();
   return '<div class="q-type">World foe · ' + dangerWord(DEF.level) + '</div><div class="q-name">' + DEF.name + '</div>' +
@@ -381,6 +383,8 @@ export const debug = {
   reset() { const s = save(); s.kills = 0; s.day = 0; removeEnemy(); makeEnemy(); },
   wake() { if (!e) makeEnemy(); wake(); },
   hurt(f) { if (e) e.hp = Math.max(1, Math.round(e.maxHp * f)); },
+  bellmother: bellmother.debug,
+  bellInfo: bellmother.info,
 };
 
 function registerItems() {
@@ -393,6 +397,7 @@ function registerItems() {
 export function init(ctx) {
   scene = ctx.scene;
   registerItems();
+  bellmother.init(ctx);
   rig = buildRig(); beacon = buildBeacon();
   on('hit', onHit);
   on('defence:parry', onParry);
@@ -402,6 +407,7 @@ export function init(ctx) {
 
 export function update(dt) {
   if (!(dt > 0) || !scene) return;
+  bellmother.update(dt);
   if (!e && !gone() && G.mode === 'play' && G.sys.enemies && G.world) makeEnemy();
   if (e && !e.removed) { step(dt); if (e) pose(dt); }
   else if (rig) rig.root.visible = false;
