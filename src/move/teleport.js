@@ -132,6 +132,7 @@ function stepJob(dt) {
     if (job.t < FOLD) return;
     const ok = jump(job.target);
     if (!ok) { job.phase = 'pop'; job.t = 0; job.failed = true; return; }  // refused: unfold where we stood
+    if (job.target.kind !== 'home') emit('travel:arrived');
     clearOfFriends();
     if (job.ride) { const m = sys('mount'); try { if (m && m.call) m.call(); } catch { /* it waits to be called */ } }
     puff(P.pos.x, P.pos.y, P.pos.z, 'in');

@@ -3,6 +3,7 @@
 // Playing together: ties the connection (link.js), the other heroes (heroes.js), the shared monsters (mobs.js) and the panel (panel.js)
 // to the running game. main.js loads this file on its own and wraps every call: if anything here fails, the game goes on alone.
 // =============================================================================
+import { power, soloPower } from './powers.js';
 import { G, C, on, emit, setMode, heroStats, heightAt, checkCond, weaponByUid, relicByUid, inWorld, questStep } from '../core.js';
 import { HERO_IDS, BOSSES, WAYPOINTS, WORLD, CAMP_MAP } from '../data.js';
 import { isRanged, weaponTypeOf } from '../arms.js';
@@ -38,6 +39,8 @@ const net = {
   // for the panel
   get you() { return link.you; }, get room() { return link.room; }, get status() { return link.status; }, get sandbox() { return sandbox; }, get name() { return myName; }, get pins() { return pins; }, get lift() { return lift; }, get lock() { return link.lock; }, get hosting() { return host === link.you; },
   muted, mute, remove: (slot) => link.send({ t: 'remove', p: slot }), door: (o) => link.send({ t: 'door', ...o }), get shut() { return !!link.shut; },
+  inHouse: atHome,
+  party: (op, data) => joined && link.send({ t: 'party', op, ...data }),
   make, join, chat, emote, point, goTo, holdLift, helper,
   get world() { return world; }, get ticket() { return ticket; }, get choice() { return choice(); }, get seeking() { return auto && !joined; },
   /** Free words: in a private room to everybody, in a shared world to who stands near or to friends who came by invite. */
@@ -171,6 +174,7 @@ function closed(text, code, room) { const was = joined, seeking = auto && !was, 
   if (choice() === 'world' && !held && code !== 'other' && code !== 'removed') later(was || back ? 1500 : autoWait);
   panel.refresh(); }
 function welcome(m) {
+  panel.resetParty();
   const again = joined;
   if (!again && atHome()) goHome();                          // still in the own world here, so the house closes and lets go as always
   if (!again) { own = { hours: G.time.hours, day: G.time.day }; mobs.start(); } else mobs.reset();
@@ -180,6 +184,9 @@ function welcome(m) {
   host = m.host === undefined ? -1 : m.host; sandbox = !!m.sandbox; profSig = ''; profT = 0.2;
   heroes.clear(); mates.clear(); if (!again) hides.clear();
   for (const c of m.players) if (c.p !== m.you) { const f = heroes.add(c); if (c.f) mates.add(c.p); f.hidden = hidden(c.p); } else myName = c.n;
+  if (myName.endsWith('#TRAV')) {
+    try { localStorage.setItem('world.guest-name', myName.split('#')[0]); } catch { /* private browsing */ }
+  }
   if (world && !ears) link.send({ t: 'ears', on: 0 });
   setEnv(m.env);
   if (!again && Math.hypot(m.at[0] - G.player.pos.x, m.at[2] - G.player.pos.z) > 6) moveHero(m.at[0], m.at[2]);
@@ -192,6 +199,8 @@ function welcome(m) {
 function snapshot(s) { if (!joined) return; heroes.sample(s.time, s.players); mobs.sample(s.time, s.enemies); }
 
 const HEAR = {
+  party: panel.partyMessage,
+  power,
   in(m) { const f = heroes.add(m); if (m.f) mates.add(m.p); else mates.delete(m.p); f.hidden = hidden(m.p); panel.line(m.n + (m.f ? ' has come to play with you.' : ' has arrived.')); panel.refresh(); },
   out(m) { mates.delete(m.p); const f = heroes.get(m.p); if (f) panel.line(f.name + (m.why === 'lost' ? ' lost the way.' : m.why === 'removed' ? ' was sent away.' : ' has left.')); heroes.drop(m.p); panel.refresh(); },
   idle(m) { const f = heroes.get(m.p); if (!f) return; f.idle = !!m.on; panel.refresh(); },     // shown on their name tag and in the list, not as a line each time
@@ -295,6 +304,7 @@ function followSky(dt) {
 
 // ---- my hero --------------------------------------------------------------------------------------------------------------------
 function acted(ev) {
+  if (!joined) return soloPower(ev);
   if (!joined || !ACTION_KINDS.includes(ev.kind)) return;
   const h = HERO_IDS.indexOf(ev.heroId), p = G.player, m = { t: 'act', k: ev.kind, i: ev.kind === 'normal' || ev.kind === 'charged' ? ev.index : 0, h, y: Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)) };
   const t = p.targetId ? ctx.enemies.byId(p.targetId) : null;
@@ -331,6 +341,7 @@ function tellGear() {
 // ---- every frame (main.js) ---------------------------------------------------------------------------------------------------------
 function begin(dt) {
   if (!joined) return;
+  link.beginFrame();
   followSky(dt);
   if (poseT > 0) { poseT -= dt; if (G.player.speed > 0.6 || G.player.state !== 'ground') poseT = 0; }
 }

@@ -101,6 +101,9 @@ export function open(dir, opts = {}) {
   const db = new DatabaseSync(path.join(root, 'journeys.sqlite'));
   db.exec('PRAGMA auto_vacuum = INCREMENTAL; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA trusted_schema = OFF; PRAGMA journal_size_limit = 16777216;');
   db.exec(`
+    CREATE TABLE IF NOT EXISTS guest_names (device TEXT PRIMARY KEY, main TEXT NOT NULL,
+      folded TEXT NOT NULL UNIQUE, requested TEXT NOT NULL, expires INTEGER NOT NULL) STRICT;
+    CREATE INDEX IF NOT EXISTS guest_expiry ON guest_names(expires);
     CREATE TABLE IF NOT EXISTS player_names (player TEXT PRIMARY KEY, main TEXT NOT NULL,
       folded TEXT NOT NULL, tag TEXT NOT NULL, UNIQUE(folded,tag)) STRICT;
     CREATE TABLE IF NOT EXISTS friendships (
@@ -131,7 +134,12 @@ export function open(dir, opts = {}) {
     profile: 'SELECT main,tag FROM player_names WHERE player = ?',
     name: 'INSERT INTO player_names VALUES (?,?,?,?) ON CONFLICT(player) DO UPDATE SET main=excluded.main, folded=excluded.folded, tag=excluded.tag',
     taken: 'SELECT 1 FROM player_names WHERE folded=? LIMIT 1',
-    other: 'SELECT 1 FROM player_names WHERE folded=? AND player<>? LIMIT 1',
+    other: 'SELECT 1 FROM player_names WHERE folded=? AND tag=? COLLATE NOCASE AND player<>? LIMIT 1',
+    expired: 'DELETE FROM guest_names WHERE expires<=?',
+    guest: 'SELECT main, requested FROM guest_names WHERE device=?',
+    busy: 'SELECT 1 FROM guest_names WHERE folded=? AND device<>?',
+    keep: 'INSERT INTO guest_names VALUES (?,?,?,?,?) ON CONFLICT(device) DO UPDATE SET main=excluded.main,folded=excluded.folded,requested=excluded.requested,expires=excluded.expires',
+    countGuests: 'SELECT COUNT(*) AS n FROM guest_names',
     byAccount: 'SELECT id,rev FROM guests WHERE account=?',
     clearGuest: 'DELETE FROM keys WHERE guest=?',
     byKey: 'SELECT g.id AS id, g.rev AS rev, g.seen AS seen, g.made AS made, g.recovery IS NOT NULL AS rec FROM keys k JOIN guests g ON g.id = k.guest WHERE g.account IS NULL AND k.hash = ?',
@@ -252,21 +260,29 @@ export function open(dir, opts = {}) {
     forget(id) { q.forget.run(id); try { db.exec('PRAGMA incremental_vacuum'); } catch { /* space comes back later */ } },
     account(player) { return q.byAccount.get(player); },
     reserved(folded) { return !!q.taken.get(folded); },
+    guestName(device, main, active) {
+      return tx(() => {
+        const now = Date.now(), requested = foldName(main);
+        q.expired.run(now);
+        const prev = device && q.guest.get(device);
+        const wanted = prev && prev.requested === requested ? prev.main : main;
+        const name = freeBase(wanted, key => active.has(key) || !!q.busy.get(key,device || ''));
+        if (device && (!prev || !active.has(foldName(prev.main))) && (prev || q.countGuests.get().n < 20000))
+          q.keep.run(device,name,foldName(name),requested,now+DAY);
+        return name;
+      });
+    },
     profile(player, requested, customTag) {
       return tx(() => {
         const old = q.profile.get(player);
         let main = requested || old?.main || 'Player';
         let tag = customTag || old?.tag;
         if (!old || old.main !== main || old.tag !== tag) {
-          // Old profiles may already share a base. Preserve their existing handles.
-          if (!old || foldName(old.main) !== foldName(main)) {
-            const taken = folded => !!q.other.get(folded, player) || !!opts.activeGuest?.(folded);
-            if (customTag && taken(foldName(main))) return null;
-            main = freeBase(main, taken);
-          }
-          const folded = foldName(main);
           if (!tag) tag = String(randomInt(1000000)).padStart(6, '0');
-          if (old && old.tag !== tag && q.other.get(folded, player)) return null;
+          const taken = folded => !!q.other.get(folded, tag, player);
+          if (customTag && taken(foldName(main))) return null;
+          main = freeBase(main, taken);
+          const folded = foldName(main);
           q.name.run(player, main, folded, tag);
         }
         return { main, tag, journey: !!q.byAccount.get(player), created: !old };

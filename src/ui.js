@@ -1444,7 +1444,7 @@ async function enterWorld() {
     const { name, tag } = titleChoice();
     const ok = await login.saveName(name, tag);
     title.saving = false;
-    if (!ok) return nameError(login.account.nameTaken ? 'That name is taken. Choose another name.' : 'Could not reserve that name. Check your connection or try another name.');
+    if (!ok) return nameError(login.account.nameTaken ? 'That name and tag are taken. Try a different tag.' : 'Could not reserve that name. Check your connection or try another name.');
     if (G.mode !== 'title' || titleChoice().name !== name || titleChoice().tag !== tag) return;
   }
   try { if (!ui.hasSave && call('opening', 'begin', false)) return; startGame(ui.hasSave ? 'ui:continue' : 'ui:newGame'); } catch (err) { console.error('[ui] entering failed', err); }

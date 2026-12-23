@@ -5,7 +5,7 @@
 // =============================================================================
 import { titles as earnedLabels } from '../title-data.js';
 import { G, on, emit, heightAt } from '../core.js';
-import { HEROES, HERO_IDS } from '../data.js';
+import { HEROES, HERO_IDS, WAYPOINTS } from '../data.js';
 import { account } from '../account.js';
 import { NET, EMOTES, PHRASES, cleanCode } from './protocol.js';
 import { words } from './phrases.js';
@@ -48,6 +48,9 @@ export const keepName = (n) => remember(String(n || '').split('#')[0].trim().sli
 
 export function init(n) {
   net = n;
+  on('travel:arrived', () => {
+    if (leader() && members.length > 1 && !net.inHouse()) net.party('rally');
+  });
   document.head.append(el('link', '', null, null, { rel: 'stylesheet', href: new URL('./net.css', import.meta.url).href }));
   root = el('div'); root.id = 'net';
   tags = el('div'); log = el('div', 'net-log'); log.setAttribute('aria-live', 'polite');
@@ -84,7 +87,7 @@ export function init(n) {
   document.body.append(root);
   on('net:open', () => open());
   on('mode:changed', () => { if (G.mode !== 'play') { close(); closeTalk(); toggleMoods(false); toggleWords(false); } net.holdLift(false); invite(); });
-  document.addEventListener('keydown', keyDown, true);
+  window.addEventListener('keydown', keyDown, true);
   document.addEventListener('keyup', (e) => { if (e.code === KEYS.point) net.holdLift(false); }, true);
   window.addEventListener('blur', () => net.holdLift(false));
   document.addEventListener('dblclick', mapPoint);
@@ -92,12 +95,20 @@ export function init(n) {
 }
 const typing = () => { const a = document.activeElement; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); };
 function keyDown(e) {
-  if (!net.live || !talk.hidden || typing() || e.isComposing || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || G.mode !== 'play') return;
+  if (!talk.hidden || typing() || e.isComposing || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || G.mode !== 'play') return;
+  const chatKey = e.code === KEYS.chat || e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter';
+  if (!net.live) {
+    if (chatKey && !e.repeat && !G.uiHold && !e.target?.closest?.('button,a,[role=button]')) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      open(); said_('Join the shared world or a private room to chat.');
+    }
+    return;
+  }
   if (!phr.hidden && /^Digit[0-9]$/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); toggleWords(false); net.say(PHRASES[(Number(e.code[5]) + 9) % 10]); return; }
   if (!phr.hidden && e.code === 'Escape') { e.preventDefault(); toggleWords(false); return; }
   if (!moods.hidden && /^Digit[1-8]$/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); toggleMoods(false); net.emote(EMOTES[Number(e.code[5]) - 1]); return; }
   if (e.repeat) return;
-  if (e.code === KEYS.chat || e.code === 'Enter' || e.code === 'NumpadEnter') {
+  if (chatKey) {
     if (G.uiHold || shown || e.target?.closest?.('button, a, [role=button]')) return;
     e.preventDefault(); e.stopImmediatePropagation(); openTalk();
   }
@@ -177,7 +188,7 @@ export function refresh() {
   if (!root) return;
   hud.hidden = !net.live;
   if (!net.live) {
-    clearPending(); talk.firstChild.value = ''; to = 'near';
+    resetParty(); clearPending(); talk.firstChild.value = ''; to = 'near';
     for (const entry of lines.splice(0)) entry.node.remove();
   }
   const st = net.status, n = net.live ? [...heroes.all()].length + 1 : 0;
@@ -208,6 +219,82 @@ function doorCard(st) {
   if (busy) for (const b of kids.flatMap((k) => [...k.querySelectorAll('button')])) b.disabled = true;
   return kids;
 }
+// These are other players in this room, independent of the local hero roster.
+let members = [], offer = null, expiry, approved = null;
+const leader = () => members[0] === net.you;
+function dismissOffer() {
+  clearTimeout(expiry);
+  offer?.remove();
+  offer = null;
+}
+export function resetParty() {
+  members = [];
+  approved = null;
+  dismissOffer();
+}
+export function partyMessage(m) {
+  if (m.members) {
+    members = m.members;
+    if (!members.length) resetParty();
+    refresh();
+    return;
+  }
+  if (m.cancel) return dismissOffer();
+  if (m.note) { line(m.note); if (shown) said_(m.note, true); return; }
+  if (m.go) {
+    if (approved !== m.id || !members.length) return;
+    approved = null;
+    if (G.mode !== 'play' || !G.sys.travel || net.inHouse()) return line('Cannot travel right now.');
+    close();
+    G.sys.travel.pick('at:' + m.go.x + ',' + m.go.z);
+    return;
+  }
+  const f = heroes.get(m.from);
+  if (!f || net.muted(m.from) || net.hidden(m.from)) return;
+  dismissOffer();
+  let question = 'Join ' + f.name + '’s party?';
+  if (m.trip) {
+    const { x, z } = m.trip;
+    const wp = WAYPOINTS.find(w => Math.hypot(w.x - x, w.z - z) < 10);
+    const where = wp?.name || ('map point (' + Math.round(x) + ', ' + Math.round(z) + ')');
+    question = 'Teleport to ' + where + ' with ' + f.name + '?';
+  }
+  function answer(yes) {
+    if (yes && m.trip) {
+      const reason = G.sys.travel?.whyNot();
+      if (reason || G.mode !== 'play' || !G.sys.travel || net.inHouse()) {
+        emit('toast', { text: reason || 'Return to the island first.', kind: 'warn' });
+        return;
+      }
+      approved = m.id;
+    }
+    net.party('answer', { id: m.id, yes });
+    dismissOffer();
+  }
+  offer = el('section', 'net-card net-party', null, [
+    el('strong', '', question), el('div', 'net-row', null, [
+      button('Yes', 'gold', () => answer(true)), button('No', 'quiet', () => answer(false))
+    ])
+  ]);
+  offer.setAttribute('role', 'alert');
+  root.append(offer);
+  free();
+  expiry = setTimeout(dismissOffer, m.ttl);
+}
+function partyControls() {
+  if (!members.length) return el('p', '', 'Invite a player to start a travel party.');
+  const actions = [button('Leave party', 'quiet', () => net.party('leave'))];
+  if (leader() && members.length > 1) actions.unshift(button('Rally here', 'gold', () => {
+    if (net.inHouse() || G.mode !== 'play' || G.sys.travel?.whyNot()) return said_('Return to the island first.');
+    net.party('rally');
+  }));
+  return el('div', '', null, [
+    el('b', '', 'Party · ' + members.length + '/6'),
+    el('p', '', leader() ? 'When you travel on the map, each member can choose to follow.' : 'Party leader · ' + (heroes.get(members[0])?.name || 'Traveler')),
+    el('div', 'net-row', null, actions)
+  ]);
+}
+
 function roomCard(st) {
   const list = el('ul', 'net-list'), p = G.player.pos;
   const row = (color, name, sub, act) => el('li', '', null, [el('span', 'net-dot', null, null, { style: 'background:' + color }), el('div', '', null, [el('b', '', name), el('small', '', sub)]), act]);
@@ -218,10 +305,12 @@ function roomCard(st) {
     const quiet = net.muted(f.slot), gone = net.hidden(f.slot), mate = net.isMate(f.slot);
     const acts = [b, button(quiet ? 'Unmute' : 'Mute', 'quiet', () => net.mute(f.slot), quiet ? 'Show their messages, gestures and pointers again' : 'Hide their messages, gestures and pointers, only for you'),
       button(gone ? 'Show' : 'Hide', 'quiet', () => { net.hide(f.slot); refresh(); }, gone ? 'See this player again' : 'Stop seeing this player, only for you')];
+    if (!members.includes(f.slot) && (!members.length || leader()) && members.length < 6 && !quiet && !gone && !f.idle)
+      acts.unshift(button('Invite to party', 'gold', () => net.party('invite', { p: f.slot })));
     if (net.world && !mate) acts.push(button(sure === f.slot ? 'Really?' : 'Report', 'quiet', () => { if (sure === f.slot) { sure = -1; net.report(f.slot); refresh(); } else { sure = f.slot; sureT = 4; refresh(); } }, 'Report this player. You will no longer see or hear them'));
     if (G.sys.visit) acts.splice(1, 0, button('Invite home', '', () => { G.sys.visit.ask({ p: f.slot }); }, 'Ask ' + f.name + ' to come to your house'));
     if (net.hosting) acts.push(button(sure === f.slot ? 'Really?' : 'Remove', 'quiet', () => { if (sure === f.slot) { sure = -1; net.remove(f.slot); } else { sure = f.slot; sureT = 4; refresh(); } }, 'Send this player out of the room for ten minutes'));
-    list.append(row(f.color, f.name, f.idle ? 'Connection lost' : f.dead ? 'Fallen, needs a hand' : [heroName(f.hero), d, mate && net.world ? 'friend' : '', quiet ? 'muted' : '', gone ? 'hidden' : ''].filter(Boolean).join(' · '), el('div', 'net-acts', null, acts)));
+    list.append(row(f.color, f.name, f.idle ? 'Connection lost' : f.dead ? 'Fallen, needs a hand' : [heroName(f.hero), d, members.includes(f.slot) ? 'party' : '', mate && net.world ? 'friend' : '', quiet ? 'muted' : '', gone ? 'hidden' : ''].filter(Boolean).join(' · '), el('div', 'net-acts', null, acts)));
   }
   const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
   // the one who looks after the room can close its door, or give it a new code so a removed player cannot find it again
@@ -234,7 +323,7 @@ function roomCard(st) {
   return [el('h2', '', net.world ? 'Shared world' : 'Your room'), el('div', 'net-code', null, [el('b', '', net.world ? count + ' of ' + NET.MAX_PLAYERS + ' here' : net.room), el('span', '', (net.world ? (net.ears ? 'People near you can hear you' : 'Nearby chat is off') : (net.lock ? 'Password set' : 'No password') + (net.shut ? ' · Closed to newcomers' : '')) + ' · ' + (st === 'on' ? Math.round(net.link.rtt) + ' ms' : 'Reconnecting…'))]),
     local ? el('p', '', 'This page runs only on this computer. For friends on your network, start the server with --lan.') : null,
     G.sys.visit ? el('div', 'net-row', null, [button('Invite guests to my home', 'gold', () => { close(); G.sys.visit.open(); }, 'Players near you, by name or with a code, and people of the town')]) : null,
-    list, net.world ? el('div', 'net-row', null, [button(net.ears ? 'Turn nearby chat off' : 'Turn nearby chat on', 'quiet', () => net.setEars(!net.ears), 'Whether you read what strangers near you type')]) : door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy), other, button('Play alone', 'quiet', () => { net.choose('alone', net.name); said_('You play alone. Your choice is remembered.', true); })])].filter(Boolean);
+    partyControls(), list, net.world ? el('div', 'net-row', null, [button(net.ears ? 'Turn nearby chat off' : 'Turn nearby chat on', 'quiet', () => net.setEars(!net.ears), 'Whether you read what strangers near you type')]) : door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy), other, button('Play alone', 'quiet', () => { net.choose('alone', net.name); said_('You play alone. Your choice is remembered.', true); })])].filter(Boolean);
 }
 
 // ---- talk, notes, gestures -------------------------------------------------------------------------------------------------------------

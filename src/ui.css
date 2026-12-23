@@ -960,6 +960,7 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .tp-name input { all:unset; width:7em; text-align:left; font:16px var(--f-display); }
 .tp-name:focus-within { outline:1px solid var(--gold); }
 .tp-msg:empty {display:none}
+#tp-reservation {flex:1 0 100%;color:#fff3cf;text-shadow:0 1px 3px #0f1026;text-align:center;font:600 12px/1.3 var(--f-body)}
 .tp-msg,.tp-line.miss span {color:#ffc5ac}
 .tp-tag { position:fixed;z-index:30;display:none;transform:translate(-50%,-100%);padding:4px 12px;background:#211c3be8;
   border-bottom:2px solid var(--hc);border-radius:12px;font:15px var(--f-display);color:#fff3dc;pointer-events:none;white-space:nowrap; }

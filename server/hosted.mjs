@@ -148,7 +148,7 @@ export async function start(root, attach) {
   // joinRate: new connections per address, one every two seconds after the first twelve, so that reconnecting does not renew what one connection may do
   let accountOf, store;
   const { hub } = attach(server, { origin, accountOf: req => accountOf?.(req),
-    profileOf: id => store.profile(id), reserved: key => store?.reserved(key),
+    profileOf: id => store.profile(id), guestName: (...args) => store?.guestName(...args),
     maxLinks: 16, maxPerIp: 4, roomsPerIp: 3, maxRooms: 8, joinRate: [0.5, 12], ipOf: cfg.forwarded === true ? last : () => '' });
   attachLink(server, cfg.forwarded === true ? { origin, ipOf: last } : { origin });     // The Creator link (LINK.md 6 lists the paths a proxy must pass)
   // live replies come from the reply service on a Mac (server/voice/_mac/service.mjs); without these two settings the characters keep to their written lines
@@ -159,7 +159,7 @@ export async function start(root, attach) {
   // players' journeys, kept in the one data folder the hosting gives (its own small disk); without it they stay in each browser
   if (process.env.AGLIT_DATA_DIR) {
     const { open: openStore, attach: attachStore } = await import('./store.mjs');
-    store = openStore(process.env.AGLIT_DATA_DIR, { ...limits, activeGuest: key => hub.occupied().has(key), log: t => console.log(t) });
+    store = openStore(process.env.AGLIT_DATA_DIR, { ...limits, log: t => console.log(t) });
     const { guestOf } = attachStore(server, { store, origin, ipOf: last, needAddr: true,
       accountOf: req => accountOf?.(req) });
     if (login) accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf, login, environment: String(cfg.environment || ''), open });

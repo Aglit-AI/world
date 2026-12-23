@@ -68,6 +68,9 @@ const AWAY_MS = 900000;            // a hidden tab gives up its seat after this 
 const BAR_MS = 600000, SIM_BAN_MS = 60000, SAFE_REACH = 10;
 const HOME_REGEN = 0.6;            // share of max HP per second while walking home (enemies.js goHome does the same)
 
+import { deviceFor, temporaryNames } from './guest.mjs';
+import { roleOf } from '../src/net/roles.js';
+import { leaveParty, partyMessage } from './party.mjs';
 class Bucket {
   constructor(rate, burst, now) { this.rate = rate / 1000; this.burst = burst; this.v = burst; this.t = now; }
   fill(now) { if (now > this.t) { if (this.v < this.burst) this.v = Math.min(this.burst, this.v + (now - this.t) * this.rate); this.t = now; } }
@@ -101,7 +104,7 @@ class Player {
     this.down = new Bucket(MOVE.down, MOVE.down * MOVE.hold + MOVE.downBurst, now);
     this.used = HERO_IDS.map(() => Object.create(null)); this.lastAct = -1e9; this.acts = new Bucket(5, 10, now);
     this.known = new Set(); this.sent = new Map(); this.fix = new Set(); this.owed = [];
-    this.statusB = new Bucket(20, 48, now); this.chatB = new Bucket(0.5, 5, now); this.near = new Set(); this.shush = new Set(); this.ears = true; this.emoteB = new Bucket(0.7, 3, now);
+    this.statusB = new Bucket(20, 48, now); this.partyB = new Bucket(0.4, 5, now); this.chatB = new Bucket(0.5, 5, now); this.near = new Set(); this.shush = new Set(); this.ears = true; this.emoteB = new Bucket(0.7, 3, now);
     this.tpB = new Bucket(1, 4, now); this.callB = new Bucket(0.5, 3, now); this.profB = new Bucket(2, 8, now); this.pingB = new Bucket(2, 5, now); this.helpB = new Bucket(1, 4, now);
   }
   get here() { return this.link !== null; }
@@ -211,6 +214,7 @@ class Room {
   /** Free a seat for good. */
   unseat(p, why, now) {
     if (p.gone) return;
+    leaveParty(this, p);
     p.gone = true; p.link = null; this.players[p.slot] = null;
     for (const q of this.seated()) q.reports.delete(p.slot);
     for (const g of this.groups.values()) { if (g.sim === p) g.sim = null; g.credit.delete(p); for (const e of g.members) e.by.delete(p); }
@@ -240,6 +244,7 @@ class Room {
   }
   lost(p, now) {
     endBout(this, p);                                      // duel.mjs: or loses the line
+    leaveParty(this, p);
     p.link = null; p.lostAt = now; p.speed = 0; p.known.clear(); p.sent.clear();
     this.cast({ t: 'idle', p: p.slot, on: 1 });
     this.assign(now);
@@ -531,6 +536,7 @@ class Room {
 // =============================================================================
 const bad = (link, why) => link.trouble(10, why);
 const SAY = Object.create(null);
+SAY.party = partyMessage;
 
 const readPlace = (m) => (inside(m.x, m.z) ? { x: m.x, z: m.z, y: Math.max(heightAt(m.x, m.z), -1) } : { x: WORLD.spawn.x, z: WORLD.spawn.z, y: heightAt(WORLD.spawn.x, WORLD.spawn.z) });
 const readNeed = (v, p) => new Set(Array.isArray(v) ? v.slice(0, 16).filter((id) => typeof id === 'string' && CAMP_IDS.has(id) && !p.helped.has(id)) : []);
@@ -778,6 +784,16 @@ SAY.act = (link, p, room, m, now) => {
   if ((k === 'skill' || k === 'ult') && last !== undefined && now - last < kit[k].gap * 1000 - 400) return link.trouble(1, 'act cooldown');
   p.used[h][k] = now; p.lastAct = now; (p.armed || (p.armed = Object.create(null)))[h + k] = kit;      // an arrow in the air stays an arrow after a change of weapon
   healAct(room, p, k, h, now);
+  if (k === 'skill' || k === 'ult') {
+    const big = k === 'ult', role = roleOf(p.shape?.s || HERO_IDS[h]);
+    const msg = { t: 'power', role, big, p: p.slot, x: p.x, z: p.z };
+    for (const q of room.present()) {
+      const dist = flat(p.x, p.z, q.x, q.z);
+      if (dist > 40 || q.dead) continue;
+      const ally = p === q || (dist <= (big ? 24 : 14) && !!p.travelGroup?.has(q));
+      room.tell(q, { ...msg, ally });
+    }
+  }
   raiseAct(room, p, k, h, m, now);
   duelAct(p, k, h, m.i, now);
   const msg = { t: 'act', p: p.slot, k, i: m.i, h, y: round(m.y) };
@@ -1048,6 +1064,10 @@ class Link {
     peer.onClose = (code) => this.closed(code);
     peer.onError = (err) => hub.fault(err);
   }
+  challenge() {
+    this.nonce = this.account ? null : randomBytes(24).toString('base64url');
+    this.send({ t:'challenge', nonce:this.nonce });
+  }
   send(msg) { this.peer.send(JSON.stringify(msg)); }
   raw(data) { this.peer.send(data); }
   no(code, m) { this.send({ t: 'no', code, m }); if (!this.player && ++this.refused >= 10) this.peer.close(4000, 'Too many tries'); }
@@ -1081,6 +1101,10 @@ class Link {
     if (!fn) { bad(this, 'unknown message'); return; }
     if (door) {
       if (this.player) { this.no('seated', 'Already in a room.'); return; }
+      if (this.nonce) {
+        const nonce = this.nonce; this.nonce = null;
+        if (now - this.born < 9000) this.device = deviceFor(m.proof, nonce);
+      }
       if (m.v !== PROTOCOL) { this.no('version', 'This page is from another version of the game. Reload it.'); return; }
     } else if (!this.player) { if (m.t === 'leave') this.peer.close(1000); else bad(this, 'not in a room'); return; }
     this.room && (this.room.now = now);
@@ -1105,6 +1129,7 @@ export class Hub {
     // maxPerNet: connections from one wider network (an IPv6 /48) · privateRooms: rooms with a code at once, so that the rest stay for shared worlds
     this.opts.maxPerNet ??= this.opts.maxPerIp * 2; this.opts.privateRooms ??= Math.max(1, this.opts.maxRooms - Math.ceil(this.opts.maxRooms / 4));
     this.beasts = this.opts.beasts;
+    this.tempNames = temporaryNames();
     this.rooms = new Map(); this.links = new Set(); this.ips = new Map(); this.mutes = new Mutes(); this.troubles = new Map(); this.faults = 0; this.graceT = 0;
     this.last = this.now(); this.slowest = 0; this.sweepT = 0;
     this.timer = setInterval(() => this.tick(), TICK);
@@ -1114,7 +1139,7 @@ export class Hub {
   occupied(except) {
     const names = new Set();
     for (const room of this.rooms.values()) for (const p of room.seated()) {
-      if (p !== except && p.here) names.add(foldName(p.name.split('#')[0]));
+      if (p !== except && p.here) names.add(foldName(p.name));
     }
     return names;
   }
@@ -1122,8 +1147,11 @@ export class Hub {
     const profile = link.account && this.opts.profileOf?.(link.account);
     const main = profile?.main || safeName(cleanText(raw, NET.NAME_MAX)) || 'Warden';
     const taken = this.occupied(except);
-    if (profile && !taken.has(foldName(main))) return main + '#' + profile.tag;
-    return freeBase(main, key => taken.has(key) || this.opts.reserved?.(key)) + '#TRAV';
+    if (profile && !taken.has(foldName(main + '#' + profile.tag))) return main + '#' + profile.tag;
+    const active = new Set([...taken].filter(n => n.endsWith('#trav')).map(n => n.slice(0,-5)));
+    const device = profile ? null : link.device;
+    const guest = this.opts.guestName?.(device,main,active) ?? this.tempNames(device,main,active);
+    return guest + '#TRAV';
   }
   note(text) { if (this.opts.log) this.opts.log(text + ' (rooms ' + this.rooms.size + ', connections ' + this.links.size + ')'); }
   count(why) { this.troubles.set(why, (this.troubles.get(why) || 0) + 1); }

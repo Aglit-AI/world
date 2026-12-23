@@ -72,6 +72,7 @@ export function attach(server, opts = {}) {
       const link = hub.add(new Peer(socket, accept, head, { maxMessage: NET.MAX_MESSAGE }), ip);
       link.who = whoOf(req);
       link.account = opts.accountOf?.(req) || null;
+      link.challenge();
     }
   };
   server.on('upgrade', onUpgrade);

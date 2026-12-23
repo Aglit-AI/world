@@ -74,14 +74,13 @@ function tell(text) { if (sheet && !sheet.hidden) { said = text; paint(); } else
 // ---------- the invitation ----------
 function showAsk() {
   const q = asks[0]; if (!q) { if (card) card.hidden = true; return; } if (!card) { card = el('div'); card.id = 'visit-ask'; card.setAttribute('role', 'alertdialog'); card.setAttribute('aria-live', 'assertive'); document.body.append(card); for (const n of ['pointerdown', 'mousedown', 'touchstart', 'click']) card.addEventListener(n, (e) => e.stopPropagation()); }
-  card.hidden = false; card.replaceChildren(el('b', '', q.n + ' invites you home'), el('p', '', 'You arrive at their house. The button at the top brings you back here.'), el('div', '', '', [btn('Accept (Enter)', accept, 'main'), btn('Not now', refuse)]));
+  card.hidden = false; card.replaceChildren(el('b', '', q.n + ' invites you home'), el('p', '', 'You arrive at their house. The button at the top brings you back here.'), el('div', '', '', [btn('Accept', accept, 'main'), btn('Not now', refuse)]));
 }
 function accept() { const q = asks.shift(), n = net(); showAsk(); if (!q || !n) return; const no = whyNot(); if (no) { toast(no, 'warn'); asks.unshift(q); showAsk(); return; } n.visit({ a: 'yes', p: q.p }); }
 function refuse() { const q = asks.shift(), n = net(); showAsk(); if (q && n) n.visit({ a: 'nope', p: q.p }); }
 function onKey(e) {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName)) return;
   if (sheet && !sheet.hidden && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
-  if (asks.length && G.mode === 'play' && !G.uiHold && !e.repeat && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); e.stopImmediatePropagation(); accept(); }
 }
 
 // ---------- the window ----------
