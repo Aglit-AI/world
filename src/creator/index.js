@@ -20,7 +20,7 @@ export let doc = emptyDoc(), inside = false, bout = false;
 let ctx = null, home = null, newer = false, dirtyT = 0, toldFull = false, history = [], ahead = [], nextId = 1, inRun = false, scratch = null, scratchDoc = null, ready = false;
 const mods = {}, failed = {}, hooks = { panel: null, wardrobe: null };
 /** Further files, loaded one by one after ours: The Creator's builder adds './link.js' and the others here. Each may export init(api), update(dt, inside), changed(e). */
-const MORE = [];
+const MORE = ['./lucas.js', './ask.js'];
 
 const no = (code, reason, at) => ({ ok: false, code, reason: reason || WHY[code] || WHY.unknown, ...(at === undefined ? {} : { at }) });
 const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
