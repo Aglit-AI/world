@@ -1,11 +1,15 @@
 # world.aglit.ai
 
-A small Cloudflare Worker that owns the address `world.aglit.ai` and sends visitors to the hosted game (a 302 to its
-front page). It belongs to this repository and is not part of any other service.
+A small Cloudflare Worker that owns the address `world.aglit.ai`. It passes every request through to the hosted game
+and hands the answer back, so players only ever see `world.aglit.ai`. It belongs to this repository and is not part
+of any other service.
 
-- `worker.js`: the whole Worker. No storage, no logging of visitors, no request data passed on.
+- `worker.js`: the whole Worker. No storage, no logging of visitors.
 - `wrangler.toml`: its name and its one route.
-- `GAME_ORIGIN`: a secret of the Worker, the exact https origin of the game. It is set once and is not in Git.
+- `GAME_ORIGIN`: a secret of the Worker, the exact https origin of the game. It is not in Git and must never reach a
+  visitor: the Worker never redirects to it and removes any answer header that names it.
+- `EDGE_KEY`: a secret shared with the game server. With it the server believes the visitor address the Worker passes
+  on (`X-Aglitica-Visitor`), so limits count per player. Without it every player looks like the same address.
 
 ## Deploy
 
@@ -14,12 +18,7 @@ From this folder, signed in to the Cloudflare account that holds the `aglit.ai` 
 ```
 wrangler deploy
 wrangler secret put GAME_ORIGIN     # only when the game's address changes
+wrangler secret put EDGE_KEY        # only when the shared key changes
 ```
 
-Without the secret the Worker answers 503 "The game is not available right now."
-
-## Why a redirect
-
-The game is reached through Tailscale Funnel, which only answers for its own name, so a DNS alias cannot work. A
-Worker that passed traffic through would make every visitor look like the same address to the game's per-visitor
-limits; that needs a change in the game first (the server would have to trust the address the Worker passes on).
+Without `GAME_ORIGIN`, or when the game cannot be reached, the Worker answers 503 "The game is not available right now."

@@ -1,4 +1,4 @@
-# The address world.aglit.ai. One Worker, one route, one secret (GAME_ORIGIN). See README.md beside this file.
+# The address world.aglit.ai. One Worker, one route, two secrets (GAME_ORIGIN, EDGE_KEY). See README.md beside this file.
 name = "aglitica-world-address"
 main = "worker.js"
 compatibility_date = "2026-12-01"
