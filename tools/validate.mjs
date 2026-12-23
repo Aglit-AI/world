@@ -78,7 +78,8 @@ for (const k in D.VILLAGE.props) if (Math.abs(H(D.VILLAGE.props[k].x, D.VILLAGE.
 // new game + rules + save round trip
 core.newGame();
 const st = core.heroStats('sorrel'); if (!(st.maxHp > 0 && st.atk > 0)) E('heroStats');
-core.unlockHero('niv'); core.grantPartyXp(5000); if (core.G.party.heroes.sorrel.level < 5) E('xp curve too steep');
+core.unlockHero('niv'); core.grantPartyXp(5000); if (core.G.party.heroes.sorrel.xp || core.G.party.heroes.sorrel.level !== 1) E('xp must not raise heroes (GEAR.md: no levels)');
+if (core.G.world.gear !== 1) E('new game must be marked gear format');
 core.grant('weapon:dawnsplitter', 1, 'test'); core.grant('glowcap', 3, 'test'); core.G.quests.flags.windkite = true; core.G.world.waypoints.wl_meadow = true;
 const snap = core.serialize(); const json = JSON.stringify(snap);
 core.newGame(); if (!core.applySave(JSON.parse(json))) E('applySave failed');

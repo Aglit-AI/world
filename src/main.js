@@ -10,6 +10,7 @@ import * as world from './world.js';
 import * as veyrhowl from './anime/veyrhowl.js';
 import * as slimes from './anime/slimes.js';
 import * as pet from './pet/index.js';           // the player's own slime
+import * as gear from './gear.js';               // strength from built gear instead of levels (GEAR.md)
 import * as titlecast from './anime/titlecast.js';
 import * as trybox from './trybox.js';
 import * as stage from './anime/env/stage.js';   // light, post chain and the painted world
@@ -329,6 +330,7 @@ async function boot(hot) {
   guard('audio init', audio.init, ctx);
   guard('ui init', ui.init, ctx);
   guard('pet init', pet.init, ctx);
+  guard('gear init', gear.init, ctx);
   guard('hunts init', initHunts, ctx);
   guard('try box', trybox.init, {
     slime: () => { if (!pet.call()) throw new Error('no open ground'); },

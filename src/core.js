@@ -15,6 +15,7 @@ import {
   WAYPOINTS, SHRINES, CAMPS, CHESTS, QUEST_OBJECTS, STRUCTURES,
   WAYPOINT_MAP, SHRINE_MAP, CAMP_MAP, QUEST_OBJECT_MAP,
 } from './data.js';
+import { needsGearConversion, convertSave } from './gearsave.js';   // pure, no imports: old saves lose their levels once (GEAR.md)
 
 // -----------------------------------------------------------------------------
 // 1. EVENT BUS
@@ -639,7 +640,7 @@ function freshPersistent() {
     inv: { glint: 0, starseeds: 0, shards: 0, items: {}, weapons: [], relics: [], recipes: {}, nextUid: 1 },
     quests: { active: {}, done: {}, tracked: null, flags: {} },
     world: { waypoints: {}, chests: {}, shards: {}, shardsTotal: 0, shrines: {}, camps: {}, campsEver: {}, gather: {},
-             questObjects: {}, loomLevel: 0, bosses: {}, shop: {}, shopDay: 0, areas: {}, lastWaypoint: null },
+             questObjects: {}, loomLevel: 0, bosses: {}, shop: {}, shopDay: 0, areas: {}, lastWaypoint: null, gear: 1 },
     starcall: { pity5: 0, pity4: 0, total: 0, history: [] },
     commissions: { day: 0, list: [], bonusClaimed: false },
     stats: { kills: 0, chests: 0, reactions: 0, calls: 0, deaths: 0, cooked: 0, bossKills: 0 },
@@ -796,7 +797,8 @@ const _statCache = {};
  *   energyRate, healBonus, staminaSave, skillCdr, moveSpd }
  */
 export function heroStats(heroId) {
-  const h = G.party.heroes[heroId], def = HEROES[heroId], g = LEVELS.heroGrowth, k = h.level - 1;
+  // no hero levels (GEAR.md): h.level mirrors the weapon's make, h.body the armour's (gear.js keeps both)
+  const h = G.party.heroes[heroId], def = HEROES[heroId], g = LEVELS.heroGrowth, k = h.level - 1, kb = (h.body || h.level) - 1;
   accReset();
   const w = weaponByUid(h.weapon);
   let wAtk = 0, passive = null;
@@ -812,7 +814,7 @@ export function heroStats(heroId) {
   if (sigil) accAdd(RELICS[sigil.id].stats, relicMul(sigil));
   const buffs = G.partyFx.buffs;
   for (let i = 0; i < buffs.length; i++) if (!buffs[i].heroId || buffs[i].heroId === heroId) accAdd(buffs[i].stats, 1);
-  const baseHp = def.base.hp * (1 + g.hp * k), baseAtk = def.base.atk * (1 + g.atk * k), baseDef = def.base.def * (1 + g.def * k);
+  const baseHp = def.base.hp * (1 + g.hp * kb), baseAtk = def.base.atk * (1 + g.atk * k), baseDef = def.base.def * (1 + g.def * kb);
   let maxHp = Math.round(baseHp * (1 + _acc.hpPct) + _acc.hp);
   if (passive && (passive.kind === 'lowHp' || passive.kind === 'highHp')) {
     const frac = maxHp > 0 ? h.hp / maxHp : 1;
@@ -937,37 +939,17 @@ export function grant(ref, n = 1, source = '', opts) {
 /** Is the recipe known (default-known or learned)? */
 export const recipeKnown = (id) => !!(RECIPES[id] && (RECIPES[id].known || G.inv.recipes[id]));
 
-/**
- * Give XP to one hero, handling level-ups (hp rises by the gained max HP). Emits 'xp:gained' { heroId, amount }
- * and 'hero:levelup' { heroId, level, prev } once per call if the level changed. Returns levels gained.
- */
-export function grantXp(heroId, amount) {
-  const h = G.party.heroes[heroId];
-  if (!h || amount <= 0 || h.level >= LEVELS.maxHero) return 0;
-  const prev = h.level, hpBefore = heroStats(heroId).maxHp;
-  h.xp += Math.round(amount);
-  while (h.level < LEVELS.maxHero && h.xp >= xpToNext(h.level)) { h.xp -= xpToNext(h.level); h.level++; }
-  if (h.level >= LEVELS.maxHero) h.xp = 0;
-  emit('xp:gained', { heroId, amount });
-  if (h.level !== prev) {
-    if (h.hp > 0) h.hp = Math.min(heroStats(heroId).maxHp, h.hp + (heroStats(heroId).maxHp - hpBefore));
-    emit('hero:levelup', { heroId, level: h.level, prev });
-  }
-  return h.level - prev;
-}
-/** XP to every unlocked hero (quest rewards). */
-export function grantPartyXp(amount) { for (const id of HERO_IDS) if (G.party.heroes[id].unlocked) grantXp(id, amount); }
+// Heroes have no levels any more (GEAR.md): XP is never earned. Kept as no-ops so older callers stay harmless.
+export function grantXp(heroId, amount) { return 0; }
+export function grantPartyXp(amount) { /* no levels */ }
 
 /**
- * Unlock a hero and add it to the party (full HP, level = max(1, lowest current member level - 1)).
+ * Unlock a hero and add it to the party (full HP; its strength is its gear, see gear.js).
  * Emits 'hero:unlocked' { heroId, index }. No-op if already unlocked.
  */
 export function unlockHero(heroId) {
   const h = G.party.heroes[heroId];
   if (!h || h.unlocked) return false;
-  let lv = 99;
-  for (const id of G.party.members) lv = Math.min(lv, G.party.heroes[id].level);
-  h.level = lv === 99 ? 1 : Math.max(1, lv - 1);
   h.unlocked = true; h.xp = 0; h.energy = 0;
   if (G.party.members.indexOf(heroId) < 0 && G.party.members.length < C.MAX_PARTY) G.party.members.push(heroId);
   h.hp = heroStats(heroId).maxHp;
@@ -1122,6 +1104,12 @@ function mergeInto(dst, src) {
 export function applySave(data) {
   try {
     if (!isUsableSave(data)) return false;
+    if (needsGearConversion(data)) {         // a save from before Gear: convert once, keep the original beside it
+      const raw = JSON.stringify(data);
+      data = JSON.parse(raw);
+      convertSave(data);
+      try { if (hasWindow && window.localStorage && !window.localStorage.getItem(GAME.saveKey + '.pregear')) window.localStorage.setItem(GAME.saveKey + '.pregear', raw); } catch (err) { /* no room for a copy */ }
+    }
     newGame();
     const fresh = freshPersistent();
     for (const slice of ['party', 'inv', 'quests', 'world', 'starcall', 'commissions', 'stats']) {
