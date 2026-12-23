@@ -887,6 +887,9 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
   .set-row { flex-wrap: wrap; }
   .facts, .keys { grid-template-columns: 1fr 1fr; }
   .touch-on .hud-br { transform: scale(.92); transform-origin: right bottom; }
+  /* the base size bottoms out at 11px here; menus scroll, so give their small print a step up */
+  .menu-panel { font-size: 1.15em; }
+  .title-ver { font-size: .92em; }
 }
 @media (prefers-reduced-motion: reduce) {
   .bgstar, .ntag-mark, .dlg-next, .reticle::before, .lantern-idle .lantern { animation: none !important; }
