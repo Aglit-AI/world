@@ -71,8 +71,10 @@ export function farRows(list) { for (const [slot, x, z, hero, hp] of list) { con
 export function jump(slot, x, y, z) {
   const f = friends.get(slot);
   if (!f) return;
+  const T = G.sys.travel, ox = f.pos.x, oy = f.pos.y, oz = f.pos.z;
   f.buf.length = 0; f.track.live = false; f.pos.x = x; f.pos.y = y; f.pos.z = z;
-  if (f.visible) show('teleport', { x, y, z });
+  if (T) { if (f.visible) T.puff(ox, oy, oz, 'out'); T.puff(x, y, z, 'in'); }   // the poof at both ends (src/move/teleport.js)
+  else if (f.visible) show('teleport', { x, y, z });
 }
 export function act(m) { const f = friends.get(m.p); if (f && f.queue.length < 8) f.queue.push({ ...m, at: link.now() - link.trip }); }
 export function emote(slot, id) { const f = friends.get(slot); if (f) { f.emoteT = 1.8; f.emote = id; const h = f.shown; if (h && f.state === 'ground' && f.speed < 0.5) gesture(h, id); } }

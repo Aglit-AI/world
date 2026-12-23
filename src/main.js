@@ -388,6 +388,7 @@ async function boot(hot) {
     .catch((err) => console.warn('[main] playing together is not available', err));
 
   setMode('title');
+  import('./move/teleport.js').then((m) => m.init(ctx)).catch((err) => console.warn('[main] one-click travel is not available', err));   // MOVE.md
   emit('boot:progress', { label: 'Ready', frac: 1 });
   emit('boot:ready', { hasSave: !!(core.getBootSave() || hotData) });
   lastT = performance.now();

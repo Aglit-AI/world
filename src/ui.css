@@ -659,6 +659,12 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .mk-lamp > span { width: 1.85em; height: 1.85em; margin: -.925em 0 0 -.925em; }
 .mk-lamp > span { background: #dcd6e6; }
 .mk-lamp.lit > span { background: #fff1c9; box-shadow: 0 0 0 1.5px var(--ink), 0 0 .5em .15em rgba(255, 200, 58, .8); }
+/* one-click travel (src/move/teleport.js): places you can go to breathe a soft gold ring */
+.mk.go { cursor: pointer; }
+.mk.go > span::after { content: ''; position: absolute; inset: -.3em; border-radius: 50%; border: 2px solid rgba(255, 200, 58, .9); animation: mk-go 1.6s ease-out infinite; pointer-events: none; }
+.mk.go:hover > span, .mk.go:focus-visible > span { transform: scale(calc(var(--iz, 1) * 1.18)); }
+@keyframes mk-go { from { transform: scale(.85); opacity: .9; } to { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mk.go > span::after { animation: none; opacity: .6; } }
 .mk-npc > span { width: .7em; height: .7em; margin: -.35em 0 0 -.35em; background: var(--teal); }
 .mk-npc.has > span { width: 1.45em; height: 1.45em; margin: -.725em 0 0 -.725em; background: var(--paper); }
 .mk-camp.done > span, .mk-shrine.done > span { background: var(--paper-shade); opacity: .85; }

@@ -1536,7 +1536,7 @@ function wire() {
   on('chest:opened', (p) => { p = p || E; sfx('chest', at(p.x, p.z), p.tier); });
   on('shard:collected', (p) => { p = p || E; sfx('shard', null, (p.total | 0) % 6); });
   on('waypoint:activated', () => sfx('waypoint', null));
-  on('teleport', () => sfx('teleport', null));
+  on('teleport', () => { if (!(G.sys.travel && G.sys.travel.busy)) sfx('teleport', null); });   // one-click travel plays its own poof
   on('shrine:started', () => sfx('shrine:started', null));
   on('shrine:progress', (p) => { p = p || E; if (p.tick) return; if (p.ok === false) sfx('shrine:wrong', null); else sfx('shrine:note', null, p.cur); });
   on('shrine:failed', () => sfx('shrine:failed', null));

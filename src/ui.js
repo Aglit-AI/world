@@ -534,7 +534,7 @@ function buildHud() {
     const b = e.target.closest('[data-menu]');
     if (b && G.mode === 'play' && !justArrived()) { click(); openMenu(b.dataset.menu); }
   });
-  hud.mini.addEventListener('click', () => { if (G.mode === 'play' && !justArrived()) { click(); openMenu('map'); } });
+  hud.mini.addEventListener('click', (e) => { if (G.mode === 'play' && !justArrived()) { if (miniTravel(e)) return; click(); openMenu('map'); } });
   // interaction prompt doubles as a button (mouse without pointer lock, touch)
   bindVirtual(hud.prompt, 'interact');
   hud.br.querySelectorAll('[data-vb]').forEach((b) => bindVirtual(b, b.dataset.vb));
@@ -953,6 +953,14 @@ function mPlace(dx, dz, cy, sy, ppm, half, clampRim) {
   if (!_min && clampRim) { rx *= lim / d; ry *= lim / d; }
   _mx = half + rx; _my = half + ry;
   return _min || clampRim;
+}
+/** A click on a lit lamp or the house on the small map travels there (src/move/teleport.js). True when handled. */
+function miniTravel(e) {
+  const S = hud.miniS, r = hud.mini.getBoundingClientRect(), T = G.sys.travel;
+  if (!S || !T || !r.width) return false;
+  const ppm = S / 2 / MINI_RANGE, k = S / r.width, cy = Math.cos(G.cam.yaw), sy = Math.sin(G.cam.yaw), p = G.player.pos;
+  const rx = ((e.clientX - r.left) * k - S / 2) / ppm, ry = ((e.clientY - r.top) * k - S / 2) / ppm;   // mPlace, undone
+  return T.pickAt(p.x - (rx * cy + ry * sy), p.z + rx * sy - ry * cy, 12 / ppm);
 }
 function updateMinimap() {
   const S = hud.miniS;
@@ -1993,7 +2001,7 @@ function mapMarkersHtml() {
     if (!core.checkCond(b.requires) && !(w.bosses[id] && w.bosses[id].kills)) continue;
     h += mk(b.arena.x, b.arena.z, 'mk-boss', icon('boss', '#e8432e'), 'boss:' + id, b.name);
   }
-  for (const wp of WAYPOINTS) h += mk(wp.x, wp.z, 'mk-lamp' + (w.waypoints[wp.id] ? ' lit' : ''), icon('lamp', w.waypoints[wp.id] ? '#ffc83a' : '#b9b4c8'), 'wp:' + wp.id, wp.name);
+  for (const wp of WAYPOINTS) h += mk(wp.x, wp.z, 'mk-lamp' + (w.waypoints[wp.id] ? ' lit go' : ''), icon('lamp', w.waypoints[wp.id] ? '#ffc83a' : '#b9b4c8'), 'wp:' + wp.id, wp.name + (w.waypoints[wp.id] ? ' · click to go there' : ' · dark: walk to it and touch it to light it'));
   for (const n of G.npcs) {
     if (n.visible === false) continue;
     const def = n.def || NPCS[n.id] || {};
@@ -2002,7 +2010,7 @@ function mapMarkersHtml() {
   }
   const bc = hud.beacon;
   if (bc.has) h += mk(bc.x, bc.z, 'mk-obj', icon('lumen', '#ffe95e'), 'obj', 'Tracked objective');
-  if (G.sys.home && G.sys.home.mapMark) { const q = G.sys.home.mapMark(); if (q) h += mk(q.x, q.z, 'mk-home', q.icon, 'home', q.name); }
+  if (G.sys.home && G.sys.home.mapMark) { const q = G.sys.home.mapMark(); if (q) h += mk(q.x, q.z, 'mk-home go', q.icon, 'home', q.name + ' · click to go there'); }
   if (G.sys.worldboss) h += G.sys.worldboss.mapHtml(mk, icon);   // world foes (src/worldboss)
   if (G.sys.temples) h += G.sys.temples.mapHtml(mk, icon);       // temple doors (src/temples)
   if (G.sys.net) h += G.sys.net.mapHtml(mapPct);                 // friends and their pointers
@@ -2014,7 +2022,7 @@ function mapSideHtml() {
   const w = G.world, sel = menu.sel.mark || '';
   const count = (o) => { let n = 0; for (const k in o) n++; return n; };
   const i = sel.indexOf(':'), kind = i > 0 ? sel.slice(0, i) : sel, id = i > 0 ? sel.slice(i + 1) : '';
-  let card = '<div class="empty">Drag to pan, scroll or pinch to zoom. Pick a lit Waylamp to travel.</div>';
+  let card = '<div class="empty">Drag to pan, scroll or pinch to zoom. Click a lit Waylamp to go there at once.</div>';
   if (kind === 'wp' && WAYPOINT_MAP[id]) {
     const wp = WAYPOINT_MAP[id], lit = !!w.waypoints[id];
     card = '<div class="q-type">Waylamp · ' + esc(BIOMES[wp.biome] ? BIOMES[wp.biome].name : '') + '</div><div class="q-name">' + esc(wp.name) + '</div>' +
@@ -2132,7 +2140,7 @@ SCREENS.map = {
     v.side.innerHTML = mapSideHtml();
   },
 };
-ACT.mark = (arg) => { if (mapView.moved) return; menu.sel.mark = arg; SCREENS.map.refresh(); };
+ACT.mark = (arg) => { if (mapView.moved) return; const go = G.sys.travel ? G.sys.travel.pick(arg) : null; if (go === 'go') { closeMenu(); return; } if (go === 'no') return; menu.sel.mark = arg; SCREENS.map.refresh(); };
 ACT.zoom = (arg) => mapZoomAt(mapView.vw / 2, mapView.vh / 2, mapView.zoom * (arg === '1' ? 1.4 : 1 / 1.4));
 ACT.center = () => mapCenterOn(G.player.pos.x, G.player.pos.z);
 ACT.gohome = () => { if (goHome()) closeMenu(); };
