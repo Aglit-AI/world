@@ -12,11 +12,16 @@ import { createLink } from './link.js';
 import * as heroes from './heroes.js';
 import * as mobs from './mobs.js';
 import * as panel from './panel.js';
+import { choice, choose as keepChoice, FIRST_WAIT, nextWait } from './choice.js';
+import { words } from './phrases.js';
 
 const STEP = 1 / NET.TICK_HZ, LIFT_RANGE = 3.6, LIFT_TIME = 1.6;
 let ctx = null, link = null, joined = false, seq = 0, sendT = 0, lastSent = 0, profT = 0, profSig = '', env = null, own = null, noTell = false, myName = '', lift = null;
 let pins = [], poseT = 0, sandbox = false, broken = 0, returning = '', host = -1;
 const mutes = new Map();                                       // seat -> name of a player this window does not want to hear
+// shared worlds: whether this room is one, this seat's invite ticket, who came by invite, who is hidden, and the quiet search for a world
+let world = false, ticket = '', auto = false, autoT = 0, autoWait = FIRST_WAIT, told = false, held = false, waitPlay = false, lostSaid = false;
+const mates = new Set(), hides = new Map();
 
 const net = {
   get live() { return joined; },
@@ -29,6 +34,10 @@ const net = {
   get you() { return link.you; }, get room() { return link.room; }, get status() { return link.status; }, get sandbox() { return sandbox; }, get name() { return myName; }, get pins() { return pins; }, get lift() { return lift; }, get lock() { return link.lock; }, get hosting() { return host === link.you; },
   muted, mute, remove: (slot) => link.send({ t: 'remove', p: slot }), door: (o) => link.send({ t: 'door', ...o }), get shut() { return !!link.shut; },
   make, join, chat, emote, point, goTo, holdLift,
+  get world() { return world; }, get ticket() { return ticket; }, get choice() { return choice(); }, get seeking() { return auto && !joined; },
+  /** Free words: in a private room, or between people who came by invite. With strangers only gestures and phrases. */
+  get canTalk() { return joined && (!world || [...mates].some((s) => heroes.get(s))); },
+  isMate: (slot) => mates.has(slot), say, report, hide, hidden, choose,
 };
 export function init(c) {
   ctx = c;
@@ -37,6 +46,7 @@ export function init(c) {
   on('action:start', acted);
   on('player:teleport', teleported);
   on('game:start', started);
+  on('mode:changed', () => { if (waitPlay && playing()) started(); });
   on('party:changed', () => { profT = 0; }); on('equip:changed', () => { profT = 0; });
   document.addEventListener('visibilitychange', () => { if (joined && document.hidden) sendState(true); });
   setInterval(() => { if (joined && performance.now() - lastSent > 600) sendState(document.hidden); }, 500);   // frames stop in a hidden tab, the seat must not
@@ -68,21 +78,48 @@ const me = () => ({ ...kit(), hero: G.player.heroId, ...place() });
 const playing = () => G.mode !== 'boot' && G.mode !== 'title';
 
 function make(name, pass) { if (!playing()) return; myName = cleanText(name, NET.NAME_MAX) || 'Warden'; link.open({ t: 'make', name: myName, pass: pass || undefined, clock: { h: Math.min(23.99, Math.max(0, G.time.hours)), d: Math.max(1, G.time.day | 0) }, ...me() }); }
-function join(code, name, pass) {
+function join(code, name, pass, mate) {
   const room = cleanCode(code);
   if (!room) { closed('A room code has ' + NET.CODE_LEN + ' letters. Please check it.', 'code'); return; }
   if (!playing()) return;
   myName = cleanText(name, NET.NAME_MAX) || 'Warden';
-  link.open({ t: 'join', room, name: myName, pass: pass || undefined, ...me() });
+  link.open({ t: 'join', room, name: myName, pass: pass || undefined, with: mate || undefined, ...me() });
 }
 /** A journey was opened: go back to the seat this window had, or answer an invitation. */
 function started() {
+  if (!playing()) { waitPlay = true; return; }             // 'game:start' can come just before the mode turns to play
+  waitPlay = false;
   if (joined) leave();
   const kept = link.kept(), asked = cleanCode(new URLSearchParams(location.search).get('room') || '');
   if (kept && (!asked || asked === kept.room)) { returning = kept.room; link.back(kept, kit()); return; }
-  if (asked) setTimeout(() => panel.open(asked), 600);
+  const mate = String(new URLSearchParams(location.search).get('with') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
+  held = false; told = false; autoWait = FIRST_WAIT;
+  if (asked && mate) { auto = false; join(asked, panel.nameToUse(), '', mate); return; }     // a friend's invite: straight into their world
+  if (asked) { setTimeout(() => panel.open(asked), 600); return; }
+  const c = choice();
+  if (c === 'world') autoJoin(); else if (c === 'private') make(panel.nameToUse());
 }
-function leave() { if (link.status !== 'off') link.leave(); solo(); }
+function leave() { clearTimeout(autoT); auto = false; if (link.status !== 'off') link.leave(); solo(); }
+/** Into a shared world, no code, no button: the server picks one with room, or opens a new one. Never holds up the game. */
+function autoJoin() {
+  clearTimeout(autoT); autoT = 0;
+  if (!playing() || joined || held || choice() !== 'world' || link.status === 'connecting' || link.status === 'lost') return;
+  auto = true;
+  myName = cleanText(panel.nameToUse(), NET.NAME_MAX) || 'Warden';
+  link.open({ t: 'any', name: myName, clock: { h: Math.min(23.99, Math.max(0, G.time.hours)), d: Math.max(1, G.time.day | 0) }, ...me() });
+  panel.refresh();
+}
+function later(ms) { clearTimeout(autoT); autoT = setTimeout(autoJoin, ms); }
+/** How to play, picked in the panel and remembered: a shared world, a private room, or alone. */
+function choose(c, name) {
+  if (!keepChoice(c)) return;
+  if (name !== undefined) panel.keepName(name);
+  held = false; told = false; autoWait = FIRST_WAIT;
+  if (c === 'alone') { held = true; leave(); return; }
+  if (c === 'world' && joined && world) return;
+  if (joined) leave();
+  if (c === 'world') autoJoin(); else make(panel.nameToUse());
+}
 function solo() {
   if (!joined) return;
   joined = false; lift = null; pins = []; host = -1;
@@ -93,35 +130,46 @@ function solo() {
 }
 
 // ---- what the link tells us --------------------------------------------------------------------------------------------------
-function state(status) { panel.refresh(); if (status === 'lost' && joined) panel.line('Connection lost. Trying to come back…'); }
-function closed(text, code, room) { const was = joined; solo(); panel.said(text, code); returning = '';
-  if (code === 'seat') panel.open(room);                                    // only the seat is gone: the room is still there
-  else if (was) emit('toast', { text, kind: 'warn' }); panel.refresh(); }
+function state(status) { panel.refresh(); if (status === 'lost' && joined && !lostSaid) { lostSaid = true; panel.line('Connection lost. Trying to come back…'); } }   // once per break, not on every try
+function closed(text, code, room) { const was = joined, seeking = auto && !was, back = !!returning; solo(); returning = ''; auto = false;
+  if (seeking) {                                                            // no shared world now: play alone at once, say so once, try again quietly
+    if (!told) { told = true; emit('toast', { text: code === 'busy' ? 'Every shared world is full. You play alone and join one later.' : 'No shared world answers right now. You play alone and join it later.', kind: 'warn' }); }
+    later(autoWait); autoWait = nextWait(autoWait); panel.refresh(); return;
+  }
+  panel.said(text, code);
+  if (code === 'seat' && !world && choice() !== 'world') panel.open(room);  // only the seat is gone: the room is still there
+  else if (was) emit('toast', { text, kind: 'warn' });
+  if (choice() === 'world' && !held && code !== 'other' && code !== 'removed') later(was || back ? 1500 : autoWait);
+  panel.refresh(); }
 function welcome(m) {
   const again = joined;
   if (!again && atHome()) goHome();                          // still in the own world here, so the house closes and lets go as always
   if (!again) { own = { hours: G.time.hours, day: G.time.day }; mobs.start(); } else mobs.reset();
-  joined = true; returning = ''; host = m.host === undefined ? -1 : m.host; sandbox = !!m.sandbox; profSig = ''; profT = 0.2;
-  heroes.clear();
-  for (const c of m.players) if (c.p !== m.you) heroes.add(c); else myName = c.n;
+  joined = true; returning = ''; auto = false; told = false; lostSaid = false; autoWait = FIRST_WAIT; clearTimeout(autoT);
+  world = m.world === 1 || m.world === true; ticket = typeof m.ticket === 'string' ? m.ticket.slice(0, 32) : '';
+  host = m.host === undefined ? -1 : m.host; sandbox = !!m.sandbox; profSig = ''; profT = 0.2;
+  heroes.clear(); mates.clear(); if (!again) hides.clear();
+  for (const c of m.players) if (c.p !== m.you) { const f = heroes.add(c); if (c.f) mates.add(c.p); f.hidden = hidden(c.p); } else myName = c.n;
   setEnv(m.env);
   if (!again && Math.hypot(m.at[0] - G.player.pos.x, m.at[2] - G.player.pos.z) > 6) moveHero(m.at[0], m.at[2]);
   if (G.mode === 'play' || G.mode === 'menu' || G.mode === 'dialogue') sendState(false);
   for (const o of m.owed || []) message(o);
-  panel.line(again ? 'You are back in the room.' : 'You are in room ' + m.room + '.');
+  const others = m.players.length - 1;
+  panel.line(again ? 'You are back in the ' + (world ? 'shared world.' : 'room.') : world ? 'You are in a shared world.' + (others > 0 ? ' ' + others + (others === 1 ? ' other is here.' : ' others are here.') : '') : 'You are in room ' + m.room + '.');
   panel.refresh();
 }
 function snapshot(s) { if (!joined) return; heroes.sample(s.time, s.players); mobs.sample(s.time, s.enemies); }
 
 const HEAR = {
-  in(m) { heroes.add(m); panel.line(m.n + ' has arrived.'); panel.refresh(); },
-  out(m) { const f = heroes.get(m.p); if (f) panel.line(f.name + (m.why === 'lost' ? ' lost the way.' : m.why === 'removed' ? ' was sent away.' : ' has left.')); heroes.drop(m.p); panel.refresh(); },
+  in(m) { const f = heroes.add(m); if (m.f) mates.add(m.p); else mates.delete(m.p); f.hidden = hidden(m.p); panel.line(m.n + (m.f ? ' has come to play with you.' : ' has arrived.')); panel.refresh(); },
+  out(m) { mates.delete(m.p); const f = heroes.get(m.p); if (f) panel.line(f.name + (m.why === 'lost' ? ' lost the way.' : m.why === 'removed' ? ' was sent away.' : ' has left.')); heroes.drop(m.p); panel.refresh(); },
   idle(m) { const f = heroes.get(m.p); if (!f) return; f.idle = !!m.on; panel.line(f.name + (m.on ? ' is losing the connection…' : ' is back.')); panel.refresh(); },
   host(m) { host = m.p; if (m.p === link.you) panel.line('You look after the room now.'); panel.refresh(); },
   door(m) { panel.line(m.room !== m.was ? 'The room has a new code: ' + m.room + '. Only people you give it to can find it.' : m.shut ? 'Nobody new can come in now.' : 'People with the code can come in again.'); panel.refresh(); },
   prof(m) { heroes.look(m.p, m.l); },
   act(m) { heroes.act(m); },
   chat(m) { if (!muted(m.p)) panel.chat(m.p, m.m); },
+  say(m) { const w = words(m.id); if (w && !muted(m.p)) panel.chat(m.p, w); },
   emote(m) { if (muted(m.p)) return; heroes.emote(m.p, m.id); panel.emoted(m.p, m.id); },
   tp(m) { heroes.jump(m.p, m.x, m.y, m.z); },
   map(m) { heroes.farRows(m.l); },
@@ -130,7 +178,7 @@ const HEAR = {
   mob: mobs.group, gone: mobs.gone, sim: mobs.sim, h: mobs.struck, hp: mobs.health, sts: mobs.statuses, foe: mobs.foe, kill: mobs.kill, camp(m) { mobs.campCleared(m); if (CAMP_MAP[m.id] && !(m.who || []).includes(link.you) && need().includes(m.id)) panel.line('Others cleared ' + CAMP_MAP[m.id].name + '. It fills up again for your story once nobody stands near it.'); }, boss: mobs.boss, lure: mobs.lured,
   mark(m) { if (muted(m.p)) return; pins = pins.filter((p) => p.slot !== m.p); pins.push({ slot: m.p, x: m.x, z: m.z, t: 14 }); const y = Math.max(heightAt(m.x, m.z), 0), o = { x: m.x, y, z: m.z, color: heroes.colorOf(m.p), radius: 0.8 }; spawnFx('pillar', { ...o, dur: 1.4 }); spawnFx('ring', { ...o, radius: 2.4, dur: 0.6 }); panel.pinned(m.p); },
   revive(m) { revived(m); },
-  no(m) { if (m.code === 'call') emit('toast', { text: m.m, kind: 'warn' }); else panel.said(m.m, m.code); },
+  no(m) { if (m.code === 'call') emit('toast', { text: m.m, kind: 'warn' }); else if (m.code === 'chat' || m.code === 'phrase') panel.line(m.m); else panel.said(m.m, m.code); },
 };
 function message(m) {
   const fn = Object.hasOwn(HEAR, m.t) ? HEAR[m.t] : null;
@@ -237,6 +285,19 @@ function call(d, x, z) { return link.send({ t: 'call', d, x, z }) ? d : null; }
 function muted(slot) { const f = heroes.get(slot); return !!f && mutes.get(slot) === f.name; }
 function mute(slot) { const f = heroes.get(slot); if (!f) return; if (muted(slot)) mutes.delete(slot); else { mutes.set(slot, f.name); pins = pins.filter((p) => p.slot !== slot); panel.hush(slot); } panel.refresh(); }
 function chat(text) { const m = cleanText(text, NET.CHAT_MAX); return m && joined ? link.send({ t: 'chat', m }) : false; }
+function say(id) { return joined && !!words(id) && link.send({ t: 'say', id }); }
+/** Report a player; enough reports from different players send them out of a shared world. The reporter stops seeing and hearing them at once. */
+function report(slot) {
+  const f = heroes.get(slot);
+  if (!f || !joined) return false;
+  link.send({ t: 'report', p: slot });
+  if (!muted(slot)) mute(slot);
+  if (!hidden(slot)) hide(slot);
+  panel.line(f.name + ' is reported and hidden for you. Thank you.');
+  return true;
+}
+function hidden(slot) { const f = heroes.get(slot); return !!f && hides.get(slot) === f.name; }
+function hide(slot) { const f = heroes.get(slot); if (!f) return; if (hidden(slot)) { hides.delete(slot); f.hidden = false; } else { hides.set(slot, f.name); f.hidden = true; } panel.refresh(); }
 function emote(id) {
   if (!joined || !link.send({ t: 'emote', id })) return;
   panel.emoted(link.you, id);

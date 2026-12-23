@@ -118,7 +118,7 @@ function place(f, t, dt) {
 /** The body to show right now (built on first need), or null when nothing is to be drawn. */
 function figure(f, d) {
   const id = HERO_IDS[f.hero] || 'sorrel';
-  const want = f.seen && d < FAR_HIDE;
+  const want = f.seen && d < FAR_HIDE && !f.hidden;
   if (f.shown && (!want || f.shown.heroId !== id)) { f.shown.root.visible = false; if (want) f.actT = 0; f.shown = null; }
   f.visible = want;
   if (!want) return null;

@@ -47,7 +47,8 @@ export async function start(root, attach) {
   // the proxy in front adds the player's address last; everything before that could be made up
   const last = (req) => String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
   // without that header every player would share the proxy's address: then nobody may connect rather than everybody under one allowance
-  coop = attach(server, { origin, maxLinks: 96, maxPerIp: 16, ipOf: cfg.forwarded === true ? last : () => '' });
+  // limits agreed with Hosting for worlds filled by default: 16 players in all, 8 per world (NET.MAX_PLAYERS), 4 per address, 3 worlds opened per address
+  coop = attach(server, { origin, maxLinks: 16, maxPerIp: 4, roomsPerIp: 3, maxRooms: 8, ipOf: cfg.forwarded === true ? last : () => '' });
   attachLink(server, cfg.forwarded === true ? { origin, ipOf: last } : { origin });     // The Creator link (LINK.md 6 lists the paths a proxy must pass)
   // live replies come from the reply service on a Mac (server/voice/_mac/service.mjs); without these two settings the characters keep to their written lines
   const { AGLIT_VOICE_URL: url, AGLIT_VOICE_TOKEN: token } = process.env;
