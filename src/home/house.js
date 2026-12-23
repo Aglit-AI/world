@@ -12,6 +12,7 @@ import { G } from '../core.js';
 import { HOUSE, HOUSE_WORDS, EXTRAS, HOMES } from './catalog.js';
 import { WALL_IN, WALL_OUT, eachBay, bayAt, sideLen, isDoor, mainDoor, houseIn, houseOut, resizeBays } from './rules.js';
 import { kitHas } from './kitset.js';
+import { join, veil } from './pieces.js';
 import * as tend from './tend.js';
 import { h as el, btn, row, side, padPanel, dropSide } from './panel.js';
 
@@ -79,6 +80,7 @@ function construct(h) {
     else if (kit) {
       if (c === 'w') at(low); else if (c === 'D' || c === 'o') { at(stem + '_door'); at(h.wall === 3 || c === 'o' ? 'doorframe_stone' : 'doorframe_wood', 0, { lod: 1 }); } else { const k = c === 'W' ? 'wide' : 'thin'; at(`${stem}_window_${k}`); at('window_' + k); if (has('shutters')) at('shutters_' + k); }
     } else { const H = HOLE[c], slot = h.wall === 3 ? 'stone' : 'plaster', bar = (x0, x1, y0, y1) => { if (x1 > x0 && y1 > y0) slab(g, slot, x1 - x0, y1 - y0, 0.34, (x0 + x1) / 2, (y0 + y1) / 2, -0.11); }; if (!H) bar(-1, 1, 0, 3); else { bar(-1, H[0], 0, 3); bar(H[1], 1, 0, 3); bar(H[0], H[1], H[3], 3); bar(H[0], H[1], 0, H[2]); if (H[2]) slab(g, 'glassDay', H[1] - H[0], H[3] - H[2], 0.06, 0, (H[2] + H[3]) / 2, -0.1); } }
+    slab(g, 'timber', 2, 0.06, 0.48, 0, 3.03, -0.13);
     if (c !== 'a') innerWall(inner[b.s], b, c, paper);
     if (!isDoor(c)) { slab(g, 'stone', 2.02, 0.30, 0.14, 0, 0.09, 0.13); slab(out.stubs[b.s], c === 'a' || h.wall === 2 ? 'timber' : h.wall ? 'stone' : 'plaster', 2, 0.46, 0.34, 0, 0.23, -0.12); slab(out.stubs[b.s], 'timber', 2.02, 0.07, 0.42, 0, 0.49, -0.12); } else for (const e of [-0.81, 0.81]) { slab(out.stubs[b.s], h.wall ? 'stone' : 'plaster', 0.38, 0.46, 0.34, e, 0.23, -0.12); slab(out.stubs[b.s], 'timber', 0.4, 0.07, 0.42, e, 0.49, -0.12); }
     if (isDoor(c)) { slab(out.floor, 'stone', 1.5, 0.16, 0.75, 0, -0.02, 0.42); if (c === 'D' && kit) { const q = piece(new THREE.Group(), 'door_plank', 0, 0, 0, 0, 1), p = new THREE.Group(); p.add(q); q.traverse((m) => { m.userData.lkNoInk = false; }); const [x, z] = off(-0.51, -0.06); p.position.set(x, 0, z); p.rotation.y = ry; p.userData = { ry, x, z, side: b.s }; mergeStatic(p); out.leaves.push(p); } }
@@ -110,16 +112,21 @@ const still = (g) => { g.traverse((n) => { n.matrixAutoUpdate = false; n.updateM
 const spec = (h) => [h.i, h.w, h.d, h.s, h.wall, h.roof, h.ridge, h.floor, h.paper, h.bays, h.add].join();
 /** The whole house as one group with one mesh per material. */
 function buildClosed(h) { const c = construct(h), g = new THREE.Group(); g.name = 'house'; for (const q of [c.floor, ...c.sides, c.top]) g.add(q); mergeStatic(g); const o = new THREE.Group(); o.add(g); still(g); for (const l of c.leaves) o.add(l); return { group: o, body: g, leaves: c.leaves, lamp: c.lamp, porch: c.porch, awning: c.awning, smoke: c.smoke }; }
-/** The same house in parts that can be shown one by one. */
-function buildOpen(h) { const c = construct(h), g = new THREE.Group(); g.name = 'open house'; mergeStatic(c.floor); g.add(still(c.floor)); for (let s = 0; s < 4; s++) { mergeStatic(c.sides[s]); mergeStatic(c.stubs[s]); g.add(still(c.sides[s]), still(c.stubs[s])); } return { group: g, sides: c.sides, stubs: c.stubs, cut: [false, false, false, false] }; }
+/** The same house in nine parts (floor, four sides, four low walls), joined to few draws; veil() lowers a side. */
+function buildOpen(h) { const c = construct(h), g = new THREE.Group(), parts = [c.floor, ...c.sides, ...c.stubs]; g.name = 'open house'; for (const q of parts) mergeStatic(q); const set = join(parts.map((group) => ({ group }))); g.add(...set); for (const q of parts) for (const m of q.children) if (m.geometry) m.geometry.dispose(); return { group: g, set, cut: [null, null, null, null] }; }
+// all closed houses are drawn together; the one that is open, carried or changed is left out
+let town = [], veiled = new Set();
+function joinTown() { for (const m of town) { m.geometry.dispose(); m.removeFromParent(); } const l = [...views.values()]; town = l.length ? join(l.map((v) => ({ group: v.closed.body, m: new THREE.Matrix4().makeRotationY(v.h.q * HALF_PI).setPosition(home.X0 + v.h.x, v.h.y, home.Z0 + v.h.z) }))) : []; l.forEach((v, n) => { v.n = n; }); for (const m of town) root.add(m); for (const i of [...veiled]) if (views.has(i)) veil(town, views.get(i).n, true); else veiled.delete(i); }
+function hideBody(i, hide) { const v = views.get(i); if (!v || veiled.has(i) === hide) return; if (hide) veiled.add(i); else veiled.delete(i); veil(town, v.n, hide); }
 const free = (g) => { g.traverse((n) => { if (n.isMesh && n.geometry && !n.geometry.userData.lkHide && n.geometry !== BOX && n.geometry !== lampGeo) n.geometry.dispose(); }); g.removeFromParent(); };
 
 function place(v) { const h = v.h; for (const g of [v.closed.group, v.open && v.open.group]) if (g) { g.position.set(home.X0 + h.x, h.y, home.Z0 + h.z); g.rotation.y = h.q * HALF_PI; g.updateMatrixWorld(true); } }
 function sync() {
-  const now = new Set(); for (const h of home.plot.houses) { now.add(h.i); let v = views.get(h.i); const k = spec(h); if (v && v.key !== k) { drop(v); views.delete(h.i); v = null; } if (!v) { v = { key: k, h, closed: buildClosed(h), open: null, swing: 0 }; views.set(h.i, v); root.add(v.closed.group); } v.h = h; place(v); }
+  const now = new Set(); for (const h of home.plot.houses) { now.add(h.i); let v = views.get(h.i); const k = spec(h); if (v && v.key !== k) { drop(v); views.delete(h.i); v = null; } if (!v) { v = { key: k, h, closed: buildClosed(h), open: null, n: 0 }; v.closed.body.removeFromParent(); views.set(h.i, v); root.add(v.closed.group); } v.h = h; place(v); }
   for (const [i, v] of views) if (!now.has(i)) { drop(v); views.delete(i); if (active === i) active = null; }
+  joinTown();
 }
-function drop(v) { free(v.closed.group); if (v.open) free(v.open.group); v.open = null; }
+function drop(v) { free(v.closed.group); free(v.closed.body); if (v.open) free(v.open.group); v.open = null; }
 function openOf(v) { if (!v.open) { v.open = buildOpen(v.h); root.add(v.open.group); v.open.group.visible = false; place(v); } return v.open; }
 
 // ---------- plan: which house is seen open, and which walls are low ----------
@@ -129,10 +136,10 @@ export const lookInside = (i) => { wantOpen = i || 0; };
 export const openNow = () => shownOpen;
 /** Is wall s of the open house lowered? */
 export const lowered = (s) => { const v = views.get(shownOpen); return !!(v && v.open && v.open.cut[s]); };
-function setOpen(i) { if (i === shownOpen) return; const a = views.get(shownOpen), b = views.get(i); if (a) { a.closed.body.visible = true; for (const l of a.closed.leaves) l.visible = true; if (a.open) a.open.group.visible = false; } shownOpen = b ? i : 0; if (b) { openOf(b).group.visible = true; b.closed.body.visible = false; b.open.cut.fill(null); cutaway(b); } const d = home.part('decor'); if (d && d.openHouse) d.openHouse(shownOpen); }
+function setOpen(i) { if (i === shownOpen) return; const a = views.get(shownOpen), b = views.get(i); if (a) { hideBody(a.h.i, false); for (const l of a.closed.leaves) l.visible = true; if (a.open) a.open.group.visible = false; } shownOpen = b ? i : 0; if (b) { openOf(b).group.visible = true; hideBody(i, true); b.open.cut.fill(null); cutaway(b); } const d = home.part('decor'); if (d && d.openHouse) d.openHouse(shownOpen); }
 function cutaway(v) {
   const c = G.three.camera.position, h = v.h, t = home.tending, px = t ? home.X0 + h.x : G.player.pos.x, pz = t ? home.Z0 + h.z : G.player.pos.z; let dx = c.x - px, dz = c.z - pz; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; let any = false;
-  for (let s = 0; s < 4; s++) { const a = (h.q + s) * HALF_PI, k = dx * Math.sin(a) + dz * Math.cos(a), was = v.open.cut[s], cut = was === null ? k > 0.1 : was ? k > 0.02 : k > 0.19; if (cut !== was) { v.open.cut[s] = cut; v.open.sides[s].visible = !cut; v.open.stubs[s].visible = cut; any = true; } }
+  for (let s = 0; s < 4; s++) { const a = (h.q + s) * HALF_PI, k = dx * Math.sin(a) + dz * Math.cos(a), was = v.open.cut[s], cut = was === null ? k > 0.1 : was ? k > 0.02 : k > 0.19; if (cut !== was) { v.open.cut[s] = cut; veil(v.open.set, 1 + s, cut); veil(v.open.set, 5 + s, !cut); any = true; } }
   if (any) { for (const f of v.closed.leaves) f.visible = !v.open.cut[f.userData.side]; const d = home.part('decor'); if (d && d.wallsMoved) d.wallsMoved(); }
 }
 
@@ -181,7 +188,7 @@ export function lampSpots() { const o = []; for (const v of views.values()) if (
 let smoke = null, smokeN = 0;
 function makeSmoke() {
   const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uLK: { value: null }, uT: { value: 0 }, uPx: { value: 900 } }, vertexShader: 'attribute vec2 aS; uniform float uT, uPx; varying float vA; void main(){ float t = fract(uT*.11 + aS.x); vec3 p = position + vec3(sin(t*5. + aS.y*6.)*.18 + t*t*1.3, t*2.7, cos(t*4. + aS.y*9.)*.14 + t*t*.7); vec4 v = viewMatrix*vec4(p, 1.); gl_Position = projectionMatrix*v; vA = smoothstep(0., .12, t)*(1. - smoothstep(.45, 1., t))*(1. - smoothstep(70., 110., -v.z)); gl_PointSize = uPx*(.30 + t*.85)/max(-v.z, .5); }',
-    fragmentShader: 'uniform vec3 uC; varying float vA; void main(){ vec2 q = gl_PointCoord*2. - 1.; float d = dot(q, q); if (d > 1.) discard; gl_FragColor = vec4(mix(vec3(.62,.60,.72), vec3(.93,.90,.92), smoothstep(.5, -.6, q.y + d*.3)), vA*.55*smoothstep(1., .55, d)); }' }); delete m.uniforms.uLK;
+    fragmentShader: 'uniform vec3 uC; varying float vA; void main(){ vec2 q = gl_PointCoord*2. - 1.; float d = dot(q, q); if (d > 1.) discard; gl_FragColor = vec4(mix(vec3(.62,.60,.72), vec3(.93,.90,.92), smoothstep(.5, -.6, q.y + d*.3)), vA*.42*(1. - d)*(1. - d*.5)); }' }); delete m.uniforms.uLK;
   m.fragmentShader = m.fragmentShader.replace('uniform vec3 uC; ', ''); smoke = new THREE.Points(new THREE.BufferGeometry(), m); smoke.frustumCulled = false; smoke.visible = false; smoke.renderOrder = 3; smoke.userData.noOutline = true; smoke.raycast = () => {}; root.add(smoke);
 }
 function smokeSpots() { const P = [], S = []; for (const v of views.values()) if (v.closed.smoke) { const c = v.closed.smoke, [x, z] = houseOut(v.h, c[0], c[2]); for (let i = 0; i < 6; i++) { P.push(home.X0 + x, v.h.y + c[1], home.Z0 + z); S.push(i / 6, (i * 0.37 + v.h.i * 0.21) % 1); } } smokeN = P.length / 3; smoke.geometry.dispose(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(S, 2)); smoke.geometry = g; }
@@ -224,10 +231,10 @@ function tools() {
     update(e) { const q = pickHouse(); showMark(q && q.bay, q && q.bay ? q.h : null); }, down(e) { const q = pickHouse(); if (!q || !q.bay) { tend.say('Press a ground floor wall.', true); return; } const h = q.h, c = HOUSE.bays[e.opt], b = h.bays.slice(0, q.bay.k) + c + h.bays.slice(q.bay.k + 1); if (![...b].some(isDoor)) { tend.say('A house needs a way in. Make another door first.', true); snd('ui_error'); return; } if (b === h.bays) return; sel = h.i; const r = home.apply({ t: 'house', a: 'set', i: h.i, v: { bays: b } }); if (!r.ok) tend.say(r.reason, true); else snd('ui_click'); } });
   tend.registerTool({ id: 'shift', group: 'house', key: 'Digit4', label: 'Shift', icon: '<path d="M7 17V9l5-4 5 4v8z" fill="#e6b95a"/><path d="M1.500 13h4M3.500 11l-2 2 2 2M22.500 13h-4M20.500 11l2 2-2 2M12 23v-4M10 21l2 2 2-2"/>', hint: 'Press a house and drag it. R turns it. What stands inside comes along.', leave() { held = null; leave(); },
     down() { const q = pickHouse(); if (!q) { tend.say('Press a house.', true); return; } held = { h: q.h, dx: null }; rot = q.h.q; sel = q.h.i; },
-    preview(e) { if (!held) return null; const h = held.h, [x, z] = near(e); held.at = [x, z]; views.get(h.i) && (views.get(h.i).closed.group.visible = false); showSpare({ ...h }, x, z, rot); const op = { t: 'house', a: 'set', i: h.i, v: { x, z, q: rot } }; const no = reasonAt(op); if (no && !(x === h.x && z === h.z && rot === h.q)) tend.say(no, true); return op; },
+    preview(e) { if (!held) return null; const h = held.h, [x, z] = near(e); held.at = [x, z]; if (views.get(h.i)) { views.get(h.i).closed.group.visible = false; hideBody(h.i, true); } showSpare({ ...h }, x, z, rot); const op = { t: 'house', a: 'set', i: h.i, v: { x, z, q: rot } }; const no = reasonAt(op); if (no && !(x === h.x && z === h.z && rot === h.q)) tend.say(no, true); return op; },
     held(e) { if (held) this.preview(e); }, turn(d) { if (held) spin(d); else { const q = pickHouse(); if (q) { sel = q.h.i; set({ q: (q.h.q + (d > 0 ? 1 : 3)) % 4 }); } } },
-    up(e) { if (!held) return; const h = held.h, [x, z] = near(e); held = null; hideSpare(); const v = views.get(h.i); if (v) v.closed.group.visible = true; if (x === h.x && z === h.z && rot === h.q) return; const r = home.apply({ t: 'house', a: 'set', i: h.i, v: { x, z, q: rot } }); if (!r.ok) { tend.say(r.reason, true); snd('ui_error'); } else snd('ui_click'); },
-    cancel() { if (held && views.get(held.h.i)) views.get(held.h.i).closed.group.visible = true; held = null; hideSpare(); }, update() { if (!held) { const q = pickHouse(); showMark(null, q ? q.h : null, true); } else showMark(null, null); } });
+    up(e) { if (!held) return; const h = held.h, [x, z] = near(e); held = null; hideSpare(); const v = views.get(h.i); if (v) { v.closed.group.visible = true; hideBody(h.i, false); } if (x === h.x && z === h.z && rot === h.q) return; const r = home.apply({ t: 'house', a: 'set', i: h.i, v: { x, z, q: rot } }); if (!r.ok) { tend.say(r.reason, true); snd('ui_error'); } else snd('ui_click'); },
+    cancel() { if (held && views.get(held.h.i)) { views.get(held.h.i).closed.group.visible = true; hideBody(held.h.i, false); } held = null; hideSpare(); }, update() { if (!held) { const q = pickHouse(); showMark(null, q ? q.h : null, true); } else showMark(null, null); } });
   tend.registerTool({ id: 'takedown', group: 'house', key: 'Digit5', label: 'Take down', icon: '<path d="M4 20v-7l6-6 3 3M20 20v-7l-3-3" fill="none"/><path d="M4 20h16"/><path d="M12 12l5-7M10 14l2-2 2 1.500"/>', hint: 'Press a house to take it down. Its furniture stays.', leave, update() { const q = pickHouse(); showMark(null, q ? q.h : null, true); }, down() { const q = pickHouse(); if (!q) return; const r = home.apply({ t: 'house', a: 'del', i: q.h.i }); if (r.ok) { snd('ui_click'); tend.say('Taken down. Z brings it back.', false); } } });
 }
 const goTo = (h) => { home.focus.x = home.X0 + h.x; home.focus.z = home.Z0 + h.z; };
@@ -243,5 +250,5 @@ function refitPanel(host) {
   else if (tab === 'extras') box.append(row('Around the house', EXTRAS.map(([id, name, bit]) => btn(name, () => set({ add: h.add ^ bit }), { on: (h.add & bit) !== 0, off: id === 'balcony' && h.s < 2 }))));
   else box.append(row('Floor', swatches(HOUSE_WORDS.floors, 'floor')), row('Wall colour', swatches(HOUSE_WORDS.papers, 'paper')), row(null, [btn('Furnish it', () => tend.use('furnish'))]));
 }
-export const debug = () => ({ active, open: shownOpen, sel, houses: [...views.values()].map((v) => ({ i: v.h.i, draws: v.closed.body.children.length + v.closed.leaves.reduce((a, l) => a + l.children.length, 0), tris: tris(v.closed.group), openParts: v.open ? v.open.group.children.length : 0, cut: v.open ? v.open.cut : null })) });
+export const debug = () => ({ active, open: shownOpen, sel, townDraws: town.length, houses: [...views.values()].map((v) => ({ i: v.h.i, tris: tris(v.closed.body), leaves: v.closed.leaves.length, openDraws: v.open ? v.open.set.length : 0, cut: v.open ? v.open.cut : null })) });
 const tris = (g) => { let n = 0; g.traverse((m) => { if (m.isMesh && m.geometry.index) n += m.geometry.index.count / 3; }); return Math.round(n); };

@@ -9,6 +9,7 @@ import * as data from './data.js';
 import * as world from './world.js';
 import * as veyrhowl from './anime/veyrhowl.js';
 import * as slimes from './anime/slimes.js';
+import * as pet from './pet/index.js';           // the player's own slime
 import * as titlecast from './anime/titlecast.js';
 import * as trybox from './trybox.js';
 import * as stage from './anime/env/stage.js';   // light, post chain and the painted world
@@ -174,6 +175,7 @@ function frame(rawDt) {
   if (G.mode === 'play' || live) guard('enemies', enemies.update, live ? dt : sdt);
   if (G.mode === 'play' || live) guard('veyrhowl', veyrhowl.update, live ? dt : sdt);
   if (G.mode === 'play' || G.mode === 'dialogue') guard('slimes', slimes.update, dt);
+  guard('pet', pet.update, dt);
   guard('hunts', updateHunts, sdt);
   if (G.mode === 'play' || live) guard('combat', combat.update, sdt);
   if (G.sys.talk) guard('talk', G.sys.talk.update, dt);
@@ -184,6 +186,7 @@ function frame(rawDt) {
     if (!(home && home.tending && homeCamera(dt))) guard('camera', player.updateCamera, dt);
     guard('title cast', titlecast.update, dt);
   }
+  guard('pet page', pet.frame, dt);                         // changing its look: its own camera, after the game's
   guard('hunts late', updateHunts.late, dt);
   guard('audio', audio.update, dt);
   guard('ui', ui.update, dt);
@@ -302,7 +305,7 @@ async function boot(hot) {
     bootFailure('This game needs WebGL, and this browser has it turned off. Try another browser, or switch on hardware acceleration.');
     return;
   }
-  Object.assign(G.sys, { world, player, input, combat, enemies, fx, audio, quests, ui });
+  Object.assign(G.sys, { world, player, input, combat, enemies, fx, audio, quests, ui, pet });
   installDebug();
 
   const progress = async (label, frac) => { emit('boot:progress', { label, frac }); await breathe(); };
@@ -324,9 +327,10 @@ async function boot(hot) {
   guard('quests init', quests.init, ctx);
   guard('audio init', audio.init, ctx);
   guard('ui init', ui.init, ctx);
+  guard('pet init', pet.init, ctx);
   guard('hunts init', initHunts, ctx);
   guard('try box', trybox.init, {
-    slime: () => { if (!slimes.call()) throw new Error('no open ground'); },
+    slime: () => { if (!pet.call()) throw new Error('no open ground'); },
     beast: () => { if (!window.__dbg.beast()) throw new Error('no open ground'); },
     foe: (id) => { if (!window.__dbg.foe(id)) throw new Error('no room, or three already here'); },
     hunt: (id) => { const h = G.sys.hunt; const r = h && h.debug.start(id); if (!r || !r.ok) throw new Error((r && r.reason) || 'the hunt could not start'); setTimeout(() => h.debug.reveal(), 900); },

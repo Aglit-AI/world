@@ -17,8 +17,11 @@ let home = null, own = null, live = new Map(), guests = new Map(), nextGuest = 1
 export function init(api) {
   home = api.home; own = api.own;
   on('hit', (p) => { if (!p) return; const e = p.enemy || p.source; if (e && e._made) { lastBlow = G.time.now; lastFoe = e; } else if (p.target !== 'enemy' && fighting()) lastBlow = G.time.now; });
+  on('home:changed', (c) => { if (here && c && (c.all || c.houses?.length || c.items || c.water)) aside(); });
   on('creature:down', (p) => { const q = p && (live.get(p.n) || guests.get(p.n)); if (q) { q.down = UP_AGAIN; q.gone = 1.2; } });
 }
+/** A house or a wall now stands where somebody was: they step aside. */
+function aside() { for (const q of live.values()) { const o = q.s || (q.e && q.e.alive ? q.e : null); if (!o) continue; world.resolveCircle(o.x, o.z, 0.35, spot); if (Math.hypot(spot.x - o.x, spot.z - o.z) > 0.05 || home.waterAt(o.x, o.z) > 0.6) drop(q); } }
 const spot = { x: 0, z: 0, hit: false };
 /** The nearest free, dry point within six metres, or null. */
 function room(x, z, r) { for (let d = 0; d <= 6; d += 0.75) for (let k = 0; k < (d ? 10 : 1); k++) { const a = k / 10 * PI * 2 + d, px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d; if (!home.owns(px, pz, -0.5) || home.waterAt(px, pz) > 0.35) continue; world.resolveCircle(px, pz, r, spot); if (Math.hypot(spot.x - px, spot.z - pz) < 0.05) return { x: px, z: pz }; } return null; }

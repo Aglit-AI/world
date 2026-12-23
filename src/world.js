@@ -9,13 +9,14 @@
 import * as THREE from 'three';
 import {
   G, C, TAU, on, emit, clamp, clamp01, lerp, smoothstep, damp, makeRng, rand, hash2, valueNoise2, fbm2,
-  TERRAIN, heightAt, slopeAt, biomeAt, biomeWeights, isReserved, gatherNodes, phaseForHour,
+  TERRAIN, heightAt, slopeAt, biomeAt, biomeWeights, isReserved, gatherNodes, phaseForHour, laneInside,
 } from './core.js';
 import {
-  BIOMES, BIOME_IDS, SKY_KEYS, WEATHER, WORLD, VILLAGE, TEMPLE, UPDRAFTS, ELEMENTS, NPCS,
+  BIOMES, BIOME_IDS, SKY_KEYS, WEATHER, WORLD, VILLAGE, TEMPLE, UPDRAFTS, ELEMENTS, NPCS, LOOM,
   WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, QUEST_OBJECTS, STRUCTURES,
 } from './data.js';
 import * as stage from './anime/env/stage.js';
+import { WALLS, FENCES, HEDGES, TREES, BEDS, POSTS, STRINGS, GATES, THINGS } from './lanternrest.js';
 import {
   INK, toonMat, glowMat, setRimColor, addOutline, outlineTree, instancedOutline,
   part, mergeGeometries, canvasTexture, softDotTexture, inkLimit,
@@ -174,16 +175,16 @@ let mapCanvas = null;
 
 // Dirt trails between landmarks (terrain tint only; scenery keeps off them).
 const ROADS = [
-  [[-20, 300], [-4, 278], [-2, 262], [-8, 248], [-2, 215], [14, 182], [30, 156]],
+  ...VILLAGE.lanes.map((l) => l.pts),                                      // inside the village; the next four go on from their ends
+  [[-8, 250], [-2, 215], [14, 182], [30, 156]],
   [[14, 182], [60, 186], [96, 186]],
-  [[-20, 300], [8, 306], [40, 300], [90, 292], [141, 290], [190, 268], [236, 246], [262, 236], [300, 236], [340, 238], [371, 234]],
-  [[-20, 300], [-36, 309], [-50, 308], [-80, 300], [-108, 250], [-111, 220]],
+  [[25, 301.2], [40, 300], [90, 292], [141, 290], [190, 268], [236, 246], [262, 236], [300, 236], [340, 238], [371, 234]],
+  [[-49, 308], [-80, 300], [-108, 250], [-111, 220]],
   [[-80, 300], [-150, 290], [-211, 268], [-250, 210], [-240, 160], [-232, 124]],
   [[-232, 122], [-262, 95], [-300, 60], [-335, 20], [-352, -8], [-366, -30]],
   [[30, 156], [60, 120], [98, 74], [150, 10], [190, -50], [228, -88], [255, -125], [300, -170], [350, -212], [372, -230]],
   [[-232, 122], [-228, -18], [-200, -120], [-140, -200], [-114, -300], [-70, -340], [-34, -350]],
-  [[-20, 300], [-22, 330], [-24, 342]], [[-20, 300], [-20, 272]], [[-20, 300], [-44, 294]], [[-20, 300], [4, 291]], [[-20, 300], [5, 320]],
-  [[8, 306], [1.5, 317], [1, 330], [2, 346], [-2, 362], [-6, 381]],        // past the star altar to the homestead gate (HOME.md)
+  [[-9.5, 352], [-5.6, 364], [-6, 381]],                                    // from the foot of Lamp Lane to the homestead gate (HOME.md)
 ];
 let roadSeg = null; // Float32Array [x0,z0,x1,z1, minx,minz,maxx,maxz] per segment
 function buildRoads() {
@@ -196,8 +197,9 @@ function buildRoads() {
 }
 /** Distance to the nearest (slightly wobbly) trail, capped at 99. */
 function roadDist(x, z) {
-  const wx = x + (valueNoise2(x * 0.021, z * 0.021, 71) - 0.5) * 9;
-  const wz = z + (valueNoise2(x * 0.021 + 40, z * 0.021 - 17, 72) - 0.5) * 9;
+  const wob = 9 * smoothstep(54, 84, Math.hypot(x - VILLAGE.x, z - VILLAGE.z));      // straight between the houses, wandering outside
+  const wx = x + (valueNoise2(x * 0.021, z * 0.021, 71) - 0.5) * wob;
+  const wz = z + (valueNoise2(x * 0.021 + 40, z * 0.021 - 17, 72) - 0.5) * wob;
   let best = 9801;
   const s = roadSeg;
   for (let i = 0; i < s.length; i += 8) {
@@ -277,8 +279,7 @@ function buildTerrainColors() {
       const roadK = smoothstep(4.6, 2.0, rd) * (1 - cliffK) * (1 - snowK * 0.6);
       r = lerp(r, dr * 1.12, roadK * 0.85); g = lerp(g, dg * 1.1, roadK * 0.85); bl = lerp(bl, db * 1.06, roadK * 0.85);
       // village plaza, temple plateau and causeway: worn stone
-      const dv = Math.hypot(x - VILLAGE.x, z - VILLAGE.z);
-      const plazaK = smoothstep(21, 15, dv);
+      const plazaK = smoothstep(-1.8, 0.4, laneInside(x, z));
       r = lerp(r, dr * 1.1, plazaK); g = lerp(g, dg * 1.08, plazaK); bl = lerp(bl, db * 1.05, plazaK);
       const dt = Math.hypot(x - TEMPLE.x, z - TEMPLE.z);
       let stoneK = smoothstep(TEMPLE.plateauR + 3, TEMPLE.plateauR - 6, dt);
@@ -421,6 +422,11 @@ function buildMapCanvas() {
     d[o] = toS(r); d[o + 1] = toS(g); d[o + 2] = toS(b); d[o + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
+  for (const b of VILLAGE.buildings) {             // the roofs of Lanternrest
+    ctx.save(); ctx.translate((b.x + HALF) / SIZE * S, (b.z + HALF) / SIZE * S); ctx.rotate(-b.yaw);
+    const w = b.w / SIZE * S, d2 = b.d / SIZE * S; ctx.fillStyle = 'rgba(60,44,70,.75)'; ctx.fillRect(-w / 2 - 0.4, -d2 / 2 - 0.4, w + 0.8, d2 + 0.8);
+    ctx.fillStyle = b.roof; ctx.fillRect(-w / 2, -d2 / 2, w, d2); ctx.restore();
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -1530,7 +1536,26 @@ function scatterVegetation() {
       }
     }
   }
+  villagePlants(buckets);
   return buckets;
+}
+
+/** The trees, hedges and flower beds of Lanternrest (lanternrest.js) join the wild ones, so they cost no extra draws. */
+function villagePlants(buckets) {
+  const rng = makeRng(5150);
+  const add = (kind, x, z, sc) => {
+    if (!VEG[kind] && !stage.kitReady()) return;
+    const key = (Math.min(VEG_REGIONS - 1, ((z + HALF) / VEG_RSIZE) | 0) * VEG_REGIONS + Math.min(VEG_REGIONS - 1, ((x + HALF) / VEG_RSIZE) | 0)) + '|meadow|' + kind;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push(x, heightAt(x, z) - 0.04, z, sc, rng() * TAU, rng.range(0.94, 1.06));
+  };
+  for (const [kind, x, z, sc] of TREES) { add(kind, x, z, sc); addStaticCircle(x, z, 0.42 * sc); }
+  for (const [kind, x, z, n, r] of BEDS) for (let i = 0; i < n; i++) { const a = i * 2.4 + rng() * 0.8, d = r * Math.sqrt((i + 0.3) / n); add(kind, x + Math.cos(a) * d, z + Math.sin(a) * d, rng.range(0.7, 1.05)); }
+  for (const run of HEDGES) for (let k = 0; k < run.length - 1; k++) {
+    const [ax, az] = run[k], [bx2, bz2] = run[k + 1], len = Math.hypot(bx2 - ax, bz2 - az), n = Math.max(2, Math.round(len / 0.85));
+    for (let i = 0; i <= n; i++) add('bush', lerp(ax, bx2, i / n) + rng.range(-0.08, 0.08), lerp(az, bz2, i / n) + rng.range(-0.08, 0.08), rng.range(0.76, 0.98));
+    addStaticBox((ax + bx2) / 2, (az + bz2) / 2, len + 0.8, 0.9, Math.atan2(az - bz2, bx2 - ax));
+  }
 }
 
 function buildVegetation() {
@@ -1742,9 +1767,11 @@ function place(site, kit, x, y, z, yaw = 0) {
 /** A village piece from the model kit when it is loaded, otherwise the simple one that make() builds. */
 function dress(site, type, x, y, z, yaw, data, make) {
   const lights = stage.piece(type, x, y, z, yaw, data);
-  if (!lights) { const k = make(); if (k) place(site, k, x, y, z, yaw); return; }
+  if (!lights) { const k = make && make(); if (k) place(site, k, x, y, z, yaw); return null; }
   const c = Math.cos(yaw), s = Math.sin(yaw);
   for (const l of lights) addLamp(x + l[0] * c + l[2] * s, y + l[1], z - l[0] * s + l[2] * c, l[3], !!l[4]);
+  if (lights.step) { const [lx, lz, w, d] = lights.step; addStaticBox(x + lx * c + lz * s, z - lx * s + lz * c, w, d, yaw); }
+  return lights;
 }
 /** A thin square bar from point a to point b (ropes, wires). */
 function beam(c, th, ax, ay, az, bx2, by2, bz2) {
@@ -1919,37 +1946,31 @@ function wellKit(b) {
   return k;
 }
 
-function signTexture(text) {
-  return canvasTexture(512, 160, (ctx, w, h) => {
-    ctx.fillStyle = '#fff6e0'; ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#241f3d'; ctx.lineWidth = 8; ctx.strokeRect(10, 10, w - 20, h - 20);
-    ctx.strokeStyle = '#e0a03a'; ctx.lineWidth = 3; ctx.strokeRect(22, 22, w - 44, h - 44);
-    ctx.fillStyle = '#241f3d'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    let px = 64;
-    ctx.font = '600 ' + px + 'px Fredoka, "Trebuchet MS", sans-serif';
-    while (ctx.measureText(text).width > w - 90 && px > 20) { px -= 4; ctx.font = '600 ' + px + 'px Fredoka, "Trebuchet MS", sans-serif'; }
-    ctx.fillText(text, w / 2, h / 2 + 3);
-    ctx.fillStyle = '#e0a03a';
-    for (const sx of [44, w - 44]) { ctx.beginPath(); ctx.arc(sx, h / 2, 6, 0, TAU); ctx.fill(); }
+function signTexture(text, w, h) {
+  return canvasTexture(w, h, (ctx) => {
+    ctx.fillStyle = '#54394a'; ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 0.16; ctx.fillStyle = '#2c1d33';                    // the grain of three planks
+    for (let i = 1; i < 3; i++) ctx.fillRect(0, h * i / 3 - 1.5, w, 3);
+    for (let i = 0; i < 26; i++) ctx.fillRect((i * 137) % w, (i * 71) % h, 40 + (i * 53) % 120, 1.5);
+    ctx.globalAlpha = 1; ctx.fillStyle = '#f3dcae'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    let px = h * 0.56; const font = () => { ctx.font = '700 ' + px + 'px Philosopher, Georgia, serif'; };
+    font(); while (ctx.measureText(text).width > w - h * 0.5 && px > 14) { px -= 2; font(); }
+    ctx.fillText(text, w / 2, h * 0.53);
   });
 }
-/** Free-standing two-post sign board at world (x, z), facing yaw. Board backing goes into the site; the text is two planes. */
-function addSign(site, text, x, z, yaw, wide = 2.5) {
-  const y = heightAt(x, z), k = newKit();
-  k.main.push(bx(WOOD_D, 0.14, 2.7, 0.14, -wide / 2 - 0.05, 1.2, 0), bx(WOOD_D, 0.14, 2.7, 0.14, wide / 2 + 0.05, 1.2, 0), bx(WOOD, wide, 0.82, 0.07, 0, 2.05, 0), bx(WOOD_D, wide + 0.5, 0.1, 0.2, 0, 2.6, 0));
-  place(site, k, x, y, z, yaw);
-  const mat = toonMat('#ffffff', { map: signTexture(text), ramp: 'terrain', rim: 0 });
-  const geo = new THREE.PlaneGeometry(wide - 0.12, 0.7);
-  for (const s of [1, -1]) {
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set(x + Math.sin(yaw) * 0.045 * s, y + 2.05, z + Math.cos(yaw) * 0.045 * s);
-    m.rotation.y = yaw + (s < 0 ? Math.PI : 0);
-    m.userData.noOutline = true;
-    m.matrixAutoUpdate = false; m.updateMatrix();
-    scene.add(m);
+/** Where each kind of house carries its name: [lx, y, lz out of the front wall, width, 'arm' (sticks out over the lane) | 'flat'] */
+const SIGN_AT = { hall: [0, 4.35, 0.86, 4.4, 'flat'], inn: [1.75, 3.25, 0.1, 2.0, 'arm'], smithy: [0, 2.36, 3.05, 3.0, 'flat'], tower: [0, 3.62, 0.34, 3.4, 'flat'], watchpost: [-1.45, 2.5, 0.42, 1.7, 'flat'] };
+function addSign(site, b, y) {
+  const at = SIGN_AT[b.kind]; if (!at) return;
+  const [lx, ly, out, wide, how] = at, front = b.kind === 'tower' ? b.w / 2 - 0.55 : b.kind === 'watchpost' ? (b.w - 1.4) / 2 : (b.d - 0.9) / 2, arm = how === 'arm', h = arm ? 0.5 : 0.5;
+  const p = toWorld(b.x, b.z, b.yaw, lx, front + out), x = p.x, z = p.z;
+  dress(site, arm ? 'sign' : 'board', x, y + ly, z, b.yaw, { w: wide, h: 0.62 }, () => { const k = newKit(); k.main.push(arm ? bx(WOOD_D, 0.07, 0.56, wide, 0, 0, wide / 2 + 0.16) : bx(WOOD_D, wide, 0.62, 0.08, 0, 0, 0)); return k; });
+  const mat = toonMat('#ffffff', { map: signTexture(b.sign, 512, Math.round(512 * h / (wide - 0.1))), ramp: 'terrain', rim: 0 }), geo = new THREE.PlaneGeometry(wide - 0.1, h);
+  for (const s of arm ? [1, -1] : [1]) {
+    const m = new THREE.Mesh(geo, mat), yaw = arm ? b.yaw + s * Math.PI / 2 : b.yaw, q = arm ? wide / 2 + 0.16 : 0;
+    m.position.set(x + Math.sin(b.yaw) * q + Math.sin(yaw) * 0.045, y + ly, z + Math.cos(b.yaw) * q + Math.cos(yaw) * 0.045); m.rotation.y = yaw;
+    m.userData.noOutline = true; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m);
   }
-  const c = Math.cos(yaw), s = Math.sin(yaw);
-  addStaticCircle(x - (wide / 2) * c, z + (wide / 2) * s, 0.22); addStaticCircle(x + (wide / 2) * c, z - (wide / 2) * s, 0.22);
 }
 
 /** Lantern post: leaning wooden pole with a curled arm and a hanging paper lantern. */
@@ -1963,180 +1984,75 @@ function lampPostKit(tint = '#ffd27a', h = 3.3) {
   return k;
 }
 
-const villageBoxes = []; // footprints (x, z, r) of buildings for dressing placement
-function villageFree(x, z, pad) {
-  for (let i = 0; i < villageBoxes.length; i += 3) if (Math.hypot(x - villageBoxes[i], z - villageBoxes[i + 1]) < villageBoxes[i + 2] + pad) return false;
-  return keepClear(x, z, pad);
-}
-
+/** What each small thing blocks: [width, depth] of a box, or one radius. */
+const SOLID = { bench: [2.0, 0.6], planter: 0.78, trough: [2.1, 0.9], pots: 0.4, wood: [2.5, 0.95], barrels: 0.62, garden: [4.0, 4.6], wagon: [2.0, 3.9], cart: [3.0, 1.1], baskets: 0.45 };
 function buildVillage() {
-  const site = newKit(), V = VILLAGE, gy = heightAt(V.x, V.z);
+  const site = newKit(), V = VILLAGE, gy = heightAt(V.x, V.z), byId = {};
   for (const b of V.buildings) {
-    const y = heightAt(b.x, b.z);
-    let k;   // builds the simple version
+    const y = heightAt(b.x, b.z); byId[b.id] = b;
+    let k = () => houseKit(b);   // builds the simple version
     if (b.kind === 'tower') { k = () => towerKit(b); addStaticCircle(b.x, b.z, b.w / 2 - 0.15); }
     else if (b.kind === 'watchpost') { k = () => watchpostKit(b); addStaticBox(b.x, b.z, b.w - 1.4, b.d - 1.4, b.yaw); }
     else if (b.kind === 'stall') { k = () => stallKit(b.roof, b.wall, b.trim, b.w, b.d, b.h, false); addStaticBox(b.x, b.z, b.w, b.d * 0.8, b.yaw); }
     else if (b.kind === 'well') { k = () => wellKit(b); addStaticCircle(b.x, b.z, 1.45); }
-    else { k = () => houseKit(b); addStaticBox(b.x, b.z, b.w - 0.9, b.d - 0.9, b.yaw); }
+    else if (b.kind === 'loomhouse') {       // open: only the posts and the low board wall at the back stand in the way
+      k = () => { const q = newKit(); for (const sx of [-1, 1]) for (const sz of [-1, 1]) q.main.push(bx(b.trim, 0.2, b.h, 0.2, sx * (b.w / 2 - 0.3), b.h / 2, sz * (b.d / 2 - 0.3))); roofPart(q, b.roof, b.trim, b.trim, b.w / 2 + 0.3, b.d / 2 + 0.3, b.h, 1.6, 0.3); return q; };
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const p = toWorld(b.x, b.z, b.yaw, sx * (b.w / 2 - 0.3), sz * (b.d / 2 - 0.3)); addStaticCircle(p.x, p.z, 0.24); }
+      const p = toWorld(b.x, b.z, b.yaw, 0, -b.d / 2 + 0.3); addStaticBox(p.x, p.z, b.w - 0.6, 0.3, b.yaw);
+    } else addStaticBox(b.x, b.z, b.w - 0.9, b.d - 0.9, b.yaw);
     dress(site, b.kind, b.x, y, b.z, b.yaw, b, k);
-    stage.addOccluder(b.kind === 'tower' || b.kind === 'well' ? { x: b.x, z: b.z, r: b.w / 2 + 1.1, s: 0.6 } : { x: b.x, z: b.z, hx: b.w / 2 - 0.8, hz: b.d / 2 - 0.8, ry: b.yaw, r: 1.7, s: 0.6 });
-    villageBoxes.push(b.x, b.z, Math.hypot(b.w, b.d) / 2);
+    if (b.sign) addSign(site, b, y);
+    stage.addOccluder(b.kind === 'tower' || b.kind === 'well' ? { x: b.x, z: b.z, r: b.w / 2 + 1.1, s: 0.6 } : { x: b.x, z: b.z, hx: b.w / 2 - 0.8, hz: b.d / 2 - 0.8, ry: b.yaw, r: 1.7, s: b.kind === 'loomhouse' ? 0.4 : 0.6 });
   }
-  // signs beside the doors
-  for (const b of V.buildings) {
-    if (!b.sign) continue;
-    const front = (b.kind === 'tower' ? b.w / 2 : (b.d - 1) / 2) + (b.kind === 'hall' ? 3.6 : b.kind === 'smithy' ? 4.2 : 2.2);
-    let placed = false;
-    for (const side of [1, -1]) {
-      const p = toWorld(b.x, b.z, b.yaw, side * (b.w / 2 - 0.6), front);
-      if (!keepClear(p.x, p.z, 1.6)) continue;
-      addSign(site, b.sign, p.x, p.z, b.yaw);
-      villageBoxes.push(p.x, p.z, 1.5);
-      placed = true;
-      break;
-    }
-    if (!placed) { const p = toWorld(b.x, b.z, b.yaw, b.w / 2 + 2.2, front + 1.5); addSign(site, b.sign, p.x, p.z, b.yaw); villageBoxes.push(p.x, p.z, 1.5); }
+  // walls and fences, corner to corner
+  const runs = (list, type, thick, make) => list.forEach((run, n) => { for (let i = 0; i < run.length - 1; i++) {
+    const [ax, az] = run[i], [bx2, bz2] = run[i + 1], len = Math.hypot(bx2 - ax, bz2 - az), x = (ax + bx2) / 2, z = (az + bz2) / 2, yaw = Math.atan2(az - bz2, bx2 - ax);
+    dress(site, type, x, heightAt(x, z), z, yaw, { len, i: n * 7 + i }, () => { const k = newKit(); k.main.push(make(len)); return k; });
+    addStaticBox(x, z, len + 0.1, thick, yaw); stage.addOccluder({ x, z, hx: len / 2, hz: 0.1, ry: yaw, r: 0.8, s: 0.5 });
+  } });
+  runs(WALLS, 'drywall', 0.56, (l) => bx(STONE, l, 0.9, 0.5, 0, 0.42, 0));
+  runs(FENCES, 'fence', 0.2, (l) => bx(WOOD, l, 0.12, 0.1, 0, 0.7, 0));
+  // lamp posts, strings of lanterns from house to house, gates
+  for (const [x, z, yaw] of POSTS) {
+    dress(site, 'post', x, heightAt(x, z), z, yaw, { h: 3.7 }, () => lampPostKit('#ffd27a', 3.3));
+    stage.addOccluder({ x, z, r: 0.9, s: 0.5 }); addStaticCircle(x, z, 0.22);
   }
-  // plaza: lantern posts in a ring, strings of little lanterns between them, benches, planters
-  const posts = [];
-  for (let i = 0; i < 8; i++) {
-    const a = (i + 0.5) / 8 * TAU, x = V.x + Math.sin(a) * 16.5, z = V.z + Math.cos(a) * 16.5;
-    if (!villageFree(x, z, 1.2)) continue;
-    dress(site, 'post', x, gy, z, a + Math.PI / 2, { h: 5.1 }, () => lampPostKit('#ffd27a', 4.8));   // tall: the strings must clear the follow camera
-    stage.addOccluder({ x, z, r: 0.9, s: 0.5 });
-    addStaticCircle(x, z, 0.22);
-    posts.push([x, z, a]);
-  }
-  const beadCols = ['#ffd27a', '#ff9ab0', '#9fe0ff', '#c9b8ff', '#b8f0a0'];
-  for (let i = 0; i < posts.length; i++) {
-    const a = posts[i], b = posts[(i + 1) % posts.length];
-    if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 15) continue;
-    dress(site, 'garland', 0, gy + 5.0, 0, 0, { ax: a[0], az: a[1], bx: b[0], bz: b[1], i }, () => { const k = newKit();
-    for (let s = 1; s < 10; s++) {
-      const t = s / 10, x = lerp(a[0], b[0], t), z = lerp(a[1], b[1], t), y = gy + 5.05 - Math.sin(t * Math.PI) * 0.75;
-      k.bead.push(sp(beadCols[(s + i) % 5], 0.11, x, y, z, 1, 1.3, 1, 0));
-      if (s % 3 === 0) addLamp(x, y, z, beadCols[(s + i) % 5]);
-    }
-    for (let s = 0; s < 10; s++) {
-      const t0 = s / 10, t1 = (s + 1) / 10;
-      k.ground.push(beam(INK, 0.035, lerp(a[0], b[0], t0), gy + 5.2 - Math.sin(t0 * Math.PI) * 0.75, lerp(a[1], b[1], t0), lerp(a[0], b[0], t1), gy + 5.2 - Math.sin(t1 * Math.PI) * 0.75, lerp(a[1], b[1], t1)));
-    }
-    place(site, k, 0, 0, 0, 0); return null; });
-  }
-  for (let i = 0; i < 8; i++) {
-    const a = i / 8 * TAU, x = V.x + Math.sin(a) * 13.2, z = V.z + Math.cos(a) * 13.2;
-    if (!villageFree(x, z, 1.6) || roadDist(x, z) < 2.6) continue;
-    const k = newKit();
-    if (i % 2 === 0) {
-      k.main.push(bx(WOOD, 2.0, 0.12, 0.55, 0, 0.5, 0), bx(WOOD, 2.0, 0.5, 0.1, 0, 0.85, -0.25, -0.15, 0, 0), bx(WOOD_D, 0.12, 0.5, 0.5, -0.8, 0.25, 0), bx(WOOD_D, 0.12, 0.5, 0.5, 0.8, 0.25, 0));
-      addStaticBox(x, z, 2.0, 0.6, a + Math.PI);
-    } else {
-      k.main.push(cy(STONE, 0.75, 0.65, 0.55, 8, 0, 0.27, 0), cy('#6a4a3a', 0.66, 0.66, 0.06, 8, 0, 0.54, 0));
-      for (let f = 0; f < 6; f++) k.main.push(sp(FLOWERS[(f + i) % 5], 0.2, Math.cos(f * 1.05) * 0.38, 0.7, Math.sin(f * 1.05) * 0.38, 1, 0.8, 1, 0));
-      k.main.push(sp('#5fc86a', 0.34, 0, 0.72, 0, 1, 0.7, 1, 0));
-      addStaticCircle(x, z, 0.78);
-    }
-    dress(site, i % 2 === 0 ? 'bench' : 'planter', x, gy, z, a + Math.PI, { i }, () => k);
-    stage.addOccluder({ x, z, r: 1.4, s: 0.5 });
-  }
-  // stepping stones along the lanes
-  const lanes = [[-20, 272], [-44, 294], [4, 291], [5, 320], [-24, 342], [-36, 309], [8, 306]];
-  const rng = makeRng(7001);
-  for (const l of lanes) {
-    const len = Math.hypot(l[0] - V.x, l[1] - V.z), ux = (l[0] - V.x) / len, uz = (l[1] - V.z) / len;
-    for (let t = 15.6; t < len - 1.5; t += 1.45) {
-      const x = V.x + ux * t + rng.range(-0.25, 0.25), z = V.z + uz * t + rng.range(-0.25, 0.25);
-      if (!keepClear(x, z, -0.6)) continue;
-      const slab = bx(rng() < 0.5 ? '#d8d0e0' : '#c2bad0', rng.range(0.8, 1.15), 0.07, rng.range(0.6, 0.85), x, heightAt(x, z) + 0.02, z, 0, Math.atan2(ux, uz) + rng.range(-0.3, 0.3), 0);
-      if (!stage.piece('stone', x, heightAt(x, z), z, 0, { r: x * 3.1 + z, s: 0.62 + 0.22 * Math.abs(Math.sin(x * 5.3 + z)) })) site.ground.push(slab);
-    }
-  }
-  // garden plots, barrels and crates beside the houses
-  for (const b of V.buildings) {
-    if (b.kind !== 'house' && b.kind !== 'inn' && b.kind !== 'smithy') continue;
-    const hs = hashKey(b.id);
-    const g = toWorld(b.x, b.z, b.yaw, (hs % 2 ? 1 : -1) * (b.w / 2 + 3.0), -0.5);
-    const gx = g.x, gz = g.z;
-    if (b.kind === 'house' && villageFree(gx, gz, 3.4) && Math.hypot(gx - V.x, gz - V.z) < V.radius - 5) {
-      const k = newKit();
-      for (const sx of [-1, 1]) for (let i = -2; i <= 2; i++) k.main.push(bx(WOOD, 0.12, 0.9, 0.12, sx * 1.9, 0.4, i * 1.1));
-      for (const sx of [-1, 1]) for (const hh of [0.35, 0.7]) k.main.push(bx(WOOD_D, 0.07, 0.09, 4.5, sx * 1.9, hh, 0));
-      for (let i = -1; i <= 1; i++) k.main.push(bx(WOOD, 0.12, 0.9, 0.12, i * 0.95, 0.4, -2.2), bx(WOOD_D, 1.9, 0.09, 0.07, i === 0 ? 0 : i * 0.95, i === 0 ? 0.7 : 0.35, -2.2));
-      for (let r = -1; r <= 1; r++) {
-        k.ground.push(bx('#7a5a40', 0.7, 0.1, 3.6, r * 1.1, 0.03, 0));
-        for (let i = 0; i < 5; i++) k.main.push(sp(r === 0 ? '#ff9a4a' : '#6fd070', 0.18, r * 1.1, 0.2, -1.5 + i * 0.75, 1, r === 0 ? 0.9 : 1.2, 1, 0));
-      }
-      dress(site, 'garden', gx, heightAt(gx, gz), gz, b.yaw, {}, () => k);
-      addStaticBox(gx, gz, 4.0, 4.6, b.yaw);
-      villageBoxes.push(gx, gz, 3);
-    }
-    const c = toWorld(b.x, b.z, b.yaw, (hs % 2 ? -1 : 1) * (b.w / 2 + 0.9), b.d / 2 - 1.6);
-    const cx = c.x, cz = c.z;
-    if (villageFree(cx, cz, 0.9)) {
-      const k = newKit();
-      k.main.push(cy(WOOD, 0.42, 0.38, 0.95, 8, 0, 0.47, 0), cy(WOOD_D, 0.44, 0.44, 0.07, 8, 0, 0.25, 0), cy(WOOD_D, 0.44, 0.44, 0.07, 8, 0, 0.72, 0),
-        bx(WOOD, 0.75, 0.7, 0.75, 0.2, 0.35, -1.0, 0, 0.3, 0), bx(WOOD_D, 0.6, 0.5, 0.6, 0.15, 0.95, -1.0, 0, 0.8, 0));
-      dress(site, 'barrels', cx, heightAt(cx, cz), cz, b.yaw, {}, () => k);
-      stage.addOccluder({ x: cx, z: cz, r: 1.5, s: 0.5 });
-      addStaticCircle(cx, cz, 0.55);
-      villageBoxes.push(cx, cz, 1.3);
-    }
-  }
-  // lantern gates where the lanes leave the village
-  for (const g of [[-3, 268, 0.1], [38, 301, Math.PI / 2], [-76, 300, Math.PI / 2]]) {
-    if (!keepClear(g[0], g[1], 1)) continue;
-    const k = newKit();
-    for (const s of [-1, 1]) {
-      k.main.push(cy('#d9603f', 0.2, 0.26, 5.4, 7, s * 2.9, 2.2, 0), cy(STONE_D, 0.4, 0.46, 0.6, 7, s * 2.9, 0.1, 0));
-      k.lamp.push(sp(null, 0.26, s * 1.8, 3.55, 0, 1, 1.2, 1));
-      k.main.push(bx(ROPE, 0.03, 0.5, 0.03, s * 1.8, 4.05, 0));
-      k.lights.push([s * 1.8, 3.55, 0]);
-    }
-    k.main.push(bx('#d9603f', 7.4, 0.3, 0.4, 0, 4.9, 0), bx(WOOD_D, 6.6, 0.22, 0.3, 0, 4.3, 0), bx(darken('#d9603f', 0.2), 8.0, 0.16, 0.6, 0, 5.12, 0), bx(GOLD, 0.8, 0.8, 0.1, 0, 4.6, 0, 0, 0, Math.PI / 4));
-    const y = heightAt(g[0], g[1]);
-    dress(site, 'gate', g[0], y, g[1], g[2], {}, () => k);
+  STRINGS.forEach(([ax, az, ah, bx2, bz2, bh], i) => dress(site, 'garland', 0, gy + ah, 0, 0, { ax, az, bx: bx2, bz: bz2, i, dy: bh - ah }));
+  for (const g of GATES) {
+    dress(site, 'gate', g[0], heightAt(g[0], g[1]), g[1], g[2], {}, () => { const k = newKit(); for (const s of [-1, 1]) k.main.push(cy('#d9603f', 0.2, 0.26, 5.4, 7, s * 2.9, 2.2, 0)); k.main.push(bx('#d9603f', 7.4, 0.3, 0.4, 0, 4.9, 0)); return k; });
     const c = Math.cos(g[2]), s = Math.sin(g[2]);
     addStaticCircle(g[0] + 2.9 * c, g[1] - 2.9 * s, 0.38); addStaticCircle(g[0] - 2.9 * c, g[1] + 2.9 * s, 0.38);
   }
+  // the things people left outside
+  THINGS.forEach(([type, spot, turn, data], i) => {
+    const b = typeof spot[0] === 'string' ? byId[spot[0]] : null, p = b ? toWorld(b.x, b.z, b.yaw, spot[1], spot[2]) : { x: spot[0], z: spot[1] }, x = p.x, z = p.z, yaw = turn + (b ? b.yaw : 0);
+    if (!dress(site, type, x, heightAt(x, z), z, yaw, { i, ...data })) return;
+    const q = SOLID[type];
+    if (type === 'wash') for (const s of [-1, 1]) addStaticCircle(x + s * data.len / 2 * Math.cos(yaw), z - s * data.len / 2 * Math.sin(yaw), 0.14);
+    else if (Array.isArray(q)) { addStaticBox(x, z, q[0], q[1], yaw); if (type !== 'garden') stage.addOccluder({ x, z, hx: q[0] / 2 - 0.2, hz: q[1] / 2 - 0.2, ry: yaw, r: 0.9, s: 0.5 }); }
+    else if (q) { addStaticCircle(x, z, q); stage.addOccluder({ x, z, r: q + 0.6, s: 0.5 }); }
+  });
   finishSite(site);
   stage.finishVillage(V.x, V.z, V.radius);
-  // plaza paving: one painted disc under the Skyloom
-  const tex = canvasTexture(1024, 1024, (ctx, w) => {
-    const c = w / 2;
-    ctx.fillStyle = '#b9a9b4'; ctx.fillRect(0, 0, w, w);
-    const rr = makeRng(88);
-    for (let ring = 0; ring < 18; ring++) {   // slabs about 0.75 m deep: right beside a 1.6 m hero
-      const r0 = 60 + ring * 25, r1 = r0 + 23, n = 14 + ring * 6;
-      for (let i = 0; i < n; i++) {
-        const a0 = (i + (ring % 2) * 0.5) / n * TAU, a1 = a0 + TAU / n - 2.2 / r1;
-        const v = rr();
-        ctx.fillStyle = v < 0.3 ? '#d3c4c6' : v < 0.6 ? '#e4d9d4' : v < 0.93 ? '#dacdcd' : '#ecd6b6';
-        ctx.beginPath(); ctx.arc(c, c, r1, a0, a1); ctx.arc(c, c, r0, a1, a0, true); ctx.closePath(); ctx.fill();
-      }
-    }
-    // constellation inlay around the loom
-    ctx.fillStyle = '#efe6f4'; ctx.beginPath(); ctx.arc(c, c, 58, 0, TAU); ctx.fill();
-    ctx.strokeStyle = '#e0a03a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(c, c, 54, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = '#6f5fd0'; ctx.lineWidth = 3; ctx.fillStyle = '#6f5fd0';
-    const pts = [];
-    for (let i = 0; i < 7; i++) { const a = i * 0.9 + 0.3, r = 150 + (i % 3) * 110; pts.push([c + Math.cos(a) * r, c + Math.sin(a) * r]); }
-    ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke();
-    for (const p of pts) { ctx.beginPath(); ctx.arc(p[0], p[1], 9, 0, TAU); ctx.fill(); }
-    // soft worn edge
-    const g = ctx.createRadialGradient(c, c, w * 0.42, c, c, w * 0.5);
-    g.addColorStop(0, 'rgba(201,160,106,0)'); g.addColorStop(1, 'rgba(201,160,106,1)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, w);
-  });
-  const pm = toonMat('#ffffff', { map: tex, ramp: 'terrain', rim: 0 });
-  pm.polygonOffset = true; pm.polygonOffsetFactor = -2; pm.polygonOffsetUnits = -4;
-  const pg = new THREE.CircleGeometry(15.5, 40);
-  pg.rotateX(-Math.PI / 2);
-  const plaza = new THREE.Mesh(pg, pm);
-  plaza.position.set(V.x, gy + 0.03, V.z);
-  plaza.receiveShadow = true; plaza.userData.noOutline = true;
-  plaza.matrixAutoUpdate = false; plaza.updateMatrix();
-  scene.add(plaza);
+  // flagstones on the lanes and squares, and no lawn through them
+  const edge = (x, z) => laneInside(x, z) + (valueNoise2(x * 0.55, z * 0.55, 33) - 0.5) * 1.1;
+  stage.pave({ heightAt, inside: edge, box: [-54, 246, 30, 356] });
+  for (const g of V.greens) stage.addClearing({ x: g.x, z: g.z, r: g.r + 0.4 });
+  for (const l of V.lanes) for (let i = 0; i < l.pts.length - 1; i++) {
+    const a = l.pts[i], b = l.pts[i + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    stage.addClearing({ x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, hx: len / 2, hz: l.w - 0.9, ry: Math.atan2(a[1] - b[1], b[0] - a[0]), r: 1.2 });
+  }
+}
+/** A place to stand near (x, z): the spot itself when nothing is in the way, else the nearest free one. A save can be older than the house on it. */
+export function freeSpot(x, z, r = 0.5) {
+  const o = { x, z, hit: false }; resolveCircle(x, z, r, o);
+  if (!o.hit) return { x, z };
+  for (let d = 0.8; d < 16; d += 0.8) for (let i = 0, n = 8 + Math.round(d * 3); i < n; i++) {
+    const a = i / n * TAU, px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d;
+    if (slopeAt(px, pz) > 0.6 || heightAt(px, pz) < 0.3) continue;
+    resolveCircle(px, pz, r, o); if (!o.hit) return { x: px, z: pz };
+  }
+  return { x, z };
 }
 
 // ---- the Hollow Crown ----
@@ -2983,37 +2899,35 @@ function propMote() {
 }
 
 function propLoom() {
-  const root = new THREE.Group();
-  root.add(mk('loom:frame', () => {
+  const root = new THREE.Group(), w = new THREE.Group();     // drawn large, shown the size of a loom somebody can work at
+  w.scale.setScalar(0.62); root.add(w);
+  w.add(mk('loom:frame', () => {
     const p = [bx(WOOD_D, 0.55, 0.26, 1.7, -1.6, 0.12, 0), bx(WOOD_D, 0.55, 0.26, 1.7, 1.6, 0.12, 0), bx(WOOD, 0.28, 4.7, 0.3, -1.52, 2.4, 0, 0, 0, -0.045), bx(WOOD, 0.28, 4.7, 0.3, 1.52, 2.4, 0, 0, 0, 0.045),
-      bx(WOOD_D, 3.9, 0.28, 0.34, 0, 4.7, 0), bx(WOOD_D, 0.5, 0.2, 0.3, -2.05, 4.9, 0, 0, 0, -0.5), bx(WOOD_D, 0.5, 0.2, 0.3, 2.05, 4.9, 0, 0, 0, 0.5),
-      bx(WOOD_D, 3.2, 0.22, 0.28, 0, 0.72, 0), bx(WOOD, 3.05, 0.1, 0.14, 0, 2.55, 0.12), cy(WOOD, 0.16, 0.16, 3.1, 8, 0, 4.2, 0.0, 0, 0, Math.PI / 2),
-      tor(GOLD, 0.56, 0.07, 0, 5.55, 0, 0, 0, 0, 5, 16), sp(GOLD, 0.14, 0, 5.55, 0, 1, 1, 0.6, 0), bx(WOOD_D, 0.1, 0.5, 0.1, 0, 5.0, 0),
-      bx('#d9603f', 0.4, 0.9, 0.04, -1.9, 4.2, 0.1), bx('#6f5fd0', 0.4, 0.9, 0.04, 1.9, 4.2, 0.1)];
-    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; p.push(bx(GOLD, 0.04, 0.5, 0.04, Math.sin(a) * 0.28, 5.55 + Math.cos(a) * 0.28, 0, 0, 0, -a)); }
+      bx(WOOD_D, 3.9, 0.28, 0.34, 0, 4.7, 0), bx(WOOD_D, 3.2, 0.22, 0.28, 0, 0.72, 0), bx(WOOD, 3.05, 0.1, 0.14, 0, 2.55, 0.12), cy(WOOD, 0.16, 0.16, 3.1, 8, 0, 4.2, 0.0, 0, 0, Math.PI / 2),
+      bx(WOOD_D, 2.2, 0.16, 0.6, 0, 0.95, 1.5), bx(WOOD_D, 0.16, 0.9, 0.5, -0.9, 0.45, 1.5), bx(WOOD_D, 0.16, 0.9, 0.5, 0.9, 0.45, 1.5),   // the weaver's stool
+      bx('#efe2cf', 2.62, 1.15, 0.05, 0, 1.42, 0.02), bx('#c65a52', 2.63, 0.14, 0.06, 0, 1.2, 0.02), bx('#5b6ba8', 2.63, 0.1, 0.06, 0, 1.5, 0.02), bx('#d9b06a', 2.63, 0.06, 0.06, 0, 1.74, 0.02)];   // the cloth so far
     return mergeGeometries(p);
   }));
-  const tm = glowMat('#ffffff', { unique: true, opacity: 0.6 });
+  const tm = glowMat('#ffffff', { unique: true, opacity: 0.3 });
   tm.vertexColors = true;
   const threads = new THREE.Mesh(cached('loom:threads', () => {
     const p = [], cols = ['#ffd27a', '#9fe8ff', '#ffb3d1', '#c9b8ff', '#fff3c0'];
-    for (let i = 0; i < 15; i++) p.push(bx(cols[i % 5], 0.028, 3.4, 0.028, -1.26 + i * 0.18, 2.5, 0));
-    for (let j = 0; j < 9; j++) p.push(bx(cols[(j + 2) % 5], 2.6, 0.035, 0.02, 0, 0.95 + j * 0.13, 0.01));
+    for (let i = 0; i < 15; i++) p.push(bx(cols[i % 5], 0.028, 2.2, 0.028, -1.26 + i * 0.18, 3.1, 0));
     return mergeGeometries(p);
   }), tm);
   const shuttle = mk('loom:shuttle', () => mergeGeometries([sp(GOLD, 0.16, 0, 0, 0, 2.2, 0.5, 0.7, 0), sp('#fff3c0', 0.07, 0, 0, 0, 1, 1, 1, 0)]));
   shuttle.position.set(0, 2.15, 0.2);
   const h = halo('#ffe9a8', 3.6, 0.3);
   h.position.y = 3.0;
-  root.add(threads, shuttle, h);
+  w.add(threads, shuttle, h);
   let fast = 0;
-  return finishProp(root, 1.6, 5.8, { idle: () => { fast = 0; }, weave: () => { fast = 1; } }, (dt, t) => {
-    const sp2 = fast ? 5.5 : 1.1;
-    shuttle.position.x = Math.sin(t * sp2) * 1.15;
+  return finishProp(root, 1.15, 3.2, { idle: () => { fast = 0; }, weave: () => { fast = 1; } }, (dt, t) => {
+    const due = fast || (G.inv.shards | 0) >= LOOM.perLevel;               // it only lights up while it weaves, or when the player brings enough shards
+    shuttle.position.x = fast ? Math.sin(t * 5.5) * 1.15 : 1.05;
     shuttle.position.y = fast ? 2.15 + (root.userData.stateT * 0.25 % 1.2) : 2.15;
-    tm.opacity = (fast ? 0.85 : 0.5) + 0.15 * Math.sin(t * (fast ? 9 : 2));
-    h.scale.setScalar((fast ? 5 : 3.6) + 0.3 * Math.sin(t * 2));
-    faceCam(h);
+    tm.opacity = due ? (fast ? 0.85 : 0.55) + 0.15 * Math.sin(t * (fast ? 9 : 2)) : 0.22;
+    h.visible = !!due;
+    if (due) { h.scale.setScalar((fast ? 5 : 3.6) + 0.3 * Math.sin(t * 2)); faceCam(h); }
   }, 0.04, 'idle');
 }
 
@@ -3436,7 +3350,7 @@ export function init(ctx) {
     for (const s of SHRINES) stage.addClearing({ x: s.x, z: s.z, r: 3.3 });
     for (const w of WAYPOINTS) { stage.addClearing({ x: w.x, z: w.z, r: 1.5 }); stage.addOccluder({ x: w.x, z: w.z, r: 1.6, s: 0.5 }); }
     for (const c of CHESTS) stage.addOccluder({ x: c.x, z: c.z, r: 1.5, s: 0.5 });
-    for (const b of VILLAGE.buildings) stage.addClearing({ x: b.x, z: b.z, hx: b.w / 2 - 0.9, hz: b.d / 2 - 0.9, ry: b.yaw, r: 0.9 });
+    for (const b of VILLAGE.buildings) stage.addClearing({ x: b.x, z: b.z, hx: b.w / 2 - 0.9, hz: b.d / 2 - 0.9, ry: b.yaw, r: b.kind === 'loomhouse' ? 2 : 0.9 });
     stage.finishGround();
   });
   step('colliders', finalizeColliders);
@@ -3444,6 +3358,8 @@ export function init(ctx) {
 
   on('settings:changed', (e) => { if (e && e.key === 'quality') setQuality(e.value); });
   on('game:start', () => {
+    const at = freeSpot(G.player.pos.x, G.player.pos.z);
+    if (at.x !== G.player.pos.x || at.z !== G.player.pos.z) { G.player.pos.x = G.player.safeX = at.x; G.player.pos.z = G.player.safeZ = at.z; G.player.pos.y = heightAt(at.x, at.z); }
     // the save (or a new game) may have changed the clock, the weather and where the hero stands: resync and announce
     lastPhase = null; biomeT = 0; cullT = 0; lightningT = 6;
     if (!WEATHER[G.env.weather]) G.env.weather = 'clear';

@@ -18,7 +18,7 @@ export function init(api) { own = api.own; }
 
 /** { obj, free() }: the figure of an entry standing at the origin, looking along +z; null when there is none. */
 export function figure(entry) {
-  const o = own.shapeOf(entry); if (o) return { obj: build(o), free() {} }; if (entry.kind === 'item') { const d = G.sys.home.part('decor'), f = d && d.figure && d.figure(entry.type); return f ? { obj: f, free() {} } : null; } if (entry.kind !== 'creature') return null;
+  const o = own.shapeOf(entry); if (o) return { obj: build(o), free() {} }; if (entry.kind === 'item') { const d = G.sys.home.part('decor'); if (d && d.photoFigure) return d.photoFigure(entry.type); const f = d && d.figure && d.figure(entry.type); return f ? { obj: f, free() {} } : null; } if (entry.kind !== 'creature') return null;
   if (entry.ref === 'slime') { const s = slimes.all()[1] || slimes.all()[0]; if (!s) return null; const g = s.root.clone(true); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.visible = true; return { obj: g, free() {} }; }
   if (entry.ref === 'veyrhowl') return LIKENESS.ok ? { obj: build(LIKENESS.object), free() {} } : null;
   const rig = enemies.takeFigure(entry.ref); if (!rig) return null; rig.outer.position.set(0, 0, 0); rig.outer.rotation.set(0, 0, 0); return { obj: rig.outer, free() { enemies.putFigure(rig); } };

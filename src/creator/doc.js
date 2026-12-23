@@ -19,7 +19,7 @@ export const PLACES = ['hat', 'hair_left', 'hair_right', 'neck', 'chest', 'back'
 
 export const WHY = {
   things: 'Your world holds 400 things. Take one away to bring another.', large: '60 large things is all this ground can carry.', lights: '24 lights are lit. Put one out first.',
-  company: 'That is all the company this meadow can keep moving. Send someone home first.', giant: 'One Veyrhowl fills the whole sky already.', standing: 'Too many different homemade things stand here at once.', designs: 'You keep 40 designs. Delete one to make room.',
+  company: 'That is all the company this meadow can keep moving. Send someone home first.', giant: 'One Veyrhowl fills the whole sky already.', tris: 'That is as much homemade detail as this ground can carry. Take something away first.', standing: 'Too many different homemade things stand here at once.', designs: 'You keep 40 designs. Delete one to make room.',
   size: 'That is too much for one change. Try it in parts.', kind: 'Nothing here is called that.', place: 'That lies outside your world.', gate: 'The way in stays clear.', room: 'Your own world opens when you leave the room.', closed: 'Your world is not open right now.', fight: 'Finish this fight first.', none: 'That is not here any more.', field: 'That request has a part I do not know.', text: 'That name is too long. 40 characters is the most.',
   peaceful: 'The slimes never fight.', exists: 'You already have a design of that name.', in_use: 'It still stands in your world. Take those away first.', design: 'That design does not follow the rules.', value: 'That setting is not possible here.', later: 'This version of the game cannot change that yet.', newer: 'Your world was kept by a newer version of the game. It is safe, and waits for that version.', unknown: 'I do not know that request.',
 };
@@ -72,7 +72,7 @@ const OPS = {
 };
 const later = () => null;                                      // written in the format, but nothing in this version shows it: refused with those words instead of being ignored
 function settings(d, key, o, rules, dflt) {
-  if (strange(o, ['t', 'v']) !== null || !plain(o.v)) return no('field'); const next = { ...d[key] }; for (const k of Object.keys(o.v)) { if (!own(rules, k)) return no('field'); const v = o.v[k]; if (v === null) next[k] = own(dflt, k) ? dflt[k] : null; else { const good = rules[k](v); if (good === null) return no('later'); if (!good) return no('value'); else next[k] = k === 'hour' ? Math.round(v * 100) / 100 % 24 : v; } } d[key] = next; return YES;
+  if (strange(o, ['t', 'v']) !== null || !plain(o.v)) return no('field'); const next = { ...d[key] }; for (const k of Object.keys(o.v)) { if (!own(rules, k)) return no('field'); const v = o.v[k]; if (v === null || (own(dflt, k) && v === dflt[k])) next[k] = own(dflt, k) ? dflt[k] : null; else { const good = rules[k](v); if (good === null) return no('later'); if (!good) return no('value'); else next[k] = k === 'hour' ? Math.round(v * 100) / 100 % 24 : v; } } d[key] = next; return YES;
 }
 /** A look with only known, valid fields; null when a field is wrong. A field of null means the hero's own. */
 function cleanLook(l, d) {
@@ -98,7 +98,7 @@ export function budget(slice, d) {
   return { things: [slice.items.length, LIMIT.things], large: [large, LIMIT.large], lights: [lights, LIMIT.lights], creatures: [d.creatures.length, LIMIT.creatures], draws: [drawsOf(d.creatures), LIMIT.draws], standing: [kinds.size, LIMIT.standing], tris: [tris, LIMIT.tris], designs: [Object.keys(d.designs).length, LIMIT.designs] };
 }
 /** The first limit the new state breaks and the old one did not break as far, as { code, reason }, or null. So a full world can still be changed and emptied. */
-export function overLimit(now, before) { for (const k of ['things', 'large', 'lights', 'standing', 'tris']) if (now[k][0] > now[k][1] && now[k][0] > before[k][0]) return no(k === 'tris' ? 'standing' : k); return null; }
+export function overLimit(now, before) { for (const k of ['things', 'large', 'lights', 'standing', 'tris']) if (now[k][0] > now[k][1] && now[k][0] > before[k][0]) return no(k); return null; }
 
 // ---------- load ----------
 /** Never throws. { doc, dropped: [text], newer }. Anything that does not fit is left out and named. */

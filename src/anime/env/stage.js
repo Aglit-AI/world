@@ -10,7 +10,9 @@ import { REGIONS, REGION_IDS, QUALITY, GRASS, lin } from '../look/palette.js';
 import { createGround } from './ground.js';
 import { createSky } from './sky.js';
 import { preloadKit, KITDATA, texture } from './kit.js';
-import { openVillage, villagePiece, closeVillage, lightVillage } from './village.js';
+import { openVillage, villagePiece, closeVillage, lightVillage, chimneys } from './village.js';
+import { pavingMesh } from './paving.js';
+import { makeSmoke, updateSmoke } from './smoke.js';
 import { plantFlora, updateFlora, setFloraDensity } from './flora.js';
 
 /** Build times in ms, for the look tests. */
@@ -47,7 +49,9 @@ export function terrainMaterial() { const t = texture('ground_grass'); return te
 export function plant(buckets, helpers) { if (kitReady()) timed('flora', () => plantFlora(scene, buckets, helpers, ground, addOccluder)); }
 /** One building or piece of village dressing from the kit. Returns its lights, or null: then draw the simple one. */
 export function piece(type, x, y, z, yaw, data) { if (!kitReady()) return null; if (!village) { village = {}; openVillage(ground); } try { return timed('village', () => villagePiece(type, x, y, z, yaw, data)); } catch (err) { console.error('[anime world] ' + type + ' failed:', err); return null; } }
-export function finishVillage(x, z, r) { if (village) village = Object.assign({ x, z, r }, timed('merge', () => closeVillage(scene))); }
+export function finishVillage(x, z, r) { if (village) village = Object.assign({ x, z, r }, timed('merge', () => closeVillage(scene))); makeSmoke(scene, chimneys); }
+/** Flagstones over the painted ground. o: { heightAt, inside(x, z), box } (paving.js). */
+export function pave(o) { scene.add(timed('paving', () => pavingMesh({ ground, ...o }))); }
 export function addOccluder(q) { occluders.push(q); }
 export function addGlow(q) { glows.push(q); }
 /** No grass here (a floor, a stone base). r = radius; hx, hz, ry for a box. */
@@ -69,6 +73,7 @@ export function update(dt, s) {
   if (sky) sky.update(dt, { time: t, weather: t.weather, flash: s.flash, relit: s.relit, wind: 0.5 + Math.hypot(wind.x, wind.z) });
   if (water) { const u = water.material.uniforms, k = dt > 0 ? 1 - Math.exp(-0.6 * dt) : 1; for (const [n, key] of [['uA', 'shallow'], ['uB', 'mid'], ['uC', 'deep'], ['uF', 'foam']]) { let r = 0, g = 0, b = 0, q = 1e-6; for (let i = 0; i < flat.length; i++) { const w = flat[i], c = waterC[key][i]; r += c[0] * w; g += c[1] * w; b += c[2] * w; q += w; } const v = u[n].value; v.set(ease(v.x, r / q, k), ease(v.y, g / q, k), ease(v.z, b / q, k)); } }
   if (village && village.group) { lightVillage(t.window); const d = Math.hypot(camera.position.x - village.x, camera.position.z - village.z); village.group.visible = d < 620; if (village.ink) village.ink.visible = d < village.r + 50; }
+  updateSmoke(dt, t.star, wind.x, wind.z, Math.hypot(camera.position.x + 20, camera.position.z - 300) < 170);
   if (field) { const R = look.stats.grassRadius * grassQ; if (R !== grassR) { grassR = R; field.setRadius(R); } }
   let n = 0; for (const q of s.near) { if (n >= 8) break; setContact(n++, q.x, q.z, q.r, q.s); } for (; n < 8; n++) setContact(n, 0, 0, 0.01, 0);
 }

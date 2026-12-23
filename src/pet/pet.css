@@ -1,0 +1,38 @@
+/* Aglitica: the page on which a player changes their slime (pet/styler.js). Tokens come from ../ui.css. */
+#pet { position: fixed; inset: 0; z-index: 14; color: #fbf3e2; font: 500 clamp(12px, calc(1.9vmin + 2px), 17px)/1.3 var(--f-body); user-select: none; -webkit-user-select: none; }
+#pet[hidden], #pet [hidden] { display: none; }
+#pet * { box-sizing: border-box; }
+.pet-stage { position: absolute; inset: 0; cursor: grab; touch-action: none; } .pet-stage:active { cursor: grabbing; }
+.pet-panel { position: absolute; right: 0; top: 0; bottom: 0; width: 25.5em; display: flex; flex-direction: column; padding: 1.1em 0 .9em; background: linear-gradient(rgba(33, 27, 54, .93), rgba(24, 19, 42, .95)); box-shadow: -1px 0 0 rgba(255, 226, 160, .28), -.4em 0 2em rgba(16, 12, 34, .35); animation: pet-in .2s ease; }
+@keyframes pet-in { from { transform: translateX(1.4em); opacity: 0; } }
+#pet button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; outline: none; }
+#pet button:focus-visible, #pet input:focus-visible { outline: 2px solid #ffd98a; outline-offset: 2px; }
+.pet-panel header { display: flex; align-items: flex-end; gap: .8em; padding: 0 1.5em; }
+.pet-panel header input { flex: 1; min-width: 0; font: 700 1.85em/1.15 var(--f-display); color: #fff6e0; background: none; border: 0; border-bottom: 1px solid rgba(255, 226, 160, .35); border-radius: 0; padding: 0 0 .1em; outline: none; user-select: text; -webkit-user-select: text; } .pet-panel header input:focus { border-bottom-color: var(--gold); outline: none !important; }
+#pet .pet-x { font-size: 1.9em; line-height: 1; width: 1.3em; height: 1.3em; margin-right: -.35em; opacity: .75; } #pet .pet-x:hover { opacity: 1; }
+.pet-panel nav { display: flex; gap: 1.6em; padding: .95em 1.5em 0; border-bottom: 1px solid rgba(255, 226, 160, .16); }
+#pet nav button { font: 700 1.12em var(--f-display); padding: .2em 0 .45em; opacity: .62; border-bottom: 2px solid transparent; margin-bottom: -1px; } #pet nav button:hover { opacity: .9; } #pet nav button.on { opacity: 1; border-bottom-color: var(--gold); }
+.pet-body { flex: 1; min-height: 0; overflow-y: auto; padding: .4em 1.5em 1em; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: rgba(255, 226, 160, .35) transparent; }
+.pet-sec { margin-top: 1em; } .pet-sec h3 { margin: 0 0 .45em; font: 700 1em var(--f-display); color: #ffd98a; }
+.pet-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; } .pet-grid.three { grid-template-columns: repeat(3, 1fr); }
+#pet .pic { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 6.7em; padding: .25em 0 .35em; border-radius: 2px; background: rgba(255, 246, 224, .055); font-size: .9em; line-height: 1.1; text-align: center; transition: background-color .12s ease; }
+#pet .pic i { flex: 1; width: 100%; background: center / contain no-repeat; } #pet .pic span { padding: .1em .2em 0; opacity: .85; }
+#pet .pic:hover { background: rgba(255, 246, 224, .13); } #pet .pic.on { background: #57457c; box-shadow: inset 0 0 0 1px var(--gold); } #pet .pic.on span { opacity: 1; }
+.pet-words { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: .55em; }
+#pet .pet-words button { padding: .38em .8em .42em; border-radius: 2px; background: rgba(255, 246, 224, .07); } #pet .pet-words button:hover { background: rgba(255, 246, 224, .15); } #pet .pet-words button.on { background: #57457c; box-shadow: inset 0 0 0 1px var(--gold); }
+.pet-swatches { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; margin-bottom: .5em; } #pet .pet-swatches button { aspect-ratio: 1 / 1.25; border-radius: 2px; transition: transform .1s ease; } #pet .pet-swatches button:hover { transform: translateY(-2px); } #pet .pet-swatches button.on { box-shadow: 0 0 0 2px #211b36, 0 0 0 4px var(--gold); }
+.pet-slide { display: flex; align-items: center; gap: .9em; height: 2em; } .pet-slide span { width: 4.4em; opacity: .85; }
+.pet-slide input { flex: 1; min-width: 0; -webkit-appearance: none; appearance: none; height: 4px; margin: 0; background: rgba(255, 246, 224, .25); cursor: pointer; border-radius: 0; touch-action: none; }
+.pet-slide input.hue { height: 9px; background: linear-gradient(90deg, #f08a8a, #eccb6d, #97d873, #69d6c0, #74aef0, #a58cf0, #ee86d0, #f08a8a); }
+.pet-slide input::-webkit-slider-thumb { -webkit-appearance: none; width: 11px; height: 22px; background: #fbf3e2; border-radius: 1px; box-shadow: 0 0 0 1px #211b36; } .pet-slide input::-moz-range-thumb { width: 11px; height: 22px; background: #fbf3e2; border: 0; border-radius: 1px; }
+.pet-panel footer { display: flex; gap: 6px; padding: .8em 1.5em 0; border-top: 1px solid rgba(255, 226, 160, .16); }
+#pet footer button { padding: .55em 1em .6em; border-radius: 2px; background: rgba(255, 246, 224, .09); font-weight: 700; } #pet footer button:hover { background: rgba(255, 246, 224, .18); } #pet footer button:disabled { opacity: .35; cursor: default; }
+#pet footer .main { margin-left: auto; min-width: 6em; background: var(--gold); color: #2a2440; } #pet footer .main:hover { background: #ffd870; }
+#pet .pet-stay { align-self: flex-start; margin: .75em 1.5em 0; opacity: .7; text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; max-width: calc(100% - 3em); overflow: hidden; text-overflow: ellipsis; } #pet .pet-stay:hover { opacity: 1; }
+.pet-open #trybox-b { display: none; }
+/* a tall, narrow screen: the slime above, the page below */
+@media (max-width: 640px) and (orientation: portrait) {
+  .pet-panel { left: 0; top: auto; width: auto; height: 58vh; padding-top: .8em; box-shadow: 0 -1px 0 rgba(255, 226, 160, .28); } .pet-body { padding-top: 0; } #pet .pet-words button, #pet footer button { min-height: 40px; } .pet-swatches { grid-template-columns: repeat(6, 1fr); } #pet .pet-swatches button { aspect-ratio: 1.5; } .pet-slide { height: 2.6em; }
+}
+@media (max-height: 460px) { .pet-panel { padding: .6em 0 .5em; } #pet .pet-stay { margin-top: .4em; } .pet-panel nav { padding-top: .4em; } .pet-panel footer { padding-top: .5em; } }
+@media (prefers-reduced-motion: reduce) { .pet-panel { animation: none; } }

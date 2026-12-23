@@ -314,7 +314,7 @@ function evaluate(sk, dt, move01) {
     T.hy += (C.SWIM_DEPTH - 0.2) / (sk.hipH * sk.scale) + 0.03; air = true;   // the clips have the water line at the root, the controller at chest height
   } else {                                                                     // glide, climb, dash, plunge, wave, anything new
     proc = true; carryPose(h, ch, T);
-    air = a === 'glide' || a === 'climb' || a === 'plunge' || a === 'dash'; T.stick = air ? 0 : 1;
+    air = a === 'glide' || a === 'climb' || a === 'plunge' || a === 'dash' || a === 'sit' || a === 'rest'; T.stick = air ? 0 : 1;
     hold = armed ? 1 : 0;
   }
   if (a !== 'walk' && a !== 'run' && a !== 'sprint') sk.gaitAge += dt;

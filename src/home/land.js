@@ -19,7 +19,7 @@ let plot = null, main = null, stage = null, renderer = null, mesh = null, live =
 let HT = null, MK = null, CE = null, bakeMats = null, bakeWait = 0, bakeDue = false, waterGroup = null, falls = null, mist = null, clock = { value: 0 }, wildSets = [], rocks = null, lampMat = null, sortT = 0;
 export const stats = { bakes: 0, bakeMs: 0, updateMs: 0 };
 /** Soft contact shade and lamplight on the lot's ground: HOMES fills these lists, then calls repaint(). Entries { x, z, r, s } or boxes { x, z, hx, hz, ry, r, s } in world metres. */
-export const contacts = { things: [], glows: [] };
+export const contacts = { things: [], glows: [], bare: [] };     // bare: spots without grass, e.g. under a rug
 
 const pal = (pair) => pair.map((c) => `vec3(${P.lin(c).map(F).join(',')})`);
 const [CL, CS] = pal(CLIFFS.meadow[0]), [PL, PS] = pal(P.slotPair('path', 'meadow')), [SL, SS] = pal(P.slotPair('sand', 'meadow')), [KL, KS] = pal(P.VILLAGE.stone), [ML, MS] = pal(['#a9785a', '#644457']), [WL, WS] = pal(['#b98a63', '#74505f']);
@@ -82,7 +82,7 @@ function splat(list, target, glow) {
 }
 function bake() {
   const t = performance.now(); if (!bakeMats) bakeMats = [0, 1, 2].map((i) => new THREE.Mesh(quad, new THREE.ShaderMaterial({ defines: { OUT: i }, vertexShader: VERT, fragmentShader: FRAG, depthTest: false, depthWrite: false, fog: false, toneMapped: false, uniforms: { uGR: { value: ground.rect }, uMR: { value: main.rect }, uHT: { value: HT }, uMK: { value: MK }, uCE: { value: CE }, uML: main.uniforms.uGL, uMS: main.uniforms.uGS, uMN: main.uniforms.uGN } })));
-  for (let i = 0; i < 3; i++) run(ground.targets[i], bakeMats[i]); splat(wildContacts.concat(contacts.things), ground.targets[0], false); splat(contacts.glows, ground.targets[2], true); stats.bakes++; stats.bakeMs = performance.now() - t; bakeDue = false; bakeWait = 0.1;
+  for (let i = 0; i < 3; i++) run(ground.targets[i], bakeMats[i]); splat(wildContacts.concat(contacts.things), ground.targets[0], false); splat(contacts.glows, ground.targets[2], true); splat(contacts.bare, ground.targets[1], false); stats.bakes++; stats.bakeMs = performance.now() - t; bakeDue = false; bakeWait = 0.1;
 }
 /** Ask for a new bake (at most ten a second; the last request always counts). */
 export function repaint() { bakeDue = true; }

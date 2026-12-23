@@ -461,6 +461,18 @@ export function waterDepthAt(x, z) {
 }
 /** True if (x,z) is inside the playable square. */
 export const inWorld = (x, z, pad = 0) => x > -HALF + pad && x < HALF - pad && z > -HALF + pad && z < HALF - pad;
+/** Metres inside the edge of the village's paved lanes and squares (VILLAGE.lanes, greens); negative outside, -99 far away. */
+export function laneInside(x, z) {
+  let best = -99;
+  if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) > VILLAGE.radius + 4) return best;
+  for (const g of VILLAGE.greens) best = Math.max(best, g.r - Math.hypot(x - g.x, z - g.z));
+  for (const l of VILLAGE.lanes) for (let i = 0; i < l.pts.length - 1; i++) {
+    const a = l.pts[i], b = l.pts[i + 1], ax = b[0] - a[0], az = b[1] - a[1];
+    const t = clamp01(((x - a[0]) * ax + (z - a[1]) * az) / (ax * ax + az * az));
+    best = Math.max(best, l.w - Math.hypot(x - a[0] - ax * t, z - a[1] - az * t));
+  }
+  return best;
+}
 /**
  * Footstep / material surface at (x,z): 'water' | 'sand' | 'stone' | 'wood' | 'snow' | 'mud' | 'grass'.
  */
@@ -468,7 +480,7 @@ export function surfaceAt(x, z) {
   const h = heightAt(x, z);
   if (h < -0.05) return 'water';
   if (TERRAIN.patch !== null && inPatch(x, z) && TERRAIN.patch.waterAt(x, z) > 0.05) return 'water';
-  if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < 30) return 'stone';
+  if (laneInside(x, z) > -0.3) return 'stone';
   if (Math.hypot(x - TEMPLE.x, z - TEMPLE.z) < TEMPLE.plateauR + 4) return 'stone';
   const b = biomeAt(x, z);
   if (h < 1.3 && b !== 'marsh') return 'sand';

@@ -1,6 +1,6 @@
 // The pink slimes from the first Aglit World (Canal Orchard), brought along: same jelly body with a curled tip, floating
-// droplet and small smile, same hop. They are neighbours, not enemies: one keeps the hero company, the rest graze south of
-// the village. Shapes and materials are shared; each slime is a few small meshes and a shadow.
+// droplet and small smile, same hop. They are neighbours, not enemies: they graze south of the
+// village. The slime that belongs to the player is another one, in src/pet/. Shapes and materials are shared; each slime is a few small meshes and a shadow.
 import * as THREE from 'three';
 import { G, heightAt, slopeAt, inWorld } from '../core.js';
 import { toonMat, addOutline, part, mergeGeometries } from '../toon.js';
@@ -50,7 +50,7 @@ function free(x, z) {
   const w = G.sys.world, r = w && w.resolveCircle ? w.resolveCircle(x, z, 0.5, out) || out : null;
   return !(r && r.hit);
 }
-function add(x, z, friend) {
+function add(x, z) {
   const root = new THREE.Group(), body = new THREE.Group(), skin = new THREE.Mesh(kit.skin, kit.pink), drop = new THREE.Mesh(kit.drop, kit.pink);
   const shadow = new THREE.Mesh(kit.shadow, kit.shade);
   root.name = 'Pink slime'; root.scale.setScalar(SIZE);
@@ -58,15 +58,15 @@ function add(x, z, friend) {
   drop.add(new THREE.Mesh(kit.gleam, kit.paint));
   drop.position.set(-0.45, 0.76, 0); shadow.position.y = 0.02;
   body.add(skin, new THREE.Mesh(kit.face, kit.paint), drop); root.add(body, shadow); scene.add(root);
-  const s = { root, body, drop, shadow, x, z, hx: x, hz: z, friend, sx: x, sz: z, ex: x, ez: z, t: 0, dur: 0, h: 0, yaw: Math.random() * 6, turn: 0, wind: 0, rest: Math.random() };
+  const s = { root, body, drop, shadow, x, z, hx: x, hz: z, sx: x, sz: z, ex: x, ez: z, t: 0, dur: 0, h: 0, yaw: Math.random() * 6, turn: 0, wind: 0, rest: Math.random() };
   root.position.set(x, heightAt(x, z), z);
   list.push(s);
   return s;
 }
 
-/** Choose the next hop: the friend keeps a loose ring round the hero, the others wander near home. */
+/** Choose the next hop: they wander near home. */
 function hop(s) {
-  const p = G.player.pos, cx = s.friend ? p.x : s.hx, cz = s.friend ? p.z : s.hz, near = s.friend ? 4 : 0, far = s.friend ? 9 : 11;
+  const cx = s.hx, cz = s.hz, near = 0, far = 11;
   s.x = s.ex; s.z = s.ez; s.sx = s.x; s.sz = s.z;
   const d = Math.hypot(s.x - cx, s.z - cz), lost = d > far, close = d < near, mid = (near + far) / 2, home = Math.atan2(cx - s.x, cz - s.z);
   for (let i = 0; i < 14; i++) {
@@ -77,46 +77,34 @@ function hop(s) {
     s.ex = x; s.ez = z; break;
   }
   const lea = G.sys.home;                                    // on the homestead a slime may have somewhere it would rather be
-  if (!s.friend && lea && lea.slimeSpot && lea.slimeSpot(s, out) && free(out.x, out.z)) { const a = Math.atan2(out.x - s.x, out.z - s.z), n = Math.min(2.6, Math.hypot(out.x - s.x, out.z - s.z)), x = s.x + Math.sin(a) * n, z = s.z + Math.cos(a) * n; if (free(x, z)) { s.ex = x; s.ez = z; } }
+  if (lea && lea.slimeSpot && lea.slimeSpot(s, out) && free(out.x, out.z)) { const a = Math.atan2(out.x - s.x, out.z - s.z), n = Math.min(2.6, Math.hypot(out.x - s.x, out.z - s.z)), x = s.x + Math.sin(a) * n, z = s.z + Math.cos(a) * n; if (free(x, z)) { s.ex = x; s.ez = z; } }
   const moved = s.ex !== s.sx || s.ez !== s.sz;
   s.yaw = s.root.rotation.y; s.turn = moved ? wrap(Math.atan2(s.ex - s.sx, s.ez - s.sz) - s.yaw) : 0;
   s.wind = 0.04 + 0.12 * Math.abs(s.turn) / Math.PI; s.dur = lost ? 0.48 : 0.55 + Math.random() * 0.38; s.h = 0.42 + Math.random() * 0.55; s.t = 0;
   s.rest = lost ? 0 : Math.random() < 0.35 ? 0.4 + Math.random() * 1.6 : 0;
 }
-/** Put the companion on open ground a few metres from the hero. */
-function join(s) {
-  const p = G.player.pos;
-  for (let i = 0; i < 24; i++) {
-    const a = G.cam.yaw + (i ? Math.random() * 6.28 : 0.35), r = 6 + Math.random() * 3, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r;
-    if (free(x, z) && Math.abs(heightAt(x, z) - p.y) < 4) { s.x = s.sx = s.ex = x; s.z = s.sz = s.ez = z; s.t = s.dur = 0; return true; }
-  }
-  return false;
-}
 
 export function init(ctx) {
   scene = ctx.scene; kit = makeKit();
-  add(-18, 318, true);
-  for (const [x, z] of HERD) if (flat(x, z)) add(x, z, false);
+  for (const [x, z] of HERD) if (flat(x, z)) add(x, z);
 }
 /** The own world (src/creator/creatures.js): one more slime at (x, z), and send it away again. */
-export function bring(x, z, { size = 1 } = {}) { if (!kit) return null; const s = add(x, z, false); s.made = true; s.size = size; s.root.scale.setScalar(SIZE * size); return s; }
+export function bring(x, z, { size = 1 } = {}) { if (!kit) return null; const s = add(x, z); s.made = true; s.size = size; s.root.scale.setScalar(SIZE * size); return s; }
 export function dismiss(s) { const i = list.indexOf(s); if (i < 0) return; list.splice(i, 1); s.root.removeFromParent(); }
-/** Try things: call the companion to the hero's side. */
-export function call() { return !!list[0] && join(list[0]); }
 export const all = () => list;
 /** Title screen: seat slimes at fixed spots, then only let them breathe. */
 let seated = 0;
 export function pose(spots) {
-  seated = Math.min(spots.length, Math.max(0, list.length - 1));
-  for (let i = 0; i < seated; i++) {                          // the herd sits in; the companion keeps its own place
-    const s = list[i + 1], p = spots[i];
+  seated = Math.min(spots.length, list.length);
+  for (let i = 0; i < seated; i++) {
+    const s = list[i], p = spots[i];
     s.x = s.sx = s.ex = p.x; s.z = s.sz = s.ez = p.z; s.t = s.dur = 0; s.rest = 1 + i; s.st = 1;
     s.yaw = p.yaw; s.turn = 0; s.root.rotation.y = p.yaw; s.root.position.set(p.x, heightAt(p.x, p.z) + 0.015, p.z); s.root.visible = true; s.body.position.y = 0; s.root.scale.setScalar(p.size || SIZE);
   }
 }
 export function breathe(dt) {
   for (let i = 0; i < seated; i++) {
-    const s = list[i + 1]; s.rest -= dt; if (s.rest < -0.7) s.rest = 3 + Math.random() * 4;
+    const s = list[i]; s.rest -= dt; if (s.rest < -0.7) s.rest = 3 + Math.random() * 4;
     const k = s.rest < 0 ? -s.rest / 0.7 : 0, lift = 4 * k * (1 - k), y = 0.97 + Math.sin(G.time.now * 3 + i * 2) * 0.03 + lift * 0.1, w = 1 / Math.sqrt(y);
     s.body.position.y = lift * 0.3; s.body.scale.set(w, y, w); s.shadow.scale.setScalar(1 - 0.3 * lift);
   }
@@ -127,8 +115,7 @@ export function update(dt) {
   const p = G.player.pos;
   if (seated) { for (const s of list) s.root.scale.setScalar(SIZE * (s.size || 1)); seated = 0; }      // back from the title screen
   for (const s of list) {
-    let d = Math.hypot(s.x - p.x, s.z - p.z);
-    if (s.friend && d > 30 && join(s)) d = 8;
+    const d = Math.hypot(s.x - p.x, s.z - p.z);
     s.root.visible = d < FAR;
     if (!s.root.visible) continue;
     if (s.t >= s.dur) { if (s.rest > 0) s.rest -= dt; else hop(s); }

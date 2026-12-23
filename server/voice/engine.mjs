@@ -31,7 +31,7 @@ async function build(cache) {
 
 /** opts: helper = a program to run instead of the built one (path, or [path, ...args]) · cache = folder for the built helper · log(line) */
 export function apple({ helper = null, cache = CACHE, log = () => {} } = {}) {
-  let state = 'off', why = 'not started', child = null, starting = null, job = null, seq = 0, closed = false, diedAt = [], againAt = 0, warmAt = 0;
+  let state = 'off', why = 'not started', child = null, starting = null, job = null, seq = 0, closed = false, diedAt = [], againAt = 0, warmAt = 0, ending = 0, stuck = null;
   const set = (s, w = '') => { if (s !== state || w !== why) log('voice: ' + s + (w ? ' (' + w + ')' : '')); state = s; why = w; };
   const send = (o) => { try { child.stdin.write(JSON.stringify(o) + '\n'); return true; } catch { return false; } };
   const finish = (end) => { const j = job; job = null; if (j) j.done(end); };
@@ -48,7 +48,7 @@ export function apple({ helper = null, cache = CACHE, log = () => {} } = {}) {
     await new Promise((ready) => {
       const c = child = spawn(cmd[0], cmd.slice(1), { env: ENV, stdio: ['pipe', 'pipe', 'ignore'] });
       let buf = '';
-      const gone = (reason) => { if (child !== c) return; child = null; clearTimeout(slow); if (state !== 'off') { diedAt.push(Date.now()); set('off', reason); } finish('error'); ready(); };
+      const gone = (reason) => { if (child !== c) return; child = null; clearTimeout(slow); clearTimeout(stuck); ending = 0; if (state !== 'off') { diedAt.push(Date.now()); set('off', reason); } finish('error'); ready(); };
       const slow = setTimeout(() => { set('off', 'the helper did not answer'); c.kill(); }, 60000);
       c.on('error', (err) => gone(err.code === 'ENOENT' ? 'the helper is missing' : 'the helper could not start')); c.on('exit', () => gone('the helper stopped')); c.stdin.on('error', () => {});
       c.stdout.setEncoding('utf8');
@@ -58,6 +58,7 @@ export function apple({ helper = null, cache = CACHE, log = () => {} } = {}) {
           const line = buf.slice(0, i); buf = buf.slice(i + 1);
           let m; try { m = JSON.parse(line); } catch { continue; }
           if ('live' in m) { clearTimeout(slow); if (m.live) set('ready'); else { againAt = Date.now() + 300000; set('off', 'Apple\'s model: ' + String(m.why).slice(0, 80)); } ready(); }
+          else if (ending && m.id === ending) { if (m.end) { ending = 0; clearTimeout(stuck); } }
           else if (job && m.id === job.id) { if (typeof m.text === 'string') job.onText(m.text); else if (m.end) finish(m.end); }
         }
       });
@@ -76,13 +77,14 @@ export function apple({ helper = null, cache = CACHE, log = () => {} } = {}) {
       if (signal.aborted) return 'cancelled';
       return new Promise((done) => {
         const id = ++seq;
-        const stop = () => { send({ cancel: id }); finish('cancelled'); };
+        // a reply that does not stop when told would hold up everybody after it: then the helper is replaced
+        const stop = () => { ending = id; const c = child; clearTimeout(stuck); stuck = setTimeout(() => { if (c && c === child) c.kill('SIGKILL'); }, 5000); send({ cancel: id }); finish('cancelled'); };
         job = { id, onText, done: (end) => { signal.removeEventListener('abort', stop); done(end); } };
         signal.addEventListener('abort', stop, { once: true });
         if (!send({ id, system, turns, text, max, temperature: 0.7 })) finish('error');
       });
     },
-    close() { closed = true; state = 'off'; why = 'closed'; if (child) child.kill(); },
+    close() { clearTimeout(stuck); closed = true; state = 'off'; why = 'closed'; if (child) child.kill(); },
   };
 }
 
