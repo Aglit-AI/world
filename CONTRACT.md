@@ -59,6 +59,12 @@
 > * THE STARTING VILLAGE must look like a place people live (user: "a little weird looking"): see the village brief in ../dev/briefs/village.md.
 > * THE OPENING (user decision): after signing in for the first time, a short opening, then the player chooses which hero to start with.
 >   It says that The Creator can change how the character looks. It then hands over to the tutorial.
+> * CONTINUE LOCAL (user, 2026-12-22; replaces "only Google and Apple" above): a third title button, always there when signed out. It
+>   opens the journey kept in this browser, without an account. Signing in later must offer to move that journey into the account:
+>   ask first, never replace a journey the account already has, and keep the browser's copy until the move is confirmed. For a test,
+>   click `.btn.local`; Google and Apple no longer open the local save.
+> * THE CREATOR WITHOUT AN ACCOUNT (user, 2026-12-22): a local player can also connect their own AI app over MCP and let it edit the
+>   world open in their tab. LINK.md describes it.
 > * This Mac is overloaded (8 cores, 16 GB): one browser tab per agent, close it when done, no extra headless browsers.
 > * Several agents share these files: small targeted edits only, re-read the spot first, no whole-file rewrites.
 > * CO-OP: `server/` (Node, standard library only) and `src/net/` (browser). `server/PROTOCOL.md` is the contract between them. `core.js` and

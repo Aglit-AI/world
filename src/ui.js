@@ -1379,13 +1379,12 @@ function buildTitle() {
     click();
     const act = b.dataset.act;
     if (act === 'settings') { openMenu('settings'); return; }
-    if (act === 'enter') { enterWorld(); return; }
+    if (act === 'enter' || act === 'local') { enterWorld(); return; }
     if (act !== 'signin') return;
-    if (login.account.state === 'off' && login.isLocal()) { enterWorld(); return; }   // straight away, so the click may capture the mouse
     login.signIn(b.dataset.provider).then((r) => {
       if (G.mode !== 'title' || r === 'leaving') return;
-      if (r === 'local') enterWorld();
-      else { login.check().then(refreshTitle); emit('toast', { text: 'Sign-in is not available right now. Please try again in a moment.', kind: 'warn' }); }
+      if (r === 'in') enterWorld();
+      else { login.check().then(refreshTitle); emit('toast', { text: login.isLocal() ? 'Signing in is not connected here yet. Continue local works.' : 'Sign-in is not available right now. Please try again in a moment.', kind: 'warn' }); }
     });
   });
 }
@@ -1402,7 +1401,6 @@ function refreshTitle() {
   try { ui.hasSave = ui.hasSave || !!core.getBootSave(); } catch (err) { /* storage unavailable */ }
   if (login.account.state === 'checking' && !title.asked) { title.asked = true; login.check().then(refreshTitle); }
   title.btns.innerHTML = login.buttons(esc) +
-    (login.account.state === 'off' && login.isLocal() ? '<small class="title-local">Sign-in is not connected on this copy yet: either button opens the journey saved in this browser.</small>' : '') +
     '<button class="btn big" data-act="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>';
   title.tipI = Math.floor(Math.random() * TIPS.length);
   title.tipT = 0;
