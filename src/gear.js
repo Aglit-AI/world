@@ -103,6 +103,8 @@ export function init() {
   if (installed) return;
   installed = true;
   wear.init();                 // forged weapons wear with use and break only after a fight (gearwear.js)
+  // the forge screen (gearforgeui.js) loads only where there is a page to draw on
+  if (typeof document !== 'undefined') import('./gearforgeui.js').then((m) => { m.init(); G.sys.forgeUi = m; }).catch((e) => console.warn('forge screen', e));
   for (const ev of ['equip:changed', 'inv:changed', 'hunt:gear', 'hunt:temper']) on(ev, refresh);
   // a new companion arrives with full health for the gear it carries
   on('hero:unlocked', (e) => { refresh(); const h = e && G.party.heroes[e.heroId]; if (h) h.hp = heroStats(e.heroId).maxHp; });

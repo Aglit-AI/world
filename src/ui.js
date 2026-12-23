@@ -2285,13 +2285,16 @@ SCREENS.forge = { render() {
     det = '<div class="det-head" style="--rc:' + rarityColor(sel.rarity) + '"><div class="det-ic">' + icon(weapon ? d.type : d.slot, rarityColor(sel.rarity)) + '</div><div><div class="det-nm">' + esc(d.name) + '</div>' + rarityTag(sel.rarity) + pips(sel.rarity) + '</div></div>' +
       '<div class="stats two">' + cmp + '</div>' +
       (weapon && d.passive ? '<p><b>' + esc(d.passive.name) + '.</b> ' + esc(d.passive.text) + '</p>' : '') +
-      '<p class="fine">A blade is as strong as it was made. Stronger ones are forged new from materials.</p>';
+      '<p class="fine">A blade is as strong as it was made. Stronger ones are forged new from materials.</p>' +
+      (G.sys.forgeUi ? G.sys.forgeUi.menuBits(sel) : '');
   }
   return '<div class="split"><div class="list"><div class="segs"><button class="seg' + (tab === 'weapons' ? ' on' : '') + '" data-act="ftab" data-arg="weapons">Weapons</button><button class="seg' + (tab === 'relics' ? ' on' : '') +
     '" data-act="ftab" data-arg="relics">Relics</button></div><div class="rows scroll" data-scroll="fg">' + (rows || '<div class="empty">No relics yet.</div>') + '</div></div><div class="detail scroll" data-scroll="fgd">' + det + '</div></div>';
 } };
 ACT.ftab = (arg) => { menu.tab.forge = arg; menu.sel.forge = null; renderMenuBody(false); };
 ACT.fsel = (arg) => { menu.sel.forge = arg; renderMenuBody(false); };
+ACT.fdesign = () => { if (G.sys.forgeUi) G.sys.forgeUi.open({ onClose: () => renderMenuBody(false) }); };
+ACT.fcare = (arg) => { if (G.sys.forgeUi) result(G.sys.forgeUi.care(+arg)); renderMenuBody(false); };
 ACT.fup = () => {
   const e = invEntries(menu.tab.forge).find((x) => x.key === menu.sel.forge);
   if (!e) return;
@@ -2774,7 +2777,7 @@ function frame(dt) {
   floatBudget = 10;
 
   // --- menu keys (M, C, B, J, G, Esc / Start) and cancel
-  const want = it.menu;
+  const forging = !!(G.sys.forgeUi && G.sys.forgeUi.isOpen()), want = forging ? null : it.menu;
   if (want && MENU_META[want] && !modal.open) {
     if (mode === 'play') openMenu(want);
     else if (mode === 'menu' && menu.id) {
@@ -2782,7 +2785,7 @@ function frame(dt) {
       else if (JOURNAL.indexOf(menu.id) >= 0 || menu.id === 'pause') { click(); openMenu(want); }
     }
   }
-  if (it.cancel && (mode === 'menu' || modal.open || menu.id)) onCancel();
+  if (!forging && it.cancel && (mode === 'menu' || modal.open || menu.id)) onCancel();
   if (menu.pending && G.mode === 'play') { const p = menu.pending; menu.pending = null; openMenu(p.id, p.arg); }
   if (menu.pending && (G.mode === 'title' || G.mode === 'dead')) menu.pending = null;
 
