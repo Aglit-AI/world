@@ -1,0 +1,98 @@
+// =============================================================================
+// Aglitica — quality/index.js
+// Keeps the game light on whatever it runs on. "Graphics quality" in Settings is the most the game will use; from there this file steps
+// down while frames come late, and carefully back up when there is room again. Step 0 is the full picture, unchanged.
+// It also draws less often while the player is in another window (the world itself keeps running for everybody else in the room), and
+// release.js gives graphics memory back for figures and places that are not shown.
+// Called from anime/env/stage.js: before(dt) once a frame. G.sys.quality has the state and the tests' handles.
+// =============================================================================
+import { G, on } from '../core.js';
+import * as release from './release.js';
+import { report, cost } from './report.js';
+
+// Each step: ratio = most canvas pixels per CSS pixel, scale = share of that for the 3D picture, msaa = most samples, grass = share of the
+// lawn's radius, plants = density of flowers and ferns, shadow = the shadow map is redrawn every n-th picture, skip = draw every n-th frame.
+const STEPS = [
+  { ratio: 3, scale: 1, msaa: 4, grass: 1, plants: 1, shadow: 1, skip: 1 },
+  { ratio: 3, scale: 1, msaa: 2, grass: 1, plants: 1, shadow: 2, skip: 1 },
+  { ratio: 2, scale: 0.85, msaa: 2, grass: 0.73, plants: 1, shadow: 2, skip: 1 },
+  { ratio: 2, scale: 0.85, msaa: 0, grass: 0.73, plants: 0.8, shadow: 3, skip: 1 },
+  { ratio: 1.5, scale: 0.8, msaa: 0, grass: 0.55, plants: 0.6, shadow: 3, skip: 1 },
+  { ratio: 1.15, scale: 0.8, msaa: 0, grass: 0.4, plants: 0.4, shadow: 4, skip: 2 },    // steady 30 pictures a second instead of an uneven 40
+];
+const LAST = STEPS.length - 1, KEY = 'lumenreach.gfx', WINDOW = 45, SETTLE = 5000;
+const AWAY_MS = 3000, AWAY_GAP = 48;               // in another window: about 20 pictures a second
+const now = () => performance.now();
+
+/** A phone or tablet: no mouse, and a graphics card that shares a few GB with everything else. */
+export const handheld = (() => { try { return matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; } catch { return false; } })();
+
+const Q = { step: 0, held: false, late: 0, good: 0, quietTo: 0, raisedAt: -1e9, upWait: 20000, retry: 300000, ceiling: 0, was: [], fps: 0 };
+let stage = null, renderer = null, scene = null, frameN = 0, drawnN = 0, lastAt = 0, lastDraw = 0, awayAt = 0, owed = 0, gaps = [], span = 0;
+
+function apply(step, why) {
+  Q.step = Math.max(0, Math.min(LAST, step)); const s = STEPS[Q.step];
+  stage.tune(handheld && s.ratio < 1.7 ? { ...s, ratio: 1.7 } : s);           // few CSS pixels on a phone: below this the picture turns to mush
+  renderer.shadowMap.autoUpdate = s.shadow === 1; renderer.shadowMap.needsUpdate = true;
+  Q.late = Q.good = 0; Q.quietTo = now() + SETTLE; gaps.length = span = 0; Q.why = why;
+  try { localStorage.setItem(KEY, String(Q.step)); } catch { /* private window */ }
+}
+
+/** The middle frame time of the last window against what the screen and the player's limit allow. */
+function judge() {
+  const sorted = gaps.slice().sort((a, b) => a - b), mid = sorted[sorted.length >> 1]; gaps.length = span = 0; Q.fps = Math.round(1000 / mid);
+  if (Q.held || now() < Q.quietTo) return;
+  const skip = STEPS[Q.step].skip, cap = G.settings.fps === '30' ? 30 : 60, want = 1000 / cap * skip, gpu = stage.gpuMs();
+  const late = mid > want * 1.28 || (gpu != null && gpu > 15 * skip), easy = mid < want * 1.1 && (gpu == null || gpu < 7);
+  if (late) {
+    Q.good = 0; if (++Q.late < 2) return;
+    if (now() - Q.raisedAt < 20000) { Q.ceiling = Q.step + 1; Q.upWait = Math.min(600000, Q.upWait * 4); }        // the step up was too much: stay below it for a good while
+    // Two steps that changed nothing: the picture is not what is slow (a 30 Hz screen, a busy computer). Give the better picture back.
+    const p = Q.was; if (p.length >= 2 && Q.step < LAST && mid > p[p.length - 2].mid * 0.94 && (gpu == null || gpu < 9)) { const back = p[p.length - 2].step; Q.was = []; apply(back, 'steps did not help'); Q.quietTo = now() + Q.retry; Q.retry = Math.min(3600000, Q.retry * 3); return; }
+    if (Q.step >= LAST) { Q.late = 0; return; }
+    p.push({ step: Q.step, mid }); if (p.length > 4) p.shift();
+    apply(Q.step + (mid > want * 2.2 && Q.step < LAST - 1 ? 2 : 1), 'late frames');
+  } else {
+    Q.late = 0; Q.was.length = 0; if (!easy || Q.step <= Q.ceiling) { Q.good = 0; return; }
+    if (!Q.good) Q.good = now(); if (now() - Q.good < Q.upWait * (gpu == null ? 3 : 1)) return;
+    Q.was = []; Q.raisedAt = now(); apply(Q.step - 1, 'room to spare');
+  }
+}
+
+/** Before a picture. Returns the seconds to draw for, or -1 to leave the last picture standing this time. */
+export function before(dt) {
+  if (!stage) return dt;
+  const t = now(), gap = t - lastAt; lastAt = t; owed += dt; frameN++;
+  if (document.hasFocus()) awayAt = t;
+  const away = t - awayAt > AWAY_MS, s = STEPS[Q.step];
+  if (dt > 0 && gap > 4) {                                    // tests that step the game by hand draw every frame
+    if (away ? t - lastDraw < AWAY_GAP - 4 : frameN % s.skip) return -1;
+  }
+  const shown = t - lastDraw; lastDraw = t; drawnN++;
+  if (s.shadow > 1 && drawnN % s.shadow === 0) renderer.shadowMap.needsUpdate = true;
+  if (G.mode === 'play' && !away && shown > 4 && shown < 2000) {
+    gaps.push(shown); span += shown; if (gaps.length >= WINDOW || (gaps.length >= 8 && span > 2500)) judge();      // the slowest computers must not wait longest
+  }
+  release.tick(t);
+  const d = owed; owed = 0; return d;
+}
+
+/** s: { renderer, scene, tune(step), gpuMs(), rebuild(), look }. Once, right after the look exists. */
+export function attach(s) {
+  stage = s; renderer = s.renderer; scene = s.scene; lastAt = awayAt = now();
+  let from = handheld ? 3 : 0; try { const k = Number(localStorage.getItem(KEY)); if (k > 0 && k <= LAST) from = handheld ? Math.max(2, k) : k; } catch { /* private window */ }
+  Q.ceiling = handheld ? 2 : 0;
+  release.init({ renderer, scene, small: handheld || G.settings.quality === 'low', freeTargets: s.freeTargets, buildTargets: s.buildTargets });
+  if (from) apply(from, 'last time');
+  on('mode:changed', () => { Q.quietTo = Math.max(Q.quietTo, now() + SETTLE); gaps.length = span = 0; });
+  on('settings:changed', (e) => { if (e && e.key === 'quality') { Q.ceiling = handheld ? 2 : 0; Q.upWait = 20000; Q.was = []; release.small(handheld || e.value === 'low'); } });
+  G.sys.quality = {
+    get info() { return { step: Q.step, of: LAST, why: Q.why, fps: Q.fps, gpuMs: stage.gpuMs(), handheld, ...release.stats }; },
+    /** Hold one step (0 = full picture), or let it choose again with hold(). */
+    hold(n) { Q.held = n != null; Q.was = []; if (Q.held) apply(n, 'held'); },
+    small: (v) => release.small(v), releaseHidden: () => release.sweep(true), releaseAll: release.asleep, wake: release.awake,
+    report: (n) => report(renderer, scene, stage.look, n), cost: (n) => cost(stage.look, (k) => window.__dbg.step(k), n),
+  };
+}
+/** The player chose another Graphics quality: stage.js has just reset the look to it. */
+export function refresh() { if (stage) apply(handheld ? Math.max(2, Q.step) : 0, 'setting'); }

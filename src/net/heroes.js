@@ -25,7 +25,7 @@ export const colorOf = (slot) => COLORS[slot & 7];
 export function add(card) {
   drop(card.p);
   const f = {
-    slot: card.p, name: card.n, color: colorOf(card.p), look: new Map(), idle: !!card.idle, hero: card.h, figures: {}, shown: null,
+    slot: card.p, name: card.n, rd: card.rd || null, rideH: null, color: colorOf(card.p), look: new Map(), idle: !!card.idle, hero: card.h, figures: {}, shown: null,
     pos: { x: card.x, y: card.y, z: card.z }, yaw: 0, speed: 0, state: 'ground', hp: 1, flags: 0, seen: false, dead: false, known: true,
     buf: [], track: createTrack(), far: null, vy: 0, turn: 0, bank: 0, tilt: 0, actT: 0, landT: 0, emoteT: 0, stowT: 0, queue: [], shows: [], fx: [], alive: true, removed: false, visible: false, lod: 0, acc: 0,
   };
@@ -172,6 +172,7 @@ function animate(f, h, d, dt) {
     case 'plunge': name = 'plunge'; break;
     default: name = f.actT > 0 ? null : 'idle';
   }
+  if (f.rideH && name && !f.dead) name = 'ride'; h.rideH = f.rideH;   // astride their Cat Horse (src/mount/friends.js)
   if (name) h.setAnim(name);
   const run = f.state === 'ground' ? clamp01(f.speed / C.SPRINT_SPEED) : 0;
   f.bank = damp(f.bank, clamp(-f.turn * 0.045 * run, -0.3, 0.3), 8, dt);

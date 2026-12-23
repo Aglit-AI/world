@@ -50,8 +50,8 @@ export const versions = (room) => (room.bld ? room.bld.versions.map((v) => ({ re
 export function buildReset() { TERRAIN.patches = TERRAIN.patches.filter((p) => !p.bld); base = null; here = null; }
 
 // ---- who may build where ----------------------------------------------------------------------------------------------------
-/** Building in the start area is a switch for each world: on in private rooms and test servers, off in public shared worlds unless the server allows it. */
-export const buildOpen = (room, hub) => !room.world || !!hub.opts.sandbox || !!hub.opts.buildWorlds;
+/** Building in the start area is open to everybody, in shared worlds too, unless a server is started with buildWorlds: false. */
+export const buildOpen = (room, hub) => !room.world || !!hub.opts.sandbox || hub.opts.buildWorlds !== false;
 const near = (p) => p.x >= AREA.x0 - BUILD.reach && p.x <= AREA.x1 + BUILD.reach && p.z >= AREA.z0 - BUILD.reach && p.z <= AREA.z1 + BUILD.reach;
 /** Where an op happens, in world metres, or null. */
 function spot(t, op) {

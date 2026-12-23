@@ -228,6 +228,13 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
       if (q === undefined) return tier; tier = QUALITY[q] ? q : autoTier(); Q = QUALITY[tier]; stats.tier = tier; stats.steps = rung = slow = 0; stats.grassRadius = GRASS.rings[2].to; stats.gpuMs = stats.postMs = null; sceneMs = 0;
       scale = 1; msaa = Math.min(Q.msaa, gl.getParameter(gl.MAX_SAMPLES)); fxaa = !msaa; look.setSize(css.x, css.y); return tier;
     },
+    /** The game's own quality steps (src/quality/): scale of the 3D picture, most samples, share of the lawn's radius. Turn `adaptive` off first. Rebuilds the targets only on a change. */
+    tune({ scale: k = 1, msaa: most = 4, grass = 1 }) {
+      const m = Math.min(Q.msaa, most, gl.getParameter(gl.MAX_SAMPLES)); stats.grassRadius = GRASS.rings[2].to * grass; if (k === scale && m === msaa && sceneRT) return;
+      scale = k; msaa = m; fxaa = !msaa; sceneMs = 0; stats.gpuMs = stats.postMs = null; build();
+    },
+    /** Lets go of the picture buffers (a hidden tab); setSize() makes them again. */
+    freeTargets() { free(); },
     /** One frame, now, with every ease finished. */
     snap(h, r, w) { sinceScan = 9; if (h != null) look.setTimeOfDay(h); if (r != null) setRegion(r, true); else wNow.set(wTo); if (w != null) setWeather(w, true); else Object.assign(skyNow, skyTo); look.render(0); return time.name; },
     /** Cost of the scene and of the post chain in ms, timed on the CPU with a forced GPU sync. Blocks; for test pages. */

@@ -14,6 +14,7 @@ import { openVillage, villagePiece, closeVillage, lightVillage, chimneys } from 
 import { pavingMesh } from './paving.js';
 import { makeSmoke, updateSmoke } from './smoke.js';
 import { plantFlora, updateFlora, setFloraDensity } from './flora.js';
+import * as saver from '../../quality/index.js';   // steps down when frames are late, frees graphics memory
 
 /** Build times in ms, for the look tests. */
 export const timing = {};
@@ -32,13 +33,20 @@ export let ground = null;
 // ---------- main.js ----------
 export function attach(r, s, c, quality = 'high') {
   renderer = r; scene = s; camera = c; tier = quality; look = createLook(r, s, c, { quality: TIER[quality] || 'auto', wind }); setFoliageAA(look.stats.msaa > 0);
+  look.adaptive = false; try { saver.attach({ renderer, scene, look, tune, gpuMs: () => look.stats.gpuMs, freeTargets: () => look.freeTargets(), buildTargets: () => resize(size.w, size.h, size.ratio) }); } catch (err) { console.error('[quality] steps are off:', err); look.adaptive = true; }
 }
-export function resize(w, h, ratio = 2) { look.maxRatio = ratio; look.setSize(w, h); }
+const size = { w: 1, h: 1, ratio: 2, most: 3 }; let plants = 1;
+export function resize(w, h, ratio = 2) { size.w = w; size.h = h; size.ratio = ratio; look.maxRatio = Math.min(ratio, size.most); look.setSize(w, h); }
+/** One of the steps in quality/index.js, below what the player's setting allows. */
+function tune(s) {
+  if (s.ratio !== size.most) { size.most = s.ratio; if (size.w > 1) resize(size.w, size.h, size.ratio); }
+  look.tune(s); setFoliageAA(look.stats.msaa > 0); if (s.plants !== plants) { plants = s.plants; setFloraDensity(grassQ * plants); }
+}
 /** Shaders up front, for the target the scene is really drawn into: the first frame does it. */
 export function compile() { timed('compile', () => look.render(0)); }
-export function render(dt) { camera.updateMatrixWorld(); updateFlora(camera, focus); look.render(dt); }
+export function render(dt) { const d = saver.before(dt); if (d < 0) return; camera.updateMatrixWorld(); updateFlora(camera, focus); look.render(d); }
 export function setQuality(q) {
-  tier = q; if (!look) return; look.quality(TIER[q] || 'auto'); setFoliageAA(look.stats.msaa > 0); look.sun.castShadow = q !== 'low'; grassQ = q === 'high' ? 1 : q === 'medium' ? 0.8 : 0.5; grassR = -1; if (sky) sky.quality(q); setFloraDensity(grassQ);
+  tier = q; if (!look) return; look.quality(TIER[q] || 'auto'); setFoliageAA(look.stats.msaa > 0); look.sun.castShadow = q !== 'low'; grassQ = q === 'high' ? 1 : q === 'medium' ? 0.8 : 0.5; grassR = -1; if (sky) sky.quality(q); setFloraDensity(grassQ * plants); saver.refresh();
 }
 
 // ---------- world.js ----------

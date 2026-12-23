@@ -2349,7 +2349,7 @@ function buildPeddlerStall(s) {
   k.main.push(bx(WOOD, 1.0, 0.9, 1.0, -3.5, 0.45, 0.6, 0, 0.3, 0), cy(WOOD, 0.42, 0.38, 0.95, 8, -3.4, 0.47, -0.7), bx('#c18bff', 1.6, 0.06, 2.2, 3.9, 0.04, 0.8), sp('#ffd84a', 0.2, 3.6, 0.2, 0.5, 1, 0.8, 1, 0), sp('#7fd8ff', 0.16, 4.2, 0.17, 1.1, 1, 0.8, 1, 0));
   place(site, k, s.x, y, s.z, s.yaw);
   const p = toWorld(s.x, s.z, s.yaw, -4.6, 3.2);
-  if (keepClear(p.x, p.z, 1.2)) addSign(site, "Brindle's Emporium", p.x, p.z, s.yaw + 0.3, 2.7);
+  if (keepClear(p.x, p.z, 1.2)) addSign(site, "Gen's Emporium", p.x, p.z, s.yaw + 0.3, 2.7);
   finishSite(site, 0.04);
   addStaticBox(s.x, s.z, 5.2, 2.9, s.yaw);
 }

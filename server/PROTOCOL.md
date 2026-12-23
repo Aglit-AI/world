@@ -103,6 +103,7 @@ Everything known before a `welcome` (monsters, players) is to be thrown away: it
 | `say` | `id` from `PHRASES` | `p`, `id` (the client shows its own words) | shared with `emote` |
 | `report` | `p` slot | nothing; enough reports from different players in a shared world remove that player (4002) and bar the address | 1/s, shared with `revive` |
 | `emote` | `id` from `EMOTES` | `p`, `id` | burst 3 |
+| `ride` | `k?` Cat Horse look (`src/mount/look.js`, cleaned again, its name dropped), `r` 0 at home · 1 riding · 2 out | `p`, `k`, `r` to the others; a player's card carries the same as `rd` | 2/s, burst 4 |
 | `tp` | `why`, `x`, `z`, `p?` | `p`, `x`, `y`, `z` (snap, do not glide) | 1 per 2.5 s, burst 2 |
 | `revive` | `p` slot of a fallen player within 6 m | `p` who gets up, `by` (to everyone; the fallen one's own client stands its party up) | 1/s, burst 4 (shared with the next two) |
 | `mark` | `x`, `z` | `p`, `x`, `z` (to the sender too): a pointer on the map and in the world | |
@@ -177,7 +178,7 @@ Each room has its own land, copied from the default map on the room's first chan
 | `bldsteps` | `undo, redo` | whether this player has steps left to undo and redo |
 
 A set is `{ n, x0, z0, x1, z1, m, c }`: a rectangle of the tile in vertices with its packed heights and cells. Building is on in private rooms and on servers started with
-`sandbox` or `buildWorlds`, off in public shared worlds otherwise. Limits: 20 changes/s per player (burst 40), 60 per room (burst 120), and for the whole server
+`sandbox` or `buildWorlds`, on in shared worlds too, unless the server sets `buildWorlds: false`. Limits: 20 changes/s per player (burst 40), 60 per room (burst 120), and for the whole server
 150 ms of building work a second (burst 400 ms), charged with the measured time of each change; a change copies only the tiles it touches and their neighbours.
 Undo belongs to one player in one room (40 steps) and is forgotten on leaving or rejoining. While the server checks movement for a room, the start-area ground is
 that room's land (`buildScope` in rooms.mjs). Nothing is written to disk: a room's land and its last 10 versions live in memory until the room closes; the default

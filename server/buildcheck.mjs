@@ -75,7 +75,7 @@ try {
   const [s0, s1, s2] = [...new Map(spots.map((s) => [s.n, s])).values()];
 
   part('A public world with building off');
-  await start({});
+  await start({ buildWorlds: false });
   const W = new Bot('Wil');
   await W.enter(s0.wx, s0.wz);
   check('the map arrives once after welcome, with building off in a public world', W.count('bldmap') === 1 && W.got('bldmap').on === 0 && W.got('bldmap').sets.length === 6);

@@ -16,7 +16,7 @@ export const LINES = {
   fenwick: { ask: ['Any bites today?', 'What is the secret to fishing?', 'Do you ever get bored?'],
     off: 'Let us keep it quiet and kind, young\'un. For the fish.', busy: 'Shh. One second. I think that was a ripple.', lost: 'Hm? Sorry, young\'un. I was watching the float.' },
   brindle: { ask: ['How did you two meet?', 'What is he thinking?', 'Why sell things out here?'],
-    off: 'Mr. Pemberton does not care for that sort of talk. Look, he has gone in.', busy: 'One moment! Mr. Pemberton is considering a price.', lost: 'Where was I? He looked at me, and I lost the thread entirely.' },
+    off: 'Mr. Brianton does not care for that sort of talk. Look, he has gone in.', busy: 'One moment! Mr. Brianton is considering a price.', lost: 'Where was I? He looked at me, and I lost the thread entirely.' },
   hesper: { ask: ['What does the mountain say?', 'Do you get lonely here?', 'What is in the kettle?'],
     off: 'Mm. No.', busy: 'Mm. The kettle first.', lost: 'Mm. The wind took that one.' },
   sorrel: { ask: ['What are you excited about?', 'What was the beetle like?', 'Are you ever scared?'],

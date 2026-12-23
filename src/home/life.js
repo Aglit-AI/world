@@ -47,7 +47,7 @@ function walk(g, x, z, dt) {
   const dx = x - g.x, dz = z - g.z, d = Math.hypot(dx, dz); if (d < 0.9) return true; const a = Math.atan2(dx, dz) + (g.stuck > 0.6 ? (Math.floor(g.stuck / 1.5) % 2 ? 1 : -1) * 1.15 : 0), v = 1.35 * dt, nx = g.x + Math.sin(a) * v, nz = g.z + Math.cos(a) * v; let fx = nx, fz = nz; if (home.waterAt(nx, nz) < 0.45) { resolveCircle(nx, nz, 0.36, _r); fx = _r.x; fz = _r.z; } else { fx = g.x; fz = g.z; }
   const went = Math.hypot(fx - g.x, fz - g.z); if (went < v * 0.35 || g.stuck > 0.6) g.stuck += went < v * 0.35 ? dt : -dt * 0.5; if (g.stuck < 0) g.stuck = 0; g.x = fx; g.z = fz; const w = Math.atan2(Math.sin(a - g.yaw), Math.cos(a - g.yaw)); g.yaw += w * Math.min(1, dt * 7); g.moved = went / dt; return false;
 }
-const roomy = () => home.shown && !home.tending && G.mode !== 'title' && !(G.sys.net && G.sys.net.live);
+const roomy = () => home.shown && !home.tending && G.mode !== 'title' && !(G.sys.net && G.sys.net.live && !G.sys.net.homeSeat);
 export function update(dt) {
   const hour = G.time.hours, day = hour > 8 && hour < 19, p = G.player.pos, here = home.owns(p.x, p.z, 30); if (!roomy()) { for (const g of guests.slice()) away(g); wait = Math.max(wait, 12); return; }
   if (here && day && G.mode === 'play' && guests.length < 2 && home.plot.houses.length && spots.some((q) => q.kind === 'seat')) { wait -= dt; if (wait <= 0) { wait = rnd(70, 150); arrive(); } }

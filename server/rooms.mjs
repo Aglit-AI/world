@@ -10,6 +10,7 @@ import { pickWorld, safeName, reportsEnough } from './worlds.mjs';
 import { PHRASES } from '../src/net/protocol.js';
 import { addHunts, huntTick, huntUnseat } from './hunts.mjs';
 import { addPlay, playTick, playUnseat, playWelcome } from '../src/play/referee.js';
+import { addRide, rideCard } from '../src/mount/relay.js';
 import { addBuild, buildWelcome, buildUnseat, buildScope } from './build.mjs';
 import { ROOM_TALK, ADDR_TALK, SAME_MS, screen, print, nearby, Mutes } from './talk.mjs';
 
@@ -68,13 +69,13 @@ class Player {
     this.used = HERO_IDS.map(() => Object.create(null)); this.lastAct = -1e9; this.acts = new Bucket(5, 10, now);
     this.known = new Set(); this.sent = new Map(); this.fix = new Set(); this.owed = [];
     this.statusB = new Bucket(20, 48, now); this.chatB = new Bucket(0.5, 5, now); this.near = new Set(); this.shush = new Set(); this.ears = true; this.emoteB = new Bucket(0.7, 3, now);
-    this.tpB = new Bucket(0.4, 2, now); this.callB = new Bucket(0.5, 3, now); this.profB = new Bucket(1, 5, now); this.pingB = new Bucket(2, 5, now); this.helpB = new Bucket(1, 4, now);
+    this.tpB = new Bucket(1, 4, now); this.callB = new Bucket(0.5, 3, now); this.profB = new Bucket(1, 5, now); this.pingB = new Bucket(2, 5, now); this.helpB = new Bucket(1, 4, now);
   }
   get here() { return this.link !== null; }
   get away() { return (this.flags & PF.AWAY) !== 0; }
   get dead() { return this.state === DEAD; }
   look() { return this.prof.heroes.map((h, i) => (h ? [i, h.level, h.weapon] : null)).filter(Boolean); }
-  card() { return { p: this.slot, n: this.name, l: this.look(), h: this.hero, x: round(this.x), y: round(this.y), z: round(this.z), ...(this.here ? {} : { idle: 1 }) }; }
+  card() { return { p: this.slot, n: this.name, l: this.look(), h: this.hero, x: round(this.x), y: round(this.y), z: round(this.z), ...rideCard(this), ...(this.here ? {} : { idle: 1 }) }; }
 }
 
 // =============================================================================
@@ -637,6 +638,7 @@ SAY.emote = (link, p, room, m, now) => {
 // ---- helping hands: lift a fallen friend, point at a place, call monsters to a decoy ------------------------------------------
 addHunts(SAY);                                      // big-beast hunts with friends: server/hunts.mjs
 addPlay(SAY);                                       // silly games at the Merry Mead: src/play/referee.js
+addRide(SAY);                                       // everybody's own Cat Horse: src/mount/relay.js
 addBuild(SAY);                                      // shared building in the start area: server/build.mjs
 SAY.revive = (link, p, room, m, now) => {
   const q = isInt(m.p, 0, NET.MAX_PLAYERS - 1) ? room.players[m.p] : null;
@@ -832,7 +834,7 @@ SAY.call = (link, p, room, m, now) => {
   return room.scan(now);
 };
 
-// ---- jumps: only to a Waylamp, back to the village, to a friend, or a few steps back to safe ground ------------------------------------
+// ---- jumps: anywhere on the island ('free'), to a Waylamp, the village, a friend, or a few steps back to safe ground ------------------------------------
 SAY.tp = (link, p, room, m, now) => {
   if (!inside(m.x, m.z)) return bad(link, 'tp');
   let ok = false;
@@ -840,7 +842,7 @@ SAY.tp = (link, p, room, m, now) => {
   else if (m.why === 'home') ok = flat(WORLD.spawn.x, WORLD.spawn.z, m.x, m.z) < 9;
   else if (m.why === 'safe') { const d = Math.min(...p.safes.map((s) => flat(s.x, s.z, m.x, m.z))); ok = d < SAFE_REACH; if (ok) { p.run.fill(now); p.run.v = Math.max(0, p.run.v - d); } }   // back to where it stood, from any distance
   else if (m.why === 'friend') { const q = isInt(m.p, 0, NET.MAX_PLAYERS - 1) ? room.players[m.p] : null; ok = !!q && q !== p && q.here && flat(q.x, q.z, m.x, m.z) < 9; }
-  else if (m.why === 'free') ok = room.sandbox;
+  else if (m.why === 'free') ok = true;
   else return bad(link, 'tp why');
   if (!ok || !p.tpB.take(1, now)) {
     link.trouble(1, 'tp');
@@ -867,7 +869,8 @@ function sendBack(link, p, room, now, force, tp) {
   p.fixAt = now;
   link.send({ t: 'fix', x: round(p.x), y: round(p.y), z: round(p.z), ...(tp ? { tp } : {}) });
 }
-SAY.time = (link, p, room, m, now) => { if (room.sandbox && isNum(m.h, 0, 23.9999)) { if (m.h < room.hours) room.day++; room.hours = m.h; room.cast(room.env(now)); } };
+/** The hour of the day, for everybody in the room. */
+SAY.time = (link, p, room, m, now) => { if (isNum(m.h, 0, 23.9999) && p.helpB.take(1, now)) { if (m.h < room.hours) room.day++; room.hours = m.h; room.cast(room.env(now)); } };
 
 // ---- the 15-a-second binary state -----------------------------------------------------------------------------------------------------
 function onState(link, p, room, u8, now) {

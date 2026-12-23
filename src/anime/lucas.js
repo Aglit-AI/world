@@ -1,0 +1,198 @@
+// =============================================================================
+// Aglitica — anime/lucas.js
+// Lucas, The Creator: a small, bright boy who makes things out of what people tell him. One build, used wherever he stands (the first
+// quest on Lamp Lane: wardrobe/meet.js, and the player's home: creator/lucas.js), so he always looks the same.
+//
+//   LUCAS               his model colours (NPCS.lucas_npc.model)
+//   buildLucas(build)   -> Humanoid that shows him once his anime body is ready, never a stand-in
+//
+//   who      about nine, quick and polite; makes whole worlds, but still has to look up at everyone
+//   outline  a mop of hair with one curl standing up at the crown, a big soft hood, wide cuffs, chunky trainers
+//   colours  white, night navy, one sky blue; violet only as the light in his hair
+//   motif    the small dark A on his chest
+//   habit    leans over to see things better, rocks on his toes, tugs at his hood strings
+// =============================================================================
+import * as THREE from 'three';
+import { registerCostume } from './vrmhero.js';
+import { registerVillager, figure, marks, headMarks, skinTone, bake } from './villagers.js';
+import { Tailor, V, INK, TORSO, NECK, HEAD, ARM, HAND, LEG, FOOT, mix, shade, light, lerp, clamp, smooth, tube, paintByPlace } from './garments.js';
+import { celLook, hairLine, drawEyes, lashes, face, blush, lock, torsoMap, colliders, normal } from './costumes.js';
+
+const PI = Math.PI, TAU = PI * 2, WHITE = '#f6f8fd', FOLD = '#aebfe2', SKY = '#6fbcf7', NAVY = '#27305f', DARK = '#1b2044', HAIR = '#2b3372', VIOLET = '#8f7af2';
+export const LUCAS = {
+  height: 1.22, headScale: 1.16, build: 'small', skin: '#ffe3d2',
+  hair: { color: HAIR, shade: '#1a1f4c', style: 'messy', length: 0.3 }, eyes: { color: '#2f8cf5', style: 'round', brow: 'soft' }, mouth: 'smile',
+  outfit: { style: 'tunic', top: WHITE, trim: SKY, bottom: NAVY, boots: WHITE, gloves: null, accent: SKY },
+  extras: [], weapon: null,
+};
+// a child on the boy's base: short legs and arms, narrow shoulders, a small trunk, bigger feet under a larger head
+const HEAD_SIZE = 1.46;
+/** A child's face from the boy's: short soft chin, fuller cheeks, larger eyes set a little lower, a smaller nose and mouth. */
+function childFace(p, eye) {
+  const ex = eye.x, ey = eye.y - 0.002, sx = Math.sign(p.x) || 1, front = smooth(eye.z - 0.035, eye.z - 0.005, p.z);
+  const low = smooth(eye.y - 0.012, eye.y - 0.075, p.y), x0 = Math.abs(p.x);
+  p.y += low * 0.0125 * smooth(eye.y - 0.14, eye.y - 0.08, p.y); if (p.z > eye.z - 0.06) p.x *= 1 + 0.035 * smooth(eye.y - 0.01, eye.y - 0.045, p.y) * smooth(0.012, 0.04, x0) * smooth(eye.y - 0.13, eye.y - 0.08, p.y);
+  if (p.z > eye.z - 0.05) p.x *= 1 + 0.2 * smooth(eye.y - 0.045, eye.y - 0.07, p.y) * smooth(eye.y - 0.115, eye.y - 0.075, p.y);      // a round chin instead of a pointed one
+  const lips = p.z > eye.z - 0.03 ? smooth(eye.y - 0.076, eye.y - 0.06, p.y) * (1 - smooth(eye.y - 0.04, eye.y - 0.026, p.y)) : 0; p.x *= 1 - 0.24 * lips * (1 - smooth(0.018, 0.04, x0));      // a small mouth, its corners turned up
+  p.y += 0.0034 * Math.min(1.3, (x0 / 0.02) ** 2) * lips * (1 - smooth(0.022, 0.04, x0));
+  if (p.z < eye.z - 0.05 && x0 > 0.079 && Math.abs(p.y - eye.y) < 0.075) { p.x = sx * (0.079 + (x0 - 0.079) * 0.42); p.z += (x0 - 0.079) * 0.5; }                 // small round ears close to the head
+  if (front > 0) {
+    const nose = Math.exp(-(p.x * p.x) / 0.00012) * smooth(eye.y - 0.055, eye.y - 0.035, p.y) * (1 - smooth(eye.y - 0.01, eye.y + 0.01, p.y)); p.z -= 0.0035 * nose * front;
+    const dx = p.x * sx - ex, dy = p.y - ey, r = Math.hypot(dx / 0.03, dy / 0.03), g = front * (1 - smooth(0.62, 1.55, r)); p.x += sx * dx * 0.17 * g; p.y += dy * 0.5 * g - 0.003 * g;
+  }
+}
+const BODY = {
+  file: 'tock.vrm', tall: 1.66, head: HEAD_SIZE,
+  shape: { face: childFace, hips: [0.94, 0.8, 0.98], spine: [0.9, 0.8, 0.96], chest: [0.88, 0.84, 0.95], upperChest: [0.86, 0.86, 0.95], neck: [0.84, 0.72, 0.84], Shoulder: [0.82, 0.95, 0.95],
+    UpperArm: [0.77, 0.98, 0.98], LowerArm: [0.7, 1, 1], Hand: [0.98, 1.05, 1.05], UpperLeg: [0.98, 0.58, 0.98], LowerLeg: [1, 0.57, 1], Foot: [1.42, 1.3, 1.26], Toes: [1.42, 1.3, 1.26] },
+};
+const ID = 'npc:lucas_npc';
+
+/** His figure. Hidden until the anime body is dressed; villagers.js logs his name when that fails. */
+export function buildLucas(build) {
+  const h = figure('lucas_npc', LUCAS, BODY, { must: true, builder: build }), step = h.update;
+  h.update = (dt, move) => { step(dt, move); if (h.skin && h.skin.pp && h.skin.pp.def !== MANNER) { h.skin.pp.def = MANNER; h.skin.pp.tempo = 1.15; h.skin.pp.nextMoment = 3; } };
+  return h;
+}
+registerVillager('lucas_npc', (model, build) => buildLucas(build));
+
+// =============================================================================
+// THE CLOTHES
+// =============================================================================
+registerCostume(async (sk) => {
+  if (sk.id !== ID) return;
+  await skinTone(sk, LUCAS.skin);
+  for (const n in sk.materials) if (/FaceBrow/.test(n)) { const P = sk.materials[n].mesh.geometry.attributes.position; for (const s of [1, -1]) { let a = 9, b = -9; for (let i = 0; i < P.count; i++) if (P.getX(i) * s > 0) { a = Math.min(a, P.getY(i)); b = Math.max(b, P.getY(i)); } let n = 0, mx = 0, my = 0, xx = 0, xy = 0; for (let i = 0; i < P.count; i++) if (P.getX(i) * s > 0) { n++; mx += P.getX(i); my += P.getY(i); } mx /= n; my /= n; for (let i = 0; i < P.count; i++) if (P.getX(i) * s > 0) { xx += (P.getX(i) - mx) ** 2; xy += (P.getX(i) - mx) * (P.getY(i) - my); } const tilt = xy / xx * 1.1; for (let i = 0; i < P.count; i++) if (P.getX(i) * s > 0) P.setY(i, (a + b) / 2 + (P.getY(i) - (a + b) / 2 - tilt * (P.getX(i) - mx)) * 1.5 + 0.005); } P.needsUpdate = true; }   // fuller, level brows
+  sk.group.updateMatrixWorld(true); sk.hide(/AccessoryNeck/); sk.hide(/_HAIR_0/);        // all of the base's own hair goes; only the painted scalp stays
+  const ramp = ['#1a1f4c', HAIR, VIOLET]; sk.tint(/HairBack/, ramp, 1);
+  const tl = new Tailor(sk, { size: 2048, tall: 1024 }), L = marks(sk), k = L.k, ALL = /Body|Tops/; await tl.rest();
+  // under the hoodie: the same white, so no gap can ever show skin
+  await paintByPlace(tl, /Tops/, () => WHITE, 0.3);
+  await paintByPlace(tl, /Body/, (x, y, z, part) => { if (part & (HAND | ARM)) return Math.abs(x) > L.wx - 0.012 * k ? null : WHITE; if (part & HEAD || y > L.top) return null; return y > L.hip + 0.03 ? WHITE : y < L.ankle + 0.03 * k ? WHITE : NAVY; });
+  sk.tint(/Bottoms/, [DARK, NAVY, light(NAVY, 0.12)], 1); await tl.rest();
+  const fT = tl.field(TORSO, { lo: L.hip - 0.01, hi: L.top, from: ALL }); await tl.rest();
+  const hm = headMarks(sk, tl), es = hm.s / 0.075, hf = tl.field(HEAD, { lo: L.head - 0.03, hi: hm.top - 0.035, nt: 26, from: /HairBack|Face/ }); colliders(tl, sk); await tl.rest();
+  const chestW = (q) => normal(tl._near(q, TORSO));
+
+  // ---- hoodie: body
+  const hemY = L.hip + 0.012 * k, neckCut = (x, y, z) => L.top + 0.004 - 0.12 * Math.max(0, z) - y, Yb = (t) => lerp(L.top + 0.03, hemY - 0.02, t);
+  const rJ = tl.region(760, 330, (p) => {
+    p.grad([[0, '#ffffff'], [0.65, WHITE], [1, mix(WHITE, FOLD, 0.35)]]);
+    for (const s of [-1, 1]) { p.folds(4, FOLD, { seed: 4 + s, from: s < 0 ? 0.06 : 0.66, to: s < 0 ? 0.34 : 0.94, top: 0.45, len: 0.5, wid: 0.02, slant: -s * 0.25, alpha: 0.6 }); p.line([[s * 1.2, Yb(0)], [s * 1.38, Yb(0.4)], [s * 1.6, Yb(0.46)]], FOLD, 3); }
+  }, [-3.5, 3.5, L.top + 0.03, hemY - 0.02]);
+  const ease = (y) => 0.015 + 0.02 * smooth(L.up, L.waist, y);
+  tl.shell({ from: /Tops/, parts: TORSO | ARM | NECK, relax: 14, thick: 0.008, lining: SKY, cut: [(p) => neckCut(p.x, p.y, p.z), (p) => p.y - (hemY + 0.02 * k), (p) => L.ax + 0.02 - Math.abs(p.x)], ease: (p) => ease(p.y), charts: [{ region: rJ, map: torsoMap(0.005), wrap: TAU }] });
+  await tl.rest();
+  const rib = (col) => tl.region(420, 40, (p) => { p.grad([[0, light(col, 0.18)], [0.5, col], [1, shade(col, 0.12)]]); for (let i = 0; i < 60; i++) p.line([[i / 60, 0.06], [i / 60, 0.94]], shade(col, 0.24), 2, false); }), rR = rib(SKY);
+  tl.sheet({ P: (u, v) => fT.p(lerp(hemY + 0.034 * k, hemY - 0.022 * k, v), u * TAU, 0.027 + 0.008 * Math.sin(v * PI) - 0.006 * v), nu: 36, nv: 4, closed: true, region: rR, parts: TORSO, from: ALL, lining: shade(SKY, 0.3), thick: 0.01 });
+  { const rA = tl.region(72, 72, (p) => { p.fill(WHITE); p.line([[0.2, 0.84], [0.5, 0.14], [0.8, 0.84]], DARK, 10, false); p.line([[0.32, 0.6], [0.68, 0.6]], DARK, 9, false); }), y0 = lerp(L.up, L.chest, 0.3), w = 0.021 * k; tl.sheet({ P: (u, v) => { const y = y0 + (0.5 - v) * 2.1 * w, x = 0.066 * k + (u - 0.5) * 2 * w, a = Math.atan2(x, 0.1 * k); return fT.p(y, a, ease(y) + 0.0045); }, nu: 4, nv: 4, region: rA, parts: TORSO, from: ALL, line: false }); }
+  // the wide front pocket
+  const rP = tl.region(230, 110, (p) => { p.grad([[0, '#ffffff'], [1, mix(WHITE, FOLD, 0.25)]]); p.folds(4, FOLD, { seed: 8, top: 0.35, len: 0.6, wid: 0.04, alpha: 0.5 }); for (const s of [0, 1]) p.line([[s ? 0.8 : 0.2, 0], [s ? 0.985 : 0.015, 0.7], [s ? 0.985 : 0.015, 1]], SKY, 13, false); p.line([[0.2, 0.05], [0.8, 0.05]], FOLD, 3, false, [8, 6]); });
+  tl.sheet({ P: (u, v) => { const w = lerp(0.42, 0.78, smooth(0, 0.72, v)), y = lerp(L.waist + 0.04 * k, hemY + 0.036 * k, v); return fT.p(y, lerp(-w, w, u), ease(y) + 0.007 + 0.004 * Math.sin(u * PI)); }, nu: 12, nv: 6, region: rP, lining: FOLD, thick: 0.006, parts: TORSO, from: ALL });
+  await tl.rest();
+
+  // ---- sleeves: a size too big, gathered above the cuff
+  const rS = tl.region(360, 300, (p) => { p.grad([[0, '#ffffff'], [0.8, WHITE], [1, mix(WHITE, FOLD, 0.3)]]); p.folds(6, FOLD, { seed: 9, top: 0.3, len: 0.24, wid: 0.08, slant: 0.9 }); p.folds(7, FOLD, { seed: 21, top: 0.72, len: 0.2, wid: 0.09, slant: -0.9 }); for (const [y, w] of [[0.27, 17], [0.345, 7]]) p.line([[0, y], [1, y]], SKY, w, false); });
+  const x1 = L.wx - 0.018 * k;
+  for (const s of [1, -1]) {
+    const fa = tl.field(ARM, { axis: 'x', lo: L.ax + 0.02, hi: L.wx, nt: 18, side: s, from: ALL, blur: 3 }), sl = (v) => 0.015 + 0.014 * smooth(0.1, 0.7, v) + 0.012 * Math.pow(Math.sin(clamp((v - 0.55) / 0.45, 0, 1) * PI * 0.8), 2);
+    tl.sheet({ P: (u, v) => { const x = lerp(L.ax - 0.004, x1, v), q = fa.p(x, u * TAU, sl(v) * (1 + 0.12 * Math.sin(u * TAU * 3 + v * 14) * smooth(0.5, 0.9, v)), Math.max(L.ax + 0.05, x)); q.y -= 0.012 * k * smooth(0.4, 0.95, v) * (0.5 - 0.5 * Math.sin(u * TAU)); return q; }, nu: 24, nv: 18, closed: true, region: rS, parts: ARM | TORSO, from: ALL, half: s, lining: FOLD, flip: s < 0 });
+    tl.sheet({ P: (u, v) => { const x = lerp(x1 - 0.012 * k, L.wx + 0.022 * k, v); return fa.p(x, u * TAU, 0.017 + 0.007 * Math.sin(v * PI) - 0.002 * v, Math.min(x, L.wx - 0.01)); }, nu: 20, nv: 4, closed: true, region: rR, map: (u, v) => [u * 0.6, v], weights: (q) => { const w = normal(tl._near(q, ARM, /Body/, s)); return w; }, lining: shade(SKY, 0.3), thick: 0.008, flip: s < 0 });
+  }
+  await tl.rest();
+
+  // ---- the hood, lying open on his back: a deep collar that is low at the throat and a full pouch behind
+  const rH = tl.region(620, 220, (p) => { p.rect(-1, -1, 2, 0.34, SKY); p.fade(shade(SKY, 0.45), 0.3, 0, 0.75); p.rect(-1, 0.34, 2, 2, WHITE); p.line([[0, 0.34], [1, 0.34]], light(SKY, 0.5), 5, false); p.line([[0, 0.43], [1, 0.43]], FOLD, 2.5, false, [9, 7]); p.folds(9, FOLD, { seed: 13, top: 0.56, len: 0.42, wid: 0.03, alpha: 0.6 }); p.folds(8, shade(SKY, 0.35), { seed: 3, top: 0.02, len: 0.34, wid: 0.03, alpha: 0.5 }); });
+  const hoodP = (u, v) => {
+    const a = u * TAU, b = 0.5 - 0.5 * Math.cos(a), B = Math.pow(b, 1.5), sn = Math.sin(a), cs = Math.cos(a), nk = L.neck;           // b: 0 at the throat, 1 at the back
+const pr = [[0.056, -0.022 + 0.004 * b], [0.068 + 0.008 * B, 0.01 + 0.002 * b], [0.09 + 0.028 * B, 0.022 + 0.022 * b], [0.112 + 0.044 * B, 0.012 + 0.012 * b], [0.122 + 0.05 * B, -0.016 - 0.028 * B], [0.118 + 0.034 * B, -0.044 - 0.072 * B], [0.1 + 0.004 * B, -0.058 - 0.098 * B]];
+    const f = clamp(v, 0, 1) * (pr.length - 1), i = Math.min(pr.length - 2, Math.floor(f)), t = f - i, g = (j, q) => pr[clamp(j, 0, pr.length - 1)][q], cr = (q) => { const p0 = g(i - 1, q), p1 = g(i, q), p2 = g(i + 1, q), p3 = g(i + 2, q); return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t); };
+    const r = cr(0) * k, y = nk + (cr(1) - 0.034 * Math.pow(1 - b, 6)) * k, lump = 1 + 0.03 * Math.sin(a * 5 + 1) * b; return V(sn * r * 1.06 * lump, y, cs * r * lump - 0.014 * k);
+  };
+  tl.sheet({ P: hoodP, nu: 40, nv: 18, closed: true, region: rH, weights: (q, u) => { const b = 0.5 - 0.5 * Math.cos(u * TAU); return [['chest', 0.86 + 0.1 * b], ['neck', 0.14 - 0.1 * b]]; }, lining: shade(SKY, 0.35), thick: 0.006, flip: false }); await tl.rest();
+  { const e = sk.materials[Object.keys(sk.materials).find((n) => /Tops/.test(n))], src = tl.src.find((q) => /Tops/.test(q.name)), g = e.mesh.geometry, I = src.I, keep = [];   // the shirt collar of the base would stick out of the hood
+    for (let i = 0; i < I.length; i += 3) { let up = 0; for (let j = 0; j < 3; j++) { const q = I[i + j] * 3; if (src.P[q + 1] > L.top - 0.012 && Math.abs(src.P[q]) < 0.1 * k) up++; } if (!up) keep.push(I[i], I[i + 1], I[i + 2]); }
+    const n = g.groups.length; g.setIndex(keep); g.clearGroups(); for (let i = 0; i < n; i++) g.addGroup(0, keep.length, i); }
+  // two strings with sky ends
+  for (const s of [1, -1]) {
+    const y0 = L.neck - 0.05 * k, p0 = fT.p(Math.min(y0, L.top - 0.004), s * 0.2, 0.036), p1 = fT.p(y0 - 0.055 * k, s * 0.24, 0.038), p2 = fT.p(y0 - 0.115 * k, s * 0.22, 0.038), ch = tl.chain('chest', [p0, p1, p2], { stiff: 0.7, stiffEnd: 0.4, gravity: 0.4, drag: 0.4, hit: 0.008, cols: ['chest'] });
+    tl.sheet({ P: tube([p0, p1, p2], () => [0.0048, 0.0048]), nu: 6, nv: 8, closed: true, region: tl.swatch('#ffffff'), weights: (q, u, v) => Tailor.along(ch, v * 2) }); tl.solid(new THREE.CapsuleGeometry(0.0074, 0.02, 4, 8), () => [[ch[1], 1]], SKY, { x: p2.x, y: p2.y - 0.01, z: p2.z });
+    tl.solid(new THREE.TorusGeometry(0.0085, 0.003, 6, 12), 'chest', SKY, { x: p0.x, y: p0.y, z: p0.z + 0.001 }, false);
+  }
+  await tl.rest();
+
+  // ---- track pants: loose, a white and a sky stripe, gathered at the ankle
+  const side = 0.25, rT = tl.region(330, 330, (p) => { p.grad([[0, light(NAVY, 0.05)], [0.6, light(NAVY, 0.1)], [1, NAVY]]); p.folds(5, DARK, { seed: 6, top: 0.34, len: 0.2, wid: 0.05, slant: 0.7, lip: light(NAVY, 0.2), alpha: 0.45 }); p.folds(9, DARK, { seed: 17, top: 0.74, len: 0.2, wid: 0.05, slant: -0.6, lip: light(NAVY, 0.22), alpha: 0.5 }); p.line([[side - 0.03, 0], [side - 0.03, 1]], WHITE, 10, false); p.line([[side + 0.025, 0], [side + 0.025, 1]], SKY, 7, false); });
+  const ankY = L.ankle + 0.075 * k;
+  for (const s of [1, -1]) {
+    const fl = tl.field(LEG, { lo: ankY, hi: L.hip - 0.03 * k, nt: 16, side: s, from: /Body|Bottoms/, blur: 2 }), e = (v) => 0.012 + 0.012 * smooth(0.15, 0.7, v) + 0.012 * Math.sin(clamp((v - 0.6) / 0.4, 0, 1) * PI) - 0.008 * smooth(0.85, 1, v);
+    tl.sheet({ P: (u, v) => { const y = lerp(hemY + 0.006, ankY, v), a = s * u * TAU, q = fl.p(y, a, e(v) * (1 + 0.14 * Math.sin(u * TAU * 3 + v * 11) * smooth(0.5, 0.95, v)), Math.min(y, L.hip - 0.035 * k)); if (q.x * s < 0.003) q.x = 0.003 * s; return q; }, nu: 24, nv: 18, closed: true, region: rT, weights: (q, u, v) => { const w = normal(tl._near(q, LEG | TORSO, /Body|Bottoms/, s)); return w; }, lining: DARK, flip: s < 0 });
+    tl.sheet({ P: (u, v) => fl.p(lerp(ankY + 0.014 * k, ankY - 0.034 * k, v), s * u * TAU, 0.013 + 0.005 * Math.sin(v * PI), ankY), nu: 20, nv: 3, closed: true, region: tl.regions.get('nr') || tl.regions.set('nr', rib(NAVY)).get('nr'), map: (u, v) => [u * 0.6, v], weights: (q) => normal(tl._near(q, LEG, /Body|Bottoms/, s)), lining: DARK, thick: 0.008, flip: s < 0 });
+  }
+  await tl.rest();
+
+  // ---- trainers: chunky white soles with a sky line, blue toe guard and heel
+  const sh = tl.src.find((q) => /Shoes/.test(q.name)); let z0 = 9, z1 = -9, yT = 0, yS = 9; for (let i = 0; i < sh.P.length; i += 3) { z0 = Math.min(z0, sh.P[i + 2]); z1 = Math.max(z1, sh.P[i + 2]); yT = Math.max(yT, sh.P[i + 1]); yS = Math.min(yS, sh.P[i + 1]); }
+  const zl = (z) => (z - z0) / (z1 - z0), fx = Math.abs(new THREE.Vector3().setFromMatrixPosition(sk.bones.leftToes.matrixWorld).x);
+  await paintByPlace(tl, /Shoes/, (x, y, z) => { const t = zl(z), h = (y - yS) / (yT - yS), d = Math.abs(Math.abs(x) - fx); if (t < 0.2) return h > 0.72 ? WHITE : SKY; if (t > 0.86 - 0.1 * (1 - h)) return SKY; if (t > 0.42 && t < 0.76 && d < 0.02 * k && h > 0.4) return (t * 26) % 1 < 0.42 ? '#ffffff' : NAVY; const w = t - 0.28 - 0.3 * (1 - h); return Math.abs(w) < 0.035 ? NAVY : Math.abs(w) < 0.06 ? SKY : WHITE; });
+  const soleY = yS + 0.085 * k, rSo = tl.region(300, 60, (p) => { p.fill('#ffffff'); p.fade(FOLD, 0.6, 1, 0.6); p.band(0.42, 0.66, SKY, shade(SKY, 0.3), 1.5); });
+  for (const s of [1, -1]) tl.shell({ from: /Shoes/, parts: FOOT | LEG, relax: 3, thick: 0.006, lining: FOLD, cut: [(p) => p.x * s, (p) => soleY + 0.012 * k * smooth(0.8, 1, zl(p.z)) - p.y], ease: (p) => 0.01 + 0.006 * smooth(soleY, yS, p.y), charts: [{ region: rSo, map: (p) => [(Math.atan2(p.x - s * fx, p.z - (z0 + z1) / 2) / TAU + 1) % 1, 1 - (p.y - yS) / (soleY + 0.012 * k - yS)], wrap: 1 }] });
+  await tl.rest();
+
+  // ---- hair
+  const E = es, yE = hm.eye.y, yHi = hm.top - 0.035, D = (a, t, e = 0) => { const top = hm.top + e; let y, q = 1; if (t <= 1) { y = yE + (top - yE) * Math.cos(t * PI / 2); if (y > yHi) q = Math.sqrt(Math.max(0, 1 - Math.pow((y - yHi) / (top - yHi), 2))); } else y = yE - (t - 1) * (yE - L.head + 0.01); const c = hf.c(Math.min(y, yHi)), r = (hf.r(Math.min(y, yHi), a) + e) * q; return V(c[0] + Math.sin(a) * r, y, c[1] + Math.cos(a) * r); };
+  const rL = tl.region(230, 330, (p) => p.hair(ramp, { band: 0.36, seed: 7, n: 30 })), rV = tl.region(150, 260, (p) => { p.hair([HAIR, mix(HAIR, VIOLET, 0.45), light(VIOLET, 0.3)], { band: 0.4, seed: 4, n: 20 }); p.fade(VIOLET, 0.55, 1, 0.8); });
+  const out = (v, q) => V(q.x, 0.03 + Math.max(0, q.y - yE) * 0.9, q.z - 0.005);
+  // a full cap underneath, so no scalp shows between the locks
+  const line = (a) => { const c = Math.cos(a); return c > 0 ? lerp(1.02, 0.56, smooth(0.2, 0.7, c)) : lerp(1.02, 1.62, smooth(0, 0.75, -c)); };
+  tl.sheet({ P: (u, v) => D(u * TAU, Math.max(0.001, v) * line(u * TAU), 0.012 * E * Math.min(1, 3.2 * (1 - v) + 0.12)), nu: 40, nv: 14, closed: true, region: rL, map: (u, v) => [(u * 3) % 1.0001, v * 0.9], weights: 'head' }); await tl.rest();
+  const strand = (a0, t0, a1, t1, w, o = {}) => { const { lift = 0.024, tip = 0.03, bend = 0, drop = 0, reg = rL, flat = 0.4, fat = 0.42, root = 0.55 } = o, P = []; for (let i = 0; i <= 4; i++) { const t = i / 4, a = lerp(a0, a1, t) + bend * Math.sin(t * PI), q = D(a, lerp(t0, t1, t), (i === 0 ? 0.016 : lerp(lift, tip, smooth(0.5, 1, t))) * E); if (i === 4) q.y += drop * E; P.push(q); } lock(tl, reg, P, w * E, { up: out, flat, nv: 12, nu: 8, root, fat }); };
+  // nape and back, long underneath and shorter above, the ends turning out; the lowest ones carry the violet
+  for (const [a, w, t1] of [[2.05, 0.03, 1.55], [2.5, 0.032, 1.72], [2.95, 0.032, 1.8]]) for (const s of [1, -1]) strand(s * a, 0.6, s * (a - 0.06), t1, w, { lift: 0.014, tip: 0.03, reg: rV });
+  for (const s of [1, -1]) for (const [a, t1, w, tip] of [[1.5, 1.24, 0.03, 0.026], [1.9, 1.3, 0.036, 0.034], [2.35, 1.42, 0.04, 0.038], [2.75, 1.48, 0.042, 0.038], [3.1, 1.42, 0.038, 0.036]]) strand(s * a, 0.3, s * (a - 0.1), t1, w, { lift: 0.022, tip, drop: 0.004 });
+  await tl.rest();
+  for (const s of [1, -1]) for (const [a, t1, w, tip] of [[1.25, 0.88, 0.032, 0.034], [1.65, 1.0, 0.038, 0.038], [2.1, 0.94, 0.042, 0.044], [2.6, 1.1, 0.043, 0.044], [3.08, 1.02, 0.04, 0.044]]) strand(s * a + 0.12, 0.08, s * a, t1, w, { lift: 0.027, tip, drop: 0.01 });
+  await tl.rest();
+  // in front of the ears
+  for (const s of [1, -1]) { strand(s * 1.2, 0.35, s * 1.12, 1.22, 0.024, { lift: 0.022, tip: 0.018 }); strand(s * 1.45, 0.4, s * 1.42, 1.3, 0.024, { lift: 0.022, tip: 0.026, reg: rV }); }
+  // fringe: parted above his left eye, falling across to the right
+  for (const [a0, a1, t1, w, b] of [[0.6, 1.02, 1.04, 0.028, 0.1], [0.55, 0.74, 0.8, 0.024, 0.1], [0.6, 0.52, 0.7, 0.022, 0.1], [0.42, 0.3, 0.76, 0.027, 0.08], [0.32, 0.0, 0.93, 0.029, 0.08], [0.2, -0.3, 0.8, 0.028, 0.04], [0.05, -0.55, 0.96, 0.029, 0.02], [-0.15, -0.84, 0.88, 0.029, 0], [-0.4, -1.08, 1.12, 0.027, 0]]) strand(a0, 0.2, a1, t1, w, { lift: 0.03, tip: 0.022, bend: b, fat: 0.4 });
+  // the curl that never lies down
+  { const c = D(PI, 0.06, 0.01 * E), Q = [[0, -0.014, 0], [-0.006, 0.02, -0.016], [0.004, 0.048, -0.026], [0.03, 0.06, -0.018], [0.046, 0.046, -0.004]].map(([x, y, z]) => c.clone().add(V(x * E, y * E, z * E))), ch = tl.chain('head', [Q[0], Q[2], Q[4]], { stiff: 2.2, stiffEnd: 1.4, gravity: 0, drag: 0.35, hit: 0.005 }); lock(tl, rV, Q, 0.0135 * E, { up: V(0, 0, 1), flat: 0.55, nv: 14, root: 1, fat: 0.2, weights: (q, u, v) => Tailor.along(ch, v * 2) }); lock(tl, rL, [[0, -0.01, 0.004], [-0.014, 0.022, 0], [-0.03, 0.036, 0.008], [-0.046, 0.03, 0.016]].map(([x, y, z]) => c.clone().add(V(x * E, y * E, z * E))), 0.0125 * E, { up: V(0, 0, 1), flat: 0.6, root: 0.8 }); }
+  await tl.rest();
+  tl.build({ shadeTint: '#b9bce4' });
+
+  // ---- face: clear blue eyes, soft navy brows, warm cheeks
+  drawEyes(sk, LUCAS.eyes.color, '#a4ecff', { grow: [1.14, 1.12], pupil: 0.27 }); await tl.rest(); lashes(sk, '#1c2050', '#2f3873');
+  face(sk, (g, W, H) => {
+    // the base's grown-up make-up goes: no shadow round the eyes or at the corners of the mouth
+    const d = g.getImageData(W * 0.49, H * 0.5, W * 0.02, H * 0.02).data, c = `${d[0]},${d[1]},${d[2]}`, soft = (x, y, rx, ry, a) => { g.save(); g.translate(x * W, y * H); g.scale(rx * W, ry * H); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(0.72, `rgba(${c},${a})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
+    for (const s of [-1, 1]) { soft(0.5 + s * 0.128, 0.548, 0.14, 0.105, 0.85); soft(0.5 + s * 0.033, 0.817, 0.012, 0.014, 0.8); } soft(0.5 - 0.005, 0.835, 0.03, 0.012, 0.8);
+    blush(g, W, H, '#ff9f98', 0.645, 0.185, 0.45);
+  });
+  celLook(sk); hairLine(sk, '#12163a'); await tl.rest();
+  bake(sk, 0.016);
+});
+
+// =============================================================================
+// HIS MANNER: how he passes the time (look/personality.js plays these when he stands idle; it also makes him look at people and wave)
+// =============================================================================
+const HIPS = 0, SPINE = 1, CHEST = 2, NECKB = 4, HEADB = 5, LUA = 7, LLA = 8, RUA = 11, RLA = 12, DEG = PI / 180;
+const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _r = V(0, 0, 0), _d = V(0, 0, 0), UP = V(0, 1, 0), c01 = (x) => clamp(x, 0, 1);
+const turn = (O, i, x, y, z) => O.q[i].multiply(_q.setFromEuler(_e.set(x, y, z, 'YXZ')));
+function reach(O, left, side, up, fwd, elbow, w) { const s = left ? 1 : -1; _r.set(s, 0, 0); _d.set(s * side, up, fwd).normalize(); O.q[left ? LUA : RUA].slerp(_q.setFromUnitVectors(_r, _d), w); O.q[left ? LLA : RLA].slerp(_q.setFromAxisAngle(UP, -s * elbow * DEG), w); }
+const MANNER = {
+  gait: (O, ph, run, w) => { turn(O, SPINE, 0.04 * w, 0, 0); turn(O, CHEST, 0, Math.sin(ph) * 0.07 * w, 0); turn(O, HEADB, 0, 0, Math.sin(ph) * 0.05 * w); },
+  land: (O, t, w) => { turn(O, SPINE, 0.1 * w * Math.exp(-t * 4), 0, 0); },
+  victory: (O, t, w, sk, f) => { reach(O, true, 0.4, 1, 0.1, 30, w); reach(O, false, 0.4, 1, 0.1, 30, w); f.happy = 1; },
+  moments: {
+    // leans to one side and then the other to see better
+    peek: { dur: 4.2, fn: (O, t, w, sk, f) => { const s = Math.sin(c01(t / 1.9) * PI) - Math.sin(c01((t - 2) / 2) * PI); turn(O, SPINE, 0.12 * w, 0, -0.16 * s * w); turn(O, HEADB, 0.04 * w, 0, -0.24 * s * w); reach(O, true, 0.32, -0.9, -0.35, 28, w); reach(O, false, 0.32, -0.9, -0.35, 28, w); f.surprised = 0.25; } },
+    // rocks on his feet, pleased with an idea
+    rock: { dur: 3.8, fn: (O, t, w, sk, f) => { const s = Math.sin(t * 3.4); turn(O, HIPS, 0.045 * s * w, 0, 0); turn(O, HEADB, -0.05 * w, 0, 0.1 * Math.sin(t * 1.7) * w); reach(O, true, 0.3, -0.9, -0.3, 25, w); reach(O, false, 0.3, -0.9, -0.3, 25, w); f.happy = c01((t - 1.2) * 2); } },
+    // both hands at the hood strings
+    strings: { dur: 3.4, fn: (O, t, w, sk, f) => { const s = Math.sin(t * 5) * 0.05; reach(O, true, 0.28, -1 + s, 0.5, 92, w); reach(O, false, 0.28, -1 - s, 0.5, 92, w); turn(O, HEADB, 0.16 * w, 0, 0.06 * w); } },
+    // something up there: looks, and follows it
+    lookup: { dur: 3.6, fn: (O, t, w, sk, f) => { const a = lerp(-0.4, 0.45, c01((t - 0.6) / 2.2)); turn(O, NECKB, -0.12 * w, a * 0.4 * w, 0); turn(O, HEADB, -0.22 * w, a * 0.6 * w, 0); f.surprised = 0.4; f.aa = 0.15; } },
+  },
+};

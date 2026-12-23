@@ -3,7 +3,8 @@
 // Gives a hero a modelled anime body. The code-built Humanoid (player.js) stays the LOGIC object: it owns the animation
 // clock, stride phase, weapon, Windkite, moods and blinking. When the hero's VRM has loaded, its visible body is swapped in
 // and this file poses it every frame, either from baked CC0 clips (assets/anime/moves.bin) or, where no clip exists, by
-// carrying the Humanoid's pose channels over to the VRM skeleton. If loading fails the code-built figure simply stays.
+// carrying the Humanoid's pose channels over to the VRM skeleton. If the file, a texture or the costume fails, the body is not used: the
+// dressed code-built figure stays and the console says whose body it was and why.
 //
 //   createVrmHero(heroId, model, humanoid, opts?) -> the same humanoid, upgraded in the background
 //   whenSkinned(heroId) -> Promise<skin>          getSkin(heroId) -> skin | null
@@ -95,9 +96,16 @@ function libs() {
   if (!_libs) _libs = Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('@pixiv/three-vrm')]).then(([a, b]) => ({ GLTFLoader: a.GLTFLoader, VRMLoaderPlugin: b.VRMLoaderPlugin, VRMUtils: b.VRMUtils, VRM: b }));
   return _libs;
 }
+/** One file, with a time limit and two more tries, so a stalled download can never hold up everybody waiting behind it. */
+async function download(name) {
+  for (let i = 1; ; i++) {
+    try { const r = await fetch(ASSETS + name, { signal: AbortSignal.timeout(45000 * i) }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.arrayBuffer(); }
+    catch (err) { if (i >= 3) throw new Error(name + ': ' + (err && err.message || err)); await new Promise((q) => setTimeout(q, 800 * i)); }
+  }
+}
 function file(name) {
   let p = _files.get(name);
-  if (!p) { p = fetch(ASSETS + name).then((r) => { if (!r.ok) throw new Error(name + ': HTTP ' + r.status); return r.arrayBuffer(); }); _files.set(name, p); p.catch(() => _files.delete(name)); }
+  if (!p) { p = download(name); _files.set(name, p); p.catch(() => _files.delete(name)); }
   return p;
 }
 function moves() {
@@ -113,7 +121,7 @@ export function preload(heroId) { const s = SETUP[heroId]; if (s) Promise.all([l
 export function getSkin(heroId) { return _skins.get(heroId) || null; }
 export function whenSkinned(heroId) { const s = _skins.get(heroId); if (s) return Promise.resolve(s); return new Promise((res) => { const l = _waiting.get(heroId) || []; l.push(res); _waiting.set(heroId, l); }); }
 export function registerCostume(fn) { _costumes.push(fn); for (const s of _skins.values()) runCostume(fn, s); }
-async function runCostume(fn, skin) { try { await fn(skin); } catch (err) { console.error('[anime] costume failed for ' + skin.id, err); } }
+async function runCostume(fn, skin) { try { await fn(skin); } catch (err) { console.error('[anime] costume failed for ' + skin.id, err); skin.undressed = err; } }
 
 // =============================================================================
 // 2. CLIP SAMPLING AND CARRIED-OVER POSES
@@ -434,12 +442,22 @@ function placeKite(sk, h) {
   h.kite.position.copy(_v5); h.kite.quaternion.copy(QID).slerp(h.body.quaternion, 0.5);
 }
 
+/** The loader only notes a picture it could not read and goes on with a bare material. A body like that is refused here. */
+async function allTextures(gltf, name) {
+  const J = gltf.parser.json, used = new Set(), props = (J.extensions && J.extensions.VRM && J.extensions.VRM.materialProperties) || [];
+  for (const m of J.materials || []) { const t = m.pbrMetallicRoughness && m.pbrMetallicRoughness.baseColorTexture; if (t) used.add(t.index); }
+  for (const m of props) for (const k of ['_MainTex', '_ShadeTexture']) { const i = m.textureProperties && m.textureProperties[k]; if (i !== undefined) used.add(i); }
+  const bad = []; for (const i of used) { let t = null; try { t = await gltf.parser.getDependency('texture', i); } catch (err) { /* counted below */ } if (!t || !t.image) bad.push(i); }
+  if (bad.length) throw new Error(name + ': ' + bad.length + ' of ' + used.size + ' textures could not be loaded');
+}
+
 /** Load, prepare and bind a body. Returns the skin (public API for costume work is documented at its fields). */
 async function buildSkin(id, h, set) {
   const [L, mv, buf] = await Promise.all([libs(), moves(), file(set.file)]);
   const loader = new L.GLTFLoader(); loader.register((p) => new L.VRMLoaderPlugin(p));
   const gltf = await loader.parseAsync(buf, ''), vrm = gltf.userData.vrm;
   if (!vrm) throw new Error(set.file + ' holds no VRM');
+  await allTextures(gltf, set.file);
   L.VRMUtils.removeUnnecessaryVertices(gltf.scene);
   if (L.VRMUtils.combineSkeletons) L.VRMUtils.combineSkeletons(gltf.scene);
   if (L.VRMUtils.combineMorphs) L.VRMUtils.combineMorphs(vrm);
@@ -471,6 +489,8 @@ async function buildSkin(id, h, set) {
   }
   for (const [n, right, k] of FINGERS) { const node = hum.getNormalizedBoneNode(n); if (node) sk.fingers.push({ node, right: !!right, k }); }
   for (const b in hum.humanBones) if (hum.humanBones[b]) sk.bones[b] = hum.getRawBoneNode(b);
+
+  if (set.shape) reshape(sk, set.shape);
 
   // --- size: soles on the floor, top of the hair at the hero's height
   const box = new THREE.Box3(), b1 = new THREE.Box3();
@@ -517,6 +537,52 @@ async function buildSkin(id, h, set) {
   if (bow && h.weapon) addBowString(sk, h);
   sk.light = lightFigure(sk.group); for (const e of sk.mtoon) e.rim.setRGB(0, 0, 0);   // the rim now comes from the sun; the hit flash still adds to it
   return sk;
+}
+/**
+ * Other proportions on the same base, for example a child: shape = { hips: [x, y, z], leftUpperLeg: … } stretches the flesh around each
+ * bone (figure axes, 1 = as it was; 'UpperLeg' alone means both sides). The mesh, the skeleton and the pose solver all move together, so
+ * nothing shears when a joint bends. Fingers follow the hand; the head's size is set.head, and its form may be changed by
+ * shape.face(p, eye): moves the point p (metres, figure axes; eye = the middle of the left iris). The face's expressions follow.
+ * Runs in the T-pose, before anything is measured.
+ */
+function reshape(sk, shape) {
+  const scene = sk.vrm.scene, names = new Map(), W0 = new Map(), W1 = new Map(), S = new Map(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), d = new THREE.Vector3();
+  for (const n in sk.bones) names.set(sk.bones[n], n); scene.updateMatrixWorld(true);
+  const pick = (n) => { const a = shape[n] || shape[n.replace(/^(left|right)/, '')]; return a ? new THREE.Vector3(...a) : null; };
+  const walk = (o, par) => {
+    const n = names.get(o), was = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld); W0.set(o, was);
+    S.set(o, n === 'head' ? one : (n && pick(n)) || (par ? S.get(par) : one));
+    W1.set(o, par ? was.clone().sub(W0.get(par)).multiply(S.get(par)).add(W1.get(par)) : was.clone()); for (const c of o.children) if (c.isBone || names.has(c)) walk(c, o);
+  };
+  const hips = sk.bones.hips; walk(hips, null);
+  const foot = sk.bones.leftFoot; let sole = Infinity; const pos = new Set(), skel = new Set(), meshes = []; scene.traverse((o) => { if (o.isSkinnedMesh) { meshes.push(o); o.geometry.computeBoundingBox(); sole = Math.min(sole, o.geometry.boundingBox.min.y); } });
+  const lift = sole - (W1.get(foot).y - (W0.get(foot).y - sole) * S.get(foot).y); for (const p of W1.values()) p.y += lift;                 // still standing on the floor
+  let eye = null; scene.traverse((o) => {                                       // the middle of the left iris
+    if (eye || !o.isSkinnedMesh || ![].concat(o.material).some((q) => /EyeIris/.test(q.name))) return; const P = o.geometry.attributes.position, c = new THREE.Box3(), M = new THREE.Matrix4().multiplyMatrices(o.skeleton.bones[0].matrixWorld, o.skeleton.boneInverses[0]).multiply(o.bindMatrix);
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); if (v.x > 0) c.expandByPoint(v); } if (!c.isEmpty()) eye = c.getCenter(new THREE.Vector3());
+  });
+  const warp = shape.face && eye ? (p) => { shape.face(p, eye); return p; } : null, head = sk.bones.head, u = new THREE.Vector3(), t = new THREE.Vector3();
+  // the flesh: every vertex goes where its bones take it
+  for (const m of meshes) {
+    const g = m.geometry, P = g.attributes.position, B = m.skeleton.bones, si = g.attributes.skinIndex, sw = g.attributes.skinWeight; if (pos.has(P)) continue; pos.add(P);
+    const to = new THREE.Matrix4().multiplyMatrices(B[0].matrixWorld, m.skeleton.boneInverses[0]).multiply(m.bindMatrix), back = to.clone().invert(), M = g.morphAttributes.position || [];
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i).applyMatrix4(to); d.set(0, 0, 0); let w = 0;
+      if (warp) {
+        let k = 0; for (let j = 0; j < 4; j++) { let b = B[si.getComponent(i, j)]; while (b && b !== head) b = b.parent; if (b) k += sw.getComponent(i, j); }
+        if (k > 0) { u.copy(v); warp(v); for (const q of M) { t.fromBufferAttribute(q, i); if (t.lengthSq() < 1e-14) continue; t.add(d.fromBufferAttribute(P, i)).applyMatrix4(to); warp(t).applyMatrix4(back).sub(d.copy(v).applyMatrix4(back)); q.setXYZ(i, t.x, t.y, t.z); } v.sub(u).multiplyScalar(k).add(u); d.set(0, 0, 0); }
+      }
+      for (let j = 0; j < 4; j++) { const k = sw.getComponent(i, j), b = B[si.getComponent(i, j)]; if (!k || !W1.has(b)) continue; const s = S.get(b), a = W0.get(b), c = W1.get(b); d.x += k * (c.x + (v.x - a.x) * s.x); d.y += k * (c.y + (v.y - a.y) * s.y); d.z += k * (c.z + (v.z - a.z) * s.z); w += k; }
+      if (w > 0) { d.multiplyScalar(1 / w).applyMatrix4(back); P.setXYZ(i, d.x, d.y, d.z); }
+    }
+    P.needsUpdate = true; for (const q of M) q.needsUpdate = true;
+  }
+  // the skeleton, and the rest pose the mesh is bound to
+  const rest = new Map(); for (const m of meshes) if (!skel.has(m.skeleton)) { skel.add(m.skeleton); rest.set(m.skeleton, new THREE.Matrix4().multiplyMatrices(m.skeleton.bones[0].matrixWorld, m.skeleton.boneInverses[0])); }
+  const put = (o) => { o.position.copy(W1.get(o)).applyMatrix4(_m1.copy(o.parent.matrixWorld).invert()); o.updateMatrix(); o.updateMatrixWorld(true); for (const c of o.children) if (W1.has(c)) put(c); }; put(hips);
+  for (const [k, M] of rest) for (let i = 0; i < k.bones.length; i++) k.boneInverses[i].copy(k.bones[i].matrixWorld).invert().multiply(M);
+  // the solver's own copy
+  const s = sk.v0 ? -1 : 1; for (let i = 0; i < NB; i++) { const b = W1.get(sk.bones[BONES[i]]), k = PARENT[i]; if (k < 0) { sk.rest[i].y += b.y - W0.get(sk.bones[BONES[i]]).y; } else sk.rest[i].subVectors(b, W1.get(sk.bones[BONES[k]])); sk.nodes[i].position.set(sk.rest[i].x * s, sk.rest[i].y, sk.rest[i].z * s); }
 }
 function fkRestY(sk, i) { let y = 0; for (let k = i; k >= 0; k = PARENT[k]) y += sk.rest[k].y; return y; }
 function addBowString(sk, h) {
@@ -622,7 +688,8 @@ function baseColours(sk) {
 const idle = () => new Promise((r) => setTimeout(r, 60));
 /**
  * Upgrade a Humanoid made by buildHumanoid(model). Returns it at once, unchanged in use; the anime body appears when ready.
- * opts.npc: a story stand-in (own instance, not registered as the playable skin).
+ * opts.npc: a story stand-in (own instance, not registered as the playable skin). opts.failed(err): called instead of the usual
+ * warning when the body could not be made. opts.set.shape: other proportions on the same base (see reshape).
  */
 export function createVrmHero(heroId, model, humanoid, opts) {
   const set = (opts && opts.set) || SETUP[heroId], npc = !!(opts && opts.npc), h = humanoid;   // set: townsfolk bring their own (villagers.js)
@@ -630,6 +697,7 @@ export function createVrmHero(heroId, model, humanoid, opts) {
   h.skin = null;
   const job = _queue.then(async () => {
     const sk = await buildSkin(heroId, h, set);
+    if (sk.undressed) throw new Error('costume failed: ' + (sk.undressed.message || sk.undressed));   // never shown without the outfit
     await idle();
     const r = G.three.renderer, cam = G.three.camera, scene = G.three.scene;
     if (r && cam && scene) {                                                    // shaders and textures up front, spread out, so the swap does not hitch
@@ -640,7 +708,7 @@ export function createVrmHero(heroId, model, humanoid, opts) {
     wear(h, sk);
     if (!npc) { _skins.set(heroId, sk); const l = _waiting.get(heroId); if (l) { _waiting.delete(heroId); l.forEach((f) => f(sk)); } }
   });
-  _queue = job.catch((err) => { console.warn('[anime] ' + heroId + ' keeps the built-in figure:', err); });
+  _queue = job.catch((err) => { if (opts && opts.failed) opts.failed(err); else console.warn('[anime] ' + heroId + ' keeps the built-in figure:', err); });
   return h;
 }
 /** For src/net/figure.js: other players' heroes are copies of these bodies, moved by the same code. */

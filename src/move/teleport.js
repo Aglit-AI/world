@@ -4,7 +4,7 @@
 // The places themselves are checked by their owners: quests.teleport (lamps), home/travel.js (the house), net goTo (friends),
 // and the server checks every 'tp' message. Other players see the puff at both ends through net/heroes.js jump().
 import * as THREE from 'three';
-import { G, emit, heightAt } from '../core.js';
+import { G, emit, heightAt, slopeAt, inWorld } from '../core.js';
 import { WAYPOINTS } from '../data.js';
 import * as audio from '../audio.js';   // sfxOut may be missing in older audio.js: then travel is silent
 import { whyNot as homeWhyNot, goHome } from '../home/travel.js';
@@ -29,9 +29,7 @@ export function whyNot() {
   if (G.mode === 'dead' || P.state === 'dead' || P.hp <= 0) return 'Not while knocked out.';
   if (G.mode !== 'play' && G.mode !== 'menu') return 'Not right now.';
   if (G.dialogue && G.dialogue.active) return 'Finish talking first.';
-  if ((G.combat && G.combat.inCombat) || (G.boss && G.boss.active)) return 'Not in the middle of a fight.';
   const t = sys('temples'); try { if (t && t.info && t.info().inside) return 'Not from inside a temple.'; } catch { /* half-booted */ }
-  if (!P.grounded && P.state !== 'swim' && P.state !== 'climb') return 'Land first.';
   return '';
 }
 
@@ -41,8 +39,11 @@ export function pick(arg) {
   if (arg.startsWith('wp:')) {
     const id = arg.slice(3), wp = WAYPOINTS.find((w) => w.id === id);
     if (!wp) return null;
-    if (!G.world.waypoints[id]) return say('This Waylamp is dark. Walk to it and touch it to light it.');
     return start({ kind: 'lamp', id });
+  }
+  if (arg.startsWith('at:')) {                              // any place on the island
+    const [x, z] = arg.slice(3).split(',').map(Number);
+    return Number.isFinite(x) && Number.isFinite(z) ? start({ kind: 'place', x, z }) : null;
   }
   if (arg === 'home') { const no = homeWhyNot(); return no ? say(no) : start({ kind: 'home' }); }
   if (arg.startsWith('friend:')) {
@@ -55,12 +56,12 @@ export function pick(arg) {
   return null;
 }
 
-/** A click on the small map at world (x,z): travel to a lit lamp or the house within r metres. True when handled. */
+/** A click on the small map at world (x,z): travel to a lamp or the house within r metres. True when handled. */
 export function pickAt(x, z, r) {
   let best = null, bd = r * r;
   for (const wp of WAYPOINTS) {
     const d = (wp.x - x) ** 2 + (wp.z - z) ** 2;
-    if (d < bd && G.world.waypoints[wp.id]) { bd = d; best = 'wp:' + wp.id; }
+    if (d < bd) { bd = d; best = 'wp:' + wp.id; }
   }
   const h = sys('home'); let q = null;
   try { q = h && h.mapMark ? h.mapMark() : null; } catch { q = null; }
@@ -83,6 +84,14 @@ export const busy = () => !!job;
 
 function isRiding() { const m = sys('mount'); try { return !!(m && m.isRiding && m.isRiding()); } catch { return false; } }
 
+/** Dry ground at or near a place, or null in open water. */
+function dryNear(x, z) {
+  for (let r = 0; r <= 60; r += 4) for (let i = 0, n = r ? 12 : 1; i < n; i++) {
+    const a = i / n * Math.PI * 2, u = x + Math.sin(a) * r, v = z + Math.cos(a) * r;
+    if (inWorld(u, v, 4) && heightAt(u, v) > 0.3 && slopeAt(u, v) < 0.9) return [u, v];
+  }
+  return null;
+}
 /** Move the hero. True when they really arrived somewhere new. */
 function jump(target) {
   const P = G.player, x0 = P.pos.x, z0 = P.pos.z;
@@ -90,6 +99,7 @@ function jump(target) {
   try {
     if (target.kind === 'lamp') { const q = sys('quests'), r = q && q.teleport ? q.teleport(target.id) : null; ok = !!(r && (r === true || r.ok)); if (!ok) say((r && (r.reason || r.error)) || 'That Waylamp cannot be reached now.'); }
     else if (target.kind === 'home') ok = goHome() === true;
+    else if (target.kind === 'place') { const q = dryNear(target.x, target.z); if (q) { sys('player').teleport(q[0], q[1]); ok = true; } else say('That is open water. Pick a place on land.'); }
     else if (target.kind === 'friend') { const n = sys('net'); ok = !!(n && n.goTo && n.goTo(target.slot)); if (!ok) say('There is no room to stand beside them.'); }
   } catch (err) { console.warn('[travel] jump failed', err); ok = false; }
   return ok && Math.hypot(P.pos.x - x0, P.pos.z - z0) > 0.5;

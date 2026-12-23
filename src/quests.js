@@ -1159,14 +1159,12 @@ function useWaypoint(m) {
   return true;
 }
 
-/** Fast travel to a lit Waylamp. */
+/** Fast travel to any Waylamp, lit or not. */
 export function teleport(waypointId) {
   const w = WAYPOINT_MAP[waypointId];
   if (!w) return fail('Unknown Waylamp.');
-  if (!G.world.waypoints[waypointId]) return fail('That Waylamp is not lit yet.');
   if (G.mode !== 'play' && G.mode !== 'menu') return fail('You cannot travel right now.');
   if (dlg.active) return fail('You cannot travel right now.');
-  if (G.combat.inCombat) return fail('You cannot travel during combat.');
   const pl = G.sys.player;
   if (!pl || typeof pl.teleport !== 'function') return fail('You cannot travel right now.');
   standSpot(w.x, w.z, 2.4, _v);

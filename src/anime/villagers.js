@@ -211,7 +211,7 @@ async function dressFolk(sk) {
 // BAKE: every still part (body, cloth, hair, costume) becomes one mesh with one colour and one shade atlas; the moving face stays apart
 // =============================================================================
 const CELL = [[/costume/, 0, 0, 2048, 1024], [/Body/, 0, 1024, 1024, 1024], [/Tops|Bottoms/, 1024, 1024, 512, 512], [/HAIR_01/, 1536, 1024, 512, 512], [/HairBack/, 1024, 1536, 512, 512], [/Shoes/, 1536, 1536, 256, 256], [/HAIR_02/, 1792, 1536, 256, 256], [/HAIR|CLOTH/, 1536, 1792, 256, 256]];
-function bake(sk) {
+function bake(sk, near = 0.021) {
   const A = 2048, cv = document.createElement('canvas'), sv = document.createElement('canvas'), tmp = document.createElement('canvas'); cv.width = cv.height = A; sv.width = sv.height = A / 2; const c = cv.getContext('2d'), s = sv.getContext('2d'), t = tmp.getContext('2d');
   c.fillStyle = s.fillStyle = '#8a7f98'; c.fillRect(0, 0, A, A); s.fillRect(0, 0, A, A); c.clearRect(0, A / 2, A, A / 2);
   const parts = [], used = new Set(); sk.group.updateMatrixWorld(true);
@@ -236,7 +236,7 @@ function bake(sk) {
     const rep = new Map(), to = new Uint32Array(PT.length); for (let i = 0; i < PT.length; i++) { const q = [PT[i], Math.round(P[i * 3] / cell), Math.round(P[i * 3 + 1] / cell), Math.round(P[i * 3 + 2] / cell), Math.floor(U[i * 2] * 10), Math.floor(U[i * 2 + 1] * 10), N[i * 3 + 2] > 0 ? 1 : 0].join(); let r = rep.get(q); if (r === undefined) rep.set(q, r = i); to[i] = r; }
     const cut = (L) => { const o = []; for (let i = 0; i < L.length; i += 3) { const a = to[L[i]], b = to[L[i + 1]], d = to[L[i + 2]]; if (a !== b && b !== d && a !== d) o.push(a, b, d); } return o; }, a = cut(lined), b = cut(plain), h = new THREE.BufferGeometry(); for (const n in g.attributes) h.setAttribute(n, g.attributes[n]); h.setIndex(a.concat(b)); h.addGroup(0, a.length + b.length, 0); if (ink) h.addGroup(0, a.length, 1); return h;
   };
-  sk.lods = [g, coarse(0.021, true), coarse(0.04, false)];
+  sk.lods = [g, coarse(near, true), coarse(0.04, false)];
   const tex = (q, n) => { const x = new THREE.CanvasTexture(q); x.flipY = false; x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; x.name = sk.id + n; return x; }, T0 = tex(cv, ' atlas'), T1 = tex(sv, ' shade'), old = sk.materials.costume, main = old.mats[0], out = old.mats[1];
   for (const q of [main, out]) { q.map = T0; q.shadeMultiplyTexture = T1; q.shadeColorFactor.set('#ffffff'); q.alphaTest = 0.4; q.needsUpdate = true; } main.side = THREE.DoubleSide;
   const mesh = new THREE.SkinnedMesh(g, [main, out]); mesh.name = 'villager'; mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = false; sk.group.add(mesh); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones, inv), new THREE.Matrix4());
@@ -263,18 +263,38 @@ export function buildVillager(id, model) {
   const F = FOLK[id];
   if (!F) { if (!_told.has(id)) { _told.add(id); console.error('[villagers] "' + id + '" has no anime body: add FOLK.' + id + ' in src/anime/villagers.js or registerVillager(\'' + id + '\', …). Showing the plain figure.'); } return null; }
   if (!build) return null;
-  const B = BASE[F.base], h = build(Object.assign({}, model, { height: B.tall, extras: (model.extras || []).filter((x) => x === 'lantern') }), { npc: true }), k = model.height / B.tall;
+  return figure(id, model, BASE[F.base]);
+}
+/**
+ * The moving figure around a body that is made in the background. id: the name after 'npc:'. B: { file, tall, head, shape }.
+ * opts.must: somebody the story needs. The plain figure is never shown for them: they appear when the anime body is ready, before the
+ * other townsfolk, and a failure is logged with their name and tried again (see TRIES).
+ */
+export function figure(id, model, B, { must = false, builder = build } = {}) {
+  const h = builder(Object.assign({}, model, { height: B.tall, extras: (model.extras || []).filter((x) => x === 'lantern') }), { npc: true }), k = model.height / B.tall;
   h.root.scale.setScalar(k); h.rig.visible = false;
-  const step = h.update; let asked = false, age = 0, acc = 0, seen = true, waited = 0;
+  const step = h.update; let asked = false, age = 0, acc = 0, seen = true, tries = 0, had = false;
+  const set = { file: B.file, head: B.head || 1, shape: B.shape, walk: 'walk', idleAlt: null };
+  // A failed load is tried again, a little later each time. Until the real body is there nobody shows the plain figure; only when every try
+  // has failed do ordinary townsfolk fall back to it (people the story needs stay hidden).
+  const TRIES = 5; let out = false;
+  const failed = (err) => {
+    console.warn('[anime] "' + id + '" could not get an anime body (try ' + tries + ' of ' + TRIES + '):', err); h.gaveUp = true;
+    if (tries < TRIES) setTimeout(() => { asked = false; h.gaveUp = false; }, 2500 * tries); else out = true;
+  };
   h.update = (dt, move) => {
     const p = h.root.position, cam = G.three.camera, d = cam ? Math.hypot(p.x - cam.position.x, p.z - cam.position.z) : 0; age += dt;
-    if (!asked && d < 62 && partyReady()) { if (_near.f !== G.time.frame) { _near.pick = _near.h; _near.d = 1e9; _near.f = G.time.frame; } if (d < _near.d) { _near.d = d; _near.h = h; } }
-    if (!asked && _near.pick === h && (!_busy || _busy.skin || _busy.gaveUp)) { asked = true; age = 0; _busy = h; createVrmHero('npc:' + id, h.model, h, { npc: true, set: { file: B.file, head: 1, walk: 'walk', idleAlt: null } }); }
-    if (!h.skin) { waited += dt; if (waited > 1.2) h.rig.visible = true; if (asked && age > 25) h.gaveUp = true; return step(dt, move); }
+    if (!asked && must) { if (d < 62 && partyReady() && !out) { asked = true; tries++; createVrmHero('npc:' + id, h.model, h, { npc: true, set, failed }); } }
+    else if (!asked && !out && d < 62 && partyReady()) { if (_near.f !== G.time.frame) { _near.pick = _near.h; _near.d = 1e9; _near.f = G.time.frame; } if (d < _near.d) { _near.d = d; _near.h = h; } }
+    if (!asked && !must && _near.pick === h && (!_busy || _busy.skin || _busy.gaveUp)) { asked = true; age = 0; tries++; _busy = h; createVrmHero('npc:' + id, h.model, h, { npc: true, set, failed }); }
+    if (h.skin) had = true; else if (had) { had = asked = false; tries = 0; }                    // taken off after an error (vrmhero.js logs it): dress them again
+    if (!h.skin) { h.rig.visible = !must && out; return step(dt, move); }
     if (cam && _fAt !== G.time.frame) { _fAt = G.time.frame; _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); }
     _s.center.set(p.x, p.y + 1, p.z); _s.radius = 2.6; const vis = _f.intersectsSphere(_s); if (vis !== seen) { seen = vis; h.skin.group.visible = vis; }
-    const L = h.skin.lods; if (L) { const lv = d < 7 ? 0 : d < 26 ? 1 : 2, m = h.skin.materials.costume.mesh; if (m.geometry !== L[lv]) m.geometry = L[lv]; }
+    const L = h.skin.lods; if (L) { const lv = d < (must ? 9 : 7) ? 0 : d < 26 ? 1 : 2, m = h.skin.materials.costume.mesh; if (m.geometry !== L[lv]) m.geometry = L[lv]; }
     acc += dt; if (acc < (!vis ? 0.4 : d < 13 ? 0 : d < 28 ? 0.032 : 0.09)) return; const q = Math.min(acc, 0.12); acc = 0; step(q, move);   // far villagers move at a lower rate
   };
   return h;
 }
+// for people with a costume of their own (lucas.js)
+export { marks, headMarks, skinTone, bake };

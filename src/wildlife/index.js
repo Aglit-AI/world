@@ -1,8 +1,8 @@
 // Wildlife team (TEAMS.md): Aglitica's peaceful native hybrids. Every kind is our own design (kinds.js).
 //
 // Where an animal is comes from a shared seed and the wall clock, not from messages: every player computes the same
-// herd spots and, for the same second, the same walk. Only small local reactions (running off, following a friend,
-// being carried) sit on top as an offset, and they melt away again.
+// herd spots and, for the same second, the same walk. Reactions (running off, coming closer) sit on top as an offset that
+// melts away again; they answer to every player near, not only this one, so friends see nearly the same scare.
 //
 //   init(ctx) / update(dt)    main.js frame loop
 //   liftable()                small animals Carry may pick up (slime-shaped: root, body, x, z, held, name)
@@ -16,7 +16,7 @@ import { resolveCircle } from '../world.js';
 import { BIOMES, ITEMS } from '../data.js';
 import { toonMat, addOutline, mergeGeometries } from '../toon.js';
 import { KINDS, KIND } from './kinds.js';
-import { makeKit, assemble, sketch, paintMat } from './body.js';
+import { makeKit, assemble, detail, sketch, paintMat } from './body.js';
 import { wake, call, sfx } from './voice.js';
 import * as journal from './journal.js';
 
@@ -31,7 +31,7 @@ const POST_REACH = 3.2;   // how close an animal must be for Feed / Pet
 const HUNGRY = 90;        // seconds after a meal before it wants another
 const DROP_WAIT = 60;     // seconds between sheds per animal
 
-let scene = null, built = false;
+let scene = null, ctx = null, built = false;
 const kits = {};
 const herds = [], animals = [], drops = [], pickList = [];
 let pickT = 0, quality = 'high', frameN = 0;
@@ -59,7 +59,7 @@ function okSpot(k, x, z, home) {
 }
 
 // ------------------------------------------------------------------ herds: the same everywhere, worked out from SEED
-function makeHerd(k, cx, cz, spots, seed) { const h = { k, cx, cz, spots, seed, ph: (seed % 1000) / 1000, near: false, made: false }; herds.push(h); return h; }
+function makeHerd(k, cx, cz, spots, seed) { const h = { k, cx, cz, spots, seed, ph: (seed % 1000) / 1000, scareT: -1e9, near: false, made: false }; herds.push(h); return h; }
 function makeAnimal(k, herd, r, baby, parent) {
   const a = {
     k, herd, baby, parent, name: (baby ? 'Baby ' : '') + k.name, seed: (r() * 4294967296) >>> 0, ph: r(),
@@ -67,6 +67,7 @@ function makeAnimal(k, herd, r, baby, parent) {
     x: NaN, z: NaN, y: 0, yaw: r() * TAU, offx: 0, offz: 0, cap: 14,
     stride: 0, mv: 0, sl: 0, hop: 0, acc: 0, alarmT: -1e9, callT: r() * 12, swim: false, sleep: false,
     fedAt: -1e9, dropAt: -1e9, friend: 0, quiet: 0,
+    fleeT: -1e9, fl: 0, roll: 0, hx: 0, hz: 1, yaw0: 0, v0: 0, sway: 0, swayV: 0, nodd: 0, noddV: 0, blink: 1 + r() * 4,
     fig: null, root: null, body: null, held: false, wasHeld: false, want: false, dist: 1e9, lod: -1, made: false, posed: false,
   };
   animals.push(a);
@@ -152,6 +153,7 @@ function setLod(a, lod) {
   if (a.lod === lod || !a.fig) return;
   a.lod = lod;
   for (const o of a.fig.small) o.visible = lod === 0;
+  detail(a.fig, lod > 0);
   if (a.fig.shadow) a.fig.shadow.visible = lod === 0;
 }
 function refit() { // quality changed: rebuild figures with or without the small ink lines
@@ -170,7 +172,11 @@ function animate(a, dt, v, b, t) {
   const body = f.body, head = f.head;
   body.position.set(0, 0, 0); body.rotation.set(0, 0, 0); body.scale.set(1, 1, 1);
   if (head) { head.position.copy(f.headBase); head.rotation.set(0, 0, 0); head.scale.setScalar(f.headS); }
-  for (const l of f.legs) l.rotation.set(0, 0, 0);
+  for (let i = 0; i < f.legs.length; i++) { const l = f.legs[i]; l.rotation.set(0, 0, 0); l.scale.setScalar(1); l.position.y = k.legsAt[i][1]; }
+  for (const w of f.wings) w.rotation.set(0, 0, 0);
+  if (f.tail) { f.tail.rotation.set(0, 0, 0); f.tail.scale.setScalar(1); }
+  if (f.shadow) f.shadow.scale.setScalar(k.shadow || 0.4);
+  if (f.glow) f.glow.scale.setScalar(1 + Math.sin(t * 2.6 + a.ph * 6.28) * 0.14);
   const g = k.gait, swim = a.swim;
   if (g === 'plod' || g === 'trot' || g === 'wade') {
     for (let i = 0; i < f.legs.length; i++) f.legs[i].rotation.x = Math.sin(s + ((i === 0 || i === 3) ? 0 : Math.PI)) * (swim ? 0.7 : 0.5) * m;
@@ -218,6 +224,8 @@ function animate(a, dt, v, b, t) {
       case 'spin': body.rotation.y = ((ht * 3) % TAU) * e; break;
       case 'puff': body.scale.multiplyScalar(1 + 0.2 * e * clamp01(Math.sin(ht * 1.5))); break;
       case 'wiggle': body.rotation.z += Math.sin(ht * 14) * 0.12 * e; break;
+      case 'tilt': if (head) head.rotation.z = Math.sin(ht * 1.1) * 0.75 * e; break;
+      case 'bow': body.rotation.x += Math.max(0, Math.sin(ht * 1.6)) * 0.45 * e; break;
       case 'perch': body.position.y += 0.05 * e; break;
     }
   }
@@ -228,6 +236,54 @@ function animate(a, dt, v, b, t) {
   }
   if (a.hop > 0) { body.position.y += Math.sin(clamp01((0.6 - a.hop) / 0.6) * Math.PI) * 0.3; a.hop -= dt; }
   if (swim) body.position.y -= 0.12;
+  if (a.fl > 0.01) escape(a, f, dt, v, t);
+  // weight: the head and tail arrive a little after the body turns, stops or starts
+  const vy = dt > 0 ? turn(0, a.yaw - a.yaw0, 9) / dt : 0; a.yaw0 = a.yaw;
+  a.swayV += (-a.sway * 70 - a.swayV * 9 - Math.max(-6, Math.min(6, vy)) * 5) * dt; a.sway += a.swayV * dt;
+  a.noddV += (-a.nodd * 80 - a.noddV * 9 + Math.max(-30, Math.min(30, dt > 0 ? (v - a.v0) / dt : 0)) * 0.5) * dt; a.nodd += a.noddV * dt; a.v0 = v;
+  const sw = Math.max(-0.5, Math.min(0.5, a.sway)), nd = Math.max(-0.3, Math.min(0.3, a.nodd));
+  if (head) { head.rotation.y += sw * 0.8; head.rotation.x -= nd; }
+  if (f.tail) { f.tail.rotation.y += sw * 1.4; f.tail.rotation.x += nd * 0.8; }
+  body.rotation.z += sw * 0.12;
+  if (f.lids) { a.blink -= dt; if (a.blink < 0) a.blink = Math.random() < 0.2 ? 0.28 : 2 + Math.random() * 4; f.lids.visible = sl > 0.5 || a.blink < 0.12; }
+}
+
+/** The way each kind gets away, laid over its walk; a.fl fades it in and out. */
+function escape(a, f, dt, v, t) {
+  const e = a.fl, k = a.k, body = f.body, head = f.head, ph = a.ph * 6.28, sc = k.size * (a.baby ? 0.55 : 1);
+  const limbs = (s) => { for (const l of f.legs) l.scale.setScalar(s); };
+  switch ((k.flee || FLEE).style) {
+    case 'tuck':                                          // everything inside; the shell or the fleece trembles
+      limbs(Math.max(0.05, 1 - e)); body.position.y -= (f.legs.length ? 0.17 : 0) * e; body.rotation.z += Math.sin(t * 34) * 0.018 * e;
+      if (head) { head.scale.setScalar(f.headS * Math.max(0.05, 1 - e)); head.position.z -= 0.16 * e; head.position.y -= 0.1 * e; }
+      if (f.tail) f.tail.scale.setScalar(Math.max(0.05, 1 - e)); break;
+    case 'roll': {                                        // a wheel of scales: head and tail in, over and over
+      const c = 0.3; a.roll += v * dt / (c * sc);
+      const r = e > 0.35 ? a.roll : 0; limbs(Math.max(0.05, 1 - e * 1.6)); body.rotation.set(r, 0, 0); body.position.y = c - Math.cos(r) * c * 1.13; body.position.z = -Math.sin(r) * c * 1.13; body.scale.set(1 + 0.12 * e, 1 + 0.12 * e, 1 - 0.32 * e);
+      if (head) { head.scale.setScalar(f.headS * (1 - 0.45 * e)); head.rotation.x = 1.5 * e; head.position.z -= 0.08 * e; head.position.y -= 0.08 * e; }
+      if (f.tail) { f.tail.rotation.set(-1.3 * e, 0, 0); f.tail.scale.setScalar(1 - 0.35 * e); } break;
+    }
+    case 'slide': {                                       // down on the belly, flippers back
+      const up = f.legs.length > 0; limbs(1 - 0.5 * e);
+      if (up) { body.rotation.x += 1.35 * e; body.position.y += 0.2 * e; body.position.z -= 0.35 * e; if (head) head.rotation.x -= 1.1 * e; for (const l of f.legs) { l.rotation.x = 1.4 * e; } }
+      body.rotation.z += Math.sin(t * 7 + ph) * 0.12 * e;
+      for (let i = 0; i < f.wings.length; i++) f.wings[i].rotation.set(0, (i ? -1 : 1) * 0.7 * e, (i ? -1 : 1) * 0.35 * e); break;
+    }
+    case 'zigzag': case 'bound': {                        // long leaps
+      const big = k.flee.style === 'bound', q = t * (big ? 1.7 : 2.6) + a.ph, u = q - Math.floor(q), hop = Math.sin(u * Math.PI), go = Math.min(1, v / 2) * e;
+      body.position.y += hop * (big ? 0.55 : 0.42) * go / sc; body.rotation.x += (u - 0.5) * 0.75 * go;
+      for (let i = 0; i < f.legs.length; i++) { f.legs[i].position.y = k.legsAt[i][1] + hop * (big ? 0.55 : 0.42) * go / sc; f.legs[i].rotation.x += (i < 2 ? -1 : 1) * Math.cos(u * Math.PI) * 0.9 * go; }
+      if (f.shadow) f.shadow.scale.setScalar((k.shadow || 0.4) * (1 - 0.35 * hop * go)); break;
+    }
+    case 'stampede': body.rotation.x += (0.12 + Math.sin(t * 17 + ph) * 0.1) * e; body.position.y += Math.abs(Math.sin(t * 17 + ph)) * 0.08 * e; if (head) head.rotation.x += 0.45 * e; if (f.tail) f.tail.rotation.x = -0.35 * e; break;
+    case 'fly': {                                         // straight up and away, legs trailing
+      const h = (1.7 + Math.sin(t * 3 + ph) * 0.2) * e / sc; body.position.y += h; body.rotation.x += 0.18 * e;
+      for (let i = 0; i < f.legs.length; i++) { f.legs[i].position.y = k.legsAt[i][1] + h; f.legs[i].rotation.x = 0.9 * e; }
+      for (let i = 0; i < f.wings.length; i++) f.wings[i].rotation.z = (i ? -1 : 1) * (k.gait === 'flit' ? Math.sin(t * 26 + ph) * 0.95 : 1.25 + Math.sin(t * 11 + ph) * 0.65) * e;
+      if (f.shadow) f.shadow.scale.setScalar((k.shadow || 0.4) * (1 - 0.5 * e)); break;
+    }
+    case 'dive': body.position.y -= 0.2 * e; limbs(1 - 0.6 * e); if (f.tail) f.tail.rotation.x = 1.15 * e; if (f.shadow) f.shadow.scale.setScalar((k.shadow || 0.4) * (1 - 0.7 * e)); break;
+  }
 }
 
 // ------------------------------------------------------------------ frame
@@ -256,6 +312,7 @@ export function update(dt) {
     for (let i = 0; i < c.length && (i < cap || c[i].posed || c[i].held); i++) c[i].want = true;
     c.length = 0;
   }
+  gatherPeople();
   let best = null, bestD = POST_REACH;
   for (let n = 0; n < animals.length; n++) {
     const a = animals[n];
@@ -276,6 +333,33 @@ export function update(dt) {
   tickDrops(dt);
 }
 
+/** Everybody an animal may notice: this player and, in a shared world, the others near enough to be drawn. */
+const people = []; let peopleN = 0;
+function person(x, z, loud) { const o = people[peopleN] || (people[peopleN] = { x: 0, z: 0, loud: false }); o.x = x; o.z = z; o.loud = loud; peopleN++; }
+function gatherPeople() {
+  peopleN = 0;
+  const P = G.player, n = G.sys.net; person(P.pos.x, P.pos.z, P.speed > 7 || !!P.action);
+  if (n && n.live && n.heroes) for (const f of n.heroes.all()) if (f.visible && !f.dead) person(f.pos.x, f.pos.z, f.speed > 7 || f.actT > 0);
+}
+const FLEE = { style: 'run', at: 0, loud: 5, speed: 4, secs: 2 };
+/** How each kind gets away. Returns the metres per second it moves while frightened. */
+function scare(a, t, asleepNow) {
+  const f = a.k.flee || FLEE;
+  let near = null, nd = 1e9, fright = false;
+  for (let i = 0; i < peopleN; i++) {
+    const o = people[i], d = Math.hypot(a.x - o.x, a.z - o.z), mine = i === 0 && a.friend > t;
+    if (d < nd) { nd = d; near = o; }
+    if (d < (o.loud ? f.loud * (asleepNow ? 0.6 : 1) : mine || asleepNow ? 0 : f.at)) { fright = true; near = o; nd = d; break; }
+  }
+  if (f.herd && t < a.herd.scareT && !fright && nd < 30) fright = t > a.fleeT;
+  if (fright) {
+    if (t > a.fleeT) { if (t - a.alarmT > 6) { a.alarmT = t; call(a.k, a.x, a.z, a.baby ? 1.4 : 1.15, 0.8); } if (f.herd) a.herd.scareT = t + 0.6; }
+    a.fleeT = t + f.secs * (0.85 + a.ph * 0.3);
+  }
+  if (t < a.fleeT && near) { const dx = a.x - near.x, dz = a.z - near.z, l = Math.hypot(dx, dz) || 1; a.hx = dx / l; a.hz = dz / l; }
+  return f;
+}
+
 function think(a, dt, t, d, p) {
   const k = a.k, b = base(a, t, B);
   a.sleep = b.sleep;
@@ -284,19 +368,22 @@ function think(a, dt, t, d, p) {
   }
   const mps = k.speed * (a.baby ? 1.1 : 1);
   const dxp = a.x - p.x, dzp = a.z - p.z, dp = d || 1e-3;
-  const friendly = a.friend > t, sprint = !!G.player.sprinting;
+  const friendly = a.friend > t;
+  let fl = FLEE;
   let mode = 0; // 0 idle, 1 flee, 2 come closer, 3 step aside
   if (!a.posed) {
-    if (!b.sleep) {
+    fl = scare(a, t, b.sleep);
+    if (t < a.fleeT) mode = 1;
+    else if (!b.sleep) {
       if (friendly && dp > 2.2 && dp < 16) mode = 2;
-      else if (k.temper === 'shy' && !friendly && dp < (sprint ? 11 : 7)) mode = 1;
       else if (k.temper === 'curious' && dp < 10 && dp > 2.6) mode = 2;
       else if (dp < 1.2) mode = 3;
-    } else if (sprint && dp < 4) mode = 1;
+    }
   }
+  a.fl += ((mode === 1 ? 1 : 0) - a.fl) * Math.min(1, dt * (mode === 1 ? 9 : 3));
   if (mode === 1) {
-    a.offx += dxp / dp * mps * 2.6 * dt; a.offz += dzp / dp * mps * 2.6 * dt;
-    if (t - a.alarmT > 8) { a.alarmT = t; call(k, a.x, a.z, a.baby ? 1.4 : 1.15, 0.8); }
+    const w = fl.style === 'zigzag' ? Math.sin(t * 9 + a.ph * 6) * 0.9 : (a.ph - 0.5) * 0.5, cs = Math.cos(w), sn = Math.sin(w);
+    a.offx += (a.hx * cs + a.hz * sn) * fl.speed * dt; a.offz += (a.hz * cs - a.hx * sn) * fl.speed * dt;
   } else if (mode === 2) { a.offx -= dxp / dp * mps * 1.1 * dt; a.offz -= dzp / dp * mps * 1.1 * dt; }
   else if (mode === 3) { a.offx += dxp / dp * 1.2 * dt; a.offz += dzp / dp * 1.2 * dt; }
   else {
@@ -312,13 +399,13 @@ function think(a, dt, t, d, p) {
   let x = a.x, z = a.z;
   const gx = tx - x, gz = tz - z, gap = Math.hypot(gx, gz);
   if (!(x === x) || gap > 30 || a.posed) { x = tx; z = tz; }
-  else if (gap > 0.01) { const mx = mps * (mode === 1 ? 3 : 1.8) * dt, s = Math.min(1, mx / gap); x += gx * s; z += gz * s; }
+  else if (gap > 0.01) { const mx = (mode === 1 ? fl.speed * 1.15 + 0.05 : mps * 1.8) * dt, s = Math.min(1, mx / gap); x += gx * s; z += gz * s; }
   a.swim = !!k.swims && waterDepthAt(x, z) > 0.25;
   if (!a.swim && d < NEAR && !a.posed) { const o = resolveCircle(x, z, 0.3 * k.size, RES); if (o) { x = o.x; z = o.z; } }
   const mvx = x - a.x, mvz = z - a.z, v = a.posed ? 0 : (dt > 0 ? Math.hypot(mvx, mvz) / dt : 0);
   a.x = x; a.z = z;
   a.y = a.swim ? C.SEA_LEVEL - 0.1 * k.size : heightAt(x, z);
-  if (v > 0.08) a.yaw = turn(a.yaw, Math.atan2(mvx, mvz), dt * 5);
+  if (v > 0.08) a.yaw = turn(a.yaw, Math.atan2(mvx, mvz), dt * (mode === 1 ? 11 : 5));
   else if (!a.posed && (mode === 2 || (k.temper === 'curious' && dp < 6 && !b.sleep))) a.yaw = turn(a.yaw, Math.atan2(-dxp, -dzp), dt * 3);
   a.root.position.set(x, a.y, z);
   a.root.rotation.set(0, a.yaw, 0);
@@ -476,7 +563,7 @@ function meet(k) { journal.meet(k); k.met = true; }
 
 // ------------------------------------------------------------------ public
 export function init(c) {
-  scene = c.scene;
+  scene = c.scene; ctx = c;
   quality = (G.settings && G.settings.quality) || 'high';
   registerItems();
   journal.init(c);
@@ -527,6 +614,24 @@ export function dismiss(a) {
 export function made() { return animals.filter(a => a.made && !a.posed).map(a => ({ id: a.k.id, x: +a.herd.cx.toFixed(2), z: +a.herd.cz.toFixed(2), baby: a.baby })); }
 export function all() { return animals; }
 export function kinds() { return KINDS.map(k => ({ id: k.id, name: k.name, biome: k.biome, small: !!k.small, met: journal.seen(k.id), line: k.line })); }
+
+let turnOf = -1;
+/** "Try things": to the next kind's herd, one after the other. Returns its name, or null when none is on this map. */
+export function visit(id) {
+  if (!built) return null;
+  for (let n = 0; n < KINDS.length; n++) {
+    const k = id ? KIND[id] : KINDS[turnOf = (turnOf + 1) % KINDS.length], h = herds.find((o) => o.k === k && !o.made); if (!h) { if (id) return null; continue; }
+    const a = animals.find((o) => o.herd === h); base(a, clock(), B); const ax = B.x, az = B.z;
+    for (let i = 0; i < 24; i++) {
+      const g = i * 0.7, r = 9 + (i % 3) * 2, x = ax + Math.sin(g) * r, z = az + Math.cos(g) * r;
+      if (!inWorld(x, z, 6) || waterDepthAt(x, z) > 0.05 || slopeAt(x, z) > 0.6 || resolveCircle(x, z, 0.8, RES).hit) continue;
+      const P = G.sys.player || null, tp = ctx && ctx.player ? ctx.player.teleport : P && P.teleport; if (!tp) return null;
+      tp(x, z, Math.atan2(ax - x, az - z)); emit('toast', { text: k.name + ' live here. Walk up slowly; running scares them.', kind: 'info' }); return k.name;
+    }
+    if (id) return null;
+  }
+  return null;
+}
 
 let posed = [];
 /** Photo helper: stand animals still at the given spots ({ id, x, z, yaw, baby }). unpose() removes them. */

@@ -2,7 +2,7 @@
 // Aglitica: net/keep.js
 // Keeps a copy of the journey on the game's server as well as in this browser, without an account (server/store.mjs).
 // The browser stays the place the game plays from: a server that is slow, full or missing never holds up play and never changes the
-// journey on its own. When the server holds a different journey than this browser (another device, a recovery code) the player chooses.
+// journey in the middle of a save. When the server and this browser hold different journeys, the one saved last is used, without asking.
 // The Settings screen gets a short note on what is stored, a recovery code and "Delete my stored data".
 // =============================================================================
 import { on, isUsableSave } from '../core.js';
@@ -11,7 +11,7 @@ import { KEY as WORLD, BACKUP as WORLD_BAK } from '../creator/doc.js';
 
 const META = 'lumenreach.keep.v1', SAVE = GAME.saveKey, SETTINGS = GAME.saveKey + '.settings';
 const WAIT = 8000, AFTER = 9000, AGAIN = [30000, 120000, 600000];
-let meta = readMeta(), server = null, busy = false, timer = 0, misses = 0, note = '', choosing = false, shown = null;
+let meta = readMeta(), server = null, busy = false, timer = 0, misses = 0, note = '', shown = null;
 
 const ls = {
   get: (k) => { try { return window.localStorage.getItem(k); } catch { return null; } },
@@ -55,7 +55,7 @@ function missed() { later(AGAIN[Math.min(misses++, AGAIN.length - 1)]); }
 
 /** One round: learn what the server has, then send this browser's journey when it changed. Never throws. */
 async function sync() {
-  if (busy || choosing || meta.off) return;
+  if (busy || meta.off) return;
   busy = true;
   try {
     if (!server || !server.guest) {
@@ -70,14 +70,14 @@ async function sync() {
         if (m.status !== 200) { note = m.status === 429 ? 'slow' : 'away'; return missed(); }
         server = m; meta.rev = 0; meta.sum = ''; keepMeta();
       }
-      if (server.rev > 0 && server.rev !== meta.rev) return await ask();
+      if (server.rev > 0 && server.rev !== meta.rev) return await settle();
     }
     const mine = local(); if (!mine) return;
     const sum = sumOf(mine.text);
     if (sum === meta.sum && meta.rev === server.rev) { note = 'kept'; misses = 0; return; }
     const r = await call('PUT', '/save', { base: meta.rev, body: mine.body });
     if (r.status === 200) { meta.rev = r.rev; meta.sum = sum; meta.at = r.at; keepMeta(); server.rev = r.rev; server.at = r.at; note = 'kept'; misses = 0; return; }
-    if (r.status === 409) { server.rev = r.rev; server.at = r.at; return await ask(); }
+    if (r.status === 409) { server.rev = r.rev; server.at = r.at; return await settle(); }
     if (r.status === 404) { server = null; return missed(); }       // the stored journey is gone (deleted on another device, or removed after a long pause)
     note = r.status === 507 || r.full ? 'full' : r.status === 422 ? 'refused' : r.status === 429 ? 'slow' : 'away';
     if (note === 'refused') { meta.sum = sum; keepMeta(); return; }  // not tried again until the journey changes
@@ -85,32 +85,24 @@ async function sync() {
   } finally { busy = false; paint(); }
 }
 
-// ---- the server holds a different journey: the player chooses --------------------------------------------------------------
-async function ask() {
+// ---- the server holds a different journey: the one saved last is played --------------------------------------------------------
+const OTHER = SAVE + '.other';                                            // the journey that was not used, whole, in case it is ever wanted
+const savedAt = (body, at) => Number(body && body.save && body.save.savedAt) || at || 0;
+/** asked: the player typed a recovery code, so the server's journey is the one they want, whatever the times say. */
+async function settle(asked = false) {
   const got = await call('GET', '/save');
   if (got.status !== 200 || !got.body) { note = 'away'; return missed(); }
   const mine = local();
   if (!mine) return take(got);                                          // this browser has nothing that could be lost
   if (JSON.stringify(got.body) === mine.text) { meta.rev = got.rev; meta.sum = sumOf(mine.text); meta.at = got.at; keepMeta(); server.rev = got.rev; note = 'kept'; return; }
-  choosing = true;
-  const box = document.createElement('div'); box.className = 'keep-ask';
-  const line = (title, s, at) => '<div class="keep-pick"><b>' + title + '</b><span>Last saved ' + esc(when(at || (s && s.savedAt))) + '</span></div>';
-  box.innerHTML = '<div class="keep-panel" role="dialog" aria-modal="true" aria-labelledby="keep-h"><h3 id="keep-h">Two different journeys</h3>' +
-    '<p>This browser and the server each hold a journey, and they are not the same. Choose the one to play. The other stays in this browser as a backup.</p>' +
-    line('In this browser', mine.body.save) + line('On the server', got.body.save, got.at) +
-    '<div class="keep-row"><button class="seg" data-k="mine">Keep this browser\'s</button><button class="seg" data-k="theirs">Keep the server\'s</button></div></div>';
-  document.body.appendChild(box);
-  box.addEventListener('click', (e) => {
-    const k = e.target && e.target.getAttribute && e.target.getAttribute('data-k'); if (!k) return;
-    box.remove(); choosing = false;
-    if (k === 'theirs') return take(got, mine);
-    meta.rev = got.rev; meta.sum = ''; keepMeta(); server.rev = got.rev; sync();     // the next upload names the server's revision, so it replaces it knowingly
-  });
+  if (asked || savedAt(got.body, got.at) > savedAt(mine.body)) return take(got, mine);
+  ls.set(OTHER, JSON.stringify(got.body));
+  meta.rev = got.rev; meta.sum = ''; keepMeta(); server.rev = got.rev; later(200);     // the next upload names the server's revision, so it replaces it knowingly
 }
 
 /** Opens the server's journey here. What this browser had is kept as its backup first. */
 function take(got, mine) {
-  if (mine) { ls.set(SAVE + '.bak', JSON.stringify(mine.body.save)); const w = ls.get(WORLD); if (w) ls.set(WORLD_BAK, w); }
+  if (mine) { ls.set(OTHER, mine.text); ls.set(SAVE + '.bak', JSON.stringify(mine.body.save)); const w = ls.get(WORLD); if (w) ls.set(WORLD_BAK, w); }
   const b = got.body;
   if (!ls.set(SAVE, JSON.stringify(b.save))) { note = 'local-full'; return paint(); }
   if (b.settings && typeof b.settings === 'object') ls.set(SETTINGS, JSON.stringify(b.settings));
@@ -164,7 +156,7 @@ async function act(k, root) {
     const r = await call('POST', '/save/recover', { code: v });
     if (r.status !== 200) { shown = { ask: true, why: r.status === 404 ? 'That code does not open a journey.' : r.status === 429 ? 'Too many tries. Wait an hour and try again.' : 'The server did not answer. Try again later.' }; return paint(); }
     shown = null; server = r; meta.rev = -1; meta.off = false; keepMeta();
-    await ask(); return paint();
+    await settle(true); return paint();
   }
   if (k === 'forget') {
     if (!(shown && shown.sure)) { shown = { sure: true }; return paint(); }
@@ -185,13 +177,7 @@ const STYLE = `
 .keep-code code{font:600 17px/1.2 var(--f-mono,monospace);letter-spacing:.08em;user-select:all}
 .keep-code span{font:12px/1.4 var(--f-ui);opacity:.8}
 .keep-in{flex:1;min-width:220px;padding:6px 8px;background:#0c0f14;color:inherit;border:1px solid rgba(255,255,255,.25);border-radius:0;font:15px var(--f-mono,monospace);letter-spacing:.06em}
-.keep-set .keep-danger{border-color:rgba(255,120,110,.55)}
-.keep-ask{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;background:rgba(3,5,8,.72)}
-.keep-panel{width:min(440px,92vw);padding:18px 20px;background:#11151c;border:1px solid rgba(255,255,255,.18);border-radius:0;color:#e8e6e1;font:14px/1.45 var(--f-ui)}
-.keep-panel h3{margin:0 0 8px;font:600 18px/1.2 var(--f-title,var(--f-ui))}
-.keep-panel p{margin:0 0 12px;opacity:.85}
-.keep-pick{display:flex;flex-direction:column;padding:8px 10px;margin:6px 0;border-left:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.04)}
-.keep-pick span{font-size:12px;opacity:.75}`;
+.keep-set .keep-danger{border-color:rgba(255,120,110,.55)}`;
 
 let started = false;
 /** Called once at boot. Quietly does nothing more on a server that keeps no journeys. */

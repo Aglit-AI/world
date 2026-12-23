@@ -1009,7 +1009,7 @@ export const SHOPS = {
     { item: 'insight_scroll', price: 800, stock: 1 },
     { item: 'phial_of_dawn', price: 520, stock: 1 },
   ] },
-  brindle: { id: 'brindle', name: "Brindle's Travelling Emporium", keeper: 'brindle', stock: [
+  brindle: { id: 'brindle', name: "Gen's Travelling Emporium", keeper: 'brindle', stock: [
     { item: 'emberroot', price: 34, stock: 6 }, { item: 'ashpepper', price: 30, stock: 6 }, { item: 'frostmint', price: 34, stock: 4 },
     { item: 'recipe:glowcap_skewer', price: 500, stock: 1 },
     { item: 'recipe:lanternrest_feast', price: 1500, stock: 1 },
@@ -1433,15 +1433,15 @@ export const NPCS = {
     barks: ['Any minute now.', 'They are biting somewhere, I am sure of it.', 'Shh. You will scare the... well. You would, if there were any.'],
   },
   brindle: {
-    id: 'brindle', name: 'Brindle', title: 'Travelling Merchant (and Mr. Pemberton)', x: 238, z: -78, yaw: 2.4, showWhen: null, shop: 'brindle',
+    id: 'brindle', name: 'Gen', title: 'Travelling Merchant (and Mr. Brianton)', x: 238, z: -78, yaw: 2.4, showWhen: null, shop: 'brindle',
     model: { height: 1.50, headScale: 1.12, build: 'small', skin: '#c89070',
       hair: { color: '#3fb8b0', shade: '#2a8a84', style: 'bob', length: 0.45 }, eyes: { color: '#ffb020', style: 'sharp', brow: 'arched' }, mouth: 'cat',
       outfit: { style: 'coat', top: '#e0a03a', trim: '#3fb8b0', bottom: '#6b4a3a', boots: '#4a3028', gloves: '#3fb8b0', accent: '#fff1d6', scarf: { color: '#3fb8b0', tail: 0.5 } },
       extras: ['wideHat', 'backpack'], weapon: null },
-    pet: { kind: 'packSnail', name: 'Mr. Pemberton', dx: 2.2, dz: 0.6 }, // world-space offset; quests.js asks world.makeProp('packSnail')
+    pet: { kind: 'packSnail', name: 'Mr. Brianton', dx: 2.2, dz: 0.6 }, // world-space offset; quests.js asks world.makeProp('packSnail')
     talk: [{ when: null, dialogue: 'brindle_idle' }],
     services: [],
-    barks: ['Fine goods! Slightly singed!', 'Mr. Pemberton sets the prices. I only apologise for them.', 'No refunds. He is very firm about that.'],
+    barks: ['Fine goods! Slightly singed!', 'Mr. Brianton sets the prices. I only apologise for them.', 'No refunds. He is very firm about that.'],
   },
   hesper: {
     id: 'hesper', name: 'Old Hesper', title: 'Hermit of the Foothold', x: -108, z: -218, yaw: 0.4, showWhen: null, shop: 'hesper',
@@ -1556,7 +1556,7 @@ D.fenwick_idle_done = { lines: [
   ['fenwick', "With the old float back I can feel it, young'un. This is the year. Silverfin hug the reedy banks, if you fancy trying yourself."],
 ] };
 D.brindle_idle = { lines: [
-  ['brindle', "Welcome, welcome, to the only shop on the Cinderscar and therefore the best! Mr. Pemberton, show the customer your shell."],
+  ['brindle', "Welcome, welcome, to the only shop on the Cinderscar and therefore the best! Mr. Brianton, show the customer your shell."],
   ['narrator', "The enormous snail does nothing, with dignity."],
 ], choices: [
   { text: 'Browse the Emporium', actions: [['openShop', 'brindle']] },
@@ -1652,7 +1652,7 @@ D.mq3_end = { lines: [
 D.mq4_intro = { lines: [
   ['elder_wick', "All four of you, and nobody on fire. I am so proud. Maren has told you about the Sigils, then."],
   ['sorrel', "Forge Hollow and the Quiet Summit! We are going to both!"],
-  ['elder_wick', "Cinders first. The road east past the Rim is open and a peddler called Brindle keeps a stall there. Buy something; the snail remembers who does not."],
+  ['elder_wick', "Cinders first. The road east past the Rim is open and a peddler called Gen keeps a stall there. Buy something; the snail remembers who does not."],
   ['elder_wick', "The thing in the Hollow is a Glasswright. They were made to guard, and they are very thorough. Watch its arms, dear. When it draws back, move."],
 ] };
 D.mq4_end = { lines: [
@@ -1792,14 +1792,14 @@ D.sq_rounds_end = { lines: [
   ['ilse', "Three camps. Adequate. Here is your seal; it means you are officially my problem now."],
 ] };
 D.sq_snail_offer = { lines: [
-  ['brindle', "A moment of your time! Mr. Pemberton is off his food. He will eat only Emberroot, freshly dug, and I cannot leave the stall. He sulks if I leave the stall."],
+  ['brindle', "A moment of your time! Mr. Brianton is off his food. He will eat only Emberroot, freshly dug, and I cannot leave the stall. He sulks if I leave the stall."],
   ['brindle', "Three roots! They grow by the lava cracks. I will make it worth your while. He will not thank you, but I will thank you on his behalf, at length."],
 ], choices: [
   { text: 'Three Emberroot for the snail.', actions: [['startQuest', 'sq_snail']] },
   { text: 'He looks fine to me.' },
 ] };
 D.sq_snail_end = { lines: [
-  ['narrator', "Mr. Pemberton eats all three Emberroots in complete silence over the course of a full minute. Everyone watches."],
+  ['narrator', "Mr. Brianton eats all three Emberroots in complete silence over the course of a full minute. Everyone watches."],
   ['brindle', "He is delighted. That was delight. Here: a seal from the long road, and my curry recipe. Mind the Ashpepper. He does not, but you should."],
 ], actions: [['take', 'emberroot', 3], ['teach', 'emberroot_curry']] };
 
@@ -1979,11 +1979,11 @@ export const QUESTS = {
     rewards: { glint: 2500, starseeds: 80, items: [['weapon:mosswarden_halberd', 1], ['starsteel_ingot', 2]] },
   },
   sq_snail: {
-    id: 'sq_snail', type: 'side', name: "Mr. Pemberton's Day Out", giver: 'brindle', requires: null, offer: 'sq_snail_offer',
+    id: 'sq_snail', type: 'side', name: "Mr. Brianton's Day Out", giver: 'brindle', requires: null, offer: 'sq_snail_offer',
     summary: 'A very large snail has very specific tastes.',
     steps: [
       { text: 'Dig up 3 Emberroot near the lava cracks of the Cinderscar', objectives: [{ type: 'collect', item: 'emberroot', count: 3 }] },
-      { text: 'Feed Mr. Pemberton (talk to Brindle)', objectives: [{ type: 'talk', npc: 'brindle', dialogue: 'sq_snail_end' }] },
+      { text: 'Feed Mr. Brianton (talk to Gen)', objectives: [{ type: 'talk', npc: 'brindle', dialogue: 'sq_snail_end' }] },
     ],
     rewards: { glint: 900, starseeds: 30, items: [['relic:seal_of_the_long_road', 1], ['ashpepper', 3]] },
   },

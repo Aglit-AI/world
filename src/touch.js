@@ -27,31 +27,34 @@ const GLYPH = {
   lock: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/>',
   hero: '<path d="M4 9h13l-3.5-3.5"/><path d="M20 15H7l3.5 3.5"/>',
   drop: '<path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M6 20h12"/>',
+  fly: '<path d="M12 19c0-5 1-8 9-12-1 6-4 9-9 9"/><path d="M12 19c0-5-1-8-9-12 1 6 4 9 9 9"/>',
+  chat: '<path d="M4 5h16v11h-9l-4 4v-4H4Z"/><path d="M8 9h8M8 12h5"/>',
+  mood: '<path d="M5 20c0-4 3-6 7-6s7 2 7 6"/><path d="M8 8.5h.01M16 8.5h.01M9 11c2 1.6 4 1.6 6 0"/><circle cx="12" cy="8.5" r="6"/>',
   menu: '<path d="M5 7h14M5 12h14M5 17h14"/>',
   parry: '<path d="M6 4v16M18 4v16"/><path d="M12 7.5l1.3 3.2 3.2 1.3-3.2 1.3L12 16.5l-1.3-3.2L7.5 12l3.2-1.3Z"/>',
 };
 
 /* Button layout, measured from the corner under the thumb, in CSS px at size medium.
-   [id, virtual button, cx, cy, diameter, label] — cx/cy are the centre's distance
-   from the right / bottom edge (mirrored when the pad is on the left). */
+   [id, virtual button, landscape x, y, portrait x, y, size, label]: x and y are the centre's distance from the right / bottom edge
+   (mirrored when the pad is on the left). Landscape stays below the small map; portrait stays off the stick's half of the screen. */
 const PAD = [
-  // Kept under ~190px tall so the pad stays clear of the minimap on a 390px-high phone.
-  ['attack', 'attack', 62, 62, 80, 'Attack'],
-  ['skill', 'skill', 158, 50, 58, 'Skill'],
-  ['ult', 'ult', 146, 132, 58, 'Burst'],
-  ['jump', 'jump', 58, 150, 56, 'Jump, fly'],
-  ['dash', 'sprint', 244, 44, 52, 'Dodge'],
-  ['use', 'interact', 232, 118, 52, 'Use'],
-  ['lock', 'lockOn', 304, 104, 46, 'Lock on'],
-  ['parry', '_parry', 232, 186, 52, 'Parry'],
-  ['hero', '_hero', 304, 170, 46, 'Next hero'],
-  ['drop', 'drop', 312, 40, 46, 'Let go'],
+  ['attack', 'attack', 50, 50, 44, 50, 76, 'Attack'],
+  ['skill', 'skill', 122, 38, 118, 40, 54, 'Skill'],
+  ['ult', 'ult', 116, 102, 112, 104, 54, 'Burst'],
+  ['jump', 'jump', 40, 124, 40, 124, 52, 'Jump'],
+  ['dash', 'sprint', 176, 36, 172, 36, 46, 'Dodge'],
+  ['use', 'interact', 170, 94, 166, 96, 48, 'Use'],
+  ['fly', '_fly', 122, 164, 40, 184, 48, 'Fly'],
+  ['parry', '_parry', 178, 152, 100, 166, 48, 'Parry'],
+  ['lock', 'lockOn', 230, 38, 156, 154, 44, 'Lock on'],
+  ['hero', '_hero', 228, 94, 98, 222, 44, 'Next hero'],
+  ['drop', 'drop', 232, 150, 156, 208, 44, 'Let go'],
 ];
 const VB = {}; for (const b of PAD) VB[b[0]] = b[1];
 
 const T = {
   root: null, hud: null, zones: null, pad: null, stickZone: null, lookZone: null,
-  stick: null, knob: null, btn: {}, visible: false, device: 'none',
+  stick: null, knob: null, btn: {}, top: {}, visible: false, device: 'none',
   stickId: null, sx: 0, sy: 0, radius: 56, looks: new Map(), downs: new Map(),
   cdSig: '', raf: 0, built: false,
 };
@@ -88,7 +91,7 @@ function build() {
   let h = '';
   for (const b of PAD) {
     const timed = b[0] === 'skill' || b[0] === 'ult';
-    h += '<button class="tc-b tc-' + b[0] + '" data-tc="' + b[0] + '" aria-label="' + b[5] + '" style="--cx:' + b[2] + 'px;--cy:' + b[3] + 'px;--d:' + b[4] + 'px">' +
+    h += '<button class="tc-b tc-' + b[0] + '" data-tc="' + b[0] + '" aria-label="' + b[7] + '" style="--lx:' + b[2] + 'px;--ly:' + b[3] + 'px;--px:' + b[4] + 'px;--py:' + b[5] + 'px;--d:' + b[6] + 'px">' +
       '<span class="tc-g">' + svg(GLYPH[b[0]]) + '</span>' +
       (timed ? '<span class="tc-cd"></span><span class="tc-t"></span>' : '') +
       (b[0] === 'ult' ? '<span class="tc-en"><i></i></span>' : '') +
@@ -98,6 +101,7 @@ function build() {
   T.hud.appendChild(T.pad);
   for (const n of T.pad.querySelectorAll('.tc-b')) { T.btn[n.dataset.tc] = n; bindButton(n); }
 
+  addTopButtons();
   bindStick();
   bindLook(T.lookZone);
   applySettings();
@@ -117,6 +121,7 @@ function bindButton(n) {
     if (e.pointerType !== 'mouse') markTouch();
     if (id === 'menu') { inp('setVirtualButton', 'pause', true); return; }
     if (id === 'hero') { nextHero(); return; }
+    if (id === 'fly') { fly(true); return; }
     if (id === 'parry') { const tm = G.sys && G.sys.timing; if (tm && tm.press) tm.press(); return; }
     inp('setVirtualButton', vb, true);
   });
@@ -124,7 +129,8 @@ function bindButton(n) {
     if (T.downs.get(e.pointerId) !== n) return;
     T.downs.delete(e.pointerId);
     n.classList.remove('down');
-    if (vb && vb[0] !== '_') inp('setVirtualButton', vb, false);
+    if (id === 'fly') fly(false);                                      // a quick tap still finishes the take-off
+    else if (vb && vb[0] !== '_') inp('setVirtualButton', vb, false);
   };
   n.addEventListener('pointerup', up);
   n.addEventListener('pointercancel', up);
@@ -138,6 +144,42 @@ function nextHero() {
   const n = ((p.active || 0) + 1) % p.members.length;
   inp('setVirtualButton', 'switch' + (n + 1), true);
   inp('setVirtualButton', 'switch' + (n + 1), false);
+}
+
+/** Fly: one press lifts off from the ground, holding it climbs. Steer with the stick, look up or down to rise or sink, Let go to drop.
+    Counted in frames, not in time, so it also works on a phone that draws slowly. phase: 0 nothing, 1 jumping, 2 between, 3 wings open. */
+const wing = { phase: 0, n: 0, up: 0, at: -1, held: false };
+function fly(down) {
+  wing.held = down;
+  if (!down) { if (wing.phase === 0) inp('setVirtualButton', 'jump', false); return; }
+  wing.n = wing.up = 0; wing.phase = G.player && G.player.grounded ? 1 : 3;       // in the air one press opens the wings
+  inp('setVirtualButton', 'jump', true);
+}
+function flyFrame() {
+  if (!wing.phase || G.time.frame === wing.at) return;                  // only frames the game has seen
+  wing.at = G.time.frame; wing.n++;
+  if (wing.phase === 1) {
+    if (G.player.grounded) { if (wing.n > 40) flyStop(); return; }
+    if (++wing.up < 5) return;
+    inp('setVirtualButton', 'jump', false); wing.phase = 2; wing.n = 0;
+  } else if (wing.phase === 2) { inp('setVirtualButton', 'jump', true); wing.phase = 3; wing.n = 0; }
+  else if (wing.n > 3 && !wing.held) flyStop();
+}
+function flyStop() { wing.phase = 0; wing.up = 0; inp('setVirtualButton', 'jump', false); }
+const canFly = () => { const f = G.quests && G.quests.flags; return !!f && !!(f.flight || f.windkite); };
+
+/** Talk and gestures sit in the top row beside the map. They press the buttons net/panel.js already has. */
+function addTopButtons() {
+  const row = T.hud.querySelector('.hud-btns');
+  if (!row) return;
+  const before = row.querySelector('[data-menu="map"]');
+  for (const [id, n, label] of [['mood', 1, 'Gestures'], ['chat', 0, 'Talk']]) {
+    const b = document.createElement('button');
+    b.className = 'hbtn tc-top tc-' + id; b.setAttribute('aria-label', label); b.innerHTML = svg(GLYPH[id]);
+    b.addEventListener('click', () => { const k = document.querySelectorAll('#net .net-keys button')[n]; if (k) k.click(); });   // inside the tap, so a phone opens its keyboard
+    if (before) before.after(b); else row.appendChild(b);
+    T.top[id] = b;
+  }
 }
 
 // ---------------------------------------------------------------- stick (floating)
@@ -222,6 +264,7 @@ function releaseAll() {
     if (vb && vb[0] !== '_') inp('setVirtualButton', vb, false);
   }
   T.downs.clear();
+  wing.held = false; flyStop();
 }
 
 // ---------------------------------------------------------------- showing and hiding
@@ -256,10 +299,14 @@ function frame() {
   // a pressed gamepad button hides the thumb controls
   if (T.device !== 'gamepad' && G.intent && G.intent.device === 'gamepad') markOther('gamepad');
   if (!T.visible || G.mode !== 'play' || document.hidden) return;
+  flyFrame();
   updateCooldowns();
   // the "let go" button follows the HUD's own decision about when it is useful
   const old = T.hud.querySelector('.tb-drop');
   T.btn.drop.classList.toggle('show', !!(old && old.classList.contains('show')));
+  T.btn.fly.classList.toggle('off', !canFly());
+  const talk = !!(G.sys.net && G.sys.net.live);
+  for (const k in T.top) T.top[k].classList.toggle('off', !talk);
   const p = G.party;
   T.btn.hero.classList.toggle('off', !p || !p.members || p.members.length < 2);
 }

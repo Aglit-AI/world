@@ -1,0 +1,50 @@
+// =============================================================================
+// shapes/avatar.js — one creature worn by one player (me, a friend, or the one in the picker). It loads the figure, keeps the
+// state every figure is moved by, and turns the hero's attacks into the creature's own motions.
+//   st: { x, y, z, yaw, speed, vy, turn, state, ground, climb, fight, night, act, step() }
+//   st.act: null or { name, t, dur, hit, u: 0..1 up to the blow, v: 0..1 after it, p: 0..1 over all }; the blow falls when the hero's does
+// =============================================================================
+import { G, heightAt } from '../core.js';
+import { HEROES } from '../data.js';
+import { KIND } from './kinds.js';
+import { say } from './sound.js';
+
+const clamp01 = (v) => Math.max(0, Math.min(1, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+export function defOf(hero, kind, i) { const H = HEROES[hero]; if (!H) return null; return kind === 'normal' ? H.normal[(i | 0) % H.normal.length] : kind === 'charged' ? H.charged : kind === 'skill' ? H.skill : kind === 'ult' ? H.ult : null; }
+
+export function makeAvatar(choice, scene) {
+  const kind = KIND[choice.s]; let fig = null, gone = false, yaw0 = null, was = 'ground', quiet = 0;
+  const st = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, vy: 0, turn: 0, state: 'ground', ground: 0, climb: 0, fight: false, night: 0, act: null, step() { if (quiet <= 0) voice('step', 0.12); } };
+  const voice = (what, vol = 0.45) => { const n = kind.voice[what]; if (n) say(n, st.x, st.z, { pitch: kind.voice.pitch * (0.95 + Math.random() * 0.1), vol }); };
+  const a = {
+    kind, choice, st, failed: false,
+    get ready() { return !!fig; }, get root() { return fig ? fig.root : null; }, get tall() { return fig ? fig.tall : kind.tall; },
+    setLook(k) { a.choice = choice = { s: choice.s, k }; if (fig && fig.setLook) fig.setLook(k); },
+    /** One of the hero's attacks began. */
+    attack(name, dur, hit) { st.act = { name, t: 0, dur: Math.max(0.2, dur), hit: Math.max(0.05, Math.min(hit, dur * 0.8)), u: 0, v: 0, p: 0 }; voice(name); },
+    begin(hero, how, i) {
+      const d = defOf(hero, how, i); if (!d) return; const m = kind.moves, name = how === 'normal' ? m.normal[(i | 0) % m.normal.length] : m[how];
+      a.attack(name, d.dur, d.hits && d.hits.length ? d.hits[0].t : d.dur * 0.35);
+    },
+    stop() { st.act = null; },
+    /** Everything in st but turn, ground and act is set by the caller. at: how far the hero's attack is, when that is known. */
+    update(dt, at) {
+      if (!fig) return; const ac = st.act; quiet -= dt;
+      const w = yaw0 === null || !(dt > 0) ? 0 : wrap(st.yaw - yaw0) / dt; yaw0 = st.yaw; st.turn += (Math.max(-8, Math.min(8, w)) - st.turn) * (1 - Math.exp(-9 * dt));
+      st.ground = st.floor !== undefined ? st.floor : Math.max(heightAt(st.x, st.z), 0); st.night = (G.env && G.env.night) || 0;
+      if (st.state !== was) {
+        if (was === 'plunge' && st.state !== 'dead') a.attack(kind.moves.plunge, 0.6, 0.01); else if (st.state === 'air' && st.vy > 4) voice('jump', 0.3); else if (was === 'air' && st.state === 'ground') voice('step', 0.25);
+        was = st.state;
+      }
+      if (ac) {
+        ac.t = at === undefined ? ac.t + dt : at; ac.u = clamp01(ac.t / ac.hit); ac.v = clamp01((ac.t - ac.hit) / (ac.dur - ac.hit)); ac.p = clamp01(ac.t / ac.dur);
+        if (ac.t >= ac.dur || st.state === 'dead' || st.state === 'hitstun' || st.state === 'dash') st.act = null;
+      }
+      fig.update(dt, st);
+    },
+    show(v) { if (fig) fig.root.visible = v; },
+    dispose() { gone = true; if (fig) fig.dispose(); fig = null; },
+  };
+  kind.load().then((m) => { if (gone) return; fig = m.make(kind, choice, scene); fig.root.visible = false; }).catch((err) => { a.failed = true; console.warn('[shapes] ' + kind.id + ' is not available', err); });
+  return a;
+}

@@ -13,7 +13,7 @@ export const NET = Object.freeze({
   TICK_HZ: 15,              // server snapshots, and the rate a client sends its own state
   INTERP_MS: 140,           // the delay playback starts with; play.js then follows the line (100 to 400 ms)
   MAX_PLAYERS: 8,
-  SEAT_HOLD_MS: 60000,      // a lost connection keeps its seat this long
+  SEAT_HOLD_MS: 120000,      // a lost connection keeps its seat this long
   SEE_PLAYER: 180,          // metres: players nearer than this are in the snapshots
   SEE_GROUP: 125, FORGET_GROUP: 150,   // monster groups enter / leave a client at these distances
   NAME_MAX: 16, CHAT_MAX: 140, PASS_MAX: 32, CODE_LEN: 8,

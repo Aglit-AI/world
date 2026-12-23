@@ -525,7 +525,7 @@ function computeWant() {
     if (bc) { cue = bc; phase = bossPhase; want.song = 'boss'; }
     else if (own) { cue = own; plain = own !== 'silence'; }             // chosen for the own world (src/creator/mood.js)
     else if (env.inVillage && !inCombat && MUSIC_CUES.village) { cue = 'village'; plain = true; want.song = 'village'; }
-    else { cue = biome; plain = true; combat = inCombat; want.song = inCombat ? 'fight' : biome; }
+    else { cue = biome; plain = true; combat = inCombat; want.song = G.boss && G.boss.active && G.boss.enemy ? 'boss' : inCombat ? 'fight' : biome; }   // world bosses and temple guardians have no score of their own
   }
   if (forcedCue === 'combat') combat = true;
   want.cue = cue; want.combat = combat; want.phase = phase;

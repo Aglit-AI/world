@@ -11,6 +11,7 @@ import { staticHandler } from './static.mjs';
 import { heightAt, hashStr } from '../src/core.js';
 import { CAMP_MAP, WAYPOINT_MAP, HERO_IDS, WEAPONS, HEROES, BOSSES, ENEMIES } from '../src/data.js';
 import { PROTOCOL, NET, HIT_KINDS, ENEMY_STATES, EF, PF, NO_TARGET, encodeState, decodeSnapshot } from '../src/net/protocol.js';
+import { MOVE } from './rules.mjs';
 
 const PORT = Number(process.argv[2] || 8781), HOST = '127.0.0.1:' + PORT, T0 = performance.now();
 let failed = 0, passed = 0;
@@ -276,8 +277,8 @@ try {
   await wait(300); const trueX = P.x; C.log = [];
   C.x += 120; C.step(); await until(() => C.got('fix'));
   check('a 120 m jump is undone', Math.abs(P.x - trueX) < 0.1 && Math.abs(C.got('fix').x - trueX) < 0.1);
-  let far = 0; const x0 = P.x, t0 = performance.now(); C.log = []; C.path = (b) => { b.x -= 8; far += 8; b.y = heightAt(b.x, b.z); }; await until(() => far >= 240, 6000); C.path = null;
-  const most = 60 + 15.2 * (performance.now() - t0) / 1000; await wait(100);
+  let far = 0; const x0 = P.x, t0 = performance.now(); C.log = []; C.path = (b) => { b.x -= 8; far += 8; b.y = heightAt(b.x, b.z); }; await until(() => far >= 440, 9000); C.path = null;
+  const most = MOVE.burst + MOVE.run * (MOVE.hold + (performance.now() - t0) / 1000); await wait(100);
   check('running at 120 m/s does not get there', Math.abs(P.x - x0) < most && Math.abs(P.x - x0) < far - 15 && C.got('fix'), Math.abs(P.x - x0).toFixed(0) + ' m allowed, ' + far + ' m claimed');
   await wait(400); P.tpB.v = 2; C.lamp('wl_meadow'); await wait(400); C.log = [];
   C.tp(300, -300); check('a teleport to nowhere special is undone', await until(() => C.got('fix')) && P.x > 80 && P.x < 100);

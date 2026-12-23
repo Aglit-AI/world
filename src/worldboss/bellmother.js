@@ -51,7 +51,7 @@ const SEE_FAR = 320, WAKE_NEAR = 20, GIVE_UP = 75, HELP_NEAR = 60, RISE_TIME = 6
 
 let scene = null, rig = null, beacon = null, home = null, fight = null;
 let e = null;
-const B = { phase: 'under', t: 0, rise: 0, yaw: 0, stage: 1, clock: 0, beat: -1, bar: 0, pending: null, lastStrike: -10, roarUntil: 0, stagUntil: 0,
+const B = { bar0: null, phase: 'under', t: 0, rise: 0, yaw: 0, stage: 1, clock: 0, beat: -1, bar: 0, pending: null, lastStrike: -10, roarUntil: 0, stagUntil: 0,
   activeT: 0, openT: 0, heartHp: 0, heartMax: 0, broke: false, perfect: 0, helped: false, helpers: 0, rang: false, sing: 0, speed: 1,
   flash: 0, jingleT: 1, forced: false, lastMove: null };
 const ground = (x, z) => Math.max(heightAt(x, z), 0);
@@ -91,10 +91,20 @@ function bell(f, vol, dur, bright) {
 function cue(id, extra) { emit('music:cue', { id, bar: B.bar, beat: 1, boss: DEF.id, bpm: BPM, ...(extra || {}) }); }
 // The boss song (src/bossong.js, team Music) follows 'music:boss' { id, phase }: 1-3 the sections, 4 the ending, 0 stop.
 // Its 'music:bar' arrives on every beat one; we snap our clock to it so blows stay on the song's downbeat.
-function song(phase) { emit('music:boss', { id: DEF.id, phase }); }
+// Repeated every second while this hero is near her fight: the song stops by itself when nobody asks for it any more.
+let songNow = 0, songAt = 0;            // songAt in real time: a slow computer's game clock falls behind the music
+function song(phase) { songNow = phase; songAt = performance.now(); emit('music:boss', { id: DEF.id, phase }); }
+function keepSong() {
+  if (B.phase === 'silence') return;
+  const p = G.player.pos, want = fighting() && Math.hypot(p.x - fight.x, p.z - fight.z) < GIVE_UP ? B.stage : 0;
+  if (want !== songNow || (want && performance.now() - songAt > 1000)) song(want);
+}
+/** The song's bar lines carry the fight: on a slow computer her clock is pulled along, so blows always come and always on beat one. */
 function onBar(p) {
   if (!p || p.id !== DEF.id || !fighting()) return;
-  B.clock = Math.round(B.clock / BAR) * BAR + 0.001;
+  const mine = Math.round(B.clock / BAR);
+  if (B.bar0 === null || Math.abs((p.bar - B.bar0) * BAR - B.clock) > BAR * 1.5) B.bar0 = p.bar - mine;
+  B.clock = Math.max((p.bar - B.bar0) * BAR, Math.floor(B.clock / BAR) * BAR) + 0.001;      // never back into a bar that has begun
 }
 
 // ---- look -----------------------------------------------------------------------------------------------------------
@@ -213,7 +223,7 @@ function scaleForHelpers() {
 
 function wake() {
   if (!e || B.phase !== 'risen') return;
-  B.phase = 'roar'; B.clock = 0; B.beat = -1; B.bar = 0; B.roarUntil = 2; B.lastStrike = -10; B.stage = 1;
+  B.phase = 'roar'; B.clock = 0; B.beat = -1; B.bar = 0; B.roarUntil = 2; B.lastStrike = -10; B.stage = 1; B.bar0 = null;
   e.aggro = true; e.invuln = true; e.state = 'roar';
   G.boss.active = true; G.boss.enemy = e;
   bell(55, 0.9, 7, true); bell(110, 0.5, 5, false);
@@ -482,7 +492,8 @@ export function init(ctx) {
 }
 
 export function update(dt) {
-  if (!(dt > 0) || !scene || G.mode !== 'play' || !G.world || !G.player) return;
+  const live = !!(G.sys.net && G.sys.net.live && G.mode !== 'title' && G.mode !== 'boot');   // others are fighting on while this player reads a menu
+  if (!(dt > 0) || !scene || (G.mode !== 'play' && !live) || !G.world || !G.player) return;
   if (!home) findHome();
   B.t += dt;
   switch (B.phase) {
@@ -522,5 +533,6 @@ export function update(dt) {
       if (B.t > 20) { B.phase = 'under'; B.rise = 0; B.forced = false; }
       break;
   }
+  keepSong();
   pose(dt); poseBeacon(); jingle(dt);
 }

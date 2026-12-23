@@ -2015,7 +2015,7 @@ function mapMarkersHtml() {
     if (!core.checkCond(b.requires) && !(w.bosses[id] && w.bosses[id].kills)) continue;
     h += mk(b.arena.x, b.arena.z, 'mk-boss', icon('boss', '#e8432e'), 'boss:' + id, b.name);
   }
-  for (const wp of WAYPOINTS) h += mk(wp.x, wp.z, 'mk-lamp' + (w.waypoints[wp.id] ? ' lit go' : ''), icon('lamp', w.waypoints[wp.id] ? '#ffc83a' : '#b9b4c8'), 'wp:' + wp.id, wp.name + (w.waypoints[wp.id] ? ' · click to go there' : ' · dark: walk to it and touch it to light it'));
+  for (const wp of WAYPOINTS) h += mk(wp.x, wp.z, 'mk-lamp' + (w.waypoints[wp.id] ? ' lit go' : ' go'), icon('lamp', w.waypoints[wp.id] ? '#ffc83a' : '#b9b4c8'), 'wp:' + wp.id, wp.name + (w.waypoints[wp.id] ? ' · click to go there' : ' · dark · click to go there'));
   for (const n of G.npcs) {
     if (n.visible === false) continue;
     const def = n.def || NPCS[n.id] || {};
@@ -2036,7 +2036,7 @@ function mapSideHtml() {
   const w = G.world, sel = menu.sel.mark || '';
   const count = (o) => { let n = 0; for (const k in o) n++; return n; };
   const i = sel.indexOf(':'), kind = i > 0 ? sel.slice(0, i) : sel, id = i > 0 ? sel.slice(i + 1) : '';
-  let card = '<div class="empty">Drag to pan, scroll or pinch to zoom. Click a lit Waylamp to go there at once.</div>';
+  let card = '<div class="empty">Click anywhere to go there at once. Drag to pan, scroll or pinch to zoom.</div>';
   if (kind === 'wp' && WAYPOINT_MAP[id]) {
     const wp = WAYPOINT_MAP[id], lit = !!w.waypoints[id];
     card = '<div class="q-type">Waylamp · ' + esc(BIOMES[wp.biome] ? BIOMES[wp.biome].name : '') + '</div><div class="q-name">' + esc(wp.name) + '</div>' +
@@ -2139,6 +2139,12 @@ SCREENS.map = {
     });
     const up = (e) => { v.ptrs.delete(e.pointerId); v.pinch = 0; };
     v.el.addEventListener('pointerup', up);
+    // a click on open land: go there. Marks and buttons have their own clicks.
+    v.el.addEventListener('click', (e) => {
+      if (v.moved || !G.sys.travel || e.target.closest('[data-act], .map-zoom')) return;
+      const r = v.layer.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width - 0.5) * C.WORLD_SIZE, z = ((e.clientY - r.top) / r.height - 0.5) * C.WORLD_SIZE;
+      if (G.sys.travel.pick('at:' + x.toFixed(1) + ',' + z.toFixed(1)) === 'go') closeMenu();
+    });
     v.el.addEventListener('pointercancel', up);
     v.el.addEventListener('pointerleave', up);
     v.el.addEventListener('wheel', (e) => {

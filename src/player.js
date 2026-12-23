@@ -1712,9 +1712,9 @@ function releaseClimb(ux, uz, push) {
   S.climbCdT = 0.5; S.jumped = false; S.holdLatch = true; S.coyoteT = 0;
   setBase('air');
 }
-/** Flight (Try things, or a story reward later): off in a shared room, where the server checks how fast heroes move. */
-function canFly() { return questFlag('flight') && !(G.sys.net && G.sys.net.live); }
-const FLY = { speed: 13, fast: 25, rise: 9, ceiling: 270 };
+/** Flight (Try things, or a story reward later), alone and with others. The server allows for FLY's speeds: server/rules.mjs. */
+function canFly() { return questFlag('flight'); }
+const FLY = { speed: 13, fast: 25, rise: 9, climb: 18, ceiling: 270 };
 function stepFly(dt, act) {
   const p = P.pos, v = P.vel;
   P.airTime += dt; P.sprinting = false; P.fallStart = p.y;                       // no fall damage from where the flight began
@@ -1730,7 +1730,7 @@ function stepFly(dt, act) {
   v.x = damp(v.x, go ? Math.sin(P.yaw) * sp : 0, 3.2, dt); v.z = damp(v.z, go ? Math.cos(P.yaw) * sp : 0, 3.2, dt);
   // Space climbs; otherwise the height follows the view: look up to rise, well down to sink, level to keep it
   const look = G.cam.fy, tilt = look > 0.05 ? look - 0.05 : look < -0.42 ? look + 0.42 : 0;
-  let up = act.jumpHeld && S.baseT > 0.15 ? FLY.rise : go ? tilt * sp * 1.5 : 0;
+  let up = act.jumpHeld && S.baseT > 0.15 ? FLY.rise : go ? Math.min(FLY.climb, tilt * sp * 1.5) : 0;
   if (up > 0) up *= clamp((FLY.ceiling - p.y) / 12, 0, 1);
   v.y = damp(v.y, up, 4.5, dt);
   resolveXZ(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);

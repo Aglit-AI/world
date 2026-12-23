@@ -1,19 +1,20 @@
 // =============================================================================
 // Aglitica: mount/index.js — everybody's own Cat Horse (MOUNT.md).
 // Free from the first minute, in old saves too; its look is kept with the journey in G.world.mount (look.js).
-//   G (or the mobile button) calls it; it gallops over and you are up. G again, and you are down.
+//   Z (or the round button on a touch screen) calls it; it gallops over and you are up. Z again, and you are down.
 //   It trots, gallops, jumps, lands softly like a cat and swims with its head up. It will not go indoors or into
 //   a temple, and a hit in a fight knocks the rider off.
 //   getLook() / setLook(look)   the player's Cat Horse; setLook cleans it, shows it and saves it
-//   openStyler()                "Your Cat Horse" (styler.js); hold G for it too
+//   openStyler()                "Your Cat Horse" (styler.js); hold Z for it too
 //   restyle(words)              the Creator: plain words -> the same checked fields (restyle.js)
-//   riding() / ride()           what a friend sees: { k: look, r: 0|1 } (net, TEAMS.md)
+//   riding()                    what other players see: { k: look, r: 0 at home | 1 riding | 2 out } (relay.js, friends.js)
 // player.js reads three hooks while riding: P.ride = { h } (seat height), P.rideMul, P.rideJump.
 // =============================================================================
 import { G, C, on, emit, heightAt, slopeAt, inWorld } from '../core.js';
 import { cleanLook, sameLook, starterLook, DEFAULT_LOOK } from './look.js';
 import { buildCatHorse } from './model.js';
 import * as sfx from './sound.js';
+import * as friends from './friends.js';
 
 export { buildCatHorse, cleanLook };
 const RIDE_MUL = 1.55, RIDE_JUMP = 1.15, DEEP = 1.35;      // a Cat Horse wades up to about its chest
@@ -60,7 +61,7 @@ function free(x, z, r = 0.6) {
 const depth = (x, z) => -heightAt(x, z);
 
 // ---- the player's own commands ----
-/** G / the mobile button: call it, get up, get down. */
+/** Z / the touch button: call it, get up, get down. */
 export function call() {
   if (!playing || !m || G.mode !== 'play' || G.uiHold || isOpen()) return false;
   if (s.riding) { dismount(); return true; }
@@ -72,6 +73,7 @@ export function call() {
   if (!s.shown || d > 40) arrive();
   s.coming = true; if (voices()) sfx.meow(s.x, s.z, { pitch: pitch() });
   emit('mount:called', {});
+  if (G.quests && G.quests.flags) G.quests.flags['mount.met'] = 1;
   return true;
 }
 const pitch = () => 1.05 / (m ? m.look.size : 1);
@@ -166,7 +168,9 @@ function offered() {
 function use() { if (s.offer > 0) { s.offer = 0; return openStyler(); } if (!s.riding) { mount(); return true; } return false; }
 
 export function update(dt) {
+  if (btn) btn.hidden = !(playing && G.mode === 'play' && !G.uiHold && !isOpen());
   if (!playing || !m || isOpen()) return;
+  welcomeHint(dt);
   if (G.mode !== 'play' && G.mode !== 'dialogue' && G.mode !== 'dead' && !(G.sys.net && G.sys.net.live)) return;
   templeT -= dt; if (templeT <= 0) { templeT = 0.5; const t = G.sys.temples; insideTemple = !!(t && t.info && t.info().inside); }
   if (s.riding) rideFrame(dt);
@@ -196,7 +200,7 @@ export function update(dt) {
   post.enabled = offered(); if (!G.interactables.includes(post)) G.interactables.push(post);
 }
 /** After the game camera: the styler has its own camera and clock. True while open. */
-export function frame(dt) { if (!isOpen()) return false; m.tick(dt, { speed: 0, still: true }); styler.update(dt); return true; }
+export function frame(dt) { friends.update(dt); tell(dt); if (!isOpen()) return false; m.tick(dt, { speed: 0, still: true }); styler.update(dt); return true; }
 
 // ---- "Your Cat Horse" and the Creator (loaded on first use) ----
 export function openStyler(opts = {}) {
@@ -216,12 +220,39 @@ export async function restyle(words) {
   return r;
 }
 
-// ---- multiplayer (net, TEAMS.md): only a small checked description ----
-/** { k: look, r: 0|1 } for net: the look is the cleaned fields only (names and small numbers). */
-export const riding = () => ({ k: getLook(), r: s.riding ? 1 : 0 });
+// ---- multiplayer: only a small checked description; the server cleans it again (relay.js) ----
+export const riding = () => ({ k: getLook(), r: s.riding ? 1 : s.shown ? 2 : 0 });
+let told = '', tellT = 0;
+/** Tell the room when something changed, at most about once in half a second, and all of it again in a new room. */
+function tell(dt) {
+  const net = G.sys.net; tellT -= dt;
+  if (!net || !net.live || !net.ride || !playing) { told = ''; return; }
+  if (tellT > 0) return;
+  const at = net.room + ':' + net.you + ':', now = riding(), { name, ...k } = now.k, sig = at + JSON.stringify(k) + now.r;
+  if (sig === told || (!told.startsWith(at) && !now.r)) return;
+  tellT = 0.55; if (net.ride({ k, r: now.r })) told = sig;
+}
 
+/** Touch screens: one round button; a tap calls it, a long press opens its page. */
+let btn = null;
+function touchButton() {
+  if (btn) return;
+  btn = document.createElement('button'); btn.type = 'button'; btn.className = 'mt-call'; btn.hidden = true; btn.setAttribute('aria-label', 'Cat Horse: tap to call or get down, hold to change its look');
+  btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10 5 3.5l4.5 3h5l4.5-3L18 10c1 5-2 9.5-6 9.5S5 15 6 10Z"/><path d="M9.5 11.5v1M14.5 11.5v1M11 15.5l1 .8 1-.8M3 14l3-.5M21 14l-3-.5"/></svg>';
+  let t = 0;
+  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); clearTimeout(t); t = setTimeout(() => { t = 0; openStyler(); }, 650); });
+  btn.addEventListener('pointerup', () => { if (t) { clearTimeout(t); t = 0; call(); } }); btn.addEventListener('pointercancel', () => { clearTimeout(t); t = 0; });
+  btn.addEventListener('contextmenu', (e) => e.preventDefault()); document.body.append(btn);
+}
+
+/** Once per journey, when the first words are over: every player has one, and this is how to call it. */
+function welcomeHint(dt) {
+  const f = G.quests && G.quests.flags; if (!f || f['mount.met'] || G.mode !== 'play' || G.uiHold || (G.sys.tutorial && G.sys.tutorial.running && G.sys.tutorial.running())) return;
+  if ((s.helloT -= dt) > 0) return;
+  f['mount.met'] = 1; say(document.documentElement.classList.contains('tc-on') ? 'You have a Cat Horse! Tap the cat button to call it, hold it to change its look.' : 'You have a Cat Horse! Press Z to call it, hold Z to change its look.');
+}
 function start() {
-  playing = true;
+  playing = true; s.helloT = 25;
   if (!G.world.mount) { const seed = [...String(G.world.slot || '') + (G.player.heroId || '')].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7); G.world.mount = starterLook(Math.abs(seed) + Date.now() % 997); }
   const l = getLook(); G.world.mount = l; rebuild(l);
   s.riding = false; s.coming = false; show(false);
@@ -230,13 +261,14 @@ function start() {
   if (!G.interactables.includes(post)) G.interactables.push(post);
 }
 function onKey(e) {
-  if (e.code !== 'KeyG' || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code !== 'KeyZ' || e.metaKey || e.ctrlKey || e.altKey) return;
   const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
   if (e.type === 'keydown') { if (e.repeat) return; s.holdT = performance.now(); clearTimeout(s.hold); s.hold = setTimeout(() => { if (s.holdT > 0) { s.holdT = -1; openStyler(); } }, 650); return; }
   if (s.holdT > 0) { s.holdT = -1; clearTimeout(s.hold); call(); }               // a tap: call / ride / get down
 }
 export function init(ctx) {
-  scene = ctx.scene;
+  scene = ctx.scene; friends.init(scene); touchButton();
+  const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('./mount.css', import.meta.url).href; document.head.append(css);
   addEventListener('keydown', onKey); addEventListener('keyup', onKey);
   on('game:start', start);
   on('mode:changed', ({ mode }) => { if (mode === 'title' || mode === 'boot') { if (s.riding) dismount(); playing = false; show(false); if (styler) styler.close(); } });
@@ -244,5 +276,5 @@ export function init(ctx) {
   on('hit', (h) => { if (s.riding && h && h.target === 'hero' && h.amount > 0 && !h.shield) dismount(true); });   // a shield keeps you up
   on('hero:down', () => { if (s.riding) dismount(true); });
   G.sys.mount = { call, dismount, isRiding, isOpen, getLook, setLook, openStyler, restyle, riding, buildCatHorse, cleanLook };
-  window.__mount = { ...G.sys.mount, mount: () => mount(), state: () => ({ ...s }) };
+  window.__mount = { ...G.sys.mount, mount: () => mount(), state: () => ({ ...s }), friends };
 }

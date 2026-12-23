@@ -90,7 +90,7 @@ function keyDown(e) {
 }
 const free = () => { if (G.sys.input) G.sys.input.exitPointerLock(); };
 const hold = () => { G.uiHold = shown || !talk.hidden || !moods.hidden || !phr.hidden; };
-function openTalk() { if (!net.live || G.mode !== 'play') return; toggleMoods(false); if (!net.canTalk) { toggleWords(); return; } toggleWords(false); aim(); talk.hidden = false; free(); hold(); talk.firstChild.focus(); }
+function openTalk() { if (!net.live || G.mode !== 'play') return; toggleMoods(false); if (!net.canTalk) { toggleWords(); return; } toggleWords(false); aim(); talk.hidden = false; root.classList.add('chatting'); log.scrollTop = log.scrollHeight; free(); hold(); talk.firstChild.focus(); }
 function toggleWords(v) { const want = typeof v === 'boolean' ? v : phr.hidden; if (want === !phr.hidden) return; phr.hidden = !want || !net.live; if (!phr.hidden) { toggleMoods(false); free(); } hold(); }
 /** Say who will hear: people nearby, or friends anywhere. A private room has no choice to make. */
 function aim() {
@@ -100,7 +100,7 @@ function aim() {
   talk.firstChild.placeholder = !net.world ? 'Say something, Enter to send' : to === 'friends' ? 'Say something to your friends' : 'Say something to people nearby';
 }
 let to = 'near', toB = null;
-function closeTalk() { if (talk.hidden) return; talk.hidden = true; talk.firstChild.blur(); hold(); }
+function closeTalk() { if (talk.hidden) return; talk.hidden = true; root.classList.remove('chatting'); talk.firstChild.blur(); hold(); }
 function toggleMoods(v) { const want = typeof v === 'boolean' ? v : moods.hidden; if (want === !moods.hidden) return; moods.hidden = !want || !net.live; if (!moods.hidden) free(); hold(); }
 
 // ---- the room card -----------------------------------------------------------------------------------------------------------------
@@ -185,12 +185,11 @@ function roomCard(st) {
 }
 
 // ---- talk, notes, gestures -------------------------------------------------------------------------------------------------------------
-function push(node) { log.append(node); lines.push({ node, t: 12 }); while (lines.length > 7) lines.shift().node.remove(); }
-export function line(text) { push(el('div', 'net-line', text)); }
+function push(node) { log.append(node); if (root.classList.contains('chatting')) log.scrollTop = log.scrollHeight; lines.push({ node, t: 16 }); while (lines.length > 40) lines.shift().node.remove(); }
+export function line(text) { const l = lines[lines.length - 1]; if (l && l.node.textContent === text && l.t > 0) { l.t = 16; l.node.classList.remove('old'); return; } push(el('div', 'net-line', text)); }
 export function chat(slot, text, where) {
   const f = heroes.get(slot), who = slot === net.you ? net.name : f ? f.name : 'Somebody', b = el('b', '', who + ': ', null, { style: 'color:' + heroes.colorOf(slot) });
-  const stranger = where === 'near' && slot !== net.you && !net.isMate(slot);
-  push(el('div', '', null, [where ? el('i', 'net-where', where === 'friends' ? 'Friends ' : 'Nearby ') : null, b, document.createTextNode(text), stranger ? button('Mute', 'net-mute', () => { if (!net.muted(slot)) net.mute(slot); }, 'Stop hearing ' + who) : null, stranger ? button('Report', 'net-mute', () => net.report(slot), 'Report ' + who + '. You will no longer see or hear them') : null].filter(Boolean)));
+  push(el('div', '', null, [where === 'friends' ? el('i', 'net-where', 'Friends ') : null, b, document.createTextNode(text)].filter(Boolean)));
   if (f) bubble(slot, el('div', 'net-say', text), Math.min(9, 3 + text.length / 18));
 }
 export function emoted(slot, id) { if (PIC[id]) { if (slot === net.you) { const d = pic(id); own.replaceChildren(d); ownT = 2.6; } else bubble(slot, pic(id), 2.6); } }
@@ -223,7 +222,7 @@ function put(node, o, scale) {
   if (on_) node.style.transform = 'translate(' + q[0].toFixed(1) + 'px,' + q[1].toFixed(1) + 'px) scale(' + scale + ')';
 }
 export function update(dt) {
-  for (let i = lines.length - 1; i >= 0; i--) { const l = lines[i]; l.t -= dt; if (l.t < 0.7) l.node.classList.add('old'); if (l.t <= 0) { l.node.remove(); lines.splice(i, 1); } }
+  for (let i = lines.length - 1; i >= 0; i--) { const l = lines[i]; l.t -= dt; l.node.classList.toggle('old', l.t < 0.7); }     // faded lines stay readable while the talk box is open
   if (!net.live) return;
   const busy = G.mode === 'menu';
   tags.style.display = busy ? 'none' : ''; hud.style.display = busy || G.mode === 'dialogue' ? 'none' : ''; log.style.display = busy ? 'none' : '';

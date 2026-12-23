@@ -133,10 +133,11 @@ export const HIT_RATE = {
 const MOVE_MUL = 1 + [...Object.values(RELICS).map((r) => r.stats.moveSpd || 0)].sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b * (1 + LEVELS.relicGrowth * (LEVELS.maxRelic - 1)), 0) + BUFFS.reduce((n, b) => n + (b.stats.moveSpd || 0), 0);
 const dashing = (C.DASH_SPEED * C.DASH_TIME + C.SPRINT_SPEED * MOVE_MUL * (C.DASH_CD - C.DASH_TIME)) / C.DASH_CD;
 const rush = max(HERO_IDS.flatMap((id) => [HEROES[id].skill, HEROES[id].charged, HEROES[id].ult].map((a) => Math.abs((a.motion && a.motion.dist) || 0))));
+const FLY_RUN = 25, FLY_UP = 18;                         // flying (player.js FLY: fast and climb)
 export const MOVE = {
-  run: Math.max(dashing, C.GLIDE_SPEED) * 1.12,      // m/s that can be kept up over the ground
+  run: Math.max(dashing, C.GLIDE_SPEED, FLY_RUN) * 1.12,      // m/s that can be kept up over the ground
   burst: rush * 2 + 6,                               // metres on top of that: a skill dash, a charged lunge, a shove from a monster
-  up: Math.max(C.JUMP_SPEED, max(UPDRAFTS.map((u) => u.strength)), C.SPRINT_SPEED * MOVE_MUL * Math.tan(C.MAX_WALK_SLOPE)) * 1.15, upBurst: 8,
+  up: Math.max(C.JUMP_SPEED, max(UPDRAFTS.map((u) => u.strength)), C.SPRINT_SPEED * MOVE_MUL * Math.tan(C.MAX_WALK_SLOPE), FLY_UP) * 1.15, upBurst: 8,
   down: C.TERMINAL_FALL * 1.1, downBurst: 12,
   hold: 2.5,                                         // seconds of allowance that may build up while a connection stalls
   roof: 420,

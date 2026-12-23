@@ -12,6 +12,7 @@
 import { G, on, emit } from '../core.js';
 import { NPCS, DIALOGUES, QUESTS, QUEST_ORDER } from '../data.js';
 import { playerName } from './name.js';
+import { LUCAS } from '../anime/lucas.js';
 
 export const LOOK_PRICE = 16;                   // what one wish cost (CONTRACT.md NO WISHES: a look stays that price)
 const SPOT = { x: -17.2, z: 316.4, yaw: 0.35 }; // Lamp Lane, a few steps up from the new-game spawn, facing it
@@ -22,10 +23,7 @@ const lines = (fn) => ({ get lines() { return fn(); } });     // read when the t
 if (!NPCS.lucas_npc) {
   NPCS.lucas_npc = {
     id: 'lucas_npc', name: 'Lucas', title: 'The Creator', x: SPOT.x, z: SPOT.z, yaw: SPOT.yaw, showWhen: null,
-    model: { height: 1.2, headScale: 1.16, build: 'slim', skin: '#f2d3c0',
-      hair: { color: '#222a5c', shade: '#141838', style: 'short', length: 0.3 }, eyes: { color: '#3a8dff', style: 'round', brow: 'soft' }, mouth: 'smile',
-      outfit: { style: 'tunic', top: '#f3f5f9', trim: '#86c9ff', bottom: '#222a5c', boots: '#f3f5f9', gloves: null, accent: '#86c9ff' },
-      extras: [], weapon: null },
+    model: LUCAS,                               // his body and clothes: anime/lucas.js, the same boy as at the player's home
     talk: [{ when: null, dialogue: 'lucas_idle' }],
     services: [],
     barks: ['Looks are free to try.', 'Tell me what you picture.', 'Elder Wick is up the lane.'],

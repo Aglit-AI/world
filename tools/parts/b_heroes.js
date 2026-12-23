@@ -444,7 +444,7 @@ export const SHOPS = {
     { item: 'lore_leaf', price: 120, stock: 5 }, { item: 'lore_folio', price: 520, stock: 2 }, { item: 'insight_scroll', price: 800, stock: 1 },
     { item: 'phial_of_dawn', price: 520, stock: 1 },
   ] },
-  brindle: { id: 'brindle', name: "Brindle's Travelling Emporium", keeper: 'brindle', stock: [
+  brindle: { id: 'brindle', name: "Gen's Travelling Emporium", keeper: 'brindle', stock: [
     { item: 'emberroot', price: 34, stock: 6 }, { item: 'ashpepper', price: 30, stock: 6 }, { item: 'frostmint', price: 34, stock: 4 },
     { item: 'recipe:glowcap_skewer', price: 500, stock: 1 },
     { item: 'recipe:lanternrest_feast', price: 1500, stock: 1 },

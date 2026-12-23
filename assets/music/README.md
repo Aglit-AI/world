@@ -26,15 +26,10 @@ section times are measured, `src/bossong.js` plays bells made in code on the sam
 All are AAC in m4a, 48 kHz, 128 kb/s, under 4 MB each, loudness matched to the main theme (about −14 LUFS, peaks at or below −0.1 dBTP).
 The Suno files had their last seconds cut (Suno endings fade or stop), a short fade at each end so the loop point is soft,
 and all metadata removed. Prompts were instrumental only, described the mood, key, tempo and instruments in plain words, and named no
-artist, song, game or film. The songs are private on Suno; nothing was published or shared.
+artist, song, game or film. The songs are private on Suno; the files here are the published copies.
 
 ## What the terms allow
 
-The Suno songs were made on the free plan. Suno's terms for the free plan allow personal, non-commercial use only; the songs
-belong to Suno, and commercial use needs a paid plan at the time the song is made (a later upgrade does not cover earlier songs).
-
-So, until the project owner confirms that a plan which allows it is in place:
-
-- These files stay in this project only. Do not put them in any public repository, release, store build or paid product.
-- If the game is published commercially, regenerate or replace the Suno songs under a paid plan first, or remove them; the game
-  then falls back to the composed score and the main theme by itself.
+The project owner made the Suno songs on a paid Suno plan (confirmed by the owner on 2026-12-22), which allows commercial use of
+songs made while the plan is active. They may be part of the public repository, releases and store builds. Make new songs on the
+paid plan too, and note the date in the table above.

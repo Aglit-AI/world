@@ -5,6 +5,8 @@ import { G, emit } from '../core.js';
 import { BIOMES } from '../data.js';
 import { KINDS } from './kinds.js';
 
+const WAY = { tuck: 'hides inside itself', roll: 'rolls away', zigzag: 'zigzags off', slide: 'slides away on its belly', bound: 'leaps away', stampede: 'the whole herd runs', fly: 'takes to the air', dive: 'sinks out of sight' };
+
 const FLAG = 'wildlife.seen.';
 let root = null, grid = null, head = null, open = false, uiRoot = null;
 
@@ -49,6 +51,7 @@ function make() {
   head = root.querySelector('.wl-n'); grid = root.querySelector('.wl-grid');
   root.querySelector('button').onclick = () => toggle(false);
   root.addEventListener('keydown', e => { if (e.key === 'Escape') toggle(false); });
+  window.addEventListener('keydown', e => { if (open && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); toggle(false); } }, true);
   uiRoot.appendChild(root);
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -57,8 +60,8 @@ function fill() {
   grid.innerHTML = KINDS.map(k => {
     const where = (BIOMES[k.biome] && BIOMES[k.biome].name) || k.biome;
     if (!seen(k.id)) return `<div class="wl-card unk"><b>???</b><i>${esc(where)}</i><p>Not met yet. Something rustles in the ${esc(where)}.</p></div>`;
-    const tags = [k.small ? 'small enough to carry' : '', k.swims ? 'swims' : '', k.night ? 'awake at night' : '', k.temper].filter(Boolean).join(' · ');
-    return `<div class="wl-card"><b>${esc(k.name)}</b><i>${esc(where)} · ${esc(tags)}</i><p>${esc(k.line)}</p>` +
+    const tags = [k.small ? 'small' : '', k.swims ? 'swims' : '', k.night ? 'awake at night' : '', k.temper].filter(Boolean).join(' · ');
+    return `<div class="wl-card"><b>${esc(k.name)}</b><i>${esc(where)} · ${esc(tags)}</i><p>${esc(k.line)}</p><p>Startled: ${esc(WAY[(k.flee || {}).style] || 'runs')}.</p>` +
       `<small>Likes: ${esc((k.food || []).join(', ').replace(/_/g, ' '))}${k.drop ? ' · Sheds: ' + esc(k.drop.name) : ''}</small></div>`;
   }).join('');
 }
@@ -69,6 +72,7 @@ export function toggle(want) {
   open = want == null ? !open : !!want;
   root.style.display = open ? 'flex' : 'none';
   if (open) fill();
+  G.uiHold = open; if (open && G.sys.input) G.sys.input.exitPointerLock();
   emit('wildlife:journal', { open });
   return open;
 }

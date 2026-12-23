@@ -184,6 +184,7 @@ function frame(rawDt) {
   if (G.mode === 'play' || G.mode === 'dialogue') guard('slimes', slimes.update, dt);
   guard('pet', pet.update, dt);
   guard('mount', mount.update, dt);
+  if (G.sys.wildlife) guard('wildlife', G.sys.wildlife.update, dt);
   if (G.sys.carry) guard('carry', G.sys.carry.update, dt);
   guard('hunts', updateHunts, sdt);
   if (G.mode === 'play' || live) guard('combat', combat.update, sdt);
@@ -254,7 +255,7 @@ function installDebug() {
     },
     give: (ref, n = 1) => core.grant(ref, n, 'debug'),
     tp: (x, z, yaw) => player.teleport(x, z, yaw),
-    time: (h) => world.setTime(h),
+    time: (h) => (G.sys.net && G.sys.net.live ? G.sys.net.setTime(h) : world.setTime(h)),
     level(n) {
       for (const id of G.party.members) {
         const h = G.party.heroes[id];
@@ -392,6 +393,7 @@ async function boot(hot) {
   import('./temples/index.js').then((m) => { m.init(ctx); G.sys.temples = m; }).catch((err) => console.warn('[main] temples are not available', err));
   import('./move/teleport.js').then((m) => m.init(ctx)).catch((err) => console.warn('[main] one-click travel is not available', err));   // MOVE.md
   import('./fishing/index.js').then((m) => { m.init(ctx); G.sys.fishing = m; }).catch((err) => console.warn('[main] fishing is not available', err));
+  import('./wildlife/index.js').then((m) => { m.init(ctx); G.sys.wildlife = m; }).catch((err) => console.warn('[main] wild animals are not available', err));
   import('./weather/index.js').then((m) => { m.init(ctx); G.sys.weather = m; }).catch((err) => console.warn('[main] living weather is not available', err));
 
   // playing together is an extra: if it cannot load, the game is simply a single-player game

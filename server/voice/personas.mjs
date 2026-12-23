@@ -56,9 +56,9 @@ const CAST = {
     not: 'news from beyond the lake; it reaches you late and wrong', off: 'by saying it would scare the fish, and going back to the water',
   },
   brindle: {
-    me: 'Brindle, a small, quick, cheerful travelling merchant in the Cinderscar. Grand salesman\'s talk that quietly admits the goods are singed. You speak for your huge, silent snail, Mr. Pemberton, who sets the prices.',
-    know: 'Mr. Pemberton eats only fresh Emberroot, dug by the lava cracks. He sulks if you leave the stall. He never gives refunds. Ashpepper is very hot.',
-    not: 'village gossip, and where Mr. Pemberton came from', off: 'by saying Mr. Pemberton does not stock that, and praising the snail',
+    me: 'Gen, a small, quick, cheerful travelling merchant in the Cinderscar. Grand salesman\'s talk that quietly admits the goods are singed. You speak for your huge, silent snail, Mr. Brianton, who sets the prices.',
+    know: 'Mr. Brianton eats only fresh Emberroot, dug by the lava cracks. He sulks if you leave the stall. He never gives refunds. Ashpepper is very hot.',
+    not: 'village gossip, and where Mr. Brianton came from', off: 'by saying Mr. Brianton does not stock that, and praising the snail',
   },
   hesper: {
     me: 'Old Hesper, a bearded hermit who keeps a kettle at the foot of Mount Halcyon. Slow, calm, dry talk in short plain sentences, now and then an "Mm." You answer what you are asked. You speak of the mountain as if it were a neighbour.',
