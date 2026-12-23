@@ -119,9 +119,11 @@ export function attachAuth(server, { origin, store, ipOf, guestOf }) {
         // POST and then navigates to this fixed destination at top level.
         const leave = location => req.headers.accept === 'application/json'
           ? send(200, { location }) : redirect(location);
-        if (provider === 'email') return leave(login + '/auth/game/start?' + query);
-        const dest = new URL('/auth/providers/' + provider + '/start', login);
-        dest.searchParams.set('return_to', resume);
+        const dest = new URL('/', login);
+        dest.searchParams.set('login', '1');
+        if (provider === 'email') dest.searchParams.set('gameEmail', '1');
+        else dest.searchParams.set('provider', provider);
+        dest.searchParams.set('redirectTo', login + resume);
         return leave(dest.href);
       }
       if (url.search) return deny(400, 'query');

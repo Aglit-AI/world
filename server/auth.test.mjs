@@ -47,7 +47,14 @@ test('Dev login, consent, save recovery and sign-out', async t => {
     cookie = r.set.split(';')[0];
     const url = new URL(r.location);
     assert.equal(url.origin, 'https://dev.aglit.ai');
-    const q = provider === 'email' ? url.searchParams : new URL(url.searchParams.get('return_to'), url).searchParams;
+    assert.equal(url.pathname, '/');
+    assert.equal(url.searchParams.get('login'), '1');
+    if (provider === 'email') assert.equal(url.searchParams.get('gameEmail'), '1');
+    else assert.equal(url.searchParams.get('provider'), provider);
+    const resume = new URL(url.searchParams.get('redirectTo'));
+    assert.equal(resume.origin, url.origin);
+    assert.equal(resume.pathname, '/auth/game/resume');
+    const q = resume.searchParams;
     challenge = q.get('challenge');
     const callback = '/auth/callback?state=' + q.get('state') + (cancel ? '&error=access_denied' : '&code=' + 'x'.repeat(43));
     const result = await call(callback);

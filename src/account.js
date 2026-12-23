@@ -50,8 +50,10 @@ export async function signIn(provider) {
         headers: { Accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(8000) });
       if (!r.ok) return 'unavailable';
       const dest = new URL((await r.json()).location);
-      const path = provider === 'email' ? '/auth/game/start' : '/auth/providers/' + provider + '/start';
-      if (dest.origin !== 'https://dev.aglit.ai' || dest.pathname !== path || dest.username || dest.password) return 'unavailable';
+      if (dest.origin !== 'https://dev.aglit.ai' || dest.pathname !== '/' || dest.username || dest.password ||
+          dest.searchParams.get('login') !== '1') return 'unavailable';
+      const resume = new URL(dest.searchParams.get('redirectTo'));
+      if (resume.origin !== dest.origin || resume.pathname !== '/auth/game/resume') return 'unavailable';
       location.assign(dest.href);
       return 'leaving';
     } catch { return 'unavailable'; }
