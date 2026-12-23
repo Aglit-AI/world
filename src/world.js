@@ -16,6 +16,7 @@ import {
   WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, QUEST_OBJECTS, STRUCTURES,
 } from './data.js';
 import * as stage from './anime/env/stage.js';
+export { roofTop } from './anime/env/village.js';     // camera boom: a probe above open ground is clear, one under a roof is not
 import { WALLS, FENCES, HEDGES, TREES, BEDS, POSTS, STRINGS, GATES, THINGS } from './lanternrest.js';
 import {
   INK, toonMat, glowMat, setRimColor, addOutline, outlineTree, instancedOutline,

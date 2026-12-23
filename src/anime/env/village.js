@@ -53,7 +53,7 @@ const hashOf = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 3
 function flowerBox(g, x, y, z, rot, acc) { const q = new THREE.Group(); q.position.set(x, y, z); q.rotation.y = rot * Math.PI / 180; g.add(q); box(q, 'timber', 1.25, 0.2, 0.28, 0, 0, 0.22); for (let i = -1; i <= 1; i++) piece(q, 'bush_flowers', i * 0.38, 0.06, 0.24, i * 70 + 20, [0.26, 0.24, 0.2], { kind: 'bush', lod: 1, accent: (acc + 3) % 3 }); }
 function house(b, g) {
   const S = STYLE[b.id] || STYLE.house_a, hs = hashOf(b.id), W = b.w - 0.9, D = b.d - 0.9, nx = S.nx || Math.max(3, Math.round(W / 2.05)), nz = Math.max(3, Math.round(D / 2.05)), bw = W / nx, bd = D / nz, y0 = 0.32, sy = S.sh / 3.0, slots = { MI_RoundTiles: S.roof }, lights = [];
-  piece(g, 'stone_platform', 0, -0.5, 0, 0, [W / 2 + 0.22, y0 + 0.5, D / 2 + 0.22]);
+  piece(g, 'stone_platform', 0, -0.5, 0, 0, [W / 2 + 0.22, y0 + 0.5, D / 2 + 0.22]); roofs.push({ g, hx: W / 2 + 0.8, hz: D / 2 + 0.8 });
   const smith = b.kind === 'smithy', hall = b.kind === 'hall', di = hall || smith || b.kind === 'inn' ? (nx - 1) / 2 : 1 + (hs % 2), at = (key, u, side, s, extra = 0, lod = 0) => {   // side 0 front, 1 right, 2 back, 3 left; u = bay
     const f = side % 2 === 0, n = f ? nx : nz, w = f ? bw : bd, c = (u - (n - 1) / 2) * w, rot = [0, 90, 180, -90][side], off = extra * w / 2, x = side === 0 ? c + off : side === 2 ? -c - off : side === 1 ? W / 2 : -W / 2, z = side === 0 ? D / 2 : side === 2 ? -D / 2 : side === 1 ? -c - off : c + off;
     return piece(g, key, x, y0 + s * S.sh, z, rot, [w / 2, sy, 1], { lod }); };
@@ -91,7 +91,7 @@ function house(b, g) {
   return lights;
 }
 function tower(b, g) {        // twelve-sided observatory: three storeys of wall bays, a domed roof with a brass spyglass
-  const r = b.w / 2 - 0.55, n = 12, side = 2 * r * Math.tan(Math.PI / n), lights = [], y0 = 0.35, sh = 3.45; turned(g, 'stone', [[0, 0.36], [r + 0.55, 0.36], [r + 0.75, 0.1], [r + 0.75, -0.6]], 24, 0, 0, 0);
+  const r = b.w / 2 - 0.55, n = 12, side = 2 * r * Math.tan(Math.PI / n), lights = [], y0 = 0.35, sh = 3.45; roofs.push({ g, hx: r + 0.8, hz: r + 0.8 }); turned(g, 'stone', [[0, 0.36], [r + 0.55, 0.36], [r + 0.75, 0.1], [r + 0.75, -0.6]], 24, 0, 0, 0);
   for (let s = 0; s < 3; s++) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, x = Math.sin(a) * r, z = Math.cos(a) * r, d = i * 30, door = s === 0 && i === 0, win = !door && (i + s * 2) % 3 === (s ? 0 : 1), stone = s === 0, base = stone ? 'wall_stone' : 'wall_plaster', sc = [side / 2, sh / 3, 1];
     piece(g, base + (door ? '_door' : win ? '_window_thin' : stone ? '' : '_grid'), x, y0 + s * sh, z, d, sc); if (win) piece(g, 'window_thin', x, y0 + s * sh, z, d, sc); if (door) { piece(g, 'doorframe_stone', x, y0, z, 0, sc, { lod: 1 }); piece(g, 'door_glazed', x - 0.51 * side / 2, y0, z, 0, sc); }
     const c = a + Math.PI / n, rr = r / Math.cos(Math.PI / n); piece(g, 'corner_wood_wide', Math.sin(c) * rr, y0 + s * sh, Math.cos(c) * rr, d + 15, [0.95, sh / 3, 0.95]); }
@@ -141,5 +141,13 @@ function oneShadow() {
   for (const m of list) { const g = m.geometry, c = g.attributes.position.count, q = g.index.array; P.set(g.attributes.position.array, vo * 3); N.set(g.attributes.normal.array, vo * 3); for (let k = 0; k < g.index.count; k++) I[io + k] = q[k] + vo; vo += c; io += g.index.count; if (m.userData.lkShadow) m.removeFromParent(); else m.castShadow = false; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere(); root.add(new ShadowMesh(g));
 }
+/** Houses' footprints and roof tops, so the camera boom can tell a roof from open sky. */
+const roofs = [];
+/** Highest roof over (x, z), or -Infinity when no house stands there. */
+export function roofTop(x, z) {
+  let y = -Infinity;
+  for (const r of roofs) { if (r.g || r.y <= y) continue; const dx = x - r.x, dz = z - r.z, lx = dx * r.c - dz * r.s, lz = dx * r.s + dz * r.c; if (Math.abs(lx) < r.hx && Math.abs(lz) < r.hz) y = r.y; }
+  return y;
+}
 /** Merge everything. Returns { group, ink } for distance culling. */
-export function closeVillage(scene) { if (!count) return null; root.updateMatrixWorld(true); for (const [f, s] of flues) { const e = f.matrixWorld.elements; chimneys.push([e[12], e[13], e[14], s]); f.removeFromParent(); } mergeStatic(root, { ink: true }); oneShadow(); scene.add(root); root.traverse((n) => { n.matrixAutoUpdate = false; n.userData.noOutline = true; }); root.updateMatrixWorld(true); return { group: root, ink: root.children.find((c) => c.userData.isOutline) }; }
+export function closeVillage(scene) { if (!count) return null; root.updateMatrixWorld(true); for (const r of roofs) if (r.g) { r.x = r.g.position.x; r.z = r.g.position.z; r.c = Math.cos(r.g.rotation.y); r.s = Math.sin(r.g.rotation.y); r.y = new THREE.Box3().setFromObject(r.g).max.y; r.g = null; } for (const [f, s] of flues) { const e = f.matrixWorld.elements; chimneys.push([e[12], e[13], e[14], s]); f.removeFromParent(); } mergeStatic(root, { ink: true }); oneShadow(); scene.add(root); root.traverse((n) => { n.matrixAutoUpdate = false; n.userData.noOutline = true; }); root.updateMatrixWorld(true); return { group: root, ink: root.children.find((c) => c.userData.isOutline) }; }

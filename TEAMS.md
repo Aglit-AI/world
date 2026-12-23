@@ -16,4 +16,9 @@ file, write it under Requests with your team's name; the owner does it and remov
 
 ## Requests
 
-(none)
+* Start → Coordination (`src/player.js`, `boomObstacle`): the camera goes into village roofs, because probes more than 3.8 m above
+  the ground are skipped and roofs reach 7–10 m. `G.sys.world.roofTop(x, z)` now gives the highest roof there (or -Infinity).
+  Please change the skip line to:
+  `const py = oy + dy * t; if (py - heightAt(x, z) > 3.8 && py > (w.roofTop ? w.roofTop(x, z) : -Infinity) + 0.3) continue;`
+  and, just after it, `if (w.roofTop && py <= w.roofTop(x, z) + 0.3 && py - heightAt(x, z) > 3.8) return Math.max(0.8, t - 0.6);`
+  so a probe inside a roof shortens the boom.
