@@ -1,14 +1,18 @@
-// Shared building in the start area, on the server (BUILD.md). Each room has its own land: it starts from the default map,
-// every change is checked here and sent to the players in that room only, and no room can change another room or the default.
-// Only the owner's own export becomes the default (tools/map-default.mjs, step 3): nothing a room does is written here.
+// Shared building on the server (BUILD.md): the start area and the open land. Each room has its own land: it starts from the
+// default map, every change is checked here and sent to the players in that room only, and no room can change another room or the
+// default. Only the owner's own export becomes the default (tools/map-default.mjs). A shared world's land is kept when its last
+// player leaves and comes back with the next one (server/landbook.mjs); a private room's land goes with the room.
 // A change is only data from a fixed list (cleanOp in src/build/map.js): no code, addresses or files from players.
 import { createMap, BUILD_LIMIT, reasonOf } from '../src/build/map.js';
-import { AREA } from '../src/build/area.js';
+import { tileNo, numUnder } from '../src/build/area.js';
 import { TERRAIN } from '../src/core.js';
+import { defaultMap } from './landdefault.mjs';
+import { takeLand, putLand } from './landbook.mjs';
 
-/** reach: metres from the area a builder may stand · versions/versionMs: earlier states each room keeps, at most one per quiet spell
- *  roomRate/roomBurst: changes a second for one room · workMs/workBurst: milliseconds of building work a second for the whole server. */
-export const BUILD = Object.freeze({ reach: 48, versions: 10, versionMs: 30000, roomRate: 60, roomBurst: 120, workMs: 150, workBurst: 400 });
+/** reach: metres from a change its builder may stand · versions/versionMs: earlier states each room keeps, at most one per quiet spell
+ *  farMs: a player who tries to build too far away is sent the true land at most this often
+ *  roomRate/roomBurst: changes a second for one room · workMs/workBurst: milliseconds of processor time for building, a second, for the whole server. */
+export const BUILD = Object.freeze({ reach: 60, versions: 10, versionMs: 30000, farMs: 500, roomRate: 60, roomBurst: 120, workMs: 250, workBurst: 1000 });
 
 class Tokens {
   constructor(rate, burst, now) { this.rate = rate / 1000; this.burst = burst; this.v = burst; this.t = now; }
@@ -26,8 +30,11 @@ export const buildStats = { n: 0, ms: 0, max: 0, slow: 0, busy: 0 };
 export function buildBase() {
   if (base) return base;
   base = createMap();
+  const own = defaultMap(); if (own) base.load(own);
   // The server's ground checks (movement, falls) read the land of the room being handled (buildScope), else the default.
   for (const t of base.tiles) { const n = t.n, tile = () => (here && here.bld ? here.bld.map : base).tiles[n]; TERRAIN.patches.push({ x0: t.x0, z0: t.z0, x1: t.x1, z1: t.z1, bld: true, at: (x, z) => tile().plot.heightAt(x - t.x0, z - t.z0), waterAt: (x, z) => tile().plot.waterAt(x - t.x0, z - t.z0) }); }
+  const spot = (t) => (t.gate ||= { x0: t.x0, z0: t.z0, x1: t.x1, z1: t.z1, at: (x, z) => t.plot.heightAt(x - t.x0, z - t.z0), waterAt: (x, z) => t.plot.waterAt(x - t.x0, z - t.z0) });
+  TERRAIN.open = (x, z) => { const t = (here && here.bld ? here.bld.map : base).at(numUnder(x, z)); return t ? spot(t) : null; };
   return base;
 }
 /** Which room the server is handling now, so ground checks use that room's land. rooms.mjs calls it before a room's messages and tick. */
@@ -35,7 +42,7 @@ export function buildScope(room) { here = room || null; }
 /** This room's land, made on its first change; until then the default. */
 const landOf = (room) => (room.bld ? room.bld.map : buildBase());
 function own(room) {
-  if (!room.bld) { const map = createMap(); map.load(buildBase().save()); room.bld = { map, versions: [], verAt: -1e15, rate: null }; }
+  if (!room.bld) { const map = createMap(); map.load(buildBase().save()); room.bld = { map, versions: [], verAt: -1e15, rate: null, kept: map.rev }; }
   return room.bld;
 }
 /** Before a change after a quiet spell: keep how the land looked, to go back to. */
@@ -47,12 +54,11 @@ function keep(b, now) {
 /** Earlier states of this room's land, newest first: [{ rev, at }]. */
 export const versions = (room) => (room.bld ? room.bld.versions.map((v) => ({ rev: v.rev, at: v.at })).reverse() : []);
 /** Forget everything (tests). */
-export function buildReset() { TERRAIN.patches = TERRAIN.patches.filter((p) => !p.bld); base = null; here = null; }
+export function buildReset() { TERRAIN.patches = TERRAIN.patches.filter((p) => !p.bld); TERRAIN.open = null; base = null; here = null; }
 
 // ---- who may build where ----------------------------------------------------------------------------------------------------
-/** Building in the start area is a switch for each world: on in private rooms and test servers, off in public shared worlds unless the server allows it. */
-export const buildOpen = (room, hub) => !room.world || !!hub.opts.sandbox || !!hub.opts.buildWorlds;
-const near = (p) => p.x >= AREA.x0 - BUILD.reach && p.x <= AREA.x1 + BUILD.reach && p.z >= AREA.z0 - BUILD.reach && p.z <= AREA.z1 + BUILD.reach;
+/** Shaping the land is open to everybody, in shared worlds too, unless a server is started with buildWorlds: false. */
+export const buildOpen = (room, hub) => !room.world || !!hub.opts.sandbox || hub.opts.buildWorlds !== false;
 /** Where an op happens, in world metres, or null. */
 function spot(t, op) {
   const q = op.x !== undefined ? [op.x, op.z] : Array.isArray(op.a) ? op.a : Array.isArray(op.pts) ? op.pts[0] : null;
@@ -63,12 +69,16 @@ const keyOf = (p) => (p.bldKey ||= 'p' + ++seq);
 
 // ---- what is sent ---------------------------------------------------------------------------------------------------------------
 const who = (room) => [...room.present()].filter((q) => q.bldOn).map((q) => q.slot);
+/** The packed land of a map, made again only after it changed: asking twice costs nothing. */
+const packed = new WeakMap();
+const setsOf = (m) => { let c = packed.get(m); if (!c || c.rev !== m.rev) packed.set(m, (c = { rev: m.rev, sets: m.all() })); return c.sets; };
 /** This room's whole land, whether building is open here, and who is building. */
-const whole = (room, hub) => { const m = landOf(room); return { t: 'bldmap', rev: m.rev, on: buildOpen(room, hub) ? 1 : 0, who: who(room), sets: m.all() }; };
+const whole = (room, hub) => { const m = landOf(room); return { t: 'bldmap', rev: m.rev, on: buildOpen(room, hub) ? 1 : 0, who: who(room), sets: setsOf(m) }; };
 /** Right after 'welcome': the room's land once. */
 export function buildWelcome(room, p, hub) {
   if (room.bld && p.bldKey) room.bld.map.forget(p.bldKey);
   p.bldKey = null; p.bldOn = false;
+  if (room.world && !room.bld && !room.landAsked) { room.landAsked = true; const was = takeLand(hub, room); if (was) { const b = own(room); b.map.load(was); b.kept = b.map.rev; } }
   room.tell(p, whole(room, hub));
 }
 export function buildUnseat(room, p) {
@@ -76,12 +86,26 @@ export function buildUnseat(room, p) {
   p.bldKey = null;
   if (p.bldOn) { p.bldOn = false; room.cast({ t: 'bldwho', p: p.slot, on: 0 }); }
 }
+/** From the hub: a shared world's land is written down now and then and when the world closes. Private rooms never are. */
+export function buildKeep(room, hub, closing = false) {
+  const b = room.bld; if (!room.world) return; if (closing) { putLand(hub, room, b ? b.map.save() : null, true); return; }
+  if (b && b.map.rev !== b.kept) { b.kept = b.map.rev; putLand(hub, room, b.map.save(), false); }
+}
 const no = (link, code) => link.send({ t: 'bldno', code, m: reasonOf(code) || (code === 'off' ? 'Building is off in this world.' : code === 'far' ? 'Come closer to build there.' : code === 'slow' ? 'Slow down a little.' : code === 'busy' ? 'Many people are building right now. Try again in a moment.' : 'Not possible.') });
 /** Ground that changed, to everyone in this room (the builder too: the server's word is final). */
 const share = (room, p, m, sets) => { if (sets.length) room.cast({ t: 'bldset', by: p.slot, rev: m.rev, sets }); };
-/** Refused for load (too fast, server busy): say so once and send the sender what really is there. */
-function hold(link, p, room, hub, code) { buildStats[code]++; if (!p.bldHeld) { p.bldHeld = true; no(link, code); link.send(whole(room, hub)); } }
-/** Building work for the whole server, in milliseconds of real time spent. A test server may set opts.buildWork = [ms a second, burst]. */
+/** Refused for load (too fast, server busy): say so once, and send the sender what really is there, also after the last refused change. */
+function hold(link, p, room, hub, code) { buildStats[code]++; if (!p.bldHeld) { p.bldHeld = true; no(link, code); } correct(link, p, room, hub, hub.now()); }
+/** Too far away or refused for load: the builder's own game has to go back to the true land. It is sent at once, then at most every BUILD.farMs, the last time after the last try. */
+function correct(link, p, room, hub, now) {
+  if (p.bldFarT) return;
+  const go = () => { p.bldFarT = null; if (link.peer.open && room.players[p.slot] === p) { p.bldFarAt = hub.now(); link.send(whole(room, hub)); } };
+  const ms = (p.bldFarAt ?? -1e15) + BUILD.farMs - now;
+  if (ms <= 0) go(); else { p.bldFarT = setTimeout(go, ms); p.bldFarT.unref?.(); }
+}
+/** Processor time used so far, in ms. Not the clock: on a busy computer one builder's waiting would count as work and shut everybody out. */
+const cpu = () => { const c = process.threadCpuUsage ? process.threadCpuUsage() : process.cpuUsage(); return (c.user + c.system) / 1000; };
+/** Building work for the whole server, in milliseconds of processor time. A test server may set opts.buildWork = [ms a second, burst]. */
 const workOf = (hub, now) => {
   let w = work.get(hub);
   if (!w) { const o = Array.isArray(hub.opts.buildWork) ? hub.opts.buildWork : [BUILD.workMs, BUILD.workBurst]; work.set(hub, (w = new Tokens(o[0], o[1], now))); }
@@ -95,7 +119,7 @@ function limited(link, p, room, now, cost, fn) {
   if (!p.bldB.take(cost, now) || !b.rate.take(cost, now)) return hold(link, p, room, hub, 'slow');
   if (!w.has(now)) return hold(link, p, room, hub, 'busy');
   p.bldHeld = false;
-  const a = performance.now(), r = fn(b), ms = performance.now() - a;
+  const a = cpu(), r = fn(b), ms = cpu() - a;
   w.v -= ms;                                                     // what it really cost; it may go below zero, then everybody waits
   buildStats.n++; buildStats.ms += ms; buildStats.max = Math.max(buildStats.max, ms);
   return r;
@@ -112,7 +136,7 @@ export function addBuild(SAY) {
       return undefined;
     }
     if (m.open === 0 || m.open === 1) {
-      const on = m.open === 1 && buildOpen(room, hub) && near(p);
+      const on = m.open === 1 && buildOpen(room, hub);
       if (on !== !!p.bldOn) { p.bldOn = on; room.cast({ t: 'bldwho', p: p.slot, on: on ? 1 : 0 }); }
       if (!on && room.bld && p.bldKey) room.bld.map.end(p.bldKey);
       return undefined;
@@ -120,10 +144,15 @@ export function addBuild(SAY) {
     if (!buildOpen(room, hub)) return no(link, 'off');
     if (m.s === 1) { own(room).map.begin(keyOf(p)); return undefined; }
     if (m.s === 0) { if (room.bld) room.bld.map.end(keyOf(p)); return undefined; }
-    const t = Number.isInteger(m.n) ? landOf(room).tiles[m.n] : null;
+    const t = tileNo(m.n);
     if (!t || !m.op || typeof m.op !== 'object') return link.trouble(2, 'build');
     const at = spot(t, m.op);
-    if (!at || p.dead || !near(p) || Math.hypot(at[0] - p.x, at[1] - p.z) > BUILD.reach) { no(link, 'far'); return link.send(whole(room, hub)); }
+    if (!at) return link.trouble(2, 'build');                    // a change that is nowhere: no game of ours sends that
+    if (p.dead || Math.hypot(at[0] - p.x, at[1] - p.z) > BUILD.reach) {
+      p.bldB ||= new Tokens(BUILD_LIMIT.rate, BUILD_LIMIT.burst, now);
+      if (!p.bldB.take(1, now)) return hold(link, p, room, hub, 'slow');
+      no(link, 'far'); return correct(link, p, room, hub, now);
+    }
     return limited(link, p, room, now, 1, (b) => {
       keep(b, now);
       const r = b.map.apply(keyOf(p), m.n, m.op);

@@ -14,7 +14,7 @@
 >   "Play together" belongs in the pause menu and for signed-in players, not as a way round sign-in. Saves will follow the
 >   account; in a local copy without sign-in the buttons open the save in this browser.
 > * SHOWN INSIDE THE AGLIT CONSOLE: the hosted game also runs in a cross-origin iframe there. Once a public https address exists, add
->   `.aglit/surface.json` with exactly {"title": "Aglitica", "url": "https://<host>/<path>/"}. The game's host must not send
+>   `.aglit/surface.json` with exactly {"title": "Dwamptopia", "url": "https://<host>/<path>/"}. The game's host must not send
 >   X-Frame-Options or a frame-ancestors rule that excludes the Console. The frame is hidden with display:none, not unloaded, so when hidden
 >   the game must silence its sound and stop rendering but keep the multiplayer connection. A movable message box can cover the bottom
 >   centre on wide screens: keep vital controls out of there. The socket's Origin check compares against the game's own host. Sign-in
@@ -50,7 +50,7 @@
 >   rewards. A hunt must also work alone. Dodging is tap Shift; the timed parry (paused build in tools/_parrywip) belongs to the same fights.
 > * HOSTING IS TAILSCALE ONLY for now: nothing on Cloudflare, no world.aglit.ai, no public address. Never write the Tailscale name into the repo.
 > * HUNTS ARE WIRED IN (main.js, ui.js, index.html; HUNT.md section 13). Single player for now; sharing them through src/net/ is next.
-> * THE GAME IS CALLED "AGLITICA" (user decision, replaces "Aglit World"): in everything a player reads. Save keys, file names and event
+> * THE GAME IS CALLED "DWAMPTOPIA" (user decision, replaces "Aglit World"): in everything a player reads. Save keys, file names and event
 >   names that start with `lumenreach` stay, or players lose their saves. The company and its login are still "Aglit".
 > * A PET SLIME FOR EVERYONE (user decision): every player has their own slime from the first minute, old saves too, and can change how it
 >   looks and is called. It is free, never hurt, and is not a fighter. `src/anime/slimes.js` owns slimes.
@@ -65,7 +65,7 @@
 >   click `.btn.local`; Google and Apple no longer open the local save.
 > * THE CREATOR WITHOUT AN ACCOUNT (user, 2026-12-22): a local player can also connect their own AI app over MCP and let it edit the
 >   world open in their tab. LINK.md describes it.
-> * ONE PROJECT, ONE OWNER PER FILE (user, 2026-12-22): all work happens in the shared Aglitica project, branch dev-swarm. No copies, no
+> * ONE PROJECT, ONE OWNER PER FILE (user, 2026-12-22): all work happens in the shared Dwamptopia project, branch dev-swarm. No copies, no
 >   second source. A team edits only what it owns; for anything else it asks the owner in TEAMS.md. `src/main.js`, `src/ui.js`,
 >   `src/ui.css`, `src/data.js`, `src/core.js`, `index.html`, `server/index.mjs` and `server/hosted.mjs` are shared: at most a few lines at a
 >   time, re-read right before, committed right after, never left changed while you do something else.
@@ -98,17 +98,17 @@ Contents: 1 Game design · 2 Tech rules · 3 Conventions · 4 Art direction + `t
 ## 1. Game design (short)
 
 **Premise.** Long ago the sky over the island of Lumenreach cracked and a piece fell out: the *Hollow*. Lantern Wardens keep
-the *Waylamps* lit to hold up what is left. The lamps are failing; rookie Warden **Sorrel** sets out, gathers three
+the *Waydwamps* lit to hold up what is left. The dwamps are failing; rookie Warden **Sorrel** sets out, gathers three
 companions and climbs to the fallen sky-temple, the **Hollow Crown**, where the star that used to fill the Hollow —
 **Noctyra** — sits cold and dark, pulling the sky down like a blanket. Light-hearted tone, warm ending.
 
 **World.** One continuous island, 1200 × 1200 m, sea all around (sea level y = 0). Six biomes (data `BIOMES`):
-Sunmeadow Vale (meadow, start, village of **Lanternrest** at −20, 300), Pinecrown Highlands (west), Glimmerfen (glowing
+Sunmeadow Vale (meadow, start, village of **Dwampville** at −20, 300), Pinecrown Highlands (west), Glimmerfen (glowing
 marsh, south-east), Cinderscar (ember badlands, east), Mount Halcyon (frozen peak, north, summit 198 m) and the Hollow
 Crown (centre: a 96 m plateau with the ruined sky-temple boss arena, reached by a causeway ramp on its south face,
-climbing, or an updraft). Day/night (14 real minutes per day) and weather.
+climbing, or an updraft). Day/night (40 real minutes per day, src/daylight/) and weather.
 
-**Vocabulary (use these names in all UI text).** Waylamp = teleport waypoint · Resonance Shrine = puzzle shrine ·
+**Vocabulary (use these names in all UI text).** Waydwamp = teleport waypoint · Resonance Shrine = puzzle shrine ·
 Wicker Cache / Gilded Coffer / Starbound Reliquary = chest tiers · Hollow Shard = floating collectible, offered at the
 **Skyloom** for max stamina · Glint = money · Starseeds = Star Call currency (earned only in play; there is no purchase
 UI of any kind) · Windkite = glider · Star Call at the **Starwell** = draw system · rarities Plain / Sturdy / Fine /
@@ -550,11 +550,11 @@ Owns: terrain meshes (from `core.TERRAIN`, chunked e.g. 8×8 with frustum cullin
 `biomeWeights` + slope/height tints: cliffs by slope, sand near sea level, snow on the peak; `toonMat` vertexColors,
 ramp `'terrain'`), the sea (one animated stylised plane at y=0 with foam bands where the ground is within ~1 m of the
 surface, slightly transparent), sky dome with gradient from `SKY_KEYS`, sun, moon, stars, fluffy cloud meshes, fog,
-the two scene lights and optional sun shadow following the hero, day/night (`G.time.hours` advances `24 / C.DAY_LENGTH`
+the two scene lights and optional sun shadow following the hero, day/night (`G.time.hours` advances by `src/daylight/clock.js`, `24 / C.DAY_LENGTH` on average
 h per second in play/dialogue/dead; frozen-ish slow drift on the title), weather state machine per biome odds
 (`BIOMES[b].weather`, `WEATHER`) with its particles (rain/snow/ash/motes following the camera) and lightning, instanced
 vegetation and rocks per `BIOMES[b].veg` (skip `core.isReserved`, water, slopes > 0.7 rad; simple wind sway is welcome),
-the village from `VILLAGE` (houses by `kind`, signs, lamps, fences, plaza paving), the Hollow Crown ruins from `TEMPLE`
+the village from `VILLAGE` (houses by `kind`, signs, dwamps, fences, plaza paving), the Hollow Crown ruins from `TEMPLE`
 (pillar ring with colliders, cracked floor, floating rubble, causeway paving and arch), `STRUCTURES` by kind (`windmill`
 with turning sails, `workshop`, `boardwalk`, `forgeRuin`, `tent`, `stall`, `lighthouse`, `jetty` — a pier running from its
 point along its yaw over the water —, `ruinArch`), dressing for every `CAMPS` entry (campfire + 2–4 biome props inside
@@ -576,7 +576,7 @@ visible props). Unknown state names are ignored.
 
 | kind | opts | states | Look (original designs) |
 |---|---|---|---|
-| `waypoint` | – | `dormant`, `active` | Waylamp: a tall leaning stone lantern-post holding a hanging glass lamp; dormant = dark with a faint ember, active = gold flame + slow ring of light |
+| `waypoint` | – | `dormant`, `active` | Waydwamp: a tall leaning stone lantern-post holding a hanging glass dwamp; dormant = dark with a faint ember, active = gold flame + slow ring of light |
 | `chest` | `{ tier }` | `locked`, `closed`, `open` | wicker basket-trunk / gilded round-lid coffer / star-studded indigo reliquary; locked = wrapped in a dim ribbon of light |
 | `shard` | – | `idle`, `hidden` | a hand-sized splinter of dark glass with stars inside, spinning, bobbing, with a soft halo |
 | `shrine` | `{ type }` | `idle`, `active`, `solved` | low round dais with a bell-shaped stone in the middle |
@@ -659,7 +659,7 @@ shield.element)`, no HP damage, no aura; at 0: `'shield:break'`, `staggerT = 3`,
 no aura → set aura `{ element, t: C.AURA_DUR }` (`'aura:applied'`); same element → refresh; different → `reactionFor`,
 clear aura, apply the reaction (per-enemy cooldown `C.REACTION_ICD`; if on cooldown just overwrite the aura).
 (4) subtract HP, add poise damage (`poise` ≥ `enemy.poise` remaining → `staggerT = 0.6`, refill poise; elites/bosses:
-1.2 s and only by poise), set `enemy.hitFlash = 1`, small knockback away from the hero for non-elites
+1.2 s and only by poise), set `enemy.hitFlash = 1`, knock-back away from the hero by the weight of blow and target (src/push/)
 (`enemy.knockX/knockZ`, m/s, enemies.js decays it). (5) emit `'hit'`. (6) `hp <= 0` → `enemy.alive = false`, XP
 (`enemyStats.xp` to the active hero, `LEVELS.offFieldXp` share to the others), energy (`C.ENERGY_KILL`), roll drops
 (`def.drops`, glint range, `def.starseeds`) → `'drop:spawn'`, `G.stats.kills++`, **emit `'enemy:killed'`** (enemies.js
@@ -683,7 +683,7 @@ cost; reaching it emits `'energy:full'`. Cooldowns tick for all heroes (on or of
 over; vertical: |Δy| < 3). Misses if `G.player.iframeT > 0` (emit a `blocked` hit so the UI can show "Dodged").
 Damage `= enemy.atk * dmg * (1 - atkDown.power) * defFactor(heroDef, enemy.level) * rand.range(0.95,1.05)`; ward
 (`G.partyFx.shield`) absorbs first; then `hp`, `G.player.iframeT = C.HIT_IFRAME`, `G.player.hitstunT = heavy ? 0.5 : 0.22`,
-`G.sys.player.knockback(dirX, dirZ, knock)`, element → `ELEMENTS[el].heroStatus` into `G.partyFx.statuses`
+push through `src/push/` (weaker when braced or warded, limited), element → `ELEMENTS[el].heroStatus` into `G.partyFx.statuses`
 (Jolt drains stamina once), `'hit'` with `target:'hero'`, `fx.shake`. Hero at 0 HP: `'hero:down'`,
 `G.sys.player.switchTo(nextAliveIndex, true)`; none alive → `G.stats.deaths++`, `'party:wiped'`, `setMode('dead')`.
 Decoy (Niv): while alive, enemies within `tauntRadius` get `enemy.taunt = { x, z, t }` (enemies.js targets that point;
@@ -995,9 +995,9 @@ default. Commissions: roll on a new day (and
 on game start if `G.commissions.day !== G.time.day`) from `COMMISSIONS.pool` (seed = day), track, `claimCommission`.
 
 **Interactions.**
-* Waylamp: dormant → `[F] Light` → `G.world.waypoints[id] = true`, `'waypoint:activated'`, reward 4 Starseeds;
+* Waydwamp: dormant → `[F] Light` → `G.world.waypoints[id] = true`, `'waypoint:activated'`, reward 4 Starseeds;
   active → `[F] Rest`: `combat.reviveAll(1)` … only if not in combat, sets `G.world.lastWaypoint`, `save:request`.
-  `teleport(id)` requires the lamp lit, mode menu/play, not in combat → `player.teleport`, sets `lastWaypoint`.
+  `teleport(id)` requires the dwamp lit, mode menu/play, not in combat → `player.teleport`, sets `lastWaypoint`.
 * Chest: hidden/`locked` while its `lock` is unmet (camp not cleared since spawn → `G.world.camps[id]`/`campsEver`,
   shrine unsolved, boss undefeated); `[F] Open` → loot per `CHEST_TIERS` (+1–2 gather items of the biome for
   wicker/gilded), `G.world.chests[id] = true`, `'chest:opened'`, `G.stats.chests++`. Opened chests stay open forever.
@@ -1047,7 +1047,7 @@ All synthesis (oscillators, noise buffers, filters, envelopes, a small convoluti
 `G.settings.master/music/sfx` (`'settings:changed'`). Never throws if WebAudio is missing; silent until `unlock()`.
 **Music** is generative and original: a bar clock with chord progressions and melodic phrases drawn from
 `BIOMES[b].music` (`root`, `scale` → `SCALES`, `bpm`, `lead`, `mood`), one distinct theme per biome, `MUSIC_CUES.village`
-inside Lanternrest (`G.env.inVillage`), the `night` modifier at night, a `combat` layer cross-faded in while
+inside Dwampville (`G.env.inVillage`), the `night` modifier at night, a `combat` layer cross-faded in while
 `G.combat.inCombat`, boss cues from `BOSSES[id].music` on `'boss:start'` (back on defeat/reset), `title` on the title
 screen, a short `victory` sting on `'boss:defeated'` and `'quest:completed'`. Cross-fade 2–3 s between states; weather
 and ambience beds (`BIOMES[b].ambience`: birdsong, wind, frogs, embers, coldwind, hollow; rain/snow/thunder).
@@ -1087,7 +1087,7 @@ Screens and HUD:
   fallen state, switch cooldown), active hero HP + ward bar + level, **stamina ring** near the hero (only when below
   max), skill and ultimate buttons with radial cooldown (`combat.cooldownInfo`) and energy fill, buff/status icons with
   timers (`G.partyFx`), minimap (rotating with the camera, from `world.getMapCanvas()`, markers: hero arrow, lit/dormant
-  Waylamps, NPC markers, tracked objective via `core.objectiveMarker`, aggro'd enemies, unopened visible chests within
+  Waydwamps, NPC markers, tracked objective via `core.objectiveMarker`, aggro'd enemies, unopened visible chests within
   60 m, boss), clock/weather chip, quest tracker (tracked quest name, step text, `prog/target` per objective, distance),
   interaction prompt from `G.focus`, currency chips, combo counter (`G.combat.hits`), toasts (queue, max 4), item-gained
   feed, area banner, level-up and quest-complete fanfares, low-HP vignette, "Dodged" / reaction name labels,
@@ -1103,7 +1103,7 @@ Screens and HUD:
   pause (resume, settings, save, quit to title), **character** (per hero: stats from `heroStats`, XP bar, weapon and
   two relic slots with pickers and upgrade, skill/ultimate descriptions with upgrade buttons, use XP items),
   **inventory** (tabs: weapons, relics, food — use on a chosen hero —, materials, key items; sell), **map** (full
-  island from `getMapCanvas()` with pan/zoom, all markers, legend; click a lit Waylamp → *Travel* → `quests.teleport`),
+  island from `getMapCanvas()` with pan/zoom, all markers, legend; click a lit Waydwamp → *Travel* → `quests.teleport`),
   **quests** (main/side lists by `core.questState`, steps, rewards, track button), **Star Call** (original
   presentation: you raise a paper lantern into the Hollow; stars fall one by one and are joined into a hand-drawn
   constellation named from `STAR_CALL.constellations`; the brightest star's colour shows the best tier; then result
@@ -1112,7 +1112,7 @@ Screens and HUD:
   **shop** (`quests.shopStock/buy`), **cooking**, **forge**, **Skyloom**, **commissions**, **settings** (volumes,
   sensitivity, invert Y, quality, shake, damage numbers, touch controls, auto-target, show FPS; each change writes
   `G.settings`, emits `'settings:changed'`, calls `core.saveSettings()`).
-* **Death screen** on `party:wiped`: "The lamps went dark…" + *Rekindle at the last Waylamp* → `emit('ui:respawn')`.
+* **Death screen** on `party:wiped`: "The dwamps went dark…" + *Rekindle at the last Waydwamp* → `emit('ui:respawn')`.
 * **Touch controls** (shown when `G.settings.touch === 'on'`, or `'auto'` and a touch event was seen): left virtual
   stick, right-side look drag area, buttons attack (hold = charged), skill, ultimate, jump, sprint/dash, interact
   (appears with `G.focus`), four hero chips, map and pause — all through the `G.sys.input.setVirtual*` API.

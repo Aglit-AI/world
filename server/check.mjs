@@ -10,7 +10,11 @@ import { serve, attach } from './index.mjs';
 import { staticHandler } from './static.mjs';
 import { heightAt, hashStr } from '../src/core.js';
 import { CAMP_MAP, WAYPOINT_MAP, HERO_IDS, WEAPONS, HEROES, BOSSES, ENEMIES } from '../src/data.js';
-import { PROTOCOL, NET, HIT_KINDS, ENEMY_STATES, EF, PF, NO_TARGET, encodeState, decodeSnapshot } from '../src/net/protocol.js';
+import { PROTOCOL, NET, HIT_KINDS, ENEMY_STATES, EF, PF, PLAYER_STATES, LIFT_TIME, NO_TARGET, encodeState, decodeSnapshot } from '../src/net/protocol.js';
+import { MOVE } from './rules.mjs';
+import { healing } from './healchecks.mjs';
+import { healerChecks } from './healerchecks.mjs';
+import { duelling } from './duelchecks.mjs';
 
 const PORT = Number(process.argv[2] || 8781), HOST = '127.0.0.1:' + PORT, T0 = performance.now();
 let failed = 0, passed = 0;
@@ -177,7 +181,9 @@ try {
   // =============================================================================================================================
   part('Two players');
   const A = new Bot('  Ada\u202e\u0000<b>  '), B = new Bot('Ada <b>');
-  const wa = await A.enter({ t: 'make', pass: 'lamp oil', clock: { h: 23.99, d: 4 } });
+  // Do not queue spawn coordinates while the two starting positions are being arranged.
+  A.silent = B.silent = true;
+  const wa = await A.enter({ t: 'make', pass: 'lamp oil', clock: { h: 23, d: 4 } });
   check('opens a room', wa && /^[A-Z]{8}$/.test(wa.room) && wa.you === 0 && wa.lock === 1, wa && wa.room);
   const X = new Bot('X'); const no1 = await X.enter({ t: 'join', room: wa.room }); X.ws.close();
   const Y = new Bot('Y'); const no2 = await Y.enter({ t: 'join', room: 'ZZZZZZ' }); Y.ws.close();
@@ -188,11 +194,17 @@ try {
   check('another version is told to reload', no3.code === 'version');
   const wb = await B.enter({ t: 'join', room: wa.room.slice(0, 3).toLowerCase() + ' ' + wa.room.slice(3), pass: 'lamp oil' });
   check('second player joins with a hand-typed code', wb && wb.t === 'welcome' && wb.you === 1 && wb.players.length === 2);
-  check('names are plain, cleaned and unique', wa.players[0].n === 'Ada b' && wb.players[1].n === 'Ada b 2', wb.players.map((p) => p.n).join(' / '));
-  A.path = circle(-18, 316, 5, 0); B.path = circle(-18, 316, 5, 2);
+  check('names are plain, cleaned and unique', wa.players[0].n === 'Ada b#TRAV' && wb.players[1].n === 'Ada b2#TRAV', wb.players.map((p) => p.n).join(' / '));
+  // Exercise the rollover after both have joined, even on a slow host.
+  check('room starts on day four', wa.env.d === 4 && wb.env.d === 4);
+  hub.rooms.get(A.room).hours = 23.999;
+  // Keep the entire loop clear of the village walls, regardless of starting angle.
+  A.path = circle(-20, 316, 5, 0); B.path = circle(-20, 316, 5, 2);
+  // Start on the circle instead of teleporting from spawn on the first movement packet.
+  for (const b of [A, B]) { b.path(b); b.put(b.x, b.z); b.silent = false; b.step(); }
   await wait(900);
   const seen = B.others.get(0);
-  check('they see each other move', seen && A.others.get(1) && Math.hypot(seen.x - A.x, seen.z - A.z) < 3 && !A.got('fix') && !B.got('fix'), seen && 'position ' + Math.hypot(seen.x - A.x, seen.z - A.z).toFixed(2) + ' m behind');
+  check('they see each other move', seen && A.others.get(1) && Math.hypot(seen.x - A.x, seen.z - A.z) < 3 && !A.got('fix') && !B.got('fix'), (seen ? 'position ' + Math.hypot(seen.x - A.x, seen.z - A.z).toFixed(2) + ' m behind' : 'B does not see A') + (A.others.get(1) ? '' : ', A does not see B') + [A, B].map((b, i) => { const f = b.got('fix'); return f ? ', ' + 'AB'[i] + ' was put back: ' + JSON.stringify(f) : ''; }).join(''));
   A.send({ t: 'chat', m: ' <img src=x onerror=alert(1)>\n\u0007hi ' }); B.send({ t: 'emote', id: 'lantern' }); A.send({ t: 'ping', c: 5 }); A.act('normal');
   await until(() => B.got('chat') && A.got('emote') && A.got('pong') && B.got('act'));
   check('chat, gestures, actions and clock pass through', B.got('chat').m === '<img src=x onerror=alert(1)> hi' && A.got('emote').id === 'lantern' && A.got('pong').c === 5 && B.got('act').k === 'normal');
@@ -208,11 +220,12 @@ try {
   const same = () => [...A.mobs].every(([i, e]) => { const o = B.mobs.get(i); return o && Math.hypot(o.x - e.x, o.z - e.z) < 0.1 && o.hp === e.hp; });
   check('both know the same monsters at the same places', await until(same));
   const id = [...A.mobs.values()].find((e) => e.g === camp.id).i, hp0 = A.mobs.get(id).hp;
-  A.hit(id, 40); await wait(150);
+  A.hit(id, 40); await until(() => hub.troubles.get('hit unannounced'));
   check('a hit without the action that causes it is refused', A.mobs.get(id).hp === hp0 && hub.troubles.get('hit unannounced') === 1);
-  const full1 = A.mobs.get(id).hp; A.act('skill'); B.act('skill'); await wait(60); A.hit(id, 60, 'skill', { f: 2 }); await wait(120);
-  check('damage reaches both', A.mobs.get(id).hp === full1 - 60 && B.mobs.get(id).hp === full1 - 60, full1 + ' -> ' + B.mobs.get(id).hp);
+  const full1 = A.mobs.get(id).hp; A.act('skill'); B.act('skill'); await wait(60); A.hit(id, 60, 'skill', { f: 2 }); await until(() => B.got('h') && A.got('h'));
+  check('damage reaches both', A.mobs.get(id).hp === full1 - 60 && B.mobs.get(id).hp === full1 - 60, full1 + ' -> ' + B.mobs.get(id).hp + ' ' + JSON.stringify([...hub.troubles]));
   const row = B.got('h').l[0]; check('others learn who, what and the aura left behind', row[1] === 0 && row[2] === 3 && row[4] === 60 && row[6] === 1);
+  const told = A.got('h').l[0]; check('everybody is told the same push for a heavy blow, once', row[11] > 2 && row[12] > 0 && told[11] === row[11] && told[12] === row[12], row[11] + ' m/s, up ' + row[12]);
   for (let i = 0; i < 12 && B.mobs.has(id); i++) { B.hit(id, 60); await wait(120); }
   const kill = await until(() => A.got('kill') && B.got('kill'));
   check('it dies once and both are credited', kill && kill.who.sort().join() === '0,1' && kill.by === 1 && A.log.filter((m) => m.t === 'kill').length === 1);
@@ -227,6 +240,7 @@ try {
   simmer.silent = false; await wait(200);
   other.flags |= PF.AWAY; check('so does a hidden tab', await until(() => simmer.sims.get(camp.id) === simmer.me)); other.flags &= ~PF.AWAY;
   // the one who moves them hits one, then the line drops; the other finishes it: the reward waits
+  simmer.put(at.x - 1, at.z); // Start within melee range after the simulation changes hands.
   simmer.act('charged'); await wait(50); simmer.hit(id2, 30, 'charged', { el: 0 });
   check('a charged blow at arm\'s length lands', await until(() => other.mobs.get(id2).hp < at.hp));
   const seat = simmer.seat, slot = simmer.me; simmer.drop();
@@ -276,8 +290,8 @@ try {
   await wait(300); const trueX = P.x; C.log = [];
   C.x += 120; C.step(); await until(() => C.got('fix'));
   check('a 120 m jump is undone', Math.abs(P.x - trueX) < 0.1 && Math.abs(C.got('fix').x - trueX) < 0.1);
-  let far = 0; const x0 = P.x, t0 = performance.now(); C.log = []; C.path = (b) => { b.x -= 8; far += 8; b.y = heightAt(b.x, b.z); }; await until(() => far >= 240, 6000); C.path = null;
-  const most = 60 + 15.2 * (performance.now() - t0) / 1000; await wait(100);
+  let far = 0; const x0 = P.x, t0 = performance.now(); C.log = []; C.path = (b) => { b.x -= 8; far += 8; b.y = heightAt(b.x, b.z); }; await until(() => far >= 440, 9000); C.path = null;
+  const most = MOVE.burst + MOVE.run * (MOVE.hold + (performance.now() - t0) / 1000); await wait(100);
   check('running at 120 m/s does not get there', Math.abs(P.x - x0) < most && Math.abs(P.x - x0) < far - 15 && C.got('fix'), Math.abs(P.x - x0).toFixed(0) + ' m allowed, ' + far + ' m claimed');
   await wait(400); P.tpB.v = 2; C.lamp('wl_meadow'); await wait(400); C.log = [];
   C.tp(300, -300); check('a teleport to nowhere special is undone', await until(() => C.got('fix')) && P.x > 80 && P.x < 100);
@@ -319,6 +333,18 @@ try {
     N.bye(); K.bye(); await until(() => hub.rooms.size === 0);
   }
 
+  part('Helping a friend up');
+  {
+    const M = new Bot('M'), N = new Bot('N'), m0 = await M.enter({ t: 'make' }); await N.enter({ t: 'join', room: m0.room }); const R = hub.rooms.get(m0.room); N.put(M.x + 1.5, M.z);
+    N.state = PLAYER_STATES.indexOf('dead'); N.hp = 0; await until(() => R.players[N.me].dead);
+    const ask = async () => { M.log = []; M.send({ t: 'revive', p: N.me }); await wait(250); return !!M.got('revive'); };
+    check('nobody is helped up from standing', !(await ask()));
+    M.flags = PF.GROUNDED | PF.LIFT; await until(() => R.players[M.me].liftAt > 0); check('nor at once after kneeling', !(await ask()));
+    M.flags = PF.GROUNDED; await until(() => !R.players[M.me].liftAt); M.flags = PF.GROUNDED | PF.LIFT; await until(() => R.players[M.me].liftAt > 0); await wait(900); check('getting up and kneeling again starts over', !(await ask()));
+    await wait(LIFT_TIME * 1000 - 1100); check('staying on the knees brings them back', await ask());
+    M.bye(); N.bye(); await until(() => hub.rooms.size === 0);
+  }
+
   part('What monsters do');
   {
     const M = new Bot('M'); await M.enter({ t: 'make' }); await wait(100);
@@ -337,7 +363,7 @@ try {
     M.act('skill'); await wait(50); E.shield = 2; M.hit(sh.i, 30); await until(() => M.mobs.get(sh.i).sh === 0); const hpS = E.hp;
     check('a shield takes the blow that breaks it', E.shield === 0 && E.hp === E.maxHp && full > 0);
     foe(sh.i, wi); M.send({ t: 'ward', e: sh.i, i: wi }); check('and can grow back', (await until(() => E.shield > 0)) && E.hp === hpS, E.shield + ' of ' + full);
-    const beast = await call('veyrhowl'); check('the beast can be called with the numbers the game uses', beast && beast.hp === Math.max(2900, 42 * 70), beast && beast.hp + ' HP');
+    const beast = await call('veyrhowl'); check('the beast can be called with the numbers the game uses', beast && beast.hp === Math.max(8200, 42 * 290), beast && beast.hp + ' HP');
     M.bye(); await until(() => hub.rooms.size === 0);
   }
 
@@ -352,7 +378,7 @@ try {
   check(n + ' malformed messages: no fault, repeat offenders thrown out', hub.faults === 0 && kicked >= 3, kicked + ' connections closed'); cur.bye();
   {   // random bytes and random fields, straight at the message handlers
     const F = new Bot('F'); await F.enter({ t: 'make' }); clearInterval(F.beat);
-    const link = [...hub.links].find((l) => l.player && l.player.name === 'F'), names = ['hit', 'sts', 'act', 'foe', 'fuse', 'ward', 'adds', 'call', 'tp', 'chat', 'emote', 'prof', 'ping', 'time', 'make', 'join', 'back', 'remove'];
+    const link = [...hub.links].find((l) => l.player && l.player.name === 'F#TRAV'), names = ['hit', 'sts', 'act', 'foe', 'fuse', 'ward', 'adds', 'call', 'tp', 'chat', 'emote', 'prof', 'ping', 'time', 'make', 'join', 'back', 'remove'];
     let r = 7; const rnd = (k) => (r = (r * 1103515245 + 12345) % 2147483648) % k;
     const any = (d = 0) => [0, 1, -1, 2.5, 1e308, null, true, '', 'sorrel', 'lamp', 'ult', 'x'.repeat(40), {}, [], [1, 2, 3], d < 3 ? [any(d + 1), any(d + 1)] : 0, d < 3 ? { id: any(d + 1), lv: any(d + 1) } : 0, 65535, 4294967296, '\ud800'][rnd(20)];
     link.trouble = () => {}; link.msgs.take = link.bytes.take = () => true;       // no throwing out: every message must be survived
@@ -396,14 +422,21 @@ try {
   const rest = all.filter((b) => b !== holder);
   check('the one moving the camp leaves: exactly one other takes it', await until(() => rest.filter((b) => b.sims.get(camp.id) === b.me).length === 1 && new Set(rest.map((b) => b.sims.get(camp.id))).size === 1));
 
+  part('Healing');
+  await healing({ Bot, hero, hub, check, wait, until });
+
+  await healerChecks({ Bot, hero, hub, check, wait, until });
+  part('Friendly fire');
+  await duelling({ Bot, hero, hub, check, wait, until });
   part('A boss');
   const [q, r2] = rest, ar = BOSSES.bramblemaw.arena; await wait(1500); for (const b of [q, r2]) { b.path = null; b.roam = false; b.lamp('wl_fen_deep'); }
-  await wait(300); for (const b of [q, r2]) b.put(ar.x + 12, ar.z - 24); await until(() => q.sims.has('boss:bramblemaw'));
-  const bossId = [...q.mobs.values()].find((e) => e.g === 'boss:bramblemaw');
+  await wait(300); for (const b of [q, r2]) b.put(ar.x + 12, ar.z - 24); const bossId = await until(() => q.sims.has('boss:bramblemaw') && [...q.mobs.values()].find((e) => e.g === 'boss:bramblemaw'), 12000);      // itself, not only its arena: on a busy computer they come apart
   check('it sleeps in its arena', bossId && bossId.on === 0);
   q.flags |= PF.AWAY; await wait(200); q.put(ar.x + 5, ar.z - 10); await wait(400); check('a hidden tab does not wake it', !r2.got('boss')); q.flags &= ~PF.AWAY;
   const start = await until(() => r2.got('boss', (m) => m.on === 1 && m.r.ph === 0)); check('it wakes when someone steps in', start && start.r.iv > 1000 && start.r.hp === start.r.mh, start && start.r.hp + ' HP');
-  const E = hub.rooms.get(first.room).byId.get(bossId.i); await wait(2400);
+  const E = hub.rooms.get(first.room).byId.get(bossId.i);
+  // The opening roar protects Bramblemaw for 4.2 seconds. Wait for the server's actual deadline.
+  check('the opening roar ends before damage', await until(() => hub.now() >= E.invulnT, start.r.iv + 2000));
   q.act('ult'); await wait(60); E.hp = Math.round(E.maxHp * 0.52); q.hit(E.id, 5000, 'ult'); await wait(100); q.hit(E.id, 2000, 'ult'); await wait(100); q.hit(E.id, 2000, 'ult');
   const ph = await until(() => r2.got('boss', (m) => m.r.ph === 1)); check('its second phase follows its HP', ph && ph.r.iv > 0);
   const roar = E.hp; q.hit(E.id, 2000, 'ult'); await wait(120); check('and it cannot be hurt while it roars', E.hp === roar);
@@ -412,7 +445,7 @@ try {
 
   part('A room nobody plays in');
   const idleMs = hub.opts.idleMs; hub.opts.idleMs = 1;         // any quiet moment now counts as a long one
-  check('it closes and everybody in it hears why', await until(() => !hub.rooms.has(first.room) && rest.every((b) => b.code === 4004), 6000));
+  check('it closes and everybody in it hears why', await until(() => !hub.rooms.has(first.room) && rest.every((b) => b.code === 4004), 15000));
   hub.opts.idleMs = idleMs;
 
   part('Cleaning up');

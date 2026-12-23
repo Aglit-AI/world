@@ -9,7 +9,7 @@ import { PACK, PACK_SIZE, writePack, timeAt, lin } from '../anime/look/palette.j
 import { G, heightAt, itemCount, hasItems, removeItem, spend, checkCond, emit } from '../core.js';
 import { ITEMS } from '../data.js';
 import { ITEMS_HOME, GROUPS_HOME, GLOWS, itemByType } from './catalog.js';
-import { WALL_IN, WALL_OUT, houseIn, houseOut, eachBay, bayAt, sideLen, isDoor, solidsOf, scaleOf, under, houseRule } from './rules.js';
+import { WALL_IN, WALL_OUT, houseIn, houseOut, eachBay, bayAt, sideLen, isDoor, solidsOf, scaleOf, under, houseRule, topOf } from './rules.js';
 import { OWN } from './plot.js';
 import { KitSet, kitHas, lane, onLane } from './kitset.js';
 import { build, figure, join, veil, shine, tintOf, GROWS, paintMat, paintIn } from './pieces.js';
@@ -81,7 +81,7 @@ function halos(l) { if (l) lampList = l; const hs = H(), all = lampList.concat(h
 // ---------- module calls ----------
 export function init(api, ctx) { home = api; stage = ctx.stage; root = new THREE.Group(); root.name = 'homestead things'; api.land.group.add(root); makeHalos(); G.interactables && 0; tool(); import('../creator/photo.js').then((m) => { photo = m; }).catch(() => { photo = null; }); }
 export function rebuild(change) { if (change.all || change.items || change.land || (change.houses && change.houses.length)) { dirty = true; draw(); if (change.all) makeSeat(); } }
-export function colliders(add) { for (const q of home.plot.items) { const e = entry(q); if (!e || e.onTop || e.wall || e.flat) continue; for (const p of solidsOf(e, q)) if (p.r !== undefined) add.circle(home.X0 + p.x, home.Z0 + p.z, p.r, 'thing'); else add.box(home.X0 + p.x, home.Z0 + p.z, p.hx, p.hz, p.a, 'thing'); } }
+export function colliders(add) { home.plot.items.forEach((q, n) => { const e = entry(q); if (!e || e.onTop || e.wall || e.flat) return; const t = topOf(e, q, spot(q, e, n)[1]); for (const p of solidsOf(e, q)) if (p.r !== undefined) add.circle(home.X0 + p.x, home.Z0 + p.z, p.r, 'thing', t); else add.box(home.X0 + p.x, home.Z0 + p.z, p.hx, p.hz, p.a, 'thing', t); }); }
 export function setLive(v) { if (!v) stand(false); }
 let moved = 0, seatT = 0; const cam = { x: 1e9, y: 0, z: 0 };
 export function update(dt) {
@@ -134,7 +134,7 @@ const hintFor = () => (!knows(cur) ? 'This pattern is not known yet.' : cur.wall
 function put(q) { const r = home.apply({ t: 'item', a: 'put', v: q }); if (!r.ok) { tend.say(r.reason, true); snd('ui_error'); } else { snd('ui_click'); just = q.slice(0, 3).join(); } return r.ok; }
 function tool() {
   tend.registerTool({
-    id: 'furnish', group: 'things', key: 'Digit1', label: 'Furnish', icon: '<path d="M5 11V6c0-1.500 1-2 2-2h10c1 0 2 .5 2 2v5" fill="#e4766c"/><path d="M3 11h4v4h10v-4h4v8H3z" fill="#e6b95a"/><path d="M5 19v2M19 19v2"/>', hint: 'Choose a piece in the list, then press where it should stand.',
+    id: 'furnish', turns: true, asks: true, shut: '.lea-cards button:not(.locked)', choice: () => cur.name, group: 'things', key: 'Digit1', label: 'Furnish', icon: '<path d="M5 11V6c0-1.500 1-2 2-2h10c1 0 2 .5 2 2v5" fill="#e4766c"/><path d="M3 11h4v4h10v-4h4v8H3z" fill="#e6b95a"/><path d="M5 19v2M19 19v2"/>', hint: 'Choose a piece in the list, then press where it should stand.',
     get sizes() { return cur.fixed ? null : SIZES; }, size: 4, sizeLabel: (s) => (s === 4 ? 'Normal size' : s * 25 + ' %'), get options() { return cur.tints ? cur.tints.map(([label, v]) => ({ label, swatch: /^#/.test(v) ? v : GLOWS[v] || { cloth: '#e4766c', clothAlt: '#efdfc2', roof3: '#4f949c', roof: '#5b6ba8' }[v] || ['#e4766c', '#f598bb', '#efdfc2'][v] })) : null; }, ring: true,
     radius: (e) => Math.max(0.35, Math.hypot(...cur.size) * (cur.fixed ? 1 : e.size / 4) * 0.8), enter() { own = false; }, leave() { if (ghost) { ghost.group.removeFromParent(); ghost = null; } run = null; done = null; inRoom = 0; H()?.lookInside?.(0); dropSide(); },
     turn(d) { turn = (turn + d + 16) % 16; own = true; }, back() { if (!done) return false; const f = done; done = null; f(); return true; },

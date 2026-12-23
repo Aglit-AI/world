@@ -1,6 +1,7 @@
 // Data + core integrity check. Run: node tools/validate.mjs   (exit code 1 on any error)
 import * as D from '../src/data.js';
 import * as core from '../src/core.js';
+import '../src/earth/shape.js';   // the lands beyond the island: some camps stand there
 const errs = [], warn = [];
 const E = (m) => errs.push(m), W = (m) => warn.push(m);
 const refOk = (ref) => { const { kind, id } = core.parseRef(ref); return kind === 'item' ? !!D.ITEMS[id] : kind === 'weapon' ? !!D.WEAPONS[id] : kind === 'relic' ? !!D.RELICS[id] : kind === 'recipe' ? !!D.RECIPES[id] : true; };
@@ -48,7 +49,7 @@ for (const id in D.NPCS) { const n = D.NPCS[id]; for (const t of n.talk) if (!D.
 // quests
 const usedDialogues = new Set();
 for (const id of D.QUEST_ORDER) if (!D.QUESTS[id]) E('QUEST_ORDER ' + id);
-for (const id in D.QUESTS) { const q = D.QUESTS[id]; if (q.next && !D.QUESTS[q.next]) E('quest next ' + id); if (q.type === 'main' && id !== 'mq1' && !Object.values(D.QUESTS).some((o) => o.next === id)) E('main quest unreachable ' + id); if (!D.QUEST_ORDER.includes(id)) E('quest not in order ' + id); if (!D.NPCS[q.giver]) E('quest giver ' + id); if (q.type === 'side' && !D.DIALOGUES[q.offer]) E('quest offer ' + id); if (q.offer) usedDialogues.add(q.offer);
+for (const id in D.QUESTS) { const q = D.QUESTS[id]; if (q.next && !D.QUESTS[q.next]) E('quest next ' + id); if (q.type === 'main' && id !== 'mq1' && !Object.values(D.QUESTS).some((o) => o.next === id)) E('main quest unreachable ' + id); if (!D.QUEST_ORDER.includes(id)) E('quest not in order ' + id); if (!D.NPCS[q.giver]) E('quest giver ' + id); if (q.type === 'side' && !q.byItself && !D.DIALOGUES[q.offer]) E('quest offer ' + id); if (q.offer) usedDialogues.add(q.offer);
   for (const [r] of q.rewards.items || []) if (!refOk(r)) E('quest reward ' + id + ' ' + r);
   q.steps.forEach((s, si) => { if (s.say) { if (!D.DIALOGUES[s.say]) E('quest say ' + id); usedDialogues.add(s.say); } checkActions('quest ' + id + ' step ' + si, s.onComplete);
     for (const o of s.objectives) { const w = 'quest ' + id + ' step ' + si + ' ' + o.type;
@@ -61,7 +62,7 @@ for (const id in D.QUESTS) { const q = D.QUESTS[id]; if (q.next && !D.QUESTS[q.n
       else if (o.type === 'collect') { if (!D.ITEMS[o.item]) E(w + ' item'); }
       else if (o.type === 'cook') { if (o.recipe && !D.RECIPES[o.recipe]) E(w + ' recipe'); }
       else if (o.type === 'reach') { if (H(o.x, o.z) < 0) E(w + ' underwater'); }
-      else if (!['clearCamps', 'kill', 'upgradeWeapon', 'shards', 'loom', 'chests'].includes(o.type)) E(w + ' unknown objective type');
+      else if (!['clearCamps', 'kill', 'upgradeWeapon', 'shards', 'loom', 'chests', 'flag'].includes(o.type)) E(w + ' unknown objective type');
       if (['talk', 'reach', 'clearCamp', 'activate', 'shrine', 'interact', 'boss'].includes(o.type) && !core.objectiveMarker(o)) E(w + ' no marker');
     } }); }
 for (const id in D.DIALOGUES) { const reach = usedDialogues.has(id) || Object.values(D.NPCS).some((n) => n.talk.some((t) => t.dialogue === id)) || Object.values(D.DIALOGUES).some((d) => d.next === id || (d.choices || []).some((c) => c.goto === id)); if (!reach) W('dialogue never referenced: ' + id); }
@@ -92,9 +93,15 @@ const st = core.heroStats('sorrel'); if (!(st.maxHp > 0 && st.atk > 0)) E('heroS
 core.unlockHero('niv'); core.grantPartyXp(5000); if (core.G.party.heroes.sorrel.xp || core.G.party.heroes.sorrel.level !== 1) E('xp must not raise heroes (GEAR.md: no levels)');
 if (core.G.world.gear !== 1) E('new game must be marked gear format');
 core.grant('weapon:dawnsplitter', 1, 'test'); core.grant('glowcap', 3, 'test'); core.G.quests.flags.windkite = true; core.G.world.waypoints.wl_meadow = true;
+// A story unlock does not switch the playable character or their chosen appearance.
+core.G.world.shape = { s: 'npc_rachel' };
 const snap = core.serialize(); const json = JSON.stringify(snap);
 core.newGame(); if (!core.applySave(JSON.parse(json))) E('applySave failed');
-if (core.G.party.members.length !== 2 || core.itemCount('glowcap') !== 3 || !core.G.quests.flags.windkite || !core.G.world.waypoints.wl_meadow) E('save round trip lost data');
+const { members, active, heroes } = core.G.party;
+if (members.length !== 1 || active !== 0 || members[0] !== 'sorrel' || core.G.player.heroId !== 'sorrel') E('save changed the selected hero');
+if (!heroes.niv.unlocked) E('save lost the Niv unlock');
+if (core.G.world.shape?.s !== 'npc_rachel') E('save lost Rachel’s appearance');
+if (core.itemCount('glowcap') !== 3 || !core.G.quests.flags.windkite || !core.G.world.waypoints.wl_meadow) E('save round trip lost data');
 if (core.applySave({ junk: true })) E('applySave accepted junk');
 if (core.questState('mq1') !== 'available' || core.questState('mq2') !== 'locked') E('questState');
 const es = core.enemyStats(D.ENEMIES.gloomkin_scrapper, 10); if (!(es.maxHp > 150)) E('enemyStats');

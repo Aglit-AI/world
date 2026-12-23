@@ -7,30 +7,43 @@
 // Low segment counts on purpose: these are seen often and from afar.
 // =============================================================================
 import * as THREE from 'three';
-import { toonMat, glowMat, addOutline } from '../toon.js';
+import { toonMat, glowMat, addOutline, part, mergeGeometries } from '../toon.js';
 
-const S = (r) => new THREE.SphereGeometry(r, 12, 9);
-const C = (rt, rb, h, n = 8) => new THREE.CylinderGeometry(rt, rb, h, n);
-const K = (r, h, n = 8) => new THREE.ConeGeometry(r, h, n);
+// Round things are round: the bigger the ball, the finer it is. Cones and stalks keep a soft, blunt end instead of a needle.
+const S = (r) => new THREE.SphereGeometry(r, r < 0.1 ? 8 : r < 0.6 ? 14 : 24, r < 0.1 ? 6 : r < 0.6 ? 10 : 17);
+const C = (rt, rb, h, n = 8) => new THREE.CylinderGeometry(rt, rb, h, Math.max(n, 10));
+const K = (r, h, n = 8) => { const t = r * 0.16; return new THREE.LatheGeometry([[0, -h / 2], [r * 0.86, -h / 2], [r, -h / 2 + r * 0.14], [t, h / 2 - t], [t * 0.6, h / 2 - t * 0.2], [0, h / 2]].map(([x, y]) => new THREE.Vector2(x, y)), Math.max(n + 2, 9)); };
+
+/** A soft lock of hair, moss or hay: round on top, drawn out to a blunt tip below. */
+const drop = (r, h) => new THREE.LatheGeometry([[0, -h / 2], [r * 0.16, -h * 0.47], [r * 0.5, -h * 0.25], [r * 0.9, 0.02 * h], [r, h * 0.2], [r * 0.82, h * 0.38], [r * 0.45, h * 0.47], [0, h / 2]].map(([x, y]) => new THREE.Vector2(x, y)), r < 0.2 ? 10 : 14);
 
 function kit(root, ink = 0.04) {
-  return (geo, mat, x, y, z, p) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); addOutline(m, ink); (p || root).add(m); return m; };
+  return (geo, mat, x, y, z, p) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.userData.ink = ink; (p || root).add(m); return m; };
 }
 const group = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
 const glow = (c, e, k = 0.3) => toonMat(c, { unique: true, emissive: e, emissiveIntensity: k });
 
+/** Big dark eyes with two lights in them, rosy cheeks and a small mouth. They blink and close (index.js reads root.userData.eyes). */
+const INK = toonMat('#2a1f3a'), LIGHT = glowMat('#ffffff', { additive: false }), ROSE = toonMat('#f29aa8');
 function eyes(add, p, x, y, z, r = 0.09, white = true) {
+  const R = r * 1.55, put = (geo, mat, px, py, pz, g, sx, sy, sz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.scale.set(sx, sy, sz); g.add(m); return m; };
+  let root = p; while (root.parent) root = root.parent;
+  const all = root.userData.eyes || (root.userData.eyes = []);
   for (const s of [-1, 1]) {
-    if (white) add(S(r * 1.5), toonMat('#ffffff'), s * x, y, z, p);
-    add(S(r), toonMat('#241f3d'), s * x, y, z + r * 0.9, p);
+    const g = group(p, s * x, y, z + r * 0.75); g.rotation.y = s * 0.32;
+    if (white) put(S(R * 1.16), toonMat('#ffffff'), 0, 0, -r * 0.42, g, 0.94, 1.2, 0.5);
+    put(S(R), INK, 0, 0, 0, g, 0.86, 1.16, 0.5);
+    put(S(R * 0.36), LIGHT, -R * 0.22, R * 0.44, R * 0.42, g, 1, 1.1, 0.4); put(S(R * 0.17), LIGHT, R * 0.26, -R * 0.38, R * 0.44, g, 1, 1, 0.4);
+    all.push(g);
+    put(S(R * 0.7), ROSE, s * (x + R * 0.75), y - R * 1.45, z + r * 0.15, p, 1, 0.5, 0.35).rotation.y = s * 0.6;
   }
 }
 function fourLegs(add, root, mat, foot, pts, len, rad) {
   const legs = [];
   for (const [x, z] of pts) {
     const g = group(root, x, len, z);
-    add(C(rad * 0.8, rad, len, 7), mat, 0, -len / 2, 0, g);
-    if (foot) add(C(rad * 1.15, rad * 1.2, len * 0.14, 7), foot, 0, -len * 0.95, 0.03, g);
+    add(new THREE.CapsuleGeometry(rad * 0.95, Math.max(0.01, len - rad), 5, 12), mat, 0, -len / 2, 0, g);
+    if (foot) add(S(rad * 1.3), foot, 0, -len + rad * 0.45, rad * 0.25, g).scale.set(1, 0.62, 1.2);
     legs.push(g);
   }
   return legs;
@@ -60,82 +73,94 @@ const BUILD = {
   },
 
   haybellow(root) {
-    const add = kit(root, 0.05);
-    const hay = toonMat('#d8b45a'), moss = toonMat('#7fa35a'), horn = toonMat('#efe2c2'), hoof = toonMat('#5b4636'), nose = toonMat('#c99b84');
+    const add = kit(root, 0.045);
+    const hay = toonMat('#e3bf63'), hayHi = toonMat('#f3d988'), moss = toonMat('#86ab5e'), horn = toonMat('#f4e9cd'), hoof = toonMat('#6b5140'), nose = toonMat('#e0a894'), cream = toonMat('#fbeecb');
     const tellMat = glow('#8fb8ff', '#7fb0ff', 0.25);
-    const body = add(S(1.7), hay, 0, 2.2, 0); body.scale.set(1.05, 0.9, 1.35);
-    add(S(1.5), moss, 0, 2.9, -0.3).scale.set(0.95, 0.5, 1.2);
-    const head = group(root, 0, 2.0, 2.0);
-    add(S(0.85), hay, 0, 0, 0.2, head).scale.set(1, 0.9, 1.1);
-    add(S(0.5), nose, 0, -0.25, 0.95, head).scale.set(1.1, 0.8, 0.7);
-    // a fringe of hay over its eyes, a little parted so it can see
-    for (let i = -2; i <= 2; i++) add(K(0.18, 0.8, 5), hay, i * 0.22, 0.2, 0.85, head).rotation.x = Math.PI + 0.3;
-    eyes(add, head, 0.32, 0.1, 0.8, 0.08);
-    for (const s of [-1, 1]) { const h = add(new THREE.TorusGeometry(0.28, 0.1, 6, 10, Math.PI * 1.4), horn, s * 0.65, 0.55, 0.1, head); h.rotation.set(0, s * 1.2, 0); }
-    const legs = fourLegs(add, root, hay, hoof, [[-0.95, 1.1], [0.95, 1.1], [-1.0, -1.1], [1.0, -1.1]], 1.2, 0.36);
+    const body = group(root, 0, 2.05, -0.15);
+    add(S(1.65), hay, 0, 0, 0, body).scale.set(1.06, 0.94, 1.18);
+    add(S(1.42), moss, 0, 0.62, -0.25, body).scale.set(0.98, 0.72, 1.08);
+    // a shaggy skirt of hay, lock by lock
+    for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, m = add(drop(0.42, 1.25), i % 2 ? hay : hayHi, Math.sin(a) * 1.42, -0.72, Math.cos(a) * 1.6, body); m.rotation.set(-Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3); }
+    const head = group(root, 0, 2.0, 1.75);
+    add(S(1.05), hayHi, 0, 0, 0, head).scale.set(1.05, 0.95, 0.95);
+    add(S(0.52), cream, 0, -0.36, 0.78, head).scale.set(1.25, 0.82, 0.7);
+    add(S(0.2), nose, 0, -0.16, 1.14, head).scale.set(1.3, 0.75, 0.6);
+    eyes(add, head, 0.46, 0.14, 0.8, 0.15, false);
+    for (let i = -2; i <= 2; i++) { const m = add(drop(0.24, 0.85), hay, i * 0.26, 0.78 - Math.abs(i) * 0.06, 0.62, head); m.rotation.set(0.75, 0, i * 0.24); }
+    for (const s of [-1, 1]) {
+      const h = add(new THREE.TorusGeometry(0.34, 0.13, 10, 18, Math.PI * 1.35), horn, s * 1.0, 0.5, -0.05, head); h.rotation.set(0, s * 1.2, s * 0.2);
+      const ear = add(S(0.3), hay, s * 1.08, 0.0, 0.05, head); ear.scale.set(1.25, 0.55, 0.6); ear.rotation.z = -s * 0.5;
+    }
+    const legs = fourLegs(add, root, hay, hoof, [[-0.85, 1.0], [0.85, 1.0], [-0.9, -1.1], [0.9, -1.1]], 1.0, 0.42);
     // the bellflower on its back: its tell and its weak point both
-    const weak = group(root, 0, 3.5, -0.5);
-    add(C(0.08, 0.1, 0.8, 5), moss, 0, 0.3, 0, weak);
-    const bell = add(K(0.55, 0.9, 10), tellMat, 0, 0.85, 0, weak); bell.rotation.x = Math.PI;
-    add(S(0.12), toonMat('#fff4c9'), 0, 0.4, 0, weak);
-    const tail = group(root, 0, 2.4, -2.2);
-    add(C(0.06, 0.08, 1.0, 5), hay, 0, -0.4, 0, tail).rotation.x = 0.3;
-    add(S(0.22), moss, 0, -0.9, -0.15, tail);
+    const weak = group(root, 0, 3.35, -0.5);
+    add(C(0.09, 0.12, 0.7, 10), moss, 0, 0.2, 0, weak);
+    const bell = add(new THREE.LatheGeometry([[0.05, 0], [0.34, 0.08], [0.5, 0.4], [0.55, 0.8], [0.82, 1.12], [0.76, 1.12], [0.48, 0.82]].map(([x, y]) => new THREE.Vector2(x, y)), 24), tellMat, 0, 0.5, 0, weak); bell.material.side = THREE.DoubleSide;
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, m = add(S(0.22), tellMat, Math.sin(a) * 0.78, 1.62, Math.cos(a) * 0.78, weak); m.scale.set(1, 0.45, 1); }
+    add(S(0.2), toonMat('#fff4c9'), 0, 1.35, 0, weak);
+    for (const s of [-1, 1]) { const l = add(S(0.35), moss, s * 0.42, 0.28, 0, weak); l.scale.set(1, 0.25, 0.6); l.rotation.z = s * 0.5; }
+    const tail = group(root, 0, 2.3, -2.05);
+    add(drop(0.3, 1.1), hayHi, 0, -0.35, -0.1, tail).rotation.x = 0.4;
     return { body, head, legs, tail, weak, tell: weak, tellMat };
   },
 
   conebrisk(root) {
-    const add = kit(root, 0.03);
-    const scale = toonMat('#8a5a36'), scaleHi = toonMat('#b07a48'), leg = toonMat('#c9a27a'), belly = toonMat('#f1dcc0'), tailc = toonMat('#c8662f');
-    const tellMat = glow('#e09b5a', '#ff9a4a', 0.1);
-    const body = group(root, 0, 0.95, 0);
-    const core = add(S(0.42), scale, 0, 0, 0, body); core.scale.set(0.9, 1.1, 1);
-    for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) {
-      const a = i / 6 * Math.PI * 2 + r * 0.5, y = -0.25 + r * 0.25;
-      const m = add(K(0.13, 0.24, 4), r === 1 ? scaleHi : scale, Math.cos(a) * 0.36, y, Math.sin(a) * 0.36, body);
-      m.rotation.set(Math.sin(a) * 1.9, 0, -Math.cos(a) * 1.9);
+    const add = kit(root, 0.028);
+    const scale = toonMat('#9a6540'), scaleHi = toonMat('#c48a55'), leg = toonMat('#d8b38a'), belly = toonMat('#f8e6cb'), tailc = toonMat('#e07a3a');
+    const tellMat = glow('#f0a561', '#ff9a4a', 0.12);
+    const body = group(root, 0, 0.6, 0);
+    add(S(0.42), scale, 0, 0, 0, body).scale.set(0.95, 1.0, 1.05);
+    // pine-cone scales in rows, each a soft round flake that overlaps the next
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) {
+      const a = (i + (r % 2) / 2) / 9 * Math.PI * 2, y = -0.2 + r * 0.16, R = 0.42 * Math.sqrt(Math.max(0.2, 1 - (y / 0.44) ** 2)); if (Math.cos(a) > 0.72 && r < 3) continue;
+      const m = add(S(0.13), (r + i) % 3 ? scale : scaleHi, Math.sin(a) * R, y, Math.cos(a) * R, body); m.scale.set(1, 1.15, 0.42); m.rotation.set(-0.45, a, 0, 'YXZ');
     }
-    const weak = group(body, 0, -0.3, 0.1);
-    add(S(0.25), belly, 0, 0, 0, weak).scale.set(1, 0.6, 1.1);
-    const head = group(root, 0, 1.35, 0.35);
-    add(S(0.22), scaleHi, 0, 0, 0, head);
-    add(K(0.12, 0.3, 6), leg, 0, -0.04, 0.24, head).rotation.x = Math.PI / 2;
-    eyes(add, head, 0.11, 0.06, 0.16, 0.06);
-    for (const s of [-1, 1]) add(K(0.07, 0.22, 4), scale, s * 0.12, 0.22, -0.02, head);
-    const legs = fourLegs(add, root, leg, toonMat('#3c2a1e'), [[-0.18, 0.2], [0.18, 0.2], [-0.18, -0.2], [0.18, -0.2]], 0.62, 0.045);
-    const tell = group(root, 0, 1.1, -0.42);
-    const t1 = add(S(0.3), tellMat, 0, 0.2, -0.12, tell); t1.scale.set(0.8, 1.4, 0.8);
-    add(S(0.16), tailc, 0, 0.55, -0.1, tell);
+    const weak = group(body, 0, -0.06, 0.22);
+    add(S(0.27), belly, 0, 0, 0, weak).scale.set(1, 1.1, 0.85);
+    const head = group(root, 0, 1.08, 0.2);
+    add(S(0.33), scaleHi, 0, 0, 0, head).scale.set(1.08, 0.95, 1);
+    add(S(0.17), belly, 0, -0.1, 0.22, head).scale.set(1.25, 0.8, 0.8);
+    add(S(0.05), toonMat('#4a2e2a'), 0, -0.05, 0.37, head).scale.set(1.3, 0.9, 0.8);
+    eyes(add, head, 0.15, 0.05, 0.25, 0.062, false);
+    for (const s of [-1, 1]) { const m = add(drop(0.1, 0.3), scale, s * 0.21, 0.32, -0.02, head); m.rotation.set(Math.PI, 0, s * 0.3); add(S(0.05), tailc, s * 0.25, 0.46, -0.02, head); }
+    const legs = fourLegs(add, root, leg, toonMat('#6a4632'), [[-0.19, 0.2], [0.19, 0.2], [-0.21, -0.18], [0.21, -0.18]], 0.32, 0.085);
+    const tell = group(root, 0, 0.72, -0.4);
+    const t1 = add(S(0.27), tellMat, 0, 0.22, -0.1, tell); t1.scale.set(0.95, 1.5, 0.95);
+    add(S(0.2), tailc, 0, 0.62, 0.0, tell).scale.set(0.95, 1.05, 0.95);
     return { body, head, legs, tail: tell, weak, tell, tellMat };
   },
 
   cragwhistle(root) {
     const add = kit(root, 0.045);
-    const slate = toonMat('#7d8794'), pale = toonMat('#d6dbe2'), moss = toonMat('#6f8f56'), leg = toonMat('#c9a35a'), beak = toonMat('#3f4652');
+    const slate = toonMat('#8794a8'), pale = toonMat('#eef1f6'), moss = toonMat('#7fa35f'), leg = toonMat('#e0b45f'), beak = toonMat('#4b5468'), wing = toonMat('#6d7a90');
     const tellMat = glow('#bfeaff', '#9fe3ff', 0.15);
-    const body = add(S(1.1), slate, 0, 3.4, 0); body.scale.set(0.9, 0.85, 1.4);
-    add(S(1.05), pale, 0, 3.15, 0.35).scale.set(0.8, 0.7, 1.1);
-    // the moss cape over its wings
-    const cape = add(S(1.15), moss, 0, 3.65, -0.25); cape.scale.set(1.05, 0.55, 1.3);
-    const neck = group(root, 0, 3.9, 0.9);
-    const n1 = add(C(0.16, 0.22, 1.5, 7), pale, 0, 0.7, 0.1, neck); n1.rotation.x = 0.25;
-    const head = group(neck, 0, 1.45, 0.3);
-    add(S(0.32), slate, 0, 0, 0, head);
-    eyes(add, head, 0.18, 0.06, 0.15, 0.06);
-    // the flute beak: a long beak with holes that light up before it whistles
-    const tell = group(head, 0, -0.04, 0.3);
-    add(C(0.05, 0.14, 1.6, 7), beak, 0, 0, 0.8, tell).rotation.x = Math.PI / 2;
-    for (let i = 0; i < 4; i++) add(S(0.045), tellMat, 0, 0.09, 0.35 + i * 0.3, tell);
-    const weak = group(head, 0, 0.3, -0.15);
-    for (let i = 0; i < 3; i++) add(K(0.07, 0.55, 5), moss, 0, 0.15, -i * 0.13, weak).rotation.x = -0.7 - i * 0.2;
+    const body = group(root, 0, 2.35, -0.1);
+    add(S(1.25), slate, 0, 0, 0, body).scale.set(0.98, 0.92, 1.18);
+    add(S(1.12), pale, 0, -0.16, 0.36, body).scale.set(0.86, 0.86, 0.95);
+    // wings folded like slates, under a cape of moss
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const m = add(S(0.72), i % 2 ? slate : wing, s * (1.05 + i * 0.05), 0.12 - i * 0.24, -0.25 - i * 0.24, body); m.scale.set(0.28, 0.72, 1.25); m.rotation.x = -0.25; }
+    add(S(1.1), moss, 0, 0.55, -0.3, body).scale.set(1.05, 0.55, 1.05);
+    for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 2.6 + Math.PI, m = add(drop(0.24, 0.6), moss, Math.sin(a) * 1.1, 0.32, -0.3 + Math.cos(a) * 1.05, body); m.rotation.x = -Math.cos(a) * 0.3; }
+    const neck = group(root, 0, 2.95, 0.65);
+    const n1 = add(C(0.3, 0.55, 1.15, 16), pale, 0, 0.45, 0.06, neck); n1.rotation.x = 0.12;
+    const head = group(neck, 0, 1.15, 0.2);
+    add(S(0.6), slate, 0, 0, 0, head).scale.set(1.02, 0.95, 1);
+    add(S(0.42), pale, 0, -0.18, 0.28, head).scale.set(1.15, 0.75, 0.8);
+    eyes(add, head, 0.31, 0.08, 0.42, 0.115, false);
+    // the flute beak: its holes light up before it whistles
+    const tell = group(head, 0, -0.12, 0.5);
+    add(C(0.09, 0.2, 1.05, 14), beak, 0, 0, 0.5, tell).rotation.x = Math.PI / 2; add(new THREE.TorusGeometry(0.1, 0.035, 8, 16), leg, 0, 0, 1.02, tell);
+    for (let i = 0; i < 3; i++) add(S(0.065), tellMat, 0, 0.14 - i * 0.02, 0.28 + i * 0.27, tell);
+    const weak = group(head, 0, 0.5, -0.12);
+    for (let i = -1; i <= 1; i++) { const m = add(drop(0.16, 0.75), i ? moss : tellMat, i * 0.2, 0.22, -0.1, weak); m.rotation.set(Math.PI - 0.45, 0, -i * 0.35); }
     const legs = [];
     for (const s of [-1, 1]) {
-      const g = group(root, s * 0.4, 2.7, 0); add(C(0.06, 0.08, 2.7, 6), leg, 0, -1.35, 0, g);
-      for (const a of [-0.5, 0, 0.5]) add(C(0.03, 0.04, 0.5, 5), leg, Math.sin(a) * 0.2, -2.68, Math.cos(a) * 0.2, g).rotation.x = Math.PI / 2;
+      const g = group(root, s * 0.5, 1.45, 0); add(new THREE.CapsuleGeometry(0.11, 1.15, 5, 12), leg, 0, -0.7, 0, g); add(S(0.17), leg, 0, -0.65, 0.02, g);
+      for (const a of [-0.55, 0, 0.55]) { const m = add(new THREE.CapsuleGeometry(0.08, 0.34, 4, 10), leg, Math.sin(a) * 0.26, -1.36, Math.cos(a) * 0.26, g); m.rotation.set(Math.PI / 2, 0, -a); }
       legs.push(g);
     }
-    const tail = group(root, 0, 3.5, -1.5);
-    for (const s of [-1, 0, 1]) add(K(0.18, 0.9, 5), slate, s * 0.18, 0, -0.3, tail).rotation.x = -Math.PI / 2 - 0.2;
+    const tail = group(root, 0, 2.45, -1.45);
+    for (const s of [-1, 0, 1]) { const m = add(S(0.4), s ? wing : slate, s * 0.3, 0.06, -0.3, tail); m.scale.set(0.55, 0.22, 1.4); m.rotation.set(0.3, -s * 0.3, 0); }
     return { body, head, neck, legs, tail, weak, tell, tellMat };
   },
 
@@ -148,7 +173,8 @@ const BUILD = {
     for (const [x, z] of [[-0.3, -0.2], [0.25, -0.3], [0.05, 0.1]]) add(S(0.08), spot, x, 0.78, z);
     const head = group(root, 0, 0.62, 0.32);
     const cheeks = [];
-    for (const s of [-1, 1]) { add(S(0.16), skin, s * 0.22, 0.12, 0, head); add(S(0.07), toonMat('#ffffff'), s * 0.22, 0.17, 0.1, head); add(S(0.045), toonMat('#241f3d'), s * 0.22, 0.17, 0.15, head); cheeks.push(add(S(0.12), toonMat('#f59bb0'), s * 0.32, -0.05, 0.12, head)); }
+    eyes(add, head, 0.22, 0.16, 0.09, 0.075);
+    for (const s of [-1, 1]) { add(S(0.16), skin, s * 0.22, 0.12, 0, head); cheeks.push(add(S(0.12), toonMat('#f59bb0'), s * 0.32, -0.05, 0.12, head)); }
     const legs = [];
     for (const [x, z, big] of [[-0.42, -0.15, 1], [0.42, -0.15, 1], [-0.28, 0.32, 0], [0.28, 0.32, 0]]) {
       const g = group(root, x, 0.2, z); const m = add(S(big ? 0.2 : 0.12), skin, 0, 0, 0, g); m.scale.set(1, 0.6, big ? 1.5 : 1); legs.push(g);
@@ -163,27 +189,37 @@ const BUILD = {
 
   mossmantle(root) {
     const add = kit(root, 0.05);
-    const moss = toonMat('#4f7a45'), mossHi = toonMat('#7aa45c'), face = toonMat('#3a4a3a'), reed = toonMat('#a8b06a'), drip = toonMat('#8fc7c2');
+    const moss = toonMat('#5f8f52'), mossHi = toonMat('#8fbd6a'), face = toonMat('#dfe8c4'), reed = toonMat('#c0c678'), dropMat = toonMat('#9fdcd6'), bark = toonMat('#8a6f55');
     const tellMat = glow('#f4f0ff', '#e6dcff', 0.35);
-    const body = add(S(1.8), moss, 0, 1.9, 0); body.scale.set(1.1, 1.0, 1.0);
-    add(S(1.3), mossHi, 0.2, 3.0, -0.2).scale.set(1.1, 0.6, 1);
-    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; add(S(0.18), drip, Math.cos(a) * 1.6, 1.1, Math.sin(a) * 1.5).scale.set(0.6, 1.6, 0.6); }
-    for (let i = 0; i < 5; i++) add(C(0.03, 0.04, 1.4, 4), reed, -0.8 + i * 0.35, 3.4, -0.6 - (i % 2) * 0.3).rotation.z = (i - 2) * 0.15;
-    const head = group(root, 0, 2.2, 1.55);
-    add(S(0.6), face, 0, 0, 0, head).scale.set(1.2, 0.8, 0.5);
-    for (const s of [-1, 1]) { add(S(0.13), toonMat('#fff8d8', { emissive: '#ffef9e', emissiveIntensity: 0.6 }), s * 0.25, 0.08, 0.25, head).scale.set(1, 0.6, 0.5); }
-    // two long dangling arms of root and moss
+    const body = group(root, 0, 1.85, 0);
+    add(S(1.8), moss, 0, 0, 0, body).scale.set(1.06, 1.0, 0.98);
+    // a mantle of hanging moss in three tiers, with dew at the tips
+    for (let t = 0; t < 3; t++) for (let i = 0; i < 12; i++) {
+      const a = (i + (t % 2) / 2) / 12 * Math.PI * 2, y = -0.75 + t * 0.72, R = 1.82 * Math.sqrt(1 - (y / 2.05) ** 2); if (Math.cos(a) > 0.78 && t < 3) continue;
+      const m = add(drop(0.42, 1.0), (i + t) % 2 ? moss : mossHi, Math.sin(a) * R * 1.04, y - 0.1, Math.cos(a) * R * 0.97, body); m.rotation.set(-Math.cos(a) * 0.22, 0, Math.sin(a) * 0.22);
+      if (t === 0 && i % 3 === 0) add(S(0.12), dropMat, Math.sin(a) * R * 1.14, y - 0.72, Math.cos(a) * R * 1.06, body);
+    }
+    add(S(1.28), mossHi, 0, 1.05, -0.1, body).scale.set(1.08, 0.62, 1.02);
+    const head = group(root, 0, 2.15, 1.35);
+    add(S(0.92), face, 0, 0, 0, head).scale.set(1.12, 0.86, 0.55);
+    eyes(add, head, 0.4, 0.06, 0.36, 0.17, false);
+    add(S(0.13), bark, 0, -0.12, 0.52, head).scale.set(1.3, 0.8, 0.7);
+    for (let i = -2; i <= 2; i++) { const m = add(drop(0.3, 0.8), mossHi, i * 0.36, 0.72 - Math.abs(i) * 0.09, 0.22, head); m.rotation.set(0.35, 0, i * 0.22); }
+    // two long soft arms with round paws
     const legs = [];
     for (const s of [-1, 1]) {
-      const g = group(root, s * 1.75, 2.6, 0.4);
-      add(C(0.18, 0.26, 2.2, 7), moss, 0, -1.1, 0, g);
-      add(S(0.36), mossHi, 0, -2.25, 0.1, g);
+      const g = group(root, s * 1.72, 2.45, 0.5);
+      add(new THREE.CapsuleGeometry(0.34, 1.35, 6, 16), moss, 0, -0.9, 0, g).rotation.z = s * 0.1;
+      add(S(0.52), mossHi, s * 0.1, -1.95, 0.08, g).scale.set(1, 0.9, 1.05);
+      for (const k of [-1, 0, 1]) add(S(0.15), face, s * 0.1 + k * 0.22, -2.18, 0.48, g);
       legs.push(g);
     }
+    for (const s of [-1, 1]) add(S(0.55), mossHi, s * 0.8, 0.3, 0.75).scale.set(1, 0.6, 1.25);
+    for (const s of [-1, 1]) { const m = add(new THREE.CapsuleGeometry(0.05, 0.9, 4, 8), reed, s * 0.85, 3.5, -0.4); m.rotation.z = -s * 0.25; add(new THREE.CapsuleGeometry(0.13, 0.3, 4, 10), bark, s * 0.97, 4.0, -0.4).rotation.z = -s * 0.25; }
     // the moonlily on its back: it swells before its spores, and it is soft
-    const weak = group(root, 0, 3.55, -0.5);
-    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; const p = add(S(0.32), tellMat, Math.cos(a) * 0.3, 0.1, Math.sin(a) * 0.3, weak); p.scale.set(0.5, 0.25, 1); p.rotation.y = -a; }
-    add(S(0.16), toonMat('#ffe59a'), 0, 0.2, 0, weak);
+    const weak = group(root, 0, 3.45, -0.35);
+    for (let k = 0; k < 2; k++) for (let i = 0; i < 7; i++) { const a = (i + k / 2) / 7 * Math.PI * 2, m = add(S(0.42 - k * 0.1), tellMat, Math.sin(a) * (0.52 - k * 0.22), 0.12 + k * 0.2, Math.cos(a) * (0.52 - k * 0.22), weak); m.scale.set(0.5, 0.24, 1); m.rotation.set(-0.5 - k * 0.35, a, 0, 'YXZ'); }
+    add(S(0.24), toonMat('#ffe59a'), 0, 0.34, 0, weak);
     return { body, head, legs, tail: null, weak, tell: weak, tellMat };
   },
 
@@ -213,35 +249,59 @@ const BUILD = {
   },
 
   kilnhorn(root) {
-    const add = kit(root, 0.05);
-    const clay = toonMat('#b6553a'), wool = toonMat('#6d6670'), woolHi = toonMat('#8c8590'), hoof = toonMat('#2f2629'), pipe = toonMat('#8a3b2a');
+    const add = kit(root, 0.045);
+    const clay = toonMat('#cf6a48'), clayHi = toonMat('#eda27c'), wool = toonMat('#7d7488'), woolHi = toonMat('#a097ab'), hoof = toonMat('#4a3a44'), pipe = toonMat('#a14b34');
     const tellMat = glow('#ffd08a', '#ff9e3a', 0.4);
-    const body = group(root, 0, 2.3, 0);
-    add(S(1.45), wool, 0, 0, 0, body).scale.set(1.0, 0.9, 1.35);
-    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; add(S(0.55), i % 2 ? wool : woolHi, Math.cos(a) * 1.1, 0.5 + (i % 3) * 0.15, Math.sin(a) * 1.4, body); }
-    const head = group(root, 0, 2.6, 1.9);
-    add(S(0.6), clay, 0, 0, 0.1, head).scale.set(0.85, 0.95, 1.25);
-    add(S(0.35), clay, 0, -0.25, 0.7, head);
-    eyes(add, head, 0.3, 0.12, 0.5, 0.07);
-    // hollow horns like kiln pipes, curling back; the tips glow white before a charge
+    const body = group(root, 0, 2.2, -0.15);
+    add(S(1.4), wool, 0, 0, 0, body).scale.set(1.0, 0.92, 1.22);
+    // smoke-coloured wool in round curls
+    for (let r = 0; r < 3; r++) { const n = [11, 9, 5][r], y = [-0.35, 0.45, 1.0][r], R = [1.32, 1.12, 0.6][r]; for (let i = 0; i < n; i++) { const a = (i + r / 2) / n * Math.PI * 2; add(S(0.52 + (i % 3) * 0.05), (i + r) % 2 ? wool : woolHi, Math.sin(a) * R, y, Math.cos(a) * R * 1.22, body); } }
+    const head = group(root, 0, 2.35, 1.75);
+    add(S(0.88), clay, 0, 0, 0, head).scale.set(0.98, 0.95, 0.95);
+    add(S(0.5), clayHi, 0, -0.3, 0.62, head).scale.set(1.15, 0.8, 0.8);
+    add(S(0.11), hoof, -0.17, -0.2, 0.98, head).scale.set(1, 0.8, 0.6); add(S(0.11), hoof, 0.17, -0.2, 0.98, head).scale.set(1, 0.8, 0.6);
+    eyes(add, head, 0.42, 0.14, 0.64, 0.135, false);
+    for (const [x, y] of [[-0.34, 0.76], [0, 0.88], [0.34, 0.76]]) add(S(0.34), woolHi, x, y, 0.2, head);
+    // hollow horns like kiln pipes, curling back; the mouths glow white before a charge
     const weak = group(head, 0, 0.3, -0.1);
     const tips = [];
     for (const s of [-1, 1]) {
-      const h = add(new THREE.TorusGeometry(0.45, 0.17, 7, 12, Math.PI * 1.5), pipe, s * 0.55, 0.1, -0.1, weak);
-      h.rotation.set(0, s * Math.PI / 2, s > 0 ? 0 : Math.PI);
-      tips.push(add(C(0.17, 0.2, 0.12, 8), tellMat, s * 0.62, -0.38, 0.32, weak));
+      const curve = new THREE.CatmullRomCurve3([[0.55, 0.3, 0], [1.05, 0.62, -0.25], [1.5, 0.25, -0.35], [1.5, -0.35, 0.05], [1.25, -0.5, 0.55]].map(([x, y, z]) => new THREE.Vector3(s * x, y, z)));
+      add(new THREE.TubeGeometry(curve, 26, 0.24, 14), pipe, 0, 0, 0, weak);
+      for (const t of [0.35, 0.65]) { const q = curve.getPoint(t), m = add(new THREE.TorusGeometry(0.25, 0.05, 8, 18), clayHi, q.x, q.y, q.z, weak); m.lookAt(q.clone().add(curve.getTangent(t))); }
+      const m = add(S(0.27), tellMat, s * 1.23, -0.51, 0.6, weak); m.scale.set(1, 1, 0.7); tips.push(m);
     }
-    const legs = fourLegs(add, root, clay, hoof, [[-0.8, 1.0], [0.8, 1.0], [-0.85, -1.0], [0.85, -1.0]], 1.35, 0.26);
-    const tail = group(root, 0, 2.6, -1.9);
-    add(S(0.4), woolHi, 0, 0, 0, tail);
+    const legs = fourLegs(add, root, clay, hoof, [[-0.72, 0.9], [0.72, 0.9], [-0.75, -1.05], [0.75, -1.05]], 1.15, 0.36);
+    const tail = group(root, 0, 2.5, -1.85);
+    add(S(0.42), woolHi, 0, 0, 0, tail);
     return { body, head, legs, tail, weak, tell: weak, tellMat, tips };
   },
 };
 
+const PAINT = toonMat('#ffffff', { vertexColors: true });
+/** Parts that never move on their own become one mesh each group, so a monster of sixty shapes costs a dozen draws. Then the ink lines. */
+function weld(root, keep) {
+  const groups = []; root.updateMatrixWorld(true); root.traverse((o) => { if (!o.isMesh) groups.push(o); });
+  for (const g of groups) {
+    const piles = new Map();
+    for (const m of g.children) {
+      if (!m.isMesh || m.children.length || keep.has(m)) continue;
+      const plain = m.material.isMeshToonMaterial && m.material.emissive.getHex() === 0 && !m.material.transparent, key = (plain ? 'paint' : m.material.uuid) + (m.userData.ink || 0);
+      if (!piles.has(key)) piles.set(key, { plain, list: [] }); piles.get(key).list.push(m);
+    }
+    for (const { plain, list } of piles.values()) {
+      if (list.length < 2) continue;
+      const one = new THREE.Mesh(mergeGeometries(list.map((m) => { m.updateMatrix(); const q = part(m.geometry, plain ? '#' + m.material.color.getHexString() : null).applyMatrix4(m.matrix); m.geometry.dispose(); return q; })), plain ? PAINT : list[0].material);
+      one.userData.ink = list[0].userData.ink; for (const m of list) g.remove(m); g.add(one);
+    }
+  }
+  const lines = []; root.traverse((o) => { if (o.isMesh && o.userData.ink) lines.push(o); }); for (const m of lines) addOutline(m, m.userData.ink);
+}
 /** A fresh rig for one monster (each has its own glowing material so each can warn on its own). */
 export function build(kindId) {
   const root = new THREE.Group();
   const rig = BUILD[kindId](root);
+  weld(root, new Set(Object.values(rig).flat()));
   rig.root = root;
   root.visible = false;
   return rig;
@@ -265,5 +325,6 @@ export function nest(kindId) {
   if (n.stones) for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(new THREE.DodecahedronGeometry(n.r * 0.22, 0), toonMat(n.ring), Math.cos(a) * n.r, n.r * 0.15, Math.sin(a) * n.r); }
   const eggMat = n.glow ? toonMat(n.egg, { emissive: n.egg, emissiveIntensity: 0.5 }) : toonMat(n.egg);
   for (let i = 0; i < 3; i++) { const a = i * 2.1; const m = add(S(n.r * 0.18), eggMat, Math.cos(a) * n.r * 0.35, n.r * 0.16, Math.sin(a) * n.r * 0.35); m.scale.y = 1.25; }
+  weld(g, new Set());
   return g;
 }

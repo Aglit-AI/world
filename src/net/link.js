@@ -5,8 +5,8 @@
 import { PROTOCOL, NET, decodeSnapshot } from './protocol.js';
 import { createPace } from './play.js';
 
-const KEY = 'aglit-world.seat', RETRY = [500, 1000, 2000, 4000, 6000, 8000, 10000];
-const BEAT = 2000, DEAD = 6000;             // ms between pings; a seated player hears something every second, so this much silence is a dead line
+const KEY = 'aglit-world.seat', RETRY = [200, 600, 1200, 2500, 4000, 6000];
+const BEAT = 2000, DEAD = 9000;             // ms between pings; a seated player hears something every second, so this much silence is a dead line
 const FULL = 2048;                          // bytes still waiting to leave: positions are skipped, they would only arrive stale
 const store = () => { try { return window.sessionStorage; } catch { return null; } };
 /** { room, seat, paid (number of the last reward this game has had) } or null. */
@@ -38,7 +38,7 @@ export function createLink(on) {
     raw(buf) { if (link.status === 'on' && ws && ws.readyState === 1 && ws.bufferedAmount < FULL) { ws.send(buf); return true; } return false; },
     /** Rewards are numbered and repeated until they are confirmed: true for one this game has not had yet. */
     fresh(m) {
-      if (!(m.r > 0)) return true;
+      if (!m.pay || !(m.r > 0)) return true;             // other messages have an r of their own (a ride, a turn, a row)
       if (m.r <= paid) return false;
       paid = m.r; if (seat) writeSeat({ ...seat, paid });
       return true;
@@ -124,9 +124,13 @@ export function createLink(on) {
     if (code === 4004) { over('Nobody played in the room for a long time, so it closed. You are back in your own world.'); return; }
     if (!hello || hello.t !== 'back') { over('No game server answers here. You can keep playing on your own.'); return; }
     if (!lostAt) lostAt = performance.now();
-    if (performance.now() - lostAt > NET.SEAT_HOLD_MS) { over('The connection did not come back. You are back in your own world.'); return; }
+    if (performance.now() - lostAt > NET.SEAT_HOLD_MS) { over('The connection did not come back. You are back in your own world.', 'lost'); return; }
     set('lost');
-    retryT = setTimeout(dial, RETRY[Math.min(tries++, RETRY.length - 1)]);
+    retryT = setTimeout(dial, RETRY[Math.min(tries++, RETRY.length - 1)] * (0.8 + Math.random() * 0.5));   // not everybody at the same moment
   }
+  // the network or the page woke up: do not sit out the wait
+  const wake = () => { if (link.status === 'lost' && !ws) { tries = 0; dial(); } };
+  window.addEventListener('online', wake);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
   return link;
 }

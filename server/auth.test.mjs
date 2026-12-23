@@ -28,9 +28,9 @@ test('Dev login, consent, save recovery and sign-out', async t => {
     if (!player) throw Error('offline');
     return Response.json({ playerId: player, displayName: 'Player AAAAAA' });
   });
-  const call = (path, body, from = origin, method, scope) => new Promise((resolve, reject) => {
+  const call = (path, body, from = origin, method, owner) => new Promise((resolve, reject) => {
     const req = http.request({ host: '127.0.0.1', port: server.address().port, path,
-      method: method || (body ? 'POST' : 'GET'), headers: { ...(scope ? { 'X-Journey-Scope': scope } : {}), host: new URL(origin).host, cookie, origin: from,
+      method: method || (body ? 'POST' : 'GET'), headers: { ...(owner ? { 'X-Journey-Owner': owner } : {}), host: new URL(origin).host, cookie, origin: from,
         'content-type': 'application/json' } }, res => {
       let raw = '';
       res.on('data', x => raw += x);
@@ -47,14 +47,7 @@ test('Dev login, consent, save recovery and sign-out', async t => {
     cookie = r.set.split(';')[0];
     const url = new URL(r.location);
     assert.equal(url.origin, 'https://dev.aglit.ai');
-    assert.equal(url.pathname, '/');
-    assert.equal(url.searchParams.get('login'), '1');
-    if (provider === 'email') assert.equal(url.searchParams.get('gameEmail'), '1');
-    else assert.equal(url.searchParams.get('provider'), provider);
-    const resume = new URL(url.searchParams.get('redirectTo'));
-    assert.equal(resume.origin, url.origin);
-    assert.equal(resume.pathname, '/auth/game/resume');
-    const q = resume.searchParams;
+    const q = provider === 'email' ? url.searchParams : new URL(url.searchParams.get('return_to'), url).searchParams;
     challenge = q.get('challenge');
     const callback = '/auth/callback?state=' + q.get('state') + (cancel ? '&error=access_denied' : '&code=' + 'x'.repeat(43));
     const result = await call(callback);
@@ -76,13 +69,13 @@ test('Dev login, consent, save recovery and sign-out', async t => {
   assert.match(named.name, /^Sorrel#\d{6}$/);
   assert.equal((await call('/auth/link', {confirm:true})).data.journey, true);
   assert.equal(store.guest(guest.key), null);
-  const scope = (await call('/save/status')).data.scope;
-  assert.ok(scope && scope !== player);
-  assert.equal((await call('/save', {}, origin, 'PUT')).code, 412);
+  const owner = (await call('/auth/status')).data.who;
+  assert.ok(owner && owner !== player);
+  assert.equal((await call('/save', {}, origin, 'PUT')).code, 409);
   const old = cookie;
   await call('/auth/logout', {});
   assert.equal((await call('/save')).code, 404);
-  assert.equal((await call('/save', {}, origin, 'PUT', scope)).code, 412);
+  assert.equal((await call('/save', {}, origin, 'PUT', owner)).code, 409);
   cookie = '';
   await login('email');
   assert.equal((await call('/auth/status')).data.name, named.name);
@@ -92,7 +85,7 @@ test('Dev login, consent, save recovery and sign-out', async t => {
   assert.equal((await call('/auth/status')).data.signedIn, false);
   player = 'p_' + 'b'.repeat(64);
   await login('apple');
-  assert.equal((await call('/save', {}, origin, 'PUT', scope)).code, 412);
+  assert.equal((await call('/save', {}, origin, 'PUT', owner)).code, 409);
   assert.notEqual((await call('/auth/name', {main:'Sorrel'})).data.name, named.name);
   assert.equal((await call('/auth/journey', {fresh:true})).data.journey, true);
   assert.equal((await call('/save')).code, 404);

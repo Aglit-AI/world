@@ -16,7 +16,7 @@ export function turn(kind, d) {
 // screen to push aside, then test everything at once. The hall turns the same mirrors on the guardian.
 export const ROOMS = [
   { id: 'r1', name: 'Hall of the First Light', z0: -570, src: [0, 3, 0], need: ['goal'],
-    hint: 'Turn the mirror so the lamp light reaches the socket.',
+    hint: 'Turn the mirror so the dwamp light reaches the socket.',
     pieces: [
       { id: 'm', t: 'mirror', at: [3, 3], states: ['/', '\\'], s: 0 },
       { id: 'goal', t: 'socket', at: [3, 6] },
@@ -59,6 +59,9 @@ export const HALL = { id: 'hall', name: 'The Warden\'s Hall', z0: -442, src: [0,
     { id: 'b', t: 'mirror', at: [3, 6], states: ['/', '\\'], s: 1 },
   ] };
 /** The answers, for the check script and the testing panel. */
+/** The ground the temple covers. On the map it stands over deep sea: the server asks here before it says nobody walks on water. */
+export const BOUNDS = { x0: -594, z0: -592, x1: -554, z1: HALL.z0 + N * 4 + 2 };
+export const inTemple = (x, z) => x > BOUNDS.x0 && x < BOUNDS.x1 && z > BOUNDS.z0 && z < BOUNDS.z1;
 export const SOLVE = { r1: { m: 1 }, r2: { a: 1, b: 0 }, r3: { u: 0, d: 1, screen: 1 }, r4: { p: 1, q: 0, r: 0, s: 1, x: 0 } };
 
 export function cellOf(p, st) {

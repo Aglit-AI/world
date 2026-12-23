@@ -17,16 +17,30 @@ step=${1:-}; shift || true
 
 # ---- private settings: KEY=value lines only, never run as code
 settings=${AGLITICA_SHIP_ENV:-$root/.aglit/ship.env}
-[ -f "$settings" ] || { echo "No private settings at $settings (see SHIP.md)."; exit 1; }
-REPO= HOST= INCOMING= ORIGIN= FRAMES= PUBLIC=1 WORK="$HOME/.aglit-ai/aglitica-ship" SMOKE_PORT=8797 REMOTE_SMOKE_PORT=8798 REMOTE_NODE=node
+# A clean Check checkout needs only a trusted source. Other steps require the private file.
+REPO= HOST= INCOMING= ORIGIN= LOGIN= FRAMES= PUBLIC=1 WORK="$HOME/.aglit-ai/aglitica-ship" SMOKE_PORT=8797 REMOTE_SMOKE_PORT=8798 REMOTE_NODE=node
 PREPARE= BACKUP= ACTIVATE= ROLLBACK= HEALTH= KEEP=3
+check_port=
+if [ "$step" = check ] && [ -z "${AGLITICA_SHIP_ENV:-}" ] && [ ! -e "$settings" ] && [ ! -L "$settings" ]; then
+  REPO=$(git remote get-url origin)
+  case "$REPO" in
+    # Registrations can check the same commit concurrently. Keep their files and ports separate.
+    git@github.com:Aglit-AI/world.git) WORK=$WORK/check-ssh; check_port=18780 ;;
+    https://github.com/Aglit-AI/world.git) WORK=$WORK/check-https; check_port=18880 ;;
+    git@github.com:Aglit-AI/aglit-demo.git) WORK=$WORK/check-legacy; check_port=18980 ;;
+    *) echo "Unrecognized repository. Nothing was run." >&2; exit 1 ;;
+  esac
+  settings=/dev/null
+else
+  [ -f "$settings" ] || { echo "No private settings at $settings (see SHIP.md)."; exit 1; }
+fi
 while IFS= read -r line || [ -n "$line" ]; do
   [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
   [[ $line =~ ^([A-Z_]+)=(.*)$ ]] || { echo "Not a setting line in $settings: ${line%%=*}"; exit 1; }
   k=${BASH_REMATCH[1]} v=${BASH_REMATCH[2]}
   [[ $v =~ ^\"(.*)\"$ || $v =~ ^\'(.*)\'$ ]] && v=${BASH_REMATCH[1]}
   case $k in
-    REPO|HOST|INCOMING|ORIGIN|FRAMES|PUBLIC|WORK|SMOKE_PORT|REMOTE_SMOKE_PORT|REMOTE_NODE|PREPARE|BACKUP|ACTIVATE|ROLLBACK|HEALTH|KEEP) printf -v "$k" '%s' "$v" ;;
+    REPO|HOST|INCOMING|ORIGIN|LOGIN|FRAMES|PUBLIC|WORK|SMOKE_PORT|REMOTE_SMOKE_PORT|REMOTE_NODE|PREPARE|BACKUP|ACTIVATE|ROLLBACK|HEALTH|KEEP) printf -v "$k" '%s' "$v" ;;
     *) echo "Unknown setting $k in $settings"; exit 1 ;;
   esac
 done < "$settings"
@@ -69,13 +83,15 @@ check)
   # Code from outside contributors never runs here: the commit must already be on main in our own repository.
   need REPO
   [ "$(git remote get-url origin)" = "$REPO" ] || fail "This checkout's origin is not our repository. Nothing was run."
-  git fetch --quiet --no-tags origin main
-  git merge-base --is-ancestor "$commit" refs/remotes/origin/main || fail "$short is not on main in our repository. Nothing was run."
+  # The old registration predates the rename. Always verify its commit against the current repository.
+  if [ "$REPO" = git@github.com:Aglit-AI/aglit-demo.git ]; then REPO=git@github.com:Aglit-AI/world.git; fi
+  git fetch --quiet --no-tags "$REPO" refs/heads/main
+  git merge-base --is-ancestor "$commit" FETCH_HEAD || fail "$short is not on main in our repository. Nothing was run."
   rm -rf "$work"; mkdir -p "$work/src"
   git archive "$commit" | tar -x -C "$work/src"
   cd "$work/src"
   echo "Checking $short"
-  git -C "$root" ls-tree -r --name-only "$commit" | grep -E '\.m?js$' | xargs -P 2 -n 20 node --check
+  git -C "$root" ls-tree -r --name-only "$commit" | grep -E '\.m?js$' | xargs -P 4 -n 1 node --check   # node checks one file per call
   for v in validate validate-systems validate-hunt; do
     node "tools/$v.mjs" > "$work/$v.log" 2>&1 || { tail -n 40 "$work/$v.log"; fail "tools/$v.mjs failed."; }
     echo "  ok    tools/$v.mjs"
@@ -85,10 +101,11 @@ check)
     echo "  ok    tools/check/modules.mjs"
   fi
   # playing together, built from the same files: each check starts its own server on its own port
-  for c in server/check.mjs server/worldcheck.mjs server/huntcheck.mjs server/buildcheck.mjs; do
+  for c in server/check.mjs server/worldcheck.mjs server/huntcheck.mjs server/buildcheck.mjs server/authcheck.mjs; do
     [ -f "$c" ] || continue
     log="$work/$(basename "$c" .mjs).log"
-    node "$c" > "$log" 2>&1 || { grep -E 'FAIL' "$log" | head -n 20; tail -n 5 "$log"; fail "$c failed."; }
+    if [ -n "$check_port" ]; then check_port=$((check_port + 1)); fi
+    node "$c" "$check_port" > "$log" 2>&1 || { grep -E 'FAIL' "$log" | head -n 20; tail -n 5 "$log"; fail "$c failed."; }
     echo "  ok    $c ($(grep -c '  ok ' "$log") checks)"
   done
   echo "$commit checked $(date -u +%FT%TZ)" > "$work/check"
@@ -100,8 +117,11 @@ package)
   rm -rf "$work/out" "$work/package.tar"
   frames=(); for f in $FRAMES; do frames+=(--frame "$f"); done
   public=(); [ "$PUBLIC" = 1 ] && public=(--public)
+  # sign-in only when the settings name the login service; without it players play without an account
+  login=(); [ -n "$LOGIN" ] && login=(--login "$LOGIN")
+  if [ -n "$LOGIN" ]; then echo "With sign-in."; else echo "Without sign-in: LOGIN is not set."; fi
   # a Production package: sign-in is not previewed, the gateway reports each player's address, one version id
-  node "$root/tools/pack-release.mjs" "$work/out" --from "$work/src" --origin "$ORIGIN" ${frames[@]+"${frames[@]}"} --forwarded --environment production ${public[@]+"${public[@]}"} --version "$version"
+  node "$root/tools/pack-release.mjs" "$work/out" --from "$work/src" --origin "$ORIGIN" ${frames[@]+"${frames[@]}"} --forwarded --environment production ${public[@]+"${public[@]}"} ${login[@]+"${login[@]}"} --version "$version"
   if grep -rlE "child_process|worker_threads|node:vm|node:cluster|[^.a-zA-Z]eval\(|new Function" "$work/out/server"; then fail "These packed server files could start code. Not packaged."; fi
   node "$root/tools/ship/smoke.mjs" "$work/out" "$SMOKE_PORT"
   ( cd "$work" && COPYFILE_DISABLE=1 tar -cf package.tar out )

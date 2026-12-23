@@ -1,0 +1,134 @@
+// =============================================================================
+// Aglitica — climb/solids.js
+// Every built thing with its real height (CLIMB.md). Pure: no three.js, no DOM, so the game and the server ask the same questions.
+//
+//   a solid   { x, z, r } or { x, z, hx, hz, c, s }   its footprint; c, s = cos and sin of its yaw
+//             lo, top     world height of its underside (-Infinity: down into the ground) and of its top (Infinity: nobody gets up there)
+//             ridge, rise a pitched roof: ridge runs along local 'x' or 'z', top is the height at the eaves, rise what the ridge adds
+//             dome        a round roof: what the middle adds
+//             tilt, thick a ramp: top is its height along local -z, the surface climbs by tilt to local +z, its underside lies thick below it
+//             kind        'wall' | 'rock' | 'thing' | 'roof' | 'smooth' (no hold for hands) | 'plant' | 'folk'
+//
+// A solid stands in the way of feet at height y only where lo <= y < its surface. Above that it is a floor, below lo it is a ceiling.
+// =============================================================================
+const CS = 8, KEY = (i, j) => (i + 4096) * 8192 + (j + 4096), clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+export function box(x, z, hx, hz, yaw = 0, lo = -Infinity, top = Infinity, kind = 'wall', more = null) { return { x, z, hx, hz, c: Math.cos(yaw), s: Math.sin(yaw), lo, top, kind, ...more }; }
+export function round(x, z, r, lo = -Infinity, top = Infinity, kind = 'wall', more = null) { return { x, z, r, lo, top, kind, ...more }; }
+
+const _l = { d: 0, x: 0, z: 0, u: 0, v: 0 };
+/** How far (x, z) is from the footprint of q (0 inside). _l keeps the nearest point, in world metres and in the solid's own. */
+function near(q, x, z) {
+  const dx = x - q.x, dz = z - q.z;
+  if (q.r !== undefined) { const d = Math.hypot(dx, dz), k = d > q.r ? q.r / d : 1; _l.u = dx * k; _l.v = dz * k; _l.x = q.x + _l.u; _l.z = q.z + _l.v; return (_l.d = Math.max(0, d - q.r)); }
+  const u = dx * q.c - dz * q.s, v = dx * q.s + dz * q.c, a = clamp(u, -q.hx, q.hx), b = clamp(v, -q.hz, q.hz);
+  _l.u = a; _l.v = b; _l.x = q.x + a * q.c + b * q.s; _l.z = q.z - a * q.s + b * q.c; return (_l.d = Math.hypot(u - a, v - b));
+}
+/** Height of the surface of q over the point near() found last. */
+function surface(q) {
+  if (q.tilt) return q.top + q.tilt * (_l.v / q.hz + 1) / 2;
+  if (q.ridge) return q.top + q.rise * (q.ridge === 'x' ? 1 - Math.abs(_l.v) / q.hz : 1 - Math.abs(_l.u) / q.hx);
+  if (q.dome) return q.top + q.dome * Math.sqrt(Math.max(0, 1 - (_l.u * _l.u + _l.v * _l.v) / (q.r * q.r)));
+  return q.top;
+}
+/** Height of its underside there. */
+const HEAD = 1.15, under = (q) => (q.tilt ? surface(q) - q.thick : q.lo);
+export function surfaceOf(q, x, z) { near(q, x, z); return surface(q); }
+export const covers = (q, x, z, pad = 0) => near(q, x, z) <= pad;
+
+/** A set of solids that rarely changes, in a grid. */
+export function createStore() {
+  let grid = new Map(), all = [];
+  return {
+    get all() { return all; },
+    add(q) { all.push(q); const R = q.r !== undefined ? q.r : Math.hypot(q.hx, q.hz); for (let j = Math.floor((q.z - R) / CS); j <= Math.floor((q.z + R) / CS); j++) for (let i = Math.floor((q.x - R) / CS); i <= Math.floor((q.x + R) / CS); i++) { const k = KEY(i, j), l = grid.get(k); if (l) l.push(q); else grid.set(k, [q]); } return q; },
+    clear() { grid = new Map(); all = []; },
+    /** visit(q) for all that may touch the circle; some more than once. */
+    near(x, z, r, visit) { for (let j = Math.floor((z - r) / CS); j <= Math.floor((z + r) / CS); j++) for (let i = Math.floor((x - r) / CS); i <= Math.floor((x + r) / CS); i++) { const l = grid.get(KEY(i, j)); if (l) for (let n = 0; n < l.length; n++) visit(l[n]); } },
+  };
+}
+
+/** The questions, over several sources: each { near(x, z, r, visit) }. */
+export function createSolids(sources) {
+  const each = (x, z, r, visit) => { for (let n = 0; n < sources.length; n++) sources[n].near(x, z, r, visit); };
+  /** Push a circle at foot height y out of what is in its way there. out: { x, z, hit }. */
+  function resolve(x, z, r, y, out) {
+    let px = x, pz = z, hit = false, moved = false;
+    const push = (q) => {
+      const d = near(q, px, pz); if (d >= r || q.lo > y || surface(q) <= y || (q.tilt && under(q) > y + HEAD)) return;
+      const nx = _l.x, nz = _l.z, u = _l.u, v = _l.v; moved = hit = true;
+      if (d > 1e-4) { const k = r / d; px = nx + (px - nx) * k; pz = nz + (pz - nz) * k; return; }
+      if (q.r !== undefined) { const l = Math.hypot(u, v), R = q.r + r; if (l > 1e-4) { px = q.x + u / l * R; pz = q.z + v / l * R; } else px = q.x + R; return; }
+      if (q.tilt && surface(q) - q.thick > y - 0.3) { const k = ((y + HEAD + q.thick - q.top) / q.tilt * 2 - 1) * q.hz + 0.01; if (k <= q.hz) { px += (k - v) * q.s; pz += (k - v) * q.c; return; } }     // under a ramp: back to where the head has room
+      let a = u, b = v; if (q.hx - Math.abs(u) < q.hz - Math.abs(v)) a = (u < 0 ? -1 : 1) * (q.hx + r); else b = (v < 0 ? -1 : 1) * (q.hz + r);
+      px = q.x + a * q.c + b * q.s; pz = q.z - a * q.s + b * q.c;
+    };
+    for (let n = 0; n < 3; n++) { moved = false; each(px, pz, r, push); if (!moved) break; }
+    out.x = px; out.z = pz; out.hit = hit; return out;
+  }
+  /** The highest top at or below y that carries feet at (x, z), or -1e9. pad: how far over the edge a foot still holds. */
+  function floor(x, z, y, pad = 0.3) { let h = -1e9; each(x, z, pad, (q) => { if (q.top > y || near(q, x, z) > pad) return; const t = surface(q); if (t <= y && t > h) h = t; }); return h; }
+  /** The lowest underside above y over (x, z), or Infinity. */
+  function ceiling(x, z, y) { let h = Infinity; each(x, z, 0.1, (q) => { if ((q.tilt || (q.lo > y && q.lo < h)) && near(q, x, z) <= 0.1) { const u = under(q); if (u > y && u < h) h = u; } }); return h; }
+  /** What fills the point (x, z) at height y, or null. */
+  function at(x, z, y) { let f = null; each(x, z, 0.01, (q) => { if (!f && near(q, x, z) <= 0.01 && under(q) <= y && surface(q) > y) f = q; }); return f; }
+  /** Going up from height y at (x, z) through everything that is stacked there: where it ends. what.q = the solid on top. */
+  function column(x, z, y, what = {}) {
+    let t = y, go = true; what.q = null;
+    for (let n = 0; go && n < 8; n++) { go = false; each(x, z, 0.01, (q) => { if (near(q, x, z) > 0.01 || under(q) > t + 0.6) return; const h = surface(q); if (h > t + 1e-4) { t = h; what.q = q; go = true; } }); }
+    return t;
+  }
+  return { sources, each, resolve, floor, ceiling, at, column };
+}
+
+/**
+ * The way over what stands ahead of feet at (x, z, y), looking along the unit vector (ux, uz), or null when nothing is there.
+ *   d      metres to its face        kind   of the solid that is touched        top   where the wall ends, seen from here
+ *   lip    { x, z, y } the outer edge up there (a roof reaches further out than its wall)   or null: something covers it
+ *   land   { x, z, y } a place to stand just behind that edge, or null: no room
+ *   into   1 when looking straight at the face, 0 along it; nx, nz points away from it
+ *   deep   how thick it is up there, at most 1.6 m measured       over  { x, z } just behind it
+ */
+export function survey(S, x, z, y, ux, uz, far, step, ground) {
+  let d = 0, q = null; for (d = 0.2; d <= far; d += 0.08) { q = S.at(x + ux * d, z + uz * d, y + step); if (q) break; }
+  if (!q || ((q.ridge || q.dome || q.tilt) && near(q, x, z) <= (q.tilt ? far + 0.4 : 0.35) && Math.abs(surface(q) - y) < 0.5)) return null;     // the roof one is standing on is a slope, not a wall
+  near(q, x, z); const nd = Math.hypot(x - _l.x, z - _l.z) || 1, nx = (x - _l.x) / nd, nz = (z - _l.z) / nd;
+  const w = {}, top = S.column(x + ux * (d + 0.06), z + uz * (d + 0.06), y + step, w), out = { d, into: -(nx * ux + nz * uz), nx, nz, kind: q.kind, q, top, lip: null, land: null, deep: 0, over: null };
+  if (!w.q) return null;                             // only a corner is grazed
+  if (top === Infinity || w.q.kind === 'plant' || w.q.kind === 'folk') { out.kind = w.q.kind === 'smooth' ? 'smooth' : w.q.kind; return out; }
+  // outwards to the edge: over the hero's head a roof may stick out
+  let e = d + 0.06; for (let n = 0; ; n++) { const t = S.at(x + ux * (e - 0.08), z + uz * (e - 0.08), top - 0.06) || overhang(S, x + ux * (e - 0.08), z + uz * (e - 0.08), top); if (!t) break; e -= 0.08; if (n > 20) return out; }
+  const ex = x + ux * e, ez = z + uz * e; let ey = S.column(ex, ez, y + step); if (S.at(ex, ez, y + step) === null) ey = edgeTop(S, ex, ez, top); out.lip = { x: ex, z: ez, y: ey, e };
+  for (; out.deep < 1.6; out.deep += 0.08) if (S.floor(ex + ux * out.deep, ez + uz * out.deep, top + 0.7, 0.01) < top - 0.5) break;
+  out.over = { x: ex + ux * (out.deep + 0.42), z: ez + uz * (out.deep + 0.42) };
+  const lx = ex + ux * Math.min(0.34, out.deep * 0.5), lz = ez + uz * Math.min(0.34, out.deep * 0.5), ly = Math.max(S.floor(lx, lz, top + 0.9, 0.01), ground(lx, lz));
+  if (ly > -1e8 && fits(S, lx, lz, ly, ground)) out.land = { x: lx, z: lz, y: ly };
+  return out;
+}
+/** Part of a roof that ends a little lower than its wall touches it. */
+function overhang(S, x, z, top) { let f = null; S.each(x, z, 0.01, (q) => { if (!f && (q.ridge || q.dome || q.lo > -Infinity) && near(q, x, z) <= 0.01 && under(q) <= top && surface(q) > top - 1.6) f = q; }); return f; }
+function edgeTop(S, x, z, top) { const q = overhang(S, x, z, top); return q ? surfaceOf(q, x, z) : top; }
+/** Is there room for a hero to stand with feet at y? */
+export function fits(S, x, z, y, ground) { if (ground(x, z) > y + 0.3 || S.ceiling(x, z, y + 0.1) < y + 1.5) return false; const o = S.resolve(x, z, 0.3, y + 0.46, _f); return Math.hypot(o.x - x, o.z - z) < 0.12; }
+const _f = { x: 0, z: 0, hit: false };
+
+// ---------- the server's question ----------
+/** Does the straight way a -> b pass through the core of a wall that is higher than both ends? Starting inside is let go, so nobody is locked in. */
+export function through(S, a, b, give = 0.7) {
+  const y = Math.max(a.y, b.y) + give, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, R = Math.hypot(b.x - a.x, b.z - a.z) / 2; let bad = null;
+  S.each(mx, mz, R + 0.1, (q) => {
+    if (bad || q.lo > y || q.top + (q.rise || q.dome || q.tilt || 0) <= y) return;
+    let t0 = 0, t1 = 1;
+    if (q.r !== undefined) {
+      const r = Math.max(0.05, q.r - 0.3), dx = b.x - a.x, dz = b.z - a.z, fx = a.x - q.x, fz = a.z - q.z, A = dx * dx + dz * dz, B = fx * dx + fz * dz, C = fx * fx + fz * fz - r * r, D = B * B - A * C;
+      if (C <= 0 || A < 1e-9 || D <= 0) return; t0 = (-B - Math.sqrt(D)) / A; t1 = (-B + Math.sqrt(D)) / A; if (t0 > 1 || t1 < 0) return; t0 = Math.max(0, t0); t1 = Math.min(1, t1);
+    } else {
+      const hx = Math.max(0.03, q.hx - 0.3), hz = Math.max(0.03, q.hz - 0.3), ax = (a.x - q.x) * q.c - (a.z - q.z) * q.s, az = (a.x - q.x) * q.s + (a.z - q.z) * q.c, bx = (b.x - q.x) * q.c - (b.z - q.z) * q.s, bz = (b.x - q.x) * q.s + (b.z - q.z) * q.c;
+      if (Math.abs(ax) <= hx && Math.abs(az) <= hz) return;
+      for (const [p, d, h] of [[ax, bx - ax, hx], [az, bz - az, hz]]) { if (Math.abs(d) < 1e-9) { if (Math.abs(p) > h) return; continue; } const u = (-h - p) / d, v = (h - p) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); }
+      if (t0 > t1) return;
+    }
+    const t = (t0 + t1) / 2; if (surfaceOf(q, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t) > y && under(q) <= (q.tilt ? y + 0.4 : y)) bad = q;
+  });
+  return bad;
+}

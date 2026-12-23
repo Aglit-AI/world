@@ -16,7 +16,7 @@ Changes: 24 clips re-expressed as rotations of a T-posed humanoid and packed int
 
 CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
 
-Code loaded from the CDN: three.js r160 (MIT), @pixiv/three-vrm 3.6.1 (MIT).
+Code libraries, served from assets/vendor with their licences: three.js r160 (MIT), @pixiv/three-vrm 3.6.1 (MIT).
 
 Scenery (assets/anime/world), licence CC0 1.0
   Nature, village and prop models: Quaternius (https://quaternius.com), Stylized Nature, Medieval Village and Fantasy Props MegaKits
@@ -26,4 +26,4 @@ Changes: selected, packed into world.bin, textures reduced to 1024 px at most an
 Costumes, added hair, accessories and emblems of the four heroes: this game's own designs, modelled and painted in code
 (src/anime/costumes.js, garments.js). The round portraits are pictures of those models (src/anime/portraits.js).
 
-Townsfolk (src/anime/villagers.js): the nine villagers of Lanternrest reuse the four base bodies above; hair, clothes, hats, beards and colours are made in code.
+Townsfolk (src/anime/villagers.js): the nine villagers of Dwampville reuse the four base bodies above; hair, clothes, hats, beards and colours are made in code.

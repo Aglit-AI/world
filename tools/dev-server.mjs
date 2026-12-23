@@ -1,16 +1,18 @@
 // Shows this folder for trying edits before they are released, but only whole versions whose files fit together.
 //   bash tools/dev.sh        (starts this file with its rights cut down, and again after a change to the server)
 //   node tools/dev-server.mjs --origin https://dev.example:8448 [--port 8794] [--frame https://console.example]... [--data <folder>]
+//   node tools/dev-server.mjs --origin http://localhost:8794     (just this computer: local play, no sign-in)
 // Many people save files here at once. tools/check/versions.mjs waits until the files stop changing, checks that every module parses
 // and every import is there, and only then switches the page to them, all at once; until then the last good version is served. A page
 // that is open keeps the version it started with. See what is served and what is held back: /health (version) and /dev/log.
 // Playing together, the players' limits, the Creator link and the kept journeys are the same modules, set the same way, as in a
-// hosted release (server/hosted.mjs). Only live replies from a language model are missing here.
+// hosted release (server/hosted.mjs). Live replies from the characters come from Apple's model on this Mac, and only with --origin
+// http://localhost:<port>: a Dev server that others reach never runs it. /health says under "voice" whether they work, and if not why.
 // Never make this public: it shows work nobody has reviewed. It listens on this computer only (127.0.0.1) and refuses requests that
 // arrive through Tailscale Funnel. Plain Node without packages, the same on Windows and Mac.
 import http from 'node:http';
 import path from 'node:path';
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { staticHandler } from '../server/static.mjs';
 import { exactOrigin } from '../server/hosted.mjs';
@@ -21,7 +23,7 @@ import { createVersions } from './check/versions.mjs';
 import { checkFiles, closure } from './check/modules.mjs';
 
 const args = process.argv.slice(2), all = (name) => args.flatMap((a, i) => (a === name ? [args[i + 1]] : []));
-const self = fileURLToPath(import.meta.url), root = path.dirname(path.dirname(self)), origin = exactOrigin(all('--origin')[0]), data = all('--data')[0];
+const self = fileURLToPath(import.meta.url), root = path.dirname(path.dirname(self)), given = all('--origin')[0], own = /^http:\/\/localhost:\d{2,5}$/.test(given || ''), origin = own ? given : exactOrigin(given), data = all('--data')[0];
 // The same content policy as a hosted release (server/csp.mjs). A Dev page carries the badge script and may be newer than the
 // index.html read at start, so the page itself is sent with the hashes of exactly its own inline scripts.
 const port = Number(all('--port')[0] || 8794), csp = policy(root, all('--frame').map(exactOrigin));
@@ -42,11 +44,11 @@ el.onclick=()=>location.reload();show();ask();setInterval(show,1500);setInterval
 const versions = createVersions({ root, log: (t) => console.log(t), badge, pagePolicy: pageCsp });
 setInterval(() => versions.tick(), 1000).unref();
 
-let coop = null, changed = 0, serverHeld = null;
+let coop = null, voice = null, changed = 0, serverHeld = null;
 const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, keepAliveTimeout: 5000 }, (req, res) => {
   const at = String(req.url).split('?', 1)[0], get = req.method === 'GET';
   if (get && at === '/auth/status') return json(res, { available: false, signedIn: false, preview: true });
-  if (get && at === '/health') return json(res, { ok: true, version: versions.status(), log: '/dev/log', uptime: Math.round(process.uptime()), newerServerWaiting: changed > 0, serverHeldBack: serverHeld, ...coop.stats() });
+  if (get && at === '/health') return json(res, { ok: true, version: versions.status(), log: '/dev/log', uptime: Math.round(process.uptime()), newerServerWaiting: changed > 0, serverHeldBack: serverHeld, voice: voice ? voice.state() : { live: false, why: 'only the local game on this computer has live replies' }, ...coop.stats() });
   if (get && at === '/dev/log') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(versions.log() + lines.join('\n') + '\n'); return; }
   if (versions.handle(req, res, files)) return;
   files(req, res);
@@ -63,22 +65,35 @@ server.emit = (ev, req, out, ...rest) => {
 };
 server.on('clientError', (_e, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else socket.destroy(); });
 server.maxConnections = 200;
-const last = (req) => String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();      // Tailscale Serve adds the player's address
-coop = attach(server, { origin, maxLinks: 96, maxPerIp: 16, ipOf: last });
+// With --origin http://localhost:<port> only this computer plays: no proxy adds an address, and sign-in, which needs https, stays off.
+const last = own ? (req) => req.socket.remoteAddress : (req) => String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();      // Tailscale Serve adds the player's address
+coop = attach(server, { origin, maxLinks: 96, maxPerIp: 16, sandbox: true, ipOf: last, land: data ? path.join(data, 'shared-land.json') : null });
 attachLink(server, { origin, ipOf: last });
+if (own) {
+  try {
+    const [{ attach: attachVoice }, { apple }] = await Promise.all([import('../server/voice/voice.mjs'), import('../server/voice/_mac/apple.mjs')]);
+    // On a Mac short of memory macOS refuses its model. <data>/reply-helper.json may then name a command that runs the same helper on another Mac.
+    let helper = null; if (data) try { helper = JSON.parse(readFileSync(path.join(data, 'reply-helper.json'), 'utf8')); } catch { /* the usual case: this Mac's own */ }
+    const engine = apple({ log: note, helper }); voice = attachVoice(server, { engine, log: note });      // no origin given: only pages of localhost and 127.0.0.1 on this very port
+    engine.status(); server.on('close', () => voice.close()); process.on('exit', () => voice.close());
+  } catch (err) { const why = 'live replies could not start: ' + err.message; voice = { state: () => ({ live: false, why }), close() {}, talking: () => false }; note('voice: ' + why); }
+}
+(await import('../server/design/door.mjs')).attach(server, { ...(own ? {} : { origin }) });      // Lucas has no designer here: the page is told so
 if (data) {
   const { open: openStore, attach: attachStore } = await import('../server/store.mjs');
   const store = openStore(data, { log: t => console.log(t) });
   let accountOf;
   const { guestOf } = attachStore(server, { store, origin, ipOf: last, needAddr: true,
     accountOf: req => accountOf?.(req) });
-  const { attachAuth } = await import('../server/auth.mjs');
-  accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf });
+  if (!own) {
+    const { attachAuth } = await import('../server/auth.mjs');
+    accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf });
+  }
 }
 server.listen(port, '127.0.0.1', () => console.log(stamp() + ' Aglitica (work in progress) on http://127.0.0.1:' + port + '/, serving version ' + versions.current));
 
 // The running server keeps the modules it started with: this file, server/ and the game files those import. After one of them changes
-// it stops, for dev.sh to start it again, once nobody is playing or after ten minutes at most, and only when the changed files fit
+// it stops, for dev.sh to start it again, once nobody is playing or talking to a character or after ten minutes at most, and only when the changed files fit
 // together; otherwise it keeps running and says why. Edits to other game files need no restart.
 const me = path.relative(root, self).split(path.sep).join('/'), starts = [me, 'tools/check/modules.mjs', 'tools/check/versions.mjs'];
 const sig = (rels) => rels.map((r) => { try { const s = statSync(path.join(root, ...r.split('/'))); return r + ':' + s.mtimeMs + ':' + s.size; } catch { return r + ':gone'; } }).join('\n');
@@ -99,5 +114,5 @@ setInterval(() => {
       serverHeld = why; changed = 0;
     }
   }
-  if (!serverHeld && changed && (!coop.stats().players || now - changed > 600000)) { note('starting again with newer server files'); process.exit(0); }
+  if (!serverHeld && changed && ((!coop.stats().players && !(voice && voice.talking())) || now - changed > 600000)) { note('starting again with newer server files'); process.exit(0); }
 }, 5000).unref();

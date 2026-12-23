@@ -35,31 +35,52 @@ the weapon in hand (it keeps its name history and colours) or builds it outright
 
 **Designing a weapon (NO WISHES).** Players design their own weapons as well as following the lines. Choose a type,
 then a head (blade, limbs, lens or head), a grip, and optionally a core and a finish. Each part is made from one
-material: 3 for a head, 2 for a grip, 1 for a core, 2 for a finish. The part decides shape, colour, element, reach,
-speed, the special move and a bonus stat; the materials' rarity decides the weapon's make, and so its strength, by
+material: 3 for a head, 2 for a grip, 1 for a core, 2 for a finish. The part decides shape, colour, element,
+the special move and a bonus stat; the materials' rarity decides the weapon's make, and so its strength, by
 the same ladder as the built-in weapons (a skyiron head, mask grip and lamp-oil core make an ember sword one step
-above the starter). Boss materials fit every type and add that boss's trait. The same choices always give the same
+above the starter). Parts of hunt beasts fit every type and add that beast's trait; parts of the
+world foe Wyndlass, the Bell Mother and the temple Dawnwell fit every slot and lend Gust, Toll or Glare. Ordinary monsters
+drop common parts for every slot. The same choices always give the same
 weapon; the design is kept after forging (and after a break) so it can be forged again. Starseeds pay the Creator
 for custom looks and animations only: they never change strength, hit timing, reach or damage. Code:
-`src/gearparts.js` (pure rules) and `src/gearforge.js` (preview, forge).
+`src/gearparts.js` (pure rules, all materials), `src/gearforge.js` (preview, forge), `src/gearforgeui.js` (Brannoc's forge
+screen: design, repair, equip), `src/gearmoves.js` (what the special moves and Gust, Toll and Glare do), `src/gearmodel.js`
+(the model) and `src/gearworn.js` (the forged weapon in the hero's hands, also as other players see it).
 
-**Wear, care and breaking.** Only designed weapons wear; a hero's starting weapon and the weapons found in the world
-never do. Each hit that lands adds a little wear. A weapon lasts 1500 + 500 × rarity landed hits; steady fighting lands
-about 400 hits an hour, so the expected life is:
+**Everything is made.** Every weapon, armour piece, tool, food and potion has a recipe. Designs cost what their parts cost,
+beast weapons and armour what `src/huntdata.js` says, food and potions what `RECIPES` says; `src/craft/recipes.js` has the
+weapons that are found or sold, and `src/craft/table.js` the tools. Every material has a source and a use: the forge takes
+parts from ore, plants, monsters, wild animals, sea animals, great foes, temples and big beasts. `node src/craft/check.mjs` proves
+both, and `--list` prints every material with its uses and where it comes from. The first recipes need only ore, Gloomkin masks
+and wheat: a first weapon of each type, a Reed Rod, a Skyiron Pick and the Lampwarden pieces.
 
-| Rarity | Example make | Landed hits | Hours of steady fighting | Care (glint) |
-|---|---|---|---|---|
-| 1 | 3 | 2000 | about 5 | 20 |
-| 2 | 7 (the first design) | 2500 | about 6 | 40 |
-| 3 | 12 | 3000 | about 7½ | 60 |
-| 4 | 18 | 3500 | about 9 | 80 |
-| 5 | 24 | 4000 | about 10 | 100 |
+**Making and repairing in one screen** (`src/craft/panel.js`). Press `;`, or use "Make and repair" in the satchel, at the forge
+or at a cookpot. It lists what can be made now first; everything else says what is missing and who drops it. Making works
+anywhere. Repairs need a forge, a cookpot or a hunt camp's fire.
 
-Plain warnings come at three quarters ("showing wear") and at nine tenths ("will break soon"). Caring for it at a forge
-or a camp costs the glint above and takes wear back to zero. A worn-out weapon keeps its full strength until the fight
-ends, then breaks: nothing breaks while the hero is in a fight, so never mid-combo, mid-parry or mid-finisher. Breaking
-gives back half of each material it was made from (at least one of each), puts the starting weapon back in the hero's
-hands and keeps the design. In a shared room the server must agree wear, breaks and refunds. Code: `src/gearwear.js`.
+**Wear, repair and breaking.** Weapons, armour and tools wear out, found ones too. Only a hero's plain starting weapon never
+does, so nobody is ever unarmed. All numbers are in `src/craft/table.js`, read by the game and the server:
+
+| Rarity | Weapon lasts, in steady fighting | Armour of that tier lasts (tier 0 to 4) |
+|---|---|---|
+| 1 | 45 minutes | 140 blows taken |
+| 2 | 60 minutes | 190 |
+| 3 | 75 minutes | 250 |
+| 4 | 95 minutes | 310 |
+| 5 | 2 hours | 370 |
+
+A weapon wears by time, not by the number of blows, so a quick focus lasts as long as a slow glaive: each landed blow adds the
+seconds since the one before, at most 3; after a pause of 8 seconds the next blow adds 1. A Reed Rod lands about 45 fish, a Shellback Rod
+120; a Skyiron Pick works 45 ore veins, a Starsteel Pick 120, and each gives extra ore (a bare hand still picks up the plain amount).
+
+- **Seen.** A condition bar stands under the weapon button in play, on each weapon in the satchel, on the forge screen and beside everything
+  under "Yours". It turns gold at three quarters worn and red, with a warning, at nine tenths.
+- **Breaking.** A worn-out thing keeps its full strength until the fight ends, then breaks: never mid-combo, mid-parry or mid-finisher.
+  Half of its materials come back, the hero takes up the starting weapon, and one press makes it again and puts it back in the same
+  hands. A broken armour piece keeps its tempering for when it is remade.
+- **Repair** takes up to a quarter of the materials, less when there is less wear, and always fewer than breaking and remaking would cost. No glint.
+- **Shared worlds.** The server counts weapon wear itself and answers what a repair, a break or a new thing costs. What it cannot
+  check is in `server/PROTOCOL.md`, "Making, mending and breaking".
 
 **How lines play.** Type sets the base: sword parries on a well-timed block and ends its combo with a rising cut;
 bow charges for long reach; focus works at middle reach and leaves elemental marks; glaive sweeps wide and ends in a
@@ -133,7 +154,7 @@ rooms keep working.
 What is in it: `heroHit` (a hero's hit on an enemy, the same sum as `damageEnemy` in combat.js, with the client's
 0.95–1.05 roll passed in and clamped), `heroHitMax` (the largest that hit can be, for a quick server ceiling),
 `enemyHit` and `heroTaken` (an enemy's strike and the party ward), `shieldHit`, `defFactor`, `atkOfMake`,
-`rarityOfMake`, `wearBudget` and `wearAfter`. Nothing in it rolls dice or reads the game, so the server can repeat a
+`rarityOfMake`. Wear is in `src/craft/table.js`. Nothing in it rolls dice or reads the game, so the server can repeat a
 reported number exactly. If combat.js changes its sum, gearmath.js changes in the same commit.
 
 ## 7. Open decisions for the coordinator

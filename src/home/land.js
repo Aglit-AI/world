@@ -8,9 +8,10 @@ import * as P from '../anime/look/palette.js';
 import { LOOK, LAWN_HOME, GRASS_DENSITY, terrainMat, waterMat, slotMat, pairMat, unifyModel, addInk } from '../anime/look/cohesion.js';
 import { CLIFFS } from '../anime/env/ground.js';
 import { texture, model } from '../anime/env/kit.js';
-import { G, HOME_LOT, biomeWeights } from '../core.js';
+import { G, HOME_LOT, biomeWeights, heightAt } from '../core.js';
 import { W, D, VX, VZ, NC, WATER, PAINT, SURFACE_DROP } from './plot.js';
 import { KitSet, LOT_SPHERE, kitHas } from './kitset.js';
+import { onRestored } from '../daylight/restored.js';
 
 const X0 = HOME_LOT.x0, Z0 = HOME_LOT.z0, S = 72, TN = S + 1, F = (n) => { const s = String(+(+n).toFixed(5)); return /[.e]/.test(s) ? s : s + '.0'; };
 export const group = new THREE.Group(); group.name = 'homestead';
@@ -148,8 +149,9 @@ void main(){ float u = vF.x, v = vF.y, drop = vF.z; if (vF.w < 1. && v*v*(drop +
 const MIST_VERT = P.GLSL.common + 'uniform float uT, uPx; attribute vec4 aM; varying float vA; void main(){ float t = fract(uT*(.16 + .12*aM.x) + aM.y), s = aM.w; vec3 p = position + vec3(aM.z*(.25 + t*.9) + sin(uT*.7 + aM.y*6.)*.12, .05 + t*(.5 + s*.8), (aM.x - .5)*1.2*(.3 + t)); p.xz += uLK[7].xy*t*t*.9; vec4 v = viewMatrix*vec4(p, 1.); gl_Position = projectionMatrix*v; vA = smoothstep(0., .18, t)*(1. - smoothstep(.45, 1., t))*(1. - smoothstep(45., 70., -v.z)); gl_PointSize = uPx*(.45 + s*.5 + t*1.1)/max(-v.z, .5); }';
 const MIST_FRAG = P.GLSL.common + 'varying float vA; void main(){ vec2 q = gl_PointCoord*2. - 1.; float d = dot(q, q); if (d > 1. || vA < .01) discard; gl_FragColor = vec4(' + wc('foam') + '*mix(uLK[1].rgb, uLK[0].rgb, .85), vA*.34*(1. - d)*(1. - d)); }';
 export const fallSpots = [];                                  // world { x, y, z, drop }: sound, and slimes that like watching
-function writeFalls() {
-  const pos = [], f = [], idx = [], mp = [], ma = []; fallSpots.length = 0;
+/** The sheets, foam and mist of every step in a plot's water, in world metres; also used for shared land (src/build/ground.js). spots is filled with { x, y, z, drop }. */
+export function fallShapes(plot, X0, Z0, spots, out = { pos: [], f: [], idx: [], mp: [], ma: [] }) {
+  const { pos, f, idx, mp, ma } = out;
   const strip = (pts, normals, tops, lows, small) => {
     const n = pts.length, len = [0]; for (let i = 1; i < n; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const total = len[n - 1], fine = [];
     for (let i = 0; i < n; i++) { if (i) { const h = 0.5; fine.push([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * h, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * h, normals[i - 1][0] + normals[i][0], normals[i - 1][1] + normals[i][1], (tops[i - 1] + tops[i]) / 2, Math.min(lows[i - 1], lows[i]), (len[i - 1] + len[i]) / 2]); } fine.push([pts[i][0], pts[i][1], normals[i][0], normals[i][1], tops[i], lows[i], len[i]]); }
@@ -157,11 +159,17 @@ function writeFalls() {
     for (let r = 0; r <= rows + 1; r++) for (const q of fine) { const t = r ? (r - 1) / rows : -0.14, d = Math.max(t, t < 0 ? -0.14 : 0) * out, drop = q[4] - q[5]; pos.push(X0 + q[0] + q[2] * d, q[4] + 0.012 - (drop + 0.14) * Math.max(0, t) ** 2, Z0 + q[1] + q[3] * d); f.push(q[6], Math.max(0, t), drop, Math.min(0.49, Math.min(q[6], total - q[6]) * 0.5)); }
     for (let r = 0; r <= rows; r++) for (let i = 0; i < m - 1; i++) { const a = base + r * m + i; idx.push(a, a + m, a + 1, a + 1, a + m, a + m + 1); }
     const b2 = pos.length / 3, reach = small ? 0.8 : 1.7; for (let r = 0; r <= 3; r++) for (const q of fine) { const d = out * 0.86 + (r / 3) * reach; pos.push(X0 + q[0] + q[2] * d, q[5] + 0.02, Z0 + q[1] + q[3] * d); f.push(q[6], r / 3, q[4] - q[5], 1 + Math.min(0.49, Math.min(q[6], total - q[6]) * 0.5)); } for (let r = 0; r < 3; r++) for (let i = 0; i < m - 1; i++) { const a = b2 + r * m + i; idx.push(a, a + m, a + 1, a + 1, a + m, a + m + 1); }
-    if (!small) { const mid = fine[m >> 1], drop = mid[4] - mid[5]; fallSpots.push({ x: X0 + mid[0] + mid[2] * out, y: mid[5], z: Z0 + mid[1] + mid[3] * out, drop }); const c = Math.min(12, Math.round(total * 3 + drop)); for (let i = 0; i < c; i++) { const q = fine[Math.floor((i + 0.5) / c * m)], h = (k) => { const v = Math.sin(q[0] * 12.9 + q[1] * 78.2 + i * 37.7 + k) * 43758.5; return v - Math.floor(v); }; mp.push(X0 + q[0] + q[2] * (out + 0.1), q[5] + 0.05, Z0 + q[1] + q[3] * (out + 0.1)); ma.push(h(1), h(2), q[2] || 0.3, Math.min(1, drop / 5) * (0.5 + 0.5 * h(3))); } }
+    if (!small) { const mid = fine[m >> 1], drop = mid[4] - mid[5]; spots.push({ x: X0 + mid[0] + mid[2] * out, y: mid[5], z: Z0 + mid[1] + mid[3] * out, drop }); const c = Math.min(12, Math.round(total * 3 + drop)); for (let i = 0; i < c; i++) { const q = fine[Math.floor((i + 0.5) / c * m)], h = (k) => { const v = Math.sin(q[0] * 12.9 + q[1] * 78.2 + i * 37.7 + k) * 43758.5; return v - Math.floor(v); }; mp.push(X0 + q[0] + q[2] * (out + 0.1), q[5] + 0.05, Z0 + q[1] + q[3] * (out + 0.1)); ma.push(h(1), h(2), q[2] || 0.3, Math.min(1, drop / 5) * (0.5 + 0.5 * h(3))); } }
   };
   const at = (v) => [v % VX, Math.floor(v / VX)];
   for (const run of plot.water.falls) { const n = run.pts.length, N = run.pts.map((_, i) => { const a = run.edges[Math.max(0, i - 1)], b = run.edges[Math.min(run.edges.length - 1, i)]; return [a.nx + b.nx, a.nz + b.nz]; }), low = run.pts.map((_, i) => Math.min(run.edges[Math.max(0, i - 1)].low, run.edges[Math.min(run.edges.length - 1, i)].low) / 2 - SURFACE_DROP); if (n > 1) strip(run.pts.map(at), N, run.pts.map(() => run.top), low, false); }
   for (const e of plot.water.edges) if (e.top - e.low === 1) strip([at(e.a), at(e.b)], [[e.nx, e.nz], [e.nx, e.nz]], [e.top / 2 - SURFACE_DROP, e.top / 2 - SURFACE_DROP], [e.low / 2 - SURFACE_DROP, e.low / 2 - SURFACE_DROP], true);
+  return out;
+}
+/** Materials for them: { sheet, mist, clock }. */
+export const fallMats = () => { const o = { transparent: true, depthWrite: false, uniforms: { uLK: LOOK, uT: { value: 0 }, uPx: { value: 900 } } }; return { sheet: new THREE.ShaderMaterial({ ...o, side: THREE.DoubleSide, vertexShader: FALL_VERT, fragmentShader: FALL_FRAG }), mist: new THREE.ShaderMaterial({ ...o, vertexShader: MIST_VERT, fragmentShader: MIST_FRAG }), uniforms: o.uniforms }; };
+function writeFalls() {
+  fallSpots.length = 0; const { pos, f, idx, mp, ma } = fallShapes(plot, X0, Z0, fallSpots);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aF', new THREE.Float32BufferAttribute(f, 4)); g.setIndex(idx); g.boundingSphere = LOT_SPHERE; falls.geometry.dispose(); falls.geometry = g; falls.visible = idx.length > 0;
   const m = new THREE.BufferGeometry(); m.setAttribute('position', new THREE.Float32BufferAttribute(mp, 3)); m.setAttribute('aM', new THREE.Float32BufferAttribute(ma, 4)); m.boundingSphere = LOT_SPHERE; mist.geometry.dispose(); mist.geometry = m; mist.visible = mp.length > 0;
 }
@@ -203,14 +211,14 @@ function makePost() {
   const f = (x, z) => { const m = unifyModel(model('fence_wood'), { kind: 'prop', ink: true }); m.position.set(x, plot.base[Math.round(z - Z0) * VX + Math.round(x - X0)] - 0.02, z); group.add(m); }; for (const x of FENCE) f(x, 381.5);
 }
 /** Solid parts of the gate, for the collider list. */
-export const gateSolids = (add) => { add.circle(POST.x, POST.z, 0.4); for (const x of FENCE) add.box(x, 381.5, 1.0, 0.1, 0); };
+export const gateSolids = (add) => { add.circle(POST.x, POST.z, 0.4); for (const x of FENCE) add.box(x, 381.5, 1.0, 0.1, 0, null, { top: heightAt(x, 381.5) + 0.85, kind: 'wall' }); };
 
 // ---------- life cycle ----------
 export function init(ctx, thePlot, natural) {
   plot = thePlot; renderer = ctx.renderer; stage = ctx.stage; main = stage.ground; if (!main) throw new Error('the island has no painted ground');
   around = new Float32Array(TN * TN); for (let j = 0; j < TN; j++) for (let i = 0; i < TN; i++) around[j * TN + i] = natural(X0 + i, Z0 + j);
   makeGround(); makeMesh(); makeWater(); makeWild(); makePost(); const u = ground.uniforms; for (const k of ['GL', 'GS', 'GN', 'TL', 'TS', 'HT', 'GR', 'HG']) LAWN_HOME['h' + k].value = u['u' + k].value;     // the island's lawn reads the lot's ground inside the box
-  group.visible = false; ctx.scene.add(group); writeLand(); bake();                  // compiles the bake now, while the game is loading
+  onRestored(renderer, repaint); group.visible = false; ctx.scene.add(group); writeLand(); bake();                  // compiles the bake now, while the game is loading
 }
 /** Show the homestead or give the lot back to the plain island. */
 export function setLive(v) { live = v; group.visible = v; if (v) LAWN_HOME.uBox.value.set(HOME_LOT.x0, HOME_LOT.z0, HOME_LOT.x1, HOME_LOT.z1); else LAWN_HOME.uBox.value.set(0, 0, 0, 0); if (!v) G.env.falls = 0; }

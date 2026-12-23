@@ -2,16 +2,17 @@
 // Aglitica: net/keep.js
 // Keeps a copy of the journey on the game's server as well as in this browser, without an account (server/store.mjs).
 // The browser stays the place the game plays from: a server that is slow, full or missing never holds up play and never changes the
-// journey on its own. When the server holds a different journey than this browser (another device, a recovery code) the player chooses.
+// journey in the middle of a save. When the server and this browser hold different journeys, the one saved last is used, without asking.
 // The Settings screen gets a short note on what is stored, a recovery code and "Delete my stored data".
 // =============================================================================
 import { on, isUsableSave } from '../core.js';
 import { GAME } from '../data.js';
+import { account, agreed, check } from '../account.js';
 import { KEY as WORLD, BACKUP as WORLD_BAK } from '../creator/doc.js';
 
 const META = 'lumenreach.keep.v1', SAVE = GAME.saveKey, SETTINGS = GAME.saveKey + '.settings';
 const WAIT = 8000, AFTER = 9000, AGAIN = [30000, 120000, 600000];
-let meta = readMeta(), server = null, busy = false, timer = 0, misses = 0, note = '', choosing = false, shown = null;
+let meta = readMeta(), server = null, busy = false, timer = 0, misses = 0, note = '', shown = null;
 
 const ls = {
   get: (k) => { try { return window.localStorage.getItem(k); } catch { return null; } },
@@ -19,8 +20,8 @@ const ls = {
   del: (k) => { try { window.localStorage.removeItem(k); } catch { /* blocked */ } },
 };
 function readMeta() {
-  try { const m = JSON.parse(window.localStorage.getItem(META) || 'null'); if (m && typeof m === 'object') return { rev: Number.isInteger(m.rev) ? m.rev : 0, sum: String(m.sum || ''), off: m.off === true, at: Number(m.at) || 0 }; } catch { /* fresh */ }
-  return { rev: 0, sum: '', off: false, at: 0 };
+  try { const m = JSON.parse(window.localStorage.getItem(META) || 'null'); if (m && typeof m === 'object') return { rev: Number.isInteger(m.rev) ? m.rev : 0, sum: String(m.sum || ''), off: m.off === true, at: Number(m.at) || 0, who: typeof m.who === 'string' ? m.who : '' }; } catch { /* fresh */ }
+  return { rev: 0, sum: '', off: false, at: 0, who: '' };
 }
 const keepMeta = () => ls.set(META, JSON.stringify(meta));
 const sumOf = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(36) + ':' + t.length; };
@@ -44,7 +45,9 @@ function local() {
 async function call(method, at, data) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), WAIT);
   try {
-    const r = await fetch(at, { method, signal: ctl.signal, credentials: 'same-origin', cache: 'no-store', headers: data === undefined ? {} : { 'Content-Type': 'application/json', ...(method === 'PUT' && server?.scope ? { 'X-Journey-Scope': server.scope } : {}) }, body: data === undefined ? undefined : JSON.stringify(data) });
+    const headers = { 'X-Journey-Owner': account.state === 'in' ? account.who : 'guest' };
+    if (data !== undefined) headers['Content-Type'] = 'application/json';
+    const r = await fetch(at, { method, signal: ctl.signal, credentials: 'same-origin', cache: 'no-store', headers, body: data === undefined ? undefined : JSON.stringify(data) });
     const j = /json/.test(r.headers.get('content-type') || '') ? await r.json().catch(() => ({})) : {};
     return { ...(j && typeof j === 'object' ? j : {}), status: r.status };
   } catch { return { status: 0 }; } finally { clearTimeout(t); }
@@ -55,15 +58,29 @@ function missed() { later(AGAIN[Math.min(misses++, AGAIN.length - 1)]); }
 
 /** One round: learn what the server has, then send this browser's journey when it changed. Never throws. */
 async function sync() {
-  if (busy || choosing || meta.off) return;
+  if (meta.off) return;
+  if (busy) { later(1000); return; }
   busy = true;
   try {
+    // whose journey this browser holds must match who is signed in: an account's journey never becomes a guest's or another account's
+    if (!server || meta.who || account.state === 'checking') await check(1);
+    if (account.waiting) { server = null; note = 'away'; return missed(); }
+    const who = account.state === 'in' ? account.who : '';
+    if (meta.who && !who) { server = null; note = account.waiting ? 'away' : 'out'; return missed(); }
+    if (who && !account.journey) { server = null; note = 'ask'; return missed(); }
+    if (meta.who !== who) server = null;
     if (!server || !server.guest) {
       const s = await call('GET', '/save/status');
       if (s.status === 404 || s.status === 405 || (s.status === 200 && !s.on)) { server = null; note = 'none'; return; }   // this server keeps no journeys
       if (s.status !== 200) { note = 'away'; return missed(); }
       server = s;
-      if (s.scope && !s.guest) { note = 'choose'; return; }
+      if (meta.who !== who) {
+        // first time with this account here: its own journey opens, unless the player just moved this browser's one into it
+        const linked = !meta.who && agreed();
+        if (!linked && s.rev > 0) return await settle(true);
+        if (!linked && local()) { server = null; note = 'ask'; return missed(); }
+        meta.who = who; if (!s.rev) { meta.rev = 0; meta.sum = ''; } keepMeta();
+      }
       if (!s.guest) {
         if (!local()) { note = 'later'; return; }          // nothing to keep yet: no guest is made for a visitor who never played
         const m = await call('POST', '/save/start', {});
@@ -71,22 +88,15 @@ async function sync() {
         if (m.status !== 200) { note = m.status === 429 ? 'slow' : 'away'; return missed(); }
         server = m; meta.rev = 0; meta.sum = ''; keepMeta();
       }
-      if (server.rev > 0 && (server.scope || server.rev !== meta.rev)) return await ask();
+      if (server.rev > 0 && server.rev !== meta.rev) return await settle();
     }
     const mine = local(); if (!mine) return;
-    if (server.scope && !server.rev && !server.confirmed) {
-      if (!window.confirm('Save this browser’s journey to the signed-in account?')) {
-        note = 'choose'; choosing = true; return;
-      }
-      server.confirmed = true;
-      meta.rev = 0; meta.sum = '';
-    }
     const sum = sumOf(mine.text);
     if (sum === meta.sum && meta.rev === server.rev) { note = 'kept'; misses = 0; return; }
     const r = await call('PUT', '/save', { base: meta.rev, body: mine.body });
     if (r.status === 200) { meta.rev = r.rev; meta.sum = sum; meta.at = r.at; keepMeta(); server.rev = r.rev; server.at = r.at; note = 'kept'; misses = 0; return; }
-    if (r.status === 412) { note = 'choose'; choosing = true; return; }
-    if (r.status === 409) { server.rev = r.rev; server.at = r.at; return await ask(); }
+    if (r.status === 409 && !r.conflict) { server = null; return missed(); }      // signed in or out in the meantime
+    if (r.status === 409) { server.rev = r.rev; server.at = r.at; return await settle(); }
     if (r.status === 404) { server = null; return missed(); }       // the stored journey is gone (deleted on another device, or removed after a long pause)
     note = r.status === 507 || r.full ? 'full' : r.status === 422 ? 'refused' : r.status === 429 ? 'slow' : 'away';
     if (note === 'refused') { meta.sum = sum; keepMeta(); return; }  // not tried again until the journey changes
@@ -94,64 +104,57 @@ async function sync() {
   } finally { busy = false; paint(); }
 }
 
-// ---- the server holds a different journey: the player chooses --------------------------------------------------------------
-async function ask() {
+// ---- the server holds a different journey: the one saved last is played --------------------------------------------------------
+const OTHER = SAVE + '.other';                                            // the journey that was not used, whole, in case it is ever wanted
+const savedAt = (body, at) => Number(body && body.save && body.save.savedAt) || at || 0;
+/** asked: the player typed a recovery code, so the server's journey is the one they want, whatever the times say. */
+async function settle(asked = false) {
   const got = await call('GET', '/save');
   if (got.status !== 200 || !got.body) { note = 'away'; return missed(); }
   const mine = local();
   if (!mine) return take(got);                                          // this browser has nothing that could be lost
-  if (JSON.stringify(got.body) === mine.text) { meta.rev = got.rev; meta.sum = sumOf(mine.text); meta.at = got.at; keepMeta(); server.rev = got.rev; note = 'kept'; return; }
-  choosing = true;
-  const box = document.createElement('div'); box.className = 'keep-ask';
-  const line = (title, s, at) => '<div class="keep-pick"><b>' + title + '</b><span>Last saved ' + esc(when(at || (s && s.savedAt))) + '</span></div>';
-  box.innerHTML = '<div class="keep-panel" role="dialog" aria-modal="true" aria-labelledby="keep-h"><h3 id="keep-h">Two different journeys</h3>' +
-    '<p>This browser and the server each hold a journey, and they are not the same. Choose the one to play. The other stays in this browser as a backup.</p>' +
-    line('In this browser', mine.body.save) + line('On the server', got.body.save, got.at) +
-    '<div class="keep-row"><button class="seg" data-k="mine">Keep this browser\'s</button><button class="seg" data-k="theirs">Keep the server\'s</button></div></div>';
-  document.body.appendChild(box);
-  box.addEventListener('click', (e) => {
-    const k = e.target && e.target.getAttribute && e.target.getAttribute('data-k'); if (!k) return;
-    box.remove(); choosing = false;
-    if (k === 'theirs') return take(got, mine);
-    meta.rev = got.rev; meta.sum = ''; keepMeta(); server.rev = got.rev; sync();     // the next upload names the server's revision, so it replaces it knowingly
-  });
+  if (JSON.stringify(got.body) === mine.text) { meta.rev = got.rev; meta.sum = sumOf(mine.text); meta.at = got.at; if (account.state === 'in') meta.who = account.who; keepMeta(); server.rev = got.rev; note = 'kept'; return; }
+  if (asked || savedAt(got.body, got.at) > savedAt(mine.body)) return take(got, mine);
+  ls.set(OTHER, JSON.stringify(got.body));
+  meta.rev = got.rev; meta.sum = ''; keepMeta(); server.rev = got.rev; later(200);     // the next upload names the server's revision, so it replaces it knowingly
 }
 
 /** Opens the server's journey here. What this browser had is kept as its backup first. */
 function take(got, mine) {
-  if (mine) { ls.set(SAVE + '.bak', JSON.stringify(mine.body.save)); const w = ls.get(WORLD); if (w) ls.set(WORLD_BAK, w); }
+  if (mine) { ls.set(OTHER, mine.text); ls.set(SAVE + '.bak', JSON.stringify(mine.body.save)); const w = ls.get(WORLD); if (w) ls.set(WORLD_BAK, w); }
   const b = got.body;
   if (!ls.set(SAVE, JSON.stringify(b.save))) { note = 'local-full'; return paint(); }
   if (b.settings && typeof b.settings === 'object') ls.set(SETTINGS, JSON.stringify(b.settings));
   if (b.world) ls.set(WORLD, JSON.stringify(b.world)); else ls.del(WORLD);
-  meta = { rev: got.rev, sum: '', off: false, at: got.at }; keepMeta();
+  meta = { rev: got.rev, sum: '', off: false, at: got.at, who: account.state === 'in' ? account.who : '' }; keepMeta();
   location.reload();
 }
 
 // ---- Settings ---------------------------------------------------------------------------------------------------------------
 const STATE = {
-  choose: () => 'Account saving paused. Reopen the game to choose a journey.',
-  kept: () => 'Also stored on the server, last on ' + when(meta.at || (server && server.at)) + '.',
-  full: () => 'Saved only in this browser: the server has no room right now.',
-  away: () => 'Saved only in this browser: the server did not answer. It tries again later.',
-  slow: () => 'Saved in this browser. The server takes the next copy a little later.',
-  refused: () => 'Saved only in this browser: the server could not keep this journey.',
-  none: () => 'This server does not store journeys. Yours is kept in this browser.',
-  later: () => 'Nothing is stored yet. The server keeps a copy once you have played.',
-  off: () => 'Nothing is stored on the server. Your journey is kept in this browser only.',
-  'local-full': () => 'This browser has no room to open the server\'s journey.',
+  kept: () => (meta.who ? 'Account synced ' : 'Journey synced ') + when(meta.at || (server && server.at)) + '.',
+  full: () => 'Cloud storage is full. Sync will retry later.',
+  away: () => 'Sync paused. Reconnecting…',
+  slow: () => 'Waiting for the next sync window.',
+  refused: () => 'The server could not accept this journey.',
+  none: () => 'Cloud storage is unavailable here.',
+  later: () => 'Sync starts after your first save.',
+  off: () => 'Cloud storage is turned off.',
+  out: () => 'Sign in again to sync this journey.',
+  ask: () => 'Return to the title to choose your account journey.',
+  'local-full': () => 'Free some space to open your stored journey.',
   '': () => 'Asking the server…',
 };
 
 function section() {
-  const s = meta.off ? 'off' : note, can = !meta.off && server && server.guest;
+  const s = meta.off ? 'off' : note, can = !meta.off && server && server.guest && account.state !== 'in';      // a recovery code is for playing without an account
   let h = '<section class="keep-set"><h4>Stored journey</h4><p class="keep-state">' + esc((STATE[s] || STATE[''])()) + '</p>';
-  h += '<p class="fine">Besides this browser, the game\'s server keeps your progress, homes, own world, slime and settings, the last five versions of them, and a random key this browser holds as a cookie. No name, e-mail or device details. A stored journey nobody opens for ' + esc((server && server.keepDays) || 180) + ' days is deleted.</p>';
+  if (server?.on) h += '<p class="fine">The server keeps up to five versions of your progress, homes, world, slime and settings. Journeys expire after ' + esc(server.keepDays || 180) + ' days of inactivity.</p>';
   if (shown && shown.code) h += '<div class="keep-code"><code>' + esc(shown.code) + '</code><span>Write it down: it is shown only now. Enter it on another device to continue this journey there. Making a new code stops this one.</span></div>';
   if (shown && shown.ask) h += '<div class="keep-row"><input class="keep-in" maxlength="40" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" aria-label="Recovery code"><button class="seg" data-k="recover">Continue</button></div>' + (shown.why ? '<p class="keep-state">' + esc(shown.why) + '</p>' : '');
   h += '<div class="keep-row">';
   if (can) h += '<button class="seg" data-k="code">' + (server.recovery ? 'New recovery code' : 'Make a recovery code') + '</button>';
-  if (!meta.off && note !== 'none' && !(shown && shown.ask)) h += '<button class="seg" data-k="enter">Enter a recovery code</button>';
+  if (!meta.off && note !== 'none' && account.state !== 'in' && !(shown && shown.ask)) h += '<button class="seg" data-k="enter">Enter a recovery code</button>';
   if (can) h += '<button class="seg keep-danger" data-k="forget">' + (shown && shown.sure ? 'Yes, delete it from the server' : 'Delete my stored data') + '</button>';
   if (meta.off) h += '<button class="seg" data-k="on">Store it again</button>';
   return h + '</div></section>';
@@ -174,13 +177,13 @@ async function act(k, root) {
     const r = await call('POST', '/save/recover', { code: v });
     if (r.status !== 200) { shown = { ask: true, why: r.status === 404 ? 'That code does not open a journey.' : r.status === 429 ? 'Too many tries. Wait an hour and try again.' : 'The server did not answer. Try again later.' }; return paint(); }
     shown = null; server = r; meta.rev = -1; meta.off = false; keepMeta();
-    await ask(); return paint();
+    await settle(true); return paint();
   }
   if (k === 'forget') {
     if (!(shown && shown.sure)) { shown = { sure: true }; return paint(); }
     const r = await call('POST', '/save/forget', {});
     shown = null;
-    if (r.status === 200) { server = null; meta = { rev: 0, sum: '', off: true, at: 0 }; keepMeta(); note = 'off'; } else note = 'away';
+    if (r.status === 200) { server = null; meta = { rev: 0, sum: '', off: true, at: 0, who: '' }; keepMeta(); note = 'off'; } else note = 'away';
     return paint();
   }
   if (k === 'on') { meta.off = false; keepMeta(); note = ''; paint(); return sync(); }
@@ -195,20 +198,20 @@ const STYLE = `
 .keep-code code{font:600 17px/1.2 var(--f-mono,monospace);letter-spacing:.08em;user-select:all}
 .keep-code span{font:12px/1.4 var(--f-ui);opacity:.8}
 .keep-in{flex:1;min-width:220px;padding:6px 8px;background:#0c0f14;color:inherit;border:1px solid rgba(255,255,255,.25);border-radius:0;font:15px var(--f-mono,monospace);letter-spacing:.06em}
-.keep-set .keep-danger{border-color:rgba(255,120,110,.55)}
-.keep-ask{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;background:rgba(3,5,8,.72)}
-.keep-panel{width:min(440px,92vw);padding:18px 20px;background:#11151c;border:1px solid rgba(255,255,255,.18);border-radius:0;color:#e8e6e1;font:14px/1.45 var(--f-ui)}
-.keep-panel h3{margin:0 0 8px;font:600 18px/1.2 var(--f-title,var(--f-ui))}
-.keep-panel p{margin:0 0 12px;opacity:.85}
-.keep-pick{display:flex;flex-direction:column;padding:8px 10px;margin:6px 0;border-left:2px solid rgba(255,255,255,.35);background:rgba(255,255,255,.04)}
-.keep-pick span{font-size:12px;opacity:.75}`;
+.keep-set .keep-danger{border-color:rgba(255,120,110,.55)}`;
 
 let started = false;
 /** Called once at boot. Quietly does nothing more on a server that keeps no journeys. */
 export function start() {
   if (started || typeof window === 'undefined' || !window.fetch) return; started = true;
   const st = document.createElement('style'); st.textContent = STYLE; document.head.appendChild(st);
-  on('save:done', (e) => { if (e && e.ok && !meta.off && note !== 'none') later(AFTER); });
+  let manual = false;
+  on('save:request', () => { manual = true; });
+  // Main can finish a save inside the request event before our request listener runs.
+  on('save:done', (e) => queueMicrotask(() => {
+    if (e?.ok && !meta.off && note !== 'none') later(manual ? 0 : AFTER);
+    manual = false;
+  }));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer) { clearTimeout(timer); timer = 0; sync(); } });
   new MutationObserver(() => { if (document.querySelector('.settings') && !document.querySelector('.keep-set')) paint(); }).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('click', (e) => {

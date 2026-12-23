@@ -156,7 +156,7 @@ const VERT_GRASS = `
   float tp = ${F(GRASS.tip)}*pow(bh, ${F(GRASS.tipPow)});
   vGL = mix(g.lit, g.tl, tp)*(1. + ${F(GRASS.gustLight)}*gust*bh); vGS = mix(g.shd, g.ts, tp); vGH = 0.;
   vG = vec4(dot(g.n, uLK[4].xyz), (lkNoise(root.xz*1.1 + g.h*.7) - .5)*BRUSH, 1. - (1. - g.con)*(1. - lkContact(root.xz)), g.glow);
-  vec3 lkRecv = root + vec3(0., .05, 0.);
+  vec3 lkRecv = mix(root + vec3(0., .05, 0.), lkW.xyz, .85);                     // a shadow lies across the blades; taken at the root it paints whole blades dark
   vec4 mvPosition = viewMatrix*lkW; gl_Position = projectionMatrix*mvPosition;
 `;
 const VERT_BODY = `
@@ -222,6 +222,9 @@ const FRAG_BODY = `
   float shK = lkFirm(getShadowMask()), ragged = (lkNoise(vWP.xz*1.1 + vWP.y*.7) - .5)*BRUSH;
  #ifdef LK_TERRAIN
   float dist = distance(vWP, cameraPosition); LkG g = lkGround(vWP.xz, dist); vec3 Nw = normalize(g.n); lit = g.lit; shd = g.shd; glow = g.glow;
+  #ifdef LK_GEO
+  Nw = normalize(normal*mat3(viewMatrix)); { float rk = 1. - smoothstep(.77, .83, Nw.y + ragged*.2); lit = mix(lit, vColor.rgb, rk); shd = mix(shd, vColor.rgb*vec3(.62, .55, .80), rk); g.gr *= 1. - rk; g.con *= .35; }    // shaped land (src/build/): lit by its real shape, rock on its banks
+  #endif
   #ifdef LK_DETAIL
   { float d = .6*lkLum(texture2D(uDet, vWP.xz/9.).rgb) + .4*lkLum(texture2D(uDet, vWP.zx/31.).rgb); d = clamp(pow(d, .4545)/uDetP.x - 1., -1., 1.)*uDetP.y*(1. - smoothstep(25., 60., dist)); lit *= 1. + d; shd *= 1. + .6*d; }
   #endif
@@ -264,7 +267,7 @@ const FRAG_BODY = `
    #endif
   lit *= 1. + d; shd *= 1. + .5*d;
   #endif
- #elif defined(LK_VCOL)
+ #elif defined(LK_VCOL) && !defined(LK_GEO)
   lit *= vColor.rgb; shd *= vColor.rgb;
  #endif
   float ndl = dot(Nw, uLK[4].xyz);
@@ -330,7 +333,7 @@ export function pairMat(kind, pair, opts = {}) {
   const o = opts, b = BANDS[kind]; if (!b) throw new Error('cohesion: unknown kind ' + kind);
   const c3 = (c) => L3(c).map((v) => v.toFixed(5)).join(), mapId = o.map ? (o.map.name ? o.map.name + '@' + (o.map.image?.width || 0) + (o.map.flipY ? 'f' : '') : o.map.uuid) : '-';
   const key = [kind, pair ? c3(pair[0]) + '/' + c3(pair[1]) : 'auto', mapId, o.mean || '', o.keep || 0, o.tip ? c3(o.tip[0]) + '/' + c3(o.tip[1]) : '', o.side || 0, o.alphaTest || 0, o.vertexColors ? 1 : 0,
-    o.emissive ? c3(o.emissive) : '', o.detail ?? '', idOf(o.ground), o.wind ?? 1, o.plant ? 1 : 0, o.vary ? 1 : 0, o.eave ? 1 : 0, o.window ? 1 : 0, o.root || '', o.ring ? o.ring.join() + '/' + (o.blade || '') + '/' + (o.fadeTo || '') : '', o.kitGrass ? 1 : 0, o.detailMap ? idOf(o.detailMap) : ''].join('|');
+    o.emissive ? c3(o.emissive) : '', o.detail ?? '', idOf(o.ground), o.wind ?? 1, o.plant ? 1 : 0, o.vary ? 1 : 0, o.eave ? 1 : 0, o.window ? 1 : 0, o.root || '', o.ring ? o.ring.join() + '/' + (o.blade || '') + '/' + (o.fadeTo || '') : '', o.kitGrass ? 1 : 0, o.detailMap ? idOf(o.detailMap) : '', o.geo ? 1 : 0].join('|');
   const hit = cache.get(key); if (hit) return hit;
 
   const col = (c) => ({ value: new THREE.Vector3(...L3(c)) }), white = [1, 1, 1], [lit, shd] = pair || [white, white];
@@ -343,7 +346,7 @@ export function pairMat(kind, pair, opts = {}) {
 
   const leaf = kind === 'foliage' && !!o.map && !o.solid, D = { BT: F(b.T), BW: F(b.W), BRUSH: F(b.brush) }, on = (k, v) => { if (v) D[k] = ''; };
   on('LK_TERRAIN', kind === 'terrain'); on('LK_GRASS', kind === 'grass'); on('LK_FOLIAGE', kind === 'foliage'); on('LK_ROCK', kind === 'rock'); on('LK_PLANT', o.plant);
-  on('LK_MAP', o.map); on('LK_KEEP', o.keep && pair); on('LK_AUTO', !pair && o.map); on('LK_TIP', o.tip); on('LK_VCOL', o.vertexColors); on('LK_VARY', o.vary); on('LK_EAVE', o.eave); on('LK_WINDOW', o.window);
+  on('LK_MAP', o.map); on('LK_KEEP', o.keep && pair); on('LK_AUTO', !pair && o.map); on('LK_TIP', o.tip); on('LK_VCOL', o.vertexColors); on('LK_GEO', o.geo); on('LK_VARY', o.vary); on('LK_EAVE', o.eave); on('LK_WINDOW', o.window);
   on('LK_GROUND', o.ground && kind !== 'terrain' && kind !== 'grass'); on('LK_DETAIL', o.detailMap); on('LK_WRAP', o.root === 'wrap'); on('LK_ROOTATTR', o.root === 'attribute'); on('LK_KGRASS', kind === 'grass' && o.kitGrass);
   if (kind === 'grass') D.BLADE_H = o.kitGrass ? 'aH' : 'uv.y';
   const defs = () => { const d = { ...D }; if (leaf && aa) d.LK_A2C = ''; return Object.entries(d).map(([k, v]) => `#define ${k} ${v}`).join('\n') + '\n'; };
@@ -521,7 +524,7 @@ export function bakeGround({ center = [0, 0], size = 512, res = 1024, colorAt = 
 }
 
 // ---------- terrain and grass ----------
-export const terrainMat = (ground, { detailMap = null, detailMean = 0.5 } = {}) => pairMat('terrain', ['#ffffff', '#ffffff'], { ground, detailMap, detailMean });
+export const terrainMat = (ground, { detailMap = null, detailMean = 0.5, geo = false } = {}) => pairMat('terrain', ['#ffffff', '#ffffff'], { ground, detailMap, detailMean, geo, vertexColors: geo });     // geo: shaded by the mesh itself, vertex colour = the rock of its banks
 /** opts.root: 'matrix' (default: root = origin of the instance), 'attribute' (vec3 aRoot), 'wrap' (used by grassField). fadeFrom/fadeTo shrink blades with distance in 'wrap'. */
 export const grassMat = ({ ground, region, wind = 1, fadeFrom = GRASS.sinkFrom, fadeTo = GRASS.sinkTo, root, ring, blade, kitGrass } = {}) =>
   pairMat('grass', ['#ffffff', '#ffffff'], { ground, wind, side: THREE.DoubleSide, root, ring: ring && [ring[0], ring[1], ring[2] ? fadeFrom : 0, 0], blade, kitGrass, fadeTo });
@@ -550,13 +553,22 @@ export const buildingMat = ({ region = 'meadow', map = null, slot = 'plaster', g
 const RAY_VERT = GLSL.common + 'varying vec3 vWP; void main(){ vec4 w = modelMatrix*vec4(position, 1.); vWP = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }';
 const waters = new Map();
 /** Flat water at `level`, on any horizontal mesh. Depth, shore and foam come from the baked height, so it needs no scene copy. Draw it after the opaque world. */
-export function waterMat({ ground, level = 0, region = 'meadow' } = {}) {
-  installLook(); const key = idOf(ground) + level + idOf(region) + region; if (waters.has(key)) return waters.get(key);
+/** own: the mesh brings its depth as attribute aD (many levels in one mesh) instead of reading the baked ground. */
+export function waterMat({ ground, level = 0, region = 'meadow', own = false } = {}) {
+  installLook(); const key = idOf(ground) + level + idOf(region) + region + (own ? 'own' : ''); if (waters.has(key)) return waters.get(key);
   const W = regionOf(region).water, c = (k) => ({ value: new THREE.Vector3(...L3(W[k])) });
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uLK: LOOK, uGN: ground.uniforms.uGN, uGR: ground.uniforms.uGR, uLevel: { value: level }, uA: c('shallow'), uB: c('mid'), uC: c('deep'), uF: c('foam') }, vertexShader: RAY_VERT,
-    fragmentShader: GLSL.common + GLSL.noise + `uniform sampler2D uGN; uniform vec4 uGR; uniform float uLevel; uniform vec3 uA, uB, uC, uF; varying vec3 vWP;
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uLK: LOOK, uGN: ground.uniforms.uGN, uGR: ground.uniforms.uGR, uLevel: { value: level }, uA: c('shallow'), uB: c('mid'), uC: c('deep'), uF: c('foam') }, defines: own ? { OWN: '' } : {}, vertexShader: own ? RAY_VERT.replace('varying vec3 vWP;', 'attribute float aD; varying float vD; varying vec3 vWP;').replace('main(){', 'main(){ vD = aD;') : RAY_VERT,
+    fragmentShader: GLSL.common + GLSL.noise + `
+    #ifdef OWN
+    varying float vD;
+    #endif
+    uniform sampler2D uGN; uniform vec4 uGR; uniform float uLevel; uniform vec3 uA, uB, uC, uF; varying vec3 vWP;
     void main(){ vec2 p = vWP.xz; float t = uLK[7].z, near; vec3 ray = vWP - cameraPosition; float dist = length(ray); vec3 V = -ray/dist; near = 1. - smoothstep(30., 110., dist);
+      #ifdef OWN
+      if (vD < -.02) discard; float d = max(vD, 0.);
+      #else
       float d = uLevel - texture2D(uGN, (p - uGR.xy)/uGR.zw).a; if (d < -.02) discard;
+      #endif
       vec2 dr = uLK[7].xy*t; float a = lkNoise(p*.55 + dr*.22), b = lkNoise(p*1.7 - dr*.31 + a*1.5), wob = (a - .5)*.7 + (b - .5)*.25;
       vec3 c = mix(uA, uB, smoothstep(.2, 1.4, d + wob*.55)); c = mix(c, uC, smoothstep(1.8, 6., d + wob*1.6));
       c = mix(c, uA, .16*smoothstep(.60, .66, a*.55 + b*.45)*near);                                                     // flat painted ripple shapes
@@ -764,11 +776,11 @@ export function bridgeHero(vrmRoot) {
       m.onBeforeCompile = function (s, r) { keep.obc.call(m, s, r); const a = 'vec3 col = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;'; if (!s.fragmentShader.includes(a)) return; s.uniforms.uDim = dim; s.uniforms.uLK = LOOK;
         s.fragmentShader = GLSL.common + 'uniform float uDim;\n' + s.fragmentShader.replace(a, () => a + `
   #ifndef OUTLINE
-  { vec3 nw = normalize(normal*mat3(viewMatrix)); float fr = 1. - saturate(dot(normalize(vViewPosition), normal)); col += diffuseColor.rgb*uLK[9].rgb*(uLK[9].w*uDim*smoothstep(.60, .74, fr)*smoothstep(.05, .45, dot(nw, uLK[4].xyz))); }${hair ? `
+  { vec3 nw = normalize(normal*mat3(viewMatrix)); float fr = 1. - saturate(dot(normalize(vViewPosition), normal)); col += diffuseColor.rgb*uLK[9].rgb*(${faceSkin ? '.22*' : ''}uLK[9].w*uDim*smoothstep(.60, .74, fr)*smoothstep(.05, .45, dot(nw, uLK[4].xyz))); }${hair ? `
   { vec3 nw = normalize(normal*mat3(viewMatrix)); float ny = normal.y, band = smoothstep(.28, .40, ny)*(1. - smoothstep(.48, .62, ny)); col += mix(diffuseColor.rgb, vec3(1.), .35)*(band*${P.HERO_LOOK.hairBand.toFixed(3)}*step(.95, uLK[8].w)*(.55 + .45*saturate(dot(nw, uLK[4].xyz) + .5))); }` : ''}
   #endif
   col *= uDim;`); };
-      m.customProgramCacheKey = () => keep.key.call(m) + (hair ? '|lkhero|lkhair' : '|lkhero'); m.needsUpdate = true;
+      m.customProgramCacheKey = () => keep.key.call(m) + (hair ? '|lkhero|lkhair' : faceSkin ? '|lkhero|lkface' : '|lkhero'); m.needsUpdate = true;
       const face = /face|eye|mouth|brow|skin/i.test(m.name); if (line) { m.outlineWidthMode = 'screenCoordinates'; m.outlineColorFactor.setRGB(...P.mix3(P.lin(P.INK), P.mix3([0, 0, 0], L3(keep.base), LINE_RULE.shadeDark), HL.lineInk)); m.outlineLightingMixFactor = 0.6; }
       mats.push({ m, keep, face: /face/i.test(m.name) || face && !/body/i.test(m.name), line });
     } });

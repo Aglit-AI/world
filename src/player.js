@@ -14,17 +14,24 @@
 //   6. camera
 //   7. init / events / public API
 // =============================================================================
+import { perk } from './mount/perks.js';
 import * as THREE from 'three';
+import { wings } from './shapes/flight.js';
 import {
   G, C, TAU, on, emit, clamp, clamp01, lerp, damp, dampAngle, angleDelta, wrapAngle, smoothstep, dist2, yawTo,
-  heightAt, normalAt, slopeAt, surfaceAt, raycastTerrain, updraftAt,
+  TERRAIN, heightAt, normalAt, slopeAt, surfaceAt, raycastTerrain, updraftAt,
   heroStats, activeHeroId, maxStamina, weaponByUid, makeRng, hashStr, createIntent,
 } from './core.js';
 import { HEROES, WORLD, WEAPONS, RARITY } from './data.js';
-import { createVrmHero } from './anime/vrmhero.js';
+import { weaponTypeOf } from './arms.js';
+import { addBorrowed, poseName } from './armposes.js';
+import { addSpear } from './spears/poses.js';
+import { buildSpear } from './spears/look.js';
+import { createVrmHero, gripFor } from './anime/vrmhero.js';
 import { buildVillager, useBuilder } from './anime/villagers.js';
 import './anime/costumes.js';   // dresses each anime body before it is shown
 import { groundAccel, turnRate, runLean, rollLanding, FEEL } from './move/feel.js';   // Movement team (TEAMS.md)
+import { POSES } from './climb/poses.js';
 import { boomClear, boomEase } from './move/camera.js';
 import { INK, toonMat, glowMat, addOutline, outlineMat, outlineGeometry, bakeColor, part, mergeGeometries, canvasTexture } from './toon.js';
 
@@ -285,6 +292,7 @@ function makeFaceTexture(m) {
 // 3. HUMANOID BUILDER
 // =============================================================================
 function buildWeapon(spec, k) {
+  if (spec.type === 'spear') return buildSpear(spec, k);
   const type = spec.type, a = spec.a || '#e8e8f0', b = spec.b || '#8a5a3c', glow = spec.glow || '#ffffff';
   const obj = new THREE.Group();
   const bone = { g: obj, parts: [], mesh: null };
@@ -296,7 +304,24 @@ function buildWeapon(spec, k) {
   const gem = new THREE.Mesh(gOcta(), gemMat);
   const spinners = [];
   let lit = null;
-  if (type === 'sword') {
+  if (type === 'broom') {
+    cyl(bone, '#99512d', 0, 0.23 * k, 0, 0.024 * k, 1.66 * k, 1);
+    for (let i = -4; i <= 4; i++) {
+      const straw = part(gCyl(1.65, 6), i % 2 ? '#e5ad55' : '#ffc971', {
+        x: i * 0.036 * k, y: 1.15 * k, sx: 0.036 * k, sy: 0.43 * k, sz: 0.064 * k, rz: -i * 0.055 });
+      bone.parts.push(straw);
+    }
+    box(bone, '#853431', 0, 1.02 * k, 0, 0.32 * k, 0.074 * k, 0.13 * k);
+    gem.scale.setScalar(0.038 * k); gem.position.y = -0.6 * k;
+    tip.position.set(0, 1.37 * k, 0);
+  } else if (type === 'hammer') {
+    cyl(bone, dark, 0, 0.34 * k, 0, 0.029 * k, 0.94 * k, 1);
+    box(bone, a, 0, 0.72 * k, 0, 0.46 * k, 0.24 * k, 0.21 * k);
+    for (const side of [-1, 1]) box(bone, b, side * 0.2 * k, 0.72 * k, 0, 0.075 * k, 0.29 * k, 0.25 * k);
+    lit = new THREE.Mesh(gBox(), litMat); lit.scale.set(0.055 * k, 0.25 * k, 0.22 * k); lit.position.y = 0.72 * k;
+    gem.scale.setScalar(0.05 * k); gem.position.y = -0.115 * k;
+    tip.position.set(0, 0.86 * k, 0);
+  } else if (type === 'sword') {
     bone.parts.push(part(gCyl(1, 4), a, { y: 0.5 * k, sx: 0.05 * k, sy: 0.72 * k, sz: 0.013 * k }));          // diamond-section blade
     bone.parts.push(part(gCone(4), a, { y: 0.93 * k, sx: 0.05 * k, sy: 0.14 * k, sz: 0.013 * k }));            // point
     box(bone, b, 0, 0.115 * k, 0, 0.3 * k, 0.045 * k, 0.06 * k);                                              // guard
@@ -889,6 +914,10 @@ export function buildHumanoid(model, opts) {
     rig, body: body.g, torso: torso.g, head: head.g, armL: armL.g, armR: armR.g, foreL: foreL.g, foreR: foreR.g,
     legL: legL.g, legR: legR.g, shinL: shinL.g, shinR: shinR.g, handL, handR, backMount, focusMount, focusBase,
     weapon, weaponShown: true, stowed: false, kite, kiteOn: false, kiteS: 0,
+    releaseAppearance() {
+      faceTex.dispose(); faceMesh.material.dispose();
+      for (const w of new Set([h.weapon, ...Object.values(h.arsenal || {})])) w?.gemMat?.dispose();
+    },
     faceTex, faceCy: cy, mood: 'neutral', moodT: 0, blinkT: 1 + rng() * 3, blinkOn: 0, talkT: 0, talkOpen: false,
     sways, lights, seed: rng() * 10,
     pose: new Float32Array(NCH), from: new Float32Array(NCH), target: new Float32Array(NCH),
@@ -932,9 +961,27 @@ function setStowed(h, stowed) {
   }
   if (!stowed) { (w.type === 'bow' ? h.handL : h.handR).add(o); return; }
   h.backMount.add(o);
-  if (w.type === 'sword') { o.rotation.z = 2.55; o.position.set(0.22 * k, 0.32 * k, 0); }
-  else if (w.type === 'glaive') { o.rotation.z = 0.32; o.position.set(-0.06 * k, -0.3 * k, 0); }
+  if (w.type === 'sword' || w.type === 'hammer') { o.rotation.z = 2.55; o.position.set(0.22 * k, 0.32 * k, 0); }
+  else if (w.type === 'broom' || w.type === 'glaive' || w.type === 'spear') { o.rotation.z = 0.32; o.position.set(-0.06 * k, -0.3 * k, 0); }
   else { o.rotation.set(0, HALF_PI, 0.5); o.position.set(0, 0.04 * k, -0.03 * k); }
+}
+
+/** Another kind of weapon in this figure's hands (or on its back). Each kind is built once and kept. The caller sees to it that no swing is running. */
+export function rearm(h, type) {
+  const w = h.weapon;
+  if (!w || h.wtype === type || !Object.hasOwn(GRIP_REST, type)) return;
+  const made = h.arsenal || (h.arsenal = {}), stowed = h.stowed;
+  made[h.wtype] = w; w.obj.removeFromParent();
+  let n = made[type];
+  if (!n) {
+    n = buildWeapon({ ...h.model.weapon, type }, h.k);
+    const list = []; n.obj.traverse((ob) => { if (ob.isMesh && !ob.userData.noOutline && !ob.userData.isOutline && !ob.material.transparent) list.push(ob); });
+    for (const ob of list) addOutline(ob, Math.round((0.015 * clamp(h.k, 0.85, 1.1) / (ob.scale.x || 1)) * 2000) / 2000);
+  }
+  h.weapon = n; h.wtype = type; n.obj.visible = h.weaponShown;
+  n.gemMat.color.copy(w.gemMat.color); n.gemMat.emissive.copy(w.gemMat.emissive);
+  if (h.skin) gripFor(h.skin, h);
+  h.stowed = !stowed; setStowed(h, stowed);
 }
 
 function setFace(h, mood) {
@@ -958,8 +1005,8 @@ const CHN = {
   alx: ALX, aly: ALY, alz: ALZ, el: EL, arx: ARX, ary: ARY, arz: ARZ, er: ER,
   llx: LLX, llz: LLZ, kl: KL, lrx: LRX, lrz: LRZ, kr: KR, wrx: WRX, wry: WRY, wrz: WRZ, fx: FX, fy: FY, fz: FZ, sq: SQ, bz: BZ,
 };
-const GRIP_REST = { sword: 2.3, glaive: 0.2, bow: 0.12, focus: 0 };
-const GRIP_REST_Z = { sword: 0.3, glaive: 0, bow: 0, focus: 0 };
+const GRIP_REST = { broom: 0.2, hammer: 2.3, sword: 2.3, glaive: 0.2, spear: 0.2, bow: 0.12, focus: 0 };
+const GRIP_REST_Z = { broom: 0, hammer: 0.3, sword: 0.3, glaive: 0, bow: 0, focus: 0 };
 
 function restPose(p, wtype) {
   p.fill(0);
@@ -1024,7 +1071,7 @@ function poseLoco(h, p, gait) {
   p[TRY] = s * (gait === 0 ? 0.08 : 0.2);
   p[HRY] = -p[TRY] * 0.7; p[HRX] = -p[BRX] * 0.6;
   p[BRZ] = s * 0.03;
-  if (h.wtype === 'sword' && !h.stowed) { p[ARX] = s * arm * 0.4 - 0.2; p[ER] = 0.7; p[WRX] = 2.5; }   // blade trails low
+  if ((h.wtype === 'sword' || h.wtype === 'hammer') && !h.stowed) { p[ARX] = s * arm * 0.4 - 0.2; p[ER] = 0.7; p[WRX] = 2.5; }   // blade trails low
 }
 function poseJump(h, t, p) {
   const u = 1 - (1 - t) * (1 - t);
@@ -1078,12 +1125,23 @@ function poseSit(h, t, p) {
 }
 function poseRest(h, t, p) { const b = Math.sin(t * 1.1 + h.seed), up = P.seat ? P.seat.h : 0.5; p[BRX] = -1.53; p[BY] = (up + 0.13 - h.hipY) / h.k; p[TRX] = 0.02 + b * 0.012; p[HRX] = 0.1; p[HRZ] = 0.08; p[LLZ] = p[LRZ] = 0.05; p[KL] = 0.05; p[ALX] = 0.10; p[EL] = 0.35; p[ARX] = 0.05; p[ALZ] = 0.16; p[ARZ] = 0.2; p[ER] = 0.2; }
 // astride a Cat Horse: P.ride = { h: saddle height above P.pos.y } (mount/, TEAMS.md); h.rideH lets a friend's copy sit too
-function poseRide(h, t, p) { const up = h.rideH != null ? h.rideH : P.ride ? P.ride.h : 1.47, b = Math.sin(t * 9 + h.seed) * Math.min(1, P.speed / 9); p[BY] = (up + 0.06 - h.hipY + b * 0.03) / h.k; p[TRX] = 0.12 + b * 0.04; p[HRX] = -0.06; p[LLX] = p[LRX] = 0.8; p[KL] = p[KR] = 1.25; p[LLZ] = p[LRZ] = 0.5; p[ALX] = p[ARX] = 0.62; p[ALZ] = p[ARZ] = 0.12; p[EL] = p[ER] = 0.95; }
+function poseRide(h, t, p) { const up = h.rideH != null ? h.rideH : P.ride ? P.ride.h : 1.47, b = Math.sin(t * 9 + h.seed) * Math.min(1, P.speed / 9); p[BY] = (up + 0.06 - h.hipY + b * 0.03) / h.k; p[TRX] = 0.12 + b * 0.04; p[HRX] = -0.06; p[LLX] = p[LRX] = 1.1; p[KL] = p[KR] = 1.4; p[LLZ] = p[LRZ] = 0.8; p[ALX] = p[ARX] = 0.62; p[ALZ] = p[ARZ] = 0.12; p[EL] = p[ER] = 0.95; }
 function poseDeath(h, t, p) {
   const u = t * t * (3 - 2 * t);
   p[BRX] = -1.5 * u; p[BY] = -(h.hipY / h.k - 0.14) * u;
   p[ALZ] = 0.13 + 1.1 * u; p[ARZ] = 0.13 + 1.0 * u; p[EL] = 0.3; p[ER] = 0.5;
   p[LLZ] = 0.16 * u; p[LRZ] = 0.1 * u; p[KR] = 0.5 * u; p[LRX] = 0.3 * u; p[HRX] = 0.2 * u; p[HRZ] = 0.3 * u;
+}
+/** On one knee by a fallen friend (net/): a hand under their shoulder, the weight going from knee to knee. */
+function poseHelp(h, t, p) {
+  const w = Math.sin(t * 3.2), k = h.hipY / h.k;
+  p[BY] = -k * 0.44 + 0.012 * w; p[BRX] = 0.34 + 0.03 * w; p[HRX] = 0.28; p[LLX] = 1.35; p[KL] = 1.5; p[LRX] = 0.05; p[KR] = 1.75;
+  p[ALX] = 1.0 + 0.06 * w; p[ALZ] = 0.1; p[EL] = 0.35; p[ARX] = 0.85 - 0.06 * w; p[ARZ] = 0.16; p[ER] = 0.55;
+}
+/** Helped up: from the back over one knee to the feet. */
+function poseRise(h, t, p) {
+  const d = 1 - smoothstep(0, 0.45, t), c = smoothstep(0.1, 0.45, t) * (1 - smoothstep(0.55, 1, t));
+  poseDeath(h, d, p); p[BY] = -(h.hipY / h.k) * Math.max(d * 0.86, 0.42 * c); p[BRX] = -1.5 * d * d * (3 - 2 * d) + 0.4 * c; p[LLX] = 1.2 * c; p[KL] = 1.4 * c; p[KR] = Math.max(p[KR], 1.6 * c); p[ALX] = 0.7 * c; p[EL] = 0.3 + 0.4 * c;
 }
 function poseLand(h, t, p) {
   const c = 1 - smoothstep(0, 1, t);
@@ -1099,7 +1157,7 @@ function poseRoll(h, t, p) {
 function posePlunge(h, t, p) {
   p[BRX] = 0.35; p[HRX] = 0.2;
   p[ARX] = 0.9; p[ER] = 0.6; p[ARY] = 0.3; p[ALX] = 0.9; p[EL] = 0.7; p[ALY] = 0.4;
-  if (h.wtype === 'sword' || h.wtype === 'glaive') p[WRX] = PI + 1.5;
+  if (h.wtype === 'sword' || h.wtype === 'hammer' || h.wtype === 'broom' || h.wtype === 'glaive' || h.wtype === 'spear') p[WRX] = PI + 1.5;
   p[LLX] = 0.6; p[KL] = 1.2; p[LRX] = -0.2; p[KR] = 0.9;
 }
 function poseWave(h, t, p) {
@@ -1271,6 +1329,10 @@ const ATTACKS = {
       [1, { bry: A2 }]] },
   },
 };
+addBorrowed(ATTACKS);                                        // skills and bursts with another hero's kind of weapon (armposes.js)
+STANCE.broom = STANCE.glaive; ATTACKS.broom = ATTACKS.glaive;
+STANCE.hammer = STANCE.sword; ATTACKS.hammer = ATTACKS.sword;
+addSpear(STANCE, ATTACKS);                                   // spears/poses.js
 // compile: every key becomes a full pose (rest + stance + overrides)
 (function compileAttacks() {
   for (const wt in ATTACKS) {
@@ -1320,6 +1382,8 @@ const ANIMS = {
   dash:   { loop: true, blend: 0.05, fn: poseDash },
   hit:    { loop: false, len: 0.36, blend: 0.04, fn: poseHit },
   death:  { loop: false, len: 0.9, blend: 0.08, fn: poseDeath },
+  help:   { loop: true, blend: 0.16, fn: poseHelp },
+  rise:   { loop: false, len: 1.0, blend: 0.04, fn: poseRise },
   land:   { loop: false, len: 0.32, blend: 0.05, fn: poseLand },
   roll:   { loop: false, len: FEEL.rollTime, blend: 0.04, fn: poseRoll },
   plunge: { loop: true, blend: 0.08, fn: posePlunge },
@@ -1329,11 +1393,14 @@ const ANIMS = {
   rest:   { loop: true, blend: 0.3, fn: poseRest },
   n1: { attack: true }, n2: { attack: true }, n3: { attack: true }, n4: { attack: true },
   charged: { attack: true }, skill: { attack: true }, ult: { attack: true },
+  poke: { attack: true }, throw: { attack: true }, pull: { attack: true },      // a spear's own (spears/)
 };
+
+for (const k in POSES) ANIMS[k] = { loop: true, blend: 0.09, fn: (h, t, p) => POSES[k](t, p, CHN, h.moveAmt) };   // vault, hang, pull (climb/)
 
 function attackDef(h, name) {
   const set = ATTACKS[h.wtype] || ATTACKS.sword;
-  return set[name] || set.n1;
+  return set[poseName(h, name)] || set[name] || set.n1;
 }
 
 /** setAnim(name, { speed?, once?, restart?, dur? }): unknown names fall back to 'idle'. `dur` stretches a one-shot to exactly that many seconds. */
@@ -1358,10 +1425,14 @@ function setAnim(h, name, op) {
   h.blendDur = blend;
   h.animSpeed = op && op.speed !== undefined ? op.speed : 1;
   if (op && op.dur > 0) h.animSpeed = len / op.dur;
-  h.kiteOn = name === 'glide';
+  h.kiteOn = false; // The feather wings now open during a glide.
 }
 
 function updateHumanoid(h, dt, move01) {
+  if (h.kite && (h.flap || h.anim === 'glide')) {
+    h.flap ??= wings(h.root, 1.65, undefined, 0.73);
+    h.flap(dt, h.anim);
+  }
   h.time += dt;
   h.stepped = 0;
   const def = h.animDef || ANIMS.idle, p = h.target;
@@ -1444,6 +1515,7 @@ function updateHumanoid(h, dt, move01) {
       h.kite.scale.set(Math.max(0.01, s), Math.max(0.01, 0.4 + 0.6 * e), Math.max(0.01, s));
     }
   }
+  if (h.stand && !h.skin) h.stand.update(dt, move01);       // until the anime body is ready (anime/line/stand.js)
   if (h.skin) h.skin.update(dt, move01);                    // anime body: follows the pose, phase and moods worked out above
 }
 
@@ -1508,6 +1580,10 @@ function spend(amount) {
 function applyWeaponTint(id) {
   const h = S.models[id];
   if (!h || !h.weapon) return;
+  if (h.wtype !== weaponTypeOf(id)) {                     // the equipped weapon decides what is in the hands (arms.js)
+    if (h.atk) { if (h === S.active) dropAction(false); setAnim(h, 'idle'); }
+    rearm(h, weaponTypeOf(id));
+  }
   let rarity = 1;
   try {
     const inst = weaponByUid(G.party.heroes[id].weapon);
@@ -1593,6 +1669,12 @@ function tryStart(kind) {
   beginAction(a);
   return true;
 }
+/** src/timing: a parry or a counter takes over the body for a moment. False where that cannot be (climbing, swimming, gliding). */
+export function act(a) {
+  if (!S.active || P.state === 'dead' || (S.base !== 'ground' && S.base !== 'action' && S.base !== 'dash')) return false;
+  beginAction(a);
+  return true;
+}
 function bufferInput(kind) { S.bufKind = kind; S.bufT = INPUT_BUFFER; }
 /** Remember this frame's combat press so one made a moment too early (end of a swing, a dash, a landing) still counts. */
 function bufferCombat(act) {
@@ -1611,17 +1693,28 @@ function resolveXZ(x, z) {
   const w = G.sys.world;
   if (w && w.resolveCircle) {
     _res.x = x; _res.z = z; _res.hit = false;
-    w.resolveCircle(x, z, C.HERO_RADIUS, _res);
+    w.resolveCircle(x, z, P.shape ? P.shape.r : C.HERO_RADIUS, _res, P.climb ? P.pos.y + P.stepUp : undefined);    // feet height: climb/ · P.shape: being a creature (shapes/)
     if (Number.isFinite(_res.x) && Number.isFinite(_res.z)) { x = _res.x; z = _res.z; }
   }
   const lim = C.WORLD_HALF - 3;
-  _mv.x = clamp(x, -lim, lim); _mv.z = clamp(z, -lim, lim);
+  if (TERRAIN.far) TERRAIN.far.keep(x, z, _mv);      // the wide world (src/earth): only the fog stops you
+  else { _mv.x = clamp(x, -lim, lim); _mv.z = clamp(z, -lim, lim); }
 }
 /** Accelerate the horizontal velocity towards (tx,tz) by at most `step` m/s. */
 function steer(tx, tz, step) {
   const v = P.vel, ax = tx - v.x, az = tz - v.z, al = Math.hypot(ax, az);
   if (al <= step || al < 1e-6) { v.x = tx; v.z = tz; } else { v.x += (ax / al) * step; v.z += (az / al) * step; }
 }
+/** Things a hero can stand on besides the ground: crate tops (P.floorAt, carry/) and what is in P.floors, e.g. ice (sea/).
+ *  Each is (x, z, y) -> height, or far below when there is nothing under feet at height y. */
+P.floors = [];
+function deckAt(x, z, y) {
+  let h = P.floorAt ? P.floorAt(x, z, y) : -1e9;
+  for (let i = 0; i < P.floors.length; i++) h = Math.max(h, P.floors[i](x, z, y));
+  return h;
+}
+const floorOf = (x, z, y) => Math.max(heightAt(x, z), deckAt(x, z, y));
+const onDeck = (x, z, y) => P.floors.length > 0 && deckAt(x, z, y) > heightAt(x, z) + 0.02;
 /**
  * Walk the hero horizontally by (vx,vz)*dt over the terrain: obstacles, world edge, and no walking up ground
  * steeper than MAX_WALK_SLOPE (the step is bent along the contour instead). Sets S.blocked / S.wallU* / S.movedD
@@ -1631,11 +1724,11 @@ function groundMove(dt, vx, vz) {
   const p = P.pos, ox = p.x, oz = p.z;
   resolveXZ(ox + vx * dt, oz + vz * dt);
   let nx = _mv.x, nz = _mv.z;
-  const gh0 = heightAt(ox, oz);
-  let gh1 = heightAt(nx, nz);
+  const gh0 = floorOf(ox, oz, p.y);
+  let gh1 = floorOf(nx, nz, p.y);
   let dx = nx - ox, dz = nz - oz, d = Math.hypot(dx, dz);
   S.blocked = false;
-  if (d > 1e-5 && gh1 - gh0 > d * TAN_WALK && S.graceT <= 0) {
+  if (d > 1e-5 && gh1 - gh0 > d * TAN_WALK && S.graceT <= 0 && !onDeck(nx, nz, p.y)) {
     S.blocked = true;
     normalAt(ox + (dx / d) * 0.5, oz + (dz / d) * 0.5, _n);
     let ux = -_n.x, uz = -_n.z;
@@ -1647,7 +1740,7 @@ function groundMove(dt, vx, vz) {
       if (along > 0) { dx -= ux * along; dz -= uz * along; }
     } else { dx = 0; dz = 0; }
     nx = ox + dx; nz = oz + dz;
-    gh1 = heightAt(nx, nz);
+    gh1 = floorOf(nx, nz, p.y);
     d = Math.hypot(dx, dz);
     if (d > 1e-5 && gh1 - gh0 > d * TAN_WALK) { nx = ox; nz = oz; gh1 = gh0; d = 0; }
   }
@@ -1712,9 +1805,9 @@ function releaseClimb(ux, uz, push) {
   S.climbCdT = 0.5; S.jumped = false; S.holdLatch = true; S.coyoteT = 0;
   setBase('air');
 }
-/** Flight (Try things, or a story reward later): off in a shared room, where the server checks how fast heroes move. */
-function canFly() { return questFlag('flight') && !(G.sys.net && G.sys.net.live); }
-const FLY = { speed: 13, fast: 25, rise: 9, ceiling: 270 };
+/** Flight (Try things, or a story reward later), alone and with others. The server allows for FLY's speeds: server/rules.mjs. */
+function canFly() { return questFlag('flight'); }
+const FLY = { speed: 13, fast: 25, rise: 9, climb: 18, ceiling: 270 };
 function stepFly(dt, act) {
   const p = P.pos, v = P.vel;
   P.airTime += dt; P.sprinting = false; P.fallStart = p.y;                       // no fall damage from where the flight began
@@ -1730,8 +1823,11 @@ function stepFly(dt, act) {
   v.x = damp(v.x, go ? Math.sin(P.yaw) * sp : 0, 3.2, dt); v.z = damp(v.z, go ? Math.cos(P.yaw) * sp : 0, 3.2, dt);
   // Space climbs; otherwise the height follows the view: look up to rise, well down to sink, level to keep it
   const look = G.cam.fy, tilt = look > 0.05 ? look - 0.05 : look < -0.42 ? look + 0.42 : 0;
-  let up = act.jumpHeld && S.baseT > 0.15 ? FLY.rise : go ? tilt * sp * 1.5 : 0;
-  if (up > 0) up *= clamp((FLY.ceiling - p.y) / 12, 0, 1);
+  let up = act.jumpHeld && S.baseT > 0.15 ? FLY.rise : go ? Math.min(FLY.climb, tilt * sp * 1.5) : 0;
+  if (up > 0) {
+    const lift = perk(G.world.companion)?.lift;
+    up = Math.min(FLY.climb, up * (lift ? 1.3 : 1)) * clamp((FLY.ceiling + (lift ? 25 : 0) - p.y) / 12, 0, 1);
+  }
   v.y = damp(v.y, up, 4.5, dt);
   resolveXZ(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
   const nx = _mv.x, nz = _mv.z, gh = heightAt(nx, nz), floor = Math.max(gh, FLOAT_Y + 0.6);
@@ -1743,7 +1839,7 @@ function stepFly(dt, act) {
   }
   p.y = ny;
 }
-function canGlide() { if (canFly()) return S.glideCdT <= 0; return questFlag('windkite') && !S.exhausted && P.stamina > 0 && S.glideCdT <= 0; }
+function canGlide() { if (canFly()) return S.glideCdT <= 0; return !S.exhausted && P.stamina > 0 && S.glideCdT <= 0; }
 function startGlide() {
   dropAction(true);
   setBase('glide');
@@ -1806,13 +1902,14 @@ function drown() {
   P.stamina = P.maxStamina * 0.5; S.exhausted = false;
   emit('toast', { text: 'Out of breath! The tide carries you back to shore.', kind: 'warn' });
   teleport(P.safeX, P.safeZ);
+  emit('player:washedAshore', {});
 }
 
 // ---- state steps ---------------------------------------------------------------------------
 function stepGround(dt, act) {
   const p = P.pos, v = P.vel;
   // ground too steep to stand on: slide
-  if (S.graceT <= 0 && slopeAt(p.x, p.z) > C.MAX_WALK_SLOPE + STEEP_PAD) {
+  if (S.graceT <= 0 && slopeAt(p.x, p.z) > C.MAX_WALK_SLOPE + STEEP_PAD && !onDeck(p.x, p.z, p.y)) {
     P.grounded = false; P.airTime = 0; P.fallStart = p.y;
     S.coyoteT = 0; S.jumped = false; S.sliding = true;
     setBase('air');
@@ -1834,14 +1931,14 @@ function stepGround(dt, act) {
   P.sprinting = sprint;
   if (sprint) spend(C.COST_SPRINT * dt);
   let maxSp = (sprint ? C.SPRINT_SPEED : C.WALK_SPEED) * S.moveMul;
-  const gh0 = heightAt(p.x, p.z);
+  const gh0 = floorOf(p.x, p.z, p.y);
   if (gh0 < 0) maxSp *= 1 - 0.4 * clamp01(-gh0 / C.SWIM_DEPTH);                   // wading
   if (S.landLockT > 0) maxSp *= 0.2;
   if (S.rollT > 0) maxSp = Math.max(maxSp, Math.hypot(v.x, v.z));                // a roll carries its speed through
   const sp0 = Math.hypot(v.x, v.z), dot0 = sp0 > 0.1 ? (v.x * wishX + v.z * wishZ) / sp0 : 1;   // src/move/feel.js
   steer(wishX * wishMag * maxSp, wishZ * wishMag * maxSp, groundAccel(sp0, wishMag * maxSp, dot0, wishMag > 0.01) * dt);
-  if (wishMag > 0.05) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), turnRate(sp0, C.SPRINT_SPEED, C.WALK_SPEED), dt);
-  const gh = Math.max(groundMove(dt, v.x + S.knockX, v.z + S.knockZ), P.floorAt ? P.floorAt(p.x, p.z, p.y) : -1e9);   // carry/: crate tops (TEAMS.md)
+  if (wishMag > 0.05) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), turnRate(sp0, C.SPRINT_SPEED, C.WALK_SPEED) * (P.shape ? P.shape.turn : 1), dt);
+  const gh = Math.max(groundMove(dt, v.x + S.knockX, v.z + S.knockZ), deckAt(p.x, p.z, p.y));   // carry/: crate tops (TEAMS.md)
   if (S.blocked) {
     // pushing into a climbable face grabs it after a brief moment
     const into = wishMag > 0.3 ? wishX * S.wallUX + wishZ * S.wallUZ : 0;
@@ -1856,7 +1953,7 @@ function stepGround(dt, act) {
     } else S.pushT = 0;
     v.x *= 0.6; v.z *= 0.6;
   } else S.pushT = 0;
-  if (p.y - gh > S.movedD * 1.6 + 0.04) { v.y = 0; leaveGround(); }                 // walked off an edge
+  if (p.y - gh > S.movedD * 1.6 + (P.climb ? 0.42 : 0.04)) { v.y = 0; leaveGround(); }                 // walked off an edge
   else { p.y = gh; v.y = 0; P.grounded = true; }
   if (gh < -C.SWIM_DEPTH) enterSwim(false);
 }
@@ -1928,7 +2025,7 @@ function stepAir(dt, act) {
   }
   resolveXZ(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
   const nx = _mv.x, nz = _mv.z, ny = p.y + v.y * dt;
-  const gh = Math.max(heightAt(nx, nz), P.floorAt ? P.floorAt(nx, nz, p.y) : -1e9);   // carry/: crate tops (TEAMS.md)
+  const gh = floorOf(nx, nz, p.y);   // carry/: crate tops (TEAMS.md)
   if (gh < -C.SWIM_DEPTH && ny <= FLOAT_Y) {             // into deep water
     const sp = -v.y;
     p.x = nx; p.z = nz; p.y = ny;
@@ -1937,7 +2034,7 @@ function stepAir(dt, act) {
   }
   if (ny > gh) { p.x = nx; p.y = ny; p.z = nz; S.sliding = false; S.slideStuckT = 0; return; }
   // --- touching the terrain
-  const sl = slopeAt(nx, nz);
+  const sl = onDeck(nx, nz, p.y) ? 0 : slopeAt(nx, nz);
   if (sl <= C.MAX_WALK_SLOPE + STEEP_PAD || S.graceT > 0) { p.x = nx; p.z = nz; land(gh, -v.y, plunge); return; }
   normalAt(nx, nz, _n);
   let ux = -_n.x, uz = -_n.z;
@@ -1990,7 +2087,7 @@ function stepGlide(dt, act) {
     v.z = damp(v.z, Math.cos(P.yaw) * sp, 4, dt);
   }
   // sink slowly, or ride the updraft up to its ceiling
-  let vyT = -C.GLIDE_FALL;
+  let vyT = -C.GLIDE_FALL * (perk(G.world.companion)?.lift ? 0.7 : 1);
   if (up) {
     const top = Math.max(gh0, 0) + up.h;
     vyT = p.y < top - 3 ? up.strength : p.y < top ? up.strength * (top - p.y) / 3 : -C.GLIDE_FALL * 0.4;
@@ -2080,7 +2177,7 @@ function stepSwim(dt, act) {
   steer(wishX * sp, wishZ * sp, (wishMag > 0.01 ? 13 : 6) * dt);
   if (wishMag > 0.05) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), 6, dt);
   resolveXZ(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
-  const gh = heightAt(_mv.x, _mv.z);
+  const gh = floorOf(_mv.x, _mv.z, p.y);
   p.x = _mv.x; p.z = _mv.z;
   v.y = 0;
   if (-gh < C.SWIM_DEPTH - 0.12) {                        // feet find the bottom: wade out
@@ -2113,12 +2210,12 @@ function stepAction(dt, act) {
   v.x = mvx; v.z = mvz; v.y = 0;
   const tx = mvx + S.knockX, tz = mvz + S.knockZ;
   if (tx !== 0 || tz !== 0) {
-    if (heightAt(p.x + tx * dt, p.z + tz * dt) > p.y - 1.4) {
+    if (floorOf(p.x + tx * dt, p.z + tz * dt, p.y) > p.y - 1.4) {
       const gh = groundMove(dt, tx, tz);
       if (gh < -C.SWIM_DEPTH) { enterSwim(true); return; }
       p.y = gh;
     }
-  } else p.y = heightAt(p.x, p.z);
+  } else p.y = floorOf(p.x, p.z, p.y);
   if (t >= a.dur) { P.action = null; S.hop = 0; setBase('ground'); return; }
   const light = a.kind === 'normal' || a.kind === 'charged';
   if (act.dash && (light || t >= a.cancel) && tryDash()) return;          // dodge-cancel
@@ -2192,7 +2289,9 @@ export function update(dt) {
   const seat = P.seat; if (seat) { seat.t += dt; if (!free || S.base !== 'ground' || (seat.t > 0.35 && (wishMag > 0.3 || act.jump || act.dash || act.attack || act.skill || act.ult))) { S.jumpBufT = 0; if (G.sys.home && G.sys.home.part('decor')) G.sys.home.part('decor').stand(S.base === 'ground'); P.seat = null; } }
 
   // --- physics
-  if (P.seat) { p.x = seat.x; p.y = seat.y; p.z = seat.z; v.x = v.y = v.z = 0; P.yaw = dampAngle(P.yaw, seat.yaw, 12, dt); } else switch (S.base) {
+  if (P.deck) { const q = P.deck; p.x = q.x; p.y = q.y; p.z = q.z; v.x = v.y = v.z = 0; P.yaw = q.yaw; S.jumpBufT = 0; P.fallStart = p.y; if (S.base !== 'ground') { dropAction(true); setBase('ground'); } }   // aboard a skiff (sea/)
+  else if (P.climb && P.climb.step(dt, act, S, wishX, wishZ, wishMag)) { /* over a wall: climb/ */ }
+  else if (P.seat) { p.x = seat.x; p.y = seat.y; p.z = seat.z; v.x = v.y = v.z = 0; P.yaw = dampAngle(P.yaw, seat.yaw, 12, dt); } else switch (S.base) {
     case 'ground': stepGround(dt, act); break;
     case 'air': case 'plunge': stepAir(dt, act); break;
     case 'glide': stepGlide(dt, act); break;
@@ -2233,7 +2332,7 @@ export function update(dt) {
     S.safeT = 0.4;
     const ms = maxStamina();
     if (ms !== P.maxStamina) { P.stamina = clamp(P.stamina + Math.max(0, ms - P.maxStamina), 0, ms); P.maxStamina = ms; }
-    if (S.base === 'ground' && !S.dead && !(G.combat && G.combat.inCombat) && heightAt(p.x, p.z) > 0.15 &&
+    if (S.base === 'ground' && !S.dead && !(G.combat && G.combat.inCombat) && heightAt(p.x, p.z) > 0.15 && !onDeck(p.x, p.z, p.y) &&
         slopeAt(p.x, p.z) < C.MAX_WALK_SLOPE * 0.85) { P.safeX = p.x; P.safeZ = p.z; }
   }
   S.prebuildT -= dt;
@@ -2244,7 +2343,7 @@ export function update(dt) {
   }
 
   // --- weapon in hand while fighting, on the back after a while
-  if (S.base === 'action' || (G.combat && G.combat.inCombat)) S.stowT = STOW_DELAY;
+  if (S.base === 'action' || (G.combat && G.combat.inCombat)) { S.stowT = STOW_DELAY; if (h && h.stowed && S.base === 'ground' && mode === 'play' && !h.heldArms) setStowed(h, false); }   // drawn as soon as a fight starts
   else if (S.stowT > 0) { S.stowT -= dt; if (S.stowT <= 0) setStowed(h, true); }
 
   // --- animation + model
@@ -2255,6 +2354,7 @@ export function update(dt) {
     switch (S.base) {
       case 'ground':
         if (S.rollT > 0) name = 'roll';
+        else if (P.riseT > 0) { P.riseT -= dt; name = 'rise'; } else if (P.helping && G.sys.net && G.sys.net.live) name = 'help';
         else if (S.landAnimT > 0) name = 'land';
         else if (P.speed > 0.5) {
           name = P.sprinting && P.speed > C.WALK_SPEED * 1.05 ? 'sprint' : P.speed > 3.0 ? 'run' : 'walk';
@@ -2271,8 +2371,10 @@ export function update(dt) {
     }
   }
   if (P.ride && name) name = 'ride';                                        // on a Cat Horse (mount/)
+  else if (P.deck && name && name !== 'death') name = 'sit';
   else if (P.seat && (name === 'idle' || name === 'walk' || name === 'run' || name === 'land')) name = P.seat.bed ? 'rest' : 'sit';
   if (name === 'idle' && G.sys.net && G.sys.net.posing) name = null;   // a gesture for friends (src/net/)
+  if (P.climb) name = P.climb.late(S, name);
   if (name) setAnim(h, name);
   const yr = angleDelta(yaw0, P.yaw) / dt;
   S.yawRate = damp(S.yawRate, clamp(yr, -12, 12), 10, dt);
@@ -2280,7 +2382,7 @@ export function update(dt) {
   const run = S.base === 'ground' ? clamp01(P.speed / C.SPRINT_SPEED) : 0;
   S.bank = damp(S.bank, clamp(-S.yawRate * 0.045 * run, -0.3, 0.3), 8, dt);
   S.mvAcc = damp(S.mvAcc || 0, run > 0 ? (P.speed - (S.mvSp0 ?? P.speed)) / dt : 0, 6, dt); S.mvSp0 = P.speed;   // lean into runs (src/move/)
-  S.tilt = damp(S.tilt, S.base === 'climb' ? clamp(HALF_PI - slopeAt(p.x, p.z), 0, 0.75) * 0.9 : runLean(run, S.mvAcc), 10, dt);
+  S.tilt = damp(S.tilt, S.base === 'climb' ? P.climb && P.climb.on ? 0 : clamp(HALF_PI - slopeAt(p.x, p.z), 0, 0.75) * 0.9 : runLean(run, S.mvAcc), 10, dt);
   h.root.position.set(p.x, p.y + S.hopVis + (S.base === 'swim' ? Math.sin(G.time.now * 2.1) * 0.035 : 0), p.z);
   h.root.rotation.y = P.yaw;
   h.rig.rotation.set(S.tilt, 0, S.bank);
@@ -2289,7 +2391,7 @@ export function update(dt) {
   h.motion.turn = S.yawRate;
   updateHumanoid(h, dt, sp01);
   if (h.stepped && S.base === 'ground' && P.speed > 0.5) {
-    EV_STEP.surface = surfaceAt(p.x, p.z); EV_STEP.sprint = P.sprinting;
+    EV_STEP.surface = onDeck(p.x, p.z, p.y) ? 'stone' : surfaceAt(p.x, p.z); EV_STEP.sprint = P.sprinting;
     EV_STEP.x = p.x; EV_STEP.y = p.y; EV_STEP.z = p.z;
     emit('player:footstep', EV_STEP);
   }
@@ -2301,8 +2403,9 @@ export function update(dt) {
 export function teleport(x, z, yaw) {
   P.seat = null;
   const lim = C.WORLD_HALF - 3;
-  x = clamp(Number.isFinite(x) ? x : WORLD.spawn.x, -lim, lim);
-  z = clamp(Number.isFinite(z) ? z : WORLD.spawn.z, -lim, lim);
+  x = Number.isFinite(x) ? x : WORLD.spawn.x;
+  z = Number.isFinite(z) ? z : WORLD.spawn.z;
+  if (TERRAIN.far) { TERRAIN.far.keep(x, z, _mv); x = _mv.x; z = _mv.z; } else { x = clamp(x, -lim, lim); z = clamp(z, -lim, lim); }
   dropAction(true);
   const p = P.pos, v = P.vel, gh = heightAt(x, z), deep = gh < -C.SWIM_DEPTH;
   p.x = x; p.z = z; p.y = deep ? FLOAT_Y : gh;
@@ -2393,7 +2496,14 @@ function baseFov() {
   const a = S.camera ? S.camera.aspect : 1.6;
   return C.CAM_FOV + (a < 1 ? (1 - a) * 28 : 0);
 }
+/** A great foe may roll or leap over the hero: the camera rises over its back instead of ending up inside it. */
+function overFoe(cx, cy, cz) {
+  const e = G.boss && G.boss.active && !G.boss.tall ? G.boss.enemy : null; if (!e || e.removed || !(e.radius > 1.5)) return cy;      // beside one as tall as a house: outside()
+  const r = e.radius * 1.3, k = 1 - Math.max(0, Math.min(1, (Math.hypot(cx - e.x, cz - e.z) - r) / 2.5)); if (k <= 0) return cy;
+  const top = e.y + e.height * 1.15 + 0.8; return cy >= top ? cy : cy + (top - cy) * k * k * (3 - 2 * k);
+}
 function writeCamera(cx, cy, cz, lx, ly, lz) {
+  cy = overFoe(cx, cy, cz);
   const cam = G.cam, camera = S.camera;
   let fx = lx - cx, fy = ly - cy, fz = lz - cz;
   const fl = Math.hypot(fx, fy, fz) || 1;
@@ -2457,7 +2567,7 @@ export function updateCamera(dt) {
   }
 
   // --- follow point (chest), smoothed so steps and hops do not jolt the view
-  const tx = p.x, ty = p.y + 1.35 + S.hopVis * 0.5, tz = p.z;
+  const tx = p.x, ty = p.y + (P.shape ? P.shape.up : 1.35) + S.hopVis * 0.5, tz = p.z;
   if (CAM.snap || Math.abs(tx - CAM.tx) + Math.abs(ty - CAM.ty) + Math.abs(tz - CAM.tz) > 30) {
     CAM.tx = tx; CAM.ty = ty; CAM.tz = tz; CAM.dist = cam.dist; CAM.dlg = 0; CAM.lift = -1; CAM.snap = false;
   } else {
@@ -2465,7 +2575,7 @@ export function updateCamera(dt) {
     CAM.ty = damp(CAM.ty, ty, 12, dt);
   }
   CAM.fight = damp(CAM.fight, G.combat.inCombat && mode === 'play' ? 1 : 0, 1.4, dt);
-  let lx = CAM.tx, ly = CAM.ty, lz = CAM.tz, wantDist = Math.max(cam.dist, Math.min(cam.dist + CAM.fight * C.CAM_FIGHT, C.CAM_DIST_MAX));
+  let lx = CAM.tx, ly = CAM.ty + (cam.up || 0), lz = CAM.tz, wantDist = Math.max(cam.dist, Math.min(cam.dist + CAM.fight * C.CAM_FIGHT, C.CAM_DIST_MAX)) + (P.shape ? P.shape.back : 0) + (cam.back || 0);      // back, up: room for a tall foe (worldboss/arena.js)
 
   // --- dialogue: over-the-shoulder two-shot of the hero and whoever G.cam.focus points at
   const f = cam.focus;
@@ -2501,6 +2611,7 @@ export function updateCamera(dt) {
   const hit = raycastTerrain(lx, oy, lz, bx, by, bz, wantDist + 0.6);
   if (hit >= 0) maxD = Math.min(maxD, Math.max(0.6, hit - 0.45));
   maxD = Math.min(maxD, boomClear(G.sys.world, heightAt, lx, oy, lz, bx, by, bz, maxD));
+  maxD = outside(lx, lz, bx, bz, maxD);
   boomEase(CAM, maxD, dt);
   let cx = lx + bx * CAM.dist, cy = oy + by * CAM.dist, cz = lz + bz * CAM.dist;
   const floor = Math.max(heightAt(cx, cz), C.SEA_LEVEL) + 0.4;                     // never under the ground or the sea
@@ -2508,10 +2619,29 @@ export function updateCamera(dt) {
 
   // --- field of view: a little wider when moving fast, a little tighter in conversation
   const fast = (P.sprinting && P.moving) || S.base === 'glide' || S.base === 'dash';
-  cam.fov = damp(cam.fov, baseFov() + (fast ? 6 : 0) - CAM.dlg * 6, 5, dt);
+  cam.fov = damp(cam.fov, baseFov() + (fast ? 6 : 0) - CAM.dlg * 6 + (CAM.tall > 0.01 ? 9 : 0), 5, dt);
   // squeezed against a wall: do not fill the screen with the back of the hero's head
   if (S.active) S.active.root.visible = Math.hypot(cx - lx, cy - oy, cz - lz) > 1.15;
-  writeCamera(cx, cy, cz, lx, oy, lz);
+  writeCamera(cx, cy, cz, lx, oy + tallView(cx, cy, cz, lx, oy, lz, dt), lz);
+}
+/** With such a foe right behind the camera, the view comes closer to the hero instead of going into its body. */
+function outside(lx, lz, bx, bz, dist) {
+  const e = G.mode === 'play' ? G.boss.tall : null; if (!e || !e.r) return dist;
+  const f = Math.hypot(bx, bz) || 1e-4, dx = e.x - lx, dz = e.z - lz, along = (dx * bx + dz * bz) / f, off = dx * dx + dz * dz - along * along, in2 = e.r * e.r - off;
+  if (along <= 0 || in2 <= 0) return dist;
+  return Math.min(dist, Math.max(2.2, (along - Math.sqrt(in2)) / f));
+}
+/** A foe as tall as a house (G.boss.tall: where it stands and h, metres): the picture is aimed higher, so its face and the hero are both in it. Where the camera
+ *  stands and how it turns stay the player's; looking away from the foe brings the ordinary picture back. */
+function tallView(cx, cy, cz, lx, oy, lz, dt) {
+  const e = G.mode === 'play' ? G.boss.tall : null, d = Math.hypot(lx - cx, lz - cz) || 0.01, now = Math.atan2(oy - cy, d);
+  let want = 0;
+  if (e) {
+    const half = G.cam.fov * Math.PI / 360, face = clamp((Math.cos(angleDelta(G.cam.yaw, yawTo(cx, cz, e.x, e.z))) - 0.3) / 0.5, 0, 1);
+    want = clamp(Math.atan2(e.y + e.h - cy, dist2(cx, cz, e.x, e.z)) - half * 0.62 - now, 0, half * 0.66) * face;      // below the bar at the top, above the buttons
+  }
+  CAM.tall = damp(CAM.tall || 0, want, 2.2, dt);
+  return CAM.tall < 0.002 ? 0 : d * Math.tan(clamp(now + CAM.tall, -1.4, 1.2)) - (oy - cy);
 }
 
 // =============================================================================
@@ -2548,6 +2678,9 @@ function onGameStart() {
     setAnim(h, 'idle', { restart: true });
     setStowed(h, true);
   }
+  // Discard the close-up title lens and any drag/scroll from the picker.
+  G.cam.fov = baseFov();
+  G.intent.lookX = G.intent.lookY = G.intent.zoom = 0;
   CAM.snap = true;
   refreshLabel();
 }
@@ -2559,7 +2692,7 @@ export function init(ctx) {
   S.ready = true;
   on('game:start', onGameStart);
   on('boot:ready', () => { const id = activeHeroId(); getModel(HEROES[id] ? id : 'sorrel'); });   // title screen: load the first hero's anime body before play starts
-  on('equip:changed', (e) => { if (e && e.heroId) applyWeaponTint(e.heroId); });
+  on('equip:changed', (e) => { if (e && e.heroId) applyWeaponTint(e.heroId); else for (const id in S.models) applyWeaponTint(id); });
   on('loom:upgraded', () => {
     const ms = maxStamina();
     P.stamina = clamp(P.stamina + Math.max(0, ms - P.maxStamina), 0, ms);

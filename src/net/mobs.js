@@ -3,11 +3,13 @@
 // Monsters a room shares. The server owns which exist, their HP and their end. One client moves each group ("mine"); on the other
 // screens they are played back a moment late. Attacks run on every screen, each against that screen's own hero only.
 // =============================================================================
+import { seedFor } from '../loot/table.js';
 import { G, angleDelta, emit } from '../core.js';
 import { CAMP_MAP, ENEMIES, BOSSES, HERO_IDS } from '../data.js';
 import { NET, PF, HIT, HIT_KINDS, EF, ENEMY_STATES, ELEMENTS_NET, REACTIONS_NET, STATUSES_NET, NO_TARGET } from './protocol.js';
 import { createTrack, playback } from './play.js';
 import * as heroes from './heroes.js';
+import * as push from '../push/index.js';
 
 const mobs = new Map(), groups = new Map();                 // server id -> enemy; group id -> { sim }
 const BUSY_GRACE = 3;                                         // s a monster stays with somebody who opened a menu, when nobody else is there
@@ -107,7 +109,7 @@ export function flush() {
   if (marks.length) link.send({ t: 'sts', l: marks.splice(0, NET.MAX_STATUS) });
 }
 export function struck(m) {                                     // 'h'
-  for (const [id, slot, kind, el, amount, flags, aura, poise, rx, hp, shield] of m.l) {
+  for (const [id, slot, kind, el, amount, flags, aura, poise, rx, hp, shield, v, up] of m.l) {
     const e = mobs.get(id);
     if (!e || e._dying || !e.alive) continue;
     const own = slot === link.you, onShield = !!(flags & HIT.SHIELD);
@@ -119,10 +121,12 @@ export function struck(m) {                                     // 'h'
       e.shield.hp = shield;
       if (broke) { e.staggerT = Math.max(e.staggerT || 0, 3); emit('shield:break', { enemy: e, element: e.shield.element, x: e.x, y: e.y + e.height * 0.5, z: e.z }); }
     }
+    // the room gives every hit its push once; only the game that moves the monster applies it (src/push/)
+    if (v > 0 && e._net.mine && !e.external) { const q = heroes.get(slot), n = e._net; push.onTold(e, v, up, own || !q ? (n.fromX ?? G.player.pos.x) : q.pos.x, own || !q ? (n.fromZ ?? G.player.pos.z) : q.pos.z); }
     if (own) continue;
     const f = heroes.get(slot), from = f ? f.pos : G.player.pos, k = HIT_KINDS[kind], heavy = !!(flags & HIT.HEAVY);
     if (e._net.mine) {
-      S.combat.coop.strike(e, k, poise, heavy, onShield, from.x, from.z);
+      S.combat.coop.strike(e, k, poise, heavy, onShield);
       if (e.external) S.veyrhowl.coop.struck(e, amount, from.x, from.z); else S.enemies.coop.aggro(e);
     } else e.hitFlash = 1;
     if (aura >= 0) S.combat.coop.aura(e, aura > 0 ? ELEMENTS_NET[aura] : null, rx >= 0);
@@ -146,7 +150,7 @@ export function kill(m) {
   let e = mobs.get(m.e);
   mobs.delete(m.e);
   if (!e) { if (mine) reward(m); return; }
-  if (mine && !m.fuse) { S.combat.coop.reward(e); if (e.external) S.veyrhowl.coop.fall(e); }
+  if (mine && !m.fuse) { S.combat.coop.reward(e, seedFor(m.sd || 1, link.you), m.by === link.you); if (e.external) S.veyrhowl.coop.fall(e); }
   else if (e.external) S.veyrhowl.coop.fall(e);
   else S.enemies.coop.fade(e, !!m.fuse);
 }
@@ -155,7 +159,7 @@ function reward(m) {
   const boss = !!BOSSES[m.d], def = ENEMIES[m.d] || BOSSES[m.d];
   if (!def || m.fuse) return;
   S.combat.coop.reward({ id: 0, defId: m.d, def, name: def.name, tag: def.tag, level: m.lv, elite: !!def.elite, boss, x: m.x, y: m.y, z: m.z, radius: 0.6, height: 1, alive: false, removed: true,
-    group: m.add || String(m.g).startsWith('call:') ? 'summon' : boss ? 'boss' : 'camp', campId: CAMP_MAP[m.g] ? m.g : null, aura: { element: null, t: 0 }, statuses: {}, shield: null });
+    group: m.add || String(m.g).startsWith('call:') ? 'summon' : boss ? 'boss' : 'camp', campId: CAMP_MAP[m.g] ? m.g : null, aura: { element: null, t: 0 }, statuses: {}, shield: null }, seedFor(m.sd || 1, link.you));
   if (boss) S.enemies.coop.bossWon(m.d, m.x, m.y, m.z);
 }
 export function campCleared(m) {

@@ -13,7 +13,7 @@ Names, shapes, colours, sounds and tunes are ours. Do not make anything look, so
 | Blocks + signals | Gather, craft at the Tinker's Bench, place on a 1 m grid, dig four quarries, wire things with Glowthread | Callbells wake machine parts; blocks give cover, trap foes |
 | Engineering | **Wayshuttle**: a ribbon of lamplight hoists, turns, stitches, unpicks. **Backbell**: rewinds one object | Rigs carry, ram, spray, block hits; stomp Footstones |
 | Timed defence | Parry (R / RMB) and dodge against every blow, glint 0.42 s before each true impact, feints never glint; **Cadence** counter opens a **Reprise** | Perfect parry recharges the Backbell; Cadence lifts the score |
-| Score | Theme "The Lamp Left Burning" in every cue; layers rise with Cadence and danger, resolve on a kill | Hears everything over the bus |
+| Score | Theme "The Dwamp Left Burning" in every cue; layers rise with Cadence and danger, resolve on a kill | Hears everything over the bus |
 
 Second tool chosen: **rewind**. Our version: history records only while the thing *moves*, so an object that came to rest still remembers how it got there. Ring 1 = walk back, ring 2 = hang in the note, ring 3 = loose with the speed of that moment. It carries riders.
 
@@ -81,8 +81,8 @@ Terrain: cells more than half under `heightAt` are refused. The bottom layer dra
 Buried chests, nodes and quest objects can therefore not happen. If a cell overlaps the hero on load, lift the hero to the first free height.
 
 ### 4.4 Meshing
-Per chunk one opaque merged mesh and one clear one (chimeglass), vertex colours through `toonMat`; hidden faces culled between `full` cubes; pattern details as geometry or one 512 px `canvasTexture` atlas drawn in code (weave, boards, rubble, scallop, leaded, shingle, turf, crumb, band, ribbon, fleck, blade, slab, rope, lattice, device). Bevelled look: darken edge vertices with `shade`, thin `accent` line; ink outline only on silhouettes of the ghost and held things. Live signal state (thread glow, lamp, petals) goes in instance colour, **not** a remesh. Remesh ≤ 2 chunks a frame in `late`. Whole system ≤ 40 draw calls in view.
-Lamps are glow meshes with a halo; at most 4 real point lights, given to the nearest lamps.
+Per chunk one opaque merged mesh and one clear one (chimeglass), vertex colours through `toonMat`; hidden faces culled between `full` cubes; pattern details as geometry or one 512 px `canvasTexture` atlas drawn in code (weave, boards, rubble, scallop, leaded, shingle, turf, crumb, band, ribbon, fleck, blade, slab, rope, lattice, device). Bevelled look: darken edge vertices with `shade`, thin `accent` line; ink outline only on silhouettes of the ghost and held things. Live signal state (thread glow, dwamp, petals) goes in instance colour, **not** a remesh. Remesh ≤ 2 chunks a frame in `late`. Whole system ≤ 40 draw calls in view.
+Dwamps are glow meshes with a halo; at most 4 real point lights, given to the nearest dwamps.
 
 ### 4.5 Foes and blocks
 `foePush`: `full/half/post/thin/door` stop foes when the top is > 0.6 m above their feet. Flyers pass above 2 m. Rank = 2 if `e.boss || e.hunt`, 1 if `e.elite || e.radius >= 0.9`, else 0. A foe of rank ≥ `tough` that pushes into a block for 0.35 s, or strikes toward it, smashes up to `SMASH.perHitMax` cells; one block item falls back as a pickup (`grant` directly if quests' pickup is not reachable). Small foes walled in for 6 s hop over (set position, small dust) so nobody is stuck forever.
@@ -98,7 +98,7 @@ Dig: hold secondary; `sinks / digMul` seconds a cell; `gives` goes straight to `
 Fixed clock `LIMITS.tick` = 0.1 s, at most 3 ticks a frame, rest dropped. Booleans only.
 Nets: Glowthread and every touching face form a net (flood fill, cached, rebuilt only when a cell of it changes). Thread joins its 4 neighbours, and one cell up or down a step. Devices with `'*'` faces join on all six. **Tugcord on = it conducts like thread; off = it separates.**
 Each tick: (1) read every net's value from last tick's outputs, (2) compute all gates into `next`, (3) swap, (4) apply changes. Because gates only see last tick, any loop oscillates at the clock and never recurses. Never evaluate a gate while flooding.
-Outputs act on the rising edge (`flinger, jabstone, holdfast`) or follow the level (`hush_door, paper_lamp, riser, callbell`). Unwired lamps are on. Doors do not close on a hero, foe or body: they wait. Riser top is a kinematic body (`physics.addKinematic`) so it carries riders. `sandglass` beat period = 2 × sec.
+Outputs act on the rising edge (`flinger, jabstone, holdfast`) or follow the level (`hush_door, paper_lamp, riser, callbell`). Unwired dwamps are on. Doors do not close on a hero, foe or body: they wait. Riser top is a kinematic body (`physics.addKinematic`) so it carries riders. `sandglass` beat period = 2 × sec.
 Footstone weight: hero 40, body mass, foe 30 / 90 / 200 by rank. Prowlwatch reads `G.enemies` (alive, not hidden). Daywatch reads `G.time.hours` (day 6–18.5).
 Damage: `combat.damageEnemy(e, {heroId: activeHeroId(), mult, element:'none', kind:'proc', poise, noAura:true, x, y, z})`; snare: `combat.applyStatus(e, 'rooted', dur, 1)`.
 Exports: `init, rebuild, tick(sdt), powered(x,y,z), use(x,y,z)`. Event `signal:edge {id,x,y,z,on}` (doors, bells, launchers only).
@@ -198,7 +198,7 @@ Theme: `THEME` in data.js is fixed; the field states single phrases, the village
 Intensity → layers: base 2 (tune) in fights; Cadence ≥ 3 adds *heat*, ≥ 6 or enraged adds *blaze*, falling back over 2 bars. Each parry also plays one note of the current chord, climbing with the Cadence, quantised to the nearest 16th within 60 ms, else at once. Part break: one struck chord and a half-bar drum stop. Reprise: tutti hit. Kill or `hunt:end`: `resolve`. Death: `hush`.
 Recordings: CC0 files from `scratchpad/assets/music` may cover *skirmish* only, copied to `lumenreach/assets/systems/` with a `CREDITS.txt`; servers cannot see `scratchpad/assets`. Prefer the written score.
 **Never touch the reverb damping in audio.js (Q = −3.0103 is deliberate).** In any feedback loop you build: low-pass Q −3.0103 dB, loop gain < 0.9.
-`score.js`: `init, late(dt), cue(), layer(), hit(name)`. `sfx.js`: `play(name, {x,y,z,vol,pitch})` for `cueBright, cueLow, cueHop, parry, perfect, reprise, place, take, dig, crack, stitch, unpick, hoist, bellBack, bellHang, bellLoose, thread, knot, door, lamp, fling, jab, motor, fan, fizz, spring, splash, craft, denied`. All callers use `G.sys.sfx?.play?.(…)`. Parry sound: struck glass over a low wooden knock, pitch rising with the Cadence. Hidden tab: stop scheduling, resume on the next bar.
+`score.js`: `init, late(dt), cue(), layer(), hit(name)`. `sfx.js`: `play(name, {x,y,z,vol,pitch})` for `cueBright, cueLow, cueHop, parry, perfect, reprise, place, take, dig, crack, stitch, unpick, hoist, bellBack, bellHang, bellLoose, thread, knot, door, dwamp, fling, jab, motor, fan, fizz, spring, splash, craft, denied`. All callers use `G.sys.sfx?.play?.(…)`. Parry sound: struck glass over a low wooden knock, pitch rising with the Cadence. Hidden tab: stop scheduling, resume on the next bar.
 
 ---
 ## 8. Input, UI, save
@@ -294,7 +294,7 @@ The yard is on the free ground east of the smithy; the main quest is untouched a
 | 2:00 | Build up to the loft, 3 m high; faint ghost stairs as a hint, any way counts | place, turn, take back | `sys_loft` → gift: Tugcord, 8 Glowthread |
 | 3:20 | Everwick beside the shed; cord, thread, door | signals | `sys_door` (door opened **by signal**) |
 | 4:30 | Wayshuttle on its stand; panel and four Idlewheels lie around | hoist, stitch | `sys_shuttle`, `sys_cart` (2 wheels) |
-| 5:45 | Caskdrum onto the Footstone, the lamp lights | weight, unpick, signals meet bodies | `sys_plate` |
+| 5:45 | Caskdrum onto the Footstone, the dwamp lights | weight, unpick, signals meet bodies | `sys_plate` |
 | 6:45 | Backbell; the slab has sunk from the perch: stand on it and ring | rewind, riding | `sys_backbell`, `sys_ride` |
 | 7:45 | Nanny Knock: one, two, three, then a fib | glint, parry, feint | `sys_parry` |
 | 8:45 | The ring closes: attack | Cadence, Reprise; the music climbs with each parry and resolves | `sys_reprise` |

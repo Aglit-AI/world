@@ -263,6 +263,20 @@ export function personaPose(sk, O, dt, move01) {
   const P = state(sk), h = sk.h, def = P.def, a = h.anim, F = P.face;
   P.clock += dt; P.lastSeen = now();
   for (const k in F) F[k] = 0;
+  // The lineup already directs the actors. Nearby cast members should not trigger greetings.
+  if (G.mode === 'title' && a === 'idle') {
+    P.greet = -1; P.moment = null; P.idleT = P.ew = P.mw = P.look = 0;
+    if (P.prop) hideProp(sk);
+    return;
+  }
+  if (P.greet >= 0 && (h.gesture || a !== 'idle' || h.atk || move01 >= 0.02)) { P.lastEmo = 'wave'; P.et = P.greet; P.ew = env(P.greet, 1.8, 0.2, 0.4); P.greet = -1; }      // interrupted while waving: the arm comes down, it does not vanish
+  if (h.gesture) {                                                                         // what was on top fades out under the movement instead of being cut off
+    P.mw = damp(P.mw, 0, 9, dt); P.ew = damp(P.ew, 0, 9, dt); P.look = damp(P.look, 0, 5, dt);
+    if (P.mw > 0.01 && P.lastMo) def.moments[P.lastMo].fn(O, P.mt, P.mw, sk, F);
+    if (P.ew > 0.01 && P.lastEmo) EMO[P.lastEmo].fn(O, P.et, P.ew, sk, F);
+    if (Math.abs(P.look) > 0.005) { add(O, NECK, 0, P.look * 0.4, 0); add(O, HEAD, 0, P.look * 0.6, 0); }
+  }
+  if (h.gesture && h.gesture(sk, O, dt, move01, F)) { P.moment = P.emote = null; P.greet = -1; P.idleT = 0; if (P.prop) hideProp(sk); return; }   // gestures/: a movement has the whole body
   const still = a === 'idle' && !h.atk && move01 < 0.02;
   const armed = !!(h.wtype && h.wtype !== 'focus' && !h.stowed && h.weaponShown);
   P.idleT = still ? P.idleT + dt : 0;
@@ -293,8 +307,8 @@ export function personaPose(sk, O, dt, move01) {
   if (em) P.lastEmo = P.emote;
   if (P.ew > 0.01 && P.lastEmo) EMO[P.lastEmo].fn(O, P.et, P.ew, sk, F);
 
-  if (P.moment && (busy || armed || P.emote || P.vic >= 0)) P.moment = null;
-  if (!P.moment && still && !armed && !P.emote && P.vic < 0 && P.idleT > P.nextMoment) {
+  if (P.moment && (busy || armed || h.heldArms || P.emote || P.vic >= 0)) P.moment = null;
+  if (!P.moment && still && !armed && !h.heldArms && !P.emote && P.vic < 0 && P.idleT > P.nextMoment) {
     const names = Object.keys(def.moments).filter((n) => n !== P.lastMoment);
     P.moment = names[(Math.random() * names.length) | 0]; P.lastMoment = P.moment; P.mt = 0; P.idleT = 0; P.nextMoment = 8 + Math.random() * 8;
     say('hero:moment', sk, P.moment);
@@ -317,9 +331,10 @@ export function personaPose(sk, O, dt, move01) {
     near.nodes[HEAD].getWorldPosition(_v2); sk.group.worldToLocal(_v2); const ang = Math.atan2(_v2.x, _v2.z);
     yaw = Math.abs(ang) > 2.2 ? 0 : Math.max(-1, Math.min(1, ang));                       // right behind: do not crane round
     const t = now();
-    if (P.near !== near && (P.greetCd[near.id] || 0) < t && !P.moment && !P.emote && still) { P.greetCd[near.id] = t + 40; P.greet = 0; say('hero:moment', sk, 'greet'); }
+    if (P.near !== near && (P.greetCd[near.id] || 0) < t && !P.moment && !P.emote && still && P.greet < 0 && P.ew < 0.02) { P.greetCd[near.id] = t + 40; P.greet = 0; say('hero:moment', sk, 'greet'); }
   }
   P.near = near;
+  if (h.lookYaw !== undefined && (still || a === 'talk')) yaw = Math.max(-0.9, Math.min(0.9, h.lookYaw));       // townsfolk look at the player before the body turns (quests.js)
   if (P.greet >= 0) { P.greet += dt; if (P.greet > 1.8 || busy) P.greet = -1; else EMO.wave.fn(O, P.greet, env(P.greet, 1.8, 0.2, 0.4), sk, F); }
   P.look = damp(P.look, P.moment ? 0 : yaw, 4, dt);
   if (Math.abs(P.look) > 0.005) { add(O, NECK, 0, P.look * 0.4, 0); add(O, HEAD, 0, P.look * 0.6, 0); }
@@ -331,19 +346,44 @@ export function personaPose(sk, O, dt, move01) {
 const FACE_KEYS = ['happy', 'sad', 'angry', 'relaxed', 'surprised', 'aa', 'blink', 'blinkLeft', 'blinkRight'];
 // blinking: seconds between blinks (min, spread), chance of a double blink, resting lid
 const BLINK = { sorrel: { gap: 2.0, spread: 2.6, dbl: 0.22, lid: 0 }, niv: { gap: 3.0, spread: 3.2, dbl: 0.08, lid: 0 }, tock: { gap: 1.6, spread: 2.4, dbl: 0.3, lid: 0.04 }, maren: { gap: 3.2, spread: 3.0, dbl: 0.1, lid: 0.1 } };
+const REST = { lid: 0.05 };
 const CLOSE = 0.055, SHUT = 0.035, OPEN = 0.11;                                       // a real blink: snap shut, rest, ease open
 function blink(P, dt) {
-  const b = BLINK[P.id] || BLINK.sorrel;
+  const b = P.def.blink || BLINK[P.id] || BLINK.sorrel, slow = b.slow || 1;
   if (P.bk === undefined) { P.bk = -1; P.bkNext = 0.5 + Math.random() * 2; P.bkTwice = false; P.lookWas = P.look || 0; }
   const turn = Math.abs((P.look || 0) - P.lookWas) / Math.max(dt, 1e-3); P.lookWas = P.look || 0;
   if (P.bk < 0) { P.bkNext -= dt; if (P.bkNext <= 0 || (turn > 2.5 && P.bkNext < b.gap * 0.6)) { P.bk = 0; P.bkTwice = Math.random() < b.dbl; } return 0; }
-  P.bk += dt; const t = P.bk;
+  P.bk += dt / slow; const t = P.bk;
   if (t < CLOSE) return t / CLOSE;
   if (t < CLOSE + SHUT) return 1;
   if (t < CLOSE + SHUT + OPEN) { const u = (t - CLOSE - SHUT) / OPEN; return 1 - u * u * (3 - 2 * u); }
   if (P.bkTwice) { P.bkTwice = false; P.bk = -1; P.bkNext = 0.09; return 0; }
   P.bk = -1; P.bkNext = b.gap + Math.random() * b.spread; return 0;
 }
+/**
+ * The eyes: they rest on whoever is near, ahead of the head and a little further than it turns, with the small quick jumps real eyes make.
+ * Nobody near: they wander. The two eyes meet on the person instead of staring in parallel.
+ */
+const _g = new THREE.Vector3(), _ge = new THREE.Euler(0, 0, 0, 'YXZ');
+function gaze(sk, P, dt) {
+  const L = sk.bones.leftEye, R = sk.bones.rightEye; if (!L || !R) return;
+  if (!P.eyes) P.eyes = { l: L.quaternion.clone(), r: R.quaternion.clone(), x: 0, y: 0, in: 0, jx: 0, jy: 0, next: 0, who: null, find: 0 };
+  const E = P.eyes; let x = 0, y = 0, meet = 0;
+  if ((E.find -= dt) <= 0) {
+    E.find = 0.35; E.who = null; let best = 36; sk.group.getWorldPosition(_v); const t = now();
+    for (const o of live) if (o !== sk && o.pp && t - o.pp.lastSeen < 0.6 && o.group.parent) { o.group.getWorldPosition(_v2); const d = _v.distanceToSquared(_v2); if (d < best) { best = d; E.who = o; } }
+  }
+  if ((E.next -= dt) <= 0) { const w = E.who ? 0.022 : 0.1; E.jx = (Math.random() * 2 - 1) * w; E.jy = (Math.random() * 2 - 1) * w * 0.5; E.next = E.who ? 0.5 + Math.random() * 1.6 : 0.9 + Math.random() * 2.4; }
+  if (E.who && E.who.nodes) {
+    E.who.nodes[HEAD].getWorldPosition(_g); sk.nodes[HEAD].worldToLocal(_g); const s = sk.v0 ? -1 : 1, d = Math.hypot(_g.x, _g.z) || 1; x = Math.atan2(_g.x * s, _g.z * s); y = Math.atan2(_g.y - 0.06, d);
+    if (Math.abs(x) > 1.3) x = y = 0; else meet = Math.min(0.05, 0.032 / d);
+  }
+  x = clampTo(x, 0.17) + E.jx; y = Math.min(0.03, clampTo(y, 0.1)) + E.jy;            // hardly ever upwards: white under the iris makes a stare
+  const k = 1 - Math.exp(-26 * dt); E.x += (x - E.x) * k; E.y += (y - E.y) * k; E.in += (meet - E.in) * k;
+  const s = sk.v0 ? -1 : 1;
+  L.quaternion.copy(E.l).multiply(_q.setFromEuler(_ge.set(-E.y * s, E.x - E.in, 0))); R.quaternion.copy(E.r).multiply(_q.setFromEuler(_ge.set(-E.y * s, E.x + E.in, 0)));
+}
+const clampTo = (v, m) => Math.max(-m, Math.min(m, v));
 export function personaFace(sk, F, dt) {
   const P = state(sk), h = sk.h, hint = P.face, m = h.mood;
   for (const k of FACE_KEYS) if (F[k] === undefined) F[k] = 0;
@@ -361,22 +401,27 @@ export function personaFace(sk, F, dt) {
   P.worry = damp(P.worry, P.worried ? 1 : 0, 3, dt);
   P.sleepy = damp(P.sleepy, P.night && P.idleT > 3 && !P.moment && !P.emote ? 1 : 0, 1.5, dt);
 
+  // talking: every opening of the mouth a little different, and the face warms and settles with the words
+  if (h.talkOpen && !P.wasOpen) { P.syl = 0.28 + Math.random() * 0.38; P.saidT = 0; } P.wasOpen = !!h.talkOpen; P.saidT = (P.saidT === undefined ? 9 : P.saidT) + dt; P.talkT = (P.talkT || 0) + dt;
+  P.talk = damp(P.talk || 0, P.saidT < 0.6 ? 1 : 0, 5, dt);
+  gaze(sk, P, dt);
   const mt = P.mood, u = P.moodT;
   const T = {
     happy: Math.max(m === 'happy' ? 0.85 : 0, mt === 'joy' ? 0.95 : 0, mt === 'grin' ? 0.55 : 0, hint.happy || 0),
     sad: Math.max(m === 'hurt' ? 0.8 : 0, 0.45 * P.worry, hint.sad || 0),
     angry: Math.max(h.atk ? 0.4 : 0, hint.angry || 0),
-    relaxed: Math.max(0.6 * P.sleepy, hint.relaxed || 0),
+    relaxed: Math.max(0.6 * P.sleepy, P.talk * 0.28 * (0.5 + 0.5 * Math.sin(P.idleT * 1.3 + P.talkT * 1.7)), hint.relaxed || 0),
     surprised: Math.max(mt === 'surprise' ? 0.95 * clamp01((1 - u) * 3) : 0, hint.surprised || 0),
-    aa: Math.max(h.talkOpen ? 0.55 : h.atk && (h.anim === 'ult' || h.anim === 'n4') ? 0.45 : 0, mt === 'surprise' ? 0.35 : 0, hint.aa || 0),
+    aa: Math.max(h.talkOpen ? P.syl || 0.5 : h.atk && (h.anim === 'ult' || h.anim === 'n4') ? 0.45 : 0, mt === 'surprise' ? 0.35 : 0, hint.aa || 0),
     blinkLeft: hint.blinkLeft || 0,
     blinkRight: Math.max(mt === 'grin' && u < 0.9 ? 1 : 0, hint.blinkRight || 0),
   };
   // eyes: each hero's own blink (quick close, slower open, sometimes twice, and on a quick turn of the head),
   // a heavier lid when sleepy, wide open when surprised, one eye when winking
   let bl = Math.max(blink(P, dt), (h.anim === 'death' && sk.t > 0.5) ? 1 : 0);
-  if (T.happy > 0.5) bl *= 0.3;                                                       // happy eyes are already half-moons
-  bl = Math.max(bl, BLINK[sk.id] ? BLINK[sk.id].lid : 0, 0.4 * P.sleepy, hint.blink || 0);
+  if (T.happy > 0.5 && !P.def.openSmile) T.happy = Math.max(T.happy, 0.96);           // half-shut eyes look sly: smile with them closed
+  if (T.happy > 0.5 && !P.def.openSmile) bl *= 0.3;                                                       // happy eyes are already half-moons
+  bl = Math.max(bl, (P.def.blink || BLINK[sk.id] || REST).lid, 0.4 * P.sleepy, hint.blink || 0);
   if (T.surprised > 0.3) bl = 0;
   if (T.blinkRight > 0.5 || T.blinkLeft > 0.5) bl = Math.min(bl, 0.1);
   T.blink = bl;
@@ -407,6 +452,7 @@ function wheel() {
   (document.body || document.documentElement).appendChild(el);
   const typing = () => { const a = document.activeElement; return a && (a.tagName === 'TEXTAREA' || a.isContentEditable || (a.tagName === 'INPUT' && !/^(range|checkbox|radio|button|submit)$/.test(a.type))); };
   window.addEventListener('keydown', (ev) => {
+    if (G.sys.gestures) return;                                                      // gestures/wheel.js has the key
     if (ev.code === 'Backquote' && !ev.metaKey && !ev.ctrlKey && !ev.altKey && !typing()) {
       if (!open && !localSkin()) return;
       ev.preventDefault(); ev.stopImmediatePropagation();

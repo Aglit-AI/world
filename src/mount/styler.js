@@ -21,7 +21,7 @@ const click = () => { const a = G.sys.audio; if (a && a.play) a.play('ui:click')
 
 export function init() {
   if (root) return; ready = true;
-  for (const f of ['../pet/pet.css', './mount.css']) { const css = el('link'); css.rel = 'stylesheet'; css.href = new URL(f, import.meta.url).href; document.head.append(css); }
+  for (const f of ['../pet/pet.css']) { const css = el('link'); css.rel = 'stylesheet'; css.href = new URL(f, import.meta.url).href; document.head.append(css); }
   root = el('div'); root.id = 'cathorse'; root.hidden = true; const stage = el('div', 'pet-stage'), panel = el('section', 'pet-panel');
   const head = el('header'), name = el('input'); name.type = 'text'; name.maxLength = NAME_MAX; name.spellcheck = false; name.autocomplete = 'off'; name.setAttribute('aria-label', 'Name of your Cat Horse');
   name.addEventListener('input', () => { const n = cleanName(name.value, ''); if (n) change({ name: n }); }); name.addEventListener('blur', () => { name.value = cur ? cur.name : ''; });

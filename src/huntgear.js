@@ -160,9 +160,7 @@ function forgeCost(node, hasParent) {
   return makeCost(node.cost.glint * k, node.cost.items.map((e) => [e[0], Math.ceil(e[1] * k)]));
 }
 function usableParent(node, inst) {
-  if (!inst || node.parents.indexOf(inst.id) < 0) return false;
-  const by = equippedBy(inst.uid);
-  return !by || by === node.hero;
+  return !!inst && node.parents.indexOf(inst.id) >= 0;       // whoever carries it: it is reforged in their hands
 }
 function bestParent(node) {
   let best = null, bestOwn = false;
@@ -175,7 +173,7 @@ function bestParent(node) {
 }
 const ownsWeapon = (id) => G.inv.weapons.some((w) => w.id === id);
 
-/** Every node of a hero's two lines with its price for the best parent in the pack (`from`), or outright. */
+/** Every node of the two lines of a hero's own weapon type (anybody may carry the result) with its price for the best parent in the pack (`from`), or outright. */
 export function forgeNodes(heroId) {
   const h = slice(), out = [];
   for (const id in FORGE_TREE) {
@@ -206,7 +204,7 @@ export function forge(weaponId, fromUid = null) {
     return { ok: true, uid: inst.uid, text: HUNT_TEXT.forged(name) };
   }
   const was = WEAPONS[parent.id].name, owner = equippedBy(parent.uid);
-  parent.id = node.weapon;
+  parent.id = node.weapon; parent.wear = 0; delete parent.design;
   if (owner) { clampHp(owner); emit('equip:changed', { heroId: owner }); }
   emit('inv:changed', { id: node.weapon });
   done('forge', node.weapon, { uid: parent.uid, heroId: node.hero });
@@ -216,23 +214,24 @@ export function forge(weaponId, fromUid = null) {
 // -----------------------------------------------------------------------------
 // Harness
 // -----------------------------------------------------------------------------
-const beastOfPiece = (piece) => ARMOR_SETS[piece.set].beast;
+const beastOfPiece = (piece) => ARMOR_SETS[piece.set].beast;       // null: the Lampwarden set, open to everybody
+const openTo = (h, piece) => !beastOfPiece(piece) || !!quelledCount(h, beastOfPiece(piece));
 /** Price of raising a piece from `level` to the next one, or null at the top. */
 function temperCost(piece, level) {
   const step = ARMOR_UPGRADE.steps[level - 1];
   if (!step || level >= ARMOR_UPGRADE.max) return null;
-  const m = MATS[beastOfPiece(piece)], rows = [[m.chip, step.chips || 0], [m.g, step.gall || 0]];
+  const m = MATS[beastOfPiece(piece)] || ARMOR_SETS[piece.set].temper, rows = [[m.chip, step.chips || 0], [m.g, step.gall || 0]];
   for (const e of step.items || NO_ITEMS) rows.push(e);
   return makeCost(step.glint * (ARMOR_UPGRADE.tierMul[piece.tier] || 1), rows);
 }
 
-/** All 21 pieces. For an owned piece `cost` / `missing` / `affordable` describe its next tempering (cost null at the top level). */
+/** Every piece. For an owned piece `cost` / `missing` / `affordable` describe its next tempering (cost null at the top level). */
 export function harnessNodes() {
   const h = slice(), out = [];
   for (const id in ARMOR_PIECES) {
     const piece = ARMOR_PIECES[id], level = h.armor.owned[id] || 0;
     const cost = level ? temperCost(piece, level) : copyCost(piece.cost), affordable = !!cost && canPay(cost);
-    const state = level ? 'owned' : !quelledCount(h, beastOfPiece(piece)) ? 'locked' : affordable ? 'ready' : 'short';
+    const state = level ? 'owned' : !openTo(h, piece) ? 'locked' : affordable ? 'ready' : 'short';
     out.push({ piece, state, level, cost, missing: cost ? missingOf(cost) : [], affordable });
   }
   return out;
@@ -242,7 +241,7 @@ export function craftPiece(pieceId) {
   if (!has(ARMOR_PIECES, pieceId)) return no('none');
   const h = slice(), piece = ARMOR_PIECES[pieceId];
   if (h.armor.owned[pieceId]) return no('max');
-  if (!quelledCount(h, beastOfPiece(piece))) return no('locked');
+  if (!openTo(h, piece)) return no('locked');
   const err = pay(piece.cost);
   if (err) return no(err);
   h.armor.owned[pieceId] = 1;

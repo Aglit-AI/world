@@ -13,6 +13,7 @@
 // =============================================================================
 import { G, on, clamp, clamp01, makeRng, hashStr } from './core.js';
 import { BIOMES, SCALES, MUSIC_CUES, BOSSES, HEROES, HERO_IDS } from './data.js';
+import { weaponTypeOf } from './arms.js';
 import { song, hush } from './song.js';
 import { initBarks, voicesOn } from './barks.js';
 
@@ -186,12 +187,15 @@ function glideTo(slot, param, v, tc) {
   param.setTargetAtTime(v, ac.currentTime, tc);
 }
 const curve = (v) => { v = clamp01(+v || 0); return v * Math.sqrt(v); }; // slider -> gain (perceptual-ish)
+let still = false;
+/** Everything silent, or as the player set it again (src/talk/careview.js). */
+export function quiet(v) { still = !!v; applyVolumes(false); }
 function applyVolumes(force) {
   if (!ready) return;
   const s = G.settings || {};
   if (force) _slot[0] = _slot[1] = _slot[2] = _slot[3] = -1;
   const mu = curve(s.music) * MUSIC_GAIN, fx = curve(s.sfx) * SFX_GAIN;
-  glideTo(0, master.gain, curve(s.master), 0.06);
+  glideTo(0, master.gain, still ? 0 : curve(s.master), 0.06);
   if (Math.abs(mu - _slot[1]) > 1e-4) { _slot[1] = mu; const t = ac.currentTime; musicVolA.gain.setTargetAtTime(mu, t, 0.08); musicVolB.gain.setTargetAtTime(mu, t, 0.08); }
   if (Math.abs(fx - _slot[2]) > 1e-4) { _slot[2] = fx; const t = ac.currentTime; sfxVolA.gain.setTargetAtTime(fx, t, 0.05); sfxVolB.gain.setTargetAtTime(fx, t, 0.05); }
   glideTo(3, ambVol.gain, curve(s.sfx) * AMB_GAIN, 0.2);
@@ -525,7 +529,7 @@ function computeWant() {
     if (bc) { cue = bc; phase = bossPhase; want.song = 'boss'; }
     else if (own) { cue = own; plain = own !== 'silence'; }             // chosen for the own world (src/creator/mood.js)
     else if (env.inVillage && !inCombat && MUSIC_CUES.village) { cue = 'village'; plain = true; want.song = 'village'; }
-    else { cue = biome; plain = true; combat = inCombat; want.song = inCombat ? 'fight' : biome; }
+    else { cue = biome; plain = true; combat = inCombat; want.song = G.boss && G.boss.active && G.boss.enemy ? 'boss' : inCombat ? 'fight' : biome; }   // world bosses and temple guardians have no score of their own
   }
   if (forcedCue === 'combat') combat = true;
   want.cue = cue; want.combat = combat; want.phase = phase;
@@ -797,6 +801,18 @@ function sting(full) {
   dying.push({ bus: out, send, killT: t0 + len + 6, sting: true });   // reuse the deck reaper to release the sting bus
 }
 
+// Dave plays a short travelling phrase through the music mixer, including
+// its volume and mute controls. Never queue the next phrase ahead of time.
+let bardAt = 0;
+function travellingBard(now) {
+  if (G.mode !== 'play' || G.combat.inCombat || (G.world.companion !== 'npc_dave' && G.world.shape?.s !== 'npc_dave')) {
+    bardAt = 0; return;
+  }
+  if (now < bardAt) return;
+  bardAt = now + 26;
+  const tune = [55, 62, 67, 71, 69, 62, 64, 67];
+  for (let i = 0; i < tune.length; i++) iPluck('m', now + 0.05 + i * 0.28, tune[i], 0.6, 0.08, musicIn, 0.45);
+}
 function updateMusic(adt, now) {
   // reap finished tails
   for (let i = dying.length - 1; i >= 0; i--) {
@@ -812,6 +828,7 @@ function updateMusic(adt, now) {
 
   if (!(G.settings && G.settings.music > 0)) { song(ac, musicIn, false, now); return; }            // music off: compose nothing
   computeWant();
+  travellingBard(now);
   if (song(ac, musicIn, want.song, now)) want.cue = 'silence';
   if (want.cue === 'silence') { if (deck) { retireDeck(deck, false); deck = null; } return; }
   const d = deck;
@@ -905,7 +922,7 @@ function distantThunder() {
 }
 /** Fire one ambience event; returns seconds until the next one. */
 function ambEvent(kind) {
-  const phase = G.time.phase, night = phase === 'night', w = G.env.weather, raining = w === 'rain' || w === 'storm';
+  const phase = G.time.phase, night = phase === 'night', raining = ((G.env.mix && G.env.mix.rain) || 0) > 0.3;
   switch (kind) {
     case 'birds':
       if (night) { cricket(); return rnd.range(0.5, 1.6); }
@@ -945,6 +962,7 @@ function setDrone(level, now) {
   } else amb.droneOffT = -1;
 }
 
+const CALM = { wind: 0.7, rain: 0, storm: 0, snow: 0, ash: 0, mist: 0 };
 function updateAmbience(adt, now) {
   amb.t += adt; amb.tick -= adt;
   const env = G.env, p = G.player, mode = G.mode;
@@ -952,14 +970,10 @@ function updateAmbience(adt, now) {
   const A = AMB[BIOMES[env.biome] && BIOMES[env.biome].ambience] || AMB.birdsong;
   if (amb.tick <= 0) {
     amb.tick = 0.2;
-    const w = (env.show && env.show.weather) || env.weather;
+    const m = env.mix || CALM;                                  // amounts, so the sound comes and goes with the picture
     const gust = 0.5 + 0.5 * Math.sin(amb.t * 0.31) * Math.sin(amb.t * 0.113 + 1.7);
-    let wind = A.wind * (1 - A.gust + A.gust * 2 * gust), wf = A.wf * (0.8 + 0.5 * gust), rain = 0, rum = A.rum;
-    if (w === 'rain') rain = 0.11;
-    else if (w === 'storm') { rain = 0.18; wind += 0.15 + 0.15 * gust; rum += 0.08; }
-    else if (w === 'snow') { wind += 0.1; wf *= 0.7; }
-    else if (w === 'ashfall') { rum += 0.08; wind += 0.05; }
-    else if (w === 'mist') wind *= 0.6;
+    let wind = A.wind * (1 - A.gust + A.gust * 2 * gust), wf = A.wf * (0.8 + 0.5 * gust), rain = m.rain * 0.137 + m.storm * 0.043, rum = A.rum + 0.08 * Math.max(m.storm, m.ash);
+    const blow = clamp01((m.wind - 0.7) / 1); wind += blow * blow * (0.15 + 0.15 * gust) + 0.1 * m.snow + 0.05 * m.ash; wf *= 1 - 0.3 * m.snow; wind *= 1 - 0.4 * m.mist;
     wind += clamp01((p.pos.y - 60) / 140) * 0.15;               // it blows harder up high
     if (env.inVillage) wind *= 0.7;
     const k = title ? 0.5 : 1;
@@ -977,9 +991,9 @@ function updateAmbience(adt, now) {
   if (amb.evT <= 0) amb.evT = env.indoors ? 2 : ambEvent(A.ev) * (title ? 1.6 : 1);
   amb.wxT -= adt;
   if (amb.wxT <= 0) {
-    const w = (env.show && env.show.weather) || env.weather;
-    if (w === 'storm') { if (now - amb.lastThunder > 7) distantThunder(); amb.wxT = rnd.range(9, 22); }
-    else if (w === 'ashfall') { crackle(); amb.wxT = rnd.range(0.8, 2.5); }
+    const m = env.mix || CALM;
+    if (m.storm > 0.5) { if (now - amb.lastThunder > 7) distantThunder(); amb.wxT = rnd.range(9, 22); }
+    else if (m.ash > 0.5) { crackle(); amb.wxT = rnd.range(0.8, 2.5); }
     else amb.wxT = 3;
   }
 }
@@ -1090,6 +1104,9 @@ def('swing', 0.8, 0.04, '', (t, wtype, heavy, el) => {
     case 'focus':
       T(t, 'sine', 700, 1500, 0.12, 0.14); T(t + 0.03, 'triangle', 1400, 2100, 0.08, 0.06); N(t, 'bandpass', 3000, 6000, 3, 0.1, 0.06);
       if (heavy) T(t, 'sine', 300, 900, 0.22, 0.1, 0.03);
+      break;
+    case 'spear':       // a short breath of air along the shaft
+      N(t, 'bandpass', heavy ? 900 : 1800, heavy ? 4200 : 5200, 2.2, heavy ? 0.2 : 0.09, heavy ? 0.32 : 0.24, 0.008); T(t, 'triangle', heavy ? 260 : 420, 150, 0.07, 0.07);
       break;
     case 'glaive':
       N(t, 'bandpass', heavy ? 500 : 700, heavy ? 2200 : 2600, 1.1, heavy ? 0.3 : 0.2, 0.3, 0.03); N(t, 'lowpass', 400, 250, 0.7, 0.15, 0.12);
@@ -1232,6 +1249,7 @@ def('enemy:death', 0.85, 0.05, '', (t, tag, big) => {
     case 'rimefang':    T(t, 'triangle', 900, 350, 0.25, 0.14); rxTimbre(t + 0.05, 'shatter', 1, 0.5); break;
     case 'lurker':      for (let i = 0; i < 5; i++) T(t + i * 0.06, 'sine', 700 - i * 90, 1100 - i * 120, 0.05, 0.1); N(t, 'lowpass', 600, 250, 1, 0.3, 0.2); break;
     case 'glasswright': rxTimbre(t, 'shatter', 0.8, 1); T(t, 'sine', 500, 80, 0.5, 0.25); FM(t, 880, 1.41, 3, 0.6, 0.15); break;
+    case 'lowland':     break;                                                                                   // their own voices: monsters/lowlands/sound.js
     case 'boss':        rxTimbre(t, 'blast', 0.7, 1); T(t + 0.1, 'sine', 400, 1600, 0.8, 0.08, 0.2); break;
     default:            T(t, 'triangle', 700, 180, 0.22, 0.18); N(t, 'bandpass', 1500, 500, 1, 0.2, 0.2); T(t + 0.12, 'sine', 1200, 1800, 0.06, 0.05);  // gloomkin squeak + poof
   }
@@ -1329,16 +1347,18 @@ def('area', 0.7, 1, 'w', (t) => { FM(t, D5, 2, 1, 1.2, 0.12); FM(t + 0.18, 880, 
 def('phase:dawn', 0.5, 5, 'w', (t) => { arpFM(t, D5, [0, 4, 7, 11], 0.16, 1.2, 0.1); });
 def('phase:night', 0.5, 5, 'w', (t) => { FM(t, 880, 2, 1, 1.4, 0.1); FM(t + 0.25, 698.5, 2, 1, 1.8, 0.1); });
 // timing (src/timing): warning tick per answer, parry ring, clean-dodge whoosh, counter, finisher, miss
-def('tm:glint', 0.7, 0.12, '', (t) => { T(t, 'sine', 2350, 2350, 0.07, 0.14); T(t + 0.035, 'sine', 3130, 3130, 0.06, 0.08); });
-def('tm:glintLow', 0.7, 0.12, '', (t) => { T(t, 'triangle', 520, 380, 0.14, 0.2); N(t, 'lowpass', 600, 300, 1, 0.1, 0.08); });
-def('tm:glintUp', 0.7, 0.12, '', (t) => { T(t, 'sine', 900, 1500, 0.1, 0.14); T(t + 0.06, 'sine', 1500, 1800, 0.07, 0.08); });
-def('tm:parry', 0.9, 0.05, '', (t) => { T(t, 'square', 1760, 1200, 0.05, 0.08); T(t, 'triangle', 1318, 1318, 0.32, 0.22); T(t, 'sine', 2637, 2637, 0.2, 0.08); N(t, 'bandpass', 4200, 2600, 3, 0.07, 0.18); });
-def('tm:parryPerfect', 0.95, 0.05, '', (t) => { T(t, 'square', 1975, 1400, 0.05, 0.09); T(t, 'triangle', 1480, 1480, 0.5, 0.24); T(t + 0.04, 'sine', 2960, 2960, 0.4, 0.1); T(t + 0.08, 'sine', 2217, 2217, 0.45, 0.08); N(t, 'bandpass', 5000, 3000, 4, 0.08, 0.2); });
+def('tm:glint', 0.95, 0.05, '', (t) => { T(t, 'triangle', 988, 940, 0.1, 0.3); T(t, 'sine', 1976, 1976, 0.05, 0.12); N(t, 'bandpass', 2400, 1600, 5, 0.03, 0.3); });
+def('tm:glintLow', 0.95, 0.05, '', (t) => { T(t, 'triangle', 233, 160, 0.2, 0.36); N(t, 'lowpass', 520, 240, 1, 0.13, 0.16); });
+def('tm:glintUp', 0.9, 0.05, '', (t) => { T(t, 'sine', 620, 1240, 0.14, 0.26); T(t + 0.07, 'sine', 1240, 1560, 0.07, 0.1); });
+def('tm:parry', 1, 0.05, '', (t) => { N(t, 'bandpass', 3800, 2400, 2.5, 0.05, 0.3); T(t, 'triangle', 196, 150, 0.09, 0.3); T(t, 'triangle', 1318, 1312, 0.55, 0.26); T(t + 0.004, 'sine', 3427, 3420, 0.3, 0.09); });
+def('tm:parryPerfect', 1.1, 0.05, '', (t) => { N(t, 'bandpass', 5200, 2800, 2.5, 0.06, 0.36); T(t, 'triangle', 165, 110, 0.14, 0.36); T(t, 'triangle', 1318, 1314, 1.3, 0.26); T(t + 0.004, 'sine', 3427, 3422, 0.9, 0.12); T(t + 0.05, 'sine', 1976, 1974, 1.1, 0.13); T(t + 0.1, 'sine', 2637, 2634, 1.2, 0.09); });
 def('tm:dodge', 0.9, 0.1, '', (t) => { N(t, 'bandpass', 900, 3800, 1.5, 0.22, 0.22, 0.04, true); T(t + 0.05, 'sine', 740, 1110, 0.3, 0.12); T(t + 0.12, 'sine', 1110, 1110, 0.4, 0.08); });
 def('tm:counter', 0.9, 0.06, '', (t) => { N(t, 'highpass', 2600, 900, 0.8, 0.12, 0.26); T(t, 'sawtooth', 220, 90, 0.14, 0.2); T(t + 0.02, 'triangle', 660, 440, 0.12, 0.1); });
 def('tm:finisher', 1, 0.2, '', (t) => { T(t, 'sine', 110, 46, 0.6, 0.4); N(t, 'lowpass', 1800, 200, 1, 0.5, 0.3); T(t + 0.05, 'triangle', 880, 880, 0.5, 0.12); T(t + 0.12, 'triangle', 1318, 1318, 0.6, 0.1); });
 def('tm:miss', 0.6, 0.15, '', (t) => { T(t, 'triangle', 300, 240, 0.08, 0.12); N(t, 'bandpass', 700, 500, 2, 0.06, 0.06); });
 
+def('tm:raise', 0.5, 0.05, '', (t) => { N(t, 'bandpass', 1400, 2600, 1.4, 0.09, 0.12, 0.02, true); });
+def('tm:swing', 0.8, 0.05, '', (t) => { N(t, 'bandpass', 700, 3200, 1.2, 0.16, 0.22, 0.05, true); });
 /** Render one SFX. o = { x, z, vol, pitch } or null; a, b, c go to the recipe. */
 let sfxDelay = 0;           // extra start delay for the next sfx() call (item jingles queue up instead of stacking)
 function sfx(name, o, a, b, c) {
@@ -1448,7 +1468,7 @@ function wire() {
     const hero = HEROES[p.heroId], k = p.kind;
     if (k === 'plunge') sfx('plunge', at(p.x, p.z), p.element);
     else if (k === 'skill' || k === 'ult') sfx('cast:hit', at(p.x, p.z), p.element, k === 'ult' ? 1.6 : 1);
-    else sfx('swing', at(p.x, p.z, 1, 1 + ((p.index | 0) % 4) * 0.05), hero ? hero.weaponType : 'sword', k === 'charged', p.element);
+    else sfx('swing', at(p.x, p.z, 1, 1 + ((p.index | 0) % 4) * 0.05), weaponTypeOf(p.heroId), k === 'charged', p.element);
   });
   on('action:denied', () => sfx('denied', null));
   on('hit', (p) => {

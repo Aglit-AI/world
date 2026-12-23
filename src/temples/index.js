@@ -9,13 +9,21 @@
 // perfect parry.
 import * as THREE from 'three';
 import { G, on, emit, grant, enemyStats, TERRAIN } from '../core.js';
+import { burst, anySeed } from '../loot/table.js';
+import { warden } from '../worldboss/figures.js';
 import { ITEMS } from '../data.js';
 import { spawn, shake } from '../fx.js';
 import { toonMat, glowMat, addOutline } from '../toon.js';
 import { dangerWord } from '../gear.js';
 import { heightAt } from '../core.js';
 import { teleport } from '../player.js';
-import { ROOMS, HALL, SOLVE, N, trace, solved, cellOf } from './beams.js';
+import { FOES } from '../worldboss/foes.js';
+import { share, guardHp, bossBar, POKE } from '../worldboss/share.js';
+import * as heroes from '../net/heroes.js';
+import * as drama from '../worldboss/drama.js';
+import * as shade from './shade.js';
+import { seeThrough } from '../worldboss/bodies.js';
+import { ROOMS, HALL, SOLVE, N, BOUNDS, trace, solved, cellOf } from './beams.js';
 
 /** The sun door in the open world. Team Start may move it: only these numbers. */
 export const DOOR = { x: -244, z: 130, yaw: Math.PI / 2 };
@@ -24,7 +32,6 @@ const BX = -584, FY = 20, T = 4, W = N * T;          // rooms: x BX..BX+28, floo
 const ENTRY = { x0: BX + 4, z0: -590, x1: BX + 24, z1: -574 };
 const HALL_R = { x0: BX, z0: HALL.z0, x1: BX + W, z1: HALL.z0 + W };
 const STORE = { x0: BX - 8, z0: -503, x1: BX, z1: -497 };   // behind the west wall of the third room
-const BOUNDS = { x0: BX - 10, z0: -592, x1: BX + W + 2, z1: HALL.z0 + W + 2 };
 const DOOR_X0 = BX + 12, DOOR_X1 = BX + 16, MID_X = BX + 14;
 const ALL = [...ROOMS, HALL];
 
@@ -34,14 +41,22 @@ const MATS = {
 };
 const WARDEN = {
   id: 'umbral_warden', name: 'Umbral Warden', title: 'keeper of Dawnwell', tag: 'boss', ai: 'external', external: true, element: 'none',
-  level: 14, hp: 1100, atk: 90, def: 60, poise: 420, radius: 1.4, height: 3.6, xp: 0, glint: [120, 160], resist: {},
+  level: FOES.umbral_warden.level, hp: FOES.umbral_warden.hp, atk: 90, def: 60, poise: 420, radius: 1.4, height: 3.6, xp: 0, glint: [120, 160], resist: {},
   shield: null, attacks: [], drops: [],
 };
 const MOVES = {
-  sweep: { kind: 'melee', windup: 0.8, active: 0.2, recover: 0.7, range: 5, dmg: 0.9 },
-  dash:  { kind: 'lunge', windup: 1.0, active: 0.35, recover: 1.0, range: 14, dmg: 1.05 },
-  nova:  { kind: 'nova', windup: 1.2, active: 0.2, recover: 0.9, range: 7, dmg: 1.0 },
+  sweep: { kind: 'melee', windup: 0.8, active: 0.2, recover: 0.7, range: 5, dmg: 1.15 },
+  dash:  { kind: 'lunge', windup: 1.0, active: 0.35, recover: 1.0, range: 14, dmg: 1.35 },
+  nova:  { kind: 'nova', windup: 1.2, active: 0.2, recover: 0.9, range: 7, dmg: 1.3 },
+  // it claps the light out: the middle mirror jumps to another way, so the hall has to be lit anew
+  snuff: { kind: 'nova', windup: 1.3, active: 0.2, recover: 0.8, range: 6, dmg: 1.05 },
+  // the last resort (drama.js), from a dark corner. Light on it wears it down, so do blows while it is lit, and a parry throws it back. It fills
+  // the hall: only who stands in the light is spared
+  eclipse: { kind: 'melee', windup: 5, active: 0.25, recover: 2.4, range: 34, dmg: 7.5 },
 };
+const NEXT = { sweep: 'sweep', dash: 'sweep' };     // from the second part on, a blow may carry on into the next one
+const LIGHT = 1.3, OPEN = 1.7;                      // seconds of light that end the eclipse; how long a parry tears its shadow open
+const PATIENCE = [0, 1e9, 15, 10];                  // seconds in the light before it claps it out, in each part
 const BEAM_NEAR = 1.6;        // the Warden can be hurt this close to the light
 
 let scene = null, root = null, beamMat = null, lamp = null, door = null;
@@ -50,7 +65,8 @@ const boxes = [];             // { x0, z0, x1, z1, on() } walls, doors and pedes
 const its = [];               // interactables inside (only listed while the hero is inside)
 let doorIts = [], inside = false, roomNow = null, seenRoom = {}, beamPool = [], beamUsed = 0;
 let e = null, rig = null;
-const B = { phase: 'rest', t: 0, move: null, tx: 0, tz: 0, lit: false, hinted: false, deadT: 0, breath: 0 };
+const B = { phase: 'rest', t: 0, move: null, tx: 0, tz: 0, lit: false, seq: 0, seenSeq: -1, told: '', helped: false, hinted: false, deadT: 0, breath: 0,
+  stage: 1, open: 0, seen: 0, lastAt: -1e9, goal: null, chained: false, turned: 0, from: 0, fallen: null, owed: null, word: null, side: 1, round: 0 };
 
 const wx = (i) => BX + 2 + i * T;
 const wz = (room, j) => room.z0 + 2 + j * T;
@@ -269,7 +285,8 @@ function buildIts() {
       const [i, j] = cellOf(p, S[room.id].st);
       const prompt = p.t === 'screen' ? 'Push the screen' : p.states[0] === '-' ? 'Raise or turn the mirror' : 'Turn the mirror';
       addIt('tp_' + room.id + '_' + p.id, wx(i) - (p.t === 'screen' ? 1.2 : 0), wz(room, j) - (p.t === 'screen' ? 0 : 1.2), prompt, room.name,
-        () => { const s = S[room.id], L = (p.states || p.pos).length, cur = s.st[p.id] !== undefined ? s.st[p.id] : p.s; s.st[p.id] = (cur + 1) % L; retrace(room); emit('save:request', {}); return true; },
+        () => { const s = S[room.id], L = (p.states || p.pos).length, cur = s.st[p.id] !== undefined ? s.st[p.id] : p.s; s.st[p.id] = (cur + 1) % L; retrace(room);
+          if (room === HALL && p.t === 'mirror') { turnedAt = performance.now(); W1.poke(POKE.MIRROR + hallMirrors().indexOf(p), s.st[p.id]); } emit('save:request', {}); return true; },
         { room: room.id, piece: p.id });
     }
     if (room !== HALL) addIt('tp_reset_' + room.id, DOOR_X1 - 0.9, room.z0 - 2, 'Touch the reset stone', room.name, () => { resetRoom(room); return true; });
@@ -328,19 +345,62 @@ function respawnPoint() {
   return [MID_X, r.z0 - 2];
 }
 
-// ---- the Umbral Warden -----------------------------------------------------------------------------------------
-function buildRig() {
-  const g = new THREE.Group();
-  const robe = toonMat('#2c2440', { unique: true, emissive: '#ffcf6b', emissiveIntensity: 0 }), trim = toonMat('#5a4a86');
-  const body = new THREE.Mesh(new THREE.ConeGeometry(1.3, 3.2, 14), robe); body.position.y = 1.6; addOutline(body, 0.05); g.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.6, 14, 10), trim); head.position.y = 3.4; addOutline(head, 0.04); g.add(head);
-  for (const s of [-1, 1]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), glowMat('#c7b6ff', { opacity: 1 })); eye.position.set(s * 0.22, 3.45, 0.52); g.add(eye); }
-  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.07, 6, 24), glowMat('#8f7bd6', { opacity: 0.8 })); halo.position.y = 4.1; halo.rotation.x = Math.PI / 2; g.add(halo);
-  const hands = [];
-  for (const s of [-1, 1]) { const h = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), trim); h.position.set(s * 1.5, 2.1, 0.4); addOutline(h, 0.03); g.add(h); hands.push(h); }
-  g.visible = false; root.add(g);
-  return { g, robe, halo, hands };
+// ---- together: rooms and doors are each player's own; the Warden and the mirrors of its hall are the same for everybody in it ----
+const PH = ['rest', 'roar', 'chase', 'windup', 'active', 'recover', 'stagger', 'dead'], MV = Object.keys(MOVES);
+const hallMirrors = () => HALL.pieces.filter((p) => p.t === 'mirror');
+let far = null;
+const W1 = share(WARDEN.id, {
+  hp(hp, max) { if (!e || B.phase === 'dead') return; e.maxHp = max; e.hp = hp; },
+  act(a) { far = a; follow(); },
+  poke(c, v) {
+    if (c >= POKE.MIRROR) { const m = hallMirrors()[c - POKE.MIRROR]; if (m && v >= 0 && v < m.states.length) { S.hall.st[m.id] = v; retrace(HALL); } return; }
+    if (!e || !W1.lead) return;
+    if (c === POKE.PARRY) parried(); else if (c === POKE.STAGGER) e.staggerT = Math.max(e.staggerT, 1);
+  },
+  take() { B.seq = Math.max(B.seq, B.seenSeq); },
+  fall() { if (!e) makeWarden(); wardenDies(true); },
+  fell() { if (e) wardenDies(false); },
+});
+function tellAll() {
+  const a = [e.x, e.z, e.yaw, PH.indexOf(B.phase), B.seq, MV.indexOf(B.move), B.lit ? 1 : 0];
+  for (const m of hallMirrors()) a.push(S.hall.st[m.id] || 0);
+  a.push(B.move === 'eclipse' ? drama.last.from(e) : 0);
+  const sig = B.phase + B.seq + B.lit + a.slice(7), soon = sig !== B.told; B.told = sig;
+  W1.tell(a, soon);
 }
+function follow() {
+  if (!far || !e || W1.lead || B.phase === 'dead') return;
+  const [x, z, yaw, ph, seq, mv, lit] = far, phase = PH[ph];
+  let turned = false;
+  hallMirrors().forEach((m, i) => { const v = far[7 + i]; if (v !== undefined && S.hall.st[m.id] !== v && performance.now() - turnedAt > 1000) { S.hall.st[m.id] = v; turned = true; } });
+  if (turned) retrace(HALL);
+  B.lit = !!lit; e.invuln = phase === 'roar' || phase === 'rest' || !lit;
+  if (phase === 'windup' && seq !== B.seenSeq) { B.seenSeq = B.seq = seq; e.x = x; e.z = z; e.aggro = true; B.from = far[7 + hallMirrors().length]; beginMove(MV[mv] || 'sweep', null, yaw); return; }
+  const busy = B.phase === 'windup' || B.phase === 'active' || (B.phase === 'recover' && phase !== 'chase');
+  if (busy && (phase === 'windup' || phase === 'active' || phase === 'recover')) return;
+  if (phase === B.phase || phase === 'windup' || phase === 'active' || phase === 'dead') return;
+  if (phase === 'stagger') drama.last.end(e, true);
+  B.phase = phase; B.t = 0; B.turned = 0; e._atk = null; e.state = phase; e.aggro = phase !== 'rest';
+}
+function followStep(dt) {
+  if (e.staggerT > 0) { e.staggerT = 0; W1.poke(POKE.STAGGER); }
+  if (B.phase === 'windup' || B.phase === 'active' || (B.phase === 'recover' && B.t < (B.move === 'eclipse' ? 2.5 : 1.5))) { swing(dt); return; }
+  if (far) { const k = Math.min(1, dt * 7); e.x += (far[0] - e.x) * k; e.z += (far[1] - e.z) * k; e.yaw = turnTo(e.yaw, far[2], 4 * dt); }
+}
+/** Everybody in the hall, this hero first. The Warden goes after the nearest. */
+function nearest() {
+  let best = null, bd = 1e9;
+  const see = (q) => { if (!inRect(HALL_R, q.x, q.z, 4)) return; const d = Math.hypot(q.x - e.x, q.z - e.z); if (d < bd) { bd = d; best = q; } };
+  if (G.player.state !== 'dead') see(G.player.pos);
+  if (W1.live) for (const f of heroes.all()) if (f && f.pos && !f.dead) see(f.pos);
+  return best ? { q: best, d: bd } : null;
+}
+/** It stands here until it is beaten, and again a day later, so a friend can always be helped and motes can be won again. */
+const stands = () => { if (W1.live) return !W1.gone; const s = save(); return !s.beaten || G.time.day - (s.day || 0) >= 1; };
+let turnedAt = -1e9;
+
+// ---- the Umbral Warden -----------------------------------------------------------------------------------------
+function buildRig() { const r = warden(); root.add(r.g); return r; }
 function makeWarden() {
   const es = enemyStats(WARDEN, WARDEN.level), x = MID_X, z = HALL_R.z0 + 20;
   e = {
@@ -350,10 +410,14 @@ function makeWarden() {
     hitFlash: 0, taunt: null, invuln: true, hidden: false, state: 'idle', stateT: 0, aggro: false, alive: true, removed: false,
     campId: null, group: 'temple', spawnX: x, spawnZ: z, mesh: null, _temple: 'dawnwell',
   };
-  Object.assign(B, { phase: 'rest', t: 0, move: null, lit: false, deadT: 0 });
+  Object.assign(B, { phase: 'rest', t: 0, move: null, lit: false, deadT: 0, helped: false, stage: 1, open: 0, seen: 0, lastAt: -1e9, goal: null, chained: false, turned: 0, from: 0, fallen: null });
+  shade.forget(rig);
+  guardHp(e, W1);
   G.sys.enemies.adopt(e);
+  follow();
 }
-function removeWarden() { if (e && !e.removed && G.sys.enemies) G.sys.enemies.despawn(e); e = null; if (rig) rig.g.visible = false; if (G.boss.enemy && G.boss.enemy._temple) { G.boss.active = false; G.boss.enemy = null; } }
+function dropNow() { const o = B.owed; if (!o) return; B.owed = null; emit('drop:spawn', o); emit('toast', B.word); emit('temple:cleared', { id: 'dawnwell' }); emit('save:request', {}); }
+function removeWarden() { dropNow(); if (e && !e.removed && G.sys.enemies) G.sys.enemies.despawn(e); e = null; if (rig) rig.g.visible = false; bossBar(null, WARDEN, false); }
 function distToBeam(x, z) {
   let best = 1e9;
   for (const [i0, j0, i1, j1] of S.hall.segs) {
@@ -365,84 +429,166 @@ function distToBeam(x, z) {
   return best;
 }
 function turnTo(a, b, k) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + Math.max(-k, Math.min(k, d)); }
-function moveWarden(x, z, sp, dt) {
+function moveWarden(x, z, sp, dt, round = true) {
   const dx = x - e.x, dz = z - e.z, l = Math.hypot(dx, dz); if (l < 0.05) return;
   const s = Math.min(l, sp * dt), o = { x: e.x + dx / l * s, z: e.z + dz / l * s };
   o.x = Math.max(HALL_R.x0 + 1.6, Math.min(HALL_R.x1 - 1.6, o.x)); o.z = Math.max(HALL_R.z0 + 1.6, Math.min(HALL_R.z1 - 1.6, o.z));
-  pushOut(o, 1.2); e.x = o.x; e.z = o.z;
+  pushOut(o, 1.2);
+  // a pedestal in its way: it slides round it, on the side it began with
+  if (round && s > 0.001 && (o.x - e.x) * dx / l + (o.z - e.z) * dz / l < s * 0.5) {
+    if (!(B.round > G.time.now)) B.side = Math.random() < 0.5 ? 1 : -1;
+    B.round = G.time.now + 0.6;
+    o.x = Math.max(HALL_R.x0 + 1.6, Math.min(HALL_R.x1 - 1.6, e.x + (dz * B.side + dx * 0.2) / l * s)); o.z = Math.max(HALL_R.z0 + 1.6, Math.min(HALL_R.z1 - 1.6, e.z + (-dx * B.side + dz * 0.2) / l * s)); pushOut(o, 1.2);
+  }
+  e.x = o.x; e.z = o.z;
 }
-function beginMove(name, q) {
+function beginMove(name, q, faced) {
   const m = MOVES[name]; B.move = name; B.phase = 'windup'; B.t = 0;
-  e.yaw = Math.atan2(q.x - e.x, q.z - e.z);
-  e._atk = { kind: m.kind, windup: m.windup, active: m.active, reach: m.range, radius: m.range }; e.state = 'windup'; e.stateT = 0;
-  if (name === 'sweep') spawn('telegraph', { x: e.x, z: e.z, shape: 'cone', yaw: e.yaw, radius: m.range, arc: 2.0, dur: m.windup });
-  else if (name === 'dash') spawn('telegraph', { x: e.x, z: e.z, shape: 'line', yaw: e.yaw, length: m.range, width: 3, dur: m.windup });
-  else spawn('telegraph', { x: e.x, z: e.z, shape: 'circle', radius: m.range, dur: m.windup });
+  if (q) B.seq++;
+  e.yaw = q ? Math.atan2(q.x - e.x, q.z - e.z) : faced; B.turned = 0; B.goal = null;
+  if (name === 'eclipse') { B.lastAt = G.time.now; drama.last.begin(e, { focus: 0.03, by: 'Turn the light on it, or stand in it', from: q ? 0 : B.from }); }
+  B.sx = e.x; B.sz = e.z;
+  e._atk = { kind: m.kind, windup: m.windup * fast(), active: m.active, reach: m.range, radius: m.range }; e.state = 'windup'; e.stateT = 0;
+  if (name === 'sweep') spawn('telegraph', { x: e.x, z: e.z, shape: 'cone', yaw: e.yaw, radius: m.range, arc: 2.0, dur: m.windup * fast() });
+  else if (name === 'dash') spawn('telegraph', { x: e.x, z: e.z, shape: 'line', yaw: e.yaw, length: m.range, width: 3, dur: m.windup * fast() });
+  else spawn('telegraph', { x: e.x, z: e.z, shape: 'circle', radius: m.range, dur: m.windup * fast() });
 }
 function strikeMove() {
   const m = MOVES[B.move], cb = G.sys.combat, o = { dmg: m.dmg, element: 'none', knock: 6, heavy: true, kind: m.kind };
   if (B.move === 'sweep') cb.enemyAttack(e, { type: 'arc', x: e.x, z: e.z, yaw: e.yaw, range: m.range, arc: 2.0 }, o);
   else if (B.move === 'dash') cb.enemyAttack(e, { type: 'line', x: e.x, z: e.z, yaw: e.yaw, length: m.range, width: 3 }, o);
-  else { cb.enemyAttack(e, { type: 'circle', x: e.x, z: e.z, radius: m.range }, { ...o, grounded: true }); spawn('ring', { x: e.x, z: e.z, radius: m.range, speed: 18, dur: 0.45, width: 1.3 }); shake(0.25, 0.3); }
+  else if (B.move === 'eclipse') {
+    const h = G.player.pos;
+    if (distToBeam(h.x, h.z) < BEAM_NEAR) spawn('elemBurst', { x: h.x, y: FY + 1, z: h.z, element: 'none', radius: 2 });
+    else cb.enemyAttack(e, { type: 'circle', x: e.x, z: e.z, radius: m.range }, { ...o, knock: 13 });
+    if (B.phase === 'active') drama.last.end(e, false);
+    spawn('ring', { x: e.x, z: e.z, radius: m.range + 4, speed: 38, dur: 0.8, width: 2.6 }); shake(0.5, 0.6);
+  } else {
+    if (B.move === 'snuff') { clapOut(); cb.enemyAttack(e, { type: 'circle', x: e.x, z: e.z, radius: m.range }, o); }
+    else cb.enemyAttack(e, { type: 'circle', x: e.x, z: e.z, radius: m.range }, { ...o, grounded: true });
+    spawn('ring', { x: e.x, z: e.z, radius: m.range, speed: 18, dur: 0.45, width: 1.3 }); shake(0.25, 0.3); }
+}
+/** Its last part is faster, all but the eclipse. */
+const fast = () => (B.stage === 3 && B.move !== 'eclipse' ? 0.85 : 1);
+const part = () => (e.hp / e.maxHp > 2 / 3 ? 1 : e.hp / e.maxHp > 1 / 3 ? 2 : 3);
+const swinging = () => B.phase === 'windup' || B.phase === 'active';
+/** Where the light would fall if only the middle mirror were turned: one dark place for each of its other ways. */
+function darkPlaces() {
+  const c = hallMirrors()[0], at = S.hall.st[c.id] || 0, out = [];
+  for (let k = 0; k < c.states.length; k++) {
+    if (k === at) continue;
+    const segs = trace(HALL, { ...S.hall.st, [c.id]: k }).segs, end = segs[segs.length - 1], x = wx(end[2] > 3 ? 5 : 1), z = wz(HALL, Math.round(end[3]));
+    if (distToBeam(x, z) > BEAM_NEAR + 0.6) out.push({ x, z, k });
+  }
+  return out;
+}
+/** Only the lead turns the mirror; the others hear it as they hear a hand on it. */
+function clapOut() {
+  spawn('elemBurst', { x: e.x, y: FY + 2, z: e.z, element: 'none', radius: 3 });
+  if (!W1.lead) return;
+  const c = hallMirrors()[0], n = c.states.length, k = ((S.hall.st[c.id] || 0) + 1 + Math.floor(Math.random() * (n - 1))) % n;
+  S.hall.st[c.id] = k; turnedAt = performance.now(); retrace(HALL); W1.poke(POKE.MIRROR, k); B.seen = 0;
+}
+/** Parried: thrown back, and for a moment its shadow is torn open, light or no light. */
+function parried() {
+  if (!e || B.phase === 'dead') return;
+  drama.last.turned(e);
+  if (drama.last.late(e) || B.move === 'eclipse' && swinging()) { stopEclipse(); return; }
+  if (!swinging()) return;
+  B.open = OPEN; B.phase = 'recover'; B.t = 0; B.turned = 1; B.chained = true; e._atk = null; e.state = 'recover';
+}
+function stopEclipse() {
+  drama.last.end(e, true); B.open = 3.2; B.phase = 'stagger'; B.t = -0.9; B.turned = 0; B.goal = null; e._atk = null; e.state = 'stagger'; e.staggerT = 0;
+  spawn('elemBurst', { x: e.x, y: FY + 3, z: e.z, element: 'none', radius: 5 }); shake(0.4, 0.4);
 }
 function wardenStep(dt) {
-  const p = G.player.pos, d = Math.hypot(p.x - e.x, p.z - e.z);
+  const t = nearest(), p = t ? t.q : G.player.pos, d = t ? t.d : 1e9;
   B.t += dt; e.stateT += dt;
-  if (B.phase === 'dead') { B.deadT += dt; if (B.deadT > 4) removeWarden(); return; }
+  if (B.phase === 'dead') { B.deadT += dt; if (B.deadT > 3.2) dropNow(); if (B.deadT > 6.5) removeWarden(); return; }
+  B.stage = Math.max(B.phase === 'rest' ? 1 : B.stage, part());
   if (!e.alive || e.hp <= 0) { wardenDies(); return; }
+  if (!W1.lead) { followStep(dt); return; }
   if (B.phase === 'rest') {
-    e.hp = e.maxHp;
-    if (inRect(HALL_R, p.x, p.z, -3) && G.player.state !== 'dead') {
-      B.phase = 'roar'; B.t = 0; e.aggro = true; G.boss.active = true; G.boss.enemy = e;
+    if (!W1.live) e.hp = e.maxHp;
+    B.stage = 1; B.seen = 0; B.goal = null;
+    if (t && inRect(HALL_R, p.x, p.z, -3)) {
+      B.phase = 'roar'; B.t = 0; e.aggro = true;
       spawn('ring', { x: e.x, z: e.z, radius: 10, speed: 14, dur: 0.8, width: 1.5 });
       emit('toast', { text: 'The Umbral Warden rises. Blows pass through its shadow: catch it in the light.', kind: 'warn', icon: 'boss' });
     }
     return;
   }
-  if (!inRect(HALL_R, p.x, p.z, 4)) { B.phase = 'rest'; e.aggro = false; e._atk = null; e.x = MID_X; e.z = HALL_R.z0 + 20; if (G.boss.enemy === e) { G.boss.active = false; G.boss.enemy = null; } return; }
+  if (!t) { drama.last.end(e); W1.rest(); B.phase = 'rest'; e.aggro = false; e._atk = null; e.x = MID_X; e.z = HALL_R.z0 + 20; return; }
   // in the light it can be hurt, and it slows
-  const lit = distToBeam(e.x, e.z) < BEAM_NEAR;
+  B.open = Math.max(0, B.open - dt);
+  const beam = distToBeam(e.x, e.z) < BEAM_NEAR, lit = beam || B.open > 0;
   if (lit && !B.lit) spawn('elemBurst', { x: e.x, y: FY + 2, z: e.z, element: 'none', radius: 2 });
   B.lit = lit; e.invuln = B.phase === 'roar' || !lit;
-  const slow = lit ? 0.5 : 1;
+  const slow = beam ? 0.5 : 1; if (beam && B.phase !== 'stagger') B.seen += dt;
   if (B.phase === 'roar') { if (B.t > 1.4) { B.phase = 'chase'; B.t = 0; e.state = 'chase'; } return; }
-  if (e.staggerT > 0 && B.phase !== 'stagger') { e.staggerT = 0; B.phase = 'stagger'; B.t = 0; e._atk = null; e.state = 'stagger'; }
+  if (B.move === 'eclipse' && swinging()) {
+    e.staggerT = 0;                                           // nothing but the light, blows in it, or a parry ends the last resort
+    if (beam) drama.last.wear(e, dt / LIGHT);
+    if (drama.last.broken(e)) { stopEclipse(); return; }
+  }
+  if (e.staggerT > 0 && B.phase !== 'stagger') { e.staggerT = 0; B.turned = 0; B.phase = 'stagger'; B.t = 0; e._atk = null; e.state = 'stagger'; }
   if (B.phase === 'stagger') { if (B.t > 1.4) { B.phase = 'chase'; B.t = 0; e.state = 'chase'; } return; }
-  const m = B.move && MOVES[B.move];
   if (B.phase === 'chase') {
     e.yaw = turnTo(e.yaw, Math.atan2(p.x - e.x, p.z - e.z), 3 * dt);
-    if (B.t > 0.8 && (d < 5 || B.t > 2.4)) { beginMove(d < 5 ? (Math.random() < 0.4 ? 'nova' : 'sweep') : 'dash', p); return; }
+    B.chained = false; B.turned = 0;
+    if (B.goal) {                                              // on its way into the dark
+      e.yaw = turnTo(e.yaw, Math.atan2(B.goal.x - e.x, B.goal.z - e.z), 6 * dt); moveWarden(B.goal.x, B.goal.z, 11, dt);
+      if (Math.hypot(B.goal.x - e.x, B.goal.z - e.z) < 0.5 || B.t > 3) beginMove('eclipse', p);
+      return;
+    }
+    if (B.t > 0.35 && B.stage === 3 && G.time.now - B.lastAt > 28) { const L = darkPlaces(); if (L.length) { B.goal = L[Math.floor(Math.random() * L.length)]; B.t = 0; return; } }
+    const pause = B.stage === 3 ? 0.45 : B.stage === 2 ? 0.6 : 0.8;
+    if (B.t > pause && B.seen > PATIENCE[B.stage]) { beginMove('snuff', p); return; }
+    if (B.t > pause && (d < 5 || B.t > 2.4)) { beginMove(d < 5 ? (Math.random() < 0.4 ? 'nova' : 'sweep') : 'dash', p); return; }
     if (d > 3.5) moveWarden(p.x, p.z, 3.6 * slow, dt);
-  } else if (B.phase === 'windup') {
-    if (B.t >= m.windup / slow * (lit ? 0.75 : 1)) { B.phase = 'active'; B.t = 0; e.state = 'active'; strikeMove(); }
-  } else if (B.phase === 'active') {
-    if (B.move === 'dash') moveWarden(e.x + Math.sin(e.yaw) * 40, e.z + Math.cos(e.yaw) * 40, m.range / m.active, dt);
-    if (B.t >= m.active) { B.phase = 'recover'; B.t = 0; e.state = 'recover'; e._atk = null; }
-  } else if (B.phase === 'recover') { if (B.t >= m.recover) { B.phase = 'chase'; B.t = 0; e.state = 'chase'; } }
+  } else {
+    if (B.phase === 'recover' && !B.chained && B.stage > 1 && B.t > 0.3 && NEXT[B.move] && d < 6) { B.chained = true; if (Math.random() < (B.stage === 3 ? 0.7 : 0.45)) { beginMove(NEXT[B.move], p); return; } }
+    swing(dt);
+  }
 }
-function wardenDies() {
+/** A blow from its warning to its end, on every screen alike: it lands when its mark on the floor is full. */
+function swing(dt) {
+  const m = MOVES[B.move];
+  if (B.phase === 'windup') {
+    if (!W1.lead && B.move === 'eclipse' && B.lit) drama.last.wear(e, dt / LIGHT);        // the lead decides when it is enough
+    if (B.t >= m.windup * fast()) { B.phase = 'active'; B.t = 0; e.state = 'active'; strikeMove(); }
+  } else if (B.phase === 'active') {
+    if (B.move === 'dash') moveWarden(e.x + Math.sin(e.yaw) * 40, e.z + Math.cos(e.yaw) * 40, m.range / m.active, dt, false);
+    if (B.t >= m.active) { B.phase = 'recover'; B.t = 0; e.state = 'recover'; e._atk = null; }
+  } else if (B.phase === 'recover') { if (B.t >= m.recover * fast()) { B.turned = 0; B.phase = 'chase'; B.t = 0; e.state = 'chase'; } }
+}
+/** paid: in a shared world the server says who helped. */
+function wardenDies(paid) {
+  if (!e || B.phase === 'dead') return;
   B.phase = 'dead'; B.deadT = 0; e.alive = false; e.hp = 0; e._atk = null; e.invuln = true;
-  if (G.boss.enemy === e) { G.boss.active = false; G.boss.enemy = null; }
+  bossBar(e, WARDEN, false);
+  drama.last.end(e, true); drama.fall(e); B.fallen = null; B.turned = 0;
+  if (paid === false) return;
   const s = save(), first = !s.beaten;
-  s.beaten = true;
-  if (!s.lens) { s.lens = true; grant(MATS.lens.id, 1, 'temple'); }
-  spawn('pillar', { x: e.x, y: FY, z: e.z, radius: 1.5, height: 8, dur: 1 }); shake(0.4, 0.6);
-  emit('toast', { text: first ? 'The Warden fades into morning. You hold the Dawn Lens. The lifts now run between the door and this hall.' : 'The Warden fades again.', kind: 'good', icon: 'boss' });
-  emit('temple:cleared', { id: 'dawnwell' });
+  s.beaten = true; s.day = G.time.day;
+  s.lens = true;
+  // what it leaves lies there once its sundial has come to rest (dropNow)
+  B.owed = { x: e.x, y: FY, z: e.z, glint: 80, starseeds: 0, items: burst('warden', (paid && W1.seed) || anySeed(), first) };
+  B.word = { text: first ? 'The Warden fades into morning. You hold the Dawn Lens and three Dawn Motes for your forge. The lifts now run between the door and this hall.' : 'The Warden fades again and leaves two Dawn Motes.', kind: 'good', icon: 'boss' };
   emit('save:request', {});
 }
+const now = {};                       // the blow as it really runs: the last part is faster
 function poseWarden(dt) {
   if (!rig || !e) return;
-  rig.g.visible = true; B.breath += dt * 2;
-  rig.g.position.set(e.x, FY + 0.15 * Math.sin(B.breath) + (B.phase === 'dead' ? -B.deadT * 0.8 : 0), e.z);
-  rig.g.rotation.y = e.yaw;
-  rig.robe.emissiveIntensity = B.lit ? 0.9 : 0;
-  rig.halo.rotation.z += dt * (B.phase === 'windup' ? 6 : 1.5);
-  const up = B.phase === 'windup' ? Math.min(1, B.t) : 0;
-  rig.hands[0].position.y = rig.hands[1].position.y = 2.1 + up * 1.2;
+  const m = B.move && MOVES[B.move]; if (m) { now.windup = m.windup * fast(); now.active = m.active; now.recover = m.recover * fast(); }
+  shade.pose(rig, e, B, m ? now : null, dt, FY); seeThrough(e, rig, dt);
+  // the hall's light sinks while it gathers the dark, unless the light is on it
+  const dim = B.move === 'eclipse' && B.phase === 'windup' && !B.lit ? 0.45 : 0.85; beamMat.opacity += (dim - beamMat.opacity) * Math.min(1, dt * 5);
 }
 function onHit(p) {
-  if (!e || !p || p.enemy !== e || B.hinted) return;
+  if (!e || !p || p.enemy !== e) return;
+  if (p.amount > 0) W1.hit(p.amount, false);
+  if (B.hinted) return;
   if (e.invuln && B.phase !== 'roar' && B.phase !== 'rest') { B.hinted = true; emit('toast', { text: 'Your blow passes through its shadow. Turn the mirrors so the light falls on it.', kind: 'info' }); }
 }
 
@@ -455,6 +601,7 @@ function poseLamp() {
   if (on) { const p = G.player.pos; lamp.position.set(p.x, p.y + 2.4, p.z); }
 }
 function onParry(p) {
+  if (e && p && p.enemy === e) { if (!W1.lead) W1.poke(POKE.PARRY, p.perfect ? 1 : 0); parried(); }
   const s = G.world && G.world.temples && G.world.temples.dawnwell;
   if (!p || !p.perfect || !s || !s.lens || !p.enemy) return;
   const en = p.enemy;
@@ -490,9 +637,11 @@ export const info = () => {
 };
 /** Testing (the U panel and the check page). */
 export const debug = {
+  beams: () => S.hall.segs.map(([i0, j0, i1, j1]) => [wx(i0), wz(HALL, j0), wx(i1), wz(HALL, j1)]),
   enter, toHall, leave,
   solve(id) { for (const r of ROOMS) if (!id || r.id === id) { Object.assign(S[r.id].st, SOLVE[r.id]); retrace(r); } emit('save:request', {}); },
   set(room, piece, v) { const r = ALL.find((q) => q.id === room); if (r) { S[room].st[piece] = v; retrace(r); } },
+  put(q) { if (e) { if (q.stage) { B.stage = q.stage; e.hp = Math.min(e.hp, Math.round(e.maxHp * (q.stage === 3 ? 0.32 : 0.6))); } if (q.soon) B.lastAt = -1e9; if (q.seen) B.seen = 99; } },
   hurt(f) { if (e) e.hp = Math.max(1, Math.round(e.maxHp * f)); },
   reset() { G.world.temples && delete G.world.temples.dawnwell; removeWarden(); load(); },
 };
@@ -530,23 +679,34 @@ export function init(ctx) {
   on('game:start', () => { removeWarden(); load(); });
 }
 
+/** After the player camera has moved (main.js): keep it on this side of the walls. */
+export function frame() { if (inside) { fixCamera(); noFishing(); } }
+/** The temple stands over the sea: without this the fishing prompt takes the button from the mirrors. */
+function noFishing() { for (const i of G.interactables || []) if (i.id === 'fishing') i.enabled = false; }
+
 export function update(dt) {
   if (!(dt > 0) || !root || !G.world || !G.player) return;
   ensurePatch();
   const p = G.player.pos, was = inside;
+  W1.tick(inRect(HALL_R, p.x, p.z, 4));
   inside = inRect(BOUNDS, p.x, p.z);
   root.visible = Math.hypot(p.x - (BX + 14), p.z - (-500)) < 320;
   if (inside) {
+    noFishing();
     if (pushOut(p, 0.45)) { /* walls and closed doors */ }
     const r = roomAt(p.x, p.z);
     if (r && r !== roomNow && r !== HALL && !seenRoom[r.id] && p.z > r.z0 + 1) { seenRoom[r.id] = true; emit('toast', { text: r.name + '. ' + r.hint, kind: 'info', icon: 'quest' }); }
     if (r) roomNow = r;
     if (p.y < FY - 6) { const [x, z] = respawnPoint(); teleport(x, z, 0); emit('toast', { text: 'The temple catches you and sets you back at the door.', kind: 'info' }); }
     if (!was) { emit('toast', { text: 'Dawnwell. Turn the mirrors to carry the light from room to room.', kind: 'info', icon: 'quest' }); }
-    if (!e && !save().beaten && G.sys.enemies && inRect(HALL_R, p.x, p.z, 4)) makeWarden();
-    fixCamera();
+    if (!e && !W1.asking && stands() && G.sys.enemies && inRect(HALL_R, p.x, p.z, 4)) makeWarden();
+    if (e && B.phase === 'rest' && !stands()) removeWarden();
   } else if (was) { roomNow = null; if (e) removeWarden(); }
-  if (e && !e.removed) { wardenStep(dt); if (e) poseWarden(dt); }
+  if (e && !e.removed && !W1.asking) {
+    wardenStep(dt);
+    if (e && W1.live && W1.lead && B.phase !== 'dead') tellAll();
+    if (e) { bossBar(e, WARDEN, B.phase !== 'rest' && B.phase !== 'dead' && inRect(HALL_R, p.x, p.z, 4), B.stage - 1); poseWarden(dt); }
+  }
   for (const b of boxes) if (b.mesh) b.mesh.visible = !b.on || b.on();
   listIts();
   poseLamp();

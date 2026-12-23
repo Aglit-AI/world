@@ -1,14 +1,12 @@
 // =============================================================================
 // Aglit World — wardrobe/name.js (team Start / Wardrobe)
-// Names. Only account players have a name of their own (main name plus tag, decided by the server, src/account.js);
-// heroes are always called by their own name, and a local player shows in shared worlds as "Guest" and their hero.
-// Old saves with a typed hero name still load; that name is simply not shown. cleanName keeps the same length limit and
-// cleaning as playing together (net/protocol.js), plus a small word filter. Plain text only: every place that shows a
-// name must put it in as text, never as markup.
+// The name the player gave their first hero. Kept on that hero in the party (G.party.heroes[id].name), so it is saved with
+// the journey without a new save key; a hero without one is called by their own name, which is also what old saves get.
+// The same length limit and cleaning as playing together (net/protocol.js), plus a small word filter. Plain text only:
+// every place that shows it must put it in as text, never as markup.
 // =============================================================================
-import { G, on } from '../core.js';
+import { G, emit, on } from '../core.js';
 import { HEROES } from '../data.js';
-import { account } from '../account.js';
 import { NET, cleanText } from '../net/protocol.js';
 import { keepName } from '../net/panel.js';
 
@@ -32,18 +30,24 @@ export function nameProblem(v) {
   if (!cleanText(v, NAME_MAX)) return 'A name needs at least one letter.';
   return cleanName(v) ? '' : 'Please choose a different name.';
 }
-/** What a hero is called: always the hero's own name. A name typed into an old save stays in it but is no longer shown. */
-export function nameOf(id) { return HEROES[id] ? HEROES[id].name : 'Warden'; }
-/** The hero the player started with (or whoever they play when nothing was chosen). */
-function ownHero() { const f = G.quests && G.quests.flags; return (f && f.openedAs) || G.player.heroId; }
-/** The player's own name: the account's main name when signed in, otherwise their hero's name. */
-export function playerName() { return account.state === 'in' && account.main ? account.main : nameOf(ownHero()); }
-/** The name other players see in a shared world. Signed-in players are named by the server from their account; a local
- *  player is "Guest" and their hero, with no tag. */
-export function sharedName() {
-  return account.state === 'in' && account.name ? account.name : ('Guest ' + nameOf(ownHero())).slice(0, NAME_MAX);
+/** What a hero is called in this journey. */
+export function nameOf(id) {
+  const h = G.party && G.party.heroes && G.party.heroes[id], own = h && typeof h.name === 'string' ? cleanName(h.name) : '';
+  return own || (HEROES[id] ? HEROES[id].name : 'Warden');
 }
-/** "Allen#1234" → ['Allen', '1234']; a name without a tag → [name, '']. */
+/** The player's own name: kept with the currently selected hero. */
+export function playerName() {
+  return nameOf(G.player.heroId);
+}
+/** Give a hero a name. Free, any time. True when it was taken. */
+export function setName(id, v) {
+  const h = G.party && G.party.heroes && G.party.heroes[id]; if (!h) return false;
+  const n = cleanName(v); if (!n) return false;
+  if (HEROES[id] && n === HEROES[id].name) delete h.name; else h.name = n;
+  emit('hero:named', { heroId: id, name: nameOf(id) }); emit('save:request', {});
+  shareName();
+  return true;
+}
 export function nameParts(name) {
   const s = String(name || ''), i = s.lastIndexOf('#');
   return i > 0 && /^[\p{L}\p{N}]{3,6}$/u.test(s.slice(i + 1)) ? [s.slice(0, i), s.slice(i + 1)] : [s, ''];
@@ -55,8 +59,9 @@ export function nameNode(name, doc = document) {
   if (tag) { const t = doc.createElement('small'); t.textContent = '#' + tag; t.style.cssText = 'font-size:.72em;opacity:.55;font-weight:inherit'; span.append(t); }
   return span;
 }
-/** Playing together reads its remembered name (net/panel.js). Uses the room code's own setter; nothing of theirs changes. */
-function shareName() { try { keepName(sharedName()); } catch { /* playing together not loaded */ } }
+/** Playing together reads its remembered name (net/panel.js); keep it the same as the journey's, so the tag above the head
+ *  and the room list show what the player chose. Uses the room code's own setter; nothing of theirs is changed. */
+function shareName() { try { keepName(playerName()); } catch { /* playing together not loaded */ } }
 on('game:start', shareName);
 
-G.sys.names = { nameOf, playerName, sharedName, nameParts, nameNode, cleanName, nameProblem, NAME_MAX };
+G.sys.names = { nameParts, nameNode, shareName, nameOf, playerName, setName, cleanName, nameProblem, NAME_MAX };

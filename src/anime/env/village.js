@@ -1,6 +1,6 @@
 // =============================================================================
 // Lumenreach — anime/env/village.js
-// Lanternrest out of kit pieces: 2 m wall bays, tiled roofs, timber corners, small paper lanterns on a thin rope.
+// Dwampville out of kit pieces: 2 m wall bays, tiled roofs, timber corners, small paper lanterns on a thin rope.
 // Every piece stands on the footprint world.js already uses for its colliders. All of it is merged into one mesh per material at the end.
 // villagePiece(type, x, y, z, yaw, data) -> local light positions [[x, y, z, colour?]…], or null when the caller should draw its own.
 // =============================================================================
@@ -9,6 +9,9 @@ import { unifyModel, mergeStatic, ShadowMesh, slotMat, pairMat, addInk } from '.
 import { lin } from '../look/palette.js';
 import { model } from './kit.js';
 import { lifeKinds } from './lanternlife.js';
+import { chapelKinds } from '../../chapel/model.js';
+import { vikKinds } from '../../vik/house.js';
+import { cafeKinds } from '../../cafe/house.js';
 
 const root = new THREE.Group(); root.name = 'lanternrest'; const lamps = []; let ground = null, count = 0;
 /** [x, y, z, strength] of every chimney that smokes; known after closeVillage. */
@@ -71,6 +74,12 @@ function house(b, g) {
   for (let i = 0; i < parts; i++) piece(R, rk, 0, 0, (i - (parts - 1) / 2) * len, 0, [kx, ky, len / rl], { slots });
   piece(R, 'gable_6', 0, 0, L / 2, 0, [kx, ky, 1]); piece(R, 'gable_6', 0, 0, -L / 2, 180, [kx, ky, 1]);
   const rise = 4.38 * ky, half = X / 2 * 1.117, yAt = (x) => rise * (1 - Math.abs(x) / half);
+  // what feet and hands find up there (climb/): walls, roof, chimney: [x, z, width, depth, heights above the foot of the house]
+  const lift = 0.15 + Math.max(0, rise - 4.55) * 0.35;                 // the tiles lie this much above the plain slope (measured in the game); at the gables it ends with the wall, or its overhang would stop a climber
+  lights.tops = [[0, 0, W, D, { h: top, kind: 'wall' }], across ? [0, 0, L + 0.02, half * 2, { lo: top - 0.3, h: top + lift, ridge: 'x', rise }] : [0, 0, half * 2, L + 0.02, { lo: top - 0.3, h: top + lift, ridge: 'z', rise }]];
+  { const cx = -X * 0.27, cz = (hs % 2 ? 1 : -1) * L * 0.22, w = smith ? 1.5 : 0.95; lights.tops.push([across ? -cz : cx, across ? cx : cz, w, w, { lo: top, h: top + yAt(cx) + 1.5, kind: 'wall' }]); }
+  if (hall) lights.tops.push([0, D / 2 - 2.2, 6.57, 6.9, { lo: top - 0.3, h: top + 0.35, ridge: 'z', rise: 4.1 }]);
+  if (smith) lights.tops.push([0, D / 2 + 1.55, 8.2, 3.1, { lo: 2.5, h: 3.05 }]);
   { const cx = -X * 0.27, cz = (hs % 2 ? 1 : -1) * L * 0.22; piece(R, 'chimney', cx, yAt(cx) - 0.75, cz, 0, smith ? [1.7, 1.25, 1.7] : [1.05, 1, 1.05]); if (smith || b.kind === 'inn' || hs % 4) { const f = new THREE.Object3D(); f.position.set(cx, yAt(cx) + 1.7, cz); R.add(f); flues.push([f, smith ? 1.35 : 1]); } if (smith) lights.push([0, 1.6, D / 2 + 0.5, '#ff8a3a']); }
   for (let i = 0; i < (S.dormers || 0); i++) piece(R, 'roof_dormer', X * 0.20, yAt(X * 0.20) - 0.75, S.dormers === 1 ? L * 0.04 : (i ? 1 : -1) * L * 0.24, 0, [1.1, 1, 1], { slots });
   if (hall) {        // a cross wing over the entrance, with the porch in front of it
@@ -106,7 +115,7 @@ function watchpost(b, g) {
   for (let side = 0; side < 4; side++) for (let u = 0; u < 2; u++) { const c = (u - 0.5) * 2 * k, rot = [0, 90, 180, -90][side], x = side === 0 ? c : side === 2 ? -c : side === 1 ? W / 2 : -W / 2, z = side === 0 ? W / 2 : side === 2 ? -W / 2 : side === 1 ? -c : c; piece(g, side === 1 && u ? 'wall_stone_window_thin' : 'wall_stone', x, y0, z, rot, [k, sh / 3, 1]); if (side === 1 && u) piece(g, 'window_thin', x, y0, z, rot, [k, sh / 3, 1]); const f = 0.13; piece(g, 'balcony', x * (1 + f) - (side % 2 ? Math.sign(x) * 1 : 0), y0 + sh + 0.1, z * (1 + f) - (side % 2 ? 0 : Math.sign(z) * 1), rot, [k * (1 + f), 1, 1]); }
   box(g, 'timber', W + 0.75, 0.2, W + 0.75, 0, y0 + sh + 0.02, 0); for (const sx of [-1, 1]) for (const sz of [-1, 1]) { piece(g, 'corner_stone', sx * W / 2, y0, sz * W / 2, sx > 0 ? (sz > 0 ? -90 : 0) : sz > 0 ? 180 : 90, [1, sh / 3, 1], { lod: 1 }); piece(g, 'corner_wood_wide', sx * W * 0.5, y0 + sh, sz * W * 0.5, 0, [1.1, 0.95, 1.1]); }
   piece(g, 'roof_4x4', 0, y0 + sh + 2.82, 0, 0, [k * 1.06, 0.95, k * 1.06], { slots: { MI_RoundTiles: 'roof2' } }); lantern(g, 0, y0 + sh + 2.05, 0, 0.6);
-  for (const s of [-1, 1]) box(g, 'timber', 0.09, sh + 1.0, 0.09, s * 0.34, (sh + 0.6) / 2, W / 2 + 0.62, 0, -0.13); for (let i = 1; i < 9; i++) box(g, 'timber', 0.66, 0.06, 0.07, 0, i * 0.4, W / 2 + 0.62 + (sh / 2 - i * 0.4 + 0.3) * 0.13); return [[0, y0 + sh + 2.0, 0]];
+  for (const s of [-1, 1]) box(g, 'timber', 0.09, sh + 1.0, 0.09, s * 0.34, (sh + 0.6) / 2, W / 2 + 0.62, 0, -0.13); for (let i = 1; i < 9; i++) box(g, 'timber', 0.66, 0.06, 0.07, 0, i * 0.4, W / 2 + 0.62 + (sh / 2 - i * 0.4 + 0.3) * 0.13); const L = [[0, y0 + sh + 2.0, 0]]; L.tops = [[0, 0, W + 0.75, W + 0.75, { lo: y0 + sh - 0.1, h: y0 + sh + 0.12 }], [0, 0, W * 1.25, W * 1.25, { lo: y0 + sh + 2.7, h: y0 + sh + 2.85, ridge: 'z', rise: 3.45 }]]; return L;
 }
 function stall(b, g) { for (const s of [-1, 1]) piece(g, 'stall', s * b.w * 0.235, 0, -0.2, 0, [1.0, 1.02, 1.5], { lod: 0, slots: s > 0 === (hashOf(b.id) % 2 > 0) ? { MI_Banner: 'clothAlt' } : undefined }); piece(g, 'farm_crate_apple', -1.0, 0.98, 0.15, 8, 0.95, { lod: 1 }); piece(g, 'farm_crate_carrot', 0.75, 0.98, 0.1, -12, 0.95, { lod: 1 }); piece(g, 'crate', b.w / 2 + 0.55, 0.03, -0.5, 24, 0.9, { lod: 1 }); piece(g, 'sack', b.w / 2 + 0.4, 0, 0.5, 60, 0.95, { lod: 1 }); lantern(g, 0, 1.85, 0.75, 0.36, 'coral'); return [[0, 1.85, 0.75]]; }
 function well(b, g) {
@@ -133,7 +142,9 @@ const KINDS = {
     const L = [], n = Math.max(3, Math.round(Math.hypot(d.ax - d.bx, d.az - d.bz) / 2.1)); for (let s = 1; s < n; s++) { const t = s / n, q = [d.ax + (d.bx - d.ax) * t, (d.dy || 0) * t - Math.sin(t * Math.PI) * 0.62 - 0.32, d.az + (d.bz - d.az) * t], c = ['gold', 'gold', 'coral', 'gold', 'lilac'][(s + d.i) % 5]; lantern(g, q[0], q[1], q[2], 0.27, c); L.push([...q, c === 'gold' ? '#ffd27a' : c === 'coral' ? '#ff9ab0' : '#c9b8ff', 1]); } return L; },
   stone: (d, g) => { const m = piece(g, 'stepping_round', 0, -0.02, 0, d.r * 57, [d.s, 0.75, d.s], { kind: 'prop', lod: 1, slots: { PathRocks: 'stone' } }); m.children.forEach((c) => { c.userData.lkNoInk = true; }); return []; },
 };
-Object.assign(KINDS, lifeKinds({ piece, box, tube, turned, lantern, mat }));
+Object.assign(KINDS, lifeKinds({ piece, box, tube, turned, lantern, mat }), chapelKinds({ piece, box, tube, turned, lantern, mat }));
+Object.assign(KINDS, vikKinds({ piece, box, tube, turned, lantern, mat, flue: (g, x, y, z, s) => { const f = new THREE.Object3D(); f.position.set(x, y, z); g.add(f); flues.push([f, s]); } }));   // The Open Secret
+Object.assign(KINDS, cafeKinds({ piece, box, tube, turned, lantern, flue: (g, x, y, z, s) => { const f = new THREE.Object3D(); f.position.set(x, y, z); g.add(f); flues.push([f, s]); } }));   // Seb's Cafe
 export function villagePiece(type, x, y, z, yaw = 0, data = {}) { const f = KINDS[type]; if (!f || !ground) return null; const g = start(x, y, z, yaw); count++; return f(data, g); }
 
 /** All casters in one mesh: the sun then needs one draw for the whole village instead of one per material. */

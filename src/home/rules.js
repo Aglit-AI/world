@@ -36,6 +36,11 @@ export function solidsOf(e, q) {
   if (e.solids) return e.solids.map(([lx, lz, r]) => ({ x: x + (lx * c + lz * s) * k, z: z + (-lx * s + lz * c) * k, r: r * k }));
   if (e.box) return [{ x, z, hx: e.box[0] * k, hz: e.box[1] * k, a }]; return e.r > 0 ? [{ x, z, r: e.r * k }] : [];
 }
+/** How high a placed thing is for feet and hands (climb/solids.js), standing at height y. Trees and thin lamps carry nobody. */
+export function topOf(e, q, y) {
+  const seat = (e.seat && e.seat.h) || (e.bed && e.bed.h), h = seat || e.top || e.h, tree = e.group === 'garden' && e.h > 2 && !e.solids;
+  return { top: tree ? Infinity : y + h * scaleOf(q), kind: tree ? 'plant' : e.run && e.box ? 'wall' : e.id === 'garden_stones' ? 'rock' : e.h > 2 ? 'smooth' : 'thing' };
+}
 const inBox = (b, x, z) => { const s = Math.sin(b.a), c = Math.cos(b.a), dx = x - b.x, dz = z - b.z; return [dx * c - dz * s, dx * s + dz * c]; };
 /** Do two solid parts run into each other by more than `slack` metres? */
 export function clash(A, B, slack = 0.08) {

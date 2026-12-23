@@ -7,6 +7,8 @@
 // behind typeof guards) so it can be imported and tested in Node.
 // See CONTRACT.md for the full API description.
 // =============================================================================
+import { titles } from './title-data.js';
+import { perk } from './mount/perks.js';
 import {
   GAME, WORLD, BIOMES, BIOME_IDS, TERRAIN_ZONES, VILLAGE, TEMPLE, UPDRAFTS,
   ELEMENTS, ELEMENT_IDS, REACTIONS, REACTION_BY_PAIR, pairKey,
@@ -59,7 +61,7 @@ export const C = Object.freeze({
   // world
   WORLD_SIZE: WORLD.size, WORLD_HALF: WORLD.half, SEA_LEVEL: WORLD.seaLevel,
   CELL: 3, GRID: 400,                 // terrain grid: GRID x GRID cells of CELL metres (GRID+1 vertices per side)
-  DAY_LENGTH: 840,                    // real seconds per 24 game hours
+  DAY_LENGTH: 2400,                   // real seconds per 24 game hours; daylight/clock.js says how they are shared out
   // hero body
   HERO_RADIUS: 0.4, HERO_HEIGHT: 1.65, EYE_HEIGHT: 1.45,
   // movement (m/s, m/s^2)
@@ -260,7 +262,8 @@ const BIOME_SHARP = 13;
 const BI = {}; BIOME_IDS.forEach((id, i) => { BI[id] = i; });
 
 /** Terrain grid. heights[iz * (GRID+1) + ix] is the height at x = -HALF + ix*CELL, z = -HALF + iz*CELL. */
-export const TERRAIN = { N, CELL, NV, heights: null, biome: null, ready: false, minH: 0, maxH: 0, patch: null, patches: [] };
+export const TERRAIN = { N, CELL, NV, heights: null, biome: null, ready: false, minH: 0, maxH: 0, patch: null, patches: [], open: null };
+TERRAIN.far = null;                 // the wide world outside this square (src/earth/shape.js, WORLD.md)
 /** The homestead (HOME.md): the one lot whose land players may shape. Nothing is scattered on it. src/home/ sets TERRAIN.patch
  *  = { x0, z0, x1, z1, at(x, z) -> height, waterAt(x, z) -> depth } while shaped land is live; without it the lot is natural ground. */
 export const HOME_LOT = Object.freeze({ x0: -48, z0: 381, x1: 12, z1: 453 });
@@ -270,7 +273,7 @@ export function patchAt(x, z) {
   if (TERRAIN.patch !== null && inPatch(x, z)) return TERRAIN.patch;
   const ps = TERRAIN.patches;
   for (let i = 0; i < ps.length; i++) { const p = ps[i]; if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) return p; }
-  return null;
+  return TERRAIN.open === null ? null : TERRAIN.open(x, z);     // shaped stretches of open land, found by grid square (src/build/)
 }
 
 const _w = new Float64Array(BIOME_COUNT);
@@ -280,6 +283,7 @@ const _w = new Float64Array(BIOME_COUNT);
  * Analytic (does not need buildTerrain) but not cheap: use for mesh building, not per-frame queries.
  */
 export function biomeWeights(x, z, out = _w) {
+  if (TERRAIN.far !== null && !inSquare(x, z, -60)) return TERRAIN.far.weights(x, z, out);
   const wx = x + (fbm2(x * 0.0035 + 11.3, z * 0.0035 + 7.1, 3, 101) - 0.5) * 150;
   const wz = z + (fbm2(x * 0.0035 - 5.7, z * 0.0035 + 19.9, 3, 202) - 0.5) * 150;
   let sum = 0;
@@ -430,7 +434,7 @@ export function heightAt(x, z) {
   if (!TERRAIN.ready) buildTerrain();
   const sp = patchAt(x, z); if (sp !== null) return sp.at(x, z);
   let fx = (x + HALF) / CELL, fz = (z + HALF) / CELL;
-  if (fx < 0 || fz < 0 || fx > N || fz > N) return -16;
+  if (fx < 0 || fz < 0 || fx > N || fz > N) return TERRAIN.far !== null ? TERRAIN.far.heightAt(x, z) : -16;
   let ix = fx | 0, iz = fz | 0;
   if (ix >= N) ix = N - 1;
   if (iz >= N) iz = N - 1;
@@ -461,6 +465,7 @@ export function slopeAt(x, z) {
 /** Biome id at (x,z) (nearest grid vertex). */
 export function biomeAt(x, z) {
   if (!TERRAIN.ready) buildTerrain();
+  if (TERRAIN.far !== null && !inSquare(x, z)) return TERRAIN.far.biomeAt(x, z);
   const ix = clamp(Math.round((x + HALF) / CELL), 0, N), iz = clamp(Math.round((z + HALF) / CELL), 0, N);
   return BIOME_IDS[TERRAIN.biome[iz * NV + ix]];
 }
@@ -469,8 +474,10 @@ export function waterDepthAt(x, z) {
   const h = heightAt(x, z);
   return h < C.SEA_LEVEL ? C.SEA_LEVEL - h : 0;
 }
-/** True if (x,z) is inside the playable square. */
-export const inWorld = (x, z, pad = 0) => x > -HALF + pad && x < HALF - pad && z > -HALF + pad && z < HALF - pad;
+/** True if (x,z) is inside the first island's square. */
+export const inSquare = (x, z, pad = 0) => x > -HALF + pad && x < HALF - pad && z > -HALF + pad && z < HALF - pad;
+/** True if (x,z) is inside the playable world: that square and the open part of the wide world. */
+export const inWorld = (x, z, pad = 0) => inSquare(x, z, pad) || (TERRAIN.far !== null && TERRAIN.far.open(x, z, pad));
 /** Metres inside the edge of the village's paved lanes and squares (VILLAGE.lanes, greens); negative outside, -99 far away. */
 export function laneInside(x, z) {
   let best = -99;
@@ -635,7 +642,7 @@ export function clearIntentEdges(i) {
 
 function defaultSettings() {
   return { master: 0.8, music: 0.6, sfx: 0.85, sens: 1.0, invertY: false, quality: 'high', shake: 1.0,
-           dmgNumbers: true, touch: 'auto', autoTarget: true, showFps: false, fps: '60' };
+           friendlyFire: true, dmgNumbers: true, touch: 'auto', autoTarget: true, showFps: false, fps: '60' };
 }
 function freshHero(id) {
   return { id, unlocked: false, level: 1, xp: 0, hp: 1, energy: 0, weapon: null, relics: { charm: null, sigil: null },
@@ -821,6 +828,8 @@ export function heroStats(heroId) {
   const charm = relicByUid(h.relics.charm), sigil = relicByUid(h.relics.sigil);
   if (charm) accAdd(RELICS[charm.id].stats, relicMul(charm));
   if (sigil) accAdd(RELICS[sigil.id].stats, relicMul(sigil));
+  if (G.world?.title && G.world.earnedTitles?.[G.world.title] === true) accAdd(titles.get(G.world.title)?.stats, 1);
+  if (G.world?.companion) accAdd(perk(G.world.companion)?.stats, 1);
   const buffs = G.partyFx.buffs;
   for (let i = 0; i < buffs.length; i++) if (!buffs[i].heroId || buffs[i].heroId === heroId) accAdd(buffs[i].stats, 1);
   const baseHp = def.base.hp * (1 + g.hp * kb), baseAtk = def.base.atk * (1 + g.atk * k), baseDef = def.base.def * (1 + g.def * kb);
@@ -962,7 +971,7 @@ export function unlockHero(heroId) {
   const h = G.party.heroes[heroId];
   if (!h || h.unlocked) return false;
   h.unlocked = true; h.xp = 0; h.energy = 0;
-  if (G.party.members.indexOf(heroId) < 0 && G.party.members.length < C.MAX_PARTY) G.party.members.push(heroId);
+  // Story unlocks never replace or expand the player's chosen roster.
   h.hp = heroStats(heroId).maxHp;
   emit('hero:unlocked', { heroId, index: G.party.members.indexOf(heroId) });
   return true;
@@ -1136,6 +1145,8 @@ export function applySave(data) {
     G.party.members = G.party.members.filter((id) => G.party.heroes[id] && G.party.heroes[id].unlocked);
     if (G.party.members.length === 0) { G.party.heroes.sorrel.unlocked = true; G.party.members = ['sorrel']; }
     G.party.active = clamp(G.party.active | 0, 0, G.party.members.length - 1);
+    // Keep the active character of older party saves, even when loading after a knockout.
+    G.party.members = [G.party.members[G.party.active]]; G.party.active = 0;
     for (const id of HERO_IDS) { const h = G.party.heroes[id]; h.skillCd = 0; h.ultCd = 0; if (!weaponByUid(h.weapon)) h.weapon = grant('weapon:' + HEROES[id].startWeapon, 1, 'start', { silent: true }).uid; }
     if (!anyHeroAlive()) for (const id of G.party.members) G.party.heroes[id].hp = Math.round(heroStats(id).maxHp * 0.5);
     if (G.party.heroes[G.party.members[G.party.active]].hp <= 0) G.party.active = G.party.members.findIndex((id) => G.party.heroes[id].hp > 0);

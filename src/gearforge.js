@@ -9,17 +9,13 @@
 //   keptDesigns()            -> designs forged before, newest first
 // =============================================================================
 
-import { G, emit, itemCount, removeItem, grant, weaponByUid, weaponAtk } from './core.js';
-import { HEROES, HERO_IDS, WEAPONS, ITEMS, LEVELS } from './data.js';
-import { designStats, designWeapon, normDesign, registerDesign, designId } from './gearparts.js';
+import { G, activeHeroId, emit, itemCount, removeItem, grant, weaponByUid, weaponAtk } from './core.js';
+import { HEROES, WEAPONS, LEVELS } from './data.js';
+import { knownType } from './arms.js';
+import { designStats, designWeapon, normDesign, registerDesign, designId, matName } from './gearparts.js';
 
-/** First party hero (members first) who carries this weapon type, or null. */
-export function heroForType(type) {
-  const order = G.party.members.concat(HERO_IDS.filter((id) => G.party.members.indexOf(id) < 0));
-  for (const id of order) if (HEROES[id] && HEROES[id].weaponType === type && G.party.heroes[id] && G.party.heroes[id].unlocked) return id;
-  for (const id of HERO_IDS) if (HEROES[id] && HEROES[id].weaponType === type) return id;
-  return null;
-}
+/** Who gets a new weapon of this type: anybody can carry any (arms.js), so the hero who is playing. */
+export function heroForType(type) { return knownType(type) ? activeHeroId() : null; }
 
 /**
  * Everything the forge screen shows for a design:
@@ -29,9 +25,9 @@ export function heroForType(type) {
 export function preview(design, heroId) {
   const stats = designStats(design);
   if (!stats.ok) return { ok: false, why: stats.why, canForge: false };
-  const cost = stats.cost.map(([id, need]) => ({ id, name: ITEMS[id] ? ITEMS[id].name : id, need, have: itemCount(id) }));
+  const cost = stats.cost.map(([id, need]) => ({ id, name: matName(id), need, have: itemCount(id) }));
   const missing = cost.filter((c) => c.have < c.need).map((c) => ({ id: c.id, name: c.name, short: c.need - c.have }));
-  const hero = heroId && HEROES[heroId] && HEROES[heroId].weaponType === stats.type ? heroId : heroForType(stats.type);
+  const hero = heroId && Object.hasOwn(HEROES, heroId) ? heroId : heroForType(stats.type);
   let hand = null, delta = null;
   const inst = hero ? weaponByUid(G.party.heroes[hero].weapon) : null;
   if (inst && WEAPONS[inst.id]) {

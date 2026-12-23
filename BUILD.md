@@ -7,66 +7,62 @@ items, screens, art or sounds of other games.
 Code: `src/build/` (client), `server/build.mjs` (checks and saving), `tools/map-default.mjs` (the default map). Other teams' files
 get only small hooks, agreed in TEAMS.md.
 
-## 1. The start area: one key, the home tools
+## 0. What works now (2026-12-22; replaces what older parts say)
 
-- **Area.** Lanternrest and the land around it: x -110..70, z 237..381, six tiles of 60 × 72 m, three across and two deep. The
-  south edge meets the home lot. Tile edges live in `src/build/area.js`, and the new-game spawn lies inside.
-- **One model.** Each tile is a `createPlot()` from `src/home/plot.js`, unchanged. It is pure data with no three.js, so the browser
-  and the server replay the same operations: raise, lower, smooth, slope, paint, paths, water, houses and things. In the start area
-  the plot's own wild growth is switched off, because the village already has its plants.
-- **One tool set.** The home tending view (`tend.js`), with its brushes, catalogue, search field, place, move, turn, resize and
-  remove, opens on the tile you stand on. Press **B** (or the Build button on touch) inside the area, and B or Esc to leave.
-  The home code reads its lot edges from one place object instead of the `HOME_LOT` constant. That small change is agreed with
-  Own world, so the same code serves the home lot, the start area and later the homestead.
-- **Ground.** core.js gets a short list of terrain patches instead of one slot, so the home lot and the six tiles each answer
-  `heightAt`. Untouched tiles cost nothing: no patch and no extra mesh until a tile is first changed.
-- **Live.** Every step is sent as `bld {tile, op}`. The server checks it and sends it to everyone in the room with the builder's
-  slot. Others see the change at once and a small "building" tag with the builder's name. A player who joins later gets the whole
-  map once (`bldmap`, packed tiles, about 32 KB at most per tile).
-- **Alone.** Without the server the map is kept in the browser, as the home lot is today.
+**Start.** The labelled button **Shape land** in the top row of the normal screen (mouse, touch) or **G**. It opens the home's tool
+bar over the 80 × 80 m around you: Raise, Lower, Flatten, Smooth, Ramp, Paint ground, Path, Water, Stream, Waterfall, Plant, Place,
+Restore, with Undo and Redo in words. A preview shows every change before it is made. On your own lot the same button opens the
+home tools. A hint tells a new player once.
 
-## 2. Nothing gets stuck or lost
+**Keys.** `G` Shape land, `=` House: away from home it brings the hero there, at home it opens the building tools. Both are shown on
+the button. The same key or Esc closes the tools; inside, the other one changes to its tools. Number keys (and the letters shown on
+the tools) choose a tool, Shift with a number one of its kinds, `[` and `]` the size, `Z` undoes. Nothing happens while somebody types.
 
-- **Undo is per player.** The server keeps each player's last 40 steps together with what they replaced. Undo puts back only what
-  that step changed. If someone else has changed the same ground or thing since, that step is skipped and the player is told why.
-- **Versions.** The server writes the map to its data folder (through `store.mjs`, the only writer) at most once a minute and
-  keeps the last 20 versions with time and builders. "Go back" picks one, and going back is itself a new version. A server restart
-  loads the newest version.
-- **Kept clear.** A fixed list in `src/build/area.js` (circles around quest people, spawn and waypoints, the first quest's spots,
-  and strips along the roads in use) is refused for digging, water, raising past 1.5 m and blocking things. The server checks the
-  same list, so roads and people stay reachable.
-- **Never buried.** After each change the client lifts heroes, slimes and townsfolk onto the new ground (the home `keepHeroFree`
-  rule). The server's own height check uses the same patched ground.
-- **Limits checked by the server:**
-  - per tile, the plot limits: 1200 water cells, 400 things, 60 large ones, 24 lights, 4 houses, 32 KB;
-  - per player, 8 steps a second (bursts of 20) and one import a minute;
-  - per map, six tiles and 200 KB.
-  A change is only an operation from plot.js's fixed list with numbers inside its ranges. Nothing else is read: no code, addresses,
-  files or free text, except a player-design id that must already exist in that player's checked designs.
+**On a phone** (upright up to 760 px wide, sideways up to 480 px high; the conditions of `src/touch.css`): Done, Undo and Redo at the
+top, four tools and More by the thumb, the size and the kinds of the tool in hand above or beside them. More opens a drawer with every
+tool in groups; a tool with a list (Plant, Place, Furnish, Refit) shows it there too. One finger uses the tool, two move, turn and zoom.
+The view moves so that the shaped spot stays in the free part of the screen, and a touch on the land closes the drawer. A tool describes
+itself for this with `short`, `turns`, `asks`, `shut` and `choice` (`registerTool` in `src/home/tend.js`).
 
-## 3. Export, import and the default map
+**Where.** The six tiles of the start area and all open land of the first island: `src/build/area.js` lays a grid of 297 further
+60 × 72 m tiles over it (numbers from 100). A tile is only made when somebody shapes it, at most 24 in one world. Houses, lanes,
+shores, quest places, temples and gather spots are kept as they are (`keepFor`). The tool bar follows the pointer over the edge of
+a tile, and the shared edge of two tiles always moves together, so there are no cracks. The wide world beyond the first island is
+not shapeable.
 
-- **Export map** downloads `start-map.json`: `{ kind: "aglit-start-map", v, tiles: [...] }`, checked the same way as the live map.
-- **Import** opens a file as a read-only preview over the start area. **Use it** sends it as one step, which becomes a new version,
-  so it can always be undone or gone back from.
-- **Save as default** asks the server to keep the current map as a proposal in its data folder. The server never writes into the
-  project.
-- `node tools/map-default.mjs <file | --proposal URL>` checks the file, prints what changes (tiles, ground, things, houses), and
-  only with `--write` puts it into `src/build/default-map.json`, keeping the old file as `default-map.prev.json`.
-  `--restore` brings the previous default back. New worlds start from `default-map.json`.
-- Allen alone decides the default. In Dev he can say "Change the world" in the chat, and his agent runs this command. Everyone may
-  build, but nobody else turns a map into the default.
+**Files.** `area.js` the grid · `map.js` tiles, checks, undo, load and save · `ground.js` land, water and falls; lawn and wild plants
+follow · `things.js` plants and things · `tools.js` Plant and Place · `ui.js` the word buttons and one-time hints · `index.js` ties
+them to the game · `server/build.mjs` checks and passes on · `server/landbook.mjs` keeps a shared world's land.
+
+**Kept.** The land of a shared world stays when the last player leaves and is written to `shared-land.json` in the server's data
+folder (if it has one), so it is there after a restart. A private room's land goes with the room. Alone, it is in this browser.
+
+**Your own default map.** More > **Export as a file** saves `aglitica-land.json`. Then:
+
+- `node tools/map-default.mjs aglitica-land.json` checks it and says what is in it;
+- add `--write` to make it the default (`src/build/default-map.json`; the old one is kept as `default-map.prev.json`);
+- `node tools/map-default.mjs --restore` brings the old one back.
+
+New worlds start from the default. A shared world that already has kept land goes on with its own. Files are read as data only: size,
+version, every height, surface and thing must be within the limits of `map.js`. Playing alone, More > **Open a file** lays one down.
+
+**Not built:** opening a file in a shared world, going back to an earlier version from the game, houses on shared land.
+
+## 1 to 3. The first plan
+
+The start area as six home-like tiles, undo per player, versions, a fixed list of kept places, and export with a default map were
+planned here and are described above as built.
 
 ## 4. Homestead (after 1 to 3)
 
-A gate with a lantern arch south of Lanternrest, marked on the map, leads to "your homestead": land, house, garden, animals and
+A gate with a lantern arch south of Dwampville, marked on the map, leads to "your homestead": land, house, garden, animals and
 visits. The present home lot and every saved home move there unchanged, read from the same save. The owner chooses who may change
 things: only me, friends, or anyone visiting.
 
 ## 5. A switch for each world
 
-Each room has `build: on | off`. It is on in Dev, Staging and private or invited worlds, and off in public shared worlds until
-Allen decides. Homesteads work everywhere. When building is off, the start area simply shows the default map.
+Everybody may shape the land, in shared worlds too. A server started with `buildWorlds: false` turns it off in its shared worlds;
+the land then simply shows as it is.
 
 ## 6. Later: villages on free land (after 1 to 4)
 

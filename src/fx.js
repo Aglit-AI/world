@@ -872,8 +872,12 @@ const D_ZONE = { fadeOut: 0.4, tick(e, dt) {
     decalPolar(e.m[0], e.x, e.z, 0, r, 0, TAU, 0.05); decalPolar(e.m[1], e.x, e.z, 0, r * 0.97, 0, TAU, 0.08); decalPolar(e.m[2], e.x, e.z, r * 0.95 - 0.06, r, 0, TAU, 0.11);
   }
   const f = e.fade, pulse = 0.5 + 0.5 * sin(e.t * 3.2);
-  e.m[0].material.opacity = (0.2 + 0.08 * pulse) * f; e.m[1].material.opacity = (0.6 + 0.25 * pulse) * f; e.m[2].material.opacity = 0.9 * f;
+  e.m[0].material.opacity = (e.burn ? 0.72 : 0.2 + 0.08 * pulse) * f; e.m[1].material.opacity = (0.6 + 0.25 * pulse) * f; e.m[2].material.opacity = 0.9 * f;
   if (e.killed) return;
+  if (e.burn) {                                              // flames as high as a knee, so that it reads as fire on any ground
+    e.lick += dt * clamp(e.r * e.r * 2.2, 6, 30) * Q;
+    while (e.lick >= 1) { e.lick -= 1; const a = rnd() * TAU, rd = sqrt(rnd()) * e.r * 0.92, px = e.x + sin(a) * rd, pz = e.z + cos(a) * rd; pAdd(CEL, 3, px, ground(px, pz) + 0.12, pz, rr(-0.15, 0.15), rr(0.9, 1.7), rr(-0.15, 0.15), rr(0.4, 0.75), rr(0.55, 0.9), 0.12, col(K.flameHot), e.ca, 1, -1, 0, 0); }
+  }
   e.acc += dt * clamp(e.r * e.r * 0.45, 4, 24) * Q;
   while (e.acc >= 1) {
     e.acc -= 1; const a = rnd() * TAU, rd = sqrt(rnd()) * e.r * 0.95, px = e.x + sin(a) * rd, pz = e.z + cos(a) * rd;
@@ -884,10 +888,11 @@ const D_ZONE = { fadeOut: 0.4, tick(e, dt) {
     imm(GLOW, 1, px, ground(px, pz) + 0.3, pz, 0.45 + 0.15 * sin(e.t * 6 + i), e.cb, f, e.t * 2);
   }
 } };
-function zoneFx(x, z, radius, dur, el, ca, cb) {
+const CHAR = new THREE.Color('#2b1713');
+function zoneFx(x, z, radius, dur, el, ca, cb, burn) {
   const e = fxNew(D_ZONE, x, 0, z, dur);
-  e.r = radius; e.el = el; e.ca = ca; e.cb = cb;
-  e.m[0] = decal(false, ca, 0.2);
+  e.r = radius; e.el = el; e.ca = ca; e.cb = cb; e.burn = !!burn; e.lick = 0;
+  e.m[0] = decal(false, burn ? CHAR : ca, 0.2);
   const sg = take(P_SIGIL); sg.material.blending = THREE.NormalBlending; sg.material.color.copy(cb); sg.material.opacity = 0.6; e.m[1] = sg;
   e.m[2] = decal(false, ca, 0.85);
   D_ZONE.tick(e, 0);
@@ -1493,7 +1498,7 @@ const TYPES = {
   },
   zone(o) {
     readOpts(o);
-    const e = zoneFx(S.x, S.z, (o.radius > 0 ? o.radius : 3) * S.scale, dur(o, Infinity), S.el, S.ca, S.cb);
+    const e = zoneFx(S.x, S.z, (o.radius > 0 ? o.radius : 3) * S.scale, dur(o, Infinity), S.el, S.ca, S.cb, o.burn);
     if (o.follow) fxFollow(e, o.follow, 0);
     return e.id;
   },
@@ -1831,7 +1836,7 @@ function listen() {
     pBurst(CEL, 2, 10, pp.x, pp.y + 0.9, pp.z, 2, 6, 2, 0.4, 0.8, 0.2, 0.05, WHITE, col(K.ice), 1.4, 12, 0, 8);
   });
   on('hero:healed', (p) => {
-    if (!p) return;
+    if (!p || (p.heroId && p.heroId !== G.player.heroId)) return;                        // a hero waiting off the field shows nothing
     const active = p.heroId === G.player.heroId, pp = G.player.pos;
     if (active || !okPos(p)) healFx(pp.x, pp.y, pp.z, G.player, 1); else healFx(p.x, yOf(p), p.z, null, 1);
   });
@@ -1866,8 +1871,12 @@ function listen() {
   on('player:dash', () => {
     const pp = G.player.pos, h = HEROES[G.player.heroId], pl = pal(h ? h.element : 'none');
     if (waterDepthAt(pp.x, pp.z) < 0.3) dustFx(pp.x, pp.y, pp.z, 4, col(SURF[surfaceAt(pp.x, pp.z)] || K.cream), 1);
-    trailFx(G.player, 0.95, C.DASH_TIME + 0.12, 0.7, pl.a);
-    trailFx(G.player, 0.45, C.DASH_TIME + 0.08, 0.4, pl.b);
+    // thin streaks of wind along the way (flat ribbons folded into zigzags when the camera was behind the hero)
+    const yaw = G.player.yaw || 0, fx = sin(yaw), fz = cos(yaw);
+    for (let i = qn(9); i > 0; i--) {
+      const side = rr(-0.55, 0.55), on = rr(-0.2, 3.4), v = rr(-7, -3.5);
+      pAdd(GLOW, 3, pp.x + fx * on + fz * side, pp.y + rr(0.25, 1.5), pp.z + fz * on - fx * side, fx * v, 0, fz * v, rr(0.16, 0.34), 0.045, 0.01, pl.b, pl.a, 1.5, 0, 0.2, 0);
+    }
   });
   on('player:splash', (p) => { if (okPos(p)) splashFx(p.x, 0, p.z, 1.2); });
   on('player:footstep', (p) => {
@@ -1935,6 +1944,11 @@ function geoFrostArrow() {
   ]);
 }
 function geoOrb() { return new THREE.IcosahedronGeometry(1, 1); }
+function geoYarn() {
+  const strand = new THREE.TorusGeometry(0.17, 0.016, 6, 18);
+  return mergeGeometries([part(new THREE.SphereGeometry(0.17, 16, 12), '#a34182', {}),
+    ...Array.from({ length: 8 }, (_, i) => part(strand, i % 2 ? '#fe97af' : '#ffca96', { ry: i * 0.4, rx: 0.35 }))]);
+}
 function geoPebble() { return part(new THREE.DodecahedronGeometry(0.17, 0), '#a39c90', { sy: 0.85 }); }
 function geoGlob() {
   return mergeGeometries([part(new THREE.IcosahedronGeometry(0.3, 1), '#3fa7ff', {}), part(new THREE.IcosahedronGeometry(0.1, 0), '#e9fbff', { x: 0.1, y: 0.16, z: 0.12 })]);
@@ -1954,6 +1968,7 @@ const VDEF = {
   frostArrow: { geo: geoFrostArrow, kind: 1, ol: 0.0127, size: 1.6,  spin: 0, tumble: 0, wobble: 0, halo: 1.3, tail: 3.2, tw: 0.2,  trail: 1, emis: '#7fd8ff' },
   voltOrb:    { geo: geoOrb,        kind: 2, ol: 0,      size: 0.2,  spin: 0, tumble: 0, wobble: 0, halo: 1.1, tail: 1.0, tw: 0.24, trail: 2 },
   voltOrbBig: { geo: geoOrb,        kind: 2, ol: 0,      size: 0.34, spin: 0, tumble: 0, wobble: 0, halo: 1.9, tail: 1.3, tw: 0.4,  trail: 2 },
+  yarn:       { geo: geoYarn,       kind: 0, ol: 0.009, size: 1, spin: 7, tumble: 1, wobble: 0, halo: 0, tail: 1.4, tw: 0.035, trail: 0 },
   pebble:     { geo: geoPebble,     kind: 0, ol: 0.0137, size: 1,    spin: 9, tumble: 1, wobble: 0, halo: 0,   tail: 0.6, tw: 0.1,  trail: 0 },
   tideGlob:   { geo: geoGlob,       kind: 0, ol: 0.0149, size: 1,    spin: 0, tumble: 0, wobble: 1, halo: 0,   tail: 0.9, tw: 0.22, trail: 3 },
   glassShard: { geo: geoShard,      kind: 1, ol: 0.0157, size: 1,    spin: 8, tumble: 0, wobble: 0, halo: 0.9, tail: 1.5, tw: 0.14, trail: 0, emis: '#bfefff' },
@@ -2009,7 +2024,7 @@ function projTick(dt) {
   if (list) {
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
-      if (!p || p.alive === false || !(p.x === p.x)) continue;
+      if (!p || p.alive === false || !(p.x === p.x) || p.visual === 'spear') continue;      // spears/ draws those
       let rec = projMap.get(p.id);
       if (!rec) {
         rec = recPool.get(); rec.id = p.id; rec.lx = p.x; rec.ly = p.y; rec.lz = p.z; rec.roll = rnd() * TAU; rec.dist = 0; rec.dx = 0; rec.dy = 0; rec.dz = 1;

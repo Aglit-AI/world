@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!-- Townsfolk side by side on a plain floor, without the game: folk-stage.html?ids=pella,wren_oddy
+     fs.ready() · fs.line({ yaw, y, zoom, anim, t }) the whole row · fs.close(id, { yaw, t }) a face -->
+<html><head><meta charset="utf-8"><title>Folk stage</title><style>html,body{margin:0;background:#bcd8ee;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../../../assets/vendor/three/build/three.module.js","three/addons/":"../../../assets/vendor/three/examples/jsm/","@pixiv/three-vrm":"../../../assets/vendor/three-vrm/three-vrm.module.min.js"}}</script>
+</head><body><script type="module">
+import * as THREE from 'three';
+import { G } from '../../core.js';
+import { NPCS } from '../../data.js';
+import { buildVillager } from '../../player.js';
+import '../costumes.js';
+import { LOOKS, modelOf } from '../folk/looks.js';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfe3ef'); const cam = new THREE.PerspectiveCamera(24, innerWidth / innerHeight, 0.05, 200); cam.position.set(0, 1, 9); cam.updateMatrixWorld();
+scene.add(new THREE.HemisphereLight('#eaf6ff', '#b7b0c8', 1.35)); const sun = new THREE.DirectionalLight('#fff1d8', 2.3); sun.position.set(2.2, 5, 4.5); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 8), new THREE.MeshLambertMaterial({ color: '#a8c8a0' })); floor.rotation.x = -Math.PI / 2; floor.position.y = -0.004; scene.add(floor);
+G.three.renderer = r; G.three.camera = cam; G.three.scene = scene;
+const ids = (new URLSearchParams(location.search).get('ids') || Object.keys(LOOKS).join()).split(','), H = {}, gap = 0.95;
+ids.forEach((id, i) => { const h = buildVillager(id, LOOKS[id] ? modelOf(id) : NPCS[id].model); h.root.position.set((i - (ids.length - 1) / 2) * gap, 0, 0); scene.add(h.root); H[id] = h; h.setAnim('idle'); });
+const run = (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) { G.time.frame++; for (const id in H) H[id].update(dt, 0); } };
+const near = () => { for (const id in H) { const L = H[id].skin && H[id].skin.lods; if (L) H[id].skin.materials.costume.mesh.geometry = L[0]; if (H[id].skin) H[id].skin.group.visible = true; } };
+window.fs = { H, G, scene, cam, r, THREE,
+  async ready() { const t = performance.now(); while (performance.now() - t < 90000 && !ids.every((id) => H[id].skin)) { run(1); await new Promise((q) => setTimeout(q, 60)); } return ids.map((id) => id + ':' + !!H[id].skin).join(' ') + ' ' + Math.round(performance.now() - t) + 'ms'; },
+  shoot() { near(); r.render(scene, cam); near(); r.render(scene, cam); const c = {}; for (const id in H) { const m = H[id].skin && H[id].skin.materials.costume.mesh; if (m) c[id] = H[id].skin.lods.map((g) => g.index.count / 3 | 0); } return c; },
+  line({ yaw = 0, y = 0.92, d = 0, anim = 'idle', t = 1.2, from = 0, to = ids.length } = {}) { ids.forEach((id) => { H[id].root.rotation.y = yaw; H[id].setAnim(anim); }); const x = ((from + to - 1) / 2 - (ids.length - 1) / 2) * gap; run(Math.round(t * 30)); cam.fov = 24; cam.position.set(x, y + 0.12, d || Math.max(4.6, (to - from) * gap / 2 / Math.tan(0.209) / cam.aspect * 1.08)); cam.lookAt(x, y, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); return fs.shoot(); },
+  close(list, { yaw = 0, t = 0.6, half = 0.27, anim = 'idle' } = {}) { list = [].concat(list); ids.forEach((id) => { H[id].root.rotation.y = yaw; H[id].setAnim(anim); }); run(Math.round(t * 30)); r.setScissorTest(true); r.autoClear = true; const w = innerWidth / list.length; near();
+    list.forEach((id, i) => { const p = {}; H[id].headPos(p); for (const o in H) H[o].root.visible = o === id; cam.fov = 14; cam.aspect = w / innerHeight; const s = half * Math.max(1, 1 / cam.aspect); cam.position.set(p.x, p.y + 0.03, s / Math.tan(cam.fov * Math.PI / 360)); cam.lookAt(p.x, p.y, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.setViewport(i * w, 0, w, innerHeight); r.setScissor(i * w, 0, w, innerHeight); r.render(scene, cam); });
+    for (const o in H) H[o].root.visible = true; r.setScissorTest(false); r.setViewport(0, 0, innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; return list; } };
+</script></body></html>

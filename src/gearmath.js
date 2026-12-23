@@ -63,8 +63,4 @@ export function heroTaken(amount, ward = 0) {
   return { absorbed, lost: left > 0 ? Math.max(1, Math.round(left)) : 0 };
 }
 
-/** Wear: landed hits a weapon of this rarity takes before it is worn out. Same as gearwear.js. */
-export const wearBudget = (rarity) => 1500 + 500 * rarity;
-
-/** Wear share (0..1) after landing more hits. */
-export const wearAfter = (wear, hits, rarity) => Math.min(1, (wear || 0) + hits / wearBudget(rarity));
+// Wear is in craft/table.js, for the game and the server alike.

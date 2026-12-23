@@ -1,38 +1,83 @@
-# Live replies for the hosted game
+# Live replies: the local game and the hosted game
 
-The characters can answer in their own words through Apple's on-device model. The model only runs on a Mac with macOS 26 or later and Apple Intelligence turned on. The hosted game runs in a Linux virtual machine, which has no model. So the Mac runs a small reply service and the game server asks it.
+Characters answer in their own words through Apple's on-device model. It costs nothing, needs no account and only runs on a Mac with macOS 26 or later and Apple Intelligence turned on.
 
-Without the reply service, nothing is lost: "Say something…" is simply not offered, and every character keeps to their written lines. If the service stops in the middle of a conversation, the open talk box shows a written line marked "written line" and the game carries on.
+Without it nothing breaks. "Say something" is always there, the prepared questions have written answers, and of anything else the character says that they did not catch it. A small note says that live replies are resting. Wishes in the wardrobe are then read by the word list.
 
-## On the host Mac
+## The local game
 
-1. Make one random token of at least 24 characters, for example `openssl rand -hex 24`. Keep it in the Mac's Keychain or a file only the hosting account can read. Never put it in the repository.
-2. Start the service from a checkout of the game (not the packed release; the packed release does not contain this folder):
-
-   ```
-   AGLIT_VOICE_TOKEN=<token> node server/voice/_mac/service.mjs --host <address the VM reaches> --port 8790
-   ```
-
-   - `--host` must be the one address the virtual machine can reach: the Mac's side of the VM's private network, or `127.0.0.1` if the VM reaches the Mac through a forwarded port. Never `0.0.0.0`, never a tailnet or public address.
-   - The first run builds a small helper with `swiftc` into `~/Library/Caches/AglitWorld/voice/`. That needs the Xcode command line tools.
-   - It answers one question at a time, keeps nothing, and logs only its own state ("starting", "ready", why it is not live). It never logs what players write.
-3. Keep it running with a LaunchAgent for the hosting account if wanted. Do not use Tailscale Serve or Funnel for it.
-
-Check it from the Mac: `curl -H "Authorization: Bearer <token>" http://<address>:8790/status` should answer `{"live":true,...}`. A wrong token gets 401.
-
-## On the game server (the VM)
-
-Set two environment values before starting the hosted server:
+Nothing to set up. `tools/dev-server.mjs --origin http://localhost:<port>` starts the model by itself, for pages of this computer only. `/health` shows it:
 
 ```
-AGLIT_VOICE_URL=http://<Mac address>:8790
-AGLIT_VOICE_TOKEN=<the same token>
+"voice": { "live": true, "why": "", "waiting": 0 }
 ```
 
-With both set, `server/hosted.mjs` uses the remote engine (`remote.mjs`), which starts no program and talks only to that one address. The token stays on the server; pages never see it. With either value missing, there are no live replies.
+When `live` is false, `why` has the exact reason, and so does `/dev/log`:
 
-## What stays out
+| why | What to do |
+|---|---|
+| `Apple's model: appleIntelligenceNotEnabled` | Turn on Apple Intelligence in System Settings |
+| `Apple's model: modelNotReady` | The model is still downloading. It is tried again every five minutes |
+| `Apple's model: deviceNotEligible` | This Mac cannot run it |
+| `Apple's command line tools are not installed` | `xcode-select --install`, then restart the server |
+| `the model does not answer: …` | Two answers in a row failed; what macOS said follows. `memory critical; … ModelManagerError 1013` means that the Mac is short of memory and macOS refuses the model: close something large. A trial question every 30 seconds, while somebody asks, turns live replies on again. `lastFailure` keeps the last cause and its time. An older reply service or helper tells no reason: update it |
+| `only the local game on this computer has live replies` | The server was started for another address |
 
-- `server/voice/_mac/` (the Apple engine and the helper it builds) is left out of the packed release, because the packer drops names that start with `_`.
-- `node server/index.mjs --voice` runs the Apple engine directly for local play on a Mac. It is refused together with `--lan` or `--host`.
-- Limits on the game server: text length, turns per conversation and questions per minute per player, an exact Origin check, and replies that drift out of character end as "refused" and fall back to a written line.
+`tools/dev.sh` starts the server without the right to run programs, so the model cannot run there. That is on purpose.
+
+## The hosted game
+
+The hosted game runs in a Linux virtual machine, which has no model. A small reply service on the host Mac answers for it.
+
+### 1. On the host Mac
+
+1. Check that Apple Intelligence is on and that `xcode-select -p` prints a folder.
+2. Make a token and keep it in a file only the hosting account can read, outside the repository:
+
+   ```
+   mkdir -p ~/.aglitica-voice && chmod 700 ~/.aglitica-voice
+   (umask 077; openssl rand -hex 24 > ~/.aglitica-voice/token)
+   ```
+
+3. Find the Mac's address on the virtual machine's private network. It is the default gateway as the machine sees it: run `ip route | awk '/default/ {print $3}'` inside it. Use `127.0.0.1` instead when the machine reaches the Mac through a forwarded port. Never use `0.0.0.0`, a tailnet address or a public address.
+4. Start the service from a checkout of the game (a packed release leaves this folder out):
+
+   ```
+   AGLIT_VOICE_TOKEN="$(cat ~/.aglitica-voice/token)" node server/voice/_mac/service.mjs --host <address from step 3> --port 8790
+   ```
+
+   The first start builds a small helper into `~/Library/Caches/AglitWorld/voice/`, which takes about a minute. Then it prints `voice: ready`.
+5. Check it from inside the virtual machine:
+
+   ```
+   curl -H "Authorization: Bearer <token>" http://<address>:8790/status
+   ```
+
+   The answer is `{"live":true,"why":""}`. A wrong token gets 401.
+6. To keep it running, use a LaunchAgent of the hosting account that runs a script with the command of step 4, with `RunAtLoad` and `KeepAlive`. The account must be signed in. Do not use Tailscale Serve or Funnel for it.
+
+### 2. On the game server
+
+1. Give the server two environment values, the token through the same secret store as its other secrets:
+
+   ```
+   AGLIT_VOICE_URL=http://<address>:8790
+   AGLIT_VOICE_TOKEN=<the same token>
+   ```
+
+   With either one missing there are no live replies.
+2. The proxy in front must pass these paths without buffering the answer: `GET /voice/status`, `POST /voice/open`, `/voice/say`, `/voice/end`, `/voice/look`. The answers of `/voice/say` come in parts over up to 140 seconds, 60 of them waiting in line, so its read timeout must be longer than that.
+3. Restart the server and open `https://<the game>/voice/status`: `"live": true`. Then talk to Pella and look for "live reply" under the answer.
+
+To turn it off, set `AGLIT_VOICE=off` and restart; the two values above may stay. Every character keeps the "Say something" button and answers with a written line, marked as one. Production stays on `off` until Apple's terms for public use have been reviewed.
+
+## Limits and safety
+
+- One reply at a time, eight more in line, three per address. 60 seconds in line, 60 seconds until the first words, 80 in all. 200 characters per message, 8 messages a minute and 90 an hour per address, 20 a minute and 500 an hour for the whole server (`LIMITS` in `voice.mjs`).
+- What a player writes is only text for the model. The helper has no tools, opens no files and uses no network. Nothing players write is logged or kept; a conversation lives in memory for ten minutes at most.
+- The page sends ids only (who, hour, weather, place, deeds); the words for them are on the server. An exact Origin check keeps other pages out.
+- A reply that falls out of its role is dropped. Remarks unfit for children never reach the model when the character is a child.
+- A wish about clothes comes back as known fields and colours only (`wish.mjs`, `cleanLook`).
+- `server/voice/_mac/` is not in the packed release: the packer drops names that start with `_`. `node server/index.mjs --voice` is refused together with `--lan` or `--host`.
+
+After a change: `node server/voicecheck.mjs`.

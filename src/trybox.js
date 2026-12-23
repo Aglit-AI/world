@@ -1,4 +1,4 @@
-// "Try things": one panel (U, or the button at the bottom left) that starts anything worth testing, in the running game.
+// "Try things": one panel (F9, or the button at the bottom left) that starts anything worth testing, in the running game.
 import { G, emit, on } from './core.js';
 
 const CSS = `
@@ -31,22 +31,30 @@ function show(v) {
 export function init(a) {
   acts = a;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-  btn = document.createElement('button'); btn.id = 'trybox-b'; btn.type = 'button'; btn.textContent = 'Try things (U)'; btn.hidden = true;
+  btn = document.createElement('button'); btn.id = 'trybox-b'; btn.type = 'button'; btn.textContent = 'Try things (F9)'; btn.hidden = true;
   btn.addEventListener('click', () => { btn.blur(); show(box.hidden); });
   box = document.createElement('div'); box.id = 'trybox'; box.hidden = true;
   document.body.append(btn, box);
   row('Fight', [['Veyrhowl, giant wolf', () => acts.beast()], ['Hammer brute', () => acts.foe('gloomkin_lampbreaker')], ['Frost stalker', () => acts.foe('rimefang_stalker')], ['Glass sentinel', () => acts.foe('glasswright_sentinel')]]);
+  row('Marsh', [['Three Lillops', () => { for (let i = 0; i < 3; i++) acts.foe('lillop'); }], ['Tottereed', () => acts.foe('tottereed')], ['Mirebellow', () => acts.foe('mirebellow')], ['Ferrygrudge', () => acts.foe('ferrygrudge')]]);
+  row('Badlands', [['Quernling', () => acts.foe('quernling')], ['Three Ashkites', () => { for (let i = 0; i < 3; i++) acts.foe('ashkite'); }], ['Three Flintpecks', () => { for (let i = 0; i < 3; i++) acts.foe('flintpeck'); }], ['Whorlbore', () => acts.foe('whorlbore')], ['Lintelgrim', () => acts.foe('lintelgrim')]]);
   row('Hunts', [['Thatchback, field hauler', () => acts.hunt('w_furrow')], ['Cairn ram', () => acts.hunt('w_masonry')], ['Kilnback', () => acts.hunt('w_crockery')], ['The Hart, Unlit', () => acts.hunt('w_unlit')]], 'Takes you to the hunting ground with the beast already found. Hunts add gear and materials to your saved game.');
+  row('Inventions', [['Workshop (8)', () => { show(false); G.sys.invent.openShop(); }], ['Slime cart', () => G.sys.invent.sample('cart')], ['Cask raft', () => G.sys.invent.sample('raft')], ['Lantern flyer', () => G.sys.invent.sample('flyer')]], 'Puts one in front of you, on land or water. Press F at its seat to drive.');
+  row('Potions', [['Five of each', () => G.sys.potions.sample(), true], ['Hurt my party', () => G.sys.potions.hurt(), true]], 'Tab uses the chosen potion, 5 picks the next.');
   row('Friends', [['Call your slime', () => acts.slime()], ['Slime meadow', () => acts.tp(-28, 384)]]);
+  row('Kevins', [['Go to Kevin Works', () => { G.sys.kevins.visit(); show(false); }]], 'Pull the lever, or give the funnel something to eat. Now and then a green one comes out.');
+  row('Graceful Kaya and Toro', [['Go to Graceful Kaya', () => { G.sys.strays.visit(0); show(false); }], ['Go to Toro', () => { G.sys.strays.visit(1); show(false); }], ['Let them meet', () => { if (!G.sys.strays.together()) throw new Error('only when you play alone'); show(false); }]], 'F strokes them.');
+  row('Animals', [['Call my Cat Horse (Z)', () => G.sys.mount.call()], ['Change its look (hold Z)', () => G.sys.mount.openStyler()], ['Visit wild animals', () => { if (!G.sys.wildlife.visit()) throw new Error('no herd here'); }], ['Wildlife journal', () => G.sys.wildlife.journal.toggle(true)]], 'Visit goes to a different kind each time. Walk up slowly with food it likes and press F to feed it until it is your pet (0 shows your pets), or fight it. Run and they flee, each in its own way.');
+  row('Sea', [['Go to the shore', () => G.sys.sea.visit()], ['Call my boat (9)', () => G.sys.sea.callBoat()], ['Freeze the water (-)', () => G.sys.sea.freeze()]], 'Stand at the shore and face the sea. 9 calls your Petalskiff, steps aboard and steps off again. Friends can come along.');
   row('Flying', [['Fly on / off', () => acts.fly()]], 'Jump, then press Space again in the air. Hold Space to climb, look up or down to steer, Shift for speed, X to let go.');
   row('My world', [['Go there', () => acts.own('go')], ['Bring anything', () => acts.own('things')], ['Bring company', () => acts.own('company')], ['Pink slime in hand', () => acts.own('hold', 'creature:slime')], ['Hour and weather', () => acts.own('sky')], ['Back to the island', () => acts.own('back')]], 'Your own meadow: place, move, size, copy and remove what you like. Z undoes. The story island is never changed.');
   row('Homestead', [['Visit the homestead', () => acts.home(false)], ['Free build', () => acts.home(true)]], 'Shape the land, dig ponds and brooks. Free build opens every pattern. It changes your saved homestead.');
-  row('Heroes', [['Heal everyone', () => acts.heal(), true], ['Unlock all four', () => acts.unlock()]], 'Unlocking changes your saved game. Switch heroes with 1 to 4.');
+  row('Character', [['Heal', () => acts.heal(), true]]);
   row('Go to', [['Village', () => acts.tp(-18.6, 323)], ['Marsh boss', () => acts.tp(372, 340)], ['First camp', () => acts.tp(118, 180)]]);
   row('Time of day', [['Morning', () => acts.time(9), true], ['Sunset', () => acts.time(18.5), true], ['Night', () => acts.time(23), true]]);
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.code === 'KeyU') show(box.hidden);
+    if (e.code === 'F9') show(box.hidden);
   });
   on('mode:changed', () => { btn.hidden = G.mode !== 'play'; if (G.mode !== 'play') show(false); });
 }

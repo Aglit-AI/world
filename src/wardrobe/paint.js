@@ -1,142 +1,169 @@
 // =============================================================================
 // Aglitica — wardrobe/paint.js
-// Puts a hero look (creator/doc.js: colour fields are PALETTE names) on a hero's live body, and takes it off again.
-// Only each material's main picture is recoloured; Looks works out shade, sheen and outlines from it (TEAMS.md), so
-// every change ends with 'hero:dressed'. The stock-and-costume picture is kept before the first change, so a preview
-// can always be taken back exactly.
+// Shows a look (look.js) on a body: the player's own heroes and the other players' figures (net/figure.js), which share
+// their materials. So nothing shared is ever painted over: each dressed body gets its own recoloured pictures, made on the
+// graphics card from the originals, and its meshes swap them in for the moment they are drawn. Taking a look off is
+// letting go of those pictures. The outfit itself is never touched: only colours change, and small things are added.
 // =============================================================================
-import { emit } from '../core.js';
+import * as THREE from 'three';
+import { G } from '../core.js';
 import { HEROES } from '../data.js';
-import { PALETTE } from '../creator/objects.js';
-import { getSkin } from '../anime/vrmhero.js';
+import { lookKey, PLACES, coloursOf } from './look.js';
+import { buildExtras } from './extras.js';
+import { sew, shapeKey, makeRoom } from './shapes.js';
+import { onRestored } from '../daylight/restored.js';
 
-/** Which body materials each look field recolours. Fields without a material here (trim, accent, cut) are kept in the look only. */
-export const SLOTS = Object.freeze({
-  hair: /HairBack|_HAIR_0/,
-  eyes: /EyeIris/,
-  main: /Tops/,
-  legs: /Bottoms/,
-  shoes: /Shoes/,
-  scarf: /AccessoryNeck/,
-});
-const ANY = new RegExp(Object.values(SLOTS).map((r) => r.source).join('|'));
+const INK = '#241f3d', MAX = 10;
+/** The colours each outfit is made of. `at`: 1 only on what grows from the head, 0 only elsewhere, 2 everywhere. A null field stays as it is. */
+const m = (id) => HEROES[id].model;
+const ANCHORS = {
+  sorrel: () => [['main', '#e8432e', 0], ['trim', '#ffc83a', 0], ['scarf', '#fff1d6', 0], ['legs', '#3a3a52', 0], ['shoes', '#6b3a2a', 0], ['hair', m('sorrel').hair.color, 1], [null, INK, 2], [null, '#ffc83a', 1], [null, '#e8432e', 1]],
+  niv: () => [['main', '#f4fbff', 0], ['trim', '#5fb8f0', 0], ['legs', '#2a3f7a', 0], ['accent', '#ffd27a', 0], ['hair', m('niv').hair.color, 1], [null, INK, 2], [null, '#5fb8f0', 1], [null, '#2a3f7a', 1], [null, '#ffd27a', 1]],
+  tock: () => [['main', '#8a5fe0', 0], ['trim', '#ffe95e', 0], ['accent', '#3fd0c0', 0], ['legs', '#4a3f6a', 0], ['shoes', '#3a3048', 0], ['hair', m('tock').hair.color, 1], [null, INK, 2], [null, '#ffe95e', 1], [null, '#3fd0c0', 1]],
+  maren: () => [['main', '#4fae6a', 0], ['scarf', '#2f6f4a', 0], ['trim', '#f7e6c8', 0], ['accent', '#ff8fb0', 2], ['legs', '#7a5a3c', 0], ['shoes', '#5a3f2a', 0], ['hair', m('maren').hair.color, 1], [null, INK, 2], [null, '#4fae6a', 1]],
+};
+const HAIR = /HairBack|HAIR_0[12]/, EYES = /EyeIris/, CLOTH = /^costume$|Tops|Bottoms|Shoes|AccessoryNeck|HAIR_03/, BROW = /FaceBrow/;
 
-const hex = (h) => { const v = parseInt(h.slice(1), 16); return [v >> 16, (v >> 8) & 255, v & 255]; };
-const mix = (a, b, t) => { const x = hex(a), y = hex(b); return '#' + x.map((c, i) => Math.round(c + (y[i] - c) * t).toString(16).padStart(2, '0')).join(''); };
-/** [dark, mid, light] for one PALETTE name: the colour itself in the middle, a cool deep shade below, a soft light above. */
-export function ramp(name) { const c = PALETTE[name]; if (!c) return null; return [mix(c, '#241f3d', 0.6), c, mix(c, '#ffffff', 0.5)]; }
-
-const kept = new WeakMap();           // skin -> { materialKey: ImageData } as it was before the wardrobe touched it
-function keep(sk) {
-  let k = kept.get(sk); if (k) return k; k = {};
-  sk.tint(ANY, ['#000000', '#000000', '#000000'], 0);         // amount 0 changes nothing but makes each picture editable
-  for (const key of Object.keys(sk.materials)) {
-    const c = sk.materials[key].canvas; if (!c || !ANY.test(key)) continue;
-    k[key] = c.ctx.getImageData(0, 0, c.w, c.h);
-  }
-  kept.set(sk, k); return k;
+// ---- the recolouring picture ------------------------------------------------------------------------------------------
+const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
+const FRAG = `
+precision highp float; varying vec2 vUv; uniform sampler2D tMap, tMask; uniform float uWhole, uMasked; uniform int uN;
+uniform vec3 uFrom[${MAX}], uTo[${MAX}]; uniform float uOn[${MAX}], uAt[${MAX}];
+vec3 lab( vec3 c ) { vec3 q = pow( max( mat3( 0.4122214708, 0.2119034982, 0.0883024619, 0.5363325363, 0.6806995451, 0.2817188376, 0.0514459929, 0.1073969566, 0.6299787005 ) * c, 0.0 ), vec3( 1.0 / 3.0 ) );
+  return mat3( 0.2104542553, 1.9779984951, 0.0259040371, 0.7936177850, -2.4285922050, 0.7827717662, -0.0040720468, 0.4505937099, -0.8086757660 ) * q; }
+vec3 rgb( vec3 c ) { vec3 q = mat3( 1.0, 1.0, 1.0, 0.3963377774, -0.1055613458, -0.0894841775, 0.2158037573, -0.0638541728, -1.2914855480 ) * c; q = q * q * q;
+  return mat3( 4.0767416621, -1.2684380046, -0.0041960863, -3.3077115913, 2.6097574011, -0.7034186147, 0.2309699292, -0.3413193965, 1.7076147010 ) * q; }
+float tone( float L, float La ) { return L < La ? clamp( L / La, 0.0, 1.0 ) : clamp( ( 1.0 - L ) / max( 0.02, 1.0 - La ), 0.0, 1.0 ); }
+void main() {
+  vec4 px = texture2D( tMap, vUv ); vec3 p = lab( px.rgb );
+  float head = 0.0;
+  if ( uMasked > 0.5 ) { head = texture2D( tMask, vUv ).r; for ( int i = 0; i < 8; i ++ ) { float a = float( i ) * 0.7853982; head = max( head, texture2D( tMask, vUv + vec2( cos( a ), sin( a ) ) * 0.003 ).r ); } head = step( 0.5, head ); }
+  float d[${MAX}]; float best = 9.0;
+  for ( int i = 0; i < ${MAX}; i ++ ) { d[ i ] = 9.0; if ( i >= uN ) continue;
+    if ( uWhole < 0.5 && uAt[ i ] < 1.5 && abs( uAt[ i ] - head ) > 0.5 ) continue;
+    vec3 f = uFrom[ i ]; float k = tone( p.x, f.x ), dl = p.x - f.x; vec2 ab = f.yz * mix( k, 1.0, p.x < f.x ? 0.35 : 0.1 );
+    d[ i ] = ( dl > 0.0 ? 0.30 : 0.16 ) * dl * dl + dot( p.yz - ab, p.yz - ab ); best = min( best, d[ i ] ); }
+  vec3 sum = vec3( 0.0 ); float all = 0.0;
+  for ( int i = 0; i < ${MAX}; i ++ ) { if ( i >= uN || d[ i ] > 8.0 ) continue;
+    float w = exp( - ( d[ i ] - best ) / 0.0011 ); vec3 q = p;
+    if ( uOn[ i ] > 0.5 ) { vec3 f = uFrom[ i ], t = uTo[ i ]; float k = tone( p.x, f.x );
+      q.x = p.x < f.x ? t.x * k : 1.0 - ( 1.0 - t.x ) * k; q.yz = t.yz * mix( k, 1.0, p.x < f.x ? 0.3 : 0.0 ); }
+    sum += q * w; all += w; }
+  vec3 o = all > 0.0 ? sum / all : p; float sure = uWhole > 0.5 ? 1.0 : 1.0 - smoothstep( 0.12, 0.2, sqrt( best ) );
+  gl_FragColor = vec4( clamp( rgb( mix( p, o, sure ) ), 0.0, 1.0 ), px.a );
+}`;
+let kit = null;
+const _c = new THREE.Color();
+/** OKLab of a hex colour (THREE.Color holds it in linear light). */
+function lab(hex, out = new THREE.Vector3()) {
+  const { r, g, b } = _c.set(hex), l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), q = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return out.set(0.2104542553 * l + 0.793617785 * q - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * q + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * q - 0.808675766 * s);
 }
-function restore(sk) {
-  const k = kept.get(sk); if (!k) return;
-  for (const key of Object.keys(k)) { const c = sk.materials[key] && sk.materials[key].canvas; if (c) { c.ctx.putImageData(k[key], 0, 0); c.commit(); } }
+function tools() {
+  if (kit) return kit;
+  const vecs = () => Array.from({ length: MAX }, () => new THREE.Vector3());
+  const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false,
+    uniforms: { tMap: { value: null }, tMask: { value: null }, uWhole: { value: 0 }, uMasked: { value: 0 }, uN: { value: 0 }, uFrom: { value: vecs() }, uTo: { value: vecs() }, uOn: { value: new Array(MAX).fill(0) }, uAt: { value: new Array(MAX).fill(0) } } });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false;
+  const scene = new THREE.Scene(); scene.add(quad);
+  onRestored(G.three.renderer, dyeAgain);
+  return (kit = { mat, scene, cam: new THREE.Camera(), masks: new Map() });
+}
+/** Draw into `rt` without leaving a trace on the game's renderer. */
+function draw(rt, scene, cam) {
+  const r = G.three.renderer, old = r.getRenderTarget(), auto = r.autoClear, info = r.info.autoReset, sh = r.shadowMap.autoUpdate, need = r.shadowMap.needsUpdate, a = r.getClearAlpha(), col = r.getClearColor(new THREE.Color());
+  try { r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = false; r.info.autoReset = false; r.autoClear = true; r.setClearColor(0, 0); r.setRenderTarget(rt); r.render(scene, cam); }
+  finally { r.setRenderTarget(old); r.setClearColor(col, a); r.autoClear = auto; r.info.autoReset = info; r.shadowMap.autoUpdate = sh; r.shadowMap.needsUpdate = need; }
+}
+/** Where on the costume's picture the hair and hats are: the pieces that grow from the head. Drawn once per hero. */
+function mask(sk) {
+  const t = tools(); let rt = t.masks.get(sk.id); if (rt) return rt.texture;
+  const e = sk.materials.costume; if (!e) return null;
+  const mesh = e.mesh, g = mesh.geometry, bones = mesh.skeleton.bones, on = bones.map((b) => { for (let o = b; o; o = o.parent) if (o === sk.bones.head || /_C_Head$|^attach:head$/.test(o.name)) return 1; return 0; });      // by name too: a friend's figure has bones of its own
+  const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, a = new Float32Array(si.count);
+  for (let i = 0; i < si.count; i++) for (let k = 0; k < 4; k++) if (on[si.getComponent(i, k)]) a[i] += sw.getComponent(i, k);
+  if (g.index) {                                                                     // a braid starts at the head and hangs down the back: the whole piece counts
+    const ix = g.index.array, up = new Uint32Array(a.length).map((_, i) => i), top = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, best = new Float32Array(a.length);
+    for (let i = 0; i < ix.length; i += 3) { const q = top(ix[i]); up[top(ix[i + 1])] = q; up[top(ix[i + 2])] = q; }
+    for (let i = 0; i < a.length; i++) { const q = top(i); if (a[i] > best[q]) best[q] = a[i]; } for (let i = 0; i < a.length; i++) if (best[top(i)] > 0.9) a[i] = 1;
+  }
+  const q = new THREE.BufferGeometry(); q.setAttribute('position', g.attributes.position); q.setAttribute('uv', g.attributes.uv); q.setAttribute('aHead', new THREE.BufferAttribute(a, 1)); if (g.index) q.setIndex(g.index);
+  const mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    vertexShader: 'attribute float aHead; varying float vH; void main() { vH = aHead; gl_Position = vec4( uv * 2.0 - 1.0, 0.0, 1.0 ); }', fragmentShader: 'varying float vH; void main() { gl_FragColor = vec4( vec3( step( 0.5, vH ) ), 1.0 ); }' });
+  const s = new THREE.Scene(), o = new THREE.Mesh(q, mat); o.frustumCulled = false; s.add(o);
+  rt = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false }); draw(rt, s, t.cam); mat.dispose(); if (on.includes(1)) t.masks.set(sk.id, rt); return rt.texture;
 }
 
-/** Dress the shown hero in `look` (null or {} = the hero's own clothes). Returns false when the body is not loaded. */
-export function paint(heroId, look) {
-  const sk = getSkin(heroId); if (!sk || !sk.tint || !sk.materials) return false;
-  keep(sk); restore(sk);
-  for (const field of Object.keys(SLOTS)) {
-    const r = look && look[field] ? ramp(look[field]) : null; if (!r) continue;
-    sk.tint(SLOTS[field], r, field === 'eyes' ? 0.9 : 0.92);
+/** One recoloured picture of `src` for this look, drawn into `rt` (made when missing). */
+function recolour(sk, key, src, hue, rt, small) {
+  const t = tools(), u = t.mat.uniforms, w = src.image.width, h = src.image.height, k = small ? Math.min(1, (key === 'costume' ? 1024 : 512) / Math.max(w, h)) : 1, W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
+  if (rt && (rt.width !== W || rt.height !== H)) { rt.dispose(); rt = null; }
+  if (!rt) {
+    rt = new THREE.WebGLRenderTarget(W, H, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, colorSpace: THREE.SRGBColorSpace, wrapS: src.wrapS, wrapT: src.wrapT, anisotropy: 4 });
+    rt.texture.name = key + ' (look)';
   }
-  try { dressCostume(sk, look); } catch (err) { console.warn('[wardrobe] costume colours skipped', err); }
-  emit('hero:dressed', { hero: heroId, id: heroId });
+  const list = HAIR.test(key) ? [['hair', HEROES[sk.id].model.hair.color, 2]] : EYES.test(key) ? [['eyes', HEROES[sk.id].model.eyes.color, 2]] : ANCHORS[sk.id]();
+  list.forEach(([f, from, at], i) => { const to = (f && hue[f]) || null; lab(from, u.uFrom.value[i]); u.uOn.value[i] = to ? 1 : 0; u.uAt.value[i] = at; if (to) lab(to, u.uTo.value[i]); });
+  u.uN.value = list.length; u.uWhole.value = HAIR.test(key) || EYES.test(key) ? 1 : 0; u.tMap.value = src; const mk = key === 'costume' ? mask(sk) : null; u.tMask.value = mk; u.uMasked.value = mk ? 1 : 0;
+  draw(rt, t.scene, t.cam); u.tMap.value = null; return rt;
+}
+
+// ---- putting it on ------------------------------------------------------------------------------------------------------
+const worn = new WeakMap();                     // skin -> { key, over: Map(material -> changes), rts, dyes: key -> how its picture was painted last, extras }
+const dressed = new Set();                      // WeakRef(skin) of everybody in `worn`
+/** Lost graphics came back: the masks and the dyed pictures are empty, so paint them into the same targets again. */
+function dyeAgain() {
+  for (const rt of kit.masks.values()) rt.dispose(); kit.masks.clear();
+  for (const ref of dressed) { const sk = ref.deref(), w = sk && worn.get(sk); if (!w) { dressed.delete(ref); continue; } for (const k in w.rts) { const [src, hue, small] = w.dyes[k]; w.rts[k] = recolour(sk, k, src, hue, w.rts[k], small); } }
+}
+const FACTORS = ['color', 'shadeColorFactor', 'outlineColorFactor'];
+const swap = (mat, o, back) => {
+  if (o.map) { mat.map = back ? o.map0 : o.map; if (o.shade0) mat.shadeMultiplyTexture = back ? o.shade0 : o.map; }
+  for (const f of FACTORS) if (o[f]) mat[f].copy(back ? o[f + '0'] : o[f]);
+  mat.uniformsNeedUpdate = true;
+};
+function hook(mesh, sk) {
+  if (mesh.userData.wardrobe) return; mesh.userData.wardrobe = true;
+  const before = mesh.onBeforeRender, after = mesh.onAfterRender;
+  mesh.onBeforeRender = function (r, s, c, g, mat, group) { before.call(this, r, s, c, g, mat, group); const w = worn.get(sk), o = w && w.over.get(mat); if (o) swap(mat, o, false); };
+  mesh.onAfterRender = function (r, s, c, g, mat, group) { const w = worn.get(sk), o = w && w.over.get(mat); if (o) swap(mat, o, true); after.call(this, r, s, c, g, mat, group); };
+}
+/** The colours this hero comes with, for a shape whose colour the look leaves alone. */
+const ownColours = (id) => { const out = { hair: m(id).hair }; for (const [f, c] of ANCHORS[id]()) if (f && f !== 'hair') out[f] = c; out.shoes = out.shoes || '#3a3048'; out.scarf = out.scarf || out.legs; return out; };
+const mix = (a, b, t) => new THREE.Color(a).lerp(_c.set(b), t);
+
+/** Dress this body (a skin from anime/vrmhero.js or a copy of one) in `look`; {} or null gives the hero's own back. */
+export function wearLook(sk, look, { small = false } = {}) {
+  if (!sk || !sk.materials || !sk.group) return false;
+  const key = lookKey(look); let w = worn.get(sk); if (w ? w.key === key : !key) { if (!w && sk.copy && !sk.roomy) { sk.roomy = true; makeRoom(sk, []); } return true; }      // a friend's body may be a copy of one with parts put away
+  look = look || {};
+  if (!w) { w = { key: '', over: new Map(), rts: {}, dyes: {}, extras: null, exKey: '', shapes: null, shKey: '' }; worn.set(sk, w); dressed.add(new WeakRef(sk)); }
+  w.key = key; w.over.clear(); const hue = coloursOf(look);
+  const list = ANCHORS[sk.id] ? ANCHORS[sk.id]() : [], cloth = list.some(([f]) => f && hue[f]), used = new Set();
+  for (const k of Object.keys(sk.materials)) {
+    const hair = HAIR.test(k), eyes = EYES.test(k), brow = BROW.test(k);
+    if (!(hair || brow ? hue.hair : eyes ? hue.eyes : CLOTH.test(k) && cloth)) continue;
+    const mats = sk.materials[k].mats, first = mats.find((q) => q.map && q.visible !== false); if (!first && !brow) continue;
+    const src = first && first.map; if (!brow && !(src && src.image)) continue;
+    if (!brow) { w.rts[k] = recolour(sk, k, src, hue, w.rts[k], small); w.dyes[k] = [src, hue, small]; used.add(k); }
+    for (const mat of mats) {
+      const o = {};
+      if (!brow && mat.map === src) { o.map = w.rts[k].texture; o.map0 = mat.map; if (mat.shadeMultiplyTexture === src) o.shade0 = src; }
+      if (hair || brow) {
+        const c = hue.hair, set = (f, v) => { if (mat[f]) { o[f] = v; o[f + '0'] = mat[f].clone(); } };
+        if (brow) { set('color', mix(c, INK, 0.45)); set('shadeColorFactor', mix(c, INK, 0.45)); }
+        else { set('shadeColorFactor', mix(mix(c, INK, 0.3), '#ffffff', 0.4)); if (mat.isOutline) set('outlineColorFactor', mix(c, INK, 0.72)); }
+      }
+      w.over.set(mat, o);
+    }
+  }
+  for (const k in w.rts) if (!used.has(k)) { w.rts[k].dispose(); delete w.rts[k]; delete w.dyes[k]; }
+  sk.group.traverse((o) => { if (o.isMesh && [].concat(o.material).some((q) => w.over.has(q))) hook(o, sk); });
+  const ex = PLACES.map((p) => look[p] || '').join() + (look.bits || '');
+  if (ex !== w.exKey) { if (w.extras) w.extras.dispose(); w.exKey = ex; w.extras = PLACES.some((p) => look[p]) ? buildExtras(sk, look) : null; }
+  const sh = shapeKey(look); if (sh.replace(/,/g, '') !== w.shKey) { if (w.shapes) w.shapes.dispose(); w.shapes = null; w.shKey = sh.replace(/,/g, ''); if (w.shKey) w.shapes = sew(sk, look, ownColours(sk.id)); }
   return true;
 }
-
-// ---- the costume picture -----------------------------------------------------------------------------------------------
-// Looks paints each hero's outfit, braid and swept-back hair into one costume picture. It does not say which pixel is hair or
-// coat, so every pixel is sorted once: by the body part its piece hangs from (so a brown braid and brown boots stay apart) and
-// then by the nearest of the hero's own outfit colours. A look then only moves those pixels along a new [dark, mid, light].
-const PART = { head: 1, neck: 1, leftEye: 1, rightEye: 1, hips: 2, spine: 2, chest: 2, upperChest: 2, leftUpperLeg: 4, rightUpperLeg: 4, leftLowerLeg: 4, rightLowerLeg: 4, leftFoot: 5, rightFoot: 5, leftToes: 5, rightToes: 5 };
-const partOf = (name) => PART[name] || (/Shoulder|Arm|Hand|Thumb|Index|Middle|Ring|Little/.test(name) ? 3 : 2);
-/** Outfit colours that may sit on each part (1 head, 2 body, 3 arms, 4 legs, 5 feet); a hanging piece (braid, cape, skirt) may be any. */
-const ON = { 1: ['hair', 'accent', 'trim', 'top', 'scarf', 'cape', 'inner'], 2: ['top', 'trim', 'accent', 'bottom', 'scarf', 'cape', 'inner', 'gloves'], 3: ['top', 'trim', 'accent', 'gloves', 'bottom', 'cape', 'inner'], 4: ['bottom', 'boots', 'trim', 'accent', 'top'], 5: ['boots', 'trim', 'accent', 'bottom'] };
-/** Which look field moves which outfit colour. The cape follows the coat; gloves and inner are only listed so their pixels are not taken by another. */
-const FIELD = { hair: 'hair', top: 'main', cape: 'main', trim: 'trim', bottom: 'legs', boots: 'shoes', accent: 'accent', scarf: 'scarf' };
-const NEAR = 48;                                                   // furthest a pixel may be from an outfit colour and still be it
-
-function atlas(sk) {
-  const e = sk.materials.costume, tex = e && e.mats && e.mats[0] && e.mats[0].map; if (!tex || !tex.image) return null;
-  let cv = tex.image;
-  if (!cv.getContext) { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); tex.image = c; cv = c; }
-  return { e, tex, cv, ctx: cv.getContext('2d', { willReadFrequently: true }) };
-}
-function sources(id) {
-  const m = HEROES[id] && HEROES[id].model; if (!m) return [];
-  const o = m.outfit || {}, out = [];
-  const add = (key, c) => { if (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) out.push({ key, d: hex(mix(c, '#1a1426', 0.62)), mid: hex(c), l: hex(mix(c, '#ffffff', 0.62)) }); };
-  add('hair', m.hair && m.hair.color); add('top', o.top); add('trim', o.trim); add('bottom', o.bottom); add('boots', o.boots); add('accent', o.accent); add('gloves', o.gloves);
-  if (o.cape) { add('cape', o.cape.color); add('inner', o.cape.inner); }
-  if (o.scarf) add('scarf', o.scarf.color);
-  return out;
-}
-/** Squared distance from pixel p to the segment a-b, and where along it (0..1). */
-function seg(p, a, b) {
-  const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2] || 1;
-  let t = ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1] + (p[2] - a[2]) * ab[2]) / L; t = t < 0 ? 0 : t > 1 ? 1 : t;
-  const x = a[0] + ab[0] * t - p[0], y = a[1] + ab[1] * t - p[1], z = a[2] + ab[2] * t - p[2];
-  return [x * x + y * y + z * z, t];
-}
-/** Once per body: for each costume pixel, which outfit colour it is (255 = none) and how far from dark to light (0..255). */
-function sortCostume(sk, A, data) {
-  const mesh = A.e.mesh, g = mesh.geometry, uv = g.attributes.uv, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
-  const I = g.index ? g.index.array : null, n = I ? I.length : g.attributes.position.count;
-  const named = new Map(); for (const k in sk.bones) named.set(sk.bones[k], k);
-  const partCache = new Map();
-  const part = (b) => { let r = partCache.get(b); if (r === undefined) { let o = b; while (o && !named.has(o)) o = o.parent; r = (o ? partOf(named.get(o)) : 2) | (named.has(b) ? 0 : 8); partCache.set(b, r); } return r; };
-  const W = A.cv.width, H = A.cv.height, mk = document.createElement('canvas'); mk.width = W; mk.height = H;
-  const c = mk.getContext('2d', { willReadFrequently: true }), paths = new Map(), flip = A.tex.flipY;
-  for (let i = 0; i < n; i += 3) {
-    const v0 = I ? I[i] : i; let best = 0, bi = 0;
-    for (let j = 0; j < 4; j++) { const w = sw.getComponent(v0, j); if (w > best) { best = w; bi = si.getComponent(v0, j); } }
-    const p = part(mesh.skeleton.bones[bi]); let P = paths.get(p); if (!P) { P = new Path2D(); paths.set(p, P); }
-    for (let k = 0; k < 3; k++) { const v = I ? I[i + k] : i + k, x = uv.getX(v) * W, y = (flip ? 1 - uv.getY(v) : uv.getY(v)) * H; if (k) P.lineTo(x, y); else P.moveTo(x, y); }
-    P.closePath();
-  }
-  for (const [p, P] of paths) { c.fillStyle = 'rgb(' + p * 16 + ',0,0)'; c.fill(P); }
-  const mask = c.getImageData(0, 0, W, H).data, src = sources(sk.id), which = new Uint8Array(W * H).fill(255), dark = new Uint8Array(W * H), px = [0, 0, 0];
-  const allow = {};
-  for (let p = 1; p < 16; p++) { const keys = p & 8 ? null : ON[p & 7]; allow[p] = keys === undefined ? [] : src.map((s, i) => (!keys || keys.includes(s.key) ? i : -1)).filter((i) => i >= 0); }
-  for (let q = 0, j = 0; q < which.length; q++, j += 4) {
-    const p = Math.round(mask[j] / 16); if (!p || !allow[p] || data[j + 3] < 8) continue;
-    px[0] = data[j]; px[1] = data[j + 1]; px[2] = data[j + 2]; let bd = NEAR * NEAR, bs = -1, bt = 0;
-    for (const s of allow[p]) {
-      const S = src[s], a = seg(px, S.d, S.mid), b = seg(px, S.mid, S.l);
-      if (a[0] < bd) { bd = a[0]; bs = s; bt = a[1] * 0.5; }
-      if (b[0] < bd) { bd = b[0]; bs = s; bt = 0.5 + b[1] * 0.5; }
-    }
-    if (bs >= 0 && FIELD[src[bs].key]) { which[q] = bs; dark[q] = Math.round(bt * 255); }
-  }
-  return { src, which, dark };
-}
-const costumeKept = new WeakMap();   // skin -> { A, data (as Looks painted it), sort }
-function dressCostume(sk, look) {
-  let K = costumeKept.get(sk);
-  if (!K) {
-    const A = atlas(sk); if (!A) return;
-    const data = A.ctx.getImageData(0, 0, A.cv.width, A.cv.height);
-    K = { A, data, sort: null }; costumeKept.set(sk, K);
-  }
-  const { A, data } = K, has = look && Object.values(FIELD).some((f) => look[f]);
-  if (!has) { A.ctx.putImageData(data, 0, 0); A.tex.needsUpdate = true; return; }
-  if (!K.sort) K.sort = sortCostume(sk, A, data.data);
-  const sort = K.sort, out = new ImageData(new Uint8ClampedArray(data.data), data.width, data.height), d = out.data;
-  const to = sort.src.map((s) => { const f = FIELD[s.key], r = f && look[f] ? ramp(look[f]) : null; return r ? r.map(hex) : null; });
-  for (let q = 0, j = 0; q < sort.which.length; q++, j += 4) {
-    const s = sort.which[q]; if (s === 255) continue; const R = to[s]; if (!R) continue;
-    const t = sort.dark[q] / 255, lo = t < 0.5, a = lo ? R[0] : R[1], b = lo ? R[1] : R[2], k = lo ? t * 2 : (t - 0.5) * 2;
-    d[j] = a[0] + (b[0] - a[0]) * k; d[j + 1] = a[1] + (b[1] - a[1]) * k; d[j + 2] = a[2] + (b[2] - a[2]) * k;
-  }
-  A.ctx.putImageData(out, 0, 0); A.tex.needsUpdate = true;
-}
+/** Let go of everything a body was given, before the body itself goes. */
+export function unwear(sk) { const w = sk && worn.get(sk); if (!w) return; for (const k in w.rts) w.rts[k].dispose(); if (w.extras) w.extras.dispose(); if (w.shapes) w.shapes.dispose(); worn.delete(sk); }
+export const wornKey = (sk) => { const w = sk && worn.get(sk); return w ? w.key : ''; };

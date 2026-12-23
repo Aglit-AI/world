@@ -120,7 +120,7 @@ function shared() {
 export function buildSlime(look) {
   const K = shared(), root = new THREE.Group(), body = new THREE.Group(), blank = new THREE.BufferGeometry();
   const skin = new THREE.Mesh(K.curled, null), hull = new THREE.Mesh(K.curled, outlineMat(0.016, INK)), face = new THREE.Mesh(blank, K.paint), drop = new THREE.Mesh(K.drop, null), wear = new THREE.Mesh(blank, K.paint), wearHull = new THREE.Mesh(blank, K.wearInk), shadow = new THREE.Mesh(K.shadow, K.shade);
-  root.name = 'Pet slime'; shadow.position.y = 0.02; hull.userData.isOutline = wearHull.userData.isOutline = true; hull.raycast = wearHull.raycast = () => {};
+  root.name = 'Pet slime'; skin.castShadow = drop.castShadow = true; shadow.position.y = 0.02; hull.userData.isOutline = wearHull.userData.isOutline = true; hull.raycast = wearHull.raycast = () => {};
   body.add(skin, hull, face, drop, wear, wearHull); root.add(body, shadow);
   let mats = null, tex = null, canvas = null, painted = '', mood = 'calm', glow = 0;
   const fig = {

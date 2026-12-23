@@ -3,18 +3,23 @@
 // They graze, hunt, sleep on the shared clock, warn you off their nests and squabble with their rivals.
 // In a fight they show a warning sign for every blow (src/timing answers by its kind), and each has
 // one weak point that rewards watching: break it for a stagger and its rarest material.
-// Small monsters are for one hero. Big ones grow 70% tougher for each friend within 40 m.
+// Small monsters are for one hero. Big ones are the same one for everybody in a shared world (worldboss/share.js) and grow
+// 70% tougher for each friend who fights along.
 // Each monster is an external enemy record (enemies.adopt), so combat, lock-on and the HUD see it.
 // Far monsters are not simulated, and their bodies are hidden (PERF: far things get simpler).
 // =============================================================================
-import { G, on, emit, heightAt, grant, enemyStats } from '../core.js';
+import { G, on, emit, heightAt, enemyStats } from '../core.js';
+import { burst, anySeed } from '../loot/table.js';
 import { ITEMS } from '../data.js';
 import { spawn, shake } from '../fx.js';
 import { dangerWord } from '../gear.js';
 import { resolveCircle } from '../world.js';
+import * as push from '../push/index.js';
 import * as heroes from '../net/heroes.js';
+import { share, guardHp, inReach, bossBar, POKE } from '../worldboss/share.js';
 import { MONSTERS, MONSTER_IDS, MATS, dayPart } from './kinds.js';
 import { build, nest } from './look.js';
+import { ANSWER } from '../timing/rules.js';
 
 const SIM_NEAR = 230;         // closer than this, monsters live and have an enemy record
 const DROP_FAR = 270;         // further than this, the record is let go (it comes back on return)
@@ -79,11 +84,61 @@ function create(k, i) {
     k, def: DEFS[k.id], idx: i, ox: Math.cos(a) * r, oz: Math.sin(a) * r, x: 0, z: 0, yaw: 0, wx: 0, wz: 0,
     rig: build(k.id), e: null, phase: 'calm', act: 'graze', t: 0, actT: 0, move: null, tx: 0, tz: 0, spots: [],
     weakHp: 0, weakMax: 0, broke: false, perfect: 0, helped: false, helpers: 0, gone: false, diedAt: 0, deadT: 0,
-    breath: Math.random() * 10, moved: 0, foe: null, fx: 0,
+    breath: Math.random() * 10, moved: 0, foe: null, fx: 0, S: null, far: null, seq: 0, seenSeq: -1, told: '',
   };
+  if (k.big) M.S = together(M);
   scene.add(M.rig.root);
   placeAtHome(M);
   return M;
+}
+
+// ---------------------------------------------------------------- together -------------------------------------------------
+// The lead's game lives its life and picks its blows; the others show the same one and play the same blow against their own hero.
+const PH = ['calm', 'chase', 'windup', 'active', 'recover', 'stagger', 'home', 'dead'], ACTS = ['graze', 'warn', 'squabble', 'meet', 'flee', 'tobed', 'sleep', 'pounce', 'show'];
+const leads = (M) => !M.S || M.S.lead, live = (M) => !!M.S && M.S.live;
+function together(M) {
+  return share('mon_' + M.k.id, {
+    hp(hp, max, d, by, weak, mine) { if (!M.e || M.gone) return; M.e.maxHp = max; M.e.hp = hp; if (weak && !mine) hurtWeak(M, d); },
+    act(a) { M.far = a; follow(M); },
+    poke(c) {
+      if (!M.e || M.gone || !leads(M)) return;
+      if (c === POKE.WAKE) wake(M); else if (c === POKE.STAGGER) M.e.staggerT = Math.max(M.e.staggerT, 1);
+      else if (c === POKE.PARRY && (M.phase === 'windup' || M.phase === 'active')) stagger(M, 1.2);
+    },
+    take() { M.seq = Math.max(M.seq, M.seenSeq); },
+    fall(n) { M.helpers = n - 1; if (!M.gone) die(M, true); },
+    fell() { if (!M.gone) die(M, false); },
+  });
+}
+function tellAll(M) {
+  const a = [M.x, M.z, M.yaw, PH.indexOf(M.phase), M.seq, Object.keys(M.k.moves).indexOf(M.move), M.broke ? 1 : 0, ACTS.indexOf(M.act), M.tx, M.tz, M.stunFor || 0];
+  if (M.phase === 'windup') for (const q of M.spots) a.push(q.x, q.z);
+  const sig = M.phase + M.seq + M.act + M.broke, soon = sig !== M.told; M.told = sig;
+  M.S.tell(a, soon);
+}
+function follow(M) {
+  if (!M.far || !M.e || M.gone || leads(M)) return;
+  const [x, z, yaw, ph, seq, mv, broke, act, tx, tz, stun] = M.far, phase = PH[ph];
+  if (broke && !M.broke) breakWeak(M);
+  if (!broke && M.broke && phase === 'calm') mend(M);
+  if (phase === 'windup' && seq !== M.seenSeq) {
+    M.seenSeq = M.seq = seq; M.x = x; M.z = z; M.spots.length = 0; M.e.aggro = true;
+    for (let i = 11; i + 1 < M.far.length; i += 2) M.spots.push({ x: M.far[i], z: M.far[i + 1] });
+    begin(M, Object.keys(M.k.moves)[Math.max(0, mv)], null, { yaw, tx, tz }); return;
+  }
+  const busy = M.phase === 'windup' || M.phase === 'active' || (M.phase === 'recover' && phase !== 'chase');
+  if (busy && (phase === 'windup' || phase === 'active' || phase === 'recover')) return;        // this screen is playing that blow already
+  if (phase === 'calm') setAct(M, ACTS[act] || 'graze');
+  if (phase === M.phase || phase === 'windup' || phase === 'active' || phase === 'dead') return;
+  if (phase === 'stagger') { stagger(M, stun || 1.2); return; }
+  M.phase = phase; M.t = 0; M.e._atk = null; M.e.aggro = phase === 'chase' || phase === 'recover'; M.e.state = phase === 'calm' ? 'idle' : phase;
+}
+/** On the other screens: play the blow that has begun, walk along behind otherwise. */
+function followStep(M, dt) {
+  const m = M.move && M.k.moves[M.move], e = M.e;
+  if (e.staggerT > 0) { e.staggerT = 0; M.S.poke(POKE.STAGGER); }
+  if (M.phase === 'windup' || M.phase === 'active' || (M.phase === 'recover' && M.t < 1.5)) { swing(M, m, dt); return; }
+  if (M.far) { const k = Math.min(1, dt * 7), x = (M.far[0] - M.x) * k, z = (M.far[1] - M.z) * k; M.x += x; M.z += z; M.moved = Math.hypot(x, z) / Math.max(dt, 0.001); M.yaw = turnTo(M.yaw, M.far[2], 4 * dt); }
 }
 
 // ---------------------------------------------------------------- the enemy record --------------------------------------
@@ -97,7 +152,9 @@ function adopt(M) {
     campId: null, group: 'monsters', spawnX: M.x, spawnZ: M.z, mesh: null, _monster: M.k.id,
   };
   M.weakMax = M.weakHp = Math.round(es.maxHp * (M.k.big ? 0.14 : 0.22));
+  if (M.S) guardHp(M.e, M.S);
   G.sys.enemies.adopt(M.e);
+  follow(M);
 }
 function release(M) { if (M.e && !M.e.removed && G.sys.enemies) G.sys.enemies.despawn(M.e); M.e = null; }
 const byEnemy = (en) => { for (const M of mons) if (M.e === en) return M; return null; };
@@ -118,6 +175,7 @@ function nearestFighter(M) {
 /** Big monsters: more friends, more health; what is already taken stays taken. */
 function scaleForHelpers(M) {
   if (!M.k.big || !M.e) return;
+  if (live(M)) { M.helpers = M.S.helpers; return; }      // the server keeps its health
   const base = enemyStats(M.def, M.def.level).maxHp, want = Math.round(base * (1 + 0.7 * M.helpers));
   if (want === M.e.maxHp) return;
   const f = M.e.hp / M.e.maxHp; M.e.maxHp = want; M.e.hp = Math.max(1, Math.round(want * f));
@@ -139,7 +197,10 @@ function nestWarn(M) {
   }
 }
 function calm(M, dt, pd) {
-  const k = M.k, h = homes[k.id], p = G.player.pos, alive = G.player.state !== 'dead';
+  if (!leads(M)) { followStep(M, dt); return; }
+  const near = live(M) ? nearestFighter(M) : null;         // in a shared world anybody may walk up to a big one
+  if (near) pd = near.d;
+  const k = M.k, h = homes[k.id], p = near ? near.q : G.player.pos, alive = near ? true : G.player.state !== 'dead';
   const part = dayPart(k, G.time.hours || 12), nestD = Math.hypot(p.x - h.x, p.z - h.z);
   const nestR = k.big ? 9 : 6;
   M.actT += dt;
@@ -234,8 +295,11 @@ function squabbles(dt) {
 }
 
 // ---------------------------------------------------------------- the fight ---------------------------------------------
+/** A great beast fights here: the small ones keep out of it. A big one may be somebody else's fight. */
+const huntNear = (M) => !M.k.big && !!(G.sys.hunt && G.sys.hunt.quiet && G.sys.hunt.quiet(M.x, M.z));
 function wake(M) {
-  if (!M.e || M.phase !== 'calm' || M.gone) return;
+  if (!M.e || M.phase !== 'calm' || M.gone || huntNear(M)) return;
+  if (!leads(M)) { M.S.poke(POKE.WAKE); return; }
   M.phase = 'chase'; M.t = 0; M.e.aggro = true; M.e.state = 'chase'; M.foe = null;
   spawn('ring', { x: M.x, z: M.z, radius: M.k.big ? 7 : 3, speed: 12, dur: 0.5, width: 1 });
   if (M.k.big) shake(0.2, 0.4);
@@ -249,24 +313,29 @@ function pick(M, d) {
   return pool[(Math.random() * pool.length) | 0];
 }
 const laneW = (M) => M.k.big ? M.k.stats.radius * 2 : 1.4;
-function begin(M, name, tgt) {
+function begin(M, name, tgt, told) {
   const m = M.k.moves[name], e = M.e;
-  M.move = name; M.phase = 'windup'; M.t = 0;
-  M.yaw = Math.atan2(tgt.x - M.x, tgt.z - M.z);
-  const d = Math.min(Math.hypot(tgt.x - M.x, tgt.z - M.z), m.range);
-  M.tx = M.x + Math.sin(M.yaw) * d; M.tz = M.z + Math.cos(M.yaw) * d;
-  e._atk = { kind: m.kind, windup: m.windup, active: m.active, reach: m.range, radius: m.range };
+  M.move = name; M.phase = 'windup'; M.t = 0; M.sx = M.x; M.sz = M.z;
+  let d = 0;
+  if (tgt) {
+    M.seq++; M.spots.length = 0;
+    M.yaw = Math.atan2(tgt.x - M.x, tgt.z - M.z);
+    d = Math.min(Math.hypot(tgt.x - M.x, tgt.z - M.z), m.range);
+    M.tx = M.x + Math.sin(M.yaw) * d; M.tz = M.z + Math.cos(M.yaw) * d;
+  } else { M.yaw = told.yaw; M.tx = told.tx; M.tz = told.tz; }
+  e._atk = { kind: m.kind, windup: m.windup, active: m.active, reach: m.range, radius: m.range,
+    lands: m.kind === 'lunge' || m.shape === 'leap' || m.kind === 'swoop' ? m.windup + m.active : m.windup };      // src/timing/TIMING.md: when it strikes
   e.state = 'windup'; e.stateT = 0;
   const dur = m.windup, yaw = M.yaw, x = M.x, z = M.z, big = M.k.big;
   if (m.shape === 'arc') spawn('telegraph', { x, z, shape: 'cone', yaw, radius: m.range, arc: 1.6, dur });
   else if (m.shape === 'line') spawn('telegraph', { x, z, shape: 'line', yaw, length: m.range, width: laneW(M), dur });
   else if (m.shape === 'circle' || m.shape === 'ring') spawn('telegraph', { x, z, shape: 'circle', radius: m.range, dur });
   else if (m.shape === 'target') spawn('telegraph', { x: M.tx, z: M.tz, shape: 'circle', radius: big ? 3 : 2, dur });
-  else if (m.shape === 'leap') { const l = Math.min(d, 4); M.tx = x + Math.sin(yaw) * l; M.tz = z + Math.cos(yaw) * l; spawn('telegraph', { x: M.tx, z: M.tz, shape: 'circle', radius: m.range, dur }); }
+  else if (m.shape === 'leap') { if (tgt) { const l = Math.min(d, 4); M.tx = x + Math.sin(yaw) * l; M.tz = z + Math.cos(yaw) * l; } spawn('telegraph', { x: M.tx, z: M.tz, shape: 'circle', radius: m.range, dur }); }
   else if (m.shape === 'rain') {
-    M.spots.length = 0;
+    for (const q of M.spots) spawn('telegraph', { x: q.x, z: q.z, shape: 'circle', radius: 2.5, dur });
     const n = big ? 5 : 3;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; tgt && i < n; i++) {
       const a = Math.random() * Math.PI * 2, r = i === 0 ? 0 : 2.5 + Math.random() * 5;
       const sx = tgt.x + Math.cos(a) * r, sz = tgt.z + Math.sin(a) * r;
       M.spots.push({ x: sx, z: sz }); spawn('telegraph', { x: sx, z: sz, shape: 'circle', radius: 2.5, dur });
@@ -280,7 +349,7 @@ function strike(M) {
   const y = e.y;
   if (m.shape === 'arc') cb.enemyAttack(e, { type: 'arc', x: M.x, z: M.z, yaw, range: m.range, arc: 1.6 }, o);
   else if (m.shape === 'line') {
-    cb.enemyAttack(e, { type: 'line', x: M.x, z: M.z, yaw, length: m.range, width: laneW(M) }, o);
+    cb.enemyAttack(e, { type: 'line', x: M.sx, z: M.sz, yaw, length: m.range, width: laneW(M) }, o);
     if (m.kind === 'beam') spawn('beam', { x: M.x, y: y + M.k.stats.height * 0.8, z: M.z, yaw, length: m.range, radius: 0.8, dur: 0.35 });
     else if (m.kind === 'shoot') spawn('elemBurst', { x: M.x + Math.sin(yaw) * m.range * 0.6, y: y + 0.8, z: M.z + Math.cos(yaw) * m.range * 0.6, element: 'none', radius: 0.8 });
     else spawn('dust', { x: M.x, z: M.z, radius: big ? 3 : 1 });
@@ -308,7 +377,6 @@ function onHit(p) {
   if (!M || M.gone) return;
   M.helped = true;
   if (M.phase === 'calm') wake(M);
-  if (M.broke) return;
   const hx = p.x !== undefined ? p.x : G.player.pos.x, hz = p.z !== undefined ? p.z : G.player.pos.z;
   const fx = Math.sin(M.yaw), fz = Math.cos(M.yaw), dx = hx - M.x, dz = hz - M.z, l = Math.hypot(dx, dz) || 1;
   const dot = (dx * fx + dz * fz) / l, high = G.player.pos.y > M.e.y + M.k.stats.height * 0.75;
@@ -317,11 +385,13 @@ function onHit(p) {
     : when === 'above' ? high
     : when === 'low' ? (M.phase === 'recover' || M.phase === 'stagger')
     : when === 'front' ? (M.phase === 'stagger' && dot > 0.3) : false;
-  if (!open) return;
-  M.weakHp -= p.amount;
-  M.flash = 0.25;
-  if (M.weakHp <= 0) breakWeak(M);
+  if (M.S) M.S.hit(p.amount, open);
+  M.jolt = 0.22;
+  if (open) { M.flash = 0.25; hurtWeak(M, p.amount); }
 }
+/** Only the lead's game says when it breaks; the others hear it. */
+function hurtWeak(M, d) { if (M.broke) return; M.weakHp -= d; if (M.weakHp <= 0 && leads(M)) breakWeak(M); }
+function mend(M) { M.broke = false; M.weakHp = M.weakMax; M.perfect = 0; M.helped = false; M.rig.weak.scale.setScalar(1); if (M.e) M.e.defense = enemyStats(M.def, M.def.level).def; }
 function breakWeak(M) {
   M.broke = true; M.weakHp = 0;
   M.rig.weak.scale.setScalar(0.55);
@@ -337,21 +407,22 @@ function onParry(p) {
   if (!M || M.gone) return;
   M.helped = true;
   if (p.perfect) M.perfect++;
+  if (!leads(M)) M.S.poke(POKE.PARRY, p.perfect ? 1 : 0);
   // a parried blow leaves it dizzy for a moment: the time to go for its weak point
   if (M.phase === 'windup' || M.phase === 'active') stagger(M, (M.k.big ? 1.2 : 1.6) + (p.perfect ? 0.6 : 0));
 }
 
-function die(M) {
-  M.phase = 'dead'; M.deadT = 0; M.gone = true; M.diedAt = G.time.now;
+/** paid: in a shared world the server says who helped with a big one; otherwise it is worked out here. */
+function die(M, paid) {
+  M.phase = 'dead'; M.deadT = 0; M.puffed = false; M.gone = true; M.diedAt = G.time.now;
   if (M.e) { M.e.alive = false; M.e.hp = 0; M.e._atk = null; }
   if (M.k.big) shake(0.4, 0.6);
   const near = Math.hypot(G.player.pos.x - M.x, G.player.pos.z - M.z) < HELP_NEAR;
-  if (!M.helped && !near) return;
+  bossBar(null, M.def, false);
+  if (paid === undefined ? !M.helped && !near : !paid) return;
   const mats = M.k.mats;
-  grant(mats[0].id, mats[0].n, 'monsters');
-  grant(mats[1].id, mats[1].n, 'monsters');
   const rare = M.broke || (M.k.big && M.perfect >= 3);
-  if (rare) grant(mats[2].id, mats[2].n, 'monsters');
+  emit('drop:spawn', { x: M.x, y: Math.max(heightAt(M.x, M.z), 0), z: M.z, glint: 0, starseeds: 0, items: burst({ size: M.k.big ? 'strong' : 'small', common: mats[0].id, second: mats[1].id, rare: mats[2].id }, (paid && M.S && M.S.seed) || anySeed(), rare) });
   const hint = M.k.big ? 'Break ' + M.k.weak.text + ', or parry it perfectly three times, for its ' + mats[2].name + '.'
     : 'Break ' + M.k.weak.text + ' for its ' + mats[2].name + '.';
   emit('toast', { text: 'The ' + M.k.name + ' gives up and scampers off. ' + (rare ? 'It left its ' + mats[2].name + '!' : hint), kind: 'good', icon: 'boss' });
@@ -362,11 +433,13 @@ function die(M) {
 function fight(M, dt, pd) {
   const k = M.k, e = M.e, h = homes[k.id];
   if (!e.alive) { die(M); return; }
+  if (!leads(M)) { followStep(M, dt); return; }
+  if (M.phase !== 'home' && huntNear(M)) goHome(M);
   if (M.phase === 'home') {
     const hd = Math.hypot(h.x + M.ox - M.x, h.z + M.oz - M.z);
     if (hd > 0.8) moveTo(M, h.x + M.ox, h.z + M.oz, k.stats.speed, dt, h.r + 30);
-    e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.2 * dt);
-    if (hd <= 0.8 && e.hp >= e.maxHp) { M.phase = 'calm'; setAct(M, 'graze'); M.broke = false; M.weakHp = M.weakMax; M.perfect = 0; M.rig.weak.scale.setScalar(1); e.defense = enemyStats(M.def, M.def.level).def; }
+    if (!live(M)) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.2 * dt);
+    if (hd <= 0.8 && (live(M) || e.hp >= e.maxHp)) { if (M.S) M.S.rest(); M.phase = 'calm'; setAct(M, 'graze'); mend(M); }
     return;
   }
   scaleForHelpers(M);
@@ -380,8 +453,12 @@ function fight(M, dt, pd) {
     const reach = k.big ? 7 : 3;
     if (M.t > (k.big ? 0.9 : 0.7) && (t.d < reach || M.t > 2.4)) { begin(M, pick(M, t.d), t.q); return; }
     if (t.d > reach - 1) moveTo(M, t.q.x, t.q.z, k.stats.speed, dt, leash);
-  } else if (M.phase === 'windup') {
-    if (m.shape === 'arc' || m.shape === 'circle') M.yaw = turnTo(M.yaw, Math.atan2(t.q.x - M.x, t.q.z - M.z), 1.2 * dt);
+  } else swing(M, m, dt);
+}
+/** A blow from its warning to its end. It never turns once the warning lies on the ground: what is marked is what is hit. */
+function swing(M, m, dt) {
+  const e = M.e, k = M.k, leash = homes[k.id].r + 25;
+  if (M.phase === 'windup') {
     if (M.t >= m.windup) { M.phase = 'active'; M.t = 0; e.state = 'active'; e.stateT = 0; if (m.shape !== 'leap' && m.kind !== 'swoop' && m.kind !== 'lunge') strike(M); }
   } else if (M.phase === 'active') {
     if (m.kind === 'lunge') moveTo(M, M.x + Math.sin(M.yaw) * 30, M.z + Math.cos(M.yaw) * 30, m.range / m.active, dt, leash);
@@ -412,24 +489,52 @@ function moveTo(M, x, z, sp, dt, leash) {
   if (M.phase !== 'active' && M.phase !== 'windup') M.yaw = turnTo(M.yaw, Math.atan2(dx, dz), (M.act === 'flee' ? 8 : 4) * dt);
 }
 
+/** Pushed or thrown by a blow (src/push/): not into deep water, up a cliff, through a wall or far from its home. */
+function shoved(M, dt) {
+  const e = M.e, k = M.k, h = homes[k.id];
+  e.x = M.x; e.z = M.z;
+  push.slide(e, dt, (x, z) => heightAt(x, z) > (k.wades ? -1.2 : -0.3) && Math.abs(heightAt(x, z) - heightAt(e.x, e.z)) < 0.6 && (Math.hypot(x - h.x, z - h.z) < h.r + 40),
+    (x, z) => { const r = resolveCircle(x, z, k.stats.radius, out); return r && r.hit ? r : { x, z }; });
+  M.x = e.x; M.z = e.z;
+  push.fly(e, dt);
+}
+
 // ---------------------------------------------------------------- drawing -----------------------------------------------
+/** Beaten: it plops flat, springs up with its eyes shut, and is off in a twirl and a puff. */
+function farewell(M, y) {
+  const r = M.rig.root, t = M.deadT, big = M.k.big ? 1.6 : 1, a = t / big, plop = Math.min(1, a / 0.18), up = Math.max(0, Math.min(1, (a - 0.45) / 0.75));
+  const squash = a < 0.45 ? 1 - 0.45 * Math.sin(plop * Math.PI / 2) : 0.55 + 0.75 * Math.min(1, (a - 0.45) / 0.15), k = up < 0.35 ? 1 : Math.max(0.001, 1 - (up - 0.35) / 0.65);
+  r.scale.set((1 + (1 - squash) * 0.6) * k, squash * k, (1 + (1 - squash) * 0.6) * k);
+  r.position.y = y + Math.sin(up * Math.PI * 0.8) * (M.k.big ? 3.2 : 1.5); r.rotation.y = M.yaw + up * up * 14;
+  for (const l of r.userData.eyes || []) l.scale.y = 0.08;
+  if (up >= 1 && !M.puffed) { M.puffed = true; spawn('elemBurst', { x: M.x, y: r.position.y, z: M.z, element: 'none', radius: M.k.big ? 2.6 : 1.2 }); }
+  if (up >= 1) r.visible = false;
+}
 function pose(M, dt, pd) {
   const rig = M.rig, k = M.k, see = k.big ? SEE_BIG : SEE_SMALL;
   rig.root.visible = pd < see && !(M.gone && M.deadT > 3.5);
   if (!rig.root.visible) return;
-  const y = ground(M.x, M.z);
+  const y = ground(M.x, M.z) + ((M.e && M.e._airY) || 0);
   rig.root.position.set(M.x, y, M.z);
   rig.root.rotation.set(0, M.yaw, 0);
   rig.root.scale.set(1, 1, 1);
+  if (M.phase === 'dead') { farewell(M, y); return; }
   if (pd > ANIM_NEAR && M.phase === 'calm') return;            // far: stand still, no limb work
   const walking = M.moved > 0.002;
   M.breath += dt * (walking ? 9 : M.act === 'sleep' ? 1 : 2.5);
   const m = M.move && k.moves[M.move];
   const w = M.phase === 'windup' && m ? Math.min(1, M.t / m.windup) : 0;
+  // soft all over: it breathes, gathers itself before a blow, stretches into it and gives way when it is hit
+  const gather = w * w * (3 - 2 * w), hit = Math.max(0, M.jolt || 0) / 0.22, hop = walking ? Math.abs(Math.sin(M.breath)) : 0.5;
+  const q = 0.018 * Math.sin(M.breath) + (walking ? (hop - 0.5) * 0.07 : 0) - 0.15 * gather + (M.phase === 'active' && m ? 0.16 * Math.sin(Math.min(1, M.t / m.active) * Math.PI) : 0) - 0.12 * hit + (gather > 0.85 ? 0.012 * Math.sin(M.t * 60) : 0);
+  rig.root.scale.set(1 - q * 0.55, 1 + q, 1 - q * 0.55);
+  const lids = rig.root.userData.eyes, shut = M.act === 'sleep' && M.phase === 'calm' ? 0.93 : M.phase === 'stagger' ? 0.6 : (M.breath + M.idx * 3) % 9 < 0.3 ? 0.9 : gather * 0.35;
+  if (lids) for (const l of lids) l.scale.y = 1 - shut;
   // the warning sign: its tell part swells and glows through the windup
   const base = rig.tellMat.userData.base !== undefined ? rig.tellMat.userData.base : (rig.tellMat.userData.base = rig.tellMat.emissiveIntensity);
   rig.tellMat.emissiveIntensity = base + w * 1.6 + (M.act === 'warn' ? 0.6 + 0.4 * Math.sin(M.breath * 6) : 0);
   if (!M.broke || rig.tell !== rig.weak) rig.tell.scale.setScalar(1 + 0.35 * w);
+  if (M.jolt > 0) M.jolt -= dt;
   if (M.flash > 0) { M.flash -= dt; rig.weak.scale.setScalar((M.broke ? 0.55 : 1) * (1 + 0.2 * M.flash / 0.25)); }
   // legs and hops
   for (let i = 0; i < rig.legs.length; i++) rig.legs[i].rotation.x = walking ? Math.sin(M.breath + i * (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.5 : 0;
@@ -438,7 +543,7 @@ function pose(M, dt, pd) {
   rig.head.rotation.x = 0;
   // moods
   if (M.act === 'sleep' && M.phase === 'calm') {
-    rig.root.scale.set(1, 0.82, 1);
+    rig.root.scale.set(1.06, 0.8 + 0.03 * Math.sin(M.breath), 1.06);
     rig.head.rotation.x = 0.4;
     if (k.id === 'conebrisk') rig.head.scale.setScalar(0.01); else if (rig.head.scale.x < 1) rig.head.scale.setScalar(1);
   } else if (rig.head.scale.x < 1) rig.head.scale.setScalar(1);
@@ -452,17 +557,21 @@ function pose(M, dt, pd) {
   if (M.phase === 'active' && m && m.kind === 'spin') rig.root.rotation.y = M.yaw + M.t / m.active * Math.PI * 2;
   if ((M.phase === 'active' && m && (m.shape === 'leap' || m.kind === 'swoop'))) rig.root.position.y += Math.sin(Math.min(1, M.t / m.active) * Math.PI) * (k.big ? 3 : 1.4);
   if (M.phase === 'stagger') rig.root.rotation.z = Math.sin(M.t * 10) * 0.08;
-  if (M.phase === 'dead') { rig.root.rotation.z = Math.min(1.5, M.deadT * 1.5); rig.root.position.y -= Math.min(1, M.deadT * 0.3) * (k.big ? 1.5 : 0.5); }
 }
 
 // ---------------------------------------------------------------- frame -------------------------------------------------
 function tick(M, dt) {
   const p = G.player.pos, pd = Math.hypot(p.x - M.x, p.z - M.z);
   M.moved = 0;
+  if (M.S) M.S.tick(inReach('mon_' + M.k.id, p.x, p.z));
+  if (M.S && M.S.asking) return;                             // the room is about to say how it stands
+  if (live(M) && M.S.gone !== M.gone) {                      // the room knows best: it fell before I came, or it is back
+    if (M.S.gone) { M.gone = true; M.phase = 'dead'; M.deadT = 99; M.diedAt = G.time.now; release(M); } else if (M.deadT > 6) { M.gone = false; M.phase = 'calm'; setAct(M, 'graze'); mend(M); placeAtHome(M); M.rig.root.rotation.set(0, 0, 0); }
+  }
   if (M.gone) {
     M.deadT += dt;
     if (M.e && M.deadT > 3.5) release(M);
-    if (G.time.now - M.diedAt > RETURN_S && pd > 100) { M.gone = false; M.phase = 'calm'; setAct(M, 'graze'); M.broke = false; M.perfect = 0; M.helped = false; M.rig.weak.scale.setScalar(1); M.rig.root.rotation.set(0, 0, 0); placeAtHome(M); }
+    if (!live(M) && G.time.now - M.diedAt > RETURN_S && pd > 100) { M.gone = false; M.phase = 'calm'; setAct(M, 'graze'); M.broke = false; M.perfect = 0; M.helped = false; M.rig.weak.scale.setScalar(1); M.rig.root.rotation.set(0, 0, 0); placeAtHome(M); }
     pose(M, dt, pd);
     return;
   }
@@ -475,8 +584,11 @@ function tick(M, dt) {
     if (M.e && M.e.hp < M.e.maxHp && M.e.alive && M.phase === 'calm') wake(M);       // something hurt it
     if (M.e && !M.e.alive) die(M);
   } else fight(M, dt, pd);
+  if (M.e && !M.gone && !M.k.big) shoved(M, dt);
+  if (live(M) && !M.gone && M.e) { if (leads(M)) tellAll(M); }
+  if (M.S && M.e && !M.gone) bossBar(M.e, M.def, M.phase !== 'calm' && M.phase !== 'home' && pd < 60);
   const e = M.e;
-  if (e && !e.removed) { e.x = M.x; e.z = M.z; e.y = ground(M.x, M.z); e.yaw = M.yaw; e.stateT += dt; if (M.phase === 'calm') e.state = M.act === 'sleep' ? 'sleep' : 'idle'; }
+  if (e && !e.removed) { e.x = M.x; e.z = M.z; e.y = ground(M.x, M.z) + (e._airY || 0); e.yaw = M.yaw; e.stateT += dt; if (M.phase === 'calm') e.state = M.act === 'sleep' ? 'sleep' : 'idle'; }
   pose(M, dt, pd);
 }
 
@@ -492,11 +604,26 @@ export function card(id) {
   return { name: k.name, danger: dangerWord(k.danger), big: k.big, look: k.look, habits: k.habits, warn: k.warn, weak: k.weak.text,
     tells: Object.keys(k.moves).map((n) => ({ move: n, kind: k.moves[n].kind, tell: k.moves[n].tell })), mats: k.mats.map((m) => m.name) };
 }
+/** The big ones on the map, in the same form as world foes (worldboss/index.js draws them with its own). */
+export function mapHtml(mk, icon) {
+  return mons.filter((M) => M.k.big).map((M) => mk(homes[M.k.id].x, homes[M.k.id].z, 'mk-boss' + (M.gone ? ' done' : ''), icon('boss', M.gone ? '#b9b4c8' : '#e8a23a'), 'wb:mon_' + M.k.id,
+    M.k.name + ' (' + dangerWord(M.k.danger) + ', ' + word(M) + ')')).join('');
+}
+const word = (M) => (M.gone ? 'gone for now' : M.phase !== 'calm' ? 'fighting' : M.act === 'sleep' ? 'asleep' : 'about');
+export function mapCard(id) {
+  const M = mons.find((q) => q.k.id === id); if (!M || !M.k.big) return '';
+  const k = M.k;
+  return '<div class="q-type">Wild monster · ' + dangerWord(k.danger) + '</div><div class="q-name">' + k.name + '</div><p class="flavour">' + k.look + '</p>' +
+    '<p>By day it ' + k.habits.day + '. At night it ' + k.habits.night + '.</p>' +
+    '<p>' + Object.values(k.moves).map((m) => { const s = m.tell.charAt(0).toUpperCase() + m.tell.slice(1); return s + ': ' + ({ parry: 'parry or dash', dodge: 'dash away', jump: 'jump' })[(ANSWER[m.kind] || 'dodge')] + '.'; }).join(' ') + '</p>' +
+    '<p>Its weak point is ' + k.weak.text + '. It leaves ' + k.mats[0].name + ' and ' + k.mats[1].name + ', and ' + k.mats[2].name + ' if you break it.</p>';
+}
 export const info = () => mons.map((M) => ({ id: M.k.id, x: Math.round(M.x), z: Math.round(M.z), phase: M.phase, act: M.act, gone: M.gone, broke: M.broke, hp: M.e ? M.e.hp : 0, maxHp: M.e ? M.e.maxHp : 0 }));
 /** Testing (Try things panel or console): bring a kind's whole home next to you, wake one, make a squabble. */
 export const debug = {
   bring(id) {
     const k = MONSTERS[id]; if (!k) return 'unknown monster';
+    if (k.big && G.sys.net && G.sys.net.live) return 'in a shared world the big ones stay where everybody can find them';
     const p = G.player.pos, yaw = G.player.yaw || 0, d = k.big ? 22 : 14;
     const h = homes[id]; h.x = p.x + Math.sin(yaw) * d; h.z = p.z + Math.cos(yaw) * d; h.fixed = false;
     for (const M of mons) if (M.k === k) { release(M); M.gone = false; M.phase = 'calm'; setAct(M, 'graze'); M.broke = false; M.rig.weak.scale.setScalar(1); M.rig.root.rotation.set(0, 0, 0); }

@@ -1,6 +1,6 @@
-// Aglit World server — engine.mjs
-// Where live replies come from. An engine is { status() -> { live, why }, warm(), say(job, { signal, onText }) -> Promise<end>, close() }:
-//   job = { system, turns: [[said, answered]], text, max }, onText(everything so far), end = 'ok' | 'refused' | 'busy' | 'error' | 'cancelled'.
+// Aglit World server — apple.mjs
+// Where live replies come from. An engine is { status() -> { live, why }, warm(), say(job, { signal, onText, onWhy }) -> Promise<end>, close() }:
+//   job = { system, turns: [[said, answered]], text, max }, onText(everything so far), end = 'ok' | 'refused' | 'busy' | 'error' | 'cancelled'; onWhy(reason) comes before an error.
 //   apple()   Apple's on-device model on this Mac, through helper.swift (built once into a cache folder outside the game)
 //   remote()  the same model on another Mac that runs service.mjs: for a game server inside a virtual machine or on Linux
 // Another provider is one more function of this shape, passed to attach() as `engine`. None that costs money is included or called.
@@ -34,7 +34,7 @@ export function apple({ helper = null, cache = CACHE, log = () => {} } = {}) {
   let state = 'off', why = 'not started', child = null, starting = null, job = null, seq = 0, closed = false, diedAt = [], againAt = 0, warmAt = 0, ending = 0, stuck = null;
   const set = (s, w = '') => { if (s !== state || w !== why) log('voice: ' + s + (w ? ' (' + w + ')' : '')); state = s; why = w; };
   const send = (o) => { try { child.stdin.write(JSON.stringify(o) + '\n'); return true; } catch { return false; } };
-  const finish = (end) => { const j = job; job = null; if (j) j.done(end); };
+  const finish = (end, why_ = '') => { const j = job; job = null; if (j) { if (why_) j.onWhy(String(why_).slice(0, 600)); j.done(end); } };
 
   async function start() {
     if (closed) return;
@@ -48,7 +48,7 @@ export function apple({ helper = null, cache = CACHE, log = () => {} } = {}) {
     await new Promise((ready) => {
       const c = child = spawn(cmd[0], cmd.slice(1), { env: ENV, stdio: ['pipe', 'pipe', 'ignore'] });
       let buf = '';
-      const gone = (reason) => { if (child !== c) return; child = null; clearTimeout(slow); clearTimeout(stuck); ending = 0; if (state !== 'off') { diedAt.push(Date.now()); set('off', reason); } finish('error'); ready(); };
+      const gone = (reason) => { if (child !== c) return; child = null; clearTimeout(slow); clearTimeout(stuck); ending = 0; if (state !== 'off') { diedAt.push(Date.now()); set('off', reason); } finish('error', reason); ready(); };
       const slow = setTimeout(() => { set('off', 'the helper did not answer'); c.kill(); }, 60000);
       c.on('error', (err) => gone(err.code === 'ENOENT' ? 'the helper is missing' : 'the helper could not start')); c.on('exit', () => gone('the helper stopped')); c.stdin.on('error', () => {});
       c.stdout.setEncoding('utf8');
@@ -59,7 +59,7 @@ export function apple({ helper = null, cache = CACHE, log = () => {} } = {}) {
           let m; try { m = JSON.parse(line); } catch { continue; }
           if ('live' in m) { clearTimeout(slow); if (m.live) set('ready'); else { againAt = Date.now() + 300000; set('off', 'Apple\'s model: ' + String(m.why).slice(0, 80)); } ready(); }
           else if (ending && m.id === ending) { if (m.end) { ending = 0; clearTimeout(stuck); } }
-          else if (job && m.id === job.id) { if (typeof m.text === 'string') job.onText(m.text); else if (m.end) finish(m.end); }
+          else if (job && m.id === job.id) { if (typeof m.text === 'string') job.onText(m.text); else if (m.end) finish(m.end, m.why); }
         }
       });
     });
@@ -71,17 +71,17 @@ export function apple({ helper = null, cache = CACHE, log = () => {} } = {}) {
     /** Load the model ahead of a likely question: the first reply after a long rest is otherwise several times slower. */
     warm() { if (state === 'ready' && !job && Date.now() - warmAt > 30000) { warmAt = Date.now(); send({ warm: true }); } },
     /** One at a time: the caller queues. */
-    async say({ system, turns, text, max }, { signal, onText }) {
+    async say({ system, turns, text, max, temperature = 0.7 }, { signal, onText, onWhy = () => {} }) {
       await wake();
-      if (state !== 'ready' || job) return job ? 'busy' : 'error';
+      if (state !== 'ready' || job) { if (!job) onWhy(why || state); return job ? 'busy' : 'error'; }
       if (signal.aborted) return 'cancelled';
       return new Promise((done) => {
         const id = ++seq;
         // a reply that does not stop when told would hold up everybody after it: then the helper is replaced
         const stop = () => { ending = id; const c = child; clearTimeout(stuck); stuck = setTimeout(() => { if (c && c === child) c.kill('SIGKILL'); }, 5000); send({ cancel: id }); finish('cancelled'); };
-        job = { id, onText, done: (end) => { signal.removeEventListener('abort', stop); done(end); } };
+        job = { id, onText, onWhy, done: (end) => { signal.removeEventListener('abort', stop); done(end); } };
         signal.addEventListener('abort', stop, { once: true });
-        if (!send({ id, system, turns, text, max, temperature: 0.7 })) finish('error');
+        if (!send({ id, system, turns, text, max, temperature })) finish('error', 'the helper takes no more questions');
       });
     },
     close() { clearTimeout(stuck); closed = true; state = 'off'; why = 'closed'; if (child) child.kill(); },

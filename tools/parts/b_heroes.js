@@ -48,9 +48,9 @@ export const HEROES = {
     id: 'sorrel', name: 'Sorrel', fullName: 'Sorrel Embergale', title: 'Junior Lantern Warden',
     element: 'ember', weaponType: 'sword', startWeapon: 'wardens_brand',
     base: { hp: 980, atk: 24, def: 48 },
-    bio: 'Newest of the Lantern Wardens and the fastest courier Lanternrest ever had, mostly because he never ' +
+    bio: 'Newest of the Lantern Wardens and the fastest courier Dwampville ever had, mostly because he never ' +
          'remembers to stop. Carries a blade that smoulders when he gets excited, which is always.',
-    quote: 'If a lamp has gone out, somebody has to go and light it. Might as well be somebody quick!',
+    quote: 'If a dwamp has gone out, somebody has to go and light it. Might as well be somebody quick!',
     colors: { primary: '#e8432e', secondary: '#fff1d6', accent: '#ffc83a', ui: '#ff6a3d' },
     model: {
       height: 1.58, headScale: 1.12, build: 'slim', skin: '#ffe0c4',
@@ -338,7 +338,7 @@ export const RELICS = {
   hollow_star_fragment: rl('hollow_star_fragment', 'Hollow Star Fragment', 'charm', 5, { crit: 0.12, critDmg: 0.25 }, 'A piece of whatever used to be up there. It hums at night.'),
   wardens_seal:      rl('wardens_seal', "Warden's Seal", 'sigil', 2, { defPct: 0.10 }, 'Wax, twine and a promise to come back.'),
   gloomkin_trophy_mask: rl('gloomkin_trophy_mask', 'Gloomkin Trophy Mask', 'sigil', 3, { atkPct: 0.08, crit: 0.04 }, 'Worn on the belt. The eyes still follow lanterns.'),
-  seal_of_the_long_road: rl('seal_of_the_long_road', 'Seal of the Long Road', 'sigil', 3, { energyRate: 0.16 }, 'Stamped at every Waylamp on the island, twice.'),
+  seal_of_the_long_road: rl('seal_of_the_long_road', 'Seal of the Long Road', 'sigil', 3, { energyRate: 0.16 }, 'Stamped at every Waydwamp on the island, twice.'),
   crown_sigil_replica: rl('crown_sigil_replica', 'Crown Sigil Replica', 'sigil', 4, { atkPct: 0.14 }, 'A fair copy of the keys to the Hollow Crown. Opens nothing; inspires plenty.'),
   tidewoven_band:    rl('tidewoven_band', 'Tidewoven Band', 'sigil', 4, { hpPct: 0.14, skillCdr: 0.08 }, 'Fen-reed plaited wet and never allowed to dry.'),
   sigil_of_the_unblinking: rl('sigil_of_the_unblinking', 'Sigil of the Unblinking', 'sigil', 5, { elemAll: 0.20, skillCdr: 0.10 }, 'An eye in pale stone. It has been open since before the fall.'),
@@ -356,14 +356,14 @@ function it(id, name, type, rarity, icon, desc, extra) { return Object.assign({ 
 export const ITEMS = {
   // --- forge materials
   skyiron_ore:     it('skyiron_ore', 'Skyiron Ore', 'material', 2, 'ore', 'Dull grey until struck, then it rings like a bell. Weapon upgrade material.', { price: 60 }),
-  starsteel_ingot: it('starsteel_ingot', 'Starsteel Ingot', 'material', 3, 'ingot', 'Skyiron folded with starlight. Brannoc charges extra for the folding.', { price: 320 }),
+  starsteel_ingot: it('starsteel_ingot', 'Starsteel Ingot', 'material', 3, 'ingot', 'Skyiron folded with starlight. Jo charges extra for the folding.', { price: 320 }),
   hollow_core:     it('hollow_core', 'Hollow Core', 'material', 4, 'core', 'The cold lantern at the centre of a Glasswright. Needed for master-level upgrades.', { sell: 400 }),
   crown_fragment:  it('crown_fragment', 'Fragment of the Crown', 'material', 5, 'crown', 'A sliver of the Unlit Crown. Unlocks the final rank of a technique.', { sell: 900 }),
   gleam_dust:      it('gleam_dust', 'Gleam Dust', 'material', 2, 'dust', 'What is left when a relic is polished. Used to polish other relics.', { price: 80 }),
   insight_scroll:  it('insight_scroll', 'Insight Scroll', 'scroll', 3, 'scroll', 'Notes from Wardens past. Used to improve skills and ultimates.', { sell: 150 }),
   // --- monster drops
   cracked_mask:    it('cracked_mask', 'Cracked Mask', 'material', 1, 'mask', 'Gloomkin wear them. Nobody has seen what is underneath, and everyone has agreed not to look.', { sell: 12 }),
-  lamp_oil:        it('lamp_oil', 'Stolen Lamp Oil', 'material', 1, 'oil', 'Gloomkin collect it by the thimble. Burns blue.', { sell: 14 }),
+  lamp_oil:        it('lamp_oil', 'Stolen Dwamp Oil', 'material', 1, 'oil', 'Gloomkin collect it by the thimble. Burns blue.', { sell: 14 }),
   wisp_filament:   it('wisp_filament', 'Wisp Filament', 'material', 2, 'filament', 'A glowing thread from a Driftwisp. Faintly ticklish.', { sell: 26 }),
   shell_plate:     it('shell_plate', 'Shell Plate', 'material', 2, 'plate', 'A slab of Shellback carapace, still humming with its element.', { sell: 34 }),
   puff_spore:      it('puff_spore', 'Puff Spore', 'material', 1, 'spore', 'Handle gently. Handle very gently.', { sell: 12 }),
@@ -377,6 +377,7 @@ export const ITEMS = {
   pine_nut:        it('pine_nut', 'Bluepine Nut', 'gather', 1, 'nut', 'Resinous and rich. The squirrels of Pinecrown consider this theft.', { price: 16 }),
   honeycomb:       it('honeycomb', 'Ridge Honeycomb', 'gather', 2, 'honey', 'Highland bees make it from pine blossom. Dark and smoky.', { price: 34 }),
   glowcap:         it('glowcap', 'Glowcap', 'gather', 2, 'mushroom', 'A marsh mushroom that glows teal. Safe to eat; alarming to digest.', { price: 30 }),
+  purple_iris:     it('purple_iris', 'Purple Iris', 'gather', 2, 'lotus', 'Three violet petals held high and three hanging low. Apu and Yi trade the first flowers of spring.', { price: 22 }),
   fen_lotus:       it('fen_lotus', 'Fen Lotus', 'gather', 2, 'lotus', 'Opens only in rain. Brews into a tea that sharpens the mind.', { price: 36 }),
   silverfin:       it('silverfin', 'Silverfin', 'gather', 2, 'fish', 'A quick little fish found at reedy shorelines.', { price: 32 }),
   emberroot:       it('emberroot', 'Emberroot', 'gather', 2, 'root', 'A tuber that grows beside lava cracks and comes out of the ground already roasted.', { price: 34 }),
@@ -393,7 +394,7 @@ export const ITEMS = {
   emberroot_curry: it('emberroot_curry', 'Emberroot Curry', 'food', 3, 'curry', 'Brings a tear to the eye. Crit rate +10% and crit damage +20% for 3 minutes.', { price: 280, use: { buff: { id: 'food_crit', name: 'Fired Up', dur: 180, stats: { crit: 0.10, critDmg: 0.20 } }, target: 'party' } }),
   frostmint_sorbet: it('frostmint_sorbet', 'Frostmint Sorbet', 'food', 3, 'sorbet', 'Numbs the tongue and, apparently, the rest of you. DEF +30% for 3 minutes.', { price: 240, use: { buff: { id: 'food_def', name: 'Cool-Headed', dur: 180, stats: { defPct: 0.30 } }, target: 'party' } }),
   lantern_cake:    it('lantern_cake', 'Lantern Cake', 'food', 3, 'cake', 'A festival cake with a sugar flame. Revives a fallen hero with 35% HP.', { price: 300, use: { revive: 0.35, target: 'hero' } }),
-  lanternrest_feast: it('lanternrest_feast', 'Lanternrest Feast', 'food', 4, 'feast', 'Everything good on one table. Heals the party for 45% HP and grants ATK +10%, DEF +10% for 5 minutes.', { price: 700, use: { heal: { frac: 0.45, flat: 300 }, buff: { id: 'food_feast', name: 'Well Fed', dur: 300, stats: { atkPct: 0.10, defPct: 0.10 } }, target: 'party' } }),
+  lanternrest_feast: it('lanternrest_feast', 'Dwampville Feast', 'food', 4, 'feast', 'Everything good on one table. Heals the party for 45% HP and grants ATK +10%, DEF +10% for 5 minutes.', { price: 700, use: { heal: { frac: 0.45, flat: 300 }, buff: { id: 'food_feast', name: 'Well Fed', dur: 300, stats: { atkPct: 0.10, defPct: 0.10 } }, target: 'party' } }),
   phial_of_dawn:   it('phial_of_dawn', 'Phial of Dawn', 'food', 4, 'phial', 'Bottled first light. Revives a fallen hero with 60% HP.', { price: 520, use: { revive: 0.60, target: 'hero' } }),
   // --- experience
   lore_leaf:       it('lore_leaf', 'Lore Leaf', 'xp', 2, 'leaf', 'A pressed page of field notes. Grants 250 XP to a hero.', { price: 120, xp: 250 }),
@@ -434,7 +435,7 @@ export const SHOPS = {
     { item: 'meadow_wheat', price: 10, stock: 12 }, { item: 'wild_egg', price: 16, stock: 8 }, { item: 'honeycomb', price: 34, stock: 4 },
     { item: 'recipe:lantern_cake', price: 450, stock: 1 },
   ] },
-  brannoc: { id: 'brannoc', name: 'Flint & Daughter', keeper: 'brannoc', stock: [
+  brannoc: { id: 'brannoc', name: 'Jojo\'s Flint', keeper: 'brannoc', stock: [
     { item: 'skyiron_ore', price: 60, stock: 10 }, { item: 'starsteel_ingot', price: 320, stock: 3 }, { item: 'gleam_dust', price: 80, stock: 6 },
     { item: 'weapon:tollkeepers_cutlass', price: 900, stock: 1 }, { item: 'weapon:thistlebow', price: 900, stock: 1 },
     { item: 'weapon:pocket_almanac', price: 900, stock: 1 }, { item: 'weapon:hayfork_of_renown', price: 900, stock: 1 },
@@ -444,7 +445,7 @@ export const SHOPS = {
     { item: 'lore_leaf', price: 120, stock: 5 }, { item: 'lore_folio', price: 520, stock: 2 }, { item: 'insight_scroll', price: 800, stock: 1 },
     { item: 'phial_of_dawn', price: 520, stock: 1 },
   ] },
-  brindle: { id: 'brindle', name: "Brindle's Travelling Emporium", keeper: 'brindle', stock: [
+  brindle: { id: 'brindle', name: "Gen's Travelling Emporium", keeper: 'brindle', stock: [
     { item: 'emberroot', price: 34, stock: 6 }, { item: 'ashpepper', price: 30, stock: 6 }, { item: 'frostmint', price: 34, stock: 4 },
     { item: 'recipe:glowcap_skewer', price: 500, stock: 1 },
     { item: 'recipe:lanternrest_feast', price: 1500, stock: 1 },

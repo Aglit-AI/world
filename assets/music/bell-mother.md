@@ -4,9 +4,9 @@ The song for the world boss the Temples team is building: the Bell Mother, who r
 Words, style text and plan are the project's own. The prompt names no artist, composer, game, film or existing song, and no
 reference audio is uploaded.
 
-**For testing only.** The audio is made on Suno's free plan, which allows personal, non-commercial use only (see README.md in
-this folder). Do not put the audio in any public repository, release, store build or paid product until the project owner
-confirms that a plan which allows it is in place. If it cannot be used, the game rings its own bells made in code.
+**The recording in use** was made on Suno's free plan, which allows non-commercial use only (see README.md in this folder). The
+project owner decided on 2026-12-23 to use it as it is. Replace it with a take from the paid plan before anything that earns money
+uses it.
 
 ## Lyrics (German, the version to sing)
 
@@ -141,9 +141,11 @@ the next bar line.
 Fight cues named by the Temples team (`bm_toll_low` D2, `bm_toll_mid` A2, `bm_toll_high` D3, `bm_toll_chord` D-F-A in
 phases 2 and 3, `bm_parry_ring`) are in the same key, so they always sit inside the music.
 
-Suno does not keep to a planned clock, and the takes run longer than the bar plan (they repeat the chorus). Until a take
-is downloaded and its section starts are measured, `BELL_MOTHER.times` in `src/bossong.js` stays empty and the game plays
-its own bells made in code, on exactly this bar grid.
+Suno does not keep to a planned clock. A third and a fourth take were made on 2026-12-22 with a fuller style text (number 1 in
+`next-songs.md`); one, 3:27 long, plays in the fight (see README.md). Its sections were found by measuring loudness and
+beat, not by ear: opening 0:00–0:43 (16 bars), storm 1:03–1:34 (12), finale 2:18–2:46 (11), ending from 3:20, so that the last low bell, at 3:23.0, falls on her last ring. Its bars are 2.5 to
+2.7 s long, so each section is played up to 7 % slower, at the same pitch, to make its bars exactly 2.73 s. Until it has
+loaded, or when it cannot be played, the game plays its own bells made in code, on exactly this bar grid.
 
 ## In the game
 

@@ -1,0 +1,12 @@
+// shapes/monster.js — being one of the wild monsters (monsters/). Their figures come from monsters/look.js; limbs.js moves them.
+import * as THREE from 'three';
+import { build } from '../monsters/look.js';
+import { limbed } from './limbs.js';
+
+export function make(kind, choice, scene) {
+  const r = build(kind.id), lamp = r.tellMat, base = lamp ? lamp.emissiveIntensity : 0; r.root.name = 'shape:' + kind.id; r.root.traverse((o) => { if (o.isMesh && !o.userData.isOutline) o.castShadow = true; });
+  const trunk = new THREE.Group(), legs = r.legs || []; for (const o of [...r.root.children]) if (!legs.includes(o)) trunk.add(o); r.root.add(trunk);          // all but the legs tips and bobs as one
+  const d = limbed(kind, scene, { ...r, body: trunk, gait: kind.gait || 'trot', leg: r.legs && r.legs.length ? r.legs[0].position.y : 0.5 }), update = d.update;
+  d.update = (dt, st) => { update(dt, st); if (lamp) lamp.emissiveIntensity = base + (st.act ? (st.act.v > 0 ? 1 - st.act.v : st.act.u) * 1.4 : 0); };       // the part that warns glows with every blow
+  return d;
+}

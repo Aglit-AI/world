@@ -75,7 +75,7 @@ try {
   const [s0, s1, s2] = [...new Map(spots.map((s) => [s.n, s])).values()];
 
   part('A public world with building off');
-  await start({});
+  await start({ buildWorlds: false });
   const W = new Bot('Wil');
   await W.enter(s0.wx, s0.wz);
   check('the map arrives once after welcome, with building off in a public world', W.count('bldmap') === 1 && W.got('bldmap').on === 0 && W.got('bldmap').sets.length === 6);
@@ -142,7 +142,7 @@ try {
 
   part('Refusals');
   const n0 = B.count('bldset');
-  A.send({ t: 'bld', n: s1.n, op: { t: 'lift', x: s1.x, z: s1.z, r: 2, n: 9, s: 1 } });       // Bo's spot, far from Ana
+  A.send({ t: 'bld', n: s2.n, op: { t: 'lift', x: s2.x, z: s2.z, r: 2, n: 9, s: 1 } });       // Cy's spot, 120 m from Ana (the reach is 60 m)
   await until(() => A.got('bldno', (m) => m.code === 'far'));
   check('a change far from the player is refused and the true map is sent back', A.got('bldno', (m) => m.code === 'far') && A.count('bldmap') >= 2);
   A.send({ t: 'bld', n: s0.n, op: { t: 'eval', code: 'alert(1)', x: s0.x, z: s0.z } });

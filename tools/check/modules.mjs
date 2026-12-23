@@ -37,7 +37,7 @@ function study(file, text) {
   code = code.replace(EXPORT_LIST, (all, list) => { for (const n of names(list)) info.exports.add(n.as); return blank(all); });
   for (const m of code.matchAll(EXPORT_DECL)) info.exports.add(m[1]);
   if (/^[ \t]*export\s+default\b/m.test(code)) info.exports.add('default');
-  code = code.replace(/^([ \t]*)export\s+default\s+/gm, '$1void ').replace(/^([ \t]*)export\s+(?=(?:async|function|class|const|let|var)\b)/gm, '$1')
+  code = code.replace(/^([ \t]*)export\s+default\s+/gm, '$1void ').replace(/^([ \t]*)export\s+(?=(?:async|function|class|const|let|var)\b)/gm, '$1await 0; ')   // await: an export that slipped into another function must not parse
     .replace(/\bimport\.meta\b/g, '__import_meta');
   for (const m of text.matchAll(DYNAMIC)) if (m[1] !== '`' || !m[2].includes('${')) info.dynamic.push({ spec: m[2], line: lineAt(text, m.index) });
   // A module that loads others through a variable (home, the Creator) lists them as strings: each listed file must exist.

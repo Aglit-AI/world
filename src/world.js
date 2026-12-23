@@ -1,7 +1,7 @@
 // =============================================================================
 // Lumenreach — world.js
 // The island itself: terrain meshes, sea, sky, sun/moon/stars, the Hollow, clouds,
-// fog, lights + sun shadow, day/night, weather, vegetation, Lanternrest, the
+// fog, lights + sun shadow, day/night, weather, vegetation, Dwampville, the
 // Hollow Crown ruins, scenic structures, camp dressing, updraft swirls, static
 // collision, the map canvas and every landmark prop (makeProp).
 // Imports only three, core, data and toon (CONTRACT §2). See CONTRACT §10.3.
@@ -16,8 +16,17 @@ import {
   WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, QUEST_OBJECTS, STRUCTURES,
 } from './data.js';
 import * as stage from './anime/env/stage.js';
-export { roofTop } from './anime/env/village.js';     // camera boom: a probe above open ground is clear, one under a roof is not
+import { raise as raiseCafe } from './cafe/raise.js';
+import * as daylight from './daylight/index.js';      // the hour and weather to show: always on the way, never jumping
+import * as feet from './daylight/feet.js';
+import { advance } from './daylight/clock.js';
+/** Something built fills this point: the camera boom asks (move/camera.js). */
+export const builtAt = (x, z, y) => { const q = CLIMB.solids.at(x, z, y); return q !== null && q.kind !== 'plant' && q.kind !== 'folk'; };
+import * as CLIMB from './climb/index.js';
+import { YARDS, HALF as YARD, inYard } from './hours/yards.js';
+import { raise as raiseChapel } from './chapel/raise.js';
 import { WALLS, FENCES, HEDGES, TREES, BEDS, POSTS, STRINGS, GATES, THINGS } from './lanternrest.js';
+import { SITE as VIK, SOLIDS as VIK_SOLIDS, at as vikAt } from './vik/who.js';
 import {
   INK, toonMat, glowMat, setRimColor, addOutline, outlineTree, instancedOutline,
   part, mergeGeometries, canvasTexture, softDotTexture, inkLimit,
@@ -427,7 +436,7 @@ function buildMapCanvas() {
     d[o] = toS(r); d[o + 1] = toS(g); d[o + 2] = toS(b); d[o + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
-  for (const b of VILLAGE.buildings) {             // the roofs of Lanternrest
+  for (const b of VILLAGE.buildings) {             // the roofs of Dwampville
     ctx.save(); ctx.translate((b.x + HALF) / SIZE * S, (b.z + HALF) / SIZE * S); ctx.rotate(-b.yaw);
     const w = b.w / SIZE * S, d2 = b.d / SIZE * S; ctx.fillStyle = 'rgba(60,44,70,.75)'; ctx.fillRect(-w / 2 - 0.4, -d2 / 2 - 0.4, w + 0.8, d2 + 0.8);
     ctx.fillStyle = b.roof; ctx.fillRect(-w / 2, -d2 / 2, w, d2); ctx.restore();
@@ -447,9 +456,13 @@ let dynX = new Float32Array(256), dynZ = new Float32Array(256), dynR = new Float
 let dynHandle = new Int32Array(256), dynCount = 0, nextHandle = 1;
 const _rcOut = { x: 0, z: 0, hit: false };
 
-function addStaticCircle(x, z, r) { _sc.push(x, z, r); }
+// how high things are: a number above the ground there, or { h, y: foot, lo: underside above the foot, kind, rise, ridge, dome } (climb/solids.js)
+const tall = (x, z, o, kind) => { const q = typeof o === 'number' ? { h: o } : o || {}, y = q.y === undefined ? heightAt(x, z) : q.y; return [q.lo === undefined ? -Infinity : y + q.lo, q.h === undefined ? Infinity : y + q.h, q.kind || kind, q.dome ? { dome: q.dome } : q.ridge ? { ridge: q.ridge, rise: q.rise } : null]; };
+function addStaticCircle(x, z, r, o, kind = 'wall') { _sc.push(x, z, r); CLIMB.land.add(CLIMB.round(x, z, r, ...tall(x, z, o, kind))); }
 /** Oriented box: centre, full width (local x), full depth (local z), yaw. */
-function addStaticBox(x, z, w, d, yaw) { _sb.push(x, z, w / 2, d / 2, Math.cos(yaw), Math.sin(yaw)); }
+function addStaticBox(x, z, w, d, yaw, o, kind = 'wall') { _sb.push(x, z, w / 2, d / 2, Math.cos(yaw), Math.sin(yaw)); addTop(x, z, w, d, yaw, o, kind); }
+/** Only for feet and hands: a roof, a platform, an awning. Nothing on the ground is stopped by it. */
+function addTop(x, z, w, d, yaw, o, kind = 'roof') { CLIMB.land.add(CLIMB.box(x, z, w / 2, d / 2, yaw, ...tall(x, z, o, kind))); }
 const cellOf = (v) => { const c = ((v + HALF) / GS) | 0; return c < 0 ? 0 : c >= GW ? GW - 1 : c; };
 
 function finalizeColliders() {
@@ -488,8 +501,9 @@ function finalizeColliders() {
  * Push the circle (x, z, r) out of every static obstacle and dynamic blocker.
  * Fills out = { x, z, hit } (a shared object when `out` is omitted) and returns it. Allocation free.
  */
-export function resolveCircle(x, z, r, out) {
+export function resolveCircle(x, z, r, out, feet) {
   if (!out) out = _rcOut;
+  if (feet !== undefined && feet === feet && x === x && z === z) return CLIMB.solids.resolve(x, z, r, feet, out);   // with a height: over low things, under roofs (climb/)
   let px = x, pz = z, hit = false;
   if (!(px === px) || !(pz === pz)) { out.x = x; out.z = z; out.hit = false; return out; } // NaN guard
   for (let pass = 0; pass < 3; pass++) {
@@ -527,6 +541,7 @@ export function resolveCircle(x, z, r, out) {
       }
     }
     if (extraColliders !== null && extraColliders(px, pz, r, _exOut)) { px = _exOut.x; pz = _exOut.z; moved = hit = true; }
+    if (raisedColliders !== null && raisedColliders(px, pz, r, _exOut)) { px = _exOut.x; pz = _exOut.z; moved = hit = true; }
     for (let i = 0; i < dynCount; i++) {
       const dx = px - dynX[i], dz = pz - dynZ[i], rr = r + dynR[i], d2 = dx * dx + dz * dz;
       if (d2 < rr * rr) {
@@ -545,7 +560,12 @@ let extraColliders = null;
 const _exOut = { x: 0, z: 0 };
 /** One more set of obstacles, asked once per pass: fn(x, z, r, out) pushes the circle out, fills out {x, z} and returns true when it moved. */
 export function setExtraColliders(fn) { extraColliders = typeof fn === 'function' ? fn : null; }
+let raisedColliders = null;
+/** The same for walls and ramps that players put up (src/raise/). */
+export function setRaisedColliders(fn) { raisedColliders = typeof fn === 'function' ? fn : null; }
 
+CLIMB.addSource({ near(x, z, r, visit) { for (let i = 0; i < dynCount; i++) if (Math.abs(dynX[i] - x) <= dynR[i] + r && Math.abs(dynZ[i] - z) <= dynR[i] + r) visit({ x: dynX[i], z: dynZ[i], r: dynR[i], lo: -Infinity, top: dynTop.get(dynHandle[i]) ?? Infinity, kind: dynTop.has(dynHandle[i]) ? 'thing' : 'folk' }); } });
+const dynTop = new Map();   // handle -> height of its top, for those that have one: { h } above the ground
 /** Add a dynamic circular blocker. Returns a numeric handle (never reused) for removeObstacle. */
 export function addObstacle(o) {
   if (!o || !(o.r > 0) || !Number.isFinite(o.x) || !Number.isFinite(o.z)) return 0;
@@ -553,13 +573,21 @@ export function addObstacle(o) {
     const grow = (a, T) => { const b = new T(a.length * 2); b.set(a); return b; };
     dynX = grow(dynX, Float32Array); dynZ = grow(dynZ, Float32Array); dynR = grow(dynR, Float32Array); dynHandle = grow(dynHandle, Int32Array);
   }
-  dynX[dynCount] = o.x; dynZ[dynCount] = o.z; dynR[dynCount] = o.r; dynHandle[dynCount] = nextHandle;
+  dynX[dynCount] = o.x; dynZ[dynCount] = o.z; dynR[dynCount] = o.r; dynHandle[dynCount] = nextHandle; if (o.h > 0) dynTop.set(nextHandle, heightAt(o.x, o.z) + o.h);
   dynCount++;
   return nextHandle++;
 }
+/** A felled tree stops nobody, a standing one does (wood/). x, z: where it was planted. */
+export function treeSolid(x, z, on) {
+  const c = cellOf(z) * GW + cellOf(x);
+  for (let k = cellStart[c]; k < cellStart[c + 1]; k++) { const i = cellItems[k]; if (i >= 0 && Math.abs(cX[i] - x) < 0.4 && Math.abs(cZ[i] - z) < 0.4) { if (!on && cR[i] === cR[i]) { downR.set(i, cR[i]); cR[i] = NaN; } else if (on && downR.has(i)) { cR[i] = downR.get(i); downR.delete(i); } } }
+  CLIMB.land.near(x, z, 0.5, (q) => { if (q.kind === 'plant' && q.r !== undefined && Math.abs(q.x - x) < 0.4 && Math.abs(q.z - z) < 0.4) { q.lo = on ? -Infinity : Infinity; q.top = on ? Infinity : -Infinity; } });
+}
+const downR = new Map();
 /** Remove a blocker by handle. Unknown / stale handles are ignored. */
 export function removeObstacle(handle) {
   if (!handle) return;
+  dynTop.delete(handle);
   for (let i = 0; i < dynCount; i++) {
     if (dynHandle[i] !== handle) continue;
     const last = --dynCount;
@@ -576,6 +604,7 @@ function buildKeepList() {
   for (const k in VILLAGE.props) add(VILLAGE.props[k].x, VILLAGE.props[k].z, 3.2);
   for (const w of WAYPOINTS) add(w.x, w.z, 3);
   for (const s of SHRINES) add(s.x, s.z, 9);
+  for (const y of YARDS) add(y.x, y.z, 14.5);                        // the ringers' yards (hours/)
   for (const c of CHESTS) add(c.x, c.z, 2);
   for (const s of SHARDS) add(s.x, s.z, 1.8);
   for (const q of QUEST_OBJECTS) add(q.x, q.z, 2);
@@ -706,7 +735,7 @@ function buildSky() {
   skyMesh.userData.noOutline = true;
   skyMesh.visible = false;           // the painted sky (anime/env/sky.js) draws instead
   scene.add(skyMesh);
-  stage.makeSky();
+  stage.makeSky(); feet.init(scene); G.sys.daylight = daylight;
 
   sunLight = new THREE.DirectionalLight(0xffffff, 2.2);
   sunLight.shadow.bias = -0.0005;
@@ -1006,21 +1035,20 @@ function updateWeather(dt, playing) {
     if (odds[env.weather] === undefined && env.weatherT > 8) env.weatherT = 8; // this weather does not belong here: move on soon
     if (!(env.weatherT > 0)) setWeather(pickWeather(env.biome));
   }
-  const real = WEATHER[env.weather], w = (env.show && WEATHER[env.show.weather]) || real;     // env.show: what the own world shows (src/creator/mood.js); the true weather runs on
-  fogMul = damp(fogMul, w.fog, 0.35, dt);
-  lightMul = damp(lightMul, w.light, 0.35, dt);
-  env.wetness = clamp01(env.wetness + (real.wet ? dt / 18 : -dt / 70));
+  const at = G.mode === 'title' || G.mode === 'boot' ? PAINT_TITLE : G.player.pos, m = daylight.update(dt, at.x, at.z);      // amounts, never the name; the own world's weather (env.show) is in them
+  fogMul = m.fog; lightMul = m.lum;
+  env.wetness = clamp01(env.wetness + (WEATHER[env.weather].wet ? dt / 30 : -dt / 90));
   // wind: a slowly wandering direction, stronger in rough weather
   windAng += dt * 0.02 * (1 + Math.sin(U.time.value * 0.05));
-  windMag = damp(windMag, w.lightning ? 1.7 : w.wet ? 1.15 : w.id === 'snow' || w.id === 'ashfall' ? 0.95 : 0.7, 0.3, dt);
+  windMag = m.wind;
   const gust = 1 + 0.25 * Math.sin(U.time.value * 0.37) + 0.12 * Math.sin(U.time.value * 1.13);
   env.windX = Math.cos(windAng) * windMag * gust; env.windZ = Math.sin(windAng) * windMag * gust;
   U.wind.value.set(env.windX, env.windZ);
 
   // particles: fade the old kind out, swap, fade the new one in
-  const want = w.particles && WX[w.particles] ? w.particles : null;
+  let want = null, much = 0.004; for (const k in FALLS) if (m[k] > much) { much = m[k]; want = FALLS[k]; }
   if (wxType !== want) {
-    wxK = Math.max(0, wxK - dt * 0.5);
+    wxK = Math.max(0, wxK - dt * 0.25);
     if (wxK <= 0) {
       wxType = want;
       if (want) {
@@ -1030,7 +1058,7 @@ function updateWeather(dt, playing) {
         wxPoints.material.blending = d.additive ? THREE.AdditiveBlending : THREE.NormalBlending;
       }
     }
-  } else if (want) wxK = Math.min(1, wxK + dt * 0.25);
+  } else if (want) wxK += clamp(much - wxK, -dt * 0.25, dt * 0.25);
   const vis = wxType !== null && wxK > 0.001;
   wxPoints.visible = vis;
   if (vis) {
@@ -1045,7 +1073,7 @@ function updateWeather(dt, playing) {
 
   // lightning
   flashT += dt;
-  if (w.lightning && playing) {
+  if (m.storm > 0.6 && playing) {
     lightningT -= dt;
     if (lightningT <= 0) {
       lightningT = rand.range(5, 14);
@@ -1072,10 +1100,9 @@ function updateClock(dt) {
   const t = G.time, mode = G.mode;
   const rate = mode === 'play' || mode === 'dialogue' || mode === 'dead' ? 1 : mode === 'title' ? 0.2 : 0;
   if (!Number.isFinite(t.hours)) t.hours = 8;
-  t.hours += dt * rate * (t.scale || 1) * 24 / C.DAY_LENGTH;
-  if (t.hours >= 24) {
-    t.hours -= 24;
-    if (rate === 1) { t.day = (t.day | 0) + 1; evDay.day = t.day; emit('env:newDay', evDay); }
+  const a = advance(t.hours, dt * rate * (t.scale || 1)); t.hours = a.h;
+  if (a.days > 0) {
+    if (rate === 1) { t.day = (t.day | 0) + a.days; evDay.day = t.day; emit('env:newDay', evDay); }
   }
   if (lastPhase === null) lastPhase = phaseForHour(t.hours);
   checkPhase(false);
@@ -1124,34 +1151,31 @@ function applyShadowQuality() {
 }
 
 // what the painted world (anime/env/stage.js) needs to know each frame
-const PAINT = { hours: 12, weather: 'clear', weights: new Float64Array(BIOME_IDS.length), flash: 0, relit: 0, windX: 0.7, windZ: 0.3, focus: null, lightDir, near: [] };
+const FALLS = { rain: 'rain', snow: 'snow', ash: 'ash', mist: 'motes' };      // amounts in daylight's mix -> particles
+const PAINT = { hours: 12, mix: daylight.mix, weights: new Float64Array(BIOME_IDS.length), flash: 0, relit: 0, windX: 0.7, windZ: 0.3, focus: null, lightDir, near: [] };
 let paintT = 0;
-function paintedWorld(dt) {
+function paintedWorld(dt, hours) {
   const title = G.mode === 'title' || G.mode === 'boot', home = G.sys.home, p = title ? PAINT_TITLE : home && home.tending ? home.focus : G.player.pos;   // while tending, light and shadows follow the view
   paintT -= dt;
   if (paintT <= 0) { paintT = 0.25; biomeWeights(p.x, p.z, PAINT.weights); }
-  PAINT.hours = shownHours(); PAINT.weather = (G.env.show && G.env.show.weather) || G.env.weather; PAINT.flash = flash; PAINT.windX = G.env.windX; PAINT.windZ = G.env.windZ; PAINT.focus = p;
+  PAINT.hours = hours; PAINT.flash = flash; PAINT.windX = G.env.windX; PAINT.windZ = G.env.windZ; PAINT.focus = p;
   PAINT.relit = G.quests && G.quests.flags && G.quests.flags.star_relit ? 1 : 0;
   // soft contact shade under whoever stands on the ground nearby
-  let n = 0;
-  const put = (x, z, r, s) => { const c = PAINT.near[n] || (PAINT.near[n] = { x: 0, z: 0, r: 0, s: 0 }); c.x = x; c.z = z; c.r = r; c.s = s; n++; };
-  if (!title) { const h = G.player.pos; put(h.x, h.z, 0.62, 0.6 * (1 - clamp01((h.y - heightAt(h.x, h.z)) / 2.5))); }
-  for (let i = 0; i < G.enemies.length && n < 8; i++) { const e = G.enemies[i]; if (e && e.alive && !e.removed && e.pos && Math.abs(e.pos.x - p.x) < 28 && Math.abs(e.pos.z - p.z) < 28) put(e.pos.x, e.pos.z, (e.radius || 0.6) * 1.35, 0.6); }
-  PAINT.near.length = n;
+  feet.near(p, PAINT.near, title ? null : G.player.pos, quality !== 'low');
   stage.update(dt, PAINT);
 }
 const shownHours = () => (G.env.show && G.env.show.hours !== null && G.env.show.hours !== undefined ? G.env.show.hours : G.time.hours);
 const PAINT_TITLE = { x: WORLD.titleCam.x, y: VILLAGE.groundY, z: WORLD.titleCam.z };
 
 function updateSky(dt) {
-  const env = G.env, hours = shownHours();
+  const env = G.env, hours = daylight.hour(shownHours(), dt);      // glides when somebody turned the clock
   sampleSky(hours);
   celestial(hours);
   const overcast = clamp01((1 - lightMul) / 0.42);
   const night = sky.stars;
   env.night = night; U.night.value = night;
   env.light = sky.light * lightMul;
-  paintedWorld(dt);
+  paintedWorld(dt, hours);
   env.sunX = lightDir.x; env.sunY = lightDir.y; env.sunZ = lightDir.z;
 
   // overcast greys the sky toward a flat tone of the same brightness
@@ -1508,6 +1532,8 @@ function vegMaterial(kind, def) {
   return m;
 }
 
+/** Tops of the scattered rocks, for size 1. */
+const ROCKY = { boulder: 1.12, basaltSpire: 3.6, iceSpike: 1.7, ruinPillar: 3.4 };
 function scatterVegetation() {
   const rng = makeRng(WORLD.seed + 77);
   const buckets = new Map();
@@ -1531,13 +1557,14 @@ function scatterVegetation() {
         if (slopeAt(x, z) > maxSlope) continue;
         if (isReserved(x, z, pad)) continue;
         if (solid && (!keepClear(x, z, def.collide * sc + 0.6) || roadDist(x, z) < 3.4 + def.collide * sc)) continue;
+        if (YARDS.some((Y) => Math.abs(x - Y.x) < 14 && Math.abs(z - Y.z) < 14 && inYard(Y, x, z))) continue;   // no flowers through the ringers' floors (hours/)
         const rgx = Math.min(VEG_REGIONS - 1, ((x + HALF) / VEG_RSIZE) | 0), rgz = Math.min(VEG_REGIONS - 1, ((z + HALF) / VEG_RSIZE) | 0);
         const key = (rgz * VEG_REGIONS + rgx) + '|' + biome + '|' + rule.kind;
         let arr = buckets.get(key);
         if (!arr) { arr = []; buckets.set(key, arr); }
         const y = def.water ? 0 : def.float ? h + 6 + rng() * 9 : h - (def.collide > 0 ? 0.12 * sc : 0.02);
         arr.push(x, y, z, sc, rot, tint);
-        if (def.collide > 0) addStaticCircle(x, z, def.collide * sc);
+        if (def.collide > 0) addStaticCircle(x, z, def.collide * sc, ROCKY[rule.kind] ? { h: ROCKY[rule.kind] * sc } : null, ROCKY[rule.kind] ? 'rock' : 'plant');
       }
     }
   }
@@ -1545,7 +1572,7 @@ function scatterVegetation() {
   return buckets;
 }
 
-/** The trees, hedges and flower beds of Lanternrest (lanternrest.js) join the wild ones, so they cost no extra draws. */
+/** The trees, hedges and flower beds of Dwampville (lanternrest.js) join the wild ones, so they cost no extra draws. */
 function villagePlants(buckets) {
   const rng = makeRng(5150);
   const add = (kind, x, z, sc) => {
@@ -1554,12 +1581,12 @@ function villagePlants(buckets) {
     if (!buckets.has(key)) buckets.set(key, []);
     buckets.get(key).push(x, heightAt(x, z) - 0.04, z, sc, rng() * TAU, rng.range(0.94, 1.06));
   };
-  for (const [kind, x, z, sc] of TREES) { add(kind, x, z, sc); addStaticCircle(x, z, 0.42 * sc); }
+  for (const [kind, x, z, sc] of TREES) { add(kind, x, z, sc); addStaticCircle(x, z, 0.42 * sc, null, 'plant'); }
   for (const [kind, x, z, n, r] of BEDS) for (let i = 0; i < n; i++) { const a = i * 2.4 + rng() * 0.8, d = r * Math.sqrt((i + 0.3) / n); add(kind, x + Math.cos(a) * d, z + Math.sin(a) * d, rng.range(0.7, 1.05)); }
   for (const run of HEDGES) for (let k = 0; k < run.length - 1; k++) {
     const [ax, az] = run[k], [bx2, bz2] = run[k + 1], len = Math.hypot(bx2 - ax, bz2 - az), n = Math.max(2, Math.round(len / 0.85));
     for (let i = 0; i <= n; i++) add('bush', lerp(ax, bx2, i / n) + rng.range(-0.08, 0.08), lerp(az, bz2, i / n) + rng.range(-0.08, 0.08), rng.range(0.76, 0.98));
-    addStaticBox((ax + bx2) / 2, (az + bz2) / 2, len + 0.8, 0.9, Math.atan2(az - bz2, bx2 - ax));
+    addStaticBox((ax + bx2) / 2, (az + bz2) / 2, len + 0.8, 0.9, Math.atan2(az - bz2, bx2 - ax), 1.05);
   }
 }
 
@@ -1775,7 +1802,8 @@ function dress(site, type, x, y, z, yaw, data, make) {
   if (!lights) { const k = make && make(); if (k) place(site, k, x, y, z, yaw); return null; }
   const c = Math.cos(yaw), s = Math.sin(yaw);
   for (const l of lights) addLamp(x + l[0] * c + l[2] * s, y + l[1], z - l[0] * s + l[2] * c, l[3], !!l[4]);
-  if (lights.step) { const [lx, lz, w, d] = lights.step; addStaticBox(x + lx * c + lz * s, z - lx * s + lz * c, w, d, yaw); }
+  if (lights.step) { const [lx, lz, w, d] = lights.step; addStaticBox(x + lx * c + lz * s, z - lx * s + lz * c, w, d, yaw, { y, h: 0.32 }); }
+  for (const t of lights.tops || []) { const [lx, lz, w, d, o] = t; addTop(x + lx * c + lz * s, z - lx * s + lz * c, w, d, yaw, { y, ...o }); }   // roofs and platforms
   return lights;
 }
 /** A thin square bar from point a to point b (ropes, wires). */
@@ -1964,7 +1992,7 @@ function signTexture(text, w, h) {
   });
 }
 /** Where each kind of house carries its name: [lx, y, lz out of the front wall, width, 'arm' (sticks out over the lane) | 'flat'] */
-const SIGN_AT = { hall: [0, 4.35, 0.86, 4.4, 'flat'], inn: [1.75, 3.25, 0.1, 2.0, 'arm'], smithy: [0, 2.36, 3.05, 3.0, 'flat'], tower: [0, 3.62, 0.34, 3.4, 'flat'], watchpost: [-1.45, 2.5, 0.42, 1.7, 'flat'] };
+const SIGN_AT = { vik: [0, 4.3, 0.35, 3.1, 'flat'], cafe: [0, 3.52, 0.5, 2.7, 'flat'], hall: [0, 4.35, 0.86, 4.4, 'flat'], inn: [1.75, 3.25, 0.1, 2.0, 'arm'], smithy: [0, 2.36, 3.05, 3.0, 'flat'], tower: [0, 3.62, 0.34, 3.4, 'flat'], watchpost: [-1.45, 2.5, 0.42, 1.7, 'flat'] };
 function addSign(site, b, y) {
   const at = SIGN_AT[b.kind]; if (!at) return;
   const [lx, ly, out, wide, how] = at, front = b.kind === 'tower' ? b.w / 2 - 0.55 : b.kind === 'watchpost' ? (b.w - 1.4) / 2 : (b.d - 0.9) / 2, arm = how === 'arm', h = arm ? 0.5 : 0.5;
@@ -1991,20 +2019,23 @@ function lampPostKit(tint = '#ffd27a', h = 3.3) {
 
 /** What each small thing blocks: [width, depth] of a box, or one radius. */
 const SOLID = { bench: [2.0, 0.6], planter: 0.78, flowerbed: 1.36, trough: [2.1, 0.9], pots: 0.4, wood: [2.5, 0.95], barrels: 0.62, garden: [4.0, 4.6], wagon: [2.0, 3.9], cart: [3.0, 1.1], baskets: 0.45 };
+/** And how high it is where one can stand on it. */
+const TOPS = { bench: 0.5, planter: 0.5, flowerbed: 0.24, trough: 0.6, pots: 0.5, wood: 1.0, barrels: 0.95, garden: 0.25, wagon: 1.0, cart: 0.9, baskets: 0.5 };
 function buildVillage() {
   const site = newKit(), V = VILLAGE, gy = heightAt(V.x, V.z), byId = {};
   for (const b of V.buildings) {
     const y = heightAt(b.x, b.z); byId[b.id] = b;
+    if (b.kind === 'cafe') { raiseCafe({ put: (...a) => dress(site, ...a), wall: addStaticBox, round: addStaticCircle, top: addTop, sign: (c, h) => addSign(site, c, h), stage }); continue; }   // cafe/: open in front
     let k = () => houseKit(b);   // builds the simple version
-    if (b.kind === 'tower') { k = () => towerKit(b); addStaticCircle(b.x, b.z, b.w / 2 - 0.15); }
-    else if (b.kind === 'watchpost') { k = () => watchpostKit(b); addStaticBox(b.x, b.z, b.w - 1.4, b.d - 1.4, b.yaw); }
-    else if (b.kind === 'stall') { k = () => stallKit(b.roof, b.wall, b.trim, b.w, b.d, b.h, false); addStaticBox(b.x, b.z, b.w, b.d * 0.8, b.yaw); }
-    else if (b.kind === 'well') { k = () => wellKit(b); addStaticCircle(b.x, b.z, 1.45); }
+    if (b.kind === 'tower') { k = () => towerKit(b); addStaticCircle(b.x, b.z, b.w / 2 - 0.15, { h: 10.9, dome: 3.4 }); }
+    else if (b.kind === 'watchpost') { k = () => watchpostKit(b); addStaticBox(b.x, b.z, b.w - 1.4, b.d - 1.4, b.yaw, 3.47); }
+    else if (b.kind === 'stall') { k = () => stallKit(b.roof, b.wall, b.trim, b.w, b.d, b.h, false); addStaticBox(b.x, b.z, b.w, b.d * 0.8, b.yaw, 1.0, 'thing'); }
+    else if (b.kind === 'well') { k = () => wellKit(b); addStaticCircle(b.x, b.z, 1.45, 1.0, 'thing'); }
     else if (b.kind === 'loomhouse') {       // open: only the posts and the low board wall at the back stand in the way
       k = () => { const q = newKit(); for (const sx of [-1, 1]) for (const sz of [-1, 1]) q.main.push(bx(b.trim, 0.2, b.h, 0.2, sx * (b.w / 2 - 0.3), b.h / 2, sz * (b.d / 2 - 0.3))); roofPart(q, b.roof, b.trim, b.trim, b.w / 2 + 0.3, b.d / 2 + 0.3, b.h, 1.6, 0.3); return q; };
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const p = toWorld(b.x, b.z, b.yaw, sx * (b.w / 2 - 0.3), sz * (b.d / 2 - 0.3)); addStaticCircle(p.x, p.z, 0.24); }
-      const p = toWorld(b.x, b.z, b.yaw, 0, -b.d / 2 + 0.3); addStaticBox(p.x, p.z, b.w - 0.6, 0.3, b.yaw);
-    } else addStaticBox(b.x, b.z, b.w - 0.9, b.d - 0.9, b.yaw);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const p = toWorld(b.x, b.z, b.yaw, sx * (b.w / 2 - 0.3), sz * (b.d / 2 - 0.3)); addStaticCircle(p.x, p.z, 0.24, b.h); }
+      const p = toWorld(b.x, b.z, b.yaw, 0, -b.d / 2 + 0.3); addStaticBox(p.x, p.z, b.w - 0.6, 0.3, b.yaw, 1.1);
+    } else addStaticBox(b.x, b.z, b.w - 0.9, b.d - 0.9, b.yaw, stage.kitReady() ? 3 : b.h);
     dress(site, b.kind, b.x, y, b.z, b.yaw, b, k);
     if (b.sign) addSign(site, b, y);
     stage.addOccluder(b.kind === 'tower' || b.kind === 'well' ? { x: b.x, z: b.z, r: b.w / 2 + 1.1, s: 0.6 } : { x: b.x, z: b.z, hx: b.w / 2 - 0.8, hz: b.d / 2 - 0.8, ry: b.yaw, r: 1.7, s: b.kind === 'loomhouse' ? 0.4 : 0.6 });
@@ -2013,30 +2044,35 @@ function buildVillage() {
   const runs = (list, type, thick, make) => list.forEach((run, n) => { for (let i = 0; i < run.length - 1; i++) {
     const [ax, az] = run[i], [bx2, bz2] = run[i + 1], len = Math.hypot(bx2 - ax, bz2 - az), x = (ax + bx2) / 2, z = (az + bz2) / 2, yaw = Math.atan2(az - bz2, bx2 - ax);
     dress(site, type, x, heightAt(x, z), z, yaw, { len, i: n * 7 + i }, () => { const k = newKit(); k.main.push(make(len)); return k; });
-    addStaticBox(x, z, len + 0.1, thick, yaw); stage.addOccluder({ x, z, hx: len / 2, hz: 0.1, ry: yaw, r: 0.8, s: 0.5 });
+    addStaticBox(x, z, len + 0.1, thick, yaw, type === 'fence' ? 0.85 : 0.9); stage.addOccluder({ x, z, hx: len / 2, hz: 0.1, ry: yaw, r: 0.8, s: 0.5 });
   } });
   runs(WALLS, 'drywall', 0.56, (l) => bx(STONE, l, 0.9, 0.5, 0, 0.42, 0));
   runs(FENCES, 'fence', 0.2, (l) => bx(WOOD, l, 0.12, 0.1, 0, 0.7, 0));
   // lamp posts, strings of lanterns from house to house, gates
   for (const [x, z, yaw] of POSTS) {
     dress(site, 'post', x, heightAt(x, z), z, yaw, { h: 3.7 }, () => lampPostKit('#ffd27a', 3.3));
-    stage.addOccluder({ x, z, r: 0.9, s: 0.5 }); addStaticCircle(x, z, 0.22);
+    stage.addOccluder({ x, z, r: 0.9, s: 0.5 }); addStaticCircle(x, z, 0.22, 3.7, 'smooth');
   }
   STRINGS.forEach(([ax, az, ah, bx2, bz2, bh], i) => dress(site, 'garland', 0, gy + ah, 0, 0, { ax, az, bx: bx2, bz: bz2, i, dy: bh - ah }));
   for (const g of GATES) {
     dress(site, 'gate', g[0], heightAt(g[0], g[1]), g[1], g[2], {}, () => { const k = newKit(); for (const s of [-1, 1]) k.main.push(cy('#d9603f', 0.2, 0.26, 5.4, 7, s * 2.9, 2.2, 0)); k.main.push(bx('#d9603f', 7.4, 0.3, 0.4, 0, 4.9, 0)); return k; });
     const c = Math.cos(g[2]), s = Math.sin(g[2]);
-    addStaticCircle(g[0] + 2.9 * c, g[1] - 2.9 * s, 0.38); addStaticCircle(g[0] - 2.9 * c, g[1] + 2.9 * s, 0.38);
+    addStaticCircle(g[0] + 2.9 * c, g[1] - 2.9 * s, 0.38, 4.7); addStaticCircle(g[0] - 2.9 * c, g[1] + 2.9 * s, 0.38, 4.7);
   }
   // the things people left outside
   THINGS.forEach(([type, spot, turn, data], i) => {
     const b = typeof spot[0] === 'string' ? byId[spot[0]] : null, p = b ? toWorld(b.x, b.z, b.yaw, spot[1], spot[2]) : { x: spot[0], z: spot[1] }, x = p.x, z = p.z, yaw = turn + (b ? b.yaw : 0);
     if (!dress(site, type, x, heightAt(x, z), z, yaw, { i, ...data })) return;
     const q = SOLID[type];
-    if (type === 'wash') for (const s of [-1, 1]) addStaticCircle(x + s * data.len / 2 * Math.cos(yaw), z - s * data.len / 2 * Math.sin(yaw), 0.14);
-    else if (Array.isArray(q)) { addStaticBox(x, z, q[0], q[1], yaw); if (type !== 'garden') stage.addOccluder({ x, z, hx: q[0] / 2 - 0.2, hz: q[1] / 2 - 0.2, ry: yaw, r: 0.9, s: 0.5 }); }
-    else if (q) { addStaticCircle(x, z, q); stage.addOccluder({ x, z, r: q + 0.6, s: 0.5 }); }
+    if (type === 'wash') for (const s of [-1, 1]) addStaticCircle(x + s * data.len / 2 * Math.cos(yaw), z - s * data.len / 2 * Math.sin(yaw), 0.14, 2.2, 'smooth');
+    else if (Array.isArray(q)) { addStaticBox(x, z, q[0], q[1], yaw, TOPS[type], 'thing'); if (type !== 'garden') stage.addOccluder({ x, z, hx: q[0] / 2 - 0.2, hz: q[1] / 2 - 0.2, ry: yaw, r: 0.9, s: 0.5 }); }
+    else if (q) { addStaticCircle(x, z, q, TOPS[type], 'thing'); stage.addOccluder({ x, z, r: q + 0.6, s: 0.5 }); }
   });
+  // The Open Secret, Vik's restaurant outside the west gate (vik/)
+  dress(site, 'vik', VIK.x, heightAt(VIK.x, VIK.z), VIK.z, VIK.yaw, {}); addSign(site, { ...VIK, kind: 'vik', sign: VIK.name }, heightAt(VIK.x, VIK.z));
+  for (const [lx, lz, w, d, h, kind] of VIK_SOLIDS) { const [x, z] = vikAt(lx, lz); if (d === null) addStaticCircle(x, z, w, h, kind); else addStaticBox(x, z, w, d, VIK.yaw, h, kind); }
+  stage.addClearing({ x: VIK.x, z: VIK.z, hx: VIK.w / 2 - 0.3, hz: VIK.d / 2 - 0.3, ry: VIK.yaw, r: 0.8 }); stage.addOccluder({ x: VIK.x, z: VIK.z, hx: VIK.w / 2 - 0.4, hz: VIK.d / 2 - 0.4, ry: VIK.yaw, r: 1.2, s: 0.35 });
+  raiseChapel({ put: (...a) => dress(site, ...a), wall: addStaticBox, top: addTop, stage });   // chapel/: the church outside the north gate
   finishSite(site);
   stage.finishVillage(V.x, V.z, V.radius);
   // flagstones on the lanes and squares, and no lawn through them
@@ -2077,7 +2113,7 @@ function buildTemple() {
     else { k.main.push(bx(S2, 3.0, 0.7, 3.0, 0, 1.1 + h + 0.35, 0)); tops.push([x, z, ty + 1.1 + h + 0.7, a]); }
     k.glow.push(cy(i % 2 ? ACC : VIO, 1.3, 1.31, 0.14, 12, 0, 1.1 + Math.min(h, 4) * 0.6, 0));
     place(site, k, x, heightAt(x, z), z, a);
-    addStaticCircle(x, z, 1.75);
+    addStaticCircle(x, z, 1.75, 1.1); addStaticCircle(x, z, 1.25, 1.1 + h + (broken ? 0.4 : 0.7), 'smooth');
   }
   // surviving lintels between neighbouring whole pillars
   for (let i = 0; i < tops.length; i++) {
@@ -2093,7 +2129,7 @@ function buildTemple() {
     const k = newKit();
     k.main.push(bx(S1, 8.6, h + 2, 1.5, 0, h / 2 - 1, 0), bx(S2, 8.8, 0.3, 1.7, 0, h * 0.45, 0), bx(S0, rng.range(2, 4), rng.range(0.6, 1.4), 1.5, rng.range(-2.5, 2.5), h + 0.4, 0));
     place(site, k, x, heightAt(x, z), z, a);
-    addStaticBox(x, z, 8.6, 1.6, a);
+    addStaticBox(x, z, 8.6, 1.6, a, h + 0.05);
   }
   // four braziers at the corners of the arena
   for (let i = 0; i < 4; i++) {
@@ -2103,7 +2139,7 @@ function buildTemple() {
     k.fires.push([0, 1.6, 0, 1.5, '#ffe9a8']);
     k.lights.push([0, 2.2, 0, '#ffe9a8']);
     place(site, k, x, ty, z, a);
-    addStaticCircle(x, z, 0.85);
+    addStaticCircle(x, z, 0.85, 1.65, 'smooth');
   }
   // gate towers, lintel and wing walls across the top of the causeway
   const gx = T.gate.x, gz = T.gate.z, gyy = heightAt(gx, gz);
@@ -2117,7 +2153,7 @@ function buildTemple() {
   gk.main.push(bx(S0, 10.4, 2.3, 2.4, 0, 7.9, 0), bx(S2, 11, 0.35, 2.7, 0, 9.2, 0));
   gk.glow.push(sp(ACC, 0.5, 0, 8.4, 1.25, 1, 1, 0.25, 0), bx(ACC, 0.12, 0.9, 0.06, -1.4, 8.4, 1.22), bx(ACC, 0.12, 0.9, 0.06, 1.4, 8.4, 1.22));
   place(site, gk, gx, gyy, gz, 0);
-  for (const s of [-1, 1]) { addStaticBox(gx + s * 5.1, gz, 2.9, 2.9, 0); addStaticBox(gx + s * 11, gz - 0.6, 9, 1.7, 0); }
+  for (const s of [-1, 1]) { addStaticBox(gx + s * 5.1, gz, 2.9, 2.9, 0, { y: gyy, h: 10.4 }, 'smooth'); addStaticBox(gx + s * 11, gz - 0.6, 9, 1.7, 0, { y: gyy, h: 4.25 }); }
   // causeway: paving slabs that follow the ramp, lantern stones on both sides
   const cw = T.causeway, len = Math.abs(cw.z0 - cw.z1);
   for (let t = 1.2; t < len + 4; t += 2.75) {
@@ -2137,7 +2173,7 @@ function buildTemple() {
       k.lamp.push(bx(null, 0.6, 0.6, 0.6, 0, 2.05, 0));
       k.lights.push([0, 2.05, 0, '#ffe9a8']);
       place(site, k, x, y, z, 0);
-      addStaticCircle(x, z, 0.6);
+      addStaticCircle(x, z, 0.6, 1.75);
     }
   }
   finishSite(site, 0.06);
@@ -2233,7 +2269,7 @@ function buildWindmill(s) {
   k.lights.push([-1.3, 3.3, 3.25]);
   place(site, k, s.x, y, s.z, s.yaw);
   finishSite(site);
-  addStaticCircle(s.x, s.z, 3.6);
+  addStaticCircle(s.x, s.z, 3.6, 1.8); addStaticCircle(s.x, s.z, 2.75, 9.9);
   // sails: four lattice arms with cloth, turning with the wind
   const arm = mergeGeometries([bx(WOOD_D, 0.22, 6.6, 0.16, 0, 3.7, 0), bx(CREAM, 1.5, 5.0, 0.05, 0.86, 4.1, 0.02), bx(WOOD_D, 1.6, 0.08, 0.1, 0.86, 1.65, 0), bx(WOOD_D, 1.6, 0.08, 0.1, 0.86, 3.3, 0),
     bx(WOOD_D, 1.6, 0.08, 0.1, 0.86, 4.95, 0), bx(WOOD_D, 1.6, 0.08, 0.1, 0.86, 6.55, 0), bx(WOOD_D, 0.08, 5.0, 0.1, 1.62, 4.1, 0)]);
@@ -2273,9 +2309,9 @@ function buildWorkshop(s) {
   k.main.push(bx(WOOD, 0.8, 0.7, 0.8, -4.3, 0.35, 1.6, 0, 0.5, 0), cy(WOOD, 0.4, 0.36, 0.9, 8, -4.6, 0.45, 0.3));
   place(site, k, s.x, y, s.z, s.yaw);
   finishSite(site);
-  addStaticCircle(s.x, s.z, 3.95);
+  addStaticCircle(s.x, s.z, 3.95, 1.1); addStaticCircle(s.x, s.z, 3.55, { h: 4.45, dome: 2.3 });
   const p = toWorld(s.x, s.z, s.yaw, 5.0, 0.4);
-  addStaticBox(p.x, p.z, 2.9, 1.3, s.yaw);
+  addStaticBox(p.x, p.z, 2.9, 1.3, s.yaw, 1.11, 'thing');
 }
 
 function buildBoardwalk(s) {
@@ -2313,11 +2349,11 @@ function buildForgeRuin(s) {
   k.lights.push([0, 1.3, -1.0, '#ff8a3a'], [0, 0.4, 4.5, '#ff8a3a']);
   place(site, k, s.x, y, s.z, s.yaw);
   finishSite(site, 0.06);
-  let p = toWorld(s.x, s.z, s.yaw, 0, -4.3); addStaticCircle(p.x, p.z, 2.5);
-  p = toWorld(s.x, s.z, s.yaw, 0, -3.4); addStaticBox(p.x, p.z, 6.7, 3.7, s.yaw);
-  p = toWorld(s.x, s.z, s.yaw, -3.3, 2.4); addStaticCircle(p.x, p.z, 1.1);
-  p = toWorld(s.x, s.z, s.yaw, -4.6, -2.2); addStaticCircle(p.x, p.z, 1.6);
-  p = toWorld(s.x, s.z, s.yaw, 4.7, -2.6); addStaticCircle(p.x, p.z, 1.4);
+  let p = toWorld(s.x, s.z, s.yaw, 0, -4.3); addStaticCircle(p.x, p.z, 2.5, { y, h: 2.75 }); addStaticCircle(p.x, p.z, 1.9, { y, h: 9.2 });
+  p = toWorld(s.x, s.z, s.yaw, 0, -3.4); addStaticBox(p.x, p.z, 6.7, 3.7, s.yaw, { y, h: 3.27 });
+  p = toWorld(s.x, s.z, s.yaw, -3.3, 2.4); addStaticCircle(p.x, p.z, 1.1, { y, h: 1.3 });
+  p = toWorld(s.x, s.z, s.yaw, -4.6, -2.2); addStaticCircle(p.x, p.z, 1.6, { y, h: 2.5 });
+  p = toWorld(s.x, s.z, s.yaw, 4.7, -2.6); addStaticCircle(p.x, p.z, 1.4, { y, h: 1.25 });
 }
 
 function buildTent(s) {
@@ -2338,9 +2374,9 @@ function buildTent(s) {
   k.lights.push([2.9, 2.1, 3.0]);
   place(site, k, s.x, y, s.z, s.yaw);
   finishSite(site, 0.04);
-  addStaticBox(s.x, s.z, 3.4, 4.4, s.yaw);
+  addStaticBox(s.x, s.z, 3.4, 4.4, s.yaw, { y, h: 0.6, ridge: 'z', rise: 1.95 });
   const p = toWorld(s.x, s.z, s.yaw, 0, 4.0);
-  addStaticCircle(p.x, p.z, 0.6);
+  addStaticCircle(p.x, p.z, 0.6, 0.3, 'thing');
 }
 
 function buildPeddlerStall(s) {
@@ -2349,9 +2385,9 @@ function buildPeddlerStall(s) {
   k.main.push(bx(WOOD, 1.0, 0.9, 1.0, -3.5, 0.45, 0.6, 0, 0.3, 0), cy(WOOD, 0.42, 0.38, 0.95, 8, -3.4, 0.47, -0.7), bx('#c18bff', 1.6, 0.06, 2.2, 3.9, 0.04, 0.8), sp('#ffd84a', 0.2, 3.6, 0.2, 0.5, 1, 0.8, 1, 0), sp('#7fd8ff', 0.16, 4.2, 0.17, 1.1, 1, 0.8, 1, 0));
   place(site, k, s.x, y, s.z, s.yaw);
   const p = toWorld(s.x, s.z, s.yaw, -4.6, 3.2);
-  if (keepClear(p.x, p.z, 1.2)) addSign(site, "Brindle's Emporium", p.x, p.z, s.yaw + 0.3, 2.7);
+  if (keepClear(p.x, p.z, 1.2)) addSign(site, "Gen's Emporium", p.x, p.z, s.yaw + 0.3, 2.7);
   finishSite(site, 0.04);
-  addStaticBox(s.x, s.z, 5.2, 2.9, s.yaw);
+  addStaticBox(s.x, s.z, 5.2, 2.9, s.yaw, 1.0, 'thing');
 }
 
 function buildLighthouse(s) {
@@ -2367,7 +2403,7 @@ function buildLighthouse(s) {
   for (let i = 0; i < 4; i++) { const a = 1.3 + i * 1.5, r = 3.2 - (5 + i * 3.6 - 1.6) * 0.0556 + 0.02; windowPart(k, WOOD_D, Math.sin(a) * r, 5 + i * 3.6, Math.cos(a) * r, a, 0.7, 1.0, null); }
   place(site, k, s.x, y, s.z, s.yaw);
   finishSite(site, 0.06);
-  addStaticCircle(s.x, s.z, 3.9);
+  addStaticCircle(s.x, s.z, 3.9, 1.6); addStaticCircle(s.x, s.z, 3.1, { h: 19.9 }, 'smooth');
   // the turning beam (two soft cones), brightest at night
   const cg = new THREE.ConeGeometry(5.5, 70, 12, 1, true);
   cg.translate(0, -35, 0); cg.rotateZ(-Math.PI / 2);
@@ -2396,8 +2432,9 @@ function buildJetty(s) {
     if (gh > DECK - 0.2) continue;
     const top = DECK + 0.75, h = top - gh + 0.6;
     site.main.push(cy(WOOD_D, 0.12, 0.14, h, 6, x, top - h / 2, z), cy(ROPE, 0.15, 0.15, 0.1, 6, x, DECK + 0.5, z));
-    addStaticCircle(x, z, 0.2);
+    addStaticCircle(x, z, 0.2, { y: 0, h: top });
   }
+  addTop(s.x + sn * LEN / 2, s.z + c * LEN / 2, 2.5, LEN, s.yaw, { y: 0, lo: DECK - 0.15, h: DECK + 0.05 });   // the deck carries feet, and one can swim under it
   const k = newKit();
   k.main.push(cy(WOOD_D, 0.08, 0.1, 2.7, 5, 1.2, 1.3, 0), bx(WOOD_D, 0.6, 0.07, 0.07, 0.95, 2.55, 0), bx(WOOD, 0.7, 0.5, 0.6, -0.9, 0.3, -0.6, 0, 0.3, 0), cy(WOOD, 0.3, 0.27, 0.6, 7, -0.95, 0.35, -1.6));
   k.lamp.push(sp(null, 0.2, 0.7, 2.25, 0, 1, 1.25, 1));
@@ -2421,8 +2458,8 @@ function buildRuinArch(s) {
   k.glow.push(cy('#ffe9a8', 0.625, 0.635, 0.08, 10, -2.4, 3.2, 0), cy('#c9b8ff', 0.625, 0.64, 0.08, 10, 2.4, 2.4, 0));
   place(site, k, s.x, y, s.z, s.yaw);
   finishSite(site, 0.055);
-  let p = toWorld(s.x, s.z, s.yaw, -2.4, 0); addStaticCircle(p.x, p.z, 0.95);
-  p = toWorld(s.x, s.z, s.yaw, 2.4, 0); addStaticCircle(p.x, p.z, 0.95);
+  let p = toWorld(s.x, s.z, s.yaw, -2.4, 0); addStaticCircle(p.x, p.z, 0.95, { y, h: 1.05 }); addStaticCircle(p.x, p.z, 0.66, { y, h: 6.05 });
+  p = toWorld(s.x, s.z, s.yaw, 2.4, 0); addStaticCircle(p.x, p.z, 0.95, { y, h: 1.05 }); addStaticCircle(p.x, p.z, 0.66, { y, h: 4.3 });
 }
 
 function buildStructures() {
@@ -2490,6 +2527,7 @@ const CAMP_THEME = {
 
 function buildCamps() {
   for (const camp of CAMPS) {
+    if (camp.wild) continue;                                   // a monsters' lair: no fire, no tents (monsters/lowlands)
     const th = CAMP_THEME[camp.biome] || CAMP_THEME.meadow, rng = makeRng(hashKey(camp.id) + 17), site = newKit();
     const y = heightAt(camp.x, camp.z), fire = newKit();
     for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; fire.main.push(rock(90 + i, th.rock, lighten(th.rock, 0.2), 0.2, Math.sin(a) * 0.72, 0.08, Math.cos(a) * 0.72, 1, 0.8, 1, i, 0)); }
@@ -3063,6 +3101,28 @@ function propBoard() {
 
 // gather models: base (always) + fruit (hidden when depleted). mat = material of the fruit mesh.
 const GATHER_MODELS = {
+  iris: () => ({ r: 0, h: 0.88, glow: '#dcb0ff',
+    base: () => {
+      const leaves = [];
+      for (let i = 0; i < 6; i++) {
+        const a = i * TAU / 6;
+        leaves.push(co(i % 2 ? '#499960' : '#78bf73', .055, .65, 4, .14*Math.sin(a), .26, .14*Math.cos(a), .46*Math.cos(a), 0, -.46*Math.sin(a)));
+      }
+      return leaves;
+    },
+    fruit: () => {
+      const petals = [];
+      for (const [x,y,z] of [[-.14,.76,0],[.16,.57,.08],[.04,.67,-.16]]) {
+        petals.push(cy('#479564',.015,.024,y,5,x,y/2,z));
+        for (let i=0;i<3;i++) {
+          const a=i*TAU/3, dx=Math.sin(a), dz=Math.cos(a);
+          petals.push(sp('#8038cb',.092,x+dx*.112,y,z+dz*.112,1,.6,1,1),
+            sp('#bc81fa',.065,x-dx*.049,y+.089,z-dz*.049,1,1.85,1,1),
+            sp('#ffcb53',.032,x+dx*.085,y+.05,z+dz*.085,1,.65,1,0));
+        }
+      }
+      return petals;
+    } }),
   berryBush: () => ({ r: 0, h: 1.0,
     base: () => [sp('#4fae5a', 0.5, 0, 0.42, 0, 1, 0.85, 1), sp('#6fcf6a', 0.38, 0.38, 0.36, 0.14, 1, 0.85, 1), sp('#3f9a50', 0.36, -0.34, 0.32, -0.16, 1, 0.85, 1), cy(WOOD_D, 0.05, 0.07, 0.3, 5, 0, 0.12, 0)],
     fruit: () => { const p = []; for (let i = 0; i < 8; i++) { const a = i * 0.9; p.push(sp(i % 3 ? '#ffb03a' : '#ffd86a', 0.085, Math.sin(a) * (0.36 + (i % 2) * 0.16), 0.42 + Math.sin(i * 2.1) * 0.24, Math.cos(a) * (0.36 + (i % 2) * 0.12), 1, 1, 1, 1)); } return p; } }),
@@ -3259,9 +3319,11 @@ function propQuestObject(o) {
 
 function propPackSnail() {
   const root = new THREE.Group(), SH = '#d98a5a', CR = '#f0c08a', BD = '#bfe0a8';
+  // all of it lies a little into the grass: the belly is round, and its ends would hang in the air
+  const all = new THREE.Group(); all.position.y = -0.07; root.add(all);
   const body = mk('snail:body', () => {
-    const p = [sp(BD, 0.56, 0, 0.3, 0.45, 0.82, 0.55, 2.3), sp(BD, 0.4, 0, 0.66, 1.55, 1, 0.95, 1), sp(lighten(BD, 0.3), 0.5, 0, 0.14, 0.4, 0.95, 0.2, 2.4, 1),
-      sp(SH, 1.0, 0, 1.3, -0.25, 0.78, 1, 1, 2), bx(INK, 0.22, 0.03, 0.03, 0, 0.56, 1.92), sp('#ff9ab0', 0.07, 0.2, 0.6, 1.86, 1, 0.6, 0.4, 0), sp('#ff9ab0', 0.07, -0.2, 0.6, 1.86, 1, 0.6, 0.4, 0)];
+    const p = [sp(BD, 0.56, 0, 0.3, 0.45, 0.82, 0.55, 2.3), sp(BD, 0.3, 0, 0.46, 1.36, 1, 0.8, 1), sp(lighten(BD, 0.3), 0.5, 0, 0.14, 0.4, 0.95, 0.2, 2.4, 1),
+      sp(SH, 1.0, 0, 1.3, -0.25, 0.78, 1, 1, 2)];
     for (const s of [-1, 1]) p.push(tor(CR, 0.62, 0.1, s * 0.74, 1.3, -0.25, 0, Math.PI / 2, 0, 5, 16), tor(CR, 0.34, 0.09, s * 0.8, 1.3, -0.25, 0, Math.PI / 2, 0, 5, 12), sp(darken(SH, 0.2), 0.14, s * 0.84, 1.3, -0.25, 0.5, 1, 1, 0));
     // the load: crates, bedroll, straps, a little flag
     p.push(bx(WOOD, 0.8, 0.5, 0.7, 0, 2.5, -0.3, 0, 0.1, 0), bx(WOOD_D, 0.55, 0.42, 0.5, 0.1, 2.95, -0.35, 0, 0.5, 0), cy('#d0609a', 0.17, 0.17, 0.9, 8, 0, 2.42, 0.3, 0, 0, Math.PI / 2), cy('#3fb8b0', 0.14, 0.14, 0.8, 8, 0, 2.38, -0.92, 0, 0, Math.PI / 2),
@@ -3269,23 +3331,30 @@ function propPackSnail() {
       cy(WOOD_D, 0.03, 0.04, 1.3, 5, 0.25, 3.0, -0.9), bx('#ffd84a', 0.4, 0.26, 0.02, 0.46, 3.5, -0.9), cy(WOOD_D, 0.03, 0.03, 0.5, 4, -0.5, 3.15, -0.5, 0, 0, 0.5));
     return mergeGeometries(p);
   });
-  root.add(body);
+  all.add(body);
+  // the head: its own piece, so it can stretch, look about and nod. It turns about the neck, inside the body.
+  const head = new THREE.Group(); head.position.set(0, 0.5, 1.2); all.add(head);
+  head.add(mk('snail:head', () => mergeGeometries([sp(BD, 0.4, 0, 0.16, 0.35, 1, 0.95, 1), bx(INK, 0.22, 0.03, 0.03, 0, 0.06, 0.72), sp('#ff9ab0', 0.07, 0.2, 0.1, 0.66, 1, 0.6, 0.4, 0), sp('#ff9ab0', 0.07, -0.2, 0.1, 0.66, 1, 0.6, 0.4, 0)])));
   const stalks = [-1, 1].map((s) => {
     const g = new THREE.Group();
-    g.position.set(s * 0.18, 0.95, 1.6);
+    g.position.set(s * 0.18, 0.45, 0.4);
     g.add(mk('snail:stalk', () => mergeGeometries([cy(BD, 0.045, 0.06, 0.62, 6, 0, 0.3, 0), sp('#ffffff', 0.13, 0, 0.68, 0, 1, 1, 1), sp(INK, 0.06, 0, 0.67, 0.1, 1, 1, 0.5, 0), sp(BD, 0.135, 0, 0.71, -0.005, 1, 0.75, 1)])));
     g.rotation.z = -s * 0.25;
-    root.add(g);
+    head.add(g);
     return g;
   });
   const lan = meshOf(cached('snail:lan', () => mergeGeometries([sp(null, 0.12, -0.74, 3.0, -0.5, 1, 1.25, 1)])), EM('#fff3d0', '#ffd070', 0.9));
   const h = halo('#ffd27a', 0.9, 0.5);
   h.position.set(-0.74, 3.0, -0.5);
-  root.add(lan, h);
+  const load = new THREE.Group(); load.add(lan, h); all.add(load);
   return finishProp(root, 1.3, 3.3, { idle: NOOP }, (dt, t) => {
+    // slow, like a snail: a long breath, now and then a stretch forward and a look round, and the load leans after it
+    const long = Math.max(0, Math.sin(t * 0.31)) ** 3, look = Math.sin(t * 0.23) * Math.sin(t * 0.37 + 1), lean = 0.02 * Math.sin(t * 0.6);
+    head.position.z = 1.2 + 0.16 * long; head.position.y = 0.5 + 0.07 * long; head.rotation.y = look * 0.38; head.rotation.x = 0.05 * Math.sin(t * 0.9) - 0.16 * long;
+    body.rotation.z = load.rotation.z = lean; body.rotation.x = load.rotation.x = -0.015 * long;
     stalks[0].rotation.x = Math.sin(t * 0.8) * 0.18 + 0.1; stalks[1].rotation.x = Math.sin(t * 0.8 + 1.1) * 0.18 + 0.1;
     stalks[0].rotation.z = 0.25 + Math.sin(t * 0.5) * 0.08; stalks[1].rotation.z = -0.25 + Math.sin(t * 0.6) * 0.08;
-    body.scale.y = 1 + 0.012 * Math.sin(t * 1.2);
+    body.scale.y = load.scale.y = 1 + 0.018 * Math.sin(t * 1.2);
     faceCam(h);
   }, 0.045, 'idle');
 }
@@ -3353,6 +3422,7 @@ export function init(ctx) {
   step('vegetation', buildVegetation);
   step('ground contact and lawn', () => {
     for (const s of SHRINES) stage.addClearing({ x: s.x, z: s.z, r: 3.3 });
+    for (const y of YARDS) stage.addClearing({ x: y.x, z: y.z, hx: YARD[0], hz: YARD[1], ry: y.yaw, r: 0.8 });
     for (const w of WAYPOINTS) { stage.addClearing({ x: w.x, z: w.z, r: 1.5 }); stage.addOccluder({ x: w.x, z: w.z, r: 1.6, s: 0.5 }); }
     for (const c of CHESTS) stage.addOccluder({ x: c.x, z: c.z, r: 1.5, s: 0.5 });
     for (const b of VILLAGE.buildings) stage.addClearing({ x: b.x, z: b.z, hx: b.w / 2 - 0.9, hz: b.d / 2 - 0.9, ry: b.yaw, r: b.kind === 'loomhouse' ? 2 : 0.9 });

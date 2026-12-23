@@ -1,6 +1,6 @@
 // =============================================================================
 // Aglitica — lanternrest.js
-// Everything that stands in Lanternrest besides its buildings: walls, trees, washing, wood piles. Plain data, no three.js.
+// Everything that stands in Dwampville besides its buildings: walls, trees, washing, wood piles. Plain data, no three.js.
 // The buildings, lanes and the places people use are VILLAGE in data.js; world.js (buildVillage) builds both.
 // x is east, z is south. yaw 0 faces south. A spot written ['house_a', lx, lz] is measured from that building: lx along its front, lz out of it.
 // =============================================================================
@@ -22,7 +22,7 @@ export const HEDGES = [[[-3.0, 308.8], [-2.4, 313.8]], [[-2.4, 313.8], [6.6, 311
 export const TREES = [
   ['blossomTree', -24.3, 289.9, 1.05], ['roundTree', -23.9, 329.2, 0.86], ['roundTree', -13.0, 308.9, 0.82],                   // the three you walk under
   ['roundTree', -41.2, 288.4, 1.1], ['blossomTree', -43.0, 302.6, 1.0], ['roundTree', -39.4, 316.6, 1.0], ['roundTree', -38.6, 327.6, 1.15], ['roundTree', -36.8, 342.6, 1.0],
-  ['roundTree', -27.6, 346.6, 0.9], ['roundTree', -1.6, 330.2, 0.95], ['blossomTree', 1.4, 341.6, 1.1], ['roundTree', -0.6, 317.4, 0.95], ['blossomTree', 9.4, 311.4, 0.9],
+  ['roundTree', -27.6, 346.6, 0.9], ['roundTree', -1.6, 330.2, 0.95], ['blossomTree', 1.4, 341.6, 1.1], ['roundTree', -3.0, 325.4, 0.95], ['blossomTree', 9.4, 311.4, 0.9],
   ['roundTree', 17.2, 284.2, 1.1], ['roundTree', 1.2, 277.8, 1.0], ['roundTree', -30.6, 273.4, 1.1], ['roundTree', -28.4, 259.6, 1.2], ['blossomTree', -14.2, 259.0, 1.0],
   ['roundTree', 28.2, 293.0, 1.1], ['roundTree', -51.6, 301.6, 1.1], ['blossomTree', -50.6, 316.4, 1.0], ['roundTree', 17.6, 302.6, 0.9], ['roundTree', 4.4, 352.6, 1.1], ['roundTree', 0.6, 262.6, 1.0],
 ];

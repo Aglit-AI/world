@@ -2,7 +2,7 @@
 // Aglit World — wardrobe/meet.js (team Start / Wardrobe)
 // The first quest, "Meet the Creator", before "A Lantern for the Road". Lucas stands on Lamp Lane a few steps from where
 // a new journey begins, greets the player by name, gives enough Starseeds for one look, offers the wardrobe and sends them
-// on to Elder Wick. Everything is added here at load, so data.js and quests.js stay as they are:
+// on to Elder Apu. Everything is added here at load, so data.js and quests.js stay as they are:
 //   NPCS.lucas_npc, DIALOGUES.mq0_*, QUESTS.mq0 (first in QUEST_ORDER, next: mq1), and mq1 no longer starts by itself
 //   (the main chain starts it the moment mq0 is done).
 // Old saves: a save that has started or finished any quest, or opened its journey before this existed, counts mq0 as done
@@ -12,7 +12,7 @@
 import { G, on, emit } from '../core.js';
 import { NPCS, DIALOGUES, QUESTS, QUEST_ORDER } from '../data.js';
 import { playerName } from './name.js';
-import { registerVillager } from '../anime/villagers.js';
+import { LUCAS } from '../anime/lucas.js';
 
 export const LOOK_PRICE = 16;                   // what one wish cost (CONTRACT.md NO WISHES: a look stays that price)
 const SPOT = { x: -17.2, z: 316.4, yaw: 0.35 }; // Lamp Lane, a few steps up from the new-game spawn, facing it
@@ -23,17 +23,12 @@ const lines = (fn) => ({ get lines() { return fn(); } });     // read when the t
 if (!NPCS.lucas_npc) {
   NPCS.lucas_npc = {
     id: 'lucas_npc', name: 'Lucas', title: 'The Creator', x: SPOT.x, z: SPOT.z, yaw: SPOT.yaw, showWhen: null,
-    model: { height: 1.2, headScale: 1.16, build: 'slim', skin: '#f2d3c0',
-      hair: { color: '#222a5c', shade: '#141838', style: 'short', length: 0.3 }, eyes: { color: '#3a8dff', style: 'round', brow: 'soft' }, mouth: 'smile',
-      outfit: { style: 'tunic', top: '#f3f5f9', trim: '#86c9ff', bottom: '#222a5c', boots: '#f3f5f9', gloves: null, accent: '#86c9ff' },
-      extras: [], weapon: null },
+    model: LUCAS,                               // his body and clothes: anime/lucas.js, the same boy as at the player's home
     talk: [{ when: null, dialogue: 'lucas_idle' }],
     services: [],
-    barks: ['Looks are free to try.', 'Tell me what you picture.', 'Elder Wick is up the lane.'],
+    barks: ['Looks are free to try.', 'Tell me what you picture.', 'Elder Apu is up the lane.'],
   };
 }
-// Lucas keeps the drawn figure built from his model above until Looks gives him a costume of his own (asked in TEAMS.md).
-registerVillager('lucas_npc', (model, build) => build(model, { npc: true }));
 
 DIALOGUES.mq0_lucas = Object.assign(lines(() => {
   const n = playerName(), h = me();
@@ -53,7 +48,7 @@ DIALOGUES.mq0_offer = {
   ],
 };
 DIALOGUES.mq0_bye = lines(() => [
-  ['lucas_npc', 'Elder Wick is waiting at the Warden Hall, straight up the lane. Come back whenever you want to change something, ' + playerName() + '.'],
+  ['lucas_npc', 'Elder Apu is waiting at the Warden Hall, straight up the lane. Come back whenever you want to change something, ' + playerName() + '.'],
 ]);
 DIALOGUES.lucas_idle = Object.assign(lines(() => [
   ['lucas_npc', 'Back again, ' + playerName() + '? A look costs ' + LOOK_PRICE + ' Starseeds. Trying one on is free.'],
@@ -67,8 +62,8 @@ DIALOGUES.lucas_idle = Object.assign(lines(() => [
 if (!QUESTS.mq0) {
   QUESTS.mq0 = {
     id: 'mq0', type: 'main', chapter: 0, next: 'mq1', name: 'Meet the Creator', giver: 'lucas_npc', requires: null, autoStart: true,
-    summary: 'Someone on Lamp Lane makes things out of words. He is waiting a few steps from where you woke.',
-    steps: [{ text: 'Speak with Lucas on Lamp Lane', objectives: [{ type: 'talk', npc: 'lucas_npc', dialogue: 'mq0_lucas' }] }],
+    summary: 'Someone on Dwamp Lane makes things out of words. He is waiting a few steps from where you woke.',
+    steps: [{ text: 'Speak with Lucas on Dwamp Lane', objectives: [{ type: 'talk', npc: 'lucas_npc', dialogue: 'mq0_lucas' }] }],
     rewards: {},
   };
   QUEST_ORDER.unshift('mq0');

@@ -126,7 +126,7 @@ export function leave() {
 function setInside(v) {
   if (v === inside) return; inside = v; emit('creator:inside', { inside }); safe('bar', 'show', v); if (v && !(G.world.ownWorld.met & 1)) { G.world.ownWorld.met |= 1; if (!home.plot.free) home.setFree(1); emit('toast', { text: 'This meadow is yours. Bring anything you like. Nothing here can hurt the island.', kind: 'quest' }); }
 }
-function watch() { const p = G.player.pos, on_ = G.mode !== 'title' && G.mode !== 'boot' && home.api.live && !inRoom() && (home.tending || home.owns(p.x, p.z, inside ? 2 : 0)); setInside(!!on_); }
+function watch() { const p = G.player.pos, on_ = G.mode !== 'title' && G.mode !== 'boot' && !home.visiting && home.api.live && !inRoom() && (home.tending || home.owns(p.x, p.z, inside ? 2 : 0)); setInside(!!on_); }
 
 // ---------- what can be brought ----------
 let made = null, madeFor = null;

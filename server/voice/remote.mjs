@@ -1,7 +1,7 @@
 // Aglit World server — remote.mjs
 // Live replies from Apple's model on another Mac that runs _mac/service.mjs: for a game server inside a virtual machine or on Linux.
-// An engine is { status() -> { live, why }, warm(), say(job, { signal, onText }) -> Promise<end>, close() }:
-//   job = { system, turns: [[said, answered]], text, max }, onText(everything so far), end = 'ok' | 'refused' | 'busy' | 'error' | 'cancelled'.
+// An engine is { status() -> { live, why }, warm(), say(job, { signal, onText, onWhy }) -> Promise<end>, close() }:
+//   job = { system, turns: [[said, answered]], text, max }, onText(everything so far), end = 'ok' | 'refused' | 'busy' | 'error' | 'cancelled'; onWhy(reason) comes before an error.
 // This is the only engine the released game carries: it starts no program and talks only to the one address it is given.
 // The Mac engine (_mac/apple.mjs, which builds and runs a helper) stays out of the released package.
 
@@ -17,14 +17,15 @@ export function remote({ url, token }) {
   return {
     status() { if (Date.now() - askedAt > 15000) ask(); return last; },
     warm() { if (Date.now() - warmAt < 30000) return; warmAt = Date.now(); fetch(at('/warm'), { method: 'POST', headers: head, signal: AbortSignal.timeout(4000), redirect: 'error' }).then((r) => r.body?.cancel()).catch(() => {}); },
-    async say(job, { signal, onText }) {
+    async say(job, { signal, onText, onWhy = () => {} }) {
       try {
         const r = await fetch(at('/say'), { method: 'POST', headers: head, body: JSON.stringify(job), signal, redirect: 'error' });
-        if (!r.ok) return r.status === 503 ? 'busy' : 'error';
-        let end = 'error';
-        await lines(r.body, (m) => { if (typeof m.text === 'string') onText(m.text); else if (m.end) end = String(m.end); });
+        if (!r.ok) { onWhy('the reply service answered ' + r.status); return r.status === 503 ? 'busy' : 'error'; }
+        let end = 'error', why = 'the reply service stopped in the middle';
+        await lines(r.body, (m) => { if (typeof m.text === 'string') onText(m.text); else if (m.end) { end = String(m.end); why = String(m.why || ''); } });
+        if (end === 'error' || end === 'busy') onWhy(why);
         return end;
-      } catch { return signal.aborted ? 'cancelled' : 'error'; }
+      } catch { if (signal.aborted) return 'cancelled'; onWhy('the reply service does not answer'); return 'error'; }
     },
     close() {},
   };

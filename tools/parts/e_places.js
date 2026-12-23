@@ -4,18 +4,18 @@
 // -----------------------------------------------------------------------------
 // Waylamps (teleport waypoints). start:true = lit in a new game.
 export const WAYPOINTS = [
-  {id: "wl_village", name: "Lanternrest Waylamp", x: -10, z: 248, biome: "meadow", start: true},
-  {id: "wl_meadow", name: "Windmill Rise Waylamp", x: 90.4, z: 187, biome: "meadow"},
-  {id: "wl_lake", name: "Mirror Lake Waylamp", x: -211.6, z: 268.2, biome: "meadow"},
-  {id: "wl_ridge", name: "Pinecrown Gate Waylamp", x: -232, z: 122, biome: "highlands"},
-  {id: "wl_highlands", name: "Tinker's Bluff Waylamp", x: -351.5, z: -9.4, biome: "highlands"},
-  {id: "wl_fen", name: "Glimmerfen Boardwalk Waylamp", x: 244, z: 262, biome: "marsh"},
-  {id: "wl_fen_deep", name: "Drowned Lantern Waylamp", x: 396, z: 204, biome: "marsh"},
-  {id: "wl_cinder", name: "Cinderscar Rim Waylamp", x: 228.4, z: -89, biome: "badlands"},
-  {id: "wl_forge", name: "Forge Hollow Waylamp", x: 352, z: -214, biome: "badlands"},
-  {id: "wl_peak_base", name: "Halcyon Foothold Waylamp", x: -134.2, z: -208.3, biome: "peak"},
-  {id: "wl_summit", name: "Quiet Summit Waylamp", x: -32, z: -350, biome: "peak"},
-  {id: "wl_crown", name: "Crownfoot Waylamp", x: 44, z: 152, biome: "meadow"},
+  {id: "wl_village", name: "Dwampville Waydwamp", x: -10, z: 248, biome: "meadow", start: true},
+  {id: "wl_meadow", name: "Windmill Rise Waydwamp", x: 90.4, z: 187, biome: "meadow"},
+  {id: "wl_lake", name: "Mirror Lake Waydwamp", x: -211.6, z: 268.2, biome: "meadow"},
+  {id: "wl_ridge", name: "Pinecrown Gate Waydwamp", x: -232, z: 122, biome: "highlands"},
+  {id: "wl_highlands", name: "Tinker's Bluff Waydwamp", x: -351.5, z: -9.4, biome: "highlands"},
+  {id: "wl_fen", name: "Glimmerfen Boardwalk Waydwamp", x: 244, z: 262, biome: "marsh"},
+  {id: "wl_fen_deep", name: "Drowned Lantern Waydwamp", x: 396, z: 204, biome: "marsh"},
+  {id: "wl_cinder", name: "Cinderscar Rim Waydwamp", x: 228.4, z: -89, biome: "badlands"},
+  {id: "wl_forge", name: "Forge Hollow Waydwamp", x: 352, z: -214, biome: "badlands"},
+  {id: "wl_peak_base", name: "Halcyon Foothold Waydwamp", x: -134.2, z: -208.3, biome: "peak"},
+  {id: "wl_summit", name: "Quiet Summit Waydwamp", x: -32, z: -350, biome: "peak"},
+  {id: "wl_crown", name: "Crownfoot Waydwamp", x: 44, z: 152, biome: "meadow"},
 ];
 // Resonance shrines. type: sequence | element | timetrial | trial (see CONTRACT quests.js). Reward chest id = "ch_" + shrine id.
 export const SHRINES = [
@@ -207,7 +207,7 @@ export const STRUCTURES = [
   {id: "st_boardwalk", kind: "boardwalk", x: 235.9, z: 243.6, yaw: 0},
   {id: "st_forge", kind: "forgeRuin", x: 372, z: -246, yaw: 0},
   {id: "st_tent", kind: "tent", x: -115.7, z: -206.2, yaw: 0.4},
-  {id: "st_stall", kind: "stall", x: 246.2, z: -65.6, yaw: 2.4},
+  {id: "st_stall", kind: "stall", x: 30.5, z: 308.2, yaw: 3.14},
   {id: "st_lighthouse", kind: "lighthouse", x: -150, z: 452, yaw: 0},
   {id: "st_jetty", kind: "jetty", x: -113, z: 213.5, yaw: -1.6},
   {id: "st_arch_a", kind: "ruinArch", x: 96, z: 22, yaw: 0.3},

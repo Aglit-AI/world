@@ -12,7 +12,7 @@
 // barks: one-liners shown as a small speech bubble when the hero walks past.
 export const NPCS = {
   elder_wick: {
-    id: 'elder_wick', name: 'Elder Wick', title: 'Keeper of the Skyloom', x: -20.6, z: 278.4, yaw: 0.1, showWhen: null,
+    id: 'elder_wick', name: 'Apu', title: 'Village Elder · Keeper of the Skyloom', x: -20.6, z: 278.4, yaw: 0.1, showWhen: null,
     model: { height: 1.42, headScale: 1.2, build: 'small', skin: '#f0d0b0',
       hair: { color: '#f4f0ff', shade: '#c9c0e0', style: 'bun', length: 0.4 }, eyes: { color: '#8a6fd0', style: 'sleepy', brow: 'soft' }, mouth: 'smile',
       outfit: { style: 'robe', top: '#6f5fd0', trim: '#ffd84a', bottom: '#4a3f8a', boots: '#3a3048', gloves: '#f0d0b0', accent: '#ffe9a8', cape: { color: '#4a3f8a', inner: '#ffd84a', length: 0.8 } },
@@ -22,7 +22,7 @@ export const NPCS = {
       { when: null, dialogue: 'wick_idle' },
     ],
     services: ['loom'],
-    barks: ['Mind the lamps, dear.', 'The sky looks a touch steadier today.', 'Have you eaten? You look like you have not eaten.'],
+    barks: ['My best friend Yi brings me purple irises. I save the prettiest one for her.', 'The sky looks a touch steadier today.', 'Have you eaten? You look like you have not eaten.'],
   },
   pella: {
     id: 'pella', name: 'Pella Marrowby', title: 'Cook, The Simmering Kettle', x: -28.6, z: 302.4, yaw: 1.3, showWhen: null, shop: 'pella',
@@ -35,14 +35,14 @@ export const NPCS = {
     barks: ['Stew is on!', 'Somebody has been at my sunberries again.', 'Wardens eat free. Wardens also wash up.'],
   },
   brannoc: {
-    id: 'brannoc', name: 'Brannoc Flint', title: 'Smith, Flint & Daughter', x: -11, z: 288, yaw: -1.2, showWhen: null, shop: 'brannoc',
+    id: 'brannoc', name: 'Jo', title: 'Smith, Jojo\'s Flint', x: -11, z: 288, yaw: -1.2, showWhen: null, shop: 'brannoc',
     model: { height: 1.78, headScale: 0.98, build: 'sturdy', skin: '#c89a70',
       hair: { color: '#3a3a48', shade: '#22222e', style: 'short', length: 0.2 }, eyes: { color: '#6a5a4a', style: 'sharp', brow: 'stern' }, mouth: 'neutral',
       outfit: { style: 'vest', top: '#5a5a6e', trim: '#d9603f', bottom: '#3a3a48', boots: '#2a2a34', gloves: '#6b4a3a', accent: '#ff8a3a' },
       extras: ['beard', 'apron'], weapon: null },
     talk: [{ when: null, dialogue: 'brannoc_idle' }],
     services: ['forge'],
-    barks: ['Edge first. Always edge first.', 'The daughter is the sign-painter. I just hit things.', 'Bring ore. I am not made of ore.'],
+    barks: ['Fresh bread at noon. Follow your nose!', 'The daughter is the sign-painter. I just hit things.', 'Bring ore. I am not made of ore.'],
   },
   orrin: {
     id: 'orrin', name: 'Orrin Dabble', title: 'Stargazer of the Starwell', x: 8.4, z: 324.6, yaw: -2.2, showWhen: null, shop: 'orrin',
@@ -91,15 +91,15 @@ export const NPCS = {
     barks: ['Any minute now.', 'They are biting somewhere, I am sure of it.', 'Shh. You will scare the... well. You would, if there were any.'],
   },
   brindle: {
-    id: 'brindle', name: 'Brindle', title: 'Travelling Merchant (and Mr. Pemberton)', x: 238, z: -78, yaw: 2.4, showWhen: null, shop: 'brindle',
+    id: 'brindle', name: 'Gen', title: 'Travelling Merchant (and Mr. Brianton)', x: 31, z: 304.2, yaw: 3.14, showWhen: null, shop: 'brindle',
     model: { height: 1.50, headScale: 1.12, build: 'small', skin: '#c89070',
       hair: { color: '#3fb8b0', shade: '#2a8a84', style: 'bob', length: 0.45 }, eyes: { color: '#ffb020', style: 'sharp', brow: 'arched' }, mouth: 'cat',
       outfit: { style: 'coat', top: '#e0a03a', trim: '#3fb8b0', bottom: '#6b4a3a', boots: '#4a3028', gloves: '#3fb8b0', accent: '#fff1d6', scarf: { color: '#3fb8b0', tail: 0.5 } },
       extras: ['wideHat', 'backpack'], weapon: null },
-    pet: { kind: 'packSnail', name: 'Mr. Pemberton', dx: 2.2, dz: 0.6 }, // world-space offset; quests.js asks world.makeProp('packSnail')
+    pet: { kind: 'packSnail', name: 'Mr. Brianton', dx: -2.6, dz: 0.4 }, // world-space offset; quests.js asks world.makeProp('packSnail')
     talk: [{ when: null, dialogue: 'brindle_idle' }],
     services: [],
-    barks: ['Fine goods! Slightly singed!', 'Mr. Pemberton sets the prices. I only apologise for them.', 'No refunds. He is very firm about that.'],
+    barks: ['Fine goods! Slightly singed!', 'Mr. Brianton sets the prices. I only apologise for them.', 'No refunds. He is very firm about that.'],
   },
   hesper: {
     id: 'hesper', name: 'Old Hesper', title: 'Hermit of the Foothold', x: -108, z: -218, yaw: 0.4, showWhen: null, shop: 'hesper',
@@ -153,7 +153,7 @@ D.wick_idle = { lines: [
 ] };
 D.wick_lore = { lines: [
   ['elder_wick', "Look up. See the patch with no stars, like a pane knocked out of a window? That is the Hollow."],
-  ['elder_wick', "Long ago the sky over Lumenreach cracked and a piece of it fell, temple and all. The Waylamps were raised to prop up what was left."],
+  ['elder_wick', "Long ago the sky over Lumenreach cracked and a piece of it fell, temple and all. The Waydwamps were raised to prop up what was left."],
   ['elder_wick', "So we keep them lit. It is not a glamorous job. It is only the one keeping the roof on."],
 ] };
 D.wick_idle_epilogue = { lines: [
@@ -170,7 +170,7 @@ D.pella_idle = { lines: [
   { text: 'Nothing, thanks.' },
 ] };
 D.brannoc_idle = { lines: [
-  ['brannoc', "Blade, bow, bauble or polearm. If it is dull I sharpen it. If it is sharp I sell you another."],
+  ['brannoc', "I like to bake on the side. Try a cinnamon roll while I sharpen that blade. Same trick with both — get the heat just right."],
 ], choices: [
   { text: 'Browse the forge', actions: [['openShop', 'brannoc']] },
   { text: 'Upgrade equipment', actions: [['openMenu', 'forge']] },
@@ -215,7 +215,7 @@ D.fenwick_idle_done = { lines: [
   ['fenwick', "With the old float back I can feel it, young'un. This is the year. Silverfin hug the reedy banks, if you fancy trying yourself."],
 ] };
 D.brindle_idle = { lines: [
-  ['brindle', "Welcome, welcome, to the only shop on the Cinderscar and therefore the best! Mr. Pemberton, show the customer your shell."],
+  ['brindle', "Welcome, welcome, to the only shop outside the east gate and therefore the best! Mr. Brianton, show the customer your shell."],
   ['narrator', "The enormous snail does nothing, with dignity."],
 ], choices: [
   { text: 'Browse the Emporium', actions: [['openShop', 'brindle']] },
@@ -229,7 +229,7 @@ D.hesper_idle = { lines: [
   { text: 'Wait until morning', actions: [['setTime', 7], ['healParty']] },
   { text: 'Thank you, no.' },
 ] };
-D.niv_wait = { lines: [['niv', "The lamp, Warden. Then conversation."]] };
+D.niv_wait = { lines: [['niv', "The dwamp, Warden. Then conversation."]] };
 D.tock_wait = { lines: [['tock', "If you see a small furious raincloud on a stick, that is mine, and I would like it back."]] };
 D.maren_wait = { lines: [['maren', "Mind the boardwalk. The third plank is more of a suggestion."]] };
 
@@ -237,18 +237,18 @@ D.maren_wait = { lines: [['maren', "Mind the boardwalk. The third plank is more 
 D.mq1_intro = { lines: [
   ['elder_wick', "There you are, Sorrel. Late, out of breath, and with jam on your collar. A Warden in every respect."],
   ['sorrel', "I ran the whole way! Mostly! There was a very interesting beetle."],
-  ['elder_wick', "The Waylamp on Windmill Rise went dark in the night. That is the third this month. The sky does not hold itself up, dear."],
+  ['elder_wick', "The Waydwamp on Windmill Rise went dark in the night. That is the third this month. The sky does not hold itself up, dear."],
   ['sorrel', "I can light it! I am extremely good at lighting things. Sometimes on purpose!"],
   ['elder_wick', "Hm. Take this. It was mine, when my knees were on speaking terms with me."],
-  ['narrator', "Elder Wick hands over a folded Windkite. It smells of beeswax and old adventures."],
+  ['narrator', "Elder Apu hands over a folded Windkite. It smells of beeswax and old adventures."],
   ['elder_wick', "Jump, then hold on. It will do the rest. Follow the north road to the windmill, and Sorrel: LOOK before you leap."],
   ['sorrel', "Look, then leap. Got it. Definitely in that order."],
 ], actions: [['give', 'windkite', 1], ['flag', 'windkite']] };
 D.mq1_niv = { lines: [
   ['niv', "Stop. You are standing on my baseline. I had this whole hill measured before THEY arrived."],
   ['sorrel', "They?"],
-  ['niv', "Gloomkin. Four, possibly five; they will not hold still to be counted. They unscrewed the lamp and are drinking the oil."],
-  ['sorrel', "I am Sorrel! Lantern Warden! I am here about the lamp!"],
+  ['niv', "Gloomkin. Four, possibly five; they will not hold still to be counted. They unscrewed the dwamp and are drinking the oil."],
+  ['sorrel', "I am Sorrel! Lantern Warden! I am here about the dwamp!"],
   ['niv', "Nivienne Frostmere. Cartographer. I am here about my tripod, which one of them is wearing as a hat."],
   ['niv', "You hit the near ones. I will discourage the far ones. Try not to stand in front of my arrows; it ruins the trajectory."],
   ['narrator', "Niv has joined the party. Press 1-4 to switch between heroes; mixing their elements triggers reactions."],
@@ -257,7 +257,7 @@ D.mq1_end = { lines: [
   ['elder_wick', "I saw it flare up from the porch. Well lit, Sorrel. And you have brought a guest."],
   ['niv', "Nivienne. Your Warden trampled a week of survey flags. I am staying until he has helped me replace them."],
   ['sorrel', "She shoots SNOW, Elder! And when my fire hits her frost everything goes FWOOM!"],
-  ['elder_wick', "Thawburst, we used to call that. Good. You will want every trick. That lamp did not go out by itself, and neither did the other two."],
+  ['elder_wick', "Thawburst, we used to call that. Good. You will want every trick. That dwamp did not go out by itself, and neither did the other two."],
   ['elder_wick', "The Gloomkin are being bold because something has them stirred up. Something at the top of the island, I think."],
   ['elder_wick', "I know a boy who can tell us for certain. Lives on a bluff in the Pinecrown, where we asked him to. Tobiah Quillfeather. Bring him a kind word and stand well back."],
 ], actions: [] };
@@ -265,22 +265,22 @@ D.mq1_end = { lines: [
 // ---- MQ2: The Tinker on the Bluff --------------------------------------------
 D.mq2_tock = { lines: [
   ['tock', "Don't touch that! Or that. That one is fine. Actually no, that one is the worst one."],
-  ['sorrel', "Are you Tobiah? Elder Wick sent us! Something is putting the Waylamps out!"],
+  ['sorrel', "Are you Tobiah? Elder Apu sent us! Something is putting the Waydwamps out!"],
   ['tock', "It is TOCK, and I know. I measured it. The whole sky is sagging toward the Crown like a wet tent. I had the proof right here on my Stormbrolly."],
   ['niv', "Had."],
   ['tock', "Gloomkin took it! Marched off down to the Gate camp with my life's work held over their heads like a parade."],
-  ['tock', "And they snuffed the shrine that powers my Waylamp on the way out, purely to be rude."],
+  ['tock', "And they snuffed the shrine that powers my Waydwamp on the way out, purely to be rude."],
   ['sorrel', "We will get your umbrella back!"],
   ['tock', "Storm. Brolly. It is a precision instrument that happens to be umbrella-shaped."],
 ] };
 D.mq2_shrine = { lines: [
   ['tock', "My Stormbrolly! Oh, you beautiful sulky thing, did they shake you? They shook you."],
-  ['tock', "Right. The shrine just uphill. Three stone braziers; they like fire and they like it in a hurry. Light all three and the lamp wakes up."],
+  ['tock', "Right. The shrine just uphill. Three stone braziers; they like fire and they like it in a hurry. Light all three and the dwamp wakes up."],
   ['niv', "Sorrel. This is the single task you are suited for."],
   ['sorrel', "I KNOW! I am so excited!"],
 ], actions: [['give', 'stormbrolly', 1]] };
 D.mq2_end = { lines: [
-  ['tock', "There. Lamp is lit, brolly is home, and my readings are... oh. Oh, that is worse than I thought."],
+  ['tock', "There. Dwamp is lit, brolly is home, and my readings are... oh. Oh, that is worse than I thought."],
   ['tock', "It is not sagging. It is being PULLED. Something up on the Hollow Crown is reeling the sky in like a fish."],
   ['niv', "The Crown is sealed. It has been sealed since before the maps."],
   ['tock', "Then we unseal it! I am coming. Somebody has to carry the instruments, and it is going to be you two, but I shall supervise."],
@@ -311,7 +311,7 @@ D.mq3_end = { lines: [
 D.mq4_intro = { lines: [
   ['elder_wick', "All four of you, and nobody on fire. I am so proud. Maren has told you about the Sigils, then."],
   ['sorrel', "Forge Hollow and the Quiet Summit! We are going to both!"],
-  ['elder_wick', "Cinders first. The road east past the Rim is open and a peddler called Brindle keeps a stall there. Buy something; the snail remembers who does not."],
+  ['elder_wick', "Cinders first. The road east past the Rim is open. A peddler called Gen keeps a stall by our east gate. Buy something before you go; the snail remembers who does not."],
   ['elder_wick', "The thing in the Hollow is a Glasswright. They were made to guard, and they are very thorough. Watch its arms, dear. When it draws back, move."],
 ] };
 D.mq4_end = { lines: [
@@ -333,7 +333,7 @@ D.mq5_end = { lines: [
   ['narrator', "The last pillar rings. The note hangs in the air for a long time, and when it fades there is a cold stone disc in the snow."],
   ['niv', "The Sigil of Silence. It is exactly where the old survey said. I would like that noted."],
   ['sorrel', "Noted! Two keys! We can open the Crown!"],
-  ['maren', "Home first. Wick will want to see you before you go up, and so will Pella's stew."],
+  ['maren', "Home first. Apu will want to see you before you go up, and so will Pella's stew."],
 ], actions: [['give', 'crown_sigil_frost', 1]] };
 
 // ---- MQ6: The Unlit Crown -----------------------------------------------------
@@ -353,13 +353,13 @@ D.mq6_victory = { lines: [
   ['narrator', "Noctyra kneels. The dark glass is cracked through, and behind the cracks something very small is glowing."],
   ['noctyra', "...Warm. I had forgotten. You carry it around with you. All of you. How careless."],
   ['sorrel', "We could carry you too. Down to the village. There is a loom that mends sky."],
-  ['noctyra', "I do not go down, lamplighter. But I could, I think, go up again. A little way. If someone kept a lamp lit to steer by."],
+  ['noctyra', "I do not go down, lamplighter. But I could, I think, go up again. A little way. If someone kept a dwamp lit to steer by."],
   ['sorrel', "That is LITERALLY my job!"],
   ['narrator', "The broken halo rises, turning slowly, and settles into the Hollow like a coin into a palm. For the first time in an age there is a star in the gap."],
 ], actions: [['flag', 'star_relit']] };
 D.mq6_end = { lines: [
   ['elder_wick', "I watched it go up. The whole village did. Orrin is lying down in the square and refuses to stop pointing."],
-  ['elder_wick', "One star does not mend a sky, mind. There are shards still to gather and lamps that will need lighting again by Tuesday."],
+  ['elder_wick', "One star does not mend a sky, mind. There are shards still to gather and dwamps that will need lighting again by Tuesday."],
   ['niv', "Then I will need to redraw the night charts. All of them."],
   ['tock', "And I need new needles. Mine have all fallen in love with that star."],
   ['maren', "And I need to sit down. Stew, I think."],
@@ -409,10 +409,10 @@ D.sq_moths_end = { lines: [
 ] };
 D.sq_stars_offer = { lines: [
   ['orrin', "You there! Yes! You have the look of someone who walks into things because they are staring upward. Splendid. I need a field assistant."],
-  ['orrin', "Hollow Shards. Little splinters of the missing sky, they float about humming. Collect five, give them to Wick's loom, then come and make a Star Call so I can take notes."],
+  ['orrin', "Hollow Shards. Little splinters of the missing sky, they float about humming. Collect five, give them to Apu's loom, then come and make a Star Call so I can take notes."],
 ], choices: [
   { text: 'For science.', actions: [['startQuest', 'sq_stars']] },
-  { text: 'I have lamps to light.' },
+  { text: 'I have dwamps to light.' },
 ] };
 D.sq_stars_end = { lines: [
   ['orrin', "Marvellous! Did you see the constellation it drew? No two alike! I have named yours 'The Slightly Singed Courier'."],
@@ -451,14 +451,14 @@ D.sq_rounds_end = { lines: [
   ['ilse', "Three camps. Adequate. Here is your seal; it means you are officially my problem now."],
 ] };
 D.sq_snail_offer = { lines: [
-  ['brindle', "A moment of your time! Mr. Pemberton is off his food. He will eat only Emberroot, freshly dug, and I cannot leave the stall. He sulks if I leave the stall."],
+  ['brindle', "A moment of your time! Mr. Brianton is off his food. He will eat only Emberroot, freshly dug, and I cannot leave the stall. He sulks if I leave the stall."],
   ['brindle', "Three roots! They grow by the lava cracks. I will make it worth your while. He will not thank you, but I will thank you on his behalf, at length."],
 ], choices: [
   { text: 'Three Emberroot for the snail.', actions: [['startQuest', 'sq_snail']] },
   { text: 'He looks fine to me.' },
 ] };
 D.sq_snail_end = { lines: [
-  ['narrator', "Mr. Pemberton eats all three Emberroots in complete silence over the course of a full minute. Everyone watches."],
+  ['narrator', "Mr. Brianton eats all three Emberroots in complete silence over the course of a full minute. Everyone watches."],
   ['brindle', "He is delighted. That was delight. Here: a seal from the long road, and my curry recipe. Mind the Ashpepper. He does not, but you should."],
 ], actions: [['take', 'emberroot', 3], ['teach', 'emberroot_curry']] };
 
@@ -500,26 +500,26 @@ export const QUEST_ORDER = ['mq1', 'mq2', 'mq3', 'mq4', 'mq5', 'mq6', 'sq_cook',
 export const QUESTS = {
   mq1: {
     id: 'mq1', type: 'main', chapter: 1, next: 'mq2', name: 'A Lantern for the Road', giver: 'elder_wick', requires: null, autoStart: true,
-    summary: 'The Waylamp on Windmill Rise has gone dark. A Warden lights lamps. You are, as of last Tuesday, a Warden.',
+    summary: 'The Waydwamp on Windmill Rise has gone dark. A Warden lights dwamps. You are, as of last Tuesday, a Warden.',
     steps: [
-      { text: 'Speak with Elder Wick outside the Warden Hall', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq1_intro' }] },
+      { text: 'Speak with Elder Apu outside the Warden Hall', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq1_intro' }] },
       { text: 'Follow the north road to Windmill Rise', objectives: [{ type: 'reach', x: 96, z: 196, r: 26, label: 'Windmill Rise' }] },
-      { text: 'Talk to the mapmaker by the dark Waylamp', objectives: [{ type: 'talk', npc: 'niv_npc', dialogue: 'mq1_niv' }] },
+      { text: 'Talk to the mapmaker by the dark Waydwamp', objectives: [{ type: 'talk', npc: 'niv_npc', dialogue: 'mq1_niv' }] },
       { text: 'Drive the Gloomkin off Windmill Rise', objectives: [{ type: 'clearCamp', camp: 'c_meadow_1' }] },
-      { text: 'Light the Windmill Rise Waylamp', objectives: [{ type: 'activate', waypoint: 'wl_meadow' }] },
-      { text: 'Report back to Elder Wick', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq1_end' }] },
+      { text: 'Light the Windmill Rise Waydwamp', objectives: [{ type: 'activate', waypoint: 'wl_meadow' }] },
+      { text: 'Report back to Elder Apu', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq1_end' }] },
     ],
     rewards: { xp: 300, glint: 400, starseeds: 40, items: [['wardens_flatbread', 3], ['lore_leaf', 2]] },
   },
   mq2: {
     id: 'mq2', type: 'main', chapter: 2, next: 'mq3', name: 'The Tinker on the Bluff', giver: 'elder_wick', requires: { questDone: 'mq1' },
-    summary: 'A young stormwright in the Pinecrown Highlands may know why the lamps keep failing.',
+    summary: 'A young stormwright in the Pinecrown Highlands may know why the dwamps keep failing.',
     steps: [
       { text: "Travel west to Tinker's Bluff in the Pinecrown Highlands", objectives: [{ type: 'reach', x: -360, z: -20, r: 30, label: "Tinker's Bluff" }] },
       { text: 'Speak with Tock', objectives: [{ type: 'talk', npc: 'tock_npc', dialogue: 'mq2_tock' }] },
       { text: 'Recover the Stormbrolly from the Pinecrown Gate camp', objectives: [{ type: 'clearCamp', camp: 'c_ridge_1' }, { type: 'interact', target: 'brolly_crate' }], say: 'mq2_shrine' },
       { text: 'Relight the Shrine of Kindled Stone (strike each brazier with Ember)', objectives: [{ type: 'shrine', shrine: 'sh_ridge' }] },
-      { text: "Light the Tinker's Bluff Waylamp", objectives: [{ type: 'activate', waypoint: 'wl_highlands' }] },
+      { text: "Light the Tinker's Bluff Waydwamp", objectives: [{ type: 'activate', waypoint: 'wl_highlands' }] },
       { text: 'Return to Tock', objectives: [{ type: 'talk', npc: 'tock_npc', dialogue: 'mq2_end' }] },
     ],
     rewards: { xp: 900, glint: 800, starseeds: 60, items: [['lore_leaf', 3], ['skyiron_ore', 4], ['insight_scroll', 1]] },
@@ -539,7 +539,7 @@ export const QUESTS = {
     id: 'mq4', type: 'main', chapter: 4, next: 'mq5', name: 'Cinders and Keys', giver: 'maren_npc', requires: { questDone: 'mq3' },
     summary: 'Two Crown Sigils open the gate of the Hollow Crown. The first lies in Forge Hollow, deep in the Cinderscar.',
     steps: [
-      { text: 'Tell Elder Wick what you have learned', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq4_intro' }] },
+      { text: 'Tell Elder Apu what you have learned', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq4_intro' }] },
       { text: 'Cross the Cinderscar to Forge Hollow', objectives: [{ type: 'reach', x: 372, z: -232, r: 34, label: 'Forge Hollow' }] },
       { text: 'Defeat the Ashen Glasswright', objectives: [{ type: 'clearCamp', camp: 'c_forge' }], say: 'mq4_end' },
     ],
@@ -552,7 +552,7 @@ export const QUESTS = {
       { text: 'Speak with Old Hesper at the Halcyon Foothold', objectives: [{ type: 'talk', npc: 'hesper', dialogue: 'mq5_hesper' }] },
       { text: 'Climb to the Quiet Summit', objectives: [{ type: 'reach', x: -40, z: -360, r: 22, label: 'The Quiet Summit' }] },
       { text: 'Ring the pillars of the summit shrine in the order they light', objectives: [{ type: 'shrine', shrine: 'sh_summit' }], say: 'mq5_end' },
-      { text: 'Light the Quiet Summit Waylamp', objectives: [{ type: 'activate', waypoint: 'wl_summit' }] },
+      { text: 'Light the Quiet Summit Waydwamp', objectives: [{ type: 'activate', waypoint: 'wl_summit' }] },
     ],
     rewards: { xp: 7000, glint: 2400, starseeds: 80, items: [['lore_folio', 3], ['insight_scroll', 2], ['relic:rimebell', 1]] },
   },
@@ -560,10 +560,10 @@ export const QUESTS = {
     id: 'mq6', type: 'main', chapter: 6, name: 'The Unlit Crown', giver: 'elder_wick', requires: { questDone: 'mq5' },
     summary: 'Both Sigils in hand. Something at the top of the island is pulling the sky down, and it is time to ask it to stop.',
     steps: [
-      { text: 'Show the Sigils to Elder Wick', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq6_intro' }] },
+      { text: 'Show the Sigils to Elder Apu', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq6_intro' }] },
       { text: 'Climb the Crownfoot Causeway and open the Crown Gate', objectives: [{ type: 'interact', target: 'crown_gate' }], say: 'mq6_gate' },
       { text: 'Face Noctyra, the Unlit Crown', objectives: [{ type: 'boss', boss: 'noctyra' }], say: 'mq6_victory' },
-      { text: 'Return to Elder Wick', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq6_end' }] },
+      { text: 'Return to Elder Apu', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq6_end' }] },
     ],
     rewards: { xp: 12000, glint: 6000, starseeds: 160, items: [['lore_tome', 2], ['relic:crown_sigil_replica', 1], ['phial_of_dawn', 2]] },
   },
@@ -581,20 +581,20 @@ export const QUESTS = {
   },
   sq_smith: {
     id: 'sq_smith', type: 'side', name: 'Edge of Reason', giver: 'brannoc', requires: { flag: 'windkite' }, offer: 'sq_smith_offer',
-    summary: 'Brannoc has opinions about your sword. Four lumps of Skyiron might change them.',
+    summary: 'Jo has opinions about your sword. Four lumps of Skyiron might change them.',
     steps: [
       { text: 'Collect 4 Skyiron Ore (grey ore veins, Gloomkin camp chests)', objectives: [{ type: 'collect', item: 'skyiron_ore', count: 4 }] },
-      { text: 'Show the ore to Brannoc', objectives: [{ type: 'talk', npc: 'brannoc', dialogue: 'sq_smith_teach' }] },
+      { text: 'Show the ore to Jo', objectives: [{ type: 'talk', npc: 'brannoc', dialogue: 'sq_smith_teach' }] },
       { text: 'Upgrade any weapon at the anvil', objectives: [{ type: 'upgradeWeapon', count: 1 }] },
-      { text: 'Speak with Brannoc', objectives: [{ type: 'talk', npc: 'brannoc', dialogue: 'sq_smith_end' }] },
+      { text: 'Speak with Jo', objectives: [{ type: 'talk', npc: 'brannoc', dialogue: 'sq_smith_end' }] },
     ],
     rewards: { xp: 400, glint: 500, starseeds: 20, items: [['weapon:coalbiter', 1], ['skyiron_ore', 4]] },
   },
   sq_moths: {
     id: 'sq_moths', type: 'side', name: 'Biscuit and the Runaway Lampmoths', giver: 'juno', requires: { flag: 'windkite' }, offer: 'sq_moths_offer',
-    summary: "Three baby lampmoths have escaped. They will be sitting on something that glows, somewhere around Lanternrest.",
+    summary: "Three baby lampmoths have escaped. They will be sitting on something that glows, somewhere around Dwampville.",
     steps: [
-      { text: 'Find the three lampmoths around Lanternrest', objectives: [{ type: 'interact', target: 'moth_crumb' }, { type: 'interact', target: 'moth_dumpling' }, { type: 'interact', target: 'moth_flaps' }] },
+      { text: 'Find the three lampmoths around Dwampville', objectives: [{ type: 'interact', target: 'moth_crumb' }, { type: 'interact', target: 'moth_dumpling' }, { type: 'interact', target: 'moth_flaps' }] },
       { text: 'Return the lampmoths to Juno', objectives: [{ type: 'talk', npc: 'juno', dialogue: 'sq_moths_end' }] },
     ],
     rewards: { xp: 250, glint: 200, starseeds: 30, items: [['relic:lampwick_charm', 1]] },
@@ -639,11 +639,11 @@ export const QUESTS = {
     rewards: { xp: 4000, glint: 2500, starseeds: 80, items: [['weapon:mosswarden_halberd', 1], ['lore_folio', 2]] },
   },
   sq_snail: {
-    id: 'sq_snail', type: 'side', name: "Mr. Pemberton's Day Out", giver: 'brindle', requires: null, offer: 'sq_snail_offer',
+    id: 'sq_snail', type: 'side', name: "Mr. Brianton's Day Out", giver: 'brindle', requires: null, offer: 'sq_snail_offer',
     summary: 'A very large snail has very specific tastes.',
     steps: [
       { text: 'Dig up 3 Emberroot near the lava cracks of the Cinderscar', objectives: [{ type: 'collect', item: 'emberroot', count: 3 }] },
-      { text: 'Feed Mr. Pemberton (talk to Brindle)', objectives: [{ type: 'talk', npc: 'brindle', dialogue: 'sq_snail_end' }] },
+      { text: 'Feed Mr. Brianton (talk to Gen)', objectives: [{ type: 'talk', npc: 'brindle', dialogue: 'sq_snail_end' }] },
     ],
     rewards: { xp: 2500, glint: 900, starseeds: 30, items: [['relic:seal_of_the_long_road', 1], ['ashpepper', 3]] },
   },
@@ -659,12 +659,12 @@ export const COMMISSIONS = {
   reward: { glint: 250, starseeds: 10, xp: 200, items: [['lore_leaf', 1]] },   // per commission
   bonus: { starseeds: 20, glint: 400, items: [['insight_scroll', 1]] },        // all of the day's commissions claimed
   pool: [
-    { id: 'cm_gloomkin',  name: 'Lamp-Oil Thieves',     text: 'Defeat 6 Gloomkin of any kind.',            objective: { type: 'kill', tag: 'gloomkin', count: 6 }, requires: null },
+    { id: 'cm_gloomkin',  name: 'Dwamp-Oil Thieves',     text: 'Defeat 6 Gloomkin of any kind.',            objective: { type: 'kill', tag: 'gloomkin', count: 6 }, requires: null },
     { id: 'cm_wisps',     name: 'Loose Lanterns',       text: 'Defeat 4 Driftwisps or Fenwisps.',          objective: { type: 'kill', tag: 'wisp', count: 4 }, requires: { questDone: 'mq1' } },
     { id: 'cm_puffs',     name: 'Controlled Demolition', text: 'Defeat 4 Puffcaps before they pop.',       objective: { type: 'kill', tag: 'puffcap', count: 4 }, requires: { questDone: 'mq2' } },
     { id: 'cm_shells',    name: 'Shell Game',           text: 'Defeat 2 Shellbacks.',                      objective: { type: 'kill', tag: 'shellback', count: 2 }, requires: { questDone: 'mq3' } },
     { id: 'cm_fangs',     name: 'Cold Trail',           text: 'Defeat 3 Rimefang Stalkers.',               objective: { type: 'kill', tag: 'rimefang', count: 3 }, requires: { questDone: 'mq4' } },
-    { id: 'cm_camp',      name: 'Lamps Out',            text: 'Clear any enemy camp.',                     objective: { type: 'clearCamps', count: 1 }, requires: null },
+    { id: 'cm_camp',      name: 'Dwamps Out',            text: 'Clear any enemy camp.',                     objective: { type: 'clearCamps', count: 1 }, requires: null },
     { id: 'cm_camps2',    name: 'Double Shift',         text: 'Clear 2 enemy camps.',                      objective: { type: 'clearCamps', count: 2 }, requires: { questDone: 'mq2' } },
     { id: 'cm_cook',      name: 'Pot Luck',             text: 'Cook any 2 dishes.',                        objective: { type: 'cook', count: 2 }, requires: { questDone: 'sq_cook' } },
     { id: 'cm_chests',    name: 'Lost and Found',       text: 'Open 2 chests.',                            objective: { type: 'chests', count: 2 }, requires: null },
@@ -716,7 +716,7 @@ export const STAR_CALL = {
   },
   // Flavour shown while the constellation is drawn (one picked at random per call).
   constellations: ['The Slightly Singed Courier', 'The Patient Kettle', 'The Third Plank', 'The Sulking Cloud', 'The Unfinished Map',
-    'The Lamp That Stayed Lit', 'The Very Large Snail', 'The Hedge and the Thorn', 'The Eleven-Year Float', 'The Borrowed Scarf',
+    'The Dwamp That Stayed Lit', 'The Very Large Snail', 'The Hedge and the Thorn', 'The Eleven-Year Float', 'The Borrowed Scarf',
     'The Open Gate', 'The Returning Star'],
 };
 
@@ -779,6 +779,10 @@ export const GATHER = [
   { item: 'skyiron_ore',  biome: 'badlands',  count: 14, minH: 4,  maxH: 120, maxSlope: 0.8,  respawn: 600, model: 'oreVein',   yield: [2, 3] },
   { item: 'skyiron_ore',  biome: 'peak',      count: 10, minH: 20, maxH: 210, maxSlope: 0.8,  respawn: 600, model: 'oreVein',   yield: [2, 3] },
   { item: 'skyiron_ore',  biome: 'crown',     count: 5,  minH: 20, maxH: 120, maxSlope: 0.8,  respawn: 600, model: 'oreVein',   yield: [2, 3] },
+  // Append so previous gather IDs and saved cooldowns remain stable.
+  ...Object.entries({ meadow: 48, highlands: 32, marsh: 36, badlands: 28, peak: 24, crown: 12 })
+    .map(([biome, count]) => ({ item: 'purple_iris', biome, count, minH: 0.4, maxH: 250, maxSlope: 0.55,
+      respawn: 300, model: 'iris', yield: [1, 2] })),
 ];
 
 // -----------------------------------------------------------------------------
@@ -807,10 +811,10 @@ export const TIPS = [
   'Frozen foes shatter under heavy hits: a charged attack, a plunge or an ultimate.',
   'Rain soaks everything, friend and foe. Rime freezes soaked enemies solid.',
   'Hollow Shards hum. If you can hear one, look up.',
-  'Offer Hollow Shards at the Skyloom in Lanternrest to weave more stamina.',
+  'Offer Hollow Shards at the Skyloom in Dwampville to weave more stamina.',
   'Cooked food heals far more than raw ingredients. Pella\'s cookpot is always free to use.',
   'Starseeds are found in chests, quests and Warden rounds. They cannot be bought, only earned.',
-  'Lit Waylamps can be travelled between from the map (M).',
+  'Lit Waydwamps can be travelled between from the map (M).',
   'Captain Verrow posts three new rounds on the Warden Board every morning.',
   'Attack while falling from a height to plunge. It hits everything around the landing.',
   'A tap of Sprint is a dash with a moment of invulnerability. Holding it runs.',

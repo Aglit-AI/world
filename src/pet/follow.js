@@ -1,10 +1,11 @@
 // =============================================================================
 // Aglitica: pet/follow.js
-// makeCompanion(look, host): a slime that keeps somebody company. host() -> { x, y, z, yaw, vx, vz, air, still, fight }: the hero of this
+// makeCompanion(look, host): a slime that keeps somebody company. host() -> { x, y, z, yaw, vx, vz, air, still, fight, slot? }: the hero of this
 // game, or a friend's figure. It has no body in the rules of the game: nothing can hit it, it blocks nobody and it does no damage.
 // =============================================================================
 import { G, C, heightAt, slopeAt, inWorld } from '../core.js';
 import { buildSlime, makeTrail, SCALE } from './model.js';
+import { soar, rest as furl } from './soar.js';
 
 const PI = Math.PI, TAU = PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));
 const _r = { x: 0, z: 0, hit: false };
@@ -49,20 +50,18 @@ export function makeCompanion(look, host, { scene, mine = false } = {}) {
     wobble(k = 1) { s.swellV -= 7 * k; },
     burst(n = 5, which = hearts) { for (let i = 0; i < n; i++) { const a = i / n * TAU + Math.random(); which.drop(s.x + Math.sin(a) * 0.42, s.y + s.jump + 0.62 * SCALE * fig.look.size, s.z + Math.cos(a) * 0.42, Math.sin(a) * 0.5, Math.cos(a) * 0.5); } },
     place(x, y, z, yaw) { s.x = x; s.y = y; s.z = z; s.yaw = yaw; s.vx = s.vz = 0; },
-    show(v) { root.visible = v; if (!v) { for (const t of [trail, hearts]) t.update(9); } },
+    show(v) { root.visible = v; if (!v) { furl(s); for (const t of [trail, hearts]) t.update(9); } },
     /** posing: the styler holds it in place and only lets it breathe. */
     update(dt, posing = false) {
       const h = host(); if (!h || !(dt > 0)) return; if (!s.born) me.join(true);
       s.clock += dt; const size = fig.look.size, dx = h.x - s.x, dz = h.z - s.z, d = Math.hypot(dx, dz), hv = Math.hypot(h.vx, h.vz);
       let speed = 0;
       if (!posing) {
-        if (d > FACTS.lost || (Math.abs(h.y - s.y) > 9 && !h.air)) { me.join(); return; }
-        s.float = damp(s.float, h.air ? 1 : 0, h.air ? 7 : 4, dt); s.think -= dt;
+        const up = soar(s, h.slot === undefined ? -1 : h.slot, 0, fig.look, dt); if (s.beat) { s.swellV -= 1.9 * s.beat; s.beat = 0; }      // on wings of its own beside the hero
+        if (!up && (d > FACTS.lost || (Math.abs(h.y - s.y) > 9 && !h.air))) { me.join(); return; }
+        s.float = damp(s.float, up ? 1 : 0, up ? 7 : 4, dt); s.think -= dt;
         const ring = h.fight ? FACTS.fight : FACTS.far, block = d < 0.7 || inWay(s.x, s.z, h);
-        if (h.air) {                                          // floats along at the hero's side, a little behind
-          const cam = mine ? G.cam.yaw : h.yaw, side = Math.sin(Math.atan2(s.x - h.x, s.z - h.z) - cam) >= 0 ? 1 : -1, a = cam + side * 1.75, tx = h.x + Math.sin(a) * 1.9, tz = h.z + Math.cos(a) * 1.9;
-          s.x = damp(s.x, tx, 5.5, dt) + h.vx * dt * 0.85; s.z = damp(s.z, tz, 5.5, dt) + h.vz * dt * 0.85; const low = rest(s.x, s.z) + 0.05; s.y = Math.max(low, damp(s.y, h.y + 0.35 + Math.sin(s.clock * 1.9) * 0.16, 6, dt));
-          s.moving = hv > 1; s.tx = s.x; s.tz = s.z; s.yaw += wrap((hv > 1 ? Math.atan2(h.vx, h.vz) : h.yaw) - s.yaw) * Math.min(1, dt * 5);
+        if (up) { s.vx = s.vz = 0; s.moving = hv > 1; s.tx = s.x; s.tz = s.z; s.stuck = 0;
         } else {
           const want = d > ring + 0.25 || hv > 2.5 || block || (h.fight && d < 3.6);
           if ((want || s.moving) && s.think <= 0) { if (want) { s.moving = true; choose(h); if (hv > 2) { s.tx += h.vx * 0.27; s.tz += h.vz * 0.27; } } s.think = hv > 2 ? 0.12 : 0.35; }
@@ -75,7 +74,7 @@ export function makeCompanion(look, host, { scene, mine = false } = {}) {
           const deck = h.y - heightAt(h.x, h.z) > 0.5 && d < 2.6 ? h.y : -99, ground = Math.max(rest(s.x, s.z), deck); s.y = s.float > 0.02 ? Math.max(ground, damp(s.y, ground, 7, dt)) : damp(s.y, ground, 26, dt);
           const run = Math.hypot(s.vx, s.vz); if (run > 0.5) s.yaw += wrap(Math.atan2(s.vx, s.vz) - s.yaw) * Math.min(1, dt * 11); else if (h.still || h.fight) { const look = mine && s.idle > 5 && s.idle % 14 > 10 ? Math.atan2(G.cam.x - s.x, G.cam.z - s.z) : Math.atan2(dx, dz); s.yaw += wrap(look - s.yaw) * Math.min(1, dt * 3.5); }
         }
-        s.idle = s.moving || !h.still || h.fight ? 0 : s.idle + dt;
+        s.idle = up || s.moving || !h.still || h.fight ? 0 : s.idle + dt;
       }
       // ---- hops: the faster, the longer; the body stretches going up and spreads where it lands
       const run = posing ? 0 : Math.hypot(s.vx, s.vz), onWater = !h.air && wet(s.x, s.z), gait = s.float > 0.5 ? 0 : Math.min(1, run / 1.4); let lift = 0, want = 1;
@@ -86,8 +85,8 @@ export function makeCompanion(look, host, { scene, mine = false } = {}) {
       const asleep = s.mood === 'sleep', breath = Math.sin(s.clock * (asleep ? 1.5 : 2.8)) * (asleep ? 0.045 : 0.026); s.sq = damp(s.sq, (want + breath) * (1 - s.sit * 0.07 - (asleep ? 0.08 : 0)), 24, dt);
       s.pop = Math.min(1, s.pop + dt * 3.6); const p = s.pop < 1 ? 1 + 2.2 * (s.pop - 1) ** 3 + 1.2 * (s.pop - 1) ** 2 : 1;                  // comes in a little too big, then settles
       if (s.spin > 0) s.spin = Math.max(0, s.spin - dt * 1.5); const turn = s.spin * s.spin * (3 - 2 * s.spin) * TAU;
-      root.position.set(s.x, s.y + 0.015 + (onWater ? Math.sin(s.clock * 2.1) * 0.035 : 0), s.z); root.rotation.y = s.yaw + turn; root.scale.setScalar(SCALE * size * Math.max(0.02, p)); fig.squash(Math.max(0.6, s.sq + s.swell));
-      const up = (lift + s.jump) / (SCALE * size); fig.body.position.y = up; fig.body.rotation.x = s.float * Math.min(0.3, hv * 0.035) - Math.min(0.12, run * 0.012); fig.body.rotation.z = Math.sin(s.clock * 2.3) * 0.07 * s.float;
+      root.position.set(s.x, s.y + 0.015 + (s.bob || 0) + (onWater ? Math.sin(s.clock * 2.1) * 0.035 : 0), s.z); root.rotation.y = s.yaw + turn; root.scale.setScalar(SCALE * size * Math.max(0.02, p)); fig.squash(Math.max(0.6, s.sq + s.swell));
+      const up = (lift + s.jump) / (SCALE * size); fig.body.position.y = up; fig.body.rotation.x = (s.lean || 0) - Math.min(0.12, run * 0.012); fig.body.rotation.z = s.roll || 0;
       const q = fig.dropAt; fig.drop.position.set(q[0], q[1] - s.swell * 0.25 + Math.sin(s.clock * 2.2) * 0.018 + (gait ? -0.05 * Math.sin(s.phase * TAU) : 0), q[2]);
       const high = s.y - rest(s.x, s.z); fig.shadow.visible = high < 1.2 && !onWater; fig.shadow.scale.setScalar(Math.max(0.35, 1 - 0.55 * up));
       // ---- the face
