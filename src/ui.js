@@ -1690,6 +1690,7 @@ ACT.quit = () => confirmBox('Return to the title?', 'Your journey is saved befor
 // ---- settings ----
 const SETTINGS = [
   ['master', 'Master volume', 'range', 0, 1], ['music', 'Music', 'range', 0, 1], ['sfx', 'Sound effects', 'range', 0, 1],
+  ['voices', 'Character voices', 'bool'],
   ['sens', 'Look sensitivity', 'range', 0.3, 2.5], ['invertY', 'Invert vertical look', 'bool'],
   ['quality', 'Graphics quality', 'choice', ['low', 'medium', 'high']], ['fps', 'Frame rate limit', 'choice', ['30', '60', 'max']], ['shake', 'Camera shake', 'range', 0, 1.5],
   ['dmgNumbers', 'Damage numbers', 'bool'], ['touch', 'Touch controls', 'choice', ['auto', 'on', 'off']],

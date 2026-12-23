@@ -14,6 +14,7 @@
 import { G, on, clamp, clamp01, makeRng, hashStr } from './core.js';
 import { BIOMES, SCALES, MUSIC_CUES, BOSSES, HEROES, HERO_IDS } from './data.js';
 import { song, hush } from './song.js';
+import { initBarks, voicesOn } from './barks.js';
 
 // -----------------------------------------------------------------------------
 // 1. CONSTANTS + STATE
@@ -1505,6 +1506,7 @@ function wire() {
     p = p || E;
     const id = p.speaker || 'narrator', text = typeof p.text === 'string' ? p.text : '';
     const kind = id === 'narrator' || (!p.name && !HEROES[id]) ? 1 : id === 'noctyra' ? 2 : 0;
+    if (kind !== 1 && voicesOn()) return;                    // barks.js gives the speaker a voice instead
     sfx('blips', null, kind === 2 ? 170 : voiceOf(id), clamp((text.length / 12) | 0, 3, 8), kind);
   });
   on('dialogue:close', () => sfx('dialogue:close', null));
@@ -1551,6 +1553,7 @@ export function init(ctx) {
   if (!AC) { broken = true; return; }
   try {
     wire();
+    initBarks(() => (ready && !broken && ac.state === 'running' ? { ac, out: sfxIn } : null));
     // Safety net: any gesture unlocks (and re-resumes after an interruption) even if the UI forgets to call unlock().
     const gesture = () => { if (!ready || (ac && ac.state !== 'running' && !document.hidden)) unlock(); };
     window.addEventListener('pointerdown', gesture, { passive: true });
