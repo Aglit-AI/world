@@ -330,6 +330,7 @@ function evaluate(sk, dt, move01) {
     }
     carryArm(ch, left, T);
   }
+  if (h.heldArms && !proc) { carryArm(ch, true, T); carryArm(ch, false, T); }   // carry/: both arms around what is held (TEAMS.md)
   fk(sk, T);
   if (hold) { weaponWorld(ch, left, _qb); sk.dirQ.copy(_qb); if (!proc) { euler(_body, ch[BRX], ch[BRY], ch[BRZ], 'YXZ'); sk.dirQ.premultiply(_body.invert()).premultiply(sk.wq[HIPS]); } holdWeapon(sk, T, left, sk.dirQ, 1.05); fk(sk, T); }
   if (proc) { solveFeet(sk, T, air); }

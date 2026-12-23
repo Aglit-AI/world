@@ -1375,6 +1375,7 @@ function updateHumanoid(h, dt, move01) {
     if (def.gait !== undefined) poseLoco(h, p, def.gait);
     else def.fn(h, h.animT, p);
   }
+  if (h.heldArms) h.heldArms(p, h);                                           // carry/: arms around what is held (TEAMS.md)
   // --- blend from the pose that was showing when the animation changed
   const out = h.pose;
   if (h.blendT < h.blendDur) {
@@ -1533,7 +1534,7 @@ function showHero(id) {
   if (prev && prev !== next) prev.root.visible = false;
   next.root.visible = true;
   S.active = next;
-  P.model = next.root;
+  P.model = next.root; P.hum = next;                                          // P.hum: the rig, for carry/ (TEAMS.md)
   if (prev && prev !== next) {
     next.phase = prev.phase;
     setAnim(next, prev.atk ? 'idle' : prev.anim, { restart: true });
