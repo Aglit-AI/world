@@ -105,7 +105,8 @@ export function init() {
   installed = true;
   wear.init();                 // forged weapons wear with use and break only after a fight (gearwear.js)
   // fishing, wildlife, temples and the world boss give forge materials too (gearloot.js)
-  import('./core.js').then((core) => import('./fishing/fish.js').then((f) => playLoot.init(core, (id) => (f.FISH_BY_ID[id] || {}).size || null))).catch((e) => console.warn('play loot', e));
+  // fish sizes come from the fishing system once it has loaded itself (G.sys.fishing); gear never imports fishing/
+  import('./core.js').then((core) => playLoot.init(core, (id) => { const F = G.sys.fishing && G.sys.fishing.FISH_BY_ID, f = F && F[id]; return (f && f.size) || null; })).catch((e) => console.warn('play loot', e));
   // the forge screen (gearforgeui.js) loads only where there is a page to draw on
   if (typeof document !== 'undefined') import('./gearforgeui.js').then((m) => { m.init(); G.sys.forgeUi = m; }).catch((e) => console.warn('forge screen', e));
   for (const ev of ['equip:changed', 'inv:changed', 'hunt:gear', 'hunt:temper']) on(ev, refresh);
