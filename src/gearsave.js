@@ -32,7 +32,8 @@ const OLD_SKILL = [
   { glint: 3200, items: [['insight_scroll', 4], ['hollow_core', 2]] },
   { glint: 5000, items: [['insight_scroll', 6], ['crown_fragment', 1]] },
 ];
-const BOOKS = {
+// Also used by core.grant: a book that still turns up somewhere arrives as these materials instead.
+export const BOOKS = {
   lore_leaf: [['skyiron_ore', 2]],
   lore_folio: [['starsteel_ingot', 1], ['skyiron_ore', 3]],
   lore_tome: [['hollow_core', 1], ['skyiron_ore', 2]],

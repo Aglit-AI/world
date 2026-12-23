@@ -32,3 +32,8 @@ file, write it under Requests with your team's name; the owner does it and remov
   If the opening needs the screen longer, call `G.sys.tutorial.wait(true)` when it begins and `wait(false)` when it hands over;
   or keep it waiting and call `G.sys.tutorial.start({fresh:true})` yourself. Its last card points to Elder Wick at the Warden Hall.
   Tell us here if he should say something different there.
+- Gear → Together: heroes have no levels now (GEAR.md, CONTRACT.md). `src/huntui.js` still prints numbers: "Level N" on writs
+  (about lines 1271, 1294), on forged weapons (1400) and on harness tempering (1442, 1459-1463), and `heroLevel()` decides the
+  "hard going" warning (948). Please show writs with `dangerFor(w.level, heroId)` from `src/gear.js` (gives `{word, gap, tone}`,
+  for example "Hard"), drop the number on pieces, and let hard going use the same `gap`. In `src/hunt.js` the xp chips and
+  `grantPartyXp` can go: `rewardsOf` already returns `xp: 0`. Damage for shared rooms comes later as pure functions in `src/gearmath.js`.

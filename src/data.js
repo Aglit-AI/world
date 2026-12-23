@@ -920,12 +920,12 @@ export const RELICS = {
 function it(id, name, type, rarity, icon, desc, extra) { return Object.assign({ id, name, type, rarity, icon, desc }, extra || {}); }
 export const ITEMS = {
   // --- forge materials
-  skyiron_ore:     it('skyiron_ore', 'Skyiron Ore', 'material', 2, 'ore', 'Dull grey until struck, then it rings like a bell. Weapon upgrade material.', { price: 60 }),
+  skyiron_ore:     it('skyiron_ore', 'Skyiron Ore', 'material', 2, 'ore', 'Dull grey until struck, then it rings like a bell. Brannoc forges blades from it.', { price: 60 }),
   starsteel_ingot: it('starsteel_ingot', 'Starsteel Ingot', 'material', 3, 'ingot', 'Skyiron folded with starlight. Brannoc charges extra for the folding.', { price: 320 }),
-  hollow_core:     it('hollow_core', 'Hollow Core', 'material', 4, 'core', 'The cold lantern at the centre of a Glasswright. Needed for master-level upgrades.', { sell: 400 }),
-  crown_fragment:  it('crown_fragment', 'Fragment of the Crown', 'material', 5, 'crown', 'A sliver of the Unlit Crown. Unlocks the final rank of a technique.', { sell: 900 }),
+  hollow_core:     it('hollow_core', 'Hollow Core', 'material', 4, 'core', 'The cold lantern at the centre of a Glasswright. The heart of the finest forged pieces.', { sell: 400 }),
+  crown_fragment:  it('crown_fragment', 'Fragment of the Crown', 'material', 5, 'crown', 'A sliver of the Unlit Crown. Only the last pieces of a weapon line ask for one.', { sell: 900 }),
   gleam_dust:      it('gleam_dust', 'Gleam Dust', 'material', 2, 'dust', 'What is left when a relic is polished. Used to polish other relics.', { price: 80 }),
-  insight_scroll:  it('insight_scroll', 'Insight Scroll', 'scroll', 3, 'scroll', 'Notes from Wardens past. Used to improve skills and ultimates.', { sell: 150 }),
+  insight_scroll:  it('insight_scroll', 'Insight Scroll', 'scroll', 3, 'scroll', 'Notes from Wardens past on how a weapon should be shaped. Brannoc asks for them.', { sell: 150 }),
   // --- monster drops
   cracked_mask:    it('cracked_mask', 'Cracked Mask', 'material', 1, 'mask', 'Gloomkin wear them. Nobody has seen what is underneath, and everyone has agreed not to look.', { sell: 12 }),
   lamp_oil:        it('lamp_oil', 'Stolen Lamp Oil', 'material', 1, 'oil', 'Gloomkin collect it by the thimble. Burns blue.', { sell: 14 }),
@@ -1006,7 +1006,7 @@ export const SHOPS = {
     { item: 'relic:wardens_seal', price: 700, stock: 1 }, { item: 'relic:lampwick_charm', price: 700, stock: 1 },
   ] },
   orrin: { id: 'orrin', name: 'Starwell Sundries', keeper: 'orrin', stock: [
-    { item: 'lore_leaf', price: 120, stock: 5 }, { item: 'lore_folio', price: 520, stock: 2 }, { item: 'insight_scroll', price: 800, stock: 1 },
+    { item: 'insight_scroll', price: 800, stock: 1 },
     { item: 'phial_of_dawn', price: 520, stock: 1 },
   ] },
   brindle: { id: 'brindle', name: "Brindle's Travelling Emporium", keeper: 'brindle', stock: [
@@ -1096,7 +1096,7 @@ const ENEMY_BASE = {
       atk('bullrush', 'lunge', { range: [5, 12], windup: 0.8, active: 0.55, recover: 1.2, cd: 7, weight: 2, dmg: 1.6, dist: 10, arc: 1.6, reach: 2.6 }),
       atk('rally', 'summon', { range: [0, 20], windup: 1.2, recover: 1, cd: 22, weight: 1, dmg: 0, adds: [{ def: 'gloomkin_scrapper', count: 2 }], max: 3 }),
     ],
-    drops: [{ id: 'cracked_mask', chance: 1, min: 3, max: 5 }, { id: 'skyiron_ore', chance: 1, min: 1, max: 3 }, { id: 'lore_leaf', chance: 0.6, min: 1, max: 1 }, { id: 'gleam_dust', chance: 0.4, min: 1, max: 2 }],
+    drops: [{ id: 'cracked_mask', chance: 1, min: 3, max: 5 }, { id: 'skyiron_ore', chance: 1, min: 1, max: 3 }, { id: 'skyiron_ore', chance: 0.6, min: 1, max: 1 }, { id: 'gleam_dust', chance: 0.4, min: 1, max: 2 }],
     starseeds: 2,
     model: { kind: 'gloomkin', scale: 2.1, colors: { body: '#241e3a', belly: '#3d3560', mask: '#f4efe6', eye: '#ff8a3a', accent: '#c9b8ff' }, prop: 'lampPost', masks: 2,
       notes: 'A hulking Gloomkin with a second mask on its shoulder, dragging an uprooted lamp-post.' },
@@ -1185,7 +1185,7 @@ const ENEMY_BASE = {
       atk('lance', 'beam', { range: [6, 22], windup: 1.2, active: 0.5, recover: 1.2, cd: 8, weight: 2, dmg: 1.8, element: 'lumen', length: 24, width: 2.0 }),
       atk('whirl', 'spin', { range: [0, 7], windup: 0.9, active: 2.2, recover: 1.5, cd: 12, weight: 1, dmg: 0.7, element: 'lumen', radius: 4.4, ticks: 5, moveSpeed: 3.5 }),
     ],
-    drops: [{ id: 'hollow_core', chance: 1, min: 1, max: 1 }, { id: 'starsteel_ingot', chance: 0.8, min: 1, max: 2 }, { id: 'lore_folio', chance: 0.5, min: 1, max: 1 }, { id: 'insight_scroll', chance: 0.35, min: 1, max: 1 }],
+    drops: [{ id: 'hollow_core', chance: 1, min: 1, max: 1 }, { id: 'starsteel_ingot', chance: 0.8, min: 1, max: 2 }, { id: 'starsteel_ingot', chance: 0.5, min: 1, max: 1 }, { id: 'insight_scroll', chance: 0.35, min: 1, max: 1 }],
     starseeds: 4,
     model: { kind: 'sentinel', scale: 1.0, colors: { frame: '#4a4670', glass: '#ffe9a8', glass2: '#c9b8ff', core: '#ffffff', joints: '#2a2440' },
       notes: 'Tall, narrow guardian assembled from stained skyglass panes in a dark lead frame around a hollow lantern chest. Long arms ending in pane-blades, no head: a floating diamond lens.' },
@@ -1293,7 +1293,7 @@ export const BOSSES = {
       { at: 0.5, name: 'In Full Thorn', attacks: ['chomp', 'bellyflop', 'sporeLob', 'tongue', 'hatch', 'thrash', 'rootwall'], speedMul: 1.25, intro: 2.0,
         line: 'Thorns burst along its back. It looks, if anything, pleased.', shield: { element: 'bloom', hpFrac: 0.12 } },
     ],
-    drops: [{ id: 'bramble_heart', chance: 1, min: 1, max: 1 }, { id: 'starsteel_ingot', chance: 1, min: 2, max: 3 }, { id: 'lore_folio', chance: 1, min: 1, max: 2 },
+    drops: [{ id: 'bramble_heart', chance: 1, min: 1, max: 1 }, { id: 'starsteel_ingot', chance: 1, min: 2, max: 3 }, { id: 'starsteel_ingot', chance: 1, min: 1, max: 2 },
             { id: 'insight_scroll', chance: 1, min: 1, max: 2 }, { id: 'relic:sprig_of_first_spring', chance: 0.5, min: 1, max: 1 }, { id: 'relic:tidewoven_band', chance: 0.5, min: 1, max: 1 }],
     starseeds: 30,
     model: { kind: 'bramblemaw', scale: 1.0, colors: { body: '#3f7a5a', belly: '#d8e6a8', bramble: '#256b3a', thorn: '#f7e6c8', flower: '#ff8fb0', eye: '#fff27a', mouth: '#c8405a' },
@@ -1329,7 +1329,7 @@ export const BOSSES = {
       { at: 0.33, name: 'The Unlit Star', element: 'lumen', attacks: ['glaive', 'blink', 'thunderfall', 'cinderRings', 'starfall', 'hollowing', 'crownbeam'], speedMul: 1.3, intro: 2.8,
         line: 'NOCTYRA: Then come. See the Hollow from the inside.', shield: { element: 'lumen', hpFrac: 0.1 }, dimArena: true },
     ],
-    drops: [{ id: 'crown_fragment', chance: 1, min: 1, max: 2 }, { id: 'hollow_core', chance: 1, min: 2, max: 3 }, { id: 'lore_tome', chance: 1, min: 1, max: 1 },
+    drops: [{ id: 'crown_fragment', chance: 1, min: 1, max: 2 }, { id: 'hollow_core', chance: 1, min: 2, max: 3 }, { id: 'hollow_core', chance: 1, min: 1, max: 1 },
             { id: 'insight_scroll', chance: 1, min: 2, max: 3 }, { id: 'relic:sigil_of_the_unblinking', chance: 0.4, min: 1, max: 1 }, { id: 'relic:hollow_star_fragment', chance: 0.4, min: 1, max: 1 }],
     starseeds: 80,
     model: { kind: 'noctyra', scale: 1.0, colors: { armor: '#1e1a3a', trim: '#ffe9a8', glass: '#c9b8ff', halo: '#ffffff', cloak: '#2a2460', cloakInner: '#6f5fd0', eye: '#ffe9a8', p2: '#ff8a3a', p3: '#ffffff' },
@@ -1515,7 +1515,7 @@ D.brannoc_idle = { lines: [
   ['brannoc', "Blade, bow, bauble or polearm. If it is dull I sharpen it. If it is sharp I sell you another."],
 ], choices: [
   { text: 'Browse the forge', actions: [['openShop', 'brannoc']] },
-  { text: 'Upgrade equipment', actions: [['openMenu', 'forge']] },
+  { text: 'Forge equipment', actions: [['openMenu', 'forge']] },
   { text: 'Later.' },
 ] };
 D.orrin_idle = { lines: [
@@ -1831,7 +1831,7 @@ export const SPEAKERS = {
 //   { type:'shrine', shrine }                 shrine solved (already solved counts)
 //   { type:'interact', target }               QUEST_OBJECTS id used
 //   { type:'cook', recipe?, count }           dishes cooked since the step began
-//   { type:'upgradeWeapon', count }           weapon level-ups since the step began
+//   { type:'upgradeWeapon', count }           weapons forged since the step began (the id is kept for saves)
 //   { type:'starcall', count }                Star Calls since the step began
 //   { type:'shards', count }                  total Hollow Shards ever collected >= count
 //   { type:'loom', level }                    Skyloom level >= level
@@ -1851,7 +1851,7 @@ export const QUESTS = {
       { text: 'Light the Windmill Rise Waylamp', objectives: [{ type: 'activate', waypoint: 'wl_meadow' }] },
       { text: 'Report back to Elder Wick', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq1_end' }] },
     ],
-    rewards: { xp: 300, glint: 400, starseeds: 40, items: [['wardens_flatbread', 3], ['lore_leaf', 2]] },
+    rewards: { glint: 400, starseeds: 40, items: [['wardens_flatbread', 3], ['skyiron_ore', 4]] },
   },
   mq2: {
     id: 'mq2', type: 'main', chapter: 2, next: 'mq3', name: 'The Tinker on the Bluff', giver: 'elder_wick', requires: { questDone: 'mq1' },
@@ -1864,7 +1864,7 @@ export const QUESTS = {
       { text: "Light the Tinker's Bluff Waylamp", objectives: [{ type: 'activate', waypoint: 'wl_highlands' }] },
       { text: 'Return to Tock', objectives: [{ type: 'talk', npc: 'tock_npc', dialogue: 'mq2_end' }] },
     ],
-    rewards: { xp: 900, glint: 800, starseeds: 60, items: [['lore_leaf', 3], ['skyiron_ore', 4], ['insight_scroll', 1]] },
+    rewards: { glint: 800, starseeds: 60, items: [['skyiron_ore', 6], ['skyiron_ore', 4], ['insight_scroll', 1]] },
   },
   mq3: {
     id: 'mq3', type: 'main', chapter: 3, next: 'mq4', name: 'Roots in the Glimmerfen', giver: 'tock_npc', requires: { questDone: 'mq2' },
@@ -1875,7 +1875,7 @@ export const QUESTS = {
       { text: 'Break the Tidal Shellback holding the fen road (Volt and Bloom crack Tide shells)', objectives: [{ type: 'clearCamp', camp: 'c_fen_3' }] },
       { text: 'Return to Maren', objectives: [{ type: 'talk', npc: 'maren_npc', dialogue: 'mq3_end' }] },
     ],
-    rewards: { xp: 2200, glint: 1200, starseeds: 60, items: [['lore_folio', 1], ['starsteel_ingot', 2], ['sunberry_stew', 2]] },
+    rewards: { glint: 1200, starseeds: 60, items: [['starsteel_ingot', 1], ['starsteel_ingot', 2], ['sunberry_stew', 2]] },
   },
   mq4: {
     id: 'mq4', type: 'main', chapter: 4, next: 'mq5', name: 'Cinders and Keys', giver: 'maren_npc', requires: { questDone: 'mq3' },
@@ -1885,7 +1885,7 @@ export const QUESTS = {
       { text: 'Cross the Cinderscar to Forge Hollow', objectives: [{ type: 'reach', x: 372, z: -232, r: 34, label: 'Forge Hollow' }] },
       { text: 'Defeat the Ashen Glasswright', objectives: [{ type: 'clearCamp', camp: 'c_forge' }], say: 'mq4_end' },
     ],
-    rewards: { xp: 4500, glint: 1800, starseeds: 80, items: [['lore_folio', 2], ['insight_scroll', 2], ['relic:emberheart_pendant', 1]] },
+    rewards: { glint: 1800, starseeds: 80, items: [['starsteel_ingot', 2], ['insight_scroll', 2], ['relic:emberheart_pendant', 1]] },
   },
   mq5: {
     id: 'mq5', type: 'main', chapter: 5, next: 'mq6', name: 'The Quiet Summit', giver: 'maren_npc', requires: { questDone: 'mq4' },
@@ -1896,7 +1896,7 @@ export const QUESTS = {
       { text: 'Ring the pillars of the summit shrine in the order they light', objectives: [{ type: 'shrine', shrine: 'sh_summit' }], say: 'mq5_end' },
       { text: 'Light the Quiet Summit Waylamp', objectives: [{ type: 'activate', waypoint: 'wl_summit' }] },
     ],
-    rewards: { xp: 7000, glint: 2400, starseeds: 80, items: [['lore_folio', 3], ['insight_scroll', 2], ['relic:rimebell', 1]] },
+    rewards: { glint: 2400, starseeds: 80, items: [['starsteel_ingot', 3], ['insight_scroll', 2], ['relic:rimebell', 1]] },
   },
   mq6: {
     id: 'mq6', type: 'main', chapter: 6, name: 'The Unlit Crown', giver: 'elder_wick', requires: { questDone: 'mq5' },
@@ -1907,7 +1907,7 @@ export const QUESTS = {
       { text: 'Face Noctyra, the Unlit Crown', objectives: [{ type: 'boss', boss: 'noctyra' }], say: 'mq6_victory' },
       { text: 'Return to Elder Wick', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq6_end' }] },
     ],
-    rewards: { xp: 12000, glint: 6000, starseeds: 160, items: [['lore_tome', 2], ['relic:crown_sigil_replica', 1], ['phial_of_dawn', 2]] },
+    rewards: { glint: 6000, starseeds: 160, items: [['hollow_core', 2], ['relic:crown_sigil_replica', 1], ['phial_of_dawn', 2]] },
   },
   // ------------------------------------------------------------------ side quests
   sq_cook: {
@@ -1919,7 +1919,7 @@ export const QUESTS = {
       { text: 'Cook Sunberry Stew at the cookpot', objectives: [{ type: 'cook', recipe: 'sunberry_stew', count: 1 }] },
       { text: 'Let Pella taste it', objectives: [{ type: 'talk', npc: 'pella', dialogue: 'sq_cook_end' }] },
     ],
-    rewards: { xp: 250, glint: 300, starseeds: 20, items: [['wardens_flatbread', 4], ['honeycomb', 2], ['pine_nut', 4]] },
+    rewards: { glint: 300, starseeds: 20, items: [['wardens_flatbread', 4], ['honeycomb', 2], ['pine_nut', 4]] },
   },
   sq_smith: {
     id: 'sq_smith', type: 'side', name: 'Edge of Reason', giver: 'brannoc', requires: { flag: 'windkite' }, offer: 'sq_smith_offer',
@@ -1927,10 +1927,10 @@ export const QUESTS = {
     steps: [
       { text: 'Collect 4 Skyiron Ore (grey ore veins, Gloomkin camp chests)', objectives: [{ type: 'collect', item: 'skyiron_ore', count: 4 }] },
       { text: 'Show the ore to Brannoc', objectives: [{ type: 'talk', npc: 'brannoc', dialogue: 'sq_smith_teach' }] },
-      { text: 'Upgrade any weapon at the anvil', objectives: [{ type: 'upgradeWeapon', count: 1 }] },
+      { text: 'Forge a weapon at the anvil', objectives: [{ type: 'upgradeWeapon', count: 1 }] },
       { text: 'Speak with Brannoc', objectives: [{ type: 'talk', npc: 'brannoc', dialogue: 'sq_smith_end' }] },
     ],
-    rewards: { xp: 400, glint: 500, starseeds: 20, items: [['weapon:coalbiter', 1], ['skyiron_ore', 4]] },
+    rewards: { glint: 500, starseeds: 20, items: [['weapon:coalbiter', 1], ['skyiron_ore', 4]] },
   },
   sq_moths: {
     id: 'sq_moths', type: 'side', name: 'Biscuit and the Runaway Lampmoths', giver: 'juno', requires: { flag: 'windkite' }, offer: 'sq_moths_offer',
@@ -1939,7 +1939,7 @@ export const QUESTS = {
       { text: 'Find the three lampmoths around Lanternrest', objectives: [{ type: 'interact', target: 'moth_crumb' }, { type: 'interact', target: 'moth_dumpling' }, { type: 'interact', target: 'moth_flaps' }] },
       { text: 'Return the lampmoths to Juno', objectives: [{ type: 'talk', npc: 'juno', dialogue: 'sq_moths_end' }] },
     ],
-    rewards: { xp: 250, glint: 200, starseeds: 30, items: [['relic:lampwick_charm', 1]] },
+    rewards: { glint: 200, starseeds: 30, items: [['relic:lampwick_charm', 1]] },
   },
   sq_stars: {
     id: 'sq_stars', type: 'side', name: 'Counting on Stars', giver: 'orrin', requires: { flag: 'windkite' }, offer: 'sq_stars_offer',
@@ -1950,7 +1950,7 @@ export const QUESTS = {
       { text: 'Make a Star Call at the Starwell', objectives: [{ type: 'starcall', count: 1 }] },
       { text: 'Report to Orrin', objectives: [{ type: 'talk', npc: 'orrin', dialogue: 'sq_stars_end' }] },
     ],
-    rewards: { xp: 500, glint: 300, starseeds: 64, items: [['lore_folio', 1]] },
+    rewards: { glint: 300, starseeds: 64, items: [['starsteel_ingot', 1]] },
   },
   sq_rounds: {
     id: 'sq_rounds', type: 'side', name: "Captain's Rounds", giver: 'ilse', requires: { questDone: 'mq1' }, offer: 'sq_rounds_offer',
@@ -1959,7 +1959,7 @@ export const QUESTS = {
       { text: 'Clear 3 enemy camps and open 3 chests', objectives: [{ type: 'clearCamps', count: 3 }, { type: 'chests', count: 3 }] },
       { text: 'Report to Captain Verrow', objectives: [{ type: 'talk', npc: 'ilse', dialogue: 'sq_rounds_end' }] },
     ],
-    rewards: { xp: 800, glint: 800, starseeds: 30, items: [['relic:wardens_seal', 1], ['lore_leaf', 2]] },
+    rewards: { glint: 800, starseeds: 30, items: [['relic:wardens_seal', 1], ['skyiron_ore', 4]] },
   },
   sq_float: {
     id: 'sq_float', type: 'side', name: 'The One That Got Away', giver: 'fenwick', requires: { questDone: 'mq2' }, offer: 'sq_float_offer',
@@ -1969,7 +1969,7 @@ export const QUESTS = {
       { text: 'Search the reed pile for the float', objectives: [{ type: 'interact', target: 'float_reeds' }], onComplete: [['give', 'lucky_float', 1]] },
       { text: 'Return the float to Fenwick at Mirror Lake', objectives: [{ type: 'talk', npc: 'fenwick', dialogue: 'sq_float_end' }] },
     ],
-    rewards: { xp: 1500, glint: 700, starseeds: 30, items: [['silverfin', 4], ['frostmint', 2]] },
+    rewards: { glint: 700, starseeds: 30, items: [['silverfin', 4], ['frostmint', 2]] },
   },
   sq_tyrant: {
     id: 'sq_tyrant', type: 'side', name: 'Tyrant of the Fen', giver: 'ilse', requires: { questDone: 'mq3' }, offer: 'sq_tyrant_offer',
@@ -1978,7 +1978,7 @@ export const QUESTS = {
       { text: "Defeat Bramblemaw in the Tyrant's Wallow (south-east Glimmerfen)", objectives: [{ type: 'boss', boss: 'bramblemaw' }] },
       { text: 'Report to Captain Verrow', objectives: [{ type: 'talk', npc: 'ilse', dialogue: 'sq_tyrant_end' }] },
     ],
-    rewards: { xp: 4000, glint: 2500, starseeds: 80, items: [['weapon:mosswarden_halberd', 1], ['lore_folio', 2]] },
+    rewards: { glint: 2500, starseeds: 80, items: [['weapon:mosswarden_halberd', 1], ['starsteel_ingot', 2]] },
   },
   sq_snail: {
     id: 'sq_snail', type: 'side', name: "Mr. Pemberton's Day Out", giver: 'brindle', requires: null, offer: 'sq_snail_offer',
@@ -1987,7 +1987,7 @@ export const QUESTS = {
       { text: 'Dig up 3 Emberroot near the lava cracks of the Cinderscar', objectives: [{ type: 'collect', item: 'emberroot', count: 3 }] },
       { text: 'Feed Mr. Pemberton (talk to Brindle)', objectives: [{ type: 'talk', npc: 'brindle', dialogue: 'sq_snail_end' }] },
     ],
-    rewards: { xp: 2500, glint: 900, starseeds: 30, items: [['relic:seal_of_the_long_road', 1], ['ashpepper', 3]] },
+    rewards: { glint: 900, starseeds: 30, items: [['relic:seal_of_the_long_road', 1], ['ashpepper', 3]] },
   },
 };
 
@@ -1998,7 +1998,7 @@ export const QUESTS = {
 // objective uses the quest objective types above (counted from the moment the day's list is rolled).
 export const COMMISSIONS = {
   perDay: 3,
-  reward: { glint: 250, starseeds: 10, xp: 200, items: [['lore_leaf', 1]] },   // per commission
+  reward: { glint: 250, starseeds: 10, items: [['skyiron_ore', 2]] },   // per commission
   bonus: { starseeds: 20, glint: 400, items: [['insight_scroll', 1]] },        // all of the day's commissions claimed
   pool: [
     { id: 'cm_gloomkin',  name: 'Lamp-Oil Thieves',     text: 'Defeat 6 Gloomkin of any kind.',            objective: { type: 'kill', tag: 'gloomkin', count: 6 }, requires: null },
@@ -2044,7 +2044,7 @@ export const STAR_CALL = {
       { ref: 'relic:emberheart_pendant', n: 1, w: 0.8 }, { ref: 'relic:rimebell', n: 1, w: 0.8 },
       { ref: 'relic:voltaic_coil_ring', n: 1, w: 0.8 }, { ref: 'relic:sprig_of_first_spring', n: 1, w: 0.8 },
       { ref: 'relic:crown_sigil_replica', n: 1, w: 0.6 }, { ref: 'relic:tidewoven_band', n: 1, w: 0.6 },
-      { ref: 'lore_tome', n: 1, w: 0.8 }, { ref: 'hollow_core', n: 1, w: 0.6 },
+      { ref: 'hollow_core', n: 1, w: 0.8 }, { ref: 'hollow_core', n: 1, w: 0.6 },
     ],
     3: [
       { ref: 'weapon:coalbiter', n: 1, w: 0.6 }, { ref: 'weapon:frostfern_recurve', n: 1, w: 0.6 },
@@ -2052,7 +2052,7 @@ export const STAR_CALL = {
       { ref: 'relic:couriers_knot', n: 1, w: 0.4 }, { ref: 'relic:sunberry_brooch', n: 1, w: 0.4 },
       { ref: 'relic:seal_of_the_long_road', n: 1, w: 0.4 }, { ref: 'relic:gloomkin_trophy_mask', n: 1, w: 0.4 },
       { ref: 'skyiron_ore', n: 4, w: 2 }, { ref: 'starsteel_ingot', n: 1, w: 1.4 }, { ref: 'gleam_dust', n: 3, w: 1.4 },
-      { ref: 'lore_leaf', n: 3, w: 2 }, { ref: 'lore_folio', n: 1, w: 1.2 }, { ref: 'insight_scroll', n: 1, w: 0.8 },
+      { ref: 'skyiron_ore', n: 3, w: 2 }, { ref: 'starsteel_ingot', n: 1, w: 1.2 }, { ref: 'insight_scroll', n: 1, w: 0.8 },
       { ref: 'glint', n: 500, w: 2 }, { ref: 'sunberry_stew', n: 2, w: 1 }, { ref: 'lantern_cake', n: 1, w: 0.8 },
     ],
   },
@@ -2071,14 +2071,14 @@ export const CHEST_TIERS = {
   wicker: {
     id: 'wicker', name: 'Wicker Cache', color: '#c9a06a', glint: [60, 140], starseeds: 2, always: [], rolls: 2,
     table: [
-      { ref: 'lore_leaf', min: 1, max: 1, w: 3 }, { ref: 'skyiron_ore', min: 1, max: 2, w: 3 }, { ref: 'wardens_flatbread', min: 1, max: 2, w: 2 },
+      { ref: 'skyiron_ore', min: 1, max: 1, w: 3 }, { ref: 'skyiron_ore', min: 1, max: 2, w: 3 }, { ref: 'wardens_flatbread', min: 1, max: 2, w: 2 },
       { ref: 'gleam_dust', min: 1, max: 1, w: 1.5 }, { ref: 'sunberry', min: 2, max: 3, w: 2 }, { ref: 'cracked_mask', min: 1, max: 2, w: 1 },
     ],
   },
   gilded: {
-    id: 'gilded', name: 'Gilded Coffer', color: '#ffcf5a', glint: [220, 380], starseeds: 6, always: [['lore_leaf', 2]], rolls: 3,
+    id: 'gilded', name: 'Gilded Coffer', color: '#ffcf5a', glint: [220, 380], starseeds: 6, always: [['skyiron_ore', 4]], rolls: 3,
     table: [
-      { ref: 'skyiron_ore', min: 2, max: 4, w: 3 }, { ref: 'starsteel_ingot', min: 1, max: 1, w: 2 }, { ref: 'lore_folio', min: 1, max: 1, w: 2 },
+      { ref: 'skyiron_ore', min: 2, max: 4, w: 3 }, { ref: 'starsteel_ingot', min: 1, max: 1, w: 2 }, { ref: 'starsteel_ingot', min: 1, max: 1, w: 2 },
       { ref: 'gleam_dust', min: 2, max: 3, w: 2 }, { ref: 'sunberry_stew', min: 1, max: 2, w: 1.5 }, { ref: 'insight_scroll', min: 1, max: 1, w: 1 },
       { ref: 'relic:lampwick_charm', min: 1, max: 1, w: 0.4 }, { ref: 'relic:sunberry_brooch', min: 1, max: 1, w: 0.4 }, { ref: 'relic:wardens_seal', min: 1, max: 1, w: 0.4 },
       { ref: 'weapon:tollkeepers_cutlass', min: 1, max: 1, w: 0.25 }, { ref: 'weapon:thistlebow', min: 1, max: 1, w: 0.25 },
@@ -2086,9 +2086,9 @@ export const CHEST_TIERS = {
     ],
   },
   starbound: {
-    id: 'starbound', name: 'Starbound Reliquary', color: '#c9b8ff', glint: [600, 900], starseeds: 16, always: [['lore_folio', 1], ['insight_scroll', 1]], rolls: 3,
+    id: 'starbound', name: 'Starbound Reliquary', color: '#c9b8ff', glint: [600, 900], starseeds: 16, always: [['starsteel_ingot', 1], ['insight_scroll', 1]], rolls: 3,
     table: [
-      { ref: 'starsteel_ingot', min: 2, max: 3, w: 3 }, { ref: 'hollow_core', min: 1, max: 1, w: 1.5 }, { ref: 'lore_tome', min: 1, max: 1, w: 1 },
+      { ref: 'starsteel_ingot', min: 2, max: 3, w: 3 }, { ref: 'hollow_core', min: 1, max: 1, w: 1.5 }, { ref: 'hollow_core', min: 1, max: 1, w: 1 },
       { ref: 'phial_of_dawn', min: 1, max: 1, w: 1.5 }, { ref: 'gleam_dust', min: 3, max: 5, w: 2 },
       { ref: 'relic:voltaic_coil_ring', min: 1, max: 1, w: 0.5 }, { ref: 'relic:tidewoven_band', min: 1, max: 1, w: 0.5 }, { ref: 'relic:gloomkin_trophy_mask', min: 1, max: 1, w: 0.6 },
       { ref: 'weapon:frostfern_recurve', min: 1, max: 1, w: 0.5 }, { ref: 'weapon:stormglass_lens', min: 1, max: 1, w: 0.5 }, { ref: 'weapon:briarhook', min: 1, max: 1, w: 0.5 },

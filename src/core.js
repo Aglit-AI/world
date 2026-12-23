@@ -15,7 +15,7 @@ import {
   WAYPOINTS, SHRINES, CAMPS, CHESTS, QUEST_OBJECTS, STRUCTURES,
   WAYPOINT_MAP, SHRINE_MAP, CAMP_MAP, QUEST_OBJECT_MAP,
 } from './data.js';
-import { needsGearConversion, convertSave } from './gearsave.js';   // pure, no imports: old saves lose their levels once (GEAR.md)
+import { needsGearConversion, convertSave, BOOKS as BOOK_SWAP } from './gearsave.js';   // pure, no imports: old saves lose their levels once (GEAR.md)
 
 // -----------------------------------------------------------------------------
 // 1. EVENT BUS
@@ -921,6 +921,8 @@ export function spend(kind, n) {
  */
 export function grant(ref, n = 1, source = '', opts) {
   const { kind, id } = parseRef(ref);
+  // Lore books gave XP; heroes have no levels now (GEAR.md), so a book arrives as forge materials.
+  if (kind === 'item' && BOOK_SWAP[id]) { let last = null; for (const [m, k] of BOOK_SWAP[id]) last = grant(m, k * n, source, opts); return last; }
   let inst = null;
   if (kind === 'item') { if (!ITEMS[id]) { console.warn('[grant] unknown item', id); return null; } G.inv.items[id] = (G.inv.items[id] || 0) + n; }
   else if (kind === 'weapon') { if (!WEAPONS[id]) { console.warn('[grant] unknown weapon', id); return null; } for (let i = 0; i < n; i++) { inst = { uid: G.inv.nextUid++, id, level: 1 }; G.inv.weapons.push(inst); } }

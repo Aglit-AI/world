@@ -14,6 +14,7 @@
 // =============================================================================
 import * as core from './core.js';
 import { goHome, atHome, whyNot } from './home/travel.js';
+import { dangerWord, dangerFor } from './gear.js';
 import { G, C, on, emit, setMode, clamp, clamp01, fmtInt, fmtClock } from './core.js';
 import {
   GAME, ELEMENTS, PHYSICAL, STATUSES, BIOMES, WEATHER, VILLAGE, LEVELS, LOOM, RARITY, CURRENCIES,
@@ -436,7 +437,6 @@ function updateBanners(dt) {
 function rewardChips(rw) {
   if (!rw) return '';
   let h = '';
-  if (rw.xp) h += '<span class="chip">' + icon('buff', 'var(--xp)') + fmtInt(rw.xp) + ' XP</span>';
   if (rw.glint) h += '<span class="chip">' + icon('glint', 'var(--gold)') + fmtInt(rw.glint) + '</span>';
   if (rw.starseeds) h += '<span class="chip">' + icon('starseed', '#c9b8ff') + fmtInt(rw.starseeds) + '</span>';
   const items = rw.items || [];
@@ -471,9 +471,9 @@ function buildHud() {
   L.innerHTML =
     '<div class="hud-tl">' +
       '<div class="party"><svg class="party-line" viewBox="0 0 200 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 3C50 9 150 9 200 3"/></svg><div class="party-chips"></div></div>' +
-      '<div class="vital"><div class="vital-top"><span class="vital-el"></span><span class="vital-name"></span><span class="vital-lv"></span><span class="vital-num"></span></div>' +
+      '<div class="vital"><div class="vital-top"><span class="vital-el"></span><span class="vital-name"></span><span class="vital-num"></span></div>' +
         '<div class="vital-bar"><i class="vital-hp"></i><i class="vital-ward"></i></div>' +
-        '<div class="vital-en"><i></i></div><div class="vital-xp"><i></i></div><div class="buffs"></div></div>' +
+        '<div class="vital-en"><i></i></div><div class="buffs"></div></div>' +
       '<div class="tracker"></div>' +
     '</div>' +
     '<div class="hud-tr">' +
@@ -509,8 +509,8 @@ function buildHud() {
 
   const q = (s) => L.querySelector(s);
   hud.chipBox = q('.party-chips');
-  hud.vName = q('.vital-name'); hud.vLv = q('.vital-lv'); hud.vEl = q('.vital-el');
-  hud.vHp = q('.vital-hp'); hud.vWard = q('.vital-ward'); hud.vNum = q('.vital-num'); hud.vXp = q('.vital-xp i'); hud.vEn = q('.vital-en i');
+  hud.vName = q('.vital-name'); hud.vEl = q('.vital-el');
+  hud.vHp = q('.vital-hp'); hud.vWard = q('.vital-ward'); hud.vNum = q('.vital-num'); hud.vEn = q('.vital-en i');
   hud.buffs = q('.buffs'); hud.tracker = q('.tracker');
   hud.mini = q('.mini'); hud.miniMap = q('.mini-map'); hud.miniFx = q('.mini-fx'); hud.miniN = q('.mini-n');
   hud.skyIc = q('.sky-ic'); hud.skyTime = q('.sky-time'); hud.skyWx = q('.sky-wx');
@@ -627,7 +627,7 @@ function objLabel(o) {
     case 'shrine': return 'Solve the ' + (SHRINE_MAP[o.shrine] ? SHRINE_MAP[o.shrine].name : 'shrine');
     case 'interact': return QUEST_OBJECT_MAP[o.target] ? QUEST_OBJECT_MAP[o.target].prompt + ': ' + QUEST_OBJECT_MAP[o.target].name : 'Investigate';
     case 'cook': return 'Cook ' + (o.recipe && RECIPES[o.recipe] ? ITEMS[RECIPES[o.recipe].result[0]].name : 'dishes');
-    case 'upgradeWeapon': return 'Upgrade a weapon at the forge';
+    case 'upgradeWeapon': return 'Forge a weapon at the anvil';
     case 'starcall': return 'Make a Star Call at the Starwell';
     case 'shards': return 'Collect Hollow Shards';
     case 'loom': return 'Raise the Skyloom to level ' + o.level;
@@ -774,8 +774,6 @@ function setBossPhase(phase) {
 /** 5 Hz refresh of everything that changes slowly or is costly to compute. */
 function refreshSlow(heroId, hero, def) {
   for (let i = 0; i < hud.members.length; i++) hud.maxHp[hud.members[i]] = core.heroStats(hud.members[i]).maxHp;
-  setTxt(hud.vLv, 'Lv ' + hero.level);
-  setTx(hud.vXp, 'scaleX(' + (hero.level >= LEVELS.maxHero ? 1 : q200(hero.xp / core.xpToNext(hero.level))) + ')');
 
   // purse
   const inv = G.inv;
@@ -1151,7 +1149,7 @@ function updateEnemyBars() {
     if (!slot) {
       if (!free) continue;
       slot = free; slot.id = e.id;
-      setTxt(slot.nm, 'Lv ' + e.level + ' ' + e.name);
+      setTxt(slot.nm, e.name);
       setCls(slot.el, 'elite', !!e.elite);
     }
     slot.seen = fr;
@@ -1740,7 +1738,7 @@ function heroTabs(sel) {
   let h = '<div class="ctabs">';
   for (const id of HERO_IDS) {
     const hero = G.party.heroes[id], d = HEROES[id];
-    if (hero && hero.unlocked) h += '<button class="ctab' + (id === sel ? ' on' : '') + '" data-act="hero" data-arg="' + id + '" style="--hc:' + d.colors.ui + '">' + heroPortrait(id) + '<span>' + d.name + '</span><em>Lv ' + hero.level + '</em></button>';
+    if (hero && hero.unlocked) h += '<button class="ctab' + (id === sel ? ' on' : '') + '" data-act="hero" data-arg="' + id + '" style="--hc:' + d.colors.ui + '">' + heroPortrait(id) + '<span>' + d.name + '</span></button>';
     else h += '<div class="ctab locked"><span class="ctab-q">?</span><span>Not yet met</span></div>';
   }
   if (G.sys.pet) h += '<button class="ctab" data-act="pet" title="Change how your slime looks"><span class="ctab-slime">' + SLIME_IC + '</span><span>' + esc(G.sys.pet.getLook().name) + '</span></button>';
@@ -1751,31 +1749,28 @@ function gearCard(heroId, slot) {
   if (slot === 'weapon') {
     const inst = core.weaponByUid(hero.weapon);
     if (!inst) return '';
-    const d = WEAPONS[inst.id], cost = call('quests', 'weaponUpgradeCost', inst.uid);
+    const d = WEAPONS[inst.id];
     return '<div class="card gear" style="--rc:' + rarityColor(d.rarity) + '"><div class="gear-ic">' + icon(d.type, rarityColor(d.rarity)) + '</div><div class="gear-txt"><div class="gear-nm">' + esc(d.name) + pips(d.rarity) + '</div>' +
-      '<div class="gear-st">Lv ' + inst.level + ' / ' + LEVELS.maxWeapon + ' · ATK ' + core.weaponAtk(inst) + (d.sub ? ' · ' + statLine(d.sub, core.weaponSubMul(inst)) : '') + '</div>' +
-      (d.passive ? '<div class="gear-ps"><b>' + esc(d.passive.name) + '</b> ' + esc(d.passive.text) + '</div>' : '') + costHtml(cost) +
-      '<div class="gear-btns"><button class="btn sm" data-act="pick" data-arg="weapon">Change</button>' +
-      (cost && cost.maxed ? '' : '<button class="btn sm gold' + (affordable(cost) ? '' : ' dim') + '" data-act="upw" data-arg="' + inst.uid + '">Hone</button>') + '</div></div></div>';
+      '<div class="gear-st">ATK ' + core.weaponAtk(inst) + (d.sub ? ' · ' + statLine(d.sub, core.weaponSubMul(inst)) : '') + '</div>' +
+      (d.passive ? '<div class="gear-ps"><b>' + esc(d.passive.name) + '</b> ' + esc(d.passive.text) + '</div>' : '') +
+      '<div class="gear-btns"><button class="btn sm" data-act="pick" data-arg="weapon">Change</button></div></div></div>';
   }
   const inst = core.relicByUid(hero.relics[slot]);
   if (!inst) return '<div class="card gear empty-slot"><div class="gear-ic">' + icon(slot, '#d8cfb8') + '</div><div class="gear-txt"><div class="gear-nm">Empty ' + slot + ' slot</div>' +
     '<div class="gear-st">Relics add steady bonuses.</div><div class="gear-btns"><button class="btn sm" data-act="pick" data-arg="' + slot + '">Equip</button></div></div></div>';
-  const d = RELICS[inst.id], cost = call('quests', 'relicUpgradeCost', inst.uid);
+  const d = RELICS[inst.id];
   return '<div class="card gear" style="--rc:' + rarityColor(d.rarity) + '"><div class="gear-ic">' + icon(d.slot, rarityColor(d.rarity)) + '</div><div class="gear-txt"><div class="gear-nm">' + esc(d.name) + pips(d.rarity) + '</div>' +
-    '<div class="gear-st">' + cap(slot) + ' · Lv ' + inst.level + ' / ' + LEVELS.maxRelic + ' · ' + statLine(d.stats, core.relicMul(inst)) + '</div>' + costHtml(cost) +
-    '<div class="gear-btns"><button class="btn sm" data-act="pick" data-arg="' + slot + '">Change</button>' +
-    (cost && cost.maxed ? '' : '<button class="btn sm gold' + (affordable(cost) ? '' : ' dim') + '" data-act="upr" data-arg="' + inst.uid + '">Polish</button>') + '</div></div></div>';
+    '<div class="gear-st">' + cap(slot) + ' · ' + statLine(d.stats, core.relicMul(inst)) + '</div>' +
+    '<div class="gear-btns"><button class="btn sm" data-act="pick" data-arg="' + slot + '">Change</button></div></div></div>';
 }
 function techCard(heroId, which) {
   const hero = G.party.heroes[heroId], d = HEROES[heroId], t = d[which], lv = which === 'skill' ? hero.skillLv : hero.ultLv;
-  const cost = call('quests', 'skillUpgradeCost', heroId, which), ec = elemColor(t.element);
+  const ec = elemColor(t.element);
   let cdTxt = '';
   try { cdTxt = core.cooldownOf(heroId, which).toFixed(1).replace(/\.0$/, '') + ' s cooldown'; } catch (err) { cdTxt = t.cd + ' s cooldown'; }
   return '<div class="card tech" style="--ec:' + ec + '"><div class="tech-head">' + icon(which === 'skill' ? d.weaponType : t.element, ec) + '<div><div class="tech-nm">' + esc(t.name) + '</div>' +
-    '<div class="tech-meta">' + (which === 'skill' ? 'Skill' : 'Ultimate') + ' · Rank ' + lv + ' / ' + LEVELS.maxSkill + ' · ' + cdTxt + (which === 'ult' ? ' · ' + t.cost + ' energy' : '') + '</div></div></div>' +
-    '<p>' + esc(t.desc) + '</p>' + (lv > 1 ? '<p class="fine">Rank bonus: damage ×' + core.skillScale(lv).toFixed(2) + '</p>' : '') + costHtml(cost) +
-    (cost && cost.maxed ? '' : '<div class="gear-btns"><button class="btn sm gold' + (affordable(cost) ? '' : ' dim') + '" data-act="upsk" data-arg="' + which + '">Study</button></div>') + '</div>';
+    '<div class="tech-meta">' + (which === 'skill' ? 'Skill' : 'Ultimate') + ' · ' + cdTxt + (which === 'ult' ? ' · ' + t.cost + ' energy' : '') + '</div></div></div>' +
+    '<p>' + esc(t.desc) + '</p>' + (lv > 1 ? '<p class="fine">Your weapon makes this hit ×' + core.skillScale(lv).toFixed(2) + ' as hard.</p>' : '') + '</div>';
 }
 function gearPicker(heroId, slot) {
   const hero = G.party.heroes[heroId], d = HEROES[heroId];
@@ -1788,7 +1783,7 @@ function gearPicker(heroId, slot) {
   for (const inst of list) {
     const dd = defs[inst.id], owner = core.equippedBy(inst.uid);
     h += '<button class="row' + (inst.uid === cur ? ' on' : '') + '" data-act="equip" data-arg="' + inst.uid + '" style="--rc:' + rarityColor(dd.rarity) + '"><span class="row-ic">' + icon(slot === 'weapon' ? dd.type : dd.slot, rarityColor(dd.rarity)) + '</span>' +
-      '<span class="row-main"><b>' + esc(dd.name) + '</b><small>Lv ' + inst.level + ' · ' + (slot === 'weapon' ? 'ATK ' + core.weaponAtk(inst) + (dd.sub ? ' · ' + statLine(dd.sub, core.weaponSubMul(inst)) : '') : statLine(dd.stats, core.relicMul(inst))) + '</small></span>' +
+      '<span class="row-main"><b>' + esc(dd.name) + '</b><small>' + (slot === 'weapon' ? 'ATK ' + core.weaponAtk(inst) + (dd.sub ? ' · ' + statLine(dd.sub, core.weaponSubMul(inst)) : '') : statLine(dd.stats, core.relicMul(inst))) + '</small></span>' +
       (owner ? '<span class="row-own" title="Held by ' + HEROES[owner].name + '">' + heroPortrait(owner) + '</span>' : '') + '</button>';
   }
   if (!list.length) h += '<div class="empty">Nothing of that kind in the satchel yet.</div>';
@@ -1798,12 +1793,6 @@ SCREENS.character = { render() {
   let id = menu.sel.hero;
   if (!id || !G.party.heroes[id] || !G.party.heroes[id].unlocked) id = menu.sel.hero = core.activeHeroId();
   const hero = G.party.heroes[id], d = HEROES[id], s = core.heroStats(id), el0 = ELEMENTS[d.element];
-  const maxed = hero.level >= LEVELS.maxHero, need = maxed ? 1 : core.xpToNext(hero.level);
-  let xpItems = '';
-  for (const iid in G.inv.items) {
-    const it = ITEMS[iid];
-    if (it && it.type === 'xp') xpItems += '<button class="btn sm" data-act="usexp" data-arg="' + iid + '" title="' + esc(it.desc) + '">' + icon(it.icon, rarityColor(it.rarity), it.name) + '+' + fmtInt(it.xp) + ' XP <em>×' + G.inv.items[iid] + '</em></button>';
-  }
   const rows = [['HP', fmtInt(Math.ceil(hero.hp)) + ' / ' + fmtInt(s.maxHp)], ['ATK', fmtInt(s.atk)], ['DEF', fmtInt(s.def)], ['Crit Rate', pct(s.crit, 1)], ['Crit Damage', '+' + pct(s.critDmg, 1)],
     [el0.name + ' Damage', '+' + pct(s.elem[d.element], 1)], ['Physical Damage', '+' + pct(s.physBonus, 1)], ['Energy Gain', pct(s.energyRate)], ['Healing', pct(s.healBonus)],
     ['Stamina Thrift', pct(s.staminaSave)], ['Cooldown Cut', pct(s.skillCdr)], ['Move Speed', pct(s.moveSpd)]];
@@ -1815,8 +1804,6 @@ SCREENS.character = { render() {
   return '<div class="char">' + heroTabs(id) + '<div class="char-main scroll" data-scroll="cm" style="--hc:' + d.colors.ui + '">' +
     '<div class="char-head"><div class="char-port">' + heroPortrait(id) + '</div><div><div class="char-name">' + esc(d.fullName) + '</div><div class="char-title">' + esc(d.title) + '</div>' +
     '<div class="char-tags"><span class="chip">' + icon(d.element, el0.color) + el0.name + '</span><span class="chip">' + icon(d.weaponType, 'var(--gold)') + cap(d.weaponType) + '</span></div></div></div>' +
-    '<div class="xp"><div class="xp-top"><b>Level ' + hero.level + '</b><span>' + (maxed ? 'Highest level' : fmtInt(hero.xp) + ' / ' + fmtInt(need) + ' XP') + '</span></div><div class="bar xpbar"><i style="transform:scaleX(' + (maxed ? 1 : clamp01(hero.xp / need)) + ')"></i></div>' +
-    (xpItems ? '<div class="xp-items">' + xpItems + '</div>' : '<p class="fine">Lore Leaves, Folios and Tomes can be read here for XP.</p>') + '</div>' +
     '<div class="stats">' + sr + '</div><blockquote>“' + esc(d.quote) + '”</blockquote><p class="bio">' + esc(d.bio) + '</p></div>' +
     '<div class="char-side scroll" data-scroll="cs">' + side + '</div></div>';
 } };
@@ -1829,10 +1816,6 @@ ACT.equip = (arg) => {
   if (result(res)) menu.sel.pick = null;
   renderMenuBody(false);
 };
-ACT.upw = (arg) => { result(call('quests', 'upgradeWeapon', +arg)); renderMenuBody(false); };
-ACT.upr = (arg) => { result(call('quests', 'upgradeRelic', +arg)); renderMenuBody(false); };
-ACT.upsk = (arg) => { result(call('quests', 'upgradeSkill', menu.sel.hero, arg)); renderMenuBody(false); };
-ACT.usexp = (arg) => { result(call('quests', 'useItem', arg, menu.sel.hero)); renderMenuBody(false); };
 
 // ---- inventory ----
 const INV_TABS = [['weapons', 'Weapons', 'sword'], ['relics', 'Relics', 'charm'], ['food', 'Provisions', 'stew'], ['materials', 'Materials', 'ore'], ['key', 'Keepsakes', 'kite']];
@@ -1859,19 +1842,19 @@ function invDetail(e) {
   let h = '<div class="det-head" style="--rc:' + rc + '"><div class="det-ic">' + refIcon(ref) + '</div><div><div class="det-nm">' + esc(d.name) + '</div>' + rarityTag(e.rarity) + pips(e.rarity) + '</div></div>';
   if (e.kind === 'weapon') {
     const owner = core.equippedBy(e.inst.uid);
-    h += '<div class="det-st">' + cap(d.type) + ' · Lv ' + e.inst.level + ' / ' + LEVELS.maxWeapon + ' · ATK ' + core.weaponAtk(e.inst) + (d.sub ? '<br>' + statLine(d.sub, core.weaponSubMul(e.inst)) : '') + '</div>' +
+    h += '<div class="det-st">' + cap(d.type) + ' · ATK ' + core.weaponAtk(e.inst) + (d.sub ? '<br>' + statLine(d.sub, core.weaponSubMul(e.inst)) : '') + '</div>' +
       (d.passive ? '<p><b>' + esc(d.passive.name) + '.</b> ' + esc(d.passive.text) + '</p>' : '') + '<p class="flavour">' + esc(d.desc) + '</p>' +
       (owner ? '<div class="det-own">' + heroPortrait(owner) + 'Carried by ' + HEROES[owner].name + '</div>' : '<div class="det-btns"><button class="btn sm" data-act="isell" data-arg="one">Sell · ' + icon('glint', 'var(--gold)') + fmtInt(sellValue('weapon', e.id)) + '</button></div>');
   } else if (e.kind === 'relic') {
     const owner = core.equippedBy(e.inst.uid);
-    h += '<div class="det-st">' + cap(d.slot) + ' · Lv ' + e.inst.level + ' / ' + LEVELS.maxRelic + '<br>' + statLine(d.stats, core.relicMul(e.inst)) + '</div><p class="flavour">' + esc(d.desc) + '</p>' +
+    h += '<div class="det-st">' + cap(d.slot) + '<br>' + statLine(d.stats, core.relicMul(e.inst)) + '</div><p class="flavour">' + esc(d.desc) + '</p>' +
       (owner ? '<div class="det-own">' + heroPortrait(owner) + 'Worn by ' + HEROES[owner].name + '</div>' : '<div class="det-btns"><button class="btn sm" data-act="isell" data-arg="one">Sell · ' + icon('glint', 'var(--gold)') + fmtInt(sellValue('relic', e.id)) + '</button></div>');
   } else {
     h += '<div class="det-st">In the satchel: ' + fmtInt(e.n) + '</div><p class="flavour">' + esc(d.desc) + '</p>';
-    const usable = !!(d.use || d.xp);
+    const usable = !!d.use;
     if (d.use) h += '<p>' + esc(useText(d.use)) + '</p>';
     if (usable) {
-      const needsHero = d.xp || (d.use && d.use.target === 'hero');
+      const needsHero = d.use && d.use.target === 'hero';
       if (needsHero) {
         let tgt = menu.sel.useHero;
         const members = partyHeroes();
@@ -1888,7 +1871,7 @@ function invDetail(e) {
         }
         h += '</div>';
       }
-      h += '<div class="det-btns"><button class="btn sm gold" data-act="iuse">' + (d.xp ? 'Read' : 'Use') + '</button>';
+      h += '<div class="det-btns"><button class="btn sm gold" data-act="iuse">Use</button>';
     } else h += '<div class="det-btns">';
     const val = sellValue('item', e.id);
     if (val > 0) h += '<button class="btn sm" data-act="isell" data-arg="one">Sell 1 · ' + icon('glint', 'var(--gold)') + fmtInt(val) + '</button>' + (e.n > 1 ? '<button class="btn sm" data-act="isell" data-arg="all">Sell all · ' + icon('glint', 'var(--gold)') + fmtInt(val * e.n) + '</button>' : '');
@@ -1899,7 +1882,7 @@ function invDetail(e) {
 function tileHtml(e, on, act) {
   const ref = e.kind === 'item' ? e.id : e.kind + ':' + e.id, owner = e.inst ? core.equippedBy(e.inst.uid) : null;
   return '<button class="tile' + (on ? ' on' : '') + '" data-act="' + act + '" data-arg="' + e.key + '" style="--rc:' + rarityColor(e.rarity) + '" title="' + esc(e.d.name) + '">' + refIcon(ref) +
-    '<b>' + (e.inst ? 'Lv ' + e.inst.level : '×' + fmtInt(e.n)) + '</b>' + (owner ? '<i class="tile-own">' + heroPortrait(owner) + '</i>' : '') + '</button>';
+    (e.inst ? '' : '<b>×' + fmtInt(e.n) + '</b>') + (owner ? '<i class="tile-own">' + heroPortrait(owner) + '</i>' : '') + '</button>';
 }
 SCREENS.inventory = { render() {
   const tab = menu.tab.inv, list = invEntries(tab);
@@ -2043,10 +2026,10 @@ function mapSideHtml() {
     card = '<div class="q-type">Resonance Shrine</div><div class="q-name">' + esc(s.name) + '</div><p>' + (w.shrines[id] ? 'Solved. It hums contentedly.' : esc(s.hint)) + '</p>';
   } else if (kind === 'camp' && CAMP_MAP[id]) {
     const c = CAMP_MAP[id];
-    card = '<div class="q-type">Enemy camp · Level ' + c.level + '</div><div class="q-name">' + esc(c.name) + '</div><p>' + (w.camps[id] ? 'Cleared for now. They will be back.' : 'Occupied.') + '</p>';
+    card = '<div class="q-type">Enemy camp · ' + dangerWord(c.level) + '</div><div class="q-name">' + esc(c.name) + '</div><p>' + (w.camps[id] ? 'Cleared for now. They will be back.' : 'Occupied. ' + dangerFor(c.level).word + '.') + '</p>';
   } else if (kind === 'boss' && BOSSES[id]) {
     const b = BOSSES[id], rec = w.bosses[id];
-    card = '<div class="q-type">Great foe · Level ' + b.level + '</div><div class="q-name">' + esc(b.name) + '</div><p class="flavour">' + esc(b.title) + '. ' + esc(b.desc) + '</p>' + (rec && rec.kills ? '<p>Defeated ' + rec.kills + (rec.kills === 1 ? ' time.' : ' times.') + '</p>' : '');
+    card = '<div class="q-type">Great foe · ' + dangerWord(b.level) + '</div><div class="q-name">' + esc(b.name) + '</div><p class="flavour">' + esc(b.title) + '. ' + esc(b.desc) + '</p><p>' + dangerFor(b.level).word + '.</p>' + (rec && rec.kills ? '<p>Defeated ' + rec.kills + (rec.kills === 1 ? ' time.' : ' times.') + '</p>' : '');
   } else if (kind === 'npc' && NPCS[id]) {
     card = '<div class="q-type">' + esc(NPCS[id].title || 'Islander') + '</div><div class="q-name">' + esc(NPCS[id].name) + '</div>';
   } else if (kind === 'home') {
@@ -2215,7 +2198,7 @@ SCREENS.shop = { render() {
     for (const e of list) {
       const ref = e.kind === 'item' ? e.id : e.kind + ':' + e.id;
       rows += '<div class="row' + (sel && e.key === sel.key ? ' on' : '') + '" data-act="isel" data-arg="' + e.key + '" style="--rc:' + rarityColor(e.rarity) + '"><span class="row-ic">' + refIcon(ref) + '</span>' +
-        '<span class="row-main"><b>' + esc(e.d.name) + '</b><small>' + (e.inst ? 'Lv ' + e.inst.level : 'You have ' + fmtInt(e.n)) + '</small></span>' +
+        '<span class="row-main"><b>' + esc(e.d.name) + '</b><small>' + (e.inst ? (e.kind === 'weapon' ? 'ATK ' + core.weaponAtk(e.inst) : cap(e.d.slot)) : 'You have ' + fmtInt(e.n)) + '</small></span>' +
         '<span class="chip">' + icon('glint', 'var(--gold)') + fmtInt(e.val) + '</span><button class="btn sm" data-act="sellrow" data-arg="' + e.key + '|1">Sell</button>' +
         (!e.inst && e.n > 1 ? '<button class="btn sm" data-act="sellrow" data-arg="' + e.key + '|all">All</button>' : '') + '</div>';
     }
@@ -2286,23 +2269,20 @@ SCREENS.forge = { render() {
   for (const e of list) {
     const owner = core.equippedBy(e.inst.uid);
     rows += '<button class="row' + (sel && e.key === sel.key ? ' on' : '') + '" data-act="fsel" data-arg="' + e.key + '" style="--rc:' + rarityColor(e.rarity) + '"><span class="row-ic">' + icon(e.kind === 'weapon' ? e.d.type : e.d.slot, rarityColor(e.rarity)) + '</span>' +
-      '<span class="row-main"><b>' + esc(e.d.name) + '</b><small>Lv ' + e.inst.level + ' / ' + (e.kind === 'weapon' ? LEVELS.maxWeapon : LEVELS.maxRelic) + '</small></span>' + (owner ? '<span class="row-own">' + heroPortrait(owner) + '</span>' : '') + '</button>';
+      '<span class="row-main"><b>' + esc(e.d.name) + '</b><small>' + (e.kind === 'weapon' ? 'ATK ' + core.weaponAtk(e.inst) : cap(e.d.slot)) + '</small></span>' + (owner ? '<span class="row-own">' + heroPortrait(owner) + '</span>' : '') + '</button>';
   }
   let det = '<div class="empty">Nothing to work on.</div>';
   if (sel) {
     const weapon = sel.kind === 'weapon', inst = sel.inst, d = sel.d;
-    const cost = call('quests', weapon ? 'weaponUpgradeCost' : 'relicUpgradeCost', inst.uid);
-    const maxed = cost ? !!cost.maxed : inst.level >= (weapon ? LEVELS.maxWeapon : LEVELS.maxRelic);
-    const next = { uid: inst.uid, id: inst.id, level: inst.level + 1 };
     let cmp = '';
     if (weapon) {
-      cmp = '<div><span>ATK</span><b>' + core.weaponAtk(inst) + (maxed ? '' : ' → ' + core.weaponAtk(next)) + '</b></div>';
-      if (d.sub) cmp += '<div><span>Bonus</span><b>' + statLine(d.sub, core.weaponSubMul(inst)) + (maxed ? '' : ' → ' + statLine(d.sub, core.weaponSubMul(next)).replace(/^[^+-]*/, '')) + '</b></div>';
-    } else cmp = '<div><span>Bonus</span><b>' + statLine(d.stats, core.relicMul(inst)) + '</b></div>' + (maxed ? '' : '<div><span>Next</span><b>' + statLine(d.stats, core.relicMul(next)) + '</b></div>');
+      cmp = '<div><span>ATK</span><b>' + core.weaponAtk(inst) + '</b></div>';
+      if (d.sub) cmp += '<div><span>Bonus</span><b>' + statLine(d.sub, core.weaponSubMul(inst)) + '</b></div>';
+    } else cmp = '<div><span>Bonus</span><b>' + statLine(d.stats, core.relicMul(inst)) + '</b></div>';
     det = '<div class="det-head" style="--rc:' + rarityColor(sel.rarity) + '"><div class="det-ic">' + icon(weapon ? d.type : d.slot, rarityColor(sel.rarity)) + '</div><div><div class="det-nm">' + esc(d.name) + '</div>' + rarityTag(sel.rarity) + pips(sel.rarity) + '</div></div>' +
-      '<div class="lvl-line"><b>Lv ' + inst.level + '</b>' + (maxed ? '<span>Fully honed</span>' : icon('arrow') + '<b>Lv ' + (inst.level + 1) + '</b>') + '</div><div class="stats two">' + cmp + '</div>' +
+      '<div class="stats two">' + cmp + '</div>' +
       (weapon && d.passive ? '<p><b>' + esc(d.passive.name) + '.</b> ' + esc(d.passive.text) + '</p>' : '') +
-      (maxed ? '' : '<h4>Brannoc needs</h4>' + costHtml(cost) + '<div class="det-btns"><button class="btn gold' + (affordable(cost) ? '' : ' dim') + '" data-act="fup">' + icon('anvil', '#fff8ea') + (weapon ? 'Hone' : 'Polish') + '</button></div>');
+      '<p class="fine">A blade is as strong as it was made. Stronger ones are forged new from materials.</p>';
   }
   return '<div class="split"><div class="list"><div class="segs"><button class="seg' + (tab === 'weapons' ? ' on' : '') + '" data-act="ftab" data-arg="weapons">Weapons</button><button class="seg' + (tab === 'relics' ? ' on' : '') +
     '" data-act="ftab" data-arg="relics">Relics</button></div><div class="rows scroll" data-scroll="fg">' + (rows || '<div class="empty">No relics yet.</div>') + '</div></div><div class="detail scroll" data-scroll="fgd">' + det + '</div></div>';
@@ -2829,11 +2809,7 @@ function bindEvents() {
     pushFeed(e.ref, e.count || 1, e.name, e.rarity);
   });
   on('inv:changed', () => { hud.dirty = true; menu.dirty = true; });
-  on('xp:gained', () => { hud.dirty = true; if (menu.id === 'character') menu.dirty = true; });
-  on('hero:levelup', (e) => {
-    hud.dirty = true; menu.dirty = true;
-    if (e && HEROES[e.heroId]) fanfare('level', 'Level up!', HEROES[e.heroId].name + ' Lv ' + e.level, 'buff', HEROES[e.heroId].colors.ui);
-  });
+  on('gear:changed', () => { hud.dirty = true; menu.dirty = true; });
   on('hero:unlocked', (e) => {
     hud.dirty = true; menu.dirty = true;
     const d = e ? HEROES[e.heroId] : null;
@@ -2847,7 +2823,7 @@ function bindEvents() {
     if (e.kind === 'weapon') { const w = core.weaponByUid(e.id); name = w && WEAPONS[w.id] ? WEAPONS[w.id].name : WEAPONS[e.id] ? WEAPONS[e.id].name : 'Weapon'; }
     else if (e.kind === 'relic') { const r = core.relicByUid(e.id); name = r && RELICS[r.id] ? RELICS[r.id].name : RELICS[e.id] ? RELICS[e.id].name : 'Relic'; }
     else { const d = HEROES[e.id] || HEROES[menu.sel.hero]; name = d && d[e.kind] ? d[e.kind].name : 'Technique'; }
-    toast(name + (e.kind === 'weapon' || e.kind === 'relic' ? ' is now Lv ' : ' reaches rank ') + e.level + '.', 'reward', 'anvil');
+    toast(name + ' is stronger now.', 'reward', 'anvil');
   });
   on('chest:opened', () => { menu.dirty = true; });
   on('shard:collected', (e) => { hud.dirty = true; toast('Hollow Shard found · ' + ((e && e.total) || G.world.shardsTotal || 0) + ' / ' + SHARDS.length, 'reward', 'shard'); });

@@ -1141,7 +1141,7 @@ export function fightStats(writId, mod, out) {
   o.hp = Math.round(b.hp * k * (w.hard ? h.hp : 1) * (w.hpMul || 1) * (set.hp || 1));
   o.atk = Math.round(b.atk * (lift > 0 ? 1 + lift * 0.045 : 1) * (w.hard ? h.atk : 1));
   o.def = Math.round(b.def * (lift > 0 ? 1 + lift * 0.03 : 1));
-  o.xp = Math.round(b.xp * k * (w.hard ? h.xp : 1));
+  o.xp = 0;   // heroes have no levels (GEAR.md); beasts pay in parts and materials
   return o;
 }
 

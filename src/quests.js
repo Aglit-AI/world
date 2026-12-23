@@ -1758,14 +1758,7 @@ export function useItem(itemId, heroId) {
   const party = G.party;
   let hid = unlockedHero(heroId) ? heroId : activeHeroId();
   // --- experience books
-  if (def.xp) {
-    const h = party.heroes[hid];
-    if (h.level >= LEVELS.maxHero) return fail(heroName(hid) + ' has nothing left to learn from books.');
-    if (!removeItem(itemId, 1)) return fail('You have none left.');
-    grantXp(hid, def.xp);
-    emit('item:used', { id: itemId, heroId: hid });
-    return ok();
-  }
+  if (def.xp) return fail('Heroes no longer learn from books. Old books were turned into forge materials.');   // GEAR.md
   const use = def.use;
   if (!use) return fail('That cannot be used.');
   const combat = G.sys.combat;
@@ -1967,7 +1960,10 @@ export function weaponUpgradeCost(uid) {
   for (const t of tiers) if (t.upTo >= inst.level) { tier = t; break; }
   return { glint: WEAPON_UPGRADE.glintPerLevel * inst.level, items: copyItems(tier.items), maxed: false };
 }
+// GEAR.md: gear is as strong as it was made. Honing, polishing and studying are gone; stronger pieces are forged.
+const NO_HONE = 'A piece is as strong as it was made. Forge a stronger one instead.';
 export function upgradeWeapon(uid) {
+  return fail(NO_HONE);
   const inst = weaponByUid(uid);
   if (!inst) return fail('That weapon is not in your pack.');
   const err = payCost(weaponUpgradeCost(uid));
@@ -1990,6 +1986,7 @@ export function relicUpgradeCost(uid) {
   return { glint: RELIC_UPGRADE.glintPerLevel * L, items: RELIC_UPGRADE.items.map((e) => [e[0], Math.ceil((e[1] * L) / 2)]), maxed: false };
 }
 export function upgradeRelic(uid) {
+  return fail(NO_HONE);
   const inst = relicByUid(uid);
   if (!inst) return fail('That relic is not in your pack.');
   const err = payCost(relicUpgradeCost(uid));
@@ -2013,6 +2010,7 @@ export function skillUpgradeCost(heroId, which) {
   return { glint: step.glint, items: copyItems(step.items), maxed: false };
 }
 export function upgradeSkill(heroId, which) {
+  return fail('Skills grow with the weapon a hero carries, not with study.');
   const h = G.party.heroes[heroId];
   if (!h || !h.unlocked) return fail('That hero has not joined yet.');
   const kind = which === 'ult' ? 'ult' : 'skill';
@@ -2163,6 +2161,8 @@ export function init(ctx) {
   on('enemy:killed', (p) => { if (p) notify('kill', p, 1); });
   on('camp:cleared', () => { notify('clearCamps', null, 1); if (root) refreshChestLocks(); });
   on('boss:defeated', (p) => { if (p) notify('boss', p, 1); condDirty = true; });
+  on('gear:forged', () => notify('upgradeWeapon', null, 1));   // GEAR.md: forging replaces weapon levels
+  on('hunt:gear', (p) => { if (p && p.what === 'forge') notify('upgradeWeapon', null, 1); });
   on('inv:changed', () => { questsDirty = true; });
   on('item:gained', onItemGained);
   on('hero:unlocked', () => { condDirty = true; });
