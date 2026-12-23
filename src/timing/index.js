@@ -234,6 +234,34 @@ const _spot = { x: 0, z: 0, hit: false };
 // threats the look shows a glint for
 // -----------------------------------------------------------------------------------------------------------
 const _threats = [];
+// a lunge strikes where its dash ends (enemies.js active()): game seconds of dash still to run
+function dashLeft(e, p) {
+  const a = e._atk, sp = (e._dash || 0) / Math.max(0.05, a.active || 0.15);
+  if (sp <= 0) return 0;
+  const run = e.state === 'active' ? (e._dashLeft || 0) : e._dash;
+  const go = Math.max(0, Math.min(run, Math.hypot(e.x - p.x, e.z - p.z) - (a.reach || 1) * 0.55 - (e.radius || 0.5) * 0.3));
+  return Math.min(go / sp, Math.max(0, (a.active || 0.15) - (e.state === 'active' ? e.stateT || 0 : 0)));
+}
+// a slam that misses up close sends a ring outward (enemies.js addRing): its travel to the hero
+function ringLeft(e, p) {
+  const a = e._atk, g = a.ring;
+  const d = Math.hypot(e.x - p.x, e.z - p.z);
+  if (!g || d <= (a.radius || 2) + 0.4) return 0;
+  return 0.05 + Math.max(0, d - (a.radius || 2) * 0.6 - (g.width || 1.2) / 2 - 0.4) / (g.speed || 8);
+}
+
+// a big beast's moves (src/anime/beasts): wind-up shortens with rage; a bite then dashes the gap, a tail
+// sweep reaches the hero partway round. Moves without a known shape fall back to the rule's lead.
+function beastLead(e, m, d) {
+  const r = Math.max(0.5, e._rage || 1);
+  switch (e._move) {
+    case 'rake': return 0.76 / Math.min(r, 1.2) + 0.02;
+    case 'bite': return 0.9 / (r * 0.97) + Math.max(0, d - 2.2) / 34;
+    case 'whip': return 0.95 / r + 0.3;
+    case 'pounce': return 0.92 / r + 0.66;
+    default: return m.lead / r;
+  }
+}
 /** Blows about to land near the hero: { src, inSec (real seconds), x, y, z, answer }. Reused list. */
 export function threats() {
   _threats.length = 0;
@@ -242,10 +270,11 @@ export function threats() {
     if (!e || !e.alive || e.removed || e.hidden) continue;
     if ((e.x - p.x) ** 2 + (e.z - p.z) ** 2 > R2) continue;
     let inSec = -1, kind = null;
-    if (e._atk && e.state === 'windup') { kind = e._atk.kind; inSec = ((e._atk.windup || 0) - (e.stateT || 0)) / (e._net ? 1 : scale); }
+    if (e._atk && e.state === 'windup') { kind = e._atk.kind; inSec = ((e._atk.windup || 0) - (e.stateT || 0) + (kind === 'lunge' ? dashLeft(e, p) : kind === 'slam' ? ringLeft(e, p) : 0)) / (e._net ? 1 : scale); }
+    else if (e._atk && e.state === 'active' && e._atk.kind === 'lunge' && e._dashLeft > 0) { kind = 'lunge'; inSec = dashLeft(e, p) / (e._net ? 1 : scale); }
     else if (e.external && e._move && BEAST_MOVES[e._move] && BEAST_MOVES[e._move].lead > 0) {
       const m = BEAST_MOVES[e._move];
-      kind = m.kind; inSec = (m.lead / Math.max(0.5, e._rage || 1) - (e._moveT || 0)) / scale;
+      kind = m.kind; inSec = (beastLead(e, m, Math.hypot(e.x - p.x, e.z - p.z)) - (e._moveT || 0)) / scale;
     }
     if (inSec < -0.08 || inSec > TUNE.glintLead + 0.3) continue;
     const ans = answerFor(e, kind);
