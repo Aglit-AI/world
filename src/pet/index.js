@@ -37,7 +37,10 @@ export function openStyler(opts = {}) { return !!pet && playing && styler.open({
 export function stroke() {
   if (!pet) return false; pet.mood('happy', 2.6); pet.jump(2.6); pet.wobble(0.8); pet.burst(6); sound('chime', 0.35); offer = 4.5; emit('pet:stroked', {}); if (post) post.prompt = 'Change the look of'; return true;
 }
-function use() { if (offer > 0 && offer < 4.25) { offer = 0; post.prompt = 'Stroke'; return openStyler(); } if (offer > 0) return false; return stroke(); }
+function use() { if (offer > 0 && offer < 4.25) { offer = 0; post.prompt = liftWord(); return openStyler(); } if (offer > 0) return false; if (G.sys.carry && G.sys.carry.lift('pet')) { pet.mood('happy', 2.6); pet.wobble(0.8); return true; } return stroke(); }   // carry/: picks the slime up and strokes it when set down (TEAMS.md)
+const liftWord = () => (G.sys.carry ? 'Pick up' : 'Stroke');
+/** carry/ (TEAMS.md): the companion, to hold it. While pet.s.held is set this module leaves it to carry/. */
+export const companion = () => pet;
 /** Only offered when nothing else is, and only to somebody who turns to the slime. */
 function offered() {
   if (!pet.fig.root.visible || G.mode !== 'play' || G.combat.inCombat || G.uiHold || _h.air || pet.s.moving) return false;
@@ -72,10 +75,11 @@ export function update(dt) {
   if (G.mode !== 'play' && G.mode !== 'dialogue' && G.mode !== 'dead' && !(G.sys.net && G.sys.net.live)) return;
   const p = G.player, look = pet.look, v = Math.hypot(p.vel.x, p.vel.z); still = v > 0.4 || p.action ? 0 : still + dt; fightT = G.combat.inCombat ? 2.5 : fightT - dt; tick(dt);
   if (look.stay) { if (pet.fig.root.visible) pet.show(false); post.enabled = false; return; }
+  if (pet.s.held) { post.enabled = false; return; }   // carry/ places and updates a held slime (TEAMS.md)
   if (!pet.fig.root.visible) { pet.show(true); pet.s.born = false; }
   pet.update(dt); pet.fig.glow(G.env.night || 0);
   const c = G.cam, close = Math.hypot(c.x - pet.s.x, c.y - pet.s.y - 0.5, c.z - pet.s.z) < 1.25 * look.size; pet.fig.body.visible = !close;          // never fills the picture
-  if (offer > 0) { offer -= dt; if (offer <= 0) post.prompt = 'Stroke'; }
+  if (offer > 0) { offer -= dt; if (offer <= 0) post.prompt = liftWord(); } else if (post.prompt !== liftWord()) post.prompt = liftWord();
   post.x = pet.s.x; post.y = p.pos.y; post.z = pet.s.z; checkT -= dt; if (checkT <= 0) { checkT = 0.15; post.enabled = offered(); if (!G.interactables.includes(post)) G.interactables.push(post); } else if (post.enabled && (G.combat.inCombat || v > 0.4)) post.enabled = false;
 }
 /** After the camera of the game: the styler has its own, and its own clock. True while it is open. */

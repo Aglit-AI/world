@@ -115,6 +115,7 @@ export function update(dt) {
   const p = G.player.pos;
   if (seated) { for (const s of list) s.root.scale.setScalar(SIZE * (s.size || 1)); seated = 0; }      // back from the title screen
   for (const s of list) {
+    if (s.held) continue;                                    // carry/ moves a slime that is being carried (TEAMS.md)
     const d = Math.hypot(s.x - p.x, s.z - p.z);
     s.root.visible = d < FAR;
     if (!s.root.visible) continue;
