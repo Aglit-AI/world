@@ -24,7 +24,7 @@ const DEF = {
 };
 const me = (...l) => l.map((t) => [ID, t]), back = { text: 'Walk safely, Mikelex.' };
 DIALOGUES.mikelex_hello = {
-  get lines() { const h = G.time.hours; return !G.quests.flags.met_mikelex ? me('Oh! A person. One moment, I say hello lying down.', 'There. I am Mikelex. I am a dwamp, mostly. The walking came later.') : h > 19 || h < 5 ? me('It is late and you are out. That is exactly when I am good at things.') : h < 9 ? me('Good morning. You are the first I have counted today.') : me('Hello again. I kept your place warm. It is that bit of grass there.'); },
+  get lines() { const h = G.time.hours; return !G.quests.flags.met_mikelex ? me('Oh! A person. One moment, I say hello lying down.', 'There. I am Mikelex. Lamp Lane’s first robot. I run on sunlight and count everyone home.') : h > 19 || h < 5 ? me('It is late and you are out. That is exactly when I am good at things.') : h < 9 ? me('Good morning. You are the first I have counted today.') : me('Hello again. I kept your place warm. It is that bit of grass there.'); },
   choices: [{ text: 'How does a dwamp learn to walk?', goto: 'mikelex_story' }, { text: 'Why do you fold yourself flat?', goto: 'mikelex_fold' }, { text: 'What do you count?', goto: 'mikelex_count' }, back],
 };
 DIALOGUES.mikelex_story = { lines: me('I was the last dwamp at this end of the lane. After me there was only dark, and people came out of it late, and tired.', 'One night somebody stopped out there and did not come on. So I thought: well, I have the light. And I stood up.', 'It was a baker with a stone in her shoe. We were both very surprised.'), choices: [{ text: 'Why do you fold yourself flat?', goto: 'mikelex_fold' }, back] };

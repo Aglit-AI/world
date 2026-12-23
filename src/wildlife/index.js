@@ -428,7 +428,10 @@ function think(a, dt, t, d, p) {
   }
   if (a.swim && v > 0.3 && Math.random() < dt * 0.3) sfx('splash', x, z, 0.6);
   // shed a little now and then without being touched
-  if (!b.sleep && !a.posed && d < 22 && t - a.dropAt > DROP_WAIT * 3 && Math.random() < dt / 300) { a.dropAt = t; dropAt(a); }
+  if (k.lays && !a.baby && !b.sleep && !a.posed && d < 22 && t - a.dropAt >= 90) {
+    if (a.dropAt < -1e6) a.dropAt = t - 70 + a.seed % 14;
+    else { a.dropAt = t; dropAt(a); }
+  } else if (!k.lays && !b.sleep && !a.posed && d < 22 && t - a.dropAt > DROP_WAIT * 3 && Math.random() < dt / 300) { a.dropAt = t; dropAt(a); }
 }
 const RES = { x: 0, z: 0, hit: false };
 
@@ -516,6 +519,7 @@ function tickHearts(dt) {
 
 // ------------------------------------------------------------------ materials on the grass: shed, or left by a beaten animal. Walk over them.
 const DROP_SHAPES = {
+  egg: (s,A,B) => s.hi(A,{y:.105,sx:.082,sy:.107,sz:.082}).ball(B,{x:.043,y:.14,z:.061,s:.014}).ball(B,{x:-.025,y:.09,z:.075,s:.011}),
   shell: (s, A, B) => s.dome(A, { sx: 0.12, sy: 0.05, sz: 0.1 }).ring(B, { rx: Math.PI / 2, sx: 0.12, sy: 0.1, sz: 0.08 }),
   wool: (s, A, B) => s.ball(A, { y: 0.06, s: 0.08 }).ball(A, { x: 0.06, y: 0.05, s: 0.06 }).ball(B, { x: -0.05, y: 0.05, s: 0.06 }),
   feather: (s, A, B) => s.ball(A, { y: 0.03, sx: 0.04, sy: 0.015, sz: 0.15 }).cyl(B, { y: 0.03, z: -0.05, rx: Math.PI / 2, sx: 0.006, sy: 0.18, sz: 0.006 }),

@@ -71,35 +71,37 @@ export function choose(k) { if (!Object.hasOwn(TRAPS, k)) return; chosen = k; si
 const keep = () => { try { localStorage.setItem(KEEP, chosen); localStorage.setItem(KEEP_SIDE, side); } catch { /* this visit only */ } };
 const mayOpen = () => G.mode === 'play' && !G.uiHold && !(G.sys.home && G.sys.home.tending);
 const mayUse = () => mayOpen() && !atHome();
-const thumbs = () => document.documentElement.classList.contains('tc-on');              // a phone has a button for each: there the belt is only traps
 // ---- the belt: traps and potions behind one key
 const hunting = () => !!(G.world.hunt && G.world.hunt.run);                              // on a hunt, Tab and 5 belong to the hunt's own tools
-const potions = () => (G.sys.potions && !thumbs() ? POTION_IDS.filter((id) => G.sys.potions.countOf(id) > 0) : []);
+const potions = () => (G.sys.potions ? POTION_IDS.filter((id) => G.sys.potions.countOf(id) > 0) : []);
 const half = () => (side === 'potion' && potions().length ? 'potion' : 'trap');
 /** What is in the row: every trap, then the potions in the satchel. */
-export const things = () => [...TRAP_IDS.map((k) => ({ k, kind: 'trap', n: countOf(k), at: half() === 'trap' && k === chosen })),
-  ...potions().map((k) => ({ k, kind: 'potion', n: G.sys.potions.countOf(k), at: half() === 'potion' && G.sys.potions.view().id === k }))];
+export function things() {
+  const list = potions(), selected = side === 'potion' && list.length ? G.sys.potions.view().id : null;
+  return [...TRAP_IDS.map((k) => ({ k, kind: 'trap', n: countOf(k), at: !selected && k === chosen })),
+    ...list.map((k) => ({ k, kind: 'potion', n: G.sys.potions.countOf(k), at: selected === k }))];
+}
 function take(o) { if (!o) return; if (o.kind === 'trap') { choose(o.k); return; } side = 'potion'; keep(); G.sys.potions.choose(o.k); }
 /** The satchel (src/potions/): a potion picked there is what Tab uses next, if there is one left. */
 export function holdPotion(id) { const o = things().find((q) => q.kind === 'potion' && q.k === id && q.n > 0); if (o) { take(o); belt.flash(); } }
 function next(step) { const l = things().filter((o) => o.n > 0); if (!l.length) return; const i = l.findIndex((o) => o.at); take(l[(i + step + l.length) % l.length]); sound('ui:click', undefined, undefined, 0.6); belt.flash(); }
-const handsFree = () => { const P = G.player; return ['ground', 'action', 'dash', 'hitstun'].includes(P.state) && !P.ride && !P.seat && !P.shape && !(P.carryMul < 1) && !(P.hum && P.hum.heldArms); };
+const handsFree = () => { const P = G.player; return ['ground', 'action', 'dash', 'hitstun'].includes(P.state) && !P.ride && !P.seat && !(P.carryMul < 1) && !(P.hum && P.hum.heldArms); };
 function lay() {
   if (!mayUse() || laying || asked > 0) return;
   const P = G.player, T = TRAPS[chosen];
   if (!countOf(chosen)) {
     const other = TRAP_IDS.find((k) => countOf(k) > 0); belt.shake();
-    if (other) choose(other); else say('No traps left. Make some with ; from wheat, spores and masks.');
-    return;
+    if (!other) { say('No traps left. Craft some from wheat, spores and masks.'); return; }
+    choose(other); lay(); return;
   }
-  if (P.state !== 'ground' || P.ride || P.seat || P.shape) { belt.shake(); return; }
+  if (P.state !== 'ground' || P.ride || P.seat) { belt.shake(); return; }
   const x = P.pos.x + Math.sin(P.yaw) * 1.5, z = P.pos.z + Math.cos(P.yaw) * 1.5;
   if (!openGround(x, z) || Math.abs(heightAt(x, z) - P.pos.y) > 1.2) { belt.shake(); say('The ground is too steep or too wet for a trap here.'); return; }
   laying = { k: chosen, x, z, t: 0, x0: P.pos.x, z0: P.pos.z };
-  if (G.sys.gestures) G.sys.gestures.act('me', chosen === 'pit' ? 'dig' : 'hammer');
+  if (G.sys.gestures && !P.shape) G.sys.gestures.act('me', chosen === 'pit' ? 'dig' : 'hammer');
   sound('land', x, z, 0.4, 1.5); fx('dust', { x, y: heightAt(x, z) + 0.1, z, count: 4, scale: 0.7 });
 }
-function stopLaying() { if (!laying) return; laying = null; if (G.sys.gestures) G.sys.gestures.stop('me'); }
+function stopLaying() { if (!laying) return; laying = null; if (G.sys.gestures && !G.player.shape) G.sys.gestures.stop('me'); }
 function stepLaying(dt) {
   if (asked > 0) asked -= dt;
   if (wantT > 0) { wantT -= dt; if (!busy()) { wantT = 0; lay(); } }
@@ -111,26 +113,33 @@ function stepLaying(dt) {
 }
 const busy = () => ['action', 'dash', 'hitstun'].includes(G.player.state);          // in the middle of a swing: laid as soon as it ends
 export function press() { if (!mayOpen()) return; downAt = performance.now(); opened = false; }
-export function release(touch = thumbs(), cancelled = false) {
+export function release(touch = true, cancelled = false) {
   if (!downAt) return; downAt = 0;
   if (cancelled) { belt.show(false); return; }
-  if (!opened) { if (belt.isOpen()) belt.show(false); use(); } else if (!touch) belt.show(false);      // a finger still has to tap one
+  if (!opened) { if (belt.isOpen()) belt.show(false); use(touch); } else if (!touch) belt.show(false);      // a finger still has to tap one
 }
 /** A tired creature within reach comes first, unless a hurt player has a potion in hand. */
-function use() {
-  const h = G.party.heroes[G.player.heroId], potion = half() === 'potion';
+function use(directTrap = false) {
+  if (!mayOpen() || G.sys.build?.isOpen?.()) return;
+  const h = G.party.heroes[G.player.heroId], potion = !directTrap && half() === 'potion';
   if (!(potion && h && h.hp < heroStats(G.player.heroId).maxHp * 0.5) && feed()) return;
   if (potion) { G.sys.potions.quick(); return; }
-  if (!handsFree()) belt.shake(); else if (busy()) wantT = 0.9; else lay();
+  if (!handsFree() || atHome()) { belt.shake(); say('Set traps on foot in the open world with both hands free.'); }
+  else if (busy()) wantT = 0.9;
+  else lay();
 }
-function pick(o) { take(o); sound('ui:click', undefined, undefined, 0.6); if (!downAt) belt.show(false); }
+function pick(o, tap = false) {
+  take(o); sound('ui:click', undefined, undefined, 0.6);
+  if (!downAt) belt.show(false);
+  if (tap && o.kind === 'potion') G.sys.potions.quick();
+}
 
 // ---- a bun for a tired one ----------------------------------------------------------------------------------------------------------------
 /** The nearest creature in a trap that would take a bun now, or null. */
 function hungry() {
   const P = G.player.pos; let best = null, d = HUSH.REACH - 0.5;
   for (const t of traps.values()) for (const H of t.held) {
-    const o = H.e || H.a; if (H.calm || H.k === 'f' || (H.e && !(H.e.alive && hushable(H.e) && isWorn(size(H.e), H.e.hp / H.e.maxHp)))) continue;
+    const o = H.e || H.a; if (H.calm || H.until <= ms() || H.k === 'f' || (H.e && !(H.e.alive && hushable(H.e) && isWorn(size(H.e), H.e.hp / H.e.maxHp)))) continue;
     const q = Math.hypot(o.x - P.x, o.z - P.z); if (q < d) { d = q; best = { t, H, o }; }
   }
   return best;
@@ -179,7 +188,13 @@ export function hear(m) {
   if (m.a === 'no') { asked = 0; belt.shake(); if (NO[m.why]) say(NO[m.why]); return; }
   if (m.a === 'set') {
     if (!Object.hasOwn(TRAPS, m.k)) return; const t = add(m); if (!t) return;
-    if (m.p === you()) { asked = 0; removeItem(TRAPS[m.k].item, 1); emit('trap:laid', { kind: m.k }); }
+    if (m.p === you()) {
+      asked = 0; removeItem(TRAPS[m.k].item, 1); emit('trap:laid', { kind: m.k });
+      if (!G.quests.flags.trapGuide) {
+        G.quests.flags.trapGuide = true;
+        say('Lead a creature into the trap. Feed wildlife a bun right away. Weaken enemies first.', 'info');
+      }
+    }
     sound('chest', m.x, m.z, 0.5, 1.3); return;
   }
   if (m.a === 'calm') { calmed(m); return; }
@@ -213,6 +228,12 @@ function snap(t, m) {
     if (R > r || !best) { best = o; r = Math.max(R, 0.35); h = T; up = e ? e.hover || 0 : 0; }
     if (time > 0) t.held.push(H);
     emit('trap:caught', { kind: t.k, mine: t.p === you(), enemy: e, animal: H.a, ms: time });
+  }
+  if (t.held.length && t.p === you()) {
+    const H = t.held[0];
+    if (H.a) say('Approach and use the bun to bring this animal home.', 'info');
+    else if (H.e && hushable(H.e)) say('Lower its health to ' + Math.round(HUSH.WORN[size(H.e)] * 100) + '% or less, then give it a bun.', 'info');
+    else say('It can only be held. Strike now!', 'info');
   }
   if (t.held.length > 1) r = TRAPS[t.k].r * 0.8;
   if (t.view) { t.view.snap(r, h, up); t.view.shutT = Math.min(1, late / 1000); }
@@ -285,7 +306,8 @@ function tired(dt) {
 const holdOf = (e) => { for (const t of traps.values()) for (const H of t.held) if (H.e === e) return H; return null; };
 /** A fighter worth a trap is close: the button glows. */
 function worth() { const p = G.player.pos; return G.enemies.some((e) => catchable(e) && e.aggro && Math.hypot(e.x - p.x, e.z - p.z) < 14); }
-export function view() { return { bun: !!snack, buns: itemCount(HUSH.item), k: chosen, half: half(), n: countOf(chosen), now: nowNear && !laying, hide: G.mode !== 'play' || !TRAP_IDS.some((k) => countOf(k) > 0) && !told }; }
+export function view() { return { left: snack ? Math.max(1, Math.ceil((snack.H.until - ms()) / 1000)) : 0,
+  laying: !!laying, hunting: hunting(), bun: !!snack, buns: itemCount(HUSH.item), k: chosen, half: half(), n: countOf(chosen), now: nowNear && !laying, hide: G.mode !== 'play' || !TRAP_IDS.some((k) => countOf(k) > 0) && !told }; }
 
 export function update(dt) {
   if (G.mode === 'title' || G.mode === 'boot') return;
@@ -320,18 +342,34 @@ export function make(id) {
   grant(id, r.n, 'craft'); return { ok: true };
 }
 /** Each journey finds a few in the bag, once. */
-function kit() { const f = G.quests.flags; told = '1'; if (f.trapkit) return; f.trapkit = true; for (const [id, n] of FIRST_KIT) grant(id, n, 'start', { silent: true }); emit('save:request', {}); }
+function kit() {
+  const f = G.quests.flags; told = '1';
+  if (f.trapSupplies) return;
+  // Existing journeys keep their original kit. Top up only missing essentials once.
+  const items = f.trapkit ? [['trap_snare', 2], ['hush_bun', 2]] : FIRST_KIT;
+  for (const [id, n] of items) {
+    const amount = f.trapkit ? n - itemCount(id) : n;
+    if (amount > 0) grant(id, amount, 'start', { silent: true });
+  }
+  f.trapkit = f.trapSupplies = true;
+  emit('save:request', {});
+}
 
 const typing = (t) => t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
 export function init(ctx) {
-  look.init(ctx); hush.init(ctx); first.init(); belt.init({ press, release, view, pick, things });
+  look.init(ctx); hush.init(ctx); first.init(); belt.init({ press, release, view, pick, things, use, feed: () => mayUse() && feed() });
   on('net:tr', (m) => { const n = net(); if (n && n.room + ':' + n.you !== live) early.push(m); else hear(m); });
   on('game:start', kit); if (G.mode !== 'boot' && G.mode !== 'title') kit();
   on('mode:changed', () => { if (G.mode === 'title') { reset(); live = false; belt.show(false); } });
   on('player:teleport', stopLaying);
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
-    if (belt.isOpen() && /^Digit[1-9]$/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); const o = things()[Number(e.code[5]) - 1]; if (o) pick(o); return; }
+    if (e.code === 'Backslash' && mayOpen() && !G.sys.build?.isOpen?.()) {
+      e.preventDefault();
+      if (!e.repeat) use(true);
+      return;
+    }
+    if (!hunting() && belt.isOpen() && /^Digit[1-9]$/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); const o = things()[Number(e.code[5]) - 1]; if (o) pick(o); return; }
     if ((e.code !== 'Tab' && e.code !== 'Digit5') || !mayOpen() || hunting()) return;
     e.preventDefault(); if (e.repeat) return;
     if (e.code === 'Tab') { press(); downTs = e.timeStamp; } else next(e.shiftKey ? -1 : 1);

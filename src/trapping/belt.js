@@ -15,13 +15,19 @@ const CSS = `
 .touch-on .hud-br>.trp,html.tc-on .hud-br>.trp{display:none}
 .trp.tc-b{position:absolute;width:var(--w);height:var(--w);font-size:14px;overflow:visible}.trp.tc-b>kbd{display:none}
 @media (orientation:portrait){.trp.tc-b{--cx:var(--px);--cy:var(--py)}}
-html.belt-potion .hud-br>.trp:not(.spr):not(.now){opacity:.5}html.belt-potion .hud-br>.trp:not(.spr):not(.bun)>kbd,html.belt-trap .hud-br>.pot>kbd{display:none!important}html.belt-trap .hud-br>.pot{opacity:.5}
-.trp-in .p svg{position:absolute;inset:16%;width:68%;height:68%}.trp-in .a{fill:var(--tc)}.trp-in.now{box-shadow:0 0 0 3px var(--tc),0 0 16px var(--tc)}.trp-in.none{opacity:.55}
+.trp{pointer-events:auto}
+.trp:not(.spr) .p svg,.trp-in .p svg{inset:3% 22% auto;width:56%;height:56%}
+.trp-row{max-height:58vh;overflow-y:auto;overscroll-behavior:contain;padding:5px}
+.trp-help{flex-basis:100%;padding:6px 10px;border-radius:10px;background:#201b35ef;font:600 14px/1.3 var(--f-body);color:#fff6df;text-align:center}
+.trp-catch{position:absolute;left:50%;bottom:30%;transform:translateX(-50%);z-index:25;pointer-events:auto;background:#281e35ed;border:2px solid #ffd680;border-radius:25px;padding:11px 18px;color:#fff6d0;font:700 16px/1.25 var(--f-body);touch-action:manipulation}
+.trp-catch[hidden]{display:none}
+@media(orientation:portrait){.trp-catch{bottom:auto;top:34%}}
+.trp-in .p svg{position:absolute}.trp-in .a{fill:var(--tc)}.trp-in.now{box-shadow:0 0 0 3px var(--tc),0 0 16px var(--tc)}.trp-in.none{opacity:.55}
 .trp-row{position:absolute;left:50%;bottom:27%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;width:max-content;max-width:min(94vw,760px);gap:9px;z-index:30;pointer-events:none;opacity:0;transition:opacity .12s}.trp-row.on{opacity:1;pointer-events:auto}
 .trp-o{position:relative;width:min(142px,30vw);padding:12px 8px 11px;border:0;border-radius:14px 5px 14px 5px;background:rgba(24,18,44,.86);color:#fff8ea;text-align:center;font:600 16px/1.2 var(--f-body);cursor:pointer;touch-action:manipulation}
 .trp-o svg{width:54px;height:54px;display:block;margin:0 auto 5px}.trp-o .a{fill:var(--tc)}.trp-o b{display:block;font:700 17px/1.15 var(--f-display)}.trp-o small{display:block;margin-top:3px;font:500 14px/1.25 var(--f-body);opacity:.86}
 .trp-o i{position:absolute;right:9px;top:7px;font:700 17px var(--f-display)}.trp-o kbd{position:absolute;left:8px;top:8px}.trp-o.at{box-shadow:0 0 0 3px var(--tc)}.trp-o.none{opacity:.5}
-html.tc-on .trp-o kbd{display:none}@media (max-width:560px){.trp-row{bottom:44%;gap:6px}.trp-o{padding:10px 4px;font-size:14px}.trp-o b{font-size:15px}.trp-o small{font-size:13px}}
+html.tc-on .trp-o kbd{display:none}@media (max-width:560px){.trp-row{bottom:44%;gap:6px;max-height:50vh}.trp-o{padding:10px 4px;font-size:14px}.trp-o b{font-size:15px}.trp-o small{font-size:13px}}
 @media (max-height:480px){.trp-row{bottom:auto;top:17%}}@media (prefers-reduced-motion:reduce){.trp.now{animation:none}}`;
 const L = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
 const PIC = {
@@ -32,7 +38,7 @@ const PIC = {
 };
 PIC.potion = '<path class="a" d="M7 14.500h10a5.200 5.200 0 1 1-10 0Z"/><g ' + L + '><path d="M10 3.200h4M10.600 3.200v5.200a6 6 0 1 0 2.800 0V3.200"/></g>';
 const pic = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + PIC[k] + '</svg>';
-let api = null, openedAt = 0, slow = 0, row = null, open = false;
+let capture = null, api = null, openedAt = 0, slow = 0, row = null, open = false;
 const btns = [];
 
 function make(cls, vars) {
@@ -40,30 +46,38 @@ function make(cls, vars) {
   b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (e.button) return; try { b.setPointerCapture(e.pointerId); } catch { /* old browser */ } api.press(true); });
   b.addEventListener('pointerup', (e) => { e.preventDefault(); if (!e.button) api.release(true); b.blur(); });
   b.addEventListener('pointercancel', () => api.release(true, true)); b.addEventListener('contextmenu', (e) => e.preventDefault());
+  b.addEventListener('click', e => { if (e.detail === 0) api.use(true); });
   btns.push({ b, p: b.querySelector('.p'), n: b.querySelector('.trp-n'), sig: '' }); return b;
 }
 export function init(a) { api = a; const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); }
 function place() {
+  for (let i = btns.length - 1; i >= 0; i--) if (!btns[i].b.isConnected) btns.splice(i, 1);
   const hud = document.querySelector('.L-hud'), br = hud && hud.querySelector('.hud-br'), pad = hud && hud.querySelector('.tc-pad'); if (!hud) return;
   if (br && !br.querySelector('.trp:not(.spr)')) br.prepend(make(''));
   const theirs = pad && pad.querySelector('.tc-trap:not(.trp)');             // touch.js brings its own and calls press() and release(): it only gets the picture and the number
   if (theirs && !theirs.querySelector('.trp-n')) { const s = document.createElement('span'), n = document.createElement('span'), g = theirs.querySelector('.tc-g'); s.className = 'p'; n.className = 'trp-n'; if (g) g.remove(); theirs.classList.add('trp-in'); theirs.append(s, n); btns.push({ b: theirs, p: s, n, sig: '' }); }
-  if (pad && !theirs && !pad.querySelector('.trp:not(.spr)')) pad.append(make('tc-b tc-trap', '--lx:284px;--ly:150px;--px:44px;--py:296px;--d:46px'));
+  if (pad && !theirs && !pad.querySelector('.trp:not(.spr)')) pad.append(make('tc-b tc-trap', '--lx:284px;--ly:94px;--px:156px;--py:262px;--d:46px'));
   if (!row || !row.isConnected) {
-    row = document.createElement('div'); row.className = 'trp-row'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Traps');
-    hud.append(row);
+    row = document.createElement('div'); row.className = 'trp-row'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Traps and potions');
+    capture = document.createElement('button'); capture.type = 'button'; capture.className = 'trp-catch'; capture.hidden = true;
+    capture.addEventListener('pointerdown', e => e.stopPropagation());
+    capture.addEventListener('click', e => { e.stopPropagation(); api.feed(); capture.blur(); });
+    hud.append(row, capture);
   }
 }
 /** The row is filled each time what is in it changes. */
 let rowSig = '';
 function fill() {
   const l = api.things(), sig = l.map((o) => o.k + o.n + o.at).join(); if (sig === rowSig && row.childElementCount) return; rowSig = sig; row.textContent = '';
+  const help = document.createElement('div'); help.className = 'trp-help';
+  help.textContent = 'Choose a trap or tap a potion to use it. Lure wildlife into a trap, then feed it a Hush Bun.';
+  row.append(help);
   l.forEach((v, i) => {
     const o = document.createElement('button'), T = v.kind === 'trap' ? TRAPS[v.k] : POTIONS[v.k]; o.type = 'button'; o.className = 'trp-o' + (v.n ? '' : ' none') + (v.at ? ' at' : ''); o.style.setProperty('--tc', T.color);
     o.innerHTML = pic(v.kind === 'trap' ? v.k : 'potion') + '<kbd>' + (i + 1) + '</kbd><i></i><b></b><small></small>';
     o.querySelector('i').textContent = '×' + v.n; o.querySelector('b').textContent = ITEMS[T.item].name; o.querySelector('small').textContent = T.key;
     o.addEventListener('pointerdown', (e) => e.stopPropagation());
-    o.addEventListener('click', (e) => { e.stopPropagation(); if (performance.now() - openedAt > 350) api.pick(v); });       // not by the finger that opened it
+    o.addEventListener('click', (e) => { e.stopPropagation(); if (performance.now() - openedAt > 350) api.pick(v, true); });       // not by the finger that opened it
     row.append(o);
   });
 }
@@ -76,12 +90,22 @@ export function shake() { for (const r of btns) { r.b.classList.remove('no'); vo
 export function update(dt) {
   if ((slow -= dt) <= 0) { slow = 1; place(); }
   if (open && G.mode !== 'play') show(false);
-  const v = api.view(), k = v.bun ? 'bun' : v.k, n = v.bun ? v.buns : v.n, tint = v.bun ? '#ffc66e' : TRAPS[v.k].color, sig = [k, n, v.now, v.hide].join();
+  const v = api.view(), k = v.bun ? 'bun' : v.k, n = v.bun ? v.buns : v.n, tint = v.bun ? '#ffc66e' : TRAPS[v.k].color, sig = [k, n, v.now, v.hide, v.laying, v.hunting].join();
+  if (capture) {
+    const hide = !v.bun || v.hide || open || G.uiHold;
+    if (capture.hidden !== !!hide) capture.hidden = !!hide;
+    const text = v.buns ? 'Give bun · ' + v.left + 's' : 'No buns · craft more';
+    if (!hide && capture.textContent !== text) capture.textContent = text;
+  }
   for (const r of btns) {
     if (r.sig === sig) continue; r.sig = sig;
     r.b.style.display = v.hide ? 'none' : ''; r.b.style.setProperty('--tc', tint); r.b.classList.toggle('none', !n); r.b.classList.toggle('bun', !!v.bun); r.b.classList.toggle('now', !!(v.now || v.bun));
     r.p.innerHTML = pic(k); r.n.textContent = n; const name = v.bun ? 'Hush Bun' : TRAP_ITEMS[TRAPS[v.k].item].name;
-    r.b.title = name + ' (' + (v.bun ? 'Tab gives it to the tired one' : 'Tab lays it; hold Tab to choose, 5 for the next') + ')'; r.b.setAttribute('aria-label', name + ', ' + n + ' left');
+    if (!r.label) { r.label = document.createElement('span'); r.label.className = 'trp-label'; r.b.append(r.label); }
+    r.label.textContent = v.bun ? 'Bun' : v.laying ? 'Setting' : 'Trap';
+    const key = r.b.querySelector('kbd'); if (key) key.textContent = '\\';
+    r.b.title = name + (v.bun ? ' · Feed the trapped creature' : ' · Tap to set, hold to choose');
+    r.b.setAttribute('aria-label', r.b.title + ', ' + n + ' left');
   }
   if (open && row) fill();
   if (flashT > 0 && (flashT -= dt) <= 0) show(false);

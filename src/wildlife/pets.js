@@ -2,12 +2,12 @@
 // Pets: wild animals that were fed until they stayed. One walks with you, the others wait at home. They are kept with the journey in
 // G.world.pets { list: [{ k: kind, b: 1 for a baby, n: name }], out: which one is with you, or -1 }.
 // In a shared world the others see yours (server/wilds.mjs: wpet), without its name. A pet is never in G.enemies: nothing can hurt it.
-import { G, C, on, emit, heightAt, waterDepthAt } from '../core.js';
+import { G, C, on, emit, grant, heightAt, waterDepthAt } from '../core.js';
 import { cleanName } from '../pet/look.js';
 import { HERO_IDS } from '../data.js';
 import { KIND } from './kinds.js';
 
-export const MOST = 24;
+export const MOST = 48;
 const SHOW = 60;
 const walkers = new Map();        // 'me' or a seat number -> the animal walking beside that player
 const S = { x: 0, z: 0, hit: false }, B = { rest: 0, i: 0, sleep: false, walk: 0 };
@@ -17,7 +17,7 @@ const toast = (text, kind = 'info') => emit('toast', { text, kind });
 /** Whatever a save holds becomes a list the game can use. */
 export function clean(raw) {
   const list = (raw && Array.isArray(raw.list) ? raw.list : []).filter((p) => p && typeof p.k === 'string' && Object.hasOwn(KIND, p.k)).slice(0, MOST)
-    .map((p) => ({ k: p.k, b: p.b ? 1 : 0, n: cleanName(p.n, KIND[p.k].name) }));
+    .map((p) => ({ k: p.k, nextEgg: Number.isFinite(p.nextEgg) ? p.nextEgg : 0, b: p.b ? 1 : 0, n: cleanName(p.n, KIND[p.k].name) }));
   const out = raw && Number.isInteger(raw.out) && raw.out >= 0 && raw.out < list.length ? raw.out : -1;
   return { list, out };
 }
@@ -26,7 +26,7 @@ function save() { emit('save:request', {}); emit('pets:changed', {}); }
 export const list = () => mine().list;
 export const outNow = () => mine().out;
 export const full = () => mine().list.length >= MOST;
-export function add(kind, baby) { const p = mine(); if (full()) return -1; p.list.push({ k: kind, b: baby ? 1 : 0, n: KIND[kind].name }); p.out = p.list.length - 1; fresh('me'); save(); return p.out; }
+export function add(kind, baby) { const p = mine(); if (full()) return -1; p.list.push({ k: kind, nextEgg: Date.now() + 90000, b: baby ? 1 : 0, n: KIND[kind].name }); p.out = p.list.length - 1; fresh('me'); save(); return p.out; }
 export function call(i) { const p = mine(); if (!p.list[i]) return false; p.out = i; fresh('me'); save(); return true; }
 export function home() { const p = mine(); if (p.out < 0) return false; const a = walkers.get('me'); if (a) H.hearts(a, 1); p.out = -1; fresh('me'); save(); return true; }
 export function rename(i, name) { const q = mine().list[i]; if (!q) return ''; q.n = cleanName(name, KIND[q.k].name); save(); return q.n; }
@@ -65,7 +65,7 @@ function one(key, kind, baby, p, yaw, dt, t, ok) {
   if (a && (a.k.id !== kind || a.baby !== !!baby)) { fresh(key); a = null; }
   if (!ok) { if (a && a.root) a.root.visible = false; if (a) a.x = NaN; return; }
   if (!a) { walkers.set(key, a = H.figure(kind, !!baby)); a.x = NaN; a.vx = a.vz = a.still = 0; a.dist = 0; }
-  a.host = key === 'me' ? HERO_IDS.indexOf(G.player.heroId) : G.sys.net.heroes.get(key).hero;            // whom a Fisheph imitates (sea/guise.js)
+  a.host = typeof key === 'string' ? HERO_IDS.indexOf(G.player.heroId) : G.sys.net.heroes.get(key).hero;            // whom a Fisheph imitates (sea/guise.js)
   H.show(a); a.root.visible = true;
   a.dist = Math.hypot(p.x - G.player.pos.x, p.z - G.player.pos.z); H.lod(a, a.dist < 26 ? 0 : 1);
   walk(a, p, yaw, dt, t);
@@ -75,9 +75,10 @@ export function update(dt, t) {
   if (!playing || !G.world) return;
   if ((insideT -= dt) <= 0) { insideT = 0.5; const x = G.sys.temples; inside = !!(x && x.info && x.info().inside); }
   const m = mine(), q = m.list[m.out], P = G.player, off = inside || (G.env && G.env.indoors);
+  graze(m, dt, t, off);
   if (q) one('me', q.k, q.b, P.pos, P.yaw, dt, t, !off); else fresh('me');
   const net = G.sys.net, live = !!(net && net.live && net.heroes);
-  for (const [key] of walkers) if (key !== 'me' && !(live && net.heroes.get(key) && net.heroes.get(key).pt)) fresh(key);
+  for (const [key] of walkers) if (typeof key === 'number' && !(live && net.heroes.get(key) && net.heroes.get(key).pt)) fresh(key);
   if (live) for (const f of net.heroes.all()) if (f.pt && Object.hasOwn(KIND, f.pt.k)) one(f.slot, f.pt.k, f.pt.b, f.pos, f.yaw, dt, t, f.visible && !off && Math.hypot(f.pos.x - P.pos.x, f.pos.z - P.pos.z) < SHOW);
   // tell the room when it changed, and once more in a new room
   tellT -= dt;
@@ -85,4 +86,37 @@ export function update(dt, t) {
   const at = net.room + ':' + net.you + ':', now = at + (q ? q.k + q.b : '');
   if (now === told || tellT > 0 || !net.wild || (told === '' && !q)) return;
   tellT = 2.1; if (net.wild('wpet', q ? { k: q.k, b: q.b } : {})) told = now;
+}
+
+// Four display pens use the regular wildlife rig. The rest of the herd stays in the journal.
+const pen = { x: -14, z: 353 };
+const goal = { x:0, z:0 };
+export function pasture(i) {
+  const p = mine(), a = p.list[i];
+  if (!a || i === p.out) return;
+  p.list.splice(i, 1);
+  if (p.out >= 0 && p.out < i) p.out++;
+  p.list.unshift(a);
+  save();
+}
+export function harvest(i) {
+  const q = mine().list[i];
+  if (!q || !KIND[q.k]?.lays || q.b || mine().out === i || q.nextEgg > Date.now()) return;
+  q.nextEgg = Date.now() + 180000;
+  grant('item:wild_egg', 1, 'farm');
+  save();
+}
+function graze(m, dt, t, off) {
+  let n = 0;
+  if (!off && Math.hypot(G.player.pos.x-pen.x,G.player.pos.z-pen.z) < 36) {
+    for (let i=0; i<m.list.length && n<4; i++) {
+      if (i === m.out) continue;
+      const q = m.list[i], phase = t*.27 + n*1.5;
+      goal.x = pen.x + (n%2)*4 + Math.cos(phase)*1.3;
+      goal.z = pen.z + Math.floor(n/2)*4 + Math.sin(phase);
+      one('pen'+n, q.k, q.b, goal, phase, dt, t, true);
+      n++;
+    }
+  }
+  for (;n<4;n++) if (walkers.has('pen'+n)) fresh('pen'+n);
 }

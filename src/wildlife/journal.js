@@ -37,7 +37,7 @@ export function init(ctx) {
   paw = document.createElement('button'); paw.type = 'button'; paw.className = 'wl-paw'; paw.setAttribute('aria-label', 'Your pets and the wildlife journal');
   paw.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="12" cy="16" rx="5" ry="4.2"/><ellipse cx="5" cy="11" rx="2" ry="2.6"/><ellipse cx="19" cy="11" rx="2" ry="2.6"/><ellipse cx="9" cy="6.500" rx="2" ry="2.800"/><ellipse cx="15" cy="6.500" rx="2" ry="2.800"/></svg>';
   paw.onclick = () => toggle(); document.body.append(paw);
-  setInterval(() => { paw.hidden = !(G.mode === 'play' && !G.uiHold && (count() || pets.list().length)); }, 500);
+  setInterval(() => { paw.hidden = !(G.mode === 'play' && !G.uiHold); }, 500);
 }
 
 const CSS = `
@@ -70,7 +70,7 @@ function style() { const st = document.createElement('style'); st.textContent = 
 function make() {
   if (root) return;
   root = document.createElement('div'); root.className = 'wl-journal'; root.style.display = 'none';
-  root.innerHTML = '<header><h2>Wildlife Journal</h2><span class="wl-n"></span><button type="button">Close</button></header><div class="wl-grid"></div>';
+  root.innerHTML = '<header><h2>Pet farm & wildlife</h2><span class="wl-n"></span><button type="button">Close</button></header><div class="wl-grid"></div>';
   head = root.querySelector('.wl-n'); grid = root.querySelector('.wl-grid');
   root.querySelector('button').onclick = () => toggle(false);
   root.addEventListener('keydown', e => { if (e.key === 'Escape') toggle(false); });
@@ -81,16 +81,38 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 /** Your pets: name, call, send home, set free (asked twice). */
 function petRow() {
   const box = document.createElement('section'), L = pets.list(), el = (t, text, cls) => { const e = document.createElement(t); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
-  box.className = 'wl-mine'; box.append(el('h3', 'Your pets'));
+  box.className = 'wl-mine'; box.append(el('h3', 'Lamp Lane farm · ' + L.length + ' / ' + pets.MOST));
+  box.append(el('p', 'Lay a trap, stand by the caught animal and use a Hush Bun. Your first four resting pets roam here. Adult hens produce an egg every 3 minutes.'));
+  const visit = el('button','Visit farm');
+  visit.onclick = () => {
+    if (!G.sys.travel || G.sys.net?.inHouse()) return emit('toast', { text:'Return to the island first.',kind:'warn' });
+    toggle(false); G.sys.travel.pick('at:-12,350');
+  };
+  box.append(visit);
+  let resting = 0;
   if (!L.length) box.append(el('p', 'None yet. Walk up slowly to a wild animal with food it likes, and feed it until it trusts you.'));
   L.forEach((q, i) => {
     const on = pets.outNow() === i, card = el('div', '', 'wl-pet' + (on ? ' on' : '')), name = el('input'), row = el('div');
     name.value = q.n; name.maxLength = 16; name.setAttribute('aria-label', 'Name of your ' + KIND[q.k].name);
     name.onchange = () => { name.value = pets.rename(i, name.value); }; name.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') name.blur(); };
-    const go = el('button', on ? 'Send home' : 'Call'), free = el('button', 'Set free', 'free'); go.type = free.type = 'button';
+    const go = el('button', on ? 'Send to farm' : 'Call'), free = el('button', 'Set free', 'free'); go.type = free.type = 'button';
     go.onclick = () => { if (on) pets.home(); else pets.call(i); fill(); };
     free.onclick = () => { if (free.dataset.sure) { pets.release(i); fill(); } else { free.dataset.sure = 1; free.textContent = 'Really set free?'; } };
-    row.append(go, free); card.append(name, el('i', (q.b ? 'Baby ' : '') + KIND[q.k].name + (on ? ', with you' : ', at home')), row); box.append(card);
+    row.append(go);
+    const grazing = !on && resting++ < 4;
+    if (!on && !grazing) {
+      const pen = el('button','Move to pasture');
+      pen.onclick = () => { pets.pasture(i); fill(); }; row.append(pen);
+    }
+    if (!on && KIND[q.k].lays && !q.b) {
+      const egg = el('button','Collect egg');
+      egg.onclick = () => {
+        if (q.nextEgg > Date.now()) egg.textContent = 'Ready in ' + Math.ceil((q.nextEgg-Date.now())/1000) + 's';
+        else { pets.harvest(i); egg.textContent = 'Egg collected'; }
+      };
+      row.append(egg);
+    }
+    row.append(free); card.append(name, el('i', (q.b ? 'Baby ' : '') + KIND[q.k].name + (on ? ', with you' : grazing ? ', in pasture' : ', at farm')), row); box.append(card);
   });
   return box;
 }

@@ -30,15 +30,36 @@ const no = (reason) => ({ ok: false, reason });
 export const restLeft = (id) => { const r = rest[POTIONS[id].group]; return r ? Math.max(0, r.until - now()) : 0; };
 
 /** What the button shows. */
+function buttonView(id) {
+  const d = POTIONS[id], r = rest[d.group];
+  return { id, name: ITEMS[d.item].name, note: d.key, color: d.color, kind: d.kind, n: countOf(id), left: restLeft(id), cd: r ? r.cd : d.cd };
+}
 export function view() {
-  const d = POTIONS[chosen], r = rest[d.group];
-  return { id: chosen, name: ITEMS[d.item].name, note: d.key, color: d.color, kind: d.kind, n: countOf(chosen), left: restLeft(chosen), cd: r ? r.cd : d.cd, any: owned().length > 0, more: owned().length > 1, hunting: hunting() };
+  const stock = owned().length;
+  return { ...buttonView(chosen), any: stock > 0, more: stock > 1, hunting: hunting() };
+}
+// These controls always do what their labels promise, even after a different belt selection.
+const healing = () => countOf('dewpetal') || !countOf('slowbell') ? 'dewpetal' : 'slowbell';
+function remedy(team) {
+  if (!mayUse() || G.sys.build?.isOpen?.()) return;
+  const id = team ? 'petalflask' : healing();
+  if (!countOf(id)) { say('Out of ' + (team ? 'team flasks' : 'healing potions') + '. Brew at a cookpot or visit Gen.'); return; }
+  const r = use(id);
+  if (!r.ok && r.reason) say(r.reason === 'rest' ? 'Healing ready in ' + Math.ceil(restLeft(id)) + ' s.' : r.reason);
+}
+function supplies() {
+  const f = G.quests.flags;
+  if (f.healingKit) return;
+  f.healingKit = true;
+  grant(POTIONS.dewpetal.item, 3, 'start', { silent: true });
+  grant(POTIONS.petalflask.item, 2, 'start', { silent: true });
+  emit('save:request', {});
 }
 export function choose(id) { if (!POTIONS[id]) return; chosen = id; try { localStorage.setItem(KEEP, id); } catch { /* this visit only */ } }
 export function next(step = 1) {
   const l = owned(); if (!l.length) return;
   const i = l.indexOf(chosen); choose(l[i < 0 ? 0 : (i + step + l.length) % l.length]);
-  look.tick(); bar.flash();
+  look.tick();
 }
 
 // ---- using one ------------------------------------------------------------------------------------------------------------
@@ -61,7 +82,7 @@ const inBelt = (id) => { const t = G.sys.trapping; if (t && t.holdPotion) t.hold
 /** From the satchel (quests.useItem): the same rules, and it becomes the chosen one. */
 export function drink(itemId) {
   const d = BY_ITEM[itemId]; if (!d) return no('That cannot be used.');
-  if (d.kind === 'throw') { choose(d.id); inBelt(d.id); return no('Chosen. Close the satchel and throw it with Tab.'); }
+  if (d.kind === 'throw') { choose(d.id); inBelt(d.id); return no('Close the satchel and press ] or tap Team to throw.'); }
   const r = use(d.id);
   if (r.ok) { choose(d.id); inBelt(d.id); } else if (r.reason === 'rest') return no('Not yet: ' + Math.ceil(restLeft(d.id)) + ' s until the next one.');
   return r;
@@ -157,13 +178,20 @@ function hear(m) {
 
 // ---- every frame ----------------------------------------------------------------------------------------------------------
 export function init(ctx) {
-  look.init(ctx); bar.init({ quick, next, view, incoming });
+  look.init(ctx); bar.init({ remedy, healing, view: buttonView, incoming });
+  on('game:start', supplies);
+  if (G.mode !== 'boot' && G.mode !== 'title') supplies();
   on('net:heal', hear);
   on('mode:changed', () => { if (G.mode === 'dead' || G.mode === 'title') { sip = null; later.length = 0; coming.clear(); asked = null; } });
   // alone, Maren's garden: the bar shows what it will still give (combat.js does the healing)
   on('action:start', (e) => { const s = !live() && e.kind === 'ult' && SKILL_HEALS[e.heroId] && SKILL_HEALS[e.heroId].ult; if (s) { const p = G.player.pos, x = p.x, z = p.z;
     for (let i = 0; i <= s.ticks; i++) later.push({ t: s.delay + i * s.tick + 0.05, fn: () => expect('me', 'ult', s.frac, Math.hypot(G.player.pos.x - x, G.player.pos.z - z) <= s.radius ? s.ticks - i : 0) }); } });
   window.addEventListener('keydown', (e) => {
+    if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
+      if (!mayUse() || e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || G.sys.build?.isOpen?.()) return;
+      if (e.target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)) return;
+      e.preventDefault(); remedy(e.code === 'BracketRight'); return;
+    }
     if ((e.code !== 'Tab' && e.code !== 'Digit5') || e.repeat || e.metaKey || e.ctrlKey || e.altKey || hunting() || (G.sys.trapping && G.sys.trapping.holdsTab) || !mayUse()) return;      // trapping/: one belt for both
     const t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t && t.isContentEditable) return;
     e.preventDefault();
