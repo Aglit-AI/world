@@ -99,10 +99,28 @@ export function init(ctx) {
 /** Try things: call the companion to the hero's side. */
 export function call() { return !!list[0] && join(list[0]); }
 export const all = () => list;
+/** Title screen: seat slimes at fixed spots, then only let them breathe. */
+let seated = 0;
+export function pose(spots) {
+  seated = Math.min(spots.length, Math.max(0, list.length - 1));
+  for (let i = 0; i < seated; i++) {                          // the herd sits in; the companion keeps its own place
+    const s = list[i + 1], p = spots[i];
+    s.x = s.sx = s.ex = p.x; s.z = s.sz = s.ez = p.z; s.t = s.dur = 0; s.rest = 1 + i; s.st = 1;
+    s.yaw = p.yaw; s.turn = 0; s.root.rotation.y = p.yaw; s.root.position.set(p.x, heightAt(p.x, p.z) + 0.015, p.z); s.root.visible = true; s.body.position.y = 0; s.root.scale.setScalar(p.size || SIZE);
+  }
+}
+export function breathe(dt) {
+  for (let i = 0; i < seated; i++) {
+    const s = list[i + 1]; s.rest -= dt; if (s.rest < -0.7) s.rest = 3 + Math.random() * 4;
+    const k = s.rest < 0 ? -s.rest / 0.7 : 0, lift = 4 * k * (1 - k), y = 0.97 + Math.sin(G.time.now * 3 + i * 2) * 0.03 + lift * 0.1, w = 1 / Math.sqrt(y);
+    s.body.position.y = lift * 0.3; s.body.scale.set(w, y, w); s.shadow.scale.setScalar(1 - 0.3 * lift);
+  }
+}
 
 export function update(dt) {
   if (!kit || !(dt > 0)) return;
   const p = G.player.pos;
+  if (seated) { for (const s of list) s.root.scale.setScalar(SIZE); seated = 0; }      // back from the title screen
   for (const s of list) {
     let d = Math.hypot(s.x - p.x, s.z - p.z);
     if (s.friend && d > 30 && join(s)) d = 8;

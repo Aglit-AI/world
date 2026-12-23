@@ -406,7 +406,7 @@ export const WORLD = {
   islandInner: 455, islandOuter: 580,     // coast falloff band (distance from centre, after warp)
   peak: { x: -40, z: -360, height: 204 }, // summit of Mount Halcyon
   spawn: { x: -18, z: 312, yaw: Math.PI }, // new-game start, facing north
-  titleCam: { x: -20, z: 300, radius: 95, height: 38, speed: 0.045 }, // slow orbit shown behind the title screen
+  titleCam: { x: -28, z: 372, radius: 80, height: 30, speed: 0.045 }, // where the title cast stands (anime/titlecast.js); a slow orbit until it is ready
 };
 
 // Village of Lanternrest. Building coords are ABSOLUTE world x,z. w = width (x), d = depth (z), h = wall height.

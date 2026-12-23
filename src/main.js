@@ -9,6 +9,7 @@ import * as data from './data.js';
 import * as world from './world.js';
 import * as veyrhowl from './anime/veyrhowl.js';
 import * as slimes from './anime/slimes.js';
+import * as titlecast from './anime/titlecast.js';
 import * as trybox from './trybox.js';
 import * as stage from './anime/env/stage.js';   // light, post chain and the painted world
 import * as player from './player.js';
@@ -168,6 +169,7 @@ function frame(rawDt) {
   if (G.mode !== 'menu') {
     guard('fx', fx.update, dt);
     guard('camera', player.updateCamera, dt);
+    guard('title cast', titlecast.update, dt);
   }
   guard('audio', audio.update, dt);
   guard('ui', ui.update, dt);

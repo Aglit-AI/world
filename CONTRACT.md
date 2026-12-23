@@ -15,6 +15,8 @@
 >   account; in a local copy without sign-in the buttons open the save in this browser.
 > * This Mac is overloaded (8 cores, 16 GB): one browser tab per agent, close it when done, no extra headless browsers.
 > * Several agents share these files: small targeted edits only, re-read the spot first, no whole-file rewrites.
+> * CO-OP: `server/` (Node, standard library only) and `src/net/` (browser). `server/PROTOCOL.md` is the contract between them. `core.js` and
+>   `data.js` are also imported by the server: keep them free of three.js and the DOM. Single-player never needs the server.
 
 # Lumenreach: Shards of the Hollow Sky — build contract
 

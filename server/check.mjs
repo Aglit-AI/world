@@ -9,7 +9,7 @@ import path from 'node:path';
 import { serve } from './index.mjs';
 import { staticHandler } from './static.mjs';
 import { heightAt, hashStr } from '../src/core.js';
-import { CAMP_MAP, WAYPOINT_MAP, HERO_IDS, WEAPONS, HEROES, BOSSES } from '../src/data.js';
+import { CAMP_MAP, WAYPOINT_MAP, HERO_IDS, WEAPONS, HEROES, BOSSES, ENEMIES } from '../src/data.js';
 import { PROTOCOL, NET, HIT_KINDS, ENEMY_STATES, EF, PF, NO_TARGET, encodeState, decodeSnapshot } from '../src/net/protocol.js';
 
 const PORT = Number(process.argv[2] || 8781), HOST = '127.0.0.1:' + PORT, T0 = performance.now();
@@ -248,6 +248,29 @@ try {
   C.bye(); await until(() => hub.rooms.size === 0);
   check('an empty room is gone', hub.rooms.size === 0);
 
+  part('What monsters do');
+  {
+    const M = new Bot('M'); await M.enter({ t: 'make' }); await wait(100);
+    const call = async (d) => { const had = new Set(M.mobs.keys()); M.send({ t: 'call', d, x: M.x + 6, z: M.z }); const e = await until(() => [...M.mobs.values()].find((m) => !had.has(m.i) && M.sims.get(m.g) === M.me)); await wait(2100); return e; };
+    const atk = (d, kind) => ENEMIES[d].attacks.findIndex((a) => a.kind === kind), foe = (e, i) => M.send({ t: 'foe', e, i, y: 0, x: M.x, z: M.z, s: 4294967295 });
+    const puff = await call('puffcap_popper'), fi = atk('puffcap_popper', 'explode');
+    M.send({ t: 'fuse', e: puff.i, i: fi }); await wait(100); const early = !M.got('kill');
+    foe(puff.i, fi); M.send({ t: 'fuse', e: puff.i, i: fi });
+    check('an exploder goes off only after it was lit, and rewards nobody', early && (await until(() => M.got('kill'))) && M.got('kill').fuse === 1 && M.got('kill').who.length === 0);
+    const boss = await call('gloomkin_lampbreaker'), si = atk('gloomkin_lampbreaker', 'summon');
+    foe(boss.i, si); M.send({ t: 'adds', e: boss.i, i: si, l: [1, 2, 3, 4, 5].map((k) => [0, boss.x + k, boss.z]) });
+    const more = await until(() => M.got('mob', (m) => m.more)); await wait(100);
+    check('it summons as many as data.js allows, once', more && more.l.length === ENEMIES.gloomkin_lampbreaker.attacks[si].adds[0].count && more.l.every((x) => x.o === boss.i));
+    foe(boss.i, si); M.send({ t: 'adds', e: boss.i, i: si, l: [[0, boss.x, boss.z]] }); await wait(150); check('and not again before its cooldown', M.log.filter((m) => m.t === 'mob' && m.more).length === 1);
+    const sh = await call('shellback_ember'), wi = atk('shellback_ember', 'shieldUp'), E = [...hub.rooms.values()][0].byId.get(sh.i), full = E.shield;
+    M.act('skill'); await wait(50); E.shield = 2; M.hit(sh.i, 30); await until(() => M.mobs.get(sh.i).sh === 0); const hpS = E.hp;
+    check('a shield takes the blow that breaks it', E.shield === 0 && E.hp === E.maxHp && full > 0);
+    foe(sh.i, wi); M.send({ t: 'ward', e: sh.i, i: wi }); check('and can grow back', (await until(() => E.shield > 0)) && E.hp === hpS, E.shield + ' of ' + full);
+    const beast = await call('veyrhowl'); check('the beast can be called with the numbers the game uses', beast && beast.hp === Math.max(2900, 42 * 70), beast && beast.hp + ' HP');
+    M.bye(); await until(() => hub.rooms.size === 0);
+  }
+
+  part('Nonsense');
   // every kind of nonsense, each on its own connection until it is thrown out
   const junk = ['{', '[]', 'null', '1', '""', '{"t":1}', '{"t":"__proto__"}', '{"t":"constructor"}', '{"t":"hit"}', '{"t":"hit","l":[[NaN]]}', '{"t":"hit","l":[[1,0,0,0,1e999,0,0,0,-1]]}', '{"t":"hit","l":[["1",0,0,0,5,0,0,0,-1]]}', '{"t":"hit","l":[[1.5,0,0,0,5,0,0,0,-1]]}', '{"t":"hit","l":[[1,0,0,0,-5,0,0,0,-1]]}',
     '{"t":"sts","l":[[1,0,-1,1]]}', '{"t":"sts","l":[[1,0,1e999,1]]}', '{"t":"act","k":"normal","i":99,"h":0,"y":0}', '{"t":"act","k":"normal","i":0,"h":9,"y":0}', '{"t":"act","k":"__proto__","i":0,"h":0,"y":0}', '{"t":"act","k":"ult","i":0,"h":0,"y":null}', '{"t":"tp","why":"lamp","x":null,"z":0}', '{"t":"tp","why":"constructor","x":1,"z":0}',
