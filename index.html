@@ -41,6 +41,36 @@
   </div>
 </div>
 
+<!-- Boot watchdog: if the game cannot start, say which part failed and offer Reload instead of waiting forever. -->
+<script>
+(function () {
+  function where(u) { u = String(u || ''); var i = u.indexOf('/src/'); return i >= 0 ? u.slice(i + 1).split('?')[0] : ''; }
+  function stuck(text) {
+    var s = document.getElementById('boot-screen');
+    if (!s || s.classList.contains('gone') || document.getElementById('boot-stuck')) return;
+    var d = document.createElement('div');
+    d.id = 'boot-stuck'; d.setAttribute('role', 'alert');
+    var l = document.getElementById('boot-label'); if (l) l.style.display = 'none';   // one message, not two
+    d.style.cssText = 'margin-top:14px;font-size:14px;line-height:1.5;color:#ffe9d6;text-align:center';
+    d.textContent = text + ' ';
+    var b = document.createElement('button');
+    b.textContent = 'Reload'; b.className = 'btn';
+    b.style.cssText = 'margin-left:8px;padding:4px 14px;border-radius:8px;cursor:pointer';
+    b.onclick = function () { location.reload(); };
+    d.appendChild(b);
+    (s.querySelector('.boot-card') || s).appendChild(d);
+  }
+  addEventListener('error', function (e) {
+    var t = e.target, el = t && t.tagName === 'SCRIPT', f = el ? '' : where(e.filename);
+    var loadErr = el || (e.error && e.error.name === 'SyntaxError') || /import|export|module/i.test(e.message || '');
+    if (!loadErr) return;   // ordinary runtime errors are the game's to handle
+    var why = el ? 'a game file did not arrive' : (f || 'a game file') + (e.message ? ' (' + e.message + ')' : '');
+    window.__bootErr = window.__bootErr || why;
+    stuck('Some of the game did not load: ' + why + '.');
+  }, true);
+  setTimeout(function () { stuck('This is taking longer than it should.'); }, 45000);
+})();
+</script>
 <script type="module" src="src/main.js" onerror="document.getElementById('boot-label').textContent='Some of the game did not arrive. Please reload the page.'"></script>
 </body>
 </html>

@@ -1384,6 +1384,7 @@ function buildTitle() {
     click();
     const act = b.dataset.act;
     if (act === 'settings') { openMenu('settings'); return; }
+    if (act === 'reload') { location.reload(); return; }
     if (act === 'enter' || act === 'local') { enterWorld(); return; }
     if (act !== 'signin') return;
     login.signIn(b.dataset.provider).then((r) => {
@@ -1394,7 +1395,20 @@ function buildTitle() {
   });
 }
 /** Open this player's journey: the saved one if there is one, otherwise a fresh start. */
-function enterWorld() { if (!ui.hasSave && call('opening', 'begin', false)) return; startGame(ui.hasSave ? 'ui:continue' : 'ui:newGame'); }   // src/anime/opening.js
+function enterWorld() {   // src/anime/opening.js
+  try { if (!ui.hasSave && call('opening', 'begin', false)) return; startGame(ui.hasSave ? 'ui:continue' : 'ui:newGame'); } catch (err) { console.error('[ui] entering failed', err); }
+  if (G.mode === 'title') stuckTitle();   // never a dead button: say so and offer a reload
+}
+/** The journey did not start: say plainly what went wrong and offer Reload. */
+function stuckTitle() {
+  if (!title.btns || title.btns.querySelector('.title-stuck')) return;
+  const why = (typeof window !== 'undefined' && window.__bootErr) || 'part of the game did not load';
+  const d = document.createElement('div');
+  d.className = 'title-stuck'; d.setAttribute('role', 'alert');
+  d.style.cssText = 'flex-basis:100%;margin:8px 0;padding:10px 14px;border-radius:10px;background:rgba(40,12,20,.85);color:#ffe9d6;font-size:14px;text-align:center';
+  d.innerHTML = 'Your journey could not start: ' + esc(why) + '. <button class="btn" data-act="reload" style="margin-left:8px">Reload</button>';
+  title.btns.prepend(d);
+}
 /** Runs inside a click handler: unlock audio, try to capture the mouse, then tell main.js. */
 function startGame(evt) {
   call('audio', 'unlock');
