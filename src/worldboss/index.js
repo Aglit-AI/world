@@ -7,14 +7,20 @@
 // The first one is Wyndlass, the Ridge Bellows, on the highlands west of Pinecrown Gate.
 // In a shared world everybody fights the same one: share.js here, referee.js on the server.
 import * as THREE from 'three';
-import { G, on, emit, heightAt, grant, enemyStats } from '../core.js';
+import { G, on, emit, heightAt, enemyStats } from '../core.js';
+import { burst, anySeed } from '../loot/table.js';
+import { wyndlass } from './figures.js';
 import { ITEMS } from '../data.js';
 import { spawn, shake } from '../fx.js';
-import { toonMat, glowMat, addOutline } from '../toon.js';
+import { glowMat } from '../toon.js';
 import { dangerWord } from '../gear.js';
 import { resolveCircle } from '../world.js';
 import * as heroes from '../net/heroes.js';
 import * as bellmother from './bellmother.js';
+import * as bellows from './bellows.js';
+import * as bodies from './bodies.js';
+import * as drama from './drama.js';
+import * as more from './more.js';
 import * as monsters from '../monsters/index.js';
 import { FOES } from './foes.js';
 import { share, guardHp, inReach, bossBar, POKE } from './share.js';
@@ -45,13 +51,16 @@ const MOVES = {
   stomp:  { kind: 'nova', windup: 1.1, active: 0.2, recover: 0.9, range: 9, dmg: 1.1 },
   rocks:  { kind: 'rain', windup: 1.4, active: 0.2, recover: 0.8, range: 26, dmg: 0.9 },
   gale:   { kind: 'spin', windup: 0.9, active: 0.25, recover: 0.4, range: 9, dmg: 0.8 },
+  // the last resort (drama.js): it drinks the whole wind and gives it back once. Enough hurt stops it, and so does a parry
+  storm:  { kind: 'melee', windup: 3.6, active: 0.25, recover: 2.2, range: 15, dmg: 2.3 },
 };
+const NEXT = { claw: 'claw', charge: 'claw', stomp: 'claw' };      // from the second part on, a blow may carry on into the next one
 const STAGE_MOVES = [null, ['claw', 'charge', 'gust', 'stomp'], ['claw', 'charge', 'gust', 'stomp', 'rocks'], ['claw', 'charge', 'gust', 'stomp', 'rocks', 'gale']];
 
 let scene = null, rig = null, beacon = null;
 let e = null;                         // the enemy record while it exists
 const B = { phase: 'rest', t: 0, move: null, moveT: 0, stage: 1, lungHp: 0, lungMax: 0, broke: false, perfect: 0, helped: false, helpers: 0,
-  rocks: [], seq: 0, seenSeq: -1, told: '', galeLeft: 0, ty: 0, tx: 0, tz: 0, deadT: 0, breath: 0, hitThisMove: false };
+  rocks: [], lastAt: -1e9, chained: false, turned: 0, reel: false, from: 0, owed: null, seq: 0, seenSeq: -1, told: '', galeLeft: 0, ty: 0, tx: 0, tz: 0, deadT: 0, breath: 0, hitThisMove: false };
 const out = { x: 0, z: 0, hit: false };
 const ground = (x, z) => Math.max(heightAt(x, z), 0);
 
@@ -68,14 +77,14 @@ const S = share(DEF.id, {
   poke(c, v) {
     if (!e || !S.lead) return;
     if (c === POKE.WAKE) wake(); else if (c === POKE.STAGGER) e.staggerT = Math.max(e.staggerT, 1);
-    else if (c === POKE.PARRY && (B.phase === 'windup' || B.phase === 'active')) giveWay();
+    else if (c === POKE.PARRY) { drama.last.turned(e); if (drama.last.late(e) || B.move === 'storm' && swinging()) stopStorm(); else if (B.phase === 'windup' || B.phase === 'active') giveWay(); }
   },
   take() { B.seq = Math.max(B.seq, B.seenSeq); },
   fall(n) { B.helpers = n - 1; if (!e) makeEnemy(); die(true); },
   fell() { if (e) die(false); },
 });
 function tellAll() {
-  const a = [e.x, e.z, e.yaw, PH.indexOf(B.phase), B.seq, B.stage, MV.indexOf(B.move), B.broke ? 1 : 0, B.t];
+  const a = [e.x, e.z, e.yaw, PH.indexOf(B.phase), B.seq, B.stage, MV.indexOf(B.move), B.broke ? 1 : 0, B.move === 'storm' ? drama.last.from(e) : 0];
   for (const q of B.rocks) a.push(q.x, q.z);
   const sig = B.phase + B.seq + B.stage + B.broke, soon = sig !== B.told; B.told = sig;
   S.tell(a, soon);
@@ -84,10 +93,10 @@ function follow() {
   if (!e || !far || S.lead || B.phase === 'dead') return;
   const [x, z, yaw, ph, seq, stage, mv, broke] = far, phase = PH[ph];
   if (broke && !B.broke) breakLungs();
-  if (phase === 'rest' && B.broke) { B.broke = false; B.lungHp = B.lungMax; B.perfect = 0; e.defense = enemyStats(DEF, DEF.level).def; if (rig) rig.lungs.scale.setScalar(1); }
+  if (phase === 'rest' && B.broke) { B.broke = false; B.lungHp = B.lungMax; B.perfect = 0; e.defense = enemyStats(DEF, DEF.level).def; }
   if (stage > B.stage && phase === 'roar') { B.stage = stage; stageFx(); } else B.stage = stage || 1;
   if (phase === 'windup' && seq !== B.seenSeq) {
-    B.seenSeq = B.seq = seq; e.x = x; e.z = z; B.rocks.length = 0;
+    B.seenSeq = B.seq = seq; e.x = x; e.z = z; B.rocks.length = 0; B.from = far[8];
     for (let i = 9; i + 1 < far.length; i += 2) B.rocks.push({ x: far[i], z: far[i + 1] });
     begin(MV[mv] || 'claw', null, yaw); return;
   }
@@ -95,43 +104,12 @@ function follow() {
   if (mine && (phase === 'windup' || phase === 'active' || phase === 'recover')) return;       // this screen is playing that blow already
   if (phase === B.phase || phase === 'windup' || phase === 'active') return;
   if (phase === 'roar' && (B.phase === 'rest' || B.phase === 'home')) { rise(); return; }
-  B.phase = phase; B.t = 0; e.state = phase; e._atk = null; e.aggro = phase !== 'rest' && phase !== 'home'; e.invuln = phase === 'roar';
+  if (phase === 'stagger') { B.reel = true; drama.last.end(e, true); }
+  B.phase = phase; B.t = 0; B.turned = 0; e.state = phase; e._atk = null; e.aggro = phase !== 'rest' && phase !== 'home'; e.invuln = phase === 'roar';
 }
 
 // ---- look ------------------------------------------------------------------------------------------------------
-function buildRig() {
-  const root = new THREE.Group();
-  const hide = toonMat('#5d6f9c'), belly = toonMat('#c9cfe6'), horn = toonMat('#efe6cf'), dark = toonMat('#2f3657');
-  const lungMat = toonMat('#f2a6c8', { unique: true, emissive: '#ff7fb6', emissiveIntensity: 0.25 });
-  const add = (geo, mat, x, y, z, p) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); addOutline(m, 0.05); (p || root).add(m); return m; };
-  const body = add(new THREE.SphereGeometry(2.6, 20, 14), hide, 0, 3.4, 0); body.scale.set(1.1, 0.85, 1.45);
-  add(new THREE.SphereGeometry(2.1, 18, 12), belly, 0, 2.8, 0.6).scale.set(1, 0.7, 1.2);
-  // the bellows: two great lungs on its back that swell before every blow
-  const lungs = new THREE.Group(); lungs.position.set(0, 5.2, -0.8); root.add(lungs);
-  const lungL = add(new THREE.SphereGeometry(1.35, 16, 12), lungMat, -1.1, 0, 0, lungs), lungR = add(new THREE.SphereGeometry(1.35, 16, 12), lungMat, 1.1, 0, 0, lungs);
-  for (let i = 0; i < 5; i++) add(new THREE.TorusGeometry(1.36, 0.08, 6, 20), dark, 0, 0, -1.2 + i * 0.6, lungs).rotation.y = Math.PI / 2;
-  // a long snout with vents like a smith's bellows
-  const head = new THREE.Group(); head.position.set(0, 3.9, 3.4); root.add(head);
-  add(new THREE.CylinderGeometry(0.75, 1.25, 3.0, 12), hide, 0, 0, 1.0, head).rotation.x = Math.PI / 2;
-  add(new THREE.CylinderGeometry(0.85, 0.85, 0.35, 12), dark, 0, 0, 2.55, head).rotation.x = Math.PI / 2;
-  for (const s of [-1, 1]) {
-    add(new THREE.ConeGeometry(0.28, 1.6, 8), horn, s * 0.9, 0.9, -0.2, head).rotation.set(-0.7, 0, s * -0.5);
-    add(new THREE.SphereGeometry(0.22, 8, 6), toonMat('#ffe9a8', { emissive: '#ffd86b', emissiveIntensity: 0.8 }), s * 0.6, 0.45, 0.9, head);
-  }
-  const legs = [];
-  for (const [x, z] of [[-1.7, 1.8], [1.7, 1.8], [-1.8, -1.9], [1.8, -1.9]]) {
-    const leg = new THREE.Group(); leg.position.set(x, 2.4, z); root.add(leg);
-    add(new THREE.CylinderGeometry(0.55, 0.7, 2.4, 10), hide, 0, -1.2, 0, leg);
-    add(new THREE.CylinderGeometry(0.8, 0.85, 0.35, 10), dark, 0, -2.3, 0.15, leg);
-    legs.push(leg);
-  }
-  // a tail of ribbons that streams in its own wind
-  const tail = new THREE.Group(); tail.position.set(0, 3.6, -3.6); root.add(tail);
-  for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(0.25, 0.1, 2.6), toonMat(i === 1 ? '#a9e3ff' : '#e6f4ff'), (i - 1) * 0.5, 0, -1.3, tail).rotation.y = (i - 1) * 0.25;
-  root.visible = false;
-  scene.add(root);
-  return { root, body, lungs, lungL, lungR, lungMat, head, legs, tail };
-}
+function buildRig() { const r = wyndlass(); scene.add(r.root); return r; }
 function buildBeacon() {
   const g = new THREE.Group();
   const mat = glowMat('#bfefff', { opacity: 0.22, unique: true });
@@ -155,12 +133,13 @@ function makeEnemy() {
   };
   Object.assign(B, { phase: 'rest', t: 0, move: null, stage: 1, broke: false, perfect: 0, helped: false, helpers: 0, deadT: 0, galeLeft: 0 });
   B.lungMax = B.lungHp = Math.round(es.maxHp * 0.16);
-  if (rig) { rig.lungs.visible = true; rig.lungs.scale.setScalar(1); }
   guardHp(e, S);
+  if (rig) { bellows.forget(rig); rig.root.visible = true; }
   G.sys.enemies.adopt(e);
   follow();
 }
-function removeEnemy() { if (e && !e.removed && G.sys.enemies) G.sys.enemies.despawn(e); e = null; bossBar(null, DEF, false); }
+function dropNow() { const o = B.owed; if (!o) return; B.owed = null; emit('drop:spawn', o); emit('toast', B.word); }
+function removeEnemy() { dropNow(); if (e && !e.removed && G.sys.enemies) G.sys.enemies.despawn(e); e = null; bossBar(null, DEF, false); }
 
 /** Where everyone who might fight it stands: this hero first, then friends in the room. */
 function fighters(list) {
@@ -207,12 +186,14 @@ function pick(d) {
   const list = STAGE_MOVES[B.stage];
   const near = list.filter((m) => MOVES[m].range >= d);
   const pool = near.length ? near : ['charge', 'gust'];
+  if (B.stage >= 3 && d < 15 && G.time.now - B.lastAt > 26) return 'storm';
   if (B.stage >= 3 && d < 9 && Math.random() < 0.35) return 'gale';
   return pool[(Math.random() * pool.length) | 0];
 }
 function begin(name, tgt, faced) {
   const m = MOVES[name], fast = B.stage === 3 ? 0.85 : 1;
-  B.move = name; B.phase = 'windup'; B.t = 0; B.hitThisMove = false;
+  B.move = name; B.phase = 'windup'; B.t = 0; B.hitThisMove = false; B.turned = 0;
+  if (name === 'storm') { B.lastAt = G.time.now; drama.last.begin(e, { focus: 0.018, by: 'Stop the great breath', from: tgt ? 0 : B.from }); }
   if (tgt) { B.tx = tgt.x; B.tz = tgt.z; B.seq++; }
   e.yaw = tgt ? Math.atan2(tgt.x - e.x, tgt.z - e.z) : faced;
   if (tgt && name !== 'rocks') B.rocks.length = 0;
@@ -221,7 +202,7 @@ function begin(name, tgt, faced) {
   const dur = m.windup * fast, yaw = e.yaw;
   if (name === 'claw') spawn('telegraph', { x: e.x, z: e.z, shape: 'cone', yaw, radius: m.range, arc: 1.7, dur });
   else if (name === 'charge' || name === 'gust') spawn('telegraph', { x: e.x, z: e.z, shape: 'line', yaw, length: m.range, width: name === 'charge' ? 5 : 3.2, dur });
-  else if (name === 'stomp' || name === 'gale') spawn('telegraph', { x: e.x, z: e.z, shape: 'circle', radius: m.range, dur });
+  else if (name === 'stomp' || name === 'gale' || name === 'storm') spawn('telegraph', { x: e.x, z: e.z, shape: 'circle', radius: m.range, dur });
   else if (name === 'rocks') {
     if (tgt) B.rocks.length = 0;
     for (const q of B.rocks) spawn('telegraph', { x: q.x, z: q.z, shape: 'circle', radius: 3, dur });
@@ -242,13 +223,17 @@ function strike() {
     spawn('dust', { x: e.x, z: e.z, radius: 4 });
   } else if (B.move === 'gust') {
     cb.enemyAttack(e, { type: 'line', x: e.x, z: e.z, yaw, length: m.range, width: 3.2 }, { ...o, knock: 12 });
-    spawn('beam', { x: e.x, y: e.y + 4, z: e.z, yaw, length: m.range, radius: 1.4, dur: 0.35 });
+    spawn('beam', { x: e.x + Math.sin(yaw) * 5.5, y: e.y + 2.7, z: e.z + Math.cos(yaw) * 5.5, yaw, length: m.range - 5.5, radius: 1.4, dur: 0.35 });
   } else if (B.move === 'stomp') {
     cb.enemyAttack(e, { type: 'circle', x: e.x, z: e.z, radius: m.range }, { ...o, grounded: true });
     spawn('ring', { x: e.x, z: e.z, radius: m.range, speed: 22, dur: 0.5, width: 1.5 }); shake(0.35, 0.4);
   } else if (B.move === 'rocks') {
     for (const r of B.rocks) { cb.enemyAttack(e, { type: 'circle', x: r.x, z: r.z, radius: 3 }, o); spawn('pillar', { x: r.x, y: ground(r.x, r.z), z: r.z, radius: 1.6, height: 4, dur: 0.4 }); }
     shake(0.25, 0.3);
+  } else if (B.move === 'storm') {
+    cb.enemyAttack(e, { type: 'circle', x: e.x, z: e.z, radius: m.range }, { ...o, knock: 14 });
+    spawn('ring', { x: e.x, z: e.z, radius: m.range + 5, speed: 26, dur: 0.8, width: 3 }); shake(0.6, 0.7);
+    if (B.phase === 'active') drama.last.end(e, false);
   } else if (B.move === 'gale') {
     cb.enemyAttack(e, { type: 'circle', x: e.x, z: e.z, radius: m.range }, o);
     spawn('ring', { x: e.x, z: e.z, radius: m.range, speed: 16, dur: 0.4, width: 2.5 });
@@ -270,8 +255,7 @@ function onHit(p) {
 /** Only the lead's game says when they burst; the others hear it. */
 function hurtLungs(d) { if (B.broke) return; B.lungHp -= d; if (B.lungHp <= 0 && S.lead) breakLungs(); }
 function breakLungs() {
-  B.broke = true; B.lungHp = 0;
-  if (rig) rig.lungs.scale.set(0.55, 0.35, 0.8);
+  B.broke = true; B.lungHp = 0; drama.last.end(e, true); B.reel = true;
   e.defense = Math.round(e.defense * 0.75);
   B.phase = 'stagger'; B.t = 0; e._atk = null; e.state = 'stagger';
   spawn('elemBurst', { x: e.x, y: e.y + 5, z: e.z, element: 'none', radius: 4 }); shake(0.5, 0.5);
@@ -282,13 +266,23 @@ function onParry(p) {
   B.helped = true;
   if (p.perfect) B.perfect++;
   if (!S.lead) S.poke(POKE.PARRY, p.perfect ? 1 : 0);
-  if (B.phase === 'windup' || B.phase === 'active') giveWay();
+  drama.last.turned(e);
+  if (drama.last.late(e) || B.move === 'storm' && swinging()) stopStorm(); else if (B.phase === 'windup' || B.phase === 'active') giveWay();
 }
-function giveWay() { B.phase = 'recover'; B.t = 0; e._atk = null; e.state = 'recover'; B.galeLeft = 0; }
+const swinging = () => B.phase === 'windup' || B.phase === 'active';
+/** Parried: its blow is thrown back, and it needs a moment to stand again. */
+function giveWay() { B.phase = 'recover'; B.t = 0; e._atk = null; e.state = 'recover'; B.galeLeft = 0; B.turned = 1; B.chained = true; }
+/** The last resort was stopped: the breath goes the wrong way and it goes down on its knees, wide open. */
+function stopStorm() {
+  if (B.phase === 'dead') return;
+  drama.last.end(e, true); B.phase = 'stagger'; B.t = -0.8; B.reel = true; e._atk = null; e.state = 'stagger'; B.galeLeft = 0; B.turned = 0;
+  spawn('elemBurst', { x: e.x, y: e.y + 5, z: e.z, element: 'none', radius: 5 }); shake(0.5, 0.5);
+}
 
 /** paid: in a shared world the server says who helped; alone it is worked out here. */
 function die(paid) {
   if (!e || B.phase === 'dead') return;
+  drama.last.end(e, true); drama.fall(e); B.fallen = null; B.turned = 0;
   B.phase = 'dead'; B.deadT = 0; e.alive = false; e.hp = 0; e._atk = null;
   bossBar(e, DEF, false);
   shake(0.6, 0.8);
@@ -296,11 +290,11 @@ function die(paid) {
   const near = Math.hypot(G.player.pos.x - e.x, G.player.pos.z - e.z) < HELP_NEAR;
   if (paid === undefined ? B.helped || near : paid) {
     const s = save(); s.kills = (s.kills || 0) + 1; s.day = G.time.day;
-    grant(MATS.plume.id, MATS.plume.n, 'worldboss');
     const rare = B.broke || B.perfect >= 3;
-    if (rare) grant(MATS.lung.id, MATS.lung.n, 'worldboss');
+    // what it leaves lies there once it has come to rest (dropNow)
+    B.owed = { x: e.x, y: Math.max(heightAt(e.x, e.z), 0), z: e.z, glint: 60, starseeds: 0, items: burst('wyndlass', (paid && S.seed) || anySeed(), rare) };
     s.lastRare = rare;
-    emit('toast', { text: DEF.name + ' falls. It will return in a day.' + (rare ? '' : ' Break its lungs or parry it perfectly three times for its reed.'), kind: 'good', icon: 'boss' });
+    B.word = { text: DEF.name + ' falls. It will return in a day.' + (rare ? '' : ' Break its lungs or parry it perfectly three times for its reed.'), kind: 'good', icon: 'boss' };
   }
   emit('worldboss:fallen', { id: DEF.id, helpers: B.helpers });
   emit('save:request', {});
@@ -310,7 +304,7 @@ function die(paid) {
 function step(dt) {
   const p = G.player.pos, myD = Math.hypot(p.x - e.x, p.z - e.z);
   B.t += dt; e.stateT += dt;
-  if (B.phase === 'dead') { B.deadT += dt; if (B.deadT > 8) removeEnemy(); return; }
+  if (B.phase === 'dead') { B.deadT += dt; if (B.deadT > 3.1) dropNow(); if (B.deadT > 8) removeEnemy(); return; }
   if (!e.alive) { die(); return; }
   if (!S.lead) { followStep(dt); return; }
   if (B.phase === 'rest') {
@@ -323,7 +317,7 @@ function step(dt) {
     const hd = Math.hypot(HOME.x - e.x, HOME.z - e.z);
     if (hd > 1) moveToward(HOME.x, HOME.z, 6, dt);
     if (!S.live) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.15 * dt);
-    if (hd <= 1 && (S.live || e.hp >= e.maxHp)) { S.rest(); B.helped = false; B.phase = 'rest'; B.stage = 1; B.broke = false; B.lungHp = B.lungMax; B.perfect = 0; if (rig) rig.lungs.scale.setScalar(1); e.defense = enemyStats(DEF, DEF.level).def; }
+    if (hd <= 1 && (S.live || e.hp >= e.maxHp)) { S.rest(); B.helped = false; B.phase = 'rest'; B.stage = 1; B.broke = false; B.lungHp = B.lungMax; B.perfect = 0; e.defense = enemyStats(DEF, DEF.level).def; }
     const t = nearestFighter(); if (t && t.d < WAKE_NEAR && myD < WAKE_NEAR) wake();
     return;
   }
@@ -336,14 +330,18 @@ function step(dt) {
   const t = nearestFighter();
   if (!t || Math.min(myD, t.d) > GIVE_UP) { e.invuln = false; goHome(); return; }
   if (B.phase === 'roar') { if (B.t > 1.6) { e.invuln = false; B.phase = 'chase'; B.t = 0; e.state = 'chase'; } return; }
-  if (B.phase === 'stagger') { if (B.t > 3) { B.phase = 'chase'; B.t = 0; e.state = 'chase'; } return; }
+  if (B.phase === 'stagger') { if (B.t > 3) { B.reel = false; B.phase = 'chase'; B.t = 0; e.state = 'chase'; } return; }
+  if (B.move === 'storm' && swinging()) {
+    e.staggerT = 0;                                       // nothing but its own weak spot ends the last resort
+    if (drama.last.broken(e)) { stopStorm(); return; }
+  }
   if (e.staggerT > 0 && B.phase !== 'stagger') { e.staggerT = 0; B.phase = 'stagger'; B.t = 1.6; e._atk = null; e.state = 'stagger'; B.galeLeft = 0; return; }
   const m = B.move && MOVES[B.move], fast = B.stage === 3 ? 0.85 : 1;
   if (B.phase === 'chase') {
-    e.yaw = turnTo(e.yaw, Math.atan2(t.q.x - e.x, t.q.z - e.z), 2.5 * dt);
+    e.yaw = turnTo(e.yaw, Math.atan2(t.q.x - e.x, t.q.z - e.z), 2 * dt);
     const choose = B.t > (B.stage === 1 ? 0.9 : 0.55);
     if (choose && (t.d < 9 || B.t > 2.2)) { begin(pick(t.d), t.q); return; }
-    if (t.d > 6) moveToward(t.q.x, t.q.z, B.stage === 3 ? 6.2 : 4.6, dt);
+    if (t.d < 3.4) stepBack(t.q, dt); else if (t.d > 6) moveToward(t.q.x, t.q.z, B.stage === 3 ? 6.2 : 4.6, dt);
   } else if (B.phase === 'windup') {
     if (B.t >= m.windup * fast) { B.phase = 'active'; B.t = 0; e.state = 'active'; e.stateT = 0; strike(); }
   } else if (B.phase === 'active') {
@@ -351,10 +349,12 @@ function step(dt) {
     if (B.t >= m.active) { B.phase = 'recover'; B.t = 0; e.state = 'recover'; e._atk = null; }
   } else if (B.phase === 'recover') {
     if (B.move === 'gale' && B.galeLeft > 1) { B.galeLeft--; begin('gale', t.q); return; }
-    if (B.t >= m.recover * fast) { B.galeLeft = 0; B.phase = 'chase'; B.t = 0; e.state = 'chase'; }
+    if (!B.chained && B.stage > 1 && B.t > 0.3 && NEXT[B.move] && t.d < 8.5) { B.chained = true; if (Math.random() < (B.stage === 3 ? 0.7 : 0.4)) { begin(NEXT[B.move], t.q); return; } }
+    if (B.t >= m.recover * fast) { B.galeLeft = 0; B.phase = 'chase'; B.t = 0; e.state = 'chase'; B.chained = false; B.turned = 0; }
   }
 }
 function stageFx() {
+  drama.last.end(e); B.turned = 0; B.lastAt = Math.max(B.lastAt, G.time.now - 20);
   B.phase = 'roar'; B.t = 0; e.invuln = true; e._atk = null; e.state = 'roar';
   spawn('ring', { x: e.x, z: e.z, radius: 16, speed: 20, dur: 1, width: 2.5 }); shake(0.5, 0.9);
   emit('toast', { text: B.stage === 2 ? 'Wyndlass draws a deeper breath: stones start to fly.' : 'Wyndlass howls into a gale: it spins its wind around it.', kind: 'warn', icon: 'boss' });
@@ -363,17 +363,22 @@ function stageFx() {
 function followStep(dt) {
   const m = B.move && MOVES[B.move], fast = B.stage === 3 ? 0.85 : 1;
   if (e.staggerT > 0) { e.staggerT = 0; S.poke(POKE.STAGGER); }
-  if (B.phase === 'windup') { if (B.t >= m.windup * fast) { B.phase = 'active'; B.t = 0; e.state = 'active'; e.stateT = 0; strike(); } return; }
+  if (B.phase === 'windup') { if (B.move === 'storm' && drama.last.broken(e)) { stopStorm(); return; } if (B.t >= m.windup * fast) { B.phase = 'active'; B.t = 0; e.state = 'active'; e.stateT = 0; strike(); } return; }
   if (B.phase === 'active') {
     if (B.move === 'charge') moveToward(e.x + Math.sin(e.yaw) * 50, e.z + Math.cos(e.yaw) * 50, m.range / m.active, dt);
     if (B.t >= m.active) { B.phase = 'recover'; B.t = 0; e.state = 'recover'; e._atk = null; }
     return;
   }
-  if (B.phase === 'recover' && B.t > 1.5) B.phase = 'chase';
+  if (B.phase === 'recover' && B.t > (B.move === 'storm' ? 2.5 : 1.5)) { B.phase = 'chase'; B.turned = 0; }
   if (B.phase === 'roar') { if (B.t > 1.6) { e.invuln = false; B.phase = 'chase'; B.t = 0; e.state = 'chase'; } }
   if (far) { const k = Math.min(1, dt * 7); e.x += (far[0] - e.x) * k; e.z += (far[1] - e.z) * k; e.yaw = turnTo(e.yaw, far[2], 4 * dt); }
 }
 function turnTo(a, b, k) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + Math.max(-k, Math.min(k, d)); }
+/** A hero right under its belly: it steps back until it can see them. */
+function stepBack(q, dt) {
+  const d = Math.hypot(q.x - e.x, q.z - e.z) || 1, a = d < 0.3 ? e.yaw : Math.atan2(q.x - e.x, q.z - e.z), y = e.yaw;
+  moveToward(e.x - Math.sin(a) * 4, e.z - Math.cos(a) * 4, 4.2, dt); e.yaw = turnTo(y, a, 1.6 * dt);
+}
 function moveToward(x, z, sp, dt) {
   const dx = x - e.x, dz = z - e.z, l = Math.hypot(dx, dz);
   if (l < 0.05) return;
@@ -388,25 +393,18 @@ function moveToward(x, z, sp, dt) {
   if (B.phase === 'chase' || B.phase === 'home') e.yaw = turnTo(e.yaw, Math.atan2(dx, dz), 3 * dt);
 }
 
+const now = {};                       // the blow as it really runs: the last part is faster
 function pose(dt) {
   if (!rig) return;
-  const p = G.player.pos, far = Math.hypot(p.x - e.x, p.z - e.z) > SEE_FAR;
-  rig.root.visible = !far && !(e.removed);
+  const p = G.player.pos, d = Math.hypot(p.x - e.x, p.z - e.z);
+  rig.root.visible = d <= SEE_FAR && !e.removed;
   if (!rig.root.visible) return;
-  B.breath += dt * (B.phase === 'rest' ? 0.8 : 2.2);
   e.y = ground(e.x, e.z);
-  rig.root.position.set(e.x, e.y, e.z); rig.root.rotation.y = e.yaw;
-  const wind = B.phase === 'windup' ? Math.min(1, B.t / ((MOVES[B.move] && MOVES[B.move].windup) || 1)) : 0;
-  const swell = (B.broke ? 0.6 : 1) * (1 + 0.06 * Math.sin(B.breath) + 0.35 * wind);
-  if (!B.broke) rig.lungs.scale.setScalar(swell);
-  rig.lungMat.emissiveIntensity = 0.25 + wind * 1.2 + (B.stage - 1) * 0.25;
-  rig.body.position.y = 3.4 + 0.12 * Math.sin(B.breath);
-  rig.head.rotation.x = B.phase === 'windup' ? -0.25 * wind : B.phase === 'active' ? 0.35 : B.phase === 'rest' ? 0.35 : 0;
-  const walk = B.phase === 'chase' || B.phase === 'home' || (B.phase === 'active' && B.move === 'charge');
-  for (let i = 0; i < rig.legs.length; i++) rig.legs[i].rotation.x = walk ? Math.sin(B.breath * 3 + i * Math.PI * (i % 2 ? 1 : 0.5)) * 0.35 : 0;
-  rig.tail.rotation.y = Math.sin(B.breath * 1.7) * 0.3;
-  if (B.phase === 'stagger') rig.root.rotation.z = Math.sin(B.t * 9) * 0.06; else rig.root.rotation.z = 0;
-  if (B.phase === 'dead') { rig.root.rotation.z = Math.min(1.4, B.deadT * 0.8); rig.root.position.y = e.y - Math.min(2, B.deadT * 0.5); }
+  rig.root.position.set(e.x, e.y, e.z);
+  const m = B.move && MOVES[B.move], fast = B.stage === 3 ? 0.85 : 1;
+  if (m) { now.windup = m.windup * fast; now.active = m.active; now.recover = m.recover * fast; }
+  bellows.pose(rig, e, B, m ? now : null, dt, d < 90);
+  bodies.seeThrough(e, rig, dt);
 }
 function poseBeacon(dt) {
   if (!beacon) return;
@@ -435,12 +433,13 @@ export function word() {
 }
 /** Map markers: same mk() as ui.js uses for the rest. The big wild monsters come with them. */
 export function mapHtml(mk, icon) {
-  return bellmother.mapHtml(mk, icon) + monsters.mapHtml(mk, icon) + mk(HOME.x, HOME.z, 'mk-boss' + (gone() ? ' done' : ''), icon('boss', gone() ? '#b9b4c8' : '#e8432e'), 'wb:' + DEF.id,
+  return bellmother.mapHtml(mk, icon) + more.mapHtml(mk, icon) + monsters.mapHtml(mk, icon) + mk(HOME.x, HOME.z, 'mk-boss' + (gone() ? ' done' : ''), icon('boss', gone() ? '#b9b4c8' : '#e8432e'), 'wb:' + DEF.id,
     DEF.name + ', ' + DEF.title + ' (' + dangerWord(DEF.level) + ', ' + word() + ')');
 }
 /** The card beside the map when its marker is picked. */
 export function mapCard(id) {
   if (id === 'bellmother') return bellmother.mapCard(id);
+  const card = more.mapCard(id); if (card) return card;
   if (id.startsWith('mon_')) return monsters.mapCard(id.slice(4));
   if (id !== DEF.id) return '';
   const s = save(), w = word();
@@ -456,6 +455,7 @@ export const debug = {
   wake() { if (!e) makeEnemy(); wake(); },
   hurt(f) { if (e) e.hp = Math.max(1, Math.round(e.maxHp * f)); },
   bellmother: bellmother.debug,
+  more: more.debug,
   bellInfo: bellmother.info,
 };
 
@@ -470,6 +470,7 @@ export function init(ctx) {
   scene = ctx.scene;
   registerItems();
   bellmother.init(ctx);
+  more.init(ctx);
   rig = buildRig(); beacon = buildBeacon();
   on('hit', onHit);
   on('defence:parry', onParry);
@@ -483,6 +484,7 @@ export function update(dt) {
   if (S.asking) return;                                    // the room is about to say how it stands
   if (e && B.phase === 'rest' && gone()) removeEnemy();
   bellmother.update(dt);
+  more.update(dt);
   if (!e && !gone() && (G.mode === 'play' || S.live) && G.sys.enemies && G.world) makeEnemy();
   if (e && !e.removed) {
     step(dt);

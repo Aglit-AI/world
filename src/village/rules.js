@@ -28,7 +28,7 @@ export const VIL = Object.freeze({
 });
 
 /** The price of the banner: carried by the founder alone. */
-export const FOUND = Object.freeze([['meadow_wheat', 8], ['sunberry', 6], ['cracked_mask', 3]]);
+export const FOUND = Object.freeze([['wood', 6], ['meadow_wheat', 4], ['cracked_mask', 2]]);
 
 /**
  * need: [material, how many] · max: how many a village may have · auto: the village lays it out by itself around the banner
@@ -38,11 +38,11 @@ export const PROJECTS = Object.freeze({
   paths: { name: 'Paths', use: 'Stamina comes back faster here.', auto: true, max: 1, r: 0, need: [['shell_plate', 4], ['meadow_wheat', 10]] },
   lanterns: { name: 'Lanterns', use: 'Their light slowly heals you.', auto: true, max: 1, r: 0, need: [['lamp_oil', 8], ['glowcap', 4]] },
   well: { name: 'Well', use: 'A drink heals your whole party.', max: 1, r: 2.4, need: [['skyiron_ore', 6], ['lurker_scale', 4]] },
-  workshop: { name: 'Workshop', use: 'Forge weapons here.', max: 1, r: 4.6, need: [['skyiron_ore', 10], ['stalker_fang', 4], ['pine_nut', 6]] },
-  kitchen: { name: 'Cooking place', use: 'Cook meals here.', max: 1, r: 3.2, need: [['emberroot', 4], ['honeycomb', 3], ['shell_plate', 3]] },
-  landing: { name: 'Boat landing', use: 'Nets with fish for you every day.', max: 1, r: 3, shore: true, need: [['lurker_scale', 6], ['pine_nut', 8], ['puff_spore', 6]], gift: [['silverfin', 2]] },
-  house: { name: 'House', use: 'Somebody moves in, with a small gift every day.', max: 4, r: 4.8, need: [['meadow_wheat', 12], ['shell_plate', 4], ['wild_egg', 4]], gift: [['sunberry', 2], ['wild_egg', 1]] },
-  wall: { name: 'Wall', use: 'Fewer monsters dare to come.', auto: true, max: 1, r: 0, need: [['skyiron_ore', 12], ['stalker_fang', 6], ['cracked_mask', 8]] },
+  workshop: { name: 'Workshop', use: 'Forge weapons here.', max: 1, r: 4.6, need: [['wood', 8], ['skyiron_ore', 8], ['stalker_fang', 3]] },
+  kitchen: { name: 'Cooking place', use: 'Cook meals here.', max: 1, r: 3.2, need: [['wood', 6], ['emberroot', 3], ['shell_plate', 3]] },
+  landing: { name: 'Boat landing', use: 'Nets with fish for you every day.', max: 1, r: 3, shore: true, need: [['wood', 12], ['lurker_scale', 4], ['puff_spore', 4]], gift: [['silverfin', 2]] },
+  house: { name: 'House', use: 'Somebody moves in, with a small gift every day.', max: 4, r: 4.8, need: [['wood', 16], ['stick', 6], ['meadow_wheat', 6]], gift: [['sunberry', 2], ['wild_egg', 1]] },
+  wall: { name: 'Wall', use: 'Fewer monsters dare to come.', auto: true, max: 1, r: 0, need: [['wood', 24], ['skyiron_ore', 6], ['cracked_mask', 6]] },
 });
 export const KINDS = Object.freeze(Object.keys(PROJECTS));
 export const TOTAL = KINDS.reduce((n, k) => n + PROJECTS[k].max, 0);
@@ -59,9 +59,9 @@ const arenas = [...Object.values(BOSSES).map((b) => [b.arena.x, b.arena.z, (b.ar
 export function placeProblem(x, z, others = []) {
   if (!Number.isFinite(x) || !Number.isFinite(z) || !inWorld(x, z, VIL.R + 6)) return 'Too close to the edge of the world.';
   if (heightAt(x, z) < 0.6) return 'Too wet here.';
-  if (flat(x, z, VILLAGE.x, VILLAGE.z) < 150) return 'Too close to Lanternrest.';
+  if (flat(x, z, VILLAGE.x, VILLAGE.z) < 150) return 'Too close to Dwampville.';
   const pad = VIL.R + 8;
-  if (x > AREA.x0 - pad && x < AREA.x1 + pad && z > AREA.z0 - pad && z < AREA.z1 + pad) return 'Too close to Lanternrest.';
+  if (x > AREA.x0 - pad && x < AREA.x1 + pad && z > AREA.z0 - pad && z < AREA.z1 + pad) return 'Too close to Dwampville.';
   if (x > HOME_LOT.x0 - pad && x < HOME_LOT.x1 + pad && z > HOME_LOT.z0 - pad && z < HOME_LOT.z1 + pad) return 'Too close to the home meadow.';
   for (const [ax, az, r] of arenas) if (flat(x, z, ax, az) < r) return 'A great monster fights here.';
   for (const c of CAMPS) if (flat(x, z, c.x, c.z) < c.r + VIL.R) return 'Monsters camp too close.';

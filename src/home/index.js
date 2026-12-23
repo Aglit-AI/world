@@ -7,7 +7,7 @@ import { G, C, HOME_LOT, TERRAIN, heightAt, slopeAt, on, emit } from '../core.js
 import * as world from '../world.js';
 import * as climb from '../climb/index.js';
 import * as stage from '../anime/env/stage.js';
-import { createPlot, W, D, WHY } from './plot.js';
+import { createPlot, houseHalf, W, D, WHY } from './plot.js';
 import { MODULES } from './catalog.js';
 import * as land from './land.js';
 import * as tend from './tend.js';
@@ -16,6 +16,8 @@ const X0 = HOME_LOT.x0, Z0 = HOME_LOT.z0, X1 = HOME_LOT.x1, Z1 = HOME_LOT.z1;
 export const GATE = { x: -6, z: 379.4, yaw: 0 };              // just outside the lot, facing in
 export { land, HOME_LOT };
 export let tending = false, ready = false, plot = null;
+/** Somebody else's house stands on the lot now (src/visit/): their name, or ''. Nothing can be changed then. */
+export let visiting = '';
 /** The point the tending view looks at (world metres); light and shadows follow it. */
 export const focus = { x: -12, y: 12, z: 400 };
 let ctx = null, live = false, shown = false, mods = [], newer = false, saveT = 0, post = null, shownPlot = null;
@@ -70,6 +72,22 @@ export function status() { return { ready, live, shown, tending, newer, readOnly
 /** Bring picture, obstacles and hero up to date. change comes from the plot. */
 function follow(change) { land.rebuild(change); rebuildColliders(); each('rebuild', change); keepHeroFree(); tend.changed(); emit('home:changed', change); }
 /** One plain-data operation (plot.js lists them; x and z are lot metres). { ok, reason, code, lost } */
+/** Walls, floors and ramps the player raised here (src/raise/) keep their ground: a change that would move it is refused. */
+function underRaised(op) {
+  const at = G.sys.raise && G.sys.raise.raisedAt; if (!at) return null; const hit = (x, z, r) => at(X0 + x, Z0 + z, r);
+  const along = (l, r) => l.some((p, n) => { const q = l[n + 1] || p, k = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1])) || 1; for (let i = 0; i <= k; i++) if (hit(p[0] + (q[0] - p[0]) * i / k, p[1] + (q[1] - p[1]) * i / k, r)) return true; return false; });
+  let on = false; switch (op.t) {
+    case 'lift': case 'shelf': case 'ease': case 'natural': case 'pool': on = hit(+op.x, +op.z, Math.min(12, +op.r || 0.5) + 0.5); break;
+    case 'slope': on = !!op.a && !!op.b && along([op.a, op.b], (+op.w || 3) / 2 + 0.5); break;
+    case 'brook': on = Array.isArray(op.pts) && op.pts.length > 0 && along(op.pts, (+op.w || 2) / 2 + 0.5); break;
+    case 'fall': on = hit(+op.x, +op.z, (+op.n || 3) / 2 + 0.5); break;
+    case 'house': {
+      const v = op.v; if (!v || op.a === 'del' || !['x', 'z', 'q', 'w', 'd'].some((k) => v[k] !== undefined)) break; const h = { ...(plot.houses.find((q) => q.i === op.i) || {}), ...v }, e = houseHalf(h);
+      for (let j = -e.hz - 1; j <= e.hz + 1 && !on; j++) for (let i = -e.hx - 1; i <= e.hx + 1 && !on; i++) on = hit(h.x + i, h.z + j, 0.5);
+    }
+  }
+  return on ? 'raised' : null;
+}
 export function apply(op) {
   if (!canEdit()) return { ok: false, reason: newer ? 'This homestead was kept by a newer version of the game.' : WHY.closed }; const r = plot.apply(op); if (r.ok) { follow(r.change); if (r.lost) emit('toast', { text: (r.dry ? 'Put away to make room: ' : 'The water carried off ') + (r.lost === 1 ? 'one thing' : r.lost + ' things') + '. Undo brings it back.', kind: 'info' }); if (!plot.inStroke) { keep(); emit('home:edit', { label: op.t }); } } return r;
 }
@@ -97,6 +115,9 @@ export function note(bit) { const had = (plot.met & bit) !== 0; if (!had && canE
 function keep() { if (!canEdit() || shownPlot) return; G.world.home = plot.save(); saveT = 0.4; }
 
 // ---------- the hero ----------
+let more = null;
+/** One more set of solid things beside the lot's own: fn(x, z, r, out) as in world.setExtraColliders (things on shared land, src/build/things.js). */
+export const setMoreColliders = (fn) => { more = fn; };
 const _free = { x: 0, z: 0, hit: false };
 const freeAt = (x, z) => { world.resolveCircle(x, z, C.HERO_RADIUS, _free); return Math.hypot(_free.x - x, _free.z - z) <= 0.05; };
 /** Never inside ground, a wall or a rock: lift, step aside within 6 m, or go to the gate. */
@@ -108,7 +129,7 @@ export function keepHeroFree() {
 export function stepOut() { closeTending(); G.sys.player.teleport(GATE.x, GATE.z, GATE.yaw); }
 
 // ---------- tending ----------
-export function openTending(at) { if (tending || !live || G.mode !== 'play') return false; if (newer) { emit('toast', { text: 'This homestead was kept by a newer version of the game. It is safe, and waits for that version.', kind: 'warn' }); return false; } const p = at || G.player.pos; focus.x = p.x; focus.z = p.z; if (!owns(focus.x, focus.z)) { focus.x = -10; focus.z = 396; } tending = true; if (post) post.enabled = false; try { tend.open(); } catch (err) { console.error('[home] tending failed to open:', err); closeTending(); return false; } each('tending', true); return true; }
+export function openTending(at) { if (tending || !live || G.mode !== 'play') return false; if (visiting) { emit('toast', { text: 'This is the home of ' + visiting + '. Only they can change it.', kind: 'info' }); return false; } if (newer) { emit('toast', { text: 'This homestead was kept by a newer version of the game. It is safe, and waits for that version.', kind: 'warn' }); return false; } const p = at || G.player.pos; focus.x = p.x; focus.z = p.z; if (!owns(focus.x, focus.z)) { focus.x = -10; focus.z = 396; } tending = true; if (post) post.enabled = false; try { tend.open(); } catch (err) { console.error('[home] tending failed to open:', err); closeTending(); return false; } each('tending', true); return true; }
 export function closeTending() { if (!tending) return; tending = false; if (post) post.enabled = true; try { tend.close(); } catch (err) { console.error('[home] tending failed to close:', err); G.uiHold = false; } endStroke(); each('tending', false); keepHeroFree(); if (G.mode === 'play') G.sys.player.teleport(G.player.pos.x, G.player.pos.z); }
 export const registerTool = tend.registerTool;
 /** The first time a player comes home to an untouched lot, a small finished cottage already stands there, so the way home leads
@@ -125,10 +146,10 @@ const patch = { x0: X0, z0: Z0, x1: X1, z1: Z1, at: (x, z) => plot.heightAt(x - 
 function setShown(v) { if (v === shown) return; shown = v; TERRAIN.patch = v ? patch : null; world.cutTerrain(v ? HOME_LOT : null); land.setLive(v); each('setLive', v); }
 /** Draw another lot (a plain snapshot, as saved) without touching the player's own; show(null) returns to theirs. For co-op visits later. */
 export function show(snapshot, opts = {}) {
-  closeTending(); if (snapshot) { const v = plot.validate(snapshot); if (v.newer) return false; shownPlot ||= plot.save(); plot.readOnly = false; plot.load(v.data); plot.readOnly = opts.readOnly !== false; } else { if (!shownPlot) return false; plot.readOnly = false; plot.load(shownPlot); shownPlot = null; } follow({ all: true, land: null, houses: plot.houses.map((h) => h.i), items: true, wild: true }); return true;
+  closeTending(); if (snapshot) { const v = plot.validate(snapshot); if (v.newer) return false; visiting = String(opts.name || 'a friend'); shownPlot ||= plot.save(); plot.readOnly = false; plot.load(v.data); plot.readOnly = opts.readOnly !== false; } else { visiting = ''; if (!shownPlot) return false; plot.readOnly = false; plot.load(shownPlot); shownPlot = null; } follow({ all: true, land: null, houses: plot.houses.map((h) => h.i), items: true, wild: true }); return true;
 }
 function loadSave() {
-  const raw = G.world.home, v = plot.validate(raw); newer = v.newer; shownPlot = null; plot.readOnly = false; const dropped = v.dropped.concat(plot.load(v.data));
+  const raw = G.world.home, v = plot.validate(raw); newer = v.newer; shownPlot = null; visiting = ''; plot.readOnly = false; const dropped = v.dropped.concat(plot.load(v.data));
   if (dropped.length) { console.warn('[home] repaired the saved homestead:', dropped.slice(0, 12).join(', ')); try { const t = JSON.stringify(raw); if (!G.world.homeBak && t && t.length <= 32000) G.world.homeBak = JSON.parse(t); } catch (err) { /* unreadable: nothing to keep */ } }
   plot.readOnly = newer; if (!newer) G.world.home = plot.save();
 }
@@ -141,10 +162,10 @@ function start() {
 
 // ---------- life cycle ----------
 export async function init(c) {
-  ctx = { ...c, world, stage, home: null }; TERRAIN.patch = null; plot = createPlot((x, z) => natural(X0 + x, Z0 + z), { itemOf: (n) => (G.sys.homemade ? G.sys.homemade.itemOf(n) : null) });
+  ctx = { ...c, world, stage, home: null }; TERRAIN.patch = null; plot = createPlot((x, z) => natural(X0 + x, Z0 + z), { itemOf: (n) => (G.sys.homemade ? G.sys.homemade.itemOf(n) : null) }); plot.setGuard(underRaised);
   try { land.init(ctx, plot, natural); tend.init(ctx, api); } catch (err) { console.error('[home] not available:', err); undoInit(); return false; }
   for (const path of MODULES) { try { const m = await import(path), name = path.replace(/^.*\/|\.js$/g, ''), w = { name, failed: {} }; for (const k of Object.keys(m)) if (typeof m[k] === 'function') w[k] = m[k]; if (w.init) w.init(api, ctx); mods.push(w); } catch (err) { console.error('[home] ' + path + ' not available:', err); } }
-  world.setExtraColliders(collide); on('game:start', start);
+  world.setExtraColliders((x, z, r, o) => { const hit = collide(x, z, r, o); return more === null ? hit : hit ? (more(o.x, o.z, r, o), true) : more(x, z, r, o); }); on('game:start', start);
   on('mode:changed', () => { if (G.mode === 'title' || G.mode === 'boot') { closeTending(); live = false; setShown(false); } else if (G.mode !== 'play') closeTending(); });
   on('area:entered', (e) => { if (e && e.id === 'lanternrest' && live && !newer && !note(1)) emit('toast', { text: 'The old lamp meadow south of the village has no keeper.', kind: 'quest' }); });
   on('player:hurt', () => closeTending());

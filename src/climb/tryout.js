@@ -16,7 +16,7 @@ const near = (x, z, f = () => true) => land.all.filter(f).sort((a, b) => Math.hy
 const house = (id) => { const b = VILLAGE.buildings.find((q) => q.id === id); return { x: b.x, z: b.z, yaw: b.yaw }; };
 export const TEN = () => ({
   'low stone wall': { at: mid(WALLS[0]), run: 7 }, fence: { at: mid(FENCES[1]), run: 7 }, hedge: { at: mid(HEDGES[1]), run: 7 },
-  well: { at: house('well'), run: 5, jump: 1 }, bench: { at: near(-25.6, 288.4, (q) => q.top - heightAt(q.x, q.z) < 0.6 && q.kind === 'thing'), run: 4, jump: 0.8 }, 'wood pile': { at: near(-25.8, 320.6, (q) => q.kind === 'thing' && q.hx > 1.2), run: 5, jump: 1.2, side: Math.PI },
+  well: { at: house('well'), run: 5, jump: 1 }, bench: { at: near(-25.6, 288.4, (q) => q.top - heightAt(q.x, q.z) < 0.6 && q.kind === 'thing'), run: 4, jump: 0.8 }, 'wood pile': { at: near(-25.8, 320.6, (q) => q.kind === 'thing' && q.hx > 1.2), run: 5, jump: 1.2, side: Math.PI / 2 },
   'house roof': { at: house('house_f'), run: 9, jump: 1, secs: 7, side: Math.PI / 2 }, 'watch post': { at: house('post'), run: 7, jump: 1, secs: 6 }, boulder: { at: near(-20, 300, (q) => q.kind === 'rock' && q.top - heightAt(q.x, q.z) < 2), run: 6, jump: 1.2 },
   'ruined wall': { at: near(0, 0, (q) => q.kind === 'wall' && Math.abs(q.hx - 4.3) < 0.01), run: 6, jump: 1, secs: 5 }, 'palace pillar': { at: near(0, 0, (q) => q.kind === 'smooth' && q.r === 1.25), run: 6, jump: 1 },
 });

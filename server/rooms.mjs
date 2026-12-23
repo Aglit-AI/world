@@ -4,22 +4,47 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { heightAt, makeRng } from '../src/core.js';
 import { PROTOCOL, NET, CODE_ALPHABET, HEROES_NET, ELEMENTS_NET, HIT_KINDS, REACTIONS_NET, ACTION_KINDS, ENEMY_STATES, PLAYER_STATES, EMOTES,
-  HIT, PF, EF, NO_TARGET, decodeState, encodeSnapshot, cleanText, cleanCode } from '../src/net/protocol.js';
-import { C, data, enemyDef, enemyStats, KIT, MOVE, HIT_RATE, POISE_MAX, own, isInt, isNum, readProfile, hitCap, statusCap, enemySpeed, summonOf } from './rules.mjs';
+  HIT, PF, LIFT_TIME, EF, NO_TARGET, decodeState, encodeSnapshot, cleanText, cleanCode } from '../src/net/protocol.js';
+import { C, data, enemyDef, enemyStats, CHAIN_MAX, MOVE, HIT_RATE, POISE_MAX, own, isInt, isNum, readProfile, hitCap, statusCap, enemySpeed, summonOf } from './rules.mjs';
 import { pickWorld, safeName, reportsEnough } from './worlds.mjs';
+import { netKey } from './addr.mjs';
 import { PHRASES } from '../src/net/protocol.js';
-import { addHunts, huntTick, huntUnseat } from './hunts.mjs';
+import { advance } from '../src/daylight/clock.js';
+import { STRETCH, TURN } from '../src/daylight/blend.js';
+import { addHunts, huntTick, huntUnseat, huntWelcome } from './hunts.mjs';
+import { addSea, seaStep, seaTick, seaUnseat, seaWelcome } from '../src/sea/referee.js';
 import { addPlay, playTick, playUnseat, playWelcome } from '../src/play/referee.js';
+import { addCarshiv, carshivWelcome } from '../src/carshiv/relay.js';
 import { addRide, rideCard } from '../src/mount/relay.js';
+import { addWilds, petCard, wildTick, wildUnseat, wildWelcome } from './wilds.mjs';
+import { isOpen } from '../src/earth/shape.js';
 import { addShape, shapeCard } from '../src/shapes/relay.js';
+import { addCarry, carryTick, carryWelcome } from '../src/carry/relay.js';
 import { addFit, fitCard } from '../src/wardrobe/relay.js';
+import { addGest, gestCard } from '../src/gestures/relay.js';
+import { addBikes, bikesWelcome } from '../src/riders/relay.js';
 import { addHeals, healAct, healTick } from './heals.mjs';
+import { addHealer } from './healer.mjs';
+import { addCraft, gearBlow } from '../src/craft/referee.js';
+import { addDuel, duelAct, duelCard, duelTick, endBout, settle } from './duel.mjs';
+import { addParry, counterRoom } from './parry.mjs';
 import { addInvent, inventTick, inventUnseat, inventWelcome } from '../src/invent/referee.js';
+import { addHours, hoursTick, hoursUnseat, hoursWelcome } from './hours.mjs';
+import { addTown, townTick, townUnseat, townWelcome } from '../src/townlife/referee.js';
+import { addTraps, trapTick, trapUnseat, trapWelcome } from '../src/trapping/referee.js';
+import '../src/trapping/animals.js';
+import { addRaise, raiseAct, raiseFoe, raiseTick, raiseUnseat, raiseWelcome } from './raise.mjs';
+import { addWood, woodTick, woodWelcome } from './wood.mjs';
+import { addKevins, kevinTick, kevinUnseat, kevinWelcome } from './kevins.mjs';
+import { addStrays, strayTick, strayUnseat, strayWelcome } from './strays.mjs';
+import { wallStep } from '../src/climb/referee.js';                      // over walls, never through them
+import { villageStep } from './walls.mjs';
 import { pushFor } from './push.mjs';
-import { addBuild, buildWelcome, buildUnseat, buildScope } from './build.mjs';
 import { addVillages, villageTick, villageWelcome } from './village.mjs';
+import { addBuild, buildWelcome, buildUnseat, buildScope, buildKeep } from './build.mjs';
+import { addVisits, visitSnap, visitUnseat, housemates } from './visits.mjs';
 import { ROOM_TALK, ADDR_TALK, SAME_MS, screen, print, nearby, Mutes } from './talk.mjs';
-import { addFoes, foesTick, foesUnseat } from '../src/worldboss/referee.js';
+import { addFoes, crownTaken, foesTick, foesUnseat } from '../src/worldboss/referee.js';
 
 const isLoopback = (ip) => ip === '::1' || ip.startsWith('127.') || ip.startsWith('::ffff:127.');
 const { CAMPS, BOSSES, BIOMES, WEATHER, WORLD, WAYPOINTS, HERO_IDS } = data;
@@ -28,6 +53,7 @@ const ES = Object.fromEntries(ENEMY_STATES.map((s, i) => [s, i]));
 const DEAD = PLAYER_STATES.indexOf('dead');
 const TICK = 1000 / NET.TICK_HZ;
 const COOP_HP = 0.5;               // each extra player near a monster when it appears adds this share of its HP
+const ROOMLESS_MS = 2000;           // a connection this old that sits in no room makes way when the server is full
 const SIM_SILENT = 1500;           // ms without a state message before someone else takes over its monsters
 const CREDIT_MS = 90000;           // a blow counts as taking part this long
 const EFFECT_REACH = 100;          // metres: fields, drones, reactions and burns outrun the hero who made them
@@ -52,7 +78,7 @@ class Bucket {
 const flat = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
 const round = (v) => Math.round(v * 100) / 100;
 const HALF = WORLD.half - 2;
-const inside = (x, z) => isNum(x, -HALF, HALF) && isNum(z, -HALF, HALF);
+const inside = (x, z) => isNum(x, -1e5, 1e5) && isNum(z, -1e5, 1e5) && ((Math.abs(x) <= HALF && Math.abs(z) <= HALF) || isOpen(x, z, 2));   // the first island, or the open part of the wide world (src/earth)
 
 // =============================================================================
 // Players
@@ -76,13 +102,13 @@ class Player {
     this.used = HERO_IDS.map(() => Object.create(null)); this.lastAct = -1e9; this.acts = new Bucket(5, 10, now);
     this.known = new Set(); this.sent = new Map(); this.fix = new Set(); this.owed = [];
     this.statusB = new Bucket(20, 48, now); this.chatB = new Bucket(0.5, 5, now); this.near = new Set(); this.shush = new Set(); this.ears = true; this.emoteB = new Bucket(0.7, 3, now);
-    this.tpB = new Bucket(1, 4, now); this.callB = new Bucket(0.5, 3, now); this.profB = new Bucket(1, 5, now); this.pingB = new Bucket(2, 5, now); this.helpB = new Bucket(1, 4, now);
+    this.tpB = new Bucket(1, 4, now); this.callB = new Bucket(0.5, 3, now); this.profB = new Bucket(2, 8, now); this.pingB = new Bucket(2, 5, now); this.helpB = new Bucket(1, 4, now);
   }
   get here() { return this.link !== null; }
   get away() { return (this.flags & PF.AWAY) !== 0; }
   get dead() { return this.state === DEAD; }
-  look() { return this.prof.heroes.map((h, i) => (h ? [i, h.level, h.weapon] : null)).filter(Boolean); }
-  card() { return { p: this.slot, n: this.name, l: this.look(), h: this.hero, x: round(this.x), y: round(this.y), z: round(this.z), ...rideCard(this), ...shapeCard(this), ...fitCard(this), ...(this.here ? {} : { idle: 1 }) }; }
+  look() { return this.prof.heroes.map((h, i) => (h ? [i, h.level, h.weapon, h.type] : null)).filter(Boolean); }
+  card() { return { p: this.slot, n: this.name, l: this.look(), h: this.hero, x: round(this.x), y: round(this.y), z: round(this.z), ...rideCard(this), ...petCard(this), ...shapeCard(this), ...fitCard(this), ...gestCard(this), ...(this.here ? {} : { idle: 1 }) }; }
 }
 
 // =============================================================================
@@ -98,7 +124,7 @@ class Room {
     this.bossDay = new Map();          // boss id -> room day of its last defeat
     this.hours = clock.h; this.day = clock.d;
     this.rng = makeRng(randomInt(1, 2 ** 31)); this.weather = {};
-    for (const b in BIOMES) { this.weather[b] = { id: 'clear', t: 0 }; this.turnWeather(b, this.rng()); }
+    this.now = now; for (const b in BIOMES) { this.weather[b] = { id: 'clear', t: 0 }; this.turnWeather(b, this.rng()); this.weather[b].was = null; }
     this.ticks = 0; this.now = now;
     this.host = null;                  // who may send others away: the opener, then whoever sits here longest
     this.barred = new Map();           // address -> until when it is not let in again
@@ -119,16 +145,16 @@ class Room {
   castGroup(g, msg, except = null) { const s = JSON.stringify(msg); for (const p of this.present()) if (p !== except && p.known.has(g.id)) p.link.raw(s); }
 
   env(now) {
-    const w = {};
-    for (const b in this.weather) w[b] = this.weather[b].id;
-    return { t: 'env', h: Math.round(this.hours * 1e4) / 1e4, d: this.day, w, at: this.time(now) };
+    const w = {}, f = {}, at = this.time(now);                       // f: what it is changing from, and since when
+    for (const b in this.weather) { const q = this.weather[b]; w[b] = q.id; if (q.was && at - q.since < TURN * 1000) f[b] = [q.was, q.since]; }
+    return { t: 'env', h: Math.round(this.hours * 1e4) / 1e4, d: this.day, w, f, at };
   }
   turnWeather(b, part = 1) {
     const odds = BIOMES[b].weather;
     let r = this.rng() * Object.values(odds).reduce((a, v) => a + v, 0), id = 'clear';
     for (const k in odds) { r -= odds[k]; if (r <= 0) { id = Object.hasOwn(WEATHER, k) ? k : 'clear'; break; } }
     const was = this.weather[b].id;
-    this.weather[b] = { id, t: this.rng.range(WEATHER[id].minDur, WEATHER[id].maxDur) * part };
+    this.weather[b] = { id, t: Math.max(TURN + 20, this.rng.range(WEATHER[id].minDur, WEATHER[id].maxDur) * STRETCH * part), was: was === id ? null : was, since: this.time(this.now) };
     return was !== id;
   }
 
@@ -166,33 +192,57 @@ class Room {
       world: this.world ? 1 : 0, ticket: p.ticket });
     if (p.link) buildWelcome(this, p, p.link.hub);                  // the shared start-area map, once: server/build.mjs
     playWelcome(this, p);
+    wildWelcome(this, p);
+    carryWelcome(this, p);
     villageWelcome(this, p);
+    hoursWelcome(this, p);
+    carshivWelcome(this, p, now);
+    bikesWelcome(this, p, now);
+    woodWelcome(this, p);
+    seaWelcome(this, p, now);
+    kevinWelcome(this, p, now);
+    raiseWelcome(this, p, now);
+    trapWelcome(this, p);
+    huntWelcome(this, p);
+    strayWelcome(this, p, now);
     inventWelcome(this, p);
+    townWelcome(this, p, now);
     this.scan(now);
   }
   /** A player as another one sees it: f marks a friend, somebody who came by the same invite. */
-  cardFor(q, to) { const c = q.card(); if (q !== to && q.band === to.band) c.f = 1; return c; }
+  cardFor(q, to) { const c = q.card(); if (q !== to && q.band === to.band) c.f = 1; return Object.assign(c, duelCard(q)); }
   /** Free a seat for good. */
   unseat(p, why, now) {
     if (p.gone) return;
     p.gone = true; p.link = null; this.players[p.slot] = null;
     for (const q of this.seated()) q.reports.delete(p.slot);
     for (const g of this.groups.values()) { if (g.sim === p) g.sim = null; g.credit.delete(p); for (const e of g.members) e.by.delete(p); }
+    wildUnseat(this, p);
     huntUnseat(this, p); foesUnseat(this, p);
     playUnseat(this, p);
+    hoursUnseat(this, p);
+    seaUnseat(this, p);
+    kevinUnseat(this, p);
+    raiseUnseat(this, p, now);
+    trapUnseat(this, p);
+    strayUnseat(this, p);
     inventUnseat(this, p);
+    townUnseat(this, p);
+    endBout(this, p);                                      // duel.mjs: a bout ends when somebody leaves
     buildUnseat(this, p);
+    visitUnseat(this, p);
     this.cast({ t: 'out', p: p.slot, why });
     if (this.host === p) { this.host = [...this.seated()].sort((a, b) => a.sat - b.sat)[0] || null; if (this.host) this.cast({ t: 'host', p: this.host.slot }); }
     if (this.players.some(Boolean)) this.scan(now);
   }
   /** A reward: numbered, and kept until this player's game says it has it (ping.r, back.r). */
   pay(p, msg) {
-    const m = { ...msg, r: ++p.paid };
+    const m = { ...msg, r: ++p.paid, pay: 1 };                // pay: r is a reward's number here, not a message's own r
     p.owed.push(m); if (p.owed.length > 50) p.owed.shift();
     this.tell(p, m);
   }
   lost(p, now) {
+    endBout(this, p);                                      // duel.mjs: or loses the line
     p.link = null; p.lostAt = now; p.speed = 0; p.known.clear(); p.sent.clear();
     this.cast({ t: 'idle', p: p.slot, on: 1 });
     this.assign(now);
@@ -279,6 +329,7 @@ class Room {
     for (const id in BOSSES) {
       const def = BOSSES[id], key = 'boss:' + id, ar = def.arena;
       if (this.groups.has(key)) continue;
+      if (id === 'noctyra' && crownTaken(this, now)) continue;          // the Bell Mother has the Crown
       const last = this.bossDay.get(id);
       if (last !== undefined && day - last < (def.respawnDays || 1)) continue;
       if (![...this.present()].some((p) => p.open.has(id) && flat(p.x, p.z, ar.x, ar.z) < C.ENEMY_ACTIVE_RANGE)) continue;
@@ -344,7 +395,7 @@ class Room {
     this.flush(g);
     e.hp = 0; e.alive = false;
     g.members.splice(g.members.indexOf(e), 1);
-    const msg = { t: 'kill', e: e.id, g: g.id, d: e.def.id, lv: e.level, x: round(e.x), y: round(e.y), z: round(e.z), by: killer ? killer.slot : -1, who: who.map((p) => p.slot) };
+    const msg = { t: 'kill', e: e.id, g: g.id, d: e.def.id, lv: e.level, x: round(e.x), y: round(e.y), z: round(e.z), by: killer ? killer.slot : -1, who: who.map((p) => p.slot), sd: randomInt(1, 2 ** 32) };   // sd: what it leaves (src/loot/table.js)
     if (e.owner) msg.add = 1;
     if (fuse) msg.fuse = 1;
     const s = JSON.stringify(msg);
@@ -389,7 +440,7 @@ class Room {
       let inArena = false, inLeash = false;
       for (const p of this.present()) if (!p.dead && !p.away) { const d = flat(p.x, p.z, ar.x, ar.z); if (d < ar.r) inArena = true; if (d <= ar.leash) inLeash = true; }
       if (!g.fighting) {
-        if (inArena && now >= g.coolT) { this.restore(e); g.fighting = true; this.phase(g, e, 0, now); }
+        if (inArena && now >= g.coolT && !(e.def.id === 'noctyra' && crownTaken(this, now))) { this.restore(e); g.fighting = true; this.phase(g, e, 0, now); }
       } else if (!inLeash) {
         for (const m of g.members.slice()) if (m !== e) this.vanish(m);
         g.coolT = now + 1500; this.sleep(g, e); this.flush(g);
@@ -417,19 +468,30 @@ class Room {
     for (const p of this.seated()) if (!p.here && now - p.lostAt > NET.SEAT_HOLD_MS) this.unseat(p, 'lost', now);
     for (const p of [...this.present()]) if (now - Math.max(p.stateAt, p.satNow) > (p.away ? SILENT_AWAY_MS : SILENT_MS)) this.expel(p, 4000, 'Nobody is playing here', 'lost', now);
     // clock and weather
-    this.hours += (dt / 1000) * 24 / C.DAY_LENGTH;
+    const later = advance(this.hours, dt / 1000); this.hours = later.h;
     let news = this.ticks % (NET.TICK_HZ * 10) === 0;
-    if (this.hours >= 24) { this.hours -= 24; this.day++; news = true; }
+    if (later.days > 0) { this.day += later.days; news = true; }
     for (const b in this.weather) if ((this.weather[b].t -= dt / 1000) <= 0 && this.turnWeather(b)) news = true;
     if (news) this.cast(this.env(now));
 
     if (this.ticks % 8 === 0) this.scan(now);
     this.bosses(now);
+    wildTick(this, now);
     huntTick(this, now); foesTick(this, now);
     playTick(this, now);
+    carryTick(this, now);
     if (this.world) villageTick(this, now);                         // server/village.mjs
     healTick(this, now);
+    duelTick(this, now);                                   // friendly fire: server/duel.mjs
+    hoursTick(this, now);                                  // time powers: server/hours.mjs
+    woodTick(this, now);                                   // felled trees: server/wood.mjs
+    seaTick(this, now);
+    kevinTick(this, now);                                  // the slime factory: server/kevins.mjs
+    raiseTick(this, now);                                  // walls and ramps that snap: server/raise.mjs
+    trapTick(this, now);                                   // traps: src/trapping/referee.js
+    strayTick(this, now);                                  // Kaya and Toro: server/strays.mjs
     inventTick(this, now);
+    townTick(this, now);                                   // villagers' health: src/townlife/referee.js
     // monsters walking home mend; the rows go out a few times a second
     const heal = this.ticks % 5 === 0;
     for (const g of this.groups.values()) {
@@ -448,6 +510,7 @@ class Room {
   snapshot(p, now, second) {
     const link = p.link;
     if (p.fix.size) { link.send({ t: 'hp', l: [...p.fix].map((e) => this.hpRow(e)) }); p.fix.clear(); }
+    if (visitSnap(this, p, now, second)) return;         // in a house with company: server/visits.mjs
     if (p.away && !second) return;                       // a hidden tab needs no more than a heartbeat
     if (link.slow()) return;
     const players = [], far = [];
@@ -497,7 +560,7 @@ SAY.any = (link, _p, _r, m, now) => {
   if (!hub.tries(link.ip, now)) return slowDown(link, 'Too many tries. Wait a moment.');
   let room = pickWorld(hub.rooms, link.ip, now);
   if (!room) {
-    if (hub.rooms.size >= hub.opts.maxRooms || hub.roomsOf(link.ip) >= hub.opts.roomsPerIp) return link.no('busy', 'Every shared world is full.');
+    if (hub.rooms.size >= hub.opts.maxRooms || hub.roomsFull(link.ip)) return link.no('busy', 'Every shared world is full.');
     if (!hub.makes(link.ip, now)) return slowDown(link, 'Too many new worlds from here. Wait a minute.');
     const c = m.clock && typeof m.clock === 'object' ? m.clock : {};
     room = new Room(hub.freeCode(), '', now, { h: isNum(c.h, 0, 23.9999) ? c.h : 8, d: isInt(c.d, 1, 99999) ? c.d : 1 }, hub.opts.sandbox);
@@ -511,8 +574,9 @@ SAY.make = (link, _p, _r, m, now) => {
   const hub = link.hub, pass = cleanText(m.pass, NET.PASS_MAX);
   if (!hub.makes(link.ip, now)) return slowDown(link, 'Too many new rooms from here. Wait a minute.');
   if (typeof m.pass === 'string' && m.pass && !pass) return link.no('pass', 'Please choose a password with visible characters.');
-  if (hub.rooms.size >= hub.opts.maxRooms) return link.no('busy', 'This server has no space for another room.');
-  if (hub.roomsOf(link.ip) >= hub.opts.roomsPerIp) return link.no('busy', 'Rooms opened from here are already open. Join one of them, or wait until one closes.');
+  // private rooms never take the last places: those stay free for shared worlds, where everybody without a code is seated
+  if (hub.rooms.size >= hub.opts.maxRooms || hub.privateRooms() >= hub.opts.privateRooms) return link.no('busy', 'This server has no space for another room.');
+  if (hub.roomsFull(link.ip)) return link.no('busy', 'Rooms opened from here are already open. Join one of them, or wait until one closes.');
   const c = m.clock && typeof m.clock === 'object' ? m.clock : {};
   const clock = { h: isNum(c.h, 0, 23.9999) ? c.h : 8, d: isInt(c.d, 1, 99999) ? c.d : 1 };
   const room = new Room(hub.freeCode(), pass, now, clock, hub.opts.sandbox);
@@ -538,7 +602,7 @@ SAY.join = (link, _p, _r, m, now) => {
 };
 SAY.back = (link, _p, _r, m, now) => {
   // a seat key is 128 random bits: nobody guesses one, so coming back never waits for the allowance of wrong codes
-  if (++link.backs > 5) return slowDown(link, 'Too many tries. Wait a moment.');
+  if (++link.backs > 5 || !link.hub.backs(link.ip, now)) return slowDown(link, 'Too many tries. Wait a moment.');
   const room = link.hub.rooms.get(cleanCode(m.room)), seat = Buffer.from(typeof m.seat === 'string' ? m.seat.slice(0, 64) : '');
   let p = null;
   if (!room) return link.no('room', 'The room has closed.');
@@ -609,7 +673,7 @@ SAY.chat = (link, p, room, m, now) => {
   const seen = screen(text), mark = print(text);
   if (seen.refused) { link.hub.count('chat refused'); return no(seen.refused); }
   if (rec.talk.print === mark && now - rec.talk.at < SAME_MS) return no('You just said that.');
-  const to = (friends ? [...room.present()].filter((q) => q !== p && q.band === p.band) : nearby(room, p, flat).filter((q) => q.ears))
+  const to = (friends ? [...room.present()].filter((q) => q !== p && q.band === p.band) : (housemates(room, p) || nearby(room, p, flat)).filter((q) => q.ears))
     .filter((q) => !q.shush.has(p.slot) && (q.ip === p.ip || !link.hub.mutes.has(q.ip, p.ip, now)));
   if (!to.length) return no(friends ? 'None of your friends are here. Send them the invite link.' : 'Nobody is near enough to hear you.');
   rec.talk.print = mark; rec.talk.at = now;
@@ -640,7 +704,7 @@ SAY.report = (link, p, room, m, now) => {
   if (!q || q === p) return bad(link, 'report');
   if (!p.helpB.take(1, now)) return undefined;
   q.reports.add(p.slot); link.hub.count('report');
-  if (room.world && reportsEnough(room, q)) { room.bar(q.ip, now); room.expel(q, 4002, 'Removed from the world', 'removed', now); link.hub.tidy(room); }
+  if (room.world && reportsEnough(room, q, now, link.hub.opts.voteAfterMs)) { room.bar(q.ip, now); room.expel(q, 4002, 'Removed from the world', 'removed', now); link.hub.tidy(room); }
   return undefined;
 };
 SAY.emote = (link, p, room, m, now) => {
@@ -653,17 +717,35 @@ addHunts(SAY);                                      // big-beast hunts with frie
 addFoes(SAY);                                       // great foes together: src/worldboss/referee.js
 addPlay(SAY);                                       // silly games at the Merry Mead: src/play/referee.js
 addVillages(SAY);                                   // villages on unclaimed land: server/village.mjs
+addCarry(SAY);                                      // who carries what: src/carry/relay.js
 addShape(SAY);                                      // being a creature: src/shapes/relay.js
+addWilds(SAY);                                      // fighting, feeding and pets: server/wilds.mjs
 addRide(SAY);                                       // everybody's own Cat Horse: src/mount/relay.js
+addGest(SAY);                                       // gestures, alone and for two: src/gestures/relay.js
+addCarshiv(SAY);                                    // who holds up Carshiv on the run: src/carshiv/relay.js
+addBikes(SAY);                                      // who holds up Ash or Cindy on their bikes: src/riders/relay.js
 addFit(SAY);                                        // looks, forged weapons and fishing, as others see them: src/wardrobe/relay.js
+addParry(SAY);                                      // parries and the counter they open: server/parry.mjs
+addCraft(SAY);                                      // making, mending and breaking: src/craft/referee.js
+addHealer(SAY, (x, z) => heightAt(x, z));             // Jichen heals a whole party: server/healer.mjs
 addHeals(SAY);                                      // potions and healing skills: server/heals.mjs
-addInvent(SAY, { ground: heightAt, half: HALF, see: NET.SEE_PLAYER });   // inventions that move: src/invent/referee.js
+addDuel(SAY);                                       // friendly fire between players: server/duel.mjs
+addTown(SAY, { hitCap, HIT_RATE });                 // villagers' health: src/townlife/referee.js
+addRaise(SAY);                                      // walls, floors, ramps and roofs that snap: server/raise.mjs
+addKevins(SAY);                                     // the slime factory and its Kevins: server/kevins.mjs
+addTraps(SAY);                                      // snares, pits and nets: src/trapping/referee.js
+addStrays(SAY);                                     // Kaya and Toro: server/strays.mjs
+addInvent(SAY, { ground: heightAt, half: HALF, see: NET.SEE_PLAYER, yard: true });   // inventions that move: src/invent/referee.js
+addHours(SAY, inside);                              // time powers and bell yards: server/hours.mjs
+addWood(SAY);                                       // felling trees for wood: server/wood.mjs
+addVisits(SAY);                                     // guests at home: server/visits.mjs
+addSea(SAY);                                        // skiffs and frozen water: src/sea/referee.js
 addBuild(SAY);                                      // shared building in the start area: server/build.mjs
 SAY.revive = (link, p, room, m, now) => {
   const q = isInt(m.p, 0, NET.MAX_PLAYERS - 1) ? room.players[m.p] : null;
   if (!q || q === p) return bad(link, 'revive');
-  if (p.dead || !q.here || !q.dead || flat(p.x, p.z, q.x, q.z) > 6 || Math.abs(p.y - q.y) > 6 || !p.helpB.take(1, now)) return undefined;
-  room.cast({ t: 'revive', p: q.slot, by: p.slot });
+  if (p.dead || !q.here || !q.dead || flat(p.x, p.z, q.x, q.z) > 6 || Math.abs(p.y - q.y) > 6 || !p.liftAt || now - p.liftAt < LIFT_TIME * 750 || !p.helpB.take(1, now)) return undefined;      // on their knees long enough, less what the line loses
+  p.liftAt = now; room.cast({ t: 'revive', p: q.slot, by: p.slot });
   return undefined;
 };
 SAY.mark = (link, p, room, m, now) => {
@@ -683,15 +765,19 @@ SAY.lure = (link, p, room, m, now) => {
 // ---- a hero does something: others see it, and hits of that kind are accepted for as long as it can still land them ----------
 SAY.act = (link, p, room, m, now) => {
   const k = ACTION_KINDS.includes(m.k) ? m.k : null, h = m.h;
-  if (!k || !isInt(h, 0, HERO_IDS.length - 1) || !isNum(m.y, -10, 10) || !isInt(m.i, 0, 7) || (k === 'normal' && m.i >= KIT[h].chain)) return bad(link, 'act');
+  if (!k || !isInt(h, 0, HERO_IDS.length - 1) || !isNum(m.y, -10, 10) || !isInt(m.i, 0, 7) || (k === 'normal' && m.i >= CHAIN_MAX)) return bad(link, 'act');
   if (m.a !== undefined && !(Array.isArray(m.a) && m.a.length === 3 && inside(m.a[0], m.a[2]) && isNum(m.a[1], -100, 600))) return bad(link, 'act aim');
-  if (!p.prof.heroes[h]) return link.trouble(2, 'act hero');
+  const kit = p.prof.heroes[h] && p.prof.heroes[h].kit;      // of the weapon in this hero's hands
+  if (!kit) return link.trouble(2, 'act hero');
+  if (k === 'normal' && m.i >= kit.chain) return link.trouble(0.5, 'act chain');
   if (p.dead || !p.acts.take(1, now)) return link.trouble(0.5, 'act rate');
   const last = p.used[h][k];
   // cooldowns are counted here too, with a little slack for connections that bunch messages up
-  if ((k === 'skill' || k === 'ult') && last !== undefined && now - last < KIT[h][k].gap * 1000 - 400) return link.trouble(1, 'act cooldown');
-  p.used[h][k] = now; p.lastAct = now;
+  if ((k === 'skill' || k === 'ult') && last !== undefined && now - last < kit[k].gap * 1000 - 400) return link.trouble(1, 'act cooldown');
+  p.used[h][k] = now; p.lastAct = now; (p.armed || (p.armed = Object.create(null)))[h + k] = kit;      // an arrow in the air stays an arrow after a change of weapon
   healAct(room, p, k, h, now);
+  raiseAct(room, p, k, h, m, now);
+  duelAct(p, k, h, m.i, now);
   const msg = { t: 'act', p: p.slot, k, i: m.i, h, y: round(m.y) };
   if (m.a) msg.a = m.a.map(round);
   const s = JSON.stringify(msg);
@@ -719,7 +805,7 @@ SAY.hit = (link, p, room, m, now) => {
   return undefined;
 };
 function strike(p, room, e, kind, hero, el, amount, flags, aura, poise, rx, now) {
-  const k = HIT_KINDS[kind], sheet = p.prof.heroes[hero], kit = KIT[hero][k];
+  const k = HIT_KINDS[kind], sheet = p.prof.heroes[hero], arms = sheet && ((p.armed && p.armed[hero + k]) || sheet.kit), kit = arms && arms[k];
   if (!sheet) return 'hero';
   if (now < e.invulnT || e.state === ES.dormant || (e.flags & EF.HIDDEN && now - e.hiddenT > 500 && !surfaces(p, room, e, now))) return 'late';
   if (kit) { const at = p.used[hero][k]; if (at === undefined || now - at > kit.life * 1000 + LAG_MS) return 'unannounced'; }
@@ -730,11 +816,12 @@ function strike(p, room, e, kind, hero, el, amount, flags, aura, poise, rx, now)
   if (!h) e.by.set(p, h = { dmg: 0, at: now, b: Object.create(null) });
   const b = h.b[k] || (h.b[k] = new Bucket(HIT_RATE[k][0], HIT_RATE[k][1], now));
   if (!b.take(1, now)) return 'rate';
-  const crit = (flags & HIT.CRIT) !== 0 && k !== 'dot' && k !== 'reaction', cap = hitCap(sheet, kind, el, crit, e);
+  const crit = (flags & HIT.CRIT) !== 0 && k !== 'dot' && k !== 'reaction', plain = hitCap(sheet, kind, el, crit, e, arms), cap = plain * counterRoom(p, hero, k, amount, plain, now);
   if (amount > cap * 3) return 'forged';
   let n = Math.min(amount, cap);
   if (n < 1) return 'late';
   h.at = now; e.hurtAt = now;
+  n = gearBlow(p, hero, n, now, readProfile);             // weapons wear with the blows that count: src/craft/referee.js
   const shielded = e.shield > 0;
   if (shielded) { n = Math.min(n, e.shield); e.shield -= n; } else { n = Math.min(n, e.hp); e.hp -= n; }
   h.dmg += n;
@@ -765,7 +852,7 @@ SAY.sts = (link, p, room, m, now) => {
 function mine(p, room, id) { const e = reachable(p, room, id); return e && e.group.sim === p ? e : null; }
 SAY.foe = (link, p, room, m, now) => {
   const e = mine(p, room, m.e);
-  if (!isInt(m.e, 0, 65535) || !isInt(m.i, 0, 31) || !isNum(m.y, -10, 10) || !isNum(m.x, -700, 700) || !isNum(m.z, -700, 700) || !isInt(m.s, 0, 2 ** 32 - 1)) return bad(link, 'foe');
+  if (!isInt(m.e, 0, 65535) || !isInt(m.i, 0, 31) || !isNum(m.y, -10, 10) || !inside(m.x, m.z) || !isInt(m.s, 0, 2 ** 32 - 1)) return bad(link, 'foe');
   if (!e) return undefined;                              // handed over a moment ago
   if (!e.def.attacks || m.i >= e.def.attacks.length) return e.def.external && m.i < 32 ? relayFoe(room, p, e, m, now) : bad(link, 'foe attack');
   return relayFoe(room, p, e, m, now);
@@ -800,6 +887,7 @@ function relayFoe(room, p, e, m, now) {
   e.act = m.i; e.actT = now;
   const a = e.def.attacks && e.def.attacks[m.i];
   if (a && a.kind === 'burrow' && now - e.diveT > a.cd * 500) { e.diveT = now; e.burrowT = now + (a.windup + a.active) * 1000 + 1000; }
+  raiseFoe(room, e, a, m, now);
   room.castGroup(e.group, { t: 'foe', e: e.id, i: m.i, y: round(m.y), x: round(m.x), z: round(m.z), s: m.s }, p);
   return undefined;
 }
@@ -871,6 +959,7 @@ SAY.tp = (link, p, room, m, now) => {
     return sendBack(link, p, room, now, true, 1);
   }
   place(p, m.x, Math.max(heightAt(m.x, m.z), -1), m.z); p.movedAt = now;
+  settle(p, now);                                          // duel.mjs: no blows between players just after a journey
   if (m.why !== 'safe') keepSafe(p, true);
   room.cast({ t: 'tp', p: p.slot, x: round(p.x), y: round(p.y), z: round(p.z) }, p);
   return room.scan(now);
@@ -889,8 +978,8 @@ function sendBack(link, p, room, now, force, tp) {
   p.fixAt = now;
   link.send({ t: 'fix', x: round(p.x), y: round(p.y), z: round(p.z), ...(tp ? { tp } : {}) });
 }
-/** The hour of the day, for everybody in the room. */
-SAY.time = (link, p, room, m, now) => { if (isNum(m.h, 0, 23.9999) && p.helpB.take(1, now)) { if (m.h < room.hours) room.day++; room.hours = m.h; room.cast(room.env(now)); } };
+/** The hour of the day, for everybody in the room: only where the server was started for trying things out, never among strangers. */
+SAY.time = (link, p, room, m, now) => { if (room.sandbox && isNum(m.h, 0, 23.9999) && p.helpB.take(1, now)) { if (m.h < room.hours) room.day++; room.hours = m.h; room.cast(room.env(now)); } };
 
 // ---- the 15-a-second binary state -----------------------------------------------------------------------------------------------------
 function onState(link, p, room, u8, now) {
@@ -899,11 +988,14 @@ function onState(link, p, room, u8, now) {
   const silent = now - p.stateAt > SIM_SILENT;
   p.stateAt = now; p.seq = s.seq;
   if (!p.prof.heroes[s.hero]) return link.trouble(1, 'state hero');
-  p.yaw = s.yaw; p.speed = s.speed; p.state = s.state; p.hero = s.hero; p.hp = s.hp; p.flags = s.flags & 63;
+  p.yaw = s.yaw; p.speed = s.speed; p.state = s.state; p.hero = s.hero; p.hp = s.hp; p.flags = s.flags & 127;
+  if (p.dead || !(p.flags & PF.LIFT)) p.liftAt = 0; else if (!p.liftAt) p.liftAt = now;
+  if (p.dead) settle(p, now);                              // duel.mjs: nor just after getting up
   if (!p.away) p.awayAt = 0; else if (!p.awayAt) p.awayAt = now;
+  const afloat = seaStep(room, p, s, now);                 // skiffs, ice, and nobody walks on water: src/sea/referee.js
   const d = flat(p.x, p.z, s.x, s.z), dy = s.y - p.y, v = dy > 0 ? p.up : p.down;
   p.run.fill(now); v.fill(now);
-  const legal = inside(s.x, s.z) && s.y <= MOVE.roof && s.y >= Math.min(heightAt(s.x, s.z), 0) - 2.5 && s.y >= heightAt(s.x, s.z) - 4;
+  const legal = afloat && wallStep(room, p, s) && villageStep(link.hub, p, s) && inside(s.x, s.z) && s.y <= MOVE.roof && s.y >= Math.min(heightAt(s.x, s.z), 0) - 2.5 && s.y >= heightAt(s.x, s.z) - 4;
   if (!legal || p.run.v < d || v.v < Math.abs(dy)) { link.trouble(0.5, 'moved too far'); sendBack(link, p, room, now, false); }
   else { p.run.v -= d; v.v -= Math.abs(dy); place(p, s.x, s.y, s.z); p.movedAt = now; if (d > 0.1) room.busyAt = now; if (p.flags & PF.GROUNDED && !(p.flags & PF.COMBAT) && s.y < heightAt(s.x, s.z) + 1.5) keepSafe(p); }
   if (silent) room.scan(now);                              // first words after joining or a pause: may take monsters at once
@@ -1007,7 +1099,9 @@ class Link {
 
 export class Hub {
   constructor(opts) {
-    this.opts = { maxRooms: 64, maxLinks: 96, maxPerIp: 16, roomsPerIp: 3, idleMs: 1800000, sandbox: false, log: null, beasts: {}, ...opts };
+    this.opts = { maxRooms: 64, maxLinks: 96, maxPerIp: 16, roomsPerIp: 3, idleMs: 1800000, sandbox: false, log: null, beasts: {}, joinRate: null, voteAfterMs: 30000, ...opts };
+    // maxPerNet: connections from one wider network (an IPv6 /48) · privateRooms: rooms with a code at once, so that the rest stay for shared worlds
+    this.opts.maxPerNet ??= this.opts.maxPerIp * 2; this.opts.privateRooms ??= Math.max(1, this.opts.maxRooms - Math.ceil(this.opts.maxRooms / 4));
     this.beasts = this.opts.beasts;
     this.rooms = new Map(); this.links = new Set(); this.ips = new Map(); this.mutes = new Mutes(); this.troubles = new Map(); this.faults = 0; this.graceT = 0;
     this.last = this.now(); this.slowest = 0; this.sweepT = 0;
@@ -1019,7 +1113,9 @@ export class Hub {
   count(why) { this.troubles.set(why, (this.troubles.get(why) || 0) + 1); }
   fault(err) { this.faults++; if (this.faults <= 20) console.error('[server]', err); }
   // ---- per address: how often rooms may be opened and codes tried
-  ip(ip, now) { let r = this.ips.get(ip); if (!r) this.ips.set(ip, r = { links: 0, make: new Bucket(0.2, 12, now), tries: new Bucket(0.4, 24, now), at: now }); r.at = now; return r; }
+  ip(ip, now) { let r = this.ips.get(ip); if (!r) this.ips.set(ip, r = { links: 0, make: new Bucket(0.2, 12, now), tries: new Bucket(0.4, 24, now), back: new Bucket(0.5, 8, now), join: this.opts.joinRate ? new Bucket(...this.opts.joinRate, now) : null, at: now }); r.at = now; return r; }
+  /** Coming back to a kept seat: counted per address, because every new connection starts with fresh allowances of its own. */
+  backs(ip, now) { return this.ip(ip, now).back.take(1, now); }
   makes(ip, now) { return this.ip(ip, now).make.take(1, now); }
   tries(ip, now) { return this.ip(ip, now).tries.take(1, now); }
   tryOk(ip) { const b = this.ip(ip, this.now()).tries; b.v = Math.min(b.burst, b.v + 1); }     // a right answer costs nothing
@@ -1028,15 +1124,34 @@ export class Hub {
   }
   /** Rooms still open that this address opened. */
   roomsOf(ip) { let n = 0; for (const r of this.rooms.values()) if (r.opener === ip) n++; return n; }
-  /** Room for one more connection from this address? */
-  admits(ip) { const r = this.ips.get(ip); return this.links.size < this.opts.maxLinks && (!r || r.links < this.opts.maxPerIp); }
+  /** This address has opened all the rooms it may, or its wider network (addr.mjs netKey) twice as many. */
+  roomsFull(ip) {
+    const net = netKey(ip); let near = 0;
+    if (net) for (const r of this.rooms.values()) if (netKey(r.opener) === net) near++;
+    return this.roomsOf(ip) >= this.opts.roomsPerIp || near >= this.opts.roomsPerIp * 2;
+  }
+  privateRooms() { let n = 0; for (const r of this.rooms.values()) if (!r.world) n++; return n; }
+  /** Room for one more connection from this address? Counted per address, per wider network, and with joinRate per second as well.
+   *  When every place is taken, a connection that has sat in no room for a moment makes way: it holds a place and plays nowhere. */
+  admits(ip) {
+    const o = this.opts, now = this.now(), r = this.ips.get(ip), net = netKey(ip);
+    if (r && r.links >= o.maxPerIp) return false;
+    if (net) { let n = 0; for (const l of this.links) if (l.net === net) n++; if (n >= o.maxPerNet) return false; }
+    if (o.joinRate && !this.ip(ip, now).join.take(1, now)) { this.count('connections too fast'); return false; }
+    if (this.links.size >= o.maxLinks) {
+      let idle = null; for (const l of this.links) if (!l.player && now - l.born > ROOMLESS_MS && (!idle || l.born < idle.born)) idle = l;
+      if (idle) { this.count('made way'); idle.peer.close(4000, 'No room chosen'); }
+    }
+    return this.links.size < o.maxLinks;
+  }
   add(peer, ip) {
     const now = this.now(), rec = this.ip(ip, now), link = new Link(this, peer, ip, now);
+    link.net = netKey(ip);
     rec.links++; peer.socket.once('close', () => { rec.links--; });
     this.links.add(link);
     return link;
   }
-  tidy(room) { if (!room.players.some(Boolean) && this.rooms.delete(room.code)) this.note('room closed'); }
+  tidy(room) { if (!room.players.some(Boolean) && this.rooms.delete(room.code)) { buildKeep(room, this, true); this.note('room closed'); } }
   tick() {
     const now = this.now(), gap = now - this.last, dt = Math.min(1000, gap);
     this.last = now;
@@ -1056,6 +1171,7 @@ export class Hub {
     this.sweepT += dt;
     if (this.sweepT > 2500) {
       this.sweepT = 0;
+      for (const room of this.rooms.values()) buildKeep(room, this);
       const wall = Date.now();
       for (const l of [...this.links]) {
         if (wall - l.peer.lastSeen > 15000) l.peer.terminate();             // the line is dead: its seat is kept
@@ -1063,6 +1179,7 @@ export class Hub {
         else if (wall - l.peer.lastSeen > 2000 || !l.peer.rtt) l.peer.ping();
       }
       for (const [ip, r] of this.ips) if (!r.links && now - r.at > 120000) this.ips.delete(ip);
+      this.mutes.sweep(now);
       for (const room of [...this.rooms.values()]) {       // nobody has moved, spoken or fought here for a long time: the room closes
         if (now - room.busyAt < this.opts.idleMs) continue;
         for (const p of [...room.seated()]) room.expel(p, 4004, 'Nobody played here for a long time', 'left', now);
@@ -1077,6 +1194,7 @@ export class Hub {
   }
   close() {
     clearInterval(this.timer);
+    for (const room of this.rooms.values()) buildKeep(room, this, true);
     for (const l of [...this.links]) l.peer.close(1001, 'Server is closing');
     this.rooms.clear();
   }

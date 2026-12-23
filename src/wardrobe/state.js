@@ -46,7 +46,7 @@ export function tick() {
     for (const [sk, f] of friends) if (!live || f.removed || net.heroes.get(f.slot) !== f) { unwear(sk); friends.delete(sk); }
     if (live) for (const f of net.heroes.all()) {
       const h = f.shown, sk = h && h.skin; if (!sk || !sk.copy) continue;
-      const look = cleanLook(h.heroId, share.of(f).l[h.heroId]); if (lookKey(look) || friends.has(sk)) { friends.set(sk, f); wearLook(sk, look, { small: true }); }
+      const look = cleanLook(h.heroId, share.of(f).l[h.heroId]); if (lookKey(look) || friends.has(sk)) friends.set(sk, f); wearLook(sk, look, { small: true });
     }
   } catch (err) { if (faults++ < 3) console.error('[wardrobe] a look could not be shown:', err); }
 }

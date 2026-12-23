@@ -2,7 +2,7 @@
 
 Characters answer in their own words through Apple's on-device model. It costs nothing, needs no account and only runs on a Mac with macOS 26 or later and Apple Intelligence turned on.
 
-Without it nothing breaks. "Say something" is always there, and the character answers with one of their written lines, marked "written line". Wishes in the wardrobe are then read by the word list.
+Without it nothing breaks. "Say something" is always there, the prepared questions have written answers, and of anything else the character says that they did not catch it. A small note says that live replies are resting. Wishes in the wardrobe are then read by the word list.
 
 ## The local game
 
@@ -20,7 +20,7 @@ When `live` is false, `why` has the exact reason, and so does `/dev/log`:
 | `Apple's model: modelNotReady` | The model is still downloading. It is tried again every five minutes |
 | `Apple's model: deviceNotEligible` | This Mac cannot run it |
 | `Apple's command line tools are not installed` | `xcode-select --install`, then restart the server |
-| `the model does not keep up right now` | Two replies in a row did not come in time. It is tried again after two minutes |
+| `the model does not answer: …` | Two answers in a row failed; what macOS said follows. `memory critical; … ModelManagerError 1013` means that the Mac is short of memory and macOS refuses the model: close something large. A trial question every 30 seconds, while somebody asks, turns live replies on again. `lastFailure` keeps the last cause and its time. An older reply service or helper tells no reason: update it |
 | `only the local game on this computer has live replies` | The server was started for another address |
 
 `tools/dev.sh` starts the server without the right to run programs, so the model cannot run there. That is on purpose.
@@ -69,7 +69,7 @@ The hosted game runs in a Linux virtual machine, which has no model. A small rep
 2. The proxy in front must pass these paths without buffering the answer: `GET /voice/status`, `POST /voice/open`, `/voice/say`, `/voice/end`, `/voice/look`. The answers of `/voice/say` come in parts over up to 140 seconds, 60 of them waiting in line, so its read timeout must be longer than that.
 3. Restart the server and open `https://<the game>/voice/status`: `"live": true`. Then talk to Pella and look for "live reply" under the answer.
 
-To turn it off, remove the two values and restart, or stop the service. Talks that are open go on with written lines.
+To turn it off, set `AGLIT_VOICE=off` and restart; the two values above may stay. Every character keeps the "Say something" button and answers with a written line, marked as one. Production stays on `off` until Apple's terms for public use have been reviewed.
 
 ## Limits and safety
 

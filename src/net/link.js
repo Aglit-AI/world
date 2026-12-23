@@ -38,7 +38,7 @@ export function createLink(on) {
     raw(buf) { if (link.status === 'on' && ws && ws.readyState === 1 && ws.bufferedAmount < FULL) { ws.send(buf); return true; } return false; },
     /** Rewards are numbered and repeated until they are confirmed: true for one this game has not had yet. */
     fresh(m) {
-      if (!(m.r > 0)) return true;
+      if (!m.pay || !(m.r > 0)) return true;             // other messages have an r of their own (a ride, a turn, a row)
       if (m.r <= paid) return false;
       paid = m.r; if (seat) writeSeat({ ...seat, paid });
       return true;

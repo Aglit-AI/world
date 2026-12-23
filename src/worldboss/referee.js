@@ -8,8 +8,10 @@
 //   down  wb { k:'on', f, p, hp, max, gone, a? }   how it stands, p leads        wb { k:'hp', f, hp, max, by, d, w }
 //         wb { k:'act', f, a }   wb { k:'poke', f, c, v, by }   wb { k:'fell', f }   wb { k:'fall', f, n }  (paid to each helper alone)
 // =============================================================================
-import { C, enemyStats } from '../core.js';
+import { seedFor } from '../loot/table.js';
+import { enemyStats } from '../core.js';
 import { FOES, PER_FRIEND } from './foes.js';
+import { inTemple } from '../temples/beams.js';
 
 export const RULE = {
   REACH: 170,          // metres from its home within which a player counts as there
@@ -24,6 +26,16 @@ const num = (v, lim) => typeof v === 'number' && v >= -lim && v <= lim;
 const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const base = {};
 for (const id in FOES) base[id] = enemyStats({ hp: FOES[id].hp, atk: 1, def: 1, xp: 0, glint: [0, 0] }, FOES[id].level).maxHp;
+/** What one player may take from a foe. A small foe may fall in fewer blows: it carries its own rule in foes.js, on the server, never from a
+ *  message. A share that is missing, not above 0 or more than AT_MOST is not used: today's stands instead. */
+const AT_MOST = { BLOW: 0.5, RATE: 0.25, STORE: 1 };
+export function limitsOf(foe) {
+  const own1 = Object.hasOwn(foe, 'rule') && foe.rule && typeof foe.rule === 'object' ? foe.rule : {}, out = {};
+  for (const k in AT_MOST) { const v = Object.hasOwn(own1, k) ? own1[k] : NaN; out[k] = typeof v === 'number' && v > 0 && v <= AT_MOST[k] ? v : RULE[k]; }
+  return Object.freeze(out);
+}
+const limits = Object.create(null);
+for (const id in FOES) limits[id] = limitsOf(FOES[id]);
 export const foeHp = (id, helpers = 1) => Math.round(base[id] * (1 + PER_FRIEND * (Math.max(1, helpers) - 1)));
 
 const foesOf = (room) => room.foes || (room.foes = new Map());
@@ -54,14 +66,22 @@ function resize(F, now) {
 function helped(F, p, now) { const h = F.help.get(p) || { at: 0 }; h.at = now; F.help.set(p, h); }
 function fall(room, F, now) {
   const helpers = [...F.help].filter(([p, h]) => !p.gone && now - h.at < RULE.PAY_MS).map(([p]) => p);
-  for (const p of helpers) room.pay(p, { t: 'wb', k: 'fall', f: F.id, n: helpers.length });
+  const sd = (Math.random() * 4294967296) >>> 0;            // what each helper gets is drawn from this (loot/table.js)
+  for (const p of helpers) room.pay(p, { t: 'wb', k: 'fall', f: F.id, n: helpers.length, sd: seedFor(sd, p.slot) });
   for (const p of there(F)) if (!helpers.includes(p)) room.tell(p, { t: 'wb', k: 'fell', f: F.id });
   const back = FOES[F.id].back;
-  F.backAt = now + (back === 'day' ? C.DAY_LENGTH : back) * 1000;
-  F.act = null; calm(F);
+  F.backAt = now + (back === 'day' ? 840 : back) * 1000;
+  F.fellAt = now; F.act = null; calm(F);
+}
+
+/** The Bell Mother is fighting on the Crown, or just falling silent: Noctyra's story fight on the same floor waits. */
+export function crownTaken(room, now) {
+  const F = room.foes && room.foes.get('bellmother');
+  return !!F && ((F.seen.size > 0 && !!F.act && F.act[3] >= 2 && F.act[3] <= 4) || now - (F.fellAt || -1e9) < 16000);
 }
 
 export function foesTick(room, now) {
+  if (!room.templeDeck) { room.templeDeck = true; (room.decks ||= []).push(inTemple); }   // its floor carries, though the map has sea there (src/sea/referee.js)
   if (!room.foes || room.ticks % 20 !== 0) return;
   for (const F of room.foes.values()) {
     for (const [p, at] of F.seen) if (p.gone || now - at > RULE.SEEN_MS) F.seen.delete(p);
@@ -73,7 +93,8 @@ export function foesUnseat(room, p) { if (room.foes) for (const F of room.foes.v
 
 export function addFoes(SAY) {
   SAY.wb = (link, p, room, m, now) => {
-    if (typeof m.f !== 'string' || !own(FOES, m.f)) return link.trouble(10, 'foe');
+    if (typeof m.f !== 'string' || m.f.length > 40) return link.trouble(10, 'foe');
+    if (!own(FOES, m.f)) return link.trouble(0.1, 'foe unknown');          // a page newer than this server: nothing to do, and no offence
     const home = FOES[m.f].home, all = foesOf(room);
     let F = all.get(m.f);
     if (m.k === 'see') {
@@ -103,7 +124,8 @@ export function addFoes(SAY) {
       if (now < F.backAt || p.dead) return undefined;
       const x = F.act ? F.act[0] : home.x, z = F.act ? F.act[1] : home.z;
       if (Math.hypot(p.x - x, p.z - z) > 60) return link.trouble(1, 'foe reach');
-      const one = base[F.id], d = Math.floor(spend(p, 'hit:' + F.id, Math.min(m.d, Math.ceil(one * RULE.BLOW)), one * RULE.RATE, one * RULE.STORE, now));
+      const one = base[F.id], R = limits[F.id];
+      const d = Math.floor(spend(p, 'hit:' + F.id, Math.min(m.d, Math.ceil(one * R.BLOW)), one * R.RATE, one * R.STORE, now));
       helped(F, p, now); resize(F, now);
       F.hp -= Math.min(d, F.hp);
       tellAll(room, F, { t: 'wb', k: 'hp', f: F.id, hp: F.hp, max: F.max, by: p.slot, d, w: m.w ? 1 : 0 });

@@ -53,7 +53,7 @@ function free(x, z) {
 function add(x, z) {
   const root = new THREE.Group(), body = new THREE.Group(), skin = new THREE.Mesh(kit.skin, kit.pink), drop = new THREE.Mesh(kit.drop, kit.pink);
   const shadow = new THREE.Mesh(kit.shadow, kit.shade);
-  root.name = 'Pink slime'; root.scale.setScalar(SIZE);
+  root.name = 'Pink slime'; root.scale.setScalar(SIZE); skin.castShadow = drop.castShadow = true;
   addOutline(skin, 0.016, '#5a1f42');
   drop.add(new THREE.Mesh(kit.gleam, kit.paint));
   drop.position.set(-0.45, 0.76, 0); shadow.position.y = 0.02;

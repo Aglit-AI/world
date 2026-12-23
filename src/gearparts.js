@@ -15,6 +15,11 @@
 // =============================================================================
 
 import { WEAPONS, ITEMS } from './data.js';
+import { HEIGHTS_PARTS } from './monsters/heights/kinds.js';
+import { LOWLAND_PARTS } from './monsters/lowlands/data.js';
+import { LOOT_PARTS } from './loot/table.js';
+import { WILD_PARTS, LEAVES } from './wildlife/materials.js';
+import { ROAM_PARTS } from './craft/wildparts.js';
 
 let MATS = {}, BEASTS = {}, BEAST_IDS = [], HUNT_WEAPONS = {};
 /** Give the hunt tables (gear.js does this at import). Beast materials count as parts from then on. */
@@ -85,12 +90,16 @@ const FIELD = {
   gleam_dust:      { slots: ['core', 'finish'], elem: 'lumen',                    tint: '#e6d48c', word: 'Gleam' },
   hollow_core:     { slots: ['core'],           elem: 'lumen',                    tint: '#6a6fa8', word: 'Hollow', passiveFrom: 'heart_of_the_hollow_star' },
   bramble_heart:   { slots: ['core'],           elem: 'bloom',                    tint: '#5d7f3c', word: 'Bramble', passiveFrom: 'evergreen_oath' },
+  ...LOOT_PARTS,                                                    // the foes' own materials (loot/table.js)
+  ...WILD_PARTS,                                                    // what the animals leave behind (wildlife/materials.js)
+  ...LOWLAND_PARTS,
 };
 // Parts of the monsters, great foes and temples that load after the game has started. Their names stand here too, so a weapon forged
 // from them is known the moment a journey opens. special: what the part lends any weapon (gearmoves.js).
 const M = (name, rarity, slots, elem, look, tint, word, from, more) => ({ name, rarity, slots, elem, tint, word, from, ...look, ...more });
 const H = (shape) => ({ shape }), W = (wrap) => ({ wrap }), HG = ['head', 'grip', 'core', 'finish'];
 const LATE = {
+  ...HEIGHTS_PARTS,
   mon_thistle_burr:  M('Thistle Burr', 1, ['finish'], 'bloom', {}, '#a58bc0', 'Thistle', 'Thistlehops'),
   mon_hop_fluff:     M('Hop Fluff', 2, ['grip', 'finish'], null, W('corded'), '#e6dccb', 'Fluff', 'Thistlehops'),
   mon_crown_thistle: M('Crown Thistle', 3, ['head', 'core'], 'bloom', H('crown'), '#9a6fc4', 'Thistlecrown', 'Thistlehops'),
@@ -117,8 +126,14 @@ const LATE = {
   mon_ember_horn:    M('Ember Horn', 5, ['head', 'core'], 'ember', H('jagged'), '#ff8a4a', 'Emberhorn', 'Kilnhorns'),
   wyndlass_plume:    M('Gale Plume', 4, HG, 'volt', { shape: 'curved', wrap: 'corded' }, '#b8d4e8', 'Gale', 'Wyndlass, the world foe', { special: 'gust' }),
   wyndlass_lung:     M('Stormlung Reed', 5, HG, 'volt', { shape: 'fine', wrap: 'bound' }, '#8fb8e0', 'Stormlung', 'Wyndlass, the world foe', { special: 'gust' }),
-  bellmother_bronze: M('Drowned Bell-bronze', 4, HG, 'tide', { shape: 'broad', wrap: 'scaled' }, '#5f9a82', 'Bellbronze', 'the Bell Mother in Mirror Lake', { special: 'toll' }),
-  bellmother_clapper: M('Mended Clapper', 5, HG, 'tide', { shape: 'heavy', wrap: 'bound' }, '#7fc0a0', 'Clapper', 'the Bell Mother in Mirror Lake', { special: 'toll' }),
+  bounce_jelly:      M('Bounce Jelly', 1, ['grip', 'finish'], 'tide', W('wrapped'), '#ff9cc4', 'Bouncy', 'loose slimes'),                      // kevins/items.js
+  green_giggle:      M('Green Giggle', 3, ['core', 'finish'], 'bloom', {}, '#8df06a', 'Giggling', 'Tongs, now and then'),                     // kevins/items.js
+  bellmother_bronze: M('Drowned Bell-bronze', 4, HG, 'tide', { shape: 'broad', wrap: 'scaled' }, '#5f9a82', 'Bellbronze', 'the Bell Mother on the Hollow Crown', { special: 'toll' }),
+  bellmother_clapper: M('Mended Clapper', 5, HG, 'tide', { shape: 'heavy', wrap: 'bound' }, '#7fc0a0', 'Clapper', 'the Bell Mother on the Hollow Crown', { special: 'toll' }),
+  treelliot_longgrain: M('Longgrain Splint', 4, ['head', 'grip'], 'bloom', { shape: 'fine', wrap: 'bound' }, '#dcc08a', 'Longgrain', 'Treelliot, the world foe', { special: 'toll' }),
+  treelliot_heartknot: M('Heartknot', 5, ['grip', 'core'], 'bloom', W('corded'), '#c98a5a', 'Heartknot', 'Treelliot, the world foe', { special: 'toll' }),
+  sebowl_gloss:      M('Gloss Shard', 4, ['head', 'finish'], null, H('fine'), '#8a3fa8', 'Gloss', 'Sebowl, the world foe', { special: 'gust' }),
+  sebowl_core:       M('Rolling Core', 5, ['head', 'core'], null, H('heavy'), '#f2b63c', 'Rolling', 'Sebowl, the world foe', { special: 'gust' }),
   dawn_mote:         M('Dawn Mote', 4, HG, 'lumen', { shape: 'fine', wrap: 'corded' }, '#ffe6a0', 'Dawn', 'the temple Dawnwell', { special: 'glare' }),
   dawn_lens:         M('Dawn Lens', 5, HG, 'lumen', { shape: 'crown', wrap: 'carved' }, '#fff0c0', 'Dawnlens', 'the temple Dawnwell', { special: 'glare' }),
 };
@@ -128,8 +143,10 @@ export const SPECIALS = {
   toll:  { name: 'Toll',  text: 'Charged and falling blows ring out and stagger foes beside the one struck. So does a perfect parry.' },
   glare: { name: 'Glare', text: 'The last blow of a combo dazzles: the foe slows and hits softer. A perfect parry dazzles everything close.' },
 };
-/** Where a late part comes from, for gearsource.js. */
-export const lateSource = (id) => (LATE[id] ? 'Dropped by ' + LATE[id].from + '.' : '');
+Object.assign(LATE, ROAM_PARTS);
+const LEFT_BY = {}; for (const k in LEAVES) for (const D of [LEAVES[k].drop, LEAVES[k].rare]) if (D) LEFT_BY[D.id] = k[0].toUpperCase() + k.slice(1) + 's';
+/** Where a late part, or what an animal leaves, comes from, for gearsource.js. */
+export const lateSource = (id) => (ROAM_PARTS[id] ? 'Left behind by ' + LATE[id].from + '.' : LATE[id] ? 'Dropped by ' + LATE[id].from + '.' : LEFT_BY[id] ? 'Left behind by ' + LEFT_BY[id] + '.' : '');
 /** A material's name, also before the part of the game it comes from has loaded. */
 export const matName = (id) => (ITEMS[id] && ITEMS[id].name) || (LATE[id] && LATE[id].name) || id;
 

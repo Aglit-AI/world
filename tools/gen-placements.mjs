@@ -34,7 +34,7 @@ for (const id in NPCS) claim({ x: NPCS[id].x, z: NPCS[id].z }, 5);
 
 // ---- waypoints
 const WP = [
-  ['wl_village', 'Lanternrest Waylamp', -10, 248, { start: true, villagePad: 0, space: 0 }],
+  ['wl_village', 'Dwampville Waylamp', -10, 248, { start: true, villagePad: 0, space: 0 }],
   ['wl_meadow', 'Windmill Rise Waylamp', 90, 190], ['wl_lake', 'Mirror Lake Waylamp', -205, 262],
   ['wl_ridge', 'Pinecrown Gate Waylamp', -232, 122], ['wl_highlands', "Tinker's Bluff Waylamp", -350, -12],
   ['wl_fen', 'Glimmerfen Boardwalk Waylamp', 244, 262, { minH: 0.8 }], ['wl_fen_deep', 'Drowned Lantern Waylamp', 396, 204, { minH: 0.8 }],
@@ -47,7 +47,7 @@ const waypoints = WP.map(([id, name, x, z, o]) => { const s = id === 'wl_village
 // ---- structures
 const ST = [
   ['st_windmill', 'windmill', 106, 180, 0.6], ['st_workshop', 'workshop', -368, -30, 1.2], ['st_boardwalk', 'boardwalk', 246, 250, 0, { minH: 0.6 }],
-  ['st_forge', 'forgeRuin', 372, -246, 0, { relief: 4 }], ['st_tent', 'tent', -114, -212, 0.4], ['st_stall', 'stall', 243, -74, 2.4],
+  ['st_forge', 'forgeRuin', 372, -246, 0, { relief: 4 }], ['st_tent', 'tent', -114, -212, 0.4], ['st_stall', 'stall', 30.5, 308.2, 3.14],
   ['st_lighthouse', 'lighthouse', -150, 452, 0, { minH: 3 }], ['st_jetty', 'jetty', -113, 213.5, -1.6, { fixed: true }],
   ['st_arch_a', 'ruinArch', 96, 22, 0.3], ['st_arch_b', 'ruinArch', -92, -64, 1.1], ['st_arch_c', 'ruinArch', 150, -24, 2.0], ['st_arch_d', 'ruinArch', -252, -122, 0.7],
   ['st_arch_e', 'ruinArch', 30, 162, 0, { allowCauseway: true, space: 0 }],

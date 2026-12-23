@@ -35,7 +35,7 @@ export const NPCS = {
     barks: ['Stew is on!', 'Somebody has been at my sunberries again.', 'Wardens eat free. Wardens also wash up.'],
   },
   brannoc: {
-    id: 'brannoc', name: 'Brannoc Flint', title: 'Smith, Flint & Daughter', x: -11, z: 288, yaw: -1.2, showWhen: null, shop: 'brannoc',
+    id: 'brannoc', name: 'Brannoc Flint', title: 'Smith, Jojo\'s Flint', x: -11, z: 288, yaw: -1.2, showWhen: null, shop: 'brannoc',
     model: { height: 1.78, headScale: 0.98, build: 'sturdy', skin: '#c89a70',
       hair: { color: '#3a3a48', shade: '#22222e', style: 'short', length: 0.2 }, eyes: { color: '#6a5a4a', style: 'sharp', brow: 'stern' }, mouth: 'neutral',
       outfit: { style: 'vest', top: '#5a5a6e', trim: '#d9603f', bottom: '#3a3a48', boots: '#2a2a34', gloves: '#6b4a3a', accent: '#ff8a3a' },
@@ -91,12 +91,12 @@ export const NPCS = {
     barks: ['Any minute now.', 'They are biting somewhere, I am sure of it.', 'Shh. You will scare the... well. You would, if there were any.'],
   },
   brindle: {
-    id: 'brindle', name: 'Gen', title: 'Travelling Merchant (and Mr. Brianton)', x: 238, z: -78, yaw: 2.4, showWhen: null, shop: 'brindle',
+    id: 'brindle', name: 'Gen', title: 'Travelling Merchant (and Mr. Brianton)', x: 31, z: 304.2, yaw: 3.14, showWhen: null, shop: 'brindle',
     model: { height: 1.50, headScale: 1.12, build: 'small', skin: '#c89070',
       hair: { color: '#3fb8b0', shade: '#2a8a84', style: 'bob', length: 0.45 }, eyes: { color: '#ffb020', style: 'sharp', brow: 'arched' }, mouth: 'cat',
       outfit: { style: 'coat', top: '#e0a03a', trim: '#3fb8b0', bottom: '#6b4a3a', boots: '#4a3028', gloves: '#3fb8b0', accent: '#fff1d6', scarf: { color: '#3fb8b0', tail: 0.5 } },
       extras: ['wideHat', 'backpack'], weapon: null },
-    pet: { kind: 'packSnail', name: 'Mr. Brianton', dx: 2.2, dz: 0.6 }, // world-space offset; quests.js asks world.makeProp('packSnail')
+    pet: { kind: 'packSnail', name: 'Mr. Brianton', dx: -2.6, dz: 0.4 }, // world-space offset; quests.js asks world.makeProp('packSnail')
     talk: [{ when: null, dialogue: 'brindle_idle' }],
     services: [],
     barks: ['Fine goods! Slightly singed!', 'Mr. Brianton sets the prices. I only apologise for them.', 'No refunds. He is very firm about that.'],
@@ -215,7 +215,7 @@ D.fenwick_idle_done = { lines: [
   ['fenwick', "With the old float back I can feel it, young'un. This is the year. Silverfin hug the reedy banks, if you fancy trying yourself."],
 ] };
 D.brindle_idle = { lines: [
-  ['brindle', "Welcome, welcome, to the only shop on the Cinderscar and therefore the best! Mr. Brianton, show the customer your shell."],
+  ['brindle', "Welcome, welcome, to the only shop outside the east gate and therefore the best! Mr. Brianton, show the customer your shell."],
   ['narrator', "The enormous snail does nothing, with dignity."],
 ], choices: [
   { text: 'Browse the Emporium', actions: [['openShop', 'brindle']] },
@@ -311,7 +311,7 @@ D.mq3_end = { lines: [
 D.mq4_intro = { lines: [
   ['elder_wick', "All four of you, and nobody on fire. I am so proud. Maren has told you about the Sigils, then."],
   ['sorrel', "Forge Hollow and the Quiet Summit! We are going to both!"],
-  ['elder_wick', "Cinders first. The road east past the Rim is open and a peddler called Gen keeps a stall there. Buy something; the snail remembers who does not."],
+  ['elder_wick', "Cinders first. The road east past the Rim is open. A peddler called Gen keeps a stall by our east gate. Buy something before you go; the snail remembers who does not."],
   ['elder_wick', "The thing in the Hollow is a Glasswright. They were made to guard, and they are very thorough. Watch its arms, dear. When it draws back, move."],
 ] };
 D.mq4_end = { lines: [
@@ -592,9 +592,9 @@ export const QUESTS = {
   },
   sq_moths: {
     id: 'sq_moths', type: 'side', name: 'Biscuit and the Runaway Lampmoths', giver: 'juno', requires: { flag: 'windkite' }, offer: 'sq_moths_offer',
-    summary: "Three baby lampmoths have escaped. They will be sitting on something that glows, somewhere around Lanternrest.",
+    summary: "Three baby lampmoths have escaped. They will be sitting on something that glows, somewhere around Dwampville.",
     steps: [
-      { text: 'Find the three lampmoths around Lanternrest', objectives: [{ type: 'interact', target: 'moth_crumb' }, { type: 'interact', target: 'moth_dumpling' }, { type: 'interact', target: 'moth_flaps' }] },
+      { text: 'Find the three lampmoths around Dwampville', objectives: [{ type: 'interact', target: 'moth_crumb' }, { type: 'interact', target: 'moth_dumpling' }, { type: 'interact', target: 'moth_flaps' }] },
       { text: 'Return the lampmoths to Juno', objectives: [{ type: 'talk', npc: 'juno', dialogue: 'sq_moths_end' }] },
     ],
     rewards: { xp: 250, glint: 200, starseeds: 30, items: [['relic:lampwick_charm', 1]] },
@@ -807,7 +807,7 @@ export const TIPS = [
   'Frozen foes shatter under heavy hits: a charged attack, a plunge or an ultimate.',
   'Rain soaks everything, friend and foe. Rime freezes soaked enemies solid.',
   'Hollow Shards hum. If you can hear one, look up.',
-  'Offer Hollow Shards at the Skyloom in Lanternrest to weave more stamina.',
+  'Offer Hollow Shards at the Skyloom in Dwampville to weave more stamina.',
   'Cooked food heals far more than raw ingredients. Pella\'s cookpot is always free to use.',
   'Starseeds are found in chests, quests and Warden rounds. They cannot be bought, only earned.',
   'Lit Waylamps can be travelled between from the map (M).',

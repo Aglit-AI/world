@@ -1,0 +1,23 @@
+// strays/coat.js: how Kaya and Toro look, as plain values. Change one, reload, done: nothing else depends on them.
+export const COATS = [
+  { // Kaya, a dog
+    size: 1,                       // 1: 0.95 m to the tip of the standing ear
+    coat: '#d08e4e', saddle: '#7a4b3a', pale: '#fff0da', nose: '#3a2733', tongue: '#f08a94', inner: '#f0b59a',
+    saddleFrom: 0.035,             // how far down the dark back reaches (bigger: less of it)
+    socks: [0.1, 0.05, 0.05, 0.135],   // pale feet, height in metres: left front, right front, left hind, right hind (0: none)
+    blaze: 0.03,                   // half width of the pale stripe between the eyes (0: none)
+    patch: 'right',                // a dark patch round one eye: 'left', 'right' or ''
+    ears: ['up', 'tipped'],        // left and right ear: 'up', 'tipped' or 'hang'
+    earSize: 1, tail: { long: 1, bushy: 1, curl: 1, tip: '#fff0da' },
+    eyes: { iris: '#6b3b2a', glow: '#d98a4a' }, scarf: '#3f86a6', scarfEdge: '#ffe2a0',      // scarf '' : none
+  },
+  { // Toro, a cat
+    size: 1.18,              // 1: 0.5 m to the tips of the ears
+    coat: '#75656f', saddle: '#40323f', pale: '#f3dfcb', nose: '#c9737a', tongue: '#f08a94', inner: '#d9a09a',
+    stripes: 1,                    // 0: plain
+    socks: [0.045, 0, 0, 0.03], blaze: 0, patch: '',
+    ears: ['up', 'notched'],       // also 'notched': a bite is missing
+    earSize: 1, tail: { long: 1, bushy: 1, curl: 1, tip: '#40323f' },
+    eyes: { iris: '#c9791f', glow: '#ffd766' }, scarf: '', scarfEdge: '',
+  },
+];

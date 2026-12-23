@@ -14,11 +14,16 @@ import {
 } from './core.js';
 import { VILLAGE, ELEMENTS } from './data.js';
 import { toonMat, glowMat, addOutline, canvasTexture } from './toon.js';
+import { last as resort } from './worldboss/drama.js';
 import { BEASTS, BEAST_IDS, HUNT_TUNE, HUNT_AREAS, HUNT_ROUTES, HUNT_TOOLS, TOLLS, routeBetween, placeOf } from './huntdata.js';
 
 const { sin, cos, abs, min, max, sqrt, atan2, acos, hypot, PI, floor, round } = Math;
 const rnd = makeRng((Date.now() ^ 0x6b17e5) >>> 0);          // behaviour and cosmetics only
 const rr = (a, b) => a + (b - a) * rnd();
+/** Where an attack lands is rolled from its number, which the leading page sends: every hunter sees fire and falling stones in the same places. */
+const seedOf = (serial, j) => Math.imul((serial & 65535) + 1, 0x9E3779B1) ^ Math.imul(j + 1, 0x85EBCA6B);
+const roll = (R) => { R.seed = (R.seed + 0x6D2B79F5) | 0; let x = Math.imul(R.seed ^ (R.seed >>> 15), R.seed | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+const rollIn = (R, a, b) => a + (b - a) * roll(R);
 const EMPTY = Object.freeze({});
 const hasDom = typeof document !== 'undefined' && !!document.createElement;
 const sst = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };   // smoothstep that also runs downhill
@@ -852,6 +857,8 @@ const REST = {
   trip: pose({ down: 0.62, pitch: -0.15, np: -0.35, roll: 0.28, jaw: 0.4, ny: 0.2 }),
   bound: pose({ down: 0.42, shake: 0.35, np: 0.1, jaw: 0.4, arch: -0.15 }),
   stuck: pose({ np: -0.6, pitch: -0.1, shake: 0.3, down: 0.12, tp: 0.4 }),
+  worn: pose({ np: -0.14, hp: -0.06, jaw: 0.22, down: 0.09 }), stand: pose({ np: -0.26, hp: 0.12, jaw: 0.5, down: 0.18, puff: 0.6, arch: -0.12, fwd: -0.1 }),
+  thrown: pose({ np: 0.42, hp: 0.25, pitch: 0.34, fwd: -0.7, jaw: 0.9, pawL: 0.7, pawR: 0.4, roll: 0.08, raise: 0.8 }), knees: pose({ down: 0.6, pitch: -0.14, np: 0.12, jaw: 0.5, fwd: 0.2, roll: -0.06, raise: 0.25 }),
   winded: pose({ np: -0.38, hp: -0.1, jaw: 0.45, down: 0.14 }),
   graze: pose({ np: -0.85, hp: -0.25, down: 0.08 }), scratch: pose({ roll: 0.12, shake: 0.3, ny: 0.6, down: 0.1 }), dig: pose({ np: -0.5, pitch: -0.08, pawL: 0.3 }),
   survey: pose({ np: 0.28, hp: 0.05, pitch: 0.03 }), headbutt: pose({ np: -0.4, fwd: 0.35 }), lurk: pose({ down: 0.75, np: -0.02 }), lure: pose({ down: 0.8, np: 0.05, jaw: 0.35 }),
@@ -1400,7 +1407,7 @@ function stepWaves(b, dt) {
 const _sh = { type: '', x: 0, y: 0, z: 0, yaw: 0, radius: 0, range: 0, arc: 0, length: 0, width: 0 }, _sp = { op: '', dmg: 1, element: 'none', knock: 4, heavy: false, grounded: false, atk: '' };
 function strikeSpec(op, dmg, element, knock, heavy, grounded, atk) { _sp.op = op; _sp.dmg = dmg; _sp.element = element; _sp.knock = knock; _sp.heavy = !!heavy; _sp.grounded = !!grounded; _sp.atk = atk; return _sp; }
 /** Strike with the shape in _sh. 'hit' | 'guarded' | 'dodged' | 'miss' */
-function strike(b, spec) { const h = hunt(); return h.strike ? h.strike(b, _sh, spec) || 'miss' : 'miss'; }
+function strike(b, spec) { const h = hunt(); const r = h.strike ? h.strike(b, _sh, spec) || 'miss' : 'miss'; if (r === 'guarded' && b._.final) b._.turned = true; return r; }
 function cueAt(b, op, inSec, x, y, z) { const h = hunt(); return h.cue ? h.cue(b, op, max(0, inSec), x, y, z) || 0 : 0; }
 function uncue(id) { const h = hunt(); if (id && h.cancelCue) h.cancelCue(id); return 0; }
 const _areaStones = new Map();
@@ -1426,7 +1433,7 @@ const contactIn = (op) => (op.op === 'leap' ? op.air : op.op === 'burrow' || op.
 
 const gs = (b) => b.gaugeState || EMPTY;
 const atkIndex = (b, id) => b._.index[id];
-const windOf = (b, a) => max(HUNT_TUNE.minWind, a.wind * (b.rage ? HUNT_TUNE.anger.wind : 1) * (b.winded ? HUNT_TUNE.vigor.wind : 1) * (b.waterlogT > 0 ? TOLLS.tide.wind : 1) * (gs(b).wind || 1));
+const windOf = (b, a) => max(HUNT_TUNE.minWind, a.wind * (b.rage ? HUNT_TUNE.anger.wind : 1) * (b._.stand ? LAST.hurry : 1) * (b.winded ? HUNT_TUNE.vigor.wind : 1) * (b.waterlogT > 0 ? TOLLS.tide.wind : 1) * (gs(b).wind || 1));
 
 /** Origin of an op on the ground (or in the air for shots) into R.x/y/z; yaw into R.yaw. */
 function placeRun(b, R, op) {
@@ -1451,17 +1458,38 @@ function bonePoint(b, name, out) {
   out.x = r.hd.x; out.y = r.hd.y; out.z = r.hd.z; return out;
 }
 
+/** The last stand (worldboss/drama.js). Cornered while it limps home, or found at its lair, a beast turns round for good. Now and then it
+ *  puts all it has into one blow with a long wind-up: hurt it enough meanwhile, or parry it, and it goes down; stand clear and it is wasted.
+ *  Until that first blow is over it will not fall (`holdOn`, read by hunt.js takeHp), unless nobody comes near it for `patience` seconds. */
+const LAST = {
+  thatchback: ['spade_slam', 'snout_swipe'], cairnram: ['rearing_stomp', 'horn_hook'], skulk: ['body_slam', 'jaw_snap'], kilnback: ['stomp_quake', 'beak_snap'],
+  hushwing: ['abdomen_stamp', 'leg_rake'], stilter: ['plumb_drop', 'spike_step'], hollowhart: ['rearing_hooves', 'antler_sweep'],
+  wind: 3.4, dmg: 1.6, reach: 1.25, focus: 0.015, again: 22, open: 7, patience: 25, pace: 1.12, hurry: 0.88, near: 11, found: 30, heels: 9, by: 'Stagger it, or parry it',
+};
+/** It sinks down and trembles first (GATHER), and only then rears up over you. */
+const GATHER = pose({ down: 0.5, pitch: -0.08, np: -0.34, hp: -0.1, arch: -0.3, puff: 1, jaw: 0.25, fwd: -0.35, tp: 0.25, raise: 0.25 }), REARED = clip({ pitch: 0.62, np: 0.12, hp: 0.1, pawL: 1, pawR: 1, jaw: 0.9, fwd: -0.4, tp: -0.2, raise: 1, puff: 1 }, { pitch: -0.15, down: 0.36, np: -0.32, fwd: 0.45, jaw: 0.3, raise: 0.1 }, { alt: false });
+const coreOf = () => { const h = hunt(); return h.core || null; };
+function makeStand(b) {
+  const B = b._; B.stand = true; B.rearT = 0; B.resume = ''; b.holdOn = true; B.standT = 0; B.limping = false; B.rested = true; B.grudge = 0; B.finalT = 3; B.path = null; b.dest = null; b.aware = true; B.notice = 1; B.forgetT = 0; b.vx = b.vz = 0;
+  const n = nearestArea(b); if (n) enterArea(b, n); B.pause = 0.4; setState(b, 'fight'); gesture(b, 'roar', 'stand'); tell(b, 'hunt:stand');
+}
+function lastBlow(b) {
+  const B = b._, i = (LAST[b.id] || []).map((id) => B.index[id]).find((k) => k !== undefined && !B.mods[k].off), core = coreOf(); if (i === undefined || !core) { B.finalT = 5; return false; }
+  B.final = true; B.turned = false; begin(b, i); resort.begin(core, { focus: LAST.focus, by: LAST.by }); sound(b, 'roar', b.x, b.z, 0.8); return true;
+}
+function endLast(b, broken) { const B = b._, core = coreOf(); B.final = false; B.turned = false; b.holdOn = false; B.finalT = LAST.again; if (core) resort.end(core, broken); }
+
 function startAttack(b, i) {
-  const B = b._, a = b.data.attacks[i], mod = B.mods[i], wind = windOf(b, a);
+  const B = b._, a = b.data.attacks[i], mod = B.mods[i], wind = B.final ? LAST.wind : windOf(b, a);
   b.atk = a; b.phase = 'wind'; b.phaseT = 0; b.phaseDur = wind; b.atkSerial++;
   B.atkId = a.id; B.atkI = i; B.at = 0; B.recAdd = 0; B.lastAtk = i; B.locked = false; B.runN = 0; B.actEnd = wind + a.act; B.lastX = b.x; B.lastZ = b.z; B.anyHit = false;
-  const S = gs(b), dmg = a.dmg * mod.dmg * (b.rage ? HUNT_TUNE.anger.dmg : 1) * (S.dmg || 1), el = a.element === 'none' && S.element ? S.element : a.element;
+  const S = gs(b), dmg = a.dmg * mod.dmg * (B.final ? LAST.dmg : 1) * (b.rage ? HUNT_TUNE.anger.dmg : 1) * (S.dmg || 1), el = a.element === 'none' && S.element ? S.element : a.element;
   B.nContact = 0;
   for (let j = 0; j < a.ops.length; j++) {
     if (mod.drop.indexOf(j) >= 0) continue;
     const op = a.ops[j], R = B.runs[B.runN++];
-    R.op = op; R.idx = j; R.k = op.op; R.t0 = wind + op.t; R.t1 = R.t0 + contactIn(op); R.st = 0; R.dmg = dmg * (op.dmg === undefined ? 1 : op.dmg); R.reach = mod.reach; R.el = op.element || el;
-    R.h = R.h2 = 0; R.teled = false; R.teleT = -9; R.locked = false; R.cue = 0; R.hit = false; R.tick = 0; R.i = 0; R.leg = -1; R.d = 0; R.dir = rnd() < 0.5 ? -1 : 1;
+    R.op = op; R.idx = j; R.k = op.op; R.t0 = wind + op.t; R.t1 = R.t0 + contactIn(op); R.st = 0; R.dmg = dmg * (op.dmg === undefined ? 1 : op.dmg); R.reach = mod.reach * (B.final ? LAST.reach : 1); R.el = op.element || el;
+    R.h = R.h2 = 0; R.teled = false; R.teleT = -9; R.locked = false; R.cue = 0; R.hit = false; R.tick = 0; R.i = 0; R.leg = -1; R.d = 0; R.dir = 1; R.seed = seedOf(b.atkSerial, j);
     R.teleAt = op.t <= 0 ? 0 : max(0, R.t0 - 0.7);
     for (const q of R.subs) { q.on = false; q.h = 0; q.cue = 0; q.leg = -1; }
     if (HOLDS[op.op]) B.actEnd = max(B.actEnd, wind + opEnd(op));
@@ -1470,7 +1498,7 @@ function startAttack(b, i) {
   }
   if (!B.nContact) B.contacts[B.nContact++] = wind;
   if (a.flip && a.flip.p > rnd()) B.flipNext = a.flip.dur; else B.flipNext = 0;
-  setClip(b, CLIP_FOR[b.id + ':' + a.id] || CLIPS[a.clip] || CLIPS.swipe, a.ops[0] && a.ops[0].op === 'arc' && B.aa > 0 ? 1 : -1);
+  setClip(b, B.final && (b.id === 'kilnback' || b.id === 'hushwing') ? REARED : CLIP_FOR[b.id + ':' + a.id] || CLIPS[a.clip] || CLIPS.swipe, a.ops[0] && a.ops[0].op === 'arc' && B.aa > 0 ? 1 : -1);
   _evAtk.atkId = a.id; _evAtk.phase = 'wind'; _evAtk.serial = b.atkSerial; emit('hunt:attack', _evAtk);
   sound(b, 'wind', b.x, b.z, a.heavy ? 1 : 0.7);
 }
@@ -1478,7 +1506,7 @@ function startAttack(b, i) {
 function endAttack(b, cancelled) {
   const B = b._; if (!b.atk) return;
   for (let i = 0; i < B.runN; i++) { const R = B.runs[i]; if (R.st < 2 || cancelled) dropRun(b, R); R.st = 2; }
-  const was = b.phase, id = b.atk.id;
+  const was = b.phase, id = b.atk.id; if (B.final) endLast(b, cancelled);
   B.runN = 0; b.atk = null; b.phase = null; b.phaseT = 0; b.phaseDur = 0; B.atkId = ''; B.eyeLock = false; B.beam(false);
   if (b.buried) { b.buried = false; B.r.dirty = true; }
   B.r.spin = wrapAngle(B.r.spin); B.sinkGoal = 0; B.r.blink = 1; B.lureUp = false; B.motion = '';
@@ -1517,6 +1545,11 @@ const chestOf = (b) => b._.r.M.len * 0.36 * b.scale;
 function stepAttack(b, dt) {
   const B = b._, a = b.atk; if (!a) return;
   b.phaseT += dt; B.at += dt;
+  if (B.final) {
+    const core = coreOf(), beat = floor(B.at / 0.55); if (b.phase === 'wind' && beat !== B.beat) { B.beat = beat; fx('dust', b.x + rr(-2, 2), b.groundY, b.z + rr(-2, 2), 'none', 1.4); shake(b, 0.05 + 0.03 * beat, b.x, b.z); }
+    if (!B.mirror && (B.turned || (core && b.phase === 'wind' && resort.broken(core)))) { endAttack(b, true); toState(b, 'topple', LAST.open, 'stand'); return; }
+    if (b.phase === 'rec') endLast(b, false);
+  }
   const t = B.at, wind = B.windEnd = b.phase === 'wind' ? b.phaseDur : B.windEnd;
   if (b.phase === 'wind') {
     if (b.phaseT < b.phaseDur - LOCK) {                          // it keeps you in front of it (or behind it, for a kick)
@@ -1682,7 +1715,7 @@ const RUN = {
   },
   lob(b, R, t, dt, op) {
     while (R.i < op.n && t >= R.t0 + R.i * op.gap) {
-      const i = R.i++, B = b._; bonePoint(b, op.at || 'head', _q); const a = rr(0, TAU), d = i ? sqrt(rnd()) * op.spread : 0, x = B.ax + sin(a) * d + (i && b.id === 'kilnback' ? B.tvx * 0.8 : 0), z = B.az + cos(a) * d + (i && b.id === 'kilnback' ? B.tvz * 0.8 : 0);
+      const i = R.i++, B = b._; bonePoint(b, op.at || 'head', _q); const a = rollIn(R, 0, TAU), d = i ? sqrt(roll(R)) * op.spread : 0, x = B.ax + sin(a) * d, z = B.az + cos(a) * d;
       warn('circle', x, z, 0, op.aoe, 0, op.flight, R.el);
       shot(b, R, _q.x, _q.y + 0.3, _q.z, 0, 0, 0, 0.45, 0, op.aoe, op.visual, 0, x, z, op.flight);
       const p = G.player.pos; if (hypot(p.x - x, p.z - z) < op.aoe + 1) cueAt(b, 'lob', op.flight, x, heightAt(x, z) + 0.5, z);
@@ -1704,7 +1737,7 @@ const RUN = {
   },
   rain(b, R, t, dt, op, k) {
     while (R.i < op.n && t >= R.t0 + R.i * op.gap) {
-      const i = R.i++, q = R.subs[i % 14], hero = op.at === 'hero', a = hero ? rr(0, TAU) : (i + rr(-0.3, 0.3)) / op.n * TAU, d = hero ? (i ? sqrt(rnd()) * op.spreadR : 0) : lerp(0.62, 1, rnd()) * op.spreadR, cx = hero ? b._.ax : R.x, cz = hero ? b._.az : R.z;
+      const i = R.i++, q = R.subs[i % 14], hero = op.at === 'hero', a = hero ? rollIn(R, 0, TAU) : (i + rollIn(R, -0.3, 0.3)) / op.n * TAU, d = hero ? (i ? sqrt(roll(R)) * op.spreadR : 0) : lerp(0.62, 1, roll(R)) * op.spreadR, cx = hero ? b._.ax : R.x, cz = hero ? b._.az : R.z;
       q.on = true; q.x = cx + sin(a) * d; q.z = cz + cos(a) * d; q.at = t + op.delay;
       if (op.clear) { const keep = op.clear + op.radius * k, ex = q.x - b.x, ez = q.z - b.z, e = hypot(ex, ez); if (e < keep) { const w = e > 0.05 ? atan2(ex, ez) : a; q.x = b.x + sin(w) * keep; q.z = b.z + cos(w) * keep; } }   // dry under the beast
       q.h = warn('circle', q.x, q.z, 0, op.radius * k, 0, op.delay, R.el);
@@ -1777,7 +1810,7 @@ const _field = { kind: '', x: 0, z: 0, radius: 0, dur: 0, tick: 0, dmg: 0, eleme
 function patches(b, R, op, kind) {
   const h = hunt();
   for (let i = 0; i < op.n && h.field; i++) {
-    const a = (i + rr(-0.3, 0.3)) / op.n * TAU, d = i || op.at !== 'hero' ? rr(0.35, 1) * op.spread : 0, f = _field;
+    const a = (i + rollIn(R, -0.3, 0.3)) / op.n * TAU, d = i || op.at !== 'hero' ? rollIn(R, 0.35, 1) * op.spread : 0, f = _field;
     f.kind = kind; f.x = R.x + sin(a) * d; f.z = R.z + cos(a) * d; f.radius = op.radius; f.dur = op.dur; f.tick = op.tick || 0.5; f.dmg = kind === 'pool' ? R.dmg : 0; f.element = R.el; f.stamina = op.stamina || 0; f.slow = op.slow || 0; f.toll = op.toll || null; h.field(f);
   }
   R.st = 2;
@@ -1789,6 +1822,7 @@ function spray(b, R, range, arc) {
   for (let i = 0; i < 9; i++) { const a = R.yaw + (((i * 0.37) % 1) - 0.5) * arc * 0.85, d = range * (0.25 + 0.72 * ((i + 0.5) / 9)), x = R.x + sin(a) * d, z = R.z + cos(a) * d; fx(R.el === 'none' ? 'dust' : 'elemBurst', x, heightAt(x, z) + 0.5, z, R.el, R.el === 'none' ? 2 : 1, 1.6); }
 }
 function crash(b, R, stone, x, z) {
+  if (b._.mirror) return;                                         // the leading page says whether it ran into something
   const kind0 = R.op.crash || 'none', B = b._, stick = kind0 === 'stick' && !b.flags.hornless, kind = kind0 === 'stick' && !stick ? 'topple' : kind0, dur = HUNT_TUNE.crashDur;
   R.cue = uncue(R.cue); _evCrash.x = x; _evCrash.z = z; _evCrash.kind = kind; emit('hunt:crash', _evCrash);
   fx('landing', x, b.groundY, z, 'none', 2.2); fx('dust', x, b.groundY + 1, z, 'none', 2.6); shake(b, HUNT_TUNE.shake.crash, x, z); sound(b, 'slam', x, z, 1.2);
@@ -1816,13 +1850,16 @@ function attackPose(b, out) {
     const side = flipSide(n - 1), tl = B.contacts[n - 1], hold = c.keep ? max(0.12, B.actEnd - tl) : 0.14, left = max(0.3, (b.phase === 'rec' ? b.phaseDur : b.atk.rec) * 0.75), u = clamp01((t - tl - hold - (b.atk.stuck || 0) * 0.8) / left), e = 1 - easeInOut(u);
     for (let k = 0; k < NCH; k++) out[k] = c.a[k] * (side < 0 ? MIRROR[k] : 1) * e;
   }
+  if (B.final && b.phase === 'wind') {
+    const g = easeInOut(clamp01(t / 0.5)), up = easeInOut(clamp01((t / b.phaseDur - 0.5) / 0.18)); for (let q = 0; q < NCH; q++) out[q] = lerp(lerp(B.fromAct[q], GATHER[q], g), out[q], up);
+    const k = clamp01(t / (b.phaseDur - 0.3)) * clamp01((b.phaseDur - t) / 0.15); out[CH.shake] += (0.1 + 0.35 * k * k) * k; out[CH.puff] = max(out[CH.puff], k); out[CH.jaw] = max(out[CH.jaw], 0.75 * k); }
 }
 
 // -----------------------------------------------------------------------------
 // 8. MOVING ABOUT
 // -----------------------------------------------------------------------------
 const AN = HUNT_TUNE.anger, VG = HUNT_TUNE.vigor;
-const speedOf = (b) => b.speedMul * b.slowMul * (b.rage ? AN.speed : 1) * (b.winded ? VG.speed : 1) * (b.waterlogT > 0 ? TOLLS.tide.speed : 1) * (b.flags.heavyStep ? 0.85 : 1) * (gs(b).speed || 1);
+const speedOf = (b) => b.speedMul * b.slowMul * (b.rage ? AN.speed : 1) * (b._.stand ? LAST.pace : 1) * (b.winded ? VG.speed : 1) * (b.waterlogT > 0 ? TOLLS.tide.speed : 1) * (b.flags.heavyStep ? 0.85 : 1) * (gs(b).speed || 1);
 /** Turn toward a heading at a limited rate; returns how far off it still is. */
 function turnTo(b, yaw, rate, dt) {
   const B = b._, d = angleDelta(b.yaw, yaw), v = rate * (b.winded ? VG.turn : 1) * (b.waterlogT > 0 ? 0.85 : 1) * (b.flags.deaf ? 0.9 : 1) * b.slowMul;
@@ -1989,7 +2026,7 @@ function paintWeather(b) {
 }
 function go(b, dest, why) {
   const B = b._; if (!dest || !setPath(b, dest)) return false;
-  B.why = why; B.habit = ''; if (b.atk) endAttack(b, true);
+  B.why = why; B.habit = ''; B.rearT = 0; B.guardT = 2.5; if (b.atk) endAttack(b, true);
   if (b.data.hover && !B.limping && why !== 'limp') { b.aloft = true; B.altGoal = b.data.hover; }
   setState(b, 'travel'); return true;
 }
@@ -1998,12 +2035,12 @@ function moveOn(b, dest) {
   const B = b._, L = b.data.areas; let to = dest;
   if (!to || to === b.area) to = L[(L.indexOf(b.area) + 1) % L.length];
   if (to === b.area) return false;
-  B.notice = 0; B.gest = '';                                     // `aware` stays: it is changing ground, not forgetting you
+  B.rears = 0; B.notice = 0; B.gest = '';                        // `aware` stays: it is changing ground, not forgetting you
   if (!go(b, to, 'move')) return false;
   _evMove.beastId = b.id; _evMove.area = to; emit('hunt:move', _evMove); return true;
 }
 function startLimp(b) {
-  const B = b._; B.limping = true; b.aware = true; if (b.rage) endRage(b, false); if (b.aloft) land(b);
+  const B = b._; if (!B.limping) B.heelT = 0; B.limping = true; B.rearT = 0; B.resume = ''; b.holdOn = true; b.aware = true; if (b.rage) endRage(b, false); if (b.aloft) land(b);
   if (b.atk) endAttack(b, true); B.gest = ''; if (!B.told) { B.told = true; tell(b, 'hunt:limp'); sound(b, 'yelp', b.x, b.z, 0.8); }
   const L = b.data.lair, a = HUNT_AREAS[L]; if (b.area === L) { B.path = [[b.x, b.z], [a.x, a.z]]; B.pathI = 0; b.dest = L; } else setPath(b, L);
   setState(b, 'limp');
@@ -2020,7 +2057,8 @@ function timers(b, dt) {
   const B = b._, fighting = b.state === 'fight' || b.open || b.state === 'flinch';
   for (let i = 0; i < B.cd.length; i++) if (B.cd[i] > 0) B.cd[i] -= dt;
   if (b.dazzleT > 0) b.dazzleT = max(0, b.dazzleT - dt); if (b.waterlogT > 0) b.waterlogT = max(0, b.waterlogT - dt);
-  B.hurtT += dt; if (B.seenT > 0) B.seenT -= dt;
+  B.hurtT += dt; if (B.seenT > 0) B.seenT -= dt; if (B.stand && !B.final && b.state === 'fight') { B.finalT -= dt; if (b.holdOn && (B.standT += dt) > LAST.patience) b.holdOn = false; }
+  if (b.steadyT > 0) b.steadyT -= dt; if (b.firmT > 0) b.firmT -= dt;
   if (B.ghostT > 0) B.ghostT -= dt; if (B.recoil > 0) B.recoil -= dt; if (B.headT > 0) B.headT -= dt;
   if (NOT_LOW[b.state]) return;
   if (b.rage) { b.rageT -= dt; if (b.rageT <= 0) endRage(b, true); } else if (B.hurtT > 12 || !b.aware) b.anger = max(0, b.anger - AN.decay * dt);   // it cools only once it is left alone
@@ -2052,13 +2090,23 @@ function think(b, dt) {
   }
 }
 function recover(b) {
-  const B = b._; b.flags.flipped = false; B.stuck = false; B.r.dirty = true; b.healRate = 0;
+  const B = b._; if ((b.state === 'trip' || b.state === 'topple') && b.stateDur > 3) b.steadyT = HUNT_TUNE.steady; else if (b.state === 'flinch') b.firmT = HUNT_TUNE.firm; b.flags.flipped = false; B.stuck = false; B.r.dirty = true; b.healRate = 0;
   if (B.resume) { const d = B.resume; B.resume = ''; if (!B.limping && d !== b.area && go(b, d, 'move')) return; }
   if (B.limping) { startLimp(b); return; }
   if (!b.aware || b.dest) { b.aware = true; b.dest = null; B.notice = 1; B.forgetT = 0; const a = nearestArea(b); if (a) enterArea(b, a); }
   B.pause = max(B.pause, 0.35); setState(b, 'fight');
 }
 
+/** On its way to other ground, with you at its heels: it turns round for a blow or two (REAR), then goes on. */
+const REAR = { near: 11, blows: 2, most: 9, times: 2 };
+function turnOn(b, dt) {
+  const B = b._; if (B.why !== 'move' || b.aloft || B.limping || B.hid || B.rears >= REAR.times || (B.guardT -= dt) > 0 || B.dist > REAR.near) return false;
+  B.rears++; B.resume = b.dest; B.rearT = REAR.most; B.rearN = REAR.blows; B.pause = 0.1; B.idleT = 0; b.vx = b.vz = 0; sound(b, 'roar', b.x, b.z, 0.6); setState(b, 'fight'); return true;
+}
+function goOn(b, dt) {
+  const B = b._; if (!(B.rearT > 0)) return false; B.rearT -= dt; if (B.rearN > 0 && B.rearT > 0 && B.dist < 16) return false;
+  const to = B.resume; B.resume = ''; B.rearT = 0; return !!to && go(b, to, 'move');
+}
 function unaware(b, dt) {
   const B = b._, D = b.data, S = D.speed;
   // something has rung a dinner bell
@@ -2077,6 +2125,7 @@ function unaware(b, dt) {
   }
   if (B.glance > 0) B.glance -= dt; else { const a = B.t * 0.35; B.look = B.notice > 0.45; if (!B.look && b.state === 'idle' && !B.habit) { B.look = true; B.lx = b.x + sin(b.yaw + sin(a) * 1.1) * 12; B.lz = b.z + cos(b.yaw + sin(a) * 1.1) * 12; B.ly = b.groundY + 2 + sin(a * 1.7); } }
   if (moving) {
+    if (busy && b.aware && turnOn(b, dt)) return;
     const fast = busy ? (D.speed.fly && b.aloft ? S.fly * 0.75 : S.run * 0.82) : (b.aloft && S.fly ? S.fly * 0.45 : S.walk);
     if (followPath(b, fast, dt)) {
       const why = B.why; if (b.aloft) land(b); enterArea(b, b.dest);
@@ -2124,7 +2173,7 @@ function choose(b, slackIn = 0, slackOut = 0) {
   return -1;
 }
 function begin(b, i) {
-  const B = b._; B.errA = b.flags.halfBlind ? (rnd() < 0.5 ? -0.15 : 0.15) : 0; B.idleT = 0; B.want = -1; startAttack(b, i);
+  const B = b._; B.errA = b.flags.halfBlind ? (rnd() < 0.5 ? -0.15 : 0.15) : 0; B.idleT = 0; B.want = -1; if (B.rearT > 0) B.rearN--; startAttack(b, i);
 }
 const SMOKE_FORGET = 6;                                        // s in smoke after which the chase is off
 function fight(b, dt) {
@@ -2139,10 +2188,11 @@ function fight(b, dt) {
   if (stepGesture(b, dt)) return;
   // losing interest
   if (B.hid || B.d > 45 || !(G.player.alive !== false)) { if (!B.hid) B.forgetT += dt; if (B.forgetT > D.senses.forget) { calm(b); const n = nearestArea(b); if (n) { b.area = n; const a = HUNT_AREAS[n]; if (hypot(a.x - b.x, a.z - b.z) > a.r) { B.path = [[b.x, b.z], [a.x, a.z]]; B.pathI = 0; b.dest = n; B.why = 'roam'; setState(b, 'travel'); return; } } roam(b, rr(40, 90)); return; } } else B.forgetT = 0;
+  if (goOn(b, dt)) return;
   // the long arc of a hunt
   if (b.frac <= HUNT_TUNE.limpAt && b.frac > 0 && !B.rested && !B.limping) { startLimp(b); return; }
   const ph = D.phases || MOVES;
-  if (B.moves < ph.length && b.frac <= ph[B.moves].below && !B.limping) { const q = ph[B.moves++]; if (q.move !== false && moveOn(b, q.last)) return; }
+  if (B.moves < ph.length && b.frac <= ph[B.moves].below && !B.limping && !B.stand && !(B.rearT > 0)) { const q = ph[B.moves++]; if (q.move !== false && moveOn(b, q.last)) return; }
   if (!b.rage && b.anger >= AN.need * Math.pow(AN.growth, B.rageN) * B.angerMul && !B.limping) { startRage(b); return; }
   // the moth's rhythm: up a while, down a while
   if (D.hover) { B.airT += dt; const g = D.gauge; if (!b.aloft && B.airT > g.grounded && !B.limping && !b.winded) { gesture(b, 'lift'); return; } if (b.aloft && B.airT > g.aloft) { land(b); B.pause = 0.9; } }
@@ -2150,6 +2200,7 @@ function fight(b, dt) {
   if (B.pause > 0) { B.pause -= dt * (b.winded ? 0.75 : 1); turnTo(b, B.aYaw, S.turn * 0.75, dt); B.spd = damp(B.spd, 0, 5, dt); return; }
   if (B.recoil > 0) return;
   while (B.queueN > 0) { const i = B.queue[0]; B.queue[0] = B.queue[1]; B.queue[1] = B.queue[2]; B.queueN--; const a = D.attacks[i]; if (usable(b, i) && B.dist <= a.range[1] * 1.3 + 1 && facing(b, a)) { begin(b, i); return; } }
+  if (B.stand && B.finalT <= 0 && !b.aloft && B.dist < LAST.near && !b.winded && lastBlow(b)) return;
   if (B.r.free > 0.35 && B.alt < 0.3) { turnTo(b, B.aYaw, S.turn * 0.4, dt); return; }     // legs back under it first
   B.idleT += dt;
   // chains
@@ -2172,11 +2223,13 @@ const MOVES = [{ below: 0.72 }, { below: 0.45 }];
 
 function limp(b, dt) {
   const B = b._, S = b.data.speed, end = B.path && B.path[B.path.length - 1]; B.look = B.dist < 16 && sin(B.t * 0.7) > 0.2;
-  if (B.grudge > 0.03 && B.dist < 9) { B.pause = 0; setState(b, 'fight'); return; }     // cornered: it turns round once
+  if (B.dist < 14) B.heelT += dt;
+  if ((B.grudge > 0.015 && B.dist < 9) || (B.heelT > LAST.heels && B.dist < 14)) { makeStand(b); return; }                          // hurt again, or with you at its heels: it turns round, and will not run again
   const near = end && hypot(b.x - end[0], b.z - end[1]) < 5;
   if (near ? walkTo(b, end[0], end[1], S.walk, dt) < 2.2 : followPath(b, lerp(S.walk, S.run, 0.5) * HUNT_TUNE.limpSpeed, dt)) {
     if (!near && end) return;
-    enterArea(b, b.data.lair); B.limpDone = true; b.vx = b.vz = 0; setState(b, 'sleep', HUNT_TUNE.sleepMax); b.healRate = HUNT_TUNE.sleepRegen; b.aware = false; b.dest = null; sound(b, 'snore', b.x, b.z, 0.8);
+    if (B.dist < LAST.found && !B.hid) { makeStand(b); return; }                         // followed home
+    enterArea(b, b.data.lair); B.limpDone = true; b.holdOn = false; b.vx = b.vz = 0; setState(b, 'sleep', HUNT_TUNE.sleepMax); b.healRate = HUNT_TUNE.sleepRegen; b.aware = false; b.dest = null; sound(b, 'snore', b.x, b.z, 0.8);
   }
 }
 function leaving(b, dt) {
@@ -2199,7 +2252,9 @@ function posture(b, dt) {
     for (let i = 0; i < NCH; i++) g[i] = lerp(c.w[i] * e, c.a[i], hit) * o; g[CH.sink] = B.sink; return;
   }
   switch (b.state) {
-    case 'sleep': case 'quelled': key = REST.sleep; fade = 1.1; break;
+    case 'quelled':                                              // thrown back by the last blow, on its knees once more, and then it lies down
+      if (!B.folded && b.stateT < 0.6) { key = REST.thrown; fade = 0.24; } else if (!B.folded && b.stateT < 1.6) { key = REST.knees; fade = 0.32; } else { key = REST.sleep; fade = B.folded ? 1.1 : 0.7; if (!B.folded && b.stateT > 2.1) { B.folded = true; thump(b); } } break;
+    case 'sleep': key = REST.sleep; fade = 1.1; break;
     case 'topple': key = b.flags.flipped ? REST.flipped : REST.topple; fade = 0.32; break;
     case 'trip': key = REST.trip; fade = 0.22; break;
     case 'bound': key = B.stuck ? REST.stuck : REST.bound; fade = 0.2; break;
@@ -2208,12 +2263,13 @@ function posture(b, dt) {
     case 'alert': key = REST.survey; fade = 0.35; break;
     case 'idle': case 'travel': if (B.habit === 'eat') key = REST.graze; else if (B.habit && REST[B.habit] && !B.goal) key = REST[B.habit]; fade = 0.7; break;
     case 'leave': key = b.stateT > 0.4 && b.stateT < 1.2 ? CLIPS.shake.a : ZERO; fade = 0.35; break;
-    default: key = b.winded ? REST.winded : ZERO; fade = 0.35;
+    default: key = b.winded ? REST.winded : B.stand ? REST.stand : b.frac <= 1 / 3 ? REST.worn : ZERO; fade = 0.35;
   }
   if (B.poseKey !== key) { r.from.set(r.ch); r.fadeT = 0; r.fadeD = fade; B.poseKey = key; }
   g.set(key); g[CH.sink] = B.sink;
   if (B.habit && b.state === 'idle') { if (B.habit === 'scratch' || B.habit === 'dig') g[CH.pawR] = 0.35 + 0.35 * sin(B.t * 9); if (B.habit === 'headbutt') g[CH.fwd] = 0.5 * max(0, sin(B.t * 2.4)) ** 6; if (B.habit === 'graze') g[CH.np] += 0.06 * sin(B.t * 3); }
   if (b.state === 'topple') { g[CH.shake] = 0.25 * clamp01(b.stateT / b.stateDur * 1.5); if (b.stateDur - b.stateT < 1.1) { const u = clamp01((b.stateDur - b.stateT) / 1.1); for (let i = 0; i < NCH; i++) g[i] *= 0.35 + 0.65 * u; } }
+  if (b.state === 'fight' && !b.winded && b.frac <= 1 / 3) { const w = B.stand ? 1 : 0.5, h = sin(B.t * (B.stand ? 5.2 : 3.4)); g[CH.down] += 0.035 * w * h; g[CH.np] -= 0.05 * w * h; g[CH.jaw] += 0.1 * w * h; }      // it pants
   if (b.state === 'bound') g[CH.bend] = 0.35 * sin(B.t * 6);
 }
 
@@ -2242,7 +2298,7 @@ export function createBeast(beastId, opts = EMPTY) {
   const b = {
     id: beastId, data: D, scale: opts.scale || 1, hard, speedMul: (opts.speedMul || 1) * (hard ? HUNT_TUNE.hard.speed : 1),
     x, y: gy, z, yaw: opts.yaw === undefined ? rr(-PI, PI) : opts.yaw, vx: 0, vz: 0, groundY: gy, state: 'idle', stateT: 0, stateDur: 0, aware: false, targetKind: 'hero',
-    atk: null, phase: null, phaseT: 0, phaseDur: 0, atkSerial: 0, area: a0, dest: null, aloft: false, buried: false, open: false, rage: false, rageT: 0, anger: 0, vigor: VG.max, winded: false, windedT: 0,
+    atk: null, phase: null, phaseT: 0, phaseDur: 0, atkSerial: floor(rnd() * 60000), area: a0, dest: null, aloft: false, buried: false, open: false, rage: false, rageT: 0, anger: 0, vigor: VG.max, winded: false, windedT: 0,
     gauge: D.gauge ? D.gauge.start || 0 : 0, gaugeState: null, weather: null, flags: {}, dazzleT: 0, waterlogT: 0, slowMul: 1, caps: new Float32Array(7 * n),
     parts: D.parts.map((p, i) => ({ id: p.id, data: p, index: i, stage: 0, broken: false, severed: false, active: true, glow: 0 })), loose: null, root: null, frac: 1, hitFlash: 0, hitPart: -1,
     healRate: 0, proxy: { boss: true, hunt: true, x, y: gy, z, radius: D.radius * (opts.scale || 1), id: HUNT_TUNE.coreId }, _: null,
@@ -2284,7 +2340,7 @@ export function updateBeast(b, dt) {
   if (!(dt > 0)) { paint(b, 0); return; }
   dt = min(dt, 0.1); const ox = b.x, oz = b.z; b.stateT += dt;
   if (B.first) { B.first = false; const ph = b.data.phases || MOVES; while (B.moves < ph.length && b.frac <= ph[B.moves].below) B.moves++; }   // a hunt picked up again from a save
-  sense(b, dt); timers(b, dt); think(b, dt);
+  if (B.mirror) B.mirror(b, dt); else { sense(b, dt); timers(b, dt); think(b, dt); }                      // mirror: another hunter's page leads it (hunts/follow.js)
   if (b.state === 'gone') return;
   if (b.atk) stepAttack(b, dt);
   if (B.slide > 0.2) { B.slide = damp(B.slide, 0, 4, dt); shift(b, b.x + sin(B.slideYaw) * B.slide * dt, b.z + cos(B.slideYaw) * B.slide * dt, false); }
@@ -2306,11 +2362,11 @@ export function command(b, name, arg = EMPTY) {
   if (name === 'leave') { if (st === 'leave') return false; if (b.atk) endAttack(b, true); B.gest = ''; b.aware = false; if (b.aloft) land(b); b.flags.flipped = false; B.stuck = false; if (b.rage) endRage(b, false); b.winded = false; B.leaveD = undefined; B.fade = 0; setState(b, 'leave'); return true; }
   if (st === 'quelled' || st === 'leave') return false;
   switch (name) {
-    case 'quell': if (b.atk) endAttack(b, true); B.gest = ''; b.aware = false; B.falling = B.alt > 0.6; b.aloft = false; B.altGoal = 0; B.limping = false; B.stuck = false; b.flags.flipped = false; if (b.rage) endRage(b, false); b.winded = false; b.vx = b.vz = 0; B.slide = 0; if (b.gauge) b.gauge = 0; setState(b, 'quelled'); sound(b, 'sigh', b.x, b.z, 1); fx('elemBurst', b.x, b.groundY + 1.6, b.z, 'lumen', 1.6, 4); for (const w of B.waves) if (w.on) { w.on = false; w.mesh.visible = false; w.cue = uncue(w.cue); } return true;
+    case 'quell': B.folded = !!arg.still; B.stand = false; if (b.atk) endAttack(b, true); B.gest = ''; b.aware = false; B.falling = B.alt > 0.6; b.aloft = false; B.altGoal = 0; B.limping = false; B.stuck = false; b.flags.flipped = false; if (b.rage) endRage(b, false); b.winded = false; b.vx = b.vz = 0; B.slide = 0; if (b.gauge) b.gauge = 0; setState(b, 'quelled'); sound(b, 'sigh', b.x, b.z, 1); fx('elemBurst', b.x, b.groundY + 1.6, b.z, 'lumen', 1.6, 4); for (const w of B.waves) if (w.on) { w.on = false; w.mesh.visible = false; w.cue = uncue(w.cue); } return true;
     case 'flinch': {
       const part = arg.partIndex >= 0 ? b.parts[arg.partIndex] : null; if (part && part.data.bone === 'head') B.headT = 1.5;
       if (part && b.aloft && (part.data.bone === 'wingL' || part.data.bone === 'wingR')) { toState(b, 'topple', HUNT_TUNE.wingCrashDur, 'fall'); return true; }
-      if (b.open || B.gest === 'lift' || B.falling) return false; if (b.atk && b.phase === 'act') return false;
+      if (b.open || B.gest === 'lift' || B.falling || B.final) return false; if (b.atk && b.phase === 'act') return false;
       if (b.atk) endAttack(b, true); B.gest = ''; B.flinchSide ^= 1; b.vx = b.vz = 0; if (st === 'travel' && B.why === 'move') B.resume = b.dest; else if (!b.aware && st !== 'limp') { b.aware = true; b.dest = null; } setState(b, 'flinch', dur || HUNT_TUNE.flinchDur); sound(b, 'yelp', b.x, b.z, 0.7); return true;
     }
     case 'trip': if (st === 'topple' || st === 'held') return false; toState(b, 'trip', dur || HUNT_TUNE.tripDur, 'trip'); B.tripSide = arg.side || 0; wakeUp(b); return true;
@@ -2324,8 +2380,8 @@ export function command(b, name, arg = EMPTY) {
     case 'dazzle': b.dazzleT = max(b.dazzleT, dur || TOLLS.lumen.dur); if (b.aloft) { toState(b, 'topple', HUNT_TUNE.wingCrashDur, 'fall'); } else if (b.atk && b.phase === 'wind') endAttack(b, true); sound(b, 'yelp', b.x, b.z, 0.5); return true;
     case 'waterlog': b.waterlogT = max(b.waterlogT, dur || TOLLS.tide.dur); return true;
     case 'lure': if (b.rage || b.aware || b.open || st === 'fight' || st === 'flinch' || st === 'limp' || arg.x === undefined || (st === 'travel' && B.why !== 'roam')) return false; B.lureT = dur || 14; B.lux = arg.x; B.luz = arg.z; B.habit = ''; B.goal = false; b.dest = null; if (b.aloft) land(b); setState(b, 'idle'); return true;
-    case 'repel': if (b.rage || b.open || st === 'limp' || B.limping) return false; return moveOn(b);
-    case 'travel': if (b.open || !HUNT_AREAS[arg.area] || arg.area === b.area) return false; return moveOn(b, arg.area);
+    case 'repel': if (b.rage || B.stand || b.open || st === 'limp' || B.limping) return false; return moveOn(b);
+    case 'travel': if (b.open || B.stand || !HUNT_AREAS[arg.area] || arg.area === b.area) return false; return moveOn(b, arg.area);
     case 'lose': if (b.open || st === 'limp') return false; calm(b); roam(b, rr(40, 90)); return true;
   }
   return false;
@@ -2365,6 +2421,8 @@ function severPart(b, i, quiet) {
   b.loose = { x, y: max(y, heightAt(x, z) + 0.6), z, resting: false, vx: sin(yaw) * 3.4, vy: 7.5, vz: cos(yaw) * 3.4, w: a * 4, yaw: b.yaw, roll: 0, t: 0, done: false, rad: max(0.15, lerp(b.data.rig.tail.r0, b.data.rig.tail.r1, 0.5) * b.scale), len: (T.n - cut) * T.len * b.scale };
   sound(b, 'crack', b.x, b.z, 1); sound(b, 'yelp', b.x, b.z, 1); fx('hitSpark', x, y, z, 'none', 2.4); fx('dust', x, y, z, 'none', 1.6);
 }
+/** For hunts/follow.js: what a followed beast is moved with. */
+export const inner = { LAST, setState, toState, startAttack, endAttack, gesture, stepGesture, startLimp, roam, enterArea, nearestArea };
 export function applySever(b, partIndex) { if (b && b.parts[partIndex]) severPart(b, partIndex, false); }
 export function capPoint(b, partIndex, k, out) {
   const c = b.caps, o = partIndex * 7; out.x = lerp(c[o], c[o + 3], k); out.y = lerp(c[o + 1], c[o + 4], k); out.z = lerp(c[o + 2], c[o + 5], k); return out;

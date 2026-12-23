@@ -9,8 +9,9 @@
 import * as THREE from 'three';
 import { AIR, HERO, POST, QUALITY, REGIONS, REGION_IDS, SHADOW, WEATHER_LOOK, GRASS, GLSL, PACK, lin, luma, mix3, timeAt, writePack, writeView } from './palette.js';
 import { installLook } from './hooks.js';
+import { onRestored } from '../../daylight/restored.js';
+import { keepShadows, sort } from '../../daylight/shadows.js';   // still scenery and moving figures in one shadow map
 
-const DEG = Math.PI / 180, STEP = SHADOW.stepDeg * DEG;
 const ease = (from, to, rate, dt) => to + (from - to) * Math.exp(-rate * dt);
 const LOW_GPU = /Intel|UHD|Iris|Radeon Graphics|Mali|Adreno|SwiftShader/i;
 /** Any colour the lab is likely to pass -> linear [r,g,b]. Arrays are taken as already linear. */
@@ -79,7 +80,7 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
   if (!scene.fog) scene.fog = new THREE.Fog('#ffffff', 1, 1000);
   const sun = new THREE.DirectionalLight('#ffffff', Math.PI), ambient = new THREE.AmbientLight('#ffffff', Math.PI);
   sun.name = 'look.sun'; ambient.name = 'look.ambient'; sun.castShadow = true;
-  const cam = sun.shadow.camera, half = SHADOW.box / 2, texel = SHADOW.box / SHADOW.map;
+  const cam = sun.shadow.camera, half = SHADOW.box / 2, kept = keepShadows(renderer, scene, sun, SHADOW.box, SHADOW.map);
   sun.shadow.mapSize.set(SHADOW.map, SHADOW.map); sun.shadow.bias = SHADOW.bias; sun.shadow.normalBias = SHADOW.normalBias;
   Object.assign(cam, { left: -half, right: half, top: half, bottom: -half, near: SHADOW.near, far: SHADOW.far }); cam.updateProjectionMatrix();
   scene.add(sun, sun.target, ambient);
@@ -89,7 +90,7 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
   const front = (m) => { if (m.shadowSide === null && m.side === THREE.FrontSide) m.shadowSide = THREE.FrontSide; };
   const adopt = () => scene.traverse((o) => {
     if (o.isLight) { if (o !== sun && o !== ambient && o.visible && !o.userData.keepLight) { old.lights.add(o); o.visible = false; } }
-    else if (o.isMesh && o.castShadow && o.material) Array.isArray(o.material) ? o.material.forEach(front) : front(o.material);
+    else if (o.isMesh && o.castShadow && o.material) { sort(o); Array.isArray(o.material) ? o.material.forEach(front) : front(o.material); }
   });
   adopt();
 
@@ -120,14 +121,15 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
   const R = REGION_IDS.map((id) => ({ haze: lin(REGIONS[id].haze), hazeMix: REGIONS[id].hazeMix, density: REGIONS[id].density, start: REGIONS[id].start }));
   const wNow = new Float32Array(R.length), wTo = new Float32Array(R.length), air = { haze: [0, 0, 0], hazeMix: 0, density: 1, start: 24 };
   const skyNow = { ...WEATHER_LOOK.clear }; let skyTo = WEATHER_LOOK.clear, over = {}, clock = hour, time = null, seconds = 0, sinceScan = 9, view = 'final';
-  const focus = new THREE.Vector3(), fwd = new THREE.Vector3(), dir = new THREE.Vector3(), mx = new THREE.Matrix4(), ax = new THREE.Vector3(), ay = new THREE.Vector3(), az = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), zero = new THREE.Vector3(), sky = new THREE.Color();
+  const focus = new THREE.Vector3(), fwd = new THREE.Vector3(), dir = new THREE.Vector3(), ax = new THREE.Vector3(), sky = new THREE.Color();
 
   function setRegion(r, instant = false) {
     for (let i = 0; i < R.length; i++) wTo[i] = typeof r === 'string' ? +(REGION_IDS[i] === r) : (Array.isArray(r) || ArrayBuffer.isView(r) ? r[i] : r[REGION_IDS[i]]) || 0;
     let s = 0; for (const v of wTo) s += v; if (!(s > 0)) { wTo[0] = 1; s = 1; } for (let i = 0; i < R.length; i++) wTo[i] /= s;
     if (instant) wNow.set(wTo);
   }
-  function setWeather(id, instant = false) { skyTo = WEATHER_LOOK[id] || WEATHER_LOOK.clear; if (instant) Object.assign(skyNow, skyTo); }
+  /** A name, eased here; or a set of amounts that is already eased (daylight/), taken as it is. */
+  function setWeather(id, instant = false) { if (id && typeof id === 'object') { for (const k in skyNow) skyNow[k] = id[k]; skyTo = skyNow; return; } skyTo = WEATHER_LOOK[id] || WEATHER_LOOK.clear; if (instant) Object.assign(skyNow, skyTo); }
   function refreshTime() {
     time = timeAt(clock, { azOffset }); if (over.sunDir) time.sunDir = over.sunDir; if (over.sunColor) time.K = over.sunColor; if (over.shadeColor) time.S = over.shadeColor; if (over.skyHorizon) time.haze = over.skyHorizon; if (over.exposure != null) time.exposure = over.exposure;
     time.hour = clock; time.weather = skyNow;                      // skyNow.cloud = cover for the clouds; same object every time, always current
@@ -146,16 +148,12 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
     let H = mix3([y, y, y], K, HERO.tintShare); const lift = Math.max(1, time.minLuma / Math.max(1e-4, luma(H))) * (HERO.flatLit + (1 - HERO.flatLit) * key);
     const amb = 1 - (1 - HERO.ambient) * key;                      // as key fades the sun's share moves into the ambient, so the sun/moon swap never flips a face
     sun.color.setRGB(H[0] * lift * (1 - amb), H[1] * lift * (1 - amb), H[2] * lift * (1 - amb)); ambient.color.setRGB(H[0] * lift * amb, H[1] * lift * amb, H[2] * lift * amb);
-    // turn in 0.2 degree steps, then snap the centre to whole texels in light space
-    const s = time.sunDir, el = Math.round(Math.asin(s[1]) / STEP) * STEP, a = Math.round(Math.atan2(s[0], s[2]) / STEP) * STEP;
-    dir.set(Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)); mx.lookAt(dir, zero, up).extractBasis(ax, ay, az);
     camera.getWorldDirection(fwd); fwd.y = 0; const l = fwd.length(); if (l > 1e-3) fwd.multiplyScalar(SHADOW.ahead * Math.min(1, l * 2) / l);   // looking straight down: stay on the player
-    fwd.add(focus); const x = Math.round(fwd.dot(ax) / texel) * texel, yy = Math.round(fwd.dot(ay) / texel) * texel, z = fwd.dot(az);
-    const c = sun.target.position.set(0, 0, 0).addScaledVector(ax, x).addScaledVector(ay, yy).addScaledVector(az, z); sun.position.copy(c).addScaledVector(dir, SHADOW.distance);
+    kept.aim(dir.fromArray(time.sunDir), fwd.add(focus), seconds, SHADOW.distance); PACK[40] = kept.off[0]; PACK[41] = kept.off[1];
   }
 
   // ---------- GPU timer: one query for the scene, one for the post chain, read back a few frames later ----------
-  const TQ = gl.getExtension('EXT_disjoint_timer_query_webgl2'), waiting = [], pool = []; let sceneMs = 0, open = false;
+  let TQ = gl.getExtension('EXT_disjoint_timer_query_webgl2'), waiting = [], pool = []; let sceneMs = 0, open = false;
   const begin = (kind) => { if (!TQ || waiting.length > 12) return; const q = pool.pop() || gl.createQuery(); gl.beginQuery(TQ.TIME_ELAPSED_EXT, q); waiting.push([kind, q]); open = true; };
   const end = () => { if (open) gl.endQuery(TQ.TIME_ELAPSED_EXT); open = false; };
   function poll() {
@@ -191,7 +189,7 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
   }
 
   const look = {
-    sun, ambient, stats,
+    sun, ambient, stats, shadows: kept.stats,
     /** The current timeAt() result with overrides applied, plus hour and weather {density, light, key, grey, cloud}. */
     get time() { return time; },
     get stage() { return view; },
@@ -206,12 +204,14 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
       R.forEach((r, i) => { const w = wNow[i] / s; if (!w) return; air.hazeMix += r.hazeMix * w; air.density += r.density * w; air.start += r.start * w; for (let k = 0; k < 3; k++) air.haze[k] += r.haze[k] * w; });
       writePack(time, air, skyNow);
       if (look.flash > 0) for (let i = 0; i < 12; i++) if (i % 4 < 3) PACK[i] = PACK[i] * (1 + look.flash * .5) + look.flash * .10;   // lightning lifts light, shade and haze together
+      if (look.mood) look.mood(PACK);                              // a great foe turns the sky (src/epic/mood.js)
       const g = .5 + .3 * Math.sin(seconds * .37) + .2 * Math.sin(seconds * .83 + 1.7), wl = Math.hypot(wind.x, wind.z) || 1;
       writeView(camera.fov, sceneRT.width, sceneRT.height, Q.ink, seconds, wind.x / wl, wind.z / wl, Math.min(1, g * (1 + skyNow.grey)));
       if ((sinceScan += d) > 1) { sinceScan = 0; adopt(); }
       if (camera.parent === null) camera.updateMatrixWorld(); light();
       const clear = renderer.autoClear, exp = renderer.getRenderTarget(); renderer.autoClear = true; renderer.info.reset();
       renderer.setRenderTarget(sceneRT); renderer.setClearColor(sky.setRGB(PACK[8], PACK[9], PACK[10]), 1);   // no sky mesh yet? then the empty part is haze, not black
+      renderer.shadowMap.needsUpdate = true;                       // in every picture: only the movers are drawn anew (daylight/shadows.js)
       begin('scene'); renderer.render(scene, camera); end(); stats.calls = renderer.info.render.calls; stats.triangles = renderer.info.render.triangles;
       begin('post'); post(); end();
       renderer.setRenderTarget(exp); renderer.autoClear = clear;
@@ -234,9 +234,9 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
       scale = k; msaa = m; fxaa = !msaa; sceneMs = 0; stats.gpuMs = stats.postMs = null; build();
     },
     /** Lets go of the picture buffers (a hidden tab); setSize() makes them again. */
-    freeTargets() { free(); },
+    freeTargets() { free(); kept.free(); },
     /** One frame, now, with every ease finished. */
-    snap(h, r, w) { sinceScan = 9; if (h != null) look.setTimeOfDay(h); if (r != null) setRegion(r, true); else wNow.set(wTo); if (w != null) setWeather(w, true); else Object.assign(skyNow, skyTo); look.render(0); return time.name; },
+    snap(h, r, w) { sinceScan = 9; kept.again(); if (h != null) look.setTimeOfDay(h); if (r != null) setRegion(r, true); else wNow.set(wTo); if (w != null) setWeather(w, true); else Object.assign(skyNow, skyTo); look.render(0); return time.name; },
     /** Cost of the scene and of the post chain in ms, timed on the CPU with a forced GPU sync. Blocks; for test pages. */
     measure(n = 40) {
       const px = new Uint8Array(4), sync = () => { renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
@@ -245,13 +245,14 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
     },
     dispose() {
       free(); for (const k in M) M[k].dispose(); quad.geometry.dispose(); [...pool, ...waiting.map((q) => q[1])].forEach((q) => gl.deleteQuery(q)); waiting.length = pool.length = 0;
-      scene.remove(sun, sun.target, ambient); sun.shadow.dispose(); sun.dispose(); ambient.dispose(); old.lights.forEach((o) => { o.visible = true; }); old.lights.clear();
+      kept.dispose(); scene.remove(sun, sun.target, ambient); sun.shadow.dispose(); sun.dispose(); ambient.dispose(); old.lights.forEach((o) => { o.visible = true; }); old.lights.clear();
       scene.fog = old.fog; renderer.toneMapping = old.tone; renderer.shadowMap.enabled = old.shadowOn; renderer.shadowMap.type = old.shadowType; renderer.info.autoReset = old.autoReset;
       renderer.setPixelRatio(old.ratio); renderer.setSize(css.x, css.y); if (window.__t === hook) delete window.__t;
     },
   };
   const hook = (h, r, w) => look.snap(h, r, w);
   
+  onRestored(renderer, () => { TQ = gl.getExtension('EXT_disjoint_timer_query_webgl2'); waiting.length = pool.length = 0; open = false; kept.restored(); build(); });
   setRegion(region, true); setWeather(weather, true); refreshTime(); look.quality(tier);
   writePack(time, { ...REGIONS.meadow, haze: lin(REGIONS.meadow.haze) }, skyNow); light();        // PACK is valid before the first compile
   return look;

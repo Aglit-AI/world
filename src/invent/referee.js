@@ -6,13 +6,14 @@
 //         inv { a:'at', i, v, b, o, c }   the mover: poses of every body, oil 0..100, controls [go, turn, up, swing]
 //         inv { a:'sit', i, n } inv { a:'up' }   take a seat, leave it      inv { a:'take', i }        let me move it (a loose or empty one)
 //         inv { a:'home', i }             put mine away                     inv { a:'open', i, on }    may others build on it
-//         inv { a:'call', i, at }         bring mine to me
-//   down  inv { a:'all', l:[card] }  inv { a:'is', ...card, was? }  inv { a:'add', i, r, p }  inv { a:'gone', i, why, p }  inv { a:'cut', i, n, k, p, to:[ids] }
-//         inv { a:'at', i, v, b, o, c }  inv { a:'sit', i, n, p }  inv { a:'up', p }  inv { a:'mover', i, p }  inv { a:'open', i, on }  inv { a:'no', why, of }
-//   card  { i, o: owner, m: mover, d, b: poses, oil, by: [who pegged each part], s: [[part, player]], on: open, v }
+//         inv { a:'call', i, at }         bring mine to me                  inv { a:'hold', i, on }    on the stand (it keeps still) or let go
+//   down  inv { a:'all', l:[card] }  inv { a:'is', ...card, was? }  inv { a:'add', i, r, p, o? } (o: it lay in the yard and is theirs now)  inv { a:'gone', i, why, p }  inv { a:'cut', i, n, k, p, to:[ids] }
+//         inv { a:'at', i, v, b, o, c }  inv { a:'sit', i, n, p }  inv { a:'up', p }  inv { a:'mover', i, p }  inv { a:'open', i, on }  inv { a:'hold', i, on, p }  inv { a:'no', why, of }
+//   card  { i, o: owner, m: mover, d, b: poses, oil, by: [who pegged each part], s: [[part, player]], on: open, v, h: 1 while it stands on the stand }
 // v counts the changes to a design, so a pose for an older shape is dropped.
 import { PARTS, LIMIT } from './parts.js';
-import { cleanDesign, cleanRow, posesOf, takeOut } from './design.js';
+import { cleanDesign, cleanRow, posesOf, takeOut, lowest } from './design.js';
+import { YARD, YARD_AT, YARD_NEAR, YARD_WAIT, YARD_FAR, NOBODY } from './yard.js';
 import { rot, qMul, qNorm } from './physics.js';
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -30,11 +31,27 @@ export function cleanPose(b) {
 
 export class Referee {
   /** out: { tell(player, message), cast(message, except) } · ground(x, z) · half: edge of the world. Players: { slot, x, y, z, here, dead, away }. */
-  constructor(out, { ground, half = 598, max = LIMIT } = {}) { this.out = out; this.ground = ground; this.half = half; this.max = max; this.list = new Map(); this.next = 1; this.players = () => []; this.sweepAt = 0; }
-  card(m) { return { i: m.i, o: m.o, m: m.m, d: m.d, b: m.b, oil: m.oil, by: m.by, s: [...m.seats], on: m.on ? 1 : 0, v: m.v }; }
+  constructor(out, { ground, half = 598, max = LIMIT, yard = false } = {}) { this.yard = yard ? YARD.map((s) => ({ s, i: 0, due: 0 })) : []; this.out = out; this.ground = ground; this.half = half; this.max = max; this.list = new Map(); this.next = 1; this.players = () => []; this.sweepAt = 0; }
+  card(m) { return { i: m.i, o: m.o, m: m.m, d: m.d, b: m.b, oil: m.oil, by: m.by, s: [...m.seats], on: m.on ? 1 : 0, v: m.v, h: m.h }; }
   welcome(p) { this.out.tell(p, { t: 'inv', a: 'all', l: [...this.list.values()].map((m) => this.card(m)) }); }
   partsOf(slot) { let n = 0, big = 0, small = 0; for (const m of this.list.values()) if (m.o === slot) { n += m.d.length; if (m.d.length > 1) big++; else small++; } return { n, big, small }; }
-  get parts() { let n = 0; for (const m of this.list.values()) n += m.d.length; return n; }
+  get parts() { let n = 0; for (const m of this.list.values()) if (m.o !== NOBODY) n += m.d.length; return n; }
+  get count() { let n = 0; for (const m of this.list.values()) if (m.o !== NOBODY) n++; return n; }
+  /** The loose parts beside the workbench: laid out while somebody is near, and again some time after one was taken. */
+  layOut(all, now) {
+    if (!this.yard.length || !all.some((q) => q.here && Math.hypot(q.x - YARD_AT.x, q.z - YARD_AT.z) < YARD_NEAR)) return;
+    for (const y of this.yard) {
+      const M = this.list.get(y.i);
+      if (M && M.o === NOBODY) {
+        if (M.seats.size || Math.hypot(M.b[0][0] / 100 - y.s.x, M.b[0][2] / 100 - y.s.z) < YARD_FAR) { y.lost = 0; continue; }
+        if (!y.lost) y.lost = now; else if (now - y.lost > YARD_WAIT) { this.drop(M, 'idle'); y.lost = 0; y.idle = true; }
+        continue;
+      }
+      if (y.i && !y.due) { y.due = M || !y.idle ? now + YARD_WAIT : now; continue; } if (now < y.due) continue;
+      const { x, z, yaw } = y.s, d = y.s.d.map((r) => r.slice()), at = [x, this.ground(x, z) + lowest(d) + 0.02, z].map((v) => Math.round(v * 100)).concat([0, Math.round(Math.sin(yaw / 2) * 1000), 0, Math.round(Math.cos(yaw / 2) * 1000)]).map((v) => v || 0);
+      y.i = this.make(NOBODY, -1, d, Array.from({ length: posesOf(d) }, () => at.slice()), d.map(() => NOBODY), 100, now).i; y.due = 0; y.idle = false;
+    }
+  }
 
   /** One message from player p. Returns 0, or how bad it was (for the server's trouble count). */
   hear(p, m, now) {
@@ -47,8 +64,8 @@ export class Referee {
     return SAY[m.a].call(this, p, m, M, now) || 0;
   }
   no(p, why, m) { this.out.tell(p, { t: 'inv', a: 'no', why, of: m.a, ...(whole(m.i, 1, 1e9) ? { i: m.i } : {}) }); return 0; }
-  make(o, mover, d, b, by, oil, now, extra) {
-    const m = { i: this.next++, o, m: mover, d, b, by, oil, seats: new Map(), on: true, v: 1, at: now, near: now, ctl: [0, 0, 0, 0], bank: SLACK };
+  make(o, mover, d, b, by, oil, now, { h = 0, ...extra } = {}) {
+    const m = { i: this.next++, o, m: mover, d, b, by, oil, seats: new Map(), on: true, v: 1, at: now, near: now, ctl: [0, 0, 0, 0], bank: SLACK, h };
     this.list.set(m.i, m); this.out.cast({ t: 'inv', a: 'is', ...this.card(m), ...extra }); return m;
   }
   /** Room for `more` parts (and one more invention)? '' or the reason why not. */
@@ -56,10 +73,11 @@ export class Referee {
     const c = this.partsOf(slot), L = this.max;
     if (c.n + more > L.mineParts) return 'mine';
     if (fresh && (size > 1 ? c.big >= L.mine : c.small >= L.minePieces)) return 'mine';
-    if (this.parts + more > L.worldParts || (fresh && this.list.size >= L.world)) return 'world';
+    if (this.parts + more > L.worldParts || (fresh && this.count >= L.world)) return 'world';
     return '';
   }
   okPose(b) { return Math.abs(b[0] / 100) < this.half && Math.abs(b[2] / 100) < this.half && b[1] / 100 < this.ground(b[0] / 100, b[2] / 100) + LIMIT.high + LIMIT.size && b[1] / 100 > this.ground(b[0] / 100, b[2] / 100) - LIMIT.size - 2; }
+  hold(M, on, p) { M.h = on; this.out.cast({ t: 'inv', a: 'hold', i: M.i, on, p }); }
   setMover(M, slot) { if (M.m === slot) return; M.m = slot; M.bank = SLACK; M.ctl = [0, 0, 0, 0]; this.out.cast({ t: 'inv', a: 'mover', i: M.i, p: slot }); }
   driver(M) { for (const [n, s] of M.seats) if (PARTS[M.d[n][0]].helm) return s; return -1; }
   drop(M, why, p = -1) { this.list.delete(M.i); this.out.cast({ t: 'inv', a: 'gone', i: M.i, why, p }); }
@@ -72,11 +90,11 @@ export class Referee {
   /** About once a second. */
   tick(now) {
     if (now - this.sweepAt < 1000) return; this.sweepAt = now;
-    const all = [...this.players()], by = new Map(all.map((p) => [p.slot, p]));
+    const all = [...this.players()], by = new Map(all.map((p) => [p.slot, p])); this.layOut(all, now);
     for (const M of [...this.list.values()]) {
       for (const [, s] of M.seats) { const q = by.get(s); if (!q || q.dead || !q.here || (now - (M.sat || 0) > 4000 && flat(q, M.b[0]) > 40)) this.up(s); }
       if (all.some((q) => q.here && flat(q, M.b[0]) < 60)) M.near = now;
-      if (now - M.near > LIMIT.idle * 1000) { this.drop(M, 'idle'); continue; }
+      if (now - M.near > LIMIT.idle * 1000) { for (const y of this.yard) if (y.i === M.i) y.idle = true; this.drop(M, 'idle'); continue; }
       const q = by.get(M.m); if (!q || !q.here || q.away || flat(q, M.b[0]) > 150) { const n = this.pick(M); if (n !== M.m) this.setMover(M, n); }
     }
   }
@@ -93,14 +111,16 @@ const SAY = {
   },
   add(p, m, M) {
     if (!near(p, M.b[0], REACH + LIMIT.size)) return this.no(p, 'far', m);
-    if (M.o !== p.slot && !M.on) return this.no(p, 'closed', m);
+    if ((M.o !== p.slot && !M.on) || (M.o === NOBODY && M.d.length > 1)) return this.no(p, M.o === NOBODY ? 'show' : 'closed', m);
     if (M.d.length >= LIMIT.parts) return this.no(p, 'full', m);
     const r = cleanRow(m.r, M.d); if (!r) return this.no(p, 'fit', m);
     if (posesOf([...M.d, r]) > LIMIT.moving) return this.no(p, 'full', m);
-    const why = this.room(M.o, 1, false); if (why) return this.no(p, why, m);
+    const found = M.o === NOBODY, why = found ? this.room(p.slot, M.d.length + 1, true, 2) : this.room(M.o, 1, false); if (why) return this.no(p, why, m);
+    if (found) { M.o = p.slot; M.by = M.by.map(() => p.slot); }                    // whoever builds on a part from the yard has found it
     // a new body stands where its first part does; the mover puts it right with the next pose
     const base = M.b[0], n = posesOf([...M.d, r]); M.d.push(r); M.by.push(p.slot); M.v++; while (M.b.length < n) M.b.push(base.slice());
-    this.out.cast({ t: 'inv', a: 'add', i: M.i, r, p: p.slot, v: M.v }); return 0;
+    if (!M.seats.size) M.h = 1;                                                      // whatever is being built stands on the stand until somebody lets it go
+    this.out.cast({ t: 'inv', a: 'add', i: M.i, r, h: M.h, p: p.slot, v: M.v, ...(found ? { o: p.slot } : {}) }); return 0;
   },
   cut(p, m, M, now) {
     if (!whole(m.n, 0, M.d.length - 1) || !whole(m.k, 0, PARTS.length - 1)) return 10;
@@ -114,7 +134,7 @@ const SAY = {
     this.out.cast({ t: 'inv', a: 'cut', i: M.i, n: m.n, k: m.k, p: p.slot, o: M.by[m.n] });
     for (const r of rest) {
       const w = rot(Q, r.p), q = qMul(Q, r.q), pose = [...[0, 1, 2].map((i) => Math.round((P[i] + w[i]) * 100)), ...qNorm(q).map((v) => Math.round(v * 1000))].map((v) => v || 0);
-      const N = this.make(M.o, M.m, r.d, Array.from({ length: posesOf(r.d) }, () => pose.slice()), r.parts.map((i) => M.by[i]), M.oil, now, { was: M.i, parts: r.parts }); N.on = M.on; to.push(N.i);
+      const N = this.make(M.o, M.m, r.d, Array.from({ length: posesOf(r.d) }, () => pose.slice()), r.parts.map((i) => M.by[i]), M.oil, now, { was: M.i, parts: r.parts, h: r.d.length > 1 ? 1 : 0 }); N.on = M.on; to.push(N.i);
     }
     return 0;
   },
@@ -137,11 +157,16 @@ const SAY = {
     if (s.helm && M.o !== p.slot && !M.on) return this.no(p, 'closed', m);
     if (s.helm && this.driver(M) >= 0) return this.no(p, 'taken', m);
     this.up(p.slot); M.seats.set(m.n, p.slot); M.sat = now; this.out.cast({ t: 'inv', a: 'sit', i: M.i, n: m.n, p: p.slot });
-    if (s.helm) this.setMover(M, p.slot); return 0;
+    if (s.helm) { if (M.h) this.hold(M, 0, p.slot); this.setMover(M, p.slot); } return 0;
   },
   up(p) { this.up(p.slot); return 0; },
   take(p, m, M, now) { if (M.m === p.slot || !near(p, M.b[0], 24)) return 0; if (this.driver(M) >= 0 || (M.took && now - M.took < 700)) return this.no(p, 'taken', m); if (M.d.length > 1 && M.o !== p.slot && !M.on) return this.no(p, 'closed', m); M.took = now; this.setMover(M, p.slot); return 0; },
   home(p, m, M) { if (M.o !== p.slot) return this.no(p, 'closed', m); for (const s of [...M.seats.values()]) this.up(s); this.drop(M, 'home', p.slot); return 0; },
+  hold(p, m, M) {
+    if (m.on !== 0 && m.on !== 1) return 5; if (M.h === m.on) return 0; if (!near(p, M.b[0], REACH + LIMIT.size)) return this.no(p, 'far', m);
+    if (M.o === NOBODY || (M.o !== p.slot && !M.on)) return this.no(p, 'closed', m); if (m.on && (M.seats.size || M.d.length < 2)) return this.no(p, 'taken', m);
+    this.setMover(M, p.slot); this.hold(M, m.on, p.slot); return 0;
+  },
   open(p, m, M) { if (M.o !== p.slot || (m.on !== 0 && m.on !== 1)) return 5; M.on = m.on === 1; this.out.cast({ t: 'inv', a: 'open', i: M.i, on: m.on }); return 0; },
   call(p, m, M, now) {
     const at = cleanPose(m.at); if (!at) return 10;
@@ -154,13 +179,14 @@ const SAY = {
 Referee.prototype.loose = function loose(M) { return M.d.length === 1 && !M.seats.size && M.on; };
 
 // ---- the room's side (server/rooms.mjs) ----
-export function addInvent(SAY_, { ground, half, see }) {
-  const refOf = (room) => {
+let make = null;
+export function addInvent(SAY_, { ground, half, see, yard = false }) {
+  const refOf = make = (room) => {
     if (room.invent) return room.invent;
     const r = new Referee({
       tell: (p, m) => room.tell(p, m), cast: (m) => room.cast(m),
       near: (m, x, z, but) => { const s = JSON.stringify(m); for (const q of room.present()) if (q !== but && Math.hypot(q.x - x, q.z - z) < see) q.link.raw(s); },
-    }, { ground, half });
+    }, { ground, half, yard });
     r.players = () => room.present();
     (room.decks || (room.decks = [])).push((x, z) => r.under(x, z));                 // nobody walks on water, but a raft carries (src/sea/referee.js)
     return (room.invent = r);
@@ -169,4 +195,4 @@ export function addInvent(SAY_, { ground, half, see }) {
 }
 export function inventWelcome(room, p) { if (room.invent) room.invent.welcome(p); else room.tell(p, { t: 'inv', a: 'all', l: [] }); }
 export function inventUnseat(room, p) { if (room.invent) room.invent.leave(p.slot); }
-export function inventTick(room, now) { if (room.invent) room.invent.tick(now); }
+export function inventTick(room, now) { const r = room.invent || (make && make(room)); if (r) r.tick(now); }

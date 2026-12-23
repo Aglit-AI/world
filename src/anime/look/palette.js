@@ -109,14 +109,15 @@ export const TIMES = {
   day:    { K: '#fffaf0', S: '#ffffff', airMix: 0.03, zenith: '#3f86da', mid: '#86c0ee', haze: '#cfe8ef', hazeSun: '#fff0d0', sunGlow: '#fff4d6', cloudLit: '#fffdf4', cloudShade: '#a9c0e4', rim: '#fff0c0', rimK: 0.35, density: 1.00, key: 1, star: 0.00, window: 0.0, exposure: 1.00, bloom: 0.30, sat: 1.05, vig: 0.08 },
   golden: { K: '#ffe4b8', S: '#e6d0ec', airMix: 0.10, zenith: '#5b84cf', mid: '#b9b7cf', haze: '#f2cfa6', hazeSun: '#ffd08a', sunGlow: '#ffdf9a', cloudLit: '#ffecc4', cloudShade: '#b08fb4', rim: '#ffd890', rimK: 0.60, density: 1.15, key: 1, star: 0.00, window: 0.5, exposure: 1.00, bloom: 0.48, sat: 1.05, vig: 0.12 },
   dusk:   { K: '#f0c4cc', S: '#b6a8de', airMix: 0.24, zenith: '#3b3f92', mid: '#8a639f', haze: '#cf8a9e', hazeSun: '#ff9c86', sunGlow: '#ffb088', cloudLit: '#ffb8a2', cloudShade: '#6a4e92', rim: '#ffa088', rimK: 0.55, density: 1.20, key: 1, star: 0.25, window: 1.0, exposure: 1.00, bloom: 0.55, sat: 1.06, vig: 0.14 },
-  night:  { K: '#7f95d6', S: '#6e7ac2', airMix: 0.22, zenith: '#141b4a', mid: '#22336e', haze: '#33457f', hazeSun: '#4a5ca8', sunGlow: '#a9c4f0', cloudLit: '#6078b8', cloudShade: '#2a3670', rim: '#a9c4f0', rimK: 0.50, density: 1.10, key: 1, star: 1.00, window: 1.0, exposure: 1.00, bloom: 0.65, sat: 1.06, vig: 0.15 },
+  night:  { K: '#8399d8', S: '#7884ca', airMix: 0.22, zenith: '#141b4a', mid: '#22336e', haze: '#33457f', hazeSun: '#4a5ca8', sunGlow: '#a9c4f0', cloudLit: '#6078b8', cloudShade: '#2a3670', rim: '#a9c4f0', rimK: 0.50, density: 1.10, key: 0.72, star: 1.00, window: 1.0, exposure: 1.00, bloom: 0.65, sat: 1.06, vig: 0.15 },
 };
 // [hour, TIMES key]. Two equal neighbours = a hold. Between keys: smoothstep, in linear space.
-export const HOURS = [[0, 'night'], [4.6, 'night'], [5.6, 'dawn'], [6.6, 'dawn'], [8, 'day'], [16, 'day'], [17, 'golden'], [18, 'golden'], [18.8, 'dusk'], [19.4, 'dusk'], [20.6, 'night'], [24, 'night']];
-// [hour, elevation deg, azimuth deg]. dir = (sin az cos el, sin el, cos az cos el). Never above 50 or below 12.
-export const SUN_PATH = [[5.1, 12, 82], [6.6, 16, 76], [8, 32, 62], [12, 50, 30], [16, 32, -14], [17.5, 18, -32], [20, 12, -48]];
+export const HOURS = [[0, 'night'], [4, 'night'], [5.6, 'dawn'], [6.4, 'dawn'], [8.6, 'day'], [15.6, 'day'], [17.2, 'golden'], [17.8, 'golden'], [19.1, 'dusk'], [19.6, 'dusk'], [21.4, 'night'], [24, 'night']];
+// [hour, elevation deg, azimuth deg]. dir = (sin az cos el, sin el, cos az cos el). Never above 50 or below 14: a lower sun makes shadows race.
+export const SUN_PATH = [[5.1, 14, 82], [6.6, 20, 74], [8.5, 33, 60], [12, 50, 30], [15.5, 34, -8], [17.5, 21, -30], [20, 14, -48]];
 export const MOON_PATH = [[20, 34, 58], [24.5, 45, 30], [29.1, 34, 2]];   // hours past midnight written as 24 + h
-export const SWAPS = [5.1, 20];          // sun <-> moon change-over; key fades to 0 over +-0.35 h around each, so nothing swings
+export const SWAPS = [5.1, 20];          // sun <-> moon change-over; light, shade and glow meet in the middle over +-SWAP_FADE h around each, so nothing swings
+export const SWAP_FADE = 0.55;
 
 // multipliers on top of the clock. grey = pull K toward its own luminance.
 export const WEATHER_LOOK = {
@@ -149,7 +150,7 @@ export const LINE_RULE = { refDist: 4.4, falloff: 0.6, maxScale: 1.25, minPx: 0.
 
 // ---------- air, shadow, post ----------
 export const AIR = { beta: 0.0042, channel: [0.82, 1.0, 1.22], max: 0.92, highFrom: 20, highTo: 120, highKeep: 0.55, sunPow: 6, sunMix: 0.6, midMix: 0.5, midFrom: 160, midTo: 620 };
-export const SHADOW = { map: 2048, box: 72, ahead: 16, distance: 120, near: 1, far: 260, bias: -0.0004, normalBias: 0.04, fadeFrom: 28, fadeTo: 35, firm: [0.30, 0.70], stepDeg: 0.2 };
+export const SHADOW = { map: 2048, box: 78, ahead: 16, distance: 120, near: 5, far: 220, bias: -0.0001, normalBias: 0.03, fadeFrom: 24, fadeTo: 36, firm: [0.14, 0.86] };   // bias is a share of far - near: 2 cm, or feet leave their shadow
 export const CONTACT = { max: 8, strength: 0.6, shadeDark: 0.22, hero: 0.55, beastFoot: 0.9, trunk: 3.0, rock: 1.35, wall: 0.9 };
 export const POST = {
   bloom: { threshold: 1.1, knee: 0.2, clamp: 8, levels: 5, weights: [0.30, 0.26, 0.20, 0.14, 0.10] },
@@ -221,19 +222,20 @@ export function timeAt(hour, { azOffset = 0 } = {}) {
   const e = el * Math.PI / 180, z = (az + azOffset) * Math.PI / 180;
   o.sunDir = [Math.sin(z) * Math.cos(e), Math.sin(e), Math.cos(z) * Math.cos(e)];
   const d = Math.min(...SWAPS.map((s) => Math.abs(h - s)));
-  o.key *= smooth(Math.min(1, d / 0.35));
+  o.swap = smooth(Math.min(1, d / SWAP_FADE)); o.key *= o.swap;            // 0 at the change-over: nothing may show where the light comes from
   o.name = t < 0.5 ? a : b;
   return o;
 }
 
 // =============================================================================
-// The shared uniform pack: ONE Float32Array, bound by reference as `uniform vec4 uLK[10]` in every material.
+// The shared uniform pack: ONE Float32Array, bound by reference as `uniform vec4 uLK[11]` in every material.
 // Must stay a typed array: UniformsUtils.clone copies plain arrays, Colors and Vectors but passes typed arrays through.
 // =============================================================================
-export const PACK_SIZE = 10;
+export const PACK_SIZE = 11;
 export const PACK = new Float32Array(PACK_SIZE * 4);
 // 0 K.rgb, key | 1 S.rgb, airMix | 2 haze.rgb, beta | 3 hazeSun.rgb, start | 4 sunDir.xyz, night
 // 5 zenith.rgb, airMax | 6 skyMid.rgb, windowLevel | 7 windDir.x, windDir.z, seconds, gust 0..1 | 8 pxPerMetreAt1m, width px, height px, inkScale | 9 rim.rgb, rimK
+// 10 xy = where the middle of the view lies in the shadow map, from its middle (render.js)
 const put = (i, c, w) => { PACK[i * 4] = c[0]; PACK[i * 4 + 1] = c[1]; PACK[i * 4 + 2] = c[2]; if (w !== undefined) PACK[i * 4 + 3] = w; };
 /** Write time + region + weather into PACK. time = timeAt(h) (fields may be overridden); region = REGIONS[id] or blendRegions(...). */
 export function writePack(time, region = REGIONS.meadow, weather = WEATHER_LOOK.clear) {
@@ -244,11 +246,11 @@ export function writePack(time, region = REGIONS.meadow, weather = WEATHER_LOOK.
   put(0, g(time.K).map((v) => v * W.light), time.key * W.key);
   put(1, g(time.S).map((v) => v * W.light), Math.min(0.4, time.airMix + W.grey * 0.15));
   put(2, hz(time.haze), AIR.beta * time.density * region.density * W.density);
-  put(3, mix3(hz(time.hazeSun), hz(time.haze), W.grey), region.start / Math.sqrt(W.density));
+  const swap = time.swap ?? 1; put(3, mix3(hz(time.haze), hz(time.hazeSun), (1 - W.grey) * swap), region.start / Math.sqrt(W.density));
   put(4, time.sunDir, night);
   put(5, mix3(g(time.zenith), hz(time.haze), W.grey), AIR.max);
   put(6, mix3(hz(time.mid), hz(time.haze), W.grey), time.window);
-  put(9, time.rim, time.rimK * W.key);
+  put(9, time.rim, time.rimK * W.key * swap);
   return PACK;
 }
 /** Per frame: fovY in degrees, drawing-buffer size, ink scale (quality), seconds, wind. */

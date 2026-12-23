@@ -13,14 +13,18 @@ const CSS = `
 .lea-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px}.lea-cards button{display:grid;justify-items:center;align-content:start;gap:2px;padding:4px 3px 6px;font-size:12.500px;line-height:1.12;min-height:104px;position:relative}.lea-cards img,.lea-cards .ph{width:72px;height:72px;display:block}.lea-cards .ph{display:grid;place-items:center;opacity:.4}
 .lea-cards button.locked img{filter:brightness(.42) saturate(.5)}.lea-cards button.locked{color:#b9adcf}.lea-cards .lk{position:absolute;right:5px;top:4px;width:18px!important;height:18px!important;stroke:#ffd98a!important}
 .lea-learn{margin:0 0 10px;padding:9px 11px;background:rgba(87,69,124,.42);box-shadow:inset 2px 0 0 var(--gold,#ffc83a)}.lea-learn b{display:block;font:700 16px/1.2 var(--f-display,serif);color:#ffe9ae}.lea-learn p{margin:4px 0 8px;font-weight:500}.lea-learn .short{color:#ffb08a}
-@media (max-width:759px){#lea-panel .lea-side h3{display:none}#lea-panel .lea-side .tabs{flex-wrap:nowrap;overflow-x:auto;margin-bottom:6px;padding-bottom:4px}#lea-panel .lea-side .tabs button{white-space:nowrap}#lea-panel .lea-cards{display:flex;overflow-x:auto;padding-bottom:4px}#lea-panel .lea-cards button{flex:0 0 88px;min-height:92px}#lea-panel .lea-cards img,#lea-panel .lea-cards .ph{width:58px;height:58px}#lea-panel .lea-side{width:calc(100vw - 30px)}}
+@media (max-width:759px){#lea-bar #lea-panel .lea-side h3{display:none}#lea-panel .lea-side .tabs{flex-wrap:nowrap;overflow-x:auto;margin-bottom:6px;padding-bottom:4px}#lea-panel .lea-side .tabs button{white-space:nowrap}#lea-bar .lea-cards{display:flex;overflow-x:auto;padding-bottom:4px}#lea-bar .lea-cards button{flex:0 0 88px;min-height:92px}#lea-panel .lea-cards img,#lea-panel .lea-cards .ph{width:58px;height:58px}#lea-bar .lea-side{width:calc(100vw - 30px)}}
 `;
 /** h('div', 'class', child or text, …) */
 export function h(tag, cls, ...kids) { const e = document.createElement(tag); if (cls) e.className = cls; for (const k of kids.flat()) if (k !== null && k !== undefined) e.append(k); return e; }
 /** A button. o: { on: pressed, sw: swatch colour, off: disabled, title, cls } */
 export function btn(label, fn, o = {}) { const b = h('button', o.cls || ''); b.type = 'button'; if (o.sw) { const s = h('span', 'sw'); s.style.background = o.sw; b.append(s); } if (typeof label === 'string') b.append(label); else b.append(...[].concat(label)); if (o.title) { b.title = o.title; b.setAttribute('aria-label', o.title); } if (o.on !== undefined) b.setAttribute('aria-pressed', String(!!o.on)); b.disabled = !!o.off; b.addEventListener('click', () => { const pad = padOn; b.blur(); fn(); if (pad) later(); }); return b; }
 export const row = (title, kids) => h('div', 'prow', title ? h('b', '', title) : null, h('div', '', kids));
-export const wide = () => window.innerWidth >= 760;
+/** A phone held upright or sideways: few buttons by the thumb, the rest in a drawer (tend.js). The same two conditions as src/touch.css. */
+const small = window.matchMedia('(orientation: portrait) and (max-width: 760px), (orientation: landscape) and (max-height: 480px)');
+export const phone = () => small.matches;
+export const onPhone = (fn) => small.addEventListener('change', fn);
+export const wide = () => window.innerWidth >= 760 && !phone();
 /** Where a tool writes its list: call from its panel(host). Keeps the scroll position while the same list is redrawn. */
 export function side(host, title) {
   if (!sheet) { const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); sheet = h('div', 'lea lea-side'); sheet.id = 'lea-sheet'; sheet.hidden = true; document.body.append(sheet); for (const n of ['pointerdown', 'mousedown', 'wheel', 'contextmenu', 'touchstart', 'click']) sheet.addEventListener(n, (e) => e.stopPropagation(), { passive: true }); }

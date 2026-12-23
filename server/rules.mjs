@@ -4,6 +4,7 @@
 import * as data from '../src/data.js';
 import { G, C, newGame, heroStats, reactionBase, defFactor, shieldMult, skillScale, enemyDef, enemyStats, buildTerrain } from '../src/core.js';
 import { HIT_KINDS, ELEMENTS_NET, STATUSES_NET } from '../src/net/protocol.js';
+import { kitOf, knownType, weaponTypes } from '../src/arms.js';
 import { MATS, BEASTS, BEAST_IDS, HUNT_WEAPONS } from '../src/huntdata.js';
 import { MAKE_MAX, FORGE_SLOTS, designWeapon, forgeMaterials, isForgedId, useHuntTables } from '../src/gearparts.js';
 
@@ -22,9 +23,9 @@ const shapeReach = (s) => (s.type === 'proj' ? s.speed * s.life + (s.aoe || 0) :
 const effectMult = (e) => Math.max(e.mult || 0, e.burstMult || 0, e.endMult || 0);
 const effectLife = (e) => (e.dur || 0) + (e.delay || 0);
 
-/** KIT[heroIndex] = { mult, reach, life (s a use keeps hitting), gap (least s between two uses) } per action kind. */
-export const KIT = HERO_IDS.map((id) => {
-  const h = HEROES[id], one = (a, gap) => ({
+/** One hero with one weapon type: { mult, reach, life (s a use keeps hitting), gap (least s between two uses) } per action kind. */
+function kitWith(id, type) {
+  const h = kitOf(id, type), one = (a, gap) => ({
     mult: Math.max(max((a.hits || []).map((x) => x.mult)), max((a.effects || []).map(effectMult))),
     reach: (a.effects || []).length ? Infinity : max((a.hits || []).map((x) => shapeReach(x.shape))),
     life: a.dur + Math.max(max((a.effects || []).map(effectLife)), max((a.hits || []).map((x) => (x.shape.type === 'proj' ? x.shape.life : 0)))),
@@ -33,13 +34,17 @@ export const KIT = HERO_IDS.map((id) => {
   const chain = h.normal.map((n) => one(n, n.cancel));
   return {
     normal: { mult: max(chain.map((c) => c.mult)), reach: max(chain.map((c) => c.reach)), life: max(chain.map((c) => c.life)), gap: Math.min(...chain.map((c) => c.gap)) },
-    charged: one(h.charged, h.charged.cancel),
+    charged: one({ ...h.charged, hits: [h.charged, ...(h.charged.alts || [])].flatMap((a) => (a && a.hits) || []) }, h.charged.cancel),      // with a spear's throw (spears/rules.js)
     plunge: { mult: h.plunge.mult, reach: h.plunge.radius, life: 1, gap: 0.5 },
     skill: one(h.skill, h.skill.cd * 0.5),           // core.heroStats clamps cooldown reduction at one half
     ult: one(h.ult, h.ult.cd * 0.5),
     chain: h.normal.length,
   };
-});
+}
+/** KITS[heroIndex].get(type): what that hero may do with a weapon of that type. KIT[heroIndex]: with a weapon of their own type. */
+export const KITS = HERO_IDS.map((id) => new Map(weaponTypes().map((t) => [t, kitWith(id, t)])));
+export const KIT = HERO_IDS.map((id, i) => KITS[i].get(HEROES[id].weaponType));
+export const CHAIN_MAX = max(KITS.flatMap((m) => [...m.values()].map((k) => k.chain)));
 const PASSIVE_SCALE = max(Object.values(WEAPONS).map((w) => (w.passive && w.passive.scale) || 0));
 const RX_SCALE = Math.max(STATUSES.frozen.shatterScale || 0, max(Object.values(REACTIONS).map((r) =>
   Math.max((r.burst && r.burst.scale) || 0, (r.special && (r.special.scale || r.special.dmgScale)) || 0))));
@@ -85,6 +90,7 @@ export function readProfile(raw) {
     if (w === false || c === false || s === false) return null;
     if (w && !w.def && isForgedId(w.id)) { w.def = forgedDef(r.w[2]); if (w.def) { w.level = w.def.make; w.forged = true; } }
     heroes[i] = sheet(i, r.lv, w, c, s, r.sk, r.ul);
+    if (w && w.def) heroes[i].made = [w.def.id, w.def.rarity];             // which weapon wears: src/craft/referee.js
   }
   return { heroes, level: Math.max(...heroes.map((h) => (h ? h.level : 0))) };
 }
@@ -98,7 +104,8 @@ function forgedDef(d) {
 function sheet(i, level, w, c, s, sk, ul) {
   const id = HERO_IDS[i];
   // An id this copy of data.js does not know (gear of a feature still being built) counts as the best weapon there is.
-  const wd = w && w.def && w.def.type === HEROES[id].weaponType ? w.def : bestWeapon[HEROES[id].weaponType];
+  // Any hero carries any weapon; its type decides what their attacks may do (src/arms.js).
+  const wd = w && w.def && knownType(w.def.type) ? w.def : bestWeapon[HEROES[id].weaponType];
   const lent = !own(WEAPONS, wd.id); if (lent) WEAPONS[wd.id] = wd;             // a player's own weapon is only here while it is read
   G.inv.weapons = [{ uid: 1, id: wd.id, level: w ? w.level : 1 }];
   G.inv.relics = [];
@@ -114,17 +121,17 @@ function sheet(i, level, w, c, s, sk, ul) {
   G.partyFx.buffs = p && p.stats ? [...BUFFS, { id: 'passive', stats: p.stats, dur: 1, t: 1, heroId: null }] : BUFFS;
   const top = read();
   G.partyFx.buffs = []; if (lent) delete WEAPONS[wd.id];
-  return { hero: i, level, sk, ul, atk: base.atk, weapon: w && w.def && !w.forged ? w.id : null, top, mend: Math.min(1.6, base.mend) };
+  return { hero: i, type: wd.type, kit: KITS[i].get(wd.type), level, sk, ul, atk: base.atk, weapon: w && w.def && !w.forged ? w.id : null, top, mend: Math.min(1.6, base.mend) };
 }
 
-/** The most one hit may take off an enemy. kind, el, hero are protocol indices; crit is what the client claims. */
-export function hitCap(sheetOf, kind, el, crit, enemy) {
+/** The most one hit may take off an enemy. kind, el, hero are protocol indices; crit is what the client claims; kit: of the weapon the attack began with. */
+export function hitCap(sheetOf, kind, el, crit, enemy, kit = sheetOf.kit) {
   const k = HIT_KINDS[kind], t = sheetOf.top, bonus = 1 + t.bonus[el];
   let raw;
   if (k === 'reaction') raw = reactionBase(sheetOf.level) * RX_SCALE;
   else if (k === 'dot') raw = reactionBase(sheetOf.level) * STATUS_CAP.burn.power * STATUSES.burn.tick;
   else if (k === 'proc') raw = t.atk * PASSIVE_SCALE;
-  else raw = t.atk * KIT[sheetOf.hero][k].mult * (k === 'skill' ? skillScale(sheetOf.sk) : k === 'ult' ? skillScale(sheetOf.ul) : 1);
+  else raw = t.atk * kit[k].mult * (k === 'skill' ? skillScale(sheetOf.sk) : k === 'ult' ? skillScale(sheetOf.ul) : 1);
   const element = ELEMENTS_NET[el], res = (enemy.def.resist && enemy.def.resist[element]) || 0;
   let dmg = raw * bonus * 1.05 * defFactor(enemy.defense * (1 - DEF_DOWN), sheetOf.level) * (1 - res) * (enemy.def.weakMul || 1);
   if (k !== 'reaction' && k !== 'dot') dmg *= RX_MULT * (crit ? 1 + t.critDmg : 1);

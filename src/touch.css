@@ -21,6 +21,9 @@ html.tc-on .hud-br { width: 0 !important; height: 0 !important; right: var(--tc-
 html.tc-on .hud-br > .sk-deny { right: calc(var(--tc-edge) + 12px) !important; bottom: calc(var(--tc-edge) + 300px * var(--tc-s)) !important; }
 html.tc-on.tc-left .hud-br > .sk-deny { right: auto !important; left: calc(var(--tc-sl) + var(--tc-edge) + 12px); }
 
+/* a building, inventing or dressing page is open: no fight buttons, stick or chat lines over its tools */
+html.tc-busy .tc-pad, html.tc-busy .tc-zones, html.tc-busy .net-log, html.tc-busy .net-hud, html.tc-busy #trybox-b, html.tc-busy #lesson { display: none !important; }
+
 /* ---------------------------------------------------------------- zones */
 .tc-zones { display: none; position: absolute; inset: 0; pointer-events: none; }
 html.tc-on .m-play .tc-zones { display: block; }
@@ -140,3 +143,83 @@ html.tc-on #trybox-b { left: calc(var(--tc-sl) + 10px); bottom: calc(var(--tc-sb
   html.tc-on .net-log { left: 10px; transform: none; bottom: auto; top: 42%; width: 52vw; }
   html.tc-on #net.chatting .net-log { left: 50%; transform: translateX(-50%); }
 }
+
+/* ================================================================ every screen on a phone
+   A phone is: portrait up to 760px wide, or landscape up to 480px high. Text is never under 12px, targets never under 44px. */
+html.tc-on .btn.sm { min-width: 56px; border-radius: 14px; }
+html.tc-on .map-zoom .btn { width: 44px; height: 44px; min-width: 44px; }
+html.tc-on #net .net-to { min-height: 44px; }
+html.tc-on #net .net-pill { position: relative; }
+html.tc-on #net .net-pill::after { content: ''; position: absolute; inset: -9px -4px; }                            /* small to look at, 44px to tap */
+html.tc-on .title-local { padding: 0 14px; }
+html.tc-on .menu-panel .btn + .btn:not(.big) { margin-left: 4px; }
+html.tc-on .title-btns .btn.big { min-height: 48px; }
+/* one thing at a time: a menu, a chat field or a hint puts what would lie under it away */
+body:has(#ui-root.menu-open) .op.inplay .op-cap, html.tc-busy .op.inplay .op-cap { visibility: hidden; }
+html.tc-on body:has(#net.chatting) .hud-tl, html.tc-on body:has(#net.chatting) .hud-tr, html.tc-on.tc-busy .hud-tl, html.tc-on.tc-busy .hud-tr { visibility: hidden; }
+html.tc-on body:has(#net.chatting) .toasts { visibility: hidden; }
+html.tc-on body:has(#once-hint:not([hidden])) #lesson { display: none; }
+
+/* the change-weapon button (weaponswap.js brings its own place, where Trap and Emoji are now) */
+.tc-b.tc-arm { --lx: 338px !important; --ly: 150px !important; --px: 212px !important; --py: 208px !important; }
+html.tc-busy .hud-prompt, html.tc-busy .talk-near { visibility: hidden !important; }
+html.tc-on .menu-panel [data-craft] { margin: 4px 4px 10px; }
+/* building with pieces (src/raise/ sets rs-on): its own .rs-b buttons take the places of the ones not needed */
+html.rs-on .tc-b:not(.tc-attack, .tc-jump, .tc-dash, .tc-fly, .tc-drop, .rs-b) { display: none !important; }
+@media (max-width: 760px) and (orientation: portrait), (max-height: 480px) and (orientation: landscape) {
+  html.tc-on #ui-root, html.tc-on #net { font-size: 13px; }
+  html.tc-on .menu-panel { font-size: 14px; }
+  html.tc-on .hud-tl .party { font-size: 11px; }                       /* faces, no words: they keep their size */
+  html.tc-on :is(.ntag-name, .ntag-bark, .vital-num, .tr-step, .tr-name, .beacon-dist, .sky-time, .title-local, .title-ver, .rtag, .fine) { font-size: 12px; }
+  html.tc-on .purse .chip { font-size: 12px; }
+  html.tc-on .menu-panel :is(small, .set-val, .chip, .btn.sm, .btn, .seg) { font-size: max(12px, .86em) !important; }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  /* the top right: three across, words left out, then the small map with time and purse under it */
+  html.tc-on .hud-btns { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px; max-width: none; justify-content: end; }
+  html.tc-on .hud-btns .hbtn { width: 44px !important; height: 44px !important; min-width: 0; }
+  html.tc-on .hud-btns .hbtn[data-menu="inventory"] { display: none; }  /* in the pause menu too, like heroes and journal */
+  html.tc-on .hud-btns .hbtn.word-btn:not([hidden]) { width: 44px !important; padding: 0 !important; justify-content: center; }
+  html.tc-on .hud-btns .hbtn.word-btn > :not(svg) { display: none; }
+  html.tc-on .hud-btns .hbtn.word-btn svg { width: 22px; height: 22px; }
+  html.tc-on .purse { flex-direction: row; gap: .4em; }
+  html.tc-on .hud-btns .hbtn[data-menu="pause"] { grid-column: 3; }
+  /* the left column under the quest: players, things found, what was said */
+  html.tc-on .net-hud { top: calc(var(--tc-st) + 162px) !important; right: auto; left: 12px; align-items: flex-start; }
+  html.tc-on .hud-feed { top: calc(var(--tc-st) + 206px); }
+  html.tc-on #net:not(.chatting) .net-log { top: calc(var(--tc-st) + 262px); width: 56vw; }
+  /* menus: the close button stays on the title's line */
+  html.tc-on .menu-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
+  html.tc-on .menu-head:has(> .menu-x:first-child) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  html.tc-on .menu-title { min-width: 0; white-space: normal; line-height: 1.1; }
+  html.tc-on .menu-tabs { grid-column: 1 / -1; }
+  html.tc-on .menu-tabs:empty { display: none; }
+  html.tc-on .mp-shop .btn.sm { min-width: 46px; padding: .3em .4em !important; }
+  html.tc-on .mp-shop .btn + .btn { margin-left: 0; }
+  html.tc-on .m-play:not(.menu-open) .toasts { top: calc(var(--tc-st) + 322px); }
+  html.tc-on .op.inplay .op-cap { top: calc(var(--tc-st) + 420px); bottom: auto; }       /* what is told, between the small map and the thumbs */
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  html.tc-on .hud-btns .hbtn.word-btn:not([hidden]) { width: 44px !important; padding: 0 !important; justify-content: center; }
+  html.tc-on .hud-btns .hbtn.word-btn > :not(svg) { display: none; }
+  html.tc-on .hud-btns .hbtn.word-btn svg { width: 22px; height: 22px; }
+  html.tc-on .hud-feed { top: 156px; }                                                    /* above the stick */
+  html.tc-on .op.inplay .op-cap { left: 345px; bottom: 44px; max-width: 290px; }         /* between the stick and the potion */
+  html.tc-on.tc-left .op.inplay .op-cap { left: auto; right: 345px; transform: translateX(50%); }
+  /* pause: the list of buttons is longer than the screen, so it scrolls, two across */
+  html.tc-on .pause { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+  html.tc-on .pause-col { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 10px; overflow-y: auto; touch-action: pan-y; pointer-events: auto; padding-bottom: 8px; }
+  html.tc-on .pause-col .btn.big { min-width: 0; width: 100%; min-height: 44px; padding: .3em .5em !important; }
+  html.tc-on .pause-links { grid-column: 1 / -1; margin-top: 0; }
+  html.tc-on .title-card { margin-bottom: 34px; }
+  html.tc-on .title-btns { margin-top: 16px; }
+  html.tc-on .m-play:not(.menu-open) .toasts { left: 345px; }                         /* clear of the mount buttons */
+  html.tc-on .menu-open .toasts { left: 36%; }                                          /* clear of the map's buttons */
+  html.tc-on .title-btns .title-local { flex-basis: 100%; max-width: none; }
+}
+/* map: "Travel to" sits under the two tabs, whose buttons are 44px here */
+html.tc-on .earth-tabs { top: 6px; }
+html.tc-on .earth-go { top: 62px; }
+html.tc-on .earth-zoom .btn { width: 44px; height: 44px; min-width: 44px; }
+/* the round buttons of pets, mounts and boats belong to play only */
+body:has(#ui-root:not(.m-play)) :is(.wl-paw, .mt-call, .sea-b), html.tc-busy :is(.wl-paw, .mt-call, .sea-b) { display: none !important; }

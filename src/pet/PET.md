@@ -1,6 +1,6 @@
 # The pet slime
 
-Every player has their own slime from the first minute. Old saves get the default one (Dew) the first time they open.
+Every player has their own slime from the first minute. Old saves get the default one the first time they open. It is named Kevin, like every slime, until its owner renames it.
 It is never a target, blocks nobody and does no damage.
 
 ## Where things live

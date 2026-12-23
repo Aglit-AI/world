@@ -224,7 +224,7 @@ export const BIOME_IDS = ['meadow', 'highlands', 'marsh', 'badlands', 'peak', 'c
 
 export const BIOMES = {
   meadow: {
-    id: 'meadow', name: 'Sunmeadow Vale', blurb: 'Rolling gold-green hills around Lanternrest.',
+    id: 'meadow', name: 'Sunmeadow Vale', blurb: 'Rolling gold-green hills around Dwampville.',
     anchors: [{ x: 0, z: 250, r: 300 }, { x: -150, z: 330, r: 220 }, { x: 110, z: 60, r: 150 }],
     surface: 'grass', levels: [1, 5],
     palette: {
@@ -408,10 +408,10 @@ export const WORLD = {
   titleCam: { x: -28, z: 372, radius: 80, height: 30, speed: 0.045 }, // where the title cast stands (anime/titlecast.js); a slow orbit until it is ready
 };
 
-// Village of Lanternrest. Building coords are ABSOLUTE world x,z. w = width (x), d = depth (z), h = wall height.
+// Village of Dwampville. Building coords are ABSOLUTE world x,z. w = width (x), d = depth (z), h = wall height.
 // world.js builds meshes + colliders from this list (kind decides the look), free to add fences/lamps/props.
 export const VILLAGE = {
-  id: 'lanternrest', name: 'Lanternrest', x: -20, z: 300, radius: 62, groundY: 10,
+  id: 'lanternrest', name: 'Dwampville', x: -20, z: 300, radius: 62, groundY: 10,
   // Where people walk: [x, z] points and half the paved width. Lamp Lane runs from the south field up to the Warden Hall; the rest leave it.
   // world.js paves these, core.js reads them for footsteps, and the trails outside (world.js ROADS) join their ends.
   lanes: [
@@ -426,7 +426,7 @@ export const VILLAGE = {
   buildings: [
     { id: 'elder_hall', kind: 'hall',    x: -19, z: 268, yaw: 0.04,   w: 16, d: 11, h: 6.0, roof: '#d9603f', wall: '#fff1d6', trim: '#8a5a3c', sign: 'Warden Hall' },
     { id: 'kettle_inn', kind: 'inn',     x: -35, z: 300, yaw: 1.57,   w: 12, d: 10, h: 5.0, roof: '#3f9ad9', wall: '#fff6e6', trim: '#6b4a3a', sign: 'The Simmering Kettle' },
-    { id: 'smithy',     kind: 'smithy',  x: -5,  z: 286.6, yaw: -1.45, w: 10, d: 9, h: 4.4, roof: '#5a5a6e', wall: '#e6d8c8', trim: '#3a3a48', sign: 'Flint & Daughter' },
+    { id: 'smithy',     kind: 'smithy',  x: -5,  z: 286.6, yaw: -1.45, w: 10, d: 9, h: 4.4, roof: '#5a5a6e', wall: '#e6d8c8', trim: '#3a3a48', sign: 'Jojo\'s Flint' },
     { id: 'starwell',   kind: 'tower',   x: 14,  z: 328, yaw: -2.0,   w: 9,  d: 9,  h: 11,  roof: '#6f5fd0', wall: '#eee6ff', trim: '#4a3f8a', sign: 'Starwell Observatory' },
     { id: 'house_a',    kind: 'house',   x: -32.5, z: 333.5, yaw: 1.75, w: 9, d: 8, h: 4.2, roof: '#e0a03a', wall: '#fff1d6', trim: '#8a5a3c' },
     { id: 'house_b',    kind: 'house',   x: -30.6, z: 320, yaw: 1.42, w: 8,  d: 8,  h: 4.2, roof: '#5fb86a', wall: '#fff6e6', trim: '#6b4a3a' },
@@ -488,7 +488,7 @@ export const UPDRAFTS = [
 
 // Named places: quests.js emits 'area:entered' (banner + jingle) the first time each visit.
 export const AREAS = [
-  { id: 'lanternrest',  name: 'Lanternrest',            subtitle: 'Village of the Lantern Wardens', x: -20,  z: 300,  r: 70, music: 'village' },
+  { id: 'lanternrest',  name: 'Dwampville',            subtitle: 'Village of the Lantern Wardens', x: -20,  z: 300,  r: 70, music: 'village' },
   { id: 'windmill',     name: 'Windmill Rise',          subtitle: 'Sunmeadow Vale',                 x: 92,   z: 186,  r: 45 },
   { id: 'mirror_lake',  name: 'Mirror Lake',            subtitle: 'Sunmeadow Vale',                 x: -165, z: 205,  r: 70 },
   { id: 'pine_gate',    name: 'Pinecrown Gate',         subtitle: 'Pinecrown Highlands',            x: -232, z: 118,  r: 50 },

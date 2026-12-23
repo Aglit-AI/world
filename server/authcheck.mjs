@@ -1,10 +1,11 @@
 // Aglitica server — authcheck.mjs:  node server/authcheck.mjs [port]
 // Checks the game's side of signing in against a pretend login service on this computer, including the ways somebody would attack it.
 // Nothing here is a real account, address or secret: every value is made for this run. Prints one line per check, exits 1 if one failed.
-// It uses [port] and the few after it for whole hosted servers (default 8841). Takes about half a minute.
+// It uses [port] and the few after it for whole hosted servers (default 8841). Takes under a minute.
 import http from 'node:http';
-import { createHash, randomBytes } from 'node:crypto';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { attach } from './index.mjs';
@@ -24,11 +25,11 @@ const tmp = mkdtempSync(path.join(tmpdir(), 'signin-')), logs = [];
 console.warn = (line) => logs.push(String(line));
 
 // ---- the pretend login service: strict about what the game may send -----------------------------------------------------------
-const svc = { codes: new Map(), checks: new Map(), answer: 204, hold: 0, reply: null, exchange: 200, exchanges: [], rechecks: [], wrong: [], addresses: new Set() };
+const svc = { codes: new Map(), checks: new Map(), answer: 204, hold: 0, reply: null, exchange: 200, now: 0, most: 0, exchanges: [], rechecks: [], wrong: [], addresses: new Set() };
 const service = http.createServer(async (req, res) => {
   let raw = ''; for await (const c of req) raw += c;
   let b = {}; try { b = JSON.parse(raw); } catch { svc.wrong.push('not JSON'); }
-  if (svc.hold) await wait(svc.hold);
+  if (svc.hold && req.url !== '/auth/game/exchange' || svc.hold && svc.hold < 1000) await wait(svc.hold);
   const end = (code, v) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(v === undefined ? undefined : typeof v === 'string' ? v : JSON.stringify(v)); };
   if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') { svc.wrong.push(req.method + ' ' + req.url); return end(405); }
   if (req.url === '/auth/game/exchange') {
@@ -41,7 +42,7 @@ const service = http.createServer(async (req, res) => {
     return end(200, { playerId: known.player, displayName: 'Player ' + sha(known.player).slice(0, 6).toUpperCase(), ...(b.check === true ? { check: c } : {}) });
   }
   if (req.url === '/auth/game/check') {
-    svc.rechecks.push({ at: Date.now(), ...b });
+    svc.rechecks.push({ at: Date.now(), ...b }); svc.most = Math.max(svc.most, ++svc.now); await wait(5); svc.now--;
     if (Object.keys(b).join() !== 'target,check' || b.target !== 'world' || !svc.checks.has(b.check)) svc.wrong.push('check body');
     return end(svc.answer);
   }
@@ -59,8 +60,8 @@ function approve(challenge, player, size = 200) { const code = randomBytes(size)
 
 // ---- a game server and browsers ----------------------------------------------------------------------------------------------
 let made = 0;
-async function game(opts = {}) {
-  const dir = path.join(tmp, 'g' + ++made); mkdirSync(dir);
+async function game({ dir, ...opts } = {}) {
+  if (!dir) { dir = path.join(tmp, 'g' + ++made); mkdirSync(dir); }
   const server = http.createServer((_q, r) => { r.writeHead(404); r.end(); }), store = openStore(dir);
   const ipOf = (req) => String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
   let accountOf;
@@ -68,7 +69,7 @@ async function game(opts = {}) {
   const { guestOf } = attachStore(server, { store, origin: ORIGIN, ipOf, needAddr: true, accountOf: (r) => accountOf?.(r) });
   accountOf = attachAuth(server, { store, origin: ORIGIN, ipOf, guestOf, login: LOGIN, open: true, ...opts });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
-  return { port: server.address().port, store, close: () => { coop.close(); server.closeAllConnections(); server.close(); } };
+  return { port: server.address().port, store, dir, close: () => { coop.close(); server.closeAllConnections(); return new Promise((ok) => server.close(ok)); } };
 }
 const agent = new http.Agent({ keepAlive: true, maxSockets: 24 });
 class Browser {
@@ -277,6 +278,72 @@ async function rechecks() {
   const later = await m.socket(); check('the block ends when that session would have ended', shut === 403 && later.status === 101); later.end?.(); svc.answer = 204; h.close();
 }
 
+async function restarts() {
+  part('A restart');
+  const every = 600, file = (dir) => path.join(dir, 'journeys.sqlite');
+  const db = (dir, fn) => { const d = new DatabaseSync(file(dir)); try { return fn(d); } finally { d.close(); } };
+  const rows = (dir) => db(dir, (d) => d.prepare('SELECT * FROM signins ORDER BY player').all());
+  const again = async (g, over = {}, change) => { await g.close(); if (change) db(g.dir, change); return game({ every, environment: 'production', dir: g.dir, ...over }); };
+  const fresh = (over) => game({ every, environment: 'production', ...over });
+
+  let g = await fresh(); const a = new Browser(g.port, '192.0.2.10'); await a.signIn(person('a')); const name = (await a.status()).name, raw = a.jar.get(sessionCookie), secret = [...svc.checks.keys()].at(-1), row = rows(g.dir)[0];
+  g = await again(g); a.port = g.port; const n0 = svc.rechecks.length, st = await a.status();
+  check('the same cookie wakes the session, after one good check', st.signedIn && st.name === name && svc.rechecks.length === n0 + 1);
+  check('its end stays where it was', rows(g.dir).length === 1 && rows(g.dir)[0].until === row.until && row.until - Date.now() < 12 * 3600000);
+  await a.post('/auth/logout'); check('signing out deletes the row', rows(g.dir).length === 0);
+  g = await again(g); a.port = g.port; a.jar.set(sessionCookie, raw); check('and the old cookie stays useless after a restart', !(await a.status()).signedIn);
+
+  await a.signIn(person('a')); const kept = a.jar.get(sessionCookie), check1 = [...svc.checks.keys()].at(-1); await g.close();
+  const copy = path.join(tmp, 'copy'); cpSync(g.dir, copy, { recursive: true });
+  const bytes = Buffer.concat(readdirSync(copy).map((f) => readFileSync(path.join(copy, f)))), one = rows(copy)[0], sealed = Buffer.from(one.sealed);
+  check('a copied database holds neither cookie nor check', [kept, Buffer.from(kept, 'base64url'), secret, check1].every((x) => !bytes.includes(x)) && one.hash === sha(kept));
+  const opens = (ikm, label) => { try { const d = createDecipheriv('aes-256-gcm', Buffer.from(hkdfSync('sha256', ikm, Buffer.alloc(0), label, 32)), sealed.subarray(0, 12)); d.setAAD(Buffer.from(JSON.stringify(['aglitica session v1', 'production ' + ORIGIN, one.hash, one.player, one.until]))); d.setAuthTag(sealed.subarray(12, 28)); return Buffer.concat([d.update(sealed.subarray(28)), d.final()]).toString() === check1; } catch { return false; } };
+  const label = 'aglitica session check at rest v1';
+  check('the cookie opens the row, nothing in the database does', opens(Buffer.from(kept, 'base64url'), label) && ![Buffer.from(one.hash, 'hex'), one.hash, one.player, kept, Buffer.alloc(32)].some((k) => opens(k, label)) && !opens(Buffer.from(kept, 'base64url'), 'other'));
+  let c = await game({ every, environment: 'production', dir: copy }); const spy = new Browser(c.port, '192.0.2.11'), n1 = svc.rechecks.length; spy.jar.set(sessionCookie, one.hash); const s1 = (await spy.status()).signedIn; spy.jar.set(sessionCookie, Buffer.from(one.hash, 'hex').toString('base64url'));
+  check('and the stored hash is no cookie', !s1 && !(await spy.status()).signedIn && svc.rechecks.length === n1); await c.close();
+  c = await game({ every, environment: 'dev', dir: copy }); const moved = new Browser(c.port, '192.0.2.11'); moved.jar.set(sessionCookie, kept); check('a row opens only in the environment it was made in', !(await moved.status()).signedIn && rows(copy).length === 0 && svc.rechecks.length === n1); await c.close();
+
+  const later = 'UPDATE signins SET until = until + ', bad = [
+    ['a later end', (d) => d.exec(later + '1000')], ['another account', (d) => d.prepare('UPDATE signins SET player = ?').run(person('f'))],
+    ['changed bytes', (d) => { const r = d.prepare('SELECT sealed FROM signins').get(), b = Buffer.from(r.sealed); b[b.length - 1] ^= 1; d.prepare('UPDATE signins SET sealed = ?').run(b); }],
+    ['no bytes', (d) => d.prepare('UPDATE signins SET sealed = ?').run(Buffer.alloc(3))]];
+  for (const [what, change] of bad) {
+    let h = await fresh(); const b = new Browser(h.port, '192.0.2.12'); await b.signIn(person('b')); h = await again(h, {}, change); b.port = h.port; const n = svc.rechecks.length, s = await b.status();
+    check('a changed row (' + what + ') is deleted and signs nobody in', !s.signedIn && s.again === true && rows(h.dir).length === 0 && svc.rechecks.length === n); await h.close();
+  }
+  let h = await fresh(); const x = new Browser(h.port, '192.0.2.13'), y = new Browser(h.port, '192.0.2.14'); await x.signIn(person('1')); await y.signIn(person('2'));
+  h = await again(h, {}, (d) => { const [p, q] = d.prepare('SELECT * FROM signins ORDER BY player').all(), put = d.prepare('UPDATE signins SET player = ?, until = ?, sealed = ? WHERE hash = ?'); put.run(q.player, q.until, q.sealed, p.hash); put.run(p.player, p.until, p.sealed, q.hash); });
+  x.port = y.port = h.port; check('two swapped rows sign neither in', !(await x.status()).signedIn && !(await y.status()).signedIn && rows(h.dir).length === 0); await h.close();
+
+  h = await fresh({ life: 700 }); const o = new Browser(h.port, '192.0.2.15'); await o.signIn(person('3')); await h.close(); await wait(750); h = await game({ every, environment: 'production', dir: h.dir, life: 700 }); o.port = h.port; const n2 = svc.rechecks.length;
+  check('an expired row is gone and never asked about', rows(h.dir).length === 0 && !(await o.status()).signedIn && svc.rechecks.length === n2); await h.close();
+  h = await fresh({ life: 1500 }); const e = new Browser(h.port, '192.0.2.16'), t0 = Date.now(); await e.signIn(person('3')); h = await again(h, { life: 1500 }); e.port = h.port; const early = (await e.status()).signedIn, es = await e.socket(); await until(() => es.closed, 3000);
+  check('a restart does not make a session longer', early && es.closed && Date.now() - t0 < 1900 && !(await e.status()).signedIn && rows(h.dir).length === 0); await h.close();
+
+  h = await fresh(); const r = new Browser(h.port, '192.0.2.17'); await r.signIn(person('4')); svc.answer = 403; h = await again(h); r.port = h.port;
+  check('an account closed during the restart stays out', (await r.status()).closed === true && rows(h.dir).length === 0 && (await r.socket()).status === 403);
+  svc.answer = 204; h = await again(h); r.port = h.port; check('also after another restart', (await r.socket()).status === 403 && (await r.status()).closed === true); await h.close();
+  h = await fresh(); const f = new Browser(h.port, '192.0.2.18'); await f.signIn(person('5')); svc.answer = 400; h = await again(h); f.port = h.port; const fs = await f.status(); svc.answer = 204;
+  check('a refused check deletes the row and asks for a fresh sign-in', !fs.signedIn && fs.again === true && rows(h.dir).length === 0); await h.close();
+
+  h = await fresh(); const w = new Browser(h.port, '192.0.2.19'); await w.post('/save/start'); await w.signIn(person('6')); svc.answer = 503; h = await again(h); w.port = h.port;
+  const ws = await w.status(); check('login service down: waiting, not signed in, no name', ws.waiting === true && !ws.signedIn && !('name' in ws) && !('who' in ws) && rows(h.dir).length === 1, ws);
+  const sock = await w.socket(); check('the player goes on as a guest', sock.status === 101);
+  check('with no saves that could mix, and nothing done as the account', (await w.get('/save')).code === 503 && (await w.ask('PUT', '/save', { base: 0, body: {} })).code === 503 && (await w.post('/auth/name', { main: 'Sorrel' })).code === 401 && (await w.post('/auth/link', { confirm: true })).code === 401);
+  await wait(every * 2.2); check('it keeps waiting while the outage lasts', (await w.status()).waiting === true && !sock.closed); svc.answer = 204; const woke = await until(async () => (await w.status()).signedIn, 1500);
+  check('and wakes soon after it is over', !!woke); svc.answer = 403; check('the socket from the wait belongs to the session: closed with it', !!(await until(() => sock.closed, 2500))); svc.answer = 204; await h.close();
+
+  h = await fresh({ every: 60000 }); const many = []; for (let i = 0; i < 10; i++) { const b = new Browser(h.port, '192.0.3.' + (i + 1)); await b.signIn(person('7')); many.push(b); }
+  h = await again(h, { every: 60000 }); for (const b of many) b.port = h.port; const last = new Browser(h.port, '192.0.3.11'); await last.signIn(person('7'));
+  check('stored sessions count towards ten per account', rows(h.dir).length === 10 && !(await many[0].status()).signedIn && (await many[1].status()).signedIn && (await last.status()).signedIn); await h.close();
+
+  h = await fresh({ every: 60000 }); const crowd = Array.from({ length: 40 }, (_v, i) => new Browser(h.port, '192.0.4.' + (i + 1))); await Promise.all(crowd.map((b, i) => b.signIn('p_' + sha('crowd' + i))));
+  h = await again(h, { every: 60000 }); for (const b of crowd) b.port = h.port; const n3 = svc.rechecks.length; svc.most = 0; svc.hold = 20; const came = Date.now(); const first = await Promise.all(crowd.map((b) => b.status())); svc.hold = 0; const sent = svc.rechecks.slice(n3);
+  check('everybody back at once: every session wakes, a few checks at a time', first.every((s) => s.signedIn) && sent.length === 40 && svc.most <= 4 && sent.at(-1).at - came >= 1500, { woke: first.filter((s) => s.signedIn).length, sent: sent.length, most: svc.most, ms: sent.at(-1).at - came }); await h.close();
+  const text = logs.join('\n'); check('the log holds no stored bytes', !text.includes(sealed.toString('hex')) && !text.includes(sealed.toString('base64')) && !text.includes(kept) && !text.includes(one.hash));
+}
+
 async function hosted() {
   part('Whole hosted servers');
   const base = { origin: ORIGIN, frame: [], forwarded: true, version: 'test', environment: 'production', public: true };
@@ -313,7 +380,7 @@ async function hosted() {
 }
 
 try {
-  await contract(); await attacks(); await flood(); await rechecks(); await hosted();
+  await contract(); await attacks(); await flood(); await rechecks(); await restarts(); await hosted();
   part('Afterwards');
   check('the login service got only requests of the agreed form, at its own address', !svc.wrong.length && [...svc.addresses].every((o) => o === LOGIN || o === DEV_LOGIN), svc.wrong);
   const text = logs.join('\n'), told = [...svc.checks.keys(), ...svc.exchanges.flatMap((e) => [e.code, e.verifier])].filter((x) => x && text.includes(x));

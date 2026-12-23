@@ -10,9 +10,9 @@
 // =============================================================================
 
 export const LABELS = {
-  kbm: { move: 'W A S D', look: 'the mouse', run: 'Shift', jump: 'Space', dash: 'Shift', attack: 'the left mouse button', skill: 'E', switch: '1 to 4', tend: 'I', undo: 'Z', turn: 'R', use: 'F' },
-  gamepad: { move: 'the left stick', look: 'the right stick', run: 'B', jump: 'A', dash: 'B', attack: 'X', skill: 'Y', switch: 'the D-pad', tend: 'LB at the Tending Post', undo: 'a press on the left stick', turn: 'Y', use: 'LB' },
-  touch: { move: 'your left thumb', look: 'a drag on the right', run: 'the stick at its edge', jump: 'Jump', dash: 'Dodge', attack: 'the sword', skill: 'the round skill button', switch: 'a portrait', tend: 'Tend', undo: 'Undo', turn: 'Turn', use: 'Use' },
+  kbm: { move: 'W A S D', look: 'the mouse', run: 'Shift', jump: 'Space', dash: 'Shift', parry: 'R or the right mouse button', attack: 'the left mouse button', skill: 'E', switch: '1 to 4', tend: 'I', undo: 'Z', turn: 'R', use: 'F' },
+  gamepad: { move: 'the left stick', look: 'the right stick', run: 'B', jump: 'A', dash: 'B', parry: 'LT', attack: 'X', skill: 'Y', switch: 'the D-pad', tend: 'LB at the Tending Post', undo: 'a press on the left stick', turn: 'Y', use: 'LB' },
+  touch: { move: 'your left thumb', look: 'a drag on the right', run: 'the stick at its edge', jump: 'Jump', dash: 'Dodge', parry: 'Parry', attack: 'the big attack button', skill: 'the round skill button', switch: 'a portrait', tend: 'Tend', undo: 'Undo', turn: 'Turn', use: 'Use' },
 };
 
 /** Fill {words} from d and start every sentence with a capital. */
@@ -41,6 +41,12 @@ function guestStep(s, dt, env, kinds) {
   return null;
 }
 const isGuest = (e, s) => !!s.g && !!e && !!s.g.enemy && (e.target === s.g.enemy || e.enemy === s.g.enemy);
+/** Nanny Knock (src/timing/lesson.js) comes and stands in front of the hero for her first lesson. */
+function nanny(s, env) {
+  const p = env.G.player.pos, y = env.G.cam.yaw || 0, L = env.G.sys.timing.lesson;
+  L.stop(false); s.ok = s.gone = false;
+  L.start({ short: true, at: { x: p.x + Math.sin(y) * 2.2, z: p.z + Math.cos(y) * 2.2, yaw: y + Math.PI }, on: (r) => { if (r.done) s.ok = true; else s.gone = true; } });
+}
 const drop = (s) => { if (s.g) { try { s.g.remove(); } catch (err) { /* already gone */ } s.g = null; } };
 
 export const STEPS = [
@@ -73,6 +79,14 @@ export const STEPS = [
     text: T('Tap {dash} to dart aside.'), hint: T('A short tap, not a hold.'), good: T('Neatly done.'),
     on(n, e, s) { if (n === 'player:dash') s.ok = true; },
     test: (s) => !!s.ok,
+  },
+  {
+    id: 'parry', title: 'Turn the blow.',
+    text: (d) => 'This is Nanny Knock, and she swings. Two knocks, then the blow: press ' + (d.parry || 'R') + ' as the ring touches the spark. Turn three.', hint: T('She cannot hurt you. You find her by the Warden Post whenever you want more.'), good: T('Now you know the beat. Every foe keeps it.'),
+    when: (env) => { const L = env.G.sys.timing && env.G.sys.timing.lesson; return !!L && typeof L.start === 'function'; },
+    enter: nanny,
+    test(s, dt, env) { if (s.gone && !s.ok) nanny(s, env); return !!s.ok; },      // walked off: she comes along
+    leave(s, env) { if (!s.ok) env.G.sys.timing.lesson.stop(false); },
   },
   {
     id: 'slime', title: 'Your slime.',

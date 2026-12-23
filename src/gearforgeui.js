@@ -10,19 +10,19 @@
 //   close()           hide it and free the stage
 //   isOpen()          true while open, and for a moment after, so the same Esc does not
 //                     also close the menu underneath
-//   menuBits(inst)    wear line, Care and Design buttons for the menu's forge detail
-//   care(uid)         care for a weapon, in the { ok, reason } shape the menu expects
+//   menuBits(sel)     condition, repair and Design buttons for the menu's forge detail
 // =============================================================================
 
 import * as THREE from 'three';
-import { G, on, emit, itemCount, weaponByUid, equippedBy } from './core.js';
+import { G, on, emit, itemCount, hasItems, weaponByUid, equippedBy } from './core.js';
 import { WEAPONS, HEROES, DIALOGUES } from './data.js';
 import { FORGE_TYPES, FORGE_SLOTS, SLOT_REQUIRED, SLOT_COST, ELEMENT_TINT, forgeMaterials, materialsForSlot, normDesign, cleanName, matName } from './gearparts.js';
 import { preview, forge, keptDesigns, heroForType } from './gearforge.js';
 import { buildModel } from './gearmodel.js';
 import { outlineTree } from './toon.js';
 import { sourceOf } from './gearsource.js';
-import * as wear from './gearwear.js';
+import * as wear from './craft/wear.js';
+import { wearBar } from './craft/panel.js';
 
 const TYPES = ['sword', 'bow', 'focus', 'glaive'];
 // free colours for the trim. null keeps the colour the materials give.
@@ -90,8 +90,6 @@ const CSS = `
 @media (max-width:760px){#forgeui .fu-panel{flex-direction:column;height:96vh}#forgeui .fu-left{flex:none;height:44%;border-right:0}#forgeui .fu-right{width:auto;flex:1}#forgeui .fu-facts{font-size:13px;padding:8px 12px}}
 #forgeui .fu-go.two{background:none;border:1px solid #ffc83a;color:#ffe2a0}
 #forgeui .fu-own{display:flex;align-items:center;gap:8px;padding:9px 2px;border-bottom:1px solid rgba(255,226,160,.08);font-size:14px}#forgeui .fu-own>div{flex:1;min-width:0}#forgeui .fu-own small{display:block;color:rgba(241,233,216,.7);font-size:12px;margin-top:4px}#forgeui .fu-x:disabled{opacity:.4;cursor:default}
-.fu-bar{display:inline-block;width:88px;height:6px;margin-right:8px;background:rgba(255,226,160,.18);vertical-align:1px}.fu-bar b{display:block;height:100%;background:#ffc83a}
-.fg-wear{color:#e0a35a}.fg-care{margin-right:8px}
 `;
 
 export function init() {
@@ -99,6 +97,7 @@ export function init() {
   // Brannoc offers the forge itself, not a menu on the way to it
   const talk = DIALOGUES.brannoc_idle, at = talk && Array.isArray(talk.choices) ? talk.choices.findIndex((c) => /^Forge/.test(c.text)) : -1;
   if (at >= 0) { talk.choices[at].text = 'Look over my gear'; talk.choices.unshift({ text: 'Forge or repair a weapon', actions: [['flag', 'forge_now']] }); }
+  on('craft:done', (r) => { if (root && r) { note = r.ok ? 'Repaired, as good as new.' : r.why; render(); } });      // a shared world answered
   on('dialogue:close', () => { const f = G.quests && G.quests.flags; if (!f || !f.forge_now) return; delete f.forge_now; const ui = G.sys.ui; if (ui && ui.openMenu) ui.openMenu('forge'); open({ onClose: () => { if (ui && ui.closeMenu) ui.closeMenu(); } }); });
   const s = document.createElement('style');
   s.id = 'forgeui-css';
@@ -196,7 +195,6 @@ function bonus(s) {
   const out = []; for (const k in s.sub || {}) out.push('+' + Math.round(s.sub[k] * 1000) / 10 + '% ' + (SUB_WORD[k] || (k.indexOf('elem_') === 0 ? ELEM_WORD[k.slice(5)] + ' damage' : k)));
   return out.join(', ');
 }
-const wearBar = (w) => { const left = Math.max(0, 1 - (w || 0)); return '<i class="fu-bar" title="' + Math.round(left * 100) + '% left"><b style="width:' + Math.round(left * 100) + '%' + (left <= 0.25 ? ';background:#e0806a' : '') + '"></b></i>'; };
 
 function factsHtml(p) {
   if (!p.ok) return '<div class="fu-big">' + esc(FORGE_TYPES[design.type].name) + '</div><div class="fu-dim">' + esc(p.why) + '</div>';
@@ -236,10 +234,10 @@ function slotHtml(slot, label) {
 /** Forged weapons in the bag: how worn, Repair, Equip. */
 function mineHtml() {
   const list = G.inv.weapons.filter((w) => wear.wears(w)); if (!list.length) return '';
-  return '<div class="fu-h">Your forged weapons</div>' + list.map((w) => {
-    const d = WEAPONS[w.id], by = equippedBy(w.uid), hero = heroForType(d.type), cost = wear.careCost(d.rarity), uid = esc(w.uid);
+  return '<div class="fu-h">Your weapons</div>' + list.map((w) => {
+    const d = WEAPONS[w.id], by = equippedBy(w.uid), hero = heroForType(d.type), cost = wear.repairCost(wear.thing('weapon', w.uid)), uid = esc(w.uid);
     return '<div class="fu-own"><div><b>' + esc(d.name) + '</b><small>' + wearBar(w.wear) + esc(wear.wearWord(w.wear || 0) || (w.wear > 0.01 ? 'In good shape.' : 'As new.')) + '</small></div>' +
-      (w.wear > 0 ? '<button class="fu-x" data-f="repair" data-a="' + uid + '"' + (G.inv.glint < cost ? ' disabled' : '') + '>Repair · ' + cost + ' glint</button>' : '') +
+      (w.wear > 0 ? '<button class="fu-x" data-f="repair" data-a="' + uid + '"' + (hasItems(cost) ? '' : ' disabled') + '>Repair · ' + esc(cost.map(([id, n]) => n + ' ' + matName(id)).join(', ')) + '</button>' : '') +
       (by ? '<span class="fu-dim">In ' + esc(who(by)) + '\u2019s hands</span>' : '<button class="fu-x" data-f="equip" data-a="' + uid + '">Give to ' + esc(who(hero)) + '</button>') + '</div>';
   }).join('');
 }
@@ -310,7 +308,7 @@ function onClick(e) {
     const r = forge(normDesign(design));
     made = r.ok ? r.inst.uid : 0; note = r.ok ? 'Forged. ' + (WEAPONS[r.inst.id] ? WEAPONS[r.inst.id].name : 'It') + ' is yours.' : r.why;
   } else if (f === 'equip') { note = equip(+a); made = 0; emit('save:request', {}); }
-  else if (f === 'repair') { const r = wear.care(+a); note = r.ok ? 'Repaired, as good as new.' : r.why; if (r.ok) emit('save:request', {}); }
+  else if (f === 'repair') { const r = wear.repair('weapon', +a); note = r.wait ? 'Asking the world…' : r.ok ? 'Repaired, as good as new.' : r.why; }
   render();
 }
 
@@ -369,22 +367,7 @@ export function close() {
 export function isOpen() { return openFlag || Date.now() - closedAt < 250; }
 
 // ---- menu pieces --------------------------------------------------------------------
-/** Wear line, Care and Design buttons for the menu's forge detail. `sel` is the menu entry or a weapon instance. */
+/** Condition, repair and Design buttons for the menu's forge detail (craft/index.js). `sel` is the menu entry. */
 export function menuBits(sel) {
-  const inst = sel && sel.inst ? sel.inst : sel;
-  const isWeapon = sel && (sel.kind === undefined || sel.kind === 'weapon');
-  let h = '';
-  if (inst && isWeapon && wear.wears(inst)) {
-    const r = (WEAPONS[inst.id] && WEAPONS[inst.id].rarity) || 1;
-    const word = wear.wearWord(inst.wear || 0);
-    h += '<p class="' + (word ? 'fg-wear' : 'fine') + '">' + wearBar(inst.wear) + (word || 'In good shape.') + '</p>';
-    if (inst.wear > 0) h += '<button class="btn fg-care" data-act="fcare" data-arg="' + esc(inst.uid) + '">Repair · ' + wear.careCost(r) + ' glint</button>';
-  }
-  return h + '<button class="btn" data-act="fdesign">Design a weapon</button>';
-}
-
-/** Care for a weapon, answered in the { ok, reason } shape the menu's result() reads. */
-export function care(uid) {
-  const r = wear.care(uid);
-  return { ok: r.ok, reason: r.why || '' };
+  return (G.sys.craft ? G.sys.craft.detailHtml(sel) + G.sys.craft.button() + ' ' : '') + '<button class="btn" data-act="fdesign">Design a weapon</button>';
 }

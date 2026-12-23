@@ -7,7 +7,7 @@
 // =============================================================================
 const PI = Math.PI, TAU = PI * 2;
 const mix = (a, b, t) => a + (b - a) * t;
-const norm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const norm = (v) => { const l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
@@ -18,7 +18,7 @@ function finish(tris, open) {
     let vol = 0; for (const [a, b, c] of tris) vol += dot(a, cross(b, c));
     if (vol < 0) tris = tris.map(([a, b, c, k]) => [a, c, b, k]);
   }
-  const sum = new Map(), key = (p) => Math.round(p[0] * 5e4) + ',' + Math.round(p[1] * 5e4) + ',' + Math.round(p[2] * 5e4);
+  const sum = new Map(), key = (p) => (Math.round(p[0] * 2e4) + 1e5) * 4e10 + (Math.round(p[1] * 2e4) + 1e5) * 2e5 + Math.round(p[2] * 2e4) + 1e5;      // one number per place, within 5 m
   for (const [a, b, c] of tris) {
     const n = cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]);
     for (const p of [a, b, c]) { const k = key(p), s = sum.get(k); if (s) { s[0] += n[0]; s[1] += n[1]; s[2] += n[2]; } else sum.set(k, [...n]); }

@@ -30,6 +30,8 @@ export function linkState() {
   return { ready: true, open: !!s.open, connected: !!s.connected, name: typeof s.name === 'string' ? s.name.slice(0, 40) : '', busy: !!s.busy, connect: typeof L.connect === 'function' ? () => L.connect() : null };
 }
 export const madeChanges = () => changes.slice();
+/** For a talk with him (talk/index.js, meet). */
+export const talker = () => (fig ? { id: 'lucas_npc', humanoid: fig, x: fig.root.position.x, y: fig.root.position.y, z: fig.root.position.z, hello: 'Hi! What are you thinking about?' } : null);
 export const where = () => (fig ? fig.root.position : null);
 
 export function init(api) {
@@ -47,7 +49,7 @@ function build(buildHumanoid) {
   core = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8), new THREE.MeshBasicMaterial({ color: '#2b2744' }));
   glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: halo(), color: SKY, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
   glow.scale.setScalar(0.5); core.add(glow); fig.root.add(core); K = 1 / fig.root.scale.x; core.scale.setScalar(K); core.position.set(0.36 * K, 0.86 * K, 0.16 * K);
-  it = { id: 'creator_lucas', kind: 'creator', x: 0, y: 0, z: 0, radius: 1.6, prompt: 'Ask', label: 'Lucas', enabled: true, auto: false, obj: null, ref: null, _m: null, use: () => own.openCreator('now') };
+  it = { id: 'creator_lucas', kind: 'creator', x: 0, y: 0, z: 0, radius: 1.6, prompt: 'Ask', label: 'Lucas', enabled: true, auto: false, obj: null, ref: null, _m: null, use: () => own.openCreator('now'), talk: talker };
   place(); G.interactables.push(it); link = linkState();
 }
 

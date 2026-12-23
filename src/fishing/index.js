@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { G, on, emit, C, heightAt, biomeAt, patchAt, grant } from '../core.js';
 import { ITEMS } from '../data.js';
 import { FISH, FISH_BY_ID, WATERS, pickFish, fishItem } from './fish.js';
-import { makeSet, rodPose, showPose, LOOK } from './gear.js';
+import { makeSet, rodPose, showPose, LOOK, hold, letGo, elsewhere, handFish } from './gear.js';
 import * as friends from './friends.js';
 import * as share from '../wardrobe/share.js';
 
@@ -53,6 +53,7 @@ function castSpot() {
 // ---------------------------------------------------------------- the rod, line and float
 function makeGear() { set = makeSet(scene); bob = set.bob; }
 const _tip = new THREE.Vector3();
+const THROW = 0.56;
 function placeRod() {
   const bend = S.phase === 'fight' ? (S.pull === 'pull' ? 0.55 : 0.25) + Math.sin(S.t * 30) * (S.pull === 'pull' ? 0.04 : 0) : S.phase === 'cast' ? 0.2 + Math.max(0, 0.5 - S.t) * 2 : 0.55;
   _tip.copy(set.rod(G.player.pos, G.player.yaw, bend, G.player.hum));
@@ -67,15 +68,20 @@ function tell() {
 // the catch, held up for a moment
 let held = null;
 function holdUp(id, cm) {
-  const h = G.player.hum; dropCatch(); held = { id, cm, t: 0, h, arms: (p) => showPose(p) };
-  if (h) { h.heldArms = held.arms; if (h.setWeaponVisible) h.setWeaponVisible(false); }
+  const h = G.player.hum; dropCatch(); held = { id, cm, t: 0, h, arms: (p) => showPose(p) }; held.real = hold(h, 'catch', { things: [handFish(id, cm)] });
+  if (h) { if (!held.real) h.heldArms = held.arms; if (h.setWeaponVisible) h.setWeaponVisible(false); }
 }
-function dropCatch() { if (!held) return; const h = held.h; if (h) { if (h.heldArms === held.arms) delete h.heldArms; if (h.setWeaponVisible) h.setWeaponVisible(true); } held = null; set.catch(''); }
+function dropCatch() { if (!held) return; const h = held.h; if (h) { letGo(h); if (h.heldArms === held.arms) delete h.heldArms; if (h.setWeaponVisible) h.setWeaponVisible(true); } held = null; set.catch(''); }
 function showGear(want) {
   set.show(want); if (want) dropCatch();
   const h = G.player.hum;
-  if (want && h) { h.heldArms = rodArms; if (h.setWeaponVisible) h.setWeaponVisible(false); S.hum = h; }
-  else if (S.hum) { if (S.hum.heldArms === rodArms) delete S.hum.heldArms; if (S.hum.setWeaponVisible) S.hum.setWeaponVisible(true); S.hum = null; }
+  if (want && h) { S.hum = h; grip(); if (h.setWeaponVisible) h.setWeaponVisible(false); }
+  else if (S.hum) { letGo(S.hum); if (S.hum.heldArms === rodArms) delete S.hum.heldArms; if (S.hum.setWeaponVisible) S.hum.setWeaponVisible(true); S.hum = null; }
+}
+/** Hands on the rod for what is going on; the plain pose where the body cannot. */
+function grip() {
+  const h = S.hum; if (!h) return; const real = hold(h, S.phase === 'cast' ? 'cast' : S.phase === 'fight' ? 'reel' : 'fish', { rate: S.phase === 'fight' && !S.reeling ? 0.3 : 1, quiet: S.phase !== 'fight' });
+  if (real) { if (h.heldArms === rodArms) delete h.heldArms; } else if (!h.heldArms) h.heldArms = rodArms;
 }
 function rodArms(p) { rodPose(p, S.phase === 'fight' && S.pull !== 'pull' && S.reeling ? Math.sin(S.t * 16) * 0.12 : 0); }
 
@@ -148,6 +154,7 @@ export function openBook(want = !bookOpen) {
 // ---------------------------------------------------------------- the fishing itself
 function start() {
   const sp = castSpot(); if (!sp || S.on) return false;
+  if (G.sys.craft && !G.sys.craft.canFish()) return false;      // a rod is made, wears and breaks (src/craft/)
   const P = G.player;
   S.on = true; S.phase = 'cast'; S.t = 0; S.x = sp.x; S.y = sp.y; S.z = sp.z; S.water = waterKind(sp.x, sp.z, sp.depth);
   S.fish = null; S.tension = 0; S.reeling = false; S.atkWas = true;
@@ -204,9 +211,11 @@ function step(dt) {
   it.skill = false; it.ult = false; it.dash = false; it.interact = false; it.confirm = false; it.jump = false;
   // with a line out, F is for the line and nothing else that happens to be near
   post.enabled = true; post.x = P.pos.x; post.y = P.pos.y; post.z = P.pos.z; post.label = ''; post.prompt = S.phase === 'fight' ? 'Reel in' : S.phase === 'bite' ? 'Strike' : 'Pull in the line';
-  placeRod();
+  if (elsewhere(S.hum)) { stop(S.phase === 'fight' ? 'You let it go.' : null); return; }         // a wave or a dance: the rod goes away
+  grip(); placeRod();
   if (S.phase === 'cast') {
-    const k = Math.min(1, S.t / 0.6);
+    const k = Math.min(1, Math.max(0, S.t - THROW) / 0.6);                                        // the float leaves when the rod comes forward
+    if (k <= 0) { S.fromX = _tip.x; S.fromY = _tip.y; S.fromZ = _tip.z; }
     bob.position.set(S.fromX + (S.x - S.fromX) * k, S.fromY + (S.y - S.fromY) * k + Math.sin(k * Math.PI) * 2.2, S.fromZ + (S.z - S.fromZ) * k);
     if (k >= 1) { puff('splash', S.x, S.y, S.z, 5, 0.5); sound('splash', S.x, S.z, 0.2); newWait(); }
     hudHide();
@@ -261,7 +270,7 @@ let checkT = 0;
 export function input(dt) {
   if (!playing || !post) return;
   friends.update(dt, scene, (x, y, z) => { puff('splash', x, y, z, 10, 0.8); sound('splash', x, z, 0.35); });
-  if (held) { const P = G.player, it = G.intent; held.t += dt; if (held.t > 3.2 || G.mode !== 'play' || P.hum !== held.h || (held.t > 0.5 && (it.attack || it.jump || it.dash || it.skill || it.ult || Math.abs(it.moveX || 0) + Math.abs(it.moveZ || 0) > 0.5))) dropCatch(); else set.catch(held.id, P.pos, P.yaw, held.t, held.cm, held.h); }
+  if (held) { const P = G.player, it = G.intent; held.t += dt; if (held.t > 3.2 || G.mode !== 'play' || P.hum !== held.h || elsewhere(held.h) || (held.t > 0.5 && (it.attack || it.jump || it.dash || it.skill || it.ult || Math.abs(it.moveX || 0) + Math.abs(it.moveZ || 0) > 0.5))) dropCatch(); else if (!held.real) set.catch(held.id, P.pos, P.yaw, held.t, held.cm, held.h); }
   tell();
   if (S.on) { if (!bookOpen) step(dt); return; }
   checkT -= dt;
@@ -269,7 +278,8 @@ export function input(dt) {
   checkT = 0.2;
   if (!G.interactables.includes(post)) G.interactables.push(post);
   const full = G.sys.carry && G.sys.carry.state && G.sys.carry.state();
-  const sp = G.mode === 'play' && !full ? castSpot() : null;
+  const guest = G.interactables.some((q) => q.id === 'wildlife' && q.enabled && q.prompt === 'Feed' && Math.hypot(q.x - G.player.pos.x, q.z - G.player.pos.z) < 2.6);   // a hungry animal at the water's edge comes first
+  const sp = G.mode === 'play' && !full && !guest ? castSpot() : null;
   post.enabled = !!sp; post.prompt = 'Cast a line';
   if (sp) { const P = G.player; post.x = P.pos.x + Math.sin(P.yaw) * 0.3; post.y = P.pos.y; post.z = P.pos.z + Math.cos(P.yaw) * 0.3; post.label = WATERS[waterKind(sp.x, sp.z, sp.depth)].name; }
 }

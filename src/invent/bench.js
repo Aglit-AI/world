@@ -1,9 +1,10 @@
-// invent/bench.js — the workbench on the edge of Lanternrest: a place to find the workshop page without knowing its key.
+// invent/bench.js — the workbench at the west edge of Dwampville: a place to find the workshop page without knowing its key.
 import * as THREE from 'three';
 import { G, on, heightAt } from '../core.js';
+import { BENCH } from './yard.js';
 import { toonMat, part, mergeGeometries, addOutline } from '../toon.js';
 
-const AT = [-27.5, 316.5];
+const AT = BENCH;
 export function workbench(ctx, open) {
   const box = new THREE.BoxGeometry(1, 1, 1), tube = new THREE.CylinderGeometry(1, 1, 1, 14), l = [], b = (c, x, y, z, w, h, d, o) => l.push(part(box, c, { x, y, z, sx: w, sy: h, sz: d, ...o })), r = (c, x, y, z, s, h, o) => l.push(part(tube, c, { x, y, z, sx: s, sy: h, sz: s, ...o }));
   b('#d3a266', 0, 0.8, 0, 1.9, 0.12, 0.8); b('#b98249', 0, 0.3, 0, 1.6, 0.07, 0.6); for (const x of [-0.8, 0.8]) for (const z of [-0.3, 0.3]) b('#8d5b36', x, 0.38, z, 0.13, 0.78, 0.13);

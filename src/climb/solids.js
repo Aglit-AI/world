@@ -6,6 +6,7 @@
 //             lo, top     world height of its underside (-Infinity: down into the ground) and of its top (Infinity: nobody gets up there)
 //             ridge, rise a pitched roof: ridge runs along local 'x' or 'z', top is the height at the eaves, rise what the ridge adds
 //             dome        a round roof: what the middle adds
+//             tilt, thick a ramp: top is its height along local -z, the surface climbs by tilt to local +z, its underside lies thick below it
 //             kind        'wall' | 'rock' | 'thing' | 'roof' | 'smooth' (no hold for hands) | 'plant' | 'folk'
 //
 // A solid stands in the way of feet at height y only where lo <= y < its surface. Above that it is a floor, below lo it is a ceiling.
@@ -25,10 +26,13 @@ function near(q, x, z) {
 }
 /** Height of the surface of q over the point near() found last. */
 function surface(q) {
+  if (q.tilt) return q.top + q.tilt * (_l.v / q.hz + 1) / 2;
   if (q.ridge) return q.top + q.rise * (q.ridge === 'x' ? 1 - Math.abs(_l.v) / q.hz : 1 - Math.abs(_l.u) / q.hx);
   if (q.dome) return q.top + q.dome * Math.sqrt(Math.max(0, 1 - (_l.u * _l.u + _l.v * _l.v) / (q.r * q.r)));
   return q.top;
 }
+/** Height of its underside there. */
+const HEAD = 1.15, under = (q) => (q.tilt ? surface(q) - q.thick : q.lo);
 export function surfaceOf(q, x, z) { near(q, x, z); return surface(q); }
 export const covers = (q, x, z, pad = 0) => near(q, x, z) <= pad;
 
@@ -51,10 +55,11 @@ export function createSolids(sources) {
   function resolve(x, z, r, y, out) {
     let px = x, pz = z, hit = false, moved = false;
     const push = (q) => {
-      const d = near(q, px, pz); if (d >= r || q.lo > y || surface(q) <= y) return;
+      const d = near(q, px, pz); if (d >= r || q.lo > y || surface(q) <= y || (q.tilt && under(q) > y + HEAD)) return;
       const nx = _l.x, nz = _l.z, u = _l.u, v = _l.v; moved = hit = true;
       if (d > 1e-4) { const k = r / d; px = nx + (px - nx) * k; pz = nz + (pz - nz) * k; return; }
       if (q.r !== undefined) { const l = Math.hypot(u, v), R = q.r + r; if (l > 1e-4) { px = q.x + u / l * R; pz = q.z + v / l * R; } else px = q.x + R; return; }
+      if (q.tilt && surface(q) - q.thick > y - 0.3) { const k = ((y + HEAD + q.thick - q.top) / q.tilt * 2 - 1) * q.hz + 0.01; if (k <= q.hz) { px += (k - v) * q.s; pz += (k - v) * q.c; return; } }     // under a ramp: back to where the head has room
       let a = u, b = v; if (q.hx - Math.abs(u) < q.hz - Math.abs(v)) a = (u < 0 ? -1 : 1) * (q.hx + r); else b = (v < 0 ? -1 : 1) * (q.hz + r);
       px = q.x + a * q.c + b * q.s; pz = q.z - a * q.s + b * q.c;
     };
@@ -64,13 +69,13 @@ export function createSolids(sources) {
   /** The highest top at or below y that carries feet at (x, z), or -1e9. pad: how far over the edge a foot still holds. */
   function floor(x, z, y, pad = 0.3) { let h = -1e9; each(x, z, pad, (q) => { if (q.top > y || near(q, x, z) > pad) return; const t = surface(q); if (t <= y && t > h) h = t; }); return h; }
   /** The lowest underside above y over (x, z), or Infinity. */
-  function ceiling(x, z, y) { let h = Infinity; each(x, z, 0.1, (q) => { if (q.lo > y && q.lo < h && near(q, x, z) <= 0.1) h = q.lo; }); return h; }
+  function ceiling(x, z, y) { let h = Infinity; each(x, z, 0.1, (q) => { if ((q.tilt || (q.lo > y && q.lo < h)) && near(q, x, z) <= 0.1) { const u = under(q); if (u > y && u < h) h = u; } }); return h; }
   /** What fills the point (x, z) at height y, or null. */
-  function at(x, z, y) { let f = null; each(x, z, 0.01, (q) => { if (!f && near(q, x, z) <= 0.01 && q.lo <= y && surface(q) > y) f = q; }); return f; }
+  function at(x, z, y) { let f = null; each(x, z, 0.01, (q) => { if (!f && near(q, x, z) <= 0.01 && under(q) <= y && surface(q) > y) f = q; }); return f; }
   /** Going up from height y at (x, z) through everything that is stacked there: where it ends. what.q = the solid on top. */
   function column(x, z, y, what = {}) {
     let t = y, go = true; what.q = null;
-    for (let n = 0; go && n < 8; n++) { go = false; each(x, z, 0.01, (q) => { if (near(q, x, z) > 0.01 || q.lo > t + 0.6) return; const h = surface(q); if (h > t + 1e-4) { t = h; what.q = q; go = true; } }); }
+    for (let n = 0; go && n < 8; n++) { go = false; each(x, z, 0.01, (q) => { if (near(q, x, z) > 0.01 || under(q) > t + 0.6) return; const h = surface(q); if (h > t + 1e-4) { t = h; what.q = q; go = true; } }); }
     return t;
   }
   return { sources, each, resolve, floor, ceiling, at, column };
@@ -86,7 +91,7 @@ export function createSolids(sources) {
  */
 export function survey(S, x, z, y, ux, uz, far, step, ground) {
   let d = 0, q = null; for (d = 0.2; d <= far; d += 0.08) { q = S.at(x + ux * d, z + uz * d, y + step); if (q) break; }
-  if (!q || ((q.ridge || q.dome) && near(q, x, z) <= 0.35 && Math.abs(surface(q) - y) < 0.5)) return null;     // the roof one is standing on is a slope, not a wall
+  if (!q || ((q.ridge || q.dome || q.tilt) && near(q, x, z) <= (q.tilt ? far + 0.4 : 0.35) && Math.abs(surface(q) - y) < 0.5)) return null;     // the roof one is standing on is a slope, not a wall
   near(q, x, z); const nd = Math.hypot(x - _l.x, z - _l.z) || 1, nx = (x - _l.x) / nd, nz = (z - _l.z) / nd;
   const w = {}, top = S.column(x + ux * (d + 0.06), z + uz * (d + 0.06), y + step, w), out = { d, into: -(nx * ux + nz * uz), nx, nz, kind: q.kind, q, top, lip: null, land: null, deep: 0, over: null };
   if (!w.q) return null;                             // only a corner is grazed
@@ -101,7 +106,7 @@ export function survey(S, x, z, y, ux, uz, far, step, ground) {
   return out;
 }
 /** Part of a roof that ends a little lower than its wall touches it. */
-function overhang(S, x, z, top) { let f = null; S.each(x, z, 0.01, (q) => { if (!f && (q.ridge || q.dome || q.lo > -Infinity) && near(q, x, z) <= 0.01 && q.lo <= top && surface(q) > top - 1.6) f = q; }); return f; }
+function overhang(S, x, z, top) { let f = null; S.each(x, z, 0.01, (q) => { if (!f && (q.ridge || q.dome || q.lo > -Infinity) && near(q, x, z) <= 0.01 && under(q) <= top && surface(q) > top - 1.6) f = q; }); return f; }
 function edgeTop(S, x, z, top) { const q = overhang(S, x, z, top); return q ? surfaceOf(q, x, z) : top; }
 /** Is there room for a hero to stand with feet at y? */
 export function fits(S, x, z, y, ground) { if (ground(x, z) > y + 0.3 || S.ceiling(x, z, y + 0.1) < y + 1.5) return false; const o = S.resolve(x, z, 0.3, y + 0.46, _f); return Math.hypot(o.x - x, o.z - z) < 0.12; }
@@ -112,7 +117,7 @@ const _f = { x: 0, z: 0, hit: false };
 export function through(S, a, b, give = 0.7) {
   const y = Math.max(a.y, b.y) + give, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, R = Math.hypot(b.x - a.x, b.z - a.z) / 2; let bad = null;
   S.each(mx, mz, R + 0.1, (q) => {
-    if (bad || q.lo > y || q.top + (q.rise || q.dome || 0) <= y) return;
+    if (bad || q.lo > y || q.top + (q.rise || q.dome || q.tilt || 0) <= y) return;
     let t0 = 0, t1 = 1;
     if (q.r !== undefined) {
       const r = Math.max(0.05, q.r - 0.3), dx = b.x - a.x, dz = b.z - a.z, fx = a.x - q.x, fz = a.z - q.z, A = dx * dx + dz * dz, B = fx * dx + fz * dz, C = fx * fx + fz * fz - r * r, D = B * B - A * C;
@@ -123,7 +128,7 @@ export function through(S, a, b, give = 0.7) {
       for (const [p, d, h] of [[ax, bx - ax, hx], [az, bz - az, hz]]) { if (Math.abs(d) < 1e-9) { if (Math.abs(p) > h) return; continue; } const u = (-h - p) / d, v = (h - p) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); }
       if (t0 > t1) return;
     }
-    const t = (t0 + t1) / 2; if (surfaceOf(q, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t) > y) bad = q;
+    const t = (t0 + t1) / 2; if (surfaceOf(q, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t) > y && under(q) <= (q.tilt ? y + 0.4 : y)) bad = q;
   });
   return bad;
 }

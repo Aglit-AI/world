@@ -18,11 +18,11 @@ const S = {
     rest:   { h: [0.14, -0.22, 0.3], d: [0.04, 0.6, -0.8], e: [0.35, -1, -0.1], off: null },                   // over the shoulder
     alert:  { h: [0.02, -0.5, 0.56], d: [-0.34, 0.6, 0.76], e: [0.6, -1, -0.35], off: { h: [0.3, -0.6, 0.4], e: [0.7, -0.6, -0.6], roll: 0.35, flex: 0.15, hold: 'ready' }, lean: [0.04, 0.12, 0.1] },
     walk:   { h: [0.24, -0.86, 0.1], d: [0.3, -0.38, 0.88], e: [0.4, 0, -1], off: null, sw: 0.1 },
-    run:    { h: [0.34, -0.7, -0.52], d: [0.42, -0.4, -0.82], e: [1, 0.35, -0.1], off: null, sw: 0.08 },      // low and out to the side, trailing
-    sprint: { h: [0.36, -0.52, -0.72], d: [0.34, -0.2, -0.92], e: [1, 0.6, 0], off: null, sw: 0.05 },
+    run:    { h: [0.56, -0.68, -0.24], d: [0.5, -0.36, -0.79], e: [1, 0.35, -0.1], off: null, sw: 0.08 },      // low and out to the side, trailing
+    sprint: { h: [0.58, -0.56, -0.4], d: [0.46, -0.18, -0.87], e: [1, 0.6, 0], off: null, sw: 0.05 },
     jump:   { h: [0.55, -0.42, 0.16], d: [0.62, 0.55, 0.45], e: [0.5, -0.8, -0.8], off: null },
     fall:   { h: [0.66, -0.14, 0.12], d: [0.66, 0.72, 0.1], e: [0.3, -0.8, -0.8], off: null },
-    dash:   { h: [0.36, -0.5, -0.74], d: [0.3, -0.15, -0.94], e: [1, 0.6, 0], off: null },
+    dash:   { h: [0.54, -0.54, -0.44], d: [0.42, -0.15, -0.9], e: [1, 0.6, 0], off: null },
     hit:    { h: [0.36, -0.56, 0.26], d: [0.5, 0.3, 0.8], e: [0.6, -0.8, -0.6], off: null },
     guard:  { h: [0.12, -0.12, 0.62], d: [-0.86, 0.4, 0.3], e: [0.8, -1, 0], off: { h: [0.1, -0.2, 0.62], e: [0.8, -1, 0], roll: 0.9, flex: -0.7, hold: 'flat' }, lean: [-0.06, 0, 0] },
   },
@@ -31,19 +31,19 @@ const S = {
     rest:   { h: [0.12, -0.42, 0.42], d: [0.12, 0.62, -0.78], e: [0.5, -1, 0], off: null, slide: 0.12 },
     alert:  { h: [0.26, -0.72, 0.08], d: [-0.34, 0.3, 0.89], e: [0.8, -0.1, -1], off: { on: 0.46 }, lean: [0.05, -0.2, 0.2], slide: 0.05 },
     walk:   { h: [0.26, -0.56, 0.36], d: [0.1, 0.94, 0.3], e: [0.6, -1, -0.4], off: null, sw: 0.06, slide: 0.16 },
-    run:    { h: [0.34, -0.76, 0.04], d: [0.16, 0.16, 0.97], e: [0.8, 0.1, -1], off: null, sw: 0.08 },
-    sprint: { h: [0.38, -0.72, -0.06], d: [0.18, 0.06, 0.98], e: [0.9, 0.2, -1], off: null, sw: 0.05, slide: -0.1 },
+    run:    { h: [0.34, -0.76, 0.04], d: [-0.2, 0.16, 0.97], e: [0.8, 0.1, -1], off: null, sw: 0.08 },
+    sprint: { h: [0.38, -0.72, -0.06], d: [-0.18, 0.06, 0.98], e: [0.9, 0.2, -1], off: null, sw: 0.05, slide: -0.1 },
     jump:   { h: [0.4, -0.44, 0.3], d: [0.24, 0.66, 0.7], e: [0.8, -0.8, -0.6], off: null },
     fall:   { h: [0.6, -0.2, 0.18], d: [0.34, 0.86, 0.36], e: [0.5, -1, -0.5], off: null },
-    dash:   { h: [0.36, -0.74, -0.14], d: [0.2, 0.1, 0.97], e: [0.9, 0.2, -1], off: null, slide: -0.1 },
+    dash:   { h: [0.36, -0.74, -0.14], d: [-0.16, 0.1, 0.97], e: [0.9, 0.2, -1], off: null, slide: -0.1 },
     hit:    { h: [0.32, -0.5, 0.36], d: [0.2, 0.78, 0.58], e: [0.7, -1, -0.4], off: null },
     guard:  { h: [0.12, -0.34, 0.62], d: [-0.94, 0.28, 0.14], e: [0.9, -0.9, 0], off: { on: 0.56 }, lean: [-0.05, 0, 0], slide: -0.1 },
   },
   bow: {
-    relax:  { h: [0.26, -0.84, 0.14], d: [0.22, -0.16, 0.96], e: [0.5, 0, -1], roll: 0.5, off: null },
+    relax:  { h: [0.36, -0.8, 0.16], d: [0.24, -0.14, 0.96], e: [0.6, 0, -1], roll: 0.8, off: null },
     rest:   { h: [0.22, -0.56, 0.46], d: [0.2, 0.86, 0.42], e: [0.7, -1, -0.2], roll: 0.5, off: null },
     alert:  { h: [0.12, -0.24, 0.9], d: [0.56, 0.72, -0.42], e: [0.8, -0.8, -0.3], roll: 0.36, off: { string: 1 }, lean: [0.03, -0.18, 0.18] },
-    walk:   { h: [0.3, -0.82, 0.1], d: [0.22, 0, 0.98], e: [0.6, 0, -1], roll: 0.5, off: null, sw: 0.1 },
+    walk:   { h: [0.36, -0.8, 0.12], d: [0.24, 0, 0.97], e: [0.6, 0, -1], roll: 0.8, off: null, sw: 0.1 },
     run:    { h: [0.42, -0.66, 0.16], d: [0.34, 0.26, 0.9], e: [0.8, 0, -1], roll: 0.6, off: null, sw: 0.1 },
     sprint: { h: [0.46, -0.64, 0.02], d: [0.36, 0.12, 0.93], e: [0.9, 0.1, -1], roll: 0.6, off: null, sw: 0.08 },
     jump:   { h: [0.55, -0.44, 0.26], d: [0.36, 0.7, 0.62], e: [0.6, -0.7, -0.7], roll: 0.5, off: null },
@@ -110,11 +110,15 @@ export const HEROES = {
     walk: { glaive: { h: [0.3, -0.5, 0.42], d: [0.06, 0.97, 0.2] } } } },
 };
 
+// A weapon type that is held like another one. It may still have its own entry in S, MOVES, WEIGHT or HEROES, which then goes first.
+export const LIKE = { spear: 'glaive' };
+export const kind = (type) => LIKE[type] || type;
+
 /** The stance of a hero with a weapon, all fields filled in. Made once and kept. */
 const made = new Map();
 export function stance(hero, type, name) {
   const key = hero + type + name; let s = made.get(key); if (s) return s;
-  const set = S[type] || S.sword, base = set[name] || set.relax, H = HEROES[hero] || HEROES.maren, own = H.stances[name] && H.stances[name][type];
+  const like = kind(type), set = S[type] || S[like] || S.sword, base = set[name] || (S[like] || S.sword)[name] || set.relax, H = HEROES[hero] || HEROES.maren, own = H.stances[name] && (H.stances[name][type] || H.stances[name][like]);
   s = { sw: 0, roll: 0, slide: 0, plant: false, lean: null, off: null, hold: '', name, ...base, ...own };
   for (const k of ['h', 'd']) if (s[k] && !(own && own[k])) s[k] = s[k].map((v, i) => v + H[k][i]);
   s.sw *= H.swing; made.set(key, s); return s;

@@ -236,6 +236,11 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 
 /* ---------------------------------------------------------------- HUD: top centre */
 .hud-tc { position: absolute; left: 50%; top: .9em; transform: translateX(-50%); width: min(32em, 40vw); display: flex; flex-direction: column; align-items: center; gap: .5em; }
+/* the row of top buttons reaches the middle on a small window: a great foe's name goes below it */
+@media (min-width: 701px) and (max-width: 1500px) {
+  html:not(.tc-on) .hud-tc:has(.boss.in) { top: 3.4em; }
+  html:not(.tc-on):has(.boss.in:not([style*="none"])) :is(#nanny, .toasts) { top: 8.8em; }
+}
 .boss { width: 100%; text-align: center; }
 .boss.in { animation: lr-dropin .4s ease; }
 .boss-name { font: 700 1.3em var(--f-display); color: var(--paper); text-shadow: var(--outline); letter-spacing: .03em; }

@@ -7,10 +7,12 @@
 // exhausted. The player can help them up once it is safe; otherwise they get up by themselves once it is calm,
 // then walk back to their post.
 //
-// If the player swings at a villager: a warning, a sterner line, then a defender shoves the player away while a
-// timid person or a child runs off. A defender who keeps getting hit answers with a few light blows (never
-// enough to knock the hero out). After a while everyone calms down and forgets it. Prices, quests and dialogue
-// are never touched. NPC strength is fixed (no levels, no XP: see CONTRACT.md, NO LEVELS).
+// If the player hits a villager, it costs them health (src/townlife/: rules, who decides, bars). They answer: a warning, a sterner
+// line, then a defender shoves the player away and strikes back, harder when little health is left (never enough to knock
+// the hero out), while a timid person runs a few steps off now and then. At zero they fall, vanish in a puff and are back
+// at their place 45 seconds later. Children cannot be hurt: they run off. Being attacked never keeps anybody from talking,
+// trading or giving quests, and nobody leaves a player who is talking to them. After a while everyone calms down and forgets
+// it. NPC strength is fixed (no levels, no XP: see CONTRACT.md, NO LEVELS).
 //
 // Other teams can make any NPC a defender by giving its def a `fighter` entry shaped like the ones in TOOLS
 // (for example companions in the player's own world). Heroes standing in the world (def.hero) fight by default,
@@ -19,14 +21,20 @@
 // It is never hurt (enemies do not aim at it) and is left alone while carried or hidden.
 //
 // Cost when no villager is near the player: one 12-entry distance check per second. Near the village: an enemy
-// scan every 0.25 s. Switched off in shared rooms; the room needs are written in TEAMS.md (Together).
+// scan every 0.25 s. In shared rooms the fights with monsters sleep (the room needs are written in TEAMS.md, Together);
+// a villager you hit still answers you there, in your own game.
 //
 // Hooks: enemies.update() calls update(dt, shared); enemies.strikeHero() calls struck(e, shape, dmg, heavy).
 
-import { G, on, angleDelta, yawTo, heightAt, inArc, inLine, activeHeroId } from './core.js';
+import { G, C, emit, angleDelta, yawTo, heightAt, inArc, inLine, activeHeroId, heroStats } from './core.js';
 import { VILLAGE } from './data.js';
 import * as barks from './barks.js';
 import { companion } from './pet/index.js';
+import * as life from './townlife/index.js';
+import { isYoung } from './townlife/rules.js';
+import { SEEN } from './townlife/witness.js';
+import { SAW, LEARNED, COOL, CHASE, SHOUT, KID_SAW } from './townlife/lines.js';
+import { pauseTalk } from './quests.js';
 
 // Fixed strength. atk: damage per blow; cd: seconds between blows; reach: extra reach of the tool;
 // range: throws from this far instead of closing in; cap: how much they take before sitting down exhausted.
@@ -57,12 +65,22 @@ const FLEE_R = 13;          // non-fighters run when a threat is this close to t
 const COVER_R = 20;         // a fighter this close counts as cover; otherwise they head indoors
 const DOOR_R = 32;          // houses farther than this from the post are not an option
 const RUN = 4.2, WALK = 2.4;
+const TURN_RUN = 9, TURN_WALK = 4;       // radians a second at most
 const CALM_NEEDED = 6;      // seconds without a threat before tired, hidden or fled people head home
 const GROUND_SEAT = 0.1;    // hip height for sitting on the ground (player.js poseSit reads humanoid.seatH)
 const SIT_MIN = 12;         // exhausted people sit at least this long unless the player helps them up
 const ANNOY = 9;            // seconds a hit villager stays cross; then the count is forgotten
-const MAX_BLOWS = 3;        // light blows a provoked defender gives before only scolding
-const BLOW_LEAD = 0.45;     // seconds from a villager drawing back to the blow landing: time to parry or dodge (src/timing)
+const BLOW_CD = 1.7;        // seconds between the blows of a provoked defender
+const LOW = 0.35;           // share of health below which they strike harder and faster
+const RUN_OFF = 6;          // metres a frightened person runs, never further than RUN_FAR from their place
+const RUN_FAR = 11;
+const GASP = 0.9;           // seconds somebody who saw a killing stands and stares before they come
+const AFTER = 5.0;          // how fast they come: a hero who runs gets away
+const PUNCH = 0.05;         // share of full health one of their blows takes
+const FLOOR = 0.2;          // they stop when the hero has this much of their health left ...
+const BEATEN = 0.5;         // ... or has lost this much of it to them
+const LIE = 1.5;            // seconds somebody who fell can be seen before the puff
+const BLOW_LEAD = 0.7;     // seconds from a villager drawing back to the blow landing: time to parry or dodge (src/timing)
 const BLOW_REACH = 2.6;     // a player who stepped farther away than this when it lands is not touched
 const PET = { atk: 5, cd: 1.8, see: 4.5, reach: 1.8, lunge: 2.5 };  // the companion slime: fixed, small, a bump every 1.8 s
 
@@ -72,7 +90,9 @@ const HIT_LINES = [
 ];
 const SHOVE_LINES = ['Right, that is it. Off with you.', 'Go cool your head somewhere else.', 'Hands to yourself!'];
 const BLOW_LINES = ['You asked for that.', 'Had enough yet?', 'There. Now stop.'];
-const SCOLD_LINES = ['I am not wasting more effort on you.', 'Go on, get it out of your system.', 'Are you quite finished?'];
+const LOW_LINES = ['Enough. Now I mean it.', 'You want it the hard way?', 'I have had worse from the weather!'];
+const FALL_LINES = ['Oof. Right. That is me done.', 'I will... be right back.', 'Remember this. I will.'];
+const BACK_LINES = ['Where were we? Ah, yes. You were being rude.', 'I had a lie-down. Ask me who paid for it.', 'Back. Do not make a habit of it.', 'Forty-five seconds of peace. Lovely, that was.', 'I am adding this to your bill.'];
 const TIMID_RUN = ['I am going inside until you calm down!', 'Leave me alone!', 'Help! Wardens!'];
 const CHILD_RUN = ['Hey! I am telling the captain!', 'Ow! Mean!'];
 const SIT_LINES = ['I need... a moment.', 'Just... catching my breath.', 'Still standing. Mostly.'];
@@ -84,7 +104,7 @@ const CALM_LINES = ['Fine. Just do not do it again.', 'Hmph. We are done here.']
 
 let on_ = false, shared = false, wasShared = false;
 let villT = 0, villageNear = false, scanT = 0, now = 0, busy = 0, annoyedN = 0;
-let petT = 0, petBumps = 0;
+let petT = 0, petBumps = 0, stirT = 0;       // stirT: somebody flinched just now, until this moment
 const recs = new Map();                       // npc id -> record (made lazily)
 const threats = [];                           // dangerous enemies near the player (refreshed each scan)
 const blows = [];                             // villager blows on their way to the player: { src, t, dirX, dirZ, speed, hurt, cueId }
@@ -92,9 +112,15 @@ const _bs = { type: 'circle', x: 0, z: 0, radius: 0.5 };
 const _rc = { x: 0, z: 0, hit: false };
 let doors = null;                             // village doors [{x, z}], made on first use
 
+const cool = new Map();                       // npc id -> until when they are cool towards the hero of this window (they saw what they did)
+const marks = [];                             // [npc, seconds left]: an exclamation sign over their head
+let beaten = 0, punchAt = 0;                  // share of health lost to those who came after me; when the next of them may strike
+
 const pick = (a) => a[(Math.random() * a.length) | 0];
 const live = () => { if (shared) return true; const n = G.sys && G.sys.net; return !!(n && n.live); };
-function isChild(npc) { const d = npc.def || {}; return npc.id === 'juno' || !!d.child || d.age < 14; }
+const isChild = (npc) => isYoung(npc.def);
+/** The player of this window is talking to them. */
+const talkingTo = (npc) => !!(G.dialogue && G.dialogue.active && G.dialogue.npcId === npc.id);
 
 function roleOf(npc) {
   const def = npc.def || {};
@@ -107,10 +133,11 @@ function roleOf(npc) {
 
 function rec(npc) {
   let r = recs.get(npc.id);
+  if (r && r.npc !== npc) { if (r.state !== 'post') busy = Math.max(0, busy - 1); if (r.annoyT > 0) annoyedN = Math.max(0, annoyedN - 1); r = null; }   // the world was built again
   if (!r) {
     r = { npc, role: roleOf(npc), state: 'post', x: npc.x, z: npc.z, yaw: npc.yaw, postX: npc.x, postZ: npc.z, postYaw: npc.yaw,
       tired: 0, calm: 0, sitT: 0, blowT: 0, target: null, anim: '', orig: null, hadOwn: false, inside: false,
-      hitN: 0, hitT: -99, annoyT: 0, blows: 0, runTo: null, door: null, help: null };
+      hitN: 0, hitT: -99, annoyT: 0, blowAt: 0, busyT: 0, flinchT: 0, standT: 0, from: null, runTo: null, runT: 0, door: null, help: null, downT: 0, sawT: 0, after: null, gaspT: 0, side: 0, body: null, said: '' };
     recs.set(npc.id, r);
   }
   return r;
@@ -135,18 +162,20 @@ function face(npc, mood) { try { if (npc.humanoid) npc.humanoid.setFace(mood); }
 
 // --- leaving / returning to the post ------------------------------------------------------------------
 
-function leavePost(r) {
+/** talks: they can still be spoken to (everything but a raid of monsters). */
+function leavePost(r, talks) {
   if (r.state !== 'post') return;
   const npc = r.npc, h = npc.humanoid;
   r.postX = npc.x; r.postZ = npc.z;
   r.postYaw = npc.def && Number.isFinite(npc.def.yaw) ? npc.def.yaw : npc.yaw;
   r.x = npc.x; r.z = npc.z; r.yaw = npc.yaw;
   if (npc._obs) { try { G.sys.world.removeObstacle(npc._obs); } catch (_) { /* stale */ } npc._obs = 0; }
-  if (npc._it) npc._it.enabled = false;                 // no talking or shopping while they are out
+  if (npc._it && !talks) npc._it.enabled = false;       // no talking or shopping while monsters are about
+  r.body = h;
   r.hadOwn = Object.prototype.hasOwnProperty.call(h, 'update');
   const orig = r.orig = h.update;
   h.update = function (dt, s) {                         // quests calls this after setting its own yaw
-    const out = orig.call(this, dt, s);
+    const out = orig.call(this, dt, r.v > 0 ? r.v / C.SPRINT_SPEED : s);      // the legs step as fast as the body moves
     npc.yaw = r.yaw; h.root.rotation.y = r.yaw;
     h.root.position.set(r.x, npc.y, r.z);
     if (r.inside) h.root.visible = false;
@@ -164,14 +193,14 @@ function backAtPost(r) {
   if (r.inside && h) h.root.visible = !!npc.visible;
   r.inside = false;
   dropHelp(r);
-  npc.x = r.postX; npc.z = r.postZ; npc.yaw = r.postYaw;
+  npc.x = r.postX; npc.z = r.postZ; npc.yaw = r.state === 'down' ? r.postYaw : r.yaw;      // quests.js turns them back to their usual side
   npc.y = heightAt(npc.x, npc.z);
   r.x = npc.x; r.z = npc.z; r.yaw = npc.yaw;
   if (h) { h.root.position.set(npc.x, npc.y, npc.z); h.root.rotation.y = npc.yaw; }
   if (npc._it) { npc._it.x = npc.x; npc._it.y = npc.y; npc._it.z = npc.z; npc._it.enabled = !!npc.visible; }
   if (npc._obs) { try { G.sys.world.removeObstacle(npc._obs); } catch (_) { /* stale */ } npc._obs = 0; }
   if (npc.visible) { try { npc._obs = G.sys.world.addObstacle({ x: npc.x, z: npc.z, r: 0.4 }); } catch (_) { /* ok */ } }
-  r.state = 'post'; r.target = null; r.tired = 0; r.runTo = null; r.door = null;
+  r.state = 'post'; r.after = null; r.target = null; r.tired = 0; r.runTo = null; r.door = null; r.flinchT = 0; r.standT = 0;
   anim(r, 'idle', { restart: true }); face(npc, r.annoyT > 0 ? 'angry' : 'neutral');
   busy = Math.max(0, busy - 1);
 }
@@ -182,16 +211,18 @@ function syncPos(r) {
   if (npc._it) { npc._it.x = r.x; npc._it.y = npc.y; npc._it.z = r.z; }
   if (r.help) { r.help.x = r.x; r.help.y = npc.y; r.help.z = r.z; }
 }
-function turnTo(r, yaw, dt, rate) { r.yaw += angleDelta(r.yaw, yaw) * Math.min(1, dt * rate); }
+/** most: radians a second at most, so nobody flips round in one frame. */
+function turnTo(r, yaw, dt, rate, most = TURN_RUN) { const d = angleDelta(r.yaw, yaw) * Math.min(1, dt * rate), m = most * dt; r.yaw += Math.max(-m, Math.min(m, d)); }
 /** Step toward (tx, tz), stopping `stopAt` short. Returns true once there. */
 function moveTo(r, tx, tz, speed, dt, stopAt) {
   const dx = tx - r.x, dz = tz - r.z, d = Math.hypot(dx, dz);
   if (d <= stopAt + 0.05) return true;
-  const step = Math.min(d - stopAt, speed * dt);
+  const aim = Math.atan2(dx, dz), step = Math.min(d - stopAt, speed * dt * Math.max(0.3, Math.cos(angleDelta(r.yaw, aim))));      // slower while still turning round
   let nx = r.x + dx / d * step, nz = r.z + dz / d * step;
   try { const o = G.sys.world.resolveCircle(nx, nz, 0.35, _rc); nx = o.x; nz = o.z; } catch (_) { /* no collision */ }
+  if (dt > 0) r.v = Math.max(0.5, Math.hypot(nx - r.x, nz - r.z) / dt);
   r.x = nx; r.z = nz;
-  turnTo(r, Math.atan2(dx, dz), dt, 10);
+  turnTo(r, aim, dt, 10, speed > WALK ? TURN_RUN : TURN_WALK);
   syncPos(r);
   return false;
 }
@@ -254,7 +285,6 @@ function helpUp(r) {
   dropHelp(r);
   r.state = 'return'; r.tired = 0; r.calm = CALM_NEEDED;
   face(r.npc, 'happy');
-  turnTo(r, yawTo(r.x, r.z, G.player.pos.x, G.player.pos.z), 1, 1);
   say(r.npc, pick(HELP_LINES), 'happy');
   return true;
 }
@@ -316,14 +346,25 @@ function petGuard(dt) {
 
 // --- per-frame -----------------------------------------------------------------------------------------
 
-/** shared: true in a shared room (enemies.js passes coop.on). Everyone stands down and the feature sleeps. */
+/** shared: true in a shared room (enemies.js passes coop.on). There only people the player has hit are stepped, never monsters. */
 export function update(dt, sharedRoom) {
   if (!on_ || !(dt > 0)) return;
   shared = !!sharedRoom;
-  if (live()) { blows.length = 0; if (!wasShared) { wasShared = true; standDownAll(); } return; }
-  wasShared = false;
+  const together = live();
+  if (together !== wasShared) { wasShared = together; blows.length = 0; standDownAll(); }
   now += dt;
+  life.update(dt);
+  stepDowns(dt);
   if (blows.length) landBlows(dt);
+  if (marks.length || cool.size) stepSaw(dt);
+  if (together) {                                        // no threats here, so nobody fights monsters: only answers to the player
+    if (!busy && !annoyedN && now > stirT) return;
+    for (const r of recs.values()) {
+      if (r.npc.humanoid && r.npc.visible) stepNpc(r, dt);
+      else if (r.state !== 'post') backAtPost(r);
+    }
+    return;
+  }
   villT -= dt;
   if (villT <= 0) { villT = VILLAGE_CHECK; villageNear = checkVillage(); }
   const fighting = !!(G.combat && G.combat.inCombat);    // out in the wild the slime still stands up for itself
@@ -331,7 +372,7 @@ export function update(dt, sharedRoom) {
     scanT -= dt;
     if (scanT <= 0) { scanT = SCAN; scanThreats(); }
   } else if (threats.length) threats.length = 0;
-  if (!threats.length && !busy && !annoyedN) return;    // the cheap path: nothing near, nobody out
+  if (!threats.length && !busy && !annoyedN && now > stirT) return;    // the cheap path: nothing near, nobody out
   if (threats.length) petGuard(dt);
   const list = G.npcs || [];
   for (let i = 0; i < list.length; i++) {
@@ -349,12 +390,17 @@ export function update(dt, sharedRoom) {
 
 function stepNpc(r, dt) {
   const npc = r.npc;
+  r.v = 0;                                               // moveTo() says how fast they really go
+  if (r.state === 'down') return;                        // stepDowns()
+  if (r.flinchT > 0 && (r.flinchT -= dt) <= 0 && npc._anim === 'hit') { npc._anim = r.anim = ''; anim(r, talkingTo(npc) ? 'talk' : 'idle'); }
+  if (r.state === 'after') { comeAfter(r, dt); return; }
   if (r.annoyT > 0) {
+    if (r.role && r.hitN > 3 && (r.state === 'post' || r.state === 'stand')) strikeBack(r);
     r.annoyT -= dt;
     if (r.annoyT <= 0) {                                 // calmed down: the count is forgotten
       annoyedN = Math.max(0, annoyedN - 1);
       if (r.hitN >= 2 && r.state === 'post') say(npc, pick(CALM_LINES), 'sad');
-      r.hitN = 0; r.blows = 0;
+      r.hitN = 0;
       if (r.state === 'post') face(npc, 'neutral');
     }
   }
@@ -375,8 +421,20 @@ function stepNpc(r, dt) {
     if (r.calm >= CALM_NEEDED && !(r.annoyT > 0)) comeOut(r);
     return;
   }
-  if (r.runTo) {                                         // running off after being hit by the player
-    if (moveTo(r, r.runTo.x, r.runTo.z, RUN, dt, r.runTo.door ? 1.0 : 0.3)) {
+  if (r.state === 'stand') {                             // somebody who walks about stops while they are being hit
+    r.standT -= dt;
+    const to = talkingTo(npc) ? G.player.pos : r.from;
+    if (to) turnTo(r, yawTo(r.x, r.z, to.x, to.z), dt, 8);
+    if (r.standT <= 0 && !(r.annoyT > 0) && !talkingTo(npc)) backAtPost(r);
+    return;
+  }
+  if ((r.runTo || r.state === 'flee' || r.state === 'return') && talkingTo(npc)) {      // spoken to on the way: they stop and answer
+    r.runTo = null; r.calm = 0; turnTo(r, yawTo(r.x, r.z, G.player.pos.x, G.player.pos.z), dt, 8);
+    if (npc._anim === 'run' || npc._anim === 'walk') anim(r, 'talk');
+    return;
+  }
+  if (r.runTo) {                                         // running off after being hit
+    if ((r.runT -= dt) <= 0 || moveTo(r, r.runTo.x, r.runTo.z, RUN, dt, r.runTo.door ? 1.0 : 0.3)) {
       const door = r.runTo.door;
       r.runTo = null; r.calm = 0;
       if (door) goInside(r); else anim(r, 'idle');
@@ -491,7 +549,7 @@ function inShape(s, x, z, pad) {
 export function struck(e, shape, dmg, heavy) {
   if (!on_ || !busy || !shape || !e) return;
   for (const r of recs.values()) {
-    if (r.state === 'post' || r.state === 'tired' || r.inside) continue;
+    if (r.state === 'post' || r.state === 'tired' || r.state === 'down' || r.state === 'after' || r.inside) continue;
     if (!inShape(shape, r.x, r.z, 0.35)) continue;
     const npc = r.npc;
     const add = 12 * (dmg > 0 ? Math.min(dmg, 3) : 1) * (heavy ? 1.5 : 1);
@@ -510,66 +568,226 @@ export function struck(e, shape, dmg, heavy) {
 
 // --- the player swinging at townsfolk ------------------------------------------------------------------
 
-function onSwing(ev) {
-  if (!on_ || !ev || !ev.shape || live()) return;
-  const sh = ev.shape, list = G.npcs || [];
-  const s = Math.sin(ev.yaw || 0), c = Math.cos(ev.yaw || 0);
-  for (let i = 0; i < list.length; i++) {
-    const npc = list[i];
-    if (!npc || !npc.visible || !npc.humanoid) continue;
-    const r0 = recs.get(npc.id);
-    if (r0 && r0.inside) continue;
-    const dx = npc.x - ev.x, dz = npc.z - ev.z;
-    if (dx * dx + dz * dz > 64) continue;
-    let hit = false;
-    if (sh.type === 'arc') hit = inArc(ev.x, ev.z, ev.yaw, sh.range || 2, sh.arc || 2, npc.x, npc.z, 0.4);
-    else if (sh.type === 'circle') {
-      const o = sh.offset || 0, cx = ev.x + s * o, cz = ev.z + c * o, rr = (sh.radius || 1.5) + 0.4;
-      hit = (npc.x - cx) ** 2 + (npc.z - cz) ** 2 <= rr * rr;
-    } else if (sh.type === 'line') hit = inLine(ev.x, ev.z, ev.yaw, sh.length || 3, sh.width || 1, npc.x, npc.z, 0.4);
-    if (hit) hitByPlayer(npc);
+/** Somebody was hit (townlife/ decided it counts). how: { by: this window's player did it, from: { x, z }, was, now: shares of health } */
+function onHurt(npc, how) {
+  if (!npc.humanoid) return;
+  const r = rec(npc), p = how.from || G.player.pos;
+  r.from = p; stirT = now + 1;
+  if (now >= r.busyT && r.state !== 'tired' && !r.runTo) {               // not in the middle of their own blow
+    npc._anim = r.anim = ''; anim(r, 'hit', { once: true, restart: true }); r.flinchT = 0.45;
+  }
+  face(npc, r.role ? 'angry' : 'hurt');
+  if (r.state === 'post' && npc.def && npc.def.folk) { leavePost(r, true); r.state = 'stand'; }
+  if (r.state === 'stand') r.standT = 4;
+  if (r.state === 'tired' || r.inside) return;
+  if (!r.role && r.state !== 'after' && Math.ceil(how.was * 5) !== Math.ceil(how.now * 5)) {    // every fifth of their health, in every window alike
+    if (how.by) say(npc, pick(TIMID_RUN), 'sad');
+    runOff(r, Math.atan2(npc.x - p.x, npc.z - p.z));
+  }
+  if (how.by) answer(npc, r);
+  else if (!npc.bark && Math.ceil(how.was * 3) !== Math.ceil(how.now * 3)) say(npc, pick(HIT_LINES[1]), 'alarm');
+}
+/** A few steps away from the blow, and home again later. Nobody walks away from the player who is talking to them. */
+function runOff(r, yaw) {
+  const npc = r.npc;
+  if (talkingTo(npc) || r.runTo || r.state === 'fight' || r.state === 'after' || r.state === 'tired' || r.state === 'down' || r.inside || !npc.humanoid) return;
+  if (r.state === 'post') leavePost(r, true);
+  let x = r.x + Math.sin(yaw) * RUN_OFF, z = r.z + Math.cos(yaw) * RUN_OFF;
+  const dx = x - r.postX, dz = z - r.postZ, d = Math.hypot(dx, dz);
+  if (d > RUN_FAR) { x = r.postX + dx / d * RUN_FAR; z = r.postZ + dz / d * RUN_FAR; }
+  r.state = 'flee'; r.calm = 0; r.runT = 2.5; r.runTo = { x, z, door: false };
+}
+/** A child was hit: unharmed, and gone. */
+function onRun(npc, yaw, mine) {
+  if (!npc.humanoid) return;
+  const r = rec(npc);
+  if (mine) say(npc, pick(CHILD_RUN), 'sad');
+  face(npc, 'hurt'); runOff(r, yaw);
+}
+
+/** What they say and do to the player of this window. */
+function answer(npc, r) {
+  const again = now - r.hitT < 0.35;                      // one swing counts once
+  if (r.annoyT <= 0) annoyedN++;
+  r.annoyT = ANNOY;
+  if (again) return;
+  r.hitT = now; r.hitN++;
+  if (r.state === 'fight' || r.state === 'after') { if (r.hitN <= 2) say(npc, pick(HIT_LINES[0]), 'startle'); return; }   // busy with monsters: words only
+  if (r.hitN <= 2) { say(npc, pick(HIT_LINES[r.hitN - 1]), r.hitN === 1 ? 'startle' : 'alarm'); return; }
+  if (!r.role) return;
+  if (r.hitN === 3) {                                     // a defender: a shove first
+    const p = G.player.pos, ax = npc.x - p.x, az = npc.z - p.z, l = Math.hypot(ax, az) || 1;
+    say(npc, r.role.provoke || pick(SHOVE_LINES), 'alarm');
+    r.blowAt = now + BLOW_CD;
+    throwBlow(npc, ax / l, az / l, 7, 0);
+  }
+}
+/** Then blows, as long as the player stays close: harder and quicker when little health is left. Never enough to knock the hero out. */
+function strikeBack(r) {
+  const npc = r.npc, p = G.player.pos;
+  if (now < r.blowAt || G.mode !== 'play' || talkingTo(npc)) return;
+  const ax = npc.x - p.x, az = npc.z - p.z, l = Math.hypot(ax, az) || 1;
+  if (l > BLOW_REACH - 0.1) return;
+  const low = life.share(npc.id) < LOW;                    // they already face the hero: quests.js (at their post) and 'stand' turn them
+  r.blowAt = now + (low ? BLOW_CD * 0.7 : BLOW_CD); r.busyT = now + BLOW_LEAD + 0.1; r.flinchT = 0.9;
+  npc._anim = r.anim = ''; anim(r, pick(r.role.anims || ['n1']), { once: true, restart: true }); npc._anim = 'hit';
+  if (!npc.bark) say(npc, pick(low ? LOW_LINES : BLOW_LINES), 'alarm');
+  throwBlow(npc, ax / l, az / l, low ? 9 : 5, low ? 0.07 : 0.03);
+}
+
+// --- falling, and coming back ---------------------------------------------------------------------------
+
+function puff(x, y, z) {
+  const fx = G.sys.fx; if (!fx) return;
+  try { fx.spawn('dust', { x, y: y + 0.25, z, radius: 1.3 }); fx.spawn('dust', { x, y: y + 0.8, z, radius: 0.8 }); fx.spawn('ring', { x, z, radius: 1.4, speed: 3, dur: 0.5, width: 0.25 }); } catch (_) { /* only looks */ }
+}
+function onFell(npc, mine) {
+  if (!mine && talkingTo(npc)) try { emit('toast', { text: 'Your talk goes on when they are back.', kind: 'info' }); } catch (_) { /* fine */ }
+  pauseTalk(npc.id);
+  if (npc.humanoid) say(npc, pick(FALL_LINES), 'sad');
+}
+/** Their prompt while they are down says when they are back; the talk itself is untouched. */
+function prompt(r, on_) {
+  const it = r.npc._it; if (!it) return;
+  if (!on_) { if (it.use === r.wait) { delete it.use; it.kind = 'npc'; it.prompt = 'Talk'; } return; }
+  if (!r.wait) r.wait = () => { emit('toast', { text: r.npc.def.name + ' is back in ' + life.backIn(r.npc.id) + ' s.', kind: 'info' }); return true; };
+  it.use = r.wait; it.kind = 'wait'; it.prompt = 'Back in ' + life.backIn(r.npc.id) + ' s'; it.enabled = !!r.npc.visible;
+}
+/** Everybody who is down lies there; everybody who no longer is gets up. Works for somebody who arrives in the middle of it, too. */
+function stepDowns(dt) {
+  for (const [id, ms] of life.downs()) {
+    const npc = (G.npcs || []).find((n) => n.id === id); if (!npc) continue;
+    const r = rec(npc), h = npc.humanoid;
+    npc.down = true; prompt(r, true);
+    if (!h || !npc.visible) { r.sawT = 0; continue; }
+    if (r.state === 'down' && r.body !== h) { r.state = 'post'; r.orig = null; busy = Math.max(0, busy - 1); r.sawT = 0; }      // a new body
+    if (r.state !== 'down') {
+      const late = ms > 2500;
+      if (late && npc.def.folk && (r.sawT += dt) < 1.2) continue;       // folk/ must have met this body before it is ours
+      dropHelp(r);
+      const inside = r.inside;
+      if (r.state === 'post') leavePost(r, true);
+      if (r.annoyT > 0) { r.annoyT = 0; annoyedN = Math.max(0, annoyedN - 1); }
+      r.state = 'down'; r.after = null; r.hitN = 0; r.target = null; r.runTo = null; r.door = null; r.flinchT = 0;
+      r.downT = late || inside ? LIE + 1 : 0; r.inside = late || inside;
+      if (!r.inside) { npc._anim = r.anim = ''; anim(r, 'death', { once: true, restart: true }); face(npc, 'hurt'); }
+      continue;
+    }
+    r.downT += dt;
+    if (!r.inside && r.downT >= LIE) { r.inside = true; h.root.visible = false; npc.bark = null; puff(r.x, npc.y, r.z); if (npc._it) { npc._it.x = r.postX; npc._it.z = r.postZ; npc._it.y = heightAt(r.postX, r.postZ); } }
+  }
+  for (const r of recs.values()) {
+    if (!r.npc.down || life.isDown(r.npc.id)) continue;
+    r.npc.down = false; prompt(r, false); r.sawT = 0;
+    if (r.state !== 'down') continue;
+    backAtPost(r);
+    const n = r.npc;
+    if (n.visible && Math.hypot(n.x - G.player.pos.x, n.z - G.player.pos.z) < NEAR_PLAYER) { puff(n.x, n.y, n.z); n._greeted = true; face(n, 'angry'); say(n, pick(BACK_LINES), 'sad'); }      // no friendly wave just now
   }
 }
 
-function hitByPlayer(npc) {
+// --- somebody saw a killing ------------------------------------------------------------------------------
+// townlife/witness.js decides who saw it and when it is over (the server does in a shared world); here is what they do.
+
+const ownLine = (npc, own, any) => own[npc.id] || any[[...npc.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % any.length];
+const byId = (id) => (G.npcs || []).find((n) => n.id === id && n.visible && n.humanoid && !n.down);
+function notice(npc, at) {
   const r = rec(npc);
-  if (r.state === 'tired' || r.inside || r.runTo) return; // leave an exhausted or fleeing person alone
-  if (now - r.hitT < 0.35) return;                        // one swing counts once
-  r.hitT = now; r.hitN++;
-  if (r.annoyT <= 0) annoyedN++;
-  r.annoyT = ANNOY;
-  if (r.state === 'post') { try { npc.humanoid.setAnim('hit', { once: true, restart: true }); npc._anim = 'hit'; } catch (_) { /* ok */ } }
-  else anim(r, 'hit', { once: true, restart: true });
-  face(npc, 'angry');
-  if (r.state === 'fight') { if (r.hitN <= 2) say(npc, pick(HIT_LINES[0]), 'startle'); return; }   // busy with monsters: words only
-  if (r.hitN <= 2) { say(npc, pick(HIT_LINES[r.hitN - 1]), r.hitN === 1 ? 'startle' : 'alarm'); return; }
-  const p = G.player.pos;
-  const ax = npc.x - p.x, az = npc.z - p.z, l = Math.hypot(ax, az) || 1;
-  if (!r.role) {                                          // children and timid people run off, indoors if they can
-    say(npc, pick(isChild(npc) ? CHILD_RUN : TIMID_RUN), 'sad');
-    if (r.state === 'post') leavePost(r);
-    r.state = 'flee'; r.calm = 0;
-    const door = nearestDoor(r, null);
-    r.runTo = door && Math.hypot(door.x - r.x, door.z - r.z) < 18
-      ? { x: door.x, z: door.z, door: true }
-      : { x: npc.x + ax / l * 5, z: npc.z + az / l * 5, door: false };
+  marks.push([npc, 2.6]); npc.saw = true;
+  if (r.state === 'post') leavePost(r, true);
+  r.from = at;
+  return r;
+}
+/** m: { p culprit, l come after them, s only shout, c children, ms }. mine: it was the hero of this window. */
+function onSaw(m, mine) {
+  const at = life.whereIs(m.p); if (!at) return;
+  stirT = now + 1;
+  if (mine) beaten = 0;
+  m.l.forEach((id, k) => {
+    const npc = byId(id); if (!npc) return;
+    const old = recs.get(id);
+    if (old && (old.inside || old.state === 'tired')) return;
+    if (old && old.state === 'after') { old.after = { p: m.p, until: now + m.ms / 1000 + 3 }; return; }
+    const r = notice(npc, at); dropHelp(r); r.runTo = null;
+    r.state = 'after'; r.after = { p: m.p, until: now + m.ms / 1000 + 3 }; r.side = k; r.gaspT = GASP + k * 0.25; r.blowAt = now + r.gaspT + 0.4; r.busyT = 0;
+    face(npc, 'angry'); gasp(r); later(npc, k * 0.35, ownLine(npc, SAW, SHOUT), 'startle');
+  });
+  m.s.forEach((id, k) => {
+    const npc = byId(id), old = recs.get(id); if (!npc || (old && old.state !== 'post' && old.state !== 'stand')) return;
+    const r = notice(npc, at); r.state = 'stand'; r.standT = 6;
+    face(npc, 'hurt'); gasp(r); later(npc, 0.2 + k * 0.4, ownLine(npc, SAW, SHOUT), 'startle');
+  });
+  for (const id of m.c) {
+    const npc = byId(id), old = recs.get(id); if (!npc || talkingTo(npc) || (old && old.state !== 'post')) continue;
+    const r = notice(npc, at), to = refuge(r, at); r.state = 'flee'; r.calm = 0; r.runT = 6; r.runTo = { x: to.x, z: to.z, door: false };
+    face(npc, 'hurt'); say(npc, pick(KID_SAW), 'alarm');
+  }
+}
+function gasp(r) { if (talkingTo(r.npc)) return; r.npc._anim = r.anim = ''; anim(r, 'hit', { once: true, restart: true }); r.flinchT = 0.6; }
+/** Not all of them in the same breath. */
+function later(npc, sec, text, mood) { if (sec <= 0) say(npc, text, mood); else marks.push([npc, sec, text, mood]); }
+/** The nearest grown-up, else the step of the nearest house, else away from it. */
+function refuge(r, from) {
+  let best = null, bd = 18;
+  for (const n of G.npcs || []) { if (n === r.npc || !n.visible || n.down || isChild(n)) continue; const d = Math.hypot(n.x - r.x, n.z - r.z); if (d < bd && Math.hypot(n.x - from.x, n.z - from.z) > 5) { bd = d; best = n; } }
+  if (best) { const a = yawTo(best.x, best.z, r.x, r.z); return { x: best.x + Math.sin(a) * 1.3, z: best.z + Math.cos(a) * 1.3 }; }
+  const door = nearestDoor(r, from); if (door) return door;
+  const a = yawTo(from.x, from.z, r.x, r.z); return { x: r.x + Math.sin(a) * RUN_OFF, z: r.z + Math.cos(a) * RUN_OFF };
+}
+function stepSaw(dt) {
+  for (let i = marks.length - 1; i >= 0; i--) {
+    const k = marks[i]; if ((k[1] -= dt) > 0) continue;
+    marks.splice(i, 1);
+    if (k[2]) { if (!k[0].down) say(k[0], k[2], k[3]); } else if (!marks.some((o) => o[0] === k[0] && !o[2])) k[0].saw = false;
+  }
+  for (const [id, c] of cool) {
+    if (now > c.until) { cool.delete(id); const n = byId(id); if (n && (!recs.has(id) || recs.get(id).state === 'post')) face(n, 'neutral'); continue; }
+    const n = byId(id); if (!n || now < c.said || talkingTo(n) || G.mode !== 'play') continue;
+    if (Math.hypot(n.x - G.player.pos.x, n.z - G.player.pos.z) < 4) { c.said = now + 14; face(n, 'angry'); say(n, ownLine(n, {}, COOL), 'sad'); }
+  }
+}
+/** One of up to four who come after the culprit, each from their own side and with their own tool. */
+function comeAfter(r, dt) {
+  const npc = r.npc, at = life.whereIs(r.after.p), role = r.role || HERO_DEFAULT, mine = at === G.player.pos;
+  if (talkingTo(npc)) { turnTo(r, yawTo(r.x, r.z, G.player.pos.x, G.player.pos.z), dt, 8); if (npc._anim === 'run') anim(r, 'talk'); return; }
+  npc._barkCd = Math.max(npc._barkCd || 0, 6);                       // no small talk now
+  if (!at || now > r.after.until) { goHome(r); return; }             // the word that it is over never came
+  const d = Math.hypot(at.x - r.x, at.z - r.z), to = yawTo(r.x, r.z, at.x, at.z), reach = role.range ? role.range - 1 : 1.7 + Math.min(0.5, role.reach || 0);
+  if (r.gaspT > 0) { r.gaspT -= dt; turnTo(r, to, dt, 9); return; }
+  if (now < r.busyT) { turnTo(r, to, dt, 9); return; }                // in the middle of their own blow
+  if (d > reach + 0.15) {
+    const a = yawTo(at.x, at.z, r.x, r.z) + (d < 6 ? [0, 0.7, -0.7, 1.4][r.side % 4] * 0.5 : 0);
+    anim(r, 'run'); moveTo(r, at.x + Math.sin(a) * (reach - 0.2), at.z + Math.cos(a) * (reach - 0.2), AFTER, dt, 0.05);
+    if (!npc.bark && Math.random() < dt * 0.25) say(npc, pick(CHASE), 'alarm');
     return;
   }
-  if (r.hitN === 3) {                                     // a defender: a shove first
-    say(npc, r.role.provoke || pick(SHOVE_LINES), 'alarm');
-    throwBlow(npc, ax / l, az / l, 7, false);
-    return;
+  turnTo(r, to, dt, 12);
+  if (r.flinchT <= 0) anim(r, 'idle');
+  if (now < r.blowAt || (mine && (now < punchAt || G.mode !== 'play'))) return;
+  r.blowAt = now + (role.cd || 1.2) + 1.1; r.busyT = now + BLOW_LEAD + 0.15; r.flinchT = 0.95;
+  npc._anim = r.anim = ''; anim(r, pick(role.anims || ['n1']), { once: true, restart: true }); npc._anim = 'hit';
+  if (!mine) return;                                                  // the culprit's own window decides whether it lands
+  punchAt = now + 0.55;
+  const ax = r.x - at.x, az = r.z - at.z, l = Math.hypot(ax, az) || 1;
+  throwBlow(npc, ax / l, az / l, role.range ? 2 : 3.5, PUNCH, { lesson: true, reach: role.range ? role.range + 0.8 : 0 });
+}
+/** A blow of theirs landed. It hurts, but they never finish anybody. */
+function punch() {
+  const id = activeHeroId(), h = G.party.heroes[id], full = heroStats(id).maxHp, was = h.hp;
+  const n = Math.min(full * PUNCH, h.hp - full * FLOOR);
+  if (n > 0) try { G.sys.combat.hurtHero({ amount: n, kind: 'env' }); } catch (_) { /* fine */ }
+  beaten += Math.max(0, was - h.hp) / full;
+  if (h.hp <= full * (FLOOR + 0.01) || beaten >= BEATEN) life.enough();
+}
+function goHome(r) { r.after = null; r.state = 'return'; r.calm = CALM_NEEDED; r.flinchT = 0; face(r.npc, 'neutral'); }
+function onCalm(m, mine) {
+  for (let i = blows.length - 1; i >= 0; i--) if (mine && blows[i].lesson) { try { G.sys.defence.cancelCue(blows[i].cueId); } catch (_) { /* fine */ } blows.splice(i, 1); }
+  let k = 0;
+  for (const id of m.l) {
+    const r = recs.get(id); if (!r || r.state !== 'after' || r.after.p !== m.p) continue;
+    goHome(r); if (m.w !== 'gone') later(r.npc, k++ * 0.5, pick(m.w === 'away' ? LEARNED.away : LEARNED.done), 'sad');
   }
-  if (r.blows < MAX_BLOWS) {                              // then a few light blows, never enough to knock the hero out
-    r.blows++;
-    const turn = Math.atan2(-ax, -az);
-    if (r.state === 'post') { npc.yaw = turn; if (npc.humanoid) npc.humanoid.root.rotation.y = turn; } else r.yaw = turn;
-    try { npc.humanoid.setAnim(pick(r.role.anims || ['n1']), { once: true, restart: true }); npc._anim = 'n1'; } catch (_) { /* ok */ }
-    say(npc, pick(BLOW_LINES), 'alarm');
-    throwBlow(npc, ax / l, az / l, 5, true);
-    return;
-  }
-  say(npc, pick(SCOLD_LINES), 'sad');                     // out of patience for blows: only words now
+  if (mine) for (const id of [...m.l, ...m.s]) cool.set(id, { until: now + SEEN.COOL / 1000, said: now + 8 });
 }
 
 function shovePlayer(dirX, dirZ, speed) {
@@ -577,11 +795,11 @@ function shovePlayer(dirX, dirZ, speed) {
 }
 // A villager's shove or blow is an ordinary melee blow for src/timing: the glint shows BLOW_LEAD before it lands,
 // and a parry in time (or a dash) stops it. Villagers are never staggered: they are not enemies.
-function throwBlow(npc, dirX, dirZ, speed, hurt) {
+function throwBlow(npc, dirX, dirZ, speed, hurt, more) {
   const src = { x: npc.x, y: npc.y || 0, z: npc.z, height: 1.6, radius: 0.4 };
   let cueId = 0;
   try { const d = G.sys.defence; if (d && d.cue) cueId = d.cue({ src, inSec: BLOW_LEAD, kind: 'melee' }); } catch (_) { /* no glint then */ }
-  blows.push({ src, t: BLOW_LEAD, dirX, dirZ, speed, hurt, cueId });
+  blows.push({ src, t: BLOW_LEAD, dirX, dirZ, speed, hurt, cueId, ...more });
 }
 function landBlows(dt) {
   for (let i = blows.length - 1; i >= 0; i--) {
@@ -591,19 +809,19 @@ function landBlows(dt) {
     blows.splice(i, 1);
     const d = G.sys.defence, p = G.player;
     try { if (d && d.cancelCue) d.cancelCue(b.cueId); } catch (_) { /* fine */ }
-    if (!p || !p.pos || Math.hypot(p.pos.x - b.src.x, p.pos.z - b.src.z) > BLOW_REACH) continue;   // stepped out of reach
+    if (!p || !p.pos || Math.hypot(p.pos.x - b.src.x, p.pos.z - b.src.z) > (b.reach || BLOW_REACH)) continue;   // stepped out of reach
     _bs.x = b.src.x; _bs.z = b.src.z;
     let stopped = false;
     try { stopped = !!(d && d.defend && d.defend(b.src, 'melee', _bs)); } catch (_) { /* no parry then */ }
-    if (stopped || p.iframeT > 0) continue;              // parried, or dashed clear
-    if (b.hurt) lightBlow();
+    if (stopped || p.iframeT > 0 || G.mode !== 'play') continue;              // parried, or dashed clear
+    if (b.lesson) punch(); else if (b.hurt) lightBlow(b.hurt);
     shovePlayer(b.dirX, b.dirZ, b.speed);
   }
 }
-function lightBlow() {
+function lightBlow(part) {
   const cb = G.sys.combat, h = G.party && G.party.heroes && G.party.heroes[activeHeroId()];
   if (!cb || !cb.hurtHero || !h || !(h.hp > 1)) return;
-  const amount = Math.min(h.hp - 1, Math.max(3, Math.round(h.hp * 0.03)));
+  const amount = Math.min(h.hp - 1, Math.max(3, Math.round(h.hp * part)));
   if (amount > 0) try { cb.hurtHero({ amount, kind: 'env' }); } catch (_) { /* fine */ }
 }
 
@@ -611,9 +829,11 @@ function standDownAll() {
   for (const r of recs.values()) {
     if (r.state !== 'post') backAtPost(r);
     if (r.annoyT > 0) { r.annoyT = 0; annoyedN = Math.max(0, annoyedN - 1); }
-    r.hitN = 0; r.blows = 0;
+    r.hitN = 0;
   }
-  threats.length = 0;
+  threats.length = 0; cool.clear();
+  for (const k of marks) k[0].saw = false;
+  marks.length = 0;
 }
 
 // --- demo / debug --------------------------------------------------------------------------------------
@@ -633,17 +853,17 @@ function raid(x = -10, z = 335, n = 4) {
 }
 
 export const debug = {
-  get recs() { return [...recs.values()].map((r) => ({ id: r.npc.id, state: r.state, tool: r.role ? r.role.tool : '', tired: Math.round(r.tired), hitN: r.hitN, blows: r.blows, x: +r.x.toFixed(1), z: +r.z.toFixed(1) })); },
+  get recs() { return [...recs.values()].map((r) => ({ id: r.npc.id, state: r.state, tool: r.role ? r.role.tool : '', tired: Math.round(r.tired), hitN: r.hitN, hp: life.share(r.npc.id), x: +r.x.toFixed(1), z: +r.z.toFixed(1) })); },
   get threats() { return threats.length; },
   get petBumps() { return petBumps; },
   get busy() { return busy; },
   get villageNear() { return villageNear; },
-  raid, standDownAll, hit: (id) => { const n = (G.npcs || []).find((x) => x.id === id); if (n) hitByPlayer(n); return !!n; },
+  raid, standDownAll,
 };
 
 export function init() {
   if (on_) return;
   on_ = true;
-  on('action:swing', onSwing);
+  life.start({ hurt: onHurt, run: onRun, fell: onFell, saw: onSaw, calm: onCalm });
   if (G.sys) G.sys.townfight = debug;
 }

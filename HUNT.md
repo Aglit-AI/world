@@ -558,7 +558,7 @@ Match the quoted lines, not line numbers: other people edit these files. Each qu
 11. Swing at the air 5 m from the beast: no number, no damage. Jump beside its back and attack: a hit, and after three in a row it goes down.
 12. `__game.sys.hunt.debug.hurt(1)` quells it; glean; the result page lists "gleaned" and "rewards" separately. Save, reload, continue.
 
-**Shared rooms (`src/net/`)**: a writ is private to the player who took it. The others see the hero fight nothing, the room's clock and weather win over the writ's, and an open menu stops the beast (and the writ's clock) while the rest of the room goes on. No wiring is needed for that.
+**Shared rooms (`src/hunts/`, `server/hunts.mjs`)**: the taker of a writ hunts, and friends help. Whoever comes within 90 m sees the beast; their first blow, trap, bomb or spear makes them a hunter (four at most), without a button. One page leads the beast's brain, the others follow its place, state, attacks and aim (`follow.js`) and judge only their own hero. When the leading page goes quiet for 2.5 s (gone, line lost, menu open) the server names another hunter's page, so a hunt goes on without its taker. The server keeps the health (half as much again for every further hunter, never less again), the 5 % of the last stand, the wear behind broken parts, the length of a trap, and who is paid (`hreward`). A friend gleans the body, gets a roll for the beast and for each part, and half the writ's glint; the stamp is the taker's. If a friend was away when it fell, their share goes straight into the bag. Boulders and other scenery are each page's own. The room's clock and weather win over the writ's.
 
 **Debug keys**: `__dbg.killAll()` also quells a running beast.
 

@@ -2,10 +2,11 @@
 // The Creator without an account (LINK.md). A player's own AI app speaks MCP over HTTP to a private address; this relays each
 // call over the WebSocket of the one game tab that made the address, and returns the tab's answer. No world is kept here and
 // nothing is written to disk: a link is a hash in memory that dies on Disconnect, on a new link, on restart, or 30 minutes
-// after its tab has gone. The key itself is never stored and never logged.
+// after its tab has gone, or after hours without a call. When every place is taken, the link that has waited longest without a call
+// makes way for a new one. The key itself is never stored and never logged.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Peer, handshake, refuse } from '../ws.mjs';
-import { addrKey } from '../addr.mjs';
+import { addrKey, netKey } from '../addr.mjs';
 import { NET } from '../../src/net/protocol.js';
 import { check } from '../../src/link/check.js';
 import { NAME, VERSION, list, isTool, schemaOf } from '../../src/link/tools.js';
@@ -17,8 +18,13 @@ export const VERSIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26']
 export const LIMITS = {
   links: 48, linksPerIp: 4, tabs: 96, tabsPerIp: 8,
   body: 64 * 1024, answer: 64 * 1024, perMinute: 60, queue: 3, callMs: 15000,
+  linksPerNet: 8, tabsPerNet: 16,                          // per wider network (an IPv6 /48): one visitor with many /64s is still one visitor
+  idleMs: 2 * 3600 * 1000,                                 // a link nobody called for this long ends, even while its tab is open
+  spareMs: 10 * 60 * 1000,                                 // with every place taken, a link unused for this long makes way for a new one
   goneMs: 30 * 60 * 1000, idleTabMs: 60 * 1000, deadTabMs: 75 * 1000, badKeysPerMinute: 20,
   tabOpensPerMinute: 10, tabOpensPerHour: 120,
+  newLinksPerMinute: 12,                                   // per address: links made, on however many tabs
+  framesPerSecond: 20, frameBurst: 60, backlog: 1024 * 1024,   // per tab socket: what it may send, pings too, and what may wait for it unread
 };
 const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
 const HEAD = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
@@ -45,6 +51,7 @@ export function attach(server, { origin = null, hosts = [], ipOf = null, log = n
   const tabs = new Map();          // addrKey -> open tab sockets
   const badKeys = new Map();       // addrKey -> wrong keys this minute
   const opens = new Map();         // addrKey -> times of tab sockets asked for in the last hour, oldest first
+  const made = new Map();          // addrKey -> times of links made in the last minute, oldest first
   const counts = { calls: 0, refused: 0, badKey: 0, opened: 0 };
   let callId = 0, toolsJson = null;
   const say = (t) => { if (log) log('link: ' + t); };
@@ -61,7 +68,26 @@ export function attach(server, { origin = null, hosts = [], ipOf = null, log = n
     list.push(now); return true;
   };
   const perIp = (ip) => { let n = 0; for (const k of links.values()) if (k.ip === ip) n++; return n; };
-  const tell = (peer, m) => { if (peer && peer.open) peer.send(JSON.stringify(m)); };
+  const perNet = (set, net) => { let n = 0; if (net) for (const k of set) if (k.net === net) n++; return n; };
+  /** With every place taken: the link that has gone longest without a call, taken from the address or network that holds the most. */
+  const spare = (now) => {
+    const held = new Map(); for (const k of links.values()) { const g = k.net || k.ip; held.set(g, (held.get(g) || 0) + 1); }
+    let best = null, most = 0;
+    for (const k of links.values()) {
+      if (now - k.usedAt < L.spareMs) continue;
+      const n = held.get(k.net || k.ip); if (n > most || (n === most && k.usedAt < best.usedAt)) { best = k; most = n; }
+    }
+    return best;
+  };
+  /** True when this address may make one more link now; counts it. */
+  const mayMake = (ip, now) => {
+    const list = (made.get(ip) || []).filter((t) => t > now - 60000); made.set(ip, list);
+    if (list.length >= L.newLinksPerMinute) return false;
+    list.push(now); return true;
+  };
+  /** A tab that does not read what it is sent is cut off before the answers pile up here. */
+  const stuck = (peer) => { if (peer.backlog <= L.backlog) return false; counts.refused++; peer.terminate(); return true; };
+  const tell = (peer, m) => { if (peer && peer.open && !stuck(peer)) peer.send(JSON.stringify(m)); };
 
   function kill(link, why) {
     if (!link || link.dead) return;
@@ -81,11 +107,13 @@ export function attach(server, { origin = null, hosts = [], ipOf = null, log = n
     let m; try { m = JSON.parse(raw); } catch { return peer.close(1007, 'Not JSON.'); }
     if (!m || typeof m !== 'object' || Array.isArray(m)) return peer.close(1007, 'Not a message.');
     if (m.t === 'open') {
+      if (!mayMake(peer.ip, Date.now())) return tell(peer, { t: 'refused', why: 'Too many new links from here. Wait a minute.' });
       kill(peer.link, 'A new link was made.');
+      if (perIp(peer.ip) >= L.linksPerIp || perNet(links.values(), peer.net) >= L.linksPerNet) return tell(peer, { t: 'refused', why: 'Too many links from this address.' });
+      if (links.size >= L.links) { const old = spare(Date.now()); if (old) { kill(old, 'This link was not used for a while and made room for another player. Make a new one when you need it.'); say('made way (' + links.size + ' open)'); } }
       if (links.size >= L.links) return tell(peer, { t: 'refused', why: 'The server has too many links open. Try again later.' });
-      if (perIp(peer.ip) >= L.linksPerIp) return tell(peer, { t: 'refused', why: 'Too many links from this address.' });
       const key = randomBytes(32).toString('base64url'), token = randomBytes(32).toString('base64url');
-      const link = { id: hash(key).toString('hex'), token: hash(token).toString('hex'), ip: peer.ip, peer, goneAt: 0,
+      const link = { id: hash(key).toString('hex'), token: hash(token).toString('hex'), ip: peer.ip, net: peer.net, peer, goneAt: 0, usedAt: Date.now(),
         minute: [], busy: false, queue: [], pending: new Map(), dead: false, calls: 0 };
       links.set(link.id, link); byToken.set(link.token, link); peer.link = link; counts.opened++;
       say('opened (' + links.size + ' open)');
@@ -122,12 +150,17 @@ export function attach(server, { origin = null, hosts = [], ipOf = null, log = n
     }
     const ip = addr(req);
     if (!mayOpen(ip, Date.now())) { counts.refused++; refuse(socket, '429 Too Many Requests', 'Too many tries. Wait a minute.', { 'Retry-After': '60' }); return; }
-    if (peers.size >= L.tabs || (tabs.get(ip) || 0) >= L.tabsPerIp) { refuse(socket, '503 Service Unavailable', 'Too many connections.'); return; }
+    if (peers.size >= L.tabs || (tabs.get(ip) || 0) >= L.tabsPerIp || perNet(peers, netKey(ip)) >= L.tabsPerNet) { refuse(socket, '503 Service Unavailable', 'Too many connections.'); return; }
     const accept = handshake(req, socket);
     if (!accept) return;
     const peer = new Peer(socket, accept, head, { maxMessage: L.answer + 4096, maxFrames: 16 });
-    peer.ip = ip; peer.link = null; peer.born = Date.now();
+    peer.ip = ip; peer.net = netKey(ip); peer.link = null; peer.born = Date.now();
     peers.add(peer); tabs.set(ip, (tabs.get(ip) || 0) + 1);
+    let left = L.frameBurst, at = Date.now();
+    peer.onFrame = () => {                                   // every frame counts, pings too: each one costs work here and an answer
+      const now = Date.now(); left = Math.min(L.frameBurst, left + (now - at) * L.framesPerSecond / 1000); at = now;
+      return !stuck(peer) && (left -= 1) >= 0;
+    };
     peer.onMessage = (d) => fromTab(peer, d);
     peer.onError = () => {};
     peer.onClose = () => {
@@ -217,7 +250,7 @@ export function attach(server, { origin = null, hosts = [], ipOf = null, log = n
     const now = Date.now();
     while (link.minute.length && link.minute[0] < now - 60000) link.minute.shift();
     if (link.minute.length >= L.perMinute) { send(res, 429, { error: 'Too many calls this minute.' }, { 'Retry-After': String(Math.max(1, Math.ceil((link.minute[0] + 60000 - now) / 1000))) }); return true; }
-    link.minute.push(now);
+    link.minute.push(now); link.usedAt = now;
 
     (async () => {
       const got = await read(req);
@@ -267,9 +300,10 @@ export function attach(server, { origin = null, hosts = [], ipOf = null, log = n
   const sweep = setInterval(() => {
     const now = Date.now();
     badKeys.clear();
+    for (const [ip, list] of made) if (!list.some((t) => t > now - 60000)) made.delete(ip);
     for (const [ip, list] of opens) { while (list.length && list[0] <= now - 3600000) list.shift(); if (!list.length) opens.delete(ip); }
     for (const link of [...links.values()]) {
-      if (!link.peer && link.goneAt && now - link.goneAt > L.goneMs) { kill(link, 'The link ran out.'); say('ran out (' + links.size + ' open)'); }
+      if ((!link.peer && link.goneAt && now - link.goneAt > L.goneMs) || now - link.usedAt > L.idleMs) { kill(link, 'The link ran out.'); say('ran out (' + links.size + ' open)'); }
       while (link.minute.length && link.minute[0] < now - 60000) link.minute.shift();
     }
     for (const peer of [...peers]) {

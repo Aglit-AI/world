@@ -5,9 +5,11 @@
 //   wet           it stays where the water is at least this deep
 //   call(g, f, len, { osc, hiss })   a voice of its own (../voice.js)
 //   pet           how big it is beside you, for those too big to come along (default: size)
+//   mimic         it imitates others (guise.js); guises, guiseAt: the names of its disguise parts in model(), and where they sit on it
 // Added at the end of KINDS in this order: a new batch goes last, because an animal's number follows from its place.
 import { SHORE } from './shore.js';
 import { RIVER } from './river.js';
 import { SEAFOLK } from './open.js';
+import { ODD } from './fisheph.js';
 
-export const SEA = [...SHORE, ...RIVER, ...SEAFOLK];
+export const SEA = [...SHORE, ...RIVER, ...SEAFOLK, ...ODD];

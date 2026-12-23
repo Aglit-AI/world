@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<!-- The two on their bikes on a plain floor, without the game. rs.ready() · rs.view({ yaw, phase, foot, lean, steer, x, d, y }) one picture's worth · rs.slip() -->
+<html><head><meta charset="utf-8"><title>Riders stage</title><style>html,body{margin:0;background:#bcd8ee;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../../../assets/vendor/three/build/three.module.js","three/addons/":"../../../assets/vendor/three/examples/jsm/","@pixiv/three-vrm":"../../../assets/vendor/three-vrm/three-vrm.module.min.js"}}</script>
+</head><body><script type="module">
+import * as THREE from 'three';
+import { G } from '../../core.js';
+import { NPCS } from '../../data.js';
+import { buildVillager } from '../../player.js';
+import '../costumes.js';
+import { LOOKS, modelOf } from '../folk/looks.js';
+import { RIDER_FOLK } from '../../folk/riders.js';
+import { makeBike, TURN } from '../../riders/bike.js';
+import { sitOn, seatFor } from '../../riders/pose.js';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfe3ef'); const cam = new THREE.PerspectiveCamera(24, innerWidth / innerHeight, 0.05, 200);
+scene.add(new THREE.HemisphereLight('#eaf6ff', '#b7b0c8', 1.35)); const sun = new THREE.DirectionalLight('#fff1d8', 2.3); sun.position.set(2.2, 5, 4.5); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshLambertMaterial({ color: '#a8c8a0' })); floor.rotation.x = -Math.PI / 2; scene.add(floor); G.three.renderer = r; G.three.camera = cam; G.three.scene = scene;
+const ids = ['ash', 'cindy', 'pella'], X = { ash: -1.3, cindy: 1.3, pella: 3.1 }, H = {}, B = {}, R = {};
+for (const id of ids) { const h = H[id] = buildVillager(id, LOOKS[id] ? modelOf(id) : NPCS[id].model); h.root.position.x = X[id]; scene.add(h.root); h.setAnim('idle'); }
+const run = (n) => { for (let i = 0; i < n; i++) { G.time.frame++; for (const id of ids) H[id].update(1 / 30, 0); } };
+window.rs = { H, B, R, cam, THREE,
+  async ready() { const t = performance.now(); while (performance.now() - t < 60000 && !ids.every((id) => H[id].skin)) { run(1); await new Promise((q) => setTimeout(q, 60)); } for (const p of RIDER_FOLK) { const h = H[p.id], seat = seatFor(h); B[p.id] = makeBike({ ...p.ride.bike, seat }); scene.add(B[p.id].root); R[p.id] = sitOn(h, B[p.id]); } return RIDER_FOLK.map((p) => p.id + ' seat ' + seatFor(H[p.id]).toFixed(3)).join(' '); },
+  view({ yaw = Math.PI / 2, phase = 0, foot = 0, lean = 0, steer = 0, x = 0, d = 8.5, y = 0.95, fov = 24, look = 0, lamp = 0 } = {}) {
+    for (const id of ['ash', 'cindy']) { const b = B[id]; b.tick(1, { go: ((phase - b.phase / (Math.PI * 2) + 1) % 1) * TURN, steer, lamp }); R[id].set({ foot, lean, look }); for (const o of [b.root, H[id].root]) { o.position.set(X[id], 0, 0); o.rotation.set(0, yaw, -lean, 'YXZ'); } }
+    run(24); for (const id of ids) { const s = H[id].skin; if (s && s.lods) s.materials.costume.mesh.geometry = s.lods[0]; } cam.fov = fov; cam.position.set(x, y + 0.25, d); cam.lookAt(x, y, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); r.render(scene, cam); return JSON.stringify([R.ash.slip(), R.cindy.slip()]); } };
+</script></body></html>

@@ -48,7 +48,7 @@ export const HEROES = {
     id: 'sorrel', name: 'Sorrel', fullName: 'Sorrel Embergale', title: 'Junior Lantern Warden',
     element: 'ember', weaponType: 'sword', startWeapon: 'wardens_brand',
     base: { hp: 980, atk: 24, def: 48 },
-    bio: 'Newest of the Lantern Wardens and the fastest courier Lanternrest ever had, mostly because he never ' +
+    bio: 'Newest of the Lantern Wardens and the fastest courier Dwampville ever had, mostly because he never ' +
          'remembers to stop. Carries a blade that smoulders when he gets excited, which is always.',
     quote: 'If a lamp has gone out, somebody has to go and light it. Might as well be somebody quick!',
     colors: { primary: '#e8432e', secondary: '#fff1d6', accent: '#ffc83a', ui: '#ff6a3d' },
@@ -393,7 +393,7 @@ export const ITEMS = {
   emberroot_curry: it('emberroot_curry', 'Emberroot Curry', 'food', 3, 'curry', 'Brings a tear to the eye. Crit rate +10% and crit damage +20% for 3 minutes.', { price: 280, use: { buff: { id: 'food_crit', name: 'Fired Up', dur: 180, stats: { crit: 0.10, critDmg: 0.20 } }, target: 'party' } }),
   frostmint_sorbet: it('frostmint_sorbet', 'Frostmint Sorbet', 'food', 3, 'sorbet', 'Numbs the tongue and, apparently, the rest of you. DEF +30% for 3 minutes.', { price: 240, use: { buff: { id: 'food_def', name: 'Cool-Headed', dur: 180, stats: { defPct: 0.30 } }, target: 'party' } }),
   lantern_cake:    it('lantern_cake', 'Lantern Cake', 'food', 3, 'cake', 'A festival cake with a sugar flame. Revives a fallen hero with 35% HP.', { price: 300, use: { revive: 0.35, target: 'hero' } }),
-  lanternrest_feast: it('lanternrest_feast', 'Lanternrest Feast', 'food', 4, 'feast', 'Everything good on one table. Heals the party for 45% HP and grants ATK +10%, DEF +10% for 5 minutes.', { price: 700, use: { heal: { frac: 0.45, flat: 300 }, buff: { id: 'food_feast', name: 'Well Fed', dur: 300, stats: { atkPct: 0.10, defPct: 0.10 } }, target: 'party' } }),
+  lanternrest_feast: it('lanternrest_feast', 'Dwampville Feast', 'food', 4, 'feast', 'Everything good on one table. Heals the party for 45% HP and grants ATK +10%, DEF +10% for 5 minutes.', { price: 700, use: { heal: { frac: 0.45, flat: 300 }, buff: { id: 'food_feast', name: 'Well Fed', dur: 300, stats: { atkPct: 0.10, defPct: 0.10 } }, target: 'party' } }),
   phial_of_dawn:   it('phial_of_dawn', 'Phial of Dawn', 'food', 4, 'phial', 'Bottled first light. Revives a fallen hero with 60% HP.', { price: 520, use: { revive: 0.60, target: 'hero' } }),
   // --- experience
   lore_leaf:       it('lore_leaf', 'Lore Leaf', 'xp', 2, 'leaf', 'A pressed page of field notes. Grants 250 XP to a hero.', { price: 120, xp: 250 }),
@@ -434,7 +434,7 @@ export const SHOPS = {
     { item: 'meadow_wheat', price: 10, stock: 12 }, { item: 'wild_egg', price: 16, stock: 8 }, { item: 'honeycomb', price: 34, stock: 4 },
     { item: 'recipe:lantern_cake', price: 450, stock: 1 },
   ] },
-  brannoc: { id: 'brannoc', name: 'Flint & Daughter', keeper: 'brannoc', stock: [
+  brannoc: { id: 'brannoc', name: 'Jojo\'s Flint', keeper: 'brannoc', stock: [
     { item: 'skyiron_ore', price: 60, stock: 10 }, { item: 'starsteel_ingot', price: 320, stock: 3 }, { item: 'gleam_dust', price: 80, stock: 6 },
     { item: 'weapon:tollkeepers_cutlass', price: 900, stock: 1 }, { item: 'weapon:thistlebow', price: 900, stock: 1 },
     { item: 'weapon:pocket_almanac', price: 900, stock: 1 }, { item: 'weapon:hayfork_of_renown', price: 900, stock: 1 },

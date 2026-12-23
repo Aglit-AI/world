@@ -5,10 +5,15 @@ import * as THREE from 'three';
 import { G, on, emit, heightAt, inWorld, heroStats, defFactor, activeHeroId } from '../core.js';
 import { createBeast, BEAST_NAME } from './beasts/wolf.js';
 import { BEAST_DEF } from './beasts/veyrhowl-def.js';
+import * as drama from '../worldboss/drama.js';
+import { bossBar } from '../worldboss/share.js';
+import { BEAST_MOVES } from '../timing/rules.js';
 
-const DEF = { ...BEAST_DEF, name: BEAST_NAME };
+const DEF = { ...BEAST_DEF, name: BEAST_NAME, title: 'the wolf before the dawn' };
 const CLEAR = 2.4;             // metres kept free around the middle of the animal
 const GONE_AFTER = 7;          // seconds the fallen beast stays
+const NEAR = 60;               // metres in which its name stands at the top
+const FINAL = { kind: 'melee', answer: 'parry' }, FOCUS = 0.03;        // its last howl: this share of its health breaks it off, and so does a parry
 let scene = null, cur = null;  // cur: { b, e, deadT }
 const ground = (x, z) => Math.max(heightAt(x, z), 0);
 const pt = new THREE.Vector3(), out = { x: 0, z: 0, hit: false }, shape = { type: 'circle', x: 0, z: 0, radius: 1 }, opts = { dmg: 1, knock: 7, heavy: true, element: 'none' };
@@ -22,16 +27,31 @@ const fx = {
     if (!cur) return;
     const e = cur.e, st = heroStats(activeHeroId()), p = G.player.pos;
     if (e._net && !target.own && Math.hypot(p.x - target.pos.x, p.z - target.pos.z) > 2.2) return;   // co-op: it struck somebody else
-    opts.dmg = (st.maxHp * d / 110) / Math.max(1, e.atk * defFactor(st.def, e.level));
+    opts.dmg = (st.maxHp * d / 135) / Math.max(1, e.atk * defFactor(st.def, e.level));
     shape.x = p.x; shape.z = p.z;                        // the animal already decided that it connected
     const dx = p.x - e.x, dz = p.z - e.z, l = Math.hypot(dx, dz) || 1; shape.x -= dx / l * 0.6; shape.z -= dz / l * 0.6;
     G.sys.combat.enemyAttack(e, shape, opts);
   },
 };
 
-function drop() { if (!cur) return; const c = cur; cur = null; try { c.b.dispose(); } catch (err) { console.warn('[veyrhowl] dispose', err); } }
+// a blow around a place, for this player alone: fire on the ground, and the end of its last howl. True if it was near enough to matter.
+fx.area = (d, x, z, r, h, heavy) => {
+  if (!cur || !cur.e.alive) return false;
+  const e = cur.e, st = heroStats(activeHeroId()), p = G.player.pos;
+  if (Math.hypot(p.x - x, p.z - z) > r || p.y - ground(p.x, p.z) > h || G.player.state === 'dead') return false;
+  soft.dmg = (st.maxHp * d / 135) / Math.max(1, e.atk * defFactor(st.def, e.level)); soft.heavy = heavy; soft.knock = heavy ? 11 : 2; soft.kind = heavy ? undefined : 'fire';
+  const dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz) || 1; shape.x = p.x - dx / l * 0.6; shape.z = p.z - dz / l * 0.6;
+  if (heavy) G.sys.combat.enemyAttack(e, shape, soft); else if (!(G.player.iframeT > 0)) { const a = e._atk; e._atk = null; G.sys.combat.enemyAttack(null, shape, { ...soft, atk: e.atk, level: e.level }); e._atk = a; }
+  return true;
+};
+const soft = { dmg: 1, knock: 2, heavy: false, element: 'none', kind: undefined };
+
+function drop() { if (!cur) return; const c = cur; cur = null; drama.last.end(c.e); bossBar(c.e, DEF, false); try { c.b.dispose(); } catch (err) { console.warn('[veyrhowl] dispose', err); } }
 
 export const active = () => (cur && cur.e.alive ? cur.e : null);
+
+/** The animal behind the enemy record, for films and tests. */
+export const beast = () => (cur ? cur.b : null);
 
 /** Bring the beast to (x, z). One at a time: an older one leaves first. */
 export function summon(x, z, level) {
@@ -53,10 +73,19 @@ export function summon(x, z, level) {
   return e;
 }
 
+/** One of its blows was turned: it is thrown back over its own paws. Three dashes in a row go on; only the last of them stops it. */
+function turned(perfect) {
+  const { b, e } = cur, n = b.s.name, mine = !e._net || e._net.mine; b.flinch(perfect ? 1 : 0.7, b.side);
+  if (mine && e.alive && (n === 'rake' || n === 'bite' || n === 'whip' || (n === 'weave' && b.s.bn === 2))) { b.setState('stagger'); b.s.k = perfect ? 0.5 : 0.3; }
+}
+function fallen() { const { b, e } = cur; b.hp = 1; b.damage('body', 50); cur.deadT = 0; e._atk = null; bossBar(e, DEF, false); drama.fall(e); }
+
 function onHit(p, from) {
   if (!cur || !p || p.target !== 'enemy' || p.enemy !== cur.e || p.blocked || !(p.amount > 0)) return;
   const { b, e } = cur, pos = from && from.x !== undefined ? from : G.player.pos;
-  if (p.killed) { b.hp = 1; b.damage('body', 50); cur.deadT = 0; return; }
+  const side = Math.sin(Math.atan2(pos.x - e.x, pos.z - e.z) - b.yaw) > 0 ? -1 : 1;
+  if (p.killed) { b.joltS = side; fallen(); return; }
+  const share = p.amount / e.maxHp; if (share > 0.006) b.flinch(0.25 + share * 28, side);     // it feels what is worth feeling
   // Area hits report the middle of the body: use the spot in front of the hero instead, as a sword would find it.
   if (Math.hypot(p.x - e.x, p.z - e.z) < 0.05) { const dx = e.x - pos.x, dz = e.z - pos.z, l = Math.hypot(dx, dz) || 1, r = Math.min(1.3, l); pt.set(pos.x + dx / l * r, pos.y + 1.1, pos.z + dz / l * r); } else pt.set(p.x, p.y, p.z);
   const part = b.queryHit(pt, 1.5), k = b.maxHp / e.maxHp;
@@ -66,7 +95,7 @@ function onHit(p, from) {
 }
 
 // ---- co-op (src/net/mobs.js): one client runs the animal, the others copy its moves and its place ----
-const MOVES = ['chase', 'roar', 'bite', 'pounce', 'rake', 'weave', 'whip', 'howl', 'stagger', 'topple', 'idle'];
+const MOVES = ['chase', 'roar', 'bite', 'pounce', 'rake', 'weave', 'whip', 'howl', 'stagger', 'topple', 'idle', 'dawn'];
 const target = { pos: { x: 0, y: 0, z: 0, up: true }, own: true };       // whoever it is after
 let order = null;
 export const coop = {
@@ -76,19 +105,20 @@ export const coop = {
   /** Somebody else's blow, on the client that runs it: broken parts and stumbles count for everyone. */
   struck(e, amount, x, z) { if (cur && cur.e === e && e.alive) { const p = G.player.pos, ev = { target: 'enemy', enemy: e, amount, x: e.x, y: 0, z: e.z }, hp = e.hp; onHit(ev, { x, y: p.y, z }); e.hp = hp; } },
   /** The room says it is dead. */
-  fall(e) { if (cur && cur.e === e) { e.alive = false; e.hp = 0; cur.b.hp = 1; cur.b.damage('body', 50); cur.deadT = 0; } },
+  fall(e) { if (cur && cur.e === e) { e.alive = false; e.hp = 0; if (!cur.b.dead) fallen(); } },
 };
+const wordOf = (b, e) => { const s = b.s; return s.name === 'stagger' ? Math.round((s.k === undefined ? 0.7 : s.k) * 100) : s.name === 'dawn' ? Math.round(e.hp / e.maxHp * 1000) : s.long || s.n ? 1 : 0; };
 function coopStep(dt) {
   const { b, e } = cur, own = G.player.pos, mine = e._net.mine, T = target.pos;
   T.x = own.x; T.y = own.y; T.z = own.z; T.up = true; target.own = true;
   if (coop.target) target.own = coop.target(e, T) !== false;
-  if (order && !mine && G.time.now >= order.at) { const n = MOVES[order.i]; b.setState(n || 'chase'); if (order.s === 1 && n === 'bite') b.s.n = 1; order = null; }
+  if (order && !mine && G.time.now >= order.at) { const n = MOVES[order.i]; b.setState(n || 'chase'); if (order.s === 1 && n === 'bite') b.s.n = 1; if (n === 'stagger') b.s.k = Math.min(100, order.s) / 100; if (n === 'topple') b.s.long = order.s === 1; if (n === 'dawn') cur.from = order.s / 1000; order = null; }
   const was = b.s, name = was.name;
   b.update(dt, target);
   if (!e.alive) return;
   if (mine) {
     order = null;
-    if (b.s !== e._net.move && b.s.name !== 'chase' && MOVES.indexOf(b.s.name) >= 0) coop.send('foe', e, { i: MOVES.indexOf(b.s.name), y: b.yaw, x: T.x, z: T.z, s: b.s.n ? 1 : 0 });
+    if (b.s !== e._net.move && b.s.name !== 'chase' && MOVES.indexOf(b.s.name) >= 0) coop.send('foe', e, { i: MOVES.indexOf(b.s.name), y: b.yaw, x: T.x, z: T.z, s: wordOf(b, e) });
     e._net.move = b.s;
     return;
   }
@@ -100,7 +130,29 @@ function coopStep(dt) {
 export function init(ctx) {
   scene = ctx.scene;
   on('hit', onHit);
+  on('defence:parry', (p) => { if (cur && p && p.enemy === cur.e) turned(p.perfect); });
+  on('net:parry', (m) => { if (m && m.c === 0 && cur && cur.e._net && cur.e._net.id === m.e) turned(false); });      // a friend's
   on('enemy:despawn', (p) => { if (cur && p && p.enemy === cur.e) drop(); });
+}
+
+/** Its last howl (drama.js counts what breaks it). Whoever runs the animal lays it down; the others hear of it. */
+function lastHowl(b, e) {
+  const on = b.s.name === 'dawn' && b.s.t < b.DAWN, mine = !e._net || e._net.mine;
+  if (on && cur.final !== b.s && !b.s.told) { cur.final = b.s; drama.last.begin(e, { focus: FOCUS, by: 'Break its last howl, or parry it', from: mine ? 0 : cur.from }); }
+  if (b.s.name === 'dawn' && cur.final === b.s) {
+    if (drama.last.broken(e)) { drama.last.end(e, true); cur.final = null; b.s.told = true; if (mine) lay(b); }
+    else if (b.s.t > b.DAWN + 0.12) { drama.last.end(e, false); cur.final = null; }
+  } else if (cur.final) { drama.last.end(e, true); cur.final = null; }
+  if (drama.last.late(e) && mine && b.s.name === 'dawn') lay(b);            // a friend's parry, heard a moment later
+}
+function lay(b) { b.setState('topple'); b.s.long = 1; emit('toast', { text: BEAST_NAME + "'s last howl breaks. Now!", kind: 'good' }); }
+
+/** Says when its next blow lands, so that src/timing shows its sign on the beat of what the body does. */
+const word = { kind: 'melee', answer: undefined, windup: 0, active: 0.2, lands: 0, reach: 99, radius: 99, arc: 9 };
+function tell(b, e) {
+  const n = b.s.name, m = n === 'dawn' ? FINAL : BEAST_MOVES[n], left = b.lands - b.s.t;
+  if (e.alive && m && b.lands >= 0 && left > -0.3 && left < 1.6) { word.kind = m.kind; word.answer = m.answer; word.windup = word.lands = b.lands; e._atk = word; e._atkI = b.blow; e.state = 'windup'; e.stateT = b.s.t; }
+  else { e._atk = null; if (e.alive && !e._made) e.state = n === 'stagger' || n === 'topple' ? 'stagger' : 'chase'; else if (e.state === 'windup') e.state = 'chase'; }
 }
 
 export function update(dt) {
@@ -110,12 +162,15 @@ export function update(dt) {
   if (e.alive) {
     b.hp = Math.max(1, e.hp / e.maxHp * b.maxHp);
     if (!b.enraged && b.hp < b.maxHp * 0.5) b.damage('body', 0);          // crosses into its second phase
-    if (e.staggerT > 0) { e.staggerT = 0; if (b.s.name !== 'topple' && b.s.name !== 'roar') b.setState('stagger'); }
+    if (e.staggerT > 0) { const k0 = e.staggerT; e.staggerT = 0; if (b.s.name !== 'topple' && b.s.name !== 'roar' && b.s.name !== 'dawn') { const k = Math.min(1, 0.4 + k0 * 0.3); if (b.s.name !== 'stagger' || (b.s.k || 0) < k) { b.setState('stagger'); b.s.k = k; } } }
+    else if (b.enraged && !b.low && b.hp < b.maxHp / 3) b.damage('body', 0);     // and into its last
+    lastHowl(b, e);
   }
   if (e._made) { const rest = !(e._manner && e._struck); b.debugFreeze = rest; if (rest && e.alive && b.s.name !== 'idle') b.setState('idle'); }      // a guest of the own world: it only stands and breathes until struck
   const ox = b.x, oz = b.z;
   if (e._net) coopStep(dt); else b.update(dt, G.player);
-  e._move = b.s.name; e._moveT = b.s.t; e._rage = b.rage;   // read by src/timing to show when its blows land
+  e._move = b.s.name; e._moveT = b.s.t; e._rage = b.rage; tell(b, e);
+  if (!e._made && e.alive) bossBar(e, DEF, Math.hypot(e.x - G.player.pos.x, e.z - G.player.pos.z) < NEAR, b.low ? 2 : b.enraged ? 1 : 0);
   // it obeys the land: no deep water, no cliffs, round trees and houses
   const w = G.sys.world, r = w.resolveCircle(b.x, b.z, 1.2, out) || out;
   if (r.hit) { b.x = r.x; b.z = r.z; }
@@ -129,5 +184,5 @@ export function update(dt) {
     }
   }
   e.x = b.x; e.z = b.z; e.yaw = b.yaw; e.y = ground(b.x, b.z); e.hitFlash = 0;
-  if (!e.alive) { cur.deadT += dt; if (cur.deadT > GONE_AFTER) G.sys.enemies.despawn(e); }
+  if (!e.alive) { cur.deadT += dt; if (cur.final) { drama.last.end(e); cur.final = null; } if (cur.deadT > GONE_AFTER) G.sys.enemies.despawn(e); }
 }

@@ -3,6 +3,7 @@
 // Monsters a room shares. The server owns which exist, their HP and their end. One client moves each group ("mine"); on the other
 // screens they are played back a moment late. Attacks run on every screen, each against that screen's own hero only.
 // =============================================================================
+import { seedFor } from '../loot/table.js';
 import { G, angleDelta, emit } from '../core.js';
 import { CAMP_MAP, ENEMIES, BOSSES, HERO_IDS } from '../data.js';
 import { NET, PF, HIT, HIT_KINDS, EF, ENEMY_STATES, ELEMENTS_NET, REACTIONS_NET, STATUSES_NET, NO_TARGET } from './protocol.js';
@@ -149,7 +150,7 @@ export function kill(m) {
   let e = mobs.get(m.e);
   mobs.delete(m.e);
   if (!e) { if (mine) reward(m); return; }
-  if (mine && !m.fuse) { S.combat.coop.reward(e); if (e.external) S.veyrhowl.coop.fall(e); }
+  if (mine && !m.fuse) { S.combat.coop.reward(e, seedFor(m.sd || 1, link.you)); if (e.external) S.veyrhowl.coop.fall(e); }
   else if (e.external) S.veyrhowl.coop.fall(e);
   else S.enemies.coop.fade(e, !!m.fuse);
 }
@@ -158,7 +159,7 @@ function reward(m) {
   const boss = !!BOSSES[m.d], def = ENEMIES[m.d] || BOSSES[m.d];
   if (!def || m.fuse) return;
   S.combat.coop.reward({ id: 0, defId: m.d, def, name: def.name, tag: def.tag, level: m.lv, elite: !!def.elite, boss, x: m.x, y: m.y, z: m.z, radius: 0.6, height: 1, alive: false, removed: true,
-    group: m.add || String(m.g).startsWith('call:') ? 'summon' : boss ? 'boss' : 'camp', campId: CAMP_MAP[m.g] ? m.g : null, aura: { element: null, t: 0 }, statuses: {}, shield: null });
+    group: m.add || String(m.g).startsWith('call:') ? 'summon' : boss ? 'boss' : 'camp', campId: CAMP_MAP[m.g] ? m.g : null, aura: { element: null, t: 0 }, statuses: {}, shield: null }, seedFor(m.sd || 1, link.you));
   if (boss) S.enemies.coop.bossWon(m.d, m.x, m.y, m.z);
 }
 export function campCleared(m) {

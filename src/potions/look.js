@@ -28,14 +28,16 @@ function bottle(color, corked) {
 }
 const ease = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a))); return u * u * (3 - 2 * u); };
 
-/** Lift a bottle to the mouth with the left hand. Legs and feet keep doing what they do: it works on the run. */
+/** Lift a bottle to the mouth: with the right hand when the weapon is put away (src/gestures/), else with the left arm. Works on the run. */
 export function sip(who, d) {
   const h = who.hum; sound('cork', who.pos);
   if (!h) { glow(who, d); return; }
   for (const s of sips) if (s.h === h) s.t = 9;
-  const s = { h, who, d, t: 0, lit: false, gulps: 0, b: bottle(d.color, false), arms: null };
-  scene.add(s.b);
-  if (!h.heldArms) {                                            // hands full (carry/): the bottle alone will do
+  const s = { h, who, d, t: 0, lit: false, gulps: 0, b: bottle(d.color, false), arms: null, held: false };
+  const ges = G.sys.gestures;
+  if (h.stowed && !h.heldArms && !h.atk && ges && !ges.playing(h)) s.held = ges.act(h, 'drink', { rate: 2.5, quiet: true, things: [s.b] });
+  if (!s.held) scene.add(s.b);
+  if (!s.held && !h.heldArms) {                                            // hands full (carry/): the bottle alone will do
     s.arms = h.heldArms = (p) => { const k = ease(0, 0.2, s.t) * (1 - ease(DRINK - 0.22, DRINK, s.t)), mix = (i, v) => { p[i] += (v - p[i]) * k; };
       mix(7, -0.32); mix(10, 1.3); mix(11, 0.62); mix(12, 0.12); mix(13, 2.05); };
   }
@@ -73,12 +75,14 @@ const _v = new THREE.Vector3(), _e = new THREE.Euler();
 export function update(dt) {
   for (let i = sips.length - 1; i >= 0; i--) {
     const s = sips[i], p = s.who.pos, yaw = s.who.yaw(); s.t += dt;
-    if (s.t > DRINK || !s.h.root.visible) { if (s.arms && s.h.heldArms === s.arms) delete s.h.heldArms; scene.remove(s.b); sips.splice(i, 1); if (!s.lit) glow(s.who, s.d); continue; }
+    if (s.t > DRINK || !s.h.root.visible) { if (s.arms && s.h.heldArms === s.arms) delete s.h.heldArms; if (!s.held) scene.remove(s.b); sips.splice(i, 1); if (!s.lit) glow(s.who, s.d); continue; }
+    if (!s.held) {
     if (s.h.handL) { s.h.handL.getWorldPosition(_v); } else _v.set(p.x + Math.sin(yaw) * 0.25, p.y + s.h.height * 0.8, p.z + Math.cos(yaw) * 0.25);
     s.b.position.copy(_v);
     const tip = ease(0.12, 0.34, s.t) * (1 - ease(DRINK - 0.25, DRINK - 0.05, s.t));       // upright in the hand, then tipped towards the mouth
     s.b.quaternion.setFromEuler(_e.set(-1.9 * tip, yaw, 0, 'YXZ'));
     s.b.visible = s.t < DRINK - 0.1;
+    }
     if (s.t > 0.3 + s.gulps * 0.17 && s.gulps < 3) { s.gulps++; sound('gulp', p); }
     if (!s.lit && s.t > 0.42) { s.lit = true; glow(s.who, s.d); }
   }

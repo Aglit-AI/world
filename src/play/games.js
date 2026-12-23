@@ -4,7 +4,7 @@
 // Plain data and small helpers only: the server's referee (referee.js) imports this file, so no three.js and no page here.
 // =============================================================================
 
-/** The Merry Mead, east of Lanternrest: every game has a ring on the grass; standing in it is how you join. */
+/** The Merry Mead, east of Dwampville: every game has a ring on the grass; standing in it is how you join. */
 export const MEAD = { x: 100, z: 372, name: 'The Merry Mead' };
 
 export const GAMES = {

@@ -34,7 +34,7 @@ export function share(id, hear) {
     poke(c, v = 0) { if (s.live) send({ k: 'poke', c, v: Math.round(v) }); },
     rest() { if (s.live && p === net().you) send({ k: 'rest' }); },
     hear(m) {
-      if (m.k === 'fall') { hear.fall(m.n || 1); s.gone = true; return; }
+      if (m.k === 'fall') { s.seed = m.sd || 0; hear.fall(m.n || 1); s.gone = true; return; }
       if (!near) return;
       if (m.k === 'on') {
         const mine = p === (net() || {}).you; heardAt = now(); p = m.p; s.gone = !!m.gone; size(m.max);

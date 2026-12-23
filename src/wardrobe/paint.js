@@ -8,9 +8,10 @@
 import * as THREE from 'three';
 import { G } from '../core.js';
 import { HEROES } from '../data.js';
-import { PALETTE } from '../creator/objects.js';
-import { lookKey, PLACES } from './look.js';
+import { lookKey, PLACES, coloursOf } from './look.js';
 import { buildExtras } from './extras.js';
+import { sew, shapeKey, makeRoom } from './shapes.js';
+import { onRestored } from '../daylight/restored.js';
 
 const INK = '#241f3d', MAX = 10;
 /** The colours each outfit is made of. `at`: 1 only on what grows from the head, 0 only elsewhere, 2 everywhere. A null field stays as it is. */
@@ -65,6 +66,7 @@ function tools() {
     uniforms: { tMap: { value: null }, tMask: { value: null }, uWhole: { value: 0 }, uMasked: { value: 0 }, uN: { value: 0 }, uFrom: { value: vecs() }, uTo: { value: vecs() }, uOn: { value: new Array(MAX).fill(0) }, uAt: { value: new Array(MAX).fill(0) } } });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false;
   const scene = new THREE.Scene(); scene.add(quad);
+  onRestored(G.three.renderer, dyeAgain);
   return (kit = { mat, scene, cam: new THREE.Camera(), masks: new Map() });
 }
 /** Draw into `rt` without leaving a trace on the game's renderer. */
@@ -93,7 +95,7 @@ function mask(sk) {
 }
 
 /** One recoloured picture of `src` for this look, drawn into `rt` (made when missing). */
-function recolour(sk, key, src, look, rt, small) {
+function recolour(sk, key, src, hue, rt, small) {
   const t = tools(), u = t.mat.uniforms, w = src.image.width, h = src.image.height, k = small ? Math.min(1, (key === 'costume' ? 1024 : 512) / Math.max(w, h)) : 1, W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
   if (rt && (rt.width !== W || rt.height !== H)) { rt.dispose(); rt = null; }
   if (!rt) {
@@ -101,13 +103,19 @@ function recolour(sk, key, src, look, rt, small) {
     rt.texture.name = key + ' (look)';
   }
   const list = HAIR.test(key) ? [['hair', HEROES[sk.id].model.hair.color, 2]] : EYES.test(key) ? [['eyes', HEROES[sk.id].model.eyes.color, 2]] : ANCHORS[sk.id]();
-  list.forEach(([f, from, at], i) => { const to = f && look[f] ? PALETTE[look[f]] : null; lab(from, u.uFrom.value[i]); u.uOn.value[i] = to ? 1 : 0; u.uAt.value[i] = at; if (to) lab(to, u.uTo.value[i]); });
+  list.forEach(([f, from, at], i) => { const to = (f && hue[f]) || null; lab(from, u.uFrom.value[i]); u.uOn.value[i] = to ? 1 : 0; u.uAt.value[i] = at; if (to) lab(to, u.uTo.value[i]); });
   u.uN.value = list.length; u.uWhole.value = HAIR.test(key) || EYES.test(key) ? 1 : 0; u.tMap.value = src; const mk = key === 'costume' ? mask(sk) : null; u.tMask.value = mk; u.uMasked.value = mk ? 1 : 0;
   draw(rt, t.scene, t.cam); u.tMap.value = null; return rt;
 }
 
 // ---- putting it on ------------------------------------------------------------------------------------------------------
-const worn = new WeakMap();                     // skin -> { key, over: Map(material -> changes), rts, extras }
+const worn = new WeakMap();                     // skin -> { key, over: Map(material -> changes), rts, dyes: key -> how its picture was painted last, extras }
+const dressed = new Set();                      // WeakRef(skin) of everybody in `worn`
+/** Lost graphics came back: the masks and the dyed pictures are empty, so paint them into the same targets again. */
+function dyeAgain() {
+  for (const rt of kit.masks.values()) rt.dispose(); kit.masks.clear();
+  for (const ref of dressed) { const sk = ref.deref(), w = sk && worn.get(sk); if (!w) { dressed.delete(ref); continue; } for (const k in w.rts) { const [src, hue, small] = w.dyes[k]; w.rts[k] = recolour(sk, k, src, hue, w.rts[k], small); } }
+}
 const FACTORS = ['color', 'shadeColorFactor', 'outlineColorFactor'];
 const swap = (mat, o, back) => {
   if (o.map) { mat.map = back ? o.map0 : o.map; if (o.shade0) mat.shadeMultiplyTexture = back ? o.shade0 : o.map; }
@@ -120,39 +128,42 @@ function hook(mesh, sk) {
   mesh.onBeforeRender = function (r, s, c, g, mat, group) { before.call(this, r, s, c, g, mat, group); const w = worn.get(sk), o = w && w.over.get(mat); if (o) swap(mat, o, false); };
   mesh.onAfterRender = function (r, s, c, g, mat, group) { const w = worn.get(sk), o = w && w.over.get(mat); if (o) swap(mat, o, true); after.call(this, r, s, c, g, mat, group); };
 }
+/** The colours this hero comes with, for a shape whose colour the look leaves alone. */
+const ownColours = (id) => { const out = { hair: m(id).hair }; for (const [f, c] of ANCHORS[id]()) if (f && f !== 'hair') out[f] = c; out.shoes = out.shoes || '#3a3048'; out.scarf = out.scarf || out.legs; return out; };
 const mix = (a, b, t) => new THREE.Color(a).lerp(_c.set(b), t);
 
 /** Dress this body (a skin from anime/vrmhero.js or a copy of one) in `look`; {} or null gives the hero's own back. */
 export function wearLook(sk, look, { small = false } = {}) {
   if (!sk || !sk.materials || !sk.group) return false;
-  const key = lookKey(look); let w = worn.get(sk); if (w ? w.key === key : !key) return true;
+  const key = lookKey(look); let w = worn.get(sk); if (w ? w.key === key : !key) { if (!w && sk.copy && !sk.roomy) { sk.roomy = true; makeRoom(sk, []); } return true; }      // a friend's body may be a copy of one with parts put away
   look = look || {};
-  if (!w) { w = { key: '', over: new Map(), rts: {}, extras: null, exKey: '' }; worn.set(sk, w); }
-  w.key = key; w.over.clear();
-  const list = ANCHORS[sk.id] ? ANCHORS[sk.id]() : [], cloth = list.some(([f]) => f && look[f]), used = new Set();
+  if (!w) { w = { key: '', over: new Map(), rts: {}, dyes: {}, extras: null, exKey: '', shapes: null, shKey: '' }; worn.set(sk, w); dressed.add(new WeakRef(sk)); }
+  w.key = key; w.over.clear(); const hue = coloursOf(look);
+  const list = ANCHORS[sk.id] ? ANCHORS[sk.id]() : [], cloth = list.some(([f]) => f && hue[f]), used = new Set();
   for (const k of Object.keys(sk.materials)) {
     const hair = HAIR.test(k), eyes = EYES.test(k), brow = BROW.test(k);
-    if (!(hair || brow ? look.hair : eyes ? look.eyes : CLOTH.test(k) && cloth)) continue;
+    if (!(hair || brow ? hue.hair : eyes ? hue.eyes : CLOTH.test(k) && cloth)) continue;
     const mats = sk.materials[k].mats, first = mats.find((q) => q.map && q.visible !== false); if (!first && !brow) continue;
     const src = first && first.map; if (!brow && !(src && src.image)) continue;
-    if (!brow) { w.rts[k] = recolour(sk, k, src, look, w.rts[k], small); used.add(k); }
+    if (!brow) { w.rts[k] = recolour(sk, k, src, hue, w.rts[k], small); w.dyes[k] = [src, hue, small]; used.add(k); }
     for (const mat of mats) {
       const o = {};
       if (!brow && mat.map === src) { o.map = w.rts[k].texture; o.map0 = mat.map; if (mat.shadeMultiplyTexture === src) o.shade0 = src; }
       if (hair || brow) {
-        const c = PALETTE[look.hair], set = (f, v) => { if (mat[f]) { o[f] = v; o[f + '0'] = mat[f].clone(); } };
+        const c = hue.hair, set = (f, v) => { if (mat[f]) { o[f] = v; o[f + '0'] = mat[f].clone(); } };
         if (brow) { set('color', mix(c, INK, 0.45)); set('shadeColorFactor', mix(c, INK, 0.45)); }
         else { set('shadeColorFactor', mix(mix(c, INK, 0.3), '#ffffff', 0.4)); if (mat.isOutline) set('outlineColorFactor', mix(c, INK, 0.72)); }
       }
       w.over.set(mat, o);
     }
   }
-  for (const k in w.rts) if (!used.has(k)) { w.rts[k].dispose(); delete w.rts[k]; }
+  for (const k in w.rts) if (!used.has(k)) { w.rts[k].dispose(); delete w.rts[k]; delete w.dyes[k]; }
   sk.group.traverse((o) => { if (o.isMesh && [].concat(o.material).some((q) => w.over.has(q))) hook(o, sk); });
   const ex = PLACES.map((p) => look[p] || '').join() + (look.bits || '');
   if (ex !== w.exKey) { if (w.extras) w.extras.dispose(); w.exKey = ex; w.extras = PLACES.some((p) => look[p]) ? buildExtras(sk, look) : null; }
+  const sh = shapeKey(look); if (sh.replace(/,/g, '') !== w.shKey) { if (w.shapes) w.shapes.dispose(); w.shapes = null; w.shKey = sh.replace(/,/g, ''); if (w.shKey) w.shapes = sew(sk, look, ownColours(sk.id)); }
   return true;
 }
 /** Let go of everything a body was given, before the body itself goes. */
-export function unwear(sk) { const w = sk && worn.get(sk); if (!w) return; for (const k in w.rts) w.rts[k].dispose(); if (w.extras) w.extras.dispose(); worn.delete(sk); }
+export function unwear(sk) { const w = sk && worn.get(sk); if (!w) return; for (const k in w.rts) w.rts[k].dispose(); if (w.extras) w.extras.dispose(); if (w.shapes) w.shapes.dispose(); worn.delete(sk); }
 export const wornKey = (sk) => { const w = sk && worn.get(sk); return w ? w.key : ''; };

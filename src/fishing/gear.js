@@ -2,6 +2,7 @@
 // fishing/gear.js - rod, line, float and the fish itself, for whoever is fishing: this player or a friend.
 // =============================================================================
 import * as THREE from 'three';
+import { G } from '../core.js';
 import { toonMat, outlineTree } from '../toon.js';
 import { FISH_BY_ID } from './fish.js';
 
@@ -33,6 +34,23 @@ export function fishModel(id) {
 /** How big a fish is held up: true to its size, within what two hands can hold. */
 const heldScale = (id, cm) => { const f = FISH_BY_ID[id]; return Math.min(1.05, Math.max(0.34, (cm || (f ? (f.size[0] + f.size[1]) / 2 : 40)) / 78)); };
 
+// ---- the shared movements (gestures/): real grips on the rod, the reel and the fish. A body without them gets the plain poses below.
+const OURS = new Set(['cast', 'fish', 'reel', 'catch']), at_ = new THREE.Vector3();
+/** Keep h doing one of OURS; from one to the next the hands stay on the rod. false: this body cannot, or does something else. */
+export function hold(h, id, { things = null, rate = 1, quiet = true } = {}) {
+  const g = G.sys.gestures; if (!g || !g.act || !h || !h.skin) return false;
+  const now = g.playing(h); if (now === id) { h.gest.rate = rate; return true; } if (now && !OURS.has(now)) return false;
+  const raw = h.gest && OURS.has(h.gest.m.id) && id !== 'catch' ? h.gest.raw : 0; if (!g.act(h, id, { things, rate, quiet, dur: id === 'cast' ? 60 : 0 })) return false;
+  if (h.gest) h.gest.raw = raw; return true;
+}
+export function letGo(h) { const g = G.sys.gestures; if (g && g.stop && h && OURS.has(g.playing(h))) g.stop(h); }
+/** Is h busy with a movement that is not fishing? */
+export const elsewhere = (h) => { const g = G.sys.gestures, now = g && g.playing && h ? g.playing(h) : ''; return !!now && !OURS.has(now); };
+/** The tip of the rod in h's hands, or null. */
+function heldTip(h) { const q = h && h.gest, p = q && OURS.has(q.m.id) && q.m.id !== 'catch' && q.props[0]; if (!p || !p.o.visible) return null; p.o.updateWorldMatrix(true, false); return at_.fromArray(p.at.tip || [0, 1.68, 0]).applyMatrix4(p.o.matrixWorld); }
+/** A catch of its true size, lying on two open hands. */
+export function handFish(id, cm) { const k = Math.min(0.85, heldScale(id, cm)), g = new THREE.Group(), f = fishModel(id); f.scale.setScalar(k); f.position.y = k * 0.2 / Math.sqrt((LOOK[id] || LOOK.fish_combray)[3]) - 0.05; g.add(f); return g; }
+
 const _tip = new THREE.Vector3(), _l = new THREE.Vector3(), _r = new THREE.Vector3(), _d = new THREE.Vector3();
 /** Where a figure's hand really is (its skin's hand, or the plain body's), or null. */
 function handAt(h, side, out) { const a = h && ((h.skin && h.skin.attach && h.skin.attach[side]) || h[side]); if (!a) return null; a.getWorldPosition(out); return out; }
@@ -46,12 +64,13 @@ export function makeSet(scene) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xf4f0e6, transparent: true, opacity: 0.75 })); line.frustumCulled = false;
   outlineTree(rod, 0.005); outlineTree(bob, 0.006); rod.visible = bob.visible = line.visible = false; scene.add(rod, bob, line);
-  let fish = null, fishId = '';
+  let fish = null, fishId = '', shown = false;
   const set = {
     bob, tip: _tip,
-    show(want) { rod.visible = bob.visible = line.visible = want; },
+    show(want) { shown = want; rod.visible = bob.visible = line.visible = want; },
     /** The rod in the hands of h, who stands at p and faces yaw. */
     rod(p, yaw, bend, h) {
+      const real = heldTip(h); rod.visible = shown && !real; if (real) return _tip.copy(real);
       const s = Math.sin(yaw), c = Math.cos(yaw), at = handAt(h, 'handL', _l); rod.rotation.set(bend, yaw, 0, 'YXZ');
       if (at) rod.position.copy(at).addScaledVector(_d.set(s * Math.sin(bend), Math.cos(bend), c * Math.sin(bend)), -0.2).addScaledVector(_d.set(s, 0, c), 0.03); else rod.position.set(p.x + s * 0.32, p.y + 0.95, p.z + c * 0.32);
       rod.updateMatrixWorld(true); return _tip.set(0, 1.9, 0).applyMatrix4(rod.matrixWorld);

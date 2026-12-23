@@ -174,7 +174,7 @@ WORLD first delivers this file with `doc.js`, `kinds.js` and working `run`, `und
 
 ### 4.1 Who it is
 
-Lampsoft ground moves under a patient hand. Long before the Wardens had gates and posts, the meadow of Lanternrest shaped a hand of its own: **a figure of lampsoft clay that never quite finished itself**. It cannot decide anything. It waits for someone to lend it a thought, and then it is the best pair of hands on the island.
+Lampsoft ground moves under a patient hand. Long before the Wardens had gates and posts, the meadow of Dwampville shaped a hand of its own: **a figure of lampsoft clay that never quite finished itself**. It cannot decide anything. It waits for someone to lend it a thought, and then it is the best pair of hands on the island.
 
 * **Shape** (code-built with `toon.js`, about 1.5 m, at most 3,500 triangles and 8 draws): a round-shouldered body turned like a pot, with visible finger grooves and one patch of darker clay; it rests on a turning disc instead of feet. The head is an upturned bowl over a hollow with **a light inside**, no face. Moss and one bent sapling grow on its left shoulder. Two loose ribbon arms: one ends in a broad thumb, the other in a flat shaping leaf. Colours: clay, sand, walnut, sage, and the light in butter.
 * **The light tells the truth**: dark = no assistant connected; steady = connected; bright, with the disc turning = a call is running now. The test driver's light is violet, with a ribbon reading TEST.

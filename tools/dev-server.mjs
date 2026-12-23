@@ -12,7 +12,7 @@
 // arrive through Tailscale Funnel. Plain Node without packages, the same on Windows and Mac.
 import http from 'node:http';
 import path from 'node:path';
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { staticHandler } from '../server/static.mjs';
 import { exactOrigin } from '../server/hosted.mjs';
@@ -67,15 +67,18 @@ server.on('clientError', (_e, socket) => { if (socket.writable) socket.end('HTTP
 server.maxConnections = 200;
 // With --origin http://localhost:<port> only this computer plays: no proxy adds an address, and sign-in, which needs https, stays off.
 const last = own ? (req) => req.socket.remoteAddress : (req) => String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();      // Tailscale Serve adds the player's address
-coop = attach(server, { origin, maxLinks: 96, maxPerIp: 16, ipOf: last });
+coop = attach(server, { origin, maxLinks: 96, maxPerIp: 16, sandbox: true, ipOf: last, land: data ? path.join(data, 'shared-land.json') : null });
 attachLink(server, { origin, ipOf: last });
 if (own) {
   try {
     const [{ attach: attachVoice }, { apple }] = await Promise.all([import('../server/voice/voice.mjs'), import('../server/voice/_mac/apple.mjs')]);
-    const engine = apple({ log: note }); voice = attachVoice(server, { engine, log: note });      // no origin given: only pages of localhost and 127.0.0.1 on this very port
+    // On a Mac short of memory macOS refuses its model. <data>/reply-helper.json may then name a command that runs the same helper on another Mac.
+    let helper = null; if (data) try { helper = JSON.parse(readFileSync(path.join(data, 'reply-helper.json'), 'utf8')); } catch { /* the usual case: this Mac's own */ }
+    const engine = apple({ log: note, helper }); voice = attachVoice(server, { engine, log: note });      // no origin given: only pages of localhost and 127.0.0.1 on this very port
     engine.status(); server.on('close', () => voice.close()); process.on('exit', () => voice.close());
   } catch (err) { const why = 'live replies could not start: ' + err.message; voice = { state: () => ({ live: false, why }), close() {}, talking: () => false }; note('voice: ' + why); }
 }
+(await import('../server/design/door.mjs')).attach(server, { ...(own ? {} : { origin }) });      // Lucas has no designer here: the page is told so
 if (data) {
   const { open: openStore, attach: attachStore } = await import('../server/store.mjs');
   const store = openStore(data, { log: t => console.log(t) });

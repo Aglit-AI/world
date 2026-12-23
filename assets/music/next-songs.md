@@ -29,7 +29,7 @@ Vocals off unless it says otherwise. No artist, band, game, film or existing son
    `epic boss fight, orchestra and wordless choir, C minor, 132 bpm, 4/4, starts at once with low brass and war drums, heavy half-time middle, then climbs a key higher to a blazing final theme, organ and bells, no fade out, instrumental`
 4. **Cinderscar** (`badlands.m4a`).
    `desert of cooling lava, adventurous and a little dangerous, E phrygian, 100 bpm, hand drums and plucked lute from the first bar, low strings, hammered metal, lonely reed melody, steady loudness, no fade in, no fade out, instrumental`
-5. **Lanternrest** (`home.m4a`).
+5. **Dwampville** (`home.m4a`).
    `warm village evening, F major, 84 bpm, fiddle, accordion, soft guitar, clarinet, light hand percussion, a cosy tune that comes round, steady loudness, no fade out, instrumental`
 6. **Night** (new: `night.m4a`, and a line in `FILES` in `src/song.js`).
    `quiet starry night, A minor to C major, 66 bpm, celesta, harp, soft strings, distant wordless voice, lots of space, tender, no drums, no fade out, instrumental`

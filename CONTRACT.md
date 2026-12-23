@@ -103,10 +103,10 @@ companions and climbs to the fallen sky-temple, the **Hollow Crown**, where the 
 **Noctyra** — sits cold and dark, pulling the sky down like a blanket. Light-hearted tone, warm ending.
 
 **World.** One continuous island, 1200 × 1200 m, sea all around (sea level y = 0). Six biomes (data `BIOMES`):
-Sunmeadow Vale (meadow, start, village of **Lanternrest** at −20, 300), Pinecrown Highlands (west), Glimmerfen (glowing
+Sunmeadow Vale (meadow, start, village of **Dwampville** at −20, 300), Pinecrown Highlands (west), Glimmerfen (glowing
 marsh, south-east), Cinderscar (ember badlands, east), Mount Halcyon (frozen peak, north, summit 198 m) and the Hollow
 Crown (centre: a 96 m plateau with the ruined sky-temple boss arena, reached by a causeway ramp on its south face,
-climbing, or an updraft). Day/night (14 real minutes per day) and weather.
+climbing, or an updraft). Day/night (40 real minutes per day, src/daylight/) and weather.
 
 **Vocabulary (use these names in all UI text).** Waylamp = teleport waypoint · Resonance Shrine = puzzle shrine ·
 Wicker Cache / Gilded Coffer / Starbound Reliquary = chest tiers · Hollow Shard = floating collectible, offered at the
@@ -550,7 +550,7 @@ Owns: terrain meshes (from `core.TERRAIN`, chunked e.g. 8×8 with frustum cullin
 `biomeWeights` + slope/height tints: cliffs by slope, sand near sea level, snow on the peak; `toonMat` vertexColors,
 ramp `'terrain'`), the sea (one animated stylised plane at y=0 with foam bands where the ground is within ~1 m of the
 surface, slightly transparent), sky dome with gradient from `SKY_KEYS`, sun, moon, stars, fluffy cloud meshes, fog,
-the two scene lights and optional sun shadow following the hero, day/night (`G.time.hours` advances `24 / C.DAY_LENGTH`
+the two scene lights and optional sun shadow following the hero, day/night (`G.time.hours` advances by `src/daylight/clock.js`, `24 / C.DAY_LENGTH` on average
 h per second in play/dialogue/dead; frozen-ish slow drift on the title), weather state machine per biome odds
 (`BIOMES[b].weather`, `WEATHER`) with its particles (rain/snow/ash/motes following the camera) and lightning, instanced
 vegetation and rocks per `BIOMES[b].veg` (skip `core.isReserved`, water, slopes > 0.7 rad; simple wind sway is welcome),
@@ -1047,7 +1047,7 @@ All synthesis (oscillators, noise buffers, filters, envelopes, a small convoluti
 `G.settings.master/music/sfx` (`'settings:changed'`). Never throws if WebAudio is missing; silent until `unlock()`.
 **Music** is generative and original: a bar clock with chord progressions and melodic phrases drawn from
 `BIOMES[b].music` (`root`, `scale` → `SCALES`, `bpm`, `lead`, `mood`), one distinct theme per biome, `MUSIC_CUES.village`
-inside Lanternrest (`G.env.inVillage`), the `night` modifier at night, a `combat` layer cross-faded in while
+inside Dwampville (`G.env.inVillage`), the `night` modifier at night, a `combat` layer cross-faded in while
 `G.combat.inCombat`, boss cues from `BOSSES[id].music` on `'boss:start'` (back on defeat/reset), `title` on the title
 screen, a short `victory` sting on `'boss:defeated'` and `'quest:completed'`. Cross-fade 2–3 s between states; weather
 and ambience beds (`BIOMES[b].ambience`: birdsong, wind, frogs, embers, coldwind, hollow; rain/snow/thunder).

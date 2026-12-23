@@ -72,4 +72,10 @@ export const SEA_LEAVES = {
     rare: { id: 'murmur_freckle', name: 'Murmur Freckle', icon: 'bead', desc: 'A warm spot of light the size of a coin. Sailors say it is a map. Grandmurmurs say nothing at all, slowly.',
       tint: '#ffe9a0', trim: '#6a8fb8', good: 'forge', part: { slots: ['core'], elem: 'lumen', tint: '#ffe9a0', word: 'Murmur' } },
   },
+  fisheph: {
+    drop: { id: 'floppy_scale', name: 'Floppy Scale', icon: 'scale', desc: 'A soft mint scale. Lay it on a table and after a while it looks a little like a table.',
+      tint: '#9ad9c3', trim: '#8f9ce6', good: 'potion', part: { slots: ['grip', 'finish'], elem: 'tide', tint: '#9ad9c3', word: 'Floppy' } },
+    rare: { id: 'convincing_moustache', name: 'Convincing Moustache', icon: 'wool', desc: 'From its best disguise, the one nobody ever saw. It would have worked.',
+      tint: '#f6cf7d', trim: '#4f9d95', good: 'forge', part: { slots: ['core', 'finish'], elem: 'lumen', tint: '#f6cf7d', word: 'Convincing' } },
+  },
 };

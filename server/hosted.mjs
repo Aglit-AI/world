@@ -14,7 +14,9 @@ import { staticHandler } from './static.mjs';
 import { attach as attachVoice } from './voice/voice.mjs';
 import { attach as attachLink } from './link/index.mjs';
 import { remote } from './voice/remote.mjs';
+import { attach as attachDesign, fromEnv as designerFrom } from './design/door.mjs';
 import { policy } from './csp.mjs';
+import { addrKey } from './addr.mjs';
 import { attachAuth, DEV_LOGIN } from './auth.mjs';
 
 /** An https origin written exactly the way browsers send it, or an error. */
@@ -37,6 +39,46 @@ export function loginOf(cfg, dataDir) {
   return login;
 }
 
+/** Whether these settings ask for live replies. AGLIT_VOICE=off (also 0, no or false) turns them off, whatever else is set. */
+export const voiceOn = (env) => !!(env.AGLIT_VOICE_URL && env.AGLIT_VOICE_TOKEN) && !/^(off|0|no|false)$/i.test(String(env.AGLIT_VOICE || '').trim());
+
+/** Room in the whole server, and what one visitor may take of it. The hosting gives this process 1024 open files; each connection is one.
+ *  asks: requests being answered · bodies: requests whose body is still arriving. A page load asks for hundreds of small files at once:
+ *  they come from memory (static.mjs) and are gone in milliseconds, so three players behind one address stay far below. */
+export const ROOM = { connections: 880, checkMs: 2000, asks: 300, bodies: 12 };
+
+/** What the players' journeys may take, from AGLIT_DATA_MB and AGLIT_FREE_MB (space on the volume that must stay free); the store's own values without them. */
+export function storeLimits(env) {
+  const mb = (name, least) => {
+    const v = env[name]; if (v === undefined || v === '') return undefined;
+    if (!/^\d{1,8}$/.test(v) || Number(v) < least) throw new Error(name + ' must be a whole number of megabytes, ' + least + ' or more. Not starting.');
+    return Number(v) * 1048576;
+  };
+  return { maxBytes: mb('AGLIT_DATA_MB', 16), freeBytes: mb('AGLIT_FREE_MB', 0) };
+}
+
+/** Counts what each visitor has going on. enter(req, res) -> false when that is too much; the caller then answers 429. */
+export function visitors(nameOf, L = ROOM) {
+  const all = new Map(), up = new Map();
+  const add = (m, k, n) => { const v = (m.get(k) || 0) + n; if (v) m.set(k, v); else m.delete(k); };
+  return { all, up, enter(req, res) {
+    const who = nameOf(req); if (!who) return true;
+    const sock = req.socket, body = req.headers['transfer-encoding'] !== undefined || Number(req.headers['content-length']) > 0;
+    if ((all.get(who) || 0) >= L.asks || (body && (up.get(who) || 0) >= L.bodies)) return false;
+    let here = true; add(all, who, 1);
+    const gone = () => { if (here) { here = false; add(all, who, -1); } };
+    res.once('close', gone);
+    if (body) {
+      // counted until the whole body is here. An answer that did not wait for it ends the connection, or the rest would hold it uncounted
+      add(up, who, 1);
+      let coming = true; const done = () => { if (coming) { coming = false; add(up, who, -1); sock.off('close', done); } };
+      req.once('end', done); sock.once('close', done);
+      res.once('close', () => { if (coming && !req.complete) { sock.end(); setTimeout(() => sock.destroy(), 1000).unref(); } });
+    }
+    return true;
+  } };
+}
+
 export async function start(root, attach) {
   let text;
   try { text = await readFile(path.join(root, 'server', 'hosted.json'), 'utf8'); } catch (err) {
@@ -49,15 +91,20 @@ export async function start(root, attach) {
   const login = loginOf(cfg, process.env.AGLIT_DATA_DIR);
   // from the internet: nothing on a private server; on the public one no sign-in paths unless Production sign-in is set up
   const refused = (req) => req.headers['tailscale-funnel-request'] !== undefined && (!open || (!login && String(req.url).startsWith('/auth/')));
-  const port = Number(process.env.PORT || 8080), files = staticHandler(root), csp = policy(root, frame);
+  // the proxy in front adds the player's address last; everything before that could be made up
+  const last = (req) => String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
+  const visitor = cfg.forwarded === true ? (req) => addrKey(last(req)) : () => '';      // '' = asked on this machine itself, such as a health check: not counted
+  const limits = storeLimits(process.env), count = visitors(visitor);
+  const port = Number(process.env.PORT || 8080), files = staticHandler(root, { memory: true, ipOf: visitor }), csp = policy(root, frame);
   const json = (res, body) => { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)); };
-  const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, keepAliveTimeout: 5000 }, (req, res) => {
+  const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, connectionsCheckingInterval: ROOM.checkMs, keepAliveTimeout: 5000 }, (req, res) => {
     const at = String(req.url).split('?', 1)[0], get = req.method === 'GET';
     // the public answer says only that it runs and which version; a hosted build has no counters page at all
     if (get && at === '/health') return json(res, { ok: true, version: String(cfg.version || '') });
     if (get && at === '/auth/status' && preview) return json(res, { available: false, signedIn: false, preview: true });   // a sign-in proxy in front answers this itself
     return files(req, res);
   });
+  server.maxConnections = ROOM.connections;
   // Outermost: the link, voice and store handlers listen on the same server and may answer before the handler above, so the
   // Funnel refusal and the content policy sit on emit itself, ahead of every listener, whatever order they were added in.
   const emit = server.emit.bind(server);
@@ -67,27 +114,29 @@ export async function start(root, attach) {
       if (refused(req)) { out.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' }); out.end('Not public.\n'); return true; }
       // only /health itself is an answer for everybody; whatever is ever added below it stays inside
       if (String(req.url).startsWith('/health/')) { out.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' }); out.end('Not found.\n'); return true; }
+      if (!count.enter(req, out)) { out.writeHead(429, { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '2', Connection: 'close' }); out.end('Too many requests at once.\n'); return true; }
     } else if ((ev === 'upgrade' || ev === 'connect') && refused(req)) { out.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); out.destroy(); return true; }
     return emit(ev, req, out, ...rest);
   };
   server.on('clientError', (_e, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else socket.destroy(); });
-  // the proxy in front adds the player's address last; everything before that could be made up
-  const last = (req) => String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
   // without that header every player would share the proxy's address: then nobody may connect rather than everybody under one allowance
   // limits agreed with Hosting for worlds filled by default: 16 players in all, 8 per world (NET.MAX_PLAYERS), 4 per address, 3 worlds opened per address
-  attach(server, { origin, maxLinks: 16, maxPerIp: 4, roomsPerIp: 3, maxRooms: 8, ipOf: cfg.forwarded === true ? last : () => '' });
+  // joinRate: new connections per address, one every two seconds after the first twelve, so that reconnecting does not renew what one connection may do
+  attach(server, { origin, maxLinks: 16, maxPerIp: 4, roomsPerIp: 3, maxRooms: 8, joinRate: [0.5, 12], ipOf: cfg.forwarded === true ? last : () => '' });
   attachLink(server, cfg.forwarded === true ? { origin, ipOf: last } : { origin });     // The Creator link (LINK.md 6 lists the paths a proxy must pass)
   // live replies come from the reply service on a Mac (server/voice/_mac/service.mjs); without these two settings the characters keep to their written lines
   const { AGLIT_VOICE_URL: url, AGLIT_VOICE_TOKEN: token } = process.env;
-  if (url && token) attachVoice(server, { origin, engine: remote({ url, token }), playerOf: (req) => last(req) || req.socket.remoteAddress || '?' });
+  if (voiceOn(process.env)) attachVoice(server, { origin, engine: remote({ url, token }), playerOf: (req) => last(req) || req.socket.remoteAddress || '?' });
+  // Lucas' drawings (server/design/): off unless AGLIT_DESIGN=team and a designer are given; never on the public game without the owner's decision
+  attachDesign(server, { origin, engine: designerFrom(process.env), playerOf: (req) => last(req) || req.socket.remoteAddress || '?' });
   // players' journeys, kept in the one data folder the hosting gives (its own small disk); without it they stay in each browser
   if (process.env.AGLIT_DATA_DIR) {
     const { open: openStore, attach: attachStore } = await import('./store.mjs');
-    const store = openStore(process.env.AGLIT_DATA_DIR, { log: t => console.log(t) });
+    const store = openStore(process.env.AGLIT_DATA_DIR, { ...limits, log: t => console.log(t) });
     let accountOf;
     const { guestOf } = attachStore(server, { store, origin, ipOf: last, needAddr: true,
       accountOf: req => accountOf?.(req) });
-    if (login) accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf, login, open });
+    if (login) accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf, login, environment: String(cfg.environment || ''), open });
     else if (cfg.devLogin === true && !open && cfg.forwarded === true) accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf });
   }
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', ok); });

@@ -25,7 +25,7 @@ export function at(name, hour = 12, weather = 'clear', frames = 90, hero = null)
   if (G.mode !== 'play') { G.mode = 'play'; }
   if (hero) { const i = G.party.members.indexOf(hero); if (i >= 0 && G.player.heroId !== hero) G.sys.player.switchTo(i, true); }
   D.tp(p[0], p[1], p[2]); D.time(hour);
-  G.env.weather = weather; G.env.weatherT = 500;
+  G.env.weather = weather; G.env.weatherT = 500; if (G.sys.daylight) G.sys.daylight.snap();
   Object.assign(G.cam, { yaw: p[3], pitch: p[4], dist: p[5] });
   for (const e of G.enemies) e.removed = e.removed;   // enemies stay as they are
   D.step(3); getLook().snap(null, null, weather); D.step(frames);

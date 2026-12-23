@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { GLSL } from '../look/palette.js';
 import { LOOK } from '../look/hooks.js';
+import { onRestored } from '../../daylight/restored.js';
 
 const TAU = Math.PI * 2;
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -171,7 +172,7 @@ function createCloudAtlas(renderer) {
     renderer.autoClear = auto;
     quad.geometry.dispose(); mat.dispose();
   };
-  bake();
+  bake(); onRestored(renderer, bake);
   return { rt, bake };
 }
 
@@ -262,13 +263,13 @@ void main(){
 const CLOUD_FRAG = /* glsl */`
 ${GLSL.common}
 varying vec2 vCell; varying vec2 vUv2; varying vec3 vDir; varying vec3 vL; varying vec4 vInfo;
-uniform sampler2D uAtlas, uNoise; uniform vec3 uLit, uShade; uniform float uCover, uGrey, uFlash;
+uniform sampler2D uAtlas, uNoise; uniform vec3 uLit, uShade; uniform float uCover, uGrey, uFlash, uSide;
 void main(){
   vec3 d = normalize(vDir); if (d.y < .001) discard; float time = uLK[7].z;
   vec4 nz = texture2D(uNoise, vUv2*1.9 + vec2(time*.0011, time*.0006)); vec4 t = texture2D(uAtlas, vCell + (nz.rg - .5)*vec2(.012, .010));
   float dens = t.a + (nz.b - .5)*.075 + .035*sin(time*.021 + vInfo.z) - (1. - uCover)*.35, soft = mix(.13, .035, smoothstep(.12, .5, vInfo.y)), alpha = smoothstep(.5 - soft, .5 + soft, dens)*vInfo.x; if (alpha < .004) discard;
   vec3 n = vec3(t.rg*2. - 1., 0.); n.z = sqrt(max(0., 1. - dot(n.xy, n.xy))); vec3 L = normalize(vec3(vL.xy, max(vL.z, -.15) + .25));
-  float tone = (dot(n, L)*.5 + .5)*.68 + smoothstep(.12, .85, vInfo.y)*.27 + (t.b - .5)*.17 + (nz.g - .5)*.12 - uGrey*.10;
+  float tone = (dot(n, L)*.5*uSide + .5)*.68 + smoothstep(.12, .85, vInfo.y)*.27 + (t.b - .5)*.17 + (nz.g - .5)*.12 - uGrey*.10;
   vec3 col = mix(uShade, mix(uShade, uLit, .56), smoothstep(.36, .50, tone)); col = mix(col, uLit, smoothstep(.57, .69, tone)); col = mix(col, uLK[6].rgb, .22*(1. - smoothstep(.1, .5, vInfo.y)));
   float sd = max(dot(d, uLK[4].xyz), 0.); col += uLK[3].rgb*(1. - smoothstep(.5, .74, t.a))*pow(sd, 10.)*.55*(1. - uGrey); col += uFlash*vec3(.28, .30, .44);
   col = mix(col, lkHaze(d), exp(-d.y*8.5)*.84); alpha *= smoothstep(.0, .10, d.y);
@@ -305,7 +306,7 @@ function createCloudGeometry() {
 export function createSky(scene, renderer) {
   const V = (x, y, z) => ({ value: new THREE.Vector3(x, y, z) }), N = (v) => ({ value: v }), rot4 = new THREE.Matrix4(), axis = new THREE.Vector3(0.35, 0.8, -0.48).normalize();
   const U = { uLK: LOOK, uNoise: N(createNoiseTexture()), uAtlas: N(createCloudAtlas(renderer).rt.texture), uLit: V(1, 1, 1), uShade: V(0.4, 0.5, 0.8), uSunDir: V(0, 1, 0), uMoonDir: V(0, -1, 0), uMoonX: V(1, 0, 0), uMoonY: V(0, 1, 0),
-    uHollowDir: { value: new THREE.Vector3(0.1, 0.8, -0.59).normalize() }, uStarRot: { value: new THREE.Matrix3() }, uWind: N(0), uSunVis: N(1), uMoonVis: N(0), uWisp: N(0.5), uCover: N(1), uRelit: N(0), uFlash: N(0), uStarK: N(0), uGrey: N(0) };
+    uHollowDir: { value: new THREE.Vector3(0.1, 0.8, -0.59).normalize() }, uStarRot: { value: new THREE.Matrix3() }, uWind: N(0), uSunVis: N(1), uMoonVis: N(0), uWisp: N(0.5), uCover: N(1), uRelit: N(0), uFlash: N(0), uStarK: N(0), uGrey: N(0), uSide: N(1) };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({ uniforms: U, vertexShader: DOME_VERT, fragmentShader: DOME_FRAG, side: THREE.BackSide, depthWrite: false, fog: false }));
   const clouds = new THREE.Mesh(createCloudGeometry(), new THREE.ShaderMaterial({ uniforms: U, vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, side: THREE.DoubleSide, transparent: true, depthWrite: false, fog: false }));
   dome.name = 'sky-dome'; dome.renderOrder = 1000; clouds.name = 'sky-clouds'; clouds.renderOrder = -1000;
@@ -316,7 +317,7 @@ export function createSky(scene, renderer) {
     quality(q) { clouds.geometry.instanceCount = q === 'low' ? Math.min(total, 26) : total; },
     update(dt, { time, weather, flash, relit, wind }) {
       const t = time, w = weather, set = (v, c) => { const y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], g = w.grey * 1.1; v.set(c[0] + (y - c[0]) * g, c[1] + (y - c[1]) * g, c[2] + (y - c[2]) * g).multiplyScalar(w.light * (1 - w.grey * 0.35)); };
-      set(U.uLit.value, t.cloudLit); set(U.uShade.value, t.cloudShade); U.uGrey.value = Math.min(1, w.grey * 1.8);
+      set(U.uLit.value, t.cloudLit); set(U.uShade.value, t.cloudShade); U.uGrey.value = Math.min(1, w.grey * 1.8); U.uSide.value = t.swap;      // clouds lose their lit side while sun and moon change over
       (t.isMoon ? U.uMoonDir : U.uSunDir).value.fromArray(t.sunDir); const k = Math.min(1, t.key * 1.4) * (1 - Math.min(1, w.grey * 1.9)); U.uSunVis.value = t.isMoon ? 0 : k; U.uMoonVis.value = t.isMoon ? k : 0;
       const m = U.uMoonDir.value; U.uMoonX.value.set(m.z, 0, -m.x).normalize(); U.uMoonY.value.crossVectors(m, U.uMoonX.value);
       U.uStarK.value = t.star * (1 - Math.min(1, w.grey * 2)); U.uStarRot.value.setFromMatrix4(rot4.makeRotationAxis(axis, t.hour / 24 * TAU));

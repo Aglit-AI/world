@@ -15,7 +15,7 @@ export const solids = createSolids([land]);
 export function addSource(src) { if (!solids.sources.includes(src)) solids.sources.push(src); return src; }
 
 const P = G.player, body = { x: 0, y: 0, z: 0, yaw: 0 }, i = { wx: 0, wz: 0, wm: 0, mx: 0, mz: 0, base: '', vx: 0, vz: 0, vy: 0, jump: false, drop: false, t: 0, hands: true, breath: 1 };
-let saidAt = -99, said = '', mover = null, name = null, lastY = 0, pace = 0, S = null;
+let saidAt = -99, said = '', mover = null, hands = null, name = null, lastY = 0, pace = 0, S = null;
 function say(text) { const t = G.time.now; if (t - saidAt < (text === said ? 6 : 1.5)) return; saidAt = t; said = text; emit('toast', { text, kind: 'info' }); }
 const carrying = () => { const c = G.sys.carry; return !!(c && c.state && c.state()); };
 const ON_FEET = { ground: 1, dash: 1, action: 1 };
@@ -27,7 +27,7 @@ function step(dt, act, s, wx, wz, wm) {
   if (!mover) return false;
   if (!free || (mover.now && !(s.base === 'climb' || s.base === 'air'))) { mover.stop(); return false; }
   if (s.base === 'air' && v.y > 0 && !mover.now && solids.ceiling(p.x, p.z, p.y) - 1.65 < p.y) v.y = 0;                  // a roof overhead stops a jump
-  if (ON_FEET[s.base]) { const f = solids.floor(p.x, p.z, p.y + 0.05); if (f > heightAt(p.x, p.z) + 0.5 && Math.abs(f - p.y) < 0.2) { const h = solids.floor(p.x + wx * 0.3, p.z + wz * 0.3, p.y + 0.6, 0.05); if (h - f > 0.12) s.moveMul *= 0.62; } }   // up a steep roof
+  if (ON_FEET[s.base]) { const f = solids.floor(p.x, p.z, p.y + 0.05); if (f > heightAt(p.x, p.z) + 0.5 && Math.abs(f - p.y) < 0.2) { const h = solids.floor(p.x + wx * 0.3, p.z + wz * 0.3, p.y + 0.6, 0.05); if (h - f > 0.12 && !(solids.at(p.x, p.z, f - 0.04) || f).tilt) s.moveMul *= 0.62; } }   // up a steep roof
   // a Cat Horse jumps over things but has no hands, a creature neither; with something in the arms only low things are taken at a run
   i.hands = !P.ride && !P.shape && !(s.climbCdT > 0) && !s.sliding; if (i.hands && carrying() && (s.base === 'air' || mover.now === 'hang' || mover.now === 'wall')) { i.hands = false; if (mover.now === 'hang' || mover.now === 'wall') mover.stop(); }
   i.wx = wx; i.wz = wz; i.wm = wm; i.mx = act.moveX || 0; i.mz = act.moveZ || 0; i.base = s.base; i.vx = v.x; i.vz = v.z; i.vy = v.y; i.jump = !!act.jump; i.drop = !!act.drop; i.t = s.baseT; i.breath = s.exhausted ? 0 : P.stamina;
@@ -44,13 +44,15 @@ function step(dt, act, s, wx, wz, wm) {
 /** After the steps: the picture glides over a stair instead of jumping up it, and the body takes the pose of the move. */
 function late(s, anim) {
   const y = P.pos.y, d = y - lastY; if (ON_FEET[s.base] && Math.abs(d) > 0.1 && Math.abs(d) < 0.6 && !mover.now) s.hopVis -= d; lastY = y;
+  if (hands) hands.rest(P.hum, mover.edge);
   return name && anim && anim !== 'death' && anim !== 'hit' ? name : anim;
 }
 
 export function init() {
   mover = createMover(solids, heightAt, say); P.stepUp = CLIMB.air;
   P.floors.push((x, z, y) => solids.floor(x, z, y + P.stepUp));
-  P.climb = { step, late };
+  P.climb = { step, late, get on() { return mover.now !== null; } };           // on: the body is on something built, upright whatever the ground's slope
+  import('./hands.js').then((m) => { hands = m; }).catch((err) => console.warn('[climb] hands', err));
   on('player:teleport', () => { mover.stop(); lastY = P.pos.y; });
 }
 /** For the checks and the Try things panel. */

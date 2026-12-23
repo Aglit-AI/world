@@ -37,6 +37,7 @@ function cornersOf(s) {
   if (s.box) {
     const [x, y, z] = s.box;
     for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) out.push([a * x, b * y, c * z]);
+    if (x > 0.5 && z > 0.8) for (const b of [-1, 1]) out.push([0, b * y, 0]);                                  // the middle of a deck, over a bump
     if (z > 0.8) for (const a of [-1, 1]) for (const b of [-1, 1]) out.push([a * x, b * y, 0]);
     if (x > 0.7) for (const b of [-1, 1]) for (const c of [-1, 1]) out.push([0, b * y, c * z]);
   } else if (s.cyl) for (const h of [-1, 1]) for (const [c, n] of RIM) out.push([c * s.cyl[0], h * s.cyl[1], n * s.cyl[0]]);
@@ -292,16 +293,28 @@ export class World {
   /** Two solid shapes: the direction in which they overlap least, then every corner of one that is inside the other. */
   meet(a, s, b, t) {
     const S = s.wp, T = t.wp, d = [T[0] - S[0], T[1] - S[1], T[2] - S[2]], aS = axesOf(a, s), aT = axesOf(b, t);
+    if ((s.rungs && t.cyl) || (t.rungs && s.cyl)) {      // a wheel over a quick-built piece rolls smoothly on its top, across the seams too
+      const on = !!s.rungs, f = on ? s : t, F = on ? S : T, A = on ? aS : aT, w = on ? t : s, c = on ? T : S, ax = (on ? aT : aS).list[0], u = A.list[1], h = (c[0] - F[0]) * u[0] + (c[1] - F[1]) * u[1] + (c[2] - F[2]) * u[2] - f.box[1];
+      const k = dot(ax, u), r = [u[0] - ax[0] * k, u[1] - ax[1] * k, u[2] - ax[2] * k], l = Math.hypot(...r);
+      if (h > 0 && l > 0.3) {
+        let any = false; for (const e of [-1, 1]) {
+          const p = c.map((v, i) => v - r[i] / l * w.cyl[0] + ax[i] * e * w.cyl[1]), q = [p[0] - F[0], p[1] - F[1], p[2] - F[2]], C = dot(q, u) - f.box[1];
+          if (C > 0.02 || Math.abs(dot(q, A.list[0])) > f.box[0] || Math.abs(dot(q, A.list[2])) > f.box[2]) continue;
+          this.part(a, b, on ? u : [-u[0], -u[1], -u[2]], p, C, f.rungs, (s.uid * 65536 + t.uid) * 64 + (e > 0 ? 61 : 62)); any = true;
+        }
+        return any;
+      }
+    }
     let best = 1e9, n = null, eS = 0, eT = 0;
     for (const x of [...aS.list, ...aT.list, aS.round && around(aS.list[0], d), aT.round && around(aT.list[0], d)]) {
       if (!x) continue; const p = extent(s, aS, x), q = extent(t, aT, x), c = dot(d, x), o = p + q - Math.abs(c); if (o < -0.02) return false;
       if (o < best - 0.004) { best = o; n = c < 0 ? [-x[0], -x[1], -x[2]] : x; eS = p; eT = q; }
     }
     if (!n) return false;
-    const mu = Math.min(s.grip, t.grip), k = (s.uid * 65536 + t.uid) * 64, face = dot(S, n) + eS, back = dot(T, n) - eT; let m = 0;
+    const mu = (s.rungs && t.cyl) || (t.rungs && s.cyl) || Math.min(s.grip, t.grip), k = (s.uid * 65536 + t.uid) * 64, face = dot(S, n) + eS, back = dot(T, n) - eT; let m = 0;
     for (let i = 0; i < t.pts.length; i++) { const p = b.point(t.pts[i]), C = dot(p, n) - face; if (C < 0.02 && within(s, aS, S, p)) { this.part(a, b, n, p, C, mu, k + i); m++; } }
     for (let i = 0; i < s.pts.length; i++) { const p = a.point(s.pts[i]), C = back - dot(p, n); if (C < 0.02 && within(t, aT, T, p)) { this.part(a, b, n, p, C, mu, k + 24 + i); m++; } }
-    if (!m) { const f = eS / (eS + eT || 1), p = [S[0] + d[0] * f, S[1] + d[1] * f, S[2] + d[2] * f]; this.part(a, b, n, p, -best, mu, k + 63); }
+    if (!m) { const w = eS / (eS + eT || 1), p = [S[0] + d[0] * w, S[1] + d[1] * w, S[2] + d[2] * w]; this.part(a, b, n, p, -best, mu, k + 63); }
     return true;
   }
   /** One touch between two bodies; a sleeping or fixed one is not pushed. */

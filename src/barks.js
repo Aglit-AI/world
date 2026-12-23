@@ -13,7 +13,9 @@
 // audio.js owns the AudioContext and hands it over through initBarks(getOut).
 // =============================================================================
 import { initSounds } from './sounds/index.js';
+import { VIK_VOICE } from './vik/who.js';
 import { G, on, hashStr, activeHeroId } from './core.js';
+import { tones } from './mikelex/tones.js';
 
 // Vowel formants (Hz) for a mid-sized adult voice; each profile scales them by `size`.
 const VOW = {
@@ -76,13 +78,19 @@ const P = {
   noctyra:    { f0: 175, size: 1.0, home: 'u', rate: 2.8, tune: [0, 3, 5, 2], clip: 0.05, tilt: 1.7, rough: 0, breath: 0.38, duet: 1.5, speed: 0.8, fav: ['hm', 'sigh', 'chuckle'] },           // a star: two tones, a fifth apart
   ilse:       { f0: 170, size: 1.04, home: 'e', rate: 5.2, tune: [0, 0, -1], clip: 0.65, tilt: 1.3, rough: 0.08, breath: 0.06, speed: 1.05, fav: ['grunt', 'hm', 'huff'] },                     // clipped orders
   brannoc:    { f0: 88, size: 0.86, home: 'o', rate: 3.7, tune: [0, -1, 0.5], clip: 0.4, tilt: 1.25, rough: 0.34, breath: 0.1, speed: 0.92, fav: ['grunt', 'hm', 'huff'] },                    // big, low, gravel
+  vik:        VIK_VOICE,   // warm and quick, laughs in the middle of it
   pella:      { f0: 212, size: 1.0, home: 'a', rate: 5.6, tune: [0, 4, 2, 5], clip: 0.3, tilt: 1.3, rough: 0.04, breath: 0.1, speed: 1.05, fav: ['chuckle', 'hum', 'oh'] },                     // loud and round, sings it
   orrin:      { f0: 122, size: 0.96, home: 'o', rate: 6.6, tune: [0, 6, 1, 8, -1], clip: 0.4, tilt: 1.4, rough: 0.03, breath: 0.24, speed: 1.15, fav: ['gasp', 'oh', 'ask'] },                 // tall and delighted, his voice jumps
   juno:       { f0: 362, size: 1.34, home: 'a', rate: 6.8, tune: [0, 2, 0, 3], clip: 0.3, tilt: 1.6, rough: 0, breath: 0.14, speed: 1.25, fav: ['gasp', 'chuckle', 'ha'] },                     // eight years old, and then, and then
   fenwick:    { f0: 104, size: 0.9, home: 'u', rate: 3.0, tune: [1.5, 0.5, -0.5, -2], clip: 0.1, tilt: 1.4, rough: 0.08, breath: 0.45, speed: 0.85, fav: ['hum', 'sigh', 'hm'] },              // whispers, for the fish
+  carshiv:    { f0: 178, size: 0.98, home: 'e', rate: 7.4, tune: [0, 3, 1, 5, 2], clip: 0.34, tilt: 1.2, rough: 0.05, breath: 0.42, speed: 1.2, fav: ['oh', 'huff', 'greet'] },              // runs while talking: quick, breathless, rising
   brindle:    { f0: 256, size: 1.17, home: 'e', rate: 6.7, tune: [4, 0, 4, 1], clip: 0.45, tilt: 1.35, rough: 0.02, breath: 0.08, speed: 1.15, fav: ['chuckle', 'ha', 'eh'] },                 // Gen: market patter
   hesper:     { f0: 126, size: 0.92, home: 'm', rate: 2.7, tune: [0, 0, -2], clip: 0.35, tilt: 1.45, rough: 0.24, breath: 0.26, trem: 26, speed: 0.75, fav: ['hum', 'sigh', 'hm'] },           // few words, no hurry
+  jichen:     { f0: 162, size: 1.04, home: 'o', rate: 3.9, tune: [0, -1, 0.5, -2], clip: 0.22, tilt: 1.7, rough: 0.04, breath: 0.22, speed: 0.88, fav: ['hm', 'hum', 'chuckle'] },                    // the healer: level and dry, falls at the end like a finding
+  rachel:     { f0: 188, size: 1.03, home: 'e', rate: 5.4, tune: [0, 2, 3, 1, -1.5], clip: 0.38, tilt: 1.45, rough: 0.05, breath: 0.12, speed: 1.0, fav: ['hm', 'oh', 'chuckle'] },                 // Professor Rachel: warm and exact, every sentence walks up a step and down again
+  matt_ryan:  { f0: 112, size: 0.93, home: 'o', rate: 3.6, tune: [0, 2, 0.5, -1.5], clip: 0.14, tilt: 1.75, rough: 0.05, breath: 0.24, speed: 0.86, fav: ['hum', 'chuckle', 'oh'] },                // the priest: low and round like his bell, in no hurry
   lucas:      { f0: 284, size: 1.2, home: 'o', rate: 4.9, tune: [0, 1, 3, 0.5], clip: 0.2, tilt: 1.7, rough: 0, breath: 0.16, speed: 1.0, fav: ['hm', 'oh', 'hum'] },                          // the Creator: a calm, curious boy
+  mikelex:    { f0: 392, size: 1.1, home: 'o', rate: 4.4, tune: [0, 4, 7, 4, 2], clip: 0.5, tilt: 1.7, rough: 0, breath: 0, speed: 0.95, tones, fav: ['oh', 'greet', 'hum'] },                     // a walking lantern: soft round tones (mikelex/tones.js)
   slime:      { f0: 290, size: 0.85, home: 'u', rate: 5, tune: [0, 4], clip: 0.5, tilt: 1.6, rough: 0, breath: 0, speed: 1.1, wet: true, fav: ['blub'] },
 };
 const cache = Object.create(null);
@@ -300,6 +308,7 @@ function strength(v, f, f0) {
 }
 /** Play a list of syllables as one voice: pitch and mouth glide from one to the next, and nothing starts or stops with a click. */
 function render(ac, out, v, list, t0, level) {
+  if (v.tones) return v.tones(ac, out, v, list, t0, level);
   const tail = list[list.length - 1], until = t0 + tail.t + tail.d, end = until + 0.3;
   const osc = ac.createOscillator(), tone = ac.createGain(), air = ac.createGain(), pre = ac.createGain(), sum = ac.createGain(), soft = ac.createBiquadFilter(), g = ac.createGain(), env = ac.createGain();
   osc.setPeriodicWave(wave(ac, v.tilt));

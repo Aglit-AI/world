@@ -10,7 +10,7 @@ release(hero, 'right');        // or release(hero) for both hands
 ```
 
 - `hero`: a Humanoid (`G.player.hum`, a friend's figure) or its skin. `side`: `'left'` or `'right'`.
-- `object`: any Object3D, or null when only the hand should close. It is put into the palm with its long axis (+Y) through the fist, thumb end up. `pos` and `turn` in the options move it in the hand. The weapon in that hand is hidden until `release`.
+- `object`: any Object3D, or null when only the hand should close. It is put into the palm with its long axis (+Y) through the fist, thumb end up. `pos` and `turn` in the options move it in the hand. The weapon in that hand is hidden until `release`. One on the back stays where it is.
 - `r`: radius of the thing where it is held, in metres on a 1.6 m hero. The fingers close until they touch it, so give the real thickness.
 - `arm`: where the arm goes. Without it the arm stays with the animation.
   - `h` hand and `e` elbow direction: `[away from the body, up, forward]`, seen from that shoulder, `h` in arm lengths (keep it under about 0.95).
@@ -26,6 +26,8 @@ release(hero, 'right');        // or release(hero) for both hands
 ## Weapons
 
 `stances.js` says how each kind is carried: relaxed, rested, alert, walking, running, sprinting, jumping, falling, dashing, hit and on guard; the short moves after a fight and while waiting; how heavy it is; and what each hero does their own way. `guard(hero, seconds)` lifts the weapon for a parry.
+
+A new weapon type that is held like an old one needs one line in `LIKE` (`spear: 'glaive'` is there). Only what should differ goes into `S`, `MOVES`, `WEIGHT` or a hero's `stances` under its own name; the rest comes from the old one.
 
 An attack keeps its arm, timing and reach. Only the grip is fitted, a second hand helps where it can, and the pole is moved a few centimetres when it would cut through the body (`keepOff`).
 

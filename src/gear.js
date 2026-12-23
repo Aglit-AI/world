@@ -16,7 +16,6 @@ import { G, on, emit, weaponByUid, heroStats } from './core.js';
 import { HERO_IDS, WEAPONS, RELICS } from './data.js';
 import { ARMOR_PIECES, MATS, BEASTS, BEAST_IDS, HUNT_WEAPONS } from './huntdata.js';
 import { useHuntTables } from './gearparts.js';
-import * as wear from './gearwear.js';
 import * as playLoot from './gearloot.js';
 
 useHuntTables({ MATS, BEASTS, BEAST_IDS, HUNT_WEAPONS });   // beast materials become weapon parts (gearparts.js)
@@ -103,7 +102,6 @@ function refresh() { if (syncGear()) emit('gear:changed', {}); }
 export function init() {
   if (installed) return;
   installed = true;
-  wear.init();                 // forged weapons wear with use and break only after a fight (gearwear.js)
   // fishing, wildlife, temples and the world boss give forge materials too (gearloot.js)
   // fish sizes come from the fishing system once it has loaded itself (G.sys.fishing); gear never imports fishing/
   import('./core.js').then((core) => playLoot.init(core, (id) => { const F = G.sys.fishing && G.sys.fishing.FISH_BY_ID, f = F && F[id]; return (f && f.size) || null; })).catch((e) => console.warn('play loot', e));

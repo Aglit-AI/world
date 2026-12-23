@@ -263,6 +263,14 @@ export function personaPose(sk, O, dt, move01) {
   const P = state(sk), h = sk.h, def = P.def, a = h.anim, F = P.face;
   P.clock += dt; P.lastSeen = now();
   for (const k in F) F[k] = 0;
+  if (P.greet >= 0 && (h.gesture || a !== 'idle' || h.atk || move01 >= 0.02)) { P.lastEmo = 'wave'; P.et = P.greet; P.ew = env(P.greet, 1.8, 0.2, 0.4); P.greet = -1; }      // interrupted while waving: the arm comes down, it does not vanish
+  if (h.gesture) {                                                                         // what was on top fades out under the movement instead of being cut off
+    P.mw = damp(P.mw, 0, 9, dt); P.ew = damp(P.ew, 0, 9, dt); P.look = damp(P.look, 0, 5, dt);
+    if (P.mw > 0.01 && P.lastMo) def.moments[P.lastMo].fn(O, P.mt, P.mw, sk, F);
+    if (P.ew > 0.01 && P.lastEmo) EMO[P.lastEmo].fn(O, P.et, P.ew, sk, F);
+    if (Math.abs(P.look) > 0.005) { add(O, NECK, 0, P.look * 0.4, 0); add(O, HEAD, 0, P.look * 0.6, 0); }
+  }
+  if (h.gesture && h.gesture(sk, O, dt, move01, F)) { P.moment = P.emote = null; P.greet = -1; P.idleT = 0; if (P.prop) hideProp(sk); return; }   // gestures/: a movement has the whole body
   const still = a === 'idle' && !h.atk && move01 < 0.02;
   const armed = !!(h.wtype && h.wtype !== 'focus' && !h.stowed && h.weaponShown);
   P.idleT = still ? P.idleT + dt : 0;
@@ -317,9 +325,10 @@ export function personaPose(sk, O, dt, move01) {
     near.nodes[HEAD].getWorldPosition(_v2); sk.group.worldToLocal(_v2); const ang = Math.atan2(_v2.x, _v2.z);
     yaw = Math.abs(ang) > 2.2 ? 0 : Math.max(-1, Math.min(1, ang));                       // right behind: do not crane round
     const t = now();
-    if (P.near !== near && (P.greetCd[near.id] || 0) < t && !P.moment && !P.emote && still) { P.greetCd[near.id] = t + 40; P.greet = 0; say('hero:moment', sk, 'greet'); }
+    if (P.near !== near && (P.greetCd[near.id] || 0) < t && !P.moment && !P.emote && still && P.greet < 0 && P.ew < 0.02) { P.greetCd[near.id] = t + 40; P.greet = 0; say('hero:moment', sk, 'greet'); }
   }
   P.near = near;
+  if (h.lookYaw !== undefined && (still || a === 'talk')) yaw = Math.max(-0.9, Math.min(0.9, h.lookYaw));       // townsfolk look at the player before the body turns (quests.js)
   if (P.greet >= 0) { P.greet += dt; if (P.greet > 1.8 || busy) P.greet = -1; else EMO.wave.fn(O, P.greet, env(P.greet, 1.8, 0.2, 0.4), sk, F); }
   P.look = damp(P.look, P.moment ? 0 : yaw, 4, dt);
   if (Math.abs(P.look) > 0.005) { add(O, NECK, 0, P.look * 0.4, 0); add(O, HEAD, 0, P.look * 0.6, 0); }
@@ -437,6 +446,7 @@ function wheel() {
   (document.body || document.documentElement).appendChild(el);
   const typing = () => { const a = document.activeElement; return a && (a.tagName === 'TEXTAREA' || a.isContentEditable || (a.tagName === 'INPUT' && !/^(range|checkbox|radio|button|submit)$/.test(a.type))); };
   window.addEventListener('keydown', (ev) => {
+    if (G.sys.gestures) return;                                                      // gestures/wheel.js has the key
     if (ev.code === 'Backquote' && !ev.metaKey && !ev.ctrlKey && !ev.altKey && !typing()) {
       if (!open && !localSkin()) return;
       ev.preventDefault(); ev.stopImmediatePropagation();

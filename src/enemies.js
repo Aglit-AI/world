@@ -15,7 +15,11 @@ import {
 import { ELEMENTS, STATUSES, CAMPS, BOSSES, TEMPLE } from './data.js';
 import { toonMat, glowMat, outlineTree, part, mergeGeometries, canvasTexture, softDotTexture } from './toon.js';
 import * as townfight from './townfight.js';
+import * as lowlands from './monsters/lowlands/index.js';
 import * as push from './push/index.js';
+import * as bodies from './worldboss/bodies.js';
+import * as drama from './worldboss/drama.js';
+import * as camps from './monsters/camps.js';
 
 const PI = Math.PI, HALF_PI = Math.PI / 2;
 const sin = Math.sin, cos = Math.cos, abs = Math.abs;
@@ -115,14 +119,14 @@ const elemColor = (el) => (ELEMENTS[el] ? ELEMENTS[el].color : '#ff9a4a');
 const PRIM = {};
 function initPrims() {
   if (PRIM.sph) return;
-  PRIM.sph = new THREE.SphereGeometry(1, 14, 10);
-  PRIM.sphLo = new THREE.SphereGeometry(1, 8, 6);
+  PRIM.sph = new THREE.SphereGeometry(1, 22, 16);
+  PRIM.sphLo = new THREE.SphereGeometry(1, 12, 9);
   PRIM.hemi = new THREE.SphereGeometry(1, 14, 6, 0, TAU, 0, HALF_PI);   // dome, open underneath
   PRIM.box = new THREE.BoxGeometry(1, 1, 1);
   PRIM.cyl = new THREE.CylinderGeometry(1, 1, 1, 10);
   PRIM.cyl6 = new THREE.CylinderGeometry(1, 1, 1, 6);
   PRIM.cone = new THREE.ConeGeometry(1, 1, 8);
-  PRIM.cone4 = new THREE.ConeGeometry(1, 1, 4);
+  PRIM.cone4 = new THREE.CylinderGeometry(0.12, 1, 1, 7);                   // thorns and icicles: a blunt tip, no needle
   PRIM.tor = new THREE.TorusGeometry(1, 0.25, 6, 14);
   PRIM.arch = new THREE.TorusGeometry(1, 0.13, 5, 8, PI);                // half ring standing on the XZ plane
   PRIM.oct = new THREE.OctahedronGeometry(1, 0);
@@ -624,32 +628,7 @@ BUILD.sentinel = (rig, def, c, geo) => {
   p.armL = mk(rig, p.upper, armGeo, null, -0.72, 1.48, 0); p.armL.rotation.z = -0.12; reg(rig, p.armL);
   p.armR = mk(rig, p.upper, armGeo, null, 0.72, 1.48, 0); p.armR.rotation.z = 0.12; reg(rig, p.armR);
 };
-ANIM.sentinel = (e, rig, a) => {
-  const p = rig.p, R = rig.root, w = sin(a.ph), mv = a.mv, u = a.wu, s = a.st, k = a.kind, act = a.act > 0 ? 1 : 0;
-  p.legL.rotation.x += w * 0.45 * mv; p.legR.rotation.x -= w * 0.45 * mv;
-  p.upper.position.y += abs(w) * 0.05 * mv + sin(a.t * 1.5) * 0.02;
-  p.upper.rotation.y += w * 0.08 * mv;
-  p.armL.rotation.x += w * 0.2 * mv; p.armR.rotation.x -= w * 0.2 * mv;
-  p.lens.position.y += sin(a.t * 1.7) * 0.07; p.lens.rotation.y += a.t * 0.8;
-  if (k === 'melee') {
-    p.armR.rotation.z += 1.9 * u + 1.45 * s; p.armR.rotation.y += 0.5 * u - 1.7 * s;
-    p.upper.rotation.y += 0.5 * u - 0.8 * s;
-  } else if (k === 'slam') {
-    p.armL.rotation.x += -2.8 * u - 1.1 * s; p.armR.rotation.x += -2.8 * u - 1.1 * s;
-    p.upper.rotation.x += -0.15 * u + 0.3 * s; R.position.y -= 0.15 * s;
-  } else if (k === 'beam') {
-    const amt = u + act;
-    p.lens.scale.multiplyScalar(1 + 0.9 * amt); p.lens.rotation.y += a.t * 6 * amt;
-    p.armL.rotation.z -= 1.2 * amt; p.armR.rotation.z += 1.2 * amt;
-    p.upper.rotation.x += -0.2 * u + 0.15 * act;
-  } else if (k === 'spin') {
-    const amt = Math.max(u, act);
-    p.armL.rotation.z -= 1.45 * amt; p.armR.rotation.z += 1.45 * amt;
-    p.upper.rotation.y += act * a.t * 15 - 0.6 * u;
-  } else if (k === 'summon') {
-    p.armL.rotation.z -= 2.2 * u; p.armR.rotation.z += 2.2 * u;
-  }
-};
+// how it moves: worldboss/sentinel.js
 
 // ---- Bramblemaw: a house-sized marsh toad with a briar thicket and one enormous flower -------------------------------
 BUILD.bramblemaw = (rig, def, c, geo) => {
@@ -685,7 +664,8 @@ BUILD.bramblemaw = (rig, def, c, geo) => {
     const eye = mk(rig, p.body, PRIM.sph, glowToon(c.eye, 0.7), sx * 1.7, 3.84, 1.62);
     eye.scale.setScalar(0.3); reg(rig, eye); p.eyes.push(eye);
     const pupil = noLine(mk(rig, eye, PRIM.sphLo, toonMat('#2a2440', { rim: 0 }), 0, 0, 0.82));
-    pupil.scale.set(0.22, 0.6, 0.3);
+    pupil.scale.set(0.46, 0.68, 0.3);
+    for (const [x, y, s] of [[-0.18, 0.28, 0.17], [0.17, -0.25, 0.08]]) noLine(mk(rig, eye, PRIM.sphLo, toonMat('#fffaf2', { rim: 0 }), x, y, 1.08)).scale.set(s, s, s * 0.5);
   }
   p.jaw = reg(rig, mk(rig, p.sink, geo('jaw', () => {
     const L = [
@@ -1020,6 +1000,9 @@ export function spawnAt(defId, x, z, level, opts) {
 /** Enter an enemy that another module builds and moves ({ external: true }) so that combat, targeting and the HUD see it. */
 export function adopt(e) {
   e.id = nextId++;
+  if (!e._cd) e._cd = [];                                    // interruptAttack() writes these when a blow is called off, as when the hero travels away
+  if (e._atkI === undefined) e._atkI = -1;
+  if (!e._an) e._an = {};
   G.enemies.push(e); idMap.set(e.id, e);
   emit('enemy:spawn', { enemy: e });
   return e;
@@ -1086,7 +1069,7 @@ function beginDeath(e, fast) {
   if (e._dying || e.removed) return;
   e._dying = true; e.alive = false; e.aggro = false;
   e._deathT = 0;
-  e._deathDur = fast ? 0.22 : e.boss ? 2.4 : e.elite ? 0.8 : 0.45;
+  e._deathDur = fast ? 0.22 : e.def.fall ? e.def.fall : e.boss ? 2.4 : e.elite ? 0.95 : camps.soft(e) ? 0.7 : 0.45;
   if (e._tele) { fxKill(e._tele); e._tele = 0; }
   e._atk = null; e._pass = false;
   e.state = 'dead'; e.stateT = 0;
@@ -1107,6 +1090,8 @@ function face(e, yaw, rate, dt) {
   const d = angleDelta(e.yaw, yaw), m = rate * dt;
   e.yaw += d > m ? m : d < -m ? -m : d;
 }
+/** The steepest ground it walks on, in radians (def.climb: a heavy foe keeps to gentler ground than a hero). */
+const climbOf = (e) => e.def.climb || C.MAX_WALK_SLOPE;
 function canStand(e, x, z) {
   if (!inWorld(x, z, 6) || (e._made && offLot(x, z))) return false;
   const ar = e._arena;
@@ -1118,8 +1103,32 @@ function canStand(e, x, z) {
   if (e._flyer) return true;
   const h = heightAt(x, z);
   if (!e._amph && h < -0.8) return false;
-  if (slopeAt(x, z) > C.MAX_WALK_SLOPE && !(e._steep && h <= e._gy)) return false;
+  if (slopeAt(x, z) > climbOf(e) && !(e._steep && h <= e._gy)) return false;
   return true;
+}
+/** Foes with def.climb look a few steps ahead: round the foot of steep rock, always by the same side until the way is clear. False: no way, wait. */
+const _way = { x: 0, z: 0 };
+const clearAhead = (e, x, z) => canStand(e, e.x + x * 0.7, e.z + z * 0.7) && canStand(e, e.x + x * 2.4, e.z + z * 2.4);
+function wayRound(e, dx, dz) {
+  _way.x = dx; _way.z = dz; e._blocked = false;
+  if (!e.def.climb || e._steep || clearAhead(e, dx, dz)) return true;
+  e._blocked = true;
+  const first = e._side || e._strafe;
+  for (const s of [first, -first]) for (let a = 0.4; a < 2.1; a += 0.4) {
+    const c = cos(a), n = sin(a) * s, x = dx * c + dz * n, z = dz * c - dx * n;
+    if (clearAhead(e, x, z)) { e._side = s; _way.x = x; _way.z = z; return true; }
+  }
+  return false;
+}
+/** You stand where it cannot walk: its beam comes three times as often, and out of the beam's reach it gives up, goes home and mends. */
+const BARRED = { after: 2, leave: 9, up: 6 };
+function barred(e, dt) {
+  if (!e.def.climb) return false;
+  e._barT = e._blocked && _t.d > e._pref ? Math.min(BARRED.leave + 1, (e._barT || 0) + dt) : Math.max(0, (e._barT || 0) - dt * 2);
+  if (e._barT < BARRED.after) return false;
+  let reach = 0; for (let i = 0; i < e.def.attacks.length; i++) if (e.def.attacks[i].kind === 'beam') { e._cd[i] -= dt * 2; reach = e.def.attacks[i].range[1]; }
+  if (e._barT < BARRED.leave || e.group !== 'camp' || (_t.d <= reach && _t.y - e.y < BARRED.up)) return false;
+  e._barT = 0; dropAggro(e); return true;
 }
 /** Move along the unit direction (dx, dz) with wall / water / obstacle handling. Returns false when fully blocked. */
 function stepMove(e, dx, dz, speed, dt, noResolve) {
@@ -1142,7 +1151,7 @@ function setAggro(e) {
   if (e._made && !(e._manner && e._struck)) return;             // the player's own creatures fight only when struck, calm ones never
   if (e.state === 'return' && e._noAggroT > 0) return;
   e.aggro = true; e._lostT = 0; e._alertT = 0;
-  if (e.state === 'hidden') { e.hidden = false; e._an.pop = 1; setState(e, 'emerge'); fx('splash', { x: e.x, y: groundAt(e.x, e.z), z: e.z, scale: 1.2 }); }
+  if (e.state === 'hidden') { e.hidden = false; e._an.pop = 1; setState(e, 'emerge'); fx(e.def.dry ? 'dust' : 'splash', { x: e.x, y: groundAt(e.x, e.z), z: e.z, scale: 1.2 }); }
   else if (e.state === 'idle' || e.state === 'return') setState(e, 'combat');
   e._gcd = 0.3 + rand() * 0.5;
   emit('enemy:aggro', { enemy: e });
@@ -1196,8 +1205,8 @@ function goHome(e, dt, dHero, px, pz) {
   if (e._noAggroT > 0) e._noAggroT -= dt;
   const dx = e.spawnX - e.x, dz = e.spawnZ - e.z, d = Math.hypot(dx, dz);
   if (d < 1.2) { arriveHome(e); return; }
-  const moved = !e._rooted && stepMove(e, dx / d, dz / d, def.speed * 1.15 * e._slow, dt);
-  face(e, Math.atan2(dx, dz), def.turn, dt);
+  const moved = wayRound(e, dx / d, dz / d) && !e._rooted && stepMove(e, _way.x, _way.z, def.speed * 1.15 * e._slow, dt);
+  face(e, Math.atan2(_way.x, _way.z), def.turn, dt);
   e._stuckT = moved ? 0 : e._stuckT + dt;
   if (e._stuckT > 3 || e.stateT > 16) {
     // walled in or fell down a ledge: slip home unseen rather than pace forever
@@ -1209,6 +1218,8 @@ function goHome(e, dt, dHero, px, pz) {
 }
 
 /** Per-archetype positioning while fighting (attacks are started by fight()). */
+/** A great foe does not stay standing on the hero: it steps back until both can see each other again. */
+const tooClose = (e) => e.boss && e.radius > 1.5 && _t.d > 0.05 && _t.d < e.radius + 0.4;
 function combatMove(e, dt) {
   const def = e.def, d = _t.d;
   const inv = d > 0.001 ? 1 / d : 0, dx = (_t.x - e.x) * inv, dz = (_t.z - e.z) * inv;
@@ -1249,10 +1260,11 @@ function combatMove(e, dt) {
     default:   // shield, elite, boss: walk it down
       if (d > e._pref) { mx = dx; mz = dz; k = 1; }
       else if (e._flyer && e._gcd > 0.2) { mx = sx; mz = sz; k = 0.35; }
+      else if (tooClose(e)) { mx = -dx; mz = -dz; k = 0.9; }
   }
   if (k > 0 && !e._rooted) {
     const len = Math.hypot(mx, mz);
-    if (len > 0.001 && !stepMove(e, mx / len, mz / len, def.speed * k * e._slow * e._speedMul, dt)) e._strafe = -e._strafe;
+    if (len > 0.001 && wayRound(e, mx / len, mz / len) && !stepMove(e, _way.x, _way.z, def.speed * k * e._slow * e._speedMul, dt)) e._strafe = -e._strafe;
   }
   face(e, Math.atan2(_t.x - e.x, _t.z - e.z), def.turn, dt);
 }
@@ -1268,6 +1280,7 @@ function fight(e, dt, dHero) {
     if (!heroUp || dHero > 70) { dropAggro(e); return; }
   }
   combatMove(e, dt);
+  if (barred(e, dt)) return;
   e._gcd -= dt;
   if (e._gcd <= 0) {
     const i = chooseAttack(e, _t.d);
@@ -1297,6 +1310,8 @@ function usable(e, a, i, d, now) {
   if (e._cd[i] > now) return false;
   if (e._allowed && e._allowed.indexOf(a.id) < 0) return false;
   if (d < a.range[0] || d > a.range[1]) return false;
+  if (a.below && e.hp > e.maxHp * a.below) return false;                    // kept for when it is worn
+  if (a.last && e.shield && e.shield.hp > 0) return false;                 // behind a shield nobody could break it
   switch (a.kind) {
     case 'summon': return countSummons(e) < (a.max || 3);
     case 'shieldUp': return !!e.def.shield && (!e.shield || e.shield.hp <= 0);
@@ -1321,7 +1336,7 @@ function chooseAttack(e, d) {
 
 function startAttack(e, i, order) {
   const a = e.def.attacks[i];
-  e._atk = a; e._atkI = i;
+  e._atk = a; e._atkI = i; e._atkN = (e._atkN || 0) + 1;
   setState(e, 'windup');
   e._aimYaw = order ? order.y : Math.atan2(_t.x - e.x, _t.z - e.z);
   if (e._net) coopSeed(e, i, order);             // co-op: same random numbers for everybody, and tell the others
@@ -1335,6 +1350,7 @@ function startAttack(e, i, order) {
   _evAtk.enemy = e; _evAtk.attack = a; _evAtk.phase = 'windup';
   emit('enemy:attack', _evAtk);
   e._tele = telegraph(e, a);
+  if (a.last) drama.last.begin(e, a.last);
 }
 /** Ground warning for the attack being wound up (0 when the wind-up pose alone is the tell). */
 function telegraph(e, a) {
@@ -1352,13 +1368,16 @@ function telegraph(e, a) {
     default: return 0;
   }
 }
+/** Nothing ordinary ends a last resort: only its own weak spot, or a parry (worldboss/drama.js). */
+const holdsOn = (e) => !!(e._atk && e._atk.last) && (e.state === 'windup' || e.state === 'active') && !drama.last.broken(e);
 /** Abort the current attack (stagger, freeze, leash, phase change). */
 function interruptAttack(e, quiet) {
   const a = e._atk;
   if (!a) return;
   if (e._tele) { fxKill(e._tele); e._tele = 0; }
+  if (a.last) drama.last.end(e, true);
   if (a.kind === 'burrow' && e.hidden) { e.hidden = false; e._an.pop = 1; }
-  e._cd[e._atkI] = G.time.now + (quiet ? 0.5 : Math.min(a.cd, 6) * 0.4 + 0.4);
+  e._cd[e._atkI] = G.time.now + (a.last ? a.cd : quiet ? 0.5 : Math.min(a.cd, 6) * 0.4 + 0.4);          // a last resort is not tried again at once
   e._atk = null; e._atkI = -1; e._dive = 0; e._pass = false;
   if (e.state === 'windup' || e.state === 'active' || e.state === 'recover') setState(e, 'combat');
   e._gcd = 0.4;
@@ -1369,7 +1388,20 @@ function windup(e, dt) {
   e.stateT += dt;
   if (!LOCKED[a.kind]) e._aimYaw = Math.atan2(_t.x - e.x, _t.z - e.z);
   face(e, a.kind === 'beam' ? e._beamYaw : e._aimYaw, Math.max(e.def.turn * 2.5, 6), dt);
+  if (a.last) {                                  // a last resort: it can be broken off, and it draws the hero in (worldboss/drama.js)
+    if (drama.last.broken(e)) { e.staggerT = Math.max(e.staggerT, a.last.open || 3.4); interruptAttack(e, false); return; }
+    drawIn(e, a.last.draw, dt);
+  }
   if (e.stateT >= a.windup) strike(e, a);
+}
+/** The hero is pulled towards its mouth: walking away holds it off, running wins. */
+function drawIn(e, pull, dt) {
+  e._subT -= dt;
+  if (!pull || e._subT > 0 || e.stateT < 0.5) return;
+  e._subT = 0.2;
+  const p = G.player.pos, d = Math.hypot(p.x - e.x, p.z - e.z), pl = G.sys.player;
+  if (d < e.radius + 2 || d > 22 || !pl || !pl.knockback) return;
+  try { pl.knockback((e.x - p.x) / d, (e.z - p.z) / d, pull); } catch (err) { warnOnce('player.knockback', err); }
 }
 
 function fireShots(e, a) {
@@ -1463,7 +1495,7 @@ function strike(e, a) {
     case 'slam':
       fx('ring', { x: e.x, y: gy, z: e.z, radius: a.radius, dur: 0.35, element: a.element });
       shake(e.boss ? 0.6 : 0.35, 0.3);
-      if (a.ring) addRing(e, a, e.x, e.z, a.ring.speed, a.ring.maxR, a.ring.width, 0.05, a.radius * 0.6);
+      if (a.ring) addRing(e, a, e.x, e.z, a.ring.speed, a.ring.maxR, a.ring.width, 0.05, a.radius);       // the wave begins where the blow ends: never both at once
       hitCircle(e, a, e.x, e.z, a.radius, 1, knock + 2, true, false);
       break;
     case 'spin': e._tickDt = e._actDur / Math.max(1, a.ticks || 4); break;
@@ -1494,6 +1526,7 @@ function strike(e, a) {
 function toRecover(e) {
   const a = e._atk;
   if (!a) return;
+  if (a.last) { const got = drama.last.broken(e); drama.last.end(e, got); if (got) e.staggerT = Math.max(e.staggerT, a.last.open || 3.4); }
   e._cd[e._atkI] = G.time.now + a.cd;
   e._pass = false; e._dive = 0;
   setState(e, 'recover');
@@ -1541,7 +1574,7 @@ function active(e, dt, px, pz, dHero) {
         e.yaw = e._beamYaw;
         e._subT -= dt;
         if (e._subT <= 0) { e._subT = 0.09; beamFx(e, a, e._beamYaw, 0.15); }
-        hitLine(e, a, e.x, e.z, e._beamYaw, a.length, a.width, 1, 6, true);   // hero i-frames stop repeat hits
+        if (!e._hitDone && hitLine(e, a, e.x, e.z, e._beamYaw, a.length, a.width, 1, 6, true)) e._hitDone = true;   // one pass, one blow
       } else if (!e._hitDone && hitLine(e, a, e.x, e.z, e._beamYaw, a.length, a.width, 1, 7, true)) e._hitDone = true;
       break;
     case 'swoop': {
@@ -1593,7 +1626,7 @@ function active(e, dt, px, pz, dHero) {
       }
       if (e.stateT >= e._actDur) {
         e.hidden = false; e._an.pop = 1; e._an.st = 1;
-        fx('splash', { x: e.x, y: groundAt(e.x, e.z), z: e.z, scale: 1.6 });
+        fx(e.def.dry ? 'dust' : 'splash', { x: e.x, y: groundAt(e.x, e.z), z: e.z, scale: 1.6 });
         fx('elemBurst', { x: e.x, y: e.y + 0.4, z: e.z, element: a.element, radius: a.emergeRadius * 0.7 });
         hitCircle(e, a, e.x, e.z, a.emergeRadius, 1, 7, true, false);
       }
@@ -1616,7 +1649,14 @@ function recover(e, dt) {
   const a = e._atk;
   e.stateT += dt;
   if (!a) { setState(e, 'combat'); return; }
+  if (a.last && drama.last.late(e)) { e.staggerT = Math.max(e.staggerT, a.last.open || 3.4); interruptAttack(e, false); setState(e, 'combat'); return; }
   face(e, Math.atan2(_t.x - e.x, _t.z - e.z), e.def.turn * 0.5, dt);
+  if (tooClose(e) && !e._rooted && e.stateT > a.recover * 0.5 / e._speedMul && (!e._net || e._net.mine)) stepMove(e, (e.x - _t.x) / _t.d, (e.z - _t.z) / _t.d, e.def.speed * 0.8 * e._slow, dt);
+  if (a.chain && e._phase >= 2 && e.stateT > 0.25 && e._chainN !== e._atkN && (!e._net || e._net.mine)) {       // desperate: one blow runs into the next
+    e._chainN = e._atkN;                                                               // decided once for each blow
+    const i = e.def.attacks.findIndex((q) => q.id === a.chain), q = e.def.attacks[i];
+    if (q && _t.d <= q.range[1] && rand() < 0.7) { startAttack(e, i); return; }
+  }
   if (e.stateT >= a.recover / e._speedMul) {
     e._atk = null; e._atkI = -1;
     setState(e, 'combat');
@@ -1642,6 +1682,8 @@ function addBlast(src, a, x, z, radius, delay) {
   h.radius = radius || 3; h.delay = delay; h.hit = false; h.started = false;
   fx('telegraph', { shape: 'circle', x, y: h.y, z, radius: h.radius, dur: delay, element: a.element });
 }
+/** Ground waves and strikes from above that are on their way: src/timing shows when they reach the hero. */
+export const hazardList = () => hazards.active;
 function clearHazardsOf(src) {
   const act = hazards.active;
   for (let i = act.length - 1; i >= 0; i--) if (act[i].src === src) hazards.release(act[i]);
@@ -1698,9 +1740,18 @@ function updateEnemy(e, dt, px, py, pz) {
     else if (sd.kind === 'root') rooted = true;
     else if (sd.kind === 'slow') slow = Math.max(slow, s.power || 0);
   }
-  if (e.state === 'dormant' || e.state === 'intro') { stun = false; frozen = false; e.staggerT = 0; }
+  if (e.state === 'dormant' || e.state === 'intro' || holdsOn(e)) { stun = false; frozen = false; e.staggerT = 0; }
   e._stun = stun; e._frozen = frozen; e._rooted = rooted; e._slow = 1 - clamp(slow, 0, 0.9);
   if (e._spawnT < SPAWN_IN) e._spawnT += dt;
+
+  // ---- a strong foe without an arena still changes for good when it is worn (data.js: worn). Read from its health, so every screen agrees
+  if (def.worn) {
+    const low = e.hp <= e.maxHp / 3;
+    if (low && e._phase < 2 && !holdsOn(e)) {
+      e._phase = 2; e._speedMul = def.worn.speedMul || 1; e.staggerT = Math.max(e.staggerT, 1.5); e._stun = stun = true;
+      fx('elemBurst', { x: e.x, y: e.y + def.height * 0.55, z: e.z, radius: 2.6, element: def.element }); fx('ring', { x: e.x, y: e.y, z: e.z, radius: 7, speed: 12, dur: 0.55, width: 0.7, element: def.element }); shake(0.3, 0.35);
+    } else if (e._phase >= 2 && e.hp > e.maxHp * 0.6) { e._phase = 0; e._speedMul = 1; }
+  }
 
   aim(e, px, py, pz);
   const dHero = Math.hypot(px - e.x, pz - e.z);
@@ -1744,7 +1795,7 @@ function updateEnemy(e, dt, px, py, pz) {
   // ---- body: stick to the ground (or hover), remember the footing for the wall test
   const gh = heightAt(e.x, e.z);
   e._gy = gh;
-  e._steep = !e._flyer && slopeAt(e.x, e.z) > C.MAX_WALK_SLOPE;
+  e._steep = !e._flyer && slopeAt(e.x, e.z) > climbOf(e);
   let ty = e._flyer ? Math.max(gh, 0) + e.hover : e._amph ? Math.max(gh, -0.3) : gh;
   if (e._dive > 0) ty -= Math.max(0, e.hover - 0.7) * e._dive;
   e.y = e._flyer ? damp(e.y, ty, e._dive > 0 ? 16 : 6, dt) : damp(e.y, ty, 16, dt);
@@ -1777,7 +1828,7 @@ function updateVisual(e, dt, dHero) {
   const tint = fl + fz * 2 + dk * 4;
   if (tint !== rig.tint) {
     rig.tint = tint;
-    const em = fl * 0.85 + dk * 0.7;
+    const em = rig.soft && dk > 0 ? Math.max(0, 0.8 - dk * 5) + dk * 0.15 : fl * 0.85 + dk * 0.7;      // the soft ones keep their colours as they go
     rig.mat.emissive.setRGB(em + fz * 0.06, em + fz * 0.18, em + fz * 0.3);
     if (fz) rig.mat.color.setRGB(0.6, 0.85, 1); else rig.mat.color.setRGB(1, 1, 1);
   }
@@ -1785,8 +1836,9 @@ function updateVisual(e, dt, dHero) {
   if (el && e.aura.t > 0 && !e.hidden && !e._dying && ELEMENTS[el]) {
     mote.visible = true;
     mote.material = moteMats[el] || (moteMats[el] = glowMat(ELEMENTS[el].color, { opacity: 0.9 }));
-    mote.position.y = e.height + 0.35 + sin(an.t * 4) * 0.05;
+    mote.position.y = e.height + 0.35 + (rig.low || 0) + sin(an.t * 4) * 0.05;
   } else mote.visible = false;
+  if (e.boss) bodies.seeThrough(e, rig, dt);
   if (dHero > ANIM_RANGE && !e._dying) return;
 
   // ---- animation parameters
@@ -1813,8 +1865,8 @@ function updateVisual(e, dt, dHero) {
   R.position.set(0, 0, 0); R.rotation.set(0, 0, 0);
   R.scale.setScalar(rig.baseScale * (e._spawnT < SPAWN_IN ? Math.max(0.05, easeOutBack(e._spawnT / SPAWN_IN)) : 1));
   ANIM[rig.kind](e, rig, an);
-  if (an.sg > 0.01) { R.rotation.x -= 0.26 * an.sg; R.rotation.z += sin(an.t * 26) * 0.06 * an.sg; }
-  if (e._dying) {
+  if (an.sg > 0.01 && !rig.ownPose) { R.rotation.x -= 0.26 * an.sg; R.rotation.z += sin(an.t * 26) * 0.06 * an.sg; }
+  if (e._dying && !rig.soft) {
     // squash, then pop out of existence (fx.js adds the burst on 'enemy:killed')
     const q = easeOutCubic(Math.min(1, dk * 1.7));
     R.scale.y *= 1 - 0.55 * q; R.scale.x *= 1 + 0.3 * q; R.scale.z *= 1 + 0.3 * q;
@@ -1842,8 +1894,18 @@ function updateVisual(e, dt, dHero) {
 }
 
 /** Soft collisions: enemies do not stack on each other or stand inside the hero. */
+/** A foe whose place is no longer a number goes back to its last good one, or home; the console says so once per kind. */
+function keepPlace(e) {
+  if (Number.isFinite(e.x) && Number.isFinite(e.z)) { e._okX = e.x; e._okZ = e.z; return; }
+  const last = Number.isFinite(e._okX) && Number.isFinite(e._okZ), home = Number.isFinite(e.spawnX) && Number.isFinite(e.spawnZ);
+  if (!last && !home) return;                                  // separate() passes over it
+  e.x = last ? e._okX : e.spawnX; e.z = last ? e._okZ : e.spawnZ; e.y = footY(e, e.x, e.z);
+  if (!Number.isFinite(e.knockX)) e.knockX = 0; if (!Number.isFinite(e.knockZ)) e.knockZ = 0;
+  warnOnce(e.defId + ' had no real place and was put back', '');
+}
 function separate(px, py, pz) {
   const list = G.enemies, n = list.length;
+  for (let i = 0; i < n; i++) if (!list[i].removed) keepPlace(list[i]);
   for (let i = 0; i < n; i++) {
     const a = list[i];
     if (a.removed || !a.alive || a.hidden || a.state === 'dormant') continue;
@@ -1857,7 +1919,7 @@ function separate(px, py, pz) {
       const b = list[j];
       if (b.removed || !b.alive || b.hidden || b.state === 'dormant' || a._flyer !== b._flyer) continue;
       const dx = b.x - a.x, dz = b.z - a.z, rr = (a.radius + b.radius) * 0.9, d2 = dx * dx + dz * dz;
-      if (d2 >= rr * rr || d2 < 1e-6) continue;
+      if (!(d2 < rr * rr) || d2 < 1e-6) continue;               // also skips a foe whose place is not a number, so it stays with that one
       const wb = b.boss || (b._net && !b._net.mine) ? 0 : b.elite ? 0.3 : 1, tot = wa + wb;
       if (tot <= 0) continue;
       const d = Math.sqrt(d2), push = (rr - d) / d;
@@ -1984,6 +2046,7 @@ function initBosses() {
 }
 const bossHome = (def) => (def.id === 'noctyra' && TEMPLE.bossSpawn ? TEMPLE.bossSpawn : def.arena);
 function bossAvailable(def) {
+  if (def.id === 'noctyra' && G.crownTaken) return false;       // the Bell Mother is fighting on the same floor (worldboss/bellmother.js)
   if (!checkCond(def.requires)) return false;
   const wb = G.world.bosses[def.id];
   return !wb || !(wb.kills > 0) || (G.time.day - (wb.day || 0)) >= (def.respawnDays || 1);
@@ -2209,6 +2272,7 @@ function coopUpdate(e, dt) {
   e.knockX = 0; e.knockZ = 0; e._airY = 0; e._airV = 0; e._rooted = false; e._slow = 1;
   const fz = e.statuses.frozen, calm = e.state === 'dormant' || e.state === 'intro';
   e._frozen = !calm && !!fz && fz.t > 0;
+  if (holdsOn(e)) { e.staggerT = 0; e._frozen = false; }
   e._stun = !calm && (e._frozen || e.staggerT > 0 || !!(s && s.stun));
   _t.x = own.x; _t.y = own.y; _t.z = own.z; _t.taunt = false;
   _ct.x = own.x; _ct.y = own.y; _ct.z = own.z;
@@ -2239,7 +2303,7 @@ function coopUpdate(e, dt) {
     if (!busy) e.yaw = s.yaw;
     if (!e._atk && e.state !== 'intro' && e.state !== 'dormant') {
       const st = s.state === 'windup' || s.state === 'active' || s.state === 'recover' || s.state === 'intro' || s.state === 'dead' ? 'combat' : s.state;
-      if (st !== e.state) { if (st === 'emerge') { e._an.pop = 1; fx('splash', { x: e.x, y: groundAt(e.x, e.z), z: e.z, scale: 1.2 }); } setState(e, st); }
+      if (st !== e.state) { if (st === 'emerge') { e._an.pop = 1; fx(e.def.dry ? 'dust' : 'splash', { x: e.x, y: groundAt(e.x, e.z), z: e.z, scale: 1.2 }); } setState(e, st); }
       e.hidden = s.hidden;
       if (s.aggro !== e.aggro) { e.aggro = s.aggro; if (e.aggro) emit('enemy:aggro', { enemy: e }); }
     }
@@ -2255,6 +2319,7 @@ function onKilled(p) {
   if (!e || e.removed || e._dying === undefined) return;
   beginDeath(e, false);
   campKill(e);
+  if (e.boss || e.def.worn) drama.fall(e);
   if (e.boss) onBossKilled(e);
 }
 function onHit(p) {
@@ -2312,6 +2377,9 @@ export function init(ctx) {
   if (ready) return;
   scene = (ctx && ctx.scene) || G.three.scene;
   initPrims();
+  lowlands.install({ BUILD, ANIM, OUTLINE, CADENCE });
+  camps.install({ BUILD, ANIM, OUTLINE });
+  bodies.install({ ANIM });
   initCamps();
   initBosses();
   on('game:start', onGameStart);
@@ -2333,6 +2401,7 @@ export function update(dt) {
   scanT -= dt;
   if (scanT <= 0 && !coop.on) { scanT = 0.5; scanCamps(px, pz); scanBosses(px, pz); }
   if (warm.length) warmOne();
+  try { drama.update(dt); } catch (err) { warnOnce('drama.update', err); }        // near defeat, a foe's last resort, the last blow
   updating = true;
   try {
     if (!coop.on) bossFlow(dt, px, pz);

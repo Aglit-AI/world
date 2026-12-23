@@ -31,6 +31,8 @@ const GLYPH = {
   chat: '<path d="M4 5h16v11h-9l-4 4v-4H4Z"/><path d="M8 9h8M8 12h5"/>',
   mood: '<path d="M5 20c0-4 3-6 7-6s7 2 7 6"/><path d="M8 8.5h.01M16 8.5h.01M9 11c2 1.6 4 1.6 6 0"/><circle cx="12" cy="8.5" r="6"/>',
   menu: '<path d="M5 7h14M5 12h14M5 17h14"/>',
+  emoji: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9.6v.6M15 9.6v.6M8.2 14c1.8 2.8 5.8 2.8 7.6 0"/>',
+  trap: '<circle cx="12" cy="14" r="6"/><path d="M12 8V3M12 3l4 2"/><path d="M8.5 12l1.6 1.4M15.5 12l-1.6 1.4M12 17.6v-1.8"/>',
   parry: '<path d="M6 4v16M18 4v16"/><path d="M12 7.5l1.3 3.2 3.2 1.3-3.2 1.3L12 16.5l-1.3-3.2L7.5 12l3.2-1.3Z"/>',
 };
 
@@ -49,6 +51,8 @@ const PAD = [
   ['lock', 'lockOn', 230, 38, 156, 154, 44, 'Lock on'],
   ['hero', '_hero', 228, 94, 98, 222, 44, 'Next hero'],
   ['drop', 'drop', 232, 150, 156, 208, 44, 'Let go'],
+  ['trap', '_trap', 284, 94, 156, 262, 46, 'Trap'],                     // G.sys.trapping: tap sets one, hold chooses
+  ['emoji', '_emoji', 284, 150, 100, 278, 44, 'Emoji'],                 // G.sys.gestures: one row of faces, play goes on
 ];
 const VB = {}; for (const b of PAD) VB[b[0]] = b[1];
 
@@ -56,7 +60,7 @@ const T = {
   root: null, hud: null, zones: null, pad: null, stickZone: null, lookZone: null,
   stick: null, knob: null, btn: {}, top: {}, visible: false, device: 'none',
   stickId: null, sx: 0, sy: 0, radius: 56, looks: new Map(), downs: new Map(),
-  cdSig: '', raf: 0, built: false,
+  cdSig: '', raf: 0, built: false, busy: false,
 };
 const _cd = { skill: 0, skillMax: 0, ult: 0, ultMax: 0, energy: 0, energyMax: 0 };
 
@@ -122,6 +126,8 @@ function bindButton(n) {
     if (id === 'menu') { inp('setVirtualButton', 'pause', true); return; }
     if (id === 'hero') { nextHero(); return; }
     if (id === 'fly') { fly(true); return; }
+    if (id === 'trap') { trap('press'); return; }
+    if (id === 'emoji') { if (G.sys.gestures && G.sys.gestures.toggle) G.sys.gestures.toggle(); return; }
     if (id === 'parry') { const tm = G.sys && G.sys.timing; if (tm && tm.press) tm.press(); return; }
     inp('setVirtualButton', vb, true);
   });
@@ -129,7 +135,8 @@ function bindButton(n) {
     if (T.downs.get(e.pointerId) !== n) return;
     T.downs.delete(e.pointerId);
     n.classList.remove('down');
-    if (id === 'fly') fly(false);                                      // a quick tap still finishes the take-off
+    if (id === 'trap') trap('release');
+    else if (id === 'fly') fly(false);                                      // a quick tap still finishes the take-off
     else if (vb && vb[0] !== '_') inp('setVirtualButton', vb, false);
   };
   n.addEventListener('pointerup', up);
@@ -137,6 +144,8 @@ function bindButton(n) {
   n.addEventListener('lostpointercapture', up);
   n.addEventListener('contextmenu', (e) => e.preventDefault());
 }
+
+const trap = (what) => { const t = G.sys && G.sys.trapping; if (t && t[what]) t[what](); };
 
 function nextHero() {
   const p = G.party;
@@ -261,6 +270,7 @@ function releaseAll() {
   for (const [, n] of T.downs) {
     n.classList.remove('down');
     const vb = VB[n.dataset.tc];
+    if (vb === '_trap') trap('release');
     if (vb && vb[0] !== '_') inp('setVirtualButton', vb, false);
   }
   T.downs.clear();
@@ -292,6 +302,10 @@ function isTyping(t) {
   return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 }
 
+/** A page that uses the whole screen for its own tools while the world goes on: land, house, inventing, looks, bringing things. */
+const BUSY = ['tending', 'inventing', 'dressing', 'bringing'];
+const toolOpen = () => BUSY.some((c) => document.body.classList.contains(c));
+
 // ---------------------------------------------------------------- per frame
 function frame() {
   T.raf = requestAnimationFrame(frame);
@@ -299,14 +313,19 @@ function frame() {
   // a pressed gamepad button hides the thumb controls
   if (T.device !== 'gamepad' && G.intent && G.intent.device === 'gamepad') markOther('gamepad');
   if (!T.visible || G.mode !== 'play' || document.hidden) return;
+  const busy = toolOpen();                                              // touch.css hides the thumb controls; whatever was held is let go
+  if (busy !== T.busy) { T.busy = busy; document.documentElement.classList.toggle('tc-busy', busy); if (busy) releaseAll(); }
+  if (busy) return;
   flyFrame();
   updateCooldowns();
   // the "let go" button follows the HUD's own decision about when it is useful
   const old = T.hud.querySelector('.tb-drop');
   T.btn.drop.classList.toggle('show', !!(old && old.classList.contains('show')));
   T.btn.fly.classList.toggle('off', !canFly());
+  T.btn.trap.classList.toggle('off', !(G.sys.trapping && G.sys.trapping.press));
+  T.btn.emoji.classList.toggle('off', !(G.sys.gestures && G.sys.gestures.toggle));
   const talk = !!(G.sys.net && G.sys.net.live);
-  for (const k in T.top) T.top[k].classList.toggle('off', !talk);
+  for (const k in T.top) T.top[k].classList.toggle('off', !talk || (k === 'mood' && !!(G.sys.gestures && G.sys.gestures.toggle)));   // the thumb button opens gestures
   const p = G.party;
   T.btn.hero.classList.toggle('off', !p || !p.members || p.members.length < 2);
 }

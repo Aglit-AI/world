@@ -103,11 +103,12 @@ export class Machine {
     const swing = !!c.swing, steer = swing ? 0 : turn; let use = 0;
     this.heat = clamp(this.heat + (live ? (c.up > 0 ? 0.7 : c.up < 0 ? -0.9 : -0.03) : -0.35) * dt, 0, 1);
     this.beat += dt * (go ? 8.5 : 1.2);
+    const nose = go && this.helm >= 0 ? rot(B[this.of[this.helm]].q, this.fwd)[1] * Math.sign(go) : 0, dig = 1 + 1.8 * clamp((nose - 0.25) / 0.3, 0, 1);      // uphill the slimes push harder
     for (const k of this.joints) {
       const j = k.j;
       if (k.kind === 'wheel') {
         const want = k.front ? -steer * 0.5 : 0; j.steer += clamp(want - j.steer, -2.2 * dt, 2.2 * dt);
-        if (k.s.torque && live && (go || (steer && !this.steers))) { const v = this.steers ? go : clamp(go + (go < 0 ? -1 : 1) * steer * -k.side * 0.55, -1, 1); j.speed = v * k.sense * k.s.spin; j.torque = k.s.torque * (this.steers || Math.abs(v) > 0.1 ? 1 : 0.4); use += k.s.use * Math.abs(v); } else { j.speed = 0; j.torque = on ? (go ? 0.4 : 7) : 45; }
+        if (k.s.torque && live && (go || (steer && !this.steers))) { const v = this.steers ? go : clamp(go + (go < 0 ? -1 : 1) * steer * -k.side * 0.55, -1, 1); j.speed = v * k.sense * k.s.spin; j.torque = dig * k.s.torque * (this.steers || Math.abs(v) > 0.1 ? 1 : 0.4); use += k.s.use * Math.abs(v); } else { j.speed = 0; j.torque = on ? (go ? 0.4 : 7) : 45; }
       } else if (k.kind === 'turn') { j.speed = live && swing ? -turn * k.s.spin * Math.sign(dot(j.ax, this.up) || 1) : 0; j.torque = k.s.torque; if (j.speed) use += k.s.use; }
       else { if (c.hop && live && k.kick <= 0) k.kick = 0.55; k.kick -= dt; const up = k.kick > 0.33; j.hertz = up ? 9 : 3.2; j.rest = up ? 0.16 : 0; }
     }

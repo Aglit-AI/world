@@ -1,5 +1,5 @@
 // The opening of a brand-new journey (Start team). It plays in the real world on the title screen: a slow flight from
-// above Lanternrest down to the meadow where the title cast stands. The hero chosen on the title (titlepick.js, with the
+// above Dwampville down to the meadow where the title cast stands. The hero chosen on the title (titlepick.js, with the
 // name the player gave them) steps forward, shows a move and says a few lines, and the journey starts with that hero
 // (one 'game:start'). The opening never asks again.
 // Once in the game the player's slime comes over, one quiet line mentions the Creator, and the village takes over.
@@ -10,6 +10,7 @@ import { speak } from '../barks.js';
 import { HEROES, WORLD, VILLAGE } from '../data.js';
 import * as pet from '../pet/index.js';
 import { chosen as titleChoice } from './titlepick.js';
+import { hintsWait } from '../hints.js';
 import { cleanName } from '../wardrobe/name.js';
 import '../wardrobe/meet.js';                                          // the first quest, "Meet the Creator", before mq1
 import '../wardrobe/panel.js';                                         // Lucas's wardrobe: G.sys.wardrobe
@@ -23,7 +24,7 @@ const LINES = {
   tock: ['Excellent choice. Statistically.', 'My orbs find their own way to the target. Mostly.', 'Pocket Storm: a small cloud follows me and zaps things for twelve seconds.'],
 };
 const FLY = 9.5;                         // seconds of flight before the choice
-const INTRO = [[0.6, 4.4, 'Lanternrest keeps a lamp lit for anyone still on the road.'], [5.0, 9.0, 'This evening, four of them were waiting past the last fence.']];
+const INTRO = [[0.6, 4.4, 'Dwampville keeps a lamp lit for anyone still on the road.'], [5.0, 9.0, 'This evening, four of them were waiting past the last fence.']];
 const LINE_T = 2.3, STEP_T = 1.3;
 
 const S = { phase: '', t: 0, sel: 1, replay: false, pending: null, pendingName: '', name: '', after: -1, cast: null, h: null, from: null, lineI: -1, pad: {} };
@@ -263,10 +264,10 @@ let meetT = 0;
 /** Every game frame (titlecast.update calls it outside the title; the menu pauses it). */
 export function meet(dt) {
   if (S.phase !== 'meet' || G.mode === 'title' || G.mode === 'boot') return;
-  if (G.mode === 'menu') return;
+  if (hintsWait()) { meetT = meetT > 5.8 && meetT < 9.4 ? Math.min(meetT, 6.4) : meetT > 1 && meetT < 5.2 ? Math.min(meetT, 2.2) : meetT; return; }      // hints.js: a line that was covered gets time to be read again
   const t0 = meetT; meetT += dt;
   const at = (s) => t0 < s && meetT >= s;
-  if (at(1.0)) { let ok = false; try { ok = pet.call(); } catch (err) { /* no slime: carry on */ } say(ok !== false ? 'A small slime followed you from the meadow. It seems to have decided you are friends.' : 'Lanternrest is just up the lane.'); }
+  if (at(1.0)) { let ok = false; try { ok = pet.call(); } catch (err) { /* no slime: carry on */ } say(ok !== false ? 'A small slime followed you from the meadow. It seems to have decided you are friends.' : 'Dwampville is just up the lane.'); }
   if (at(5.2)) say('');
   if (at(5.8)) say(G.sys.homemade ? 'The Creator can change how you look.' : 'Soon, the Creator will be able to change how you look.');
   if (at(9.4)) say('');

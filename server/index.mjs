@@ -14,6 +14,7 @@ import { prepare } from './rules.mjs';
 import { whoOf } from './village-store.mjs';
 import { staticHandler } from './static.mjs';
 import { attach as attachVoice } from './voice/voice.mjs';
+import { attach as attachDesign } from './design/door.mjs';
 import { attach as attachLink, TAB as LINK_TAB } from './link/index.mjs';
 import { NET } from '../src/net/protocol.js';
 
@@ -85,10 +86,11 @@ export async function serve({ port = 8781, lan = false, root = GAME, hosts = [],
   const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, keepAliveTimeout: 5000 }, answer);
   server.on('clientError', (_e, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else socket.destroy(); });
   server.maxConnections = 1024;
-  const coop = attach(server, { lan, hosts, data: data ? path.resolve(data) : null, ...opts }), named = hosts.map((h) => h.toLowerCase());
+  const coop = attach(server, { lan, hosts, data: data ? path.resolve(data) : null, land: data ? path.join(path.resolve(data), 'shared-land.json') : null, ...opts }), named = hosts.map((h) => h.toLowerCase());
   const names = () => [...named, ...(lan ? [...lanAddresses(), hostname().toLowerCase()] : [])];
   // live replies from Apple's model on this Mac, only when asked for and only for this computer; the released package has no _mac folder
   if (voice) attachVoice(server, { engine: (await import('./voice/_mac/apple.mjs')).apple({ log: opts.log || undefined }), hosts: names, log: opts.log || undefined });
+  attachDesign(server, { hosts: names });                                        // answers that Lucas has no designer here
   if (data) { const store = await import('./store.mjs'); store.attach(server, { store: store.open(path.resolve(data), { log: opts.log || undefined }), hosts: names, log: opts.log || undefined }); }
   const link = attachLink(server, { hosts: names, log: opts.log || null });     // The Creator without an account: a player's own AI app works on their own world through their tab (LINK.md)
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, lan ? '0.0.0.0' : '127.0.0.1', ok); }).catch((err) => { coop.close(); throw err; });

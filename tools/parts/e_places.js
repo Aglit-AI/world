@@ -4,7 +4,7 @@
 // -----------------------------------------------------------------------------
 // Waylamps (teleport waypoints). start:true = lit in a new game.
 export const WAYPOINTS = [
-  {id: "wl_village", name: "Lanternrest Waylamp", x: -10, z: 248, biome: "meadow", start: true},
+  {id: "wl_village", name: "Dwampville Waylamp", x: -10, z: 248, biome: "meadow", start: true},
   {id: "wl_meadow", name: "Windmill Rise Waylamp", x: 90.4, z: 187, biome: "meadow"},
   {id: "wl_lake", name: "Mirror Lake Waylamp", x: -211.6, z: 268.2, biome: "meadow"},
   {id: "wl_ridge", name: "Pinecrown Gate Waylamp", x: -232, z: 122, biome: "highlands"},
@@ -207,7 +207,7 @@ export const STRUCTURES = [
   {id: "st_boardwalk", kind: "boardwalk", x: 235.9, z: 243.6, yaw: 0},
   {id: "st_forge", kind: "forgeRuin", x: 372, z: -246, yaw: 0},
   {id: "st_tent", kind: "tent", x: -115.7, z: -206.2, yaw: 0.4},
-  {id: "st_stall", kind: "stall", x: 246.2, z: -65.6, yaw: 2.4},
+  {id: "st_stall", kind: "stall", x: 30.5, z: 308.2, yaw: 3.14},
   {id: "st_lighthouse", kind: "lighthouse", x: -150, z: 452, yaw: 0},
   {id: "st_jetty", kind: "jetty", x: -113, z: 213.5, yaw: -1.6},
   {id: "st_arch_a", kind: "ruinArch", x: 96, z: 22, yaw: 0.3},

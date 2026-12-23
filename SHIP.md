@@ -46,7 +46,11 @@ The server also needs `AGLIT_DATA_DIR`, the folder with the saves. Sign-in needs
   sign-in buttons. Dev and private servers refuse everything that comes from the internet.
 - When an account is closed while it plays, that browser gets no shared world and no saves on the server until the session would have
   ended (at most 12 hours) or an account in good order signs in there. Playing alone still works, and other browsers are not affected.
-- Accounts are checked again every five minutes. A session lasts at most 12 hours, and a restart signs everybody out.
+- Accounts are checked again every five minutes. A session lasts at most 12 hours, whatever happens.
+- A release or restart ends no session. The save database keeps the hash of each session's cookie, the player id, the end and the
+  login service's check, encrypted with a key that only the player's cookie gives, so a copy or backup opens nothing. After a
+  restart nobody counts as signed in until the login service has confirmed them; while it cannot be reached they play as a guest.
+  Whoever controls the running server can still read live sessions.
 
 Check it with `node --test server/auth.test.mjs` (Dev) and `node server/authcheck.mjs` (Production, with a pretend login service).
 

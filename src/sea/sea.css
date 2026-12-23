@@ -1,0 +1,7 @@
+/* sea/: the two round buttons on touch screens, above the Cat Horse's (mount/mount.css) */
+.sea-b { display: none; position: fixed; z-index: 12; bottom: calc(222px + env(safe-area-inset-bottom, 0px)); width: 48px; height: 48px; padding: 10px; border: 1px solid rgba(255, 226, 160, .45); border-radius: 50%; background: rgba(30, 24, 52, .62); color: #fff6e0; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.sea-b.boat { right: calc(280px + env(safe-area-inset-right, 0px)); bottom: calc(278px + env(safe-area-inset-bottom, 0px)); }
+.sea-b.ice { right: calc(224px + env(safe-area-inset-right, 0px)); bottom: calc(278px + env(safe-area-inset-bottom, 0px)); }
+.sea-b svg { width: 100%; height: 100%; display: block; } .sea-b:active { background: #57457c; }
+html.tc-on .sea-b:not([hidden]) { display: block; }
+html.tc-on.tc-left .sea-b.boat { right: auto; left: calc(280px + env(safe-area-inset-left, 0px)); } html.tc-on.tc-left .sea-b.ice { right: auto; left: calc(224px + env(safe-area-inset-left, 0px)); }
