@@ -129,32 +129,44 @@ function afterFade() {
   setTimeout(() => { if (fade) fade.style.opacity = '0'; }, 120);
 }
 
-// The chosen hero is the one the journey starts with: unlocked, the only member, active and holding a starter weapon
-// (core.newGame() already gave every hero one). Registered when this file loads, so it runs before the other modules
-// rebuild themselves from G on the same 'game:start'.
-// The early story is told with Sorrel at your side, so when someone else walks first Sorrel waits in the village and
-// joins after the first talk with Elder Wick. The other heroes keep their own join scenes; those are no-ops for the
-// hero you already have, and their villager stays so the quest talks still work.
+// All four heroes can be played from the start, in a new journey and in an old save (keys 1-4). The one chosen on the
+// title is active: for a new journey it leads the party, for a saved journey the same save simply continues as them,
+// with items, quests, names, pet and home untouched. Registered when this file loads, so it runs before the other
+// modules rebuild themselves from G on the same 'game:start'.
+// The story scenes where Niv, Tock and Maren "join" still play and still set niv_joined / tock_joined / maren_joined
+// for the quests; core.unlockHero() is a no-op for a hero who is already in the party, so no second fanfare shows.
+const STORY = ['sorrel', 'niv', 'tock', 'maren'];
+function everyoneWalks(lead) {
+  const P = G.party; if (!P || !P.heroes) return;
+  if (lead) P.members = [lead];
+  if (!Array.isArray(P.members)) P.members = [];
+  for (const k of STORY) {
+    const h = P.heroes[k]; if (!h || !HEROES[k]) continue;
+    if (!h.unlocked) {
+      h.unlocked = true;
+      try { h.hp = heroStats(k).maxHp; } catch (err) { /* keeps the stored value */ }
+      if (!(h.hp > 1)) h.hp = HEROES[k].base.hp;
+    }
+    if (P.members.indexOf(k) < 0) P.members.push(k);
+  }
+}
 on('game:start', (e) => {
   let id = S.pending, given = S.pendingName; S.pending = null; S.pendingName = '';
-  if (!id && e && e.isNew) { const p = titleChoice(); if (p && p.fresh) { id = p.id; given = p.name; } }   // the opening could not play: still the title's choice
-  if (!e || !e.isNew || !id || !G.party.heroes[id]) return;
+  const isNew = !!(e && e.isNew), p = titleChoice();
+  if (!id && isNew && p && p.fresh) { id = p.id; given = p.name; }   // the opening could not play: still the title's choice
+  if (!isNew && p && !p.fresh) id = p.id;                            // a saved journey, continued as whoever was chosen
+  if (!G.party || !G.party.heroes) return;
+  if (!id || !G.party.heroes[id]) id = null;
+  everyoneWalks(isNew ? id || 'sorrel' : null);
+  if (!id) { G.party.active = Math.max(0, G.party.members.indexOf(G.player.heroId)); return; }
   const hero = G.party.heroes[id];
-  hero.unlocked = true; G.party.members = [id]; G.party.active = 0; G.player.heroId = id;
+  G.party.active = Math.max(0, G.party.members.indexOf(id)); G.player.heroId = id;
+  if (!isNew) return;
   const n = cleanName(given || '');                                  // saved with the party; nameless heroes use their own name
   if (n && n !== HEROES[id].name) hero.name = n; else delete hero.name;
   try { hero.hp = heroStats(id).maxHp; } catch (err) { /* keeps the stored value */ }
   if (!(hero.hp > 0)) hero.hp = HEROES[id].base.hp;
-  const sorrel = G.party.heroes.sorrel;
-  if (id !== 'sorrel' && sorrel) { sorrel.unlocked = false; sorrel.hp = 1; }
   if (G.quests && G.quests.flags) G.quests.flags.openedAs = id;
-});
-on('dialogue:close', (e) => {
-  const s = G.party && G.party.heroes && G.party.heroes.sorrel;
-  if (!e || e.id !== 'mq1_intro' || !s || s.unlocked) return;
-  unlockHero('sorrel');
-  emit('toast', { text: 'Sorrel, the Lantern Warden, walks with you now.', kind: 'info' });
-  emit('save:request', {});
 });
 on('mode:changed', (e) => { if (e && (e.mode === 'title' || e.mode === 'boot') && S.phase === 'meet') { S.phase = ''; meetT = 0; show(false); ov.classList.remove('inplay'); holdTutorial(false); } });
 /** Own world's tutorial hook: hold its first card while the opening still has the screen. */

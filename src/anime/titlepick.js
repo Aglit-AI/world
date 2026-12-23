@@ -4,7 +4,9 @@
 // become selectable by click or touch (on the figures or on the small row under them), arrow keys and gamepad. The chosen
 // one steps forward and waves. Under the row, one name field with the hero's own name filled in, so Enter is enough; Enter
 // presses the first way in (Continue local, or sign-in when that is all there is). The opening then uses this choice and
-// never asks again. With a saved journey there is nothing to choose: the hero last played stands forward with their name.
+// never asks again. With a saved journey the same row shows, the hero last played already chosen; picking another one
+// continues that same journey as them (opening.js), nothing in the save is reset. If a hero's figure cannot be shown,
+// the row still works and its line says so.
 // Names follow wardrobe/name.js (same limit and cleaning as playing together) and are shown as plain text only.
 // =============================================================================
 import { G, on, emit, getBootSave, heightAt } from '../core.js';
@@ -16,7 +18,7 @@ export const ORDER = ['tock', 'sorrel', 'maren', 'niv'];
 const LINE = { sorrel: 'Sword and fire, up close.', maren: 'Glaive and briars, steady.', niv: 'Bow and frost, from afar.', tock: 'Orbs and storms, clever.' };
 const STEP = 0.5;                                    // metres the chosen hero comes forward
 
-const S = { sel: 1, edited: false, fresh: true, last: null, checked: false, pad: {}, down: null, t: 0, cast: null, layT: 0 };
+const S = { sel: 1, edited: false, fresh: true, last: null, names: {}, checked: false, shown: false, pad: {}, down: null, t: 0, cast: null, layT: 0, lineT: 0 };
 let box = null, row = null, line = null, input = null, msg = null, tag = null;
 
 const CSS = `
@@ -35,6 +37,8 @@ body.tp-on .title-tip{display:none}
 .tp-name input{all:unset;box-sizing:border-box;width:11.5em;padding:6px 10px 6px 0;font-family:var(--f-display);font-size:16px;color:#fff3dc}
 .tp-name:focus-within{border-color:var(--hc,#d9b25a)}
 .tp-msg{font-size:12px;color:#ffb08a;min-height:1.2em;text-shadow:0 1px 4px #000}
+.tp.saved .tp-name{display:none}
+.tp-line.miss span{color:#ffb08a}
 .tp-tag{position:fixed;z-index:30;display:none;transform:translate(-50%,-100%);padding:3px 10px;background:rgba(8,7,14,.72);border-bottom:2px solid var(--hc,#d9b25a);
   font-family:var(--f-display);font-size:15px;color:#fff3dc;pointer-events:none;white-space:nowrap}
 `;
@@ -65,7 +69,7 @@ function build() {
   // A name that cannot be used stops every way in, with one line saying why (a sign-in click included).
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('.title-btns [data-act]');
-    if (!b || !visible() || b.dataset.act === 'settings') return;
+    if (!b || !visible() || !S.fresh || b.dataset.act === 'settings') return;
     const p = nameProblem(input.value);
     if (p) { e.preventDefault(); e.stopPropagation(); msg.textContent = p; input.focus({ preventScroll: true }); }
   }, true);
@@ -84,7 +88,8 @@ function select(i, byPointer) {
   S.sel = (i + ORDER.length) % ORDER.length;
   const id = ORDER[S.sel], d = HEROES[id];
   if (row) row.querySelectorAll('.tp-h').forEach((b, k) => { b.classList.toggle('sel', k === S.sel); b.setAttribute('aria-checked', k === S.sel ? 'true' : 'false'); });
-  if (line) { line.style.setProperty('--hc', d.colors.ui); line.innerHTML = '<b></b><span></span>'; line.firstChild.textContent = d.title; line.lastChild.textContent = LINE[id]; }
+  if (line) { line.style.setProperty('--hc', d.colors.ui); line.innerHTML = '<b></b><span></span>'; line.firstChild.textContent = d.title; line.lastChild.textContent = LINE[id]; S.miss = null; }
+  checkFigure();
   if (box) box.style.setProperty('--hc', d.colors.ui);
   if (input && !S.edited) input.value = d.name;
   if (msg) msg.textContent = '';
@@ -92,21 +97,30 @@ function select(i, byPointer) {
   for (const c of S.cast || []) if (c.h && !c.mine) c.h.setFace(c === m ? 'happy' : 'neutral');
   if (m && m.h && !m.mine) { m.h.setAnim('wave', { once: true, restart: true }); m.back = 1.9; }
   emit('ui:hover', {});
-  if (byPointer && input && !matchMedia('(pointer: coarse)').matches) input.focus({ preventScroll: true });
+  if (byPointer && S.fresh && input && !matchMedia('(pointer: coarse)').matches) input.focus({ preventScroll: true });
 }
 const castOf = (id) => (S.cast || []).find((c) => c.id === id) || null;
+// A figure that has not appeared after the cast's patience (titlecast.js waits 14 s) is treated as not loading.
+const missing = (id) => { const m = castOf(id); return S.t > 15 && (!m || !m.h || !m.h.skin); };
+function checkFigure() {
+  if (!line || !line.lastChild) return;
+  const id = ORDER[S.sel], miss = missing(id);
+  if (S.miss === miss) return;
+  S.miss = miss; line.classList.toggle('miss', miss);
+  line.lastChild.textContent = miss ? 'Their figure did not load here. You can still choose them.' : LINE[id];
+}
 
 /** Enter, A on a pad: take the first way in the title offers. */
 function go() {
-  const p = nameProblem(input.value);
+  const p = S.fresh ? nameProblem(input.value) : '';
   if (p) { msg.textContent = p; return; }
   const btns = document.querySelector('.title-btns');
-  const b = btns && (btns.querySelector('[data-act="local"]') || btns.querySelector('[data-act="enter"]') || btns.querySelector('[data-act="signin"]'));
+  const b = btns && (S.fresh ? btns.querySelector('[data-act="local"]') || btns.querySelector('[data-act="enter"]') : btns.querySelector('[data-act="enter"]') || btns.querySelector('[data-act="local"]')) || btns && btns.querySelector('[data-act="signin"]');
   if (b) b.click();
 }
 
 function onKey(e) {
-  if (!visible() || !S.fresh) return;
+  if (!visible()) return;
   const k = e.code, inField = document.activeElement === input;
   if (inField && (S.edited || (k !== 'ArrowLeft' && k !== 'ArrowRight'))) return;          // typing a name: keys are letters
   if (k === 'ArrowLeft' || k === 'KeyA') select(S.sel - 1);
@@ -118,7 +132,7 @@ function onKey(e) {
 
 // A tap or click on one of the figures chooses them (not a drag, not on a button or field).
 function onPointerUp(e) {
-  if (!visible() || !S.fresh || !S.down) return;
+  if (!visible() || !S.down) return;
   if (Math.hypot(e.clientX - S.down.x, e.clientY - S.down.y) > 12) return;
   if (e.target.closest && e.target.closest('button,a,input,select,textarea,.tp,.title-card,.toasts')) return;
   const cam = G.three && G.three.camera; if (!cam) return;
@@ -155,29 +169,36 @@ function pollPad() {
 
 /** What the saved journey says: the hero last played and their name, or null when there is none. */
 function readSave() {
-  S.checked = true; S.last = null;
+  S.checked = true; S.stale = false; S.shown = false; S.last = null; S.names = {};
   let d = null; try { d = getBootSave(); } catch (err) { d = null; }
   const p = d && d.party;
   if (!d) { S.fresh = true; return; }
   S.fresh = false;
   const id = p && Array.isArray(p.members) ? p.members[p.active | 0] || p.members[0] : null;
-  const h = id && p.heroes && p.heroes[id];
-  if (id && HEROES[id]) S.last = { id, name: (h && typeof h.name === 'string' && cleanName(h.name)) || HEROES[id].name };
+  for (const k of ORDER) { const h = p && p.heroes && p.heroes[k]; S.names[k] = (h && typeof h.name === 'string' && cleanName(h.name)) || HEROES[k].name; }
+  if (id && HEROES[id]) S.last = { id, name: S.names[id] };
+  const i = S.last ? ORDER.indexOf(S.last.id) : -1;
+  if (i >= 0) S.sel = i;                                             // the hero last played is the one already chosen
 }
 on('mode:changed', (e) => { if (e && e.mode === 'title') S.checked = false; });
 on('boot:ready', () => { S.checked = false; });
-on('game:start', () => { S.checked = false; });
+on('game:start', () => { S.stale = true; });                        // read again on the next title, not now: opening.js still asks chosen() on this start
 
 /** Every title frame, from titlecast.update, while its line-up stands and the opening is not playing. */
 export function update(dt, cast) {
   build(); if (!box) return;
   S.cast = cast; S.t += dt;
-  if (!S.checked) { readSave(); if (S.fresh) { S.edited = false; select(S.sel); } }
+  if (!S.checked || S.stale) readSave();
+  if (!S.shown) {                                                    // the save may have been read early by chosen(); the screen follows here
+    S.shown = true; S.edited = false; box.classList.toggle('saved', !S.fresh);
+    box.querySelector('.tp-row').setAttribute('aria-label', S.fresh ? 'First hero' : 'Continue as'); select(S.sel);
+  }
   const show = visible(), fresh = S.fresh;
-  box.style.display = show && fresh ? 'flex' : 'none';
-  document.body.classList.toggle('tp-on', show && fresh);
-  if (show && fresh) pollPad(); else S.pad = {};
-  const forward = fresh ? ORDER[S.sel] : S.last && S.last.id;
+  box.style.display = show ? 'flex' : 'none';
+  document.body.classList.toggle('tp-on', show);
+  if (show) pollPad(); else S.pad = {};
+  if (show && (S.lineT -= dt) <= 0) { S.lineT = 0.5; checkFigure(); }
+  const forward = ORDER[S.sel];
   const c = WORLD.titleCam;
   for (const m of cast) {
     if (!m.h || m.mine) continue;
@@ -187,13 +208,13 @@ export function update(dt, cast) {
     r.position.set(x, heightAt(x, z), z);
     r.rotation.y = m.yaw * (1 - m.fwd);
   }
-  // with a save: the name above the hero last played
-  const lm = !fresh && S.last && castOf(S.last.id);
+  // with a save: the saved name above the chosen hero
+  const lm = !fresh && castOf(forward), nm = S.names[forward] || HEROES[forward].name;
   if (show && lm && lm.h && lm.h.root.visible && G.three && G.three.camera) {
     const s = toScreen(lm.h.root.position, 1.95, G.three.camera);
-    if (s) { if (tag.textContent !== S.last.name) tag.textContent = S.last.name; tag.style.setProperty('--hc', HEROES[S.last.id].colors.ui); tag.style.left = s.x + 'px'; tag.style.top = s.y + 'px'; tag.style.display = 'block'; }
+    if (s) { if (tag.textContent !== nm) tag.textContent = nm; tag.style.setProperty('--hc', HEROES[forward].colors.ui); tag.style.left = s.x + 'px'; tag.style.top = s.y + 'px'; tag.style.display = 'block'; }
   } else tag.style.display = 'none';
-  if (show && fresh && (S.layT -= dt) <= 0) { S.layT = 0.3; layout(); }
+  if (show && (S.layT -= dt) <= 0) { S.layT = 0.3; layout(); }
 }
 
 // Under the line-up, and above the title buttons when they share the bottom of the screen (tall screens).
@@ -220,8 +241,9 @@ export function hide() {
 /** The opening asks: who walks first and under what name. `fresh` is false on a title with a saved journey. */
 export function chosen() {
   if (!S.checked) readSave();
-  if (!S.fresh) return S.last ? { id: S.last.id, name: S.last.name, fresh: false } : null;
-  const id = ORDER[S.sel], n = input ? cleanName(input.value) : '';
+  const id = ORDER[S.sel];
+  if (!S.fresh) return { id, name: S.names[id] || HEROES[id].name, fresh: false, last: S.last ? S.last.id : null };
+  const n = input ? cleanName(input.value) : '';
   return { id, name: n || HEROES[id].name, fresh: true };
 }
 

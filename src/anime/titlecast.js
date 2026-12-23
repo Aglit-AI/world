@@ -62,7 +62,7 @@ export function update(dt) {
   }
   if (film !== filmed) { filmed = film; const c = WORLD.titleCam; slimes.pose((film ? FILM_SLIMES : SLIMES).map((s) => ({ x: c.x + s.x, z: c.z + s.z, yaw: s.yaw, size: s.size }))); }
   slimes.breathe(dt);
-  if (film) titlepick.hide(); else titlepick.update(dt, CAST);                                    // choosing the first hero (or showing the last one)
+  if (film) titlepick.hide();
   if (film && opening.update(dt, CAST)) return true;
   // camera: low and close, drifting a little and leaning with the pointer
   sx += (mx - sx) * Math.min(1, dt * 2.5); sy += (my - sy) * Math.min(1, dt * 2.5);
@@ -75,6 +75,7 @@ export function update(dt) {
   if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const l = Math.hypot(lx - cx, ly - cy, lz - cz) || 1, k = G.cam;
   k.x = cx; k.y = cy; k.z = cz; k.fx = (lx - cx) / l; k.fy = (ly - cy) / l; k.fz = (lz - cz) / l; k.fov = fov;
+  if (!film) titlepick.update(dt, CAST);                        // choosing the first hero (or showing the last one), after the camera so its labels sit on the figures
   return true;
 }
 export const showing = () => on;
