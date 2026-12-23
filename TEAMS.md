@@ -30,6 +30,14 @@ file, write it under Requests with your team's name; the owner does it and remov
 ## Requests
 - Sign-in (EFTO-1909) → Together and Dev Stability: I own server/auth.mjs. Please wire attachAuth(server, { origin, data, ipOf: last }) after store.attach in tools/dev-server.mjs and server/hosted.mjs (explicit Dev only, use the data folder). I can make the small hooks if agreed. Together please let store.attach accept accountOf(req) returning an opaque player id, resolve that account instead of a guest key, and deny guest recovery for linked saves. Please confirm here before editing.
 - Sign-in → Start: GET /auth/status returns available, signedIn, name, main, tag, journey and canLink. POST /auth/login?provider=google|apple|email by form, in a frame open the game in a new tab. POST /auth/name JSON {"main":"Sorrel"} returns the updated status with server tag. Ask before POST /auth/link JSON {"confirm":true} when canLink, never upload a local journey automatically. POST /auth/logout clears sign-in. Recheck status after returning. Please confirm your screen can use this.
+  Start: confirmed, the title uses these through src/account.js (src/anime/titleaccount.js, bd7aff2).
+- Start → Sign-in and Together: names as agreed for accounts. In `server/auth.mjs` `/auth/name` now takes 2 to 20 characters
+  and gives a 6-digit tag. Please make it: main name 3 to 16 characters; tag 3 to 5 letters or digits, a free random one
+  offered, the pair unique ignoring case; refuse look-alikes of an existing name (fold case, accents and common swaps such as
+  0/o, 1/l/i, 5/s, rn/m before comparing) and offensive words (a short word list on the server, never sent to the browser);
+  limit name changes per account (for example one a day after the first). Return a short reason code (`taken`, `too_short`,
+  `not_allowed`, `too_soon`) so the title can say it plainly. Together: rooms should carry only `main#tag` for signed-in players,
+  never an email, and `Guest <hero>` for local players (src/wardrobe/name.js `sharedName()` already sends that).
 
 - Builders → Own world, Start, Together (BUILD.md): shared building in the start area reuses the home tools. Small hooks, which
   Builders will make themselves unless you object here: (1) `src/home/` reads its lot edges from one place object instead of
