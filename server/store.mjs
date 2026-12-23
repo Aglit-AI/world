@@ -15,7 +15,7 @@
 // read back as text. It is never evaluated or used as a file name, path, command, template or import. Every query is a prepared statement.
 import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
-import { createHash, randomBytes, randomInt } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto';
 import { realpathSync, statSync, statfsSync } from 'node:fs';
 import path from 'node:path';
 import { addrKey } from './addr.mjs';
@@ -302,6 +302,9 @@ export function attach(target, opts) {
     const why = shapeProblem(v); if (why) return { code: 422, why };
     return plain(v) ? { v, n } : { code: 400 };
   }
+  // A revision alone cannot distinguish two players with saves at the same revision.
+  // This process-local marker is never accepted as a login credential.
+  const scopeKey = randomBytes(32);
   const statusOf = (g) => {
     const versions = store.status(g.id);
     return { on: true, guest: true, rev: versions.length ? versions[0].rev : 0, at: versions.length ? versions[0].at : 0, versions, recovery: g.recovery, full: store.full(), keepDays: LIMITS.keepDays };
@@ -318,7 +321,14 @@ export function attach(target, opts) {
     const player = opts.accountOf?.(req);
     const key = keyOf(req), g = player ? store.account(player) : store.guest(key), refresh = g && g.refresh ? cookieOf(key) : undefined;
 
-    if (get && at === '/save/status') return send(res, 200, g ? statusOf(g) : { on: true, guest: false, full: store.full(), keepDays: LIMITS.keepDays }, refresh);
+    const scope = player ? createHmac('sha256', scopeKey).update(player).digest('base64url') : undefined;
+    if (get && at === '/save/status') {
+      const status = g ? statusOf(g) : { on: true, guest: false, full: store.full(), keepDays: LIMITS.keepDays };
+      return send(res, 200, { ...status, scope }, refresh);
+    }
+    if (req.method === 'PUT' && req.headers['x-journey-scope'] !== scope) {
+      req.resume(); return send(res, 412, { error: 'Account changed. Reopen your journey.' });
+    }
     if (get && at === '/save') {
       if (!g) return send(res, 404, { none: true });
       const raw = new URL(req.url, 'http://x').searchParams.get('rev'), rev = raw === null ? 0 : /^[1-9][0-9]{0,8}$/.test(raw) ? Number(raw) : -1;

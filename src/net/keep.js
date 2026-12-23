@@ -44,7 +44,7 @@ function local() {
 async function call(method, at, data) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), WAIT);
   try {
-    const r = await fetch(at, { method, signal: ctl.signal, credentials: 'same-origin', cache: 'no-store', headers: data === undefined ? {} : { 'Content-Type': 'application/json' }, body: data === undefined ? undefined : JSON.stringify(data) });
+    const r = await fetch(at, { method, signal: ctl.signal, credentials: 'same-origin', cache: 'no-store', headers: data === undefined ? {} : { 'Content-Type': 'application/json', ...(method === 'PUT' && server?.scope ? { 'X-Journey-Scope': server.scope } : {}) }, body: data === undefined ? undefined : JSON.stringify(data) });
     const j = /json/.test(r.headers.get('content-type') || '') ? await r.json().catch(() => ({})) : {};
     return { ...(j && typeof j === 'object' ? j : {}), status: r.status };
   } catch { return { status: 0 }; } finally { clearTimeout(t); }
@@ -63,6 +63,7 @@ async function sync() {
       if (s.status === 404 || s.status === 405 || (s.status === 200 && !s.on)) { server = null; note = 'none'; return; }   // this server keeps no journeys
       if (s.status !== 200) { note = 'away'; return missed(); }
       server = s;
+      if (s.scope && !s.guest) { note = 'choose'; return; }
       if (!s.guest) {
         if (!local()) { note = 'later'; return; }          // nothing to keep yet: no guest is made for a visitor who never played
         const m = await call('POST', '/save/start', {});
@@ -70,13 +71,21 @@ async function sync() {
         if (m.status !== 200) { note = m.status === 429 ? 'slow' : 'away'; return missed(); }
         server = m; meta.rev = 0; meta.sum = ''; keepMeta();
       }
-      if (server.rev > 0 && server.rev !== meta.rev) return await ask();
+      if (server.rev > 0 && (server.scope || server.rev !== meta.rev)) return await ask();
     }
     const mine = local(); if (!mine) return;
+    if (server.scope && !server.rev && !server.confirmed) {
+      if (!window.confirm('Save this browser’s journey to the signed-in account?')) {
+        note = 'choose'; choosing = true; return;
+      }
+      server.confirmed = true;
+      meta.rev = 0; meta.sum = '';
+    }
     const sum = sumOf(mine.text);
     if (sum === meta.sum && meta.rev === server.rev) { note = 'kept'; misses = 0; return; }
     const r = await call('PUT', '/save', { base: meta.rev, body: mine.body });
     if (r.status === 200) { meta.rev = r.rev; meta.sum = sum; meta.at = r.at; keepMeta(); server.rev = r.rev; server.at = r.at; note = 'kept'; misses = 0; return; }
+    if (r.status === 412) { note = 'choose'; choosing = true; return; }
     if (r.status === 409) { server.rev = r.rev; server.at = r.at; return await ask(); }
     if (r.status === 404) { server = null; return missed(); }       // the stored journey is gone (deleted on another device, or removed after a long pause)
     note = r.status === 507 || r.full ? 'full' : r.status === 422 ? 'refused' : r.status === 429 ? 'slow' : 'away';
@@ -121,6 +130,7 @@ function take(got, mine) {
 
 // ---- Settings ---------------------------------------------------------------------------------------------------------------
 const STATE = {
+  choose: () => 'Account saving paused. Reopen the game to choose a journey.',
   kept: () => 'Also stored on the server, last on ' + when(meta.at || (server && server.at)) + '.',
   full: () => 'Saved only in this browser: the server has no room right now.',
   away: () => 'Saved only in this browser: the server did not answer. It tries again later.',
