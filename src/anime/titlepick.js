@@ -101,7 +101,7 @@ function select(i, byPointer) {
 }
 const castOf = (id) => (S.cast || []).find((c) => c.id === id) || null;
 // A figure that has not appeared after the cast's patience (titlecast.js waits 14 s) is treated as not loading.
-const missing = (id) => { const m = castOf(id); return S.t > 15 && (!m || !m.h || !m.h.skin); };
+const missing = (id) => { const m = castOf(id); return (S.t > 15 || !(S.cast || []).some((c) => c.h)) && (!m || !m.h || !m.h.skin); };
 function checkFigure() {
   if (!line || !line.lastChild) return;
   const id = ORDER[S.sel], miss = missing(id);
@@ -220,11 +220,11 @@ export function update(dt, cast) {
 // Under the line-up, and above the title buttons when they share the bottom of the screen (tall screens).
 function layout() {
   const cam = G.three && G.three.camera; if (!cam) return;
-  const c = WORLD.titleCam, m = castOf('sorrel'); if (!m || !m.h) return;
-  const p = m.h.root.position.clone(); p.x = c.x + 0.44;
-  const s = toScreen(p, 0, cam); if (!s) return;
+  const c = WORLD.titleCam, m = castOf('sorrel');
+  let s = null;                                                      // without the figures (none loaded) the row keeps to the right of the middle
+  if (m && m.h) { const p = m.h.root.position.clone(); p.x = c.x + 0.44; s = toScreen(p, 0, cam); if (!s) return; }
   const W = window.innerWidth, H = window.innerHeight, bw = box.offsetWidth || 360;
-  let x = Math.max(bw / 2 + 8, Math.min(W - bw / 2 - 8, s.x));
+  let x = Math.max(bw / 2 + 8, Math.min(W - bw / 2 - 8, s ? s.x : W * 0.6));
   let bottom = Math.max(H * 0.06, 16);
   const btns = document.querySelector('.title-btns'), r = btns && btns.getBoundingClientRect();
   if (r && r.width && W >= 720 && W > H) x = Math.min(W - bw / 2 - 8, Math.max(x, r.right + 24 + bw / 2));   // beside the title card

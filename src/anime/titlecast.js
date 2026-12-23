@@ -48,7 +48,10 @@ export function update(dt) {
     if (asked < CAST.length && t > 0.3) P.loadHero(CAST[CAST.length - 1 - asked++].id);          // one request per frame, Sorrel first
     if (asked < CAST.length) return film ? opening.update(dt, null) : false;
     const ready = CAST.filter((m) => P.loadHero(m.id).skin).length;
-    if (ready < CAST.length && !(t > PATIENCE && ready)) return film ? opening.update(dt, null) : false;
+    if (ready < CAST.length && !(t > PATIENCE && ready)) {
+      if (!film && !ready && t > PATIENCE + 4) titlepick.update(dt, CAST);                      // no figure came at all: the row still works, and says so
+      return film ? opening.update(dt, null) : false;
+    }
     on = true; t = 0; place();
   }
   waveT -= dt;
