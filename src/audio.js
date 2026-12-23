@@ -497,7 +497,7 @@ let forcedCue = null;       // setMusic()
 let bossCue = null, bossPhase = 0;
 let musicHoldT = 0;         // no new deck before this audio time (lets the victory sting breathe)
 let stingUntil = 0;
-const want = { cue: 'title', combat: false, night: false, phase: 0, song: true };
+const want = { cue: 'title', combat: false, night: false, phase: 0, song: 'title' };   // song: which recorded song (src/song.js), or null
 let wantT = 0, duckNow = 1, lpNow = 18000;
 
 const isSpecial = (cue) => !BIOMES[cue] && cue !== 'village';   // title, boss and forced cues switch quickly
@@ -514,18 +514,18 @@ function computeWant() {
   const biome = BIOMES[env.biome] ? env.biome : 'meadow';
   const inCombat = !!(G.combat && G.combat.inCombat);
   let cue, combat = false, phase = 0, plain = false;
-  want.song = false;
+  want.song = null;
   if (forcedCue === 'combat' || forcedCue === 'night') { cue = biome; plain = true; }
   else if (forcedCue) cue = forcedCue;
-  else if (mode === 'title' || mode === 'boot') { cue = 'title'; want.song = true; }
+  else if (mode === 'title' || mode === 'boot') { cue = 'title'; want.song = 'title'; }
   else {
     let bc = bossCue;
     if (!bc && G.boss && G.boss.active && G.boss.id) bc = bossCueFor(G.boss.id);
     const own = !inCombat && G.sys.homemade && G.sys.homemade.musicWant ? G.sys.homemade.musicWant() : null;
-    if (bc) { cue = bc; phase = bossPhase; }
+    if (bc) { cue = bc; phase = bossPhase; want.song = 'boss'; }
     else if (own) { cue = own; plain = own !== 'silence'; }             // chosen for the own world (src/creator/mood.js)
-    else if (env.inVillage && !inCombat && MUSIC_CUES.village) { cue = 'village'; plain = true; want.song = true; }
-    else { cue = biome; plain = true; combat = inCombat; want.song = !inCombat; }
+    else if (env.inVillage && !inCombat && MUSIC_CUES.village) { cue = 'village'; plain = true; want.song = 'village'; }
+    else { cue = biome; plain = true; combat = inCombat; want.song = inCombat ? 'fight' : biome; }
   }
   if (forcedCue === 'combat') combat = true;
   want.cue = cue; want.combat = combat; want.phase = phase;
