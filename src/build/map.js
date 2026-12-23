@@ -82,7 +82,8 @@ export function createMap() {
     const h = book(who), step = h.open || new Map(), wx = op.x + base.x0, wz = op.z + base.z0;
     const list = op.x === undefined ? [base] : tilesNear(wx, wz, op.r + 1.5).map((t) => tiles[t.n]);
     if (op.t === 'pool' && op.h === undefined && list.length > 1) { let lo = 1e9; for (const t of list) { const p = t.plot; for (let j = 0; j <= D; j++) for (let i = 0; i <= W; i++) if (Math.hypot(t.x0 + i - wx, t.z0 + j - wz) <= op.r) lo = Math.min(lo, p.H[j * VX + i]); } if (lo < 1e9) op.h = lo; }
-    const snaps = tiles.map((t) => [t, t.plot.mod.slice(), t.plot.cell.slice()]); let ok = false, code = null;   // all six: seams can reach a neighbour
+    const touches = (a, b) => ((b.x0 === a.x1 || b.x1 === a.x0) && b.z0 === a.z0) || ((b.z0 === a.z1 || b.z1 === a.z0) && b.x0 === a.x0);
+    const snaps = tiles.filter((t) => list.includes(t) || list.some((a) => touches(a, t))).map((t) => [t, t.plot.mod.slice(), t.plot.cell.slice()]); let ok = false, code = null;   // the tiles changed and their neighbours: seams reach no further
     for (const t of list) { const o = op.x === undefined ? op : { ...op, x: wx - t.x0, z: wz - t.z0 }, r = t.plot.apply(o); if (r.ok) ok = true; if (r.code && !code) code = r.code; }
     for (const t of seams(list)) settle(t.plot);
     const sets = []; for (const [t, m0, c0] of snaps) diff(t, m0, c0, step, sets);
