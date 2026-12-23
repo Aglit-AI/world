@@ -106,8 +106,14 @@ export function stepOut() { closeTending(); G.sys.player.teleport(GATE.x, GATE.z
 export function openTending(at) { if (tending || !live || G.mode !== 'play') return false; if (newer) { emit('toast', { text: 'This homestead was kept by a newer version of the game. It is safe, and waits for that version.', kind: 'warn' }); return false; } const p = at || G.player.pos; focus.x = p.x; focus.z = p.z; if (!owns(focus.x, focus.z)) { focus.x = -10; focus.z = 396; } tending = true; if (post) post.enabled = false; try { tend.open(); } catch (err) { console.error('[home] tending failed to open:', err); closeTending(); return false; } each('tending', true); return true; }
 export function closeTending() { if (!tending) return; tending = false; if (post) post.enabled = true; try { tend.close(); } catch (err) { console.error('[home] tending failed to close:', err); G.uiHold = false; } endStroke(); each('tending', false); keepHeroFree(); if (G.mode === 'play') G.sys.player.teleport(G.player.pos.x, G.player.pos.z); }
 export const registerTool = tend.registerTool;
+/** The first time a player comes home to an untouched lot, a small finished cottage already stands there, so the way home leads
+ *  somewhere. Once only (met bit 4): a cottage taken down, or an empty start chosen on the welcome card, stays that way. */
+function firstHouse() {
+  if (!canEdit() || shownPlot || (plot.met & 6) || plot.houses.length || plot.items.length) return; const h = part('house'); if (!h || !h.starter) return;
+  plot.met |= 4; const r = apply(h.starter()); if (!r.ok) console.warn('[home] the first cottage could not be placed:', r.reason); keep();
+}
 /** From the Try things panel: go to the gate, and with build also open every pattern and the tending view. */
-export function visit(build) { if (!live) return false; closeTending(); G.sys.player.teleport(GATE.x, GATE.z, GATE.yaw); if (build) { if (!plot.free) setFree(true); return openTending({ x: -14, z: 402 }); } return true; }
+export function visit(build) { if (!live) return false; closeTending(); firstHouse(); G.sys.player.teleport(GATE.x, GATE.z, GATE.yaw); if (build) { if (!plot.free) setFree(true); return openTending({ x: -14, z: 402 }); } return true; }
 
 // ---------- showing the land, and giving the lot back ----------
 const patch = { x0: X0, z0: Z0, x1: X1, z1: Z1, at: (x, z) => plot.heightAt(x - X0, z - Z0), waterAt: (x, z) => plot.waterAt(x - X0, z - Z0) };
