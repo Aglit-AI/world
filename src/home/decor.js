@@ -9,7 +9,7 @@ import { PACK, PACK_SIZE, writePack, timeAt, lin } from '../anime/look/palette.j
 import { G, heightAt, itemCount, hasItems, removeItem, spend, checkCond, emit } from '../core.js';
 import { ITEMS } from '../data.js';
 import { ITEMS_HOME, GROUPS_HOME, GLOWS, itemByType } from './catalog.js';
-import { WALL_IN, WALL_OUT, houseIn, houseOut, eachBay, bayAt, sideLen, isDoor, solidsOf, scaleOf, under, houseRule } from './rules.js';
+import { WALL_IN, WALL_OUT, houseIn, houseOut, eachBay, bayAt, sideLen, isDoor, solidsOf, scaleOf, under, houseRule, topOf } from './rules.js';
 import { OWN } from './plot.js';
 import { KitSet, kitHas, lane, onLane } from './kitset.js';
 import { build, figure, join, veil, shine, tintOf, GROWS, paintMat, paintIn } from './pieces.js';
@@ -81,7 +81,7 @@ function halos(l) { if (l) lampList = l; const hs = H(), all = lampList.concat(h
 // ---------- module calls ----------
 export function init(api, ctx) { home = api; stage = ctx.stage; root = new THREE.Group(); root.name = 'homestead things'; api.land.group.add(root); makeHalos(); G.interactables && 0; tool(); import('../creator/photo.js').then((m) => { photo = m; }).catch(() => { photo = null; }); }
 export function rebuild(change) { if (change.all || change.items || change.land || (change.houses && change.houses.length)) { dirty = true; draw(); if (change.all) makeSeat(); } }
-export function colliders(add) { for (const q of home.plot.items) { const e = entry(q); if (!e || e.onTop || e.wall || e.flat) continue; for (const p of solidsOf(e, q)) if (p.r !== undefined) add.circle(home.X0 + p.x, home.Z0 + p.z, p.r, 'thing'); else add.box(home.X0 + p.x, home.Z0 + p.z, p.hx, p.hz, p.a, 'thing'); } }
+export function colliders(add) { home.plot.items.forEach((q, n) => { const e = entry(q); if (!e || e.onTop || e.wall || e.flat) return; const t = topOf(e, q, spot(q, e, n)[1]); for (const p of solidsOf(e, q)) if (p.r !== undefined) add.circle(home.X0 + p.x, home.Z0 + p.z, p.r, 'thing', t); else add.box(home.X0 + p.x, home.Z0 + p.z, p.hx, p.hz, p.a, 'thing', t); }); }
 export function setLive(v) { if (!v) stand(false); }
 let moved = 0, seatT = 0; const cam = { x: 1e9, y: 0, z: 0 };
 export function update(dt) {

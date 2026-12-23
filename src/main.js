@@ -178,6 +178,7 @@ function frame(rawDt) {
   if (home && (G.mode !== 'menu' || live)) guard('home', home.update, dt);
   if (G.sys.build && (G.mode !== 'menu' || live)) guard('build', G.sys.build.update, dt);
   if (G.sys.homemade && (G.mode !== 'menu' || live)) guard('own world', G.sys.homemade.update, dt);
+  if (G.sys.invent && (G.mode !== 'menu' || live)) guard('invent', G.sys.invent.input, dt);   // invent/: inventions run, riders sit (INVENT.md)
   if (G.mode === 'play' || G.mode === 'dialogue' || G.mode === 'dead' || (live && G.mode === 'menu')) guard('player', player.update, sdt);
   if (G.mode === 'play' || live) guard('enemies', enemies.update, live ? dt : sdt);
   if (G.mode === 'play' || live) guard('veyrhowl', veyrhowl.update, live ? dt : sdt);
@@ -186,6 +187,7 @@ function frame(rawDt) {
   guard('mount', mount.update, dt);
   if (G.sys.wildlife) guard('wildlife', G.sys.wildlife.update, dt);
   if (G.sys.carry) guard('carry', G.sys.carry.update, dt);
+  if (G.sys.potions) guard('potions', G.sys.potions.update, dt);
   guard('hunts', updateHunts, sdt);
   if (G.mode === 'play' || live) guard('combat', combat.update, sdt);
   if (G.sys.timing) guard('timing', G.sys.timing.update, dt);
@@ -195,13 +197,16 @@ function frame(rawDt) {
   if (G.sys.talk) guard('talk', G.sys.talk.update, dt);
   if (G.mode === 'play' || G.mode === 'dialogue') guard('quests', quests.update, dt);
   if (net) guard('net end', net.end, dt);
+  if (G.sys.invent && (G.mode !== 'menu' || live)) guard('invent late', G.sys.invent.update, dt);
   if (G.mode !== 'menu' || live) {
     guard('fx', fx.update, dt);
     if (!(home && home.tending && homeCamera(dt)) && !(G.sys.build && G.sys.build.camera(dt))) guard('camera', player.updateCamera, dt);
+    if (G.sys.temples) guard('temple camera', G.sys.temples.frame, dt);     // its walls, after the camera has moved
     guard('title cast', titlecast.update, dt);
   }
   guard('pet page', pet.frame, dt);                         // changing its look: its own camera, after the game's
   guard('mount page', mount.frame, dt);
+  if (G.sys.shapes) guard('shapes', G.sys.shapes.update, dt);   // shapes/: players who are a creature (SHAPES.md)
   guard('hunts late', updateHunts.late, dt);
   guard('audio', audio.update, dt);
   guard('ui', ui.update, dt);
@@ -215,14 +220,12 @@ function frame(rawDt) {
   if (saveQueued) save(false);
 }
 
-let lastT = 0, awayT = 0, drivenT = -1e9;     // drivenT: when a test last stepped the game by hand (__dbg.step)
-/** Frames per second to aim for: the player's limit, and far fewer while they are busy in another window. */
+let lastT = 0, drivenT = -1e9;     // drivenT: when a test last stepped the game by hand (__dbg.step)
+/** Frames per second to aim for: the player's limit, and far fewer when little is to be seen. */
 function frameLimit(t) {
   const cap = G.settings.fps === 'max' ? 1000 : Number(G.settings.fps) || 60;
-  if (document.hasFocus()) awayT = t;
-  const net = G.sys.net;
   if (t - drivenT < 120000 && !document.hasFocus()) return 2;          // a test tab in the background: it draws its own frames
-  return t - awayT > 3000 && !(net && net.live) ? Math.min(cap, 20) : cap;
+  return G.sys.quality ? G.sys.quality.frames(cap, t) : cap;            // fewer in menus, on the title and behind another window (src/quality/)
 }
 function loop(t) {
   requestAnimationFrame(loop);
@@ -394,7 +397,11 @@ async function boot(hot) {
   import('./move/teleport.js').then((m) => m.init(ctx)).catch((err) => console.warn('[main] one-click travel is not available', err));   // MOVE.md
   import('./fishing/index.js').then((m) => { m.init(ctx); G.sys.fishing = m; }).catch((err) => console.warn('[main] fishing is not available', err));
   import('./wildlife/index.js').then((m) => { m.init(ctx); G.sys.wildlife = m; }).catch((err) => console.warn('[main] wild animals are not available', err));
+  import('./potions/index.js').then((m) => { m.init(ctx); G.sys.potions = m; }).catch((err) => console.warn('[main] potions are not available', err));   // POTIONS.md
+  import('./invent/index.js').then((m) => { m.init(ctx); G.sys.invent = m; }).catch((err) => console.warn('[main] inventions are not available', err));   // INVENT.md
   import('./weather/index.js').then((m) => { m.init(ctx); G.sys.weather = m; }).catch((err) => console.warn('[main] living weather is not available', err));
+
+  import('./shapes/index.js').then((m) => { if (m.ON) { m.init(ctx); G.sys.shapes = m; } }).catch((err) => console.warn('[main] being a creature is not available', err));
 
   // playing together is an extra: if it cannot load, the game is simply a single-player game
   import('./net/index.js').then((m) => m.init({ scene, camera, enemies, combat, veyrhowl, player, fx })).then((n) => { if (n) G.sys.net = n; })

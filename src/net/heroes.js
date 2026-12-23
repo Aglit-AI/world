@@ -25,7 +25,7 @@ export const colorOf = (slot) => COLORS[slot & 7];
 export function add(card) {
   drop(card.p);
   const f = {
-    slot: card.p, name: card.n, rd: card.rd || null, rideH: null, color: colorOf(card.p), look: new Map(), idle: !!card.idle, hero: card.h, figures: {}, shown: null,
+    slot: card.p, name: card.n, rd: card.rd || null, shape: card.sh || null, tall: 0, did: null, fit: card.ft || null, rideH: null, color: colorOf(card.p), look: new Map(), idle: !!card.idle, hero: card.h, figures: {}, shown: null,
     pos: { x: card.x, y: card.y, z: card.z }, yaw: 0, speed: 0, state: 'ground', hp: 1, flags: 0, seen: false, dead: false, known: true,
     buf: [], track: createTrack(), far: null, vy: 0, turn: 0, bank: 0, tilt: 0, actT: 0, landT: 0, emoteT: 0, stowT: 0, queue: [], shows: [], fx: [], alive: true, removed: false, visible: false, lod: 0, acc: 0,
   };
@@ -200,7 +200,7 @@ function begin(f, h, m) {
   if (id !== h.heroId) return;
   const def = defOf(id, m.k, m.i), el0 = HEROES[id].element, near = f.dist < 90;
   if (!def) return;
-  f.shows.length = 0; f.yaw = m.y;
+  f.shows.length = 0; f.yaw = m.y; f.did = m;
   if (m.k === 'plunge') { if (near) show('ring', { x: f.pos.x, y: ground(f.pos), z: f.pos.z, radius: def.radius, dur: 0.4, element: 'none' }); return; }
   stowWeapon(h, false);
   h.setAnim(def.anim, { restart: true, dur: def.dur });
@@ -248,5 +248,5 @@ function lasting(f, m, e) {
   f.fx = f.fx.concat(h || [], h2 || []).slice(-6);
 }
 /** Where a small picture or a name belongs. */
-export function headOf(f, out) { const h = HEROES[HERO_IDS[f.hero] || 'sorrel']; out.x = f.pos.x; out.y = f.pos.y + (f.dead ? 0.9 : (h.model.height || 1.6) + 0.24); out.z = f.pos.z; return out; }
+export function headOf(f, out) { const h = HEROES[HERO_IDS[f.hero] || 'sorrel']; out.x = f.pos.x; out.y = f.pos.y + (f.dead ? 0.9 : (f.tall || h.model.height || 1.6) + 0.24); out.z = f.pos.z; return out; }
 export const elementColor = (f) => { const e = ELEMENTS[HEROES[HERO_IDS[f.hero] || 'sorrel'].element]; return e ? e.color : '#f4efe6'; };

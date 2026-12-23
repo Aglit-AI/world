@@ -35,13 +35,17 @@ the weapon in hand (it keeps its name history and colours) or builds it outright
 
 **Designing a weapon (NO WISHES).** Players design their own weapons as well as following the lines. Choose a type,
 then a head (blade, limbs, lens or head), a grip, and optionally a core and a finish. Each part is made from one
-material: 3 for a head, 2 for a grip, 1 for a core, 2 for a finish. The part decides shape, colour, element, reach,
-speed, the special move and a bonus stat; the materials' rarity decides the weapon's make, and so its strength, by
+material: 3 for a head, 2 for a grip, 1 for a core, 2 for a finish. The part decides shape, colour, element,
+the special move and a bonus stat; the materials' rarity decides the weapon's make, and so its strength, by
 the same ladder as the built-in weapons (a skyiron head, mask grip and lamp-oil core make an ember sword one step
-above the starter). Boss materials fit every type and add that boss's trait. The same choices always give the same
+above the starter). Parts of hunt beasts fit every type and add that beast's trait; parts of the
+world foe Wyndlass, the Bell Mother and the temple Dawnwell fit every slot and lend Gust, Toll or Glare. Ordinary monsters
+drop common parts for every slot. The same choices always give the same
 weapon; the design is kept after forging (and after a break) so it can be forged again. Starseeds pay the Creator
 for custom looks and animations only: they never change strength, hit timing, reach or damage. Code:
-`src/gearparts.js` (pure rules) and `src/gearforge.js` (preview, forge).
+`src/gearparts.js` (pure rules, all materials), `src/gearforge.js` (preview, forge), `src/gearforgeui.js` (Brannoc's forge
+screen: design, repair, equip), `src/gearmoves.js` (what the special moves and Gust, Toll and Glare do), `src/gearmodel.js`
+(the model) and `src/gearworn.js` (the forged weapon in the hero's hands, also as other players see it).
 
 **Wear, care and breaking.** Only designed weapons wear; a hero's starting weapon and the weapons found in the world
 never do. Each hit that lands adds a little wear. A weapon lasts 1500 + 500 × rarity landed hits; steady fighting lands

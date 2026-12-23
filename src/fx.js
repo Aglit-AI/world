@@ -1831,7 +1831,7 @@ function listen() {
     pBurst(CEL, 2, 10, pp.x, pp.y + 0.9, pp.z, 2, 6, 2, 0.4, 0.8, 0.2, 0.05, WHITE, col(K.ice), 1.4, 12, 0, 8);
   });
   on('hero:healed', (p) => {
-    if (!p) return;
+    if (!p || (p.heroId && p.heroId !== G.player.heroId)) return;                        // a hero waiting off the field shows nothing
     const active = p.heroId === G.player.heroId, pp = G.player.pos;
     if (active || !okPos(p)) healFx(pp.x, pp.y, pp.z, G.player, 1); else healFx(p.x, yOf(p), p.z, null, 1);
   });

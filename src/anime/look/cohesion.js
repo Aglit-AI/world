@@ -764,11 +764,11 @@ export function bridgeHero(vrmRoot) {
       m.onBeforeCompile = function (s, r) { keep.obc.call(m, s, r); const a = 'vec3 col = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;'; if (!s.fragmentShader.includes(a)) return; s.uniforms.uDim = dim; s.uniforms.uLK = LOOK;
         s.fragmentShader = GLSL.common + 'uniform float uDim;\n' + s.fragmentShader.replace(a, () => a + `
   #ifndef OUTLINE
-  { vec3 nw = normalize(normal*mat3(viewMatrix)); float fr = 1. - saturate(dot(normalize(vViewPosition), normal)); col += diffuseColor.rgb*uLK[9].rgb*(uLK[9].w*uDim*smoothstep(.60, .74, fr)*smoothstep(.05, .45, dot(nw, uLK[4].xyz))); }${hair ? `
+  { vec3 nw = normalize(normal*mat3(viewMatrix)); float fr = 1. - saturate(dot(normalize(vViewPosition), normal)); col += diffuseColor.rgb*uLK[9].rgb*(${faceSkin ? '.22*' : ''}uLK[9].w*uDim*smoothstep(.60, .74, fr)*smoothstep(.05, .45, dot(nw, uLK[4].xyz))); }${hair ? `
   { vec3 nw = normalize(normal*mat3(viewMatrix)); float ny = normal.y, band = smoothstep(.28, .40, ny)*(1. - smoothstep(.48, .62, ny)); col += mix(diffuseColor.rgb, vec3(1.), .35)*(band*${P.HERO_LOOK.hairBand.toFixed(3)}*step(.95, uLK[8].w)*(.55 + .45*saturate(dot(nw, uLK[4].xyz) + .5))); }` : ''}
   #endif
   col *= uDim;`); };
-      m.customProgramCacheKey = () => keep.key.call(m) + (hair ? '|lkhero|lkhair' : '|lkhero'); m.needsUpdate = true;
+      m.customProgramCacheKey = () => keep.key.call(m) + (hair ? '|lkhero|lkhair' : faceSkin ? '|lkhero|lkface' : '|lkhero'); m.needsUpdate = true;
       const face = /face|eye|mouth|brow|skin/i.test(m.name); if (line) { m.outlineWidthMode = 'screenCoordinates'; m.outlineColorFactor.setRGB(...P.mix3(P.lin(P.INK), P.mix3([0, 0, 0], L3(keep.base), LINE_RULE.shadeDark), HL.lineInk)); m.outlineLightingMixFactor = 0.6; }
       mats.push({ m, keep, face: /face/i.test(m.name) || face && !/body/i.test(m.name), line });
     } });

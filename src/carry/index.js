@@ -5,6 +5,11 @@
 //   update(dt)     after the slimes and the pet: moves what is held and what flies
 //   lift(id)       'pet' picks up the hero's slime (pet/index.js calls it). True when it was picked up.
 //   state()        { name, kind } of what the hero holds, or null (for co-op, see TEAMS.md Requests)
+//   addKind(k)     things that belong to another folder (src/invent/): k = { kind,
+//                    near(reach) -> { ref, x, y, z, name } or null    reach(x, y, z): metres when it is in reach, else -1
+//                    take(ref)   -> { obj, name, heavy, r, h, ref? } or null    it is in the hero's arms now
+//                    use(ref)    -> true: the use button did something else      input(intent, ref)  before carry clears the buttons
+//                    hold(ref, spot, dt)     every frame, after the hero moved    put(ref, { x, y, z, yaw })    toss(ref, { x, y, z, vx, vy, vz, yaw }) }
 // Nothing here allocates per frame. Nothing is ever lost: what falls in deep water or leaves the map, or lies away from its place
 // untouched for a long while, goes back to where it belongs.
 import * as THREE from 'three';
@@ -20,6 +25,8 @@ const props = [], flights = [];
 /** What the hero holds: kind 'prop' | 'pet' | 'wild' | 'home'. */
 const held = { on: false, kind: '', ref: null, obj: null, name: '', heavy: false, r: 0.3, h: 0.5, t: 0, q: null, squeakT: 0 };
 let cand = null, candKind = '', candDist = 0;
+const others = new Map();                                     // kind -> what another folder lets the hero carry (addKind)
+export function addKind(k) { others.set(k.kind, k); }
 const sound = (name, x, z, vol = 0.5) => { const a = G.sys.audio; if (a && a.play) a.play(name, { x, z, vol }); };
 const toast = (text) => emit('toast', { text, kind: 'info' });
 const petOf = () => (G.sys.pet && G.sys.pet.companion ? G.sys.pet.companion() : null);
@@ -92,16 +99,18 @@ function look() {
     const items = G.sys.home.plot.items;
     for (let n = 0; n < items.length; n++) { const q = items[n]; if (!homeSmall(q)) continue; const x = HOME_LOT.x0 + q[1] / 4, z = HOME_LOT.z0 + q[2] / 4, d = reach(x, heightAt(x, z), z); if (d >= 0) { cand = n; candKind = 'home'; candDist = d; } }
   }
+  for (const k of others.values()) { const c = k.near(reach); if (c) { cand = c; candKind = k.kind; candDist = Math.max(0, reach(c.x, c.y, c.z)); } }
   const pet = petOf();   // the slime has its own post (pet/index.js) that calls lift('pet'); leave it the button when it is nearer
   if (cand !== null && pet && pet.fig.root.visible && Math.hypot(pet.s.x - G.player.pos.x, pet.s.z - G.player.pos.z) < candDist + 0.3) cand = null;
 }
 function candPos(out) {
-  if (candKind === 'prop') { out.x = cand.x; out.z = cand.z; out.y = cand.y; }
+  if (others.has(candKind)) { out.x = cand.x; out.y = cand.y; out.z = cand.z; }
+  else if (candKind === 'prop') { out.x = cand.x; out.z = cand.z; out.y = cand.y; }
   else if (candKind === 'wild') { out.x = cand.x; out.z = cand.z; out.y = cand.root.position.y; }
   else { const q = G.sys.home.plot.items[cand]; out.x = HOME_LOT.x0 + q[1] / 4; out.z = HOME_LOT.z0 + q[2] / 4; out.y = heightAt(out.x, out.z); }
   return out;
 }
-function candName() { return candKind === 'prop' ? cand.k.name : candKind === 'wild' ? 'Wild slime' : homeName(G.sys.home.plot.items[cand]); }
+function candName() { return others.has(candKind) ? cand.name : candKind === 'prop' ? cand.k.name : candKind === 'wild' ? 'Wild slime' : homeName(G.sys.home.plot.items[cand]); }
 
 // ---------------------------------------------------------------- picking up and putting down
 function canHold() {
@@ -124,6 +133,7 @@ export function lift(id) {
 }
 function pickCand() {
   if (cand === null || !canHold()) return false;
+  if (others.has(candKind)) { const c = cand, t = others.get(candKind).take(c.ref); if (!t) return false; begin(candKind, t.ref || c.ref, t.obj, t.name, !!t.heavy, t.r, t.h); cand = null; return true; }
   if (candKind === 'prop') {
     const p = cand; block(p, false); for (const o of props) if (o.stackOn === p) o.stackOn = null;
     p.stackOn = null; p.mode = 'held'; begin('prop', p, p.obj, p.k.name, !!p.k.heavy, p.k.r, p.k.h); sound('ui_click', p.x, p.z, 0.4); return true;
@@ -183,6 +193,7 @@ export function setDown() {
   const P = G.player, sx = Math.sin(P.yaw), sz = Math.cos(P.yaw), d = 0.55 + held.r, w = G.sys.world;
   let x = P.pos.x + sx * d, z = P.pos.z + sz * d;
   const kind = held.kind, ref = kind === 'home' ? held.q : held.ref, obj = held.obj;
+  if (others.has(kind)) { holdSpot(_o); release(); others.get(kind).put(ref, { x, y: _o.y, z, yaw: P.yaw }); return true; }
   const onCrate = kind === 'prop' && ref.k.stacks && crateTop(x, z, P.pos.y + 0.9, ref) > -1e8;   // a crate goes on top, not pushed aside
   if (!onCrate && w && w.resolveCircle) { const o = w.resolveCircle(x, z, held.r * 0.8, _r); if (o && o.hit) { x = o.x; z = o.z; } }
   release();
@@ -244,6 +255,7 @@ function throwVel(out) { const P = G.player, sp = held.heavy ? 5 : 7; out.vx = M
 function toss() {
   if (!held.on) return;
   throwVel(_v); holdSpot(_o);
+  if (others.has(held.kind)) { const k = others.get(held.kind), ref = held.ref; release(); k.toss(ref, { x: _o.x, y: _o.y, z: _o.z, vx: _v.vx, vy: _v.vy, vz: _v.vz, yaw: G.player.yaw }); sound('ui_click', _o.x, _o.z, 0.35); return; }
   const f = { kind: held.kind, ref: held.kind === 'home' ? held.q : held.ref, obj: held.obj, x: _o.x, y: _o.y, z: _o.z, vx: _v.vx, vy: _v.vy, vz: _v.vz, yaw: G.player.yaw, r: held.r, spin: (Math.random() - 0.5) * 6 };
   if (f.kind === 'prop') f.ref.mode = 'fly';
   if (f.kind === 'pet') f.ref.mood('happy', 2);
@@ -313,6 +325,7 @@ function holdSpot(out) {
 export function input() {
   if (!held.on) { aiming = false; atkWas = true; return; }
   const it = G.intent; if (!it) return;
+  const k = others.get(held.kind); if (k) { k.input(it, held.ref); if (!held.on) return; }
   // Own edge tracking: the intent levels below are cleared each frame so the
   // sword stays quiet, which also hides the release from input.js.
   const down = !!(it.attackHeld || it.attack);
@@ -368,7 +381,8 @@ function holding(dt) {
     const s = held.ref; s.root.position.set(_o.x, _o.y - 0.15 + bob, _o.z); s.root.rotation.set(-0.3, P.yaw + Math.PI, 0);
     if (s.body) { const st = 1 + Math.sin(held.t * 9) * 0.06, w = 1 / Math.sqrt(st); s.body.scale.set(w, st, w); }
     held.squeakT -= dt; if (held.squeakT <= 0) { held.squeakT = 3 + Math.random() * 4; sound('chime', _o.x, _o.z, 0.15); }
-  } else if (held.obj) { held.obj.position.set(_o.x, _o.y + bob, _o.z); held.obj.rotation.set(0, P.yaw, 0); }
+  } else if (others.has(held.kind)) { _o.y += bob; others.get(held.kind).hold(held.ref, _o, dt); }
+  else if (held.obj) { held.obj.position.set(_o.x, _o.y + bob, _o.z); held.obj.rotation.set(0, P.yaw, 0); }
   if (aiming) showArc(); else if (arc.visible) { arc.visible = false; mark.visible = false; }
 }
 
@@ -376,7 +390,8 @@ function holding(dt) {
 function clearAll() {
   if (held.on) {
     const kind = held.kind, ref = held.ref, obj = held.obj, q = held.q; release();
-    if (kind === 'home') { if (obj) obj.removeFromParent(); if (q && G.sys.home && G.sys.home.canEdit && G.sys.home.canEdit()) placeHome(q, HOME_LOT.x0 + q[1] / 4, HOME_LOT.z0 + q[2] / 4, q[3] * TURN); }
+    if (others.has(kind)) others.get(kind).put(ref, null);
+    else if (kind === 'home') { if (obj) obj.removeFromParent(); if (q && G.sys.home && G.sys.home.canEdit && G.sys.home.canEdit()) placeHome(q, HOME_LOT.x0 + q[1] / 4, HOME_LOT.z0 + q[2] / 4, q[3] * TURN); }
     else if (kind === 'pet') ref.s.held = false; else if (kind === 'wild') ref.held = false; else if (kind === 'prop') goHome(ref);
   }
   for (const f of flights) { if (f.kind === 'pet') f.ref.s.held = false; else if (f.kind === 'wild') f.ref.held = false; else if (f.kind === 'prop') goHome(f.ref); else if (f.obj) f.obj.removeFromParent(); }
@@ -387,7 +402,11 @@ function start() {
   if (!props.length) for (const [k, x, z] of SPOTS) props.push(makeProp(k, x, z)); else for (const p of props) goHome(p);
   if (!G.interactables.includes(post)) G.interactables.push(post);
 }
-function use() { return held.on ? setDown() : pickCand(); }
+function use() { const k = held.on && others.get(held.kind); return k && k.use(held.ref) ? true : held.on ? setDown() : pickCand(); }
+/** Another folder's thing goes straight into the arms: { ref, obj, name, heavy, r, h }. */
+export function give(kind, t) { if (!others.has(kind) || !canHold() || !post) return false; begin(kind, t.ref, t.obj, t.name, !!t.heavy, t.r, t.h); return true; }
+/** The thing in the arms went somewhere else: its folder has already dealt with it. */
+export function letGo(kind) { if (held.on && held.kind === kind) release(); }
 export function state() { return held.on ? { name: held.name, kind: held.kind } : null; }
 /** For checks from the console: the props and what is held. */
 export function debug() { return { held: held.on ? held.name : null, aiming, cand: cand === null ? null : candName(), flights: flights.length, props: props.map((p) => ({ kind: p.kind, mode: p.mode, x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) })) }; }

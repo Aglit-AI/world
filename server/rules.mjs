@@ -4,6 +4,10 @@
 import * as data from '../src/data.js';
 import { G, C, newGame, heroStats, reactionBase, defFactor, shieldMult, skillScale, enemyDef, enemyStats, buildTerrain } from '../src/core.js';
 import { HIT_KINDS, ELEMENTS_NET, STATUSES_NET } from '../src/net/protocol.js';
+import { MATS, BEASTS, BEAST_IDS, HUNT_WEAPONS } from '../src/huntdata.js';
+import { MAKE_MAX, FORGE_SLOTS, designWeapon, forgeMaterials, isForgedId, useHuntTables } from '../src/gearparts.js';
+
+useHuntTables({ MATS, BEASTS, BEAST_IDS, HUNT_WEAPONS });                 // as gear.js does in the browser
 
 const { HEROES, HERO_IDS, WEAPONS, RELICS, ITEMS, REACTIONS, STATUSES, LEVELS, UPDRAFTS } = data;
 export const own = (table, id) => (typeof id === 'string' && Object.hasOwn(table, id) ? table[id] : null);
@@ -66,7 +70,8 @@ for (const w of Object.values(WEAPONS)) { const b = bestWeapon[w.type]; if (!b |
 
 /**
  * The gear a client describes -> numbers the server trusts, computed by the game's own core.heroStats.
- * raw = [{ id, lv, w: [weaponId, level], c: [relicId, level] | null, s: [relicId, level] | null, sk, ul }]. Returns { heroes, level } or null.
+ * A forged weapon comes with its design, and its strength is worked out here from the materials (gearparts.js), never taken from the page.
+ * raw = [{ id, lv, w: [weaponId, level, design?], c: [relicId, level] | null, s: [relicId, level] | null, sk, ul }]. Returns { heroes, level } or null.
  */
 export function readProfile(raw) {
   if (!Array.isArray(raw) || raw.length < 1 || raw.length > HERO_IDS.length) return null;
@@ -76,16 +81,25 @@ export function readProfile(raw) {
     const i = HERO_IDS.indexOf(r.id);
     if (i < 0 || heroes[i] || !isInt(r.lv, 1, LEVELS.maxHero) || !isInt(r.sk, 1, LEVELS.maxSkill) || !isInt(r.ul, 1, LEVELS.maxSkill)) return null;
     const gear = (v, table, lim) => (v === null || v === undefined ? null : Array.isArray(v) && typeof v[0] === 'string' && isInt(v[1], 1, lim) ? { def: own(table, v[0]), id: v[0], level: v[1] } : false);
-    const w = gear(r.w, WEAPONS, LEVELS.maxWeapon), c = gear(r.c, RELICS, LEVELS.maxRelic), s = gear(r.s, RELICS, LEVELS.maxRelic);
+    const w = gear(r.w, WEAPONS, Math.max(LEVELS.maxWeapon, MAKE_MAX)), c = gear(r.c, RELICS, LEVELS.maxRelic), s = gear(r.s, RELICS, LEVELS.maxRelic);
     if (w === false || c === false || s === false) return null;
+    if (w && !w.def && isForgedId(w.id)) { w.def = forgedDef(r.w[2]); if (w.def) { w.level = w.def.make; w.forged = true; } }
     heroes[i] = sheet(i, r.lv, w, c, s, r.sk, r.ul);
   }
   return { heroes, level: Math.max(...heroes.map((h) => (h ? h.level : 0))) };
+}
+function forgedDef(d) {
+  if (!d || typeof d !== 'object') return null;
+  const mats = forgeMaterials(), n = { type: d.type };
+  if (typeof d.type !== 'string') return null;
+  for (const k of FORGE_SLOTS) { if (d[k] === null || d[k] === undefined) continue; if (!own(mats, d[k])) return null; n[k] = d[k]; }
+  return designWeapon(n);
 }
 function sheet(i, level, w, c, s, sk, ul) {
   const id = HERO_IDS[i];
   // An id this copy of data.js does not know (gear of a feature still being built) counts as the best weapon there is.
   const wd = w && w.def && w.def.type === HEROES[id].weaponType ? w.def : bestWeapon[HEROES[id].weaponType];
+  const lent = !own(WEAPONS, wd.id); if (lent) WEAPONS[wd.id] = wd;             // a player's own weapon is only here while it is read
   G.inv.weapons = [{ uid: 1, id: wd.id, level: w ? w.level : 1 }];
   G.inv.relics = [];
   const h = G.party.heroes[id];
@@ -93,14 +107,14 @@ function sheet(i, level, w, c, s, sk, ul) {
   if (c && c.def && c.def.slot === 'charm') { G.inv.relics.push({ uid: 2, id: c.def.id, level: c.level }); h.relics.charm = 2; }
   if (s && s.def && s.def.slot === 'sigil') { G.inv.relics.push({ uid: 3, id: s.def.id, level: s.level }); h.relics.sigil = 3; }
   h.hp = 1;
-  const read = () => { const st = heroStats(id); return { atk: st.atk, critDmg: st.critDmg, bonus: [st.physBonus, ...ELEMENTS_NET.slice(1).map((e) => st.elem[e])], moveSpd: st.moveSpd }; };
+  const read = () => { const st = heroStats(id); return { atk: st.atk, critDmg: st.critDmg, bonus: [st.physBonus, ...ELEMENTS_NET.slice(1).map((e) => st.elem[e])], moveSpd: st.moveSpd, mend: st.healBonus }; };
   G.partyFx.buffs = [];
   const base = read();
   const p = wd.passive;
   G.partyFx.buffs = p && p.stats ? [...BUFFS, { id: 'passive', stats: p.stats, dur: 1, t: 1, heroId: null }] : BUFFS;
   const top = read();
-  G.partyFx.buffs = [];
-  return { hero: i, level, sk, ul, atk: base.atk, weapon: w && w.def ? w.id : null, top };
+  G.partyFx.buffs = []; if (lent) delete WEAPONS[wd.id];
+  return { hero: i, level, sk, ul, atk: base.atk, weapon: w && w.def && !w.forged ? w.id : null, top, mend: Math.min(1.6, base.mend) };
 }
 
 /** The most one hit may take off an enemy. kind, el, hero are protocol indices; crit is what the client claims. */

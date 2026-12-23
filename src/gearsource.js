@@ -8,6 +8,7 @@
 import { ENEMIES, BOSSES, GATHER, SHOPS, CHEST_TIERS, BIOMES, NPCS, ITEMS } from './data.js';
 import { MATS, BEASTS, BEAST_IDS } from './huntdata.js';
 import { playSourcesOf } from './gearloot.js';
+import { lateSource } from './gearparts.js';
 
 const KIND_WORD = { c1: 'any hunt', c2: 'any hunt', u: 'a well-timed hunt', m: 'breaking its head or horns', p: 'breaking a part', t: 'breaking its tail', g: 'any hunt', chip: 'any hunt' };
 const MODEL_WORD = { oreVein: 'Ore veins', flower: 'Flowers', bush: 'Bushes', mushroom: 'Mushrooms', crystal: 'Crystals' };
@@ -38,6 +39,7 @@ function build() {
 
 /** One or two plain sentences saying where to get a material, or '' when nothing drops it. */
 export function sourceOf(id) {
+  const late = lateSource(id); if (late) return late;             // monsters, world foes and temples (gearparts.js)
   if (!cache) cache = build();
   const play = playSourcesOf(id);
   const o = cache[id] || (play.length ? { beasts: [], gather: [], foes: [], chest: false, shops: [] } : null);

@@ -11,7 +11,6 @@ export const GAME = {
   version: '1.0.0',
   saveVersion: 1,
   saveKey: 'lumenreach.save.v1',
-  tagline: 'Keep the lamps lit. Hold up the sky.',
 };
 
 // -----------------------------------------------------------------------------

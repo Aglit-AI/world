@@ -17,16 +17,31 @@ page does not wait for any of them. A missing or broken file leaves the composed
 
 Not made: a night song. It was generated, but the account had no downloads left, so night keeps the composed night score.
 
-Boss song, for testing only: "Die Glockenmutter", for the Bell Mother world boss. Its own words, style text and plan are
-in `bell-mother.md`. Two takes exist privately on Suno; neither is in this folder. Until a take is cleared for use and its
-section times are measured, `src/bossong.js` plays bells made in code on the same 66 beats-a-minute plan.
+## Songs being tried (not in this folder, not in Git)
+
+Three songs were made on 2026-12-22 on Suno's **free** plan (model v6-mini), which gives no commercial rights. They are for
+testing on the maker's own computer only and must not be committed, released or shared. They sit in `tools/_songs/`, which Git
+ignores and releases leave out. To hear them in the game, open it on your own computer with `?songs=new` at the end of the address.
+
+| File in `tools/_songs/` | Title | Would replace | Length | Loudness |
+|---|---|---|---|---|
+| `bell-mother.m4a` | Die Glockenmutter | the Bell Mother's bells made in code | 3:27 | −14.0 LUFS |
+| `fight.m4a` | Battle | `fight.m4a` | 2:45, 150 bpm, full strength from the first bar | −14.1 LUFS |
+| `boss.m4a` | Great Beast | `boss.m4a` | 2:47, about 135 bpm, full strength from the first bar | −14.1 LUFS |
+
+The prompts are numbers 1 to 3 in `next-songs.md`. If one is liked, make it again on the paid plan and put that recording here.
+Without `?songs=new`, the Bell Mother keeps the bells made in code (`src/bossong.js`).
 
 ## How the files were prepared
 
-All are AAC in m4a, 48 kHz, 128 kb/s, under 4 MB each, loudness matched to the main theme (about −14 LUFS, peaks at or below −0.1 dBTP).
+All are AAC in m4a, 48 kHz, 128 kb/s (the main theme 144), under 4 MB each, loudness matched to the main theme (about −14 LUFS, peaks at or below −0.1 dBFS).
+The main theme was Opus inside an m4a until 2026-12-22, which Apple's own audio tools could not open; it is now the same recording as AAC.
+`fight` and `boss` open with one blow and then six quiet seconds, so `ENTRY` in `src/song.js` starts and repeats them from the first full bar.
 The Suno files had their last seconds cut (Suno endings fade or stop), a short fade at each end so the loop point is soft,
 and all metadata removed. Prompts were instrumental only, described the mood, key, tempo and instruments in plain words, and named no
 artist, song, game or film. The songs are private on Suno; the files here are the published copies.
+
+The next songs to make, what is weak in these ones, and the prompts are in `next-songs.md`.
 
 ## What the terms allow
 

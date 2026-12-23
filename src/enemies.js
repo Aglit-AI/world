@@ -15,6 +15,7 @@ import {
 import { ELEMENTS, STATUSES, CAMPS, BOSSES, TEMPLE } from './data.js';
 import { toonMat, glowMat, outlineTree, part, mergeGeometries, canvasTexture, softDotTexture } from './toon.js';
 import * as townfight from './townfight.js';
+import * as push from './push/index.js';
 
 const PI = Math.PI, HALF_PI = Math.PI / 2;
 const sin = Math.sin, cos = Math.cos, abs = Math.abs;
@@ -1684,14 +1685,8 @@ function updateEnemy(e, dt, px, py, pz) {
   if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 5);
   if (e.staggerT > 0) e.staggerT = Math.max(0, e.staggerT - dt);
   if (e.knockX !== 0 || e.knockZ !== 0) {
-    if (!e.boss && !e.hidden && !e._pass) {
-      const nx = e.x + e.knockX * dt, nz = e.z + e.knockZ * dt;
-      if (canStand(e, nx, nz)) { const r = resolve(nx, nz, e.radius); e.x = r.x; e.z = r.z; }
-    }
-    const k = Math.exp(-8 * dt);
-    e.knockX *= k; e.knockZ *= k;
-    if (abs(e.knockX) < 0.05) e.knockX = 0;
-    if (abs(e.knockZ) < 0.05) e.knockZ = 0;
+    if (!e.boss && !e.hidden && !e._pass) push.slide(e, dt, (x, z) => canStand(e, x, z), (x, z) => resolve(x, z, e.radius));
+    else e.knockX = e.knockZ = 0;
   }
   // ---- statuses (combat owns them; we only obey)
   let stun = e.staggerT > 0, rooted = false, slow = 0, frozen = false;
@@ -1753,6 +1748,8 @@ function updateEnemy(e, dt, px, py, pz) {
   let ty = e._flyer ? Math.max(gh, 0) + e.hover : e._amph ? Math.max(gh, -0.3) : gh;
   if (e._dive > 0) ty -= Math.max(0, e.hover - 0.7) * e._dive;
   e.y = e._flyer ? damp(e.y, ty, e._dive > 0 ? 16 : 6, dt) : damp(e.y, ty, 16, dt);
+  const air = push.fly(e, dt);                                  // thrown by a blow (src/push/)
+  if (air > 0) e.y = ty + air;
   updateVisual(e, dt, e._net ? Math.hypot(G.player.pos.x - e.x, G.player.pos.z - e.z) : dHero);
 }
 
@@ -2209,7 +2206,7 @@ function coopUpdate(e, dt) {
   if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 5);
   if (e.staggerT > 0) e.staggerT = Math.max(0, e.staggerT - dt);
   if (e._spawnT < SPAWN_IN) e._spawnT += dt;
-  e.knockX = 0; e.knockZ = 0; e._rooted = false; e._slow = 1;
+  e.knockX = 0; e.knockZ = 0; e._airY = 0; e._airV = 0; e._rooted = false; e._slow = 1;
   const fz = e.statuses.frozen, calm = e.state === 'dormant' || e.state === 'intro';
   e._frozen = !calm && !!fz && fz.t > 0;
   e._stun = !calm && (e._frozen || e.staggerT > 0 || !!(s && s.stun));

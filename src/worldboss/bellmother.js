@@ -17,6 +17,8 @@ import { toonMat, glowMat, addOutline } from '../toon.js';
 import { dangerWord } from '../gear.js';
 import * as heroes from '../net/heroes.js';
 import * as audio from '../audio.js';
+import { FOES } from './foes.js';
+import { share, guardHp, inReach, bossBar, POKE } from './share.js';
 
 /** Mirror Lake. Team Start may move her: only these numbers. She stands in the water by the shore toward TOWARD. */
 export const LAKE = { x: -165, z: 205 };
@@ -24,7 +26,7 @@ const TOWARD = { x: -211.6, z: 268.2 };
 
 const DEF = {
   id: 'bellmother', name: 'The Bell Mother', title: 'Keeper of the Drowned Bells', tag: 'boss', ai: 'external', external: true, element: 'none',
-  level: 24, hp: 2600, atk: 120, def: 70, poise: 900, radius: 4.2, height: 15, xp: 0, glint: [300, 420], resist: {},
+  level: FOES.bellmother.level, hp: FOES.bellmother.hp, atk: 120, def: 70, poise: 900, radius: 4.2, height: 15, xp: 0, glint: [300, 420], resist: {},
   shield: null, attacks: [], drops: [],
 };
 const MATS = {
@@ -51,23 +53,65 @@ const SEE_FAR = 320, WAKE_NEAR = 20, GIVE_UP = 75, HELP_NEAR = 60, RISE_TIME = 6
 
 let scene = null, rig = null, beacon = null, home = null, fight = null;
 let e = null;
-const B = { bar0: null, phase: 'under', t: 0, rise: 0, yaw: 0, stage: 1, clock: 0, beat: -1, bar: 0, pending: null, lastStrike: -10, roarUntil: 0, stagUntil: 0,
+const B = { bar0: null, seq: 0, seenSeq: -1, told: '', phase: 'under', t: 0, rise: 0, yaw: 0, stage: 1, clock: 0, beat: -1, bar: 0, pending: null, lastStrike: -10, roarUntil: 0, stagUntil: 0,
   activeT: 0, openT: 0, heartHp: 0, heartMax: 0, broke: false, perfect: 0, helped: false, helpers: 0, rang: false, sing: 0, speed: 1,
   flash: 0, jingleT: 1, forced: false, lastMove: null };
 const ground = (x, z) => Math.max(heightAt(x, z), 0);
 
 function save() { const w = G.world; if (!w.worldboss) w.worldboss = {}; if (!w.worldboss[DEF.id]) w.worldboss[DEF.id] = { kills: 0, day: 0 }; return w.worldboss[DEF.id]; }
-function gone() { const s = save(); return s.kills > 0 && (G.time.day - (s.day || 0)) < 1; }
-const dark = () => B.forced || G.time.phase === 'dusk' || G.time.phase === 'night';
+function gone() { if (S.live) return S.gone; const s = save(); return s.kills > 0 && (G.time.day - (s.day || 0)) < 1; }
+const dark = () => B.forced || (S.live && !S.lead && !!farWord && farWord[3] >= 2) || G.time.phase === 'dusk' || G.time.phase === 'night';
 const fighting = () => B.phase === 'roar' || B.phase === 'fight' || B.phase === 'stagger';
 
 function findHome() {
   const dx = TOWARD.x - LAKE.x, dz = TOWARD.z - LAKE.z, l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l;
   let s = 32;
   for (let r = 4; r < 90; r++) if (heightAt(LAKE.x + ux * r, LAKE.z + uz * r) >= 0.3) { s = r; break; }
-  home = { x: LAKE.x + ux * (s - 5), z: LAKE.z + uz * (s - 5) };
+  home = { x: LAKE.x + ux * (s - 3), z: LAKE.z + uz * (s - 3) };      // close enough in that a hero can stand on her shore side: a swimmer cannot swing a sword
   fight = { x: LAKE.x + ux * (s + 8), z: LAKE.z + uz * (s + 8) };
   B.yaw = Math.atan2(ux, uz);
+}
+
+// ---- together (share.js; the server's half is referee.js) ----------------------------------------------------------
+// The lead's game picks the blows. The others hear each one the bar before it lands, start her song on that bar and play the blow.
+const PH = ['under', 'risen', 'roar', 'fight', 'stagger', 'home'], MV = Object.keys(MOVES);
+let farWord = null;
+const S = share(DEF.id, {
+  hp(hp, max, d, by, weak, mine) { if (!e) return; e.maxHp = max; e.hp = hp; if (weak && !mine) hurtHeart(d); },
+  act(a) { farWord = a; follow(); },
+  poke(c, v) {
+    if (!e || !S.lead) return;
+    if (c === POKE.WAKE) wake(); else if (c === POKE.STAGGER) e.staggerT = Math.max(e.staggerT, 1);
+    else if (c === POKE.PARRY && (B.pending || B.activeT > 0)) { B.pending = null; e._atk = null; B.activeT = 0; e.state = 'recover'; B.flash = 1; bell(587.3, 0.4, 3, true); }
+  },
+  take() { B.seq = Math.max(B.seq, B.seenSeq); B.bar0 = null; B.lastStrike = B.bar; B.roarUntil = Math.min(B.roarUntil, B.bar + 2); B.stagUntil = Math.min(B.stagUntil, B.bar + 2); },
+  fall(n) { B.helpers = n - 1; beginSilence(true); },
+  fell() { beginSilence(false); },
+});
+function tellAll() {
+  const ph = PH.indexOf(B.phase); if (ph < 0) return;
+  const a = [home.x, home.z, B.yaw, ph, B.seq, B.stage, B.pending ? MV.indexOf(B.pending.name) : -1, B.broke ? 1 : 0];
+  if (B.pending) for (const q of B.pending.spots) a.push(q.x, q.z);
+  const sig = B.phase + B.seq + B.stage + B.broke + !!B.pending, soon = sig !== B.told; B.told = sig;
+  S.tell(a, soon);
+}
+function follow() {
+  if (!farWord || S.lead || !home || B.phase === 'silence') return;
+  const [, , yaw, ph, seq, stage, mv, broke] = farWord, phase = PH[ph];
+  if (!e) { if (phase === 'under' || B.rise < 1) return; makeEnemy(); if (B.phase === 'rising' || B.phase === 'under') B.phase = 'risen'; }
+  if (broke && !B.broke) breakHeart();
+  if (stage > B.stage && phase === 'roar') { B.stage = stage; stageFx(); return; }
+  B.stage = stage || 1;
+  if (phase === 'roar' && !fighting()) { rise(); return; }
+  if (mv >= 0 && seq !== B.seenSeq) {
+    B.seenSeq = B.seq = seq; if (B.phase !== 'fight') { B.phase = 'fight'; e.invuln = false; e.aggro = true; }
+    const spots = []; for (let i = 8; i + 1 < farWord.length; i += 2) spots.push({ x: farWord[i], z: farWord[i + 1] });
+    B.yaw = yaw; warn(MV[mv], yaw, spots); return;
+  }
+  if (phase === 'stagger' && B.phase !== 'stagger') { B.phase = 'stagger'; B.pending = null; e._atk = null; e.state = 'stagger'; }
+  else if (phase === 'fight' && (B.phase === 'stagger' || B.phase === 'roar')) { B.phase = 'fight'; e.invuln = false; e.aggro = true; e.state = 'chase'; }
+  else if ((phase === 'home' || phase === 'risen') && fighting()) { goHome(); B.phase = phase; }
+  if (phase === 'risen') { B.broke = false; B.heartHp = B.heartMax; B.perfect = 0; }
 }
 
 // ---- bells made in code -------------------------------------------------------------------------------------------
@@ -197,9 +241,10 @@ function makeEnemy() {
   };
   Object.assign(B, { stage: 1, pending: null, broke: false, perfect: 0, helped: false, helpers: 0, openT: 0, activeT: 0 });
   B.heartMax = B.heartHp = Math.round(es.maxHp * 0.15);
+  guardHp(e, S);
   G.sys.enemies.adopt(e);
 }
-function removeEnemy() { const x = e; e = null; if (x && !x.removed && G.sys.enemies) G.sys.enemies.despawn(x); if (G.boss && G.boss.enemy === x) { G.boss.active = false; G.boss.enemy = null; } }
+function removeEnemy() { const x = e; e = null; if (x && !x.removed && G.sys.enemies) G.sys.enemies.despawn(x); bossBar(null, DEF, false); }
 
 const _f = [];
 function fighters() {
@@ -216,6 +261,7 @@ function nearest() {
   return best ? { q: best, d: bd } : null;
 }
 function scaleForHelpers() {
+  if (S.live) { B.helpers = S.helpers; return; }        // the server keeps her health
   const base = enemyStats(DEF, DEF.level).maxHp, want = Math.round(base * (1 + 0.7 * B.helpers));
   if (want === e.maxHp) return;
   const f = e.hp / e.maxHp; e.maxHp = want; e.hp = Math.max(1, Math.round(want * f));
@@ -223,9 +269,12 @@ function scaleForHelpers() {
 
 function wake() {
   if (!e || B.phase !== 'risen') return;
+  if (!S.lead) { S.poke(POKE.WAKE); return; }
+  rise();
+}
+function rise() {
   B.phase = 'roar'; B.clock = 0; B.beat = -1; B.bar = 0; B.roarUntil = 2; B.lastStrike = -10; B.stage = 1; B.bar0 = null;
   e.aggro = true; e.invuln = true; e.state = 'roar';
-  G.boss.active = true; G.boss.enemy = e;
   bell(55, 0.9, 7, true); bell(110, 0.5, 5, false);
   spawn('ring', { x: e.x, z: e.z, radius: 16, speed: 14, dur: 1.2, width: 2 });
   shake(0.3, 0.9);
@@ -237,24 +286,31 @@ function goHome() {
   B.phase = 'home'; B.t = 0; B.pending = null;
   song(0);
   if (e) { e.aggro = false; e.state = 'idle'; e._atk = null; e.invuln = false; }
-  if (G.boss.enemy === e) { G.boss.active = false; G.boss.enemy = null; }
 }
 
 // ---- the blows, one bar ahead ----------------------------------------------------------------------------------------
 function toll() {
   const t = nearest(); if (!t || t.d > 46) return;
   const list = STAGE_MOVES[B.stage], fit = list.filter((m) => MOVES[m].range + DEF.radius >= t.d);
-  const name = fit.length ? fit[(Math.random() * fit.length) | 0] : 'bells', m = MOVES[name];
+  const name = fit.length ? fit[(Math.random() * fit.length) | 0] : 'bells';
   const yaw = Math.atan2(t.q.x - home.x, t.q.z - home.z);
-  B.yaw = yaw; e.yaw = yaw;
-  const pend = { name, yaw, spots: [] };
+  const spots = [];
+  if (name === 'bells') {
+    for (const q of _f.slice(0, 4)) if (Math.hypot(q.x - home.x, q.z - home.z) < 50) spots.push({ x: q.x, z: q.z });
+    for (let i = 0; i < 1 + B.stage; i++) { const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 7; spots.push({ x: t.q.x + Math.cos(a) * r, z: t.q.z + Math.sin(a) * r }); }
+  }
+  B.seq++; B.yaw = yaw;
+  warn(name, yaw, spots);
+}
+/** One bar before a blow: its bell, and its place on the ground. */
+function warn(name, yaw, spots) {
+  const m = MOVES[name], pend = { name, yaw, spots };
+  e.yaw = yaw;
   e._atk = { kind: m.kind, windup: BAR, active: 0.3, reach: m.range, radius: m.range }; e.state = 'windup'; e.stateT = 0;
   if (name === 'sweep') spawn('telegraph', { x: e.x, z: e.z, shape: 'cone', yaw, radius: m.range, arc: m.arc, dur: BAR });
   else if (name === 'veil') spawn('telegraph', { x: e.x, z: e.z, shape: 'line', yaw, length: m.range, width: m.width, dur: BAR });
   else if (name === 'chord') spawn('telegraph', { x: e.x, z: e.z, shape: 'circle', radius: m.range, dur: BAR });
   else {
-    for (const q of _f.slice(0, 4)) if (Math.hypot(q.x - home.x, q.z - home.z) < 50) pend.spots.push({ x: q.x, z: q.z });
-    for (let i = 0; i < 1 + B.stage; i++) { const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 7; pend.spots.push({ x: t.q.x + Math.cos(a) * r, z: t.q.z + Math.sin(a) * r }); }
     for (const s of pend.spots) spawn('telegraph', { x: s.x, z: s.z, shape: 'circle', radius: 3, dur: BAR });
   }
   B.pending = pend; B.lastMove = name;
@@ -286,17 +342,20 @@ function downbeat() {
   if (B.phase === 'stagger') { if (B.bar < B.stagUntil) return; B.phase = 'fight'; e.state = 'chase'; }
   const f = e.hp / e.maxHp, want = f < 0.34 ? 3 : f < 0.67 ? 2 : 1;
   if (want > B.stage) {
-    B.stage = want; B.pending = null; e._atk = null; B.phase = 'roar'; B.roarUntil = B.bar + 2; e.invuln = true; e.state = 'roar';
-    spawn('ring', { x: e.x, z: e.z, radius: 18, speed: 16, dur: 1.2, width: 2.5 }); shake(0.35, 0.8);
-    bell(want === 2 ? 98 : 65.4, 0.8, 6, true);
-    cue(SONG[want]);
-    song(want);
-    emit('toast', { text: want === 2 ? 'The Bell Mother\'s song rises into a storm: her veil pours and all her bells ring.' : 'Her song turns to a lament. Her branches bow; every bar now brings a blow.', kind: 'warn', icon: 'boss' });
-    return;
+    B.stage = want; stageFx(); return;
   }
   if (B.pending) strike();
   const chain = B.stage === 3, gap = B.stage === 1 ? 1 : 0;
   if (!B.pending && (chain || B.bar - B.lastStrike > gap)) toll();
+}
+
+function stageFx() {
+  B.pending = null; e._atk = null; B.phase = 'roar'; B.roarUntil = B.bar + 2; e.invuln = true; e.state = 'roar';
+  spawn('ring', { x: e.x, z: e.z, radius: 18, speed: 16, dur: 1.2, width: 2.5 }); shake(0.35, 0.8);
+  bell(B.stage === 2 ? 98 : 65.4, 0.8, 6, true);
+  cue(SONG[B.stage]);
+  song(B.stage);
+  emit('toast', { text: B.stage === 2 ? 'The Bell Mother\'s song rises into a storm: her veil pours and all her bells ring.' : 'Her song turns to a lament. Her branches bow; every bar now brings a blow.', kind: 'warn', icon: 'boss' });
 }
 
 // ---- hits, the heart, parries ------------------------------------------------------------------------------------------
@@ -304,23 +363,27 @@ function onHit(p) {
   if (!e || !p || p.target !== 'enemy' || p.enemy !== e || !(p.amount > 0)) return;
   B.helped = true;
   if (B.phase === 'risen') wake();
-  if (B.broke || !(B.openT > 0 || B.phase === 'stagger')) return;
-  B.heartHp -= p.amount;           // her heart is open for a moment after each blow
-  if (B.heartHp <= 0) {
-    B.broke = true; B.heartHp = 0; e.defense = Math.round(e.defense * 0.8);
-    B.phase = 'stagger'; B.stagUntil = B.bar + 2; B.pending = null; e._atk = null; e.state = 'stagger'; B.flash = 1;
-    bell(293.7, 0.8, 5, true); bell(440, 0.5, 4, true);
-    emit('toast', { text: 'The crack in her heart-bell rings clear. She sways, listening.', kind: 'good', icon: 'boss' });
-  }
+  const open = B.openT > 0 || B.phase === 'stagger';       // her heart is open for a moment after each blow
+  S.hit(p.amount, open);
+  if (open) hurtHeart(p.amount);
+}
+/** Only the lead's game says when the crack rings clear; the others hear it. */
+function hurtHeart(d) { if (B.broke) return; B.heartHp -= d; if (B.heartHp <= 0 && S.lead) breakHeart(); }
+function breakHeart() {
+  B.broke = true; B.heartHp = 0; e.defense = Math.round(e.defense * 0.8);
+  B.phase = 'stagger'; B.stagUntil = B.bar + 2; B.pending = null; e._atk = null; e.state = 'stagger'; B.flash = 1;
+  bell(293.7, 0.8, 5, true); bell(440, 0.5, 4, true);
+  emit('toast', { text: 'The crack in her heart-bell rings clear. She sways, listening.', kind: 'good', icon: 'boss' });
 }
 function onParry(p) {
   if (!e || !p || p.enemy !== e) return;
   B.helped = true;
   if (p.perfect) B.perfect++;
+  if (!S.lead) S.poke(POKE.PARRY, p.perfect ? 1 : 0);
   if (!(B.pending || B.activeT > 0)) return;
   B.pending = null; e._atk = null; B.activeT = 0; e.state = 'recover';
   const hurt = Math.round(e.maxHp * (p.perfect ? 0.03 : 0.015));
-  e.hp = Math.max(1, e.hp - hurt); if (!B.broke) B.heartHp -= hurt;
+  e.hp = Math.max(1, e.hp - hurt); S.hit(hurt, true); hurtHeart(hurt);
   B.flash = 1;
   bell(587.3, 0.55, 3, true); if (p.perfect) bell(880, 0.35, 3, true);
   spawn('ring', { x: e.x, z: e.z, radius: 7, speed: 12, dur: 0.6, width: 1 });
@@ -328,15 +391,16 @@ function onParry(p) {
 }
 
 // ---- the ending: silence, then one ring --------------------------------------------------------------------------------
-function beginSilence() {
-  if (B.phase === 'silence') return;
+/** paid: in a shared world the server says who helped; alone it is worked out here. */
+function beginSilence(paid) {
+  if (B.phase === 'silence' || !home) return;
   const p = G.player.pos, near = Math.hypot(p.x - home.x, p.z - home.z) < HELP_NEAR;
-  B.endHelped = B.helped || near; B.endRare = B.broke || B.perfect >= 3;
+  B.endHelped = paid === undefined ? B.helped || near : paid; B.rise = 1; farWord = null; B.endRare = B.broke || B.perfect >= 3;
   B.phase = 'silence'; B.t = 0; B.rang = false; B.pending = null;
   removeEnemy();
-  const s = save(); s.kills = (s.kills || 0) + 1; s.day = G.time.day;
+  if (B.endHelped) { const s = save(); s.kills = (s.kills || 0) + 1; s.day = G.time.day; }
   cue(CUES.silence);
-  song(4);
+  if (near) song(4);
   emit('toast', { text: 'The bells fall quiet, one by one.', kind: 'info', icon: 'boss' });
 }
 function lastRing() {
@@ -356,9 +420,19 @@ function lastRing() {
 }
 
 // ---- frame ----------------------------------------------------------------------------------------------------------------
+/** On the other screens: the blow the lead chose lands one bar after its bell. */
+function followStep(dt) {
+  if (e.staggerT > 0) { e.staggerT = 0; S.poke(POKE.STAGGER); }
+  if (B.activeT > 0) { B.activeT -= dt; if (B.activeT <= 0 && !B.pending) { e._atk = null; e.state = 'recover'; } }
+  if (B.openT > 0) B.openT -= dt;
+  e.yaw = B.yaw; e.stateT += dt; B.clock += dt; B.bar = Math.floor(B.clock / BAR);
+  if (B.phase === 'roar' && B.bar >= B.roarUntil) { B.phase = 'fight'; e.invuln = false; e.state = 'chase'; }
+  if (B.pending && e.stateT >= BAR) strike();
+}
 function fightStep(dt) {
   scaleForHelpers();
-  if (e.hp <= e.maxHp * 0.04 || !e.alive) { beginSilence(); return; }
+  if (!S.lead) { followStep(dt); return; }
+  if (!S.live && (e.hp <= e.maxHp * FOES.bellmother.floor || !e.alive)) { beginSilence(); return; }
   const t = nearest();
   if (!t || Math.min(t.d, Math.hypot(G.player.pos.x - fight.x, G.player.pos.z - fight.z)) > GIVE_UP) { goHome(); return; }
   if (e.staggerT > 0 && B.phase === 'fight') { e.staggerT = 0; B.phase = 'stagger'; B.stagUntil = B.bar + 1; B.pending = null; e._atk = null; e.state = 'stagger'; }
@@ -495,6 +569,8 @@ export function update(dt) {
   const live = !!(G.sys.net && G.sys.net.live && G.mode !== 'title' && G.mode !== 'boot');   // others are fighting on while this player reads a menu
   if (!(dt > 0) || !scene || (G.mode !== 'play' && !live) || !G.world || !G.player) return;
   if (!home) findHome();
+  S.tick(inReach(DEF.id, G.player.pos.x, G.player.pos.z));
+  if (S.asking) return;                                    // the room is about to say how she stands
   B.t += dt;
   switch (B.phase) {
     case 'under':
@@ -503,13 +579,13 @@ export function update(dt) {
       break;
     case 'rising':
       B.rise = Math.min(1, B.rise + dt / RISE_TIME);
-      if (!dark()) B.phase = 'sinking';
+      if (!dark() || gone()) B.phase = 'sinking';
       else if (B.rise >= 1) { makeEnemy(); B.phase = 'risen'; bell(73.42, 0.4, 6, false); }
       break;
     case 'risen': {
       if (!e) { makeEnemy(); break; }
-      e.hp = e.maxHp;
-      if (!dark()) { removeEnemy(); B.phase = 'sinking'; break; }
+      if (!S.live) e.hp = e.maxHp;
+      if (!dark() || gone()) { removeEnemy(); B.phase = 'sinking'; break; }
       const p = G.player.pos, opened = Object.keys(G.world.waypoints || {}).length >= 2;   // new players can walk past her
       if (opened && G.player.state !== 'dead' && Math.hypot(p.x - home.x, p.z - home.z) < WAKE_NEAR) wake();
       break;
@@ -521,8 +597,8 @@ export function update(dt) {
       break;
     case 'home':
       if (!e) { B.phase = 'risen'; break; }
-      e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.2 * dt);
-      if (e.hp >= e.maxHp) { B.phase = 'risen'; B.stage = 1; B.broke = false; B.heartHp = B.heartMax; B.perfect = 0; e.defense = enemyStats(DEF, DEF.level).def; }
+      if (!S.live) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.2 * dt);
+      if (S.live ? B.t > 3 : e.hp >= e.maxHp) { S.rest(); B.helped = false; B.phase = 'risen'; B.stage = 1; B.broke = false; B.heartHp = B.heartMax; B.perfect = 0; e.defense = enemyStats(DEF, DEF.level).def; }
       break;
     case 'roar': case 'fight': case 'stagger':
       if (!e) { B.phase = 'risen'; break; }
@@ -533,6 +609,8 @@ export function update(dt) {
       if (B.t > 20) { B.phase = 'under'; B.rise = 0; B.forced = false; }
       break;
   }
+  if (S.live && B.phase !== 'silence') { if (S.lead) tellAll(); else follow(); }
+  if (e) bossBar(e, DEF, fighting() && Math.hypot(G.player.pos.x - fight.x, G.player.pos.z - fight.z) < GIVE_UP, B.stage - 1);
   keepSong();
   pose(dt); poseBeacon(); jingle(dt);
 }

@@ -36,7 +36,7 @@ export function attach(r, s, c, quality = 'high') {
   look.adaptive = false; try { saver.attach({ renderer, scene, look, tune, gpuMs: () => look.stats.gpuMs, freeTargets: () => look.freeTargets(), buildTargets: () => resize(size.w, size.h, size.ratio) }); } catch (err) { console.error('[quality] steps are off:', err); look.adaptive = true; }
 }
 const size = { w: 1, h: 1, ratio: 2, most: 3 }; let plants = 1;
-export function resize(w, h, ratio = 2) { size.w = w; size.h = h; size.ratio = ratio; look.maxRatio = Math.min(ratio, size.most); look.setSize(w, h); }
+export function resize(w, h, ratio = 2) { size.w = w; size.h = h; size.ratio = ratio; look.maxRatio = Math.min(ratio, size.most); look.setSize(w, h); saver.redraw(); }
 /** One of the steps in quality/index.js, below what the player's setting allows. */
 function tune(s) {
   if (s.ratio !== size.most) { size.most = s.ratio; if (size.w > 1) resize(size.w, size.h, size.ratio); }

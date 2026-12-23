@@ -12,6 +12,7 @@ import { heightAt, hashStr } from '../src/core.js';
 import { CAMP_MAP, WAYPOINT_MAP, HERO_IDS, WEAPONS, HEROES, BOSSES, ENEMIES } from '../src/data.js';
 import { PROTOCOL, NET, HIT_KINDS, ENEMY_STATES, EF, PF, NO_TARGET, encodeState, decodeSnapshot } from '../src/net/protocol.js';
 import { MOVE } from './rules.mjs';
+import { healing } from './healchecks.mjs';
 
 const PORT = Number(process.argv[2] || 8781), HOST = '127.0.0.1:' + PORT, T0 = performance.now();
 let failed = 0, passed = 0;
@@ -214,6 +215,7 @@ try {
   const full1 = A.mobs.get(id).hp; A.act('skill'); B.act('skill'); await wait(60); A.hit(id, 60, 'skill', { f: 2 }); await wait(120);
   check('damage reaches both', A.mobs.get(id).hp === full1 - 60 && B.mobs.get(id).hp === full1 - 60, full1 + ' -> ' + B.mobs.get(id).hp);
   const row = B.got('h').l[0]; check('others learn who, what and the aura left behind', row[1] === 0 && row[2] === 3 && row[4] === 60 && row[6] === 1);
+  const told = A.got('h').l[0]; check('everybody is told the same push for a heavy blow, once', row[11] > 2 && row[12] > 0 && told[11] === row[11] && told[12] === row[12], row[11] + ' m/s, up ' + row[12]);
   for (let i = 0; i < 12 && B.mobs.has(id); i++) { B.hit(id, 60); await wait(120); }
   const kill = await until(() => A.got('kill') && B.got('kill'));
   check('it dies once and both are credited', kill && kill.who.sort().join() === '0,1' && kill.by === 1 && A.log.filter((m) => m.t === 'kill').length === 1);
@@ -396,6 +398,9 @@ try {
   const holder = all.find((b) => b.sims.get(camp.id) === b.me); holder.bye();
   const rest = all.filter((b) => b !== holder);
   check('the one moving the camp leaves: exactly one other takes it', await until(() => rest.filter((b) => b.sims.get(camp.id) === b.me).length === 1 && new Set(rest.map((b) => b.sims.get(camp.id))).size === 1));
+
+  part('Healing');
+  await healing({ Bot, hero, hub, check, wait, until });
 
   part('A boss');
   const [q, r2] = rest, ar = BOSSES.bramblemaw.arena; await wait(1500); for (const b of [q, r2]) { b.path = null; b.roam = false; b.lamp('wl_fen_deep'); }

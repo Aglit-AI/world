@@ -25,12 +25,9 @@ export function boomClear(world, heightAt, ox, oy, oz, dx, dy, dz, dist) {
   const hl = Math.hypot(dx, dz) || 1, hx = dx / hl, hz = dz / hl;
   for (let t = BOOM.from; t <= dist + 1e-6; t += BOOM.step) {
     const x = ox + dx * t, z = oz + dz * t, y = oy + dy * t;
-    if (y - heightAt(x, z) > BOOM.over) {
-      if (world.roofTop && y <= world.roofTop(x, z) + 0.3) return stopAt(t);
-      continue;
-    }
+    if (y - heightAt(x, z) > BOOM.over && !(world.builtAt && world.builtAt(x, z, y))) continue;       // over the trees; walls and roofs have their own height (climb/)
     _p.x = x; _p.z = z; _p.hit = false;
-    world.resolveCircle(x, z, BOOM.probe, _p);
+    world.resolveCircle(x, z, BOOM.probe, _p, y);
     if (!_p.hit) continue;
     const px = _p.x - x, pz = _p.z - z, len = Math.hypot(px, pz);
     const along = len > 1e-4 ? (px * hx + pz * hz) / len : 0;

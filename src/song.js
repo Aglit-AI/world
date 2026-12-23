@@ -8,12 +8,14 @@
 // cannot be played leaves the composed score playing, exactly as before.
 // =============================================================================
 import { on } from './core.js';
-import { bossSongActive } from './bossong.js';
+import { bossSongActive, TRYING, TRY_DIR } from './bossong.js';
 
 const DIR = new URL('../assets/music/', import.meta.url), LEVEL = 0.5, FADE = 1.6, FIGHT_IN = 0.3, LINGER = 3.5, HUNT_QUIET = 30, RETRY = 20;
 const MAIN = 'woodland-serenity';
 const FILES = { title: MAIN, meadow: MAIN, crown: MAIN, village: 'home', highlands: 'highlands', marsh: 'marsh', badlands: 'badlands', peak: 'peak', fight: 'fight', boss: 'boss' };
 const BATTLE = { fight: true, boss: true };
+// Both battle songs open with one blow and then several quiet seconds. A fight should start in full swing, and stay there each time round.
+const ENTRY = TRYING ? {} : { fight: 7.03, boss: 5.95 };   // seconds into the file: the first full bar (the songs being tried start on it)
 
 const tracks = {};               // file name -> { state, el, gain, pauseAt }
 let cur = null, key = null, place = null, battle = null, battleUntil = 0, hunt = false, lastFight = 0, now0 = 0;
@@ -32,7 +34,7 @@ for (const type of ['pointerdown', 'keydown', 'touchend']) addEventListener(type
 async function load(ac, out, name) {
   const t = track(name); t.state = 'loading';
   try {
-    const r = await fetch(new URL(name + '.m4a', DIR)); if (!r.ok) throw new Error('HTTP ' + r.status);
+    const r = await fetch(new URL(name + '.m4a', TRYING && BATTLE[name] ? TRY_DIR : DIR)); if (!r.ok) throw new Error('HTTP ' + r.status);
     const el = new Audio(URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'audio/mp4' })));   // a blob can always be rewound, whatever the server supports
     el.loop = true; el.preload = 'auto';
     await new Promise((ok, no) => { el.addEventListener('canplay', ok, { once: true }); el.addEventListener('error', () => no(new Error('this browser cannot play it')), { once: true }); setTimeout(ok, 8000); el.load(); });   // some browsers say 'canplay' only after play()
@@ -84,7 +86,7 @@ export function song(ac, out, want, now) {
   const boss = bossSongActive();                                                                   // a boss song (src/bossong.js) carries the fight
   if (boss) name = null;
   switchTo(name, now, fast);
-  if (cur) { const el = tracks[cur].el; if (el.paused) { const p = el.play(); if (p && p.catch) p.catch(() => { /* waits for the first key or click */ }); } }
+  if (cur) { const el = tracks[cur].el, from = ENTRY[cur] || 0; if (from && el.currentTime < from - 0.1 && !el.seeking) el.currentTime = from; if (el.paused) { const p = el.play(); if (p && p.catch) p.catch(() => { /* waits for the first key or click */ }); } }
   for (const n in tracks) { const t = tracks[n]; if (n !== cur && t.pauseAt && now > t.pauseAt) { t.pauseAt = 0; t.el.pause(); } }   // goes on from the same bar next time
   return !!cur || boss;
 }

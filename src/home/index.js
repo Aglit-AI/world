@@ -5,6 +5,7 @@
 // =============================================================================
 import { G, C, HOME_LOT, TERRAIN, heightAt, slopeAt, on, emit } from '../core.js';
 import * as world from '../world.js';
+import * as climb from '../climb/index.js';
 import * as stage from '../anime/env/stage.js';
 import { createPlot, W, D, WHY } from './plot.js';
 import { MODULES } from './catalog.js';
@@ -23,21 +24,25 @@ const natural = (x, z) => heightAt(x, z);                     // only called whi
 
 // ---------- colliders: circles and boxes in a coarse grid ----------
 const CS = 4, GX = Math.ceil((X1 - X0) / CS) + 2, GZ = Math.ceil((Z1 - Z0) / CS) + 2; let shapes = [], grid = Array.from({ length: GX * GZ }, () => []);
+const OPEN = { lo: -Infinity, top: Infinity, kind: 'thing' };
 const add = {
-  circle(x, z, r, ref = null) { put({ x, z, r, ref }, r); }, box(x, z, hx, hz, ry = 0, ref = null) { put({ x, z, hx, hz, c: Math.cos(ry), s: Math.sin(ry), ref }, Math.hypot(hx, hz)); },
+  // t: heights for feet and hands { lo, top, kind, ridge, rise } in world metres (climb/solids.js); without it nobody gets over
+  circle(x, z, r, ref = null, t = null) { put({ x, z, r, ref, ...OPEN, ...t }, r); }, box(x, z, hx, hz, ry = 0, ref = null, t = null) { put({ x, z, hx, hz, c: Math.cos(ry), s: Math.sin(ry), ref, ...OPEN, ...t }, Math.hypot(hx, hz)); },
 };
 function put(q, reach) { shapes.push(q); const R = reach + 1; for (let j = gridAt(q.z - R - Z0, GZ); j <= gridAt(q.z + R - Z0, GZ); j++) for (let i = gridAt(q.x - R - X0, GX); i <= gridAt(q.x + R - X0, GX); i++) grid[j * GX + i].push(q); }
 const gridAt = (v, n) => { const k = Math.floor(v / CS) + 1; return k < 0 ? 0 : k >= n ? n - 1 : k; };
+climb.addSource({ near(x, z, r, visit) { if (!shown || x < X0 - 3 || x > X1 + 3 || z < Z0 - 3 || z > Z1 + 3) return; for (let j = gridAt(z - r - Z0, GZ); j <= gridAt(z + r - Z0, GZ); j++) for (let i = gridAt(x - r - X0, GX); i <= gridAt(x + r - X0, GX); i++) for (const q of grid[j * GX + i]) if (!q.inside || !inHouse()) visit(q); } });   // the roof is lifted off while the hero is inside
+const inHouse = () => { const h = part('house'); return !!(h && h.active); };
 function rebuildColliders() {
   shapes = []; for (const g of grid) g.length = 0; land.gateSolids(add);
-  plot.wild.forEach((q, n) => { if (q.r && plot.wildShown(n)) add.circle(X0 + q.x, Z0 + q.z, q.r, 'wild'); });
+  plot.wild.forEach((q, n) => { if (q.r && plot.wildShown(n)) add.circle(X0 + q.x, Z0 + q.z, q.r, 'wild', { kind: 'plant' }); });
   for (const m of mods) if (m.colliders) safe(m, 'colliders', add);
 }
 /** Push a circle out of everything solid on the lot. The hook world.resolveCircle asks. */
 export function collide(x, z, r, out) {
   if (!shown || x < X0 - 2 || x > X1 + 2 || z < Z0 - 2 || z > Z1 + 2) return false; const list = grid[gridAt(z - Z0, GZ) * GX + gridAt(x - X0, GX)]; let px = x, pz = z, hit = false; if (r > 1) r = 1;
   for (let n = 0; n < list.length; n++) { const q = list[n]; let dx = px - q.x, dz = pz - q.z;
-    if (q.r !== undefined) { const rr = r + q.r, d2 = dx * dx + dz * dz; if (d2 >= rr * rr) continue; const d = Math.sqrt(d2); if (d > 1e-4) { px = q.x + dx / d * rr; pz = q.z + dz / d * rr; } else px += rr; hit = true; continue; }
+    if (q.high) continue; if (q.r !== undefined) { const rr = r + q.r, d2 = dx * dx + dz * dz; if (d2 >= rr * rr) continue; const d = Math.sqrt(d2); if (d > 1e-4) { px = q.x + dx / d * rr; pz = q.z + dz / d * rr; } else px += rr; hit = true; continue; }
     let lx = dx * q.c - dz * q.s, lz = dx * q.s + dz * q.c; const qx = lx < -q.hx ? -q.hx : lx > q.hx ? q.hx : lx, qz = lz < -q.hz ? -q.hz : lz > q.hz ? q.hz : lz, ex = lx - qx, ez = lz - qz, d2 = ex * ex + ez * ez; if (d2 >= r * r) continue;
     if (d2 > 1e-8) { const d = Math.sqrt(d2), f = (r - d) / d; lx += ex * f; lz += ez * f; } else if (q.hx - Math.abs(lx) < q.hz - Math.abs(lz)) lx = (lx < 0 ? -1 : 1) * (q.hx + r); else lz = (lz < 0 ? -1 : 1) * (q.hz + r);
     px = q.x + lx * q.c + lz * q.s; pz = q.z - lx * q.s + lz * q.c; hit = true; }

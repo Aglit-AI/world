@@ -5,7 +5,7 @@
 // three perfect parries add the rarer part. Strength is gear only: its strength number is shown as a danger word.
 //
 // The first one is Wyndlass, the Ridge Bellows, on the highlands west of Pinecrown Gate.
-// Shared rooms: until the server owns boss health (TEAMS.md request to Together), each player runs it locally.
+// In a shared world everybody fights the same one: share.js here, referee.js on the server.
 import * as THREE from 'three';
 import { G, on, emit, heightAt, grant, enemyStats } from '../core.js';
 import { ITEMS } from '../data.js';
@@ -15,13 +15,16 @@ import { dangerWord } from '../gear.js';
 import { resolveCircle } from '../world.js';
 import * as heroes from '../net/heroes.js';
 import * as bellmother from './bellmother.js';
+import * as monsters from '../monsters/index.js';
+import { FOES } from './foes.js';
+import { share, guardHp, inReach, bossBar, POKE } from './share.js';
 
-/** Home ground. Team Start may move it: only these numbers. */
-export const HOME = { x: -372, z: 112, r: 30 };
+/** Home ground. Team Start may move it: the numbers are in foes.js. */
+export const HOME = { ...FOES.wyndlass.home, r: 30 };
 
 const DEF = {
   id: 'wyndlass', name: 'Wyndlass', title: 'the Ridge Bellows', tag: 'boss', ai: 'external', external: true, element: 'none',
-  level: 22, hp: 2300, atk: 125, def: 75, poise: 700, radius: 3.2, height: 6.2, xp: 0, glint: [300, 420], resist: {},
+  level: FOES.wyndlass.level, hp: FOES.wyndlass.hp, atk: 125, def: 75, poise: 700, radius: 3.2, height: 6.2, xp: 0, glint: [300, 420], resist: {},
   shield: null, attacks: [], drops: [],
 };
 const MATS = {
@@ -48,12 +51,52 @@ const STAGE_MOVES = [null, ['claw', 'charge', 'gust', 'stomp'], ['claw', 'charge
 let scene = null, rig = null, beacon = null;
 let e = null;                         // the enemy record while it exists
 const B = { phase: 'rest', t: 0, move: null, moveT: 0, stage: 1, lungHp: 0, lungMax: 0, broke: false, perfect: 0, helped: false, helpers: 0,
-  rocks: [], galeLeft: 0, ty: 0, tx: 0, tz: 0, deadT: 0, breath: 0, hitThisMove: false };
+  rocks: [], seq: 0, seenSeq: -1, told: '', galeLeft: 0, ty: 0, tx: 0, tz: 0, deadT: 0, breath: 0, hitThisMove: false };
 const out = { x: 0, z: 0, hit: false };
 const ground = (x, z) => Math.max(heightAt(x, z), 0);
 
 function save() { const w = G.world; if (!w.worldboss) w.worldboss = {}; if (!w.worldboss[DEF.id]) w.worldboss[DEF.id] = { kills: 0, day: 0 }; return w.worldboss[DEF.id]; }
-function gone() { const s = save(); return s.kills > 0 && (G.time.day - (s.day || 0)) < 1; }
+function gone() { if (S.live) return S.gone; const s = save(); return s.kills > 0 && (G.time.day - (s.day || 0)) < 1; }
+
+// ---- together ---------------------------------------------------------------------------------------------------
+// The lead's game sends how it stands, a new `seq` with every blow; the others play the same blow against their own hero.
+const PH = ['rest', 'roar', 'chase', 'windup', 'active', 'recover', 'stagger', 'home', 'dead'], MV = Object.keys(MOVES);
+let far = null;                       // the last word from the lead
+const S = share(DEF.id, {
+  hp(hp, max, d, by, weak, mine) { if (!e || B.phase === 'dead') return; e.maxHp = max; e.hp = hp; if (weak && !mine) hurtLungs(d); },
+  act(a) { far = a; follow(); },
+  poke(c, v) {
+    if (!e || !S.lead) return;
+    if (c === POKE.WAKE) wake(); else if (c === POKE.STAGGER) e.staggerT = Math.max(e.staggerT, 1);
+    else if (c === POKE.PARRY && (B.phase === 'windup' || B.phase === 'active')) giveWay();
+  },
+  take() { B.seq = Math.max(B.seq, B.seenSeq); },
+  fall(n) { B.helpers = n - 1; if (!e) makeEnemy(); die(true); },
+  fell() { if (e) die(false); },
+});
+function tellAll() {
+  const a = [e.x, e.z, e.yaw, PH.indexOf(B.phase), B.seq, B.stage, MV.indexOf(B.move), B.broke ? 1 : 0, B.t];
+  for (const q of B.rocks) a.push(q.x, q.z);
+  const sig = B.phase + B.seq + B.stage + B.broke, soon = sig !== B.told; B.told = sig;
+  S.tell(a, soon);
+}
+function follow() {
+  if (!e || !far || S.lead || B.phase === 'dead') return;
+  const [x, z, yaw, ph, seq, stage, mv, broke] = far, phase = PH[ph];
+  if (broke && !B.broke) breakLungs();
+  if (phase === 'rest' && B.broke) { B.broke = false; B.lungHp = B.lungMax; B.perfect = 0; e.defense = enemyStats(DEF, DEF.level).def; if (rig) rig.lungs.scale.setScalar(1); }
+  if (stage > B.stage && phase === 'roar') { B.stage = stage; stageFx(); } else B.stage = stage || 1;
+  if (phase === 'windup' && seq !== B.seenSeq) {
+    B.seenSeq = B.seq = seq; e.x = x; e.z = z; B.rocks.length = 0;
+    for (let i = 9; i + 1 < far.length; i += 2) B.rocks.push({ x: far[i], z: far[i + 1] });
+    begin(MV[mv] || 'claw', null, yaw); return;
+  }
+  const mine = B.phase === 'windup' || B.phase === 'active' || (B.phase === 'recover' && phase !== 'chase');
+  if (mine && (phase === 'windup' || phase === 'active' || phase === 'recover')) return;       // this screen is playing that blow already
+  if (phase === B.phase || phase === 'windup' || phase === 'active') return;
+  if (phase === 'roar' && (B.phase === 'rest' || B.phase === 'home')) { rise(); return; }
+  B.phase = phase; B.t = 0; e.state = phase; e._atk = null; e.aggro = phase !== 'rest' && phase !== 'home'; e.invuln = phase === 'roar';
+}
 
 // ---- look ------------------------------------------------------------------------------------------------------
 function buildRig() {
@@ -113,9 +156,11 @@ function makeEnemy() {
   Object.assign(B, { phase: 'rest', t: 0, move: null, stage: 1, broke: false, perfect: 0, helped: false, helpers: 0, deadT: 0, galeLeft: 0 });
   B.lungMax = B.lungHp = Math.round(es.maxHp * 0.16);
   if (rig) { rig.lungs.visible = true; rig.lungs.scale.setScalar(1); }
+  guardHp(e, S);
   G.sys.enemies.adopt(e);
+  follow();
 }
-function removeEnemy() { if (e && !e.removed && G.sys.enemies) G.sys.enemies.despawn(e); e = null; }
+function removeEnemy() { if (e && !e.removed && G.sys.enemies) G.sys.enemies.despawn(e); e = null; bossBar(null, DEF, false); }
 
 /** Where everyone who might fight it stands: this hero first, then friends in the room. */
 function fighters(list) {
@@ -136,22 +181,25 @@ function nearestFighter() {
 
 /** More helpers, more health; the share already taken stays taken. */
 function scaleForHelpers() {
+  if (S.live) { B.helpers = S.helpers; return; }        // the server keeps its health
   const base = enemyStats(DEF, DEF.level).maxHp, want = Math.round(base * (1 + 0.7 * B.helpers));
   if (want === e.maxHp) return;
   const f = e.hp / e.maxHp; e.maxHp = want; e.hp = Math.max(1, Math.round(want * f));
 }
 
 function wake() {
-  if (!e || B.phase !== 'rest') return;
+  if (!e || (B.phase !== 'rest' && B.phase !== 'home')) return;
+  if (!S.lead) { S.poke(POKE.WAKE); return; }
+  rise();
+}
+function rise() {
   B.phase = 'roar'; B.t = 0; e.aggro = true; e.invuln = true; e.state = 'roar';
-  G.boss.active = true; G.boss.enemy = e;
   spawn('ring', { x: e.x, z: e.z, radius: 14, speed: 18, dur: 0.9, width: 2 });
   shake(0.45, 0.8);
   emit('toast', { text: DEF.name + ', ' + DEF.title + ', wakes.', kind: 'warn', icon: 'boss' });
 }
 function goHome() {
   B.phase = 'home'; e.aggro = false; e.state = 'idle'; e._atk = null; B.move = null;
-  if (G.boss.enemy === e) { G.boss.active = false; G.boss.enemy = null; }
 }
 
 // ---- attacks ---------------------------------------------------------------------------------------------------
@@ -162,10 +210,12 @@ function pick(d) {
   if (B.stage >= 3 && d < 9 && Math.random() < 0.35) return 'gale';
   return pool[(Math.random() * pool.length) | 0];
 }
-function begin(name, tgt) {
+function begin(name, tgt, faced) {
   const m = MOVES[name], fast = B.stage === 3 ? 0.85 : 1;
   B.move = name; B.phase = 'windup'; B.t = 0; B.hitThisMove = false;
-  B.tx = tgt.x; B.tz = tgt.z; e.yaw = Math.atan2(tgt.x - e.x, tgt.z - e.z);
+  if (tgt) { B.tx = tgt.x; B.tz = tgt.z; B.seq++; }
+  e.yaw = tgt ? Math.atan2(tgt.x - e.x, tgt.z - e.z) : faced;
+  if (tgt && name !== 'rocks') B.rocks.length = 0;
   e._atk = { kind: m.kind, windup: m.windup * fast, active: m.active, reach: m.range, radius: m.range };
   e.state = 'windup'; e.stateT = 0;
   const dur = m.windup * fast, yaw = e.yaw;
@@ -173,9 +223,9 @@ function begin(name, tgt) {
   else if (name === 'charge' || name === 'gust') spawn('telegraph', { x: e.x, z: e.z, shape: 'line', yaw, length: m.range, width: name === 'charge' ? 5 : 3.2, dur });
   else if (name === 'stomp' || name === 'gale') spawn('telegraph', { x: e.x, z: e.z, shape: 'circle', radius: m.range, dur });
   else if (name === 'rocks') {
-    B.rocks.length = 0;
-    const n = 3 + B.stage;
-    for (let i = 0; i < n; i++) {
+    if (tgt) B.rocks.length = 0;
+    for (const q of B.rocks) spawn('telegraph', { x: q.x, z: q.z, shape: 'circle', radius: 3, dur });
+    for (let i = 0; tgt && i < 3 + B.stage; i++) {
       const a = Math.random() * Math.PI * 2, r = i === 0 ? 0 : 3 + Math.random() * 7;
       const x = tgt.x + Math.cos(a) * r, z = tgt.z + Math.sin(a) * r;
       B.rocks.push({ x, z }); spawn('telegraph', { x, z, shape: 'circle', radius: 3, dur });
@@ -210,15 +260,15 @@ function onHit(p) {
   if (!e || !p || p.target !== 'enemy' || p.enemy !== e || !(p.amount > 0)) return;
   B.helped = true;
   if (B.phase === 'rest') wake();
-  if (B.broke) return;
   // the lungs are high on its back: blows from behind or from above find them
   const hx = p.x !== undefined ? p.x : G.player.pos.x, hz = p.z !== undefined ? p.z : G.player.pos.z;
   const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw), dx = hx - e.x, dz = hz - e.z;
   const behind = (dx * fx + dz * fz) < -0.5, high = G.player.pos.y > e.y + 3.5;
-  if (!behind && !high && e.staggerT <= 0) return;
-  B.lungHp -= p.amount;
-  if (B.lungHp <= 0) breakLungs();
+  S.hit(p.amount, behind || high || B.phase === 'stagger');
+  if (behind || high || B.phase === 'stagger' || e.staggerT > 0) hurtLungs(p.amount);
 }
+/** Only the lead's game says when they burst; the others hear it. */
+function hurtLungs(d) { if (B.broke) return; B.lungHp -= d; if (B.lungHp <= 0 && S.lead) breakLungs(); }
 function breakLungs() {
   B.broke = true; B.lungHp = 0;
   if (rig) rig.lungs.scale.set(0.55, 0.35, 0.8);
@@ -231,18 +281,21 @@ function onParry(p) {
   if (!e || !p || p.enemy !== e) return;
   B.helped = true;
   if (p.perfect) B.perfect++;
-  if (B.phase === 'windup' || B.phase === 'active') { B.phase = 'recover'; B.t = 0; e._atk = null; e.state = 'recover'; B.galeLeft = 0; }
+  if (!S.lead) S.poke(POKE.PARRY, p.perfect ? 1 : 0);
+  if (B.phase === 'windup' || B.phase === 'active') giveWay();
 }
+function giveWay() { B.phase = 'recover'; B.t = 0; e._atk = null; e.state = 'recover'; B.galeLeft = 0; }
 
-function die() {
-  if (!e) return;
+/** paid: in a shared world the server says who helped; alone it is worked out here. */
+function die(paid) {
+  if (!e || B.phase === 'dead') return;
   B.phase = 'dead'; B.deadT = 0; e.alive = false; e.hp = 0; e._atk = null;
-  if (G.boss.enemy === e) { G.boss.active = false; G.boss.enemy = null; }
-  const s = save(); s.kills = (s.kills || 0) + 1; s.day = G.time.day;
+  bossBar(e, DEF, false);
   shake(0.6, 0.8);
   // sure drops to everyone who helped (each player grants their own until the server decides drops)
   const near = Math.hypot(G.player.pos.x - e.x, G.player.pos.z - e.z) < HELP_NEAR;
-  if (B.helped || near) {
+  if (paid === undefined ? B.helped || near : paid) {
+    const s = save(); s.kills = (s.kills || 0) + 1; s.day = G.time.day;
     grant(MATS.plume.id, MATS.plume.n, 'worldboss');
     const rare = B.broke || B.perfect >= 3;
     if (rare) grant(MATS.lung.id, MATS.lung.n, 'worldboss');
@@ -259,26 +312,26 @@ function step(dt) {
   B.t += dt; e.stateT += dt;
   if (B.phase === 'dead') { B.deadT += dt; if (B.deadT > 8) removeEnemy(); return; }
   if (!e.alive) { die(); return; }
+  if (!S.lead) { followStep(dt); return; }
   if (B.phase === 'rest') {
     const opened = Object.keys(G.world.waypoints || {}).length >= 2;    // new players can walk past it
     if (opened && myD < WAKE_NEAR && G.player.state !== 'dead') wake();
-    e.hp = e.maxHp; return;
+    if (!S.live) e.hp = e.maxHp;
+    return;
   }
   if (B.phase === 'home') {
     const hd = Math.hypot(HOME.x - e.x, HOME.z - e.z);
     if (hd > 1) moveToward(HOME.x, HOME.z, 6, dt);
-    e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.15 * dt);
-    if (hd <= 1 && e.hp >= e.maxHp) { B.phase = 'rest'; B.stage = 1; B.broke = false; B.lungHp = B.lungMax; B.perfect = 0; if (rig) rig.lungs.scale.setScalar(1); e.defense = enemyStats(DEF, DEF.level).def; }
-    const t = nearestFighter(); if (t && t.d < WAKE_NEAR && myD < WAKE_NEAR) { B.phase = 'rest'; wake(); }
+    if (!S.live) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.15 * dt);
+    if (hd <= 1 && (S.live || e.hp >= e.maxHp)) { S.rest(); B.helped = false; B.phase = 'rest'; B.stage = 1; B.broke = false; B.lungHp = B.lungMax; B.perfect = 0; if (rig) rig.lungs.scale.setScalar(1); e.defense = enemyStats(DEF, DEF.level).def; }
+    const t = nearestFighter(); if (t && t.d < WAKE_NEAR && myD < WAKE_NEAR) wake();
     return;
   }
   scaleForHelpers();
   // stages at two thirds and one third
   const f = e.hp / e.maxHp, want = f < 0.34 ? 3 : f < 0.67 ? 2 : 1;
   if (want > B.stage && (B.phase === 'chase' || B.phase === 'recover')) {
-    B.stage = want; B.phase = 'roar'; B.t = 0; e.invuln = true; e._atk = null; e.state = 'roar';
-    spawn('ring', { x: e.x, z: e.z, radius: 16, speed: 20, dur: 1, width: 2.5 }); shake(0.5, 0.9);
-    emit('toast', { text: want === 2 ? 'Wyndlass draws a deeper breath: stones start to fly.' : 'Wyndlass howls into a gale: it spins its wind around it.', kind: 'warn', icon: 'boss' });
+    B.stage = want; stageFx();
   }
   const t = nearestFighter();
   if (!t || Math.min(myD, t.d) > GIVE_UP) { e.invuln = false; goHome(); return; }
@@ -292,7 +345,6 @@ function step(dt) {
     if (choose && (t.d < 9 || B.t > 2.2)) { begin(pick(t.d), t.q); return; }
     if (t.d > 6) moveToward(t.q.x, t.q.z, B.stage === 3 ? 6.2 : 4.6, dt);
   } else if (B.phase === 'windup') {
-    if (B.move === 'claw' || B.move === 'stomp') e.yaw = turnTo(e.yaw, Math.atan2(t.q.x - e.x, t.q.z - e.z), 1.2 * dt);
     if (B.t >= m.windup * fast) { B.phase = 'active'; B.t = 0; e.state = 'active'; e.stateT = 0; strike(); }
   } else if (B.phase === 'active') {
     if (B.move === 'charge') { const sp = m.range / m.active; moveToward(e.x + Math.sin(e.yaw) * 50, e.z + Math.cos(e.yaw) * 50, sp, dt); }
@@ -301,6 +353,25 @@ function step(dt) {
     if (B.move === 'gale' && B.galeLeft > 1) { B.galeLeft--; begin('gale', t.q); return; }
     if (B.t >= m.recover * fast) { B.galeLeft = 0; B.phase = 'chase'; B.t = 0; e.state = 'chase'; }
   }
+}
+function stageFx() {
+  B.phase = 'roar'; B.t = 0; e.invuln = true; e._atk = null; e.state = 'roar';
+  spawn('ring', { x: e.x, z: e.z, radius: 16, speed: 20, dur: 1, width: 2.5 }); shake(0.5, 0.9);
+  emit('toast', { text: B.stage === 2 ? 'Wyndlass draws a deeper breath: stones start to fly.' : 'Wyndlass howls into a gale: it spins its wind around it.', kind: 'warn', icon: 'boss' });
+}
+/** On the other screens: the lead decides, this game plays the blow that has begun and walks along behind. */
+function followStep(dt) {
+  const m = B.move && MOVES[B.move], fast = B.stage === 3 ? 0.85 : 1;
+  if (e.staggerT > 0) { e.staggerT = 0; S.poke(POKE.STAGGER); }
+  if (B.phase === 'windup') { if (B.t >= m.windup * fast) { B.phase = 'active'; B.t = 0; e.state = 'active'; e.stateT = 0; strike(); } return; }
+  if (B.phase === 'active') {
+    if (B.move === 'charge') moveToward(e.x + Math.sin(e.yaw) * 50, e.z + Math.cos(e.yaw) * 50, m.range / m.active, dt);
+    if (B.t >= m.active) { B.phase = 'recover'; B.t = 0; e.state = 'recover'; e._atk = null; }
+    return;
+  }
+  if (B.phase === 'recover' && B.t > 1.5) B.phase = 'chase';
+  if (B.phase === 'roar') { if (B.t > 1.6) { e.invuln = false; B.phase = 'chase'; B.t = 0; e.state = 'chase'; } }
+  if (far) { const k = Math.min(1, dt * 7); e.x += (far[0] - e.x) * k; e.z += (far[1] - e.z) * k; e.yaw = turnTo(e.yaw, far[2], 4 * dt); }
 }
 function turnTo(a, b, k) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + Math.max(-k, Math.min(k, d)); }
 function moveToward(x, z, sp, dt) {
@@ -362,14 +433,15 @@ export function word() {
   if (!e || B.phase === 'rest' || B.phase === 'home') return 'resting';
   return Math.hypot(G.player.pos.x - e.x, G.player.pos.z - e.z) < 40 ? 'fighting' : 'awake';
 }
-/** Map marker: same mk() as ui.js uses for the rest. */
+/** Map markers: same mk() as ui.js uses for the rest. The big wild monsters come with them. */
 export function mapHtml(mk, icon) {
-  return bellmother.mapHtml(mk, icon) + mk(HOME.x, HOME.z, 'mk-boss' + (gone() ? ' done' : ''), icon('boss', gone() ? '#b9b4c8' : '#e8432e'), 'wb:' + DEF.id,
+  return bellmother.mapHtml(mk, icon) + monsters.mapHtml(mk, icon) + mk(HOME.x, HOME.z, 'mk-boss' + (gone() ? ' done' : ''), icon('boss', gone() ? '#b9b4c8' : '#e8432e'), 'wb:' + DEF.id,
     DEF.name + ', ' + DEF.title + ' (' + dangerWord(DEF.level) + ', ' + word() + ')');
 }
 /** The card beside the map when its marker is picked. */
 export function mapCard(id) {
   if (id === 'bellmother') return bellmother.mapCard(id);
+  if (id.startsWith('mon_')) return monsters.mapCard(id.slice(4));
   if (id !== DEF.id) return '';
   const s = save(), w = word();
   return '<div class="q-type">World foe · ' + dangerWord(DEF.level) + '</div><div class="q-name">' + DEF.name + '</div>' +
@@ -406,10 +478,17 @@ export function init(ctx) {
 }
 
 export function update(dt) {
-  if (!(dt > 0) || !scene) return;
+  if (!(dt > 0) || !scene || !G.world || G.mode === 'title' || G.mode === 'boot') return;
+  S.tick(inReach(DEF.id, G.player.pos.x, G.player.pos.z));
+  if (S.asking) return;                                    // the room is about to say how it stands
+  if (e && B.phase === 'rest' && gone()) removeEnemy();
   bellmother.update(dt);
-  if (!e && !gone() && G.mode === 'play' && G.sys.enemies && G.world) makeEnemy();
-  if (e && !e.removed) { step(dt); if (e) pose(dt); }
+  if (!e && !gone() && (G.mode === 'play' || S.live) && G.sys.enemies && G.world) makeEnemy();
+  if (e && !e.removed) {
+    step(dt);
+    if (e && S.lead && S.live && B.phase !== 'dead') tellAll();
+    if (e) { const f = B.phase !== 'rest' && B.phase !== 'home' && B.phase !== 'dead'; bossBar(e, DEF, f && Math.hypot(G.player.pos.x - e.x, G.player.pos.z - e.z) < GIVE_UP, B.stage - 1); pose(dt); }
+  }
   else if (rig) rig.root.visible = false;
   poseBeacon(dt);
 }

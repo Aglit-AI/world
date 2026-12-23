@@ -5,7 +5,11 @@
 // =============================================================================
 import { cleanLook } from '../pet/look.js';
 
-export const SHAPE_IDS = Object.freeze(['veyrhowl', 'slime']);
+export const SHAPE_IDS = Object.freeze([
+  'veyrhowl', 'slime', 'mudgulp', 'kilnwallow',
+  'haybellow', 'kilnhorn', 'cragwhistle', 'mossmantle', 'thistlehop', 'conebrisk', 'wickfrog', 'cinderpip',
+  'cluckhorn', 'plumebuck', 'kilnscale', 'domewaddle', 'curlbeak', 'ringstilt', 'hushfin', 'fleecoil', 'jackadune', 'mothkit', 'glimmerfrill',
+]);
 const KNOWN = new Set(SHAPE_IDS);
 
 /** Whatever comes in, out comes a complete, allowed choice or null. A slime's name is dropped: strangers never see words from it. */

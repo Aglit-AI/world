@@ -11,8 +11,15 @@ import { PHRASES } from '../src/net/protocol.js';
 import { addHunts, huntTick, huntUnseat } from './hunts.mjs';
 import { addPlay, playTick, playUnseat, playWelcome } from '../src/play/referee.js';
 import { addRide, rideCard } from '../src/mount/relay.js';
+import { addShape, shapeCard } from '../src/shapes/relay.js';
+import { addFit, fitCard } from '../src/wardrobe/relay.js';
+import { addHeals, healAct, healTick } from './heals.mjs';
+import { addInvent, inventTick, inventUnseat, inventWelcome } from '../src/invent/referee.js';
+import { pushFor } from './push.mjs';
 import { addBuild, buildWelcome, buildUnseat, buildScope } from './build.mjs';
+import { addVillages, villageTick, villageWelcome } from './village.mjs';
 import { ROOM_TALK, ADDR_TALK, SAME_MS, screen, print, nearby, Mutes } from './talk.mjs';
+import { addFoes, foesTick, foesUnseat } from '../src/worldboss/referee.js';
 
 const isLoopback = (ip) => ip === '::1' || ip.startsWith('127.') || ip.startsWith('::ffff:127.');
 const { CAMPS, BOSSES, BIOMES, WEATHER, WORLD, WAYPOINTS, HERO_IDS } = data;
@@ -75,7 +82,7 @@ class Player {
   get away() { return (this.flags & PF.AWAY) !== 0; }
   get dead() { return this.state === DEAD; }
   look() { return this.prof.heroes.map((h, i) => (h ? [i, h.level, h.weapon] : null)).filter(Boolean); }
-  card() { return { p: this.slot, n: this.name, l: this.look(), h: this.hero, x: round(this.x), y: round(this.y), z: round(this.z), ...rideCard(this), ...(this.here ? {} : { idle: 1 }) }; }
+  card() { return { p: this.slot, n: this.name, l: this.look(), h: this.hero, x: round(this.x), y: round(this.y), z: round(this.z), ...rideCard(this), ...shapeCard(this), ...fitCard(this), ...(this.here ? {} : { idle: 1 }) }; }
 }
 
 // =============================================================================
@@ -159,6 +166,8 @@ class Room {
       world: this.world ? 1 : 0, ticket: p.ticket });
     if (p.link) buildWelcome(this, p, p.link.hub);                  // the shared start-area map, once: server/build.mjs
     playWelcome(this, p);
+    villageWelcome(this, p);
+    inventWelcome(this, p);
     this.scan(now);
   }
   /** A player as another one sees it: f marks a friend, somebody who came by the same invite. */
@@ -169,8 +178,9 @@ class Room {
     p.gone = true; p.link = null; this.players[p.slot] = null;
     for (const q of this.seated()) q.reports.delete(p.slot);
     for (const g of this.groups.values()) { if (g.sim === p) g.sim = null; g.credit.delete(p); for (const e of g.members) e.by.delete(p); }
-    huntUnseat(this, p);
+    huntUnseat(this, p); foesUnseat(this, p);
     playUnseat(this, p);
+    inventUnseat(this, p);
     buildUnseat(this, p);
     this.cast({ t: 'out', p: p.slot, why });
     if (this.host === p) { this.host = [...this.seated()].sort((a, b) => a.sat - b.sat)[0] || null; if (this.host) this.cast({ t: 'host', p: this.host.slot }); }
@@ -415,8 +425,11 @@ class Room {
 
     if (this.ticks % 8 === 0) this.scan(now);
     this.bosses(now);
-    huntTick(this, now);
+    huntTick(this, now); foesTick(this, now);
     playTick(this, now);
+    if (this.world) villageTick(this, now);                         // server/village.mjs
+    healTick(this, now);
+    inventTick(this, now);
     // monsters walking home mend; the rows go out a few times a second
     const heal = this.ticks % 5 === 0;
     for (const g of this.groups.values()) {
@@ -637,8 +650,14 @@ SAY.emote = (link, p, room, m, now) => {
 };
 // ---- helping hands: lift a fallen friend, point at a place, call monsters to a decoy ------------------------------------------
 addHunts(SAY);                                      // big-beast hunts with friends: server/hunts.mjs
+addFoes(SAY);                                       // great foes together: src/worldboss/referee.js
 addPlay(SAY);                                       // silly games at the Merry Mead: src/play/referee.js
+addVillages(SAY);                                   // villages on unclaimed land: server/village.mjs
+addShape(SAY);                                      // being a creature: src/shapes/relay.js
 addRide(SAY);                                       // everybody's own Cat Horse: src/mount/relay.js
+addFit(SAY);                                        // looks, forged weapons and fishing, as others see them: src/wardrobe/relay.js
+addHeals(SAY);                                      // potions and healing skills: server/heals.mjs
+addInvent(SAY, { ground: heightAt, half: HALF, see: NET.SEE_PLAYER });   // inventions that move: src/invent/referee.js
 addBuild(SAY);                                      // shared building in the start area: server/build.mjs
 SAY.revive = (link, p, room, m, now) => {
   const q = isInt(m.p, 0, NET.MAX_PLAYERS - 1) ? room.players[m.p] : null;
@@ -672,6 +691,7 @@ SAY.act = (link, p, room, m, now) => {
   // cooldowns are counted here too, with a little slack for connections that bunch messages up
   if ((k === 'skill' || k === 'ult') && last !== undefined && now - last < KIT[h][k].gap * 1000 - 400) return link.trouble(1, 'act cooldown');
   p.used[h][k] = now; p.lastAct = now;
+  healAct(room, p, k, h, now);
   const msg = { t: 'act', p: p.slot, k, i: m.i, h, y: round(m.y) };
   if (m.a) msg.a = m.a.map(round);
   const s = JSON.stringify(msg);
@@ -722,7 +742,7 @@ function strike(p, room, e, kind, hero, el, amount, flags, aura, poise, rx, now)
   else if (shielded) aura = -1;                          // nothing sticks to a shield
   if (aura >= 0) { e.aura = aura; e.auraT = now + C.AURA_DUR * 1000; }
   const f = (crit ? HIT.CRIT : 0) | (flags & HIT.HEAVY) | (shielded ? HIT.SHIELD : 0);
-  e.group.hits.push([e.id, p.slot, kind, el, n, f, aura, Math.min(poise, POISE_MAX), rx, e.hp, e.shield]);
+  e.group.hits.push([e.id, p.slot, kind, el, n, f, aura, Math.min(poise, POISE_MAX), rx, e.hp, e.shield, ...pushFor(e, k, !!(f & HIT.HEAVY), poise, shielded, now)]);
   if (e.hp <= 0) room.die(e, p, now, false);
   return null;
 }

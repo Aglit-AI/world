@@ -21,6 +21,7 @@ import path from 'node:path';
 import { addrKey } from './addr.mjs';
 import { isUsableSave } from '../src/core.js';
 import { validate as checkWorld, BYTES as WORLD_BYTES } from '../src/creator/doc.js';
+import { villageTables, useVillages } from './village-store.mjs';
 
 const KB = 1024, MB = 1024 * KB, DAY = 86400000;
 export const LIMITS = {
@@ -153,6 +154,7 @@ export function open(dir, opts = {}) {
 
   return {
     full: fullNow,
+    villages: villageTables(db, tx, fullNow),                       // player villages: server/village.mjs
     /** The guest a raw cookie key belongs to, or null. Touches it once a day; refresh = time to send the cookie again. */
     guest(key) {
       if (!key) return null;
@@ -384,5 +386,6 @@ export function attach(target, opts) {
   }
   /** For a later sign-in: the guest this request's cookie belongs to, or null. */
   const guestOf = (req) => { const g = store.guest(keyOf(req)); return g ? g.id : null; };
+  useVillages(store.villages, (req) => { const player = opts.accountOf?.(req); return player ? store.account(player)?.id ?? null : guestOf(req); });
   return { handle, guestOf, attachAccount: (id, accountId) => store.attachAccount(id, accountId) };
 }

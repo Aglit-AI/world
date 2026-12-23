@@ -19,7 +19,7 @@ const LINE = { sorrel: 'Sword and fire, up close.', maren: 'Glaive and briars, s
 const STEP = 0.5;                                    // metres the chosen hero comes forward
 
 const S = { sel: 1, edited: false, fresh: true, last: null, names: {}, checked: false, shown: false, pad: {}, down: null, t: 0, cast: null, layT: 0, lineT: 0 };
-let box = null, row = null, line = null, input = null, msg = null, tag = null;
+let box = null, as = null, row = null, line = null, input = null, msg = null, tag = null;
 
 const CSS = `
 body.tp-on .title-tip{display:none}
@@ -32,6 +32,9 @@ body.tp-on .title-tip{display:none}
 .tp-h:focus-visible{outline:1px solid var(--hc)}
 .tp-line{font-size:13px;text-shadow:0 1px 4px #000;min-height:1.3em;padding:3px 10px;background:rgba(8,7,14,.62)}
 .tp-line b{font-family:var(--f-display);font-weight:600;color:var(--hc,#d9b25a);margin-right:6px}
+.tp-as{all:unset;cursor:pointer;padding:4px 12px 5px;font-size:13px;background:rgba(8,7,14,.7)}
+.tp-as:hover{background:rgba(18,15,28,.94)}
+.tp-as:focus-visible{outline:1px solid var(--hc)}
 .tp-name{display:flex;align-items:stretch;background:rgba(8,7,14,.78);border:1px solid rgba(255,255,255,.16)}
 .tp-name label{padding:6px 9px;font-size:12px;opacity:.6;align-self:center}
 .tp-name input{all:unset;box-sizing:border-box;width:11.5em;padding:6px 10px 6px 0;font-family:var(--f-display);font-size:16px;color:#fff3dc}
@@ -47,7 +50,7 @@ function build() {
   if (box || typeof document === 'undefined') return;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   box = document.createElement('div'); box.className = 'tp';
-  box.innerHTML = '<div class="tp-row" role="radiogroup" aria-label="First hero"></div><div class="tp-line"></div>' +
+  box.innerHTML = '<div class="tp-row" role="radiogroup" aria-label="First hero"></div><div class="tp-line"></div><button class="tp-as" type="button"></button>' +
     '<div class="tp-name"><label for="tp-in">Name</label><input id="tp-in" maxlength="' + NAME_MAX + '" autocomplete="off" spellcheck="false" enterkeyhint="go"></div><div class="tp-msg"></div>';
   document.body.appendChild(box);
   row = box.querySelector('.tp-row'); line = box.querySelector('.tp-line'); input = box.querySelector('input'); msg = box.querySelector('.tp-msg');
@@ -57,6 +60,7 @@ function build() {
     b.textContent = d.name; row.appendChild(b);
   }
   row.addEventListener('click', (e) => { const b = e.target.closest('.tp-h'); if (b) select(+b.dataset.i, true); });
+  as = box.querySelector('.tp-as'); as.addEventListener('click', () => { if (G.sys.shapes) G.sys.shapes.openPicker(); });
   input.addEventListener('input', () => { S.edited = input.value !== HEROES[ORDER[S.sel]].name; msg.textContent = ''; });
   input.addEventListener('keydown', (e) => {
     if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); e.stopPropagation(); go(); }
@@ -79,7 +83,7 @@ function build() {
 function visible() {
   if (G.mode !== 'title' || typeof document === 'undefined') return false;
   const b = document.body;
-  if (b.classList.contains('op-on') || b.classList.contains('menu-open')) return false;
+  if (b.classList.contains('op-on') || b.classList.contains('menu-open') || b.classList.contains('shapes-open')) return false;
   const modal = document.querySelector('.L-modal.on');
   return !modal && !!S.cast;
 }
@@ -197,7 +201,7 @@ export function update(dt, cast) {
   box.style.display = show ? 'flex' : 'none';
   document.body.classList.toggle('tp-on', show);
   if (show) pollPad(); else S.pad = {};
-  if (show && (S.lineT -= dt) <= 0) { S.lineT = 0.5; checkFigure(); }
+  if (show && (S.lineT -= dt) <= 0) { S.lineT = 0.5; checkFigure(); const s = G.sys.shapes, c = s && s.chosenNext(); as.hidden = !s; as.style.display = s ? '' : 'none'; as.textContent = c ? 'Appears as ' + s.KIND[c.s].name : 'Be a creature instead'; }
   const forward = ORDER[S.sel];
   const c = WORLD.titleCam;
   for (const m of cast) {

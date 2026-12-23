@@ -86,6 +86,8 @@ export function update(dt) {
   others(dt); picker.frame(dt); tell();
 }
 const kept = [];
+/** Being a creature is offered to players. While false, nothing of it is loaded into the game (main.js). */
+export const ON = false;
 export function init(ctx) {
   scene = ctx.scene; picker.init(api);
   // the hero's own `visible` still says what the game means by it; they are only left out while a picture is drawn

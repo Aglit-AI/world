@@ -12,6 +12,7 @@ import {
   heroStats, activeHeroId, reactionBase, defFactor, reactionFor, shieldMult, skillScale, ultCost, cooldownOf,
   enemyDef, enemyStats, weaponByUid, staminaCostMul, addBuff, grantXp, setMode,
 } from './core.js';
+import * as push from './push/index.js';
 import { ELEMENTS, STATUSES, HEROES, HERO_IDS, WEAPONS, LEVELS, WEATHER } from './data.js';
 
 // -----------------------------------------------------------------------------
@@ -30,7 +31,7 @@ const BURN_TICK = STATUSES.burn.tick || 0.5;
 const POISE_REGEN_DELAY = 3, POISE_REGEN_RATE = 0.3;   // fraction of max poise per second
 const SUMMON_XP = 0.3;              // summoned adds: reduced XP and no loot (no farming a boss's adds)
 const CRYSTAL_PICKUP = 1.7;
-const KNOCK_MIN_POISE = 8;           // lighter touches (field ticks, orbit moons) do not shove enemies around
+const HITSTOP_THROW = 0.09;          // a blow that throws a small monster (src/push/)
 
 const EMPTY = Object.freeze({});
 const EMPTY_DEF = Object.freeze({ resist: EMPTY, drops: [], glint: [0, 0], hp: 1, atk: 1, def: 0, xp: 0, tag: '' });
@@ -472,8 +473,18 @@ function emitDodged() {
   emitHit('hero', null, activeHeroId(), pos.x, pos.y + 1.4, pos.z, 0, false, 'none', 'enemy', false, false, false, true);
 }
 
+const _pf = { x: 0, z: 0 }, _ph = { knock: 0, heavy: false, guard: false };
+/** Push the hero along (dirX, dirZ), backwards when there is no direction. The limits are in src/push/rules.js. */
+function shoveHero(knock, heavy, guard, dirX, dirZ, arena) {
+  if (!(knock > 0) || G.player.iframeT > 0) return;
+  const p = G.player, far = Math.hypot(dirX, dirZ) > 0.001;
+  _pf.x = p.pos.x - (far ? dirX : -Math.sin(p.yaw)); _pf.z = p.pos.z - (far ? dirZ : -Math.cos(p.yaw));
+  _ph.knock = knock; _ph.heavy = heavy; _ph.guard = guard;
+  try { push.onHero(_pf, _ph, arena || null); } catch (err) { /* a push is never worth a fault */ }
+}
+
 /** A connected enemy attack: ward, HP, knockback, hit-stun, elemental debuff. dirX/dirZ = push direction. */
-function strikeHero(dmg, element, heavy, knock, dirX, dirZ) {
+function strikeHero(dmg, element, heavy, knock, dirX, dirZ, arena) {
   const p = G.player, heroId = activeHeroId(), h = heroRec(heroId);
   if (!h || h.hp <= 0) return;
   const hadWard = !!(G.partyFx.shield && G.partyFx.shield.hp >= dmg);
@@ -481,17 +492,14 @@ function strikeHero(dmg, element, heavy, knock, dirX, dirZ) {
   if (hadWard) {
     // the ward eats it whole: no stagger, no debuff, a short grace window
     damageHero(dmg, el, 'enemy', heavy, 0);
+    if (heavy) shoveHero(knock, true, true, dirX, dirZ, arena);
     if (p.iframeT < 0.2) p.iframeT = 0.2;
     shake(0.08);
     return;
   }
   // knockback first: player.knockback ignores pushes during iframes
-  const dl = Math.hypot(dirX, dirZ);
-  if (knock > 0) {
-    let nx, nz;
-    if (dl > 0.001) { nx = dirX / dl; nz = dirZ / dl; } else { nx = -Math.sin(p.yaw); nz = -Math.cos(p.yaw); }
-    try { const pl = G.sys.player; if (pl && typeof pl.knockback === 'function') pl.knockback(nx, nz, knock); } catch (err) { /* ignore */ }
-  }
+  const df = G.sys.defence;
+  shoveHero(knock, heavy, !!(df && df.guarding && df.guarding()), dirX, dirZ, arena);
   damageHero(dmg, el, 'enemy', heavy, 0);
   G.combat.hits = 0;
   cancelAction();
@@ -543,7 +551,7 @@ export function enemyAttack(enemy, shape, opts) {
   // push away from the attacker (or from the shape's centre when it is not on top of the hero)
   let dx = pos.x - sx, dz = pos.z - sz;
   if (dx * dx + dz * dz < 0.25 && enemy) { dx = pos.x - enemy.x; dz = pos.z - enemy.z; }
-  strikeHero(dmg, o.element, !!o.heavy, o.knock === undefined ? 4 : o.knock, dx, dz);
+  strikeHero(dmg, o.element, !!o.heavy, o.knock === undefined ? 4 : o.knock, dx, dz, enemy && enemy._arena);
   return true;
 }
 
@@ -805,14 +813,10 @@ export function damageEnemy(enemy, spec) {
       if (enemy.poise <= 0) { enemy.poise = enemy.maxPoise; enemy.staggerT = Math.max(enemy.staggerT || 0, big ? 1.2 : 0.6); }
     } else if (!big && heavy) enemy.staggerT = Math.max(enemy.staggerT || 0, 0.4);
   }
-  if (!big && poiseDmg >= KNOCK_MIN_POISE && kind !== 'dot' && !statuses.frozen && !statuses.rooted) {
-    const fx0 = ox !== undefined ? ox : G.player.pos.x, fz0 = oz !== undefined ? oz : G.player.pos.z;
-    let dx = enemy.x - fx0, dz = enemy.z - fz0;
-    const d = Math.hypot(dx, dz);
-    if (d > 0.05) { dx /= d; dz /= d; } else { dx = Math.sin(G.player.yaw); dz = Math.cos(G.player.yaw); }
-    const k = (heavy ? 6.5 : kind === 'reaction' ? 4 : 2.4) * clamp(0.6 / (enemy.radius || 0.6), 0.4, 1.1);
-    enemy.knockX = dx * k; enemy.knockZ = dz * k;
-  }
+  // the push (src/push/): in a shared world the room decides it and sends it back with the hit (net/mobs.js)
+  const fromX = ox !== undefined ? ox : G.player.pos.x, fromZ = oz !== undefined ? oz : G.player.pos.z;
+  let pushed = null;
+  if (enemy._net) { enemy._net.fromX = fromX; enemy._net.fromZ = fromZ; } else if (enemy.hp > 0) pushed = push.onBlow(enemy, kind, heavy, poiseDmg, fromX, fromZ);
   if (enemy._net) {                 // co-op: the room keeps the real HP and says when it is over
     coop.report(enemy, kind, heroId, element, dmg, crit, heavy, false, poiseDmg, rx);
     if (enemy.hp < 1) enemy.hp = 1;
@@ -823,7 +827,7 @@ export function damageEnemy(enemy, spec) {
   // ---- report + feel
   markHeroHit(kind);
   emitHit('enemy', enemy, heroId, hx, hy, hz, dmg, crit, element, kind, heavy, false, killed, false);
-  if (heavy) { hitstop(HITSTOP_HEAVY); shake(0.25); } else if (crit) shake(0.08);
+  if (heavy) { hitstop(pushed && pushed.up > 0 ? HITSTOP_THROW : HITSTOP_HEAVY); shake(0.25); } else if (crit) shake(0.08);
   if (killed && kind !== 'dot') hitstop(HITSTOP_KILL);
   if (kind === 'skill' && _skillEnergy[heroId]) { _skillEnergy[heroId] = false; gainEnergy(HEROES[heroId].skill.energy); }
 
@@ -1461,6 +1465,7 @@ function startEffects(def, heroId, kind, yaw, tgt) {
         fxKill(_infuseFx); _infuseFx = 0; _infuseFxHero = null;    // re-lit: tickParty spawns a fresh glow
         break;
       }
+      case 'mend': if (!(G.sys.potions && G.sys.potions.shared())) heal('all', { frac: e.frac, source: 'skill' }); break;      // shared world: server/heals.mjs
       case 'field': {
         const zn = _zones.get();
         zn.kind = kind; zn.heroId = heroId; zn.radius = e.radius; zn.dur = e.dur; zn.t = e.dur; zn.tick = e.tick || 1; zn.tickT = zn.tick;
@@ -1696,7 +1701,8 @@ function zoneTick(zn) {
   returnList();
   if (zn.healFrac > 0) {
     const pos = G.player.pos;
-    if (distSq2(zn.x, zn.z, pos.x, pos.z) <= zn.radius * zn.radius) heal('active', { frac: zn.healFrac * zn.tick, source: 'field' });
+    const shared = zn.kind === 'ult' && G.sys.potions && G.sys.potions.shared();                  // in a shared world the server heals (server/heals.mjs)
+    if (!shared && distSq2(zn.x, zn.z, pos.x, pos.z) <= zn.radius * zn.radius) heal(zn.kind === 'ult' ? 'all' : 'active', { frac: zn.healFrac * zn.tick, source: 'field' });
   }
 }
 
@@ -2006,8 +2012,8 @@ function tickHeroTimers(dt) {
 export const coop = {
   report: () => {},                // (enemy, kind, heroId, element, amount, crit, heavy, onShield, poise, reaction)
   status: () => {},                // (enemy, statusId, dur, power)
-  /** Another player's accepted hit, on the client that moves the monster: poise, stagger, shove away from (x, z). */
-  strike(enemy, kind, poise, heavy, onShield, x, z) {
+  /** Another player's accepted hit, on the client that moves the monster: poise and stagger (the push comes from the room, src/push/). */
+  strike(enemy, kind, poise, heavy, onShield) {
     enemy.hitFlash = 1;
     if (onShield) return;
     const big = !!(enemy.elite || enemy.boss), xx = ex(enemy);
@@ -2016,10 +2022,6 @@ export const coop = {
       enemy.poise -= poise; xx.poiseT = POISE_REGEN_DELAY;
       if (enemy.poise <= 0) { enemy.poise = enemy.maxPoise; enemy.staggerT = Math.max(enemy.staggerT || 0, big ? 1.2 : 0.6); }
     } else if (poise > 0 && !big && heavy) enemy.staggerT = Math.max(enemy.staggerT || 0, 0.4);
-    if (!big && poise >= KNOCK_MIN_POISE && kind !== 'dot' && !enemy.statuses.frozen && !enemy.statuses.rooted) {
-      const dx = enemy.x - x, dz = enemy.z - z, d = Math.hypot(dx, dz) || 1, k = (heavy ? 6.5 : kind === 'reaction' ? 4 : 2.4) * clamp(0.6 / (enemy.radius || 0.6), 0.4, 1.1);
-      enemy.knockX = dx / d * k; enemy.knockZ = dz / d * k;
-    }
   },
   aura(enemy, element, reacted) {
     const a = enemy.aura || (enemy.aura = { element: null, t: 0 });

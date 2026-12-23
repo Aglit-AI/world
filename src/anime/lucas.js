@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { registerCostume } from './vrmhero.js';
 import { registerVillager, figure, marks, headMarks, skinTone, bake } from './villagers.js';
 import { Tailor, V, INK, TORSO, NECK, HEAD, ARM, HAND, LEG, FOOT, mix, shade, light, lerp, clamp, smooth, tube, paintByPlace } from './garments.js';
+import { softBrows } from './look/faces.js';
 import { celLook, hairLine, drawEyes, lashes, face, blush, lock, torsoMap, colliders, normal } from './costumes.js';
 
 const PI = Math.PI, TAU = PI * 2, WHITE = '#f6f8fd', FOLD = '#aebfe2', SKY = '#6fbcf7', NAVY = '#27305f', DARK = '#1b2044', HAIR = '#2b3372', VIOLET = '#8f7af2';
@@ -38,7 +39,7 @@ function childFace(p, eye) {
   if (p.z < eye.z - 0.05 && x0 > 0.079 && Math.abs(p.y - eye.y) < 0.075) { p.x = sx * (0.079 + (x0 - 0.079) * 0.42); p.z += (x0 - 0.079) * 0.5; }                 // small round ears close to the head
   if (front > 0) {
     const nose = Math.exp(-(p.x * p.x) / 0.00012) * smooth(eye.y - 0.055, eye.y - 0.035, p.y) * (1 - smooth(eye.y - 0.01, eye.y + 0.01, p.y)); p.z -= 0.0035 * nose * front;
-    const dx = p.x * sx - ex, dy = p.y - ey, r = Math.hypot(dx / 0.03, dy / 0.03), g = front * (1 - smooth(0.62, 1.55, r)); p.x += sx * dx * 0.17 * g; p.y += dy * 0.5 * g - 0.003 * g;
+    const dx = p.x * sx - ex, dy = p.y - ey, r = Math.hypot(dx / 0.03, dy / 0.03), g = front * (1 - smooth(0.62, 1.55, r)); p.x += sx * dx * 0.17 * g; p.y += dy * 0.4 * g - 0.003 * g;
   }
 }
 const BODY = {
@@ -62,7 +63,7 @@ registerVillager('lucas_npc', (model, build) => buildLucas(build));
 registerCostume(async (sk) => {
   if (sk.id !== ID) return;
   await skinTone(sk, LUCAS.skin);
-  for (const n in sk.materials) if (/FaceBrow/.test(n)) { const P = sk.materials[n].mesh.geometry.attributes.position; for (const s of [1, -1]) { let a = 9, b = -9; for (let i = 0; i < P.count; i++) if (P.getX(i) * s > 0) { a = Math.min(a, P.getY(i)); b = Math.max(b, P.getY(i)); } let n = 0, mx = 0, my = 0, xx = 0, xy = 0; for (let i = 0; i < P.count; i++) if (P.getX(i) * s > 0) { n++; mx += P.getX(i); my += P.getY(i); } mx /= n; my /= n; for (let i = 0; i < P.count; i++) if (P.getX(i) * s > 0) { xx += (P.getX(i) - mx) ** 2; xy += (P.getX(i) - mx) * (P.getY(i) - my); } const tilt = xy / xx * 1.1; for (let i = 0; i < P.count; i++) if (P.getX(i) * s > 0) P.setY(i, (a + b) / 2 + (P.getY(i) - (a + b) / 2 - tilt * (P.getX(i) - mx)) * 1.5 + 0.005); } P.needsUpdate = true; }   // fuller, level brows
+  softBrows(sk, { level: 1.1, thick: 1.6, raise: 0.005 });
   sk.group.updateMatrixWorld(true); sk.hide(/AccessoryNeck/); sk.hide(/_HAIR_0/);        // all of the base's own hair goes; only the painted scalp stays
   const ramp = ['#1a1f4c', HAIR, VIOLET]; sk.tint(/HairBack/, ramp, 1);
   const tl = new Tailor(sk, { size: 2048, tall: 1024 }), L = marks(sk), k = L.k, ALL = /Body|Tops/; await tl.rest();
@@ -163,16 +164,28 @@ const pr = [[0.056, -0.022 + 0.004 * b], [0.068 + 0.008 * B, 0.01 + 0.002 * b], 
   tl.build({ shadeTint: '#b9bce4' });
 
   // ---- face: clear blue eyes, soft navy brows, warm cheeks
-  drawEyes(sk, LUCAS.eyes.color, '#a4ecff', { grow: [1.14, 1.12], pupil: 0.27 }); await tl.rest(); lashes(sk, '#1c2050', '#2f3873');
+  drawEyes(sk, LUCAS.eyes.color, '#a4ecff', { grow: [1.42, 1.44], pupil: 0.3 }); await tl.rest(); lashes(sk, '#232a63', '#4a5596');
   face(sk, (g, W, H) => {
     // the base's grown-up make-up goes: no shadow round the eyes or at the corners of the mouth
     const d = g.getImageData(W * 0.49, H * 0.5, W * 0.02, H * 0.02).data, c = `${d[0]},${d[1]},${d[2]}`, soft = (x, y, rx, ry, a) => { g.save(); g.translate(x * W, y * H); g.scale(rx * W, ry * H); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(0.72, `rgba(${c},${a})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
     for (const s of [-1, 1]) { soft(0.5 + s * 0.128, 0.548, 0.14, 0.105, 0.85); soft(0.5 + s * 0.033, 0.817, 0.012, 0.014, 0.8); } soft(0.5 - 0.005, 0.835, 0.03, 0.012, 0.8);
-    blush(g, W, H, '#ff9f98', 0.645, 0.185, 0.45);
-  });
+    blush(g, W, H, '#ff9f98', 0.65, 0.19, 0.5);
+  }, { soft: 0.85 });
+  openSmile(sk);
   celLook(sk); hairLine(sk, '#12163a'); await tl.rest();
   bake(sk, 0.016);
 });
+
+// =============================================================================
+// HIS SMILE: the base's laugh squeezes the eyes half shut and stretches the mouth. His keeps the eyes open and warm and the mouth small.
+// =============================================================================
+function openSmile(sk) {
+  const iris = sk.materials[Object.keys(sk.materials).find((k) => /EyeIris/.test(k))].mesh.geometry.attributes.position; let y = 0; for (let i = 0; i < iris.count; i++) y += iris.getY(i) / iris.count;
+  const scale = (name, f) => { const X = sk.vrm.expressionManager.getExpression(name), done = new Set(); if (!X) return;
+    for (const b of X._binds || X.binds || []) for (const m of b.primitives || []) { const g = m.geometry, a = (g.morphAttributes.position || [])[b.index]; if (!a || done.has(a)) continue; done.add(a); const P = g.attributes.position; for (let i = 0; i < a.count; i++) f(a, i, P.getY(i) - y); a.needsUpdate = true; } };
+  scale('happy', (a, i, dy) => { const k = lerp(0.55, 0.3, smooth(-0.034, -0.026, dy)); a.setXYZ(i, a.getX(i) * k, a.getY(i) * k, a.getZ(i) * k); });
+  scale('blink', (a, i) => { if (a.getY(i) < 0) a.setY(i, a.getY(i) * 1.16); });                 // his eyes are taller than the base's: the lid has further to go
+}
 
 // =============================================================================
 // HIS MANNER: how he passes the time (look/personality.js plays these when he stands idle; it also makes him look at people and wave)
@@ -182,17 +195,18 @@ const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _r = V(0, 0, 0), _d =
 const turn = (O, i, x, y, z) => O.q[i].multiply(_q.setFromEuler(_e.set(x, y, z, 'YXZ')));
 function reach(O, left, side, up, fwd, elbow, w) { const s = left ? 1 : -1; _r.set(s, 0, 0); _d.set(s * side, up, fwd).normalize(); O.q[left ? LUA : RUA].slerp(_q.setFromUnitVectors(_r, _d), w); O.q[left ? LLA : RLA].slerp(_q.setFromAxisAngle(UP, -s * elbow * DEG), w); }
 const MANNER = {
+  openSmile: true, blink: { gap: 2.2, spread: 2.6, dbl: 0.16, lid: 0.07, slow: 1.7 },
   gait: (O, ph, run, w) => { turn(O, SPINE, 0.04 * w, 0, 0); turn(O, CHEST, 0, Math.sin(ph) * 0.07 * w, 0); turn(O, HEADB, 0, 0, Math.sin(ph) * 0.05 * w); },
   land: (O, t, w) => { turn(O, SPINE, 0.1 * w * Math.exp(-t * 4), 0, 0); },
   victory: (O, t, w, sk, f) => { reach(O, true, 0.4, 1, 0.1, 30, w); reach(O, false, 0.4, 1, 0.1, 30, w); f.happy = 1; },
   moments: {
     // leans to one side and then the other to see better
-    peek: { dur: 4.2, fn: (O, t, w, sk, f) => { const s = Math.sin(c01(t / 1.9) * PI) - Math.sin(c01((t - 2) / 2) * PI); turn(O, SPINE, 0.12 * w, 0, -0.16 * s * w); turn(O, HEADB, 0.04 * w, 0, -0.24 * s * w); reach(O, true, 0.32, -0.9, -0.35, 28, w); reach(O, false, 0.32, -0.9, -0.35, 28, w); f.surprised = 0.25; } },
+    peek: { dur: 4.2, fn: (O, t, w, sk, f) => { const s = Math.sin(c01(t / 1.9) * PI) - Math.sin(c01((t - 2) / 2) * PI); turn(O, SPINE, 0.12 * w, 0, -0.16 * s * w); turn(O, HEADB, 0.04 * w, 0, -0.24 * s * w); reach(O, true, 0.32, -0.9, -0.35, 28, w); reach(O, false, 0.32, -0.9, -0.35, 28, w); f.relaxed = 0.3; } },
     // rocks on his feet, pleased with an idea
     rock: { dur: 3.8, fn: (O, t, w, sk, f) => { const s = Math.sin(t * 3.4); turn(O, HIPS, 0.045 * s * w, 0, 0); turn(O, HEADB, -0.05 * w, 0, 0.1 * Math.sin(t * 1.7) * w); reach(O, true, 0.3, -0.9, -0.3, 25, w); reach(O, false, 0.3, -0.9, -0.3, 25, w); f.happy = c01((t - 1.2) * 2); } },
     // both hands at the hood strings
     strings: { dur: 3.4, fn: (O, t, w, sk, f) => { const s = Math.sin(t * 5) * 0.05; reach(O, true, 0.28, -1 + s, 0.5, 92, w); reach(O, false, 0.28, -1 - s, 0.5, 92, w); turn(O, HEADB, 0.16 * w, 0, 0.06 * w); } },
     // something up there: looks, and follows it
-    lookup: { dur: 3.6, fn: (O, t, w, sk, f) => { const a = lerp(-0.4, 0.45, c01((t - 0.6) / 2.2)); turn(O, NECKB, -0.12 * w, a * 0.4 * w, 0); turn(O, HEADB, -0.22 * w, a * 0.6 * w, 0); f.surprised = 0.4; f.aa = 0.15; } },
+    lookup: { dur: 3.6, fn: (O, t, w, sk, f) => { const a = lerp(-0.4, 0.45, c01((t - 0.6) / 2.2)); turn(O, NECKB, -0.12 * w, a * 0.4 * w, 0); turn(O, HEADB, -0.22 * w, a * 0.6 * w, 0); f.surprised = 0.12; f.aa = 0.12; } },
   },
 };

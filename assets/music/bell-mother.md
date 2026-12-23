@@ -141,9 +141,11 @@ the next bar line.
 Fight cues named by the Temples team (`bm_toll_low` D2, `bm_toll_mid` A2, `bm_toll_high` D3, `bm_toll_chord` D-F-A in
 phases 2 and 3, `bm_parry_ring`) are in the same key, so they always sit inside the music.
 
-Suno does not keep to a planned clock, and the takes run longer than the bar plan (they repeat the chorus). Until a take
-is downloaded and its section starts are measured, `BELL_MOTHER.times` in `src/bossong.js` stays empty and the game plays
-its own bells made in code, on exactly this bar grid.
+Suno does not keep to a planned clock. A third and a fourth take were made on 2026-12-22 with a fuller style text (number 1 in
+`next-songs.md`); one, 3:27 long, is on trial with `?songs=new` (see README.md). Its sections were found by measuring loudness and
+beat, not by ear: opening 0:00–0:43 (16 bars), storm 1:03–1:34 (12), finale 2:18–2:46 (11), ending from 3:19. Its bars are 2.5 to
+2.7 s long, so each section is played up to 7 % slower, at the same pitch, to make its bars exactly 2.73 s. Everywhere else
+`BELL_MOTHER.times` is empty and the game plays its own bells made in code, on exactly this bar grid.
 
 ## In the game
 

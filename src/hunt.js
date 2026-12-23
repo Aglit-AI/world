@@ -2581,8 +2581,8 @@ function wrapWorld() {
   const w = G.sys.world;
   if (!w || typeof w.resolveCircle !== 'function') return;
   const base = w.resolveCircle, out0 = { x: 0, z: 0, hit: false };
-  const resolveCircle = (x, z, r, out) => {
-    const o = base(x, z, r, out || out0) || out || out0, b = R.b;
+  const resolveCircle = (x, z, r, out, feet) => {
+    const o = base(x, z, r, out || out0, feet) || out || out0, b = R.b;
     if (r !== C.HERO_RADIUS || !b || R.dist > 30 || b.buried || b.state === 'gone') return o;
     const y = G.player.pos.y;
     for (let i = 0; i < b.parts.length; i++) {

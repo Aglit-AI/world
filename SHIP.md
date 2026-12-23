@@ -19,6 +19,32 @@ which Git ignores. Copy `tools/ship/ship.env.example` and fill it in. Lines are 
 Set `HOST=local` when the controller is the Production computer; otherwise the steps reach it over SSH with a known host key.
 Leave `PREPARE` empty to rehearse. The candidate step then plays the package there without installing it.
 
+## Signing in
+
+`server/auth.mjs` signs players in with the Aglit login service. It is on only when the packed `server/hosted.json` says so, and
+the server does not start when these settings do not fit together. No address is ever taken from a request.
+
+| In `server/hosted.json` | From `tools/pack-release.mjs` | Production value |
+| --- | --- | --- |
+| `origin` | `--origin` | the game's exact public `https://` origin, no path and no `/` at the end |
+| `login` | `--login`, which the pipeline takes from `LOGIN` in `.aglit/ship.env` | the login service's exact Production `https://` origin; no default, never the Dev address |
+| `public` | `--public` | `true` |
+| `environment` | `--environment` | `production` (required for a public server with sign-in) |
+| `forwarded` | `--forwarded` | `true`, so limits count per visitor |
+| `preview` | leave out `--preview` | `false` |
+| `devLogin` | cannot be packed | absent; it is for the private Dev server only |
+
+The server also needs `AGLIT_DATA_DIR`, the folder with the saves. Sign-in needs no secret of its own.
+
+- The login service must know the game as target `world` and send players back to exactly `<origin>/auth/callback`.
+- Without `LOGIN` the release opens with guest play only: the public server refuses every `/auth/*` path and the title shows no
+  sign-in buttons. Dev and private servers refuse everything that comes from the internet.
+- When an account is closed while it plays, that browser gets no shared world and no saves on the server until the session would have
+  ended (at most 12 hours) or an account in good order signs in there. Playing alone still works, and other browsers are not affected.
+- Accounts are checked again every five minutes. A session lasts at most 12 hours, and a restart signs everybody out.
+
+Check it with `node --test server/auth.test.mjs` (Dev) and `node server/authcheck.mjs` (Production, with a pretend login service).
+
 ## Register
 
 On the controller, clone our repository, write `.aglit/ship.env`, and run the repository poller for `main` from the Aglit

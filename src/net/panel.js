@@ -202,8 +202,8 @@ function tagFor(f) {
   let t = tagOf.get(f.slot);
   if (t && t.f === f) return t;
   if (t) t.el.remove();
-  const over = el('div'), name = el('span', '', f.name), bar = el('u'), hp = el('i', '', null, [bar]), sub = el('em');
-  t = { f, over, overT: 0, bar, hp, sub, el: el('div', 'net-tag', null, [el('div', '', null, [over, name, hp, sub])]) };
+  const over = el('div'), name = el('span', '', f.name), bar = el('u'), soon = el('s'), hp = el('i', '', null, [soon, bar]), sub = el('em');
+  t = { f, over, overT: 0, bar, soon, hp, sub, el: el('div', 'net-tag', null, [el('div', '', null, [over, name, hp, sub])]) };
   name.style.color = f.color; tags.append(t.el); tagOf.set(f.slot, t);
   return t;
 }
@@ -239,6 +239,7 @@ export function update(dt) {
     if (!see) { if (t.el._on !== false) { t.el._on = false; t.el.style.display = 'none'; } continue; }
     const hp = Math.round(f.hp * 50) / 50, sub = f.idle ? 'connection lost' : f.dead ? 'needs a hand' : f.flags & 32 ? 'at home' : f.flags & 24 ? 'busy' : '';
     if (t.hpv !== hp) { t.hpv = hp; t.bar.style.transform = 'scaleX(' + hp + ')'; }
+    const more = G.sys.potions && !f.dead ? G.sys.potions.incoming(f.slot) : 0, to = more ? Math.min(1, hp + more).toFixed(2) : '0'; if (t.soonv !== to) { t.soonv = to; t.soon.style.transform = 'scaleX(' + to + ')'; }     // healing on its way (src/potions/)
     if (t.subv !== sub) { t.subv = sub; t.sub.textContent = sub; t.el.classList.toggle('down', f.dead); }
     put(t.el, heroes.headOf(f, v), f.dist < 14 ? 1 : f.dist < 50 ? 0.86 : 0.72);
   }

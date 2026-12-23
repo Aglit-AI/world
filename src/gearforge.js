@@ -10,8 +10,8 @@
 // =============================================================================
 
 import { G, emit, itemCount, removeItem, grant, weaponByUid, weaponAtk } from './core.js';
-import { HEROES, HERO_IDS, WEAPONS, ITEMS, LEVELS } from './data.js';
-import { designStats, designWeapon, normDesign, registerDesign, designId } from './gearparts.js';
+import { HEROES, HERO_IDS, WEAPONS, LEVELS } from './data.js';
+import { designStats, designWeapon, normDesign, registerDesign, designId, matName } from './gearparts.js';
 
 /** First party hero (members first) who carries this weapon type, or null. */
 export function heroForType(type) {
@@ -29,7 +29,7 @@ export function heroForType(type) {
 export function preview(design, heroId) {
   const stats = designStats(design);
   if (!stats.ok) return { ok: false, why: stats.why, canForge: false };
-  const cost = stats.cost.map(([id, need]) => ({ id, name: ITEMS[id] ? ITEMS[id].name : id, need, have: itemCount(id) }));
+  const cost = stats.cost.map(([id, need]) => ({ id, name: matName(id), need, have: itemCount(id) }));
   const missing = cost.filter((c) => c.have < c.need).map((c) => ({ id: c.id, name: c.name, short: c.need - c.have }));
   const hero = heroId && HEROES[heroId] && HEROES[heroId].weaponType === stats.type ? heroId : heroForType(stats.type);
   let hand = null, delta = null;

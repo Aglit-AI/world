@@ -18,7 +18,7 @@ step=${1:-}; shift || true
 # ---- private settings: KEY=value lines only, never run as code
 settings=${AGLITICA_SHIP_ENV:-$root/.aglit/ship.env}
 [ -f "$settings" ] || { echo "No private settings at $settings (see SHIP.md)."; exit 1; }
-REPO= HOST= INCOMING= ORIGIN= FRAMES= PUBLIC=1 WORK="$HOME/.aglit-ai/aglitica-ship" SMOKE_PORT=8797 REMOTE_SMOKE_PORT=8798 REMOTE_NODE=node
+REPO= HOST= INCOMING= ORIGIN= LOGIN= FRAMES= PUBLIC=1 WORK="$HOME/.aglit-ai/aglitica-ship" SMOKE_PORT=8797 REMOTE_SMOKE_PORT=8798 REMOTE_NODE=node
 PREPARE= BACKUP= ACTIVATE= ROLLBACK= HEALTH= KEEP=3
 while IFS= read -r line || [ -n "$line" ]; do
   [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
@@ -26,7 +26,7 @@ while IFS= read -r line || [ -n "$line" ]; do
   k=${BASH_REMATCH[1]} v=${BASH_REMATCH[2]}
   [[ $v =~ ^\"(.*)\"$ || $v =~ ^\'(.*)\'$ ]] && v=${BASH_REMATCH[1]}
   case $k in
-    REPO|HOST|INCOMING|ORIGIN|FRAMES|PUBLIC|WORK|SMOKE_PORT|REMOTE_SMOKE_PORT|REMOTE_NODE|PREPARE|BACKUP|ACTIVATE|ROLLBACK|HEALTH|KEEP) printf -v "$k" '%s' "$v" ;;
+    REPO|HOST|INCOMING|ORIGIN|LOGIN|FRAMES|PUBLIC|WORK|SMOKE_PORT|REMOTE_SMOKE_PORT|REMOTE_NODE|PREPARE|BACKUP|ACTIVATE|ROLLBACK|HEALTH|KEEP) printf -v "$k" '%s' "$v" ;;
     *) echo "Unknown setting $k in $settings"; exit 1 ;;
   esac
 done < "$settings"
@@ -85,7 +85,7 @@ check)
     echo "  ok    tools/check/modules.mjs"
   fi
   # playing together, built from the same files: each check starts its own server on its own port
-  for c in server/check.mjs server/worldcheck.mjs server/huntcheck.mjs server/buildcheck.mjs; do
+  for c in server/check.mjs server/worldcheck.mjs server/huntcheck.mjs server/buildcheck.mjs server/authcheck.mjs; do
     [ -f "$c" ] || continue
     log="$work/$(basename "$c" .mjs).log"
     node "$c" > "$log" 2>&1 || { grep -E 'FAIL' "$log" | head -n 20; tail -n 5 "$log"; fail "$c failed."; }
@@ -100,8 +100,11 @@ package)
   rm -rf "$work/out" "$work/package.tar"
   frames=(); for f in $FRAMES; do frames+=(--frame "$f"); done
   public=(); [ "$PUBLIC" = 1 ] && public=(--public)
+  # sign-in only when the settings name the login service; without it players play without an account
+  login=(); [ -n "$LOGIN" ] && login=(--login "$LOGIN")
+  if [ -n "$LOGIN" ]; then echo "With sign-in."; else echo "Without sign-in: LOGIN is not set."; fi
   # a Production package: sign-in is not previewed, the gateway reports each player's address, one version id
-  node "$root/tools/pack-release.mjs" "$work/out" --from "$work/src" --origin "$ORIGIN" ${frames[@]+"${frames[@]}"} --forwarded --environment production ${public[@]+"${public[@]}"} --version "$version"
+  node "$root/tools/pack-release.mjs" "$work/out" --from "$work/src" --origin "$ORIGIN" ${frames[@]+"${frames[@]}"} --forwarded --environment production ${public[@]+"${public[@]}"} ${login[@]+"${login[@]}"} --version "$version"
   if grep -rlE "child_process|worker_threads|node:vm|node:cluster|[^.a-zA-Z]eval\(|new Function" "$work/out/server"; then fail "These packed server files could start code. Not packaged."; fi
   node "$root/tools/ship/smoke.mjs" "$work/out" "$SMOKE_PORT"
   ( cd "$work" && COPYFILE_DISABLE=1 tar -cf package.tar out )

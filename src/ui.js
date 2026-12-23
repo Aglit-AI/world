@@ -884,7 +884,6 @@ function refreshHints() {
   ui.device = dev;
   let st = G.player.state;
   if (st !== 'climb' && st !== 'glide' && st !== 'swim' && st !== 'air') st = 'ground';
-  if (st === 'air' && !G.quests.flags.windkite) st = 'ground';
   const free = dev === 'kbm' && !G.intent.pointerLocked;
   const sig = dev + st + (free ? 'f' : '');
   if (sig === hud.hintSig) return;
@@ -1372,7 +1371,6 @@ function buildTitle() {
         '<circle cx="214" cy="40" r="2.5"/><circle cx="262" cy="22" r="3.5"/><circle cx="312" cy="48" r="2.5"/></svg>' +
       '<div class="title-logo">' + esc(GAME.title) + '</div>' +
       '<div class="title-sub">' + esc(GAME.subtitle) + '</div>' +
-      '<div class="title-tag">' + esc(GAME.tagline) + '</div>' +
       '<div class="title-btns"></div>' +
     '</div>' +
     '<div class="title-ver">v' + esc(GAME.version) + ' · keyboard &amp; mouse, gamepad or touch</div>';
@@ -1671,13 +1669,15 @@ SCREENS.pause = { render() {
   let links = '';
   for (const j of JOURNAL) links += '<button class="btn" data-act="goto" data-arg="' + j + '">' + icon(MENU_META[j][1], 'var(--gold)') + MENU_META[j][0] + '</button>';
   const keys = [['WASD', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['LMB', 'Attack · hold to charge'],
-    ['E', 'Skill'], ['Q', 'Ultimate'], ['1–4', 'Switch hero'], ['F', 'Interact'], ['X', 'Let go · fold kite'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal']];
+    ['E', 'Skill'], ['Q', 'Ultimate'], ['1–4', 'Switch hero'], ['Tab', 'Potion · 5 for the next'], ['F', 'Interact'], ['X', 'Let go · fold kite'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe']];
   let kh = '';
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
   return '<div class="pause"><div class="pause-col">' +
     '<button class="btn big gold" data-act="close">' + icon('lamp', '#fff8ea') + 'Resume</button>' +
     (G.sys.net ? '<button class="btn big" data-act="together">' + icon('hero', 'var(--gold)') + 'Play together</button>' : '') +
     (G.sys.pet ? '<button class="btn big" data-act="pet">' + SLIME_IC + 'Your slime</button>' : '') +
+    (G.sys.wardrobe ? '<button class="btn big" data-act="wardrobe">' + icon('hero', 'var(--gold)') + 'Wardrobe</button>' : '') +
+    (G.sys.fishing ? '<button class="btn big" data-act="fishbook">' + icon('fish', 'var(--gold)') + 'Fish journal</button>' : '') +
     myWorldButton() +
     '<button class="btn big" data-act="goto" data-arg="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>' +
     '<button class="btn big" data-act="save">' + icon('save', 'var(--gold)') + 'Save journey</button>' +
@@ -1701,6 +1701,8 @@ function myWorldButton() { const w = G.sys.homemade; if (!w) return ''; const c 
 ACT.myworld = () => { const w = G.sys.homemade; closeMenu(); if (w) { if (w.inside) w.leave(); else w.enter(); } };
 ACT.goto = (arg) => openMenu(arg);
 ACT.pet = () => { closeMenu(); if (G.sys.pet) G.sys.pet.openStyler(); };              // src/pet/styler.js
+ACT.fishbook = () => { closeMenu(); setTimeout(() => G.sys.fishing && G.sys.fishing.openBook(true), 60); };      // src/fishing/
+ACT.wardrobe = () => { closeMenu(); setTimeout(() => G.sys.wardrobe && G.sys.wardrobe.open(), 60); };      // src/wardrobe/panel.js, also on 7
 ACT.save = () => { menu.saveAsked = true; emit('save:request', {}); };
 ACT.quit = () => confirmBox('Return to the title?', 'Your journey is saved before you leave.', 'Quit to title', () => emit('ui:quitToTitle', {}));
 ACT.opening = () => { closeMenu(); call('opening', 'replay'); };   // your journey is saved and kept as it is
@@ -1821,11 +1823,15 @@ SCREENS.character = { render() {
     : '<h4>Gear</h4>' + gearCard(id, 'weapon') + gearCard(id, 'charm') + gearCard(id, 'sigil') + '<h4>Techniques</h4>' + techCard(id, 'skill') + techCard(id, 'ult') +
       '<div class="card tech"><div class="tech-nm">' + esc(d.charged.name) + '</div><div class="tech-meta">Charged attack · hold Attack · ' + d.charged.stamina + ' stamina</div><p>' + esc(d.charged.desc) + '</p></div>';
   return '<div class="char">' + heroTabs(id) + '<div class="char-main scroll" data-scroll="cm" style="--hc:' + d.colors.ui + '">' +
-    '<div class="char-head"><div class="char-port">' + heroPortrait(id) + '</div><div><div class="char-name">' + esc(d.fullName) + '</div><div class="char-title">' + esc(d.title) + '</div>' +
+    '<div class="char-head"><div class="char-port">' + heroPortrait(id) + '</div><div><div class="char-name">' + esc(d.fullName) + '</div><div class="char-title">' + esc(d.title) + '</div>' + shapeButton() +
+    (G.sys.wardrobe ? '<button class="btn" data-act="wardrobe">Wardrobe</button>' : '') +
     '<div class="char-tags"><span class="chip">' + icon(d.element, el0.color) + el0.name + '</span><span class="chip">' + icon(d.weaponType, 'var(--gold)') + cap(d.weaponType) + '</span></div></div></div>' +
     '<div class="stats">' + sr + '</div><blockquote>“' + esc(d.quote) + '”</blockquote><p class="bio">' + esc(d.bio) + '</p></div>' +
     '<div class="char-side scroll" data-scroll="cs">' + side + '</div></div>';
 } };
+/** Being a creature: src/shapes/picker.js. */
+function shapeButton() { const s = G.sys.shapes, c = s && s.get(); return s ? '<button class="btn" data-act="shape">' + (c ? 'You are a creature: ' + esc(s.KIND[c.s].name) : 'Be a creature') + '</button>' : ''; }
+ACT.shape = () => { closeMenu(); setTimeout(() => G.sys.shapes && G.sys.shapes.openPicker(), 60); };
 ACT.hero = (arg) => { menu.sel.hero = arg; menu.sel.pick = null; renderMenuBody(false); };
 ACT.pick = (arg) => { menu.sel.pick = arg || null; renderMenuBody(false); };
 ACT.equip = (arg) => {
@@ -2279,8 +2285,8 @@ SCREENS.cooking = { render() {
     }
     det = '<div class="det-head" style="--rc:' + rarityColor(it.rarity) + '"><div class="det-ic">' + icon(it.icon, rarityColor(it.rarity), it.name) + '</div><div><div class="det-nm">' + esc(it.name) + '</div>' + rarityTag(it.rarity) + pips(it.rarity) + '</div></div>' +
       '<p>' + esc(useText(it.use)) + '</p><p class="flavour">' + esc(it.desc) + '</p><h4>Ingredients</h4><div class="cost">' + ings + '</div><div class="det-st">In the satchel: ' + core.itemCount(it.id) + '</div>' +
-      '<div class="det-btns"><button class="btn gold' + (can >= 1 ? '' : ' dim') + '" data-act="cook" data-arg="1">' + icon('pot', '#fff8ea') + 'Cook</button>' +
-      (can >= 2 ? '<button class="btn" data-act="cook" data-arg="' + Math.min(can, 5) + '">Cook ×' + Math.min(can, 5) + '</button>' : '') + '</div>';
+      '<div class="det-btns"><button class="btn gold' + (can >= 1 ? '' : ' dim') + '" data-act="cook" data-arg="1">' + icon('pot', '#fff8ea') + (it.type === 'potion' ? 'Brew' : 'Cook') + '</button>' +
+      (can >= 2 ? '<button class="btn" data-act="cook" data-arg="' + Math.min(can, 5) + '">' + (it.type === 'potion' ? 'Brew' : 'Cook') + ' ×' + Math.min(can, 5) + '</button>' : '') + '</div>';
   }
   return '<div class="split"><div class="list scroll" data-scroll="ck"><div class="rows">' + rows + '</div></div><div class="detail scroll" data-scroll="ckd">' + det + '</div></div>';
 } };
@@ -2640,7 +2646,8 @@ function bindEvents() {
   on('shield:break', (e) => { if (e && G.mode === 'play') spawnFloat('Shield broken!', e.x, e.y + 0.4, e.z, 'react', elemColor(e.element), 1.1, 1.2); });
   on('shield:gain', () => { if (hud.vWard) retrigger(hud.vWard, 'gain'); });
   on('shield:lost', (e) => { if (e && e.broken && G.mode === 'play') floatAtHero('Ward broken', 'lbl', '#bfefff', 1, 1); });
-  on('hero:healed', (e) => { if (e && e.amount >= 1 && G.mode === 'play') spawnFloat('+' + fmtInt(Math.round(e.amount)), e.x, e.y + 0.3, e.z, 'dmg heal', '#5fc86a', 1, 1); });
+  on('heal:seen', (e) => { if (G.mode === 'play') spawnFloat(e.text, e.x, e.y, e.z, 'dmg heal', '#8dffa0', 1, 1.2); });      // a friend was healed (src/potions/look.js)
+  on('hero:healed', (e) => { if (e && e.amount >= 1 && G.mode === 'play' && e.heroId === core.activeHeroId()) spawnFloat('+' + fmtInt(Math.round(e.amount)), e.x, e.y + 0.3, e.z, 'dmg heal', '#8dffa0', 1, 1.2); });
   on('hero:down', (e) => { hud.dirty = true; if (e && HEROES[e.heroId]) toast(HEROES[e.heroId].name + ' has fallen.', 'warn'); });
   on('hero:revived', (e) => { hud.dirty = true; if (e && HEROES[e.heroId] && G.mode !== 'dead' && G.mode !== 'title') toast(HEROES[e.heroId].name + ' is back on their feet.', 'info', 'heart'); });
   on('party:wiped', () => { if (ui.built) refreshDeath(); });

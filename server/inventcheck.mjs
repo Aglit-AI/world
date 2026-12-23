@@ -1,0 +1,59 @@
+// Aglitica server — inventcheck.mjs. Pretend players build, drive and quarrel over inventions; no socket and no browser.
+// Run: node server/inventcheck.mjs
+import { heightAt } from '../src/core.js';
+import { addInvent, inventTick, inventUnseat, inventWelcome } from '../src/invent/referee.js';
+import { PLANS } from '../src/invent/plans.js';
+import { PART, LIMIT } from '../src/invent/parts.js';
+import { cleanDesign, countOf, pegRow, posesOf, single } from '../src/invent/design.js';
+
+let fails = 0;
+const ok = (c, what, more = '') => { if (!c) fails++; console.log(c ? 'ok  ' : 'FAIL', what, more); };
+const SAY = {}; addInvent(SAY, { ground: heightAt, half: 598, see: 180 });
+let now = 1e6;
+const X = -18, Z = 323, Y = heightAt(X, Z);
+function world() {
+  const players = [], heard = new Map();
+  const room = { present: () => players.filter((p) => p.here), cast(m, not) { const s = JSON.stringify(m); for (const p of players) if (p !== not) p.link.raw(s); }, tell(p, m) { heard.get(p.slot).push(m); } };
+  const join = (slot, x = X, z = Z) => { const p = { slot, x, z, y: heightAt(x, z), here: true, dead: false, away: false, bad: 0, why: [] }; p.link = { trouble: (n, w) => { p.bad += n; p.why.push(w); }, raw: (s) => heard.get(slot).push(JSON.parse(s)) }; players.push(p); heard.set(slot, []); inventWelcome(room, p); return p; };
+  const say = (p, m) => { now += 300; SAY.inv(p.link, p, room, m, now); return last(p); };
+  const last = (p) => heard.get(p.slot).at(-1);
+  const all = (p, a) => heard.get(p.slot).filter((m) => m.a === a);
+  return { room, players, heard, join, say, last, all, leave(p) { players.splice(players.indexOf(p), 1); inventUnseat(room, p); }, tick() { now += 1100; inventTick(room, now); } };
+}
+const pose = (x = X, y = Y + 1, z = Z) => [Math.round(x * 100), Math.round(y * 100), Math.round(z * 100), 0, 0, 0, 1000];
+const plan = Object.fromEntries(PLANS.map((p) => [p.id, p.d()])), cart = plan.cart, helm = cart.findIndex((r) => r[0] === PART.helm.n), bench = cart.findIndex((r) => r[0] === PART.bench.n);
+const at = (M, b, more = {}) => ({ a: 'at', i: M.i, v: M.v, b: Array.from({ length: posesOf(M.d) }, () => b), o: 90, c: [1, 0, 0, 0], ...more });
+
+// ---- building together ----
+const W = world(), A = W.join(0), B = W.join(1), C = W.join(2);
+ok(W.last(A).a === 'all' && W.last(A).l.length === 0, 'a newcomer hears what stands here');
+W.say(A, { a: 'new', d: cart, at: pose() }); const M = W.last(B);
+ok(M.a === 'is' && M.o === 0 && M.m === 0 && M.d.length === cart.length && M.b.length === posesOf(cart), 'a cart appears for everybody');
+{ const r = pegRow(M.d, PART.glowjar.n, 0, 0, 0, 0), before = W.room.invent.list.get(M.i).d.length; W.say(B, { a: 'add', i: M.i, r: [...r.slice(0, 1), 0, ...r.slice(2)] }); ok(W.last(A).a === 'add' ? W.room.invent.list.get(M.i).d.length === before + 1 && W.last(A).p === 1 : W.last(B).why === 'fit', 'a friend pegs on a glow jar, or hears that it does not fit there'); }
+const live = () => W.room.invent.list.get(M.i);
+{ const n = live().d.length - 1, was = live().d.length; if (live().by[n] === 1) { W.say(B, { a: 'cut', i: M.i, n: 1, k: live().d[1][0] }); ok(W.last(B).why === 'closed' && live().d.length === was, 'a friend may not take off what somebody else put on'); W.say(A, { a: 'open', i: M.i, on: 0 }); W.say(B, { a: 'add', i: M.i, r: live().d[n].slice() }); ok(W.last(B).why === 'closed', 'closed: nobody else builds on it'); W.say(B, { a: 'sit', i: M.i, n: helm }); ok(W.last(B).why === 'closed', 'or drives it'); W.say(A, { a: 'open', i: M.i, on: 1 }); } else ok(false, 'the jar should have fitted'); }
+
+// ---- riding ----
+W.say(B, { a: 'sit', i: M.i, n: bench }); ok(W.last(A).a === 'sit' && W.last(A).p === 1 && live().m === 0, 'a friend sits on the bench; the owner still moves it');
+W.say(C, { a: 'sit', i: M.i, n: bench }); ok(W.last(C).why === 'taken', 'the bench is taken');
+W.say(C, { a: 'sit', i: M.i, n: helm }); ok(live().m === 2 && W.all(A, 'mover').length === 1, 'who sits at the bell-pull moves it');
+W.say(A, at(live(), pose())); ok(live().b[0][0] === pose()[0] && A.bad === 0, 'a late word from the old mover is dropped without blame');
+{ let x = X; for (let i = 0; i < 10; i++) { x += 3; C.x = x; W.say(C, at(live(), pose(x, heightAt(x, Z) + 1))); } ok(Math.abs(live().b[0][0] / 100 - x) < 0.1 && W.last(A).a === 'at' && C.bad === 0, 'ten metres a second is fine, and others see it'); }
+{ const x = live().b[0][0] / 100; W.say(C, at(live(), pose(x + 80, heightAt(x + 80, Z) + 1))); ok(live().b[0][0] / 100 === x && W.last(C).a === 'back' && C.bad > 0, 'a jump of eighty metres is not'); const y = heightAt(x, Z); W.say(C, at(live(), pose(x, y + 90))); ok(live().b[0][1] / 100 < y + 5, 'nor the sky'); const b = at(live(), pose(x, y + 1)); b.b[1] = pose(x + 40, y + 1); W.say(C, b); ok(live().b[1][0] / 100 < x + 5, 'nor a wheel forty metres away'); }
+{ const was = C.bad, n = live().v; W.say(C, at(live(), pose(), { c: ['x', 0, 0, 0] })); W.say(C, at(live(), pose(), { b: [[1e99, 0, 0, 0, 0, 0, 1000]] })); W.say(C, { a: 'at', i: M.i, v: n, b: 'rm -rf', o: 1, c: [0, 0, 0, 0] }); ok(C.bad >= was + 15, 'nonsense poses are counted against the sender'); }
+C.here = false; W.tick(); ok(live().m !== 2 && !live().seats.has(helm), 'the driver lost the line: somebody near takes over'); C.here = true;
+B.dead = true; W.tick(); ok(!live().seats.has(bench), 'a fallen rider is off the bench'); B.dead = false;
+
+// ---- taking apart ----
+{ for (const p of [A, B, C]) { p.x = live().b[0][0] / 100; p.y = live().b[0][1] / 100; } const n = live().d.length; W.say(A, { a: 'cut', i: M.i, n: 0, k: live().d[0][0] }); const L = [...W.room.invent.list.values()]; ok(!L.some((m) => m.i === M.i) && L.length === n - 1 && L.every((m) => cleanDesign(m.d)), 'the deck taken out: the rest lies about in pieces', L.length); W.say(B, { a: 'cut', i: L[0].i, n: 0, k: L[0].d[0][0] }); ok(W.last(A).a === 'cut' && W.last(A).p === 1, 'anybody may pick up a loose piece'); W.say(B, { a: 'cut', i: L[1].i, n: 0, k: (L[1].d[0][0] + 1) % 5 }); ok(W.last(B).why === 'fit', 'but not one that is something else by now'); }
+
+// ---- limits ----
+{ const V = world(), P = V.join(0), Q = V.join(1); for (let i = 0; i < 5; i++) V.say(P, { a: 'new', d: plan.raft, at: pose() }); ok(V.room.invent.partsOf(0).big === LIMIT.mine && V.last(P).why === 'mine', 'three inventions each'); for (let i = 0; i < 9; i++) V.say(P, { a: 'new', d: single(0), at: pose() }); ok(V.room.invent.partsOf(0).small === LIMIT.minePieces, 'and six loose parts');
+  V.say(P, { a: 'new', d: single(0), at: pose(X + 60) }); V.say(Q, { a: 'new', d: single(0), at: pose(X + 60) }); ok(V.last(Q).why === 'far', 'not far away'); const bad = Q.bad; V.say(Q, { a: 'new', d: [[0, -1, 0, 0, 0, 0, 0, 0, 1000, '<img>']], at: pose() }); V.say(Q, { a: 'new', d: { length: 1 }, at: pose() }); V.say(Q, { a: 'constructor', i: 1 }); V.say(Q, { a: '__proto__' }); ok(Q.bad - bad === 40, 'made-up designs and words are refused');
+  const one = [...V.room.invent.list.values()][0]; V.say(Q, { a: 'home', i: one.i }); ok(V.last(Q).why === 'closed' && V.room.invent.list.has(one.i), 'nobody puts away what is not theirs'); V.say(P, { a: 'home', i: one.i }); ok(V.last(Q).a === 'gone', 'the owner does');
+  const two = [...V.room.invent.list.values()][0]; V.say(P, { a: 'call', i: two.i, at: pose(X + 5) }); ok(two.b[0][0] === pose(X + 5)[0], 'and calls one over');
+  for (let i = 0; i < 60; i++) SAY.inv(Q.link, Q, V.room, { a: 'take', i: two.i }, now); ok(V.last(Q).why === 'fast', 'too many words at once are refused');
+  P.x += 300; Q.x += 300; const t0 = now; while (now - t0 < LIMIT.idle * 1000 + 5000) V.tick(); ok(V.room.invent.list.size === 0 && V.last(P).why === 'idle', 'after ten quiet minutes they are put away'); }
+{ const V = world(); const ps = Array.from({ length: 8 }, (_, i) => V.join(i)); for (let k = 0; k < 4; k++) for (const p of ps) V.say(p, { a: 'new', d: plan.cart, at: pose() }); ok(V.room.invent.parts <= LIMIT.worldParts && V.room.invent.list.size <= LIMIT.world && ps.some((p) => V.all(p, 'no').some((m) => m.why === 'world')), 'the world has room for so many', V.room.invent.list.size + ' inventions, ' + V.room.invent.parts + ' parts'); const p = ps[0]; V.leave(p); ok([...V.room.invent.list.values()].every((m) => m.o !== 0 && m.m !== 0), 'who leaves takes their own along'); }
+ok(Object.values(countOf(cart)).reduce((a, b) => a + b, 0) === cart.length, 'parts are counted right');
+console.log(fails ? fails + ' failed' : 'all good'); process.exit(fails ? 1 : 0);

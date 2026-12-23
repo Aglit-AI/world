@@ -349,4 +349,6 @@ export function init(ctx) {
   on('enemy:despawn', (e) => { if (e && e.enemy) guards.delete(e.enemy); });
   G.sys.defence = api;
 }
-const api = { press, defend, cue, cancelCue, setTrait, state, stats, threats, windows, update };
+/** Braced: the parry was raised a moment ago, even if it did not stop the blow. Pushes are weaker then (src/push/). */
+function guarding() { return now() - S.pressT < 0.6; }
+const api = { press, defend, guarding, cue, cancelCue, setTrait, state, stats, threats, windows, update };

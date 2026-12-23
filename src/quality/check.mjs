@@ -24,5 +24,11 @@ const jumps = run(300, (k) => [40, 34, 27, 19, 17, 17][k]); want('and does not f
 fresh(); s = run(60, (k) => 700 - k * 100); want('a very slow one gets down within a minute', last(s) >= 4, s);
 fresh(); s = run(120, () => 33.4); want('a 30 Hz screen gets its full picture back', last(s) <= 1, s);
 fresh(); run(60, (k) => [60, 50, 40, 30, 24, 17][k]); s = run(900, () => 16.7); want('steps back up when the load is gone', last(s) === 0, s);
-fresh(); focus = false; run(4, () => 16.7); drawn = 0; run(10, () => 16.7); want('another window in front: about 20 pictures a second', drawn >= 150 && drawn <= 215, drawn / 10);
+fresh(); focus = false; run(4, () => 16.7); drawn = 0; run(10, () => 16.7); want('another window in front: about 15 pictures a second', drawn >= 100 && drawn <= 160, drawn / 10);
+focus = true; G.sys.quality.hold(0); G.mode = 'menu'; G.menu = 'map'; run(1, () => 41.7); drawn = 0; run(10, () => 41.7); want('a menu alone: about one picture a second', drawn >= 8 && drawn <= 12, [drawn / 10, G.sys.quality.frames(60)]);
+G.sys.net = { live: true }; run(1, () => 41.7); drawn = 0; run(10, () => 41.7); want('a menu in a shared world: about four', drawn >= 30 && drawn <= 45, [drawn / 10, G.sys.quality.frames(60)]);
+G.menu = null; drawn = 0; run(10, () => 16.7); want('a page with a 3D figure stays smooth', drawn > 590 && G.sys.quality.frames(60) === 60, drawn / 10);
+G.mode = 'title'; want('the title: 30 frames', G.sys.quality.frames(60) === 30, G.sys.quality.frames(60));
+G.sys.opening = { active: () => true }; want('the opening stays smooth', G.sys.quality.frames(60) === 60, G.sys.quality.frames(60));
+G.mode = 'menu'; G.menu = 'map'; run(1, () => 41.7); G.mode = 'play'; G.menu = null; drawn = 0; run(0.2, () => 16.7); want('closing the menu draws at once', drawn >= 11, drawn);
 process.exit(bad ? 1 : 0);

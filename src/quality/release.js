@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { G } from '../core.js';
 
 const EVERY = 3000, HOLD = 30000, NEAR = 60, BIG = 200000;         // ms between looks, ms unseen, metres that count as "about to be seen", bytes
-const ASLEEP = 90000;                                             // ms in a hidden tab before nearly everything is freed
+const ASLEEP = 30000;                                             // ms in a hidden tab before nearly everything is freed
 let renderer = null, scene = null, opts = {}, shrinkOn = false, lastAt = 0, sleeping = 0, isAsleep = false;
 const tex = new Map(), geo = new Map();                            // thing -> { t: last wanted, freed, keep }
 const queue = [], shrunk = new WeakMap();

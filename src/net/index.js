@@ -42,6 +42,7 @@ const net = {
   /** The hour, for everybody in the room. */
   setTime: (h) => joined && link.send({ t: 'time', h }),
   ride: (o) => joined && link.send({ t: 'ride', ...o }),       // my Cat Horse (src/mount/)
+  inv: (o) => joined && link.send({ t: 'inv', ...o }),         // inventions (src/invent/)
   isMate: (slot) => mates.has(slot), say, report, hide, hidden, choose,
   /** Shared building in the start area (server/build.mjs): what this player changes goes to the server. */
   bld: (o) => { if (joined) link.send({ t: 'bld', ...o }); }, bldUndo: (redo) => { if (joined) link.send({ t: 'bldundo', redo: redo ? 1 : 0 }); },
@@ -65,7 +66,7 @@ export function init(c) {
 
 // ---- who I am ------------------------------------------------------------------------------------------------------------
 function prof() {
-  const gear = (i) => (i ? [i.id, i.level] : null), out = [];
+  const gear = (i) => (i ? (i.design ? [i.id, i.level, i.design] : [i.id, i.level]) : null), out = [];      // a forged weapon tells its design: the server works out its strength
   for (const id of HERO_IDS) { const h = G.party.heroes[id]; if (h && h.unlocked) out.push({ id, lv: h.level, w: gear(weaponByUid(h.weapon)), c: gear(relicByUid(h.relics.charm)), s: gear(relicByUid(h.relics.sigil)), sk: h.skillLv || 1, ul: h.ultLv || 1 }); }
   return out;
 }
@@ -178,6 +179,7 @@ function welcome(m) {
 function snapshot(s) { if (!joined) return; heroes.sample(s.time, s.players); mobs.sample(s.time, s.enemies); }
 
 const HEAR = {
+  wb(m) { emit('net:wb', m); },                        // great foes together: src/worldboss/share.js
   in(m) { const f = heroes.add(m); if (m.f) mates.add(m.p); else mates.delete(m.p); f.hidden = hidden(m.p); panel.line(m.n + (m.f ? ' has come to play with you.' : ' has arrived.')); panel.refresh(); },
   out(m) { mates.delete(m.p); const f = heroes.get(m.p); if (f) panel.line(f.name + (m.why === 'lost' ? ' lost the way.' : m.why === 'removed' ? ' was sent away.' : ' has left.')); heroes.drop(m.p); panel.refresh(); },
   idle(m) { const f = heroes.get(m.p); if (!f) return; f.idle = !!m.on; panel.refresh(); },     // shown on their name tag and in the list, not as a line each time
@@ -187,6 +189,7 @@ const HEAR = {
   act(m) { heroes.act(m); },
   chat(m) { if (!muted(m.p) && (ears || m.w !== 'near' || m.p === link.you)) panel.chat(m.p, m.m, m.w); },
   say(m) { const w = words(m.id); if (w && !muted(m.p)) panel.chat(m.p, w); },
+  shape(m) { emit('net:shape', m); },                  // being a creature: src/shapes/
   ride(m) { const f = heroes.get(m.p); if (f) f.rd = m.r ? { k: m.k, r: m.r } : null; },     // their Cat Horse: src/mount/friends.js
   emote(m) { if (muted(m.p)) return; heroes.emote(m.p, m.id); panel.emoted(m.p, m.id); },
   tp(m) { heroes.jump(m.p, m.x, m.y, m.z); },
@@ -196,6 +199,9 @@ const HEAR = {
   mob: mobs.group, gone: mobs.gone, sim: mobs.sim, h: mobs.struck, hp: mobs.health, sts: mobs.statuses, foe: mobs.foe, kill: mobs.kill, camp(m) { mobs.campCleared(m); if (CAMP_MAP[m.id] && !(m.who || []).includes(link.you) && need().includes(m.id)) panel.line('Others cleared ' + CAMP_MAP[m.id].name + '. It fills up again for your story once nobody stands near it.'); }, boss: mobs.boss, lure: mobs.lured,
   mark(m) { if (muted(m.p)) return; pins = pins.filter((p) => p.slot !== m.p); pins.push({ slot: m.p, x: m.x, z: m.z, t: 14 }); const y = Math.max(heightAt(m.x, m.z), 0), o = { x: m.x, y, z: m.z, color: heroes.colorOf(m.p), radius: 0.8 }; spawnFx('pillar', { ...o, dur: 1.4 }); spawnFx('ring', { ...o, radius: 2.4, dur: 0.6 }); panel.pinned(m.p); },
   revive(m) { revived(m); },
+  heal(m) { emit('net:heal', m); }, healno(m) { emit('net:heal', m); },     // potions and healing skills: src/potions/
+  fit(m) { emit('net:fit', m); },                      // looks, forged weapons, fishing: src/wardrobe/share.js
+  inv(m) { emit('net:inv', m); },                      // inventions: src/invent/
   play(m) { emit('net:play', m); },                    // Merry Mead games: src/play/
   bldmap: toBuild, bldset: toBuild, bldwho: toBuild, bldno: toBuild, bldsteps: toBuild,
   no(m) { if (m.code === 'call') emit('toast', { text: m.m, kind: 'warn' }); else if (m.code === 'chat' || m.code === 'phrase') panel.line(m.m); else panel.said(m.m, m.code); },

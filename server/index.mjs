@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Peer, handshake, refuse } from './ws.mjs';
 import { Hub } from './rooms.mjs';
 import { prepare } from './rules.mjs';
+import { whoOf } from './village-store.mjs';
 import { staticHandler } from './static.mjs';
 import { attach as attachVoice } from './voice/voice.mjs';
 import { attach as attachLink, TAB as LINK_TAB } from './link/index.mjs';
@@ -66,7 +67,7 @@ export function attach(server, opts = {}) {
     if (!ip) { hub.count('no address'); refuse(socket, '400 Bad Request', 'No address.'); return; }
     if (!hub.admits(ip)) { refuse(socket, '503 Service Unavailable', 'Too many connections.'); return; }
     const accept = handshake(req, socket);
-    if (accept) hub.add(new Peer(socket, accept, head, { maxMessage: NET.MAX_MESSAGE }), ip);
+    if (accept) hub.add(new Peer(socket, accept, head, { maxMessage: NET.MAX_MESSAGE }), ip).who = whoOf(req);
   };
   server.on('upgrade', onUpgrade);
   return { hub, stats: () => hub.stats(), close: () => { server.off('upgrade', onUpgrade); hub.close(); } };

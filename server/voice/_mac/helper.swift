@@ -29,6 +29,18 @@ func outcome(_ error: Error) -> String {
   }
 }
 
+/// macOS unloads the model as soon as no session is open, and loading it again can take most of a minute on a busy Mac. So one session
+/// stays open while people talk, and for 90 seconds after the last word; then the memory goes back.
+actor Keeper {
+  private var held: LanguageModelSession?, uses = 0
+  func use() {
+    if held == nil { held = LanguageModelSession(); held?.prewarm() }
+    uses += 1; let mine = uses
+    Task { try? await Task.sleep(for: .seconds(90)); self.drop(mine) }
+  }
+  private func drop(_ n: Int) { if n == uses { held = nil } }
+}
+
 func answer(_ o: Order, _ id: Int) async {
   // a fresh session for every reply: only what the game server sent, and no tools
   var entries: [Transcript.Entry] = [.instructions(Transcript.Instructions(segments: part(o.system ?? ""), toolDefinitions: []))]
@@ -56,15 +68,17 @@ func answer(_ o: Order, _ id: Int) async {
     case .unavailable(let reason): put(["live": false, "why": String(describing: reason)]); return
     @unknown default: put(["live": false, "why": "unknown"]); return
     }
+    let keeper = Keeper()
     var running: (id: Int, task: Task<Void, Never>)?
     do {
       for try await line in FileHandle.standardInput.bytes.lines {
         guard let o = try? JSONDecoder().decode(Order.self, from: Data(line.utf8)) else { continue }
-        if o.warm == true { LanguageModelSession().prewarm() }
+        if o.warm == true { await keeper.use() }
         else if let id = o.cancel { if running?.id == id { running?.task.cancel() } }
         else if let id = o.id {
           if let r = running { await r.task.value }        // one reply at a time, always
-          running = (id, Task { await answer(o, id) })
+          await keeper.use()
+          running = (id, Task { await answer(o, id); await keeper.use() })
         }
       }
     } catch {}

@@ -150,10 +150,10 @@ function makeProp(kind, opts) {
   if (typeof ud.radius !== 'number') ud.radius = 0;
   return obj;
 }
-function addObstacle(x, z, r) {
+function addObstacle(x, z, r, h) {
   const w = G.sys.world;
   if (!w || typeof w.addObstacle !== 'function') return 0;
-  try { return w.addObstacle({ x, z, r }) || 0; } catch (err) { logErr('addObstacle', err); return 0; }
+  try { return w.addObstacle({ x, z, r, h }) || 0; } catch (err) { logErr('addObstacle', err); return 0; }
 }
 function removeObstacle(handle) {
   const w = G.sys.world;
@@ -189,7 +189,7 @@ function setState(m, state) {
 }
 function syncObstacle(m) {
   const need = m.want && m.obj && m.obj.userData.radius > 0;
-  if (need && !m.obstacle) m.obstacle = addObstacle(m.x, m.z, m.obj.userData.radius);
+  if (need && !m.obstacle) m.obstacle = addObstacle(m.x, m.z, m.obj.userData.radius, m.obj.userData.height);
   else if (!need && m.obstacle) { removeObstacle(m.obstacle); m.obstacle = 0; }
 }
 function buildMark(m) {
@@ -1750,6 +1750,7 @@ function unlockedHero(id) { const h = id && G.party.heroes[id]; return h && h.un
 export function useItem(itemId, heroId) {
   const def = ITEMS[itemId];
   if (!def) return fail('Unknown item.');
+  if (def.type === 'potion') return G.sys.potions ? G.sys.potions.drink(itemId) : fail('Not right now.');   // src/potions/
   if (itemCount(itemId) < 1) return fail('You have none left.');
   if (G.mode === 'dead' || G.mode === 'title' || G.mode === 'boot') return fail('Not right now.');
   const party = G.party;

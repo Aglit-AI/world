@@ -6,7 +6,8 @@
 // and every import is there, and only then switches the page to them, all at once; until then the last good version is served. A page
 // that is open keeps the version it started with. See what is served and what is held back: /health (version) and /dev/log.
 // Playing together, the players' limits, the Creator link and the kept journeys are the same modules, set the same way, as in a
-// hosted release (server/hosted.mjs). Only live replies from a language model are missing here.
+// hosted release (server/hosted.mjs). Live replies from the characters come from Apple's model on this Mac, and only with --origin
+// http://localhost:<port>: a Dev server that others reach never runs it. /health says under "voice" whether they work, and if not why.
 // Never make this public: it shows work nobody has reviewed. It listens on this computer only (127.0.0.1) and refuses requests that
 // arrive through Tailscale Funnel. Plain Node without packages, the same on Windows and Mac.
 import http from 'node:http';
@@ -43,11 +44,11 @@ el.onclick=()=>location.reload();show();ask();setInterval(show,1500);setInterval
 const versions = createVersions({ root, log: (t) => console.log(t), badge, pagePolicy: pageCsp });
 setInterval(() => versions.tick(), 1000).unref();
 
-let coop = null, changed = 0, serverHeld = null;
+let coop = null, voice = null, changed = 0, serverHeld = null;
 const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, keepAliveTimeout: 5000 }, (req, res) => {
   const at = String(req.url).split('?', 1)[0], get = req.method === 'GET';
   if (get && at === '/auth/status') return json(res, { available: false, signedIn: false, preview: true });
-  if (get && at === '/health') return json(res, { ok: true, version: versions.status(), log: '/dev/log', uptime: Math.round(process.uptime()), newerServerWaiting: changed > 0, serverHeldBack: serverHeld, ...coop.stats() });
+  if (get && at === '/health') return json(res, { ok: true, version: versions.status(), log: '/dev/log', uptime: Math.round(process.uptime()), newerServerWaiting: changed > 0, serverHeldBack: serverHeld, voice: voice ? voice.state() : { live: false, why: 'only the local game on this computer has live replies' }, ...coop.stats() });
   if (get && at === '/dev/log') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(versions.log() + lines.join('\n') + '\n'); return; }
   if (versions.handle(req, res, files)) return;
   files(req, res);
@@ -68,6 +69,13 @@ server.maxConnections = 200;
 const last = own ? (req) => req.socket.remoteAddress : (req) => String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();      // Tailscale Serve adds the player's address
 coop = attach(server, { origin, maxLinks: 96, maxPerIp: 16, ipOf: last });
 attachLink(server, { origin, ipOf: last });
+if (own) {
+  try {
+    const [{ attach: attachVoice }, { apple }] = await Promise.all([import('../server/voice/voice.mjs'), import('../server/voice/_mac/apple.mjs')]);
+    const engine = apple({ log: note }); voice = attachVoice(server, { engine, log: note });      // no origin given: only pages of localhost and 127.0.0.1 on this very port
+    engine.status(); server.on('close', () => voice.close()); process.on('exit', () => voice.close());
+  } catch (err) { const why = 'live replies could not start: ' + err.message; voice = { state: () => ({ live: false, why }), close() {}, talking: () => false }; note('voice: ' + why); }
+}
 if (data) {
   const { open: openStore, attach: attachStore } = await import('../server/store.mjs');
   const store = openStore(data, { log: t => console.log(t) });
@@ -82,7 +90,7 @@ if (data) {
 server.listen(port, '127.0.0.1', () => console.log(stamp() + ' Aglitica (work in progress) on http://127.0.0.1:' + port + '/, serving version ' + versions.current));
 
 // The running server keeps the modules it started with: this file, server/ and the game files those import. After one of them changes
-// it stops, for dev.sh to start it again, once nobody is playing or after ten minutes at most, and only when the changed files fit
+// it stops, for dev.sh to start it again, once nobody is playing or talking to a character or after ten minutes at most, and only when the changed files fit
 // together; otherwise it keeps running and says why. Edits to other game files need no restart.
 const me = path.relative(root, self).split(path.sep).join('/'), starts = [me, 'tools/check/modules.mjs', 'tools/check/versions.mjs'];
 const sig = (rels) => rels.map((r) => { try { const s = statSync(path.join(root, ...r.split('/'))); return r + ':' + s.mtimeMs + ':' + s.size; } catch { return r + ':gone'; } }).join('\n');
@@ -103,5 +111,5 @@ setInterval(() => {
       serverHeld = why; changed = 0;
     }
   }
-  if (!serverHeld && changed && (!coop.stats().players || now - changed > 600000)) { note('starting again with newer server files'); process.exit(0); }
+  if (!serverHeld && changed && ((!coop.stats().players && !(voice && voice.talking())) || now - changed > 600000)) { note('starting again with newer server files'); process.exit(0); }
 }, 5000).unref();

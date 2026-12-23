@@ -8,7 +8,7 @@ import * as P from '../anime/look/palette.js';
 import { LOOK, LAWN_HOME, GRASS_DENSITY, terrainMat, waterMat, slotMat, pairMat, unifyModel, addInk } from '../anime/look/cohesion.js';
 import { CLIFFS } from '../anime/env/ground.js';
 import { texture, model } from '../anime/env/kit.js';
-import { G, HOME_LOT, biomeWeights } from '../core.js';
+import { G, HOME_LOT, biomeWeights, heightAt } from '../core.js';
 import { W, D, VX, VZ, NC, WATER, PAINT, SURFACE_DROP } from './plot.js';
 import { KitSet, LOT_SPHERE, kitHas } from './kitset.js';
 
@@ -203,7 +203,7 @@ function makePost() {
   const f = (x, z) => { const m = unifyModel(model('fence_wood'), { kind: 'prop', ink: true }); m.position.set(x, plot.base[Math.round(z - Z0) * VX + Math.round(x - X0)] - 0.02, z); group.add(m); }; for (const x of FENCE) f(x, 381.5);
 }
 /** Solid parts of the gate, for the collider list. */
-export const gateSolids = (add) => { add.circle(POST.x, POST.z, 0.4); for (const x of FENCE) add.box(x, 381.5, 1.0, 0.1, 0); };
+export const gateSolids = (add) => { add.circle(POST.x, POST.z, 0.4); for (const x of FENCE) add.box(x, 381.5, 1.0, 0.1, 0, null, { top: heightAt(x, 381.5) + 0.85, kind: 'wall' }); };
 
 // ---------- life cycle ----------
 export function init(ctx, thePlot, natural) {

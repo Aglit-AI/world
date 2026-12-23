@@ -93,7 +93,7 @@ const HANG_LI = HANG_L.clone().invert(), HANG_RI = HANG_R.clone().invert();
 let _libs = null, _moves = null, _queue = Promise.resolve();
 const _files = new Map(), _skins = new Map(), _waiting = new Map(), _costumes = [];
 function libs() {
-  if (!_libs) _libs = Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('@pixiv/three-vrm')]).then(([a, b]) => ({ GLTFLoader: a.GLTFLoader, VRMLoaderPlugin: b.VRMLoaderPlugin, VRMUtils: b.VRMUtils, VRM: b }));
+  if (!_libs) _libs = Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('@pixiv/three-vrm')]).then(([a, b]) => ({ GLTFLoader: a.GLTFLoader, VRMLoaderPlugin: b.VRMLoaderPlugin, VRMUtils: b.VRMUtils, VRM: b })).catch((err) => { _libs = null; throw err; });   // a failure is not kept: the next try starts afresh
   return _libs;
 }
 /** One file, with a time limit and two more tries, so a stalled download can never hold up everybody waiting behind it. */
@@ -113,7 +113,7 @@ function moves() {
     const n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), data = new Int16Array(buf, 4 + n);
     for (const k in head.clips) { head.clips[k].data = data; head.clips[k].name = k; }
     return head;
-  });
+  }).catch((err) => { _moves = null; throw err; });
   return _moves;
 }
 /** Start downloading a hero's files early (no parsing). */
@@ -323,7 +323,7 @@ function evaluate(sk, dt, move01) {
     T.hy += (C.SWIM_DEPTH - 0.2) / (sk.hipH * sk.scale) + 0.03; air = true;   // the clips have the water line at the root, the controller at chest height
   } else {                                                                     // glide, climb, dash, plunge, wave, anything new
     proc = true; carryPose(h, ch, T);
-    air = a === 'glide' || a === 'climb' || a === 'plunge' || a === 'dash' || a === 'sit' || a === 'rest'; T.stick = air ? 0 : 1;
+    air = a === 'glide' || a === 'climb' || a === 'plunge' || a === 'dash' || a === 'sit' || a === 'rest' || a === 'ride' || a === 'hang' || a === 'vault' || a === 'pull'; T.stick = air ? 0 : 1;
     hold = armed ? 1 : 0;
   }
   if (a !== 'walk' && a !== 'run' && a !== 'sprint') sk.gaitAge += dt;
@@ -694,9 +694,9 @@ const idle = () => new Promise((r) => setTimeout(r, 60));
 export function createVrmHero(heroId, model, humanoid, opts) {
   const set = (opts && opts.set) || SETUP[heroId], npc = !!(opts && opts.npc), h = humanoid;   // set: townsfolk bring their own (villagers.js)
   if (!set || !h || h.skin) return h;
-  h.skin = null;
-  const job = _queue.then(async () => {
-    const sk = await buildSkin(heroId, h, set);
+  h.skin = null; let tries = 0;
+  const attempt = () => { tries++; let late = false; const job = _queue.then(() => intime(async () => {
+    const sk = await buildSkin(heroId, h, set); if (late) return;
     if (sk.undressed) throw new Error('costume failed: ' + (sk.undressed.message || sk.undressed));   // never shown without the outfit
     await idle();
     const r = G.three.renderer, cam = G.three.camera, scene = G.three.scene;
@@ -705,11 +705,17 @@ export function createVrmHero(heroId, model, humanoid, opts) {
       for (const k in sk.materials) for (const m of sk.materials[k].mats) for (const t of [m.map, m.normalMap, m.shadeMultiplyTexture, m.matcapTexture]) if (t && t.image && !seen.has(t.source)) { seen.add(t.source); r.initTexture(t); await new Promise((q) => setTimeout(q, 0)); }
       if (r.compileAsync) { try { await Promise.race([r.compileAsync(sk.group, cam, scene), new Promise((q) => setTimeout(q, 3000))]); } catch (err) { /* it will compile on first use */ } }
     }
-    wear(h, sk);
+    if (late) return; wear(h, sk);
     if (!npc) { _skins.set(heroId, sk); const l = _waiting.get(heroId); if (l) { _waiting.delete(heroId); l.forEach((f) => f(sk)); } }
-  });
-  _queue = job.catch((err) => { if (opts && opts.failed) opts.failed(err); else console.warn('[anime] ' + heroId + ' keeps the built-in figure:', err); });
-  return h;
+  }, () => { late = true; }));
+  // villagers.js decides about its own people; a playable hero is tried again until the body is there (other players' heroes wait for it too)
+  _queue = job.catch((err) => { if (opts && opts.failed) return opts.failed(err); console.warn('[anime] ' + heroId + ' could not get a body (try ' + tries + '), trying again:', err); setTimeout(attempt, Math.min(60000, 2500 * tries)); }); };
+  attempt(); return h;
+}
+/** One body is made at a time: one that hangs for two minutes on a visible page counts as failed, so nobody behind it waits forever. */
+function intime(work, giveUp, limit = 120) {
+  return new Promise((ok, no) => { let n = 0; const t = setInterval(() => { if (document.hidden || ++n < limit) return; clearInterval(t); giveUp(); no(new Error('took longer than ' + limit + ' s')); }, 1000);
+    work().then(ok, no).finally(() => clearInterval(t)); });
 }
 /** For src/net/figure.js: other players' heroes are copies of these bodies, moved by the same code. */
 export { updateSkin, wear, takeOff, addBowString };

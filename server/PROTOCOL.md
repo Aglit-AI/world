@@ -58,8 +58,9 @@ new spellings, meaning, and words spread over several lines. Mute, hide and repo
 Names are cleaned of markup and contact details. Hosted limits: 16 connections in all, 8 per world, 4 per address (IPv6 per /64), 3 worlds opened per address.
 
 *me* = `prof`, `open`, `hero` (hero id on the field), `x`, `z` (where the save puts the hero).
-* `prof`: one row per **unlocked** hero `{ id, lv, w: [weaponId, level] \| null, c: [relicId, level] \| null, s: [relicId, level] \| null, sk, ul }`
+* `prof`: one row per **unlocked** hero `{ id, lv, w: [weaponId, level, design?] \| null, c: [relicId, level] \| null, s: [relicId, level] \| null, sk, ul }`
   (`c` charm, `s` sigil, `sk`/`ul` skill and ultimate rank). The server feeds it to `core.heroStats` to know the most each hit can do.
+  A forged weapon (`fw_…`) comes with its `design` (type and materials); the server works out its strength from them (`rules.mjs`, `fitcheck.mjs`).
   A hero missing here cannot act, hit or be shown: send `prof` again after an unlock, level-up, upgrade or gear change.
 * `open`: boss ids this player's own story allows right now (`checkCond(def.requires)` and respawn days).
 
@@ -103,13 +104,19 @@ Everything known before a `welcome` (monsters, players) is to be thrown away: it
 | `say` | `id` from `PHRASES` | `p`, `id` (the client shows its own words) | shared with `emote` |
 | `report` | `p` slot | nothing; enough reports from different players in a shared world remove that player (4002) and bar the address | 1/s, shared with `revive` |
 | `emote` | `id` from `EMOTES` | `p`, `id` | burst 3 |
+| `fit` | what others can see on a player, each part whole: `l?` wardrobe looks per hero, `w?` forged weapons per hero as `[shape, wrap, head colour, trim colour, element]`, `f?` fishing `0` or `[phase 1 waiting·2 bite·3 fight·4 catch held up, x, y, z, fish id]` within 40 m | `p` and the cleaned parts, to the others; a player's card carries the same as `ft` (`src/wardrobe/relay.js`). It changes no fight, drop or money | 3/s, burst 8 |
+| `vil` | `a` found·site·drop·give·mend·take·name·rule·trust·leave and its fields: player villages in the shared worlds (list at the top of `server/village.mjs`) | `vil` with `a`: `all`, `one`, `gone`, `built`, `raid`, `no` with words to show, and the numbered `new`, `gave`, `gift`: only then does the game take or add materials | 2/s, burst 10; 240 materials an hour |
+| `shape` | `s` a creature id (`src/shapes/ids.js`) or 0 for the hero, `k?` a slime's look, cleaned again, its name dropped | `p`, `s`, `k?` to the others; a player's card carries the same as `sh`. Only what is seen changes | 1/s, burst 5 |
 | `ride` | `k?` Cat Horse look (`src/mount/look.js`, cleaned again, its name dropped), `r` 0 at home · 1 riding · 2 out | `p`, `k`, `r` to the others; a player's card carries the same as `rd` | 2/s, burst 4 |
 | `tp` | `why`, `x`, `z`, `p?` | `p`, `x`, `y`, `z` (snap, do not glide) | 1 per 2.5 s, burst 2 |
 | `revive` | `p` slot of a fallen player within 6 m | `p` who gets up, `by` (to everyone; the fallen one's own client stands its party up) | 1/s, burst 4 (shared with the next two) |
 | `mark` | `x`, `z` | `p`, `x`, `z` (to the sender too): a pointer on the map and in the world | |
 | `lure` | `l: [monster ids]`, `x`, `z` | same, to the clients that simulate them: a decoy calls these monsters for about a second | ½ each |
+| `heal` | `id` from `src/potions/list.js`, `x?`, `z?` where a flask lands | `p`, `id`, `x?`, `z?`, `on?` 1 a later part, `n?` parts to come, `l: [[slot, share, benched?]]`: these players' heroes gain this share of full health. Or, to the sender alone, `healno { id, code: rest·full·far·down, left? }`: not used | per group of potions, 14 or 20 s |
 | `ping` | `c` any number | `pong { c, now }` | 2/s |
 | `leave` | | closes with 1000 | |
+
+Healing skills need no message: they follow from an accepted `act` and arrive as `heal` with `id` skill or ult (`server/heals.mjs`).
 
 Server only: `in { …card }` joined · `out { p, why: left·lost·removed }` · `idle { p, on }` connection lost / back (seat still held) ·
 `env { h, d, w: { biome: weatherId }, at }` on change and every 10 s (each biome has its own weather: use the one the hero stands in;
@@ -131,6 +138,7 @@ In a room the client spawns **only** what `mob` says; `scanCamps`, `scanBosses`,
 | `gone { g, e? }` | forget the group (or only monster `e`) without a death |
 | `sim { g, p, l? }` | slot `p` simulates from now on. If it is you, `l` has every monster as the server knows it: continue from there. If you were it: stop |
 | `h { l: [[e, slot, kind, el, amount, flags, aura, poise, rx, hp, shield]] }` | accepted hits, your own too. `hp`/`shield` are the truth. `aura` −1 unchanged, 0 none, else element. The simulating client applies stagger from `poise` and knock-back away from `slot` |
+| `h`, last two columns | `…, shield, push, lift`: how hard this hit pushes the monster away from the one who struck it, in m/s (0 none). Decided once by the server (server/push.mjs, limits in src/push/rules.js); only the simulating client applies it |
 | `hp { l: [[e, hp, shield, max, shieldMax]], se? }` | correction, healing, growth: take as is |
 | `sts { l: [[e, status, dur, power, slot]] }` | statuses applied. Only the client that caused a burn deals its ticks |
 | `foe { e, i, y, x, z, s }` | the monster starts attack `i` of `def.attacks` facing `y` at target `x, z`; `s` seeds its random parts |
@@ -183,6 +191,15 @@ A set is `{ n, x0, z0, x1, z1, m, c }`: a rectangle of the tile in vertices with
 Undo belongs to one player in one room (40 steps) and is forgotten on leaving or rejoining. While the server checks movement for a room, the start-area ground is
 that room's land (`buildScope` in rooms.mjs). Nothing is written to disk: a room's land and its last 10 versions live in memory until the room closes; the default
 map changes only through Allen's own export and `tools/map-default.mjs`.
+
+### Inventions that move (src/invent/referee.js, INVENT.md)
+
+One message, `inv`, with `a` for what it is about; every form is listed at the top of `src/invent/referee.js`. A design is a list of rows of nine whole numbers,
+one row per part: `[kind, parent, x, y, z, qx, qy, qz, qw]` in centimetres and thousandths. Nothing else is accepted: no names, text, addresses or code.
+Exactly one player moves an invention, its *mover*: who drives it, else its owner while near, else the nearest player. The mover sends `at` (poses, oil, controls)
+about 12 times a second; the server checks speed (18 m/s, a small reserve), height (45 m), distance to the mover and between the parts, and sends `back` when they cannot be.
+Limits: 24 parts and 12 moving pieces each, 3 inventions and 6 loose parts and 48 parts in all per player, 24 inventions and 160 parts per world. Ten minutes with nobody near, and it is put away.
+What a player owns and pays for stays in their own save, as with all materials.
 
 ## 6. Flows
 

@@ -16,7 +16,9 @@ import {
   WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, QUEST_OBJECTS, STRUCTURES,
 } from './data.js';
 import * as stage from './anime/env/stage.js';
-export { roofTop } from './anime/env/village.js';     // camera boom: a probe above open ground is clear, one under a roof is not
+/** Something built fills this point: the camera boom asks (move/camera.js). */
+export const builtAt = (x, z, y) => { const q = CLIMB.solids.at(x, z, y); return q !== null && q.kind !== 'plant' && q.kind !== 'folk'; };
+import * as CLIMB from './climb/index.js';
 import { WALLS, FENCES, HEDGES, TREES, BEDS, POSTS, STRINGS, GATES, THINGS } from './lanternrest.js';
 import {
   INK, toonMat, glowMat, setRimColor, addOutline, outlineTree, instancedOutline,
@@ -447,9 +449,13 @@ let dynX = new Float32Array(256), dynZ = new Float32Array(256), dynR = new Float
 let dynHandle = new Int32Array(256), dynCount = 0, nextHandle = 1;
 const _rcOut = { x: 0, z: 0, hit: false };
 
-function addStaticCircle(x, z, r) { _sc.push(x, z, r); }
+// how high things are: a number above the ground there, or { h, y: foot, lo: underside above the foot, kind, rise, ridge, dome } (climb/solids.js)
+const tall = (x, z, o, kind) => { const q = typeof o === 'number' ? { h: o } : o || {}, y = q.y === undefined ? heightAt(x, z) : q.y; return [q.lo === undefined ? -Infinity : y + q.lo, q.h === undefined ? Infinity : y + q.h, q.kind || kind, q.dome ? { dome: q.dome } : q.ridge ? { ridge: q.ridge, rise: q.rise } : null]; };
+function addStaticCircle(x, z, r, o, kind = 'wall') { _sc.push(x, z, r); CLIMB.land.add(CLIMB.round(x, z, r, ...tall(x, z, o, kind))); }
 /** Oriented box: centre, full width (local x), full depth (local z), yaw. */
-function addStaticBox(x, z, w, d, yaw) { _sb.push(x, z, w / 2, d / 2, Math.cos(yaw), Math.sin(yaw)); }
+function addStaticBox(x, z, w, d, yaw, o, kind = 'wall') { _sb.push(x, z, w / 2, d / 2, Math.cos(yaw), Math.sin(yaw)); addTop(x, z, w, d, yaw, o, kind); }
+/** Only for feet and hands: a roof, a platform, an awning. Nothing on the ground is stopped by it. */
+function addTop(x, z, w, d, yaw, o, kind = 'roof') { CLIMB.land.add(CLIMB.box(x, z, w / 2, d / 2, yaw, ...tall(x, z, o, kind))); }
 const cellOf = (v) => { const c = ((v + HALF) / GS) | 0; return c < 0 ? 0 : c >= GW ? GW - 1 : c; };
 
 function finalizeColliders() {
@@ -488,8 +494,9 @@ function finalizeColliders() {
  * Push the circle (x, z, r) out of every static obstacle and dynamic blocker.
  * Fills out = { x, z, hit } (a shared object when `out` is omitted) and returns it. Allocation free.
  */
-export function resolveCircle(x, z, r, out) {
+export function resolveCircle(x, z, r, out, feet) {
   if (!out) out = _rcOut;
+  if (feet !== undefined && feet === feet && x === x && z === z) return CLIMB.solids.resolve(x, z, r, feet, out);   // with a height: over low things, under roofs (climb/)
   let px = x, pz = z, hit = false;
   if (!(px === px) || !(pz === pz)) { out.x = x; out.z = z; out.hit = false; return out; } // NaN guard
   for (let pass = 0; pass < 3; pass++) {
@@ -546,6 +553,8 @@ const _exOut = { x: 0, z: 0 };
 /** One more set of obstacles, asked once per pass: fn(x, z, r, out) pushes the circle out, fills out {x, z} and returns true when it moved. */
 export function setExtraColliders(fn) { extraColliders = typeof fn === 'function' ? fn : null; }
 
+CLIMB.addSource({ near(x, z, r, visit) { for (let i = 0; i < dynCount; i++) if (Math.abs(dynX[i] - x) <= dynR[i] + r && Math.abs(dynZ[i] - z) <= dynR[i] + r) visit({ x: dynX[i], z: dynZ[i], r: dynR[i], lo: -Infinity, top: dynTop.get(dynHandle[i]) ?? Infinity, kind: dynTop.has(dynHandle[i]) ? 'thing' : 'folk' }); } });
+const dynTop = new Map();   // handle -> height of its top, for those that have one: { h } above the ground
 /** Add a dynamic circular blocker. Returns a numeric handle (never reused) for removeObstacle. */
 export function addObstacle(o) {
   if (!o || !(o.r > 0) || !Number.isFinite(o.x) || !Number.isFinite(o.z)) return 0;
@@ -553,13 +562,14 @@ export function addObstacle(o) {
     const grow = (a, T) => { const b = new T(a.length * 2); b.set(a); return b; };
     dynX = grow(dynX, Float32Array); dynZ = grow(dynZ, Float32Array); dynR = grow(dynR, Float32Array); dynHandle = grow(dynHandle, Int32Array);
   }
-  dynX[dynCount] = o.x; dynZ[dynCount] = o.z; dynR[dynCount] = o.r; dynHandle[dynCount] = nextHandle;
+  dynX[dynCount] = o.x; dynZ[dynCount] = o.z; dynR[dynCount] = o.r; dynHandle[dynCount] = nextHandle; if (o.h > 0) dynTop.set(nextHandle, heightAt(o.x, o.z) + o.h);
   dynCount++;
   return nextHandle++;
 }
 /** Remove a blocker by handle. Unknown / stale handles are ignored. */
 export function removeObstacle(handle) {
   if (!handle) return;
+  dynTop.delete(handle);
   for (let i = 0; i < dynCount; i++) {
     if (dynHandle[i] !== handle) continue;
     const last = --dynCount;
@@ -1508,6 +1518,8 @@ function vegMaterial(kind, def) {
   return m;
 }
 
+/** Tops of the scattered rocks, for size 1. */
+const ROCKY = { boulder: 1.35, basaltSpire: 3.6, iceSpike: 3.0, ruinPillar: 3.4 };
 function scatterVegetation() {
   const rng = makeRng(WORLD.seed + 77);
   const buckets = new Map();
@@ -1537,7 +1549,7 @@ function scatterVegetation() {
         if (!arr) { arr = []; buckets.set(key, arr); }
         const y = def.water ? 0 : def.float ? h + 6 + rng() * 9 : h - (def.collide > 0 ? 0.12 * sc : 0.02);
         arr.push(x, y, z, sc, rot, tint);
-        if (def.collide > 0) addStaticCircle(x, z, def.collide * sc);
+        if (def.collide > 0) addStaticCircle(x, z, def.collide * sc, ROCKY[rule.kind] ? { h: ROCKY[rule.kind] * sc } : null, ROCKY[rule.kind] ? 'rock' : 'plant');
       }
     }
   }
@@ -1554,12 +1566,12 @@ function villagePlants(buckets) {
     if (!buckets.has(key)) buckets.set(key, []);
     buckets.get(key).push(x, heightAt(x, z) - 0.04, z, sc, rng() * TAU, rng.range(0.94, 1.06));
   };
-  for (const [kind, x, z, sc] of TREES) { add(kind, x, z, sc); addStaticCircle(x, z, 0.42 * sc); }
+  for (const [kind, x, z, sc] of TREES) { add(kind, x, z, sc); addStaticCircle(x, z, 0.42 * sc, null, 'plant'); }
   for (const [kind, x, z, n, r] of BEDS) for (let i = 0; i < n; i++) { const a = i * 2.4 + rng() * 0.8, d = r * Math.sqrt((i + 0.3) / n); add(kind, x + Math.cos(a) * d, z + Math.sin(a) * d, rng.range(0.7, 1.05)); }
   for (const run of HEDGES) for (let k = 0; k < run.length - 1; k++) {
     const [ax, az] = run[k], [bx2, bz2] = run[k + 1], len = Math.hypot(bx2 - ax, bz2 - az), n = Math.max(2, Math.round(len / 0.85));
     for (let i = 0; i <= n; i++) add('bush', lerp(ax, bx2, i / n) + rng.range(-0.08, 0.08), lerp(az, bz2, i / n) + rng.range(-0.08, 0.08), rng.range(0.76, 0.98));
-    addStaticBox((ax + bx2) / 2, (az + bz2) / 2, len + 0.8, 0.9, Math.atan2(az - bz2, bx2 - ax));
+    addStaticBox((ax + bx2) / 2, (az + bz2) / 2, len + 0.8, 0.9, Math.atan2(az - bz2, bx2 - ax), 1.05);
   }
 }
 
@@ -1775,7 +1787,8 @@ function dress(site, type, x, y, z, yaw, data, make) {
   if (!lights) { const k = make && make(); if (k) place(site, k, x, y, z, yaw); return null; }
   const c = Math.cos(yaw), s = Math.sin(yaw);
   for (const l of lights) addLamp(x + l[0] * c + l[2] * s, y + l[1], z - l[0] * s + l[2] * c, l[3], !!l[4]);
-  if (lights.step) { const [lx, lz, w, d] = lights.step; addStaticBox(x + lx * c + lz * s, z - lx * s + lz * c, w, d, yaw); }
+  if (lights.step) { const [lx, lz, w, d] = lights.step; addStaticBox(x + lx * c + lz * s, z - lx * s + lz * c, w, d, yaw, { y, h: 0.32 }); }
+  for (const t of lights.tops || []) { const [lx, lz, w, d, o] = t; addTop(x + lx * c + lz * s, z - lx * s + lz * c, w, d, yaw, { y, ...o }); }   // roofs and platforms
   return lights;
 }
 /** A thin square bar from point a to point b (ropes, wires). */
@@ -1991,20 +2004,22 @@ function lampPostKit(tint = '#ffd27a', h = 3.3) {
 
 /** What each small thing blocks: [width, depth] of a box, or one radius. */
 const SOLID = { bench: [2.0, 0.6], planter: 0.78, flowerbed: 1.36, trough: [2.1, 0.9], pots: 0.4, wood: [2.5, 0.95], barrels: 0.62, garden: [4.0, 4.6], wagon: [2.0, 3.9], cart: [3.0, 1.1], baskets: 0.45 };
+/** And how high it is where one can stand on it. */
+const TOPS = { bench: 0.5, planter: 0.5, flowerbed: 0.24, trough: 0.6, pots: 0.5, wood: 1.0, barrels: 0.95, garden: 0.25, wagon: 1.0, cart: 0.9, baskets: 0.5 };
 function buildVillage() {
   const site = newKit(), V = VILLAGE, gy = heightAt(V.x, V.z), byId = {};
   for (const b of V.buildings) {
     const y = heightAt(b.x, b.z); byId[b.id] = b;
     let k = () => houseKit(b);   // builds the simple version
-    if (b.kind === 'tower') { k = () => towerKit(b); addStaticCircle(b.x, b.z, b.w / 2 - 0.15); }
-    else if (b.kind === 'watchpost') { k = () => watchpostKit(b); addStaticBox(b.x, b.z, b.w - 1.4, b.d - 1.4, b.yaw); }
-    else if (b.kind === 'stall') { k = () => stallKit(b.roof, b.wall, b.trim, b.w, b.d, b.h, false); addStaticBox(b.x, b.z, b.w, b.d * 0.8, b.yaw); }
-    else if (b.kind === 'well') { k = () => wellKit(b); addStaticCircle(b.x, b.z, 1.45); }
+    if (b.kind === 'tower') { k = () => towerKit(b); addStaticCircle(b.x, b.z, b.w / 2 - 0.15, { h: 10.9, dome: 3.4 }); }
+    else if (b.kind === 'watchpost') { k = () => watchpostKit(b); addStaticBox(b.x, b.z, b.w - 1.4, b.d - 1.4, b.yaw, 3.47); }
+    else if (b.kind === 'stall') { k = () => stallKit(b.roof, b.wall, b.trim, b.w, b.d, b.h, false); addStaticBox(b.x, b.z, b.w, b.d * 0.8, b.yaw, 1.0, 'thing'); }
+    else if (b.kind === 'well') { k = () => wellKit(b); addStaticCircle(b.x, b.z, 1.45, 1.0, 'thing'); }
     else if (b.kind === 'loomhouse') {       // open: only the posts and the low board wall at the back stand in the way
       k = () => { const q = newKit(); for (const sx of [-1, 1]) for (const sz of [-1, 1]) q.main.push(bx(b.trim, 0.2, b.h, 0.2, sx * (b.w / 2 - 0.3), b.h / 2, sz * (b.d / 2 - 0.3))); roofPart(q, b.roof, b.trim, b.trim, b.w / 2 + 0.3, b.d / 2 + 0.3, b.h, 1.6, 0.3); return q; };
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const p = toWorld(b.x, b.z, b.yaw, sx * (b.w / 2 - 0.3), sz * (b.d / 2 - 0.3)); addStaticCircle(p.x, p.z, 0.24); }
-      const p = toWorld(b.x, b.z, b.yaw, 0, -b.d / 2 + 0.3); addStaticBox(p.x, p.z, b.w - 0.6, 0.3, b.yaw);
-    } else addStaticBox(b.x, b.z, b.w - 0.9, b.d - 0.9, b.yaw);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const p = toWorld(b.x, b.z, b.yaw, sx * (b.w / 2 - 0.3), sz * (b.d / 2 - 0.3)); addStaticCircle(p.x, p.z, 0.24, b.h); }
+      const p = toWorld(b.x, b.z, b.yaw, 0, -b.d / 2 + 0.3); addStaticBox(p.x, p.z, b.w - 0.6, 0.3, b.yaw, 1.1);
+    } else addStaticBox(b.x, b.z, b.w - 0.9, b.d - 0.9, b.yaw, stage.kitReady() ? 3 : b.h);
     dress(site, b.kind, b.x, y, b.z, b.yaw, b, k);
     if (b.sign) addSign(site, b, y);
     stage.addOccluder(b.kind === 'tower' || b.kind === 'well' ? { x: b.x, z: b.z, r: b.w / 2 + 1.1, s: 0.6 } : { x: b.x, z: b.z, hx: b.w / 2 - 0.8, hz: b.d / 2 - 0.8, ry: b.yaw, r: 1.7, s: b.kind === 'loomhouse' ? 0.4 : 0.6 });
@@ -2013,29 +2028,29 @@ function buildVillage() {
   const runs = (list, type, thick, make) => list.forEach((run, n) => { for (let i = 0; i < run.length - 1; i++) {
     const [ax, az] = run[i], [bx2, bz2] = run[i + 1], len = Math.hypot(bx2 - ax, bz2 - az), x = (ax + bx2) / 2, z = (az + bz2) / 2, yaw = Math.atan2(az - bz2, bx2 - ax);
     dress(site, type, x, heightAt(x, z), z, yaw, { len, i: n * 7 + i }, () => { const k = newKit(); k.main.push(make(len)); return k; });
-    addStaticBox(x, z, len + 0.1, thick, yaw); stage.addOccluder({ x, z, hx: len / 2, hz: 0.1, ry: yaw, r: 0.8, s: 0.5 });
+    addStaticBox(x, z, len + 0.1, thick, yaw, type === 'fence' ? 0.85 : 0.9); stage.addOccluder({ x, z, hx: len / 2, hz: 0.1, ry: yaw, r: 0.8, s: 0.5 });
   } });
   runs(WALLS, 'drywall', 0.56, (l) => bx(STONE, l, 0.9, 0.5, 0, 0.42, 0));
   runs(FENCES, 'fence', 0.2, (l) => bx(WOOD, l, 0.12, 0.1, 0, 0.7, 0));
   // lamp posts, strings of lanterns from house to house, gates
   for (const [x, z, yaw] of POSTS) {
     dress(site, 'post', x, heightAt(x, z), z, yaw, { h: 3.7 }, () => lampPostKit('#ffd27a', 3.3));
-    stage.addOccluder({ x, z, r: 0.9, s: 0.5 }); addStaticCircle(x, z, 0.22);
+    stage.addOccluder({ x, z, r: 0.9, s: 0.5 }); addStaticCircle(x, z, 0.22, 3.7, 'smooth');
   }
   STRINGS.forEach(([ax, az, ah, bx2, bz2, bh], i) => dress(site, 'garland', 0, gy + ah, 0, 0, { ax, az, bx: bx2, bz: bz2, i, dy: bh - ah }));
   for (const g of GATES) {
     dress(site, 'gate', g[0], heightAt(g[0], g[1]), g[1], g[2], {}, () => { const k = newKit(); for (const s of [-1, 1]) k.main.push(cy('#d9603f', 0.2, 0.26, 5.4, 7, s * 2.9, 2.2, 0)); k.main.push(bx('#d9603f', 7.4, 0.3, 0.4, 0, 4.9, 0)); return k; });
     const c = Math.cos(g[2]), s = Math.sin(g[2]);
-    addStaticCircle(g[0] + 2.9 * c, g[1] - 2.9 * s, 0.38); addStaticCircle(g[0] - 2.9 * c, g[1] + 2.9 * s, 0.38);
+    addStaticCircle(g[0] + 2.9 * c, g[1] - 2.9 * s, 0.38, 4.7); addStaticCircle(g[0] - 2.9 * c, g[1] + 2.9 * s, 0.38, 4.7);
   }
   // the things people left outside
   THINGS.forEach(([type, spot, turn, data], i) => {
     const b = typeof spot[0] === 'string' ? byId[spot[0]] : null, p = b ? toWorld(b.x, b.z, b.yaw, spot[1], spot[2]) : { x: spot[0], z: spot[1] }, x = p.x, z = p.z, yaw = turn + (b ? b.yaw : 0);
     if (!dress(site, type, x, heightAt(x, z), z, yaw, { i, ...data })) return;
     const q = SOLID[type];
-    if (type === 'wash') for (const s of [-1, 1]) addStaticCircle(x + s * data.len / 2 * Math.cos(yaw), z - s * data.len / 2 * Math.sin(yaw), 0.14);
-    else if (Array.isArray(q)) { addStaticBox(x, z, q[0], q[1], yaw); if (type !== 'garden') stage.addOccluder({ x, z, hx: q[0] / 2 - 0.2, hz: q[1] / 2 - 0.2, ry: yaw, r: 0.9, s: 0.5 }); }
-    else if (q) { addStaticCircle(x, z, q); stage.addOccluder({ x, z, r: q + 0.6, s: 0.5 }); }
+    if (type === 'wash') for (const s of [-1, 1]) addStaticCircle(x + s * data.len / 2 * Math.cos(yaw), z - s * data.len / 2 * Math.sin(yaw), 0.14, 2.2, 'smooth');
+    else if (Array.isArray(q)) { addStaticBox(x, z, q[0], q[1], yaw, TOPS[type], 'thing'); if (type !== 'garden') stage.addOccluder({ x, z, hx: q[0] / 2 - 0.2, hz: q[1] / 2 - 0.2, ry: yaw, r: 0.9, s: 0.5 }); }
+    else if (q) { addStaticCircle(x, z, q, TOPS[type], 'thing'); stage.addOccluder({ x, z, r: q + 0.6, s: 0.5 }); }
   });
   finishSite(site);
   stage.finishVillage(V.x, V.z, V.radius);
@@ -2077,7 +2092,7 @@ function buildTemple() {
     else { k.main.push(bx(S2, 3.0, 0.7, 3.0, 0, 1.1 + h + 0.35, 0)); tops.push([x, z, ty + 1.1 + h + 0.7, a]); }
     k.glow.push(cy(i % 2 ? ACC : VIO, 1.3, 1.31, 0.14, 12, 0, 1.1 + Math.min(h, 4) * 0.6, 0));
     place(site, k, x, heightAt(x, z), z, a);
-    addStaticCircle(x, z, 1.75);
+    addStaticCircle(x, z, 1.75, 1.1); addStaticCircle(x, z, 1.25, 1.1 + h + (broken ? 0.4 : 0.7), 'smooth');
   }
   // surviving lintels between neighbouring whole pillars
   for (let i = 0; i < tops.length; i++) {
@@ -2093,7 +2108,7 @@ function buildTemple() {
     const k = newKit();
     k.main.push(bx(S1, 8.6, h + 2, 1.5, 0, h / 2 - 1, 0), bx(S2, 8.8, 0.3, 1.7, 0, h * 0.45, 0), bx(S0, rng.range(2, 4), rng.range(0.6, 1.4), 1.5, rng.range(-2.5, 2.5), h + 0.4, 0));
     place(site, k, x, heightAt(x, z), z, a);
-    addStaticBox(x, z, 8.6, 1.6, a);
+    addStaticBox(x, z, 8.6, 1.6, a, h + 0.05);
   }
   // four braziers at the corners of the arena
   for (let i = 0; i < 4; i++) {
@@ -2103,7 +2118,7 @@ function buildTemple() {
     k.fires.push([0, 1.6, 0, 1.5, '#ffe9a8']);
     k.lights.push([0, 2.2, 0, '#ffe9a8']);
     place(site, k, x, ty, z, a);
-    addStaticCircle(x, z, 0.85);
+    addStaticCircle(x, z, 0.85, 1.65, 'smooth');
   }
   // gate towers, lintel and wing walls across the top of the causeway
   const gx = T.gate.x, gz = T.gate.z, gyy = heightAt(gx, gz);
@@ -2117,7 +2132,7 @@ function buildTemple() {
   gk.main.push(bx(S0, 10.4, 2.3, 2.4, 0, 7.9, 0), bx(S2, 11, 0.35, 2.7, 0, 9.2, 0));
   gk.glow.push(sp(ACC, 0.5, 0, 8.4, 1.25, 1, 1, 0.25, 0), bx(ACC, 0.12, 0.9, 0.06, -1.4, 8.4, 1.22), bx(ACC, 0.12, 0.9, 0.06, 1.4, 8.4, 1.22));
   place(site, gk, gx, gyy, gz, 0);
-  for (const s of [-1, 1]) { addStaticBox(gx + s * 5.1, gz, 2.9, 2.9, 0); addStaticBox(gx + s * 11, gz - 0.6, 9, 1.7, 0); }
+  for (const s of [-1, 1]) { addStaticBox(gx + s * 5.1, gz, 2.9, 2.9, 0, { y: gyy, h: 10.4 }, 'smooth'); addStaticBox(gx + s * 11, gz - 0.6, 9, 1.7, 0, { y: gyy, h: 4.25 }); }
   // causeway: paving slabs that follow the ramp, lantern stones on both sides
   const cw = T.causeway, len = Math.abs(cw.z0 - cw.z1);
   for (let t = 1.2; t < len + 4; t += 2.75) {
@@ -2137,7 +2152,7 @@ function buildTemple() {
       k.lamp.push(bx(null, 0.6, 0.6, 0.6, 0, 2.05, 0));
       k.lights.push([0, 2.05, 0, '#ffe9a8']);
       place(site, k, x, y, z, 0);
-      addStaticCircle(x, z, 0.6);
+      addStaticCircle(x, z, 0.6, 1.75);
     }
   }
   finishSite(site, 0.06);
@@ -2233,7 +2248,7 @@ function buildWindmill(s) {
   k.lights.push([-1.3, 3.3, 3.25]);
   place(site, k, s.x, y, s.z, s.yaw);
   finishSite(site);
-  addStaticCircle(s.x, s.z, 3.6);
+  addStaticCircle(s.x, s.z, 3.6, 1.8); addStaticCircle(s.x, s.z, 2.75, 9.9);
   // sails: four lattice arms with cloth, turning with the wind
   const arm = mergeGeometries([bx(WOOD_D, 0.22, 6.6, 0.16, 0, 3.7, 0), bx(CREAM, 1.5, 5.0, 0.05, 0.86, 4.1, 0.02), bx(WOOD_D, 1.6, 0.08, 0.1, 0.86, 1.65, 0), bx(WOOD_D, 1.6, 0.08, 0.1, 0.86, 3.3, 0),
     bx(WOOD_D, 1.6, 0.08, 0.1, 0.86, 4.95, 0), bx(WOOD_D, 1.6, 0.08, 0.1, 0.86, 6.55, 0), bx(WOOD_D, 0.08, 5.0, 0.1, 1.62, 4.1, 0)]);
@@ -2273,9 +2288,9 @@ function buildWorkshop(s) {
   k.main.push(bx(WOOD, 0.8, 0.7, 0.8, -4.3, 0.35, 1.6, 0, 0.5, 0), cy(WOOD, 0.4, 0.36, 0.9, 8, -4.6, 0.45, 0.3));
   place(site, k, s.x, y, s.z, s.yaw);
   finishSite(site);
-  addStaticCircle(s.x, s.z, 3.95);
+  addStaticCircle(s.x, s.z, 3.95, 1.1); addStaticCircle(s.x, s.z, 3.55, { h: 4.45, dome: 2.3 });
   const p = toWorld(s.x, s.z, s.yaw, 5.0, 0.4);
-  addStaticBox(p.x, p.z, 2.9, 1.3, s.yaw);
+  addStaticBox(p.x, p.z, 2.9, 1.3, s.yaw, 1.11, 'thing');
 }
 
 function buildBoardwalk(s) {
@@ -2313,11 +2328,11 @@ function buildForgeRuin(s) {
   k.lights.push([0, 1.3, -1.0, '#ff8a3a'], [0, 0.4, 4.5, '#ff8a3a']);
   place(site, k, s.x, y, s.z, s.yaw);
   finishSite(site, 0.06);
-  let p = toWorld(s.x, s.z, s.yaw, 0, -4.3); addStaticCircle(p.x, p.z, 2.5);
-  p = toWorld(s.x, s.z, s.yaw, 0, -3.4); addStaticBox(p.x, p.z, 6.7, 3.7, s.yaw);
-  p = toWorld(s.x, s.z, s.yaw, -3.3, 2.4); addStaticCircle(p.x, p.z, 1.1);
-  p = toWorld(s.x, s.z, s.yaw, -4.6, -2.2); addStaticCircle(p.x, p.z, 1.6);
-  p = toWorld(s.x, s.z, s.yaw, 4.7, -2.6); addStaticCircle(p.x, p.z, 1.4);
+  let p = toWorld(s.x, s.z, s.yaw, 0, -4.3); addStaticCircle(p.x, p.z, 2.5, { y, h: 2.75 }); addStaticCircle(p.x, p.z, 1.9, { y, h: 9.2 });
+  p = toWorld(s.x, s.z, s.yaw, 0, -3.4); addStaticBox(p.x, p.z, 6.7, 3.7, s.yaw, { y, h: 3.27 });
+  p = toWorld(s.x, s.z, s.yaw, -3.3, 2.4); addStaticCircle(p.x, p.z, 1.1, { y, h: 1.3 });
+  p = toWorld(s.x, s.z, s.yaw, -4.6, -2.2); addStaticCircle(p.x, p.z, 1.6, { y, h: 2.5 });
+  p = toWorld(s.x, s.z, s.yaw, 4.7, -2.6); addStaticCircle(p.x, p.z, 1.4, { y, h: 1.25 });
 }
 
 function buildTent(s) {
@@ -2338,9 +2353,9 @@ function buildTent(s) {
   k.lights.push([2.9, 2.1, 3.0]);
   place(site, k, s.x, y, s.z, s.yaw);
   finishSite(site, 0.04);
-  addStaticBox(s.x, s.z, 3.4, 4.4, s.yaw);
+  addStaticBox(s.x, s.z, 3.4, 4.4, s.yaw, { y, h: 0.6, ridge: 'z', rise: 1.95 });
   const p = toWorld(s.x, s.z, s.yaw, 0, 4.0);
-  addStaticCircle(p.x, p.z, 0.6);
+  addStaticCircle(p.x, p.z, 0.6, 0.3, 'thing');
 }
 
 function buildPeddlerStall(s) {
@@ -2351,7 +2366,7 @@ function buildPeddlerStall(s) {
   const p = toWorld(s.x, s.z, s.yaw, -4.6, 3.2);
   if (keepClear(p.x, p.z, 1.2)) addSign(site, "Gen's Emporium", p.x, p.z, s.yaw + 0.3, 2.7);
   finishSite(site, 0.04);
-  addStaticBox(s.x, s.z, 5.2, 2.9, s.yaw);
+  addStaticBox(s.x, s.z, 5.2, 2.9, s.yaw, 1.0, 'thing');
 }
 
 function buildLighthouse(s) {
@@ -2367,7 +2382,7 @@ function buildLighthouse(s) {
   for (let i = 0; i < 4; i++) { const a = 1.3 + i * 1.5, r = 3.2 - (5 + i * 3.6 - 1.6) * 0.0556 + 0.02; windowPart(k, WOOD_D, Math.sin(a) * r, 5 + i * 3.6, Math.cos(a) * r, a, 0.7, 1.0, null); }
   place(site, k, s.x, y, s.z, s.yaw);
   finishSite(site, 0.06);
-  addStaticCircle(s.x, s.z, 3.9);
+  addStaticCircle(s.x, s.z, 3.9, 1.6); addStaticCircle(s.x, s.z, 3.1, { h: 19.9 }, 'smooth');
   // the turning beam (two soft cones), brightest at night
   const cg = new THREE.ConeGeometry(5.5, 70, 12, 1, true);
   cg.translate(0, -35, 0); cg.rotateZ(-Math.PI / 2);
@@ -2396,8 +2411,9 @@ function buildJetty(s) {
     if (gh > DECK - 0.2) continue;
     const top = DECK + 0.75, h = top - gh + 0.6;
     site.main.push(cy(WOOD_D, 0.12, 0.14, h, 6, x, top - h / 2, z), cy(ROPE, 0.15, 0.15, 0.1, 6, x, DECK + 0.5, z));
-    addStaticCircle(x, z, 0.2);
+    addStaticCircle(x, z, 0.2, { y: 0, h: top });
   }
+  addTop(s.x + sn * LEN / 2, s.z + c * LEN / 2, 2.5, LEN, s.yaw, { y: 0, lo: DECK - 0.15, h: DECK + 0.05 });   // the deck carries feet, and one can swim under it
   const k = newKit();
   k.main.push(cy(WOOD_D, 0.08, 0.1, 2.7, 5, 1.2, 1.3, 0), bx(WOOD_D, 0.6, 0.07, 0.07, 0.95, 2.55, 0), bx(WOOD, 0.7, 0.5, 0.6, -0.9, 0.3, -0.6, 0, 0.3, 0), cy(WOOD, 0.3, 0.27, 0.6, 7, -0.95, 0.35, -1.6));
   k.lamp.push(sp(null, 0.2, 0.7, 2.25, 0, 1, 1.25, 1));
@@ -2421,8 +2437,8 @@ function buildRuinArch(s) {
   k.glow.push(cy('#ffe9a8', 0.625, 0.635, 0.08, 10, -2.4, 3.2, 0), cy('#c9b8ff', 0.625, 0.64, 0.08, 10, 2.4, 2.4, 0));
   place(site, k, s.x, y, s.z, s.yaw);
   finishSite(site, 0.055);
-  let p = toWorld(s.x, s.z, s.yaw, -2.4, 0); addStaticCircle(p.x, p.z, 0.95);
-  p = toWorld(s.x, s.z, s.yaw, 2.4, 0); addStaticCircle(p.x, p.z, 0.95);
+  let p = toWorld(s.x, s.z, s.yaw, -2.4, 0); addStaticCircle(p.x, p.z, 0.95, { y, h: 1.05 }); addStaticCircle(p.x, p.z, 0.66, { y, h: 6.05 });
+  p = toWorld(s.x, s.z, s.yaw, 2.4, 0); addStaticCircle(p.x, p.z, 0.95, { y, h: 1.05 }); addStaticCircle(p.x, p.z, 0.66, { y, h: 4.3 });
 }
 
 function buildStructures() {

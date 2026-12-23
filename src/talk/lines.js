@@ -27,4 +27,6 @@ export const LINES = {
     off: 'Boring! And rude. Mostly boring.', busy: 'Not now, something is humming that should not hum.', lost: 'I had the answer right here. It was RIGHT here.' },
   maren: { ask: ['What are you growing?', 'What was Sorrel like when he was small?', 'How do you stay so calm?'],
     off: 'Let us leave that one in the ground.', busy: 'A moment. This one needs water first.', lost: 'Forgive me, my mind wandered off among the ferns.' },
+  lucas_npc: { ask: ['What did you make today?', 'What is your favourite colour?', 'How do you make things?'],
+    off: 'I do not want to talk about that. What is your favourite colour?', busy: 'Just a second, this bit is wobbly.', lost: 'Oh! I was thinking about shapes. Can you say it again?' },
 };

@@ -659,7 +659,7 @@ shield.element)`, no HP damage, no aura; at 0: `'shield:break'`, `staggerT = 3`,
 no aura → set aura `{ element, t: C.AURA_DUR }` (`'aura:applied'`); same element → refresh; different → `reactionFor`,
 clear aura, apply the reaction (per-enemy cooldown `C.REACTION_ICD`; if on cooldown just overwrite the aura).
 (4) subtract HP, add poise damage (`poise` ≥ `enemy.poise` remaining → `staggerT = 0.6`, refill poise; elites/bosses:
-1.2 s and only by poise), set `enemy.hitFlash = 1`, small knockback away from the hero for non-elites
+1.2 s and only by poise), set `enemy.hitFlash = 1`, knock-back away from the hero by the weight of blow and target (src/push/)
 (`enemy.knockX/knockZ`, m/s, enemies.js decays it). (5) emit `'hit'`. (6) `hp <= 0` → `enemy.alive = false`, XP
 (`enemyStats.xp` to the active hero, `LEVELS.offFieldXp` share to the others), energy (`C.ENERGY_KILL`), roll drops
 (`def.drops`, glint range, `def.starseeds`) → `'drop:spawn'`, `G.stats.kills++`, **emit `'enemy:killed'`** (enemies.js
@@ -683,7 +683,7 @@ cost; reaching it emits `'energy:full'`. Cooldowns tick for all heroes (on or of
 over; vertical: |Δy| < 3). Misses if `G.player.iframeT > 0` (emit a `blocked` hit so the UI can show "Dodged").
 Damage `= enemy.atk * dmg * (1 - atkDown.power) * defFactor(heroDef, enemy.level) * rand.range(0.95,1.05)`; ward
 (`G.partyFx.shield`) absorbs first; then `hp`, `G.player.iframeT = C.HIT_IFRAME`, `G.player.hitstunT = heavy ? 0.5 : 0.22`,
-`G.sys.player.knockback(dirX, dirZ, knock)`, element → `ELEMENTS[el].heroStatus` into `G.partyFx.statuses`
+push through `src/push/` (weaker when braced or warded, limited), element → `ELEMENTS[el].heroStatus` into `G.partyFx.statuses`
 (Jolt drains stamina once), `'hit'` with `target:'hero'`, `fx.shake`. Hero at 0 HP: `'hero:down'`,
 `G.sys.player.switchTo(nextAliveIndex, true)`; none alive → `G.stats.deaths++`, `'party:wiped'`, `setMode('dead')`.
 Decoy (Niv): while alive, enemies within `tauntRadius` get `enemy.taunt = { x, z, t }` (enemies.js targets that point;

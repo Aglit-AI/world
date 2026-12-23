@@ -6,6 +6,7 @@
 // Only shown when there is no saved journey, after signing in. Skippable at any point; Settings can show it again.
 // Works with mouse, keyboard, touch and gamepad. Heroes are the same models titlecast.js already loads.
 import { G, on, emit, heightAt, heroStats, unlockHero } from '../core.js';
+import { speak } from '../barks.js';
 import { HEROES, WORLD, VILLAGE } from '../data.js';
 import * as pet from '../pet/index.js';
 import { chosen as titleChoice } from './titlepick.js';
@@ -60,6 +61,7 @@ function say(text, who) {
   if (!cap) return;
   if (!text) { cap.classList.remove('on'); return; }
   const d = who && HEROES[who];
+  if (d) speak(who, text, { cps: 45 });                                                  // in their own voice (barks.js)
   cap.style.setProperty('--op-c', d ? d.colors.ui : '#d9b25a');
   const name = d ? (who === ORDER[S.sel] && S.name ? S.name : d.name) : '';             // the name the player chose, as plain text
   cap.innerHTML = (d ? '<b>' + esc(name) + '</b>' : '') + esc(text);

@@ -21,7 +21,7 @@ const STEPS = [
   { ratio: 1.15, scale: 0.8, msaa: 0, grass: 0.4, plants: 0.4, shadow: 4, skip: 2 },    // steady 30 pictures a second instead of an uneven 40
 ];
 const LAST = STEPS.length - 1, KEY = 'lumenreach.gfx', WINDOW = 45, SETTLE = 5000;
-const AWAY_MS = 3000, AWAY_GAP = 48;               // in another window: about 20 pictures a second
+const AWAY_MS = 3000, LONG_AWAY = 60000;
 const now = () => performance.now();
 
 /** A phone or tablet: no mouse, and a graphics card that shares a few GB with everything else. */
@@ -59,6 +59,23 @@ function judge() {
   }
 }
 
+/**
+ * How much the moment needs: [game frames a second, ms between pictures]. 0 = no limit from here.
+ * A menu or the map covers the world, so the picture behind it hardly matters; pages that show a figure in 3D (your slime, the Cat
+ * Horse, the wardrobe) open without G.menu and stay smooth, and so does the opening.
+ */
+function pace(t) {
+  const away = t - awayAt, net = G.sys.net, live = !!(net && net.live), op = G.sys.opening;
+  if (away > AWAY_MS) return [live && G.mode !== 'title' ? 24 : 10, away > LONG_AWAY ? 250 : 66];        // 24: under 20 the shared world would run slow here (C.MAX_DT)
+  if (G.mode === 'menu' && G.menu) return [24, live ? 250 : 1000];                       // alone the world stands still behind the menu
+  if (G.mode === 'title') return op && op.active && op.active() ? [0, 0] : [30, 0];
+  return [0, 0];
+}
+/** Frames a second the game loop should aim for (main.js), at most `cap`. */
+export function frames(cap, t = now()) { if (document.hasFocus()) awayAt = t; const n = pace(t)[0]; return n ? Math.min(cap, n) : cap; }
+/** The canvas was just emptied (a new size) or the scene changed: draw the very next frame. */
+export function redraw() { lastDraw = -1e9; }
+
 /** Before a picture. Returns the seconds to draw for, or -1 to leave the last picture standing this time. */
 export function before(dt) {
   if (!stage) return dt;
@@ -66,7 +83,7 @@ export function before(dt) {
   if (document.hasFocus()) awayAt = t;
   const away = t - awayAt > AWAY_MS, s = STEPS[Q.step];
   if (dt > 0 && gap > 4) {                                    // tests that step the game by hand draw every frame
-    if (away ? t - lastDraw < AWAY_GAP - 4 : frameN % s.skip) return -1;
+    const wait = pace(t)[1]; if (wait ? t - lastDraw < wait - 4 : lastDraw > 0 && frameN % s.skip) return -1;
   }
   const shown = t - lastDraw; lastDraw = t; drawnN++;
   if (s.shadow > 1 && drawnN % s.shadow === 0) renderer.shadowMap.needsUpdate = true;
@@ -84,9 +101,10 @@ export function attach(s) {
   Q.ceiling = handheld ? 2 : 0;
   release.init({ renderer, scene, small: handheld || G.settings.quality === 'low', freeTargets: s.freeTargets, buildTargets: s.buildTargets });
   if (from) apply(from, 'last time');
-  on('mode:changed', () => { Q.quietTo = Math.max(Q.quietTo, now() + SETTLE); gaps.length = span = 0; });
+  on('mode:changed', () => { redraw(); Q.quietTo = Math.max(Q.quietTo, now() + SETTLE); gaps.length = span = 0; });
   on('settings:changed', (e) => { if (e && e.key === 'quality') { Q.ceiling = handheld ? 2 : 0; Q.upWait = 20000; Q.was = []; release.small(handheld || e.value === 'low'); } });
   G.sys.quality = {
+    get pace() { return pace(now()); }, frames,
     get info() { return { step: Q.step, of: LAST, why: Q.why, fps: Q.fps, gpuMs: stage.gpuMs(), handheld, ...release.stats }; },
     /** Hold one step (0 = full picture), or let it choose again with hold(). */
     hold(n) { Q.held = n != null; Q.was = []; if (Q.held) apply(n, 'held'); },

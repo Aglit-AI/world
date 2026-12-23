@@ -5,13 +5,14 @@
 // Colours are CSS hex strings ('#rrggbb'); convert with new THREE.Color(hex).
 // =============================================================================
 
+import { POTION_ITEMS, POTION_RECIPES, POTION_STOCK, WARD_MEND } from './potions/list.js';
+import { WILD_ITEMS } from './wildlife/materials.js';
 export const GAME = {
   title: 'Aglitica',
   subtitle: 'Agents of the Vibe',
   version: '1.0.0',
   saveVersion: 1,
   saveKey: 'lumenreach.save.v1',
-  tagline: 'Keep the lamps lit. Hold up the sky.',
 };
 
 // -----------------------------------------------------------------------------
@@ -793,9 +794,10 @@ export const HEROES = {
       id: 'verdant_ward', name: 'Verdant Ward', cd: 13, energy: 10, element: 'bloom',
       anim: 'skill', dur: 0.7, cancel: 0.5,
       hits: [{ t: 0.3, mult: 1.2, shape: { type: 'circle', radius: 5, offset: 0 }, element: 'bloom', poise: 30 }],
-      effects: [{ kind: 'shield', hpFrac: 0.16, atkScale: 1.2, dur: 12, element: 'bloom' }],
+      effects: [{ kind: 'shield', hpFrac: 0.16, atkScale: 1.2, dur: 12, element: 'bloom' }, WARD_MEND],
       desc: 'Plants the glaive: a ring of briars lashes out (120% ATK as Bloom) and a petal ward shields the ' +
-            'active hero for 16% of Maren\'s max HP + 120% of her ATK. The ward lasts 12 s and follows a switch.',
+            'active hero for 16% of Maren\'s max HP + 120% of her ATK. The ward lasts 12 s and follows a switch. ' +
+            'The petals also heal the whole party and every friend within 9 m for 12% max HP.',
     },
     ult: {
       id: 'garden_of_returning', name: 'Garden of Returning', cost: 80, cd: 20, element: 'bloom',
@@ -804,7 +806,7 @@ export const HEROES = {
       effects: [{ kind: 'field', at: 'self', radius: 9, dur: 10, tick: 1.0, mult: 0.6, element: 'bloom', healFrac: 0.04,
                   statuses: [{ id: 'rooted', dur: 2.0, once: true }], delay: 0.9 }],
       desc: 'A whole garden comes up at once: 240% ATK as Bloom and roots on everything nearby. For 10 s the ' +
-            'garden heals the active hero for 4% max HP per second and its thorns keep cutting (60% ATK).',
+            'garden heals the whole party and every friend standing in it for 4% max HP per second, and its thorns keep cutting (60% ATK).',
     },
   },
 };
@@ -1020,6 +1022,8 @@ export const SHOPS = {
     { item: 'recipe:frostmint_sorbet', price: 600, stock: 1 }, { item: 'recipe:fen_lotus_tea', price: 500, stock: 1 },
   ] },
 };
+
+Object.assign(ITEMS, POTION_ITEMS); Object.assign(RECIPES, POTION_RECIPES); SHOPS.brindle.stock.push(...POTION_STOCK);   // potions/list.js
 
 // -----------------------------------------------------------------------------
 // ENEMIES
@@ -2344,3 +2348,4 @@ export const CHEST_MAP = indexById(CHESTS);
 export const SHARD_MAP = indexById(SHARDS);
 export const QUEST_OBJECT_MAP = indexById(QUEST_OBJECTS);
 export const STRUCTURE_MAP = indexById(STRUCTURES);
+Object.assign(ITEMS, WILD_ITEMS);      // what the native animals leave: wildlife/materials.js

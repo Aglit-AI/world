@@ -153,14 +153,18 @@ export function rebuild(change) { if (change.all || change.houses.length) { sync
 /** Walls as thin boxes; doors leave a gap a hero can walk through. */
 export function colliders(add) {
   const mid = (WALL_IN - WALL_OUT) / 2, thick = (WALL_IN + WALL_OUT) / 2; for (const h of home.plot.houses) {
-    const wall = (b, from, to) => { const c = (from + to) / 2, tx = b.nz, tz = -b.nx, [x, z] = houseOut(h, b.x + tx * c - b.nx * mid, b.z + tz * c - b.nz * mid); add.box(home.X0 + x, home.Z0 + z, (to - from) / 2, thick, (h.q + b.s) * HALF_PI, 'house'); };
+    const wall = (b, from, to) => { const c = (from + to) / 2, tx = b.nz, tz = -b.nx, [x, z] = houseOut(h, b.x + tx * c - b.nx * mid, b.z + tz * c - b.nz * mid); add.box(home.X0 + x, home.Z0 + z, (to - from) / 2, thick, (h.q + b.s) * HALF_PI, 'house', { top: h.y + h.s * SH + 0.02, kind: 'wall' }); };
+    // the roof: only for feet and hands (climb/), as construct() draws it. high: it stops nothing on the ground
+    { const across = h.ridge === 0, X = across ? 2 * h.d : 2 * h.w, L = across ? 2 * h.w : 2 * h.d, half = X / 2 * 1.117, rise = 4.38 * Math.min(1.12, 0.52 + X / 6 * 0.46), top = h.y + h.s * SH + 0.02; add.box(home.X0 + h.x, home.Z0 + h.z, across ? L / 2 + 0.35 : half, across ? half : L / 2 + 0.35, h.q * HALF_PI, 'house', { lo: top - 0.3, top, kind: 'roof', ridge: across ? 'x' : 'z', rise, high: true, inside: true }); }
     for (let s = 0; s < 4; s++) { const n = sideLen(h, s); let run = null; for (let u = 0; u < n; u++) { const b = bayAt(h, s, u), c = h.bays[b.k]; if (isDoor(c)) { if (run) wall(run.b, -1, run.to - 0.38 + 0.0 + 0); wall(b, -1, -0.68); wall(b, 0.68, 1); if (run) run = null; } else if (run) run.to += 2; else run = { b, to: 1 }; if (run && (u === n - 1)) wall(run.b, -1, run.to); } }
-    const v = views.get(h.i), post = (x, z, r = 0.1) => { const [a, b] = houseOut(h, x, z); add.circle(home.X0 + a, home.Z0 + b, r, 'house'); }; if (!v) continue;
+    const v = views.get(h.i), post = (x, z, r = 0.1) => { const [a, b] = houseOut(h, x, z); add.circle(home.X0 + a, home.Z0 + b, r, 'house', { top: h.y + 2.5, kind: 'wall' }); }; if (!v) continue;
     if (v.closed.porch) { const p = v.closed.porch, a = p.s * HALF_PI; for (const e of [-1, 1]) post(p.x + e * 1.08 * Math.cos(a) + 1.35 * Math.sin(a), p.z - e * 1.08 * Math.sin(a) + 1.35 * Math.cos(a)); }
     if (v.closed.awning) { const w = v.closed.awning, a = w.s * HALF_PI; for (const e of [-1, 1]) { const lx = e * (w.n - 0.15), lz = w.dd + 1.72; post(lx * Math.cos(a) + lz * Math.sin(a), -lx * Math.sin(a) + lz * Math.cos(a)); } }
   }
 }
 /** Number of the house around a point of the world, or 0. */
+/** On top of the house is not in it. */
+const onRoof = (i, y) => { const v = views.get(i); return !!v && y > v.h.y + v.h.s * SH - 0.4; };
 export function houseAt(x, z, pad = 0) { const h = home.plot.inHouse(x - home.X0, z - home.Z0, pad); return h ? h.i : 0; }
 export function starter() { const v = HOMES[0].v; return { t: 'many', ops: [{ t: 'house', a: 'put', v: { ...v, x: 32, z: 24, q: 2 } }, ...[[33, 21], [34, 18.5], [35.5, 16], [37, 13.5], [38.5, 11], [40, 8.5], [41, 6], [41.5, 4]].map(([x, z]) => ({ t: 'trail', x: x - 1, z, r: 2, p: 1 })), { t: 'pool', x: 20, z: 27, r: 3 }, { t: 'pool', x: 17.5, z: 29, r: 3 }, ...[[1, 121, 98, 4], [10, 137, 98, 0], [2, 131, 100, 6], [30, 137, 98, 0], [3, 80, 116, 0], [45, 108, 82, 8]].map((v) => ({ t: 'item', a: 'put', v: [v[0], v[1], v[2], v[3], 0, 0] }))] }; }
 
@@ -168,7 +172,7 @@ const warm = lin('#ffb066');
 export function update(dt) {
   if (!home.shown || !views.size) { if (smoke) smoke.visible = false; return; } time += dt; const p = G.player.pos, look = stage.getLook(), w = look.time ? look.time.window : 0;
   // inside or not, with 0.3 m of patience at the threshold
-  let i = active ? houseAt(p.x, p.z, 0.15) : 0; if (i !== active) i = houseAt(p.x, p.z, -0.15); if (home.tending || G.mode === 'title') i = 0; if ((i || 0) !== (active || 0)) active = i || null; if (active) G.env.indoors = true;
+  let i = active ? houseAt(p.x, p.z, 0.15) : 0; if (i !== active) i = houseAt(p.x, p.z, -0.15); if (home.tending || G.mode === 'title' || onRoof(i, p.y)) i = 0; if ((i || 0) !== (active || 0)) active = i || null; if (active) G.env.indoors = true;
   setOpen(home.tending ? (views.has(wantOpen) ? wantOpen : 0) : active || 0);
   askT -= dt; if (askT <= 0) { askT = 0.25; const c = G.three.camera.position; let near = 0, nd = 9; for (const v of views.values()) { const d = Math.hypot(home.X0 + v.h.x - p.x, home.Z0 + v.h.z - p.z); v.d = Math.hypot(home.X0 + v.h.x - c.x, home.Z0 + v.h.z - c.z); v.closed.group.visible = v.d < 260; if (d < nd) { nd = d; near = v.h.i; } if (v.open && d > 30 && shownOpen !== v.h.i && !home.tending) { free(v.open.group); v.open = null; } } const n = views.get(near); if (n && !n.open && !home.tending && prebuilt !== near) { prebuilt = near; openOf(n); } if (!near) prebuilt = 0; const o = views.get(shownOpen); if (o) cutaway(o); }
   for (const v of views.values()) for (const l of v.closed.leaves) { if (v.d > 60) continue; const u = l.userData, h = v.h, [x, z] = houseOut(h, u.x, u.z), d = Math.hypot(home.X0 + x - p.x, home.Z0 + z - p.z), want = d < 3 || active === h.i ? -1.75 : -0.35; u.a ??= want; if (Math.abs(want - u.a) > 0.003) { u.a += (want - u.a) * (1 - Math.exp(-7 * dt)); l.rotation.y = u.ry + u.a * -1; l.updateMatrixWorld(true); } else if (!u.set) { u.set = true; l.rotation.y = u.ry - u.a; l.updateMatrixWorld(true); } }

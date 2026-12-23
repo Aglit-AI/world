@@ -8,6 +8,7 @@ import { CAMP_MAP, ENEMIES, BOSSES, HERO_IDS } from '../data.js';
 import { NET, PF, HIT, HIT_KINDS, EF, ENEMY_STATES, ELEMENTS_NET, REACTIONS_NET, STATUSES_NET, NO_TARGET } from './protocol.js';
 import { createTrack, playback } from './play.js';
 import * as heroes from './heroes.js';
+import * as push from '../push/index.js';
 
 const mobs = new Map(), groups = new Map();                 // server id -> enemy; group id -> { sim }
 const BUSY_GRACE = 3;                                         // s a monster stays with somebody who opened a menu, when nobody else is there
@@ -107,7 +108,7 @@ export function flush() {
   if (marks.length) link.send({ t: 'sts', l: marks.splice(0, NET.MAX_STATUS) });
 }
 export function struck(m) {                                     // 'h'
-  for (const [id, slot, kind, el, amount, flags, aura, poise, rx, hp, shield] of m.l) {
+  for (const [id, slot, kind, el, amount, flags, aura, poise, rx, hp, shield, v, up] of m.l) {
     const e = mobs.get(id);
     if (!e || e._dying || !e.alive) continue;
     const own = slot === link.you, onShield = !!(flags & HIT.SHIELD);
@@ -119,10 +120,12 @@ export function struck(m) {                                     // 'h'
       e.shield.hp = shield;
       if (broke) { e.staggerT = Math.max(e.staggerT || 0, 3); emit('shield:break', { enemy: e, element: e.shield.element, x: e.x, y: e.y + e.height * 0.5, z: e.z }); }
     }
+    // the room gives every hit its push once; only the game that moves the monster applies it (src/push/)
+    if (v > 0 && e._net.mine && !e.external) { const q = heroes.get(slot), n = e._net; push.onTold(e, v, up, own || !q ? (n.fromX ?? G.player.pos.x) : q.pos.x, own || !q ? (n.fromZ ?? G.player.pos.z) : q.pos.z); }
     if (own) continue;
     const f = heroes.get(slot), from = f ? f.pos : G.player.pos, k = HIT_KINDS[kind], heavy = !!(flags & HIT.HEAVY);
     if (e._net.mine) {
-      S.combat.coop.strike(e, k, poise, heavy, onShield, from.x, from.z);
+      S.combat.coop.strike(e, k, poise, heavy, onShield);
       if (e.external) S.veyrhowl.coop.struck(e, amount, from.x, from.z); else S.enemies.coop.aggro(e);
     } else e.hitFlash = 1;
     if (aura >= 0) S.combat.coop.aura(e, aura > 0 ? ELEMENTS_NET[aura] : null, rx >= 0);

@@ -55,11 +55,19 @@ All of it is our own. Take no name, face, costume, hairstyle combination or embl
 ### Children
 
 A child is not a small adult. Larger head for the body, shorter limbs, narrower shoulders, larger and lower eyes, softer jaw, looser
-sleeves and bigger shoes. Dress and pose them as children, always modestly.
+sleeves and bigger shoes. Dress and pose them as children, always modestly. The bases are grown: change the proportions with `shape` in
+the figure's set-up (`reshape` in `vrmhero.js`), including the face, and give every lid that was made taller further to close.
 
 ## 3. Faces and life
 
 - Eyes sit level, look at the player and have a highlight. Check them from slightly below and above.
+- A face turns creepy for a few plain reasons. Check each one in a close-up: white all round or under the iris (grow the iris in
+  `drawEyes` until both lids cut it), eyes that never move, a half-played "happy" (half-shut eyes look sly: open and smiling, or
+  fully closed), a mouth stretched wide, a frown crease or red eye rims left in the base's texture, a hard white strip on the cheek.
+- Look at the greeting too, not only the resting face. It is the first expression a player sees.
+- Most of this is shared and free: `face()` in `costumes.js` runs `look/faces.js` (cleans the skin, lays the fringe's own shadow on
+  the forehead, smooth face light), and `look/personality.js` moves the eyes, blinks and varies the mouth. A person's own table may set
+  `blink` and `openSmile`; `softBrows` gentles stern brows. `anime/lucas.js` shows all of them.
 - At least: neutral, happy, surprised and worried, plus a blink that is not on a fixed beat.
 - An idle that belongs to this person, a greeting, and one reaction to something in the world.
 
@@ -70,7 +78,9 @@ them until the anime body is ready. If it fails, log which character and why.
 
 ## 5. Look at it, honestly
 
-Take pictures in the running game (`src/anime/tools/costume-game.js` makes contact sheets):
+Take pictures in the running game. The Dev server does not serve `tools/` folders, so paste the helper into the page's console tool
+(`src/anime/tools/costume-game.js` makes contact sheets). Villagers have coarser versions for distance: set `skin.lods[0]` before a
+close-up, or you will chase jagged edges no player sees. Compare day and evening, front and three-quarter:
 
 1. Beside Sorrel and Niv, in the same light and at the same distance.
 2. Front, side, back, and a close-up of the face.

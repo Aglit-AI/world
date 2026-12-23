@@ -42,6 +42,7 @@ function copySkin(src, h) {
   if (w.weapon) skip.add(w.weapon.obj);
   if (w.kite) skip.add(w.kite);
   if (src.attach.lantern) skip.add(src.attach.lantern);
+  src.group.traverse((o) => { if (o.name === 'wardrobe-extra') skip.add(o); });      // what the player added to their own hero (src/wardrobe/)
   const [group, map, skeletons] = copyTree(src.group, skip), at = (o) => (o ? map.get(o) || null : null);
   const each = (o) => { const r = {}; for (const k in o) { const c = at(o[k]); if (c) r[k] = c; } return r; };
 

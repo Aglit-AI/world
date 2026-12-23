@@ -9,6 +9,7 @@
 // Everything is measured from the skeleton (marks), so a design fits any of the bases.
 // =============================================================================
 import * as THREE from 'three';
+import { softBrows } from './look/faces.js';
 import { G } from '../core.js';
 import { partyReady } from './warm.js';
 import { createVrmHero, registerCostume } from './vrmhero.js';
@@ -201,7 +202,8 @@ async function dressFolk(sk) {
   }
   await tl.rest();
   tl.build();
-  drawEyes(sk, m.eyes.color, light(m.eyes.color, 0.6), { pupil: 0.29, grow: [1.06, 1.06 * (F.eye || 1)] }); await tl.rest(); lashes(sk, mix(H.shade, '#2a1a2a', 0.6), F.old ? H.color : mix(H.shade, '#2a1a2a', 0.35));
+  softBrows(sk, { level: F.old ? 0.3 : 0.7, thick: 1.1, raise: 0.0015 });
+  drawEyes(sk, m.eyes.color, light(m.eyes.color, 0.6), { pupil: 0.29, grow: [1.18, 1.22 * (F.eye || 1)] }); await tl.rest(); lashes(sk, mix(H.shade, '#2a1a2a', 0.6), F.old ? H.color : mix(H.shade, '#2a1a2a', 0.35));
   face(sk, (g, W, Hh) => { blush(g, W, Hh, '#f0897a', 0.63, 0.185, 0.3 + 0.35 * (F.cheeks || 0)); if (F.old) { g.save(); g.strokeStyle = 'rgba(150,84,70,.42)'; g.lineWidth = W * 0.0034; g.lineCap = 'round'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(W * (0.5 + s * 0.085), Hh * 0.645); g.quadraticCurveTo(W * (0.5 + s * 0.125), Hh * 0.675, W * (0.5 + s * 0.12), Hh * 0.71); g.stroke(); for (let i = 0; i < 2; i++) { g.beginPath(); g.moveTo(W * (0.5 + s * 0.27), Hh * (0.545 + i * 0.018)); g.lineTo(W * (0.5 + s * 0.3), Hh * (0.538 + i * 0.026)); g.stroke(); } } g.restore(); } });
   sk.tint(/Shoes/, [shade(BOOT, 0.5), BOOT, light(BOOT, 0.3)], 1); mood(sk, 'relaxed', F.old ? 0.6 : 0.3); celLook(sk); hairLine(sk, mix(H.shade, INK, 0.5)); await tl.rest();
   try { bake(sk); } catch (err) { console.warn('[anime] ' + sk.id + ' stays in separate parts:', err); }
@@ -275,17 +277,18 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
   h.root.scale.setScalar(k); h.rig.visible = false;
   const step = h.update; let asked = false, age = 0, acc = 0, seen = true, tries = 0, had = false;
   const set = { file: B.file, head: B.head || 1, shape: B.shape, walk: 'walk', idleAlt: null };
-  // A failed load is tried again, a little later each time. Until the real body is there nobody shows the plain figure; only when every try
-  // has failed do ordinary townsfolk fall back to it (people the story needs stay hidden).
+  // A failed load is tried again, a little later each time. Until the real body is there nobody shows the plain figure; only after five tries
+  // do ordinary townsfolk fall back to it (people the story needs stay hidden), and then a try a minute goes on.
   const TRIES = 5; let out = false;
   const failed = (err) => {
     console.warn('[anime] "' + id + '" could not get an anime body (try ' + tries + ' of ' + TRIES + '):', err); h.gaveUp = true;
-    if (tries < TRIES) setTimeout(() => { asked = false; h.gaveUp = false; }, 2500 * tries); else out = true;
+    if (_busy === h) _busy = null;                                  // the next one in line goes on, and this one may be picked again
+    if (tries >= TRIES) out = true; setTimeout(() => { asked = false; h.gaveUp = false; }, out ? 60000 : 2500 * tries);
   };
   h.update = (dt, move) => {
     const p = h.root.position, cam = G.three.camera, d = cam ? Math.hypot(p.x - cam.position.x, p.z - cam.position.z) : 0; age += dt;
-    if (!asked && must) { if (d < 62 && partyReady() && !out) { asked = true; tries++; createVrmHero('npc:' + id, h.model, h, { npc: true, set, failed }); } }
-    else if (!asked && !out && d < 62 && partyReady()) { if (_near.f !== G.time.frame) { _near.pick = _near.h; _near.d = 1e9; _near.f = G.time.frame; } if (d < _near.d) { _near.d = d; _near.h = h; } }
+    if (!asked && must) { if (d < 62 && partyReady()) { asked = true; tries++; createVrmHero('npc:' + id, h.model, h, { npc: true, set, failed }); } }
+    else if (!asked && d < 62 && partyReady()) { if (_near.f !== G.time.frame) { _near.pick = _near.h; _near.d = 1e9; _near.f = G.time.frame; } if (d < _near.d) { _near.d = d; _near.h = h; } }
     if (!asked && !must && _near.pick === h && (!_busy || _busy.skin || _busy.gaveUp)) { asked = true; age = 0; tries++; _busy = h; createVrmHero('npc:' + id, h.model, h, { npc: true, set, failed }); }
     if (h.skin) had = true; else if (had) { had = asked = false; tries = 0; }                    // taken off after an error (vrmhero.js logs it): dress them again
     if (!h.skin) { h.rig.visible = !must && out; return step(dt, move); }

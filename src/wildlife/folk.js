@@ -3,12 +3,14 @@
 // q is 1 near and about 0.55 for the simpler far version. Three colours per animal, plus a light neutral.
 import * as F from './forms.js';
 import { KINDS } from './kinds.js';
+import { flock } from './flock.js';
 
 const { tube, mass, plate, ngon, feather, lock, eyes, mark, marks, move, stand, mirror, norm, PI } = F;
 const both = (l) => [...l, ...mirror(l)];
 const N = (q, n) => Math.max(5, Math.round(n * q));
 
 export const build = {
+  ...flock,
   // lilac duck, terracotta shell, teal bill and feet
   domewaddle(q) {
     const LILAC = '#b7a2e0', DEEP = '#8f78c4', CREAM = '#fff1da', CLAY = '#dd7146', RIDGE = '#9c4330', TEAL = '#35aea8', DARK = '#1f7d80', far = q < 0.8;

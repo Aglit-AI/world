@@ -7,6 +7,7 @@
 // =============================================================================
 import { on, isUsableSave } from '../core.js';
 import { GAME } from '../data.js';
+import { account, agreed, check } from '../account.js';
 import { KEY as WORLD, BACKUP as WORLD_BAK } from '../creator/doc.js';
 
 const META = 'lumenreach.keep.v1', SAVE = GAME.saveKey, SETTINGS = GAME.saveKey + '.settings';
@@ -19,8 +20,8 @@ const ls = {
   del: (k) => { try { window.localStorage.removeItem(k); } catch { /* blocked */ } },
 };
 function readMeta() {
-  try { const m = JSON.parse(window.localStorage.getItem(META) || 'null'); if (m && typeof m === 'object') return { rev: Number.isInteger(m.rev) ? m.rev : 0, sum: String(m.sum || ''), off: m.off === true, at: Number(m.at) || 0 }; } catch { /* fresh */ }
-  return { rev: 0, sum: '', off: false, at: 0 };
+  try { const m = JSON.parse(window.localStorage.getItem(META) || 'null'); if (m && typeof m === 'object') return { rev: Number.isInteger(m.rev) ? m.rev : 0, sum: String(m.sum || ''), off: m.off === true, at: Number(m.at) || 0, who: typeof m.who === 'string' ? m.who : '' }; } catch { /* fresh */ }
+  return { rev: 0, sum: '', off: false, at: 0, who: '' };
 }
 const keepMeta = () => ls.set(META, JSON.stringify(meta));
 const sumOf = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(36) + ':' + t.length; };
@@ -58,11 +59,23 @@ async function sync() {
   if (busy || meta.off) return;
   busy = true;
   try {
+    // whose journey this browser holds must match who is signed in: an account's journey never becomes a guest's or another account's
+    if (!server || meta.who || account.state === 'checking') await check(1);
+    const who = account.state === 'in' ? account.who : '';
+    if (meta.who && !who) { server = null; note = 'out'; return missed(); }
+    if (who && !account.journey) { server = null; note = 'ask'; return missed(); }
+    if (meta.who !== who) server = null;
     if (!server || !server.guest) {
       const s = await call('GET', '/save/status');
       if (s.status === 404 || s.status === 405 || (s.status === 200 && !s.on)) { server = null; note = 'none'; return; }   // this server keeps no journeys
       if (s.status !== 200) { note = 'away'; return missed(); }
       server = s;
+      if (meta.who !== who) {
+        // first time with this account here: its own journey opens, unless the player just moved this browser's one into it
+        if (!agreed() && s.rev > 0) return await settle(true);
+        if (!agreed() && local()) { server = null; note = 'ask'; return missed(); }
+        meta.who = who; if (!s.rev) { meta.rev = 0; meta.sum = ''; } keepMeta();
+      }
       if (!s.guest) {
         if (!local()) { note = 'later'; return; }          // nothing to keep yet: no guest is made for a visitor who never played
         const m = await call('POST', '/save/start', {});
@@ -77,6 +90,7 @@ async function sync() {
     if (sum === meta.sum && meta.rev === server.rev) { note = 'kept'; misses = 0; return; }
     const r = await call('PUT', '/save', { base: meta.rev, body: mine.body });
     if (r.status === 200) { meta.rev = r.rev; meta.sum = sum; meta.at = r.at; keepMeta(); server.rev = r.rev; server.at = r.at; note = 'kept'; misses = 0; return; }
+    if (r.status === 409 && !r.conflict) { server = null; return missed(); }      // signed in or out in the meantime
     if (r.status === 409) { server.rev = r.rev; server.at = r.at; return await settle(); }
     if (r.status === 404) { server = null; return missed(); }       // the stored journey is gone (deleted on another device, or removed after a long pause)
     note = r.status === 507 || r.full ? 'full' : r.status === 422 ? 'refused' : r.status === 429 ? 'slow' : 'away';
@@ -94,7 +108,7 @@ async function settle(asked = false) {
   if (got.status !== 200 || !got.body) { note = 'away'; return missed(); }
   const mine = local();
   if (!mine) return take(got);                                          // this browser has nothing that could be lost
-  if (JSON.stringify(got.body) === mine.text) { meta.rev = got.rev; meta.sum = sumOf(mine.text); meta.at = got.at; keepMeta(); server.rev = got.rev; note = 'kept'; return; }
+  if (JSON.stringify(got.body) === mine.text) { meta.rev = got.rev; meta.sum = sumOf(mine.text); meta.at = got.at; if (account.state === 'in') meta.who = account.who; keepMeta(); server.rev = got.rev; note = 'kept'; return; }
   if (asked || savedAt(got.body, got.at) > savedAt(mine.body)) return take(got, mine);
   ls.set(OTHER, JSON.stringify(got.body));
   meta.rev = got.rev; meta.sum = ''; keepMeta(); server.rev = got.rev; later(200);     // the next upload names the server's revision, so it replaces it knowingly
@@ -107,7 +121,7 @@ function take(got, mine) {
   if (!ls.set(SAVE, JSON.stringify(b.save))) { note = 'local-full'; return paint(); }
   if (b.settings && typeof b.settings === 'object') ls.set(SETTINGS, JSON.stringify(b.settings));
   if (b.world) ls.set(WORLD, JSON.stringify(b.world)); else ls.del(WORLD);
-  meta = { rev: got.rev, sum: '', off: false, at: got.at }; keepMeta();
+  meta = { rev: got.rev, sum: '', off: false, at: got.at, who: account.state === 'in' ? account.who : '' }; keepMeta();
   location.reload();
 }
 
@@ -121,19 +135,21 @@ const STATE = {
   none: () => 'This server does not store journeys. Yours is kept in this browser.',
   later: () => 'Nothing is stored yet. The server keeps a copy once you have played.',
   off: () => 'Nothing is stored on the server. Your journey is kept in this browser only.',
+  out: () => 'Saved in this browser. Sign in again to store it in your account too.',
+  ask: () => 'Saved in this browser. It is not in your account: the title screen asks whether to move it there.',
   'local-full': () => 'This browser has no room to open the server\'s journey.',
   '': () => 'Asking the server…',
 };
 
 function section() {
-  const s = meta.off ? 'off' : note, can = !meta.off && server && server.guest;
+  const s = meta.off ? 'off' : note, can = !meta.off && server && server.guest && account.state !== 'in';      // a recovery code is for playing without an account
   let h = '<section class="keep-set"><h4>Stored journey</h4><p class="keep-state">' + esc((STATE[s] || STATE[''])()) + '</p>';
   h += '<p class="fine">Besides this browser, the game\'s server keeps your progress, homes, own world, slime and settings, the last five versions of them, and a random key this browser holds as a cookie. No name, e-mail or device details. A stored journey nobody opens for ' + esc((server && server.keepDays) || 180) + ' days is deleted.</p>';
   if (shown && shown.code) h += '<div class="keep-code"><code>' + esc(shown.code) + '</code><span>Write it down: it is shown only now. Enter it on another device to continue this journey there. Making a new code stops this one.</span></div>';
   if (shown && shown.ask) h += '<div class="keep-row"><input class="keep-in" maxlength="40" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" aria-label="Recovery code"><button class="seg" data-k="recover">Continue</button></div>' + (shown.why ? '<p class="keep-state">' + esc(shown.why) + '</p>' : '');
   h += '<div class="keep-row">';
   if (can) h += '<button class="seg" data-k="code">' + (server.recovery ? 'New recovery code' : 'Make a recovery code') + '</button>';
-  if (!meta.off && note !== 'none' && !(shown && shown.ask)) h += '<button class="seg" data-k="enter">Enter a recovery code</button>';
+  if (!meta.off && note !== 'none' && account.state !== 'in' && !(shown && shown.ask)) h += '<button class="seg" data-k="enter">Enter a recovery code</button>';
   if (can) h += '<button class="seg keep-danger" data-k="forget">' + (shown && shown.sure ? 'Yes, delete it from the server' : 'Delete my stored data') + '</button>';
   if (meta.off) h += '<button class="seg" data-k="on">Store it again</button>';
   return h + '</div></section>';
@@ -162,7 +178,7 @@ async function act(k, root) {
     if (!(shown && shown.sure)) { shown = { sure: true }; return paint(); }
     const r = await call('POST', '/save/forget', {});
     shown = null;
-    if (r.status === 200) { server = null; meta = { rev: 0, sum: '', off: true, at: 0 }; keepMeta(); note = 'off'; } else note = 'away';
+    if (r.status === 200) { server = null; meta = { rev: 0, sum: '', off: true, at: 0, who: '' }; keepMeta(); note = 'off'; } else note = 'away';
     return paint();
   }
   if (k === 'on') { meta.off = false; keepMeta(); note = ''; paint(); return sync(); }

@@ -1,0 +1,106 @@
+// =============================================================================
+// Aglitica — climb/moves.js
+// Getting over things (CLIMB.md): vault, step up, catch an edge, pull up, climb a wall, let go. Pure, so node can play it (climb/check.mjs).
+// createMover(S, ground, say) -> step(dt, i, b): b = { x, y, z, yaw } is moved while a move runs. Returns null when the hero is free, else
+//   { base, anim, speed }   the frame is taken; or   { done: true, base, vx, vy, vz }   the move has just ended there.
+// i = { wx, wz, wm: the wish; mx, mz: the stick; base, vx, vz, vy, jump, drop, t: seconds in this base, hands: free to grip, breath: stamina left }
+// =============================================================================
+import { survey, fits } from './solids.js';
+
+export const CLIMB = Object.freeze({
+  step: 0.45,        // feet simply step onto this
+  air: 0.12,         // and in the air onto this
+  vault: 1.45,       // a run carries over or onto this
+  thin: 1.0,         // thicker than this: stand on it instead of passing over
+  mantle: 1.0,       // in the air: this far above the feet is one push of the hands
+  reach: 2.0,        // hands catch an edge this far above the feet
+  hang: 1.85,        // feet below the edge while hanging
+  body: 0.42, speed: 2.5, leap: 2.6, leapTime: 0.3, cost: 6.5, leapCost: 18, hangCost: 2,
+});
+const AUTO = { wall: 1, rock: 1, roof: 1, smooth: 1 }, sin = Math.sin, PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (t) => t * t * (3 - 2 * t), lerp = (a, b, t) => a + (b - a) * t;
+
+export function createMover(S, ground, say = () => {}) {
+  let m = null, push = 0, wait = 0; const _o = { x: 0, z: 0, hit: false };
+  const end = (base, vx = 0, vy = 0, vz = 0) => { m = null; push = 0; return { done: true, base, vx, vy, vz }; };
+  const face = (b, ux, uz, dt) => { let d = Math.atan2(ux, uz) - b.yaw; d = Math.atan2(sin(d), Math.cos(d)); b.yaw += d * (1 - Math.exp(-16 * dt)); };
+  /** A way through points [x, y, z, at]; at = 0..1 of the time. */
+  const go = (k, pts, dur, exit, u) => { m = { k, pts, dur, exit, t: 0, ux: u[0], uz: u[1] }; };
+
+  function over(b, v, u, pace) {                      // both feet pass over a thin wall without stopping
+    const need = v.lip.e + v.deep + 0.5, y = v.lip.y + 0.08, dur = Math.max(0.3, need / pace), k0 = clamp((v.lip.e - 0.3) / need, 0.25, 0.6);
+    go('vault', [[b.x, b.y, b.z, 0], [b.x + u[0] * need * k0, y, b.z + u[1] * need * k0, k0], [b.x + u[0] * need, y - 0.05, b.z + u[1] * need, 1]], dur, ['air', u[0] * pace, -1.5, u[1] * pace], u);
+  }
+  function onto(b, v, u, dur, pace) { const L = v.lip; go('vault', [[b.x, b.y, b.z, 0], [L.x - u[0] * 0.3, L.y + 0.05, L.z - u[1] * 0.3, 0.6], [v.land.x, v.land.y, v.land.z, 1]], dur, ['ground', u[0] * pace, 0, u[1] * pace], u); }
+  function pull(b, v, u) {
+    const L = v.lip, out = Math.max(0, Math.hypot(L.x - u[0] * CLIMB.body - b.x, L.z - u[1] * CLIMB.body - b.z) - 0.1), a = out > 0.15 ? 0.45 : 0.4;
+    go('pull', [[b.x, b.y, b.z, 0], [L.x - u[0] * CLIMB.body, Math.max(b.y, L.y - 0.7), L.z - u[1] * CLIMB.body, a], [L.x - u[0] * 0.15, L.y + 0.06, L.z - u[1] * 0.15, 0.78], [v.land.x, v.land.y, v.land.z, 1]], 0.55 + out * 0.4, ['ground', 0, 0, 0], u);
+  }
+  const clearOver = (v) => { const g = Math.max(ground(v.over.x, v.over.z), S.floor(v.over.x, v.over.z, v.top - 0.3)); if (g > v.top + 0.2) return false; const o = S.resolve(v.over.x, v.over.z, 0.36, Math.max(g, v.top - 1.2) + 0.5, _o); return Math.hypot(o.x - v.over.x, o.z - v.over.z) < 0.08 && S.ceiling(v.over.x, v.over.z, v.top) > v.top + 1.5; };
+
+  function start(dt, i, b) {
+    if (i.wm < 0.4) { push = 0; return; }
+    const onFeet = i.base === 'ground' || i.base === 'dash', pace = Math.hypot(i.vx, i.vz), u = [i.wx, i.wz];
+    if (!onFeet && i.base !== 'air') return;
+    const v = survey(S, b.x, b.z, b.y, u[0], u[1], onFeet ? 0.5 + Math.min(pace, 10) * 0.1 : 0.66, onFeet ? CLIMB.step : CLIMB.air, ground);
+    if (!v || v.into < 0.5) { push = 0; return; }
+    if (v.d < 0.62) push += dt;
+    if (onFeet) {
+      const rise = v.top - b.y; if (!AUTO[v.kind] || !v.lip || rise > CLIMB.vault || !i.hands || (pace < 3.2 && push < 0.3)) return;
+      if (v.deep <= CLIMB.thin && clearOver(v)) over(b, v, u, clamp(pace, 4.2, 9)); else if (v.land) onto(b, v, u, 0.34, Math.min(pace, 5)); return;
+    }
+    if (!i.hands || i.vy > 5 || i.vy < -17 || v.kind === 'plant' || v.kind === 'folk' || i.t < 0.08) return;
+    const rise = v.lip ? v.lip.y - b.y : Infinity;
+    if (v.land && rise <= CLIMB.mantle) { if (v.deep <= CLIMB.thin && pace > 3 && clearOver(v)) over(b, v, u, clamp(pace, 4.2, 9)); else onto(b, v, u, 0.3, Math.min(pace, 4)); return; }
+    if (i.breath <= 0) return;
+    if (v.land && rise <= CLIMB.reach) { hang(b, v); return; }
+    if (v.kind === 'smooth') { say('Too smooth to climb.'); return; }
+    if (!v.lip || i.vy < -12) return;
+    m = { k: 'wall', t: 0, ux: -v.nx, uz: -v.nz, leap: 0, lx: 0, lz: 1 };
+  }
+  function hang(b, v) { m = { k: 'hang', t: 0, ux: -v.nx, uz: -v.nz, x: v.lip.x + v.nx * CLIMB.body, z: v.lip.z + v.nz * CLIMB.body, y: Math.max(v.lip.y - CLIMB.hang, ground(b.x, b.z) + 0.02), v }; }
+
+  function along(dt) {                                 // a move with a fixed way: vault, pull-up
+    m.t += dt / m.dur; const t = Math.min(1, m.t), P = m.pts; let n = 0; while (n < P.length - 2 && t > P[n + 1][3]) n++;
+    const p = P[n], q = P[n + 1], k = clamp((t - p[3]) / (q[3] - p[3]), 0, 1), e = m.k === 'vault' ? k : ease(k), h = m.k === 'vault' && n === 0 ? sin(k * PI / 2) : e;
+    return [lerp(p[0], q[0], e), lerp(p[1], q[1], h), lerp(p[2], q[2], e), t >= 1];
+  }
+  function step(dt, i, b) {
+    wait -= dt;
+    if (!m) { if (wait <= 0) start(dt, i, b); if (!m) return null; }
+    if (m.k === 'vault' || m.k === 'pull') {
+      const [x, y, z, over1] = along(dt); b.x = x; b.y = y; b.z = z; face(b, m.ux, m.uz, dt);
+      if (over1) return end(...m.exit); return { base: m.k === 'vault' ? 'air' : 'climb', anim: m.k, speed: 0, cost: 0 };
+    }
+    if (i.breath <= 0 || i.drop) { wait = 0.5; return end('air', -m.ux * 1.4, 0, -m.uz * 1.4); }
+    m.t += dt;
+    if (m.k === 'hang') {
+      const k = 1 - Math.exp(-22 * dt); b.x = lerp(b.x, m.x, k); b.y = lerp(b.y, m.y, k); b.z = lerp(b.z, m.z, k); face(b, m.ux, m.uz, dt);
+      if (i.mz < -0.5 && m.t > 0.25) { wait = 0.5; return end('air', -m.ux * 1.4, 0, -m.uz * 1.4); }
+      const into = i.wm > 0.3 ? i.wx * m.ux + i.wz * m.uz : 0;
+      if (i.jump || (into > 0.4 && m.t > 0.2)) pull(b, m.v, [m.ux, m.uz]);
+      else if (Math.abs(i.mx) > 0.3) {                 // hand over hand along the edge
+        const x = m.x - m.uz * i.mx * 1.5 * dt, z = m.z + m.ux * i.mx * 1.5 * dt, v = survey(S, x, z, m.y, m.ux, m.uz, 0.9, CLIMB.air, ground);
+        if (v && v.land && Math.abs(v.lip.y - m.v.lip.y) < 0.5 && !S.resolve(x, z, 0.3, m.y, _o).hit) { m.v = v; m.x = x; m.z = z; m.y = v.lip.y - CLIMB.hang; }
+      }
+      return { base: 'climb', anim: 'hang', speed: Math.abs(i.mx), cost: CLIMB.hangCost * dt };
+    }
+    // ---- on a wall
+    let mx = i.mx, mz = i.mz, sp = CLIMB.speed, cost = 0;
+    if (i.jump && m.leap <= 0) {
+      if (mz < -0.3) { wait = 0.45; const r = end('air', -m.ux * 5.5, 7.5, -m.uz * 5.5); r.jumped = true; r.cost = CLIMB.leapCost / 2; return r; }
+      m.leap = CLIMB.leapTime; cost = CLIMB.leapCost; const l = Math.hypot(mx, mz); m.lx = l > 0.3 ? mx / l : 0; m.lz = l > 0.3 ? mz / l : 1;
+    }
+    if (m.leap > 0) { m.leap -= dt; mx = m.lx; mz = m.lz; sp = CLIMB.leap / CLIMB.leapTime; } else cost += CLIMB.cost * dt * Math.min(1, Math.hypot(mx, mz));
+    let hold = false, low = false;                     // low: the eaves are just overhead
+    let ny = b.y + mz * sp * dt; const x0 = b.x, z0 = b.z, sx = -m.uz * mx * sp * dt, sz = m.ux * mx * sp * dt, g = ground(b.x, b.z);
+    if (mz > 0) { const c = S.ceiling(b.x, b.z, b.y); if (ny > c - 1.7) { ny = Math.max(b.y, c - 1.7); low = true; } }
+    for (const [ax, az] of [[sx, sz], [0, 0]]) { const tx = x0 + ax + m.ux * 0.14, tz = z0 + az + m.uz * 0.14; S.resolve(tx, tz, 0.38, ny + 0.1, _o); const l = Math.hypot(_o.x - tx, _o.z - tz); if (_o.hit && l > 1e-3 && l < 0.6) { b.x = _o.x; b.z = _o.z; const k = 1 - Math.exp(-14 * dt); m.ux = lerp(m.ux, -(_o.x - tx) / l, k); m.uz = lerp(m.uz, -(_o.z - tz) / l, k); const n = Math.hypot(m.ux, m.uz) || 1; m.ux /= n; m.uz /= n; hold = true; break; } }
+    if (hold) b.y = Math.max(ny, g); face(b, m.ux, m.uz, dt);
+    if (mz < 0 && b.y <= g + 0.02) return end('ground');
+    const v = survey(S, b.x, b.z, b.y, m.ux, m.uz, 0.8, CLIMB.air, ground);
+    if (!v && !hold) { wait = 0.3; return end('air'); }
+    if (v && v.lip && mz > 0.2 && v.lip.y - b.y <= CLIMB.reach + (low ? 0.8 : -0.05)) { if (v.land) pull(b, v, [m.ux, m.uz]); else say('There is no room up there.'); }
+    return { base: 'climb', anim: 'climb', speed: Math.min(1, Math.hypot(mx, mz)) * sp, cost };
+  }
+  return { step, stop() { m = null; push = 0; }, get now() { return m ? m.k : null; }, get push() { return push; } };
+}

@@ -1611,7 +1611,7 @@ function resolveXZ(x, z) {
   const w = G.sys.world;
   if (w && w.resolveCircle) {
     _res.x = x; _res.z = z; _res.hit = false;
-    w.resolveCircle(x, z, C.HERO_RADIUS, _res);
+    w.resolveCircle(x, z, P.shape ? P.shape.r : C.HERO_RADIUS, _res);
     if (Number.isFinite(_res.x) && Number.isFinite(_res.z)) { x = _res.x; z = _res.z; }
   }
   const lim = C.WORLD_HALF - 3;
@@ -1743,7 +1743,7 @@ function stepFly(dt, act) {
   }
   p.y = ny;
 }
-function canGlide() { if (canFly()) return S.glideCdT <= 0; return questFlag('windkite') && !S.exhausted && P.stamina > 0 && S.glideCdT <= 0; }
+function canGlide() { if (canFly()) return S.glideCdT <= 0; return !S.exhausted && P.stamina > 0 && S.glideCdT <= 0; }
 function startGlide() {
   dropAction(true);
   setBase('glide');
@@ -1840,7 +1840,7 @@ function stepGround(dt, act) {
   if (S.rollT > 0) maxSp = Math.max(maxSp, Math.hypot(v.x, v.z));                // a roll carries its speed through
   const sp0 = Math.hypot(v.x, v.z), dot0 = sp0 > 0.1 ? (v.x * wishX + v.z * wishZ) / sp0 : 1;   // src/move/feel.js
   steer(wishX * wishMag * maxSp, wishZ * wishMag * maxSp, groundAccel(sp0, wishMag * maxSp, dot0, wishMag > 0.01) * dt);
-  if (wishMag > 0.05) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), turnRate(sp0, C.SPRINT_SPEED, C.WALK_SPEED), dt);
+  if (wishMag > 0.05) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), turnRate(sp0, C.SPRINT_SPEED, C.WALK_SPEED) * (P.shape ? P.shape.turn : 1), dt);
   const gh = Math.max(groundMove(dt, v.x + S.knockX, v.z + S.knockZ), P.floorAt ? P.floorAt(p.x, p.z, p.y) : -1e9);   // carry/: crate tops (TEAMS.md)
   if (S.blocked) {
     // pushing into a climbable face grabs it after a brief moment
@@ -2457,7 +2457,7 @@ export function updateCamera(dt) {
   }
 
   // --- follow point (chest), smoothed so steps and hops do not jolt the view
-  const tx = p.x, ty = p.y + 1.35 + S.hopVis * 0.5, tz = p.z;
+  const tx = p.x, ty = p.y + (P.shape ? P.shape.up : 1.35) + S.hopVis * 0.5, tz = p.z;
   if (CAM.snap || Math.abs(tx - CAM.tx) + Math.abs(ty - CAM.ty) + Math.abs(tz - CAM.tz) > 30) {
     CAM.tx = tx; CAM.ty = ty; CAM.tz = tz; CAM.dist = cam.dist; CAM.dlg = 0; CAM.lift = -1; CAM.snap = false;
   } else {
@@ -2465,7 +2465,7 @@ export function updateCamera(dt) {
     CAM.ty = damp(CAM.ty, ty, 12, dt);
   }
   CAM.fight = damp(CAM.fight, G.combat.inCombat && mode === 'play' ? 1 : 0, 1.4, dt);
-  let lx = CAM.tx, ly = CAM.ty, lz = CAM.tz, wantDist = Math.max(cam.dist, Math.min(cam.dist + CAM.fight * C.CAM_FIGHT, C.CAM_DIST_MAX));
+  let lx = CAM.tx, ly = CAM.ty, lz = CAM.tz, wantDist = Math.max(cam.dist, Math.min(cam.dist + CAM.fight * C.CAM_FIGHT, C.CAM_DIST_MAX)) + (P.shape ? P.shape.back : 0);
 
   // --- dialogue: over-the-shoulder two-shot of the hero and whoever G.cam.focus points at
   const f = cam.focus;

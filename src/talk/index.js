@@ -123,7 +123,7 @@ export function close() {
 }
 
 function written(kind) { full = lines()[kind]; n = 0; more = false; mark('written line'); start(); }
-function start() { if (saying) return; saying = true; pose('talk'); const s = speakerInfo(who); emit('dialogue:line', { speaker: heroOf(who), name: s.name, color: s.color, text: full, choices: null }); }
+function start() { if (saying) return; saying = true; pose('talk'); const s = speakerInfo(who); emit('dialogue:line', { speaker: heroOf(who), name: s.name, color: s.color, text: full, choices: null, cps: TYPE }); }
 
 async function say(raw) {
   const text = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, live.max);
@@ -159,7 +159,7 @@ async function receive(body, here) {
     for (let i; (i = buf.indexOf('\n')) >= 0;) {
       const l = buf.slice(0, i); buf = buf.slice(i + 1); if (!l) continue;
       const m = JSON.parse(l);
-      if (typeof m.text === 'string') { full = m.text.slice(0, 600); n = Math.min(n, full.length); if (full) { if (!saying) mark(''); start(); } } else if (m.end) end = m.end;
+      if (typeof m.text === 'string') { full = m.text.slice(0, 600); n = Math.min(n, full.length); if (full) { if (saying) emit('dialogue:more', { speaker: heroOf(who), text: full }); else mark(''); start(); } } else if (m.end) end = m.end;
     }
   }
   return end;

@@ -1,4 +1,4 @@
-// Aglit World server — engine.mjs
+// Aglit World server — apple.mjs
 // Where live replies come from. An engine is { status() -> { live, why }, warm(), say(job, { signal, onText }) -> Promise<end>, close() }:
 //   job = { system, turns: [[said, answered]], text, max }, onText(everything so far), end = 'ok' | 'refused' | 'busy' | 'error' | 'cancelled'.
 //   apple()   Apple's on-device model on this Mac, through helper.swift (built once into a cache folder outside the game)
@@ -71,7 +71,7 @@ export function apple({ helper = null, cache = CACHE, log = () => {} } = {}) {
     /** Load the model ahead of a likely question: the first reply after a long rest is otherwise several times slower. */
     warm() { if (state === 'ready' && !job && Date.now() - warmAt > 30000) { warmAt = Date.now(); send({ warm: true }); } },
     /** One at a time: the caller queues. */
-    async say({ system, turns, text, max }, { signal, onText }) {
+    async say({ system, turns, text, max, temperature = 0.7 }, { signal, onText }) {
       await wake();
       if (state !== 'ready' || job) return job ? 'busy' : 'error';
       if (signal.aborted) return 'cancelled';
@@ -81,7 +81,7 @@ export function apple({ helper = null, cache = CACHE, log = () => {} } = {}) {
         const stop = () => { ending = id; const c = child; clearTimeout(stuck); stuck = setTimeout(() => { if (c && c === child) c.kill('SIGKILL'); }, 5000); send({ cancel: id }); finish('cancelled'); };
         job = { id, onText, done: (end) => { signal.removeEventListener('abort', stop); done(end); } };
         signal.addEventListener('abort', stop, { once: true });
-        if (!send({ id, system, turns, text, max, temperature: 0.7 })) finish('error');
+        if (!send({ id, system, turns, text, max, temperature })) finish('error');
       });
     },
     close() { clearTimeout(stuck); closed = true; state = 'off'; why = 'closed'; if (child) child.kill(); },

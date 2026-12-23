@@ -18,7 +18,10 @@
 import { on, emit, G } from './core.js';
 import { sfxOut } from './audio.js';
 
-const DIR = new URL('../assets/music/', import.meta.url);
+/** On this computer only, ?songs=new plays songs still being tried, from tools/_songs/ (never in Git or a release). */
+export const TRYING = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && new URLSearchParams(location.search).get('songs') === 'new';
+export const TRY_DIR = new URL('../tools/_songs/', import.meta.url);
+const DIR = TRYING ? TRY_DIR : new URL('../assets/music/', import.meta.url);
 
 /** The agreed plan, shared with the Temples fight code. Times in the recording are filled in once a take is chosen. */
 export const BELL_MOTHER = {
@@ -26,7 +29,8 @@ export const BELL_MOTHER = {
   bar: 180 / 66,                                                   // 2.727 s
   sections: { bm_wake: { phase: 1, bars: 16 }, bm_storm: { phase: 2, bars: 16 }, bm_lament: { phase: 3, bars: 24 }, bm_silence: { phase: 4, bars: 3 } },
   file: 'bell-mother',
-  times: null,                                                     // { bm_wake: [start, end], ... } seconds in the recording
+  // [start, end, bars] in the recording, in seconds. Each section is played a little slower, at the same pitch, so its bars are plan bars.
+  times: TRYING ? { bm_wake: [0.3, 42.8, 16], bm_storm: [62.79, 94.15, 12], bm_lament: [138.26, 166.04, 11], bm_silence: [198.6, 207, 3] } : null,
 };
 const SECTION = [null, 'bm_wake', 'bm_storm', 'bm_lament', 'bm_silence'];
 const BOSSES = { bellmother: BELL_MOTHER };
@@ -109,6 +113,7 @@ async function loadTake(ac, bus, plan) {
 }
 function takeTo(section) {
   const el = S.rec, span = S.plan.times && S.plan.times[section]; if (!el || !span) return;
+  el.preservesPitch = true; el.playbackRate = section === 'bm_silence' ? 1 : (span[1] - span[0]) / span[2] / S.plan.bar;
   el.currentTime = span[0]; const p = el.play(); if (p && p.catch) p.catch(() => {});
 }
 
@@ -126,15 +131,20 @@ function tick() {
   if (!S.bus || S.ac !== ac) {
     S.ac = ac; S.bus = ac.createGain(); S.bus.gain.value = 0; S.bus.connect(out);
     S.t0 = now + 0.1; S.bar = 0; S.secBar = 0;
-    if (S.plan.times && S.rec === undefined) { S.rec = null; loadTake(ac, S.bus, S.plan).then((el) => { if (S) { S.rec = el; takeTo(S.section); } }).catch((e) => console.warn('[music] boss take not available, code-made bells play:', e.message)); }
+    if (S.plan.times && S.rec === undefined) { S.rec = null; loadTake(ac, S.bus, S.plan).then((el) => { if (S) { S.rec = el; S.fresh = true; } }).catch((e) => console.warn('[music] boss take not available, code-made bells play:', e.message)); }
   }
   S.bus.gain.setTargetAtTime(level(), now, 0.15);
   while (S.t0 + S.bar * S.plan.bar < now + LOOKAHEAD) {
     const t = S.t0 + S.bar * S.plan.bar;
-    if (S.next && S.next !== S.section) { S.section = S.next; S.secBar = 0; if (S.rec) takeTo(S.section); }   // change on the bar line
+    if (S.next && S.next !== S.section) { S.section = S.next; S.secBar = 0; S.fresh = true; }   // change on the bar line
     S.next = null;
     if (!S.rec) playBar(ac, S.bus, S.section, S.secBar, t);
-    else { const span = S.plan.times[S.section]; if (span && S.rec.currentTime >= span[1] - 0.05 && S.section !== 'bm_silence') S.rec.currentTime = span[0]; }
+    else {                                                           // the take starts, or comes round again, exactly on this bar line
+      const span = S.plan.times[S.section], from = S.section, me = S;
+      if (S.fresh) S.secBar = 0;
+      if (S.fresh || (span && from !== 'bm_silence' && S.secBar % span[2] === 0)) setTimeout(() => { if (S === me) takeTo(from); }, Math.max(0, (t - now) * 1000));
+      S.fresh = false;
+    }
     const bar = S.bar, section = S.section;
     setTimeout(() => emit('music:bar', { id: S ? S.plan.id : null, bar, section, t }), Math.max(0, (t - now) * 1000));
     S.bar++; S.secBar++;

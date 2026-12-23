@@ -64,7 +64,7 @@ function place() {
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; let cost = Math.abs(Math.atan2(Math.sin(a - sun - 0.5), Math.cos(a - sun - 0.5))) * 1.2;
     for (let d = 1; d < 9; d += 0.8) { const x = at.x + Math.sin(a) * d, z = at.z + Math.cos(a) * d; if (w && w.resolveCircle) { w.resolveCircle(x, z, 0.4, hit); if (hit.hit) cost += 3; } cost += Math.max(0, heightAt(x, z) - at.y - 0.4) * 3; } if (cost < best) { best = cost; camYaw = a; } }
 }
-const far = () => { const t = cur ? KIND[cur.s].tall : 1.7; return Math.max(4.4, t * 3.7) * (ui.panel.offsetWidth > window.innerWidth * 0.7 ? 1.5 : 1); };
+const far = () => { const t = cur ? KIND[cur.s].tall : 1.7; return Math.max(6.2, t * 4.4) * (ui.panel.offsetWidth > window.innerWidth * 0.7 ? 1.5 : 1); };
 function settle() { hop = hopV = 0; }
 /** The figures of the title that would stand in the same place. */
 export function aside() { const P = G.sys.player; if (!title || !P || !P.loadHero || !cur) return []; return ['sorrel', 'maren', 'niv', 'tock'].map((id) => P.loadHero(id)).filter((h) => h && h.root).map((h) => h.root); }
@@ -78,6 +78,7 @@ export function frame(dt) {
   if (idle > 3) turn += Math.sin((idle - 3) * 0.5) * 0.12 * dt;
   const t = cur ? KIND[cur.s].tall : 1.7, k = 1 - Math.exp(-6 * dt), c = G.three.camera; dist += (far() - dist) * k; look += (t * 0.5 - look) * k;
   const x = at.x + Math.sin(camYaw) * dist, z = at.z + Math.cos(camYaw) * dist; c.position.set(x, Math.max(at.y + look + dist * 0.16, heightAt(x, z) + 0.5), z); c.lookAt(V.set(at.x, at.y + look, at.z)); if (c.fov !== 28) { c.fov = 28; c.updateProjectionMatrix(); }
+  if (!c.view || !c.view.enabled || c.view.fullWidth !== window.innerWidth || c.view.fullHeight !== window.innerHeight) aim();      // another page may have put the view back
 }
 
 // ---------- keys and pad ----------

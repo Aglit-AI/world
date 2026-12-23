@@ -5,7 +5,7 @@
 //   { type: 'sword'|'bow'|'focus'|'glaive', head, grip, core?, finish?, colour?, name? }
 // head and grip are required; core and finish are optional. colour is a free tint.
 // The material in each slot decides how the weapon looks (shape, colour), what it does
-// (element, reach, speed, special move) and how strong it is (make). Nothing is random:
+// (element, special move, bonus) and how strong it is (make). Nothing is random:
 // the same design always gives the same weapon, and the words of a name never add strength.
 // Boss materials fit every type and carry a trait of that boss.
 //
@@ -38,7 +38,7 @@ const SLOT_MAKE = { head: [0, 2, 5, 8, 10, 12], grip: [0, 1, 2, 3, 3, 4], core: 
 
 export const ELEMENT_TINT = { ember: '#c9663f', rime: '#8fbfd6', volt: '#a48fdc', bloom: '#7fa65a', tide: '#3d84a3', lumen: '#d8c47a', none: '#9a968d' };
 
-/** Head shapes: how the striking part looks and how it swings. */
+/** Head shapes: how the striking part looks. reach only sizes the weapon you see; no shape changes how it fights. */
 export const SHAPES = {
   straight: { name: 'straight', reach: 1.00, speed: 1.00 },
   fine:     { name: 'fine',     reach: 1.00, speed: 1.10 },
@@ -60,13 +60,13 @@ export const WRAPS = {
 };
 /** Special move of a weapon: set by the element of its core (or head when there is no core). */
 export const MOVES = {
-  none:  { id: 'steady',    name: 'Steady Hand', text: 'A clean, even finisher.' },
-  ember: { id: 'kindle',    name: 'Kindle',      text: 'The finisher leaves the ground smouldering.' },
-  rime:  { id: 'stillcut',  name: 'Still Cut',   text: 'The finisher slows what it touches.' },
-  volt:  { id: 'arc',       name: 'Arc',         text: 'The finisher jumps to a second target.' },
-  bloom: { id: 'thornring', name: 'Thorn Ring',  text: 'The finisher throws a ring of thorns.' },
-  tide:  { id: 'undertow',  name: 'Undertow',    text: 'The finisher pulls foes in.' },
-  lumen: { id: 'flare',     name: 'Flare',       text: 'The finisher flashes and dazzles.' },
+  none:  { id: 'steady',    name: 'Steady Hand', text: 'A clean, even finisher, with nothing added.' },
+  ember: { id: 'kindle',    name: 'Kindle',      text: 'The last blow of a combo leaves the ground smouldering.' },
+  rime:  { id: 'stillcut',  name: 'Still Cut',   text: 'The last blow of a combo slows what it touches.' },
+  volt:  { id: 'arc',       name: 'Arc',         text: 'The last blow of a combo jumps to a second foe.' },
+  bloom: { id: 'thornring', name: 'Thorn Ring',  text: 'The last blow of a combo throws a ring of thorns.' },
+  tide:  { id: 'undertow',  name: 'Undertow',    text: 'The last blow of a combo pulls foes in.' },
+  lumen: { id: 'flare',     name: 'Flare',       text: 'The last blow of a combo flashes: foes close by slow down and hit softer.' },
 };
 
 // ---- materials that can become parts ---------------------------------------
@@ -86,6 +86,53 @@ const FIELD = {
   hollow_core:     { slots: ['core'],           elem: 'lumen',                    tint: '#6a6fa8', word: 'Hollow', passiveFrom: 'heart_of_the_hollow_star' },
   bramble_heart:   { slots: ['core'],           elem: 'bloom',                    tint: '#5d7f3c', word: 'Bramble', passiveFrom: 'evergreen_oath' },
 };
+// Parts of the monsters, great foes and temples that load after the game has started. Their names stand here too, so a weapon forged
+// from them is known the moment a journey opens. special: what the part lends any weapon (gearmoves.js).
+const M = (name, rarity, slots, elem, look, tint, word, from, more) => ({ name, rarity, slots, elem, tint, word, from, ...look, ...more });
+const H = (shape) => ({ shape }), W = (wrap) => ({ wrap }), HG = ['head', 'grip', 'core', 'finish'];
+const LATE = {
+  mon_thistle_burr:  M('Thistle Burr', 1, ['finish'], 'bloom', {}, '#a58bc0', 'Thistle', 'Thistlehops'),
+  mon_hop_fluff:     M('Hop Fluff', 2, ['grip', 'finish'], null, W('corded'), '#e6dccb', 'Fluff', 'Thistlehops'),
+  mon_crown_thistle: M('Crown Thistle', 3, ['head', 'core'], 'bloom', H('crown'), '#9a6fc4', 'Thistlecrown', 'Thistlehops'),
+  mon_sweet_hay:     M('Sweet Hay Tuft', 2, ['grip'], 'bloom', W('corded'), '#d9bd62', 'Hay', 'Haybellows'),
+  mon_mossy_hide:    M('Mossy Hide', 3, ['grip', 'finish'], 'bloom', W('wrapped'), '#6f8a4a', 'Mosshide', 'Haybellows'),
+  mon_bell_chime:    M('Bellflower Chime', 4, ['core'], 'bloom', {}, '#8fb0e0', 'Bellflower', 'Haybellows'),
+  mon_pine_scale:    M('Pine Scale', 2, ['head', 'grip'], 'bloom', { shape: 'leaf', wrap: 'scaled' }, '#7a5a3c', 'Pinescale', 'Conebrisks'),
+  mon_brisk_tuft:    M('Brisk Tail Tuft', 2, ['grip', 'finish'], null, W('corded'), '#b5653a', 'Brisk', 'Conebrisks'),
+  mon_heart_cone:    M('Heart Cone', 3, ['core'], 'ember', {}, '#c47a4a', 'Heartcone', 'Conebrisks'),
+  mon_slate_feather: M('Slate Feather', 3, ['head', 'finish'], 'volt', H('fine'), '#8a94a8', 'Slatefeather', 'Cragwhistles'),
+  mon_cairn_pebble:  M('Cairn Pebble', 2, ['head', 'core'], null, H('heavy'), '#9a968d', 'Cairnstone', 'Cragwhistles'),
+  mon_flute_crest:   M('Flute Crest', 5, ['head', 'core'], 'volt', H('curved'), '#a48fdc', 'Flutecrest', 'Cragwhistles'),
+  mon_glowslime:     M('Glowslime', 2, ['core', 'finish'], 'tide', {}, '#7fe0c0', 'Glowslime', 'Wickfrogs'),
+  mon_lantern_spore: M('Lantern Spore', 2, ['core', 'finish'], 'lumen', {}, '#ffe08a', 'Lanternspore', 'Wickfrogs'),
+  mon_wick_cap:      M('Wick Cap', 3, ['core'], 'lumen', {}, '#ffc870', 'Wickcap', 'Wickfrogs'),
+  mon_fen_moss:      M('Fen Moss', 3, ['grip', 'finish'], 'tide', W('wrapped'), '#4f7f68', 'Fenmoss', 'Mossmantles'),
+  mon_drip_root:     M('Drip Root', 3, ['head', 'grip'], 'tide', { shape: 'hooked', wrap: 'bound' }, '#c8bfa0', 'Driproot', 'Mossmantles'),
+  mon_moonlily:      M('Moonlily', 5, ['core', 'finish'], 'tide', {}, '#d8e4ff', 'Moonlily', 'Mossmantles'),
+  mon_warm_scale:    M('Warm Scale', 2, ['head', 'grip'], 'ember', { shape: 'leaf', wrap: 'scaled' }, '#c9563f', 'Warmscale', 'Cinderpips'),
+  mon_kettle_ash:    M('Kettle Ash', 3, ['finish'], 'ember', {}, '#7a7078', 'Ash', 'Cinderpips'),
+  mon_whistle_lid:   M('Whistle Lid', 4, ['core'], 'ember', {}, '#d08a4a', 'Whistle', 'Cinderpips'),
+  mon_soot_wool:     M('Soot Wool', 3, ['grip'], 'ember', W('wrapped'), '#5a5460', 'Sootwool', 'Kilnhorns'),
+  mon_kiln_clay:     M('Kiln Clay', 3, ['head', 'finish'], 'ember', H('broad'), '#b5563a', 'Kilnclay', 'Kilnhorns'),
+  mon_ember_horn:    M('Ember Horn', 5, ['head', 'core'], 'ember', H('jagged'), '#ff8a4a', 'Emberhorn', 'Kilnhorns'),
+  wyndlass_plume:    M('Gale Plume', 4, HG, 'volt', { shape: 'curved', wrap: 'corded' }, '#b8d4e8', 'Gale', 'Wyndlass, the world foe', { special: 'gust' }),
+  wyndlass_lung:     M('Stormlung Reed', 5, HG, 'volt', { shape: 'fine', wrap: 'bound' }, '#8fb8e0', 'Stormlung', 'Wyndlass, the world foe', { special: 'gust' }),
+  bellmother_bronze: M('Drowned Bell-bronze', 4, HG, 'tide', { shape: 'broad', wrap: 'scaled' }, '#5f9a82', 'Bellbronze', 'the Bell Mother in Mirror Lake', { special: 'toll' }),
+  bellmother_clapper: M('Mended Clapper', 5, HG, 'tide', { shape: 'heavy', wrap: 'bound' }, '#7fc0a0', 'Clapper', 'the Bell Mother in Mirror Lake', { special: 'toll' }),
+  dawn_mote:         M('Dawn Mote', 4, HG, 'lumen', { shape: 'fine', wrap: 'corded' }, '#ffe6a0', 'Dawn', 'the temple Dawnwell', { special: 'glare' }),
+  dawn_lens:         M('Dawn Lens', 5, HG, 'lumen', { shape: 'crown', wrap: 'carved' }, '#fff0c0', 'Dawnlens', 'the temple Dawnwell', { special: 'glare' }),
+};
+/** What boss and temple parts lend a weapon. gearmoves.js makes it happen. */
+export const SPECIALS = {
+  gust:  { name: 'Gust',  text: 'The last blow of a combo pushes foes back. So does a perfect parry, all around you.' },
+  toll:  { name: 'Toll',  text: 'Charged and falling blows ring out and stagger foes beside the one struck. So does a perfect parry.' },
+  glare: { name: 'Glare', text: 'The last blow of a combo dazzles: the foe slows and hits softer. A perfect parry dazzles everything close.' },
+};
+/** Where a late part comes from, for gearsource.js. */
+export const lateSource = (id) => (LATE[id] ? 'Dropped by ' + LATE[id].from + '.' : '');
+/** A material's name, also before the part of the game it comes from has loaded. */
+export const matName = (id) => (ITEMS[id] && ITEMS[id].name) || (LATE[id] && LATE[id].name) || id;
+
 // Beast materials: the slot follows the kind of part it is cut from.
 const KIND_SLOTS = { c1: ['grip', 'finish'], c2: ['grip', 'finish'], u: ['core', 'finish'], m: ['head'], p: ['head', 'core'], t: ['head'], g: ['core'], chip: ['core', 'finish'] };
 const KIND_SHAPE = { m: 'heavy', p: 'jagged', t: 'curved' };
@@ -101,6 +148,7 @@ export function forgeMaterials() {
     if (!ITEMS[id]) continue;
     out[id] = Object.assign({ id, rarity: ITEMS[id].rarity || 1, beast: null, boss: false }, FIELD[id]);
   }
+  for (const id in LATE) out[id] = { id, beast: null, boss: !!LATE[id].special, shape: null, wrap: null, ...LATE[id] };
   for (const b of BEAST_IDS) {
     const m = MATS[b], beast = BEASTS[b];
     if (!m || !beast) continue;
@@ -151,13 +199,13 @@ export function normDesign(d) {
 /** Is the design forgeable? Returns { ok, why } with a plain sentence when it is not. */
 export function checkDesign(d) {
   const n = normDesign(d);
-  if (!n || !FORGE_TYPES[n.type]) return { ok: false, why: 'Choose a weapon type first.' };
+  if (!n || !Object.hasOwn(FORGE_TYPES, n.type)) return { ok: false, why: 'Choose a weapon type first.' };
   const mats = forgeMaterials(), t = FORGE_TYPES[n.type];
   for (const slot of FORGE_SLOTS) {
     const id = n[slot];
     if (!id) { if (SLOT_REQUIRED[slot]) return { ok: false, why: 'The ' + t[slot].toLowerCase() + ' needs a material.' }; continue; }
     const m = mats[id];
-    if (!m || m.slots.indexOf(slot) < 0) return { ok: false, why: (ITEMS[id] ? ITEMS[id].name : 'That') + ' cannot be a ' + t[slot].toLowerCase() + '.' };
+    if (!m || m.slots.indexOf(slot) < 0) return { ok: false, why: matName(id) + ' cannot be a ' + t[slot].toLowerCase() + '.' };
   }
   return { ok: true, why: '' };
 }
@@ -174,6 +222,8 @@ export function designId(d) {
   const n = normDesign(d);
   return 'fw_' + fnv([n.type, n.head, n.grip, n.core || '', n.finish || '', n.colour || '', n.name || ''].join('|'));
 }
+/** The strongest make there is (gear.js MAX_MAKE); server/rules.mjs lets nothing above it in. */
+export const MAKE_MAX = 30;
 /** Rarity band of a make, matching the found weapons (gear.js WEAPON_MAKE: 3 / 7 / 12 / 18 / 24). */
 function rarityOfMake(make) { return make >= 24 ? 5 : make >= 18 ? 4 : make >= 12 ? 3 : make >= 7 ? 2 : 1; }
 /** Base ATK of a make, on the line the found weapons sit on (make 3 -> 18, make 24 -> 41). */
@@ -195,9 +245,9 @@ export function designStats(d) {
     if (!m) continue;
     const add = SLOT_MAKE[slot][Math.max(0, Math.min(5, m.rarity))];
     make += add;
-    parts.push({ slot, label: t[slot], id: m.id, name: ITEMS[m.id].name, n: SLOT_COST[slot], make: add, elem: m.elem, beast: m.beast, boss: m.boss });
+    parts.push({ slot, label: t[slot], id: m.id, name: matName(m.id), n: SLOT_COST[slot], make: add, elem: m.elem, beast: m.beast, boss: m.boss });
   }
-  make = Math.max(1, Math.min(30, make));
+  make = Math.max(1, Math.min(MAKE_MAX, make));
   const elem = (core && core.elem) || head.elem || (fin && fin.elem) || null;
   const sub = {};
   const addSub = (k, v) => { if (v) sub[k] = Math.round(((sub[k] || 0) + v) * 1000) / 1000; };
@@ -216,6 +266,8 @@ export function designStats(d) {
     passive = JSON.parse(JSON.stringify(WEAPONS[core.passiveFrom].passive));
     trait = { beast: null, name: passive.name || '', text: passive.text || '' };
   }
+  const lent = !trait && [core, head, grip, fin].find((m) => m && m.special);
+  if (lent) trait = { beast: null, special: lent.special, ...SPECIALS[lent.special] };
   const shape = SHAPES[head.shape || 'straight'];
   const reach = Math.round(shape.reach * wrap.reach * 100) / 100, speed = Math.round(shape.speed * wrap.speed * 100) / 100;
   const tint = head.tint, colour = n.colour || (fin ? fin.tint : head.tint);

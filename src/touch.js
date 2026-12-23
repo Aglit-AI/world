@@ -166,7 +166,7 @@ function flyFrame() {
   else if (wing.n > 3 && !wing.held) flyStop();
 }
 function flyStop() { wing.phase = 0; wing.up = 0; inp('setVirtualButton', 'jump', false); }
-const canFly = () => { const f = G.quests && G.quests.flags; return !!f && !!(f.flight || f.windkite); };
+const canFly = () => !!(G.quests && G.quests.flags);          // everybody has the Windkite from the start
 
 /** Talk and gestures sit in the top row beside the map. They press the buttons net/panel.js already has. */
 function addTopButtons() {
