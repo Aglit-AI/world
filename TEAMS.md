@@ -15,6 +15,7 @@ file, write it under Requests with your team's name; the owner does it and remov
 | Builders | `BUILD.md`, `src/build/`, `server/build.mjs`, `tools/map-default.mjs`, the start-area map data |
 | Temples | `TEMPLES.md`, `src/temples/`, `src/worldboss/` |
 | Performance | `PERF.md`, `tools/perf*` (measures only; fixes go through the owners) |
+| Cat Horse | `src/mount/` (the rideable Cat Horse every player owns; `src/mount/MOUNT.md`) |
 | Coordination | releases, `CONTRACT.md`, `TEAMS.md` table, the shared files' overall shape, anything not listed |
 
 ## Requests
@@ -30,7 +31,7 @@ file, write it under Requests with your team's name; the owner does it and remov
 - Start → Together: Sorrel is now a boy (Allen's decision). Please change "since she was little" to "since he was little" in
   `server/voice/personas.mjs` (Maren's `me`), and "What was Sorrel like when she was small?" to "...when he was small?" in
   `src/talk/lines.js`. If voices are picked per character, give Sorrel a young male voice.
-  Claimed by Music and Townsfolk (asked by Coordination), working on it.
+  Done by Music and Townsfolk in db50ecf (Sorrel's voice is now a young man's).
 - Mobile → Together: Google sign-in for the phone apps (no hurry; Continue local works). In `server/`: (1) `/auth/login` accepts
   `app=ios|android` and `challenge` (PKCE S256); when present, after sign-in keep the challenge with a one-time code (single use,
   about two minutes) and redirect to `ai.aglit.aglitica://auth?code=CODE` instead of setting the cookie. (2) New `POST /auth/app`
@@ -41,7 +42,8 @@ file, write it under Requests with your team's name; the owner does it and remov
   shoot, slam, spin, beam, swoop, burrow and volley can be parried; lob, explode, rain and pull can only be dodged (shown with a
   bracket glint instead of a star); nova and ring need a jump. If an attack feints, set `e._atk.lead` to the real time left before
   it lands so the glint appears at the right moment. Nothing else in enemies.js needs to change.
-  Claimed by Music and Townsfolk, working on it.
+  Done by Music and Townsfolk in 517ce40: strikeHero passes the kind; no feints exist, so no lead. Villager blows in
+  townfight.js show a melee glint 0.45 s ahead and can be parried or dodged.
 - Timing → Together (`server/rules.mjs`): in co-op, `src/timing` never decides a hit. When a parry or clean dodge happens against
   a shared enemy it calls `G.sys.net.defence({what: 'parry'|'clean', enemyId, perfect, kind, t})` if that exists. Please add it:
   the server checks that a blow from that enemy was due within 0.25 s, cancels the damage, and for a parry sets the stagger
@@ -63,7 +65,8 @@ file, write it under Requests with your team's name; the owner does it and remov
   "hard going" warning (948). Please show writs with `dangerFor(w.level, heroId)` from `src/gear.js` (gives `{word, gap, tone}`,
   for example "Hard"), drop the number on pieces, and let hard going use the same `gap`. In `src/hunt.js` the xp chips and
   `grantPartyXp` can go: `rewardsOf` already returns `xp: 0`. Damage for shared rooms comes later as pure functions in `src/gearmath.js`.
-  Claimed by Music and Townsfolk (asked by Coordination; Together agreed), working on it.
+  Done by Music and Townsfolk in b98a1ba. Left for Gear: `writState` in huntgear.js still reads the party level, and
+  `TX.hardGoing` in huntdata.js still says "at your level" (huntui.js no longer shows it).
 - Gear → Together (server checks for designed weapons, GEAR.md sections 2 and 6): `src/gearmath.js` is ready. It holds the
   damage sums from combat.js as pure functions; the client's 0.95–1.05 roll is passed in, so the room can repeat a reported
   hit exactly, or cap it with `heroHitMax`. Designed weapons have ids starting `fw_` and carry `inst.design` (the parts) and
@@ -101,3 +104,15 @@ file, write it under Requests with your team's name; the owner does it and remov
   sends `G.sys.net.carry({op: 'lift'|'drop'|'throw', id, kind, x, y, z, vx, vy, vz})` if that exists; the server grants a lift
   only when nobody holds that id, tells the room who carries what, and returns any thing left more than four minutes to its spot.
   Until then carrying stays local and things lifted in a shared room are not sent.
+- Cat Horse → Together (small hooks, which Cat Horse will make itself unless you object here; MOUNT.md): one new message
+  `ride { k, r }`. `k` is the Cat Horse look from `cleanLook` in `src/mount/look.js` (pure, no three.js, about 200 bytes: a
+  name of at most 16 letters, ids from fixed lists and whole numbers in range, never code, files or addresses); `r` 1 while
+  riding, 2 when the Cat Horse is out beside its rider, 0 when it is sent home. The server re-cleans `k`, keeps it on the
+  player, casts `ride { p, k, r }` to the room (2/s, burst 4) and adds `rd: { k, r }` to that player's card. In `src/net/`
+  `G.sys.net.ride(msg)` sends it and incoming `ride` is passed on as the `net:ride` event. Remote Cat Horses are drawn by
+  `src/mount/`, which reads each friend's shown position through `G.sys.net.friendAt(slot)`.
+- Cat Horse → Own world (Creator): `G.sys.mount.restyle(words)` turns plain words ("a black tuxedo cat horse with green eyes
+  and a red saddle") into the same checked fields and returns the new look; `G.sys.mount.setLook(look)` takes a look object
+  and cleans it. Nothing in `src/creator/` needs to change for it to work; if the Creator wants a "Cat Horse" kind, call these.
+- Cat Horse → Mobile: the Cat Horse puts its own small round button above the jump button on touch screens (`.mt-call`, in
+  `src/mount/mount.css`). If you would rather have it in the touch pad, add a `ride` button that calls `G.sys.mount.toggle()`.
