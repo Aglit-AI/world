@@ -532,9 +532,9 @@ function buildHud() {
   L.querySelector('.hud-btns').addEventListener('click', (e) => {
     if (e.target.closest('[data-home]')) { if (G.mode === 'play') { click(); goHome(); } return; }
     const b = e.target.closest('[data-menu]');
-    if (b && G.mode === 'play') { click(); openMenu(b.dataset.menu); }
+    if (b && G.mode === 'play' && !justArrived()) { click(); openMenu(b.dataset.menu); }
   });
-  hud.mini.addEventListener('click', () => { if (G.mode === 'play') { click(); openMenu('map'); } });
+  hud.mini.addEventListener('click', () => { if (G.mode === 'play' && !justArrived()) { click(); openMenu('map'); } });
   // interaction prompt doubles as a button (mouse without pointer lock, touch)
   bindVirtual(hud.prompt, 'interact');
   hud.br.querySelectorAll('[data-vb]').forEach((b) => bindVirtual(b, b.dataset.vb));
@@ -2495,8 +2495,12 @@ function setModeClass(mode) {
 function applyMode(mode) {
   if (!ui.built) return;
   setModeClass(mode);
+/** True for a moment after the world opens: extra clicks on the opening's Skip (top right) must not open the map below it. */
+function justArrived() { return ui.clock - (ui.playAt == null ? -9 : ui.playAt) < 1.2; }
   if (mode !== 'menu' && menu.id) hideMenu();
   if (mode !== 'play') { releaseVirtuals(); setOp(ui.L.lowhp, 0); }
+  if (mode === 'play' && ui.lastMode !== 'menu' && ui.lastMode !== 'dialogue') ui.playAt = ui.clock;   // see justArrived()
+  ui.lastMode = mode;
   if (mode !== 'boot') hideBoot();
   if (modal.open && mode !== 'menu') closeModal();
   if (mode === 'title') { menu.pending = null; clearTransient(); refreshTitle(); ui.root.classList.remove('in-combat'); call('input', 'exitPointerLock'); }
