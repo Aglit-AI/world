@@ -21,6 +21,7 @@ file, write it under Requests with your team's name; the owner does it and remov
 | Weather and Seasons | `src/weather/` (the forecast from the shared clock, puddles, petals, golden evenings, snow on the heights; `src/weather/WEATHER.md`) |
 | Fishing and Cooking | `src/fishing/`, `src/cooking/` (the pull-and-release fishing, the fish and their journal page, free cooking at fires and home kitchens) |
 | Looks | `src/anime/vrmhero.js`, `src/anime/look/`, the heroes' files in `assets/anime/` (how heroes are shaded, outlined, posed and how their faces, idle moments and emotes play; `src/toon.js` stays finished) |
+| Games with Friends | `src/play/` (silly games friends start by walking in at the Merry Mead east of Lanternrest: race, slime ball, hide as things, hop bars, tap circle; `src/play/PLAY.md`) |
 | Coordination | releases, `CONTRACT.md`, `TEAMS.md` table, the shared files' overall shape, anything not listed |
 
 ## Requests
@@ -134,3 +135,13 @@ file, write it under Requests with your team's name; the owner does it and remov
   `{ hero, mood }` for `joy`, `worry`, `grin`, `sleepy`, `surprise`. Could barks say a line now and then (rarely, at most one every
   half minute) for those and when picking things up? A few words each, in each hero's own voice. (The table lists `src/talk/`
   under Together; barks seemed the right home, so tell us if you would rather Together had it.)
+- Games with Friends → Together (small hooks, which Games with Friends will make itself unless you object here;
+  `src/play/PLAY.md`): one new message `play`. The referee is `src/play/referee.js` (pure, imports only `src/core.js` and
+  `src/play/games.js`, keeps its state on `room.play`, like hunts). In `server/rooms.mjs` five lines, the same as hunts:
+  import `addPlay, playTick, playUnseat, playWelcome`; `addPlay(SAY)`; `playTick(this, now)` in tick; `playUnseat(this, p)` in
+  unseat; `playWelcome(this, p)` in welcome. Up: `play { k: 'tap', b }`, `play { k: 'prop', i }`, `play { k: 'tag', p }`,
+  `play { k: 'out' }`: whole numbers in fixed ranges only, 6/s with a burst of 12, anything else dropped. Joining, the race,
+  the bars and the ball are judged from the positions the server already checks. Down: `play { g, s, ... }` with game state,
+  sent about twice a second to players within 160 m, and `play { g, s: 'end', keep }` with a keepsake name; no money, no
+  ranking. In `src/net/index.js` one line in `HEAR`: incoming `play` is passed on as the event `net:play`. Sending uses the
+  existing `G.sys.net.link.send`.
