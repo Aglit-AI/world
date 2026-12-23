@@ -5,6 +5,7 @@ import { G, heightAt } from '../core.js';
 import { WORLD } from '../data.js';
 import * as slimes from './slimes.js';
 import * as opening from './opening.js';
+import * as titlepick from './titlepick.js';
 
 // place in the line-up: x to the right, z towards the camera, yaw offset from facing it
 const CAST = [
@@ -35,6 +36,7 @@ function place() {
 export function update(dt) {
   if (G.mode !== 'title') {
     opening.meet(dt);                                                                            // the slime and the Creator line, in the game
+    titlepick.hide();
     if (on) { on = false; t = 0; for (const m of CAST) if (m.h && G.player.model !== m.h.root) m.h.root.visible = false; }
     return false;
   }
@@ -60,6 +62,7 @@ export function update(dt) {
   }
   if (film !== filmed) { filmed = film; const c = WORLD.titleCam; slimes.pose((film ? FILM_SLIMES : SLIMES).map((s) => ({ x: c.x + s.x, z: c.z + s.z, yaw: s.yaw, size: s.size }))); }
   slimes.breathe(dt);
+  if (film) titlepick.hide(); else titlepick.update(dt, CAST);                                    // choosing the first hero (or showing the last one)
   if (film && opening.update(dt, CAST)) return true;
   // camera: low and close, drifting a little and leaning with the pointer
   sx += (mx - sx) * Math.min(1, dt * 2.5); sy += (my - sy) * Math.min(1, dt * 2.5);

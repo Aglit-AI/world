@@ -1,12 +1,15 @@
 // The opening of a brand-new journey (Start team). It plays in the real world on the title screen: a slow flight from
-// above Lanternrest down to the meadow where the title cast stands, then the player picks who walks first. The chosen
-// hero steps forward, shows a move and says a few lines, and the journey starts with that hero (one 'game:start').
+// above Lanternrest down to the meadow where the title cast stands. The hero chosen on the title (titlepick.js, with the
+// name the player gave them) steps forward, shows a move and says a few lines, and the journey starts with that hero
+// (one 'game:start'). The opening never asks again.
 // Once in the game the player's slime comes over, one quiet line mentions the Creator, and the village takes over.
 // Only shown when there is no saved journey, after signing in. Skippable at any point; Settings can show it again.
 // Works with mouse, keyboard, touch and gamepad. Heroes are the same models titlecast.js already loads.
 import { G, on, emit, heightAt, heroStats, unlockHero } from '../core.js';
 import { HEROES, WORLD, VILLAGE } from '../data.js';
 import * as pet from '../pet/index.js';
+import { chosen as titleChoice } from './titlepick.js';
+import { cleanName } from '../wardrobe/name.js';
 
 // left to right as the camera sees the title line-up
 const ORDER = ['tock', 'sorrel', 'maren', 'niv'];
@@ -20,8 +23,8 @@ const FLY = 9.5;                         // seconds of flight before the choice
 const INTRO = [[0.6, 4.4, 'Lanternrest keeps a lamp lit for anyone still on the road.'], [5.0, 9.0, 'This evening, four of them were waiting past the last fence.']];
 const LINE_T = 2.3, STEP_T = 1.3;
 
-const S = { phase: '', t: 0, sel: 1, replay: false, pending: null, after: -1, cast: null, h: null, from: null, lineI: -1, pad: {} };
-let ov = null, cap = null, pick = null, fade = null, skipB = null, note = null;
+const S = { phase: '', t: 0, sel: 1, replay: false, pending: null, pendingName: '', name: '', after: -1, cast: null, h: null, from: null, lineI: -1, pad: {} };
+let ov = null, cap = null, fade = null, skipB = null;
 const cam = { x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, ok: false };
 
 // ---- the overlay: its own small layer, dark and square like the rest of the game ----
@@ -36,17 +39,6 @@ body.op-on .L-title{opacity:0;pointer-events:none}
   line-height:1.4;padding:8px 16px;background:rgba(8,7,14,.62);border-left:2px solid var(--op-c,#d9b25a);opacity:0;transition:opacity .45s}
 .op-cap.on{opacity:1}.op-cap b{display:block;font-family:var(--f-display);font-weight:700;font-size:.82em;letter-spacing:.06em;color:var(--op-c,#d9b25a);margin-bottom:2px}
 .op.inplay .op-cap{bottom:22vh;font-size:clamp(14px,1.8vw,17px)}
-.op-pick{position:absolute;left:50%;bottom:9vh;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;opacity:0;transition:opacity .4s}
-.op-pick.on{opacity:1;pointer-events:auto}
-.op-q{font-family:var(--f-display);font-size:clamp(18px,2.6vw,24px);letter-spacing:.04em;text-shadow:0 1px 6px #000}
-.op-row{display:flex;gap:6px}
-.op-h{all:unset;cursor:pointer;width:clamp(68px,11vw,112px);padding:7px 8px 8px;background:rgba(8,7,14,.74);border-top:2px solid rgba(255,255,255,.12);text-align:left;transition:background .2s,border-color .2s}
-.op-h span{display:block;font-family:var(--f-display);font-size:clamp(14px,1.6vw,17px)}
-.op-h em{display:block;font-style:normal;font-size:12px;opacity:.6;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.op-h.sel{background:rgba(18,15,28,.92);border-top-color:var(--hc)}
-.op-h:focus-visible{outline:1px solid var(--hc)}
-.op-go{all:unset;cursor:pointer;font-family:var(--f-display);font-size:15px;padding:7px 22px;background:rgba(8,7,14,.8);border:1px solid rgba(217,178,90,.55);color:#f3dfae}
-.op-note{font-size:12px;opacity:.6}
 .op-skip{all:unset;cursor:pointer;position:absolute;right:18px;top:calc(7vh + 10px);font-size:13px;padding:5px 12px;background:rgba(8,7,14,.6);opacity:.75;pointer-events:auto}
 .op-skip:hover{opacity:1}
 .op.inplay .op-skip{display:none}
@@ -55,15 +47,9 @@ function build() {
   if (ov || typeof document === 'undefined') return;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   ov = document.createElement('div'); ov.className = 'op'; ov.style.display = 'none';
-  ov.innerHTML = '<div class="op-bars"></div><div class="op-cap"></div><div class="op-pick"><div class="op-q">Who walks first?</div><div class="op-row"></div>' +
-    '<button class="op-go">Begin</button><div class="op-note"></div></div><button class="op-skip">Skip</button><div class="op-fade"></div>';
+  ov.innerHTML = '<div class="op-bars"></div><div class="op-cap"></div><button class="op-skip">Skip</button><div class="op-fade"></div>';
   document.body.appendChild(ov);
-  cap = ov.querySelector('.op-cap'); pick = ov.querySelector('.op-pick'); fade = ov.querySelector('.op-fade'); skipB = ov.querySelector('.op-skip'); note = ov.querySelector('.op-note');
-  const row = ov.querySelector('.op-row');
-  row.innerHTML = ORDER.map((id, i) => { const d = HEROES[id]; return '<button class="op-h" data-i="' + i + '" style="--hc:' + d.colors.ui + '"><span>' + d.name + '</span><em>' + d.title + '</em></button>'; }).join('');
-  row.addEventListener('pointerover', (e) => { const b = e.target.closest('.op-h'); if (b && e.pointerType === 'mouse') select(+b.dataset.i); });
-  row.addEventListener('click', (e) => { const b = e.target.closest('.op-h'); if (!b) return; const i = +b.dataset.i; if (i === S.sel || e.detail > 1) confirm(); else select(i); });
-  ov.querySelector('.op-go').addEventListener('click', () => confirm());
+  cap = ov.querySelector('.op-cap'); fade = ov.querySelector('.op-fade'); skipB = ov.querySelector('.op-skip');
   skipB.addEventListener('click', () => skip());
   window.addEventListener('keydown', onKey, true);
 }
@@ -73,27 +59,19 @@ function say(text, who) {
   if (!text) { cap.classList.remove('on'); return; }
   const d = who && HEROES[who];
   cap.style.setProperty('--op-c', d ? d.colors.ui : '#d9b25a');
-  cap.innerHTML = (d ? '<b>' + d.name + '</b>' : '') + text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const name = d ? (who === ORDER[S.sel] && S.name ? S.name : d.name) : '';             // the name the player chose, as plain text
+  cap.innerHTML = (d ? '<b>' + esc(name) + '</b>' : '') + esc(text);
   cap.classList.add('on');
 }
-function select(i) {
-  if (S.phase !== 'choose') return;
-  S.sel = (i + ORDER.length) % ORDER.length;
-  ov.querySelectorAll('.op-h').forEach((b, k) => b.classList.toggle('sel', k === S.sel));
-  const m = castOf(ORDER[S.sel]);
-  for (const c of S.cast || []) if (c.h) c.h.setFace(c === m ? 'happy' : 'neutral');
-  emit('ui:hover', {});
-}
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const castOf = (id) => (S.cast || []).find((c) => c.id === id) || null;
 
-// ---- input: keys, pad (polled in update); pointer and touch use the buttons ----
+// ---- input: keys, pad (polled in update); pointer and touch use the Skip button ----
 function onKey(e) {
   if (!S.phase || S.phase === 'meet') return;
   const k = e.code;
   if (k === 'Escape') { skip(); }
-  else if (S.phase === 'choose' && (k === 'ArrowLeft' || k === 'KeyA')) select(S.sel - 1);
-  else if (S.phase === 'choose' && (k === 'ArrowRight' || k === 'KeyD')) select(S.sel + 1);
-  else if (k === 'Enter' || k === 'Space') { if (S.phase === 'choose') confirm(); else if (S.phase === 'fly') skip(); else if (S.phase === 'step') nextLine(); }
+  else if (k === 'Enter' || k === 'Space') { if (S.phase === 'fly') skip(); else if (S.phase === 'step') nextLine(); }
   else return;
   e.preventDefault(); e.stopPropagation();
 }
@@ -105,21 +83,15 @@ function pollPad() {
   const now = { a: b(0), back: b(1) || b(9), l: b(14) || ax < -0.6, r: b(15) || ax > 0.6 }, was = S.pad;
   S.pad = now;
   if (now.back && !was.back) skip();
-  if (S.phase === 'choose') { if (now.l && !was.l) select(S.sel - 1); if (now.r && !was.r) select(S.sel + 1); if (now.a && !was.a) confirm(); }
-  else if (now.a && !was.a) { if (S.phase === 'fly') skip(); else if (S.phase === 'step') nextLine(); }
+  if (now.a && !was.a && was.a !== undefined) { if (S.phase === 'fly') skip(); else if (S.phase === 'step') nextLine(); }
 }
 
 // ---- flow ----
-function enter(phase) {
-  S.phase = phase; S.t = 0;
-  if (phase === 'choose') {
-    say(''); pick.classList.add('on'); note.textContent = S.replay ? 'Only a look back: your journey stays as it is.' : '';
-    select(S.sel); setTimeout(() => { const b = ov.querySelectorAll('.op-h')[S.sel]; if (b && S.phase === 'choose') b.focus({ preventScroll: true }); }, 50);
-  } else pick.classList.remove('on');
-}
+function enter(phase) { S.phase = phase; S.t = 0; }
+/** End of the flight: the hero chosen on the title walks forward (no second question). */
+function goChosen() { say(''); S.phase = 'choose'; confirm(); }
 function skip() {
-  if (S.phase === 'fly') enter('choose');
-  else if (S.phase === 'choose' && S.replay) finish();
+  if (S.phase === 'fly') { if (S.cast) goChosen(); else if (S.replay) { S.phase = ''; show(false); cam.ok = false; } else finish(); }
   else if (S.phase === 'step') finish();
 }
 function confirm() {
@@ -141,7 +113,7 @@ function nextLine() {
 /** End of the film: start the journey with the chosen hero, or (a replay) go back to the title. */
 function finish() {
   if (S.phase === 'out') return;
-  S.phase = 'out'; S.t = 0; say(''); pick.classList.remove('on');
+  S.phase = 'out'; S.t = 0; say('');
   fade.style.opacity = '1';
 }
 function afterFade() {
@@ -149,7 +121,7 @@ function afterFade() {
   for (const c of S.cast || []) c.mine = false;
   if (S.h && S.from) { S.h.root.position.copy(S.from); S.h.setAnim('idle', { restart: true }); S.h.setFace('neutral'); }
   if (S.replay) { S.phase = ''; show(false); fade.style.opacity = '0'; cam.ok = false; return; }
-  S.pending = id; S.phase = 'meet'; S.t = 0;
+  S.pending = id; S.pendingName = S.name; S.phase = 'meet'; S.t = 0;
   ov.classList.add('inplay');
   holdTutorial(true);                                                // the tutorial waits until the slime meeting is over
   emit('ui:newGame', {});                                            // main.js: new game, then one 'game:start' {isNew:true}
@@ -163,10 +135,13 @@ function afterFade() {
 // joins after the first talk with Elder Wick. The other heroes keep their own join scenes; those are no-ops for the
 // hero you already have, and their villager stays so the quest talks still work.
 on('game:start', (e) => {
-  const id = S.pending; S.pending = null;
+  let id = S.pending, given = S.pendingName; S.pending = null; S.pendingName = '';
+  if (!id && e && e.isNew) { const p = titleChoice(); if (p && p.fresh) { id = p.id; given = p.name; } }   // the opening could not play: still the title's choice
   if (!e || !e.isNew || !id || !G.party.heroes[id]) return;
   const hero = G.party.heroes[id];
   hero.unlocked = true; G.party.members = [id]; G.party.active = 0; G.player.heroId = id;
+  const n = cleanName(given || '');                                  // saved with the party; nameless heroes use their own name
+  if (n && n !== HEROES[id].name) hero.name = n; else delete hero.name;
   try { hero.hp = heroStats(id).maxHp; } catch (err) { /* keeps the stored value */ }
   if (!(hero.hp > 0)) hero.hp = HEROES[id].base.hp;
   const sorrel = G.party.heroes.sorrel;
@@ -189,7 +164,8 @@ export function begin(replay) {
   if (G.mode !== 'title' || S.phase || !G.sys.player || !G.three || !G.three.camera) return false;
   build(); if (!ov) return false;
   try { if (G.sys.audio && G.sys.audio.unlock) G.sys.audio.unlock(); } catch (err) { /* silent is fine */ }
-  S.replay = !!replay; S.sel = 1; S.pad = {}; S.h = null; cam.ok = false;
+  const p = titleChoice(), i = p ? ORDER.indexOf(p.id) : -1;         // who was chosen on the title (or, for a look back, played last)
+  S.replay = !!replay; S.sel = i >= 0 ? i : 1; S.name = p ? p.name : ''; S.pad = {}; S.h = null; cam.ok = false;
   ov.classList.remove('inplay'); fade.style.opacity = '0';
   show(true); enter('fly');
   return true;
@@ -235,8 +211,8 @@ export function update(dt, cast) {
     const cy = Math.max(w * w * p0.y + 2 * w * u * p1.y + u * u * v.y, heightAt(cx, cz) + 1.5);
     const lu = ease((S.t - 2.5) / (FLY - 2.5));
     setCam(cx, cy, cz, vx + (v.lx - vx) * lu, vg + 3 + (v.ly - vg - 3) * lu, vz + (v.lz - vz) * lu, 1);
-    if (S.t >= FLY && cast) enter('choose');
-    else if (S.t >= FLY + 12) { S.sel = 1; if (!S.replay) finish(); else { S.phase = ''; show(false); cam.ok = false; } }   // heroes never loaded: start as Sorrel
+    if (S.t >= FLY && cast) goChosen();
+    else if (S.t >= FLY + 12) { if (!S.replay) finish(); else { S.phase = ''; show(false); cam.ok = false; } }   // heroes never loaded: start with the choice anyway
     return true;
   }
   if (S.phase === 'choose') { const v = castView(); setCam(v.x, v.y, v.z, v.lx, v.ly, v.lz, Math.min(1, dt * 3)); return true; }
