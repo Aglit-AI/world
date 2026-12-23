@@ -1986,7 +1986,7 @@ function lampPostKit(tint = '#ffd27a', h = 3.3) {
 }
 
 /** What each small thing blocks: [width, depth] of a box, or one radius. */
-const SOLID = { bench: [2.0, 0.6], planter: 0.78, trough: [2.1, 0.9], pots: 0.4, wood: [2.5, 0.95], barrels: 0.62, garden: [4.0, 4.6], wagon: [2.0, 3.9], cart: [3.0, 1.1], baskets: 0.45 };
+const SOLID = { bench: [2.0, 0.6], planter: 0.78, flowerbed: 1.36, trough: [2.1, 0.9], pots: 0.4, wood: [2.5, 0.95], barrels: 0.62, garden: [4.0, 4.6], wagon: [2.0, 3.9], cart: [3.0, 1.1], baskets: 0.45 };
 function buildVillage() {
   const site = newKit(), V = VILLAGE, gy = heightAt(V.x, V.z), byId = {};
   for (const b of V.buildings) {

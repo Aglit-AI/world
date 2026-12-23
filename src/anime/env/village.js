@@ -120,6 +120,9 @@ const KINDS = {
   post: (d, g) => lampPost(g, d.h || 4.6),
   bench: (d, g) => { piece(g, 'bench', 0, 0, 0, 0, [0.72, 0.9, 1]); return []; },
   planter: (d, g) => { turned(g, 'stone', [[0.55, 0.5], [0.72, 0.5], [0.76, 0.42], [0.66, 0.34], [0.60, 0], [0.62, -0.2]], 14, 0, 0, 0); for (let i = 0; i < 4; i++) piece(g, 'bush_flowers', Math.cos(i * 1.57) * 0.27, 0.42, Math.sin(i * 1.57) * 0.27, i * 77, 0.42, { kind: 'bush', lod: 1, accent: d.i % 3 }); return []; },
+  // round flower bed: a low ring of stones round dark soil, a ring of flowers and one bush in the middle
+  flowerbed: (d, g) => { turned(g, 'stone', [[1.1, 0.24], [1.3, 0.24], [1.36, 0.16], [1.36, 0], [1.3, -0.2]], 18, 0, 0, 0); turned(g, pairMat('prop', ['#7a5a44', '#5a3e34'], {}), [[0.01, 0.2], [1.12, 0.2]].reverse(), 18, 0, 0, 0);
+    for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; piece(g, 'bush_flowers', Math.cos(a) * 0.78, 0.2, Math.sin(a) * 0.78, i * 61, 0.4, { kind: 'bush', lod: 1, accent: i % 3 }); } piece(g, 'bush_flowers', 0, 0.2, 0, 20, 0.6, { kind: 'bush', lod: 1, accent: 1 }); return []; },
   barrels: (d, g) => { piece(g, 'barrel', 0, 0, 0.1, 30, 1.1, { lod: 1 }); piece(g, 'crate_big', 0.2, 0, -1.0, 17, 0.72); piece(g, 'crate', 0.15, 0.76, -1.0, 46, 0.62, { lod: 1 }); piece(g, 'sack', -0.62, 0, -0.55, 80, 0.85, { lod: 1 }); return []; },
   garden: (d, g) => { for (const s of [-1, 1]) for (let i = 0; i < 2; i++) piece(g, 'fence_wood', s * 1.9, 0, (i - 0.5) * 2.2, 90, [1.1, 1, 1]); piece(g, 'fence_wood', -0.95, 0, -2.2, 0, [0.95, 1, 1]); piece(g, 'fence_wood', 0.95, 0, -2.2, 0, [0.95, 1, 1]);
     for (let r = -1; r <= 1; r++) { box(g, pairMat('prop', ['#a07a5c', '#6d4c5c'], {}), 0.72, 0.14, 3.7, r * 1.1, 0.03, 0); for (let i = 0; i < 4; i++) piece(g, r ? 'plant_low' : 'bush_flowers', r * 1.1, 0.08, -1.4 + i * 0.93, i * 83 + r * 40, r ? 0.75 : 0.42, { kind: r ? 'plant' : 'bush', lod: r ? 0 : 1, accent: 0 }); } return []; },
