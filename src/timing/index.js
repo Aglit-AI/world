@@ -8,7 +8,7 @@
 // lesson.js Nanny Knock's practice, TIMING.md how to mark an attack.
 import { G, on, emit, activeHeroId } from '../core.js';
 import { HEROES } from '../data.js';
-import { canParry, weaponTypeOf } from '../arms.js';
+import { canParry, equippedType, weaponTypeOf } from '../arms.js';
 import { BEAST_MOVES, WINDOWS, TUNE, TRAITS, TRAIT_RANGE, COUNTERS, COMBO, marksFor, narrow } from './rules.js';
 import { threats as read, answerOf } from './reads.js';
 import * as look from './look.js';
@@ -73,7 +73,7 @@ const big = (e) => !!e && (e.boss || e.elite || e.external || (e.radius || 0) >=
 
 // ---- input ------------------------------------------------------------------------------------------------------------------
 function typing(t) { return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable); }
-export const armedForParry = () => canParry(weaponTypeOf(activeHeroId()));
+export const armedForParry = () => canParry(equippedType(activeHeroId()));
 function lowerGuard() {
   S.spent = true; S.debt = null; S.readyUntil = S.pressT = -1e9;
 }

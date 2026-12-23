@@ -597,6 +597,16 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .xpbar i { background: var(--xp); }
 .xp-items { display: flex; flex-wrap: wrap; gap: .5em; margin-top: .6em; }
 .xp-items em { background: none; padding: 0; margin-left: .1em; color: var(--ink-soft); }
+.char-titles { margin: .65em 0; border-radius: .9em; background: var(--paper-shade); }
+.char-titles summary { padding: .72em .9em; cursor: pointer; color: var(--ink-soft); }
+.char-titles summary strong { color: var(--ink); }
+.char-titles summary::marker { color: var(--ink); }
+.char-titles button { display: grid; grid-template-columns: 1fr auto; gap: .15em .6em; text-align: left; width: 100%; padding: .7em .95em; border-top: 1px solid #2a244020; }
+.char-titles button small { grid-column: 1 / -1; color: var(--ink-soft); line-height: 1.3; }
+.char-titles button span { font-weight: 700; font-size: .86em; }
+.char-titles button[aria-pressed=true] { background: #3fd0c033; }
+.char-titles button:enabled:hover { background: #ffffff70; }
+#ui-root .char-titles button:disabled { opacity: 1; color: var(--ink-soft); cursor: default; }
 .char-main blockquote { margin: .7em 0; padding: .45em .9em; border-left: .26em solid var(--hc); border-radius: 0 1em 1em 0; background: var(--paper-shade); font-style: italic; }
 .bio { font-size: .9em; color: var(--ink-soft); }
 .gear { display: flex; gap: .7em; }
@@ -1027,3 +1037,46 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .player-friends input::placeholder {color:#e1d7c8}
 .player-friends .btn {margin:0;font-size:.9em}
 .player-friends p:empty {display:none}
+
+/* Title companion picker. Keep the player row and search independent. */
+.title-actions .tp-pet {
+  display:flex;align-items:center;gap:6px;padding:6px 10px;margin-left:6px;min-height:31px;
+  border-radius:12px;background:#0f1026b8;box-shadow:inset 0 0 0 1px #f5d38655;
+  color:var(--gold);font:600 13px var(--f-body);
+}
+.title-actions select.tp-weapon {display:block;width:auto;cursor:pointer;color-scheme:dark}
+.tp-pet span {max-width:108px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff7de}
+.tp-pets {
+  width:min(440px,94vw);max-height:85vh;max-height:85dvh;padding:18px;box-sizing:border-box;
+  color:#fff7de;background:linear-gradient(160deg,#302b51,#171730);color-scheme:dark;
+  border:1px solid #ffe9b85c;border-radius:22px;box-shadow:0 14px 50px #0f102680;
+  font:15px var(--f-body);pointer-events:auto;overflow:auto;overscroll-behavior:contain;
+}
+.tp-pets[open] {display:flex;flex-direction:column;gap:10px}
+.tp-pets::backdrop {background:#100d25a8}
+.tp-pets header {display:flex;align-items:center;justify-content:space-between}
+.tp-pets h2,.tp-pets p {margin:0}
+.tp-pets h2 {color:var(--gold);font:600 22px var(--f-display)}
+.tp-pets p {font-size:14px;color:#efe6d3}
+.tp-pets input,.tp-pets button {font:inherit;color:inherit;border-radius:10px;border:1px solid #ffe9b838;background:#13112b;box-sizing:border-box;padding:10px}
+.tp-pets input {width:100%;font-size:16px;user-select:text;-webkit-user-select:text}
+.tp-pets button {cursor:pointer;touch-action:manipulation}
+.tp-pets header button {padding:0;width:36px;height:36px;font-size:23px}
+.tp-pets button:focus-visible,.tp-pets input:focus-visible {outline:2px solid var(--gold);outline-offset:-2px}
+.tp-pet-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;overflow-y:auto;min-height:70px;overscroll-behavior:contain;touch-action:pan-y;scrollbar-color:#ffd778 #282140}
+.tp-pet-list button {text-align:left;overflow-wrap:anywhere}
+.tp-pet-list button:hover {background:#403959}
+.tp-pet-list button[aria-pressed=true] {border-color:var(--gold);background:#51405a;color:var(--gold)}
+.tp-pet-list small {display:block;font-size:12px;color:#ded3c5;margin-top:3px}
+@media(max-width:560px) {
+  .title-actions .tp-pet {max-width:142px}
+  .tp-pet span {max-width:84px}
+}
+@media(max-height:460px) {
+  .tp-pets {padding:10px}
+  .tp-pets header+p {display:none}
+}
+.traveler-tag[data-rank]:not([data-rank=""])::before, .net-tag [data-rank]:not([data-rank=""])::before {
+  content: attr(data-rank); display:block; font-size: .82em; color:#ffdf95; text-align:center;
+  max-width:min(65vw, 32em); white-space:normal; line-height:1.2; margin-bottom:2px;
+}

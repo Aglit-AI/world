@@ -5,13 +5,19 @@
 //   st.act: null or { name, t, dur, hit, u: 0..1 up to the blow, v: 0..1 after it, p: 0..1 over all }; the blow falls when the hero's does
 // =============================================================================
 import { G, heightAt } from '../core.js';
-import { HEROES } from '../data.js';
+import { kitOf } from '../arms.js';
 import { KIND } from './kinds.js';
 import { wings } from './flight.js';
 import { say } from './sound.js';
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-export function defOf(hero, kind, i) { const H = HEROES[hero]; if (!H) return null; return kind === 'normal' ? H.normal[(i | 0) % H.normal.length] : kind === 'charged' ? H.charged : kind === 'skill' ? H.skill : kind === 'ult' ? H.ult : null; }
+export function defOf(hero, kind, i, weapon) {
+  const kit = kitOf(hero, weapon);
+  if (!kit) return null;
+  if (kind === 'normal') return kit.normal[(i | 0) % kit.normal.length];
+  if (kind === 'charged') return (i && kit.charged.alts?.[i]) || kit.charged;
+  return kind === 'skill' || kind === 'ult' ? kit[kind] : null;
+}
 
 export function makeAvatar(choice, scene, options) {
   const kind = KIND[choice.s]; let flap, fig = null, gone = false, yaw0 = null, was = 'ground', quiet = 0;
@@ -23,8 +29,8 @@ export function makeAvatar(choice, scene, options) {
     setLook(k) { a.choice = choice = { s: choice.s, k }; if (fig && fig.setLook) fig.setLook(k); },
     /** One of the hero's attacks began. */
     attack(name, dur, hit) { st.act = { name, t: 0, dur: Math.max(0.2, dur), hit: Math.max(0.05, Math.min(hit, dur * 0.8)), u: 0, v: 0, p: 0 }; voice(name); },
-    begin(hero, how, i) {
-      const d = defOf(hero, how, i); if (!d) return; const m = kind.moves, name = how === 'normal' ? m.normal[(i | 0) % m.normal.length] : m[how];
+    begin(hero, how, i, weapon) {
+      const d = defOf(hero, how, i, weapon); if (!d) return; const m = kind.moves, name = how === 'normal' ? m.normal[(i | 0) % m.normal.length] : m[how];
       a.attack(name, d.dur, d.hits && d.hits.length ? d.hits[0].t : d.dur * 0.35);
     },
     stop() { st.act = null; },

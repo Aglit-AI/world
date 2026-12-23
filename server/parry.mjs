@@ -23,7 +23,7 @@ const big = (e) => !!(e.def.boss || e.def.elite || e.def.external || (e.def.radi
 export function addParry(SAY) {
   SAY.parry = (link, p, room, m, now) => {
     if (!isInt(m.e, 1, 65535) || !isInt(m.c, 0, 1) || !isInt(m.q, 0, 1) || !isInt(m.w, 0, TYPES.length - 1)) return link.trouble(10, 'parry');
-    const weapon = p.prof.heroes[p.hero]?.type;
+    const weapon = p.prof.heroes[p.hero]?.equippedType;
     if (m.c === 0 && !canParry(weapon)) return undefined;
     const s = p.par || (p.par = { v: RULE.STORE, at: now, e: 0, act: -1, turns: 0, marks: 0, marksT: 0, open: 0, perfect: false });
     s.v = Math.min(RULE.STORE, s.v + (now - s.at) / 1000 * RULE.RATE); s.at = now;

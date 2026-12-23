@@ -264,6 +264,14 @@ function bake(sk, near = 0.021, cells = CELL) {
   for (const q of [main, out]) { q.map = T0; q.shadeMultiplyTexture = T1; q.shadeColorFactor.set('#ffffff'); q.alphaTest = 0.4; q.needsUpdate = true; } out.shadeColorFactor.set('#6a5a86'); main.side = THREE.DoubleSide;      // look/cohesion.js makes the line colour from this: white gave pale grey lines
  
   const mesh = new THREE.SkinnedMesh(g, [main, out]); mesh.name = 'villager'; mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = false; sk.group.add(mesh); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones, inv), new THREE.Matrix4());
+  // The atlas and LOD buffers belong to this baked body. The source VRM
+  // textures and stand-in copies have separate owners.
+  sk.releaseBaked = () => {
+    for (const geometry of sk.lods) geometry.dispose();
+    T0.dispose(); T1.dispose(); mesh.skeleton.dispose();
+    main.dispose(); out.dispose();
+    sk.releaseBaked = null;
+  };
   for (const { k, e } of parts) { e.mesh.removeFromParent(); e.mesh.geometry.dispose(); for (const q of e.mats) if (k !== 'costume') { for (const x of ['map', 'shadeMultiplyTexture', 'normalMap', 'matcapTexture', 'emissiveMap']) if (q[x]) q[x].dispose(); } if (k !== 'costume') delete sk.materials[k]; }
   sk.group.traverse((o) => { if (o.isMesh && o !== mesh) for (const q of [].concat(o.material)) if (!q.visible) o.visible = false; }); sk.materials.costume = { mats: [main, out], mesh }; sk.mtoon = sk.mtoon.filter((x) => x.mat === main || sk.vrm.scene.getObjectByProperty('material', x.mat)); return mesh;
 }
@@ -309,7 +317,7 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
   h.wants = () => { if (!h.skin && away() < 70) createVrmHero('npc:' + id, h.model, h, { npc: true, set, order: h.order }); };
   people.add(h);
   h.update = (dt, move) => {
-    const p = h.root.position, cam = G.three.camera, d = cam ? Math.hypot(p.x - cam.position.x, p.z - cam.position.z) : 0; people.add(h);
+    const p = h.root.position, cam = G.three.camera, d = h.playable ? 0 : cam ? Math.hypot(p.x - cam.position.x, p.z - cam.position.z) : 0; people.add(h);
     if (h.skin && h.skin !== fitted) { fitted = h.skin; fitSprings(h.skin, k); }
     if (!h.skin) { h.rig.visible = !!h.playable && !h.stand; return step(dt, move); }
     if (cam && _fAt !== G.time.frame) { _fAt = G.time.frame; _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); }

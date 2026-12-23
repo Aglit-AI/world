@@ -105,7 +105,8 @@ function sheet(i, level, w, c, s, sk, ul) {
   const id = HERO_IDS[i];
   // An id this copy of data.js does not know (gear of a feature still being built) counts as the best weapon there is.
   // Any hero carries any weapon; its type decides what their attacks may do (src/arms.js).
-  const wd = w && w.def && knownType(w.def.type) ? w.def : bestWeapon[HEROES[id].weaponType];
+  const equippedType = w?.def && knownType(w.def.type) ? w.def.type : null;
+  const wd = equippedType ? w.def : bestWeapon[HEROES[id].weaponType];
   const lent = !own(WEAPONS, wd.id); if (lent) WEAPONS[wd.id] = wd;             // a player's own weapon is only here while it is read
   G.inv.weapons = [{ uid: 1, id: wd.id, level: w ? w.level : 1 }];
   G.inv.relics = [];
@@ -121,7 +122,7 @@ function sheet(i, level, w, c, s, sk, ul) {
   G.partyFx.buffs = p && p.stats ? [...BUFFS, { id: 'passive', stats: p.stats, dur: 1, t: 1, heroId: null }] : BUFFS;
   const top = read();
   G.partyFx.buffs = []; if (lent) delete WEAPONS[wd.id];
-  return { hero: i, type: wd.type, kit: KITS[i].get(wd.type), level, sk, ul, atk: base.atk, weapon: w && w.def && !w.forged ? w.id : null, top, mend: Math.min(1.6, base.mend) };
+  return { hero: i, type: wd.type, equippedType, kit: KITS[i].get(wd.type), level, sk, ul, atk: base.atk, weapon: w && w.def && !w.forged ? w.id : null, top, mend: Math.min(1.6, base.mend) };
 }
 
 /** The most one hit may take off an enemy. kind, el, hero are protocol indices; crit is what the client claims; kit: of the weapon the attack began with. */

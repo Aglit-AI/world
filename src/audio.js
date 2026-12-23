@@ -801,6 +801,18 @@ function sting(full) {
   dying.push({ bus: out, send, killT: t0 + len + 6, sting: true });   // reuse the deck reaper to release the sting bus
 }
 
+// Dave plays a short travelling phrase through the music mixer, including
+// its volume and mute controls. Never queue the next phrase ahead of time.
+let bardAt = 0;
+function travellingBard(now) {
+  if (G.mode !== 'play' || G.combat.inCombat || (G.world.companion !== 'npc_dave' && G.world.shape?.s !== 'npc_dave')) {
+    bardAt = 0; return;
+  }
+  if (now < bardAt) return;
+  bardAt = now + 26;
+  const tune = [55, 62, 67, 71, 69, 62, 64, 67];
+  for (let i = 0; i < tune.length; i++) iPluck('m', now + 0.05 + i * 0.28, tune[i], 0.6, 0.08, musicIn, 0.45);
+}
 function updateMusic(adt, now) {
   // reap finished tails
   for (let i = dying.length - 1; i >= 0; i--) {
@@ -816,6 +828,7 @@ function updateMusic(adt, now) {
 
   if (!(G.settings && G.settings.music > 0)) { song(ac, musicIn, false, now); return; }            // music off: compose nothing
   computeWant();
+  travellingBard(now);
   if (song(ac, musicIn, want.song, now)) want.cue = 'silence';
   if (want.cue === 'silence') { if (deck) { retireDeck(deck, false); deck = null; } return; }
   const d = deck;

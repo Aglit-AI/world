@@ -1398,11 +1398,16 @@ function chooseAttack(e, d) {
 }
 
 function startAttack(e, i, order) {
-  const a = e.def.attacks[i];
+  let a = e.def.attacks[i];
   e._atk = a; e._atkI = i; e._atkN = (e._atkN || 0) + 1;
   setState(e, 'windup');
   e._aimYaw = order ? order.y : Math.atan2(_t.x - e.x, _t.z - e.z);
   if (e._net) coopSeed(e, i, order);             // co-op: same random numbers for everybody, and tell the others
+  // Roll once from the shared attack seed. The pose, warning and strike read the same duration.
+  if (a.windup >= 0.36 && !a.last && a.lands == null && ['melee', 'lunge', 'slam', 'spin'].includes(a.kind)) {
+    const windup = Math.max(0.32, a.windup * (0.8 + 0.55 * (e._rnd || rand)()));
+    e._atk = a = { ...a, windup };
+  }
   e._sub = 0; e._subT = 0; e._hitDone = false; e._dive = 0; e._pass = false;
   if (a.kind === 'lunge') e._dash = Math.max(0, Math.min(a.dist, _t.d - a.reach * 0.55));
   if (a.kind === 'beam') {
@@ -1420,8 +1425,7 @@ function telegraph(e, a) {
   const x = e.x, z = e.z, y = groundAt(x, z), element = a.element, dur = a.windup;
   switch (a.kind) {
     case 'melee':
-      if (e.elite || e.boss || a.reach >= 3) return fx('telegraph', { shape: 'cone', x, y, z, yaw: e._aimYaw, radius: a.reach, arc: a.arc, dur, element });
-      return 0;
+      return fx('telegraph', { shape: 'cone', x, y, z, yaw: e._aimYaw, radius: a.reach, arc: a.arc, dur, element });
     case 'lunge': return fx('telegraph', { shape: 'line', x, y, z, yaw: e._aimYaw, length: e._dash + a.reach, width: Math.max(1.2, e.radius * 2), dur: dur + a.active, element });
     case 'explode': case 'slam': case 'spin': return fx('telegraph', { shape: 'circle', x, y, z, radius: a.radius, dur, element });
     case 'beam': return fx('telegraph', { shape: 'line', x, y, z, yaw: e._beamYaw, length: a.length, width: a.width, dur, element });

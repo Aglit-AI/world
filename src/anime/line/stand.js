@@ -78,6 +78,7 @@ const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), ball = new THREE.
 function light(cam) { const p = G.player && G.player.pos ? G.player.pos : cam.position; for (const b of bases.values()) if (b && b.light) b.light.update(p.x, p.y, p.z, 1 / 60); }
 
 /** player.js updateHumanoid moves the stand-in with everything else the figure does. */
+export function releaseStand(h) { crowd.delete(h); h.stand?.leave(); }
 export function giveStand(h, look) { h.standLook ||= look; crowd.add(h); }
 /** Hand out stand-ins, a few per frame, nearest first. */
 function round() {
@@ -87,7 +88,7 @@ function round() {
   L.sort((a, b) => far(a) - far(b));
   for (const h of L) {
     if (far(h) > 110) break; if (!bases.get(h.standLook.file) && G.mode === 'title') continue;       // while there is time the own base, else any that is there
-    try { dress(h, h.standLook); } catch (err) { h.standErr = (h.standErr || 0) + 1; console.error('[stand] ' + (h.who || ''), err); } spent.push(Math.round(performance.now() - t0)); if (performance.now() - t0 > 4) break;
+    try { dress(h, h.standLook); } catch (err) { h.standErr = (h.standErr || 0) + 1; console.error('[stand] ' + (h.who || ''), err); } if (spent.length >= 128) spent.shift(); spent.push(Math.round(performance.now() - t0)); if (performance.now() - t0 > 4) break;
   }
 }
 export const spent = [];                                      // for tests: ms per hand-out

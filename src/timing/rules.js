@@ -26,9 +26,9 @@ export const BEAST_MOVES = {
  *  dodge: a dash started this close before the blow is a perfect dodge. miss: the rest after a press that met nothing.
  *  far: added to parry and late when another player's game moves the monster, because its place arrives in steps. */
 export const WINDOWS = {
-  strict: { parry: 0.16, perfect: 0.06, late: 0, dodge: 0.15, miss: 0.30, far: 0.03 },
-  steady: { parry: 0.28, perfect: 0.11, late: 0.09, dodge: 0.22, miss: 0.22, far: 0.05 },
-  gentle: { parry: 0.40, perfect: 0.16, late: 0.14, dodge: 0.32, miss: 0.12, far: 0.05 },
+  strict: { parry: 0.11, perfect: 0.04, late: 0, dodge: 0.15, miss: 0.30, far: 0.03 },
+  steady: { parry: 0.17, perfect: 0.07, late: 0.04, dodge: 0.22, miss: 0.22, far: 0.05 },
+  gentle: { parry: 0.27, perfect: 0.11, late: 0.08, dodge: 0.32, miss: 0.12, far: 0.05 },
 };
 
 /** The count before a blow, in seconds: one knock at each, and the blow itself is the next beat. Evenly spaced on purpose. */
@@ -90,6 +90,7 @@ export const TRAITS = {
   glaive: { window: 0.9, counter: 1.15, stagger: 1.2 },
   bow: { window: 1.1, counter: 0.85, stagger: 0.8 },
   focus: { window: 1.15, counter: 0.9, stagger: 0.9 },
+  hammer: { window: 0.95, counter: 1, stagger: 1.3 },
 };
 export const TRAIT_RANGE = { window: [0.6, 1.5], counter: [0.5, 2], stagger: [0.5, 2] };
 

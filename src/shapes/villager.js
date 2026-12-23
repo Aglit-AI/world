@@ -11,6 +11,7 @@ import { seatFor, sitOn } from '../riders/pose.js';
 import { G, C, heightAt } from '../core.js';
 import { HEROES, NPCS } from '../data.js';
 import { disposeTree } from '../toon.js';
+import { releaseStand } from '../anime/line/stand.js';
 import { drop } from '../anime/line/line.js';
 import { buildHumanoid, buildVillager, stowWeapon, rearm } from '../player.js';
 
@@ -76,6 +77,7 @@ function bicycle(h, group, spec) {
 function motion(st) {
   if (st.act) return st.act.name;
   switch (st.state) {
+    case 'ride': return 'ride';
     case 'dead': return 'death';
     case 'hitstun': return 'hit';
     case 'air': return st.vy > 0 ? 'jump' : 'fall';
@@ -125,10 +127,14 @@ export function make(kind, choice, scene, { portrait = false } = {}) {
     root: group, wingMount: root, tall: model.height || kind.tall,
     update(dt, st) {
       const a = st.act;
-      root.position.set(st.x, st.y, st.z);
+      // poseRide lifts the hips relative to the world floor. Non-human rigs
+      // already stand at saddle height and have no humanoid hip solver.
+      h.rideH = st.rideH ?? null;
+      const seated = h.rideH !== null && !lantern && !specialBody(id);
+      root.position.set(st.x, seated ? st.y - h.rideH : st.y, st.z);
       root.rotation.set(0, st.yaw, 0, 'YXZ');
       const riding = cycle && cycle.update(dt, st);
-      const name = riding ? 'idle' : motion(st);
+      const name = riding || (st.state === 'ride' && !seated) ? 'idle' : motion(st);
       if (companion) {
         const x = st.x - Math.cos(st.yaw) * 1.02 - Math.sin(st.yaw) * 0.48;
         const z = st.z + Math.sin(st.yaw) * 1.02 - Math.cos(st.yaw) * 0.48;
@@ -146,7 +152,7 @@ export function make(kind, choice, scene, { portrait = false } = {}) {
         h.setAnim(a ? 'wave' : name === 'sprint' ? 'run' : name);
       } else {
         if (h.weapon) {
-          if (model !== felele && st.weapon && h.wtype !== st.weapon) rearm(h, st.weapon);
+          if (st.weapon && h.wtype !== st.weapon) rearm(h, st.weapon);
           stowWeapon(h, !a && !st.fight);
         }
         h.setAnim(name, a ? { dur: a.dur, restart: a !== last } : undefined);
@@ -158,7 +164,9 @@ export function make(kind, choice, scene, { portrait = false } = {}) {
       root.removeFromParent();
       group.removeFromParent(); cycle?.dispose(); companion?.dispose();
       drop(h);
-      h.stand?.leave();
+      releaseStand(h);
+      h.releaseAppearance?.();
+      h.skin?.releaseBaked?.();
       h.skin?.dispose?.();
       h.dispose?.();
       if (!lantern) disposeTree(h.rig);

@@ -12,6 +12,8 @@
 // =============================================================================
 import { G, C, on, emit, heightAt, slopeAt, inWorld } from '../core.js';
 import { cleanLook, sameLook, starterLook, DEFAULT_LOOK } from './look.js';
+import { buildMount } from './companion.js';
+import { mountLook } from './relay.js';
 import { buildCatHorse } from './model.js';
 import * as sfx from './sound.js';
 import * as friends from './friends.js';
@@ -37,7 +39,7 @@ export const isOpen = () => !!(styler && styler.isOpen());
 
 function rebuild(look) {
   if (m) m.dispose();
-  m = buildCatHorse(look); m.root.visible = s.shown; scene.add(m.root); place();
+  m = buildMount(mountLook(look, G.world.companion)); m.root.visible = s.shown; scene.add(m.root); place();
   if (post) post.label = look.name;
 }
 /** Any input is cleaned first. save: false only shows it (the styler while trying things out). */
@@ -66,8 +68,8 @@ export function call() {
   if (!playing || !m || G.mode !== 'play' || G.uiHold || isOpen()) return false;
   if (s.riding) { dismount(); return true; }
   const p = G.player;
-  if (p.deck) { say('Your Cat Horse would rather stay on land.'); return false; }                  // aboard a skiff (sea/)
-  if (noRideHere()) { say('Your Cat Horse waits outside.'); return false; }
+  if (p.deck) { say('Your companion would rather stay on land.'); return false; }                  // aboard a skiff (sea/)
+  if (noRideHere()) { say('Your companion waits outside.'); return false; }
   if (G.player.carryMul && G.player.carryMul !== 1) { say('Put it down first.'); return false; }
   const d = Math.hypot(s.x - p.pos.x, s.z - p.pos.z);
   if (s.shown && d < 3.2 && !s.swim) { mount(); return true; }
@@ -79,9 +81,9 @@ export function call() {
 }
 const pitch = () => 1.05 / (m ? m.look.size : 1);
 /** Appear a little way behind the hero, on open dry ground, and gallop in. */
-function arrive() {
+function arrive(nearby = false) {
   const p = G.player, back = p.yaw + Math.PI;
-  for (const [dist, turn] of [[14, 0], [14, 0.7], [14, -0.7], [9, 1.4], [9, -1.4], [5, 0], [3, 2.2]]) {
+  for (const [dist, turn] of nearby ? [[2.6, 1.35], [2.6, -1.35], [3, 2.2]] : [[14, 0], [14, 0.7], [14, -0.7], [9, 1.4], [9, -1.4], [5, 0], [3, 2.2]]) {
     const x = p.pos.x + Math.sin(back + turn) * dist, z = p.pos.z + Math.cos(back + turn) * dist;
     if (free(x, z) && depth(x, z) < DEEP * 0.6) { s.x = x; s.z = z; s.y = Math.max(heightAt(x, z), 0); s.yaw = Math.atan2(p.pos.x - x, p.pos.z - z); show(true); return; }
   }
@@ -103,7 +105,7 @@ export function dismount(knocked = false) {
   // the Cat Horse steps forward and to the side so the hero is standing free
   const side = s.yaw + Math.PI / 2 * (knocked ? -1 : 1);
   s.vx = Math.sin(side) * (knocked ? 4 : 2) + Math.sin(s.yaw) * 1.5; s.vz = Math.cos(side) * (knocked ? 4 : 2) + Math.cos(s.yaw) * 1.5;
-  s.stillT = 0; s.offer = knocked ? 0 : 4.5;
+  s.stillT = 0; s.offer = knocked || m.look.form ? 0 : 4.5;
   if (knocked && voices()) sfx.meow(s.x, s.z, { pitch: pitch() * 1.2, short: true });
   emit('mount:ride', { on: false, knocked });
 }
@@ -174,6 +176,8 @@ export function update(dt) {
   welcomeHint(dt);
   if (G.mode !== 'play' && G.mode !== 'dialogue' && G.mode !== 'dead' && !(G.sys.net && G.sys.net.live)) return;
   templeT -= dt; if (templeT <= 0) { templeT = 0.5; const t = G.sys.temples; insideTemple = !!(t && t.info && t.info().inside); }
+  if (m.look.form && !s.riding && !noRideHere() && !G.player.deck &&
+      (!s.shown || Math.hypot(s.x - G.player.pos.x, s.z - G.player.pos.z) > 36)) arrive(true);
   if (s.riding) rideFrame(dt);
   if (!s.riding && s.shown) walkFrame(dt);
   if (!s.shown) { post.enabled = false; return; }
@@ -181,7 +185,7 @@ export function update(dt) {
   // how it moves
   const p = G.player;
   s.stillT = s.speed < 0.3 ? s.stillT + dt : 0;
-  st.speed = s.speed; st.air = s.air; st.vy = s.vy; st.swim = s.swim; st.still = s.stillT > 1; st.fight = !!G.combat.inCombat;
+  st.riding = s.riding; st.speed = s.speed; st.air = s.air; st.vy = s.vy; st.swim = s.swim; st.still = s.stillT > 1; st.fight = !!G.combat.inCombat;
   // less detail far away (and skip every other frame very far away)
   const c = G.cam, dc = Math.hypot(c.x - s.x, c.z - s.z), lvl = dc < 26 ? 0 : dc < 48 ? 1 : 2;
   m.setDetail(lvl); s.odd = !s.odd;
@@ -193,7 +197,7 @@ export function update(dt) {
     if (s.stepT <= 0) { s.stepT = 1; sfx.step(s.x, s.z, { hard: s.speed > 7 ? 0.7 : 0.2, vol: s.riding ? 0.3 : 0.25 }); }
   }
   const near = Math.hypot(s.x - p.pos.x, s.z - p.pos.z) < 4;
-  if (st.still && near && !st.fight) { s.purrT -= dt; if (s.purrT <= 0) { s.purrT = 18 + Math.random() * 14; if (voices()) (Math.random() < 0.7 ? sfx.purr : sfx.meow)(s.x, s.z, { pitch: pitch() }); } }
+  if (!m.look.form && st.still && near && !st.fight) { s.purrT -= dt; if (s.purrT <= 0) { s.purrT = 18 + Math.random() * 14; if (voices()) (Math.random() < 0.7 ? sfx.purr : sfx.meow)(s.x, s.z, { pitch: pitch() }); } }
   // the prompt
   if (s.offer > 0) s.offer -= dt;
   post.prompt = s.offer > 0 ? 'Make it yours:' : 'Ride';
@@ -205,7 +209,7 @@ export function frame(dt) { friends.update(dt); tell(dt); if (!isOpen()) return 
 
 // ---- "Your Cat Horse" and the Creator (loaded on first use) ----
 export function openStyler(opts = {}) {
-  if (!playing || !m) return false;
+  if (!playing || !m || m.look.form) return false;
   if (s.riding) dismount();
   import('./styler.js').then((mod) => {
     styler = mod; if (!mod.ready) mod.init({ scene });
@@ -222,16 +226,21 @@ export async function restyle(words) {
 }
 
 // ---- multiplayer: only a small checked description; the server cleans it again (relay.js) ----
-export const riding = () => ({ k: getLook(), r: s.riding ? 1 : s.shown ? 2 : 0 });
-let told = '', tellT = 0;
+export const riding = () => ({ k: m?.look || getLook(), r: s.riding ? 1 : s.shown ? 2 : 0 });
+let sentModel, sentRank, sentState, sentRoom, tellT = 0;
 /** Tell the room when something changed, at most about once in half a second, and all of it again in a new room. */
 function tell(dt) {
   const net = G.sys.net; tellT -= dt;
-  if (!net || !net.live || !net.ride || !playing) { told = ''; return; }
+  if (!net || !net.live || !net.ride || !playing) { sentRoom = null; sentModel = null; return; }
   if (tellT > 0) return;
-  const at = net.room + ':' + net.you + ':', now = riding(), { name, ...k } = now.k, sig = at + JSON.stringify(k) + now.r;
-  if (sig === told || (!told.startsWith(at) && !now.r)) return;
-  tellT = 0.55; if (net.ride({ k, r: now.r })) told = sig;
+  const at = net.room + ':' + net.you + ':', now = riding(), rank = G.world.title || '';
+  if (sentModel === m && sentRoom === at && sentState === now.r && sentRank === rank) return;
+  if (sentRoom !== at && !now.r && !rank && !sentRank) return;
+  const { name, ...k } = now.k;
+  if (rank) k.rank = rank;
+  tellT = 0.55; if (net.ride({ k, r: now.r })) {
+    sentModel = m; sentState = now.r; sentRank = rank; sentRoom = at;
+  }
 }
 
 /** Touch screens: one round button; a tap calls it, a long press opens its page. */
@@ -250,13 +259,16 @@ function touchButton() {
 function welcomeHint(dt) {
   const f = G.quests && G.quests.flags; if (!f || f['mount.met'] || G.mode !== 'play' || G.uiHold || (G.sys.tutorial && G.sys.tutorial.running && G.sys.tutorial.running())) return;
   if ((s.helloT -= dt) > 0) return;
-  f['mount.met'] = 1; say(document.documentElement.classList.contains('tc-on') ? 'You have a Cat Horse! Tap the cat button to call it, hold it to change its look.' : 'You have a Cat Horse! Press Z to call it, hold Z to change its look.');
+  f['mount.met'] = 1;
+  if (m.look.form) return say((document.documentElement.classList.contains('tc-on') ? 'Tap the cat button' : 'Press Z') + ' to ride ' + m.look.name + ' or hop down.');
+  say(document.documentElement.classList.contains('tc-on') ? 'You have a Cat Horse! Tap the cat button to call it, hold it to change its look.' : 'You have a Cat Horse! Press Z to call it, hold Z to change its look.');
 }
 function start() {
   playing = true; s.helloT = 25;
   if (!G.world.mount) { const seed = [...String(G.world.slot || '') + (G.player.heroId || '')].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7); G.world.mount = starterLook(Math.abs(seed) + Date.now() % 997); }
   const l = getLook(); G.world.mount = l; rebuild(l);
-  s.riding = false; s.coming = false; show(false);
+  s.riding = false; s.coming = false; s.offer = 0; show(false);
+  if (btn) btn.setAttribute('aria-label', m.look.form ? 'Ride ' + m.look.name + ' or hop down' : 'Call Cat Horse or hop down');
   const p = G.player; s.x = p.pos.x + 2.5; s.z = p.pos.z; s.y = p.pos.y; s.yaw = p.yaw;
   if (!post) post = { id: 'mount', kind: 'mount', x: 0, y: 0, z: 0, radius: 0.4, prompt: 'Ride', label: l.name, enabled: false, auto: false, obj: null, ref: null, _m: null, use };
   if (!G.interactables.includes(post)) G.interactables.push(post);
@@ -272,7 +284,7 @@ export function init(ctx) {
   const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = new URL('./mount.css', import.meta.url).href; document.head.append(css);
   addEventListener('keydown', onKey); addEventListener('keyup', onKey);
   on('game:start', start);
-  on('mode:changed', ({ mode }) => { if (mode === 'title' || mode === 'boot') { if (s.riding) dismount(); playing = false; show(false); if (styler) styler.close(); } });
+  on('mode:changed', ({ mode }) => { if (mode === 'title' || mode === 'boot') { if (s.riding) dismount(); playing = false; show(false); if (styler) styler.close(); m?.dispose(); m = null; sentModel = null; friends.clear(); } });
   on('player:teleport', () => { if (s.riding) dismount(); show(false); s.coming = false; });     // doors, waypoints, temples: it waits to be called
   on('hit', (h) => { if (s.riding && h && h.target === 'hero' && h.amount > 0 && !h.shield) dismount(true); });   // a shield keeps you up
   on('hero:down', () => { if (s.riding) dismount(true); });

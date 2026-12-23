@@ -1,6 +1,6 @@
 # Friendly fire
 
-A switch in Settings, off at first. In a shared world two players can hurt each other only when **both** have it on. Alone it does nothing.
+Friendly fire starts on. Players can turn it off in Settings. In a shared world two players can hurt each other only when **both** have it on. Alone it does nothing.
 
 - It counts five seconds after it is switched on. For eight seconds after a blow, given or taken, it cannot be switched off.
 - A small orange petal stands before the name of everybody who has it on.

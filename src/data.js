@@ -852,6 +852,10 @@ function wp(id, name, type, rarity, atk, sub, passive, desc) {
   return { id, name, type, rarity, atk, sub, passive, desc };
 }
 export const WEAPONS = {
+  lane_broom: wp('lane_broom', 'Dwamp Lane Broom', 'broom', 1, 18, null, null,
+    'Sweeps the lane and the occasional monster. Cannot parry.'),
+  hearth_hammer: wp('hearth_hammer', 'Hearth Hammer', 'hammer', 1, 18, null, null,
+    "Jo's short forge hammer. Its broad head staggers enemies and catches incoming blows."),
   // swords
   wardens_brand:    wp('wardens_brand', "Warden's Brand", 'sword', 1, 18, null, null,
     'Standard issue. The grip has been re-wrapped by at least six previous owners.'),

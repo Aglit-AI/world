@@ -726,7 +726,7 @@ function rollDrops(enemy, def, es, seed) {
   emit('drop:spawn', { x: enemy.x, y: gy, z: enemy.z, glint, starseeds, items });   // fresh payload: quests keeps it
 }
 
-function onEnemyKilled(enemy, def, heroId, seed) {
+function onEnemyKilled(enemy, def, heroId, seed, finalBlow = true) {
   const p = G.player;
   if (p.targetId === enemy.id) p.targetId = 0;
   if (enemy._made) { emit('creature:down', { enemy, n: enemy._made }); return; }      // the player's own creatures: no experience, items, energy, statistics or quest progress
@@ -745,7 +745,7 @@ function onEnemyKilled(enemy, def, heroId, seed) {
   G.stats.kills++;
   passiveTrigger(heroId, 'onKill');
   if (enemy.boss) { hitstop(0.3); shake(0.6, 0.6); emit('screen:flash', { color: '#ffffff', alpha: 0.55, dur: 0.6 }); }
-  emit('enemy:killed', { enemy, defId: enemy.defId, tag: enemy.tag !== undefined ? enemy.tag : def.tag, x: enemy.x, y: enemy.y, z: enemy.z,
+  emit('enemy:killed', { enemy, finalBlow, defId: enemy.defId, tag: enemy.tag !== undefined ? enemy.tag : def.tag, x: enemy.x, y: enemy.y, z: enemy.z,
     level: enemy.level, elite: !!enemy.elite, boss: !!enemy.boss, campId: enemy.campId || null, heroId });
 }
 
@@ -1642,10 +1642,14 @@ export function tryAction(kind) {
   if (tgt && !ranged && !p.lockOn && distSq2(pos.x, pos.z, tgt.x, tgt.z) > (MELEE_FACE_RANGE + tgt.radius) * (MELEE_FACE_RANGE + tgt.radius)) {
     tgt = null;                      // too far for a blade: do not yank the hero around (targetId stays for the HUD)
   }
-  let strike = null, faceYaw = null;
+  let strike = null, villager = null, faceYaw = null;
   if (tgt) faceYaw = yawTo(pos.x, pos.z, tgt.x, tgt.z);
   else {
     strike = ranged ? pickStrikeTarget(24, sy !== null ? sy : G.cam.yaw, 0.6) : (sy === null ? pickStrikeTarget(5, p.yaw, Math.PI) : pickStrikeTarget(5, sy, 0.9));
+    if (!strike && G.settings.autoTarget && !p.lockOn) {
+      villager = G.sys.townlife?.ahead(sy ?? G.cam.yaw, ranged);
+      if (villager) strike = villager;
+    }
     if (strike) faceYaw = yawTo(pos.x, pos.z, strike.x, strike.z);
     else if (sy !== null) faceYaw = sy;
     else if (ranged) faceYaw = G.cam.yaw;
@@ -1667,8 +1671,9 @@ export function tryAction(kind) {
 
   const info = fillInfo(kind, index, heroId, def, faceYaw);
   // a normal swing steps up to its target, not through it
-  if (kind === 'normal' && tgt && info.motion && info.motion.dist > 0) {
-    const gap = Math.sqrt(distSq2(pos.x, pos.z, tgt.x, tgt.z)) - (tgt.radius || 0.5) - 1.2;
+  const approach = tgt || villager;
+  if (kind === 'normal' && approach && info.motion && info.motion.dist > 0) {
+    const gap = Math.sqrt(distSq2(pos.x, pos.z, approach.x, approach.z)) - (approach.radius || 0.5) - 1.2;
     info.motion.dist = clamp(gap, 0, info.motion.dist);
   }
 
@@ -2081,10 +2086,10 @@ export const coop = {
     if (cur) { if (cur.t < dur) cur.t = dur; if (power > cur.power) cur.power = power; } else enemy.statuses[id] = { t: dur, power, far: true };
   },
   /** The room says it is dead and this player helped: XP, drops, energy and quest progress as for any kill. */
-  reward(enemy, seed) {
+  reward(enemy, seed, finalBlow = false) {
     enemy.hp = 0; enemy.alive = false;
     if (enemy.shield) enemy.shield.hp = 0;
-    onEnemyKilled(enemy, enemy.def || enemyDef(enemy.defId) || EMPTY_DEF, activeHeroId(), seed);
+    onEnemyKilled(enemy, enemy.def || enemyDef(enemy.defId) || EMPTY_DEF, activeHeroId(), seed, finalBlow);
   },
 };
 

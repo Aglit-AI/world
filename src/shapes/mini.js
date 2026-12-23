@@ -1,6 +1,6 @@
 // A miniature wears only the boss's model. No enemy AI, arena effects or boss damage.
 import * as THREE from 'three';
-import { takeFigure, putFigure } from '../enemies.js';
+import { takeFigure, poseFigure, putFigure } from '../enemies.js';
 import { wyndlass, warden } from '../worldboss/figures.js';
 import { build as sebowl } from '../worldboss/sebowl/body.js';
 import * as tree from '../worldboss/treelliot/body.js';
@@ -11,10 +11,30 @@ import { limbed } from './limbs.js';
 export function make(kind, choice, scene) {
   const root = new THREE.Group(), body = new THREE.Group();
   root.add(body);
-  let rig, model, pose;
+  let rig, model, pose, time = 0, run = 0;
+  const strength = a => a ? a.u * (1 - a.v) ** 2 : 0;
   switch (kind.id) {
-    case 'wyndlass': model = wyndlass(); break;
-    case 'umbral_warden': model = warden(); break;
+    case 'wyndlass':
+      model = wyndlass();
+      pose = (dt, st) => {
+        const breath = Math.sin(time * 2.4) * 0.035 + strength(st.act) * 0.17;
+        model.lungs.scale.set(1 + breath, 1 + breath, 1);
+        model.eye.scale.y = time % 4.3 < 0.13 ? 0.12 : 1;
+      };
+      break;
+    case 'umbral_warden':
+      model = warden();
+      pose = (dt, st) => {
+        const strike = strength(st.act);
+        model.halo.rotation.y += dt * (0.5 + run + 3 * strike);
+        for (let i = 0; i < model.hands.length; i++) {
+          const hand = model.hands[i], side = i ? 1 : -1;
+          hand.position.y = 2.1 + Math.sin(time * 2.4 + side) * 0.12 + 0.7 * strike;
+          hand.position.z = 0.45 - run * 0.4 + strike;
+          hand.rotation.z = side * (0.18 + 0.55 * strike);
+        }
+      };
+      break;
     case 'treelliot': {
       const r = tree.build(body);
       const state = { stage: 1, phase: 'rest', clock: 1, t: 1, x: 0, z: 0, stance: 0, yaw: 0, flash: 0, speed: 0, seq: 0, hit: 0 };
@@ -22,7 +42,8 @@ export function make(kind, choice, scene) {
       pose = (dt, st) => {
         state.clock += dt;
         state.t += dt;
-        state.flash = st.act ? Math.sin(st.act.p * Math.PI) : 0;
+        state.stance = Math.max(run, strength(st.act));
+        state.flash = strength(st.act);
         tree.pose(r, state, e, dt);
         r.root.position.y = 0;
       };
@@ -52,12 +73,31 @@ export function make(kind, choice, scene) {
       model = sebowl(body);
       model.body.position.y = 2.5;
       model.stars.visible = false;
+      pose = (dt, st) => {
+        const strike = strength(st.act);
+        model.spin.rotation.x = -0.16 + Math.sin(time * 6) * 0.12 * run + 0.34 * strike;
+        model.spin.rotation.z = Math.sin(time * 3) * 0.08 - st.turn * 0.035;
+        model.look(time % 3.7 < 0.12 ? 0.1 : 1, strike, 0);
+        model.say(0.1 + 0.6 * strike, 0);
+      };
       break;
-    default:
+    default: {
       rig = takeFigure(kind.id);
+      const phase = { t: 0, ph: 0, mv: 0, dorm: 0, intro: 0, act: 0, bloom: 0, sg: 0, reach: 0 };
+      const actor = {};
+      pose = (dt, st) => {
+        phase.t = time; phase.mv = run; phase.ph += dt * (5 + 7 * run);
+        phase.bloom = strength(st.act);
+        phase.kind = !st.act ? '' : st.act.name === 'call' ? 'nova' : 'melee';
+        const k = strength(st.act);
+        phase.wu = k * (1 - (st.act?.u || 0)) * 3;
+        phase.st = k * (st.act?.u || 0);
+        poseFigure(rig, actor, phase);
+      };
       rig.outer.position.set(0, 0, 0);
       rig.outer.rotation.set(0, 0, 0);
       model = { root: rig.outer };
+    }
   }
   model.root.visible = true;
   body.add(model.root);
@@ -68,7 +108,13 @@ export function make(kind, choice, scene) {
   });
   if (pose) {
     const move = fig.update;
-    fig.update = (dt, st) => { move(dt, st); pose(Math.min(dt, 0.06), st); };
+    fig.update = (dt, st) => {
+      move(dt, st);
+      dt = Math.min(dt, 0.06);
+      time += dt;
+      run += (Math.min(1, st.speed / 6) - run) * (1 - Math.exp(-9 * dt));
+      pose(dt, st);
+    };
   }
   return fig;
 }

@@ -15,9 +15,9 @@ function place(side) {
 
 const church = 'the choir at the Church of the Kept Light, north of Dwampville';
 export const CHOIR = [{
-  ...place(-1), id: 'dave', name: 'Dave', title: 'Church Singer · Bass',
+  ...place(-1), id: 'dave', name: 'Dave', title: 'Bard · Church Bass',
   first: ['Dave. I sing the low part. Put a hand on that bench when I get to the last note.', 'Feel it? That is how I knew my granddad was singing, even after I grew too tall to sit on his knee.'],
-  hello: ['Can you hold a note? Good. I need both hands for this page.', 'The trick to singing low is to imagine a very sleepy bear.'],
+  hello: ['Can you hold a note? Good. I need both hands for this page.', 'I play the lute on the road. Bring me along and I’ll put a spring in your step.'],
   morning: 'My voice is half an octave deeper before breakfast. Julie makes us rehearse early.',
   evening: 'One last song for the people still on the road. I take the low road.',
   weather: { rain: 'The roof is keeping perfect time today.', storm: 'Thunder always comes in a beat too late.' },

@@ -47,3 +47,19 @@
 .net-marks { position: absolute; inset: 0; pointer-events: none; } .net-mk { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; font: 700 .85em var(--f-body); color: var(--paper); text-shadow: var(--outline); white-space: nowrap; } .net-mk .net-dot { width: 1em; height: 1em; } .net-mk.star .net-dot { border-radius: .15em; transform: rotate(45deg); }
 @media (max-width: 760px) { .net-hud { top: 12em; } .net-keys button span { display: none; } }
 @media (prefers-reduced-motion: reduce) { .net-pic { animation: none; } }
+
+/* Keep chat history above the compose row and keep the keyboard clear on phones. */
+#net.chatting .net-log { overscroll-behavior: contain; touch-action: pan-y; }
+#net.chatting .net-log > div { flex: none; }
+html:not(.tc-on) #net.chatting .net-log { left: 50%; transform: translateX(-50%); width: min(35em, calc(100vw - 32px)); bottom: 12.5em; max-height: min(15em, calc(100vh - 14em)); }
+#net .net-talk { width: min(35em, calc(100vw - 32px)); }
+#net .net-talk button { flex: none; padding: .6em .72em; }
+#net .net-close { order: 2; }
+@media (max-width: 570px) {
+  #net .net-talk { flex-wrap: wrap; justify-content: center; gap: 8px; }
+  #net .net-talk input { flex: 1 1 calc(100% - 7em); }
+  #net .net-talk button { min-height: 40px; }
+  #net .net-talk .net-to, #net .net-talk .net-close { order: 1; }
+  html.tc-on #net.chatting .net-log { top: calc(var(--tc-st) + 168px); }
+  html:not(.tc-on) #net.chatting .net-log { bottom: calc(8.5em + 100px); }
+}

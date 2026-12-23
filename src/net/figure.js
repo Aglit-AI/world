@@ -7,7 +7,8 @@ import { HEROES } from '../data.js';
 import { buildHumanoid, loadHero, dressHero } from '../player.js';
 import { whenSkinned, wear, bodyOf } from '../anime/vrmhero.js';
 import { copySkin } from '../anime/line/copy.js';
-import { giveStand } from '../anime/line/stand.js';
+import { drop } from '../anime/line/line.js';
+import { giveStand, releaseStand } from '../anime/line/stand.js';
 
 const warned = {};
 /** A figure of `heroId` for another player: usable at once (the simple built figure), the real body follows when it has loaded. */
@@ -28,7 +29,7 @@ export function makeFigure(heroId, onReady) {
 }
 /** Let go of a figure. Only what belongs to the copy is freed; shared geometry and materials stay with the game. */
 export function dropFigure(h) {
-  h.gone = true;
+  h.gone = true; drop(h); releaseStand(h); h.releaseAppearance?.();
   if (h.root.parent) h.root.parent.remove(h.root);
   if (h.skin && h.skin.dispose) h.skin.dispose();
 }

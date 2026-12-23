@@ -4,8 +4,9 @@
 // While they ride, it is under them. While it is only out, it trots after them here: that walk is made on this screen.
 // =============================================================================
 import { G, heightAt } from '../core.js';
-import { buildCatHorse } from './model.js';
-import { cleanLook, sameLook } from './look.js';
+import { buildMount } from './companion.js';
+import { mountLook } from './relay.js';
+import { sameLook } from './look.js';
 import * as sfx from './sound.js';
 
 const HIDE = 120, SHADOW = 32, DEEP = 1.35;
@@ -22,10 +23,10 @@ export function clear() { for (const s of [...herd.keys()]) drop(s); }
 
 function dress(c, k) {
   if (c.src === k) return;
-  c.src = k; const look = cleanLook(k);
-  if (c.m && sameLook(c.m.look, look)) return;
+  c.src = k; const look = mountLook(k);
+  if (c.m && c.m.look.form === look.form && sameLook(c.m.look, look)) return;
   if (c.m) c.m.dispose();
-  c.m = buildCatHorse(look); c.m.root.name = 'cathorse:' + c.f.slot; c.cast = true; scene.add(c.m.root);
+  c.m = buildMount(look); c.m.root.name = 'cathorse:' + c.f.slot; c.cast = true; scene.add(c.m.root);
 }
 function beside(c, dt) {
   const p = c.f.pos, side = c.f.yaw - Math.PI / 2, d0 = Math.hypot(p.x - c.x, p.z - c.z);
@@ -57,6 +58,7 @@ export function update(dt) {
   for (const f of net.heroes.all()) {
     const rd = f.rd; let c = herd.get(f.slot);
     const want = !!(rd && rd.r) && f.visible && f.dist < HIDE && !f.dead;
+    if (!want && c && (!rd?.r || f.dist > HIDE + 25)) { drop(f.slot); continue; }
     if (!want) { f.rideH = null; if (c && c.m) c.m.root.visible = false; if (c) c.x = NaN; continue; }
     if (!c) herd.set(f.slot, c = { f, m: null, src: null, x: NaN, y: 0, z: NaN, yaw: f.yaw, vx: 0, vz: 0, speed: 0, stepT: 0, stillT: 0, cast: true, r: 0, st: { speed: 0, air: false, vy: 0, swim: false, still: true, fight: false } });
     dress(c, rd.k);
@@ -64,7 +66,7 @@ export function update(dt) {
     if (rd.r === 1 && c.r !== 1 && f.dist < 40 && !(G.settings && G.settings.voices === false)) sfx.trill(c.x, c.z, { pitch: 1.05 / c.m.look.size });
     c.r = rd.r;
     c.stillT = c.speed < 0.3 ? c.stillT + dt : 0;
-    c.st.speed = c.speed; c.st.still = c.stillT > 1;
+    c.st.riding = rd.r === 1; c.st.speed = c.speed; c.st.still = c.stillT > 1;
     c.m.root.position.set(c.x, c.y, c.z); c.m.root.rotation.y = c.yaw; c.m.root.visible = true;
     const lvl = f.dist < 24 ? 0 : f.dist < 45 ? 1 : 2, cast = f.dist < SHADOW;
     c.m.setDetail(lvl);

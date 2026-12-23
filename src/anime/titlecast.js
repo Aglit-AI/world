@@ -46,6 +46,7 @@ export function update(dt) {
   }
   for (const m of CAST) {
     if (m.mine) continue;                                                                        // stepping forward in the opening
+    if (!film && !m.h.root.visible) continue;
     if (film && !m.h.root.visible && m.h.skin) m.h.root.visible = true;
     if (m.offset && m.h.skin) { m.h.update(m.offset, 0); m.offset = 0; }
 

@@ -44,9 +44,9 @@ function blow(n, heroId, kind, mult, amount, element, x, z) {
   if (N) { if (N.vh) N.vh({ i: n.id, k, h: hi, el: Math.max(0, ELEMENTS_NET.indexOf(el)), n: dmg, f: crit ? 1 : 0, y }); return; }
   if (isYoung(n.def)) { if (performance.now() - sentRun > 1500) { sentRun = performance.now(); hear({ a: 'run', i: n.id, y, p: 0 }); } return; }
   const r = mine().hit(n.id, 0, dmg, st.level, kind, Date.now());
-  if (r && !r.back) hear({ a: 'hit', i: n.id, hp: r.hp, d: r.d, p: 0, f: crit ? 1 : 0 });
-  if (!r || !r.back) return;
-  hear({ a: 'down', i: n.id, p: 0, d: r.d, ms: r.back - Date.now() });
+  if (r && !r.fell) hear({ a: 'hit', i: n.id, hp: r.hp, d: r.d, p: 0, f: crit ? 1 : 0 });
+  if (!r || !r.fell) return;
+  hear({ a: 'down', i: n.id, p: 0, d: r.d, ms: 0 });
   const saw = justice.fell(n, 0, upAndAbout(), Date.now()); if (saw) hear({ a: 'saw', ...saw });
 }
 /** Alone: everybody who can see something, where they really are. */
@@ -61,11 +61,21 @@ function spark(n, element, crit) {
   try { G.sys.audio.play('hit', { x: n.x, z: n.z, vol: 0.8 }); } catch (_) { /* only sound */ }
   if (G.time.hitstop < 0.03) G.time.hitstop = 0.03;
 }
-/** Does a villager stand within arm's reach, straight ahead? */
-export function ahead(yaw) {
+/** Only assist a deliberate attack aimed straight at a visible adult. Keep the point
+ * separate from enemy ids so quest villagers never enter the monster/loot systems. */
+export function ahead(yaw, ranged = false) {
   const p = G.player.pos;
-  for (const n of G.npcs) if (open(n) && Math.hypot(n.x - p.x, n.z - p.z) < 3 && Math.abs(n.y - p.y) < 3 && Math.abs(angleDelta(yaw, Math.atan2(n.x - p.x, n.z - p.z))) < 0.7) return true;
-  return false;
+  let best = null, score = Infinity;
+  for (const n of G.npcs) {
+    if (!open(n) || isYoung(n.def) || Math.abs(n.y - p.y) > 3) continue;
+    const dx = n.x - p.x, dz = n.z - p.z, d = Math.hypot(dx, dz);
+    if (d > (ranged ? 16 : 3.6)) continue;
+    const angle = Math.abs(angleDelta(yaw, Math.atan2(dx, dz)));
+    if (angle > (ranged ? Math.min(0.45, 1.5 / d) : 0.7)) continue;
+    const rank = d + angle * (ranged ? 12 : 2);
+    if (rank < score) { best = n; score = rank; }
+  }
+  return best && { x: best.x, y: best.y + (top(best) - best.y) * 0.55, z: best.z, radius: BODY };
 }
 /** One hit of a move with a shape: inside(x, z, pad) is combat.js's own test. */
 export function swing(act, hit, element, y, inside) {
@@ -103,7 +113,11 @@ function fill(rows, fresh) { const t = performance.now(); view.clear(); for (con
 /** Where a player is, for those who are after them; null when they are not here. */
 export function whereIs(slot) { const n = net(); if (!n || slot === n.you) return G.player.pos; const f = n.heroes.get(slot); return f ? f.pos : null; }
 export function hear(m) {
-  if (m.a === 'all') return fill(m.l, false);
+  if (m.a === 'all') {
+    // Welcome data can arrive before the first shared frame. Don't clear it on that frame.
+    wasLive = true; justice = new Justice();
+    return fill(m.l, false);
+  }
   if (m.a === 'mend') { for (const [id, hp] of m.l) if (hp >= LIFE.MAX) view.delete(id); else seen(id).hp = hp; return undefined; }
   if (m.a === 'back') { for (const id of m.l) view.delete(id); return undefined; }           // townfight.js sees it and lets them get up
   if (m.a === 'saw') return T.saw(m, m.p === me());
@@ -112,6 +126,7 @@ export function hear(m) {
   if (m.a === 'run') return T.run(n, m.y, by);
   const v = seen(m.i), was = v.hp; v.hp = m.a === 'down' ? 0 : m.hp;
   if (by && G.settings.dmgNumbers) emit('townlife:hurt', { d: m.d, crit: !!m.f, x: n.x, y: top(n) - 0.3, z: n.z });
+  if (m.a === 'down' && !m.ms) { view.delete(m.i); return T.fell(n, by, true); }
   if (m.a === 'down') { v.since = performance.now(); v.back = v.since + m.ms; return T.fell(n, by); }
   return T.hurt(n, { by, from: p, was: was / LIFE.MAX, now: v.hp / LIFE.MAX });
 }

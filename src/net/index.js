@@ -200,11 +200,11 @@ const HEAR = {
   prof(m) { heroes.look(m.p, m.l); },
   act(m) { heroes.act(m); },
   chat(m) { if (!muted(m.p) && (ears || m.w !== 'near' || m.p === link.you)) panel.chat(m.p, m.m, m.w); },
-  say(m) { const w = words(m.id); if (w && !muted(m.p)) panel.chat(m.p, w); },
+  say(m) { const w = words(m.id); if (w && !muted(m.p)) panel.chat(m.p, w, 'phrase'); },
   bike(m) { emit('net:bike', m); },                    // somebody holds up one of the two on bikes: src/riders/
   shape(m) { emit('net:shape', m); },                  // being a creature: src/shapes/
   gest(m) { if (!muted(m.p)) emit('net:gest', m); }, gestask(m) { if (!muted(m.p)) emit('net:gest', m); }, gestno(m) { emit('net:gest', m); }, emo(m) { if (!muted(m.p)) emit('net:gest', m); },     // gestures/
-  ride(m) { const f = heroes.get(m.p); if (f) f.rd = m.r ? { k: m.k, r: m.r } : null; },     // their Cat Horse: src/mount/friends.js
+  ride(m) { const f = heroes.get(m.p); if (f) f.rd = m.r || m.k?.rank ? { k: m.k, r: m.r } : null; },     // their Cat Horse: src/mount/friends.js
   emote(m) { if (muted(m.p)) return; heroes.emote(m.p, m.id); panel.emoted(m.p, m.id); },
   tp(m) { heroes.jump(m.p, m.x, m.y, m.z); },
   map(m) { heroes.farRows(m.l); },
@@ -237,7 +237,7 @@ const HEAR = {
   play(m) { emit('net:play', m); },                    // Merry Mead games: src/play/
   visit(m) { emit('net:visit', m); },                  // guests at home: src/visit/
   bldmap: toBuild, bldset: toBuild, bldwho: toBuild, bldno: toBuild, bldsteps: toBuild,
-  no(m) { if (m.code === 'call') emit('toast', { text: m.m, kind: 'warn' }); else if (m.code === 'chat' || m.code === 'phrase') panel.line(m.m); else panel.said(m.m, m.code); },
+  no(m) { if (m.code === 'call') emit('toast', { text: m.m, kind: 'warn' }); else if (m.code === 'chat') panel.chatFailed(m.m); else if (m.code === 'phrase') panel.line(m.m); else panel.said(m.m, m.code); },
 };
 function message(m) {
   const fn = Object.hasOwn(HEAR, m.t) ? HEAR[m.t] : null;

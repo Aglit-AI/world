@@ -94,7 +94,7 @@ export function duelTick(room, now) { for (const q of room.seated()) if (q.takin
 
 /** Did a press of kind k reach the server in time for blow t? A parry turns one blow and the rest of its swing, a dash all it runs through. */
 function pressed(q, t, k) {
-  if (!k && (t.h !== q.hero || !canParry(q.prof.heroes[t.h]?.type))) return false;
+  if (!k && (t.h !== q.hero || !canParry(q.prof.heroes[t.h]?.equippedType))) return false;
   const g = q.guards && q.guards.list; if (!g) return false;
   const lo = t.at - (k ? C.DASH_IFRAME * 1000 : BOUT.PARRY) - (k ? 50 : 0), hi = t.at + BOUT.DELAY + (k ? 0 : BOUT.LATE);
   const i = g.findIndex((x) => x.k === k && x.at >= lo && x.at <= hi);
@@ -160,7 +160,7 @@ export function addDuel(SAY) {
 
   SAY.guard = (link, p, room, m, now) => {
     if (m.k !== 0 && m.k !== 1) return link.trouble(10, 'guard');
-    if (m.k === 0 && !canParry(p.prof.heroes[p.hero]?.type)) return undefined;
+    if (m.k === 0 && !canParry(p.prof.heroes[p.hero]?.equippedType)) return undefined;
     const g = p.guards || (p.guards = { list: [], v: [BOUT.STORE, BOUT.STORE], at: now });
     g.v[0] = Math.min(BOUT.STORE, g.v[0] + (now - g.at) / BOUT.PRESS_EVERY); g.v[1] = Math.min(BOUT.STORE, g.v[1] + (now - g.at) / BOUT.DASH_EVERY); g.at = now;
     if (g.v[m.k] < 1) return link.trouble(0.2, 'guard rate');
