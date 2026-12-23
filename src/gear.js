@@ -14,7 +14,10 @@
 // =============================================================================
 import { G, on, emit, weaponByUid, heroStats } from './core.js';
 import { HERO_IDS, WEAPONS, RELICS } from './data.js';
-import { ARMOR_PIECES } from './huntdata.js';
+import { ARMOR_PIECES, MATS, BEASTS, BEAST_IDS, HUNT_WEAPONS } from './huntdata.js';
+import { useHuntTables } from './gearparts.js';
+
+useHuntTables({ MATS, BEASTS, BEAST_IDS, HUNT_WEAPONS });   // beast materials become weapon parts (gearparts.js)
 
 /** Make of an ordinary weapon by rarity (index = rarity). */
 export const WEAPON_MAKE = [1, 3, 7, 12, 18, 24];

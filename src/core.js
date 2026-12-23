@@ -16,6 +16,7 @@ import {
   WAYPOINT_MAP, SHRINE_MAP, CAMP_MAP, QUEST_OBJECT_MAP,
 } from './data.js';
 import { needsGearConversion, convertSave, gearBackupSuffix, BOOKS as BOOK_SWAP } from './gearsave.js';   // pure, no imports: old saves lose their levels once (GEAR.md)
+import { registerForged } from './gearparts.js';   // pure, data.js only: forged weapons exist again before the bag is read
 
 // -----------------------------------------------------------------------------
 // 1. EVENT BUS
@@ -1118,6 +1119,7 @@ export function applySave(data) {
     for (const slice of ['party', 'inv', 'quests', 'world', 'starcall', 'commissions', 'stats']) {
       if (data[slice]) G[slice] = mergeInto(fresh[slice], JSON.parse(JSON.stringify(data[slice])));
     }
+    registerForged(G.inv);                    // designed weapons are not in data.js; bring them back from the save
     if (data.settings) mergeInto(G.settings, data.settings);
     if (data.time) { G.time.hours = +data.time.hours || 8; G.time.day = data.time.day | 0 || 1; G.time.playSec = +data.time.playSec || 0; G.time.phase = phaseForHour(G.time.hours); }
     if (data.env) { G.env.weather = data.env.weather || 'clear'; G.env.weatherT = +data.env.weatherT || 120; }
