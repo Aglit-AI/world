@@ -1735,7 +1735,7 @@ function heroTabs(sel) {
   let h = '<div class="ctabs">';
   for (const id of HERO_IDS) {
     const hero = G.party.heroes[id], d = HEROES[id];
-    if (hero && hero.unlocked) h += '<button class="ctab' + (id === sel ? ' on' : '') + '" data-act="hero" data-arg="' + id + '" style="--hc:' + d.colors.ui + '">' + heroPortrait(id) + '<span>' + d.name + '</span></button>';
+    if (hero && hero.unlocked) h += '<button class="ctab' + (id === sel ? ' on' : '') + '" data-act="hero" data-arg="' + id + '" style="--hc:' + d.colors.ui + '">' + heroPortrait(id) + '<span>' + esc(G.sys.names ? G.sys.names.nameOf(id) : d.name) + '</span></button>';
     else h += '<div class="ctab locked"><span class="ctab-q">?</span><span>Not yet met</span></div>';
   }
   if (G.sys.pet) h += '<button class="ctab" data-act="pet" title="Change how your slime looks"><span class="ctab-slime">' + SLIME_IC + '</span><span>' + esc(G.sys.pet.getLook().name) + '</span></button>';
