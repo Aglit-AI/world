@@ -54,12 +54,23 @@ export function staticHandler(root, { maxSending = 48, stallMs = 15000, totalMs 
       if (req.method === 'HEAD') { res.end(); return; }
       sending++;
       let done = false;
-      const total = setTimeout(() => res.destroy(), totalMs);
-      const finish = () => { if (done) return; done = true; sending--; clearTimeout(total); };
-      res.setTimeout(stallMs, () => res.destroy());     // no write finished for that long: the reader has stalled
+      // res.setTimeout does not fire while writes sit queued, so watch what really left for the network
+      const sock = res.socket, began = Date.now();
+      const sent = () => (sock ? sock.bytesWritten - sock.writableLength : 0);
+      const cut = () => { res.destroy(); sock?.destroy(); };
+      let last = sent(), moved = began;
+      const watch = setInterval(() => {
+        const now = Date.now(), b = sent();
+        if (b !== last) { last = b; moved = now; }
+        if (now - moved >= stallMs || now - began >= totalMs) cut();
+      }, Math.max(250, Math.min(2000, stallMs / 4)));
+      watch.unref?.();
       const s = createReadStream(file, { end: Math.max(0, st.size - 1) });
-      s.on('error', () => res.destroy());
-      res.on('close', () => { finish(); s.destroy(); });
+      const gone = () => { finish(); s.destroy(); };
+      const finish = () => { if (done) return; done = true; sending--; clearInterval(watch); sock?.off('close', gone); };
+      s.on('error', cut);
+      res.on('close', gone);
+      sock?.once('close', gone);
       s.pipe(res);
     } catch {
       if (!res.headersSent) plain(req, res, 500, 'Could not read that.'); else res.destroy();
