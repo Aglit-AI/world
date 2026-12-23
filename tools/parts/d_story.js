@@ -12,7 +12,7 @@
 // barks: one-liners shown as a small speech bubble when the hero walks past.
 export const NPCS = {
   elder_wick: {
-    id: 'elder_wick', name: 'Elder Wick', title: 'Keeper of the Skyloom', x: -20, z: 272, yaw: 0, showWhen: null,
+    id: 'elder_wick', name: 'Elder Wick', title: 'Keeper of the Skyloom', x: -20.6, z: 278.4, yaw: 0.1, showWhen: null,
     model: { height: 1.42, headScale: 1.2, build: 'small', skin: '#f0d0b0',
       hair: { color: '#f4f0ff', shade: '#c9c0e0', style: 'bun', length: 0.4 }, eyes: { color: '#8a6fd0', style: 'sleepy', brow: 'soft' }, mouth: 'smile',
       outfit: { style: 'robe', top: '#6f5fd0', trim: '#ffd84a', bottom: '#4a3f8a', boots: '#3a3048', gloves: '#f0d0b0', accent: '#ffe9a8', cape: { color: '#4a3f8a', inner: '#ffd84a', length: 0.8 } },
@@ -25,7 +25,7 @@ export const NPCS = {
     barks: ['Mind the lamps, dear.', 'The sky looks a touch steadier today.', 'Have you eaten? You look like you have not eaten.'],
   },
   pella: {
-    id: 'pella', name: 'Pella Marrowby', title: 'Cook, The Simmering Kettle', x: -47, z: 298, yaw: 1.2, showWhen: null, shop: 'pella',
+    id: 'pella', name: 'Pella Marrowby', title: 'Cook, The Simmering Kettle', x: -28.6, z: 302.4, yaw: 1.3, showWhen: null, shop: 'pella',
     model: { height: 1.55, headScale: 1.08, build: 'round', skin: '#e8b890',
       hair: { color: '#c8562e', shade: '#8a361e', style: 'curly', length: 0.5 }, eyes: { color: '#5a8a3a', style: 'round', brow: 'arched' }, mouth: 'grin',
       outfit: { style: 'apron', top: '#3f9ad9', trim: '#fff6e6', bottom: '#6b4a3a', boots: '#5a3f2a', gloves: '#e8b890', accent: '#ffd84a', skirt: true },
@@ -35,7 +35,7 @@ export const NPCS = {
     barks: ['Stew is on!', 'Somebody has been at my sunberries again.', 'Wardens eat free. Wardens also wash up.'],
   },
   brannoc: {
-    id: 'brannoc', name: 'Brannoc Flint', title: 'Smith, Flint & Daughter', x: 7, z: 288, yaw: -1.0, showWhen: null, shop: 'brannoc',
+    id: 'brannoc', name: 'Brannoc Flint', title: 'Smith, Flint & Daughter', x: -11, z: 288, yaw: -1.2, showWhen: null, shop: 'brannoc',
     model: { height: 1.78, headScale: 0.98, build: 'sturdy', skin: '#c89a70',
       hair: { color: '#3a3a48', shade: '#22222e', style: 'short', length: 0.2 }, eyes: { color: '#6a5a4a', style: 'sharp', brow: 'stern' }, mouth: 'neutral',
       outfit: { style: 'vest', top: '#5a5a6e', trim: '#d9603f', bottom: '#3a3a48', boots: '#2a2a34', gloves: '#6b4a3a', accent: '#ff8a3a' },
@@ -45,7 +45,7 @@ export const NPCS = {
     barks: ['Edge first. Always edge first.', 'The daughter is the sign-painter. I just hit things.', 'Bring ore. I am not made of ore.'],
   },
   orrin: {
-    id: 'orrin', name: 'Orrin Dabble', title: 'Stargazer of the Starwell', x: 10, z: 325, yaw: -2.2, showWhen: null, shop: 'orrin',
+    id: 'orrin', name: 'Orrin Dabble', title: 'Stargazer of the Starwell', x: 8.4, z: 324.6, yaw: -2.2, showWhen: null, shop: 'orrin',
     model: { height: 1.70, headScale: 1.05, build: 'slim', skin: '#f6dcc0',
       hair: { color: '#2a3f7a', shade: '#1a2850', style: 'long', length: 0.9 }, eyes: { color: '#ffd84a', style: 'wide', brow: 'arched' }, mouth: 'open',
       outfit: { style: 'robe', top: '#2a2460', trim: '#ffe9a8', bottom: '#1e1a3a', boots: '#1e1a3a', gloves: '#2a2460', accent: '#c9b8ff', cape: { color: '#1e1a3a', inner: '#6f5fd0', length: 0.9 } },
@@ -55,7 +55,7 @@ export const NPCS = {
     barks: ['Seventeen new stars last night! Or one very fast one.', 'Do not lick the Starwell. Again.', 'The Hollow is exactly as big as yesterday. Good, good.'],
   },
   juno: {
-    id: 'juno', name: 'Juno Tallow', title: 'Lampmoth Wrangler (Age 8)', x: -29, z: 321, yaw: 0.6, showWhen: null,
+    id: 'juno', name: 'Juno Tallow', title: 'Lampmoth Wrangler (Age 8)', x: -23.6, z: 314.6, yaw: 1.5, showWhen: null,
     model: { height: 1.12, headScale: 1.32, build: 'small', skin: '#ffe0c4',
       hair: { color: '#ffd84a', shade: '#d0a030', style: 'ponytail', ahoge: true, length: 0.4 }, eyes: { color: '#3f9ad9', style: 'wide', brow: 'arched' }, mouth: 'open',
       outfit: { style: 'tunic', top: '#ff8fb0', trim: '#fff6e6', bottom: '#5a6ab0', boots: '#8a5a3c', gloves: '#ffe0c4', accent: '#ffd84a', skirt: true },
@@ -358,7 +358,7 @@ D.mq6_victory = { lines: [
   ['narrator', "The broken halo rises, turning slowly, and settles into the Hollow like a coin into a palm. For the first time in an age there is a star in the gap."],
 ], actions: [['flag', 'star_relit']] };
 D.mq6_end = { lines: [
-  ['elder_wick', "I watched it go up. The whole village did. Orrin is lying down in the plaza and refuses to stop pointing."],
+  ['elder_wick', "I watched it go up. The whole village did. Orrin is lying down in the square and refuses to stop pointing."],
   ['elder_wick', "One star does not mend a sky, mind. There are shards still to gather and lamps that will need lighting again by Tuesday."],
   ['niv', "Then I will need to redraw the night charts. All of them."],
   ['tock', "And I need new needles. Mine have all fallen in love with that star."],
@@ -604,7 +604,7 @@ export const QUESTS = {
     summary: 'Orrin needs a field assistant: collect Hollow Shards, feed the Skyloom, and make a Star Call while he takes notes.',
     steps: [
       { text: 'Collect 5 Hollow Shards', objectives: [{ type: 'shards', count: 5 }] },
-      { text: 'Offer the shards at the Skyloom in the plaza', objectives: [{ type: 'loom', level: 1 }] },
+      { text: 'Offer the shards at the Skyloom, in its open house by the square', objectives: [{ type: 'loom', level: 1 }] },
       { text: 'Make a Star Call at the Starwell', objectives: [{ type: 'starcall', count: 1 }] },
       { text: 'Report to Orrin', objectives: [{ type: 'talk', npc: 'orrin', dialogue: 'sq_stars_end' }] },
     ],

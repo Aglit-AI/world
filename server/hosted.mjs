@@ -6,6 +6,8 @@ import http from 'node:http';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { staticHandler } from './static.mjs';
+import { attach as attachVoice } from './voice/voice.mjs';
+import { remote } from './voice/engine.mjs';
 
 /** An https origin written exactly the way browsers send it, or an error. */
 export function exactOrigin(v) {
@@ -30,6 +32,10 @@ export async function start(root, attach) {
   server.on('clientError', (_e, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else socket.destroy(); });
   // every player arrives through the same proxy address, so the per-address limit is the server's own limit here
   coop = attach(server, { origin, maxLinks: 256, maxPerIp: 256 });
+  // live replies come from the reply service on a Mac (server/voice/service.mjs); without these two settings the characters keep to their written lines
+  const { AGLIT_VOICE_URL: url, AGLIT_VOICE_TOKEN: token } = process.env;
+  // the proxy in front adds the player's address last; everything before that could be made up
+  if (url && token) attachVoice(server, { origin, engine: remote({ url, token }), playerOf: (req) => String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() || req.socket.remoteAddress || '?' });
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', ok); });
   console.log('Aglitica (hosted) listens on 127.0.0.1:' + port);
   return true;

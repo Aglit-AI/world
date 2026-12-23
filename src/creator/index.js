@@ -11,7 +11,7 @@ import * as catalog from '../home/catalog.js';
 import * as doc_ from './doc.js';
 import { KINDS, kindOf } from './kinds.js';
 import { STARTERS, SCENES, starter } from './starters.js';
-import { cleanText, facts, strange } from './objects.js';
+import { check, cleanText, facts, strange } from './objects.js';
 
 const ITEMS_HOME = catalog.ITEMS_HOME, CATS = new Map(catalog.GROUPS_HOME || []);
 const { WHY, LIMIT, KEY, BACKUP, budget: count, overLimit, isDocOp, applyOp, copyDoc, emptyDoc, designId } = doc_;
@@ -29,6 +29,9 @@ function safe(name, fn, ...a) { const m = mods[name]; if (!m || !m[fn]) return u
 // ---------- questions ----------
 export const itemOf = (type) => doc_.itemOf(doc, type);
 export const objectOf = (type) => { const id = designId(doc, type); return id ? doc.designs[id].object : null; };
+/** What stands in for a thing whose design is lost: it can be seen, moved and removed. */
+const PARCEL = check({ name: 'Empty Parcel', solid: 'box', parts: [{ shape: 'rounded_box', color: 'sand', at: [0, 0.3, 0], size: [0.7, 0.6, 0.6] }, { shape: 'box', color: 'red', at: [0, 0.31, 0], size: [0.12, 0.62, 0.62] }, { shape: 'box', color: 'red', at: [0, 0.31, 0], size: [0.72, 0.62, 0.12] }] }).object;
+export const drawnOf = (type) => objectOf(type) || PARCEL;
 export const budget = () => count(home ? home.plot : { items: [] }, doc);
 export const canUndo = () => history.length > 0, canRedo = () => ahead.length > 0;
 export const list = () => history.map(({ id, label, by }) => ({ id, label, by }));
@@ -107,7 +110,8 @@ function load() {
 /** Write the document now if it has changed. */
 export function flush() { if (!(dirtyT > 0) || newer) return; dirtyT = 0; try { window.localStorage.setItem(KEY, JSON.stringify(doc)); toldFull = false; } catch (err) { if (!toldFull) { toldFull = true; emit('toast', { text: 'This browser could not save the newest changes to your world.', kind: 'warn' }); } } }
 function begin(e) {
-  if (e && e.isNew) { try { const t = window.localStorage.getItem(KEY); if (t) { window.localStorage.setItem(BACKUP, t); window.localStorage.removeItem(KEY); } } catch (err) { /* storage is blocked */ } doc = emptyDoc(); newer = false; } history = []; ahead = []; const w = (G.world.ownWorld = plain(G.world.ownWorld) ? G.world.ownWorld : { back: null, met: 0 }); if (!Array.isArray(w.back) || w.back.length !== 3 || !w.back.every(Number.isFinite)) w.back = null; if (!Number.isInteger(w.met)) w.met = 0;
+  if (e && e.isNew) { try { const t = window.localStorage.getItem(KEY); if (t) { window.localStorage.setItem(BACKUP, t); window.localStorage.removeItem(KEY); } } catch (err) { /* storage is blocked */ } doc = emptyDoc(); newer = false; } history = []; ahead = []; if (home && home.plot) for (const q of home.plot.items) if (q[0] >= OWN && q[0] - OWN >= doc.next) doc.next = q[0] - OWN + 1;      // a number still used by a thing whose design is lost is never given to another
+  const w = (G.world.ownWorld = plain(G.world.ownWorld) ? G.world.ownWorld : { back: null, met: 0 }); if (!Array.isArray(w.back) || w.back.length !== 3 || !w.back.every(Number.isFinite)) w.back = null; if (!Number.isInteger(w.met)) w.met = 0;
   setInside(false); safe('creatures', 'clear'); safe('draw', 'rebuild', { items: true }); safe('mood', 'changed');
 }
 
@@ -178,4 +182,4 @@ async function add(path, name, api) { try { const m = await import(path); if (m.
 export function join() { if (!home) return; if (mods.draw) home.attach('own', { rebuild: mods.draw.rebuild, colliders: mods.draw.colliders, update: mods.draw.update, setLive: mods.draw.setLive }); if (G.mode !== 'title' && G.mode !== 'boot' && G.world) begin({ isNew: false }); }
 export function update(dt) { if (dirtyT > 0) { dirtyT -= dt; if (dirtyT <= 0) { dirtyT = 1e-6; flush(); } } if (!home) return; watch(); bout = inside && !!safe('creatures', 'fighting'); for (const name in mods) if (name !== 'draw') safe(name, 'update', dt, inside); }
 export const status = () => ({ ready, inside, newer, home: !!home, bout, parts: Object.keys(mods), failed: Object.keys(failed), undo: history.length, redo: ahead.length, creatures: doc.creatures.length, designs: Object.keys(doc.designs).length, bytes: JSON.stringify(doc).length, budget: budget(), unsaved: dirtyT > 0, live: safe('creatures', 'status'), draw: safe('draw', 'stats'), mood: G.env.show || null });
-const self = { facts, holdEntry, run, undo, redo, undoTo, canUndo, canRedo, budget, entries, search, opsFor, shapeOf, itemOf, objectOf, build, enter, leave, canEnter, openBring, openCreator, openWardrobe, hold, provide, has, guest, stage, status, history: list, get doc() { return doc; }, get inside() { return inside; } };
+const self = { facts, drawnOf, holdEntry, run, undo, redo, undoTo, canUndo, canRedo, budget, entries, search, opsFor, shapeOf, itemOf, objectOf, build, enter, leave, canEnter, openBring, openCreator, openWardrobe, hold, provide, has, guest, stage, status, history: list, get doc() { return doc; }, get inside() { return inside; } };

@@ -68,7 +68,7 @@ const HATS = {
     const g = [turned('#4b4468', [[0, 0.595], [0.2, 0.58], [0.225, 0.6], [0.2, 0.635], [0.12, 0.65], [0, 0.65]]), lit(turned('#ffd977', [[0, 0.65], [0.1, 0.65], [0.15, 0.7], [0.165, 0.77], [0.15, 0.84], [0.1, 0.885], [0, 0.885]]), 1.35),
       turned('#4b4468', [[0, 0.88], [0.17, 0.875], [0.185, 0.895], [0.1, 0.94], [0.035, 0.975], [0, 0.98]]), part(new THREE.TorusGeometry(0.045, 0.011, 6, 16), '#4b4468', { y: 1.015 })];
     for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * TAU, s = Math.sin(a), c = Math.cos(a); g.push(sweep([[s * 0.115, 0.64, c * 0.115, 0.009], [s * 0.168, 0.77, c * 0.168, 0.009], [s * 0.115, 0.89, c * 0.115, 0.009]], '#4b4468', { sides: 5, steps: 8 })); }
-    g.push(sweep([[0.21, 0.6, 0.06, 0.012], [0.35, 0.47, 0.1, 0.012], [0.41, 0.3, 0.12, 0.012]], '#e0b25a', { sides: 5, steps: 8 }), sweep([[-0.21, 0.6, 0.06, 0.012], [-0.35, 0.47, 0.1, 0.012], [-0.41, 0.3, 0.12, 0.012]], '#e0b25a', { sides: 5, steps: 8 })); return { g };
+    return { g };
   },
   wanderer() {
     const lean = (v) => { const k = Math.max(0, v.y - 0.62); v.x += 1.15 * k * k; v.z -= 0.35 * k; v.y -= 0.85 * k * k; };
@@ -101,7 +101,7 @@ const HATS = {
     const weave = (x, y, z) => { const r = Math.hypot(x, z), k = Math.floor((r > 0.34 ? r * 30 : y * 34)) % 2; return k ? '#e9c877' : '#d9b161'; };
     const g = [tint(shape(new THREE.LatheGeometry([[0, 0.5], [0.3, 0.505], [0.4, 0.495], [0.5, 0.475], [0.58, 0.45], [0.592, 0.46], [0.585, 0.473], [0.5, 0.5], [0.42, 0.52], [0.345, 0.53], [0.33, 0.56], [0.325, 0.6], [0.31, 0.65], [0.27, 0.7], [0.19, 0.735], [0.09, 0.748], [0, 0.75]].map((p) => new THREE.Vector2(...p)), 36), (v) => { const r = Math.hypot(v.x, v.z); if (r > 0.36) v.y += 0.03 * Math.sin(Math.atan2(v.x, v.z) * 2 + 0.6) * (r - 0.36) / 0.2; }), weave),
       turned('#c9503f', [[0.32, 0.535], [0.348, 0.537], [0.344, 0.596], [0.32, 0.6]])];
-    g.push(part(bow('#c9503f', '#a53c31', 0.12, 0.075), null, { x: -0.27, y: 0.565, z: -0.235, ry: Math.PI + 0.85 })); return { g };
+    g.push(part(bow('#c9503f', '#a53c31', 0.12, 0.075), null, { x: -0.27, y: 0.565, z: -0.235, ry: Math.PI + 0.85 })); return { g: g.map((q) => part(q, null, { y: 0.03, rx: -0.07 })) };
   },
   snail() {
     const g = [], pts = [];
@@ -109,7 +109,7 @@ const HATS = {
     for (const s of [-1, 1]) g.push(sweep(pts.map(([x, y, z, r]) => [s * x, y, z, r]), (k) => (Math.floor(k * 9) % 2 ? '#e39a5c' : '#c56f45'), { sides: 9, steps: 60 }));
     g.push(sweep([[0, 0.638, -0.31, 0.012], [0, 0.668, -0.2, 0.055], [0, 0.685, -0.02, 0.078], [0, 0.685, 0.13, 0.066], [0, 0.735, 0.215, 0.056], [0, 0.785, 0.245, 0.044]], '#f0dcae', { sides: 10, steps: 24 }));
     for (const s of [-1, 1]) { g.push(sweep([[s * 0.02, 0.8, 0.245, 0.013], [s * 0.045, 0.87, 0.275, 0.011], [s * 0.055, 0.905, 0.285, 0.011]], '#f0dcae', { sides: 6, steps: 6 }), nub('#30182b', s * 0.056, 0.92, 0.288, 0.021)); }
-    return { g };
+    return { g: g.map((q) => part(q, null, { ry: 0.95, y: 0.004 })) };
   },
   nightcap() {
     const c = (k) => (Math.floor(k * 11) % 2 ? '#f4ead2' : '#5a78c4');
@@ -144,7 +144,7 @@ const NECKS = {
     const stripe = (a) => (Math.floor((a + 8) * 2.2) % 3 === 0 ? '#f6e7c8' : '#d2604a'), knit = (x, y, z) => stripe(Math.atan2(x, z));
     const wrap = shape(new THREE.TorusGeometry(NR, 0.066, 9, 60).rotateX(Math.PI / 2), (v) => { const a = Math.atan2(v.x, v.z), k = 1 + 0.018 * Math.sin(a * 30); v.x *= k; v.z *= k; v.y = v.y * 0.95 + NY + 0.012 * Math.sin(a * 2 + 1); });
     const g = [tint(wrap, knit), oval('#d2604a', 0.2, NY - 0.004, 0.408, 0.07, 0.066, 0.05, { ry: 0.45 })], tail = (x, z, dx) => sweep([[x, NY, z, 0.055], [x + dx * 0.5, NY - 0.055, z + 0.05, 0.062], [x + dx, 0.042, z + 0.075, 0.066]], (k) => (k > 0.55 && k < 0.8 ? '#f6e7c8' : '#d2604a'), { sides: 10, steps: 12, squash: 0.36 });
-    g.push(tail(0.19, 0.4, -0.03), tail(0.24, 0.385, 0.1)); for (let i = 0; i < 4; i++) g.push(nub('#f6e7c8', 0.115 + i * 0.03, 0.032, 0.478, 0.017), nub('#f6e7c8', 0.292 + i * 0.03, 0.032, 0.462 - i * 0.008, 0.017)); return g;
+    g.push(tail(0.19, 0.4, -0.03), tail(0.24, 0.385, 0.1)); for (let i = 0; i < 6; i++) for (const [x, z, t] of [[0.108 + i * 0.021, 0.476, 0.04], [0.288 + i * 0.021, 0.464 - i * 0.004, -0.22]]) g.push(part(new THREE.BoxGeometry(0.0105, 0.042, 0.012), '#f6e7c8', { x: x + t * -0.05, y: 0.03, z, rz: -t + (i - 2.5) * 0.05 })); return g;
   },
   bell() {
     const g = [ring('#8a4f3a', NR + 0.012, 0.022, NY + 0.012)]; g.push(part(turned('#f0bd4b', [[0, -0.075], [0.07, -0.075], [0.086, -0.062], [0.08, -0.04], [0.06, 0.01], [0.05, 0.045], [0.026, 0.062], [0, 0.064]], 18), null, { y: NY - 0.035, z: NR + 0.062 }), oval('#6b4a22', 0, NY - 0.116, NR + 0.062, 0.022, 0.02, 0.022), part(new THREE.TorusGeometry(0.02, 0.007, 6, 12), '#c48f2c', { y: NY + 0.03, z: NR + 0.05 }), ring('#c48f2c', 0.078, 0.007, NY - 0.088, { z: NR + 0.062 }));
@@ -153,7 +153,7 @@ const NECKS = {
   bow: () => [ring('#c94f7c', NR + 0.008, 0.03, NY), part(bow('#e8699a', '#c94f7c', 0.2, 0.115), null, { y: NY + 0.005, z: NR + 0.045 })],
   kerchief() {
     const g = [ring('#e39a3b', NR + 0.004, 0.036, NY + 0.01)], pos = [], idx = [], N = 10, M = 6;          // the cloth hangs from the ring in front
-    for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) { const k = j / M, a = (i / N * 2 - 1) * 0.62 * (1 - k * 0.93), r = NR + 0.034 + 0.03 * k; pos.push(Math.sin(a) * r, NY + 0.012 - k * 0.128, Math.cos(a) * r); }
+    for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) { const k = j / M, a = (i / N * 2 - 1) * 0.8 * (1 - k * 0.94), r = NR + 0.034 + 0.03 * k; pos.push(Math.sin(a) * r, NY + 0.012 - k * 0.128, Math.cos(a) * r); }
     for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
     const cloth = new THREE.BufferGeometry(); cloth.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cloth.setIndex(idx); cloth.computeVertexNormals(); g.push(bakeColor(cloth, '#e39a3b'));
     g.push(oval('#fff0c4', 0, NY - 0.045, NR + 0.055, 0.028, 0.034, 0.01), oval('#5a4a78', 0, NY - 0.008, NR + 0.049, 0.02, 0.007, 0.009), oval('#5a4a78', 0, NY - 0.082, NR + 0.061, 0.015, 0.006, 0.009));
@@ -177,6 +177,10 @@ export function wearShape(hat, neck) {
   const geo = mergeGeometries(g); if (made.size > 40) { const [k, old] = made.entries().next().value; made.delete(k); old.geo.dispose(); }      // a slime still wearing it simply uploads it again
   made.set(key, { geo }); return geo;
 }
-const CURL = { none: 1, wreath: 1, kite: 1 };
+const CURL = { none: 1, wreath: 1, kite: 1 }, WIDE = { straw: 1, wanderer: 1 }, OPEN = { ...CURL, lamp: 1, snail: 1, pot: 1 };
 /** Does the curled tip of the body stay free under this hat? */
 export const keepsCurl = (hat) => !!CURL[hat];
+/** Where the loose droplet hangs. */
+export const dropPlace = (hat) => (CURL[hat] ? [-0.45, 0.76, 0] : WIDE[hat] ? [-0.72, 0.44, -0.05] : [-0.6, 0.48, -0.05]);
+/** Is the wet highlight on the forehead still in the open? */
+export const showsShine = (hat) => !!OPEN[hat];

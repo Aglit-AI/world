@@ -6,9 +6,9 @@
 import * as THREE from 'three';
 import { toonMat, addOutline, outlineMat, outlineGeometry, part, mergeGeometries } from '../toon.js';
 import { cleanLook, hexToHsl, hslToHex, luminance } from './look.js';
-import { wearShape, keepsCurl, sweep } from './wear.js';
+import { wearShape, keepsCurl, dropPlace, showsShine, sweep } from './wear.js';
 
-export const SCALE = 1.25;                                   // a slime of size 1 is 1.18 m wide
+export const SCALE = 1.02;                                   // a slime of size 1 is 0.96 m wide
 const INK = '#30182b', GLEAM = '#fff7f0', clock = { value: 0 };
 const radius = (v) => 0.45 * Math.sin(Math.PI * v) * (1.12 - 0.28 * v);
 
@@ -45,7 +45,7 @@ const CURL = [[-0.118, 0.295], [-0.065, 0.259], [0, 0.284], [0.065, 0.259], [0.1
 const grin = () => [dab('#7a2338', 0, 0.272, 0.074, 0.046, -0.004, 0.02), dab('#ff8a94', 0, 0.25, 0.043, 0.02, 0.022, 0.014), line([[-0.082, 0.297], [0, 0.306], [0.082, 0.297]])];
 const MOUTHS = {
   curl: () => [line(CURL, 0.01)], grin, line: () => [line([[-0.055, 0.276], [0, 0.274], [0.055, 0.276]], 0.011)],
-  tooth: () => [line([[-0.1, 0.292], [-0.05, 0.27], [0, 0.265], [0.05, 0.27], [0.1, 0.292]], 0.0105), dab('#fffdf4', 0.05, 0.252, 0.017, 0.021, 0.018, 0.01)],
+  tooth: () => [line([[-0.1, 0.292], [-0.05, 0.27], [0, 0.265], [0.05, 0.27], [0.1, 0.292]], 0.0105), dab(INK, 0.05, 0.252, 0.025, 0.028, 0.004, 0.01), dab('#fffdf4', 0.05, 0.255, 0.016, 0.021, 0.02, 0.01)],
   oh: () => [dab('#5a1c30', 0, 0.272, 0.03, 0.035, 0, 0.018)],
   tongue: () => [dab('#ff7f8e', 0.018, 0.244, 0.034, 0.034, 0.008, 0.018), line([[-0.085, 0.288], [-0.03, 0.269], [0.03, 0.268], [0.085, 0.288]], 0.0105), line([[0.018, 0.257], [0.018, 0.238]], 0.004, '#c94f62')],
 };
@@ -63,8 +63,9 @@ const MOODS = {
 };
 const faces = new Map();
 function faceShape(l, mood) {
-  const key = (mood === 'happy' || mood === 'sleep' ? '' : l.mouth + (mood === 'blink' ? '' : l.eyes)) + mood + l.cheeks, hit = faces.get(key); if (hit) return hit;
-  const g = [...MOODS[mood](l), ...CHEEKS[l.cheeks]()]; g.push(part(ball, GLEAM, { x: -0.193, y: 0.511, z: 0.279, sx: 0.041, sy: 0.032, sz: 0.03 }), part(ball, GLEAM, { x: -0.269, y: 0.456, z: 0.267, sx: 0.019, sy: 0.019, sz: 0.021 }));
+  const key = (mood === 'happy' || mood === 'sleep' ? '' : l.mouth + (mood === 'blink' ? '' : l.eyes)) + mood + l.cheeks + (showsShine(l.hat) ? '+' : '-') + (l.finish === 'clear' ? 'o' : ''), hit = faces.get(key); if (hit) return hit;
+  const g = [...MOODS[mood](l), ...CHEEKS[l.cheeks]()]; if (showsShine(l.hat)) g.push(part(ball, GLEAM, { x: -0.193, y: 0.511, z: 0.279, sx: 0.041, sy: 0.032, sz: 0.03 }), part(ball, GLEAM, { x: -0.269, y: 0.456, z: 0.267, sx: 0.019, sy: 0.019, sz: 0.021 }));
+  if (l.finish === 'clear') for (const [x, y, z, s] of [[0.13, 0.44, -0.05, 0.032], [0.2, 0.36, -0.12, 0.02], [-0.02, 0.5, 0.02, 0.024], [-0.21, 0.22, 0.05, 0.026], [0.06, 0.16, 0.12, 0.018], [-0.12, 0.33, -0.1, 0.016]]) g.push(part(ball, GLEAM, { x, y, z, s }));          // air caught in the jelly
   const geo = mergeGeometries(g); if (faces.size > 60) { const [k, old] = faces.entries().next().value; faces.delete(k); old.dispose(); } faces.set(key, geo); return geo;
 }
 
@@ -96,7 +97,7 @@ outgoingLight *= 1.08 - 0.42 * smoothstep( 0.62, 0.95, petF );
     : `float petF = 1.0 - saturate( dot( normalize( vViewPosition ), normal ) );
 vec3 petP = 0.5 + 0.5 * cos( 6.2832 * ( petF * 0.95 + normal.y * 0.3 + normal.x * 0.12 + uPet * 0.05 + vec3( 0.0, 0.33, 0.67 ) ) );
 outgoingLight = mix( outgoingLight, outgoingLight * ( 0.55 + 0.9 * petP ) + 0.05 * petP, 0.62 );
-outgoingLight += 0.3 * smoothstep( 0.93, 0.965, sin( petF * 5.0 + normal.y * 4.0 - uPet * 0.9 ) ) * ( 1.0 - petF );
+outgoingLight += 0.3 * smoothstep( 0.93, 0.965, sin( petF * 5.0 + normal.y * 4.0 - uPet * 0.9 ) ) * ( 1.0 - petF ) * smoothstep( 0.0, 0.35, normal.y );
 `;
   m.onBeforeCompile = (s, r) => { base(s, r); s.uniforms.uPet = clock; s.fragmentShader = 'uniform float uPet;\n' + s.fragmentShader.replace(HOOK, code + HOOK); };
   m.customProgramCacheKey = () => 'pet-' + finish; return m;
@@ -136,7 +137,7 @@ export function buildSlime(look) {
       const [h, s, li] = hexToHsl(l.body); for (const m of mats) m.emissive.set(hslToHex(h, s, Math.max(0.2, li * 0.86)));          // light of its own, as the wild ones have
       fig.glow(glow);
       const curl = keepsCurl(l.hat); skin.geometry = curl ? K.curled : K.round; hull.geometry = outlineGeometry(skin.geometry); hull.material = outlineMat(0.016, inkFor(l.body)); hull.visible = l.finish !== 'clear';
-      fig.dropAt = curl ? [-0.45, 0.76, 0] : [-0.58, 0.5, -0.05];
+      fig.dropAt = dropPlace(l.hat);
       const w = wearShape(l.hat, l.neck); wear.visible = wearHull.visible = !!w; if (w) { wear.geometry = w; wearHull.geometry = outlineGeometry(w); }
       face.geometry = faceShape(l, mood); root.scale.setScalar(SCALE * l.size); return l;
     },

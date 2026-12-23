@@ -16,6 +16,7 @@ export const LIMITS = {
   reply: 420, tokens: 110,                      // longest reply
   waitMs: 10000, firstMs: 40000, totalMs: 60000,   // in the queue · until the first words (seconds usually; the first ever, on a busy Mac, 30) · until the last
   perMinute: 8, perHour: 90, allPerMinute: 20, allPerHour: 500,
+  misses: 2, restMs: 120000,                    // so many replies in a row that never came: no live replies for this long
   talks: 200, talkMs: 600000,                   // conversations remembered at once, and for how long after the last word
 };
 const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
@@ -55,6 +56,8 @@ function meter() {
 export function attach(target, opts = {}) {
   const { origin = null, hosts = [], playerOf = (req) => req.socket.remoteAddress || '?', log = () => {} } = opts;
   const engine = opts.engine || apple({ log }), talks = new Map(), people = meter(), all = meter();
+  let misses = 0, restUntil = 0;
+  const status = () => (Date.now() < restUntil ? { live: false, why: 'the model does not keep up right now' } : engine.status());
   let running = false, waiting = null;           // one reply at a time and one more in line; everybody else hears "busy"
 
   const json = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)); };
@@ -97,7 +100,7 @@ export function attach(target, opts = {}) {
     try {
       put({ wait: running });
       mine = await turn(gone.signal);
-      if (mine && !gone.signal.aborted) {
+      if (mine && !gone.signal.aborted && Date.now() >= restUntil) {
         let slip = false, late = false;
         const over = () => { late = true; gone.abort(); };
         let clock = setTimeout(over, LIMITS.firstMs); const whole = setTimeout(over, LIMITS.totalMs);
@@ -109,6 +112,7 @@ export function attach(target, opts = {}) {
           shown = clean; if (shown) put({ text: shown });
         } }).catch(() => 'error');
         clearTimeout(clock); clearTimeout(whole);
+        if (how === 'ok') misses = 0; else if (late && ++misses >= LIMITS.misses) { misses = 0; restUntil = Date.now() + LIMITS.restMs; log('voice: resting, replies do not come'); }
         end = slip ? 'refused' : late ? 'error' : how === 'ok' && !shown ? 'error' : how;
         if (end === 'ok') { talk.turns.push([said(at, text), shown]); if (talk.turns.length > LIMITS.turns) talk.turns.shift(); }
       }
@@ -122,7 +126,7 @@ export function attach(target, opts = {}) {
     (async () => {
       const get = req.method === 'GET' && at === '/voice/status';
       if (!ours(req, !get)) { req.resume(); return json(res, 403, { error: 'Open the game from this server.' }); }
-      if (get) { const s = engine.status(); if (s.live && String(req.url).endsWith('?near')) engine.warm(); return json(res, 200, { ...s, who: WHO, max: LIMITS.chars }); }
+      if (get) { const s = status(); if (s.live && String(req.url).endsWith('?near')) engine.warm(); return json(res, 200, { ...s, who: WHO, max: LIMITS.chars }); }
       if (req.method !== 'POST' || !['/voice/open', '/voice/say', '/voice/end'].includes(at)) { req.resume(); return json(res, 404, { error: 'Not found.' }); }
       const b = await read(req);
       if (!b) { res.setHeader('Connection', 'close'); return json(res, 400, { error: 'Not a message.' }); }

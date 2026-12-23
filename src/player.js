@@ -1069,6 +1069,12 @@ function poseHit(h, t, p) {
   p[ALZ] = 0.13 + 0.7 * r; p[ARZ] = 0.13 + 0.7 * r; p[ALX] = -0.3 * r; p[ARX] = -0.3 * r;
   p[KL] = 0.4 * r; p[KR] = 0.4 * r; p[BY] = -0.05 * r;
 }
+// on a bench or a bed of the homestead: P.seat = { x, y, z, h: height of the seat, yaw, bed } (home/decor.js)
+function poseSit(h, t, p) {
+  const b = Math.sin(t * 1.6 + h.seed), up = P.seat ? P.seat.h : 0.46; p[BY] = (up + 0.09 - h.hipY) / h.k; p[TRX] = 0.05 + b * 0.015; p[HRX] = 0.02 - b * 0.01; p[HRY] = Math.sin(t * 0.5 + h.seed) * 0.22;
+  const low = clamp01((0.4 - up) / 0.25); p[LLX] = p[LRX] = 1.45 + 0.1 * low; p[KL] = 1.4 - 1.0 * low; p[KR] = 1.28 - 0.95 * low; p[LLZ] = p[LRZ] = 0.1; p[ALX] = p[ARX] = 0.42; p[ALZ] = p[ARZ] = 0.1; p[EL] = p[ER] = 0.55;
+}
+function poseRest(h, t, p) { const b = Math.sin(t * 1.1 + h.seed), up = P.seat ? P.seat.h : 0.5; p[BRX] = -1.53; p[BY] = (up + 0.13 - h.hipY) / h.k; p[TRX] = 0.02 + b * 0.012; p[HRX] = 0.1; p[HRZ] = 0.08; p[LLZ] = p[LRZ] = 0.05; p[KL] = 0.05; p[ALX] = 0.75; p[EL] = 1.5; p[ARX] = 0.05; p[ALZ] = 0.12; p[ARZ] = 0.2; p[ER] = 0.2; }
 function poseDeath(h, t, p) {
   const u = t * t * (3 - 2 * t);
   p[BRX] = -1.5 * u; p[BY] = -(h.hipY / h.k - 0.14) * u;
@@ -1307,6 +1313,8 @@ const ANIMS = {
   land:   { loop: false, len: 0.32, blend: 0.05, fn: poseLand },
   plunge: { loop: true, blend: 0.08, fn: posePlunge },
   wave:   { loop: false, len: 1.8, blend: 0.2, fn: poseWave },
+  sit:    { loop: true, blend: 0.22, fn: poseSit },
+  rest:   { loop: true, blend: 0.3, fn: poseRest },
   n1: { attack: true }, n2: { attack: true }, n3: { attack: true }, n4: { attack: true },
   charged: { attack: true }, skill: { attack: true }, ult: { attack: true },
 };
@@ -2160,8 +2168,11 @@ export function update(dt) {
   if (!act.attackHeld) S.chargeUsed = false;
   if (act.switchTo) { switchTo(act.switchTo - 1, false); h = S.active; }
 
+  // --- sitting or lying down: any wish to move, jump or fight gets the hero up
+  const seat = P.seat; if (seat) { seat.t += dt; if (!free || S.base !== 'ground' || (seat.t > 0.35 && (wishMag > 0.3 || act.jump || act.dash || act.attack || act.skill || act.ult))) { S.jumpBufT = 0; if (G.sys.home && G.sys.home.part('decor')) G.sys.home.part('decor').stand(S.base === 'ground'); P.seat = null; } }
+
   // --- physics
-  switch (S.base) {
+  if (P.seat) { p.x = seat.x; p.y = seat.y; p.z = seat.z; v.x = v.y = v.z = 0; P.yaw = dampAngle(P.yaw, seat.yaw, 12, dt); } else switch (S.base) {
     case 'ground': stepGround(dt, act); break;
     case 'air': case 'plunge': stepAir(dt, act); break;
     case 'glide': stepGlide(dt, act); break;
@@ -2238,6 +2249,7 @@ export function update(dt) {
       default: break;                                     // 'action': the attack animation is already playing
     }
   }
+  if (P.seat && (name === 'idle' || name === 'walk' || name === 'run' || name === 'land')) name = P.seat.bed ? 'rest' : 'sit';
   if (name === 'idle' && G.sys.net && G.sys.net.posing) name = null;   // a gesture for friends (src/net/)
   if (name) setAnim(h, name);
   const yr = angleDelta(yaw0, P.yaw) / dt;
@@ -2264,6 +2276,7 @@ export function update(dt) {
 // ---- public controller API ---------------------------------------------------------------------
 /** Put the hero on the ground at (x,z): zero velocity, camera snapped behind, emits 'player:teleport'. */
 export function teleport(x, z, yaw) {
+  P.seat = null;
   const lim = C.WORLD_HALF - 3;
   x = clamp(Number.isFinite(x) ? x : WORLD.spawn.x, -lim, lim);
   z = clamp(Number.isFinite(z) ? z : WORLD.spawn.z, -lim, lim);

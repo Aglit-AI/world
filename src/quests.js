@@ -537,7 +537,7 @@ function updateNpcs(dt) {
     const shown = h.root.visible, show = d2 < (shown ? 100 * 100 : 90 * 90);
     if (shown !== show) h.root.visible = show;
     if (!show) continue;
-    const full = d2 < (npc._full ? 40 * 40 : 34 * 34);
+    const full = d2 < (npc._full ? 25 * 25 : 21 * 21);
     if (npc._full !== full) npcDetail(npc, full);
     if (d2 > 75 * 75) continue;
     // turn toward the hero when close, back to the post otherwise

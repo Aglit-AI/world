@@ -1649,6 +1649,7 @@ function useText(use) {
 function partyHeroes() { return G.party.members.slice(); }
 
 // ---- pause ----
+const SLIME_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="a" style="--ic:#ff8db8" d="M4 5.400c3.200.200 5.500.600 8.200 1.200 5.200 1.200 8.600 4.300 8.600 8.100s-3.500 5.500-8.700 5.500-8.700-1.800-8.700-5.500c0-3.300 2.200-4.500 2.100-6.700-.100-1-.600-1.800-1.500-2.600z"/><path class="k" d="M8 14.200a1 1.300 0 1 0 2 0a1 1.300 0 1 0-2 0zM14.600 14.200a1 1.300 0 1 0 2 0a1 1.300 0 1 0-2 0z"/></svg>';
 SCREENS.pause = { render() {
   const s = G.stats, w = G.world;
   const count = (o) => { let n = 0; for (const k in o) n++; return n; };
@@ -1661,6 +1662,7 @@ SCREENS.pause = { render() {
   return '<div class="pause"><div class="pause-col">' +
     '<button class="btn big gold" data-act="close">' + icon('lamp', '#fff8ea') + 'Resume</button>' +
     (G.sys.net ? '<button class="btn big" data-act="together">' + icon('hero', 'var(--gold)') + 'Play together</button>' : '') +
+    (G.sys.pet ? '<button class="btn big" data-act="pet">' + SLIME_IC + 'Your slime</button>' : '') +
     myWorldButton() +
     '<button class="btn big" data-act="goto" data-arg="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>' +
     '<button class="btn big" data-act="save">' + icon('save', 'var(--gold)') + 'Save journey</button>' +
@@ -1683,6 +1685,7 @@ ACT.together = () => { closeMenu(); emit('net:open', {}); };   // src/net/panel.
 function myWorldButton() { const w = G.sys.homemade; if (!w) return ''; const c = w.inside ? { ok: true } : w.canEnter(); return '<button class="btn big" data-act="myworld"' + (c.ok ? '' : ' disabled') + '>' + icon('lamp', 'var(--gold)') + (w.inside ? 'Back to the island' : 'My world') + (c.ok ? '' : '<small style="display:block;font-size:.72em;font-weight:500">' + esc(c.reason) + '</small>') + '</button>'; }
 ACT.myworld = () => { const w = G.sys.homemade; closeMenu(); if (w) { if (w.inside) w.leave(); else w.enter(); } };
 ACT.goto = (arg) => openMenu(arg);
+ACT.pet = () => { closeMenu(); if (G.sys.pet) G.sys.pet.openStyler(); };              // src/pet/styler.js
 ACT.save = () => { menu.saveAsked = true; emit('save:request', {}); };
 ACT.quit = () => confirmBox('Return to the title?', 'Your journey is saved before you leave.', 'Quit to title', () => emit('ui:quitToTitle', {}));
 
@@ -1737,6 +1740,7 @@ function heroTabs(sel) {
     if (hero && hero.unlocked) h += '<button class="ctab' + (id === sel ? ' on' : '') + '" data-act="hero" data-arg="' + id + '" style="--hc:' + d.colors.ui + '">' + heroPortrait(id) + '<span>' + d.name + '</span><em>Lv ' + hero.level + '</em></button>';
     else h += '<div class="ctab locked"><span class="ctab-q">?</span><span>Not yet met</span></div>';
   }
+  if (G.sys.pet) h += '<button class="ctab" data-act="pet" title="Change how your slime looks"><span class="ctab-slime">' + SLIME_IC + '</span><span>' + esc(G.sys.pet.getLook().name) + '</span></button>';
   return h + '</div>';
 }
 function gearCard(heroId, slot) {

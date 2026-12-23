@@ -84,7 +84,7 @@ const LAMPS = 24;
 function makeHalo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(LAMPS * 3), 3)); g.boundingSphere = LOT; halo = new THREE.Points(g, new THREE.PointsMaterial({ map: softDotTexture(), size: 3.4, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: '#ffc46a', opacity: 0, fog: false })); halo.raycast = () => {}; halo.visible = false; halo.userData.noOutline = true; group.add(halo); }
 
 // ---------- the module the homestead drives ----------
-export function init({ ctx, home: h, own }) { scene = ctx.scene; home = h; designOf = own.objectOf; group = new THREE.Group(); group.name = 'own designs'; scene.add(group); makeHalo(); }
+export function init({ ctx, home: h, own }) { scene = ctx.scene; home = h; designOf = own.drawnOf; group = new THREE.Group(); group.name = 'own designs'; scene.add(group); makeHalo(); }
 export function rebuild(change) { if (!change || change.items || change.land || change.all || change.houses?.length) dirty = true; }
 /** Bring the drawn copies in line with the record. */
 export function refresh() {

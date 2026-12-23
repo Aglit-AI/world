@@ -11,6 +11,7 @@ import { Peer, handshake, refuse } from './ws.mjs';
 import { Hub } from './rooms.mjs';
 import { prepare } from './rules.mjs';
 import { staticHandler } from './static.mjs';
+import { attach as attachVoice } from './voice/voice.mjs';
 import { NET } from '../src/net/protocol.js';
 
 const GAME = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -66,6 +67,7 @@ export async function serve({ port = 8781, lan = false, root = GAME, ...opts } =
   server.on('clientError', (_e, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else socket.destroy(); });
   server.maxConnections = 1024;
   const coop = attach(server, { lan, ...opts });
+  attachVoice(server, { hosts: lan ? () => [...lanAddresses(), hostname().toLowerCase()] : [], log: opts.log || undefined });     // live replies, where this machine can give them
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, lan ? '0.0.0.0' : '127.0.0.1', ok); }).catch((err) => { coop.close(); throw err; });
   const p = server.address().port;
   return { server, coop, port: p, urls: ['http://127.0.0.1:' + p + '/', ...(lan ? lanAddresses().map((a) => 'http://' + a + ':' + p + '/') : [])],
