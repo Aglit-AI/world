@@ -1367,7 +1367,6 @@ function buildTitle() {
       '<div class="title-tag">' + esc(GAME.tagline) + '</div>' +
       '<div class="title-btns"></div>' +
     '</div>' +
-    '<div class="title-tip"><b>' + icon('lamp', 'var(--gold)') + 'Warden’s note</b><span></span></div>' +
     '<div class="title-ver">v' + esc(GAME.version) + ' · keyboard &amp; mouse, gamepad or touch</div>';
   title.btns = L.querySelector('.title-btns');
   title.tip = L.querySelector('.title-tip span');
