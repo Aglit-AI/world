@@ -1,5 +1,6 @@
 // A miniature wears only the boss's model. No enemy AI, arena effects or boss damage.
 import * as THREE from 'three';
+import { BOSSES } from '../data.js';
 import { takeFigure, poseFigure, putFigure } from '../enemies.js';
 import { wyndlass, warden } from '../worldboss/figures.js';
 import { build as sebowl } from '../worldboss/sebowl/body.js';
@@ -84,9 +85,13 @@ export function make(kind, choice, scene) {
     default: {
       rig = takeFigure(kind.id);
       const phase = { t: 0, ph: 0, mv: 0, dorm: 0, intro: 0, act: 0, bloom: 0, sg: 0, reach: 0 };
-      const actor = {};
+      // The boss pose solver tracks position and health deltas on its actor.
+      // Keep these local so moving the miniature never shakes the arena camera.
+      const def = BOSSES[kind.id];
+      const actor = { def, boss: true, x: 0, y: 0, z: 0, yaw: 0, height: def.height, radius: def.radius,
+        state: 'idle', stateT: 0, hp: 1, maxHp: 1, hitFlash: 0, _phase: 0 };
       pose = (dt, st) => {
-        phase.t = time; phase.mv = run; phase.ph += dt * (5 + 7 * run);
+        actor.stateT = phase.t = time; phase.mv = run; phase.ph += dt * (5 + 7 * run);
         phase.bloom = strength(st.act);
         phase.kind = !st.act ? '' : st.act.name === 'call' ? 'nova' : 'melee';
         const k = strength(st.act);
