@@ -115,6 +115,7 @@ export function update(dt) {
   if (e._made) { const rest = !(e._manner && e._struck); b.debugFreeze = rest; if (rest && e.alive && b.s.name !== 'idle') b.setState('idle'); }      // a guest of the own world: it only stands and breathes until struck
   const ox = b.x, oz = b.z;
   if (e._net) coopStep(dt); else b.update(dt, G.player);
+  e._move = b.s.name; e._moveT = b.s.t; e._rage = b.rage;   // read by src/timing to show when its blows land
   // it obeys the land: no deep water, no cliffs, round trees and houses
   const w = G.sys.world, r = w.resolveCircle(b.x, b.z, 1.2, out) || out;
   if (r.hit) { b.x = r.x; b.z = r.z; }

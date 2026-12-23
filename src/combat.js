@@ -534,6 +534,7 @@ export function enemyAttack(enemy, shape, opts) {
     const refY = shape.y !== undefined ? shape.y : heightAt(sx, sz);
     if (Math.abs(pos.y - refY) >= 3 && !(enemy && Math.abs(pos.y - enemy.y) < 3)) return false;
   }
+  if (G.sys.defence && G.sys.defence.defend(enemy, o.kind, shape)) return false;   // parried (src/timing)
   if (p.iframeT > 0) { emitDodged(); return false; }
   const atk = enemy ? (enemy.atk || 0) : (o.atk || 40);
   const level = enemy ? (enemy.level || 1) : (o.level || 1);
@@ -1059,6 +1060,7 @@ function enemyProjStrike(pr, radius) {
     const r = radius + C.HERO_RADIUS;
     if (distSq2(pr.x, pr.z, pos.x, pos.z) > r * r || Math.abs(pos.y + 0.8 - pr.y) > radius + 1.6) return false;
   }
+  if (G.sys.defence && G.sys.defence.defend(pr.src, radius > 0 ? 'lob' : 'shoot', null, pr)) { killProjectile(pr); return false; }   // parried shot
   if (p.iframeT > 0) { emitDodged(); return false; }
   const src = pr.src;
   const down = src && src.alive && src.statuses && src.statuses.atkDown ? src.statuses.atkDown.power : 0;

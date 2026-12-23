@@ -1328,6 +1328,16 @@ def('commission:done', 0.8, 0.3, 'w', (t) => { FM(t, 784, 3.5, 1, 0.4, 0.14); FM
 def('area', 0.7, 1, 'w', (t) => { FM(t, D5, 2, 1, 1.2, 0.12); FM(t + 0.18, 880, 2, 1, 1.6, 0.12); H(t, 'sine', 293.66, 293.66, 0.9, 0.05, 0.3, 0.6); });
 def('phase:dawn', 0.5, 5, 'w', (t) => { arpFM(t, D5, [0, 4, 7, 11], 0.16, 1.2, 0.1); });
 def('phase:night', 0.5, 5, 'w', (t) => { FM(t, 880, 2, 1, 1.4, 0.1); FM(t + 0.25, 698.5, 2, 1, 1.8, 0.1); });
+// timing (src/timing): warning tick per answer, parry ring, clean-dodge whoosh, counter, finisher, miss
+def('tm:glint', 0.7, 0.12, '', (t) => { T(t, 'sine', 2350, 2350, 0.07, 0.14); T(t + 0.035, 'sine', 3130, 3130, 0.06, 0.08); });
+def('tm:glintLow', 0.7, 0.12, '', (t) => { T(t, 'triangle', 520, 380, 0.14, 0.2); N(t, 'lowpass', 600, 300, 1, 0.1, 0.08); });
+def('tm:glintUp', 0.7, 0.12, '', (t) => { T(t, 'sine', 900, 1500, 0.1, 0.14); T(t + 0.06, 'sine', 1500, 1800, 0.07, 0.08); });
+def('tm:parry', 0.9, 0.05, '', (t) => { T(t, 'square', 1760, 1200, 0.05, 0.08); T(t, 'triangle', 1318, 1318, 0.32, 0.22); T(t, 'sine', 2637, 2637, 0.2, 0.08); N(t, 'bandpass', 4200, 2600, 3, 0.07, 0.18); });
+def('tm:parryPerfect', 0.95, 0.05, '', (t) => { T(t, 'square', 1975, 1400, 0.05, 0.09); T(t, 'triangle', 1480, 1480, 0.5, 0.24); T(t + 0.04, 'sine', 2960, 2960, 0.4, 0.1); T(t + 0.08, 'sine', 2217, 2217, 0.45, 0.08); N(t, 'bandpass', 5000, 3000, 4, 0.08, 0.2); });
+def('tm:dodge', 0.9, 0.1, '', (t) => { N(t, 'bandpass', 900, 3800, 1.5, 0.22, 0.22, 0.04, true); T(t + 0.05, 'sine', 740, 1110, 0.3, 0.12); T(t + 0.12, 'sine', 1110, 1110, 0.4, 0.08); });
+def('tm:counter', 0.9, 0.06, '', (t) => { N(t, 'highpass', 2600, 900, 0.8, 0.12, 0.26); T(t, 'sawtooth', 220, 90, 0.14, 0.2); T(t + 0.02, 'triangle', 660, 440, 0.12, 0.1); });
+def('tm:finisher', 1, 0.2, '', (t) => { T(t, 'sine', 110, 46, 0.6, 0.4); N(t, 'lowpass', 1800, 200, 1, 0.5, 0.3); T(t + 0.05, 'triangle', 880, 880, 0.5, 0.12); T(t + 0.12, 'triangle', 1318, 1318, 0.6, 0.1); });
+def('tm:miss', 0.6, 0.15, '', (t) => { T(t, 'triangle', 300, 240, 0.08, 0.12); N(t, 'bandpass', 700, 500, 2, 0.06, 0.06); });
 
 /** Render one SFX. o = { x, z, vol, pitch } or null; a, b, c go to the recipe. */
 let sfxDelay = 0;           // extra start delay for the next sfx() call (item jingles queue up instead of stacking)

@@ -179,6 +179,7 @@ function frame(rawDt) {
   guard('pet', pet.update, dt);
   guard('hunts', updateHunts, sdt);
   if (G.mode === 'play' || live) guard('combat', combat.update, sdt);
+  if (G.sys.timing) guard('timing', G.sys.timing.update, dt);
   if (G.sys.talk) guard('talk', G.sys.talk.update, dt);
   if (G.mode === 'play' || G.mode === 'dialogue') guard('quests', quests.update, dt);
   if (net) guard('net end', net.end, dt);
@@ -370,6 +371,7 @@ async function boot(hot) {
   // talking freely with the characters is an extra too: without live replies on this server the choice never appears
   import('./talk/index.js').then((m) => { m.init(); G.sys.talk = m; }).catch((err) => console.warn('[main] open conversations are not available', err));
   import('./touch.js').then((m) => { m.init(); G.sys.touch = m; }).catch((err) => console.warn('[main] thumb controls are not available', err));
+  import('./timing/index.js').then((m) => { m.init(ctx); G.sys.timing = m; }).catch((err) => console.warn('[main] parry and timed dodge are not available', err));
 
   // playing together is an extra: if it cannot load, the game is simply a single-player game
   import('./net/index.js').then((m) => m.init({ scene, camera, enemies, combat, veyrhowl, player, fx })).then((n) => { if (n) G.sys.net = n; })
