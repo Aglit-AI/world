@@ -6,7 +6,7 @@ import { heightAt, makeRng } from '../src/core.js';
 import { PROTOCOL, NET, CODE_ALPHABET, HEROES_NET, ELEMENTS_NET, HIT_KINDS, REACTIONS_NET, ACTION_KINDS, ENEMY_STATES, PLAYER_STATES, EMOTES,
   HIT, PF, LIFT_TIME, EF, NO_TARGET, decodeState, encodeSnapshot, cleanText, cleanCode } from '../src/net/protocol.js';
 import { C, data, enemyDef, enemyStats, CHAIN_MAX, MOVE, HIT_RATE, POISE_MAX, own, isInt, isNum, readProfile, hitCap, statusCap, enemySpeed, summonOf } from './rules.mjs';
-import { pickWorld, safeName, reportsEnough, foldName, freeBase } from './worlds.mjs';
+import { readChannel, atWorldLimit, safeName, reportsEnough, foldName, freeBase } from './worlds.mjs';
 import { netKey } from './addr.mjs';
 import { PHRASES } from '../src/net/protocol.js';
 import { advance } from '../src/daylight/clock.js';
@@ -189,7 +189,7 @@ class Room {
     p.known.clear(); p.sent.clear(); p.fix.clear();
     this.tell(p, { t: 'welcome', v: PROTOCOL, room: this.code, lock: this.pass ? 1 : 0, shut: this.shut ? 1 : 0, you: p.slot, seat: p.seat, hold: NET.SEAT_HOLD_MS, now: this.time(now), sandbox: this.sandbox ? 1 : 0,
       at: [round(p.x), round(p.y), round(p.z)], players: [...this.seated()].map((q) => this.cardFor(q, p)), env: this.env(now), owed: p.owed, host: this.world ? -1 : this.host ? this.host.slot : -1,
-      world: this.world ? 1 : 0, ticket: p.ticket });
+      world: this.world ? 1 : 0, channel: this.channel, ticket: p.ticket });
     if (p.link) buildWelcome(this, p, p.link.hub);                  // the shared start-area map, once: server/build.mjs
     playWelcome(this, p);
     wildWelcome(this, p);
@@ -557,17 +557,26 @@ function sitDown(link, room, m, now, mate = null) {
   room.welcome(p, now);
   return undefined;
 }
-/** No room in particular: the fullest shared world with a seat, or a new one when every world is full. */
+/** A single live room per channel. Do not split a full channel into two copies of the same land. */
 SAY.any = (link, _p, _r, m, now) => {
   const hub = link.hub;
   if (!hub.tries(link.ip, now)) return slowDown(link, 'Too many tries. Wait a moment.');
-  let room = pickWorld(hub.rooms, link.ip, now);
+  const channel = readChannel(m.channel);
+  if (channel === null) return link.no('channel', 'Choose a channel from 1 to 50 or enter a valid invitation code.');
+  let room = hub.channels.get(channel);
+  if (room) {
+    if (room.barredNow(link.ip, now)) return link.no('barred', 'You cannot enter this channel right now.');
+    if (room.shut || atWorldLimit(room, link.ip) || !room.players.includes(null)) return link.no('full', 'This channel is full. Choose another channel.');
+  }
   if (!room) {
     if (hub.rooms.size >= hub.opts.maxRooms || hub.roomsFull(link.ip)) return link.no('busy', 'Every shared world is full.');
     if (!hub.makes(link.ip, now)) return slowDown(link, 'Too many new worlds from here. Wait a minute.');
     const c = m.clock && typeof m.clock === 'object' ? m.clock : {};
     room = new Room(hub.freeCode(), '', now, { h: isNum(c.h, 0, 23.9999) ? c.h : 8, d: isInt(c.d, 1, 99999) ? c.d : 1 }, hub.opts.sandbox);
     room.world = true; room.opener = link.ip;
+    room.channel = channel;
+    room.scope = typeof channel === 'number' ? 'public:' + channel : 'invite:' + createHash('sha256').update(channel).digest('hex');
+    hub.channels.set(channel, room);
     hub.rooms.set(room.code, room);
     hub.note('world opened');
   }
@@ -592,7 +601,8 @@ SAY.join = (link, _p, _r, m, now) => {
   const hub = link.hub;
   if (!hub.tries(link.ip, now)) return slowDown(link, 'Too many tries. Wait a moment.');
   const room = hub.rooms.get(cleanCode(m.room));
-  if (!room) return link.no('room', 'No room has that code.');
+  if (!room || (typeof room.channel === 'string' && room.channel !== m.channel)) return link.no('room', 'No room has that code.');
+  if (room.world && atWorldLimit(room, link.ip)) return link.no('full', 'This channel is full.');
   if (!room.passOk(cleanText(m.pass, NET.PASS_MAX))) return link.no('pass', m.pass ? 'That password is not right.' : 'This room needs a password.');
   hub.tryOk(link.ip);
   if (room.barredNow(link.ip, now)) return link.no('barred', 'You cannot come into this room right now.');
@@ -610,6 +620,7 @@ SAY.back = (link, _p, _r, m, now) => {
   let p = null;
   if (!room) return link.no('room', 'The room has closed.');
   for (const q of room.seated()) { const s = Buffer.from(q.seat); if (s.length === seat.length && timingSafeEqual(s, seat)) p = q; }
+  if (!p && typeof room.channel === 'string') return link.no('room', 'The room has closed.');
   if (!p) return link.no('seat', 'That seat is no longer kept.');
   if (m.hold && p.link) return link.no('taken', 'That seat is in use.');      // a page that is still loading never pushes out one that plays
   confirm(p, m.r);
@@ -1013,7 +1024,7 @@ function onState(link, p, room, u8, now) {
   const afloat = seaStep(room, p, s, now);                 // skiffs, ice, and nobody walks on water: src/sea/referee.js
   const d = flat(p.x, p.z, s.x, s.z), dy = s.y - p.y, v = dy > 0 ? p.up : p.down;
   p.run.fill(now); v.fill(now);
-  const legal = afloat && wallStep(room, p, s) && villageStep(link.hub, p, s) && inside(s.x, s.z) && s.y <= MOVE.roof && s.y >= Math.min(heightAt(s.x, s.z), 0) - 2.5 && s.y >= heightAt(s.x, s.z) - 4;
+  const legal = afloat && wallStep(room, p, s) && villageStep(link.hub, p, s, room) && inside(s.x, s.z) && s.y <= MOVE.roof && s.y >= Math.min(heightAt(s.x, s.z), 0) - 2.5 && s.y >= heightAt(s.x, s.z) - 4;
   if (!legal || p.run.v < d || v.v < Math.abs(dy)) { link.trouble(0.5, 'moved too far'); sendBack(link, p, room, now, false); }
   else { p.run.v -= d; v.v -= Math.abs(dy); place(p, s.x, s.y, s.z); p.movedAt = now; if (d > 0.1) room.busyAt = now; if (p.flags & PF.GROUNDED && !(p.flags & PF.COMBAT) && s.y < heightAt(s.x, s.z) + 1.5) keepSafe(p); }
   if (silent) room.scan(now);                              // first words after joining or a pause: may take monsters at once
@@ -1130,7 +1141,7 @@ export class Hub {
     this.opts.maxPerNet ??= this.opts.maxPerIp * 2; this.opts.privateRooms ??= Math.max(1, this.opts.maxRooms - Math.ceil(this.opts.maxRooms / 4));
     this.beasts = this.opts.beasts;
     this.tempNames = temporaryNames();
-    this.rooms = new Map(); this.links = new Set(); this.ips = new Map(); this.mutes = new Mutes(); this.troubles = new Map(); this.faults = 0; this.graceT = 0;
+    this.rooms = new Map(); this.channels = new Map(); this.links = new Set(); this.ips = new Map(); this.mutes = new Mutes(); this.troubles = new Map(); this.faults = 0; this.graceT = 0;
     this.last = this.now(); this.slowest = 0; this.sweepT = 0;
     this.timer = setInterval(() => this.tick(), TICK);
     this.timer.unref();
@@ -1195,7 +1206,12 @@ export class Hub {
     this.links.add(link);
     return link;
   }
-  tidy(room) { if (!room.players.some(Boolean) && this.rooms.delete(room.code)) { buildKeep(room, this, true); this.note('room closed'); } }
+  tidy(room) {
+    if (!room.players.some(Boolean) && this.rooms.delete(room.code)) {
+      if (room.world) this.channels.delete(room.channel);
+      buildKeep(room, this, true); this.note('room closed');
+    }
+  }
   tick() {
     const now = this.now(), gap = now - this.last, dt = Math.min(1000, gap);
     this.last = now;
@@ -1240,6 +1256,6 @@ export class Hub {
     clearInterval(this.timer);
     for (const room of this.rooms.values()) buildKeep(room, this, true);
     for (const l of [...this.links]) l.peer.close(1001, 'Server is closing');
-    this.rooms.clear();
+    this.rooms.clear(); this.channels.clear();
   }
 }

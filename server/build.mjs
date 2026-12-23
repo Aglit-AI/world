@@ -8,7 +8,7 @@ import { tileNo, numUnder } from '../src/build/area.js';
 import { TERRAIN } from '../src/core.js';
 import { animal, herd, nearFarm } from '../src/wildlife/pasture.js';
 import { defaultMap } from './landdefault.mjs';
-import { takeLand, putLand } from './landbook.mjs';
+import { takeLand, putLand, flushLand } from './landbook.mjs';
 
 /** reach: metres from a change its builder may stand · versions/versionMs: earlier states each room keeps, at most one per quiet spell
  *  farMs: a player who tries to build too far away is sent the true land at most this often
@@ -91,10 +91,13 @@ export function buildUnseat(room, p) {
 export function buildKeep(room, hub, closing = false) {
   if (!room.world) return;
   const b = room.bld;
-  if (!b) { if (closing) putLand(hub, room, null, true); return; }
-  if (!closing && b.map.rev === b.kept && !b.farmDirty) return;
-  b.kept = b.map.rev; b.farmDirty = false;
-  putLand(hub, room, { ...b.map.save(), farm: b.farm }, closing);
+  if (!b || (b.map.rev === b.kept && !b.farmDirty)) {
+    if (closing) flushLand(hub);
+    return;
+  }
+  if (putLand(hub, room, { ...b.map.save(), farm: b.farm }, closing)) {
+    b.kept = b.map.rev; b.farmDirty = false;
+  }
 }
 const no = (link, code) => link.send({ t: 'bldno', code, m: reasonOf(code) || (code === 'off' ? 'Building is off in this world.' : code === 'far' ? 'Come closer to build there.' : code === 'slow' ? 'Slow down a little.' : code === 'busy' ? 'Many people are building right now. Try again in a moment.' : 'Not possible.') });
 /** Ground that changed, to everyone in this room (the builder too: the server's word is final). */

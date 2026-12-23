@@ -1,3 +1,4 @@
+import { channelPicker } from '../net/choice.js';
 // Preview one character and choose a public name before entering the world.
 import { roleNames, roleOf } from '../net/roles.js';
 import { perk } from '../mount/perks.js';
@@ -196,7 +197,7 @@ function build() {
     const label = type ? type[0].toUpperCase() + type.slice(1) : 'Weapon · Auto';
     weaponChoice.add(new Option(label + (['sword', 'hammer'].includes(type) ? ' · Parry' : ''), type));
   }
-  box.querySelector('.tp-name').after(jump, petButton, weaponChoice);
+  box.querySelector('.tp-name').after(jump, petButton, weaponChoice, channelPicker());
   const rescan = () => { scanPortraits = true; };
   row.addEventListener('scroll', rescan, { passive: true });
   new ResizeObserver(rescan).observe(row);
@@ -246,6 +247,7 @@ function guestName() {
   try { return localStorage.getItem('world.guest-name') || ''; } catch { return ''; }
 }
 function publicProblem() {
+  if (box?.querySelector('.channel-pick input[aria-invalid="true"]')) return 'Enter a valid secret code or choose a numbered channel.';
   if (!matches.length) return 'Clear the search to choose a character.';
   if (!tagInput.readOnly && (!/^[a-zA-Z0-9_-]{1,12}$/.test(tagInput.value) || /^trav$/i.test(tagInput.value))) return 'Choose a tag with 1–12 letters, numbers, underscores or dashes. TRAV is for guests.';
   const value = input.value.trim().normalize('NFKC');
@@ -303,7 +305,7 @@ function go() {
 }
 
 function onKey(e) {
-  if (petDialog?.open || !visible()) return;
+  if (petDialog?.open || !visible() || e.target?.closest?.('.channel-pick')) return;
   const k = e.code, inField = document.activeElement === input;
   if (inField || document.activeElement === weaponChoice || document.activeElement === tagInput || document.activeElement === jump) return;          // typing a name: keys are letters
   if (k === 'Home') select(matches[0]);

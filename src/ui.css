@@ -1081,3 +1081,17 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
   content: attr(data-rank); display:block; font-size: .82em; color:#ffdf95; text-align:center;
   max-width:min(65vw, 32em); white-space:normal; line-height:1.2; margin-bottom:2px;
 }
+
+.channel-pick,.channel-pick [role=group] {display:flex;align-items:center;justify-content:center;gap:4px}
+.channel-pick {flex:1 0 100%;flex-wrap:wrap;max-width:100%;margin-block:3px}
+.channel-pick [role=group] {border-radius:14px;background:#15152ecc;padding:3px;gap:2px}
+.channel-pick [hidden],.channel-pick small:empty {display:none!important}
+.channel-pick small {flex-basis:100%;text-align:center}
+.channel-pick :is(button,select,input) {border:0;border-radius:11px;padding:7px 10px;background:#1f203d;color:#fff4dc;font:600 14px var(--f-body);cursor:pointer}
+.channel-pick [aria-pressed=true],.net-card .channel-pick button[aria-pressed=true] {background:#ffdc8b;color:#292039}
+.channel-pick [aria-pressed=false],.net-card .channel-pick button[aria-pressed=false] {background:transparent;color:#fff4dc}
+.channel-pick select {color-scheme:dark}
+.channel-pick input {max-width:15em;cursor:text;font-size:16px}
+.channel-pick input::placeholder {color:#d7c9c1}
+.channel-pick :is(input,select,button):focus-visible {outline:2px solid #ffbc42;outline-offset:1px}
+@media(max-width:480px){.channel-pick :is(select,button){padding:7px 6px;font-size:12px}}

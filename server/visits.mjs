@@ -97,7 +97,7 @@ const DO = {
   /** { c: code }: with a code nobody has to be asked. A house in another open world answers with the way there. */
   code(link, p, room, m, now) {
     if (!link.hub.tries(link.ip, now)) return no(p, 'Too many tries. Wait a moment.');
-    const f = findCode(link.hub, cleanCode(m.c)); if (!f) return no(p, 'No house has that code right now.'); link.hub.tryOk(link.ip);
+    const f = findCode(link.hub, cleanCode(m.c)); if (!f || (f.room !== room && typeof f.room.channel === 'string')) return no(p, 'No house has that code right now.'); link.hub.tryOk(link.ip);
     if (f.room === room) return comeIn(room, p, f.h);
     if (f.room.pass || f.room.shut) return no(p, 'That house is in a private room. Join the room first.');
     if (!f.room.players.includes(null)) return no(p, 'The world that house is in is full right now.');

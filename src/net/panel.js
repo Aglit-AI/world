@@ -1,3 +1,4 @@
+import { channelPicker, channel, channelHash, label as channelLabel } from './choice.js';
 // =============================================================================
 // Aglit World — net/panel.js
 // Everything on screen for playing together: the room card, name tags, chat, gestures, pointers. Names and chat come from other people:
@@ -43,7 +44,7 @@ const heroName = (i) => { const h = HEROES[HERO_IDS[i]]; return h ? h.name : '';
 const remembered = () => { try { return localStorage.getItem('aglit-world.name') || ''; } catch { return ''; } };
 const remember = (n) => { try { localStorage.setItem('aglit-world.name', n); } catch { /* private window */ } };
 /** strangers never see an account name: only a name the player typed, or Warden */
-export const nameToUse = () => remembered() || 'Warden';
+export const nameToUse = () => G.sys.names?.playerName() || remembered() || 'Warden';
 export const keepName = (n) => remember(String(n || '').split('#')[0].trim().slice(0, NET.NAME_MAX));
 
 export function init(n) {
@@ -95,6 +96,14 @@ export function init(n) {
 }
 const typing = () => { const a = document.activeElement; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); };
 function keyDown(e) {
+  if (e.key === 'Escape' && !e.isComposing && (!talk.hidden || !phr.hidden || !moods.hidden || shown)) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (!talk.hidden) closeTalk();
+    else if (!phr.hidden) toggleWords(false);
+    else if (!moods.hidden) toggleMoods(false);
+    else close();
+    return;
+  }
   if (!talk.hidden || typing() || e.isComposing || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || G.mode !== 'play') return;
   const chatKey = e.code === KEYS.chat || e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter';
   if (!net.live) {
@@ -105,7 +114,6 @@ function keyDown(e) {
     return;
   }
   if (!phr.hidden && /^Digit[0-9]$/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); toggleWords(false); net.say(PHRASES[(Number(e.code[5]) + 9) % 10]); return; }
-  if (!phr.hidden && e.code === 'Escape') { e.preventDefault(); toggleWords(false); return; }
   if (!moods.hidden && /^Digit[1-8]$/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); toggleMoods(false); net.emote(EMOTES[Number(e.code[5]) - 1]); return; }
   if (e.repeat) return;
   if (chatKey) {
@@ -178,7 +186,7 @@ function invite() {
   const mate = new URLSearchParams(location.search).get('with');
   if (code) note.textContent = mate ? 'A friend invited you. Open your journey to play with them.' : 'You are invited to room ' + code + '. Open your journey to join.';
 }
-const link = () => location.origin + location.pathname + '?room=' + net.room + (net.world && net.ticket ? '&with=' + net.ticket : '');
+const link = () => net.world && typeof channel() === 'string' ? location.origin + location.pathname + channelHash() : location.origin + location.pathname + '?room=' + net.room + (net.world && net.ticket ? '&with=' + net.ticket : '') + (net.world ? channelHash() : '');
 async function copy() {
   let ok = false;
   try { await navigator.clipboard.writeText(link()); ok = true; } catch { const t = el('input', '', null, null, { value: link() }); card.append(t); t.select(); try { ok = document.execCommand('copy'); } catch { ok = false; } t.remove(); }
@@ -201,22 +209,17 @@ export function refresh() {
   for (const i of card.querySelectorAll('input')) if (keep[i.name]) { i.value = keep[i.name][0]; if (keep[i.name][1]) i.focus(); }
 }
 const field = (name, label, props) => { const i = el('input', props.className || '', null, null, { name, type: 'text', autocomplete: 'off', spellcheck: false, ...props }), l = el('label', '', label); l.append(i); i.style.marginTop = '.25em'; return [l, i]; };
+function channels() {
+  return channelPicker((mode, to) => { said = ''; net.choose(mode,to); refresh(); });
+}
 function doorCard(st) {
-  const busy = st === 'connecting' || st === 'lost';
-  const [nl, name] = field('name', 'The name others see', { maxLength: NET.NAME_MAX, value: remembered(), placeholder: 'Warden' });
-  const [cl, code] = field('code', 'Room code', { className: 'code', maxLength: 12, value: asked, placeholder: NET.CODE_LEN + ' letters' }), [pl, pass] = field('pass', 'Its password, if it has one', { maxLength: NET.PASS_MAX }),
-    [ol, lock] = field('lock', 'Password for your room, if you want one', { maxLength: NET.PASS_MAX });
-  for (const i of [pass, lock]) { i.type = 'password'; i.autocomplete = 'new-password'; }
-  const go = (fn) => { said = ''; remember(name.value.trim()); fn(); refresh(); };
-  const doJoin = () => { asked = code.value; go(() => net.join(code.value, name.value, pass.value)); };
-  code.addEventListener('keydown', (e) => { if (e.key === 'Enter') doJoin(); });
-  const pick = net.choice, how = { world: 'Shared world', private: 'Private room', alone: 'Play alone' };
-  const choices = el('div', 'net-row', null, Object.keys(how).map((c) => button(how[c], c === pick ? 'gold' : 'quiet', () => { said = ''; net.choose(c, name.value); refresh(); })));
-  const state = el('p', '', net.seeking ? 'Looking for a shared world…' : pick === 'world' ? 'No shared world answers right now. You play alone and join one later.' : pick === 'alone' ? 'You play alone. Your choice is remembered.' : 'Open a private room below, or join a friend’s.');
-  const kids = [el('h2', '', busy ? 'Finding the room…' : 'Play together'), el('p', '', 'Other players share the monsters, the weather and the fights. Story, bag and rewards stay your own.'), choices, state, nl,
-    ol, el('div', 'net-row', null, [button('Open a new room', asked ? '' : 'gold', () => go(() => net.make(name.value, lock.value)))]), el('div', 'net-hr'),
-    el('div', 'net-two', null, [cl, pl]), el('div', 'net-row', null, [button('Join the room', asked ? 'gold' : '', doJoin)])];
-  if (busy) for (const b of kids.flatMap((k) => [...k.querySelectorAll('button')])) b.disabled = true;
+  const kids = [el('h2','','Play mode'), channels()];
+  if (net.choice === 'alone') return kids;
+  kids.push(el('p','',st === 'connecting' || net.seeking ? 'Connecting to ' + channelLabel() + '…' : 'Join a numbered channel or share a secret code with friends.'));
+  if (asked) {
+    const [pl, pass] = field('pass', 'Room password, if needed', { type:'password', autocomplete:'new-password', maxLength:NET.PASS_MAX });
+    kids.push(pl,button('Join invited room','gold',()=> net.join(asked,nameToUse(),pass.value)));
+  }
   return kids;
 }
 // These are other players in this room, independent of the local hero roster.
@@ -318,12 +321,10 @@ function roomCard(st) {
     button(net.shut ? 'Let people in' : 'Let nobody in', 'quiet', () => net.door({ shut: !net.shut }), net.shut ? 'Anyone with the code may join again' : 'Players already here stay; nobody new can join'),
     button('New code', 'quiet', () => net.door({ fresh: 1 }), 'The old code stops working. Give the new one only to the people you want')]) : null;
   const count = [...heroes.all()].length + 1;
-  const other = net.world ? button('Private room', 'quiet', () => { net.choose('private', net.name); }, 'Leave this world and open a room only for people you invite')
-    : button('Shared world', 'quiet', () => { net.choose('world', net.name); }, 'Leave this room and join a shared world');
-  return [el('h2', '', net.world ? 'Shared world' : 'Your room'), el('div', 'net-code', null, [el('b', '', net.world ? count + ' of ' + NET.MAX_PLAYERS + ' here' : net.room), el('span', '', (net.world ? (net.ears ? 'People near you can hear you' : 'Nearby chat is off') : (net.lock ? 'Password set' : 'No password') + (net.shut ? ' · Closed to newcomers' : '')) + ' · ' + (st === 'on' ? Math.round(net.link.rtt) + ' ms' : 'Reconnecting…'))]),
+  return [el('h2', '', net.world ? channelLabel() : 'Your room'), channels(), el('div', 'net-code', null, [el('b', '', net.world ? count + ' of ' + NET.MAX_PLAYERS + ' here' : net.room), el('span', '', (net.world ? (net.ears ? 'People near you can hear you' : 'Nearby chat is off') : (net.lock ? 'Password set' : 'No password') + (net.shut ? ' · Closed to newcomers' : '')) + ' · ' + (st === 'on' ? Math.round(net.link.rtt) + ' ms' : 'Reconnecting…'))]),
     local ? el('p', '', 'This page runs only on this computer. For friends on your network, start the server with --lan.') : null,
     G.sys.visit ? el('div', 'net-row', null, [button('Invite guests to my home', 'gold', () => { close(); G.sys.visit.open(); }, 'Players near you, by name or with a code, and people of the town')]) : null,
-    partyControls(), list, net.world ? el('div', 'net-row', null, [button(net.ears ? 'Turn nearby chat off' : 'Turn nearby chat on', 'quiet', () => net.setEars(!net.ears), 'Whether you read what strangers near you type')]) : door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy), other, button('Play alone', 'quiet', () => { net.choose('alone', net.name); said_('You play alone. Your choice is remembered.', true); })])].filter(Boolean);
+    partyControls(), list, net.world ? el('div', 'net-row', null, [button(net.ears ? 'Turn nearby chat off' : 'Turn nearby chat on', 'quiet', () => net.setEars(!net.ears), 'Whether you read what strangers near you type')]) : door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy)])].filter(Boolean);
 }
 
 // ---- talk, notes, gestures -------------------------------------------------------------------------------------------------------------
