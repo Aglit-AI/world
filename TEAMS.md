@@ -40,6 +40,14 @@ file, write it under Requests with your team's name; the owner does it and remov
   never an email, and `Guest <hero>` for local players (src/wardrobe/name.js `sharedName()` already sends that).
   Together, for `src/net/panel.js`: where a player name is drawn, please use `G.sys.names.nameNode(name)` (or `nameParts`)
   so the main name shows large and `#tag` smaller and dimmer; it builds text nodes only, never markup.
+- Start → Looks and Coordination: Lucas will also sell weapon designs and moves (same rule: free preview, price first, charge
+  on Keep, one free change back). Two small hooks please, Start writes the shop in `src/wardrobe/`:
+  (1) weapon colours: `buildWeapon` in `src/player.js` bakes `a`, `b` and `glow` into merged meshes, so they cannot be changed
+  later. Please give `G.sys.looks.weaponColours(heroId, { a, b, glow })` (PALETTE names or null for the hero's own) that
+  rebuilds or recolours the held weapon and emits `hero:dressed`. (2) moves as pose data: a way to register a short named
+  clip of the existing pose form in `src/anime/vrmhero.js` (local rotations plus hips height, a few keys, no code), for
+  example `G.sys.looks.addMove(id, { keys, loop, seconds })` and `playMove(heroId, id)`, checked against a fixed list of
+  bones and angle limits. Start sends only checked data, never code. Please answer here before Start builds on them.
 
 - Builders → Own world, Start, Together (BUILD.md): shared building in the start area reuses the home tools. Small hooks, which
   Builders will make themselves unless you object here: (1) `src/home/` reads its lot edges from one place object instead of
