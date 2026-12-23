@@ -48,7 +48,174 @@ const legs = (m, col, x, z, h, t = 0.07) => { for (const a of [-1, 1]) for (cons
 const blooms = (m, n, acc, y, sx, sz, s) => { for (let i = 0; i < n; i++) m.kit('bush_flowers', (n === 1 ? 0 : (i / (n - 1) - 0.5)) * sx, y, (rnd(i + 5) - 0.5) * sz, i * 77, s, { kind: 'bush', accent: acc, or: (q) => q.ball(LEAF, 0.4, 0.3, 0.4, 0, y + 0.1, 0) }); return m; };
 const flower = (m, col, x, y, z, s) => { for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2; m.ball(col, s * 0.62, s * 0.34, s * 0.62, x + Math.sin(a) * s * 0.42, y, z + Math.cos(a) * s * 0.42); } return m.ball(BARLEY, s * 0.42, s * 0.42, s * 0.42, x, y + s * 0.1, z); };
 
+// Reuse a small faceted solid for clusters. The catalogue cache bakes these into one painted mesh per style.
+const BUD = new THREE.IcosahedronGeometry(0.5, 0);
+const bud = (m, c, w, h, d, x, y, z, rx = 0, rz = 0) => m.put(BUD, c, w, h, d, x, y, z, 0, rx, rz);
+function fruitBush(m, hot) {
+  m.rod(DARK, 0.046, 0.065, 0.52, 0, 0.26, 0);
+  for (const x of [-0.31, 0, 0.31]) bud(m, hot ? '#6a854a' : x ? '#61b064' : '#85cc61', 0.76, x ? 0.69 : 0.92, 0.94, x, x ? 0.36 : 0.51, 0);
+  for (let i = 0; i < 9; i++) {
+    const a = i * PI * 2 / 9, x = 0.54 * Math.sin(a), z = 0.39 * Math.cos(a), y = 0.51 + 0.11 * Math.sin(i * 2);
+    if (hot) m.rod(i % 2 ? '#f64933' : '#c22a32', 0.078, 0.012, 0.28, x, y, z, 0, 0.21, 6);
+    else bud(m, i % 2 ? '#ffab34' : '#ffda65', 0.19, 0.19, 0.19, x, y, z);
+  }
+}
+function outcrop(m, hot) {
+  const k = hot ? 0.6 : 1;
+  bud(m, hot ? '#654351' : '#797898', k * 1.5, k * 0.95, k * 1.42, 0, 0.32 * k, 0);
+  for (const i of [-1, 0, 1]) {
+    const x = i * 0.33 * k, y = (i ? 0.64 : 0.8) * k;
+    m.rod(hot ? '#ff7138' : '#72acee', 0.11 * k, 0.16 * k, 0.54 * k, x, y - 0.12 * k, 0.12, 0.22, -i * 0.46, 5);
+    m.gem(hot ? '#ffd769' : '#c9efff', 0.23 * k, 0.31 * k, 0.23 * k, x * 1.36, y + 0.14 * k, 0.18);
+  }
+}
+function frame(m, t) {
+  for (const x of [-0.93, 0.93]) m.box(t, 0.14, 2.4, 0.27, x, 1.2, 0);
+  for (const y of [0.08, 2.32]) m.box(t, 1.72, 0.16, 0.27, 0, y, 0);
+}
+function posts(m) {
+  for (const x of [-0.91, 0.91]) for (const z of [-0.91, 0.91]) {
+    m.box(DARK, 0.14, 2.37, 0.14, x, 1.185, z).box(OAK, 0.18, 0.15, 0.18, x, 2.17, z);
+  }
+  for (const i of [-1, 1]) m.box(OAK, 2, 0.15, 0.15, 0, 2.31, 0.91 * i).box(DARK, 0.15, 0.16, 1.64, 0.91 * i, 2.31, 0);
+}
+
 const MAKE = {
+  timber_wall(m, t) {
+    frame(m, t);
+    m.box(CREAM, 1.72, 2.08, 0.15, 0, 1.2, 0);
+    for (const side of [-1, 1]) m.box(t, 0.115, 2.11, 0.19, 0.43 * side, 1.2, 0, 0, 0, side * 0.39);
+  },
+  mason_wall(m, t) {
+    m.box(tone(t, 0.57), 1.99, 2.38, 0.2, 0, 1.19, 0);
+    for (let j = 0; j < 6; j++) {
+      let x = -1;
+      for (const w of j % 2 ? [0.34, 0.66, 0.66, 0.34] : [0.67, 0.66, 0.67]) {
+        m.box(tone(t, 0.83 + rnd(j + x) * 0.3), w - 0.018, 0.385, 0.265, x + w / 2, 0.2 + j * 0.4, 0);
+        x += w;
+      }
+    }
+  },
+  lattice_wall(m, t) {
+    frame(m, t);
+    m.box(CREAM, 1.72, 0.7, 0.16, 0, 0.51, 0).box(t, 1.8, 0.1, 0.3, 0, 0.91, 0);
+    for (const x of [-0.43, 0, 0.43]) m.box(t, 0.05, 1.28, 0.072, x, 1.6, 0);
+    m.box(t, 1.72, 0.061, 0.079, 0, 1.6, 0);
+  },
+  gateway_wall(m, t) {
+    for (const side of [-1, 1]) {
+      m.box(t, 0.36, 2.25, 0.25, 0.82 * side, 1.125, 0).box(tone(t, 0.77), 0.41, 0.15, 0.31, 0.79 * side, 1.86, 0);
+      m.box(t, 0.22, 0.59, 0.26, 0.51 * side, 2.08, 0, 0, 0, side * 0.78);
+    }
+    m.box(t, 2, 0.2, 0.28, 0, 2.3, 0).gem(BRASS, 0.25, 0.34, 0.44, 0, 2.24, 0);
+  },
+  thatch_roof(m) {
+    posts(m);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 4; i++) m.box(i % 2 ? BARLEY : '#da9f4f', 0.38, 0.16, 2, side * (0.14 + i * 0.264), 2.99 - i * 0.183, 0, 0, 0, -side * 0.61);
+    }
+    m.box(DARK, 0.16, 0.14, 2, 0, 3.12, 0);
+  },
+  tile_roof(m) {
+    posts(m);
+    for (let i = 0; i < 4; i++) {
+      const r = 1.5 - i * 0.33;
+      m.rod(i % 2 ? '#5176a9' : '#41598c', r - 0.4, r, 0.22, 0, 2.48 + i * 0.205, 0, 0, 0, 4, PI / 4);
+    }
+    m.gem(BRASS, 0.25, 0.39, 0.25, 0, 3.16, 0);
+  },
+  vine_roof(m) {
+    posts(m);
+    for (let i = 0; i < 7; i++) m.box(OAK, 2, 0.085, 0.16, 0, 2.42, (i - 3) * 0.3);
+    for (const side of [-1, 1]) for (let i = 0; i < 6; i++) {
+      const x = (i - 2.5) * 0.32;
+      bud(m, i % 2 ? LEAF : MOSS, 0.52, 0.26, 0.45, x, 2.49, side * 0.87);
+      for (let j = 0; j <= i % 3; j++) bud(m, j % 2 ? '#a87cdc' : '#ccadff', 0.18 - j * 0.03, 0.23, 0.17, x, 2.4 - j * 0.12, side * 1.02);
+    }
+  },
+  wild_sunberry(m) { fruitBush(m, false); },
+  wild_meadow_wheat(m) {
+    for (let i = 0; i < 10; i++) {
+      const a = i * 2.4, r = 0.06 + 0.08 * (i % 4), x = Math.sin(a) * r, z = Math.cos(a) * r, h = 0.69 + 0.11 * (i % 3);
+      m.box(BRASS, 0.026, h, 0.026, x, h / 2, z);
+      for (let j = 0; j < 4; j++) m.gem(j % 2 ? BARLEY : '#ffe4a0', 0.072, 0.15, 0.08, x + (j % 2 ? -0.02 : 0.02), h + j * 0.042, z, 0, 0, j % 2 ? 0.35 : -0.35);
+    }
+  },
+  wild_wild_egg(m) {
+    m.rod(SOIL, 0.33, 0.28, 0.14, 0, 0.07, 0).ring(OAK, 0.31, 0.09, 0, 0.12, 0, PI / 2).ring('#d09b62', 0.29, 0.053, 0, 0.2, 0, PI / 2);
+    for (const [x, z] of [[-0.1, -0.05], [0.11, -0.05], [0, 0.12]]) {
+      m.ball(CREAM, 0.19, 0.26, 0.19, x, 0.23, z);
+      for (const t of [-1, 1]) m.gem(OAK, 0.033, 0.038, 0.036, x + t * 0.04, 0.31, z + 0.06);
+    }
+  },
+  wild_pine_nut(m) {
+    m.rod(DARK, 0.07, 0.1, 0.6, 0, 0.3, 0).rod('#2b806c', 0, 0.43, 0.68, 0, 0.65, 0, 0, 0, 7).rod(TEAL, 0, 0.31, 0.57, 0, 0.99, 0, 0, 0, 7);
+    for (const x of [-0.25, 0.25]) bud(m, OAK, 0.17, 0.28, 0.17, x, 0.14, 0.24);
+  },
+  wild_honeycomb(m) {
+    m.rod(DARK, 0.065, 0.09, 1.68, -0.12, 0.84, 0).rod(OAK, 0.04, 0.08, 0.68, 0.055, 1.49, 0, 0, -1.0);
+    for (let i = 0; i < 4; i++) {
+      const w = i === 0 || i === 3 ? 0.37 : 0.51;
+      bud(m, i % 2 ? BARLEY : BRASS, w, 0.32, w, 0.26, 0.91 + 0.17 * i, 0);
+    }
+    m.ball(INKY, 0.12, 0.14, 0.05, 0.26, 1.09, 0.22);
+  },
+  wild_glowcap(m) {
+    for (const [x, z, h] of [[0, 0, 0.45], [0.23, 0.09, 0.31], [-0.19, -0.13, 0.23]]) {
+      m.rod(CREAM, 0.034, 0.053, h, x, h / 2, z, 0, 0, 6).ball('#42d4c8', h, h * 0.57, h, x, h, z);
+      m.ring('#b8fff2', h * 0.44, 0.014, x, h - 0.045, z, PI / 2);
+    }
+  },
+  wild_fen_lotus(m) {
+    m.rod(TEAL, 0.43, 0.43, 0.03, -0.08, 0.026, 0).rod(MOSS, 0.2, 0.2, 0.03, 0.34, 0.03, 0.22);
+    for (let i = 0; i < 8; i++) {
+      const a = i * PI / 4;
+      bud(m, i % 2 ? PINK : '#ffdfeb', 0.14, 0.25, 0.14, 0.16 * Math.sin(a), 0.16, 0.16 * Math.cos(a), 0.83 * Math.cos(a), -0.83 * Math.sin(a));
+    }
+    m.ball(BARLEY, 0.19, 0.17, 0.19, 0, 0.17, 0);
+  },
+  wild_silverfin(m) {
+    m.rod('#529fc9', 0.62, 0.62, 0.032, 0, 0.02, 0, 0, 0, 18);
+    for (const r of [0.3, 0.49]) m.ring('#aaeaff', r, 0.018, 0, 0.044, 0, PI / 2);
+    m.ball('#d2ebff', 0.46, 0.19, 0.13, 0, 0.15, 0, 0, 0, 0.47).gem(SKY, 0.16, 0.21, 0.075, -0.22, 0.081, 0);
+    for (const side of [-1, 1]) bud(m, INKY, 0.039, 0.04, 0.037, 0.127, 0.23, side * 0.05);
+    for (let i = 0; i < 3; i++) m.gem(SKY, 0.06, 0.11, 0.06, 0.23 + i * 0.06, 0.13 + 0.1 * (i % 2), 0.12);
+  },
+  wild_emberroot(m) { outcrop(m, true); },
+  wild_ashpepper(m) { fruitBush(m, true); },
+  wild_frostmint(m) {
+    for (const x of [-0.15, 0.03, 0.15]) {
+      const h = x === 0.03 ? 0.48 : 0.35, z = x === 0.03 ? -0.08 : 0.09;
+      m.rod(TEAL, 0.012, 0.025, h, x, h / 2, z, 0, 0, 5);
+      for (const side of [-1, 1]) for (let j = 0; j < 2; j++) bud(m, j ? '#aff4e8' : '#62c7bb', 0.105, 0.23, 0.09, x + side * 0.083, h - 0.18 * j, z, 0, -side * 0.86);
+    }
+  },
+  wild_snowpear(m) {
+    m.rod('#61536c', 0.09, 0.16, 1.9, 0, 0.95, 0, 0, 0, 7);
+    for (const x of [-0.35, 0, 0.35]) {
+      const y = x ? 1.94 : 2.24;
+      bud(m, '#5e9ca0', 1.06, 0.89, 1.21, x, y, 0);
+      bud(m, '#deeff8', 1.02, 0.56, 1.16, x, y + 0.21, 0);
+      for (const z of [-0.45, 0.45]) bud(m, '#bce6ff', 0.24, 0.32, 0.24, x * 1.44, y - 0.33, z);
+    }
+  },
+  wild_skyiron_ore(m) { outcrop(m, false); },
+  wild_purple_iris(m) {
+    for (let i = 0; i < 6; i++) {
+      const a = i * PI / 3;
+      m.rod(i % 2 ? MOSS : LEAF, 0, 0.054, 0.63, 0.13 * Math.sin(a), 0.28, 0.13 * Math.cos(a), 0.42 * Math.cos(a), -0.42 * Math.sin(a), 4);
+    }
+    for (const [x, y, z] of [[-0.14, 0.76, 0], [0.16, 0.57, 0.08], [0.04, 0.67, -0.16]]) {
+      m.rod(MOSS, 0.015, 0.024, y, x, y / 2, z, 0, 0, 5);
+      for (let i = 0; i < 3; i++) {
+        const a = i * PI * 2 / 3, dx = Math.sin(a), dz = Math.cos(a);
+        bud(m, '#8038cb', 0.195, 0.11, 0.195, x + dx * 0.112, y, z + dz * 0.112);
+        bud(m, '#bc81fa', 0.135, 0.24, 0.135, x - dx * 0.049, y + 0.089, z - dz * 0.049);
+        m.gem('#ffcb53', 0.069, 0.052, 0.069, x + dx * 0.085, y + 0.05, z + dz * 0.085);
+      }
+    }
+  },
+
   wick_bed(m, t) { m.soft('#d3a266', 1.26, 0.42, 2.26, 0, 0.26, 0).soft('#b98450', 1.32, 0.12, 2.32, 0, 0.44, 0).soft(CREAM, 1.08, 0.24, 2.04, 0, 0.5, 0).soft(t, 1.16, 0.22, 1.34, 0, 0.555, 0.38).soft(CREAM, 1.18, 0.12, 0.26, 0, 0.62, -0.28).soft('#fff6e6', 0.74, 0.2, 0.42, 0, 0.68, -0.76, 0, 0.16); m.put(cyl(0.5, 0.5, 18), '#d3a266', 1.3, 0.1, 1.1, 0, 0.52, -1.1, 0, PI / 2).put(cyl(0.5, 0.5, 18), '#b98450', 1.06, 0.12, 0.86, 0, 0.52, -1.09, 0, PI / 2); for (const a of [-1, 1]) for (const b of [-1, 1]) m.ball(DARK, 0.17, 0.17, 0.17, a * 0.5, 0.075, b * 0.95); for (let i = 0; i < 3; i++) m.ball(tone(t, 0.82), 0.1, 0.05, 0.1, (i - 1) * 0.34, 0.66, 0.5 + (i % 2) * 0.24); },
   jelly_stool(m, t) { m.rod(DARK, 0.2, 0.23, 0.09, 0, 0.045, 0, 0, 0, 12).turned(t, [[0, 0.52], [0.16, 0.5], [0.27, 0.42], [0.31, 0.27], [0.27, 0.13], [0.17, 0.08], [0, 0.08]].reverse()).ball(tone(t, 1.25), 0.12, 0.1, 0.12, 0.09, 0.47, -0.08); },
   slime_cushion(m, t) { m.turned(t, [[0, 0.02], [0.32, 0.02], [0.44, 0.08], [0.42, 0.16], [0.26, 0.23], [0.1, 0.25], [0, 0.26]], 0, 0, 0, 18).ball(t, 0.12, 0.12, 0.12, 0, 0.29, -0.04); for (const a of [-1, 1]) m.ball(INKY, 0.05, 0.07, 0.03, a * 0.1, 0.15, 0.385); m.ring(CREAM, 0.425, 0.018, 0, 0.1, 0, PI / 2); },

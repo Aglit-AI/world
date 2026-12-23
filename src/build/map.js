@@ -3,13 +3,16 @@
 // Pure: no three.js, no DOM. The game and the server (server/build.mjs) run the same code, so a change means the same everywhere.
 import { createPlot, pack, unpack, W, D, VX, VZ, NV, NC, WHY } from '../home/plot.js';
 import { TILES, tileNo, tilesNear, beside, naturalAt, keepFor } from './area.js';
-import { itemByType } from '../home/catalog.js';
+import { itemByType, ITEMS_HOME } from '../home/catalog.js';
 
 export const KIND = 'aglit-start-map', MAP_VERSION = 2;
 export const BUILD_LIMIT = Object.freeze({ undo: 40, rate: 20, burst: 40, bytes: 600000, rectCells: 40 * 40, open: 24, items: 80 });
-/** What anybody may plant and place on shared land (home/catalog.js types): nothing that has to be earned. */
-export const PLANTS = Object.freeze([40, 41, 42, 43, 44, 46, 47, 48, 49, 50, 71, 72]), THINGS = Object.freeze([60, 61, 62, 63, 31, 4, 10, 1, 20, 21, 45, 51, 52, 70]);
-const SHARED = new Set([...PLANTS, ...THINGS].filter((n) => { const e = itemByType(n); return e && !e.cost && !e.cond && !e.wall && !e.onTop; }));
+// Validate against the shared catalogue. The journey spends materials to learn each pattern.
+const field = ITEMS_HOME.filter(e => !e.cond && !e.wall && !e.onTop);
+const plant = e => ['garden','water'].includes(e.group);
+export const PLANTS = Object.freeze(field.filter(plant).map(e=>e.type));
+export const THINGS = Object.freeze(field.filter(e=>!plant(e)).map(e=>e.type));
+const SHARED = new Set([...PLANTS,...THINGS]);
 export const mayPlace = (n) => SHARED.has(n);
 const SAY = { gate: 'Lanes, houses, shores, chests and quest places stay as they are.', edge: 'The shared land ends here.', off: 'The shared land ends here.', full: 'No more stretches of open land can be shaped in this world. Restore one first.', items: 'This stretch of land holds no more things.', none: 'Nothing to change here.', seam: 'Slopes and streams stay inside one stretch of land (the lines on the map); try a shorter one.', unknown: 'That tool is not part of shaping the start area.' };
 export const reasonOf = (code) => SAY[code] || WHY[code] || null;
