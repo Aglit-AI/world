@@ -20,7 +20,7 @@ export const VILLAGERS = Object.freeze({
   ilse: 'Captain Ilse Verrow',
   fenwick: 'Fenwick',
   hesper: 'Old Hesper',
-  rachel: 'Rachel the Librarian',
+  rachel: 'Rachel',
   jichen: 'Jichen',
   carshiv: 'Carshiv',
   mikelex: 'Mikelex',

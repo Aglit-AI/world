@@ -7,12 +7,13 @@ import { createStore, createSolids, through } from './solids.js';
 import { ROWS } from './static.js';
 import { ROWS as CHAPEL } from '../chapel/plan.js';
 import { ROWS as VIK } from '../vik/who.js';
+import { LIBRARY_ROWS } from '../rachel/who.js';
 import { ROWS as CAFE } from '../cafe/plan.js';
 import { itemByType } from '../home/catalog.js';
 import { solidsOf, topOf } from '../home/rules.js';
 
 export const readRow = ([k, x, z, a, b, yaw, lo, top, kind, ridge, rise]) => ({ x, z, ...(k ? { hx: a, hz: b, c: Math.cos(yaw), s: Math.sin(yaw) } : { r: a }), lo: lo === null ? -Infinity : lo, top: top === null ? Infinity : top, kind, ...(ridge === 'o' ? { dome: rise } : ridge ? { ridge, rise } : null) });
-const land = createStore(); for (const row of [...ROWS, ...CAFE, ...VIK, ...CHAPEL]) land.add(readRow(row));
+const land = createStore(); for (const row of [...ROWS, ...CAFE, ...VIK, ...CHAPEL, ...LIBRARY_ROWS]) land.add(readRow(row));
 
 /** The things on a room's shared land, made again when that land changed. */
 function thingsOf(room) {

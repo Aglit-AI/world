@@ -24,6 +24,7 @@ import { advance } from './daylight/clock.js';
 export const builtAt = (x, z, y) => { const q = CLIMB.solids.at(x, z, y); return q !== null && q.kind !== 'plant' && q.kind !== 'folk'; };
 import * as CLIMB from './climb/index.js';
 import { YARDS, HALF as YARD, inYard } from './hours/yards.js';
+import { LIBRARY, LIBRARY_ROWS } from './rachel/who.js';
 import { raise as raiseChapel } from './chapel/raise.js';
 import { WALLS, FENCES, HEDGES, TREES, BEDS, POSTS, STRINGS, GATES, THINGS } from './lanternrest.js';
 import { SITE as VIK, SOLIDS as VIK_SOLIDS, at as vikAt } from './vik/who.js';
@@ -600,6 +601,7 @@ export function removeObstacle(handle) {
 const keepList = [];
 function buildKeepList() {
   const add = (x, z, r) => keepList.push(x, z, r);
+  add(LIBRARY.x, LIBRARY.z, 3.8);
   for (const id in NPCS) add(NPCS[id].x, NPCS[id].z, 2.2);
   for (const k in VILLAGE.props) add(VILLAGE.props[k].x, VILLAGE.props[k].z, 3.2);
   for (const w of WAYPOINTS) add(w.x, w.z, 3);
@@ -1992,7 +1994,7 @@ function signTexture(text, w, h) {
   });
 }
 /** Where each kind of house carries its name: [lx, y, lz out of the front wall, width, 'arm' (sticks out over the lane) | 'flat'] */
-const SIGN_AT = { vik: [0, 4.3, 0.35, 3.1, 'flat'], cafe: [0, 3.52, 0.5, 2.7, 'flat'], hall: [0, 4.35, 0.86, 4.4, 'flat'], inn: [1.75, 3.25, 0.1, 2.0, 'arm'], smithy: [0, 2.36, 3.05, 3.0, 'flat'], tower: [0, 3.62, 0.34, 3.4, 'flat'], watchpost: [-1.45, 2.5, 0.42, 1.7, 'flat'] };
+const SIGN_AT = { library: [0, 2.82, 0.63, 2.5, 'flat'], vik: [0, 4.3, 0.35, 3.1, 'flat'], cafe: [0, 3.52, 0.5, 2.7, 'flat'], hall: [0, 4.35, 0.86, 4.4, 'flat'], inn: [1.75, 3.25, 0.1, 2.0, 'arm'], smithy: [0, 2.36, 3.05, 3.0, 'flat'], tower: [0, 3.62, 0.34, 3.4, 'flat'], watchpost: [-1.45, 2.5, 0.42, 1.7, 'flat'] };
 function addSign(site, b, y) {
   const at = SIGN_AT[b.kind]; if (!at) return;
   const [lx, ly, out, wide, how] = at, front = b.kind === 'tower' ? b.w / 2 - 0.55 : b.kind === 'watchpost' ? (b.w - 1.4) / 2 : (b.d - 0.9) / 2, arm = how === 'arm', h = arm ? 0.5 : 0.5;
@@ -2021,6 +2023,47 @@ function lampPostKit(tint = '#ffd27a', h = 3.3) {
 const SOLID = { bench: [2.0, 0.6], planter: 0.78, flowerbed: 1.36, trough: [2.1, 0.9], pots: 0.4, wood: [2.5, 0.95], barrels: 0.62, garden: [4.0, 4.6], wagon: [2.0, 3.9], cart: [3.0, 1.1], baskets: 0.45 };
 /** And how high it is where one can stand on it. */
 const TOPS = { bench: 0.5, planter: 0.5, flowerbed: 0.24, trough: 0.6, pots: 0.5, wood: 1.0, barrels: 0.95, garden: 0.25, wagon: 1.0, cart: 0.9, baskets: 0.5 };
+function buildLibrary(site) {
+  const { x, y, z, yaw, w, d, h, rise, eave } = LIBRARY;
+  const k = newKit(), front = d / 2, teal = '#23737a', cream = '#f4e4bc', gold = '#edbc59';
+  const bindings = [teal, '#bd5145', '#5967a4', '#d79b46', '#77904c', '#843f58'];
+  k.main.push(bx(cream, w, h + 0.5, d - 0.24, 0, h / 2 - 0.25, -0.12),
+    bx(STONE_D, w, 0.75, d, 0, -0.19), bx(WOOD_D, w, 0.18, d, 0, 3.18),
+    bx(WOOD_D, 1.48, 2.54, 0.22, 0, 1.21, front - 0.12));
+  roofPart(k, teal, cream, WOOD_D, w / 2, d / 2, h, rise, eave);
+  for (const side of [-1, 1]) {
+    k.main.push(bx(teal, 0.62, 2.28, 0.09, side * 0.32, 1.15, front),
+      sp(gold, 0.068, side * 0.12, 1.02, front + 0.09),
+      bx(WOOD_D, 0.16, h, d, side * 2.62, h / 2),
+      bx(WOOD_D, 1.56, 2.12, 0.12, side * 1.67, 1.43, front - 0.18));
+    // Open book above each display window, with a gold cover and cream pages.
+    for (const page of [-1, 1]) {
+      const px = side * 1.67 + page * 0.17;
+      k.main.push(bx(gold, 0.38, 0.27, 0.07, px, 2.78, front, 0, 0, page * 0.24),
+        bx(cream, 0.33, 0.23, 0.07, px, 2.82, front + 0.04, 0, 0, page * 0.24));
+    }
+    for (let row = 0; row <= 4; row++) {
+      const shelf = 0.42 + row * 0.51;
+      k.main.push(bx(WOOD, 1.62, 0.075, 0.32, side * 1.67, shelf, front - 0.06));
+      if (row === 4) break;
+      for (let i = 0; i < 9; i++) {
+        const n = i * 5 + row * 7 + side + 1, bh = 0.3 + (n % 4) * 0.04;
+        k.main.push(bx(bindings[n % bindings.length], 0.147, bh, 0.19,
+          side * 1.67 + (i - 4) * 0.16, shelf + 0.038 + bh / 2, front - 0.035));
+      }
+    }
+  }
+  place(site, k, x, y, z, yaw);
+  addSign(site, { ...LIBRARY, kind: 'library', sign: 'Library' }, y);
+  for (const [, , , hw, hd, , lo, top, kind, ridge, slope] of LIBRARY_ROWS) {
+    if (kind === 'wall') addStaticBox(x, z, hw * 2, hd * 2, yaw, { y, h: top - y });
+    else addTop(x, z, hw * 2, hd * 2, yaw, { y, lo: lo - y, h: top - y, ridge, rise: slope });
+  }
+  const plot = { x, z, hx: w / 2, hz: d / 2, ry: yaw };
+  stage.addClearing({ ...plot, r: 0.45 });
+  stage.addOccluder({ ...plot, r: 0.8, s: 0.6 });
+}
+
 function buildVillage() {
   const site = newKit(), V = VILLAGE, gy = heightAt(V.x, V.z), byId = {};
   for (const b of V.buildings) {
@@ -2072,6 +2115,7 @@ function buildVillage() {
   dress(site, 'vik', VIK.x, heightAt(VIK.x, VIK.z), VIK.z, VIK.yaw, {}); addSign(site, { ...VIK, kind: 'vik', sign: VIK.name }, heightAt(VIK.x, VIK.z));
   for (const [lx, lz, w, d, h, kind] of VIK_SOLIDS) { const [x, z] = vikAt(lx, lz); if (d === null) addStaticCircle(x, z, w, h, kind); else addStaticBox(x, z, w, d, VIK.yaw, h, kind); }
   stage.addClearing({ x: VIK.x, z: VIK.z, hx: VIK.w / 2 - 0.3, hz: VIK.d / 2 - 0.3, ry: VIK.yaw, r: 0.8 }); stage.addOccluder({ x: VIK.x, z: VIK.z, hx: VIK.w / 2 - 0.4, hz: VIK.d / 2 - 0.4, ry: VIK.yaw, r: 1.2, s: 0.35 });
+  buildLibrary(site);
   raiseChapel({ put: (...a) => dress(site, ...a), wall: addStaticBox, top: addTop, stage });   // chapel/: the church outside the north gate
   finishSite(site);
   stage.finishVillage(V.x, V.z, V.radius);
