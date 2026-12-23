@@ -1,11 +1,11 @@
 // Aglit World server — service.mjs
 // The reply service for a game server that cannot run Apple's model itself (Linux, or any virtual machine). It runs on the Mac:
-//   AGLIT_VOICE_TOKEN=… node server/voice/service.mjs [--host 127.0.0.1] [--port 8790]
+//   AGLIT_VOICE_TOKEN=… node server/voice/_mac/service.mjs [--host 127.0.0.1] [--port 8790]
 // It takes one job at a time from whoever holds the token, streams plain text back, keeps nothing and logs only its own state.
 // It knows no characters: the game server sends the persona. Give it the one address the virtual machine reaches, never a public one.
 import http from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { apple } from './engine.mjs';
+import { apple } from './apple.mjs';
 
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i < 0 ? d : process.argv[i + 1]; };
 const token = process.env.AGLIT_VOICE_TOKEN || '', host = arg('--host', '127.0.0.1'), port = Number(arg('--port', 8790));

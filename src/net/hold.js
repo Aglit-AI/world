@@ -7,6 +7,8 @@ import { PROTOCOL, PF, encodeState, cleanCode } from './protocol.js';
 import { readSeat, socketUrl } from './link.js';
 
 const BEAT = 5000, LONGEST = 600000, AGAIN = 4000;
+// this file loads early at boot, so it also starts keeping a copy of the journey on the server (net/keep.js); play never waits for it
+if (typeof window !== 'undefined') import('./keep.js').then((k) => k.start()).catch(() => {});
 export function hold(tries = 6) {
   const kept = readSeat(), asked = cleanCode(new URLSearchParams(location.search).get('room') || '');
   if (!kept || (asked && asked !== kept.room)) return;

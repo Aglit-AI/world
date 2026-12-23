@@ -1,5 +1,5 @@
 // Aglit World server — index.mjs
-//   node server/index.mjs [--port 8781] [--lan] [--host <name>]... [--sandbox] [--log]
+//   node server/index.mjs [--port 8781] [--lan] [--host <name>]... [--data <folder>] [--voice] [--sandbox] [--log]
 // A packed release (tools/pack-release.mjs) carries server/hosted.json and then runs as a hosted server: see server/hosted.mjs.
 // serves the game and the co-op socket (/ws) on one port, for this computer only. --lan opens it to the local network.
 // Another node:http server can host the same rooms: import { attach } from './server/index.mjs'; attach(httpServer).
@@ -13,6 +13,7 @@ import { Hub } from './rooms.mjs';
 import { prepare } from './rules.mjs';
 import { staticHandler } from './static.mjs';
 import { attach as attachVoice } from './voice/voice.mjs';
+import { attach as attachLink } from './link/index.mjs';
 import { NET } from '../src/net/protocol.js';
 
 const GAME = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -69,7 +70,7 @@ export function attach(server, opts = {}) {
 }
 
 /** The standalone server. Resolves to { server, coop, port, urls, close() } once it listens. */
-export async function serve({ port = 8781, lan = false, root = GAME, hosts = [], ...opts } = {}) {
+export async function serve({ port = 8781, lan = false, root = GAME, hosts = [], data = null, voice = false, ...opts } = {}) {
   const files = staticHandler(root);
   // no sign-in here: the page may open the save kept in this browser, on whichever device it runs (src/account.js)
   const answer = (req, res) => {
@@ -81,7 +82,11 @@ export async function serve({ port = 8781, lan = false, root = GAME, hosts = [],
   server.on('clientError', (_e, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else socket.destroy(); });
   server.maxConnections = 1024;
   const coop = attach(server, { lan, hosts, ...opts }), named = hosts.map((h) => h.toLowerCase());
-  attachVoice(server, { hosts: () => [...named, ...(lan ? [...lanAddresses(), hostname().toLowerCase()] : [])], log: opts.log || undefined });     // live replies, where this machine can give them
+  const names = () => [...named, ...(lan ? [...lanAddresses(), hostname().toLowerCase()] : [])];
+  // live replies from Apple's model on this Mac, only when asked for and only for this computer; the released package has no _mac folder
+  if (voice) attachVoice(server, { engine: (await import('./voice/_mac/apple.mjs')).apple({ log: opts.log || undefined }), hosts: names, log: opts.log || undefined });
+  if (data) { const store = await import('./store.mjs'); store.attach(server, { store: store.open(path.resolve(data), { log: opts.log || undefined }), hosts: names, log: opts.log || undefined }); }
+  attachLink(server, { hosts: names, log: opts.log || null });     // The Creator without an account: a player's own AI app works on their own world through their tab (LINK.md)
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, lan ? '0.0.0.0' : '127.0.0.1', ok); }).catch((err) => { coop.close(); throw err; });
   const p = server.address().port;
   return { server, coop, port: p, urls: ['http://127.0.0.1:' + p + '/', ...(lan ? lanAddresses().map((a) => 'http://' + a + ':' + p + '/') : [])],
@@ -91,18 +96,22 @@ export async function serve({ port = 8781, lan = false, root = GAME, hosts = [],
 // ---- command line ---------------------------------------------------------------------------------------------------------
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const hosted = await (await import('./hosted.mjs')).start(GAME, attach);      // false unless this is a packed release
-  const args = process.argv.slice(2), known = new Set(['--port', '--lan', '--host', '--sandbox', '--log', '--help']);
+  const args = process.argv.slice(2), known = new Set(['--port', '--lan', '--host', '--data', '--voice', '--sandbox', '--log', '--help']);
   const hosts = args.flatMap((a, k) => (a === '--host' ? [args[k + 1] || ''] : [])), badHost = hosts.some((h) => !/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(h));
   const i = args.indexOf('--port'), port = i < 0 ? 8781 : Number(args[i + 1]);
-  const odd = args.find((a, k) => !known.has(a) && !(i >= 0 && k === i + 1) && args[k - 1] !== '--host');
-  if (args.includes('--help') || odd || badHost || !Number.isInteger(port) || port < 0 || port > 65535) {
-    console.log((odd ? 'Unknown option ' + odd + '\n' : badHost ? '--host needs a plain host name, without http:// or a port.\n' : '') + 'node server/index.mjs [--port 8781] [--lan] [--host <name>]... [--sandbox] [--log]\n' +
-      '  --lan      let other devices on this network join (default: this computer only)\n  --host     a further name this server is reached by, such as its DNS name; may be repeated\n  --sandbox  allow free teleports and setting the clock\n  --log      print when rooms open and close (never names or chat)');
-    process.exit(odd || badHost ? 1 : 0);
+  const d = args.indexOf('--data'), data = d < 0 ? null : args[d + 1] || '';
+  const odd = args.find((a, k) => !known.has(a) && !(i >= 0 && k === i + 1) && args[k - 1] !== '--host' && !(d >= 0 && k === d + 1));
+  const lonely = args.includes('--voice') && (args.includes('--lan') || hosts.length) ? '--voice is for this computer only and cannot be used with --lan or --host.\n' : '';
+  if (args.includes('--help') || odd || badHost || lonely || data === '' || !Number.isInteger(port) || port < 0 || port > 65535) {
+    console.log((odd ? 'Unknown option ' + odd + '\n' : badHost ? '--host needs a plain host name, without http:// or a port.\n' : lonely || (data === '' ? '--data needs a folder.\n' : '')) + 'node server/index.mjs [--port 8781] [--lan] [--host <name>]... [--data <folder>] [--voice] [--sandbox] [--log]\n' +
+      '  --lan      let other devices on this network join (default: this computer only)\n  --host     a further name this server is reached by, such as its DNS name; may be repeated\n' +
+      '  --data     keep players\' journeys in this existing folder as well as in their browsers\n  --voice    live replies from Apple\'s model on this Mac (this computer only)\n' +
+      '  --sandbox  allow free teleports and setting the clock\n  --log      print when rooms open and close (never names or chat)');
+    process.exit(odd || badHost || lonely || data === '' ? 1 : 0);
   }
   const lan = args.includes('--lan');
   if (!hosted) try {
-    const s = await serve({ port, lan, hosts, notice: (t) => console.log('  ' + t), sandbox: args.includes('--sandbox'), log: args.includes('--log') ? (t) => console.log(new Date().toISOString() + ' ' + t) : null });
+    const s = await serve({ port, lan, hosts, data, voice: args.includes('--voice'), notice: (t) => console.log('  ' + t), sandbox: args.includes('--sandbox'), log: args.includes('--log') ? (t) => console.log(new Date().toISOString() + ' ' + t) : null });
     console.log('Aglitica is running.\n  Play here:  ' + s.urls[0]);
     if (lan) console.log(s.urls.length > 1 ? s.urls.slice(1).map((u) => '  On this network:  ' + u).join('\n') + '\n  Anyone on this network who has a room code can join. Set a room password on a shared network.' : '  No network address was found.');
     else console.log('  Only this computer can connect. Add --lan to play with others on your network.');

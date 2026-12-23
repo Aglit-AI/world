@@ -8,7 +8,8 @@ import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { staticHandler } from './static.mjs';
 import { attach as attachVoice } from './voice/voice.mjs';
-import { remote } from './voice/engine.mjs';
+import { attach as attachLink } from './link/index.mjs';
+import { remote } from './voice/remote.mjs';
 
 /** An https origin written exactly the way browsers send it, or an error. */
 export function exactOrigin(v) {
@@ -35,9 +36,12 @@ export async function start(root, attach) {
   const last = (req) => String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
   // without that header every player shares the proxy's address, so the per-address limit is then the server's own limit
   coop = attach(server, cfg.forwarded === true ? { origin, maxLinks: 256, maxPerIp: 16, ipOf: last } : { origin, maxLinks: 256, maxPerIp: 256 });
-  // live replies come from the reply service on a Mac (server/voice/service.mjs); without these two settings the characters keep to their written lines
+  attachLink(server, cfg.forwarded === true ? { origin, ipOf: last } : { origin });     // The Creator link (LINK.md 6 lists the paths a proxy must pass)
+  // live replies come from the reply service on a Mac (server/voice/_mac/service.mjs); without these two settings the characters keep to their written lines
   const { AGLIT_VOICE_URL: url, AGLIT_VOICE_TOKEN: token } = process.env;
   if (url && token) attachVoice(server, { origin, engine: remote({ url, token }), playerOf: (req) => last(req) || req.socket.remoteAddress || '?' });
+  // players' journeys, kept in the one data folder the hosting gives (its own small disk); without it they stay in each browser
+  if (process.env.AGLIT_DATA_DIR) { const store = await import('./store.mjs'); store.attach(server, { store: store.open(process.env.AGLIT_DATA_DIR, { log: (t) => console.log(t) }), origin, ipOf: last, needAddr: true }); }
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', ok); });
   console.log('Aglitica (hosted) listens on 127.0.0.1:' + port);
   return true;

@@ -8,7 +8,7 @@
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { WHO, nameOf, persona, personOf, said, scene } from './personas.mjs';
-import { apple } from './engine.mjs';
+// This file never chooses or starts an engine: the caller gives one (remote() from ./remote.mjs, or on a Mac with --voice the local one in _mac/).
 
 export const LIMITS = {
   chars: 200,                                   // one message
@@ -50,12 +50,13 @@ function meter() {
 }
 
 /**
- * opts: engine = apple({ log }) (see engine.mjs) · origin = null (a hosted server: exactly this page origin) · hosts = [] (further host names this
+ * opts: engine (required) = remote() or, on a Mac, _mac/apple.mjs · origin = null (a hosted server: exactly this page origin) · hosts = [] (further host names this
  * server is reached by, or a function returning them) · playerOf(req) = the network address (behind a proxy: something that tells players apart) · log(line).
  */
 export function attach(target, opts = {}) {
   const { origin = null, hosts = [], playerOf = (req) => req.socket.remoteAddress || '?', log = () => {} } = opts;
-  const engine = opts.engine || apple({ log }), talks = new Map(), people = meter(), all = meter();
+  if (!opts.engine || typeof opts.engine.say !== 'function') throw new Error('voice: no reply engine was given.');
+  const engine = opts.engine, talks = new Map(), people = meter(), all = meter();
   let misses = 0, restUntil = 0;
   const status = () => (Date.now() < restUntil ? { live: false, why: 'the model does not keep up right now' } : engine.status());
   let running = false, waiting = null;           // one reply at a time and one more in line; everybody else hears "busy"
