@@ -84,18 +84,30 @@ function motion(st) {
   }
 }
 
+// Felele carries a longbow even in the portrait booth, before the village loads.
+const archer = HEROES.niv.model;
+const felele = {
+  ...archer, height: 1.72, skin: '#bc805d',
+  hair: { ...archer.hair, style: 'ponytail', color: '#24283e', shade: '#111427' },
+  eyes: { ...archer.eyes, color: '#ffbd4a', brow: 'arched' },
+  outfit: { ...archer.outfit, top: '#185358', trim: '#edac49', bottom: '#162b3c', gloves: '#422b31',
+    cape: { color: '#113c3d', inner: '#df792c', length: 0.75 }, skirt: false },
+  extras: ['hood', 'satchel'],
+  weapon: { type: 'bow', a: '#542e25', b: '#ffc85a', glow: '#84ffdf' },
+};
+
 export function make(kind, choice, scene, { portrait = false } = {}) {
   if (kind.id === 'brianton') return snail(kind, scene);
   const id = kind.id.slice(4), lantern = id === 'mikelex';
   // The title can be visible before the town has registered its schedules.
   if (id === 'jichen' && !NPCS[id]) dress();
-  const model = NPCS[id]?.model || (LOOKS[id] ? modelOf(id) : id === 'carshiv' ? runner :
+  const model = id === 'felele' ? felele : NPCS[id]?.model || (LOOKS[id] ? modelOf(id) : id === 'carshiv' ? runner :
     id === 'jichen' ? healer : lantern ? { height: 1.6 } : null);
   if (!model) throw new Error('Missing villager ' + id);
   // The photo booth uses the quick, colour-matched body. Only the selected
   // villager needs to queue the costume, hair and high-detail face.
   const armed = (m) => buildHumanoid({ ...m, weapon: HEROES.sorrel.model.weapon });
-  const h = lantern ? buildLantern() : portrait && !specialBody(id) ? buildHumanoid(model, { npc: true }) : buildVillager(id, model, armed);
+  const h = model === felele ? buildHumanoid(model) : lantern ? buildLantern() : portrait && !specialBody(id) ? buildHumanoid(model, { npc: true }) : buildVillager(id, model, armed);
   const root = h.root;
   const group = new Group();
   group.add(root); scene.add(group);
@@ -134,7 +146,7 @@ export function make(kind, choice, scene, { portrait = false } = {}) {
         h.setAnim(a ? 'wave' : name === 'sprint' ? 'run' : name);
       } else {
         if (h.weapon) {
-          if (st.weapon && h.wtype !== st.weapon) rearm(h, st.weapon);
+          if (model !== felele && st.weapon && h.wtype !== st.weapon) rearm(h, st.weapon);
           stowWeapon(h, !a && !st.fight);
         }
         h.setAnim(name, a ? { dur: a.dur, restart: a !== last } : undefined);

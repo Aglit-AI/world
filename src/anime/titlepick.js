@@ -59,7 +59,7 @@ function showCreature(id, dt) {
   preview.show(true); preview.update(dt);
 }
 
-const LINE = { shivmel: 'Winged desert camel', shijade: 'Jade moth fox', kellers: 'Peach cloud bunny', somfong: 'Sunset owl seal', npc_magda_thole: 'Lighthouse bear', npc_rook_dannick: 'Carved wooden guard', npc_quill_haverby: 'Scholar of ruins', npc_cobb_merriday: 'Traveling coffee maker', enemy_zean: 'Knitting monster · Cross Stitch', npc_rachel: 'Keeper of maps and old stones', npc_ash: 'Post rider · Bramble', npc_cindy: 'Bike builder · Shop bike', npc_brindle: 'Merchant · With Mr. Brianton', brianton: 'Pack snail · Sorrel’s moves', sorrel: 'Fire sword · Close combat', maren: 'Briar glaive · Healing', niv: 'Frost bow · Long range', tock: 'Storm orbs · Area attacks' };
+const LINE = { npc_felele: 'Sniper · Hold attack for a piercing shot', shivmel: 'Winged desert camel', shijade: 'Jade moth fox', kellers: 'Peach cloud bunny', somfong: 'Sunset owl seal', npc_magda_thole: 'Lighthouse bear', npc_rook_dannick: 'Carved wooden guard', npc_quill_haverby: 'Scholar of ruins', npc_cobb_merriday: 'Traveling coffee maker', enemy_zean: 'Knitting monster · Cross Stitch', npc_rachel: 'Keeper of maps and old stones', npc_ash: 'Post rider · Bramble', npc_cindy: 'Bike builder · Shop bike', npc_brindle: 'Merchant · With Mr. Brianton', brianton: 'Pack snail · Sorrel’s moves', sorrel: 'Fire sword · Close combat', maren: 'Briar glaive · Healing', niv: 'Frost bow · Long range', tock: 'Storm orbs · Area attacks' };
 let matches = ORDER.map((_, i) => i);
 
 const S = { sel: 1, edited: false, fresh: true, last: null, names: {}, checked: false, shown: false, pad: {}, down: null, t: 0, cast: null, lineT: 0 };
@@ -353,7 +353,7 @@ export function chosen() {
   if (!S.checked) readSave();
   const id = ORDER[S.sel];
   const name = cleanName(input?.value) || S.last?.name || (S.suggestion ??= randomName());
-  return { id: KIND[id] ? 'sorrel' : id, name, tag: tagInput?.value, shape: form(id), fresh: S.fresh, last: S.last?.id };
+  return { id: id === 'npc_felele' ? 'niv' : KIND[id] ? 'sorrel' : id, name, tag: tagInput?.value, shape: form(id), fresh: S.fresh, last: S.last?.id };
 }
 
 G.sys.titlepick = { update, hide, chosen };

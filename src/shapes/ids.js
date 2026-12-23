@@ -52,6 +52,7 @@ export const VILLAGERS = Object.freeze({
   pim_sootwick: 'Pim Sootwick',
   baro_thum: 'Baro Thum',
   ysa_mirl: 'Ysa Mirl',
+  felele: 'Felele',
 });
 
 // Keep the server independent of huntdata.js, which installs game hooks.

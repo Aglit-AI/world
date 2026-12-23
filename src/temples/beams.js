@@ -16,7 +16,7 @@ export function turn(kind, d) {
 // screen to push aside, then test everything at once. The hall turns the same mirrors on the guardian.
 export const ROOMS = [
   { id: 'r1', name: 'Hall of the First Light', z0: -570, src: [0, 3, 0], need: ['goal'],
-    hint: 'Turn the mirror so the lamp light reaches the socket.',
+    hint: 'Turn the mirror so the dwamp light reaches the socket.',
     pieces: [
       { id: 'm', t: 'mirror', at: [3, 3], states: ['/', '\\'], s: 0 },
       { id: 'goal', t: 'socket', at: [3, 6] },

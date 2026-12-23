@@ -20,7 +20,7 @@ export const ROAD_FOLK = [
     asks: [
       { item: 'lore_leaf', n: 1, pay: 260, text: 'Have you a Lore Leaf you have finished with? I am trying to put a whole patrol journal back together.', where: 'Chests, mostly. Old Wardens hid their notes the way squirrels do.', thanks: 'Page ninety-one! It says... "Rained. Boots wet." Magnificent!' },
       { item: 'cracked_mask', n: 2, text: 'I believe the marks on Gloomkin masks are LETTERS. I need two that match.', where: 'Any camp of theirs, once they have left it.', thanks: 'Look, the same sign! It means "mine"! Or "soup"! Oh, this is a great day!' },
-      { item: 'lamp_oil', n: 1, text: 'I read at night, and my lamp is as dry as my first book.', where: 'Gloomkin steal it. You could steal it back. It is not theft, it is a citation.', thanks: 'Light! Another whole chapter! You have ruined my sleep, thank you.' },
+      { item: 'lamp_oil', n: 1, text: 'I read at night, and my dwamp is as dry as my first book.', where: 'Gloomkin steal it. You could steal it back. It is not theft, it is a citation.', thanks: 'Light! Another whole chapter! You have ruined my sleep, thank you.' },
     ],
     storyText: 'What got you started with ruins?',
     story: [
@@ -56,7 +56,7 @@ export const ROAD_FOLK = [
     story: [
       ['There was a girl who could not remember faces. Not one. Not her mother\'s. So she learned everybody by their story instead.', 'She would ask a stranger, "Which one are you?" And they would tell her. And then she knew them for ever.'],
       ['One day a man came who said: "I have no story." She did not know what to do. She could not see him at all.', 'So she gave him one of hers. It was the one about the lark. It suited him very well.'],
-      ['He wore it for forty years. He told it so well that everyone believed it was his. When he died, it came back to her. It was much better by then.', 'I still cannot remember a face, dear. But you are the one with the lamps. This was his. Go on, take it. It wants to be carried.'],
+      ['He wore it for forty years. He told it so well that everyone believed it was his. When he died, it came back to her. It was much better by then.', 'I still cannot remember a face, dear. But you are the one with the dwamps. This was his. Go on, take it. It wants to be carried.'],
     ],
     gift: ['lantern_cake', 2],
     chats: [
@@ -81,7 +81,7 @@ export const ROAD_FOLK = [
     gossip: ['Squatters at Crownfoot sleep by day. Go at noon. I am only saying.', 'The gate at the end of the causeway opened a finger wide last week. It was not me. I measured.', 'If a thing up there is winding up to hit you, do not step back. Step in, and meet it. That is all I know about fighting.'],
     asks: [
       { item: 'wardens_flatbread', n: 2, text: 'Ration bread. Two. I cannot eat the good kind, it makes me suspicious.', where: 'Warden\'s Flatbread. Pella has it, or two ears of wheat and a pot.', thanks: 'Tastes like boot. Perfect.' },
-      { item: 'lamp_oil', n: 2, text: 'I keep one lamp lit on this road. It is not a duty. I had oil. Now I do not.', where: 'Gloomkin at the old camps. They will have it.', thanks: 'Good. ... Do not tell Sabina there is a lamp here. She will come all this way to see it.' },
+      { item: 'lamp_oil', n: 2, text: 'I keep one dwamp lit on this road. It is not a duty. I had oil. Now I do not.', where: 'Gloomkin at the old camps. They will have it.', thanks: 'Good. ... Do not tell Sabina there is a dwamp here. She will come all this way to see it.' },
       { item: 'cracked_mask', n: 3, text: 'Three masks. Proof that they are thinning out. For my report. I do not have to write a report. I am writing one.', where: 'Off the raiders. Any of them.', thanks: 'Three. Noted. Signed. ... There is nobody to send it to. Good work, though.' },
     ],
     storyText: 'Nomi says I should ask about the bridge.',
@@ -103,14 +103,14 @@ export const ROAD_FOLK = [
     day: [[5, -154, 437.6, 0.3, 'work'], [9, -158.6, 440.6, -0.6, 'watch'], [12, -155.4, 434.8, 1.4, 'eat'], [14, -160.6, 436, -1.2, 'work'], [17.5, -154.4, 440, 0.2, 'watch'], [23, 'in']],
     first: ['SHE IS A GOOD LIGHT! Sorry. SORRY. I am used to the wind.', 'Liz. That tower is mine. Three hundred and twelve steps. I know, because my knees keep the count.'],
     hello: ['Two sails this morning. One waved. I waved back. That is a full day.', 'I dreamed the light went out. So I got up and stood next to it.', 'Company! I had a speech ready. I gave it to a gull.'],
-    morning: 'Lamp out, curtains drawn, kettle on. The sea can look after herself until dusk.',
+    morning: 'Dwamp out, curtains drawn, kettle on. The sea can look after herself until dusk.',
     evening: 'There she goes. Once round every nine seconds. Somebody out there just breathed out.',
     weather: { rain: 'Soft weather. Hardly worth a hat.', storm: 'NOW we earn our keep! Look at her swing!', mist: 'I ring the hand bell in this. Three and one. It means: rocks, love, rocks.', clear: 'You can see Tuffet Rock and the Kettle both. There is smoke on the Kettle. There should not be.' },
     barks: ['Nine seconds. Always nine.', 'Get off my rail, you feathered lout!', 'Tide is turning.', 'Three hundred and TWELVE.'],
     doing: { work: ['Brass wants rubbing. Brass always wants rubbing.'], watch: ['See that line where the water goes dark? Do not swim there.'], eat: ['Fish pie. The gulls and I have an agreement.'] },
-    gear: { any: 'Salt will eat that. Grease it. No, more.', fine: 'I could put that up in the lamp room, and ships would steer by it.', bow: 'Could you hit a gull? No! I am asking so that you will NOT.' },
+    gear: { any: 'Salt will eat that. Grease it. No, more.', fine: 'I could put that up in the dwamp room, and ships would steer by it.', bow: 'Could you hit a gull? No! I am asking so that you will NOT.' },
     hears: ['meadow'],
-    gossip: ['A man in a small boat goes round and round out there at night with no lamp. I have written to him. In light. He has not answered.', 'There are two islets off this shore, and one of them moved. I have it in the log.', 'Pip Tansy\'s father sails the Long Patience. She passes here on the ninth. I dip the light for the boy.'],
+    gossip: ['A man in a small boat goes round and round out there at night with no dwamp. I have written to him. In light. He has not answered.', 'There are two islets off this shore, and one of them moved. I have it in the log.', 'Pip Tansy\'s father sails the Long Patience. She passes here on the ninth. I dip the light for the boy.'],
     asks: [
       { item: 'lamp_oil', n: 4, text: 'She drinks like a sailor, my light. Four flasks would see us to the new moon.', where: 'The Gloomkin at Lampbreaker\'s Hollow have been in my shed.', thanks: 'Hear her purr! That is four nights with nobody on the rocks.' },
       { item: 'silverfin', n: 3, text: 'I owe a gull three Silverfin. We had a bet. I do not want to talk about it.', where: 'Any reedy shallows.', thanks: 'There. PAID. Look at him. He is smug.' },
@@ -120,7 +120,7 @@ export const ROAD_FOLK = [
     story: [
       ['Everybody asks. They ask it in the voice that you would use for a sick dog.', 'I had six brothers, love. SIX. I came here for the peace and quiet.'],
       ['The first winter, a boat came at me in fog. I rang, and I swung the light, and I screamed myself hoarse. She turned with a yard to spare.', 'I never learned her name. I only know there were people singing on board, and they did not stop. They never knew.'],
-      ['So that is what it is. Every night, people go by and do not drown, and they never know. It is the best secret there is. How could you be lonely, with that?', 'You do the same, with your lamps. I know my own kind. Here. It washed up, and I have been saving it for somebody who would understand.'],
+      ['So that is what it is. Every night, people go by and do not drown, and they never know. It is the best secret there is. How could you be lonely, with that?', 'You do the same, with your dwamps. I know my own kind. Here. It washed up, and I have been saving it for somebody who would understand.'],
     ],
     gift: ['starsteel_ingot', 2],
     chats: [{ with: 'cobb_merriday', reach: 9, lines: ['What is today\'s tea, then?', 'Smoke, sea salt and a little orange.', 'You have made a cup of my coat.'] }],

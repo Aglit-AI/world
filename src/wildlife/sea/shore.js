@@ -95,7 +95,7 @@ export const SHORE = [
   },
   {
     id: 'lanternwhelk', name: 'Lanternwhelk', biome: 'shore', where: 'the beaches', small: true, size: 1.2, herd: [2, 4], herds: 5, babies: 2, ...TIDE,
-    gait: 'glide', speed: 0.22, seg: 16, temper: 'shy', swims: true, habits: ['look', 'stalks', 'graze', 'stalks'], flee: { style: 'lamp', way: 'pulls its head in and puts out its lamp', at: 2, loud: 8, speed: 0.05, secs: 4 },
+    gait: 'glide', speed: 0.22, seg: 16, temper: 'shy', swims: true, habits: ['look', 'stalks', 'graze', 'stalks'], flee: { style: 'lamp', way: 'pulls its head in and puts out its dwamp', at: 2, loud: 8, speed: 0.05, secs: 4 },
     voice: { kind: 'own', f: 520, len: 1.1, vol: 0.35 }, call(g, f, L, { osc }) { osc(g, 'sine', f, f * 1.02, 0, L, 0.01, 5, 0.6); osc(g, 'sine', f * 2.76, f * 2.76, 0, L * 0.5, 0, 7, 0.25); osc(g, 'sine', f * 1.5, f * 1.5, L * 0.35, L * 0.6, 0.01, 5, 0.35); },
     food: ['fen_lotus', 'glowcap'], fight: { level: 2, hp: 150, def: 60, feeds: 2 },
     line: 'Climbs the highest rock at dusk, which takes until dawn, and is very proud of the view.', model: lanternwhelk, move: lamp,

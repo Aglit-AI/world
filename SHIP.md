@@ -1,4 +1,4 @@
-# Shipping Aglitica
+# Shipping Dwamptopia
 
 A merge to `main` ships by itself as far as a private candidate. Players only see a new version after the owner approves it.
 The steps are in `.aglit/pipelines.yaml`; each one is `bash tools/ship/ship.sh <step>`.

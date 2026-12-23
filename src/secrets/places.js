@@ -101,11 +101,11 @@ export const SECRETS = [
 
   // ---- Merrow's letters, read in any order; all eight together tell the story ----
   { id: 'sl_1', kind: 'letter', page: 1, x: 175, z: 215,
-    text: 'Tilde, the waylamps are dimming again and nobody in Dwampville will say why. I am going out to look. Keep the kettle warm. Merrow.' },
+    text: 'Tilde, the waydwamps are dimming again and nobody in Dwampville will say why. I am going out to look. Keep the kettle warm. Merrow.' },
   { id: 'sl_2', kind: 'letter', page: 2, x: -290, z: 10,
-    text: 'Tilde, I found stones up here that hum when the wind drops. They hum the same note as the lamps used to. That cannot be chance. M.' },
+    text: 'Tilde, I found stones up here that hum when the wind drops. They hum the same note as the dwamps used to. That cannot be chance. M.' },
   { id: 'sl_3', kind: 'letter', page: 3, x: -475, z: -235,
-    text: 'There were people here before the village. Old Tock calls them the Kettlers: they sang to stone, and the stone kept their songs. I think the lamps were one of their songs. M.' },
+    text: 'There were people here before the village. Old Tock calls them the Kettlers: they sang to stone, and the stone kept their songs. I think the dwamps were one of their songs. M.' },
   { id: 'sl_4', kind: 'letter', page: 4, x: 180, z: -330,
     text: 'I woke one of their machines today, Tilde. Brass rings, all turning. It pointed at the weather before the weather came. I sat beside it until dark. M.' },
   { id: 'sl_5', kind: 'letter', page: 5, x: 470, z: 57,
@@ -113,7 +113,7 @@ export const SECRETS = [
   { id: 'sl_6', kind: 'letter', page: 6, x: 338, z: 131,
     text: 'The fen bellows breathe on their own at night. I slept by one and dreamed of a choir under the water. Tilde, I am not frightened. That surprises me. M.' },
   { id: 'sl_7', kind: 'letter', page: 7, x: -150, z: 60,
-    text: 'I understand now. The lamps dim when the old songs go unsung. Every stone I turn, every handle, every hollow I open, the lamps burn a little brighter. M.' },
+    text: 'I understand now. The dwamps dim when the old songs go unsung. Every stone I turn, every handle, every hollow I open, the dwamps burn a little brighter. M.' },
   { id: 'sl_8', kind: 'letter', page: 8, x: 52, z: 58,
     text: 'I will not come home yet, Tilde. Someone has to keep singing. If you find these pages, follow them, and keep the island bright with me. Your sister, Merrow.' },
 ];

@@ -32,7 +32,7 @@ export const SMASH = { rankFor: { small: 0, elite: 1, boss: 2 }, dropBack: 1, co
 // -----------------------------------------------------------------------------
 const mat = (id, name, rarity, icon, desc, extra) => Object.assign({ id, name, type: 'material', rarity, icon, desc }, extra || {});
 export const SYS_ITEMS = {
-  lampwood:      mat('lampwood', 'Lampwood', 1, 'board', 'Fallen boughs from the trees that lean toward Waylamps. Light, straight, and faintly warm.', { price: 8, sell: 2 }),
+  lampwood:      mat('lampwood', 'Lampwood', 1, 'board', 'Fallen boughs from the trees that lean toward Waydwamps. Light, straight, and faintly warm.', { price: 8, sell: 2 }),
   ragstone:      mat('ragstone', 'Ragstone', 1, 'plate', 'Torn-edged grey stone. Half the walls of Dwampville are made of it. The other half are made of arguments.', { price: 8, sell: 2 }),
   slip_clay:     mat('slip_clay', 'Slip Clay', 1, 'pot', 'Blue-grey bank clay. It remembers every thumb that ever touched it.', { price: 10, sell: 3 }),
   reed_tuft:     mat('reed_tuft', 'Reed Tuft', 1, 'wheat', 'Tough stems that split into good thread. Itchy in every season.', { price: 6, sell: 2 }),
@@ -129,7 +129,7 @@ export const SIGNALS = {
   minding_knot: sig('minding_knot', 'Minding-Knot', 'latch', 'flat', 'none', ['L', 'R'], ['F'], '#cabcff', 'Left ties it on, right unties it. It keeps its mind in between.'),
   // outputs
   hush_door:  sig('hush_door', 'Hush Door', 'door', 'door', 'door', ['*'], [], '#c99a62', 'Two blocks tall. Opens by hand or by signal, without a creak.', { use: 'door', tall: 2 }),
-  paper_lamp: sig('paper_lamp', 'Paper Lamp', 'lamp', 'device', 'post', ['*'], [], '#ffd98a', 'Glows on its own; wire it and it waits to be told.', { light: { color: '#ffd98a', r: 9 } }),
+  paper_lamp: sig('paper_lamp', 'Paper Dwamp', 'lamp', 'device', 'post', ['*'], [], '#ffd98a', 'Glows on its own; wire it and it waits to be told.', { light: { color: '#ffd98a', r: 9 } }),
   riser:      sig('riser', 'Riser', 'lift', 'device', 'full', ['*'], [], '#5fd6e0', 'While on, pushes a stone top up to three blocks high with whatever is standing on it.', { reach: 3, speed: 1.6, tough: 2 }),
   flinger:    sig('flinger', 'Flinger', 'launcher', 'device', 'half', ['*'], [], '#ffb03a', 'A sprung tray. Tosses heroes, foes and loose things the way it faces when a signal arrives.', { tossUp: 13, tossOut: 9, coolSec: 0.8 }),
   jabstone:   sig('jabstone', 'Jabstone', 'jab', 'flat', 'none', ['*'], [], '#e8432e', 'Blunt stone thumbs that jab upward when a signal arrives. Foes only.', { mult: 0.9, poise: 14, coolSec: 1.2, r: 1.1 }),
@@ -386,7 +386,7 @@ export const SPARRING = { // Nanny Knock, the practice post. Never hurts; plays 
 // -----------------------------------------------------------------------------
 // Main theme "The Lamp Left Burning", E minor leaning to G, 3/4, sixteen bars. Every bar sums to 3 beats.
 export const THEME = {
-  id: 'lamp_left_burning', name: 'The Lamp Left Burning', key: 'Em', meter: [3, 4], bpm: 92,
+  id: 'lamp_left_burning', name: 'The Dwamp Left Burning', key: 'Em', meter: [3, 4], bpm: 92,
   cell: [[76, 2], [78, 1], [71, 3]],       // the first two bars: a step up, then a fifth down. Every cue quotes this shape.
   bars: [
     [[76, 2], [78, 1]], [[71, 3]], [[74, 1.5], [72, 0.5], [69, 1]], [[71, 3]],
@@ -474,7 +474,7 @@ export const SYS_DIALOGUES = {
     ['tuppence', "There is no wrong staircase. There are only surprising ones."],
   ] },
   tup_door: { lines: [
-    ['tuppence', "You have the cord! The little lamp by the shed is an Everwick. It is always on. The door only wants to hear from it."],
+    ['tuppence', "You have the cord! The little dwamp by the shed is an Everwick. It is always on. The door only wants to hear from it."],
     ['tuppence', "Put the Tugcord beside the wick, run Glowthread to the door, and pull."],
   ] },
   tup_shuttle: { lines: [
@@ -482,7 +482,7 @@ export const SYS_DIALOGUES = {
     ['tuppence', "Hoist the wheels onto that panel and stitch them. Then get the drum onto the Footstone over there. Roll it, carry it, argue with it."],
   ] },
   tup_backbell: { lines: [
-    ['tuppence', "Look at that lamp go. Right. This is the Backbell. It has a crack in it, so it rings a little bit into yesterday."],
+    ['tuppence', "Look at that dwamp go. Right. This is the Backbell. It has a crack in it, so it rings a little bit into yesterday."],
     ['tuppence', "That big slab was level with the perch until just now. Stand on it. Ring it. Try to look as if you expected it."],
   ], actions: [['flag', 'sys_backbell']] },
   tup_spar: { lines: [
@@ -510,7 +510,7 @@ export const SYS_QUESTS = {
       { text: 'Bring a signal to the shed door', objectives: [flag('sys_door', 'Open the shed with a signal', 24.5, 316.5)] },
       { text: 'Take the Wayshuttle from the shed', say: 'tup_shuttle', objectives: [flag('sys_shuttle', 'Take the Wayshuttle', 23.5, 318.5)] },
       { text: 'Stitch a cart and weigh down the Footstone', objectives: [flag('sys_cart', 'Stitch two wheels to the panel', 28.5, 316.5), flag('sys_plate', 'Rest the drum on the Footstone', 26.5, 313.5)] },
-      { text: 'Show Tuppence the lit lamp', objectives: [{ type: 'talk', npc: 'tuppence', dialogue: 'tup_backbell' }] },
+      { text: 'Show Tuppence the lit dwamp', objectives: [{ type: 'talk', npc: 'tuppence', dialogue: 'tup_backbell' }] },
       { text: 'Ring the slab and ride it back up', say: 'tup_spar', objectives: [flag('sys_ride', 'Reach the perch', 21, 309)] },
       { text: 'Spar with Nanny Knock', objectives: [flag('sys_parry', 'Parry three blows', 28.6, 313.9), flag('sys_reprise', 'Answer with a Reprise', 28.6, 313.9)] },
       { text: 'Tell Tuppence you are finished', objectives: [{ type: 'talk', npc: 'tuppence', dialogue: 'tup_end' }] },

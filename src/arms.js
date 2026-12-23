@@ -34,6 +34,7 @@ export const canParry = (type) => type === 'sword' || type === 'glaive' || type 
 export const isRanged = (type) => { const s = STYLES.get(type); return !!s && s.normal[0].hits[0].shape.type === 'proj'; };
 
 export function weaponTypeOf(heroId) {
+  if (G.world?.shape?.s === 'npc_felele' && heroId === G.player?.heroId) return 'bow';
   const h = G.party && G.party.heroes && G.party.heroes[heroId], w = h && weaponByUid(h.weapon), d = w && WEAPONS[w.id];
   return d && STYLES.has(d.type) ? d.type : (HEROES[heroId] || HEROES.sorrel).weaponType;
 }

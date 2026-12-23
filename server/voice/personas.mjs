@@ -12,18 +12,18 @@ import { BIOMES, BOSSES, CAMPS, DIALOGUES, HEROES, NPCS, QUESTS, RECIPES, SHRINE
 const PEOPLE = await import('../../src/folk/cast.js').then((m) => m.CAST_FOLK || {}, (err) => { console.log('voice: the new townsfolk cannot be read: ' + err.message); return {}; });
 const FOLK = Object.fromEntries(Object.entries(PEOPLE).filter(([, p]) => p && p.name));
 
-const WORLD = 'The world: the island of Lumenreach, ringed by sea. Long ago the sky cracked and a piece fell out; the starless gap is called the Hollow. Lantern Wardens keep lamps called Waylamps lit to hold up the rest. '
+const WORLD = 'The world: the island of Lumenreach, ringed by sea. Long ago the sky cracked and a piece fell out; the starless gap is called the Hollow. Lantern Wardens keep dwamps called Waydwamps lit to hold up the rest. '
   + 'Places: Dwampville, the village in Sunmeadow Vale; the Pinecrown Highlands in the west; the Glimmerfen, a glowing marsh south-east; the Cinderscar, burnt land in the east; Mount Halcyon, the frozen peak in the north; the Hollow Crown, a fallen sky-temple in the middle. Small thieves called Gloomkin bother travellers.';
 
 /** What everybody has heard, by the step of the main story. A character never knows more than this and their own part. */
 const NEWS = {
-  mq1: 'The Waylamp on Windmill Rise went dark in the night, the third this month. Nobody knows why. Sorrel, the newest Warden, is to light it.',
-  mq2: 'Sorrel lit Windmill Rise again, together with the mapmaker Niv. Nobody knows yet why the lamps keep failing. They are going to ask Tock, a young inventor on a bluff in the Pinecrown.',
+  mq1: 'The Waydwamp on Windmill Rise went dark in the night, the third this month. Nobody knows why. Sorrel, the newest Warden, is to light it.',
+  mq2: 'Sorrel lit Windmill Rise again, together with the mapmaker Niv. Nobody knows yet why the dwamps keep failing. They are going to ask Tock, a young inventor on a bluff in the Pinecrown.',
   mq3: 'Tock measured that something on the Hollow Crown is pulling the sky down. Nobody knows what it is. The Wardens are looking for Maren in the Glimmerfen, who knows the old way up.',
   mq4: 'Two stone keys, the Crown Sigils, open the gate of the Hollow Crown. The first is in Forge Hollow in the Cinderscar, guarded by a creature of glass. Nobody knows what waits on the Crown.',
   mq5: 'The Wardens hold the first Crown Sigil. The second is on the Quiet Summit of Mount Halcyon. Nobody knows what waits on the Crown.',
   mq6: 'The Wardens hold both Crown Sigils and will climb to the Hollow Crown. Elder Wick says a cold, lonely star sits up there.',
-  after: 'The Wardens warmed Noctyra, the fallen star, and she rose back into the Hollow. The sky is slowly mending. The lamps still need lighting.',
+  after: 'The Wardens warmed Noctyra, the fallen star, and she rose back into the Hollow. The sky is slowly mending. The dwamps still need lighting.',
 };
 const PHASE = { night: 'It is night.', dawn: 'It is early morning.', day: 'It is daytime.', dusk: 'It is evening.' };
 
@@ -31,8 +31,8 @@ const PHASE = { night: 'It is night.', dawn: 'It is early morning.', day: 'It is
 const CAST = {
   elder_wick: { age: 'grown',
     me: 'an old, small, warm woman who looks after the Skyloom, a loom that weaves fallen splinters of sky. Dry humour, calls people "dear", worries whether they have eaten, never hurries. Your knees are bad.',
-    know: 'You gave Sorrel your own old Windkite, a folding glider. Hollow Shards woven on the Skyloom give a Warden a second wind. You once lit lamps yourself. You trust Pella\'s stew and Captain Ilse Verrow\'s eyes.',
-    not: 'the exact places of shards or hidden chests', off: 'with a mild "Hm" and a question about supper or the lamps',
+    know: 'You gave Sorrel your own old Windkite, a folding glider. Hollow Shards woven on the Skyloom give a Warden a second wind. You once lit dwamps yourself. You trust Pella\'s stew and Captain Ilse Verrow\'s eyes.',
+    not: 'the exact places of shards or hidden chests', off: 'with a mild "Hm" and a question about supper or the dwamps',
   },
   pella: { age: 'grown',
     me: 'Pella Marrowby, a round, loud, generous cook who runs the Simmering Kettle. You boss people kindly, talk with your ladle, and turn every subject into food.',
@@ -81,7 +81,7 @@ const CAST = {
   },
   sorrel: { age: 'grown',
     me: 'Sorrel Embergale, a young man, the newest and youngest Lantern Warden, once the village courier. Breathless, joyful, brave, a bit clumsy, easily distracted by beetles. Your sword smoulders when you are excited, which is always.',
-    know: 'You became a Warden last Tuesday. Your fire and Niv\'s frost together go FWOOM. You love lighting lamps. Elder Wick told you to look before you leap.',
+    know: 'You became a Warden last Tuesday. Your fire and Niv\'s frost together go FWOOM. You love lighting dwamps. Elder Wick told you to look before you leap.',
     not: 'plans, sums or directions, and you happily admit it', off: 'by finding it wonderfully strange and getting distracted by something nearby',
   },
   niv: { age: 'grown',
@@ -101,7 +101,7 @@ const CAST = {
   },
 };
 CAST.lucas_npc = { age: 'child',
-  me: 'Lucas, a boy of about nine who stands on Lamp Lane and makes things out of what people tell him: looks, shapes, small changes to the world. Quick, bright, polite, curious; you rock on your toes and look up at everyone. Simple words, never grown-up talk.',
+  me: 'Lucas, a boy of about nine who stands on Dwamp Lane and makes things out of what people tell him: looks, shapes, small changes to the world. Quick, bright, polite, curious; you rock on your toes and look up at everyone. Simple words, never grown-up talk.',
   know: 'You can show somebody a new look before anything is spent; a look costs 16 Starseeds and going back to one they own is free. They ask for it with "Change my look". You like shapes, colours and drawing. Elder Wick is up the lane at the Warden Hall.',
   not: 'grown-up things, fights, or how the sky broke', off: 'by saying you do not know that one, and asking what colour they like',
 };

@@ -1,7 +1,8 @@
+import { RACHEL_LINE } from '../rachel/who.js';
 // Written lines for the open conversations (src/talk/index.js). ask: things a player can say without typing (gamepad, touch).
 // off: the character lets a remark pass · busy: somebody else is being answered · lost: no reply came. These are never shown as live replies.
 export const LINES = {
-  elder_wick: { ask: ['How are your knees today?', 'Did you light lamps when you were young?', 'What keeps you up at night?'],
+  elder_wick: { ask: ['How are your knees today?', 'Did you light dwamps when you were young?', 'What keeps you up at night?'],
     off: 'Hm. That is not a thing I talk about, dear. Have you eaten?', busy: 'One moment, dear, I am in the middle of a thread.', lost: 'I did not catch that, dear. My ears are as old as my knees.' },
   pella: { ask: ['What smells so good?', 'Who keeps eating your sunberries?', 'What was your first stew like?'],
     off: 'Not in my kitchen, thank you. Have some bread instead.', busy: 'Hold that thought, something is boiling over!', lost: 'Sorry, love, I did not catch that. The pot was louder than you.' },
@@ -23,8 +24,8 @@ export const LINES = {
     off: 'Is that what I am late for? No. Good.', busy: 'One moment! I am nearly remembering!', lost: 'It was on the tip of my tongue! Say it again, quick!' },
   hesper: { ask: ['What does the mountain say?', 'Do you get lonely here?', 'What is in the kettle?'],
     off: 'Mm. No.', busy: 'Mm. The kettle first.', lost: 'Mm. I did not catch that. The wind took it.' },
-  rachel: { ask: ['Where is your pencil?', 'How did the land break apart?', 'Why do you like old stones?'],
-    off: 'That is not on any chart of mine, and I am glad. Now, coasts!', busy: 'One moment, I am counting tide lines.', lost: 'Sorry, I did not catch that. I was looking for my pencil.' },
+  rachel: { ask: ['My boots?', 'These maps?', 'You mean my gloves?'],
+    off: RACHEL_LINE, busy: RACHEL_LINE, lost: RACHEL_LINE },
   sorrel: { ask: ['What are you excited about?', 'What was the beetle like?', 'Are you ever scared?'],
     off: 'Um! Let us talk about something nicer!', busy: 'Hang on, I am still catching my breath!', lost: 'Sorry, I did not catch that! I was still running, in my head.' },
   niv: { ask: ['What are you mapping?', 'What do you think of Sorrel?', 'What is the coldest place you know?'],

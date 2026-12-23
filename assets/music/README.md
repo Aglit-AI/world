@@ -1,6 +1,6 @@
 # Music
 
-The recorded songs of Aglitica. `src/song.js` chooses one by where the player is and whether a fight is on; `src/audio.js`
+The recorded songs of Dwamptopia. `src/song.js` chooses one by where the player is and whether a fight is on; `src/audio.js`
 tells it what is wanted. A song loads the first time it is needed (the fight song right after the first place song), so the
 page does not wait for any of them. A missing or broken file leaves the composed score playing, as before the songs existed.
 

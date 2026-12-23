@@ -36,7 +36,7 @@ export const FLIGHT = { BACK: 30, MULT: 0.8, POISE: 24, KEEP: 20, FAR: 26 };    
 const wp = (id, name, rarity, atk, sub, passive, desc) => ({ id, name, type: 'spear', rarity, atk, sub, passive, desc });
 export const SPEARS = Object.fromEntries([
   wp('reedpoint', 'Reedpoint', 1, 18, null, null, 'A long reed, a sharp stone and a good knot. Keeps trouble at arm\'s length, and then some.'),
-  wp('lanternpike', 'Lanternpike', 2, 24, { energyRate: 0.08 }, null, 'It was made to reach the high lamps. Everything it reaches lights up a little.'),
+  wp('lanternpike', 'Lanternpike', 2, 24, { energyRate: 0.08 }, null, 'It was made to reach the high dwamps. Everything it reaches lights up a little.'),
   wp('thornlance', 'Thornlance', 3, 29, { crit: 0.07 },
     { kind: 'onKill', healFrac: 0.05, name: 'Sharp Kindness', text: 'Defeating a foe heals the wielder for 5% of max HP.' }, 'Grown, not forged. In spring the shaft tries to flower, always at a bad moment.'),
   wp('tideneedle', 'Tideneedle', 4, 34, { critDmg: 0.24 },

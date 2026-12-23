@@ -140,7 +140,7 @@ export const PERKS = {
 // -----------------------------------------------------------------------------
 /** The contract board and the gallwork bench in Dwampville. hunt.js nudges them off colliders with world.resolveCircle. */
 export const HUNT_SLATE = { id: 'hunt_slate', name: 'The Beastwrit Slate', prompt: 'Read', x: -12, z: 354, yaw: Math.PI, radius: 1.4, unlock: { questDone: 'mq1' },
-  lockedText: 'Captain Verrow has turned the slate to face the wall. "Lamps first. Livestock later."' };
+  lockedText: 'Captain Verrow has turned the slate to face the wall. "Dwamps first. Livestock later."' };
 export const HUNT_BENCH = { id: 'hunt_bench', name: 'Gallwork Bench', prompt: 'Work galls', x: 1, z: 297, yaw: 1.2, radius: 1.2, unlock: { questDone: 'mq1' },
   lockedText: 'Brannoc has hung a cloth over it. The cloth is twitching.' };
 
@@ -454,7 +454,7 @@ export const BEASTS = {
     },
     book: { silhouette: 'A small friendly light, moving away. Always moving away.', habitat: 'Glimmerfen, under whatever you were about to step on.',
       manner: 'Patient, sly, sore loser. Hears very well and sees rather badly.', tip: 'Knock the lure out first; a Skulk that cannot flash has to be brave. Volt goes through it like gossip.',
-      story: 'The fen-folk hang a lamp at the end of every jetty and paint an eye on it, so that a lost traveller can tell an honest light from the other sort: an honest light looks back. Skulks have been doing this for longer than there have been jetties. Maren says that with the gall out they sleep a whole season, and that the frogs hold what she can only describe as a party.' },
+      story: 'The fen-folk hang a dwamp at the end of every jetty and paint an eye on it, so that a lost traveller can tell an honest light from the other sort: an honest light looks back. Skulks have been doing this for longer than there have been jetties. Maren says that with the gall out they sleep a whole season, and that the frogs hold what she can only describe as a party.' },
   },
 
   // =========================================================================== II - Kilnback Rumbler
@@ -561,8 +561,8 @@ export const BEASTS = {
       antennae: [['u', 88, 2], ['g', 12, 1]], wing: [['p', 84, 1], ['c2', 10, 3], ['g', 6, 1]], tail: [['t', 87, 1], ['g', 7, 1], ['c1', 6, 4]],
     },
     book: { silhouette: 'You cannot hear anything. That is what it sounds like.', habitat: 'Mount Halcyon above the Foothold, on nights that ought to be windy.',
-      manner: 'Curious about lamps. Gentle until frightened. Frightened of nearly everything.', tip: 'Break a wing to bring it down. Fire warms it up in ways it does not enjoy. Never whistle.',
-      story: 'Hesper keeps one lamp in her upstairs window with the shutter half closed, and will not say who it is for. Lampmoths live a summer. This one has been coming to that window for eleven years, getting larger, since the night the sky fell and something cold settled in its wings. It only ever wanted the light. The gall wanted the rest.' },
+      manner: 'Curious about dwamps. Gentle until frightened. Frightened of nearly everything.', tip: 'Break a wing to bring it down. Fire warms it up in ways it does not enjoy. Never whistle.',
+      story: 'Hesper keeps one dwamp in her upstairs window with the shutter half closed, and will not say who it is for. Lampmoths live a summer. This one has been coming to that window for eleven years, getting larger, since the night the sky fell and something cold settled in its wings. It only ever wanted the light. The gall wanted the rest.' },
   },
 
   // =========================================================================== III - Skyglass Stilter
@@ -574,7 +574,7 @@ export const BEASTS = {
     speed: { walk: 3.4, run: 8.0, turn: 1.3 },
     areas: ['crownshadow_shelf', 'north_lip'], lair: 'underhang', camp: 'wf_crownside', feedAt: 'north_lip',
     senses: { sight: 34, cone: 1.2, hear: 5, forget: 20 }, mood: 'hunts',
-    look: 'A pale round body the size of a cottage, carried eight metres up on four thin legs of clear blue-violet crystal, jointed like a surveyor\'s dividers. One huge lamp-like eye underneath, ringed with gold, that swings to look at things. A translucent fin-sail on top catches a wind nobody else can feel. Below hangs a long plumb-line tail with a teardrop weight, always perfectly vertical, whatever the rest of it is doing. It steps with terrible delicacy.',
+    look: 'A pale round body the size of a cottage, carried eight metres up on four thin legs of clear blue-violet crystal, jointed like a surveyor\'s dividers. One huge dwamp-like eye underneath, ringed with gold, that swings to look at things. A translucent fin-sail on top catches a wind nobody else can feel. Below hangs a long plumb-line tail with a teardrop weight, always perfectly vertical, whatever the rest of it is doing. It steps with terrible delicacy.',
     palette: { hide: '#d8d4ee', belly: '#a99fd0', leg: '#9fb4ff', leg2: '#c9b8ff', joint: '#ffd98a', sail: '#bfefff', eye: '#ffe9a8', iris: '#7a5fd0', tail: '#8a84b8', weight: '#ffd98a', gall: '#fff4c8' },
     voice: { base: 160, formant: 1300, rough: 0.15, len: 2.4, shape: 'glass' }, music: 'hunt_high',
     rig: { plan: 'stilter', gait: 'stilts', hip: 7.4, stride: 4.6, bob: 0.22,
@@ -582,11 +582,11 @@ export const BEASTS = {
       tail: { n: 7, len: 0.85, r0: 0.16, r1: 0.12, stiff: 0.05, weight: 0.6, hang: true },
       legs: [{ id: 'foreL', at: 0.10, side: 1, out: 2.2, upper: 4.6, lower: 4.8, foot: 0.32, bend: 1, splay: 0.9 }, { id: 'foreR', at: 0.10, side: -1, out: 2.2, upper: 4.6, lower: 4.8, foot: 0.32, bend: 1, splay: 0.9 },
              { id: 'hindL', at: 0.90, side: 1, out: 2.2, upper: 4.6, lower: 4.8, foot: 0.32, bend: 1, splay: -0.9 }, { id: 'hindR', at: 0.90, side: -1, out: 2.2, upper: 4.6, lower: 4.8, foot: 0.32, bend: 1, splay: -0.9 }],
-      features: ['crystal shins with a gold ankle ring at 1.4 m (leg parts; broken: cracked and dark, chips missing)', 'lamp-eye on a gimbal under the body (part eye; broken: cracked lens, flickers)', 'fin sail (part sail; broken: torn)', 'plumb tail with teardrop weight that always hangs true (part plumb; severed at segment 5)', 'white gall set into the sail base'] },
+      features: ['crystal shins with a gold ankle ring at 1.4 m (leg parts; broken: cracked and dark, chips missing)', 'dwamp-eye on a gimbal under the body (part eye; broken: cracked lens, flickers)', 'fin sail (part sail; broken: torn)', 'plumb tail with teardrop weight that always hangs true (part plumb; severed at segment 5)', 'white gall set into the sail base'] },
     parts: [
       ...pair('foreleg', 'Fore Stilt', 'fore', 0.5, 2.8, [0.72, 0.98, 0.55], { el: { volt: 1.5 }, trip: 2300, brk: [3500], after: [1.05, 1.2, 0.85], drop: 'leg', onBreak: { weaken: { spike_step: { dmg: 0.85 }, trample: { dmg: 0.85 }, stilt_spin: { dmg: 0.85 } }, topple: true, say: 'A long bright crack. Then a long slow fall.' } }),
       ...pair('hindleg', 'Hind Stilt', 'hind', 0.5, 2.8, [0.72, 0.98, 0.55], { el: { volt: 1.5 }, trip: 2300, brk: [3500], after: [1.05, 1.2, 0.85], drop: 'leg', onBreak: { weaken: { trample: { dmg: 0.85 } }, topple: true, say: 'The far corner of the sky comes down.' } }),
-      part('eye', 'Lamp-Eye', 'head', 0.8, 0.4, [1.45, 1.30, 1.60], { brk: [2900], after: [1.2, 1.15, 1.3], drop: 'eye', flinch: 1500, onBreak: { weaken: { eye_beam: { dmg: 0.75, reach: 0.8 }, prism_scatter: { drop: [1] } }, set: { halfBlind: true }, say: 'The lens cracks. Every shadow on the shelf gains a second shadow.' } }),
+      part('eye', 'Dwamp-Eye', 'head', 0.8, 0.4, [1.45, 1.30, 1.60], { brk: [2900], after: [1.2, 1.15, 1.3], drop: 'eye', flinch: 1500, onBreak: { weaken: { eye_beam: { dmg: 0.75, reach: 0.8 }, prism_scatter: { drop: [1] } }, set: { halfBlind: true }, say: 'The lens cracks. Every shadow on the shelf gains a second shadow.' } }),
       part('pod', 'Body', 'belly', 2.0, 2.2, [0.65, 0.65, 0.65], { open: [1.40, 1.30, 1.30], back: true }),
       part('sail', 'Sail', 'back', 0.9, 2.2, [0.90, 0.80, 1.15], { brk: [3100], after: [1.0, 0.9, 1.2], drop: 'sail', back: true, onBreak: { set: { heavyStep: true }, say: 'It has lost the wind. It walks heavier now, and you can hear it coming.' } }),
       part('plumb', 'Plumb Tail', 'tail', 0.55, 1.6, [0.90, 1.0, 0.70], { sever: 4300, drop: 'tailbreak', onBreak: { disable: ['plumb_swing', 'plumb_drop'], set: { tailless: true }, say: 'Without its weight it no longer knows which way is down.' } }),
@@ -660,7 +660,7 @@ export const BEASTS = {
       atk('bound', 'Bound', 'leap', { weight: 3, range: [8, 26], wind: 0.9, act: 1.0, rec: 1.5, cd: 10, dmg: 1.8, heavy: true, knock: 9, tire: 11, stuck: 0.6, ops: [{ t: 0, op: 'leap', air: 0.9, lock: 0.32, radius: 5.2, maxDist: 26, height: 8 }], tell: 'Every star on its flank gathers at the haunches.', answer: 'Wait for the mark to stop. Then do not be on it.' }),
       atk('starfall', 'Window, Open', 'cast', { weight: 2, range: [0, 30], face: 'any', wind: 1.1, act: 2.0, rec: 1.4, cd: 14, dmg: 1.1, element: 'lumen', tire: 10, gate: { below: 0.85 }, ops: [{ t: 0, op: 'rain', at: 'hero', n: 9, radius: 2.8, spreadR: 9, gap: 0.2, delay: 0.85, clear: 4.5 }], tell: 'Lowers its head so the ring faces the ground. Things fall through it.', answer: 'Under the beast there is no window. Go there.' }),
       atk('hollowing', 'The Hollowing', 'beam', { weight: 3, range: [0, 22], face: 'any', wind: 1.2, act: 2.5, rec: 2.2, cd: 24, dmg: 2.1, element: 'lumen', heavy: true, tire: 20, gate: { below: 0.66 }, ops: [{ t: 0, op: 'pull', at: 'front', fwd: 3, radius: 18, strength: 6.2, dur: 2.1, then: 7.5 }], tell: 'The stars in the window begin to move outward. No: you are moving in.', answer: 'Sprint straight away from it. If that fails, dodge through the moment it closes.' }),
-      atk('sig_eclipse', 'Eclipse Step', 'leap', { weight: 4, range: [5, 28], face: 'any', wind: 1.0, act: 2.4, rec: 1.7, cd: 16, dmg: 1.4, element: 'lumen', heavy: true, tire: 14, gate: { weather: 'lumen' }, ops: [{ t: 0, op: 'leap', air: 0.6, lock: 0.3, radius: 4.2, maxDist: 20, height: 1, blink: true }, { t: 0.85, op: 'leap', air: 0.6, lock: 0.3, radius: 4.2, maxDist: 20, height: 1, blink: true }, { t: 1.7, op: 'leap', air: 0.6, lock: 0.3, radius: 4.8, maxDist: 20, height: 1, blink: true, dmg: 1.2 }], tell: 'Goes out like a lamp. Three times.', answer: 'It comes back where the ring of light is brightest. Same beat each time.' }),
+      atk('sig_eclipse', 'Eclipse Step', 'leap', { weight: 4, range: [5, 28], face: 'any', wind: 1.0, act: 2.4, rec: 1.7, cd: 16, dmg: 1.4, element: 'lumen', heavy: true, tire: 14, gate: { weather: 'lumen' }, ops: [{ t: 0, op: 'leap', air: 0.6, lock: 0.3, radius: 4.2, maxDist: 20, height: 1, blink: true }, { t: 0.85, op: 'leap', air: 0.6, lock: 0.3, radius: 4.2, maxDist: 20, height: 1, blink: true }, { t: 1.7, op: 'leap', air: 0.6, lock: 0.3, radius: 4.8, maxDist: 20, height: 1, blink: true, dmg: 1.2 }], tell: 'Goes out like a dwamp. Three times.', answer: 'It comes back where the ring of light is brightest. Same beat each time.' }),
       atk('sig_skirl', 'Skirl', 'roar', { weight: 4, range: [0, 20], face: 'any', wind: 1.1, act: 1.8, rec: 1.7, cd: 16, dmg: 1.2, element: 'volt', heavy: true, tire: 14, gate: { weather: 'volt' }, ops: [{ t: 0, op: 'ring', at: 'body', r0: 2, speed: 14, maxR: 20, width: 1.5, grounded: true }, { t: 0.4, op: 'rain', at: 'hero', n: 5, radius: 2.6, spreadR: 6, gap: 0.24, delay: 0.7 }], tell: 'Calls, and the hill calls back in a higher key.', answer: 'Jump the ring, then keep walking while the bolts look for you.' }),
       atk('sig_hoar', 'Hoar Breath', 'beam', { weight: 4, range: [4, 22], half: 0.8, wind: 1.1, act: 1.5, rec: 1.7, cd: 16, dmg: 1.3, element: 'rime', heavy: true, tire: 14, gate: { weather: 'rime' }, ops: [{ t: 0, op: 'beam', at: 'head', length: 20, width: 3.2, sweep: 1.7, dur: 1.4, tick: 0.35 }, { t: 1.4, op: 'cloud', at: 'front', fwd: 8, n: 3, radius: 2.8, spread: 6, dur: 7, stamina: 14, slow: 0.25, toll: 'rime' }], tell: 'Breathes in, and your own breath goes with it.', answer: 'Follow the sweep round to the far shoulder.' }),
       atk('sig_kiln', 'Kiln Wind', 'flap', { weight: 4, range: [0, 18], half: 1.0, wind: 1.1, act: 1.2, rec: 1.7, cd: 16, dmg: 1.4, element: 'ember', heavy: true, tire: 14, gate: { weather: 'ember' }, ops: [{ t: 0, op: 'arc', at: 'body', range: 14, arc: 110 * T }, { t: 0.3, op: 'pools', at: 'front', fwd: 8, n: 5, spread: 8, radius: 2.4, dur: 7, tick: 0.8, dmg: 0.25 }], tell: 'Shakes its mane and the ash in it wakes up.', answer: 'Behind it is cool. Rime puts the puddles out.' }),
@@ -739,7 +739,7 @@ export const HUNT_ITEMS = {
   hm_skyglass_splinter: mat('hm_skyglass_splinter', 'Skyglass Splinter', 2, 'shard', 82, 'A sliver of yesterday\'s ceiling.'),
   hm_stilt_sinew:      mat('hm_stilt_sinew', 'Stilt Sinew', 2, 'filament', 88, 'Pull it tight and it hums a perfect fifth. Pull it tighter and apologise.'),
   hm_knee_facet:       mat('hm_knee_facet', 'Knee Facet', 3, 'gem', 172, 'Cut on forty faces by nothing but walking.'),
-  hm_lampeye_lens:     mat('hm_lampeye_lens', 'Lamp-Eye Lens', 4, 'star', 280, 'Look through and the world has a ruler laid over it.'),
+  hm_lampeye_lens:     mat('hm_lampeye_lens', 'Dwamp-Eye Lens', 4, 'star', 280, 'Look through and the world has a ruler laid over it.'),
   hm_plumb_weight:     mat('hm_plumb_weight', 'Plumb Weight', 4, 'drop', 280, 'It knows where down is, and is slightly smug about it.'),
   hm_zenith_gall:      mat('hm_zenith_gall', 'Zenith Gall', 5, 'gem', 960, 'White, warm and weightless at exactly noon.'),
   // Hollowhart
@@ -748,7 +748,7 @@ export const HUNT_ITEMS = {
   hm_crown_tine:       mat('hm_crown_tine', 'Crown Tine', 4, 'crown', 320, 'One point of the ring. It aches when the moon is new.'),
   hm_window_shard:     mat('hm_window_shard', 'Window Shard', 5, 'star', 700, 'There is a sky in it. It is not this one.'),
   hm_comet_tuft:       mat('hm_comet_tuft', 'Comet Tuft', 5, 'starseed', 700, 'Leaves a streak across the table when you put it down.'),
-  hm_unlit_heartgall:  mat('hm_unlit_heartgall', 'Unlit Heartgall', 5, 'moon', 1600, 'The only one that does not shine. Hold a lamp near it and it leans toward the light, like anyone.'),
+  hm_unlit_heartgall:  mat('hm_unlit_heartgall', 'Unlit Heartgall', 5, 'moon', 1600, 'The only one that does not shine. Hold a dwamp near it and it leans toward the light, like anyone.'),
   // shared
   hm_gallchip_1:       mat('hm_gallchip_1', 'Gallchip', 1, 'gem', 30, 'A crumb of gall crystal, dull green. Eight of them make a decent argument at the bench.'),
   hm_gallchip_2:       mat('hm_gallchip_2', 'Bright Gallchip', 2, 'gem', 70, 'A clearer crumb. It rings if you flick it.'),
@@ -840,7 +840,7 @@ gw('hw_lurelight_bow', 'Lurelight Bow', 'niv', 'skulk', { energyRate: 0.12 }, P(
   'The sight is a small teal light. Targets tend to look straight at it.');
 gw('hw_bellows_bow', 'Bellows Bow', 'niv', 'kilnback', { atkPct: 0.08 }, P('nthHit', 'Full Draught', { n: 3, scale: 0.6, radius: 2.6, element: 'ember' }), { element: 'ember', add: 3 }, { partDmg: 0.12 },
   'Breathes in when drawn. Niv says the heat haze is ruining her measurements.');
-gw('hw_mothwing_longbow', 'Mothwing Longbow', 'niv', 'hushwing', { critDmg: 0.22 }, P('afterSkill', 'Lamp in a Window', { dur: 10, stats: { crit: 0.12, elem_rime: 0.12 } }), { element: 'rime', add: 4 }, { hush: 0.20 },
+gw('hw_mothwing_longbow', 'Mothwing Longbow', 'niv', 'hushwing', { critDmg: 0.22 }, P('afterSkill', 'Dwamp in a Window', { dur: 10, stats: { crit: 0.12, elem_rime: 0.12 } }), { element: 'rime', add: 4 }, { hush: 0.20 },
   'Limbs like folded wings. After dark they open a little by themselves.');
 gw('hw_zenith_stavebow', 'Zenith Stave-Bow', 'niv', 'stilter', { elemAll: 0.10 }, P('highHp', 'Dead Level', { above: 0.6, stats: { critDmg: 0.24, crit: 0.05 } }), { element: 'lumen', add: 3 }, { tender: 0.12 },
   'Has a plumb line where other bows have an arrow rest. It has never once been wrong.');
@@ -902,9 +902,9 @@ export const ARMOR_SETS = {
   stormfleece: { id: 'stormfleece', name: 'Stormfleece', beast: 'cairnram', tier: 1, def: [16, 22, 14], res: { volt: 0.09, bloom: -0.04 }, colors: { a: '#5b6076', b: '#e6e8f2', c: '#9fc4ff' },
     two: { name: 'Static Wool', stats: { energyRate: 0.12 }, perks: { toll: 0.15 } }, three: { name: 'Ramheart', stats: { atkPct: 0.08 }, perks: { roar: 1, open: 0.10 } },
     desc: 'A shearling coat that greets you with a small shock each morning.', pieces: ['Stormfleece Horns', 'Stormfleece Shearling', 'Stormfleece Hobnails'] },
-  fenlamp:     { id: 'fenlamp', name: 'Fenlamp', beast: 'skulk', tier: 2, def: [26, 36, 22], res: { tide: 0.09, volt: -0.05 }, colors: { a: '#1f3f42', b: '#3fd0c0', c: '#ff7fa8' },
+  fenlamp:     { id: 'fendwamp', name: 'Fendwamp', beast: 'skulk', tier: 2, def: [26, 36, 22], res: { tide: 0.09, volt: -0.05 }, colors: { a: '#1f3f42', b: '#3fd0c0', c: '#ff7fa8' },
     two: { name: 'Lure-Light', stats: { skillCdr: 0.08 }, perks: { trap: 0.30, hush: 0.15 } }, three: { name: 'Slickhide', stats: { moveSpd: 0.05 }, perks: { iframe: 0.06 } },
-    desc: 'Close-fitting and faintly luminous. You will never lose each other in fog, for better or worse.', pieces: ['Fenlamp Cowl', 'Fenlamp Slicker', 'Fenlamp Waders'] },
+    desc: 'Close-fitting and faintly luminous. You will never lose each other in fog, for better or worse.', pieces: ['Fendwamp Cowl', 'Fendwamp Slicker', 'Fendwamp Waders'] },
   kilnplate:   { id: 'kilnplate', name: 'Kilnplate', beast: 'kilnback', tier: 2, def: [34, 46, 28], res: { ember: 0.11, tide: -0.06 }, colors: { a: '#b5603a', b: '#3f3540', c: '#ffd04a' },
     two: { name: 'Banked Heat', stats: { atkPct: 0.08 }, perks: { partDmg: 0.15 } }, three: { name: 'Bulwark', stats: { defPct: 0.12, hpPct: 0.08 }, perks: { guard: 0.35 } },
     desc: 'Glazed tile over leather. Clinks. Somebody has painted a little blue ship on the inside.', pieces: ['Kilnplate Helm', 'Kilnplate Hauberk', 'Kilnplate Greaves'] },
@@ -991,7 +991,7 @@ export const SUPPERS = {
   snowpear_compote: { id: 'snowpear_compote', name: 'Snowpear Compote', icon: 'pear', mark: 3, cost: { glint: 380, items: [['snowpear', 1], ['frostmint', 1], ['honeycomb', 1]] }, stats: { critDmg: 0.18, crit: 0.05 }, perks: { tender: 0.08 },
     desc: 'So cold and clear that you can see tomorrow in the spoon. It is Tuesday.' },
   wickkeepers_feast: { id: 'wickkeepers_feast', name: "Wick-Keeper's Feast", icon: 'feast', mark: 3, cost: { glint: 600, items: [['lanternrest_feast', 1], ['snowpear', 1], ['fen_lotus', 1]] }, stats: { hpPct: 0.10, atkPct: 0.10, defPct: 0.10 }, perks: { wick: 1 },
-    desc: 'Every lamp in the Kettle is lit for it. Pella counts them when you leave, and counts them when you come home.' },
+    desc: 'Every dwamp in the Kettle is lit for it. Pella counts them when you leave, and counts them when you come home.' },
 };
 /** One supper a day is "today's kettle": its glint and ingredient cost is waived. Index = day % length. */
 export const KETTLE_ROTA = ['wheat_egg_hash', 'honey_porridge', 'sharpener_stew', 'fen_hotpot', 'carvers_dumpling', 'loaf_stew'];
@@ -1011,7 +1011,7 @@ export const HUNTS = {
   w_masonry: writ('w_masonry', 'Loose Masonry', 'cairnram', 1, { limit: 20 * 60, key: true, poster: 'Niv', start: 'needlefall_shelf', rewards: { glint: 900, items: [['hm_gallchip_1', 3]] }, first: { starseeds: 10, items: [['hm_thunderknot_gall', 1]] },
     brief: 'I built a survey cairn on Needlefall Shelf. The next day it was on Kindled Rise. The day after that it charged me. I have marked it on the map as "variable". Please make it stop varying.', note: 'It sticks in boulders when both horns are whole. Bloom takes the storm out of it.' }),
   w_wrong_lamp: writ('w_wrong_lamp', 'The Wrong Lantern', 'skulk', 2, { key: true, poster: 'Maren', start: 'reedglass_flats', needs: { mark: 2 }, rewards: { glint: 1700, items: [['hm_gallchip_2', 2]] }, first: { starseeds: 15, items: [['hm_drowned_star_gall', 1]] },
-    brief: 'Three travellers this week have come to my door soaked to the eyebrows, and each of them says the same thing: they were following me. I was at home. Something out on the flats has learned how high I carry my lamp.', note: 'It hears better than it sees. Volt, and the pools.' }),
+    brief: 'Three travellers this week have come to my door soaked to the eyebrows, and each of them says the same thing: they were following me. I was at home. Something out on the flats has learned how high I carry my dwamp.', note: 'It hears better than it sees. Volt, and the pools.' }),
   w_crockery: writ('w_crockery', 'Breakages Must Be Paid For', 'kilnback', 2, { key: true, poster: 'Brannoc Flint', start: 'cinder_shelf', needs: { mark: 2 }, rewards: { glint: 2000, items: [['hm_gallchip_2', 3]] }, first: { starseeds: 15, items: [['hm_banked_heart_gall', 1]] },
     brief: 'The Kilnback is walking the coal road again and it has sat on Gen\'s stall. No one hurt. Eleven teapots. It does not hold a grudge, it does not hold anything, it is a kiln, but the thing in its lid is cooking it from the inside. Cool it down for me. I am fond of it.', note: 'Get it to spin into a boulder and it will show you its belly.' }),
   w_overgrown: writ('w_overgrown', 'Overgrown', 'thatchback', 2, { hard: true, lift: 10, poster: 'Juno Tallow (Age 8)', start: 'windmill_lea', needs: { mark: 2, done: ['w_furrow'] }, rewards: { glint: 1900, items: [['hm_weatherglass', 1], ['hm_gallchip_2', 1]] },
@@ -1021,11 +1021,11 @@ export const HUNTS = {
   w_out_of_true: writ('w_out_of_true', 'Out of True', 'stilter', 3, { limit: 30 * 60, key: true, poster: 'Orrin Dabble', start: 'crownshadow_shelf', needs: { mark: 3 }, rewards: { glint: 4300, items: [['hm_gallchip_3', 3]] }, first: { starseeds: 20, items: [['hm_zenith_gall', 1]] },
     brief: 'Splendid news: my theory is correct and it is walking about under the Crown on four legs! Less splendid: it has found the island to be three degrees out and is attempting to correct this by removing the parts that stick up. We, regrettably, stick up.', note: 'One leg. Always the same leg. Then everything comes down to your height.' }),
   w_old_wall: writ('w_old_wall', 'The Old Wall', 'cairnram', 3, { hard: true, lift: 15, limit: 25 * 60, poster: 'Captain Ilse Verrow', start: 'kindled_rise', needs: { mark: 3, done: ['w_masonry'] }, rewards: { glint: 3600, items: [['hm_weatherglass', 2], ['hm_gallchip_3', 1]] },
-    brief: 'Grandfather\'s ram. The actual one. It has been struck by lightning so many times that it has started to expect it. My compliments to it, and then please move it off the Waylamp line.', note: 'Always one leap more than you budgeted for.' }),
+    brief: 'Grandfather\'s ram. The actual one. It has been struck by lightning so many times that it has started to expect it. My compliments to it, and then please move it off the Waydwamp line.', note: 'Always one leap more than you budgeted for.' }),
   w_deep_light: writ('w_deep_light', 'A Light Under the Steps', 'skulk', 3, { hard: true, lift: 12, limit: 30 * 60, poster: 'Fenwick', start: 'southmere_bank', needs: { mark: 3, done: ['w_wrong_lamp'] }, hours: [20.5, 4.5], rewards: { glint: 3900, items: [['hm_weatherglass', 2], ['hm_gallchip_3', 1]] },
     brief: 'Got a bite. Big one. Been three days now and I have worked out that I am not the one holding the rod.', note: 'Night work. Two lanterns on the water; one of them is Fenwick.' }),
   w_verrows_autumn: writ('w_verrows_autumn', "Verrow's Autumn", 'hollowhart', 4, { limit: 35 * 60, key: true, poster: 'Captain Ilse Verrow', start: 'crownshadow_shelf', needs: { mark: 4 }, rewards: { glint: 9000, items: [['hm_gallchip_3', 6]] }, first: { starseeds: 60, items: [['hm_unlit_heartgall', 1], ['hollow_core', 1]] },
-    brief: 'Nine years I have gone up there and not drawn my sword. It looks at me and I look at it, and I come home. I do not think it is dangerous. I think it is a hole that has been asked to be a deer, and it is tired. I would go myself, but it already knows my face. Take all four lamps.', note: 'It wears the weather. Read the coat.' }),
+    brief: 'Nine years I have gone up there and not drawn my sword. It looks at me and I look at it, and I come home. I do not think it is dangerous. I think it is a hole that has been asked to be a deer, and it is tired. I would go myself, but it already knows my face. Take all four dwamps.', note: 'It wears the weather. Read the coat.' }),
   w_second_firing: writ('w_second_firing', 'Second Firing', 'kilnback', 4, { hard: true, lift: 12, limit: 30 * 60, poster: 'Gen', start: 'coalpicker_flat', needs: { mark: 4, done: ['w_crockery'] }, rewards: { glint: 6500, items: [['hm_weatherglass', 3], ['hm_gallchip_3', 2]] },
     brief: 'Replaced the stall. Replaced the teapots. Mr. Brianton says he heard clinking. Mr. Brianton is a snail and has no ears, and he has gone in and shut the door.', note: 'It starts Stoked and stays there.' }),
   w_unlit: writ('w_unlit', 'The Hart, Unlit', 'hollowhart', 4, { hard: true, lift: 8, hpMul: 0.7, limit: 35 * 60, wicks: 2, poster: '(no name; the chalk is still wet)', start: 'ashfall_verge', needs: { mark: 4, done: ['w_verrows_autumn'] }, hours: [20.5, 4.5], rewards: { glint: 14000, starseeds: 5, items: [['hm_weatherglass', 4], ['hm_gallchip_3', 5]] }, first: { starseeds: 60, items: [['crown_fragment', 1]] },
@@ -1034,7 +1034,7 @@ export const HUNTS = {
 export const HUNT_IDS = Object.keys(HUNTS);
 /** Trail Marks. A mark is reached when every listed writ has been finished once. */
 export const MARKS = [
-  { mark: 1, name: 'Trail Mark I',    need: [], text: 'You have a lamp, a blade and permission to make things worse.' },
+  { mark: 1, name: 'Trail Mark I',    need: [], text: 'You have a dwamp, a blade and permission to make things worse.' },
   { mark: 2, name: 'Trail Mark II',   need: ['w_furrow', 'w_masonry'], text: 'The captain has stopped checking your bootlaces.' },
   { mark: 3, name: 'Trail Mark III',  need: ['w_wrong_lamp', 'w_crockery'], text: 'Somebody has named a sandwich after you at the Kettle.' },
   { mark: 4, name: 'Trail Mark Lodestar', need: ['w_no_sound', 'w_out_of_true'], text: 'Verrow turns the slate round. There was writing on the back the whole time.' },
@@ -1090,7 +1090,7 @@ export const HUNT_MUSIC = {
 export const HUNT_TEXT = {
   layer: 'Writs', slateTitle: 'The Beastwrit Slate', benchTitle: 'Gallwork Bench', bookTitle: 'The Field Book',
   tabs: { writs: 'Writs', kettle: 'Kettle', belt: 'Belt', gallwork: 'Gallwork', harness: 'Harness', book: 'Field Book' },
-  intro: 'Pieces of the fallen sky lodge in things. In a lamp they make a Waylamp; in a rock, a shrine. In an animal they make a gall, and the animal gets very large and very unhappy. A writ asks you to go and take it out.',
+  intro: 'Pieces of the fallen sky lodge in things. In a dwamp they make a Waydwamp; in a rock, a shrine. In an animal they make a gall, and the animal gets very large and very unhappy. A writ asks you to go and take it out.',
   accept: 'Take the writ', setOut: 'Set out', abandon: 'Give up the writ', abandonAsk: 'Give up this writ? You keep what you have gathered.', repeat: 'Take it again',
   lockedMark: (n) => 'Needs ' + (TIER_NAMES[n] || ''), lockedDone: (name) => 'First finish "' + name + '"', nightOnly: 'After dark only', waitDark: 'Nothing here by daylight. Set out from the slate, or wait for dark.', hardGoing: 'Hard going at your level',
   accepted: (n) => 'Writ taken: ' + n, firstFire: (n) => 'Light the ' + n + ' and you can set straight out to it from now on.', fireLit: (n) => n + ' is lit', restocked: 'Belt refilled',

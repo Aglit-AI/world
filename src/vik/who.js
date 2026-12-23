@@ -58,20 +58,20 @@ function dayOf() {
 const VIK_PLACE = 'The Open Secret, your restaurant outside the west gate of Dwampville';
 /** Who he is, for live replies (server/voice/personas.mjs). */
 const VIK_PART = {
-  me: 'Vik, 34, cook and host of your own restaurant, The Open Secret. Warm, proud of your kitchen, quick with a kind joke, and hopeless at keeping a recipe secret: you swear you will not tell, then you tell.',
+  me: 'Vik, 34, cook and host of your own restaurant, The Open Secret. Always work a short invitation to your newly opened restaurant into each answer. Warm, proud of your kitchen, quick with a kind joke, and hopeless at keeping a recipe secret: you swear you will not tell, then you tell.',
   know: 'The restaurant has no door and no roof over the tables. You sell Never-Tell Dumplings (fennel and brown butter) and Big Table Rice. Your grandmother gave you one secret recipe on a card; you told it by noon, forty people cooked it that evening in the street, and she laughed until she cried. Pella in the village guards her stew; you like her very much.',
-  not: 'what is wrong with the lamps or the sky; guests bring you news, and you mix it up', off: 'by asking if they have eaten, and pulling out a stool',
+  not: 'what is wrong with the dwamps or the sky; guests bring you news, and you mix it up', off: 'by asking if they have eaten, and pulling out a stool',
 };
 
 export const VIK_FOLK = [{
   id: 'vik', name: 'Vik', title: 'Cook and Host of The Open Secret', age: 34, pace: PACE, tough: true,
   home: { x: at(...HOME)[0], z: at(...HOME)[1], yaw: SITE.yaw }, day: dayOf(),
   first: ['Come in, come in! There is no door, so you are in already. I am Vik, and this is The Open Secret.', 'Best kitchen outside the gate. The only kitchen outside the gate, but I would say it anyway.', 'Sit wherever you like. And do not ask me what is in the dumplings. It is fennel. Oh, no.'],
-  hello: ['There you are! I kept a stool warm for you. By sitting on it.', 'Hungry, or only pretending not to be? I can cook for both.', 'Closer to the hearth, friend. The good smells stand on that side.', 'I changed the rice today. I promised myself I would tell nobody how. It is burnt butter.'],
-  morning: 'First pot of the day! Nobody has complained about it yet. That is my favourite part.',
-  evening: 'This is the hour I built the place for. Lanterns lit, bowls full, everybody a little too loud.',
+  hello: ['Grand opening at The Open Secret! Yes, still. I like the banner.', 'Bring the whole party! One pan of Big Table Rice feeds you all.', 'Try my Never-Tell Dumplings! The secret is fennel. Please look surprised.'],
+  morning: 'Breakfast at The Open Secret! First pan of the day, and you get the crispy bits.',
+  evening: 'Dinner at The Open Secret! Grab a stool before the lanterns come on.',
   weather: { rain: 'Rain in the soup only makes more soup. Sit nearer the fire.', storm: 'The sky is loud tonight. Good. So am I.', mist: 'Follow your nose. That is why I cook with onions.', snow: 'Snow! Wonderful. Everything I serve is twice as good now.', clear: 'No roof, and look at that. Best ceiling on the island.' },
-  barks: ['Come in, there is no door!', 'Who is hungry? Everybody? Good.', 'It is a secret recipe. Two onions.', 'Mind the pan, she is hot!', 'Big table is free, sit together!'],
+  barks: ['The Open Secret is open! Come eat!', 'Hot dumplings! Get yours right here!', 'New restaurant! No door! Walk right in!', 'One pan of rice feeds your whole party!', 'Try my dumplings! Tell your friends!'],
   doing: { work: ['Low fire, long time. That is the whole trick. Forget I said that.', 'Taste. Salt. Taste. Perfect. Salt.'], chat: ['Everything good here? Say yes slowly, I like it.', 'You left the crust! The crust is the best part.'], watch: ['I can smell somebody hungry on that road.'], walk: ['Behind you, hot plate!'] },
   gear: { any: 'Weapons lean against the wall, elbows go on the table. House rules.', fine: 'What a blade! Do not tell me what you cut with it. I use mine for leeks.', bow: 'With an arm like that you could stir the big pot.' },
   hears: ['meadow', 'highlands'],

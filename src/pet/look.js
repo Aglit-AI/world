@@ -16,14 +16,14 @@ export const CHOICES = Object.freeze({
   eyes: list(['bead', 'Beads'], ['wide', 'Wide'], ['star', 'Starry'], ['sleepy', 'Half shut'], ['tall', 'Tall'], ['dot', 'Dots']),
   mouth: list(['curl', 'Curly'], ['grin', 'Open grin'], ['line', 'Straight'], ['tooth', 'One tooth'], ['oh', 'Oh'], ['tongue', 'Tongue out']),
   cheeks: list(['none', 'None'], ['rosy', 'Rosy'], ['freckles', 'Freckles'], ['strokes', 'Blushing']),
-  hat: list(['none', 'None'], ['acorn', 'Acorn cup'], ['lamp', 'Waylamp'], ['wanderer', 'Bent felt hat'], ['wreath', 'Meadow wreath'], ['toadstool', 'Toadstool'],
+  hat: list(['none', 'None'], ['acorn', 'Acorn cup'], ['lamp', 'Waydwamp'], ['wanderer', 'Bent felt hat'], ['wreath', 'Meadow wreath'], ['toadstool', 'Toadstool'],
     ['pot', 'Stew pot'], ['straw', 'Straw hat'], ['snail', 'A snail'], ['nightcap', 'Nightcap'], ['paper', 'Paper boat'], ['kite', 'Kite bow']),
   neck: list(['none', 'None'], ['scarf', 'Knitted scarf'], ['bell', 'Goat bell'], ['bow', 'Ribbon bow'], ['kerchief', 'Warden kerchief'], ['beads', 'River beads'], ['leaves', 'Leaf collar']),
-  trail: list(['none', 'Nothing'], ['dew', 'Dewdrops'], ['bubbles', 'Bubbles'], ['petals', 'Petals'], ['sparks', 'Lamp sparks'], ['leaves', 'Leaves'], ['snow', 'Snow']),
+  trail: list(['none', 'Nothing'], ['dew', 'Dewdrops'], ['bubbles', 'Bubbles'], ['petals', 'Petals'], ['sparks', 'Dwamp sparks'], ['leaves', 'Leaves'], ['snow', 'Snow']),
 });
 /** Good starting colours: [body, pattern colour, name]. */
 export const PRESETS = Object.freeze([
-  ['#ff8db8', '#ffe3ee', 'Orchard pink'], ['#ff9c7a', '#ffe2c4', 'Apricot'], ['#ffc95e', '#fff3c9', 'Lamp yellow'], ['#b9d95c', '#f2f7c4', 'Young pea'],
+  ['#ff8db8', '#ffe3ee', 'Orchard pink'], ['#ff9c7a', '#ffe2c4', 'Apricot'], ['#ffc95e', '#fff3c9', 'Dwamp yellow'], ['#b9d95c', '#f2f7c4', 'Young pea'],
   ['#6fcf97', '#dcf7d6', 'Mint leaf'], ['#58c9c4', '#d6fbf0', 'Shallow water'], ['#6db7f2', '#e2f3ff', 'Noon sky'], ['#8b93f0', '#dfe2ff', 'Bluebell'],
   ['#b58cec', '#f0dfff', 'Late plum'], ['#e879c9', '#ffd9f2', 'Foxglove'], ['#f3ece2', '#f2b8c6', 'Rice milk'], ['#8f8aa8', '#e6e2f2', 'Rain cloud'],
 ].map(Object.freeze));

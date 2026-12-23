@@ -632,7 +632,7 @@ function objLabel(o) {
     }
     case 'boss': return 'Defeat ' + (BOSSES[o.boss] ? BOSSES[o.boss].name : 'the boss');
     case 'collect': return 'Gather ' + (ITEMS[o.item] ? ITEMS[o.item].name : o.item);
-    case 'activate': return 'Light the ' + (WAYPOINT_MAP[o.waypoint] ? WAYPOINT_MAP[o.waypoint].name : 'Waylamp');
+    case 'activate': return 'Light the ' + (WAYPOINT_MAP[o.waypoint] ? WAYPOINT_MAP[o.waypoint].name : 'Waydwamp');
     case 'shrine': return 'Solve the ' + (SHRINE_MAP[o.shrine] ? SHRINE_MAP[o.shrine].name : 'shrine');
     case 'interact': return QUEST_OBJECT_MAP[o.target] ? QUEST_OBJECT_MAP[o.target].prompt + ': ' + QUEST_OBJECT_MAP[o.target].name : 'Investigate';
     case 'cook': return 'Cook ' + (o.recipe && RECIPES[o.recipe] ? ITEMS[RECIPES[o.recipe].result[0]].name : 'dishes');
@@ -1481,8 +1481,8 @@ function updateTitle(dt) {
 function buildDeath() {
   const L = ui.L.death;
   L.innerHTML = '<div class="death-card"><div class="death-lamp">' + icon('lamp', '#5a5280') + '</div>' +
-    '<h2>The lamps went dark…</h2><p class="death-sub"></p>' +
-    '<button class="btn big gold" data-act="respawn">' + icon('ember', '#fff8ea') + 'Rekindle at the last Waylamp</button></div>';
+    '<h2>The dwamps went dark…</h2><p class="death-sub"></p>' +
+    '<button class="btn big gold" data-act="respawn">' + icon('ember', '#fff8ea') + 'Rekindle at the last Waydwamp</button></div>';
   L.querySelector('button').addEventListener('click', () => {
     if (G.mode !== 'dead') return;
     click();
@@ -1493,7 +1493,7 @@ function buildDeath() {
 }
 function refreshDeath() {
   const wp = WAYPOINT_MAP[G.world.lastWaypoint];
-  ui.L.death.querySelector('.death-sub').textContent = '…but ' + (wp ? 'the ' + wp.name : 'a Waylamp') + ' still remembers your light.';
+  ui.L.death.querySelector('.death-sub').textContent = '…but ' + (wp ? 'the ' + wp.name : 'a Waydwamp') + ' still remembers your light.';
   call('input', 'exitPointerLock');
 }
 
@@ -1736,7 +1736,7 @@ SCREENS.pause = { render() {
     '<div class="pause-links">' + links + '</div></div>' +
     '<div class="pause-side scroll" data-scroll="pause"><h4>The journey so far</h4><div class="facts">' +
     '<div><b>Day ' + G.time.day + '</b><span>' + fmtClock(G.time.hours) + ' · ' + fmtPlay(G.time.playSec) + ' played</span></div>' +
-    '<div><b>' + count(w.waypoints) + ' / ' + WAYPOINTS.length + '</b><span>Waylamps lit</span></div>' +
+    '<div><b>' + count(w.waypoints) + ' / ' + WAYPOINTS.length + '</b><span>Waydwamps lit</span></div>' +
     '<div><b>' + (w.shardsTotal || 0) + ' / ' + SHARDS.length + '</b><span>Hollow Shards</span></div>' +
     '<div><b>' + count(w.chests) + ' / ' + CHESTS.length + '</b><span>Chests opened</span></div>' +
     '<div><b>' + count(w.shrines) + ' / ' + SHRINES.length + '</b><span>Shrines solved</span></div>' +
@@ -2104,8 +2104,8 @@ function mapSideHtml() {
   let card = '<div class="empty">Click anywhere to go there at once. Drag to pan, scroll or pinch to zoom.</div>';
   if (kind === 'wp' && WAYPOINT_MAP[id]) {
     const wp = WAYPOINT_MAP[id], lit = !!w.waypoints[id];
-    card = '<div class="q-type">Waylamp · ' + esc(BIOMES[wp.biome] ? BIOMES[wp.biome].name : '') + '</div><div class="q-name">' + esc(wp.name) + '</div>' +
-      (lit ? '<p>Its flame is steady. A Warden can step from one lit lamp to another.</p><div class="det-btns"><button class="btn gold" data-act="travel" data-arg="' + esc(id) + '">' + icon('lamp', '#fff8ea') + 'Travel</button></div>'
+    card = '<div class="q-type">Waydwamp · ' + esc(BIOMES[wp.biome] ? BIOMES[wp.biome].name : '') + '</div><div class="q-name">' + esc(wp.name) + '</div>' +
+      (lit ? '<p>Its flame is steady. A Warden can step from one lit dwamp to another.</p><div class="det-btns"><button class="btn gold" data-act="travel" data-arg="' + esc(id) + '">' + icon('lamp', '#fff8ea') + 'Travel</button></div>'
         : '<p>Dark for now. Find it and light it to travel here.</p>');
   } else if (kind === 'sh' && SHRINE_MAP[id]) {
     const s = SHRINE_MAP[id];
@@ -2132,7 +2132,7 @@ function mapSideHtml() {
   }
   const lg = (ic, col, label, n) => '<div>' + icon(ic, col) + '<span>' + label + '</span>' + (n !== undefined ? '<b>' + n + '</b>' : '') + '</div>';
   return '<div class="card map-card">' + card + '</div><h4>Legend</h4><div class="legend">' +
-    lg('lamp', '#ffc83a', 'Waylamps lit', count(w.waypoints) + ' / ' + WAYPOINTS.length) + lg('shrine', '#c08cff', 'Shrines solved', count(w.shrines) + ' / ' + SHRINES.length) +
+    lg('lamp', '#ffc83a', 'Waydwamps lit', count(w.waypoints) + ' / ' + WAYPOINTS.length) + lg('shrine', '#c08cff', 'Shrines solved', count(w.shrines) + ' / ' + SHRINES.length) +
     lg('camp', '#e8432e', 'Enemy camps cleared', count(w.campsEver) + ' / ' + CAMPS.length) + lg('chest', '#ffcf5a', 'Chests opened', count(w.chests) + ' / ' + CHESTS.length) +
     lg('shard', '#7f8fff', 'Hollow Shards found', (w.shardsTotal || 0) + ' / ' + SHARDS.length) + lg('boss', '#e8432e', 'Great foes') + lg('lumen', '#ffe95e', 'Tracked objective') + '</div>';
 }
@@ -2232,7 +2232,7 @@ ACT.center = () => mapCenterOn(G.player.pos.x, G.player.pos.z);
 ACT.gohome = () => { if (goHome()) closeMenu(); };
 ACT.travel = (arg) => {
   const res = call('quests', 'teleport', arg);
-  if (res && res.ok) { closeMenu(); toast('Stepped through to the ' + (WAYPOINT_MAP[arg] ? WAYPOINT_MAP[arg].name : 'Waylamp') + '.', 'info'); }
+  if (res && res.ok) { closeMenu(); toast('Stepped through to the ' + (WAYPOINT_MAP[arg] ? WAYPOINT_MAP[arg].name : 'Waydwamp') + '.', 'info'); }
   else result(res);
 };
 
@@ -2777,7 +2777,7 @@ function bindEvents() {
   });
   on('chest:opened', () => { menu.dirty = true; });
   on('shard:collected', (e) => { hud.dirty = true; toast('Hollow Shard found · ' + ((e && e.total) || G.world.shardsTotal || 0) + ' / ' + SHARDS.length, 'reward', 'shard'); });
-  on('waypoint:activated', (e) => { const w = e ? WAYPOINT_MAP[e.id] : null; toast('Waylamp lit' + (w ? ': ' + w.name : ''), 'quest', 'lamp'); menu.dirty = true; });
+  on('waypoint:activated', (e) => { const w = e ? WAYPOINT_MAP[e.id] : null; toast('Waydwamp lit' + (w ? ': ' + w.name : ''), 'quest', 'lamp'); menu.dirty = true; });
   on('teleport', () => { hud.dirty = true; });
   on('shrine:started', (e) => { if (e) showShrine({ id: e.id, cur: 0, max: 1, ok: true, timeLeft: 0, fresh: true }); });
   on('shrine:progress', showShrine);

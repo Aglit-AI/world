@@ -167,7 +167,7 @@ export async function init(c) {
   for (const path of MODULES) { try { const m = await import(path), name = path.replace(/^.*\/|\.js$/g, ''), w = { name, failed: {} }; for (const k of Object.keys(m)) if (typeof m[k] === 'function') w[k] = m[k]; if (w.init) w.init(api, ctx); mods.push(w); } catch (err) { console.error('[home] ' + path + ' not available:', err); } }
   world.setExtraColliders((x, z, r, o) => { const hit = collide(x, z, r, o); return more === null ? hit : hit ? (more(o.x, o.z, r, o), true) : more(x, z, r, o); }); on('game:start', start);
   on('mode:changed', () => { if (G.mode === 'title' || G.mode === 'boot') { closeTending(); live = false; setShown(false); } else if (G.mode !== 'play') closeTending(); });
-  on('area:entered', (e) => { if (e && e.id === 'lanternrest' && live && !newer && !note(1)) emit('toast', { text: 'The old lamp meadow south of the village has no keeper.', kind: 'quest' }); });
+  on('area:entered', (e) => { if (e && e.id === 'lanternrest' && live && !newer && !note(1)) emit('toast', { text: 'The old dwamp meadow south of the village has no keeper.', kind: 'quest' }); });
   on('player:hurt', () => closeTending());
   window.addEventListener('keydown', (e) => { if (e.code !== 'KeyI' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || tending || G.mode !== 'play' || G.uiHold || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName)) return; const p = G.player.pos; if (live && owns(p.x, p.z)) openTending(); });
   ready = true; return true;

@@ -568,7 +568,7 @@ function updateNpcs(dt) {
       const b = npc._bark;
       b.text = rand.pick(npc.def.barks); b.t = 3.6;
       npc.bark = b;
-      npc._barkCd = rand.range(24, 44);
+      npc._barkCd = npc.id === 'rachel' || npc.id === 'vik' ? 8 : rand.range(24, 44);
       globalBarkCd = 7;
     }
     try { if (typeof h.update === 'function') h.update(dt, 0); } catch (err) { logErr('humanoid.update', err); }
@@ -1184,7 +1184,7 @@ function useWaypoint(m) {
 /** Fast travel to any Waylamp, lit or not. */
 export function teleport(waypointId) {
   const w = WAYPOINT_MAP[waypointId];
-  if (!w) return fail('Unknown Waylamp.');
+  if (!w) return fail('Unknown Waydwamp.');
   if (G.mode !== 'play' && G.mode !== 'menu') return fail('You cannot travel right now.');
   if (dlg.active) return fail('You cannot travel right now.');
   const pl = G.sys.player;
@@ -2151,7 +2151,7 @@ export function init(ctx) {
   on('inv:changed', () => { questsDirty = true; });
   on('item:gained', onItemGained);
   on('hero:unlocked', () => { condDirty = true; });
-  on('party:wiped', () => { onWipeWhileTalking(); failActiveChallenges('The lamps went dark. The shrine falls quiet.'); });
+  on('party:wiped', () => { onWipeWhileTalking(); failActiveChallenges('The dwamps went dark. The shrine falls quiet.'); });
   on('player:teleport', () => {
     failActiveChallenges('You left the shrine. The echoes fade.');
     burstScan = 4; tNear = 0; tArea = 0;

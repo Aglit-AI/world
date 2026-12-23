@@ -41,7 +41,7 @@ async function check(near) {
   live.at = performance.now(); live.asking = false;
 }
 /** Is a live answer from them worth asking for? */
-const answers = (id) => (live.ok || live.starting) && live.who.includes(heroOf(id));
+const answers = (id) => heroOf(id) !== 'rachel' && (live.ok || live.starting) && live.who.includes(heroOf(id));
 /** Who the running dialogue is with: somebody of G.npcs, or a guest. Nobody for a voice from nowhere. */
 function person() {
   const d = G.dialogue; if (!d.active) return null;

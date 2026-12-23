@@ -122,7 +122,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const lan = args.includes('--lan');
   if (!hosted) try {
     const s = await serve({ port, lan, hosts, data, voice: args.includes('--voice'), notice: (t) => console.log('  ' + t), sandbox: args.includes('--sandbox'), log: args.includes('--log') ? (t) => console.log(new Date().toISOString() + ' ' + t) : null });
-    console.log('Aglitica is running.\n  Play here:  ' + s.urls[0]);
+    console.log('Dwamptopia is running.\n  Play here:  ' + s.urls[0]);
     if (lan) console.log(s.urls.length > 1 ? s.urls.slice(1).map((u) => '  On this network:  ' + u).join('\n') + '\n  Anyone on this network who has a room code can join. Set a room password on a shared network.' : '  No network address was found.');
     else console.log('  Only this computer can connect. Add --lan to play with others on your network.');
     let stopping = false;

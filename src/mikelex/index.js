@@ -20,14 +20,14 @@ let greeted = -99, away = true, foldAt = -1, hellos = 0;
 const DEF = {
   id: ID, name: MIKELEX.name, title: MIKELEX.title, x: MIKELEX.x, z: MIKELEX.z, yaw: MIKELEX.yaw, showWhen: null, timid: true, rainHat: true, model: { height: 1.6 },
   talk: [{ when: null, dialogue: 'mikelex_hello' }], services: [],
-  barks: ['Four hundred and twelve home. And one goose.', 'The lid always comes last.', 'Is somebody still out there? I will wait.', 'Lamp Lane has very good grass.', 'I used to stand still for a living.'],
+  barks: ['Four hundred and twelve home. And one goose.', 'The lid always comes last.', 'Is somebody still out there? I will wait.', 'Dwamp Lane has very good grass.', 'I used to stand still for a living.'],
 };
 const me = (...l) => l.map((t) => [ID, t]), back = { text: 'Walk safely, Mikelex.' };
 DIALOGUES.mikelex_hello = {
-  get lines() { const h = G.time.hours; return !G.quests.flags.met_mikelex ? me('Oh! A person. One moment, I say hello lying down.', 'There. I am Mikelex. I am a lamp, mostly. The walking came later.') : h > 19 || h < 5 ? me('It is late and you are out. That is exactly when I am good at things.') : h < 9 ? me('Good morning. You are the first I have counted today.') : me('Hello again. I kept your place warm. It is that bit of grass there.'); },
-  choices: [{ text: 'How does a lamp learn to walk?', goto: 'mikelex_story' }, { text: 'Why do you fold yourself flat?', goto: 'mikelex_fold' }, { text: 'What do you count?', goto: 'mikelex_count' }, back],
+  get lines() { const h = G.time.hours; return !G.quests.flags.met_mikelex ? me('Oh! A person. One moment, I say hello lying down.', 'There. I am Mikelex. I am a dwamp, mostly. The walking came later.') : h > 19 || h < 5 ? me('It is late and you are out. That is exactly when I am good at things.') : h < 9 ? me('Good morning. You are the first I have counted today.') : me('Hello again. I kept your place warm. It is that bit of grass there.'); },
+  choices: [{ text: 'How does a dwamp learn to walk?', goto: 'mikelex_story' }, { text: 'Why do you fold yourself flat?', goto: 'mikelex_fold' }, { text: 'What do you count?', goto: 'mikelex_count' }, back],
 };
-DIALOGUES.mikelex_story = { lines: me('I was the last lamp at this end of the lane. After me there was only dark, and people came out of it late, and tired.', 'One night somebody stopped out there and did not come on. So I thought: well, I have the light. And I stood up.', 'It was a baker with a stone in her shoe. We were both very surprised.'), choices: [{ text: 'Why do you fold yourself flat?', goto: 'mikelex_fold' }, back] };
+DIALOGUES.mikelex_story = { lines: me('I was the last dwamp at this end of the lane. After me there was only dark, and people came out of it late, and tired.', 'One night somebody stopped out there and did not come on. So I thought: well, I have the light. And I stood up.', 'It was a baker with a stone in her shoe. We were both very surprised.'), choices: [{ text: 'Why do you fold yourself flat?', goto: 'mikelex_fold' }, back] };
 DIALOGUES.mikelex_fold = { lines: me('Lanterns are put away flat. It is the most polite thing I know how to do.', 'The lid has its own opinion about when to arrive.'), choices: [{ text: 'What do you count?', goto: 'mikelex_count' }, back] };
 DIALOGUES.mikelex_count = { lines: me('People I walked home. Four hundred and twelve, and one goose. The goose did not say thank you, but she looked back.', 'If you are ever out there and it is dark, look for a small light with a hat.'), choices: [back] };
 

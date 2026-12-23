@@ -125,8 +125,8 @@ function loadLocal() { let raw = null; try { raw = JSON.parse(localStorage.getIt
 // ---------- More: keep a copy, start again ----------
 /** The whole land as a file. Nothing but numbers and catalogue entries is in it. */
 export function exportLand() {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(map.save()) + '\n'], { type: 'application/json' })), a = document.createElement('a'); a.href = url; a.download = 'aglitica-land.json'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
-  emit('toast', { text: 'Saved as aglitica-land.json.', kind: 'info' });
+  const url = URL.createObjectURL(new Blob([JSON.stringify(map.save()) + '\n'], { type: 'application/json' })), a = document.createElement('a'); a.href = url; a.download = 'dwamptopia-land.json'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  emit('toast', { text: 'Saved as dwamptopia-land.json.', kind: 'info' });
 }
 /** Lay a land file over this browser's own land. Data only: size, kind and every number are checked (map.load). */
 export async function importLand(file) {

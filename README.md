@@ -1,7 +1,7 @@
-# Aglit World
+# Dwamptopia
 
-**Aglitica: Agents of the Vibe** is an original open-world action RPG that runs in the browser. You explore a
-hand-built island as a party of four heroes, combine six elements, fight camps and giant beasts, and relight the lamps
+**Dwamptopia: Agents of the Vibe** is an original open-world action RPG that runs in the browser. You explore a
+hand-built island as a party of four heroes, combine six elements, fight camps and giant beasts, and relight the dwamps
 that hold up a broken sky.
 
 Everything is plain JavaScript modules and three.js. There is no build step.

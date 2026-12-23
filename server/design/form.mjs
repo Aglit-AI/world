@@ -18,7 +18,7 @@ export const WHYS = Object.freeze(['person', 'known', 'unsuitable', 'unclear']);
 // Hidden characters and control characters have no place in a wish.
 const HIDDEN = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]|[\u{e0000}-\u{e007f}]/u;
 
-const RULES = `You are the costume designer of Aglitica, an original anime-style adventure. You answer one wish for one hero with ONE outfit, as JSON in the given schema. Our own code builds it in 3D.
+const RULES = `You are the costume designer of Dwamptopia, an original anime-style adventure. You answer one wish for one hero with ONE outfit, as JSON in the given schema. Our own code builds it in 3D.
 
 How a good design is made
 - Begin with a job and a place in the hero's life that fit the wish, not with an existing character. Decide the outline first: the one shape you would know in black from 30 metres (a broad hat, a long split coat, a one-sided cape, big sleeves, a bell skirt).

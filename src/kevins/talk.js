@@ -15,7 +15,7 @@ export function hush() { for (const q of [...list]) end(q); }
 export function talkUpdate(dt) {
   if (!list.length) return; const cam = G.three.camera; if (!v) v = cam.position.clone();
   for (const q of [...list]) {
-    q.t += dt; if (q.t > q.secs) { end(q); continue; } v.set(q.at.x, q.at.y + (q.at.kind === undefined ? 0 : 0.95), q.at.z).project(cam); const seen = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+    q.t += dt; if (q.t > q.secs) { end(q); continue; } v.set(q.at.x, q.at.y + (q.at.kind === 1 ? 1.65 : q.at.kind === undefined ? 0 : 0.95), q.at.z).project(cam); const seen = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
     q.el.style.opacity = seen && G.mode === 'play' ? Math.min(1, q.t * 6, (q.secs - q.t) * 4).toFixed(2) : '0'; if (seen) q.el.style.transform = 'translate(' + ((v.x + 1) / 2 * innerWidth).toFixed(1) + 'px,' + ((1 - v.y) / 2 * innerHeight).toFixed(1) + 'px) translate(-50%,-100%)';
   }
 }

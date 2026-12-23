@@ -1,6 +1,8 @@
+import { RACHEL_LINE } from '../rachel/who.js';
 // Written answers to the prepared questions (lines.js, src/folk/voices.js), in the order those stand there. While live replies rest, these
 // questions still get their own answer. server/voicecheck.mjs names whoever has a question without one.
 export const ANSWERS = {
+  rachel: [RACHEL_LINE, RACHEL_LINE, RACHEL_LINE],
   '': ['A good day so far. The kind with work in it.', 'What needs doing, dear friend, and a little of what does not.', 'The light, and that people stop to talk.'],
   elder_wick: ['Still under me, dear. More than that I do not ask of them.', 'I did. I was quick at it, too, before my knees had opinions.', 'The loom. It hums when the sky is restless, and somebody ought to hum back.'],
   pella: ['Stew, love! It always smells of stew. Sit, and it will smell of seconds.', 'If I knew that, there would be one more pair of hands washing up. I suspect everyone. You too.', 'Grey. My grandmother ate two bowls and said "again tomorrow", so I made it again tomorrow.'],
@@ -13,20 +15,18 @@ export const ANSWERS = {
   jichen: ['Quick, but steady. It is about to boil. It always is, when I listen.', 'Everything. I have cured half the village, and that plant looks at me and drops a leaf.', 'I am. I never do what I am told.'],
   carshiv: ['Which other pocket? Oh! ... No. That one is full of string.', 'It was for something very important! That is why I made it so tight!', 'West gate, north gate, east gate, and over the low wall! I was not early. What a relief.'],
   hesper: ['Mm. That it was here first.', 'Mm. No. The mountain is good company. It does not ask.', 'Tea. Then more water. Then tea.'],
-  rachel: ['Left pocket. No. Right pocket. No. I had it a moment ago! Is there something in my hair?', 'The sky cracked, right round the world, and the two sides slid apart. The coasts still fit like two halves of a biscuit. I checked. With a biscuit.', 'Stones never lie. They do mumble, but I have the time.'],
-  sorrel: ['Everything! But mostly lamps. You light one, and the whole road looks up!', 'Green! And then gold when it turned round! I followed it into a pond.', 'Oh, all the time. I am just usually already running by then.'],
+  sorrel: ['Everything! But mostly dwamps. You light one, and the whole road looks up!', 'Green! And then gold when it turned round! I followed it into a pond.', 'Oh, all the time. I am just usually already running by then.'],
   niv: ['The coast, one pace at a time. It has moved since Tuesday. I have written it a note.', 'He runs through my survey flags. He also came back to put them up again. Badly.', 'The shelf below the summit of Mount Halcyon. I did not enjoy it. The map is excellent.'],
   tock: ['Thunder! Mostly. One is jam. The labels came off, so do not open any.', 'You put it up, it measures the storm, and then the storm notices. That last part is the clever part.', 'It went up. It was a very good up. Nobody ever asks about the up.'],
   maren: ['Glowcaps, the teal ones, and patience. The patience is slower.', 'Always running, always a scraped knee, and always sorry about the flower bed.', 'Plants do not hurry. After some years you catch it from them.'],
   mikelex: ['A baker with one shoe. That makes four hundred and twelve. And one goose.', 'It thinks a moment later than I do. Then it lands, and we agree.', 'Only when I fold all the way. Then I hum, so that nobody trips over me.'],
-  rachel: ['I had it a moment ago. I have looked in both pockets. Twice.', 'The sky cracked, right round the world, and the two sides slid apart. The coasts still fit. I checked.', 'They stay where you put them. After a day with paper and wind, that is a great comfort.'],
   lucas_npc: ['A hat with a tail! It does not stay on yet, but the tail is good.', 'Today it is orange. Yesterday it was the blue that comes after the rain.', 'You tell me what you like, and I think of its shape, and then I try it until it stops wobbling.'],
   wren_oddy: ['Not today! If there is, you will hear me before you see me.', 'The mill! Everybody writes to Bartle, and he reads them out to the third sail.', 'No idea! It hums, I run, and we do not discuss it.'],
   bartle_munn: ['A good round one, friend. It pushes like a friend and not like a creditor.', 'That is the third sail. It sings flat, and I like it that way.', 'I never found out. But they fold the sack when they are done, and that is more than my cousins do.'],
   sabina_crook: ['Number nineteen, dear. It wants to be asked twice, and then it shines the longest.', 'It stood on the road to the Hollow Crown. I still carry enough oil for forty-two.', 'Quick, loud and up a tree. She dropped her first lantern in the well, dear, and it was still lit when it went.'],
   pip_tansy: ['Half a loop! The other half is a tree.', 'I think it wants to be Admiral. It keeps looking at his tail.', 'On the Long Patience! He tells them where the wind is. He made Admiral, too.'],
-  ferrin_vale: ['Mostly lake. She keeps the rest to herself.', 'If the lamps burn, yes. If they are dark, stay in the boat.', 'Better. It took my whole lunch today, not only half.'],
-  vik: ['I swore I would never tell! ... It is fennel. And brown butter. Oh, no.', 'A door is only something to be on the wrong side of. Sit!', 'Pella\'s stew is better than my stew. My dumplings are better than her dumplings. Now nobody is angry with me.'],
+  ferrin_vale: ['Mostly lake. She keeps the rest to herself.', 'If the dwamps burn, yes. If they are dark, stay in the boat.', 'Better. It took my whole lunch today, not only half.'],
+  vik: ['Fennel and brown butter! Try the Never-Tell Dumplings at The Open Secret.', 'No door means you can smell my new kitchen from the gate. Come grab a stool!', 'Pella makes a fine stew. Bring a bowl to The Open Secret and try it with my Big Table Rice!'],
   nettie_sedge: ['Everything with teeth and three things without. Boots on.', 'With fire. It is made of roots. And do not stand there admiring it.', 'What cures you, what bites you, and my lunch. Do not mix them up.'],
   corin_ashby: ['Twenty-one, I think. Or ... no, that one is a stone.', 'Somewhere she can see me looking. She enjoys it.', 'It walks on two legs and breathes like a bellows. I keep the flock on this side of the trees.'],
   dovie_reed: ['A bit over two hundred. I would know exactly, but somebody asked me something.', 'He waits until all the others have finished. I think he likes the quiet part.', 'Lanterns. They sank a long time ago, and they are still blue. I do not count those.'],

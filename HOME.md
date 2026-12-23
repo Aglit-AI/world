@@ -6,14 +6,14 @@ Units are metres. North is -z.
 
 ## 1. Fiction and terms
 
-Wardens once kept a meadow beside every great lamp. Lamplight soaks into such ground for years and leaves it *lampsoft*: it moves under a
-patient hand and stays where it is put. Dwampville's meadow, on the bluff south of the village, has had no keeper since the lamps failed.
+Wardens once kept a meadow beside every great dwamp. Lamplight soaks into such ground for years and leaves it *lampsoft*: it moves under a
+patient hand and stays where it is put. Dwampville's meadow, on the bluff south of the village, has had no keeper since the dwamps failed.
 The pink slimes moved in. Now it is yours to look after.
 
 | Term | Meaning |
 |---|---|
 | **Lamplea** | the homestead: one 60 x 72 m lot |
-| **Tending Post** | the lamp post at the gate; interact to start tending |
+| **Tending Post** | the dwamp post at the gate; interact to start tending |
 | **Tending** | the shaping and building view (raised camera, pointer) |
 | **Lift, Sink, Shelf, Ease, Slope** | raise, lower, terrace, smooth, ramp |
 | **Trail, Pool, Brook** | path paint, pond, river |
@@ -42,7 +42,7 @@ daily chores, no ratings, no crafting bench.
 
 ## 3. Player flow
 
-1. A marker on the map and a one-time toast when the hero first enters the village: "The old lamp meadow south of the village has no keeper."
+1. A marker on the map and a one-time toast when the hero first enters the village: "The old dwamp meadow south of the village has no keeper."
 2. At the Tending Post: prompt **Tend**. The camera rises, the pointer appears, three short hints are shown once.
 3. First visit offers *Start with a cottage* (small preset house, trail and pool in one undoable step) or *Start empty*.
 4. Shape land, draw water, place a house, change its bays and colours, furnish it.
@@ -157,9 +157,9 @@ placed again.
 | | Honeycomb Larder, Tea Tray (stands on tables) | materials |
 | Store | Crate, Barrel, Sack, Boot Rack | Known |
 | | Shard Case, Coffer Shelf | first Hollow Shards, first coffer |
-| Light | Lantern, Post Lamp, Lamp Moth Jar | Known |
-| | Skyglass Window Lamp, Puff-spore Lantern | materials |
-| | Little Waylamp | light three Waylamps |
+| Light | Lantern, Post Dwamp, Dwamp Moth Jar | Known |
+| | Skyglass Window Dwamp, Puff-spore Lantern | materials |
+| | Little Waydwamp | light three Waydwamps |
 | Garden | round tree, pine, bush, flowering bush, two flower beds, fern, grass tuft, mushrooms, stones, stepping stones | Known |
 | | Shellback Planter, Mothlight Trellis, twisted tree | materials |
 | Edges | Wood Fence, Gate, Hedge, Low Stone Wall | Known |

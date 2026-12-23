@@ -367,7 +367,7 @@ async function boot(hot) {
   await progress('Planting the meadows…', 0.3);
   await stage.preload();
   guard('world init', world.init, ctx);
-  await progress('Lighting the lamps…', 0.66);
+  await progress('Lighting the dwamps…', 0.66);
   guard('fx init', fx.init, ctx);
   guard('epic init', epic.init, ctx);
   guard('player init', player.init, ctx);

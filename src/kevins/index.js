@@ -56,6 +56,10 @@ function step(e, gx, gz, v, dt) {
 }
 /** Its shape and face, then into the crowd. */
 function draw(e, dt) {
+  if (e.kind === 1 && G.mode === 'play' && heroDist(e.x, e.z) < 9 && !(e.nextO > G.time.now)) {
+    say(e, 'o', 1.7);
+    e.nextO = G.time.now + 3;
+  }
   if (e.jv || e.jump > 0) { e.jump += e.jv * dt; e.jv -= 15 * dt; if (e.jump <= 0) { e.jump = 0; e.jv = 0; e.v -= 2.4; } } e.v += (-150 * (e.s - 1) - 9 * e.v) * Math.min(dt, 0.034); e.s = Math.max(0.7, Math.min(1.3, e.s + e.v * Math.min(dt, 0.034)));
   const t = G.time.now + e.seed, hop = e.act === 'hop', nap = e.act === 'nap' && !(e.look > 0), crouch = hop && e.hop < 0.18, air = hop && !crouch ? Math.sin((e.hop - 0.18) / 0.82 * Math.PI) : 0, want = e.crouch > 0 ? 0.68 : crouch ? 0.76 : e.act === 'fly' ? 1.14 : hop ? 0.96 + 0.17 * air : nap ? 0.87 + Math.sin(t * 1.5) * 0.045 : 0.98 + Math.sin(t * 2.8) * 0.028;
   e.sq += (want - e.sq) * (1 - Math.exp(-dt * 24)); e.size = Math.min(1, e.size + dt * 3.5); e.glad -= dt; e.look -= dt; if ((e.blink -= dt) < -0.13) e.blink = 1.8 + Math.random() * 4;
@@ -86,7 +90,7 @@ function clear() { for (const e of all.values()) free(e); all.clear(); friends.c
 function hover(e, h, dt) { if (!h) return; e.x = h.x + Math.sin(h.yaw) * 0.52; e.z = h.z + Math.cos(h.yaw) * 0.52; e.y = h.y + 0.72; e.high = true; e.yaw = h.yaw; e.act = 'rest'; e.up = 0; e.ox = e.oz = 0; e.glad = Math.max(e.glad, 0.2); void dt; }
 function bye(e) {
   free(e); all.delete(e.r[0]); if (heroDist(e.x, e.z) > FAR) return;
-  if (e.r[8] === 1) { machine.ripple(); sound('plop', e.x, e.z, 0.45); fx('splash', { x: POND.x, y: heightAt(POND.x, POND.z) + 0.1, z: POND.z, scale: 0.5 }); } else { fx('dust', { x: e.x, y: e.y + 0.3, z: e.z, count: 7 }); if (heroDist(e.x, e.z) < 20) say({ x: e.x, y: e.y + 0.9, z: e.z }, 'Bye!', 1.6); }
+  if (e.r[8] === 1) { machine.ripple(); sound('plop', e.x, e.z, 0.45); fx('splash', { x: POND.x, y: heightAt(POND.x, POND.z) + 0.1, z: POND.z, scale: 0.5 }); } else { fx('dust', { x: e.x, y: e.y + 0.3, z: e.z, count: 7 }); if (heroDist(e.x, e.z) < 20) say({ x: e.x, y: e.y + 0.9, z: e.z }, e.kind === 1 ? 'o' : 'Bye!', 1.6); }
 }
 
 // ---------------------------------------------------------------- what the rules answer
@@ -94,7 +98,7 @@ const WHY = { breath: 'The machine is catching its breath.', busy: 'The machine 
 const HEAR = {
   all(m) { clear(); for (const r of m.l) put(r); for (const [i, s, p, h] of m.j) jobs.push({ i, s, p, h, heard: 9 }); for (const [p, k] of m.w || []) friends.set(p, fresh(k)); house = homeRules(); fight.wounds(m.h); },
   new(m) { const e = put(m.r); e.size = 1; jobs.push({ i: m.r[0], s: m.s, p: m.p, h: m.h, heard: 0 }); if (m.p === mySlot() && m.h === 'food') eaten('put'); if (m.p >= 0 && m.h === 'lever' && m.p !== mySlot()) { machine.pull(); sound('clunk', LEVER.x, LEVER.z, 0.4); } if (m.h === 'food') machine.gulp(); },
-  is(m) { for (const r of m.l) { const old = all.get(r[0]), was = old && old.r ? old.r[2] : -1, e = put(r); if (r[2] === FOLLOW && was !== FOLLOW) glad(e, 1.4, 2.4); if (was === STACK && r[2] === ROAM) glad(e, 1, 2 + Math.random() * 2); if (r[2] === LEAVE && Number.isFinite(e.x) && heroDist(e.x, e.z) < 18 && Math.random() < 0.4) say(e, 'So long!', 1.8); } },
+  is(m) { for (const r of m.l) { const old = all.get(r[0]), was = old && old.r ? old.r[2] : -1, e = put(r); if (r[2] === FOLLOW && was !== FOLLOW) glad(e, 1.4, 2.4); if (was === STACK && r[2] === ROAM) glad(e, 1, 2 + Math.random() * 2); if (r[2] === LEAVE && Number.isFinite(e.x) && heroDist(e.x, e.z) < 18 && Math.random() < 0.4) say(e, e.kind === 1 ? 'o' : 'So long!', 1.8); } },
   fed(m) { const e = all.get(m.i); if (!e) return; glad(e, 3, 3.4); hearts(e, 3); sound('munch', e.x, e.z, 0.5); if (m.p === mySlot()) { eaten('feed'); e.n = m.n; e.fedAt = performance.now(); toast(NAMES[e.kind] + ' likes you. ' + (m.of - m.n === 1 ? 'One more bite' : m.of - m.n + ' more bites') + ' and he stays with you.', 'good'); } },
   mine(m) {
     const e = all.get(m.i); if (e) free(e); all.delete(m.i); if (e && Number.isFinite(e.x)) { hearts(e, 5); sound('munch', e.x, e.z, 0.5); } if (m.p !== mySlot()) return;
@@ -166,7 +170,7 @@ function joke(dt) {
   if ((jokeT -= dt) > 0) return; jokeT = 4; if (G.mode !== 'play' || G.combat.inCombat) return; let best = null;
   for (const q of G.npcs || []) { if (!q || !Number.isFinite(q.x) || q.hidden || heroDist(q.x, q.z) > 16) continue; const l = [...all.values()].filter((e) => !e.kind && Number.isFinite(e.x) && e.act !== 'fly' && Math.hypot(e.x - q.x, e.z - q.z) < 17); if (l.length > 1 && (!best || l.length > best.l.length)) best = { q, l }; }
   if (!best) return; jokeT = 70 + Math.random() * 60; lately = (lately + 1 + Math.floor(Math.random() * (LINES.length - 1))) % LINES.length; const { q, l } = best; say({ x: q.x, y: heightAt(q.x, q.z) + 2.15, z: q.z }, LINES[lately](l.length), 4.2);
-  l.forEach((e, i) => setTimeout(() => { if (!all.has(e.r[0]) || e.r[2] === HELD) return; e.look = 2.6; e.lookYaw = Math.atan2(q.x - e.x, q.z - e.z); glad(e, 0, 2); if (i < 3) say(e, i ? 'Hm?' : 'Yes?', 1.5); }, 700 + i * 160));
+  l.forEach((e, i) => setTimeout(() => { if (!all.has(e.r[0]) || e.r[2] === HELD) return; e.look = 2.6; e.lookYaw = Math.atan2(q.x - e.x, q.z - e.z); glad(e, 0, 2); if (i < 3) say(e, e.kind === 1 ? 'o' : i ? 'Hm?' : 'Yes?', 1.5); }, 700 + i * 160));
 }
 
 // ---------------------------------------------------------------- the frame
@@ -181,9 +185,11 @@ function work(t, dt) {
 /** One in twenty: everybody near looks round, the Kevins first of all. */
 function fanfare(e) {
   if (heroDist(SITE.x, SITE.z) > 70) return; sound('tong', SITE.x, SITE.z, 0.7, 80); const x = e.r[3], z = e.r[4], y = heightAt(x, z);
-  setTimeout(() => { if (!playing) return; fx('ring', { x, z, radius: 3.4, dur: 0.8, color: '#8df06a' }); fx('unlock', { x, y, z, color: '#8df06a' }); fx('ring', { x, z, radius: 5, dur: 1.1, color: '#ffe28a' }); say(e, 'Tong!', 3); }, ARC);
+  setTimeout(() => { if (!playing) return; fx('ring', { x, z, radius: 3.4, dur: 0.8, color: '#8df06a' }); fx('unlock', { x, y, z, color: '#8df06a' }); fx('ring', { x, z, radius: 5, dur: 1.1, color: '#ffe28a' }); say(e, 'o', 1.7); }, ARC);
   toast('A Tong! The machine makes a green one now and then.', 'reward'); for (const q of all.values()) if (q !== e && Number.isFinite(q.x) && q.r[2] !== HELD) { q.look = 3.5; q.lookYaw = Math.atan2(x - q.x, z - q.z); setTimeout(() => glad(q, 2, 3 + Math.random()), ARC + Math.random() * 500); }
 }
+let nextPlayerO = 0;
+const playerTong = { kind: 1, get x() { return G.player.pos.x; }, get y() { return G.player.pos.y; }, get z() { return G.player.pos.z; } };
 export function update(dt) {
   if (!playing || !crowd) return; const live = !!net();
   if (live !== wasLive) { wasLive = live; asked = null; if (hand) { G.sys.carry.letGo('kevin'); dropHand(); } if (!live) { clear(); own.welcome(me, performance.now()); } }
@@ -195,10 +201,14 @@ export function update(dt) {
   fight.settle(dt); fight.ride(dt, (r) => { V.kind = r.kind; V.x = r.x; V.y = r.y; V.z = r.z; V.yaw = r.yaw; V.sq = r.sq; V.size = r.size; V.lean = 0; V.roll = r.roll; V.drop = 0; V.ground = heightAt(r.x, r.z); V.mood = r.mood; crowd.put(V); });
   myPals(dt); if (live) for (const [slot, e] of friends) { const f = G.sys.net.heroes.get(slot); if (f && f.visible !== false) { e.high = false; chase(e, whoIs(slot), 0, dt); draw(e, dt); } }
   const pet = G.sys.pet && G.sys.pet.companion && G.sys.pet.companion(); if (pet && pet.fig.root.visible && !pet.s.held) tag(G.sys.pet.getLook().name, pet.s.x, pet.s.y, pet.s.z);      // the hero's own slime
+  if (G.world.shape?.s === 'tong' && G.mode === 'play' && G.time.now >= nextPlayerO) {
+    say(playerTong, 'o', 1.7);
+    nextPlayerO = G.time.now + 3;
+  }
   crowd.end(G.env.night || 0); tagsDone(); joke(dt); talkUpdate(dt);
 }
 function start() {
-  playing = true; G.world.kevins = clean(G.world.kevins); pals.length = 0; clear(); fight.clear(); hush(); dropHand(); told = ''; wasLive = false; wasHome = atHome(); own = new Kevins({ cast: (m) => hear(m), tell: (_p, m) => hear(m), players: () => [me] }, Math.random, true); own.welcome(me, performance.now());
+  playing = true; nextPlayerO = 0; G.world.kevins = clean(G.world.kevins); pals.length = 0; clear(); fight.clear(); hush(); dropHand(); told = ''; wasLive = false; wasHome = atHome(); own = new Kevins({ cast: (m) => hear(m), tell: (_p, m) => hear(m), players: () => [me] }, Math.random, true); own.welcome(me, performance.now());
   const w = G.sys.world; if (!blocks.length && w && w.addObstacle) { const a = spot(-2.95, 0), l = spot(2, 1.35); blocks = [{ x: SITE.x, z: SITE.z, r: 1.75 }, { x: a.x, z: a.z, r: 0.75 }, { x: l.x, z: l.z, r: 0.25 }, { x: POND.x, z: POND.z, r: 1.75 }].map((o) => w.addObstacle(o)); }
 }
 /** Try things and checks: stand before the machine; who is here. */

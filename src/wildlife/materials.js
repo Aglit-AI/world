@@ -37,7 +37,7 @@ export const LEAVES = {
     drop: row('ring_feather', 'Ring Feather', 'feather', 'Black, white, black, white. Counting the bands is said to help with sleep.', { tint: '#4a3f68', trim: '#fdf9ff', good: 'forge', part: { slots: ['finish'], elem: 'tide', tint: '#4a3f68', word: 'Ringed' } }),
     rare: row('stilt_quill', 'Long Quill', 'feather', 'The longest feather of the wing, straight as a reed. Letters written with it always arrive.', { tint: '#ffa03a', trim: '#4a3f68', good: 'forge', part: { slots: ['head'], elem: 'tide', shape: 'fine', tint: '#cdc3ea', word: 'Longquill' } }) },
   glimmerfrill: {
-    drop: row('lamp_shell', 'Lamp Shell', 'shell', 'An amber wing case that holds a little light for about a week.', { tint: '#f2a232', trim: '#ffe3a0', good: 'forge', part: { slots: ['finish'], elem: 'lumen', tint: '#f2a232', word: 'Lampshell' } }),
+    drop: row('lamp_shell', 'Dwamp Shell', 'shell', 'An amber wing case that holds a little light for about a week.', { tint: '#f2a232', trim: '#ffe3a0', good: 'forge', part: { slots: ['finish'], elem: 'lumen', tint: '#f2a232', word: 'Lampshell' } }),
     rare: row('glow_drop', 'Glimmer Drop', 'bead', 'A drop of living light. Small night animals cannot resist it.', { tint: '#f4ff8a', trim: '#33b3aa', good: 'food', part: { slots: ['core'], elem: 'lumen', tint: '#f4ff8a', word: 'Glimmer' } }) },
 };
 LEAVES.angus = {

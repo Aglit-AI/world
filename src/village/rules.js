@@ -67,7 +67,7 @@ export function placeProblem(x, z, others = []) {
   for (const c of CAMPS) if (flat(x, z, c.x, c.z) < c.r + VIL.R) return 'Monsters camp too close.';
   for (const s of SHRINES) if (flat(x, z, s.x, s.z) < 45) return 'Too close to a shrine.';
   if (flat(x, z, DOOR[0], DOOR[1]) < 55) return 'Too close to the temple.';
-  for (const w of WAYPOINTS) if (flat(x, z, w.x, w.z) < 22) return 'Too close to a Waylamp.';
+  for (const w of WAYPOINTS) if (flat(x, z, w.x, w.z) < 22) return 'Too close to a Waydwamp.';
   for (const o of others) if (flat(x, z, o.x, o.z) < VIL.APART) return 'Another village is too close.';
   let steep = 0, wet = 0;
   for (let i = 0; i < 24; i++) { const a = i * 2.4, r = VIL.BUILD * Math.sqrt((i + 0.5) / 24), u = x + Math.sin(a) * r, v = z + Math.cos(a) * r; steep += slopeAt(u, v); if (heightAt(u, v) < 0.4) wet++; }

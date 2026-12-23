@@ -441,7 +441,7 @@ export function mapCard(id) {
   if (id !== DEF.id) return '';
   const s = save(), w = word();
   return '<div class="q-type">World foe · ' + dangerWord(DEF.level) + '</div><div class="q-name">' + DEF.name + '</div>' +
-    '<p class="flavour">' + DEF.title + '. It sleeps on the high ridge until something wakes it: a blow, or a Warden carrying two lit lamps close by.</p>' +
+    '<p class="flavour">' + DEF.title + '. It sleeps on the high ridge until something wakes it: a blow, or a Warden carrying two lit dwamps close by.</p>' +
     '<p>' + (w === 'gone for now' ? 'Driven off. It comes back after a day.' : 'It is ' + w + '. Friends nearby make it stronger, and every helper shares the spoils.') + '</p>' +
     (s.kills ? '<p>Driven off ' + s.kills + (s.kills === 1 ? ' time.' : ' times.') + '</p>' : '');
 }

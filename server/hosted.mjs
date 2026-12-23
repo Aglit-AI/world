@@ -166,6 +166,6 @@ export async function start(root, attach) {
     else if (cfg.devLogin === true && !open && cfg.forwarded === true) accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf });
   }
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', ok); });
-  console.log('Aglitica (hosted) listens on 127.0.0.1:' + port);
+  console.log('Dwamptopia (hosted) listens on 127.0.0.1:' + port);
   return true;
 }

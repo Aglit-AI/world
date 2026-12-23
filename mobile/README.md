@@ -1,4 +1,4 @@
-# Aglitica phone apps
+# Dwamptopia phone apps
 
 Two thin shells around the hosted game. Each one is a single native web view that opens the
 game's address and adds only what a browser tab cannot do on a phone. All game logic, saving

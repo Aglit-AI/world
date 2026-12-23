@@ -6,7 +6,7 @@
 // =============================================================================
 
 export const GAME = {
-  title: 'Aglitica',
+  title: 'Dwamptopia',
   subtitle: 'Shards of the Hollow Sky',
   version: '1.0.0',
   saveVersion: 1,

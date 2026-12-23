@@ -103,7 +103,7 @@ export const KINDS = [
     id: 'glimmerfrill', name: 'Glimmerfrill', biome: 'marsh', small: true, size: 1.6, herd: [3, 6], herds: 4, babies: 2,
     gait: 'plod', speed: 0.5, seg: 9, temper: 'curious', swims: true, habits: ['tilt', 'flap', 'wiggle', 'look'], flee: { style: 'dive', at: 0, loud: 7, speed: 2, secs: 4 },
     voice: { kind: 'bloop', f: 480, len: 0.3, vol: 0.35 }, food: ['glowcap', 'fen_lotus'],
-    line: 'Smiles at everyone. When worried it sinks into the mud and leaves only its lamp on, which fools nobody.',
+    line: 'Smiles at everyone. When worried it sinks into the mud and leaves only its dwamp on, which fools nobody.',
     headAt: [0, 0.13, 0.17], legsAt: [[0.085, 0.07, 0.1], [-0.085, 0.07, 0.1], [0.08, 0.07, -0.1], [-0.08, 0.07, -0.1]], tailAt: [0, 0.12, -0.17], wingsAt: [0.025, 0.19, 0.06], shadow: 0.22, ink: 0.022,
   },
 ];

@@ -97,7 +97,7 @@ function jump(target) {
   const P = G.player, x0 = P.pos.x, z0 = P.pos.z;
   let ok = false;
   try {
-    if (target.kind === 'lamp') { const q = sys('quests'), r = q && q.teleport ? q.teleport(target.id) : null; ok = !!(r && (r === true || r.ok)); if (!ok) say((r && (r.reason || r.error)) || 'That Waylamp cannot be reached now.'); }
+    if (target.kind === 'lamp') { const q = sys('quests'), r = q && q.teleport ? q.teleport(target.id) : null; ok = !!(r && (r === true || r.ok)); if (!ok) say((r && (r.reason || r.error)) || 'That Waydwamp cannot be reached now.'); }
     else if (target.kind === 'home') ok = goHome() === true;
     else if (target.kind === 'place') { const q = dryNear(target.x, target.z); if (q) { sys('player').teleport(q[0], q[1]); ok = true; } else say('That is open water. Pick a place on land.'); }
     else if (target.kind === 'friend') { const n = sys('net'); ok = !!(n && n.goTo && n.goTo(target.slot)); if (!ok) say('There is no room to stand beside them.'); }

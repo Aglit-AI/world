@@ -12,7 +12,7 @@ import { eachBay, isDoor, houseIn, houseOut, mainDoor } from './rules.js';
 let home = null, scene = null, spots = [], guests = [], wait = 40, bubble = null, bubbleT = 0, spoken = -1, camera = null, last = -1;
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (l) => l[Math.floor(Math.random() * l.length)];
 const LINES = {
-  seat: ['A seat out here. Somebody thought of tired feet.', 'I could stay until the lamps come on.'], water: ['Listen to that. The meadow never had a voice before.', 'My grandmother said there used to be a brook here.'],
+  seat: ['A seat out here. Somebody thought of tired feet.', 'I could stay until the dwamps come on.'], water: ['Listen to that. The meadow never had a voice before.', 'My grandmother said there used to be a brook here.'],
   house: ['The windows face the morning. Good.', 'You left the door open. I like that.', 'Warm walls. The wind up here is no friend of mine.'], show: ['Did you carry that all the way here?', 'I will tell them in the village about this one.'], garden: ['It smells of rain and green things.', 'The slimes trample mine. How do you keep them off?'],
 };
 

@@ -50,7 +50,7 @@ export const HEROES = {
     base: { hp: 980, atk: 24, def: 48 },
     bio: 'Newest of the Lantern Wardens and the fastest courier Dwampville ever had, mostly because he never ' +
          'remembers to stop. Carries a blade that smoulders when he gets excited, which is always.',
-    quote: 'If a lamp has gone out, somebody has to go and light it. Might as well be somebody quick!',
+    quote: 'If a dwamp has gone out, somebody has to go and light it. Might as well be somebody quick!',
     colors: { primary: '#e8432e', secondary: '#fff1d6', accent: '#ffc83a', ui: '#ff6a3d' },
     model: {
       height: 1.58, headScale: 1.12, build: 'slim', skin: '#ffe0c4',
@@ -338,7 +338,7 @@ export const RELICS = {
   hollow_star_fragment: rl('hollow_star_fragment', 'Hollow Star Fragment', 'charm', 5, { crit: 0.12, critDmg: 0.25 }, 'A piece of whatever used to be up there. It hums at night.'),
   wardens_seal:      rl('wardens_seal', "Warden's Seal", 'sigil', 2, { defPct: 0.10 }, 'Wax, twine and a promise to come back.'),
   gloomkin_trophy_mask: rl('gloomkin_trophy_mask', 'Gloomkin Trophy Mask', 'sigil', 3, { atkPct: 0.08, crit: 0.04 }, 'Worn on the belt. The eyes still follow lanterns.'),
-  seal_of_the_long_road: rl('seal_of_the_long_road', 'Seal of the Long Road', 'sigil', 3, { energyRate: 0.16 }, 'Stamped at every Waylamp on the island, twice.'),
+  seal_of_the_long_road: rl('seal_of_the_long_road', 'Seal of the Long Road', 'sigil', 3, { energyRate: 0.16 }, 'Stamped at every Waydwamp on the island, twice.'),
   crown_sigil_replica: rl('crown_sigil_replica', 'Crown Sigil Replica', 'sigil', 4, { atkPct: 0.14 }, 'A fair copy of the keys to the Hollow Crown. Opens nothing; inspires plenty.'),
   tidewoven_band:    rl('tidewoven_band', 'Tidewoven Band', 'sigil', 4, { hpPct: 0.14, skillCdr: 0.08 }, 'Fen-reed plaited wet and never allowed to dry.'),
   sigil_of_the_unblinking: rl('sigil_of_the_unblinking', 'Sigil of the Unblinking', 'sigil', 5, { elemAll: 0.20, skillCdr: 0.10 }, 'An eye in pale stone. It has been open since before the fall.'),
@@ -363,7 +363,7 @@ export const ITEMS = {
   insight_scroll:  it('insight_scroll', 'Insight Scroll', 'scroll', 3, 'scroll', 'Notes from Wardens past. Used to improve skills and ultimates.', { sell: 150 }),
   // --- monster drops
   cracked_mask:    it('cracked_mask', 'Cracked Mask', 'material', 1, 'mask', 'Gloomkin wear them. Nobody has seen what is underneath, and everyone has agreed not to look.', { sell: 12 }),
-  lamp_oil:        it('lamp_oil', 'Stolen Lamp Oil', 'material', 1, 'oil', 'Gloomkin collect it by the thimble. Burns blue.', { sell: 14 }),
+  lamp_oil:        it('lamp_oil', 'Stolen Dwamp Oil', 'material', 1, 'oil', 'Gloomkin collect it by the thimble. Burns blue.', { sell: 14 }),
   wisp_filament:   it('wisp_filament', 'Wisp Filament', 'material', 2, 'filament', 'A glowing thread from a Driftwisp. Faintly ticklish.', { sell: 26 }),
   shell_plate:     it('shell_plate', 'Shell Plate', 'material', 2, 'plate', 'A slab of Shellback carapace, still humming with its element.', { sell: 34 }),
   puff_spore:      it('puff_spore', 'Puff Spore', 'material', 1, 'spore', 'Handle gently. Handle very gently.', { sell: 12 }),

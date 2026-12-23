@@ -418,7 +418,7 @@ function revived(m) {
   if (m.p === link.you) {
     if (G.mode !== 'dead') return;
     ctx.combat.reviveAll(0.4); G.player.iframeT = Math.max(G.player.iframeT || 0, 2); G.player.riseT = RISE;
-    setMode('play'); emit('toast', { text: by + ' lit your lamp again.', kind: 'reward' });
+    setMode('play'); emit('toast', { text: by + ' lit your dwamp again.', kind: 'reward' });
   } else if (f) f.riseT = RISE;
   if (m.p !== link.you && f) panel.line(by + ' helped ' + f.name + ' up.');
 }

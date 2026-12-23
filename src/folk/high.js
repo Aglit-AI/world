@@ -21,7 +21,7 @@ export const HIGH_FOLK = [
     asks: [
       { item: 'emberroot', n: 2, text: 'I bank the night fire with Emberroot. It keeps its temper till morning.', where: 'It grows along the lava cracks. Use a stick.', thanks: 'Warm as a loaf. That will hold till dawn.' },
       { item: 'shell_plate', n: 1, text: 'I need a flat thing that does not mind heat. A Shell Plate would do.', where: 'Shellbacks wear them. They object to lending.', thanks: 'Look, I can set a whole bowl down on it. You have given me a table.' },
-      { item: 'gleam_dust', n: 2, text: 'A pinch of Gleam Dust in the melt and the glass remembers light. Two would do a lamp.', where: 'Brannoc sells it, or it comes from old relics.', thanks: 'Come back after dark. You will see your own dust shining.' },
+      { item: 'gleam_dust', n: 2, text: 'A pinch of Gleam Dust in the melt and the glass remembers light. Two would do a dwamp.', where: 'Brannoc sells it, or it comes from old relics.', thanks: 'Come back after dark. You will see your own dust shining.' },
     ],
     shop: { name: 'Slake\'s Glass', stock: [{ item: 'potion_dewpetal', price: 90, stock: 3 }, { item: 'potion_coalsip', price: 150, stock: 2 }, { item: 'gleam_dust', price: 84, stock: 4 }, { item: 'emberroot', price: 34, stock: 4 }] },
     shopText: 'What is in the bottles?',
@@ -136,7 +136,7 @@ export const HIGH_FOLK = [
     first: ['... Wait. ... Wait. ... There. Did you hear where it ended? No. Nobody does. Good morning.', 'I am Ysanne Toll. I tune bells. I came up here because it is the only place quiet enough to hear if I got it right.'],
     hello: ['Your left boot is an A. Your right one is unsure.', 'The wind was in tune at dawn. I wrote it down. Four seconds.', 'Speak normally. It is the whispering that echoes.'],
     morning: 'The first sound of the day is always snow settling. It is lower than you would think.',
-    evening: 'At dusk the whole valley rings, if you let it. One lamp after another. I think they are lamps.',
+    evening: 'At dusk the whole valley rings, if you let it. One dwamp after another. I think they are dwamps.',
     weather: { snow: 'Snow is the best thing that ever happened to sound.', storm: 'Thunder is a bell with no maker. It makes me jealous.', clear: 'On a day like this I can hear the mill.', mist: 'Everything is close today. Even what is not.' },
     barks: ['Flat. By a hair.', 'Mmmmm. No.', 'Sh.', '... and there it goes.'],
     doing: { work: ['A little off the lip. A breath. No more.'], watch: ['Listen to that. Somebody is laughing in Dwampville.'], eat: ['I chew quietly.'] },

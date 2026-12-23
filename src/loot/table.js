@@ -19,9 +19,9 @@ export const AMOUNTS = {
 const item = (id, name, rarity, icon, desc, part) => ({ id, name, type: 'material', rarity, icon, desc, sell: [0, 12, 30, 80, 260, 500][rarity], part });
 /** Materials that exist only here: each kind's own common or rarer piece. part: how the forge uses it (gearparts.js). */
 const OWN = [
-  item('gloom_wick', 'Stolen Wick', 3, 'filament', 'A lamp wick a Gloomkin carried like a treasure. It lights by itself when nobody is looking.', { slots: ['core', 'finish'], elem: 'ember', tint: '#e8b04a', word: 'Wick' }),
+  item('gloom_wick', 'Stolen Wick', 3, 'filament', 'A dwamp wick a Gloomkin carried like a treasure. It lights by itself when nobody is looking.', { slots: ['core', 'finish'], elem: 'ember', tint: '#e8b04a', word: 'Wick' }),
   item('sling_pebble', 'Lucky Pebble', 3, 'shard', 'The one pebble a slinger never throws. Worn smooth by worry.', { slots: ['core'], elem: null, tint: '#a9a39a', word: 'Lucky' }),
-  item('breaker_crest', 'Lampbreaker Crest', 4, 'crown', 'Bent brass from forty broken lamps, hammered into something proud.', { slots: ['head', 'core'], elem: 'ember', shape: 'heavy', tint: '#c98f3c', word: 'Breaker' }),
+  item('breaker_crest', 'Lampbreaker Crest', 4, 'crown', 'Bent brass from forty broken dwamps, hammered into something proud.', { slots: ['head', 'core'], elem: 'ember', shape: 'heavy', tint: '#c98f3c', word: 'Breaker' }),
   item('cinder_mask', 'Cindered Mask', 1, 'mask', 'Charred at the edges and still warm on the inside.', { slots: ['grip'], elem: 'ember', wrap: 'carved', tint: '#8c4a35', word: 'Cindermask' }),
   item('cinder_bead', 'Cinder Bead', 3, 'core', 'An ember that learned to hold still.', { slots: ['core', 'finish'], elem: 'ember', tint: '#ff7a45', word: 'Cinder' }),
   item('rimed_mask', 'Rimed Mask', 1, 'mask', 'Frost has drawn a second, politer face on it.', { slots: ['grip'], elem: 'rime', wrap: 'carved', tint: '#9fc4dc', word: 'Rimemask' }),

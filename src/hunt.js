@@ -1763,7 +1763,7 @@ function canSetOut() {
   const c = HUNT_CAMPS[run.campId];
   if (slice().camps[c.id]) return ok({ reason: '', camp: true });
   if (G.world.waypoints[c.waypoint]) return ok({ reason: '', camp: false });
-  return no((WAYPOINT_MAP[c.waypoint] ? WAYPOINT_MAP[c.waypoint].name + ': ' : '') + 'that Waylamp is not lit yet.');
+  return no((WAYPOINT_MAP[c.waypoint] ? WAYPOINT_MAP[c.waypoint].name + ': ' : '') + 'that Waydwamp is not lit yet.');
 }
 function setOut() {
   const can = canSetOut();

@@ -110,7 +110,7 @@ export const KINDS = [
   animal('fleecoil', 'Fleecoil', 'Wool that comes already wound.', 1.9, 1.05, { r: 0.45 }, ['butt', 'kick', 'spin'], 'spin', 'charge', 'honk', 1.5),
   animal('jackadune', 'Jackadune', 'Ears for the desert, tail for the argument.', 2, 1.3, { r: 0.42 }, ['kick', 'tail', 'butt'], 'tail', 'charge', 'chirp', 1.4),
   animal('mothkit', 'Mothkit', 'Fox cub, moth wings.', 1.5, 1.3, { r: 0.42 }, ['flap', 'chomp', 'spin'], 'spin', 'flap', 'chirp', 1.7),
-  animal('glimmerfrill', 'Glimmerfrill', 'It carries a small lamp behind it.', 2.5, 0.95, { r: 0.42 }, ['tail', 'butt', 'flap'], 'tail', 'charge', 'croak', 1.6),
+  animal('glimmerfrill', 'Glimmerfrill', 'It carries a small dwamp behind it.', 2.5, 0.95, { r: 0.42 }, ['tail', 'butt', 'flap'], 'tail', 'charge', 'croak', 1.6),
   animal('quillbrock', 'Quillbrock', 'A badger under a coat of quills.', 1.7, 1.2, { r: 0.5 }, ['chomp', 'butt', 'spin'], 'spin', 'charge', 'grunt', 1.1),
   animal('kitemarten', 'Kitemarten', 'A marten with a sail to leap on.', 1.9, 1.2, { r: 0.42 }, ['chomp', 'kick', 'spin'], 'spin', 'flap', 'chirp', 1.4),
   animal('quaglet', 'Quaglet', 'Small, round, and never alone for long.', 1.8, 1.1, { r: 0.42 }, ['peck', 'butt', 'flap'], 'spin', 'charge', 'honk', 1.6),

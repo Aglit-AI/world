@@ -164,7 +164,7 @@ function question(q) {
 }
 function keep() {
   const look = cleanLook(hero, draft); if (!changed()) return false; const c = cost(), bought = !owns(hero, look);
-  if (c && (stars() < c || !spend('starseeds', c))) { say('This look costs ' + c + ' Starseeds and you have ' + stars() + ': ' + Math.max(1, c - stars()) + ' are missing. Quests, waylamps and chests give them. The look waits here for you.'); show(); return false; }
+  if (c && (stars() < c || !spend('starseeds', c))) { say('This look costs ' + c + ' Starseeds and you have ' + stars() + ': ' + Math.max(1, c - stars()) + ' are missing. Quests, waydwamps and chests give them. The look waits here for you.'); show(); return false; }
   keepLook(hero, look); delete waiting[hero]; question(null); fill(); show(); say(bought ? 'Kept. ' + name(hero) + ' wears it now' + (c ? '.' : ', and it was free.') : 'Done. ' + name(hero) + ' wears it now.'); return true;
 }
 function undo() { wishNo++; draft = lookOf(hero); near = null; question(null); parts.input.value = ''; update(); say('Back to what ' + name(hero) + ' wore.'); }

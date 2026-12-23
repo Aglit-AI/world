@@ -31,7 +31,7 @@ game garden gave get ghost girl boy give glad glass glow glowing go goat goes go
 had hair half hand happen happy hard has hat have he head hear heard heart heavy hello help hen her here hey hi hide high hill him his hold hole honey hop hope horse hot hour how hundred hungry hurry
 i ice idea if important in inside interesting invent invention into is island it its
 jam jar joke juice jump just keep kept kind king kite knew knock know
-ladder lake lamp land lantern large last late later laugh lazy leaf learn leave left leg less let letter light like line lion listen little long look lost lot loud love low lucky lunch
+ladder lake dwamp land lantern large last late later laugh lazy leaf learn leave left leg less let letter light like line lion listen little long look lost lot loud love low lucky lunch
 machine made magic make man many map market maybe me mean middle might mill mine minute miss mix monster moon more morning most moth mother mountain mouse mouth move much mud music must my
 name near need nest never new next nice night no noise none nor not nothing now number
 of off often oh ok okay old on once one only open or orange other our out outside over own
@@ -80,7 +80,7 @@ const THEIRS = /^i (?:really )?(?:like|love) your (?:kite|moths?|lampmoths?|jars
 // Asked about themselves, a child answers only about what they make and do, what they like and know, and their things; never where they
 // are, who is with them, what they would do for somebody or whether they would go anywhere.
 const DOES = '(?:make|making|build|building|draw|drawing|paint|painting|invent|inventing|count|counting|catch|catching|raise|raising|fix|fixing|cook|sing|read|fly|whistle|jump|climb trees|mend|measure|hear|write|think|know|believe|learn)';
-const THING = '(?:kites?|moths?|lampmoths?|jars?|frogs?|books?|hat|ideas?|drawings?|machines?|inventions?|shapes?|stor(?:y|ies)|lamps?|songs?|thunder|lightning|numbers?|flowers?|name|day|favourite \\w+|favorite \\w+|best \\w+|biggest \\w+|work)';
+const THING = '(?:kites?|moths?|lampmoths?|jars?|frogs?|books?|hat|ideas?|drawings?|machines?|inventions?|shapes?|stor(?:y|ies)|dwamps?|songs?|thunder|lightning|numbers?|flowers?|name|day|favourite \\w+|favorite \\w+|best \\w+|biggest \\w+|work)';
 const ABOUT_YOU = [
   new RegExp('^(?:what|which|why|how|who|when)(?: \\w+)?(?: \\w+)? (?:do|did|are|have|can) you(?: \\w+)? ' + DOES + '\\b'), new RegExp('^(?:can|do|did|could) you (?:really |also |ever |often )?' + DOES + '\\b'),
   /^(?:what|which|why)(?: \w+)?(?: \w+)? (?:do|did) you (?:like|love)\b/, /^do you (?:really |also )?like\b/, /^what (?:do|did) you do(?: all day| here)?$/, /^(?:how|who) are you$/, /^which (?:\w+ )?(?:kite|frog|jar|moth|lampmoth|book|hat|lamp|machine) is yours$/, /^are you (?:a warden|happy|an inventor|good at \w+|proud)$/, /^have you (?:ever )?(?:seen|heard|made|built|caught|counted)\b/,

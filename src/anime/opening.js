@@ -24,7 +24,7 @@ const LINES = {
   tock: ['Excellent choice. Statistically.', 'My orbs find their own way to the target. Mostly.', 'Pocket Storm: a small cloud follows me and zaps things for twelve seconds.'],
 };
 const FLY = 9.5;                         // seconds of flight before the choice
-const INTRO = [[0.6, 4.4, 'Dwampville keeps a lamp lit for anyone still on the road.'], [5.0, 9.0, 'This evening, four of them were waiting past the last fence.']];
+const INTRO = [[0.6, 4.4, 'Dwampville keeps a dwamp lit for anyone still on the road.'], [5.0, 9.0, 'This evening, four of them were waiting past the last fence.']];
 const LINE_T = 2.3, STEP_T = 1.3;
 
 const S = { phase: '', t: 0, sel: 1, replay: false, pending: null, pendingName: '', name: '', after: -1, cast: null, h: null, from: null, lineI: -1, pad: {} };

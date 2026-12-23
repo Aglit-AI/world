@@ -23,7 +23,7 @@ export const WHY = {
   steep: 'Too steep. Start further back.', short: 'Draw a longer line.', rises: 'The ground rises too far for water here.',
   cells: 'Lamplea holds no more water than this.', levels: 'Too many water levels. Join some of them first.', falls: 'That is as many waterfalls as the brooks can feed.',
   none: 'Nothing to change here.', off: 'That lies outside Lamplea.', houses: 'Lamplea has room for four houses.', overlap: 'Another house is in the way.', uneven: 'The ground is too uneven. Shelve it first.', wetHouse: 'A house cannot stand in water.',
-  items: 'Lamplea holds no more things than this.', wetItem: 'That would float away.', unknown: 'Unknown pattern.', door: 'That would block the door.', inWall: 'A wall is in the way.', needWall: 'This hangs on a plain stretch of house wall.', solid: 'Something already stands here.', large: 'Sixty large things is all this ground can carry.', lights: 'Twenty-four lamps are lit. Put one away first.', closed: 'This lot can only be visited.',
+  items: 'Lamplea holds no more things than this.', wetItem: 'That would float away.', unknown: 'Unknown pattern.', door: 'That would block the door.', inWall: 'A wall is in the way.', needWall: 'This hangs on a plain stretch of house wall.', solid: 'Something already stands here.', large: 'Sixty large things is all this ground can carry.', lights: 'Twenty-four dwamps are lit. Put one away first.', closed: 'This lot can only be visited.',
 };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), fin = Number.isFinite;
