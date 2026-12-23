@@ -76,6 +76,7 @@ function strikeHero(e, a, mul, knock, heavy, grounded) {
   _hitOpts.dmg = (a.dmg === undefined ? 1 : a.dmg) * mul;
   _hitOpts.element = a.element || 'none';
   _hitOpts.knock = knock; _hitOpts.heavy = heavy; _hitOpts.grounded = grounded;
+  _hitOpts.kind = a.kind || 'melee';   // src/timing reads this: parry, dodge-only or jump (ANSWER in timing/rules.js)
   try { return !!cb.enemyAttack(e, _shape, _hitOpts); } catch (err) { warnOnce('combat.enemyAttack', err); return false; }
 }
 function hitCircle(e, a, x, z, radius, mul, knock, heavy, grounded) {
