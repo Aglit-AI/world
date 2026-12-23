@@ -25,9 +25,15 @@ export function show(note, done) {
   const rows = [];
   if (note.glint > 0) rows.push(['Glint', note.glint.toLocaleString('en-US')]);
   for (const [name, n] of note.items || []) rows.push([name, n]);
-  box.innerHTML = '<h3>Your heroes have no levels now</h3>'
-    + '<p>From here on a hero is as strong as the weapon and armour you build for them at Brannoc’s anvil. '
-    + 'Everything they learned and every upgrade you paid for came back to you:</p>'
+  const wishOnly = note.kind === 'wishes';
+  box.innerHTML = (wishOnly
+    ? '<h3>The Starwell has gone quiet</h3>'
+      + '<p>Nothing is left to chance any more. Everything you drew there stays yours. '
+      + 'The calls you had counted towards a sure Radiant star came back as Starseeds, for the Creator’s looks and designs:</p>'
+    : '<h3>Your heroes have no levels now</h3>'
+      + '<p>From here on a hero is as strong as the weapon and armour you build for them at Brannoc’s anvil. '
+      + 'Everything they learned and every upgrade you paid for came back to you'
+      + (note.wishes ? ', and the Starwell’s unfinished count came back as Starseeds' : '') + ':</p>')
     + (rows.length ? '<ul>' + rows.map((r) => '<li><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></li>').join('') + '</ul>' : '')
     + '<p class="gn-f">Your old journey is kept as a copy in this browser.</p>'
     + '<button type="button">Carry on</button>';

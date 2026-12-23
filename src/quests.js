@@ -2,8 +2,8 @@
 // Lumenreach: Shards of the Hollow Sky — quests.js
 // Quest state machine, NPC entities, dialogue runner, landmark interactions
 // (Waylamps, chests, Hollow Shards, Resonance Shrines, gather nodes, service
-// props, quest objects), loot pickups, shops, cooking, upgrades, Star Call and
-// commissions. Logic only: no DOM. Meshes come from G.sys.world.makeProp and
+// props, quest objects), loot pickups, shops, cooking, upgrades and
+// commissions (no wishing: CONTRACT.md NO WISHES). Logic only: no DOM. Meshes come from G.sys.world.makeProp and
 // G.sys.player.buildHumanoid (tiny toon fallbacks keep the game playable if
 // either is missing). See CONTRACT.md §10.8.
 // =============================================================================
@@ -19,7 +19,7 @@ import {
 } from './core.js';
 import {
   HEROES, WEAPONS, RELICS, ITEMS, RECIPES, SHOPS, NPCS, DIALOGUES, QUEST_ORDER, QUESTS, COMMISSIONS,
-  STAR_CALL, CHEST_TIERS, GATHER, LEVELS, WEAPON_UPGRADE, RELIC_UPGRADE, SKILL_UPGRADE, LOOM,
+  CHEST_TIERS, GATHER, LEVELS, WEAPON_UPGRADE, RELIC_UPGRADE, SKILL_UPGRADE, LOOM,
   VILLAGE, TEMPLE, AREAS, WAYPOINTS, SHRINES, CHESTS, SHARDS, QUEST_OBJECTS, WAYPOINT_MAP, RARITY,
 } from './data.js';
 import { toonMat, addOutline, disposeTree } from './toon.js';
@@ -85,7 +85,6 @@ const SERVICES = {
   loom:      { menu: 'loom',        prompt: 'Weave', label: 'The Skyloom',      radius: 1.6 },
   cookpot:   { menu: 'cooking',     prompt: 'Cook',  label: 'Cookpot',          radius: 0.8 },
   anvil:     { menu: 'forge',       prompt: 'Forge', label: 'Anvil',            radius: 0.8 },
-  starAltar: { menu: 'starcall',    prompt: 'Call',  label: 'The Starwell',     radius: 1.4 },
   board:     { menu: 'commissions', prompt: 'Read',  label: 'Warden Board'    , radius: 0.7 },
 };
 const QO_RADIUS = { crownGate: 3.6, brollyCrate: 0.6, reedPile: 0.8, lampmoth: 0.3 };
@@ -950,7 +949,7 @@ function objectiveMatches(o, type, p) {
     case 'kill': return (o.tag === undefined || o.tag === p.tag) && (o.def === undefined || o.def === p.defId) && (!o.elite || !!p.elite);
     case 'boss': return o.boss === p.id;
     case 'cook': return !o.recipe || o.recipe === p.recipe;
-    default: return true;      // clearCamps, upgradeWeapon, starcall, chests
+    default: return true;      // clearCamps, upgradeWeapon, chests
   }
 }
 /** Count an event toward every matching "since the step began" objective and commission. */
@@ -1114,7 +1113,7 @@ export function interact() {
     case 'shrine': return useShrine(m.shrine);
     case 'gather': return useGather(m);
     case 'questObject': return useQuestObject(m);
-    case 'loom': case 'cookpot': case 'anvil': case 'starAltar': case 'board':
+    case 'loom': case 'cookpot': case 'anvil': case 'board':
       emit('menu:open', { menu: SERVICES[it.kind].menu });
       return true;
     default: return false;
@@ -2020,55 +2019,6 @@ export function upgradeSkill(heroId, which) {
   emit('upgrade:done', { kind, id: heroId, level });
   flushQuests();
   return { ok: true, level };
-}
-
-// -----------------------------------------------------------------------------
-// Star Call (Starseeds are earned only in play; see STAR_CALL in data.js)
-// -----------------------------------------------------------------------------
-function rollTier(sc) {
-  const n5 = (sc.pity5 | 0) + 1, n4 = (sc.pity4 | 0) + 1;      // this call's number since the last Radiant / Lustrous
-  let p5 = STAR_CALL.rates[5];
-  if (n5 >= STAR_CALL.softPity.start) p5 += STAR_CALL.softPity.step * (n5 - STAR_CALL.softPity.start + 1);
-  const r = rand();
-  let tier = 3;
-  if (n5 >= STAR_CALL.hardPity[5] || r < p5) tier = 5;
-  else if (n4 >= STAR_CALL.hardPity[4] || r < p5 + STAR_CALL.rates[4]) tier = 4;
-  if (tier === 5) { sc.pity5 = 0; sc.pity4 = 0; }
-  else if (tier === 4) { sc.pity5 = n5; sc.pity4 = 0; }
-  else { sc.pity5 = n5; sc.pity4 = n4; }
-  return tier;
-}
-/** Make 1 or STAR_CALL.cost.multiCount calls at the Starwell. */
-export function starCall(count) {
-  const cost = STAR_CALL.cost;
-  count = (count | 0) || 1;
-  if (count !== 1 && count !== cost.multiCount) return fail('Call once, or ' + cost.multiCount + ' times.');
-  if (G.mode === 'dead' || G.mode === 'title' || G.mode === 'boot') return fail('Not right now.');
-  const price = count === 1 ? cost.single : cost.multi;
-  if ((G.inv.starseeds || 0) < price) return fail('Not enough Starseeds. They are found in chests, quests and Warden rounds.');
-  if (!spend('starseeds', price)) return fail('Not enough Starseeds.');
-  const sc = G.starcall;
-  if (!Array.isArray(sc.history)) sc.history = [];
-  const results = [];
-  for (let k = 0; k < count; k++) {
-    const tier = rollTier(sc);
-    const pool = STAR_CALL.pools[tier] || STAR_CALL.pools[3];
-    const e = rand.weighted(pool);
-    const info = refInfo(e.ref);
-    grant(e.ref, e.n || 1, 'starcall');
-    results.push({ ref: e.ref, n: e.n || 1, tier, name: info.name, rarity: info.rarity });
-    sc.history.push({ ref: e.ref, n: e.n || 1, tier, t: Math.round(G.time.playSec) });
-    sc.total = (sc.total | 0) + 1;
-  }
-  while (sc.history.length > 40) sc.history.shift();      // latest 40, oldest first
-  G.stats.calls += count;
-  const constellation = rand.pick(STAR_CALL.constellations);
-  emit('starcall:result', { results, constellation });
-  setTimedState(serviceMarks.starAltar, 'call', 4, 'idle');
-  notify('starcall', null, count);
-  flushQuests();
-  emit('save:request', EMPTY);
-  return { ok: true, results, constellation };
 }
 
 // -----------------------------------------------------------------------------

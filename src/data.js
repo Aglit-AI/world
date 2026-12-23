@@ -560,7 +560,7 @@ export const RARITY = {
 
 export const CURRENCIES = {
   glint:     { id: 'glint',     name: 'Glint',     icon: 'glint',     desc: 'Chips of skyglass polished by many pockets. Lumenreach runs on them.' },
-  starseeds: { id: 'starseeds', name: 'Starseeds', icon: 'starseed',  desc: 'Warm little lights that fall through the Hollow. The Starwell hums when you carry enough of them. Found only by adventuring.' },
+  starseeds: { id: 'starseeds', name: 'Starseeds', icon: 'starseed',  desc: 'Warm little lights that fall through the Hollow. The Creator takes them for a new look, a weapon shape or a flourish, never for strength. Found only by adventuring.' },
   shards:    { id: 'shards',    name: 'Hollow Shards', icon: 'shard', desc: 'Splinters of the missing sky. Offer them at the Skyloom.' },
 };
 
@@ -1348,7 +1348,7 @@ export function enemyDef(id) { return ENEMIES[id] || BOSSES[id] || null; }
 // hero: uses HEROES[hero].model (story stand-ins for heroes not yet in the party).
 // showWhen: condition (see core.checkCond) - NPC exists only while it holds (null = always).
 // shop: SHOPS id. services: extra menu entries offered at the end of idle talk
-//   ('cook' | 'forge' | 'starcall' | 'loom' | 'commissions' | 'rest').
+//   ('cook' | 'forge' | 'loom' | 'commissions' | 'rest').
 // talk: ordered list of { when, dialogue } for idle conversation - first whose `when` holds is used
 //   (quest objectives and quest offers targeting this NPC take priority, see CONTRACT quests.js).
 // barks: one-liners shown as a small speech bubble when the hero walks past.
@@ -1393,7 +1393,7 @@ export const NPCS = {
       outfit: { style: 'robe', top: '#2a2460', trim: '#ffe9a8', bottom: '#1e1a3a', boots: '#1e1a3a', gloves: '#2a2460', accent: '#c9b8ff', cape: { color: '#1e1a3a', inner: '#6f5fd0', length: 0.9 } },
       extras: ['wideHat', 'starPin'], weapon: null },
     talk: [{ when: null, dialogue: 'orrin_idle' }],
-    services: ['starcall'],
+    services: [],
     barks: ['Seventeen new stars last night! Or one very fast one.', 'Do not lick the Starwell. Again.', 'The Hollow is exactly as big as yesterday. Good, good.'],
   },
   juno: {
@@ -1481,7 +1481,7 @@ export const NPCS = {
 // actions (run by quests.js): ['startQuest', questId] (ignores `requires`) ['flag', name] ['give', ref, n]
 //   ['take', itemId, n] (removes up to n, never fails)
 //   ['glint', n] ['starseeds', n] ['unlockHero', heroId] ['teach', recipeId] ['healParty']
-//   ['openShop', shopId] ['openMenu', 'cooking'|'forge'|'starcall'|'loom'|'commissions'] ['setTime', hour]
+//   ['openShop', shopId] ['openMenu', 'cooking'|'forge'|'loom'|'commissions'] ['setTime', hour]
 //   ref = item id, or 'weapon:<id>' / 'relic:<id>'.
 const D = {};
 
@@ -1521,15 +1521,14 @@ D.brannoc_idle = { lines: [
 D.orrin_idle = { lines: [
   ['orrin', "Ah! A fellow looker-upper! The Starwell is humming tonight. Or today. It hums constantly, I have stopped keeping track."],
 ], choices: [
-  { text: 'Make a Star Call', actions: [['openMenu', 'starcall']] },
   { text: 'Browse Starwell Sundries', actions: [['openShop', 'orrin']] },
-  { text: 'How does a Star Call work?', goto: 'orrin_explain' },
+  { text: 'What are Starseeds for?', goto: 'orrin_explain' },
   { text: 'Goodbye, Orrin.' },
 ] };
 D.orrin_explain = { lines: [
-  ['orrin', "Simple! Starseeds are bits of starlight that fell through the Hollow. Pour them in the Starwell, raise a lantern, and call."],
-  ['orrin', "Something up there calls back. Usually it throws things. Weapons, relics, the odd sack of ore. Stars have no sense of gift-wrapping."],
-  ['orrin', "The longer you go without something marvellous, the harder the well tugs. Forty calls at the very most. I counted. Then I counted again, for fun."],
+  ['orrin', "Starseeds are bits of starlight that fell through the Hollow. The well used to swallow them. Now it just hums, which is cheaper."],
+  ['orrin', "The Creator takes them instead. A new look, a weapon shape of your own, a flourish for your swing. You see it first and pay only if you keep it."],
+  ['orrin', "What they never buy is strength. That comes out of the forge, from ore and beast and boss. Brannoc will tell you so, at length."],
   ['orrin', "You only find Starseeds out there, mind. Chests, deeds, favours. Nobody sells them. Believe me, I asked."],
 ] };
 D.juno_idle = { lines: [
@@ -1751,14 +1750,14 @@ D.sq_moths_end = { lines: [
 ] };
 D.sq_stars_offer = { lines: [
   ['orrin', "You there! Yes! You have the look of someone who walks into things because they are staring upward. Splendid. I need a field assistant."],
-  ['orrin', "Hollow Shards. Little splinters of the missing sky, they float about humming. Collect five, give them to Wick's loom, then come and make a Star Call so I can take notes."],
+  ['orrin', "Hollow Shards. Little splinters of the missing sky, they float about humming. Collect five, give them to Wick's loom, then come and tell me what it wove so I can take notes."],
 ], choices: [
   { text: 'For science.', actions: [['startQuest', 'sq_stars']] },
   { text: 'I have lamps to light.' },
 ] };
 D.sq_stars_end = { lines: [
-  ['orrin', "Marvellous! Did you see the constellation it drew? No two alike! I have named yours 'The Slightly Singed Courier'."],
-  ['orrin', "Your wages, assistant. Spend them at the well. I shall be watching, quite closely, with a notebook."],
+  ['orrin', "Marvellous! A whole thread of new sky, and a little crooked at the end. I have named it 'The Slightly Singed Courier'."],
+  ['orrin', "Your wages, assistant. Starseeds for the Creator, and a starsteel ingot for Brannoc's forge. I shall be watching what you make, with a notebook."],
 ] };
 D.sq_float_offer = { lines: [
   ['fenwick', "Ah, a Warden. Tragic news. My lucky float. The ladybird one. I lent it to a cousin fishing the Glimmerfen and a Lurker took it clean off the line."],
@@ -1832,7 +1831,7 @@ export const SPEAKERS = {
 //   { type:'interact', target }               QUEST_OBJECTS id used
 //   { type:'cook', recipe?, count }           dishes cooked since the step began
 //   { type:'upgradeWeapon', count }           weapons forged since the step began (the id is kept for saves)
-//   { type:'starcall', count }                Star Calls since the step began
+//   ('starcall' is retired: there is no wishing. Old quest progress on it is simply ignored.)
 //   { type:'shards', count }                  total Hollow Shards ever collected >= count
 //   { type:'loom', level }                    Skyloom level >= level
 //   { type:'chests', count }                  chests opened since the step began
@@ -1943,11 +1942,10 @@ export const QUESTS = {
   },
   sq_stars: {
     id: 'sq_stars', type: 'side', name: 'Counting on Stars', giver: 'orrin', requires: { flag: 'windkite' }, offer: 'sq_stars_offer',
-    summary: 'Orrin needs a field assistant: collect Hollow Shards, feed the Skyloom, and make a Star Call while he takes notes.',
+    summary: 'Orrin needs a field assistant: collect Hollow Shards and feed the Skyloom while he takes notes.',
     steps: [
       { text: 'Collect 5 Hollow Shards', objectives: [{ type: 'shards', count: 5 }] },
       { text: 'Offer the shards at the Skyloom, in its open house by the square', objectives: [{ type: 'loom', level: 1 }] },
-      { text: 'Make a Star Call at the Starwell', objectives: [{ type: 'starcall', count: 1 }] },
       { text: 'Report to Orrin', objectives: [{ type: 'talk', npc: 'orrin', dialogue: 'sq_stars_end' }] },
     ],
     rewards: { glint: 300, starseeds: 64, items: [['starsteel_ingot', 1]] },
@@ -2017,50 +2015,9 @@ export const COMMISSIONS = {
 };
 
 // -----------------------------------------------------------------------------
-// STAR CALL
+// NO WISHES (CONTRACT.md, 2026-12-22). The old Star Call table is gone: nothing is decided by chance.
+// Starseeds pay the Creator for looks, designs and moves; strength comes from the forge (GEAR.md).
 // -----------------------------------------------------------------------------
-// Spends Starseeds (earned only by playing). One call rolls a tier:
-//   Radiant (5): chance rates[5]; from call number softPity.start since the last Radiant the chance grows by
-//                softPity.step per call; guaranteed on call hardPity[5].
-//   Lustrous (4): chance rates[4]; guaranteed at least one per hardPity[4] calls.
-//   otherwise Fine (3).
-// Then picks an entry of that tier by weight `w`. ref: item id | 'weapon:<id>' | 'relic:<id>' | 'glint'.
-export const STAR_CALL = {
-  name: 'Star Call', place: 'The Starwell',
-  cost: { single: 16, multi: 120, multiCount: 8 },
-  rates: { 5: 0.02, 4: 0.13 },
-  softPity: { start: 28, step: 0.07 },
-  hardPity: { 5: 40, 4: 8 },
-  tierNames: { 5: 'Radiant', 4: 'Lustrous', 3: 'Fine' },
-  pools: {
-    5: [
-      { ref: 'weapon:dawnsplitter', n: 1, w: 1 }, { ref: 'weapon:aurora_chord', n: 1, w: 1 },
-      { ref: 'weapon:heart_of_the_hollow_star', n: 1, w: 1 }, { ref: 'weapon:evergreen_oath', n: 1, w: 1 },
-      { ref: 'relic:hollow_star_fragment', n: 1, w: 0.7 }, { ref: 'relic:sigil_of_the_unblinking', n: 1, w: 0.7 },
-    ],
-    4: [
-      { ref: 'weapon:skyglass_saber', n: 1, w: 1 }, { ref: 'weapon:hushfall', n: 1, w: 1 },
-      { ref: 'weapon:gyre_of_small_thunders', n: 1, w: 1 }, { ref: 'weapon:mosswarden_halberd', n: 1, w: 1 },
-      { ref: 'relic:emberheart_pendant', n: 1, w: 0.8 }, { ref: 'relic:rimebell', n: 1, w: 0.8 },
-      { ref: 'relic:voltaic_coil_ring', n: 1, w: 0.8 }, { ref: 'relic:sprig_of_first_spring', n: 1, w: 0.8 },
-      { ref: 'relic:crown_sigil_replica', n: 1, w: 0.6 }, { ref: 'relic:tidewoven_band', n: 1, w: 0.6 },
-      { ref: 'hollow_core', n: 1, w: 0.8 }, { ref: 'hollow_core', n: 1, w: 0.6 },
-    ],
-    3: [
-      { ref: 'weapon:coalbiter', n: 1, w: 0.6 }, { ref: 'weapon:frostfern_recurve', n: 1, w: 0.6 },
-      { ref: 'weapon:stormglass_lens', n: 1, w: 0.6 }, { ref: 'weapon:briarhook', n: 1, w: 0.6 },
-      { ref: 'relic:couriers_knot', n: 1, w: 0.4 }, { ref: 'relic:sunberry_brooch', n: 1, w: 0.4 },
-      { ref: 'relic:seal_of_the_long_road', n: 1, w: 0.4 }, { ref: 'relic:gloomkin_trophy_mask', n: 1, w: 0.4 },
-      { ref: 'skyiron_ore', n: 4, w: 2 }, { ref: 'starsteel_ingot', n: 1, w: 1.4 }, { ref: 'gleam_dust', n: 3, w: 1.4 },
-      { ref: 'skyiron_ore', n: 3, w: 2 }, { ref: 'starsteel_ingot', n: 1, w: 1.2 }, { ref: 'insight_scroll', n: 1, w: 0.8 },
-      { ref: 'glint', n: 500, w: 2 }, { ref: 'sunberry_stew', n: 2, w: 1 }, { ref: 'lantern_cake', n: 1, w: 0.8 },
-    ],
-  },
-  // Flavour shown while the constellation is drawn (one picked at random per call).
-  constellations: ['The Slightly Singed Courier', 'The Patient Kettle', 'The Third Plank', 'The Sulking Cloud', 'The Unfinished Map',
-    'The Lamp That Stayed Lit', 'The Very Large Snail', 'The Hedge and the Thorn', 'The Eleven-Year Float', 'The Borrowed Scarf',
-    'The Open Gate', 'The Returning Star'],
-};
 
 // -----------------------------------------------------------------------------
 // CHESTS

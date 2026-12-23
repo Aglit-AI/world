@@ -49,13 +49,12 @@ for (const id in D.QUESTS) { const q = D.QUESTS[id]; if (q.next && !D.QUESTS[q.n
       else if (o.type === 'collect') { if (!D.ITEMS[o.item]) E(w + ' item'); }
       else if (o.type === 'cook') { if (o.recipe && !D.RECIPES[o.recipe]) E(w + ' recipe'); }
       else if (o.type === 'reach') { if (H(o.x, o.z) < 0) E(w + ' underwater'); }
-      else if (!['clearCamps', 'kill', 'upgradeWeapon', 'starcall', 'shards', 'loom', 'chests'].includes(o.type)) E(w + ' unknown objective type');
+      else if (!['clearCamps', 'kill', 'upgradeWeapon', 'shards', 'loom', 'chests'].includes(o.type)) E(w + ' unknown objective type');
       if (['talk', 'reach', 'clearCamp', 'activate', 'shrine', 'interact', 'boss'].includes(o.type) && !core.objectiveMarker(o)) E(w + ' no marker');
     } }); }
 for (const id in D.DIALOGUES) { const reach = usedDialogues.has(id) || Object.values(D.NPCS).some((n) => n.talk.some((t) => t.dialogue === id)) || Object.values(D.DIALOGUES).some((d) => d.next === id || (d.choices || []).some((c) => c.goto === id)); if (!reach) W('dialogue never referenced: ' + id); }
 for (const c of D.COMMISSIONS.pool) if (c.objective.type === 'collect' && !D.ITEMS[c.objective.item]) E('commission item ' + c.id);
-// star call + chests
-for (const t of [3, 4, 5]) for (const e of D.STAR_CALL.pools[t]) if (!refOk(e.ref)) E('star call ref ' + e.ref);
+// chests (the star call table is gone: NO WISHES)
 for (const t in D.CHEST_TIERS) { for (const e of D.CHEST_TIERS[t].table) if (!refOk(e.ref)) E('chest table ' + e.ref); for (const [r] of D.CHEST_TIERS[t].always) if (!refOk(r)) E('chest always ' + r); }
 // placements
 const seen = new Set();

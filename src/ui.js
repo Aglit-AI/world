@@ -1,7 +1,7 @@
 // =============================================================================
 // Lumenreach — ui.js
 // Every pixel of interface: boot/title, HUD, world-space labels, dialogue,
-// menus, Star Call presentation, death screen, touch controls, toasts.
+// menus, death screen, touch controls, toasts.
 // DOM only, inside #ui-root. Reads G / core / data, acts only through
 // G.sys.* functions and bus events. See CONTRACT.md §10.10.
 //
@@ -9,7 +9,7 @@
 //   1  helpers (DOM, formatting)          6  HUD: world-space pools (bars, numbers, tags)
 //   2  icon + portrait glyphs             7  dialogue, title, death, modal
 //   3  toasts, feed, banners              8  menus (frame + every screen)
-//   4  HUD build                          9  Star Call presentation
+//   4  HUD build                          9  (retired: there is no wishing)
 //   5  HUD per-frame update, minimap     10  touch controls, events, init/update
 // =============================================================================
 import * as core from './core.js';
@@ -19,7 +19,7 @@ import { G, C, on, emit, setMode, clamp, clamp01, fmtInt, fmtClock } from './cor
 import {
   GAME, ELEMENTS, PHYSICAL, STATUSES, BIOMES, WEATHER, VILLAGE, LEVELS, LOOM, RARITY, CURRENCIES,
   HERO_IDS, HEROES, WEAPONS, RELICS, ITEMS, RECIPES, SHOPS, BOSSES, NPCS, QUEST_ORDER, QUESTS, COMMISSIONS,
-  STAR_CALL, TIPS, WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, AREAS, WAYPOINT_MAP, CAMP_MAP, SHRINE_MAP,
+  TIPS, WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, AREAS, WAYPOINT_MAP, CAMP_MAP, SHRINE_MAP,
   QUEST_OBJECT_MAP,
 } from './data.js';
 import { faceOf, onFace } from './anime/portraits.js';
@@ -628,7 +628,6 @@ function objLabel(o) {
     case 'interact': return QUEST_OBJECT_MAP[o.target] ? QUEST_OBJECT_MAP[o.target].prompt + ': ' + QUEST_OBJECT_MAP[o.target].name : 'Investigate';
     case 'cook': return 'Cook ' + (o.recipe && RECIPES[o.recipe] ? ITEMS[RECIPES[o.recipe].result[0]].name : 'dishes');
     case 'upgradeWeapon': return 'Forge a weapon at the anvil';
-    case 'starcall': return 'Make a Star Call at the Starwell';
     case 'shards': return 'Collect Hollow Shards';
     case 'loom': return 'Raise the Skyloom to level ' + o.level;
     case 'chests': return 'Open chests';
@@ -1470,7 +1469,7 @@ const menu = {
 };
 const MENU_META = {
   pause: ['Paused', 'pause'], map: ['Map', 'map'], character: ['Heroes', 'hero'], inventory: ['Satchel', 'bag'],
-  quests: ['Journal', 'quest'], starcall: ['Star Call', 'starseed'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
+  quests: ['Journal', 'quest'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
 const JOURNAL = ['character', 'inventory', 'quests', 'map'];
@@ -1498,7 +1497,6 @@ export function openMenu(id, arg) {
   menu.pending = null;
   call('input', 'exitPointerLock');
   closeModal();
-  starStop();
   ui.root.classList.add('menu-open');
   renderMenuFrame();
   emit('ui:open', { menu: id });
@@ -1525,7 +1523,6 @@ export function closeMenu() {
 function hideMenu() {
   menu.id = null; menu.overlay = false; menu.returnTo = null; menu.body = null;
   mapView.el = null;
-  starStop();
   ui.root.classList.remove('menu-open');
   ui.L.menu.innerHTML = '';
 }
@@ -1652,7 +1649,7 @@ SCREENS.pause = { render() {
   let links = '';
   for (const j of JOURNAL) links += '<button class="btn" data-act="goto" data-arg="' + j + '">' + icon(MENU_META[j][1], 'var(--gold)') + MENU_META[j][0] + '</button>';
   const keys = [['WASD', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['LMB', 'Attack · hold to charge'],
-    ['E', 'Skill'], ['Q', 'Ultimate'], ['1–4', 'Switch hero'], ['F', 'Interact'], ['X', 'Let go · fold kite'], ['T', 'Lock on'], ['M C B J G', 'Map · Heroes · Satchel · Journal · Star Call']];
+    ['E', 'Skill'], ['Q', 'Ultimate'], ['1–4', 'Switch hero'], ['F', 'Interact'], ['X', 'Let go · fold kite'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal']];
   let kh = '';
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
   return '<div class="pause"><div class="pause-col">' +
@@ -2345,165 +2342,6 @@ ACT.claim = (arg) => { result(call('quests', 'claimCommission', arg)); renderMen
 ACT.claimbonus = () => { result(call('quests', 'claimCommissionBonus')); renderMenuBody(false); };
 
 // -----------------------------------------------------------------------------
-// 9. STAR CALL (the Starwell): raise a paper lantern into the Hollow; stars fall one by one and are
-//    joined into a hand-drawn constellation; then the result cards turn over.
-// -----------------------------------------------------------------------------
-const star = { phase: 'idle', results: null, name: '', timer: 0, body: null, lastCount: 1 };
-function starStop() {
-  if (star.timer) { clearTimeout(star.timer); star.timer = 0; }
-  star.phase = 'idle'; star.results = null; star.body = null;
-}
-const tierColor = (t) => rarityColor(t);
-const STAR_PATH = 'M0-10 2.6-2.6 10 0 2.6 2.6 0 10-2.6 2.6-10 0-2.6-2.6z';
-const HOLLOW_PATH = 'M318 78l22-30 34 8 20-26 30 14 26-12 14 30 30 10-12 28 16 24-34 12-10 28-32-8-22 20-28-18-34 10-6-32-30-14 20-24z';
-function skyBackdrop(seed) {
-  const rng = core.makeRng(seed);
-  let h = '';
-  for (let i = 0; i < 70; i++) h += '<circle class="bgstar" cx="' + (rng() * 800).toFixed(0) + '" cy="' + (rng() * 450).toFixed(0) + '" r="' + (0.6 + rng() * 1.4).toFixed(1) + '" style="--tw:' + (rng() * 4).toFixed(1) + 's"/>';
-  return '<rect width="800" height="450" fill="url(#lr-sky)"/>' + h + '<path class="hollow-glow" d="' + HOLLOW_PATH + '"/><path class="hollow" d="' + HOLLOW_PATH + '"/>';
-}
-const LANTERN_SVG = '<g class="lantern"><path d="M-3-34v8" stroke="#2a2440" stroke-width="2" fill="none"/><path d="M-14-26h22l5 26-6 18h-20l-6-18z" fill="#ffc83a" stroke="#2a2440" stroke-width="2.4" stroke-linejoin="round"/>' +
-  '<path d="M-3-12c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" fill="#fff8ea"/><path d="M-11 18h16" stroke="#2a2440" stroke-width="2.4"/><circle class="lantern-halo" r="34" cy="-4"/></g>';
-
-function starIdleHtml() {
-  const sc = G.starcall, cost = STAR_CALL.cost, seeds = G.inv.starseeds || 0;
-  const to4 = Math.max(1, STAR_CALL.hardPity[4] - (sc.pity4 | 0)), to5 = Math.max(1, STAR_CALL.hardPity[5] - (sc.pity5 | 0));
-  let tabBody = '';
-  if (menu.tab.star === 'history') {
-    const hist = sc.history || [];
-    for (let i = hist.length - 1; i >= 0; i--) {
-      const info = core.refInfo(hist[i].ref);
-      tabBody += '<div class="row flat" style="--rc:' + tierColor(hist[i].tier) + '"><span class="row-ic">' + refIcon(hist[i].ref, info) + '</span><span class="row-main"><b>' + esc(info.name) + (hist[i].n > 1 ? ' ×' + hist[i].n : '') +
-        '</b><small>' + STAR_CALL.tierNames[hist[i].tier] + ' star</small></span></div>';
-    }
-    if (!tabBody) tabBody = '<div class="empty">No calls yet. The Hollow is listening.</div>';
-  } else {
-    const rates = { 5: STAR_CALL.rates[5], 4: STAR_CALL.rates[4], 3: 1 - STAR_CALL.rates[5] - STAR_CALL.rates[4] };
-    for (const t of [5, 4, 3]) {
-      const pool = STAR_CALL.pools[t];
-      let sum = 0;
-      for (const e of pool) sum += e.w;
-      tabBody += '<div class="rate-tier" style="--rc:' + tierColor(t) + '"><b>' + STAR_CALL.tierNames[t] + ' stars</b><span>' + pct(rates[t], 1) + '</span></div><div class="rate-list">';
-      for (const e of pool) {
-        const info = core.refInfo(e.ref);
-        tabBody += '<div><span>' + refIcon(e.ref, info) + esc(info.name) + (e.n > 1 ? ' ×' + e.n : '') + '</span><em>' + pct(rates[t] * e.w / sum, 2) + '</em></div>';
-      }
-      tabBody += '</div>';
-    }
-    tabBody += '<p class="fine">From the ' + STAR_CALL.softPity.start + 'th call after a Radiant star, the chance of another grows by ' + pct(STAR_CALL.softPity.step) + ' with every call.</p>';
-  }
-  return '<div class="sc"><div class="sc-stage"><svg class="sc-sky" viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">' + skyBackdrop(7) +
-    '<g transform="translate(400 360) scale(1.5)" class="lantern-idle">' + LANTERN_SVG + '</g></svg>' +
-    '<div class="sc-caption">Raise a lantern into the Hollow.<br>Whatever is up there sometimes answers.</div></div>' +
-    '<div class="sc-info scroll" data-scroll="sc"><div class="sc-bal">' + icon('starseed', '#c9b8ff') + '<b>' + fmtInt(seeds) + '</b><span>Starseeds</span></div>' +
-    '<div class="sc-btns"><button class="btn gold' + (seeds >= cost.single ? '' : ' dim') + '" data-act="sccall" data-arg="1">Call once<em>' + icon('starseed', '#fff8ea') + cost.single + '</em></button>' +
-    '<button class="btn gold' + (seeds >= cost.multi ? '' : ' dim') + '" data-act="sccall" data-arg="' + cost.multiCount + '">Call ×' + cost.multiCount + '<em>' + icon('starseed', '#fff8ea') + cost.multi + '</em></button></div>' +
-    '<div class="sc-pity"><div style="--rc:' + tierColor(4) + '"><b>' + to4 + '</b><span>' + (to4 === 1 ? 'call' : 'calls') + ' until a guaranteed Lustrous star</span></div>' +
-    '<div style="--rc:' + tierColor(5) + '"><b>' + to5 + '</b><span>' + (to5 === 1 ? 'call' : 'calls') + ' until a guaranteed Radiant star</span></div></div>' +
-    '<div class="segs"><button class="seg' + (menu.tab.star !== 'history' ? ' on' : '') + '" data-act="sctab" data-arg="rates">What may fall</button><button class="seg' + (menu.tab.star === 'history' ? ' on' : '') +
-    '" data-act="sctab" data-arg="history">Past calls</button></div><div class="sc-tab">' + tabBody + '</div>' +
-    '<p class="fine">Starseeds are found by adventuring: chests, quests, Warden rounds, Waylamps and the Skyloom. ' + fmtInt(sc.total | 0) + ' calls made so far.</p></div></div>';
-}
-
-/** Lay the stars of one call out as a wandering left-to-right figure. Returns [{ x, y, res|null }]. */
-function constellationLayout(results, seed) {
-  const rng = core.makeRng(seed), m = Math.max(results.length, 5);
-  const pts = [];
-  for (let i = 0; i < m; i++) {
-    const u = m === 1 ? 0.5 : i / (m - 1);
-    pts.push({ x: 130 + u * 540 + (rng() - 0.5) * 36, y: 262 + (i % 2 ? -1 : 1) * (26 + rng() * 62) + (rng() - 0.5) * 30, res: null });
-  }
-  // results take random points; a single call gets the middle one
-  const order = [];
-  for (let i = 0; i < m; i++) order.push(i);
-  if (results.length === 1) pts[Math.floor(m / 2)].res = results[0];
-  else {
-    for (let i = m - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)), t = order[i]; order[i] = order[j]; order[j] = t; }
-    for (let i = 0; i < results.length; i++) pts[order[i]].res = results[i];
-  }
-  return pts;
-}
-function starShowSky() {
-  const res = star.results, body = star.body;
-  if (!res || !body) return;
-  let best = 3;
-  for (const r of res) if (r.tier > best) best = r.tier;
-  const pts = constellationLayout(res, core.hashStr(star.name) + (G.starcall.total | 0));
-  const T0 = 1.35, STEP = res.length > 1 ? 0.3 : 0.24;
-  let stars = '', joins = '', bestDone = false;
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i], d = T0 + i * STEP, r = p.res;
-    const isBest = !!r && r.tier === best && !bestDone;
-    if (isBest) bestDone = true;
-    stars += '<g class="fall' + (r ? ' res' : '') + (isBest ? ' best' : '') + '" style="--tx:' + p.x.toFixed(0) + 'px;--ty:' + p.y.toFixed(0) + 'px;--d:' + d.toFixed(2) + 's;--c:' + (r ? tierColor(r.tier) : '#e9e2ff') + '">' +
-      (r ? '<circle class="glow" r="' + (isBest ? 26 : 16) + '"/><path d="' + STAR_PATH + '" transform="scale(' + (isBest ? 1.7 : r.tier >= 4 ? 1.25 : 1) + ')"/>' : '<circle r="3.2"/>') + '</g>';
-    if (i > 0) {
-      const a = pts[i - 1], mx = (a.x + p.x) / 2 + (p.y - a.y) * 0.08, my = (a.y + p.y) / 2 - (p.x - a.x) * 0.08;    // slight hand-drawn bow
-      joins += '<path class="join" pathLength="1" d="M' + a.x.toFixed(0) + ' ' + a.y.toFixed(0) + 'Q' + mx.toFixed(0) + ' ' + my.toFixed(0) + ' ' + p.x.toFixed(0) + ' ' + p.y.toFixed(0) + '" style="--d:' + (d + 0.5).toFixed(2) + 's"/>';
-    }
-  }
-  if (pts.length > 3) { const a = pts[1], b = pts[3]; joins += '<path class="join faint" pathLength="1" d="M' + a.x.toFixed(0) + ' ' + a.y.toFixed(0) + 'L' + b.x.toFixed(0) + ' ' + b.y.toFixed(0) + '" style="--d:' + (T0 + pts.length * STEP + 0.4).toFixed(2) + 's"/>'; }
-  const tEnd = T0 + pts.length * STEP + 0.7;
-  body.innerHTML = '<div class="sc-show ph-sky" data-act="scskip" style="--best:' + tierColor(best) + ';--end:' + tEnd.toFixed(2) + 's"><svg class="sc-sky" viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">' + skyBackdrop(11) +
-    '<g class="lantern-rise">' + LANTERN_SVG + '</g>' + joins + stars + '</svg>' +
-    '<div class="sc-cname"><small>A new constellation</small><b>' + esc(star.name) + '</b></div><div class="sc-skip">tap to hurry the stars</div></div>';
-  star.phase = 'sky';
-  star.timer = setTimeout(starShowCards, (tEnd + 1.9) * 1000);
-}
-function starShowCards() {
-  if (star.timer) { clearTimeout(star.timer); star.timer = 0; }
-  const res = star.results, body = star.body;
-  if (!res || !body || menu.id !== 'starcall') return;
-  let best = 3, cards = '';
-  for (const r of res) if (r.tier > best) best = r.tier;
-  for (let i = 0; i < res.length; i++) {
-    const r = res[i], info = core.refInfo(r.ref);
-    cards += '<div class="sc-card t' + r.tier + '" style="--rc:' + tierColor(r.tier) + ';--d:' + (0.25 + i * 0.16).toFixed(2) + 's"><div class="sc-card-in">' +
-      '<div class="sc-back"><svg viewBox="0 0 60 80" aria-hidden="true"><polyline points="12,60 24,34 38,46 48,18"/><circle cx="12" cy="60" r="2.5"/><circle cx="24" cy="34" r="3.5"/><circle cx="38" cy="46" r="2.5"/><circle cx="48" cy="18" r="4"/></svg></div>' +
-      '<div class="sc-front"><div class="sc-card-ic">' + refIcon(r.ref, info) + '</div><div class="sc-card-nm">' + esc(info.name) + (r.n > 1 ? ' ×' + r.n : '') + '</div>' +
-      '<div class="sc-card-t">' + STAR_CALL.tierNames[r.tier] + '</div>' + pips(r.tier) + '</div></div></div>';
-  }
-  const cost = STAR_CALL.cost, again = star.lastCount === 1 ? cost.single : cost.multi;
-  body.innerHTML = '<div class="sc-show ph-cards" data-act="scskip" style="--best:' + tierColor(best) + '"><div class="sc-cname small"><small>You drew</small><b>' + esc(star.name) + '</b></div>' +
-    '<div class="sc-cards n' + res.length + '">' + cards + '</div><div class="sc-end"><button class="btn gold" data-act="scdone">' + icon('check', '#fff8ea') + 'Lovely</button>' +
-    '<button class="btn' + ((G.inv.starseeds || 0) >= again ? '' : ' dim') + '" data-act="sccall" data-arg="' + star.lastCount + '">Call again<em>' + icon('starseed', '#c9b8ff') + again + '</em></button></div></div>';
-  star.phase = 'cards';
-}
-function starPresent(results, name) {
-  if (menu.id !== 'starcall' || !menu.body) return;
-  if (star.timer) { clearTimeout(star.timer); star.timer = 0; }
-  star.results = [];
-  for (const r of results) star.results.push({ ref: r.ref, n: r.n || 1, tier: r.tier || 3 });
-  star.name = name || 'An Unnamed Shape';
-  star.body = menu.body;
-  starShowSky();
-}
-SCREENS.starcall = {
-  custom: true,
-  build(body) { star.body = body; star.phase = 'idle'; body.innerHTML = starIdleHtml(); },
-  refresh() { if (star.phase === 'idle' && menu.body) { const sc = menu.body.querySelector('.sc-info'), top = sc ? sc.scrollTop : 0; menu.body.innerHTML = starIdleHtml(); const n = menu.body.querySelector('.sc-info'); if (n) n.scrollTop = top; } },
-};
-ACT.sctab = (arg) => { menu.tab.star = arg; SCREENS.starcall.refresh(); };
-ACT.sccall = (arg, b, e) => {
-  if (e) e.stopPropagation();
-  const count = +arg || 1;
-  star.lastCount = count;
-  star.phase = 'calling';                       // the 'starcall:result' event (emitted inside starCall) starts the show
-  const res = call('quests', 'starCall', count);
-  if (!res || !res.ok) { star.phase = star.results ? 'cards' : 'idle'; result(res); if (star.phase === 'idle') SCREENS.starcall.refresh(); return; }
-  if (star.phase === 'calling') starPresent(res.results || [], res.constellation);
-};
-ACT.scskip = () => {
-  if (star.phase === 'sky') starShowCards();
-  else if (star.phase === 'cards' && star.body) { const c = star.body.querySelector('.sc-cards'); if (c) c.classList.add('all'); }
-};
-ACT.scdone = (arg, b, e) => {
-  if (e) e.stopPropagation();
-  star.phase = 'idle'; star.results = null;
-  if (menu.body) menu.body.innerHTML = starIdleHtml();
-};
-
-// -----------------------------------------------------------------------------
 // 10. TOUCH CONTROLS, EVENTS, INIT / UPDATE
 // -----------------------------------------------------------------------------
 const MODES = ['boot', 'title', 'play', 'dialogue', 'menu', 'dead'];
@@ -2841,7 +2679,6 @@ function bindEvents() {
   });
   on('shop:bought', (e) => { menu.dirty = true; if (e) { const info = core.refInfo(e.ref); toast('Bought ' + info.name + (e.count > 1 ? ' ×' + e.count : ''), 'reward', info.icon); } });
   on('item:used', () => { hud.dirty = true; menu.dirty = true; hud.buffSig = '\u0000'; });
-  on('starcall:result', (e) => { if (e && e.results && menu.id === 'starcall') starPresent(e.results, e.constellation); });
   on('commission:done', () => { menu.dirty = true; });
   on('commission:claimed', () => { menu.dirty = true; toast('Rounds pay collected.', 'reward', 'board'); });
   on('area:entered', (e) => { if (e && e.name && (G.mode === 'play' || G.mode === 'dialogue')) showArea(e.name, e.subtitle); });
@@ -2853,8 +2690,6 @@ function onCancel() {
   ui.lastCancelAt = now;
   if (modal.open) { closeModal(); return; }
   if (!menu.id) return;
-  if (menu.id === 'starcall' && star.phase === 'sky') { starShowCards(); return; }
-  if (menu.id === 'starcall' && star.phase === 'cards') { ACT.scdone(); return; }
   if (menu.id === 'character' && menu.sel.pick) { menu.sel.pick = null; renderMenuBody(false); return; }
   closeMenu();
 }
@@ -2932,9 +2767,9 @@ function frame(dt) {
   const want = it.menu;
   if (want && MENU_META[want] && !modal.open) {
     if (mode === 'play') openMenu(want);
-    else if (mode === 'menu' && menu.id && star.phase !== 'sky') {
+    else if (mode === 'menu' && menu.id) {
       if (want === menu.id || want === 'pause') closeMenu();
-      else if (JOURNAL.indexOf(menu.id) >= 0 || menu.id === 'pause' || menu.id === 'starcall') { click(); openMenu(want); }
+      else if (JOURNAL.indexOf(menu.id) >= 0 || menu.id === 'pause') { click(); openMenu(want); }
     }
   }
   if (it.cancel && (mode === 'menu' || modal.open || menu.id)) onCancel();

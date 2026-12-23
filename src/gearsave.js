@@ -5,15 +5,26 @@
 // The same function can check journeys kept on the server. core.applySave calls it before merging and
 // keeps the unconverted text under saveKey + '.pregear'.
 //
-// What it does, once (world.gear marks a converted or new save; a second run changes nothing):
+// What it does, once per step (world.gear holds the last step done; a second run changes nothing):
+// Step 1, Gear (format 1):
 //   hero levels and XP      -> glint and skyiron for every XP point ever earned
 //   weapon / relic levels   -> the exact glint and materials that were paid for them
 //   skill / ultimate ranks  -> the exact glint and materials that were paid for them
 //   lore books (XP items)   -> skyiron, starsteel or a hollow core
 // Levels and ranks are then set back to 1; gear.js fills in the hidden values from the gear itself.
+// Step 2, no wishes (format 2, CONTRACT.md NO WISHES):
+//   everything ever drawn stays where it is (weapons, relics, materials, the call history)
+//   calls counted towards a sure Radiant star -> 4 Starseeds each (a quarter of a call), counters cleared
+//   'Counting on Stars' standing on the removed Star Call step -> moved to its next step, 'Report to Orrin'
+// core.applySave keeps the text from before each step: saveKey + gearBackupSuffix(data), read before converting.
 // =============================================================================
 
-export const GEAR_FORMAT = 1;
+export const GEAR_FORMAT = 2;
+const STEP_LEVELS = 1, STEP_WISHES = 2;
+
+// Frozen from the old Star Call table so a refund never depends on data.js.
+const OLD_CALL = { single: 16, hardPity5: 40 };
+const SEEDS_PER_COUNTED_CALL = OLD_CALL.single / 4;
 
 // The old price lists, frozen here so a conversion always pays back what was really spent
 // even after data.js stops carrying them.
@@ -81,14 +92,27 @@ function skillRefund(rank, bag) {
 export function needsGearConversion(data) {
   return !!(data && typeof data === 'object' && data.party && data.inv && !(data.world && data.world.gear >= GEAR_FORMAT));
 }
+function formatOf(data) { return (data && data.world && Number.isFinite(+data.world.gear)) ? +data.world.gear : 0; }
+/** Where core keeps the unconverted copy: one key per step, so the first copy is never overwritten. */
+export function gearBackupSuffix(data) { return formatOf(data) < STEP_LEVELS ? '.pregear' : '.prewish'; }
 
 /**
- * Convert a snapshot in place. Returns { converted, glint, items, xp } where items is { id: n } of everything
- * paid back (books already swapped). converted is false when the save was already in the gear format.
+ * Convert a snapshot in place. Returns { converted, glint, items, xp, starseeds } where items is { id: n } of
+ * everything paid back (books already swapped). converted is false when the save was already up to date.
  */
 export function convertSave(data) {
-  const out = { converted: false, glint: 0, items: {}, xp: 0 };
+  const out = { converted: false, glint: 0, items: {}, xp: 0, starseeds: 0 };
   if (!needsGearConversion(data)) return out;
+  const from = formatOf(data);
+  if (!data.world || typeof data.world !== 'object') data.world = {};
+  if (from < STEP_LEVELS) levelsStep(data, out);
+  if (from < STEP_WISHES) wishStep(data, out);
+  data.world.gear = GEAR_FORMAT;
+  out.converted = true;
+  return out;
+}
+
+function levelsStep(data, out) {
   const bag = { glint: 0, items: {} };
   const heroes = (data.party && data.party.heroes) || {};
   for (const id in heroes) {
@@ -115,11 +139,23 @@ export function convertSave(data) {
   bag.glint = Math.round(bag.glint);
   inv.glint = Math.max(0, Math.round(num(inv.glint))) + bag.glint;
   for (const id in bag.items) inv.items[id] = Math.max(0, Math.floor(num(inv.items[id]))) + bag.items[id];
-  if (!data.world || typeof data.world !== 'object') data.world = {};
-  data.world.gear = GEAR_FORMAT;
-  data.world.gearNote = { glint: bag.glint, items: Object.keys(bag.items).map((id) => [NAMES[id] || id.replace(/_/g, ' '), bag.items[id]]) };
-  out.converted = true; out.glint = bag.glint; out.items = bag.items;
-  return out;
+  data.world.gearNote = { kind: 'levels', glint: bag.glint, items: Object.keys(bag.items).map((id) => [NAMES[id] || id.replace(/_/g, ' '), bag.items[id]]) };
+  out.glint = bag.glint; out.items = bag.items;
+}
+
+function wishStep(data, out) {
+  const inv = data.inv;
+  const sc = data.starcall && typeof data.starcall === 'object' ? data.starcall : null;
+  const counted = sc ? Math.min(OLD_CALL.hardPity5 - 1, Math.max(0, Math.floor(num(sc.pity5)))) : 0;
+  const seeds = counted * SEEDS_PER_COUNTED_CALL;
+  if (sc) { sc.pity5 = 0; sc.pity4 = 0; }
+  if (seeds > 0) inv.starseeds = Math.max(0, Math.floor(num(inv.starseeds))) + seeds;
+  out.starseeds = seeds;
+  const q = data.quests && data.quests.active && data.quests.active.sq_stars;
+  if (q && typeof q === 'object' && (q.step | 0) >= 2) { q.step = 2; q.prog = [0]; }
+  const note = data.world.gearNote && typeof data.world.gearNote === 'object' ? data.world.gearNote : null;
+  if (note) { if (seeds > 0) { note.items = (note.items || []).concat([['Starseeds', seeds]]); note.wishes = true; } }
+  else if (seeds > 0) data.world.gearNote = { kind: 'wishes', glint: 0, items: [['Starseeds', seeds]] };
 }
 
 const NAMES = { skyiron_ore: 'Skyiron Ore', starsteel_ingot: 'Starsteel Ingot', hollow_core: 'Hollow Core',

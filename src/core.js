@@ -15,7 +15,7 @@ import {
   WAYPOINTS, SHRINES, CAMPS, CHESTS, QUEST_OBJECTS, STRUCTURES,
   WAYPOINT_MAP, SHRINE_MAP, CAMP_MAP, QUEST_OBJECT_MAP,
 } from './data.js';
-import { needsGearConversion, convertSave, BOOKS as BOOK_SWAP } from './gearsave.js';   // pure, no imports: old saves lose their levels once (GEAR.md)
+import { needsGearConversion, convertSave, gearBackupSuffix, BOOKS as BOOK_SWAP } from './gearsave.js';   // pure, no imports: old saves lose their levels once (GEAR.md)
 
 // -----------------------------------------------------------------------------
 // 1. EVENT BUS
@@ -1108,9 +1108,10 @@ export function applySave(data) {
     if (!isUsableSave(data)) return false;
     if (needsGearConversion(data)) {         // a save from before Gear: convert once, keep the original beside it
       const raw = JSON.stringify(data);
+      const keep = GAME.saveKey + gearBackupSuffix(data);   // '.pregear' before Gear, '.prewish' before NO WISHES
       data = JSON.parse(raw);
       convertSave(data);
-      try { if (hasWindow && window.localStorage && !window.localStorage.getItem(GAME.saveKey + '.pregear')) window.localStorage.setItem(GAME.saveKey + '.pregear', raw); } catch (err) { /* no room for a copy */ }
+      try { if (hasWindow && window.localStorage && !window.localStorage.getItem(keep)) window.localStorage.setItem(keep, raw); } catch (err) { /* no room for a copy */ }
     }
     newGame();
     const fresh = freshPersistent();

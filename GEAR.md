@@ -87,7 +87,11 @@ On first load a save is converted once and the original is kept under the save k
 - Hero experience becomes glint and skyiron ore; weapon and charm upgrades are refunded in full (glint and the exact
   materials paid); skill ranks are refunded in scrolls and cores; Lore Leaves, Folios and Tomes become ore, ingots
   and cores of the same shop worth. Nothing else changes: heroes, weapons, homes, slimes and quests stay.
-- A short note says what was converted. The save carries `gear: 1`, so converting twice changes nothing.
+- No wishes (second step, `gear: 2`, original kept under `.prewish` when the first step already ran). Everything
+  drawn at the Starwell stays. Its unfinished count towards a sure Radiant star comes back as 4 Starseeds per counted
+  call (a quarter of the old 16-seed price, at most 39 calls), and the count is cleared. The Starseeds quest skips
+  its former call step. Starseeds are only earned by playing; the Creator takes them for looks and designs.
+- A short note says what was converted. The save carries its step (`gear: 2`), so converting twice changes nothing.
 - Save keys starting with "lumenreach" are never renamed. Journeys saved on our server use the same format; the
   validators are agreed with team Together through TEAMS.md.
 

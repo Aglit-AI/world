@@ -1547,7 +1547,6 @@ function wire() {
   on('cook:done', () => sfx('cook', null));
   on('shop:bought', () => sfx('shop', null));
   on('item:used', () => sfx('item:used', null));
-  on('starcall:result', (p) => { const r = p && p.results; if (r && r.length) sfx('starcall', null, r); });
   on('commission:done', () => sfx('commission:done', null));
   on('commission:claimed', () => { sfx('coin', null); sfx('commission:done', null); });
   on('area:entered', () => sfx('area', null));
