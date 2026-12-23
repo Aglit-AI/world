@@ -28,6 +28,7 @@ const GLYPH = {
   hero: '<path d="M4 9h13l-3.5-3.5"/><path d="M20 15H7l3.5 3.5"/>',
   drop: '<path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M6 20h12"/>',
   menu: '<path d="M5 7h14M5 12h14M5 17h14"/>',
+  parry: '<path d="M6 4v16M18 4v16"/><path d="M12 7.5l1.3 3.2 3.2 1.3-3.2 1.3L12 16.5l-1.3-3.2L7.5 12l3.2-1.3Z"/>',
 };
 
 /* Button layout, measured from the corner under the thumb, in CSS px at size medium.
@@ -42,7 +43,8 @@ const PAD = [
   ['dash', 'sprint', 244, 44, 52, 'Dodge'],
   ['use', 'interact', 232, 118, 52, 'Use'],
   ['lock', 'lockOn', 304, 104, 46, 'Lock on'],
-  ['hero', '_hero', 232, 186, 46, 'Next hero'],
+  ['parry', '_parry', 232, 186, 52, 'Parry'],
+  ['hero', '_hero', 304, 170, 46, 'Next hero'],
   ['drop', 'drop', 312, 40, 46, 'Let go'],
 ];
 const VB = {}; for (const b of PAD) VB[b[0]] = b[1];
@@ -115,6 +117,7 @@ function bindButton(n) {
     if (e.pointerType !== 'mouse') markTouch();
     if (id === 'menu') { inp('setVirtualButton', 'pause', true); return; }
     if (id === 'hero') { nextHero(); return; }
+    if (id === 'parry') { const tm = G.sys && G.sys.timing; if (tm && tm.press) tm.press(); return; }
     inp('setVirtualButton', vb, true);
   });
   const up = (e) => {

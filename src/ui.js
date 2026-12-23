@@ -1697,6 +1697,7 @@ const SETTINGS = [
   ['dmgNumbers', 'Damage numbers', 'bool'], ['touch', 'Touch controls', 'choice', ['auto', 'on', 'off']],
   ['touchSize', 'Touch button size', 'choice', ['small', 'medium', 'large']], ['touchSide', 'Action buttons on', 'choice', ['right', 'left']],
   ['autoTarget', 'Auto-target the nearest foe', 'bool'], ['showFps', 'Show FPS', 'bool'],
+  ['parryWindow', 'Parry and dodge timing', 'choice', ['strict', 'steady', 'gentle']], ['flashes', 'Flashes', 'choice', ['full', 'reduced']],
 ];
 function setSetting(key, value) {
   G.settings[key] = value;
