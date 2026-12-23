@@ -27,7 +27,7 @@ const net = {
   begin, end, leave, call, mapHtml: () => (joined ? '<div class="net-marks"></div>' : ''), eachPin,
   // for the panel
   get you() { return link.you; }, get room() { return link.room; }, get status() { return link.status; }, get sandbox() { return sandbox; }, get name() { return myName; }, get pins() { return pins; }, get lift() { return lift; }, get lock() { return link.lock; }, get hosting() { return host === link.you; },
-  muted, mute, remove: (slot) => link.send({ t: 'remove', p: slot }),
+  muted, mute, remove: (slot) => link.send({ t: 'remove', p: slot }), door: (o) => link.send({ t: 'door', ...o }), get shut() { return !!link.shut; },
   make, join, chat, emote, point, goTo, holdLift,
 };
 export function init(c) {
@@ -118,6 +118,7 @@ const HEAR = {
   out(m) { const f = heroes.get(m.p); if (f) panel.line(f.name + (m.why === 'lost' ? ' lost the way.' : m.why === 'removed' ? ' was sent away.' : ' has left.')); heroes.drop(m.p); panel.refresh(); },
   idle(m) { const f = heroes.get(m.p); if (!f) return; f.idle = !!m.on; panel.line(f.name + (m.on ? ' is losing the connection…' : ' is back.')); panel.refresh(); },
   host(m) { host = m.p; if (m.p === link.you) panel.line('You look after the room now.'); panel.refresh(); },
+  door(m) { panel.line(m.room !== m.was ? 'The room has a new code: ' + m.room + '. Only people you give it to can find it.' : m.shut ? 'Nobody new can come in now.' : 'People with the code can come in again.'); panel.refresh(); },
   prof(m) { heroes.look(m.p, m.l); },
   act(m) { heroes.act(m); },
   chat(m) { if (!muted(m.p)) panel.chat(m.p, m.m); },

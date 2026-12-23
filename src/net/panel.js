@@ -121,7 +121,7 @@ const field = (name, label, props) => { const i = el('input', props.className ||
 function doorCard(st) {
   const busy = st === 'connecting' || st === 'lost';
   const [nl, name] = field('name', 'The name your friends see', { maxLength: NET.NAME_MAX, value: remembered() || (account.name || '').split(' ')[0].slice(0, NET.NAME_MAX), placeholder: 'Warden' });
-  const [cl, code] = field('code', 'Room code', { className: 'code', maxLength: 9, value: asked, placeholder: '6 letters' }), [pl, pass] = field('pass', 'Its password, if it has one', { maxLength: NET.PASS_MAX }),
+  const [cl, code] = field('code', 'Room code', { className: 'code', maxLength: 12, value: asked, placeholder: NET.CODE_LEN + ' letters' }), [pl, pass] = field('pass', 'Its password, if it has one', { maxLength: NET.PASS_MAX }),
     [ol, lock] = field('lock', 'Password for your room, if you want one', { maxLength: NET.PASS_MAX });
   for (const i of [pass, lock]) { i.type = 'password'; i.autocomplete = 'new-password'; }
   const go = (fn) => { said = ''; remember(name.value.trim()); fn(); refresh(); };
@@ -145,9 +145,13 @@ function roomCard(st) {
     list.append(row(f.color, f.name, f.idle ? 'Connection lost' : f.dead ? 'Fallen, needs a hand' : [heroName(f.hero), d, quiet ? 'muted' : ''].filter(Boolean).join(' · '), el('div', 'net-acts', null, acts)));
   }
   const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
-  return [el('h2', '', 'Your room'), el('div', 'net-code', null, [el('b', '', net.room), el('span', '', (net.lock ? 'Password set' : 'No password') + ' · ' + (st === 'on' ? Math.round(net.link.rtt) + ' ms' : 'Reconnecting…'))]),
+  // the one who looks after the room can close its door, or give it a new code so a removed player cannot find it again
+  const door = net.hosting ? el('div', 'net-row', null, [
+    button(net.shut ? 'Let people in' : 'Let nobody in', 'quiet', () => net.door({ shut: !net.shut }), net.shut ? 'Anyone with the code may join again' : 'Players already here stay; nobody new can join'),
+    button('New code', 'quiet', () => net.door({ fresh: 1 }), 'The old code stops working. Give the new one only to the people you want')]) : null;
+  return [el('h2', '', 'Your room'), el('div', 'net-code', null, [el('b', '', net.room), el('span', '', (net.lock ? 'Password set' : 'No password') + (net.shut ? ' · Closed to newcomers' : '') + ' · ' + (st === 'on' ? Math.round(net.link.rtt) + ' ms' : 'Reconnecting…'))]),
     local ? el('p', '', 'This page runs only on this computer. For friends on your network, start the server with --lan.') : null,
-    list, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy), button('Leave the room', 'quiet', () => { net.leave(); said_('You are back in your own world.', true); })])].filter(Boolean);
+    list, door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy), button('Leave the room', 'quiet', () => { net.leave(); said_('You are back in your own world.', true); })])].filter(Boolean);
 }
 
 // ---- talk, notes, gestures -------------------------------------------------------------------------------------------------------------

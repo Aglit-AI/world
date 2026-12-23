@@ -86,6 +86,9 @@ class Room {
     this.ticks = 0; this.now = now;
     this.host = null;                  // who may send others away: the opener, then whoever sits here longest
     this.barred = new Map();           // address -> until when it is not let in again
+    this.opener = '';                  // the address that opened it: counts against that address's rooms
+    this.shut = false;                 // the one who looks after it lets nobody new in
+    this.busyAt = now;                 // somebody last moved, spoke or fought here
   }
   hash(pass) { return createHash('sha256').update(this.salt).update(pass).digest(); }
   passOk(pass) { return !this.pass || timingSafeEqual(this.pass, this.hash(pass)); }
@@ -141,7 +144,7 @@ class Room {
   }
   welcome(p, now) {
     p.known.clear(); p.sent.clear(); p.fix.clear();
-    this.tell(p, { t: 'welcome', v: PROTOCOL, room: this.code, lock: this.pass ? 1 : 0, you: p.slot, seat: p.seat, hold: NET.SEAT_HOLD_MS, now: this.time(now), sandbox: this.sandbox ? 1 : 0,
+    this.tell(p, { t: 'welcome', v: PROTOCOL, room: this.code, lock: this.pass ? 1 : 0, shut: this.shut ? 1 : 0, you: p.slot, seat: p.seat, hold: NET.SEAT_HOLD_MS, now: this.time(now), sandbox: this.sandbox ? 1 : 0,
       at: [round(p.x), round(p.y), round(p.z)], players: [...this.seated()].map((q) => q.card()), env: this.env(now), owed: p.owed, host: this.host ? this.host.slot : -1 });
     this.scan(now);
   }
@@ -458,9 +461,11 @@ SAY.make = (link, _p, _r, m, now) => {
   if (!hub.makes(link.ip, now)) return slowDown(link, 'Too many new rooms from here. Wait a minute.');
   if (typeof m.pass === 'string' && m.pass && !pass) return link.no('pass', 'Please choose a password with visible characters.');
   if (hub.rooms.size >= hub.opts.maxRooms) return link.no('busy', 'This server has no space for another room.');
+  if (hub.roomsOf(link.ip) >= hub.opts.roomsPerIp) return link.no('busy', 'Rooms opened from here are already open. Join one of them, or wait until one closes.');
   const c = m.clock && typeof m.clock === 'object' ? m.clock : {};
   const clock = { h: isNum(c.h, 0, 23.9999) ? c.h : 8, d: isInt(c.d, 1, 99999) ? c.d : 1 };
   const room = new Room(hub.freeCode(), pass, now, clock, hub.opts.sandbox);
+  room.opener = link.ip;
   hub.rooms.set(room.code, room);
   hub.note('room opened');
   return sitDown(link, room, m, now);
@@ -473,6 +478,7 @@ SAY.join = (link, _p, _r, m, now) => {
   if (!room.passOk(cleanText(m.pass, NET.PASS_MAX))) return link.no('pass', m.pass ? 'That password is not right.' : 'This room needs a password.');
   hub.tryOk(link.ip);
   if (room.barredNow(link.ip, now)) return link.no('barred', 'You cannot come into this room right now.');
+  if (room.shut) return link.no('shut', 'This room is not letting anybody new in right now.');
   if (room.freeSlot(now) < 0) return link.no('full', 'That room already has ' + NET.MAX_PLAYERS + ' players.');
   return sitDown(link, room, m, now);
 };
@@ -521,6 +527,18 @@ SAY.remove = (link, p, room, m, now) => {
   if (!q || room.host !== p || !p.helpB.take(1, now)) return undefined;
   room.bar(q.ip, now);
   room.expel(q, 4002, 'Removed from the room', 'removed', now);
+  return undefined;
+};
+/** The one who looks after the room lets nobody new in, or lets them in again. Who is seated, and their seat keys, stay. */
+SAY.door = (link, p, room, m, now) => {
+  if (room.host !== p || !p.helpB.take(1, now)) return undefined;
+  if (m.shut !== undefined) room.shut = !!m.shut;
+  if (m.fresh) {                                           // a new code: whoever still knows the old one cannot come in with it
+    link.hub.rooms.delete(room.code);
+    room.code = link.hub.freeCode();
+    link.hub.rooms.set(room.code, room);
+  }
+  room.cast({ t: 'door', room: room.code, shut: room.shut ? 1 : 0 });
   return undefined;
 };
 SAY.ping = (link, p, room, m, now) => { confirm(p, m.r); if (p.pingB.take(1, now)) link.send({ t: 'pong', c: isNum(m.c, -1e15, 1e15) ? m.c : 0, now: room.time(now) }); };
@@ -781,7 +799,7 @@ function onState(link, p, room, u8, now) {
   p.run.fill(now); v.fill(now);
   const legal = inside(s.x, s.z) && s.y <= MOVE.roof && s.y >= Math.min(heightAt(s.x, s.z), 0) - 2.5 && s.y >= heightAt(s.x, s.z) - 4;
   if (!legal || p.run.v < d || v.v < Math.abs(dy)) { link.trouble(0.5, 'moved too far'); sendBack(link, p, room, now, false); }
-  else { p.run.v -= d; v.v -= Math.abs(dy); place(p, s.x, s.y, s.z); p.movedAt = now; if (p.flags & PF.GROUNDED && !(p.flags & PF.COMBAT) && s.y < heightAt(s.x, s.z) + 1.5) keepSafe(p); }
+  else { p.run.v -= d; v.v -= Math.abs(dy); place(p, s.x, s.y, s.z); p.movedAt = now; if (d > 0.1) room.busyAt = now; if (p.flags & PF.GROUNDED && !(p.flags & PF.COMBAT) && s.y < heightAt(s.x, s.z) + 1.5) keepSafe(p); }
   if (silent) room.scan(now);                              // first words after joining or a pause: may take monsters at once
 
   for (const r of s.enemies) {
@@ -865,6 +883,7 @@ class Link {
       if (m.v !== PROTOCOL) { this.no('version', 'This page is from another version of the game. Reload it.'); return; }
     } else if (!this.player) { if (m.t === 'leave') this.peer.close(1000); else bad(this, 'not in a room'); return; }
     this.room && (this.room.now = now);
+    if (this.room && m.t !== 'ping' && m.t !== 'prof') this.room.busyAt = now;     // a page that only stays open does nothing
     fn(this, this.player, this.room, m, now);
   }
   /** Once a tick: the newest of the positions that came too fast. */
@@ -881,7 +900,7 @@ class Link {
 
 export class Hub {
   constructor(opts) {
-    this.opts = { maxRooms: 64, maxLinks: 256, maxPerIp: 64, sandbox: false, log: null, beasts: {}, ...opts };
+    this.opts = { maxRooms: 64, maxLinks: 96, maxPerIp: 16, roomsPerIp: 3, idleMs: 1800000, sandbox: false, log: null, beasts: {}, ...opts };
     this.beasts = this.opts.beasts;
     this.rooms = new Map(); this.links = new Set(); this.ips = new Map(); this.troubles = new Map(); this.faults = 0; this.graceT = 0;
     this.last = this.now(); this.slowest = 0; this.sweepT = 0;
@@ -900,6 +919,8 @@ export class Hub {
   freeCode() {
     for (;;) { let c = ''; for (let i = 0; i < NET.CODE_LEN; i++) c += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]; if (!this.rooms.has(c)) return c; }
   }
+  /** Rooms still open that this address opened. */
+  roomsOf(ip) { let n = 0; for (const r of this.rooms.values()) if (r.opener === ip) n++; return n; }
   /** Room for one more connection from this address? */
   admits(ip) { const r = this.ips.get(ip); return this.links.size < this.opts.maxLinks && (!r || r.links < this.opts.maxPerIp); }
   add(peer, ip) {
@@ -915,6 +936,7 @@ export class Hub {
     if (gap > STALL_MS) {                                  // the whole server stood still: everybody gets that time back
       this.graceT = now + GRACE_MS; this.sweepT = 0;
       for (const l of this.links) { l.msgs.credit(gap); l.bytes.credit(gap); }
+      for (const room of this.rooms.values()) room.busyAt += gap;
       for (const room of this.rooms.values()) for (const p of room.seated()) { for (const b of [p.run, p.up, p.down]) b.credit(gap); p.stateAt += gap; p.satNow += gap; if (!p.here) p.lostAt += gap; }
     }
     for (const l of [...this.links]) if (l.late) { try { l.catchUp(now); } catch (err) { this.fault(err); } }
@@ -932,6 +954,11 @@ export class Hub {
         else if (wall - l.peer.lastSeen > 2000 || !l.peer.rtt) l.peer.ping();
       }
       for (const [ip, r] of this.ips) if (!r.links && now - r.at > 120000) this.ips.delete(ip);
+      for (const room of [...this.rooms.values()]) {       // nobody has moved, spoken or fought here for a long time: the room closes
+        if (now - room.busyAt < this.opts.idleMs) continue;
+        for (const p of [...room.seated()]) room.expel(p, 4004, 'Nobody played here for a long time', 'left', now);
+        this.tidy(room);
+      }
     }
     this.slowest = Math.max(this.slowest, this.now() - now);
   }

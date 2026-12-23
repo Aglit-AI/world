@@ -27,8 +27,11 @@ export function route(target) {
   return Object.hasOwn(TYPES, path.extname(p).toLowerCase()) ? seg : null;
 }
 
-export function staticHandler(root) {
+// A reader that stops reading would hold a file and a socket for ever: sending stops after `stallMs` without progress
+// or `totalMs` in all, and at most `maxSending` files go out at the same time (the rest hear 503 and try again).
+export function staticHandler(root, { maxSending = 48, stallMs = 15000, totalMs = 120000 } = {}) {
   root = realpathSync(root);
+  let sending = 0;
   const plain = (req, res, status, text, extra) => {
     res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff', ...extra });
     res.end(req.method === 'HEAD' ? undefined : text + '\n');
@@ -46,11 +49,17 @@ export function staticHandler(root) {
       const tag = '"' + st.size.toString(36) + '-' + Math.round(st.mtimeMs).toString(36) + '"';
       const head = { 'Content-Type': TYPES[path.extname(file).toLowerCase()], 'Cache-Control': 'no-cache', ETag: tag, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' };
       if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); res.end(); return; }
+      if (req.method !== 'HEAD' && sending >= maxSending) { plain(req, res, 503, 'Busy. Try again in a moment.', { 'Retry-After': '2' }); return; }
       res.writeHead(200, { ...head, 'Content-Length': st.size });
       if (req.method === 'HEAD') { res.end(); return; }
+      sending++;
+      let done = false;
+      const total = setTimeout(() => res.destroy(), totalMs);
+      const finish = () => { if (done) return; done = true; sending--; clearTimeout(total); };
+      res.setTimeout(stallMs, () => res.destroy());     // no write finished for that long: the reader has stalled
       const s = createReadStream(file, { end: Math.max(0, st.size - 1) });
       s.on('error', () => res.destroy());
-      res.on('close', () => s.destroy());
+      res.on('close', () => { finish(); s.destroy(); });
       s.pipe(res);
     } catch {
       if (!res.headersSent) plain(req, res, 500, 'Could not read that.'); else res.destroy();

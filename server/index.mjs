@@ -4,7 +4,7 @@
 // serves the game and the co-op socket (/ws) on one port, for this computer only. --lan opens it to the local network.
 // Another node:http server can host the same rooms: import { attach } from './server/index.mjs'; attach(httpServer).
 import http from 'node:http';
-import { isIP } from 'node:net';
+import { addrKey } from './addr.mjs';
 import { networkInterfaces, hostname } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -13,7 +13,7 @@ import { Hub } from './rooms.mjs';
 import { prepare } from './rules.mjs';
 import { staticHandler } from './static.mjs';
 import { attach as attachVoice } from './voice/voice.mjs';
-import { attach as attachLink } from './link/index.mjs';
+import { attach as attachLink, TAB as LINK_TAB } from './link/index.mjs';
 import { NET } from '../src/net/protocol.js';
 
 const GAME = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -52,7 +52,8 @@ export function attach(server, opts = {}) {
   const onUpgrade = (req, socket, head) => {
     let where;
     try { where = new URL(req.url, 'http://x').pathname; } catch { where = ''; }
-    if (where !== at) { if (server.listenerCount('upgrade') === 1) refuse(socket, '404 Not Found', 'Nothing here.'); return; }
+    // the link's own path is answered by the link; every other path gets a refusal here, so no socket is left hanging
+    if (where !== at) { if (where !== LINK_TAB || server.listenerCount('upgrade') === 1) refuse(socket, '404 Not Found', 'Nothing here.'); return; }
     socket.on('error', () => socket.destroy());
     const m = /^(https?:)\/\/([^/]+)$/.exec(req.headers.origin || ''), host = m && parseHost(req.headers.host, m[1]), from = m && parseHost(m[2], m[1]);
     if (!host || !from || host.name !== from.name || host.port !== from.port || (origin ? req.headers.origin !== origin : !ours(host.name))) {
@@ -60,7 +61,9 @@ export function attach(server, opts = {}) {
       if (!origin && notice && !told && host && from && host.name === from.name && host.port === from.port) { told = true; notice('A page was opened under a host name this server does not know, so playing together was refused. If the name is this server\'s own, start it with --host <name>.'); }
       refuse(socket, '403 Forbidden', 'Open the game from this server.'); return;
     }
-    const said = ipOf ? String(ipOf(req) || '') : '', ip = isIP(said) ? said : socket.remoteAddress || '?';
+    // behind the gateway everybody arrives from its one address: only the address it reports counts, and without one nobody comes in (IPv6 per /64)
+    const ip = ipOf ? addrKey(String(ipOf(req) || '')) : addrKey(socket.remoteAddress || '') || '?';
+    if (!ip) { hub.count('no address'); refuse(socket, '400 Bad Request', 'No address.'); return; }
     if (!hub.admits(ip)) { refuse(socket, '503 Service Unavailable', 'Too many connections.'); return; }
     const accept = handshake(req, socket);
     if (accept) hub.add(new Peer(socket, accept, head, { maxMessage: NET.MAX_MESSAGE }), ip);
@@ -86,11 +89,11 @@ export async function serve({ port = 8781, lan = false, root = GAME, hosts = [],
   // live replies from Apple's model on this Mac, only when asked for and only for this computer; the released package has no _mac folder
   if (voice) attachVoice(server, { engine: (await import('./voice/_mac/apple.mjs')).apple({ log: opts.log || undefined }), hosts: names, log: opts.log || undefined });
   if (data) { const store = await import('./store.mjs'); store.attach(server, { store: store.open(path.resolve(data), { log: opts.log || undefined }), hosts: names, log: opts.log || undefined }); }
-  attachLink(server, { hosts: names, log: opts.log || null });     // The Creator without an account: a player's own AI app works on their own world through their tab (LINK.md)
+  const link = attachLink(server, { hosts: names, log: opts.log || null });     // The Creator without an account: a player's own AI app works on their own world through their tab (LINK.md)
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, lan ? '0.0.0.0' : '127.0.0.1', ok); }).catch((err) => { coop.close(); throw err; });
   const p = server.address().port;
   return { server, coop, port: p, urls: ['http://127.0.0.1:' + p + '/', ...(lan ? lanAddresses().map((a) => 'http://' + a + ':' + p + '/') : [])],
-    close: () => { coop.close(); server.closeAllConnections(); return new Promise((ok) => server.close(ok)); } };
+    close: () => { coop.close(); link?.close?.(); server.closeAllConnections(); return new Promise((ok) => server.close(ok)); } };
 }
 
 // ---- command line ---------------------------------------------------------------------------------------------------------

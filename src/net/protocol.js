@@ -16,7 +16,7 @@ export const NET = Object.freeze({
   SEAT_HOLD_MS: 60000,      // a lost connection keeps its seat this long
   SEE_PLAYER: 180,          // metres: players nearer than this are in the snapshots
   SEE_GROUP: 125, FORGET_GROUP: 150,   // monster groups enter / leave a client at these distances
-  NAME_MAX: 16, CHAT_MAX: 140, PASS_MAX: 32, CODE_LEN: 6,
+  NAME_MAX: 16, CHAT_MAX: 140, PASS_MAX: 32, CODE_LEN: 8,
   MAX_MESSAGE: 8192,        // bytes, either direction from a client's point of view as sender
   MAX_HITS: 32, MAX_STATUS: 32, MAX_SIM: 64,   // rows per message
 });

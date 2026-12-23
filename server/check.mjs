@@ -157,7 +157,8 @@ try {
     { Origin: 'http://evil.example:' + PORT, Host: 'evil.example:' + PORT }, { Origin: 'file://' }];
   const bad403 = []; for (const h of wrong) { const r = await up(h); if (!r.includes('403')) bad403.push(JSON.stringify(h) + r); }
   check(wrong.length + ' wrong origins or host names are refused', !bad403.length, bad403.join(' | '));
-  check('other sockets paths, versions and keys are refused', (await up({ path: '/other' })).includes('404') && (await up({ 'Sec-WebSocket-Version': '8' })).includes('426') && (await up({ 'Sec-WebSocket-Key': 'short' })).includes('400'));
+  { const p = await up({ path: '/other' }), v = await up({ 'Sec-WebSocket-Version': '8' }), k = await up({ 'Sec-WebSocket-Key': 'short' });
+    check('other sockets paths, versions and keys are refused', p.includes('404') && v.includes('426') && k.includes('400'), [p, v, k].join(' | ')); }
 
   part('Broken frames');
   const ws = async (...f) => { const r = await raw([rawHead(), ...f], 250); return closeCode(r.body); };
@@ -177,7 +178,7 @@ try {
   part('Two players');
   const A = new Bot('  Ada\u202e\u0000<b>  '), B = new Bot('Ada <b>');
   const wa = await A.enter({ t: 'make', pass: 'lamp oil', clock: { h: 23.99, d: 4 } });
-  check('opens a room', wa && /^[A-Z]{6}$/.test(wa.room) && wa.you === 0 && wa.lock === 1, wa && wa.room);
+  check('opens a room', wa && /^[A-Z]{8}$/.test(wa.room) && wa.you === 0 && wa.lock === 1, wa && wa.room);
   const X = new Bot('X'); const no1 = await X.enter({ t: 'join', room: wa.room }); X.ws.close();
   const Y = new Bot('Y'); const no2 = await Y.enter({ t: 'join', room: 'ZZZZZZ' }); Y.ws.close();
   const S0 = new Bot('S'); const no0 = await S0.enter({ t: 'make', pass: '   ' }); S0.ws.close();
@@ -313,8 +314,8 @@ try {
     for (let i = 0; i < 10; i++) { say(1, EF.AGGRO | EF.HIDDEN); await wait(20); }
     check('who keeps trying loses its monsters to the other', await until(() => K.sims.get(cid) === K.me) && R.players[N.me].simBan > hub.now());
     // taking part without a blow of one's own
-    N.log = []; N.silent = false; await wait(200); K.hit(foe.i, 5); E.target = NO_TARGET; const by = [...E.by.keys()].length; E.hp = 1; K.act('charged'); N.act('normal'); await wait(60); K.hit(foe.i, 20, 'charged', { el: 0 });
-    const kd = await until(() => N.got('kill')); check('who is in the fight is rewarded without a hit of their own', by === 1 && kd && kd.who.includes(N.me) && kd.who.includes(K.me) && kd.r > 0);
+    N.log = []; N.silent = false; await wait(200); K.hit(foe.i, 5); await until(() => E.by.size > 0); await wait(60); E.target = NO_TARGET; const by = [...E.by.keys()].length; E.hp = 1; K.act('charged'); N.act('normal'); await wait(60); K.hit(foe.i, 20, 'charged', { el: 0 });
+    const kd = await until(() => N.got('kill')); check('who is in the fight is rewarded without a hit of their own', by === 1 && kd && kd.who.includes(N.me) && kd.who.includes(K.me) && kd.r > 0, 'hurt by ' + by + ', ' + (kd ? 'kill for ' + kd.who.join('+') + ' r ' + kd.r : 'no kill') + ', N ' + N.me + ' K ' + K.me + ' ' + JSON.stringify((({ dead, away, here, x, z, lastAct }) => ({ dead, away, here, d: Math.round(Math.hypot(x - E.x, z - E.z)), act: Math.round(hub.now() - lastAct) }))(R.players[N.me])));
     N.bye(); K.bye(); await until(() => hub.rooms.size === 0);
   }
 

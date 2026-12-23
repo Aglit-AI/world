@@ -72,12 +72,17 @@ export function createLink(on) {
         if (hello.t !== 'back') paid = 0;
         seat = { room: m.room, seat: m.seat }; writeSeat({ ...seat, paid });
         hello = { t: 'back', room: m.room, seat: m.seat };
-        link.room = m.room; link.you = m.you; link.lock = !!m.lock; tries = 0; lostAt = 0;
+        link.room = m.room; link.you = m.you; link.lock = !!m.lock; link.shut = !!m.shut; tries = 0; lostAt = 0;
         haveOffset = exact = false; trips = []; pace.reset(); clock(m.now, 0);
         set('on'); on.welcome(m);
         beats = 0; beatAt = performance.now(); beat();
       } else if (m.t === 'pong') pong(m);
-      else if (m.t === 'no' && link.status !== 'on') {
+      else if (m.t === 'door') {
+        // the room got a new code or its door was closed: keep the seat under the new code so a lost line still finds its way back
+        const before = link.room; link.shut = !!m.shut;
+        if (typeof m.room === 'string' && m.room !== link.room) { link.room = m.room; if (seat) { seat = { ...seat, room: m.room }; writeSeat({ ...seat, paid }); } if (hello) hello = { ...hello, room: m.room }; }
+        on.message({ ...m, was: before });
+      } else if (m.t === 'no' && link.status !== 'on') {
         clearTimeout(slow);
         if (lostAt && (m.code === 'rate' || m.code === 'busy')) { shut(3002); ended(1013); return; }     // the seat is still ours: try again a little later
         quiet = true; shut(); if (m.code === 'seat' || m.code === 'room') writeSeat(null); refused(m);
@@ -116,6 +121,7 @@ export function createLink(on) {
     if (code === 4001) { over('This seat was opened in another window.'); return; }
     if (code === 4002) { over('The player who looks after the room has sent you away. You are back in your own world.'); return; }
     if (code === 4003) { over('The room closed your connection. You are back in your own world.'); return; }
+    if (code === 4004) { over('Nobody played in the room for a long time, so it closed. You are back in your own world.'); return; }
     if (!hello || hello.t !== 'back') { over('No game server answers here. You can keep playing on your own.'); return; }
     if (!lostAt) lostAt = performance.now();
     if (performance.now() - lostAt > NET.SEAT_HOLD_MS) { over('The connection did not come back. You are back in your own world.'); return; }
