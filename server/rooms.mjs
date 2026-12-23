@@ -851,7 +851,7 @@ function onState(link, p, room, u8, now) {
   const silent = now - p.stateAt > SIM_SILENT;
   p.stateAt = now; p.seq = s.seq;
   if (!p.prof.heroes[s.hero]) return link.trouble(1, 'state hero');
-  p.yaw = s.yaw; p.speed = s.speed; p.state = s.state; p.hero = s.hero; p.hp = s.hp; p.flags = s.flags & 31;
+  p.yaw = s.yaw; p.speed = s.speed; p.state = s.state; p.hero = s.hero; p.hp = s.hp; p.flags = s.flags & 63;
   if (!p.away) p.awayAt = 0; else if (!p.awayAt) p.awayAt = now;
   const d = flat(p.x, p.z, s.x, s.z), dy = s.y - p.y, v = dy > 0 ? p.up : p.down;
   p.run.fill(now); v.fill(now);

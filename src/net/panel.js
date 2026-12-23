@@ -226,7 +226,7 @@ export function update(dt) {
     const t = tagFor(f), see = f.seen && f.dist < 120 && !f.hidden;
     if (t.overT > 0 && (t.overT -= dt) <= 0) t.over.replaceChildren();
     if (!see) { if (t.el._on !== false) { t.el._on = false; t.el.style.display = 'none'; } continue; }
-    const hp = Math.round(f.hp * 50) / 50, sub = f.idle ? 'connection lost' : f.dead ? 'needs a hand' : f.flags & 24 ? 'busy' : '';
+    const hp = Math.round(f.hp * 50) / 50, sub = f.idle ? 'connection lost' : f.dead ? 'needs a hand' : f.flags & 32 ? 'at home' : f.flags & 24 ? 'busy' : '';
     if (t.hpv !== hp) { t.hpv = hp; t.bar.style.transform = 'scaleX(' + hp + ')'; }
     if (t.subv !== sub) { t.subv = sub; t.sub.textContent = sub; t.el.classList.toggle('down', f.dead); }
     put(t.el, heroes.headOf(f, v), f.dist < 14 ? 1 : f.dist < 50 ? 0.86 : 0.72);

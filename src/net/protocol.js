@@ -38,7 +38,7 @@ export const EMOTES = ['wave', 'lantern', 'cheer', 'bow', 'rest', 'point', 'puzz
 export const PHRASES = ['hello', 'thanks', 'follow', 'wait', 'help', 'ready', 'nice', 'careful', 'here', 'bye'];
 
 export const HIT = Object.freeze({ CRIT: 1, HEAVY: 2, SHIELD: 4 });          // hit row flags
-export const PF = Object.freeze({ GROUNDED: 1, SPRINT: 2, COMBAT: 4, BUSY: 8, AWAY: 16 });   // player flags (BUSY: menu / dialogue, AWAY: tab hidden)
+export const PF = Object.freeze({ GROUNDED: 1, SPRINT: 2, COMBAT: 4, BUSY: 8, AWAY: 16, HOME: 32 });   // player flags (BUSY: menu / dialogue, AWAY: tab hidden, HOME: at their own house, seat kept)
 export const EF = Object.freeze({ AGGRO: 1, HIDDEN: 2, STUN: 4 });           // enemy flags
 export const NO_TARGET = 255;
 

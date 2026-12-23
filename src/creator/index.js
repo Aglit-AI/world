@@ -36,7 +36,7 @@ export const budget = () => count(home ? home.plot : { items: [] }, doc);
 export const canUndo = () => history.length > 0, canRedo = () => ahead.length > 0;
 export const list = () => history.map(({ id, label, by }) => ({ id, label, by }));
 export { list as history };
-const inRoom = () => !!(G.sys.net && G.sys.net.live);
+const inRoom = () => !!(G.sys.net && G.sys.net.live && !G.sys.net.homeSeat);   // homeSeat: the room keeps our seat while we are home
 /** { ok, reason }: whether the way to the own world is open right now. */
 export function canEnter() {
   if (!home || !home.ready || !home.api.live) return { ok: false, reason: 'Your world could not be opened this time. The island is fine.' }; if (inRoom()) return { ok: false, reason: WHY.room };

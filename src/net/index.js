@@ -23,8 +23,10 @@ const mutes = new Map();                                       // seat -> name o
 let world = false, ticket = '', auto = false, autoT = 0, autoWait = FIRST_WAIT, told = false, held = false, waitPlay = false, lostSaid = false;
 const mates = new Set(), hides = new Map();
 
+let seatAt = null, sentAt = null;                              // the spot the room keeps while we are at home, and the last one we told it
 const net = {
   get live() { return joined; },
+  homeSeat: true,                                              // one may go home from a room: the seat waits, away, where we left (creator/index.js)
   get posing() { return poseT > 0; },
   /** While the room's clock is running: the hour and day of the player's own world, which is what the save keeps (core.serialize). */
   get ownTime() { return joined ? own : null; },
@@ -197,8 +199,9 @@ function moveHero(x, z, y) {
 }
 /** Every jump is told to the room before the next position, with the reason that makes it a fair one. */
 function teleported() {
-  if (!joined || noTell) return;
+  if (!joined || noTell || atHome()) return;                 // at home the seat waits where we left (sendState)
   const p = G.player.pos, at = (o, r) => Math.hypot(o.x - p.x, o.z - p.z) < r, m = { t: 'tp', why: 'safe', x: p.x, z: p.z };
+  if (seatAt && at(seatAt, 2)) return;                        // back from home to the very spot the room still has
   if (WAYPOINTS.some((w) => at(w, 8.8))) m.why = 'lamp';
   else if (at(WORLD.spawn, 8.8)) m.why = 'home';
   else { const f = [...heroes.all()].find((q) => q.seen && at(q.pos, 8)); if (f) { m.why = 'friend'; m.p = f.slot; } else if (sandbox) m.why = 'free'; }
@@ -243,16 +246,20 @@ function acted(ev) {
 function sendState(away) {
   if (link.status !== 'on' || !joined) return;
   const p = G.player, rec = G.party.heroes[p.heroId], busy = G.mode === 'menu' || G.mode === 'dialogue', now = performance.now();
+  const home = atHome();                                      // at home: the room keeps the seat, standing still where we left
+  if (!home) seatAt = null; else if (!seatAt) seatAt = sentAt || { ...place(), y: p.pos.y };
+  const q = seatAt || p.pos; sentAt = { x: q.x, y: q.y, z: q.z };
   const st = PLAYER_STATES.indexOf(G.mode === 'dead' ? 'dead' : p.state);
   let flags = 0;
   if (p.grounded) flags |= PF.GROUNDED;
   if (p.sprinting) flags |= PF.SPRINT;
   if (G.combat.inCombat) flags |= PF.COMBAT;
   if (busy) flags |= PF.BUSY;
-  if (away) flags |= PF.AWAY;
+  if (away || home) flags |= PF.AWAY;
+  if (home) flags |= PF.HOME | PF.GROUNDED;
   lastSent = now;
-  link.raw(encodeState({ seq: ++seq, x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.yaw, speed: Math.min(25, p.speed || 0), state: st < 0 ? 0 : st, hero: Math.max(0, HERO_IDS.indexOf(p.heroId)),
-    flags, hp: rec ? Math.max(0, Math.min(1, rec.hp / Math.max(1, heroStats(p.heroId).maxHp))) : 1, enemies: away ? [] : mobs.rows(now) }));
+  link.raw(encodeState({ seq: ++seq, x: q.x, y: q.y, z: q.z, yaw: p.yaw, speed: home ? 0 : Math.min(25, p.speed || 0), state: st < 0 || home ? 0 : st, hero: Math.max(0, HERO_IDS.indexOf(p.heroId)),
+    flags, hp: rec ? Math.max(0, Math.min(1, rec.hp / Math.max(1, heroStats(p.heroId).maxHp))) : 1, enemies: away || home ? [] : mobs.rows(now) }));
 }
 function tellGear() {
   const l = prof(), o = open(), n = need(), sig = JSON.stringify([l, o, n]);

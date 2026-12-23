@@ -76,6 +76,11 @@ export function jump(slot, x, y, z) {
   if (T) { if (f.visible) T.puff(ox, oy, oz, 'out'); T.puff(x, y, z, 'in'); }   // the poof at both ends (src/move/teleport.js)
   else if (f.visible) show('teleport', { x, y, z });
 }
+/** A friend went to their own house (seat kept, PF.HOME) or came back to it: the poof where the seat waits. */
+function homeFlip(f, home) {
+  const T = G.sys.travel;
+  if (f.seen && T) T.puff(f.pos.x, f.pos.y, f.pos.z, home ? 'out' : 'in'); else if (f.seen) show('teleport', { x: f.pos.x, y: f.pos.y, z: f.pos.z });
+}
 export function act(m) { const f = friends.get(m.p); if (f && f.queue.length < 8) f.queue.push({ ...m, at: link.now() - link.trip }); }
 export function emote(slot, id) { const f = friends.get(slot); if (f) { f.emoteT = 1.8; f.emote = id; const h = f.shown; if (h && f.state === 'ground' && f.speed < 0.5) gesture(h, id); } }
 /** Our own small set of gestures, made from the figures' own moves; the little picture over the head comes from net/panel.js. */
@@ -113,6 +118,8 @@ function place(f, t, dt) {
   f.speed = a.speed + (c.speed - a.speed) * k;
   const st = PLAYER_STATES[s.state];
   if (f.state === 'air' && st === 'ground' && f.vy < -5) f.landT = 0.18;
+  if (f.flagsIn && (f.flags ^ s.flags) & PF.HOME) homeFlip(f, (s.flags & PF.HOME) !== 0);
+  f.flagsIn = true;
   f.state = st; f.dead = st === 'dead'; f.hero = s.hero; f.hp = s.hp; f.flags = s.flags;
   if (dt > 0) { f.vy = damp(f.vy, clamp((y - y0) / dt, -40, 20), 14, dt); f.turn = damp(f.turn, clamp(angleDelta(yaw0, f.yaw) / dt, -12, 12), 10, dt); }
 }
@@ -120,7 +127,7 @@ function place(f, t, dt) {
 /** The body to show right now (built on first need), or null when nothing is to be drawn. */
 function figure(f, d) {
   const id = HERO_IDS[f.hero] || 'sorrel';
-  const want = f.seen && d < FAR_HIDE && !f.hidden;
+  const want = f.seen && d < FAR_HIDE && !f.hidden && !(f.flags & PF.HOME);   // at their own house: only the seat waits here
   if (f.shown && (!want || f.shown.heroId !== id)) { f.shown.root.visible = false; if (want) f.actT = 0; f.shown = null; }
   f.visible = want;
   if (!want) return null;

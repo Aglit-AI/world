@@ -8,6 +8,7 @@ import { G, emit, heightAt } from '../core.js';
 import { WAYPOINTS } from '../data.js';
 import * as audio from '../audio.js';   // sfxOut may be missing in older audio.js: then travel is silent
 import { whyNot as homeWhyNot, goHome } from '../home/travel.js';
+import { PF } from '../net/protocol.js';
 
 const FOLD = 0.2, POP = 0.36, PUFF = 0.7, FAR = 90;   // seconds, seconds, seconds, metres (no puff past this: PERF.md)
 const MOTES = 22, PETALS = 14;
@@ -28,7 +29,7 @@ export function whyNot() {
   if (G.mode === 'dead' || P.state === 'dead' || P.hp <= 0) return 'Not while knocked out.';
   if (G.mode !== 'play' && G.mode !== 'menu') return 'Not right now.';
   if (G.dialogue && G.dialogue.active) return 'Finish talking first.';
-  if (G.combat && G.combat.inCombat) return 'Not in the middle of a fight.';
+  if ((G.combat && G.combat.inCombat) || (G.boss && G.boss.active)) return 'Not in the middle of a fight.';
   const t = sys('temples'); try { if (t && t.info && t.info().inside) return 'Not from inside a temple.'; } catch { /* half-booted */ }
   if (!P.grounded && P.state !== 'swim' && P.state !== 'climb') return 'Land first.';
   return '';
@@ -47,6 +48,8 @@ export function pick(arg) {
   if (arg.startsWith('friend:')) {
     const slot = +arg.slice(7), net = sys('net');
     if (!net || !net.live || !Number.isFinite(slot)) return null;
+    const f = net.heroes && net.heroes.get ? net.heroes.get(slot) : null;
+    if (f && (f.flags & (PF.HOME || 32))) return say((f.name || 'They') + ' is at home just now.');
     return start({ kind: 'friend', slot });
   }
   return null;
