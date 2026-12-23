@@ -2560,7 +2560,9 @@ export function updateCamera(dt) {
     if (!e || dist2(p.x, p.z, e.x, e.z) > 48) P.lockOn = false;
     else if (mode === 'play') {
       const d = angleDelta(cam.yaw, yawTo(p.x, p.z, e.x, e.z));
-      cam.yaw = wrapAngle(cam.yaw + d * (1 - Math.exp(-(Math.abs(d) > 0.35 ? 5.5 : 1.6) * dt)));
+      const turn = clamp((Math.abs(d) - 0.15) / 0.4, 0, 1);
+      const rate = 1.6 + 3.9 * turn * turn * (3 - 2 * turn);
+      cam.yaw = wrapAngle(cam.yaw + d * (1 - Math.exp(-rate * dt)));
       const want = clamp(0.2 + (p.y - e.y) * 0.04, 0.02, 0.7);
       cam.pitch = damp(cam.pitch, clamp(cam.pitch, want - 0.25, want + 0.3), 3, dt);
     }

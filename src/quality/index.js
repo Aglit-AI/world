@@ -11,7 +11,7 @@ import * as release from './release.js';
 import { report, cost } from './report.js';
 
 // Each step: ratio = most canvas pixels per CSS pixel, scale = share of that for the 3D picture, msaa = most samples, grass = share of the
-// lawn's radius, plants = density of flowers and ferns, shadow = the shadow map is redrawn every n-th picture, skip = draw every n-th frame.
+// lawn's radius, plants = density of flowers and ferns, shadow = the shadow map is redrawn every n-th picture, skip = divisor of the 60 fps target.
 const STEPS = [
   { ratio: 3, scale: 1, msaa: 4, grass: 1, plants: 1, shadow: 1, skip: 1 },
   { ratio: 3, scale: 1, msaa: 2, grass: 1, plants: 1, shadow: 2, skip: 1 },
@@ -28,12 +28,21 @@ const now = () => performance.now();
 export const handheld = (() => { try { return matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; } catch { return false; } })();
 
 const Q = { step: 0, held: false, late: 0, good: 0, quietTo: 0, raisedAt: -1e9, upWait: 20000, retry: 300000, ceiling: 0, was: [], fps: 0 };
-let stage = null, renderer = null, scene = null, frameN = 0, drawnN = 0, lastAt = 0, lastDraw = 0, awayAt = 0, owed = 0, gaps = [], span = 0;
+let stage = null, renderer = null, scene = null, drawnN = 0, lastAt = 0, lastDraw = 0, awayAt = 0, owed = 0, gaps = [], span = 0;
 
-function apply(step, why) {
-  Q.step = Math.max(0, Math.min(LAST, step)); const s = STEPS[Q.step];
+// Keep the picker light without teaching the gameplay controller a lower setting.
+function currentStep() {
+  return STEPS[G.mode === 'title' && !Q.held ? Math.max(2, Q.step) : Q.step];
+}
+function tune() {
+  const s = currentStep();
+
   stage.tune(handheld && s.ratio < 1.7 ? { ...s, ratio: 1.7 } : s);           // few CSS pixels on a phone: below this the picture turns to mush
   renderer.shadowMap.autoUpdate = s.shadow === 1; renderer.shadowMap.needsUpdate = true;
+}
+function apply(step, why) {
+  Q.step = Math.max(0, Math.min(LAST, step));
+  tune();
   Q.late = Q.good = 0; Q.quietTo = now() + SETTLE; gaps.length = span = 0; Q.why = why;
   try { localStorage.setItem(KEY, String(Q.step)); } catch { /* private window */ }
 }
@@ -42,7 +51,7 @@ function apply(step, why) {
 function judge() {
   const sorted = gaps.slice().sort((a, b) => a - b), mid = sorted[sorted.length >> 1]; gaps.length = span = 0; Q.fps = Math.round(1000 / mid);
   if (Q.held || now() < Q.quietTo) return;
-  const skip = STEPS[Q.step].skip, cap = G.settings.fps === '30' ? 30 : 60, want = 1000 / cap * skip, gpu = stage.gpuMs();
+  const skip = STEPS[Q.step].skip, cap = G.settings.fps === '30' ? 30 : 60 / skip, want = 1000 / cap, gpu = stage.gpuMs();
   const late = mid > want * 1.28 || (gpu != null && gpu > 15 * skip), easy = mid < want * 1.1 && (gpu == null || gpu < 7);
   if (late) {
     Q.good = 0; if (++Q.late < 2) return;
@@ -72,18 +81,18 @@ function pace(t) {
   return [0, 0];
 }
 /** Frames a second the game loop should aim for (main.js), at most `cap`. */
-export function frames(cap, t = now()) { if (document.hasFocus()) awayAt = t; const n = pace(t)[0]; return n ? Math.min(cap, n) : cap; }
+export function frames(cap, t = now()) { if (document.hasFocus()) awayAt = t; const n = pace(t)[0]; return n ? Math.min(cap, n) : G.mode === 'play' && currentStep().skip > 1 ? Math.min(cap, 30) : cap; }
 /** The canvas was just emptied (a new size) or the scene changed: draw the very next frame. */
 export function redraw() { lastDraw = -1e9; }
 
 /** Before a picture. Returns the seconds to draw for, or -1 to leave the last picture standing this time. */
 export function before(dt) {
   if (!stage) return dt;
-  const t = now(), gap = t - lastAt; lastAt = t; owed += dt; frameN++;
+  const t = now(), gap = t - lastAt; lastAt = t; owed += dt;
   if (document.hasFocus()) awayAt = t;
-  const away = t - awayAt > AWAY_MS, s = STEPS[Q.step];
+  const away = t - awayAt > AWAY_MS, s = currentStep();
   if (dt > 0 && gap > 4) {                                    // tests that step the game by hand draw every frame
-    const wait = pace(t)[1]; if (wait ? t - lastDraw < wait - 4 : lastDraw > 0 && frameN % s.skip) return -1;
+    const wait = pace(t)[1]; if (wait && t - lastDraw < wait - 4) return -1;
   }
   const shown = t - lastDraw; lastDraw = t; drawnN++;
   if (s.shadow > 1 && drawnN % s.shadow === 0) renderer.shadowMap.needsUpdate = true;
@@ -101,7 +110,7 @@ export function attach(s) {
   Q.ceiling = handheld ? 2 : 0;
   release.init({ renderer, scene, small: handheld || G.settings.quality === 'low', freeTargets: s.freeTargets, buildTargets: s.buildTargets });
   if (from) apply(from, 'last time');
-  on('mode:changed', () => { redraw(); Q.quietTo = Math.max(Q.quietTo, now() + SETTLE); gaps.length = span = 0; });
+  on('mode:changed', ({mode, prev}) => { if (mode === 'title' || prev === 'title') tune(); redraw(); Q.quietTo = Math.max(Q.quietTo, now() + SETTLE); gaps.length = span = 0; });
   on('settings:changed', (e) => { if (e && e.key === 'quality') { Q.ceiling = handheld ? 2 : 0; Q.upWait = 20000; Q.was = []; release.small(handheld || e.value === 'low'); } });
   G.sys.quality = {
     get pace() { return pace(now()); }, frames,
