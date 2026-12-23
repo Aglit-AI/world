@@ -25,6 +25,7 @@ import { createVrmHero } from './anime/vrmhero.js';
 import { buildVillager, useBuilder } from './anime/villagers.js';
 import './anime/costumes.js';   // dresses each anime body before it is shown
 import { groundAccel, turnRate, runLean, rollLanding, FEEL } from './move/feel.js';   // Movement team (TEAMS.md)
+import { boomClear, boomEase } from './move/camera.js';
 import { INK, toonMat, glowMat, addOutline, outlineMat, outlineGeometry, bakeColor, part, mergeGeometries, canvasTexture } from './toon.js';
 
 const PI = Math.PI, HALF_PI = Math.PI / 2;
@@ -2383,24 +2384,6 @@ function findEnemy(id) {
   else { const list = G.enemies; for (let i = 0; i < list.length; i++) if (list[i].id === id) { e = list[i]; break; } }
   return e && e.alive !== false && !e.hidden && !e.removed ? e : null;
 }
-/** Distance along the camera boom at which a big obstacle (building, boulder) blocks it, or `dist`. */
-function boomObstacle(ox, oy, oz, dx, dy, dz, dist) {
-  const w = G.sys.world;
-  if (!w || !w.resolveCircle) return dist;
-  for (let i = 1; i <= 5; i++) {
-    const t = dist * (0.2 + i * 0.16), x = ox + dx * t, z = oz + dz * t;
-    const py = oy + dy * t;
-    if (py - heightAt(x, z) > 3.8) {                        // above rocks and walls: only a roof can still be in the way
-      if (w.roofTop && py <= w.roofTop(x, z) + 0.3) return Math.max(0.8, t - 0.6);
-      continue;
-    }
-    _res.x = x; _res.z = z; _res.hit = false;
-    w.resolveCircle(x, z, 0.25, _res);
-    // thin things (trunks, posts) only nudge the probe; walls and boulders throw it far: only those block the view
-    if (Math.hypot(_res.x - x, _res.z - z) > 0.9) return Math.max(0.8, t - 0.6);
-  }
-  return dist;
-}
 /** Vertical field of view; a tall phone screen gets a wider one so the hero does not fill it. */
 function baseFov() {
   const a = S.camera ? S.camera.aspect : 1.6;
@@ -2513,8 +2496,8 @@ export function updateCamera(dt) {
   let maxD = wantDist;
   const hit = raycastTerrain(lx, oy, lz, bx, by, bz, wantDist + 0.6);
   if (hit >= 0) maxD = Math.min(maxD, Math.max(0.6, hit - 0.45));
-  maxD = Math.min(maxD, boomObstacle(lx, oy, lz, bx, by, bz, maxD));
-  CAM.dist = maxD < CAM.dist ? maxD : damp(CAM.dist, maxD, 5, dt);
+  maxD = Math.min(maxD, boomClear(G.sys.world, heightAt, lx, oy, lz, bx, by, bz, maxD));
+  boomEase(CAM, maxD, dt);
   let cx = lx + bx * CAM.dist, cy = oy + by * CAM.dist, cz = lz + bz * CAM.dist;
   const floor = Math.max(heightAt(cx, cz), C.SEA_LEVEL) + 0.4;                     // never under the ground or the sea
   if (cy < floor) cy = floor;
