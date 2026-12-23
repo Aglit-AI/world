@@ -567,6 +567,8 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .set-ctl { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .35em; }
 .set-ctl input[type=range] { width: 12em; max-width: 44vw; height: 1.6em; margin: 0; pointer-events: auto; accent-color: var(--gold-deep); touch-action: pan-y; cursor: pointer; }
 .set-val { width: 3.2em; text-align: right; font: 600 .86em var(--f-display); }
+/* the tutorial tip (#lesson, a sibling of #ui-root) waits while a menu or talk is open */
+#ui-root.m-menu ~ #lesson, #ui-root.m-dialogue ~ #lesson { display: none; }
 
 /* character */
 .char { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.08fr); gap: 1em; grid-template-rows: minmax(0, 1fr); }
