@@ -22,11 +22,13 @@ if [ "${1:-}" != rollback ]; then
   echo "Checking $short"
   git -C "$root" ls-tree -r --name-only "$commit" | grep -E '\.m?js$' | xargs -P 4 -n 1 node --check
   for v in validate validate-systems validate-hunt; do node "tools/$v.mjs" > "$work/$v.log" 2>&1 || { cat "$work/$v.log"; exit 1; }; done
+  node "$root/tools/check/modules.mjs" "$work/src" || { echo "The files of this commit do not fit together. Not released."; exit 1; }
   frames=(); for f in $FRAMES; do frames+=(--frame "$f"); done
   node tools/pack-release.mjs "$work/out" --origin "$ORIGIN" "${frames[@]}" --preview --forwarded --version "$short"
   if grep -rlE "child_process|worker_threads|node:vm|node:cluster|[^.a-zA-Z]eval\(|new Function" "$work/out/server"; then echo "These packed server files could start code. Not released."; exit 1; fi
-  PORT=8797 node "$work/out/server/index.mjs" > "$work/try.log" 2>&1 & try=$!
-  ok=; for _ in $(seq 20); do sleep 0.5; curl -fsS --max-time 2 http://127.0.0.1:8797/health 2>/dev/null | grep -q "\"version\":\"$short\"" && { ok=1; break; }; done
+  port=$(node -e "const s=require('net').createServer().listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})")   # any free port
+  PORT=$port node "$work/out/server/index.mjs" > "$work/try.log" 2>&1 & try=$!
+  ok=; for _ in $(seq 20); do sleep 0.5; curl -fsS --max-time 2 http://127.0.0.1:$port/health 2>/dev/null | grep -q "\"version\":\"$short\"" && { ok=1; break; }; done
   kill "$try" 2>/dev/null || true
   [ -n "$ok" ] || { echo "The package does not start:"; cat "$work/try.log"; exit 1; }
   arg=out
