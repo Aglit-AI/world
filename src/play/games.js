@@ -50,7 +50,7 @@ export const GAMES = {
     spot: { x: 104, z: 360, r: 7 },
     hint: 'Stand on a stone and tap your part on its beat. Together it is a song.',
     keep: 'tiny-drum',
-    need: 1, wait: 4, bars: 4, bpm: 104,
+    need: 1, wait: 4, bars: 8, bpm: 104,
     parts: [                                    // 16 steps a bar; 1 marks a tap. Each player takes the stone they stand on.
       { id: 'thump', name: 'Thump', notes: '1000100010001000' },
       { id: 'click', name: 'Click', notes: '0000100000001000' },
