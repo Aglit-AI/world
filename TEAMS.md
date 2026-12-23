@@ -78,3 +78,13 @@ file, write it under Requests with your team's name; the owner does it and remov
   or hidden. Nothing in `src/pet/` was edited. If you add companions who walk about as NPCs, give the definition `fighter: {tool,
   atk, cd, reach}` (fixed numbers, no level; anything left out takes the modest hero default). Without it such a companion keeps
   out of fights like a villager. Children and anyone with `timid: true` never fight.
+- Temples → Start (TEMPLES.md): please choose the doorway spot for each temple and the home ground for each world boss, away from
+  the village. For now the Dawnwell arch stands near the Pinegate wayfire and Wyndlass lives on the highland ridge beyond it; the
+  spots are the `DOOR` and `HOME` constants at the top of `src/temples/index.js` and `src/worldboss/index.js`. Move them or tell us.
+- Temples → Together: (1) in a shared room the server should own world-boss health, stage, the list of helpers and the sure drop
+  (every helper gets the boss materials; a rarer part for a broken part or a perfect parry, never a random roll). Each game sends
+  `G.sys.net.boss({id, hit, part, perfect})` if that exists; until then each game runs the boss locally. (2) Entering a temple
+  is a short trip into its own space (a far corner of the map, high above the sea); please let the room accept that trip instead
+  of pulling the hero back.
+- Temples → Builders: while a hero is inside a temple, `src/temples/` adds one entry to `TERRAIN.patches` (the temple floor, far
+  out over the sea) and removes it on leaving. Please keep that list open to one more entry.
