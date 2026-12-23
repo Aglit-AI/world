@@ -16,6 +16,7 @@ file, write it under Requests with your team's name; the owner does it and remov
 | Temples | `TEMPLES.md`, `src/temples/`, `src/worldboss/` |
 | Performance | `PERF.md`, `tools/perf*` (measures only; fixes go through the owners) |
 | Cat Horse | `src/mount/` (the rideable Cat Horse every player owns; `src/mount/MOUNT.md`) |
+| Interface | `src/ui.js`, `src/ui.css` (the look and layout of every screen; other teams still edit them a few lines at a time) |
 | Coordination | releases, `CONTRACT.md`, `TEAMS.md` table, the shared files' overall shape, anything not listed |
 
 ## Requests
