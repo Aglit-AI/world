@@ -9,7 +9,7 @@ import { G, on, emit, heightAt, heroStats, unlockHero } from '../core.js';
 import { HEROES, WORLD, VILLAGE } from '../data.js';
 import * as pet from '../pet/index.js';
 import { chosen as titleChoice } from './titlepick.js';
-import { cleanName } from '../wardrobe/name.js';
+import '../wardrobe/name.js';                                          // names: account players only; heroes keep their own
 import '../wardrobe/meet.js';                                          // the first quest, "Meet the Creator", before mq1
 import '../wardrobe/panel.js';                                         // Lucas's wardrobe: G.sys.wardrobe
 import '../wardrobe/wear.js';                                          // kept looks put back on each loaded hero
@@ -165,8 +165,7 @@ on('game:start', (e) => {
   const hero = G.party.heroes[id];
   G.party.active = Math.max(0, G.party.members.indexOf(id)); G.player.heroId = id;
   if (!isNew) return;
-  const n = cleanName(given || '');                                  // saved with the party; nameless heroes use their own name
-  if (n && n !== HEROES[id].name) hero.name = n; else delete hero.name;
+  delete hero.name;                                                  // heroes go by their own name; players are named by their account
   try { hero.hp = heroStats(id).maxHp; } catch (err) { /* keeps the stored value */ }
   if (!(hero.hp > 0)) hero.hp = HEROES[id].base.hp;
   if (G.quests && G.quests.flags) G.quests.flags.openedAs = id;

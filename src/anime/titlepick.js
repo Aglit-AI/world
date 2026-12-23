@@ -2,16 +2,16 @@
 // Aglit World — anime/titlepick.js (team Start)
 // Choosing the first hero right on the title screen. The four heroes already stand on the meadow (titlecast.js); here they
 // become selectable by click or touch (on the figures or on the small row under them), arrow keys and gamepad. The chosen
-// one steps forward and waves. Under the row, one name field with the hero's own name filled in, so Enter is enough; Enter
-// presses the first way in (Continue local, or sign-in when that is all there is). The opening then uses this choice and
+// one steps forward and waves. There is no name field: account players are named by their account, everyone else is
+// called by the hero's own name. Enter presses the first way in (Continue local, or sign-in when that is all there is).
+// The opening then uses this choice and
 // never asks again. With a saved journey the same row shows, the hero last played already chosen; picking another one
 // continues that same journey as them (opening.js), nothing in the save is reset. If a hero's figure cannot be shown,
 // the row still works and its line says so.
-// Names follow wardrobe/name.js (same limit and cleaning as playing together) and are shown as plain text only.
+// A name typed into an old save still loads; it is simply not shown.
 // =============================================================================
 import { G, on, emit, getBootSave, heightAt } from '../core.js';
 import { HEROES, WORLD } from '../data.js';
-import { cleanName, nameProblem, NAME_MAX } from '../wardrobe/name.js';
 
 // left to right as the camera sees the title line-up (titlecast.js)
 export const ORDER = ['tock', 'sorrel', 'maren', 'niv'];
@@ -19,7 +19,7 @@ const LINE = { sorrel: 'Sword and fire, up close.', maren: 'Glaive and briars, s
 const STEP = 0.5;                                    // metres the chosen hero comes forward
 
 const S = { sel: 1, edited: false, fresh: true, last: null, names: {}, checked: false, shown: false, pad: {}, down: null, t: 0, cast: null, layT: 0, lineT: 0 };
-let box = null, row = null, line = null, input = null, msg = null, tag = null;
+let box = null, row = null, line = null, tag = null;
 
 const CSS = `
 body.tp-on .title-tip{display:none}
@@ -32,12 +32,6 @@ body.tp-on .title-tip{display:none}
 .tp-h:focus-visible{outline:1px solid var(--hc)}
 .tp-line{font-size:13px;text-shadow:0 1px 4px #000;min-height:1.3em;padding:3px 10px;background:rgba(8,7,14,.62)}
 .tp-line b{font-family:var(--f-display);font-weight:600;color:var(--hc,#d9b25a);margin-right:6px}
-.tp-name{display:flex;align-items:stretch;background:rgba(8,7,14,.78);border:1px solid rgba(255,255,255,.16)}
-.tp-name label{padding:6px 9px;font-size:12px;opacity:.6;align-self:center}
-.tp-name input{all:unset;box-sizing:border-box;width:11.5em;padding:6px 10px 6px 0;font-family:var(--f-display);font-size:16px;color:#fff3dc}
-.tp-name:focus-within{border-color:var(--hc,#d9b25a)}
-.tp-msg{font-size:12px;color:#ffb08a;min-height:1.2em;text-shadow:0 1px 4px #000}
-.tp.saved .tp-name{display:none}
 .tp-line.miss span{color:#ffb08a}
 .tp-tag{position:fixed;z-index:30;display:none;transform:translate(-50%,-100%);padding:3px 10px;background:rgba(8,7,14,.72);border-bottom:2px solid var(--hc,#d9b25a);
   font-family:var(--f-display);font-size:15px;color:#fff3dc;pointer-events:none;white-space:nowrap}
@@ -47,32 +41,19 @@ function build() {
   if (box || typeof document === 'undefined') return;
   const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   box = document.createElement('div'); box.className = 'tp';
-  box.innerHTML = '<div class="tp-row" role="radiogroup" aria-label="First hero"></div><div class="tp-line"></div>' +
-    '<div class="tp-name"><label for="tp-in">Name</label><input id="tp-in" maxlength="' + NAME_MAX + '" autocomplete="off" spellcheck="false" enterkeyhint="go"></div><div class="tp-msg"></div>';
+  box.innerHTML = '<div class="tp-row" role="radiogroup" aria-label="First hero"></div><div class="tp-line"></div>';
   document.body.appendChild(box);
-  row = box.querySelector('.tp-row'); line = box.querySelector('.tp-line'); input = box.querySelector('input'); msg = box.querySelector('.tp-msg');
+  row = box.querySelector('.tp-row'); line = box.querySelector('.tp-line');
   for (let i = 0; i < ORDER.length; i++) {
     const d = HEROES[ORDER[i]], b = document.createElement('button');
     b.className = 'tp-h'; b.dataset.i = i; b.setAttribute('role', 'radio'); b.style.setProperty('--hc', d.colors.ui);
     b.textContent = d.name; row.appendChild(b);
   }
   row.addEventListener('click', (e) => { const b = e.target.closest('.tp-h'); if (b) select(+b.dataset.i, true); });
-  input.addEventListener('input', () => { S.edited = input.value !== HEROES[ORDER[S.sel]].name; msg.textContent = ''; });
-  input.addEventListener('keydown', (e) => {
-    if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); e.stopPropagation(); go(); }
-    else if (e.code === 'Escape') { input.blur(); }
-  });
   tag = document.createElement('div'); tag.className = 'tp-tag'; document.body.appendChild(tag);
   window.addEventListener('keydown', onKey, true);
   window.addEventListener('pointerdown', (e) => { S.down = { x: e.clientX, y: e.clientY }; }, true);
   window.addEventListener('pointerup', onPointerUp, true);
-  // A name that cannot be used stops every way in, with one line saying why (a sign-in click included).
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest && e.target.closest('.title-btns [data-act]');
-    if (!b || !visible() || !S.fresh || b.dataset.act === 'settings') return;
-    const p = nameProblem(input.value);
-    if (p) { e.preventDefault(); e.stopPropagation(); msg.textContent = p; input.focus({ preventScroll: true }); }
-  }, true);
 }
 
 /** True while the chooser is the thing on screen. */
@@ -91,13 +72,10 @@ function select(i, byPointer) {
   if (line) { line.style.setProperty('--hc', d.colors.ui); line.innerHTML = '<b></b><span></span>'; line.firstChild.textContent = d.title; line.lastChild.textContent = LINE[id]; S.miss = null; }
   checkFigure();
   if (box) box.style.setProperty('--hc', d.colors.ui);
-  if (input && !S.edited) input.value = d.name;
-  if (msg) msg.textContent = '';
   const m = castOf(id);
   for (const c of S.cast || []) if (c.h && !c.mine) c.h.setFace(c === m ? 'happy' : 'neutral');
   if (m && m.h && !m.mine) { m.h.setAnim('wave', { once: true, restart: true }); m.back = 1.9; }
   emit('ui:hover', {});
-  if (byPointer && S.fresh && input && !matchMedia('(pointer: coarse)').matches) input.focus({ preventScroll: true });
 }
 const castOf = (id) => (S.cast || []).find((c) => c.id === id) || null;
 // A figure that has not appeared after the cast's patience (titlecast.js waits 14 s) is treated as not loading.
@@ -112,8 +90,6 @@ function checkFigure() {
 
 /** Enter, A on a pad: take the first way in the title offers. */
 function go() {
-  const p = S.fresh ? nameProblem(input.value) : '';
-  if (p) { msg.textContent = p; return; }
   const btns = document.querySelector('.title-btns');
   const b = btns && (S.fresh ? btns.querySelector('[data-act="local"]') || btns.querySelector('[data-act="enter"]') : btns.querySelector('[data-act="enter"]') || btns.querySelector('[data-act="local"]')) || btns && btns.querySelector('[data-act="signin"]');
   if (b) b.click();
@@ -121,8 +97,7 @@ function go() {
 
 function onKey(e) {
   if (!visible()) return;
-  const k = e.code, inField = document.activeElement === input;
-  if (inField && (S.edited || (k !== 'ArrowLeft' && k !== 'ArrowRight'))) return;          // typing a name: keys are letters
+  const k = e.code;
   if (k === 'ArrowLeft' || k === 'KeyA') select(S.sel - 1);
   else if (k === 'ArrowRight' || k === 'KeyD') select(S.sel + 1);
   else if ((k === 'Enter' || k === 'NumpadEnter') && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('button,a,input,select'))) go();
@@ -175,7 +150,7 @@ function readSave() {
   if (!d) { S.fresh = true; return; }
   S.fresh = false;
   const id = p && Array.isArray(p.members) ? p.members[p.active | 0] || p.members[0] : null;
-  for (const k of ORDER) { const h = p && p.heroes && p.heroes[k]; S.names[k] = (h && typeof h.name === 'string' && cleanName(h.name)) || HEROES[k].name; }
+  for (const k of ORDER) S.names[k] = HEROES[k].name;                  // a name typed into an old save is no longer shown
   if (id && HEROES[id]) S.last = { id, name: S.names[id] };
   const i = S.last ? ORDER.indexOf(S.last.id) : -1;
   if (i >= 0) S.sel = i;                                             // the hero last played is the one already chosen
@@ -243,8 +218,7 @@ export function chosen() {
   if (!S.checked) readSave();
   const id = ORDER[S.sel];
   if (!S.fresh) return { id, name: S.names[id] || HEROES[id].name, fresh: false, last: S.last ? S.last.id : null };
-  const n = input ? cleanName(input.value) : '';
-  return { id, name: n || HEROES[id].name, fresh: true };
+  return { id, name: HEROES[id].name, fresh: true };
 }
 
 G.sys.titlepick = { update, hide, chosen };
