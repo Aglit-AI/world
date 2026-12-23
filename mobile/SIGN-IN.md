@@ -50,3 +50,36 @@ is useless without the verifier, which only the shell that started the sign-in h
 Nothing is registered with Google or Apple for this. The custom scheme is not a Google OAuth
 redirect: Google still returns to the server's existing web callback, and only the server's
 final redirect uses the app scheme.
+
+## Before a public release: verified app links instead of the scheme
+
+Any app can declare `ai.aglit.aglitica://`, so the scheme only stays safe while PKCE holds.
+Public builds must return through an `https` address on the game's own site, which the phone
+gives only to the app that site names. Steps 1, 2 and 4 stay the same; only the return
+address in step 3 changes, to
+
+`https://<game site>/auth/app-return?code=<one-time code>` (or `?error=<short word>`)
+
+and the server accepts only that address, chosen per environment and never taken from the
+request.
+
+- **iOS** (16.4 or later): start `ASWebAuthenticationSession` with
+  `callback: .https(host: "<game site>", path: "/auth/app-return")`. The app declares
+  `webcredentials:<game site>` under Associated Domains, and the site serves
+  `/.well-known/apple-app-site-association` listing `<Team ID>.<bundle id>` under
+  `webcredentials`. Only that signed app then receives the return.
+- **Android**: replace the scheme filter in `MainActivity` with an
+  `android:autoVerify="true"` filter for `https://<game site>/auth/app-return`. The site serves
+  `/.well-known/assetlinks.json` naming the package and the SHA-256 of the release signing
+  certificate. Android verifies it at install time; an unverified build falls back to the
+  browser, which shows a plain "return to the app" page instead of handing the code to
+  another app.
+- Both `.well-known` files are served as `application/json`, with no redirect, from the
+  game's own site, and are public by design (they hold no secrets).
+- Keep the PKCE verifier step even with app links.
+- Remove the `ai.aglit.aglitica://auth` filter and the scheme redirect in the same release.
+
+What the owner provides before this ships: the Apple Team ID and bundle id, the Android
+package name and the release signing certificate fingerprint, and the approved game site for
+each environment. Nothing new is registered with Google or Apple; Google and Apple still
+return to the server's existing web callback.
