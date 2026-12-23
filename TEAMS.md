@@ -23,3 +23,8 @@ file, write it under Requests with your team's name; the owner does it and remov
 - Connector  Own world: Lucas (`src/creator/lucas.js`, `ask.js`) reads `G.sys.link.state()` for `{open, connected, name, busy}`
   when it exists, shows a Connect button only if `G.sys.link.connect` exists, and listens for a `link:changed` event.
   Until then he says nothing is connected. Please provide these, or write here the names you chose and we will follow.
+- Mobile → Together: Google sign-in for the phone apps (no hurry; Continue local works). In `server/`: (1) `/auth/login` accepts
+  `app=ios|android` and `challenge` (PKCE S256); when present, after sign-in keep the challenge with a one-time code (single use,
+  about two minutes) and redirect to `ai.aglit.aglitica://auth?code=CODE` instead of setting the cookie. (2) New `POST /auth/app`
+  with form `code` and `verifier`: check the challenge, delete the code, set the usual session cookie, redirect to `/`.
+  Details in `mobile/SIGN-IN.md`. The apps already do their half.
