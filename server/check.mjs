@@ -181,7 +181,7 @@ try {
   // =============================================================================================================================
   part('Two players');
   const A = new Bot('  Ada\u202e\u0000<b>  '), B = new Bot('Ada <b>');
-  const wa = await A.enter({ t: 'make', pass: 'lamp oil', clock: { h: 23.99, d: 4 } });
+  const wa = await A.enter({ t: 'make', pass: 'lamp oil', clock: { h: 23, d: 4 } });
   check('opens a room', wa && /^[A-Z]{8}$/.test(wa.room) && wa.you === 0 && wa.lock === 1, wa && wa.room);
   const X = new Bot('X'); const no1 = await X.enter({ t: 'join', room: wa.room }); X.ws.close();
   const Y = new Bot('Y'); const no2 = await Y.enter({ t: 'join', room: 'ZZZZZZ' }); Y.ws.close();
@@ -192,8 +192,13 @@ try {
   check('another version is told to reload', no3.code === 'version');
   const wb = await B.enter({ t: 'join', room: wa.room.slice(0, 3).toLowerCase() + ' ' + wa.room.slice(3), pass: 'lamp oil' });
   check('second player joins with a hand-typed code', wb && wb.t === 'welcome' && wb.you === 1 && wb.players.length === 2);
-  check('names are plain, cleaned and unique', wa.players[0].n === 'Ada b' && wb.players[1].n === 'Ada b 2', wb.players.map((p) => p.n).join(' / '));
+  check('names are plain, cleaned and unique', wa.players[0].n === 'Ada b#TRAV' && wb.players[1].n === 'Ada b2#TRAV', wb.players.map((p) => p.n).join(' / '));
+  // Exercise the rollover after both have joined, even on a slow host.
+  check('room starts on day four', wa.env.d === 4 && wb.env.d === 4);
+  hub.rooms.get(A.room).hours = 23.999;
   A.path = circle(-18, 316, 5, 0); B.path = circle(-18, 316, 5, 2);
+  // Start on the circle instead of teleporting from spawn on the first movement packet.
+  for (const b of [A, B]) { b.path(b); b.put(b.x, b.z); }
   await wait(900);
   const seen = B.others.get(0);
   check('they see each other move', seen && A.others.get(1) && Math.hypot(seen.x - A.x, seen.z - A.z) < 3 && !A.got('fix') && !B.got('fix'), (seen ? 'position ' + Math.hypot(seen.x - A.x, seen.z - A.z).toFixed(2) + ' m behind' : 'B does not see A') + (A.others.get(1) ? '' : ', A does not see B') + [A, B].map((b, i) => { const f = b.got('fix'); return f ? ', ' + 'AB'[i] + ' was put back: ' + JSON.stringify(f) : ''; }).join(''));
@@ -212,10 +217,10 @@ try {
   const same = () => [...A.mobs].every(([i, e]) => { const o = B.mobs.get(i); return o && Math.hypot(o.x - e.x, o.z - e.z) < 0.1 && o.hp === e.hp; });
   check('both know the same monsters at the same places', await until(same));
   const id = [...A.mobs.values()].find((e) => e.g === camp.id).i, hp0 = A.mobs.get(id).hp;
-  A.hit(id, 40); await wait(150);
+  A.hit(id, 40); await until(() => hub.troubles.get('hit unannounced'));
   check('a hit without the action that causes it is refused', A.mobs.get(id).hp === hp0 && hub.troubles.get('hit unannounced') === 1);
-  const full1 = A.mobs.get(id).hp; A.act('skill'); B.act('skill'); await wait(60); A.hit(id, 60, 'skill', { f: 2 }); await wait(120);
-  check('damage reaches both', A.mobs.get(id).hp === full1 - 60 && B.mobs.get(id).hp === full1 - 60, full1 + ' -> ' + B.mobs.get(id).hp);
+  const full1 = A.mobs.get(id).hp; A.act('skill'); B.act('skill'); await wait(60); A.hit(id, 60, 'skill', { f: 2 }); await until(() => B.got('h') && A.got('h'));
+  check('damage reaches both', A.mobs.get(id).hp === full1 - 60 && B.mobs.get(id).hp === full1 - 60, full1 + ' -> ' + B.mobs.get(id).hp + ' ' + JSON.stringify([...hub.troubles]));
   const row = B.got('h').l[0]; check('others learn who, what and the aura left behind', row[1] === 0 && row[2] === 3 && row[4] === 60 && row[6] === 1);
   const told = A.got('h').l[0]; check('everybody is told the same push for a heavy blow, once', row[11] > 2 && row[12] > 0 && told[11] === row[11] && told[12] === row[12], row[11] + ' m/s, up ' + row[12]);
   for (let i = 0; i < 12 && B.mobs.has(id); i++) { B.hit(id, 60); await wait(120); }
@@ -370,7 +375,7 @@ try {
   check(n + ' malformed messages: no fault, repeat offenders thrown out', hub.faults === 0 && kicked >= 3, kicked + ' connections closed'); cur.bye();
   {   // random bytes and random fields, straight at the message handlers
     const F = new Bot('F'); await F.enter({ t: 'make' }); clearInterval(F.beat);
-    const link = [...hub.links].find((l) => l.player && l.player.name === 'F'), names = ['hit', 'sts', 'act', 'foe', 'fuse', 'ward', 'adds', 'call', 'tp', 'chat', 'emote', 'prof', 'ping', 'time', 'make', 'join', 'back', 'remove'];
+    const link = [...hub.links].find((l) => l.player && l.player.name === 'F#TRAV'), names = ['hit', 'sts', 'act', 'foe', 'fuse', 'ward', 'adds', 'call', 'tp', 'chat', 'emote', 'prof', 'ping', 'time', 'make', 'join', 'back', 'remove'];
     let r = 7; const rnd = (k) => (r = (r * 1103515245 + 12345) % 2147483648) % k;
     const any = (d = 0) => [0, 1, -1, 2.5, 1e308, null, true, '', 'sorrel', 'lamp', 'ult', 'x'.repeat(40), {}, [], [1, 2, 3], d < 3 ? [any(d + 1), any(d + 1)] : 0, d < 3 ? { id: any(d + 1), lv: any(d + 1) } : 0, 65535, 4294967296, '\ud800'][rnd(20)];
     link.trouble = () => {}; link.msgs.take = link.bytes.take = () => true;       // no throwing out: every message must be survived
