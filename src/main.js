@@ -169,9 +169,11 @@ function frame(rawDt) {
   if (G.sys.carry) guard('carry input', G.sys.carry.input, dt);              // carry/: attack throws while carrying (TEAMS.md)
   const home = G.sys.home;                                  // the homestead (src/home/), when it loaded
   if (home) guard('home input', home.input, dt);
+  if (G.sys.build) guard('build input', G.sys.build.input, dt);   // build/: shared building in the start area (BUILD.md)
   if (net) guard('net begin', net.begin, dt);
   if (G.mode !== 'menu' || live) guard('world', world.update, dt);
   if (home && (G.mode !== 'menu' || live)) guard('home', home.update, dt);
+  if (G.sys.build && (G.mode !== 'menu' || live)) guard('build', G.sys.build.update, dt);
   if (G.sys.homemade && (G.mode !== 'menu' || live)) guard('own world', G.sys.homemade.update, dt);
   if (G.mode === 'play' || G.mode === 'dialogue' || G.mode === 'dead' || (live && G.mode === 'menu')) guard('player', player.update, sdt);
   if (G.mode === 'play' || live) guard('enemies', enemies.update, live ? dt : sdt);
@@ -188,7 +190,7 @@ function frame(rawDt) {
   if (net) guard('net end', net.end, dt);
   if (G.mode !== 'menu' || live) {
     guard('fx', fx.update, dt);
-    if (!(home && home.tending && homeCamera(dt))) guard('camera', player.updateCamera, dt);
+    if (!(home && home.tending && homeCamera(dt)) && !(G.sys.build && G.sys.build.camera(dt))) guard('camera', player.updateCamera, dt);
     guard('title cast', titlecast.update, dt);
   }
   guard('pet page', pet.frame, dt);                         // changing its look: its own camera, after the game's
@@ -354,6 +356,7 @@ async function boot(hot) {
   await progress('Counting the stars…', 0.9);
   // the homestead is an extra too: a broken file costs the lot and never the game, and a slow one joins when it is ready
   const homeReady = import('./home/index.js').then(async (home) => { if (await home.init(ctx)) { G.sys.home = home; home.join(); } }).catch((err) => console.error('[home] not available:', err));
+  homeReady.then(() => G.sys.home && import('./build/index.js')).then(async (m) => { if (m && await m.init(ctx)) G.sys.build = m; }).catch((err) => console.error('[build] not available:', err));   // BUILD.md
   await Promise.race([homeReady, new Promise((ok) => setTimeout(ok, 5000))]);
   // the player's own world on that land (src/creator/): company, own designs, mood. Another extra: without it the homestead works as before
   const ownReady = homeReady.then(() => import('./creator/index.js')).then(async (m) => { if (await m.init(ctx)) { G.sys.homemade = m; m.join(); } }).catch((err) => console.error('[own world] not available:', err));

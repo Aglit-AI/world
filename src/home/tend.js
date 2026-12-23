@@ -9,7 +9,8 @@ import { GLSL } from '../anime/look/palette.js';
 import { G, HOME_LOT, heightAt, clearIntentEdges } from '../core.js';
 import { W, D, VX, PAINTS } from './plot.js';
 
-const X0 = HOME_LOT.x0, Z0 = HOME_LOT.z0, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), DEG = Math.PI / 180;
+let X0 = HOME_LOT.x0, Z0 = HOME_LOT.z0, BOX = HOME_LOT;     // target() moves these to a start-area tile (src/build/)
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), DEG = Math.PI / 180;
 let home = null, ctx = null, layer = null, bar = null, top = null, chip = null, card = null, ghost = null, ring = null, holdBefore = false, isOpen = false;
 const view = { yaw: 0, pitch: 52 * DEG, dist: 24, wantDist: 24, y: 10, snap: true };
 const E = { x: 30, z: 20, y: 10, hit: false, size: 2, opt: 0, shift: false, turn: 0, wx: 0, wz: 0, moved: false };
@@ -45,11 +46,11 @@ function landTools() {
   registerTool({ id: 'tidy', group: 'land', key: 'Digit0', label: 'Tidy', icon: '<path d="M14 3 7 14M4 21c0-5 1-7 4-8l4 3c0 4-3 5-8 5z" fill="#ffc83a"/>', hint: 'Clears wild trees, bushes, rocks and flowers. Let Be brings them back.', ...S, ...brush((e, x, z) => ({ t: 'tidy', x, z, r: e.size })) });
 }
 function pick(id) { const t = tools.find((q) => q.id === id); if (!t || t === tool) return; cancelStroke(); if (tool && tool.leave) tool.leave(); tool = t; group = t.group; if (t.enter) t.enter(); dirty = true; paintBar(); say(t.hint, false); }
-const shownTools = () => tools.filter((t) => t.group === group), stepTool = (d) => { const l = shownTools(); pick(l[(l.indexOf(tool) + d + l.length) % l.length].id); };
+const groupOk = (g) => !home.only || home.only.includes(g), shownTools = () => tools.filter((t) => t.group === group && groupOk(t.group)), stepTool = (d) => { const l = shownTools(); pick(l[(l.indexOf(tool) + d + l.length) % l.length].id); };
 function stepSize(d) { if (!tool.sizes) return; const s = state[tool.id], i = clamp(tool.sizes.indexOf(s.size) + d, 0, tool.sizes.length - 1); s.size = tool.sizes[i]; dirty = true; paintBar(); }
 function setOpt(i) { if (!tool.options) return; state[tool.id].opt = (i + tool.options.length) % tool.options.length; dirty = true; paintBar(); }
 const GROUPS = { land: 'Land', house: 'Houses', things: 'Things' };
-function stepGroup() { const g = Object.keys(GROUPS).filter((k) => tools.some((t) => t.group === k)), n = g[(g.indexOf(group) + 1) % g.length]; if (n !== group) pick(tools.find((t) => t.group === n).id); }
+function stepGroup() { const g = Object.keys(GROUPS).filter((k) => groupOk(k) && tools.some((t) => t.group === k)), n = g[(g.indexOf(group) + 1) % g.length]; if (n !== group) pick(tools.find((t) => t.group === n).id); }
 
 function startStroke() { if (stroke || !tool || !E.hit || !home.canEdit()) return; read(); stroke = true; if (!tool.own) home.beginStroke(); guard(tool, 'down', E); dirty = true; }
 function finishStroke() { if (!stroke) return; read(); guard(tool, 'up', E); stroke = false; home.endStroke(); dirty = true; paintTop(); }
@@ -79,7 +80,7 @@ function makePreview() {
   ring = new THREE.Mesh(r, mat('void main(){ float gap = uBad*step(.5, fract(vG.x*14. + uT*.4)); if (gap > .5) discard; float ink = smoothstep(.30, .20, abs(vG.y - .5)); gl_FragColor = vec4(mix(vec3(.023, .018, .05), mix(vec3(1., .93, .78), vec3(.95, .45, .55), uBad), ink), .95); }'));
   for (const m of [ghost, ring]) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.userData.noOutline = true; m.renderOrder = 20; m.raycast = () => {}; m.visible = false; ctx.scene.add(m); } ring.renderOrder = 21;
 }
-function drawRing(r) { const p = ring.geometry.attributes.position, g = ring.geometry.attributes.aG, w = 0.035 + view.dist * 0.0022; for (let i = 0; i <= RN; i++) { const a = i / RN * Math.PI * 2, s = Math.sin(a), c = Math.cos(a); for (let k = 0; k < 2; k++) { const q = r + (k ? w : -w), x = clamp(E.wx + s * q, HOME_LOT.x0 - 2, HOME_LOT.x1 + 2), z = clamp(E.wz + c * q, HOME_LOT.z0 - 2, HOME_LOT.z1 + 2), n = i * 2 + k, d = home.waterAt(x, z); p.setXYZ(n, x, heightAt(x, z) + d + 0.06, z); g.setXYZW(n, i / RN, k, 0, 0); } } p.needsUpdate = g.needsUpdate = true; }
+function drawRing(r) { const p = ring.geometry.attributes.position, g = ring.geometry.attributes.aG, w = 0.035 + view.dist * 0.0022; for (let i = 0; i <= RN; i++) { const a = i / RN * Math.PI * 2, s = Math.sin(a), c = Math.cos(a); for (let k = 0; k < 2; k++) { const q = r + (k ? w : -w), x = clamp(E.wx + s * q, BOX.x0 - 2, BOX.x1 + 2), z = clamp(E.wz + c * q, BOX.z0 - 2, BOX.z1 + 2), n = i * 2 + k, d = home.waterAt(x, z); p.setXYZ(n, x, heightAt(x, z) + d + 0.06, z); g.setXYZW(n, i / RN, k, 0, 0); } } p.needsUpdate = g.needsUpdate = true; }
 function drawPreview() {
   if (!E.hit || !tool) { ghost.visible = ring.visible = false; return; } read(); const op = stroke && !line.on ? null : guard(tool, 'preview', E); let bad = false;
   if (tool.bad) { const b = guard(tool, 'bad', E); bad = !!b; if (b) say(b, true); else if (saidBad) say(tool.hint, false); }
@@ -122,7 +123,7 @@ function makeUI() {
   window.addEventListener('keydown', onKey, true); window.addEventListener('keyup', (e) => { keys[e.code] = false; }, true); window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; if (stroke) finishStroke(); ptr.ids.clear(); ptr.down = false; ptr.mode = null; });
 }
 function paintBar() {
-  if (!bar || !tool) return; bar.textContent = ''; const have = Object.keys(GROUPS).filter((g) => tools.some((t) => t.group === g)); if (have.length > 1) { const r = el('div', 'lrow'); for (const g of have) { const b = button(GROUPS[g], GROUPS[g], () => { if (g !== group) pick(tools.find((t) => t.group === g).id); }); b.setAttribute('aria-pressed', String(g === group)); r.append(b); } bar.append(r); }
+  if (!bar || !tool) return; bar.textContent = ''; const have = Object.keys(GROUPS).filter((g) => groupOk(g) && tools.some((t) => t.group === g)); if (have.length > 1) { const r = el('div', 'lrow'); for (const g of have) { const b = button(GROUPS[g], GROUPS[g], () => { if (g !== group) pick(tools.find((t) => t.group === g).id); }); b.setAttribute('aria-pressed', String(g === group)); r.append(b); } bar.append(r); }
   const r = el('div', 'lrow'), s = state[tool.id]; for (const t of shownTools()) { const b = button(svg(t.icon) + '<span>' + t.label + '</span>', t.label + (t.key ? ' (' + t.key.slice(-1) + ')' : ''), () => pick(t.id), 'tool'); b.setAttribute('aria-pressed', String(t === tool)); b.dataset.tool = t.id; r.append(b); } bar.append(r);
   if (tool.sizes || tool.options) { const o = el('div', 'lrow'); if (tool.sizes) { const a = button('−', 'Smaller brush', () => stepSize(-1)), z = button('+', 'Larger brush', () => stepSize(1)); a.disabled = s.size === tool.sizes[0]; z.disabled = s.size === tool.sizes[tool.sizes.length - 1]; o.append(a, el('span', 'size', tool.sizeLabel ? tool.sizeLabel(s.size) : 'Size ' + s.size + ' m'), z); } if (tool.options) tool.options.forEach((q, i) => { const b = button('<span class="sw" style="background:' + q.swatch + '"></span>' + q.label, q.label, () => setOpt(i), 'opt'); b.setAttribute('aria-pressed', String(i === s.opt)); o.append(b); }); bar.append(o); }
   const p = el('div'); p.id = 'lea-panel'; bar.append(p); if (tool.panel) guard(tool, 'panel', p); placeChip();
@@ -163,7 +164,7 @@ function onMove(e) {
 }
 /** Slide the view by screen pixels. */
 function pan(dx, dy) { const k = view.dist * 0.0016; slide(dx * k, dy * k / Math.sin(view.pitch)); }
-function slide(right, ahead) { const s = Math.sin(view.yaw), c = Math.cos(view.yaw); home.focus.x = clamp(home.focus.x + s * ahead - c * right, HOME_LOT.x0 + 1, HOME_LOT.x1 - 1); home.focus.z = clamp(home.focus.z + c * ahead + s * right, HOME_LOT.z0 + 1, HOME_LOT.z1 - 1); }
+function slide(right, ahead) { const s = Math.sin(view.yaw), c = Math.cos(view.yaw); home.focus.x = clamp(home.focus.x + s * ahead - c * right, BOX.x0 + 1, BOX.x1 - 1); home.focus.z = clamp(home.focus.z + c * ahead + s * right, BOX.z0 + 1, BOX.z1 - 1); }
 function twoFingers() { const [a, b] = [...ptr.ids.values()]; if (!a || !b) return; const n = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1, a: Math.atan2(b.y - a.y, b.x - a.x) }; if (pinch) { pan(-(n.x - pinch.x) * 1.3, (n.y - pinch.y) * 1.3); view.wantDist = clamp(view.wantDist * pinch.d / n.d, 8, 45); view.dist = view.wantDist; let t = n.a - pinch.a; t = Math.atan2(Math.sin(t), Math.cos(t)); view.turnTo = undefined; view.yaw += t; } pinch = n; }
 function onUp(e) { ptr.ids.delete(e.pointerId); if (ptr.mode === 'two') { if (!ptr.ids.size) { ptr.mode = null; ptr.in = false; } pinch = null; return; } if (ptr.mode === 'tool' && isOpen) { if (e.type === 'pointercancel') cancelStroke(); else finishStroke(); } ptr.mode = null; ptr.down = false; layer.classList.remove('turn'); if (ptr.device === 'touch') ptr.in = false; }
 const LEAVE = { KeyU: 1 };
@@ -171,8 +172,8 @@ function onKey(e) {
   if (!isOpen) return; const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName); e.stopImmediatePropagation(); if (e.code === 'Escape') { e.preventDefault(); if (!card.hidden) hideCard(); else if (stroke) cancelStroke(); else if (!guard(tool, 'back')) home.closeTending(); return; }
   if (card.hidden && guard(tool, 'take', e)) return;
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return; const onButton = e.target && e.target.tagName === 'BUTTON'; if (onButton && (e.code === 'Enter' || e.code === 'Space')) return; if (e.code === 'Tab') return; e.preventDefault(); if (!card.hidden) return; keys[e.code] = true; if (e.repeat) return;
-  const t = tools.find((q) => q.key === e.code && q.group === group) || tools.find((q) => q.key === e.code); if (t) { pick(t.id); return; }
-  if (e.code === 'KeyZ') { if (e.shiftKey) doRedo(); else doUndo(); } else if (e.code === 'BracketLeft') stepSize(-1); else if (e.code === 'BracketRight') stepSize(1); else if (e.code === 'KeyR') turnObject(e.shiftKey ? -1 : 1); else if (e.code === 'KeyI') home.closeTending(); else if (e.code === 'Tab') stepGroup(); else if ((e.code === 'Delete' || e.code === 'Backspace') && tool.remove) guard(tool, 'remove', E); else if (LEAVE[e.code]) say('Press Done first.', false);
+  const t = tools.find((q) => q.key === e.code && q.group === group) || tools.find((q) => q.key === e.code && groupOk(q.group)); if (t) { pick(t.id); return; }
+  if (e.code === 'KeyZ') { if (e.shiftKey) doRedo(); else doUndo(); } else if (e.code === 'BracketLeft') stepSize(-1); else if (e.code === 'BracketRight') stepSize(1); else if (e.code === 'KeyR') turnObject(e.shiftKey ? -1 : 1); else if (e.code === 'KeyI' || e.code === home.key) home.closeTending(); else if (e.code === 'Tab') stepGroup(); else if ((e.code === 'Delete' || e.code === 'Backspace') && tool.remove) guard(tool, 'remove', E); else if (LEAVE[e.code]) say('Press Done first.', false);
 }
 function turnObject(d) { E.turn = (E.turn + d + 16) % 16; guard(tool, 'turn', d); dirty = true; }
 const dz = (v) => (Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84);
@@ -220,3 +221,10 @@ export const hush = () => { if (isOpen) hideCard(); };
 export const use = (id) => { if (isOpen) pick(id); };
 export const setSize = (v) => { if (tool && tool.sizes && tool.sizes.includes(v)) { state[tool.id].size = v; dirty = true; if (isOpen) paintBar(); } };
 export const status = () => ({ open: isOpen, tool: tool && tool.id, stroke, spot: { x: E.x, z: E.z, hit: E.hit }, view: { ...view }, device: ptr.device });
+/** Point the same bar and tools at another plot (the shared start area, BUILD.md). api is shaped like home's api, plus X0, Z0 (plot origin),
+ *  box (where the view may go) and only (groups shown). Returns the api it replaced, so the caller can hand the bar back. */
+export function target(api) {
+  const was = home; cancelStroke(); home = api; X0 = api.X0; Z0 = api.Z0; BOX = api.box || HOME_LOT;
+  if (tool && !groupOk(tool.group)) { const t = tools.find((q) => groupOk(q.group)); if (t) pick(t.id); }
+  dirty = true; if (isOpen) { paintBar(); paintTop(); } return was;
+}

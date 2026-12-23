@@ -383,15 +383,19 @@ function buildTerrainMeshes() {
 /**
  * Leave a hole in the terrain mesh where something else draws the ground: whole grid cells whose middle lies inside the
  * rectangle {x0, z0, x1, z1}. Pass null to close it again. Only what is drawn changes, never a height.
+ * Holes are kept by key ('home' for the homestead; the start-area builder uses its own keys), so one owner never closes another's.
  */
-export function cutTerrain(rect) {
+const cuts = new Map();
+export function cutTerrain(rect, key = 'home') {
+  if (rect) cuts.set(key, rect); else cuts.delete(key);
+  const list = [...cuts.values()], inside = (x, z) => list.some((r) => (r.test ? r.test(x, z) : x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1));
   for (const m of terrainChunks) {
     const g = m.geometry, full = m.userData.fullIndex || (m.userData.fullIndex = g.index), P = g.attributes.position.array, I = full.array;
-    if (!rect) { if (g.index !== full) g.setIndex(full); continue; }
+    if (!list.length) { if (g.index !== full) g.setIndex(full); continue; }
     const keep = [];
     for (let k = 0; k < I.length; k += 6) {
       const a = I[k] * 3, x = P[a] + CELL / 2, z = P[a + 2] + CELL / 2;
-      if (x > rect.x0 && x < rect.x1 && z > rect.z0 && z < rect.z1) continue;
+      if (inside(x, z)) continue;
       for (let j = 0; j < 6; j++) keep.push(I[k + j]);
     }
     g.setIndex(keep.length === I.length ? full : new THREE.BufferAttribute(new Uint16Array(keep), 1));
