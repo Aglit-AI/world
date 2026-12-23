@@ -76,6 +76,9 @@
 >   and upgrades with materials. GEAR.md is the design; older text about levels no longer counts. New work must not use level or XP.
 > * MULTIPLAYER BY DEFAULT (user, 2026-12-22): everyone starts in a shared world without a room code; private and alone are choices. The game
 >   still starts alone when the server is away. Quests, saves and homes stay each player's own. Every new feature must work with others around.
+> * NO WISHES (user, 2026-12-22): players forge and design weapons from materials; bosses drop materials for every weapon type; weapons wear and
+>   break. Starseeds pay the Creator for custom looks, weapons and animations. Materials also build villages together on unclaimed land.
+>   Custom things are checked data, never code, and a request can never buy strength.
 > * This Mac is overloaded (8 cores, 16 GB): one browser tab per agent, close it when done, no extra headless browsers.
 > * Several agents share these files: small targeted edits only, re-read the spot first, no whole-file rewrites.
 > * CO-OP: `server/` (Node, standard library only) and `src/net/` (browser). `server/PROTOCOL.md` is the contract between them. `core.js` and
