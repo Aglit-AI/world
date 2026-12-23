@@ -351,6 +351,7 @@ async function boot(hot) {
   await Promise.race([homeReady, new Promise((ok) => setTimeout(ok, 5000))]);
   // the player's own world on that land (src/creator/): company, own designs, mood. Another extra: without it the homestead works as before
   const ownReady = homeReady.then(() => import('./creator/index.js')).then(async (m) => { if (await m.init(ctx)) { G.sys.homemade = m; m.join(); } }).catch((err) => console.error('[own world] not available:', err));
+  ownReady.then(() => G.sys.homemade && import('./link/index.js').then((m) => m.init(ctx))).catch((err) => console.error('[link] not available:', err));   // The Creator link (LINK.md)
   await Promise.race([ownReady, new Promise((ok) => setTimeout(ok, 5000))]);
   guard('compile', stage.compile);   // shaders up front, so the first steps do not hitch
 
