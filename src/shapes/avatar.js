@@ -42,7 +42,7 @@ export function makeAvatar(choice, scene, options) {
         if (ac.t >= ac.dur || st.state === 'dead' || st.state === 'hitstun' || st.state === 'dash') st.act = null;
       }
       fig.update(dt, st);
-      if (!options?.portrait && !fig.nativeWings) {
+      if (!options?.portrait && !fig.nativeWings && (flap || st.state === 'glide')) {
         const broad = kind.boss || kind.species === 'hushfin' || kind.id === 'hushfin';
         flap ??= wings(fig.wingMount || fig.root, fig.tall || kind.tall, kind.accent,
           kind.species ? 0.43 : kind.npc ? 0.72 : 0.59, broad ? 2.05 : kind.npc ? 1.1 : 1.42);
