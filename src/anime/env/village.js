@@ -46,8 +46,8 @@ export function lightVillage(level) { for (const [v, c] of lamps) v.set(c[0], c[
 const STYLE = {
   elder_hall: { st: 2, sh: 3.35, low: 'stone', roof: 'roof2', ridge: 'x', nx: 7, vines: 1 }, kettle_inn: { st: 2, sh: 3.0, low: 'stone', roof: 'roof3', ridge: 'x', nx: 5, dormers: 2, vines: 1 },
   smithy: { st: 1, sh: 3.5, low: 'stone', roof: 'roof', ridge: 'x', nx: 5 }, house_a: { st: 1, sh: 3.3, low: 'plaster', roof: 'roof4', ridge: 'x', dormers: 1, vines: 1 }, house_b: { st: 2, sh: 2.95, low: 'stone', roof: 'roof', ridge: 'z' },
-  house_f: { st: 1, sh: 3.2, low: 'stone', roof: 'roof4', ridge: 'x', vines: 1 }, house_g: { st: 1, sh: 3.25, low: 'plaster', roof: 'roof3', ridge: 'x', dormers: 1, vines: 1 },
-  house_c: { st: 1, sh: 3.3, low: 'plaster', roof: 'roof2', ridge: 'x', dormers: 1 }, house_d: { st: 1, sh: 3.4, low: 'stone', roof: 'roof3', ridge: 'z', vines: 1 }, house_e: { st: 2, sh: 2.95, low: 'plaster', roof: 'roof4', ridge: 'z', vines: 1 },
+  house_f: { st: 1, sh: 2.8, low: 'stone', roof: 'roof4', ridge: 'x', vines: 1 }, house_g: { st: 1, sh: 3.25, low: 'plaster', roof: 'roof3', ridge: 'x', dormers: 1, vines: 1 },
+  house_c: { st: 2, sh: 2.85, low: 'plaster', roof: 'roof2', ridge: 'z', dormers: 1 }, house_d: { st: 2, sh: 2.8, low: 'stone', roof: 'roof3', ridge: 'z', vines: 1 }, house_e: { st: 2, sh: 2.95, low: 'plaster', roof: 'roof4', ridge: 'z', vines: 1 },
 };
 const hashOf = (s) => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); };
 function flowerBox(g, x, y, z, rot, acc) { const q = new THREE.Group(); q.position.set(x, y, z); q.rotation.y = rot * Math.PI / 180; g.add(q); box(q, 'timber', 1.25, 0.2, 0.28, 0, 0, 0.22); for (let i = -1; i <= 1; i++) piece(q, 'bush_flowers', i * 0.38, 0.06, 0.24, i * 70 + 20, [0.26, 0.24, 0.2], { kind: 'bush', lod: 1, accent: (acc + 3) % 3 }); }

@@ -5,7 +5,7 @@ const PER = 7, LIFE = 6.5, geo = new THREE.IcosahedronGeometry(1, 1), M = new TH
 let mesh = null, from = [], t = 0;
 /** spots: [[x, y, z, strength]] */
 export function makeSmoke(scene, spots) {
-  if (!spots.length) return; from = spots; mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.34, depthWrite: false }), spots.length * PER);
+  if (!spots.length) return; from = spots; mesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false }), spots.length * PER);
   mesh.name = 'chimney smoke'; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.raycast = () => {}; mesh.userData.noOutline = true; scene.add(mesh);
 }
 /** night 0..1; wind in m/s-like units. */

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { pairMat } from '../look/cohesion.js';
 
-const S = 512, TILE = 5.2;                         // one tile of the pattern is 5.2 m: stones of 25 to 45 cm
+const S = 512, TILE = 3.6;                         // one tile of the pattern is 3.6 m: stones of 18 to 30 cm, small beside the hero
 /** Irregular flagstones. rgb = colour, a = how early a stone goes missing (1 = first). Tiles in both directions. */
 function stones() {
   let s = 4242; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
