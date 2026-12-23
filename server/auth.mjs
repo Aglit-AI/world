@@ -115,10 +115,14 @@ export function attachAuth(server, { origin, store, ipOf, guestOf }) {
         sessions.delete(readCookie(req));
         save(res, { state, verifier }, 600);
         const resume = '/auth/game/resume?' + query;
-        if (provider === 'email') return redirect(login + '/auth/game/start?' + query);
+        // Chrome applies form-action to redirects too. The title uses a same-origin
+        // POST and then navigates to this fixed destination at top level.
+        const leave = location => req.headers.accept === 'application/json'
+          ? send(200, { location }) : redirect(location);
+        if (provider === 'email') return leave(login + '/auth/game/start?' + query);
         const dest = new URL('/auth/providers/' + provider + '/start', login);
         dest.searchParams.set('return_to', resume);
-        return redirect(dest.href);
+        return leave(dest.href);
       }
       if (url.search) return deny(400, 'query');
       if (path === '/auth/logout') {
