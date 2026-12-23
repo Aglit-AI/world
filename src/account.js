@@ -10,21 +10,46 @@ const PROVIDERS = {
 export const account = { state: 'checking', name: '', preview: false };   // preview: a test server without sign-in; progress stays in this browser
 export const isLocal = () => account.preview || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
 
+function applyStatus(s) {
+  account.main = s?.signedIn ? s.main : '';
+  account.tag = s?.signedIn ? s.tag : '';
+  account.journey = !!s?.signedIn && s.journey === true;
+  account.canLink = !!s?.signedIn && s.canLink === true;
+  account.preview = !!s && !s.available && s.preview === true;
+  account.state = !s || !s.available ? 'off' : s.signedIn ? 'in' : 'ready';
+  account.name = s && s.signedIn && typeof s.name === 'string' ? s.name.slice(0, 40) : '';
+}
+
+// The title owns the choice. No mutation runs as part of a status check.
+async function change(path, body) {
+  try {
+    const r = await fetch(path, { method: 'POST', credentials: 'same-origin', redirect: 'error',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8000) });
+    if (!r.ok) {
+      if (r.status === 401) applyStatus(null);
+      return false;
+    }
+    applyStatus(await r.json());
+    return path === '/auth/logout' ? account.state === 'ready' : account.state === 'in';
+  } catch { return false; }
+}
+export const setName = main => change('/auth/name', { main });
+export const linkJourney = async confirmed => confirmed === true && account.canLink === true &&
+  change('/auth/link', { confirm: true });
+export const startSeparateJourney = async confirmed => confirmed === true && account.state === 'in' &&
+  !account.journey && change('/auth/journey', { fresh: true });
+export const signOut = () => change('/auth/logout', {});
+
 export async function check(tries = 3) {
   try {
     const r = await fetch('/auth/status', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(6000) });
     const s = r.ok && /json/.test(r.headers.get('content-type') || '') ? await r.json() : null;
-    account.main = s?.signedIn ? s.main : '';
-    account.tag = s?.signedIn ? s.tag : '';
-    account.journey = !!s?.signedIn && s.journey === true;
-    account.canLink = !!s?.signedIn && s.canLink === true;
-    account.preview = !!s && !s.available && s.preview === true;
-    account.state = !s || !s.available ? 'off' : s.signedIn ? 'in' : 'ready';
-    account.name = s && s.signedIn && typeof s.name === 'string' ? s.name.slice(0, 40) : '';
+    applyStatus(s);
   } catch (err) {
     // while the game is still starting, a busy page can miss the time limit although the answer came: ask again
     if (tries > 1) { await new Promise((done) => setTimeout(done, 400)); return check(tries - 1); }
-    account.state = 'off'; account.name = '';
+    applyStatus(null);
   }
   return account.state;
 }
