@@ -1405,7 +1405,7 @@ function setAnim(h, name, op) {
 }
 
 function updateHumanoid(h, dt, move01) {
-  if (h.kite) {
+  if (h.kite && (h.flap || h.anim === 'glide')) {
     h.flap ??= wings(h.root, 1.65, undefined, 0.73);
     h.flap(dt, h.anim);
   }

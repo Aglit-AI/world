@@ -15,6 +15,7 @@ function paint(color) {
 export function wings(root, tall, accent = '#82caf0', back = 0.64, breadth = 1) {
   const pair = new THREE.Group();
   pair.name = 'Travel wings';
+  pair.visible = false;
   root.add(pair);
   const span = Math.max(0.8, Math.min(1.65, tall));
   const hinges = [-1,1].map(side => {
@@ -32,8 +33,11 @@ export function wings(root, tall, accent = '#82caf0', back = 0.64, breadth = 1) 
   });
   let time = 0, open = 0;
   return (dt, state) => {
+    // Powered flight and gliding both use the controller's glide state.
+    pair.visible = state === 'glide';
+    if (!pair.visible) { open = 0; return; }
     time += dt;
-    open += ((state === 'glide' ? 1 : state === 'air' || state === 'jump' ? 0.6 : 0) - open) * (1 - Math.exp(-8 * dt));
+    open += (1 - open) * (1 - Math.exp(-12 * dt));
     const scale = span * (0.57 + 0.5 * open);
     pair.scale.set(scale * breadth / root.scale.x, scale / root.scale.y, scale / root.scale.z);
     pair.position.set(0, (back * tall + 0.012 * Math.sin(time * 3)) / root.scale.y, -0.13 * span / root.scale.z);

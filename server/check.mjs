@@ -431,7 +431,9 @@ try {
   check('it sleeps in its arena', bossId && bossId.on === 0);
   q.flags |= PF.AWAY; await wait(200); q.put(ar.x + 5, ar.z - 10); await wait(400); check('a hidden tab does not wake it', !r2.got('boss')); q.flags &= ~PF.AWAY;
   const start = await until(() => r2.got('boss', (m) => m.on === 1 && m.r.ph === 0)); check('it wakes when someone steps in', start && start.r.iv > 1000 && start.r.hp === start.r.mh, start && start.r.hp + ' HP');
-  const E = hub.rooms.get(first.room).byId.get(bossId.i); await wait(2400);
+  const E = hub.rooms.get(first.room).byId.get(bossId.i);
+  // The opening roar protects Bramblemaw for 4.2 seconds. Wait for the server's actual deadline.
+  check('the opening roar ends before damage', await until(() => hub.now() >= E.invulnT, start.r.iv + 2000));
   q.act('ult'); await wait(60); E.hp = Math.round(E.maxHp * 0.52); q.hit(E.id, 5000, 'ult'); await wait(100); q.hit(E.id, 2000, 'ult'); await wait(100); q.hit(E.id, 2000, 'ult');
   const ph = await until(() => r2.got('boss', (m) => m.r.ph === 1)); check('its second phase follows its HP', ph && ph.r.iv > 0);
   const roar = E.hp; q.hit(E.id, 2000, 'ult'); await wait(120); check('and it cannot be hurt while it roars', E.hp === roar);
