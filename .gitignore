@@ -4,3 +4,4 @@ node_modules/
 tools/_*/
 dist/
 .aglit/surface.json
+.aglit/release.env
