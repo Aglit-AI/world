@@ -24,7 +24,7 @@ import { HEROES, WORLD, WEAPONS, RARITY } from './data.js';
 import { createVrmHero } from './anime/vrmhero.js';
 import { buildVillager, useBuilder } from './anime/villagers.js';
 import './anime/costumes.js';   // dresses each anime body before it is shown
-import { groundAccel, turnRate, runLean } from './move/feel.js';   // Movement team (TEAMS.md)
+import { groundAccel, turnRate, runLean, rollLanding, FEEL } from './move/feel.js';   // Movement team (TEAMS.md)
 import { INK, toonMat, glowMat, addOutline, outlineMat, outlineGeometry, bakeColor, part, mergeGeometries, canvasTexture } from './toon.js';
 
 const PI = Math.PI, HALF_PI = Math.PI / 2;
@@ -1087,6 +1087,12 @@ function poseLand(h, t, p) {
   p[BY] = -0.2 * c; p[KL] = 1.0 * c; p[KR] = 1.0 * c; p[LLX] = 0.5 * c; p[LRX] = 0.5 * c; p[BRX] = 0.3 * c;
   p[ALZ] = 0.13 + 0.5 * c; p[ARZ] = 0.13 + 0.5 * c; p[SQ] = -0.1 * c;
 }
+// a landing roll (src/move/feel.js rollLanding): tuck, one forward turn low over the ground, up running
+function poseRoll(h, t, p) {
+  const u = smoothstep(0, 1, t), tuck = Math.sin(Math.PI * Math.min(1, t * 1.15));
+  p[BRX] = TAU * (u < 0.5 ? u : u - 1); p[BY] = -(h.hipY / h.k) * 0.55 * tuck; p[HRX] = 0.5 * tuck; p[TRX] = 0.3 * tuck;
+  p[LLX] = p[LRX] = 1.3 * tuck; p[KL] = p[KR] = 1.7 * tuck; p[ALX] = p[ARX] = 0.9 * tuck; p[EL] = p[ER] = 1.2 * tuck; p[ALZ] = p[ARZ] = 0.13;
+}
 function posePlunge(h, t, p) {
   p[BRX] = 0.35; p[HRX] = 0.2;
   p[ARX] = 0.9; p[ER] = 0.6; p[ARY] = 0.3; p[ALX] = 0.9; p[EL] = 0.7; p[ALY] = 0.4;
@@ -1312,6 +1318,7 @@ const ANIMS = {
   hit:    { loop: false, len: 0.36, blend: 0.04, fn: poseHit },
   death:  { loop: false, len: 0.9, blend: 0.08, fn: poseDeath },
   land:   { loop: false, len: 0.32, blend: 0.05, fn: poseLand },
+  roll:   { loop: false, len: FEEL.rollTime, blend: 0.04, fn: poseRoll },
   plunge: { loop: true, blend: 0.08, fn: posePlunge },
   wave:   { loop: false, len: 1.8, blend: 0.2, fn: poseWave },
   sit:    { loop: true, blend: 0.22, fn: poseSit },
@@ -1461,7 +1468,7 @@ const S = {
   climbCdT: 0, leapT: 0, leapMX: 0, leapMZ: 1, climbSpeed: 0,
   sliding: false, slideStuckT: 0, graceT: 0,
   dashT: 0, dashX: 0, dashZ: 1,
-  landLockT: 0, landAnimT: 0,
+  landLockT: 0, landAnimT: 0, rollT: 0,
   hop: 0, hopVis: 0, stowT: 0, safeT: 0,
   yawRate: 0, bank: 0, tilt: 0,
 };
@@ -1668,7 +1675,7 @@ function tryDash() {
   P.dashCdT = C.DASH_CD;
   if (P.iframeT < C.DASH_IFRAME) P.iframeT = C.DASH_IFRAME;
   dropAction(true);
-  S.landLockT = 0; S.landAnimT = 0;
+  S.landLockT = 0; S.landAnimT = 0; S.rollT = 0;
   setBase('dash');
   emit('player:dash', EV_NONE);
   return true;
@@ -1770,12 +1777,17 @@ function land(gh, speed, plunge) {
     if (!wet && c && c.tryAction) { try { c.tryAction('plunge'); } catch (err) { /* ignore */ } }   // resolved instantly by combat
     return;
   }
+  const roll = !wasGlide && !wet && !P.ride && rollLanding(speed, wishMag, Math.hypot(v.x, v.z));   // src/move/feel.js
   if (!wasGlide && !wet && speed > C.FALL_DMG_SPEED && !canFly()) {
     const c = G.sys.combat;
-    HURT.frac = (speed - C.FALL_DMG_SPEED) * C.FALL_DMG_PER; HURT.kind = 'fall';
+    HURT.frac = (speed - C.FALL_DMG_SPEED) * C.FALL_DMG_PER * (roll ? FEEL.rollHurt : 1); HURT.kind = 'fall';
     if (c && c.hurtHero) { try { c.hurtHero(HURT); } catch (err) { /* ignore */ } }
   }
-  if (speed > 15) {
+  S.rollT = 0;
+  if (roll) {                                                // keep running: tuck and roll instead of a stiff stop
+    S.rollT = FEEL.rollTime; S.landAnimT = 0; v.x *= FEEL.rollKeep; v.z *= FEEL.rollKeep;
+    if (h) setAnim(h, 'roll', { restart: true });
+  } else if (speed > 15) {
     S.landLockT = 0.2; S.landAnimT = 0.32; v.x *= 0.3; v.z *= 0.3;
     if (h) setAnim(h, 'land', { restart: true });
   } else if (speed > 8) {
@@ -1821,6 +1833,7 @@ function stepGround(dt, act) {
   const gh0 = heightAt(p.x, p.z);
   if (gh0 < 0) maxSp *= 1 - 0.4 * clamp01(-gh0 / C.SWIM_DEPTH);                   // wading
   if (S.landLockT > 0) maxSp *= 0.2;
+  if (S.rollT > 0) maxSp = Math.max(maxSp, Math.hypot(v.x, v.z));                // a roll carries its speed through
   const sp0 = Math.hypot(v.x, v.z), dot0 = sp0 > 0.1 ? (v.x * wishX + v.z * wishZ) / sp0 : 1;   // src/move/feel.js
   steer(wishX * wishMag * maxSp, wishZ * wishMag * maxSp, groundAccel(sp0, wishMag * maxSp, dot0, wishMag > 0.01) * dt);
   if (wishMag > 0.05) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), turnRate(sp0, C.SPRINT_SPEED, C.WALK_SPEED), dt);
@@ -2140,7 +2153,7 @@ export function update(dt) {
   if (P.hitstunT > 0) P.hitstunT = Math.max(0, P.hitstunT - dt);
   if (P.staminaLockT > 0) P.staminaLockT = Math.max(0, P.staminaLockT - dt);
   S.coyoteT -= dt; S.jumpBufT -= dt; S.bufT -= dt; S.climbCdT -= dt; S.glideCdT -= dt; S.graceT -= dt;
-  S.landLockT -= dt; S.landAnimT -= dt; S.baseT += dt;
+  S.landLockT -= dt; S.landAnimT -= dt; S.baseT += dt; S.rollT -= dt;
   const kf = Math.exp(-5.5 * dt);
   S.knockX *= kf; S.knockZ *= kf;
   if (Math.abs(S.knockX) + Math.abs(S.knockZ) < 0.05) { S.knockX = 0; S.knockZ = 0; }
@@ -2237,7 +2250,8 @@ export function update(dt) {
   else {
     switch (S.base) {
       case 'ground':
-        if (S.landAnimT > 0) name = 'land';
+        if (S.rollT > 0) name = 'roll';
+        else if (S.landAnimT > 0) name = 'land';
         else if (P.speed > 0.5) {
           name = P.sprinting && P.speed > C.WALK_SPEED * 1.05 ? 'sprint' : P.speed > 3.0 ? 'run' : 'walk';
           sp01 = P.speed / C.SPRINT_SPEED;
@@ -2292,7 +2306,7 @@ export function teleport(x, z, yaw) {
   P.grounded = !deep; P.airTime = 0; P.fallStart = p.y; P.speed = 0; P.moving = false; P.sprinting = false;
   if (!deep) { P.safeX = x; P.safeZ = z; }
   S.knockX = 0; S.knockZ = 0; S.sliding = false; S.jumped = false; S.hop = 0; S.hopVis = 0;
-  S.landLockT = 0; S.landAnimT = 0; S.coyoteT = 0; S.jumpBufT = 0; S.graceT = 0.6; S.pushT = 0;
+  S.landLockT = 0; S.landAnimT = 0; S.rollT = 0; S.coyoteT = 0; S.jumpBufT = 0; S.graceT = 0.6; S.pushT = 0;
   setBase(deep ? 'swim' : 'ground');
   if (S.active) placeModel(S.active);
   CAM.snap = true;
@@ -2522,7 +2536,7 @@ function resetController() {
   S.chargeUsed = false; S.bufKind = null; S.bufT = 0; S.faceYaw = null;
   S.exhausted = false; S.emptySent = false;
   S.knockX = 0; S.knockZ = 0; S.blocked = false; S.pushT = 0; S.climbCdT = 0; S.leapT = 0; S.climbSpeed = 0;
-  S.sliding = false; S.slideStuckT = 0; S.graceT = 0.6; S.dashT = 0; S.landLockT = 0; S.landAnimT = 0;
+  S.sliding = false; S.slideStuckT = 0; S.graceT = 0.6; S.dashT = 0; S.landLockT = 0; S.landAnimT = 0; S.rollT = 0;
   S.hop = 0; S.hopVis = 0; S.stowT = 0; S.safeT = 0; S.yawRate = 0; S.bank = 0; S.tilt = 0; S.prebuildT = 3;
   P.action = null; P.vel.x = 0; P.vel.y = 0; P.vel.z = 0;
   P.moving = false; P.sprinting = false; P.speed = 0; P.airTime = 0;
