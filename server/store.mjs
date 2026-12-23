@@ -15,7 +15,7 @@
 // read back as text. It is never evaluated or used as a file name, path, command, template or import. Every query is a prepared statement.
 import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { realpathSync, statSync, statfsSync } from 'node:fs';
 import path from 'node:path';
 import { addrKey } from './addr.mjs';
@@ -92,6 +92,8 @@ export function open(dir, opts = {}) {
   const db = new DatabaseSync(path.join(root, 'journeys.sqlite'));
   db.exec('PRAGMA auto_vacuum = INCREMENTAL; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA trusted_schema = OFF;');
   db.exec(`
+    CREATE TABLE IF NOT EXISTS player_names (player TEXT PRIMARY KEY, main TEXT NOT NULL,
+      folded TEXT NOT NULL, tag TEXT NOT NULL, UNIQUE(folded,tag)) STRICT;
     CREATE TABLE IF NOT EXISTS guests (id INTEGER PRIMARY KEY, made INTEGER NOT NULL, seen INTEGER NOT NULL, rev INTEGER NOT NULL DEFAULT 0,
       bytes INTEGER NOT NULL DEFAULT 0, recovery BLOB UNIQUE, account TEXT UNIQUE) STRICT;
     CREATE TABLE IF NOT EXISTS keys (hash BLOB PRIMARY KEY, guest INTEGER NOT NULL REFERENCES guests(id) ON DELETE CASCADE, made INTEGER NOT NULL) STRICT;
@@ -100,7 +102,12 @@ export function open(dir, opts = {}) {
       bytes INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY (guest, rev)) STRICT;
     CREATE INDEX IF NOT EXISTS guests_seen ON guests(seen);`);
   const q = Object.fromEntries(Object.entries({
-    byKey: 'SELECT g.id AS id, g.rev AS rev, g.seen AS seen, g.recovery IS NOT NULL AS rec FROM keys k JOIN guests g ON g.id = k.guest WHERE k.hash = ?',
+    profile: 'SELECT main,tag FROM player_names WHERE player = ?',
+    name: 'INSERT INTO player_names VALUES (?,?,?,?) ON CONFLICT(player) DO UPDATE SET main=excluded.main, folded=excluded.folded, tag=excluded.tag',
+    used: 'SELECT player FROM player_names WHERE folded=? AND tag=?',
+    byAccount: 'SELECT id,rev FROM guests WHERE account=?',
+    clearGuest: 'DELETE FROM keys WHERE guest=?',
+    byKey: 'SELECT g.id AS id, g.rev AS rev, g.seen AS seen, g.recovery IS NOT NULL AS rec FROM keys k JOIN guests g ON g.id = k.guest WHERE g.account IS NULL AND k.hash = ?',
     newGuest: 'INSERT INTO guests (made, seen) VALUES (?, ?)',
     addKey: 'INSERT INTO keys (hash, guest, made) VALUES (?, ?, ?)',
     trimKeys: 'DELETE FROM keys WHERE guest = ? AND hash NOT IN (SELECT hash FROM keys WHERE guest = ? ORDER BY made DESC, rowid DESC LIMIT ?)',
@@ -112,13 +119,13 @@ export function open(dir, opts = {}) {
     advance: 'UPDATE guests SET rev = ?, bytes = ?, seen = ? WHERE id = ? AND rev = ?',
     trim: 'DELETE FROM versions WHERE guest = ? AND rev <= ?',
     setRecovery: 'UPDATE guests SET recovery = ? WHERE id = ?',
-    byRecovery: 'SELECT id, rev FROM guests WHERE recovery = ?',
+    byRecovery: 'SELECT id, rev FROM guests WHERE account IS NULL AND recovery = ?',
     forget: 'DELETE FROM guests WHERE id = ?',
     guests: 'SELECT count(*) AS n FROM guests',
     bytes: 'SELECT total(bytes) AS n FROM versions',
     sweepOld: 'DELETE FROM guests WHERE seen < ? AND account IS NULL',
     sweepEmpty: 'DELETE FROM guests WHERE rev = 0 AND seen < ? AND account IS NULL',
-    account: 'UPDATE guests SET account = ? WHERE id = ? AND account IS NULL',
+    account: 'UPDATE guests SET account = ?, recovery = NULL WHERE id = ? AND account IS NULL',
   }).map(([k, sql]) => [k, db.prepare(sql)]));
   const tx = (fn) => { db.exec('BEGIN IMMEDIATE'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (err) { try { db.exec('ROLLBACK'); } catch { /* already rolled back */ } throw err; } };
 
@@ -201,10 +208,43 @@ export function open(dir, opts = {}) {
       return { id: g.id, key };
     },
     forget(id) { q.forget.run(id); try { db.exec('PRAGMA incremental_vacuum'); } catch { /* space comes back later */ } },
+    account(player) { return q.byAccount.get(player); },
+    profile(player, requested) {
+      return tx(() => {
+        const old = q.profile.get(player);
+        const main = requested || old?.main || 'Player';
+        const folded = main.normalize('NFKC').toLowerCase();
+        let tag = old?.tag;
+        if (!old || main !== old.main) {
+          for (let i = 0; i < 64; i++) {
+            tag = String(randomInt(1000000)).padStart(6, '0');
+            if (!q.used.get(folded, tag)) break;
+            tag = null;
+          }
+          if (!tag) throw Error('Name unavailable');
+          q.name.run(player, main, folded, tag);
+        }
+        return { main, tag, journey: !!q.byAccount.get(player) };
+      });
+    },
+    startAccount(player) {
+      if (fullNow()) return false;
+      return tx(() => {
+        if (q.byAccount.get(player) || q.guests.get().n >= maxGuests) return false;
+        const id = q.newGuest.run(today(), today()).lastInsertRowid;
+        return q.account.run(player, id).changes === 1;
+      });
+    },
     /** For a later sign-in, after the player agreed: this guest's journey now belongs to that account. accountId is opaque text from the sign-in. */
     attachAccount(id, accountId) {
       if (typeof accountId !== 'string' || !accountId || accountId.length > 200) return false;
-      try { return q.account.run(accountId, id).changes === 1; } catch { return false; }
+      try {
+        return tx(() => {
+          if (q.account.run(accountId, id).changes !== 1) return false;
+          q.clearGuest.run(id);
+          return true;
+        });
+      } catch { return false; }
     },
     sweep,
     close() { clearInterval(sweeper); try { db.close(); } catch { /* closed */ } },
@@ -275,7 +315,8 @@ export function attach(target, opts) {
     if (!addr && needAddr) { req.resume(); return send(res, 400, { error: 'No visitor address.' }); }
     const who = addr || 'local';
     if (addrReq(who)) { req.resume(); return send(res, 429, SLOW); }
-    const key = keyOf(req), g = store.guest(key), refresh = g && g.refresh ? cookieOf(key) : undefined;
+    const player = opts.accountOf?.(req);
+    const key = keyOf(req), g = player ? store.account(player) : store.guest(key), refresh = g && g.refresh ? cookieOf(key) : undefined;
 
     if (get && at === '/save/status') return send(res, 200, g ? statusOf(g) : { on: true, guest: false, full: store.full(), keepDays: LIMITS.keepDays }, refresh);
     if (get && at === '/save') {
@@ -289,7 +330,12 @@ export function attach(target, opts) {
     }
     const known = { POST: ['/save/start', '/save/recovery', '/save/recover', '/save/forget'], PUT: ['/save'] };
     if (!(known[req.method] || []).includes(at)) { req.resume(); return send(res, 404, { error: 'Not found.' }); }
+    if (player && (!g || !['/save', '/save/start'].includes(at))) {
+      req.resume(); return send(res, 409, { error: 'Choose the account journey first.' });
+    }
     const b = await body(req);
+    if (player !== opts.accountOf?.(req) || (!player && g && store.guest(key)?.id !== g.id))
+      return send(res, 409, { error: 'Journey changed. Open it again.' });
     if (b.code) { res.setHeader('Connection', 'close'); return send(res, b.code, { error: b.code === 413 ? 'Too large.' : b.code === 415 ? 'Send JSON.' : 'Not a message.' + (b.why ? ' (' + b.why + ')' : '') }); }
 
     if (at === '/save/start') {
