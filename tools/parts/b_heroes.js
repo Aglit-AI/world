@@ -48,8 +48,8 @@ export const HEROES = {
     id: 'sorrel', name: 'Sorrel', fullName: 'Sorrel Embergale', title: 'Junior Lantern Warden',
     element: 'ember', weaponType: 'sword', startWeapon: 'wardens_brand',
     base: { hp: 980, atk: 24, def: 48 },
-    bio: 'Newest of the Lantern Wardens and the fastest courier Lanternrest ever had, mostly because she never ' +
-         'remembers to stop. Carries a blade that smoulders when she gets excited, which is always.',
+    bio: 'Newest of the Lantern Wardens and the fastest courier Lanternrest ever had, mostly because he never ' +
+         'remembers to stop. Carries a blade that smoulders when he gets excited, which is always.',
     quote: 'If a lamp has gone out, somebody has to go and light it. Might as well be somebody quick!',
     colors: { primary: '#e8432e', secondary: '#fff1d6', accent: '#ffc83a', ui: '#ff6a3d' },
     model: {

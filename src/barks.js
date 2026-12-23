@@ -47,7 +47,7 @@ const MOOD = {
 // Voice profiles. f0 Hz, size = formant scale (bigger = smaller head), speed = time scale, rough 0..1, breath 0..1,
 // trem = old-age tremble, fav = sounds this character reaches for.
 const P = {
-  sorrel:     { f0: 215, size: 1.06, speed: 1.22, rough: 0.04, breath: 0.12, trem: 0, fav: ['ha', 'chuckle', 'greet', 'whoa'] },
+  sorrel:     { f0: 152, size: 1.0, speed: 1.22, rough: 0.07, breath: 0.12, trem: 0, fav: ['ha', 'chuckle', 'greet', 'whoa'] },   // a young man, quick and breathless
   niv:        { f0: 245, size: 1.12, speed: 1.0, rough: 0.02, breath: 0.18, trem: 0, fav: ['hm', 'ask', 'oh'] },
   tock:       { f0: 390, size: 1.32, speed: 1.5, rough: 0.0, breath: 0.08, trem: 0, fav: ['eh', 'gasp', 'chuckle', 'ha'] },
   maren:      { f0: 205, size: 1.1, speed: 0.82, rough: 0.0, breath: 0.26, trem: 0, fav: ['hum', 'hm', 'sigh'] },

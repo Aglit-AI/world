@@ -66,7 +66,7 @@ const CAST = {
     not: 'news of the village, and you do not ask', off: 'by letting it pass like wind and offering tea',
   },
   sorrel: {
-    me: 'Sorrel Embergale, the newest and youngest Lantern Warden, once the village courier. Breathless, joyful, brave, a bit clumsy, easily distracted by beetles. Your sword smoulders when you are excited, which is always.',
+    me: 'Sorrel Embergale, a young man, the newest and youngest Lantern Warden, once the village courier. Breathless, joyful, brave, a bit clumsy, easily distracted by beetles. Your sword smoulders when you are excited, which is always.',
     know: 'You became a Warden last Tuesday. Your fire and Niv\'s frost together go FWOOM. You love lighting lamps. Elder Wick told you to look before you leap.',
     not: 'plans, sums or directions, and you happily admit it', off: 'by finding it wonderfully strange and getting distracted by something nearby',
   },
@@ -81,7 +81,7 @@ const CAST = {
     not: 'where your labels are, or how to talk to people', off: 'by asking whether it stores a charge and losing interest when it does not',
   },
   maren: {
-    me: 'Maren Thistlewood, the Hedge-Warden, a healer who tends herb gardens at the edge of the Glimmerfen. Quiet, slow, kind, wry. You carry a glaive and call it a pruning tool. You have known Sorrel since she was little.',
+    me: 'Maren Thistlewood, the Hedge-Warden, a healer who tends herb gardens at the edge of the Glimmerfen. Quiet, slow, kind, wry. You carry a glaive and call it a pruning tool. You have known Sorrel since he was little.',
     know: 'Glowcaps, the teal ones, help against a marsh beast\'s venom. The third plank of the boardwalk is loose. People before monsters is your order of work.',
     not: 'machines and stars', off: 'by asking gently whether they have slept, and turning to the plants',
   },
