@@ -43,8 +43,20 @@ export function playerName() { return account.state === 'in' && account.main ? a
 export function sharedName() {
   return account.state === 'in' && account.name ? account.name : ('Guest ' + nameOf(ownHero())).slice(0, NAME_MAX);
 }
+/** "Allen#1234" → ['Allen', '1234']; a name without a tag → [name, '']. */
+export function nameParts(name) {
+  const s = String(name || ''), i = s.lastIndexOf('#');
+  return i > 0 && /^[\p{L}\p{N}]{3,6}$/u.test(s.slice(i + 1)) ? [s.slice(0, i), s.slice(i + 1)] : [s, ''];
+}
+/** A name as a DOM node: the main name as it is, the tag smaller and dimmer after it. Text only, never markup. */
+export function nameNode(name, doc = document) {
+  const [main, tag] = nameParts(name), span = doc.createElement('span');
+  span.className = 'pname'; span.append(main);
+  if (tag) { const t = doc.createElement('small'); t.textContent = '#' + tag; t.style.cssText = 'font-size:.72em;opacity:.55;font-weight:inherit'; span.append(t); }
+  return span;
+}
 /** Playing together reads its remembered name (net/panel.js). Uses the room code's own setter; nothing of theirs changes. */
 function shareName() { try { keepName(sharedName()); } catch { /* playing together not loaded */ } }
 on('game:start', shareName);
 
-G.sys.names = { nameOf, playerName, sharedName, cleanName, nameProblem, NAME_MAX };
+G.sys.names = { nameOf, playerName, sharedName, nameParts, nameNode, cleanName, nameProblem, NAME_MAX };

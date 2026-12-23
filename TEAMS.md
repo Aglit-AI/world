@@ -38,6 +38,8 @@ file, write it under Requests with your team's name; the owner does it and remov
   limit name changes per account (for example one a day after the first). Return a short reason code (`taken`, `too_short`,
   `not_allowed`, `too_soon`) so the title can say it plainly. Together: rooms should carry only `main#tag` for signed-in players,
   never an email, and `Guest <hero>` for local players (src/wardrobe/name.js `sharedName()` already sends that).
+  Together, for `src/net/panel.js`: where a player name is drawn, please use `G.sys.names.nameNode(name)` (or `nameParts`)
+  so the main name shows large and `#tag` smaller and dimmer; it builds text nodes only, never markup.
 
 - Builders → Own world, Start, Together (BUILD.md): shared building in the start area reuses the home tools. Small hooks, which
   Builders will make themselves unless you object here: (1) `src/home/` reads its lot edges from one place object instead of
