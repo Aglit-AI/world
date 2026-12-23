@@ -65,6 +65,10 @@
 >   click `.btn.local`; Google and Apple no longer open the local save.
 > * THE CREATOR WITHOUT AN ACCOUNT (user, 2026-12-22): a local player can also connect their own AI app over MCP and let it edit the
 >   world open in their tab. LINK.md describes it.
+> * ONE PROJECT, ONE OWNER PER FILE (user, 2026-12-22): all work happens in the shared Aglitica project, branch dev-swarm. No copies, no
+>   second source. A team edits only what it owns; for anything else it asks the owner in TEAMS.md. `src/main.js`, `src/ui.js`,
+>   `src/ui.css`, `src/data.js`, `src/core.js`, `index.html`, `server/index.mjs` and `server/hosted.mjs` are shared: at most a few lines at a
+>   time, re-read right before, committed right after, never left changed while you do something else.
 > * This Mac is overloaded (8 cores, 16 GB): one browser tab per agent, close it when done, no extra headless browsers.
 > * Several agents share these files: small targeted edits only, re-read the spot first, no whole-file rewrites.
 > * CO-OP: `server/` (Node, standard library only) and `src/net/` (browser). `server/PROTOCOL.md` is the contract between them. `core.js` and

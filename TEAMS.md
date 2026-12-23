@@ -1,0 +1,17 @@
+# Who owns what
+
+One project, one branch (dev-swarm), one owner per file. Commit your own paths early and often. If you need a change in somebody else's
+file, write it under Requests with your team's name; the owner does it and removes the line.
+
+| Team | Owns |
+|---|---|
+| Start | `src/world.js`, `src/lanternrest.js`, `src/anime/env/`, title scene, the opening, quests and dialogue |
+| Own world | `src/home/`, `src/creator/`, `src/pet/`, `src/anime/slimes.js`, the tutorial |
+| Together | `src/net/`, `src/talk/`, `server/` except `server/link/`, hunts (`src/hunt*.js`, `src/huntui.css`) |
+| Connector | `src/link/`, `server/link/`, `LINK.md`, `MCP.md` |
+| Music | `src/song.js`, `assets/music/`, choosing a song in `src/audio.js` |
+| Coordination | releases, `CONTRACT.md`, `TEAMS.md` table, the shared files' overall shape, anything not listed |
+
+## Requests
+
+(none)
