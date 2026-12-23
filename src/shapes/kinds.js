@@ -64,6 +64,8 @@ export const KINDS = [
     moves: { normal: ['bump', 'spin', 'bump', 'flop'], charged: 'flop', skill: 'dart', ult: 'swell', plunge: 'flop' },
     voice: { bump: 'squelch', spin: 'whoosh', flop: 'stomp', dart: 'boing', swell: 'gulp', step: 'squelch', jump: 'boing', pitch: 1 },
   })),
+  animal('shivmel', 'Shivmel', 'Winged desert camel', 1.05, 1.8, { species: 'camadillo', r: 0.55, cam: 0.6, accent: '#cea0ff' },
+    ['butt', 'kick', 'stamp'], 'stamp', 'charge', 'grunt', 0.9),
   animal('kellers', 'Kellers', 'Peach cloud bunny', 2, 1.3, { species: 'jackadune', r: 0.42, accent: '#ffa6af' }, ['kick', 'tail', 'butt'], 'tail', 'charge', 'chirp', 1.5),
   animal('somfong', 'Somfong', 'Sunset owl seal', 1.7, 1.2, { species: 'hushfin', r: 0.5, accent: '#ffb075' }, ['flap', 'butt', 'spin'], 'spin', 'charge', 'croak', 1.1),
   animal('shijade', 'Shijade', 'Jade moth fox', 1.65, 1.3, { species: 'mothkit', r: 0.42, accent: '#70e5b4' }, ['flap', 'chomp', 'spin'], 'spin', 'flap', 'chirp', 1.7),

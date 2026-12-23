@@ -49,8 +49,9 @@ function flaptoad(q) {
 }
 
 /** A camel whose two humps are roofed like an armadillo, band over band. */
-function camadillo(q) {
-  const DUNE = '#e6a86a', DEEP = '#a8623f', PLATE = '#4f8f95', EDGE = '#2f5f6e', CREAM = '#ffe9c6', far = q < 0.8;
+function camadillo(q, named = false) {
+  const DUNE = named ? '#f7c587' : '#e6a86a', DEEP = '#a8623f', CREAM = '#ffe9c6', far = q < 0.8;
+  const PLATE = named ? '#9362ce' : '#4f8f95', EDGE = named ? '#513680' : '#2f5f6e';
   const body = marks(tube([[0, 0.93, -0.5, 0.17, 0.2, 0.17], [0, 0.93, -0.32, 0.27, 0.25, 0.23], [0, 0.91, 0.02, 0.28, 0.22, 0.25], [0, 0.96, 0.32, 0.25, 0.24, 0.27], [0, 1.02, 0.5, 0.15, 0.17, 0.18]], DUNE, { n: N(q, 18), m: N(q, 20), round: [0.13, 0.13] }), [[(x, y, z) => 0.78 + Math.max(0, z) * 0.18 - y, CREAM]]);
   // each hump: five bands, every one flaring out over the next, with a pale lip
   const frac = (z) => { const u = (z + 1) * 2.5; return u - Math.floor(u); };

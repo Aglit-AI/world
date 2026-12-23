@@ -8,8 +8,20 @@ import { makeAvatar } from '../shapes/avatar.js';
 import { HEROES, WORLD } from '../data.js';
 import { cleanName, nameProblem, NAME_MAX } from '../wardrobe/name.js';
 
-// left to right as the camera sees the title line-up (titlecast.js)
-export const ORDER = ['tock', 'sorrel', 'maren', 'niv', ...KINDS.map(k => k.id)];
+// Picker order only. Persisted forms and multiplayer use the original stable IDs.
+const featured = new Set([
+  'enemy_zean', 'treelliot', 'npc_brindle', 'brianton', 'sebowl', 'shivmel', 'npc_felele',
+  'npc_rachel', 'npc_cindy', 'npc_ash', 'npc_quill_haverby', 'npc_magda_thole',
+  'npc_rook_dannick', 'npc_cobb_merriday', 'ellie', 'shijade', 'kellers', 'somfong',
+  'npc_lucas_npc', 'npc_jichen', 'npc_carshiv', 'npc_mikelex', 'npc_vik', 'npc_matt_ryan',
+  'kevin', 'tong', 'angus', 'kaya', 'toro', 'enemy_twirlsam',
+]);
+export const ORDER = [
+  'tock', 'sorrel', 'maren', 'niv',
+  ...[...featured].filter(id => KIND[id]),
+  ...KINDS.map(k => k.id).filter(id => !featured.has(id)),
+];
+const aliases = { treelliot: 'Trelliot', brianton: 'Mr Brian Mr. Brian' };
 const entry = id => HEROES[id] || KIND[id];
 const form = id => KIND[id] ? cleanShape(S.saved?.s === id ? S.saved : { s: id }) : null;
 let preview, photo, shoot;
@@ -47,7 +59,7 @@ function showCreature(id, dt) {
   preview.show(true); preview.update(dt);
 }
 
-const LINE = { shijade: 'Jade moth fox', kellers: 'Peach cloud bunny', somfong: 'Sunset owl seal', npc_magda_thole: 'Lighthouse bear', npc_rook_dannick: 'Carved wooden guard', npc_quill_haverby: 'Scholar of ruins', npc_cobb_merriday: 'Traveling coffee maker', enemy_zean: 'Knitting monster · Cross Stitch', npc_rachel: 'Keeper of maps and old stones', npc_ash: 'Post rider · Bramble', npc_cindy: 'Bike builder · Shop bike', npc_brindle: 'Merchant · With Mr. Brianton', brianton: 'Pack snail · Sorrel’s moves', sorrel: 'Fire sword · Close combat', maren: 'Briar glaive · Healing', niv: 'Frost bow · Long range', tock: 'Storm orbs · Area attacks' };
+const LINE = { shivmel: 'Winged desert camel', shijade: 'Jade moth fox', kellers: 'Peach cloud bunny', somfong: 'Sunset owl seal', npc_magda_thole: 'Lighthouse bear', npc_rook_dannick: 'Carved wooden guard', npc_quill_haverby: 'Scholar of ruins', npc_cobb_merriday: 'Traveling coffee maker', enemy_zean: 'Knitting monster · Cross Stitch', npc_rachel: 'Keeper of maps and old stones', npc_ash: 'Post rider · Bramble', npc_cindy: 'Bike builder · Shop bike', npc_brindle: 'Merchant · With Mr. Brianton', brianton: 'Pack snail · Sorrel’s moves', sorrel: 'Fire sword · Close combat', maren: 'Briar glaive · Healing', niv: 'Frost bow · Long range', tock: 'Storm orbs · Area attacks' };
 let matches = ORDER.map((_, i) => i);
 
 const S = { sel: 1, edited: false, fresh: true, last: null, names: {}, checked: false, shown: false, pad: {}, down: null, t: 0, cast: null, lineT: 0 };
@@ -66,23 +78,29 @@ function build() {
     b.className = 'tp-h'; b.dataset.i = i; b.title = d.name; b.setAttribute('aria-label', d.name); b.setAttribute('role', 'radio'); b.style.setProperty('--hc', d.colors?.ui || (d.boss ? "#844749" : "#397074"));
     b.innerHTML = '<span class="tp-face">' + (d.colors ? G.sys.ui.heroPortrait(ORDER[i]) : d.name[0]) + '</span><span>' + d.name + '</span>'; row.appendChild(b);
   }
-  // One continuous row. The native list also supports keyboard type-ahead and touch.
+  // Filter the existing row so portraits keep their place and loaded images.
   jump = document.createElement('input');
   jump.type = 'search'; jump.className = 'tp-find'; jump.placeholder = 'Search cast';
   jump.setAttribute('aria-label', 'Search characters'); jump.autocomplete = 'off';
   jump.oninput = () => {
     const q = jump.value.trim().toLowerCase();
+    const friendsOnly = q === 'friends' || q === 'friend';
     matches = [];
     ORDER.forEach((id, i) => {
       const d = entry(id);
-      const label = [d.name, LINE[id], d.boss && 'boss', d.enemy && 'enemy', d.npc && 'npc', HEROES[id] && 'hero'].filter(Boolean).join(' ');
-      const hit = label.toLowerCase().includes(q);
+      const label = [d.name, aliases[id], LINE[id], d.line, d.boss && 'boss', d.enemy && 'enemy', d.npc && 'npc', HEROES[id] && 'hero'].filter(Boolean).join(' ');
+      const hit = friendsOnly ? featured.has(id) : label.toLowerCase().includes(q);
       row.children[i].hidden = !hit;
       if (hit) matches.push(i);
     });
     row.classList.toggle('empty', !matches.length);
-    if (matches.length) select(q ? matches.find(i => entry(ORDER[i]).name.toLowerCase() === q) ?? matches[0] : S.sel);
-    else msg.textContent = '';
+    if (!matches.length) { msg.textContent = ''; return; }
+    if (!q) { select(S.sel); return; }
+    const nameAt = i => entry(ORDER[i]).name.toLowerCase();
+    select(matches.find(i => nameAt(i) === q)
+      ?? matches.find(i => nameAt(i).startsWith(q) || aliases[ORDER[i]]?.toLowerCase().includes(q))
+      ?? matches.find(i => nameAt(i).includes(q))
+      ?? matches[0]);
   };
   jump.onkeydown = e => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') return;
@@ -244,6 +262,12 @@ function pollPad() {
 
 /** What the saved journey says: the hero last played and their name, or null when there is none. */
 function readSave() {
+  if (jump?.value) {
+    jump.value = '';
+    matches = ORDER.map((_, i) => i);
+    for (const tile of row.children) tile.hidden = false;
+    row.classList.remove('empty');
+  }
   S.checked = true; S.stale = false; S.shown = false; S.last = null; S.names = {};
   let d = null; try { d = getBootSave(); } catch (err) { d = null; }
   const p = d && d.party;
