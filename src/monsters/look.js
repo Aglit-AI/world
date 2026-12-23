@@ -51,6 +51,42 @@ function fourLegs(add, root, mat, foot, pts, len, rad) {
 
 // ---------------------------------------------------------------- builders ----------------------------------------------
 const BUILD = {
+  dondolo(root) {
+    const add = kit(root), red = toonMat('#c94737'), cream = toonMat('#fff0c9');
+    const brass = toonMat('#ec9c34'), jade = toonMat('#238878'), tellMat = glow('#ffc248', '#ff621e');
+    const body = group(root, 0, 2.4, 0), head = group(body, 0, 0.55, 0);
+    const box = (p, mat, w, h, d, x, y, z) => add(new THREE.BoxGeometry(w,h,d), mat, x,y,z,p);
+    box(body, cream, 2.4, 3, 1.9, 0,0,0);
+    for (const s of [-1,1]) {
+      box(body, jade, 0.22, 3, 2, s * 1.12,0,0);
+      box(body, red, 2.65, 0.24, 2.1, 0,s * 1.4,0);
+    }
+    for (const [r,mat,z] of [[1.07,brass,1],[0.93,cream,1.09]])
+      add(C(r,r,0.16,24), mat, 0,0,z,head).rotation.x = Math.PI / 2;
+    eyes(add, head, 0.38,-0.17,1.2,0.115);
+    const hands = group(head, 0,0,1.25);
+    box(hands, INK, 0.09,0.78,0.09, 0,0.39,0);
+    add(S(0.14), red, 0,0,1.32,head);
+    const arm = group(hands, 0,0,0);
+    box(arm, red, 0.12,0.55,0.08, 0,0.275,0.04);
+    const weak = group(body, 0,0,-1.38);
+    box(weak, brass, 0.2,0.2,1.1, 0,0,0);
+    for (const s of [-1,1]) add(new THREE.TorusGeometry(0.39,0.11,7,16), brass, s*0.42,0,-0.52,weak);
+    const legs = fourLegs(add, root, jade, red, [[-0.8,0.6],[0.8,0.6],[-0.8,-0.6],[0.8,-0.6]], 1.12, 0.32);
+    box(body, jade, 0.3,1.55,0.32, 0,2,-0.64);
+    box(body, red, 3.9,0.22,1.85, 0,2.82,0);
+    add(K(1.5,1), red, 0,3.32,0,body).scale.x = 1.35;
+    const tell = group(body, 0,2.75,0.27), bells = [];
+    for (let i = -1; i <= 1; i++) {
+      const bell = group(tell, i*1.18,0,0);
+      add(C(0.21,0.47,0.72,14), tellMat, 0,-0.38,0,bell);
+      add(C(0.47,0.56,0.14,14), tellMat, 0,-0.8,0,bell);
+      add(S(0.15), INK, 0,-0.94,0,bell);
+      bells.push(bell);
+    }
+    return { body, head, legs, weak, tell, tellMat, bells, hands, arm };
+  },
+
   thistlehop(root) {
     const add = kit(root, 0.03);
     const fur = toonMat('#f3e8d2'), pink = toonMat('#f4b3c2'), dark = toonMat('#8d6f5a');
@@ -309,6 +345,7 @@ export function build(kindId) {
 
 // ---------------------------------------------------------------- nests --------------------------------------------------
 const NEST = {
+  dondolo: { ring: '#238878', egg: '#ffc248', glow: true, r: 3.2, stones: true },
   thistlehop: { ring: '#e8e0c8', egg: '#ffffff', glow: false, r: 1.2 },     // dandelion fluff around a burrow
   haybellow: { ring: '#d8b45a', egg: '#8fb8ff', glow: false, r: 3.0 },      // a ring of hay with fallen seed-bells
   conebrisk: { ring: '#7a5636', egg: '#b07a48', glow: false, r: 1.3 },      // a seed cache under twigs

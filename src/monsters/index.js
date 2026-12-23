@@ -48,7 +48,7 @@ let warnToastT = 0;
 // ---------------------------------------------------------------- setup -------------------------------------------------
 function makeDef(k) {
   const s = k.stats;
-  return { id: 'mon_' + k.id, name: k.name, tag: k.big ? 'big monster' : 'monster', ai: 'external', external: true, element: 'none',
+  return { id: 'mon_' + k.id, name: k.name, title: k.title, tag: k.boss ? 'boss' : k.big ? 'big monster' : 'monster', ai: 'external', external: true, element: 'none',
     level: k.danger, hp: s.hp, atk: s.atk, def: s.def, poise: s.poise, radius: s.radius, height: s.height, xp: 0,
     glint: k.big ? [40, 70] : [10, 18], resist: {}, shield: null, attacks: [], drops: [] };
 }
@@ -145,7 +145,7 @@ function followStep(M, dt) {
 function adopt(M) {
   const es = enemyStats(M.def, M.def.level);
   M.e = {
-    id: 0, defId: M.def.id, def: M.def, name: M.def.name, tag: M.def.tag, level: M.def.level, elite: false, boss: false, external: true,
+    id: 0, defId: M.def.id, def: M.def, name: M.def.name, tag: M.def.tag, level: M.def.level, elite: false, boss: !!M.k.boss, external: true,
     x: M.x, y: ground(M.x, M.z), z: M.z, yaw: M.yaw, radius: M.def.radius, height: M.def.height, hover: 0, hp: es.maxHp, maxHp: es.maxHp, atk: es.atk, defense: es.def,
     poise: M.def.poise, maxPoise: M.def.poise, shield: null, aura: { element: null, t: 0 }, reactT: 0, statuses: {}, staggerT: 0, knockX: 0, knockZ: 0,
     hitFlash: 0, taunt: null, invuln: false, hidden: false, state: 'idle', stateT: 0, aggro: false, alive: true, removed: false,
@@ -315,6 +315,7 @@ function pick(M, d) {
 const laneW = (M) => M.k.big ? M.k.stats.radius * 2 : 1.4;
 function begin(M, name, tgt, told) {
   const m = M.k.moves[name], e = M.e;
+  if (M.rig.bells) M.chime = -1;
   M.move = name; M.phase = 'windup'; M.t = 0; M.sx = M.x; M.sz = M.z;
   let d = 0;
   if (tgt) {
@@ -422,10 +423,12 @@ function die(M, paid) {
   if (paid === undefined ? !M.helped && !near : !paid) return;
   const mats = M.k.mats;
   const rare = M.broke || (M.k.big && M.perfect >= 3);
-  emit('drop:spawn', { x: M.x, y: Math.max(heightAt(M.x, M.z), 0), z: M.z, glint: 0, starseeds: 0, items: burst({ size: M.k.big ? 'strong' : 'small', common: mats[0].id, second: mats[1].id, rare: mats[2].id }, (paid && M.S && M.S.seed) || anySeed(), rare) });
-  const hint = M.k.big ? 'Break ' + M.k.weak.text + ', or parry it perfectly three times, for its ' + mats[2].name + '.'
-    : 'Break ' + M.k.weak.text + ' for its ' + mats[2].name + '.';
-  emit('toast', { text: 'The ' + M.k.name + ' gives up and scampers off. ' + (rare ? 'It left its ' + mats[2].name + '!' : hint), kind: 'good', icon: 'boss' });
+  const size = M.k.boss ? 'boss' : M.k.big ? 'strong' : 'small';
+  const items = burst({ size, common: mats[0].id, second: mats[1].id, rare: mats[2].id }, (paid && M.S && M.S.seed) || anySeed(), rare);
+  emit('drop:spawn', { x: M.x, y: Math.max(heightAt(M.x, M.z), 0), z: M.z, glint: 0, starseeds: 0, items });
+  const prize = items.find(it => it.ref === mats[2].id);
+  const hint = prize ? 'It left ' + mats[2].name + ' ×' + prize.count + '!' : 'Break ' + M.k.weak.text + ' for a better chance at ' + mats[2].name + '.';
+  emit('toast', { text: M.k.name + ' gives up and scampers off. ' + hint, kind: 'good', icon: 'boss' });
   emit('monster:fallen', { id: M.k.id, big: M.k.big, broke: M.broke, helpers: M.helpers });
   emit('save:request', {});
 }
@@ -524,6 +527,21 @@ function pose(M, dt, pd) {
   M.breath += dt * (walking ? 9 : M.act === 'sleep' ? 1 : 2.5);
   const m = M.move && k.moves[M.move];
   const w = M.phase === 'windup' && m ? Math.min(1, M.t / m.windup) : 0;
+  if (rig.bells) {
+    // Use combat time so interrupts cancel the count-in and shared attacks stay in sync.
+    const beat = Math.min(2, Math.floor(w * 3));
+    if (M.phase === 'windup' && M.chime !== beat) {
+      M.chime = beat;
+      G.sys.audio?.play?.('chime', { x: M.x, z: M.z, pitch: 0.35 + beat * 0.09, vol: 0.7 });
+    }
+    for (let i = 0; i < 3; i++) {
+      const u = Math.min(1, Math.max(0, w * 3 - i));
+      rig.bells[i].rotation.x = 0.1 * Math.sin(M.breath + i) - 1.2 * Math.sin(u * Math.PI);
+    }
+    rig.hands.rotation.z = w ? (M.move === 'tick' ? 1 : M.move === 'alarm' ? -1 : 0) : -M.breath * 0.4;
+    rig.arm.rotation.z = w ? 0 : 1.8;
+    rig.weak.rotation.z = M.breath * 0.23;
+  }
   // soft all over: it breathes, gathers itself before a blow, stretches into it and gives way when it is hit
   const gather = w * w * (3 - 2 * w), hit = Math.max(0, M.jolt || 0) / 0.22, hop = walking ? Math.abs(Math.sin(M.breath)) : 0.5;
   const q = 0.018 * Math.sin(M.breath) + (walking ? (hop - 0.5) * 0.07 : 0) - 0.15 * gather + (M.phase === 'active' && m ? 0.16 * Math.sin(Math.min(1, M.t / m.active) * Math.PI) : 0) - 0.12 * hit + (gather > 0.85 ? 0.012 * Math.sin(M.t * 60) : 0);
@@ -578,6 +596,7 @@ function tick(M, dt) {
   const busy = M.phase !== 'calm';
   if (!busy && pd > DROP_FAR) { if (M.e) release(M); M.rig.root.visible = false; return; }
   if (!M.e) { if (pd < SIM_NEAR && G.mode === 'play' && G.sys.enemies) adopt(M); else { M.rig.root.visible = false; return; } }
+  if (M.e?.statuses?.slow?.t > 0 && leads(M)) dt *= 1 - Math.min(.5, M.e.statuses.slow.power);
   M.t += dt;
   if (M.phase === 'calm') {
     calm(M, dt, pd);
@@ -613,10 +632,11 @@ const word = (M) => (M.gone ? 'gone for now' : M.phase !== 'calm' ? 'fighting' :
 export function mapCard(id) {
   const M = mons.find((q) => q.k.id === id); if (!M || !M.k.big) return '';
   const k = M.k;
-  return '<div class="q-type">Wild monster · ' + dangerWord(k.danger) + '</div><div class="q-name">' + k.name + '</div><p class="flavour">' + k.look + '</p>' +
+  return '<div class="q-type">' + (k.boss ? 'World boss' : 'Wild monster') + ' · ' + dangerWord(k.danger) + '</div><div class="q-name">' + k.name + '</div><p class="flavour">' + k.look + '</p>' +
     '<p>By day it ' + k.habits.day + '. At night it ' + k.habits.night + '.</p>' +
     '<p>' + Object.values(k.moves).map((m) => { const s = m.tell.charAt(0).toUpperCase() + m.tell.slice(1); return s + ': ' + ({ parry: 'parry or dash', dodge: 'dash away', jump: 'jump' })[(ANSWER[m.kind] || 'dodge')] + '.'; }).join(' ') + '</p>' +
-    '<p>Its weak point is ' + k.weak.text + '. It leaves ' + k.mats[0].name + ' and ' + k.mats[1].name + ', and ' + k.mats[2].name + ' if you break it.</p>';
+    '<p>Its weak point is ' + k.weak.text + '. It leaves ' + k.mats[0].name + ' and ' + k.mats[1].name + ', and ' + k.mats[2].name + '.</p>' +
+    (k.boss ? '<p>Break the key or land three perfect parries to guarantee two keys.</p>' : '');
 }
 export const info = () => mons.map((M) => ({ id: M.k.id, x: Math.round(M.x), z: Math.round(M.z), phase: M.phase, act: M.act, gone: M.gone, broke: M.broke, hp: M.e ? M.e.hp : 0, maxHp: M.e ? M.e.maxHp : 0 }));
 /** Testing (Try things panel or console): bring a kind's whole home next to you, wake one, make a squabble. */
@@ -644,7 +664,7 @@ export function init(ctx) {
     homes[id] = { x: k.home.x, z: k.home.z, r: k.home.r, fixed: false, nest: nest(id) };
     homes[id].nest.visible = false;
     scene.add(homes[id].nest);
-    if (k.big) squabbleT[id] = 20 + Math.random() * 30;
+    if (k.big && k.rival) squabbleT[id] = 20 + Math.random() * 30;
     for (let i = 0; i < k.count; i++) mons.push(create(k, i));
   }
   on('hit', onHit);

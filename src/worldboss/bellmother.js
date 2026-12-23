@@ -1,15 +1,5 @@
-// Die Glockenmutter, the Bell Mother: the last great foe, on the Hollow Crown. A tall being of blown glass, porcelain and
-// gold: her gown is one great bell, a cracked bell is her heart, and a ring of small bells hangs around her head. She rings for
-// a village everyone else forgot. She is not evil: the fight is helping her finish her song, and it ends with her falling
-// silent and ringing once, never with a death. Anybody who reaches the Crown can start her, at any hour, by ringing the glass
-// bell before her or by striking her. Noctyra's story fight uses the same floor. While Noctyra sleeps there, ringing the bell calls
-// the Bell Mother and Noctyra waits; walking on past the bell starts Noctyra, and then the bell is silent (see taken()).
-//
-// The fight follows the music. 66 beats a minute in three: every blow lands on beat one, and the bar before it a
-// bell tone says which blow is coming (low: root sweep, middle: veil slam, high: falling hand-bells, chord: the
-// ring of her heart). Several bells mean several blows, in the same rhythm. A parry in time rings a bell back at her. Three phases
-// change with the song: Waking, Storm, Lament. In the lament silence closes in around the floor, and she gathers everything for one last
-// toll that must be parried or broken off (drama.js); whoever stops it finds her heart open. motion.js carries her weight.
+// Mother Hen and her choir at the Hollow Crown. Keep the original save, network
+// and audio keys. The first hen wakes the flock before Noctyra starts her fight.
 //  Until the real song exists every bell is made in code; the cue names below are agreed with the Music chat
 // and sent as 'music:cue' events { id, bar, beat, boss } so the song can follow her (or she it, later).
 import * as THREE from 'three';
@@ -25,7 +15,7 @@ import * as drama from './drama.js';
 import { mover, spring, wrap, clamp01, smooth } from './motion.js';
 import { FOES } from './foes.js';
 import { share, guardHp, inReach, bossBar, POKE } from './share.js';
-import { build as buildBody, bellGeo } from './bellbody.js';
+import { build as buildBody, henGeo } from './bellbody.js';
 import * as epic from '../epic/index.js';
 
 /** The middle of the Hollow Crown. BELL and the map mark lie outside Noctyra's arena (24 m around 30, -34), so arriving never starts Noctyra. She stands at HOME; the bell that starts her stands at BELL; the fight is around FIGHT. */
@@ -33,15 +23,15 @@ const HOME = FOES.bellmother.home, BELL = { x: 30, z: -6 }, FIGHT = { x: 30, z: 
 const REST_MS = FOES.bellmother.back * 1000;
 
 const DEF = {
-  id: 'bellmother', name: 'The Bell Mother', title: 'Keeper of the Last Bells', tag: 'boss', ai: 'external', external: true, element: 'none',
+  id: 'bellmother', name: 'Mother Hen', title: 'Conductor of the Roost', tag: 'boss', ai: 'external', external: true, element: 'none',
   level: FOES.bellmother.level, hp: FOES.bellmother.hp, atk: 108, def: 70, poise: 1500, radius: 4.2, height: 15, xp: 0, glint: [300, 420], resist: {},
   shield: null, attacks: [], drops: [],
 };
 const MATS = {
-  bronze: { id: 'bellmother_bronze', name: 'Drowned Bell-bronze', rarity: 4, n: 3, icon: 'ore', trait: 'toll',
-    desc: 'Old green bronze from bells that once hung over a forgotten village. It suits any weapon and lends it Toll: a heavy blow rings out and staggers foes beside the one struck.' },
-  clapper: { id: 'bellmother_clapper', name: 'Mended Clapper', rarity: 5, n: 1, icon: 'core', trait: 'toll',
-    desc: 'The clapper of her cracked heart-bell, given when the crack rang clear or her bells were answered in time. A weapon forged with it rings a bell of its own on a perfect parry.' },
+  bronze: { id: 'bellmother_bronze', name: 'Bronze Feather', rarity: 4, n: 3, icon: 'ore', trait: 'toll',
+    desc: 'A feather from Mother Hen’s mantle. It lends any weapon Toll, a heavy blow that staggers nearby foes.' },
+  clapper: { id: 'bellmother_clapper', name: 'Heart Egg', rarity: 5, n: 1, icon: 'core', trait: 'toll',
+    desc: 'A warm egg from the Hollow Crown. A weapon forged with it sings on a perfect parry.' },
 };
 
 // ---- the song clock (agreed with Music) --------------------------------------------------------------------------
@@ -77,7 +67,7 @@ const ground = (x, z) => Math.max(heightAt(x, z), 0);
 
 function save() { const w = G.world; if (!w.worldboss) w.worldboss = {}; if (!w.worldboss[DEF.id]) w.worldboss[DEF.id] = { kills: 0, day: 0 }; return w.worldboss[DEF.id]; }
 function gone() { if (S.live) return S.gone; const s = save(), d = Date.now() - (s.at || 0); return s.kills > 0 && d >= 0 && d < REST_MS; }
-/** Noctyra waits here in the story: while she does, the Bell Mother stays away. While the Bell Mother fights, enemies.js and the server hold Noctyra back. */
+/** Noctyra waits here in the story: while she does, Mother Hen stays away. While Mother Hen fights, enemies.js and the server hold Noctyra back. */
 const falling = () => G.enemies.some((q) => q.defId === 'noctyra' && q._dying && !q.removed);
 let quiet = 0;                                             // seconds left of the hush after Noctyra's fall
 const taken = () => quiet > 0 || falling() || G.enemies.some((q) => q.defId === 'noctyra' && q.alive && !q.removed);
@@ -181,7 +171,7 @@ function onBar(p) {
 }
 
 // ---- look -----------------------------------------------------------------------------------------------------------
-const glass = (color, opacity, glow, light) => { const m = toonMat(color, { unique: true, transparent: true, opacity, emissive: glow, emissiveIntensity: light, side: THREE.DoubleSide, depthWrite: false, rim: 0.9 }); return m; };
+const henPaint = (glow, light) => toonMat('#ffffff', { unique: true, vertexColors: true, emissive: glow, emissiveIntensity: light, rim: 0.5 });
 function buildBeacon() {
   const g = new THREE.Group(), mat = glowMat('#ffe2a0', { opacity: 0.2, unique: true });
   const col = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 7, 160, 16, 1, true), mat); col.position.y = 80; g.add(col);
@@ -198,17 +188,18 @@ function buildProps() {
   for (const [a, b] of [[23.6, 24], [24.5, 24.62], [9.8, 10]]) { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 96), inlay); m.rotation.x = -Math.PI / 2; m.position.y = 0.06; g.add(m); }
   for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, m = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 2.2), inlay); m.rotation.set(-Math.PI / 2, 0, a); m.position.set(Math.sin(a) * 22, 0.06, -Math.cos(a) * 22); g.add(m); }
   const crook = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, 0], [0, 3.4, 0], [0, 4.9, 0.4], [0, 5.3, 1.3], [0, 4.7, 1.9]].map((v) => new THREE.Vector3(...v))), 20, 0.14, 7);
+  const singer = henGeo(1.35);
   for (let i = 0; i < 8; i++) {
     const a = (i + 0.5) / 8 * Math.PI * 2, post = new THREE.Group(); post.position.set(Math.sin(a) * 31, 0, Math.cos(a) * 31); post.rotation.y = a + Math.PI; g.add(post);
     add(new THREE.CylinderGeometry(0.55, 0.75, 0.6, 10), stone, 0, 0.3, 0, post); add(crook, gold, 0, 0, 0, post);
     const swing = new THREE.Group(); swing.position.set(0, 4.7, 1.9); post.add(swing);
-    const mat = glass('#bfe6f5', 0.6, '#7fc4e6', 0.3); add(bellGeo(1.35, 18), mat, 0, -1.35, 0, swing);
+    const mat = henPaint('#7fc4e6', 0.3); add(singer, mat, 0, -1.35, 0, swing);
     posts.push({ swing, mat, i });
   }
   const st = new THREE.Group(); st.position.set(BELL.x - MID.x, 0, BELL.z - MID.z); g.add(st);
   add(new THREE.CylinderGeometry(0.7, 0.95, 0.5, 12), stone, 0, 0.25, 0, st); add(new THREE.CylinderGeometry(0.3, 0.45, 0.7, 12), stone, 0, 0.8, 0, st);
-  const bellMat = glass('#fff0c4', 0.75, '#ffd98a', 0.7), hang = new THREE.Group(); hang.position.y = 2.75; st.add(hang);
-  add(bellGeo(1.3, 20), bellMat, 0, -1.3, 0, hang); add(new THREE.SphereGeometry(0.16, 10, 8), gold, 0, -1.3, 0, hang, false);
+  const bellMat = henPaint('#ffd98a', 0.7), hang = new THREE.Group(); hang.position.y = 2.75; st.add(hang);
+  add(singer, bellMat, 0, -1.5, 0, hang);
   const arch = add(new THREE.TorusGeometry(0.95, 0.1, 8, 20, Math.PI), gold, 0, 1.85, 0, st); arch.scale.y = 1.1;
   const halo = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.7, 40), glowMat('#ffe9b0', { opacity: 0.5, unique: true })); halo.rotation.x = -Math.PI / 2; halo.position.y = 0.08; st.add(halo);
   const hush = new THREE.Group(); hush.position.set(FIGHT.x - MID.x, 0, FIGHT.z - MID.z); g.add(hush);
@@ -233,13 +224,13 @@ function poseProps(dt) {
   if (near > 0.01) { props.hush.scale.set(B.wall, 1, B.wall); props.edge.opacity = near * (0.22 + 0.3 * beat); props.veilMat.opacity = near * 0.55; }
   props.rung = Math.max(0, props.rung - dt * 0.5);
   props.hang.rotation.x = Math.sin(G.time.now * 9) * props.rung * 0.7;
-  props.bellMat.emissiveIntensity = starter.enabled ? 0.7 + 0.35 * Math.sin(G.time.now * 3) + props.rung : 0.15 + props.rung;
+  props.bellMat.emissiveIntensity = starter.enabled ? 0.2 + 0.15 * Math.sin(G.time.now * 3) + props.rung : 0.15 + props.rung;
   B.sunk = (B.sunk || 0) + ((on || B.phase === 'silence' ? 1 : 0) - (B.sunk || 0)) * Math.min(1, dt * 1.5); props.st.position.y = -5 * B.sunk; props.st.visible = B.sunk < 0.97;     // the bell that called her makes room
   props.halo.visible = starter.enabled; props.halo.scale.setScalar(1 + 0.12 * Math.sin(G.time.now * 3));
 }
 /** The clear way to begin: the glass bell in front of her. */
 function buildStarter() {
-  starter = { id: 'bm_first_bell', kind: 'worldboss', x: BELL.x, y: ground(BELL.x, BELL.z), z: BELL.z, radius: 2.4, prompt: 'Ring the first bell', label: 'The Bell Mother', enabled: false, auto: false, obj: null, ref: null,
+  starter = { id: 'bm_first_bell', kind: 'worldboss', x: BELL.x, y: ground(BELL.x, BELL.z), z: BELL.z, radius: 2.4, prompt: 'Greet the choir hen', label: 'Mother Hen', enabled: false, auto: false, obj: null, ref: null,
     use: () => { if (!starter.enabled || !ring()) return false; props.rung = 1; bell(587.3, 0.6, 5, true); return true; } };
 }
 
@@ -362,7 +353,7 @@ function warn(name, yaw, spots, side, from) {
   e.yaw = yaw; e._atk = null; e.state = 'windup'; e.stateT = 0;
   if (name === 'final') {
     drama.last.begin(e, { focus: FOCUS, by: 'Break her last toll, or parry it', from });
-    emit('toast', { text: 'She gathers every bell for one last toll!', kind: 'warn', icon: 'boss' }); epic.kick(0.5);
+    emit('toast', { text: 'The whole flock is diving!', kind: 'warn', icon: 'boss' }); epic.kick(0.5);
   }
   cue(m.cue, { move: name });
   phrase(0);
@@ -432,13 +423,17 @@ function wall(dt) {
 }
 
 /** From one part of her song to the next her body and the floor change: chains break, a second wheel opens, at last her gown bursts. */
+// Local animation only. The network phase, attack clock and hit volume stay authoritative.
+let charge = 0, mantle = 1;
 function turnPage() {
-  const L = STAGE_LOOK[B.stage]; rig.stage(B.stage); B.flash = 1.2;
+  const L = STAGE_LOOK[B.stage];
+  charge = near(70) ? 0.44 : 0;
+  B.flash = epic.calm() ? 0.25 : 1.2;
   epic.impact(e.x, e.z, { power: 1.4, r: 26, color: L.heart }); epic.flash(L.heart, 0.6); rig.blow(B.stage === 2 ? 110 : -110, 25, -70);
   epic.cracks(home.x, home.z, { r: B.stage === 2 ? 20 : 27, dur: 90, color: L.heart });      // the floor stays broken under her
-  if (!near()) return; epic.hold(0.9);
-  if (B.stage === 2) epic.shot({ from: spot(-13, 1.5, 22), to: spot(-9, 2, 26), look: spot(0, 11, 0), lookTo: spot(0, 15.5, 0), dur: 2.7 });
-  else epic.shot({ from: spot(5, 1.3, 15), to: spot(8, 2, 24), look: spot(0, 5, 0), lookTo: spot(0, 14, 0), dur: 2.7 });
+  if (!near()) return;
+  if (B.stage === 2) epic.phaseShot({ from: spot(-13, 1.5, 22), to: spot(-9, 2, 26), look: spot(0, 11, 0), lookTo: spot(0, 15.5, 0), dur: 2.7 });
+  else epic.phaseShot({ from: spot(5, 1.3, 15), to: spot(8, 2, 24), look: spot(0, 5, 0), lookTo: spot(0, 14, 0), dur: 2.7 });
 }
 function stageFx() {
   drama.last.end(e); unmark(); B.pending = null; e._atk = null; B.phase = 'roar'; B.phrases = 0; guard(); B.nextBar = B.bar + 2; B.roarUntil = B.bar + 2; e.invuln = true; e.state = 'roar';
@@ -446,7 +441,7 @@ function stageFx() {
   bell(B.stage === 2 ? 98 : 65.4, 0.8, 6, true);
   cue(SONG[B.stage]);
   song(B.stage);
-  emit('toast', { text: B.stage === 2 ? 'The Bell Mother\'s song rises into a storm: her veil pours and all her bells ring.' : 'Her song turns to a lament. Silence closes in: stay close, and do not let her last toll fall.', kind: 'warn', icon: 'boss' });
+  emit('toast', { text: B.stage === 2 ? 'Mother Hen\'s song rises into a storm. Her whole flock joins in!' : 'Her song turns to a lament. Stay close and interrupt her final chorus.', kind: 'warn', icon: 'boss' });
 }
 
 // ---- hits, the heart, parries ------------------------------------------------------------------------------------------
@@ -465,7 +460,7 @@ function breakHeart() {
   B.broke = true; B.heartHp = 0;
   if (B.pending && B.pending.name === 'final') guard(); else reel(2);
   bell(293.7, 0.8, 5, true); bell(440, 0.5, 4, true);
-  emit('toast', { text: 'The crack in her heart-bell rings clear. She sways, listening.', kind: 'good', icon: 'boss' });
+  emit('toast', { text: 'Her heart egg cracks. She sways, listening.', kind: 'good', icon: 'boss' });
 }
 function onParry(p) {
   if (!e || !p || p.enemy !== e) return;
@@ -494,7 +489,7 @@ function beginSilence(paid) {
   if (B.endHelped) { const s = save(); s.kills = (s.kills || 0) + 1; s.day = G.time.day; s.at = Date.now(); }
   cue(CUES.silence);
   if (near) song(4);
-  emit('toast', { text: 'The bells fall quiet, one by one.', kind: 'info', icon: 'boss' });
+  emit('toast', { text: 'The hens settle on their perches, one by one.', kind: 'info', icon: 'boss' });
 }
 function lastRing() {
   B.rang = true; B.rangAt = B.t; B.flash = 1.5;
@@ -506,7 +501,7 @@ function lastRing() {
     emit('drop:spawn', { x: home.x, y: ground(home.x, home.z) + 1, z: home.z + 5, glint: 80, starseeds: 0, items: burst('bellmother', (S.live && S.seed) || anySeed(), B.endRare) });
     if (G.quests) { if (!G.quests.flags) G.quests.flags = {}; G.quests.flags.bellmother_sung = true; }
     save().lastRare = B.endRare;
-    emit('toast', { text: 'She rings once, for the village no one remembered, and sinks to rest. Her song is finished.' + (B.endRare ? '' : ' Ring her heart clear, or answer three bells perfectly, for more of her clapper.'), kind: 'good', icon: 'boss' });
+    emit('toast', { text: 'Mother Hen rounds up her choir and settles down to roost.' + (B.endRare ? '' : ' Crack her heart egg or parry three times perfectly for extra Heart Eggs.'), kind: 'good', icon: 'boss' });
   }
   emit('worldboss:fallen', { id: DEF.id, helpers: B.helpers, silent: true });
   emit('save:request', {});
@@ -616,7 +611,20 @@ function pose(dt) {
   rig.root.position.set(home.x, ground(home.x, home.z) + (sil ? 0 : 0.18 * breath) + Math.max(-1, q.up) - 34 * (1 - ease) - sink * 1.4, home.z);
   rig.root.rotation.y = yawV;
   const sq = q.sq + Math.min(0, q.up + 0.35) * 0.06 + (0.014 + hurt * 0.012) * breath - 0.03 * fl;
-  rig.body.scale.set(1.25 * (1 - sq * 0.6), 1.25 * (1 + sq), 1.25 * (1 - sq * 0.6));
+  if (!on || B.phase !== 'roar') charge = 0;
+  if (charge > 0) {
+    charge = Math.max(0, charge - dt);
+    if (!charge) {
+      epic.surge(home.x, rig.root.position.y + 16, home.z, L.heart, 8);
+      rig.blow(B.stage === 2 ? 95 : -95, 40, -35);
+    }
+  }
+  // Pull the chains taut, then release into a taller silhouette. Late joiners catch up
+  // directly from the current stage without replaying the strike.
+  const target = on && !charge ? 1 + 0.065 * (B.stage - 1) : charge ? 0.96 : 1;
+  mantle += (target - mantle) * (1 - Math.exp(-6 * dt));
+  const scale = 1.25 * mantle;
+  rig.body.scale.set(scale * (1 - sq * 0.6), scale * (1 + sq), scale * (1 - sq * 0.6));
   sway.to(-yawD * 0.09 - q.twist * 0.1, dt); rig.body.rotation.set(0.03 * q.lean, 0, sway.v * 0.5 + 0.02 * Math.sin(s * 0.7));
   swing.to(q.lean * 1.1 + q.twist * 0.5, dt);
   rig.heart.rotation.set(0.1 - swing.v * 0.35, 0, 0.06 * Math.sin(s * 1.7) + 0.1 * fl);
@@ -633,7 +641,7 @@ function pose(dt) {
   LOOK.t = s; LOOK.stage = sil && !B.rang ? 3 : on ? B.stage : 1; LOOK.color = open ? '#ffd27a' : sil && B.rang ? '#ffe9b0' : L.heart; LOOK.heartK = (L.glow + 0.5 * pulse + q.heart * (0.8 + 0.3 * Math.sin(s * 5))) * quiet + B.flash * 1.8;
   LOOK.quiet = quiet; LOOK.pulse = pulse; LOOK.blink = blink; LOOK.swing = swing.v; LOOK.tip = q.flare - swing.v * 0.25; LOOK.flash = B.flash; LOOK.droop = B.droop; LOOK.jig = ((on ? 0.14 : 0.07) + q.jig * 0.4 + Math.abs(fl) * 0.4) * B.speed;
   LOOK.spin = (on ? L.spin * (last ? 4 : 1) : 0.05) * B.speed; LOOK.wind = last ? 16 : sil ? 1 : on ? L.wind : 2; LOOK.tight = B.phase === 'roar' ? 1 : last ? 0.9 : on ? 0.55 : 0.2;
-  rig.stage(on ? B.stage : rig.level); rig.pose(q, LOOK, dt); spectacle(dt, sil, on, L);
+  if (on && !charge) rig.stage(B.stage); rig.pose(q, LOOK, dt); spectacle(dt, sil, on, L);
 }
 const LOOK = {};
 /** What the eyes and the ground say about her next blow, and the sky over the fight. Every player's game draws it for itself. */
@@ -689,9 +697,9 @@ export function mapCard(id) {
   if (id !== DEF.id) return '';
   const s = save(), w = word();
   return '<div class="q-type">Final boss · ' + dangerWord(DEF.level) + '</div><div class="q-name">' + DEF.name + '</div>' +
-    '<p class="flavour">' + DEF.title + '. A being of glass, porcelain and gold who stands on the Hollow Crown and rings for a village everyone else forgot.</p>' +
-    '<p>Travel here and ring the glass bell in front of her to begin. Her blows land on the beat, and each bell tells you, one bar ahead, which blow is coming. Parry in time to ring a bell back to her. Help her finish her song.</p>' +
-    '<p>She is ' + w + '.' + (w === 'silent for now' ? ' She returns after a few minutes.' : ' Friends nearby make her song longer, and every helper gets her bronze.') + '</p>' +
+    '<p class="flavour">' + DEF.title + '. A giant hen on the Hollow Crown conducts a choir of twelve flying hens.</p>' +
+    '<p>Greet the hen under the arch to begin. Listen for the chimes a bar before each attack. High notes mean diving hens. Parry on the beat to answer the choir.</p>' +
+    '<p>She is ' + w + '.' + (w === 'silent for now' ? ' She returns after a few minutes.' : ' Friends nearby make her song longer, and every helper gets Bronze Feathers.') + '</p>' +
     (s.kills ? '<p>Her song finished ' + s.kills + (s.kills === 1 ? ' time.' : ' times.') + '</p>' : '');
 }
 export const info = () => ({ id: DEF.id, name: DEF.name, x: HOME.x, z: HOME.z, word: word(), phase: B.phase, stage: B.stage, bar: B.bar,
@@ -754,7 +762,7 @@ export function update(dt) {
       if (!S.live) e.hp = e.maxHp;
       if (!free() || gone()) { removeEnemy(); B.phase = 'sinking'; break; }
       const p = G.player.pos;
-      if (!hinted && G.player.state !== 'dead' && Math.hypot(p.x - BELL.x, p.z - BELL.z) < HINT_NEAR) { hinted = true; emit('toast', { text: 'The Bell Mother waits. Ring the glass bell to begin.', kind: 'info', icon: 'boss' }); }
+      if (!hinted && G.player.state !== 'dead' && Math.hypot(p.x - BELL.x, p.z - BELL.z) < HINT_NEAR) { hinted = true; emit('toast', { text: 'Mother Hen waits. Greet the hen beneath the arch to begin.', kind: 'info', icon: 'boss' }); }
       break;
     }
     case 'sinking':

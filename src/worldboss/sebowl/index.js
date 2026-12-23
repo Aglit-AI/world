@@ -1,4 +1,4 @@
-// Sebowl, the Perfect Roll: a heavy glazed ball who believes that every line should be straight and every line should be his.
+// Sebowl, the Rolling Ramen: a ramen bowl who believes that every line should be straight and every line should be his.
 // He marks his lane, spins up and comes. Straight lanes - lanes that bounce off the kerb, and curves - three bounces and no rest.
 // A parry in time sends him back the way he came. Stand before a stone post and he runs into it: both leave him dizzy and open.
 import { spawn } from '../../fx.js';
@@ -144,8 +144,8 @@ function arena(scene, H) {
     if (fight && d < 75) epic.mood(SKY[ph === 'grow' && t < 0.8 ? max(1, B.stage - 1) : B.stage]);
     if (ph === 'wake') {
       if (was === 0 && see) epic.shot({ from: s(-7, 1.3, 10), to: s(-11, 2.4, 17), look: s(0, 4, 0), lookTo: s(0, 4.6, -4), dur: 4.3 });
-      if (at(1.5)) { slam(B, 1.3, 20); epic.flash('#ffd6ec', 0.5); if (see) epic.hold(0.5); } if (at(2.3) && see) epic.card('Sebowl', 'the Perfect Roll', { color: '#ffd0e6', dur: 3 }); if (at(3.5)) { slam(B, 0.8, 24); epic.flash(L[0], 0.4); }
-    } else if (ph === 'grow') { if (was === 0 && see) epic.shot({ from: s(8, 1.4, 9), to: s(11, 2.2, 14), look: s(0, 2.6, 0), lookTo: s(0, 5, 0), dur: 2.6 }); if (at(0.8)) { slam(B, 1.2, 24); epic.flash(L[0], 0.7); epic.embers(B.x, B.z, { r: 8, n: 36, color: L[0], h: 3 }); } }
+      if (at(1.5)) { slam(B, 1.3, 20); epic.flash('#ffd6ec', 0.5); if (see) epic.hold(0.5); } if (at(2.3) && see) epic.card('Sebowl', 'the Rolling Ramen', { color: '#ffd0e6', dur: 3 }); if (at(3.5)) { slam(B, 0.8, 24); epic.flash(L[0], 0.4); }
+    } else if (ph === 'grow') { if (was === 0 && see) epic.phaseShot({ from: s(8, 1.4, 9), to: s(11, 2.2, 14), look: s(0, 2.6, 0), lookTo: s(0, 5, 0), dur: 2.6 }); if (at(0.8)) { epic.surge(B.x, ground(B.x, B.z) + 3.6, B.z, L[0]); slam(B, 1.2, 24); epic.flash(L[0], 0.7); epic.embers(B.x, B.z, { r: 8, n: 36, color: L[0], h: 3 }); } }
     else if (ph === 'dead' && was === 0 && see) epic.shot({ from: s(9, 2.2, 13), to: s(16, 5, 21), look: s(0, 2.5, 0), lookTo: s(-2, 4, -8), dur: 5.2 });
     // the public
     let moving = false; const h = min(dt, 0.04), kick = B.name === 'final' && t < 4.8 ? t / 4.8 : 0;
@@ -178,7 +178,7 @@ void oval;
 
 export const sebowl = arenaBoss({
   id: 'sebowl', r: 27, wakeNear: 11, view: [7, 1.8], wakeFor: 4.6, growFor: 2.9, deadFor: 10.4, yaw: 0, keep: 7, walk: [0, 3.4, 4.2, 5], pause: [0, 1.05, 0.75, 0.45], string: [0, 1, 2, 4], tired: [0, 0.3, 0.9, 1.4], stance: [1, 0.22, 0.2, 0.18], openFor: 5.2, heard: 100, beacon: '#e58ad0', mats: MATS,
-  def: { name: 'Sebowl', title: 'the Perfect Roll', atk: 350, def: 80, radius: R0, height: 4.8 },
+  def: { name: 'Sebowl', title: 'the Rolling Ramen', atk: 350, def: 80, radius: R0, height: 4.8 },
   build, pose, arena, moves, sounds,
   choose(B, d, q) {
     if (lenOf(trace(B, atan2(q.x - B.x, q.z - B.z), 0, 0, 12).slice(0, -1)) < min(5, d)) return d < 6 && B.last !== 'twirl' ? 'twirl' : 'pounce';      // something stands between you: no run-up, so over it
@@ -203,9 +203,9 @@ export const sebowl = arenaBoss({
     for (let i = 0; i < 4; i++) { loose(B.home, i, soon); if (a.hurt({ type: 'circle', x: soon.x, z: soon.z, radius: 0.75 }, 0.5, 8, true)) { a.say('marbles'); B.bump = 1.1; return; } }
   },
   words: { rest: 'polishing himself' },
-  card: ['the Perfect Roll. A heavy glazed ball, very pleased with his shine and his aim. He counts every line he rolls, and he has never once asked who was standing on it.',
+  card: ['the Rolling Ramen. A ramen monster with a soft-boiled egg and a hard head. He counts every line he rolls, and he has never once asked who was standing on it.',
     'He marks his lane before he rolls. Turn him in time to send him back, or stand before a stone post and step aside: anything solid leaves him wedged and dizzy. Below a third his marbles are loose, and he hardly stops between rolls. Nearly beaten, he spins up for the roll of his life: strike hard to break his focus, turn him, or keep off every line.'],
-  lines: { wake: 'Sebowl spins up until his holes whistle. "Mind the line. It is mine."', open: 'Sebowl is dizzy! Now, while he sees stars.',
+  lines: { wake: 'Sebowl spins up until his noodles whistle. "Mind the line. It is mine."', open: 'Sebowl is dizzy! Now, while he sees stars.',
     stage: [0, 0, 'Sebowl glows with temper. "Then we play off the kerb!"', '"I have lost my marbles, and now you may have them!" Sebowl will not stop rolling.'],
-    fall: 'Sebowl admits that it was a good game, bows as far as a ball can, and pops. He will be back in a few minutes.' },
+    fall: 'Sebowl admits that it was a good game, bows without spilling a drop, and pops. He will be back in a few minutes.' },
 });

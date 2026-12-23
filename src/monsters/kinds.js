@@ -16,8 +16,25 @@
 //   mats [sure, sure, rare] rare comes from breaking the weak point (or, for big ones, three perfect parries).
 // =============================================================================
 
+import { LOOT_ITEMS } from '../loot/table.js';
+
 export const MONSTERS = {
   // ---------------------------------------------------------------- Sunmeadow Vale -----------------------------------------
+  dondolo: {
+    id: 'dondolo', name: 'Don Din Dondolo', title: 'The Thirteenth Hour', boss: true, region: 'meadow', big: true, danger: 18, count: 1, night: false, rival: null,
+    look: 'A walking bell tower west of Dwampville. Its three bells argue over the time. On the fourth beat it strikes.',
+    stats: { hp: 3100, atk: 104, def: 60, poise: 330, radius: 2, height: 6.2, speed: 4 },
+    home: { x: -135, z: 300, r: 26 },
+    habits: { day: 'marches in time', dusk: 'rings for supper', night: 'dreams of being a kitchen timer' },
+    warn: 'winds its clock',
+    moves: {
+      tick: { kind: 'melee', windup: 0.9, active: 0.2, recover: 0.7, range: 6, dmg: 1, shape: 'arc', tell: 'the hands tilt left' },
+      noon: { kind: 'ring', windup: 1.2, active: 0.3, recover: 1, range: 12, dmg: 1.2, shape: 'ring', tell: 'both hands point straight up' },
+      alarm: { kind: 'beam', windup: 1.5, active: 0.35, recover: 1.2, range: 21, dmg: 1.3, shape: 'line', tell: 'the hands tilt right' },
+    },
+    weak: { part: 'key', when: 'behind', text: 'the brass winding key on its back, from behind or above' },
+    mats: ['mon_chiming_tile', 'mon_clock_spring', 'mon_late_key'].map((id, i) => ({ ...LOOT_ITEMS[id], n: i ? 1 : 2 })),
+  },
   thistlehop: {
     id: 'thistlehop', name: 'Thistlehop', region: 'meadow', big: false, danger: 3, count: 3, night: false, rival: 'haybellow',
     look: 'A cream-furred hopper the size of a cat, with ears longer than its legs and a purple thistle crown it is very proud of.',

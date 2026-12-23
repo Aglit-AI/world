@@ -252,7 +252,7 @@ function enter(e, rig, dt, ph, L) {
     if (ph === 0 && G.time.now - seen > 20) {                                                   // seen once: low over the pond, up along the trees, to its face
       seen = G.time.now; const [ax, az] = side([19, -7]), [bx, bz] = side([13.5, 3.5]);
       epic.shot({ from: { x: ax, y: y + 1.3, z: az }, to: { x: bx, y: y + 2.6, z: bz }, look: { x, y: y + 5.5, z }, lookTo: { x, y: y + 5.8, z }, dur: e._introDur + 0.2 });
-    } else if (ph === 1) { const [ax, az] = side([13, 8]), [bx, bz] = side([15, 4]); epic.shot({ from: { x: ax, y: y + 7, z: az }, to: { x: bx, y: y + 9, z: bz }, look: { x, y: y + 6.5, z }, dur: 2.4, ease: 0.4 }); }
+    } else if (ph) { const [ax, az] = side([13, ph === 1 ? 8 : -8]), [bx, bz] = side([15, ph === 1 ? 4 : -4]); epic.phaseShot({ from: { x: ax, y: y + 7, z: az }, to: { x: bx, y: y + 9, z: bz }, look: { x, y: y + 6.5, z }, dur: 2.4, ease: 0.4 }); }
     epic.impact(x, z, { ...MUD, power: ph ? 0.8 : 0.5, color: LIGHT[ph], r: 9, still: ph === 0 });
   }
   const D = e._introDur;
@@ -262,7 +262,7 @@ function enter(e, rig, dt, ph, L) {
     if (at_(D * 0.3)) epic.card(e.name, e.def.title, { color: '#e4ffc0', dur: D * 0.72 });
     if (at_(D * 0.55)) roar(e, rig, L, ph);
   } else {
-    if (at_(D * 0.38)) { roar(e, rig, L, ph); epic.flash(LIGHT[ph], 0.4); put(rig.p.flower, 0, 1.2, 0); epic.sparks(at.x, at.y, at.z, { n: 40, power: 1.7, color: LIGHT[ph], dy: 1 }); epic.embers(x, z, { r: 8, n: 26, h: 9, rise: 3, color: ph === 1 ? '#ffb4d2' : LIGHT[2] }); }
+    if (at_(D * 0.38)) { epic.surge(x, y + 7, z, LIGHT[ph]); roar(e, rig, L, ph); epic.flash(LIGHT[ph], 0.4); put(rig.p.flower, 0, 1.2, 0); epic.sparks(at.x, at.y, at.z, { n: 40, power: 1.7, color: LIGHT[ph], dy: 1 }); epic.embers(x, z, { r: 8, n: 26, h: 9, rise: 3, color: ph === 1 ? '#ffb4d2' : LIGHT[2] }); }
     if (ph === 2 && !L.broken && now > D * 0.38) { L.broken = true; wallow.timber(rig.p.treeR); put(rig.p.stump, 0.4, 1.2, 0); epic.sparks(at.x, at.y, at.z, { n: 30, power: 1.5, color: '#ffc28a', dy: 1 }); epic.debris(at.x, at.z, { r: 1.5, n: 9, power: 1, color: BARK2 }); epic.hold(0.6); }
   }
   if (now > D * 0.55 && now < D * 0.92) { L.gust = 1.2; if (Math.random() < dt * 10) epic.kick(0.14); }

@@ -30,12 +30,13 @@ export const BELL_MOTHER = {
   sections: { bm_wake: { phase: 1, bars: 16 }, bm_storm: { phase: 2, bars: 16 }, bm_lament: { phase: 3, bars: 24 }, bm_silence: { phase: 4, bars: 3 } },
   file: 'bell-mother',
   // [start, end, bars] in the recording, in seconds. Each section is played a little slower, at the same pitch, so its bars are plan bars.
-  times: { bm_wake: [0.3, 42.8, 16], bm_storm: [62.79, 94.15, 12], bm_lament: [138.26, 166.04, 11], bm_silence: [200.27, 207, 3] },   // her last bell (D2 and D3) strikes at 203.00: beat one of the second bar
+  // Keep every sung phrase, including the bridges. Combat phases still change on the beat.
+  times: { bm_wake: [0.3, 200.27, 75], bm_silence: [200.27, 207, 3] },
 };
 const SECTION = [null, 'bm_wake', 'bm_storm', 'bm_lament', 'bm_silence'];
 const BOSSES = { bellmother: BELL_MOTHER };
 
-const LEVEL = 0.55, SUNG = 0.85, DUCK = 0.4, LOOKAHEAD = 0.3, QUIET = 4;
+const LEVEL = 0.55, SUNG = 0.85, DUCK = 0.68, LOOKAHEAD = 0.3, QUIET = 4;
 const HZ = { D2: 73.42, F2: 87.31, A2: 110, D3: 146.83, F3: 174.61, A3: 220, D4: 293.66, F4: 349.23, A4: 440, D5: 587.33 };
 
 let S = null;                    // { plan, section, next, t0, bar, scheduled, timer, bus, ac, rec, voiceUntil, endAt }
@@ -148,25 +149,32 @@ function playBar(ac, out, section, b, t) {
 async function loadTake(ac, bus, plan) {
   const r = await fetch(new URL(plan.file + '.m4a', DIR)); if (!r.ok) throw new Error('HTTP ' + r.status);
   const url = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'audio/mp4' })), els = [new Audio(url), new Audio(url)];
-  await Promise.all(els.map((el) => new Promise((ok, no) => { el.addEventListener('canplay', ok, { once: true }); el.addEventListener('error', () => no(new Error('cannot play')), { once: true }); el.load(); })));
+  try { await Promise.all(els.map((el) => new Promise((ok, no) => { el.addEventListener('canplay', ok, { once: true }); el.addEventListener('error', () => no(new Error('cannot play')), { once: true }); el.load(); }))); } catch (error) { URL.revokeObjectURL(url); throw error; }
   const gains = els.map((el) => { const g = ac.createGain(); g.gain.value = 0; ac.createMediaElementSource(el).connect(g); g.connect(bus); return g; });
   // Two players of the same recording: while one sounds, the other waits at the start of the section that comes next. A section
   // that comes round again, or a new one, then starts at once and the old one fades under it. One player alone had to jump, which
   // cut the song for a moment every time.
   return { els, gains, on: 0, begun: false, busy: 0, held: false,
     get ended() { return els[this.on].ended; },
+    dispose() {
+      this.pause();
+      for (const el of els) { el.removeAttribute('src'); el.load(); }
+      for (const gain of gains) gain.disconnect();
+      URL.revokeObjectURL(url);
+    },
     pause() { for (const el of els) el.pause(); } };
 }
+const take = section => section === 'bm_silence' ? section : 'bm_wake';
 const CROSS = 0.45;              // seconds one take fades under the next
 const rateOf = (section, span) => (section === 'bm_silence' ? 1 : (span[1] - span[0]) / span[2] / S.plan.bar);
 /** Put the waiting player at the start of a section, so that it starts without a pause. */
 function takeReady(section) {
-  const r = S && S.rec, span = r && S.plan.times && S.plan.times[section]; if (!span || performance.now() < r.busy) return;
+  const r = S && S.rec, span = r && S.plan.times && S.plan.times[take(section)]; if (!span || performance.now() < r.busy) return;
   const el = r.els[r.on ^ 1]; el.pause(); el.preservesPitch = true; el.playbackRate = rateOf(section, span);
   if (Math.abs(el.currentTime - span[0]) > 0.02) el.currentTime = span[0];
 }
 function takeTo(section) {
-  const r = S.rec, span = S.plan.times && S.plan.times[section]; if (!r || !span) return;
+  const r = S.rec, span = S.plan.times && S.plan.times[take(section)]; if (!r || !span) return;
   const i = r.on ^ 1, el = r.els[i], old = r.els[r.on], now = S.ac.currentTime, me = S;
   el.preservesPitch = true; el.playbackRate = rateOf(section, span);
   if (Math.abs(el.currentTime - span[0]) > 0.05) el.currentTime = span[0];
@@ -196,23 +204,23 @@ function tick() {
     S.ac = ac; S.bus = ac.createGain(); S.bus.gain.value = 0; S.bus.connect(out);
     const wet = ac.createGain(); wet.gain.value = 0.32; S.hall = hall(ac); S.bus.connect(S.hall); S.hall.connect(wet); wet.connect(out); S.wet = wet;   // for the music made in code
     S.t0 = now + 0.1; S.bar = 0; S.secBar = 0;
-    if (S.plan.times && S.rec === undefined) { S.rec = null; loadTake(ac, S.bus, S.plan).then((el) => { if (S) { S.rec = el; S.fresh = true; S.dry = true; } }).catch((e) => console.warn('[music] boss take not available, code-made bells play:', e.message)); }
+    if (S.plan.times && S.rec === undefined) { const owner = S; S.rec = null; loadTake(ac, S.bus, S.plan).then((el) => { if (S !== owner || S.ac !== ac) return el.dispose(); S.rec = el; S.fresh = true; S.dry = true; }).catch((e) => console.warn('[music] boss take not available, code-made bells play:', e.message)); }
   }
   if (S.dry) { S.dry = false; S.wet.gain.setTargetAtTime(0, now, 0.4); const h = S.hall, b = S.bus; setTimeout(() => { try { b.disconnect(h); } catch (err) { /* already gone */ } }, 4000); }   // the recording brings its own hall: the made one fades away
   S.bus.gain.setTargetAtTime(level(), now, 0.15);
   while (S.t0 + S.bar * S.plan.bar < now + LOOKAHEAD) {
     const t = S.t0 + S.bar * S.plan.bar;
-    if (S.next && S.next !== S.section) { S.section = S.next; S.secBar = 0; S.fresh = true; }   // change on the bar line
+    if (S.next && S.next !== S.section) { S.fresh ||= take(S.section) !== take(S.next); S.section = S.next; S.secBar = 0; }   // change on the bar line
     S.next = null;
     if (!S.rec) playBar(ac, S.bus, S.section, S.secBar, t);
     else {                                                           // the take starts, or comes round again, exactly on this bar line
-      const span = S.plan.times[S.section], from = S.section, me = S;
-      if (S.fresh) S.secBar = 0;
-      if (S.fresh || (span && from !== 'bm_silence' && S.secBar % span[2] === 0)) setTimeout(() => { if (S === me) takeTo(from); }, Math.max(0, (t - now) * 1000));
-      S.fresh = false;
+      const from = take(S.section), span = S.plan.times[from], me = S;
+      if (S.fresh) S.takeBar = 0;
+      if (S.fresh || (span && from !== 'bm_silence' && S.takeBar % span[2] === 0)) setTimeout(() => { if (S === me && S.rec && take(S.section) === from) takeTo(from); }, Math.max(0, (t - now) * 1000));
+      S.takeBar++; S.fresh = false;
     }
-    const bar = S.bar, section = S.section;
-    setTimeout(() => emit('music:bar', { id: S ? S.plan.id : null, bar, section, t }), Math.max(0, (t - now) * 1000));
+    const bar = S.bar, section = S.section, owner = S;
+    setTimeout(() => S === owner && emit('music:bar', { id: owner.plan.id, bar, section, t }), Math.max(0, (t - now) * 1000));
     S.bar++; S.secBar++;
   }
   if (S.section === 'bm_silence' && ((S.endAt && now > S.endAt) || (S.rec && S.rec.ended))) stop(true);
@@ -226,7 +234,7 @@ function start(plan, phase) {
 function stop(ended) {
   if (!S) return;
   const s = S; S = null; clearInterval(s.timer);
-  if (s.rec) s.rec.pause();
+  if (s.rec) s.rec.dispose();
   if (s.bus) { s.bus.gain.setTargetAtTime(0, s.ac.currentTime, 0.4); setTimeout(() => { s.bus.disconnect(); if (s.hall) { s.hall.disconnect(); s.wet.disconnect(); } }, 5000); }
   if (ended) emit('music:boss:end', { id: s.plan.id });
 }

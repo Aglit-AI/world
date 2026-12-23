@@ -201,8 +201,17 @@ function buildMark(m) {
   if (m.state) { try { obj.userData.setState(m.state); } catch (err) { logErr('setState ' + m.kind, err); } }
   syncObstacle(m);
 }
+// Only loaded, visible veins take hits. A depleted vein must stop catching arrows immediately.
+function syncVein(m) {
+  if (!m.vein) return;
+  const targets = G.strikeTargets, i = targets.indexOf(m.vein);
+  if (m.shown && m.it.enabled) {
+    if (i < 0) targets.push(m.vein);
+  } else if (i >= 0) targets.splice(i, 1);
+}
 function hideMark(m) {
   m.shown = false;
+  if (m.vein) syncVein(m);
   if (m.obj && m.obj.parent) m.obj.parent.remove(m.obj);
   const i = visMarks.indexOf(m);
   if (i >= 0) { visMarks[i] = visMarks[visMarks.length - 1]; visMarks.pop(); }
@@ -229,7 +238,7 @@ function scanMarks(count, buildBudget) {
         buildBudget--;
         buildMark(m);
       }
-      if (!m.shown) { m.shown = true; root.add(m.obj); visMarks.push(m); }
+      if (!m.shown) { m.shown = true; root.add(m.obj); visMarks.push(m); if (m.vein) syncVein(m); }
     } else if (m.shown && (!m.want || d2 > r2 * 1.21)) hideMark(m);
   }
 }
@@ -320,6 +329,7 @@ function applyGather(m) {
   if (ready && until !== undefined) delete G.world.gather[m.data.id];
   setState(m, ready ? 'ready' : 'depleted');
   m.it.enabled = ready;
+  if (m.vein) syncVein(m);
   return ready;
 }
 function buildGather() {
@@ -331,6 +341,10 @@ function buildGather() {
     m.yaw = (hashStr(n.id) % 628) / 100;
     const item = ITEMS[n.item];
     addInteractable(m, n.id, 'gather', 0.5, GATHER_PROMPT[n.model] || 'Gather', item ? item.name : n.item, n, false);
+    if (n.model === 'oreVein') {
+      m.vein = { id: n.id, x: m.x, y: m.y + 0.6, z: m.z, r: 0.65,
+        onStrike: () => { if (G.mode === 'play' && m.shown) useGather(m, true); } };
+    }
     if (!applyGather(m)) depleted.push(m);
   }
 }
@@ -1275,14 +1289,15 @@ export function offerShards() {
 }
 
 // ---- gather nodes ------------------------------------------------------------
-function useGather(m) {
+function useGather(m, struck = false) {
   const node = m.data;
   if (!m.it.enabled) return false;
   const n = rand.int(node.yield[0], node.yield[1]);
   G.world.gather[node.id] = G.time.playSec + node.respawn;
   applyGather(m);
   depleted.push(m);
-  grant(node.item, n, 'gather');
+  if (struck) emit('drop:spawn', { x: m.x, y: m.y, z: m.z, items: [{ ref: node.item, count: n }] });
+  else grant(node.item, n, 'gather');
   emit('gather:done', { item: node.item, x: m.x, y: m.y, z: m.z });
   return true;
 }
