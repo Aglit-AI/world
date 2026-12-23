@@ -74,6 +74,8 @@
 >   let a visitor run code: the packed server contains nothing that starts a program.
 > * NO LEVELS (user, 2026-12-22): hero levels, XP and skill levels are removed. Strength comes from weapons and armour the player builds
 >   and upgrades with materials. GEAR.md is the design; older text about levels no longer counts. New work must not use level or XP.
+> * MULTIPLAYER BY DEFAULT (user, 2026-12-22): everyone starts in a shared world without a room code; private and alone are choices. The game
+>   still starts alone when the server is away. Quests, saves and homes stay each player's own. Every new feature must work with others around.
 > * This Mac is overloaded (8 cores, 16 GB): one browser tab per agent, close it when done, no extra headless browsers.
 > * Several agents share these files: small targeted edits only, re-read the spot first, no whole-file rewrites.
 > * CO-OP: `server/` (Node, standard library only) and `src/net/` (browser). `server/PROTOCOL.md` is the contract between them. `core.js` and
