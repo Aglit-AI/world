@@ -555,7 +555,7 @@ export function enemyAttack(enemy, shape, opts) {
   // push away from the attacker (or from the shape's centre when it is not on top of the hero)
   let dx = pos.x - sx, dz = pos.z - sz;
   if (dx * dx + dz * dz < 0.25 && enemy) { dx = pos.x - enemy.x; dz = pos.z - enemy.z; }
-  strikeHero(dmg, o.element, !!o.heavy, o.knock === undefined ? 4 : o.knock, dx, dz, enemy && enemy._arena);
+  strikeHero(G.sys.defence?.exposed?.() ? dmg * 1.5 : dmg, o.element, !!o.heavy, o.knock === undefined ? 4 : o.knock, dx, dz, enemy && enemy._arena);
   return true;
 }
 
@@ -1099,7 +1099,7 @@ function enemyProjStrike(pr, radius) {
   const dmg = pr._atk * pr._dmg * (1 - down) * defFactor(heroStats(heroId).def, pr._lvl) * rand.range(0.95, 1.05);
   let dx = pr.vx, dz = pr.vz;
   if (radius > 0) { dx = pos.x - pr.x; dz = pos.z - pr.z; }
-  strikeHero(dmg, pr.element, pr._heavy, pr._knock, dx, dz);
+  strikeHero(G.sys.defence?.exposed?.() ? dmg * 1.5 : dmg, pr.element, pr._heavy, pr._knock, dx, dz);
   return true;
 }
 
