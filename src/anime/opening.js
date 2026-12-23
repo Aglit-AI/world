@@ -12,6 +12,7 @@ import { chosen as titleChoice } from './titlepick.js';
 import { cleanName } from '../wardrobe/name.js';
 import '../wardrobe/meet.js';                                          // the first quest, "Meet the Creator", before mq1
 import '../wardrobe/panel.js';                                         // Lucas's wardrobe: G.sys.wardrobe
+import '../wardrobe/wear.js';                                          // kept looks put back on each loaded hero
 
 // left to right as the camera sees the title line-up
 const ORDER = ['tock', 'sorrel', 'maren', 'niv'];
