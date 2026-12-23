@@ -7,6 +7,8 @@
 // behind typeof guards) so it can be imported and tested in Node.
 // See CONTRACT.md for the full API description.
 // =============================================================================
+import { titles } from './title-data.js';
+import { perk } from './mount/perks.js';
 import {
   GAME, WORLD, BIOMES, BIOME_IDS, TERRAIN_ZONES, VILLAGE, TEMPLE, UPDRAFTS,
   ELEMENTS, ELEMENT_IDS, REACTIONS, REACTION_BY_PAIR, pairKey,
@@ -640,7 +642,7 @@ export function clearIntentEdges(i) {
 
 function defaultSettings() {
   return { master: 0.8, music: 0.6, sfx: 0.85, sens: 1.0, invertY: false, quality: 'high', shake: 1.0,
-           dmgNumbers: true, touch: 'auto', autoTarget: true, showFps: false, fps: '60' };
+           friendlyFire: true, dmgNumbers: true, touch: 'auto', autoTarget: true, showFps: false, fps: '60' };
 }
 function freshHero(id) {
   return { id, unlocked: false, level: 1, xp: 0, hp: 1, energy: 0, weapon: null, relics: { charm: null, sigil: null },
@@ -826,6 +828,8 @@ export function heroStats(heroId) {
   const charm = relicByUid(h.relics.charm), sigil = relicByUid(h.relics.sigil);
   if (charm) accAdd(RELICS[charm.id].stats, relicMul(charm));
   if (sigil) accAdd(RELICS[sigil.id].stats, relicMul(sigil));
+  if (G.world?.title && G.world.earnedTitles?.[G.world.title] === true) accAdd(titles.get(G.world.title)?.stats, 1);
+  if (G.world?.companion) accAdd(perk(G.world.companion)?.stats, 1);
   const buffs = G.partyFx.buffs;
   for (let i = 0; i < buffs.length; i++) if (!buffs[i].heroId || buffs[i].heroId === heroId) accAdd(buffs[i].stats, 1);
   const baseHp = def.base.hp * (1 + g.hp * kb), baseAtk = def.base.atk * (1 + g.atk * k), baseDef = def.base.def * (1 + g.def * kb);

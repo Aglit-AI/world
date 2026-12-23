@@ -1,8 +1,7 @@
 // =============================================================================
 // Aglitica - weaponswap.js
 // Changing the weapon while playing: X for the next one (with Shift the one before; X lets go while climbing, gliding or flying), Shift + wheel, or the weapon button (press: the next one, hold: choose).
-// Offered are the weapon in hand and, of every type, the spare one this hero carried last, else the strongest spare. Weapons in other
-// heroes' hands are left alone; those are traded in the hero screen. A change asked for during a swing happens right after it.
+// Offered are the weapon in hand and, of every type, the spare one this hero carried last, else the strongest spare. In a single-character journey the other heroes can lend their gear. A change asked for during a swing happens right after it.
 // quests.js equipWeapon does the change, arms.js and player.js the rest.
 // =============================================================================
 import { G, on, activeHeroId, weaponByUid, weaponAtk, equippedBy, emit } from './core.js';
@@ -11,6 +10,8 @@ import { weaponTypes, knownType } from './arms.js';
 
 const GAP = 450, WAIT = 900, SHOW = 1900;                  // ms: between two changes, a wish during a swing is kept, the names stay up
 const PIC = {
+  broom: '<path d="M20 3L10 13M7 12l5 5-5 5-5-5z"/>',
+  hammer: '<path d="M4 7l5-5 12 12-5 5zM2 19l9-9 3 3-9 9z"/>',
   sword: '<path d="M20 4l-1 4.5-8.500 8.500-3-3L16 5.500zM5.500 12.500l6 6M8.500 15.500 4 20"/>',
   bow: '<path d="M7 3c10 1.500 12 7 12 9s-2 7.500-12 9M7 3v18M3 12h16M16.500 9.500 19 12l-2.500 2.500"/>',
   focus: '<circle cx="12" cy="12" r="4.200"/><path d="M3 15C6 7 17 4 21 9M21 9c1.500 4-8 10-14 9.500"/>',
@@ -43,7 +44,10 @@ export function choices(id = activeHeroId()) {
   const mine = weaponByUid(h.weapon), out = [];
   for (const type of weaponTypes()) {
     if (mine && typeOf(mine) === type) { out.push(mine); continue; }
-    const free = G.inv.weapons.filter((w) => typeOf(w) === type && !equippedBy(w.uid)); if (!free.length) continue;
+    const pool = G.inv.weapons.filter(w => typeOf(w) === type);
+    const free = pool.filter(w => !equippedBy(w.uid));
+    if (!free.length && G.party.members.length === 1) free.push(...pool);
+    if (!free.length) continue;
     out.push(free.find((w) => last[id] && last[id][type] === w.uid) || free.reduce((a, b) => (weaponAtk(b) > weaponAtk(a) ? b : a)));
   }
   return out;

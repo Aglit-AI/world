@@ -5,9 +5,18 @@
 // The look is cleaned again here, and the Cat Horse's name stays with its owner: strangers never see words from it.
 // =============================================================================
 import { cleanLook } from './look.js';
+import { titles } from '../title-data.js';
+import { SHAPE_IDS } from '../shapes/ids.js';
+const forms = new Set([...SHAPE_IDS, 'tock', 'sorrel', 'maren', 'niv']);
+export function mountLook(raw, form = raw?.form) {
+  const k = cleanLook(raw);
+  if (titles.has(raw?.rank)) k.rank = raw.rank;
+  if (forms.has(form)) k.form = form;
+  return k;
+}
 
 const PER_SEC = 2, BURST = 4;
-const wire = (raw) => { const k = cleanLook(raw); delete k.name; return k; };
+const wire = (raw) => { const k = mountLook(raw); delete k.name; return k; };
 
 export function addRide(SAY) {
   SAY.ride = (link, p, room, m, now) => {
@@ -21,4 +30,4 @@ export function addRide(SAY) {
   };
 }
 /** What a player's card carries, or nothing while they never called their Cat Horse. */
-export const rideCard = (p) => (p.ride && p.ride.r ? { rd: p.ride } : {});
+export const rideCard = (p) => (p.ride && (p.ride.r || p.ride.k.rank) ? { rd: p.ride } : {});

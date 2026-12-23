@@ -16,13 +16,13 @@ export function ask(job) {
   if (jobs.has(job.key)) return jobs.get(job.key); const j = { tries: 0, from: now(), at: 0, state: 'files', ...job }; jobs.set(j.key, j); fetchFor(j); return j;
 }
 export const asked = (key) => jobs.get(key) || null;
-export function drop(key) { const j = jobs.get(key); if (j && j.state !== 'work') jobs.delete(key); }
+export function drop(key) { const j = jobs.get(key); if (j) { j.cancelled = true; jobs.delete(key); } }
 /** Skip the wait after a failure (the self-check, a player who talks to somebody). */
 export function hurry(key) { const j = jobs.get(key); if (j && j.state === 'rest') { j.at = 0; pump(); } }
 
 function fetchFor(j) { j.state = 'files'; Promise.all((j.files || []).map(file)).then(() => { j.state = 'ready'; pump(); }, (err) => put(j, err)); }
 function put(j, err) {                                       // aside, and again soon
-  if (!jobs.has(j.key)) return; line.failed++; j.tries++; j.err = String(err && err.message || err); j.state = 'rest'; j.at = now() + Math.min(20000, 1500 * j.tries);
+  if (jobs.get(j.key) !== j) return; line.failed++; j.tries++; j.err = String(err && err.message || err); j.state = 'rest'; j.at = now() + Math.min(20000, 1500 * j.tries);
   try { if (j.failed) j.failed(err, j.tries); } catch (e) { console.error('[line] ' + j.key, e); }
 }
 function pump() {
@@ -38,9 +38,19 @@ function pump() {
 function run(j) {
   j.state = 'work'; j.start = now(); running++; holding++; let over = false, holds = true, s = 0;
   const free = () => { if (holds) { holds = false; holding--; pump(); } };
-  const end = (err) => { if (over) return; over = true; clearInterval(t); running--; free(); if (err) put(j, err); else { jobs.delete(j.key); line.done++; line.log.push([j.key, Math.round(j.from), Math.round(j.start), Math.round(now())]); if (j.done) j.done(); } pump(); };
+  const end = (err) => {
+    if (over) return;
+    over = true; clearInterval(t); running--; free(); pump();
+    if (j.cancelled) return;
+    if (err) return put(j, err);
+    jobs.delete(j.key); line.done++;
+    // Job keys can be whole humanoids. Never retain those in diagnostics.
+    if (line.log.length >= 128) line.log.shift();
+    line.log.push([String(j.name || (typeof j.key === 'string' ? j.key : 'figure')), Math.round(j.from), Math.round(j.start), Math.round(now())]);
+    if (j.done) j.done();
+  };
   const t = setInterval(() => { if (document.hidden || lost) return; if (++s === SLOW) free(); if (s >= HANGS) end(new Error('took longer than ' + HANGS + ' s')); }, 1000);
-  Promise.resolve().then(() => j.work(() => over)).then(() => end(null), (e) => end(e || new Error('failed')));
+  Promise.resolve().then(() => j.work(() => over || j.cancelled)).then(() => end(null), (e) => end(e || new Error('failed')));
 }
 if (typeof document !== 'undefined') {
   setInterval(pump, 300); document.addEventListener('visibilitychange', pump);

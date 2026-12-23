@@ -657,9 +657,11 @@ export function createVrmHero(heroId, model, humanoid, opts) {
   giveStand(h, { file: set.file, head: set.head });                            // shown until the body is ready
   // the line (line/line.js) decides when: nearest and in view first for townsfolk, the hero being played before everybody
   ask({ key: h, name: heroId, files: [set.file, 'moves.bin'], order: (opts && opts.order) || (() => (G.player && G.player.heroId === heroId ? -10000 : npc ? 10 : 45)), work: async (late) => {
-    if (h.skin) return; const sk = await buildSkin(heroId, h, set); if (late()) return;
+    if (h.skin || late()) return; const sk = await buildSkin(heroId, h, set); if (late()) { sk.releaseBaked?.(); return; }
     if (sk.undressed) throw new Error('costume failed: ' + (sk.undressed.message || sk.undressed));   // never shown without the outfit
-    await ready(sk); if (late() || h.skin) return; wear(h, sk);
+    try { await ready(sk); } catch (err) { sk.releaseBaked?.(); throw err; }
+    if (late() || h.skin) { sk.releaseBaked?.(); return; }
+    wear(h, sk);
     if (!npc) { _skins.set(heroId, sk); const l = _waiting.get(heroId); if (l) { _waiting.delete(heroId); l.forEach((f) => f(sk)); } }
   }, failed: (err, tries) => { console.warn('[anime] ' + heroId + ' could not get a body (try ' + tries + '), trying again:', err); if (opts && opts.failed) opts.failed(err); } });
   return h;

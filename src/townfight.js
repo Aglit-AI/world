@@ -10,7 +10,7 @@
 // If the player hits a villager, it costs them health (src/townlife/: rules, who decides, bars). They answer: a warning, a sterner
 // line, then a defender shoves the player away and strikes back, harder when little health is left (never enough to knock
 // the hero out), while a timid person runs a few steps off now and then. At zero they fall, vanish in a puff and are back
-// at their place 45 seconds later. Children cannot be hurt: they run off. Being attacked never keeps anybody from talking,
+// immediately, ready to talk. Children cannot be hurt: they run off. Being attacked never keeps anybody from talking,
 // trading or giving quests, and nobody leaves a player who is talking to them. After a while everyone calms down and forgets
 // it. NPC strength is fixed (no levels, no XP: see CONTRACT.md, NO LEVELS).
 //
@@ -641,7 +641,22 @@ function puff(x, y, z) {
   const fx = G.sys.fx; if (!fx) return;
   try { fx.spawn('dust', { x, y: y + 0.25, z, radius: 1.3 }); fx.spawn('dust', { x, y: y + 0.8, z, radius: 0.8 }); fx.spawn('ring', { x, z, radius: 1.4, speed: 3, dur: 0.5, width: 0.25 }); } catch (_) { /* only looks */ }
 }
-function onFell(npc, mine) {
+function onFell(npc, mine, instant) {
+  if (instant) {
+    const r = rec(npc);
+    if (r.annoyT > 0) annoyedN = Math.max(0, annoyedN - 1);
+    r.annoyT = r.hitN = r.sawT = r.busyT = r.flinchT = 0;
+    r.hitT = -99; r.after = null;
+    npc.down = false; npc.bark = null;
+    if (r.state !== 'post') backAtPost(r);
+    prompt(r, false);
+    if (npc._it) npc._it.enabled = !!npc.visible;
+    if (npc.visible && npc.humanoid) {
+      npc.humanoid.root.visible = true;
+      face(npc, 'neutral'); puff(npc.x, npc.y, npc.z);
+    }
+    return;
+  }
   if (!mine && talkingTo(npc)) try { emit('toast', { text: 'Your talk goes on when they are back.', kind: 'info' }); } catch (_) { /* fine */ }
   pauseTalk(npc.id);
   if (npc.humanoid) say(npc, pick(FALL_LINES), 'sad');

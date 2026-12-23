@@ -6,14 +6,14 @@
 // long with a first sword as with the best one. Children have no health here: nothing can hurt them. Nothing is ever paid for a villager.
 // =============================================================================
 export const LIFE = {
-  MAX: 1000,             // health
+  MAX: 720,              // a shorter bout, with time to see the warning and response
   BASIC: 35,             // what an ordinary blow (one times the attack of a hero of that make) takes
   MOST: { normal: 55, charged: 70, plunge: 70, skill: 80, ult: 80, reaction: 40, dot: 12, proc: 25 },   // at most, for one blow of a kind
   STORE: 220, FLOW: 55,  // one player can take this much in a burst, and this much a second after it ...
   THIN: 0.25,            // ... beyond that a blow takes only this part
   QUIET: 10000,          // ms without a blow before health comes back
-  MEND: 15,              // health a second then
-  DOWN: 45000,           // ms until somebody who fell is back
+  MEND: 5,              // health a second then
+  DOWN: 0,               // return immediately, including in a shared world
   CHILD_AGE: 14,
 };
 /** The attack of a hero of this make with ordinary gear: what `BASIC` is measured against. */
@@ -32,7 +32,7 @@ export class Town {
   child(id) { const w = this.who.get(id); return !!w && w.child; }
   down(id, now) { const s = this.hurt.get(id); return !!s && s.back > now; }
   hp(id) { const s = this.hurt.get(id); return s ? s.hp : LIFE.MAX; }
-  /** Player `by` hits id. Returns null when nothing happens (nobody, a child, already down), else { hp, d } and `back` when they fell. */
+  /** Player `by` hits id. Returns null when nothing happens (nobody, a child, already down), else { hp, d } and `fell` on an immediate respawn. */
   hit(id, by, n, level, kind, now) {
     if (!this.has(id) || this.child(id)) return null;
     let s = this.hurt.get(id);
@@ -44,8 +44,8 @@ export class Town {
     const full = Math.min(want, f.v), d = Math.min(s.hp, Math.max(1, Math.round(full + (want - full) * LIFE.THIN)));
     f.v -= full; s.last = now; s.hp -= d;
     if (s.hp > 0) return { hp: s.hp, d };
-    s.back = now + LIFE.DOWN; s.from.clear();
-    return { hp: 0, d, back: s.back };
+    this.hurt.delete(id);
+    return { hp: 0, d, fell: true };
   }
   /** About once a second. Returns { mend: [[id, hp]], back: [id] }: who got better, who is here again. */
   tick(now) {

@@ -93,8 +93,8 @@ export function addTown(SAY, { hitCap, HIT_RATE }) {
     if (m.n > cap * 3) return link.trouble(10, 'villager hit forged');
     const r = townOf(room).t.hit(m.i, p.slot, Math.min(m.n, cap), sheet.level, k, now);
     if (!r) return undefined;
-    if (!r.back) return room.cast({ t: 'vh', a: 'hit', i: m.i, hp: r.hp, d: r.d, p: p.slot, f: m.f });
-    room.cast({ t: 'vh', a: 'down', i: m.i, p: p.slot, d: r.d, ms: r.back - now });
+    if (!r.fell) return room.cast({ t: 'vh', a: 'hit', i: m.i, hp: r.hp, d: r.d, p: p.slot, f: m.f });
+    room.cast({ t: 'vh', a: 'down', i: m.i, p: p.slot, d: r.d, ms: 0 });
     const at = v.plan || v.run ? { id: v.id, x: p.x, z: p.z } : v, saw = room.town.j.fell(at, p.slot, upAndAbout(room, now), now);      // somebody who walks about fell where the culprit stands
     return saw ? room.cast({ t: 'vh', a: 'saw', ...saw }) : undefined;
   };

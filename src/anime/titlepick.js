@@ -1,4 +1,5 @@
 // Preview one character and choose a public name before entering the world.
+import { perk } from '../mount/perks.js';
 import { randomName } from '../wardrobe/random.js';
 import { G, on, emit, getBootSave, heightAt } from '../core.js';
 import { account } from '../account.js';
@@ -29,6 +30,7 @@ const photos = new Map();
 export const rosterPortrait = id => photos.get(id);
 
 // Photograph only visible entries, one at a time, with the game's existing model renderer.
+let scanPortraits = true;
 function portraits() {
   if (!shoot) return;
   if (photo) {
@@ -41,12 +43,14 @@ function portraits() {
     }
     return;
   }
+  if (!scanPortraits) return;
+  scanPortraits = false;
   for (const i of matches) {
     if (i < 4) continue;
     const tile = row.children[i];
     if (tile.offsetLeft > row.scrollLeft + row.clientWidth) break;
     if (tile.offsetLeft + tile.offsetWidth < row.scrollLeft) continue;
-    if (!photos.has(ORDER[i])) { photo = makeAvatar(form(ORDER[i]), G.three.scene, { portrait: true }); break; }
+    if (!photos.has(ORDER[i])) { scanPortraits = true; photo = makeAvatar(form(ORDER[i]), G.three.scene, { portrait: true }); break; }
   }
 }
 function showCreature(id, dt) {
@@ -59,11 +63,80 @@ function showCreature(id, dt) {
   preview.show(true); preview.update(dt);
 }
 
-const LINE = { npc_elder_wick: 'Village elder · Grandma Apu', npc_sabina_crook: 'Lamplighter · Grandma Yi', npc_dave: 'Church choir · Dave', npc_julie: 'Church choir · Julie', npc_brannoc: 'Smith · Baker on the side', shivmel: 'Winged desert camel', npc_felele: 'Sniper · Hold attack for a piercing shot', shijade: 'Jade moth fox', kellers: 'Peach cloud bunny', somfong: 'Sunset owl seal', npc_magda_thole: 'Lighthouse bear', npc_rook_dannick: 'Carved wooden guard', npc_quill_haverby: 'Scholar of ruins', npc_cobb_merriday: 'Traveling coffee maker', enemy_zean: 'Knitting monster · Cross Stitch', npc_rachel: 'Keeper of maps and old stones', npc_ash: 'Post rider · Bramble', npc_cindy: 'Bike builder · Shop bike', npc_brindle: 'Merchant · With Mr. Brianton', brianton: 'Pack snail · Sorrel’s moves', sorrel: 'Fire sword · Close combat', maren: 'Briar glaive · Healing', niv: 'Frost bow · Long range', tock: 'Storm orbs · Area attacks' };
+const LINE = { npc_elder_wick: 'Village elder · Grandma Apu', npc_sabina_crook: 'Lamplighter · Grandma Yi', npc_dave: 'Bard · Church choir', npc_julie: 'Church choir · Julie', npc_brannoc: 'Smith · Baker on the side', shivmel: 'Winged desert camel', npc_felele: 'Sniper · Hold attack for a piercing shot', shijade: 'Jade moth fox', kellers: 'Peach cloud bunny', somfong: 'Sunset owl seal', npc_magda_thole: 'Lighthouse bear', npc_rook_dannick: 'Carved wooden guard', npc_quill_haverby: 'Scholar of ruins', npc_cobb_merriday: 'Traveling coffee maker', enemy_zean: 'Knitting monster · Cross Stitch', npc_rachel: 'Keeper of maps and old stones', npc_ash: 'Post rider · Bramble', npc_cindy: 'Bike builder · Shop bike', npc_brindle: 'Merchant · With Mr. Brianton', brianton: 'Pack snail · Sorrel’s moves', sorrel: 'Fire sword · Close combat', maren: 'Briar glaive · Healing', niv: 'Frost bow · Long range', tock: 'Storm orbs · Area attacks' };
 let matches = ORDER.map((_, i) => i);
 
-const S = { sel: 1, edited: false, fresh: true, last: null, names: {}, checked: false, shown: false, pad: {}, down: null, t: 0, cast: null, lineT: 0 };
+const S = { sel: 1, companion: '', edited: false, fresh: true, last: null, names: {}, checked: false, shown: false, pad: {}, down: null, t: 0, cast: null, lineT: 0 };
 let box = null, tagInput = null, jump = null, row = null, line = null, input = null, msg = null, tag = null;
+
+function matchesCast(id, q) {
+  if (q === 'friends' || q === 'friend') return featured.has(id);
+  const d = entry(id);
+  return [d.name, d.meme && 'brain rot brainrot memes', aliases[id], LINE[id], d.line,
+    d.boss && 'boss', d.enemy && 'enemy', d.npc && 'npc', HEROES[id] && 'hero']
+    .filter(Boolean).join(' ').toLowerCase().includes(q);
+}
+
+// Choosing a pet must never replace the player, including when their names match.
+let petButton, petDialog, weaponChoice;
+function showPetName() {
+  if (!petButton) return;
+  const name = S.companion ? entry(S.companion).name : 'Classic';
+  petButton.querySelector('span').textContent = name;
+  petButton.setAttribute('aria-label', 'Choose pet · ' + name);
+  petButton.title = 'Choose pet · ' + name;
+}
+
+function pickPet() {
+  petDialog = document.createElement('dialog');
+  petDialog.className = 'tp-pets';
+  petDialog.setAttribute('aria-labelledby', 'tp-pets-title');
+  petDialog.innerHTML = '<header><h2 id="tp-pets-title">Choose a pet</h2><button type="button" aria-label="Close pet picker">×</button></header>' +
+    '<p>Your pet follows you. Press Z or tap the cat button to ride or hop down.</p>' +
+    '<input type="search" aria-label="Search pets" autocomplete="off" placeholder="Search by name or role" autofocus>' +
+    '<div class="tp-pet-list"></div><p role="status" hidden>No matches. Try another name.</p>';
+  const dialog = petDialog, search = dialog.querySelector('input'), list = dialog.querySelector('.tp-pet-list');
+  const options = ['', ...ORDER].map(id => {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.setAttribute('aria-pressed', String(id === S.companion));
+    const d = id && entry(id);
+    const label = document.createElement('strong'), role = document.createElement('small');
+    label.textContent = id ? d.name : 'Classic';
+    role.textContent = !id ? 'Slime & Cat Horse' : LINE[id] || (HEROES[id] ? 'Hero' : d.boss ? 'Mini boss' : d.npc ? 'Villager' : d.enemy ? 'Enemy' : 'Creature');
+    if (id) role.textContent = perk(id).label;
+    item.append(label, role);
+    item.onclick = () => { S.companion = id; showPetName(); dialog.close(); };
+    list.appendChild(item);
+    return { id, item };
+  });
+  dialog.querySelector('header button').onclick = () => dialog.close();
+  dialog.onclose = () => { dialog.remove(); if (petDialog === dialog) petDialog = null; };
+  search.oninput = () => {
+    const q = search.value.toLowerCase().trim();
+    for (const { id, item } of options) {
+      item.hidden = !(id ? matchesCast(id, q) || perk(id).label.toLowerCase().includes(q) : 'classic slime cat horse'.includes(q));
+    }
+    dialog.querySelector('[role="status"]').hidden = options.some(o => !o.item.hidden);
+    list.scrollTop = 0;
+  };
+  dialog.onkeydown = e => {
+    const visible = options.filter(o => !o.item.hidden);
+    if (e.key === 'Enter' && e.target === search) {
+      e.preventDefault();
+      const q = search.value.trim().toLowerCase();
+      if (q) (visible.find(o => o.id && entry(o.id).name.toLowerCase() === q) || visible[0])?.item.click();
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const idx = visible.findIndex(o => o.item === e.target);
+      const next = e.key === 'ArrowDown' ? idx + 1 : idx - 1;
+      if (next < 0) search.focus(); else visible[next]?.item.focus();
+    }
+  };
+  document.body.appendChild(dialog);
+  dialog.showModal();
+  list.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
+}
 
 function build() {
   if (box || typeof document === 'undefined') return;
@@ -84,12 +157,9 @@ function build() {
   jump.setAttribute('aria-label', 'Search characters'); jump.autocomplete = 'off';
   jump.oninput = () => {
     const q = jump.value.trim().toLowerCase();
-    const friendsOnly = q === 'friends' || q === 'friend';
-    matches = [];
+    scanPortraits = true; matches = [];
     ORDER.forEach((id, i) => {
-      const d = entry(id);
-      const label = [d.name, d.meme && 'brain rot brainrot memes', aliases[id], LINE[id], d.line, d.boss && 'boss', d.enemy && 'enemy', d.npc && 'npc', HEROES[id] && 'hero'].filter(Boolean).join(' ');
-      const hit = friendsOnly ? featured.has(id) : label.toLowerCase().includes(q);
+      const hit = matchesCast(id, q);
       row.children[i].hidden = !hit;
       if (hit) matches.push(i);
     });
@@ -111,7 +181,23 @@ function build() {
     else return;
     e.preventDefault(); e.stopPropagation();
   };
-  box.querySelector('.tp-name').after(jump);
+  petButton = document.createElement('button');
+  petButton.className = 'tp-pet'; petButton.type = 'button';
+  petButton.setAttribute('aria-haspopup', 'dialog');
+  petButton.innerHTML = 'Pet <span></span> ▾';
+  petButton.onclick = pickPet;
+  showPetName();
+  weaponChoice = document.createElement('select');
+  weaponChoice.className = 'tp-pet tp-weapon';
+  weaponChoice.setAttribute('aria-label', 'Starting weapon');
+  for (const type of ['', 'sword', 'hammer', 'broom', 'bow', 'focus', 'glaive', 'spear']) {
+    const label = type ? type[0].toUpperCase() + type.slice(1) : 'Weapon · Auto';
+    weaponChoice.add(new Option(label + (['sword', 'hammer'].includes(type) ? ' · Parry' : ''), type));
+  }
+  box.querySelector('.tp-name').after(jump, petButton, weaponChoice);
+  const rescan = () => { scanPortraits = true; };
+  row.addEventListener('scroll', rescan, { passive: true });
+  new ResizeObserver(rescan).observe(row);
   row.addEventListener('click', (e) => { const b = e.target.closest('.tp-h'); if (b) select(+b.dataset.i, true); });
   import('../creator/photo.js').then(m => { shoot = m.photographFigure; });
   box.querySelector('.tp-prev').onclick = () => select(S.sel - 1, true);
@@ -211,9 +297,9 @@ function go() {
 }
 
 function onKey(e) {
-  if (!visible()) return;
+  if (petDialog?.open || !visible()) return;
   const k = e.code, inField = document.activeElement === input;
-  if (inField || document.activeElement === tagInput || document.activeElement === jump) return;          // typing a name: keys are letters
+  if (inField || document.activeElement === weaponChoice || document.activeElement === tagInput || document.activeElement === jump) return;          // typing a name: keys are letters
   if (k === 'Home') select(matches[0]);
   else if (k === 'End') select(matches.at(-1));
   else if (k === 'ArrowLeft' || k === 'KeyA') select(S.sel - 1);
@@ -225,7 +311,7 @@ function onKey(e) {
 
 // A tap or click on one of the figures chooses them (not a drag, not on a button or field).
 function onPointerUp(e) {
-  if (!visible() || !S.down) return;
+  if (petDialog?.open || !visible() || !S.down) return;
   if (Math.hypot(e.clientX - S.down.x, e.clientY - S.down.y) > 12) return;
   if (e.target.closest && e.target.closest('button,a,input,select,textarea,.tp,.title-actions,.toasts')) return;
   const cam = G.three && G.three.camera; if (!cam) return;
@@ -264,7 +350,7 @@ function pollPad() {
 function readSave() {
   if (jump?.value) {
     jump.value = '';
-    matches = ORDER.map((_, i) => i);
+    scanPortraits = true; matches = ORDER.map((_, i) => i);
     for (const tile of row.children) tile.hidden = false;
     row.classList.remove('empty');
   }
@@ -272,6 +358,8 @@ function readSave() {
   let d = null; try { d = getBootSave(); } catch (err) { d = null; }
   const p = d && d.party;
   S.saved = cleanShape(d?.world?.shape);
+  S.companion = ORDER.includes(d?.world?.companion) ? d.world.companion : '';
+  showPetName();
   if (!d) { S.fresh = true; return; }
   S.fresh = false;
   const id = p && Array.isArray(p.members) ? p.members[p.active | 0] || p.members[0] : null;
@@ -289,19 +377,18 @@ export function update(dt, cast) {
   build(); if (!box) return;
   S.cast = cast; S.t += dt;
   if (!S.checked || S.stale) readSave();
-  box.style.display = 'flex';
   if (!S.shown) {                                                    // the save may have been read early by chosen(); the screen follows here
-    S.shown = true; S.edited = false;
+    box.style.display = 'flex'; scanPortraits = true; S.shown = true; S.edited = false;
     input.value = account.name.split('#')[0] || S.last?.name || (S.suggestion ??= randomName()); box.classList.toggle('saved', !S.fresh);
     box.querySelector('.tp-row').setAttribute('aria-label', S.fresh ? 'First hero' : 'Continue as'); select(S.sel);
   }
   const show = visible(), fresh = S.fresh;
   box.style.display = show ? 'flex' : 'none';
   document.body.classList.toggle('tp-on', show);
-  if (show) pollPad(); else S.pad = {};
+  if (show && !petDialog?.open) pollPad(); else S.pad = {};
   const forward = ORDER[S.sel];
   if (show) {
-    portraits();
+    if (!petDialog?.open) portraits();
     showCreature(forward, dt);
   }
   if (show && (S.lineT -= dt) <= 0) { S.lineT = 0.5; checkFigure(); }
@@ -342,6 +429,7 @@ export function update(dt, cast) {
 }
 
 export function hide() {
+  if (petDialog?.open) petDialog.close();
   if (preview) { preview.dispose(); preview = null; }
   if (photo) { photo.dispose(); photo = null; }
   if (!box || box.style.display === 'none' && tag.style.display === 'none') return;
@@ -353,7 +441,7 @@ export function chosen() {
   if (!S.checked) readSave();
   const id = ORDER[S.sel];
   const name = cleanName(input?.value) || S.last?.name || (S.suggestion ??= randomName());
-  return { id: id === 'npc_felele' ? 'niv' : KIND[id] ? 'sorrel' : id, name, tag: tagInput?.value, shape: form(id), fresh: S.fresh, last: S.last?.id };
+  return { id: id === 'npc_felele' ? 'niv' : KIND[id] ? 'sorrel' : id, name, tag: tagInput?.value, shape: form(id), companion: S.companion, weapon: weaponChoice?.value || '', fresh: S.fresh, last: S.last?.id };
 }
 
 G.sys.titlepick = { update, hide, chosen };

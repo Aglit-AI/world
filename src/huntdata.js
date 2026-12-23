@@ -20,7 +20,7 @@ export const HUNT_TUNE = {
   saveVersion: 1,
   coreId: 900001,                      // G.enemies id of the single beast entity
   // --- what kind of blow each weapon type lands (index into part.zone: edge / haft / point)
-  blow: { sword: 'edge', glaive: 'edge', spear: 'point', bow: 'point', focus: 'haft' },
+  blow: { hammer: 'haft', sword: 'edge', glaive: 'edge', spear: 'point', bow: 'point', focus: 'haft' },
   blowOverride: { 'maren:n4': 'haft', 'maren:plunge': 'haft', 'sorrel:plunge': 'haft' }, // '<hero>:<anim or kind>'
   // how much of the part's zone a hit feels (the rest counts as 1.0): bursts and fields care less where they land
   zoneShare: { normal: 1, charged: 1, plunge: 1, skill: 0.6, ult: 0.5, field: 0.35, dot: 0, reaction: 0.35, drone: 0.6, orbit: 0.6, proc: 0.5 },
@@ -66,7 +66,7 @@ export const HUNT_TUNE = {
   // The hunt adds what a parry is worth against a beast, one habit per hero. fallback = used only while G.sys.defence is missing.
   guard: {
     parryDaze: 0.5, cleanVigor: 3,       // daze per point of parry poise; vigor the beast loses to a clean dodge
-    fallback: { window: 0.25, perfect: 0.10, whiff: 0.35 },
+    fallback: { window: 0.17, perfect: 0.07, whiff: 0.35 },
     maren:  { kind: 'brace',   name: 'Brace',       after: 0.2, chip: 0.15, stamina: 12, staminaPerDmg: 10, arc: 2.2, move: 0.35, text: 'Keep the parry held and she plants the glaive: only 15% of a blow from the front comes through, at the price of stamina.' },
     sorrel: { kind: 'riposte', name: 'Riposte',     mul: 1.35, dur: 3, text: 'After a parry, three seconds of sword hits bite 35% deeper.' },
     niv:    { kind: 'spring',  name: 'Light Feet',  stamina: 25, partDmg: 0.35, dur: 3, text: 'A parry gives back 25 stamina, and for three seconds her arrows crack parts 35% faster.' },
@@ -81,7 +81,7 @@ export const HUNT_TUNE = {
       { id: 'spent',  name: 'Spent',  min: 0,  atk: -0.30, recoil: true, color: '#8a5a5a' },
     ],
     wearByZone: [[0.80, 0.5], [0.55, 1], [0.35, 2], [0, 3]],      // [zone multiplier at least, wear per hit]
-    weapon: { sword: 1, glaive: 1.2, spear: 1, bow: 0.5, focus: 0.4 },
+    weapon: { hammer: 1.2, sword: 1, glaive: 1.2, spear: 1, bow: 0.5, focus: 0.4 },
     recoilStun: 0.34, hone: { stroke: 0.65, strokes: 3, gain: 17, move: 0.35 } },
   // --- tracking
   trail: { need: 100, watch: 2, watchR: 60, lampwardMin: 25, senseR: 34, pulseCd: 6, readR: 2.4, signs: [10, 14], livePrints: 64, freshDecay: 0 },

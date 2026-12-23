@@ -1,0 +1,14 @@
+// Only predefined titles travel over the wire. An enemy id resolves to the
+// same public name in every client, never to text from a save file.
+import { ENEMIES, BOSSES } from './data.js';
+
+export const titles = new Map([
+  ['tide', { name: 'He Who Drowned and Was Reborn', hint: 'Run out of breath and return to shore.', effect: '+25% health · −10% attack', stats: { hpPct: 0.25, atkPct: -0.1 } }],
+  ['iris', { name: 'The Relentless Florist', hint: 'Gather a purple iris.', effect: '+12 defense · +5% speed', stats: { def: 12, moveSpd: 0.05 } }],
+  ['ride', { name: 'Questionable Transportation', hint: 'Ride a companion.', effect: '+12% speed · −10% defense', stats: { moveSpd: 0.12, defPct: -0.1 } }],
+  ['counter', { name: 'Return to Sender', hint: 'Land a perfect counter.', effect: '+8% critical chance · −10% health', stats: { crit: 0.08, hpPct: -0.1 } }],
+]);
+export const sweep = { name: 'He Who Slayed … With a Broom', hint: 'Defeat a monster with a broom strike.', effect: '+30 attack · −15% defense', stats: { atk: 30, defPct: -0.15 } };
+for (const [id, enemy] of Object.entries({ ...ENEMIES, ...BOSSES })) {
+  titles.set('sweep_' + id, { ...sweep, name: 'He Who Slayed ' + enemy.name + ' With a Broom' });
+}

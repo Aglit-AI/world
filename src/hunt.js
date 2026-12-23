@@ -25,7 +25,7 @@ import {
 import * as beasts from './beasts.js';
 import * as drama from './worldboss/drama.js';
 import * as together from './hunts/together.js';
-import { kitOf, weaponTypeOf } from './arms.js';
+import { canParry, equippedType, kitOf, weaponTypeOf } from './arms.js';
 import * as gear from './huntgear.js';
 import * as huntui from './huntui.js';
 
@@ -834,7 +834,7 @@ function strike(b, shape, spec) {
   const hero = activeHeroId(), p = G.player, core = R.core, combat = G.sys.combat, op = opName(spec.op), kind = ANSWER_KIND[op] || null;
   let dmg = spec.dmg === undefined ? 1 : spec.dmg, element = spec.element || 'none', knock = spec.knock === undefined ? 4 : spec.knock, heavy = !!spec.heavy, result = '', braced = false;
   // built-in parry, only while the timed defence layer is missing
-  if (!defence() && H.guardT > 0 && kind && ANSWERS[kind] === 'parry') { builtInParry(); result = 'guarded'; }
+  if (!defence() && H.guardT > 0 && canParry(equippedType(hero)) && kind && ANSWERS[kind] === 'parry') { builtInParry(); result = 'guarded'; }
   // (1) Maren's brace
   if (!result && H.bracing) {
     const from = Math.atan2(shape.x - p.pos.x, shape.z - p.pos.z), g = GUARD.maren;
@@ -1097,7 +1097,7 @@ function onCleanDodge(e) {
 }
 function bracePress() {
   H.braceKey = true; H.braceHeld = 0;
-  if (defence() || H.whiffT > 0 || !fighting() || G.player.action) return;
+  if (defence() || !canParry(equippedType(activeHeroId())) || H.whiffT > 0 || !fighting() || G.player.action) return;
   H.guardT = GUARD.fallback.window; H.guardAge = 0; H.whiffT = GUARD.fallback.window + GUARD.fallback.whiff;
 }
 function braceRelease() { H.braceKey = false; H.braceHeld = 0; if (H.bracing) endBrace(); }

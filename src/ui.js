@@ -23,8 +23,10 @@ import {
   QUEST_OBJECT_MAP,
 } from './data.js';
 import { faceOf, onFace } from './anime/portraits.js';
-import { canParry, kitOf, weaponTypeOf, weaponTypes } from './arms.js';
+import { canParry, equippedType, kitOf, weaponTypeOf, weaponTypes } from './arms.js';
 import * as login from './account.js';
+import { titles as earnedLabels } from './title-data.js';
+import { titleOptions, equipTitle } from './titles.js';
 
 const HAS_DOM = typeof document !== 'undefined';
 
@@ -115,6 +117,8 @@ const GLYPHS = {
   lumen: 'a:M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z|b@12,12,2',
   none: 'a@12,12,7.5|b@12,12,3.2',
   // gear
+  broom: 'a:M20 3L10 13|a:M7 12l5 5-5 5-5-5z',
+  hammer: 'a:M4 7l5-5 12 12-5 5z|a:M2 19l9-9 3 3-9 9z',
   sword: 'a:M19.5 2.5l2 2L10 16l-2.5.5.5-2.5z|a:M5.2 14.2l4.6 4.6-1.8 1.8-1.6-1.6-2.6 2.6-1.4-1.4 2.6-2.6-1.6-1.6z',
   bow: 'o:M7.5 2.5c9 3.5 9 15.5 0 19|s:M7.5 2.5c9 3.5 9 15.5 0 19|l:M7.5 2.5v19M2.5 12h18.5M21 12l-3.2-2.5M21 12l-3.2 2.5',
   focus: 'l:M3.5 15.5c3-6 11-10 17-7|a@12,12,5.2|b@19.5,7.5,1.8|w:M9.6 10.6c.6-1 1.6-1.6 2.8-1.6',
@@ -1280,11 +1284,14 @@ function updateWorldLayer(dt) {
   if (!beginProjection()) return;
   updateFloats(dt);
   const p = G.player.pos, net = G.sys.net;
-  const height = G.sys.shapes?.avatar()?.tall || HEROES[G.player.heroId]?.model.height || 1.7;
-  const showName = G.mode === 'play' && project(p.x, p.y + height + (G.player.ride ? 1.15 : 0.24), p.z);
+  const avatar = G.sys.shapes?.avatar();
+  const height = avatar?.st.riderTop ?? avatar?.tall ?? ((HEROES[G.player.heroId]?.model.height || 1.7) * (G.player.ride ? 0.64 : 1) + (G.player.ride?.h || 0));
+  const showName = G.mode === 'play' && project(p.x, p.y + height + 0.24, p.z);
   wl.playerTag.hidden = !showName;
   if (showName) {
     const name = net?.live ? net.name : login.account.name || (G.sys.names?.playerName() || 'Traveler') + '#TRAV';
+    const label = earnedLabels.get(G.world.title)?.name || '';
+    if (wl.playerTag.dataset.rank !== label) wl.playerTag.dataset.rank = label;
     if (wl.playerTag.textContent !== name) wl.playerTag.textContent = name;
     setTx(wl.playerTag, 'translate3d(' + r2(_px) + 'px,' + r2(_py) + 'px,0) translate(-50%,-100%)');
   }
@@ -1718,7 +1725,7 @@ SCREENS.pause = { render() {
   const count = (o) => { let n = 0; for (const k in o) n++; return n; };
   let links = '';
   for (const j of JOURNAL) links += '<button class="btn" data-act="goto" data-arg="' + j + '">' + icon(MENU_META[j][1], 'var(--gold)') + MENU_META[j][0] + '</button>';
-  const keys = [['WASD', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['LMB', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword, glaive or spear'],
+  const keys = [['WASD', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['LMB', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
     ['E', 'Skill'], ['Q', 'Ultimate'], ['Tab', 'Potion · 5 for the next'], ['X', 'Change weapon (Shift + wheel) · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe']];
   let kh = '';
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
@@ -1860,6 +1867,21 @@ function gearPicker(heroId, slot) {
   if (!list.length) h += '<div class="empty">Nothing of that kind in the satchel yet.</div>';
   return h + '</div>';
 }
+function characterTitles() {
+  const options = titleOptions(), active = options.find(t => t.unlocked && t.id === G.world.title);
+  const choices = [{ id: '', name: 'No title', description: 'Show your name alone.', unlocked: true }, ...options];
+  const rows = choices.map(t => {
+    const selected = t.id === (active?.id || '');
+    return '<button type="button" data-act="wearTitle" data-arg="' + esc(t.id) + '" aria-pressed="' + selected + '"' + (t.unlocked ? '' : ' disabled') + '>' +
+      '<b>' + esc(t.name) + '</b><span>' + (selected ? 'Equipped' : t.unlocked ? 'Equip' : 'Locked') + '</span><small>' + esc(t.description) + '</small></button>';
+  }).join('');
+  return '<details class="char-titles"><summary>Title · <strong>' + esc(active?.name || 'None') + '</strong></summary>' + rows + '</details>';
+}
+ACT.wearTitle = id => {
+  if (!equipTitle(id)) return toast('This title is still locked.', 'warn');
+  renderMenuBody(false);
+  menu.body.querySelector('.char-titles summary')?.focus({ preventScroll: true });
+};
 SCREENS.character = { render() {
   let id = menu.sel.hero;
   if (!id || !G.party.heroes[id] || !G.party.heroes[id].unlocked) id = menu.sel.hero = core.activeHeroId();
@@ -1876,8 +1898,8 @@ SCREENS.character = { render() {
   return '<div class="char">' + heroTabs(id) + '<div class="char-main scroll" data-scroll="cm" style="--hc:' + d.colors.ui + '">' +
     '<div class="char-head"><div class="char-port">' + heroPortrait(id) + '</div><div><div class="char-name">' + esc(creature?.name || d.fullName) + '</div><div class="char-title">' + esc(creature ? d.name + ' · ' + d.title : d.title) + '</div>' +
     (G.sys.wardrobe ? '<button class="btn" data-act="wardrobe">Wardrobe</button>' : '') +
-    '<div class="char-tags"><span class="chip">' + icon(d.element, el0.color) + el0.name + '</span><span class="chip">' + icon(armed, 'var(--gold)') + cap(armed) + '</span><span class="chip">' + (canParry(armed) ? 'Parry or dodge' : 'Dodge') + '</span></div></div></div>' +
-    login.savePanel(esc) +
+    '<div class="char-tags"><span class="chip">' + icon(d.element, el0.color) + el0.name + '</span><span class="chip">' + icon(armed, 'var(--gold)') + cap(armed) + '</span><span class="chip">' + (canParry(equippedType(id)) ? 'Parry or dodge' : 'Dodge') + '</span></div></div></div>' +
+    characterTitles() + login.savePanel(esc) +
     '<div class="stats">' + sr + '</div><blockquote>“' + esc(d.quote) + '”</blockquote><p class="bio">' + esc(d.bio) + '</p></div>' +
     '<div class="char-side scroll" data-scroll="cs">' + side + '</div></div>';
 } };

@@ -27,16 +27,25 @@ const TEXT = {
 for (const id of HERO_IDS) { const h = HEROES[id]; if (!STYLES.has(h.weaponType)) addStyle(h.weaponType, { normal: h.normal, charged: h.charged, plunge: h.plunge, element: h.element, text: TEXT[h.weaponType] }); }
 addStyle('spear', SPEAR);                                    // nobody's own: every hero may carry one (SPEARS.md)
 
+// The short hammer uses the one-handed swings with extra weight behind each impact.
+addStyle('broom', { ...STYLES.get('glaive'), text: 'Sweeps a wide arc with the bristles.' });
+const blade = STYLES.get('sword');
+const crush = a => ({ ...a, hits: a.hits.map(hit => ({ ...hit, poise: (hit.poise || 0) * 1.3 })) });
+addStyle('hammer', { ...blade, normal: blade.normal.map(crush), charged: crush(blade.charged),
+  text: 'Spins into two heavy hammer strikes, staggering nearby foes.' });
+
 export const knownType = (type) => typeof type === 'string' && STYLES.has(type);
 export const weaponTypes = () => [...STYLES.keys()];
-// Only weapons with a blade or shaft can turn a blow. Unknown styles opt in explicitly.
-export const canParry = (type) => type === 'sword' || type === 'glaive' || type === 'spear';
+export const canParry = (type) => type === 'sword' || type === 'hammer';
 export const isRanged = (type) => { const s = STYLES.get(type); return !!s && s.normal[0].hits[0].shape.type === 'proj'; };
 
-export function weaponTypeOf(heroId) {
-  if (G.world?.shape?.s === 'npc_felele' && heroId === G.player?.heroId) return 'bow';
+export function equippedType(heroId) {
   const h = G.party && G.party.heroes && G.party.heroes[heroId], w = h && weaponByUid(h.weapon), d = w && WEAPONS[w.id];
-  return d && STYLES.has(d.type) ? d.type : (HEROES[heroId] || HEROES.sorrel).weaponType;
+  return d && STYLES.has(d.type) ? d.type : null;
+}
+
+export function weaponTypeOf(heroId) {
+  return equippedType(heroId) || (HEROES[heroId] || HEROES.sorrel).weaponType;
 }
 
 export function kitOf(heroId, type = weaponTypeOf(heroId)) {

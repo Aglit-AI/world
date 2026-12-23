@@ -98,7 +98,7 @@ const hide = () => paint('', '');
 export function start(o = {}) {
   if (!rig || run) return false;
   if (!api.armedForParry()) {
-    emit('toast', { text: 'Equip a sword, glaive or spear to practise parrying.' });
+    emit('toast', { text: 'Equip a sword or hammer to practise parrying.' });
     return false;
   }
   if (o.at) place(o.at.x, o.at.z, o.at.yaw);

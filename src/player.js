@@ -14,6 +14,7 @@
 //   6. camera
 //   7. init / events / public API
 // =============================================================================
+import { perk } from './mount/perks.js';
 import * as THREE from 'three';
 import { wings } from './shapes/flight.js';
 import {
@@ -303,7 +304,24 @@ function buildWeapon(spec, k) {
   const gem = new THREE.Mesh(gOcta(), gemMat);
   const spinners = [];
   let lit = null;
-  if (type === 'sword') {
+  if (type === 'broom') {
+    cyl(bone, '#99512d', 0, 0.23 * k, 0, 0.024 * k, 1.66 * k, 1);
+    for (let i = -4; i <= 4; i++) {
+      const straw = part(gCyl(1.65, 6), i % 2 ? '#e5ad55' : '#ffc971', {
+        x: i * 0.036 * k, y: 1.15 * k, sx: 0.036 * k, sy: 0.43 * k, sz: 0.064 * k, rz: -i * 0.055 });
+      bone.parts.push(straw);
+    }
+    box(bone, '#853431', 0, 1.02 * k, 0, 0.32 * k, 0.074 * k, 0.13 * k);
+    gem.scale.setScalar(0.038 * k); gem.position.y = -0.6 * k;
+    tip.position.set(0, 1.37 * k, 0);
+  } else if (type === 'hammer') {
+    cyl(bone, dark, 0, 0.34 * k, 0, 0.029 * k, 0.94 * k, 1);
+    box(bone, a, 0, 0.72 * k, 0, 0.46 * k, 0.24 * k, 0.21 * k);
+    for (const side of [-1, 1]) box(bone, b, side * 0.2 * k, 0.72 * k, 0, 0.075 * k, 0.29 * k, 0.25 * k);
+    lit = new THREE.Mesh(gBox(), litMat); lit.scale.set(0.055 * k, 0.25 * k, 0.22 * k); lit.position.y = 0.72 * k;
+    gem.scale.setScalar(0.05 * k); gem.position.y = -0.115 * k;
+    tip.position.set(0, 0.86 * k, 0);
+  } else if (type === 'sword') {
     bone.parts.push(part(gCyl(1, 4), a, { y: 0.5 * k, sx: 0.05 * k, sy: 0.72 * k, sz: 0.013 * k }));          // diamond-section blade
     bone.parts.push(part(gCone(4), a, { y: 0.93 * k, sx: 0.05 * k, sy: 0.14 * k, sz: 0.013 * k }));            // point
     box(bone, b, 0, 0.115 * k, 0, 0.3 * k, 0.045 * k, 0.06 * k);                                              // guard
@@ -896,6 +914,10 @@ export function buildHumanoid(model, opts) {
     rig, body: body.g, torso: torso.g, head: head.g, armL: armL.g, armR: armR.g, foreL: foreL.g, foreR: foreR.g,
     legL: legL.g, legR: legR.g, shinL: shinL.g, shinR: shinR.g, handL, handR, backMount, focusMount, focusBase,
     weapon, weaponShown: true, stowed: false, kite, kiteOn: false, kiteS: 0,
+    releaseAppearance() {
+      faceTex.dispose(); faceMesh.material.dispose();
+      for (const w of new Set([h.weapon, ...Object.values(h.arsenal || {})])) w?.gemMat?.dispose();
+    },
     faceTex, faceCy: cy, mood: 'neutral', moodT: 0, blinkT: 1 + rng() * 3, blinkOn: 0, talkT: 0, talkOpen: false,
     sways, lights, seed: rng() * 10,
     pose: new Float32Array(NCH), from: new Float32Array(NCH), target: new Float32Array(NCH),
@@ -939,8 +961,8 @@ function setStowed(h, stowed) {
   }
   if (!stowed) { (w.type === 'bow' ? h.handL : h.handR).add(o); return; }
   h.backMount.add(o);
-  if (w.type === 'sword') { o.rotation.z = 2.55; o.position.set(0.22 * k, 0.32 * k, 0); }
-  else if (w.type === 'glaive' || w.type === 'spear') { o.rotation.z = 0.32; o.position.set(-0.06 * k, -0.3 * k, 0); }
+  if (w.type === 'sword' || w.type === 'hammer') { o.rotation.z = 2.55; o.position.set(0.22 * k, 0.32 * k, 0); }
+  else if (w.type === 'broom' || w.type === 'glaive' || w.type === 'spear') { o.rotation.z = 0.32; o.position.set(-0.06 * k, -0.3 * k, 0); }
   else { o.rotation.set(0, HALF_PI, 0.5); o.position.set(0, 0.04 * k, -0.03 * k); }
 }
 
@@ -983,8 +1005,8 @@ const CHN = {
   alx: ALX, aly: ALY, alz: ALZ, el: EL, arx: ARX, ary: ARY, arz: ARZ, er: ER,
   llx: LLX, llz: LLZ, kl: KL, lrx: LRX, lrz: LRZ, kr: KR, wrx: WRX, wry: WRY, wrz: WRZ, fx: FX, fy: FY, fz: FZ, sq: SQ, bz: BZ,
 };
-const GRIP_REST = { sword: 2.3, glaive: 0.2, spear: 0.2, bow: 0.12, focus: 0 };
-const GRIP_REST_Z = { sword: 0.3, glaive: 0, bow: 0, focus: 0 };
+const GRIP_REST = { broom: 0.2, hammer: 2.3, sword: 2.3, glaive: 0.2, spear: 0.2, bow: 0.12, focus: 0 };
+const GRIP_REST_Z = { broom: 0, hammer: 0.3, sword: 0.3, glaive: 0, bow: 0, focus: 0 };
 
 function restPose(p, wtype) {
   p.fill(0);
@@ -1049,7 +1071,7 @@ function poseLoco(h, p, gait) {
   p[TRY] = s * (gait === 0 ? 0.08 : 0.2);
   p[HRY] = -p[TRY] * 0.7; p[HRX] = -p[BRX] * 0.6;
   p[BRZ] = s * 0.03;
-  if (h.wtype === 'sword' && !h.stowed) { p[ARX] = s * arm * 0.4 - 0.2; p[ER] = 0.7; p[WRX] = 2.5; }   // blade trails low
+  if ((h.wtype === 'sword' || h.wtype === 'hammer') && !h.stowed) { p[ARX] = s * arm * 0.4 - 0.2; p[ER] = 0.7; p[WRX] = 2.5; }   // blade trails low
 }
 function poseJump(h, t, p) {
   const u = 1 - (1 - t) * (1 - t);
@@ -1135,7 +1157,7 @@ function poseRoll(h, t, p) {
 function posePlunge(h, t, p) {
   p[BRX] = 0.35; p[HRX] = 0.2;
   p[ARX] = 0.9; p[ER] = 0.6; p[ARY] = 0.3; p[ALX] = 0.9; p[EL] = 0.7; p[ALY] = 0.4;
-  if (h.wtype === 'sword' || h.wtype === 'glaive' || h.wtype === 'spear') p[WRX] = PI + 1.5;
+  if (h.wtype === 'sword' || h.wtype === 'hammer' || h.wtype === 'broom' || h.wtype === 'glaive' || h.wtype === 'spear') p[WRX] = PI + 1.5;
   p[LLX] = 0.6; p[KL] = 1.2; p[LRX] = -0.2; p[KR] = 0.9;
 }
 function poseWave(h, t, p) {
@@ -1308,6 +1330,8 @@ const ATTACKS = {
   },
 };
 addBorrowed(ATTACKS);                                        // skills and bursts with another hero's kind of weapon (armposes.js)
+STANCE.broom = STANCE.glaive; ATTACKS.broom = ATTACKS.glaive;
+STANCE.hammer = STANCE.sword; ATTACKS.hammer = ATTACKS.sword;
 addSpear(STANCE, ATTACKS);                                   // spears/poses.js
 // compile: every key becomes a full pose (rest + stance + overrides)
 (function compileAttacks() {
@@ -1800,7 +1824,10 @@ function stepFly(dt, act) {
   // Space climbs; otherwise the height follows the view: look up to rise, well down to sink, level to keep it
   const look = G.cam.fy, tilt = look > 0.05 ? look - 0.05 : look < -0.42 ? look + 0.42 : 0;
   let up = act.jumpHeld && S.baseT > 0.15 ? FLY.rise : go ? Math.min(FLY.climb, tilt * sp * 1.5) : 0;
-  if (up > 0) up *= clamp((FLY.ceiling - p.y) / 12, 0, 1);
+  if (up > 0) {
+    const lift = perk(G.world.companion)?.lift;
+    up = Math.min(FLY.climb, up * (lift ? 1.3 : 1)) * clamp((FLY.ceiling + (lift ? 25 : 0) - p.y) / 12, 0, 1);
+  }
   v.y = damp(v.y, up, 4.5, dt);
   resolveXZ(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
   const nx = _mv.x, nz = _mv.z, gh = heightAt(nx, nz), floor = Math.max(gh, FLOAT_Y + 0.6);
@@ -1875,6 +1902,7 @@ function drown() {
   P.stamina = P.maxStamina * 0.5; S.exhausted = false;
   emit('toast', { text: 'Out of breath! The tide carries you back to shore.', kind: 'warn' });
   teleport(P.safeX, P.safeZ);
+  emit('player:washedAshore', {});
 }
 
 // ---- state steps ---------------------------------------------------------------------------
@@ -2059,7 +2087,7 @@ function stepGlide(dt, act) {
     v.z = damp(v.z, Math.cos(P.yaw) * sp, 4, dt);
   }
   // sink slowly, or ride the updraft up to its ceiling
-  let vyT = -C.GLIDE_FALL;
+  let vyT = -C.GLIDE_FALL * (perk(G.world.companion)?.lift ? 0.7 : 1);
   if (up) {
     const top = Math.max(gh0, 0) + up.h;
     vyT = p.y < top - 3 ? up.strength : p.y < top ? up.strength * (top - p.y) / 3 : -C.GLIDE_FALL * 0.4;

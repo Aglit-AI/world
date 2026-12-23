@@ -150,7 +150,7 @@ export function kill(m) {
   let e = mobs.get(m.e);
   mobs.delete(m.e);
   if (!e) { if (mine) reward(m); return; }
-  if (mine && !m.fuse) { S.combat.coop.reward(e, seedFor(m.sd || 1, link.you)); if (e.external) S.veyrhowl.coop.fall(e); }
+  if (mine && !m.fuse) { S.combat.coop.reward(e, seedFor(m.sd || 1, link.you), m.by === link.you); if (e.external) S.veyrhowl.coop.fall(e); }
   else if (e.external) S.veyrhowl.coop.fall(e);
   else S.enemies.coop.fade(e, !!m.fuse);
 }

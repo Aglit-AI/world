@@ -3,7 +3,7 @@
 //   get()                the choice kept with the journey: null (the hero), or { s: id, k?: slime look }
 //   The title screen chooses the form once per session. Networking mirrors that choice.
 // The hero stays what they are underneath: same body in the world, same speed, attacks and numbers. The creature is drawn in
-// their place. On a Cat Horse the hero shows again until they get off.
+// their place, including in the saddle.
 // =============================================================================
 import { G, on, emit, getBootSave } from '../core.js';
 import { HERO_IDS } from '../data.js';
@@ -33,16 +33,34 @@ export const isOpen = () => picker.isOpen();
 
 // ---------- me ----------
 const FEEL = { r: 0, up: 0, back: 0, turn: 1 };
+// Every form rides in place of its underlying hero. Creature feet land on the saddle;
+// villagers with a humanoid rig use the same hip solver as the four heroes.
+function saddle(a, height) {
+  const st = a.st;
+  st.rideH = Number.isFinite(height) && st.state !== 'dead' ? height : null;
+  st.riderTop = null;
+  if (st.rideH === null) return a.tall;
+  a.stop();
+  st.state = 'ride'; st.speed = st.vy = st.climb = 0; st.fight = false;
+  st.y += st.rideH;
+  const seated = a.kind.npc && !['brianton', 'npc_magda_thole', 'npc_rook_dannick', 'npc_mikelex'].includes(a.kind.id);
+  st.riderTop = st.rideH + (seated ? 0.64 : 1) * a.tall;
+  return st.riderTop;
+}
 function me(dt) {
   const P = G.player, h = P.model, posing = picker.isOpen();
   if (!mine || !mine.ready || (!h && !posing)) { P.shape = null; return; }
-  const k = mine.kind, st = mine.st; FEEL.r = k.r; FEEL.up = mine.tall * 0.68; FEEL.back = k.cam; FEEL.turn = k.feel.turn; P.shape = P.ride ? null : FEEL;
+  const k = mine.kind, st = mine.st; FEEL.r = k.r; FEEL.up = mine.tall * 0.68; FEEL.back = k.cam; FEEL.turn = k.feel.turn; P.shape = FEEL;
   if (posing) { picker.stand(mine, dt); if (h) veiled.push(h); veiled.push(...picker.aside()); mine.show(true); mine.update(dt); return; }
-  if (P.ride) { mine.show(false); mine.stop(); return; }
   if (k.npc) st.weapon = weaponTypeOf(P.heroId);
   st.x = P.pos.x; st.y = P.pos.y; st.z = P.pos.z; st.yaw = P.yaw; st.vy = P.vel.y; st.state = P.state; st.speed = Math.hypot(P.vel.x, P.vel.z); st.climb = Math.hypot(P.vel.x, P.vel.y, P.vel.z); st.fight = G.combat.inCombat; st.floor = undefined;
+  const top = saddle(mine, P.ride?.h);
+  if (P.ride) {
+    FEEL.up = top - mine.tall * 0.32;
+    FEEL.back += 0.55;
+  }
   const act = P.action; if (st.act && !act && st.act.t > st.act.hit && st.speed > 1) mine.stop();
-  const near = Math.hypot(G.cam.x - st.x, G.cam.y - (st.y + mine.tall * 0.6), G.cam.z - st.z) < k.r + 0.6;
+  const near = Math.hypot(G.cam.x - st.x, G.cam.y - (P.pos.y + top - mine.tall * 0.4), G.cam.z - st.z) < k.r + 0.6;
   veiled.push(h); mine.show(h.visible && !near); mine.update(G.mode === 'menu' && !(G.sys.net && G.sys.net.live) ? 0 : dt, act && st.act ? act.t : undefined);
 }
 
@@ -50,7 +68,7 @@ function me(dt) {
 function drop(slot) { const c = pals.get(slot); if (!c) return; c.a.dispose(); c.f.tall = 0; pals.delete(slot); }
 function others(dt) {
   const net = G.sys.net, live = !!(net && net.live && net.heroes); if (!live) { for (const s of [...pals.keys()]) drop(s); return; }
-  for (const [slot, c] of pals) if (net.heroes.get(slot) !== c.f || !c.f.shape) drop(slot);
+  for (const [slot, c] of pals) if (net.heroes.get(slot) !== c.f || !c.f.shape || c.f.dist > FAR + 30) drop(slot);
   odd++;
   for (const f of net.heroes.all()) {
     if (!f.shape) continue; let c = pals.get(f.slot);
@@ -60,12 +78,14 @@ function others(dt) {
       c.src = f.shape;
     }
     const a = c.a, st = a.st, riding = !!(f.rd && f.rd.r === 1), h = f.shown;
-    if (!a.ready || riding || !h || !f.visible || f.dist > FAR) { a.show(false); f.tall = 0; continue; }
-    f.tall = a.tall; veiled.push(h.root); a.show(true);
+    if (!a.ready || !h || !f.visible || f.dist > FAR) { a.show(false); f.tall = 0; continue; }
+    veiled.push(h.root); a.show(true);
     if (a.kind.npc) st.weapon = h.wtype;
     st.x = f.pos.x; st.y = f.pos.y; st.z = f.pos.z; st.yaw = f.yaw; st.vy = f.vy; st.speed = f.speed; st.state = f.dead ? 'dead' : f.state; st.climb = Math.max(Math.abs(f.vy), f.speed); st.fight = (f.flags & FLAG_COMBAT) !== 0;
-    if (f.did && f.did !== c.act) { c.act = f.did; a.begin(HERO_IDS[f.did.h], f.did.k, f.did.i); }
-    c.acc += dt; const every = !h.onScreen ? 8 : f.dist < 30 ? 1 : f.dist < 60 ? 2 : 4; if ((odd + f.slot) % every) continue;
+    if (f.did && f.did !== c.act) { c.act = f.did; a.begin(HERO_IDS[f.did.h], f.did.k, f.did.i, h.wtype); }
+    const wasRiding = st.rideH != null;
+    f.tall = saddle(a, riding ? f.rideH : null);
+    c.acc += dt; const every = !h.onScreen ? 8 : f.dist < 30 ? 1 : f.dist < 60 ? 2 : 4; if (wasRiding === (st.rideH != null) && (odd + f.slot) % every) continue;
     a.update(Math.min(c.acc, 0.1)); c.acc = 0;
   }
 }
@@ -74,7 +94,9 @@ function others(dt) {
 function tell() {
   const net = G.sys.net; if (!net || !net.live || !net.link) { where = ''; return; }
   const at = net.room + ':' + net.you; if (at !== where) { where = at; told = ''; }
-  const c = playing ? get() : null, now = JSON.stringify(c); if (now === told || performance.now() < wait) return;
+  if (performance.now() < wait) return;
+  const c = playing ? get() : null, now = JSON.stringify(c);
+  if (now === told) { wait = performance.now() + 250; return; }
   wait = performance.now() + 1100; if (net.link.send({ t: 'shape', ...(c || { s: 0 }) }) !== false) told = now;
 }
 
