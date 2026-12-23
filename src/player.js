@@ -2371,7 +2371,11 @@ function boomObstacle(ox, oy, oz, dx, dy, dz, dist) {
   if (!w || !w.resolveCircle) return dist;
   for (let i = 1; i <= 5; i++) {
     const t = dist * (0.2 + i * 0.16), x = ox + dx * t, z = oz + dz * t;
-    if (oy + dy * t - heightAt(x, z) > 3.8) continue;       // well above roofs and rocks
+    const py = oy + dy * t;
+    if (py - heightAt(x, z) > 3.8) {                        // above rocks and walls: only a roof can still be in the way
+      if (w.roofTop && py <= w.roofTop(x, z) + 0.3) return Math.max(0.8, t - 0.6);
+      continue;
+    }
     _res.x = x; _res.z = z; _res.hit = false;
     w.resolveCircle(x, z, 0.25, _res);
     // thin things (trunks, posts) only nudge the probe; walls and boulders throw it far: only those block the view
