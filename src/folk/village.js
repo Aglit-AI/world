@@ -37,7 +37,7 @@ export const VILLAGE_FOLK = [
     gift: ['lore_leaf', 2],
     chats: [
       { with: 'pella', lines: ['Parcel for you, Pella. It rattles.', 'That will be the nutmegs. Or teeth. My cousin has odd ideas.', 'I ran past four geese for that parcel.', 'Then you get the corner piece of the pie.'] },
-      { with: 'sabina_crook', lines: ['Sabina, does the last dwamp on Dwamp Lane lean, or do I?', 'You lean, dear. You are always already going.', 'I knew it was one of us.'] },
+      { with: 'sabina_crook', lines: ['Yi, does the last dwamp on Dwamp Lane lean, or do I?', 'You lean, dear. You are always already going.', 'I knew it was one of us.'] },
       { with: 'pip_tansy', lines: ['Pip, a kite is not a letterbox.', 'It could be! You tie it on, and then it is sky post!', 'Do not say that in front of my captain. She will agree with you.'] },
       { with: 'ilse', lines: ['Nothing from the mountain today, Captain.', 'I did not ask.', 'You looked at the bag.', 'I look at all bags.'] },
     ],
@@ -73,10 +73,10 @@ export const VILLAGE_FOLK = [
     chats: [{ with: 'wren_oddy', lines: ['Anything for me, Wren?', 'A bill and a poem.', 'Who sends me a poem?', 'It is on the back of the bill.'] }],
   },
   {
-    id: 'sabina_crook', name: 'Sabina Crook', title: 'Lamplighter', age: 71, pace: 1.05, timid: true,
+    id: 'sabina_crook', name: 'Yi', title: 'Grandma Yi · Lamplighter', age: 71, pace: 1.05, timid: true,
     home: { x: -26.2, z: 320.6, yaw: 1.42 }, dry: [-14.8, 312.3, -1.6],
     day: [[4.5, -18.6, 338, 0.3, 'work'], [6, -21.6, 317.6, 1.0, 'rest'], [9, 'in'], [14, -24.6, 300.4, 1.2, 'rest'], [16.5, -17.4, 334.8, 0.2, 'work'], [18, -21.6, 311.8, 0.5, 'work'], [19.5, -22.2, 292.6, 0.7, 'work'], [21, -17.2, 282.6, -0.6, 'work'], [22.5, 'in']],
-    first: ['Stand where I can see your shadow, dear. There. You have a good one, it does not fidget.', 'Sabina Crook. I light the dwamps, and I put them out, and in between I mind my own business. And yours, a little.'],
+    first: ['Stand where I can see your shadow, dear. There. You have a good one, it does not fidget.', 'Yi. I light the dwamps, and I put them out, and in between I mind my own business. And yours, a little.'],
     hello: ['Forty-one dwamps. I know which ones sulk.', 'My knees say rain. My knees said rain yesterday. I have unreliable knees.', 'You look like somebody who sleeps with a dwamp on. No shame in it.'],
     morning: 'I put them out one at a time, and say thank you. It is only manners.',
     evening: 'This is my hour. The sky does the big light, and I do the small ones.',
@@ -85,7 +85,7 @@ export const VILLAGE_FOLK = [
     doing: { work: ['There you go, my bright one.', 'This one always wants a second match.'], rest: ['I sleep in the daytime, like an owl with a pension.'] },
     gear: { any: 'Polish it with dwamp soot and vinegar, dear. Trust me.', fine: 'That one glows a bit by itself. Do you hear it at night?' },
     hears: ['meadow', 'peak'],
-    gossip: ['Elder Wick and I were girls together. She dropped her first lantern in the well. Ask her about it. Ask her loudly.', 'There used to be a forty-second dwamp, on the road to the Hollow Crown. I still carry oil for it.', 'Gloomkin do not hate the dwamps, you know. They steal the oil because they want one of their own.'],
+    gossip: ['Apu has been my best friend since we were little girls. Now we are both grandmas. She dropped her first lantern in the well. Ask her about it. Ask her loudly.', 'There used to be a forty-second dwamp, on the road to the Hollow Crown. I still carry oil for it.', 'Gloomkin do not hate the dwamps, you know. They steal the oil because they want one of their own.'],
     asks: [
       { item: 'lamp_oil', n: 3, text: 'Three flasks of oil walked off in the night. On little Gloomkin feet, I expect.', where: 'If you meet those Gloomkin, their pockets are full of it.', thanks: 'My own oil, come home. It smells of them, but it will burn blue for a week.' },
       { item: 'wisp_filament', n: 1, text: 'The dwamp by the Starwell has a broken heart. A Wisp Filament would mend it.', where: 'Driftwisps carry them. Ask firmly.', thanks: 'See how it curls up in there? It likes you.' },
@@ -95,11 +95,11 @@ export const VILLAGE_FOLK = [
     story: [
       ['Since the night the sky cracked. I was a young thing with braids. Everybody ran inside and shut the doors.', 'I thought: somebody is still out there on the road, and now it is dark.'],
       ['So I took my father\'s pole and I lit every dwamp on Dwamp Lane. Eleven people followed them home.', 'I had only lit forty-one. The forty-second was up by the Crown, and I was afraid.'],
-      ['There was a twelfth person. I have always thought so. That is why I still carry the oil.', 'You go to such places. Take this, and if you see a dead dwamp up there, dear, you say sorry from Sabina.'],
+      ['There was a twelfth person. I have always thought so. That is why I still carry the oil.', 'You go to such places. Take this, and if you see a dead dwamp up there, dear, you say sorry from Yi.'],
     ],
     gift: ['phial_of_dawn', 1],
     chats: [
-      { with: 'elder_wick', reach: 9, lines: ['Wick, your porch dwamp smokes.', 'It has smoked for fifty years, Sabina.', 'And I have told you for fifty years.'] },
+      { with: 'elder_wick', reach: 9, lines: ['Apu, your porch dwamp smokes.', 'It has smoked for fifty years, Yi.', 'And I have told you for fifty years.'] },
       { with: 'juno', reach: 8, lines: ['Are you feeding my dwamps to your moths, child?', 'Only the smell of them!', 'Hm. Carry on, then.'] },
       { with: 'pip_tansy', when: 'night', lines: ['Bed, Pip Tansy.', 'Five more dwamps?', 'Two. And you hold the matches.'] },
       { with: 'lucas_npc', reach: 9, lines: ['Lucas. Can you make a dwamp that never goes out?', 'I could. Would you want one?', 'No. But I like that you asked.'] },
@@ -112,7 +112,7 @@ export const VILLAGE_FOLK = [
     first: ['Did you see it? Did you SEE it? It was up there past the weathervane and then a goose looked at it funny!', 'I am Pip. This is Admiral. He is a kite. He has been in two trees and a chimney.'],
     hello: ['Admiral says hello. He says it with his tail.', 'I can do a loop. I can do half a loop. It is a new kind of loop.', 'When I am ten I am going to fly OFF something.'],
     morning: 'No wind yet. The wind sleeps in. I do not.',
-    evening: 'Sabina says two more dwamps and then bed. She counts slowly on purpose. She is nice.',
+    evening: 'Yi says two more dwamps and then bed. She counts slowly on purpose. She is nice.',
     weather: { rain: 'Admiral is under my shirt. He does not like to be wet and I do not like to be dry, so it is fair.', storm: 'Mum says no kites in thunder. Mum says it a LOT.', mist: 'If I fly him in this, he will be a secret.', snow: 'Snow! Snow kites! Nobody has invented it yet!' },
     barks: ['Up, up, up!', 'Come on, Admiral!', 'That goose is looking again.', 'I need more string. I always need more string.'],
     doing: { play: ['Loop! Almost a loop!', 'Run, run, run, let GO!'], eat: ['I am having jam and also bread.'] },
@@ -128,7 +128,7 @@ export const VILLAGE_FOLK = [
     story: [
       ['My dad made him. Dad is on a boat. A big one. He is the person who looks at the wind.', 'He said when I can keep Admiral up for a hundred counts, the wind will tell him, and he will know.'],
       ['I got to sixty-one! Then the goose.', 'I do not cry about it. I had something in my eye. It was a goose feather.'],
-      ['A HUNDRED AND FOUR! I counted twice! Sabina counted too!', 'And then Wren came with a letter. It was from Dad. He wrote: I felt it. Here, you get my second-best thing, because you believed me.'],
+      ['A HUNDRED AND FOUR! I counted twice! Yi counted too!', 'And then Wren came with a letter. It was from Dad. He wrote: I felt it. Here, you get my second-best thing, because you believed me.'],
     ],
     gift: ['lantern_cake', 1],
     chats: [

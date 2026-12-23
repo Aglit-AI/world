@@ -142,7 +142,7 @@ export const PERKS = {
 export const HUNT_SLATE = { id: 'hunt_slate', name: 'The Beastwrit Slate', prompt: 'Read', x: -12, z: 354, yaw: Math.PI, radius: 1.4, unlock: { questDone: 'mq1' },
   lockedText: 'Captain Verrow has turned the slate to face the wall. "Dwamps first. Livestock later."' };
 export const HUNT_BENCH = { id: 'hunt_bench', name: 'Gallwork Bench', prompt: 'Work galls', x: 1, z: 297, yaw: 1.2, radius: 1.2, unlock: { questDone: 'mq1' },
-  lockedText: 'Brannoc has hung a cloth over it. The cloth is twitching.' };
+  lockedText: 'Jo has hung a cloth over it. The cloth is twitching.' };
 
 /** Hunting grounds. r = radius of the open floor; stones = boulders a charging beast can crash into [x, z]. */
 function area(id, name, biome, x, z, r, stones, blurb) { return { id, name, biome, x, z, r, stones, blurb }; }
@@ -506,7 +506,7 @@ export const BEASTS = {
     },
     book: { silhouette: 'A hill with smoke coming out of it. It was over there this morning.', habitat: 'Cinderscar, near coal, or where there used to be coal.',
       manner: 'Will not start a fight and will not lose an argument. Runs hot: the angrier it is, the softer the shell.', tip: 'Cool it to slow it, or stoke it to crack it. Both are plans. Doing neither is not.',
-      story: 'The Old Kiln Floor turned out the best plates on the island until the night the kiln got up. The potters followed it as far as the rim and then, being practical people, moved to the coast. Brannoc owns one of those plates. He says it is still warm, and that on cold mornings he has caught himself talking to it.' },
+      story: 'The Old Kiln Floor turned out the best plates on the island until the night the kiln got up. The potters followed it as far as the rim and then, being practical people, moved to the coast. Jo owns one of those plates. He says it is still warm, and that on cold mornings he has caught himself talking to it.' },
   },
 
   // =========================================================================== III - Hushwing Greatmoth
@@ -724,7 +724,7 @@ export const HUNT_ITEMS = {
   // Kilnback Rumbler
   hm_kiln_shale:       mat('hm_kiln_shale', 'Kiln Shale', 2, 'plate', 48, 'Glazed on one side. On the other, a thumbprint nobody has claimed.'),
   hm_slag_bead:        mat('hm_slag_bead', 'Slag Bead', 2, 'core', 52, 'A drop of glass with a tiny crackling weather inside.'),
-  hm_ember_toenail:    mat('hm_ember_toenail', 'Ember Toenail', 3, 'fang', 110, 'Brannoc uses one as a doorstop. In winter he uses it as a stove.'),
+  hm_ember_toenail:    mat('hm_ember_toenail', 'Ember Toenail', 3, 'fang', 110, 'Jo uses one as a doorstop. In winter he uses it as a stove.'),
   hm_vent_collar:      mat('hm_vent_collar', 'Vent Collar', 3, 'core', 168, 'The rim of a chimney that used to be part of an animal. Whistles in a draught.'),
   hm_clubstone:        mat('hm_clubstone', 'Clubstone', 3, 'ore', 168, 'Slag, iron and at least three teapots.'),
   hm_banked_heart_gall: mat('hm_banked_heart_gall', 'Banked Heart Gall', 4, 'gem', 560, 'Ember that has learned patience. Do not store with butter.'),
@@ -820,7 +820,7 @@ const P = (kind, name, o) => Object.assign({ kind, name }, o);
 gw('hw_furrowblade', 'Furrowblade', 'sorrel', 'thatchback', { hpPct: 0.08 }, P('highHp', 'Broad Shoulders', { above: 0.7, stats: { defPct: 0.15, atkPct: 0.06 } }), { element: 'bloom', add: 2 }, null,
   'Forged flat and wide from one brow-plate. Cuts beautifully; also useful for turnips.');
 gw('hw_skirlhorn_falchion', 'Skirlhorn Falchion', 'sorrel', 'cairnram', { crit: 0.06 }, P('procHit', 'Second Turn', { chance: 0.25, cd: 4, scale: 0.6, radius: 2.5, element: 'volt' }), { element: 'volt', add: 2 }, null,
-  'The horn was already the right shape. Brannoc mostly just agreed with it.');
+  'The horn was already the right shape. Jo mostly just agreed with it.');
 gw('hw_wisplight_cutter', 'Wisplight Cutter', 'sorrel', 'skulk', { energyRate: 0.12 }, P('nthHit', 'False Lantern', { n: 4, scale: 0.6, radius: 2.8, element: 'tide' }), { element: 'tide', add: 3 }, { hush: 0.10 },
   'Lit from inside by something that wants you to come closer. Hold it by the other end.');
 gw('hw_kilnmouth_cleaver', 'Kilnmouth Cleaver', 'sorrel', 'kilnback', { atkPct: 0.10 }, P('afterSkill', 'Door Open', { dur: 8, stats: { elem_ember: 0.18, atkPct: 0.08 } }), { element: 'ember', add: 3 }, { partDmg: 0.10 },
@@ -1012,7 +1012,7 @@ export const HUNTS = {
     brief: 'I built a survey cairn on Needlefall Shelf. The next day it was on Kindled Rise. The day after that it charged me. I have marked it on the map as "variable". Please make it stop varying.', note: 'It sticks in boulders when both horns are whole. Bloom takes the storm out of it.' }),
   w_wrong_lamp: writ('w_wrong_lamp', 'The Wrong Lantern', 'skulk', 2, { key: true, poster: 'Maren', start: 'reedglass_flats', needs: { mark: 2 }, rewards: { glint: 1700, items: [['hm_gallchip_2', 2]] }, first: { starseeds: 15, items: [['hm_drowned_star_gall', 1]] },
     brief: 'Three travellers this week have come to my door soaked to the eyebrows, and each of them says the same thing: they were following me. I was at home. Something out on the flats has learned how high I carry my dwamp.', note: 'It hears better than it sees. Volt, and the pools.' }),
-  w_crockery: writ('w_crockery', 'Breakages Must Be Paid For', 'kilnback', 2, { key: true, poster: 'Brannoc Flint', start: 'cinder_shelf', needs: { mark: 2 }, rewards: { glint: 2000, items: [['hm_gallchip_2', 3]] }, first: { starseeds: 15, items: [['hm_banked_heart_gall', 1]] },
+  w_crockery: writ('w_crockery', 'Breakages Must Be Paid For', 'kilnback', 2, { key: true, poster: 'Jo', start: 'cinder_shelf', needs: { mark: 2 }, rewards: { glint: 2000, items: [['hm_gallchip_2', 3]] }, first: { starseeds: 15, items: [['hm_banked_heart_gall', 1]] },
     brief: 'The Kilnback is walking the coal road again and it has sat on Gen\'s stall. No one hurt. Eleven teapots. It does not hold a grudge, it does not hold anything, it is a kiln, but the thing in its lid is cooking it from the inside. Cool it down for me. I am fond of it.', note: 'Get it to spin into a boulder and it will show you its belly.' }),
   w_overgrown: writ('w_overgrown', 'Overgrown', 'thatchback', 2, { hard: true, lift: 10, poster: 'Juno Tallow (Age 8)', start: 'windmill_lea', needs: { mark: 2, done: ['w_furrow'] }, rewards: { glint: 1900, items: [['hm_weatherglass', 1], ['hm_gallchip_2', 1]] },
     brief: 'THERE IS ANOTHER ONE and it has a WHOLE TREE on it and there is a BIRD in the tree. please do not hurt the bird. I have drawn you a picture of the bird so you know which one it is. it is the one on the tree', note: 'A hard-weather Delver. Same manners, more of them.' }),

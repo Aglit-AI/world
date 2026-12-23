@@ -26,7 +26,7 @@ export const CHAPEL_FOLK = [{
   barks: ['Five, six, seven... was that seven?', 'The door is always open. The hinges gave up arguing.', 'One dwamp for each of them. Nobody left out.', 'Mind the third bench. It has opinions.'],
   doing: { work: ['There. You can burn a while longer.', 'This one is for the ferryman. This one for his heron.'], rest: ['Listen. You can still hear the bell, if you know where it went.'], eat: ['Bread and cheese on a doorstep. I know people with palaces who eat worse.'], watch: ['Somebody always comes. I like to be here when they do.'] },
   gear: { any: 'That can lean by the door. It will not be lonely.', fine: 'A beautiful thing. I hope that you hardly ever need it.' },
-  gossip: ['Something hurts? Go out by the west gate. Jichen sits there, by the kettle and the drying herbs. Ask them to heal you.', 'Sabina counts her dwamps aloud when she thinks that nobody is near. I count along, very quietly.', 'Ysanne came down to tune the bell. She listened for an hour, and then she said it is perfect and I am not.', 'Pella sends soup for whoever sits here late. She says it is by accident. Every night.'],
+  gossip: ['Something hurts? Go out by the west gate. Jichen sits there, by the kettle and the drying herbs. Ask them to heal you.', 'Yi counts her dwamps aloud when she thinks that nobody is near. I count along, very quietly.', 'Ysanne came down to tune the bell. She listened for an hour, and then she said it is perfect and I am not.', 'Pella sends soup for whoever sits here late. She says it is by accident. Every night.'],
   asks: [],
   storyText: 'Why do you ring it so long?',
   story: [
@@ -38,6 +38,6 @@ export const CHAPEL_FOLK = [{
 /** Where he talks from, what he knows, what he does not, how he turns odd talk away (folk/voices.js). */
 export const MATT_VOICE = ['the Church of the Kept Light by the north gate of Dwampville',
   'Matt Ryan, 46, the warm, calm priest who keeps the great dwamp of the Church of the Kept Light. You listen first, ask one gentle question, and joke a little about ringing the bell too long.',
-  'A small light burns in the church for everybody who is on the road. The bell rings five times at seven in the morning and seven times at seven in the evening, and you always give it one more: as a boy you did that once in the snow and your brother found his way home by it. The third bench creaks. Ysanne Toll tunes the bell, Sabina Crook lights the dwamps outside, Pella sends soup.',
+  'A small light burns in the church for everybody who is on the road. The bell rings five times at seven in the morning and seven times at seven in the evening, and you always give it one more: as a boy you did that once in the snow and your brother found his way home by it. The third bench creaks. Ysanne Toll tunes the bell, Yi lights the dwamps outside, Pella sends soup.',
   'secrets that people told you, and which way anybody should live or believe', 'by saying that the bench has heard stranger things, and asking how they really are',
   ['May I sit here a while?', 'Whom are the small lights for?', 'How many times did you ring today?']];

@@ -45,7 +45,9 @@ function local() {
 async function call(method, at, data) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), WAIT);
   try {
-    const r = await fetch(at, { method, signal: ctl.signal, credentials: 'same-origin', cache: 'no-store', headers: data === undefined ? {} : { 'Content-Type': 'application/json' }, body: data === undefined ? undefined : JSON.stringify(data) });
+    const headers = { 'X-Journey-Owner': account.state === 'in' ? account.who : 'guest' };
+    if (data !== undefined) headers['Content-Type'] = 'application/json';
+    const r = await fetch(at, { method, signal: ctl.signal, credentials: 'same-origin', cache: 'no-store', headers, body: data === undefined ? undefined : JSON.stringify(data) });
     const j = /json/.test(r.headers.get('content-type') || '') ? await r.json().catch(() => ({})) : {};
     return { ...(j && typeof j === 'object' ? j : {}), status: r.status };
   } catch { return { status: 0 }; } finally { clearTimeout(t); }
@@ -56,11 +58,13 @@ function missed() { later(AGAIN[Math.min(misses++, AGAIN.length - 1)]); }
 
 /** One round: learn what the server has, then send this browser's journey when it changed. Never throws. */
 async function sync() {
-  if (busy || meta.off) return;
+  if (meta.off) return;
+  if (busy) { later(1000); return; }
   busy = true;
   try {
     // whose journey this browser holds must match who is signed in: an account's journey never becomes a guest's or another account's
     if (!server || meta.who || account.state === 'checking') await check(1);
+    if (account.waiting) { server = null; note = 'away'; return missed(); }
     const who = account.state === 'in' ? account.who : '';
     if (meta.who && !who) { server = null; note = account.waiting ? 'away' : 'out'; return missed(); }
     if (who && !account.journey) { server = null; note = 'ask'; return missed(); }
@@ -72,8 +76,9 @@ async function sync() {
       server = s;
       if (meta.who !== who) {
         // first time with this account here: its own journey opens, unless the player just moved this browser's one into it
-        if (!agreed() && s.rev > 0) return await settle(true);
-        if (!agreed() && local()) { server = null; note = 'ask'; return missed(); }
+        const linked = !meta.who && agreed();
+        if (!linked && s.rev > 0) return await settle(true);
+        if (!linked && local()) { server = null; note = 'ask'; return missed(); }
         meta.who = who; if (!s.rev) { meta.rev = 0; meta.sum = ''; } keepMeta();
       }
       if (!s.guest) {
@@ -127,24 +132,24 @@ function take(got, mine) {
 
 // ---- Settings ---------------------------------------------------------------------------------------------------------------
 const STATE = {
-  kept: () => 'Also stored on the server, last on ' + when(meta.at || (server && server.at)) + '.',
-  full: () => 'Saved only in this browser: the server has no room right now.',
-  away: () => 'Saved only in this browser: the server did not answer. It tries again later.',
-  slow: () => 'Saved in this browser. The server takes the next copy a little later.',
-  refused: () => 'Saved only in this browser: the server could not keep this journey.',
-  none: () => 'This server does not store journeys. Yours is kept in this browser.',
-  later: () => 'Nothing is stored yet. The server keeps a copy once you have played.',
-  off: () => 'Nothing is stored on the server. Your journey is kept in this browser only.',
-  out: () => 'Saved in this browser. Sign in again to store it in your account too.',
-  ask: () => 'Saved in this browser. It is not in your account: the title screen asks whether to move it there.',
-  'local-full': () => 'This browser has no room to open the server\'s journey.',
+  kept: () => (meta.who ? 'Account synced ' : 'Journey synced ') + when(meta.at || (server && server.at)) + '.',
+  full: () => 'Cloud storage is full. Sync will retry later.',
+  away: () => 'Sync paused. Reconnecting…',
+  slow: () => 'Waiting for the next sync window.',
+  refused: () => 'The server could not accept this journey.',
+  none: () => 'Cloud storage is unavailable here.',
+  later: () => 'Sync starts after your first save.',
+  off: () => 'Cloud storage is turned off.',
+  out: () => 'Sign in again to sync this journey.',
+  ask: () => 'Return to the title to choose your account journey.',
+  'local-full': () => 'Free some space to open your stored journey.',
   '': () => 'Asking the server…',
 };
 
 function section() {
   const s = meta.off ? 'off' : note, can = !meta.off && server && server.guest && account.state !== 'in';      // a recovery code is for playing without an account
   let h = '<section class="keep-set"><h4>Stored journey</h4><p class="keep-state">' + esc((STATE[s] || STATE[''])()) + '</p>';
-  h += '<p class="fine">Besides this browser, the game\'s server keeps your progress, homes, own world, slime and settings, the last five versions of them, and a random key this browser holds as a cookie. No name, e-mail or device details. A stored journey nobody opens for ' + esc((server && server.keepDays) || 180) + ' days is deleted.</p>';
+  if (server?.on) h += '<p class="fine">The server keeps up to five versions of your progress, homes, world, slime and settings. Journeys expire after ' + esc(server.keepDays || 180) + ' days of inactivity.</p>';
   if (shown && shown.code) h += '<div class="keep-code"><code>' + esc(shown.code) + '</code><span>Write it down: it is shown only now. Enter it on another device to continue this journey there. Making a new code stops this one.</span></div>';
   if (shown && shown.ask) h += '<div class="keep-row"><input class="keep-in" maxlength="40" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" aria-label="Recovery code"><button class="seg" data-k="recover">Continue</button></div>' + (shown.why ? '<p class="keep-state">' + esc(shown.why) + '</p>' : '');
   h += '<div class="keep-row">';
@@ -200,7 +205,13 @@ let started = false;
 export function start() {
   if (started || typeof window === 'undefined' || !window.fetch) return; started = true;
   const st = document.createElement('style'); st.textContent = STYLE; document.head.appendChild(st);
-  on('save:done', (e) => { if (e && e.ok && !meta.off && note !== 'none') later(AFTER); });
+  let manual = false;
+  on('save:request', () => { manual = true; });
+  // Main can finish a save inside the request event before our request listener runs.
+  on('save:done', (e) => queueMicrotask(() => {
+    if (e?.ok && !meta.off && note !== 'none') later(manual ? 0 : AFTER);
+    manual = false;
+  }));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer) { clearTimeout(timer); timer = 0; sync(); } });
   new MutationObserver(() => { if (document.querySelector('.settings') && !document.querySelector('.keep-set')) paint(); }).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('click', (e) => {

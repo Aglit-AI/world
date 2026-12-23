@@ -12,7 +12,7 @@
 // barks: one-liners shown as a small speech bubble when the hero walks past.
 export const NPCS = {
   elder_wick: {
-    id: 'elder_wick', name: 'Elder Wick', title: 'Keeper of the Skyloom', x: -20.6, z: 278.4, yaw: 0.1, showWhen: null,
+    id: 'elder_wick', name: 'Apu', title: 'Village Elder · Keeper of the Skyloom', x: -20.6, z: 278.4, yaw: 0.1, showWhen: null,
     model: { height: 1.42, headScale: 1.2, build: 'small', skin: '#f0d0b0',
       hair: { color: '#f4f0ff', shade: '#c9c0e0', style: 'bun', length: 0.4 }, eyes: { color: '#8a6fd0', style: 'sleepy', brow: 'soft' }, mouth: 'smile',
       outfit: { style: 'robe', top: '#6f5fd0', trim: '#ffd84a', bottom: '#4a3f8a', boots: '#3a3048', gloves: '#f0d0b0', accent: '#ffe9a8', cape: { color: '#4a3f8a', inner: '#ffd84a', length: 0.8 } },
@@ -22,7 +22,7 @@ export const NPCS = {
       { when: null, dialogue: 'wick_idle' },
     ],
     services: ['loom'],
-    barks: ['Mind the dwamps, dear.', 'The sky looks a touch steadier today.', 'Have you eaten? You look like you have not eaten.'],
+    barks: ['My best friend Yi brings me purple irises. I save the prettiest one for her.', 'The sky looks a touch steadier today.', 'Have you eaten? You look like you have not eaten.'],
   },
   pella: {
     id: 'pella', name: 'Pella Marrowby', title: 'Cook, The Simmering Kettle', x: -28.6, z: 302.4, yaw: 1.3, showWhen: null, shop: 'pella',
@@ -35,14 +35,14 @@ export const NPCS = {
     barks: ['Stew is on!', 'Somebody has been at my sunberries again.', 'Wardens eat free. Wardens also wash up.'],
   },
   brannoc: {
-    id: 'brannoc', name: 'Brannoc Flint', title: 'Smith, Jojo\'s Flint', x: -11, z: 288, yaw: -1.2, showWhen: null, shop: 'brannoc',
+    id: 'brannoc', name: 'Jo', title: 'Smith, Jojo\'s Flint', x: -11, z: 288, yaw: -1.2, showWhen: null, shop: 'brannoc',
     model: { height: 1.78, headScale: 0.98, build: 'sturdy', skin: '#c89a70',
       hair: { color: '#3a3a48', shade: '#22222e', style: 'short', length: 0.2 }, eyes: { color: '#6a5a4a', style: 'sharp', brow: 'stern' }, mouth: 'neutral',
       outfit: { style: 'vest', top: '#5a5a6e', trim: '#d9603f', bottom: '#3a3a48', boots: '#2a2a34', gloves: '#6b4a3a', accent: '#ff8a3a' },
       extras: ['beard', 'apron'], weapon: null },
     talk: [{ when: null, dialogue: 'brannoc_idle' }],
     services: ['forge'],
-    barks: ['Edge first. Always edge first.', 'The daughter is the sign-painter. I just hit things.', 'Bring ore. I am not made of ore.'],
+    barks: ['Fresh bread at noon. Follow your nose!', 'The daughter is the sign-painter. I just hit things.', 'Bring ore. I am not made of ore.'],
   },
   orrin: {
     id: 'orrin', name: 'Orrin Dabble', title: 'Stargazer of the Starwell', x: 8.4, z: 324.6, yaw: -2.2, showWhen: null, shop: 'orrin',
@@ -170,7 +170,7 @@ D.pella_idle = { lines: [
   { text: 'Nothing, thanks.' },
 ] };
 D.brannoc_idle = { lines: [
-  ['brannoc', "Blade, bow, bauble or polearm. If it is dull I sharpen it. If it is sharp I sell you another."],
+  ['brannoc', "I like to bake on the side. Try a cinnamon roll while I sharpen that blade. Same trick with both — get the heat just right."],
 ], choices: [
   { text: 'Browse the forge', actions: [['openShop', 'brannoc']] },
   { text: 'Upgrade equipment', actions: [['openMenu', 'forge']] },
@@ -240,7 +240,7 @@ D.mq1_intro = { lines: [
   ['elder_wick', "The Waydwamp on Windmill Rise went dark in the night. That is the third this month. The sky does not hold itself up, dear."],
   ['sorrel', "I can light it! I am extremely good at lighting things. Sometimes on purpose!"],
   ['elder_wick', "Hm. Take this. It was mine, when my knees were on speaking terms with me."],
-  ['narrator', "Elder Wick hands over a folded Windkite. It smells of beeswax and old adventures."],
+  ['narrator', "Elder Apu hands over a folded Windkite. It smells of beeswax and old adventures."],
   ['elder_wick', "Jump, then hold on. It will do the rest. Follow the north road to the windmill, and Sorrel: LOOK before you leap."],
   ['sorrel', "Look, then leap. Got it. Definitely in that order."],
 ], actions: [['give', 'windkite', 1], ['flag', 'windkite']] };
@@ -265,7 +265,7 @@ D.mq1_end = { lines: [
 // ---- MQ2: The Tinker on the Bluff --------------------------------------------
 D.mq2_tock = { lines: [
   ['tock', "Don't touch that! Or that. That one is fine. Actually no, that one is the worst one."],
-  ['sorrel', "Are you Tobiah? Elder Wick sent us! Something is putting the Waydwamps out!"],
+  ['sorrel', "Are you Tobiah? Elder Apu sent us! Something is putting the Waydwamps out!"],
   ['tock', "It is TOCK, and I know. I measured it. The whole sky is sagging toward the Crown like a wet tent. I had the proof right here on my Stormbrolly."],
   ['niv', "Had."],
   ['tock', "Gloomkin took it! Marched off down to the Gate camp with my life's work held over their heads like a parade."],
@@ -333,7 +333,7 @@ D.mq5_end = { lines: [
   ['narrator', "The last pillar rings. The note hangs in the air for a long time, and when it fades there is a cold stone disc in the snow."],
   ['niv', "The Sigil of Silence. It is exactly where the old survey said. I would like that noted."],
   ['sorrel', "Noted! Two keys! We can open the Crown!"],
-  ['maren', "Home first. Wick will want to see you before you go up, and so will Pella's stew."],
+  ['maren', "Home first. Apu will want to see you before you go up, and so will Pella's stew."],
 ], actions: [['give', 'crown_sigil_frost', 1]] };
 
 // ---- MQ6: The Unlit Crown -----------------------------------------------------
@@ -409,7 +409,7 @@ D.sq_moths_end = { lines: [
 ] };
 D.sq_stars_offer = { lines: [
   ['orrin', "You there! Yes! You have the look of someone who walks into things because they are staring upward. Splendid. I need a field assistant."],
-  ['orrin', "Hollow Shards. Little splinters of the missing sky, they float about humming. Collect five, give them to Wick's loom, then come and make a Star Call so I can take notes."],
+  ['orrin', "Hollow Shards. Little splinters of the missing sky, they float about humming. Collect five, give them to Apu's loom, then come and make a Star Call so I can take notes."],
 ], choices: [
   { text: 'For science.', actions: [['startQuest', 'sq_stars']] },
   { text: 'I have dwamps to light.' },
@@ -502,12 +502,12 @@ export const QUESTS = {
     id: 'mq1', type: 'main', chapter: 1, next: 'mq2', name: 'A Lantern for the Road', giver: 'elder_wick', requires: null, autoStart: true,
     summary: 'The Waydwamp on Windmill Rise has gone dark. A Warden lights dwamps. You are, as of last Tuesday, a Warden.',
     steps: [
-      { text: 'Speak with Elder Wick outside the Warden Hall', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq1_intro' }] },
+      { text: 'Speak with Elder Apu outside the Warden Hall', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq1_intro' }] },
       { text: 'Follow the north road to Windmill Rise', objectives: [{ type: 'reach', x: 96, z: 196, r: 26, label: 'Windmill Rise' }] },
       { text: 'Talk to the mapmaker by the dark Waydwamp', objectives: [{ type: 'talk', npc: 'niv_npc', dialogue: 'mq1_niv' }] },
       { text: 'Drive the Gloomkin off Windmill Rise', objectives: [{ type: 'clearCamp', camp: 'c_meadow_1' }] },
       { text: 'Light the Windmill Rise Waydwamp', objectives: [{ type: 'activate', waypoint: 'wl_meadow' }] },
-      { text: 'Report back to Elder Wick', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq1_end' }] },
+      { text: 'Report back to Elder Apu', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq1_end' }] },
     ],
     rewards: { xp: 300, glint: 400, starseeds: 40, items: [['wardens_flatbread', 3], ['lore_leaf', 2]] },
   },
@@ -539,7 +539,7 @@ export const QUESTS = {
     id: 'mq4', type: 'main', chapter: 4, next: 'mq5', name: 'Cinders and Keys', giver: 'maren_npc', requires: { questDone: 'mq3' },
     summary: 'Two Crown Sigils open the gate of the Hollow Crown. The first lies in Forge Hollow, deep in the Cinderscar.',
     steps: [
-      { text: 'Tell Elder Wick what you have learned', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq4_intro' }] },
+      { text: 'Tell Elder Apu what you have learned', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq4_intro' }] },
       { text: 'Cross the Cinderscar to Forge Hollow', objectives: [{ type: 'reach', x: 372, z: -232, r: 34, label: 'Forge Hollow' }] },
       { text: 'Defeat the Ashen Glasswright', objectives: [{ type: 'clearCamp', camp: 'c_forge' }], say: 'mq4_end' },
     ],
@@ -560,10 +560,10 @@ export const QUESTS = {
     id: 'mq6', type: 'main', chapter: 6, name: 'The Unlit Crown', giver: 'elder_wick', requires: { questDone: 'mq5' },
     summary: 'Both Sigils in hand. Something at the top of the island is pulling the sky down, and it is time to ask it to stop.',
     steps: [
-      { text: 'Show the Sigils to Elder Wick', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq6_intro' }] },
+      { text: 'Show the Sigils to Elder Apu', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq6_intro' }] },
       { text: 'Climb the Crownfoot Causeway and open the Crown Gate', objectives: [{ type: 'interact', target: 'crown_gate' }], say: 'mq6_gate' },
       { text: 'Face Noctyra, the Unlit Crown', objectives: [{ type: 'boss', boss: 'noctyra' }], say: 'mq6_victory' },
-      { text: 'Return to Elder Wick', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq6_end' }] },
+      { text: 'Return to Elder Apu', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq6_end' }] },
     ],
     rewards: { xp: 12000, glint: 6000, starseeds: 160, items: [['lore_tome', 2], ['relic:crown_sigil_replica', 1], ['phial_of_dawn', 2]] },
   },
@@ -581,12 +581,12 @@ export const QUESTS = {
   },
   sq_smith: {
     id: 'sq_smith', type: 'side', name: 'Edge of Reason', giver: 'brannoc', requires: { flag: 'windkite' }, offer: 'sq_smith_offer',
-    summary: 'Brannoc has opinions about your sword. Four lumps of Skyiron might change them.',
+    summary: 'Jo has opinions about your sword. Four lumps of Skyiron might change them.',
     steps: [
       { text: 'Collect 4 Skyiron Ore (grey ore veins, Gloomkin camp chests)', objectives: [{ type: 'collect', item: 'skyiron_ore', count: 4 }] },
-      { text: 'Show the ore to Brannoc', objectives: [{ type: 'talk', npc: 'brannoc', dialogue: 'sq_smith_teach' }] },
+      { text: 'Show the ore to Jo', objectives: [{ type: 'talk', npc: 'brannoc', dialogue: 'sq_smith_teach' }] },
       { text: 'Upgrade any weapon at the anvil', objectives: [{ type: 'upgradeWeapon', count: 1 }] },
-      { text: 'Speak with Brannoc', objectives: [{ type: 'talk', npc: 'brannoc', dialogue: 'sq_smith_end' }] },
+      { text: 'Speak with Jo', objectives: [{ type: 'talk', npc: 'brannoc', dialogue: 'sq_smith_end' }] },
     ],
     rewards: { xp: 400, glint: 500, starseeds: 20, items: [['weapon:coalbiter', 1], ['skyiron_ore', 4]] },
   },
@@ -779,6 +779,10 @@ export const GATHER = [
   { item: 'skyiron_ore',  biome: 'badlands',  count: 14, minH: 4,  maxH: 120, maxSlope: 0.8,  respawn: 600, model: 'oreVein',   yield: [2, 3] },
   { item: 'skyiron_ore',  biome: 'peak',      count: 10, minH: 20, maxH: 210, maxSlope: 0.8,  respawn: 600, model: 'oreVein',   yield: [2, 3] },
   { item: 'skyiron_ore',  biome: 'crown',     count: 5,  minH: 20, maxH: 120, maxSlope: 0.8,  respawn: 600, model: 'oreVein',   yield: [2, 3] },
+  // Append so previous gather IDs and saved cooldowns remain stable.
+  ...Object.entries({ meadow: 48, highlands: 32, marsh: 36, badlands: 28, peak: 24, crown: 12 })
+    .map(([biome, count]) => ({ item: 'purple_iris', biome, count, minH: 0.4, maxH: 250, maxSlope: 0.55,
+      respawn: 300, model: 'iris', yield: [1, 2] })),
 ];
 
 // -----------------------------------------------------------------------------

@@ -42,7 +42,14 @@ function enemy(id, def) {
   return foe('enemy_' + id, def.name, 'Enemy', { enemy: true, ref: id, scale, tall, hover, r: 0.5, cam: 0.45 },
     ['butt', 'spin', 'stamp', 'kick'], 'spin', 'charge', 'growl', 1.1);
 }
+const oddity = limbed(() => import('./oddities.js'));
 export const KINDS = [
+  ...[
+    ['bongobun', 'Bongo Bun', 'A bread roll with a marching drum', '#ff9277'],
+    ['teapotato', 'Teapotato', 'A teapot growing a potato', '#5ed9cc'],
+    ['flapjacktopus', 'Flapjacktopus', 'An octopus wearing pancakes', '#ac90fc'],
+  ].map(([id, name, line, accent]) => oddity(id, name, line, { meme:true, scale:1, tall:1.5, r:0.45, accent },
+    ['butt', 'kick', 'spin', 'stamp'], 'spin', 'charge', 'honk', 1.35)),
   { ...villager('brianton', 'Mr. Brianton', { normal: ['butt', 'spin', 'butt', 'stamp'], charged: 'spin', skill: 'charge', ult: 'spin', plunge: 'stamp' }),
     tall: 1.75, scale: 0.5, r: 0.5, cam: 0.4 },
   boss('bramblemaw', 'Bramblemaw', 0.125, 1.5, 'hop'),

@@ -11,7 +11,7 @@ import { cleanName, nameProblem, NAME_MAX } from '../wardrobe/name.js';
 // Picker order only. Persisted forms and multiplayer use the original stable IDs.
 const featured = new Set([
   'enemy_zean', 'treelliot', 'npc_brindle', 'brianton', 'sebowl', 'shivmel', 'npc_felele',
-  'npc_rachel', 'npc_cindy', 'npc_ash', 'npc_quill_haverby', 'npc_magda_thole',
+  'npc_brannoc', 'npc_elder_wick', 'npc_sabina_crook', 'npc_dave', 'npc_julie', 'npc_rachel', 'npc_cindy', 'npc_ash', 'npc_quill_haverby', 'npc_magda_thole',
   'npc_rook_dannick', 'npc_cobb_merriday', 'ellie', 'shijade', 'kellers', 'somfong',
   'npc_lucas_npc', 'npc_jichen', 'npc_carshiv', 'npc_mikelex', 'npc_vik', 'npc_matt_ryan',
   'kevin', 'tong', 'angus', 'kaya', 'toro', 'enemy_twirlsam',
@@ -59,7 +59,7 @@ function showCreature(id, dt) {
   preview.show(true); preview.update(dt);
 }
 
-const LINE = { npc_felele: 'Sniper · Hold attack for a piercing shot', shivmel: 'Winged desert camel', shijade: 'Jade moth fox', kellers: 'Peach cloud bunny', somfong: 'Sunset owl seal', npc_magda_thole: 'Lighthouse bear', npc_rook_dannick: 'Carved wooden guard', npc_quill_haverby: 'Scholar of ruins', npc_cobb_merriday: 'Traveling coffee maker', enemy_zean: 'Knitting monster · Cross Stitch', npc_rachel: 'Keeper of maps and old stones', npc_ash: 'Post rider · Bramble', npc_cindy: 'Bike builder · Shop bike', npc_brindle: 'Merchant · With Mr. Brianton', brianton: 'Pack snail · Sorrel’s moves', sorrel: 'Fire sword · Close combat', maren: 'Briar glaive · Healing', niv: 'Frost bow · Long range', tock: 'Storm orbs · Area attacks' };
+const LINE = { npc_elder_wick: 'Village elder · Grandma Apu', npc_sabina_crook: 'Lamplighter · Grandma Yi', npc_dave: 'Church choir · Dave', npc_julie: 'Church choir · Julie', npc_brannoc: 'Smith · Baker on the side', shivmel: 'Winged desert camel', npc_felele: 'Sniper · Hold attack for a piercing shot', shijade: 'Jade moth fox', kellers: 'Peach cloud bunny', somfong: 'Sunset owl seal', npc_magda_thole: 'Lighthouse bear', npc_rook_dannick: 'Carved wooden guard', npc_quill_haverby: 'Scholar of ruins', npc_cobb_merriday: 'Traveling coffee maker', enemy_zean: 'Knitting monster · Cross Stitch', npc_rachel: 'Keeper of maps and old stones', npc_ash: 'Post rider · Bramble', npc_cindy: 'Bike builder · Shop bike', npc_brindle: 'Merchant · With Mr. Brianton', brianton: 'Pack snail · Sorrel’s moves', sorrel: 'Fire sword · Close combat', maren: 'Briar glaive · Healing', niv: 'Frost bow · Long range', tock: 'Storm orbs · Area attacks' };
 let matches = ORDER.map((_, i) => i);
 
 const S = { sel: 1, edited: false, fresh: true, last: null, names: {}, checked: false, shown: false, pad: {}, down: null, t: 0, cast: null, lineT: 0 };
@@ -88,7 +88,7 @@ function build() {
     matches = [];
     ORDER.forEach((id, i) => {
       const d = entry(id);
-      const label = [d.name, aliases[id], LINE[id], d.line, d.boss && 'boss', d.enemy && 'enemy', d.npc && 'npc', HEROES[id] && 'hero'].filter(Boolean).join(' ');
+      const label = [d.name, d.meme && 'brain rot brainrot memes', aliases[id], LINE[id], d.line, d.boss && 'boss', d.enemy && 'enemy', d.npc && 'npc', HEROES[id] && 'hero'].filter(Boolean).join(' ');
       const hit = friendsOnly ? featured.has(id) : label.toLowerCase().includes(q);
       row.children[i].hidden = !hit;
       if (hit) matches.push(i);
@@ -192,7 +192,7 @@ function checkFigure() {
   if (!line || !line.lastChild) return;
   const id = ORDER[S.sel];
   if (KIND[id]) {
-    line.lastChild.textContent = preview?.failed ? 'Model unavailable' : LINE[id] || (KIND[id].boss ? 'Mini boss' : KIND[id].npc ? 'NPC' : KIND[id].enemy ? 'Enemy' : 'Creature') + ' · Sorrel’s moves';
+    line.lastChild.textContent = preview?.failed ? 'Model unavailable' : LINE[id] || (KIND[id].meme ? KIND[id].line : KIND[id].boss ? 'Mini boss' : KIND[id].npc ? 'NPC' : KIND[id].enemy ? 'Enemy' : 'Creature') + ' · Sorrel’s moves';
     return;
   }
   const miss = missing(id);

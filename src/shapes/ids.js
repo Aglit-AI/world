@@ -12,9 +12,9 @@ import { cleanLook } from '../pet/look.js';
 export const VILLAGERS = Object.freeze({
   lucas_npc: 'Lucas',
   brindle: 'Gen',
-  elder_wick: 'Elder Wick',
+  elder_wick: 'Apu',
   pella: 'Pella Marrowby',
-  brannoc: 'Brannoc Flint',
+  brannoc: 'Jo',
   orrin: 'Orrin Dabble',
   juno: 'Juno Tallow',
   ilse: 'Captain Ilse Verrow',
@@ -26,7 +26,7 @@ export const VILLAGERS = Object.freeze({
   mikelex: 'Mikelex',
   wren_oddy: 'Wren Oddy',
   bartle_munn: 'Bartle Munn',
-  sabina_crook: 'Sabina Crook',
+  sabina_crook: 'Yi',
   pip_tansy: 'Pip Tansy',
   ferrin_vale: 'Ferrin Vale',
   nettie_sedge: 'Nettie Sedge',
@@ -46,6 +46,8 @@ export const VILLAGERS = Object.freeze({
   cobb_merriday: 'Jon',
   vik: 'Vik',
   matt_ryan: 'Matt Ryan',
+  dave: 'Dave',
+  julie: 'Julie',
   ash: 'Ash',
   cindy: 'Cindy',
   oda_tallow: 'Oda Tallow',
@@ -64,7 +66,7 @@ export const HUNT_FORMS = Object.freeze({
 });
 
 export const SHAPE_IDS = Object.freeze([
-  'brianton',
+  'brianton', 'bongobun', 'teapotato', 'flapjacktopus',
   'bramblemaw', 'noctyra', 'wyndlass', 'umbral_warden', 'sebowl', 'bellmother', 'treelliot',
   'veyrhowl', 'slime', 'kevin', 'tong', 'shivmel', 'kellers', 'somfong', 'shijade', 'angus', 'kaya', 'toro', 'ellie', 'mudgulp', 'kilnwallow',
   'haybellow', 'kilnhorn', 'cragwhistle', 'mossmantle', 'thistlehop', 'conebrisk', 'wickfrog', 'cinderpip',

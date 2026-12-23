@@ -81,7 +81,7 @@ export const ROAD_FOLK = [
     gossip: ['Squatters at Crownfoot sleep by day. Go at noon. I am only saying.', 'The gate at the end of the causeway opened a finger wide last week. It was not me. I measured.', 'If a thing up there is winding up to hit you, do not step back. Step in, and meet it. That is all I know about fighting.'],
     asks: [
       { item: 'wardens_flatbread', n: 2, text: 'Ration bread. Two. I cannot eat the good kind, it makes me suspicious.', where: 'Warden\'s Flatbread. Pella has it, or two ears of wheat and a pot.', thanks: 'Tastes like boot. Perfect.' },
-      { item: 'lamp_oil', n: 2, text: 'I keep one dwamp lit on this road. It is not a duty. I had oil. Now I do not.', where: 'Gloomkin at the old camps. They will have it.', thanks: 'Good. ... Do not tell Sabina there is a dwamp here. She will come all this way to see it.' },
+      { item: 'lamp_oil', n: 2, text: 'I keep one dwamp lit on this road. It is not a duty. I had oil. Now I do not.', where: 'Gloomkin at the old camps. They will have it.', thanks: 'Good. ... Do not tell Yi there is a dwamp here. She will come all this way to see it.' },
       { item: 'cracked_mask', n: 3, text: 'Three masks. Proof that they are thinning out. For my report. I do not have to write a report. I am writing one.', where: 'Off the raiders. Any of them.', thanks: 'Three. Noted. Signed. ... There is nobody to send it to. Good work, though.' },
     ],
     storyText: 'Nomi says I should ask about the bridge.',

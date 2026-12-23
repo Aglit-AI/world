@@ -2,7 +2,7 @@
 // Aglit World — wardrobe/meet.js (team Start / Wardrobe)
 // The first quest, "Meet the Creator", before "A Lantern for the Road". Lucas stands on Lamp Lane a few steps from where
 // a new journey begins, greets the player by name, gives enough Starseeds for one look, offers the wardrobe and sends them
-// on to Elder Wick. Everything is added here at load, so data.js and quests.js stay as they are:
+// on to Elder Apu. Everything is added here at load, so data.js and quests.js stay as they are:
 //   NPCS.lucas_npc, DIALOGUES.mq0_*, QUESTS.mq0 (first in QUEST_ORDER, next: mq1), and mq1 no longer starts by itself
 //   (the main chain starts it the moment mq0 is done).
 // Old saves: a save that has started or finished any quest, or opened its journey before this existed, counts mq0 as done
@@ -26,7 +26,7 @@ if (!NPCS.lucas_npc) {
     model: LUCAS,                               // his body and clothes: anime/lucas.js, the same boy as at the player's home
     talk: [{ when: null, dialogue: 'lucas_idle' }],
     services: [],
-    barks: ['Looks are free to try.', 'Tell me what you picture.', 'Elder Wick is up the lane.'],
+    barks: ['Looks are free to try.', 'Tell me what you picture.', 'Elder Apu is up the lane.'],
   };
 }
 
@@ -48,7 +48,7 @@ DIALOGUES.mq0_offer = {
   ],
 };
 DIALOGUES.mq0_bye = lines(() => [
-  ['lucas_npc', 'Elder Wick is waiting at the Warden Hall, straight up the lane. Come back whenever you want to change something, ' + playerName() + '.'],
+  ['lucas_npc', 'Elder Apu is waiting at the Warden Hall, straight up the lane. Come back whenever you want to change something, ' + playerName() + '.'],
 ]);
 DIALOGUES.lucas_idle = Object.assign(lines(() => [
   ['lucas_npc', 'Back again, ' + playerName() + '? A look costs ' + LOOK_PRICE + ' Starseeds. Trying one on is free.'],

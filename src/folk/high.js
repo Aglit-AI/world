@@ -21,7 +21,7 @@ export const HIGH_FOLK = [
     asks: [
       { item: 'emberroot', n: 2, text: 'I bank the night fire with Emberroot. It keeps its temper till morning.', where: 'It grows along the lava cracks. Use a stick.', thanks: 'Warm as a loaf. That will hold till dawn.' },
       { item: 'shell_plate', n: 1, text: 'I need a flat thing that does not mind heat. A Shell Plate would do.', where: 'Shellbacks wear them. They object to lending.', thanks: 'Look, I can set a whole bowl down on it. You have given me a table.' },
-      { item: 'gleam_dust', n: 2, text: 'A pinch of Gleam Dust in the melt and the glass remembers light. Two would do a dwamp.', where: 'Brannoc sells it, or it comes from old relics.', thanks: 'Come back after dark. You will see your own dust shining.' },
+      { item: 'gleam_dust', n: 2, text: 'A pinch of Gleam Dust in the melt and the glass remembers light. Two would do a dwamp.', where: 'Jo sells it, or it comes from old relics.', thanks: 'Come back after dark. You will see your own dust shining.' },
     ],
     shop: { name: 'Slake\'s Glass', stock: [{ item: 'potion_dewpetal', price: 90, stock: 3 }, { item: 'potion_coalsip', price: 150, stock: 2 }, { item: 'gleam_dust', price: 84, stock: 4 }, { item: 'emberroot', price: 34, stock: 4 }] },
     shopText: 'What is in the bottles?',
@@ -144,7 +144,7 @@ export const HIGH_FOLK = [
     hears: ['peak', 'highlands'],
     gossip: ['There is a bell walking about on this island. I do not say that as a figure of speech. It is badly out of tune, and it is angry.', 'The five pillars by the shrine are a scale with one note missing. I believe you are meant to be the missing one.', 'I heard a crack from the Hollow Crown last night. Like ice. But it is not cold there.'],
     asks: [
-      { item: 'starsteel_ingot', n: 1, pay: 560, text: 'I am casting a small bell, and it wants one Starsteel Ingot. It is a lot to ask. It is going to be a very good bell.', where: 'Brannoc has a few. He will tell you that they are for swords.', thanks: 'Put your ear here. That is it cooling. It is already saying something.' },
+      { item: 'starsteel_ingot', n: 1, pay: 560, text: 'I am casting a small bell, and it wants one Starsteel Ingot. It is a lot to ask. It is going to be a very good bell.', where: 'Jo has a few. He will tell you that they are for swords.', thanks: 'Put your ear here. That is it cooling. It is already saying something.' },
       { item: 'frostmint', n: 2, text: 'My throat is raw. I have been humming the same note since Tuesday. Frostmint, please.', where: 'In the snow, below here. Follow the squeaking.', thanks: 'Mmmmm. Ah! There. THERE is Tuesday\'s note.' },
       { item: 'wisp_filament', n: 1, text: 'A hammer for a bell this size has to be lighter than air. I would hang it on Wisp Filament.', where: 'Driftwisps, on the high shelves.', thanks: 'You cannot even see it move. You only hear that it has.' },
     ],

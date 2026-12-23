@@ -15,7 +15,31 @@ import { M } from './builds.js';
 
 const BUILD = { hips: [1.05, 1.02, 1.06], spine: [1.06, 1.02, 1.08], chest: [1.08, 1.02, 1.06], upperChest: [1.08, 1, 1.05], neck: [1.08, 1, 1.08], Shoulder: [1.08, 1, 1], UpperArm: [1.02, 1.06, 1.06], LowerArm: [1.02, 1.05, 1.05], Hand: [1.03, 1.03, 1.03], UpperLeg: [1.04, 1.05, 1.04], LowerLeg: [1.03, 1.05, 1.03], Foot: [1.04, 1, 1.03] };
 const at = (p) => ({ x: p.x, y: p.y, z: p.z });
+// The pair carry matching little songbooks at opposite hips.
+function songbook(K, side, cover) {
+  K.hangers(1, side * 1.3, side * 1.3, q => {
+    const pages = K.block(0.044, 0.067, 0.017, 0.8);
+    K.solid(pages, 'hips', '#ffeac0', at(q));
+    for (const f of [-1, 1]) {
+      K.solid(K.block(0.048, 0.071, 0.003, 0.8), 'hips', cover, { x: q.x, y: q.y, z: q.z + f * 0.02 });
+    }
+    K.solid(K.block(0.007, 0.071, 0.022, 0.8), 'hips', '#dda74d', { x: q.x - side * 0.044, y: q.y, z: q.z });
+  }, { e: 0.058, y: K.L.waist - 0.07 });
+}
+
 export const CHAPEL_LOOK = {
+  dave: {
+    height: 1.83, skin: '#be815a', hair: ['#503334', '#311f29'], eyes: '#855438', top: '#2f527c', trim: '#ffeca9',
+    low: '#293455', boots: '#533936', accent: '#efb947', scarf: '#6ab6bc',
+    F: { base: 'M', head: 1.06, lower: 'coat', len: 0.33, sleeve: 'cuffed', front: 'buttons', motif: M.bell, scarf: 1, beard: 'full', legs: '#283150' },
+    more(K) { songbook(K, 1, '#2f527c'); },
+  },
+  julie: {
+    height: 1.64, skin: '#e7af86', hair: ['#a74732', '#5c2631'], eyes: '#4d887b', top: '#8b395f', trim: '#ffeca9',
+    low: '#562d53', boots: '#552f3a', accent: '#efb947', cape: ['#fcdfba', '#9c4263'],
+    F: { base: 'F', head: 1.08, hair: 'long', lower: 'skirt', len: 0.17, sleeve: 'wide', front: 'sash', motif: M.bird, cape: 0.32, cheeks: 0.6 },
+    more(K) { songbook(K, -1, '#8b395f'); },
+  },
   matt_ryan: {
     height: 1.82, skin: '#edc3a0', hair: ['#6e4a34', '#43302c'], eyes: '#5f7f56', top: '#3f6b58', trim: '#f0ddb4', low: '#345a4c', boots: '#6a4632', gloves: null, accent: '#eeb044', cape: ['#f3e6cb', '#e2a94a'],
     F: { base: 'M', head: 1.05, lower: 'robe', len: 0.035, sleeve: 'wide', front: 'sash', motif: M.flame, collar: 1, beard: 'full', eye: 0.95, cheeks: 0.45, shape: BUILD },
