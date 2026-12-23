@@ -79,7 +79,8 @@ export const C = Object.freeze({
   ENEMY_ACTIVE_RANGE: 95, ENEMY_DESPAWN_RANGE: 125, INTERACT_RANGE: 2.8, PICKUP_RANGE: 1.4, MAGNET_RANGE: 6,
   SHARD_RANGE: 1.8, LANDMARK_VIS_RANGE: 190, BAR_RANGE: 42,
   // camera
-  CAM_DIST: 6.2, CAM_DIST_MIN: 2.5, CAM_DIST_MAX: 11, CAM_PITCH_MIN: -1.25, CAM_PITCH_MAX: 1.2, CAM_FOV: 58,
+  CAM_DIST: 5.2, CAM_DIST_MIN: 1.9, CAM_DIST_MAX: 11, CAM_PITCH_MIN: -1.25, CAM_PITCH_MAX: 1.2, CAM_FOV: 50,
+  CAM_FIGHT: 1.5,                     // metres the camera eases back while foes are near
   // misc
   AUTOSAVE_SEC: 30, MAX_DT: 1 / 20, MAX_PARTY: 4,
 });
@@ -642,7 +643,7 @@ export const G = {
   settings: defaultSettings(),
   env: { biome: 'meadow', weather: 'clear', weatherT: 120, wetness: 0, night: 0, light: 1,
          windX: 0.7, windZ: 0.3, sunX: 0.3, sunY: 0.8, sunZ: 0.5, area: null, inVillage: true, indoors: false },
-  cam: { yaw: Math.PI, pitch: 0.28, dist: C.CAM_DIST, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: -1,
+  cam: { yaw: Math.PI, pitch: 0.2, dist: C.CAM_DIST, x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: -1,
          shake: 0, focus: null, fov: C.CAM_FOV },
   player: {
     heroId: 'sorrel', pos: { x: WORLD.spawn.x, y: 0, z: WORLD.spawn.z }, vel: { x: 0, y: 0, z: 0 }, yaw: WORLD.spawn.yaw,
@@ -1066,7 +1067,7 @@ export function newGame() {
   p.vel.x = p.vel.y = p.vel.z = 0; p.yaw = WORLD.spawn.yaw; p.state = 'ground';
   p.maxStamina = maxStamina(); p.stamina = p.maxStamina;
   p.safeX = p.pos.x; p.safeZ = p.pos.z;
-  G.cam.yaw = WORLD.spawn.yaw; G.cam.pitch = 0.28; G.cam.dist = C.CAM_DIST;
+  G.cam.yaw = WORLD.spawn.yaw; G.cam.pitch = 0.2; G.cam.dist = C.CAM_DIST;
   G.env.weather = 'clear'; G.env.weatherT = 200;
 }
 

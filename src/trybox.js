@@ -36,6 +36,7 @@ export function init(a) {
   box = document.createElement('div'); box.id = 'trybox'; box.hidden = true;
   document.body.append(btn, box);
   row('Fight', [['Veyrhowl, giant wolf', () => acts.beast()], ['Hammer brute', () => acts.foe('gloomkin_lampbreaker')], ['Frost stalker', () => acts.foe('rimefang_stalker')], ['Glass sentinel', () => acts.foe('glasswright_sentinel')]]);
+  row('Friends', [['Call the pink slime', () => acts.slime()], ['Slime meadow', () => acts.tp(-28, 384)]]);
   row('Heroes', [['Heal everyone', () => acts.heal(), true], ['Unlock all four', () => acts.unlock()], ['Level 10', () => acts.level(10)], ['Level 25', () => acts.level(25)]], 'Unlocking and levelling change your saved game. Switch heroes with 1 to 4.');
   row('Go to', [['Village', () => acts.tp(-18, 312)], ['Marsh boss', () => acts.tp(372, 340)], ['First camp', () => acts.tp(118, 180)]]);
   row('Time of day', [['Morning', () => acts.time(9), true], ['Sunset', () => acts.time(18.5), true], ['Night', () => acts.time(23), true]]);

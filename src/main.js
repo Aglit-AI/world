@@ -8,6 +8,7 @@ import * as core from './core.js';
 import * as data from './data.js';
 import * as world from './world.js';
 import * as veyrhowl from './anime/veyrhowl.js';
+import * as slimes from './anime/slimes.js';
 import * as trybox from './trybox.js';
 import * as stage from './anime/env/stage.js';   // light, post chain and the painted world
 import * as player from './player.js';
@@ -161,6 +162,7 @@ function frame(rawDt) {
   if (G.mode === 'play' || G.mode === 'dialogue' || G.mode === 'dead') guard('player', player.update, sdt);
   if (G.mode === 'play') guard('enemies', enemies.update, sdt);
   if (G.mode === 'play') guard('veyrhowl', veyrhowl.update, sdt);
+  if (G.mode === 'play' || G.mode === 'dialogue') guard('slimes', slimes.update, dt);
   if (G.mode === 'play') guard('combat', combat.update, sdt);
   if (G.mode === 'play' || G.mode === 'dialogue') guard('quests', quests.update, dt);
   if (G.mode !== 'menu') {
@@ -290,10 +292,12 @@ async function boot(hot) {
   await progress('Waking the Gloomkin…', 0.78);
   guard('enemies init', enemies.init, ctx);
   guard('veyrhowl init', veyrhowl.init, ctx);
+  guard('slimes init', slimes.init, ctx);
   guard('quests init', quests.init, ctx);
   guard('audio init', audio.init, ctx);
   guard('ui init', ui.init, ctx);
   guard('try box', trybox.init, {
+    slime: () => { if (!slimes.call()) throw new Error('no open ground'); },
     beast: () => { if (!window.__dbg.beast()) throw new Error('no open ground'); },
     foe: (id) => { if (!window.__dbg.foe(id)) throw new Error('no room, or three already here'); },
     heal: () => combat.reviveAll(1), unlock: () => { for (const id of data.HERO_IDS) core.unlockHero(id); },

@@ -2305,7 +2305,7 @@ export function weaponTip(out) {
 // =============================================================================
 // 6. CAMERA
 // =============================================================================
-const CAM = { tx: 0, ty: 0, tz: 0, dist: C.CAM_DIST, snap: true, titleA: 0, dlg: 0, lift: 0, fx: 0, fy: 0, fz: 0 };
+const CAM = { tx: 0, ty: 0, tz: 0, dist: C.CAM_DIST, snap: true, titleA: 0, dlg: 0, fight: 0, lift: 0, fx: 0, fy: 0, fz: 0 };
 const _look = new THREE.Vector3();
 
 function findEnemy(id) {
@@ -2406,7 +2406,8 @@ export function updateCamera(dt) {
     CAM.tx = damp(CAM.tx, tx, 22, dt); CAM.tz = damp(CAM.tz, tz, 22, dt);
     CAM.ty = damp(CAM.ty, ty, 12, dt);
   }
-  let lx = CAM.tx, ly = CAM.ty, lz = CAM.tz, wantDist = cam.dist;
+  CAM.fight = damp(CAM.fight, G.combat.inCombat && mode === 'play' ? 1 : 0, 1.4, dt);
+  let lx = CAM.tx, ly = CAM.ty, lz = CAM.tz, wantDist = Math.max(cam.dist, Math.min(cam.dist + CAM.fight * C.CAM_FIGHT, C.CAM_DIST_MAX));
 
   // --- dialogue: over-the-shoulder two-shot of the hero and whoever G.cam.focus points at
   const f = cam.focus;
