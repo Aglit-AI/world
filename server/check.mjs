@@ -198,7 +198,8 @@ try {
   // Exercise the rollover after both have joined, even on a slow host.
   check('room starts on day four', wa.env.d === 4 && wb.env.d === 4);
   hub.rooms.get(A.room).hours = 23.999;
-  A.path = circle(-18, 316, 5, 0); B.path = circle(-18, 316, 5, 2);
+  // Keep the entire loop clear of the village walls, regardless of starting angle.
+  A.path = circle(-20, 316, 5, 0); B.path = circle(-20, 316, 5, 2);
   // Start on the circle instead of teleporting from spawn on the first movement packet.
   for (const b of [A, B]) { b.path(b); b.put(b.x, b.z); b.silent = false; b.step(); }
   await wait(900);
