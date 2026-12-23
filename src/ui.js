@@ -1757,7 +1757,7 @@ function heroTabs(sel) {
   let h = '<div class="ctabs">';
   for (const id of HERO_IDS) {
     const hero = G.party.heroes[id], d = HEROES[id];
-    if (hero && hero.unlocked) h += '<button class="ctab' + (id === sel ? ' on' : '') + '" data-act="hero" data-arg="' + id + '" style="--hc:' + d.colors.ui + '">' + heroPortrait(id) + '<span>' + esc(G.sys.names ? G.sys.names.nameOf(id) : d.name) + '</span></button>';
+    if (hero && hero.unlocked) h += '<button class="ctab' + (id === sel ? ' on' : '') + '" data-act="hero" data-arg="' + esc(id) + '" style="--hc:' + d.colors.ui + '">' + heroPortrait(id) + '<span>' + esc(G.sys.names ? G.sys.names.nameOf(id) : d.name) + '</span></button>';
     else h += '<div class="ctab locked"><span class="ctab-q">?</span><span>Not yet met</span></div>';
   }
   if (G.sys.pet) h += '<button class="ctab" data-act="pet" title="Change how your slime looks"><span class="ctab-slime">' + SLIME_IC + '</span><span>' + esc(G.sys.pet.getLook().name) + '</span></button>';
@@ -1801,7 +1801,7 @@ function gearPicker(heroId, slot) {
   if (slot !== 'weapon' && cur) h += '<button class="row" data-act="equip" data-arg="none"><span class="row-ic">' + icon('close') + '</span><span class="row-main"><b>Remove the ' + slot + '</b></span></button>';
   for (const inst of list) {
     const dd = defs[inst.id], owner = core.equippedBy(inst.uid);
-    h += '<button class="row' + (inst.uid === cur ? ' on' : '') + '" data-act="equip" data-arg="' + inst.uid + '" style="--rc:' + rarityColor(dd.rarity) + '"><span class="row-ic">' + icon(slot === 'weapon' ? dd.type : dd.slot, rarityColor(dd.rarity)) + '</span>' +
+    h += '<button class="row' + (inst.uid === cur ? ' on' : '') + '" data-act="equip" data-arg="' + esc(inst.uid) + '" style="--rc:' + rarityColor(dd.rarity) + '"><span class="row-ic">' + icon(slot === 'weapon' ? dd.type : dd.slot, rarityColor(dd.rarity)) + '</span>' +
       '<span class="row-main"><b>' + esc(dd.name) + '</b><small>' + (slot === 'weapon' ? 'ATK ' + core.weaponAtk(inst) + (dd.sub ? ' · ' + statLine(dd.sub, core.weaponSubMul(inst)) : '') : statLine(dd.stats, core.relicMul(inst))) + '</small></span>' +
       (owner ? '<span class="row-own" title="Held by ' + HEROES[owner].name + '">' + heroPortrait(owner) + '</span>' : '') + '</button>';
   }
@@ -1900,7 +1900,7 @@ function invDetail(e) {
 }
 function tileHtml(e, on, act) {
   const ref = e.kind === 'item' ? e.id : e.kind + ':' + e.id, owner = e.inst ? core.equippedBy(e.inst.uid) : null;
-  return '<button class="tile' + (on ? ' on' : '') + '" data-act="' + act + '" data-arg="' + e.key + '" style="--rc:' + rarityColor(e.rarity) + '" title="' + esc(e.d.name) + '">' + refIcon(ref) +
+  return '<button class="tile' + (on ? ' on' : '') + '" data-act="' + act + '" data-arg="' + esc(e.key) + '" style="--rc:' + rarityColor(e.rarity) + '" title="' + esc(e.d.name) + '">' + refIcon(ref) +
     (e.inst ? '' : '<b>×' + fmtInt(e.n) + '</b>') + (owner ? '<i class="tile-own">' + heroPortrait(owner) + '</i>' : '') + '</button>';
 }
 SCREENS.inventory = { render() {
@@ -1960,7 +1960,7 @@ function questDetail(id) {
     h += '</div>';
   }
   h += '<h4>Rewards</h4><div class="q-rw">' + rewardChips(q.rewards) + '</div>';
-  if (st === 'active') h += '<div class="det-btns">' + (G.quests.tracked === id ? '<span class="chip">' + icon('lumen', '#ffe95e') + 'Tracking</span>' : '<button class="btn sm gold" data-act="qtrack" data-arg="' + id + '">Track this quest</button>') + '</div>';
+  if (st === 'active') h += '<div class="det-btns">' + (G.quests.tracked === id ? '<span class="chip">' + icon('lumen', '#ffe95e') + 'Tracking</span>' : '<button class="btn sm gold" data-act="qtrack" data-arg="' + esc(id) + '">Track this quest</button>') + '</div>';
   if (st === 'done') h += '<div class="q-note">' + icon('check', 'var(--ok)') + 'Completed.</div>';
   return h;
 }
@@ -1972,7 +1972,7 @@ SCREENS.quests = { render() {
     if (st === 'locked') continue;
     if (!first || (st === 'active' && core.questState(first) !== 'active')) first = first && core.questState(first) === 'active' ? first : id;
     const ic = Q_STATE_ICON[st];
-    groups[q.type === 'main' ? 'main' : 'side'] += '<button class="row q-row s-' + st + (id === menu.sel.quest ? ' on' : '') + '" data-act="qsel" data-arg="' + id + '"><span class="row-ic">' + icon(ic[0], ic[1]) + '</span>' +
+    groups[q.type === 'main' ? 'main' : 'side'] += '<button class="row q-row s-' + st + (id === menu.sel.quest ? ' on' : '') + '" data-act="qsel" data-arg="' + esc(id) + '"><span class="row-ic">' + icon(ic[0], ic[1]) + '</span>' +
       '<span class="row-main"><b>' + esc(q.name) + '</b><small>' + (st === 'active' ? esc(q.steps[G.quests.active[id].step] ? q.steps[G.quests.active[id].step].text : '') : st === 'done' ? 'Completed' : 'Waiting to be taken up') + '</small></span>' +
       (G.quests.tracked === id ? '<span class="row-own">' + icon('lumen', '#ffe95e') + '</span>' : '') + '</button>';
   }
@@ -1998,7 +1998,7 @@ ACT.qtrack = (arg) => { call('quests', 'trackQuest', arg); hud.dirty = true; ren
 const mapView = { el: null, layer: null, side: null, zoom: 2.4, x: 0, y: 0, base: 400, vw: 400, vh: 400, ptrs: new Map(), pinch: 0, moved: false, downX: 0, downY: 0 };
 const mapPct = (v) => (((v + C.WORLD_HALF) / C.WORLD_SIZE) * 100).toFixed(2);
 function mk(x, z, cls, inner, arg, titleText) {
-  return '<button class="mk ' + cls + (menu.sel.mark === arg ? ' sel' : '') + '" style="left:' + mapPct(x) + '%;top:' + mapPct(z) + '%"' + (arg ? ' data-act="mark" data-arg="' + arg + '"' : ' tabindex="-1"') +
+  return '<button class="mk ' + cls + (menu.sel.mark === arg ? ' sel' : '') + '" style="left:' + mapPct(x) + '%;top:' + mapPct(z) + '%"' + (arg ? ' data-act="mark" data-arg="' + esc(arg) + '"' : ' tabindex="-1"') +
     ' title="' + esc(titleText || '') + '"><span>' + inner + '</span></button>';
 }
 function mapMarkersHtml() {
@@ -2040,7 +2040,7 @@ function mapSideHtml() {
   if (kind === 'wp' && WAYPOINT_MAP[id]) {
     const wp = WAYPOINT_MAP[id], lit = !!w.waypoints[id];
     card = '<div class="q-type">Waylamp · ' + esc(BIOMES[wp.biome] ? BIOMES[wp.biome].name : '') + '</div><div class="q-name">' + esc(wp.name) + '</div>' +
-      (lit ? '<p>Its flame is steady. A Warden can step from one lit lamp to another.</p><div class="det-btns"><button class="btn gold" data-act="travel" data-arg="' + id + '">' + icon('lamp', '#fff8ea') + 'Travel</button></div>'
+      (lit ? '<p>Its flame is steady. A Warden can step from one lit lamp to another.</p><div class="det-btns"><button class="btn gold" data-act="travel" data-arg="' + esc(id) + '">' + icon('lamp', '#fff8ea') + 'Travel</button></div>'
         : '<p>Dark for now. Find it and light it to travel here.</p>');
   } else if (kind === 'sh' && SHRINE_MAP[id]) {
     const s = SHRINE_MAP[id];
@@ -2222,10 +2222,10 @@ SCREENS.shop = { render() {
     let sel = list.find((e) => e.key === menu.sel.inv) || list[0] || null;
     for (const e of list) {
       const ref = e.kind === 'item' ? e.id : e.kind + ':' + e.id;
-      rows += '<div class="row' + (sel && e.key === sel.key ? ' on' : '') + '" data-act="isel" data-arg="' + e.key + '" style="--rc:' + rarityColor(e.rarity) + '"><span class="row-ic">' + refIcon(ref) + '</span>' +
+      rows += '<div class="row' + (sel && e.key === sel.key ? ' on' : '') + '" data-act="isel" data-arg="' + esc(e.key) + '" style="--rc:' + rarityColor(e.rarity) + '"><span class="row-ic">' + refIcon(ref) + '</span>' +
         '<span class="row-main"><b>' + esc(e.d.name) + '</b><small>' + (e.inst ? (e.kind === 'weapon' ? 'ATK ' + core.weaponAtk(e.inst) : cap(e.d.slot)) : 'You have ' + fmtInt(e.n)) + '</small></span>' +
-        '<span class="chip">' + icon('glint', 'var(--gold)') + fmtInt(e.val) + '</span><button class="btn sm" data-act="sellrow" data-arg="' + e.key + '|1">Sell</button>' +
-        (!e.inst && e.n > 1 ? '<button class="btn sm" data-act="sellrow" data-arg="' + e.key + '|all">All</button>' : '') + '</div>';
+        '<span class="chip">' + icon('glint', 'var(--gold)') + fmtInt(e.val) + '</span><button class="btn sm" data-act="sellrow" data-arg="' + esc(e.key) + '|1">Sell</button>' +
+        (!e.inst && e.n > 1 ? '<button class="btn sm" data-act="sellrow" data-arg="' + esc(e.key) + '|all">All</button>' : '') + '</div>';
     }
     if (!list.length) rows = '<div class="empty">Nothing in the satchel that a shop would take.</div>';
     det = sel ? refDetail(sel.kind === 'item' ? sel.id : sel.kind + ':' + sel.id) : '';
@@ -2258,7 +2258,7 @@ SCREENS.cooking = { render() {
     const it = ITEMS[r.result[0]];
     let can = 99;
     for (const ing of r.ingredients) can = Math.min(can, Math.floor(core.itemCount(ing[0]) / ing[1]));
-    rows += '<button class="row' + (id === sel ? ' on' : '') + '" data-act="rsel" data-arg="' + id + '" style="--rc:' + rarityColor(it.rarity) + '"><span class="row-ic">' + icon(it.icon, rarityColor(it.rarity), it.name) + '</span>' +
+    rows += '<button class="row' + (id === sel ? ' on' : '') + '" data-act="rsel" data-arg="' + esc(id) + '" style="--rc:' + rarityColor(it.rarity) + '"><span class="row-ic">' + icon(it.icon, rarityColor(it.rarity), it.name) + '</span>' +
       '<span class="row-main"><b>' + esc(it.name) + (r.result[1] > 1 ? ' ×' + r.result[1] : '') + '</b><small>' + (can > 0 ? 'Enough for ' + can : 'Missing ingredients') + '</small></span></button>';
   }
   if (unknown) rows += '<div class="row flat out"><span class="row-ic">' + icon('lock', '#d8cfb8') + '</span><span class="row-main"><b>' + unknown + ' unknown ' + (unknown === 1 ? 'recipe' : 'recipes') + '</b><small>Sold by cooks and pedlars, or taught by friends</small></span></div>';
@@ -2293,7 +2293,7 @@ SCREENS.forge = { render() {
   let rows = '';
   for (const e of list) {
     const owner = core.equippedBy(e.inst.uid);
-    rows += '<button class="row' + (sel && e.key === sel.key ? ' on' : '') + '" data-act="fsel" data-arg="' + e.key + '" style="--rc:' + rarityColor(e.rarity) + '"><span class="row-ic">' + icon(e.kind === 'weapon' ? e.d.type : e.d.slot, rarityColor(e.rarity)) + '</span>' +
+    rows += '<button class="row' + (sel && e.key === sel.key ? ' on' : '') + '" data-act="fsel" data-arg="' + esc(e.key) + '" style="--rc:' + rarityColor(e.rarity) + '"><span class="row-ic">' + icon(e.kind === 'weapon' ? e.d.type : e.d.slot, rarityColor(e.rarity)) + '</span>' +
       '<span class="row-main"><b>' + esc(e.d.name) + '</b><small>' + (e.kind === 'weapon' ? 'ATK ' + core.weaponAtk(e.inst) : cap(e.d.slot)) + '</small></span>' + (owner ? '<span class="row-own">' + heroPortrait(owner) + '</span>' : '') + '</button>';
   }
   let det = '<div class="empty">Nothing to work on.</div>';
@@ -2361,7 +2361,7 @@ SCREENS.commissions = { render() {
     if (!c.claimed) all = false;
     rows += '<div class="card cm' + (c.claimed ? ' claimed' : c.done ? ' ready' : '') + '"><div class="cm-pin"></div><div class="cm-nm">' + esc(def.name) + '</div><p>' + esc(def.text) + '</p>' +
       '<div class="bar"><i style="transform:scaleX(' + clamp01(cur / max) + ')"></i></div><div class="cm-pg">' + cur + ' / ' + max + '</div>' +
-      (c.claimed ? '<span class="chip">' + icon('check', 'var(--ok)') + 'Paid</span>' : c.done ? '<button class="btn sm gold" data-act="claim" data-arg="' + c.id + '">Collect pay</button>' : '<span class="chip">In progress</span>') + '</div>';
+      (c.claimed ? '<span class="chip">' + icon('check', 'var(--ok)') + 'Paid</span>' : c.done ? '<button class="btn sm gold" data-act="claim" data-arg="' + esc(c.id) + '">Collect pay</button>' : '<span class="chip">In progress</span>') + '</div>';
   }
   return '<div class="cms scroll" data-scroll="cms"><p class="flavour">Captain Verrow pins three fresh rounds to the board every morning. Day ' + G.time.day + '.</p><div class="cm-grid">' +
     (rows || '<div class="empty">No postings yet today. Check back after dawn.</div>') + '</div>' +

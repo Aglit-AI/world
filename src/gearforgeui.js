@@ -450,7 +450,7 @@ export function menuBits(sel) {
     const r = (WEAPONS[inst.id] && WEAPONS[inst.id].rarity) || 1;
     const word = wear.wearWord((inst.wear || 0) / wear.wearBudget(r));
     h += '<p class="' + (word ? 'fg-wear' : 'fine') + '">' + (word || 'In good shape.') + '</p>';
-    if (inst.wear > 0) h += '<button class="btn fg-care" data-act="fcare" data-arg="' + inst.uid + '">Care for it · ' + wear.careCost(r) + ' glint</button>';
+    if (inst.wear > 0) h += '<button class="btn fg-care" data-act="fcare" data-arg="' + esc(inst.uid) + '">Care for it · ' + wear.careCost(r) + ' glint</button>';
   }
   return h + '<button class="btn" data-act="fdesign">Design a weapon</button>';
 }

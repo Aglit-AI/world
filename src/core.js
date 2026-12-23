@@ -17,6 +17,7 @@ import {
 } from './data.js';
 import { needsGearConversion, convertSave, gearBackupSuffix, BOOKS as BOOK_SWAP } from './gearsave.js';   // pure, no imports: old saves lose their levels once (GEAR.md)
 import { registerForged } from './gearparts.js';   // pure, data.js only: forged weapons exist again before the bag is read
+import { saveProblem } from './savecheck.js';      // pure, data.js only: strict types, limits and ids (server uses the same)
 
 // -----------------------------------------------------------------------------
 // 1. EVENT BUS
@@ -1098,9 +1099,10 @@ export function serialize() {
   }));
 }
 /** True when a snapshot has the shape and the version this build can load. */
-export function isUsableSave(d) { return !!(d && typeof d === 'object' && d.party && d.inv && d.v === GAME.saveVersion); }
+export function isUsableSave(d) { return !!(d && typeof d === 'object' && d.party && d.inv && d.v === GAME.saveVersion) && !saveProblem(d); }
 function mergeInto(dst, src) {
-  for (const k in src) {
+  for (const k of Object.keys(src)) {
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
     const sv = src[k], dv = dst[k];
     if (sv && typeof sv === 'object' && !Array.isArray(sv) && dv && typeof dv === 'object' && !Array.isArray(dv)) mergeInto(dv, sv);
     else dst[k] = sv;
