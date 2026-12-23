@@ -5,3 +5,4 @@ tools/_*/
 dist/
 .aglit/surface.json
 .aglit/release.env
+.aglit/surface.*.json
