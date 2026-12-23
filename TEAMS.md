@@ -19,6 +19,7 @@ file, write it under Requests with your team's name; the owner does it and remov
 | Interface | `src/ui.js`, `src/ui.css` (the look and layout of every screen; other teams still edit them a few lines at a time) |
 | Movement | `src/move/` (how the hero runs, turns, rolls, vaults, glides and how the camera follows; `src/move/MOVE.md`) |
 | Weather and Seasons | `src/weather/` (the forecast from the shared clock, puddles, petals, golden evenings, snow on the heights; `src/weather/WEATHER.md`) |
+| Fishing and Cooking | `src/fishing/`, `src/cooking/` (the pull-and-release fishing, the fish and their journal page, free cooking at fires and home kitchens) |
 | Coordination | releases, `CONTRACT.md`, `TEAMS.md` table, the shared files' overall shape, anything not listed |
 
 ## Requests
