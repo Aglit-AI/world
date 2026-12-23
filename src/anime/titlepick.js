@@ -12,6 +12,7 @@
 // =============================================================================
 import { G, on, emit, getBootSave, heightAt } from '../core.js';
 import { HEROES, WORLD } from '../data.js';
+import './titleaccount.js';   // signed-in players: choose a name, pick a journey, sign out
 
 // left to right as the camera sees the title line-up (titlecast.js)
 export const ORDER = ['tock', 'sorrel', 'maren', 'niv'];
