@@ -2003,6 +2003,8 @@ function mapMarkersHtml() {
   const bc = hud.beacon;
   if (bc.has) h += mk(bc.x, bc.z, 'mk-obj', icon('lumen', '#ffe95e'), 'obj', 'Tracked objective');
   if (G.sys.home && G.sys.home.mapMark) { const q = G.sys.home.mapMark(); if (q) h += mk(q.x, q.z, 'mk-home', q.icon, 'home', q.name); }
+  if (G.sys.worldboss) h += G.sys.worldboss.mapHtml(mk, icon);   // world foes (src/worldboss)
+  if (G.sys.temples) h += G.sys.temples.mapHtml(mk, icon);       // temple doors (src/temples)
   if (G.sys.net) h += G.sys.net.mapHtml(mapPct);                 // friends and their pointers
   h += '<div class="mk-hero" style="left:' + mapPct(p.pos.x) + '%;top:' + mapPct(p.pos.z) + '%"><span style="transform:rotate(' + (Math.PI - p.yaw).toFixed(2) + 'rad)">' +
     '<svg viewBox="0 0 24 24"><path d="M12 2l7.5 19-7.5-5-7.5 5z" fill="#fff8ea" stroke="#2a2440" stroke-width="2" stroke-linejoin="round"/></svg></span></div>';
@@ -2033,6 +2035,10 @@ function mapSideHtml() {
     const no = whyNot(), here = atHome();
     card = '<div class="q-type">Your house</div><div class="q-name">Lamplea</div><p>' + (no ? esc(no) : here ? 'You are here. You can go back to where you came from.' : 'Yours to build on and come back to. You can return to this exact spot afterwards.') + '</p>' +
       '<div class="det-btns"><button class="btn gold" data-act="gohome"' + (no ? ' disabled' : '') + '>' + HOME_ICON + (here ? 'Go back' : 'Go home') + '</button></div>';
+  } else if (kind === 'wb' && G.sys.worldboss) {
+    card = G.sys.worldboss.mapCard(id) || card;
+  } else if (kind === 'tp' && G.sys.temples) {
+    card = G.sys.temples.mapCard(id) || card;
   } else if (kind === 'obj') {
     const q = QUESTS[G.quests.tracked], st = G.quests.tracked ? core.questStep(G.quests.tracked) : null;
     card = '<div class="q-type">Tracked objective</div><div class="q-name">' + esc(q ? q.name : '') + '</div><p>' + esc(st ? st.text : '') + '</p>';
