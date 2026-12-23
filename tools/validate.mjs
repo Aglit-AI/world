@@ -93,9 +93,15 @@ const st = core.heroStats('sorrel'); if (!(st.maxHp > 0 && st.atk > 0)) E('heroS
 core.unlockHero('niv'); core.grantPartyXp(5000); if (core.G.party.heroes.sorrel.xp || core.G.party.heroes.sorrel.level !== 1) E('xp must not raise heroes (GEAR.md: no levels)');
 if (core.G.world.gear !== 1) E('new game must be marked gear format');
 core.grant('weapon:dawnsplitter', 1, 'test'); core.grant('glowcap', 3, 'test'); core.G.quests.flags.windkite = true; core.G.world.waypoints.wl_meadow = true;
+// A story unlock does not switch the playable character or their chosen appearance.
+core.G.world.shape = { s: 'npc_rachel' };
 const snap = core.serialize(); const json = JSON.stringify(snap);
 core.newGame(); if (!core.applySave(JSON.parse(json))) E('applySave failed');
-if (core.G.party.members.length !== 2 || core.itemCount('glowcap') !== 3 || !core.G.quests.flags.windkite || !core.G.world.waypoints.wl_meadow) E('save round trip lost data');
+const { members, active, heroes } = core.G.party;
+if (members.length !== 1 || active !== 0 || members[0] !== 'sorrel' || core.G.player.heroId !== 'sorrel') E('save changed the selected hero');
+if (!heroes.niv.unlocked) E('save lost the Niv unlock');
+if (core.G.world.shape?.s !== 'npc_rachel') E('save lost Rachel’s appearance');
+if (core.itemCount('glowcap') !== 3 || !core.G.quests.flags.windkite || !core.G.world.waypoints.wl_meadow) E('save round trip lost data');
 if (core.applySave({ junk: true })) E('applySave accepted junk');
 if (core.questState('mq1') !== 'available' || core.questState('mq2') !== 'locked') E('questState');
 const es = core.enemyStats(D.ENEMIES.gloomkin_scrapper, 10); if (!(es.maxHp > 150)) E('enemyStats');
