@@ -55,7 +55,15 @@ server.maxConnections = 200;
 const last = (req) => String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();      // Tailscale Serve adds the player's address
 coop = attach(server, { origin, maxLinks: 96, maxPerIp: 16, ipOf: last });
 attachLink(server, { origin, ipOf: last });
-if (data) { const store = await import('../server/store.mjs'); store.attach(server, { store: store.open(data, { log: (t) => console.log(t) }), origin, ipOf: last, needAddr: true }); }
+if (data) {
+  const { open: openStore, attach: attachStore } = await import('../server/store.mjs');
+  const store = openStore(data, { log: t => console.log(t) });
+  let accountOf;
+  const { guestOf } = attachStore(server, { store, origin, ipOf: last, needAddr: true,
+    accountOf: req => accountOf?.(req) });
+  const { attachAuth } = await import('../server/auth.mjs');
+  accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf });
+}
 server.listen(port, '127.0.0.1', () => console.log(stamp() + ' Aglitica (work in progress) on http://127.0.0.1:' + port + '/, serving version ' + versions.current));
 
 // The running server keeps the modules it started with: this file, server/ and the game files those import. After one of them changes
