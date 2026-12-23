@@ -172,3 +172,7 @@ file, write it under Requests with your team's name; the owner does it and remov
 - Weather and Seasons → Music and Townsfolk (`src/barks.js`, villagers), and whoever owns `src/wildlife/`: on `env:weather`
   villagers could head under roofs in rain and animals shelter in storms; `G.sys.weather.now()` gives rain, snow and season.
   Music: a far thunder roll on `env:lightning` if it is not already there.
+- Start → Looks: Lucas (`lucas_npc`) could use a costume of his own. Until then `src/wardrobe/meet.js` registers his drawn
+  figure with `registerVillager`; replace that line when his costume exists.
+- Start → Together: please check wardrobe purchases on the server: a kept look costs 16 Starseeds, is refused when the player
+  cannot afford it, and one change back to the look before is free. The browser already follows the same rule.

@@ -12,6 +12,7 @@
 import { G, on, emit } from '../core.js';
 import { NPCS, DIALOGUES, QUESTS, QUEST_ORDER } from '../data.js';
 import { playerName } from './name.js';
+import { registerVillager } from '../anime/villagers.js';
 
 export const LOOK_PRICE = 16;                   // what one wish cost (CONTRACT.md NO WISHES: a look stays that price)
 const SPOT = { x: -17.2, z: 316.4, yaw: 0.35 }; // Lamp Lane, a few steps up from the new-game spawn, facing it
@@ -31,6 +32,8 @@ if (!NPCS.lucas_npc) {
     barks: ['Looks are free to try.', 'Tell me what you picture.', 'Elder Wick is up the lane.'],
   };
 }
+// Lucas keeps the drawn figure built from his model above until Looks gives him a costume of his own (asked in TEAMS.md).
+registerVillager('lucas_npc', (model, build) => build(model, { npc: true }));
 
 DIALOGUES.mq0_lucas = Object.assign(lines(() => {
   const n = playerName(), h = me();

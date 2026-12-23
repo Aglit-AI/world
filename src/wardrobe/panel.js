@@ -23,7 +23,7 @@ const CSS = `
 #wardrobe .wish{margin:0 16px;display:flex;border-bottom:1px solid rgba(255,226,160,.5)}#wardrobe input{flex:1;min-width:0;height:44px;background:none;border:0;outline:0;color:#fff8ea;font:500 17px var(--f-body)}#wardrobe input::placeholder{color:rgba(255,248,234,.5)}
 #wardrobe .say{margin:8px 16px 0;min-height:21px;font-size:15px;opacity:.85}#wardrobe .ask{margin:4px 12px 0;display:flex;flex-wrap:wrap;align-items:center;gap:2px}#wardrobe .ask span{width:100%;padding:0 4px;color:#ffe2a0}
 #wardrobe .body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:2px 12px 10px;scrollbar-width:thin;touch-action:pan-y}
-#wardrobe h3{font:700 14px/1.2 var(--f-display),serif;color:#ffe2a0;margin:12px 4px 4px}#wardrobe .sw{display:flex;gap:4px;overflow-x:auto;padding:2px 4px 6px;scrollbar-width:none}
+#wardrobe h3{font:700 14px/1.2 var(--f-display),serif;color:#ffe2a0;margin:12px 4px 4px}#wardrobe .sw{display:flex;gap:4px;overflow-x:auto;padding:2px 4px 6px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 86%,transparent);mask-image:linear-gradient(90deg,#000 86%,transparent)}#wardrobe .sw.cut{flex-wrap:wrap;-webkit-mask-image:none;mask-image:none}
 #wardrobe .sw button{flex:none;width:34px;min-height:34px;height:34px;padding:0;border:1px solid rgba(255,248,234,.25)}#wardrobe .sw button[aria-pressed=true]{outline:2px solid #ffe2a0;outline-offset:1px;box-shadow:none}
 #wardrobe .sw.cut button,#wardrobe .ask button{width:auto;padding:0 10px;border:0;border-bottom:1px solid rgba(255,226,160,.22);font-size:15px}
 #wardrobe .foot{border-top:1px solid rgba(255,226,160,.22);padding:6px 12px max(10px,env(safe-area-inset-bottom))}#wardrobe .price{padding:2px 4px 4px;font-size:15px}#wardrobe .price b{color:#ffe2a0}
@@ -64,7 +64,7 @@ function build() {
 function show() {
   if (!root) return;
   parts.title.textContent = 'Wardrobe · ' + ((HEROES[hero] && HEROES[hero].name) || hero);
-  for (const f of Object.keys(parts.rows)) for (const b of parts.rows[f].children) b.setAttribute('aria-pressed', String(draft[f] === b.dataset.v));
+  for (const f of Object.keys(parts.rows)) for (const b of parts.rows[f].children) { const on = draft[f] === b.dataset.v; b.setAttribute('aria-pressed', String(on)); if (on && f !== 'cut') { const row = parts.rows[f]; row.scrollLeft = Math.max(0, b.offsetLeft - row.offsetLeft - row.clientWidth / 2 + b.offsetWidth / 2); } }
   const changed = !same(draft, saved.looks[hero] || {});
   parts.price.innerHTML = ''; parts.price.append(changed ? 'Keeping this look costs ' : 'A new look costs ', el('b', '', LOOK_PRICE + ' Starseeds'), '. You have ' + stars() + '.');
   parts.keep.disabled = !changed; parts.again.disabled = !changed; parts.back.hidden = !saved.before[hero] || changed;
@@ -81,8 +81,8 @@ async function ask(text) {
   const look = check(hero, { ...draft, ...(r && r.look || {}) });
   if (!look) { say('Lucas could not make that look. Pick from the colours below.'); return; }
   const before = { ...draft }; draft = look; preview();
-  const heard = !same(before, draft);
-  say(heard ? 'Here it is. Keep it, or try again.' : r && r.ask ? '' : 'Lucas only knows colours and clothes. Try "green coat" or pick below.');
+  const heard = !same(before, draft), known = r && r.look && Object.keys(r.look).length > 0;
+  say(heard ? 'Here it is. Keep it, or try again.' : known ? 'That is the look shown now. Keep it, or change something.' : r && r.ask ? '' : 'Lucas only knows colours and clothes. Try "green coat" or pick below.');
   question(r && r.ask);
   show();
 }
