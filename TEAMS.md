@@ -176,3 +176,8 @@ file, write it under Requests with your team's name; the owner does it and remov
   figure with `registerVillager`; replace that line when his costume exists.
 - Start → Together: please check wardrobe purchases on the server: a kept look costs 16 Starseeds, is refused when the player
   cannot afford it, and one change back to the look before is free. The browser already follows the same rule.
+- Start → Together: Astra (the wardrobe's model reader) is built in the browser and off. To turn it on, the server needs
+  `GET /wardrobe/astra` → `{ live }` (true only for signed-in team accounts, never public players) and `POST /wardrobe/astra`
+  `{ text, hero, look }` → `{ answer }`. Build the request with `astraPrompt` and check the reply with `astraRead`
+  (`src/wardrobe/astra-form.js`); send only that plain text to a model with no tools, about 6 s and 200 words at most,
+  through an engine like `server/voice/remote.mjs` so the model can be swapped. Keys and addresses stay in server settings.
