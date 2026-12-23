@@ -15,7 +15,7 @@ const CSS = `
 .cb-sum.end .cb-bar{transform:none;transition:transform .13s cubic-bezier(.1,.8,.2,1)}
 /* the big one has the picture to itself: messages step back for its two seconds */
 .cb-on .hud-combo{opacity:0!important}
-.cb-big .toasts,.cb-big #nanny{opacity:0!important;transition:opacity .15s}
+.cb-on .toasts,.cb-big #nanny{opacity:0!important;transition:opacity .15s}
 .cb-sum.end .cb-num{color:#fff}.cb-sum.end .cb-n{color:#fff6df}
 `;
 const HITS = 7, HOLD = 1.35;
@@ -32,7 +32,9 @@ export function init(uiRoot) {
   for (let i = 0; i < HITS; i++) hits.push({ el: root.children[i], t: 9, x: 0, y: 0, dx: 0, r: 0, k: 1 });
   sum = root.lastChild; [, num, cnt] = sum.children;
 }
+const mark = (on) => document.body.classList.toggle('cb-on', on);
 export function open(foe, col) {
+  mark(true);
   Object.assign(T, { on: true, foe, total: 0, shown: 0, text: '', n: 0, pop: 0, end: 0, fresh: true });
   if (root) { root.style.setProperty('--c', col); sum.classList.remove('end'); sum.style.opacity = '0'; }
 }
@@ -60,11 +62,11 @@ export function update(dt, camera) {
   if (!T.on || !root || !camera) return;
   const vw = root.clientWidth, vh = root.clientHeight, seen = place(camera, vw, vh), calm = G.settings.flashes === 'reduced';
   if (T.end) T.end += dt;
-  if (G.mode !== 'play' || T.end > HOLD) { T.on = false; sum.style.opacity = '0'; for (const h of hits) { h.t = 9; h.el.style.opacity = '0'; } return; }
+  if (G.mode !== 'play' || T.end > HOLD) { T.on = false; mark(false); sum.style.opacity = '0'; for (const h of hits) { h.t = 9; h.el.style.opacity = '0'; } return; }
   // the total stands beside the foe, away from the hero where there is room, and does not swap sides in the middle
   if (T.fresh && seen) { const c = camera.matrixWorldInverse.elements, q = G.player.pos, right = c[0] * (q.x - T.x) + c[8] * (q.z - T.z) > 0; T.side = right ? (T.sx > vw * 0.38 ? -1 : 1) : T.sx < vw * 0.62 ? 1 : -1; T.fresh = false; T.px = T.sx; T.py = T.sy; }
   const off = Math.min(190, vw * 0.24), ease = 1 - Math.exp(-14 * dt);
-  T.px += (Math.min(vw * 0.76, Math.max(vw * 0.2, T.sx + T.side * off)) - T.px) * ease;
+  T.px += (Math.min(vw * (vw < vh ? 0.72 : 0.76), Math.max(vw * (vw < vh ? 0.28 : 0.2), T.sx + T.side * off)) - T.px) * ease;
   T.py += (Math.min(vh * 0.52, Math.max(vh * 0.24, T.sy - vh * 0.1)) - T.py) * ease;
   if (T.n) {
     T.shown += (T.total - T.shown) * (1 - Math.exp(-(T.end ? 9 : 16) * dt)); if (T.total - T.shown < 1) T.shown = T.total;

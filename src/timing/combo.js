@@ -75,14 +75,14 @@ export function start(o) {
   const p = G.player.pos, dx = o.foe.x - p.x, dz = o.foe.z - p.z;
   if (Math.hypot(dx, dz) > (C.ranged ? 22 : TUNE.reach) + (o.foe.radius || 0)) { C = null; return false; }
   if (G.sys.combat) G.sys.combat.cancelAction();
-  tally.open(o.foe, look.colour()); zoomOn(o.foe, C.zoom, 9); document.body.classList.add('cb-on'); document.body.classList.toggle('cb-big', C.big);
+  tally.open(o.foe, look.colour()); zoomOn(o.foe, C.zoom, 9); document.body.classList.toggle('cb-big', C.big);
   if (next() === false) return false;
   return !!C;
 }
 function finish() {
   if (!C) return false;
   if (C.act) C.act.over = true;                               // the follow-through leaves the hero free
-  C = null; tally.close(); Z.want = 0; Z.until = 0; document.body.classList.remove('cb-on', 'cb-big');
+  C = null; tally.close(); Z.want = 0; Z.until = 0; document.body.classList.remove('cb-big');
   G.player.iframeT = Math.max(G.player.iframeT || 0, 0.25);   // a breath to get clear
   return false;
 }
@@ -126,7 +126,7 @@ export function update(dt, press) {
   if (now() < Z.until && G.mode === 'play') G.player.iframeT = Math.max(G.player.iframeT || 0, 0.06);
   return false;
 }
-export function reset() { C = null; Z.k = Z.want = Z.until = Z.punch = 0; Z.foe = null; tally.close(); document.body.classList.remove('cb-on', 'cb-big'); }
+export function reset() { C = null; Z.k = Z.want = Z.until = Z.punch = 0; Z.foe = null; tally.close(); document.body.classList.remove('cb-big'); }
 
 // ---- the view ---------------------------------------------------------------------------------------------------------------------
 /** After a parry: in on the two of them for a moment. big: a foe worth the whole picture. */

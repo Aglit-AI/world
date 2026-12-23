@@ -11,18 +11,22 @@ import { G, on, emit, heightAt, enemyStats } from '../core.js';
 import { burst, anySeed } from '../loot/table.js';
 import { wyndlass } from './figures.js';
 import { ITEMS } from '../data.js';
-import { spawn, shake } from '../fx.js';
+import { spawn } from '../fx.js';
 import { glowMat } from '../toon.js';
 import { dangerWord } from '../gear.js';
 import { resolveCircle } from '../world.js';
 import * as heroes from '../net/heroes.js';
 import * as bellmother from './bellmother.js';
 import * as bellows from './bellows.js';
+import * as ridge from './ridge.js';
+import * as epic from '../epic/index.js';
 import * as bodies from './bodies.js';
 import * as drama from './drama.js';
 import * as more from './more.js';
 import * as monsters from '../monsters/index.js';
 import { FOES } from './foes.js';
+import * as wallow from './wallow.js';
+import * as crown from './crown.js';
 import { share, guardHp, inReach, bossBar, POKE } from './share.js';
 
 /** Home ground. Team Start may move it: the numbers are in foes.js. */
@@ -172,9 +176,7 @@ function wake() {
   rise();
 }
 function rise() {
-  B.phase = 'roar'; B.t = 0; e.aggro = true; e.invuln = true; e.state = 'roar';
-  spawn('ring', { x: e.x, z: e.z, radius: 14, speed: 18, dur: 0.9, width: 2 });
-  shake(0.45, 0.8);
+  B.phase = 'roar'; B.t = 0; B.fresh = true; e.aggro = true; e.invuln = true; e.state = 'roar';
   emit('toast', { text: DEF.name + ', ' + DEF.title + ', wakes.', kind: 'warn', icon: 'boss' });
 }
 function goHome() {
@@ -220,24 +222,20 @@ function strike() {
   if (B.move === 'claw') cb.enemyAttack(e, { type: 'arc', x: e.x, z: e.z, yaw, range: m.range, arc: 1.7 }, o);
   else if (B.move === 'charge') {
     cb.enemyAttack(e, { type: 'line', x: e.x, z: e.z, yaw, length: m.range, width: 5 }, o);
-    spawn('dust', { x: e.x, z: e.z, radius: 4 });
   } else if (B.move === 'gust') {
     cb.enemyAttack(e, { type: 'line', x: e.x, z: e.z, yaw, length: m.range, width: 3.2 }, { ...o, knock: 12 });
     spawn('beam', { x: e.x + Math.sin(yaw) * 5.5, y: e.y + 2.7, z: e.z + Math.cos(yaw) * 5.5, yaw, length: m.range - 5.5, radius: 1.4, dur: 0.35 });
   } else if (B.move === 'stomp') {
     cb.enemyAttack(e, { type: 'circle', x: e.x, z: e.z, radius: m.range }, { ...o, grounded: true });
-    spawn('ring', { x: e.x, z: e.z, radius: m.range, speed: 22, dur: 0.5, width: 1.5 }); shake(0.35, 0.4);
   } else if (B.move === 'rocks') {
     for (const r of B.rocks) { cb.enemyAttack(e, { type: 'circle', x: r.x, z: r.z, radius: 3 }, o); spawn('pillar', { x: r.x, y: ground(r.x, r.z), z: r.z, radius: 1.6, height: 4, dur: 0.4 }); }
-    shake(0.25, 0.3);
   } else if (B.move === 'storm') {
     cb.enemyAttack(e, { type: 'circle', x: e.x, z: e.z, radius: m.range }, { ...o, knock: 14 });
-    spawn('ring', { x: e.x, z: e.z, radius: m.range + 5, speed: 26, dur: 0.8, width: 3 }); shake(0.6, 0.7);
     if (B.phase === 'active') drama.last.end(e, false);
   } else if (B.move === 'gale') {
     cb.enemyAttack(e, { type: 'circle', x: e.x, z: e.z, radius: m.range }, o);
-    spawn('ring', { x: e.x, z: e.z, radius: m.range, speed: 16, dur: 0.4, width: 2.5 });
   }
+  ridge.struck(e, B);
 }
 
 // ---- hits, parts, parries --------------------------------------------------------------------------------------
@@ -258,7 +256,7 @@ function breakLungs() {
   B.broke = true; B.lungHp = 0; drama.last.end(e, true); B.reel = true;
   e.defense = Math.round(e.defense * 0.75);
   B.phase = 'stagger'; B.t = 0; e._atk = null; e.state = 'stagger';
-  spawn('elemBurst', { x: e.x, y: e.y + 5, z: e.z, element: 'none', radius: 4 }); shake(0.5, 0.5);
+  spawn('elemBurst', { x: e.x, y: e.y + 5, z: e.z, element: 'none', radius: 4 }); ridge.burst(e, B);
   emit('toast', { text: 'Its lung bursts! It stumbles, out of breath.', kind: 'good', icon: 'boss' });
 }
 function onParry(p) {
@@ -276,7 +274,7 @@ function giveWay() { B.phase = 'recover'; B.t = 0; e._atk = null; e.state = 'rec
 function stopStorm() {
   if (B.phase === 'dead') return;
   drama.last.end(e, true); B.phase = 'stagger'; B.t = -0.8; B.reel = true; e._atk = null; e.state = 'stagger'; B.galeLeft = 0; B.turned = 0;
-  spawn('elemBurst', { x: e.x, y: e.y + 5, z: e.z, element: 'none', radius: 5 }); shake(0.5, 0.5);
+  spawn('elemBurst', { x: e.x, y: e.y + 5, z: e.z, element: 'none', radius: 5 }); ridge.burst(e, B);
 }
 
 /** paid: in a shared world the server says who helped; alone it is worked out here. */
@@ -285,7 +283,6 @@ function die(paid) {
   drama.last.end(e, true); drama.fall(e); B.fallen = null; B.turned = 0;
   B.phase = 'dead'; B.deadT = 0; e.alive = false; e.hp = 0; e._atk = null;
   bossBar(e, DEF, false);
-  shake(0.6, 0.8);
   // sure drops to everyone who helped (each player grants their own until the server decides drops)
   const near = Math.hypot(G.player.pos.x - e.x, G.player.pos.z - e.z) < HELP_NEAR;
   if (paid === undefined ? B.helped || near : paid) {
@@ -329,7 +326,7 @@ function step(dt) {
   }
   const t = nearestFighter();
   if (!t || Math.min(myD, t.d) > GIVE_UP) { e.invuln = false; goHome(); return; }
-  if (B.phase === 'roar') { if (B.t > 1.6) { e.invuln = false; B.phase = 'chase'; B.t = 0; e.state = 'chase'; } return; }
+  if (B.phase === 'roar') { if (B.t > (B.fresh ? 4.2 : 2.4)) { e.invuln = false; B.phase = 'chase'; B.t = 0; e.state = 'chase'; } return; }
   if (B.phase === 'stagger') { if (B.t > 3) { B.reel = false; B.phase = 'chase'; B.t = 0; e.state = 'chase'; } return; }
   if (B.move === 'storm' && swinging()) {
     e.staggerT = 0;                                       // nothing but its own weak spot ends the last resort
@@ -355,8 +352,7 @@ function step(dt) {
 }
 function stageFx() {
   drama.last.end(e); B.turned = 0; B.lastAt = Math.max(B.lastAt, G.time.now - 20);
-  B.phase = 'roar'; B.t = 0; e.invuln = true; e._atk = null; e.state = 'roar';
-  spawn('ring', { x: e.x, z: e.z, radius: 16, speed: 20, dur: 1, width: 2.5 }); shake(0.5, 0.9);
+  B.phase = 'roar'; B.t = 0; B.fresh = false; e.invuln = true; e._atk = null; e.state = 'roar';
   emit('toast', { text: B.stage === 2 ? 'Wyndlass draws a deeper breath: stones start to fly.' : 'Wyndlass howls into a gale: it spins its wind around it.', kind: 'warn', icon: 'boss' });
 }
 /** On the other screens: the lead decides, this game plays the blow that has begun and walks along behind. */
@@ -370,7 +366,7 @@ function followStep(dt) {
     return;
   }
   if (B.phase === 'recover' && B.t > (B.move === 'storm' ? 2.5 : 1.5)) { B.phase = 'chase'; B.turned = 0; }
-  if (B.phase === 'roar') { if (B.t > 1.6) { e.invuln = false; B.phase = 'chase'; B.t = 0; e.state = 'chase'; } }
+  if (B.phase === 'roar') { if (B.t > (B.fresh ? 4.2 : 2.4)) { e.invuln = false; B.phase = 'chase'; B.t = 0; e.state = 'chase'; } }
   if (far) { const k = Math.min(1, dt * 7); e.x += (far[0] - e.x) * k; e.z += (far[1] - e.z) * k; e.yaw = turnTo(e.yaw, far[2], 4 * dt); }
 }
 function turnTo(a, b, k) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + Math.max(-k, Math.min(k, d)); }
@@ -398,13 +394,14 @@ function pose(dt) {
   if (!rig) return;
   const p = G.player.pos, d = Math.hypot(p.x - e.x, p.z - e.z);
   rig.root.visible = d <= SEE_FAR && !e.removed;
-  if (!rig.root.visible) return;
+  if (!rig.root.visible) { ridge.hide(); return; }
   e.y = ground(e.x, e.z);
   rig.root.position.set(e.x, e.y, e.z);
   const m = B.move && MOVES[B.move], fast = B.stage === 3 ? 0.85 : 1;
   if (m) { now.windup = m.windup * fast; now.active = m.active; now.recover = m.recover * fast; }
   bellows.pose(rig, e, B, m ? now : null, dt, d < 90);
-  bodies.seeThrough(e, rig, dt);
+  bodies.seeThrough(epic.showing() ? { radius: e.radius, state: 'intro' } : e, rig, dt);      // whole again while the camera shows it
+  ridge.live(e, B, m ? now : null, dt);
 }
 function poseBeacon(dt) {
   if (!beacon) return;
@@ -453,6 +450,7 @@ export const info = () => ({ id: DEF.id, name: DEF.name, title: DEF.title, x: HO
 export const debug = {
   reset() { const s = save(); s.kills = 0; s.day = 0; removeEnemy(); makeEnemy(); },
   wake() { if (!e) makeEnemy(); wake(); },
+  state: B, foe: () => e, start(name) { if (e && S.lead) begin(name, G.player.pos); },
   hurt(f) { if (e) e.hp = Math.max(1, Math.round(e.maxHp * f)); },
   bellmother: bellmother.debug,
   more: more.debug,
@@ -470,8 +468,10 @@ export function init(ctx) {
   scene = ctx.scene;
   registerItems();
   bellmother.init(ctx);
+  wallow.init(ctx);
+  crown.init(ctx);
   more.init(ctx);
-  rig = buildRig(); beacon = buildBeacon();
+  rig = buildRig(); ridge.build(scene, rig, HOME); beacon = buildBeacon();
   on('hit', onHit);
   on('defence:parry', onParry);
   on('enemy:despawn', (p) => { if (e && p && p.enemy === e) e = null; });
@@ -484,6 +484,8 @@ export function update(dt) {
   if (S.asking) return;                                    // the room is about to say how it stands
   if (e && B.phase === 'rest' && gone()) removeEnemy();
   bellmother.update(dt);
+  wallow.update(dt);
+  crown.update(dt);
   more.update(dt);
   if (!e && !gone() && (G.mode === 'play' || S.live) && G.sys.enemies && G.world) makeEnemy();
   if (e && !e.removed) {
@@ -491,6 +493,6 @@ export function update(dt) {
     if (e && S.lead && S.live && B.phase !== 'dead') tellAll();
     if (e) { const f = B.phase !== 'rest' && B.phase !== 'home' && B.phase !== 'dead'; bossBar(e, DEF, f && Math.hypot(G.player.pos.x - e.x, G.player.pos.z - e.z) < GIVE_UP, B.stage - 1); pose(dt); }
   }
-  else if (rig) rig.root.visible = false;
+  else if (rig && rig.root.visible) { rig.root.visible = false; ridge.hide(); }
   poseBeacon(dt);
 }

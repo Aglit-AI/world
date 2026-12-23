@@ -1,3 +1,4 @@
+import { canParry } from '../src/arms.js';
 // Aglit World server - hunts.mjs
 // Big-beast hunts with friends (HUNT.md). One hunter's page leads the beast: it decides its moves, and the others' pages follow it.
 // The taker of the writ leads first; when that page goes quiet, another hunter's takes over. This server keeps what must be fair:
@@ -309,6 +310,7 @@ export function addHunts(SAY) {
       if (m.x !== undefined) { r.x = m.x; r.z = m.z; }
       h.act.set(p, now); h.lead.link.send(r);
     } else if (m.k === 'parry') {
+      if (!canParry(p.prof.heroes[p.hero]?.type)) return undefined;
       if (flat(p.x, p.z, h.x, h.z) <= HUNT.HIT_R && now - (h.finalAt || -1e9) < HUNT.LATE_MS) tell(watchers(h, p), to);
     } else if (m.k === 'sprung') {
       if (h.lead !== p || !ok(m.x, -LIM, LIM) || !ok(m.z, -LIM, LIM)) return undefined;

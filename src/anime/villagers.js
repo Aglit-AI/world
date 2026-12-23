@@ -9,6 +9,7 @@
 // Everything is measured from the skeleton (marks), so a design fits any of the bases.
 // =============================================================================
 import * as THREE from 'three';
+import { specialBody, roadFigure } from './roadfriends.js';
 import { softBrows } from './look/faces.js';
 import { G } from '../core.js';
 import { createVrmHero, registerCostume } from './vrmhero.js';
@@ -285,12 +286,13 @@ function inView(h) { const c = G.three.camera, p = h.root.position; if (!c) retu
 /** Everybody near who has no body yet gets in line, also while the title is up. */
 function callIn() { if (G.mode === 'boot') return; prepareStands(); for (const h of people) if (!h.root.parent) { people.delete(h); drop(h); } else if (!h.skin) h.wants(); }
 if (typeof document !== 'undefined') { setInterval(callIn, 400); setInterval(() => lookAround(people), 3000); }
-export function buildVillager(id, model) {
-  if (OWN[id] && build) return OWN[id](model, build);
+export function buildVillager(id, model, builder = build) {
+  if (specialBody(id)) return roadFigure(id);
+  if (OWN[id] && builder) return OWN[id](model, builder);
   const F = FOLK[id];
   if (!F) { if (!_told.has(id)) { _told.add(id); console.error('[villagers] "' + id + '" has no anime body: add FOLK.' + id + ' in src/anime/villagers.js or registerVillager(\'' + id + '\', …). Showing the plain figure.'); } return null; }
-  if (!build) return null;
-  return figure(id, model, F.shape ? { ...BASE[F.base], shape: F.shape } : BASE[F.base]);
+  if (!builder) return null;
+  return figure(id, model, F.shape ? { ...BASE[F.base], shape: F.shape } : BASE[F.base], { builder });
 }
 /**
  * The moving figure around a body that is made in the background. id: the name after 'npc:'. B: { file, tall, head, shape }.
@@ -301,7 +303,7 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
   h.root.scale.setScalar(k); h.rig.visible = false;
   const step = h.update; let fitted = null, acc = 0, seen = true; h.who = id; h.must = must;
   const set = { file: B.file, head: B.head || 1, shape: B.shape, walk: 'walk', idleAlt: null };
-  const away = () => { const p = h.root.position, c = G.mode === 'title' || G.mode === 'boot' ? G.player.pos : G.three.camera ? G.three.camera.position : G.player.pos; return Math.hypot(p.x - c.x, p.z - c.z); };
+  const away = () => { if (h.playable) return 0; const p = h.root.position, c = G.mode === 'title' || G.mode === 'boot' ? G.player.pos : G.three.camera ? G.three.camera.position : G.player.pos; return Math.hypot(p.x - c.x, p.z - c.z); };
   // the line asks this each time it has a free place: whom the player talks to, then the story's people, then near and in view
   h.order = () => { if (h.skin || !h.root.parent) return null; const d = away(); if (d > 70) return null; const w = G.dialogue && G.dialogue.npcId === id ? -1000 : must ? -20 : 0; return w + d * (inView(h) ? 1 : 1.8) + (h.root.visible ? 0 : 60); };
   h.wants = () => { if (!h.skin && away() < 70) createVrmHero('npc:' + id, h.model, h, { npc: true, set, order: h.order }); };
@@ -309,9 +311,9 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
   h.update = (dt, move) => {
     const p = h.root.position, cam = G.three.camera, d = cam ? Math.hypot(p.x - cam.position.x, p.z - cam.position.z) : 0; people.add(h);
     if (h.skin && h.skin !== fitted) { fitted = h.skin; fitSprings(h.skin, k); }
-    if (!h.skin) { h.rig.visible = false; return step(dt, move); }
+    if (!h.skin) { h.rig.visible = !!h.playable && !h.stand; return step(dt, move); }
     if (cam && _fAt !== G.time.frame) { _fAt = G.time.frame; _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); }
-    _s.center.set(p.x, p.y + 1, p.z); _s.radius = 2.6; const vis = _f.intersectsSphere(_s); if (vis !== seen) { seen = vis; h.skin.group.visible = vis; }
+    _s.center.set(p.x, p.y + 1, p.z); _s.radius = 2.6; const vis = h.playable || _f.intersectsSphere(_s); if (vis !== seen) { seen = vis; h.skin.group.visible = vis; }
     const L = h.skin.lods; if (L) { const lv = d < (must ? 9 : 7) ? 0 : d < 26 ? 1 : 2, m = h.skin.materials.costume.mesh; if (m.geometry !== L[lv]) m.geometry = L[lv]; }
     acc += dt; if (acc < (!vis ? 0.4 : d < 13 ? 0 : d < 28 ? 0.032 : 0.09)) return; const q = Math.min(acc, 0.12); acc = 0; step(q, move);   // far villagers move at a lower rate
   };

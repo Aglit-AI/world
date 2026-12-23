@@ -10,11 +10,12 @@
 //   POST /save/recover { code }  -> { rev, ... }            this browser continues the journey the code belongs to
 //   POST /save/forget  {}        -> { ok }                  everything stored for this guest is deleted at once
 // The guest key is 256 random bits, given to the browser only as an HttpOnly cookie; the server keeps its SHA-256 and never the key.
-// No name, e-mail, address or device detail is asked for or kept. Network addresses are counted in memory for limits and never written.
+// Only the chosen public name and tag are kept, never the login address or device details. Network addresses are counted in memory for limits and never written.
 // A journey is only ever data: parsed as JSON within size, depth and type limits, checked with the game's own validators, stored as text,
 // read back as text. It is never evaluated or used as a file name, path, command, template or import. Every query is a prepared statement.
 import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
+import { foldName, freeBase } from './worlds.mjs';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { realpathSync, statSync, statfsSync } from 'node:fs';
 import path from 'node:path';
@@ -114,7 +115,8 @@ export function open(dir, opts = {}) {
   const q = Object.fromEntries(Object.entries({
     profile: 'SELECT main,tag FROM player_names WHERE player = ?',
     name: 'INSERT INTO player_names VALUES (?,?,?,?) ON CONFLICT(player) DO UPDATE SET main=excluded.main, folded=excluded.folded, tag=excluded.tag',
-    used: 'SELECT player FROM player_names WHERE folded=? AND tag=?',
+    taken: 'SELECT 1 FROM player_names WHERE folded=? LIMIT 1',
+    other: 'SELECT 1 FROM player_names WHERE folded=? AND player<>? LIMIT 1',
     byAccount: 'SELECT id,rev FROM guests WHERE account=?',
     clearGuest: 'DELETE FROM keys WHERE guest=?',
     byKey: 'SELECT g.id AS id, g.rev AS rev, g.seen AS seen, g.made AS made, g.recovery IS NOT NULL AS rec FROM keys k JOIN guests g ON g.id = k.guest WHERE g.account IS NULL AND k.hash = ?',
@@ -234,19 +236,22 @@ export function open(dir, opts = {}) {
     },
     forget(id) { q.forget.run(id); try { db.exec('PRAGMA incremental_vacuum'); } catch { /* space comes back later */ } },
     account(player) { return q.byAccount.get(player); },
-    profile(player, requested) {
+    reserved(folded) { return !!q.taken.get(folded); },
+    profile(player, requested, customTag) {
       return tx(() => {
         const old = q.profile.get(player);
-        const main = requested || old?.main || 'Player';
-        const folded = main.normalize('NFKC').toLowerCase();
-        let tag = old?.tag;
-        if (!old || main !== old.main) {
-          for (let i = 0; i < 64; i++) {
-            tag = String(randomInt(1000000)).padStart(6, '0');
-            if (!q.used.get(folded, tag)) break;
-            tag = null;
+        let main = requested || old?.main || 'Player';
+        let tag = customTag || old?.tag;
+        if (!old || old.main !== main || old.tag !== tag) {
+          // Old profiles may already share a base. Preserve their existing handles.
+          if (!old || foldName(old.main) !== foldName(main)) {
+            const taken = folded => !!q.other.get(folded, player) || !!opts.activeGuest?.(folded);
+            if (customTag && taken(foldName(main))) return null;
+            main = freeBase(main, taken);
           }
-          if (!tag) throw Error('Name unavailable');
+          const folded = foldName(main);
+          if (!tag) tag = String(randomInt(1000000)).padStart(6, '0');
+          if (old && old.tag !== tag && q.other.get(folded, player)) return null;
           q.name.run(player, main, folded, tag);
         }
         return { main, tag, journey: !!q.byAccount.get(player) };

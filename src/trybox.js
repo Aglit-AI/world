@@ -49,7 +49,7 @@ export function init(a) {
   row('Flying', [['Fly on / off', () => acts.fly()]], 'Jump, then press Space again in the air. Hold Space to climb, look up or down to steer, Shift for speed, X to let go.');
   row('My world', [['Go there', () => acts.own('go')], ['Bring anything', () => acts.own('things')], ['Bring company', () => acts.own('company')], ['Pink slime in hand', () => acts.own('hold', 'creature:slime')], ['Hour and weather', () => acts.own('sky')], ['Back to the island', () => acts.own('back')]], 'Your own meadow: place, move, size, copy and remove what you like. Z undoes. The story island is never changed.');
   row('Homestead', [['Visit the homestead', () => acts.home(false)], ['Free build', () => acts.home(true)]], 'Shape the land, dig ponds and brooks. Free build opens every pattern. It changes your saved homestead.');
-  row('Heroes', [['Heal everyone', () => acts.heal(), true], ['Unlock all four', () => acts.unlock()]], 'Unlocking changes your saved game. Switch heroes with 1 to 4.');
+  row('Character', [['Heal', () => acts.heal(), true]]);
   row('Go to', [['Village', () => acts.tp(-18.6, 323)], ['Marsh boss', () => acts.tp(372, 340)], ['First camp', () => acts.tp(118, 180)]]);
   row('Time of day', [['Morning', () => acts.time(9), true], ['Sunset', () => acts.time(18.5), true], ['Night', () => acts.time(23), true]]);
   window.addEventListener('keydown', (e) => {

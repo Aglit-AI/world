@@ -65,8 +65,8 @@ export const flock = {
   },
 
   // dusk-violet fox kit with moth wings
-  mothkit(q) {
-    const FUR = '#8672c4', DEEP = '#5c4a98', CREAM = '#fbeedd', TEAL = '#6fc3c0', ROSE = '#f79bb8', GOLD = '#f1c65c', far = q < 0.8;
+  mothkit(q, named = false) {
+    const FUR = named ? '#48bb97' : '#8672c4', DEEP = '#5c4a98', CREAM = '#fbeedd', TEAL = '#6fc3c0', ROSE = '#f79bb8', GOLD = '#f1c65c', far = q < 0.8;
     const body = marks(tube([[0, 0.23, -0.2, 0.05, 0.05], [0, 0.225, -0.13, 0.092, 0.085, 0.08], [0, 0.215, 0, 0.092, 0.085, 0.08], [0, 0.24, 0.12, 0.09, 0.09, 0.095], [0, 0.29, 0.17, 0.06, 0.06, 0.07]], FUR, { n: N(q, 14), m: N(q, 16), round: [0.12, 0.12] }), [[(x, y, z) => 0.178 + z * 0.2 - y, CREAM]]);
     for (let i = 0; i < 7; i++) { if (far && i % 2) continue; const a = (i - 3) * 0.5; body.push(...lock([[Math.sin(a) * 0.055, 0.31, 0.14 + Math.cos(a) * 0.03], [Math.sin(a) * 0.1, 0.27, 0.15 + Math.cos(a) * 0.06], [Math.sin(a) * 0.1, 0.215, 0.145 + Math.cos(a) * 0.065], [Math.sin(a) * 0.085, 0.175 - Math.cos(a) * 0.02, 0.14 + Math.cos(a) * 0.06]], 0.045, CREAM, { n: N(q, 7), m: N(q, 7), side: [Math.cos(a), 0, -Math.sin(a)], flat: 0.5 })); }
     const hc = [0, 0.055, 0.03], hr = [0.115, 0.1, 0.1];
@@ -106,8 +106,8 @@ export const flock = {
   },
 
   // desert hare with a gecko's eyes, toe pads and fat banded tail
-  jackadune(q) {
-    const SAND = '#efbc70', CREAM = '#fff0d2', TEAL = '#3fa198', PLUM = '#80475e', PINK = '#f4a596', far = q < 0.8;
+  jackadune(q, named = false) {
+    const SAND = named ? '#ffad91' : '#efbc70', CREAM = '#fff0d2', TEAL = '#3fa198', PLUM = '#80475e', PINK = '#f4a596', far = q < 0.8;
     const spots = [[0.055, 0.3, -0.04, 0.024], [-0.05, 0.285, -0.11, 0.022], [0.012, 0.3, -0.1, 0.02], [0.09, 0.23, -0.12, 0.024], [-0.095, 0.22, -0.06, 0.022], [-0.015, 0.31, -0.02, 0.018], [0.07, 0.2, -0.2, 0.02], [-0.06, 0.21, -0.2, 0.022]];
     const body = marks(tube([[0, 0.14, -0.22, 0.06, 0.06], [0, 0.165, -0.13, 0.115, 0.115, 0.1], [0, 0.2, -0.01, 0.105, 0.105, 0.105], [0, 0.245, 0.09, 0.08, 0.08, 0.1], [0, 0.29, 0.12, 0.055, 0.05, 0.07]], SAND, { n: N(q, 14), m: N(q, 18), round: [0.13, 0.1] }), [[(x, y, z) => 0.125 + Math.max(0, z + 0.05) * 0.75 - y, CREAM], ...spots.slice(0, far ? 4 : 8).map((s) => [dot(s[0], s[1], s[2], s[3] * 1.35, [1, 0.45, 1]), TEAL])]);
     body.push(...both(mass([0.085, 0.14, -0.1], [0.062, 0.095, 0.105], SAND, { n: N(q, 11), m: N(q, 13) })));
@@ -124,8 +124,8 @@ export const flock = {
   },
 
   // snow seal with an owl's heart-shaped face
-  hushfin(q) {
-    const SNOW = '#f5f8ff', SKY = '#b9c9e6', SLATE = '#7d92bd', NIGHT = '#4b5d8c', GOLD = '#f5b544', far = q < 0.8;
+  hushfin(q, named = false) {
+    const SNOW = named ? '#ffdfaa' : '#f5f8ff', SKY = '#b9c9e6', SLATE = '#7d92bd', NIGHT = '#4b5d8c', GOLD = '#f5b544', far = q < 0.8;
     const flecks = [[0, 0.44, 0.06], [0.1, 0.4, -0.02], [-0.1, 0.4, -0.02], [0, 0.42, -0.1], [0.11, 0.35, -0.17], [-0.11, 0.35, -0.17], [0, 0.35, -0.24], [0.17, 0.32, 0.03], [-0.17, 0.32, 0.03]];
     const body = marks(tube([[0, 0.12, -0.47, 0.05, 0.045], [0, 0.15, -0.32, 0.14, 0.12, 0.11], [0, 0.2, -0.05, 0.25, 0.22, 0.19], [0, 0.23, 0.18, 0.24, 0.23, 0.22], [0, 0.31, 0.32, 0.16, 0.17, 0.19]], SNOW, { n: N(q, 16), m: N(q, 20), round: [0.08, 0.15] }), [[(x, y, z) => y - 0.2 - Math.max(0, z) * 0.35 + Math.max(0, -z) * 0.22 + 0.01 * Math.sin(z * 55), SKY], ...flecks.slice(0, far ? 4 : 9).map(([x, y, z]) => [dot(x, y, z, 0.034, [1, 0.35, 0.66]), SLATE])]);
     const hc = [0, 0.07, 0.03], hr = [0.205, 0.19, 0.18];

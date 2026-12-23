@@ -199,6 +199,8 @@ const H = {
 const running = (r) => !!r && (r.phase === 'track' || r.phase === 'fight');
 const alive = () => !!R.b && running(curRun()) && R.b.state !== 'quelled' && R.b.state !== 'gone';
 const fighting = () => { const b = R.b; return !!b && b.aware && b.state !== 'quelled' && b.state !== 'leave' && b.state !== 'gone' && running(curRun()); };
+/** Is a great beast fighting here? Common monsters and animals near it leave its hunters alone. */
+const quiet = (x, z) => (fighting() && distSq2(x, z, R.b.x, R.b.z) < 45 * 45) || together.fightNear(x, z, 45);      // a hunt of others counts too
 /** Send a command to the beast (HUNT.md 5.6). false when refused. */
 let inCmd = false;
 function cmd(name, arg) {
@@ -2688,7 +2690,7 @@ const debug = {
 };
 const api = {
   slice, get run() { return curRun(); }, get beast() { return R.b; }, get core() { return R.core; }, get writ() { return curRun() ? R.writ : null; },
-  target, strike, cue, cancelCue, partAt, shot, field, stun, pull, stones, crash, hushOf, smokeAt,
+  target, strike, cue, cancelCue, partAt, shot, field, stun, pull, stones, crash, hushOf, smokeAt, quiet,
   canAccept, accept, setOut, abandon, canSetOut,
   aim: () => R.aim, cycleAim, bracing: () => H.bracing, honing, useSelected, hone: startHone, casting: () => (H.cast ? clamp01(H.castT / H.cast.cast) : 0), pulse,
   timeLeft, wicksLeft, trail: () => { const r = curRun(); return r ? r.trail / TRAIL.need : 0; }, revealed, lampward, condition,

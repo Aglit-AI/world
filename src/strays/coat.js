@@ -20,4 +20,10 @@ export const COATS = [
     earSize: 1, tail: { long: 1, bushy: 1, curl: 1, tip: '#40323f' },
     eyes: { iris: '#c9791f', glow: '#ffd766' }, scarf: '', scarfEdge: '',
   },
+  { // Ellie
+    size: 1.18, coat: '#211f2b', saddle: '#14131c', pale: '#302e3a', nose: '#554154', tongue: '#f08a94', inner: '#965d78',
+    stripes: 0, socks: [0, 0, 0, 0], blaze: 0, patch: '', ears: ['up', 'up'],
+    earSize: 1, tail: { long: 1, bushy: 1.15, curl: 1, tip: '#14131c' },
+    eyes: { iris: '#69ab54', glow: '#c4ef66' }, scarf: '', scarfEdge: '',
+  },
 ];

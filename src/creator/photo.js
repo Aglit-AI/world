@@ -32,7 +32,10 @@ export function work() { while (queue.length) { const q = queue.shift(); if (fac
 function studio() { const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.05, 80), sun = new THREE.DirectionalLight('#fff3dc', 2.4); sun.position.set(-1.2, 1.8, 2); scene.add(sun, sun.target, new THREE.HemisphereLight('#ffffff', '#b8b0e0', 1.5)); return { scene, cam, rt: new THREE.WebGLRenderTarget(SIZE, SIZE, { type: THREE.HalfFloatType, samples: 4 }), buf: new Uint16Array(SIZE * SIZE * 4), cv: Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE }) }; }
 const box = new THREE.Box3(), mid = new THREE.Vector3(), dim = new THREE.Vector3(), V = new THREE.Vector3(), one = new THREE.Box3();
 function shoot(entry) {
-  const r = G.three.renderer, f = figure(entry); if (!f || !r) return null; set ||= studio(); const { scene, cam, rt, buf, cv } = set, hidden = [];
+  return photographFigure(figure(entry));
+}
+export function photographFigure(f) {
+  const r = G.three.renderer; if (!f || !r) return null; set ||= studio(); const { scene, cam, rt, buf, cv } = set, hidden = [];
   try {
     scene.add(f.obj); f.obj.updateMatrixWorld(true); box.makeEmpty(); f.obj.traverse((o) => { if (!o.isMesh || !o.visible || o.userData.isOutline) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); one.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); if (one.max.y - one.min.y < 0.02) { hidden.push(o); o.visible = false; return; } box.union(one); });      // no ground shadows in the picture
     if (box.isEmpty()) return null; box.getCenter(mid); box.getSize(dim); const rad = Math.max(dim.y * 0.54, Math.hypot(dim.x, dim.z) * 0.46, 0.2), d = rad / Math.tan(cam.fov * Math.PI / 360) * 1.06; cam.position.copy(mid).add(V.set(0.5, 0.36, 0.8).normalize().multiplyScalar(d + rad * 0.4)); cam.lookAt(mid); cam.updateMatrixWorld();

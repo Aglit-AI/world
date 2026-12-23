@@ -10,6 +10,7 @@
 // restart nobody counts as signed in until the login service has confirmed them again. Whoever controls the running server can still
 // read live sessions, because their checks are in its memory. Nothing secret goes to the log. Unfinished sign-ins are in memory only.
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, randomUUID } from 'node:crypto';
+import { safeName } from './worlds.mjs';
 import { addrKey } from './addr.mjs';
 
 export const DEV_LOGIN = 'https://dev.aglit.ai';
@@ -281,9 +282,11 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, enviro
       if (!playerId) return deny(401, 'signed_out');
       const body = one(req, text);
       if (path === '/auth/name') {
-        const main = typeof body?.main === 'string' && body.main.normalize('NFC').trim();
-        if (!main || !/^\p{L}[\p{L}\p{M}\p{N} _-]{1,19}$/u.test(main)) return deny(400, 'invalid_name');
-        store.profile(playerId, main);
+        const main = typeof body?.main === 'string' && body.main.normalize('NFKC').trim().replace(/\s+/g, ' ');
+        if (!main || safeName(main) !== main || !/^\p{L}[\p{L}\p{M}\p{N} '._-]{0,15}$/u.test(main)) return deny(400, 'invalid_name');
+        const tag = body.tag;
+        if (tag !== undefined && (typeof tag !== 'string' || !/^[a-zA-Z0-9_-]{1,12}$/.test(tag) || /^trav$/i.test(tag))) return deny(400, 'invalid_tag');
+        if (!store.profile(playerId, main, tag)) return deny(409, 'name_taken');
       } else if (path === '/auth/journey') {
         if (body?.fresh !== true) return deny(400, 'choice_required');
         if (!store.startAccount(playerId)) return deny(409, 'journey_unavailable');

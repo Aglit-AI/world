@@ -29,6 +29,8 @@ addStyle('spear', SPEAR);                                    // nobody's own: ev
 
 export const knownType = (type) => typeof type === 'string' && STYLES.has(type);
 export const weaponTypes = () => [...STYLES.keys()];
+// Only weapons with a blade or shaft can turn a blow. Unknown styles opt in explicitly.
+export const canParry = (type) => type === 'sword' || type === 'glaive' || type === 'spear';
 export const isRanged = (type) => { const s = STYLES.get(type); return !!s && s.normal[0].hits[0].shape.type === 'proj'; };
 
 export function weaponTypeOf(heroId) {

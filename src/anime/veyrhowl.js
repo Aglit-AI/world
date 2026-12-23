@@ -8,10 +8,11 @@ import { BEAST_DEF } from './beasts/veyrhowl-def.js';
 import * as drama from '../worldboss/drama.js';
 import { bossBar } from '../worldboss/share.js';
 import { BEAST_MOVES } from '../timing/rules.js';
+import * as light from './veyrlight.js';
 
 const DEF = { ...BEAST_DEF, name: BEAST_NAME, title: 'the wolf before the dawn' };
 const CLEAR = 2.4;             // metres kept free around the middle of the animal
-const GONE_AFTER = 7;          // seconds the fallen beast stays
+const GONE_AFTER = 11;         // seconds the fallen beast stays: the sun has to rise
 const NEAR = 60;               // metres in which its name stands at the top
 const FINAL = { kind: 'melee', answer: 'parry' }, FOCUS = 0.03;        // its last howl: this share of its health breaks it off, and so does a parry
 let scene = null, cur = null;  // cur: { b, e, deadT }
@@ -46,7 +47,7 @@ fx.area = (d, x, z, r, h, heavy) => {
 };
 const soft = { dmg: 1, knock: 2, heavy: false, element: 'none', kind: undefined };
 
-function drop() { if (!cur) return; const c = cur; cur = null; drama.last.end(c.e); bossBar(c.e, DEF, false); try { c.b.dispose(); } catch (err) { console.warn('[veyrhowl] dispose', err); } }
+function drop() { light.hide(); if (!cur) return; const c = cur; cur = null; drama.last.end(c.e); bossBar(c.e, DEF, false); try { c.b.dispose(); } catch (err) { console.warn('[veyrhowl] dispose', err); } }
 
 export const active = () => (cur && cur.e.alive ? cur.e : null);
 
@@ -128,7 +129,7 @@ function coopStep(dt) {
 }
 
 export function init(ctx) {
-  scene = ctx.scene;
+  scene = ctx.scene; light.build(scene);
   on('hit', onHit);
   on('defence:parry', (p) => { if (cur && p && p.enemy === cur.e) turned(p.perfect); });
   on('net:parry', (m) => { if (m && m.c === 0 && cur && cur.e._net && cur.e._net.id === m.e) turned(false); });      // a friend's
@@ -184,5 +185,6 @@ export function update(dt) {
     }
   }
   e.x = b.x; e.z = b.z; e.yaw = b.yaw; e.y = ground(b.x, b.z); e.hitFlash = 0;
+  light.live(e, b, dt, !!e._made && !e._struck);
   if (!e.alive) { cur.deadT += dt; if (cur.final) { drama.last.end(e); cur.final = null; } if (cur.deadT > GONE_AFTER) G.sys.enemies.despawn(e); }
 }

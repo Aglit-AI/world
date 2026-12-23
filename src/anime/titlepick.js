@@ -1,67 +1,115 @@
-// =============================================================================
-// Aglit World — anime/titlepick.js (team Start)
-// Choosing the first hero right on the title screen. The four heroes already stand on the meadow (titlecast.js); here they
-// become selectable by click or touch (on the figures or on the small row under them), arrow keys and gamepad. The chosen
-// one steps forward and waves. Under the row, one name field with the hero's own name filled in, so Enter is enough; Enter
-// presses the first way in (Continue local, or sign-in when that is all there is). The opening then uses this choice and
-// never asks again. With a saved journey the same row shows, the hero last played already chosen; picking another one
-// continues that same journey as them (opening.js), nothing in the save is reset. If a hero's figure cannot be shown,
-// the row still works and its line says so.
-// Names follow wardrobe/name.js (same limit and cleaning as playing together) and are shown as plain text only.
-// =============================================================================
+// Preview one character and choose a public name before entering the world.
+import { randomName } from '../wardrobe/random.js';
 import { G, on, emit, getBootSave, heightAt } from '../core.js';
+import { account } from '../account.js';
+import { KINDS, KIND } from '../shapes/kinds.js';
+import { cleanShape } from '../shapes/ids.js';
+import { makeAvatar } from '../shapes/avatar.js';
 import { HEROES, WORLD } from '../data.js';
 import { cleanName, nameProblem, NAME_MAX } from '../wardrobe/name.js';
 
 // left to right as the camera sees the title line-up (titlecast.js)
-export const ORDER = ['tock', 'sorrel', 'maren', 'niv'];
-const LINE = { sorrel: 'Sword and fire, up close.', maren: 'Glaive and briars, steady.', niv: 'Bow and frost, from afar.', tock: 'Orbs and storms, clever.' };
-const STEP = 0.5;                                    // metres the chosen hero comes forward
+export const ORDER = ['tock', 'sorrel', 'maren', 'niv', ...KINDS.map(k => k.id)];
+const entry = id => HEROES[id] || KIND[id];
+const form = id => KIND[id] ? cleanShape(S.saved?.s === id ? S.saved : { s: id }) : null;
+let preview, photo, shoot;
+const photos = new Map();
+export const rosterPortrait = id => photos.get(id);
 
-const S = { sel: 1, edited: false, fresh: true, last: null, names: {}, checked: false, shown: false, pad: {}, down: null, t: 0, cast: null, layT: 0, lineT: 0 };
-let box = null, as = null, row = null, line = null, input = null, msg = null, tag = null;
+// Photograph only visible entries, one at a time, with the game's existing model renderer.
+function portraits() {
+  if (!shoot) return;
+  if (photo) {
+    if (photo.failed) { photos.set(photo.kind.id, null); photo.dispose(); photo = null; }
+    else if (photo.ready) {
+      const a = photo; photo = null; a.show(true); a.st.floor = 0; a.update(0);
+      const url = shoot({ obj: a.root, free: () => a.dispose() });
+      photos.set(a.kind.id, url);
+      if (url) row.children[ORDER.indexOf(a.kind.id)].firstChild.innerHTML = '<img alt="" draggable="false" src="' + url + '">';
+    }
+    return;
+  }
+  for (const i of matches) {
+    if (i < 4) continue;
+    const tile = row.children[i];
+    if (tile.offsetLeft > row.scrollLeft + row.clientWidth) break;
+    if (tile.offsetLeft + tile.offsetWidth < row.scrollLeft) continue;
+    if (!photos.has(ORDER[i])) { photo = makeAvatar(form(ORDER[i]), G.three.scene, { portrait: true }); break; }
+  }
+}
+function showCreature(id, dt) {
+  if (preview && preview.kind.id !== id) { preview.dispose(); preview = null; }
+  if (!KIND[id]) return;
+  if (!preview) preview = makeAvatar(form(id), G.three.scene);
+  if (!preview.ready) return;
+  const c = WORLD.titleCam, x = c.x + 0.42, z = c.z + 0.2;
+  Object.assign(preview.st, { x, y: heightAt(x,z), z, yaw: (id === 'npc_ash' || id === 'npc_cindy' ? 0.85 : 0) + 0.23 * Math.sin(S.t * 0.85) });
+  preview.show(true); preview.update(dt);
+}
 
-const CSS = `
-body.tp-on .title-tip{display:none}
-.tp{position:fixed;z-index:30;display:none;flex-direction:column;align-items:center;gap:6px;transform:translateX(-50%);font-family:var(--f-body);color:#efe7d6;pointer-events:auto}
-.tp-row{display:flex;gap:4px}
-.tp-h{all:unset;box-sizing:border-box;cursor:pointer;min-width:clamp(64px,8.4vw,96px);padding:6px 10px 7px;background:rgba(8,7,14,.7);border-top:2px solid rgba(255,255,255,.14);
-  font-family:var(--f-display);font-size:clamp(14px,1.45vw,17px);text-align:center;transition:background .2s,border-color .2s}
-.tp-h:hover{background:rgba(14,12,22,.85)}
-.tp-h.sel{background:rgba(18,15,28,.94);border-top-color:var(--hc)}
-.tp-h:focus-visible{outline:1px solid var(--hc)}
-.tp-line{font-size:13px;text-shadow:0 1px 4px #000;min-height:1.3em;padding:3px 10px;background:rgba(8,7,14,.62)}
-.tp-line b{font-family:var(--f-display);font-weight:600;color:var(--hc,#d9b25a);margin-right:6px}
-.tp-as{all:unset;cursor:pointer;padding:4px 12px 5px;font-size:13px;background:rgba(8,7,14,.7)}
-.tp-as:hover{background:rgba(18,15,28,.94)}
-.tp-as:focus-visible{outline:1px solid var(--hc)}
-.tp-name{display:flex;align-items:stretch;background:rgba(8,7,14,.78);border:1px solid rgba(255,255,255,.16)}
-.tp-name label{padding:6px 9px;font-size:12px;opacity:.6;align-self:center}
-.tp-name input{all:unset;box-sizing:border-box;width:11.5em;padding:6px 10px 6px 0;font-family:var(--f-display);font-size:16px;color:#fff3dc}
-.tp-name:focus-within{border-color:var(--hc,#d9b25a)}
-.tp-msg{font-size:12px;color:#ffb08a;min-height:1.2em;text-shadow:0 1px 4px #000}
-.tp.saved .tp-name{display:none}
-.tp-line.miss span{color:#ffb08a}
-.tp-tag{position:fixed;z-index:30;display:none;transform:translate(-50%,-100%);padding:3px 10px;background:rgba(8,7,14,.72);border-bottom:2px solid var(--hc,#d9b25a);
-  font-family:var(--f-display);font-size:15px;color:#fff3dc;pointer-events:none;white-space:nowrap}
-`;
+const LINE = { shijade: 'Jade moth fox', kellers: 'Peach cloud bunny', somfong: 'Sunset owl seal', npc_magda_thole: 'Lighthouse bear', npc_rook_dannick: 'Carved wooden guard', npc_quill_haverby: 'Scholar of ruins', npc_cobb_merriday: 'Traveling coffee maker', enemy_zean: 'Knitting monster · Cross Stitch', npc_rachel: 'Keeper of maps and old stones', npc_ash: 'Post rider · Bramble', npc_cindy: 'Bike builder · Shop bike', npc_brindle: 'Merchant · With Mr. Brianton', brianton: 'Pack snail · Sorrel’s moves', sorrel: 'Fire sword · Close combat', maren: 'Briar glaive · Healing', niv: 'Frost bow · Long range', tock: 'Storm orbs · Area attacks' };
+let matches = ORDER.map((_, i) => i);
+
+const S = { sel: 1, edited: false, fresh: true, last: null, names: {}, checked: false, shown: false, pad: {}, down: null, t: 0, cast: null, lineT: 0 };
+let box = null, tagInput = null, jump = null, row = null, line = null, input = null, msg = null, tag = null;
 
 function build() {
   if (box || typeof document === 'undefined') return;
-  const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+  const actions = document.querySelector('.title-actions'); if (!actions || !G.sys.ui) return;
   box = document.createElement('div'); box.className = 'tp';
-  box.innerHTML = '<div class="tp-row" role="radiogroup" aria-label="First hero"></div><div class="tp-line"></div><button class="tp-as" type="button"></button>' +
-    '<div class="tp-name"><label for="tp-in">Name</label><input id="tp-in" maxlength="' + NAME_MAX + '" autocomplete="off" spellcheck="false" enterkeyhint="go"></div><div class="tp-msg"></div>';
-  document.body.appendChild(box);
+  box.innerHTML = '<button class="tp-prev" aria-label="Previous character">‹</button><div class="tp-row" role="radiogroup" aria-label="Character"></div><button class="tp-next" aria-label="Next character">›</button><div class="tp-line" aria-live="polite"></div>' +
+    '<div class="tp-name"><label for="tp-in">Name</label><input id="tp-in" maxlength="' + NAME_MAX + '" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Your name"><span class="tp-suffix">#</span><input id="tp-tag-input" aria-label="Player tag" value="TRAV" readonly maxlength="12" autocomplete="off" spellcheck="false"></div><div class="tp-msg"></div>';
+  actions.prepend(box);
   row = box.querySelector('.tp-row'); line = box.querySelector('.tp-line'); input = box.querySelector('input'); msg = box.querySelector('.tp-msg');
   for (let i = 0; i < ORDER.length; i++) {
-    const d = HEROES[ORDER[i]], b = document.createElement('button');
-    b.className = 'tp-h'; b.dataset.i = i; b.setAttribute('role', 'radio'); b.style.setProperty('--hc', d.colors.ui);
-    b.textContent = d.name; row.appendChild(b);
+    const d = entry(ORDER[i]), b = document.createElement('button');
+    b.className = 'tp-h'; b.dataset.i = i; b.title = d.name; b.setAttribute('aria-label', d.name); b.setAttribute('role', 'radio'); b.style.setProperty('--hc', d.colors?.ui || (d.boss ? "#844749" : "#397074"));
+    b.innerHTML = '<span class="tp-face">' + (d.colors ? G.sys.ui.heroPortrait(ORDER[i]) : d.name[0]) + '</span><span>' + d.name + '</span>'; row.appendChild(b);
   }
+  // One continuous row. The native list also supports keyboard type-ahead and touch.
+  jump = document.createElement('input');
+  jump.type = 'search'; jump.className = 'tp-find'; jump.placeholder = 'Search cast';
+  jump.setAttribute('aria-label', 'Search characters'); jump.autocomplete = 'off';
+  jump.oninput = () => {
+    const q = jump.value.trim().toLowerCase();
+    matches = [];
+    ORDER.forEach((id, i) => {
+      const d = entry(id);
+      const label = [d.name, LINE[id], d.boss && 'boss', d.enemy && 'enemy', d.npc && 'npc', HEROES[id] && 'hero'].filter(Boolean).join(' ');
+      const hit = label.toLowerCase().includes(q);
+      row.children[i].hidden = !hit;
+      if (hit) matches.push(i);
+    });
+    row.classList.toggle('empty', !matches.length);
+    if (matches.length) select(q ? matches.find(i => entry(ORDER[i]).name.toLowerCase() === q) ?? matches[0] : S.sel);
+    else msg.textContent = '';
+  };
+  jump.onkeydown = e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') return;
+    if (e.key === 'Escape') { jump.value = ''; jump.oninput(); }
+    else if (e.key === 'Enter' && matches.length) select(S.sel, true);
+    else if (e.key === 'ArrowDown') select(S.sel + 1);
+    else if (e.key === 'ArrowUp') select(S.sel - 1);
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  };
+  box.querySelector('.tp-name').after(jump);
   row.addEventListener('click', (e) => { const b = e.target.closest('.tp-h'); if (b) select(+b.dataset.i, true); });
-  as = box.querySelector('.tp-as'); as.addEventListener('click', () => { if (G.sys.shapes) G.sys.shapes.openPicker(); });
-  input.addEventListener('input', () => { S.edited = input.value !== HEROES[ORDER[S.sel]].name; msg.textContent = ''; });
+  import('../creator/photo.js').then(m => { shoot = m.photographFigure; });
+  box.querySelector('.tp-prev').onclick = () => select(S.sel - 1, true);
+  box.querySelector('.tp-next').onclick = () => select(S.sel + 1, true);
+  row.addEventListener('wheel', e => {
+    if (Math.abs(e.deltaX) >= Math.abs(e.deltaY) || e.ctrlKey) return;
+    const left = row.scrollLeft;
+    row.scrollLeft += e.deltaY * (e.deltaMode ? 18 : 1);
+    if (left !== row.scrollLeft) e.preventDefault();
+  }, { passive: false });
+  tagInput = box.querySelector('#tp-tag-input');
+  tagInput.addEventListener('input', () => { msg.textContent = ''; });
+  tagInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); go(); }
+  });
+  input.addEventListener('input', () => { S.edited = true; msg.textContent = ''; });
   input.addEventListener('keydown', (e) => {
     if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); e.stopPropagation(); go(); }
     else if (e.code === 'Escape') { input.blur(); }
@@ -73,8 +121,8 @@ function build() {
   // A name that cannot be used stops every way in, with one line saying why (a sign-in click included).
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('.title-btns [data-act]');
-    if (!b || !visible() || !S.fresh || b.dataset.act === 'settings') return;
-    const p = nameProblem(input.value);
+    if (!b || !visible() || !['enter','local','signin'].includes(b.dataset.act)) return;
+    const p = publicProblem();
     if (p) { e.preventDefault(); e.stopPropagation(); msg.textContent = p; input.focus({ preventScroll: true }); }
   }, true);
 }
@@ -88,27 +136,48 @@ function visible() {
   return !modal && !!S.cast;
 }
 
+function publicProblem() {
+  if (!matches.length) return 'Clear the search to choose a character.';
+  if (!tagInput.readOnly && (!/^[a-zA-Z0-9_-]{1,12}$/.test(tagInput.value) || /^trav$/i.test(tagInput.value))) return 'Choose a tag with 1–12 letters, numbers, underscores or dashes. TRAV is for guests.';
+  const value = input.value.trim().normalize('NFKC');
+  return nameProblem(value) || (/^\p{L}[\p{L}\p{M}\p{N} _.'-]{0,15}$/u.test(value) ? '' : 'Start with a letter and use up to 16 characters.');
+}
+export function nameError(text) { msg.textContent = text; input.focus({ preventScroll: true }); }
+
 function select(i, byPointer) {
-  S.sel = (i + ORDER.length) % ORDER.length;
-  const id = ORDER[S.sel], d = HEROES[id];
-  if (row) row.querySelectorAll('.tp-h').forEach((b, k) => { b.classList.toggle('sel', k === S.sel); b.setAttribute('aria-checked', k === S.sel ? 'true' : 'false'); });
-  if (line) { line.style.setProperty('--hc', d.colors.ui); line.innerHTML = '<b></b><span></span>'; line.firstChild.textContent = d.title; line.lastChild.textContent = LINE[id]; S.miss = null; }
+  if (!matches.length) return;
+  if (!matches.includes(i)) {
+    const step = i < S.sel ? -1 : 1;
+    i = matches[(matches.indexOf(S.sel) + step + matches.length) % matches.length];
+  }
+  S.sel = i;
+  const id = ORDER[S.sel], d = entry(id);
+  if (row) row.querySelectorAll('.tp-h').forEach((b, k) => { b.tabIndex = k === S.sel ? 0 : -1; b.classList.toggle('sel', k === S.sel); b.setAttribute('aria-checked', k === S.sel ? 'true' : 'false'); });
+  if (line) { line.style.setProperty('--hc', d.colors?.ui || (d.boss ? "#844749" : "#397074")); line.innerHTML = '<b></b><span></span>'; line.firstChild.textContent = d.name; line.lastChild.textContent = LINE[id] || ''; S.miss = null; }
   checkFigure();
-  if (box) box.style.setProperty('--hc', d.colors.ui);
-  if (input && !S.edited) input.value = d.name;
+  if (box) box.style.setProperty('--hc', d.colors?.ui || (d.boss ? "#844749" : "#397074"));
+
   if (msg) msg.textContent = '';
   const m = castOf(id);
   for (const c of S.cast || []) if (c.h && !c.mine) c.h.setFace(c === m ? 'happy' : 'neutral');
-  if (m && m.h && !m.mine) { m.h.setAnim('wave', { once: true, restart: true }); m.back = 1.9; }
   emit('ui:hover', {});
-  if (byPointer && S.fresh && input && !matchMedia('(pointer: coarse)').matches) input.focus({ preventScroll: true });
+  if (row && row.clientWidth) {
+    const item = row.children[S.sel], x = item.offsetLeft - row.scrollLeft;
+    if (x < 0 || x + item.offsetWidth > row.clientWidth + 1) row.scrollLeft = item.offsetLeft - (row.clientWidth - item.offsetWidth) / 2;
+  }
+  if (byPointer || row?.contains(document.activeElement)) row.children[S.sel].focus({ preventScroll: true });
 }
 const castOf = (id) => (S.cast || []).find((c) => c.id === id) || null;
-// A figure that has not appeared after the cast's patience (titlecast.js waits 14 s) is treated as not loading.
-const missing = (id) => { const m = castOf(id); return (S.t > 15 || !(S.cast || []).some((c) => c.h)) && (!m || !m.h || !m.h.skin); };
+// A figure that has not appeared after the cast's patience (allow extra time on slow devices) is treated as not loading.
+const missing = (id) => { const m = castOf(id); return S.t > 18 && (!m || !m.h || !m.h.skin); };
 function checkFigure() {
   if (!line || !line.lastChild) return;
-  const id = ORDER[S.sel], miss = missing(id);
+  const id = ORDER[S.sel];
+  if (KIND[id]) {
+    line.lastChild.textContent = preview?.failed ? 'Model unavailable' : LINE[id] || (KIND[id].boss ? 'Mini boss' : KIND[id].npc ? 'NPC' : KIND[id].enemy ? 'Enemy' : 'Creature') + ' · Sorrel’s moves';
+    return;
+  }
+  const miss = missing(id);
   if (S.miss === miss) return;
   S.miss = miss; line.classList.toggle('miss', miss);
   line.lastChild.textContent = miss ? 'Their figure did not load here. You can still choose them.' : LINE[id];
@@ -116,7 +185,7 @@ function checkFigure() {
 
 /** Enter, A on a pad: take the first way in the title offers. */
 function go() {
-  const p = S.fresh ? nameProblem(input.value) : '';
+  const p = publicProblem();
   if (p) { msg.textContent = p; return; }
   const btns = document.querySelector('.title-btns');
   const b = btns && (S.fresh ? btns.querySelector('[data-act="local"]') || btns.querySelector('[data-act="enter"]') : btns.querySelector('[data-act="enter"]') || btns.querySelector('[data-act="local"]')) || btns && btns.querySelector('[data-act="signin"]');
@@ -126,10 +195,12 @@ function go() {
 function onKey(e) {
   if (!visible()) return;
   const k = e.code, inField = document.activeElement === input;
-  if (inField && (S.edited || (k !== 'ArrowLeft' && k !== 'ArrowRight'))) return;          // typing a name: keys are letters
-  if (k === 'ArrowLeft' || k === 'KeyA') select(S.sel - 1);
+  if (inField || document.activeElement === tagInput || document.activeElement === jump) return;          // typing a name: keys are letters
+  if (k === 'Home') select(matches[0]);
+  else if (k === 'End') select(matches.at(-1));
+  else if (k === 'ArrowLeft' || k === 'KeyA') select(S.sel - 1);
   else if (k === 'ArrowRight' || k === 'KeyD') select(S.sel + 1);
-  else if ((k === 'Enter' || k === 'NumpadEnter') && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('button,a,input,select'))) go();
+  else if ((k === 'Enter' || k === 'NumpadEnter') && (row.contains(document.activeElement) || !document.activeElement?.closest('button,a,input,select'))) go();
   else return;
   e.preventDefault(); e.stopPropagation();
 }
@@ -138,7 +209,7 @@ function onKey(e) {
 function onPointerUp(e) {
   if (!visible() || !S.down) return;
   if (Math.hypot(e.clientX - S.down.x, e.clientY - S.down.y) > 12) return;
-  if (e.target.closest && e.target.closest('button,a,input,select,textarea,.tp,.title-card,.toasts')) return;
+  if (e.target.closest && e.target.closest('button,a,input,select,textarea,.tp,.title-actions,.toasts')) return;
   const cam = G.three && G.three.camera; if (!cam) return;
   let best = -1, bd = 1e9;
   for (let i = 0; i < ORDER.length; i++) {
@@ -176,12 +247,13 @@ function readSave() {
   S.checked = true; S.stale = false; S.shown = false; S.last = null; S.names = {};
   let d = null; try { d = getBootSave(); } catch (err) { d = null; }
   const p = d && d.party;
+  S.saved = cleanShape(d?.world?.shape);
   if (!d) { S.fresh = true; return; }
   S.fresh = false;
   const id = p && Array.isArray(p.members) ? p.members[p.active | 0] || p.members[0] : null;
-  for (const k of ORDER) { const h = p && p.heroes && p.heroes[k]; S.names[k] = (h && typeof h.name === 'string' && cleanName(h.name)) || HEROES[k].name; }
-  if (id && HEROES[id]) S.last = { id, name: S.names[id] };
-  const i = S.last ? ORDER.indexOf(S.last.id) : -1;
+  for (const k of Object.keys(HEROES)) { const h = p && p.heroes && p.heroes[k]; S.names[k] = (h && typeof h.name === 'string' && cleanName(h.name)) || HEROES[k].name; }
+  if (id && HEROES[id]) S.last = { id, name: p.heroes?.[id]?.name ? S.names[id] : '' };
+  const i = S.saved ? ORDER.indexOf(S.saved.s) : S.last ? ORDER.indexOf(S.last.id) : -1;
   if (i >= 0) S.sel = i;                                             // the hero last played is the one already chosen
 }
 on('mode:changed', (e) => { if (e && e.mode === 'title') S.checked = false; });
@@ -193,51 +265,61 @@ export function update(dt, cast) {
   build(); if (!box) return;
   S.cast = cast; S.t += dt;
   if (!S.checked || S.stale) readSave();
+  box.style.display = 'flex';
   if (!S.shown) {                                                    // the save may have been read early by chosen(); the screen follows here
-    S.shown = true; S.edited = false; box.classList.toggle('saved', !S.fresh);
+    S.shown = true; S.edited = false;
+    input.value = account.name.split('#')[0] || S.last?.name || (S.suggestion ??= randomName()); box.classList.toggle('saved', !S.fresh);
     box.querySelector('.tp-row').setAttribute('aria-label', S.fresh ? 'First hero' : 'Continue as'); select(S.sel);
   }
   const show = visible(), fresh = S.fresh;
   box.style.display = show ? 'flex' : 'none';
   document.body.classList.toggle('tp-on', show);
   if (show) pollPad(); else S.pad = {};
-  if (show && (S.lineT -= dt) <= 0) { S.lineT = 0.5; checkFigure(); const s = G.sys.shapes, c = s && s.chosenNext(); as.hidden = !s; as.style.display = s ? '' : 'none'; as.textContent = c ? 'Appears as ' + s.KIND[c.s].name : 'Be a creature instead'; }
   const forward = ORDER[S.sel];
+  if (show) {
+    portraits();
+    showCreature(forward, dt);
+  }
+  if (show && (S.lineT -= dt) <= 0) { S.lineT = 0.5; checkFigure(); }
   const c = WORLD.titleCam;
   for (const m of cast) {
     if (!m.h || m.mine) continue;
-    const want = show && m.id === forward ? 1 : 0;
-    m.fwd = (m.fwd || 0) + (want - (m.fwd || 0)) * Math.min(1, dt * 4);
-    const x = c.x + m.x, z = c.z + m.z + (m.z < 0 ? STEP * 1.9 : STEP) * m.fwd, r = m.h.root;   // the back row comes up to the front
+    const r = m.h.root;
+    r.visible = !!m.h.skin && m.id === forward;
+    if (!r.visible) { r.position.set(c.x + m.x, heightAt(c.x + m.x, c.z + m.z), c.z + m.z); r.rotation.y = m.yaw; continue; }
+    const x = c.x + 0.42, z = c.z + 0.2;
     r.position.set(x, heightAt(x, z), z);
-    r.rotation.y = m.yaw * (1 - m.fwd);
+    r.rotation.y = 0;
   }
-  // with a save: the saved name above the chosen hero
-  const lm = !fresh && castOf(forward), nm = S.names[forward] || HEROES[forward].name;
-  if (show && lm && lm.h && lm.h.root.visible && G.three && G.three.camera) {
-    const s = toScreen(lm.h.root.position, 1.95, G.three.camera);
-    if (s) { if (tag.textContent !== nm) tag.textContent = nm; tag.style.setProperty('--hc', HEROES[forward].colors.ui); tag.style.left = s.x + 'px'; tag.style.top = s.y + 'px'; tag.style.display = 'block'; }
+  const owner = account.name.split('#')[0];
+  if (owner && !S.edited && input.value !== owner) input.value = owner;
+  if (S.identity !== account.name) {
+    S.identity = account.name;
+    tagInput.readOnly = account.state !== 'in';
+    tagInput.value = account.name.split('#')[1] || 'TRAV';
+    tagInput.title = tagInput.readOnly ? 'Guest tag' : 'Choose your tag';
+  }
+  const suffix = '#' + tagInput.value;
+  const lm = castOf(forward);
+  const anchor = lm?.h?.root.visible ? lm.h.root.position : preview?.ready ? { x: c.x + 0.42, z: c.z + 0.2 } : null;
+  if (show && anchor && G.three?.camera) {
+    const v = G.three.camera.position.clone().set(anchor.x, heightAt(anchor.x, anchor.z), anchor.z);
+    const point = toScreen(v, lm ? 1.82 : Math.max(1.2, preview.tall + 0.16), G.three.camera);
+    if (point) {
+      const text = (cleanName(input.value) || 'Traveler') + suffix;
+      if (tag.textContent !== text) tag.textContent = text;
+      tag.style.setProperty('--hc', HEROES[forward]?.colors.ui || '#ffd778');
+      tag.style.display = 'block';
+      const pad = tag.offsetWidth / 2 + 6;
+      tag.style.left = Math.max(pad, Math.min(innerWidth - pad, point.x)) + 'px';
+      tag.style.top = Math.max(point.y, innerHeight > 600 ? 128 : 36) + 'px';
+    }
   } else tag.style.display = 'none';
-  if (show && (S.layT -= dt) <= 0) { S.layT = 0.3; layout(); }
 }
 
-// Under the line-up, and above the title buttons when they share the bottom of the screen (tall screens).
-function layout() {
-  const cam = G.three && G.three.camera; if (!cam) return;
-  const c = WORLD.titleCam, m = castOf('sorrel');
-  let s = null;                                                      // without the figures (none loaded) the row keeps to the right of the middle
-  if (m && m.h) { const p = m.h.root.position.clone(); p.x = c.x + 0.44; s = toScreen(p, 0, cam); if (!s) return; }
-  const W = window.innerWidth, H = window.innerHeight, bw = box.offsetWidth || 360;
-  let x = Math.max(bw / 2 + 8, Math.min(W - bw / 2 - 8, s ? s.x : W * 0.6));
-  let bottom = Math.max(H * 0.06, 16);
-  const btns = document.querySelector('.title-btns'), r = btns && btns.getBoundingClientRect();
-  if (r && r.width && W >= 720 && W > H) x = Math.min(W - bw / 2 - 8, Math.max(x, r.right + 24 + bw / 2));   // beside the title card
-  else if (r && r.width && r.right > x - bw / 2 && r.left < x + bw / 2 && r.bottom > H * 0.5) bottom = H - r.top + 10;
-  box.style.left = x + 'px'; box.style.bottom = bottom + 'px';
-}
-
-/** Off the title, or while the opening plays: nothing of the chooser on screen. */
 export function hide() {
+  if (preview) { preview.dispose(); preview = null; }
+  if (photo) { photo.dispose(); photo = null; }
   if (!box || box.style.display === 'none' && tag.style.display === 'none') return;
   box.style.display = 'none'; tag.style.display = 'none'; document.body.classList.remove('tp-on'); S.pad = {};
 }
@@ -246,9 +328,8 @@ export function hide() {
 export function chosen() {
   if (!S.checked) readSave();
   const id = ORDER[S.sel];
-  if (!S.fresh) return { id, name: S.names[id] || HEROES[id].name, fresh: false, last: S.last ? S.last.id : null };
-  const n = input ? cleanName(input.value) : '';
-  return { id, name: n || HEROES[id].name, fresh: true };
+  const name = cleanName(input?.value) || S.last?.name || (S.suggestion ??= randomName());
+  return { id: KIND[id] ? 'sorrel' : id, name, tag: tagInput?.value, shape: form(id), fresh: S.fresh, last: S.last?.id };
 }
 
 G.sys.titlepick = { update, hide, chosen };

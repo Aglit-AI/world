@@ -1,7 +1,7 @@
 // worldboss/bellows.js: how Wyndlass moves. index.js decides what it does; this file only poses the body (figures.js) for it.
 // Its feet stay where they were put, for walking and for turning (motion.js), and its legs reach from the hips to those feet.
 import { heightAt } from '../core.js';
-import { spawn, shake } from '../fx.js';
+import { spawn } from '../fx.js';
 import { mover, walker, spring, wrap, clamp01, smooth } from './motion.js';
 
 const { min, max, sin, cos, abs, hypot, asin, atan2, PI } = Math, HIP = 2.4;
@@ -71,7 +71,7 @@ export function pose(rig, e, B, m, dt, near) {
   } else if (B.turned) M.hold('turned', REEL, 0.1);
   else if (ph === 'stagger') M.hold(B.t < 0.35 && B.reel ? 'reel' : 'kneel', B.t < 0.35 && B.reel ? REEL : KNEEL, 0.22);
   else if (ph === 'rest') M.hold('sleep', SLEEP, 0.9);
-  else if (ph === 'roar') M.hold(B.t < 0.35 ? 'draw' : 'howl', B.t < 0.35 ? { up: -0.6, pitch: 0.15, hp: 0.4, lung: 0.5 } : HOWL, 0.3);
+  else if (ph === 'roar') { const till = B.fresh ? 1.45 : 0.45, end = B.fresh ? 3.7 : 2.1; M.hold(B.t < till ? 'draw' : B.t < end ? 'howl' : 'glare', B.t < till ? { up: -0.7, pitch: 0.16, hp: 0.45, lung: 0.4 + 0.6 * min(1, B.t / till), hind: 0.2, tail: 0.4 } : B.t < end ? { ...HOWL, up: 0.45, rear: 0.7, horn: 1.3 } : { up: -0.2, hp: 0.25, fwd: 0.4 }, B.t < till ? till * 0.8 : 0.22); }
   else M.rest(0.3);
   const q = M.step(dt), side = B.seq % 2 ? 1 : 0, s = B.move === 'claw' && swinging ? (side ? 1 : -1) : 1;
 
@@ -125,8 +125,8 @@ export function pose(rig, e, B, m, dt, near) {
   if (dead) {                                                      // a last reel, the knees, its side; then the wind takes it home
     const t = B.deadT, b = B.fallen || (B.fallen = {});
     const once = (k, at0, f2) => { if (t >= at0 && !b[k]) { b[k] = 1; if (near) f2(); } };
-    once('knee', 0.98, () => { shake(0.4, 0.4); spawn('dust', { x: e.x + sY * 2, z: e.z + cY * 2, radius: 3 }); });
-    once('side', 2.7, () => { shake(0.5, 0.5); spawn('dust', { x: e.x, z: e.z, radius: 5 }); spawn('ring', { x: e.x, z: e.z, radius: 9, speed: 9, dur: 0.9, width: 1.2 }); });
+    once('knee', 0.98, () => { spawn('dust', { x: e.x + sY * 2, z: e.z + cY * 2, radius: 3 }); });
+    once('side', 2.7, () => { spawn('dust', { x: e.x, z: e.z, radius: 5 }); });
     once('wind', 4.4, () => spawn('ring', { x: e.x, z: e.z, radius: 7, speed: 6, dur: 1.1, width: 0.9 }));
     const g = smooth((t - 4.4) / 1.7);
     if (g > 0) { R.position.y = e.y + 4.5 * g * g; R.scale.set(max(0.001, 1 - g), max(0.001, 1 - 0.7 * g) * (g > 0.98 ? 0.001 : 1), max(0.001, 1 - g)); R.visible = g < 0.985; }

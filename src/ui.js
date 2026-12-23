@@ -23,7 +23,7 @@ import {
   QUEST_OBJECT_MAP,
 } from './data.js';
 import { faceOf, onFace } from './anime/portraits.js';
-import { kitOf, weaponTypeOf, weaponTypes } from './arms.js';
+import { canParry, kitOf, weaponTypeOf, weaponTypes } from './arms.js';
 import * as login from './account.js';
 
 const HAS_DOM = typeof document !== 'undefined';
@@ -307,7 +307,8 @@ function portrait(model, bg, key) {
   return svg;
 }
 /** The hero's picture taken from its real model; the drawn head stands in until there is one. */
-const heroPortrait = (id) => { const f = faceOf(id); return f ? '<img class="portrait" src="' + f + '" alt="" draggable="false">' : portrait(HEROES[id].model, HEROES[id].colors.primary, 'h_' + id).replace('<svg ', '<svg data-face="' + id + '" '); };
+import { rosterPortrait, chosen as titleChoice, nameError } from './anime/titlepick.js';
+export const heroPortrait = (id) => { const f = (G.mode !== 'title' && id === G.player.heroId && rosterPortrait(G.world.shape?.s)) || faceOf(id); return f ? '<img class="portrait" src="' + f + '" alt="" draggable="false">' : portrait(HEROES[id].model, HEROES[id].colors.primary, 'h_' + id).replace('<svg ', '<svg data-face="' + id + '" '); };
 onFace((id) => { for (const n of document.querySelectorAll('svg[data-face="' + id + '"]')) n.outerHTML = heroPortrait(id); });
 
 // -----------------------------------------------------------------------------
@@ -551,8 +552,7 @@ function buildHud() {
     const c = e.target.closest('.pchip');
     if (!c || G.mode !== 'play') return;
     e.preventDefault();
-    const n = 'switch' + (+c.dataset.i + 1);
-    call('input', 'setVirtualButton', n, true); call('input', 'setVirtualButton', n, false);
+    openMenu('character');
   });
   buildWorldLayer();
   bindStick();
@@ -592,9 +592,9 @@ function rebuildParty() {
   for (let i = 0; i < m.length; i++) {
     const def = HEROES[m[i]];
     hud.members.push(m[i]);
-    h += '<button class="pchip" data-i="' + i + '" style="--hc:' + def.colors.ui + '"><span class="pchip-port">' + heroPortrait(m[i]) +
+    h += '<button class="pchip" aria-label="Character and saves" title="Character and saves (C)" style="--hc:' + def.colors.ui + '"><span class="pchip-port">' + heroPortrait(m[i]) +
       '<i class="pchip-cd"></i></span><span class="pchip-el">' + icon(def.element, elemColor(def.element)) + '</span>' +
-      '<kbd>' + (i + 1) + '</kbd><span class="pchip-hp"><i></i></span><span class="pchip-en"><i></i></span></button>';
+      '<kbd>C</kbd><span class="pchip-hp"><i></i></span><span class="pchip-en"><i></i></span></button>';
   }
   hud.chipBox.innerHTML = h;
   const nodes = hud.chipBox.children;
@@ -675,7 +675,7 @@ function updateHud(dt) {
   const heroId = core.activeHeroId(), hero = G.party.heroes[heroId], def = HEROES[heroId];
   if (!hero || !def) return;
 
-  const vNm = G.sys.names ? G.sys.names.nameOf(heroId) : def.name;   // the name the player gave this hero (wardrobe/name.js)
+  const vNm = G.sys.shapes?.KIND[G.world.shape?.s]?.name || (G.sys.names ? G.sys.names.nameOf(heroId) : def.name);   // the name the player gave this hero (wardrobe/name.js)
   if (hud.vHero !== heroId || hud.vNm !== vNm) {       // active hero changed: swap names, icons, colours (rare)
     hud.vHero = heroId; hud.vNm = vNm;
     const ec = elemColor(def.element);
@@ -1094,6 +1094,9 @@ function buildWorldLayer() {
     RING_ST.toFixed(2) + '" stroke-dashoffset="0"/></svg>';
   for (let i = 0; i < FLOAT_MAX; i++) h += '<div class="flt"></div>';
   L.innerHTML = h;
+  wl.playerTag = document.createElement('div');
+  wl.playerTag.className = 'traveler-tag';
+  L.append(wl.playerTag);
   const kids = L.children;
   let k = 0;
   wl.reticle = kids[k++];
@@ -1276,6 +1279,15 @@ function updateStamina(dt) {
 function updateWorldLayer(dt) {
   if (!beginProjection()) return;
   updateFloats(dt);
+  const p = G.player.pos, net = G.sys.net;
+  const height = G.sys.shapes?.avatar()?.tall || HEROES[G.player.heroId]?.model.height || 1.7;
+  const showName = G.mode === 'play' && project(p.x, p.y + height + (G.player.ride ? 1.15 : 0.24), p.z);
+  wl.playerTag.hidden = !showName;
+  if (showName) {
+    const name = net?.live ? net.name : login.account.name || (G.sys.names?.playerName() || 'Traveler') + '#TRAV';
+    if (wl.playerTag.textContent !== name) wl.playerTag.textContent = name;
+    setTx(wl.playerTag, 'translate3d(' + r2(_px) + 'px,' + r2(_py) + 'px,0) translate(-50%,-100%)');
+  }
   if (G.mode === 'play') { updateEnemyBars(); updateNpcTags(); }
   updateBeacon();
   updateStamina(dt);
@@ -1395,7 +1407,7 @@ function buildTitle() {
         '<circle cx="214" cy="40" r="2.5"/><circle cx="262" cy="22" r="3.5"/><circle cx="312" cy="48" r="2.5"/></svg>' +
       '<div class="title-logo">' + esc(GAME.title) + '</div>' +
       '<div class="title-sub">' + esc(GAME.subtitle) + '</div>' +
-      '<div class="title-btns"></div>' +
+      '<div class="title-actions"><div class="title-btns"></div></div>' +
     '</div>' +
     '<div class="title-ver">v' + esc(GAME.version) + ' · keyboard &amp; mouse, gamepad or touch</div>';
   title.btns = L.querySelector('.title-btns');
@@ -1409,15 +1421,25 @@ function buildTitle() {
     if (act === 'reload') { location.reload(); return; }
     if (act === 'enter' || act === 'local') { enterWorld(); return; }
     if (act !== 'signin') return;
+    login.rememberSignInName(titleChoice().name);
     login.signIn(b.dataset.provider).then((r) => {
       if (G.mode !== 'title' || r === 'leaving') return;
       if (r === 'in') enterWorld();
-      else { login.check().then(refreshTitle); emit('toast', { text: login.isLocal() ? 'Signing in is not connected here yet. Continue local works.' : 'Sign-in is not available right now. Please try again in a moment.', kind: 'warn' }); }
+      else { login.check().then(refreshTitle); emit('toast', { text: login.isLocal() ? 'Signing in is not connected here yet. You can play as a guest.' : 'Sign-in is not available right now. Please try again in a moment.', kind: 'warn' }); }
     });
   });
 }
 /** Open this player's journey: the saved one if there is one, otherwise a fresh start. */
-function enterWorld() {   // src/anime/opening.js
+async function enterWorld() {
+  if (title.saving) return;
+  if (login.account.state === 'in') {
+    title.saving = true;
+    const { name, tag } = titleChoice();
+    const ok = await login.saveName(name, tag);
+    title.saving = false;
+    if (!ok) return nameError(login.account.nameTaken ? 'That name is taken. Choose another name.' : 'Could not reserve that name. Check your connection or try another name.');
+    if (G.mode !== 'title' || titleChoice().name !== name || titleChoice().tag !== tag) return;
+  }
   try { if (!ui.hasSave && call('opening', 'begin', false)) return; startGame(ui.hasSave ? 'ui:continue' : 'ui:newGame'); } catch (err) { console.error('[ui] entering failed', err); }
   if (G.mode === 'title') stuckTitle();   // never a dead button: say so and offer a reload
 }
@@ -1441,7 +1463,7 @@ function refreshTitle() {
   if (!title.btns) return;
   try { ui.hasSave = ui.hasSave || !!core.getBootSave(); } catch (err) { /* storage unavailable */ }
   if (login.account.state === 'checking' && !title.asked) { title.asked = true; login.check().then(refreshTitle); }
-  title.btns.innerHTML = login.buttons(esc) +
+  title.btns.innerHTML = login.buttons(esc, ui.hasSave) +
     '<button class="btn big" data-act="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>';
   title.tipI = Math.floor(Math.random() * TIPS.length);
   title.tipT = 0;
@@ -1512,7 +1534,7 @@ const menu = {
   sel: { hero: null, pick: null, inv: null, useHero: null, quest: null, shop: 0, recipe: null, forge: null, mark: null },
 };
 const MENU_META = {
-  pause: ['Paused', 'pause'], map: ['Map', 'map'], character: ['Heroes', 'hero'], inventory: ['Satchel', 'bag'],
+  pause: ['Paused', 'pause'], map: ['Map', 'map'], character: ['Character', 'hero'], inventory: ['Satchel', 'bag'],
   quests: ['Journal', 'quest'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
@@ -1536,6 +1558,9 @@ export function openMenu(id, arg) {
     menu.returnTo = id === 'settings' && menu.id === 'pause' ? 'pause' : null;
     G.menu = id;
   } else { menu.pending = { id, arg }; return; }       // dialogue is still closing: open on the next play frame
+  if (id === 'character') {
+    menu.sel.hero = core.activeHeroId(); menu.sel.pick = null;
+  }
   menu.id = id;
   menu.arg = arg !== undefined ? arg : null;
   menu.pending = null;
@@ -1693,8 +1718,8 @@ SCREENS.pause = { render() {
   const count = (o) => { let n = 0; for (const k in o) n++; return n; };
   let links = '';
   for (const j of JOURNAL) links += '<button class="btn" data-act="goto" data-arg="' + j + '">' + icon(MENU_META[j][1], 'var(--gold)') + MENU_META[j][0] + '</button>';
-  const keys = [['WASD', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['LMB', 'Attack · hold to charge'], ['R · RMB', 'Parry'],
-    ['E', 'Skill'], ['Q', 'Ultimate'], ['1–4', 'Switch hero'], ['Tab', 'Potion · 5 for the next'], ['X', 'Change weapon (Shift + wheel) · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe']];
+  const keys = [['WASD', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['LMB', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword, glaive or spear'],
+    ['E', 'Skill'], ['Q', 'Ultimate'], ['Tab', 'Potion · 5 for the next'], ['X', 'Change weapon (Shift + wheel) · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe']];
   let kh = '';
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
   return '<div class="pause"><div class="pause-col">' +
@@ -1785,11 +1810,6 @@ ACT.fullscreen = () => {
 // ---- character ----
 function heroTabs(sel) {
   let h = '<div class="ctabs">';
-  for (const id of HERO_IDS) {
-    const hero = G.party.heroes[id], d = HEROES[id];
-    if (hero && hero.unlocked) h += '<button class="ctab' + (id === sel ? ' on' : '') + '" data-act="hero" data-arg="' + esc(id) + '" style="--hc:' + d.colors.ui + '">' + heroPortrait(id) + '<span>' + esc(G.sys.names ? G.sys.names.nameOf(id) : d.name) + '</span></button>';
-    else h += '<div class="ctab locked"><span class="ctab-q">?</span><span>Not yet met</span></div>';
-  }
   if (G.sys.pet) h += '<button class="ctab" data-act="pet" title="Change how your slime looks"><span class="ctab-slime">' + SLIME_IC + '</span><span>' + esc(G.sys.pet.getLook().name) + '</span></button>';
   return h + '</div>';
 }
@@ -1844,6 +1864,7 @@ SCREENS.character = { render() {
   let id = menu.sel.hero;
   if (!id || !G.party.heroes[id] || !G.party.heroes[id].unlocked) id = menu.sel.hero = core.activeHeroId();
   const hero = G.party.heroes[id], d = HEROES[id], kit = kitOf(id), armed = weaponTypeOf(id), s = core.heroStats(id), el0 = ELEMENTS[d.element];
+  const creature = G.sys.shapes?.KIND[G.world.shape?.s];
   const rows = [['HP', fmtInt(Math.ceil(hero.hp)) + ' / ' + fmtInt(s.maxHp)], ['ATK', fmtInt(s.atk)], ['DEF', fmtInt(s.def)], ['Crit Rate', pct(s.crit, 1)], ['Crit Damage', '+' + pct(s.critDmg, 1)],
     [el0.name + ' Damage', '+' + pct(s.elem[d.element], 1)], ['Physical Damage', '+' + pct(s.physBonus, 1)], ['Energy Gain', pct(s.energyRate)], ['Healing', pct(s.healBonus)],
     ['Stamina Thrift', pct(s.staminaSave)], ['Cooldown Cut', pct(s.skillCdr)], ['Move Speed', pct(s.moveSpd)]];
@@ -1853,16 +1874,22 @@ SCREENS.character = { render() {
     : '<h4>Gear</h4>' + gearCard(id, 'weapon') + gearCard(id, 'charm') + gearCard(id, 'sigil') + '<h4>Techniques</h4>' + techCard(id, 'skill') + techCard(id, 'ult') +
       '<div class="card tech"><div class="tech-nm">' + esc(kit.charged.name) + '</div><div class="tech-meta">Charged attack · hold Attack · ' + kit.charged.stamina + ' stamina</div><p>' + esc(kit.charged.desc) + '</p></div>';
   return '<div class="char">' + heroTabs(id) + '<div class="char-main scroll" data-scroll="cm" style="--hc:' + d.colors.ui + '">' +
-    '<div class="char-head"><div class="char-port">' + heroPortrait(id) + '</div><div><div class="char-name">' + esc(d.fullName) + '</div><div class="char-title">' + esc(d.title) + '</div>' + shapeButton() +
+    '<div class="char-head"><div class="char-port">' + heroPortrait(id) + '</div><div><div class="char-name">' + esc(creature?.name || d.fullName) + '</div><div class="char-title">' + esc(creature ? d.name + ' · ' + d.title : d.title) + '</div>' +
     (G.sys.wardrobe ? '<button class="btn" data-act="wardrobe">Wardrobe</button>' : '') +
-    '<div class="char-tags"><span class="chip">' + icon(d.element, el0.color) + el0.name + '</span><span class="chip">' + icon(armed, 'var(--gold)') + cap(armed) + '</span></div></div></div>' +
+    '<div class="char-tags"><span class="chip">' + icon(d.element, el0.color) + el0.name + '</span><span class="chip">' + icon(armed, 'var(--gold)') + cap(armed) + '</span><span class="chip">' + (canParry(armed) ? 'Parry or dodge' : 'Dodge') + '</span></div></div></div>' +
+    login.savePanel(esc) +
     '<div class="stats">' + sr + '</div><blockquote>“' + esc(d.quote) + '”</blockquote><p class="bio">' + esc(d.bio) + '</p></div>' +
     '<div class="char-side scroll" data-scroll="cs">' + side + '</div></div>';
 } };
-/** Being a creature: src/shapes/picker.js. */
-function shapeButton() { const s = G.sys.shapes, c = s && s.get(); return s ? '<button class="btn" data-act="shape">' + (c ? 'You are a creature: ' + esc(s.KIND[c.s].name) : 'Be a creature') + '</button>' : ''; }
-ACT.shape = () => { closeMenu(); setTimeout(() => G.sys.shapes && G.sys.shapes.openPicker(), 60); };
-ACT.hero = (arg) => { menu.sel.hero = arg; menu.sel.pick = null; renderMenuBody(false); };
+ACT.saveAccount = async (_, button) => {
+  if (!core.saveToStorage()) { toast('Could not save in this browser. Free some space before signing in.', 'warn'); return; }
+  button.disabled = true;
+  login.rememberSignInName(G.sys.names.playerName());
+  const result = await login.signIn(button.dataset.provider);
+  button.disabled = false;
+  if (result === 'in') { renderMenuBody(false); return; }
+  if (result !== 'leaving') toast('Sign-in unavailable. Your journey is saved in this browser.', 'warn');
+};
 ACT.wtype = (arg) => { menu.sel.wtype = arg || ''; renderMenuBody(false); };
 ACT.pick = (arg) => { menu.sel.pick = arg || null; renderMenuBody(false); };
 ACT.equip = (arg) => {

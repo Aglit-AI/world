@@ -11,7 +11,7 @@ import { HUNTS, HUNT_TOOLS } from '../huntdata.js';
 import { inner } from '../beasts.js';
 import * as drama from '../worldboss/drama.js';
 import * as heroes from '../net/heroes.js';
-import { ASK_LIST, SHOWN, STATES, TOLL_LIST } from './wire.js';
+import { ASK_LIST, BIT, SHOWN, STATES, TOLL_LIST } from './wire.js';
 import { lead, picture, setCore, unlead } from './follow.js';
 
 const SEE = 90, UNSEE = 130, OPEN_R = 105, SEND = 160, FLUSH = 180, QUIET = 15000, ASK_AGAIN = 6000;
@@ -35,6 +35,12 @@ const running = (r) => !!r && (r.phase === 'track' || r.phase === 'fight');
 export const shared = () => S.o >= 0;
 export const mirror = () => S.o >= 0 && !(S.joined && live() && S.boss === me());
 export const hunters = () => (S.o >= 0 ? S.party : []);
+
+/** Does a great beast that somebody else hunts fight within r metres of here? Also known to a player who has no part in that hunt. */
+export function fightNear(x, z, r) {
+  for (const k of known.values()) if (k.s && k.s.f & BIT.AWARE && STATES[k.s.s] !== 'leave' && now() - k.at < 3000 && Math.hypot(k.x - x, k.z - z) < r) return true;
+  return false;
+}
 
 /** For checks: G.sys.hunt.debug.shared() */
 export const peek = () => ({ o: S.o, joined: S.joined, lead: S.boss, party: S.party, prey: S.prey, known: [...known.keys()], said: said.slice() });

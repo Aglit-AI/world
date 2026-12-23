@@ -50,8 +50,8 @@ registerFolk('carshiv', {
 const made = new WeakMap();
 /** onFrame(h, dt): called before the pose, returns how fast they move (0..1 of a sprint). It is not called while townfight.js has the body. */
 export function onBody(onFrame) {
-  registerVillager('carshiv', (model) => {
-    const h = figure('carshiv', model, { file: 'tock.vrm', tall: 1.66, shape: LANKY }), step = h.update;
+  registerVillager('carshiv', (model, builder) => {
+    const h = figure('carshiv', model, { file: 'tock.vrm', tall: 1.66, shape: LANKY }, { builder }), step = h.update;
     const own = h.update = (dt, m) => { const v = h.update === own ? onFrame(h, dt) : null; step(dt, v === null || v === undefined ? m : v); };
     made.set(h, own); return h;
   });

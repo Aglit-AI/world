@@ -59,7 +59,7 @@ function goOut(tellServer, text) {
 const nameOf = (p) => { const n = net(); return n ? n.nameOf(p) : 'A friend'; };
 const HEAR = {
   open(m) { code = String(m.c || '').slice(0, 12); max = m.max | 0; paint(); },
-  ask(m) { const f = heroes.get(m.p); if (!f || f.hidden || (net() && net().muted(m.p))) return; asks = asks.filter((q) => q.p !== m.p); asks.push({ p: m.p, n: String(m.n || 'A friend').slice(0, NET.NAME_MAX), t: Math.min(60, (m.ms || 60000) / 1000) }); showAsk(); },
+  ask(m) { const f = heroes.get(m.p); if (!f || f.hidden || (net() && net().muted(m.p))) return; asks = asks.filter((q) => q.p !== m.p); asks.push({ p: m.p, n: String(m.n || 'A friend').slice(0, NET.NAME_MAX * 2 + 13), t: Math.min(60, (m.ms || 60000) / 1000) }); showAsk(); },
   sent(m) { const l = Array.isArray(m.l) ? m.l : []; tell('Invited ' + l.map(nameOf).join(', ') + '. They can accept for one minute.'); },
   yes(m) { toast(nameOf(m.p) + ' is at your house.', 'quest'); },
   nope(m) { toast(nameOf(m.p) + ' cannot come right now.'); },

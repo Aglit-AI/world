@@ -45,7 +45,7 @@ body.dressing .L-hud,body.dressing #lesson,body.dressing #trybox-b{visibility:hi
 let root = null, view = null, hero = null, draft = {}, reader = null, parts = {}, cam = null, closing = false, wishNo = 0, near = null, frameId = 0;
 const waiting = {}, THINK = 8000;                            // hero -> a look tried and not kept; how long a stronger reader may take
 const stars = () => (G.inv && G.inv.starseeds) || 0, name = (h) => nameOf(h) || HEROES[h].name;
-const mine = () => HERO_IDS.filter((h) => G.party.heroes[h] && G.party.heroes[h].unlocked);
+const mine = () => G.party.members.filter((h) => G.party.heroes[h] && G.party.heroes[h].unlocked);
 
 function build() {
   dress(); const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);

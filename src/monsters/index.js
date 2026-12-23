@@ -295,8 +295,10 @@ function squabbles(dt) {
 }
 
 // ---------------------------------------------------------------- the fight ---------------------------------------------
+/** A great beast fights here: the small ones keep out of it. A big one may be somebody else's fight. */
+const huntNear = (M) => !M.k.big && !!(G.sys.hunt && G.sys.hunt.quiet && G.sys.hunt.quiet(M.x, M.z));
 function wake(M) {
-  if (!M.e || M.phase !== 'calm' || M.gone) return;
+  if (!M.e || M.phase !== 'calm' || M.gone || huntNear(M)) return;
   if (!leads(M)) { M.S.poke(POKE.WAKE); return; }
   M.phase = 'chase'; M.t = 0; M.e.aggro = true; M.e.state = 'chase'; M.foe = null;
   spawn('ring', { x: M.x, z: M.z, radius: M.k.big ? 7 : 3, speed: 12, dur: 0.5, width: 1 });
@@ -432,6 +434,7 @@ function fight(M, dt, pd) {
   const k = M.k, e = M.e, h = homes[k.id];
   if (!e.alive) { die(M); return; }
   if (!leads(M)) { followStep(M, dt); return; }
+  if (M.phase !== 'home' && huntNear(M)) goHome(M);
   if (M.phase === 'home') {
     const hd = Math.hypot(h.x + M.ox - M.x, h.z + M.oz - M.z);
     if (hd > 0.8) moveTo(M, h.x + M.ox, h.z + M.oz, k.stats.speed, dt, h.r + 30);

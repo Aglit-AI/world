@@ -8,7 +8,7 @@
 // lesson.js Nanny Knock's practice, TIMING.md how to mark an attack.
 import { G, on, emit, activeHeroId } from '../core.js';
 import { HEROES } from '../data.js';
-import { weaponTypeOf } from '../arms.js';
+import { canParry, weaponTypeOf } from '../arms.js';
 import { BEAST_MOVES, WINDOWS, TUNE, TRAITS, TRAIT_RANGE, COUNTERS, COMBO, marksFor, narrow } from './rules.js';
 import { threats as read, answerOf } from './reads.js';
 import * as look from './look.js';
@@ -73,7 +73,12 @@ const big = (e) => !!e && (e.boss || e.elite || e.external || (e.radius || 0) >=
 
 // ---- input ------------------------------------------------------------------------------------------------------------------
 function typing(t) { return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable); }
+export const armedForParry = () => canParry(weaponTypeOf(activeHeroId()));
+function lowerGuard() {
+  S.spent = true; S.debt = null; S.readyUntil = S.pressT = -1e9;
+}
 function canPress() {
+  if (!armedForParry()) return false;
   const p = G.player;
   if (G.mode !== 'play' || !p || p.state === 'dead') return false;
   const home = G.sys.home;
@@ -143,7 +148,7 @@ export function defend(enemy, kind, shape, proj) {
     if (!S.leapUsed) { S.leapUsed = true; stats.leap++; }
     return true;
   }
-  if (!S.spent && t <= S.readyUntil + far(enemy) - windows().parry * trait().window * (1 - tight(enemy))) {
+  if (armedForParry() && !S.spent && t <= S.readyUntil + far(enemy) - windows().parry * trait().window * (1 - tight(enemy))) {
     if (ans === 'parry') {
       S.spent = true;
       parried(enemy, k, t - S.pressT <= windows().perfect * trait().window + 1 / 60, proj);
@@ -164,7 +169,7 @@ export function defend(enemy, kind, shape, proj) {
   }
   if (!(p.iframeT > 0)) {
     const id = activeHeroId(), h = G.party.heroes[id];
-    if (ans === 'parry' && h && h.hp > 0) S.debt = { t, enemy, kind: k, id, hp: h.hp, row: S.row };
+    if (armedForParry() && ans === 'parry' && h && h.hp > 0) S.debt = { t, enemy, kind: k, id, hp: h.hp, row: S.row };
     S.owed = null;
     S.hitT = t; stats.hurt++; stats.row = S.row = 0;
     if (t - S.missT < 0.45) stats.early++;               // pressed, ran out, and then the blow came
@@ -317,7 +322,7 @@ export function cue(o) {
 }
 export function cancelCue(id) { cues.delete(id); }
 /** Weapon up but not in time: src/push/ shoves such a hero less. */
-export const guarding = () => now() - S.pressT < 0.45;
+export const guarding = () => armedForParry() && now() - S.pressT < 0.45;
 
 /** Team Gear: set the parry traits of a weapon type ('sword', 'glaive', 'bow', 'focus'). */
 export function setTrait(type, values) {
@@ -330,12 +335,13 @@ export function setTrait(type, values) {
   return true;
 }
 const again = () => { const q = combo.info(); return !!q && !q.last && q.n < q.max; };
-export const state = () => ({ ready: now() <= S.readyUntil && !S.spent, open: now() <= S.openUntil, openLeft: Math.max(0, S.openUntil - now()), chain: S.chain, finisherAt: TUNE.finisherAt, row: S.row,
+export const state = () => ({ canParry: armedForParry(), ready: armedForParry() && now() <= S.readyUntil && !S.spent, open: now() <= S.openUntil, openLeft: Math.max(0, S.openUntil - now()), chain: S.chain, finisherAt: TUNE.finisherAt, row: S.row,
   parry: windows().parry * trait().window, tight, resting: now() < S.restUntil, answering: combo.safe(), again: again() });
 
 // ---- frame --------------------------------------------------------------------------------------------------------------------------
 export function update(dt) {
   const t = now();
+  if (!armedForParry() && (!S.spent || S.debt)) lowerGuard();
   pollPad();
   // a press that ran out without meeting a blow: a short rest and a sip of stamina
   if (!S.spent && t > S.readyUntil + 0.05) {
@@ -359,6 +365,7 @@ export function update(dt) {
   }
   list = read(cues, live(), dt);
   const st = state();
+  if (!st.canParry) for (const cue of list) if (cue.answer === 'parry') cue.answer = 'dodge';
   look.update(dt, list, st);
   hud.update(dt, list, st);
   lesson.update(dt, list);
@@ -370,6 +377,8 @@ export function init(ctx) {
   if (st.flashes === undefined) st.flashes = 'full';
   G.sys.defence = api;
   look.init(ctx); tally.init(ctx && ctx.uiRoot); lesson.init(ctx, api);
+  on('game:start', lowerGuard); on('party:switch', lowerGuard);
+  on('equip:changed', (e) => { if (!e?.heroId || e.heroId === activeHeroId()) lowerGuard(); });
   on('game:start', combo.reset); on('player:teleport', combo.reset);
   window.addEventListener('keydown', onKey);
   window.addEventListener('mousedown', onMouse);
@@ -378,4 +387,4 @@ export function init(ctx) {
   on('enemy:despawn', (e) => { if (e && e.enemy) guards.delete(e.enemy); });
   on('net:parry', heard);
 }
-const api = { press, defend, cue, cancelCue, lift, setTrait, state, stats, threats, windows, update, guarding, lesson, answer: combo.info };
+const api = { armedForParry, press, defend, cue, cancelCue, lift, setTrait, state, stats, threats, windows, update, guarding, lesson, answer: combo.info };

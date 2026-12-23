@@ -12,7 +12,7 @@ export function limbed(kind, scene, rig) {
   const { root, body } = rig, s = kind.scale, parts = [body, rig.head, rig.jaw, rig.neck, rig.tail, ...(rig.legs || []), ...(rig.wings || []), ...(rig.ears || [])].filter(Boolean);
   const rest = parts.map((o) => ({ o, p: o.position.clone(), r: o.rotation.clone(), s: o.scale.clone() })), legs = rig.legs || [], wings = rig.wings || [], two = legs.length === 2;
   root.rotation.order = 'YXZ'; scene.add(root); const shadow = rig.shadow, shadowR = shadow ? shadow.scale.x : 1;
-  const P = {}, T = {}; for (const k of KEYS) P[k] = 0; let t = Math.random() * 9, stride = 0, g = 0, run = 0, idle = 0, lean = 0, land = 0, wasUp = false, bump = 0, flap = 0;
+  const P = {}, T = {}; for (const k of KEYS) P[k] = 0; let t = Math.random() * 9, stride = 0, cadence = 0, wag = t, g = 0, run = 0, idle = 0, lean = 0, land = 0, wasUp = false, bump = 0, flap = 0;
   return {
     root, tall: kind.tall,
     update(dt, st) {
@@ -22,10 +22,14 @@ export function limbed(kind, scene, rig) {
       if (st.state === 'swim' || st.state === 'climb') moving = Math.min(1, 0.35 + Math.max(st.speed, st.state === 'climb' ? st.climb : 0) * 0.3);
       g = damp(g, moving, 10, dt); run = damp(run, ground ? smooth(4, 8, st.speed) : 0, 7, dt);
       const leg = Math.max(0.16, (rig.leg || 0.4) * s), pace = st.state === 'climb' ? Math.max(st.climb, 1) : Math.max(st.speed, st.state === 'swim' ? 1.4 : 0), s0 = stride;
-      stride += dt * Math.min(24, pace / (leg * lerp(1.15, 2.3, run)));                                      // long legs take fewer steps
+      // Integrate the phases so changing speed never jumps to a different pose.
+      cadence = damp(cadence, Math.min(22, pace / (leg * lerp(1.15, 2.3, run))), 16, dt);
+      stride += dt * cadence;
+      wag += dt * (2.4 + run * 6);
       if (ground && g > 0.4 && Math.floor(stride / Math.PI) !== Math.floor(s0 / Math.PI)) st.step();
-      T.look = clamp(st.turn * 0.12, -0.5, 0.5) + (idle > 2 ? Math.sin(t * 0.7) * 0.45 * smooth(2, 3, idle) : 0); T.head = Math.sin(t * 1.6) * 0.02; T.wag = Math.sin(t * (2.4 + run * 6)) * 0.22; T.roll = clamp(-st.turn * 0.03, -0.12, 0.12) * g;
-      if (idle > 6 && Math.sin(t * 0.35) > 0.4) { T.head = 0.35 + Math.sin(t * 5) * 0.06; T.look = 0; }                       // a sniff at the grass
+      T.look = clamp(st.turn * 0.12, -0.5, 0.5) + (idle > 2 ? Math.sin(t * 0.7) * 0.45 * smooth(2, 3, idle) : 0); T.head = Math.sin(t * 1.6) * 0.02; T.wag = Math.sin(wag) * 0.22; T.roll = clamp(-st.turn * 0.03, -0.12, 0.12) * g;
+      const sniff = smooth(6, 6.6, idle) * smooth(0.35, 0.58, Math.sin(t * 0.35));
+      T.head = lerp(T.head, 0.35 + Math.sin(t * 5) * 0.06, sniff); T.look *= 1 - sniff;                       // a sniff at the grass
       if (st.fight && !a) { T.head += 0.12; T.crouch = 0.5; T.ear = 0.4; }
       switch (st.state) {
         case 'air': T.pit = clamp(-st.vy * 0.035, -0.4, 0.4); T.front = st.vy > 0 ? -0.8 : 0.5; T.back = st.vy > 0 ? 0.9 : -0.3; T.tail = clamp(-st.vy * 0.04, -0.4, 0.5); T.sq = clamp(Math.abs(st.vy) * 0.012, 0, 0.14); flap = 1; break;
@@ -57,17 +61,20 @@ export function limbed(kind, scene, rig) {
       for (const r of rest) { r.o.position.copy(r.p); r.o.rotation.copy(r.r); r.o.scale.copy(r.s); }
 
       // the walk: heavy ones roll, runners bound with both ends in turn, hoppers leave the ground
-      const sn = Math.sin(stride), hopper = gait === 'hop' || gait === 'slide' && run > 0.5, amp = lerp(0.5, 0.85, run) * g; let bob = Math.abs(sn) * 0.05 * g, pit = 0, roll = 0;
-      if (gait === 'heavy') { roll = Math.sin(stride) * 0.06 * g * (1 - run * 0.5); bob = Math.abs(sn) * 0.05 * g; } if (run > 0.02 && !two) { pit = Math.sin(stride + 0.6) * 0.11 * run; bob += (0.5 + 0.5 * Math.sin(stride)) * 0.12 * run; }
-      if (hopper) { const h = Math.max(0, Math.sin(stride * 0.5) * Math.sin(stride * 0.5)); bob = h * (0.16 + run * 0.28) * g; pit = Math.cos(stride) * -0.1 * g; }
+      const sn = Math.sin(stride), bound = smooth(0.2, 0.85, run), hop = gait === 'hop' ? 1 : gait === 'slide' ? bound : 0, amp = lerp(0.5, 0.85, run) * g; let bob = sn * sn * 0.05 * g, pit = 0, roll = 0;
+      if (gait === 'heavy') { roll = Math.sin(stride) * 0.06 * g * (1 - run * 0.5); bob = sn * sn * 0.05 * g; } if (run > 0.02 && !two) { pit = Math.sin(stride + 0.6) * 0.11 * run; bob += (0.5 + 0.5 * Math.sin(stride)) * 0.12 * run; }
+      if (hop) {
+        bob = lerp(bob, Math.sin(stride * 0.5) ** 2 * (0.16 + run * 0.28) * g, hop);
+        pit = lerp(pit, Math.cos(stride) * -0.1 * g, hop);
+      }
       if (gait === 'flit') { flit = (st.state === 'dead' ? 0 : 1) * (0.26 + Math.sin(t * 2.4) * 0.06); flap = Math.max(flap, 0.85); }
-      for (let i = 0; i < legs.length; i++) { const l = legs[i], front = !two && i < 2, side = i % 2, ph = two ? side * Math.PI : lerp((side === (front ? 0 : 1) ? 0 : Math.PI), front ? 0.5 + side * 0.4 : Math.PI + side * 0.4, run > 0.5 ? 1 : 0);
-        l.rotation.x += hopper ? -Math.sin(stride) * 0.6 * g * (front ? 1 : -1) : Math.sin(stride + ph) * amp; l.rotation.x += two ? (P.back + P.front) * 0.5 + (P.back - P.front) * 0.25 * (side ? 1 : -1) : front ? P.front : P.back; l.scale.y *= clamp(1 - P.crouch * 0.22, 0.3, 1.2); l.position.y += P.pit * -0.3 * l.position.z + bob * 0.5 * (hopper || run > 0.5 ? 1 : 0); }
+      for (let i = 0; i < legs.length; i++) { const l = legs[i], front = !two && i < 2, side = i % 2, ph = two ? side * Math.PI : lerp((side === (front ? 0 : 1) ? 0 : Math.PI), front ? 0.5 + side * 0.4 : Math.PI + side * 0.4, bound);
+        l.rotation.x += lerp(Math.sin(stride + ph) * amp, -sn * 0.6 * g * (front ? 1 : -1), hop); l.rotation.x += two ? (P.back + P.front) * 0.5 + (P.back - P.front) * 0.25 * (side ? 1 : -1) : front ? P.front : P.back; l.scale.y *= clamp(1 - P.crouch * 0.22, 0.3, 1.2); l.position.y += P.pit * -0.3 * l.position.z + bob * 0.5 * Math.max(hop, bound); }
       if (flit) for (const l of legs) { l.position.y += flit; l.rotation.x += 0.35; }      // one that flutters takes its legs along
       const legH = rig.leg || 0.4, drop = P.crouch * 0.22 * legH; body.position.y += bob + P.y + flit - drop; body.position.z += P.fwd * 0.4; body.rotation.x += P.pit + pit; body.rotation.z += P.roll + roll; const br = Math.sin(t * 2.1) * 0.012, sy = 1 + P.sq + br, sw = 1 / Math.sqrt(sy); body.scale.x *= sw; body.scale.y *= sy; body.scale.z *= sw;
       { const th = body.rotation.x, ro = body.rotation.z; body.position.y += legH * (1 - Math.cos(th) * Math.cos(ro)); body.position.z -= legH * Math.sin(th); body.position.x += legH * Math.sin(ro); }        // it tips about its hips, not its feet
       if (rig.head) { const h = rig.head; h.rotation.x += P.head - pit * 0.7 - lean * 0.35; h.rotation.y += P.look; h.rotation.z += P.tilt; h.position.z += P.reach + (gait === 'strut' ? Math.sin(stride * 2) * 0.06 * g : 0); }
-      if (rig.neck) rig.neck.rotation.x += P.head * 0.6; if (rig.jaw) rig.jaw.rotation.x += Math.max(0, P.jaw) * 0.62 + (idle > 9 && Math.sin(t * 0.5) > 0.97 ? 0.5 : 0);
+      if (rig.neck) rig.neck.rotation.x += P.head * 0.6; if (rig.jaw) rig.jaw.rotation.x += Math.max(0, P.jaw) * 0.62 + (0.5 * smooth(9, 9.4, idle) * smooth(0.94, 1, Math.sin(t * 0.5)));
       if (rig.tail) { rig.tail.rotation.y += P.wag; rig.tail.rotation.x -= P.tail; } for (const e of rig.ears || []) e.rotation.x -= P.ear * 0.6;
       bump += dt * lerp(3, 24, clamp(flap, 0, 1)); for (let i = 0; i < wings.length; i++) wings[i].rotation.z += (i ? -1 : 1) * (Math.sin(bump) * 0.75 * clamp(flap, 0, 1.2) + (flap > 0.5 ? 0.25 : 0));
 

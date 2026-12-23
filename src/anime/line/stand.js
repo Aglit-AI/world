@@ -65,7 +65,7 @@ function dress(h, look) {
     update(dt, move) {
       h.rig.visible = false;
       const cam = G.three.camera, p = h.root.position, d = cam ? Math.hypot(p.x - cam.position.x, p.z - cam.position.z) : 0; if (cam && at !== G.time.frame) { at = G.time.frame; frustum.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); light(cam); }
-      ball.center.set(p.x, p.y + 1, p.z); const vis = frustum.intersectsSphere(ball); if (vis !== seen) sk.group.visible = seen = vis;
+      ball.center.set(p.x, p.y + 1, p.z); const vis = h.playable || frustum.intersectsSphere(ball); if (vis !== seen) sk.group.visible = seen = vis;
       acc += dt; if (acc < (!vis ? 0.4 : d < 13 ? 0 : d < 28 ? 0.032 : 0.09)) return; sk.update(Math.min(acc, 0.12), move); acc = 0;
     },
     /** The real body is on: it goes on from the pose this one had. */

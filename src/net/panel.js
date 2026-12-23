@@ -43,7 +43,7 @@ const remembered = () => { try { return localStorage.getItem('aglit-world.name')
 const remember = (n) => { try { localStorage.setItem('aglit-world.name', n); } catch { /* private window */ } };
 /** strangers never see an account name: only a name the player typed, or Warden */
 export const nameToUse = () => remembered() || 'Warden';
-export const keepName = (n) => remember(String(n || '').trim().slice(0, NET.NAME_MAX));
+export const keepName = (n) => remember(String(n || '').split('#')[0].trim().slice(0, NET.NAME_MAX));
 
 export function init(n) {
   net = n;
@@ -202,10 +202,10 @@ let ownT = 0; const own = el('div');
 function bubble(slot, node, t) { const f = heroes.get(slot); if (!f) return; const g = tagFor(f); g.over.replaceChildren(node); g.overT = t; }
 function tagFor(f) {
   let t = tagOf.get(f.slot);
-  if (t && t.f === f) return t;
+  if (t && t.f === f) { if (t.name.textContent !== f.name) t.name.textContent = f.name; return t; }
   if (t) t.el.remove();
   const over = el('div'), name = el('span', '', f.name), bar = el('u'), soon = el('s'), hp = el('i', '', null, [soon, bar]), sub = el('em');
-  t = { f, over, overT: 0, bar, soon, hp, sub, el: el('div', 'net-tag', null, [el('div', '', null, [over, name, hp, sub])]) };
+  t = { f, name, over, overT: 0, bar, soon, hp, sub, el: el('div', 'net-tag', null, [el('div', '', null, [over, name, hp, sub])]) };
   name.style.color = f.color; tags.append(t.el); tagOf.set(f.slot, t);
   return t;
 }

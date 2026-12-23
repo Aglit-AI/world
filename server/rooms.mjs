@@ -6,23 +6,23 @@ import { heightAt, makeRng } from '../src/core.js';
 import { PROTOCOL, NET, CODE_ALPHABET, HEROES_NET, ELEMENTS_NET, HIT_KINDS, REACTIONS_NET, ACTION_KINDS, ENEMY_STATES, PLAYER_STATES, EMOTES,
   HIT, PF, LIFT_TIME, EF, NO_TARGET, decodeState, encodeSnapshot, cleanText, cleanCode } from '../src/net/protocol.js';
 import { C, data, enemyDef, enemyStats, CHAIN_MAX, MOVE, HIT_RATE, POISE_MAX, own, isInt, isNum, readProfile, hitCap, statusCap, enemySpeed, summonOf } from './rules.mjs';
-import { pickWorld, safeName, reportsEnough } from './worlds.mjs';
+import { pickWorld, safeName, reportsEnough, foldName, freeBase } from './worlds.mjs';
 import { netKey } from './addr.mjs';
 import { PHRASES } from '../src/net/protocol.js';
 import { advance } from '../src/daylight/clock.js';
 import { STRETCH, TURN } from '../src/daylight/blend.js';
 import { addHunts, huntTick, huntUnseat, huntWelcome } from './hunts.mjs';
-import { addSea, seaStep, seaTick, seaUnseat, seaWelcome } from '../src/sea/referee.js';
 import { addPlay, playTick, playUnseat, playWelcome } from '../src/play/referee.js';
 import { addCarshiv, carshivWelcome } from '../src/carshiv/relay.js';
 import { addRide, rideCard } from '../src/mount/relay.js';
-import { addWilds, petCard, wildTick, wildUnseat, wildWelcome } from './wilds.mjs';
 import { isOpen } from '../src/earth/shape.js';
 import { addShape, shapeCard } from '../src/shapes/relay.js';
 import { addCarry, carryTick, carryWelcome } from '../src/carry/relay.js';
+import { addWilds, petCard, wildTick, wildUnseat, wildWelcome } from './wilds.mjs';
 import { addFit, fitCard } from '../src/wardrobe/relay.js';
 import { addGest, gestCard } from '../src/gestures/relay.js';
 import { addBikes, bikesWelcome } from '../src/riders/relay.js';
+import { addFoes, crownTaken, foesTick, foesUnseat } from '../src/worldboss/referee.js';
 import { addHeals, healAct, healTick } from './heals.mjs';
 import { addHealer } from './healer.mjs';
 import { addCraft, gearBlow } from '../src/craft/referee.js';
@@ -30,13 +30,14 @@ import { addDuel, duelAct, duelCard, duelTick, endBout, settle } from './duel.mj
 import { addParry, counterRoom } from './parry.mjs';
 import { addInvent, inventTick, inventUnseat, inventWelcome } from '../src/invent/referee.js';
 import { addHours, hoursTick, hoursUnseat, hoursWelcome } from './hours.mjs';
-import { addTown, townTick, townUnseat, townWelcome } from '../src/townlife/referee.js';
 import { addTraps, trapTick, trapUnseat, trapWelcome } from '../src/trapping/referee.js';
 import '../src/trapping/animals.js';
+import { addTown, townTick, townUnseat, townWelcome } from '../src/townlife/referee.js';
 import { addRaise, raiseAct, raiseFoe, raiseTick, raiseUnseat, raiseWelcome } from './raise.mjs';
 import { addWood, woodTick, woodWelcome } from './wood.mjs';
 import { addKevins, kevinTick, kevinUnseat, kevinWelcome } from './kevins.mjs';
 import { addStrays, strayTick, strayUnseat, strayWelcome } from './strays.mjs';
+import { addSea, seaStep, seaTick, seaUnseat, seaWelcome } from '../src/sea/referee.js';
 import { wallStep } from '../src/climb/referee.js';                      // over walls, never through them
 import { villageStep } from './walls.mjs';
 import { pushFor } from './push.mjs';
@@ -44,7 +45,6 @@ import { addVillages, villageTick, villageWelcome } from './village.mjs';
 import { addBuild, buildWelcome, buildUnseat, buildScope, buildKeep } from './build.mjs';
 import { addVisits, visitSnap, visitUnseat, housemates } from './visits.mjs';
 import { ROOM_TALK, ADDR_TALK, SAME_MS, screen, print, nearby, Mutes } from './talk.mjs';
-import { addFoes, crownTaken, foesTick, foesUnseat } from '../src/worldboss/referee.js';
 
 const isLoopback = (ip) => ip === '::1' || ip.startsWith('127.') || ip.startsWith('::ffff:127.');
 const { CAMPS, BOSSES, BIOMES, WEATHER, WORLD, WAYPOINTS, HERO_IDS } = data;
@@ -108,7 +108,7 @@ class Player {
   get away() { return (this.flags & PF.AWAY) !== 0; }
   get dead() { return this.state === DEAD; }
   look() { return this.prof.heroes.map((h, i) => (h ? [i, h.level, h.weapon, h.type] : null)).filter(Boolean); }
-  card() { return { p: this.slot, n: this.name, l: this.look(), h: this.hero, x: round(this.x), y: round(this.y), z: round(this.z), ...rideCard(this), ...petCard(this), ...shapeCard(this), ...fitCard(this), ...gestCard(this), ...(this.here ? {} : { idle: 1 }) }; }
+  card() { return { p: this.slot, n: this.name, l: this.look(), h: this.hero, x: round(this.x), y: round(this.y), z: round(this.z), ...rideCard(this), ...shapeCard(this), ...petCard(this), ...fitCard(this), ...gestCard(this), ...(this.here ? {} : { idle: 1 }) }; }
 }
 
 // =============================================================================
@@ -180,10 +180,7 @@ class Room {
   seatFor(name, now) {
     const slot = this.freeSlot(now);
     if (slot < 0) return null;
-    const taken = new Set([...this.seated()].map((p) => p.name.toLowerCase()));
-    let n = name;
-    for (let i = 2; taken.has(n.toLowerCase()); i++) n = Array.from(name).slice(0, NET.NAME_MAX - 2).join('').trim() + ' ' + i;
-    return (this.players[slot] = new Player(slot, n, now));
+    return (this.players[slot] = new Player(slot, name, now));
   }
   welcome(p, now) {
     p.known.clear(); p.sent.clear(); p.fix.clear();
@@ -195,18 +192,18 @@ class Room {
     wildWelcome(this, p);
     carryWelcome(this, p);
     villageWelcome(this, p);
+    inventWelcome(this, p);
     hoursWelcome(this, p);
+    woodWelcome(this, p);
     carshivWelcome(this, p, now);
     bikesWelcome(this, p, now);
-    woodWelcome(this, p);
     seaWelcome(this, p, now);
     kevinWelcome(this, p, now);
+    strayWelcome(this, p, now);
     raiseWelcome(this, p, now);
+    townWelcome(this, p, now);
     trapWelcome(this, p);
     huntWelcome(this, p);
-    strayWelcome(this, p, now);
-    inventWelcome(this, p);
-    townWelcome(this, p, now);
     this.scan(now);
   }
   /** A player as another one sees it: f marks a friend, somebody who came by the same invite. */
@@ -217,17 +214,17 @@ class Room {
     p.gone = true; p.link = null; this.players[p.slot] = null;
     for (const q of this.seated()) q.reports.delete(p.slot);
     for (const g of this.groups.values()) { if (g.sim === p) g.sim = null; g.credit.delete(p); for (const e of g.members) e.by.delete(p); }
-    wildUnseat(this, p);
     huntUnseat(this, p); foesUnseat(this, p);
     playUnseat(this, p);
+    wildUnseat(this, p);
+    inventUnseat(this, p);
     hoursUnseat(this, p);
     seaUnseat(this, p);
     kevinUnseat(this, p);
-    raiseUnseat(this, p, now);
-    trapUnseat(this, p);
     strayUnseat(this, p);
-    inventUnseat(this, p);
+    raiseUnseat(this, p, now);
     townUnseat(this, p);
+    trapUnseat(this, p);
     endBout(this, p);                                      // duel.mjs: a bout ends when somebody leaves
     buildUnseat(this, p);
     visitUnseat(this, p);
@@ -395,7 +392,7 @@ class Room {
     this.flush(g);
     e.hp = 0; e.alive = false;
     g.members.splice(g.members.indexOf(e), 1);
-    const msg = { t: 'kill', e: e.id, g: g.id, d: e.def.id, lv: e.level, x: round(e.x), y: round(e.y), z: round(e.z), by: killer ? killer.slot : -1, who: who.map((p) => p.slot), sd: randomInt(1, 2 ** 32) };   // sd: what it leaves (src/loot/table.js)
+    const msg = { t: 'kill', e: e.id, g: g.id, d: e.def.id, lv: e.level, x: round(e.x), y: round(e.y), z: round(e.z), by: killer ? killer.slot : -1, who: who.map((p) => p.slot), sd: randomInt(1, 2 ** 32) };       // sd: what each helper gets is drawn from this (loot/table.js)
     if (e.owner) msg.add = 1;
     if (fuse) msg.fuse = 1;
     const s = JSON.stringify(msg);
@@ -476,22 +473,22 @@ class Room {
 
     if (this.ticks % 8 === 0) this.scan(now);
     this.bosses(now);
-    wildTick(this, now);
     huntTick(this, now); foesTick(this, now);
     playTick(this, now);
+    wildTick(this, now);
     carryTick(this, now);
     if (this.world) villageTick(this, now);                         // server/village.mjs
     healTick(this, now);
     duelTick(this, now);                                   // friendly fire: server/duel.mjs
+    inventTick(this, now);
     hoursTick(this, now);                                  // time powers: server/hours.mjs
     woodTick(this, now);                                   // felled trees: server/wood.mjs
     seaTick(this, now);
+    townTick(this, now);                                   // villagers' health: src/townlife/referee.js
     kevinTick(this, now);                                  // the slime factory: server/kevins.mjs
+    strayTick(this, now);                                  // Kaya and Toro: server/strays.mjs
     raiseTick(this, now);                                  // walls and ramps that snap: server/raise.mjs
     trapTick(this, now);                                   // traps: src/trapping/referee.js
-    strayTick(this, now);                                  // Kaya and Toro: server/strays.mjs
-    inventTick(this, now);
-    townTick(this, now);                                   // villagers' health: src/townlife/referee.js
     // monsters walking home mend; the rows go out a few times a second
     const heal = this.ticks % 5 === 0;
     for (const g of this.groups.values()) {
@@ -542,7 +539,7 @@ const readOpen = (v) => new Set(Array.isArray(v) ? v.slice(0, 8).filter((id) => 
 function sitDown(link, room, m, now, mate = null) {
   const prof = readProfile(m.prof);                        // the dearest check comes last
   if (!prof) { link.hub.tidy(room); return bad(link, 'profile'); }
-  const p = room.seatFor(safeName(cleanText(m.name, NET.NAME_MAX)) || 'Warden', now);
+  const p = room.seatFor(link.hub.publicName(link, m.name), now);
   if (!p) return link.no('full', 'That room already has ' + NET.MAX_PLAYERS + ' players.');
   if (mate && !mate.gone) p.band = mate.band;
   p.prof = prof; p.open = readOpen(m.open); p.need = readNeed(m.need, p);
@@ -613,14 +610,19 @@ SAY.back = (link, _p, _r, m, now) => {
   const old = p.link;
   if (old) { old.player = null; old.room = null; old.peer.close(4001, 'Opened somewhere else'); }
   const prof = m.prof === undefined ? null : readProfile(m.prof);
-  if (prof) p.prof = prof;
+  if (prof) {
+    p.prof = prof;
+    if (!prof.heroes[p.hero]) p.hero = prof.heroes.findIndex(Boolean);
+  }
+  // Never trust a held seat to establish ownership of an account name.
+  p.name = link.hub.publicName(link, m.name || p.name.split('#')[0], p);
   if (m.open !== undefined) p.open = readOpen(m.open);
   if (m.need !== undefined) p.need = readNeed(m.need, p);
   p.stateAt = -1e9;
   for (const b of [p.run, p.up, p.down]) b.credit(now - p.movedAt - MOVE.hold * 1000);     // the hero went on walking while the line was down
   p.movedAt = now;
   link.sit(p, room);
-  room.cast({ t: 'idle', p: p.slot, on: 0 }, p);
+  room.cast({ t: 'idle', p: p.slot, on: 0, n: p.name }, p);
   room.welcome(p, now);
   return undefined;
 };
@@ -713,13 +715,13 @@ SAY.emote = (link, p, room, m, now) => {
   return undefined;
 };
 // ---- helping hands: lift a fallen friend, point at a place, call monsters to a decoy ------------------------------------------
-addHunts(SAY);                                      // big-beast hunts with friends: server/hunts.mjs
 addFoes(SAY);                                       // great foes together: src/worldboss/referee.js
+addHunts(SAY);                                      // big-beast hunts with friends: server/hunts.mjs
 addPlay(SAY);                                       // silly games at the Merry Mead: src/play/referee.js
 addVillages(SAY);                                   // villages on unclaimed land: server/village.mjs
+addWilds(SAY);                                      // fighting, feeding and pets: server/wilds.mjs
 addCarry(SAY);                                      // who carries what: src/carry/relay.js
 addShape(SAY);                                      // being a creature: src/shapes/relay.js
-addWilds(SAY);                                      // fighting, feeding and pets: server/wilds.mjs
 addRide(SAY);                                       // everybody's own Cat Horse: src/mount/relay.js
 addGest(SAY);                                       // gestures, alone and for two: src/gestures/relay.js
 addCarshiv(SAY);                                    // who holds up Carshiv on the run: src/carshiv/relay.js
@@ -733,13 +735,13 @@ addDuel(SAY);                                       // friendly fire between pla
 addTown(SAY, { hitCap, HIT_RATE });                 // villagers' health: src/townlife/referee.js
 addRaise(SAY);                                      // walls, floors, ramps and roofs that snap: server/raise.mjs
 addKevins(SAY);                                     // the slime factory and its Kevins: server/kevins.mjs
-addTraps(SAY);                                      // snares, pits and nets: src/trapping/referee.js
 addStrays(SAY);                                     // Kaya and Toro: server/strays.mjs
+addTraps(SAY);                                      // snares, pits and nets: src/trapping/referee.js
+addSea(SAY);                                        // skiffs and frozen water: src/sea/referee.js
 addInvent(SAY, { ground: heightAt, half: HALF, see: NET.SEE_PLAYER, yard: true });   // inventions that move: src/invent/referee.js
 addHours(SAY, inside);                              // time powers and bell yards: server/hours.mjs
 addWood(SAY);                                       // felling trees for wood: server/wood.mjs
 addVisits(SAY);                                     // guests at home: server/visits.mjs
-addSea(SAY);                                        // skiffs and frozen water: src/sea/referee.js
 addBuild(SAY);                                      // shared building in the start area: server/build.mjs
 SAY.revive = (link, p, room, m, now) => {
   const q = isInt(m.p, 0, NET.MAX_PLAYERS - 1) ? room.players[m.p] : null;
@@ -1109,6 +1111,20 @@ export class Hub {
     this.timer.unref();
   }
   now() { return performance.now(); }
+  occupied(except) {
+    const names = new Set();
+    for (const room of this.rooms.values()) for (const p of room.seated()) {
+      if (p !== except && p.here) names.add(foldName(p.name.split('#')[0]));
+    }
+    return names;
+  }
+  publicName(link, raw, except) {
+    const profile = link.account && this.opts.profileOf?.(link.account);
+    const main = profile?.main || safeName(cleanText(raw, NET.NAME_MAX)) || 'Warden';
+    const taken = this.occupied(except);
+    if (profile && !taken.has(foldName(main))) return main + '#' + profile.tag;
+    return freeBase(main, key => taken.has(key) || this.opts.reserved?.(key)) + '#TRAV';
+  }
   note(text) { if (this.opts.log) this.opts.log(text + ' (rooms ' + this.rooms.size + ', connections ' + this.links.size + ')'); }
   count(why) { this.troubles.set(why, (this.troubles.get(why) || 0) + 1); }
   fault(err) { this.faults++; if (this.faults <= 20) console.error('[server]', err); }

@@ -95,10 +95,10 @@ const POSE = [{
 const KEYS = Object.keys(STAND[0]);
 const GAIT = { walk: [0.64, [0.25, 0.75, 0, 0.5]], trot: [0.5, [0, 0.5, 0.5, 0]], run: [0.34, [0.5, 0.62, 0, 0.1]] };
 
-export function makeFigure(who) {
-  const coat = COATS[who], B = bodyOf(who, coat), b = B.bones, skin = build(B.chunks), face = build(B.plain), size = coat.size, G1 = b.gauge;
+export function makeFigure(id) {
+  const who = id ? 1 : 0, coat = COATS[id], B = bodyOf(who, coat), b = B.bones, skin = build(B.chunks), face = build(B.plain), size = coat.size, G1 = b.gauge;
   const root = new THREE.Group(), mesh = new THREE.Mesh(skin.g, toonMat('#ffffff', { vertexColors: true })), ink = new THREE.Mesh(skin.g, outlineMat(b.ink)), eyes = new THREE.Mesh(face.g, mesh.material);
-  mesh.castShadow = true; for (const m of [mesh, ink, eyes]) { m.frustumCulled = false; root.add(m); } ink.userData.isOutline = true; ink.raycast = () => {}; root.scale.setScalar(size); root.name = who ? 'Toro' : 'Kaya';
+  mesh.castShadow = true; for (const m of [mesh, ink, eyes]) { m.frustumCulled = false; root.add(m); } ink.userData.isOutline = true; ink.raycast = () => {}; root.scale.setScalar(size); root.name = ['Kaya', 'Toro', 'Ellie'][id];
   const S = { ...STAND[who] }, F = { body: new Float64Array((M + 1) * 12), tail: new Float64Array((M + 1) * 12), leg: new Float64Array((M + 1) * 12) }, line = B.chunks[0].line;
   const len = []; for (let i = 1; i < line.length; i++) len.push(Math.hypot(line[i][1] - line[i - 1][1], line[i][2] - line[i - 1][2]));
   const feet = [0, 1, 2, 3].map((i) => ({ i, x: NaN, y: 0, z: 0, yaw: 0, up: 0, w: 1, fx: 0, fy: 0, fz: 0, fw: 0, T: 0.18, go: false })), at = { x: 0, y: 0, z: 0, yaw: 0 }, head = new THREE.Vector3();

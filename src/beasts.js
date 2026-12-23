@@ -1339,6 +1339,7 @@ const _evRoar = { x: 0, y: 0, z: 0, r: 0, why: '' }, _evState = { state: '', pre
 function tell(b, name) { _evMove.beastId = b.id; _evMove.area = b.area; emit(name, _evMove); }
 
 function footfall(b, q, x, z, w) {
+  if (b.figure) return;
   const B = b._, p = G.player.pos, d = hypot(p.x - x, p.z - z), s = b.scale, heavy = clamp(b.data.radius / 2.4, 0.5, 1.3), T = HUNT_TUNE;
   B.steps++;
   if (d > 70) return;
@@ -2315,6 +2316,8 @@ export function createBeast(beastId, opts = EMPTY) {
   };
   D.attacks.forEach((q, i) => { B.index[q.id] = i; B.mods.push({ off: false, dmg: 1, reach: 1, rec: 0, drop: [] }); });
   const r = B.r = makeRig(b, M); b.root = r.root;
+  // A player wears only the posed geometry. Never spawn a hunt, traps, audio or an AI target.
+  if (opts.figure) { b.figure = true; refreshItems(b); return b; }
   const extra = (geo, mat, cnt) => { r.own = r.own || []; r.own.push(geo, mat); return dotsMesh(b, geo, mat, cnt); };
   if (beastId === 'hollowhart') B.prints = extra(ringGeo(0.34, 0.52, 12), glowMat('#ffe9a8', { opacity: 0.8, unique: true }), 28);
   if (beastId === 'thatchback' || beastId === 'skulk') { const s = new Shape(); s.ball(0, 0.02, 0, 0.62, 0.42, 0.62, beastId === 'skulk' ? '#5a6b58' : '#8a5f3c', 9); s.ball(0.34, 0.1, 0.2, 0.3, 0.26, 0.3, beastId === 'skulk' ? '#6d7f66' : '#a4754a', 7); B.mounds = extra(s.geometry(), toonMat('#ffffff', { vertexColors: true, unique: true }), 26); }
@@ -2326,6 +2329,28 @@ export function createBeast(beastId, opts = EMPTY) {
   sense(b, 0.016); solve(b, 0.016); refreshItems(b); paint(b, 0.016);
   return b;
 }
+/** Animate the same skeleton as the hunt using only the player's movements. */
+export function poseBeastFigure(b, st, dt) {
+  const B = b._, r = B.r, a = st.act;
+  if (hypot(b.x - st.x, b.z - st.z) > 4) { r.tail.ready = false; r.warm = false; }
+  b.x = st.x; b.z = st.z; b.yaw = st.yaw;
+  b.groundY = heightAt(b.x, b.z);
+  b.vx = sin(b.yaw) * st.speed; b.vz = cos(b.yaw) * st.speed;
+  B.alt = b.id === 'hushwing' ? 0.55 : 0;
+  b.y = b.groundY + B.alt;
+  B.turnV = st.turn;
+  const clip = a && CLIPS[a.name];
+  for (let i = 0; i < NCH; i++) {
+    const target = clip ? (a.v ? clip.a[i] * (1 - a.v) : clip.w[i] * a.u) : 0;
+    r.goal[i] = damp(r.goal[i], target, 20, dt);
+  }
+  r.spin = a?.name === 'spin' ? easeInOut(a.p) * TAU : 0;
+  solve(b, dt); paint(b, dt);
+  // The feet solve in terrain coordinates, then the entire rig follows the player vertically.
+  b.root.matrix.makeTranslation(0, st.y - b.groundY, 0);
+  b.root.matrixWorldNeedsUpdate = true;
+}
+
 export function removeBeast(b) {
   if (!b || !b._) return; if (b.atk) { for (let i = 0; i < b._.runN; i++) dropRun(b, b._.runs[i]); b.atk = null; }
   for (const w of b._.waves) { w.on = false; if (w.cue) w.cue = uncue(w.cue); w.mesh.geometry.dispose?.(); w.mesh.material.dispose?.(); }

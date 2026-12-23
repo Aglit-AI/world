@@ -5,6 +5,7 @@
 //
 // Client says:  parry {e, c, q, w}         I turned a blow of monster e. c 0: parried, 1: dodged in time. q 1: perfect. w: weapon type.
 // Server says:  parry {e, p, c, q, s, n, m}  player p did. s: e reels for s seconds (0: not yet). n of m: how near a big one is.
+import { canParry } from '../src/arms.js';
 import { ANSWER, TUNE, TRAITS, COMBO, marksFor, comboEnd } from '../src/timing/rules.js';
 import { isInt } from './rules.mjs';
 
@@ -22,6 +23,8 @@ const big = (e) => !!(e.def.boss || e.def.elite || e.def.external || (e.def.radi
 export function addParry(SAY) {
   SAY.parry = (link, p, room, m, now) => {
     if (!isInt(m.e, 1, 65535) || !isInt(m.c, 0, 1) || !isInt(m.q, 0, 1) || !isInt(m.w, 0, TYPES.length - 1)) return link.trouble(10, 'parry');
+    const weapon = p.prof.heroes[p.hero]?.type;
+    if (m.c === 0 && !canParry(weapon)) return undefined;
     const s = p.par || (p.par = { v: RULE.STORE, at: now, e: 0, act: -1, turns: 0, marks: 0, marksT: 0, open: 0, perfect: false });
     s.v = Math.min(RULE.STORE, s.v + (now - s.at) / 1000 * RULE.RATE); s.at = now;
     if (s.v < 1) return undefined;
@@ -39,7 +42,7 @@ export function addParry(SAY) {
     s.open = now + (COMBO.owed + TUNE.opening + COMBO.lasts) * 1000 + RULE.LAG; s.perfect = m.q === 1 && m.c === 0;
     const out = { t: 'parry', e: e.id, p: p.slot, c: m.c, q: m.q, s: 0 };
     if (m.c === 0) {
-      const t = TRAITS[TYPES[m.w]];
+      const t = TRAITS[weapon] || TRAITS.sword;
       if (!big(e)) out.s = Math.round((m.q ? TUNE.staggerPerfect : TUNE.stagger) * t.stagger * 100) / 100;
       else {
         const g = e.guards && now - e.guards.at <= TUNE.guardsFade * 1000 ? e.guards : (e.guards = { n: 0, at: now }), need = e.def.boss ? TUNE.guardsBoss : TUNE.guardsBig;

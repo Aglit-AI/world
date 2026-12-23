@@ -50,11 +50,11 @@ export function paintMat() { return paint || (paint = toonMat('#ffffff', { verte
  * Build a kind's shared kit once: { body, head, leg, tail, wing } geometries from its build functions.
  * Each build function gets a fresh sketch pad. Pivots stay in the kind's spec (headAt, legsAt, tailAt, wingsAt).
  */
-export function makeKit(spec) {
+export function makeKit(spec, detailScale = 1) {
   const kit = {};
   const make = folk[spec.id] || spec.model;
   if (make) {                                // modelled with forms.js: a near and a far version of every part
-    const near = make(1), far = make(0.55);
+    const near = make(detailScale), far = make(0.55);
     for (const k of Object.keys(near)) { kit[k] = solid(near[k]); if (k !== 'face' && k !== 'lids') kit[k].userData.far = solid(far[k]); }
     return kit;
   }

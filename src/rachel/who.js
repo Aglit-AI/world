@@ -4,7 +4,7 @@
 // She says only what is true in the game (WORLD.md): when a land opens or the Mend changes, change her lines with it.
 // =============================================================================
 export const RACHEL = {
-  id: 'rachel', name: 'Professor Rachel', title: 'Scholar of Maps, Tides and Old Stones', x: 0.5, z: 253, yaw: -1.45, showWhen: null,
+  id: 'rachel', name: 'Rachel the Librarian', title: 'Keeper of Maps, Tides and Old Stones', x: 0.5, z: 253, yaw: -1.45, showWhen: null,
   model: { height: 1.66, headScale: 1.08, build: 'slim', skin: '#b67a55',
     hair: { color: '#43283a', shade: '#28182c', style: 'bun', length: 0.4 }, eyes: { color: '#a5622a', style: 'round', brow: 'arched' }, mouth: 'smile',
     outfit: { style: 'coat', top: '#23737a', trim: '#f4e4bc', bottom: '#5b4636', boots: '#6e4632', gloves: '#b67a55', accent: '#f2734e' },
@@ -17,14 +17,14 @@ export const RACHEL = {
 
 export const RACHEL_TALK = {
   rachel_idle: { lines: [
-    ['rachel', "Careful, wet ink! Professor Rachel. I am finding out how the land broke into islands."],
+    ['rachel', "Careful, wet ink! I’m Rachel, the librarian. These old maps might tell us how the land broke into islands."],
     ['rachel', "It was one floor once. Somebody has to work out where the pieces went."],
   ], choices: [
     { text: 'How did the land break?', goto: 'rachel_break' },
     { text: 'Which shores can I reach?', goto: 'rachel_shores' },
     { text: 'What lies behind the fog?', goto: 'rachel_fog' },
     { text: 'Did you lose something?', goto: 'rachel_pencil' },
-    { text: 'Goodbye, Professor.' },
+    { text: 'Goodbye, Rachel.' },
   ] },
   rachel_break: { lines: [
     ['rachel', "The sky cracked, right round the world, through sea and land. The two sides began to slide apart."],
@@ -48,6 +48,6 @@ export const RACHEL_TALK = {
     { text: 'How did the land break?', goto: 'rachel_break' },
     { text: 'Which shores can I reach?', goto: 'rachel_shores' },
     { text: 'What lies behind the fog?', goto: 'rachel_fog' },
-    { text: 'Goodbye, Professor.' },
+    { text: 'Goodbye, Rachel.' },
   ] },
 };

@@ -263,6 +263,12 @@ export function personaPose(sk, O, dt, move01) {
   const P = state(sk), h = sk.h, def = P.def, a = h.anim, F = P.face;
   P.clock += dt; P.lastSeen = now();
   for (const k in F) F[k] = 0;
+  // The lineup already directs the actors. Nearby cast members should not trigger greetings.
+  if (G.mode === 'title' && a === 'idle') {
+    P.greet = -1; P.moment = null; P.idleT = P.ew = P.mw = P.look = 0;
+    if (P.prop) hideProp(sk);
+    return;
+  }
   if (P.greet >= 0 && (h.gesture || a !== 'idle' || h.atk || move01 >= 0.02)) { P.lastEmo = 'wave'; P.et = P.greet; P.ew = env(P.greet, 1.8, 0.2, 0.4); P.greet = -1; }      // interrupted while waving: the arm comes down, it does not vanish
   if (h.gesture) {                                                                         // what was on top fades out under the movement instead of being cut off
     P.mw = damp(P.mw, 0, 9, dt); P.ew = damp(P.ew, 0, 9, dt); P.look = damp(P.look, 0, 5, dt);

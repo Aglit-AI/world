@@ -15,6 +15,7 @@ import { spring } from '../../worldboss/motion.js';
 import { KINDS, KIND_IDS, MATS, lootRow, homeOf, foeId, leashOf } from './kinds.js';
 import { BODY } from './look.js';
 import { cry } from './sound.js';
+import * as impact from './impact.js';
 
 const NEAR = 130, LET_GO = 160, SEE = { small: 105, big: 210 }, BACK_S = 150, WARN_S = 1.5, FALL_S = 1.7, JOLT = 0.5, FIRM_S = 5;
 const PH = ['calm', 'chase', 'windup', 'active', 'recover', 'stagger', 'home', 'dead'], ACTS = ['roam', 'rest', 'warn', 'sleep'];
@@ -138,7 +139,7 @@ function calm(M, dt) {
 function wake(M) {
   if (!M.e || M.ph !== 'calm' || M.gone) return;
   if (!leads(M)) { M.S.poke(POKE.WAKE); return; }
-  phase(M, 'chase'); spawn('ring', { x: M.x, z: M.z, radius: M.k.big ? 7 : 2.6, speed: 12, dur: 0.45, width: 0.8 }); if (M.k.big) { shake(0.2, 0.4); cry(M.k.id, 'warn', M.x, M.z, 0.8); }
+  phase(M, 'chase'); impact.roused(M); if (M.k.big) cry(M.k.id, 'warn', M.x, M.z, 0.8);
 }
 function pick(M, d) {
   const names = Object.keys(M.k.moves).filter((n) => M.k.moves[n].range + 0.5 >= d), fresh = names.filter((n) => n !== M.last), pool = fresh.length ? fresh : names;
@@ -169,15 +170,15 @@ function strike(M, part = null) {
   const m = M.k.moves[M.mv], e = M.e, cb = G.sys.combat, el = m.element || 'none', o = { dmg: m.dmg, element: el, knock: m.knock, heavy: !!M.k.big || !!m.heavy, kind: m.kind }; if (!cb) return false;
   const { x, z, yaw } = M, gy = floor(x, z); let hit = false;
   if (part) return cb.enemyAttack(e, part, o);
-  if (m.shape === 'arc') { hit = cb.enemyAttack(e, { type: 'arc', x, z, yaw, range: m.range, arc: m.arc }, o); for (let i = -1; i < 2; i++) spawn('elemBurst', { x: x + sin(yaw + i * m.arc * 0.3) * m.range * 0.6, y: gy + 0.8, z: z + cos(yaw + i * m.arc * 0.3) * m.range * 0.6, element: el, radius: m.range * 0.3 }); }
+  if (m.shape === 'arc') { hit = cb.enemyAttack(e, { type: 'arc', x, z, yaw, range: m.range, arc: m.arc }, o); }
   else if (m.shape === 'line') {
     hit = cb.enemyAttack(e, { type: 'line', x: M.sx, z: M.sz, yaw, length: m.range, width: m.width }, o);
     if (m.kind === 'beam') spawn('beam', { x: x + sin(yaw) * 0.6, y: gy + M.up + M.k.stats.height * 0.6, z: z + cos(yaw) * 0.6, yaw, length: m.range, radius: m.width * 0.35, element: el, dur: 0.3 });
-  } else if (m.shape === 'circle') { hit = cb.enemyAttack(e, { type: 'circle', x, z, radius: m.range }, o); spawn('ring', { x, z, radius: m.range, speed: 16, dur: 0.35, width: 0.9, element: el }); }
-  else if (m.shape === 'ring') { hit = cb.enemyAttack(e, { type: 'circle', x, z, radius: m.range }, { ...o, grounded: true }); spawn('ring', { x, z, radius: m.range, speed: 15, dur: 0.6, width: 1.8, element: el }); shake(0.2, 0.3); }
-  else if (m.shape === 'target') { hit = cb.enemyAttack(e, { type: 'circle', x: M.tx, z: M.tz, radius: m.r }, o); spawn('landing', { x: M.tx, y: floor(M.tx, M.tz), z: M.tz, scale: m.r * 0.6 }); spawn('ring', { x: M.tx, z: M.tz, radius: m.r, speed: 12, dur: 0.3, width: 0.7, element: el }); }
+  } else if (m.shape === 'circle') { hit = cb.enemyAttack(e, { type: 'circle', x, z, radius: m.range }, o); }
+  else if (m.shape === 'ring') { hit = cb.enemyAttack(e, { type: 'circle', x, z, radius: m.range }, { ...o, grounded: true }); }
+  else if (m.shape === 'target') { hit = cb.enemyAttack(e, { type: 'circle', x: M.tx, z: M.tz, radius: m.r }, o); }
   else for (const q of M.spots) { hit = cb.enemyAttack(e, { type: 'circle', x: q.x, z: q.z, radius: m.r }, o) || hit; if (m.fx === 'lightning') spawn('lightning', { x: q.x, z: q.z }); else spawn('pillar', { x: q.x, y: floor(q.x, q.z), z: q.z, radius: m.r * 0.45, height: 3, dur: 0.4, element: el }); }
-  cry(M.k.id, 'blow', x, z); if (M.k.big) shake(0.25, 0.3);
+  cry(M.k.id, 'blow', x, z);                                                                // what is seen of it: impact.js
   return hit;
 }
 /** From warning to rest. It never turns once the mark lies on the ground. */
@@ -277,7 +278,7 @@ function draw(M, dt) {
   p.vx = M.vx += (max(-9, min(9, mx * c - mz * n)) - M.vx) * e; p.vz = M.vz += (max(-9, min(9, mx * n + mz * c)) - M.vz) * e;
   p.look = M.pd < 22 && !p.sleep && !M.gone ? max(-1, min(1, wrap(atan2(G.player.pos.x - M.x, G.player.pos.z - M.z) - M.yaw))) : 0; near(M, B); B.pose(p, dt); recoil(M, B, dt);
   const sq = 1 + (M.give ? M.give.v : 0), end = M.gone ? max(0.001, 1 - max(0, M.deadT / fallOf(k) - 0.86) / 0.14) : 1; B.air.scale.set(sq * end, (2 - sq) * end, sq * end);
-  B.mats.skin.emissiveIntensity = M.hit * (p.calm ? 0.05 : 0.16); const r = B.shade.userData.r * end * (1 - min(0.5, M.up * 0.09)); B.shade.scale.set(r, 1, r);
+  B.mats.skin.emissiveIntensity = M.hit * (p.calm ? 0.05 : 0.16); const r = B.shade.userData.r * end * (1 - min(0.5, M.up * 0.09)); B.shade.scale.set(r, 1, r); impact.frame(M, B);
 }
 function tick(M, dt) {
   const p = G.player.pos; M.pd = hypot(p.x - M.x, p.z - M.z); M.moved = 0; M.hurtT = (M.hurtT || 0) - dt; M.steady -= dt; const S = M.S;
@@ -285,7 +286,7 @@ function tick(M, dt) {
   if (S.live && S.gone !== M.gone) { if (S.gone) { M.gone = true; M.ph = 'dead'; M.deadT = 99; M.diedAt = G.time.now; release(M); } else if (M.deadT > 4) reset(M); }
   if (M.gone) {
     M.deadT += dt; M.t += dt; draw(M, dt);
-    if (M.e && M.deadT > fallOf(M.k)) { spawn('dust', { x: M.x, y: M.y + 0.4, z: M.z, count: 8, scale: M.k.big ? 2.4 : 1.2 }); release(M); }
+    if (M.e && M.deadT > fallOf(M.k)) { impact.gone(M); release(M); }
     if (!S.live && G.time.now - M.diedAt > (M.k.big ? BACK_S * 2 : BACK_S) && M.pd > 55) reset(M);
     return;
   }

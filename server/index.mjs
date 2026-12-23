@@ -68,7 +68,11 @@ export function attach(server, opts = {}) {
     if (!ip) { hub.count('no address'); refuse(socket, '400 Bad Request', 'No address.'); return; }
     if (!hub.admits(ip)) { refuse(socket, '503 Service Unavailable', 'Too many connections.'); return; }
     const accept = handshake(req, socket);
-    if (accept) hub.add(new Peer(socket, accept, head, { maxMessage: NET.MAX_MESSAGE }), ip).who = whoOf(req);
+    if (accept) {
+      const link = hub.add(new Peer(socket, accept, head, { maxMessage: NET.MAX_MESSAGE }), ip);
+      link.who = whoOf(req);
+      link.account = opts.accountOf?.(req) || null;
+    }
   };
   server.on('upgrade', onUpgrade);
   return { hub, stats: () => hub.stats(), close: () => { server.off('upgrade', onUpgrade); hub.close(); } };

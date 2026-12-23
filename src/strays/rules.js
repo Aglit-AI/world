@@ -1,10 +1,10 @@
 // =============================================================================
-// strays/rules.js: Graceful Kaya the dog and Toro the cat, who live in Dwampville and belong to nobody. What they do and where they are.
+// strays/rules.js: Graceful Kaya the dog and the cats Toro and Ellie, who live in Dwampville and belong to nobody. What they do and where they are.
 // Pure: numbers only, no three.js, no DOM. The server keeps one Strays per room (server/strays.mjs); alone, the game keeps one of its own and
 // talks to it in the same words. Nobody sends positions: placeAt() works them out from the row and the clock, so every screen shows the same.
 //
-//   up    st { a:'stroke', i }    st { a:'feed', i, f }    st { a:'blow', i, y }   a blow went their way, y: where it pushes. i: 0 Kaya, 1 Toro
-//   down  st { a:'all', now, l:[row, row] }   st { a:'is', r:row }   st { a:'ate', i, f }   st { a:'no', of, why }
+//   up    st { a:'stroke', i }    st { a:'feed', i, f }    st { a:'blow', i, y }   a blow went their way, y: where it pushes. i: 0 Kaya, 1 Toro, 2 Ellie
+//   down  st { a:'all', now, l:[row, row, row] }   st { a:'is', r:row }   st { a:'ate', i, f }   st { a:'no', of, why }
 //   row   { w: who, a: act, t: start (ms), x, y, z, r: yaw, d: ms, s: player it is about or -1, n: how often }
 //         act 'go' also has v: m/s, u: m/s at the start, q: ms it waits first, e: yaw at the end, o: 1 = a turn on the spot before it, p: the way
 //         any other act may have b: the yaw before; they turn on their feet first, and then do it
@@ -18,10 +18,11 @@ import { ROWS } from '../climb/static.js';
 import { readRow } from '../climb/referee.js';
 import { covers, surfaceOf } from '../climb/solids.js';
 
-export const KAYA = 0, TORO = 1, NAMES = ['Graceful Kaya', 'Toro'];
+export const KAYA = 0, TORO = 1, ELLIE = 2, NAMES = ['Graceful Kaya', 'Toro', 'Ellie'];
 export const REACH = 3.4, SHY = 70000, FULL = 60000;
 /** What they like, best first. */
-export const FOODS = [['silverfin_broth', 'sunberry_stew', 'wardens_flatbread', 'wild_egg', 'silverfin'], ['silverfin', 'brook_fin', 'night_fin', 'silverfin_broth', 'wild_egg']];
+const catFoods = ['silverfin', 'brook_fin', 'night_fin', 'silverfin_broth', 'wild_egg'];
+export const FOODS = [['silverfin_broth', 'sunberry_stew', 'wardens_flatbread', 'wild_egg', 'silverfin'], catFoods, catFoods];
 const PACE = [{ walk: 1.1, trot: 2.05, run: 6.2 }, { walk: 0.8, trot: 1.9, run: 5.8 }];
 const TAU = Math.PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), r2 = (v) => Math.round(v * 100) / 100;
 
@@ -167,6 +168,8 @@ export class Strays {
     this.out = out; this.rnd = rnd; this.thinkAt = 0; this.meetAt = now + 60000 + rnd() * 60000; this.meet = null; this.foeAt = 0; this.greetAt = now + 4000; this.visitAt = now + 30000; perches();
     const g = PERCHES[0], w = g.way[g.way.length - 1];
     this.all = [{ w: KAYA, perch: null, shy: 0, known: new Map(), row: { w: KAYA, a: 'sit', t: now, x: SPOTS[0][0], y: 0, z: SPOTS[0][1], r: SPOTS[0][2], d: 5000, s: -1 } }, { w: TORO, perch: g, shy: 0, known: new Map(), row: { w: TORO, a: 'sit', t: now, x: w[0], y: w[3], z: w[1], r: g.yaw, d: 14000, s: -1 } }];
+    const [x, z, r] = SPOTS[1];
+    this.all.push({ w: ELLIE, perch: null, shy: 0, known: new Map(), row: { w: ELLIE, a: 'sit', t: now, x, y: 0, z, r, d: 9000, s: -1 } });
     for (const c of this.all) { c.until = now + c.row.d; c.next = []; c.follow = null; }
   }
   rows() { return this.all.map((c) => c.row); }
@@ -189,7 +192,7 @@ export class Strays {
   /** Over the ground to x, z, from a perch too. Null when there is no way. */
   way(c, now, x, z) { const d = this.down(c, now), q = this.at(c, now), a = d.length ? c.perch.from : [q.x, q.z], w = route(a[0], a[1], x, z); return w && [...d, ...w.flatMap(([u, v]) => [u, v, 0, 0])]; }
   walkTo(c, now, x, z, v, o) { const w = this.way(c, now, x, z); if (!w) return false; c.perch = null; return this.go(c, now, w, v, o); }
-  toPerch(c, now, g, v) { if (c.perch === g) return false; const w = this.way(c, now, g.from[0], g.from[1]); if (!w) return false; for (const s of g.way) w.push(s[0], s[1], s[3], s[2]); c.perch = g; return this.go(c, now, w, v, { e: g.yaw }); }
+  toPerch(c, now, g, v) { if (!g || this.all.some((pet) => pet.perch === g)) return false; const w = this.way(c, now, g.from[0], g.from[1]); if (!w) return false; for (const s of g.way) w.push(s[0], s[1], s[3], s[2]); c.perch = g; return this.go(c, now, w, v, { e: g.yaw }); }
   /** On its feet or lying, not in the middle of a jump. */
   steady(c, now) { const a = this.at(c, now).act; return a !== 'air' && a !== 'wind' && a !== 'land'; }
 
@@ -197,6 +200,8 @@ export class Strays {
     if (now < this.thinkAt) return; this.thinkAt = now + 200; const here = [...this.out.players()].filter(well), near = here.filter((p) => Math.hypot(p.x - VILLAGE.x, p.z - VILLAGE.z) < 150); if (!near.length) return;
     const W = this.out.world(), [k, t] = this.all;
     for (const p of near) { const m = p.strayAt || (p.strayAt = { x: p.x, z: p.z, t: now }); if (Math.hypot(p.x - m.x, p.z - m.z) > 0.5) { m.x = p.x; m.z = p.z; m.t = now; } }
+    const ellie = this.all[ELLIE];
+    if (now >= ellie.until) this.toro(ellie, now, W, near);
     if (this.meet) { this.meeting(now); return; }
     if (this.alarm(k, now, W)) { /* barking comes first */ } else if (k.follow) this.after(k, now); else if (now >= k.until) this.kaya(k, now, W, near);
     if (now >= t.until) this.toro(t, now, W, near);
@@ -247,14 +252,20 @@ export class Strays {
     if (this.next(c, now)) return; const R = this.rnd, q = this.at(c, now), P = PACE[1], then = (f) => c.next.push(() => f(this.now(c)));
     const perch = (kinds, v, after) => { let l = perches().filter((g) => g !== c.perch && kinds.includes(g.kind)); const by = l.filter((g) => atStart(g.from[0], g.from[1])); if (by.length && R() < 0.65) l = by; if (this.toPerch(c, now, l[Math.floor(R() * l.length)], v)) then(after); else this.set(c, now, 'sit', 6000); };
     if (c.shy > now) return c.perch && c.perch.kind === 'roof' ? this.set(c, now, 'sit', 12000) : perch(['roof'], P.trot, (t) => this.set(c, t, 'sit', 12000));
-    if (W.wet) return c.dry ? this.set(c, now, R() < 0.5 ? 'groom' : 'loaf', 12000) : this.walkTo(c, now, DRY[1][0], DRY[1][1], P.trot, { e: DRY[1][2] }) ? (c.dry = true, undefined) : this.set(c, now, 'sit', 6000); c.dry = false;
+    if (W.wet) {
+      const [x, z, e] = DRY[1];
+      if (c.dry) return this.set(c, now, R() < 0.5 ? 'groom' : 'loaf', 12000);
+      if (this.walkTo(c, now, x, z + (c.w === ELLIE ? 0.9 : 0), P.trot, { e })) { c.dry = true; return; }
+      return this.set(c, now, 'sit', 6000);
+    }
+    c.dry = false;
     if (c.row.a === 'nap' || (c.row.a === 'loaf' && R() < 0.6)) return this.set(c, now, 'stretch', 2800);
     const still = near.filter((p) => p.strayAt && now - p.strayAt.t > 3500 && Math.hypot(p.x - q.x, p.z - q.z) < 15 && this.know(c, p).hit < now - SHY * 2)[0];
     if (still && now > this.visitAt && R() < 0.5) {                          // when it suits him, he comes
       this.visitAt = now + 90000 + R() * 90000; const a = Math.atan2(q.x - still.x, q.z - still.z), at = [still.x + Math.sin(a) * 0.62, still.z + Math.cos(a) * 0.62];
       if (this.walkTo(c, now, at[0], at[1], P.walk * 1.2, { s: still.slot })) { then((t) => { const e = this.at(c, t); if (Math.hypot(still.x - e.x, still.z - e.z) < 2) this.set(c, t, 'rub', 4200, { s: still.slot, r: Math.atan2(still.x - e.x, still.z - e.z) + 1.3 }); else this.set(c, t, 'sit', 5000); }); then((t) => { const e = this.at(c, t); this.set(c, t, 'sit', 8000, { r: Math.atan2(e.x - still.x, e.z - still.z) }); }); return undefined; }
     }
-    if (isNight(W.h) && R() < 0.55) {                                       // a lampmoth by a lamp
+    if (c.w === TORO && isNight(W.h) && R() < 0.55) {                                       // a lampmoth by a lamp
       const l = LAMPS.map((o) => [o, Math.hypot(o[0] - q.x, o[1] - q.z)]).sort((a, b) => a[1] - b[1])[Math.floor(R() * 4)][0], s = free(l[0] + (R() - 0.5) * 3, l[1] + 1.8); if (s && this.walkTo(c, now, s[0], s[1], P.trot)) { then((t) => this.moth(c, t, l, 4)); return undefined; }
     }
     if (c.perch) { const r = R(); if (r < 0.28) return this.set(c, now, 'groom', 6500); if (r < 0.5) return this.set(c, now, isSunny(W.h) || isNight(W.h) ? 'nap' : 'loaf', 26000 + R() * 30000); if (r < 0.62) return this.set(c, now, 'sit', 9000); }
@@ -283,11 +294,11 @@ export class Strays {
 
   // ---------------------------------------------------------------- what players do. Returns 0, or how bad the message was.
   hear(p, m, now) {
-    if (typeof m.a !== 'string' || !Object.hasOwn(SAY, m.a) || (m.i !== KAYA && m.i !== TORO)) return 10; if (!pays(p, 'all', 5, 12, now)) return 1; if (!well(p)) return 0; return SAY[m.a].call(this, p, m, now, this.all[m.i]) || 0;
+    if (typeof m.a !== 'string' || !Object.hasOwn(SAY, m.a) || (m.i !== KAYA && m.i !== TORO && m.i !== ELLIE)) return 10; if (!pays(p, 'all', 5, 12, now)) return 1; if (!well(p)) return 0; return SAY[m.a].call(this, p, m, now, this.all[m.i]) || 0;
   }
   no(p, of, why) { this.out.tell(p, { t: 'st', a: 'no', of, why }); return 0; }
   /** '' or why nobody can touch it now. */
-  why(c, p, now) { const q = this.at(c, now); if (Math.hypot(p.x - q.x, p.z - q.z) > REACH) return 'far'; if (this.know(c, p).hit > now - SHY) return 'shy'; if (this.meet || c.barks || !this.steady(c, now) || q.v > 3) return 'busy'; return ''; }
+  why(c, p, now) { const q = this.at(c, now); if (Math.hypot(p.x - q.x, p.z - q.z) > REACH) return 'far'; if (this.know(c, p).hit > now - SHY) return 'shy'; if ((this.meet && c.w !== ELLIE) || c.barks || !this.steady(c, now) || q.v > 3) return 'busy'; return ''; }
 }
 const SAY = {
   stroke(p, m, now, c) {
@@ -302,7 +313,7 @@ const SAY = {
   },
   blow(p, m, now, c) {
     if (!Number.isFinite(m.y) || Math.abs(m.y) > 10) return 5; const q = this.at(c, now); if (Math.hypot(p.x - q.x, p.z - q.z) > 12) return 1; const k = this.know(c, p); if (now - k.hit < 1500) return 0; k.hit = now; c.shy = now + SHY; c.follow = null; c.barks = null; c.next.length = 0;
-    if (this.meet) { this.meet = null; for (const o of this.all) o.until = now; } if (!this.steady(c, now)) return 0; const v = PACE[c.w].run;
+    if (this.meet && c.w !== ELLIE) { this.meet = null; this.all[KAYA].until = this.all[TORO].until = now; } if (!this.steady(c, now)) return 0; const v = PACE[c.w === KAYA ? 0 : 1].run;
     const up = this.upon(c, now); let s = null; if (!up) for (const d of [1.35, -1.35, 0.8, -0.8, 0]) { const x = q.x + Math.sin(m.y + d) * 1.5, z = q.z + Math.cos(m.y + d) * 1.5; if (open(x, z) && clear(q.x, q.z, x, z)) { s = [x, z]; break; } }
     const hop = s ? [s[0], s[1], 0, 2] : [], a = s || (up ? up.from : [q.x, q.z]);
     if (c.w === KAYA) { const w = route(a[0], a[1], HIDE[0], HIDE[1]); if (w) this.go(c, now, [...hop, ...w.flatMap(([x, z]) => [x, z, 0, 0])], v, { stop: true, e: HIDE[2] }); return 0; }

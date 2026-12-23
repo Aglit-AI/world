@@ -79,7 +79,7 @@ const DO = {
     const h = homeOf(room, p); if (!h || !h.slice) return no(p, 'Your house is not open yet. Try again in a moment.');
     let l = [...room.present()].filter((q) => q !== p);
     if (m.near === 1) l = l.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) <= VISIT.near);
-    else if (typeof m.name === 'string') { const n = cleanText(m.name, NET.NAME_MAX).toLowerCase(); l = n ? l.filter((q) => q.name.toLowerCase() === n) : []; }
+    else if (typeof m.name === 'string') { const n = cleanText(m.name, NET.NAME_MAX + 13).toLowerCase(); l = n ? l.filter((q) => q.name.toLowerCase() === n) : []; }
     else l = l.filter((q) => q.slot === m.p);
     l = l.filter((q) => q.visits !== h); if (!l.length) return no(p, m.near === 1 ? 'Nobody else is near you right now.' : 'Nobody here has that name. Give them your code instead.');
     if (h.guests.size >= VISIT.guests) return no(p, 'Your house is full.');

@@ -1,5 +1,5 @@
 // =============================================================================
-// strays/index.js: Graceful Kaya the dog and Toro the cat in the game (STRAYS.md). Alone it talks to a Strays of its own (rules.js); in a shared world the
+// strays/index.js: Graceful Kaya the dog and the cats Toro and Ellie in the game (STRAYS.md). Alone it talks to a Strays of its own (rules.js); in a shared world the
 // same words go to the server (server/strays.mjs), so everybody sees them in the same place. They belong to nobody and nothing about them is saved.
 //   init(ctx) once · update(dt) every frame, after everybody moved
 // =============================================================================
@@ -20,7 +20,7 @@ const send = (a, o) => { const n = net(); if (n) { if (n.st) n.st({ a, ...o }); 
 const toast = (text, kind = 'info') => emit('toast', { text, kind }), fx = (type, o) => { const f = G.sys.fx; if (f && f.spawn) f.spawn(type, o); };
 const far = (x, z) => Math.hypot(x - G.player.pos.x, z - G.player.pos.z), who = (slot) => { const n = net(); if (slot === (n ? n.you : 0)) return G.player; const f = n && n.heroes.get(slot); return f && !f.dead ? f : null; };
 const animal = (i) => ({ i, row: null, next: null, fig: null, P: { x: 0, y: 0, z: 0, yaw: 0, act: 'sit', k: 0, v: 0, vy: 0, s: -1, n: 0, ground: true }, ox: 0, oy: 0, oz: 0, oyaw: 0, heard: '', beat: -1, offer: 0, fedAt: -1e12, shown: false, dodged: 0, stroked: 0, skip: 0, quiet: 0, mothAt: null });
-const pets = [animal(KAYA), animal(TORO)], told = [];
+const pets = NAMES.map((_, i) => animal(i)), told = [];
 
 // ---------------------------------------------------------------- what the rules say
 function take(a, r, smooth) {

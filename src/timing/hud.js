@@ -26,6 +26,7 @@ const CSS = `
 .tm-key b{color:#fff6df;position:absolute;left:50%;bottom:calc(100% + .3em);transform:translateX(-50%);font:600 .8em/1 var(--f-body,sans-serif);white-space:nowrap;text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.7)}
 .tm-key kbd{position:absolute;left:50%;bottom:-.75em;transform:translateX(-50%);white-space:nowrap}
 .tm-key u,.tc-b .tm-u{position:absolute;inset:0;border:2px solid var(--tc,#ffd98a);transform:scale(var(--s,2));opacity:0;pointer-events:none;text-decoration:none}
+.tm-parry[hidden],.tc-pad .tc-parry[hidden]{display:none!important}
 .tm-parry{width:3.7em;height:3.7em;border-color:rgba(255,217,138,.7)!important}
 .tm-hot{--tc:#ffd98a;border-color:var(--tc)!important;color:var(--tc)!important}
 .tm-hot u,.tm-hot .tm-u{opacity:1!important}
@@ -90,6 +91,8 @@ export function update(dt, list, st) {
     clear(); device = d;
     if (KEYS[d]) for (const k in btn) btn[k].querySelector('kbd').textContent = KEYS[d][k];
   }
+  const parry = node('parry');
+  if (parry && parry.hidden === st.canParry) parry.hidden = !st.canParry;
   // the key that answers the next blow
   const th = list[0], n = th ? node(th.answer) : null;
   if (n !== lit) { clear(); lit = n; if (n) n.classList.add('tm-hot'); }

@@ -254,7 +254,7 @@ function faceMat(key, tex) {
 
 const BUILD = {};
 const ANIM = {};
-const OUTLINE = { gloomkin: 0.03, shellback: 0.035, wisp: 0.028, puffcap: 0.03, rimefang: 0.028, lurker: 0.03, sentinel: 0.045, bramblemaw: 0.07, noctyra: 0.04 };
+const OUTLINE = { zean: 0.012, gloomkin: 0.03, shellback: 0.035, wisp: 0.028, puffcap: 0.03, rimefang: 0.028, lurker: 0.03, sentinel: 0.045, bramblemaw: 0.07, noctyra: 0.04 };
 const blink = (t) => ((t % 3.7) < 0.12 ? 0.12 : 1);
 
 // ---- Gloomkin: knee-high soot imp, bent-wick horns, ceramic mask with one glowing slit eye --------------------------
@@ -272,6 +272,58 @@ function gloomProp(kind) {
       part(PRIM.cone4, '#5a5470', { y: 0.61, sx: 0.11, sy: 0.08, sz: 0.11 })];
   }
 }
+// Zean winds one strand at a time. The two needles pivot at the mittens.
+BUILD.zean = (rig, def, c, geo) => {
+  const p = rig.p, wool = '#93447e', cream = '#fff1cc', mint = '#66dfcd', ink = '#331e46';
+  p.body = reg(rig, mk(rig, rig.root, geo('wool', () => {
+    const L = [part(PRIM.sph, wool, { s: 0.48 })];
+    const strand = new THREE.TorusGeometry(1, 0.065, 7, 32);
+    for (let i = -6; i <= 6; i++) {
+      const d = i * 0.06, r = Math.sqrt(0.48 ** 2 - d * d);
+      L.push(part(strand, i % 2 ? '#b3568e' : '#d474a2', { s: r, x: d * 0.84, y: d * 0.54, ry: HALF_PI, rx: 0.57 }));
+    }
+    L.push(part(PRIM.sph, ink, { y: 0.035, z: 0.39, sx: 0.32, sy: 0.235, sz: 0.14 }),
+      part(PRIM.tor, mint, { y: -0.23, rx: HALF_PI, sx: 0.405, sy: 0.405, sz: 0.31 }),
+      part(PRIM.sph, cream, { y: 0.51, s: 0.135 }));
+    for (const side of [-1, 1]) {
+      L.push(part(PRIM.sphLo, '#ff9c94', { x: 0.206 * side, y: -0.023, z: 0.497, sx: 0.048, sy: 0.022, sz: 0.013 }));
+      for (let i = 0; i < 5; i++) L.push(part(PRIM.sphLo, i % 2 ? mint : cream,
+        { x: side * (0.15 + i * 0.049), y: 0.365 - i * 0.033, z: 0.32, sx: 0.021, sy: 0.047, sz: 0.025, rz: side * 0.52 }));
+    }
+    return L;
+  }), null, 0, 0.67, 0));
+  const needle = geo('needle', () => [
+    part(PRIM.cyl, '#ffd284', { y: 0.074, sx: 0.018, sy: 0.68, sz: 0.018 }),
+    part(PRIM.cone, cream, { y: 0.455, sx: 0.018, sy: 0.085, sz: 0.018 }),
+    part(PRIM.sphLo, '#fa734e', { y: -0.27, s: 0.047 }),
+    part(PRIM.sph, cream, { sx: 0.108, sy: 0.105, sz: 0.12 }),
+  ]);
+  for (const i of [-1, 1]) {
+    p['eye' + i] = reg(rig, mk(rig, p.body, geo('eye', () => [part(PRIM.sphLo, cream, { sx: 0.04, sy: 0.065, sz: 0.022 })]), null, i * 0.13, 0.052, 0.52));
+    p['paw' + i] = reg(rig, mk(rig, p.body, needle, null, i * 0.31, -0.235, 0.55 + i * 0.022));
+    p['foot' + i] = reg(rig, mk(rig, rig.root, geo('foot', () => [part(PRIM.sph, wool, { sx: 0.16, sy: 0.12, sz: 0.21 })]), null, i * 0.19, 0.12, 0.035));
+  }
+  p.knit = reg(rig, mk(rig, p.body, geo('knit', () => Array.from({ length: 8 }, (_, i) =>
+    part(PRIM.sph, i % 3 === 1 ? cream : mint, { y: -0.05 * i, sx: 0.16, sy: 0.04, sz: 0.04 }))), null, 0, -0.145, 0.566));
+};
+ANIM.zean = (e, rig, a) => {
+  const p = rig.p, step = sin(a.ph) * a.mv, stitch = sin(a.t * 5.4), hit = a.st, wind = a.wu;
+  p.body.position.y += 0.016 * sin(a.t * 2.6) + 0.075 * step * step;
+  p.body.rotation.z += step * 0.09;
+  p.body.rotation.x += -wind * 0.21 + hit * 0.23;
+  p.knit.rotation.z += 0.12 * stitch;
+  for (const i of [-1, 1]) {
+    p['eye' + i].scale.y *= blink(a.t);
+    const paw = p['paw' + i];
+    paw.rotation.z += i * (1.03 - wind * 0.85) + stitch * 0.14;
+    paw.rotation.x += hit * 1.12;
+    paw.position.y += i * stitch * 0.043 + wind * 0.14;
+    paw.position.z += hit * 0.23;
+    p['foot' + i].position.z += i * step * 0.15;
+    p['foot' + i].position.y += Math.max(0, i * cos(a.ph)) * a.mv * 0.095;
+  }
+};
+
 BUILD.gloomkin = (rig, def, c, geo) => {
   const m = def.model, R = rig.root, p = rig.p;
   p.body = reg(rig, mk(rig, R, geo('body', () => {
@@ -1037,6 +1089,15 @@ export function despawn(enemy) { removeEnemy(enemy); }
 export function settle(e) { if (e && e.alive && !e.removed && !e._dying && !e.external) { e._struck = false; if (e.aggro || e._atk) dropAggro(e); } }
 /** A bare figure for a picture or a ghost; give it back with putFigure. */
 export function takeFigure(defId) { const def = enemyDef(defId); return def && ready ? acquireRig(def) : null; }
+// Use a pooled rig's own gait and facial animation without registering a foe,
+// starting its AI, creating warnings or awarding drops.
+export function poseFigure(rig, actor, phase) {
+  resetPose(rig);
+  rig.root.position.set(0, 0, 0);
+  rig.root.rotation.set(0, 0, 0);
+  rig.root.scale.setScalar(rig.baseScale);
+  ANIM[rig.kind](actor, rig, phase);
+}
 export function putFigure(rig) { if (rig) { rig.outer.scale.setScalar(1); releaseRig(rig); } }
 const offLot = (x, z) => !!(G.sys.home && !G.sys.home.owns(x, z, 1));
 
@@ -1145,9 +1206,11 @@ function stepMove(e, dx, dz, speed, dt, noResolve) {
   return true;
 }
 
+const huntNear = (e) => { const h = G.sys.hunt; return e.group === 'camp' && !!(h && h.quiet && h.quiet(e.x, e.z)); };      // a great beast fights here: they keep out of it
 function setAggro(e) {
   if (e.aggro || !e.alive || e.removed || e._dying || e.state === 'dormant' || e.state === 'intro') return;
   if (e._net && !e._net.mine) return;            // co-op: whoever runs this monster decides
+  if (huntNear(e)) return;
   if (e._made && !(e._manner && e._struck)) return;             // the player's own creatures fight only when struck, calm ones never
   if (e.state === 'return' && e._noAggroT > 0) return;
   e.aggro = true; e._lostT = 0; e._alertT = 0;
@@ -1275,7 +1338,7 @@ function fight(e, dt, dHero) {
   if (e.group === 'camp') {
     const far = dHero > def.aggro * 2 + 14 && !_t.taunt;
     e._lostT = far ? e._lostT + dt : 0;
-    if (!heroUp || e._lostT > 4 || Math.hypot(e.x - e.spawnX, e.z - e.spawnZ) > def.leash) { dropAggro(e); return; }
+    if (!heroUp || huntNear(e) || e._lostT > 4 || Math.hypot(e.x - e.spawnX, e.z - e.spawnZ) > def.leash) { dropAggro(e); return; }
   } else if (e.group === 'summon') {
     if (!heroUp || dHero > 70) { dropAggro(e); return; }
   }
@@ -1828,7 +1891,7 @@ function updateVisual(e, dt, dHero) {
   const tint = fl + fz * 2 + dk * 4;
   if (tint !== rig.tint) {
     rig.tint = tint;
-    const em = rig.soft && dk > 0 ? Math.max(0, 0.8 - dk * 5) + dk * 0.15 : fl * 0.85 + dk * 0.7;      // the soft ones keep their colours as they go
+    const em = rig.soft && dk > 0 ? Math.max(0, 0.8 - e._deathT * 1.4) + dk * 0.1 : fl * 0.85 + dk * 0.7;      // the soft ones keep their colours as they go
     rig.mat.emissive.setRGB(em + fz * 0.06, em + fz * 0.18, em + fz * 0.3);
     if (fz) rig.mat.color.setRGB(0.6, 0.85, 1); else rig.mat.color.setRGB(1, 1, 1);
   }
@@ -2379,7 +2442,7 @@ export function init(ctx) {
   initPrims();
   lowlands.install({ BUILD, ANIM, OUTLINE, CADENCE });
   camps.install({ BUILD, ANIM, OUTLINE });
-  bodies.install({ ANIM });
+  bodies.install({ ANIM, BUILD });
   initCamps();
   initBosses();
   on('game:start', onGameStart);

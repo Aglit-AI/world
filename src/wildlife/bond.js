@@ -100,7 +100,8 @@ const _go = { x: 0, z: 0, speed: 0, yaw: 0 };
 export function charge(a, dt, t) {
   const m = a.mad; if (!m) return null;
   const p = whereIs(m.slot), d = p ? Math.hypot(p.x - a.x, p.z - a.z) : 1e9;
-  if (t > m.until || d > 22 || !a.e) { a.mad = null; if (a.e) { a.e.aggro = false; a.e.state = 'idle'; } return null; }
+  const h = G.sys.hunt, quiet = h && h.quiet && h.quiet(a.x, a.z);      // near a great beast's fight it keeps away
+  if (t > m.until || d > 22 || !a.e || quiet) { a.mad = null; if (a.e) { a.e.aggro = false; a.e.state = 'idle'; } return null; }
   a.e.aggro = true; a.e.state = m.ph; m.t += dt;
   const near = 1.1 + DEFS[a.k.id].radius; _go.x = p.x; _go.z = p.z; _go.yaw = Math.atan2(p.x - a.x, p.z - a.z); _go.speed = 0;
   if (m.ph === 'run') { _go.speed = d > near ? 5.2 : 0; if (d <= near + 0.2) { m.ph = 'wind'; m.t = 0; m.yaw = _go.yaw; fx('telegraph', { x: a.x, z: a.z, shape: 'arc', yaw: m.yaw, range: near + 1, arc: 1.5, dur: WIND }); } }

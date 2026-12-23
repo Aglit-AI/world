@@ -5,7 +5,7 @@
 // Once in the game the player's slime comes over, one quiet line mentions the Creator, and the village takes over.
 // Only shown when there is no saved journey, after signing in. Skippable at any point; Settings can show it again.
 // Works with mouse, keyboard, touch and gamepad. Heroes are the same models titlecast.js already loads.
-import { G, on, emit, heightAt, heroStats, unlockHero } from '../core.js';
+import { G, on, emit, heightAt, heroStats } from '../core.js';
 import { speak } from '../barks.js';
 import { HEROES, WORLD, VILLAGE } from '../data.js';
 import * as pet from '../pet/index.js';
@@ -133,41 +133,28 @@ function afterFade() {
   setTimeout(() => { if (fade) fade.style.opacity = '0'; }, 120);
 }
 
-// All four heroes can be played from the start, in a new journey and in an old save (keys 1-4). The one chosen on the
-// title is active: for a new journey it leads the party, for a saved journey the same save simply continues as them,
-// with items, quests, names, pet and home untouched. Registered when this file loads, so it runs before the other
-// modules rebuild themselves from G on the same 'game:start'.
-// The story scenes where Niv, Tock and Maren "join" still play and still set niv_joined / tock_joined / maren_joined
-// for the quests; core.unlockHero() is a no-op for a hero who is already in the party, so no second fanfare shows.
-const STORY = ['sorrel', 'niv', 'tock', 'maren'];
-function everyoneWalks(lead) {
-  const P = G.party; if (!P || !P.heroes) return;
-  if (lead) P.members = [lead];
-  if (!Array.isArray(P.members)) P.members = [];
-  for (const k of STORY) {
-    const h = P.heroes[k]; if (!h || !HEROES[k]) continue;
-    if (!h.unlocked) {
-      h.unlocked = true;
-      try { h.hp = heroStats(k).maxHp; } catch (err) { /* keeps the stored value */ }
-      if (!(h.hp > 1)) h.hp = HEROES[k].base.hp;
-    }
-    if (P.members.indexOf(k) < 0) P.members.push(k);
-  }
-}
+// A journey owns one playable character. Story companions keep their gear and quest flags.
 on('game:start', (e) => {
-  let id = S.pending, given = S.pendingName; S.pending = null; S.pendingName = '';
-  const isNew = !!(e && e.isNew), p = titleChoice();
-  if (!id && isNew && p && p.fresh) { id = p.id; given = p.name; }   // the opening could not play: still the title's choice
-  if (!isNew && p && !p.fresh) id = p.id;                            // a saved journey, continued as whoever was chosen
-  if (!G.party || !G.party.heroes) return;
-  if (!id || !G.party.heroes[id]) id = null;
-  everyoneWalks(isNew ? id || 'sorrel' : null);
-  if (!id) { G.party.active = Math.max(0, G.party.members.indexOf(G.player.heroId)); return; }
+  const p = titleChoice(), previous = G.player.heroId, id = S.pending || p.id;
+  const entering = G.party.heroes[id], was = G.party.heroes[previous];
+  const fraction = was.hp / Math.max(1, heroStats(previous).maxHp);
+  const given = S.pendingName || p.name;
+  S.pending = null; S.pendingName = '';
   const hero = G.party.heroes[id];
-  G.party.active = Math.max(0, G.party.members.indexOf(id)); G.player.heroId = id;
-  if (!isNew) return;
+  G.party.members = [id]; G.party.active = 0; G.player.heroId = id;
+  hero.unlocked = true;
+  if (previous !== id || G.world.shape?.s !== p.shape?.s) {
+    G.cam.yaw = G.player.yaw;
+    G.cam.pitch = 0.2;
+  }
+  G.world.shape = p.shape;
   const n = cleanName(given || '');                                  // saved with the party; nameless heroes use their own name
-  if (n && n !== HEROES[id].name) hero.name = n; else delete hero.name;
+  if (n) hero.name = n; else delete hero.name;
+  G.sys.names?.shareName();
+  if (!e?.isNew) {
+    if (previous !== id) entering.hp = Math.max(1, Math.round(heroStats(id).maxHp * Math.min(1, fraction)));
+    return;
+  }
   try { hero.hp = heroStats(id).maxHp; } catch (err) { /* keeps the stored value */ }
   if (!(hero.hp > 0)) hero.hp = HEROES[id].base.hp;
   if (G.quests && G.quests.flags) G.quests.flags.openedAs = id;
@@ -179,6 +166,7 @@ function holdTutorial(on) { try { const t = G.sys.tutorial; if (t && t.wait) t.w
 /** ui.js, on entering with no saved journey: play the opening instead of starting at once. False when it cannot play. */
 export function begin(replay) {
   if (G.mode !== 'title' || S.phase || !G.sys.player || !G.three || !G.three.camera) return false;
+  if (!replay && titleChoice().shape) return false;
   build(); if (!ov) return false;
   try { if (G.sys.audio && G.sys.audio.unlock) G.sys.audio.unlock(); } catch (err) { /* silent is fine */ }
   const p = titleChoice(), i = p ? ORDER.indexOf(p.id) : -1;         // who was chosen on the title (or, for a look back, played last)
@@ -240,8 +228,8 @@ export function update(dt, cast) {
     if (h && S.from) {
       const k = ease(S.t / STEP_T), x = S.from.x, z = S.from.z + 1.15 * k;
       h.root.position.set(x, heightAt(x, z), z);
-      if (S.t >= STEP_T && !S.moved) { S.moved = true; h.setAnim('skill', { once: true, restart: true }); }
-      if (S.t >= STEP_T + 2.4 && S.moved === true) { S.moved = 2; h.setAnim('wave', { once: true, restart: true }); }
+      if (S.t >= STEP_T && !S.moved) { S.moved = true; h.setAnim('idle', { restart: true }); }
+
       h.update(dt, S.t < STEP_T ? 0.35 : 0);
     }
     if (S.t < dt * 1.5) S.moved = false;

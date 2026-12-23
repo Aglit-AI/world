@@ -35,9 +35,19 @@ export function pickWorld(rooms, ip, now) {
 }
 
 /** Names are shown to strangers: letters, digits, spaces and a few marks, nothing that reads as a way to reach somebody. */
+// Keep #TRAV fixed. Leave space for the counter even for a full-length guest name.
+export function freeBase(main, taken) {
+  let name = main;
+  for (let i = 2; taken(foldName(name)); i++) {
+    const suffix = String(i);
+    name = Array.from(main).slice(0, 16 - suffix.length).join('').trimEnd() + suffix;
+  }
+  return name;
+}
+export const foldName = s => s.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ');
 const CONTACT = /@|https?:|www\.|\.(com|net|org|io|gg|me|co|de|uk|ru)\b|\d{5,}|discord|insta|snap|tiktok|telegram|whatsapp/i;
 export function safeName(name) {
-  const n = String(name || '').replace(/[^\p{L}\p{N} '._-]/gu, '').replace(/\s+/g, ' ').trim();
+  const n = String(name || '').normalize('NFKC').replace(/[^\p{L}\p{M}\p{N} '._-]/gu, '').replace(/\s+/g, ' ').trim();
   return n && !CONTACT.test(n.replace(/[\s._-]/g, '')) && !CONTACT.test(n) ? n : '';
 }
 

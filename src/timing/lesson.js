@@ -97,6 +97,10 @@ const hide = () => paint('', '');
 /** Begin at the first stage, or go on where the player left. on: called at the end with the tally (the tutorial). */
 export function start(o = {}) {
   if (!rig || run) return false;
+  if (!api.armedForParry()) {
+    emit('toast', { text: 'Equip a sword, glaive or spear to practise parrying.' });
+    return false;
+  }
   if (o.at) place(o.at.x, o.at.z, o.at.yaw);
   run = { stage: -1, marks: [], t: 0, rest: 1.2, set: -1, i: 0, blow: null, parry: 0, perfect: 0, tried: 0, miss: 0, line: '', short: !!o.short, on: o.on || null, x: foe.x, z: foe.z };
   it.prompt = 'Stop practice';
@@ -234,7 +238,7 @@ export function update(dt, list) {
   rig.root.visible = d < 90;
   if (d < 40) pose(dt);
   if (!run) { firstFight(dt, list); clear(dt, card, fresh); fresh = false; return; }
-  if (d > LEAVE || G.mode === 'dead') { stop(false); return; }
+  if (!api.armedForParry() || d > LEAVE || G.mode === 'dead') { stop(false); return; }
   if (G.mode !== 'play') return;
   foe.yaw += Math.atan2(Math.sin(Math.atan2(p.x - foe.x, p.z - foe.z) - foe.yaw), Math.cos(Math.atan2(p.x - foe.x, p.z - foe.z) - foe.yaw)) * Math.min(1, dt * 6);
   rig.root.rotation.y = foe.yaw;

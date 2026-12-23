@@ -26,7 +26,7 @@ export function stonelull() {
   const doze = face(stone, m.skin, { a: 0.42, R: 0.402, y: -0.02, r: 0.08, iris: '#8d9cc4', lid: '#8d99b8' }); solid(stone, m.skin, [-1, 1].map((s) => part(small, '#e59a9a', { x: s * 0.265, y: -0.12, z: 0.29, sx: 0.055, sy: 0.032, sz: 0.018, ry: s * 0.72 })), 0);
 
   const lift = spring(60, 11), sit = spring(150, 10), sway = spring(90, 7), lag = spring(45, 5), side = spring(45, 5), puff = spring(150, 10); let was = 'calm', yaw = 0;
-  return { root, shade, air, mats: m, pose(s, dt = 0.016) {
+  return { root, shade, air, mats: m, trail: { limbs: [[group(stone, 0, 0.35, 0), group(stone, 0, -0.35, 0)]], color: '#b9ccff', moves: { swing: 1, heave: 1 } }, pose(s, dt = 0.016) {
     const wind = s.ph === 'windup', act = s.ph === 'active', rec = s.ph === 'recover', mv = s.mv, drop = mv === 'drop', gone = (act && drop) || (rec && drop && s.r < 0.72), w = smooth(s.w / 0.72), tense = wind ? clamp01((s.w - 0.6) / 0.4) : 0, D = s.dead, T = D * s.fall;
     if (was !== s.ph) { if (was === 'active') { sit.kick(drop ? 5 : 2); puff.kick(3); } if (act) puff.kick(-4); was = s.ph; }
     const up = lift.to((wind && drop) || (act && drop) ? 2.1 : wind && mv === 'heave' ? 0.35 * w : 0, dt), low = sit.to(rec && drop ? 0.66 : s.ph === 'stagger' ? 0.45 : 0, dt), pf = puff.to(tense * 0.12 + (s.warn ? 0.1 + 0.06 * sin(s.b * 7) : 0), dt);

@@ -3,19 +3,20 @@
 // It hops where a hero walks, stretches going up, spreads where it lands, and throws its whole body into every blow.
 // =============================================================================
 import { buildSlime, SCALE } from '../pet/model.js';
+import { LOOKS } from '../kevins/look.js';
 import { cleanLook } from '../pet/look.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));
 
 export function make(kind, choice, scene) {
-  let look = cleanLook(choice.k);
+  let look = cleanLook(LOOKS[kind.variant] || choice.k);
   const fig = buildSlime(look), S = { phase: 0, sq: 1, sw: 0, swV: 0, lift: 0, x: 0, spin: 0, blink: 2, was: '', air: false, act: null, t: 0 };
   scene.add(fig.root);
   fig.root.traverse((o) => { if (o.isMesh && !o.userData.isOutline && o !== fig.shadow) o.castShadow = true; });
   return {
     root: fig.root,
     get tall() { return kind.tall * look.size; },
-    setLook(k) { look = cleanLook(k); fig.setLook(look); S.swV = 3; },
+    setLook(k) { look = cleanLook(LOOKS[kind.variant] || k); fig.setLook(look); S.swV = 3; },
     update(dt, st) {
       const size = SCALE * kind.scale * look.size, a = st.act, gait = st.state === 'ground' || st.state === 'action' ? Math.min(1, st.speed / 1.2) : 0;
       S.t += dt;

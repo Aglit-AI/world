@@ -7,6 +7,8 @@
 
 import { POTION_ITEMS, POTION_RECIPES, POTION_STOCK, WARD_MEND } from './potions/list.js';
 import { VIK_DISHES } from './vik/menu.js';
+import { CAFE_ITEMS } from './cafe/menu.js';
+import { CAFE } from './cafe/plan.js';
 import { WILD_ITEMS } from './wildlife/materials.js';
 import { SPEARS } from './spears/rules.js';
 import { TRAP_ITEMS } from './trapping/rules.js';
@@ -17,8 +19,6 @@ import { LOWLAND_FOES, LOWLAND_CAMPS, LOWLAND_CHESTS, LOWLAND_ITEMS } from './mo
 import { EARTH_CAMPS, EARTH_CHESTS } from './earth/camps.js';
 import { QUILL_CAMPS, QUILL_CHESTS } from './earth/quillrise/life.js';
 import { RACHEL, RACHEL_TALK } from './rachel/who.js';
-import { CAFE_ITEMS } from './cafe/menu.js';
-import { CAFE } from './cafe/plan.js';
 export const GAME = {
   title: 'Aglitica',
   subtitle: 'Agents of the Vibe',
@@ -1050,9 +1050,9 @@ export const SHOPS = {
   ] },
 };
 
-Object.assign(ITEMS, CAFE_ITEMS);   // cafe/menu.js
 Object.assign(ITEMS, POTION_ITEMS); Object.assign(RECIPES, POTION_RECIPES); SHOPS.brindle.stock.push(...POTION_STOCK);   // potions/list.js
 Object.assign(ITEMS, VIK_DISHES);   // vik/menu.js
+Object.assign(ITEMS, CAFE_ITEMS);   // cafe/menu.js
 
 // -----------------------------------------------------------------------------
 // ENEMIES
@@ -1245,6 +1245,16 @@ function variant(baseId, id, name, o) {
 }
 
 export const ENEMIES = Object.assign({}, ENEMY_BASE, {
+  zean: variant('gloomkin_slinger', 'zean', 'Zean', {
+    height: 1.38, radius: 0.56, tag: 'knitter',
+    model: { kind: 'zean', scale: 1, hat: null, prop: 'needles', notes: 'A ball of plum wool knitting a striped scarf.' },
+    attacks: [
+      atk('purl', 'shoot', { range: [4, 18], windup: 0.9, recover: 0.85, cd: 2.8, dmg: 0.85, count: 1, spread: 0, speed: 14, radius: 0.35, life: 2.2, gravity: 3, visual: 'yarn' }),
+      atk('cross_stitch', 'melee', { range: [0, 2.5], windup: 0.7, recover: 0.9, cd: 3, dmg: 0.65, arc: 1.8, reach: 2.1 }),
+    ],
+    drops: [{ id: 'wisp_filament', chance: 1, min: 1, max: 2 }],
+    desc: 'Zean knits a scarf for every traveler. If the yarn runs out, stand very still.',
+  }),
   cinderkin_scrapper: variant('gloomkin_scrapper', 'cinderkin_scrapper', 'Cinderkin Scrapper', {
     element: 'ember', infuseAll: true, resist: { ember: 0.6, rime: -0.25 },
     drops: [{ id: 'cracked_mask', chance: 0.6, min: 1, max: 2 }, { id: 'ashpepper', chance: 0.3, min: 1, max: 1 }],
@@ -1327,11 +1337,11 @@ export const BOSSES = {
       atk('lastgulp', 'melee', { range: [0, 24], windup: 3.2, active: 0.2, recover: 2.2, cd: 24, weight: 5, dmg: 2.6, element: 'tide', arc: 2.4, reach: 8.5, last: { focus: 0.018, draw: 3.4, open: 3.6, by: 'Break its breath' } }),
     ],
     phases: [
-      { at: 1.0, name: 'Lord of the Wallow', attacks: ['chomp', 'bellyflop', 'sporeLob', 'tongue'], speedMul: 1.0, intro: 2.2,
+      { at: 1.0, name: 'Lord of the Wallow', attacks: ['chomp', 'bellyflop', 'sporeLob', 'tongue'], speedMul: 1.0, intro: 4.2,
         line: 'The pond stands up. It turns out most of the pond was Bramblemaw.' },
-      { at: 0.5, name: 'In Full Thorn', attacks: ['chomp', 'bellyflop', 'sporeLob', 'tongue', 'hatch', 'thrash', 'rootwall'], speedMul: 1.25, intro: 2.0,
+      { at: 0.5, name: 'In Full Thorn', attacks: ['chomp', 'bellyflop', 'sporeLob', 'tongue', 'hatch', 'thrash', 'rootwall'], speedMul: 1.25, intro: 2.8,
         line: 'Thorns burst along its back. It looks, if anything, pleased.', shield: { element: 'bloom', hpFrac: 0.04 } },
-      { at: 0.33, name: 'Nothing Left but Teeth', attacks: ['chomp', 'bellyflop', 'tongue', 'thrash', 'rootwall', 'lastgulp'], speedMul: 1.45, intro: 1.8,
+      { at: 0.33, name: 'Nothing Left but Teeth', attacks: ['chomp', 'bellyflop', 'tongue', 'thrash', 'rootwall', 'lastgulp'], speedMul: 1.45, intro: 2.6,
         line: 'Two petals fall. Bramblemaw is breathing hard, and it has stopped playing.' },
     ],
     drops: [{ id: 'bramble_heart', chance: 1, min: 1, max: 1 }, { id: 'starsteel_ingot', chance: 1, min: 2, max: 3 }, { id: 'starsteel_ingot', chance: 1, min: 1, max: 2 },
@@ -1361,16 +1371,16 @@ export const BOSSES = {
       atk('starfall', 'volley', { range: [0, 40], windup: 1.0, active: 2.4, recover: 1.2, cd: 9, weight: 3, dmg: 0.9, element: 'lumen', waves: 4, perWave: 14, speed: 9, radius: 0.5, life: 3.6, spin: 0.22, interval: 0.6, visual: 'starBolt' }),
       atk('hollowing', 'pull', { range: [0, 40], windup: 0.9, active: 2.2, recover: 1.6, cd: 16, weight: 2, dmg: 2.4, element: 'lumen', radius: 22, strength: 7, then: { radius: 8 } }),
       atk('crownbeam', 'beam', { range: [4, 34], windup: 0.9, active: 0.5, recover: 0.9, cd: 6, weight: 2, dmg: 1.9, element: 'lumen', length: 34, width: 3.0 }),
-      // the last resort (worldboss/drama.js): she gathers what light she has left and brings it down once
+      // the last resort (worldboss/drama.js): she gathers what light she has left over her head and brings it down once
       atk('lastlight', 'melee', { range: [0, 26], windup: 3.4, active: 0.2, recover: 2.2, cd: 26, weight: 5, dmg: 2.4, element: 'lumen', arc: 2.2, reach: 8.5, last: { focus: 0.015, draw: 3, open: 3.6, by: 'Put out the star' } }),
     ],
     phases: [
-      { at: 1.0, name: 'Eclipse', element: 'rime', attacks: ['glaive', 'blink', 'shards', 'thunderfall'], speedMul: 1.0, intro: 3.0,
+      { at: 1.0, name: 'Eclipse', element: 'rime', attacks: ['glaive', 'blink', 'shards', 'thunderfall'], speedMul: 1.0, intro: 5.0,
         line: 'NOCTYRA: Another lamplighter. You hold up a sky that is already gone.' },
-      { at: 0.66, name: 'Ember of the Fallen', element: 'ember', attacks: ['glaive', 'blink', 'sunwheel', 'cinderRings', 'meteor', 'attendants'], speedMul: 1.15, intro: 2.4,
+      { at: 0.66, name: 'Ember of the Fallen', element: 'ember', attacks: ['glaive', 'blink', 'sunwheel', 'cinderRings', 'meteor', 'attendants'], speedMul: 1.15, intro: 3.2,
         line: 'NOCTYRA: I was the dawn here once. Let me show you what is left of it.', shield: { element: 'ember', hpFrac: 0.045 } },
-      { at: 0.33, name: 'The Unlit Star', element: 'lumen', attacks: ['glaive', 'blink', 'thunderfall', 'cinderRings', 'starfall', 'hollowing', 'crownbeam', 'lastlight'], speedMul: 1.3, intro: 2.8,
-        line: 'NOCTYRA: Then come. See the Hollow from the inside.', shield: { element: 'lumen', hpFrac: 0.055 }, dimArena: true },
+      { at: 0.33, name: 'The Unlit Star', element: 'lumen', attacks: ['glaive', 'blink', 'thunderfall', 'cinderRings', 'starfall', 'hollowing', 'crownbeam', 'lastlight'], speedMul: 1.3, intro: 3.4,
+        line: 'NOCTYRA: Then come. See the Hollow from the inside.', shield: { element: 'lumen', hpFrac: 0.055 } },
     ],
     drops: [{ id: 'crown_fragment', chance: 1, min: 1, max: 2 }, { id: 'hollow_core', chance: 1, min: 2, max: 3 }, { id: 'hollow_core', chance: 1, min: 1, max: 1 },
             { id: 'insight_scroll', chance: 1, min: 2, max: 3 }, { id: 'relic:sigil_of_the_unblinking', chance: 0.4, min: 1, max: 1 }, { id: 'relic:hollow_star_fragment', chance: 0.4, min: 1, max: 1 }],
@@ -1636,7 +1646,7 @@ D.mq1_niv = { lines: [
   ['sorrel', "I am Sorrel! Lantern Warden! I am here about the lamp!"],
   ['niv', "Nivienne Frostmere. Cartographer. I am here about my tripod, which one of them is wearing as a hat."],
   ['niv', "You hit the near ones. I will discourage the far ones. Try not to stand in front of my arrows; it ruins the trajectory."],
-  ['narrator', "Niv will see this through with you. Press 1-4 to switch between heroes; mixing their elements triggers reactions."],
+  ['narrator', "Niv will see this through with you. Mix elements with the environment or your friends to trigger reactions."],
 ], actions: [['unlockHero', 'niv'], ['flag', 'niv_joined']] };
 D.mq1_end = { lines: [
   ['elder_wick', "I saw it flare up from the porch. Well lit, Sorrel. And you have brought a guest."],
@@ -2201,7 +2211,7 @@ export const SHRINES = [
 export const CAMPS = [
   {id: "c_meadow_1", name: "Windmill Rise Raiders", x: 129.7, z: 157.8, r: 12, level: 1, biome: "meadow", spawns: [{def: "gloomkin_scrapper", count: 3}], respawn: 420, chest: "wicker"},
   {id: "c_meadow_2", name: "Lakeside Pilferers", x: -96, z: 150, r: 12, level: 2, biome: "meadow", spawns: [{def: "gloomkin_scrapper", count: 3}, {def: "gloomkin_slinger", count: 1}], respawn: 420, chest: "wicker"},
-  {id: "c_meadow_3", name: "East Road Ambush", x: 141, z: 289.7, r: 12, level: 3, biome: "meadow", spawns: [{def: "gloomkin_scrapper", count: 2}, {def: "gloomkin_slinger", count: 2}, {def: "puffcap_popper", count: 1}], respawn: 420, chest: "wicker"},
+  {id: "c_meadow_3", name: "East Road Ambush", x: 141, z: 289.7, r: 12, level: 3, biome: "meadow", spawns: [{def: "gloomkin_scrapper", count: 2}, {def: "gloomkin_slinger", count: 1}, {def: "zean", count: 1}, {def: "puffcap_popper", count: 1}], respawn: 420, chest: "wicker"},
   {id: "c_meadow_4", name: "Lampbreaker's Hollow", x: -235, z: 335, r: 12, level: 5, biome: "meadow", spawns: [{def: "gloomkin_lampbreaker", count: 1}, {def: "gloomkin_scrapper", count: 3}], respawn: 420, chest: "gilded"},
   {id: "c_meadow_5", name: "South Down Lanterns", x: 40, z: 410, r: 12, level: 3, biome: "meadow", spawns: [{def: "driftwisp", count: 3}], respawn: 420, chest: "wicker"},
   {id: "c_meadow_6", name: "Crownfoot Squatters", x: 98, z: 72, r: 12, level: 5, biome: "meadow", spawns: [{def: "gloomkin_scrapper", count: 3}, {def: "gloomkin_slinger", count: 2}], respawn: 420, chest: "wicker"},
@@ -2393,9 +2403,14 @@ export const STRUCTURES = [
 // -----------------------------------------------------------------------------
 // LOOKUPS
 // -----------------------------------------------------------------------------
+Object.assign(ITEMS, WILD_ITEMS);      // what the native animals leave: wildlife/materials.js
+Object.assign(ITEMS, TRAP_ITEMS);      // snare, pit and net: trapping/rules.js
+Object.assign(ITEMS, SLIME_ITEMS);     // what a beaten slime leaves: kevins/items.js
+Object.assign(ITEMS, WOOD_ITEMS);      // wood, sticks and tree seeds: wood/rules.js
 CAMPS.push(...LOWLAND_CAMPS); CHESTS.push(...LOWLAND_CHESTS); Object.assign(ENEMIES, LOWLAND_FOES); Object.assign(ITEMS, LOWLAND_ITEMS);   // monsters/lowlands
 CAMPS.push(...EARTH_CAMPS); CHESTS.push(...EARTH_CHESTS);   // the far shores (src/earth)
 CAMPS.push(...QUILL_CAMPS); CHESTS.push(...QUILL_CHESTS);   // Quillrise (src/earth/quillrise)
+applyLoot(ITEMS, ENEMIES, BOSSES);      // what every foe leaves: loot/table.js
 function indexById(list) { const m = {}; for (const e of list) m[e.id] = e; return m; }
 export const WAYPOINT_MAP = indexById(WAYPOINTS);
 export const SHRINE_MAP = indexById(SHRINES);
@@ -2404,8 +2419,3 @@ export const CHEST_MAP = indexById(CHESTS);
 export const SHARD_MAP = indexById(SHARDS);
 export const QUEST_OBJECT_MAP = indexById(QUEST_OBJECTS);
 export const STRUCTURE_MAP = indexById(STRUCTURES);
-Object.assign(ITEMS, WILD_ITEMS);      // what the native animals leave: wildlife/materials.js
-Object.assign(ITEMS, TRAP_ITEMS);      // snare, pit and net: trapping/rules.js
-Object.assign(ITEMS, SLIME_ITEMS);     // what a beaten slime leaves: kevins/items.js
-Object.assign(ITEMS, WOOD_ITEMS);      // wood, sticks and tree seeds: wood/rules.js
-applyLoot(ITEMS, ENEMIES, BOSSES);      // what every foe leaves: loot/table.js

@@ -33,9 +33,9 @@ export function galleoon() {
   const mast = group(head, 0, 0.46, -0.12); solid(mast, m.skin, [limb([[0, -0.1, 0, 0.08], [0, 0.6, -0.1, 0.062], [0, 1.25, -0.22, 0.04]], '#9a623c', { sides: 8 }), limb([[-0.52, 0.32, -0.04, 0.03], [0, 0.35, -0.02, 0.045], [0.52, 0.32, -0.04, 0.03]], '#9a623c', { sides: 7 }), limb([[-0.3, 0.86, -0.12, 0.025], [0, 0.88, -0.1, 0.035], [0.3, 0.86, -0.12, 0.025]], '#9a623c', { sides: 7 }), limb([[0, 0.36, 0.0, 0.46], [0, 0.6, 0.06, 0.4], [0, 0.85, -0.05, 0.27]], CREAM, { sides: 14, high: 1, wide: 1 }).scale(1, 1, 0.14).translate(0, 0, 0.03), oval('#ffd66b', 0, 1.31, -0.23, 0.1)], 0.02, '#3c2418', false);
   const flag = group(mast, 0, 1.05, -0.2), f2 = group(flag, 0, 0, -0.42); solid(flag, m.skin, [part(sheet([[0, -0.22], [0.42, -0.17], [0.42, 0.17], [0, 0.22]], 0.015, 0, RED, '#ff8a6c'), null, { ry: PI / 2 })], 0); solid(f2, m.skin, [part(sheet([[0, -0.17], [0.6, 0], [0, 0.17]], 0.015, 0, RED, '#ff8a6c'), null, { ry: PI / 2 })], 0);
   // two pairs of sails: a spar for an arm, cloth in stripes, a gold hem
-  const sails = []; for (const s of [-1, 1]) for (const f of [1, 0]) {
+  const sails = [], tips = []; for (const s of [-1, 1]) for (const f of [1, 0]) {
     const w = f ? 3.9 : 2.8, h = f ? 2.3 : 1.7, g = group(hull, s * 0.9, 0.5, f ? 0.95 : -0.75), sail = group(g); solid(sail, m.skin, [cloth(s, w, h)], 0.032, '#6d3a3a');
-    solid(g, m.skin, [limb([[-s * 0.2, 0, 0.1, 0.24], [s * w * 0.35, 0.09, 0.18, 0.16], [s * w * 0.75, 0.07, 0.15, 0.11], [s * (w + 0.14), 0, 0.08, 0.06]], SEA, { sides: 12 }), part(ball, GOLD, { x: s * (w + 0.18), y: 0, z: 0.08, s: 0.12 })], 0.028, TAR, false); sails.push({ g, sail, s, f });
+    solid(g, m.skin, [limb([[-s * 0.2, 0, 0.1, 0.24], [s * w * 0.35, 0.09, 0.18, 0.16], [s * w * 0.75, 0.07, 0.15, 0.11], [s * (w + 0.14), 0, 0.08, 0.06]], SEA, { sides: 12 }), part(ball, GOLD, { x: s * (w + 0.18), y: 0, z: 0.08, s: 0.12 })], 0.028, TAR, false); sails.push({ g, sail, s, f }); if (f) tips.push([group(g, s * w * 0.55, 0.05, 0), group(g, s * (w + 0.2), 0, 0.05)]);
   }
   const rudder = group(hull, 0, 0.85, -2.45); solid(rudder, m.skin, [-2, -1, 0, 1, 2].map((s) => part(ball, s % 2 ? RED : s ? '#2f7fb0' : CREAM, { x: s * 0.21, y: -abs(s) * 0.03, z: -0.5 + abs(s) * 0.07, sx: 0.17, sy: 0.07, sz: 0.68 - abs(s) * 0.06, ry: -s * 0.24 })), 0.026, TAR);
   // the anchor leg it is so proud of
@@ -43,7 +43,7 @@ export function galleoon() {
   solid(anchor, m.lit, [limb([[0, 0.15, 0, 0.14], [0, -0.4, 0, 0.14], [0, -0.85, 0, 0.15]], '#4c7f9e'), part(new THREE.TorusGeometry(0.2, 0.065, 8, 20), GOLD, { y: 0.3 }), limb([[-0.8, -0.32, 0, 0.05], [-0.6, -0.74, 0, 0.16], [0, -0.98, 0, 0.2], [0.6, -0.74, 0, 0.16], [0.8, -0.32, 0, 0.05]], '#4c7f9e'), limb([[-0.42, -0.02, 0, 0.07], [0, -0.03, 0, 0.09], [0.42, -0.02, 0, 0.07]], GOLD)], 0.034, TAR);
 
   const wide = spring(70, 10), lean = spring(60, 10), sag = spring(60, 9), high = spring(40, 10), bank = spring(50, 9), nod = spring(60, 9), yaw = spring(40, 10), beak = spring(140, 12), rock = spring(40, 4), trail = spring(30, 5); let was = 'calm', drop = 0.35;
-  return { root, shade, air, mats: m, pose(s, dt = 0.016) {
+  return { root, shade, air, mats: m, trail: { limbs: tips, color: '#ffe3a6', moves: { ram: 1, gust: 1 } }, pose(s, dt = 0.016) {
     const wind = s.ph === 'windup', act = s.ph === 'active', rec = s.ph === 'recover', mv = s.mv, anc = mv === 'anchor', ram = mv === 'ram', gust = mv === 'gust', side = mv === 'broadside', moored = rec && anc && s.r < 0.92, w = smooth(s.w / 0.75), tense = wind ? clamp01((s.w - 0.62) / 0.38) : 0, D = s.dead, T = D * s.fall;
     if (was !== s.ph) { if (was === 'active') rock.kick(anc ? 3.5 : ram ? 2 : 1); if (act && side) rock.kick(-3); if (s.ph === 'stagger') rock.kick(4); was = s.ph; }
     // beaten: a last proud salute, then it founders by the stern, turning, and the pennant goes down last

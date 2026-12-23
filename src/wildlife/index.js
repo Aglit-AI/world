@@ -118,10 +118,12 @@ function refit() { // quality changed: rebuild figures with or without the small
 function animate(a, dt, v, b, t) {
   const f = a.fig, k = a.k; if (!f) return;
   const moving = v > 0.08;
-  a.mv += ((moving ? 1 : 0) - a.mv) * Math.min(1, dt * 6);
+  a.mv += ((moving ? 1 : 0) - a.mv) * (1 - Math.exp(-7 * dt));
   a.sl += ((b.sleep ? 1 : 0) - a.sl) * Math.min(1, dt * 1.5);
   const sc = k.size * (a.baby ? 0.55 : 1);
-  a.stride += v * dt * 5.5 / sc;
+  // Ease into a new cadence without restarting the current step.
+  a.cadence = (a.cadence ?? 0) + (Math.min(23, v * 5.5 / sc) - (a.cadence ?? 0)) * (1 - Math.exp(-14 * dt));
+  a.stride += a.cadence * dt;
   const s = a.stride, m = a.mv, sl = a.sl, ph = a.ph * 6.28;
   const body = f.body, head = f.head;
   body.position.set(0, 0, 0); body.rotation.set(0, 0, 0); body.scale.set(1, 1, 1);
@@ -135,11 +137,11 @@ function animate(a, dt, v, b, t) {
   if (g === 'plod' || g === 'trot' || g === 'wade') {
     for (let i = 0; i < f.legs.length; i++) f.legs[i].rotation.x = Math.sin(s + ((i === 0 || i === 3) ? 0 : Math.PI)) * (swim ? 0.7 : 0.5) * m;
     body.rotation.z = Math.sin(s) * (g === 'plod' ? 0.08 : 0.03) * m;
-    body.position.y = Math.abs(Math.sin(s)) * 0.025 * m;
+    body.position.y = Math.sin(s) ** 2 * 0.025 * m;
   } else if (g === 'strut') {
     for (let i = 0; i < f.legs.length; i++) f.legs[i].rotation.x = Math.sin(s + i * Math.PI) * 0.6 * m;
     if (head) head.position.z += Math.sin(s * 2) * 0.07 * m;
-    body.position.y = Math.abs(Math.sin(s)) * 0.05 * m;
+    body.position.y = Math.sin(s) ** 2 * 0.05 * m;
   } else if (g === 'glide') {
     body.scale.y = 1 + Math.sin(s * 1.3) * 0.07 * m;
     body.scale.z = 1 - Math.sin(s * 1.3) * 0.05 * m;

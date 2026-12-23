@@ -4,6 +4,8 @@
 import { mover, hopper, spring, smooth, clamp01, wrap } from './motion.js';
 import { spawn, shake } from '../fx.js';
 import { sentinel } from './sentinel.js';
+import * as bramble from './bramblebody.js';
+import * as noct from './noctbody.js';
 import { G } from '../core.js';
 const { sin, cos, min, max, abs, hypot, PI } = Math;
 
@@ -67,7 +69,7 @@ const BRAM_BLOWS = {
     dip: { fwd: -0.6, wide: 0.16, puff: 0.5 }, ready: { fwd: -1.0, pitch: -0.34, wide: 0.3, jaw: 1.25, puff: 1, petal: 1, lift: 0.5 }, blow: { fwd: 2.4, pitch: 0.2, jaw: 0, wide: -0.08, paws: 0.7, lid: 0.8 }, after: { fwd: 0.6, pitch: 0.2, wide: 0.26, jaw: 0.7, lid: 0.8 } },
 };
 const REEL = { pitch: -0.1, roll: 0.03, wide: 0.12, jaw: 0.75, lid: 0.55, fwd: -0.45, paws: 0.2 };
-const TOPPLE = { roll: 2.75, up: 2.95, wide: 0.06, jaw: 0.75, lid: 0.45, paws: 0.3 };       // on its back, belly up
+const TOPPLE = { roll: 1.3, up: 1.75, wide: 0.06, jaw: 0.75, lid: 0.45, paws: 0.3 };       // on its side, its trees along the ground
 const TIRED = { pitch: 0.07, wide: 0.07, jaw: 0.24, roll: 0.035, puff: 0.35 };
 const _held = {};
 for (const id in BRAM_BLOWS) _held[id] = { ...BRAM_BLOWS[id] };
@@ -77,12 +79,11 @@ function bramblemaw(e, rig, a) {
   const b = blowOf(e), id = b.on ? b.a.id : '', standing = b.on || e._stun || e._dying || e.state === 'intro' || e.state === 'dormant';
   // ---- which pose
   if (e._dying) {
-    if (!L.dead) { L.dead = true; e._deathDur = 4.2; }
+    if (!L.dead) { L.dead = true; e._deathDur = 7.2; }
     const t = e._deathT;
-    if (t < 0.55) M.hold('fall0', { pitch: -0.42, jaw: 1.1, lift: 0.9, wide: -0.08, fwd: -0.6 }, 0.3);        // thrown back by the last blow,
-    else if (t < 1.35) M.hold('fall1', { pitch: 0.1, roll: -0.2, wide: 0.1, jaw: 0.5, lid: 0.5, fwd: 0.2 }, 0.5);        // it catches itself once more,
-    else M.hold('fall2', { ...TOPPLE, lid: 1, jaw: 0.6, wide: 0.06 + 0.12 * smooth((t - 1.9) / 1.2) }, 0.5);        // and rolls over on its back
-    if (t >= 1.78 && !L.thud) { L.thud = true; shake(0.5, 0.5); spawn('dust', { x: e.x, z: e.z, radius: 5 }); }
+    if (t < 0.9) M.hold('fall0', { pitch: -0.62, jaw: 1.2, lift: 1, wide: -0.1, fwd: -0.8, puff: 1, petal: 1 }, 0.5);        // the last blow drives it up onto its hind legs,
+    else if (t < bramble.LAND - 0.24) M.hold('fall1', { pitch: -0.5, roll: 0.2, lift: 0.7, jaw: 0.6, lid: 0.4, fwd: -0.5 }, 0.45);        // it hangs there, swaying,
+    else M.hold('fall2', { pitch: 0.12, wide: 0.24 + 0.1 * smooth((t - 2) / 1.6), jaw: 0.3, paws: 0.9, fwd: 1.4, lid: 1 }, 0.24);        // and comes down flat, whole length
   } else if (e._stun) {
     if (e.staggerT > 2.6) L.over = true;
     if (L.over && e.staggerT > 0.55) { M.hold('topple', TOPPLE, 0.42); } else if (L.over) M.hold('up', { wide: 0.16, jaw: 0.3, lid: 0.3 }, 0.5);
@@ -90,7 +91,7 @@ function bramblemaw(e, rig, a) {
   } else {
     L.over = false;
     if (b.on && _held[id]) { const c = _held[id]; if (BRAM_BLOWS[id].hold === 'act') c.hold = b.act; M.play(id + (e._atkN || 0), c, b.t, b.W, b.len); }
-    else if (e.state === 'intro') M.hold('intro', { pitch: a.intro < 0.35 ? 0.05 : -0.2, wide: a.intro < 0.35 ? 0.2 : -0.04, jaw: a.intro < 0.35 ? 0.1 : 1.1, puff: 1, lift: a.intro < 0.35 ? 0 : 0.4, petal: 0.7 }, 0.45);
+    else if (e.state === 'intro') { const up = a.intro > (e._phase ? 0.36 : 0.52), end = a.intro > 0.93; M.hold(up ? 'roar' : 'crouch', up ? { pitch: end ? 0 : -0.3, jaw: end ? 0.2 : 1.15, wide: -0.06, puff: 1, lift: end ? 0 : 0.6, petal: 1 } : { pitch: 0.12, wide: 0.22, jaw: 0.08, puff: 0.5, lid: e._phase ? 0.8 : 0.3 }, up ? 0.26 : 0.4); }
     else if (e.state === 'dormant') M.hold('sleep', { lid: 1 }, 0.4);
     else if (L.tired > 0.05) M.hold('tired', TIRED, 0.3);
     else M.rest(0.26);
@@ -116,25 +117,26 @@ function bramblemaw(e, rig, a) {
   tilt(R, pit, rol, 0.2, pit < 0 ? -1.5 : 1.5, (rol > 0 ? -2.5 : 2.5) * flat);
   R.scale.y *= 1 - w; R.scale.x *= 1 + w * 0.6; R.scale.z *= 1 + w * 0.6;
   // ---- the parts
-  p.sink.position.y -= 2.8 * a.dorm;
+  const dorm = e.state === 'intro' && !e._phase ? 1 - smooth((a.intro - 0.22) / 0.34) : a.dorm;      // it takes its time to stand up out of the pond
+  p.sink.position.y -= 3.7 * dorm;
   const legs = [p.legL, p.legR], air = H.up > 0.02 ? 1 : 0;
   L.foot[0] += ((air ? 0.75 : 0) - L.foot[0]) * (1 - Math.exp(-16 * dt)); L.foot[1] += (L.foot[0] - L.foot[1]) * (1 - Math.exp(-22 * dt));
   for (let i = 0; i < 2; i++) {
     const g = legs[i]; g.rotation.x += -q.paws * 0.7 - q.lift * 0.75 - L.foot[i] * 0.7 + q.tuck * 0.5; g.position.y += q.lift * 0.28 + q.tuck * 0.3; g.position.z += q.paws * 0.4; g.rotation.z += (i ? 1 : -1) * 0.3 * max(0, w);
   }
   if (id === 'lastgulp' && b.t < b.W) { const beat = sin(b.t * 9) > 0 ? 1 : 0; legs[beat].position.y += 0.22 * clamp01(b.t); }              // it stamps while it draws breath
-  const down = clamp01((abs(rol) - 1.6) / 0.8);
-  if (down > 0) {                                                                              // on its back it kicks; when it is dying, more and more faintly
-    const kick = down * (e._dying ? max(0, 1 - (e._deathT - 1.9) / 1.1) : 1);
+  const down = clamp01((abs(rol) - 0.8) / 0.4);
+  if (down > 0) {                                                                              // on its side it kicks
+    const kick = down;
     for (let i = 0; i < 2; i++) legs[i].rotation.x += 0.55 * kick * sin(a.t * 11 + i * 2.6);
     p.jaw.rotation.x += 0.12 * kick * sin(a.t * 6.5); R.rotation.x += 0.05 * kick * sin(a.t * 4.6);
   }
   p.jaw.rotation.x += 0.05 + max(0, q.jaw + 0.26 * gulp + 0.16 * daze * sin(L.dizzy * 6.3)) + 0.05 * L.tired * (1 + breath) + 0.12 * abs(lean); p.jaw.scale.y *= 1 + 0.45 * q.puff + 0.22 * gulp + 0.05 * breath;
-  const blinkT = (a.t + 1.3) % 4.7, lid = max(a.dorm, blinkT < 0.2 ? 0.9 * sin(blinkT / 0.2 * PI) : 0, clamp01(q.lid), 0.85 * smooth(L.scare / 0.1), 0.22 * L.tired);
+  const blinkT = (a.t + 1.3) % 4.7, lid = max(dorm, blinkT < 0.2 ? 0.9 * sin(blinkT / 0.2 * PI) : 0, clamp01(q.lid), 0.85 * smooth(L.scare / 0.1), 0.22 * L.tired);
   for (const eye of p.eyes) { eye.scale.y *= 1 - 0.92 * min(1, lid); eye.rotation.y += L.lookY * 0.85; eye.rotation.x += L.lookX; }
   // the flower and the thorns show how far the fight has gone
   const bl = a.bloom, open = 1 - 0.45 * L.tired;
-  p.flower.scale.multiplyScalar(0.7 + 1.15 * bl); p.flower.rotation.x += 0.5 * L.tired - 0.2 * lean; p.flower.rotation.z += sin(a.t * 30) * 0.13 * q.petal + 0.1 * L.tip.v;
+  p.flower.scale.multiplyScalar(0.75 + 0.6 * bl); p.flower.rotation.x += 0.5 * L.tired - 0.2 * lean; p.flower.rotation.z += sin(a.t * 30) * 0.13 * q.petal + 0.1 * L.tip.v;
   for (let i = 0; i < 6; i++) { const f = p.petals[i]; f.rotation.x += -1.35 + 1.25 * bl * open + 0.5 * L.tired * (i % 2) + sin(a.t * 2 + i) * 0.04; if (i === 1 || i === 4) f.scale.multiplyScalar(max(0.001, 1 - smooth((L.tired - 0.25) / 0.6))); }
   p.thorns.visible = bl > 0.03; const back = 1 + 1.7 * (bl - 1) * (bl - 1) * (bl - 1) + 0.7 * (bl - 1) * (bl - 1);
   p.thorns.scale.multiplyScalar(0.62 + 0.38 * max(0, back) + 0.05 * q.puff);
@@ -143,7 +145,8 @@ function bramblemaw(e, rig, a) {
     const k = b.t < b.W ? (b.t - b.W + 0.09) / 0.09 : b.t < b.W + b.act ? 1 : 1 - smooth((b.t - b.W - b.act) / 0.25);
     p.tongue.visible = true; p.tongue.scale.z *= max(0.05, a.reach * k * k / S);
   }
-  if (e._dying && e._deathT > 3.1) { const k = smooth((e._deathT - 3.1) / 1.1); R.position.y -= 5.6 * S * k; if (!L.sunk) { L.sunk = true; spawn('dust', { x: e.x, z: e.z, radius: 4 }); } }      // the marsh takes it back, whole
+  if (e._dying && e._deathT > 4.2) R.position.y -= 11 * S * smooth((e._deathT - 4.2) / 3.6) * 1.05;      // the marsh takes it back, whole, slowly
+  bramble.live(e, rig, a, dt, b, q, L);
 }
 
 // ---- Noctyra: she hangs in the air, so her weight shows in the lean, the turn of the waist and the cloth that comes after ----------
@@ -186,12 +189,12 @@ function noctyra(e, rig, a) {
   const L = lifeOf(e, () => ({ M: mover(NOCT), bank: spring(40, 9), tilt: spring(40, 9), drag: spring(30, 6), swirl: spring(26, 5), yaw: null, whirl: 0 })), dt = common(e, a, L, 3.4), M = L.M, p = rig.p, R = rig.root, S = rig.baseScale || 1, d = a.dorm;
   const b = blowOf(e), id = b.on ? b.a.id : '';
   if (e._dying) {
-    if (!L.dead) { L.dead = true; e._deathDur = 4.4; }
+    if (!L.dead) { L.dead = true; e._deathDur = 7.4; }
     const t = e._deathT;
     if (t < 0.7) M.hold('fall0', { pitch: -0.55, fwd: -0.9, aLz: -1.6, aRz: 1.5, up: 0.3, wing: 0.9, star: 2.4 }, 0.4);
-    else if (t < 2.1) M.hold('fall1', { ...NOCT_DOWN, star: 1.6 }, 0.6);
+    else if (t < 2.5) M.hold('fall1', { ...NOCT_DOWN, star: 1.6 }, 0.6);
     else M.hold('fall2', { up: 0.9, pitch: -0.28, aLz: -1.1, aRz: 1.1, wing: 1.2, star: 3 }, 0.9);           // the light leaves her
-    if (t > 0.95 && !L.thud) { L.thud = true; shake(0.3, 0.35); spawn('ring', { x: e.x, z: e.z, radius: 6, speed: 9, dur: 0.6, width: 0.8 }); }
+    if (t > 0.95 && !L.thud) { L.thud = true; shake(0.3, 0.35); }
   } else if (e._stun) { if (e.staggerT > 2.6) L.over = true; if (L.over && e.staggerT > 0.5) M.hold('kneel', NOCT_DOWN, 0.36); else M.hold('reel', L.over ? NOCT_TIRED : NOCT_REEL, L.over ? 0.45 : 0.12); }
   else {
     L.over = false;
@@ -241,7 +244,8 @@ function noctyra(e, rig, a) {
   }
   p.halo.rotation.z += sin(a.t * 0.7) * 0.05 + 0.35 * L.tired; p.halo.position.y += sin(a.t * 1.6 + 1) * 0.03 - 0.1 * L.tired; p.halo.scale.multiplyScalar(1 + 0.8 * q.halo);
   p.star.scale.multiplyScalar(max(0.2, 1 + sin(a.t * (4 + 5 * L.tired)) * (0.12 + 0.3 * L.tired) + 0.6 * a.intro + q.star));
-  if (e._dying && e._deathT > 2.9) { const k = 1 - smooth((e._deathT - 2.9) / 1.4); R.position.y += (1 - k) * 2.6; R.scale.x *= max(0.001, k); R.scale.z *= max(0.001, k); R.scale.y *= max(0.001, 0.4 + 0.6 * k); }
+  if (e._dying && e._deathT > 3.2) { const t = e._deathT, k = 1 - smooth((t - 5) / 2.3); R.position.y += 9 * smooth((t - 3.2) / 4.2); R.scale.multiplyScalar(max(0.001, k)); }      // she goes up again, a little way
+  noct.live(e, rig, a, dt, b, q, L);
 }
 
 /** A foe as big as a house can stand between the camera and the hero: then it is seen through, softly, and is solid again right after. */
@@ -270,4 +274,4 @@ export function seeThrough(e, rig, dt) {
 
 /** soft: enemies.js leaves its fall to this file. ownPose: its stagger too. */
 const own = (f) => (e, rig, a) => { rig.soft = rig.ownPose = true; f(e, rig, a); };
-export function install({ ANIM }) { ANIM.bramblemaw = own(bramblemaw); ANIM.noctyra = own(noctyra); ANIM.sentinel = own(sentinel); }
+export function install({ ANIM, BUILD }) { BUILD.bramblemaw = bramble.build; BUILD.noctyra = noct.build; ANIM.bramblemaw = own(bramblemaw); ANIM.noctyra = own(noctyra); ANIM.sentinel = own(sentinel); }

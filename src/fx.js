@@ -1944,6 +1944,11 @@ function geoFrostArrow() {
   ]);
 }
 function geoOrb() { return new THREE.IcosahedronGeometry(1, 1); }
+function geoYarn() {
+  const strand = new THREE.TorusGeometry(0.17, 0.016, 6, 18);
+  return mergeGeometries([part(new THREE.SphereGeometry(0.17, 16, 12), '#a34182', {}),
+    ...Array.from({ length: 8 }, (_, i) => part(strand, i % 2 ? '#fe97af' : '#ffca96', { ry: i * 0.4, rx: 0.35 }))]);
+}
 function geoPebble() { return part(new THREE.DodecahedronGeometry(0.17, 0), '#a39c90', { sy: 0.85 }); }
 function geoGlob() {
   return mergeGeometries([part(new THREE.IcosahedronGeometry(0.3, 1), '#3fa7ff', {}), part(new THREE.IcosahedronGeometry(0.1, 0), '#e9fbff', { x: 0.1, y: 0.16, z: 0.12 })]);
@@ -1963,6 +1968,7 @@ const VDEF = {
   frostArrow: { geo: geoFrostArrow, kind: 1, ol: 0.0127, size: 1.6,  spin: 0, tumble: 0, wobble: 0, halo: 1.3, tail: 3.2, tw: 0.2,  trail: 1, emis: '#7fd8ff' },
   voltOrb:    { geo: geoOrb,        kind: 2, ol: 0,      size: 0.2,  spin: 0, tumble: 0, wobble: 0, halo: 1.1, tail: 1.0, tw: 0.24, trail: 2 },
   voltOrbBig: { geo: geoOrb,        kind: 2, ol: 0,      size: 0.34, spin: 0, tumble: 0, wobble: 0, halo: 1.9, tail: 1.3, tw: 0.4,  trail: 2 },
+  yarn:       { geo: geoYarn,       kind: 0, ol: 0.009, size: 1, spin: 7, tumble: 1, wobble: 0, halo: 0, tail: 1.4, tw: 0.035, trail: 0 },
   pebble:     { geo: geoPebble,     kind: 0, ol: 0.0137, size: 1,    spin: 9, tumble: 1, wobble: 0, halo: 0,   tail: 0.6, tw: 0.1,  trail: 0 },
   tideGlob:   { geo: geoGlob,       kind: 0, ol: 0.0149, size: 1,    spin: 0, tumble: 0, wobble: 1, halo: 0,   tail: 0.9, tw: 0.22, trail: 3 },
   glassShard: { geo: geoShard,      kind: 1, ol: 0.0157, size: 1,    spin: 8, tumble: 0, wobble: 0, halo: 0.9, tail: 1.5, tw: 0.14, trail: 0, emis: '#bfefff' },

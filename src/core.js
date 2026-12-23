@@ -967,7 +967,7 @@ export function unlockHero(heroId) {
   const h = G.party.heroes[heroId];
   if (!h || h.unlocked) return false;
   h.unlocked = true; h.xp = 0; h.energy = 0;
-  if (G.party.members.indexOf(heroId) < 0 && G.party.members.length < C.MAX_PARTY) G.party.members.push(heroId);
+  // Story unlocks never replace or expand the player's chosen roster.
   h.hp = heroStats(heroId).maxHp;
   emit('hero:unlocked', { heroId, index: G.party.members.indexOf(heroId) });
   return true;
@@ -1141,6 +1141,8 @@ export function applySave(data) {
     G.party.members = G.party.members.filter((id) => G.party.heroes[id] && G.party.heroes[id].unlocked);
     if (G.party.members.length === 0) { G.party.heroes.sorrel.unlocked = true; G.party.members = ['sorrel']; }
     G.party.active = clamp(G.party.active | 0, 0, G.party.members.length - 1);
+    // Keep the active character of older party saves, even when loading after a knockout.
+    G.party.members = [G.party.members[G.party.active]]; G.party.active = 0;
     for (const id of HERO_IDS) { const h = G.party.heroes[id]; h.skillCd = 0; h.ultCd = 0; if (!weaponByUid(h.weapon)) h.weapon = grant('weapon:' + HEROES[id].startWeapon, 1, 'start', { silent: true }).uid; }
     if (!anyHeroAlive()) for (const id of G.party.members) G.party.heroes[id].hp = Math.round(heroStats(id).maxHp * 0.5);
     if (G.party.heroes[G.party.members[G.party.active]].hp <= 0) G.party.active = G.party.members.findIndex((id) => G.party.heroes[id].hp > 0);

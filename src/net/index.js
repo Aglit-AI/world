@@ -44,14 +44,14 @@ const net = {
   get canTalk() { return joined; }, get hasMates() { return [...mates].some((s) => heroes.get(s)); }, get ears() { return ears; }, setEars,
   /** The hour, for everybody in the room. */
   setTime: (h) => joined && link.send({ t: 'time', h }),
-  wild: (t, o) => joined && link.send({ t, ...o }),            // hits, food and my pet (src/wildlife/bond.js, pets.js)
-  vh: (o) => joined && link.send({ t: 'vh', ...o }),           // blows at villagers (src/townlife/)
   ride: (o) => joined && link.send({ t: 'ride', ...o }),       // my Cat Horse (src/mount/)
+  vh: (o) => joined && link.send({ t: 'vh', ...o }),           // blows at villagers (src/townlife/)
   rs: (o) => joined && link.send({ t: 'rs', ...o }),           // walls and ramps that snap (src/raise/)
   kv: (o) => joined && link.send({ t: 'kv', ...o }),           // the slime factory (src/kevins/)
   st: (o) => joined && link.send({ t: 'st', ...o }),           // Kaya and Toro (src/strays/)
   sea: (o) => joined && link.send({ t: 'sea', ...o }),         // skiffs and ice (src/sea/)
   cy: (o) => joined && link.send({ t: 'cy', ...o }),           // what I carry (src/carry/)
+  wild: (t, o) => joined && link.send({ t, ...o }),            // hits, food and my pet (src/wildlife/bond.js, pets.js)
   gear: (o) => joined && link.send({ t: 'gear', ...o }),       // making, mending and breaking (src/craft/)
   inv: (o) => joined && link.send({ t: 'inv', ...o }),         // inventions (src/invent/)
   hr: (o) => joined && link.send({ t: 'hr', ...o }),           // time powers (src/hours/)
@@ -80,7 +80,7 @@ export function init(c) {
 // ---- who I am ------------------------------------------------------------------------------------------------------------
 function prof() {
   const gear = (i) => (i ? (i.design ? [i.id, i.level, i.design] : [i.id, i.level]) : null), out = [];      // a forged weapon tells its design: the server works out its strength
-  for (const id of HERO_IDS) { const h = G.party.heroes[id]; if (h && h.unlocked) out.push({ id, lv: h.level, w: gear(weaponByUid(h.weapon)), c: gear(relicByUid(h.relics.charm)), s: gear(relicByUid(h.relics.sigil)), sk: h.skillLv || 1, ul: h.ultLv || 1 }); }
+  for (const id of G.party.members) { const h = G.party.heroes[id]; if (h && h.unlocked) out.push({ id, lv: h.level, w: gear(weaponByUid(h.weapon)), c: gear(relicByUid(h.relics.charm)), s: gear(relicByUid(h.relics.sigil)), sk: h.skillLv || 1, ul: h.ultLv || 1 }); }
   return out;
 }
 const open = () => Object.keys(BOSSES).filter((id) => { const wb = G.world.bosses[id]; return checkCond(BOSSES[id].requires) && (!wb || !(wb.kills > 0) || G.time.day - (wb.day || 0) >= (BOSSES[id].respawnDays || 1)); });
@@ -113,7 +113,7 @@ function started() {
   waitPlay = false;
   if (joined) leave();
   const kept = link.kept(), asked = cleanCode(new URLSearchParams(location.search).get('room') || '');
-  if (kept && (!asked || asked === kept.room)) { returning = kept.room; link.back(kept, kit()); return; }
+  if (kept && (!asked || asked === kept.room)) { returning = kept.room; link.back(kept, { ...kit(), name: panel.nameToUse() }); return; }
   const mate = String(new URLSearchParams(location.search).get('with') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
   held = false; told = false; autoWait = FIRST_WAIT;
   if (asked && mate) { auto = false; join(asked, panel.nameToUse(), '', mate); return; }     // a friend's invite: straight into their world
@@ -192,7 +192,6 @@ function welcome(m) {
 function snapshot(s) { if (!joined) return; heroes.sample(s.time, s.players); mobs.sample(s.time, s.enemies); }
 
 const HEAR = {
-  wb(m) { emit('net:wb', m); },                        // great foes together: src/worldboss/share.js
   in(m) { const f = heroes.add(m); if (m.f) mates.add(m.p); else mates.delete(m.p); f.hidden = hidden(m.p); panel.line(m.n + (m.f ? ' has come to play with you.' : ' has arrived.')); panel.refresh(); },
   out(m) { mates.delete(m.p); const f = heroes.get(m.p); if (f) panel.line(f.name + (m.why === 'lost' ? ' lost the way.' : m.why === 'removed' ? ' was sent away.' : ' has left.')); heroes.drop(m.p); panel.refresh(); },
   idle(m) { const f = heroes.get(m.p); if (!f) return; f.idle = !!m.on; panel.refresh(); },     // shown on their name tag and in the list, not as a line each time
@@ -205,8 +204,6 @@ const HEAR = {
   bike(m) { emit('net:bike', m); },                    // somebody holds up one of the two on bikes: src/riders/
   shape(m) { emit('net:shape', m); },                  // being a creature: src/shapes/
   gest(m) { if (!muted(m.p)) emit('net:gest', m); }, gestask(m) { if (!muted(m.p)) emit('net:gest', m); }, gestno(m) { emit('net:gest', m); }, emo(m) { if (!muted(m.p)) emit('net:gest', m); },     // gestures/
-  wild(m) { emit('net:wild', m); }, wpet(m) { const f = heroes.get(m.p); if (f) f.pt = m.k ? { k: m.k, b: m.b } : null; },     // wild animals and pets: src/wildlife/
-  vh(m) { emit('net:vh', m); },                        // villagers' health: src/townlife/
   ride(m) { const f = heroes.get(m.p); if (f) f.rd = m.r ? { k: m.k, r: m.r } : null; },     // their Cat Horse: src/mount/friends.js
   emote(m) { if (muted(m.p)) return; heroes.emote(m.p, m.id); panel.emoted(m.p, m.id); },
   tp(m) { heroes.jump(m.p, m.x, m.y, m.z); },
@@ -216,15 +213,20 @@ const HEAR = {
   mob: mobs.group, gone: mobs.gone, sim: mobs.sim, h: mobs.struck, hp: mobs.health, sts: mobs.statuses, foe: mobs.foe, kill: mobs.kill, camp(m) { mobs.campCleared(m); if (CAMP_MAP[m.id] && !(m.who || []).includes(link.you) && need().includes(m.id)) panel.line('Others cleared ' + CAMP_MAP[m.id].name + '. It fills up again for your story once nobody stands near it.'); }, boss: mobs.boss, lure: mobs.lured,
   mark(m) { if (muted(m.p)) return; pins = pins.filter((p) => p.slot !== m.p); pins.push({ slot: m.p, x: m.x, z: m.z, t: 14 }); const y = Math.max(heightAt(m.x, m.z), 0), o = { x: m.x, y, z: m.z, color: heroes.colorOf(m.p), radius: 0.8 }; spawnFx('pillar', { ...o, dur: 1.4 }); spawnFx('ring', { ...o, radius: 2.4, dur: 0.6 }); panel.pinned(m.p); },
   revive(m) { revived(m); },
+  parry(m) { emit('net:parry', m); },                  // somebody turned a blow: src/timing/
+  carshiv(m) { emit('net:carshiv', m); },              // somebody holds up Carshiv: src/carshiv/
   heal(m) { emit('net:heal', m); }, healno(m) { emit('net:heal', m); },     // potions and healing skills: src/potions/
   cy(m) { emit('net:cy', m); },                        // who carries what: src/carry/share.js
   fit(m) { emit('net:fit', m); },                      // looks, forged weapons, fishing: src/wardrobe/share.js
-  sea(m) { emit('net:sea', m); },                      // skiffs and frozen water: src/sea/
   jichen(m) { emit('net:jichen', m); },                  // the healer's answer: src/healer/
   ff(m) { emit('net:duel', m); }, blow(m) { emit('net:duel', m); }, struck(m) { emit('net:duel', m); }, fell(m) { emit('net:duel', m); },     // friendly fire: src/duel/
+  vh(m) { emit('net:vh', m); },                        // villagers' health: src/townlife/
   rs(m) { emit('net:rs', m); },                        // walls and ramps that snap: src/raise/
   kv(m) { emit('net:kv', m); },                        // the slime factory: src/kevins/
   st(m) { emit('net:st', m); },                        // Kaya and Toro: src/strays/
+  sea(m) { emit('net:sea', m); },                      // skiffs and frozen water: src/sea/
+  wb(m) { emit('net:wb', m); },                        // great foes together: src/worldboss/share.js
+  wild(m) { emit('net:wild', m); }, wpet(m) { const f = heroes.get(m.p); if (f) f.pt = m.k ? { k: m.k, b: m.b } : null; },     // wild animals and pets: src/wildlife/
   vil(m) { emit('net:vil', m); },                      // player villages: src/village/
   gear(m) { emit('net:gear', m); },                    // making and mending: src/craft/
   inv(m) { emit('net:inv', m); },                      // inventions: src/invent/
@@ -236,8 +238,6 @@ const HEAR = {
   visit(m) { emit('net:visit', m); },                  // guests at home: src/visit/
   bldmap: toBuild, bldset: toBuild, bldwho: toBuild, bldno: toBuild, bldsteps: toBuild,
   no(m) { if (m.code === 'call') emit('toast', { text: m.m, kind: 'warn' }); else if (m.code === 'chat' || m.code === 'phrase') panel.line(m.m); else panel.said(m.m, m.code); },
-  parry(m) { emit('net:parry', m); },                  // somebody turned a blow: src/timing/
-  carshiv(m) { emit('net:carshiv', m); },              // somebody holds up Carshiv: src/carshiv/
 };
 function message(m) {
   const fn = Object.hasOwn(HEAR, m.t) ? HEAR[m.t] : null;

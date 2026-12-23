@@ -15,6 +15,7 @@
 //   7. init / events / public API
 // =============================================================================
 import * as THREE from 'three';
+import { wings } from './shapes/flight.js';
 import {
   G, C, TAU, on, emit, clamp, clamp01, lerp, damp, dampAngle, angleDelta, wrapAngle, smoothstep, dist2, yawTo,
   TERRAIN, heightAt, normalAt, slopeAt, surfaceAt, raycastTerrain, updraftAt,
@@ -1400,10 +1401,14 @@ function setAnim(h, name, op) {
   h.blendDur = blend;
   h.animSpeed = op && op.speed !== undefined ? op.speed : 1;
   if (op && op.dur > 0) h.animSpeed = len / op.dur;
-  h.kiteOn = name === 'glide';
+  h.kiteOn = false; // The feather wings now open during a glide.
 }
 
 function updateHumanoid(h, dt, move01) {
+  if (h.kite) {
+    h.flap ??= wings(h.root, 1.65, undefined, 0.73);
+    h.flap(dt, h.anim);
+  }
   h.time += dt;
   h.stepped = 0;
   const def = h.animDef || ANIMS.idle, p = h.target;
@@ -2645,6 +2650,9 @@ function onGameStart() {
     setAnim(h, 'idle', { restart: true });
     setStowed(h, true);
   }
+  // Discard the close-up title lens and any drag/scroll from the picker.
+  G.cam.fov = baseFov();
+  G.intent.lookX = G.intent.lookY = G.intent.zoom = 0;
   CAM.snap = true;
   refreshLabel();
 }
@@ -2656,7 +2664,7 @@ export function init(ctx) {
   S.ready = true;
   on('game:start', onGameStart);
   on('boot:ready', () => { const id = activeHeroId(); getModel(HEROES[id] ? id : 'sorrel'); });   // title screen: load the first hero's anime body before play starts
-  on('equip:changed', (e) => { if (e && e.heroId) applyWeaponTint(e.heroId); });
+  on('equip:changed', (e) => { if (e && e.heroId) applyWeaponTint(e.heroId); else for (const id in S.models) applyWeaponTint(id); });
   on('loom:upgraded', () => {
     const ms = maxStamina();
     P.stamina = clamp(P.stamina + Math.max(0, ms - P.maxStamina), 0, ms);

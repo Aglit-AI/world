@@ -4,10 +4,10 @@
 // =============================================================================
 export const ROAD_FOLK = [
   {
-    id: 'quill_haverby', name: 'Quill Haverby', title: 'Scholar of Ruins', age: 29, pace: 1.3, timid: true,
+    id: 'quill_haverby', name: 'Weimoment', title: 'Scholar of Ruins', age: 29, pace: 1.3, timid: true,
     camp: { x: 62, z: 146, yaw: -1.4, cloth: '#efe3c2', stripe: '#77804e' }, home: { x: 61.1, z: 146.2, yaw: -1.4 }, dry: [59.6, 146.4, -1.4],
     day: [[6, 52, 151, -1.3, 'work'], [9.5, 36.4, 157.6, -0.9, 'work'], [12.5, 54.6, 147.6, -2.0, 'eat'], [14, 46.6, 144.6, 2.9, 'watch'], [17.5, 56, 149.6, -1.1, 'work'], [23, 'in']],
-    first: ['Do not move! You are standing on the third century. ... Thank you. It has been through a lot.', 'Haverby. Quill. I study the people who built all this. They left four thousand steps, nine doors, and not one single note.'],
+    first: ['Do not move! You are standing on the third century. ... Thank you. It has been through a lot.', 'Weimoment. I study the people who built all this. They left four thousand steps, nine doors, and not one single note.'],
     hello: ['I have a new theory. It is just like the old theory, but with more arrows.', 'Do you know what a "loom-stair" is? No? Nor do I! Isn\'t it wonderful?', 'I have ink on my face, have I not. Which side? ... Both.'],
     morning: 'Low sun is best for carvings. By noon the walls stop talking.',
     evening: 'Just one more page. I said that at sunset. And at the sunset before.',
@@ -30,7 +30,7 @@ export const ROAD_FOLK = [
     ],
     gift: ['lore_folio', 2],
     chats: [
-      { with: 'rook_dannick', reach: 9, lines: ['Rook, would you hit this wall for me?', 'Why?', 'To hear if it is hollow.', '... It was.'] },
+      { with: 'rook_dannick', reach: 9, lines: ['Timilian, would you hit this wall for me?', 'Why?', 'To hear if it is hollow.', '... It was.'] },
       { with: 'nomi_larkwell', reach: 9, lines: ['That story of yours has a date wrong.', 'Stories do not have dates, dear. They have weather.', 'I will write that down. Under protest.'] },
     ],
   },
@@ -61,15 +61,15 @@ export const ROAD_FOLK = [
     gift: ['lantern_cake', 2],
     chats: [
       { with: 'quill_haverby', reach: 9, lines: ['What does that wall say, dear?', '"No entry on feast days."', 'Oh, that is a terrible ending.'] },
-      { with: 'rook_dannick', reach: 9, lines: ['Was the bridge on fire on both sides, Rook, or one?', 'There was no fire.', 'Both sides, then.'] },
+      { with: 'rook_dannick', reach: 9, lines: ['Was the bridge on fire on both sides, Timilian, or one?', 'There was no fire.', 'Both sides, then.'] },
     ],
   },
   {
-    id: 'rook_dannick', name: 'Rook Dannick', title: 'Road Guard, Retired', age: 59, pace: 1.2, tough: true,
+    id: 'rook_dannick', name: 'Timilian', title: 'Carved Wooden Guard', age: 59, pace: 1.2, tough: true,
     fighter: { tool: 'shield', atk: 20, cd: 1.5, reach: 0.4, cap: 100, anims: ['n2', 'n3'], line: 'Road is closed! Turn around!', provoke: 'I am retired. Do not make me come back to work.' },
     camp: { x: 70, z: 127, yaw: -1.2, cloth: '#d6d2c4', stripe: '#4d5c80' }, home: { x: 69.1, z: 127.3, yaw: -1.2 }, dry: null,
     day: [[4.5, 61.6, 131.6, -2.3, 'watch'], [8, 49.6, 147.6, 2.8, 'watch'], [12.2, 56, 143.6, 0.7, 'eat'], [14, 48.4, 150.4, 2.4, 'watch'], [18.2, 59.6, 142, -2.4, 'rest'], [21.5, 58.6, 134, 2.7, 'watch'], [23.5, 'in']],
-    first: ['Halt. ... Sorry. Habit. Go on, then.', 'Rook Dannick. I guarded the Crown road for thirty-one years. I am retired. I just happen to be standing here.'],
+    first: ['Halt. ... Sorry. Habit. Go on, then.', 'Timilian. I guarded the Crown road for thirty-one years. I am retired. I just happen to be standing here.'],
     hello: ['All quiet. I do not trust it.', 'Eleven people through today. One was a goat.', 'You slouch. It is a target. Stand up. Good.'],
     morning: 'Road is clear to the arch. Not that I looked.',
     evening: 'I sleep light. Thirty-one years. It does not go away because they give you a clock.',
@@ -88,7 +88,7 @@ export const ROAD_FOLK = [
     story: [
       ['Nomi says a lot.', 'There was a bridge. I stood on it. That is the entire story.'],
       ['... The night the sky cracked, people came down from the Crown. Two hundred or so. Things were following them. The bridge is narrow.', 'I was not brave. I was in the way. There is a difference, and nobody will let me have it.'],
-      ['One of them never came. A little girl. The mother kept counting. I went back up, and the gate was shut. That is why I stand here. If it opens, somebody ought to be on the road.', 'You are going in, are you not. Take this. I carried it up there, and I had no use for it. If you see a red coat, you say Rook is still here.'],
+      ['One of them never came. A little girl. The mother kept counting. I went back up, and the gate was shut. That is why I stand here. If it opens, somebody ought to be on the road.', 'You are going in, are you not. Take this. I carried it up there, and I had no use for it. If you see a red coat, you say Timilian is still here.'],
     ],
     gift: ['phial_of_dawn', 2],
     chats: [
@@ -97,11 +97,11 @@ export const ROAD_FOLK = [
     ],
   },
   {
-    id: 'magda_thole', name: 'Magda Thole', title: 'Keeper of the South Light', age: 55, pace: 1.3, tough: true,
+    id: 'magda_thole', name: 'Liz', title: 'Lighthouse Bear', age: 55, pace: 1.3, tough: true,
     fighter: { tool: 'boathook', atk: 16, cd: 1.3, reach: 1.0, cap: 80, anims: ['n1', 'n2'], line: 'Not on my rocks!', provoke: 'I have shouted down gales. Try me.' },
     camp: { x: -158, z: 431, yaw: 0.7, cloth: '#eef0ee', stripe: '#c8453c' }, home: { x: -157.4, z: 431.7, yaw: 0.7 }, dry: null,
     day: [[5, -154, 437.6, 0.3, 'work'], [9, -158.6, 440.6, -0.6, 'watch'], [12, -155.4, 434.8, 1.4, 'eat'], [14, -160.6, 436, -1.2, 'work'], [17.5, -154.4, 440, 0.2, 'watch'], [23, 'in']],
-    first: ['SHE IS A GOOD LIGHT! Sorry. SORRY. I am used to the wind.', 'Magda Thole. That tower is mine. Three hundred and twelve steps. I know, because my knees keep the count.'],
+    first: ['SHE IS A GOOD LIGHT! Sorry. SORRY. I am used to the wind.', 'Liz. That tower is mine. Three hundred and twelve steps. I know, because my knees keep the count.'],
     hello: ['Two sails this morning. One waved. I waved back. That is a full day.', 'I dreamed the light went out. So I got up and stood next to it.', 'Company! I had a speech ready. I gave it to a gull.'],
     morning: 'Lamp out, curtains drawn, kettle on. The sea can look after herself until dusk.',
     evening: 'There she goes. Once round every nine seconds. Somebody out there just breathed out.',
@@ -126,15 +126,15 @@ export const ROAD_FOLK = [
     chats: [{ with: 'cobb_merriday', reach: 9, lines: ['What is today\'s tea, then?', 'Smoke, sea salt and a little orange.', 'You have made a cup of my coat.'] }],
   },
   {
-    id: 'cobb_merriday', name: 'Cobb Merriday', title: 'Travelling Tea Seller', age: 22, pace: 1.25, timid: true,
+    id: 'cobb_merriday', name: 'Jon', title: 'Travelling Coffee Maker', age: 22, pace: 1.25, timid: true,
     camp: { x: -166, z: 426, yaw: 0.9, cloth: '#fdf0dc', stripe: '#8aa86a' }, home: { x: -165.3, z: 426.6, yaw: 0.9 }, dry: [-164.1, 427.5, 0.9],
     day: [[6, -162, 429.6, 1.0, 'work'], [10, -157.2, 436.4, 0.6, 'chat'], [13.5, -163.4, 432.4, 0.9, 'eat'], [15, -160.4, 430, 1.4, 'work'], [19, -161.4, 432.8, 0.8, 'rest'], [22, 'in']],
-    first: ['Tea? Do not answer yet. Let me look at you. ... Peppermint, no sugar, and somebody has been unkind to you. I will put sugar in.', 'Cobb Merriday! Merriday\'s Moving Teas! It moves because I do!'],
+    first: ['Coffee? Do not answer yet. Let me look at you. ... Light roast, no sugar, and somebody has been unkind to you. I will put sugar in.', 'I’m Jon. I grind the beans by hand. Want a cup of Bellpress Coffee?'],
     hello: ['Kettle is on. Kettle is always on. It is on my BACK.', 'I am on my way to the village! I have been on my way for a month. The view here is very good.', 'One lump or two? It is a trick question. It is honey.'],
     morning: 'The first cup is for the road. You pour it out, and you say thank you.',
     evening: 'Chamomile o\'clock. It is the law. My law.',
     weather: { rain: 'Free hot water! From the SKY!', storm: 'I am a man with a large metal-rimmed pot on his back. I shall be in my tent.', mist: 'It is as though the whole coast is a cup, and somebody has breathed on it.', clear: 'Iced tea weather! I have no ice. Warm iced tea weather!' },
-    barks: ['Tea! Hot! Moving!', 'Clink, clink. That is the sound of business.', 'Three minutes. Not four. FOUR is a crime.', 'Who wants to smell a leaf?'],
+    barks: ['Fresh coffee!', 'Clink, clink. That is the sound of business.', 'Three minutes. Not four. FOUR is a crime.', 'Who wants to smell a leaf?'],
     doing: { work: ['Warm the cup first. We are not animals.'], eat: ['Biscuit. Tea. Biscuit. Tea. Balance.'], rest: ['Sit, sit. The pot is heavy, but the company is not.'] },
     gear: { any: 'All that for hitting things? And nothing for stirring?', fine: 'I can see my face in it! I look tired. I look handsome, but tired.', focus: 'Can you keep a cup warm with that? You CAN? Marry my sister.' },
     gossip: ['Hesper on the mountain has a tea recipe that he will not sell me. I walked up there twice. He gave me soup both times.', 'A quiet lady in Glimmerfen buys nothing, and drinks three cups, and then tells you what is wrong with your liver. She is always right.', 'The man with the bees and the man with the mill take the same tea. They do not know that. I have not said.'],
@@ -143,8 +143,8 @@ export const ROAD_FOLK = [
       { item: 'sunberry', n: 6, text: 'Dried Sunberries, a pinch of smoke. It is going to be my famous blend. I need six, and also fame.', where: 'Wherever there is a warm hill.', thanks: 'I will name it after you! What is your name in tea? Never mind. "The Visitor".' },
       { item: 'fen_lotus', n: 1, text: 'One Fen Lotus makes nine cups, and nine people who suddenly remember where they left things.', where: 'Glimmerfen, when it rains.', thanks: 'Oh! OH. I left my other shoe in Dwampville!' },
     ],
-    shop: { name: 'Merriday\'s Moving Teas', stock: [{ item: 'fen_lotus_tea', price: 150, stock: 3 }, { item: 'frostmint', price: 36, stock: 3 }, { item: 'honey_pine_brittle', price: 145, stock: 2 }, { item: 'recipe:fen_lotus_tea', price: 480, stock: 1 }] },
-    shopText: 'What teas do you have?',
+    shop: { name: 'Jon\'s Coffee Cart', stock: [{ item: 'cafe_coffee', price: 30, stock: 6 }, { item: 'fen_lotus_tea', price: 150, stock: 3 }, { item: 'frostmint', price: 36, stock: 3 }, { item: 'honey_pine_brittle', price: 145, stock: 2 }, { item: 'recipe:fen_lotus_tea', price: 480, stock: 1 }] },
+    shopText: 'What are you brewing?',
     storyText: 'Why do you keep moving?',
     story: [
       ['Promise you will not laugh. I am looking for a cup of tea.', 'My gran made it. It had smoke in it, and something sweet, and something like rain. I was five. She died, and nobody had written it down.'],
@@ -152,6 +152,6 @@ export const ROAD_FOLK = [
       ['It was HONEY! PINE honey! I had it on a biscuit! I dropped the biscuit! I made the cup, and I sat down on the road, and I was five years old.', 'And do you know, I thought that I would stop walking then. But somebody else must have lost one, too. Here. Have hers.'],
     ],
     gift: ['fen_lotus_tea', 3],
-    chats: [{ with: 'magda_thole', reach: 9, lines: ['Magda! Has a ship ever stopped for tea?', 'One did. By accident.', 'Did they LIKE it?'] }],
+    chats: [{ with: 'magda_thole', reach: 9, lines: ['Liz! Has a ship ever stopped for tea?', 'One did. By accident.', 'Did they LIKE it?'] }],
   },
 ];
