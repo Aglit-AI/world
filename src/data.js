@@ -613,12 +613,12 @@ export const HEROES = {
     id: 'sorrel', name: 'Sorrel', fullName: 'Sorrel Embergale', title: 'Junior Lantern Warden',
     element: 'ember', weaponType: 'sword', startWeapon: 'wardens_brand',
     base: { hp: 980, atk: 24, def: 48 },
-    bio: 'Newest of the Lantern Wardens and the fastest courier Lanternrest ever had, mostly because she never ' +
-         'remembers to stop. Carries a blade that smoulders when she gets excited, which is always.',
+    bio: 'Newest of the Lantern Wardens and the fastest courier Lanternrest ever had, mostly because he never ' +
+         'remembers to stop. Carries a blade that smoulders when he gets excited, which is always.',
     quote: 'If a lamp has gone out, somebody has to go and light it. Might as well be somebody quick!',
     colors: { primary: '#e8432e', secondary: '#fff1d6', accent: '#ffc83a', ui: '#ff6a3d' },
     model: {
-      height: 1.58, headScale: 1.12, build: 'slim', skin: '#ffe0c4',
+      height: 1.66, headScale: 1.06, build: 'slim', skin: '#ffe0c4',
       hair: { color: '#d9562e', shade: '#a8361e', style: 'spiky', ahoge: true, length: 0.35 },
       eyes: { color: '#ffb020', style: 'wide', brow: 'arched' }, mouth: 'grin',
       outfit: { style: 'jacket', top: '#e8432e', trim: '#ffc83a', bottom: '#3a3a52', boots: '#6b3a2a', gloves: '#3a3a52', accent: '#fff1d6',
@@ -640,14 +640,14 @@ export const HEROES = {
     charged: { anim: 'charged', dur: 0.85, cancel: 0.62, stamina: 20, motion: { t0: 0.05, t1: 0.4, dist: 1.4, hop: 1.0 },
       hits: [{ t: 0.20, mult: 0.62, shape: { type: 'circle', radius: 3.0, offset: 0 }, element: 'none', poise: 20 },
              { t: 0.46, mult: 0.92, shape: { type: 'circle', radius: 3.2, offset: 0 }, element: 'none', poise: 40, heavy: true }],
-      name: 'Rising Wheel', desc: 'Spins up off the ground, slashing everything around her twice.' },
+      name: 'Rising Wheel', desc: 'Spins up off the ground, slashing everything around him twice.' },
     plunge: { mult: 1.5, radius: 3.4, poise: 45 },
     skill: {
       id: 'kindle_rush', name: 'Kindle Rush', cd: 6, energy: 10, element: 'ember',
       anim: 'skill', dur: 0.55, cancel: 0.42, iframes: [0, 0.3], motion: { t0: 0.05, t1: 0.3, dist: 7.5 },
       hits: [{ t: 0.18, mult: 1.6, shape: { type: 'line', length: 8.5, width: 2.6 }, element: 'ember', poise: 35, heavy: true }],
       effects: [{ kind: 'infuse', element: 'ember', dur: 8 }],
-      desc: 'Dashes straight through her foes in a line of fire (160% ATK as Ember). For 8 s afterwards her blade ' +
+      desc: 'Dashes straight through his foes in a line of fire (160% ATK as Ember). For 8 s afterwards his blade ' +
             'stays lit and every sword hit deals Ember damage.',
     },
     ult: {
@@ -1597,7 +1597,7 @@ D.mq1_niv = { lines: [
 ], actions: [['unlockHero', 'niv'], ['flag', 'niv_joined']] };
 D.mq1_end = { lines: [
   ['elder_wick', "I saw it flare up from the porch. Well lit, Sorrel. And you have brought a guest."],
-  ['niv', "Nivienne. Your Warden trampled a week of survey flags. I am staying until she has helped me replace them."],
+  ['niv', "Nivienne. Your Warden trampled a week of survey flags. I am staying until he has helped me replace them."],
   ['sorrel', "She shoots SNOW, Elder! And when my fire hits her frost everything goes FWOOM!"],
   ['elder_wick', "Thawburst, we used to call that. Good. You will want every trick. That lamp did not go out by itself, and neither did the other two."],
   ['elder_wick', "The Gloomkin are being bold because something has them stirred up. Something at the top of the island, I think."],

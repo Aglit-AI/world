@@ -3,9 +3,9 @@ Anime hero bodies and movement: sources and licences
 
 Base avatars (VRM 0.x), licence CC0 1.0 (stated in each file's own VRM metadata: licenseName "CC0", commercial use allowed).
 The author field in all four files is empty; the titles below are the ones in the metadata.
-  sorrel.vrm  from "Vita"               (face skin texture taken from "Victoria Rubin")
+  sorrel.vrm  from "Vita"               (face skin texture taken from "Victoria Rubin"); now used only by some townsfolk
   niv.vrm     from "Victoria Rubin"
-  tock.vrm    from "Sakurada Fumiriya"
+  tock.vrm    from "Sakurada Fumiriya"  (the base of both Tock and Sorrel, sized and dressed apart)
   maren.vrm   from "Sendagaya Shino"
 Changes: thumbnail removed, textures reduced, hair pieces merged, normals of the face shapes dropped (src/anime/tools/shrink-vrm.mjs).
 At load the game recolours hair, eyes, skin and clothes and resizes every body, so each becomes one of our own heroes.

@@ -17,6 +17,9 @@ file, write it under Requests with your team's name; the owner does it and remov
 
 ## Requests
 
+- Start → Together: Sorrel is now a boy (Allen's decision). Please change "since she was little" to "since he was little" in
+  `server/voice/personas.mjs` (Maren's `me`), and "What was Sorrel like when she was small?" to "...when he was small?" in
+  `src/talk/lines.js`. If voices are picked per character, give Sorrel a young male voice.
 - Connector  Own world: Lucas (`src/creator/lucas.js`, `ask.js`) reads `G.sys.link.state()` for `{open, connected, name, busy}`
   when it exists, shows a Connect button only if `G.sys.link.connect` exists, and listens for a `link:changed` event.
   Until then he says nothing is connected. Please provide these, or write here the names you chose and we will follow.
