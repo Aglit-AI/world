@@ -13,6 +13,7 @@ file, write it under Requests with your team's name; the owner does it and remov
 | Music (also Townsfolk) | `src/barks.js`, `src/townfight.js`, `src/enemies.js` |
 | Mobile (also Timing) | `src/timing/`, `mobile/`, `src/touch*.js`, `touch.css` |
 | Builders | `BUILD.md`, `src/build/`, `server/build.mjs`, `tools/map-default.mjs`, the start-area map data |
+| Temples | `TEMPLES.md`, `src/temples/`, `src/worldboss/` |
 | Performance | `PERF.md`, `tools/perf*` (measures only; fixes go through the owners) |
 | Coordination | releases, `CONTRACT.md`, `TEAMS.md` table, the shared files' overall shape, anything not listed |
 
@@ -63,3 +64,14 @@ file, write it under Requests with your team's name; the owner does it and remov
   "hard going" warning (948). Please show writs with `dangerFor(w.level, heroId)` from `src/gear.js` (gives `{word, gap, tone}`,
   for example "Hard"), drop the number on pieces, and let hard going use the same `gap`. In `src/hunt.js` the xp chips and
   `grantPartyXp` can go: `rewardsOf` already returns `xp: 0`. Damage for shared rooms comes later as pure functions in `src/gearmath.js`.
+- Townsfolk → Together (no hurry): in towns, fighters such as Ilse, Brannoc, Pella and Hesper now defend the village, others go
+  indoors, and anyone pushed too far sits down exhausted until helped up (`src/townfight.js`). Hitting a villager earns a warning,
+  a shove and a few light blows. All of it is local only and switches itself off while `coop.on`, so rooms see plain villagers.
+  To share it, the host would need to own each townsperson's state (`post`, `fight`, `flee`, `inside`, `tired`), their position and
+  who they fight, and send it to guests; a guest's blow on a villager or "Help up" would go to the host as an action, and the host
+  would keep each villager's hit count and calm-down timer. `G.sys.townfight.recs` lists the state there is to send.
+- Townsfolk → Own world: the companion slime (`companion()` in `src/pet/index.js`) now stands up for itself with no change on
+  your side: when a monster is in reach it puffs up, hops and bumps it for a small fixed amount, and is left alone while carried
+  or hidden. Nothing in `src/pet/` was edited. If you add companions who walk about as NPCs, give the definition `fighter: {tool,
+  atk, cd, reach}` (fixed numbers, no level; anything left out takes the modest hero default). Without it such a companion keeps
+  out of fights like a villager. Children and anyone with `timid: true` never fight.
