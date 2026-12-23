@@ -1,0 +1,42 @@
+# Aglit World
+
+**Aglit World: Shards of the Hollow Sky** is an original open-world action RPG that runs in the browser. You explore a
+hand-built island as a party of four heroes, combine six elements, fight camps and giant beasts, and relight the lamps
+that hold up a broken sky.
+
+Everything is plain JavaScript modules and three.js. There is no build step.
+
+## Run it
+
+```bash
+python3 tools/serve.py 8080
+```
+
+Then open http://127.0.0.1:8080/ in a browser. The page loads three.js and three-vrm from a CDN, so it needs an internet connection.
+
+## Controls
+
+| Action | Keys |
+| --- | --- |
+| Move, sprint or dash | `W` `A` `S` `D`, `Shift` |
+| Attack, charged attack | Left click, hold left click |
+| Skill, ultimate | `E`, `Q` |
+| Jump, glide | `Space`, `Space` again in the air |
+| Lock on, switch hero | `T`, `1` to `4` |
+| Map, character, bag, quests | `M`, `C`, `B`, `J` |
+| Try things (fights, travel, time of day) | `U` |
+
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `src/` | The game. `main.js` starts it; `data.js` holds all content |
+| `src/anime/` | Hero models, costumes, world art and Veyrhowl, the dawn wolf |
+| `assets/anime/` | Models, movement clips and textures, with their credits |
+| `CONTRACT.md` | How the modules fit together. Read it before changing code |
+| `HUNT.md`, `SYSTEMS.md` | Designs for beast hunts, building, parrying and music (in progress) |
+| `tools/` | Local server and data checks (`node tools/validate.mjs`) |
+
+## Credits
+
+Base avatars, movement clips, scenery and textures are CC0; see `assets/anime/CREDITS.txt`.

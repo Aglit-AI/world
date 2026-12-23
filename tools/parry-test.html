@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lumenreach: parry test yard</title>
+<!-- Runs the real game with the hooks of tools/parry-hooks.json applied in memory: no file under src/ is changed.
+     ?src=<folder> loads parry.js / rhythm.js / parryui.js from another folder. Nothing is ever saved from here. -->
+<base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="src/ui.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"
+} }
+</script>
+<script>
+// this origin may hold somebody's save: keep it out of reach
+Storage.prototype.getItem = () => null; Storage.prototype.setItem = () => {}; Storage.prototype.removeItem = () => {};
+</script>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+
+<!-- Everything the interface draws lives in here (src/ui.js). -->
+<div id="ui-root"></div>
+
+<!-- Static boot screen: visible before any script runs. ui.js fills the bar and removes it on 'boot:ready'. -->
+<div id="boot-screen" role="status" aria-live="polite">
+  <svg class="boot-stars" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <polyline points="52,168 104,120 168,138 214,84 282,104 338,58" />
+    <circle cx="52" cy="168" r="3" /><circle cx="104" cy="120" r="4" /><circle cx="168" cy="138" r="3" />
+    <circle cx="214" cy="84" r="5" /><circle cx="282" cy="104" r="3" /><circle cx="338" cy="58" r="4" />
+  </svg>
+  <div class="boot-card">
+    <div class="boot-lantern" aria-hidden="true"><i></i></div>
+    <div class="boot-title">Lumenreach</div>
+    <div class="boot-sub">Shards of the Hollow Sky</div>
+    <div class="boot-bar"><div id="boot-bar-fill" class="boot-bar-fill"></div></div>
+    <div id="boot-label" class="boot-label">Trimming the wicks…</div>
+  </div>
+</div>
+
+
+<script type="module">
+const base = document.baseURI, abs = (p) => new URL(p, base).href;
+const dir = (new URLSearchParams(location.search).get('src') || 'src/systems').replace(/\/$/, '');
+const text = async (p) => { const r = await fetch(abs(p), { cache: 'reload' }); if (!r.ok) throw new Error(p + ' ' + r.status); return r.text(); };
+const hooks = JSON.parse(await text('tools/parry-hooks.json'));
+await Promise.all(['src/core.js', 'src/data.js', 'src/toon.js', 'src/world.js', 'src/input.js', 'src/systems/data.js'].map(text));   // fresh copies in the module cache
+const made = {}, missing = [];
+/** Load one file as a blob module: hooks applied, relative imports pointed at the patched or the original file. */
+async function blob(path, from) {
+  let s = await text(from || path);
+  for (const h of hooks) if (h.file === path) { if (s.split(h.find).length !== 2) missing.push(h.id + ' ' + path); s = s.replace(h.find, () => h.replace); }
+  if (path === 'src/main.js') s = s.replace('Object.assign(G.sys, { world, player, input, combat, enemies, fx, audio, quests, ui });', (m) => m + ' window.__parry.attach(G);')
+    .replace("guard('ui init', ui.init, ctx);", (m) => m + " guard('parry init', window.__parry.init, ctx);")
+    .replace("guard('world', world.update, dt);", (m) => "if (G.mode === 'play') guard('parry pre', window.__parry.pre, sdt);\n  " + 'if (G.mode !== \'menu\') ' + m).replace("if (G.mode !== 'menu') if (G.mode === 'play') guard('parry pre'", "if (G.mode === 'play') guard('parry pre'")
+    .replace("guard('combat', combat.update, sdt);", (m) => m + " if (G.mode === 'play') guard('parry update', window.__parry.update, sdt);")
+    .replace("guard('audio', audio.update, dt);", (m) => "guard('parry late', window.__parry.late, dt); " + m);
+  s = s.replace(/import\.meta\.url/g, JSON.stringify(abs(path)))
+    .replace(/(from\s+|import\s+|import\()(['"])(\.{1,2}\/[^'"]+)\2/g, (m, a, q, rel) => { const u = new URL(rel, abs(path)).href, k = u.slice(abs('').length); return a + q + (made[k] || u) + q; });
+  return (made[path] = URL.createObjectURL(new Blob([s + '\n//# sourceURL=' + path], { type: 'text/javascript' })));
+}
+await blob('src/systems/rhythm.js', dir + '/rhythm.js');
+await blob('src/systems/parryui.js', dir + '/parryui.js');
+const P = await import(await blob('src/systems/parry.js', dir + '/parry.js'));
+const T = window.__parry = {
+  P, R: await import(made['src/systems/rhythm.js']), V: await import(made['src/systems/parryui.js']), missing, log: [],
+  attach(G) {
+    G.sys.defence = P;
+    G.sys.systems = { defend: P.defend, beginAttack: P.beginAttack, nextBeat: P.nextBeat, isFeint: P.isFeint, pose: P.pose, flag(id) { G.quests.flags[id] = true; } };
+  },
+  init(ctx) { P.init(ctx); }, pre: (d) => P.pre(d), update: (d) => { const t = performance.now(); P.update(d); T.ms = (T.ms || 0) * 0.98 + (performance.now() - t) * 0.02; },
+  late: (d) => { const t = performance.now(); P.late(d); T.msLate = (T.msLate || 0) * 0.98 + (performance.now() - t) * 0.02; },
+};
+for (const f of ['combat', 'enemies', 'player', 'fx', 'audio', 'ui', 'quests']) await blob('src/' + f + '.js');
+if (missing.length) console.error('[parry-test] hooks without their anchor: ' + missing.join(', '));
+const core = await import(abs('src/core.js'));
+for (const e of ['defence:parry', 'defence:clean', 'defence:whiff', 'defence:reprise', 'defence:glint', 'defence:cadence', 'hit', 'enemy:attack']) core.on(e, (p) => { T.log.push([e, P.state.clock, p && p.phase, p && p.attack && p.attack.id, p && p.enemy && p.enemy.id, p && (p.answer || p.target), p && p.perfect, p && p.amount]); if (T.log.length > 600) T.log.shift(); });
+await import(await blob('src/main.js'));
+</script>
+</body>
+</html>

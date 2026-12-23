@@ -1,0 +1,641 @@
+// =============================================================================
+// Lumenreach — anime/vrmhero.js
+// Gives a hero a modelled anime body. The code-built Humanoid (player.js) stays the LOGIC object: it owns the animation
+// clock, stride phase, weapon, Windkite, moods and blinking. When the hero's VRM has loaded, its visible body is swapped in
+// and this file poses it every frame, either from baked CC0 clips (assets/anime/moves.bin) or, where no clip exists, by
+// carrying the Humanoid's pose channels over to the VRM skeleton. If loading fails the code-built figure simply stays.
+//
+//   createVrmHero(heroId, model, humanoid, opts?) -> the same humanoid, upgraded in the background
+//   whenSkinned(heroId) -> Promise<skin>          getSkin(heroId) -> skin | null
+//   registerCostume(fn)  fn(skin) runs once per loaded body, before it is first shown (see the skin API at buildSkin)
+//
+// Pose space ("canonical"): the T-pose is the identity, the figure faces +Z, its left is +X, up is +Y.
+// =============================================================================
+import * as THREE from 'three';
+import { G, C } from '../core.js';
+import { HEROES } from '../data.js';
+
+const ASSETS = new URL('../../assets/anime/', import.meta.url).href;
+const PI = Math.PI, TAU = PI * 2, HALF_PI = PI / 2;
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), clamp01 = (x) => clamp(x, 0, 1), lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
+
+// ---- per-hero set-up ----------------------------------------------------------------------------------------------
+// head: extra head scale. walk: walk clip. idleAlt: relaxed idle that takes over after a few seconds.
+const SETUP = {
+  sorrel: { file: 'sorrel.vrm', head: 1.04, walk: 'walk', idleAlt: null },
+  niv:    { file: 'niv.vrm',    head: 1.02, walk: 'walkFormal', idleAlt: 'idleFold' },
+  tock:   { file: 'tock.vrm',   head: 1.16, walk: 'walk', idleAlt: null },
+  maren:  { file: 'maren.vrm',  head: 1.0,  walk: 'walkFormal', idleAlt: null },
+};
+// Attacks played from clips. Each segment: a clip and [action time, clip time] pairs; 'h0'/'h1' = the action's own hit times from
+// data.js, 'end' = its duration. So the swing always crosses the front exactly when the damage lands. Everything not listed
+// (bow draws, focus casts, spins, thrusts) uses the Humanoid's keyed poses, which are timed to the same hits.
+const CLIP_ATTACKS = {
+  sword: {
+    n1: [{ clip: 'swordA', keys: [[0, 0.11], ['h0', 0.235], ['end', 0.43]] }],
+    n2: [{ clip: 'swordB', keys: [[0, 0.09], ['h0', 0.236], ['end', 0.53]] }],
+    n3: [{ clip: 'swordHeavy', keys: [[0, 0.3], ['h0', 0.455], [0.2, 0.55]] }, { clip: 'swordHeavy', from: 0.19, keys: [[0.19, 0.98], ['h1', 1.12], [0.4, 1.3], ['end', 1.42]] }],
+    n4: [{ clip: 'swordHeavy', keys: [[0, 2.16], [0.24, 2.5], ['h0', 2.59], [0.42, 2.7], ['end', 3.2]] }],
+    skill: [{ clip: 'swordDash', keys: [[0, 0.16], [0.1, 0.27], ['h0', 0.325], [0.3, 0.46], ['end', 1.05]] }],
+    ult: [{ clip: 'swordHeavy', keys: [[0, 2.02], [0.4, 2.4], [0.76, 2.53], ['h0', 2.59], [1.0, 2.75], ['end', 3.25]] }],
+  },
+  glaive: {
+    n1: [{ clip: 'swordA', keys: [[0, 0.1], ['h0', 0.235], ['end', 0.43]] }],
+    n2: [{ clip: 'swordB', keys: [[0, 0.07], ['h0', 0.236], ['end', 0.53]] }],
+    n4: [{ clip: 'swordHeavy', keys: [[0, 1.52], ['h0', 1.785], [0.5, 1.95], ['end', 2.1]] }],
+  },
+  bow: { skill: [{ clip: 'toss', keys: [[0, 0.06], [0.28, 0.38], [0.42, 0.5], ['end', 0.95]] }] },
+  focus: {},
+};
+const LOOPS = { talk: 'talk' };                                 // looping anims played straight from a clip
+const PLANTED = { idle: 1, talk: 1, hit: 1, land: 1, wave: 1, walk: 1, run: 1, sprint: 1, death: 1, dash: 1 };
+
+// ---- pose channels of the code-built Humanoid (same order as player.js §4) ----------------------------------------------
+const BY = 0, BRX = 1, BRY = 2, BRZ = 3, TRX = 4, TRY = 5, TRZ = 6, HRX = 7, HRY = 8, HRZ = 9, ALX = 10, ALY = 11, ALZ = 12, EL = 13, ARX = 14, ARY = 15,
+  ARZ = 16, ER = 17, LLX = 18, LLZ = 19, KL = 20, LRX = 21, LRZ = 22, KR = 23, WRX = 24, WRY = 25, WRZ = 26, BZ = 31;
+
+// ---- skeleton ----------------------------------------------------------------------------------------------------------
+const BONES = ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftShoulder', 'leftUpperArm', 'leftLowerArm', 'leftHand',
+  'rightShoulder', 'rightUpperArm', 'rightLowerArm', 'rightHand', 'leftUpperLeg', 'leftLowerLeg', 'leftFoot', 'leftToes',
+  'rightUpperLeg', 'rightLowerLeg', 'rightFoot', 'rightToes'];
+const PARENT = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 3, 10, 11, 12, 0, 14, 15, 16, 0, 18, 19, 20];
+const NB = BONES.length, HIPS = 0, SPINE = 1, CHEST = 2, UCHEST = 3, NECK = 4, HEAD = 5, LSH = 6, LUA = 7, LLA = 8, LHA = 9, RSH = 10, RUA = 11, RLA = 12, RHA = 13,
+  LUL = 14, LLL = 15, LFO = 16, LTO = 17, RUL = 18, RLL = 19, RFO = 20, RTO = 21;
+const LEGS = [LUL, LLL, LFO, LTO, RUL, RLL, RFO, RTO];
+const FINGERS = [];
+for (const s of ['left', 'right']) for (const f of ['Index', 'Middle', 'Ring', 'Little']) for (const j of ['Proximal', 'Intermediate', 'Distal']) FINGERS.push([s + f + j, s === 'left' ? 0 : 1, j === 'Proximal' ? 1.15 : j === 'Intermediate' ? 1.5 : 0.9]);
+
+/** A pose: local rotations, hips position in hip heights, and how far the held weapon is turned inside the grip. */
+function makePose() { const p = { q: [], hx: 0, hy: 1, hz: 0, wr: new THREE.Quaternion(), stick: 0 }; for (let i = 0; i < NB; i++) p.q.push(new THREE.Quaternion()); return p; }
+function copyPose(a, b) { for (let i = 0; i < NB; i++) a.q[i].copy(b.q[i]); a.hx = b.hx; a.hy = b.hy; a.hz = b.hz; a.wr.copy(b.wr); a.stick = b.stick; }
+/** a = mix(a, b, t) */
+function mixPose(a, b, t) {
+  if (t <= 0) return; if (t >= 1) { copyPose(a, b); return; }
+  for (let i = 0; i < NB; i++) a.q[i].slerp(b.q[i], t);
+  a.hx = lerp(a.hx, b.hx, t); a.hy = lerp(a.hy, b.hy, t); a.hz = lerp(a.hz, b.hz, t); a.wr.slerp(b.wr, t); a.stick = lerp(a.stick, b.stick, t);
+}
+
+const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _q4 = new THREE.Quaternion(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
+const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3(), _v6 = new THREE.Vector3(), _m1 = new THREE.Matrix4(), _e = new THREE.Euler();
+const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
+const QID = new THREE.Quaternion();
+const HANG_L = new THREE.Quaternion().setFromAxisAngle(Z, -HALF_PI), HANG_R = new THREE.Quaternion().setFromAxisAngle(Z, HALF_PI);   // T-pose arm -> hanging arm
+const HANG_LI = HANG_L.clone().invert(), HANG_RI = HANG_R.clone().invert();
+
+// =============================================================================
+// 1. FILES (each fetched once; bodies are parsed one after another so the game never stutters twice at once)
+// =============================================================================
+let _libs = null, _moves = null, _queue = Promise.resolve();
+const _files = new Map(), _skins = new Map(), _waiting = new Map(), _costumes = [];
+function libs() {
+  if (!_libs) _libs = Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('@pixiv/three-vrm')]).then(([a, b]) => ({ GLTFLoader: a.GLTFLoader, VRMLoaderPlugin: b.VRMLoaderPlugin, VRMUtils: b.VRMUtils, VRM: b }));
+  return _libs;
+}
+function file(name) {
+  let p = _files.get(name);
+  if (!p) { p = fetch(ASSETS + name).then((r) => { if (!r.ok) throw new Error(name + ': HTTP ' + r.status); return r.arrayBuffer(); }); _files.set(name, p); p.catch(() => _files.delete(name)); }
+  return p;
+}
+function moves() {
+  if (!_moves) _moves = file('moves.bin').then((buf) => {
+    const n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), data = new Int16Array(buf, 4 + n);
+    for (const k in head.clips) { head.clips[k].data = data; head.clips[k].name = k; }
+    return head;
+  });
+  return _moves;
+}
+/** Start downloading a hero's files early (no parsing). */
+export function preload(heroId) { const s = SETUP[heroId]; if (s) Promise.all([libs(), moves(), file(s.file)]).catch(() => {}); }
+export function getSkin(heroId) { return _skins.get(heroId) || null; }
+export function whenSkinned(heroId) { const s = _skins.get(heroId); if (s) return Promise.resolve(s); return new Promise((res) => { const l = _waiting.get(heroId) || []; l.push(res); _waiting.set(heroId, l); }); }
+export function registerCostume(fn) { _costumes.push(fn); for (const s of _skins.values()) runCostume(fn, s); }
+async function runCostume(fn, skin) { try { await fn(skin); } catch (err) { console.error('[anime] costume failed for ' + skin.id, err); } }
+
+// =============================================================================
+// 2. CLIP SAMPLING AND CARRIED-OVER POSES
+// =============================================================================
+const STRIDE = NB * 4 + 3, _s0 = new THREE.Quaternion(), _s1 = new THREE.Quaternion();
+/** Read `clip` at time t (seconds; loops wrap, others clamp) into pose p. */
+function sample(moves, name, t, p) {
+  const c = moves.clips[name], n = c.n, d = c.data;
+  let u = c.loop ? ((t / c.dur) % 1 + 1) % 1 : clamp01(t / c.dur);
+  u *= n - 1; let f = Math.min(n - 2, Math.floor(u)); u -= f;
+  let a = c.off + f * STRIDE, b = a + STRIDE;
+  for (let i = 0; i < NB; i++, a += 4, b += 4) {
+    const x = d[a], y = d[a + 1], z = d[a + 2], w = d[a + 3];
+    p.q[i].set(x + (d[b] - x) * u, y + (d[b + 1] - y) * u, z + (d[b + 2] - z) * u, w + (d[b + 3] - w) * u).normalize();
+  }
+  p.hx = (d[a] + (d[b] - d[a]) * u) / 8192 - moves.hipsRest[0]; p.hy = (d[a + 1] + (d[b + 1] - d[a + 1]) * u) / 8192; p.hz = (d[a + 2] + (d[b + 2] - d[a + 2]) * u) / 8192 - moves.hipsRest[2];
+  p.wr.identity(); p.stick = 0;
+  return p;
+}
+const euler = (q, x, y, z, order) => q.setFromEuler(_e.set(x, y, z, order));
+const _body = new THREE.Quaternion(), _torso = new THREE.Quaternion(), _arm = new THREE.Quaternion(), _fore = new THREE.Quaternion(), _sho = new THREE.Quaternion();
+/** One arm of the Humanoid (hanging rest) -> shoulder, upper arm and forearm of the T-posed skeleton. */
+function carryArm(ch, left, p) {
+  const s = left ? 1 : -1, hang = left ? HANG_L : HANG_R, hangI = left ? HANG_LI : HANG_RI;
+  if (left) euler(_arm, -ch[ALX], -ch[ALY], ch[ALZ], 'YXZ'); else euler(_arm, -ch[ARX], ch[ARY], -ch[ARZ], 'YXZ');
+  _fore.setFromAxisAngle(X, -(left ? ch[EL] : ch[ER]));
+  _v1.set(0, -1, 0).applyQuaternion(_arm);                                    // where the upper arm points, in chest space
+  const up = smooth(-0.5, 1, _v1.y), fwd = clamp(_v1.z, -0.6, 1);             // the collarbone follows raised and reaching arms
+  euler(_sho, 0, -s * fwd * 0.2, s * up * 0.42);
+  p.q[left ? LSH : RSH].copy(_sho);
+  p.q[left ? LUA : RUA].copy(_sho).invert().multiply(_arm).multiply(hang);
+  p.q[left ? LLA : RLA].copy(hangI).multiply(_fore).multiply(hang);
+}
+/** Channels of a Humanoid pose -> pose p (hands and weapon are solved afterwards by holdWeapon). */
+function carryPose(h, ch, p) {
+  euler(_body, ch[BRX], ch[BRY], ch[BRZ], 'YXZ'); euler(_torso, ch[TRX], ch[TRY], ch[TRZ]);
+  p.q[HIPS].copy(_body);
+  _q1.copy(QID).slerp(_torso, 1 / 3); p.q[SPINE].copy(_q1); p.q[CHEST].copy(_q1); p.q[UCHEST].copy(_q1);
+  euler(_q2, ch[HRX], ch[HRY], ch[HRZ]); p.q[NECK].copy(QID).slerp(_q2, 0.4); p.q[HEAD].copy(QID).slerp(_q2, 0.6);
+  carryArm(ch, true, p); carryArm(ch, false, p);
+  p.q[LHA].identity(); p.q[RHA].identity();
+  euler(p.q[LUL], -ch[LLX], 0, ch[LLZ]); euler(p.q[RUL], -ch[LRX], 0, -ch[LRZ]);
+  p.q[LLL].setFromAxisAngle(X, ch[KL]); p.q[RLL].setFromAxisAngle(X, ch[KR]);
+  p.q[LFO].identity(); p.q[RFO].identity(); p.q[LTO].identity(); p.q[RTO].identity();
+  p.hx = 0; p.hy = 1 + ch[BY] * h.k / h.hipY; p.hz = ch[BZ] * h.k / h.hipY;
+  p.wr.identity(); p.stick = 0;
+}
+/** Orientation the Humanoid's pose gives the held weapon, in body space. */
+function weaponWorld(ch, left, out) {
+  euler(_body, ch[BRX], ch[BRY], ch[BRZ], 'YXZ'); euler(_torso, ch[TRX], ch[TRY], ch[TRZ]);
+  if (left) euler(_arm, -ch[ALX], -ch[ALY], ch[ALZ], 'YXZ'); else euler(_arm, -ch[ARX], ch[ARY], -ch[ARZ], 'YXZ');
+  _fore.setFromAxisAngle(X, -(left ? ch[EL] : ch[ER])); euler(_q4, ch[WRX], ch[WRY], ch[WRZ]);
+  return out.copy(_body).multiply(_torso).multiply(_arm).multiply(_fore).multiply(_q4);
+}
+
+// =============================================================================
+// 3. THE SKIN: a loaded body bound to one Humanoid
+// =============================================================================
+/** World rotations and positions (unscaled model units) of every bone of pose p. */
+function fk(sk, p) {
+  const W = sk.wq, P = sk.wp, R = sk.rest;
+  W[0].copy(p.q[0]); P[0].set(R[0].x + p.hx * sk.hipH, p.hy * sk.hipH, R[0].z + p.hz * sk.hipH);
+  for (let i = 1; i < NB; i++) { const k = PARENT[i]; W[i].copy(W[k]).multiply(p.q[i]); P[i].copy(R[i]).applyQuaternion(W[k]).add(P[k]); }
+}
+/** Turn the hand (and, past what a wrist can do, the weapon inside the grip) so the weapon points along `dirQ`'s +Y. */
+function holdWeapon(sk, p, left, dirQ, maxWrist) {
+  const hi = left ? LHA : RHA, W = sk.wq;
+  _qa.copy(W[PARENT[hi]]);                                                     // straight wrist
+  _v1.copy(sk.gripAxis).applyQuaternion(_qa); _v2.copy(Y).applyQuaternion(dirQ);
+  _q1.setFromUnitVectors(_v1, _v2);
+  const ang = 2 * Math.acos(clamp(Math.abs(_q1.w), 0, 1)), k = ang > maxWrist ? maxWrist / ang : 1;
+  _q2.copy(QID).slerp(_q1, k);                                                 // what the wrist does
+  _qb.copy(_q2).multiply(_qa);                                                 // hand, body space
+  p.q[hi].copy(_qa).invert().multiply(_qb);
+  if (k < 1) { _q3.copy(_q2).invert().premultiply(_q1); _q4.copy(_qb).multiply(sk.gripQ); p.wr.copy(_q4).invert().multiply(_q3).multiply(_q4); } else p.wr.identity();
+}
+/** Two-bone IK of an arm or leg (ui = its upper bone) towards `target` (model units), keeping the elbow / knee on the side it already is. */
+function limbIK(sk, p, ui, target, w) {
+  if (w <= 0.001) return;
+  const li = ui + 1, hi = ui + 2, W = sk.wq, P = sk.wp, S = P[ui], E = P[li], H = P[hi];
+  _v6.copy(H).lerp(target, w);
+  const a = sk.rest[li].length(), b = sk.rest[hi].length(); _v1.subVectors(_v6, S); let d = _v1.length(); if (d < 1e-4) return;
+  d = clamp(d, Math.abs(a - b) + 0.01, (a + b) * 0.995); _v1.normalize();
+  _v2.subVectors(E, S); _v3.copy(_v2).addScaledVector(_v1, -_v2.dot(_v1));      // elbow direction, perpendicular to the reach
+  if (_v3.lengthSq() < 1e-6) { if (ui >= LUL) _v3.set(0, 0, 1).applyQuaternion(W[0]); else _v3.set(0, -1, -0.3); _v3.addScaledVector(_v1, -_v3.dot(_v1)); }
+  _v3.normalize();
+  const ca = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), sa = Math.sqrt(1 - ca * ca);
+  _v4.copy(_v1).multiplyScalar(ca * a).addScaledVector(_v3, sa * a);             // new elbow relative to the shoulder
+  _v5.copy(_v1).multiplyScalar(d).sub(_v4);                                      // new forearm vector
+  _qa.copy(W[hi]);
+  _q1.setFromUnitVectors(_v2.normalize(), _v4.normalize()); W[ui].premultiply(_q1); W[li].premultiply(_q1);
+  _v2.copy(sk.rest[hi]).applyQuaternion(W[li]).normalize(); _q1.setFromUnitVectors(_v2, _v5.normalize()); W[li].premultiply(_q1);
+  p.q[ui].copy(W[PARENT[ui]]).invert().multiply(W[ui]); p.q[li].copy(W[ui]).invert().multiply(W[li]);
+  W[hi].copy(W[li]).multiply(p.q[hi]);
+  P[li].copy(sk.rest[li]).applyQuaternion(W[ui]).add(P[ui]); P[hi].copy(sk.rest[hi]).applyQuaternion(W[li]).add(P[li]);
+}
+/** Flatten feet that are near the ground and let hanging feet point down (carried poses have no ankles of their own). */
+function solveFeet(sk, p, air) {
+  const P = sk.wp, W = sk.wq, lo = Math.min(P[LFO].y, P[RFO].y);
+  for (let s = 0; s < 2; s++) {
+    const f = s ? RFO : LFO, k = PARENT[f], flat = air ? 0 : 1 - smooth(0.04, 0.22, P[f].y - lo);
+    _v1.copy(Z).applyQuaternion(W[k]); const yaw = Math.atan2(_v1.x, _v1.z); _v2.copy(Y).applyQuaternion(W[k]);
+    const flip = _v2.y < 0.15 ? 0 : 1;                                           // shin near horizontal: leave the ankle alone
+    _q1.setFromAxisAngle(Y, yaw); _q2.copy(W[k]).invert().multiply(_q1);
+    _q3.setFromAxisAngle(X, 0.45); p.q[f].copy(_q3).slerp(_q2, flat * flip);
+    W[f].copy(W[k]).multiply(p.q[f]); P[f + 1].copy(sk.rest[f + 1]).applyQuaternion(W[f]).add(P[f]);
+  }
+}
+/** Both feet of a grounded pose really stand on the ground: the hips sink as far as the longer step needs, the knees do the rest. */
+function plantFeet(sk, p, w) {
+  const P = sk.wp, len = (sk.rest[LLL].length() + sk.rest[LFO].length()) * 0.985; let drop = 0;
+  for (let s = 0; s < 2; s++) {
+    const f = s ? RFO : LFO, u = f - 2; _v1.subVectors(P[f], P[u]); _v2.copy(Z).applyQuaternion(sk.wq[0]).setY(0).normalize();
+    const back = smooth(0.1, 0.4, -_v1.dot(_v2) / sk.hipH * 0.9), y = sk.ankleY + back * 0.075 * sk.hipH; sk.heel[s] = back; sk.footY[s] = y;
+    drop = Math.max(drop, P[u].y - y - Math.sqrt(Math.max(0.05, len * len - _v1.x * _v1.x - _v1.z * _v1.z)));
+  }
+  drop = Math.min(drop, 0.3 * sk.hipH) * w; p.hy -= drop / sk.hipH; for (let i = 0; i < NB; i++) P[i].y -= drop;
+  for (let s = 0; s < 2; s++) {
+    const f = s ? RFO : LFO, k = f - 1; _v5.copy(P[f]); _v5.y = sk.footY[s]; limbIK(sk, p, f - 2, _v5, w);
+    _v1.copy(Z).applyQuaternion(sk.wq[k]); _q1.setFromAxisAngle(Y, Math.atan2(_v1.x, _v1.z)); _q3.setFromAxisAngle(X, sk.heel[s] * 0.6); _q1.multiply(_q3);
+    _q2.copy(sk.wq[k]).invert().multiply(_q1); p.q[f].slerp(_q2, w); p.q[f + 1].slerp(_q3.invert(), w);
+  }
+}
+/** How far the lowest sole is above (+) or below (-) the ground. */
+function soleHeight(sk) {
+  const P = sk.wp;
+  return Math.min(P[LFO].y - sk.ankleY, P[RFO].y - sk.ankleY, P[LTO].y - sk.toeY, P[RTO].y - sk.toeY);
+}
+
+function keyTime(sk, spec, act, dur) {
+  if (typeof spec === 'number') return act ? spec * dur / act.dur : spec;
+  if (spec === 'end') return dur;
+  const i = +spec.slice(1), hit = act && act.hits && act.hits[i]; return hit ? hit.t * dur / act.dur : dur * 0.4;
+}
+function warp(sk, keys, act, dur, t) {
+  let t0 = keyTime(sk, keys[0][0], act, dur), c0 = keys[0][1];
+  if (t <= t0) return c0;
+  for (let i = 1; i < keys.length; i++) { const t1 = keyTime(sk, keys[i][0], act, dur), c1 = keys[i][1]; if (t < t1) return c0 + (c1 - c0) * (t - t0) / Math.max(1e-4, t1 - t0); t0 = t1; c0 = c1; }
+  return c0;
+}
+function actionData(heroId, anim) {
+  const d = HEROES[heroId]; if (!d) return null;
+  return anim === 'charged' ? d.charged : anim === 'skill' ? d.skill : anim === 'ult' ? d.ult : /^n\d$/.test(anim) ? d.normal[+anim[1] - 1] : null;
+}
+const _t2 = makePose(), _t3 = makePose(), _held = new Float32Array(32);
+
+/** Walk / jog / sprint mix at `cyc` strides (0 = left heel strike), into T. */
+function sampleGait(sk, cyc, run, sprint, T) {
+  const m = sk.moves, W = sk.set.walk;
+  if (run < 0.999) sample(m, W, (cyc + 0.03) * m.clips[W].dur, T);
+  if (run > 0.001) { sample(m, 'jog', (cyc + 0.035) * m.clips.jog.dur, _t2); if (run < 0.999) mixPose(T, _t2, run); else copyPose(T, _t2); }
+  if (sprint > 0.001) { sample(m, 'sprint', (cyc + 0.055) * m.clips.sprint.dur, _t2); mixPose(T, _t2, sprint); }
+}
+/** Metres this body really covers per stride for a gait mix: the median backward speed of whichever sole is on the ground. */
+function strideLength(sk, run, sprint) {
+  const N = 96, v = [], P = sk.wp, y = [[], []], z = [[], []]; let lo = 9;
+  for (let i = 0; i <= N; i++) { sampleGait(sk, i / N, run, sprint, sk.target); fk(sk, sk.target); for (let s = 0; s < 2; s++) { const f = s ? RTO : LTO; y[s].push(P[f].y); z[s].push(P[f].z); lo = Math.min(lo, P[f].y); } }
+  for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) if (y[s][i] < lo + 0.022 && y[s][i + 1] < lo + 0.022) v.push((z[s][i] - z[s][i + 1]) * N);
+  v.sort((a, b) => a - b); return Math.max(0.5, v[v.length >> 1] || 1) * sk.scale;
+}
+/** Fill sk.target with what the Humanoid is doing right now. */
+function evaluate(sk, dt, move01) {
+  const h = sk.h, a = h.anim, m = sk.moves, T = sk.target, wt = h.wtype; let ch = h.target;
+  const t = sk.t; let hold = 0, proc = false, air = false;
+  const armed = wt && wt !== 'focus' && !h.stowed && h.weaponShown;
+  if (h.atk) {
+    const segs = CLIP_ATTACKS[wt] && CLIP_ATTACKS[wt][a], dur = h.animLen / (h.animSpeed || 1), at = h.animT * dur;
+    if (segs) {
+      const act = actionData(sk.id, a);
+      sample(m, segs[0].clip, warp(sk, segs[0].keys, act, dur, at), T);
+      for (let i = 1; i < segs.length; i++) { const f = keyTime(sk, segs[i].from, act, dur); if (at > f) { sample(m, segs[i].clip, warp(sk, segs[i].keys, act, dur, at), _t2); mixPose(T, _t2, smooth(0, 0.06, at - f)); } }
+    } else { proc = true; carryPose(h, ch, T); T.stick = 1; hold = armed ? 1 : 0; air = a === 'charged' && wt === 'sword'; if (air) T.stick = 0; }
+  } else if (a === 'walk' || a === 'run' || a === 'sprint') {
+    // one stride clock (h.phase) drives all three gaits, so they blend without the feet crossing
+    const speed = move01 * C.SPRINT_SPEED || (a === 'walk' ? 1.4 : C.WALK_SPEED);
+    const fresh = sk.gaitAge > 0.1, k = fresh ? 1 : 1 - Math.exp(-9 * dt);
+    sk.gRun = lerp(sk.gRun, smooth(1.7, 3.6, speed), k); sk.gSprint = lerp(sk.gSprint, a === 'sprint' ? 1 : 0, k); sk.gaitAge = 0;
+    sampleGait(sk, h.phase / TAU - 0.25, sk.gRun, sk.gSprint, T);
+    const g = sk.gRun * 4, gi = Math.min(3, Math.floor(g));
+    h.cycleM = lerp(lerp(sk.cycle[gi], sk.cycle[gi + 1], g - gi), sk.cycle[5], sk.gSprint);
+    hold = armed ? 1 : 0;
+  } else if (a === 'idle') {
+    sample(m, armed && wt === 'sword' ? 'idleSword' : 'idle', t, T);
+    const alt = sk.set.idleAlt, want = alt && !armed && t > 5 ? 1 : 0; sk.altW = damp(sk.altW, want, 3, dt);
+    if (alt && sk.altW > 0.002) { sample(m, alt, t, _t2); mixPose(T, _t2, sk.altW); }
+    // the library idle is a broad guard stance: bring the feet together unless a blade is out
+    if (!armed) { for (const i of LEGS) T.q[i].slerp(QID, 0.55); T.stick = 1; }
+    hold = armed && wt !== 'sword' ? 1 : 0;
+  } else if (LOOPS[a]) { sample(m, LOOPS[a], t, T); for (const i of LEGS) T.q[i].slerp(QID, 0.5); T.stick = 1; }
+  else if (a === 'jump') { sample(m, 'jump', 0.05 + t * 1.5, T); air = true; }
+  else if (a === 'fall') { sample(m, 'air', t, T); air = true; }
+  else if (a === 'land') { sample(m, 'land', 0.03 + t * 1.25, T); }
+  else if (a === 'hit') sample(m, 'hit', t, T);
+  else if (a === 'death') sample(m, 'death', t * 1.15, T);
+  else if (a === 'swim') {
+    sample(m, 'tread', t, T); const w = smooth(0.12, 0.6, h.moveAmt);
+    sk.swimT += dt * (0.75 + move01 * 0.7);
+    if (w > 0.002) { sample(m, 'swim', sk.swimT, _t2); mixPose(T, _t2, w); }
+    T.hy += (C.SWIM_DEPTH - 0.2) / (sk.hipH * sk.scale) + 0.03; air = true;   // the clips have the water line at the root, the controller at chest height
+  } else {                                                                     // glide, climb, dash, plunge, wave, anything new
+    proc = true; carryPose(h, ch, T);
+    air = a === 'glide' || a === 'climb' || a === 'plunge' || a === 'dash'; T.stick = air ? 0 : 1;
+    hold = armed ? 1 : 0;
+  }
+  if (a !== 'walk' && a !== 'run' && a !== 'sprint') sk.gaitAge += dt;
+  if (a !== 'idle') sk.altW = 0;
+
+  // weapon in hand: the carrying arm follows the Humanoid's keyed pose, everything else stays with the clip
+  const left = wt === 'bow';
+  sk.hold = hold;
+  if (hold && !proc) {
+    if (wt === 'glaive') {                                                      // carried low at the side, blade forward and up, steady while the legs work
+      const sw = Math.sin(h.phase) * sk.gRun * (sk.gaitAge < 0.05 ? 0.12 : 0); _held.set(ch); ch = _held;
+      ch[ARX] = 0.12 + sw; ch[ARY] = -0.05; ch[ARZ] = 0.2; ch[ER] = 0.85; ch[WRX] = 1.75 + sw; ch[WRY] = 0; ch[WRZ] = 0;
+    }
+    carryArm(ch, left, T);
+  }
+  fk(sk, T);
+  if (hold) { weaponWorld(ch, left, _qb); sk.dirQ.copy(_qb); if (!proc) { euler(_body, ch[BRX], ch[BRY], ch[BRZ], 'YXZ'); sk.dirQ.premultiply(_body.invert()).premultiply(sk.wq[HIPS]); } holdWeapon(sk, T, left, sk.dirQ, 1.05); fk(sk, T); }
+  if (proc) { solveFeet(sk, T, air); }
+}
+
+/** Per-frame update, called at the end of player.js updateHumanoid. */
+function updateSkin(sk, dt, move01) {
+  const h = sk.h;
+  // --- a new animation started: remember what is on screen and blend away from it
+  if (sk.seq !== h.animSeq) {
+    const was = sk.anim, atk = sk.wasAtk;
+    sk.seq = h.animSeq; sk.anim = h.anim; sk.wasAtk = !!h.atk; sk.t = 0;
+    copyPose(sk.from, sk.out); sk.bt = 0;
+    sk.bd = h.blendT === h.blendDur ? 0 : h.atk ? (atk ? 0.09 : 0.07) : h.anim === 'idle' ? (atk ? 0.34 : 0.24) : h.anim === 'fall' ? 0.28 : h.anim === 'hit' ? 0.05 : atk ? 0.2 : Math.max(0.1, h.blendDur);
+    if (h.anim === 'hit') sk.flash = 1;
+    if (was === 'death' && h.anim === 'idle') sk.bd = 0.5;
+  } else sk.t += dt * (h.atk ? 1 : h.animSpeed || 1);
+  evaluate(sk, dt, move01);
+  const O = sk.out; copyPose(O, sk.target);
+  if (sk.bt < sk.bd) { sk.bt += dt; const u = clamp01(sk.bt / sk.bd); copyPose(_t3, O); copyPose(O, sk.from); mixPose(O, _t3, u * u * (3 - 2 * u)); }
+
+  // --- soles on the ground: never below it, and carried poses are pressed down onto it
+  fk(sk, O);
+  const planted = PLANTED[h.anim] || h.atk, lo = soleHeight(sk);
+  sk.plant = damp(sk.plant, planted ? 1 : 0, planted ? 40 : 14, dt);
+  if (sk.plant > 0.01) { const dy = (lo < 0 ? -lo : -lo * O.stick) * sk.plant; O.hy += dy / sk.hipH; for (let i = 0; i < NB; i++) sk.wp[i].y += dy; if (O.stick > 0.02) plantFeet(sk, O, O.stick * sk.plant); }
+  handsOn(sk, O, dt);
+
+  // --- write the skeleton
+  const s = sk.v0 ? -1 : 1, N = sk.nodes;
+  for (let i = 0; i < NB; i++) { const q = O.q[i]; N[i].quaternion.set(q.x * s, q.y, q.z * s, q.w); }
+  const p0 = sk.wp[0]; N[0].position.set(p0.x * s, p0.y, p0.z * s);
+  const grip = h.weapon && h.weapon.type !== 'focus' && !h.stowed && h.weaponShown;
+  const gl = grip && (h.wtype === 'bow' || sk.leftOn > 0.5) || h.anim === 'glide' || h.anim === 'climb' ? 0.92 : 0.28, gr = (grip && h.wtype !== 'bow') || h.anim === 'glide' || h.anim === 'climb' || sk.drawW > 0.4 ? 0.92 : 0.28;
+  sk.curlL = damp(sk.curlL, gl, 14, dt); sk.curlR = damp(sk.curlR, gr, 14, dt);
+  for (let i = 0; i < sk.fingers.length; i++) { const f = sk.fingers[i], c = (f.right ? sk.curlR : sk.curlL) * f.k; f.node.quaternion.setFromAxisAngle(Z, (f.right ? c : -c) * s); }
+  sk.group.rotation.copy(h.rig.rotation); sk.group.scale.copy(h.rig.scale);
+  h.handR.quaternion.copy(h.wtype === 'bow' ? QID : O.wr); h.handL.quaternion.copy(h.wtype === 'bow' ? O.wr : QID);
+  sk.bodyMount.position.copy(h.body.position); sk.bodyMount.quaternion.copy(h.body.quaternion);
+  if (h.kite && h.kite.visible) placeKite(sk, h);
+
+  // --- face
+  const x = sk.vrm.expressionManager;
+  if (x) {
+    const mood = h.mood, sm = 1 - Math.exp(-16 * dt), F = sk.face;
+    F.happy = lerp(F.happy, mood === 'happy' ? 0.85 : 0, sm); F.sad = lerp(F.sad, mood === 'hurt' ? 0.8 : 0, sm); F.angry = lerp(F.angry, h.atk ? 0.4 : 0, sm);
+    F.aa = lerp(F.aa, h.talkOpen ? 0.55 : h.atk && (h.anim === 'ult' || h.anim === 'n4') ? 0.45 : 0, 1 - Math.exp(-28 * dt));
+    F.blink = lerp(F.blink, (h.blinkOn && mood !== 'happy') || (h.anim === 'death' && sk.t > 0.5) ? 1 : 0, 1 - Math.exp(-45 * dt));
+    for (const k in F) x.setValue(k, F[k] < 0.01 ? 0 : F[k]);
+  }
+  // --- hit flash (rim light pushed over the whole figure for a moment)
+  if (sk.flash > 0 || sk.flashOn) {
+    sk.flash = Math.max(0, sk.flash - dt * 6); const f = sk.flash * 0.55; sk.flashOn = sk.flash > 0;
+    for (let i = 0; i < sk.mtoon.length; i++) { const e = sk.mtoon[i]; if (sk.flashOn) { e.mat.parametricRimLiftFactor = 1; e.mat.parametricRimColorFactor.setRGB(e.rim.r + f, e.rim.g + f * 0.75, e.rim.b + f * 0.7); } else { e.mat.parametricRimLiftFactor = e.lift; e.mat.parametricRimColorFactor.copy(e.rim); } }
+  }
+  // --- cloth and hair: settle at once after a teleport or a switch instead of whipping across the map
+  h.root.updateWorldMatrix(true, false); _v1.setFromMatrixPosition(h.root.matrixWorld);
+  const jump = _v1.distanceToSquared(sk.lastPos) > 6.25 || !sk.shown; sk.lastPos.copy(_v1); sk.shown = true;
+  sk.vrm.update(Math.min(dt, 1 / 30));
+  if (jump && sk.vrm.springBoneManager) sk.vrm.springBoneManager.reset();
+}
+
+/** Second hand: on the glaive's shaft, on the bow string while drawing. */
+function handsOn(sk, p, dt) {
+  const h = sk.h; let on = 0, draw = 0;
+  const held = h.weapon && !h.stowed && h.weaponShown;
+  if (held && h.wtype === 'glaive' && h.anim !== 'climb' && h.anim !== 'swim' && h.anim !== 'glide') {
+    gripPoint(sk, p, false); const dir = _v4.copy(Y).applyQuaternion(_qb), L = sk.wp[LHA];             // shaft through the right hand
+    let y = _v5.subVectors(L, _v3).dot(dir); const k = h.k / sk.scale;
+    y = y >= 0 ? clamp(y, 0.26 * k, 0.75 * k) : clamp(y, -0.6 * k, -0.24 * k);
+    _v5.copy(_v3).addScaledVector(dir, y);                                      // point on the shaft
+    const reach = _v5.distanceTo(sk.wp[LUA]) / sk.armLen, gap = _v5.distanceTo(L) / sk.armLen;
+    on = (1 - smooth(0.98, 1.2, reach)) * (1 - smooth(0.75, 1.25, gap)) * (h.atk || h.anim === 'idle' ? 1 : 0);
+  }
+  sk.leftOn = damp(sk.leftOn, on, 18, dt);
+  if (sk.leftOn > 0.01 && on > 0) { _v5.addScaledVector(_v2.copy(sk.palmL).applyQuaternion(sk.wq[LHA]), -1); limbIK(sk, p, LUA, _v5, sk.leftOn); }
+  if (held && h.wtype === 'bow' && h.atk && h.anim !== 'skill') {
+    const act = actionData(sk.id, h.anim), hit = act && act.hits && act.hits[0], dur = h.animLen / (h.animSpeed || 1), rel = hit ? hit.t * dur / act.dur : dur * 0.47, t = h.animT * dur;
+    draw = t < rel ? smooth(rel * 0.25, rel * 0.85, t) : 0;
+    if (t < rel) { gripPoint(sk, p, true); const k = h.k / sk.scale; _v4.copy(Z).applyQuaternion(_qb);
+      _v5.copy(_v3).addScaledVector(_v4, -(0.3 + 0.3 * draw) * k); _v5.addScaledVector(_v2.copy(sk.palmR).applyQuaternion(sk.wq[RHA]), -0.8);
+      limbIK(sk, p, RUA, _v5, smooth(0, rel * 0.45, t)); }
+  }
+  sk.drawW = draw;
+  if (sk.string) {
+    sk.string.visible = draw > 0.02;
+    if (sk.string.visible) { const a = sk.string.geometry.attributes.position, z = -(0.284 + 0.3 * draw) * h.k; a.setZ(1, z); a.needsUpdate = true; sk.arrow.position.z = z + 0.4 * h.k; }
+  }
+}
+/** _v3 = point the hand closes around, _qb = weapon orientation (both body space, model units). */
+function gripPoint(sk, p, left) {
+  const hi = left ? LHA : RHA;
+  _v3.copy(left ? sk.palmL : sk.palmR).applyQuaternion(sk.wq[hi]).add(sk.wp[hi]);
+  _qb.copy(sk.wq[hi]).multiply(sk.gripQ).multiply(p.wr);
+}
+/** The hand bar of the Windkite sits in both fists and pitches with the body. */
+function placeKite(sk, h) {
+  gripPoint(sk, sk.out, true); _v5.copy(_v3); gripPoint(sk, sk.out, false); _v5.add(_v3).multiplyScalar(0.5 * sk.scale); _v5.y += sk.footLift;
+  h.kite.position.copy(_v5); h.kite.quaternion.copy(QID).slerp(h.body.quaternion, 0.5);
+}
+
+/** Load, prepare and bind a body. Returns the skin (public API for costume work is documented at its fields). */
+async function buildSkin(id, h, set) {
+  const [L, mv, buf] = await Promise.all([libs(), moves(), file(set.file)]);
+  const loader = new L.GLTFLoader(); loader.register((p) => new L.VRMLoaderPlugin(p));
+  const gltf = await loader.parseAsync(buf, ''), vrm = gltf.userData.vrm;
+  if (!vrm) throw new Error(set.file + ' holds no VRM');
+  L.VRMUtils.removeUnnecessaryVertices(gltf.scene);
+  if (L.VRMUtils.combineSkeletons) L.VRMUtils.combineSkeletons(gltf.scene);
+  if (L.VRMUtils.combineMorphs) L.VRMUtils.combineMorphs(vrm);
+  L.VRMUtils.rotateVRM0(vrm);
+  const hum = vrm.humanoid, v0 = vrm.meta.metaVersion === '0', s = v0 ? -1 : 1;
+
+  const sk = {
+    id, h, vrm, v0, set, moves: mv, lib: L.VRM,
+    group: new THREE.Group(), scale: 1,
+    /** name -> { mats: [MToonMaterial…], mesh } for every material of the body */
+    materials: {},
+    /** attach groups: metre-scaled, axes = figure axes in the T-pose (+Z front, +Y up, +X its left) */
+    attach: {},
+    bones: {},                                                                 // VRM bone name -> raw bone (Object3D)
+    nodes: [], fingers: [], rest: [], wq: [], wp: [], from: makePose(), target: makePose(), out: makePose(),
+    seq: -1, anim: '', wasAtk: false, t: 0, bt: 1, bd: 0, plant: 1, hold: 0, gRun: 0, gSprint: 0, gaitAge: 9, altW: 0, swimT: 0, leftOn: 0, drawW: 0, curlL: 0.28, curlR: 0.28, flash: 0, flashOn: false,
+    face: { happy: 0, sad: 0, angry: 0, aa: 0, blink: 0 }, dirQ: new THREE.Quaternion(), lastPos: new THREE.Vector3(1e6, 0, 0), shown: false, mtoon: [], cycle: null, heel: [0, 0], footY: [0, 0],
+    string: null, arrow: null,
+    canvas(name) { return materialCanvas(sk, name); },
+    tint(name, ramp, amount, only) { tintMaterial(sk, name, ramp, amount, only); },
+    hide(name, on) { for (const k in sk.materials) if (matches(k, name)) for (const m of sk.materials[k].mats) m.visible = on === false; },
+    update(dt, move01) {
+      try { updateSkin(sk, dt, move01); } catch (err) { console.error('[anime] ' + id + ' went back to the built-in figure:', err); takeOff(h, sk); }
+    },
+  };
+  for (let i = 0; i < NB; i++) {
+    const n = hum.getNormalizedBoneNode(BONES[i]); if (!n) throw new Error(set.file + ' has no bone ' + BONES[i]);
+    sk.nodes.push(n); sk.rest.push(new THREE.Vector3(n.position.x * s, n.position.y, n.position.z * s)); sk.wq.push(new THREE.Quaternion()); sk.wp.push(new THREE.Vector3());
+  }
+  for (const [n, right, k] of FINGERS) { const node = hum.getNormalizedBoneNode(n); if (node) sk.fingers.push({ node, right: !!right, k }); }
+  for (const b in hum.humanBones) if (hum.humanBones[b]) sk.bones[b] = hum.getRawBoneNode(b);
+
+  // --- size: soles on the floor, top of the hair at the hero's height
+  const box = new THREE.Box3(), b1 = new THREE.Box3();
+  vrm.scene.traverse((o) => { if (!o.isMesh) return; o.geometry.computeBoundingBox(); b1.copy(o.geometry.boundingBox); box.union(b1); o.frustumCulled = false; });
+  const headUp = (set.head - 1) * (box.max.y - fkRestY(sk, HEAD)), tall = box.max.y - box.min.y + headUp;
+  sk.scale = h.height / tall; sk.footLift = -box.min.y * sk.scale;
+  sk.hipH = sk.rest[0].y; fk(sk, sk.out); sk.ankleY = sk.wp[LFO].y; sk.toeY = sk.wp[LTO].y; sk.armLen = sk.rest[LLA].length() + sk.rest[LHA].length();
+  sk.cycle = [0, 0.25, 0.5, 0.75, 1].map((r) => strideLength(sk, r, 0)); sk.cycle.push(strideLength(sk, 1, 1));   // so feet do not slide at any speed
+  vrm.scene.scale.setScalar(sk.scale); vrm.scene.position.y = sk.footLift;
+  sk.group.name = 'vrm:' + id; sk.group.add(vrm.scene);
+  if (sk.bones.head && set.head !== 1) sk.bones.head.scale.setScalar(set.head);
+
+  // --- attach points, measured in the T-pose
+  sk.group.updateMatrixWorld(true);
+  const at = (name, bone) => { const g = new THREE.Group(); g.name = 'attach:' + name; const b = sk.bones[bone]; _m1.copy(b.matrixWorld).invert().decompose(_v1, g.quaternion, g.scale); b.add(g); sk.attach[name] = g; return g; };
+  at('head', 'head'); at('neck', 'neck'); at('chest', sk.bones.upperChest ? 'upperChest' : 'chest'); at('spine', 'spine'); at('hips', 'hips'); at('handL', 'leftHand'); at('handR', 'rightHand');
+  at('foreL', 'leftLowerArm'); at('foreR', 'rightLowerArm'); at('upperL', 'leftUpperArm'); at('upperR', 'rightUpperArm'); at('legL', 'leftUpperLeg'); at('legR', 'rightUpperLeg'); at('shinL', 'leftLowerLeg'); at('shinR', 'rightLowerLeg'); at('footL', 'leftFoot'); at('footR', 'rightFoot');
+
+  // --- materials by name
+  vrm.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      const n = m.name.replace(/ \(Outline\)$/, ''), e = sk.materials[n] || (sk.materials[n] = { mats: [], mesh: o });
+      if (e.mats.indexOf(m) < 0) e.mats.push(m);
+      if (m.isMToonMaterial && !m.isOutline && m.parametricRimColorFactor) sk.mtoon.push({ mat: m, rim: m.parametricRimColorFactor.clone(), lift: m.parametricRimLiftFactor });
+    }
+    if (!/Eye|Brow|Mouth/.test(o.material.name || '')) o.castShadow = true;
+  });
+  baseColours(sk);
+  for (const fn of _costumes) await runCostume(fn, sk);
+
+  // --- where the weapon, the Windkite and the lantern go
+  sk.gripQ = new THREE.Quaternion(); const bow = h.wtype === 'bow', tilt = bow ? 0 : 0.22, c = Math.cos(tilt), n = Math.sin(tilt), inv = 1 / sk.scale, u = h.height / 1.6;
+  if (bow) _m1.makeBasis(Y, Z, X); else _m1.makeBasis(_v1.set(-c, 0, -n), _v2.set(-n, 0, c), Y);
+  sk.gripQ.setFromRotationMatrix(_m1); sk.gripAxis = new THREE.Vector3(0, 1, 0).applyQuaternion(sk.gripQ);
+  sk.palmL = new THREE.Vector3(0.072 * u * inv, -0.026 * u * inv, 0.006 * inv); sk.palmR = new THREE.Vector3(-0.072 * u * inv, -0.026 * u * inv, 0.006 * inv);
+  sk.gripL = new THREE.Group(); sk.gripR = new THREE.Group(); sk.gripL.position.copy(sk.palmL).multiplyScalar(sk.scale); sk.gripR.position.copy(sk.palmR).multiplyScalar(sk.scale);
+  if (bow) sk.gripL.quaternion.copy(sk.gripQ); else sk.gripR.quaternion.copy(sk.gripQ);
+  sk.attach.handL.add(sk.gripL); sk.attach.handR.add(sk.gripR);
+  sk.mounts = { handL: new THREE.Group(), handR: new THREE.Group(), backMount: new THREE.Group(), focusMount: new THREE.Group() };
+  sk.gripL.add(sk.mounts.handL); sk.gripR.add(sk.mounts.handR);
+  sk.mounts.backMount.position.set(0, 0.02 * u, -0.15 * u); sk.attach.chest.add(sk.mounts.backMount);
+  sk.bodyMount = new THREE.Group(); sk.group.add(sk.bodyMount); sk.bodyMount.add(sk.mounts.focusMount);
+  if (bow && h.weapon) addBowString(sk, h);
+  return sk;
+}
+function fkRestY(sk, i) { let y = 0; for (let k = i; k >= 0; k = PARENT[k]) y += sk.rest[k].y; return y; }
+function addBowString(sk, h) {
+  const R = 0.72 * h.k, ty = R * Math.sin(0.92), tz = R * Math.cos(0.92) - R, glow = (h.model.weapon && h.model.weapon.glow) || '#ffffff';
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, ty, tz, 0, 0, tz, 0, -ty, tz]), 3));
+  sk.string = new THREE.Line(g, new THREE.LineBasicMaterial({ color: glow })); sk.string.visible = false; sk.string.frustumCulled = false; sk.string.userData.noOutline = true;
+  sk.arrow = new THREE.Mesh(new THREE.CylinderGeometry(0.007 * h.k, 0.007 * h.k, 0.8 * h.k, 5), new THREE.MeshBasicMaterial({ color: glow })); sk.arrow.rotation.x = HALF_PI; sk.arrow.userData.noOutline = true;
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.024 * h.k, 0.09 * h.k, 5), sk.arrow.material); tip.position.y = 0.43 * h.k; sk.arrow.add(tip);
+  sk.string.add(sk.arrow); h.weapon.obj.add(sk.string);
+}
+
+/** Replace the visible body of the Humanoid with the loaded one. */
+function wear(h, sk) {
+  const w = h.weapon, M = sk.mounts;
+  sk.old = { headPos: h.headPos, kiteParent: h.kite && h.kite.parent, kitePos: h.kite && h.kite.position.clone(), mounts: {} };
+  for (const k in M) { const old = h[k]; sk.old.mounts[k] = old; if (w && w.obj.parent === old) M[k].add(w.obj); if (k === 'focusMount') M[k].position.copy(old.position); h[k] = M[k]; }
+  if (h.kite) sk.group.add(h.kite);
+  if (h.lights[0]) { const lamp = h.lights[0].parent; sk.old.lampParent = lamp.parent; sk.old.lampPos = lamp.position.clone(); lamp.position.set(0.15 * h.k, -0.04 * h.k, 0.06 * h.k); sk.attach.hips.add(lamp); sk.attach.lantern = lamp; }
+  h.rig.visible = false;
+  h.root.add(sk.group);
+  h.headPos = (out) => { const b = sk.attach.head; b.updateWorldMatrix(true, false); _v1.set(0, 0.09 * h.k, 0).applyMatrix4(b.matrixWorld); out.x = _v1.x; out.y = _v1.y; out.z = _v1.z; return out; };
+  h.skin = sk; h.vrm = sk.vrm;
+  copyPose(sk.out, sk.target); sk.seq = -1; h.blendT = h.blendDur;              // no blend from the T-pose: the first shown frame is a real pose
+  updateSkin(sk, 1 / 60, 0);
+  h.rig.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); // frees the GPU copy only; it would be uploaded again if ever shown
+}
+
+/** Back to the code-built figure (only after an unexpected error). */
+function takeOff(h, sk) {
+  const w = h.weapon, o = sk.old; h.skin = null; h.vrm = null; h.cycleM = 0;
+  for (const k in o.mounts) { if (w && w.obj.parent === sk.mounts[k]) o.mounts[k].add(w.obj); h[k] = o.mounts[k]; }
+  if (h.kite) { o.kiteParent.add(h.kite); h.kite.position.copy(o.kitePos); h.kite.quaternion.identity(); }
+  if (sk.attach.lantern) { o.lampParent.add(sk.attach.lantern); sk.attach.lantern.position.copy(o.lampPos); }
+  h.headPos = o.headPos; h.rig.visible = true; h.root.remove(sk.group);
+}
+
+// =============================================================================
+// 4. MATERIAL HELPERS (for this file's base colours and for costume work)
+// =============================================================================
+const matches = (name, q) => (q instanceof RegExp ? q.test(name) : name === q || name.indexOf(q) >= 0);
+/** Editable copy of a material's texture: { canvas, ctx, w, h, texture, commit(), reset() }. Call commit() after drawing; reset() brings the stock picture back. `name`: exact, part of it, or a RegExp. */
+function materialCanvas(sk, name) {
+  const key = Object.keys(sk.materials).find((k) => matches(k, name)); if (!key) return null;
+  const e = sk.materials[key]; if (e.canvas) return e.canvas;
+  const src = e.mats.find((m) => m.map); if (!src) return null;
+  const img = src.map.image, cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+  const ctx = cv.getContext('2d', { willReadFrequently: true }); ctx.drawImage(img, 0, 0);
+  const tex = new THREE.CanvasTexture(cv); const o = src.map;
+  tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = o.flipY; tex.wrapS = o.wrapS; tex.wrapT = o.wrapT; tex.magFilter = o.magFilter; tex.minFilter = o.minFilter; tex.offset.copy(o.offset); tex.repeat.copy(o.repeat); tex.anisotropy = 4; tex.name = key + ' (canvas)';
+  for (const m of e.mats) { if (m.map) m.map = tex; if (m.shadeMultiplyTexture) m.shadeMultiplyTexture = tex; m.needsUpdate = true; }
+  return (e.canvas = { canvas: cv, ctx, w: cv.width, h: cv.height, texture: tex, commit() { tex.needsUpdate = true; }, reset() { ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(img, 0, 0); tex.needsUpdate = true; } });
+}
+/**
+ * Recolour a texture by its brightness: ramp = [dark, mid, light] hex colours, amount 0..1. Painted detail survives.
+ * only: optional (r, g, b) => bool picking the pixels to touch (0..255), e.g. COOL to recolour painted cloth but not the skin beside it.
+ */
+function tintMaterial(sk, name, ramp, amount = 1, only = null) {
+  for (const key of Object.keys(sk.materials)) {
+    if (!matches(key, name)) continue;
+    const c = materialCanvas(sk, key); if (!c) continue;
+    const id = c.ctx.getImageData(0, 0, c.w, c.h), d = id.data, R = ramp.map((x) => { const v = parseInt(x.slice(1), 16); return [v >> 16, (v >> 8) & 255, v & 255]; });
+    let lo = 255, hi = 0; const hist = new Uint32Array(256); let tot = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 40 && (!only || only(d[i], d[i + 1], d[i + 2]))) { hist[(d[i] * 77 + d[i + 1] * 151 + d[i + 2] * 28) >> 8]++; tot++; }
+    for (let i = 0, a = 0; i < 256; i++) { a += hist[i]; if (a > tot * 0.02) { lo = i; break; } } for (let i = 255, a = 0; i >= 0; i--) { a += hist[i]; if (a > tot * 0.02) { hi = i; break; } }
+    const span = Math.max(60, hi - lo), mid = (hi + lo) / 2;
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3] || (only && !only(d[i], d[i + 1], d[i + 2]))) continue;
+      const u = clamp01(0.5 + ((d[i] * 77 + d[i + 1] * 151 + d[i + 2] * 28) / 256 - mid) / span) * 2, a = u < 1 ? R[0] : R[1], b = u < 1 ? R[1] : R[2], f = u < 1 ? u : u - 1;
+      for (let k = 0; k < 3; k++) d[i + k] = lerp(d[i + k], a[k] + (b[k] - a[k]) * f, amount);
+    }
+    c.ctx.putImageData(id, 0, 0); c.commit();
+  }
+}
+const mixHex = (a, b, t) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
+export const COOL = (r, g, b) => b > r * 1.04 || g > r * 1.08;
+// first-pass cloth colours, [dark, mid, light] per material; the finished costumes come from registerCostume
+const CLOTH = {
+  sorrel: [[/Tops/, ['#3a1524', '#d63a2c', '#ffd070']], [/Body.*SKIN/, ['#2c2136', '#4a3350', '#ffb347'], COOL], [/Shoes/, ['#33201f', '#7a4030', '#ffc83a']]],
+  niv: [[/HAIR_03/, ['#1f2f5e', '#2a3f7a', '#5fb8f0']], [/Tops/, ['#2a3f7a', '#8cc6ee', '#f7fcff']], [/Shoes/, ['#1f2f5e', '#34508f', '#9fd8ff']]],
+  tock: [[/Tops/, ['#35246a', '#7d55d2', '#fff3c4']], [/AccessoryNeck/, ['#1c7f78', '#3fd0c0', '#c8fff4']], [/Bottoms/, ['#2c2546', '#4a3f6a', '#7d6fae']], [/Shoes/, ['#241d30', '#4a3a58', '#ffe95e']]],
+  maren: [[/Tops/, ['#1f5236', '#4fae6a', '#fbeed6']], [/AccessoryNeck/, ['#b8506e', '#ff8fb0', '#ffe0ea']], [/Bottoms/, ['#4a3423', '#7a5a3c', '#c9a274']], [/Shoes/, ['#33231a', '#5a3f2a', '#a37a4e']]],
+};
+/** First pass of our own colours: hair, brows, eyes, skin and cloth, so nobody ever sees the stock avatar. */
+function baseColours(sk) {
+  const m = sk.h.model, hair = m.hair, eye = m.eyes.color;
+  const warm = parseInt(hair.color.slice(1, 3), 16) > parseInt(hair.color.slice(5), 16);
+  sk.tint(/HairBack|_HAIR_0/, [mixHex(hair.shade, '#241f3d', 0.25), hair.color, warm ? mixHex(hair.color, '#ffd9a0', 0.32) : mixHex(hair.color, '#ffffff', 0.45)]);
+  sk.tint(/EyeIris/, [mixHex(eye, '#1a1430', 0.72), eye, mixHex(eye, '#ffffff', 0.75)], 0.9);
+  for (const [n, ramp, only] of CLOTH[sk.id] || []) sk.tint(n, ramp, 0.94, only);
+  if (sk.id === 'sorrel') sk.hide(/HAIR_03/);                                     // the stock avatar's head gear
+  const shade = new THREE.Color(hair.shade);
+  for (const k in sk.materials) {
+    const e = sk.materials[k];
+    if (/HAIR/.test(k)) for (const mt of e.mats) { if (mt.color) mt.color.set('#ffffff'); if (mt.shadeColorFactor) mt.shadeColorFactor.set(hair.shade).lerp(new THREE.Color('#ffffff'), 0.4); }
+    if (/FaceBrow/.test(k)) for (const mt of e.mats) { if (mt.color) mt.color.copy(shade); if (mt.shadeColorFactor) mt.shadeColorFactor.copy(shade); }
+    if (/Face_00_SKIN|Body.*SKIN/.test(k)) for (const mt of e.mats) if (mt.color && mt.isMToonMaterial) { const c = new THREE.Color(m.skin); c.multiplyScalar(1 / Math.max(c.r, c.g, c.b)); mt.color.set('#ffffff').lerp(c, sk.id === 'maren' ? 0.8 : 0.3); }
+  }
+}
+
+// =============================================================================
+// 5. ENTRY POINT
+// =============================================================================
+const idle = () => new Promise((r) => setTimeout(r, 60));
+/**
+ * Upgrade a Humanoid made by buildHumanoid(model). Returns it at once, unchanged in use; the anime body appears when ready.
+ * opts.npc: a story stand-in (own instance, not registered as the playable skin).
+ */
+export function createVrmHero(heroId, model, humanoid, opts) {
+  const set = SETUP[heroId], npc = !!(opts && opts.npc), h = humanoid;
+  if (!set || !h || h.skin) return h;
+  h.skin = null;
+  const job = _queue.then(async () => {
+    const sk = await buildSkin(heroId, h, set);
+    await idle();
+    const r = G.three.renderer, cam = G.three.camera, scene = G.three.scene;
+    if (r && cam && scene) {                                                    // shaders and textures up front, spread out, so the swap does not hitch
+      const seen = new Set();
+      for (const k in sk.materials) for (const m of sk.materials[k].mats) for (const t of [m.map, m.normalMap, m.shadeMultiplyTexture, m.matcapTexture]) if (t && t.image && !seen.has(t.source)) { seen.add(t.source); r.initTexture(t); await new Promise((q) => setTimeout(q, 0)); }
+      if (r.compileAsync) { try { await Promise.race([r.compileAsync(sk.group, cam, scene), new Promise((q) => setTimeout(q, 3000))]); } catch (err) { /* it will compile on first use */ } }
+    }
+    wear(h, sk);
+    if (!npc) { _skins.set(heroId, sk); const l = _waiting.get(heroId); if (l) { _waiting.delete(heroId); l.forEach((f) => f(sk)); } }
+  });
+  _queue = job.catch((err) => { console.warn('[anime] ' + heroId + ' keeps the built-in figure:', err); });
+  return h;
+}
+setTimeout(() => preload('sorrel'), 0);

@@ -1,0 +1,6 @@
+{
+  "name": "lumenreach",
+  "private": true,
+  "type": "module",
+  "description": "No build step. This file only tells Node (used by tools/) that .js files are ES modules."
+}
