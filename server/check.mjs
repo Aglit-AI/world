@@ -6,7 +6,7 @@ import http from 'node:http';
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { serve } from './index.mjs';
+import { serve, attach } from './index.mjs';
 import { staticHandler } from './static.mjs';
 import { heightAt, hashStr } from '../src/core.js';
 import { CAMP_MAP, WAYPOINT_MAP, HERO_IDS, WEAPONS, HEROES, BOSSES, ENEMIES } from '../src/data.js';
@@ -26,7 +26,7 @@ console.log('server on ' + s.urls[0] + ' pid ' + process.pid);
 const hero = (id, lv = 1, w = HEROES[id].startWeapon, wl = 1) => ({ id, lv, w: [w, wl], c: null, s: null, sk: 1, ul: 1 });
 class Bot {
   constructor(name, over = {}) {
-    Object.assign(this, { name, log: [], x: 0, y: 0, z: 0, yaw: 0, speed: 0, flags: PF.GROUNDED, state: 0, hero: 0, hp: 1, seq: 0, mobs: new Map(), sims: new Map(), others: new Map(), snaps: 0, inB: 0, outB: 0, code: null, silent: false,
+    Object.assign(this, { name, log: [], x: 0, y: 0, z: 0, yaw: 0, speed: 0, flags: PF.GROUNDED, state: 0, hero: 0, hp: 1, seq: 0, mobs: new Map(), sims: new Map(), others: new Map(), snaps: 0, inB: 0, outB: 0, code: null, silent: false, r: 0, slow: false,
       prof: [hero('sorrel'), hero('niv')], open: [], ...over });
   }
   dial() {
@@ -45,6 +45,7 @@ class Bot {
       return;
     }
     const m = JSON.parse(d); this.log.push(m);
+    for (const q of [m, ...(m.owed || [])]) if (q.r > this.r) this.r = q.r;
     if (m.t === 'welcome') { this.me = m.you; this.seat = m.seat; this.room = m.room; [this.x, this.y, this.z] = m.at; this.mobs.clear(); this.sims.clear(); }
     if (m.t === 'mob') { this.sims.set(m.g, m.sim); for (const r of m.l) this.mobs.set(r.i, { ...r, g: m.g }); }
     if (m.t === 'sim') { this.sims.set(m.g, m.p); if (m.l) for (const r of m.l) this.mobs.set(r.i, { ...r, g: m.g }); }
@@ -77,6 +78,8 @@ class Bot {
     this.send(encodeState({ seq: ++this.seq, x: this.x, y: this.y, z: this.z, yaw: this.yaw, speed: this.speed, state: this.state, hero: this.hero, flags: this.flags, hp: this.hp, enemies }));
   }
   tp(x, z, why = 'lamp', more) { this.x = x; this.z = z; this.y = Math.max(heightAt(x, z), -1); this.send({ t: 'tp', why, x, z, ...more }); }
+  /** Stand somewhere at once, without a jump: the walk there is not what is being checked. */
+  put(x, z) { const p = hub.rooms.get(this.room).players[this.me]; this.x = p.x = x; this.z = p.z = z; this.y = p.y = Math.max(heightAt(x, z), -1); p.safes = [{ x, z }]; }
   lamp(id) { const w = WAYPOINT_MAP[id]; this.tp(w.x + 2, w.z + 1); }
   act(k, h = 0, i = 0) { this.send({ t: 'act', k, i, h, y: 0 }); }
   hit(e, amount, kind = 'skill', o = {}) { this.send({ t: 'hit', l: [[e, HIT_KINDS.indexOf(kind), o.h || 0, o.el === undefined ? 1 : o.el, amount, o.f || 0, o.aura === undefined ? 1 : o.aura, 10, -1]] }); }
@@ -89,9 +92,9 @@ const circle = (cx, cz, r, ph) => (b) => { const t = performance.now() / 1000 * 
 const rawHead = (h = {}) => { const all = { Host: HOST, Upgrade: 'websocket', Connection: 'Upgrade', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==', Origin: 'http://' + HOST, ...h };
   return 'GET ' + (h.path || '/ws') + ' HTTP/1.1\r\n' + Object.entries(all).filter(([k, v]) => k !== 'path' && v !== null).map(([k, v]) => k + ': ' + v).join('\r\n') + '\r\n\r\n'; };
 /** One HTTP exchange or one socket, everything it answered. Resolves when the server hangs up or after ms. */
-function raw(bytes, ms = 400, keep = false) {
+function raw(bytes, ms = 400, keep = false, port = PORT) {
   return new Promise((ok) => {
-    const c = net.connect(PORT, '127.0.0.1'), got = [];
+    const c = net.connect(port, '127.0.0.1'), got = [];
     const end = () => { const b = Buffer.concat(got), at = b.indexOf('\r\n\r\n'); if (!keep) c.destroy(); ok({ head: b.toString('latin1', 0, at < 0 ? b.length : at), body: at < 0 ? Buffer.alloc(0) : b.subarray(at + 4), shut, c }); };
     let shut = false;
     c.on('data', (d) => got.push(d)); c.on('error', () => {}); c.on('close', () => { shut = true; end(); });
@@ -133,7 +136,20 @@ try {
     h.closeAllConnections(); h.close(); rmSync(dir, { recursive: true });
   }
 
+  {
+    const r = await fetch('http://' + HOST + '/auth/status?x=1'), j = await r.json();
+    check('says that there is no sign-in here, so a friend on another device gets past the title', r.status === 200 && r.headers.get('content-type') === 'application/json' && j.preview === true && j.available === false);
+  }
+
   part('Who may connect');
+  {
+    const h = http.createServer(), told = [], c = attach(h, { hosts: ['Game.example'], maxPerIp: 1, notice: (t) => told.push(t), ipOf: (q) => String(q.headers['x-forwarded-for'] || '').split(',').pop().trim() });
+    await new Promise((ok) => h.listen(0, '127.0.0.1', ok)); const port = h.address().port;
+    const as = async (name, from) => (await raw(rawHead({ Host: name, Origin: 'https://' + name, 'X-Forwarded-For': from }), 250, true, port)).head;
+    const a = await as('game.example', '9.9.9.9, 10.0.0.5'), b = await as('game.example', '9.9.9.8, 10.0.0.5'), d = await as('game.example', '10.0.0.6'), e = await as('other.example', '10.0.0.7'); await as('other.example', '10.0.0.7');
+    check('a further host name can be allowed; an unknown one is refused with one hint in the log', a.includes('101') && e.includes('403') && told.length === 1 && told[0].includes('--host') && !told[0].includes('other'));
+    check('behind a trusted proxy limits count per player', b.includes('503') && d.includes('101')); c.close(); h.closeAllConnections(); h.close();
+  }
   const up = async (h) => (await raw(rawHead(h), 250)).head.split('\r\n')[0];
   check('the page itself', (await up({})).includes('101'));
   check('accept key is the RFC example', (await raw(rawHead(), 200)).head.includes('s3pPLMBiTxaQ9kYGzzhZRbK+xOo='));
@@ -164,6 +180,8 @@ try {
   check('opens a room', wa && /^[A-Z]{6}$/.test(wa.room) && wa.you === 0 && wa.lock === 1, wa && wa.room);
   const X = new Bot('X'); const no1 = await X.enter({ t: 'join', room: wa.room }); X.ws.close();
   const Y = new Bot('Y'); const no2 = await Y.enter({ t: 'join', room: 'ZZZZZZ' }); Y.ws.close();
+  const S0 = new Bot('S'); const no0 = await S0.enter({ t: 'make', pass: '   ' }); S0.ws.close();
+  check('a password of blanks is not taken for one', no0.t === 'no' && no0.code === 'pass' && hub.rooms.size === 1);
   check('needs the password and a real code', no1.code === 'pass' && no2.code === 'room');
   const V = new Bot('V'); const no3 = await V.enter({ t: 'join', room: wa.room, v: 99 }); V.ws.close();
   check('another version is told to reload', no3.code === 'version');
@@ -181,7 +199,7 @@ try {
 
   part('One monster, two heroes');
   const camp = CAMP_MAP.c_meadow_1;
-  A.path = B.path = null; for (const b of [A, B]) { b.lamp('wl_meadow'); b.tp(camp.x - 1, camp.z + 1, 'safe'); await wait(60); }
+  A.path = B.path = null; for (const b of [A, B]) { b.lamp('wl_meadow'); await wait(60); b.put(camp.x - 1, camp.z + 1); }
   await until(() => A.sims.has(camp.id) && B.sims.has(camp.id) && [...A.mobs.values()].every((e) => e.x !== undefined));
   const camped = (b) => [...b.mobs.values()].filter((e) => e.g === camp.id).length;
   check('the camp appears for both, one of them moves it', camped(A) === 3 && camped(B) === 3 && A.sims.get(camp.id) === B.sims.get(camp.id) && A.sims.get(camp.id) >= 0, 'moved by player ' + A.sims.get(camp.id));
@@ -221,7 +239,9 @@ try {
   await simmer.dial(); simmer.send({ t: 'back', v: PROTOCOL, room: simmer.room, seat });
   const again = await until(() => simmer.got('welcome')); simmer.live();
   check('same seat, same place', again && again.you === slot && again.players.length === 2 && Math.hypot(again.at[0] - simmer.x, again.at[2] - simmer.z) < 1);
-  check('the reward earned while away was kept', again && again.owed.length === 1 && again.owed[0].t === 'kill' && again.owed[0].who.includes(slot));
+  const kills = again ? again.owed.filter((m) => m.t === 'kill') : [];
+  check('rewards nobody confirmed are sent again, the one earned while away too', kills.length === 2 && kills[1].e === id2 && kills[1].who.includes(slot) && kills[0].r < kills[1].r);
+  simmer.send({ t: 'ping', c: 1, r: simmer.r }); await until(() => simmer.got('pong')); check('and are forgotten once confirmed', hub.rooms.get(simmer.room).players[slot].owed.length === 0);
   check('the others are told', await until(() => other.got('idle', (m) => m.p === slot && m.on === 0)));
   const thief = new Bot('T'); await thief.dial(); thief.send({ t: 'back', v: PROTOCOL, room: simmer.room, seat: 'x'.repeat(22) });
   check('a wrong seat key is refused', (await until(() => thief.got('no'))).code === 'seat'); thief.ws.close();
@@ -229,15 +249,36 @@ try {
   hub.rooms.get(simmer.room).players[slot].lostAt -= NET.SEAT_HOLD_MS;          // a minute passes
   check('after 60 s the seat is free', await until(() => other.got('out', (m) => m.p === slot && m.why === 'lost')) && hub.rooms.get(simmer.room).players[slot] === null);
 
-  part('Cheating and nonsense');
+  part('Bad lines');
   const C = other, room = hub.rooms.get(C.room), P = room.players[C.me];
+  {
+    const link = P.link, heat = link.heat; C.silent = true; await wait(80); C.flags = PF.GROUNDED;
+    for (let i = 0; i < 400; i++) { C.x += 0.05; C.silent = false; C.step(); C.silent = true; }     // half a minute of positions in one heap
+    await wait(400); check('positions that piled up behind a stall are no offence, the newest one counts', C.code === null && link.heat <= heat + 0.5 && Math.abs(P.x - C.x) < 0.1, 'off by ' + Math.abs(P.x - C.x).toFixed(2) + ' m'); C.silent = false;
+    P.run.v = 0; const runs = P.run.v; hub.last -= 12000; await until(() => hub.graceT > hub.now()); check('a server that stood still gives everybody that time back', P.run.v > runs + 100 && P.link.msgs.v > 500 && C.code === null); P.run.v = P.run.burst;
+    for (let i = 0; i < 40; i++) hub.tries('127.0.0.1', hub.now());
+    const N = new Bot('N'); const wrongs = (await N.enter({ t: 'join', room: 'ZZZZZZ' })).code; N.ws.close();
+    const seat0 = C.seat; C.drop(); await until(() => !P.here); await C.dial(); C.log = []; C.send({ t: 'back', v: PROTOCOL, room: C.room, seat: seat0, r: C.r, hold: 1 });
+    const w = await until(() => C.got('welcome') || C.got('no')); check('coming back does not wait for the allowance of wrong codes', wrongs === 'rate' && w.t === 'welcome' && w.owed.length === 0); C.live(); hub.ips.clear();
+    const H = new Bot('H'); await H.dial(); H.send({ t: 'back', v: PROTOCOL, room: C.room, seat: seat0, hold: 1 }); check('a page that is still loading cannot push out one that plays', (await until(() => H.got('no'))).code === 'taken' && P.here);
+    H.log = []; H.send({ t: 'back', v: PROTOCOL, room: 'ZZZZZZ', seat: seat0 }); check('a closed room and a lost seat are told apart', (await until(() => H.got('no'))).code === 'room'); H.ws.close();
+  }
+
+  part('Drowning and jumps');
+  {
+    C.put(-18, 312); await wait(200); C.silent = true; await wait(80); C.log = []; P.x = -18; P.z = 312 + 170; P.tpB.v = 2;       // 170 m out, no matter how
+    C.tp(-18, 314, 'safe'); await wait(150); check('back to dry ground from any distance', !C.got('fix') && Math.abs(P.z - 314) < 0.1);
+    P.tpB.v = 2; C.tp(-18, 314 - 78, 'safe'); await until(() => C.got('fix')); check('but only to where the hero has stood', Math.abs(P.z - 312) < 0.1 && C.got('fix').tp === 1); C.silent = false; await wait(100);
+  }
+
+  part('Cheating and nonsense');
   await wait(300); const trueX = P.x; C.log = [];
   C.x += 120; C.step(); await until(() => C.got('fix'));
   check('a 120 m jump is undone', Math.abs(P.x - trueX) < 0.1 && Math.abs(C.got('fix').x - trueX) < 0.1);
   let far = 0; const x0 = P.x, t0 = performance.now(); C.log = []; C.path = (b) => { b.x -= 8; far += 8; b.y = heightAt(b.x, b.z); }; await until(() => far >= 240, 6000); C.path = null;
   const most = 60 + 15.2 * (performance.now() - t0) / 1000; await wait(100);
   check('running at 120 m/s does not get there', Math.abs(P.x - x0) < most && Math.abs(P.x - x0) < far - 15 && C.got('fix'), Math.abs(P.x - x0).toFixed(0) + ' m allowed, ' + far + ' m claimed');
-  await wait(2600); C.lamp('wl_meadow'); await wait(400); C.log = [];
+  await wait(400); P.tpB.v = 2; C.lamp('wl_meadow'); await wait(400); C.log = [];
   C.tp(300, -300); check('a teleport to nowhere special is undone', await until(() => C.got('fix')) && P.x > 80 && P.x < 100);
   await wait(200); const id3 = [...C.mobs.keys()][0], e3 = room.byId.get(id3), hpB = e3.hp, heatWas = C.ws.readyState;
   C.act('skill'); await wait(50); C.hit(id3, 9999999); await wait(150);
@@ -247,6 +288,35 @@ try {
   check('the server is still fine and the client was thrown out or tamed', hub.faults === 0);
   C.bye(); await until(() => hub.rooms.size === 0);
   check('an empty room is gone', hub.rooms.size === 0);
+
+  part('Looking after a room');
+  {
+    const M = new Bot('M'), N = new Bot('N'), O = new Bot('O'); const m0 = await M.enter({ t: 'make' }), n0 = await N.enter({ t: 'join', room: m0.room }), R = hub.rooms.get(m0.room); await O.enter({ t: 'join', room: m0.room });
+    check('the opener looks after the room', m0.host === 0 && n0.host === 0);
+    N.send({ t: 'remove', p: O.me }); await wait(100); const still = R.players[O.me] !== null;
+    M.send({ t: 'remove', p: O.me }); check('only they can send somebody away', still && await until(() => O.code === 4002) && await until(() => N.got('out', (m) => m.p === O.me && m.why === 'removed')) && R.players[O.me] === null);
+    R.bar('10.0.0.9', hub.now()); check('whose address stays out for ten minutes', R.barredNow('10.0.0.9', hub.now()) && !R.barredNow('10.0.0.8', hub.now()) && !R.barredNow('10.0.0.9', hub.now() + 600001));
+    M.bye(); check('then it is whoever has been there longest', (await until(() => N.got('host'))).p === N.me && R.host === R.players[N.me]);
+    const Q = new Bot('Q'); await Q.enter({ t: 'join', room: m0.room }); clearInterval(Q.beat); await wait(100); const q = R.players[Q.me]; q.stateAt = q.satNow = hub.now() - 61000;
+    check('a seat nobody plays on is given up', await until(() => R.players[Q.me] === null) && await until(() => Q.code === 4000));
+    // a camp the story needs
+    const cid = 'c_ridge_1', cp = CAMP_MAP[cid], c = { clearedAt: hub.now() - 5000, quietAt: hub.now() - 5000, dead: new Set(), lastKill: hub.now(), seen: new Set() }; R.camps.set(cid, c); N.put(cp.x, cp.z); await wait(700);
+    const none = !N.sims.has(cid); N.send({ t: 'prof', prof: N.prof, need: [cid, '__proto__', 7] });
+    check('a camp somebody\'s story still needs comes back for them', none && await until(() => N.sims.has(cid)) && R.players[N.me].need.size === 1);
+    // monsters that will not be hurt
+    await until(() => [...N.mobs.values()].some((e) => e.x !== undefined && e.g === cid) && N.sims.get(cid) === N.me);
+    const K = new Bot('K'); await K.enter({ t: 'join', room: m0.room }); K.put(cp.x + 1, cp.z); await until(() => K.sims.has(cid)); N.silent = true;
+    const foe = [...N.mobs.values()].find((e) => e.g === cid && e.d === 'gloomkin_scrapper'), E = R.byId.get(foe.i), say = (state, flags) => N.send(encodeState({ seq: ++N.seq, x: N.x, y: N.y, z: N.z, yaw: 0, speed: 0, state: 0, hero: 0, flags: PF.GROUNDED, hp: 1, enemies: [{ id: foe.i, x: E.x, y: E.y, z: E.z, yaw: Math.random(), state, flags, target: N.me }] }));
+    say(1, EF.AGGRO | EF.HIDDEN); await wait(700); say(1, EF.AGGRO | EF.HIDDEN); K.act('skill'); await wait(50); const h0 = E.hp; K.hit(foe.i, 9); await wait(120);
+    check('a monster that cannot hide cannot be made unhittable', E.hp === h0 - 9 && !(E.flags & EF.HIDDEN));
+    for (let i = 0; i < 8; i++) { say(ENEMY_STATES.indexOf('return'), 0); await wait(100); } check('nor mended while the one who hurt it is there', E.hp === h0 - 9 && E.state === ENEMY_STATES.indexOf('return'));
+    for (let i = 0; i < 10; i++) { say(1, EF.AGGRO | EF.HIDDEN); await wait(20); }
+    check('who keeps trying loses its monsters to the other', await until(() => K.sims.get(cid) === K.me) && R.players[N.me].simBan > hub.now());
+    // taking part without a blow of one's own
+    N.log = []; N.silent = false; await wait(200); K.hit(foe.i, 5); E.target = NO_TARGET; const by = [...E.by.keys()].length; E.hp = 1; K.act('charged'); N.act('normal'); await wait(60); K.hit(foe.i, 20, 'charged', { el: 0 });
+    const kd = await until(() => N.got('kill')); check('who is in the fight is rewarded without a hit of their own', by === 1 && kd && kd.who.includes(N.me) && kd.who.includes(K.me) && kd.r > 0);
+    N.bye(); K.bye(); await until(() => hub.rooms.size === 0);
+  }
 
   part('What monsters do');
   {
@@ -281,7 +351,7 @@ try {
   check(n + ' malformed messages: no fault, repeat offenders thrown out', hub.faults === 0 && kicked >= 3, kicked + ' connections closed'); cur.bye();
   {   // random bytes and random fields, straight at the message handlers
     const F = new Bot('F'); await F.enter({ t: 'make' }); clearInterval(F.beat);
-    const link = [...hub.links].find((l) => l.player && l.player.name === 'F'), names = ['hit', 'sts', 'act', 'foe', 'fuse', 'ward', 'adds', 'call', 'tp', 'chat', 'emote', 'prof', 'ping', 'time', 'make', 'join', 'back'];
+    const link = [...hub.links].find((l) => l.player && l.player.name === 'F'), names = ['hit', 'sts', 'act', 'foe', 'fuse', 'ward', 'adds', 'call', 'tp', 'chat', 'emote', 'prof', 'ping', 'time', 'make', 'join', 'back', 'remove'];
     let r = 7; const rnd = (k) => (r = (r * 1103515245 + 12345) % 2147483648) % k;
     const any = (d = 0) => [0, 1, -1, 2.5, 1e308, null, true, '', 'sorrel', 'lamp', 'ult', 'x'.repeat(40), {}, [], [1, 2, 3], d < 3 ? [any(d + 1), any(d + 1)] : 0, d < 3 ? { id: any(d + 1), lv: any(d + 1) } : 0, 65535, 4294967296, '\ud800'][rnd(20)];
     link.trouble = () => {}; link.msgs.take = link.bytes.take = () => true;       // no throwing out: every message must be survived
@@ -293,8 +363,9 @@ try {
     const finite = [F, ...[]].every(() => [...hub.rooms.values()].every((q) => [...q.seated()].every((p) => Number.isFinite(p.x + p.y + p.z + p.hp)) && [...q.byId.values()].every((e) => Number.isFinite(e.x + e.y + e.z + e.hp + e.shield))));
     check('8000 random messages: no fault, every number still finite', hub.faults === 0 && finite); F.bye();
   }
-  const fl = new Bot('Flood'); await fl.enter({ t: 'make' }); for (let i = 0; i < 3000 && fl.ws.readyState === 1; i++) { fl.ws.send('{"t":"ping","c":1}'); if (i % 100 === 0) await wait(1); }
-  check('a flood ends the connection', await until(() => fl.code !== null) && fl.code === 4003 && hub.faults === 0, 'code ' + fl.code);
+  await until(() => hub.rooms.size === 0); const fl = new Bot('Flood'); await fl.enter({ t: 'make' }); for (let i = 0; i < 3000 && fl.ws.readyState === 1; i++) { fl.ws.send('{"t":"ping","c":1}'); if (i % 100 === 0) await wait(1); }
+  check('a flood ends the connection', await until(() => fl.code !== null) && fl.code === 1008 && hub.faults === 0, 'code ' + fl.code);
+  { const q = [...hub.rooms.values()][0], p = q && q.players[0]; check('but not the seat', p && !p.here); if (p) p.lostAt -= NET.SEAT_HOLD_MS; }
   await until(() => hub.rooms.size === 0); check('no rooms left behind', hub.rooms.size === 0, 'connections ' + hub.links.size);
 
   // =============================================================================================================================
@@ -306,7 +377,8 @@ try {
   await Promise.all(all.slice(1).map((b) => b.enter({ t: 'join', room: first.room })));
   const nine = new Bot('P9'); const full = await nine.enter({ t: 'join', room: first.room }); nine.ws.close();
   check('eight sit down, the ninth is told it is full', new Set(all.map((b) => b.me)).size === 8 && full.code === 'full');
-  all.forEach((b, i) => { b.lamp('wl_meadow'); b.tp(camp.x - 2, camp.z, 'safe'); b.roam = true; b.path = circle(camp.x, camp.z, 2.5, i * 0.8); });
+  all.forEach((b) => b.lamp('wl_meadow')); await wait(150);
+  all.forEach((b, i) => { b.put(camp.x - 2, camp.z); b.roam = true; b.path = circle(camp.x, camp.z, 2.5, i * 0.8); });
   await until(() => all.every((b) => b.mobs.size >= 3 && b.others.size === 7), 4000);
   for (const b of all) { b.inB = b.outB = b.snaps = 0; } const t1 = performance.now(), c1 = process.cpuUsage(); hub.slowest = 0;
   const target = [...all[0].mobs.values()].find((e) => e.g === camp.id).i, maxHp = all[0].mobs.get(target).mh;
@@ -325,10 +397,10 @@ try {
 
   part('A boss');
   const [q, r2] = rest, ar = BOSSES.bramblemaw.arena; await wait(1500); for (const b of [q, r2]) { b.path = null; b.roam = false; b.lamp('wl_fen_deep'); }
-  await wait(300); for (const b of [q, r2]) b.tp(ar.x + 12, ar.z - 24, 'safe'); await until(() => q.sims.has('boss:bramblemaw'));
+  await wait(300); for (const b of [q, r2]) b.put(ar.x + 12, ar.z - 24); await until(() => q.sims.has('boss:bramblemaw'));
   const bossId = [...q.mobs.values()].find((e) => e.g === 'boss:bramblemaw');
   check('it sleeps in its arena', bossId && bossId.on === 0);
-  await wait(2600); q.tp(ar.x + 5, ar.z - 10, 'safe');
+  q.flags |= PF.AWAY; await wait(200); q.put(ar.x + 5, ar.z - 10); await wait(400); check('a hidden tab does not wake it', !r2.got('boss')); q.flags &= ~PF.AWAY;
   const start = await until(() => r2.got('boss', (m) => m.on === 1 && m.r.ph === 0)); check('it wakes when someone steps in', start && start.r.iv > 1000 && start.r.hp === start.r.mh, start && start.r.hp + ' HP');
   const E = hub.rooms.get(first.room).byId.get(bossId.i); await wait(2400);
   q.act('ult'); await wait(60); E.hp = Math.round(E.maxHp * 0.52); q.hit(E.id, 5000, 'ult'); await wait(100); q.hit(E.id, 2000, 'ult'); await wait(100); q.hit(E.id, 2000, 'ult');

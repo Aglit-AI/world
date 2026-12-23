@@ -7,7 +7,9 @@ import { PROTOCOL, NET, CODE_ALPHABET, HEROES_NET, ELEMENTS_NET, HIT_KINDS, REAC
   HIT, PF, EF, NO_TARGET, decodeState, encodeSnapshot, cleanText, cleanCode } from '../src/net/protocol.js';
 import { C, data, enemyDef, enemyStats, KIT, MOVE, HIT_RATE, POISE_MAX, own, isInt, isNum, readProfile, hitCap, statusCap, enemySpeed, summonOf } from './rules.mjs';
 
+const isLoopback = (ip) => ip === '::1' || ip.startsWith('127.') || ip.startsWith('::ffff:127.');
 const { CAMPS, BOSSES, BIOMES, WEATHER, WORLD, WAYPOINTS, HERO_IDS } = data;
+const CAMP_IDS = new Set(CAMPS.map((c) => c.id));
 const ES = Object.fromEntries(ENEMY_STATES.map((s, i) => [s, i]));
 const DEAD = PLAYER_STATES.indexOf('dead');
 const TICK = 1000 / NET.TICK_HZ;
@@ -17,11 +19,20 @@ const CREDIT_MS = 90000;           // a blow counts as taking part this long
 const EFFECT_REACH = 100;          // metres: fields, drones, reactions and burns outrun the hero who made them
 const LAG_MS = 2000;               // how late a hit may arrive after the action that caused it
 const HEAT_KICK = 60, HEAT_COOL = 0.5;   // trouble points: thrown out at, forgiven per second
+const FLOOD = [60, 1500, 25];       // frames above the message rate: forgiven per second, how many at once, and what one that is not a position counts for
+const STALL_MS = 1000, GRACE_MS = 2000;   // the server itself stood still this long: nobody is blamed for what arrives in one heap afterwards
+const FIGHT_NEAR = 40, FIGHT_MS = 30000;  // who stands this close to a dying monster and is in the fight is rewarded without a hit of their own
+const QUIET_MS = 25000;            // a camp somebody's story still needs comes back once nobody has been near it this long
+const SILENT_MS = 60000, SILENT_AWAY_MS = 240000;   // no word about the hero: the seat is given up (browsers let a hidden tab speak once a minute at most)
+const AWAY_MS = 900000;            // a hidden tab gives up its seat after this long, if somebody else wants it
+const BAR_MS = 600000, SIM_BAN_MS = 60000, SAFE_REACH = 10;
 const HOME_REGEN = 0.6;            // share of max HP per second while walking home (enemies.js goHome does the same)
 
 class Bucket {
   constructor(rate, burst, now) { this.rate = rate / 1000; this.burst = burst; this.v = burst; this.t = now; }
-  fill(now) { if (now > this.t) { this.v = Math.min(this.burst, this.v + (now - this.t) * this.rate); this.t = now; } }
+  fill(now) { if (now > this.t) { if (this.v < this.burst) this.v = Math.min(this.burst, this.v + (now - this.t) * this.rate); this.t = now; } }
+  /** Time that was lost to a dead line or a stalled server counts too, once, on top of the burst. */
+  credit(ms) { if (ms > 0) this.v += Math.min(ms, NET.SEAT_HOLD_MS) * this.rate; }
   take(n, now) { this.fill(now); if (this.v < n) return false; this.v -= n; return true; }
 }
 const flat = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
@@ -38,7 +49,11 @@ class Player {
     this.link = null; this.lostAt = 0; this.gone = false;
     this.prof = null; this.open = new Set();
     this.x = WORLD.spawn.x; this.y = 0; this.z = WORLD.spawn.z; this.yaw = 0; this.speed = 0; this.state = 0; this.hero = 0; this.hp = 1; this.flags = 0;
-    this.seq = 0; this.stateAt = -1e9; this.fixAt = -1e9;
+    this.seq = 0; this.stateAt = -1e9; this.fixAt = -1e9; this.sat = this.satNow = this.movedAt = now; this.awayAt = 0; this.ip = '';
+    this.safes = [];                                       // the last dry places it stood on, newest first
+    this.paid = 0;                                         // number of its last reward; the ones it has not confirmed wait in owed
+    this.need = new Set(); this.helped = new Set();        // camps its story still asks for; camps it was credited with here
+    this.fouls = 0; this.foulT = now; this.simBan = 0;
     this.run = new Bucket(MOVE.run, MOVE.run * MOVE.hold + MOVE.burst, now);
     this.up = new Bucket(MOVE.up, MOVE.up * MOVE.hold + MOVE.upBurst, now);
     this.down = new Bucket(MOVE.down, MOVE.down * MOVE.hold + MOVE.downBurst, now);
@@ -69,6 +84,8 @@ class Room {
     this.rng = makeRng(randomInt(1, 2 ** 31)); this.weather = {};
     for (const b in BIOMES) { this.weather[b] = { id: 'clear', t: 0 }; this.turnWeather(b, this.rng()); }
     this.ticks = 0; this.now = now;
+    this.host = null;                  // who may send others away: the opener, then whoever sits here longest
+    this.barred = new Map();           // address -> until when it is not let in again
   }
   hash(pass) { return createHash('sha256').update(this.salt).update(pass).digest(); }
   passOk(pass) { return !this.pass || timingSafeEqual(this.pass, this.hash(pass)); }
@@ -96,8 +113,26 @@ class Room {
   }
 
   // ---- seats ----------------------------------------------------------------------------------------------------------
+  /** A free seat, or -1. A tab that has been hidden for a long time makes room for somebody who is here. */
+  freeSlot(now) {
+    const slot = this.players.indexOf(null);
+    if (slot >= 0) return slot;
+    const p = [...this.present()].filter((q) => q.away && q.awayAt && now - q.awayAt > AWAY_MS).sort((a, b) => a.awayAt - b.awayAt)[0];
+    if (!p) return -1;
+    this.expel(p, 4000, 'Away too long', 'lost', now);
+    return p.slot;
+  }
+  bar(ip, now) { if (ip && !isLoopback(ip)) this.barred.set(ip, now + BAR_MS); }     // everybody behind a local proxy without 'forwarded' shares 127.0.0.1
+  barredNow(ip, now) { const t = this.barred.get(ip); if (t !== undefined && now >= t) this.barred.delete(ip); return this.barred.has(ip); }
+  /** End a player's connection and free the seat. */
+  expel(p, code, text, why, now) {
+    const l = p.link;
+    if (l) { l.player = null; l.room = null; }
+    this.unseat(p, why, now);
+    if (l) l.peer.close(code, text);
+  }
   seatFor(name, now) {
-    const slot = this.players.findIndex((p) => p === null);
+    const slot = this.freeSlot(now);
     if (slot < 0) return null;
     const taken = new Set([...this.seated()].map((p) => p.name.toLowerCase()));
     let n = name;
@@ -107,8 +142,7 @@ class Room {
   welcome(p, now) {
     p.known.clear(); p.sent.clear(); p.fix.clear();
     this.tell(p, { t: 'welcome', v: PROTOCOL, room: this.code, lock: this.pass ? 1 : 0, you: p.slot, seat: p.seat, hold: NET.SEAT_HOLD_MS, now: this.time(now), sandbox: this.sandbox ? 1 : 0,
-      at: [round(p.x), round(p.y), round(p.z)], players: [...this.seated()].map((q) => q.card()), env: this.env(now), owed: p.owed });
-    p.owed = [];
+      at: [round(p.x), round(p.y), round(p.z)], players: [...this.seated()].map((q) => q.card()), env: this.env(now), owed: p.owed, host: this.host ? this.host.slot : -1 });
     this.scan(now);
   }
   /** Free a seat for good. */
@@ -117,7 +151,14 @@ class Room {
     p.gone = true; p.link = null; this.players[p.slot] = null;
     for (const g of this.groups.values()) { if (g.sim === p) g.sim = null; g.credit.delete(p); for (const e of g.members) e.by.delete(p); }
     this.cast({ t: 'out', p: p.slot, why });
+    if (this.host === p) { this.host = [...this.seated()].sort((a, b) => a.sat - b.sat)[0] || null; if (this.host) this.cast({ t: 'host', p: this.host.slot }); }
     if (this.players.some(Boolean)) this.scan(now);
+  }
+  /** A reward: numbered, and kept until this player's game says it has it (ping.r, back.r). */
+  pay(p, msg) {
+    const m = { ...msg, r: ++p.paid };
+    p.owed.push(m); if (p.owed.length > 50) p.owed.shift();
+    this.tell(p, m);
   }
   lost(p, now) {
     p.link = null; p.lostAt = now; p.speed = 0; p.known.clear(); p.sent.clear();
@@ -134,7 +175,7 @@ class Room {
     const st = enemyStats(def, level, {}), base = opts.hp || st.maxHp;
     const e = { id, def, group: g, level, n: opts.n === undefined ? -1 : opts.n, owner: opts.owner || null, base, defense: st.def, maxHp: 0, hp: 0, shield: 0, shieldMax: 0, shieldEl: null,
       x, y: Math.max(heightAt(x, z), 0) + (def.hover || 0), z, hx: x, hz: z, yaw: 0, state: 0, flags: 0, target: NO_TARGET, placed: opts.placed === true, ver: 1, alive: true,
-      aura: 0, auraT: 0, statuses: new Map(), by: new Map(), hurtAt: -1e9, regenAt: 0, invulnT: 0, hiddenT: 0, act: -1, actT: -1e9, cds: new Map(),
+      aura: 0, auraT: 0, statuses: new Map(), by: new Map(), hurtAt: -1e9, regenAt: 0, invulnT: 0, hiddenT: 0, sinkT: 0, diveT: -1e12, burrowT: 0, mends: false, act: -1, actT: -1e9, cds: new Map(),
       move: new Bucket(enemySpeed(def), enemySpeed(def) * 2 + 6, this.now), acts: new Bucket(2.5, 4, this.now) };
     this.restore(e);
     g.members.push(e); this.byId.set(id, e);
@@ -192,7 +233,11 @@ class Room {
       if (this.groups.has(camp.id) || !this.near(camp.x, camp.z, C.ENEMY_ACTIVE_RANGE)) continue;
       let c = this.camps.get(camp.id);
       if (!c) this.camps.set(camp.id, c = { clearedAt: null, dead: new Set(), lastKill: -1e12 });
-      if (c.clearedAt !== null) { if (now - c.clearedAt < camp.respawn * 1000) continue; c.clearedAt = null; }
+      if (c.clearedAt !== null) {
+        if (this.near(camp.x, camp.z, FIGHT_NEAR)) c.quietAt = now;
+        if (now - c.clearedAt < camp.respawn * 1000 && !this.wanted(camp, c, now)) continue;
+        c.clearedAt = null; c.dead.clear();
+      }
       if (now - c.lastKill > camp.respawn * 1000) c.dead.clear();
       const g = this.addGroup(camp.id, 'camp', camp.x, camp.z, { camp, reach: camp.r });
       let n = 0;
@@ -230,11 +275,17 @@ class Room {
     this.assign(now);
   }
 
+  /** Does the story of somebody close by still need this cleared camp? At once for who came later, after a quiet moment for who stood there idly. */
+  wanted(camp, c, now) {
+    for (const p of this.present()) if (!p.away && p.need.has(camp.id) && flat(p.x, p.z, camp.x, camp.z) <= C.ENEMY_ACTIVE_RANGE && now - c.clearedAt > 3000 && (!c.seen.has(p) || now - c.quietAt > QUIET_MS)) return true;
+    return false;
+  }
+
   /** Every group is moved by the nearest player who is really there. */
   assign(now) {
     const fresh = (p) => p && p.here && !p.away && now - p.stateAt < SIM_SILENT;
     for (const g of this.groups.values()) {
-      const cost = (p) => flat(p.x, p.z, g.x, g.z) + (p.flags & PF.BUSY ? 40 : 0) + (p.dead ? 40 : 0);
+      const cost = (p) => flat(p.x, p.z, g.x, g.z) + (p.flags & PF.BUSY ? 40 : 0) + (p.dead ? 40 : 0) + (now < p.simBan ? 1e6 : 0);
       let best = null;
       for (const p of this.present()) if (p.known.has(g.id) && fresh(p) && (!best || cost(p) < cost(best))) best = p;
       const cur = g.sim && g.sim.here && g.sim.known.has(g.id) ? g.sim : null;
@@ -253,6 +304,7 @@ class Room {
   who(e, now) {
     const out = [];
     for (const [p, h] of e.by) if (!p.gone && h.dmg > 0 && now - h.at < CREDIT_MS && (!p.here || flat(p.x, p.z, e.x, e.z) < NET.FORGET_GROUP)) out.push(p);
+    for (const p of this.present()) if (!p.dead && !p.away && !out.includes(p) && flat(p.x, p.z, e.x, e.z) <= FIGHT_NEAR && (e.target === p.slot || now - p.lastAct < FIGHT_MS)) out.push(p);
     return out;
   }
   die(e, killer, now, fuse) {
@@ -264,18 +316,20 @@ class Room {
     if (e.owner) msg.add = 1;
     if (fuse) msg.fuse = 1;
     const s = JSON.stringify(msg);
-    for (const p of this.present()) if (p.known.has(g.id) || who.includes(p)) p.link.raw(s);
-    for (const p of who) { g.credit.add(p); if (!p.here && p.owed.length < 50) p.owed.push(msg); }
+    for (const p of this.present()) if (p.known.has(g.id) && !who.includes(p)) p.link.raw(s);
+    for (const p of who) { g.credit.add(p); this.pay(p, msg); }
     this.forget(e);
     if (g.kind === 'camp') {
       const c = this.camps.get(g.id);
       if (e.n >= 0) c.dead.add(e.n);
       c.lastKill = now;
       if (!g.members.length && c.dead.size >= g.slots) {
-        c.clearedAt = now; c.dead.clear();
+        c.clearedAt = c.quietAt = now; c.dead.clear();
+        c.seen = new Set([...this.present()].filter((p) => flat(p.x, p.z, g.x, g.z) <= C.ENEMY_ACTIVE_RANGE));
         const m = { t: 'camp', id: g.id, who: [...g.credit].filter((p) => !p.gone).map((p) => p.slot) };
-        this.cast(m);
-        for (const p of g.credit) if (!p.gone && !p.here && p.owed.length < 50) p.owed.push(m);
+        const s = JSON.stringify(m);
+        for (const p of this.present()) if (!g.credit.has(p)) p.link.raw(s);
+        for (const p of g.credit) if (!p.gone) { p.need.delete(g.id); p.helped.add(g.id); this.pay(p, m); }
       }
     } else if (g.kind === 'boss' && e.def.boss) this.bossDay.set(e.def.id, this.day);
     if (!g.members.length || (g.kind === 'boss' && e.def.boss)) this.dropGroup(g);
@@ -301,7 +355,7 @@ class Room {
       const e = g.members.find((m) => m.def.boss), ar = g.def.arena;
       if (!e) continue;
       let inArena = false, inLeash = false;
-      for (const p of this.present()) if (!p.dead) { const d = flat(p.x, p.z, ar.x, ar.z); if (d < ar.r) inArena = true; if (d <= ar.leash) inLeash = true; }
+      for (const p of this.present()) if (!p.dead && !p.away) { const d = flat(p.x, p.z, ar.x, ar.z); if (d < ar.r) inArena = true; if (d <= ar.leash) inLeash = true; }
       if (!g.fighting) {
         if (inArena && now >= g.coolT) { this.restore(e); g.fighting = true; this.phase(g, e, 0, now); }
       } else if (!inLeash) {
@@ -329,6 +383,7 @@ class Room {
   tick(now, dt) {
     this.now = now; this.ticks++;
     for (const p of this.seated()) if (!p.here && now - p.lostAt > NET.SEAT_HOLD_MS) this.unseat(p, 'lost', now);
+    for (const p of [...this.present()]) if (now - Math.max(p.stateAt, p.satNow) > (p.away ? SILENT_AWAY_MS : SILENT_MS)) this.expel(p, 4000, 'Nobody is playing here', 'lost', now);
     // clock and weather
     this.hours += (dt / 1000) * 24 / C.DAY_LENGTH;
     let news = this.ticks % (NET.TICK_HZ * 10) === 0;
@@ -343,7 +398,8 @@ class Room {
     for (const g of this.groups.values()) {
       if (heal) {
         const l = [];
-        for (const e of g.members) if (e.state === ES.return && e.hp < e.maxHp && now - e.hurtAt > 1500) { e.hp = Math.min(e.maxHp, e.hp + Math.ceil(e.maxHp * HOME_REGEN * TICK * 5 / 1000)); l.push(this.hpRow(e)); }
+        for (const e of g.members) if (e.state === ES.return && !e.mends && !(e.mends = mayMend(e, now))) l.push(this.hpRow(e));     // its mover mends it: say how it really is
+          else if (e.state === ES.return && e.hp < e.maxHp && now - e.hurtAt > 1500) { e.hp = Math.min(e.maxHp, e.hp + Math.ceil(e.maxHp * HOME_REGEN * TICK * 5 / 1000)); l.push(this.hpRow(e)); }
         if (l.length) this.castGroup(g, { t: 'hp', l });
       }
       this.flush(g);
@@ -380,13 +436,17 @@ const bad = (link, why) => link.trouble(10, why);
 const SAY = Object.create(null);
 
 const readPlace = (m) => (inside(m.x, m.z) ? { x: m.x, z: m.z, y: Math.max(heightAt(m.x, m.z), -1) } : { x: WORLD.spawn.x, z: WORLD.spawn.z, y: heightAt(WORLD.spawn.x, WORLD.spawn.z) });
+const readNeed = (v, p) => new Set(Array.isArray(v) ? v.slice(0, 16).filter((id) => typeof id === 'string' && CAMP_IDS.has(id) && !p.helped.has(id)) : []);
 const readOpen = (v) => new Set(Array.isArray(v) ? v.slice(0, 8).filter((id) => own(BOSSES, id)) : []);
 
-function sitDown(link, room, m, prof, now) {
+function sitDown(link, room, m, now) {
+  const prof = readProfile(m.prof);                        // the dearest check comes last
+  if (!prof) { link.hub.tidy(room); return bad(link, 'profile'); }
   const p = room.seatFor(cleanText(m.name, NET.NAME_MAX) || 'Warden', now);
   if (!p) return link.no('full', 'That room already has ' + NET.MAX_PLAYERS + ' players.');
-  p.prof = prof; p.open = readOpen(m.open);
-  Object.assign(p, readPlace(m));
+  p.prof = prof; p.open = readOpen(m.open); p.need = readNeed(m.need, p);
+  Object.assign(p, readPlace(m)); keepSafe(p, true);
+  if (!room.host) room.host = p;
   p.hero = Math.max(0, HEROES_NET.indexOf(m.hero)); if (!prof.heroes[p.hero]) p.hero = prof.heroes.findIndex(Boolean);
   link.sit(p, room);
   room.cast({ t: 'in', ...p.card() }, p);
@@ -394,46 +454,55 @@ function sitDown(link, room, m, prof, now) {
   return undefined;
 }
 SAY.make = (link, _p, _r, m, now) => {
-  const hub = link.hub, prof = readProfile(m.prof);
-  if (!prof) return bad(link, 'profile');
-  if (!hub.makes(link.ip, now)) return link.no('rate', 'Too many new rooms from here. Wait a minute.');
+  const hub = link.hub, pass = cleanText(m.pass, NET.PASS_MAX);
+  if (!hub.makes(link.ip, now)) return slowDown(link, 'Too many new rooms from here. Wait a minute.');
+  if (typeof m.pass === 'string' && m.pass && !pass) return link.no('pass', 'Please choose a password with visible characters.');
   if (hub.rooms.size >= hub.opts.maxRooms) return link.no('busy', 'This server has no space for another room.');
   const c = m.clock && typeof m.clock === 'object' ? m.clock : {};
   const clock = { h: isNum(c.h, 0, 23.9999) ? c.h : 8, d: isInt(c.d, 1, 99999) ? c.d : 1 };
-  const room = new Room(hub.freeCode(), cleanText(m.pass, NET.PASS_MAX), now, clock, hub.opts.sandbox);
+  const room = new Room(hub.freeCode(), pass, now, clock, hub.opts.sandbox);
   hub.rooms.set(room.code, room);
   hub.note('room opened');
-  return sitDown(link, room, m, prof, now);
+  return sitDown(link, room, m, now);
 };
 SAY.join = (link, _p, _r, m, now) => {
-  const hub = link.hub, prof = readProfile(m.prof);
-  if (!prof) return bad(link, 'profile');
-  if (!hub.tries(link.ip, now)) return link.no('rate', 'Too many tries. Wait a moment.');
+  const hub = link.hub;
+  if (!hub.tries(link.ip, now)) return slowDown(link, 'Too many tries. Wait a moment.');
   const room = hub.rooms.get(cleanCode(m.room));
   if (!room) return link.no('room', 'No room has that code.');
   if (!room.passOk(cleanText(m.pass, NET.PASS_MAX))) return link.no('pass', m.pass ? 'That password is not right.' : 'This room needs a password.');
   hub.tryOk(link.ip);
-  return sitDown(link, room, m, prof, now);
+  if (room.barredNow(link.ip, now)) return link.no('barred', 'You cannot come into this room right now.');
+  if (room.freeSlot(now) < 0) return link.no('full', 'That room already has ' + NET.MAX_PLAYERS + ' players.');
+  return sitDown(link, room, m, now);
 };
 SAY.back = (link, _p, _r, m, now) => {
-  const hub = link.hub;
-  if (!hub.tries(link.ip, now)) return link.no('rate', 'Too many tries. Wait a moment.');
-  const room = hub.rooms.get(cleanCode(m.room)), seat = Buffer.from(typeof m.seat === 'string' ? m.seat.slice(0, 64) : '');
+  // a seat key is 128 random bits: nobody guesses one, so coming back never waits for the allowance of wrong codes
+  if (++link.backs > 5) return slowDown(link, 'Too many tries. Wait a moment.');
+  const room = link.hub.rooms.get(cleanCode(m.room)), seat = Buffer.from(typeof m.seat === 'string' ? m.seat.slice(0, 64) : '');
   let p = null;
-  if (room) for (const q of room.seated()) { const s = Buffer.from(q.seat); if (s.length === seat.length && timingSafeEqual(s, seat)) p = q; }
+  if (!room) return link.no('room', 'The room has closed.');
+  for (const q of room.seated()) { const s = Buffer.from(q.seat); if (s.length === seat.length && timingSafeEqual(s, seat)) p = q; }
   if (!p) return link.no('seat', 'That seat is no longer kept.');
-  hub.tryOk(link.ip);
+  if (m.hold && p.link) return link.no('taken', 'That seat is in use.');      // a page that is still loading never pushes out one that plays
+  confirm(p, m.r);
   const old = p.link;
   if (old) { old.player = null; old.room = null; old.peer.close(4001, 'Opened somewhere else'); }
   const prof = m.prof === undefined ? null : readProfile(m.prof);
   if (prof) p.prof = prof;
   if (m.open !== undefined) p.open = readOpen(m.open);
+  if (m.need !== undefined) p.need = readNeed(m.need, p);
   p.stateAt = -1e9;
+  for (const b of [p.run, p.up, p.down]) b.credit(now - p.movedAt - MOVE.hold * 1000);     // the hero went on walking while the line was down
+  p.movedAt = now;
   link.sit(p, room);
   room.cast({ t: 'idle', p: p.slot, on: 0 }, p);
   room.welcome(p, now);
   return undefined;
 };
+/** This player's game has every reward up to number r. */
+function confirm(p, r) { if (p.owed.length && isInt(r, 1, 2 ** 31)) p.owed = p.owed.filter((m) => m.r > r); }
+function slowDown(link, text) { link.trouble(5, 'rate'); if (link.peer.open) link.no('rate', text); }
 SAY.leave = (link) => link.peer.close(1000, 'Goodbye');
 
 SAY.prof = (link, p, room, m, now) => {
@@ -442,9 +511,19 @@ SAY.prof = (link, p, room, m, now) => {
   if (!prof) return bad(link, 'profile');
   p.prof = prof;
   if (m.open !== undefined) p.open = readOpen(m.open);
+  if (m.need !== undefined) p.need = readNeed(m.need, p);
   return room.cast({ t: 'prof', p: p.slot, l: p.look() }, p);
 };
-SAY.ping = (link, p, room, m, now) => { if (p.pingB.take(1, now)) link.send({ t: 'pong', c: isNum(m.c, -1e15, 1e15) ? m.c : 0, now: room.time(now) }); };
+/** The player who opened the room sends somebody away. */
+SAY.remove = (link, p, room, m, now) => {
+  const q = isInt(m.p, 0, NET.MAX_PLAYERS - 1) ? room.players[m.p] : null;
+  if (m.p === p.slot) return bad(link, 'remove');
+  if (!q || room.host !== p || !p.helpB.take(1, now)) return undefined;
+  room.bar(q.ip, now);
+  room.expel(q, 4002, 'Removed from the room', 'removed', now);
+  return undefined;
+};
+SAY.ping = (link, p, room, m, now) => { confirm(p, m.r); if (p.pingB.take(1, now)) link.send({ t: 'pong', c: isNum(m.c, -1e15, 1e15) ? m.c : 0, now: room.time(now) }); };
 SAY.chat = (link, p, room, m, now) => {
   const text = cleanText(m.m, NET.CHAT_MAX);
   if (typeof m.m !== 'string') return bad(link, 'chat');
@@ -519,7 +598,7 @@ SAY.hit = (link, p, room, m, now) => {
 function strike(p, room, e, kind, hero, el, amount, flags, aura, poise, rx, now) {
   const k = HIT_KINDS[kind], sheet = p.prof.heroes[hero], kit = KIT[hero][k];
   if (!sheet) return 'hero';
-  if (now < e.invulnT || e.state === ES.dormant || (e.flags & EF.HIDDEN && now - e.hiddenT > 500)) return 'late';
+  if (now < e.invulnT || e.state === ES.dormant || (e.flags & EF.HIDDEN && now - e.hiddenT > 500 && !surfaces(p, room, e, now))) return 'late';
   if (kit) { const at = p.used[hero][k]; if (at === undefined || now - at > kit.life * 1000 + LAG_MS) return 'unannounced'; }
   else if (now - p.lastAct > 30000) return 'unannounced';
   const reach = kit && Number.isFinite(kit.reach) ? kit.reach + e.def.radius + 6 : EFFECT_REACH;
@@ -568,9 +647,36 @@ SAY.foe = (link, p, room, m, now) => {
   if (!e.def.attacks || m.i >= e.def.attacks.length) return e.def.external && m.i < 32 ? relayFoe(room, p, e, m, now) : bad(link, 'foe attack');
   return relayFoe(room, p, e, m, now);
 };
+/** Something no honest game does to its monsters. Whoever keeps at it moves none for a minute, if anybody else is there to do it. */
+function foul(p, room, now, why) {
+  p.link.hub.count('monster ' + why);
+  p.fouls = Math.max(0, p.fouls - (now - p.foulT) / 2000) + 1; p.foulT = now;
+  if (p.fouls >= 8) { p.fouls = 0; p.simBan = now + SIM_BAN_MS; room.assign(now); }
+}
+const dives = (def) => (def.attacks || []).some((a) => a.kind === 'burrow');
+/** May it be out of reach under the ground? While it tunnels, or lying in wait at its own spot. */
+const maySink = (e, state, x, z, now) => now < e.burrowT || (e.def.ai === 'lurker' && state === ES.hidden && flat(x, z, e.hx, e.hz) < 8);
+/** A blow at a hidden monster. One lying in wait comes up when a hero is this near: if it stays down all the same, it counts as up. */
+function surfaces(p, room, e, now) {
+  if (now < e.burrowT || flat(p.x, p.z, e.x, e.z) > e.def.aggro) return false;
+  if (!e.sinkT) e.sinkT = now;
+  if (now - e.sinkT < 1500) return false;
+  e.flags &= ~EF.HIDDEN; e.ver++;
+  if (e.group.sim && e.group.sim.here) foul(e.group.sim, room, now, 'stays hidden');
+  return true;
+}
+/** Walking home heals only when the fight is really over: it went too far, or nobody who fought it is left within its leash. */
+function mayMend(e, now) {
+  const leash = e.def.leash || 60;
+  if (flat(e.x, e.z, e.hx, e.hz) > leash - 2) return true;
+  for (const [p, h] of e.by) if (p.here && !p.dead && !p.away && !(p.flags & PF.BUSY) && now - h.at < 6000 && flat(p.x, p.z, e.hx, e.hz) < leash) return false;
+  return true;
+}
 function relayFoe(room, p, e, m, now) {
   if (!e.acts.take(1, now)) return p.link.trouble(0.5, 'foe rate');
   e.act = m.i; e.actT = now;
+  const a = e.def.attacks && e.def.attacks[m.i];
+  if (a && a.kind === 'burrow' && now - e.diveT > a.cd * 500) { e.diveT = now; e.burrowT = now + (a.windup + a.active) * 1000 + 1000; }
   room.castGroup(e.group, { t: 'foe', e: e.id, i: m.i, y: round(m.y), x: round(m.x), z: round(m.z), s: m.s }, p);
   return undefined;
 }
@@ -631,20 +737,34 @@ SAY.tp = (link, p, room, m, now) => {
   let ok = false;
   if (m.why === 'lamp') ok = WAYPOINTS.some((w) => flat(w.x, w.z, m.x, m.z) < 9);
   else if (m.why === 'home') ok = flat(WORLD.spawn.x, WORLD.spawn.z, m.x, m.z) < 9;
-  else if (m.why === 'safe') ok = flat(p.x, p.z, m.x, m.z) < 80;
+  else if (m.why === 'safe') { const d = Math.min(...p.safes.map((s) => flat(s.x, s.z, m.x, m.z))); ok = d < SAFE_REACH; if (ok) { p.run.fill(now); p.run.v = Math.max(0, p.run.v - d); } }   // back to where it stood, from any distance
   else if (m.why === 'friend') { const q = isInt(m.p, 0, NET.MAX_PLAYERS - 1) ? room.players[m.p] : null; ok = !!q && q !== p && q.here && flat(q.x, q.z, m.x, m.z) < 9; }
   else if (m.why === 'free') ok = room.sandbox;
   else return bad(link, 'tp why');
-  if (!ok || !p.tpB.take(1, now)) { link.trouble(1, 'tp'); return sendBack(link, p, room, now, true); }
-  place(p, m.x, Math.max(heightAt(m.x, m.z), -1), m.z);
+  if (!ok || !p.tpB.take(1, now)) {
+    link.trouble(1, 'tp');
+    const s = m.why === 'safe' && p.safes[0];              // never back into the deep water it is trying to leave
+    if (s) place(p, s.x, Math.max(heightAt(s.x, s.z), -1), s.z);
+    return sendBack(link, p, room, now, true, 1);
+  }
+  place(p, m.x, Math.max(heightAt(m.x, m.z), -1), m.z); p.movedAt = now;
+  if (m.why !== 'safe') keepSafe(p, true);
   room.cast({ t: 'tp', p: p.slot, x: round(p.x), y: round(p.y), z: round(p.z) }, p);
   return room.scan(now);
 };
 function place(p, x, y, z) { p.x = x; p.y = y; p.z = z; }
-function sendBack(link, p, room, now, force) {
+/** Remember dry ground the hero stands on (player.js keeps its own, a moment behind). */
+function keepSafe(p, fresh) {
+  if (heightAt(p.x, p.z) < 0.1) return;
+  if (fresh) p.safes.length = 0;
+  const a = p.safes[1], q = { x: p.x, z: p.z };
+  if (p.safes.length > 1 && flat(a.x, a.z, q.x, q.z) < 5) { p.safes[0] = q; return; }     // three places, five metres and more apart
+  p.safes.unshift(q); if (p.safes.length > 3) p.safes.pop();
+}
+function sendBack(link, p, room, now, force, tp) {
   if (!force && now - p.fixAt < 400) return;
   p.fixAt = now;
-  link.send({ t: 'fix', x: round(p.x), y: round(p.y), z: round(p.z) });
+  link.send({ t: 'fix', x: round(p.x), y: round(p.y), z: round(p.z), ...(tp ? { tp } : {}) });
 }
 SAY.time = (link, p, room, m, now) => { if (room.sandbox && isNum(m.h, 0, 23.9999)) { if (m.h < room.hours) room.day++; room.hours = m.h; room.cast(room.env(now)); } };
 
@@ -656,11 +776,12 @@ function onState(link, p, room, u8, now) {
   p.stateAt = now; p.seq = s.seq;
   if (!p.prof.heroes[s.hero]) return link.trouble(1, 'state hero');
   p.yaw = s.yaw; p.speed = s.speed; p.state = s.state; p.hero = s.hero; p.hp = s.hp; p.flags = s.flags & 31;
+  if (!p.away) p.awayAt = 0; else if (!p.awayAt) p.awayAt = now;
   const d = flat(p.x, p.z, s.x, s.z), dy = s.y - p.y, v = dy > 0 ? p.up : p.down;
   p.run.fill(now); v.fill(now);
   const legal = inside(s.x, s.z) && s.y <= MOVE.roof && s.y >= Math.min(heightAt(s.x, s.z), 0) - 2.5 && s.y >= heightAt(s.x, s.z) - 4;
   if (!legal || p.run.v < d || v.v < Math.abs(dy)) { link.trouble(0.5, 'moved too far'); sendBack(link, p, room, now, false); }
-  else { p.run.v -= d; v.v -= Math.abs(dy); place(p, s.x, s.y, s.z); }
+  else { p.run.v -= d; v.v -= Math.abs(dy); place(p, s.x, s.y, s.z); p.movedAt = now; if (p.flags & PF.GROUNDED && !(p.flags & PF.COMBAT) && s.y < heightAt(s.x, s.z) + 1.5) keepSafe(p); }
   if (silent) room.scan(now);                              // first words after joining or a pause: may take monsters at once
 
   for (const r of s.enemies) {
@@ -675,12 +796,21 @@ function onState(link, p, room, u8, now) {
       if (step > g.reach + 6) { link.trouble(0.2, 'monster out of camp'); continue; }
       e.placed = true; e.hx = r.x; e.hz = r.z;
     } else if (!home && !e.move.take(step, now)) { link.trouble(0.2, 'monster too fast'); continue; }
-    const was = e.state, flags = r.flags & 7, target = r.target < NET.MAX_PLAYERS && room.players[r.target] ? r.target : NO_TARGET;
+    const was = e.state, lurks = e.def.ai === 'lurker';
+    let flags = r.flags & 7;
+    if ((!lurks && (r.state === ES.hidden || r.state === ES.emerge)) || (e.def.boss && r.state === ES.return)) { foul(p, room, now, 'state'); r.state = ES.combat; }
+    if (flags & EF.HIDDEN && !maySink(e, r.state, r.x, r.z, now)) { flags &= ~EF.HIDDEN; if (!lurks && !dives(e.def)) foul(p, room, now, 'hidden'); }
+    if (!(flags & EF.HIDDEN)) e.sinkT = 0;
+    const target = r.target < NET.MAX_PLAYERS && room.players[r.target] ? r.target : NO_TARGET;
     if (e.x !== r.x || e.y !== r.y || e.z !== r.z || e.yaw !== r.yaw || was !== r.state || e.flags !== flags || e.target !== target) e.ver++;
     if (flags & EF.HIDDEN && !(e.flags & EF.HIDDEN)) e.hiddenT = now;
+    if (r.state === ES.return && was !== ES.return) e.mends = false;       // decided in tick()
     e.x = r.x; e.y = r.y; e.z = r.z; e.yaw = r.yaw; e.state = r.state; e.flags = flags; e.target = target;
     // home again and nobody has touched it on the way: whole again
-    if (was === ES.return && (r.state === ES.idle || r.state === ES.hidden) && now - e.hurtAt > 1500 && !e.def.boss) { room.restore(e); room.castGroup(g, { t: 'hp', l: [room.hpRow(e)], se: e.shieldEl }); }
+    if (was === ES.return && (r.state === ES.idle || r.state === ES.hidden) && !e.def.boss) {
+      if (now - e.hurtAt > 1500 && (e.mends || mayMend(e, now))) room.restore(e);
+      room.castGroup(g, { t: 'hp', l: [room.hpRow(e)], se: e.shieldEl });
+    }
   }
   return undefined;
 }
@@ -694,32 +824,37 @@ class Link {
     this.heat = 0; this.heatT = now;
     this.msgs = new Bucket(60, 120, now); this.bytes = new Bucket(40000, 80000, now);
     this.over = false;                                     // this frame is above the message rate: it is read and thrown away
-    peer.onFrame = () => { this.over = !this.msgs.take(1, hub.now()); if (this.over) this.trouble(2, 'flood'); return peer.open; };
+    this.flood = new Bucket(FLOOD[0], FLOOD[1], now); this.late = null; this.backs = 0; this.refused = 0;
+    peer.onFrame = (op) => { this.over = !this.msgs.take(1, hub.now()); if (this.over) this.excess(op === 2 ? 1 : FLOOD[2]); return peer.open; };
     peer.onMessage = (d) => this.hear(d);
     peer.onClose = (code) => this.closed(code);
     peer.onError = (err) => hub.fault(err);
   }
   send(msg) { this.peer.send(JSON.stringify(msg)); }
   raw(data) { this.peer.send(data); }
-  no(code, m) { this.send({ t: 'no', code, m }); }
+  no(code, m) { this.send({ t: 'no', code, m }); if (!this.player && ++this.refused >= 10) this.peer.close(4000, 'Too many tries'); }
   slow() { const n = this.peer.backlog; if (n > 1 << 20) this.peer.terminate(); return n > 65536; }
-  sit(p, room) { this.player = p; this.room = room; p.link = this; }
+  sit(p, room) { this.player = p; this.room = room; p.link = this; p.ip = this.ip; p.satNow = this.hub.now(); }
+  /** More than the rate allows. Positions that piled up behind a bad line are no offence; a flood that goes on ends the connection, not the seat. */
+  excess(n) { this.hub.count('flood'); if (this.hub.now() > this.hub.graceT && !this.flood.take(n, this.hub.now())) this.peer.close(1008, 'Too many messages'); }
   /** Count something no honest client does. Enough of it in a short time ends the connection and the seat. */
   trouble(n, why) {
     const now = this.hub.now();
+    if (n < 10 && now < this.hub.graceT) return;
     this.heat = Math.max(0, this.heat - ((now - this.heatT) / 1000) * HEAT_COOL) + n; this.heatT = now;
     this.hub.count(why);
     if (this.heat < HEAT_KICK) return;
     const p = this.player, room = this.room;
-    this.player = null; this.room = null;
-    this.peer.close(4003, 'Too many bad messages');
-    if (p) { room.unseat(p, 'removed', now); this.hub.tidy(room); }
+    if (!p) { this.peer.close(4003, 'Too many bad messages'); return; }
+    room.bar(this.ip, now);
+    room.expel(p, 4003, 'Too many bad messages', 'removed', now); this.hub.tidy(room);
   }
   hear(d) {
     const now = this.hub.now();
-    if (this.over) return;
-    if (!this.bytes.take(d.length, now)) { this.trouble(2, 'flood'); return; }
-    if (typeof d !== 'string') { if (this.player) onState(this, this.player, this.room, d, now); else bad(this, 'state before joining'); return; }
+    const bin = typeof d !== 'string';
+    if (!this.over && !this.bytes.take(d.length, now)) { this.over = true; this.excess(bin ? 1 : FLOOD[2]); }
+    if (this.over) { if (bin) this.late = d; return; }     // of too many positions only the newest matters: the next tick reads it
+    if (bin) { this.late = null; if (this.player) onState(this, this.player, this.room, d, now); else bad(this, 'state before joining'); return; }
     let m;
     try { m = JSON.parse(d); } catch { bad(this, 'not JSON'); return; }
     if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.t !== 'string') { bad(this, 'not a message'); return; }
@@ -732,6 +867,8 @@ class Link {
     this.room && (this.room.now = now);
     fn(this, this.player, this.room, m, now);
   }
+  /** Once a tick: the newest of the positions that came too fast. */
+  catchUp(now) { const d = this.late; this.late = null; if (d && this.player && this.peer.open) onState(this, this.player, this.room, d, now); }
   closed(code) {
     this.hub.links.delete(this);
     const p = this.player, room = this.room;
@@ -746,7 +883,7 @@ export class Hub {
   constructor(opts) {
     this.opts = { maxRooms: 64, maxLinks: 256, maxPerIp: 64, sandbox: false, log: null, beasts: {}, ...opts };
     this.beasts = this.opts.beasts;
-    this.rooms = new Map(); this.links = new Set(); this.ips = new Map(); this.troubles = new Map(); this.faults = 0;
+    this.rooms = new Map(); this.links = new Set(); this.ips = new Map(); this.troubles = new Map(); this.faults = 0; this.graceT = 0;
     this.last = this.now(); this.slowest = 0; this.sweepT = 0;
     this.timer = setInterval(() => this.tick(), TICK);
     this.timer.unref();
@@ -773,8 +910,14 @@ export class Hub {
   }
   tidy(room) { if (!room.players.some(Boolean) && this.rooms.delete(room.code)) this.note('room closed'); }
   tick() {
-    const now = this.now(), dt = Math.min(1000, now - this.last);
+    const now = this.now(), gap = now - this.last, dt = Math.min(1000, gap);
     this.last = now;
+    if (gap > STALL_MS) {                                  // the whole server stood still: everybody gets that time back
+      this.graceT = now + GRACE_MS; this.sweepT = 0;
+      for (const l of this.links) { l.msgs.credit(gap); l.bytes.credit(gap); }
+      for (const room of this.rooms.values()) for (const p of room.seated()) { for (const b of [p.run, p.up, p.down]) b.credit(gap); p.stateAt += gap; p.satNow += gap; if (!p.here) p.lostAt += gap; }
+    }
+    for (const l of [...this.links]) if (l.late) { try { l.catchUp(now); } catch (err) { this.fault(err); } }
     for (const room of [...this.rooms.values()]) {
       try { room.tick(now, dt); } catch (err) { this.fault(err); }
       this.tidy(room);

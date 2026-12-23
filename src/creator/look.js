@@ -20,6 +20,7 @@ body.tending #own-bar{display:none}@media (min-width:761px){body.bringing #lea-t
 .own-tools{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px}.own-tools .what{padding:0 8px;font-weight:700}
 @media (max-width:760px){#own-bring{top:auto;left:0;width:100%;height:min(62vh,560px);border-left:0;border-top:1px solid rgba(255,226,160,.35)}#own-bring .card{min-height:104px}#own-bring .card i{width:70px;height:70px}}
 @media (max-width:560px){#own-bar .rest{display:none}#own-bar.open .rest{display:flex}#own-bar .fold{display:flex!important}}
+@media (max-width:760px){body.bringing #lea-bar,body.bringing #lea-chip{visibility:hidden}}
 @media (max-height:480px){#own-bring{height:100%;top:0}#own-bar button{min-height:40px}}`;
 let styled = false;
 export function dress() { if (styled) return; styled = true; const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); }

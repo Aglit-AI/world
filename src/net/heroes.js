@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { G, C, clamp, clamp01, damp, angleDelta, heightAt, slopeAt } from '../core.js';
 import { HEROES, HERO_IDS, WEAPONS, RARITY, ELEMENTS } from '../data.js';
 import { stowWeapon } from '../player.js';
-import { NET, PLAYER_STATES, PF } from './protocol.js';
+import { PLAYER_STATES, PF } from './protocol.js';
+import { createTrack, playback } from './play.js';
 import { makeFigure, dropFigure } from './figure.js';
 
 const FAR_HIDE = 150, CLOTH = 20, SHADOW = 32, LINES = 16, SNAP = 7;         // metres
@@ -26,7 +27,7 @@ export function add(card) {
   const f = {
     slot: card.p, name: card.n, color: colorOf(card.p), look: new Map(), idle: !!card.idle, hero: card.h, figures: {}, shown: null,
     pos: { x: card.x, y: card.y, z: card.z }, yaw: 0, speed: 0, state: 'ground', hp: 1, flags: 0, seen: false, dead: false, known: true,
-    buf: [], far: null, vy: 0, turn: 0, bank: 0, tilt: 0, actT: 0, landT: 0, emoteT: 0, stowT: 0, queue: [], shows: [], fx: [], alive: true, removed: false, visible: false, lod: 0, acc: 0,
+    buf: [], track: createTrack(), far: null, vy: 0, turn: 0, bank: 0, tilt: 0, actT: 0, landT: 0, emoteT: 0, stowT: 0, queue: [], shows: [], fx: [], alive: true, removed: false, visible: false, lod: 0, acc: 0,
   };
   friends.set(card.p, f);
   look(card.p, card.l);
@@ -59,7 +60,7 @@ export function sample(time, rows) {
     if (!f) continue;
     here.add(r.slot);
     r.t = time;
-    if (!f.seen) f.buf.length = 0;
+    if (!f.seen) { f.buf.length = 0; f.track.live = false; }
     f.seen = true; f.far = null;
     f.buf.push(r);
     if (f.buf.length > 24) f.buf.shift();
@@ -70,10 +71,10 @@ export function farRows(list) { for (const [slot, x, z, hero, hp] of list) { con
 export function jump(slot, x, y, z) {
   const f = friends.get(slot);
   if (!f) return;
-  f.buf.length = 0; f.pos.x = x; f.pos.y = y; f.pos.z = z;
+  f.buf.length = 0; f.track.live = false; f.pos.x = x; f.pos.y = y; f.pos.z = z;
   if (f.visible) show('teleport', { x, y, z });
 }
-export function act(m) { const f = friends.get(m.p); if (f && f.queue.length < 8) f.queue.push({ ...m, at: link.now() + NET.INTERP_MS * 0.7 }); }
+export function act(m) { const f = friends.get(m.p); if (f && f.queue.length < 8) f.queue.push({ ...m, at: link.now() - link.trip }); }
 export function emote(slot, id) { const f = friends.get(slot); if (f) { f.emoteT = 1.8; f.emote = id; const h = f.shown; if (h && f.state === 'ground' && f.speed < 0.5) gesture(h, id); } }
 /** Our own small set of gestures, made from the figures' own moves; the little picture over the head comes from net/panel.js. */
 export function gesture(h, id) {
@@ -84,7 +85,7 @@ export function gesture(h, id) {
 
 // ---- every frame ----------------------------------------------------------------------------------------------------------
 export function update(dt) {
-  const t = link.now() - NET.INTERP_MS;
+  const t = link.view();
   camera.updateMatrixWorld();
   frustum.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const f of friends.values()) { f.rank = 0; if (f.seen) for (const o of friends.values()) if (o !== f && o.seen && (o.dist < f.dist || (o.dist === f.dist && o.slot < f.slot))) f.rank++; }
@@ -94,7 +95,7 @@ export function update(dt) {
     f.dist = d;
     const h = figure(f, d);
     if (!h) continue;
-    while (f.queue.length && f.queue[0].at <= link.now()) begin(f, h, f.queue.shift());
+    while (f.queue.length && f.queue[0].at <= t) begin(f, h, f.queue.shift());
     for (let i = f.shows.length - 1; i >= 0; i--) { const s = f.shows[i]; s.t -= dt; if (s.t <= 0) { f.shows.splice(i, 1); try { s.fn(); } catch (err) { /* a missing spark is no reason to stop */ } } }
     animate(f, h, d, dt);
   }
@@ -103,16 +104,7 @@ export function update(dt) {
 function place(f, t, dt) {
   const b = f.buf;
   if (!b.length) return;
-  while (b.length > 2 && b[1].t <= t) b.shift();
-  const a = b[0], c = b[1] && b[0].t <= t ? b[1] : a;
-  let k = c === a ? 0 : clamp01((t - a.t) / Math.max(1, c.t - a.t));
-  let x = a.x + (c.x - a.x) * k, y = a.y + (c.y - a.y) * k, z = a.z + (c.z - a.z) * k;
-  if (Math.hypot(c.x - a.x, c.z - a.z) > SNAP) { x = c.x; y = c.y; z = c.z; k = 1; }
-  // late news: glide on for a moment along the last way
-  if (c === b[b.length - 1] && t > c.t && b.length > 1) {
-    const p = b[b.length - 2], q = Math.max(1, c.t - p.t), over = Math.min(t - c.t, 160) / q;
-    if (Math.hypot(c.x - p.x, c.z - p.z) < SNAP) { x = c.x + (c.x - p.x) * over; y = c.y; z = c.z + (c.z - p.z) * over; }
-  }
+  const m = playback(f.track, b, t, SNAP, 0, performance.now()), a = m.a, c = m.c, k = m.k, x = m.x, y = m.y, z = m.z;
   const s = k > 0.5 ? c : a, y0 = f.pos.y, yaw0 = f.yaw;
   f.pos.x = x; f.pos.y = y; f.pos.z = z;
   f.yaw = a.yaw + angleDelta(a.yaw, c.yaw) * k;

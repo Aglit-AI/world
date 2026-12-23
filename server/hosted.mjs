@@ -1,7 +1,8 @@
 // Aglit World server — hosted.mjs
 // How a packed release runs behind a proxy: one port on this machine only, one exact public origin, no arguments.
-// server/hosted.json (written by tools/pack-release.mjs): { origin, frame: [origins that may show the game in a frame], preview, version }.
+// server/hosted.json (written by tools/pack-release.mjs): { origin, frame: [origins that may show the game in a frame], preview, forwarded, version }.
 // preview = sign-in is not connected on this server: players may enter, and their progress stays in their own browser.
+// forwarded = the proxy in front adds the player's own address as the last entry of X-Forwarded-For, so limits count per player and not per proxy.
 import http from 'node:http';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
@@ -30,12 +31,13 @@ export async function start(root, attach) {
     return files(req, res);
   });
   server.on('clientError', (_e, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else socket.destroy(); });
-  // every player arrives through the same proxy address, so the per-address limit is the server's own limit here
-  coop = attach(server, { origin, maxLinks: 256, maxPerIp: 256 });
+  // the proxy in front adds the player's address last; everything before that could be made up
+  const last = (req) => String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
+  // without that header every player shares the proxy's address, so the per-address limit is then the server's own limit
+  coop = attach(server, cfg.forwarded === true ? { origin, maxLinks: 256, maxPerIp: 16, ipOf: last } : { origin, maxLinks: 256, maxPerIp: 256 });
   // live replies come from the reply service on a Mac (server/voice/service.mjs); without these two settings the characters keep to their written lines
   const { AGLIT_VOICE_URL: url, AGLIT_VOICE_TOKEN: token } = process.env;
-  // the proxy in front adds the player's address last; everything before that could be made up
-  if (url && token) attachVoice(server, { origin, engine: remote({ url, token }), playerOf: (req) => String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() || req.socket.remoteAddress || '?' });
+  if (url && token) attachVoice(server, { origin, engine: remote({ url, token }), playerOf: (req) => last(req) || req.socket.remoteAddress || '?' });
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', ok); });
   console.log('Aglitica (hosted) listens on 127.0.0.1:' + port);
   return true;

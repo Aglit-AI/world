@@ -298,6 +298,7 @@ function installDebug() {
 // -----------------------------------------------------------------------------
 async function boot(hot) {
   hotData = core.isUsableSave(hot) ? hot : null;
+  import('./net/hold.js').then((m) => m.hold()).catch(() => { /* playing together is an extra */ });     // a seat in a room survives a slow reload
   if (hotData && hotData.settings) Object.assign(G.settings, hotData.settings);
   core.loadSettings();
   try { createRenderer(); } catch (err) {

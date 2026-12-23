@@ -4,7 +4,7 @@
 // (server/voice/), where the character's story lives. quests.js offers the choice and waits while active(); written dialogue is untouched.
 // The page sends only the player's words and ids. A written line that stands in for a missing reply is marked as such.
 // =============================================================================
-import { G, on, emit, speakerInfo, phaseForHour, activeHeroId } from '../core.js';
+import { G, emit, speakerInfo, phaseForHour, activeHeroId } from '../core.js';
 import { NPCS } from '../data.js';
 import { LINES } from './lines.js';
 
@@ -21,7 +21,7 @@ const lines = () => LINES[heroOf(who)] || LINES.sorrel;
 
 /** Asks the game server whether live replies exist here. A server without them answers 404, and the choice never appears. */
 async function check(near) {
-  if (live.none || live.asking || performance.now() - live.at < (live.ok ? 45000 : 12000)) return;
+  if (live.none || live.asking || performance.now() - live.at < (live.ok ? 30000 : 8000)) return;
   live.asking = true;
   try {
     const r = await fetch('/voice/status' + (near ? '?near' : ''), { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(8000) });
@@ -167,7 +167,7 @@ async function receive(body, here) {
 
 /** Every frame, before quests.update. */
 export function update(dt) {
-  if (!npc) return;
+  if (!npc) { if (G.mode === 'play' && G.focus && G.focus.kind === 'npc') check(true); return; }      // walking up to somebody: ask before the talk opens
   if (!G.dialogue.active || (G.mode !== 'dialogue' && G.mode !== 'menu')) { close(); return; }
   if (G.mode !== 'dialogue') return;
   if (saying) {
@@ -185,7 +185,6 @@ export function update(dt) {
 
 export function init() {
   document.head.append(h('link', '', '', { rel: 'stylesheet', href: new URL('./talk.css', import.meta.url).href }));
-  on('dialogue:open', () => check(true));
   window.addEventListener('pagehide', () => { if (npc) hush(); });
   return check();
 }

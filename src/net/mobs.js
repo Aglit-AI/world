@@ -3,15 +3,17 @@
 // Monsters a room shares. The server owns which exist, their HP and their end. One client moves each group ("mine"); on the other
 // screens they are played back a moment late. Attacks run on every screen, each against that screen's own hero only.
 // =============================================================================
-import { G, clamp01, angleDelta, emit } from '../core.js';
+import { G, angleDelta, emit } from '../core.js';
 import { CAMP_MAP, ENEMIES, BOSSES, HERO_IDS } from '../data.js';
-import { NET, HIT, HIT_KINDS, EF, ENEMY_STATES, ELEMENTS_NET, REACTIONS_NET, STATUSES_NET, NO_TARGET } from './protocol.js';
+import { NET, PF, HIT, HIT_KINDS, EF, ENEMY_STATES, ELEMENTS_NET, REACTIONS_NET, STATUSES_NET, NO_TARGET } from './protocol.js';
+import { createTrack, playback } from './play.js';
 import * as heroes from './heroes.js';
 
 const mobs = new Map(), groups = new Map();                 // server id -> enemy; group id -> { sim }
-const PLAY_AT = NET.INTERP_MS / 1000 * 0.7;
+const BUSY_GRACE = 3;                                         // s a monster stays with somebody who opened a menu, when nobody else is there
 let S = null, link = null, scene = null;                      // S: { enemies, combat, veyrhowl }
-let hits = [], marks = [], lureT = 0;
+let hits = [], marks = [], lureT = 0, newest = 0;             // newest: time of the last snapshot
+const busyAt = new Map();                                     // seat -> since when it reads, talks or looks away
 export const stats = { sent: 0, refused: 0 };
 
 export function init(ctx, l) {
@@ -49,7 +51,7 @@ function bring(g, r, more) {
   if (r.d === 'veyrhowl') { e = S.veyrhowl.summon(r.x, r.z, r.lv); if (e) e.maxHp = r.mh; }
   else e = S.enemies.coop.spawn({ d: r.d, n: r.n, lv: r.lv, x: r.x, z: r.z, camp, boss });
   if (!e) return;
-  e._net = { id: r.i, g, mine: isMine(g), next: null, buf: [], pend: 0, tgt: NO_TARGET, aim: null, sent: null, sentAt: 0, move: null };
+  e._net = { id: r.i, g, mine: isMine(g), next: null, buf: [], track: createTrack(), pend: 0, tgt: NO_TARGET, aim: null, sent: null, sentAt: 0, move: null };
   mobs.set(r.i, e);
   if (g.startsWith('call:')) e._practice = true;
   if (r.o) { const o = mobs.get(r.o); if (o) { e._owner = o; e._arena = o._arena; } S.enemies.coop.aggro(e); if (more) G.sys.fx.spawn('elemBurst', { x: e.x, y: e.y + 0.5, z: e.z, element: e.def.element || 'none', radius: 1.2 }); }
@@ -84,7 +86,7 @@ export function sim(m) {
   for (const e of mobs.values()) {
     if (e._net.g !== m.g) continue;
     const was = e._net.mine;
-    e._net.mine = mine; e._net.next = null; e._net.buf.length = 0; e._net.sent = null;
+    e._net.mine = mine; e._net.next = null; e._net.buf.length = 0; e._net.track.live = false; e._net.sent = null;
     if (mine) { const r = rows.get(e._net.id); if (r) take(e, r); } else if (was && !e.external) S.enemies.coop.assume(e, e.state === 'dead' ? 'idle' : e.state, e.aggro, e.hidden);
   }
   if (mine) for (const r of rows.values()) if (!mobs.has(r.i)) bring(m.g, r);
@@ -171,6 +173,7 @@ export function boss(m) {
 
 // ---- movement and attacks -------------------------------------------------------------------------------------------------------
 export function sample(time, rows) {
+  newest = time;
   for (const r of rows) {
     const e = mobs.get(r.id);
     if (!e || e._net.mine) continue;
@@ -185,27 +188,38 @@ const _f = { x: 0, y: 0, z: 0, yaw: 0, state: 'idle', aggro: false, hidden: fals
 function follow(e) {
   const b = e._net.buf;
   if (!b.length) return null;
-  const t = link.now() - NET.INTERP_MS;
-  while (b.length > 1 && b[1].t <= t) b.shift();
-  const a = b[0], c = b[1] && a.t <= t ? b[1] : a;
-  let k = c === a ? 0 : clamp01((t - a.t) / Math.max(1, c.t - a.t));
-  if (Math.hypot(c.x - a.x, c.z - a.z) > 9) k = 1;
-  const s = k > 0.5 ? c : a;
-  _f.x = a.x + (c.x - a.x) * k; _f.y = a.y + (c.y - a.y) * k; _f.z = a.z + (c.z - a.z) * k; _f.yaw = a.yaw + angleDelta(a.yaw, c.yaw) * k;
+  const m = playback(e._net.track, b, link.view(), 9, newest, performance.now()), a = m.a, c = m.c, k = m.k, s = k > 0.5 ? c : a;
+  _f.x = m.x; _f.y = m.y; _f.z = m.z; _f.yaw = a.yaw + angleDelta(a.yaw, c.yaw) * k;
   _f.state = s.state; _f.aggro = s.aggro; _f.hidden = s.hidden; _f.stun = s.stun;
   return _f;
 }
 const alive = () => G.mode !== 'dead' && G.mode !== 'title' && Object.values(G.party.heroes).some((h) => h.unlocked && h.hp > 0);
-/** Who a monster is after. Returns false when it is not this player. */
+/** Seconds this player has been reading, talking or away (a menu, a dialogue, a hidden tab): nothing can hurt them then. 0 = in the game. */
+function away(slot, busy) {
+  if (!busy) { busyAt.delete(slot); return 0; }
+  if (!busyAt.has(slot)) busyAt.set(slot, G.time.now);
+  return Math.max(0.001, G.time.now - busyAt.get(slot));
+}
+/** Who a monster is after: the nearest who is free to fight. Somebody in a menu is no shield for the others, and when nobody else is there
+ *  the monster loses interest after a moment. Returns false when it is not this player. */
 function target(e, out) {
   const n = e._net, own = G.player.pos;
   let slot = n.tgt;
   if (n.mine) {
     const held = e._atk && (e.state === 'windup' || e.state === 'active') || (e.external && n.move && n.move.name !== 'chase');
-    let best = NO_TARGET, bd = 1e9, cur = 1e9;
-    const consider = (s, p) => { const d = Math.hypot(p.x - e.x, p.z - e.z); if (s === slot) cur = d; if (d < bd) { bd = d; best = s; } };
-    if (alive()) consider(link.you, own);
-    for (const f of heroes.all()) if (f.seen && !f.dead && !f.idle) consider(f.slot, f.pos);
+    const hx = e.spawnX === undefined ? e.x : e.spawnX, hz = e.spawnZ === undefined ? e.z : e.spawnZ, leash = (e.def && e.def.leash) || 60;
+    let best = NO_TARGET, bd = 1e9, cur = 1e9, near = false;
+    const each = (fn) => {
+      if (alive()) fn(link.you, own, away(link.you, G.mode === 'menu' || G.mode === 'dialogue'));
+      for (const f of heroes.all()) if (f.seen && !f.dead && !f.idle) fn(f.slot, f.pos, away(f.slot, (f.flags & (PF.BUSY | PF.AWAY)) !== 0));
+    };
+    each((s, p, w) => { if (!w && Math.hypot(p.x - hx, p.z - hz) < leash) near = true; });
+    each((s, p, w) => {
+      const d = Math.hypot(p.x - e.x, p.z - e.z);
+      if (w && (near || w > BUSY_GRACE)) { if (held && s === slot) cur = d; return; }        // an attack that has begun is finished first
+      if (s === slot) cur = d;
+      if (d < bd) { bd = d; best = s; }
+    });
     if (cur === 1e9 || (!held && bd < cur - 1.5)) slot = best;              // stay with someone unless another is clearly nearer
     n.tgt = slot;
   }
@@ -225,7 +239,7 @@ function send(kind, e, a) {
 export function foe(m) {
   const e = mobs.get(m.e);
   if (!e || e._net.mine) return;
-  const q = { i: m.i, y: m.y, x: m.x, z: m.z, s: m.s, at: G.time.now + PLAY_AT };
+  const q = { i: m.i, y: m.y, x: m.x, z: m.z, s: m.s, at: G.time.now + Math.max(0, link.delay - link.trip) / 1000 };      // when playback gets to the moment it was sent
   if (e.external) S.veyrhowl.coop.order(e, q); else S.enemies.coop.attack(e, q);
 }
 export function lured(m) { for (const id of m.l) { const e = mobs.get(id); if (e && e._net.mine && !e.boss) e.taunt = { x: m.x, z: m.z, t: 1.3 }; } }

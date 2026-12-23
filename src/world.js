@@ -909,7 +909,7 @@ function buildWater() {
 const evPhase = { phase: 'day', prev: 'day' }, evDay = { day: 1 }, evWeather = { weather: 'clear', prev: 'clear' };
 const evBiome = { biome: 'meadow', prev: 'meadow' }, evLightning = { x: 0, z: 0 };
 let lastPhase = null, biomeT = 0, lightningT = 10, windAng = 0.4, windMag = 0.75;
-let wxPoints = null, wxU = null, wxType = null, wxK = 0;
+let wxPoints = null, wxU = null, wxType = null, wxK = 0, wxRoof = false;      // wxRoof: the hero stood in a house last frame, so nothing falls round the camera
 const WX = {
   rain:  { vx: 0, vy: -34, size: 1.0, color: '#cfe6ff', color2: '#ffffff', opacity: 0.5, sway: 0.0, shape: 0, box: [34, 26, 34], wind: 7, additive: false },
   snow:  { vx: 0, vy: -2.4, size: 0.16, color: '#ffffff', color2: '#dff3ff', opacity: 0.92, sway: 0.7, shape: 1, box: [40, 24, 40], wind: 2.5, additive: false },
@@ -1030,7 +1030,7 @@ function updateWeather(dt, playing) {
   wxPoints.visible = vis;
   if (vis) {
     const d = WX[wxType];
-    wxU.uOpacity.value = d.opacity * wxK * (wxType === 'motes' ? 0.55 + 0.45 * U.night.value : 1);
+    wxU.uOpacity.value = d.opacity * wxK * (wxType === 'motes' ? 0.55 + 0.45 * U.night.value : 1) * (wxRoof ? 0 : 1);
     wxU.uOffset.value.x += (d.vx + env.windX * d.wind) * dt;
     wxU.uOffset.value.y += d.vy * dt;
     wxU.uOffset.value.z += env.windZ * d.wind * dt;
@@ -1100,7 +1100,7 @@ function updateBiome(dt, force) {
   }
   const dx = p.x - VILLAGE.x, dz = p.z - VILLAGE.z;
   env.inVillage = dx * dx + dz * dz < VILLAGE.radius * VILLAGE.radius;
-  env.indoors = false;
+  wxRoof = env.indoors; env.indoors = false;
 }
 
 // ---- sky, light, fog, shadow: everything that follows the clock and the weather ----

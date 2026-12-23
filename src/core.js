@@ -1095,11 +1095,12 @@ export function newGame() {
 export function serialize() {
   // Loot still lying on the ground belongs to the party: quests.js hands it over when the save is loaded.
   const q = G.sys.quests, loot = q && typeof q.pendingLoot === 'function' ? q.pendingLoot() : [];
+  const clock = (G.sys.net && G.sys.net.ownTime) || G.time;       // in a shared room the hour is the room's: the save keeps the player's own
   return JSON.parse(JSON.stringify({
     v: GAME.saveVersion, savedAt: Date.now(),
     party: G.party, inv: G.inv, quests: Object.assign({}, G.quests, { pendingLoot: loot }), world: G.world, starcall: G.starcall, commissions: G.commissions, stats: G.stats,
     settings: G.settings,
-    time: { hours: G.time.hours, day: G.time.day, playSec: G.time.playSec },
+    time: { hours: clock.hours, day: clock.day, playSec: G.time.playSec },
     env: { weather: G.env.weather, weatherT: G.env.weatherT },
     player: { x: G.player.safeX, z: G.player.safeZ, yaw: G.player.yaw, stamina: G.player.stamina, camYaw: G.cam.yaw, camPitch: G.cam.pitch },
   }));

@@ -34,7 +34,7 @@ export function handshake(req, socket) {
 }
 
 /**
- * One open connection. Assign onMessage(data: string | Buffer), onClose(code) and optionally onFrame() -> false to drop the peer.
+ * One open connection. Assign onMessage(data: string | Buffer), onClose(code) and optionally onFrame(opcode) -> false to drop the peer.
  * Handlers may throw: the connection is closed with 1011 and onError is told, nothing else is affected.
  */
 export class Peer {
@@ -105,7 +105,7 @@ export class Peer {
       if (op > 10 || (op > 2 && op < 8)) return this.close(1002, 'Unknown opcode');
       if (!(b[1] & 128)) return this.close(1002, 'Frames must be masked');
       if (op >= 8 && (!this.h0.fin || len7 > 125)) return this.close(1002, 'Bad control frame');
-      if (this.onFrame && this.onFrame() === false) return this.close(1008, 'Too many messages');
+      if (this.onFrame && this.onFrame(op) === false) return this.close(1008, 'Too many messages');
       if (!this.open) return undefined;
       this.need = 4 + (len7 === 126 ? 2 : len7 === 127 ? 8 : 0);
       return undefined;

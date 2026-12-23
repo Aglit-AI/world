@@ -254,20 +254,20 @@
 .hs-board p.chalk { font: 600 .98em/1.35 var(--f-hand); color: var(--chalk); margin: .2em 0 .5em; }
 .hs-board p.need { font-size: .86em; color: var(--chalk-dim); } .hs-board p.need .ok { color: #a8f0b4; text-decoration: line-through; }
 .notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.2em, 1fr)); gap: .95em .75em; padding: .3em .2em .5em; }
-.note {
+:where(.notes) .note {
   position: relative; text-align: left; min-height: 5em; padding: 1em .8em .7em !important; background: linear-gradient(170deg, #fffaf0, #efe2c4) !important; color: var(--ink) !important;
   transform: rotate(var(--tilt, 0deg)); border-radius: 2px 5px 3px 6px !important; box-shadow: 0 .25em .5em rgba(0, 0, 0, .45); transition: transform .14s ease;
 }
-.note:hover, .note.on { transform: rotate(0) translateY(-2px); }
-.note.on { box-shadow: 0 0 0 3px var(--gold), 0 .3em .6em rgba(0, 0, 0, .5); }
-.note.hard { background: linear-gradient(170deg, #efe6fb, #d3c3ea) !important; }
-.note.s-locked { background: linear-gradient(170deg, #d9d3df, #c2bacd) !important; }
+:where(.notes) .note:hover, :where(.notes) .note.on { transform: rotate(0) translateY(-2px); }
+:where(.notes) .note.on { box-shadow: 0 0 0 3px var(--gold), 0 .3em .6em rgba(0, 0, 0, .5); }
+:where(.notes) .note.hard { background: linear-gradient(170deg, #efe6fb, #d3c3ea) !important; }
+:where(.notes) .note.s-locked { background: linear-gradient(170deg, #d9d3df, #c2bacd) !important; }
 .notes.far { filter: saturate(.6); }
-.note .wax { position: absolute; left: 50%; top: -.65em; width: 1.6em; height: 1.6em; margin-left: -.8em; }
-.note b { display: block; font: 600 1em/1.18 var(--f-display); } .note small { display: block; font-size: .8em; color: #4d4570; margin-top: .15em; padding-right: 1.6em; } .note em { display: inline-block; font: 600 .76em var(--f-display); font-style: normal; background: var(--ink); color: var(--paper); border-radius: 99px; padding: .05em .6em; margin-top: .3em; }
-.note .tick { position: absolute; right: .4em; bottom: .35em; } .note .tick .ic { width: 1.35em; height: 1.35em; display: block; }
-.note.s-done .tick .l { stroke: #1f7a3a; stroke-width: 3.4; }
-.note.mine::after { content: ''; position: absolute; inset: .22em; border: 2px dashed var(--gold-deep); border-radius: 3px; pointer-events: none; }
+:where(.notes) .note .wax { position: absolute; left: 50%; top: -.65em; width: 1.6em; height: 1.6em; margin-left: -.8em; }
+:where(.notes) .note b { display: block; font: 600 1em/1.18 var(--f-display); } :where(.notes) .note small { display: block; font-size: .8em; color: #4d4570; margin-top: .15em; padding-right: 1.6em; } :where(.notes) .note em { display: inline-block; font: 600 .76em var(--f-display); font-style: normal; background: var(--ink); color: var(--paper); border-radius: 99px; padding: .05em .6em; margin-top: .3em; }
+:where(.notes) .note .tick { position: absolute; right: .4em; bottom: .35em; } :where(.notes) .note .tick .ic { width: 1.35em; height: 1.35em; display: block; }
+:where(.notes) .note.s-done .tick .l { stroke: #1f7a3a; stroke-width: 3.4; }
+:where(.notes) .note.mine::after { content: ''; position: absolute; inset: .22em; border: 2px dashed var(--gold-deep); border-radius: 3px; pointer-events: none; }
 .hs-paper { --bg: #f7eed9; background: linear-gradient(168deg, #fffaf0, #f3e7cb); color: var(--ink); border-radius: 4px 8px 5px 10px; padding: 1em 1.1em; box-shadow: 0 .3em .8em rgba(0, 0, 0, .45); }
 .wd-top { display: flex; gap: .9em; align-items: center; }
 .wd-cv { width: 11em; height: 8em; flex: none; }
@@ -413,6 +413,6 @@
 @media (prefers-reduced-motion: reduce) {
   .L-hunt *, .L-hunt *::before, .L-hunt *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .hh-cur.on { animation: hu-still var(--cd, 3s) linear both !important; }
-  .note { transform: none; }
+  :where(.notes) .note { transform: none; }
 }
 @keyframes hu-still { 0%, 92% { opacity: 1; } 100% { opacity: 0; } }
