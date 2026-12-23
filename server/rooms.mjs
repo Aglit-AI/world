@@ -10,6 +10,7 @@ import { pickWorld, safeName, reportsEnough } from './worlds.mjs';
 import { PHRASES } from '../src/net/protocol.js';
 import { addHunts, huntTick, huntUnseat } from './hunts.mjs';
 import { addPlay, playTick, playUnseat, playWelcome } from '../src/play/referee.js';
+import { addBuild, buildWelcome, buildUnseat, buildScope } from './build.mjs';
 
 const isLoopback = (ip) => ip === '::1' || ip.startsWith('127.') || ip.startsWith('::ffff:127.');
 const { CAMPS, BOSSES, BIOMES, WEATHER, WORLD, WAYPOINTS, HERO_IDS } = data;
@@ -154,6 +155,7 @@ class Room {
     this.tell(p, { t: 'welcome', v: PROTOCOL, room: this.code, lock: this.pass ? 1 : 0, shut: this.shut ? 1 : 0, you: p.slot, seat: p.seat, hold: NET.SEAT_HOLD_MS, now: this.time(now), sandbox: this.sandbox ? 1 : 0,
       at: [round(p.x), round(p.y), round(p.z)], players: [...this.seated()].map((q) => this.cardFor(q, p)), env: this.env(now), owed: p.owed, host: this.world ? -1 : this.host ? this.host.slot : -1,
       world: this.world ? 1 : 0, ticket: p.ticket });
+    if (p.link) buildWelcome(this, p, p.link.hub);                  // the shared start-area map, once: server/build.mjs
     playWelcome(this, p);
     this.scan(now);
   }
@@ -167,6 +169,7 @@ class Room {
     for (const g of this.groups.values()) { if (g.sim === p) g.sim = null; g.credit.delete(p); for (const e of g.members) e.by.delete(p); }
     huntUnseat(this, p);
     playUnseat(this, p);
+    buildUnseat(this, p);
     this.cast({ t: 'out', p: p.slot, why });
     if (this.host === p) { this.host = [...this.seated()].sort((a, b) => a.sat - b.sat)[0] || null; if (this.host) this.cast({ t: 'host', p: this.host.slot }); }
     if (this.players.some(Boolean)) this.scan(now);
@@ -613,6 +616,7 @@ SAY.emote = (link, p, room, m, now) => {
 // ---- helping hands: lift a fallen friend, point at a place, call monsters to a decoy ------------------------------------------
 addHunts(SAY);                                      // big-beast hunts with friends: server/hunts.mjs
 addPlay(SAY);                                       // silly games at the Merry Mead: src/play/referee.js
+addBuild(SAY);                                      // shared building in the start area: server/build.mjs
 SAY.revive = (link, p, room, m, now) => {
   const q = isInt(m.p, 0, NET.MAX_PLAYERS - 1) ? room.players[m.p] : null;
   if (!q || q === p) return bad(link, 'revive');
@@ -927,6 +931,7 @@ class Link {
   }
   hear(d) {
     const now = this.hub.now();
+    buildScope(this.room);                                 // ground checks read this room's own land (server/build.mjs)
     const bin = typeof d !== 'string';
     if (!this.over && !this.bytes.take(d.length, now)) { this.over = true; this.excess(bin ? 1 : FLOOD[2]); }
     if (this.over) { if (bin) this.late = d; return; }     // of too many positions only the newest matters: the next tick reads it
@@ -997,11 +1002,13 @@ export class Hub {
       for (const room of this.rooms.values()) room.busyAt += gap;
       for (const room of this.rooms.values()) for (const p of room.seated()) { for (const b of [p.run, p.up, p.down]) b.credit(gap); p.stateAt += gap; p.satNow += gap; if (!p.here) p.lostAt += gap; }
     }
-    for (const l of [...this.links]) if (l.late) { try { l.catchUp(now); } catch (err) { this.fault(err); } }
+    for (const l of [...this.links]) if (l.late) { try { buildScope(l.room); l.catchUp(now); } catch (err) { this.fault(err); } }
     for (const room of [...this.rooms.values()]) {
+      buildScope(room);
       try { room.tick(now, dt); } catch (err) { this.fault(err); }
       this.tidy(room);
     }
+    buildScope(null);
     this.sweepT += dt;
     if (this.sweepT > 2500) {
       this.sweepT = 0;
