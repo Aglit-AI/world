@@ -151,6 +151,7 @@ function afterFade() {
   if (S.replay) { S.phase = ''; show(false); fade.style.opacity = '0'; cam.ok = false; return; }
   S.pending = id; S.phase = 'meet'; S.t = 0;
   ov.classList.add('inplay');
+  holdTutorial(true);                                                // the tutorial waits until the slime meeting is over
   emit('ui:newGame', {});                                            // main.js: new game, then one 'game:start' {isNew:true}
   setTimeout(() => { if (fade) fade.style.opacity = '0'; }, 120);
 }
@@ -179,7 +180,9 @@ on('dialogue:close', (e) => {
   emit('toast', { text: 'Sorrel, the Lantern Warden, walks with you now.', kind: 'info' });
   emit('save:request', {});
 });
-on('mode:changed', (e) => { if (e && (e.mode === 'title' || e.mode === 'boot') && S.phase === 'meet') { S.phase = ''; meetT = 0; show(false); ov.classList.remove('inplay'); } });
+on('mode:changed', (e) => { if (e && (e.mode === 'title' || e.mode === 'boot') && S.phase === 'meet') { S.phase = ''; meetT = 0; show(false); ov.classList.remove('inplay'); holdTutorial(false); } });
+/** Own world's tutorial hook: hold its first card while the opening still has the screen. */
+function holdTutorial(on) { try { const t = G.sys.tutorial; if (t && t.wait) t.wait(on); } catch (err) { /* no tutorial: nothing to hold */ } }
 
 /** ui.js, on entering with no saved journey: play the opening instead of starting at once. False when it cannot play. */
 export function begin(replay) {
@@ -275,7 +278,7 @@ export function meet(dt) {
   if (at(5.2)) say('');
   if (at(5.8)) say(G.sys.homemade ? 'The Creator can change how you look.' : 'Soon, the Creator will be able to change how you look.');
   if (at(9.4)) say('');
-  if (at(10.2)) { S.phase = ''; meetT = 0; show(false); ov.classList.remove('inplay'); emit('opening:done', { heroId: G.player.heroId }); }
+  if (at(10.2)) { S.phase = ''; meetT = 0; show(false); ov.classList.remove('inplay'); holdTutorial(false); emit('opening:done', { heroId: G.player.heroId }); }
 }
 /** True while the slime and the Creator line are still playing in the game (the tutorial can wait for 'opening:done'). */
 export const meeting = () => S.phase === 'meet';
