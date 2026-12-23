@@ -10,6 +10,8 @@ file, write it under Requests with your team's name; the owner does it and remov
 | Together | `src/net/`, `src/talk/`, `server/` except `server/link/`, hunts (`src/hunt*.js`, `src/huntui.css`) |
 | Connector | `src/link/`, `server/link/`, `LINK.md`, `MCP.md` |
 | Music | `src/song.js`, `assets/music/`, choosing a song in `src/audio.js` |
+| Mobile | `mobile/`, `src/touch*.js`, `touch.css` |
+| Performance | `PERF.md`, `tools/perf*` (measures only; fixes go through the owners) |
 | Coordination | releases, `CONTRACT.md`, `TEAMS.md` table, the shared files' overall shape, anything not listed |
 
 ## Requests
