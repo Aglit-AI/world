@@ -1,31 +1,52 @@
-// Shows this folder as it is right now, for trying an edit before it is released: reload the page to see the newest files.
+// Shows this folder for trying edits before they are released, but only whole versions whose files fit together.
 //   bash tools/dev.sh        (starts this file with its rights cut down, and again after a change to the server)
 //   node tools/dev-server.mjs --origin https://dev.example:8448 [--port 8794] [--frame https://console.example]... [--data <folder>]
+// Many people save files here at once. tools/check/versions.mjs waits until the files stop changing, checks that every module parses
+// and every import is there, and only then switches the page to them, all at once; until then the last good version is served. A page
+// that is open keeps the version it started with. See what is served and what is held back: /health (version) and /dev/log.
 // Playing together, the players' limits, the Creator link and the kept journeys are the same modules, set the same way, as in a
 // hosted release (server/hosted.mjs). Only live replies from a language model are missing here.
-// Never make this public: it shows work nobody has reviewed. It listens on this computer only; inside the team it goes through
-// Tailscale Serve, never Funnel, and it refuses requests that arrive through Funnel.
+// Never make this public: it shows work nobody has reviewed. It listens on this computer only (127.0.0.1) and refuses requests that
+// arrive through Tailscale Funnel. Plain Node without packages, the same on Windows and Mac.
 import http from 'node:http';
 import path from 'node:path';
-import { readdirSync, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { staticHandler } from '../server/static.mjs';
 import { exactOrigin } from '../server/hosted.mjs';
 import { attach } from '../server/index.mjs';
 import { attach as attachLink } from '../server/link/index.mjs';
+import { createVersions } from './check/versions.mjs';
+import { checkFiles, closure } from './check/modules.mjs';
 
 const args = process.argv.slice(2), all = (name) => args.flatMap((a, i) => (a === name ? [args[i + 1]] : []));
-const root = path.dirname(path.dirname(fileURLToPath(import.meta.url))), origin = exactOrigin(all('--origin')[0]), data = all('--data')[0];
+const self = fileURLToPath(import.meta.url), root = path.dirname(path.dirname(self)), origin = exactOrigin(all('--origin')[0]), data = all('--data')[0];
 const port = Number(all('--port')[0] || 8794), csp = ["frame-ancestors 'self'", ...all('--frame').map(exactOrigin)].join(' ');
+const stamp = () => new Date().toISOString(), lines = [], note = (t) => { const line = stamp() + ' [server] ' + t; lines.push(line); if (lines.length > 100) lines.shift(); console.log(line); };
 const files = staticHandler(root), funnel = (req) => req.headers['tailscale-funnel-request'] !== undefined;
 const json = (res, body) => { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)); };
-let coop = null, changed = 0;
+
+// The small label on the title and loading screen, Dev only: which version this page has, how old it is, and whether a newer one waits.
+const badge = `<div id="dev-version" hidden title="Dev version of this page. Click to load the newest good version." style="position:fixed;left:8px;bottom:6px;z-index:2147483000;font:11px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.5);padding:1px 8px;border-radius:9px;cursor:pointer;user-select:none"></div>
+<script>(()=>{const id='__ID__',at=__AT__,el=document.getElementById('dev-version');let note='';
+const age=()=>{const m=Math.round((Date.now()-at)/60000);return m<1?'just made':m<90?m+' min old':Math.round(m/60)+' h old'};
+const seen=(e)=>{if(!e||!e.getClientRects().length)return false;const s=getComputedStyle(e);return s.visibility!=='hidden'&&s.display!=='none'&&+s.opacity>0};
+const show=()=>{const on=seen(document.querySelector('.L-title'))||seen(document.getElementById('boot-screen'));el.hidden=!on;if(on)el.textContent='Dev '+id+' · '+age()+(note?' · '+note:'')};
+const ask=()=>fetch('/health',{cache:'no-store'}).then((r)=>r.json()).then((h)=>{const v=h.version||{};note=v.newest&&v.newest.state==='held back'?'newest files held back ('+String(v.newest.problems[0]||'').split(' ')[0]+')':v.id&&v.id!==id?'newer version, click to reload':''}).catch(()=>{});
+el.onclick=()=>location.reload();show();ask();setInterval(show,1500);setInterval(ask,30000)})();</script>
+`;
+const versions = createVersions({ root, log: (t) => console.log(t), badge });
+setInterval(() => versions.tick(), 1000).unref();
+
+let coop = null, changed = 0, serverHeld = null;
 const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, keepAliveTimeout: 5000 }, (req, res) => {
   res.setHeader('Content-Security-Policy', csp);
   if (funnel(req)) { res.writeHead(403, { Connection: 'close' }); res.end(); return; }
   const at = String(req.url).split('?', 1)[0], get = req.method === 'GET';
   if (get && at === '/auth/status') return json(res, { available: false, signedIn: false, preview: true });
-  if (get && at === '/health') return json(res, { ok: true, version: 'work in progress', uptime: Math.round(process.uptime()), newerServerWaiting: changed > 0, ...coop.stats() });
+  if (get && at === '/health') return json(res, { ok: true, version: versions.status(), log: '/dev/log', uptime: Math.round(process.uptime()), newerServerWaiting: changed > 0, serverHeldBack: serverHeld, ...coop.stats() });
+  if (get && at === '/dev/log') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(versions.log() + lines.join('\n') + '\n'); return; }
+  if (versions.handle(req, res, files)) return;
   files(req, res);
 });
 server.prependListener('upgrade', (req, socket) => { if (funnel(req)) { socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); socket.destroy(); } });
@@ -35,14 +56,29 @@ const last = (req) => String(req.headers['x-forwarded-for'] || '').split(',').po
 coop = attach(server, { origin, maxLinks: 96, maxPerIp: 16, ipOf: last });
 attachLink(server, { origin, ipOf: last });
 if (data) { const store = await import('../server/store.mjs'); store.attach(server, { store: store.open(data, { log: (t) => console.log(t) }), origin, ipOf: last, needAddr: true }); }
-server.listen(port, '127.0.0.1', () => console.log(new Date().toISOString() + ' Aglitica (work in progress) on http://127.0.0.1:' + port + '/'));
+server.listen(port, '127.0.0.1', () => console.log(stamp() + ' Aglitica (work in progress) on http://127.0.0.1:' + port + '/, serving version ' + versions.current));
 
-// The page always gets the newest files, but the running server keeps the ones it started with. After a change it stops, for dev.sh to
-// start it again: once nobody is playing, or after ten minutes at most. Open games come back by themselves.
-const newest = (dir) => readdirSync(dir, { withFileTypes: true }).reduce((t, f) => { const p = path.join(dir, f.name);
-  try { return Math.max(t, f.isDirectory() ? newest(p) : /\.m?js$/.test(f.name) ? statSync(p).mtimeMs : 0); } catch { return t; } }, 0);
-const look = () => Math.max(newest(path.join(root, 'server')), newest(path.join(root, 'src'))), first = look();
+// The running server keeps the modules it started with: this file, server/ and the game files those import. After one of them changes
+// it stops, for dev.sh to start it again, once nobody is playing or after ten minutes at most, and only when the changed files fit
+// together; otherwise it keeps running and says why. Edits to other game files need no restart.
+const me = path.relative(root, self).split(path.sep).join('/'), starts = [me, 'tools/check/modules.mjs', 'tools/check/versions.mjs'];
+const sig = (rels) => rels.map((r) => { try { const s = statSync(path.join(root, ...r.split('/'))); return r + ':' + s.mtimeMs + ':' + s.size; } catch { return r + ':gone'; } }).join('\n');
+let watched = closure(root, starts), seenSig = sig([...watched.keys()]), quietSince = 0, checkedSig = '';
+const first = seenSig, before = new Set(checkFiles(watched, { scope: () => true }).map((p) => p.key));
 setInterval(() => {
-  const now = Date.now(), t = look(); if (t <= first) return; changed ||= now;
-  if (now - t > 5000 && (!coop.stats().players || now - changed > 600000)) { console.log(new Date().toISOString() + ' starting again with newer server files'); process.exit(0); }
+  const now = Date.now(), s = sig([...watched.keys()]);
+  if (s !== seenSig) { seenSig = s; quietSince = now; return; }
+  if (s === first || now - quietSince < 5000) return;
+  if (s !== checkedSig) {
+    const next = closure(root, starts), fresh = checkFiles(next, { scope: () => true }).filter((p) => !before.has(p.key));
+    for (const [rel, text] of next) if (text === undefined && watched.get(rel) !== undefined) fresh.push({ file: rel, line: 0, msg: 'is missing', key: rel + ' | missing' });
+    watched = next; seenSig = checkedSig = sig([...watched.keys()]);
+    if (!fresh.length) { if (serverHeld) note('the held-back server files fit together again'); serverHeld = null; changed ||= now; }
+    else {
+      const why = fresh.slice(0, 5).map((p) => p.file + (p.line ? ':' + p.line : '') + ' ' + p.msg);
+      if (!serverHeld || serverHeld.join('\n') !== why.join('\n')) note('newer server files held back, keeping the running server: ' + why.join('; '));
+      serverHeld = why; changed = 0;
+    }
+  }
+  if (!serverHeld && changed && (!coop.stats().players || now - changed > 600000)) { note('starting again with newer server files'); process.exit(0); }
 }, 5000).unref();
