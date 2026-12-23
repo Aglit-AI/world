@@ -25,6 +25,9 @@ let ctx = null, map = null, ground = null, things = null, open = false, tile = n
 const focus = { x: 0, y: 0, z: 0 }, box = { x0: 0, z0: 0, x1: 0, z1: 0 }, listeners = new Set(), apis = new WeakMap();
 // together (server/build.mjs): whether this world lets people build here, and who is building now (seats)
 let allowed = true;
+let farm = null;
+export const pasture = () => online() ? farm : null;
+export const farmOpen = () => !!pasture() && allowed;
 const builders = new Set();
 const online = () => { const n = G.sys.net; return n && n.live ? n : null; };
 const OFF = 'Shaping the land is off in this world.';
@@ -105,7 +108,7 @@ export function input(dt) { if (open) tend.input(dt); }
 function redraw(dt, now) { ground.update(dt, now); things.update(dt, G.three.camera.position); }
 export function update(dt) {
   if (!ready) return; const n = online();
-  if (!n && wasOnline) { builders.clear(); allowed = true; loadLocal(); } wasOnline = !!n;           // back to playing alone: this browser's own land
+  if (!n && wasOnline) { builders.clear(); allowed = true; farm = null; loadLocal(); } wasOnline = !!n;           // back to playing alone: this browser's own land
   if (saveT > 0) { saveT -= dt; if (saveT <= 0 && !n) keepLocal(); }
   if (open) { if (G.mode !== 'play' || (G.combat && G.combat.inCombat)) close(); else tend.update(dt); }
   redraw(dt, false);
@@ -176,6 +179,10 @@ function showWho() {
 /** Messages from server/build.mjs, passed on by src/net/index.js. */
 export function hear(m, n) {
   if (!ready) return;
+  if (Array.isArray(m.farm) && m.farm.length === 4) {
+    farm = m.farm;
+    emit('farm:changed', { farm });
+  }
   if (m.t === 'bldmap') {
     if (m.on === 0 || m.on === 1) allowed = m.on === 1;
     if (Array.isArray(m.who)) { builders.clear(); for (const s of m.who) builders.add(s); }

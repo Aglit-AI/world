@@ -5,6 +5,7 @@
 import { G, C, on, emit, grant, heightAt, waterDepthAt } from '../core.js';
 import { cleanName } from '../pet/look.js';
 import { HERO_IDS } from '../data.js';
+import { FARM as pen, nearFarm } from './pasture.js';
 import { KIND } from './kinds.js';
 
 export const MOST = 48;
@@ -89,7 +90,6 @@ export function update(dt, t) {
 }
 
 // Four display pens use the regular wildlife rig. The rest of the herd stays in the journal.
-const pen = { x: -14, z: 353 };
 const goal = { x:0, z:0 };
 export function pasture(i) {
   const p = mine(), a = p.list[i];
@@ -108,10 +108,11 @@ export function harvest(i) {
 }
 function graze(m, dt, t, off) {
   let n = 0;
-  if (!off && Math.hypot(G.player.pos.x-pen.x,G.player.pos.z-pen.z) < 36) {
-    for (let i=0; i<m.list.length && n<4; i++) {
-      if (i === m.out) continue;
-      const q = m.list[i], phase = t*.27 + n*1.5;
+  if (!off && nearFarm(G.player.pos)) {
+    const shared = G.sys.build?.pasture?.(), list = shared || (G.sys.net?.live ? null : m.list);
+    for (let i=0; list && i<list.length && n<4; i++) {
+      if (!shared && i === m.out) continue;
+      const q = list[i], phase = t*.27 + n*1.5;
       goal.x = pen.x + (n%2)*4 + Math.cos(phase)*1.3;
       goal.z = pen.z + Math.floor(n/2)*4 + Math.sin(phase);
       one('pen'+n, q.k, q.b, goal, phase, dt, t, true);
