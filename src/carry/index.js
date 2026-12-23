@@ -63,9 +63,11 @@ function homeLive() { const h = G.sys.home; return !!(h && h.ready && h.plot && 
 function homeSmall(q) {
   if (!q) return false;
   if (q[0] >= OWN) { const hm = G.sys.homemade; return !!(hm && hm.build); }
-  const e = itemByType(q[0]); return !!(e && !e.fixed && (HUG.has(q[0]) || OVER.has(q[0])));
+  return !!(itemByType(q[0]) && (HUG.has(q[0]) || OVER.has(q[0])));   // the catalog's 'fixed' means one size only, not bolted down
 }
+function seatAt(q) { const e = q && q[0] < OWN ? itemByType(q[0]) : null; return !!(e && (e.seat || e.bed)); }
 function homeName(q) {
+  if (!q) return 'Thing';
   if (q[0] >= OWN) { const hm = G.sys.homemade, o = hm && hm.objectOf ? hm.objectOf(q[0]) : null; return (o && o.name) || 'Something you made'; }
   const e = itemByType(q[0]); return (e && e.name) || 'Thing';
 }
@@ -81,6 +83,7 @@ function look() {
   for (let i = 0; i < props.length; i++) {
     const p = props[i]; if (p.mode !== 'rest') continue;
     if (p.k.stacks && crateTop(p.x, p.z, 99, p) > p.y + p.k.h - 0.05) continue;   // a crate with another on top: the top one first
+    if (p.k.stacks && G.player.pos.y > p.y + p.k.h - 0.1) continue;   // not one under the hero's own feet
     const d = reach(p.x, p.y, p.z); if (d >= 0) { cand = p; candKind = 'prop'; candDist = d; }
   }
   const list = wildSlimes();
@@ -131,7 +134,8 @@ function pickCand() {
   const n = cand, q = home.plot.items[n].slice(), obj = homeFigure(q[0]); if (!obj) return false;
   const res = home.apply({ t: 'item', a: 'del', n }); if (!res || res.ok === false) { toast('That one stays where it is.'); return false; }
   keepPending(q); scene.add(obj);
-  begin('home', q, obj, homeName(q), OVER.has(q[0]), 0.4, 0.8); held.q = q; sound('ui_click', G.player.pos.x, G.player.pos.z, 0.4); return true;
+  const bb = new THREE.Box3().setFromObject(obj), hh = Math.min(1, Math.max(0.2, bb.max.y - bb.min.y)), rr = Math.min(0.5, Math.max(0.15, Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2));   // once per lift: held at its real size
+  begin('home', q, obj, homeName(q), OVER.has(q[0]), rr, hh); held.q = q; cand = null; sound('ui_click', G.player.pos.x, G.player.pos.z, 0.4); return true;
 }
 function homeFigure(type) {
   if (type >= OWN) {
@@ -144,16 +148,24 @@ function homeFigure(type) {
 }
 function keepPending(q) { try { localStorage.setItem(HOME_KEY, JSON.stringify(q)); } catch (err) { /* private mode: nothing to keep */ } }
 function clearPending() { try { localStorage.removeItem(HOME_KEY); } catch (err) { /* nothing to clear */ } }
+/** Index of a record identical to q still in the homestead (a resync can bring back the one in the arms), or -1. */
+function sameAt(q) {
+  const it = G.sys.home.plot.items;
+  for (let i = 0; i < it.length; i++) { const e = it[i]; if (e && e[0] === q[0] && e[1] === q[1] && e[2] === q[2] && e[3] === q[3]) return i; }
+  return -1;
+}
 /** A homestead thing that was in the arms when the game closed goes back to where it stood. */
 function restorePending() {
   let q = null; try { q = JSON.parse(localStorage.getItem(HOME_KEY) || 'null'); } catch (err) { q = null; }
   if (!Array.isArray(q)) return true;
   const home = G.sys.home; if (!home || !home.ready || !home.canEdit || !home.canEdit()) return false;
+  if (sameAt(q) >= 0) { clearPending(); return true; }   // the saved homestead still has it: never make two
   const r = home.apply({ t: 'item', a: 'put', v: q }); if (r && r.ok !== false) clearPending(); return true;
 }
 /** Put the homestead thing q at (x, z); if the homestead says no, back where it was. */
 function placeHome(q, x, z, yaw) {
   const home = G.sys.home, v = q.slice();
+  const old = sameAt(q); if (old >= 0) home.apply({ t: 'item', a: 'del', n: old });   // it came back while held: move that one, do not copy it
   v[1] = Math.round((x - HOME_LOT.x0) * 4); v[2] = Math.round((z - HOME_LOT.z0) * 4); v[3] = ((Math.round(yaw / TURN) % 16) + 16) % 16;
   let r = home.owns(x, z) ? home.apply({ t: 'item', a: 'put', v }) : null;
   if (!r || r.ok === false) { r = home.apply({ t: 'item', a: 'put', v: q }); const bx = HOME_LOT.x0 + q[1] / 4, bz = HOME_LOT.z0 + q[2] / 4; puff('dust', bx, heightAt(bx, bz) + 0.3, bz); }
@@ -170,8 +182,9 @@ export function setDown() {
   if (!held.on) return false;
   const P = G.player, sx = Math.sin(P.yaw), sz = Math.cos(P.yaw), d = 0.55 + held.r, w = G.sys.world;
   let x = P.pos.x + sx * d, z = P.pos.z + sz * d;
-  if (w && w.resolveCircle) { const o = w.resolveCircle(x, z, held.r * 0.8, _r); if (o && o.hit) { x = o.x; z = o.z; } }
   const kind = held.kind, ref = kind === 'home' ? held.q : held.ref, obj = held.obj;
+  const onCrate = kind === 'prop' && ref.k.stacks && crateTop(x, z, P.pos.y + 0.9, ref) > -1e8;   // a crate goes on top, not pushed aside
+  if (!onCrate && w && w.resolveCircle) { const o = w.resolveCircle(x, z, held.r * 0.8, _r); if (o && o.hit) { x = o.x; z = o.z; } }
   release();
   if (kind === 'home') { if (obj) obj.removeFromParent(); placeHome(ref, x, z, P.yaw); sound('ui_click', x, z, 0.25); }
   else land(kind, ref, x, floorUnder(x, z, P.pos.y + 0.9, ref), z, P.yaw, 0, true);
@@ -322,7 +335,7 @@ export function update(dt) {
     if (p.mode === 'gone') { p.goneT -= dt; if (p.goneT <= 0) goHome(p); continue; }
     if (p.mode !== 'rest') continue;
     if (p.k.stacks) {   // the crate is a wall, unless the hero stands on it
-      const top = p.y + p.k.h, near = Math.abs(P.pos.x - p.x) < 0.9 && Math.abs(P.pos.z - p.z) < 0.9;
+      const top = p.y + p.k.h, near = Math.abs(P.pos.x - p.x) < 1.4 && Math.abs(P.pos.z - p.z) < 1.4;   // wider than the wall, so a jump can clear it
       if (p.obs && near && P.pos.y >= top - 0.06) block(p, false); else if (!p.obs && !(near && P.pos.y >= top - 0.3)) block(p, true);
     }
     if (p.x !== p.hx || p.z !== p.hz) { p.still += dt; if (p.still > AWAY_T && Math.hypot(P.pos.x - p.x, P.pos.z - p.z) > 6) goHome(p); }
@@ -330,9 +343,14 @@ export function update(dt) {
   if (held.on) holding(dt);
   checkT -= dt;
   if (checkT <= 0) {
-    checkT = 0.12; if (!G.interactables.includes(post)) G.interactables.push(post);
+    checkT = 0.12;
+    if (G.interactables[0] !== post) { const i = G.interactables.indexOf(post); if (i >= 0) G.interactables.splice(i, 1); G.interactables.unshift(post); }   // first, so it wins a tie
     if (held.on) post.enabled = G.mode === 'play';
-    else { look(); post.enabled = cand !== null && G.mode === 'play'; if (post.enabled) { candPos(_o); post.x = _o.x; post.y = _o.y; post.z = _o.z; post.label = candName(); post.prompt = 'Pick up'; } }
+    else {
+      look(); post.enabled = cand !== null && G.mode === 'play';
+      if (post.enabled) { candPos(_o); post.x = _o.x; post.y = _o.y; post.z = _o.z; post.label = candName(); post.prompt = 'Pick up'; }
+      post.radius = post.enabled && candKind === 'home' && seatAt(G.sys.home.plot.items[cand]) ? 0.8 : 0.3;   // a seat: 'Sit' from a step away, 'Pick up' right beside it
+    }
   }
   if (held.on) { post.x = P.pos.x; post.y = P.pos.y; post.z = P.pos.z; }
 }

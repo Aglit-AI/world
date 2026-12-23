@@ -7,7 +7,7 @@ import { toonMat, part, mergeGeometries, addOutline } from '../toon.js';
 export const KINDS = {
   pot:   { name: 'Clay pot',    heavy: false, r: 0.36, h: 0.78, breaks: true },
   stone: { name: 'River stone', heavy: false, r: 0.28, h: 0.36, hits: true },
-  crate: { name: 'Plank crate', heavy: true,  r: 0.48, h: 0.86, stacks: true },
+  crate: { name: 'Plank crate', heavy: true,  r: 0.48, h: 0.62, stacks: true },   // low enough to jump onto
   plum:  { name: 'Sunplum',     heavy: false, r: 0.18, h: 0.34, food: true },
   cap:   { name: 'Dewcap',      heavy: false, r: 0.2,  h: 0.36, food: true },
 };
@@ -27,10 +27,10 @@ function make(kind) {
     part(new THREE.IcosahedronGeometry(0.12, 0), '#a9b1c2', { x: 0.07, y: 0.28, z: 0.05, sy: 0.5 }),
   ]);
   if (kind === 'crate') {
-    const L = [part(new THREE.BoxGeometry(0.84, 0.8, 0.84), '#b9844f', { y: 0.42 })];
-    for (const y of [0.1, 0.74]) L.push(part(new THREE.BoxGeometry(0.9, 0.12, 0.9), '#8c5b34', { y }));
-    for (const [x, z] of [[-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42]]) L.push(part(new THREE.BoxGeometry(0.1, 0.84, 0.1), '#8c5b34', { x, y: 0.42, z }));
-    L.push(part(new THREE.BoxGeometry(0.06, 0.62, 0.9), '#a06a3d', { x: 0, y: 0.42, z: 0, sx: 1, rz: 0.9 }));
+    const L = [part(new THREE.BoxGeometry(0.84, 0.58, 0.84), '#b9844f', { y: 0.31 })];
+    for (const y of [0.08, 0.54]) L.push(part(new THREE.BoxGeometry(0.9, 0.1, 0.9), '#8c5b34', { y }));
+    for (const [x, z] of [[-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42]]) L.push(part(new THREE.BoxGeometry(0.1, 0.62, 0.1), '#8c5b34', { x, y: 0.31, z }));
+    L.push(part(new THREE.BoxGeometry(0.06, 0.4, 0.9), '#a06a3d', { x: 0, y: 0.31, z: 0, sx: 1, rz: 1.1 }));
     return mergeGeometries(L);
   }
   if (kind === 'plum') return mergeGeometries([
