@@ -17,6 +17,10 @@ page does not wait for any of them. A missing or broken file leaves the composed
 
 Not made: a night song. It was generated, but the account had no downloads left, so night keeps the composed night score.
 
+Boss song, for testing only: "Die Glockenmutter", for the Bell Mother world boss. Its own words, style text and plan are
+in `bell-mother.md`. Two takes exist privately on Suno; neither is in this folder. Until a take is cleared for use and its
+section times are measured, `src/bossong.js` plays bells made in code on the same 66 beats-a-minute plan.
+
 ## How the files were prepared
 
 All are AAC in m4a, 48 kHz, 128 kb/s, under 4 MB each, loudness matched to the main theme (about −14 LUFS, peaks at or below −0.1 dBTP).

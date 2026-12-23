@@ -8,6 +8,7 @@
 // cannot be played leaves the composed score playing, exactly as before.
 // =============================================================================
 import { on } from './core.js';
+import { bossSongActive } from './bossong.js';
 
 const DIR = new URL('../assets/music/', import.meta.url), LEVEL = 0.5, FADE = 1.6, FIGHT_IN = 0.3, LINGER = 3.5, HUNT_QUIET = 30;
 const MAIN = 'woodland-serenity';
@@ -76,10 +77,12 @@ export function song(ac, out, want, now) {
   }
   if ((hunt || huntSoon) && track('boss').state === 'none') ready(ac, out, 'boss');
 
+  const boss = bossSongActive();                                                                   // a boss song (src/bossong.js) carries the fight
+  if (boss) name = null;
   switchTo(name, now, fast);
   if (cur) { const el = tracks[cur].el; if (el.paused) { const p = el.play(); if (p && p.catch) p.catch(() => { /* waits for the first key or click */ }); } }
   for (const n in tracks) { const t = tracks[n]; if (n !== cur && t.pauseAt && now > t.pauseAt) { t.pauseAt = 0; t.el.pause(); } }   // goes on from the same bar next time
-  return !!cur;
+  return !!cur || boss;
 }
 /** The page was hidden or shown: the elements do not stop by themselves with the audio context. */
 export function hush(hidden) {
