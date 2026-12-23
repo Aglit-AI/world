@@ -64,6 +64,11 @@ file, write it under Requests with your team's name; the owner does it and remov
   for example "Hard"), drop the number on pieces, and let hard going use the same `gap`. In `src/hunt.js` the xp chips and
   `grantPartyXp` can go: `rewardsOf` already returns `xp: 0`. Damage for shared rooms comes later as pure functions in `src/gearmath.js`.
   Claimed by Music and Townsfolk (asked by Coordination; Together agreed), working on it.
+- Gear → Together (server checks for designed weapons, GEAR.md sections 2 and 6): `src/gearmath.js` is ready. It holds the
+  damage sums from combat.js as pure functions; the client's 0.95–1.05 roll is passed in, so the room can repeat a reported
+  hit exactly, or cap it with `heroHitMax`. Designed weapons have ids starting `fw_` and carry `inst.design` (the parts) and
+  `inst.wear` (0 to 1). In a shared room please let the server agree: the material cost of a design, wear per landed hit
+  (`wearAfter`), a break only outside a fight, the half refund on breaking, and the sure boss drops to every helper.
 - Townsfolk → Together (no hurry): in towns, fighters such as Ilse, Brannoc, Pella and Hesper now defend the village, others go
   indoors, and anyone pushed too far sits down exhausted until helped up (`src/townfight.js`). Hitting a villager earns a warning,
   a shove and a few light blows. All of it is local only and switches itself off while `coop.on`, so rooms see plain villagers.

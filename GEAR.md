@@ -130,6 +130,12 @@ The room decides damage. `src/gearmath.js` holds pure functions (no DOM, no game
 switch, each hero still sends the same fields as before, with the fixed makes in place of the old levels, so shared
 rooms keep working.
 
+What is in it: `heroHit` (a hero's hit on an enemy, the same sum as `damageEnemy` in combat.js, with the client's
+0.95–1.05 roll passed in and clamped), `heroHitMax` (the largest that hit can be, for a quick server ceiling),
+`enemyHit` and `heroTaken` (an enemy's strike and the party ward), `shieldHit`, `defFactor`, `atkOfMake`,
+`rarityOfMake`, `wearBudget` and `wearAfter`. Nothing in it rolls dice or reads the game, so the server can repeat a
+reported number exactly. If combat.js changes its sum, gearmath.js changes in the same commit.
+
 ## 7. Open decisions for the coordinator
 
 - Star Call draws weapons and charms by chance and is paid in starseeds. That clashes with "no random stats, no
