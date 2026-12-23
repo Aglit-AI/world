@@ -67,7 +67,7 @@ export const emptySlice = () => ({ v: VERSION, rev: 0, h: '', c: '', wild: '', h
 
 // =============================================================================
 /** natural(x, z) in lot metres (0..60, 0..72) gives the untouched ground. itemOf(type) answers for the player's own designs (type >= OWN): { r, wet, fixed } or null = a small crate. */
-export function createPlot(natural, { itemOf = null } = {}) {
+export function createPlot(natural, { itemOf = null, wild: grow = true, keep = null } = {}) {   // keep(i, j, edge) -> 0 free, 1 edge, 3 kept: the start area (BUILD.md) decides its own edges and fixed ground; it replaces the gate
   const CRATE = { r: 0.4, wet: false }, entryOf = (n) => (Number.isInteger(n) && n >= OWN ? (itemOf && itemOf(n)) || CRATE : itemByType(n));
   const base = new Float64Array(NV), lo = new Uint8Array(NV), hi = new Uint8Array(NV);
   for (let j = 0; j < VZ; j++) for (let i = 0; i < VX; i++) { const k = j * VX + i, h = natural(i, j); base[k] = h; lo[k] = clamp(Math.ceil((h - DIG) * 4 - 1e-6), 0, 254); hi[k] = clamp(Math.floor((h + RAISE) * 4 + 1e-6), 0, 254); }
@@ -78,7 +78,7 @@ export function createPlot(natural, { itemOf = null } = {}) {
   // derived
   const H = new Float64Array(NV), E = new Float64Array(NV), wet = new Uint8Array(NC), Q = new Int16Array(NC), lock = new Uint8Array(NV), group = new Int32Array(NC);
   let water = { cells: 0, levels: [], edges: [], falls: [] };
-  const wild = makeWild(base);
+  const wild = grow ? makeWild(base) : [];
 
   const vert = (i, j) => j * VX + i;
   function tri(A, x, z) {
@@ -90,7 +90,7 @@ export function createPlot(natural, { itemOf = null } = {}) {
 
   // ---------- derive ----------
   function relock() {
-    for (let j = 0; j < VZ; j++) for (let i = 0; i < VX; i++) lock[vert(i, j)] = i === 0 || j === 0 || i === W || j === D ? 1 : Math.hypot(i - GATE.x, j - GATE.z) <= GATE.r ? 3 : 0;
+    for (let j = 0; j < VZ; j++) for (let i = 0; i < VX; i++) { const e = i === 0 || j === 0 || i === W || j === D; lock[vert(i, j)] = keep ? keep(i, j, e) : e ? 1 : Math.hypot(i - GATE.x, j - GATE.z) <= GATE.r ? 3 : 0; }
     for (const h of houses) { const e = houseHalf(h); for (let j = Math.max(0, h.z - e.hz - 1); j <= Math.min(D, h.z + e.hz + 1); j++) for (let i = Math.max(0, h.x - e.hx - 1); i <= Math.min(W, h.x + e.hx + 1); i++) lock[vert(i, j)] ||= 2; }
   }
   const heights = () => { for (let k = 0; k < NV; k++) H[k] = mod[k] === UNTOUCHED ? base[k] : mod[k] * STEP; };
@@ -191,7 +191,7 @@ export function createPlot(natural, { itemOf = null } = {}) {
       if (o.a === 'set' && !old) return 'none'; if (o.a !== 'set' && houses.length >= HOUSE.max) return 'houses'; const h = cleanHouse(o.a === 'set' ? { ...old, ...o.v } : o.v); if (!h) return 'unknown';
       if (o.a === 'set') h.i = old.i; else { h.i = 1; while (houses.some((q) => q.i === h.i)) h.i++; } const moved = !old || ['x', 'z', 'q', 'w', 'd'].some((k) => h[k] !== old[k]); h.y = old && !moved ? old.y : 0; const rest = houses.filter((q) => q !== old);
       if (moved) {
-        if (!houseFits(h)) return 'edge'; const e = houseHalf(h); if (Math.abs(h.x - GATE.x) < e.hx + GATE_HOUSE && h.z - e.hz < GATE_HOUSE) return 'gate'; if (rest.some((q) => housesOverlap(h, q))) return 'overlap'; houses = rest; relock(); const v = [];
+        if (!houseFits(h)) return 'edge'; const e = houseHalf(h); if (!keep && Math.abs(h.x - GATE.x) < e.hx + GATE_HOUSE && h.z - e.hz < GATE_HOUSE) return 'gate'; if (rest.some((q) => housesOverlap(h, q))) return 'overlap'; houses = rest; relock(); const v = [];
         for (let j = h.z - e.hz - 1; j <= h.z + e.hz + 1; j++) for (let i = h.x - e.hx - 1; i <= h.x + e.hx + 1; i++) { v.push(vert(i, j)); if (i < h.x + e.hx + 1 && j < h.z + e.hz + 1 && cell[j * W + i] & WATER) return 'wetHouse'; }
         const s = v.map((k) => H[k]).sort((a, b) => a - b), y = Math.round(s[s.length >> 1] * 4) / 4 + (old ? 0 : STEP); if (v.some((k) => Math.abs(H[k] - y) > 1.5 + STEP)) return 'uneven'; why = null; for (const k of v) put(k, y); if (why) return why; h.y = y;
         if (old) items = items.map((q) => (q[5] === h.i ? carry(q, old, h) : q));
