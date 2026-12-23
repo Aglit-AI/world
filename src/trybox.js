@@ -75,6 +75,7 @@ export function init() {
       }
     }
     box.append(node('h3', 'Field trips'));
+    entry('Village doctor & brewing', 'Ask Dr. Lin for free healing or potions. Brew beside the inn.', { x: -25.5, z: 304.6 });
     entry('The Thirteenth Hour', 'Face Don Din Dondolo west of Dwampville. Dodge on the fourth beat.', { x: -119, z: 300 });
     entry('The Beastwrit Slate', 'Choose a hunt after completing the first story quest.', HUNT_SLATE);
     entry('East Road Ambush', 'Look for Zean and the knitting needles.', { x: 126, z: 290 });

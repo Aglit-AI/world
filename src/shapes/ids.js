@@ -13,6 +13,7 @@ export const VILLAGERS = Object.freeze({
   lucas_npc: 'Lucas',
   brindle: 'Gen',
   elder_wick: 'Apu',
+  doctor: 'Dr. Lin',
   pella: 'Pella Marrowby',
   brannoc: 'Jo',
   orrin: 'Orrin Dabble',

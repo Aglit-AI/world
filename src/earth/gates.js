@@ -62,8 +62,13 @@ export function init(ctx, openWorld) {
     g.post = { id: 'gate:' + g.id, kind: 'gate', x: g.x, y, z: g.z, radius: 1.6, prompt: 'Travel', label: 'Threadgate', enabled: true, auto: false, obj: null, ref: null, _m: null, use: () => { open(); return true; } };
   }
 }
-let slow = 0;
+let slow = 0, restingAt = null;
 export function update(dt, p, night) {
+  if (G.mode === 'play') {
+    const here = gateAt(p, restingAt ? 5 : 3.4);
+    if (here && here !== restingAt) G.sys.combat?.reviveAll?.(1);
+    restingAt = here;
+  } else if (G.mode === 'title') restingAt = null;
   const now = G.time.now; threads.forEach(([v, c], i) => { const k = (0.22 + 1.1 * night) * (0.8 + 0.2 * Math.sin(now * 1.7 + i * 2)); v.set(c[0] * k, c[1] * k, c[2] * k); });
   slow -= dt; if (slow > 0) return; slow = 0.5;
   for (const g of GATES) if (g.group) { g.group.visible = Math.hypot(p.x - g.x, p.z - g.z) < SEE; if (!G.interactables.includes(g.post)) G.interactables.push(g.post); }   // the list is emptied when a journey starts

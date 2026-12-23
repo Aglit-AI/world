@@ -43,17 +43,9 @@ const healing = () => countOf('dewpetal') || !countOf('slowbell') ? 'dewpetal' :
 function remedy(team) {
   if (!mayUse() || G.sys.build?.isOpen?.()) return;
   const id = team ? 'petalflask' : healing();
-  if (!countOf(id)) { say('Out of ' + (team ? 'team flasks' : 'healing potions') + '. Brew at a cookpot or visit Gen.'); return; }
+  if (!countOf(id)) { say('Out of ' + (team ? 'team flasks' : 'healing potions') + '. Brew by the inn or visit Dr. Lin for free healing.'); return; }
   const r = use(id);
   if (!r.ok && r.reason) say(r.reason === 'rest' ? 'Healing ready in ' + Math.ceil(restLeft(id)) + ' s.' : r.reason);
-}
-function supplies() {
-  const f = G.quests.flags;
-  if (f.healingKit) return;
-  f.healingKit = true;
-  grant(POTIONS.dewpetal.item, 3, 'start', { silent: true });
-  grant(POTIONS.petalflask.item, 2, 'start', { silent: true });
-  emit('save:request', {});
 }
 export function choose(id) { if (!POTIONS[id]) return; chosen = id; try { localStorage.setItem(KEEP, id); } catch { /* this visit only */ } }
 export function next(step = 1) {
@@ -179,8 +171,6 @@ function hear(m) {
 // ---- every frame ----------------------------------------------------------------------------------------------------------
 export function init(ctx) {
   look.init(ctx); bar.init({ remedy, healing, view: buttonView, incoming });
-  on('game:start', supplies);
-  if (G.mode !== 'boot' && G.mode !== 'title') supplies();
   on('net:heal', hear);
   on('mode:changed', () => { if (G.mode === 'dead' || G.mode === 'title') { sip = null; later.length = 0; coming.clear(); asked = null; } });
   // alone, Maren's garden: the bar shows what it will still give (combat.js does the healing)

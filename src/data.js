@@ -1055,7 +1055,8 @@ export const SHOPS = {
   ] },
 };
 
-Object.assign(ITEMS, POTION_ITEMS); Object.assign(RECIPES, POTION_RECIPES); SHOPS.brindle.stock.push(...POTION_STOCK);   // potions/list.js
+Object.assign(ITEMS, POTION_ITEMS); Object.assign(RECIPES, POTION_RECIPES); SHOPS.brindle.stock.push(...POTION_STOCK);
+SHOPS.doctor = { id: 'doctor', keeper: 'doctor', name: 'Village Dispensary', stock: POTION_STOCK.filter(q => ['potion_dewpetal','potion_slowbell','potion_petalflask'].includes(q.item)) };   // potions/list.js
 Object.assign(ITEMS, VIK_DISHES);   // vik/menu.js
 Object.assign(ITEMS, CAFE_ITEMS);   // cafe/menu.js
 
@@ -1427,6 +1428,15 @@ export const NPCS = {
     services: ['loom'],
     barks: ['My best friend Yi brings me purple irises. I save the prettiest one for her.', 'The sky looks a touch steadier today.', 'Have you eaten? You look like you have not eaten.'],
   },
+  doctor: {
+    id: 'doctor', name: 'Dr. Lin', title: 'Village Doctor', x: -25.5, z: 302.4, yaw: 0.65, showWhen: null, shop: 'doctor',
+    model: { height: 1.64, headScale: 1.04, build: 'slim', skin: '#cc926c',
+      hair: { color: '#43364a', shade: '#271d32', style: 'bun', length: 0.38 }, eyes: { color: '#386e66', style: 'round', brow: 'arched' }, mouth: 'smile',
+      outfit: { style: 'coat', top: '#fcf7eb', trim: '#11857e', bottom: '#364560', boots: '#59403a', gloves: '#e6f9f3', accent: '#dd5667' },
+      extras: ['glasses'], weapon: null },
+    talk: [{ when: null, dialogue: 'doctor_idle' }], services: ['cook'],
+    barks: ['Free checkups, even for monsters!', 'Three sunberries and one puff spore make two draughts.'],
+  },
   pella: {
     id: 'pella', name: 'Pella Marrowby', title: 'Cook, The Simmering Kettle', x: -28.6, z: 302.4, yaw: 1.3, showWhen: null, shop: 'pella',
     model: { height: 1.55, headScale: 1.08, build: 'round', skin: '#e8b890',
@@ -1565,6 +1575,14 @@ D.wick_idle_epilogue = { lines: [
 ], choices: [
   { text: 'Offer Hollow Shards', actions: [['openMenu', 'loom']] },
   { text: 'Just checking on you.' },
+] };
+D.doctor_idle = { lines: [
+  ['doctor', 'Healing here is free. For the road, buy a bottle or bring three sunberries and a puff spore to the pot. That makes two Dewpetal Draughts.'],
+], choices: [
+  { text: 'Heal me for free', actions: [['healParty']] },
+  { text: 'Buy healing potions', actions: [['openShop', 'doctor']] },
+  { text: 'Brew at the village cookpot', actions: [['openMenu', 'cooking']] },
+  { text: 'See you later.' },
 ] };
 D.pella_idle = { lines: [
   ['pella', "Sit, sit! Or stand, if you are in a hurry, but stand near the pot. What will it be?"],

@@ -83,7 +83,7 @@ for (const g of GATHER) { const l = BIOME_GATHER[g.biome] || (BIOME_GATHER[g.bio
 
 const SERVICES = {
   loom:      { menu: 'loom',        prompt: 'Weave', label: 'The Skyloom',      radius: 1.6 },
-  cookpot:   { menu: 'cooking',     prompt: 'Cook',  label: 'Cookpot',          radius: 0.8 },
+  cookpot:   { menu: 'cooking',     prompt: 'Cook or brew', label: 'Cookpot & potion station',          radius: 0.8 },
   anvil:     { menu: 'forge',       prompt: 'Forge', label: 'Anvil',            radius: 0.8 },
   board:     { menu: 'commissions', prompt: 'Read',  label: 'Warden Board'    , radius: 0.7 },
 };
@@ -1180,6 +1180,7 @@ function useWaypoint(m) {
     world.waypoints[w.id] = true;
     world.lastWaypoint = w.id;
     applyWaypoint(m);
+    G.sys.combat?.reviveAll?.(1);
     emit('waypoint:activated', { id: w.id, x: m.x, y: m.y, z: m.z });
     grant('starseeds', 4, 'waypoint');
     questsDirty = markersDirty = true;
@@ -1207,6 +1208,7 @@ export function teleport(waypointId) {
   const tx = _v.x, tz = _v.z;
   try { pl.teleport(tx, tz, yawTo(tx, tz, w.x, w.z)); } catch (err) { logErr('player.teleport', err); return fail('You cannot travel right now.'); }
   G.world.lastWaypoint = waypointId;
+  G.sys.combat?.reviveAll?.(1);
   emit('teleport', { id: waypointId, x: tx, z: tz });
   burstScan = 4; tNear = 0; tArea = 0;
   emit('save:request', EMPTY);
