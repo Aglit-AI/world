@@ -131,13 +131,15 @@ function follow(M) {
   if (phase === 'calm') setAct(M, ACTS[act] || 'graze');
   if (phase === M.phase || phase === 'windup' || phase === 'active' || phase === 'dead') return;
   if (phase === 'stagger') { stagger(M, stun || 1.2); return; }
+  // A late joiner can see recovery without ever seeing the preceding windup.
+  if (phase === 'recover') M.move = Object.keys(M.k.moves)[mv] || null;
   M.phase = phase; M.t = 0; M.e._atk = null; M.e.aggro = phase === 'chase' || phase === 'recover'; M.e.state = phase === 'calm' ? 'idle' : phase;
 }
 /** On the other screens: play the blow that has begun, walk along behind otherwise. */
 function followStep(M, dt) {
   const m = M.move && M.k.moves[M.move], e = M.e;
   if (e.staggerT > 0) { e.staggerT = 0; M.S.poke(POKE.STAGGER); }
-  if (M.phase === 'windup' || M.phase === 'active' || (M.phase === 'recover' && M.t < 1.5)) { swing(M, m, dt); return; }
+  if (m && (M.phase === 'windup' || M.phase === 'active' || (M.phase === 'recover' && M.t < 1.5))) { swing(M, m, dt); return; }
   if (M.far) { const k = Math.min(1, dt * 7), x = (M.far[0] - M.x) * k, z = (M.far[1] - M.z) * k; M.x += x; M.z += z; M.moved = Math.hypot(x, z) / Math.max(dt, 0.001); M.yaw = turnTo(M.yaw, M.far[2], 4 * dt); }
 }
 
@@ -378,7 +380,9 @@ function onHit(p) {
   if (!M || M.gone) return;
   M.helped = true;
   if (M.phase === 'calm') wake(M);
-  const hx = p.x !== undefined ? p.x : G.player.pos.x, hz = p.z !== undefined ? p.z : G.player.pos.z;
+  // A centred melee impact has no direction. Use the attacker's side for those hits.
+  const impact = Number.isFinite(p.x) && Number.isFinite(p.z) && Math.hypot(p.x - M.e.x, p.z - M.e.z) > 0.001;
+  const hx = impact ? p.x : G.player.pos.x, hz = impact ? p.z : G.player.pos.z;
   const fx = Math.sin(M.yaw), fz = Math.cos(M.yaw), dx = hx - M.x, dz = hz - M.z, l = Math.hypot(dx, dz) || 1;
   const dot = (dx * fx + dz * fz) / l, high = G.player.pos.y > M.e.y + M.k.stats.height * 0.75;
   const when = M.k.weak.when;
