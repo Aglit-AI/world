@@ -16,6 +16,7 @@ import { G, on, emit, weaponByUid, heroStats } from './core.js';
 import { HERO_IDS, WEAPONS, RELICS } from './data.js';
 import { ARMOR_PIECES, MATS, BEASTS, BEAST_IDS, HUNT_WEAPONS } from './huntdata.js';
 import { useHuntTables } from './gearparts.js';
+import * as wear from './gearwear.js';
 
 useHuntTables({ MATS, BEASTS, BEAST_IDS, HUNT_WEAPONS });   // beast materials become weapon parts (gearparts.js)
 
@@ -101,6 +102,7 @@ function refresh() { if (syncGear()) emit('gear:changed', {}); }
 export function init() {
   if (installed) return;
   installed = true;
+  wear.init();                 // forged weapons wear with use and break only after a fight (gearwear.js)
   for (const ev of ['equip:changed', 'inv:changed', 'hunt:gear', 'hunt:temper']) on(ev, refresh);
   // a new companion arrives with full health for the gear it carries
   on('hero:unlocked', (e) => { refresh(); const h = e && G.party.heroes[e.heroId]; if (h) h.hp = heroStats(e.heroId).maxHp; });

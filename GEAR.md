@@ -43,6 +43,24 @@ weapon; the design is kept after forging (and after a break) so it can be forged
 for custom looks and animations only: they never change strength, hit timing, reach or damage. Code:
 `src/gearparts.js` (pure rules) and `src/gearforge.js` (preview, forge).
 
+**Wear, care and breaking.** Only designed weapons wear; a hero's starting weapon and the weapons found in the world
+never do. Each hit that lands adds a little wear. A weapon lasts 1500 + 500 × rarity landed hits; steady fighting lands
+about 400 hits an hour, so the expected life is:
+
+| Rarity | Example make | Landed hits | Hours of steady fighting | Care (glint) |
+|---|---|---|---|---|
+| 1 | 3 | 2000 | about 5 | 20 |
+| 2 | 7 (the first design) | 2500 | about 6 | 40 |
+| 3 | 12 | 3000 | about 7½ | 60 |
+| 4 | 18 | 3500 | about 9 | 80 |
+| 5 | 24 | 4000 | about 10 | 100 |
+
+Plain warnings come at three quarters ("showing wear") and at nine tenths ("will break soon"). Caring for it at a forge
+or a camp costs the glint above and takes wear back to zero. A worn-out weapon keeps its full strength until the fight
+ends, then breaks: nothing breaks while the hero is in a fight, so never mid-combo, mid-parry or mid-finisher. Breaking
+gives back half of each material it was made from (at least one of each), puts the starting weapon back in the hero's
+hands and keeps the design. In a shared room the server must agree wear, breaks and refunds. Code: `src/gearwear.js`.
+
 **How lines play.** Type sets the base: sword parries on a well-timed block and ends its combo with a rising cut;
 bow charges for long reach; focus works at middle reach and leaves elemental marks; glaive sweeps wide and ends in a
 lunge. The line adds the rest: Warden steps add a plain bonus stat; Earth adds stagger and part-breaking; Sky adds
