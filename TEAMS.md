@@ -22,6 +22,7 @@ file, write it under Requests with your team's name; the owner does it and remov
 | Fishing and Cooking | `src/fishing/`, `src/cooking/` (the pull-and-release fishing, the fish and their journal page, free cooking at fires and home kitchens) |
 | Looks | `src/anime/vrmhero.js`, `src/anime/look/`, the heroes' files in `assets/anime/` (how heroes are shaded, outlined, posed and how their faces, idle moments and emotes play; `src/toon.js` stays finished) |
 | Games with Friends | `src/play/` (silly games friends start by walking in at the Merry Mead east of Lanternrest: race, slime ball, hide as things, hop bars, tap circle; `src/play/PLAY.md`) |
+| Pipeline | `.aglit/pipelines.yaml`, `tools/ship/`, `SHIP.md` (a merge to main checks, packs and installs a private Production candidate; going public waits for the owner) |
 | Dev Stability | `tools/dev-server.mjs`, `tools/check/` (Dev switches to new files only once they are complete and every import fits; `/health` → `version` shows what is served, `/dev/log` says which file is held back and why, `node tools/check/modules.mjs` runs the same check by hand) |
 | Coordination | releases, `CONTRACT.md`, `TEAMS.md` table, the shared files' overall shape, anything not listed |
 

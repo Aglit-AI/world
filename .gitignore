@@ -7,3 +7,4 @@ dist/
 .aglit/release.env
 .aglit/surface.*.json
 .aglit/dev.env
+.aglit/ship.env
