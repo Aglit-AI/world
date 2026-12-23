@@ -10,15 +10,16 @@
 //   POST /save/recover { code }  -> { rev, ... }            this browser continues the journey the code belongs to
 //   POST /save/forget  {}        -> { ok }                  everything stored for this guest is deleted at once
 // The guest key is 256 random bits, given to the browser only as an HttpOnly cookie; the server keeps its SHA-256 and never the key.
-// No name, e-mail, address or device detail is asked for or kept. Network addresses are counted in memory for limits and never written.
+// Only the chosen public name and tag are kept, never the login address or device details. Network addresses are counted in memory for limits and never written.
 // A journey is only ever data: parsed as JSON within size, depth and type limits, checked with the game's own validators, stored as text,
 // read back as text. It is never evaluated or used as a file name, path, command, template or import. Every query is a prepared statement.
 import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
+import { foldName, freeBase } from './worlds.mjs';
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { realpathSync, statSync, statfsSync } from 'node:fs';
 import path from 'node:path';
-import { addrKey } from './addr.mjs';
+import { addrKey, netKey } from './addr.mjs';
 import { isUsableSave } from '../src/core.js';
 import { validate as checkWorld, BYTES as WORLD_BYTES } from '../src/creator/doc.js';
 import { villageTables, useVillages } from './village-store.mjs';
@@ -31,8 +32,15 @@ export const LIMITS = {
   versions: 5,                       // kept per guest: the newest and the four before it
   keys: 8,                           // browsers that hold the same journey (after a recovery code)
   writeGapMs: 4000, writesPerHour: 120,                                // per guest
-  perAddress: { requestsPerMinute: 120, guestsPerHour: 6, guestsPerDay: 20, recoverPerHour: 8, writeBytesPerHour: 64 * MB },
+  perAddress: { requestsPerMinute: 120, guestsPerHour: 6, guestsPerDay: 20, recoverPerHour: 8, writeBytesPerHour: 64 * MB,
+    growPerDay: 24 * MB,              // how much more may be kept because of one address: three players with five full versions each need 11 MB
+    growShare: 1 / 64 },              // and never more than this part of the whole store: on a small store one address stays small against it
+  perNetwork: 3,                     // a wider network (an IPv6 /48, addr.mjs netKey) may make and keep this many times what one address may
+  // everybody together in one day, so that many addresses at once cannot fill the store in an hour and leave it full for months:
+  // growShare of the whole store, half of it only for journeys older than settledDays; and new guests no faster than the unused ones are swept
+  perDay: { growShare: 1 / 8, settledDays: 7 },
   guests: 200000, bytes: 4096 * MB, freeBytes: 512 * MB,              // the whole store: past these it is full, never broken
+  reserve: 0.1,                      // of `bytes`, kept for journeys that exist already: a new one is refused before an old one is
   keepDays: 180, emptyDays: 7,       // unused journeys go after this long; guests that never saved anything sooner
 };
 const COOKIE = '__Host-aglitica', FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype']);
@@ -91,7 +99,7 @@ export function open(dir, opts = {}) {
   if (!statSync(root).isDirectory()) throw new Error('The data folder is not a folder.');
   const log = opts.log || (() => {}), maxBytes = opts.maxBytes || LIMITS.bytes, maxGuests = opts.maxGuests || LIMITS.guests, freeBytes = opts.freeBytes ?? LIMITS.freeBytes;
   const db = new DatabaseSync(path.join(root, 'journeys.sqlite'));
-  db.exec('PRAGMA auto_vacuum = INCREMENTAL; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA trusted_schema = OFF;');
+  db.exec('PRAGMA auto_vacuum = INCREMENTAL; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA trusted_schema = OFF; PRAGMA journal_size_limit = 16777216;');
   db.exec(`
     CREATE TABLE IF NOT EXISTS player_names (player TEXT PRIMARY KEY, main TEXT NOT NULL,
       folded TEXT NOT NULL, tag TEXT NOT NULL, UNIQUE(folded,tag)) STRICT;
@@ -101,14 +109,17 @@ export function open(dir, opts = {}) {
     CREATE INDEX IF NOT EXISTS keys_guest ON keys(guest);
     CREATE TABLE IF NOT EXISTS versions (guest INTEGER NOT NULL REFERENCES guests(id) ON DELETE CASCADE, rev INTEGER NOT NULL, at INTEGER NOT NULL,
       bytes INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY (guest, rev)) STRICT;
-    CREATE INDEX IF NOT EXISTS guests_seen ON guests(seen);`);
+    CREATE INDEX IF NOT EXISTS guests_seen ON guests(seen);
+    CREATE TABLE IF NOT EXISTS signins (hash TEXT PRIMARY KEY, player TEXT NOT NULL, until INTEGER NOT NULL, sealed BLOB NOT NULL) STRICT;
+    CREATE TABLE IF NOT EXISTS barred (hash TEXT PRIMARY KEY, until INTEGER NOT NULL) STRICT;`);
   const q = Object.fromEntries(Object.entries({
     profile: 'SELECT main,tag FROM player_names WHERE player = ?',
     name: 'INSERT INTO player_names VALUES (?,?,?,?) ON CONFLICT(player) DO UPDATE SET main=excluded.main, folded=excluded.folded, tag=excluded.tag',
-    used: 'SELECT player FROM player_names WHERE folded=? AND tag=?',
+    taken: 'SELECT 1 FROM player_names WHERE folded=? LIMIT 1',
+    other: 'SELECT 1 FROM player_names WHERE folded=? AND player<>? LIMIT 1',
     byAccount: 'SELECT id,rev FROM guests WHERE account=?',
     clearGuest: 'DELETE FROM keys WHERE guest=?',
-    byKey: 'SELECT g.id AS id, g.rev AS rev, g.seen AS seen, g.recovery IS NOT NULL AS rec FROM keys k JOIN guests g ON g.id = k.guest WHERE g.account IS NULL AND k.hash = ?',
+    byKey: 'SELECT g.id AS id, g.rev AS rev, g.seen AS seen, g.made AS made, g.recovery IS NOT NULL AS rec FROM keys k JOIN guests g ON g.id = k.guest WHERE g.account IS NULL AND k.hash = ?',
     newGuest: 'INSERT INTO guests (made, seen) VALUES (?, ?)',
     addKey: 'INSERT INTO keys (hash, guest, made) VALUES (?, ?, ?)',
     trimKeys: 'DELETE FROM keys WHERE guest = ? AND hash NOT IN (SELECT hash FROM keys WHERE guest = ? ORDER BY made DESC, rowid DESC LIMIT ?)',
@@ -123,24 +134,35 @@ export function open(dir, opts = {}) {
     byRecovery: 'SELECT id, rev FROM guests WHERE account IS NULL AND recovery = ?',
     forget: 'DELETE FROM guests WHERE id = ?',
     guests: 'SELECT count(*) AS n FROM guests',
-    bytes: 'SELECT total(bytes) AS n FROM versions',
+    pages: 'SELECT (p.page_count - f.freelist_count) * s.page_size AS n FROM pragma_page_count p, pragma_freelist_count f, pragma_page_size s',
+    dropped: 'SELECT total(bytes) AS n FROM versions WHERE guest = ? AND rev <= ?',
     sweepOld: 'DELETE FROM guests WHERE seen < ? AND account IS NULL',
     sweepEmpty: 'DELETE FROM guests WHERE rev = 0 AND seen < ? AND account IS NULL',
+    signIns: 'SELECT hash, player, until, sealed FROM signins ORDER BY until',
+    putSignIn: 'INSERT INTO signins VALUES (?, ?, ?, ?)',
+    dropSignIn: 'DELETE FROM signins WHERE hash = ?',
+    oldSignIns: 'DELETE FROM signins WHERE until <= ?',
+    bars: 'SELECT hash, until FROM barred ORDER BY until',
+    putBar: 'INSERT INTO barred VALUES (?, ?) ON CONFLICT(hash) DO UPDATE SET until = excluded.until',
+    dropBar: 'DELETE FROM barred WHERE hash = ?',
+    oldBars: 'DELETE FROM barred WHERE until <= ?',
     account: 'UPDATE guests SET account = ?, recovery = NULL WHERE id = ? AND account IS NULL',
   }).map(([k, sql]) => [k, db.prepare(sql)]));
   const tx = (fn) => { db.exec('BEGIN IMMEDIATE'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (err) { try { db.exec('ROLLBACK'); } catch { /* already rolled back */ } throw err; } };
 
-  // full: past the guest count, the byte total or the free disk. Then journeys stay in their browsers and nothing breaks.
-  let fullUntil = 0, measured = { at: 0, full: false };
-  const fullNow = () => {
+  // full: past the size of the whole database, villages and all, or the free disk. Then journeys stay in their browsers and nothing breaks.
+  // For a new journey it is full a little sooner (fresh), and past the guest count too, so those that exist can go on being saved.
+  let fullUntil = 0, measured = { at: 0, free: 0, guests: 0 }, told = false;
+  const fullNow = (fresh = false) => {
     if (Date.now() < fullUntil) return true;
-    if (Date.now() - measured.at < 20000) return measured.full;
-    let full = false;
-    try { const s = statfsSync(root); full = Number(s.bavail) * Number(s.bsize) < freeBytes; } catch { full = true; }
-    if (!full) full = q.guests.get().n >= maxGuests || q.bytes.get().n >= maxBytes;
-    if (full !== measured.full) log('store: ' + (full ? 'full, journeys are kept only in their browsers' : 'has room again'));
-    measured = { at: Date.now(), full };
-    return full;
+    if (Date.now() - measured.at >= 20000) {
+      let free = 0; try { const s = statfsSync(root); free = Number(s.bavail) * Number(s.bsize); } catch { /* counts as none */ }
+      measured = { at: Date.now(), free, guests: q.guests.get().n };
+    }
+    const spare = maxBytes * LIMITS.reserve, used = q.pages.get().n;      // read from the file's head each time, so a burst cannot slip past
+    const old = used >= maxBytes || measured.free < freeBytes, full = old || used >= maxBytes - spare || measured.free < freeBytes + spare || measured.guests >= maxGuests;
+    if (full !== told) { told = full; log('store: ' + (full ? 'full, new journeys are kept only in their browsers' : 'has room again')); }
+    return fresh ? full : old;
   };
   const failed = (err) => { if (/full|disk|I\/O|readonly/i.test(String(err && err.message))) { fullUntil = Date.now() + 60000; measured.at = 0; log('store: the disk refused a write'); return 'full'; } throw err; };
 
@@ -154,17 +176,18 @@ export function open(dir, opts = {}) {
 
   return {
     full: fullNow,
+    limits: { bytes: maxBytes, guests: maxGuests },
     villages: villageTables(db, tx, fullNow),                       // player villages: server/village.mjs
     /** The guest a raw cookie key belongs to, or null. Touches it once a day; refresh = time to send the cookie again. */
     guest(key) {
       if (!key) return null;
       const g = q.byKey.get(sha(key)); if (!g) return null;
       const refresh = q.touch.run(today(), g.id, today()).changes > 0;
-      return { id: g.id, rev: g.rev, recovery: !!g.rec, refresh };
+      return { id: g.id, rev: g.rev, recovery: !!g.rec, refresh, days: today() - g.made };
     },
     /** A new guest and its key (returned once, to become the cookie), or 'full'. */
     create() {
-      if (fullNow()) return 'full';
+      if (fullNow(true)) return 'full';
       const key = randomBytes(32).toString('base64url');
       // the guest count is checked inside the write itself, so a burst of new guests cannot pass the limit while the cached measure is old
       try {
@@ -172,12 +195,14 @@ export function open(dir, opts = {}) {
           if (q.guests.get().n >= maxGuests) return 'full';
           const id = Number(q.newGuest.run(today(), today()).lastInsertRowid); q.addKey.run(sha(key), id, Date.now()); return { id, key };
         });
-        if (made === 'full') measured = { at: Date.now(), full: true };
+        if (made === 'full') measured.at = 0;
         return made;
       } catch (err) { return failed(err); }
     },
     status(id) { return q.list.all(id).map((v) => ({ rev: v.rev, at: v.at, bytes: v.bytes })); },
     read(id, rev) { const v = rev ? q.atRev.get(id, rev) : q.latest.get(id); return v ? { rev: v.rev, at: v.at, body: v.body } : null; },
+    /** How much more is kept once this many bytes are the next version, the oldest one having gone. */
+    grows(id, bytes) { const cur = q.latest.get(id); return bytes - (cur ? q.dropped.get(id, cur.rev + 1 - LIMITS.versions).n : 0); },
     /** Stores text as the next version when base is the current revision. -> { rev, at } | { conflict, rev, at } | 'full' */
     write(id, base, text) {
       const cur = q.latest.get(id), rev = cur ? cur.rev : 0;
@@ -211,26 +236,29 @@ export function open(dir, opts = {}) {
     },
     forget(id) { q.forget.run(id); try { db.exec('PRAGMA incremental_vacuum'); } catch { /* space comes back later */ } },
     account(player) { return q.byAccount.get(player); },
-    profile(player, requested) {
+    reserved(folded) { return !!q.taken.get(folded); },
+    profile(player, requested, customTag) {
       return tx(() => {
         const old = q.profile.get(player);
-        const main = requested || old?.main || 'Player';
-        const folded = main.normalize('NFKC').toLowerCase();
-        let tag = old?.tag;
-        if (!old || main !== old.main) {
-          for (let i = 0; i < 64; i++) {
-            tag = String(randomInt(1000000)).padStart(6, '0');
-            if (!q.used.get(folded, tag)) break;
-            tag = null;
+        let main = requested || old?.main || 'Player';
+        let tag = customTag || old?.tag;
+        if (!old || old.main !== main || old.tag !== tag) {
+          // Old profiles may already share a base. Preserve their existing handles.
+          if (!old || foldName(old.main) !== foldName(main)) {
+            const taken = folded => !!q.other.get(folded, player) || !!opts.activeGuest?.(folded);
+            if (customTag && taken(foldName(main))) return null;
+            main = freeBase(main, taken);
           }
-          if (!tag) throw Error('Name unavailable');
+          const folded = foldName(main);
+          if (!tag) tag = String(randomInt(1000000)).padStart(6, '0');
+          if (old && old.tag !== tag && q.other.get(folded, player)) return null;
           q.name.run(player, main, folded, tag);
         }
         return { main, tag, journey: !!q.byAccount.get(player) };
       });
     },
     startAccount(player) {
-      if (fullNow()) return false;
+      if (fullNow(true)) return false;
       return tx(() => {
         if (q.byAccount.get(player) || q.guests.get().n >= maxGuests) return false;
         const id = q.newGuest.run(today(), today()).lastInsertRowid;
@@ -248,6 +276,14 @@ export function open(dir, opts = {}) {
         });
       } catch { return false; }
     },
+    /** Sessions for server/auth.mjs, so that a restart does not end them: the cookie's hash, never the cookie, and what auth.mjs sealed. */
+    signIns: {
+      all() { const now = Date.now(); q.oldSignIns.run(now); q.oldBars.run(now); return { rows: q.signIns.all(), bars: q.bars.all() }; },
+      put: (hash, player, until, sealed) => { q.putSignIn.run(hash, player, until, sealed); },
+      drop: (hash) => { q.dropSignIn.run(hash); },
+      bar: (hash, until) => { q.putBar.run(hash, until); },
+      unbar: (hash) => { q.dropBar.run(hash); },
+    },
     sweep,
     close() { clearInterval(sweeper); try { db.close(); } catch { /* closed */ } },
   };
@@ -255,14 +291,19 @@ export function open(dir, opts = {}) {
 
 // ---- over HTTP ------------------------------------------------------------------------------------------------------------------
 
-/** Counters per name over a fixed window, held in memory only. add(name, n) -> true when past max. Bounded: past cap names it refuses. */
-function meter(windowMs, max, cap = 100000) {
-  const m = new Map();
+/** Counters per name over a fixed window, held in memory only. add(name, n) -> true when past max. Bounded: past cap names, the
+ *  names it does not know yet share one counter with one allowance, so they are neither refused outright nor counted without end,
+ *  and the old names are looked through at most every ten seconds, not on every request. */
+export function meter(windowMs, max, cap = 100000) {
+  const m = new Map(), REST = Symbol('rest'); let swept = 0;
   return (k, n = 1) => {
     const now = Date.now(); let e = m.get(k);
     if (!e || e.until <= now) {
-      if (!e && m.size >= cap) { for (const [name, v] of m) if (v.until <= now) m.delete(name); if (m.size >= cap) return true; }
-      e = { n: 0, until: now + windowMs }; m.set(k, e);
+      if (!e && m.size >= cap) {
+        if (now - swept >= 10000) { swept = now; for (const [name, v] of m) if (v.until <= now) m.delete(name); }
+        if (m.size >= cap) { k = REST; e = m.get(k); }
+      }
+      if (!e || e.until <= now) { e = { n: 0, until: now + windowMs }; m.set(k, e); }
     }
     e.n += n;
     return e.n > max;
@@ -272,13 +313,19 @@ const LOOPBACK = ['127.0.0.1', 'localhost', '[::1]'];
 
 /** opts: store (from open) · origin (public: exactly this page origin) or hosts (further names a local server is reached by, or a function)
  *  · ipOf(req) (public: the player's address as the hosting gateway gave it) · needAddr (public: refuse when there is none) · log(line).
- *  Every allowance is per visitor address or per guest; nothing is shared by all visitors, so no one of them can use it up for the others.
+ *  Allowances are per visitor address, per wider network and per guest. Two are shared by all visitors, and are set far above what a
+ *  day of players needs: how much the whole store may grow in a day, and how many new guests a day may bring (LIMITS.perDay).
  *  Returns { handle, guestOf(req), attachAccount }. */
 export function attach(target, opts) {
   const { store, origin = null, hosts = [], ipOf = (req) => req.socket.remoteAddress, needAddr = false, log = () => {} } = opts;
   const P = LIMITS.perAddress;
   const addrReq = meter(60000, P.requestsPerMinute), addrNew = meter(3600000, P.guestsPerHour), addrNewDay = meter(DAY, P.guestsPerDay);
-  const addrRec = meter(3600000, P.recoverPerHour), addrBytes = meter(3600000, P.writeBytesPerHour);
+  const size = store.limits || { bytes: LIMITS.bytes, guests: LIMITS.guests }, N = LIMITS.perNetwork, D = LIMITS.perDay;
+  const growEach = Math.min(P.growPerDay, Math.floor(size.bytes * P.growShare));
+  const addrRec = meter(3600000, P.recoverPerHour), addrBytes = meter(3600000, P.writeBytesPerHour), addrGrow = meter(DAY, growEach);
+  const netNew = meter(3600000, P.guestsPerHour * N), netNewDay = meter(DAY, P.guestsPerDay * N), netGrow = meter(DAY, growEach * N);
+  const allNew = meter(DAY, Math.floor(size.guests / (2 * LIMITS.emptyDays))), allGrow = meter(DAY, Math.floor(size.bytes * D.growShare)), freshGrow = meter(DAY, Math.floor(size.bytes * D.growShare / 2));
+  let toldDay = 0; const used = (what) => { if (toldDay !== today()) { toldDay = today(); log('store: ' + what + ' for today is used up, the rest stays in the browsers until tomorrow'); } return true; };
   const writes = meter(3600000, LIMITS.writesPerHour), lastWrite = new Map();
   const head = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
   const send = (res, code, body, cookie) => {
@@ -315,12 +362,12 @@ export function attach(target, opts) {
     if (!ours(req, changing)) { req.resume(); return send(res, 403, { error: 'Open the game from this server.' }); }
     const addr = addrKey(ipOf(req));
     if (!addr && needAddr) { req.resume(); return send(res, 400, { error: 'No visitor address.' }); }
-    const who = addr || 'local';
+    const who = addr || 'local', net = netKey(addr);
     if (addrReq(who)) { req.resume(); return send(res, 429, SLOW); }
     const player = opts.accountOf?.(req);
     const key = keyOf(req), g = player ? store.account(player) : store.guest(key), refresh = g && g.refresh ? cookieOf(key) : undefined;
 
-    if (get && at === '/save/status') return send(res, 200, g ? statusOf(g) : { on: true, guest: false, full: store.full(), keepDays: LIMITS.keepDays }, refresh);
+    if (get && at === '/save/status') return send(res, 200, g ? statusOf(g) : { on: true, guest: false, full: store.full(true), keepDays: LIMITS.keepDays }, refresh);
     if (get && at === '/save') {
       if (!g) return send(res, 404, { none: true });
       const raw = new URL(req.url, 'http://x').searchParams.get('rev'), rev = raw === null ? 0 : /^[1-9][0-9]{0,8}$/.test(raw) ? Number(raw) : -1;
@@ -342,7 +389,8 @@ export function attach(target, opts) {
 
     if (at === '/save/start') {
       if (g) return send(res, 200, statusOf(g), refresh);
-      if (addrNew(who) || addrNewDay(who)) return send(res, 429, { error: 'Too many new journeys from here. This one is kept in this browser.' });
+      if (addrNew(who) || addrNewDay(who) || (net && (netNew(net) || netNewDay(net)))) return send(res, 429, { error: 'Too many new journeys from here. This one is kept in this browser.' });
+      if (allNew('all') && used('the room for new journeys')) return send(res, 429, { error: 'Too many new journeys today. This one is kept in this browser.' });
       const made = store.create();
       if (made === 'full') return send(res, 507, { full: true });
       return send(res, 200, { on: true, guest: true, rev: 0, at: 0, versions: [], recovery: false, full: false, keepDays: LIMITS.keepDays }, cookieOf(made.key));
@@ -365,6 +413,10 @@ export function attach(target, opts) {
     if (Date.now() - (lastWrite.get(g.id) || 0) < LIMITS.writeGapMs || writes(g.id) || addrBytes(who, b.n)) return send(res, 429, { error: 'Saving too often.', retry: true });
     const c = checkJourney(b.v.body);
     if (c.why) return send(res, 422, { error: 'Not a journey this game can keep (' + c.why + ').' });
+    const grow = store.grows(g.id, Buffer.byteLength(c.text));
+    if (grow > 0 && (addrGrow(who, grow) || (net && netGrow(net, grow)))) return send(res, 429, { error: 'Too much was kept from here today. Your journey is safe in this browser.', retry: true });
+    // a journey that has been here for days is never held back by a rush of new ones: those have only half of the day between them
+    if (grow > 0 && ((g.days < D.settledDays && freshGrow('all', grow)) || allGrow('all', grow)) && used('the room to grow')) return send(res, 429, { error: 'Too much was kept on the server today. Your journey is safe in this browser.', retry: true });
     const w = store.write(g.id, base, c.text);
     if (w === 'full') return send(res, 507, { full: true });
     if (w.conflict) return send(res, 409, { conflict: true, rev: w.rev, at: w.at });

@@ -1,7 +1,9 @@
 // Aglitica: wildlife/materials.js
-// What the native animals leave behind: one common and one rarer material per kind. Pure data without imports, so data.js can take the
+// What the native animals leave behind: one common and one rarer material per kind (sea/leaves.js adds the sea's). Pure data, so data.js can take the
 // items (WILD_ITEMS) and the forge the parts (WILD_PARTS). kinds.js reads each kind's `drop` and `rare` from LEAVES.
 // Row: id, name, icon, text, { tint: its colour on the grass, trim, good: what it is good for, part: how the forge uses it }
+import { SEA_LEAVES } from './sea/leaves.js';
+
 const row = (id, name, icon, desc, o) => ({ id, name, icon, desc, ...o });
 export const LEAVES = {
   domewaddle: {
@@ -35,11 +37,18 @@ export const LEAVES = {
     drop: row('ring_feather', 'Ring Feather', 'feather', 'Black, white, black, white. Counting the bands is said to help with sleep.', { tint: '#4a3f68', trim: '#fdf9ff', good: 'forge', part: { slots: ['finish'], elem: 'tide', tint: '#4a3f68', word: 'Ringed' } }),
     rare: row('stilt_quill', 'Long Quill', 'feather', 'The longest feather of the wing, straight as a reed. Letters written with it always arrive.', { tint: '#ffa03a', trim: '#4a3f68', good: 'forge', part: { slots: ['head'], elem: 'tide', shape: 'fine', tint: '#cdc3ea', word: 'Longquill' } }) },
   glimmerfrill: {
-    drop: row('lamp_shell', 'Lamp Shell', 'shell', 'An amber wing case that holds a little light for about a week.', { tint: '#f2a232', trim: '#ffe3a0', good: 'forge', part: { slots: ['finish'], elem: 'lumen', tint: '#f2a232', word: 'Lampshell' } }),
+    drop: row('lamp_shell', 'Dwamp Shell', 'shell', 'An amber wing case that holds a little light for about a week.', { tint: '#f2a232', trim: '#ffe3a0', good: 'forge', part: { slots: ['finish'], elem: 'lumen', tint: '#f2a232', word: 'Lampshell' } }),
     rare: row('glow_drop', 'Glimmer Drop', 'bead', 'A drop of living light. Small night animals cannot resist it.', { tint: '#f4ff8a', trim: '#33b3aa', good: 'food', part: { slots: ['core'], elem: 'lumen', tint: '#f4ff8a', word: 'Glimmer' } }) },
 };
+LEAVES.angus = {
+  drop: row('blush_apple', 'Blush Apple', 'apple', 'It rolled off Angus. Crisp, warm from the sun, and it smells faintly of clover.', { tint: '#e2383f', trim: '#5fb84a', good: 'food', part: { slots: ['core', 'finish'], elem: 'bloom', tint: '#e2383f', word: 'Blush' } }),
+  rare: row('star_pip', 'Star Pip', 'bead', 'A golden pip with a tiny star inside. Angus looks at it, then at the ground, and waits for you to understand.', { tint: '#ffd86a', trim: '#fff3dc', good: 'potion', part: { slots: ['core'], elem: 'bloom', tint: '#ffd86a', word: 'Starpip' } }),
+};
+Object.assign(LEAVES, SEA_LEAVES);
+/** What the bag draws for each kind of thing (ICONS in ui.js); the name itself is the shape lying in the grass (index.js). */
+const BAG = { shell: 'plate', horn: 'fang', wool: 'dust', feather: 'leaf', bead: 'drop', apple: 'berry' };
 /** A drop as an item of the shared list. */
-export const asItem = (D, rare) => ({ id: D.id, name: D.name, type: 'material', rarity: rare ? 3 : 1, icon: D.icon, desc: D.desc, price: rare ? 60 : 12, good: D.good || 'forge' });
+export const asItem = (D, rare) => ({ id: D.id, name: D.name, type: 'material', rarity: rare ? 3 : 1, icon: BAG[D.icon] || D.icon, desc: D.desc, price: rare ? 60 : 12, good: D.good || 'forge' });
 const all = Object.values(LEAVES).flatMap((l) => [[l.drop, false], [l.rare, true]]);
 export const WILD_ITEMS = Object.fromEntries(all.map(([D, rare]) => [D.id, asItem(D, rare)]));
 export const WILD_PARTS = Object.fromEntries(all.map(([D]) => [D.id, D.part]));

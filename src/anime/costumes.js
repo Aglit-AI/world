@@ -5,7 +5,7 @@
 // Runs once per loaded body, before it is first shown.
 // =============================================================================
 import * as THREE from 'three';
-import { calmFace, roundLight } from './look/faces.js';
+import { calmFace, roundLight, softBrows, warmMouth } from './look/faces.js';
 import { HEROES } from '../data.js';
 import { registerCostume } from './vrmhero.js';
 import { softDotTexture } from '../toon.js';
@@ -65,10 +65,10 @@ function drawEyes(sk, col, glow, { pupil = 0.3, grow = [1.1, 1.1] } = {}) {
 /** Lashes, lids and brows in a dark tone of the hair instead of black. */
 function lashes(sk, col, brow) { for (const k in sk.materials) { const c = /FaceEyelash|FaceEyeline/.test(k) ? col : /FaceBrow/.test(k) ? brow : null; if (c) for (const m of sk.materials[k].mats) { m.color.set(c); m.shadeColorFactor.set(c); } } }
 /** Paint on the face texture (frontal projection). */
-function face(sk, f, how) { const c = sk.canvas('Face_00_SKIN'); calmFace(sk, c.ctx, c.w, c.h, how); f(c.ctx, c.w, c.h); c.commit(); roundLight(sk); }
+function face(sk, f, how) { const c = sk.canvas('Face_00_SKIN'); if (sk.id.startsWith('npc:') && !(how && how.own)) { softBrows(sk, { level: 0.6, thick: 1 }); warmMouth(sk, c.ctx, c.w, c.h); } calmFace(sk, c.ctx, c.w, c.h, how); f(c.ctx, c.w, c.h); c.commit(); roundLight(sk); }
+/** A soft round warmth on the cheeks, no drawn lines: at the size a face has on screen they read as scratches. */
 function blush(g, W, H, col, y = 0.625, dx = 0.185, a = 0.5) {
-  for (const s of [-1, 1]) { const x = (0.5 + s * dx) * W, Y = y * H; g.save(); g.globalAlpha = a; g.translate(x, Y); g.scale(1, 0.6); const q = g.createRadialGradient(0, 0, 0, 0, 0, 0.075 * W); q.addColorStop(0, col); q.addColorStop(1, col + '00'); g.fillStyle = q; g.beginPath(); g.arc(0, 0, 0.08 * W, 0, TAU); g.fill(); g.restore();
-    g.save(); g.globalAlpha = 0.5; g.strokeStyle = mix(col, '#c83a4a', 0.35); g.lineWidth = W * 0.0028; g.lineCap = 'round'; for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(x + (i * 0.017 + 0.006) * W, Y - 0.008 * H); g.lineTo(x + (i * 0.017 - 0.006) * W, Y + 0.012 * H); g.stroke(); } g.restore(); }
+  for (const s of [-1, 1]) { g.save(); g.globalAlpha = a * 0.8; g.translate((0.5 + s * dx) * W, y * H); g.scale(1, 0.62); const q = g.createRadialGradient(0, 0, 0, 0, 0, 0.09 * W); q.addColorStop(0, col); q.addColorStop(0.45, col + 'a0'); q.addColorStop(1, col + '00'); g.fillStyle = q; g.fillRect(-0.1 * W, -0.1 * W, 0.2 * W, 0.2 * W); g.restore(); }
 }
 function mood(sk, name, v) { const x = sk.vrm.expressionManager; if (x && x.getExpression(name)) x.setValue(name, v); }
 

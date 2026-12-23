@@ -35,10 +35,9 @@ export function nameOf(id) {
   const h = G.party && G.party.heroes && G.party.heroes[id], own = h && typeof h.name === 'string' ? cleanName(h.name) : '';
   return own || (HEROES[id] ? HEROES[id].name : 'Warden');
 }
-/** The player's own name: the hero they started with (or whoever they play when nothing was chosen). */
+/** The player's own name: kept with the currently selected hero. */
 export function playerName() {
-  const f = G.quests && G.quests.flags, id = (f && f.openedAs) || G.player.heroId;
-  return nameOf(id);
+  return nameOf(G.player.heroId);
 }
 /** Give a hero a name. Free, any time. True when it was taken. */
 export function setName(id, v) {
@@ -54,4 +53,4 @@ export function setName(id, v) {
 function shareName() { try { keepName(playerName()); } catch { /* playing together not loaded */ } }
 on('game:start', shareName);
 
-G.sys.names = { nameOf, playerName, setName, cleanName, nameProblem, NAME_MAX };
+G.sys.names = { shareName, nameOf, playerName, setName, cleanName, nameProblem, NAME_MAX };

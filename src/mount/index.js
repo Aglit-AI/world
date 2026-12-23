@@ -66,6 +66,7 @@ export function call() {
   if (!playing || !m || G.mode !== 'play' || G.uiHold || isOpen()) return false;
   if (s.riding) { dismount(); return true; }
   const p = G.player;
+  if (p.deck) { say('Your Cat Horse would rather stay on land.'); return false; }                  // aboard a skiff (sea/)
   if (noRideHere()) { say('Your Cat Horse waits outside.'); return false; }
   if (G.player.carryMul && G.player.carryMul !== 1) { say('Put it down first.'); return false; }
   const d = Math.hypot(s.x - p.pos.x, s.z - p.pos.z);

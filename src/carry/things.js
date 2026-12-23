@@ -3,14 +3,7 @@
 import * as THREE from 'three';
 import { toonMat, part, mergeGeometries, addOutline } from '../toon.js';
 
-/** heavy: held overhead and slows the hero. r: footprint radius. h: height. */
-export const KINDS = {
-  pot:   { name: 'Clay pot',    heavy: false, r: 0.36, h: 0.78, breaks: true },
-  stone: { name: 'River stone', heavy: false, r: 0.28, h: 0.36, hits: true },
-  crate: { name: 'Plank crate', heavy: true,  r: 0.48, h: 0.62, stacks: true },   // low enough to jump onto
-  plum:  { name: 'Sunplum',     heavy: false, r: 0.18, h: 0.34, food: true },
-  cap:   { name: 'Dewcap',      heavy: false, r: 0.2,  h: 0.36, food: true },
-};
+export { KINDS, SPOTS } from './kinds.js';
 
 const geos = {};
 function make(kind) {
@@ -47,6 +40,23 @@ function make(kind) {
     for (const [x, z] of [[0.08, 0.06], [-0.07, 0.09], [0.02, -0.1], [-0.1, -0.03]]) L.push(part(new THREE.SphereGeometry(0.03, 5, 4), '#e9f6ff', { x, y: 0.3 - Math.hypot(x, z) * 0.55, z }));
     return mergeGeometries(L);
   }
+  if (kind === 'log') return mergeGeometries([                       // bark, two pale ends with a ring, a stump of a branch, a tuft of moss
+    part(new THREE.CylinderGeometry(0.13, 0.14, 1.9, 11), '#7d5a41', { y: 0.14, rz: Math.PI / 2 }),
+    part(new THREE.CylinderGeometry(0.112, 0.112, 1.92, 11), '#e8cc9a', { y: 0.14, rz: Math.PI / 2 }), part(new THREE.CylinderGeometry(0.06, 0.06, 1.93, 9), '#c99a63', { y: 0.14, rz: Math.PI / 2 }),
+    part(new THREE.CylinderGeometry(0.035, 0.05, 0.13, 7), '#7d5a41', { x: 0.42, y: 0.29, z: 0.02, rz: -0.35 }), part(new THREE.SphereGeometry(0.1, 9, 6), '#79a84f', { x: -0.38, y: 0.245, sx: 1.7, sy: 0.35, sz: 0.8 }),
+  ]);
+  if (kind === 'basket') { const L = [
+    part(new THREE.CylinderGeometry(0.235, 0.19, 0.24, 12), '#c99a55', { y: 0.12, sz: 0.76 }), part(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 12), '#7a5530', { y: 0.235, sz: 0.74 }),
+    part(new THREE.TorusGeometry(0.235, 0.022, 6, 18), '#a87437', { y: 0.24, rx: Math.PI / 2, sy: 0.76 }), part(new THREE.TorusGeometry(0.217, 0.013, 5, 18), '#a87437', { y: 0.13, rx: Math.PI / 2, sy: 0.76 }),
+    part(new THREE.TorusGeometry(0.21, 0.016, 6, 16, Math.PI), '#a87437', { y: 0.215 }) ];
+    for (const [x, z, c] of [[-0.09, 0.03, '#e4766c'], [0.05, -0.05, '#f0c05a'], [0.1, 0.06, '#e4766c']]) L.push(part(new THREE.SphereGeometry(0.07, 9, 7), c, { x, y: 0.265, z })); return mergeGeometries(L); }
+  if (kind === 'roll') return mergeGeometries([part(new THREE.CylinderGeometry(0.1, 0.1, 0.84, 13), '#5fa58f', { y: 0.1, rz: Math.PI / 2 }), part(new THREE.CylinderGeometry(0.075, 0.075, 0.86, 11), '#efdfc2', { y: 0.1, rz: Math.PI / 2 }),
+    part(new THREE.CylinderGeometry(0.106, 0.106, 0.05, 13), '#e4766c', { x: 0.24, y: 0.1, rz: Math.PI / 2 }), part(new THREE.CylinderGeometry(0.106, 0.106, 0.05, 13), '#e4766c', { x: -0.24, y: 0.1, rz: Math.PI / 2 })]);
+  if (kind === 'tub') return mergeGeometries([part(new THREE.LatheGeometry([[0, 0], [0.28, 0], [0.35, 0.25], [0.31, 0.25], [0.26, 0.05], [0, 0.05]].map(([x, y]) => new THREE.Vector2(x, y)), 14), '#c08a55'),
+    part(new THREE.TorusGeometry(0.305, 0.014, 5, 20), '#6f7f95', { y: 0.07, rx: Math.PI / 2 }), part(new THREE.TorusGeometry(0.337, 0.014, 5, 20), '#6f7f95', { y: 0.19, rx: Math.PI / 2 })]);
+  if (kind === 'bale') { const L = [part(new THREE.BoxGeometry(0.84, 0.46, 0.48), '#e9c65f', { y: 0.24 }), part(new THREE.BoxGeometry(0.8, 0.49, 0.44), '#f3d984', { y: 0.245 })];
+    for (const x of [-0.22, 0.22]) L.push(part(new THREE.BoxGeometry(0.03, 0.5, 0.505), '#a8553c', { x, y: 0.245 })); return mergeGeometries(L); }
+  if (kind === 'block') return mergeGeometries([part(new THREE.BoxGeometry(1.12, 0.54, 0.62), '#a7a3b5', { y: 0.28 }), part(new THREE.BoxGeometry(1.04, 0.6, 0.54), '#bdb9c9', { y: 0.3 }), part(new THREE.SphereGeometry(0.12, 9, 6), '#79a84f', { x: 0.34, y: 0.585, z: -0.12, sx: 1.5, sy: 0.25 })]);
   return part(new THREE.BoxGeometry(0.4, 0.4, 0.4), '#999999', { y: 0.2 });
 }
 
@@ -59,12 +69,3 @@ export function figure(kind) {
   const g = new THREE.Group(); g.name = 'carry ' + kind; g.add(m);
   return g;
 }
-
-/** Where the loose things wait in Lanternrest at first (and return to). Near the spawn at (-18.6, 323). */
-export const SPOTS = [
-  ['pot', -13.6, 326.4], ['pot', -12.8, 327.3], ['pot', -12.4, 325.9],
-  ['stone', -22.6, 329.8], ['stone', -23.6, 331.0], ['stone', -21.6, 331.6],
-  ['crate', -15.6, 317.6], ['crate', -14.5, 317.8], ['crate', -16.2, 318.8],
-  ['plum', -24.2, 320.6], ['plum', -24.9, 321.4],
-  ['cap', -20.4, 335.6], ['cap', -19.6, 336.4],
-];

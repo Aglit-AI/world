@@ -90,7 +90,7 @@ const SERVICES = {
 const QO_RADIUS = { crownGate: 3.6, brollyCrate: 0.6, reedPile: 0.8, lampmoth: 0.3 };
 const GATHER_PROMPT = { oreVein: 'Mine', fishRipple: 'Catch', nest: 'Collect' };
 const PICKUP_COLORS = { glint: '#ffd84a', starseeds: '#c9b8ff' };
-const MAX_PICKUPS = 48;
+const MAX_PICKUPS = 64, BURST_ORBS = 20;
 const NEAR_RADIUS = 14;
 
 const ok = () => ({ ok: true });
@@ -460,6 +460,7 @@ function findNpc(id) {
 }
 function buildNpcs() {
   for (const id in NPCS) {
+    if (findNpc(id)) continue;
     const def = NPCS[id], y = heightAt(def.x, def.z);
     const npc = {
       id, def, x: def.x, y, z: def.z, yaw: def.yaw || 0, humanoid: null, visible: false, marker: null, bark: null,
@@ -516,9 +517,22 @@ function refreshMarkers() {
     }
   }
 }
+let lateCd = 1;
+/** They look first, then turn on the spot with real steps (anime/look/turnsteps.js): never faster than feet can follow, easing in and out. */
+function turnNpc(npc, want, looks, dt) {
+  const h = npc.humanoid, d = angleDelta(npc.yaw, want), far = Math.abs(d);
+  h.turnSteps = true; h.lookYaw = looks ? d : undefined;
+  if (npc._turning ? far < 0.02 && Math.abs(npc._turnV) < 0.1 : far < 0.3) { npc._turning = false; npc._turnV = 0; return; }        // a small step of the hero is followed by the eyes alone
+  npc._turning = true;
+  const go = Math.sign(d) * Math.min(2.4, Math.sqrt(2 * 7 * far)), v = npc._turnV || 0;
+  npc._turnV = v + Math.max(-9 * dt, Math.min(9 * dt, go - v));
+  npc.yaw += npc._turnV * dt; h.root.rotation.y = npc.yaw;
+}
 function updateNpcs(dt) {
   const p = G.player.pos, list = G.npcs;
   if (npcBuildCd > 0) npcBuildCd -= dt;
+  // whoever joined after the game began (their file came late on a slow line) is added now, not at the next start
+  if ((lateCd -= dt) <= 0) { lateCd = 1; if (Object.keys(NPCS).length !== list.length) { buildNpcs(); applyNpcVisibility(); } }
   if (globalBarkCd > 0) globalBarkCd -= dt;
   const talking = dlg.active ? dlg.npc : null;
   for (let i = 0; i < list.length; i++) {
@@ -542,7 +556,7 @@ function updateNpcs(dt) {
     // turn toward the hero when close, back to the post otherwise
     const nearHero = d2 < 49 || npc === talking;
     const want = nearHero ? yawTo(npc.x, npc.z, p.x, p.z) : (npc.def.yaw || 0);
-    if (Math.abs(angleDelta(npc.yaw, want)) > 0.01) { npc.yaw = dampAngle(npc.yaw, want, 6, dt); h.root.rotation.y = npc.yaw; }
+    turnNpc(npc, want, nearHero, dt);
     // a wave for the hero when this NPC has business with them
     if (npc._waveT > 0) { npc._waveT -= dt; if (npc._waveT <= 0 && npc !== talking) npcAnim(npc, 'idle'); }
     if (nearHero && !npc._greeted && npc !== talking && (npc.marker === 'quest' || npc.marker === 'turnin')) {
@@ -554,7 +568,7 @@ function updateNpcs(dt) {
       const b = npc._bark;
       b.text = rand.pick(npc.def.barks); b.t = 3.6;
       npc.bark = b;
-      npc._barkCd = rand.range(24, 44);
+      npc._barkCd = npc.id === 'rachel' || npc.id === 'vik' ? 8 : rand.range(24, 44);
       globalBarkCd = 7;
     }
     try { if (typeof h.update === 'function') h.update(dt, 0); } catch (err) { logErr('humanoid.update', err); }
@@ -567,6 +581,7 @@ function updateNpcs(dt) {
 /** Which conversation an NPC offers right now (CONTRACT: quest talk > quest offer > idle talk). */
 function talkTo(npc) {
   if (!npc || !npc.visible) return false;
+  if (paused && paused.npcId === npc.id && !dlg.active && G.mode === 'play') { const p = paused; paused = null; if (DIALOGUES[p.id]) { beginDialogue(p.rootId, npc.id, p); return true; } }
   const active = G.quests.active;
   for (let qi = 0; qi < QUEST_ORDER.length; qi++) {
     const id = QUEST_ORDER[qi], a = active[id];
@@ -596,7 +611,8 @@ export function startDialogue(dialogueId, npcId) {
   beginDialogue(dialogueId, npcId || null);
   return true;
 }
-function beginDialogue(id, npcId) {
+let paused = null;               // a talk cut short because the villager fell (townfight.js): it goes on at the same line when they are back
+function beginDialogue(id, npcId, from) {
   dlg.active = true;
   dlg.rootId = id;
   dlg.npcId = npcId;
@@ -607,14 +623,15 @@ function beginDialogue(id, npcId) {
   G.focus = null;
   setMode('dialogue');
   emit('dialogue:open', { id, npcId });
-  enterDialogue(id);
+  if (from) dlg.played.push(...from.played);
+  if (from) enterDialogue(from.id, from.index); else enterDialogue(id);
 }
-function enterDialogue(id) {
+function enterDialogue(id, at = 0) {
   const def = DIALOGUES[id];
   if (!def || !def.lines || !def.lines.length) { closeDialogue(); return; }
   dlg.id = id;
   dlg.def = def;
-  showLine(0);
+  showLine(Math.min(at, def.lines.length - 1));
 }
 function showLine(i) {
   const def = dlg.def, line = def.lines[i];
@@ -625,11 +642,6 @@ function showLine(i) {
     const open = [];
     for (const c of def.choices) if (checkCond(c.when)) open.push(c);
     if (open.length) { dlg.choiceDefs = open; choices = open.map((c) => ({ text: c.text })); }
-  }
-  // everyday talk only: with live replies on this server (src/talk/) the player may also say something of their own
-  if (i === def.lines.length - 1 && dlg.npc && (dlg.npc.def.talk || []).some((t) => t.dialogue === dlg.id) && G.sys.talk && G.sys.talk.ready(dlg.npcId)) {
-    dlg.choiceDefs = (dlg.choiceDefs || [{ text: 'Goodbye.' }]).concat({ text: 'Say something…', say: true });
-    choices = dlg.choiceDefs.map((c) => (c.say ? { text: c.text, key: 'E' } : { text: c.text }));
   }
   const sp = speakerInfo(line[0]);
   const d = G.dialogue;
@@ -668,7 +680,6 @@ export function choose(index) {
   const c = dlg.choiceDefs[index | 0];
   if (!c) return false;
   dlg.lastAdvT = G.time.now;
-  if (c.say) return G.sys.talk.open(dlg.npc);
   finishCurrent(c);
   return true;
 }
@@ -702,6 +713,17 @@ function closeDialogue() {
   evalAllQuests();
   refreshConditional();
   flushPendingMenu();
+}
+/** The villager I am talking to fell: end the talk without finishing anything, and go on from this line the next time. */
+export function pauseTalk(npcId) {
+  if (!dlg.active || !npcId || dlg.npcId !== npcId) return false;
+  paused = { npcId, rootId: dlg.rootId, id: dlg.id, index: dlg.index, played: dlg.played.slice() };
+  dlg.played.length = 0;
+  const pend = (G.quests.pendingSay || []).slice();
+  if (G.sys.talk) G.sys.talk.close();                      // the open field, if there is one
+  closeDialogue();
+  G.quests.pendingSay = pend;                              // not said to the end: it must still survive a reload
+  return true;
 }
 function flushPendingMenu() {
   if (!pendingMenu || dlg.active) return;
@@ -737,7 +759,6 @@ function updateDialogue(dt) {
     if (G.mode !== 'dialogue' || (G.sys.talk && G.sys.talk.active())) return;
     const it = G.intent;
     if (dlg.choiceDefs) {
-      if (it.skill && dlg.choiceDefs[dlg.choiceDefs.length - 1].say) { choose(dlg.choiceDefs.length - 1); return; }
       if (it.switchTo >= 1 && it.switchTo <= dlg.choiceDefs.length) { choose(it.switchTo - 1); return; }
     }
     // a press first completes the line that is still being typed, the next one moves on (advance() waits at choices)
@@ -812,6 +833,7 @@ function liveValue(o, a, i) {
     case 'activate': return w.waypoints[o.waypoint] ? 1 : 0;
     case 'shrine': return w.shrines[o.shrine] ? 1 : 0;
     case 'interact': return w.questObjects[o.target] ? 1 : 0;
+    case 'flag': return G.quests.flags[o.flag] ? 1 : 0;
     case 'shards': return Math.min(w.shardsTotal | 0, o.count);
     case 'loom': return Math.min(w.loomLevel | 0, o.level);
     case 'chests': return chestsLeft() > 0 ? -1 : o.count;     // every chest on the island is open: nothing more to ask for
@@ -1162,7 +1184,7 @@ function useWaypoint(m) {
 /** Fast travel to any Waylamp, lit or not. */
 export function teleport(waypointId) {
   const w = WAYPOINT_MAP[waypointId];
-  if (!w) return fail('Unknown Waylamp.');
+  if (!w) return fail('Unknown Waydwamp.');
   if (G.mode !== 'play' && G.mode !== 'menu') return fail('You cannot travel right now.');
   if (dlg.active) return fail('You cannot travel right now.');
   const pl = G.sys.player;
@@ -1642,7 +1664,10 @@ function onDrop(p) {
     for (let k = 0; k < n; k++) { const part = k === n - 1 ? left : Math.floor(glint / n); left -= part; spawnPickup(x, y, z, 'glint', part); }
   }
   if (p.starseeds > 0) spawnPickup(x, y, z, 'starseeds', p.starseeds | 0);
-  if (p.items) for (let i = 0; i < p.items.length; i++) spawnPickup(x, y, z, p.items[i].ref, p.items[i].count || 1);
+  // one orb for each piece while there is room, fewer and fuller orbs when there is not: never fewer pieces
+  const items = p.items || []; let n = 0; for (const it of items) n += it.count || 1;
+  const room = Math.max(items.length, Math.min(BURST_ORBS, MAX_PICKUPS - pickups.length)), per = Math.max(1, Math.ceil(n / Math.max(1, room)));
+  for (const it of items) for (let left = it.count || 1; left > 0; left -= per) spawnPickup(x, y, z, it.ref, Math.min(per, left));
 }
 function collectPickup(i) {
   const pk = pickups[i], it = pk.it;
@@ -1653,12 +1678,22 @@ function collectPickup(i) {
   it.enabled = false;
   pk.obj.visible = false;
   (pickupFree[pk.color] || (pickupFree[pk.color] = [])).push(pk);
+  gathered.set(pk.ref, (gathered.get(pk.ref) || 0) + pk.count); gatheredAt = G.time.now;
   grant(pk.ref, pk.count, 'drop');
   emit('pickup:collected', { x: pk.x, y: pk.y, z: pk.z, glint: pk.ref === 'glint' ? pk.count : 0 });
   fxSpawn('pickup', { x: pk.x, y: pk.y, z: pk.z, color: pk.color });
 }
 /** Pop out, land, wait, then fly to the hero inside the magnet range. */
+const gathered = new Map(); let gatheredAt = 0;
+/** One short line for everything just picked up, rarest first, once the last piece has come in. */
+function sayGathered() {
+  if (!gathered.size || (G.time.now - gatheredAt < 0.8 && G.time.now >= gatheredAt)) return;
+  const list = [...gathered].map(([ref, n]) => ({ n, info: refInfo(ref) })).filter((q) => q.info && !(q.info.kind === 'glint' && q.n < 5)).sort((a, b) => (b.info.rarity || 0) - (a.info.rarity || 0));
+  gathered.clear(); if (!list.length) return;
+  toast(list.slice(0, 5).map((q) => (q.n > 1 ? q.n + ' ' : '') + q.info.name).join(', ') + (list.length > 5 ? ' and more' : ''), 'reward');
+}
 function updatePickups(dt) {
+  sayGathered();
   if (!pickups.length) return;
   const p = G.player.pos, cy = p.y + 1.0, now = G.time.now;
   for (let i = pickups.length - 1; i >= 0; i--) {
@@ -1751,6 +1786,7 @@ export function useItem(itemId, heroId) {
   const def = ITEMS[itemId];
   if (!def) return fail('Unknown item.');
   if (def.type === 'potion') return G.sys.potions ? G.sys.potions.drink(itemId) : fail('Not right now.');   // src/potions/
+  if (itemId === 'tree_seed') { const r = G.sys.wood ? G.sys.wood.plant() : null; return r && r.ok ? ok() : fail(r ? r.reason : 'Not right now.'); }   // src/wood/
   if (itemCount(itemId) < 1) return fail('You have none left.');
   if (G.mode === 'dead' || G.mode === 'title' || G.mode === 'boot') return fail('Not right now.');
   const party = G.party;
@@ -1894,23 +1930,22 @@ function clampHp(heroId) {
   const max = heroStats(heroId).maxHp;
   if (h.hp > max) h.hp = max;       // max HP may shrink when gear with HP% comes off
 }
-/** Equip a weapon (type must match the hero). A weapon held by someone else is swapped. */
+/** Equip a weapon: any hero, any type (src/arms.js). A weapon held by someone else is swapped. Not in the middle of a swing. */
 export function equipWeapon(heroId, uid) {
   const h = G.party.heroes[heroId], inst = weaponByUid(uid);
   if (!h || !HEROES[heroId]) return fail('Unknown hero.');
   if (!inst) return fail('That weapon is not in your pack.');
-  if (WEAPONS[inst.id].type !== HEROES[heroId].weaponType) return fail(heroName(heroId) + ' cannot wield that.');
   if (h.weapon === uid) return ok();
+  if (G.mode === 'play' && G.player.action && (heroId === activeHeroId() || equippedBy(uid) === activeHeroId())) return fail('Finish the move first.');
   const prevOwner = equippedBy(uid), old = h.weapon;
   if (prevOwner && prevOwner !== heroId) {
-    const oldInst = weaponByUid(old);
-    if (!oldInst || WEAPONS[oldInst.id].type !== HEROES[prevOwner].weaponType) return fail(heroName(prevOwner) + ' needs that weapon.');
+    if (!weaponByUid(old)) return fail(heroName(prevOwner) + ' needs that weapon.');
     G.party.heroes[prevOwner].weapon = old;
   }
   h.weapon = uid;
   clampHp(heroId);
-  emit('equip:changed', { heroId });
-  if (prevOwner && prevOwner !== heroId) { clampHp(prevOwner); emit('equip:changed', { heroId: prevOwner }); }
+  emit('equip:changed', { heroId, weapon: true });
+  if (prevOwner && prevOwner !== heroId) { clampHp(prevOwner); emit('equip:changed', { heroId: prevOwner, weapon: true }); }
   return ok();
 }
 /** Equip a relic into 'charm' or 'sigil' (uid null = unequip). A relic worn by someone else is swapped. */
@@ -2024,6 +2059,7 @@ export function upgradeSkill(heroId, which) {
 // Lifecycle
 // -----------------------------------------------------------------------------
 function teardown() {
+  paused = null;
   for (const m of marks) if (m.obstacle) removeObstacle(m.obstacle);
   for (const h of gateObstacles) removeObstacle(h);
   gateObstacles.length = 0;
@@ -2115,7 +2151,7 @@ export function init(ctx) {
   on('inv:changed', () => { questsDirty = true; });
   on('item:gained', onItemGained);
   on('hero:unlocked', () => { condDirty = true; });
-  on('party:wiped', () => { onWipeWhileTalking(); failActiveChallenges('The lamps went dark. The shrine falls quiet.'); });
+  on('party:wiped', () => { onWipeWhileTalking(); failActiveChallenges('The dwamps went dark. The shrine falls quiet.'); });
   on('player:teleport', () => {
     failActiveChallenges('You left the shrine. The echoes fade.');
     burstScan = 4; tNear = 0; tArea = 0;
@@ -2127,6 +2163,8 @@ export function init(ctx) {
   });
 }
 
+/** Only the people, while a menu is open and the world goes on behind it. */
+export function people(dt) { if (root) updateNpcs(dt); }
 export function update(dt) {
   if (!root) return;
   const mode = G.mode;

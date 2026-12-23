@@ -4,7 +4,8 @@
 // It listens to the fight and answers with small extra hits and statuses through combat.js, so rooms check them like any other.
 // =============================================================================
 import { G, on, activeHeroId, weaponByUid, heightAt } from './core.js';
-import { HEROES, WEAPONS } from './data.js';
+import { WEAPONS } from './data.js';
+import { kitOf } from './arms.js';
 import { damageEnemy, applyStatus } from './combat.js';
 
 const swing = {};                                           // heroId -> { last: bool, used: bool }
@@ -36,7 +37,7 @@ function run(fn) { if (G.mode !== 'play') return; busy = true; try { fn(); } cat
 let installed = false;
 export function init() {
   if (installed) return; installed = true;
-  on('action:start', (ev) => { const n = HEROES[ev.heroId] && HEROES[ev.heroId].normal.length; swing[ev.heroId] = { last: ev.kind === 'normal' && ev.index === n - 1, heavy: ev.kind === 'charged' || ev.kind === 'plunge', used: false }; });
+  on('action:start', (ev) => { const k = kitOf(ev.heroId), n = k && k.normal.length; swing[ev.heroId] = { last: ev.kind === 'normal' && ev.index === n - 1, heavy: ev.kind === 'charged' || ev.kind === 'plunge', used: false }; });
   on('hit', (ev) => {
     if (busy || !ev || ev.target !== 'enemy' || ev.blocked || !ev.enemy || !ev.heroId || !['normal', 'charged', 'plunge'].includes(ev.kind)) return;
     const s = swing[ev.heroId]; if (!s || s.used || !(s.last || s.heavy)) return;

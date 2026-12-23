@@ -14,11 +14,10 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G, on } from '../../core.js';
-import { HEROES as DATA } from '../../data.js';
 import { HOLDS, HOLD_IDS, define } from './holds.js';
 import { measure, seat, shape } from './fit.js';
-import { reach, aim, fkArm, got, LSH, LUA, LHA, RSH, RUA, RHA, UCHEST } from './arm.js';
-import { stance, MOVES, WEIGHT, HEROES } from './stances.js';
+import { reach, aim, fkArm, got, LSH, LUA, LHA, RSH, RUA, RLA, RHA, UCHEST } from './arm.js';
+import { stance, kind, MOVES, WEIGHT, HEROES } from './stances.js';
 
 export { define, HOLDS };
 const PI = Math.PI, clamp = (x, a, b) => (x < a ? a : x > b ? b : x), clamp01 = (x) => clamp(x, 0, 1), lerp = (a, b, t) => a + (b - a) * t;
@@ -29,7 +28,6 @@ const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new TH
 const _frame = Q(), _v = V(), _w = V(), _p = V(), _pole = V(), _dir = V(), _grip = V(), _pole2 = V(), _t = V(), _yaw = Q(), _q = Q(), _q2 = Q(), _q3 = Q(), _e = new THREE.Euler(), _m = new THREE.Matrix4(), _box = new THREE.Box3(), _b = new THREE.Box3();
 const STANCE_OF = { idle: 'alert', talk: 'relax', land: 'relax', walk: 'walk', run: 'run', sprint: 'sprint', jump: 'jump', fall: 'fall', dash: 'dash', roll: 'dash', hit: 'hit' };
 const HOLD_OF = { sword: 'grip', glaive: 'shaft', bow: 'bow', focus: 'orb' };
-const ACTION = { charged: 'charged', skill: 'skill', ult: 'ult' };
 
 // ---- what a feature asks for: kept with the hero, whichever body it wears ---------------------------------------------------
 const asked = new WeakMap();                                  // humanoid -> { left, right }: { name, obj, o, hid }
@@ -42,7 +40,7 @@ export function hold(hero, side, name, object = null, opts = {}) {
   const h = human(hero); if (!h || !HOLDS[name]) return false; const left = side === 'left', key = left ? 'left' : 'right';
   let a = asked.get(h); if (!a) asked.set(h, (a = { left: null, right: null }));
   const was = a[key]; if (was && was.obj && was.obj !== object) was.obj.removeFromParent();
-  const hid = (was && was.hid) || !!(h.weapon && h.weapon.type !== 'focus' && left === (h.wtype === 'bow') && h.weaponShown);
+  const hid = (was && was.hid) || !!(h.weapon && h.weapon.type !== 'focus' && left === (h.wtype === 'bow') && h.weaponShown && !h.stowed);
   if (hid && h.setWeaponVisible) h.setWeaponVisible(false);
   a[key] = { name, obj: object, o: opts, arm: opts.arm || HOLDS[name].arm || null, hid, on: null }; return true;
 }
@@ -71,25 +69,35 @@ function state(sk) {
   sk.palmL = sk.palmL.clone(); sk.palmR = sk.palmR.clone(); d.hand[0].copy(sk.palmL); d.hand[1].copy(sk.palmR);
   return d;
 }
-/** Length above and below the hand, thickness of the handle and whether it is a heavy one, all from the weapon that is really shown. */
+/** Length above and below the hand, thickness of the handle and whether it is a heavy one, all from the weapon that is really shown (built in or forged). */
 function sizeOf(h) {
-  const w = h.weapon, k = h.k, forged = w.obj.getObjectByName('forged-weapon'), s = { hi: 0.5 * k, lo: 0.1 * k, r: (w.type === 'bow' ? 0.036 : 0.02) * k, heavy: false }; let wide = 0;
+  const w = h.weapon, k = h.k, at = [-0.035 * k, 0, 0.035 * k], out = [0, 0, 0], s = { hi: 0.5 * k, lo: 0.1 * k, r: 0, heavy: false }; let wide = 0;
   _box.makeEmpty();
   w.obj.traverse((o) => {
-    if (!o.isMesh || !o.geometry || o.userData.isOutline) return; for (let q = o; q && q !== w.obj; q = q.parent) if (!q.visible) return;
-    o.geometry.computeBoundingBox(); _m.identity(); for (let q = o; q && q !== w.obj; q = q.parent) { q.updateMatrix(); _m.premultiply(q.matrix); }
-    _b.copy(o.geometry.boundingBox).applyMatrix4(_m); _box.union(_b); if (o.geometry.type === 'ExtrudeGeometry') wide = Math.max(wide, _b.max.x - _b.min.x);
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position || o.userData.isOutline || o.material.transparent) return; for (let q = o; q && q !== w.obj; q = q.parent) if (!q.visible) return;
+    _m.identity(); for (let q = o; q && q !== w.obj; q = q.parent) { q.updateMatrix(); _m.premultiply(q.matrix); }
+    const P = o.geometry.attributes.position, I = o.geometry.index, n = I ? I.count : P.count, c = [V(), V(), V()]; _b.makeEmpty();
+    for (let i = 0; i + 2 < n; i += 3) {
+      for (let a = 0; a < 3; a++) _b.expandByPoint(c[a].fromBufferAttribute(P, I ? I.getX(i + a) : i + a).applyMatrix4(_m));
+      for (let a = 0; a < 3; a++) { const A = c[a], B = c[(a + 1) % 3]; for (let y = 0; y < 3; y++) if ((A.y - at[y]) * (B.y - at[y]) <= 0) { _v.lerpVectors(A, B, A.y === B.y ? 0 : (at[y] - A.y) / (B.y - A.y)); out[y] = Math.max(out[y], Math.hypot(_v.x, _v.z)); } }
+    }
+    if (_b.isEmpty()) return; _box.union(_b); const x = _b.max.x - _b.min.x; if (_b.max.y - _b.min.y > 0.4 * k && Math.abs(_b.max.x + _b.min.x) < 0.2 * x) wide = Math.max(wide, x);   // a curved blade is not a wide one
   });
   if (!_box.isEmpty()) { s.hi = _box.max.y; s.lo = -_box.min.y; }
-  if (forged) { s.r = (w.type === 'sword' ? 0.033 : w.type === 'glaive' ? 0.036 : 0.041) * k; s.heavy = wide > 0.17 * k; }
+  out.sort((a, b) => a - b); s.r = clamp(out[1] || (w.type === 'bow' ? 0.036 : 0.02) * k, 0.012 * k, (w.type === 'bow' ? 0.042 : 0.045) * k); s.heavy = kind(w.type) === 'sword' && wide > 0.17 * k;   // the middle of three cuts through the handle
   return s;
 }
 /** How the weapon hangs on the back (player.js setStowed), the sword with its handle over the shoulder of the hand that draws it. */
 function onBack(h, o) {
-  const k = h.k; o.rotation.set(0, 0, 0); o.scale.setScalar(1);
-  if (h.wtype === 'sword') { o.rotation.z = -2.55; o.position.set(-0.22 * k, 0.32 * k, 0); } else if (h.wtype === 'glaive') { o.rotation.z = 0.32; o.position.set(-0.06 * k, -0.3 * k, 0); } else { o.rotation.set(0, PI / 2, 0.5); o.position.set(0, 0.04 * k, -0.03 * k); }
+  const k = h.k; o.rotation.set(0, 0, 0, 'XYZ'); o.scale.setScalar(1);
+  if (kind(h.wtype) === 'sword') { o.rotation.z = -2.55; o.position.set(-0.27 * k, 0.23 * k, 0); } else if (kind(h.wtype) === 'glaive') { o.rotation.z = 0.32; o.position.set(-0.06 * k, -0.3 * k, 0); } else { o.rotation.set(0, PI / 2, 0.6, 'ZYX'); o.position.set(0.12 * k, -0.04 * k, -0.02 * k); }   // flat across the back, past the head
 }
-const toHand = (sk, o, left) => { o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.setScalar(1); (left ? sk.mounts.handL : sk.mounts.handR).add(o); };
+/** Another weapon in the same hands: measured afresh, and nothing left over from the one before. */
+function rearmed(sk, d, w) {
+  d.obj = w && w.obj; d.size = null; d.sizeOf = null; d.stowed = null; d.swap = null; d.move = null; d.fresh = true; d.w = 0; d.slide = d.planted = d.onString = d.roll = 0; d.lastAt = undefined;
+  sk.mounts.handL.position.set(0, 0, 0); sk.mounts.handR.position.set(0, 0, 0);
+}
+const toHand = (sk, o, left) => { o.position.set(0, 0, 0); o.rotation.set(0, 0, 0, 'XYZ'); o.scale.setScalar(1); (left ? sk.mounts.handL : sk.mounts.handR).add(o); };
 
 // ---- every frame: arms ------------------------------------------------------------------------------------------------------
 /** The hand's held point and what is in it, in body space: _grip, and _q = the weapon's turn. */
@@ -130,18 +138,17 @@ function clearBody(sk, p, d, left, dt) {
   }
   if (_n2.length() > 0.22 * k) _n2.setLength(0.22 * k);
   push.lerp(_n2, 1 - Math.exp(-40 * dt)); _p.add(push);
-  // the butt end past the own upper arm: here the pole turns a little about the grip instead
-  const turn = d.turnBy || (d.turnBy = V()), ui = left ? LUA : RUA, A = sk.wp[ui]; _n2.set(0, 0, 0);
-  if (!left) {
-    _ab.subVectors(sk.wp[ui + 1], A); const len = _ab.length(); _ab.multiplyScalar(1 / len); _t.subVectors(_grip, A).add(push); const b = _dir.dot(_ab), D = 1 - b * b;
-    if (D > 0.02) {
-      const e = _dir.dot(_t), f = _ab.dot(_t), y = clamp((b * f - e) / D, -lo, hi), x = clamp(f + b * y, 0, len); _w.copy(_t).addScaledVector(_dir, y).addScaledVector(_ab, -x); const s = _w.length(), R = 0.056 * k + r;   // from the arm to the pole
-      if (y < -0.05 * k && s < R) { _w.addScaledVector(_dir, -_w.dot(_dir)); if (_w.dot(_fwd) < 0) _w.multiplyScalar(-1); if (_w.lengthSq() < 1e-8) _w.copy(_fwd); _n2.copy(_w.normalize()).multiplyScalar((R - s) / Math.min(y, -0.15 * k)); }
-    }
+  // the butt end past the own upper arm and thigh: here the pole turns a little about the grip instead
+  const turn = d.turnBy || (d.turnBy = V()); _n2.set(0, 0, 0); _q5.copy(_dir);
+  if (!left) for (let n = 0; n < 4; n++) {
+    const leg = n % 2, A = sk.wp[leg ? 18 : RUA]; _ab.subVectors(sk.wp[leg ? 19 : RLA], A); const len = _ab.length(); _ab.multiplyScalar(1 / len); _t.subVectors(_grip, A).add(push); const b = _q5.dot(_ab), D = 1 - b * b; if (D < 0.02) continue;
+    const e = _q5.dot(_t), f = _ab.dot(_t), y = clamp((b * f - e) / D, -lo, hi), x = clamp(f + b * y, 0, len); _w.copy(_t).addScaledVector(_q5, y).addScaledVector(_ab, -x);   // from the limb to the pole
+    const s = _w.length(), R = (leg ? lerp(0.115, 0.08, x / len) : 0.085) * k + r; if (y > -0.05 * k || s >= R) continue;
+    _w.addScaledVector(_q5, -_w.dot(_q5)); let side = s; if (_w.dot(_fwd) < 0) { _w.multiplyScalar(-1); side = -s; } if (_w.lengthSq() < 1e-8) _w.copy(_fwd); _w.normalize().multiplyScalar((R - side) / Math.min(y, -0.15 * k)); _n2.add(_w); _q5.add(_w).normalize();
   }
   turn.lerp(_n2, 1 - Math.exp(-40 * dt)); if (turn.lengthSq() > 1e-6) _dir.add(turn).normalize(); return push.lengthSq() + turn.lengthSq() > 1e-6;
 }
-const _ab = V(), _n2 = V(), _fwd = V(), _q4 = Q();
+const _ab = V(), _n2 = V(), _fwd = V(), _q5 = V(), _q4 = Q();
 
 const arr = (out, a, m) => out.set(a[0] * m, a[1], a[2]);
 const T = { h: V(), d: V(), e: V(), oh: V(), oe: V(), roll: 0, slide: 0, plant: 0, on: 0, onAt: 0, string: 0, free: 0, oroll: 0, oflex: 0, ohold: '', orb: V() };
@@ -163,12 +170,14 @@ function spring(x, vel, to, k, dt) { const n = dt > 0.02 ? 2 : 1, h = Math.min(d
 const O1 = { axis: null, pole: null, palm: null, tilt: 0, w: 1, drop: 0 }, O2 = { axis: null, pole: null, palm: null, tilt: 0, w: 1, roll: 0, flex: 0, turn: null };
 const isLocal = (sk) => !sk.copy && G.player && G.player.hum === sk.h;
 
-export function arms(sk, p, dt) {
+/** act: the attack that is running (its hits tell when an arrow leaves), or false when nothing is drawn. */
+export function arms(sk, p, dt, act = false) {
   const d = state(sk), h = sk.h, a = h.anim, type = h.wtype, w = h.weapon, left = type === 'bow', cheap = sk.copy && !sk.vrm.near, m = left ? 1 : -1, u = 1 / sk.scale, k = h.k * u, arm = sk.armLen;
-  d.t += dt; d.dt = dt; d.asking = asked.get(h) || null; if (h.guardT > 0) h.guardT -= dt;
+  d.t += dt; d.dt = dt; d.act = act; if (d.obj !== (w && w.obj)) rearmed(sk, d, w); d.asking = asked.get(h) || null; if (h.guardT > 0) h.guardT -= dt;
   const want = isLocal(sk) ? !!(G.combat && G.combat.inCombat) : !!h.alert; if (d.alert && !want) d.calm = true; d.alert = want;
   if (w && w.type !== 'focus') stow(sk, d, h, w, left, cheap);
-  const inHand = !!w && h.weaponShown && !h.heldArms && (w.type === 'focus' ? !h.stowed : !h.stowed || !!d.swap), pp = sk.pp, busy = pp ? Math.max(pp.ew || 0, pp.vw || 0, pp.greet >= 0 ? 1 : 0) : 0;
+  const inHand = !!w && h.weaponShown && !h.heldArms && (w.type === 'focus' ? !h.stowed : !h.stowed || !!d.swap), pp = sk.pp, waves = pp && left && (pp.greet >= 0 || pp.lastEmo === 'wave'),
+    busy = pp ? Math.max(waves ? 0 : pp.ew || 0, pp.vw || 0, pp.greet >= 0 && !left ? 1 : 0) : 0;   // look/personality.js moves the arms; it waves with the right one, which leaves a bow alone
   const mine = d.asking && (left ? d.asking.left : d.asking.right), name0 = h.guardT > 0 ? 'guard' : STANCE_OF[a], ready = inHand && !h.atk && !!name0 && !mine && busy < 0.5;
   // an attack takes the arm at once (vrmhero.js blends from what was on screen); afterwards it comes back gently
   if (h.atk) d.w = 0; else d.w = ready ? Math.min(1, d.w + dt * (d.swap ? 6 : 4.5)) : Math.max(0, d.w - dt * 5);
@@ -177,7 +186,7 @@ export function arms(sk, p, dt) {
     let name = name0 || d.stance || 'relax';
     if (name === 'alert' || (name === 'walk' && d.alert) || (a === 'land' && d.alert)) name = d.alert ? 'alert' : d.H.still;
     if (type === 'focus' && name === 'rest') name = 'relax';
-    const s = stance(sk.id, type, name), W8 = WEIGHT[w && d.size && d.size.heavy ? 'heavy' : type] || WEIGHT.sword;
+    const s = stance(sk.id, type, name), W8 = WEIGHT[w && d.size && d.size.heavy ? 'heavy' : type] || WEIGHT[kind(type)] || WEIGHT.sword;
     littleMoves(d, type, name, dt, cheap); d.stance = name; read(d, s, m);
     // breathing and steps
     const br = Math.sin(d.t * 1.7), gait = a === 'walk' || a === 'run' || a === 'sprint'; T.h.y += br * 0.008; T.h.z += br * 0.004;
@@ -203,15 +212,15 @@ export function arms(sk, p, dt) {
       const L = d.size, slide = (d.slide = damp(d.slide, T.slide * h.k, 7, dt)) * u, floor = -sk.footLift * u + 0.02 * u;   // neither point goes into the ground
       const tip = (L.hi * u + slide), butt = (L.lo * u - slide), y = _p.y - floor;
       if (T.plant < 0.5) { if (_dir.y * tip < -y) _dir.y = -y / tip; if (-_dir.y * butt < -y) _dir.y = y / butt; _dir.normalize(); }
-      O1.axis = _dir; O1.tilt = HOLDS[HOLD_OF[type]].tilt; reach(sk, p, left, _p, O1); if (O1.w < 1) { _v.copy(got.axis); }
+      O1.axis = _dir; O1.tilt = HOLDS[HOLD_OF[kind(type)]].tilt; reach(sk, p, left, _p, O1); if (O1.w < 1) { _v.copy(got.axis); }
       seatWeapon(sk, p, left, left ? -d.roll : d.roll, null, O1.w);
       if (T.plant > 0.01) { gripAt(sk, p, left); d.planted = damp(d.planted || 0, clamp((L.lo * u - (_grip.y - floor)) * sk.scale, -0.34 * h.k, 0.34 * h.k), 14, dt); } else d.planted = damp(d.planted || 0, 0, 8, dt);
     }
-    shaft = type === 'glaive' && !d.swap ? T.on : 0; string = left && !d.swap ? T.string : 0; d.onAt = T.onAt; d.free = !d.swap ? T.free : 0;
+    shaft = kind(type) === 'glaive' && !d.swap ? T.on : 0; string = left && !d.swap ? T.string : 0; d.onAt = T.onAt; d.free = !d.swap ? T.free : 0;
   } else { d.stance = ''; d.move = null; d.free = 0; d.slide = damp(d.slide, 0, 12, dt); d.planted = damp(d.planted || 0, 0, 12, dt); }
   d.fresh = false;
   if (inHand && w.type !== 'focus') { const mt = left ? sk.mounts.handL : sk.mounts.handR; mt.position.copy(_v.set(0, d.slide + (d.planted || 0), 0).applyQuaternion(p.wr)); }
-  if (h.atk && inHand && !cheap && w.type !== 'focus') { if (d.size) keepOff(sk, p, d, left, dt); } else if (d.push) { d.push.set(0, 0, 0); if (d.turnBy) d.turnBy.set(0, 0, 0); }
+  if ((h.atk || d.swap || busy > 0.5) && inHand && !cheap && w.type !== 'focus') { if (d.size) keepOff(sk, p, d, left, dt); } else if (d.push) { d.push.set(0, 0, 0); if (d.turnBy) d.turnBy.set(0, 0, 0); }
   offHand(sk, p, d, h, dt, inHand, shaft, string, cheap, m, u, k);
   if (d.asking) for (let s = 0; s < 2; s++) things(sk, p, d, s === 0, dt);
   else for (let s = 0; s < 2; s++) { d.asked[s] = 0; drop(d, s); }
@@ -233,7 +242,7 @@ function orb(sk, h, u) { const b = sk.bodyMount, f = sk.mounts.focusMount; b.pos
 
 /** A flourish when a fight is over, now and then a small move while standing, fingers that drum and a grip that settles. */
 function littleMoves(d, type, name, dt, cheap) {
-  const M = MOVES[type], quiet = name === 'relax' || name === 'rest';
+  const M = MOVES[type] || MOVES[kind(type)], quiet = name === 'relax' || name === 'rest';
   if (d.move) { d.moveT += dt; if (d.moveT >= d.move.dur || (!quiet && name !== 'walk')) d.move = null; }
   if (d.calm) { d.calm = false; if (quiet || name === 'walk') { d.move = M.after; d.moveT = 0; d.next = d.H.busy; } }
   if (cheap) return;
@@ -250,11 +259,11 @@ function fingersLife(d, s, dt) {
 // ---- drawing it and putting it away -----------------------------------------------------------------------------------------
 function stow(sk, d, h, w, left, cheap) {
   const o = w.obj, back = sk.mounts.backMount;
-  if (!d.size || d.sizeOf !== o.children.length) { d.sizeOf = o.children.length; d.size = sizeOf(h); d.swap = null; if (h.stowed) onBack(h, o); }
+  const last = o.children.length ? o.children[o.children.length - 1].id : 0; if (!d.size || d.sizeOf !== last) { d.sizeOf = last; d.size = sizeOf(h); d.swap = null; if (h.stowed) onBack(h, o); }
   if (d.stowed !== h.stowed) {
     const first = d.stowed === null; d.stowed = h.stowed; if (h.stowed) onBack(h, o);
     const show = !first && !cheap && !h.atk && h.weaponShown && !h.heldArms && STANCE_OF[h.anim] && h.anim !== 'hit';
-    d.swap = show ? { t: 0, dur: (d.size.heavy ? 0.85 : w.type === 'glaive' ? 0.72 : 0.56) / d.H.quick, out: !h.stowed, done: false } : null;
+    d.swap = show ? { t: 0, dur: (d.size.heavy ? 0.85 : kind(w.type) === 'glaive' ? 0.72 : 0.56) / d.H.quick, out: !h.stowed, done: false } : null;
     if (show) { if (h.stowed) toHand(sk, o, left); else { back.add(o); onBack(h, o); } d.move = null; if (d.w < 0.02) d.fresh = true; }
   }
   const s = d.swap; if (!s) return; s.t += dt0(d);
@@ -266,25 +275,24 @@ const dt0 = (d) => d.dt;
 /** The hand goes to the handle on the back. */
 function backGrip(sk, d, w, m, si, arm) {
   const b = sk.mounts.backMount, k = sk.h.k; _box.makeEmpty();
-  if (w.type === 'sword') T.h.set(-0.22 * k, 0.34 * k, 0); else if (w.type === 'glaive') T.h.set(-0.17 * k, 0.06 * k, 0); else T.h.set(0.1 * k, 0.12 * k, -0.02 * k);
+  if (kind(w.type) === 'sword') T.h.set(-0.22 * k, 0.34 * k, 0); else if (kind(w.type) === 'glaive') T.h.set(-0.17 * k, 0.06 * k, 0); else T.h.set(0.14 * k, 0.02 * k, -0.02 * k);
   T.h.add(b.position).multiplyScalar(1 / sk.scale).sub(_v.copy(sk.rest[si + 1]).add(sk.rest[si])).multiplyScalar(1 / arm); T.h.z = Math.min(T.h.z, -0.12); T.h.x += m * 0.06; T.h.applyQuaternion(_q2.copy(_frame).invert().multiply(sk.wq[UCHEST]));
-  if (w.type === 'sword') T.d.set(0.52, -0.8, -0.28); else if (w.type === 'glaive') T.d.set(-0.3, 0.92, -0.1); else T.d.set(0.4, 0.88, -0.1);
+  if (kind(w.type) === 'sword') T.d.set(0.52, -0.8, -0.28); else if (kind(w.type) === 'glaive') T.d.set(-0.3, 0.92, -0.1); else T.d.set(0.4, 0.88, -0.1);
   T.e.set(m * 0.7, 1, 0.5);
 }
 
 // ---- the other hand ---------------------------------------------------------------------------------------------------------
-function hits(h, sk) { const D = DATA[sk.id]; if (!D) return null; const a = h.anim, act = ACTION[a] ? D[a] : /^n\d$/.test(a) ? D.normal[+a[1] - 1] : null; return act; }
 function offHand(sk, p, d, h, dt, inHand, shaft, string, cheap, m, u, k) {
   const main = m > 0, other = !main, oi = other ? LUA : RUA, ohi = oi + 2, op = other ? sk.palmL : sk.palmR; let pull = 0; const used = d.asking && (other ? d.asking.left : d.asking.right);
   if (!inHand || used) { shaft = string = 0; d.free = 0; }
   // on the pole of a glaive: where the stance says, or in an attack where the hand already nearly is
   let at = d.onAt || 0;
-  if (inHand && !used && h.wtype === 'glaive' && h.atk) {
+  if (inHand && !used && kind(h.wtype) === 'glaive' && h.atk) {
     gripAt(sk, p, false); _dir.copy(Y).applyQuaternion(_q); _v.copy(op).applyQuaternion(sk.wq[ohi]).add(sk.wp[ohi]); let y = _w.subVectors(_v, _grip).dot(_dir); y = y >= -0.06 * k ? clamp(y, 0.24 * k, 0.75 * k) : clamp(y, -0.6 * k, -0.24 * k);
     _p.copy(_grip).addScaledVector(_dir, y); shaft = (1 - smooth(0.98, 1.14, _p.distanceTo(sk.wp[oi]) / sk.armLen)) * (1 - smooth(0.75, 1.25, _p.distanceTo(_v) / sk.armLen)) > 0.5 ? 1 : 0;   // on it or off it: a hand halfway would be in the pole at = y / k;
   }
   sk.leftOn = damp(sk.leftOn, shaft, h.atk ? 18 : 9, dt);
-  if (sk.leftOn > 0.01 && inHand && !used && h.wtype === 'glaive') {
+  if (sk.leftOn > 0.01 && inHand && !used && kind(h.wtype) === 'glaive') {
     if (shaft > 0.01) d.lastAt = d.lastAt === undefined || sk.leftOn < 0.05 ? at : damp(d.lastAt, at, 20, dt);
     gripAt(sk, p, false); _dir.copy(Y).applyQuaternion(_q); _p.copy(_grip).addScaledVector(_dir, (d.lastAt || at) * k);
     _pole2.set(0.7, -0.9, -0.1).applyQuaternion(sk.wq[UCHEST]); O2.pole = _pole2; O2.palm = op; O2.axis = _dir; O2.turn = null; O2.tilt = HOLDS.guide.tilt; O2.w = smooth(0, 1, sk.leftOn); const g = got.lean; reach(sk, p, other, _p, O2); d.lean[other ? 0 : 1] = HOLDS.guide.tilt + got.lean + got.short; got.lean = g;
@@ -292,8 +300,8 @@ function offHand(sk, p, d, h, dt, inHand, shaft, string, cheap, m, u, k) {
   // on the string of a bow: resting there, or drawing it in an attack
   if (inHand && !used && h.wtype === 'bow') {
     let on = string, z = 0.284;
-    if (h.atk && h.anim !== 'skill') {
-      const act = hits(h, sk), hit = act && act.hits && act.hits[0], dur = h.animLen / (h.animSpeed || 1), rel = hit ? hit.t * dur / act.dur : dur * 0.47, t = h.animT * dur;
+    if (h.atk && d.act !== false) {
+      const act = d.act, hit = act && act.hits && act.hits[0], dur = h.animLen / (h.animSpeed || 1), rel = hit ? hit.t * dur / act.dur : dur * 0.47, t = h.animT * dur;
       if (t < rel) { pull = smooth(rel * 0.25, rel * 0.85, t); on = smooth(0, rel * 0.45, t); z = 0.284 + 0.3 * pull; } else on = 0;
       d.onString = on;
     } else d.onString = damp(d.onString || 0, h.atk ? 0 : on, 8, dt);
@@ -345,8 +353,8 @@ export function hands(sk, p, dt) {
     const left = s === 0, M = d.M[s], a = d.asking && (left ? d.asking.left : d.asking.right), main = left === bow; let name = 'rest', r = 0, lean = 0.22;
     if (a) { name = a.name; r = (a.o.r || HOLDS[name].r0 || 0) * h.k; lean = d.lean[s]; }
     else if (bar) { name = 'shaft'; r = 0.018 * h.k; lean = 0; } else if (rock) name = 'ready';
-    else if (armed && main) { name = HOLD_OF[w.type]; r = d.size ? d.size.r : 0.02; _v.copy(Y).applyQuaternion(p.wr).applyQuaternion(sk.gripQ); lean = Math.atan2((left ? 1 : -1) * _v.x, _v.z); }
-    else if (armed && w.type === 'glaive' && sk.leftOn > 0.4) { name = 'guide'; r = d.size ? d.size.r : 0.02; lean = d.lean[s]; }
+    else if (armed && main) { name = HOLD_OF[kind(w.type)]; r = d.size ? d.size.r : 0.02; _v.copy(Y).applyQuaternion(p.wr).applyQuaternion(sk.gripQ); lean = Math.atan2((left ? 1 : -1) * _v.x, _v.z); }
+    else if (armed && kind(w.type) === 'glaive' && sk.leftOn > 0.4) { name = 'guide'; r = d.size ? d.size.r : 0.02; lean = d.lean[s]; }
     else if (armed && bow && (d.onString || 0) > 0.4) name = 'string';
     else if (w && w.type === 'focus' && !h.stowed && (h.atk ? true : d.w > 0.4 && !main ? d.off > 0.4 : d.w > 0.4)) name = h.atk ? 'open' : 'orb';
     else if (d.off > 0.4 && T.ohold && !main) name = T.ohold; else if (h.atk) name = 'ready';

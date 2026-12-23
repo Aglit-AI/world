@@ -879,6 +879,7 @@ function bindEvents() {
   on('hunt:engage', (e) => { const d = e && BEASTS[e.beastId]; if (d) curtain(d.name, d.epithet, 'k-beast', 3.4); st.slowT = 0; hud.planSig = ''; });
   on('hunt:enrage', (e) => { if (e && e.on !== false) say('mood', TX.enraged(short(e)), '', 'ember', '#ff6a3d'); });
   on('hunt:winded', (e) => say('mood', TX.winded(short(e)), '', 'mist', '#b9c0d8'));
+  on('hunt:stand', (e) => say('mood', TX.standing(short(e)), '', 'print', INKC, 4.5));
   on('hunt:limp', (e) => say('mood', TX.limping(short(e)), '', 'print', INKC, 4.5));
   on('hunt:move', (e) => { const a = e && HUNT_AREAS[e.area]; say('move', TX.moving(short(e)), a ? a.name : '', 'print', INKC, 4.5); });
   on('hunt:weather', (e) => { if (e) curtain(e.name || elName(e.element), e.line, 'k-weather', 3.8); });
@@ -1403,7 +1404,7 @@ function weaponDetail(n) {
   h += '<p class="flavour">' + esc(w.desc) + '</p>';
   for (const i of own) {
     const by = equippedBy(i.uid);
-    h += '<div class="own">' + icon(w.type, rar(w.rarity)) + '<span>' + (by ? LB.wornBy + ' ' + esc(HEROES[by].name) : esc(w.name)) + '</span>' + (by === n.node.hero ? '' : btn('equip', n.node.hero + ':' + i.uid, LB.equip, 'sm')) + '</div>';
+    h += '<div class="own">' + icon(w.type, rar(w.rarity)) + '<span>' + (by ? LB.wornBy + ' ' + esc(HEROES[by].name) : esc(w.name)) + '</span>' + HERO_IDS.filter((id) => id !== by && G.party.heroes[id] && G.party.heroes[id].unlocked).map((id) => btn('equip', id + ':' + i.uid, HEROES[id].name, 'sm')).join('') + '</div>';
   }
   if (locked) return h + '<div class="hp-btns hpin"><span class="wd-why">' + icon('lock', '#b9b4ac') + esc(nameKnown(x.beast) ? TX.quelled(B.short) + ': ' + TX.cannot.locked.toLowerCase() : TX.cannot.locked) + '</span></div>';
   const from = n.from ? weaponByUid(n.from) : null, parents = n.node.parents.map((id) => WEAPONS[id].name);
@@ -1432,7 +1433,7 @@ function harnessOf() {
   const l = W('harnessNodes'), owned = sub('armor').owned || EMPTY, out = {};
   for (const id in ARMOR_PIECES) {
     const p = ARMOR_PIECES[id], g = Array.isArray(l) ? l.find((x) => x && x.piece && (x.piece === id || x.piece.id === id)) : null, lv = numOr(owned[id], 0);
-    out[id] = g ? { state: g.state, level: numOr(g.level, lv), cost: g.cost === undefined ? null : g.cost } : { state: lv ? 'owned' : quelledOf(ARMOR_SETS[p.set].beast) ? (affords(p.cost) ? 'ready' : 'short') : 'locked', level: lv, cost: lv ? null : p.cost };
+    out[id] = g ? { state: g.state, level: numOr(g.level, lv), cost: g.cost === undefined ? null : g.cost } : { state: lv ? 'owned' : !ARMOR_SETS[p.set].beast || quelledOf(ARMOR_SETS[p.set].beast) ? (affords(p.cost) ? 'ready' : 'short') : 'locked', level: lv, cost: lv ? null : p.cost };
   }
   return out;
 }
@@ -1447,7 +1448,7 @@ PAGES.harness = () => {
       if (on) n++;
       cells += '<button class="piece s-' + x.state + (S.piece === id ? ' on' : '') + (on ? ' worn' : '') + '" data-act="sel" data-arg="piece:' + id + '" aria-label="' + esc(ARMOR_PIECES[id].name) + '" title="' + esc(ARMOR_PIECES[id].name) + '"><i>' + icon(slot, x.state === 'locked' ? '#c9c2dc' : s.colors.b) + '</i>' + (x.level > 0 ? '' : x.state === 'locked' ? '<b class="lk">' + icon('lock', '#b9b4c8') + '</b>' : x.state === 'ready' ? '<b class="go"></b>' : '') + '</button>';
     });
-    sets += '<div class="aset" style="--a:' + s.colors.a + ';--b:' + s.colors.b + ';--c:' + s.colors.c + '"><div class="aset-t"><b>' + esc(s.name) + '</b><small>' + esc(TIER_SHORT[s.tier]) + ' · ' + esc(nameKnown(s.beast) ? BEASTS[s.beast].short : '?') + '</small><span class="aset-n">' + '<i class="on"></i>'.repeat(n) + '<i></i>'.repeat(3 - n) + '</span></div><div class="aset-c">' + cells + '</div></div>';
+    sets += '<div class="aset" style="--a:' + s.colors.a + ';--b:' + s.colors.b + ';--c:' + s.colors.c + '"><div class="aset-t"><b>' + esc(s.name) + '</b><small>' + (s.beast ? esc(TIER_SHORT[s.tier]) + ' · ' + esc(nameKnown(s.beast) ? BEASTS[s.beast].short : '?') : 'First set') + '</small><span class="aset-n">' + '<i class="on"></i>'.repeat(n) + '<i></i>'.repeat(3 - n) + '</span></div><div class="aset-c">' + cells + '</div></div>';
   }
   // what this hero wears now
   let slots = '';
@@ -1472,7 +1473,7 @@ function pieceDetail(id, n, worn) {
 }
 /** The next tempering step of an owned piece, in case huntgear does not send it. */
 function upCost(p, level) {
-  const u = ARMOR_UPGRADE.steps[level - 1], m = MATS[ARMOR_SETS[p.set].beast];
+  const u = ARMOR_UPGRADE.steps[level - 1], m = MATS[ARMOR_SETS[p.set].beast] || ARMOR_SETS[p.set].temper;
   if (!u) return null;
   const items = [[m.chip, u.chips]]; if (u.gall) items.push([m.g, u.gall]); for (const i of u.items || []) items.push(i);
   return { glint: Math.round(u.glint * ARMOR_UPGRADE.tierMul[p.tier]), items };

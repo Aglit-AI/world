@@ -6,7 +6,8 @@
 import * as THREE from 'three';
 import { G, C, clamp, clamp01, damp, angleDelta, heightAt, slopeAt } from '../core.js';
 import { HEROES, HERO_IDS, WEAPONS, RARITY, ELEMENTS } from '../data.js';
-import { stowWeapon } from '../player.js';
+import { kitOf, knownType } from '../arms.js';
+import { stowWeapon, rearm } from '../player.js';
 import { PLAYER_STATES, PF } from './protocol.js';
 import { createTrack, playback } from './play.js';
 import { makeFigure, dropFigure } from './figure.js';
@@ -25,10 +26,11 @@ export const colorOf = (slot) => COLORS[slot & 7];
 export function add(card) {
   drop(card.p);
   const f = {
-    slot: card.p, name: card.n, rd: card.rd || null, shape: card.sh || null, tall: 0, did: null, fit: card.ft || null, rideH: null, color: colorOf(card.p), look: new Map(), idle: !!card.idle, hero: card.h, figures: {}, shown: null,
+    slot: card.p, name: card.n, gs: card.gs ? { id: card.gs, fresh: true } : null, rd: card.rd || null, pt: card.pt || null, shape: card.sh || null, tall: 0, did: null, fit: card.ft || null, rideH: null, color: colorOf(card.p), look: new Map(), idle: !!card.idle, hero: card.h, figures: {}, shown: null,
     pos: { x: card.x, y: card.y, z: card.z }, yaw: 0, speed: 0, state: 'ground', hp: 1, flags: 0, seen: false, dead: false, known: true,
     buf: [], track: createTrack(), far: null, vy: 0, turn: 0, bank: 0, tilt: 0, actT: 0, landT: 0, emoteT: 0, stowT: 0, queue: [], shows: [], fx: [], alive: true, removed: false, visible: false, lod: 0, acc: 0,
   };
+  f.ff = !!card.d;                                         // friendly fire: src/duel/
   friends.set(card.p, f);
   look(card.p, card.l);
   return f;
@@ -36,7 +38,7 @@ export function add(card) {
 export function look(slot, list) {
   const f = friends.get(slot);
   if (!f || !Array.isArray(list)) return;
-  f.look = new Map(list.map((r) => [r[0], { level: r[1], weapon: r[2] }]));
+  f.look = new Map(list.map((r) => [r[0], { level: r[1], weapon: r[2], type: knownType(r[3]) ? r[3] : Object.hasOwn(WEAPONS, r[2]) && knownType(WEAPONS[r[2]].type) ? WEAPONS[r[2]].type : null }]));
   for (const id in f.figures) tint(f, HERO_IDS.indexOf(id));
 }
 export function drop(slot) {
@@ -145,25 +147,30 @@ function figure(f, d) {
   h.root.visible = h.onScreen;
   return h;
 }
+/** What this player's hero fights with: told by the room, else the hero's own type. */
+function typeOf(f, heroIndex) { const l = f.look.get(heroIndex); return (l && l.type) || HEROES[HERO_IDS[heroIndex]].weaponType; }
 function tint(f, heroIndex) {
   const h = f.figures[HERO_IDS[heroIndex]], l = f.look.get(heroIndex);
   if (!h || !h.weapon) return;
+  const type = typeOf(f, heroIndex); if (h.wtype !== type) { if (h.atk) { h.setAnim('idle'); f.actT = 0; } rearm(h, type); h.shadows = h.lines = undefined; }
   const w = l && l.weapon && WEAPONS[l.weapon], col = (RARITY[w ? w.rarity : 1] || RARITY[1]).color;
   if (h.weapon.gemMat) { h.weapon.gemMat.color.set(col); h.weapon.gemMat.emissive.set(col); }
 }
 
 function animate(f, h, d, dt) {
   // --- weapon in hand while fighting
+  h.alert = !!(f.flags & PF.COMBAT);                                               // ready stance or relaxed (anime/hold/)
   if (f.actT > 0 || (f.flags & PF.COMBAT)) { f.stowT = 4; stowWeapon(h, false); } else if (f.stowT > 0 && (f.stowT -= dt) <= 0) stowWeapon(h, true);
   let name = null, sp = 0;
   if (f.actT > 0) f.actT -= dt;
   if (f.landT > 0) f.landT -= dt;
+  if (f.riseT > 0) f.riseT -= dt;
   if (f.emoteT > 0) { f.emoteT -= dt; if (f.speed > 0.6 || f.state !== 'ground') f.emoteT = 0; }
   if (f.dead) { name = 'death'; f.actT = 0; }
   else if (f.state === 'hitstun') { name = 'hit'; f.actT = 0; }
   else if (f.actT > 0 && (f.state === 'action' || f.state === 'ground' || f.state === 'air')) name = null;
   else switch (f.state) {
-    case 'ground': if (f.landT > 0) name = 'land'; else if (f.speed > 0.5) { name = (f.flags & PF.SPRINT) && f.speed > C.WALK_SPEED * 1.05 ? 'sprint' : f.speed > 3 ? 'run' : 'walk'; sp = f.speed / C.SPRINT_SPEED; } else name = f.emoteT > 0 ? null : 'idle'; break;
+    case 'ground': if (f.landT > 0) name = 'land'; else if (f.speed > 0.5) { name = (f.flags & PF.SPRINT) && f.speed > C.WALK_SPEED * 1.05 ? 'sprint' : f.speed > 3 ? 'run' : 'walk'; sp = f.speed / C.SPRINT_SPEED; } else name = f.riseT > 0 ? 'rise' : f.flags & PF.LIFT ? 'help' : f.emoteT > 0 ? null : 'idle'; break;
     case 'air': name = f.vy > 1.5 ? 'jump' : 'fall'; break;
     case 'glide': name = 'glide'; break;
     case 'climb': name = 'climb'; sp = Math.min(1.6, Math.max(Math.abs(f.vy), f.speed) / C.CLIMB_SPEED * 0.6); break;
@@ -173,10 +180,11 @@ function animate(f, h, d, dt) {
     default: name = f.actT > 0 ? null : 'idle';
   }
   if (f.rideH && name && !f.dead) name = 'ride'; h.rideH = f.rideH;   // astride their Cat Horse (src/mount/friends.js)
+  if (f.deck && name && !f.dead) name = 'sit'; h.seatH = f.deck || null;   // aboard a skiff (src/sea/)
   if (name) h.setAnim(name);
   const run = f.state === 'ground' ? clamp01(f.speed / C.SPRINT_SPEED) : 0;
   f.bank = damp(f.bank, clamp(-f.turn * 0.045 * run, -0.3, 0.3), 8, dt);
-  f.tilt = damp(f.tilt, f.state === 'climb' ? clamp(Math.PI / 2 - slopeAt(f.pos.x, f.pos.z), 0, 0.75) * 0.9 : 0, 10, dt);
+  f.tilt = damp(f.tilt, f.state === 'climb' && slopeAt(f.pos.x, f.pos.z) > C.MAX_WALK_SLOPE - 0.1 ? clamp(Math.PI / 2 - slopeAt(f.pos.x, f.pos.z), 0, 0.75) * 0.9 : 0, 10, dt);
   h.root.position.set(f.pos.x, f.pos.y + (f.state === 'swim' ? Math.sin(G.time.now * 2.1 + f.slot) * 0.035 : 0), f.pos.z);
   h.root.rotation.y = f.yaw;
   // --- the further away, the fewer the poses: 60 a second close by, about 20 and then 10 beyond
@@ -194,14 +202,15 @@ function animate(f, h, d, dt) {
 }
 
 // ---- attacks ---------------------------------------------------------------------------------------------------------------
-function defOf(hero, k, i) { const H = HEROES[hero]; return k === 'normal' ? H.normal[i % H.normal.length] : k === 'charged' ? H.charged : k === 'skill' ? H.skill : k === 'ult' ? H.ult : H.plunge; }
+function defOf(f, hero, k, i) { const H = kitOf(hero, typeOf(f, HERO_IDS.indexOf(hero))); return k === 'normal' ? H.normal[i % H.normal.length] : k === 'charged' ? (i && H.charged.alts && H.charged.alts[i]) || H.charged : k === 'skill' ? H.skill : k === 'ult' ? H.ult : H.plunge; }
 function begin(f, h, m) {
   const id = HERO_IDS[m.h];
   if (id !== h.heroId) return;
-  const def = defOf(id, m.k, m.i), el0 = HEROES[id].element, near = f.dist < 90;
+  const def = defOf(f, id, m.k, m.i), el0 = HEROES[id].element, near = f.dist < 90;
   if (!def) return;
   f.shows.length = 0; f.yaw = m.y; f.did = m;
   if (m.k === 'plunge') { if (near) show('ring', { x: f.pos.x, y: ground(f.pos), z: f.pos.z, radius: def.radius, dur: 0.4, element: 'none' }); return; }
+  if (m.k === 'charged' && G.sys.spears) G.sys.spears.others(f, m);
   stowWeapon(h, false);
   h.setAnim(def.anim, { restart: true, dur: def.dur });
   f.actT = def.dur * 0.92; f.emoteT = 0;

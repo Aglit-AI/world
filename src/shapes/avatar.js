@@ -7,13 +7,14 @@
 import { G, heightAt } from '../core.js';
 import { HEROES } from '../data.js';
 import { KIND } from './kinds.js';
+import { wings } from './flight.js';
 import { say } from './sound.js';
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export function defOf(hero, kind, i) { const H = HEROES[hero]; if (!H) return null; return kind === 'normal' ? H.normal[(i | 0) % H.normal.length] : kind === 'charged' ? H.charged : kind === 'skill' ? H.skill : kind === 'ult' ? H.ult : null; }
 
-export function makeAvatar(choice, scene) {
-  const kind = KIND[choice.s]; let fig = null, gone = false, yaw0 = null, was = 'ground', quiet = 0;
+export function makeAvatar(choice, scene, options) {
+  const kind = KIND[choice.s]; let flap, fig = null, gone = false, yaw0 = null, was = 'ground', quiet = 0;
   const st = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, vy: 0, turn: 0, state: 'ground', ground: 0, climb: 0, fight: false, night: 0, act: null, step() { if (quiet <= 0) voice('step', 0.12); } };
   const voice = (what, vol = 0.45) => { const n = kind.voice[what]; if (n) say(n, st.x, st.z, { pitch: kind.voice.pitch * (0.95 + Math.random() * 0.1), vol }); };
   const a = {
@@ -41,10 +42,16 @@ export function makeAvatar(choice, scene) {
         if (ac.t >= ac.dur || st.state === 'dead' || st.state === 'hitstun' || st.state === 'dash') st.act = null;
       }
       fig.update(dt, st);
+      if (!options?.portrait && !fig.nativeWings) {
+        const broad = kind.boss || kind.species === 'hushfin' || kind.id === 'hushfin';
+        flap ??= wings(fig.wingMount || fig.root, fig.tall || kind.tall, kind.accent,
+          kind.species ? 0.43 : kind.npc ? 0.72 : 0.59, broad ? 2.05 : kind.npc ? 1.1 : 1.42);
+        flap(dt, st.state);
+      }
     },
     show(v) { if (fig) fig.root.visible = v; },
     dispose() { gone = true; if (fig) fig.dispose(); fig = null; },
   };
-  kind.load().then((m) => { if (gone) return; fig = m.make(kind, choice, scene); fig.root.visible = false; }).catch((err) => { a.failed = true; console.warn('[shapes] ' + kind.id + ' is not available', err); });
+  kind.load().then((m) => { if (gone) return; fig = m.make(kind, choice, scene, options); fig.root.visible = false; }).catch((err) => { a.failed = true; console.warn('[shapes] ' + kind.id + ' is not available', err); });
   return a;
 }

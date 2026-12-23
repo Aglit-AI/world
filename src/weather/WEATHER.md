@@ -26,6 +26,16 @@
   - Writes `G.env.wx` = `{ rain, snow, golden, petals, puddles, snowline, intensity,
     next, blend, front, season, leading }` for other systems to read.
 
+## How the sky follows (`src/daylight/`)
+
+- `clock.js`: a day lasts 40 real minutes; dawn and evening linger, the night takes about nine. The server uses the same table.
+- `blend.js`: between two weathers clouds gather, then wind and light change, then the first drops fall; the rain ends before the
+  clouds part. `G.env.weather` (the name, for rules) changes with the first drops.
+- `index.js`: mixes the regions by distance and writes `G.env.mix`, amounts from 0 to 1 (`cloud, rain, storm, snow, ash, mist`),
+  `wind` and more. Anything seen or heard should follow `mix`, never the name. When the clock jumps, the light glides there.
+- `shadows.js`: still scenery is kept, figures are drawn into the shadow map in every picture. `feet.js`: round shade under figures.
+- Check: `node src/daylight/check.mjs`. Pictures and brightness series: `src/daylight/shots.js`.
+
 ## For other teams
 
 - Events: `env:weather {weather, prev}` when it changes, `weather:season {season, name}`

@@ -1,18 +1,37 @@
 // Sign in with the Aglit account (Google or Apple). The game server owns the whole flow: it answers GET /auth/status, sends
 // the browser to Aglit's own login from /auth/login, and keeps the session in an http-only cookie. No token ever reaches
-// this page. "Continue local" needs none of this: it opens the journey kept in this browser.
+// this page. Guest play needs none of this: it opens the journey kept in this browser.
 import { GAME } from './data.js';
 import { KEY as WORLD, BACKUP as WORLD_BAK } from './creator/doc.js';
-import { isUsableSave } from './core.js';
+import { G, isUsableSave } from './core.js';
 
 const PROVIDERS = {
   google: '<svg viewBox="0 0 24 24" width="1.15em" height="1.15em" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.51h3.24c1.9-1.75 2.98-4.33 2.98-7.36Z"/><path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.41l-3.24-2.51c-.9.6-2.05.96-3.38.96-2.6 0-4.8-1.76-5.59-4.12H3.07v2.59A10 10 0 0 0 12 22Z"/><path fill="#EA4335" d="M12 5.96c1.47 0 2.79.5 3.82 1.49l2.87-2.87A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.93 5.49l3.34 2.59C7.2 7.72 9.4 5.96 12 5.96Z"/><path fill="#FBBC05" d="M6.41 13.92a6 6 0 0 1 0-3.84V7.49H3.07a10 10 0 0 0 0 9.02l3.34-2.59Z"/></svg>',
   apple: '<svg viewBox="0 0 24 24" width="1.15em" height="1.15em" aria-hidden="true"><path fill="#fff" d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>',
 };
 /** 'checking' until the server answers; then 'ready' (sign-in works), 'in' (signed in), or 'off' (no sign-in here). */
-export const account = { state: 'checking', name: '', preview: false, who: '', journey: false, canLink: false, again: false, none: false, closed: false, email: false };   // none: this server has no sign-in at all   // preview: a test server without sign-in; progress stays in this browser
+export const account = { state: 'checking', name: '', preview: false, who: '', journey: false, canLink: false, again: false, none: false, closed: false, email: false, waiting: false };   // none: this server has no sign-in at all   // preview: a test server without sign-in; progress stays in this browser
 export const isLocal = () => account.preview || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
 
+const PENDING = 'world.pendingName';
+export function rememberSignInName(main) {
+  try { sessionStorage.setItem(PENDING, JSON.stringify({ main, at: Date.now() })); } catch { /* optional */ }
+}
+export async function saveName(main, tag) {
+  account.nameTaken = false;
+  if (account.state !== 'in' || main + '#' + (tag || account.name.split('#')[1]) === account.name) return true;
+  try {
+    const r = await fetch('/auth/name', { method: 'POST', credentials: 'same-origin', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ main, tag }), signal: AbortSignal.timeout(8000) });
+    if (!r.ok) { account.nameTaken = r.status === 409; return false; }
+    const data = await r.json();
+    if (!data.signedIn || data.who !== account.who) return false;
+    account.name = data.name;
+    return true;
+  } catch { return false; }
+}
+
+let poll = 0;
 export async function check(tries = 3) {
   try {
     const r = await fetch('/auth/status', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(6000) });
@@ -23,8 +42,19 @@ export async function check(tries = 3) {
     const inside = account.state === 'in';
     account.name = inside && typeof s.name === 'string' ? s.name.slice(0, 40) : '';
     account.who = inside && typeof s.who === 'string' ? s.who : '';
+    if (inside) {
+      try {
+        const pending = JSON.parse(sessionStorage.getItem(PENDING) || 'null');
+        sessionStorage.removeItem(PENDING);
+        if (/^Player[0-9]*$/.test(s.main) && pending?.main && Date.now() - pending.at < 900000) await saveName(pending.main);
+      } catch { /* the name can also be entered on the title */ }
+    }
     account.journey = inside && s.journey === true; account.canLink = inside && s.canLink === true;
     account.again = !!s && s.again === true; account.closed = !!s && s.closed === true; account.email = !!s && s.email === true;
+    // after a restart of the server: it asks the login service first, and the title follows as soon as the answer is there
+    const waited = account.waiting; account.waiting = !!s && s.waiting === true;
+    if (account.waiting) { clearTimeout(poll); poll = setTimeout(() => check(1), 5000); }
+    else if (waited && inside && G.mode === 'title') location.reload();
     // nothing in this browser to ask about: the account simply gets its own empty journey
     if (inside && !account.journey && !account.canLink && !hasLocal() && await post('/auth/journey', { fresh: true })) { account.journey = true; agree(); }
   } catch (err) {
@@ -76,12 +106,28 @@ if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
   e.preventDefault(); e.stopPropagation(); press(b);
 }, true);
 
-export function buttons(esc) {
-  if (account.state === 'in') return '<button class="btn big gold" data-act="enter">' + (account.name ? 'Play as ' + esc(account.name) : 'Play') + '</button>' + offer();
-  const one = (id, name) => '<button class="btn big sso ' + id + '" data-act="signin" data-provider="' + id + '">' + PROVIDERS[id] + 'Continue with ' + name + '</button>';
-  return (account.none ? '' : one('google', 'Google') + one('apple', 'Apple')) +
-    '<button class="btn big local" data-act="local">Continue local</button><small class="title-local">' +
-    (account.closed ? 'This account cannot be used right now. You can still play on your own here. ' : account.again ? 'Please sign in again to continue with your account. ' : '') + (account.email ? 'Google, Apple or email: you choose on the next page. ' : '') + (account.state === 'off' ? 'Signing in is not connected here yet. ' : '') + 'Local play keeps your journey in this browser, without an account.</small>';
+function providers(action) {
+  if (account.state !== 'ready') return '';
+  // Production presents all supported methods on the same account page.
+  if (account.email) return '<button class="btn" data-act="' + action + '" data-provider="email">Sign in with Google, Apple or email</button>';
+  const one = (id, name) => '<button class="btn sso ' + id + '" data-act="' + action + '" data-provider="' + id + '">' + PROVIDERS[id] + 'Sign in with ' + name + '</button>';
+  return one('google', 'Google') + one('apple', 'Apple');
+}
+
+export function buttons(esc, saved) {
+  if (account.state === 'in') return '<button class="btn big gold" data-act="enter">' + (saved ? 'Continue journey' : 'Play') + '</button>' + offer();
+  const note = account.waiting ? 'Checking your account…' : account.closed ? 'Account unavailable.' : account.again ? 'Sign in again to use your account.' : '';
+  return '<button class="btn big gold" data-act="local">' + (saved ? 'Continue journey' : 'Play as guest') + '</button>' +
+    (note ? '<small class="title-local">' + note + '</small>' : '') + providers('signin');
+}
+
+export function savePanel(esc) {
+  const signed = account.state === 'in';
+  const detail = signed ? 'Signed in' + (account.name ? ' as ' + esc(account.name) : '') + (account.journey ? '. Check Settings for sync status.' : '. Return to the title to link your journey.')
+    : account.state === 'ready' ? 'Sign in to keep this journey across devices.' : account.state === 'checking' ? 'Checking account options…' : 'Account sign-in is unavailable here.';
+  return '<section class="journey"><h4>My journey</h4><p>' + detail + '</p>' +
+    '<button class="btn" data-act="save">Save now</button>' + providers('saveAccount') +
+    '<button class="btn" data-act="goto" data-arg="settings">Storage settings</button></section>';
 }
 /** Press on a provider button. Returns 'leaving' (off to the login page), 'in' (already signed in) or 'unavailable'. */
 export async function signIn(provider) {
@@ -91,7 +137,7 @@ export async function signIn(provider) {
   // login pages do not open inside another page, and cookies may not work there: the game opens in a tab of its own
   if (window.top !== window) { window.open(location.origin + '/', '_blank', 'noopener'); return 'leaving'; }
   try {
-    const r = await fetch('/auth/login?provider=' + (provider === 'apple' ? 'apple' : 'google'), { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+    const r = await fetch('/auth/login?provider=' + (provider === 'email' && account.email ? 'email' : provider === 'apple' ? 'apple' : 'google'), { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
     const go = r.ok ? (await r.json()).go : '';
     if (typeof go !== 'string' || !go.startsWith('https://')) return 'unavailable';
     location.assign(go); return 'leaving';

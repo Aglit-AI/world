@@ -13,7 +13,7 @@ export function view(turn, dist, pitch, n) { for (let i = 0; i < n; i++) { G.cam
 export function place(s) {
   const p = Array.isArray(s.at) ? s.at : PLACES[s.at || 'square']; if (s.hero) hero(s.hero);
   D.tp(p[0], p[1], s.yaw === undefined ? p[2] : s.yaw); if (s.hour !== undefined) D.time(s.hour);
-  G.env.weather = s.weather || 'clear'; G.env.weatherT = 500; D.step(2); getLook().snap(null, null, G.env.weather);
+  G.env.weather = s.weather || 'clear'; G.env.weatherT = 500; if (G.sys.daylight) G.sys.daylight.snap(); D.step(2); getLook().snap(null, null, G.env.weather);
 }
 export async function sheet(shots, cols = 4, cw = 400, ch = 450) {
   const cv = G.three.canvas; let o = document.getElementById('integ'); if (o) o.remove(); o = document.createElement('canvas'); o.id = 'integ';

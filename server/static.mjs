@@ -1,7 +1,7 @@
 // Aglit World server — static.mjs
 // Serves the game and nothing else: index.html, src/ and assets/, known file types only. Anything that is not on that
 // list (dotfiles, server/, tools/, notes, links that lead out of the folder) is answered with 404.
-import { createReadStream, realpathSync } from 'node:fs';
+import { createReadStream, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -28,10 +28,51 @@ export function route(target) {
 }
 
 // A reader that stops reading would hold a file and a socket for ever: sending stops after `stallMs` without progress
-// or `totalMs` in all, and at most `maxSending` files go out at the same time (the rest hear 503 and try again).
-export function staticHandler(root, { maxSending = 48, stallMs = 15000, totalMs = 120000 } = {}) {
+// or `totalMs` in all, and at most `maxSending` files go out at the same time, `perVisitor` of them to one address (ipOf names it).
+// The rest wait their turn for up to `waitMs`, then hear 503. memory: true (a packed release, whose files never change) reads every
+// file up to `small` bytes once at the start: those take no turn, so the hundreds of small files of a page load go out at once.
+export function staticHandler(root, { maxSending = 48, perVisitor = 12, waitMs = 20000, stallMs = 15000, totalMs = 120000, ipOf = null, memory = false, small = 2 * 1024 * 1024 } = {}) {
   root = realpathSync(root);
-  let sending = 0;
+  const tagOf = (st) => '"' + st.size.toString(36) + '-' + Math.round(st.mtimeMs).toString(36) + '"';
+  const headOf = (name, tag) => ({ 'Content-Type': TYPES[path.extname(name).toLowerCase()], 'Cache-Control': 'no-cache', ETag: tag, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' });
+  const kept = new Map();                             // 'src/main.js' -> { body, tag }
+  const keep = (rel) => {
+    for (const e of readdirSync(path.join(root, rel), { withFileTypes: true })) {
+      const name = rel ? rel + '/' + e.name : e.name;
+      if (e.isDirectory()) { if (rel || OPEN.has(e.name)) keep(name); continue; }
+      if (!e.isFile() || !route('/' + name)) continue;      // a link is not a file here, so none is followed
+      const file = path.join(root, name), st = statSync(file);
+      if (st.size <= small) kept.set(name, { body: readFileSync(file), tag: tagOf(st) });
+    }
+  };
+  if (memory) keep('');
+  // turns for the files that are read from the disk: first come, first served, but nobody holds more than `perVisitor`
+  let sending = 0; const held = new Map(), line = [];
+  const free = (who) => sending < maxSending && (!who || (held.get(who) || 0) < perVisitor);
+  const take = (who) => { sending++; if (who) held.set(who, (held.get(who) || 0) + 1); };
+  const give = (who) => {
+    sending--; if (who) { const n = held.get(who) - 1; if (n) held.set(who, n); else held.delete(who); }
+    for (let i = 0; i < line.length && sending < maxSending;) { if (free(line[i].who)) line.splice(i, 1)[0].go(true); else i++; }
+  };
+  /** true once it is this visitor's turn (give it back afterwards), false when it took too long or the visitor left. */
+  const turn = (who, res) => new Promise((ok) => {
+    if (free(who)) { take(who); ok(true); return; }
+    const w = { who, go: (yes) => { clearTimeout(w.t); res.off('close', left); if (yes) take(who); ok(yes); } };
+    const left = () => { const i = line.indexOf(w); if (i >= 0) line.splice(i, 1); w.go(false); };
+    w.t = setTimeout(left, waitMs); w.t.unref?.(); res.once('close', left); line.push(w);
+  });
+  /** Cuts a transfer that stands still or takes too long. Returns the function that ends the watch. */
+  const watching = (res) => {
+    // res.setTimeout does not fire while writes sit queued, so watch what really left for the network
+    const sock = res.socket, began = Date.now(), sent = () => (sock ? sock.bytesWritten - sock.writableLength : 0);
+    let last = sent(), moved = began;
+    const t = setInterval(() => {
+      const now = Date.now(), b = sent();
+      if (b !== last) { last = b; moved = now; }
+      if (now - moved >= stallMs || now - began >= totalMs) { res.destroy(); sock?.destroy(); }
+    }, Math.max(250, Math.min(2000, stallMs / 4)));
+    t.unref?.(); return () => clearInterval(t);
+  };
   const plain = (req, res, status, text, extra) => {
     res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff', ...extra });
     res.end(req.method === 'HEAD' ? undefined : text + '\n');
@@ -42,32 +83,30 @@ export function staticHandler(root, { maxSending = 48, stallMs = 15000, totalMs 
       if (req.url === '/favicon.ico') { res.writeHead(204); res.end(); return; }
       const seg = route(req.url);
       if (!seg) { plain(req, res, 404, 'Not found.'); return; }
+      const ready = kept.get(seg.join('/'));
+      if (ready) {
+        const head = headOf(seg.at(-1), ready.tag);
+        if (req.headers['if-none-match'] === ready.tag) { res.writeHead(304, head); res.end(); return; }
+        res.writeHead(200, { ...head, 'Content-Length': ready.body.length }); res.end(req.method === 'HEAD' ? undefined : ready.body);
+        if (res.socket?.writableLength) res.once('close', watching(res));
+        return;
+      }
       // the real path must be the one that was asked for: a link inside the folder cannot lead anywhere else
       const want = path.join(root, ...seg), file = await realpath(want).catch(() => null);
       const st = file === want ? await stat(file) : null;
       if (!st || !st.isFile()) { plain(req, res, 404, 'Not found.'); return; }
-      const tag = '"' + st.size.toString(36) + '-' + Math.round(st.mtimeMs).toString(36) + '"';
-      const head = { 'Content-Type': TYPES[path.extname(file).toLowerCase()], 'Cache-Control': 'no-cache', ETag: tag, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' };
+      const tag = tagOf(st), head = headOf(file, tag);
       if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); res.end(); return; }
-      if (req.method !== 'HEAD' && sending >= maxSending) { plain(req, res, 503, 'Busy. Try again in a moment.', { 'Retry-After': '2' }); return; }
+      if (req.method === 'HEAD') { res.writeHead(200, { ...head, 'Content-Length': st.size }); res.end(); return; }
+      const who = ipOf ? ipOf(req) : '';
+      if (!await turn(who, res)) { if (!res.destroyed) plain(req, res, 503, 'Busy. Try again in a moment.', { 'Retry-After': '2' }); return; }
+      if (res.destroyed) { give(who); return; }
       res.writeHead(200, { ...head, 'Content-Length': st.size });
-      if (req.method === 'HEAD') { res.end(); return; }
-      sending++;
       let done = false;
-      // res.setTimeout does not fire while writes sit queued, so watch what really left for the network
-      const sock = res.socket, began = Date.now();
-      const sent = () => (sock ? sock.bytesWritten - sock.writableLength : 0);
-      const cut = () => { res.destroy(); sock?.destroy(); };
-      let last = sent(), moved = began;
-      const watch = setInterval(() => {
-        const now = Date.now(), b = sent();
-        if (b !== last) { last = b; moved = now; }
-        if (now - moved >= stallMs || now - began >= totalMs) cut();
-      }, Math.max(250, Math.min(2000, stallMs / 4)));
-      watch.unref?.();
+      const sock = res.socket, cut = () => { res.destroy(); sock?.destroy(); }, unwatch = watching(res);
       const s = createReadStream(file, { end: Math.max(0, st.size - 1) });
       const gone = () => { finish(); s.destroy(); };
-      const finish = () => { if (done) return; done = true; sending--; clearInterval(watch); sock?.off('close', gone); };
+      const finish = () => { if (done) return; done = true; give(who); unwatch(); sock?.off('close', gone); };
       s.on('error', cut);
       res.on('close', gone);
       sock?.once('close', gone);

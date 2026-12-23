@@ -1,7 +1,7 @@
 // =============================================================================
 // Lumenreach — world.js
 // The island itself: terrain meshes, sea, sky, sun/moon/stars, the Hollow, clouds,
-// fog, lights + sun shadow, day/night, weather, vegetation, Lanternrest, the
+// fog, lights + sun shadow, day/night, weather, vegetation, Dwampville, the
 // Hollow Crown ruins, scenic structures, camp dressing, updraft swirls, static
 // collision, the map canvas and every landmark prop (makeProp).
 // Imports only three, core, data and toon (CONTRACT §2). See CONTRACT §10.3.
@@ -16,10 +16,17 @@ import {
   WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, QUEST_OBJECTS, STRUCTURES,
 } from './data.js';
 import * as stage from './anime/env/stage.js';
+import { raise as raiseCafe } from './cafe/raise.js';
+import * as daylight from './daylight/index.js';      // the hour and weather to show: always on the way, never jumping
+import * as feet from './daylight/feet.js';
+import { advance } from './daylight/clock.js';
 /** Something built fills this point: the camera boom asks (move/camera.js). */
 export const builtAt = (x, z, y) => { const q = CLIMB.solids.at(x, z, y); return q !== null && q.kind !== 'plant' && q.kind !== 'folk'; };
 import * as CLIMB from './climb/index.js';
+import { YARDS, HALF as YARD, inYard } from './hours/yards.js';
+import { raise as raiseChapel } from './chapel/raise.js';
 import { WALLS, FENCES, HEDGES, TREES, BEDS, POSTS, STRINGS, GATES, THINGS } from './lanternrest.js';
+import { SITE as VIK, SOLIDS as VIK_SOLIDS, at as vikAt } from './vik/who.js';
 import {
   INK, toonMat, glowMat, setRimColor, addOutline, outlineTree, instancedOutline,
   part, mergeGeometries, canvasTexture, softDotTexture, inkLimit,
@@ -429,7 +436,7 @@ function buildMapCanvas() {
     d[o] = toS(r); d[o + 1] = toS(g); d[o + 2] = toS(b); d[o + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
-  for (const b of VILLAGE.buildings) {             // the roofs of Lanternrest
+  for (const b of VILLAGE.buildings) {             // the roofs of Dwampville
     ctx.save(); ctx.translate((b.x + HALF) / SIZE * S, (b.z + HALF) / SIZE * S); ctx.rotate(-b.yaw);
     const w = b.w / SIZE * S, d2 = b.d / SIZE * S; ctx.fillStyle = 'rgba(60,44,70,.75)'; ctx.fillRect(-w / 2 - 0.4, -d2 / 2 - 0.4, w + 0.8, d2 + 0.8);
     ctx.fillStyle = b.roof; ctx.fillRect(-w / 2, -d2 / 2, w, d2); ctx.restore();
@@ -534,6 +541,7 @@ export function resolveCircle(x, z, r, out, feet) {
       }
     }
     if (extraColliders !== null && extraColliders(px, pz, r, _exOut)) { px = _exOut.x; pz = _exOut.z; moved = hit = true; }
+    if (raisedColliders !== null && raisedColliders(px, pz, r, _exOut)) { px = _exOut.x; pz = _exOut.z; moved = hit = true; }
     for (let i = 0; i < dynCount; i++) {
       const dx = px - dynX[i], dz = pz - dynZ[i], rr = r + dynR[i], d2 = dx * dx + dz * dz;
       if (d2 < rr * rr) {
@@ -552,6 +560,9 @@ let extraColliders = null;
 const _exOut = { x: 0, z: 0 };
 /** One more set of obstacles, asked once per pass: fn(x, z, r, out) pushes the circle out, fills out {x, z} and returns true when it moved. */
 export function setExtraColliders(fn) { extraColliders = typeof fn === 'function' ? fn : null; }
+let raisedColliders = null;
+/** The same for walls and ramps that players put up (src/raise/). */
+export function setRaisedColliders(fn) { raisedColliders = typeof fn === 'function' ? fn : null; }
 
 CLIMB.addSource({ near(x, z, r, visit) { for (let i = 0; i < dynCount; i++) if (Math.abs(dynX[i] - x) <= dynR[i] + r && Math.abs(dynZ[i] - z) <= dynR[i] + r) visit({ x: dynX[i], z: dynZ[i], r: dynR[i], lo: -Infinity, top: dynTop.get(dynHandle[i]) ?? Infinity, kind: dynTop.has(dynHandle[i]) ? 'thing' : 'folk' }); } });
 const dynTop = new Map();   // handle -> height of its top, for those that have one: { h } above the ground
@@ -566,6 +577,13 @@ export function addObstacle(o) {
   dynCount++;
   return nextHandle++;
 }
+/** A felled tree stops nobody, a standing one does (wood/). x, z: where it was planted. */
+export function treeSolid(x, z, on) {
+  const c = cellOf(z) * GW + cellOf(x);
+  for (let k = cellStart[c]; k < cellStart[c + 1]; k++) { const i = cellItems[k]; if (i >= 0 && Math.abs(cX[i] - x) < 0.4 && Math.abs(cZ[i] - z) < 0.4) { if (!on && cR[i] === cR[i]) { downR.set(i, cR[i]); cR[i] = NaN; } else if (on && downR.has(i)) { cR[i] = downR.get(i); downR.delete(i); } } }
+  CLIMB.land.near(x, z, 0.5, (q) => { if (q.kind === 'plant' && q.r !== undefined && Math.abs(q.x - x) < 0.4 && Math.abs(q.z - z) < 0.4) { q.lo = on ? -Infinity : Infinity; q.top = on ? Infinity : -Infinity; } });
+}
+const downR = new Map();
 /** Remove a blocker by handle. Unknown / stale handles are ignored. */
 export function removeObstacle(handle) {
   if (!handle) return;
@@ -586,6 +604,7 @@ function buildKeepList() {
   for (const k in VILLAGE.props) add(VILLAGE.props[k].x, VILLAGE.props[k].z, 3.2);
   for (const w of WAYPOINTS) add(w.x, w.z, 3);
   for (const s of SHRINES) add(s.x, s.z, 9);
+  for (const y of YARDS) add(y.x, y.z, 14.5);                        // the ringers' yards (hours/)
   for (const c of CHESTS) add(c.x, c.z, 2);
   for (const s of SHARDS) add(s.x, s.z, 1.8);
   for (const q of QUEST_OBJECTS) add(q.x, q.z, 2);
@@ -716,7 +735,7 @@ function buildSky() {
   skyMesh.userData.noOutline = true;
   skyMesh.visible = false;           // the painted sky (anime/env/sky.js) draws instead
   scene.add(skyMesh);
-  stage.makeSky();
+  stage.makeSky(); feet.init(scene); G.sys.daylight = daylight;
 
   sunLight = new THREE.DirectionalLight(0xffffff, 2.2);
   sunLight.shadow.bias = -0.0005;
@@ -1016,21 +1035,20 @@ function updateWeather(dt, playing) {
     if (odds[env.weather] === undefined && env.weatherT > 8) env.weatherT = 8; // this weather does not belong here: move on soon
     if (!(env.weatherT > 0)) setWeather(pickWeather(env.biome));
   }
-  const real = WEATHER[env.weather], w = (env.show && WEATHER[env.show.weather]) || real;     // env.show: what the own world shows (src/creator/mood.js); the true weather runs on
-  fogMul = damp(fogMul, w.fog, 0.35, dt);
-  lightMul = damp(lightMul, w.light, 0.35, dt);
-  env.wetness = clamp01(env.wetness + (real.wet ? dt / 18 : -dt / 70));
+  const at = G.mode === 'title' || G.mode === 'boot' ? PAINT_TITLE : G.player.pos, m = daylight.update(dt, at.x, at.z);      // amounts, never the name; the own world's weather (env.show) is in them
+  fogMul = m.fog; lightMul = m.lum;
+  env.wetness = clamp01(env.wetness + (WEATHER[env.weather].wet ? dt / 30 : -dt / 90));
   // wind: a slowly wandering direction, stronger in rough weather
   windAng += dt * 0.02 * (1 + Math.sin(U.time.value * 0.05));
-  windMag = damp(windMag, w.lightning ? 1.7 : w.wet ? 1.15 : w.id === 'snow' || w.id === 'ashfall' ? 0.95 : 0.7, 0.3, dt);
+  windMag = m.wind;
   const gust = 1 + 0.25 * Math.sin(U.time.value * 0.37) + 0.12 * Math.sin(U.time.value * 1.13);
   env.windX = Math.cos(windAng) * windMag * gust; env.windZ = Math.sin(windAng) * windMag * gust;
   U.wind.value.set(env.windX, env.windZ);
 
   // particles: fade the old kind out, swap, fade the new one in
-  const want = w.particles && WX[w.particles] ? w.particles : null;
+  let want = null, much = 0.004; for (const k in FALLS) if (m[k] > much) { much = m[k]; want = FALLS[k]; }
   if (wxType !== want) {
-    wxK = Math.max(0, wxK - dt * 0.5);
+    wxK = Math.max(0, wxK - dt * 0.25);
     if (wxK <= 0) {
       wxType = want;
       if (want) {
@@ -1040,7 +1058,7 @@ function updateWeather(dt, playing) {
         wxPoints.material.blending = d.additive ? THREE.AdditiveBlending : THREE.NormalBlending;
       }
     }
-  } else if (want) wxK = Math.min(1, wxK + dt * 0.25);
+  } else if (want) wxK += clamp(much - wxK, -dt * 0.25, dt * 0.25);
   const vis = wxType !== null && wxK > 0.001;
   wxPoints.visible = vis;
   if (vis) {
@@ -1055,7 +1073,7 @@ function updateWeather(dt, playing) {
 
   // lightning
   flashT += dt;
-  if (w.lightning && playing) {
+  if (m.storm > 0.6 && playing) {
     lightningT -= dt;
     if (lightningT <= 0) {
       lightningT = rand.range(5, 14);
@@ -1082,10 +1100,9 @@ function updateClock(dt) {
   const t = G.time, mode = G.mode;
   const rate = mode === 'play' || mode === 'dialogue' || mode === 'dead' ? 1 : mode === 'title' ? 0.2 : 0;
   if (!Number.isFinite(t.hours)) t.hours = 8;
-  t.hours += dt * rate * (t.scale || 1) * 24 / C.DAY_LENGTH;
-  if (t.hours >= 24) {
-    t.hours -= 24;
-    if (rate === 1) { t.day = (t.day | 0) + 1; evDay.day = t.day; emit('env:newDay', evDay); }
+  const a = advance(t.hours, dt * rate * (t.scale || 1)); t.hours = a.h;
+  if (a.days > 0) {
+    if (rate === 1) { t.day = (t.day | 0) + a.days; evDay.day = t.day; emit('env:newDay', evDay); }
   }
   if (lastPhase === null) lastPhase = phaseForHour(t.hours);
   checkPhase(false);
@@ -1134,34 +1151,31 @@ function applyShadowQuality() {
 }
 
 // what the painted world (anime/env/stage.js) needs to know each frame
-const PAINT = { hours: 12, weather: 'clear', weights: new Float64Array(BIOME_IDS.length), flash: 0, relit: 0, windX: 0.7, windZ: 0.3, focus: null, lightDir, near: [] };
+const FALLS = { rain: 'rain', snow: 'snow', ash: 'ash', mist: 'motes' };      // amounts in daylight's mix -> particles
+const PAINT = { hours: 12, mix: daylight.mix, weights: new Float64Array(BIOME_IDS.length), flash: 0, relit: 0, windX: 0.7, windZ: 0.3, focus: null, lightDir, near: [] };
 let paintT = 0;
-function paintedWorld(dt) {
+function paintedWorld(dt, hours) {
   const title = G.mode === 'title' || G.mode === 'boot', home = G.sys.home, p = title ? PAINT_TITLE : home && home.tending ? home.focus : G.player.pos;   // while tending, light and shadows follow the view
   paintT -= dt;
   if (paintT <= 0) { paintT = 0.25; biomeWeights(p.x, p.z, PAINT.weights); }
-  PAINT.hours = shownHours(); PAINT.weather = (G.env.show && G.env.show.weather) || G.env.weather; PAINT.flash = flash; PAINT.windX = G.env.windX; PAINT.windZ = G.env.windZ; PAINT.focus = p;
+  PAINT.hours = hours; PAINT.flash = flash; PAINT.windX = G.env.windX; PAINT.windZ = G.env.windZ; PAINT.focus = p;
   PAINT.relit = G.quests && G.quests.flags && G.quests.flags.star_relit ? 1 : 0;
   // soft contact shade under whoever stands on the ground nearby
-  let n = 0;
-  const put = (x, z, r, s) => { const c = PAINT.near[n] || (PAINT.near[n] = { x: 0, z: 0, r: 0, s: 0 }); c.x = x; c.z = z; c.r = r; c.s = s; n++; };
-  if (!title) { const h = G.player.pos; put(h.x, h.z, 0.62, 0.6 * (1 - clamp01((h.y - heightAt(h.x, h.z)) / 2.5))); }
-  for (let i = 0; i < G.enemies.length && n < 8; i++) { const e = G.enemies[i]; if (e && e.alive && !e.removed && e.pos && Math.abs(e.pos.x - p.x) < 28 && Math.abs(e.pos.z - p.z) < 28) put(e.pos.x, e.pos.z, (e.radius || 0.6) * 1.35, 0.6); }
-  PAINT.near.length = n;
+  feet.near(p, PAINT.near, title ? null : G.player.pos, quality !== 'low');
   stage.update(dt, PAINT);
 }
 const shownHours = () => (G.env.show && G.env.show.hours !== null && G.env.show.hours !== undefined ? G.env.show.hours : G.time.hours);
 const PAINT_TITLE = { x: WORLD.titleCam.x, y: VILLAGE.groundY, z: WORLD.titleCam.z };
 
 function updateSky(dt) {
-  const env = G.env, hours = shownHours();
+  const env = G.env, hours = daylight.hour(shownHours(), dt);      // glides when somebody turned the clock
   sampleSky(hours);
   celestial(hours);
   const overcast = clamp01((1 - lightMul) / 0.42);
   const night = sky.stars;
   env.night = night; U.night.value = night;
   env.light = sky.light * lightMul;
-  paintedWorld(dt);
+  paintedWorld(dt, hours);
   env.sunX = lightDir.x; env.sunY = lightDir.y; env.sunZ = lightDir.z;
 
   // overcast greys the sky toward a flat tone of the same brightness
@@ -1519,7 +1533,7 @@ function vegMaterial(kind, def) {
 }
 
 /** Tops of the scattered rocks, for size 1. */
-const ROCKY = { boulder: 1.35, basaltSpire: 3.6, iceSpike: 3.0, ruinPillar: 3.4 };
+const ROCKY = { boulder: 1.12, basaltSpire: 3.6, iceSpike: 1.7, ruinPillar: 3.4 };
 function scatterVegetation() {
   const rng = makeRng(WORLD.seed + 77);
   const buckets = new Map();
@@ -1543,6 +1557,7 @@ function scatterVegetation() {
         if (slopeAt(x, z) > maxSlope) continue;
         if (isReserved(x, z, pad)) continue;
         if (solid && (!keepClear(x, z, def.collide * sc + 0.6) || roadDist(x, z) < 3.4 + def.collide * sc)) continue;
+        if (YARDS.some((Y) => Math.abs(x - Y.x) < 14 && Math.abs(z - Y.z) < 14 && inYard(Y, x, z))) continue;   // no flowers through the ringers' floors (hours/)
         const rgx = Math.min(VEG_REGIONS - 1, ((x + HALF) / VEG_RSIZE) | 0), rgz = Math.min(VEG_REGIONS - 1, ((z + HALF) / VEG_RSIZE) | 0);
         const key = (rgz * VEG_REGIONS + rgx) + '|' + biome + '|' + rule.kind;
         let arr = buckets.get(key);
@@ -1557,7 +1572,7 @@ function scatterVegetation() {
   return buckets;
 }
 
-/** The trees, hedges and flower beds of Lanternrest (lanternrest.js) join the wild ones, so they cost no extra draws. */
+/** The trees, hedges and flower beds of Dwampville (lanternrest.js) join the wild ones, so they cost no extra draws. */
 function villagePlants(buckets) {
   const rng = makeRng(5150);
   const add = (kind, x, z, sc) => {
@@ -1977,7 +1992,7 @@ function signTexture(text, w, h) {
   });
 }
 /** Where each kind of house carries its name: [lx, y, lz out of the front wall, width, 'arm' (sticks out over the lane) | 'flat'] */
-const SIGN_AT = { hall: [0, 4.35, 0.86, 4.4, 'flat'], inn: [1.75, 3.25, 0.1, 2.0, 'arm'], smithy: [0, 2.36, 3.05, 3.0, 'flat'], tower: [0, 3.62, 0.34, 3.4, 'flat'], watchpost: [-1.45, 2.5, 0.42, 1.7, 'flat'] };
+const SIGN_AT = { vik: [0, 4.3, 0.35, 3.1, 'flat'], cafe: [0, 3.52, 0.5, 2.7, 'flat'], hall: [0, 4.35, 0.86, 4.4, 'flat'], inn: [1.75, 3.25, 0.1, 2.0, 'arm'], smithy: [0, 2.36, 3.05, 3.0, 'flat'], tower: [0, 3.62, 0.34, 3.4, 'flat'], watchpost: [-1.45, 2.5, 0.42, 1.7, 'flat'] };
 function addSign(site, b, y) {
   const at = SIGN_AT[b.kind]; if (!at) return;
   const [lx, ly, out, wide, how] = at, front = b.kind === 'tower' ? b.w / 2 - 0.55 : b.kind === 'watchpost' ? (b.w - 1.4) / 2 : (b.d - 0.9) / 2, arm = how === 'arm', h = arm ? 0.5 : 0.5;
@@ -2010,6 +2025,7 @@ function buildVillage() {
   const site = newKit(), V = VILLAGE, gy = heightAt(V.x, V.z), byId = {};
   for (const b of V.buildings) {
     const y = heightAt(b.x, b.z); byId[b.id] = b;
+    if (b.kind === 'cafe') { raiseCafe({ put: (...a) => dress(site, ...a), wall: addStaticBox, round: addStaticCircle, top: addTop, sign: (c, h) => addSign(site, c, h), stage }); continue; }   // cafe/: open in front
     let k = () => houseKit(b);   // builds the simple version
     if (b.kind === 'tower') { k = () => towerKit(b); addStaticCircle(b.x, b.z, b.w / 2 - 0.15, { h: 10.9, dome: 3.4 }); }
     else if (b.kind === 'watchpost') { k = () => watchpostKit(b); addStaticBox(b.x, b.z, b.w - 1.4, b.d - 1.4, b.yaw, 3.47); }
@@ -2052,6 +2068,11 @@ function buildVillage() {
     else if (Array.isArray(q)) { addStaticBox(x, z, q[0], q[1], yaw, TOPS[type], 'thing'); if (type !== 'garden') stage.addOccluder({ x, z, hx: q[0] / 2 - 0.2, hz: q[1] / 2 - 0.2, ry: yaw, r: 0.9, s: 0.5 }); }
     else if (q) { addStaticCircle(x, z, q, TOPS[type], 'thing'); stage.addOccluder({ x, z, r: q + 0.6, s: 0.5 }); }
   });
+  // The Open Secret, Vik's restaurant outside the west gate (vik/)
+  dress(site, 'vik', VIK.x, heightAt(VIK.x, VIK.z), VIK.z, VIK.yaw, {}); addSign(site, { ...VIK, kind: 'vik', sign: VIK.name }, heightAt(VIK.x, VIK.z));
+  for (const [lx, lz, w, d, h, kind] of VIK_SOLIDS) { const [x, z] = vikAt(lx, lz); if (d === null) addStaticCircle(x, z, w, h, kind); else addStaticBox(x, z, w, d, VIK.yaw, h, kind); }
+  stage.addClearing({ x: VIK.x, z: VIK.z, hx: VIK.w / 2 - 0.3, hz: VIK.d / 2 - 0.3, ry: VIK.yaw, r: 0.8 }); stage.addOccluder({ x: VIK.x, z: VIK.z, hx: VIK.w / 2 - 0.4, hz: VIK.d / 2 - 0.4, ry: VIK.yaw, r: 1.2, s: 0.35 });
+  raiseChapel({ put: (...a) => dress(site, ...a), wall: addStaticBox, top: addTop, stage });   // chapel/: the church outside the north gate
   finishSite(site);
   stage.finishVillage(V.x, V.z, V.radius);
   // flagstones on the lanes and squares, and no lawn through them
@@ -2506,6 +2527,7 @@ const CAMP_THEME = {
 
 function buildCamps() {
   for (const camp of CAMPS) {
+    if (camp.wild) continue;                                   // a monsters' lair: no fire, no tents (monsters/lowlands)
     const th = CAMP_THEME[camp.biome] || CAMP_THEME.meadow, rng = makeRng(hashKey(camp.id) + 17), site = newKit();
     const y = heightAt(camp.x, camp.z), fire = newKit();
     for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; fire.main.push(rock(90 + i, th.rock, lighten(th.rock, 0.2), 0.2, Math.sin(a) * 0.72, 0.08, Math.cos(a) * 0.72, 1, 0.8, 1, i, 0)); }
@@ -3275,9 +3297,11 @@ function propQuestObject(o) {
 
 function propPackSnail() {
   const root = new THREE.Group(), SH = '#d98a5a', CR = '#f0c08a', BD = '#bfe0a8';
+  // all of it lies a little into the grass: the belly is round, and its ends would hang in the air
+  const all = new THREE.Group(); all.position.y = -0.07; root.add(all);
   const body = mk('snail:body', () => {
-    const p = [sp(BD, 0.56, 0, 0.3, 0.45, 0.82, 0.55, 2.3), sp(BD, 0.4, 0, 0.66, 1.55, 1, 0.95, 1), sp(lighten(BD, 0.3), 0.5, 0, 0.14, 0.4, 0.95, 0.2, 2.4, 1),
-      sp(SH, 1.0, 0, 1.3, -0.25, 0.78, 1, 1, 2), bx(INK, 0.22, 0.03, 0.03, 0, 0.56, 1.92), sp('#ff9ab0', 0.07, 0.2, 0.6, 1.86, 1, 0.6, 0.4, 0), sp('#ff9ab0', 0.07, -0.2, 0.6, 1.86, 1, 0.6, 0.4, 0)];
+    const p = [sp(BD, 0.56, 0, 0.3, 0.45, 0.82, 0.55, 2.3), sp(BD, 0.3, 0, 0.46, 1.36, 1, 0.8, 1), sp(lighten(BD, 0.3), 0.5, 0, 0.14, 0.4, 0.95, 0.2, 2.4, 1),
+      sp(SH, 1.0, 0, 1.3, -0.25, 0.78, 1, 1, 2)];
     for (const s of [-1, 1]) p.push(tor(CR, 0.62, 0.1, s * 0.74, 1.3, -0.25, 0, Math.PI / 2, 0, 5, 16), tor(CR, 0.34, 0.09, s * 0.8, 1.3, -0.25, 0, Math.PI / 2, 0, 5, 12), sp(darken(SH, 0.2), 0.14, s * 0.84, 1.3, -0.25, 0.5, 1, 1, 0));
     // the load: crates, bedroll, straps, a little flag
     p.push(bx(WOOD, 0.8, 0.5, 0.7, 0, 2.5, -0.3, 0, 0.1, 0), bx(WOOD_D, 0.55, 0.42, 0.5, 0.1, 2.95, -0.35, 0, 0.5, 0), cy('#d0609a', 0.17, 0.17, 0.9, 8, 0, 2.42, 0.3, 0, 0, Math.PI / 2), cy('#3fb8b0', 0.14, 0.14, 0.8, 8, 0, 2.38, -0.92, 0, 0, Math.PI / 2),
@@ -3285,23 +3309,30 @@ function propPackSnail() {
       cy(WOOD_D, 0.03, 0.04, 1.3, 5, 0.25, 3.0, -0.9), bx('#ffd84a', 0.4, 0.26, 0.02, 0.46, 3.5, -0.9), cy(WOOD_D, 0.03, 0.03, 0.5, 4, -0.5, 3.15, -0.5, 0, 0, 0.5));
     return mergeGeometries(p);
   });
-  root.add(body);
+  all.add(body);
+  // the head: its own piece, so it can stretch, look about and nod. It turns about the neck, inside the body.
+  const head = new THREE.Group(); head.position.set(0, 0.5, 1.2); all.add(head);
+  head.add(mk('snail:head', () => mergeGeometries([sp(BD, 0.4, 0, 0.16, 0.35, 1, 0.95, 1), bx(INK, 0.22, 0.03, 0.03, 0, 0.06, 0.72), sp('#ff9ab0', 0.07, 0.2, 0.1, 0.66, 1, 0.6, 0.4, 0), sp('#ff9ab0', 0.07, -0.2, 0.1, 0.66, 1, 0.6, 0.4, 0)])));
   const stalks = [-1, 1].map((s) => {
     const g = new THREE.Group();
-    g.position.set(s * 0.18, 0.95, 1.6);
+    g.position.set(s * 0.18, 0.45, 0.4);
     g.add(mk('snail:stalk', () => mergeGeometries([cy(BD, 0.045, 0.06, 0.62, 6, 0, 0.3, 0), sp('#ffffff', 0.13, 0, 0.68, 0, 1, 1, 1), sp(INK, 0.06, 0, 0.67, 0.1, 1, 1, 0.5, 0), sp(BD, 0.135, 0, 0.71, -0.005, 1, 0.75, 1)])));
     g.rotation.z = -s * 0.25;
-    root.add(g);
+    head.add(g);
     return g;
   });
   const lan = meshOf(cached('snail:lan', () => mergeGeometries([sp(null, 0.12, -0.74, 3.0, -0.5, 1, 1.25, 1)])), EM('#fff3d0', '#ffd070', 0.9));
   const h = halo('#ffd27a', 0.9, 0.5);
   h.position.set(-0.74, 3.0, -0.5);
-  root.add(lan, h);
+  const load = new THREE.Group(); load.add(lan, h); all.add(load);
   return finishProp(root, 1.3, 3.3, { idle: NOOP }, (dt, t) => {
+    // slow, like a snail: a long breath, now and then a stretch forward and a look round, and the load leans after it
+    const long = Math.max(0, Math.sin(t * 0.31)) ** 3, look = Math.sin(t * 0.23) * Math.sin(t * 0.37 + 1), lean = 0.02 * Math.sin(t * 0.6);
+    head.position.z = 1.2 + 0.16 * long; head.position.y = 0.5 + 0.07 * long; head.rotation.y = look * 0.38; head.rotation.x = 0.05 * Math.sin(t * 0.9) - 0.16 * long;
+    body.rotation.z = load.rotation.z = lean; body.rotation.x = load.rotation.x = -0.015 * long;
     stalks[0].rotation.x = Math.sin(t * 0.8) * 0.18 + 0.1; stalks[1].rotation.x = Math.sin(t * 0.8 + 1.1) * 0.18 + 0.1;
     stalks[0].rotation.z = 0.25 + Math.sin(t * 0.5) * 0.08; stalks[1].rotation.z = -0.25 + Math.sin(t * 0.6) * 0.08;
-    body.scale.y = 1 + 0.012 * Math.sin(t * 1.2);
+    body.scale.y = load.scale.y = 1 + 0.018 * Math.sin(t * 1.2);
     faceCam(h);
   }, 0.045, 'idle');
 }
@@ -3369,6 +3400,7 @@ export function init(ctx) {
   step('vegetation', buildVegetation);
   step('ground contact and lawn', () => {
     for (const s of SHRINES) stage.addClearing({ x: s.x, z: s.z, r: 3.3 });
+    for (const y of YARDS) stage.addClearing({ x: y.x, z: y.z, hx: YARD[0], hz: YARD[1], ry: y.yaw, r: 0.8 });
     for (const w of WAYPOINTS) { stage.addClearing({ x: w.x, z: w.z, r: 1.5 }); stage.addOccluder({ x: w.x, z: w.z, r: 1.6, s: 0.5 }); }
     for (const c of CHESTS) stage.addOccluder({ x: c.x, z: c.z, r: 1.5, s: 0.5 });
     for (const b of VILLAGE.buildings) stage.addClearing({ x: b.x, z: b.z, hx: b.w / 2 - 0.9, hz: b.d / 2 - 0.9, ry: b.yaw, r: b.kind === 'loomhouse' ? 2 : 0.9 });

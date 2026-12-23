@@ -136,16 +136,20 @@ function chalkLines(k) {
   g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); e.dispose(); lines.set(k, g); return g;
 }
 const MARKS = 48;
+const wide = new Map();
+/** The part a little larger all round, for the bright rim of the preview. */
+function rim(k) { if (!wide.has(k)) { const g = still(k).clone(), p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + n.getX(i) * 0.035, p.getY(i) + n.getY(i) * 0.035, p.getZ(i) + n.getZ(i) * 0.035); wide.set(k, g); } return wide.get(k); }
 export class Chalk {
   constructor(scene) {
     this.g = new THREE.Group(); this.g.visible = false; scene.add(this.g); this.k = -1;
-    this.ink = new THREE.LineBasicMaterial({ color: '#fffdf2', transparent: true, opacity: 0.95, depthTest: false, fog: false }); this.fill = new THREE.MeshBasicMaterial({ color: '#fff3cf', transparent: true, opacity: 0.3, depthWrite: false, fog: false });
+    this.ink = new THREE.LineBasicMaterial({ color: '#fffdf2', transparent: true, opacity: 0.95, depthTest: false, fog: false }); this.fill = new THREE.MeshBasicMaterial({ color: '#fff3cf', transparent: true, opacity: 0.3, depthWrite: false, depthTest: false, fog: false });
     this.line = new THREE.LineSegments(chalkLines(0), this.ink); this.body = new THREE.Mesh(still(0), this.fill); this.line.renderOrder = 7; this.body.renderOrder = 6; this.g.add(this.body, this.line);
+    this.halo = new THREE.Mesh(rim(0), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.BackSide, transparent: true, opacity: 0.6, depthWrite: false, depthTest: false, fog: false })); this.halo.renderOrder = 5; this.g.add(this.halo);
     const c = mergeGeometries([part(box, '#fffdf2', { sx: 0.13, sy: 0.006, sz: 0.02, ry: 0.8 }), part(box, '#fffdf2', { sx: 0.12, sy: 0.006, sz: 0.02, ry: -0.75 })]);
     this.marks = new THREE.InstancedMesh(c, new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.75, depthWrite: false, fog: false }), MARKS); this.marks.count = 0; this.marks.frustumCulled = false; this.marks.renderOrder = 5; scene.add(this.marks);
   }
   /** kind at p, q; ok: it fits there. */
-  show(k, p, q, ok, t) { if (k !== this.k) { this.k = k; this.line.geometry = chalkLines(k); this.body.geometry = still(k); } this.g.visible = true; this.g.position.set(...p); this.g.quaternion.set(...q); const c = ok ? '#fffdf2' : '#ff9d86'; this.ink.color.set(c); this.fill.color.set(ok ? '#fff3cf' : '#ff9d86'); this.fill.opacity = 0.24 + Math.sin(t * 4) * 0.07; }
+  show(k, p, q, ok, t) { if (k !== this.k) { this.k = k; this.line.geometry = chalkLines(k); this.body.geometry = still(k); this.halo.geometry = rim(k); } this.halo.material.color.set(ok ? '#fffdf2' : '#ff8a70'); this.g.visible = true; this.g.position.set(...p); this.g.quaternion.set(...q); const c = ok ? '#fffdf2' : '#ff9d86'; this.ink.color.set(c); this.fill.color.set(ok ? '#fff3cf' : '#ff9d86'); this.fill.opacity = 0.4 + Math.sin(t * 5) * 0.12; }
   /** list: [{ p, n }] */
   holes(list) { let n = 0; for (const h of list) { if (n >= MARKS) break; _q.setFromUnitVectors(UP, _v.set(...h.n)); _m.compose(_a.set(h.p[0] + h.n[0] * 0.02, h.p[1] + h.n[1] * 0.02, h.p[2] + h.n[2] * 0.02), _q, ONE); this.marks.setMatrixAt(n++, _m); } this.marks.count = n; this.marks.instanceMatrix.needsUpdate = true; }
   hide() { this.g.visible = false; this.marks.count = 0; }

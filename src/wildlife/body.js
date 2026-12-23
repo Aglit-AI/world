@@ -50,25 +50,20 @@ export function paintMat() { return paint || (paint = toonMat('#ffffff', { verte
  * Build a kind's shared kit once: { body, head, leg, tail, wing } geometries from its build functions.
  * Each build function gets a fresh sketch pad. Pivots stay in the kind's spec (headAt, legsAt, tailAt, wingsAt).
  */
-export function makeKit(spec) {
+export function makeKit(spec, detailScale = 1) {
   const kit = {};
-  if (folk[spec.id]) {                       // modelled in folk.js: a near and a far version of every part
-    const near = folk[spec.id](1), far = folk[spec.id](0.55);
+  const make = folk[spec.id] || spec.model;
+  if (make) {                                // modelled with forms.js: a near and a far version of every part
+    const near = make(detailScale), far = make(0.55);
     for (const k of Object.keys(near)) { kit[k] = solid(near[k]); if (k !== 'face' && k !== 'lids') kit[k].userData.far = solid(far[k]); }
     return kit;
-  }
-  for (const k of ['body', 'head', 'leg', 'tail', 'wing', 'glow']) {
-    const f = spec.build[k];
-    if (!f) continue;
-    const s = sketch(); f(s); kit[k] = s.done();
-    if (kit[k]) kit[k].computeBoundingSphere();
   }
   return kit;
 }
 
 /** Triangles from forms.js -> one geometry with vertex colours. */
 const _c = new THREE.Color(), shades = new Map();
-function solid(tris) {
+export function solid(tris) {
   const n = tris.length * 3, P = new Float32Array(n * 3), N = new Float32Array(n * 3), K = new Float32Array(n * 3); let i = 0;
   for (const [a, b, c, hex] of tris) {
     let k = shades.get(hex); if (!k) { _c.set(hex); shades.set(hex, k = [_c.r, _c.g, _c.b]); }
@@ -107,8 +102,10 @@ export function assemble(spec, kit, cheap) {
   if (kit.body) piece(kit.body, body, null, line, r.meshes);
   if (kit.head) r.head = piece(kit.head, body, spec.headAt, line, r.meshes);
   if (kit.face) { r.face = new THREE.Mesh(kit.face, paintMat()); r.head.add(r.face); r.lids = new THREE.Mesh(kit.lids, paintMat()); r.lids.visible = false; r.head.add(r.lids); }
-  if (kit.leg) for (const at of spec.legsAt || []) { const l = piece(kit.hind && r.legs.length > 1 ? kit.hind : kit.leg, root, at, cheap ? 0 : line * 0.8, r.meshes); if (at[0] < 0 && folk[spec.id]) l.children[0].scale.x = -1; r.legs.push(l); }
+  if (kit.leg) for (const at of spec.legsAt || []) { const l = piece(kit.hind && r.legs.length > 1 ? kit.hind : kit.leg, root, at, cheap ? 0 : line * 0.8, r.meshes); if (at[0] < 0 && (folk[spec.id] || spec.model)) l.children[0].scale.x = -1; r.legs.push(l); }
   if (kit.tail) r.tail = piece(kit.tail, body, spec.tailAt, line, r.meshes);
+  if (kit.extra) { r.extra = piece(kit.extra, root, null, line, r.meshes); r.extra.visible = false; }      // shown by the kind's own move()
+  if (spec.guises) r.guises = spec.guises.map((n) => { const p = piece(kit[n], r.head, spec.guiseAt, line, r.meshes); p.visible = false; return p; });      // sea/fisheph.js
   if (kit.glow) { const g = new THREE.Mesh(kit.glow, lampMat); (r.tail || body).add(g); r.glow = g; }      // a firefly's lamp: lit, never shaded
   if (kit.wing) for (const s of [1, -1]) {
     const w = piece(kit.wing, body, [s * spec.wingsAt[0], spec.wingsAt[1], spec.wingsAt[2]], cheap ? 0 : line * 0.8, r.meshes);

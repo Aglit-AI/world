@@ -33,7 +33,7 @@ export function createMover(S, ground, say = () => {}) {
   function onto(b, v, u, dur, pace) { const L = v.lip; go('vault', [[b.x, b.y, b.z, 0], [L.x - u[0] * 0.3, L.y + 0.05, L.z - u[1] * 0.3, 0.6], [v.land.x, v.land.y, v.land.z, 1]], dur, ['ground', u[0] * pace, 0, u[1] * pace], u); }
   function pull(b, v, u) {
     const L = v.lip, out = Math.max(0, Math.hypot(L.x - u[0] * CLIMB.body - b.x, L.z - u[1] * CLIMB.body - b.z) - 0.1), a = out > 0.15 ? 0.45 : 0.4;
-    go('pull', [[b.x, b.y, b.z, 0], [L.x - u[0] * CLIMB.body, Math.max(b.y, L.y - 0.7), L.z - u[1] * CLIMB.body, a], [L.x - u[0] * 0.15, L.y + 0.06, L.z - u[1] * 0.15, 0.78], [v.land.x, v.land.y, v.land.z, 1]], 0.55 + out * 0.4, ['ground', 0, 0, 0], u);
+    go('pull', [[b.x, b.y, b.z, 0], [L.x - u[0] * CLIMB.body, Math.max(b.y, L.y - 0.7), L.z - u[1] * CLIMB.body, a], [L.x - u[0] * 0.15, L.y + 0.06, L.z - u[1] * 0.15, 0.78], [v.land.x, v.land.y, v.land.z, 1]], 0.55 + out * 0.4, ['ground', 0, 0, 0], u); m.lip = L;
   }
   const clearOver = (v) => { const g = Math.max(ground(v.over.x, v.over.z), S.floor(v.over.x, v.over.z, v.top - 0.3)); if (g > v.top + 0.2) return false; const o = S.resolve(v.over.x, v.over.z, 0.36, Math.max(g, v.top - 1.2) + 0.5, _o); return Math.hypot(o.x - v.over.x, o.z - v.over.z) < 0.08 && S.ceiling(v.over.x, v.over.z, v.top) > v.top + 1.5; };
 
@@ -50,7 +50,7 @@ export function createMover(S, ground, say = () => {}) {
     }
     if (!i.hands || i.vy > 5 || i.vy < -17 || v.kind === 'plant' || v.kind === 'folk' || i.t < 0.08) return;
     const rise = v.lip ? v.lip.y - b.y : Infinity;
-    if (v.land && rise <= CLIMB.mantle) { if (v.deep <= CLIMB.thin && pace > 3 && clearOver(v)) over(b, v, u, clamp(pace, 4.2, 9)); else onto(b, v, u, 0.3, Math.min(pace, 4)); return; }
+    if (v.land && rise <= CLIMB.mantle) { onto(b, v, u, 0.3, Math.min(pace, v.deep < 0.7 ? 2 : 4)); return; }     // a jump lands on top, only a run goes over
     if (i.breath <= 0) return;
     if (v.land && rise <= CLIMB.reach) { hang(b, v); return; }
     if (v.kind === 'smooth') { say('Too smooth to climb.'); return; }
@@ -92,15 +92,19 @@ export function createMover(S, ground, say = () => {}) {
     }
     if (m.leap > 0) { m.leap -= dt; mx = m.lx; mz = m.lz; sp = CLIMB.leap / CLIMB.leapTime; } else cost += CLIMB.cost * dt * Math.min(1, Math.hypot(mx, mz));
     let hold = false, low = false;                     // low: the eaves are just overhead
-    let ny = b.y + mz * sp * dt; const x0 = b.x, z0 = b.z, sx = -m.uz * mx * sp * dt, sz = m.ux * mx * sp * dt, g = ground(b.x, b.z);
+    let ny = b.y + mz * sp * dt; const x0 = b.x, y0 = b.y, z0 = b.z, sx = -m.uz * mx * sp * dt, sz = m.ux * mx * sp * dt, g = ground(b.x, b.z);
     if (mz > 0) { const c = S.ceiling(b.x, b.z, b.y); if (ny > c - 1.7) { ny = Math.max(b.y, c - 1.7); low = true; } }
     for (const [ax, az] of [[sx, sz], [0, 0]]) { const tx = x0 + ax + m.ux * 0.14, tz = z0 + az + m.uz * 0.14; S.resolve(tx, tz, 0.38, ny + 0.1, _o); const l = Math.hypot(_o.x - tx, _o.z - tz); if (_o.hit && l > 1e-3 && l < 0.6) { b.x = _o.x; b.z = _o.z; const k = 1 - Math.exp(-14 * dt); m.ux = lerp(m.ux, -(_o.x - tx) / l, k); m.uz = lerp(m.uz, -(_o.z - tz) / l, k); const n = Math.hypot(m.ux, m.uz) || 1; m.ux /= n; m.uz /= n; hold = true; break; } }
+    if (!hold && !(m.gap > 0.6)) { const q = Math.min(2.5 * dt, 0.2); m.gap = (m.gap || 0) + q; b.x += m.ux * q; b.z += m.uz * q; hold = true; ny = b.y; } else if (hold) m.gap = 0;      // caught from a little way off: in to the wall first
     if (hold) b.y = Math.max(ny, g); face(b, m.ux, m.uz, dt);
     if (mz < 0 && b.y <= g + 0.02) return end('ground');
     const v = survey(S, b.x, b.z, b.y, m.ux, m.uz, 0.8, CLIMB.air, ground);
-    if (!v && !hold) { wait = 0.3; return end('air'); }
+    if (!hold) { wait = 0.3; return end('air'); }
     if (v && v.lip && mz > 0.2 && v.lip.y - b.y <= CLIMB.reach + (low ? 0.8 : -0.05)) { if (v.land) pull(b, v, [m.ux, m.uz]); else say('There is no room up there.'); }
+    if (m.k === 'wall') { m.shut = low && b.y - y0 < 0.002 ? (m.shut || 0) + dt : 0; if (m.shut > 0.6) { say('The roof is in the way.'); wait = 0.6; return end('air', -m.ux * 1.4, 0, -m.uz * 1.4); } }      // a wide roof overhead, no edge in reach
     return { base: 'climb', anim: 'climb', speed: Math.min(1, Math.hypot(mx, mz)) * sp, cost };
   }
-  return { step, stop() { m = null; push = 0; }, get now() { return m ? m.k : null; }, get push() { return push; } };
+  return { step, stop() { m = null; push = 0; }, get now() { return m ? m.k : null; }, get push() { return push; },
+    /** The edge under the hands: { x, y, z, ux, uz }, or null. */
+    get edge() { const L = !m ? null : m.k === 'hang' ? m.v.lip : m.k === 'pull' && m.t < 0.62 ? m.lip : null; return L && { x: L.x, y: L.y, z: L.z, ux: m.ux, uz: m.uz }; } };
 }

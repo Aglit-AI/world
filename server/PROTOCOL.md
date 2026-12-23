@@ -55,7 +55,7 @@ none has space (within `maxRooms` and `roomsPerIp`). A shared world has nobody w
 `chat` there reaches people near the speaker (40 m, kept until 46 m; the server decides, from the positions it holds) or, with `to: friends`, players who came by the same invite (`join` with `with`).
 Free text is never stored or logged. Web addresses, emails and phone numbers are hidden, and common slurs and plain threats are refused. That filter reads single words only: it misses other languages,
 new spellings, meaning, and words spread over several lines. Mute, hide and report are the real defence. A mute is kept by address for 6 hours, so it also covers others at that address.
-Names are cleaned of markup and contact details. Hosted limits: 16 connections in all, 8 per world, 4 per address (IPv6 per /64), 3 worlds opened per address.
+Names are cleaned of markup and contact details. Guests use the fixed #TRAV tag. Name collisions add a number before the tag, starting at 2. Signed-in players can reserve a name and choose a custom tag. Hosted limits: 16 connections in all, 8 per world, 4 per address (IPv6 per /64), 3 worlds opened per address.
 
 *me* = `prof`, `open`, `hero` (hero id on the field), `x`, `z` (where the save puts the hero).
 * `prof`: one row per **unlocked** hero `{ id, lv, w: [weaponId, level, design?] \| null, c: [relicId, level] \| null, s: [relicId, level] \| null, sk, ul }`
@@ -75,7 +75,7 @@ Room codes are 8 letters from `NET.CODE_ALPHABET`.
 `door { shut?, fresh? }`: `shut` 1 lets nobody new join (seated players and their `back` keep working), `fresh` 1 gives the room a new code so the old
 one stops working. Everyone hears `door { room, shut }`: keep the new code for `back`. 1 per second, shared with `remove`.
 
-*card* = `{ p slot, n name, l: [[heroIndex, level, weaponId | null]], h heroIndex, x, y, z, idle? 1, f? 1 (came by the same invite as you) }`. After `welcome` come a `mob` for every group nearby.
+*card* = `{ p slot, n name, l: [[heroIndex, level, weaponId | null, weaponType]], h heroIndex, x, y, z, idle? 1, f? 1 (came by the same invite as you) }`. Any hero may carry any weapon: its type decides reach, combo length and damage limits. After `welcome` come a `mob` for every group nearby.
 Everything known before a `welcome` (monsters, players) is to be thrown away: it always describes the whole state.
 
 ## 3. Snapshots (binary, 15 Hz)
@@ -104,26 +104,39 @@ Everything known before a `welcome` (monsters, players) is to be thrown away: it
 | `say` | `id` from `PHRASES` | `p`, `id` (the client shows its own words) | shared with `emote` |
 | `report` | `p` slot | nothing; enough reports from different players in a shared world remove that player (4002) and bar the address | 1/s, shared with `revive` |
 | `emote` | `id` from `EMOTES` | `p`, `id` | burst 3 |
-| `fit` | what others can see on a player, each part whole: `l?` wardrobe looks per hero, `w?` forged weapons per hero as `[shape, wrap, head colour, trim colour, element]`, `f?` fishing `0` or `[phase 1 waiting·2 bite·3 fight·4 catch held up, x, y, z, fish id]` within 40 m | `p` and the cleaned parts, to the others; a player's card carries the same as `ft` (`src/wardrobe/relay.js`). It changes no fight, drop or money | 3/s, burst 8 |
+| `emo` | `n`: the place of a drawing in `src/gestures/faces.js` | `p`, `n` to players within 110 m | 1/s, burst 4 |
+| `gest` | `a`: `do`, `ask`, `yes`, `no`, with `id` of a movement and `to` a seat | see `src/gestures/relay.js` | 2/s, burst 6 |
+| `carshiv` | `l` seconds late 0 to 600, `h` 1 while somebody holds Carshiv up | the same to the others; see `src/carshiv/relay.js` | 2/s, burst 8 |
+| `bike` | somebody holds up one of the two on bikes: `i` 0·1 which, `l` ≤ 900 seconds late, `h` 0·1 still held | `i`, `l`, `h` to everybody; never later than the time that has really passed; told again to whoever comes in | 2/s, burst 8 |
+| `whit` / `wfeed` / `wpet` | a hit on a wild animal `i, k, h, el, n, f` · food `f` offered to animal `i` · the pet with me `k?, b?` | `wild` with `a`: `all`, `hit`, `won`, `fed`, `mine`, `back`, or `no` to the asker (`server/wilds.mjs`); `wpet` to the others and `pt` on the card | as weapon hits · 1/s, burst 3 · 0.5/s, burst 4 |
+| `wmove` | `l`: up to 12 `[animal, x, z]`, tenths of a metre from its place: animals my game decides for | `wild` with `a: 'at'` and the same `l` to players within 130 m; one game at a time per animal | 7/s, burst 14 |
 | `vil` | `a` found·site·drop·give·mend·take·name·rule·trust·leave and its fields: player villages in the shared worlds (list at the top of `server/village.mjs`) | `vil` with `a`: `all`, `one`, `gone`, `built`, `raid`, `no` with words to show, and the numbered `new`, `gave`, `gift`: only then does the game take or add materials | 2/s, burst 10; 240 materials an hour |
+| `fit` | what others can see on a player, each part whole: `l?` wardrobe looks per hero, `w?` forged weapons per hero as `[shape, wrap, head colour, trim colour, element]`, `f?` fishing `0` or `[phase 1 waiting·2 bite·3 fight·4 catch held up, x, y, z, fish id]` within 40 m | `p` and the cleaned parts, to the others; a player's card carries the same as `ft` (`src/wardrobe/relay.js`). It changes no fight, drop or money | 3/s, burst 8 |
 | `shape` | `s` a creature id (`src/shapes/ids.js`) or 0 for the hero, `k?` a slime's look, cleaned again, its name dropped | `p`, `s`, `k?` to the others; a player's card carries the same as `sh`. Only what is seen changes | 1/s, burst 5 |
 | `ride` | `k?` Cat Horse look (`src/mount/look.js`, cleaned again, its name dropped), `r` 0 at home · 1 riding · 2 out | `p`, `k`, `r` to the others; a player's card carries the same as `rd` | 2/s, burst 4 |
+| `vh` | my hero `h` hit villager `i`: `k` action kind, `el`, `n` damage, `f` 1 when critical, `y` where the blow pushes | `vh` with `a`: `all` to a newcomer, then to everyone `hit`, `down` (back in `ms`), `mend`, `back`, or `run` for a child, who is never hurt (`src/townlife/referee.js`). `saw`: who saw a villager killed and comes after the culprit `p`, only shouts or runs; `calm`: that is over. The culprit sends `b: 1` after a fair beating. One health and one return for all; same damage limits as monsters; nothing is paid | as weapon hits |
 | `tp` | `why`, `x`, `z`, `p?` | `p`, `x`, `y`, `z` (snap, do not glide) | 1 per 2.5 s, burst 2 |
-| `revive` | `p` slot of a fallen player within 6 m | `p` who gets up, `by` (to everyone; the fallen one's own client stands its party up) | 1/s, burst 4 (shared with the next two) |
+| `revive` | `p` slot of a fallen player within 6 m, after kneeling there (player flag 64, `LIFT`) for `LIFT_TIME` seconds; the server counts them | `p` who gets up, `by` (to everyone; the fallen one's own client stands its party up) | 1/s, burst 4 (shared with the next two) |
 | `mark` | `x`, `z` | `p`, `x`, `z` (to the sender too): a pointer on the map and in the world | |
 | `lure` | `l: [monster ids]`, `x`, `z` | same, to the clients that simulate them: a decoy calls these monsters for about a second | ½ each |
 | `heal` | `id` from `src/potions/list.js`, `x?`, `z?` where a flask lands | `p`, `id`, `x?`, `z?`, `on?` 1 a later part, `n?` parts to come, `l: [[slot, share, benched?]]`: these players' heroes gain this share of full health. Or, to the sender alone, `healno { id, code: rest·full·far·down, left? }`: not used | per group of potions, 14 or 20 s |
+| `jichen` | nothing: please heal us (server/healer.mjs) | `p`, `l: [slot]` whose whole parties are well again, or `no: 'rest' \| 'fight' \| 'far' \| 'down'`, `left?` seconds |
+| `ff` | `on` 1 or 0: friendly fire on or off | `p`, `on`, `in?` seconds until it counts, `left?` (only to the asker) refused, it stays on for so many seconds. A card with `d: 1` has it on | 4/s |
+| `blow` | `p` whom, `k` move, `h` hero, `i` step, `n` which blow of it (-1 its lasting area). No amount | to the one who is hit: `n` number, `p` by whom, `k`, `h`, `f` share of full health, `w` 1 heavy, `x`, `z` push | each blow of a move once per player |
+| `guard` | `k` 0 parry pressed, 1 dash: friendly fire believes only presses it saw | | about 1/s |
+| `took` | `n` that number, `r` 0 hit, 1 dodged, 2 parried (friendly fire: the last two only with a `guard` in time) | as `struck`: `p` by whom, `q` whom, `r`, `f`; to `q` also `h`, `l` what that hero has left. `fell { p, q, h, out }`: hero `h` of `q` is down in this friendly bout | one per `blow` heard |
 | `ping` | `c` any number | `pong { c, now }` | 2/s |
 | `leave` | | closes with 1000 | |
 
 Healing skills need no message: they follow from an accepted `act` and arrive as `heal` with `id` skill or ult (`server/heals.mjs`).
 
 Server only: `in { …card }` joined · `out { p, why: left·lost·removed }` · `idle { p, on }` connection lost / back (seat still held) ·
-`env { h, d, w: { biome: weatherId }, at }` on change and every 10 s (each biome has its own weather: use the one the hero stands in;
-advance `h` locally by 24/840 h per second) · `fix { x, y, z }` your position was refused: **put the hero there at once**.
+`env { h, d, w: { biome: weatherId }, f: { biome: [was, since] }, at }` on change and every 10 s; `f` only while a weather is changing (100 s: `src/daylight/blend.js`) (each biome has its own weather: use the one the hero stands in;
+advance `h` locally with `advance()` from `src/daylight/clock.js`: hours are not equally long) · `fix { x, y, z }` your position was refused: **put the hero there at once**.
 
 `tp.why`: `lamp` (within 9 m of any Waylamp; also for respawning) · `home` (world spawn) · `friend` (`p` = slot, within 9 m of them) · `safe` (≤ 80 m, back to
-`safeX/safeZ`) · `free` (sandbox only; sandbox rooms also take `time { h }`). **Send it before the next state message** or the jump is undone.
+`safeX/safeZ`) · `free` (anywhere on the island, in every room: the game's own jumps use it, such as leaving a temple, stepping out of the house or travelling to a place on the map; it moves only the sender, 1 a second). **Send it before the next state message** or the jump is undone.
+`time { h }` sets the hour for everybody in the room and is taken in sandbox rooms only (`--sandbox`); everywhere else it is ignored without an answer.
 Text is stripped of control, bidirectional and invisible characters and cut to length. It is *not* HTML-escaped: show it with `textContent` only.
 
 ## 5. Monsters
@@ -171,9 +184,9 @@ Each room has its own land, copied from the default map on the room's first chan
 
 | Client → server | Fields | Notes |
 |---|---|---|
-| `bld` | `open: 1 \| 0` | the build view opened or closed → `bldwho` to the room (on only where building is on and the player is within 48 m of the area) |
+| `bld` | `open: 1 \| 0` | the build view opened or closed → `bldwho` to the room (on only where building is on) |
 | `bld` | `s: 1 \| 0` | a stroke starts or ends: one undo step |
-| `bld` | `n`, `op` | one change, within 48 m of the player → `bldset` to everyone in the same room |
+| `bld` | `n`, `op` | one change, within 60 m of the player → `bldset` to everyone in the same room |
 | `bld` | `want: 1` | send the whole map again (costs 10) |
 | `bldundo` | `redo: 0 \| 1` | undo or redo one of this player's own steps (costs 2) → `bldsteps` |
 
@@ -192,6 +205,43 @@ Undo belongs to one player in one room (40 steps) and is forgotten on leaving or
 that room's land (`buildScope` in rooms.mjs). Nothing is written to disk: a room's land and its last 10 versions live in memory until the room closes; the default
 map changes only through Allen's own export and `tools/map-default.mjs`.
 
+### Visits at home (server/visits.mjs, HOME.md "Guests")
+
+All are `{ t: 'visit', a, … }`. From a client: `home` `{ i, n, d }` piece i of n of the own house (JSON as saved, 7000 characters a piece,
+120000 in all; checked with the rules of the save) · `ask` `{ p }`, `{ name }` or `{ near: 1 }` · `yes` / `nope` `{ p }` answers an invitation
+of seat p · `code` `{ c }` goes in with a code · `out` leaves · `bye` `{ p }` sends a guest home · `at` `{ x, y, z, w yaw, v speed, s state, f }`
+where one stands in the house.
+
+From the server: `open` `{ c code, max }` · `ask` `{ p, n, ms }` · `sent` `{ l }` · `yes` / `nope` `{ p }` · `home` `{ p, n, s house }` on arrival and after
+changes · `who` `{ p owner, l guests }` · `end` `{ m }` · `go` `{ room, with, c }` the house is in another open world: join it, then send `code` · `no` `{ m }`.
+
+While a player is in a house with company, their snapshots hold the company at 15 Hz, with places in the house and without the HOME flag.
+Everybody else still sees the waiting seat. Nearby words are heard by the company.
+
+### Time powers and the bell yards (server/hours.mjs, src/hours/HOURS.md)
+
+One message, `hr`, with `a` for what it is about. Up: `note {x,z}`, `keep {k,i}` (a yard's thing or an invention), `hang {x,y,z,r}`, `drop`, `ring {y,n}`, `push {i,r}`, `mine {on}`. Down: the same acts for everybody, `y` for where a yard's things are, `wax` for what is left, `no {why}` for a refusal.
+
+The server runs the yards and writes down every path itself: a player only names a thing and a place, never a path or a speed. Limits: one note and one double each, wax and a rest between uses, reach, a kept moment fades. Players are never slowed, moved or held. Monsters slow for a moment, bosses hardly, and shrug off the next notes. Another player's invention only after its owner said yes (`mine`), and never with somebody else in it. Check: `node server/hourscheck.mjs`.
+
+### Making, mending and breaking (src/craft/referee.js, GEAR.md)
+
+One message, `gear`. Up: `{ k: made·mend·broke, w: weapon·armour·tool, id, d?, v?, i? }`: `d` the design of a player's own weapon, `v` the wear the
+client shows in thousandths, `i` the number of the question. Down, to the sender alone: `{ i, k, l: [[item, n]] }` what it costs, or what a break gives
+back; or `{ i, no: far·fight·rate·none }`. Limit 1/s, burst 6. Every amount comes from the tables in `src/craft/`; amounts in a message are ignored.
+
+The server checks: that the thing exists and can be made; that a design holds only known parts (it works out the id itself); that a repair happens at a
+forge, a cookpot or a camp and at least 6 s after the last blow; and the wear of weapons, which it counts from the blows it accepted. `v` can only make a repair dearer.
+A weapon used for three times its life without a repair, a break or a new one strikes like the hero's starting weapon until then.
+
+**What the server cannot check yet.** The satchel is kept by the player's own game and save, so the server does not know:
+whether the player holds the materials for something made or mended, or whether they were really taken;
+whether a broken thing was really given up, or the half that comes back was added only once;
+whether a weapon named in `prof` was ever made (its strength is worked out from its parts, so it is never stronger than those parts allow);
+the wear of armour and tools, how many of the same weapon somebody owns, and what `made` or `broke` claims, which reset its count.
+A changed client can therefore own materials it did not earn. It cannot give them to others through this message, get more strength than the best
+gear has, or make the server run or store anything it sent. Closing this needs satchels kept by the server.
+
 ### Inventions that move (src/invent/referee.js, INVENT.md)
 
 One message, `inv`, with `a` for what it is about; every form is listed at the top of `src/invent/referee.js`. A design is a list of rows of nine whole numbers,
@@ -200,6 +250,22 @@ Exactly one player moves an invention, its *mover*: who drives it, else its owne
 about 12 times a second; the server checks speed (18 m/s, a small reserve), height (45 m), distance to the mover and between the parts, and sends `back` when they cannot be.
 Limits: 24 parts and 12 moving pieces each, 3 inventions and 6 loose parts and 48 parts in all per player, 24 inventions and 160 parts per world. Ten minutes with nobody near, and it is put away.
 What a player owns and pays for stays in their own save, as with all materials.
+
+### Skiffs and ice (src/sea/referee.js, src/sea/SEA.md)
+
+One message, `sea`, with `a` for what it is about; every form is listed at the top of `src/sea/referee.js`. A player asks to call a skiff, board, step off or freeze and sends no more
+than a direction or a skiff's number: place, size, lifetime and count are the server's. A skiff is where its helm's 15 Hz position is; passengers are put on their seats whatever they send.
+`seaStep` is asked about every position: over water deeper than 1.7 m nobody stands except aboard, on ice or on something in `room.decks`. A skiff goes 13.2 m/s at most and only where it floats.
+Limits: one skiff per player, four aboard, gone after 4 minutes empty; ice 10 m long, 15 s, one per 2.2 s (burst 2), 6 per player, 24 per world, none near houses, arenas or the village.
+
+### Great beasts together (server/hunts.mjs, src/hunts/, HUNT.md)
+
+One hunter's page, the leader, moves the beast; the other pages follow it. The server names the leader (the taker first, another hunter after 2.5 s of silence) and keeps the health, the last stand, the wear behind broken parts, the length of a trap and who is paid. A page's word is cleaned by `src/hunts/wire.js` and held to the beast's own numbers.
+
+- Client: `hopen` (I took a writ; asked again for the same beast it gives the same hunt as it stands), `hjoin`, `hleave`, `hpos` (leader only: place, state, attack, aim, parts), `hhit` (a blow with its wear and tolls), `hdo` (a tool used, a trap sprung, a blow turned).
+- Server: `hunt`, `hin`, `hparty`, `hhp`, `hpos`, `htg`, `hh` (to the leader), `hdo`, `hend`, `hreward` (paid to each helper alone, kept until confirmed).
+- Limits: four to a hunt, four hunts to a room; join within 40 m, strike within 45 m; one blow takes at most 5 % of the health, one hunter at most 1.2 % a second with 10 % saved up; every further hunter adds half the beast's health.
+- A leader is held to the beast: 22 m a second (40 m saved up), at most 90 m from its grounds and the ways between them, 1.2 new attacks a second, no last blow above half health, mending only asleep or eating, and it cannot shorten the time. One that leads it off its grounds, or lets a hurt beast go 40 s without an attack, loses the lead and is asked last from then on.
 
 ## 6. Flows
 

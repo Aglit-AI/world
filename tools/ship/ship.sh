@@ -91,7 +91,7 @@ check)
   git archive "$commit" | tar -x -C "$work/src"
   cd "$work/src"
   echo "Checking $short"
-  git -C "$root" ls-tree -r --name-only "$commit" | grep -E '\.m?js$' | xargs -P 2 -n 20 node --check
+  git -C "$root" ls-tree -r --name-only "$commit" | grep -E '\.m?js$' | xargs -P 4 -n 1 node --check   # node checks one file per call
   for v in validate validate-systems validate-hunt; do
     node "tools/$v.mjs" > "$work/$v.log" 2>&1 || { tail -n 40 "$work/$v.log"; fail "tools/$v.mjs failed."; }
     echo "  ok    tools/$v.mjs"

@@ -142,7 +142,7 @@ try {
 
   part('Refusals');
   const n0 = B.count('bldset');
-  A.send({ t: 'bld', n: s1.n, op: { t: 'lift', x: s1.x, z: s1.z, r: 2, n: 9, s: 1 } });       // Bo's spot, far from Ana
+  A.send({ t: 'bld', n: s2.n, op: { t: 'lift', x: s2.x, z: s2.z, r: 2, n: 9, s: 1 } });       // Cy's spot, 120 m from Ana (the reach is 60 m)
   await until(() => A.got('bldno', (m) => m.code === 'far'));
   check('a change far from the player is refused and the true map is sent back', A.got('bldno', (m) => m.code === 'far') && A.count('bldmap') >= 2);
   A.send({ t: 'bld', n: s0.n, op: { t: 'eval', code: 'alert(1)', x: s0.x, z: s0.z } });

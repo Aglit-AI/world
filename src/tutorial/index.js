@@ -160,6 +160,7 @@ export function update(dt) {
   if (!G || G.mode === 'title' || G.mode === 'boot') return;
   if (armed && !held && G.mode === 'play') { armT -= dt; if (armT <= 0) { const a = armed; armed = ''; if (a === 'new') start({ fresh: true }); else { back = true; unlock(); dirty = true; } } }
   if ((placeT -= dt) <= 0) { placeT = 0.5; place(!!(home && home.tending)); if (running && ((G.intent && G.intent.device) || 'kbm') !== device) { labels(); dirty = true; } }
+  if (G.mode === 'menu') { paint(null); dirty = true; return; }                 // the card waits behind any window (hints.js)
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) { paint(null); return; } if (dirty) { dirty = false; paint(model()); } return; }
   if (!running && !back) return;
   if (G.mode !== 'play' && G.mode !== 'dialogue') { paint(null); dirty = true; return; }

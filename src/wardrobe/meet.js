@@ -62,8 +62,8 @@ DIALOGUES.lucas_idle = Object.assign(lines(() => [
 if (!QUESTS.mq0) {
   QUESTS.mq0 = {
     id: 'mq0', type: 'main', chapter: 0, next: 'mq1', name: 'Meet the Creator', giver: 'lucas_npc', requires: null, autoStart: true,
-    summary: 'Someone on Lamp Lane makes things out of words. He is waiting a few steps from where you woke.',
-    steps: [{ text: 'Speak with Lucas on Lamp Lane', objectives: [{ type: 'talk', npc: 'lucas_npc', dialogue: 'mq0_lucas' }] }],
+    summary: 'Someone on Dwamp Lane makes things out of words. He is waiting a few steps from where you woke.',
+    steps: [{ text: 'Speak with Lucas on Dwamp Lane', objectives: [{ type: 'talk', npc: 'lucas_npc', dialogue: 'mq0_lucas' }] }],
     rewards: {},
   };
   QUEST_ORDER.unshift('mq0');

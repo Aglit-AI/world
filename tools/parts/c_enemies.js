@@ -49,7 +49,7 @@ const ENEMY_BASE = {
     drops: [{ id: 'cracked_mask', chance: 0.6, min: 1, max: 2 }, { id: 'lamp_oil', chance: 0.35, min: 1, max: 1 }],
     model: { kind: 'gloomkin', scale: 1.0, colors: GLOOM_COLORS, prop: 'lampClub',
       notes: 'Knee-high soot-indigo imp, round body, stubby limbs, two bent-wick horns, white ceramic mask with one glowing slit eye. Waddles; hops when excited.' },
-    desc: 'Small, masked and fond of anything that glows. They steal lamp oil and unscrew Waylamps for the fun of it.',
+    desc: 'Small, masked and fond of anything that glows. They steal dwamp oil and unscrew Waydwamps for the fun of it.',
   },
   gloomkin_slinger: {
     id: 'gloomkin_slinger', name: 'Gloomkin Slinger', tag: 'gloomkin', ai: 'ranged', element: null, keepRange: 11,
@@ -61,7 +61,7 @@ const ENEMY_BASE = {
     ],
     drops: [{ id: 'cracked_mask', chance: 0.5, min: 1, max: 2 }, { id: 'lamp_oil', chance: 0.5, min: 1, max: 2 }],
     model: { kind: 'gloomkin', scale: 0.95, colors: GLOOM_COLORS, prop: 'sling', hat: 'funnel',
-      notes: 'Same imp wearing an upturned lamp-funnel as a hat, twirling a sling.' },
+      notes: 'Same imp wearing an upturned dwamp-funnel as a hat, twirling a sling.' },
     desc: 'Prefers to stay well back and express itself with rocks.',
   },
   gloomkin_lampbreaker: {
@@ -77,8 +77,8 @@ const ENEMY_BASE = {
     drops: [{ id: 'cracked_mask', chance: 1, min: 3, max: 5 }, { id: 'skyiron_ore', chance: 1, min: 1, max: 3 }, { id: 'lore_leaf', chance: 0.6, min: 1, max: 1 }, { id: 'gleam_dust', chance: 0.4, min: 1, max: 2 }],
     starseeds: 2,
     model: { kind: 'gloomkin', scale: 2.1, colors: { body: '#241e3a', belly: '#3d3560', mask: '#f4efe6', eye: '#ff8a3a', accent: '#c9b8ff' }, prop: 'lampPost', masks: 2,
-      notes: 'A hulking Gloomkin with a second mask on its shoulder, dragging an uprooted lamp-post.' },
-    desc: 'What a Gloomkin becomes after its hundredth stolen lamp. Leads the others, loosely.',
+      notes: 'A hulking Gloomkin with a second mask on its shoulder, dragging an uprooted dwamp-post.' },
+    desc: 'What a Gloomkin becomes after its hundredth stolen dwamp. Leads the others, loosely.',
   },
   // ------------------------------------------------------------ Shellbacks
   shellback_bulwark: {

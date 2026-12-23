@@ -53,6 +53,10 @@ r = play(house, { jumps: [(b) => b.z > 1.3], secs: 5, until: (b) => b.z > 4.9 })
 r = play(house, { jumps: [(b) => b.z > 1.3], secs: 9 }); ok('and down on the other side', r.b.z > 8.5 && r.b.y === 0 && !r.inside);
 r = play([box(0, 5, 4.4, 3.4, 0, 3.1, 3.4, 'roof', { ridge: 'x', rise: 3.6 })], { z: 2, speed: 2, jumps: [0.8], secs: 1.6 }); ok('jumping under a roof hits the ceiling, not the outside', r.maxY < 1.6 && r.b.z > 3 && r.b.z < 6, r.maxY.toFixed(2));
 
+const pile = [box(0, 0.47, 1.25, 0.475, 0, -Infinity, 1.0, 'thing'), box(0, 4.55, 3.05, 3.55, 0, -Infinity, 3.1), box(0, 4.55, 3.4, 3.56, 0, 2.8, 3.1, 'roof', { ridge: 'z', rise: 4.5 })];
+for (const near of [0.6, 0.9, 1.2, 1.5]) { r = play(pile, { jumps: [(b) => b.z > -near], secs: 5, until: (b) => b.y > 4.5 }); ok('up the gable of a house from behind a wood pile, jumping ' + near + ' m before it', r.b.y > 4.5 && !r.inside, r.b.y.toFixed(1) + ' m, ' + r.seen); }
+r = play([box(0, 3, 4, 2, 0, -Infinity, 6), box(0, 0, 4, 2.5, 0, 2.5, 2.9, 'roof')], { jumps: [0.6], secs: 5 }); ok('under a wide awning the hands let go and say why', r.b.y < 0.1 && r.said.includes('The roof is in the way.'), r.b.y.toFixed(1) + ' m');
+
 console.log('\nNobody gets stuck or falls through');
 let stuck = 0, fell = 0, N = 0; for (let k = 0; k < 400; k++) {
   const f = (n) => { const q = Math.sin(k * 12.9 + n * 78.2) * 43758.5; return q - Math.floor(q); }, L = []; for (let n = 0; n < 5; n++) { const h = 0.3 + f(n) * 5; L.push(f(n + 9) < 0.7 ? box(f(n + 20) * 8 - 4, f(n + 30) * 8, 0.2 + f(n + 40) * 2, 0.1 + f(n + 50) * 2, f(n + 60) * 3, -Infinity, h) : round(f(n + 20) * 8 - 4, f(n + 30) * 8, 0.3 + f(n + 40) * 1.5, -Infinity, h)); }
@@ -66,4 +70,13 @@ ok('over it: fine', !through(S, at(0, 2.6, -0.7), at(0, 2.6, 0.7)));
 ok('beside it: fine', !through(S, at(0, 0, -0.65), at(3, 0, -0.65)) && !through(S, at(4.8, 0, -0.7), at(5.5, 0, 0.1)));
 ok('through a fence on foot: refused', !!through(S, at(9.4, 0, 0), at(10.6, 0, 0))); ok('vaulting it: fine', !through(S, at(9.4, 0.5, 0), at(10.6, 0.9, 0)));
 ok('into a house: refused', !!through(S, at(30, 0, 1.4), at(30, 0, 3))); ok('out of one: let go', !through(S, at(30, 0, 5), at(30, 0, 1)));
+
+console.log('\nRamps');
+const slope = () => [box(0, 2, 2, 2, 0, -0.02, 0, 'wall', { tilt: 3, thick: 0.3 }), box(0, 6, 2, 2, 0, 2.8, 3, 'wall')];
+r = play(slope(), { z: -2, speed: 9, secs: 1.1, until: (b) => b.z > 6 }); ok('up at full speed onto the floor behind it, no vault', Math.abs(r.b.y - 3) < 0.05 && r.seen === '' && !r.inside, r.b.y.toFixed(2) + ' m, ' + r.seen);
+r = play([box(0, 2, 2, 2, Math.PI, -0.02, 0, 'wall', { tilt: 3, thick: 0.3 })], { z: 3.8, wish: () => [0, -1], secs: 0.1 }); ok('under its high end there is room', !r.inside);
+r = play([box(0, 2, 2, 2, Math.PI, -0.02, 0, 'wall', { tilt: 3, thick: 0.3 })], { z: -2, secs: 1.5 }); ok('from the high side one gets under it until the head meets it', r.b.y < 0.05 && r.b.z > 0.6 && r.b.z < 3, r.b.z.toFixed(2));
+const rs = createStore(); rs.add(slope()[0]); const RS = createSolids([rs]);
+ok('server: up, down and under a ramp: fine', !through(RS, at(0, 0, -0.3), at(0, 1.2, 1.6)) && !through(RS, at(0, 3, 4.1), at(0, 1.6, 2.1)) && !through(RS, at(-2.6, 0, 3.7), at(2.6, 0, 3.7)));
+ok('server: through its low side: refused', !!through(RS, at(-2.4, 0, 1.4), at(2.4, 0, 1.4)));
 console.log('\n' + good + ' ok, ' + bad + ' failed'); process.exit(bad ? 1 : 0);

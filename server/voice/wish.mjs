@@ -2,7 +2,7 @@
 // Reads a wish about clothes ("make her coat dark green with gold trim") into the wardrobe's own form. The model is asked for lines of
 // "field = value" and nothing else counts: readForm keeps only fields this hero has and values from the fixed lists, and cleanLook
 // (src/wardrobe/look.js) checks the result once more, here and again in the page. No text of the model ever goes further than this file.
-import { EXTRAS, FIELDS, PLACES, cleanLook } from '../../src/wardrobe/look.js';
+import { EXTRAS, FIELDS, PARTS, PART_NAME, PLACES, SHAPES, TINT, cleanLook } from '../../src/wardrobe/look.js';
 import { readWish } from '../../src/wardrobe/words.js';
 import { PALETTE } from '../../src/creator/objects.js';
 
@@ -27,14 +27,15 @@ const plain = (t) => t.replace(/\s+/g, ' ').replace(/[“”"]/g, '\'').replace(
 
 /** The job for the model. Only the last part is the player's text, and it is only ever a wish to read. */
 export function wishForm(hero, text) {
-  const has = FIELDS[hero].map(([f]) => f), ex = (wish, o) => 'Wish: ' + wish + '\n' + Object.entries(o).filter(([f]) => has.includes(f) || own(EXTRAS, f)).map(([f, v]) => f + ' = ' + v).join('\n');
+  const has = FIELDS[hero].map(([f]) => f), ex = (wish, o) => 'Wish: ' + wish + '\n' + Object.entries(o).filter(([f]) => has.includes(f) || own(EXTRAS, f) || own(SHAPES, f)).map(([f, v]) => f + ' = ' + v).join('\n');
   const system = 'You fill in a clothes form. Read the wish and answer only with lines of the form: field = value\n'
     + 'Fields for colours: ' + FIELDS[hero].map(([f, label]) => f + ' (' + label.toLowerCase() + ')').join(', ') + '. Coat, jacket, tunic, top and dress all mean main.\n'
     + 'Colours: ' + Object.keys(PALETTE).map((c) => c + (SAID[c] && SAID[c] !== c ? ' (' + SAID[c] + ')' : '')).join(', ') + '.\n'
     + 'Fields for small things: ' + PLACES.map((p) => p + ' (' + PLACE[p] + '): ' + Object.entries(EXTRAS[p]).map(([id, label]) => id + ' (' + label.toLowerCase() + ')').join(', ')).join('; ') + '.\n'
-    + 'Write one line for every part the wish names, and none for parts it does not name. A mood or a theme names no parts: then choose colours that fit it for hair, main and trim. Use the value words exactly as listed. If the wish has nothing to do with looks, answer: none\n\n'
-    + [ex('indigo coat and walnut boots', { main: 'indigo', shoes: 'walnut' }), ex('red hair, a white jacket and round glasses', { hair: 'red', main: 'white', face: 'rounds' }), ex('like a snowy night', { hair: 'ice', main: 'night', trim: 'white' }), ex('a cosy fire', { hair: 'amber', main: 'ember', trim: 'gold', scarf: 'red' }), ex('a quiet forest', { main: 'pine', trim: 'sage', shoes: 'oak', hat: 'leaves' }), 'Wish: tell me a joke\nnone'].join('\n\n');
-  return { system, turns: [], text: 'Wish: ' + plain(text), max: 90, temperature: 0 };
+    + 'Fields for new shapes: ' + PARTS.map((p) => p + ' (' + PART_NAME[p].toLowerCase() + '): ' + Object.entries(SHAPES[p]).map(([id, label]) => id + ' (' + label.toLowerCase() + ')').join(', ')).join('; ') + '.\n'
+    + 'Write one line for every part the wish names, and none for parts it does not name. A mood or a theme names no parts: then choose colours that fit it for hair, main and trim, and one or two shapes. Use the value words exactly as listed. If the wish has nothing to do with looks, answer: none\n\n'
+    + [ex('indigo coat and walnut boots', { main: 'indigo', shoes: 'walnut' }), ex('red hair, a white jacket and round glasses', { hair: 'red', main: 'white', face: 'rounds' }), ex('like a snowy night', { hair: 'ice', main: 'night', trim: 'white' }), ex('a cosy fire', { hair: 'amber', main: 'ember', trim: 'gold', scarf: 'red', coat: 'puffer' }), ex('a quiet forest', { main: 'pine', trim: 'sage', shoes: 'oak', hat: 'leaves', cape: 'hood' }), 'Wish: tell me a joke\nnone'].join('\n\n');
+  return { system, turns: [], text: 'Wish: ' + plain(text), max: 110, temperature: 0 };
 }
 
 /** What the wish says outright, a colour close to a part: { look, need, named, whole }. whole: nothing is left for the model to work out.
@@ -52,7 +53,7 @@ export function outright(hero, text) {
  *  the model may complete (a part without a colour, a colour without a part) but never change. */
 export function readForm(hero, answer, said = null) {
   const raw = {};
-  for (const l of String(answer).toLowerCase().split('\n').slice(0, LINES)) { const m = /^[\s\-*•]*([a-z]{2,8})\s*(?:\([^)]{0,30}\)\s*)?[=:]\s*([a-z]{2,10})\b/.exec(l); if (m) raw[m[1]] = m[2]; }
+  for (const l of String(answer).toLowerCase().split('\n').slice(0, LINES)) { const m = /^[\s\-*•]*([a-z]{2,8})\s*(?:\([^)]{0,30}\)\s*)?[=:]\s*([a-z]{2,10})\b/.exec(l); if (m) raw[own(TINT, m[1]) && own(PALETTE, m[2]) ? TINT[m[1]] : m[1]] = m[2]; }      // "coat = pine" can only mean the coat's colour
   let look = cleanLook(hero, raw);
   if (said && Object.keys(said.look).length) {
     const used = new Set(Object.values(said.look));

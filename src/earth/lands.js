@@ -1,0 +1,61 @@
+// =============================================================================
+// Aglitica: earth/lands.js — the lands of the wide world, as plain data. No three.js, no DOM: browser and server read the same file.
+// Metres in the game's own coordinates (+x east, +z south; the first island, Lumenreach, keeps -600..600 exactly as it was).
+//   LANDS   which coasts make a land, how far it drifted (dx, dz), its name, whether it is open to sail to yet
+//   OPEN    the part of the sea that is clear. Outside it stands the Hem Fog: closed lands stay hidden until they are good (WORLD.md)
+//   PLACES  settlements and landmarks: found on foot or by boat, kept in the save as G.world.areas
+//   PADS    level ground under them; PATHS trodden earth between them
+// =============================================================================
+import { PLOTS, boxesOf, plotLands, plotPlaces, plotPaths } from './plots.js';
+
+export const M_PER_DEG = 30;
+export const LAT0 = -16.7;                 // this latitude lies on z = 0: Lumenreach sits in the great western gulf
+export const LANDS = {
+  honeystone: { name: 'Honeystone', coasts: ['africa', 'madagascar'], dx: 1060, dz: 0, open: true, line: 'Gold grass on stone that grew in six-sided steps. The wind plays it.' },
+  rainmantle: { name: 'Rainmantle', coasts: ['southam'], dx: -300, dz: 0, open: true, line: 'A land under leaves so broad that the rain arrives a minute late.' },
+  windlea: { name: 'Windlea', coasts: ['northam'], dx: -300, dz: -60, open: false },
+  cloverholm: { name: 'Cloverholm', coasts: ['eurasia', 'britain', 'japan'], dx: 1060, dz: -90, open: false },
+  farsteps: { name: 'The Farsteps', coasts: ['borneo', 'sumatra', 'newguinea', 'newzealand'], dx: 1060, dz: 0, open: false },
+  rustwater: { name: 'Rustwater', coasts: ['australia'], dx: 1060, dz: 0, open: false },
+  northhem: { name: 'Northhem', coasts: ['greenland'], dx: 200, dz: -90, open: false },
+  southhem: { name: 'Southhem', coasts: ['antarctica'], dx: 400, dz: 60, open: false },
+  ...plotLands(),
+};
+export const LAND_IDS = Object.keys(LANDS);
+/** The whole map, for the map screen: west, north, east, south. */
+export const WORLD_BOX = { x0: -5500, z0: -3150, x1: 6600, z1: 2250 };
+/** Clear sea: boxes that overlap. Beyond them the fog turns every boat and swimmer round. */
+export const OPEN = [
+  { x0: -2330, z0: -1010, x1: 640, z1: 900 },
+  { x0: -640, z0: -900, x1: 2160, z1: 900 },
+];
+/** The Mend: the line of arches down the middle of the world, from the north ice to the south ice. x at a given z. */
+export const MEND = { step: 118, half: 46, height: 62, x: (z) => -905 + 74 * Math.sin(z / 610 + 0.6) + 26 * Math.sin(z / 233) };
+export const PLACES = [
+  { id: 'e_waxwick', kind: 'town', land: 'honeystone', name: 'Waxwick', subtitle: 'Honeystone, the candle harbour', x: 1535, z: -152, r: 46 },
+  { id: 'e_comb', kind: 'mark', land: 'honeystone', name: 'The Humming Comb', subtitle: 'Honeystone', x: 1500, z: -342, r: 44 },
+  { id: 'e_goldstep', kind: 'wild', land: 'honeystone', name: 'Goldstep', subtitle: 'Honeystone', x: 1740, z: -185, r: 90 },
+  { id: 'e_drumleaf', kind: 'town', land: 'rainmantle', name: 'Drumleaf', subtitle: 'Rainmantle, the village under the leaves', x: -1528, z: -204, r: 46 },
+  { id: 'e_rainbowl', kind: 'mark', land: 'rainmantle', name: 'The Rain Bowl', subtitle: 'Rainmantle', x: -1812, z: -196, r: 50 },
+  { id: 'e_mosswade', kind: 'wild', land: 'rainmantle', name: 'Mosswade', subtitle: 'Rainmantle', x: -1535, z: 10, r: 80 },
+  { id: 'e_mend', kind: 'mark', land: '', name: 'The Mend', subtitle: 'Where the two halves of the world were stitched', x: -930, z: -40, r: 150 },
+];
+for (const p of PLOTS) OPEN.push(...boxesOf(p));
+PLACES.push(...plotPlaces());
+export const PLACE = Object.fromEntries(PLACES.map((p) => [p.id, p]));
+export const PADS = [
+  { x: 1535, z: -152, r: 34, fall: 22, h: 4.2 },
+  { x: 1500, z: -342, r: 17, fall: 20, h: 38 },
+  { x: -1528, z: -204, r: 34, fall: 22, h: 9 },
+  { x: -1812, z: -196, r: 17, fall: 24, h: 22 },
+  // landing moles: ground that reaches into the sea, so a boat has somewhere to stop
+  { x: 1530, z: -108, r: 4, fall: 5, h: 1.5 }, { x: 1530, z: -101, r: 4, fall: 5, h: 1.5 }, { x: 1530, z: -94, r: 4.5, fall: 6, h: 1.5 },
+  { x: -1497, z: -163, r: 4, fall: 5, h: 1.5 }, { x: -1493, z: -157, r: 4, fall: 5, h: 1.5 }, { x: -1489, z: -151, r: 4.5, fall: 6, h: 1.5 },
+];
+export const PATHS = [
+  [[1530, -112], [1534, -132], [1535, -152], [1548, -196], [1560, -250], [1548, -300], [1518, -332]],
+  [[1535, -152], [1508, -150], [1476, -146]],
+  [[-1498, -166], [-1510, -184], [-1528, -204], [-1552, -232], [-1570, -262]],
+  [[-1528, -204], [-1490, -214], [-1450, -222]],
+];
+PATHS.push(...plotPaths());

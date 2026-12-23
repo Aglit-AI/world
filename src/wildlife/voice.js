@@ -80,7 +80,7 @@ export function call(kind, x, z, k = 1, vol = 1) {
   if (!ac) return;
   const V = kind.voice, f = V.f * k, L = V.len / Math.sqrt(k), g = strip(x, z, (V.vol || 0.5) * vol * 0.6, 0.005, L, 0.15);
   if (!g) return;
-  (CALLS[V.kind] || CALLS.squeak)(g, f, L);
+  if (kind.call) kind.call(g, f, L, { osc, hiss }); else (CALLS[V.kind] || CALLS.squeak)(g, f, L);
 }
 /** Little extra sounds: 'pet' (a happy chirp), 'munch', 'pop' (an item dropped), 'snore', 'splash'. */
 export function sfx(name, x, z, vol = 1) {

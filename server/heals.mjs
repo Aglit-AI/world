@@ -12,6 +12,7 @@
 import { heightAt } from '../src/core.js';
 import { HERO_IDS } from '../src/data.js';
 import { NET } from '../src/net/protocol.js';
+import { boutHeal, boutLeft } from './duel.mjs';
 import { POTIONS, SKILL_HEALS } from '../src/potions/list.js';
 
 const SLACK = 350;          // ms of a rest forgiven: messages bunch up on a slow line
@@ -23,6 +24,7 @@ const flat = (a, x, z) => Math.hypot(a.x - x, a.z - z), r2 = (v) => Math.round(v
 const can = (q) => q.here && !q.dead && !q.away && q.hp > 0;
 /** Share of full health this player's hero still lacks, counting what was given and not yet reported back. */
 function lacks(q, now) {
+  const left = boutLeft(q, now); if (left !== null) return 1 - left;                     // friendly fire: the server's own count
   const m = (q.mends || []).filter((g) => now - g.at < FRESH && g.hero === q.hero); q.mends = m;
   return Math.max(0, 1 - q.hp - m.reduce((n, g) => n + g.f, 0));
 }
@@ -31,8 +33,14 @@ function give(q, share, now) {
   if (!can(q)) return 0;
   const sheet = q.prof.heroes[q.hero], f = r4(Math.min(share * ((sheet && sheet.mend) || 1), lacks(q, now)));
   if (f < LEAST) return 0;
-  q.mends.push({ f, at: now, hero: q.hero });
+  (q.mends || (q.mends = [])).push({ f, at: now, hero: q.hero });
+  boutHeal(q, q.hero, f, now);
   return f;
+}
+/** Everything this player lacks, for every hero of theirs (healer.mjs decided that they may have it). */
+export function mendAll(q, now) {
+  const f = r4(lacks(q, now)); if (f > 0) (q.mends || (q.mends = [])).push({ f, at: now, hero: q.hero });
+  q.prof.heroes.forEach((s, h) => { if (s) boutHeal(q, h, 1, now); });
 }
 function tell(room, x, z, msg) { const s = JSON.stringify(msg); for (const q of room.present()) if (flat(q, x, z) <= NET.SEE_PLAYER || q.slot === msg.p) q.link.raw(s); }
 /** Everybody within `radius`. `owner` also gets `benched` for the heroes not on the field. */
@@ -41,7 +49,7 @@ function circle(room, x, y, z, radius, share, now, owner = null) {
   for (const q of room.present()) {
     if (!can(q) || flat(q, x, z) > radius || Math.abs(q.y - y) > UP) continue;
     const f = give(q, share, now);
-    if (q === owner) l.push([q.slot, f, share]); else if (f) l.push([q.slot, f]);
+    if (q === owner) { q.prof.heroes.forEach((s, h) => { if (s && h !== q.hero) boutHeal(q, h, share, now); }); l.push([q.slot, f, share]); } else if (f) l.push([q.slot, f]);
   }
   return l;
 }

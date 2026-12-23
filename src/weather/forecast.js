@@ -3,13 +3,13 @@
 // computer. Pure: no three.js, no DOM, no randomness of its own, so the server
 // can import it too and everyone in a room sees the same sky without messages.
 //
-//   weatherAt(biome, day, hours) -> { id, next, blend, intensity, front, season, slot }
+//   weatherAt(biome, day, hours) -> { id, next, k, blend, intensity, front, season, slot }
 //   seasonOf(day)                -> { id, name, i, t }
 //   snowlineAt(day, hours)       -> metres above the sea where rain turns to snow
 // =============================================================================
 import { BIOMES } from '../data.js';
 
-export const SLOT_HOURS = 4;            // one stretch of weather: 4 game hours (about 2.3 real minutes)
+export const SLOT_HOURS = 4;            // one stretch of weather: 4 game hours (4 to 10 real minutes)
 export const SEASON_DAYS = 6;           // each season lasts six game days
 const KEEP = 0.42;                      // chance a stretch keeps the weather before it
 const WET = { rain: 1, storm: 1, mist: 0.6, snow: 0.8, ashfall: 0.3 };
@@ -65,17 +65,16 @@ export function pickSlot(biome, slot) {
   return rawPick(biome, s);
 }
 
-/** Where the weather is now, and where it is going. `blend` rises 0..1 over the last part of a stretch. */
+const TURNS = 0.6;                      // the change to the next weather fills the rest of the stretch: a minute and a half at night, more by day
+/** Where the weather is now, and where it is going. `k` rises evenly 0..1 over the last part of a stretch (daylight/blend.js reads it), `blend` softly. */
 export function weatherAt(biome, day, hours) {
   const t = (Math.max(0, Number(day) || 0)) * 24 + (Number(hours) || 0);
   const slot = Math.floor(t / SLOT_HOURS), f = t / SLOT_HOURS - slot;
   const id = pickSlot(biome, slot), next = pickSlot(biome, slot + 1);
-  const blend = next === id ? 0 : smooth(Math.max(0, (f - 0.88) / 0.12));
-  // how hard it rains or snows: rises at the start of a stretch, eases at the end when the next one differs
-  const base = 0.55 + 0.45 * h3(slot, biomeKey(biome), 41);
-  const rise = pickSlot(biome, slot - 1) === id ? 1 : smooth(Math.min(1, f / 0.12));
-  const intensity = base * rise * (1 - blend);
-  return { id, next, blend, intensity, front: frontAt(slot), season: seasonOf(t / 24), slot };
+  const late = Math.max(0, (f - TURNS) / (1 - TURNS)), k = next === id ? 0 : late, blend = smooth(k);
+  // how hard it rains or snows: every stretch has its own, and one runs into the next
+  const hard = (s) => 0.55 + 0.45 * h3(s, biomeKey(biome), 41), intensity = hard(slot) + (hard(slot + 1) - hard(slot)) * smooth(late);
+  return { id, next, k, blend, intensity, front: frontAt(slot), season: seasonOf(t / 24), slot };
 }
 
 /** Height (metres) where rain turns to snow: lower in Frostwane and in the small hours. */

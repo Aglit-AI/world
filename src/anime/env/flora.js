@@ -73,6 +73,7 @@ class Batch {
   sort(cx, cy, cz, fx, fz, P) {
     const R = this.rule, L = this.levels, S = this.sph, M = this.mat, far = R.far * (R.shadow ? 1 : density), nl = L.length, d0 = R.lod[0] * R.lod[0], d1 = R.lod[1] * R.lod[1]; for (const l of L) l.n = 0; let sn = 0;
     for (let i = 0; i < this.n; i++) {
+      if (this.off !== undefined && this.off[i]) continue;             // felled: wood/
       const o = i * 4, x = S[o], y = S[o + 1], z = S[o + 2], r = S[o + 3], dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz; if (d2 > far * far) continue;
       if (this.sh && sn < this.sh.cap) { const ax = x - fx, az = z - fz; if (ax * ax + az * az < 3000) { this.sh.attr.array.set(M.subarray(i * 16, i * 16 + 16), sn * 16); sn++; } }
       if (d2 > 144) { let out = false; for (let k = 0; k < 5; k++) if (P[k * 4] * x + P[k * 4 + 1] * y + P[k * 4 + 2] * z + P[k * 4 + 3] < -r - 1.5) { out = true; break; } if (out) continue; }
@@ -111,6 +112,15 @@ export function plantFlora(scene, buckets, h, G, occluder) {
   for (const b of batches.values()) b.build();
   scene.add(group); return batches.size;
 }
+/**
+ * Plants follow ground that somebody shaped. rect: { x0, z0, x1, z1 }; at(x, z, kind) -> metres the ground moved there, or null to leave the plant out.
+ * kind = 'tree' for everything that also blocks the way, else 'plant'.
+ */
+export function reseat(rect, at) {
+  for (const b of batches.values()) { const S = b.sph, M = b.mat, kind = b.rule.trunk || b.rule.rock ? 'tree' : 'plant'; b.y0 ||= S.filter((_, i) => i % 4 === 1);
+    for (let i = 0, o = 0; i < b.n; i++, o += 4) { const x = S[o], z = S[o + 2]; if (x < rect.x0 || x > rect.x1 || z < rect.z0 || z > rect.z1) continue; const d = at(x, z, kind), y = b.y0[i] + (d === null ? -400 : d); M[i * 16 + 13] += y - S[o + 1]; S[o + 1] = y; } }
+  last[0] = 1e9;
+}
 export function setFloraDensity(d) { density = d; last[0] = 1e9; }
 
 const last = new Float32Array(9).fill(1e9), planes = new Float32Array(20), fr = new THREE.Frustum(), pm = new THREE.Matrix4();
@@ -119,5 +129,37 @@ export function updateFlora(camera, focus) {
   if (!batches.size) return; const e = camera.matrixWorld.elements, c = [e[12], e[13], e[14], e[8] * 30, e[9] * 30, e[10] * 30, focus.x, focus.z, camera.fov]; let moved = false; for (let i = 0; i < 9; i++) if (Math.abs(c[i] - last[i]) > 0.25) { moved = true; break; } if (!moved) return; last.set(c);
   fr.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const order = [0, 1, 2, 3, 5]; order.forEach((q, i) => { const p = fr.planes[q]; planes.set([p.normal.x, p.normal.y, p.normal.z, p.constant], i * 4); });
   for (const b of batches.values()) b.sort(e[12], e[13], e[14], focus.x, focus.z, planes);
+}
+
+// ---- single trees, for felling them (wood/) ------------------------------------------------------------------------------------
+const kindOf = (b) => Object.keys(RULES).find((k) => RULES[k] === b.rule), sizeOf = (b) => b.rule.models.find((m) => m[0] === b.key)[1];
+/** Every tree standing on the island: { x, z, kind, scale }. */
+export function treeList() { const l = []; for (const b of batches.values()) if (b.rule.trunk) for (let i = 0; i < b.n; i++) l.push({ x: b.sph[i * 4], z: b.sph[i * 4 + 2], kind: kindOf(b), scale: b.sph[i * 4 + 3] / b.rad / sizeOf(b) }); return l; }
+let spots = null; const spot = (x, z) => Math.floor(x / 4) + ',' + Math.floor(z / 4), found = { b: null, i: 0 };
+function treeAt(x, z) {
+  if (!spots) { spots = new Map(); for (const b of batches.values()) if (b.rule.trunk) for (let i = 0; i < b.n; i++) { const k = spot(b.sph[i * 4], b.sph[i * 4 + 2]); if (!spots.has(k)) spots.set(k, []); spots.get(k).push(b, i); } }
+  for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) { const l = spots.get(spot(x + u * 0.5, z + v * 0.5)); if (l) for (let n = 0; n < l.length; n += 2) { const o = l[n + 1] * 4, S = l[n].sph; if (Math.abs(S[o] - x) < 0.4 && Math.abs(S[o + 2] - z) < 0.4) { found.b = l[n]; found.i = l[n + 1]; return found; } } }
+  return null;
+}
+/** Is there a tree here, and is it not felled? */
+export function standing(x, z) { const t = treeAt(x, z); return !!t && !(t.b.off && t.b.off[t.i]); }
+/** Hide one tree, or show it again. Its neighbours keep their places in the batch. */
+export function showTree(x, z, on) { const t = treeAt(x, z); if (!t) return false; t.b.off ||= new Uint8Array(t.b.n); t.b.off[t.i] = on ? 0 : 1; last[0] = 1e9; return true; }
+/** A copy of the tree at x, z (or of any of that kind) that can be moved: same shapes, same materials, so nothing new is compiled. { rot, scale, y, set(pos, quat, scale), bark(yaw, h, far), free() } */
+export function treeFigure(kind, x, z, scale) {
+  const t = treeAt(x, z); let b = t && t.b, rot = 0, size = 1, y = null;
+  if (b) { const M = b.mat, o = t.i * 16; size = Math.hypot(M[o], M[o + 2]); rot = Math.atan2(-M[o + 2], M[o]); y = M[o + 13]; } else { for (const q of batches.values()) if (q.rule === RULES[kind]) { b = q; break; } if (!b) return null; size = scale * sizeOf(b); rot = h1(x, z, 6) * TAU; }
+  const attr = new THREE.InstancedBufferAttribute(new Float32Array(16), 16), meshes = [], m = new THREE.Matrix4(), s = new THREE.Vector3(); attr.setUsage(THREE.DynamicDrawUsage);
+  for (const q of b.levels[0].meshes) { const im = new THREE.InstancedMesh(q.geometry, q.material, 0); im.receiveShadow = true; meshes.push(im); }
+  if (b.sh) for (const q of b.sh.meshes) meshes.push(new ShadowInstances(q.geometry, 0, attr));
+  for (const im of meshes) { im.instanceMatrix = attr; im.count = 1; im.frustumCulled = false; im.matrixAutoUpdate = false; im.raycast = () => {}; im.userData.noOutline = true; group.add(im); }
+  return { rot, scale: size, y, set(p, q, k) { m.compose(p, q, s.set(k, k, k)).toArray(attr.array); attr.needsUpdate = true; },
+    /** How far the bark is from the tree's middle at height h, seen from direction yaw; 0 when nothing is met within far. */
+    bark(yaw, h, far) {
+      const dx = Math.sin(yaw), dz = Math.cos(yaw), e = attr.array, ray = new THREE.Raycaster(new THREE.Vector3(e[12] + dx * far, e[13] + h, e[14] + dz * far), new THREE.Vector3(-dx, 0, -dz), 0, far), one = new THREE.Mesh(); one.matrixWorld.fromArray(e); let d = 0;
+      for (const q of b.levels[0].meshes) { one.geometry = q.geometry; one.material = q.material; for (const c of ray.intersectObject(one, false)) d = Math.max(d, far - c.distance); }
+      return d;
+    },
+    free() { for (const im of meshes) { group.remove(im); im.dispose(); } } };
 }
 export const floraStats = () => ({ batches: batches.size, instances: [...batches.values()].reduce((s, b) => s + b.n, 0) });

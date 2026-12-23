@@ -42,7 +42,7 @@ function pick(grid, k) { [...grid.children].forEach((b, i) => b.classList.toggle
 function take(k) { if (api.take(k)) close(); }
 function about() {
   const p = PARTS[sel], d = el('div', 'iv-about'), r = el('div', 'iv-row'), n = api.free(sel);
-  d.append(el('h3', '', p.name), el('p', '', p.note + (p.use ? ' Burns lamp oil.' : ''))); r.append(button('Take in hand', () => take(sel), n > 0, 'main'), button('Make one: ' + priceOf(p.cost), () => api.make(sel), api.canMake(sel))); d.append(r); return d;
+  d.append(el('h3', '', p.name), el('p', '', p.note + (p.use ? ' Burns dwamp oil.' : ''))); r.append(button('Take in hand', () => take(sel), n > 0, 'main'), button('Make one: ' + priceOf(p.cost), () => api.make(sel), api.canMake(sel))); d.append(r); return d;
 }
 function drawOwn(main) {
   const list = el('div', 'iv-list'), line = (name, note, ...b) => { const l = el('div', 'iv-line'), s = el('span', '', name); if (note) s.append(el('small', '', note)); l.append(s, ...b); list.append(l); };

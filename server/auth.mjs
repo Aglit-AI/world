@@ -5,16 +5,43 @@
 // Two kinds, chosen by the reviewed settings and never by a request:
 //   Dev (no `login` given): the fixed Dev address, sessions of five minutes, no rechecks.
 //   Production (`login` given): version 2 of the exchange, sessions of at most 12 hours that are confirmed every five minutes.
-// All of it is kept in memory: a restart signs everybody out, and nothing about a session is written to disk or to the log.
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+// Outside Dev a session survives a restart. The save database then holds the hash of its cookie, the player id, the fixed end and the
+// login service's check, encrypted with a key that only the player's own cookie gives: a copy of the database opens nothing. After a
+// restart nobody counts as signed in until the login service has confirmed them again. Whoever controls the running server can still
+// read live sessions, because their checks are in its memory. Nothing secret goes to the log. Unfinished sign-ins are in memory only.
+import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, randomUUID } from 'node:crypto';
+import { safeName } from './worlds.mjs';
 import { addrKey } from './addr.mjs';
 
 export const DEV_LOGIN = 'https://dev.aglit.ai';
 const MINUTE = 60000, HOUR = 60 * MINUTE;
-const LIMITS = { body: 512, reply: 8192, wait: 8000, signInMs: 10 * MINUTE, perVisitor: 5, signIns: 4096, perAccount: 10, visitors: 20000, asks: 2048, barred: 20000, logs: 60 };
+const LIMITS = { body: 512, reply: 8192, wait: 8000, signInMs: 10 * MINUTE, perVisitor: 5, signIns: 4096, perAccount: 10, visitors: 20000, asks: 2048, barred: 20000, logs: 60, wakers: 4, wakeGap: 50, patience: 2500 };
 const token = () => randomBytes(32).toString('base64url');
 const hash = value => createHash('sha256').update(value).digest('hex');
 const CHECK = /^[\x21-\x7e]{16,4096}$/;
+
+// ---- a check at rest: AES-256-GCM, a fresh nonce for every write, bound to its session, player, end and server ------------------
+// The key comes from the cookie's 32 random bytes with its own label. The database knows only the SHA-256 of the cookie's text, which leads to neither.
+const sealKey = raw => {
+  const secret = Buffer.from(raw, 'base64url');
+  if (secret.length !== 32) throw Error('Not a session cookie');
+  return Buffer.from(hkdfSync('sha256', secret, Buffer.alloc(0), 'aglitica session check at rest v1', 32));
+};
+const bound = (place, key, player, until) => Buffer.from(JSON.stringify(['aglitica session v1', place, key, player, until]));
+function seal(raw, check, ...about) {
+  const nonce = randomBytes(12), c = createCipheriv('aes-256-gcm', sealKey(raw), nonce, { authTagLength: 16 });
+  c.setAAD(bound(...about));
+  const text = Buffer.concat([c.update(check, 'utf8'), c.final()]);
+  return Buffer.concat([nonce, c.getAuthTag(), text]);
+}
+/** The check, or an error when the row, its place or the cookie is not the one it was sealed for. */
+function unseal(raw, sealed, ...about) {
+  const b = Buffer.from(sealed), d = createDecipheriv('aes-256-gcm', sealKey(raw), b.subarray(0, 12), { authTagLength: 16 });
+  d.setAAD(bound(...about)); d.setAuthTag(b.subarray(12, 28));
+  const check = Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8');
+  if (!CHECK.test(check)) throw Error('Not a check');
+  return check;
+}
 
 /** Makes room in a Map by letting the oldest entries go: a flood may push out other strangers, it can never shut the door. */
 const trim = (map, max) => { for (const k of map.keys()) { if (map.size < max) return; map.delete(k); } };
@@ -52,10 +79,11 @@ async function reply(response) {
 /**
  * opts: origin (this game's exact https origin) · store · ipOf(req) · guestOf(req)
  *  · login = the login service's exact https origin (Production); left out only by Dev
+ *  · environment = the name of this server's environment: a stored session opens only where it was made
  *  · open = true lets requests from the public entrance in · every, life: times in ms, shortened only by server/authcheck.mjs.
  * Returns accountOf(req) -> player id or null.
  */
-export function attachAuth(server, { origin, store, ipOf, guestOf, login, open = false, every = 5 * MINUTE, life = 12 * HOUR }) {
+export function attachAuth(server, { origin, store, ipOf, guestOf, login, environment = '', open = false, every = 5 * MINUTE, life = 12 * HOUR }) {
   for (const o of login === undefined ? [origin] : [origin, login])
     if (typeof o !== 'string' || !o.startsWith('https://') || new URL(o).origin !== o) throw Error('Expected an exact HTTPS origin');
   const dev = login === undefined, base = dev ? DEV_LOGIN : login, host = new URL(origin).host;
@@ -67,6 +95,15 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, open =
   const sessions = new Map(), signIns = new Map(), limits = new Map(), asks = new Map();
   // browsers whose account was closed while they were signed in, by the hash of their cookie, until that session would have ended
   const barred = new Map();
+  // stored sessions nobody has come back to since the start: key -> { player, until, sealed }
+  const asleep = new Map(), place = environment + ' ' + origin, kept = dev ? null : store.signIns;
+  if (kept) {
+    const { rows, bars } = kept.all();
+    for (const r of rows) asleep.set(r.hash, r);
+    for (const r of bars) barred.set(r.hash, r.until);
+  }
+  /** One write to the stored sessions. A disk that refuses must not stop play: the session then lives in memory only. */
+  const keep = (what, ...args) => { if (kept) try { kept[what](...args); } catch { note('store_' + what); } };
 
   const rawCookie = req => {
     const found = String(req.headers.cookie || '').split(';').map(s => s.trim()).filter(s => s.startsWith(cookie + '='));
@@ -78,16 +115,45 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, open =
 
   // ---- sessions ----------------------------------------------------------------------------------------------------------
   /** A session ends here at the latest: its full length, or one more interval after the last check that should have been good. */
-  const endOf = s => dev ? s.until : Math.min(s.until, s.good + 2 * every);
+  const endOf = s => dev || s.waiting ? s.until : Math.min(s.until, s.good + 2 * every);
   const current = req => {
     const s = req.headers.host === host ? sessions.get(keyOf(req)) : null;
-    return s && endOf(s) > Date.now() ? s : null;
+    return s && !s.waiting && endOf(s) > Date.now() ? s : null;
   };
   const accountOf = req => current(req)?.playerId || null;
   const barredFor = req => Math.max(0, (barred.get(keyOf(req)) || 0) - Date.now());
+  /** This request's session, also one that still waits for its first check after a restart. */
+  function known(req) {
+    if (req.headers.host !== host) return null;
+    const key = keyOf(req), row = asleep.get(key);
+    if (row) {
+      asleep.delete(key);
+      try {
+        if (row.until <= Date.now() || row.until > Date.now() + life) throw Error('Over');
+        const s = { key, playerId: row.player, check: unseal(rawCookie(req), row.sealed, place, key, row.player, row.until), until: row.until,
+          good: 0, next: 0, waiting: true, sockets: new Set(), timer: null };
+        s.heard = new Promise(ok => { s.told = ok; });
+        sessions.set(key, s); line(s);
+      } catch { note('stored_session'); keep('drop', key); trim(asks, LIMITS.asks); asks.set(key, Date.now() + HOUR); }
+    }
+    return sessions.get(key) || null;
+  }
+  // After a restart everybody comes back at once: their first checks go out a few at a time, never as a flood.
+  const queue = []; let busy = 0, last = 0, pause = null;
+  function line(s) { if (!queue.includes(s)) queue.push(s); pump(); }
+  function pump() {
+    while (busy < LIMITS.wakers && queue.length) {
+      const gap = last + LIMITS.wakeGap - Date.now();
+      if (gap > 0) { pause ||= setTimeout(() => { pause = null; pump(); }, gap).unref(); return; }
+      const s = queue.shift(); if (sessions.get(s.key) !== s) continue;
+      last = Date.now(); busy++;
+      recheck(s).finally(() => { busy--; pump(); });
+    }
+  }
   function end(s, again) {
     if (sessions.get(s.key) !== s) return;
-    sessions.delete(s.key); clearTimeout(s.timer); s.check = '';
+    sessions.delete(s.key); clearTimeout(s.timer); s.check = ''; s.told?.();
+    keep('drop', s.key);
     if (again) { trim(asks, LIMITS.asks); asks.set(s.key, Date.now() + HOUR); }
     for (const socket of s.sockets) socket.destroy();
     s.sockets.clear();
@@ -97,7 +163,7 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, open =
     clearTimeout(s.timer);
     const now = Date.now(), next = dev ? s.until : Math.min(s.next, endOf(s));
     s.timer = setTimeout(() => {
-      if (Date.now() >= endOf(s)) end(s, true); else if (dev) plan(s); else recheck(s);
+      if (Date.now() >= endOf(s)) end(s, true); else if (dev) plan(s); else if (s.waiting) line(s); else recheck(s);
     }, Math.max(1, next - now)).unref();
   }
   async function recheck(s) {
@@ -106,8 +172,10 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, open =
       const r = await ask('/auth/game/check', { target: 'world', check: s.check }, Math.min(LIMITS.wait, endOf(s) - asked));
       code = r.status; await r.body?.cancel();
     } catch { /* no answer counts as 503 */ }
-    if (code === 204) { s.good = asked; s.next = asked + every; }
-    else if (code === 403) { note('revoked'); trim(barred, LIMITS.barred); barred.set(s.key, s.until); return end(s, false); }
+    if (sessions.get(s.key) !== s) return;
+    s.told?.();
+    if (code === 204) { s.waiting = false; s.good = asked; s.next = asked + every; }
+    else if (code === 403) { note('revoked'); trim(barred, LIMITS.barred); barred.set(s.key, s.until); keep('bar', s.key, s.until); return end(s, false); }
     else if (code === 400) { note('check_refused'); return end(s, true); }
     else { note('check_' + code); s.next = Date.now() + every / 10; }
     plan(s);
@@ -118,7 +186,7 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, open =
   });
   // a socket belongs to the session it was opened with and goes when that session goes
   if (!dev) server.prependListener('upgrade', (req, socket) => {
-    const s = current(req); if (!s) return;
+    const s = known(req); if (!s) return;
     s.sockets.add(socket); socket.once('close', () => s.sockets.delete(socket));
   });
 
@@ -131,13 +199,19 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, open =
   const sweep = setInterval(() => {
     const now = Date.now();
     for (const map of [signIns, limits]) for (const [k, v] of map) if (v.until <= now) map.delete(k);
+    for (const [k, r] of asleep) if (r.until <= now) { asleep.delete(k); keep('drop', k); }
     for (const map of [asks, barred]) for (const [k, until] of map) if (until <= now) map.delete(k);
   }, 30000).unref();
-  server.once('close', () => { clearInterval(sweep); for (const s of [...sessions.values()]) end(s, false); signIns.clear(); });
+  server.once('close', () => { 
+    // stopping ends nobody's session: the stored ones wait for the next start
+    clearInterval(sweep); clearTimeout(pause); queue.length = 0;
+    for (const s of sessions.values()) { clearTimeout(s.timer); s.check = ''; for (const socket of s.sockets) socket.destroy(); }
+    sessions.clear(); signIns.clear(); asleep.clear();
+  });
 
   const status = (req, playerId) => {
     // email: the login service's own page offers it beside Google and Apple; outside Dev every button leads to that page
-    if (!playerId) return { available: true, signedIn: false, ...(dev ? {} : { email: true }), ...(barredFor(req) ? { closed: true } : {}), ...(asks.get(keyOf(req)) > Date.now() ? { again: true } : {}) };
+    if (!playerId) return { available: true, signedIn: false, ...(dev ? {} : { email: true }), ...(sessions.get(keyOf(req))?.waiting ? { waiting: true } : {}), ...(barredFor(req) ? { closed: true } : {}), ...(asks.get(keyOf(req)) > Date.now() ? { again: true } : {}) };
     const { main, tag, journey } = store.profile(playerId);
     // who: the same for this account whatever it is called, so a browser can tell whose journey it holds; it opens nothing
     return { available: true, signedIn: true, main, tag, name: main + '#' + tag, who: hash('journey:' + playerId).slice(0, 24),
@@ -151,7 +225,7 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, open =
       // somebody coming back from the login page sees words and a way on, not data
       const page = callback && code >= 400 && /\btext\/html\b/.test(req.headers.accept || '');
       res.writeHead(code, { 'Content-Type': (page ? 'text/html' : 'application/json') + '; charset=utf-8' });
-      res.end(page ? '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Aglitica</title><h1>You are not signed in</h1><p>' +
+      res.end(page ? '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Dwamptopia</title><h1>You are not signed in</h1><p>' +
         (code === 503 ? 'Signing in is not working right now. Try again in a moment.' : code === 429 ? 'Too many tries. Wait a minute, then try again.' : 'This sign-in ran out, was already used or is not allowed. Please start again.') +
         '</p><p><a href="/">Back to the game</a></p></html>' : JSON.stringify(body));
     };
@@ -182,6 +256,9 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, open =
         limits.set(key, bucket = { until: Date.now() + MINUTE, count: 0 });
       }
       if (++bucket.count > (read ? 120 : 24)) return deny(429, 'rate_limit');
+      const back = known(req);
+      // after a restart the first answer is usually there at once; otherwise the page hears that its account is still being checked
+      if (read && back?.waiting) await Promise.race([back.heard, new Promise(ok => setTimeout(ok, LIMITS.patience).unref())]);
       if (read && !url.search) return send(200, status(req, accountOf(req)));
       if (callback) return await finish(req, res, q, { deny, redirect, id });
       if (req.method !== 'POST') return deny(405, 'method');
@@ -205,9 +282,11 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, open =
       if (!playerId) return deny(401, 'signed_out');
       const body = one(req, text);
       if (path === '/auth/name') {
-        const main = typeof body?.main === 'string' && body.main.normalize('NFC').trim();
-        if (!main || !/^\p{L}[\p{L}\p{M}\p{N} _-]{1,19}$/u.test(main)) return deny(400, 'invalid_name');
-        store.profile(playerId, main);
+        const main = typeof body?.main === 'string' && body.main.normalize('NFKC').trim().replace(/\s+/g, ' ');
+        if (!main || safeName(main) !== main || !/^\p{L}[\p{L}\p{M}\p{N} '._-]{0,15}$/u.test(main)) return deny(400, 'invalid_name');
+        const tag = body.tag;
+        if (tag !== undefined && (typeof tag !== 'string' || !/^[a-zA-Z0-9_-]{1,12}$/.test(tag) || /^trav$/i.test(tag))) return deny(400, 'invalid_tag');
+        if (!store.profile(playerId, main, tag)) return deny(409, 'name_taken');
       } else if (path === '/auth/journey') {
         if (body?.fresh !== true) return deny(400, 'choice_required');
         if (!store.startAccount(playerId)) return deny(409, 'journey_unavailable');
@@ -267,13 +346,14 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, open =
         !/^Player [A-F0-9]{6}$/.test(data.displayName) || (!dev && (typeof data.check !== 'string' || !CHECK.test(data.check)))) return deny(503, 'identity');
     if (going.browser.done) return deny(400, 'state');                              // the other tab was faster
     store.profile(data.playerId);
-    going.browser.done = true; barred.delete(had);                                  // an account in good order opens the door again
+    going.browser.done = true; if (barred.delete(had)) keep('unbar', had);                                  // an account in good order opens the door again
     for (const [k, v] of signIns) if (v.browser === going.browser) signIns.delete(k);
     // one account cannot fill the memory either: its own oldest session makes room
-    const same = [...sessions.values()].filter(s => s.playerId === data.playerId);
-    while (same.length >= LIMITS.perAccount) end(same.shift(), true);
+    const same = [...sessions.values(), ...[...asleep.values()].filter(r => r.player === data.playerId)].filter(s => (s.playerId || s.player) === data.playerId).sort((x, y) => x.until - y.until);
+    while (same.length >= LIMITS.perAccount) { const s = same.shift(); if (s.key) end(s, true); else { asleep.delete(s.hash); keep('drop', s.hash); } }
     const raw = token(), s = { key: hash(raw), playerId: data.playerId, check: dev ? '' : data.check, until: asked + life, good: asked, next: asked + every, sockets: new Set(), timer: null };
     sessions.set(s.key, s); plan(s);
+    if (kept) try { kept.put(s.key, s.playerId, s.until, seal(raw, s.check, place, s.key, s.playerId, s.until)); } catch { note('store_put'); }
     setCookie(res, raw, life);
     return redirect('/');
   }
@@ -289,9 +369,13 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, open =
   server.removeAllListeners('request');
   server.on('request', (req, res) => {
     if (req.url.startsWith('/auth/') && (open || req.headers['tailscale-funnel-request'] === undefined)) return void handle(req, res);
-    if (/^\/save(?:[/?]|$)/.test(req.url) && barredFor(req)) {
-      res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', Connection: 'close' });
-      return void res.end('{"error":"This account is closed."}');
+    // an account that is still being checked has no saves here yet, and its journey must not land in a guest's
+    if (/^\/save(?:[/?]|$)/.test(req.url)) {
+      const shut = barredFor(req), waiting = !shut && known(req)?.waiting;
+      if (shut || waiting) {
+        res.writeHead(shut ? 403 : 503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', Connection: 'close' });
+        return void res.end(JSON.stringify({ error: shut ? 'This account is closed.' : 'Your account is being checked. Your journey is safe in this browser.' }));
+      }
     }
     for (const listener of before) listener.call(server, req, res);
   });

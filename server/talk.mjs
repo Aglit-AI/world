@@ -13,6 +13,7 @@ export const ADDR_TALK = [1, 8];     // free lines per second for one address, h
 export const SAME_MS = 30000;        // the same line again within this long is not sent
 export const MUTE_MS = 6 * 3600 * 1000;   // a mute holds this long on the server, through reconnections of either side
 const MUTES_EACH = 64;               // most addresses one address can have muted at once
+const MUTES_FROM = 20000;            // most addresses that have somebody muted at once; past it the oldest list goes
 
 // ---- what is hidden ---------------------------------------------------------------------------------------------------------------
 // Web addresses, emails and phone numbers are swapped for a plain note before anybody reads the line: no way to lead people elsewhere.
@@ -83,9 +84,10 @@ export class Mutes {
   set(from, ip, on, now) {
     if (!from || !ip) return;
     let m = this.by.get(from);
-    if (on) { if (!m) this.by.set(from, m = new Map()); m.delete(ip); m.set(ip, now + MUTE_MS); while (m.size > MUTES_EACH) m.delete(m.keys().next().value); }
+    if (on) { if (!m) { if (this.by.size >= MUTES_FROM) this.by.delete(this.by.keys().next().value); this.by.set(from, m = new Map()); } m.delete(ip); m.set(ip, now + MUTE_MS); while (m.size > MUTES_EACH) m.delete(m.keys().next().value); }
     else if (m) { m.delete(ip); if (!m.size) this.by.delete(from); }
   }
   has(from, ip, now) { const m = this.by.get(from), t = m && m.get(ip); return !!t && t > now; }
+  /** Mutes that have run out go, and with them the lists that are empty: rooms.mjs calls this every few seconds. */
   sweep(now) { for (const [from, m] of this.by) { for (const [ip, t] of m) if (t <= now) m.delete(ip); if (!m.size) this.by.delete(from); } }
 }

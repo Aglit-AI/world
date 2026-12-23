@@ -14,6 +14,7 @@ import { openVillage, villagePiece, closeVillage, lightVillage, chimneys } from 
 import { pavingMesh } from './paving.js';
 import { makeSmoke, updateSmoke } from './smoke.js';
 import { plantFlora, updateFlora, setFloraDensity } from './flora.js';
+import { onRestored } from '../../daylight/restored.js';   // paints the ground again after lost graphics
 import * as saver from '../../quality/index.js';   // steps down when frames are late, frees graphics memory
 
 /** Build times in ms, for the look tests. */
@@ -51,7 +52,7 @@ export function setQuality(q) {
 
 // ---------- world.js ----------
 /** Ground first: everything else reads it. o: see ground.js. */
-export function makeGround(o) { timed('ground', () => { ground = createGround(o, tier === 'low' ? 1024 : 2048); ground.bake(renderer); }); return ground; }
+export function makeGround(o) { timed('ground', () => { ground = createGround(o, tier === 'low' ? 1024 : 2048); ground.bake(renderer); }); onRestored(renderer, () => ground.again(renderer)); return ground; }
 export function terrainMaterial() { const t = texture('ground_grass'); return terrainMat(ground, t ? { detailMap: t, detailMean: 0.55 } : {}); }
 /** Kit trees, plants and rocks instead of the simple ones, at the same spots. Buckets that were taken over are removed. */
 export function plant(buckets, helpers) { if (kitReady()) timed('flora', () => plantFlora(scene, buckets, helpers, ground, addOccluder)); }
@@ -73,10 +74,10 @@ export function makeWater(level) {
 }
 const flat = new Float32Array(REGION_IDS.length), ease = (a, b, k) => a + (b - a) * k;
 /**
- * Every frame, after the clock and the weather. s: { hours, weather, weights (array in BIOME_IDS order), flash 0..1, relit 0|1, windX, windZ, focus {x,y,z}, title, lightDir (written), near: [{x,z,r,s}] }
+ * Every frame, after the clock and the weather. s: { hours, mix (daylight/blend.js), weights (array in BIOME_IDS order), flash 0..1, relit 0|1, windX, windZ, focus {x,y,z}, title, lightDir (written), near: [{x,z,r,s}] }
  */
 export function update(dt, s) {
-  look.setTimeOfDay(s.hours); for (let i = 0; i < flat.length; i++) flat[i] = s.weights[i]; look.setRegion(flat, dt <= 0); look.setWeather(s.weather, dt <= 0); look.flash = s.flash; look.followTarget(focus.set(s.focus.x, s.focus.y, s.focus.z));
+  look.setTimeOfDay(s.hours); for (let i = 0; i < flat.length; i++) flat[i] = s.weights[i]; look.setRegion(flat, dt <= 0); look.setWeather(s.mix); look.flash = s.flash; look.followTarget(focus.set(s.focus.x, s.focus.y, s.focus.z));
   wind.x = s.windX; wind.z = s.windZ; const t = look.time; s.lightDir.fromArray(t.sunDir);
   if (sky) sky.update(dt, { time: t, weather: t.weather, flash: s.flash, relit: s.relit, wind: 0.5 + Math.hypot(wind.x, wind.z) });
   if (water) { const u = water.material.uniforms, k = dt > 0 ? 1 - Math.exp(-0.6 * dt) : 1; for (const [n, key] of [['uA', 'shallow'], ['uB', 'mid'], ['uC', 'deep'], ['uF', 'foam']]) { let r = 0, g = 0, b = 0, q = 1e-6; for (let i = 0; i < flat.length; i++) { const w = flat[i], c = waterC[key][i]; r += c[0] * w; g += c[1] * w; b += c[2] * w; q += w; } const v = u[n].value; v.set(ease(v.x, r / q, k), ease(v.y, g / q, k), ease(v.z, b / q, k)); } }

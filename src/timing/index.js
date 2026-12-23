@@ -1,14 +1,22 @@
 // Timed defence: the parry, the perfect dodge and the counter that follows either.
 //
-// combat.js asks defend() just before an enemy blow would land; a parry pressed in time stops it, staggers the
-// enemy and opens a counter. A dash started just before a blow is a perfect dodge: a short slow-down (only shown,
-// never applied, in a shared room), a burst in the hero's element with an afterimage, and the same opening.
-// Parries and perfect dodges in a row build to a finisher. Registered as G.sys.defence (the name src/hunt.js
-// looks for) and G.sys.timing. Visuals live in look.js; the numbers in rules.js.
+// combat.js asks defend() just before an enemy blow would land; a parry pressed in time stops it, throws the enemy off balance
+// and opens a counter. A dash started just before a blow is a perfect dodge: a short slow-down (only shown, never applied, in a
+// shared room), a burst in the hero's element with an afterimage, and the same opening. Parries and perfect dodges in a row
+// build to a finisher. Registered as G.sys.defence (the name src/hunt.js looks for) and G.sys.timing.
+// reads.js says when each blow lands, rules.js holds the numbers, look.js the signs and effects, hud.js the row of keys,
+// lesson.js Nanny Knock's practice, TIMING.md how to mark an attack.
 import { G, on, emit, activeHeroId } from '../core.js';
 import { HEROES } from '../data.js';
-import { ANSWER, BEAST_MOVES, WINDOWS, TUNE, TRAITS, TRAIT_RANGE } from './rules.js';
+import { canParry, weaponTypeOf } from '../arms.js';
+import { BEAST_MOVES, WINDOWS, TUNE, TRAITS, TRAIT_RANGE, COUNTERS, COMBO, marksFor, narrow } from './rules.js';
+import { threats as read, answerOf } from './reads.js';
 import * as look from './look.js';
+import * as hud from './hud.js';
+import * as lesson from './lesson.js';
+import * as combo from './combo.js';
+import * as tally from './tally.js';
+export { answerOf, lesson };
 
 const S = {
   pressT: -1e9,          // when the parry was last pressed
@@ -16,29 +24,36 @@ const S = {
   restUntil: -1e9,       // a press that met nothing rests the parry until then
   spent: true,           // the current press already met a blow
   dashT: -1e9, dashUsed: true,
-  openUntil: -1e9, openFoe: null,
-  chain: 0, chainT: -1e9,
-  slowT: -1, slowing: false,
+  leapT: -1e9, leapUsed: true,
+  openUntil: -1e9, openFoe: null, openPerfect: false,
+  chain: 0, chainT: -1e9, row: 0,
+  slowT: 0, slow: null,  // [speed, held, eased back]
+  owed: null,            // an opening kept for the end of a run of blows: { foe, perfect, at }
+  debt: null,            // a blow that landed a moment ago and may still be turned by a late press
   hitT: -1e9,            // when a blow last landed on the hero
   missT: -1e9,           // when a press last ran out without meeting a blow
   padHeld: false,
 };
-/** Counts for testing and tuning (window.__game.sys.timing.stats). */
-export const stats = { press: 0, parry: 0, perfect: 0, early: 0, late: 0, miss: 0, wrongKind: 0, hitOpen: 0, dodge: 0, counter: 0, finisher: 0 };
+/** Counts for testing and tuning (window.__game.sys.timing.stats). row: parries without being hit, best: the longest such run. */
+export const stats = { press: 0, parry: 0, perfect: 0, early: 0, late: 0, saved: 0, miss: 0, wrongKind: 0, hitOpen: 0, dodge: 0, leap: 0, counter: 0, finisher: 0, hurt: 0, row: 0, best: 0 };
 const guards = new Map();            // big enemy -> { n, t }: parries taken towards a stagger
-const cues = new Map();              // hunt cues: id -> { src, at, x, y, z, answer, kind }
-let cueId = 0;
+const cues = new Map();              // blows announced by hand: id -> { src, at, x, y, z, answer, kind }
+let cueId = 0, list = [];
 
 const now = () => G.time.now;
 const live = () => !!(G.sys.net && G.sys.net.live);
 const heroDef = () => HEROES[activeHeroId()] || null;
 export const element = () => { const h = heroDef(); return (h && h.element) || 'none'; };
-function trait() {
-  const h = heroDef(), t = (h && TRAITS[h.weaponType]) || TRAITS.sword;
-  return t;
-}
-export function windows() { return WINDOWS[G.settings.parryWindow] || WINDOWS.steady; }
-export function answerOf(kind) { return ANSWER[kind] || 'parry'; }
+/** Traits follow the weapon in the hand, not the hero; a type without traits yet counts as a sword. */
+const traitType = () => { const w = weaponTypeOf(activeHeroId()); return TRAITS[w] ? w : 'sword'; };
+const trait = () => TRAITS[traitType()];
+export const windows = () => WINDOWS[G.settings.parryWindow] || WINDOWS.steady;
+const far = (enemy) => (enemy && enemy._net && !enemy._net.mine ? windows().far : 0);
+
+/** More blows of the same run to come (TIMING.md): the zoom and the opening wait for the last one. */
+const more = (e) => !!(e && e._atk && e._atk.more);
+/** How much of the parry window this blow leaves. */
+export const tight = (e) => { const v = e && e._atk && e._atk.tight; return v ? narrow(v, G.settings.parryWindow, G.intent.device === 'touch' || document.documentElement.classList.contains('tc-on')) : 1; };
 
 /** Kind of the blow an enemy is throwing (the beast reports its move instead of an attack record). */
 function kindOf(enemy, kind) {
@@ -49,41 +64,66 @@ function kindOf(enemy, kind) {
   return m ? m.kind : 'melee';
 }
 function answerFor(enemy, kind) {
+  const a = enemy && enemy._atk;
+  if (a && a.answer && a.kind === kind) return a.answer;
   const m = enemy && enemy.external && enemy._move && BEAST_MOVES[enemy._move];
-  if (m && m.answer) return m.answer;
-  return answerOf(kind);
+  return m && m.answer ? m.answer : answerOf(kind);
 }
 const big = (e) => !!e && (e.boss || e.elite || e.external || (e.radius || 0) >= 1.6);
 
-// -----------------------------------------------------------------------------------------------------------
-// input
-// -----------------------------------------------------------------------------------------------------------
+// ---- input ------------------------------------------------------------------------------------------------------------------
 function typing(t) { return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable); }
+export const armedForParry = () => canParry(weaponTypeOf(activeHeroId()));
+function lowerGuard() {
+  S.spent = true; S.debt = null; S.readyUntil = S.pressT = -1e9;
+}
 function canPress() {
+  if (!armedForParry()) return false;
   const p = G.player;
   if (G.mode !== 'play' || !p || p.state === 'dead') return false;
   const home = G.sys.home;
-  if (home && home.tending) return false;              // the homestead's own keys are in use
-  return true;
+  return !(home && home.tending);                       // the homestead's own keys are in use
 }
-/** The parry button: R, the right mouse button while the pointer is captured, the left trigger, or the thumb button. */
+/** The parry button: R, the right mouse button, the left trigger, or the thumb button. */
 export function press() {
   if (!canPress()) return false;
-  const t = now();
-  if (t - S.hitT < 0.3) stats.late++;                  // the blow already landed: too late
+  const t = now(), d = S.debt;
+  if (d && t - d.t <= windows().late + far(d.enemy) && d.id === activeHeroId()) {      // a breath too late: it still counts, as a good one
+    const h = G.party.heroes[d.id];
+    S.debt = null;
+    if (h && h.hp > 0) {
+      h.hp = Math.max(h.hp, d.hp); G.player.hitstunT = 0; G.player.iframeT = 0.25;
+      S.spent = true; stats.press++; stats.saved++; stats.hurt--; stats.row = S.row = d.row;
+      parried(d.enemy, d.kind, false, null);
+      return true;
+    }
+  }
+  if (t - S.hitT < 0.3) stats.late++;
   if (t < S.restUntil) return false;                   // resting after a press that met nothing: short, never long
+  if (!S.spent) return false;                          // the last press is still up
   stats.press++;
   S.pressT = t; S.spent = false;
   S.readyUntil = t + windows().parry * trait().window;
-  look.pose(t);
+  raise(0.34, 0.16);
+  look.pose(); hud.pressed();
   return true;
+}
+/** The hero brings the weapon up. An art or a burst that has begun is not broken off. */
+function raise(dur, cancel) {
+  const p = G.player, pl = G.sys.player, a = p.action, src = list[0] && list[0].src;
+  if (!pl || !pl.act || p.state === 'air' || (a && (a.kind === 'skill' || a.kind === 'ult' || combo.busy()))) return;
+  if (a && G.sys.combat) G.sys.combat.cancelAction();
+  pl.act({ kind: 'parry', anim: 'n2', dur, cancel, t: 0, motion: null, iframes: null, heroId: activeHeroId(), index: 0,
+    faceYaw: src && src.x !== undefined ? Math.atan2(src.x - p.pos.x, src.z - p.pos.z) : null });
 }
 function onKey(e) {
   if (e.code !== 'KeyR' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
   press();
 }
 function onMouse(e) {
-  if (e.button !== 2 || !document.pointerLockElement) return;
+  // without a captured pointer the right button also turns the view: then it parries only while something is about to strike
+  if (e.button !== 2 || !(document.pointerLockElement || list.length || G.combat.inCombat)) return;
+  if (e.target && e.target.closest && e.target.closest('button, input, .L-menu, .L-modal')) return;
   press();
 }
 function pollPad() {
@@ -94,9 +134,7 @@ function pollPad() {
   S.padHeld = held;
 }
 
-// -----------------------------------------------------------------------------------------------------------
-// judging: combat.js calls this right before an enemy blow lands on the hero
-// -----------------------------------------------------------------------------------------------------------
+// ---- judging: combat.js calls this right before an enemy blow lands on the hero ---------------------------------------------
 /**
  * True when the blow is stopped (parried). A perfect dodge returns false and lets combat count the ordinary
  * dodge as well. proj: the projectile when the blow is a shot (combat removes it when this returns true).
@@ -106,192 +144,176 @@ export function defend(enemy, kind, shape, proj) {
   const p = G.player, t = now();
   const k = kindOf(enemy, kind), ans = answerFor(enemy, k);
   if (ans === 'none') return false;
-  // parry
-  if (!S.spent && t <= S.readyUntil) {
+  if (ans === 'jump' && t - S.leapT <= TUNE.leap) {       // the feet left the ground in time: the whole wave passes below
+    if (!S.leapUsed) { S.leapUsed = true; stats.leap++; }
+    return true;
+  }
+  if (armedForParry() && !S.spent && t <= S.readyUntil + far(enemy) - windows().parry * trait().window * (1 - tight(enemy))) {
     if (ans === 'parry') {
       S.spent = true;
-      const perfect = isPerfect(t);
-      parried(enemy, k, perfect, proj);
-      p.iframeT = Math.max(p.iframeT || 0, 0.2);      // the rest of the same swing passes harmlessly
+      parried(enemy, k, t - S.pressT <= windows().perfect * trait().window + 1 / 60, proj);
+      // the rest of the same swing passes harmlessly, and so does the rest of a whole spin
+      const a = enemy && enemy._atk, rest = k === 'spin' && a && enemy.state === 'active' ? Math.min(1.6, Math.max(0, (enemy._actDur || a.active || 0) - (enemy.stateT || 0))) : 0;
+      if (rest > 0) enemy._turnedT = t + rest;
+      p.iframeT = Math.max(p.iframeT || 0, 0.2, rest);
       return true;
     }
     stats.wrongKind++;
-    look.wrongKind(enemy, ans);
+    look.wrongKind(enemy, ans); hud.wrong(ans);
   }
-  // perfect dodge
+  if (combo.safe()) return true;                         // while the hero answers, nobody else's blow lands
   if (p.iframeT > 0 && !S.dashUsed && t - S.dashT <= windows().dodge && enemy) {
     S.dashUsed = true;
     perfectDodge(enemy, k);
     return false;
   }
   if (!(p.iframeT > 0)) {
-    S.hitT = t;
+    const id = activeHeroId(), h = G.party.heroes[id];
+    if (armedForParry() && ans === 'parry' && h && h.hp > 0) S.debt = { t, enemy, kind: k, id, hp: h.hp, row: S.row };
+    S.owed = null;
+    S.hitT = t; stats.hurt++; stats.row = S.row = 0;
     if (t - S.missT < 0.45) stats.early++;               // pressed, ran out, and then the blow came
     if (t < S.openUntil) stats.hitOpen++;
+    lesson.hurt(enemy, ans, t - S.missT < 0.45);
   }
   return false;
 }
-/** Perfect: the blow lands in the last part of the press window, right after the press. */
-function isPerfect(t) { return t - S.pressT <= windows().perfect * trait().window + 1 / 30; }
 
 function parried(enemy, kind, perfect, proj) {
-  const t = now();
+  const t = now(), tr = trait(), p = G.player;
   stats.parry++; if (perfect) stats.perfect++;
-  const tr = trait();
+  stats.row = ++S.row; stats.best = Math.max(stats.best, S.row);
   let broke = false;
-  if (enemy && enemy.alive && !enemy._net) {
-    if (big(enemy)) {
-      let g = guards.get(enemy);
-      if (!g || t - g.t > TUNE.guardsFade) { g = { n: 0, t }; guards.set(enemy, g); }
-      g.n += perfect ? 2 : 1; g.t = t;
-      const need = enemy.boss ? TUNE.guardsBoss : TUNE.guardsBig;
-      if (g.n >= need) { g.n = 0; broke = true; enemy.staggerT = Math.max(enemy.staggerT || 0, TUNE.staggerBig * tr.stagger); }
-      look.guard(enemy, broke ? 0 : g.n, need);
-    } else {
+  if (enemy && enemy.alive) {
+    if (!big(enemy)) {                                     // small ones reel at once, in a shared world too: the room is told below
       broke = true;
       enemy.staggerT = Math.max(enemy.staggerT || 0, (perfect ? TUNE.staggerPerfect : TUNE.stagger) * tr.stagger);
+      const dx = enemy.x - p.pos.x, dz = enemy.z - p.pos.z, d = Math.hypot(dx, dz) || 1;
+      if (d < 6 && !(enemy._net && !enemy._net.mine)) { enemy.knockX = dx / d * TUNE.push; enemy.knockZ = dz / d * TUNE.push; }
+    } else if (!enemy._net) {
+      let g = guards.get(enemy);
+      if (!g || t - g.t > TUNE.guardsFade) { g = { n: 0, t }; guards.set(enemy, g); }
+      g.n += marksFor(perfect); g.t = t;
+      const need = enemy.boss ? TUNE.guardsBoss : TUNE.guardsBig;
+      if (g.n >= need) { g.n = 0; broke = true; enemy.staggerT = Math.max(enemy.staggerT || 0, TUNE.staggerBig * tr.stagger); }
+      look.guard(enemy, broke ? need : g.n, need);
     }
   }
-  if (proj && proj.src && proj.src.alive && !proj.src._net && !big(proj.src)) proj.src.staggerT = Math.max(proj.src.staggerT || 0, 0.5 * tr.stagger);
-  if (enemy && enemy._net) report('parry', enemy, perfect);
-  if (G.time.hitstop < 0.07) G.time.hitstop = 0.07;
-  chainUp(enemy);
-  emit('defence:parry', { enemy, perfect, kind, broke });
-  look.parry(enemy, perfect, broke, proj);
+  if (enemy && enemy._net) report(0, enemy, perfect);
+  const run = more(enemy), hs = perfect && !run ? 0.11 : 0.06, great = big(enemy);
+  if (G.time.hitstop < hs) G.time.hitstop = hs;
+  if (!run) { slowDown((great ? COMBO.slow : TUNE.parrySlow)[perfect ? 'perfect' : 'good']); if (enemy && enemy.x !== undefined) combo.zoom(enemy, perfect, great); }
+  const cb = G.sys.combat;
+  if (cb && cb.addEnergy) cb.addEnergy(activeHeroId(), perfect ? TUNE.energyPerfect : TUNE.energyGood);
+  if (perfect && p.stamina !== undefined) p.stamina = Math.min(p.maxStamina || p.stamina, p.stamina + TUNE.staminaPerfect);
+  chainUp(enemy, perfect, run);
+  look.parry(enemy, perfect, broke, proj, S.row);
+  hud.parried(perfect, S.row);
+  if (enemy && typeof enemy.onParry === 'function') { try { enemy.onParry({ perfect, row: S.row }); } catch (err) { console.warn('[timing] onParry', err); } }
+  emit('defence:parry', { enemy, perfect, kind, broke, row: S.row });
 }
 
 function perfectDodge(enemy, kind) {
   stats.dodge++;
-  if (!live()) { S.slowT = 0; S.slowing = true; }
-  if (enemy && enemy._net) report('clean', enemy, true);
-  chainUp(enemy);
+  slowDown([TUNE.slowScale, TUNE.slowHold, TUNE.slowEase]);
+  if (enemy && enemy._net) report(1, enemy, false);
+  chainUp(enemy, false);
+  look.dodge(enemy, live()); hud.dodged();
   emit('defence:clean', { enemy, kind });
-  look.dodge(enemy, live());
 }
+/** Really slower when alone. In a shared room time belongs to everybody: look.js shows it with the camera and the edges instead. */
+function slowDown(how) { if (live()) look.slowShown(how); else { S.slow = how; S.slowT = 0; } }
 
-function chainUp(enemy) {
+function chainUp(enemy, perfect, wait) {
   const t = now();
   if (t - S.chainT > TUNE.chainFade) S.chain = 0;
-  S.chain++; S.chainT = t;
-  S.openUntil = t + TUNE.opening; S.openFoe = enemy && enemy.alive ? enemy : null;
-  look.chain(S.chain, TUNE.finisherAt);
+  S.chain = Math.min(TUNE.finisherAt, S.chain + marksFor(perfect)); S.chainT = t;
+  S.owed = wait ? { foe: enemy, perfect, at: t + COMBO.owed } : null;
+  if (wait) S.openUntil = -1e9; else open(enemy, perfect);
 }
-/** In a shared room the server owns the enemies: tell it, it decides (see the request to team Together). */
-function report(what, enemy, perfect) {
-  const net = G.sys.net;
-  try { if (net && typeof net.defence === 'function') net.defence(what, enemy, !!perfect); } catch (err) { /* the room has no such message yet */ }
+function open(enemy, perfect) {
+  const t = now();
+  S.openFoe = enemy && (enemy.alive || enemy.onCounter) ? enemy : nearestFoe(TUNE.reach);
+  S.openUntil = S.openFoe ? t + TUNE.opening : -1e9; S.openPerfect = perfect;
+}
+/** For a special moment (TIMING.md): call it while handling 'defence:parry' or 'defence:clean'. opening: seconds more for this one
+ *  counter, at most 1. marks: finisher marks more; not against foes of the shared world's server, which counts its own. */
+export function lift({ opening = 0, marks = 0 } = {}) {
+  if (now() > S.openUntil || !S.openFoe) return false;
+  S.openUntil += Math.max(0, Math.min(1, +opening || 0));
+  if (!S.openFoe._net) S.chain = Math.min(TUNE.finisherAt, S.chain + Math.max(0, Math.floor(+marks || 0)));
+  return true;
 }
 
-// -----------------------------------------------------------------------------------------------------------
-// the counter
-// -----------------------------------------------------------------------------------------------------------
-function nearestFoe(maxD) {
+// ---- a shared world: the server checks the parry, tells whoever moves the monster, and makes room for the counter's damage --------
+function report(what, enemy, perfect) {
+  const net = G.sys.net;
+  if (net && net.live && net.link && enemy._net.id) net.link.send({ t: 'parry', e: enemy._net.id, c: what, q: perfect ? 1 : 0, w: heroWeapon() });
+}
+const heroWeapon = () => Object.keys(TRAITS).indexOf(traitType());
+/** 'parry' from the room: p turned a blow of e. b: it lost its balance for s seconds. n of m: how near a big one is to it. */
+function heard(m) {
+  const net = G.sys.net;
+  const e = net && net.mobs && net.mobs.byNet ? net.mobs.byNet(m.e) : null, own = net && net.link && m.p === net.link.you;
+  if (!e || !e.alive) return;
+  if (m.s > 0) e.staggerT = Math.max(e.staggerT || 0, m.s);
+  if (own) { if (m.m) look.guard(e, m.n, m.m); return; }
+  const f = net.heroes && net.heroes.get(m.p);
+  if (!f) return;
+  look.others(f.pos, e, !!m.q);
+  if (m.s > 0 && e._net.mine && !big(e)) { const dx = e.x - f.pos.x, dz = e.z - f.pos.z, d = Math.hypot(dx, dz) || 1; e.knockX = dx / d * TUNE.push; e.knockZ = dz / d * TUNE.push; }
+}
+
+// ---- the counter ------------------------------------------------------------------------------------------------------------------
+function nearestFoe(maxD, but) {
   const p = G.player.pos; let best = null, bd = maxD * maxD;
   for (const e of G.enemies) {
-    if (!e || !e.alive || e.removed || e.hidden) continue;
+    if (!e || e === but || !e.alive || e.removed || e.hidden) continue;
     const d = (e.x - p.x) ** 2 + (e.z - p.z) ** 2;
     if (d < bd) { bd = d; best = e; }
   }
   return best;
 }
+const up = (e) => !!e && !e.removed && (e.alive || !!e.onCounter);
 function counter() {
-  const t = now();
-  if (t > S.openUntil) return;
-  let foe = S.openFoe && S.openFoe.alive && !S.openFoe.removed ? S.openFoe : nearestFoe(TUNE.reach);
+  if (now() > S.openUntil || combo.busy()) return;
+  const foe = up(S.openFoe) ? S.openFoe : nearestFoe(TUNE.reach);
   if (!foe) return;
-  const p = G.player, pos = p.pos, combat = G.sys.combat;
-  const dx = foe.x - pos.x, dz = foe.z - pos.z, d = Math.hypot(dx, dz);
-  if (d > TUNE.reach + (foe.radius || 0)) return;
-  const finisher = S.chain >= TUNE.finisherAt;
-  // close the gap: stop just short of the enemy, never through walls
-  const stop = (foe.radius || 0.6) + 1.1;
-  if (d > stop) {
-    const k = (d - stop) / d, world = G.sys.world;
-    let x = pos.x + dx * k, z = pos.z + dz * k;
-    if (world && world.resolveCircle) { const r = world.resolveCircle(x, z, 0.4, _spot); if (r) { x = r.x; z = r.z; } }
-    look.dash(pos.x, pos.y, pos.z, x, z);
-    pos.x = x; pos.z = z;
-  }
-  p.yaw = Math.atan2(dx, dz);
-  if (p.model) p.model.rotation.y = p.yaw;
-  const tr = trait();
-  if (combat && combat.damageEnemy) combat.damageEnemy(foe, {
-    heroId: activeHeroId(), mult: (finisher ? TUNE.finisherMult : TUNE.counterMult) * tr.counter, element: element(),
-    kind: 'normal', poise: (finisher ? TUNE.finisherPoise : TUNE.counterPoise) * tr.stagger, heavy: true,
-    x: foe.x, y: foe.y + (foe.height || 1.4) * 0.6, z: foe.z,
-  });
-  if (G.time.hitstop < (finisher ? 0.12 : 0.06)) G.time.hitstop = finisher ? 0.12 : 0.06;
-  stats.counter++;
-  if (finisher) { stats.finisher++; S.chain = 0; }
+  const id = activeHeroId(), c = COUNTERS[id] || COUNTERS.sorrel, finisher = S.chain >= TUNE.finisherAt, perfect = S.openPerfect;
+  const strength = (finisher ? TUNE.finisherMult : TUNE.counterMult) * (perfect ? TUNE.perfectMult : 1) * trait().counter;
+  const strike = (e, mult, o) => blow(e, mult, { ...o, finisher, perfect, c, id });
+  if (!combo.start({ id, foe, c, strength, grand: finisher, big: big(foe), slow: slowDown, find: () => nearestFoe(TUNE.reach), strike })) return;
   S.openUntil = -1e9; S.openFoe = null;
-  emit('defence:counter', { enemy: foe, finisher });
-  look.counter(foe, finisher);
-  look.chain(S.chain, TUNE.finisherAt);
+  hud.countered(finisher ? c.big : c.name, finisher);
 }
-const _spot = { x: 0, z: 0, hit: false };
+/** One hit of the combo. The last one carries the weight: the push, the splash, what the hero leaves on the foe. */
+function blow(foe, mult, { last, hits, beats, finisher, perfect, c, id }) {
+  const tr = trait(), cb = G.sys.combat;
+  const hit = (e, m, poise, quiet) => cb.damageEnemy(e, { heroId: id, mult: m, element: element(), kind: 'normal', poise, heavy: !quiet, noAura: !!quiet, x: e.x, y: e.y + (e.height || 1.4) * 0.6, z: e.z });
+  const plain = cb && cb.damageEnemy && typeof foe.onCounter !== 'function';
+  if (!last) { if (plain) hit(foe, mult, 6, true); return; }
+  if (finisher) S.chain = 0;
+  stats.counter++; if (finisher) stats.finisher++;
+  if (typeof foe.onCounter === 'function') foe.onCounter({ finisher, perfect, hits, beats });
+  else if (plain) {
+    const near = G.enemies.filter((e) => e !== foe && up(e) && !e.hidden && Math.hypot(e.x - foe.x, e.z - foe.z) < c.around * (finisher ? 1.6 : 1) + (e.radius || 0)).slice(0, 4);
+    hit(foe, mult, (finisher ? TUNE.finisherPoise : TUNE.counterPoise) * tr.stagger);
+    for (const e of near) { if (c.motion === 'arc') look.leap(foe, e); hit(e, mult * TUNE.splash, 20); }
+    if (c.extra && up(foe) && cb.applyStatus) cb.applyStatus(foe, c.extra[0], c.extra[1] * (finisher ? 1.5 : 1), c.extra[2] || (c.extra[0] === 'burn' ? 6 : 0));
+  }
+  emit('defence:counter', { enemy: foe, finisher, perfect, hits, beats });
+}
+/** The combo that runs now, or null: { n, max, beats, last, total, hits }. */
+export const answer = combo.info;
+/** ui.js: true when this hit belongs to the combo, whose numbers are drawn in tally.js. */
+export const numbers = (e) => combo.took(e);
+/** main.js, after the camera: the zoom. */
+export const view = (dt) => combo.view(dt, G.three.camera);
 
-// -----------------------------------------------------------------------------------------------------------
-// threats the look shows a glint for
-// -----------------------------------------------------------------------------------------------------------
-const _threats = [];
-// a lunge strikes where its dash ends (enemies.js active()): game seconds of dash still to run
-function dashLeft(e, p) {
-  const a = e._atk, sp = (e._dash || 0) / Math.max(0.05, a.active || 0.15);
-  if (sp <= 0) return 0;
-  const run = e.state === 'active' ? (e._dashLeft || 0) : e._dash;
-  const go = Math.max(0, Math.min(run, Math.hypot(e.x - p.x, e.z - p.z) - (a.reach || 1) * 0.55 - (e.radius || 0.5) * 0.3));
-  return Math.min(go / sp, Math.max(0, (a.active || 0.15) - (e.state === 'active' ? e.stateT || 0 : 0)));
-}
-// a slam that misses up close sends a ring outward (enemies.js addRing): its travel to the hero
-function ringLeft(e, p) {
-  const a = e._atk, g = a.ring;
-  const d = Math.hypot(e.x - p.x, e.z - p.z);
-  if (!g || d <= (a.radius || 2) + 0.4) return 0;
-  return 0.05 + Math.max(0, d - (a.radius || 2) * 0.6 - (g.width || 1.2) / 2 - 0.4) / (g.speed || 8);
-}
-
-// a big beast's moves (src/anime/beasts): wind-up shortens with rage; a bite then dashes the gap, a tail
-// sweep reaches the hero partway round. Moves without a known shape fall back to the rule's lead.
-function beastLead(e, m, d) {
-  const r = Math.max(0.5, e._rage || 1);
-  switch (e._move) {
-    case 'rake': return 0.76 / Math.min(r, 1.2) + 0.02;
-    case 'bite': return 0.9 / (r * 0.97) + Math.max(0, d - 2.2) / 34;
-    case 'whip': return 0.95 / r + 0.3;
-    case 'pounce': return 0.92 / r + 0.66;
-    default: return m.lead / r;
-  }
-}
-/** Blows about to land near the hero: { src, inSec (real seconds), x, y, z, answer }. Reused list. */
-export function threats() {
-  _threats.length = 0;
-  const p = G.player.pos, R2 = TUNE.glintRange * TUNE.glintRange, scale = live() ? 1 : Math.max(0.05, G.time.scale);
-  for (const e of G.enemies) {
-    if (!e || !e.alive || e.removed || e.hidden) continue;
-    if ((e.x - p.x) ** 2 + (e.z - p.z) ** 2 > R2) continue;
-    let inSec = -1, kind = null;
-    if (e._atk && e.state === 'windup') { kind = e._atk.kind; inSec = ((e._atk.windup || 0) - (e.stateT || 0) + (kind === 'lunge' ? dashLeft(e, p) : kind === 'slam' ? ringLeft(e, p) : 0)) / (e._net ? 1 : scale); }
-    else if (e._atk && e.state === 'active' && e._atk.kind === 'lunge' && e._dashLeft > 0) { kind = 'lunge'; inSec = dashLeft(e, p) / (e._net ? 1 : scale); }
-    else if (e.external && e._move && BEAST_MOVES[e._move] && BEAST_MOVES[e._move].lead > 0) {
-      const m = BEAST_MOVES[e._move];
-      kind = m.kind; inSec = (beastLead(e, m, Math.hypot(e.x - p.x, e.z - p.z)) - (e._moveT || 0)) / scale;
-    }
-    if (inSec < -0.08 || inSec > TUNE.glintLead + 0.3) continue;
-    const ans = answerFor(e, kind);
-    if (ans === 'none') continue;
-    _threats.push({ src: e, inSec, x: e.x, y: (e.y || 0) + (e.height || 1.6) + 0.35, z: e.z, answer: ans, key: e });
-  }
-  const t = now();
-  for (const [id, c] of cues) {
-    const inSec = c.at - t;
-    if (inSec < -0.1) { cues.delete(id); continue; }
-    if (inSec > TUNE.glintLead + 0.3) continue;
-    const s = c.src;
-    _threats.push({ src: s, inSec, x: c.x !== undefined ? c.x : s.x, y: c.y !== undefined ? c.y : (s.y || 0) + (s.height || 2) + 0.4, z: c.z !== undefined ? c.z : s.z, answer: c.answer || 'parry', key: 'cue' + id });
-  }
-  return _threats;
-}
-/** The hunt (src/hunt.js) announces its beast's blows: shows the same glint. Returns an id for cancelCue. */
+// ---- for others -------------------------------------------------------------------------------------------------------------------
+/** The blows about to reach this hero, soonest first (reads.js). */
+export const threats = () => list;
+/** Announce one blow by hand: { src, inSec, kind or answer, x?, y?, z? }. Shows the same sign and count. Returns an id for cancelCue. */
 export function cue(o) {
   if (!o || !o.src) return 0;
   const id = ++cueId;
@@ -299,6 +321,8 @@ export function cue(o) {
   return id;
 }
 export function cancelCue(id) { cues.delete(id); }
+/** Weapon up but not in time: src/push/ shoves such a hero less. */
+export const guarding = () => armedForParry() && now() - S.pressT < 0.45;
 
 /** Team Gear: set the parry traits of a weapon type ('sword', 'glaive', 'bow', 'focus'). */
 export function setTrait(type, values) {
@@ -310,45 +334,57 @@ export function setTrait(type, values) {
   }
   return true;
 }
-export const state = () => ({ ready: now() <= S.readyUntil && !S.spent, open: now() <= S.openUntil, chain: S.chain, finisherAt: TUNE.finisherAt });
+const again = () => { const q = combo.info(); return !!q && !q.last && q.n < q.max; };
+export const state = () => ({ canParry: armedForParry(), ready: armedForParry() && now() <= S.readyUntil && !S.spent, open: now() <= S.openUntil, openLeft: Math.max(0, S.openUntil - now()), chain: S.chain, finisherAt: TUNE.finisherAt, row: S.row,
+  parry: windows().parry * trait().window, tight, resting: now() < S.restUntil, answering: combo.safe(), again: again() });
 
-// -----------------------------------------------------------------------------------------------------------
-// frame
-// -----------------------------------------------------------------------------------------------------------
+// ---- frame --------------------------------------------------------------------------------------------------------------------------
 export function update(dt) {
   const t = now();
+  if (!armedForParry() && (!S.spent || S.debt)) lowerGuard();
   pollPad();
   // a press that ran out without meeting a blow: a short rest and a sip of stamina
-  if (!S.spent && t > S.readyUntil) {
+  if (!S.spent && t > S.readyUntil + 0.05) {
     S.spent = true; S.missT = t; stats.miss++;
     S.restUntil = t + windows().miss;
     const p = G.player;
-    if (p && p.stamina !== undefined) p.stamina = Math.max(0, p.stamina - TUNE.missStamina);
+    if (p && p.stamina !== undefined && G.combat.inCombat) p.stamina = Math.max(0, p.stamina - TUNE.missStamina);
     look.miss();
   }
-  if (G.intent && G.intent.attack && t <= S.openUntil && G.mode === 'play') counter();
-  if (t - S.chainT > TUNE.chainFade && S.chain) { S.chain = 0; look.chain(0, TUNE.finisherAt); }
-  // the slow-down: real time, eased back; never in a shared room, never outside play
-  if (S.slowing) {
+  if (S.debt && t - S.debt.t > 0.3) S.debt = null;
+  if (S.owed && t >= S.owed.at) { const q = S.owed; S.owed = null; if (up(q.foe)) open(q.foe, q.perfect); }
+  const press = !!(G.intent && G.intent.attack);
+  if (!combo.update(dt, press) && press && t <= S.openUntil && G.mode === 'play') counter();
+  if (t - S.chainT > TUNE.chainFade && S.chain) S.chain = 0;
+  if (S.slow) {
+    const [speed, held, ease] = S.slow;
     S.slowT += dt;
-    const k = S.slowT <= TUNE.slowHold ? 0 : Math.min(1, (S.slowT - TUNE.slowHold) / TUNE.slowEase);
-    if (live() || G.mode !== 'play' || k >= 1) { G.time.scale = 1; S.slowing = false; }
-    else G.time.scale = TUNE.slowScale + (1 - TUNE.slowScale) * k * k * (3 - 2 * k);
+    const k = S.slowT <= held ? 0 : Math.min(1, (S.slowT - held) / ease);
+    if (live() || G.mode !== 'play' || k >= 1) { G.time.scale = 1; S.slow = null; }
+    else G.time.scale = speed + (1 - speed) * k * k * (3 - 2 * k);
   }
-  look.update(dt, threats());
+  list = read(cues, live(), dt);
+  const st = state();
+  if (!st.canParry) for (const cue of list) if (cue.answer === 'parry') cue.answer = 'dodge';
+  look.update(dt, list, st);
+  hud.update(dt, list, st);
+  lesson.update(dt, list);
 }
 
 export function init(ctx) {
   const st = G.settings;
   if (st.parryWindow === undefined) st.parryWindow = 'steady';
   if (st.flashes === undefined) st.flashes = 'full';
-  look.init(ctx);
+  G.sys.defence = api;
+  look.init(ctx); tally.init(ctx && ctx.uiRoot); lesson.init(ctx, api);
+  on('game:start', lowerGuard); on('party:switch', lowerGuard);
+  on('equip:changed', (e) => { if (!e?.heroId || e.heroId === activeHeroId()) lowerGuard(); });
+  on('game:start', combo.reset); on('player:teleport', combo.reset);
   window.addEventListener('keydown', onKey);
   window.addEventListener('mousedown', onMouse);
+  on('player:jump', () => { S.leapT = now(); S.leapUsed = false; });
   on('player:dash', () => { S.dashT = now(); S.dashUsed = false; });
   on('enemy:despawn', (e) => { if (e && e.enemy) guards.delete(e.enemy); });
-  G.sys.defence = api;
+  on('net:parry', heard);
 }
-/** Braced: the parry was raised a moment ago, even if it did not stop the blow. Pushes are weaker then (src/push/). */
-function guarding() { return now() - S.pressT < 0.6; }
-const api = { press, defend, guarding, cue, cancelCue, setTrait, state, stats, threats, windows, update };
+const api = { armedForParry, press, defend, cue, cancelCue, lift, setTrait, state, stats, threats, windows, update, guarding, lesson, answer: combo.info };

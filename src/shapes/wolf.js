@@ -21,6 +21,11 @@ const WATERLINE = 2.75, ONE = new THREE.Matrix4();
 
 export function make(kind, choice, scene) {
   const s = kind.scale, holder = new THREE.Group(); holder.name = 'shape:veyrhowl'; holder.matrixAutoUpdate = false; scene.add(holder);
+  // The holder rescales world coordinates. Give the wings a player-sized frame inside it.
+  const playerSpace = new THREE.Group(), wingMount = new THREE.Group();
+  playerSpace.scale.setScalar(1 / s);
+  holder.add(playerSpace);
+  playerSpace.add(wingMount);
   let flat = null, lift = 0;                                             // flat: one height for all four paws (water, a cliff, a deck)
   const land = (x, z) => (flat !== null ? flat : heightAt(x * s, z * s) / s + lift);
   const b = createBeast(holder, land, NOTHING); b.debugFreeze = true; b.s = { name: 'worn', t: 0 }; b.root.rotation.order = 'YXZ';
@@ -37,7 +42,7 @@ export function make(kind, choice, scene) {
   const ease = (want, to, k) => (want - to * k) / (1 - k);
 
   return {
-    root: holder, tall: kind.tall,
+    root: holder, wingMount, tall: kind.tall,
     update(dt, st) {
       dt = Math.min(dt, 0.1); t += dt;
       const T = {}, a = st.act, v = st.speed / s; for (const k of KEYS) T[k] = 0;
@@ -89,6 +94,8 @@ export function make(kind, choice, scene) {
       const p0 = b.phase; b.s.t = 0;
       holder.matrix.copy(ONE); holder.updateMatrixWorld(true);
       b.update(dt, ahead);
+      wingMount.position.set(st.x, st.y, st.z);
+      wingMount.rotation.set(tilt, b.yaw, 0, 'YXZ');
       holder.matrix.makeScale(s, s, s); holder.updateMatrixWorld(true);
       mid.set(st.x, st.y + kind.tall * 0.6, st.z); first = false;
       if (ground && gait > 0.3 && Math.floor(b.phase * 2) !== Math.floor(p0 * 2)) st.step();

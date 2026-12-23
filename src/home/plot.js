@@ -18,12 +18,12 @@ const GATE = { x: 42, z: 0, r: 3 };               // lot coordinates of the gate
 const GATE_HOUSE = 5, WILD_MAX = 128;
 
 export const WHY = {
-  edge: 'The edge of the lot stays as it is.', house: 'The house stands here.', gate: 'The way in stays clear.',
+  edge: 'The edge of the lot stays as it is.', house: 'The house stands here.', raised: 'Walls or floors you built stand here. Take them down first.', gate: 'The way in stays clear.',
   deep: 'The ground is not lampsoft any deeper.', high: 'The ground will not hold any higher.', water: 'Water runs here.',
   steep: 'Too steep. Start further back.', short: 'Draw a longer line.', rises: 'The ground rises too far for water here.',
   cells: 'Lamplea holds no more water than this.', levels: 'Too many water levels. Join some of them first.', falls: 'That is as many waterfalls as the brooks can feed.',
   none: 'Nothing to change here.', off: 'That lies outside Lamplea.', houses: 'Lamplea has room for four houses.', overlap: 'Another house is in the way.', uneven: 'The ground is too uneven. Shelve it first.', wetHouse: 'A house cannot stand in water.',
-  items: 'Lamplea holds no more things than this.', wetItem: 'That would float away.', unknown: 'Unknown pattern.', door: 'That would block the door.', inWall: 'A wall is in the way.', needWall: 'This hangs on a plain stretch of house wall.', solid: 'Something already stands here.', large: 'Sixty large things is all this ground can carry.', lights: 'Twenty-four lamps are lit. Put one away first.', closed: 'This lot can only be visited.',
+  items: 'Lamplea holds no more things than this.', wetItem: 'That would float away.', unknown: 'Unknown pattern.', door: 'That would block the door.', inWall: 'A wall is in the way.', needWall: 'This hangs on a plain stretch of house wall.', solid: 'Something already stands here.', large: 'Sixty large things is all this ground can carry.', lights: 'Twenty-four dwamps are lit. Put one away first.', closed: 'This lot can only be visited.',
 };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), fin = Number.isFinite;
@@ -163,7 +163,7 @@ export function createPlot(natural, { itemOf = null, wild: grow = true, keep = n
       const w = clamp(+o.w || 3, 2, 4) / 2 + 0.3, ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
       for (let j = 0; j <= D; j++) for (let i = 0; i <= W; i++) { const px = i - a[0], pz = j - a[1], t = px * ux + pz * uz; if (t < -0.3 || t > L + 0.3 || Math.abs(px * uz - pz * ux) > w) continue; put(vert(i, j), ha + (hb - ha) * clamp(t / L, 0, 1)); }
     },
-    trail(o) { const p = clamp(o.p | 0, 0, PAINTS.length - 1); cells(o.x, o.z, clamp(+o.r || 1, 1, 3) * 0.5 + 0.21, (c, i, j) => { if (i < 1 || j < 1 || i > W - 2 || j > D - 2) { why ||= 'edge'; return; } if (cell[c] & WATER) { why ||= 'water'; return; } const k = vert(i, j); if (lock[k] === 2 && lock[k + VX + 1] === 2 && inHouse(i + 0.5, j + 0.5)) { why ||= 'house'; return; } cell[c] = (cell[c] & ~PAINT) | p; }); },
+    trail(o) { const p = clamp(o.p | 0, 0, PAINTS.length - 1); cells(o.x, o.z, clamp(+o.r || 1, 1, 10) * 0.5 + 0.21, (c, i, j) => { if (i < 1 || j < 1 || i > W - 2 || j > D - 2) { why ||= 'edge'; return; } if (cell[c] & WATER) { why ||= 'water'; return; } const k = vert(i, j); if (lock[k] === 2 && lock[k + VX + 1] === 2 && inHouse(i + 0.5, j + 0.5)) { why ||= 'house'; return; } cell[c] = (cell[c] & ~PAINT) | p; }); },
     /** h = level of the whole pond, fixed by the first press of a stroke; missing: the lowest ground under the brush. */
     pool(o) {
       const list = []; cells(o.x, o.z, R(o.r), (c, i, j) => { if (canWet(i, j)) list.push([c, vert(i, j)]); }); let h = +o.h; if (!fin(h)) { h = 1e9; for (const [, k] of list) h = Math.min(h, H[k], H[k + 1], H[k + VX], H[k + VX + 1]); } h = Math.floor(h * 2 + 1e-6) / 2;
@@ -177,6 +177,19 @@ export function createPlot(natural, { itemOf = null, wild: grow = true, keep = n
       along(p, w + 1, (i, j) => { const k = vert(i, j); if (near(k, i, j)) wasWet[k] = 1; });
       along(p, w + 1, (i, j, n) => { const k = vert(i, j); if (wasWet[k] && H[k] < L[n]) return; put(k, L[n]); });
       for (let s = 0; s < p.length; s++) cells(p[s][0], p[s][1], w + 0.05, (c, i, j) => { if (canWet(i, j)) cell[c] = WATER; });
+    },
+    /** A whole waterfall in one press: raised ground with a pond on top, a clean drop of n metres and a pond at its foot. x, z = the middle of the lip,
+     *  q = quarter turns of the way the water falls (0 = towards +z). All or nothing. */
+    fall(o) {
+      const n = clamp(Math.round((+o.n || 3) * 2) / 2, 1, 6), q = ((o.q | 0) % 4 + 4) % 4, x = clamp(Math.round(o.x), 12, W - 12), z = clamp(Math.round(o.z), 12, D - 12), [fx, fz] = [[0, 1], [1, 0], [0, -1], [-1, 0]][q];
+      const at = (u, v) => vert(x + fx * u + fz * v, z + fz * u - fx * v); let low = 1e9; for (let u = 1; u <= 6; u++) for (let v = -3; v <= 3; v++) low = Math.min(low, H[at(u, v)]); low = Math.floor(low * 2 + 1e-6) / 2; const top = low + n;
+      for (let u = -10; u <= 6; u++) for (let v = -8; v <= 8; v++) {
+        const k = at(u, v); if (u >= 1) { if (Math.abs(v) <= 3) put(k, low); continue; }
+        const d = Math.hypot(Math.max(0, -u - 6), Math.max(0, Math.abs(v) - 4)), f = 1 - d / 4; if (f <= 0) continue; const h = d ? low + n * f * f * (3 - 2 * f) : top; if (d && h <= H[k]) continue; put(k, h);
+      }
+      const wetAt = (u, v) => { const a = at(u, v), b = at(u + 1, v + 1), i = Math.min(a % VX, b % VX), j = Math.min((a / VX) | 0, (b / VX) | 0); if (canWet(i, j)) cell[j * W + i] = WATER; };
+      for (let u = -5; u < 0; u++) for (let v = -2; v < 2; v++) wetAt(u, v); for (let u = 0; u < 6; u++) for (let v = -3; v < 3; v++) wetAt(u, v);
+      return why;
     },
     /** Back to natural ground; `all` also takes away the things that stand here. */
     natural(o) {
@@ -212,7 +225,7 @@ export function createPlot(natural, { itemOf = null, wild: grow = true, keep = n
     },
   };
   /** The rules of rules.js for one clean record; also writes down the house it stands in, so it moves along with it. gone = numbers that are taken away in the same change. */
-  const near = { houses: null, items: null, entryOf, wetAt: (x, z) => { const c = cellAt(x, z); return c >= 0 && wet[c] === 1; }, W, D, gate: GATE };
+  const near = { houses: null, items: null, entryOf, wetAt: (x, z) => { const c = cellAt(x, z); return c >= 0 && wet[c] === 1; }, W, D, gate: keep ? { x: -99, z: -99, r: 0 } : GATE };
   function fits(q, skip = -1, gone = null) { near.houses = houses; near.items = gone && gone.size ? items.map((p, n) => (gone.has(n) ? [0, 0, 0, 0, 0, 0] : p)) : items; const no = itemRule(near, q, skip); if (no) return no; const h = inHouse(q[1] / 4, q[2] / 4, entryOf(q[0]).wall ? 0.6 : 0); q[5] = h ? h.i : 0; return null; }
   /** Several operations as one: used by the starter cottage. */
   OPS.many = (o) => { for (const p of Array.isArray(o.ops) ? o.ops.slice(0, 60) : []) { if (!p || p.t === 'many' || !OPS[p.t]) continue; const r = OPS[p.t](p); if (typeof r === 'string') why ||= r; heights(); solve(); } };
@@ -235,8 +248,10 @@ export function createPlot(natural, { itemOf = null, wild: grow = true, keep = n
   }
   function limits() { return water.cells > LIMIT.waterCells ? 'cells' : water.levels.length > LIMIT.levels ? 'levels' : water.falls.length > LIMIT.falls ? 'falls' : null; }
   function exec(op) { why = null; const f = op && typeof op === 'object' && Object.prototype.hasOwnProperty.call(OPS, op.t) ? OPS[op.t] : null; if (!f) return 'unknown'; if (op.x !== undefined && !(fin(op.x) && fin(op.z))) return 'off'; return f(op) || null; }
+  /** Asked before every change: a code of WHY when something outside this plot stands in the way (src/raise/), else null. */
+  let guard = null; const held = (op) => (guard && op && typeof op === 'object' ? guard(op) || null : null);
   function apply(op) {
-    if (readOnly) return { ok: false, reason: WHY.closed }; const s = snap(), stop = exec(op), dry = op && (op.t === 'item' || op.t === 'items'); if (stop) { back(s); if (!dry) solve(); return { ok: false, code: stop, reason: WHY[stop] }; } const partly = why; if (!dry) solve(); /* things never move water */ const full = limits(); if (full) { back(s); solve(); return { ok: false, code: full, reason: WHY[full] }; }
+    if (readOnly) return { ok: false, reason: WHY.closed }; const no = held(op); if (no) return { ok: false, code: no, reason: WHY[no] }; const s = snap(), stop = exec(op), dry = op && (op.t === 'item' || op.t === 'items'); if (stop) { back(s); if (!dry) solve(); return { ok: false, code: stop, reason: WHY[stop] }; } const partly = why; if (!dry) solve(); /* things never move water */ const full = limits(); if (full) { back(s); solve(); return { ok: false, code: full, reason: WHY[full] }; }
     const keep = items.filter((q) => { const c = cellAt(q[1] / 4, q[2] / 4); return !(c >= 0 && wet[c] && !(entryOf(q[0]) || {}).wet) && !(houses !== s.houses && entryOf(q[0]) && houseRule(houses, entryOf(q[0]), q)); }); lost = items.length - keep.length; if (lost) items = keep;
     const change = changeFrom(s); if (!change) return { ok: false, same: true, code: partly || 'none', reason: WHY[partly || 'none'] };
     if (stroke) stroke.any = true; else remember(s); redoS = []; rev++; return { ok: true, change, reason: partly ? WHY[partly] : null, code: partly, lost, dry: water.cells === 0 || houses !== s.houses };
@@ -245,7 +260,7 @@ export function createPlot(natural, { itemOf = null, wild: grow = true, keep = n
   /** What apply(op) would do, without doing it: heights per vertex and the cells touched. Reuses its result object. */
   const PV = { ok: false, reason: null, h: new Float64Array(NV), cells: [], water: new Uint8Array(NC) };
   function preview(op) {
-    const s = snap(), stop = readOnly ? 'closed' : exec(op); PV.ok = !stop; PV.reason = stop ? WHY[stop] : why ? WHY[why] : null; PV.code = stop || why; PV.cells.length = 0; PV.h.set(H);
+    const s = snap(), stop = readOnly ? 'closed' : held(op) || exec(op); PV.ok = !stop; PV.reason = stop ? WHY[stop] : why ? WHY[why] : null; PV.code = stop || why; PV.cells.length = 0; PV.h.set(H);
     if (!stop) for (let c = 0, j = 0; j < D; j++) for (let i = 0; i < W; i++, c++) { const k = vert(i, j); if (cell[c] !== s.cell[c] || mod[k] !== s.mod[k] || mod[k + 1] !== s.mod[k + 1] || mod[k + VX] !== s.mod[k + VX] || mod[k + VX + 1] !== s.mod[k + VX + 1]) { PV.cells.push(c); PV.water[c] = cell[c] & WATER ? 1 : 0; } }
     back(s); heights(); relock(); return PV;
   }
@@ -286,7 +301,7 @@ export function createPlot(natural, { itemOf = null, wild: grow = true, keep = n
     waterAt(x, z) { const c = cellAt(x, z); if (c < 0 || !wet[c]) return 0; const d = surfaceOf(c) - tri(E, x, z); return d > 0 ? d : 0; },
     /** Is this bit of wild growth there now? Cleared, flooded and built-over growth is not. */
     wildShown(n) { const q = wild[n]; if (wildBits[n >> 3] >> (n & 7) & 1) return false; const c = cellAt(q.x, q.z); if (cell[c] & WATER || (cell[c] & PAINT) !== 0) return false; return !inHouse(q.x, q.z, 0.8 + q.r); },
-    apply, preview, begin() { stroke ||= { before: snap(), any: false }; }, end() { const s = stroke; stroke = null; const did = !!(s && s.any && changeFrom(s.before)); if (did) remember(s.before); return did; }, get inStroke() { return !!stroke; },
+    apply, preview, setGuard(fn) { guard = fn; }, begin() { stroke ||= { before: snap(), any: false }; }, end() { const s = stroke; stroke = null; const did = !!(s && s.any && changeFrom(s.before)); if (did) remember(s.before); return did; }, get inStroke() { return !!stroke; },
     undo: () => time(undoS, redoS), redo: () => time(redoS, undoS), get canUndo() { return undoS.length; }, get canRedo() { return redoS.length; },
     validate, load, take, save, itemOf: entryOf,
   };

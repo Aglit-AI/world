@@ -5,11 +5,14 @@
 // =============================================================================
 import { createStore, createSolids, through } from './solids.js';
 import { ROWS } from './static.js';
+import { ROWS as CHAPEL } from '../chapel/plan.js';
+import { ROWS as VIK } from '../vik/who.js';
+import { ROWS as CAFE } from '../cafe/plan.js';
 import { itemByType } from '../home/catalog.js';
 import { solidsOf, topOf } from '../home/rules.js';
 
 export const readRow = ([k, x, z, a, b, yaw, lo, top, kind, ridge, rise]) => ({ x, z, ...(k ? { hx: a, hz: b, c: Math.cos(yaw), s: Math.sin(yaw) } : { r: a }), lo: lo === null ? -Infinity : lo, top: top === null ? Infinity : top, kind, ...(ridge === 'o' ? { dome: rise } : ridge ? { ridge, rise } : null) });
-const land = createStore(); for (const row of ROWS) land.add(readRow(row));
+const land = createStore(); for (const row of [...ROWS, ...CAFE, ...VIK, ...CHAPEL]) land.add(readRow(row));
 
 /** The things on a room's shared land, made again when that land changed. */
 function thingsOf(room) {
@@ -21,5 +24,6 @@ const alone = createSolids([land]);
 /** May this player go straight from where the server knows them (p) to s? */
 export function wallStep(room, p, s) {
   if (Math.hypot(s.x - p.x, s.z - p.z) < 0.02) return true;
-  const things = thingsOf(room); return !through(things ? createSolids([land, things]) : alone, p, s);
+  const things = thingsOf(room), raised = room.raise && room.raise.size ? room.raise.grid : null;                       // raised: snapped walls and ramps (src/raise)
+  return !through(things || raised ? createSolids([land, things, raised].filter(Boolean)) : alone, p, s);
 }

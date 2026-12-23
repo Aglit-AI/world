@@ -38,6 +38,10 @@ const inland = (m, c) => m.wet[c] && !m.sea[c];
 const anyInland = () => find('inland', (m, c, x, z) => inland(m, c) && waterDepthAt(x, z) > 0.7);
 const calm = (m, c, x, z) => (anyInland().length > 5 ? inland(m, c) : m.wet[c] && metres(m.land[c]) <= 32) && waterDepthAt(x, z) > 0.7;
 export const STILL = rule('still', calm, calm, { range: 9, wet: 0.5 });
+/** A step from the bank, of a pond, a river or the sea: deep enough to float, hardly deep enough to drown. */
+const shallow = (m, c, x, z) => { const w = waterDepthAt(x, z); return w > 0.12 && w < 1.8 && m.land[c] <= 2 && !isReserved(x, z, 2); };
+const few = () => lists.few || (lists.few = ((n) => find('shallow', shallow).filter((p) => { const k = Math.floor(p.x / 90) + ':' + Math.floor(p.z / 90); return (n[k] = (n[k] || 0) + 1) <= 3; }))({}));      // not all in the same pond
+export const SHALLOW = { ...rule('shallow', shallow, shallow, { range: 7, wet: 0.08 }), anchors: few };
 /** The sea within a short swim of land. */
 const bay = (m, c, x, z) => m.sea[c] === 1 && metres(m.land[c]) >= 24 && metres(m.land[c]) <= 48 && waterDepthAt(x, z) > 1.5;
 export const BAY = rule('bay', bay, bay, { range: 15, wet: 1 });

@@ -39,6 +39,9 @@ function build() {
 
 /** One or two plain sentences saying where to get a material, or '' when nothing drops it. */
 export function sourceOf(id) {
+  if (id === 'hm_weatherglass') return 'A reward for the hardest beast hunts, on hard writs.';
+  if (id === 'wood') return 'Fell a tree: hit it with any weapon, best with an axe. Pick up the logs.';
+  if (id === 'stick' || id === 'tree_seed') return id === 'stick' ? 'Every felled tree drops some.' : 'A felled tree drops one now and then.';
   const late = lateSource(id); if (late) return late;             // monsters, world foes and temples (gearparts.js)
   if (!cache) cache = build();
   const play = playSourcesOf(id);

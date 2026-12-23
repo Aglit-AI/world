@@ -7,6 +7,7 @@
 // It only reads the game's state and listens to its events. barks.js starts it together with the voices.
 // =============================================================================
 import { G, on, clamp, surfaceAt } from '../core.js';
+import { initDrama } from './drama.js';
 
 let getOut = () => null, buf = null, live = 0;
 const MAX = 14;                                                    // sounds at once, so a crowd of monsters stays readable
@@ -94,13 +95,18 @@ const VOICE = {
 };
 const BIG = new Set(['haybellow', 'cragwhistle', 'mossmantle', 'kilnhorn']), LOUD = { conebrisk: 1.1, cinderpip: 0.75, haybellow: 0.65, mossmantle: 0.6, kilnhorn: 0.6 };   // evened out by measuring
 
-/** Play one recipe at a place in the world (or at the hero without x and z). Returns true when it sounded. */
-function sound(make, vol, x, z, reach = 45, pitch = 1) {
+const told = new Set();
+/** Play one recipe at a place in the world (or at the hero without x and z). Returns true when it sounded. who: named once in the console when its place is not a number. */
+function sound(make, vol, x, z, reach = 45, pitch = 1, who = 'a sound') {
   const o = getOut(); if (!o || live >= MAX) return false;
   let k = vol, pan = 0;
   if (x !== undefined) {
     const p = G.player.pos, dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); k *= Math.max(0, 1 - d / reach) ** 1.4; if (k < 0.012) return false;
     const cam = G.three && G.three.camera, m = cam && cam.matrixWorld && cam.matrixWorld.elements; if (m && d > 1) pan = clamp((dx * m[0] + dz * m[2]) / d * 0.7 * Math.min(1, d / 8), -0.7, 0.7);
+  }
+  if (!Number.isFinite(k) || !Number.isFinite(pan) || !Number.isFinite(pitch)) {      // the fault is where the place comes from: silent here, but not hidden
+    if (!told.has(who)) { told.add(who); console.warn('[sounds] ' + who + ' has no real place or volume, so it stays silent', { x, z, vol, pitch, hero: [G.player.pos.x, G.player.pos.z] }); }
+    return false;
   }
   const g = o.ac.createGain(); g.gain.value = k; let last = g;
   if (pan && o.ac.createStereoPanner) { last = o.ac.createStereoPanner(); last.pan.value = pan; g.connect(last); }
@@ -109,8 +115,11 @@ function sound(make, vol, x, z, reach = 45, pitch = 1) {
   live++; setTimeout(() => { live--; g.disconnect(); last.disconnect(); }, (s.end + 0.15) * 1000);
   return true;
 }
+/** For other folders: a sound of your own from the building blocks, placed in the world. Example: wood.js. */
+export function soundAt(make, { x, z, vol = 0.6, reach = 45, pitch = 1 } = {}) { return sound(make, vol, x, z, reach, pitch); }
+export { note, air, thud };
 /** A monster's sound: ev is call, tell, blow, hurt or fall. */
-export function cry(kind, ev, x, z, pitch = 1) { const v = VOICE[kind]; return !!(v && v[ev]) && sound(v[ev], LOUD[kind] || 0.65, x, z, BIG.has(kind) ? 60 : 40, pitch); }
+export function cry(kind, ev, x, z, pitch = 1) { const v = VOICE[kind]; return !!(v && v[ev]) && sound(v[ev], LOUD[kind] || 0.65, x, z, BIG.has(kind) ? 60 : 40, pitch, 'monster ' + kind); }
 
 // --- watching the monsters: their state says what they do ----------------------------------------------------------------
 const seen = new Map();                                            // enemy -> { state, x, z, call, hurt, p }
@@ -176,6 +185,7 @@ const quietPlace = () => G.mode !== 'play' || (G.env && G.env.indoors) || (G.sys
 let started = false;
 export function initSounds(getOutFn) {
   if (started) return; started = true; getOut = getOutFn || getOut;
+  initDrama(getOutFn);
   on('hit', (p) => {
     const e = p && p.target === 'enemy' ? p.enemy : null, w = e && seen.get(e); if (!w) return;
     const now = performance.now() / 1000; if (now - w.hurt < 0.35) return;

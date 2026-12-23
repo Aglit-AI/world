@@ -18,8 +18,10 @@ import { cleanText } from '../src/net/protocol.js';
 import { CAMPS } from '../src/data.js';
 import { heightAt } from '../src/core.js';
 import { FOUND, MAY, PROJECTS, VIL, done, mendCost, missing, onDeck, placeProblem, siteProblem } from '../src/village/rules.js';
+import { piecesNear } from '../src/raise/rules.js';
 import { enemyDef, isInt, isNum } from './rules.mjs';
-import { safeName } from './worlds.mjs';
+import { safeName, addressKey } from './worlds.mjs';
+import { netKey } from './addr.mjs';
 import { screen } from './talk.mjs';
 import { villages } from './village-store.mjs';
 
@@ -43,7 +45,7 @@ function realm(hub) {
   const db = villages(); if (!db) return null;
   let r = realms.get(hub);
   if (r && r.db === db) return r;
-  realms.set(hub, r = { db, list: new Map(), gives: new Map(), raids: new Map(), at: 0, names: null, namesAt: 0 });
+  realms.set(hub, r = { db, list: new Map(), gives: new Map(), raids: new Map(), founds: new Map(), at: 0, names: null, namesAt: 0 });
   for (const row of db.all()) { try { const v = JSON.parse(row.body); v.id = row.id; v.seen = row.seen; r.list.set(v.id, v); } catch { /* a row nobody can read is left alone */ } }
   tidy(r);
   return r;
@@ -62,6 +64,16 @@ function tidy(r) {
 }
 function heir(r, v) { const known = names(r); v.trust = v.trust.filter((t) => t !== v.owner && known.has(t)); v.owner = v.trust.shift() || ''; if (!v.owner) v.may = 'all'; }
 
+/** One address founds one village a day, its wider network (addr.mjs netKey) three: the world has room for few, and a new guest is
+ *  quickly made. Held in memory only. This computer itself is everybody behind a local proxy, and is not counted. */
+const FOUND_MS = DAY, FOUND_NET = 3;
+function founded(r, ip, count) {
+  const now = Date.now(), a = !ip || ip === '?' || ip === '127.0.0.1' || ip === '::1' || ip.startsWith('::ffff:127.') ? '' : addressKey(ip), net = netKey(a);
+  for (const [k, l] of r.founds) { const live = l.filter((t) => t > now); if (live.length) r.founds.set(k, live); else r.founds.delete(k); }
+  if (!a) return false;
+  if (count) { for (const k of [a, net]) if (k) r.founds.set(k, [...(r.founds.get(k) || []), now + FOUND_MS]); return true; }
+  return (r.founds.get(a) || []).length >= 1 || (!!net && (r.founds.get(net) || []).length >= FOUND_NET);
+}
 const tagOf = (r, p) => { const id = p.link && p.link.who ? p.link.who() : null; return id === null ? null : r.db.tag(id); };
 const joinAs = (r, p) => { const id = p.link && p.link.who ? p.link.who() : null; if (id === null) return null; const t = r.db.join(id, p.name); r.names = null; return t; };
 const mayPlace = (v, tag) => v.may === 'all' || (!!tag && (v.owner === tag || (v.may === 'chosen' && v.trust.includes(tag))));
@@ -86,9 +98,9 @@ function drop(hub, r, v) { r.db.drop(v.id); r.list.delete(v.id); r.raids.delete(
 // ---- what players ask for ----------------------------------------------------------------------------------------------------------------
 const WHY = {
   slow: 'Slow down a little.', world: 'Villages stand in the shared world.', store: 'This server cannot keep villages.', who: 'Your journey is not on the server yet. Try again in a moment.',
-  far: 'Come closer first.', name: 'Pick another name: 3 to 24 letters, nothing rude and no addresses.', taken: 'Another village has this name.', one: 'You already have a village.', full: 'The world has no room for more villages.',
+  far: 'Come closer first.', name: 'Pick another name: 3 to 24 letters, nothing rude and no addresses.', taken: 'Another village has this name.', one: 'You already have a village.', soon: 'A village was founded from this place today. Found yours tomorrow.', full: 'The world has no room for more villages.',
   founder: 'Only the founder can do that.', may: 'The founder decides who builds here.', busy: 'Finish a project first: four wait for materials.', enough: 'You gave a lot. Come back in an hour.', took: 'You had today\'s gift. Come back tomorrow.',
-  gone: 'That is not there any more.', given: 'Others already gave for this. Only the founder can take it away.', chosen: 'You cannot choose more people.', nobody: 'They cannot be chosen yet.',
+  pieces: 'Walls or floors stand there already.', gone: 'That is not there any more.', given: 'Others already gave for this. Only the founder can take it away.', chosen: 'You cannot choose more people.', nobody: 'They cannot be chosen yet.',
 };
 class Refused extends Error {}
 const no = (why) => { throw new Refused(WHY[why] || why); };
@@ -131,16 +143,19 @@ const DO = {
     if ([...r.list.values()].some((v) => fold(v.name) === fold(name))) no('taken');
     const why = placeProblem(x, z, [...r.list.values()]); if (why) no(why);
     const mineNow = tagOf(r, p); if (mineNow && [...r.list.values()].filter((v) => v.owner === mineNow).length >= VIL.PER_PLAYER) no('one');
+    if (founded(r, p.ip)) no('soon');
     const tag = joinAs(r, p); if (!tag) no('who');
+    founded(r, p.ip, true);
     const v = { name, x, z, at: Date.now(), owner: tag, may: 'all', trust: [], next: 1, raid: 0, b: [] };
     v.id = r.db.add(today(), JSON.stringify(v)); v.seen = today(); r.list.set(v.id, v);
     share(hub, r, v); room.pay(p, { t: 'vil', a: 'new', i: v.id, l: FOUND });
   },
   site({ r, p, m, hub }) {
-    const { v } = at(r, p, m, { building: false }); if (!mayPlace(v, tagOf(r, p))) no('may');
+    const { v } = at(r, p, m, { building: false, near: PROJECTS[m.k].shore ? VIL.SHORE + 10 : VIL.HELP }); if (!mayPlace(v, tagOf(r, p))) no('may');
     if (v.b.filter((b) => !b.done).length >= VIL.OPEN) no('busy');
     const q = PROJECTS[m.k], x = q.auto ? v.x : round(m.x), z = q.auto ? v.z : round(m.z), w = q.auto ? 0 : round(m.w);
     const why = siteProblem(v, m.k, x, z, w); if (why) no(why);
+    if (!q.auto && piecesNear(v.rs || [], x, z, q.r)) no('pieces');
     v.b.push({ n: v.next++, k: m.k, x, z, w, got: {}, by: {}, done: 0, hurt: 0 }); share(hub, r, v);
   },
   drop({ r, p, m, hub }) {
@@ -215,13 +230,14 @@ export function villageWelcome(room, p) {
 const near = (room, v, d) => [...room.present()].filter((p) => fit(p) && flat(p.x, p.z, v.x, v.z) <= d);
 /** Monsters of the closest camp come to one of the gates. */
 export function startRaid(hub, r, room, v) {
-  const camp = CAMPS.reduce((a, c) => (flat(c.x, c.z, v.x, v.z) < flat(a.x, a.z, v.x, v.z) ? c : a)), defs = camp.spawns.map((s) => enemyDef(s.def)).filter((d) => d && d.ai !== 'lurker');
+  const camp = CAMPS.reduce((a, c) => (flat(c.x, c.z, v.x, v.z) < flat(a.x, a.z, v.x, v.z) ? c : a)), all = camp.spawns.map((s) => enemyDef(s.def)).filter((d) => d && d.ai !== 'lurker');
+  const people = near(room, v, VIL.HELP).length, plain = all.filter((d) => d.ai !== 'elite'), defs = plain.length ? plain : all, chief = people > 1 && all.find((d) => d.ai === 'elite');   // one strong foe, and only against friends
   const gates = [0, 1, 2, 3].map((k) => [v.x + Math.sin(k * Math.PI / 2) * (VIL.R + 5), v.z + Math.cos(k * Math.PI / 2) * (VIL.R + 5)]).filter(([x, z]) => heightAt(x, z) > 0.6);
   v.raid = Date.now(); keep(r, v);
   if (!defs.length || !gates.length) return null;
-  const [x, z] = gates[Math.floor(Math.random() * gates.length)], walled = v.b.some((b) => b.k === 'wall' && b.done && !b.hurt), n = Math.max(2, Math.min(6, 2 + near(room, v, VIL.HELP).length) - (walled ? 1 : 0));
+  const [x, z] = gates[Math.floor(Math.random() * gates.length)], walled = v.b.some((b) => b.k === 'wall' && b.done && !b.hurt), n = plain.length ? Math.max(2, Math.min(6, 2 + people) - (walled ? 1 : 0)) : 1;
   const g = room.addGroup('vil:' + v.id, 'vil', x, z, { reach: 12 }), foes = [];
-  for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, e = room.spawn(g, defs[k % defs.length], camp.level, x + Math.sin(a) * 2.4, z + Math.cos(a) * 2.4, { placed: true, n: k }); if (e) foes.push(e); }
+  for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, e = room.spawn(g, (k === 0 && chief) || defs[k % defs.length], camp.level, x + Math.sin(a) * 2.4, z + Math.cos(a) * 2.4, { placed: true, n: k }); if (e) foes.push(e); }
   const q = { room, g, foes, x: round(x), z: round(z), until: Date.now() + VIL.RAID_MS, walled };
   r.raids.set(v.id, q); room.cast({ t: 'vil', a: 'raid', i: v.id, on: 1, x: q.x, z: q.z, s: Math.round(VIL.RAID_MS / 1000) });
   return q;
@@ -249,9 +265,24 @@ export function villageTick(room, now) {
     if (!near(room, v, VIL.HELP).length) continue;
     if (v.seen !== today()) { v.seen = today(); keep(r, v); }
     if (done(v).length < VIL.RAID_AFTER) continue;
+    if (!v.raid) { v.raid = wall; keep(r, v); }                    // time to settle in before the first one
     const gap = VIL.RAID_GAP_MS * (v.b.some((b) => b.k === 'wall' && b.done && !b.hurt) ? 2.5 : 1);
     if (wall - v.raid > gap && Math.random() < 0.02) startRaid(hub, r, room, v);
   }
+}
+// ---- for building with pieces inside a village (server/raise.mjs) ------------------------------------------------------------------------
+/** The village whose land (x, z) is on, or null. */
+export function villageAt(hub, x, z) { const r = realm(hub); if (r) for (const v of r.list.values()) if (flat(x, z, v.x, v.z) <= VIL.R) return v; return null; }
+/** May player p change things in village v? */
+export function mayBuildIn(hub, v, p) { const r = realm(hub); return !!r && r.list.get(v.id) === v && mayPlace(v, tagOf(r, p)); }
+export const RAISED = 400;
+/** The pieces kept with village v, as short rows of plain numbers. With rows: keeps those instead and answers whether they were taken. */
+export function villageRaised(hub, v, rows) {
+  if (rows === undefined) return v.rs || [];
+  const r = realm(hub); if (!r || r.list.get(v.id) !== v || r.db.full()) return false;
+  if (!Array.isArray(rows) || rows.length > RAISED || !rows.every((q) => Array.isArray(q) && q.length <= 12 && q.every((n) => Number.isFinite(n)))) return false;
+  if (rows.length) v.rs = rows; else delete v.rs;
+  keep(r, v); return true;
 }
 /** For server/villagecheck.mjs. */
 export const villageTest = { realm, startRaid, view };

@@ -12,7 +12,7 @@ function feet(a, f, t) {
 }
 
 let solid = null;
-/** index.js lends us its way to ask what stands in the way: fn(x, z, radius) -> { x, z, hit }. Without it nobody climbs. */
+/** index.js lends us its way to ask what stands in the way: fn(x, z, radius, at this height) -> { x, z, hit }. Without it nobody climbs. */
 export const lend = (fn) => { solid = fn; };
 
 /** Under the ground: a flurry of paws, down, and only a heap of earth travels on. It comes up with a shake. */
@@ -83,20 +83,34 @@ export function armour(a, f, dt, v, t) {
   shade(f, a, 1 + 0.12 * e);
 }
 
+// who hangs where: { x, z, row, t }. Two on one trunk hang one above the other; a place nobody has kept for a second is free
+let held = [];
+const FIRST_ROW = 1.35, ROW = 1.05;
+function row(a, x, z, t) {
+  held = held.filter((h) => abs(t - h.t) < 1 && h.a.goal === h);
+  for (let n = 0; n < 4; n++) if (!held.some((h) => h.a !== a && h.row === n && Math.hypot(h.x - x, h.z - z) < 2)) return n;
+  return -1;
+}
+
 /** Looks for something to climb, again every second or so while it runs, and heads for it. True once it holds on to it, facing it. */
-function trunk(a, e, b, dt) {
+function trunk(a, e, b, dt, t) {
   if (e < 0.05 || !solid || b.x === undefined) { a.goal = null; return false; }
   const r = 0.3 * a.k.size, R = 1.1;
   if (!a.goal || (a.goal.wait > 0 && (a.goal.wait -= dt) <= 0)) {
-    let g = null;
-    for (let d = 1.4; d <= 9 && !g; d += 1.9) for (let i = 0; i < 14 && !g; i++) {
-      const w = i / 14 * Math.PI * 2 + a.ph * 6, X = a.x + sin(w) * d, Z = a.z + Math.cos(w) * d, o = solid(X, Z, R); if (!o || !o.hit) continue;
+    let g = null; const ground = a.root.position.y;
+    for (let d = 1.4; d <= 18 && !(g && g.row === 0); d += 1.9) for (let i = 0, N = max(14, Math.ceil(d * 3.2)); i < N && !(g && g.row === 0); i++) {
+      const w = i / N * Math.PI * 2 + a.ph * 6, X = a.x + sin(w) * d, Z = a.z + Math.cos(w) * d, o = solid(X, Z, R); if (!o || !o.hit) continue;
       const px = o.x - X, pz = o.z - Z, l = Math.hypot(px, pz);         // pushed straight away from what stands there: its skin is R the other way
-      if (l > 0.01) g = { x: o.x - px / l * R, z: o.z - pz / l * R, yaw: 0, on: false, wait: 0 };
+      if (l < 0.01) continue;
+      const x = o.x - px / l * R, z = o.z - pz / l * R, n = row(a, x, z, t); if (n < 0 || (g && g.row <= n)) continue;
+      const high = solid(x, z, 0.3, ground + FIRST_ROW + n * ROW + 0.5); if (!high || !high.hit) continue;   // too low to hang on
+      g = { a, x, z, row: n, t, yaw: 0, on: false, wait: 0 };
     }
-    a.goal = g || { wait: 1.2 };
+    a.goal = g || { wait: 1.2 }; if (g) held.push(g);
   }
+  if (a.goal.on && Math.hypot(a.x - a.goal.x, a.z - a.goal.z) > 0.7) { a.goal = { wait: 0.3 }; return false; }   // carried off its trunk: look again
   const g = a.goal; if (g.wait > 0) return false;
+  g.t = t;
   if (!g.on && Math.hypot(a.x - g.x, a.z - g.z) < 2.5) {                // there from whichever side it came
     const x = a.x, z = a.z, o = solid(x, z, r + 0.15), px = o ? o.x - x : 0, pz = o ? o.z - z : 0;
     if (o && o.hit && Math.hypot(px, pz) > 0.001) { g.on = true; g.x = x; g.z = z; g.yaw = Math.atan2(-px, -pz); }
@@ -104,14 +118,18 @@ function trunk(a, e, b, dt) {
   // index.js pushes it away from whoever frightened it once more next frame: take that off beforehand
   const w = (a.ph - 0.5) * 0.5, push = a.k.flee.speed * dt, cs = Math.cos(w), sn = sin(w);
   a.offx = g.x - b.x - (a.hx * cs + a.hz * sn) * push; a.offz = g.z - b.z - (a.hz * cs - a.hx * sn) * push; a.cap = max(a.cap, 24);
-  if (g.on) { a.yaw = g.yaw; a.root.rotation.y = g.yaw; }
+  if (g.on) {
+    a.yaw = g.yaw; a.root.rotation.y = g.yaw;
+    const o = solid(a.x, a.z, 1); a.gap = o && o.hit ? max(0, 1 - Math.hypot(o.x - a.x, o.z - a.z)) : 0;   // how far off the bark its middle is
+  }
   return g.on;
 }
 
 /** Low, long bounds; and when frightened up the nearest trunk or rock, where it hangs on by all fours and looks round. */
 export function climb(a, f, dt, v, t, b) {
   feet(a, f, t);
-  const m = a.mv, e = a.fl, s = a.stride * 0.75, sc = a.k.size * (a.baby ? 0.55 : 1), T = trunk(a, e, b, dt);
+  const m = a.mv, e = a.fl, s = a.stride * 0.75, sc = a.k.size * (a.baby ? 0.55 : 1), T = trunk(a, e, b, dt, t);
+  if (T) a.row = a.goal.row;
   a.up = (a.up || 0) + ((T ? 1 : 0) - (a.up || 0)) * min(1, dt * 4);
   const h = a.up, run = m * (1 - h);
   const lift = abs(sin(s)) * (0.04 + 0.1 * e) * run;
@@ -119,10 +137,11 @@ export function climb(a, f, dt, v, t, b) {
   all(f.legs, (l, i) => { l.rotation.x = sin(s * 2 + (i > 1 ? 2.2 : 0)) * (0.5 + 0.4 * e) * run; l.position.y += lift * 0.85; });
   if (f.tail) { f.tail.rotation.x += 0.35 * run; f.tail.rotation.y += sin(t * 1.7 + a.ph * 6) * 0.25; }
   if (h > 0.01) {
-    const rise = 1.35 * h / sc, tilt = -1.35 * h, c = Math.cos(tilt), q = sin(tilt), mid = 0.2;
+    const rise = (FIRST_ROW + (a.row || 0) * ROW) * h / sc, tilt = -1.35 * h, c = Math.cos(tilt), q = sin(tilt), mid = 0.2;
+    const reach = (((a.gap || 0) + 0.1 + 0.04 * (a.row || 0)) / sc - 0.16) * h;                       // up to the bark: a trunk is thinner than what stands in the way
     // the whole animal turns upright around its middle, the feet towards the trunk
-    f.body.rotation.x += tilt; f.body.position.y += rise + mid - mid * c + sin(t * 2 + a.ph * 5) * 0.015; f.body.position.z += -mid * q - 0.05 * h;
-    all(f.legs, (l, i) => { const p = a.k.legsAt[i], y = p[1] - mid; l.position.y = rise + mid + y * c - p[2] * q; l.position.z = y * q + p[2] * c - mid * q - 0.05 * h; l.rotation.x = tilt + (i < 2 ? -0.35 : 0.35) * h; });
+    f.body.rotation.x += tilt; f.body.position.y += rise + mid - mid * c + sin(t * 2 + a.ph * 5) * 0.015; f.body.position.z += -mid * q + reach;
+    all(f.legs, (l, i) => { const p = a.k.legsAt[i], y = p[1] - mid; l.position.y = rise + mid + y * c - p[2] * q; l.position.z = y * q + p[2] * c + reach; l.rotation.x = tilt + (i < 2 ? -0.35 : 0.35) * h; });
     if (f.head) { f.head.rotation.x += 0.75 * h; f.head.rotation.y += sin(t * 1.3 + a.ph * 6) * 0.9 * h; }
     shade(f, a, 1 - 0.4 * h);
   } else all(f.legs, (l, i) => { l.position.z = a.k.legsAt[i][2]; });

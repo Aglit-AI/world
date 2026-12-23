@@ -11,7 +11,7 @@ import { cleanShape, sameShape } from './ids.js';
 import { KINDS, KIND } from './kinds.js';
 
 let api = null, root = null, ui = {}, open_ = false, cur = null, before = null, prev = 'play', relock = false, since = 0;
-let turn = 0, turnV = 0, idle = 0, drag = null, camYaw = 0, dist = 5, look = 1, walk = 0, hop = 0, hopV = 0, blow = 0, pads = {}, title = false; const at = { x: 0, y: 0, z: 0 }, V = new THREE.Vector3();
+let aimed = '', turn = 0, turnV = 0, idle = 0, drag = null, camYaw = 0, dist = 5, look = 1, walk = 0, hop = 0, hopV = 0, blow = 0, pads = {}, title = false; const at = { x: 0, y: 0, z: 0 }, V = new THREE.Vector3();
 export const isOpen = () => open_;
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const button = (cls, text, fn) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', () => { idle = 0; const a = G.sys.audio; if (a && a.play) a.play('ui:click'); fn(); }); return b; };
@@ -78,7 +78,7 @@ export function frame(dt) {
   if (idle > 3) turn += Math.sin((idle - 3) * 0.5) * 0.12 * dt;
   const t = cur ? KIND[cur.s].tall : 1.7, k = 1 - Math.exp(-6 * dt), c = G.three.camera; dist += (far() - dist) * k; look += (t * 0.5 - look) * k;
   const x = at.x + Math.sin(camYaw) * dist, z = at.z + Math.cos(camYaw) * dist; c.position.set(x, Math.max(at.y + look + dist * 0.16, heightAt(x, z) + 0.5), z); c.lookAt(V.set(at.x, at.y + look, at.z)); if (c.fov !== 28) { c.fov = 28; c.updateProjectionMatrix(); }
-  if (!c.view || !c.view.enabled || c.view.fullWidth !== window.innerWidth || c.view.fullHeight !== window.innerHeight) aim();      // another page may have put the view back
+  const r = ui.panel, sz = r.offsetWidth + 'x' + r.offsetHeight; if (sz !== aimed || !c.view || !c.view.enabled) { aimed = sz; aim(); }      // the style sheet arrives after the page opens, and the text below the list changes its height
 }
 
 // ---------- keys and pad ----------

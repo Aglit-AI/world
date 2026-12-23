@@ -8,7 +8,7 @@
 // =============================================================================
 import { G } from '../core.js';
 import { dress, el, button, shield } from './look.js';
-import { linkState, madeChanges } from './lucas.js';
+import { linkState, madeChanges, talker } from './lucas.js';
 
 const CSS = `
 #own-ask{right:0;top:0;bottom:0;width:min(380px,100vw);display:flex;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) 0 0;z-index:44}
@@ -56,6 +56,7 @@ function state(s) {
 
 function now(s) {
   body.append(state(s));
+  if (G.sys.talk && talker()) body.append(button('Say something to Lucas', () => { close(); G.sys.talk.meet(talker()); }, { cls: 'say' }));
   if (s.busy) {
     body.append(el('h3', '', 'His hands are busy.'), el('p', '', (s.name || 'Your assistant') + ' is making a change in your world right now. When it is done it will be listed under Changes, and you can undo it there.'));
   } else if (s.connected) {

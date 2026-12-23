@@ -7,7 +7,7 @@
 // =============================================================================
 import { HERO_IDS, ELEMENT_IDS, REACTIONS, STATUSES } from '../data.js';
 
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 export const NET = Object.freeze({
   PATH: '/ws',
   TICK_HZ: 15,              // server snapshots, and the rate a client sends its own state
@@ -38,31 +38,35 @@ export const EMOTES = ['wave', 'lantern', 'cheer', 'bow', 'rest', 'point', 'puzz
 export const PHRASES = ['hello', 'thanks', 'follow', 'wait', 'help', 'ready', 'nice', 'careful', 'here', 'bye'];
 
 export const HIT = Object.freeze({ CRIT: 1, HEAVY: 2, SHIELD: 4 });          // hit row flags
-export const PF = Object.freeze({ GROUNDED: 1, SPRINT: 2, COMBAT: 4, BUSY: 8, AWAY: 16, HOME: 32 });   // player flags (BUSY: menu / dialogue, AWAY: tab hidden, HOME: at their own house, seat kept)
+export const PF = Object.freeze({ GROUNDED: 1, SPRINT: 2, COMBAT: 4, BUSY: 8, AWAY: 16, HOME: 32, LIFT: 64 });   // player flags (BUSY: menu / dialogue, AWAY: tab hidden, HOME: at their own house, seat kept, LIFT: kneeling by a fallen friend)
+export const LIFT_TIME = 2.2;                            // seconds on the knees until the friend stands: the server counts them too
 export const EF = Object.freeze({ AGGRO: 1, HIDDEN: 2, STUN: 4 });           // enemy flags
 export const NO_TARGET = 255;
 
 // ---- quantisation ---------------------------------------------------------------
-const POS = 50, TAU = Math.PI * 2;                       // 2 cm steps, +-655 m
+const POS = 50, TAU = Math.PI * 2;                       // 2 cm steps: heights to +-655 m in 16 bits, places to +-167 km in 24 (the wide world, WORLD.md)
 const q16 = (v) => { v = Math.round(v * POS); return v > 32767 ? 32767 : v < -32768 ? -32768 : v || 0; };
+const q24 = (v) => { v = Math.round(v * POS); return v > 8388607 ? 8388607 : v < -8388608 ? -8388608 : v || 0; };
+const set24 = (d, o, v) => { v = q24(v); d.setUint16(o, v & 65535, true); d.setInt8(o + 2, v >> 16); };
+const get24 = (d, o) => ((d.getInt8(o + 2) << 16) | d.getUint16(o, true)) / POS;
 const qYaw = (v) => (Math.round((v / TAU) * 256) & 255);
 const uYaw = (b) => { const a = (b / 256) * TAU; return a > Math.PI ? a - TAU : a; };
 const q8 = (v) => { v = Math.round(v); return v > 255 ? 255 : v > 0 ? v : 0; };
 
 const UP = 1, DOWN = 2;
-const UP_HEAD = 14, DOWN_HEAD = 9, P_ROW = 12, E_ROW = 11;
+const UP_HEAD = 16, DOWN_HEAD = 9, P_ROW = 14, E_ROW = 13;
 
 function putEnemy(d, o, e) {
   d.setUint16(o, e.id, true);
-  d.setInt16(o + 2, q16(e.x), true); d.setInt16(o + 4, q16(e.y), true); d.setInt16(o + 6, q16(e.z), true);
-  d.setUint8(o + 8, qYaw(e.yaw));
-  d.setUint8(o + 9, (e.state & 15) | ((e.flags & 15) << 4));
-  d.setUint8(o + 10, e.target);
+  set24(d, o + 2, e.x); d.setInt16(o + 5, q16(e.y), true); set24(d, o + 7, e.z);
+  d.setUint8(o + 10, qYaw(e.yaw));
+  d.setUint8(o + 11, (e.state & 15) | ((e.flags & 15) << 4));
+  d.setUint8(o + 12, e.target);
 }
 function getEnemy(d, o) {
-  const s = d.getUint8(o + 9);
-  return { id: d.getUint16(o, true), x: d.getInt16(o + 2, true) / POS, y: d.getInt16(o + 4, true) / POS, z: d.getInt16(o + 6, true) / POS,
-    yaw: uYaw(d.getUint8(o + 8)), state: s & 15, flags: s >> 4, target: d.getUint8(o + 10) };
+  const s = d.getUint8(o + 11);
+  return { id: d.getUint16(o, true), x: get24(d, o + 2), y: d.getInt16(o + 5, true) / POS, z: get24(d, o + 7),
+    yaw: uYaw(d.getUint8(o + 10)), state: s & 15, flags: s >> 4, target: d.getUint8(o + 12) };
 }
 
 /**
@@ -74,11 +78,11 @@ export function encodeState(s) {
   const list = s.enemies || [], n = Math.min(list.length, NET.MAX_SIM);
   const buf = new ArrayBuffer(UP_HEAD + n * E_ROW), d = new DataView(buf);
   d.setUint8(0, UP); d.setUint16(1, s.seq & 65535, true);
-  d.setInt16(3, q16(s.x), true); d.setInt16(5, q16(s.y), true); d.setInt16(7, q16(s.z), true);
-  d.setUint8(9, qYaw(s.yaw)); d.setUint8(10, q8(s.speed * 10));
-  d.setUint8(11, (s.state & 15) | ((s.hero & 15) << 4));
-  d.setUint8(12, q8(s.hp * 255) );
-  d.setUint8(13, s.flags & 255);
+  set24(d, 3, s.x); d.setInt16(6, q16(s.y), true); set24(d, 8, s.z);
+  d.setUint8(11, qYaw(s.yaw)); d.setUint8(12, q8(s.speed * 10));
+  d.setUint8(13, (s.state & 15) | ((s.hero & 15) << 4));
+  d.setUint8(14, q8(s.hp * 255) );
+  d.setUint8(15, s.flags & 255);
   for (let i = 0; i < n; i++) putEnemy(d, UP_HEAD + i * E_ROW, list[i]);
   return buf;
 }
@@ -88,9 +92,9 @@ export function decodeState(u8) {
   if (len < UP_HEAD || (len - UP_HEAD) % E_ROW !== 0 || u8[0] !== UP) return null;
   const n = (len - UP_HEAD) / E_ROW;
   if (n > NET.MAX_SIM) return null;
-  const d = new DataView(u8.buffer, u8.byteOffset, len), a = d.getUint8(11), enemies = [];
-  const s = { seq: d.getUint16(1, true), x: d.getInt16(3, true) / POS, y: d.getInt16(5, true) / POS, z: d.getInt16(7, true) / POS,
-    yaw: uYaw(d.getUint8(9)), speed: d.getUint8(10) / 10, state: a & 15, hero: a >> 4, hp: d.getUint8(12) / 255, flags: d.getUint8(13), enemies };
+  const d = new DataView(u8.buffer, u8.byteOffset, len), a = d.getUint8(13), enemies = [];
+  const s = { seq: d.getUint16(1, true), x: get24(d, 3), y: d.getInt16(6, true) / POS, z: get24(d, 8),
+    yaw: uYaw(d.getUint8(11)), speed: d.getUint8(12) / 10, state: a & 15, hero: a >> 4, hp: d.getUint8(14) / 255, flags: d.getUint8(15), enemies };
   if (s.state >= PLAYER_STATES.length || s.hero >= HERO_IDS.length) return null;
   for (let i = 0; i < n; i++) {
     const e = getEnemy(d, UP_HEAD + i * E_ROW);
@@ -109,9 +113,9 @@ export function encodeSnapshot(time, ack, players, enemies) {
   for (let i = 0; i < np; i++, o += P_ROW) {
     const p = players[i];
     d.setUint8(o, p.slot);
-    d.setInt16(o + 1, q16(p.x), true); d.setInt16(o + 3, q16(p.y), true); d.setInt16(o + 5, q16(p.z), true);
-    d.setUint8(o + 7, qYaw(p.yaw)); d.setUint8(o + 8, q8(p.speed * 10));
-    d.setUint8(o + 9, (p.state & 15) | ((p.hero & 15) << 4)); d.setUint8(o + 10, q8(p.hp * 255)); d.setUint8(o + 11, p.flags & 255);
+    set24(d, o + 1, p.x); d.setInt16(o + 4, q16(p.y), true); set24(d, o + 6, p.z);
+    d.setUint8(o + 9, qYaw(p.yaw)); d.setUint8(o + 10, q8(p.speed * 10));
+    d.setUint8(o + 11, (p.state & 15) | ((p.hero & 15) << 4)); d.setUint8(o + 12, q8(p.hp * 255)); d.setUint8(o + 13, p.flags & 255);
   }
   for (let i = 0; i < ne; i++, o += E_ROW) putEnemy(d, o, enemies[i]);
   return buf;
@@ -125,9 +129,9 @@ export function decodeSnapshot(data) {
   const d = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), players = [], enemies = [];
   let o = DOWN_HEAD;
   for (let i = 0; i < np; i++, o += P_ROW) {
-    const a = d.getUint8(o + 9);
-    players.push({ slot: d.getUint8(o), x: d.getInt16(o + 1, true) / POS, y: d.getInt16(o + 3, true) / POS, z: d.getInt16(o + 5, true) / POS,
-      yaw: uYaw(d.getUint8(o + 7)), speed: d.getUint8(o + 8) / 10, state: a & 15, hero: a >> 4, hp: d.getUint8(o + 10) / 255, flags: d.getUint8(o + 11) });
+    const a = d.getUint8(o + 11);
+    players.push({ slot: d.getUint8(o), x: get24(d, o + 1), y: d.getInt16(o + 4, true) / POS, z: get24(d, o + 6),
+      yaw: uYaw(d.getUint8(o + 9)), speed: d.getUint8(o + 10) / 10, state: a & 15, hero: a >> 4, hp: d.getUint8(o + 12) / 255, flags: d.getUint8(o + 13) });
   }
   for (let i = 0; i < ne; i++, o += E_ROW) enemies.push(getEnemy(d, o));
   return { time: d.getUint32(1, true), ack: d.getUint16(5, true), players, enemies };

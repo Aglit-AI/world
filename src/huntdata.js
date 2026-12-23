@@ -20,7 +20,7 @@ export const HUNT_TUNE = {
   saveVersion: 1,
   coreId: 900001,                      // G.enemies id of the single beast entity
   // --- what kind of blow each weapon type lands (index into part.zone: edge / haft / point)
-  blow: { sword: 'edge', glaive: 'edge', bow: 'point', focus: 'haft' },
+  blow: { sword: 'edge', glaive: 'edge', spear: 'point', bow: 'point', focus: 'haft' },
   blowOverride: { 'maren:n4': 'haft', 'maren:plunge': 'haft', 'sorrel:plunge': 'haft' }, // '<hero>:<anim or kind>'
   // how much of the part's zone a hit feels (the rest counts as 1.0): bursts and fields care less where they land
   zoneShare: { normal: 1, charged: 1, plunge: 1, skill: 0.6, ult: 0.5, field: 0.35, dot: 0, reaction: 0.35, drone: 0.6, orbit: 0.6, proc: 0.5 },
@@ -44,6 +44,7 @@ export const HUNT_TUNE = {
   stepShakeRange: 22,
   // --- wounds
   flinchGrowth: 1.25, tripGrowth: 1.3, toppleGrowth: 1.35, breakStuns: 1.1,
+  steady: 18, firm: 6,                 // s on its feet after a fall / after a flinch in which nothing of that kind gets it again (breaking a part always does)
   flinchDur: 1.0, tripDur: 4.5, toppleDur: 7.0, crashDur: 5.0, wingCrashDur: 6.0,
   openMul: 1.10,                       // damage multiplier while tripped / toppled / bound (on top of the zone)
   sneakMul: 2.5, wakeMul: 2.0,         // first hit on an unaware beast / on a sleeping one
@@ -51,8 +52,8 @@ export const HUNT_TUNE = {
   // back may be for a vault, hop: m/s back into the air, gap: s between two vaults
   cling: { plunge: 36, need: 100, decay: 1.5, reach: 1.0, up: 2.4, minAir: 0.5, hop: 6.5, gap: 0.8 },
   // --- temper of the beast
-  anger: { need: 0.12, growth: 1.2, decay: 0.004, dur: 70, speed: 1.15, wind: 0.85, dmg: 1.15, rest: [0.6, 1.1] },
-  calmRest: [1.2, 2.2],                // pause between recovery and the next windup
+  anger: { need: 0.12, growth: 1.2, decay: 0.004, dur: 70, speed: 1.15, wind: 0.85, dmg: 1.15, rest: [0.45, 0.85] },
+  calmRest: [0.75, 1.5],               // pause between recovery and the next windup
   minWind: 0.42,                       // hard floor after every multiplier
   vigor: { max: 100, regen: 1.6, windedDur: 15, wind: 1.3, rec: 1.6, turn: 0.6, speed: 0.7, afterRage: true },
   limpAt: 0.20, limpSpeed: 0.72, sleepRegen: 0.0025, sleepMax: 40, forceWakeR: 4,
@@ -80,7 +81,7 @@ export const HUNT_TUNE = {
       { id: 'spent',  name: 'Spent',  min: 0,  atk: -0.30, recoil: true, color: '#8a5a5a' },
     ],
     wearByZone: [[0.80, 0.5], [0.55, 1], [0.35, 2], [0, 3]],      // [zone multiplier at least, wear per hit]
-    weapon: { sword: 1, glaive: 1.2, bow: 0.5, focus: 0.4 },
+    weapon: { sword: 1, glaive: 1.2, spear: 1, bow: 0.5, focus: 0.4 },
     recoilStun: 0.34, hone: { stroke: 0.65, strokes: 3, gain: 17, move: 0.35 } },
   // --- tracking
   trail: { need: 100, watch: 2, watchR: 60, lampwardMin: 25, senseR: 34, pulseCd: 6, readR: 2.4, signs: [10, 14], livePrints: 64, freshDecay: 0 },
@@ -137,9 +138,9 @@ export const PERKS = {
 // -----------------------------------------------------------------------------
 // 2. PLACES (all verified against the terrain by tools/validate-hunt.mjs)
 // -----------------------------------------------------------------------------
-/** The contract board and the gallwork bench in Lanternrest. hunt.js nudges them off colliders with world.resolveCircle. */
+/** The contract board and the gallwork bench in Dwampville. hunt.js nudges them off colliders with world.resolveCircle. */
 export const HUNT_SLATE = { id: 'hunt_slate', name: 'The Beastwrit Slate', prompt: 'Read', x: -12, z: 354, yaw: Math.PI, radius: 1.4, unlock: { questDone: 'mq1' },
-  lockedText: 'Captain Verrow has turned the slate to face the wall. "Lamps first. Livestock later."' };
+  lockedText: 'Captain Verrow has turned the slate to face the wall. "Dwamps first. Livestock later."' };
 export const HUNT_BENCH = { id: 'hunt_bench', name: 'Gallwork Bench', prompt: 'Work galls', x: 1, z: 297, yaw: 1.2, radius: 1.2, unlock: { questDone: 'mq1' },
   lockedText: 'Brannoc has hung a cloth over it. The cloth is twitching.' };
 
@@ -331,7 +332,7 @@ export const BEASTS = {
       part('flank', 'Flanks', 'belly', 1.1, 2.4, [0.95, 0.95, 0.85], { flinch: 420, open: [1.25, 1.2, 1.2] }),
       part('rump', 'Rump', 'rump', 0.95, 1.0, [1.10, 1.0, 1.0], { flinch: 340 }),
     ],
-    gauge: null,
+    gauge: null, phases: [{ below: 0.55, move: true }],      // one change of ground: it is a slow walker, and the fight is what you came for
     attacks: [
       atk('snout_swipe', 'Snout Swipe', 'swipe', { weight: 4, range: [0, 5], wind: 0.8, rec: 1.1, cd: 3.2, dmg: 0.9, tire: 4, ops: [{ t: 0, op: 'arc', at: 'body', range: 5.6, arc: 150 * T }], tell: 'Head goes low and to one side, like someone about to clear a table.', answer: 'Dodge toward the shoulder it swings from.' }),
       atk('spade_slam', 'Spade Slam', 'slam', { weight: 3, range: [0, 5.5], wind: 1.1, rec: 1.6, cd: 6, dmg: 1.4, heavy: true, knock: 8, tire: 8, stuck: 0.9, ops: [{ t: 0, op: 'circle', at: 'front', fwd: 2.6, radius: 3.6 }, { t: 0.08, op: 'ring', at: 'front', fwd: 2.6, r0: 3, speed: 10, maxR: 9, width: 1.3, dmg: 0.6, grounded: true }], tell: 'Rears up and shows you both palms. It is not surrendering.', answer: 'Roll through the landing, or jump the ripple. The paws stay buried a moment.' }),
@@ -359,7 +360,7 @@ export const BEASTS = {
     id: 'cairnram', name: 'Galehorn Cairnram', short: 'Cairnram', epithet: 'Weather with hooves', tier: 1, level: 10, biome: 'highlands',
     element: 'volt', elem: { ember: 0.9, rime: 1.2, volt: 0.3, bloom: 1.30, tide: 1.1, lumen: 0.95 }, best: ['bloom', 'rime'],
     toll: { ember: 2, rime: 2, volt: 0, bloom: 3, tide: 3, lumen: 1, daze: 1 },
-    hp: 26000, atk: 390, def: 80, xp: 1700, radius: 2.1, height: 4.4, length: 7.6, hover: 0, reachUp: 3.6,
+    hp: 20000, atk: 340, def: 80, xp: 1700, radius: 2.1, height: 4.4, length: 7.6, hover: 0, reachUp: 3.6,
     speed: { walk: 3.0, run: 9.5, turn: 1.9 },
     areas: ['needlefall_shelf', 'kindled_rise'], lair: 'stillpine_saddle', camp: 'wf_pinegate', feedAt: 'needlefall_shelf',
     senses: { sight: 26, cone: 2.2, hear: 6, forget: 12 }, mood: 'defends',
@@ -381,11 +382,12 @@ export const BEASTS = {
       ...pair('hindleg', 'Hindleg', 'hind', 0.34, 1.9, [0.95, 1.05, 0.70], { trip: 680 }),
       part('flank', 'Belly', 'belly', 0.9, 2.0, [1.0, 0.95, 0.95], { flinch: 620, open: [1.3, 1.25, 1.25] }),
     ],
+    phases: [{ below: 0.55, move: true }],
     gauge: { id: 'charge', name: 'Charge', max: 100, start: 0, idle: 1.2, onHitElement: { bloom: -6, tide: -8 }, rise: { gale_charge: 25, rearing_stomp: 15, bolt_leap: -100, thunderclap: -100 }, blocked: 'shorn',
       states: [{ id: 'charged', at: 70, element: 'volt', dmg: 1.1, text: 'Every band alight. Physical blows now carry Volt.' }] },
     attacks: [
-      atk('horn_hook', 'Horn Hook', 'swipe', { weight: 4, range: [0, 5], wind: 0.75, rec: 1.0, cd: 3, dmg: 1.0, tire: 4, ops: [{ t: 0, op: 'arc', at: 'body', range: 5.2, arc: 120 * T }], tell: 'Tucks its chin and turns its head away, measuring.', answer: 'Dodge under the horn it turned toward you.' }),
-      atk('rearing_stomp', 'Rearing Stomp', 'rear', { weight: 3, range: [0, 6], wind: 1.0, rec: 1.5, cd: 7, dmg: 1.4, heavy: true, knock: 8, tire: 8, ops: [{ t: 0, op: 'circle', at: 'front', fwd: 2.2, radius: 4.2 }, { t: 0.08, op: 'ring', at: 'front', fwd: 2.2, r0: 3.5, speed: 11, maxR: 12, width: 1.4, dmg: 0.6, grounded: true }], tell: 'Up on the hind legs, front hooves tucked like a cat.', answer: 'The space under its belly is empty for a whole second. Use it.' }),
+      atk('horn_hook', 'Horn Hook', 'swipe', { weight: 3, range: [0, 5], wind: 0.8, rec: 1.2, cd: 5, dmg: 1.0, tire: 4, ops: [{ t: 0, op: 'arc', at: 'body', range: 5.2, arc: 120 * T }], tell: 'Tucks its chin and turns its head away, measuring.', answer: 'Dodge under the horn it turned toward you.' }),
+      atk('rearing_stomp', 'Rearing Stomp', 'rear', { weight: 3, range: [0, 6], wind: 1.0, rec: 1.7, cd: 9, dmg: 1.25, heavy: true, knock: 8, tire: 8, ops: [{ t: 0, op: 'circle', at: 'front', fwd: 2.2, radius: 4.2 }, { t: 0.08, op: 'ring', at: 'front', fwd: 2.2, r0: 3.5, speed: 11, maxR: 12, width: 1.4, dmg: 0.6, grounded: true }], tell: 'Up on the hind legs, front hooves tucked like a cat.', answer: 'The space under its belly is empty for a whole second. Use it.' }),
       atk('gale_charge', 'Gale Charge', 'charge', { weight: 3, range: [9, 28], half: 0.6, wind: 1.2, act: 2.3, rec: 1.6, cd: 10, dmg: 1.7, heavy: true, knock: 11, tire: 12, ops: [{ t: 0, op: 'charge', dist: 28, speed: 15, width: 3.4, steer: 0.35, crash: 'stick' }], tell: 'Paws the ground three times. It always counts to three.', answer: 'Boulders. With both horns whole it sticks fast in them for four seconds.' }),
       atk('buck_kick', 'Buck Kick', 'kick', { weight: 3, range: [0, 5], face: 'rear', half: 0.9, wind: 0.7, rec: 0.9, cd: 3.5, dmg: 1.2, knock: 11, tire: 5, ops: [{ t: 0, op: 'arc', at: 'rear', fwd: 1.6, range: 4.6, arc: 100 * T, yaw: Math.PI }], tell: 'Weight rolls forward, tail goes up.', answer: 'You are behind a goat. Be somewhere else.' }),
       atk('rock_shrug', 'Rock Shrug', 'shake', { weight: 2, range: [6, 18], face: 'any', wind: 1.0, rec: 1.1, cd: 12, dmg: 0.8, tire: 6, ops: [{ t: 0, op: 'lob', at: 'back', n: 5, spread: 4.5, flight: 1.2, aoe: 2.3, gap: 0.12, visual: 'pebble' }], tell: 'Slates rattle from tail to shoulder.', answer: 'They fall in a loose fan. Go toward it, between them.' }),
@@ -409,8 +411,8 @@ export const BEASTS = {
   skulk: {
     id: 'skulk', name: 'Wisplure Skulk', short: 'Skulk', epithet: 'The lantern you should not follow', tier: 2, level: 14, biome: 'marsh',
     element: 'tide', elem: { ember: 0.85, rime: 0.95, volt: 1.35, bloom: 1.15, tide: 0.35, lumen: 1.05 }, best: ['volt', 'bloom'],
-    toll: { ember: 1, rime: 2, volt: 3, bloom: 2, tide: 0, lumen: 2, daze: 2 },
-    hp: 44000, atk: 500, def: 95, xp: 2900, radius: 2.0, height: 2.3, length: 13, hover: 0, reachUp: 2.8,
+    toll: { ember: 1, rime: 2, volt: 2, bloom: 2, tide: 0, lumen: 2, daze: 2 },
+    hp: 34000, atk: 380, def: 95, xp: 2900, radius: 2.0, height: 2.3, length: 13, hover: 0, reachUp: 2.8,
     speed: { walk: 2.4, run: 7.0, turn: 1.5 },
     areas: ['reedglass_flats', 'lotus_shallows', 'southmere_bank'], lair: 'drowned_steps', camp: 'wf_boardwalk', feedAt: 'southmere_bank',
     senses: { sight: 16, cone: 1.6, hear: 12, forget: 10 }, mood: 'hunts',
@@ -432,14 +434,14 @@ export const BEASTS = {
       ...pair('hindleg', 'Hindleg', 'hind', 0.4, 1.1, [0.85, 0.95, 0.70], { trip: 900 }),
       part('tail', 'Paddle Tail', 'tail', 0.6, 4.2, [1.05, 1.0, 0.90], { sever: 3300, drop: 'tailbreak', onBreak: { weaken: { tail_sweep: { reach: 0.6, dmg: 0.8 }, submerge: { rec: 0.8 } }, set: { tailless: true }, say: 'The tail keeps swimming for a while without it.' } }),
     ],
-    gauge: null,
+    gauge: null, phases: [{ below: 0.55, move: true }],
     attacks: [
       atk('jaw_snap', 'Jaw Snap', 'snap', { weight: 4, range: [0, 6.5], half: 0.7, wind: 0.75, rec: 1.1, cd: 3, dmg: 1.3, heavy: true, tire: 5, ops: [{ t: 0, op: 'arc', at: 'body', range: 6.8, arc: 80 * T }], tell: 'The mouth opens a little early, as if it has already won.', answer: 'It bites straight ahead only. One step to the side is plenty.' }),
       atk('tail_sweep', 'Tail Sweep', 'tail', { weight: 3, range: [0, 8], face: 'rear', half: 1.6, wind: 0.9, rec: 1.2, cd: 5, dmg: 1.2, knock: 8, tire: 6, ops: [{ t: 0, op: 'arc', at: 'body', range: 8.6, arc: 200 * T, yaw: Math.PI, grounded: true }], tell: 'Plants its chin and looks back along its own spine.', answer: 'Low and wide. Jump it, or be at the shoulder.' }),
       atk('mud_spit', 'Mud Spit', 'spit', { weight: 3, range: [7, 24], wind: 0.8, act: 0.7, rec: 0.9, cd: 6, dmg: 0.8, element: 'tide', tire: 5, ops: [{ t: 0, op: 'shoot', at: 'head', n: 3, gap: 0.28, spread: 0.24, speed: 19, radius: 0.55, life: 1.8, visual: 'tideGlob' }], tell: 'Throat swells like a bagpipe.', answer: 'Three globs, evenly spaced. Walk through the gaps toward it.' }),
-      atk('lure_flash', 'Lure Flash', 'cast', { weight: 2, range: [3, 15], half: 0.8, wind: 1.1, rec: 1.4, cd: 16, dmg: 0.2, tire: 8, ops: [{ t: 0, op: 'flash', at: 'feature:lure', range: 16, arc: 120 * T, stun: 1.6 }], tell: 'The lantern dims to nothing. Everything else gets very interested.', answer: 'Turn your back, or get behind it. Do not look at the pretty light.' }),
+      atk('lure_flash', 'Lure Flash', 'cast', { weight: 1, range: [0, 15], half: 0.8, wind: 1.1, rec: 1.4, cd: 16, dmg: 0.2, tire: 8, ops: [{ t: 0, op: 'flash', at: 'feature:lure', range: 16, arc: 120 * T, stun: 1.6 }], tell: 'The lantern dims to nothing. Everything else gets very interested.', answer: 'Turn your back, or get behind it. Do not look at the pretty light.' }),
       atk('body_slam', 'Belly Flop', 'body', { weight: 2, range: [3, 10], half: 0.6, wind: 1.0, act: 0.55, rec: 2.0, cd: 11, dmg: 1.4, element: 'tide', heavy: true, knock: 8, tire: 12, flip: { p: 0.65, dur: 2.4 }, ops: [{ t: 0, op: 'leap', air: 0.5, lock: 0.5, radius: 3.8, maxDist: 8, height: 1.8 }, { t: 0.5, op: 'line', at: 'body', length: 7, width: 5.4 }], tell: 'Rocks backward and lifts both hands, like a diver.', answer: 'It lands belly-up more often than not. Be standing beside that.' }),
-      atk('submerge', 'Something in the Mud', 'burrow', { weight: 2, range: [6, 32], face: 'any', wind: 1.0, act: 3.2, rec: 1.6, cd: 20, dmg: 1.9, element: 'tide', heavy: true, knock: 9, tire: 14, gate: { below: 0.80 }, ops: [{ t: 0, op: 'burrow', speed: 8, dur: 2.5, lock: 0.75, radius: 4.4, lure: true }], tell: 'Sinks. A small teal light comes bobbing up out of the mud, looking lost.', answer: 'The light is the mouth. Lead it to a pool and give it a shock.' }),
+      atk('submerge', 'Something in the Mud', 'burrow', { weight: 3, range: [0, 32], face: 'any', wind: 1.0, act: 3.2, rec: 1.6, cd: 20, dmg: 1.9, element: 'tide', heavy: true, knock: 9, tire: 14, gate: { below: 0.80 }, ops: [{ t: 0, op: 'burrow', speed: 8, dur: 2.5, lock: 0.75, radius: 4.4, lure: true }], tell: 'Sinks. A small teal light comes bobbing up out of the mud, looking lost.', answer: 'The light is the mouth. Lead it to a pool and give it a shock.' }),
       atk('frenzy_thrash', 'Reedbreaker', 'tail', { weight: 3, range: [0, 7], face: 'any', wind: 0.85, act: 1.9, rec: 1.9, cd: 13, dmg: 0.95, tire: 14, gate: { rage: true }, ops: [{ t: 0, op: 'arc', at: 'body', range: 6.6, arc: 110 * T }, { t: 0.75, op: 'arc', at: 'body', range: 8.4, arc: 200 * T, yaw: Math.PI, grounded: true }, { t: 1.6, op: 'circle', at: 'body', radius: 6.2, dmg: 1.2 }], tell: 'Frills snap wide open: bite, tail, then everything at once.', answer: 'Leave after the tail. Come back when it is catching its breath.' }),
       atk('tidal_belch', 'Tidal Belch', 'beam', { weight: 3, range: [5, 22], half: 0.7, wind: 1.1, act: 1.3, rec: 1.8, cd: 15, dmg: 1.5, element: 'tide', heavy: true, knock: 7, tire: 14, gate: { below: 0.65 }, ops: [{ t: 0, op: 'beam', at: 'head', length: 22, width: 2.8, sweep: 1.2, dur: 1.2, tick: 0.3 }], tell: 'Inhales. The nearest pond gets noticeably shallower.', answer: 'Run the way the head is not turning, or go in under the chin.' }),
     ],
@@ -452,15 +454,15 @@ export const BEASTS = {
     },
     book: { silhouette: 'A small friendly light, moving away. Always moving away.', habitat: 'Glimmerfen, under whatever you were about to step on.',
       manner: 'Patient, sly, sore loser. Hears very well and sees rather badly.', tip: 'Knock the lure out first; a Skulk that cannot flash has to be brave. Volt goes through it like gossip.',
-      story: 'The fen-folk hang a lamp at the end of every jetty and paint an eye on it, so that a lost traveller can tell an honest light from the other sort: an honest light looks back. Skulks have been doing this for longer than there have been jetties. Maren says that with the gall out they sleep a whole season, and that the frogs hold what she can only describe as a party.' },
+      story: 'The fen-folk hang a dwamp at the end of every jetty and paint an eye on it, so that a lost traveller can tell an honest light from the other sort: an honest light looks back. Skulks have been doing this for longer than there have been jetties. Maren says that with the gall out they sleep a whole season, and that the frogs hold what she can only describe as a party.' },
   },
 
   // =========================================================================== II - Kilnback Rumbler
   kilnback: {
     id: 'kilnback', name: 'Kilnback Rumbler', short: 'Kilnback', epithet: 'The pottery that walked away', tier: 2, level: 19, biome: 'badlands',
-    element: 'ember', elem: { ember: 0.2, rime: 1.30, volt: 1.0, bloom: 0.8, tide: 1.35, lumen: 1.05 }, best: ['tide', 'rime'],
+    element: 'ember', elem: { ember: 0.4, rime: 1.30, volt: 1.0, bloom: 0.8, tide: 1.35, lumen: 1.05 }, best: ['tide', 'rime'],
     toll: { ember: 0, rime: 3, volt: 2, bloom: 1, tide: 3, lumen: 2, daze: 3 },
-    hp: 62000, atk: 640, def: 120, xp: 4300, radius: 3.0, height: 5.0, length: 9, hover: 0, reachUp: 3.4,
+    hp: 27000, atk: 300, def: 120, xp: 4300, radius: 3.0, height: 5.0, length: 9, hover: 0, reachUp: 3.4,
     speed: { walk: 1.9, run: 5.0, turn: 1.1 },
     areas: ['cinder_shelf', 'coalpicker_flat'], lair: 'kiln_floor', camp: 'wf_rimwatch', feedAt: 'coalpicker_flat',
     senses: { sight: 18, cone: 1.8, hear: 9, forget: 18 }, mood: 'ignores',
@@ -482,16 +484,17 @@ export const BEASTS = {
       part('club', 'Slag Club', 'tail', 0.75, 2.4, [0.75, 0.70, 0.45], { sever: 4300, drop: 'tailbreak', onBreak: { disable: ['club_swing'], set: { tailless: true }, say: 'The club rolls away downhill, clinking.' } }),
       part('belly', 'Belly', 'belly', 1.7, 2.4, [1.55, 1.45, 1.50], { when: 'flipped' }),
     ],
+    phases: [{ below: 0.55, move: true }],
     gauge: { id: 'heat', name: 'Heat', max: 100, start: 30, idle: 0.9, onHitElement: { ember: 3, tide: -4, rime: -3 }, rise: { stomp_quake: 6, shell_spin: 18, ember_belch: -20, vent_burst: -45, eruption: -100 }, blocked: null,
       states: [{ id: 'banked', below: 20, wind: 1.15, speed: 0.85, text: 'Gone grey at the edges. Slow, sulky, cool enough to lean on.' }, { id: 'stoked', at: 70, element: 'ember', dmg: 1.2, zone: { shell: [0.60, 0.65, 0.55] }, text: 'Glowing through the brickwork. Hits harder, but hot clay is soft clay.' }] },
     attacks: [
       atk('beak_snap', 'Beak Snap', 'snap', { weight: 4, range: [0, 6], half: 0.5, wind: 0.7, rec: 0.9, cd: 2.8, dmg: 1.2, tire: 4, ops: [{ t: 0, op: 'line', at: 'body', length: 7.4, width: 2.2 }], tell: 'The neck pulls in, link by link.', answer: 'It goes out exactly as far as it went in. Step aside and hit the neck.' }),
       atk('stomp_quake', 'Stomp Quake', 'stomp', { weight: 3, range: [0, 7], face: 'any', wind: 1.0, rec: 1.3, cd: 6, dmg: 1.3, heavy: true, knock: 7, tire: 7, ops: [{ t: 0, op: 'circle', at: 'front', fwd: 1.5, radius: 5.4 }, { t: 0.08, op: 'ring', at: 'front', fwd: 1.5, r0: 4.5, speed: 11, maxR: 14, width: 1.5, dmg: 0.6, grounded: true }], tell: 'One foot comes up very slowly. You have time to consider your choices.', answer: 'Choose to jump.' }),
       atk('club_swing', 'Club Swing', 'tail', { weight: 3, range: [0, 8], face: 'rear', half: 1.5, wind: 1.0, rec: 1.4, cd: 6, dmg: 1.6, heavy: true, knock: 11, tire: 7, ops: [{ t: 0, op: 'arc', at: 'body', range: 8.4, arc: 180 * T, yaw: Math.PI }], tell: 'Crockery clinks. The club lifts off the ground.', answer: 'Tight against a hindleg, the club passes over your head.' }),
-      atk('ember_belch', 'Ember Belch', 'spit', { weight: 2, range: [4, 15], half: 0.6, wind: 1.0, act: 0.6, rec: 1.5, cd: 10, dmg: 1.1, element: 'ember', tire: 8, ops: [{ t: 0, op: 'arc', at: 'body', range: 15, arc: 70 * T }, { t: 0.2, op: 'pools', at: 'front', fwd: 7, n: 3, spread: 5, radius: 2.4, dur: 6, tick: 0.8, dmg: 0.25 }], tell: 'Chimneys stop smoking. The smoke is going the other way.', answer: 'Get beside the head. It cannot look round its own shell.' }),
+      atk('ember_belch', 'Ember Belch', 'spit', { weight: 2, range: [0, 15], half: 0.6, wind: 1.0, act: 0.6, rec: 1.5, cd: 18, dmg: 1.1, element: 'ember', tire: 8, ops: [{ t: 0, op: 'arc', at: 'body', range: 15, arc: 70 * T }, { t: 0.2, op: 'pools', at: 'front', fwd: 7, n: 3, spread: 5, radius: 2.4, dur: 6, tick: 0.8, dmg: 0.25 }], tell: 'Chimneys stop smoking. The smoke is going the other way.', answer: 'Get beside the head. It cannot look round its own shell.' }),
       atk('vent_burst', 'Vent Burst', 'shake', { weight: 3, range: [0, 14], face: 'any', wind: 1.2, act: 1.2, rec: 1.7, cd: 13, dmg: 1.1, element: 'ember', tire: 10, gate: { gauge: 45 }, ops: [{ t: 0, op: 'rain', at: 'body', n: 7, radius: 2.8, spreadR: 9, gap: 0.14, delay: 0.9 }], tell: 'Lid rattles. Somebody has left the pot on.', answer: 'Watch the ground, not the sky. It cools off a great deal afterwards.' }),
-      atk('shell_spin', 'Potter\'s Wheel', 'spin', { weight: 2, range: [4, 20], face: 'any', wind: 1.3, act: 3.0, rec: 2.4, cd: 20, dmg: 0.8, heavy: true, knock: 9, tire: 18, gate: { below: 0.75 }, stuck: 1.0, ops: [{ t: 0, op: 'spin', radius: 4.8, dur: 3.0, tick: 0.45, speed: 8.5, crash: 'flip' }], tell: 'Head, legs and dignity all go inside. The kiln begins to turn.', answer: 'Get a boulder between you. A Kilnback on its back is an open pantry.' }),
-      atk('eruption', 'Firing Day', 'roar', { weight: 4, range: [0, 20], face: 'any', wind: 1.5, act: 1.8, rec: 2.2, cd: 24, dmg: 1.2, element: 'ember', heavy: true, tire: 22, gate: { rage: true, gauge: 70 }, ops: [{ t: 0, op: 'ring', at: 'body', r0: 3, speed: 11, maxR: 20, width: 1.6, grounded: true }, { t: 0.6, op: 'ring', at: 'body', r0: 3, speed: 11, maxR: 20, width: 1.6, grounded: true }, { t: 1.2, op: 'ring', at: 'body', r0: 3, speed: 11, maxR: 20, width: 1.6, grounded: true }], tell: 'Every brick lights up from the bottom course to the top.', answer: 'Three rings, one breath apart. Jump, jump, jump, then collect your prize.' }),
+      atk('shell_spin', 'Potter\'s Wheel', 'spin', { weight: 2, range: [0, 20], face: 'any', wind: 1.3, act: 3.0, rec: 2.4, cd: 20, dmg: 0.8, heavy: true, knock: 9, tire: 18, gate: { below: 0.75 }, stuck: 1.0, ops: [{ t: 0, op: 'spin', radius: 4.8, dur: 3.0, tick: 0.9, speed: 8.5, crash: 'flip' }], tell: 'Head, legs and dignity all go inside. The kiln begins to turn.', answer: 'Get a boulder between you. A Kilnback on its back is an open pantry.' }),
+      atk('eruption', 'Firing Day', 'roar', { weight: 4, range: [0, 20], face: 'any', wind: 1.5, act: 1.8, rec: 2.2, cd: 24, dmg: 0.8, element: 'ember', heavy: true, tire: 22, gate: { rage: true, gauge: 70 }, ops: [{ t: 0, op: 'ring', at: 'body', r0: 3, speed: 11, maxR: 20, width: 1.6, grounded: true }, { t: 0.6, op: 'ring', at: 'body', r0: 3, speed: 11, maxR: 20, width: 1.6, grounded: true }, { t: 1.2, op: 'ring', at: 'body', r0: 3, speed: 11, maxR: 20, width: 1.6, grounded: true }], tell: 'Every brick lights up from the bottom course to the top.', answer: 'Three rings, one breath apart. Jump, jump, jump, then collect your prize.' }),
       atk('slag_lob', 'Slag Lob', 'tail', { weight: 2, range: [10, 28], face: 'any', wind: 1.1, rec: 1.5, cd: 12, dmg: 1.7, element: 'ember', heavy: true, tire: 10, ops: [{ t: 0, op: 'lob', at: 'back', n: 2, spread: 5, flight: 1.4, aoe: 4.6, gap: 0.5, visual: 'meteor' }], tell: 'Something large rolls about inside the dome.', answer: 'Two of them. The second is aimed at where you ran to.' }),
     ],
     chains: [{ seq: ['stomp_quake', 'beak_snap'], p: 0.35 }, { seq: ['club_swing', 'stomp_quake'], p: 0.3, rage: true }],
@@ -511,7 +514,8 @@ export const BEASTS = {
     id: 'hushwing', name: 'Hushwing Greatmoth', short: 'Hushwing', epithet: 'The quiet before snow', tier: 3, level: 24, biome: 'peak',
     element: 'rime', elem: { ember: 1.35, rime: 0.25, volt: 1.2, bloom: 1.0, tide: 0.7, lumen: 1.1 }, best: ['ember', 'volt'],
     toll: { ember: 3, rime: 0, volt: 2, bloom: 2, tide: 1, lumen: 3, daze: 2 },
-    hp: 96000, atk: 790, def: 125, xp: 6800, radius: 1.8, height: 3.6, length: 7.5, hover: 5.2, reachUp: 3.0, span: 16,
+    hp: 96000, atk: 450, def: 125, xp: 6800, radius: 1.8, height: 3.6, length: 7.5, hover: 5.2, reachUp: 3.0, span: 16,
+    phases: [{ below: 0.55, move: true }],
     speed: { walk: 2.6, run: 6.0, fly: 12, turn: 2.2 },
     areas: ['foothold_snowfield', 'packrun_drift'], lair: 'howling_flats', camp: 'wf_foothold', feedAt: 'packrun_drift',
     senses: { sight: 26, cone: 2.6, hear: 16, forget: 14 }, mood: 'ignores',
@@ -535,19 +539,19 @@ export const BEASTS = {
       part('legs', 'Legs', 'foreL', 0.55, 1.6, [0.85, 0.95, 0.70], { trip: 1700 }),
       part('streamers', 'Streamers', 'tail', 0.5, 3.4, [1.05, 0.7, 0.80], { sever: 3700, drop: 'tailbreak', onBreak: { disable: ['streamer_lash'], set: { tailless: true }, say: 'The ribbons drift down on their own time.' } }),
     ],
-    gauge: { id: 'air', name: 'Aloft', max: 18, start: 0, idle: 0, onHitElement: {}, rise: {}, blocked: null,
-      states: [{ id: 'aloft', text: 'Up for about eighteen seconds, down for about twenty-two. A flinched wing or a Glint Flare brings it down in a heap.' }], aloft: 18, grounded: 22, liftWind: 1.4 },
+    gauge: { id: 'air', name: 'Aloft', max: 14, start: 0, idle: 0, onHitElement: {}, rise: {}, blocked: null,
+      states: [{ id: 'aloft', text: 'Up for about fourteen seconds, down for about sixteen. A flinched wing or a Glint Flare brings it down in a heap.' }], aloft: 14, grounded: 16, liftWind: 1.4 },
     attacks: [
       atk('wing_buffet', 'Wing Buffet', 'flap', { weight: 3, range: [0, 8], half: 0.8, wind: 0.8, rec: 1.0, cd: 5, dmg: 0.7, knock: 12, tire: 5, ops: [{ t: 0, op: 'arc', at: 'body', range: 9, arc: 140 * T }], tell: 'All four wings go back like somebody shaking out a tablecloth.', answer: 'It is mostly wind. Hold your ground from the side.' }),
       atk('leg_rake', 'Leg Rake', 'swipe', { weight: 4, range: [0, 4.5], half: 1.0, wind: 0.6, rec: 0.8, cd: 2.6, dmg: 0.9, tire: 4, gate: { state: 'ground' }, ops: [{ t: 0, op: 'arc', at: 'body', range: 4.8, arc: 160 * T }], tell: 'Front feet fidget.', answer: 'Quick and short. One step back.' }),
       atk('abdomen_stamp', 'Bustle', 'body', { weight: 3, range: [0, 5.5], face: 'rear', half: 1.0, wind: 0.8, rec: 1.2, cd: 5, dmg: 1.2, heavy: true, tire: 6, gate: { state: 'ground' }, ops: [{ t: 0, op: 'circle', at: 'rear', fwd: 2.6, radius: 3.8 }], tell: 'The abdomen tilts up and its bands light in order.', answer: 'It leaves the soft side open once it has landed. Wait, then hit it.' }),
       atk('dust_shake', 'Hushfall Dust', 'shake', { weight: 2, range: [0, 16], face: 'any', wind: 1.0, act: 0.8, rec: 1.2, cd: 14, dmg: 0.0, element: 'rime', tire: 6, ops: [{ t: 0, op: 'cloud', at: 'hero', n: 4, radius: 2.6, spread: 7, dur: 8, stamina: 14, slow: 0.25, toll: 'rime' }], tell: 'Shivers all over, slowly, from the ruff down.', answer: 'The clouds take your breath, not your blood. A gust from a dodge or any Ember clears one.' }),
-      atk('silent_swoop', 'Silent Swoop', 'dive', { weight: 4, range: [8, 32], half: 0.9, wind: 1.0, act: 1.5, rec: 1.3, cd: 8, dmg: 1.6, heavy: true, knock: 10, tire: 10, gate: { state: 'aloft' }, ops: [{ t: 0, op: 'charge', dist: 30, speed: 21, width: 4.0, steer: 0.1, air: true }], tell: 'Everything goes quiet. If you notice the quiet, that is the warning.', answer: 'Look for the shadow. Dodge across its path, never along it.' }),
-      atk('scale_rain', 'Pane Fall', 'cast', { weight: 3, range: [6, 28], face: 'any', wind: 1.0, act: 1.6, rec: 1.0, cd: 11, dmg: 1.0, element: 'rime', tire: 8, gate: { state: 'aloft' }, ops: [{ t: 0, op: 'rain', at: 'hero', n: 8, radius: 2.5, spreadR: 7, gap: 0.18, delay: 0.8 }], tell: 'Hangs still in the air and lets go of something glittering.', answer: 'Keep moving in one direction and do not double back.' }),
+      atk('silent_swoop', 'Silent Swoop', 'dive', { weight: 4, range: [0, 32], half: 0.9, wind: 1.0, act: 1.5, rec: 1.3, cd: 8, dmg: 1.6, heavy: true, knock: 10, tire: 10, gate: { state: 'aloft' }, ops: [{ t: 0, op: 'charge', dist: 30, speed: 21, width: 4.0, steer: 0.1, air: true }], tell: 'Everything goes quiet. If you notice the quiet, that is the warning.', answer: 'Look for the shadow. Dodge across its path, never along it.' }),
+      atk('scale_rain', 'Pane Fall', 'cast', { weight: 3, range: [0, 28], face: 'any', wind: 1.0, act: 1.6, rec: 1.0, cd: 11, dmg: 1.0, element: 'rime', tire: 8, gate: { state: 'aloft' }, ops: [{ t: 0, op: 'rain', at: 'hero', n: 8, radius: 2.5, spreadR: 7, gap: 0.18, delay: 0.8 }], tell: 'Hangs still in the air and lets go of something glittering.', answer: 'Keep moving in one direction and do not double back.' }),
       atk('streamer_lash', 'Ribbon Lash', 'tail', { weight: 3, range: [0, 9], face: 'any', wind: 0.9, act: 0.7, rec: 1.2, cd: 7, dmg: 1.2, element: 'rime', tire: 7, ops: [{ t: 0, op: 'arc', at: 'body', range: 9, arc: 180 * T, yaw: Math.PI }, { t: 0.55, op: 'arc', at: 'body', range: 9, arc: 180 * T, dmg: 0.8 }], tell: 'The ribbons float up against the wind.', answer: 'Behind first, then in front. Swap sides between the two.' }),
-      atk('dive_pin', 'Lampdive', 'dive', { weight: 3, range: [4, 26], face: 'any', wind: 1.1, act: 0.9, rec: 2.6, cd: 14, dmg: 2.0, heavy: true, knock: 9, tire: 14, stuck: 1.4, gate: { state: 'aloft', below: 0.75 }, ops: [{ t: 0, op: 'leap', air: 0.8, lock: 0.32, radius: 4.4, maxDist: 26, height: 3 }], tell: 'Climbs until it covers the moon. You are, briefly, the brightest thing on the mountain.', answer: 'Last-moment dodge. It knocks itself silly on the ice for nearly three seconds.' }),
+      atk('dive_pin', 'Lampdive', 'dive', { weight: 3, range: [0, 26], face: 'any', wind: 1.1, act: 0.9, rec: 2.6, cd: 14, dmg: 2.0, heavy: true, knock: 9, tire: 14, stuck: 1.4, gate: { state: 'aloft', below: 0.75 }, ops: [{ t: 0, op: 'leap', air: 0.8, lock: 0.32, radius: 4.4, maxDist: 26, height: 3 }], tell: 'Climbs until it covers the moon. You are, briefly, the brightest thing on the mountain.', answer: 'Last-moment dodge. It knocks itself silly on the ice for nearly three seconds.' }),
       atk('aurora_spiral', 'Aurora Spiral', 'cast', { weight: 3, range: [0, 24], face: 'any', wind: 1.2, act: 2.2, rec: 1.6, cd: 18, dmg: 0.8, element: 'rime', tire: 14, gate: { rage: true }, ops: [{ t: 0, op: 'shoot', at: 'body', n: 12, radial: true, waves: 3, gap: 0.7, spin: 0.26, speed: 10, radius: 0.5, life: 2.6, visual: 'glassShard' }], tell: 'The moon-eyes on its wings open.', answer: 'Three wheels of glass, each turned a little from the last. Stand still in a gap, then step.' }),
-      atk('whiteout_gale', 'Whiteout', 'flap', { weight: 3, range: [4, 26], half: 1.0, wind: 1.2, act: 1.8, rec: 2.0, cd: 20, dmg: 1.3, element: 'rime', heavy: true, knock: 8, tire: 18, gate: { rage: true, state: 'ground' }, ops: [{ t: 0, op: 'beam', at: 'head', length: 26, width: 4.6, sweep: 1.9, dur: 1.7, tick: 0.35 }], tell: 'Digs in with six feet and starts to beat its wings, faster and faster.', answer: 'It turns slowly. Run round behind and enjoy the shelter.' }),
+      atk('whiteout_gale', 'Whiteout', 'flap', { weight: 3, range: [0, 26], half: 1.0, wind: 1.2, act: 1.8, rec: 2.0, cd: 20, dmg: 1.3, element: 'rime', heavy: true, knock: 8, tire: 18, gate: { rage: true, state: 'ground' }, ops: [{ t: 0, op: 'beam', at: 'head', length: 26, width: 4.6, sweep: 1.9, dur: 1.7, tick: 0.35 }], tell: 'Digs in with six feet and starts to beat its wings, faster and faster.', answer: 'It turns slowly. Run round behind and enjoy the shelter.' }),
     ],
     chains: [{ seq: ['silent_swoop', 'scale_rain'], p: 0.3 }, { seq: ['wing_buffet', 'streamer_lash'], p: 0.35 }],
     habits: ['preen', 'circle', 'lampgaze'], feed: { item: 'moonlight, and somebody\'s washing', heal: 0.03 },
@@ -557,8 +561,8 @@ export const BEASTS = {
       antennae: [['u', 88, 2], ['g', 12, 1]], wing: [['p', 84, 1], ['c2', 10, 3], ['g', 6, 1]], tail: [['t', 87, 1], ['g', 7, 1], ['c1', 6, 4]],
     },
     book: { silhouette: 'You cannot hear anything. That is what it sounds like.', habitat: 'Mount Halcyon above the Foothold, on nights that ought to be windy.',
-      manner: 'Curious about lamps. Gentle until frightened. Frightened of nearly everything.', tip: 'Break a wing to bring it down. Fire warms it up in ways it does not enjoy. Never whistle.',
-      story: 'Hesper keeps one lamp in her upstairs window with the shutter half closed, and will not say who it is for. Lampmoths live a summer. This one has been coming to that window for eleven years, getting larger, since the night the sky fell and something cold settled in its wings. It only ever wanted the light. The gall wanted the rest.' },
+      manner: 'Curious about dwamps. Gentle until frightened. Frightened of nearly everything.', tip: 'Break a wing to bring it down. Fire warms it up in ways it does not enjoy. Never whistle.',
+      story: 'Hesper keeps one dwamp in her upstairs window with the shutter half closed, and will not say who it is for. Lampmoths live a summer. This one has been coming to that window for eleven years, getting larger, since the night the sky fell and something cold settled in its wings. It only ever wanted the light. The gall wanted the rest.' },
   },
 
   // =========================================================================== III - Skyglass Stilter
@@ -570,7 +574,7 @@ export const BEASTS = {
     speed: { walk: 3.4, run: 8.0, turn: 1.3 },
     areas: ['crownshadow_shelf', 'north_lip'], lair: 'underhang', camp: 'wf_crownside', feedAt: 'north_lip',
     senses: { sight: 34, cone: 1.2, hear: 5, forget: 20 }, mood: 'hunts',
-    look: 'A pale round body the size of a cottage, carried eight metres up on four thin legs of clear blue-violet crystal, jointed like a surveyor\'s dividers. One huge lamp-like eye underneath, ringed with gold, that swings to look at things. A translucent fin-sail on top catches a wind nobody else can feel. Below hangs a long plumb-line tail with a teardrop weight, always perfectly vertical, whatever the rest of it is doing. It steps with terrible delicacy.',
+    look: 'A pale round body the size of a cottage, carried eight metres up on four thin legs of clear blue-violet crystal, jointed like a surveyor\'s dividers. One huge dwamp-like eye underneath, ringed with gold, that swings to look at things. A translucent fin-sail on top catches a wind nobody else can feel. Below hangs a long plumb-line tail with a teardrop weight, always perfectly vertical, whatever the rest of it is doing. It steps with terrible delicacy.',
     palette: { hide: '#d8d4ee', belly: '#a99fd0', leg: '#9fb4ff', leg2: '#c9b8ff', joint: '#ffd98a', sail: '#bfefff', eye: '#ffe9a8', iris: '#7a5fd0', tail: '#8a84b8', weight: '#ffd98a', gall: '#fff4c8' },
     voice: { base: 160, formant: 1300, rough: 0.15, len: 2.4, shape: 'glass' }, music: 'hunt_high',
     rig: { plan: 'stilter', gait: 'stilts', hip: 7.4, stride: 4.6, bob: 0.22,
@@ -578,11 +582,11 @@ export const BEASTS = {
       tail: { n: 7, len: 0.85, r0: 0.16, r1: 0.12, stiff: 0.05, weight: 0.6, hang: true },
       legs: [{ id: 'foreL', at: 0.10, side: 1, out: 2.2, upper: 4.6, lower: 4.8, foot: 0.32, bend: 1, splay: 0.9 }, { id: 'foreR', at: 0.10, side: -1, out: 2.2, upper: 4.6, lower: 4.8, foot: 0.32, bend: 1, splay: 0.9 },
              { id: 'hindL', at: 0.90, side: 1, out: 2.2, upper: 4.6, lower: 4.8, foot: 0.32, bend: 1, splay: -0.9 }, { id: 'hindR', at: 0.90, side: -1, out: 2.2, upper: 4.6, lower: 4.8, foot: 0.32, bend: 1, splay: -0.9 }],
-      features: ['crystal shins with a gold ankle ring at 1.4 m (leg parts; broken: cracked and dark, chips missing)', 'lamp-eye on a gimbal under the body (part eye; broken: cracked lens, flickers)', 'fin sail (part sail; broken: torn)', 'plumb tail with teardrop weight that always hangs true (part plumb; severed at segment 5)', 'white gall set into the sail base'] },
+      features: ['crystal shins with a gold ankle ring at 1.4 m (leg parts; broken: cracked and dark, chips missing)', 'dwamp-eye on a gimbal under the body (part eye; broken: cracked lens, flickers)', 'fin sail (part sail; broken: torn)', 'plumb tail with teardrop weight that always hangs true (part plumb; severed at segment 5)', 'white gall set into the sail base'] },
     parts: [
       ...pair('foreleg', 'Fore Stilt', 'fore', 0.5, 2.8, [0.72, 0.98, 0.55], { el: { volt: 1.5 }, trip: 2300, brk: [3500], after: [1.05, 1.2, 0.85], drop: 'leg', onBreak: { weaken: { spike_step: { dmg: 0.85 }, trample: { dmg: 0.85 }, stilt_spin: { dmg: 0.85 } }, topple: true, say: 'A long bright crack. Then a long slow fall.' } }),
       ...pair('hindleg', 'Hind Stilt', 'hind', 0.5, 2.8, [0.72, 0.98, 0.55], { el: { volt: 1.5 }, trip: 2300, brk: [3500], after: [1.05, 1.2, 0.85], drop: 'leg', onBreak: { weaken: { trample: { dmg: 0.85 } }, topple: true, say: 'The far corner of the sky comes down.' } }),
-      part('eye', 'Lamp-Eye', 'head', 0.8, 0.4, [1.45, 1.30, 1.60], { brk: [2900], after: [1.2, 1.15, 1.3], drop: 'eye', flinch: 1500, onBreak: { weaken: { eye_beam: { dmg: 0.75, reach: 0.8 }, prism_scatter: { drop: [1] } }, set: { halfBlind: true }, say: 'The lens cracks. Every shadow on the shelf gains a second shadow.' } }),
+      part('eye', 'Dwamp-Eye', 'head', 0.8, 0.4, [1.45, 1.30, 1.60], { brk: [2900], after: [1.2, 1.15, 1.3], drop: 'eye', flinch: 1500, onBreak: { weaken: { eye_beam: { dmg: 0.75, reach: 0.8 }, prism_scatter: { drop: [1] } }, set: { halfBlind: true }, say: 'The lens cracks. Every shadow on the shelf gains a second shadow.' } }),
       part('pod', 'Body', 'belly', 2.0, 2.2, [0.65, 0.65, 0.65], { open: [1.40, 1.30, 1.30], back: true }),
       part('sail', 'Sail', 'back', 0.9, 2.2, [0.90, 0.80, 1.15], { brk: [3100], after: [1.0, 0.9, 1.2], drop: 'sail', back: true, onBreak: { set: { heavyStep: true }, say: 'It has lost the wind. It walks heavier now, and you can hear it coming.' } }),
       part('plumb', 'Plumb Tail', 'tail', 0.55, 1.6, [0.90, 1.0, 0.70], { sever: 4300, drop: 'tailbreak', onBreak: { disable: ['plumb_swing', 'plumb_drop'], set: { tailless: true }, say: 'Without its weight it no longer knows which way is down.' } }),
@@ -656,7 +660,7 @@ export const BEASTS = {
       atk('bound', 'Bound', 'leap', { weight: 3, range: [8, 26], wind: 0.9, act: 1.0, rec: 1.5, cd: 10, dmg: 1.8, heavy: true, knock: 9, tire: 11, stuck: 0.6, ops: [{ t: 0, op: 'leap', air: 0.9, lock: 0.32, radius: 5.2, maxDist: 26, height: 8 }], tell: 'Every star on its flank gathers at the haunches.', answer: 'Wait for the mark to stop. Then do not be on it.' }),
       atk('starfall', 'Window, Open', 'cast', { weight: 2, range: [0, 30], face: 'any', wind: 1.1, act: 2.0, rec: 1.4, cd: 14, dmg: 1.1, element: 'lumen', tire: 10, gate: { below: 0.85 }, ops: [{ t: 0, op: 'rain', at: 'hero', n: 9, radius: 2.8, spreadR: 9, gap: 0.2, delay: 0.85, clear: 4.5 }], tell: 'Lowers its head so the ring faces the ground. Things fall through it.', answer: 'Under the beast there is no window. Go there.' }),
       atk('hollowing', 'The Hollowing', 'beam', { weight: 3, range: [0, 22], face: 'any', wind: 1.2, act: 2.5, rec: 2.2, cd: 24, dmg: 2.1, element: 'lumen', heavy: true, tire: 20, gate: { below: 0.66 }, ops: [{ t: 0, op: 'pull', at: 'front', fwd: 3, radius: 18, strength: 6.2, dur: 2.1, then: 7.5 }], tell: 'The stars in the window begin to move outward. No: you are moving in.', answer: 'Sprint straight away from it. If that fails, dodge through the moment it closes.' }),
-      atk('sig_eclipse', 'Eclipse Step', 'leap', { weight: 4, range: [5, 28], face: 'any', wind: 1.0, act: 2.4, rec: 1.7, cd: 16, dmg: 1.4, element: 'lumen', heavy: true, tire: 14, gate: { weather: 'lumen' }, ops: [{ t: 0, op: 'leap', air: 0.6, lock: 0.3, radius: 4.2, maxDist: 20, height: 1, blink: true }, { t: 0.85, op: 'leap', air: 0.6, lock: 0.3, radius: 4.2, maxDist: 20, height: 1, blink: true }, { t: 1.7, op: 'leap', air: 0.6, lock: 0.3, radius: 4.8, maxDist: 20, height: 1, blink: true, dmg: 1.2 }], tell: 'Goes out like a lamp. Three times.', answer: 'It comes back where the ring of light is brightest. Same beat each time.' }),
+      atk('sig_eclipse', 'Eclipse Step', 'leap', { weight: 4, range: [5, 28], face: 'any', wind: 1.0, act: 2.4, rec: 1.7, cd: 16, dmg: 1.4, element: 'lumen', heavy: true, tire: 14, gate: { weather: 'lumen' }, ops: [{ t: 0, op: 'leap', air: 0.6, lock: 0.3, radius: 4.2, maxDist: 20, height: 1, blink: true }, { t: 0.85, op: 'leap', air: 0.6, lock: 0.3, radius: 4.2, maxDist: 20, height: 1, blink: true }, { t: 1.7, op: 'leap', air: 0.6, lock: 0.3, radius: 4.8, maxDist: 20, height: 1, blink: true, dmg: 1.2 }], tell: 'Goes out like a dwamp. Three times.', answer: 'It comes back where the ring of light is brightest. Same beat each time.' }),
       atk('sig_skirl', 'Skirl', 'roar', { weight: 4, range: [0, 20], face: 'any', wind: 1.1, act: 1.8, rec: 1.7, cd: 16, dmg: 1.2, element: 'volt', heavy: true, tire: 14, gate: { weather: 'volt' }, ops: [{ t: 0, op: 'ring', at: 'body', r0: 2, speed: 14, maxR: 20, width: 1.5, grounded: true }, { t: 0.4, op: 'rain', at: 'hero', n: 5, radius: 2.6, spreadR: 6, gap: 0.24, delay: 0.7 }], tell: 'Calls, and the hill calls back in a higher key.', answer: 'Jump the ring, then keep walking while the bolts look for you.' }),
       atk('sig_hoar', 'Hoar Breath', 'beam', { weight: 4, range: [4, 22], half: 0.8, wind: 1.1, act: 1.5, rec: 1.7, cd: 16, dmg: 1.3, element: 'rime', heavy: true, tire: 14, gate: { weather: 'rime' }, ops: [{ t: 0, op: 'beam', at: 'head', length: 20, width: 3.2, sweep: 1.7, dur: 1.4, tick: 0.35 }, { t: 1.4, op: 'cloud', at: 'front', fwd: 8, n: 3, radius: 2.8, spread: 6, dur: 7, stamina: 14, slow: 0.25, toll: 'rime' }], tell: 'Breathes in, and your own breath goes with it.', answer: 'Follow the sweep round to the far shoulder.' }),
       atk('sig_kiln', 'Kiln Wind', 'flap', { weight: 4, range: [0, 18], half: 1.0, wind: 1.1, act: 1.2, rec: 1.7, cd: 16, dmg: 1.4, element: 'ember', heavy: true, tire: 14, gate: { weather: 'ember' }, ops: [{ t: 0, op: 'arc', at: 'body', range: 14, arc: 110 * T }, { t: 0.3, op: 'pools', at: 'front', fwd: 8, n: 5, spread: 8, radius: 2.4, dur: 7, tick: 0.8, dmg: 0.25 }], tell: 'Shakes its mane and the ash in it wakes up.', answer: 'Behind it is cool. Rime puts the puddles out.' }),
@@ -671,7 +675,7 @@ export const BEASTS = {
     },
     book: { silhouette: 'Something is standing where the stars are missing.', habitat: 'In a circle about the Hollow Crown: shadow, pine, snow and ash.',
       manner: 'Watches first. Always. Whatever it was before, it had manners.', tip: 'Read the coat, not the beast. It resists the weather it wears, and hates what that weather hates. It moves on when hurt; pack four kinds of trouble.',
-      story: 'When the sky fell there was a hole left over. Holes want to be somewhere, and this one was near a deer. That is all anyone knows; the rest is Captain Verrow, who has gone up there every autumn for nine years and come home without a scratch or a word. This year she wrote it on the slate in her own hand and went and stood by the window. Quell it, and for one night the ring in its antlers shows not the Hollow, but the sky that used to be there. People come out into the street in Lanternrest to look up. Then it walks away through the snow, and the prints stay lit until morning.' },
+      story: 'When the sky fell there was a hole left over. Holes want to be somewhere, and this one was near a deer. That is all anyone knows; the rest is Captain Verrow, who has gone up there every autumn for nine years and come home without a scratch or a word. This year she wrote it on the slate in her own hand and went and stood by the window. Quell it, and for one night the ring in its antlers shows not the Hollow, but the sky that used to be there. People come out into the street in Dwampville to look up. Then it walks away through the snow, and the prints stay lit until morning.' },
   },
 };
 
@@ -735,7 +739,7 @@ export const HUNT_ITEMS = {
   hm_skyglass_splinter: mat('hm_skyglass_splinter', 'Skyglass Splinter', 2, 'shard', 82, 'A sliver of yesterday\'s ceiling.'),
   hm_stilt_sinew:      mat('hm_stilt_sinew', 'Stilt Sinew', 2, 'filament', 88, 'Pull it tight and it hums a perfect fifth. Pull it tighter and apologise.'),
   hm_knee_facet:       mat('hm_knee_facet', 'Knee Facet', 3, 'gem', 172, 'Cut on forty faces by nothing but walking.'),
-  hm_lampeye_lens:     mat('hm_lampeye_lens', 'Lamp-Eye Lens', 4, 'star', 280, 'Look through and the world has a ruler laid over it.'),
+  hm_lampeye_lens:     mat('hm_lampeye_lens', 'Dwamp-Eye Lens', 4, 'star', 280, 'Look through and the world has a ruler laid over it.'),
   hm_plumb_weight:     mat('hm_plumb_weight', 'Plumb Weight', 4, 'drop', 280, 'It knows where down is, and is slightly smug about it.'),
   hm_zenith_gall:      mat('hm_zenith_gall', 'Zenith Gall', 5, 'gem', 960, 'White, warm and weightless at exactly noon.'),
   // Hollowhart
@@ -744,7 +748,7 @@ export const HUNT_ITEMS = {
   hm_crown_tine:       mat('hm_crown_tine', 'Crown Tine', 4, 'crown', 320, 'One point of the ring. It aches when the moon is new.'),
   hm_window_shard:     mat('hm_window_shard', 'Window Shard', 5, 'star', 700, 'There is a sky in it. It is not this one.'),
   hm_comet_tuft:       mat('hm_comet_tuft', 'Comet Tuft', 5, 'starseed', 700, 'Leaves a streak across the table when you put it down.'),
-  hm_unlit_heartgall:  mat('hm_unlit_heartgall', 'Unlit Heartgall', 5, 'moon', 1600, 'The only one that does not shine. Hold a lamp near it and it leans toward the light, like anyone.'),
+  hm_unlit_heartgall:  mat('hm_unlit_heartgall', 'Unlit Heartgall', 5, 'moon', 1600, 'The only one that does not shine. Hold a dwamp near it and it leans toward the light, like anyone.'),
   // shared
   hm_gallchip_1:       mat('hm_gallchip_1', 'Gallchip', 1, 'gem', 30, 'A crumb of gall crystal, dull green. Eight of them make a decent argument at the bench.'),
   hm_gallchip_2:       mat('hm_gallchip_2', 'Bright Gallchip', 2, 'gem', 70, 'A clearer crumb. It rings if you flick it.'),
@@ -836,7 +840,7 @@ gw('hw_lurelight_bow', 'Lurelight Bow', 'niv', 'skulk', { energyRate: 0.12 }, P(
   'The sight is a small teal light. Targets tend to look straight at it.');
 gw('hw_bellows_bow', 'Bellows Bow', 'niv', 'kilnback', { atkPct: 0.08 }, P('nthHit', 'Full Draught', { n: 3, scale: 0.6, radius: 2.6, element: 'ember' }), { element: 'ember', add: 3 }, { partDmg: 0.12 },
   'Breathes in when drawn. Niv says the heat haze is ruining her measurements.');
-gw('hw_mothwing_longbow', 'Mothwing Longbow', 'niv', 'hushwing', { critDmg: 0.22 }, P('afterSkill', 'Lamp in a Window', { dur: 10, stats: { crit: 0.12, elem_rime: 0.12 } }), { element: 'rime', add: 4 }, { hush: 0.20 },
+gw('hw_mothwing_longbow', 'Mothwing Longbow', 'niv', 'hushwing', { critDmg: 0.22 }, P('afterSkill', 'Dwamp in a Window', { dur: 10, stats: { crit: 0.12, elem_rime: 0.12 } }), { element: 'rime', add: 4 }, { hush: 0.20 },
   'Limbs like folded wings. After dark they open a little by themselves.');
 gw('hw_zenith_stavebow', 'Zenith Stave-Bow', 'niv', 'stilter', { elemAll: 0.10 }, P('highHp', 'Dead Level', { above: 0.6, stats: { critDmg: 0.24, crit: 0.05 } }), { element: 'lumen', add: 3 }, { tender: 0.12 },
   'Has a plumb line where other bows have an arrow rest. It has never once been wrong.');
@@ -888,15 +892,19 @@ export const LINE_NAMES = { earth: 'The Earth Line', sky: 'The Sky Line', crown:
 export const ARMOR_SLOTS = ['crest', 'mantle', 'treads'];
 export const ARMOR_SLOT_NAMES = { crest: 'Crest', mantle: 'Mantle', treads: 'Treads' };
 export const ARMOR_SETS = {
+  // the first set: no beast needed, only what the meadow gives. temper: what its notches cost instead of beast chips and galls
+  lampwarden:  { id: 'lampwarden', name: 'Lampwarden', beast: null, tier: 0, temper: { chip: 'skyiron_ore', g: 'starsteel_ingot' }, def: [8, 12, 7], res: { ember: 0.04 }, colors: { a: '#4a4570', b: '#e8b04a', c: '#fff1d6' },
+    two: { name: 'Night Round', stats: { staminaSave: 0.05 }, perks: {} }, three: { name: 'Light Feet', stats: { staminaSave: 0.05, moveSpd: 0.03 }, perks: {} },
+    desc: 'Quilted patrol cloth with a mask-wood collar. Every Warden sews their own, and every Warden says theirs is the straight one.', pieces: ['Lampwarden Hood', 'Lampwarden Coat', 'Lampwarden Boots'] },
   sodwarden:   { id: 'sodwarden', name: 'Sodwarden', beast: 'thatchback', tier: 1, def: [14, 20, 12], res: { bloom: 0.08, ember: -0.04 }, colors: { a: '#7a5a44', b: '#c9a24a', c: '#6fae4a' },
     two: { name: 'Forager', stats: { staminaSave: 0.08 }, perks: { sense: 0.30, glean: 1 } }, three: { name: 'Dig In', stats: { defPct: 0.10 }, perks: { guard: 0.25, heal: 0.15 } },
     desc: 'Quilted hide with a straw collar. Warm, honest and never entirely free of beetles.', pieces: ['Sodwarden Hood', 'Sodwarden Coat', 'Sodwarden Boots'] },
   stormfleece: { id: 'stormfleece', name: 'Stormfleece', beast: 'cairnram', tier: 1, def: [16, 22, 14], res: { volt: 0.09, bloom: -0.04 }, colors: { a: '#5b6076', b: '#e6e8f2', c: '#9fc4ff' },
     two: { name: 'Static Wool', stats: { energyRate: 0.12 }, perks: { toll: 0.15 } }, three: { name: 'Ramheart', stats: { atkPct: 0.08 }, perks: { roar: 1, open: 0.10 } },
     desc: 'A shearling coat that greets you with a small shock each morning.', pieces: ['Stormfleece Horns', 'Stormfleece Shearling', 'Stormfleece Hobnails'] },
-  fenlamp:     { id: 'fenlamp', name: 'Fenlamp', beast: 'skulk', tier: 2, def: [26, 36, 22], res: { tide: 0.09, volt: -0.05 }, colors: { a: '#1f3f42', b: '#3fd0c0', c: '#ff7fa8' },
+  fenlamp:     { id: 'fendwamp', name: 'Fendwamp', beast: 'skulk', tier: 2, def: [26, 36, 22], res: { tide: 0.09, volt: -0.05 }, colors: { a: '#1f3f42', b: '#3fd0c0', c: '#ff7fa8' },
     two: { name: 'Lure-Light', stats: { skillCdr: 0.08 }, perks: { trap: 0.30, hush: 0.15 } }, three: { name: 'Slickhide', stats: { moveSpd: 0.05 }, perks: { iframe: 0.06 } },
-    desc: 'Close-fitting and faintly luminous. You will never lose each other in fog, for better or worse.', pieces: ['Fenlamp Cowl', 'Fenlamp Slicker', 'Fenlamp Waders'] },
+    desc: 'Close-fitting and faintly luminous. You will never lose each other in fog, for better or worse.', pieces: ['Fendwamp Cowl', 'Fendwamp Slicker', 'Fendwamp Waders'] },
   kilnplate:   { id: 'kilnplate', name: 'Kilnplate', beast: 'kilnback', tier: 2, def: [34, 46, 28], res: { ember: 0.11, tide: -0.06 }, colors: { a: '#b5603a', b: '#3f3540', c: '#ffd04a' },
     two: { name: 'Banked Heat', stats: { atkPct: 0.08 }, perks: { partDmg: 0.15 } }, three: { name: 'Bulwark', stats: { defPct: 0.12, hpPct: 0.08 }, perks: { guard: 0.35 } },
     desc: 'Glazed tile over leather. Clinks. Somebody has painted a little blue ship on the inside.', pieces: ['Kilnplate Helm', 'Kilnplate Hauberk', 'Kilnplate Greaves'] },
@@ -911,6 +919,7 @@ export const ARMOR_SETS = {
     desc: 'Velvet the colour of ten past midnight. The stars on it are right for the date, though not always for this year.', pieces: ['Hollowcrown Antlers', 'Hollowcrown Mantle', 'Hollowcrown Steps'] },
 };
 function aCost(setId, slot) {
+  if (setId === 'lampwarden') return { glint: 0, items: { crest: [['cracked_mask', 2], ['meadow_wheat', 2]], mantle: [['cracked_mask', 3], ['lamp_oil', 2], ['meadow_wheat', 3]], treads: [['cracked_mask', 2], ['skyiron_ore', 1], ['meadow_wheat', 2]] }[slot] };
   const s = ARMOR_SETS[setId], m = MATS[s.beast], g = [0, 260, 800, 1800, 3600][s.tier];
   if (slot === 'crest') return { glint: g, items: [[m.c1, 2], [m.c2, 1], [m.u, 1]] };
   if (slot === 'treads') return { glint: g, items: [[m.c1, 2], [m.c2, 3]] };
@@ -925,7 +934,7 @@ for (const sid in ARMOR_SETS) ARMOR_SLOTS.forEach((slot, i) => {
   ARMOR_PIECES[id] = { id, set: sid, slot, name: s.pieces[i], tier: s.tier, def: s.def[i], res: s.res, cost: aCost(sid, slot) };
 });
 /** Tempering a piece: level 1 -> 5. DEF x (1 + defPer * (level - 1)). chips = MATS[set.beast].chip; gall = MATS[set.beast].g; glint x tierMul[tier]. */
-export const ARMOR_UPGRADE = { max: 5, defPer: 0.12, steps: [{ glint: 300, chips: 2 }, { glint: 700, chips: 3 }, { glint: 1500, chips: 4 }, { glint: 3000, chips: 5, gall: 1, items: [['hm_weatherglass', 1]] }], tierMul: { 1: 1, 2: 1.5, 3: 2, 4: 3 } };
+export const ARMOR_UPGRADE = { max: 5, defPer: 0.12, steps: [{ glint: 300, chips: 2 }, { glint: 700, chips: 3 }, { glint: 1500, chips: 4 }, { glint: 3000, chips: 5, gall: 1, items: [['hm_weatherglass', 1]] }], tierMul: { 0: 0.5, 1: 1, 2: 1.5, 3: 2, 4: 3 } };
 
 // -----------------------------------------------------------------------------
 // 8. TOOLS (belt) - counts live in the hunt save slice, not in the satchel
@@ -982,7 +991,7 @@ export const SUPPERS = {
   snowpear_compote: { id: 'snowpear_compote', name: 'Snowpear Compote', icon: 'pear', mark: 3, cost: { glint: 380, items: [['snowpear', 1], ['frostmint', 1], ['honeycomb', 1]] }, stats: { critDmg: 0.18, crit: 0.05 }, perks: { tender: 0.08 },
     desc: 'So cold and clear that you can see tomorrow in the spoon. It is Tuesday.' },
   wickkeepers_feast: { id: 'wickkeepers_feast', name: "Wick-Keeper's Feast", icon: 'feast', mark: 3, cost: { glint: 600, items: [['lanternrest_feast', 1], ['snowpear', 1], ['fen_lotus', 1]] }, stats: { hpPct: 0.10, atkPct: 0.10, defPct: 0.10 }, perks: { wick: 1 },
-    desc: 'Every lamp in the Kettle is lit for it. Pella counts them when you leave, and counts them when you come home.' },
+    desc: 'Every dwamp in the Kettle is lit for it. Pella counts them when you leave, and counts them when you come home.' },
 };
 /** One supper a day is "today's kettle": its glint and ingredient cost is waived. Index = day % length. */
 export const KETTLE_ROTA = ['wheat_egg_hash', 'honey_porridge', 'sharpener_stew', 'fen_hotpot', 'carvers_dumpling', 'loaf_stew'];
@@ -1002,7 +1011,7 @@ export const HUNTS = {
   w_masonry: writ('w_masonry', 'Loose Masonry', 'cairnram', 1, { limit: 20 * 60, key: true, poster: 'Niv', start: 'needlefall_shelf', rewards: { glint: 900, items: [['hm_gallchip_1', 3]] }, first: { starseeds: 10, items: [['hm_thunderknot_gall', 1]] },
     brief: 'I built a survey cairn on Needlefall Shelf. The next day it was on Kindled Rise. The day after that it charged me. I have marked it on the map as "variable". Please make it stop varying.', note: 'It sticks in boulders when both horns are whole. Bloom takes the storm out of it.' }),
   w_wrong_lamp: writ('w_wrong_lamp', 'The Wrong Lantern', 'skulk', 2, { key: true, poster: 'Maren', start: 'reedglass_flats', needs: { mark: 2 }, rewards: { glint: 1700, items: [['hm_gallchip_2', 2]] }, first: { starseeds: 15, items: [['hm_drowned_star_gall', 1]] },
-    brief: 'Three travellers this week have come to my door soaked to the eyebrows, and each of them says the same thing: they were following me. I was at home. Something out on the flats has learned how high I carry my lamp.', note: 'It hears better than it sees. Volt, and the pools.' }),
+    brief: 'Three travellers this week have come to my door soaked to the eyebrows, and each of them says the same thing: they were following me. I was at home. Something out on the flats has learned how high I carry my dwamp.', note: 'It hears better than it sees. Volt, and the pools.' }),
   w_crockery: writ('w_crockery', 'Breakages Must Be Paid For', 'kilnback', 2, { key: true, poster: 'Brannoc Flint', start: 'cinder_shelf', needs: { mark: 2 }, rewards: { glint: 2000, items: [['hm_gallchip_2', 3]] }, first: { starseeds: 15, items: [['hm_banked_heart_gall', 1]] },
     brief: 'The Kilnback is walking the coal road again and it has sat on Gen\'s stall. No one hurt. Eleven teapots. It does not hold a grudge, it does not hold anything, it is a kiln, but the thing in its lid is cooking it from the inside. Cool it down for me. I am fond of it.', note: 'Get it to spin into a boulder and it will show you its belly.' }),
   w_overgrown: writ('w_overgrown', 'Overgrown', 'thatchback', 2, { hard: true, lift: 10, poster: 'Juno Tallow (Age 8)', start: 'windmill_lea', needs: { mark: 2, done: ['w_furrow'] }, rewards: { glint: 1900, items: [['hm_weatherglass', 1], ['hm_gallchip_2', 1]] },
@@ -1012,11 +1021,11 @@ export const HUNTS = {
   w_out_of_true: writ('w_out_of_true', 'Out of True', 'stilter', 3, { limit: 30 * 60, key: true, poster: 'Orrin Dabble', start: 'crownshadow_shelf', needs: { mark: 3 }, rewards: { glint: 4300, items: [['hm_gallchip_3', 3]] }, first: { starseeds: 20, items: [['hm_zenith_gall', 1]] },
     brief: 'Splendid news: my theory is correct and it is walking about under the Crown on four legs! Less splendid: it has found the island to be three degrees out and is attempting to correct this by removing the parts that stick up. We, regrettably, stick up.', note: 'One leg. Always the same leg. Then everything comes down to your height.' }),
   w_old_wall: writ('w_old_wall', 'The Old Wall', 'cairnram', 3, { hard: true, lift: 15, limit: 25 * 60, poster: 'Captain Ilse Verrow', start: 'kindled_rise', needs: { mark: 3, done: ['w_masonry'] }, rewards: { glint: 3600, items: [['hm_weatherglass', 2], ['hm_gallchip_3', 1]] },
-    brief: 'Grandfather\'s ram. The actual one. It has been struck by lightning so many times that it has started to expect it. My compliments to it, and then please move it off the Waylamp line.', note: 'Always one leap more than you budgeted for.' }),
+    brief: 'Grandfather\'s ram. The actual one. It has been struck by lightning so many times that it has started to expect it. My compliments to it, and then please move it off the Waydwamp line.', note: 'Always one leap more than you budgeted for.' }),
   w_deep_light: writ('w_deep_light', 'A Light Under the Steps', 'skulk', 3, { hard: true, lift: 12, limit: 30 * 60, poster: 'Fenwick', start: 'southmere_bank', needs: { mark: 3, done: ['w_wrong_lamp'] }, hours: [20.5, 4.5], rewards: { glint: 3900, items: [['hm_weatherglass', 2], ['hm_gallchip_3', 1]] },
     brief: 'Got a bite. Big one. Been three days now and I have worked out that I am not the one holding the rod.', note: 'Night work. Two lanterns on the water; one of them is Fenwick.' }),
   w_verrows_autumn: writ('w_verrows_autumn', "Verrow's Autumn", 'hollowhart', 4, { limit: 35 * 60, key: true, poster: 'Captain Ilse Verrow', start: 'crownshadow_shelf', needs: { mark: 4 }, rewards: { glint: 9000, items: [['hm_gallchip_3', 6]] }, first: { starseeds: 60, items: [['hm_unlit_heartgall', 1], ['hollow_core', 1]] },
-    brief: 'Nine years I have gone up there and not drawn my sword. It looks at me and I look at it, and I come home. I do not think it is dangerous. I think it is a hole that has been asked to be a deer, and it is tired. I would go myself, but it already knows my face. Take all four lamps.', note: 'It wears the weather. Read the coat.' }),
+    brief: 'Nine years I have gone up there and not drawn my sword. It looks at me and I look at it, and I come home. I do not think it is dangerous. I think it is a hole that has been asked to be a deer, and it is tired. I would go myself, but it already knows my face. Take all four dwamps.', note: 'It wears the weather. Read the coat.' }),
   w_second_firing: writ('w_second_firing', 'Second Firing', 'kilnback', 4, { hard: true, lift: 12, limit: 30 * 60, poster: 'Gen', start: 'coalpicker_flat', needs: { mark: 4, done: ['w_crockery'] }, rewards: { glint: 6500, items: [['hm_weatherglass', 3], ['hm_gallchip_3', 2]] },
     brief: 'Replaced the stall. Replaced the teapots. Mr. Brianton says he heard clinking. Mr. Brianton is a snail and has no ears, and he has gone in and shut the door.', note: 'It starts Stoked and stays there.' }),
   w_unlit: writ('w_unlit', 'The Hart, Unlit', 'hollowhart', 4, { hard: true, lift: 8, hpMul: 0.7, limit: 35 * 60, wicks: 2, poster: '(no name; the chalk is still wet)', start: 'ashfall_verge', needs: { mark: 4, done: ['w_verrows_autumn'] }, hours: [20.5, 4.5], rewards: { glint: 14000, starseeds: 5, items: [['hm_weatherglass', 4], ['hm_gallchip_3', 5]] }, first: { starseeds: 60, items: [['crown_fragment', 1]] },
@@ -1025,7 +1034,7 @@ export const HUNTS = {
 export const HUNT_IDS = Object.keys(HUNTS);
 /** Trail Marks. A mark is reached when every listed writ has been finished once. */
 export const MARKS = [
-  { mark: 1, name: 'Trail Mark I',    need: [], text: 'You have a lamp, a blade and permission to make things worse.' },
+  { mark: 1, name: 'Trail Mark I',    need: [], text: 'You have a dwamp, a blade and permission to make things worse.' },
   { mark: 2, name: 'Trail Mark II',   need: ['w_furrow', 'w_masonry'], text: 'The captain has stopped checking your bootlaces.' },
   { mark: 3, name: 'Trail Mark III',  need: ['w_wrong_lamp', 'w_crockery'], text: 'Somebody has named a sandwich after you at the Kettle.' },
   { mark: 4, name: 'Trail Mark Lodestar', need: ['w_no_sound', 'w_out_of_true'], text: 'Verrow turns the slate round. There was writing on the back the whole time.' },
@@ -1059,7 +1068,7 @@ export const LORE = {
 };
 export const CONDITION = [   // what the hunt HUD says instead of a health bar (frac = hp left at most)
   { at: 1.0,  id: 'fresh',    text: 'Fresh as paint' }, { at: 0.8, id: 'ruffled', text: 'Ruffled' }, { at: 0.6, id: 'hurting', text: 'Breathing hard' },
-  { at: 0.4,  id: 'worn',     text: 'Badly worn' },     { at: 0.2, id: 'limping', text: 'Limping for home' }, { at: 0.06, id: 'last', text: 'Nearly quelled' },
+  { at: 0.4,  id: 'worn',     text: 'Badly worn' },     { at: 0.2, id: 'limping', text: 'Barely standing' }, { at: 0.06, id: 'last', text: 'Nearly quelled' },
 ];
 
 // -----------------------------------------------------------------------------
@@ -1081,19 +1090,19 @@ export const HUNT_MUSIC = {
 export const HUNT_TEXT = {
   layer: 'Writs', slateTitle: 'The Beastwrit Slate', benchTitle: 'Gallwork Bench', bookTitle: 'The Field Book',
   tabs: { writs: 'Writs', kettle: 'Kettle', belt: 'Belt', gallwork: 'Gallwork', harness: 'Harness', book: 'Field Book' },
-  intro: 'Pieces of the fallen sky lodge in things. In a lamp they make a Waylamp; in a rock, a shrine. In an animal they make a gall, and the animal gets very large and very unhappy. A writ asks you to go and take it out.',
+  intro: 'Pieces of the fallen sky lodge in things. In a dwamp they make a Waydwamp; in a rock, a shrine. In an animal they make a gall, and the animal gets very large and very unhappy. A writ asks you to go and take it out.',
   accept: 'Take the writ', setOut: 'Set out', abandon: 'Give up the writ', abandonAsk: 'Give up this writ? You keep what you have gathered.', repeat: 'Take it again',
   lockedMark: (n) => 'Needs ' + (TIER_NAMES[n] || ''), lockedDone: (name) => 'First finish "' + name + '"', nightOnly: 'After dark only', waitDark: 'Nothing here by daylight. Set out from the slate, or wait for dark.', hardGoing: 'Hard going at your level',
   accepted: (n) => 'Writ taken: ' + n, firstFire: (n) => 'Light the ' + n + ' and you can set straight out to it from now on.', fireLit: (n) => n + ' is lit', restocked: 'Belt refilled',
   signRead: { print: 'You read the print', mark: 'You read the mark', shed: 'You pocket what it shed', feed: 'You study its leavings' },
   revealed: (n) => n + ' found: the Lampward points the way', lost: 'It has slipped away. The Lampward gutters.', sees: 'It has seen you', unaware: 'It has not noticed you',
-  roar: 'It roars', enraged: (n) => n + ' is furious', winded: (n) => n + ' is winded', limping: (n) => n + ' is limping for its den', sleeping: (n) => n + ' has fallen asleep', moving: (n) => n + ' is moving on',
+  roar: 'It roars', enraged: (n) => n + ' is furious', winded: (n) => n + ' is winded', limping: (n) => n + ' is limping for its den', standing: (n) => n + ' turns to make its last stand', sleeping: (n) => n + ' has fallen asleep', moving: (n) => n + ' is moving on',
   broke: (p) => p + ' broken', severed: (p) => p + ' severed', topple: 'It is down', bound: 'It is held fast', flipped: 'It is on its back',
   temper: { dulled: 'Your edge is dulled. Hone it.', spent: 'Your edge is gone', bright: 'Edge bright' },
   wick: (left) => left > 0 ? 'A Wick goes out. ' + left + (left === 1 ? ' is' : ' are') + ' left.' : 'The last Wick is burning', failWicks: 'The last Wick is out', failTime: 'The writ has burned down', failGone: 'You leave it for another day',
   quelled: (n) => n + ' is quelled', quelledSub: 'The gall is loose. Glean what it no longer needs.', wakes: 'It gets up, shakes itself, looks at you for a while, and goes home.', wakesApex: 'It bows. The stars in the ring are the old ones.',
   glean: 'Glean', gleanTail: 'Glean the tail', gather: 'Gather', read: 'Read', study: 'Study', rest: 'Rest at', light: 'Light', gall: 'A gall!',
-  goHome: 'Return to Lanternrest', stay: 'Stay a while', result: { ok: 'Writ fulfilled', fail: 'Writ unfulfilled' }, best: 'Best time', newBest: 'New best time', size: { runt: 'Smallest yet', giant: 'Biggest yet', smallStamp: 'Runt', bigStamp: 'Giant' },
+  goHome: 'Return to Dwampville', stay: 'Stay a while', result: { ok: 'Writ fulfilled', fail: 'Writ unfulfilled' }, best: 'Best time', newBest: 'New best time', size: { runt: 'Smallest yet', giant: 'Biggest yet', smallStamp: 'Runt', bigStamp: 'Giant' },
   mark: (n) => n + ' earned', forged: (n) => n + ' forged', reforged: (a, b) => a + ' becomes ' + b, worn: (n) => n + ' fitted', cannot: { mode: 'Not now', combat: 'Not while something that size is watching', items: 'Not enough materials', glint: 'Not enough Glint', max: 'No more will fit', none: 'None left', trait: 'Not on this writ', supper: 'You have already eaten', locked: 'Not yet' },
   hud: { wicks: 'Wicks', time: 'Time', trail: 'Trailsense', temper: 'Temper', aim: 'Aim', brace: 'Brace', hone: 'Hone', use: 'Use', cycle: 'Next', aimAuto: 'Nearest part' },
   tips: [

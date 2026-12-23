@@ -13,6 +13,9 @@ import {
   enemyDef, enemyStats, weaponByUid, staminaCostMul, addBuff, grantXp, setMode,
 } from './core.js';
 import * as push from './push/index.js';
+import { roll, anySeed } from './loot/table.js';
+import { weaponTypeOf, kitOf, isRanged as rangedType } from './arms.js';
+import { weakPoint } from './monsters/lowlands/weak.js';
 import { ELEMENTS, STATUSES, HEROES, HERO_IDS, WEAPONS, LEVELS, WEATHER } from './data.js';
 
 // -----------------------------------------------------------------------------
@@ -146,7 +149,7 @@ function enemyById(id) {
 const heroRec = (id) => G.party.heroes[id] || null;
 const validHero = (id) => (id && G.party.heroes[id] ? id : activeHeroId());
 const elemColor = (el) => (ELEMENTS[el] ? ELEMENTS[el].color : '#f4efe6');
-const isRanged = (heroId) => { const t = HEROES[heroId] && HEROES[heroId].weaponType; return t === 'bow' || t === 'focus'; };
+const isRanged = (heroId) => rangedType(weaponTypeOf(heroId));
 
 /** Collect targetable enemies whose body overlaps the circle (x,z,r). yTol limits the height difference to `y`. */
 function enemiesInCircle(x, z, r, out, y, yTol) {
@@ -155,7 +158,7 @@ function enemiesInCircle(x, z, r, out, y, yTol) {
     const e = list[i];
     if (!targetable(e)) continue;
     const rr = r + (e.radius || 0.5), dx = e.x - x, dz = e.z - z;
-    if (dx * dx + dz * dz > rr * rr) continue;
+    if (!(dx * dx + dz * dz <= rr * rr)) continue;                     // also skips a foe whose place is not a number
     if (y !== undefined && Math.abs(e.y - y) > yTol) continue;
     out.push(e);
   }
@@ -536,6 +539,7 @@ export function enemyAttack(enemy, shape, opts) {
     default: inside = false;
   }
   if (!inside) return false;
+  if (G.sys.raise && G.sys.raise.shields(sx, sz, pos)) return false;      // a raised wall takes it (src/raise)
   if (o.grounded) {
     if (pos.y - heightAt(pos.x, pos.z) >= 0.5) return false;       // jumped over it
   } else if (shape.type !== 'ring') {
@@ -553,6 +557,30 @@ export function enemyAttack(enemy, shape, opts) {
   if (dx * dx + dz * dz < 0.25 && enemy) { dx = pos.x - enemy.x; dz = pos.z - enemy.z; }
   strikeHero(dmg, o.element, !!o.heavy, o.knock === undefined ? 4 : o.knock, dx, dz, enemy && enemy._arena);
   return true;
+}
+
+/**
+ * A blow from another player which the server has accepted (src/duel). foe: where they stand; b { frac (of full health), heavy, kind, x, z (push) }.
+ * Parries and dodges count as against anybody else; foe.onParry hears of a parry, also of one a breath too late. Returns 'hit', 'parried' or 'dodged'.
+ */
+export function playerBlow(foe, b) {
+  const p = G.player, heroId = activeHeroId(), h = heroRec(heroId);
+  if (G.mode !== 'play' || !h || h.hp <= 0 || p.state === 'dead') return 'hit';
+  const df = G.sys.defence;
+  if (df && df.defend(foe, 'melee', null)) return 'parried';
+  if (p.iframeT > 0 && b.dashed) { emitDodged(); return 'dodged'; }
+  if (G.sys.push) G.sys.push.takePush(b.x || 0, b.z || 0);      // the server has decided this push (server/push.mjs)
+  strikeHero(b.frac * heroStats(heroId).maxHp, 'none', !!b.heavy, 0, p.pos.x - foe.x, p.pos.z - foe.z);      // friendly fire: a player's blow
+  return 'hit';
+}
+
+/** Friendly fire: the server's own count of what this hero has left. It can only lower what is shown here; 0 lays the hero down. */
+export function playerCount(heroId, left) {
+  const h = heroRec(heroId);
+  if (!h || h.hp <= 0) return;
+  const most = left * heroStats(heroId).maxHp;
+  if (h.hp <= most + 1) return;
+  if (left > 0) h.hp = Math.max(1, most); else if (heroId === activeHeroId()) heroDown(heroId); else h.hp = 0;
 }
 
 /** Fall / environment damage: { frac? | amount?, kind:'fall'|'env', element? }. Ignores DEF and iframes. */
@@ -670,6 +698,8 @@ export function applyAura(enemy, element) {
 /** damageEnemy on every targetable enemy touching the circle. Returns how many were hit; `first` gets the first one. */
 let _aoeFirst = null;
 function aoeDamage(x, y, z, radius, spec, skip) {
+  if (G.sys.townlife) G.sys.townlife.area(x, y, z, radius, spec);                                      // villagers (src/townlife)
+  if (spec === _fxSpec && G.sys.duel) G.sys.duel.area(x, y, z, radius, spec.heroId, spec.kind);      // friendly fire
   const list = enemiesInCircle(x, z, radius, borrowList(), y, radius + 4);
   let n = 0;
   _aoeFirst = null;
@@ -686,13 +716,9 @@ function aoeDamage(x, y, z, radius, spec, skip) {
   return n;
 }
 
-function rollDrops(enemy, def, es) {
-  const items = [];
-  const drops = def.drops || [];
-  for (let i = 0; i < drops.length; i++) {
-    const d = drops[i];
-    if (rand() < d.chance) items.push({ ref: d.id, count: rand.int(d.min || 1, d.max || d.min || 1) });
-  }
+/** seed: from the server in a shared world, so it decides; drawn here when alone (loot/table.js). */
+function rollDrops(enemy, def, es, seed) {
+  const items = roll(def.drops || [], seed || anySeed());
   const glint = es.glintMax > 0 ? rand.int(es.glintMin, es.glintMax) : 0;
   const starseeds = def.starseeds || 0;
   if (!items.length && !glint && !starseeds) return;
@@ -700,7 +726,7 @@ function rollDrops(enemy, def, es) {
   emit('drop:spawn', { x: enemy.x, y: gy, z: enemy.z, glint, starseeds, items });   // fresh payload: quests keeps it
 }
 
-function onEnemyKilled(enemy, def, heroId) {
+function onEnemyKilled(enemy, def, heroId, seed) {
   const p = G.player;
   if (p.targetId === enemy.id) p.targetId = 0;
   if (enemy._made) { emit('creature:down', { enemy, n: enemy._made }); return; }      // the player's own creatures: no experience, items, energy, statistics or quest progress
@@ -715,7 +741,7 @@ function onEnemyKilled(enemy, def, heroId) {
     for (let i = 0; i < m.length; i++) grantXp(m[i], m[i] === active ? xp : xp * LEVELS.offFieldXp);
   }
   gainEnergy(C.ENERGY_KILL);
-  if (!summon) rollDrops(enemy, def, es);
+  if (!summon || enemy._practice) rollDrops(enemy, def, es, seed);      // one called to try things leaves its materials too
   G.stats.kills++;
   passiveTrigger(heroId, 'onKill');
   if (enemy.boss) { hitstop(0.3); shake(0.6, 0.6); emit('screen:flash', { color: '#ffffff', alpha: 0.55, dur: 0.6 }); }
@@ -762,7 +788,7 @@ export function damageEnemy(enemy, spec) {
   const defDown = statuses.defDown ? clamp(statuses.defDown.power, 0, 0.9) : 0;
   const resist = def.resist && def.resist[element] !== undefined ? def.resist[element] : 0;
   let dmg = raw * (1 + bonus) * (crit ? 1 + st.critDmg : 1)
-    * defFactor((enemy.defense || 0) * (1 - defDown), level) * (1 - resist) * rand.range(0.95, 1.05);
+    * defFactor((enemy.defense || 0) * (1 - defDown), level) * (1 - resist) * rand.range(0.95, 1.05) * (def.weak && !reactive ? weakPoint(enemy) : 1);
   const x = ex(enemy);
 
   // ---- elemental shield: soaks everything, breaks fast to what it is weak to
@@ -993,6 +1019,7 @@ export function spawnProjectile(spec) {
   pr._lvl = pr.src ? (pr.src.level || 1) : (s.level || 1);
   pr._knock = s.knock === undefined ? 3 : s.knock;
   pr._share = s.share === undefined ? 1 : s.share;
+  pr._blow = s.blow || null; pr._met = null;               // friendly fire: which move of mine this shot is
   pr._landed = false; pr._grace = s.grace || 0.08; pr._arm = s.arm || 0; pr._hit.length = 0;
   const lob = s.lob;
   if (lob && lob.flight > 0) {
@@ -1051,6 +1078,7 @@ function heroProjSpec(pr, direct) {
 
 /** Splash of a hero projectile at its current position. */
 function heroProjSplash(pr) {
+  if (pr._blow && G.sys.duel) G.sys.duel.burst(pr.x, pr.y, pr.z, pr.aoe, pr._blow);      // friendly fire
   const n = aoeDamage(pr.x, pr.y - 1, pr.z, pr.aoe, heroProjSpec(pr, false));
   fxSpawn('elemBurst', { x: pr.x, y: pr.y, z: pr.z, radius: pr.aoe, element: pr.element });
   if (n > 0 && !pr._landed) { pr._landed = true; onHeroHitLanded(pr.heroId, pr.kind, _aoeFirst, pr._share); }
@@ -1145,6 +1173,16 @@ function tickProjectiles(dt) {
         if (distSq2(cx, cz, e.x, e.z) > rr * rr) continue;
         if (cy < e.y - pr.radius - 0.4 || cy > e.y + (e.height || 1) + pr.radius + 0.4) continue;
         if (t < bt) { bt = t; best = e; }
+      }
+      // ---- other players, when both have friendly fire on (src/duel)
+      let met = pr._blow && G.sys.duel ? G.sys.duel.shot(pr, x0, y0, z0, sx, sy, sz, bt) : -1;
+      if (met < 0 && G.sys.townlife) met = G.sys.townlife.shot(pr, x0, y0, z0, sx, sy, sz, bt);       // villagers (src/townlife)
+      if (met >= 0) {                                      // friendly fire: the shot ends on them
+        pr.x = x0 + sx * met; pr.y = y0 + sy * met; pr.z = z0 + sz * met;
+        projImpactEvent(pr);
+        if (pr.aoe > 0) heroProjSplash(pr);
+        killProjectile(pr);
+        continue;
       }
       // ---- strike targets (shrine pillars, totems)
       let strike = null;
@@ -1260,6 +1298,7 @@ export function pickTarget(maxRange) {
     if (e.id === p.targetId) score -= 1.5;   // a little stickiness
     if (score < bestScore) { bestScore = score; best = e; }
   }
+  if (best && !best.aggro && G.sys.townlife && G.sys.townlife.ahead(pref)) best = null;                // a villager right in front: a calm animal does not steal the swing
   p.targetId = best ? best.id : 0;
   return best;
 }
@@ -1361,7 +1400,8 @@ function fireHeroProjectiles(act, hit, hitIndex, element) {
     spawnProjectile({ owner: 'hero', heroId: act.heroId, x: pos.x + dx * 0.6, y: pos.y + CHEST, z: pos.z + dz * 0.6, dx, dy: a.y, dz,
       speed: sh.speed, radius: sh.radius, life: sh.life, gravity: sh.gravity || 0, homing: sh.homing || 0,
       targetId: sh.homing && targetable(tgt) ? tgt.id : 0, pierce: sh.pierce || 0, aoe: sh.aoe || 0, element, visual: sh.visual,
-      mult: hit.mult, kind: act.kind, poise: hit.poise || 0, heavy: !!hit.heavy, share: 1 / count });
+      mult: hit.mult, kind: act.kind, poise: hit.poise || 0, heavy: !!hit.heavy, share: 1 / count,
+      blow: G.sys.duel ? G.sys.duel.tag(act, hitIndex) : null });
   }
 }
 
@@ -1375,6 +1415,7 @@ function resolveHit(act, hit, hitIndex) {
   emit('action:swing', sw);
   if (!sh) return;
   if (sh.type === 'proj') { fireHeroProjectiles(act, hit, hitIndex, element); return; }
+  const duel = G.sys.duel;                                                                     // friendly fire
 
   // dash-slashes also catch what the hero has already run through: stretch a line back to where the action began
   let ox = pos.x, oz = pos.z, lineExtra = 0;
@@ -1394,6 +1435,8 @@ function resolveHit(act, hit, hitIndex) {
     const inside = lineExtra > 0 ? inLine(ox, oz, yaw, sh.length + lineExtra, sh.width, e.x, e.z, pad) : inShape(sh, ox, oz, yaw, e.x, e.z, pad);
     if (inside) list.push(e);
   }
+  if (duel) duel.swing(act, hitIndex, pos.y, (x, z, pad) => (lineExtra > 0 ? inLine(ox, oz, yaw, sh.length + lineExtra, sh.width, x, z, pad) : inShape(sh, ox, oz, yaw, x, z, pad)));
+  if (G.sys.townlife) G.sys.townlife.swing(act, hit, element, pos.y, (x, z, pad) => (lineExtra > 0 ? inLine(ox, oz, yaw, sh.length + lineExtra, sh.width, x, z, pad) : inShape(sh, ox, oz, yaw, x, z, pad)));      // villagers (src/townlife)
   const s = _swingSpec;
   s.heroId = heroId; s.mult = hit.mult; s.amount = undefined; s.element = element; s.kind = act.kind; s.poise = hit.poise || 0;
   s.heavy = !!hit.heavy; s.noAura = false; s.x = undefined; s.y = undefined; s.z = undefined; s.ox = undefined; s.oz = undefined;
@@ -1557,20 +1600,21 @@ function doPlunge(heroId, hd) {
 export function tryAction(kind) {
   if (G.mode !== 'play') return null;
   const p = G.player, pos = p.pos;
-  const heroId = activeHeroId(), hd = HEROES[heroId], hs = heroRec(heroId);
+  const heroId = activeHeroId(), hd = kitOf(heroId), hs = heroRec(heroId);
   if (!hd || !hs || hs.hp <= 0) return null;
   const now = G.time.now;
   let def = null, index = 0;
+  const alt = G.sys.spears ? G.sys.spears.move(kind) : null; if (alt && alt.i) { kind = 'charged'; index = alt.i; }      // a throw, a pull or a guarded poke (spears/)
   switch (kind) {
     case 'normal': {
       const chain = hd.normal;
       index = now > p.comboT ? 0 : (p.combo | 0);
       if (index < 0 || index >= chain.length) index = 0;
-      def = chain[index];
+      def = alt || chain[index];
       break;
     }
     case 'charged': {
-      def = hd.charged;
+      def = alt || hd.charged;
       const cost = (def.stamina || 0) * staminaCostMul();
       if (p.stamina < cost) return deny(kind, 'stamina');
       p.stamina -= cost;
@@ -1592,7 +1636,7 @@ export function tryAction(kind) {
   if (!def) return null;
 
   // ---- target and facing
-  const ranged = isRanged(heroId);
+  const ranged = isRanged(heroId) || !!def.far;
   let tgt = pickTarget(ranged ? RANGED_TARGET_RANGE : MELEE_TARGET_RANGE);
   const sy = stickYaw();
   if (tgt && !ranged && !p.lockOn && distSq2(pos.x, pos.z, tgt.x, tgt.z) > (MELEE_FACE_RANGE + tgt.radius) * (MELEE_FACE_RANGE + tgt.radius)) {
@@ -1680,12 +1724,14 @@ function releaseZone(zn) {
 }
 
 function zoneTick(zn) {
+  if (zn.mult > 0 && G.sys.duel) G.sys.duel.area(zn.x, zn.y, zn.z, zn.radius, zn.heroId, zn.kind);      // friendly fire
   if (zn.kind !== 'reaction') strikeTotems(zn.x, zn.z, zn.radius, zn.element, zn.heroId, zn.kind);
   const list = enemiesInCircle(zn.x, zn.z, zn.radius, borrowList(), zn.y, zn.radius + 5);
   const s = _zoneSpec;
   s.heroId = zn.heroId; s.mult = zn.mult; s.amount = zn.kind === 'reaction' ? zn.amount : undefined; s.element = zn.element; s.kind = zn.kind;
   s.poise = 4; s.heavy = false; s.noAura = zn.kind === 'reaction'; s.ox = zn.x; s.oz = zn.z;
   const sts = zn.statuses;
+  if (G.sys.townlife) G.sys.townlife.area(zn.x, zn.y, zn.z, zn.radius, s);                             // villagers (src/townlife)
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
     if (!e.alive || e.removed) continue;
@@ -2035,10 +2081,10 @@ export const coop = {
     if (cur) { if (cur.t < dur) cur.t = dur; if (power > cur.power) cur.power = power; } else enemy.statuses[id] = { t: dur, power, far: true };
   },
   /** The room says it is dead and this player helped: XP, drops, energy and quest progress as for any kill. */
-  reward(enemy) {
+  reward(enemy, seed) {
     enemy.hp = 0; enemy.alive = false;
     if (enemy.shield) enemy.shield.hp = 0;
-    onEnemyKilled(enemy, enemy.def || enemyDef(enemy.defId) || EMPTY_DEF, activeHeroId());
+    onEnemyKilled(enemy, enemy.def || enemyDef(enemy.defId) || EMPTY_DEF, activeHeroId(), seed);
   },
 };
 
@@ -2079,7 +2125,7 @@ export function init(ctx) {
   on('game:start', resetRuntime);
   on('party:switch', onPartySwitch);
   on('env:weather', () => { _wetT = WET_INTERVAL - 1; });          // the first drops land a second after the rain starts
-  on('equip:changed', clampPartyHp);
+  on('equip:changed', (e) => { clampPartyHp(); if (e && e.weapon && e.heroId === activeHeroId()) { cancelAction(); G.player.combo = 0; } });      // another weapon starts its own chain
   on('player:teleport', () => { clearProjectiles(false); cancelAction(); });
   on('boss:reset', () => clearProjectiles(true));
   on('boss:defeated', () => clearProjectiles(true));

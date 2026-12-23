@@ -62,7 +62,7 @@ async function sync() {
     // whose journey this browser holds must match who is signed in: an account's journey never becomes a guest's or another account's
     if (!server || meta.who || account.state === 'checking') await check(1);
     const who = account.state === 'in' ? account.who : '';
-    if (meta.who && !who) { server = null; note = 'out'; return missed(); }
+    if (meta.who && !who) { server = null; note = account.waiting ? 'away' : 'out'; return missed(); }
     if (who && !account.journey) { server = null; note = 'ask'; return missed(); }
     if (meta.who !== who) server = null;
     if (!server || !server.guest) {

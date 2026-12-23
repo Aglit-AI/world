@@ -27,7 +27,7 @@ export const LUCAS = {
   extras: [], weapon: null,
 };
 // a child on the boy's base: short legs and arms, narrow shoulders, a small trunk, bigger feet under a larger head
-const HEAD_SIZE = 1.46;
+const HEAD_SIZE = 1.32;
 /** A child's face from the boy's: short soft chin, fuller cheeks, larger eyes set a little lower, a smaller nose and mouth. */
 function childFace(p, eye) {
   const ex = eye.x, ey = eye.y - 0.002, sx = Math.sign(p.x) || 1, front = smooth(eye.z - 0.035, eye.z - 0.005, p.z);
@@ -39,13 +39,13 @@ function childFace(p, eye) {
   if (p.z < eye.z - 0.05 && x0 > 0.079 && Math.abs(p.y - eye.y) < 0.075) { p.x = sx * (0.079 + (x0 - 0.079) * 0.42); p.z += (x0 - 0.079) * 0.5; }                 // small round ears close to the head
   if (front > 0) {
     const nose = Math.exp(-(p.x * p.x) / 0.00012) * smooth(eye.y - 0.055, eye.y - 0.035, p.y) * (1 - smooth(eye.y - 0.01, eye.y + 0.01, p.y)); p.z -= 0.0035 * nose * front;
-    const dx = p.x * sx - ex, dy = p.y - ey, r = Math.hypot(dx / 0.03, dy / 0.03), g = front * (1 - smooth(0.62, 1.55, r)); p.x += sx * dx * 0.17 * g; p.y += dy * 0.4 * g - 0.003 * g;
+    const dx = p.x * sx - ex, dy = p.y - ey, r = Math.hypot(dx / 0.03, dy / 0.03), g = front * (1 - smooth(0.62, 1.55, r)); p.x += sx * dx * 0.12 * g; p.y += dy * 0.3 * g - 0.002 * g;
   }
 }
 const BODY = {
   file: 'tock.vrm', tall: 1.66, head: HEAD_SIZE,
   shape: { face: childFace, hips: [0.94, 0.8, 0.98], spine: [0.9, 0.8, 0.96], chest: [0.88, 0.84, 0.95], upperChest: [0.86, 0.86, 0.95], neck: [0.84, 0.72, 0.84], Shoulder: [0.82, 0.95, 0.95],
-    UpperArm: [0.77, 0.98, 0.98], LowerArm: [0.7, 1, 1], Hand: [0.98, 1.05, 1.05], UpperLeg: [0.98, 0.58, 0.98], LowerLeg: [1, 0.57, 1], Foot: [1.42, 1.3, 1.26], Toes: [1.42, 1.3, 1.26] },
+    UpperArm: [0.85, 0.98, 0.98], LowerArm: [0.8, 1, 1], Hand: [0.98, 1.05, 1.05], UpperLeg: [0.97, 0.7, 0.97], LowerLeg: [0.98, 0.69, 0.98], Foot: [1.24, 1.16, 1.14], Toes: [1.24, 1.16, 1.14] },
 };
 const ID = 'npc:lucas_npc';
 
@@ -64,15 +64,15 @@ registerCostume(async (sk) => {
   if (sk.id !== ID) return;
   await skinTone(sk, LUCAS.skin);
   softBrows(sk, { level: 1.1, thick: 1.6, raise: 0.005 });
-  sk.group.updateMatrixWorld(true); sk.hide(/AccessoryNeck/); sk.hide(/_HAIR_0/);        // all of the base's own hair goes; only the painted scalp stays
-  const ramp = ['#1a1f4c', HAIR, VIOLET]; sk.tint(/HairBack/, ramp, 1);
+  sk.group.updateMatrixWorld(true); sk.hide(/AccessoryNeck/); // his hair is the base's own, in his colours; what makes it his is added below
+  const ramp = ['#171b45', mix(HAIR, '#171b45', 0.25), mix(HAIR, VIOLET, 0.5)]; sk.tint(/_HAIR_0/, ramp, 1); sk.tint(/HairBack/, [HAIR, mix(HAIR, VIOLET, 0.4), light(VIOLET, 0.1)], 1);      // violet only where the light falls and underneath
   const tl = new Tailor(sk, { size: 2048, tall: 1024 }), L = marks(sk), k = L.k, ALL = /Body|Tops/; await tl.rest();
   // under the hoodie: the same white, so no gap can ever show skin
   await paintByPlace(tl, /Tops/, () => WHITE, 0.3);
   await paintByPlace(tl, /Body/, (x, y, z, part) => { if (part & (HAND | ARM)) return Math.abs(x) > L.wx - 0.012 * k ? null : WHITE; if (part & HEAD || y > L.top) return null; return y > L.hip + 0.03 ? WHITE : y < L.ankle + 0.03 * k ? WHITE : NAVY; });
   sk.tint(/Bottoms/, [DARK, NAVY, light(NAVY, 0.12)], 1); await tl.rest();
   const fT = tl.field(TORSO, { lo: L.hip - 0.01, hi: L.top, from: ALL }); await tl.rest();
-  const hm = headMarks(sk, tl), es = hm.s / 0.075, hf = tl.field(HEAD, { lo: L.head - 0.03, hi: hm.top - 0.035, nt: 26, from: /HairBack|Face/ }); colliders(tl, sk); await tl.rest();
+  const hm = headMarks(sk, tl), es = hm.s / 0.075, hf = tl.field(HEAD, { lo: L.head - 0.03, hi: hm.top - 0.035, nt: 26, from: /HAIR|Face/ }); colliders(tl, sk); await tl.rest();
   const chestW = (q) => normal(tl._near(q, TORSO));
 
   // ---- hoodie: body
@@ -142,35 +142,21 @@ const pr = [[0.056, -0.022 + 0.004 * b], [0.068 + 0.008 * B, 0.01 + 0.002 * b], 
 
   // ---- hair
   const E = es, yE = hm.eye.y, yHi = hm.top - 0.035, D = (a, t, e = 0) => { const top = hm.top + e; let y, q = 1; if (t <= 1) { y = yE + (top - yE) * Math.cos(t * PI / 2); if (y > yHi) q = Math.sqrt(Math.max(0, 1 - Math.pow((y - yHi) / (top - yHi), 2))); } else y = yE - (t - 1) * (yE - L.head + 0.01); const c = hf.c(Math.min(y, yHi)), r = (hf.r(Math.min(y, yHi), a) + e) * q; return V(c[0] + Math.sin(a) * r, y, c[1] + Math.cos(a) * r); };
-  const rL = tl.region(230, 330, (p) => p.hair(ramp, { band: 0.36, seed: 7, n: 30 })), rV = tl.region(150, 260, (p) => { p.hair([HAIR, mix(HAIR, VIOLET, 0.45), light(VIOLET, 0.3)], { band: 0.4, seed: 4, n: 20 }); p.fade(VIOLET, 0.55, 1, 0.8); });
-  const out = (v, q) => V(q.x, 0.03 + Math.max(0, q.y - yE) * 0.9, q.z - 0.005);
-  // a full cap underneath, so no scalp shows between the locks
-  const line = (a) => { const c = Math.cos(a); return c > 0 ? lerp(1.02, 0.56, smooth(0.2, 0.7, c)) : lerp(1.02, 1.62, smooth(0, 0.75, -c)); };
-  tl.sheet({ P: (u, v) => D(u * TAU, Math.max(0.001, v) * line(u * TAU), 0.012 * E * Math.min(1, 3.2 * (1 - v) + 0.12)), nu: 40, nv: 14, closed: true, region: rL, map: (u, v) => [(u * 3) % 1.0001, v * 0.9], weights: 'head' }); await tl.rest();
-  const strand = (a0, t0, a1, t1, w, o = {}) => { const { lift = 0.024, tip = 0.03, bend = 0, drop = 0, reg = rL, flat = 0.4, fat = 0.42, root = 0.55 } = o, P = []; for (let i = 0; i <= 4; i++) { const t = i / 4, a = lerp(a0, a1, t) + bend * Math.sin(t * PI), q = D(a, lerp(t0, t1, t), (i === 0 ? 0.016 : lerp(lift, tip, smooth(0.5, 1, t))) * E); if (i === 4) q.y += drop * E; P.push(q); } lock(tl, reg, P, w * E, { up: out, flat, nv: 12, nu: 8, root, fat }); };
-  // nape and back, long underneath and shorter above, the ends turning out; the lowest ones carry the violet
-  for (const [a, w, t1] of [[2.05, 0.03, 1.55], [2.5, 0.032, 1.72], [2.95, 0.032, 1.8]]) for (const s of [1, -1]) strand(s * a, 0.6, s * (a - 0.06), t1, w, { lift: 0.014, tip: 0.03, reg: rV });
-  for (const s of [1, -1]) for (const [a, t1, w, tip] of [[1.5, 1.24, 0.03, 0.026], [1.9, 1.3, 0.036, 0.034], [2.35, 1.42, 0.04, 0.038], [2.75, 1.48, 0.042, 0.038], [3.1, 1.42, 0.038, 0.036]]) strand(s * a, 0.3, s * (a - 0.1), t1, w, { lift: 0.022, tip, drop: 0.004 });
-  await tl.rest();
-  for (const s of [1, -1]) for (const [a, t1, w, tip] of [[1.25, 0.88, 0.032, 0.034], [1.65, 1.0, 0.038, 0.038], [2.1, 0.94, 0.042, 0.044], [2.6, 1.1, 0.043, 0.044], [3.08, 1.02, 0.04, 0.044]]) strand(s * a + 0.12, 0.08, s * a, t1, w, { lift: 0.027, tip, drop: 0.01 });
-  await tl.rest();
-  // in front of the ears
-  for (const s of [1, -1]) { strand(s * 1.2, 0.35, s * 1.12, 1.22, 0.024, { lift: 0.022, tip: 0.018 }); strand(s * 1.45, 0.4, s * 1.42, 1.3, 0.024, { lift: 0.022, tip: 0.026, reg: rV }); }
-  // fringe: parted above his left eye, falling across to the right
-  for (const [a0, a1, t1, w, b] of [[0.6, 1.02, 1.04, 0.028, 0.1], [0.55, 0.74, 0.8, 0.024, 0.1], [0.6, 0.52, 0.7, 0.022, 0.1], [0.42, 0.3, 0.76, 0.027, 0.08], [0.32, 0.0, 0.93, 0.029, 0.08], [0.2, -0.3, 0.8, 0.028, 0.04], [0.05, -0.55, 0.96, 0.029, 0.02], [-0.15, -0.84, 0.88, 0.029, 0], [-0.4, -1.08, 1.12, 0.027, 0]]) strand(a0, 0.2, a1, t1, w, { lift: 0.03, tip: 0.022, bend: b, fat: 0.4 });
+  const rL = tl.swatch(mix(HAIR, VIOLET, 0.12)), rV = tl.swatch(mix(HAIR, VIOLET, 0.42));
   // the curl that never lies down
-  { const c = D(PI, 0.06, 0.01 * E), Q = [[0, -0.014, 0], [-0.006, 0.02, -0.016], [0.004, 0.048, -0.026], [0.03, 0.06, -0.018], [0.046, 0.046, -0.004]].map(([x, y, z]) => c.clone().add(V(x * E, y * E, z * E))), ch = tl.chain('head', [Q[0], Q[2], Q[4]], { stiff: 2.2, stiffEnd: 1.4, gravity: 0, drag: 0.35, hit: 0.005 }); lock(tl, rV, Q, 0.0135 * E, { up: V(0, 0, 1), flat: 0.55, nv: 14, root: 1, fat: 0.2, weights: (q, u, v) => Tailor.along(ch, v * 2) }); lock(tl, rL, [[0, -0.01, 0.004], [-0.014, 0.022, 0], [-0.03, 0.036, 0.008], [-0.046, 0.03, 0.016]].map(([x, y, z]) => c.clone().add(V(x * E, y * E, z * E))), 0.0125 * E, { up: V(0, 0, 1), flat: 0.6, root: 0.8 }); }
+  { const c = D(PI, 0.06, 0.01 * E), Q = [[0, -0.014, 0], [-0.006, 0.02, -0.016], [0.004, 0.048, -0.026], [0.03, 0.06, -0.018], [0.046, 0.046, -0.004]].map(([x, y, z]) => c.clone().add(V(x * E * 0.72, (y * 0.72 - 0.024) * E, z * E * 0.72))), ch = tl.chain('head', [Q[0], Q[2], Q[4]], { stiff: 2.2, stiffEnd: 1.4, gravity: 0, drag: 0.35, hit: 0.005 }); lock(tl, rV, Q, 0.0095 * E, { up: V(0, 0, 1), flat: 0.55, nv: 14, root: 1, fat: 0.2, weights: (q, u, v) => Tailor.along(ch, v * 2) }); lock(tl, rL, [[0, -0.01, 0.004], [-0.014, 0.022, 0], [-0.03, 0.036, 0.008], [-0.046, 0.03, 0.016]].map(([x, y, z]) => c.clone().add(V(x * E * 0.72, (y * 0.72 - 0.024) * E, z * E * 0.72))), 0.0085 * E, { up: V(0, 0, 1), flat: 0.6, root: 0.8 }); }
   await tl.rest();
   tl.build({ shadeTint: '#b9bce4' });
 
   // ---- face: clear blue eyes, soft navy brows, warm cheeks
-  drawEyes(sk, LUCAS.eyes.color, '#a4ecff', { grow: [1.42, 1.44], pupil: 0.3 }); await tl.rest(); lashes(sk, '#232a63', '#4a5596');
+  drawEyes(sk, LUCAS.eyes.color, '#a4ecff', { grow: [1.36, 1.42], pupil: 0.3 }); await tl.rest(); lashes(sk, '#232a63', '#4a5596');
   face(sk, (g, W, H) => {
-    // the base's grown-up make-up goes: no shadow round the eyes or at the corners of the mouth
-    const d = g.getImageData(W * 0.49, H * 0.5, W * 0.02, H * 0.02).data, c = `${d[0]},${d[1]},${d[2]}`, soft = (x, y, rx, ry, a) => { g.save(); g.translate(x * W, y * H); g.scale(rx * W, ry * H); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(0.72, `rgba(${c},${a})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
-    for (const s of [-1, 1]) { soft(0.5 + s * 0.128, 0.548, 0.14, 0.105, 0.85); soft(0.5 + s * 0.033, 0.817, 0.012, 0.014, 0.8); } soft(0.5 - 0.005, 0.835, 0.03, 0.012, 0.8);
+    // the hard corners of the base's mouth go (the colour comes from the cheek: the forehead lies in the shadow of his hair)
+    const d = g.getImageData(W * 0.37, H * 0.76, W * 0.02, H * 0.02).data, c = `${d[0]},${d[1]},${d[2]}`, soft = (x, y, rx, ry, a) => { g.save(); g.translate(x * W, y * H); g.scale(rx * W, ry * H); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(0.5, `rgba(${c},${a})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
+    for (const k of [-1, 1]) soft(0.5 + k * 0.083, 0.757, 0.014, 0.013, 0.75);
+    soft(0.5, 0.775, 0.026, 0.0095, 1);                                      // and the white glint under the lip
     blush(g, W, H, '#ff9f98', 0.65, 0.19, 0.5);
-  }, { soft: 0.85 });
+  }, { soft: 0.85, own: true });
   openSmile(sk);
   celLook(sk); hairLine(sk, '#12163a'); await tl.rest();
   bake(sk, 0.016);
@@ -183,7 +169,12 @@ function openSmile(sk) {
   const iris = sk.materials[Object.keys(sk.materials).find((k) => /EyeIris/.test(k))].mesh.geometry.attributes.position; let y = 0; for (let i = 0; i < iris.count; i++) y += iris.getY(i) / iris.count;
   const scale = (name, f) => { const X = sk.vrm.expressionManager.getExpression(name), done = new Set(); if (!X) return;
     for (const b of X._binds || X.binds || []) for (const m of b.primitives || []) { const g = m.geometry, a = (g.morphAttributes.position || [])[b.index]; if (!a || done.has(a)) continue; done.add(a); const P = g.attributes.position; for (let i = 0; i < a.count; i++) f(a, i, P.getY(i) - y); a.needsUpdate = true; } };
-  scale('happy', (a, i, dy) => { const k = lerp(0.55, 0.3, smooth(-0.034, -0.026, dy)); a.setXYZ(i, a.getX(i) * k, a.getY(i) * k, a.getZ(i) * k); });
+  // a small round open mouth: a little of "aa", the corners from his closed smile; only a touch of the laugh around the eyes
+  const of = (name) => { const out = new Map(), X = sk.vrm.expressionManager.getExpression(name); for (const b of (X && (X._binds || X.binds)) || []) for (const m of b.primitives || []) out.set(m.geometry, (m.geometry.morphAttributes.position || [])[b.index]); return out; }, AA = of('aa'), SM = of('relaxed'), geo = of('happy');
+  for (const [g, a] of geo) { const A = AA.get(g), S = SM.get(g), P = g.attributes.position; if (!a) continue;
+    for (let i = 0; i < a.count; i++) { const e = smooth(-0.034, -0.026, P.getY(i) - y), f = (n) => lerp((A ? A[n](i) * 0.42 : 0) + (S ? S[n](i) * 0.45 : 0), a[n](i) * 0.3, e); a.setXYZ(i, f('getX'), f('getY'), f('getZ')); } a.needsUpdate = true; }
+  // no line of teeth: everything pale inside the mouth becomes the soft red of the rest
+  const c = sk.canvas('FaceMouth'), D = c.ctx.getImageData(0, 0, c.w, c.h), q = D.data; for (let i = 0; i < q.length; i += 4) { const lo = Math.min(q[i], q[i + 1], q[i + 2]), hi = Math.max(q[i], q[i + 1], q[i + 2]); if (hi > 150 && hi - lo < 70) { q[i] = 196; q[i + 1] = 92; q[i + 2] = 98; } } c.ctx.putImageData(D, 0, 0); c.commit();
   scale('blink', (a, i) => { if (a.getY(i) < 0) a.setY(i, a.getY(i) * 1.16); });                 // his eyes are taller than the base's: the lid has further to go
 }
 

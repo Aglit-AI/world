@@ -22,7 +22,8 @@
 
 Alone, `src/potions/index.js`. In a shared world `server/heals.mjs`: the client names a potion or casts a skill, the server checks the id, rest, range and who
 is standing, works out the share, never more than is missing, and tells everybody near. The potion leaves the satchel when that answer arrives.
-Remaining limit: each browser holds its own heroes' health, so a changed one can say what it likes about it. So two things the server cannot check, because heroes' health and satchels live with their own client (`server/PROTOCOL.md`, part 1): how much health a player says
-they have, and whether they really own the potion. The rests keep both from mattering much. Food, Waylamps and hunt tools still heal only their own player, on their own client.
+Remaining limit: outside a friendly-fire bout (`FRIENDLYFIRE.md`) each browser holds its own heroes' health, so there a changed one can say what it likes about it.
+Inside a bout the server counts for itself. So two things the server cannot check, because heroes' health and satchels live with their own client (`server/PROTOCOL.md`, part 1): how much health a player says
+they have, and whether they really own the potion. The rests keep both from mattering much. Food, Waydwamps and hunt tools still heal only their own player, on their own client.
 
 New kinds: add a row to `list.js`; a new `kind` also needs a branch in `use()` and in `server/heals.mjs`. Checks: `server/healchecks.mjs`, run by `node server/check.mjs PORT`.

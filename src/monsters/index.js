@@ -8,7 +8,8 @@
 // Each monster is an external enemy record (enemies.adopt), so combat, lock-on and the HUD see it.
 // Far monsters are not simulated, and their bodies are hidden (PERF: far things get simpler).
 // =============================================================================
-import { G, on, emit, heightAt, grant, enemyStats } from '../core.js';
+import { G, on, emit, heightAt, enemyStats } from '../core.js';
+import { burst, anySeed } from '../loot/table.js';
 import { ITEMS } from '../data.js';
 import { spawn, shake } from '../fx.js';
 import { dangerWord } from '../gear.js';
@@ -294,8 +295,10 @@ function squabbles(dt) {
 }
 
 // ---------------------------------------------------------------- the fight ---------------------------------------------
+/** A great beast fights here: the small ones keep out of it. A big one may be somebody else's fight. */
+const huntNear = (M) => !M.k.big && !!(G.sys.hunt && G.sys.hunt.quiet && G.sys.hunt.quiet(M.x, M.z));
 function wake(M) {
-  if (!M.e || M.phase !== 'calm' || M.gone) return;
+  if (!M.e || M.phase !== 'calm' || M.gone || huntNear(M)) return;
   if (!leads(M)) { M.S.poke(POKE.WAKE); return; }
   M.phase = 'chase'; M.t = 0; M.e.aggro = true; M.e.state = 'chase'; M.foe = null;
   spawn('ring', { x: M.x, z: M.z, radius: M.k.big ? 7 : 3, speed: 12, dur: 0.5, width: 1 });
@@ -383,6 +386,7 @@ function onHit(p) {
     : when === 'low' ? (M.phase === 'recover' || M.phase === 'stagger')
     : when === 'front' ? (M.phase === 'stagger' && dot > 0.3) : false;
   if (M.S) M.S.hit(p.amount, open);
+  M.jolt = 0.22;
   if (open) { M.flash = 0.25; hurtWeak(M, p.amount); }
 }
 /** Only the lead's game says when it breaks; the others hear it. */
@@ -410,17 +414,15 @@ function onParry(p) {
 
 /** paid: in a shared world the server says who helped with a big one; otherwise it is worked out here. */
 function die(M, paid) {
-  M.phase = 'dead'; M.deadT = 0; M.gone = true; M.diedAt = G.time.now;
+  M.phase = 'dead'; M.deadT = 0; M.puffed = false; M.gone = true; M.diedAt = G.time.now;
   if (M.e) { M.e.alive = false; M.e.hp = 0; M.e._atk = null; }
   if (M.k.big) shake(0.4, 0.6);
   const near = Math.hypot(G.player.pos.x - M.x, G.player.pos.z - M.z) < HELP_NEAR;
   bossBar(null, M.def, false);
   if (paid === undefined ? !M.helped && !near : !paid) return;
   const mats = M.k.mats;
-  grant(mats[0].id, mats[0].n, 'monsters');
-  grant(mats[1].id, mats[1].n, 'monsters');
   const rare = M.broke || (M.k.big && M.perfect >= 3);
-  if (rare) grant(mats[2].id, mats[2].n, 'monsters');
+  emit('drop:spawn', { x: M.x, y: Math.max(heightAt(M.x, M.z), 0), z: M.z, glint: 0, starseeds: 0, items: burst({ size: M.k.big ? 'strong' : 'small', common: mats[0].id, second: mats[1].id, rare: mats[2].id }, (paid && M.S && M.S.seed) || anySeed(), rare) });
   const hint = M.k.big ? 'Break ' + M.k.weak.text + ', or parry it perfectly three times, for its ' + mats[2].name + '.'
     : 'Break ' + M.k.weak.text + ' for its ' + mats[2].name + '.';
   emit('toast', { text: 'The ' + M.k.name + ' gives up and scampers off. ' + (rare ? 'It left its ' + mats[2].name + '!' : hint), kind: 'good', icon: 'boss' });
@@ -432,6 +434,7 @@ function fight(M, dt, pd) {
   const k = M.k, e = M.e, h = homes[k.id];
   if (!e.alive) { die(M); return; }
   if (!leads(M)) { followStep(M, dt); return; }
+  if (M.phase !== 'home' && huntNear(M)) goHome(M);
   if (M.phase === 'home') {
     const hd = Math.hypot(h.x + M.ox - M.x, h.z + M.oz - M.z);
     if (hd > 0.8) moveTo(M, h.x + M.ox, h.z + M.oz, k.stats.speed, dt, h.r + 30);
@@ -497,6 +500,16 @@ function shoved(M, dt) {
 }
 
 // ---------------------------------------------------------------- drawing -----------------------------------------------
+/** Beaten: it plops flat, springs up with its eyes shut, and is off in a twirl and a puff. */
+function farewell(M, y) {
+  const r = M.rig.root, t = M.deadT, big = M.k.big ? 1.6 : 1, a = t / big, plop = Math.min(1, a / 0.18), up = Math.max(0, Math.min(1, (a - 0.45) / 0.75));
+  const squash = a < 0.45 ? 1 - 0.45 * Math.sin(plop * Math.PI / 2) : 0.55 + 0.75 * Math.min(1, (a - 0.45) / 0.15), k = up < 0.35 ? 1 : Math.max(0.001, 1 - (up - 0.35) / 0.65);
+  r.scale.set((1 + (1 - squash) * 0.6) * k, squash * k, (1 + (1 - squash) * 0.6) * k);
+  r.position.y = y + Math.sin(up * Math.PI * 0.8) * (M.k.big ? 3.2 : 1.5); r.rotation.y = M.yaw + up * up * 14;
+  for (const l of r.userData.eyes || []) l.scale.y = 0.08;
+  if (up >= 1 && !M.puffed) { M.puffed = true; spawn('elemBurst', { x: M.x, y: r.position.y, z: M.z, element: 'none', radius: M.k.big ? 2.6 : 1.2 }); }
+  if (up >= 1) r.visible = false;
+}
 function pose(M, dt, pd) {
   const rig = M.rig, k = M.k, see = k.big ? SEE_BIG : SEE_SMALL;
   rig.root.visible = pd < see && !(M.gone && M.deadT > 3.5);
@@ -505,15 +518,23 @@ function pose(M, dt, pd) {
   rig.root.position.set(M.x, y, M.z);
   rig.root.rotation.set(0, M.yaw, 0);
   rig.root.scale.set(1, 1, 1);
+  if (M.phase === 'dead') { farewell(M, y); return; }
   if (pd > ANIM_NEAR && M.phase === 'calm') return;            // far: stand still, no limb work
   const walking = M.moved > 0.002;
   M.breath += dt * (walking ? 9 : M.act === 'sleep' ? 1 : 2.5);
   const m = M.move && k.moves[M.move];
   const w = M.phase === 'windup' && m ? Math.min(1, M.t / m.windup) : 0;
+  // soft all over: it breathes, gathers itself before a blow, stretches into it and gives way when it is hit
+  const gather = w * w * (3 - 2 * w), hit = Math.max(0, M.jolt || 0) / 0.22, hop = walking ? Math.abs(Math.sin(M.breath)) : 0.5;
+  const q = 0.018 * Math.sin(M.breath) + (walking ? (hop - 0.5) * 0.07 : 0) - 0.15 * gather + (M.phase === 'active' && m ? 0.16 * Math.sin(Math.min(1, M.t / m.active) * Math.PI) : 0) - 0.12 * hit + (gather > 0.85 ? 0.012 * Math.sin(M.t * 60) : 0);
+  rig.root.scale.set(1 - q * 0.55, 1 + q, 1 - q * 0.55);
+  const lids = rig.root.userData.eyes, shut = M.act === 'sleep' && M.phase === 'calm' ? 0.93 : M.phase === 'stagger' ? 0.6 : (M.breath + M.idx * 3) % 9 < 0.3 ? 0.9 : gather * 0.35;
+  if (lids) for (const l of lids) l.scale.y = 1 - shut;
   // the warning sign: its tell part swells and glows through the windup
   const base = rig.tellMat.userData.base !== undefined ? rig.tellMat.userData.base : (rig.tellMat.userData.base = rig.tellMat.emissiveIntensity);
   rig.tellMat.emissiveIntensity = base + w * 1.6 + (M.act === 'warn' ? 0.6 + 0.4 * Math.sin(M.breath * 6) : 0);
   if (!M.broke || rig.tell !== rig.weak) rig.tell.scale.setScalar(1 + 0.35 * w);
+  if (M.jolt > 0) M.jolt -= dt;
   if (M.flash > 0) { M.flash -= dt; rig.weak.scale.setScalar((M.broke ? 0.55 : 1) * (1 + 0.2 * M.flash / 0.25)); }
   // legs and hops
   for (let i = 0; i < rig.legs.length; i++) rig.legs[i].rotation.x = walking ? Math.sin(M.breath + i * (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.5 : 0;
@@ -522,7 +543,7 @@ function pose(M, dt, pd) {
   rig.head.rotation.x = 0;
   // moods
   if (M.act === 'sleep' && M.phase === 'calm') {
-    rig.root.scale.set(1, 0.82, 1);
+    rig.root.scale.set(1.06, 0.8 + 0.03 * Math.sin(M.breath), 1.06);
     rig.head.rotation.x = 0.4;
     if (k.id === 'conebrisk') rig.head.scale.setScalar(0.01); else if (rig.head.scale.x < 1) rig.head.scale.setScalar(1);
   } else if (rig.head.scale.x < 1) rig.head.scale.setScalar(1);
@@ -536,7 +557,6 @@ function pose(M, dt, pd) {
   if (M.phase === 'active' && m && m.kind === 'spin') rig.root.rotation.y = M.yaw + M.t / m.active * Math.PI * 2;
   if ((M.phase === 'active' && m && (m.shape === 'leap' || m.kind === 'swoop'))) rig.root.position.y += Math.sin(Math.min(1, M.t / m.active) * Math.PI) * (k.big ? 3 : 1.4);
   if (M.phase === 'stagger') rig.root.rotation.z = Math.sin(M.t * 10) * 0.08;
-  if (M.phase === 'dead') { rig.root.rotation.z = Math.min(1.5, M.deadT * 1.5); rig.root.position.y -= Math.min(1, M.deadT * 0.3) * (k.big ? 1.5 : 0.5); }
 }
 
 // ---------------------------------------------------------------- frame -------------------------------------------------

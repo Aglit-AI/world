@@ -4,7 +4,7 @@
 // MCP connector all use this file. Whatever comes in, cleanLook() returns a complete, allowed look and never throws.
 // The name is plain text. It may hold an apostrophe, so whoever shows it still writes it as text (textContent), never as HTML.
 // =============================================================================
-export const LOOK_V = 1;
+export const LOOK_V = 2;                                     // 2: every slime starts as Kevin
 export const NAME_MAX = 16;                                  // characters as a person counts them
 export const SIZE = Object.freeze({ min: 0.7, max: 1.35, step: 0.05 });
 
@@ -16,20 +16,20 @@ export const CHOICES = Object.freeze({
   eyes: list(['bead', 'Beads'], ['wide', 'Wide'], ['star', 'Starry'], ['sleepy', 'Half shut'], ['tall', 'Tall'], ['dot', 'Dots']),
   mouth: list(['curl', 'Curly'], ['grin', 'Open grin'], ['line', 'Straight'], ['tooth', 'One tooth'], ['oh', 'Oh'], ['tongue', 'Tongue out']),
   cheeks: list(['none', 'None'], ['rosy', 'Rosy'], ['freckles', 'Freckles'], ['strokes', 'Blushing']),
-  hat: list(['none', 'None'], ['acorn', 'Acorn cup'], ['lamp', 'Waylamp'], ['wanderer', 'Bent felt hat'], ['wreath', 'Meadow wreath'], ['toadstool', 'Toadstool'],
+  hat: list(['none', 'None'], ['acorn', 'Acorn cup'], ['lamp', 'Waydwamp'], ['wanderer', 'Bent felt hat'], ['wreath', 'Meadow wreath'], ['toadstool', 'Toadstool'],
     ['pot', 'Stew pot'], ['straw', 'Straw hat'], ['snail', 'A snail'], ['nightcap', 'Nightcap'], ['paper', 'Paper boat'], ['kite', 'Kite bow']),
   neck: list(['none', 'None'], ['scarf', 'Knitted scarf'], ['bell', 'Goat bell'], ['bow', 'Ribbon bow'], ['kerchief', 'Warden kerchief'], ['beads', 'River beads'], ['leaves', 'Leaf collar']),
-  trail: list(['none', 'Nothing'], ['dew', 'Dewdrops'], ['bubbles', 'Bubbles'], ['petals', 'Petals'], ['sparks', 'Lamp sparks'], ['leaves', 'Leaves'], ['snow', 'Snow']),
+  trail: list(['none', 'Nothing'], ['dew', 'Dewdrops'], ['bubbles', 'Bubbles'], ['petals', 'Petals'], ['sparks', 'Dwamp sparks'], ['leaves', 'Leaves'], ['snow', 'Snow']),
 });
 /** Good starting colours: [body, pattern colour, name]. */
 export const PRESETS = Object.freeze([
-  ['#ff8db8', '#ffe3ee', 'Orchard pink'], ['#ff9c7a', '#ffe2c4', 'Apricot'], ['#ffc95e', '#fff3c9', 'Lamp yellow'], ['#b9d95c', '#f2f7c4', 'Young pea'],
+  ['#ff8db8', '#ffe3ee', 'Orchard pink'], ['#ff9c7a', '#ffe2c4', 'Apricot'], ['#ffc95e', '#fff3c9', 'Dwamp yellow'], ['#b9d95c', '#f2f7c4', 'Young pea'],
   ['#6fcf97', '#dcf7d6', 'Mint leaf'], ['#58c9c4', '#d6fbf0', 'Shallow water'], ['#6db7f2', '#e2f3ff', 'Noon sky'], ['#8b93f0', '#dfe2ff', 'Bluebell'],
   ['#b58cec', '#f0dfff', 'Late plum'], ['#e879c9', '#ffd9f2', 'Foxglove'], ['#f3ece2', '#f2b8c6', 'Rice milk'], ['#8f8aa8', '#e6e2f2', 'Rain cloud'],
 ].map(Object.freeze));
 
 export const DEFAULT_LOOK = Object.freeze({
-  v: LOOK_V, name: 'Dew', body: '#ff8db8', mark: '#ffe3ee', finish: 'solid', pattern: 'plain', eyes: 'bead', mouth: 'curl', cheeks: 'none',
+  v: LOOK_V, name: 'Kevin', body: '#ff8db8', mark: '#ffe3ee', finish: 'solid', pattern: 'plain', eyes: 'bead', mouth: 'curl', cheeks: 'none',
   size: 1, hat: 'none', neck: 'none', trail: 'none', stay: false,          // stay: left at home, so nobody sees it
 });
 /** Fields in a fixed order: two equal looks give the same text. */
@@ -84,6 +84,7 @@ const pick = (kind, value, other) => (typeof value === 'string' && CHOICES[kind]
 /** Any input -> a complete, allowed, new look. Missing or wrong fields come from `base` (the usual look, or the one being changed). */
 export function cleanLook(raw, base = DEFAULT_LOOK) {
   const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, out = { v: LOOK_V, name: cleanName(own(r, 'name'), base.name) };
+  if (own(r, 'v') === 1 && out.name === 'Dew') out.name = DEFAULT_LOOK.name;      // the first version's name, which nobody had chosen
   out.body = fitColor(own(r, 'body'), base.body); out.mark = fitColor(own(r, 'mark'), base.mark);
   for (const k of ['finish', 'pattern', 'eyes', 'mouth', 'cheeks']) out[k] = pick(k, own(r, k), base[k]);
   const s = own(r, 'size'), n = typeof s === 'number' && Number.isFinite(s) ? Math.min(SIZE.max, Math.max(SIZE.min, s)) : base.size;

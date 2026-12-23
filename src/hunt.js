@@ -15,7 +15,7 @@ import {
   G, C, on, emit, clamp, clamp01, lerp, angleDelta, distSq2, dist2, inArc, inLine, makeRng, rand, heightAt, slopeAt, waterDepthAt,
   heroStats, activeHeroId, anyHeroAlive, addBuff, grant, checkCond, defFactor, weaponByUid, maxStamina, yawTo,
 } from './core.js';
-import { HEROES, WEAPONS, ELEMENT_IDS, WEATHER, WAYPOINT_MAP } from './data.js';
+import { HEROES, HERO_IDS, WEAPONS, ELEMENT_IDS, WEATHER, WAYPOINT_MAP } from './data.js';
 import { toonMat, glowMat, addOutline, instancedOutline, part, mergeGeometries } from './toon.js';
 import {
   HUNT_TUNE as TUNE, BLOWS, TOLLS, HUNT_SLATE, HUNT_BENCH, HUNT_AREAS, HUNT_CAMPS, HAZARD_KINDS, HUNT_HAZARDS, ANSWER_KIND, ANSWERS, BEASTS,
@@ -23,6 +23,9 @@ import {
   routeBetween, matOf, dropTable, fightStats,
 } from './huntdata.js';
 import * as beasts from './beasts.js';
+import * as drama from './worldboss/drama.js';
+import * as together from './hunts/together.js';
+import { kitOf, weaponTypeOf } from './arms.js';
 import * as gear from './huntgear.js';
 import * as huntui from './huntui.js';
 
@@ -129,6 +132,7 @@ function repair(s) {
 }
 function repairRun(r) {
   if (!isObj(r) || !BEASTS[r.beastId] || typeof r.writId !== 'string' || !PHASES[r.phase] || !isObj(r.beast)) return null;
+  if (r.guest && r.phase !== 'quelled') return repairRun(r.kept);                         // a friend's hunt is not saved, the writ it interrupted is
   if (!HUNTS[r.writId] && r.writId.slice(0, 2) !== 'p_') return null;
   const data = BEASTS[r.beastId], b = r.beast;
   if (!(num(b.maxHp, 0) > 0)) return null;
@@ -187,7 +191,7 @@ const H = {
   anim: '', animHero: '', actX: 0, actZ: 0, actKind: '', dashT: -99, dashUsed: true,
   braceKey: false, braceHeld: 0, bracing: false, guardT: 0, whiffT: 0, guardAge: 9,
   riposteT: 0, springT: 0, recoil: false,
-  cast: null, castT: 0, castDone: false, honeT: 0, honeN: 0, honing: false,
+  cast: null, castT: 0, castDone: false, want: '', wantHero: '', wantT: 0, honeT: 0, honeN: 0, honing: false,
   glean: null, gleanT: 0, gleanX: 0, gleanZ: 0,
   healT: 0, healGap: 0.3, healLeft: 0, healFrac: 0, healFlat: 0, healHero: '',
   slow: 1, hazardSlow: 1,
@@ -195,10 +199,13 @@ const H = {
 const running = (r) => !!r && (r.phase === 'track' || r.phase === 'fight');
 const alive = () => !!R.b && running(curRun()) && R.b.state !== 'quelled' && R.b.state !== 'gone';
 const fighting = () => { const b = R.b; return !!b && b.aware && b.state !== 'quelled' && b.state !== 'leave' && b.state !== 'gone' && running(curRun()); };
+/** Is a great beast fighting here? Common monsters and animals near it leave its hunters alone. */
+const quiet = (x, z) => (fighting() && distSq2(x, z, R.b.x, R.b.z) < 45 * 45) || together.fightNear(x, z, 45);      // a hunt of others counts too
 /** Send a command to the beast (HUNT.md 5.6). false when refused. */
 let inCmd = false;
 function cmd(name, arg) {
   if (!R.b) return false;
+  if (name !== 'quell' && name !== 'leave' && together.mirror()) return together.ask(name, arg);
   const was = inCmd;
   inCmd = true;
   const done = !!beastCall('command', R.b, name, arg || EMPTY);
@@ -279,16 +286,15 @@ const OVER = {};                                     // blowOverride as [hero][a
 for (const k in TUNE.blowOverride) { const i = k.indexOf(':'); (OVER[k.slice(0, i)] || (OVER[k.slice(0, i)] = {}))[k.slice(i + 1)] = TUNE.blowOverride[k]; }
 
 function weaponKind(hero) {
-  const h = G.party.heroes[hero], w = h && weaponByUid(h.weapon), d = w && WEAPONS[w.id];
-  return (d && d.type) || (HEROES[hero] && HEROES[hero].weaponType) || 'sword';
+  return weaponTypeOf(hero);
 }
 function blowOf(hero, kind) {
-  const o = OVER[hero];
+  const type = weaponKind(hero), own = HEROES[hero] && HEROES[hero].weaponType === type, o = own || kind === 'skill' || kind === 'ult' ? OVER[hero] : OVER[HERO_IDS.find((id) => HEROES[id].weaponType === type)];      // the haft of a glaive is a haft in any hands
   if (o) {
     if ((kind === 'normal' || kind === 'charged') && H.animHero === hero && H.actKind === kind && o[H.anim]) return o[H.anim];
     if (o[kind]) return o[kind];
   }
-  return TUNE.blow[weaponKind(hero)] || 'edge';
+  return TUNE.blow[type] || 'edge';
 }
 const partLive = (i) => { const b = R.b, p = b && b.parts[i]; return !!p && p.active && !p.severed && !b.buried; };
 
@@ -406,7 +412,7 @@ function onSwing(e) {
   const sh = e.shape, reach = e.kind === 'plunge' ? TUNE.reach.plunge : TUNE.reach.melee;
   if (sh.type === 'line') {                            // combat.js stretches a dash-slash back to where it began
     _line.ox = e.x; _line.oz = e.z; _line.len = sh.length;
-    const hd = HEROES[e.heroId], act = hd && (e.kind === 'normal' ? hd.normal[e.index] : hd[e.kind]), m = act && act.motion;
+    const hd = kitOf(e.heroId), act = hd && (e.kind === 'normal' ? hd.normal[e.index] : hd[e.kind]), m = act && act.motion;
     if (m && m.dist > 0) {
       const back = Math.min((e.x - H.actX) * Math.sin(e.yaw) + (e.z - H.actZ) * Math.cos(e.yaw), m.dist);
       if (back > 0) { _line.ox -= Math.sin(e.yaw) * back; _line.oz -= Math.cos(e.yaw) * back; _line.len += back; }
@@ -534,6 +540,7 @@ function doBound(dur, by) {
 function wearPart(i, dmg, blow) {
   const b = R.b, p = b.parts[i], d = p.data, P = R.P[i], beast = curRun().beast;
   if (!(dmg > 0) || p.severed) return;
+  if (together.wear(i, dmg)) return;
   const stage = beast.stages[d.id] || 0;
   if (d.brk && stage < d.brk.length) {
     P.dmg += dmg;
@@ -597,7 +604,7 @@ function tollBusy(id) {
 }
 /** Add to a status meter; `amount` already includes the beast's stars and every perk. */
 function addToll(id, amount, i) {
-  if (!(amount > 0) || !TOLLS[id] || !alive() || tollBusy(id)) return;
+  if (!(amount > 0) || !TOLLS[id] || !alive() || tollBusy(id) || (id === 'daze' && R.b.steadyT > 0) || together.toll(id, amount, i)) return;
   const t = curRun().beast.tolls, need = tollNeed(id);
   t[id] = Math.min(need, (t[id] || 0) + amount);
   if (t[id] >= need && ring(id, i)) {
@@ -637,10 +644,17 @@ function ring(id, i) {
 /** Subtract HP and tell everyone. The one place HP changes on the way down. */
 function takeHp(dmg, i, element, hero, sneak, dot) {
   const beast = curRun().beast, b = R.b;
-  beast.hp = Math.max(0, beast.hp - dmg);
+  const low = b.holdOn && b.state !== 'held' ? Math.min(beast.hp, R.maxHp * 0.05) : 0, over = low - (beast.hp - dmg);      // it will not fall before its last blow; what it shrugs off still shakes that blow
+  beast.hp = Math.max(low, beast.hp - dmg); if (together.shared()) beast.hp = Math.max(1, beast.hp);      // when hunting together the server says when it falls
+  if (low && over > 0 && R.core) drama.last.wear(R.core, over / (R.maxHp * 0.015));
   b.frac = beast.hp / R.maxHp;
   b.hitFlash = 1; b.hitPart = i;
-  const asleep = b.state === 'sleep';
+  if (together.struck(dmg, i, element, sneak, dot)) return;
+  felt(dmg, i, element, hero, sneak, dot);
+}
+/** The animal itself notices: anger, waking up. */
+function felt(dmg, i, element, hero, sneak, dot) {
+  const b = R.b, asleep = b.state === 'sleep';
   _note.dmg = dmg; _note.frac = dmg / R.maxHp; _note.element = element; _note.heroId = hero; _note.partIndex = i; _note.sneak = sneak; _note.dot = !!dot;
   beastCall('noteDamage', b, _note);
   if (asleep) { if (b.state === 'sleep') cmd('wake'); R.drowse = false; }
@@ -671,9 +685,21 @@ function wound(amount, o) {
   return amount;
 }
 
+/** Flinch and trip build up in a part. */
+function jolt(i, dmg) {
+  const b = R.b, d = b.parts[i].data, P = R.P[i];
+  if (d.flinch > 0 && b.state !== 'flinch' && !(b.firmT > 0)) {
+    P.flinch += dmg;
+    if (P.flinch >= d.flinch * R.k * Math.pow(TUNE.flinchGrowth, P.nFlinch) && doFlinch(i)) { P.flinch = 0; P.nFlinch++; }
+  }
+  if (d.trip > 0 && !(b.steadyT > 0)) {
+    P.trip += dmg;
+    if (P.trip >= d.trip * R.k * Math.pow(TUNE.tripGrowth, P.nTrip) && doTrip(i, TUNE.tripDur, 'leg')) { P.trip = 0; P.nTrip++; }
+  }
+}
 /** One captured hit from combat.js (HUNT.md 3.5, "finalise"). */
 function finalise(raw, poise, kind, element, hero, crit, heavy, x, y, z) {
-  const r = curRun(), b = R.b, i = F.part >= 0 ? F.part : 0, p = b.parts[i], d = p.data, P = R.P[i];
+  const r = curRun(), b = R.b, i = F.part >= 0 ? F.part : 0, p = b.parts[i], d = p.data;
   const blow = blowOf(hero, kind), used = Math.max(0.01, 1 - num(R.core && R.core.def.resist[element], 0));
   value(i, blow, kind, element, hero);
   const wasOpen = b.open, sneak = unaware(), asleep = b.state === 'sleep';
@@ -689,14 +715,7 @@ function finalise(raw, poise, kind, element, hero, crit, heavy, x, y, z) {
     if (p.active !== false) wearPart(i, dmg * (1 + perk(hero, 'partDmg') + (H.springT > 0 && hero === 'niv' ? GUARD.niv.partDmg : 0)), blow);
     // flinch and trip
     if (!wasOpen && !b.open && r.beast.hp > 0) {
-      if (d.flinch > 0 && b.state !== 'flinch') {
-        P.flinch += dmg;
-        if (P.flinch >= d.flinch * R.k * Math.pow(TUNE.flinchGrowth, P.nFlinch) && doFlinch(i)) { P.flinch = 0; P.nFlinch++; }
-      }
-      if (d.trip > 0) {
-        P.trip += dmg;
-        if (P.trip >= d.trip * R.k * Math.pow(TUNE.tripGrowth, P.nTrip) && doTrip(i, TUNE.tripDur, 'leg')) { P.trip = 0; P.nTrip++; }
-      }
+      if (!together.mirror()) jolt(i, dmg);
     }
     // tolls and daze
     const build = TUNE.toll.build[kind] || 0, boost = 1 + perk(hero, 'toll');
@@ -764,6 +783,7 @@ function quell() {
   if (H.cast && !H.castDone) endCast(true);
   hitstop(TUNE.stop.quell);
   cmd('quell');
+  if (R.core) drama.fall(R.core);
   dropCore();
   clearFields();
   const rolls = [];
@@ -888,6 +908,7 @@ function target(out) {
   out.vx = 0; out.vz = 0;
   if (c && c.taunt && c.taunt.t > 0) { out.x = c.taunt.x; out.z = c.taunt.z; out.y = heightAt(out.x, out.z); out.kind = 'decoy'; return out; }
   if (R.chimeT > 0 && R.b && !R.b.aware) { out.x = R.chimeX; out.z = R.chimeZ; out.y = heightAt(out.x, out.z); out.kind = 'chime'; return out; }
+  if (together.target(out)) return out;
   out.x = p.pos.x; out.y = p.pos.y; out.z = p.pos.z; out.vx = p.vel ? p.vel.x : 0; out.vz = p.vel ? p.vel.z : 0; out.kind = 'hero';
   return out;
 }
@@ -926,9 +947,10 @@ function field(s) {
   const el = s.element && s.element !== 'none' ? s.element : typeof s.toll === 'string' ? s.toll : R.data ? R.data.element : 'none';
   f.on = true; f.kind = s.kind === 'pool' ? 'pool' : 'cloud'; f.x = s.x; f.z = s.z; f.radius = s.radius || 2; f.t = s.dur || 6; f.tick = s.tick || 0.8; f.tickT = f.tick * 0.5;
   f.dmg = s.dmg || 0; f.element = el; f.stamina = s.stamina || 0; f.slow = s.slow || 0;
-  f.handle = fx('zone', { x: f.x, y: groundY(f.x, f.z), z: f.z, radius: f.radius, dur: f.t, element: el });
+  f.handle = fx('zone', { x: f.x, y: groundY(f.x, f.z), z: f.z, radius: f.radius, dur: f.t, element: el, burn: f.dmg > 0 && el === 'ember' });
   return f;
 }
+const HELPLESS = { topple: 1, trip: 1, held: 1, bound: 1 };       // in these states nothing it left on the ground goes on burning
 function clearFields() { for (const f of fields) if (f.on) { f.on = false; fxKill(f.handle); f.handle = 0; } }
 function stepFields(dt) {
   const p = G.player, hero = activeHeroId();
@@ -1019,7 +1041,7 @@ function onActionStart(e) {
   H.anim = e.anim || ''; H.animHero = e.heroId; H.actKind = e.kind; H.actX = p.x; H.actZ = p.z;
   cancelBusy(false);
   if (!TUNE.commit[e.kind] || !fighting()) return;
-  const hd = HEROES[e.heroId], act = hd && (e.kind === 'normal' ? hd.normal[e.index] : hd[e.kind]);
+  const hd = kitOf(e.heroId), act = hd && (e.kind === 'normal' ? hd.normal[e.index] : hd[e.kind]);
   if (!act || !act.hits) return;
   let t = 0;
   for (let i = 0; i < act.hits.length; i++) t = Math.max(t, act.hits[i].t || 0);
@@ -1205,7 +1227,25 @@ function toolEvent(id, phase) { _toolEv.id = id; _toolEv.phase = phase; _toolEv.
 const traps = [], bombs = [];
 const TRAPS_MAX = 2;
 
+const REMEMBER = 0.5;                                    // s a press in the middle of a swing is kept
+/** The belt key, or its button. In a swing or a stagger the press waits a moment; it counts once, for this hero and this item. */
 function useSelected() {
+  const p = G.player, run = curRun();
+  if (run && running(run) && G.mode === 'play' && heroUp() && !H.cast && (p.action || p.hitstunT > 0)) {
+    H.want = slice().beltSel; H.wantHero = activeHeroId(); H.wantT = REMEMBER;
+    return ok({ waiting: true });
+  }
+  H.want = '';
+  return useNow();
+}
+function stepWant(dt) {
+  const p = G.player, same = H.want === slice().beltSel && H.wantHero === activeHeroId();
+  if (!heroUp() || H.cast) { H.want = ''; return; }
+  if (same && !p.action && !(p.hitstunT > 0)) { H.want = ''; useNow(); return; }
+  H.wantT -= dt;
+  if (!same || H.wantT <= 0) { H.want = ''; play('ui:error'); }
+}
+function useNow() {
   const run = curRun();
   if (!run || !running(run) || G.mode !== 'play' || !heroUp()) return no();
   const sys = G.world.systems;
@@ -1237,7 +1277,7 @@ function stepCast(dt) {
   if (!H.castDone && H.castT >= u.at) {
     H.castDone = true;
     if (t.max >= 0 && !gearCall('beltTake', t.id)) { endCast(true); return; }
-    toolEffect(t);
+    toolEffect(t); together.used(t, G.player.pos.x, G.player.pos.z, G.player.yaw);
     toolEvent(t.id, 'use');
   }
   if (H.castT >= t.cast) H.cast = null;
@@ -1328,14 +1368,14 @@ function stepTraps(dt) {
     t.t -= dt;
     if (t.t <= 0) { removeTrap(i); continue; }
     if (t.arm > 0) { t.arm -= dt; if (t.mesh) t.mesh.scale.setScalar(lerp(1, 0.2, clamp01(t.arm / u.arm))); if (t.arm <= 0) play('denied', t.x, t.z, 0.5, 1.5); continue; }
-    if (!alive() || R.b.aloft || R.b.buried || R.b.open) continue;
+    if (!alive() || R.b.aloft || R.b.buried || R.b.open || together.mirror()) continue;      // the leading page says when a trap springs
     const reach = u.radius + R.data.radius * num(R.b.scale, 1) * 0.35;
     if (distSq2(R.b.x, R.b.z, t.x, t.z) > reach * reach) continue;
     const n = curRun().beast.counts, key = 'trap:' + t.tool.id, used = n[key] || 0;
     if (!doBound(u.hold * Math.pow(u.worn, used) * (1 + perk(activeHeroId(), 'trap')), t.tool.id)) continue;
     n[key] = used + 1;
     fx('elemBurst', { x: t.x, y: groundY(t.x, t.z) + 0.6, z: t.z, radius: u.radius, element: u.toll ? u.toll[0] : 'bloom' });
-    tollFrom(u.toll);
+    tollFrom(u.toll); together.sprung(t.x, t.z);
     removeTrap(i);
   }
 }
@@ -1362,7 +1402,7 @@ function burst(o) {
   const u = o.u, el = u.toll ? u.toll[0] : 'none';
   fx('elemBurst', { x: o.x, y: o.y + 0.8, z: o.z, radius: u.radius, element: el }); fx('landing', { x: o.x, y: o.y, z: o.z, scale: 1.5 });
   shake(u.dmgFrac ? TUNE.shake.slam : 0.12, 0.3); play(u.dmgFrac ? 'land' : 'splash', o.x, o.z, 1, 0.7);
-  const i = beastIn(o.x, o.z, u.radius);
+  const i = o.theirs ? -1 : beastIn(o.x, o.z, u.radius);      // a friend's bomb does its damage on their page
   if (i >= 0) {
     if (u.dmgFrac > 0 || u.partDmg) {
       const nap = R.b.state === 'sleep' ? Math.max(TUNE.wakeMul, R.drowse ? TOLLS.bloom.mul : 0) : 1;
@@ -1387,7 +1427,7 @@ function clearGadgets() {
   bombs.length = 0;
   for (const s of smokes) fxKill(s.handle);
   smokes.length = 0;
-  H.cast = null; H.healLeft = 0; R.chimeT = 0;
+  H.cast = null; H.want = ''; H.healLeft = 0; R.chimeT = 0;
   stopHone();
 }
 
@@ -1436,7 +1476,7 @@ function fireHazard(z) {
   if (d.heroDmg) sceneryHitsHero(z.x, z.z, d.radius, d.heroDmg, el);
 }
 function stepHazards(dt) {
-  const p = G.player.pos, live = alive() && !R.b.aloft && !R.b.buried, idle = !curRun();
+  const p = G.player.pos, live = alive() && !R.b.aloft && !R.b.buried && !together.mirror(), idle = !curRun();
   for (let i = 0; i < hazards.length; i++) {
     const z = hazards[i], d = z.def;
     if (z.state === 'warn') { z.t -= dt; if (z.t <= 0) fireHazard(z); continue; }
@@ -1723,7 +1763,7 @@ function canSetOut() {
   const c = HUNT_CAMPS[run.campId];
   if (slice().camps[c.id]) return ok({ reason: '', camp: true });
   if (G.world.waypoints[c.waypoint]) return ok({ reason: '', camp: false });
-  return no((WAYPOINT_MAP[c.waypoint] ? WAYPOINT_MAP[c.waypoint].name + ': ' : '') + 'that Waylamp is not lit yet.');
+  return no((WAYPOINT_MAP[c.waypoint] ? WAYPOINT_MAP[c.waypoint].name + ': ' : '') + 'that Waydwamp is not lit yet.');
 }
 function setOut() {
   const can = canSetOut();
@@ -1870,6 +1910,7 @@ function endRun(run, phase) {
   dropCore(); clearFields(); clearGadgets(); clearSigns(); clearGleans(); camBack(); H.riposteT = 0; H.springT = 0; if (H.bracing) endBrace();
   R.pendFail = null; R.pendCamp = false; R.revealedOnce = false; R.engaged = false; R.aim = -1;
   gearCall('clearSupper');
+  if (phase === 'failed') together.left();
 }
 function letGo() {                                     // the beast shakes itself and goes home
   if (!R.b) return;
@@ -1878,6 +1919,7 @@ function letGo() {                                     // the beast shakes itsel
 function fail(reason) {
   const run = curRun();
   if (!run || run.phase === 'done' || run.phase === 'failed') return;
+  if (run.guest) { together.left(); partGuest(); if (reason === 'wicks') toast(HUNT_TEXT.failWicks, 'warn'); return; }
   const s = slice(), wasOut = run.phase !== 'taken', id = run.beastId;
   if (wasOut) { const t = tallyOf(s, id); t.failed++; lorePlus('fail'); }
   endRun(run, 'failed');
@@ -1898,6 +1940,7 @@ function showResult(payload) { if (G.mode === 'play' && !uiCall('isOpen')) uiCal
 function complete() {
   const run = curRun();
   if (!run || run.phase !== 'quelled') return;
+  if (run.guest) { completeGuest(run); return; }
   const s = slice(), w = R.writ, id = run.beastId, time = Math.round(run.t * 10) / 10, first = w.posted ? !s.posted.done[w.id] : !s.done[w.id];
   // trophy writs pay their extra only when enough parts broke
   const plain = R.set.breaks && run.breaks < R.set.breaks;
@@ -1939,6 +1982,91 @@ function complete() {
   showResult(payload);
   saveSoon();
 }
+
+// ---- hunting together: what src/hunts/together.js is lent
+/** A friend's hunt: a run of this hero's own, without the writ's clock, signs or stamp. */
+function guest(w, k, kept) {
+  teardown(); makeRun(w);
+  const run = curRun(), m = k.s;
+  run.guest = true; run.kept = kept || null; run.phase = 'track'; run.trail = TRAIL.need; run.limit = m.l || 1200; run.beast.x = m.x; run.beast.z = m.z; run.beast.scale = m.c;
+  spawnBeast(run); setMax(k.max); parts(m.p, true);
+}
+/** Back to what this hero was doing before. */
+function partGuest() {
+  const run = curRun(); if (!run || !run.guest) return;
+  endRun(run, 'done'); setMusic(null);
+  emit('hunt:end', { result: 'left' });
+  slice().run = run.kept || null;
+  if (run.kept) { teardown(); resume(); } else letGo();
+  saveSoon();
+}
+/** What a friend gets: what they gleaned, a roll for the beast and for each part that came off, and half the writ's glint. The stamp is the taker's. */
+function completeGuest(run) {
+  const id = run.beastId, before = Object.assign({}, run.got), items = {}, scale = run.beast.scale, time = Math.round(run.t * 10) / 10, glint = Math.round(((R.writ.rewards && R.writ.rewards.glint) || 0) * 0.5);
+  for (let i = 0; i <= run.breaks; i++) gleanRoll('reward', 0);
+  for (const ref in run.got) { const n = run.got[ref] - (before[ref] || 0); if (n > 0) items[ref] = n; }
+  if (glint > 0) grant('glint', glint, 'hunt');
+  const t = tallyOf(slice(), id); t.quelled++; t.min = t.min ? Math.min(t.min, scale) : scale; t.max = Math.max(t.max, scale);
+  partGuest();
+  if (!run.kept) toast(HUNT_TEXT.wakes, 'quest');
+  showResult({ writId: run.writId, beastId: id, time, best: 0, newBest: false, first: false, items: Object.entries(items), gleaned: Object.entries(before), glint, xp: 0, starseeds: 0, mark: 0, size: null, breaks: run.breaks, extraPaid: false });
+  saveSoon();
+}
+/** It fell while this hero was away: everything straight into the bag. */
+function payLate(beastId, n) {
+  const keep = R.data; if (!BEASTS[beastId]) return;
+  R.data = BEASTS[beastId];
+  try { for (let i = 0; i < TUNE.gleanBody; i++) gleanRoll('body', 0); for (let i = 0; i <= Math.min(n, R.data.parts.length); i++) gleanRoll('reward', 0); toast(R.data.name + ' fell. Your share is in your bag.', 'reward', 'star'); } finally { R.data = keep; }
+  saveSoon();
+}
+/** The server says it has fallen. n: how many broken parts it counted, -1 when it did not say. */
+function fall(n) {
+  const run = curRun(); if (!running(run) || !R.b) return;
+  if (n >= 0 && run.guest) run.breaks = Math.min(run.breaks, n);
+  if (R.b._.mirror) R.b._.mirror = null;
+  run.beast.hp = 0; quell();
+}
+function setMax(max) {
+  const run = curRun(); if (!run || !(max > 0)) return;
+  if (!run.beast.base) run.beast.base = run.beast.maxHp;
+  run.beast.hp = Math.min(max, run.beast.hp * max / run.beast.maxHp); run.beast.maxHp = max; R.maxHp = max; R.k = max / R.data.hp;
+  if (R.core) R.core.maxHp = max;
+  if (R.b) R.b.frac = run.beast.hp / max;
+}
+/** Parts as the leading page has them. quiet: they were broken before this hero came. */
+function parts(p, quiet) {
+  const run = curRun(), b = R.b; if (!b || !run) return;
+  for (let i = 0; i < b.parts.length; i++) {
+    const d = b.parts[i].data, st = run.beast.stages[d.id] || 0;
+    if (p[i] === 's') { if (run.beast.severed[d.id]) continue; if (quiet) { run.beast.severed[d.id] = true; beastCall('applySever', b, i); } else severPart(i); }
+    else if (+p[i] > st) { if (quiet) { run.beast.stages[d.id] = +p[i]; beastCall('applyBreak', b, i, +p[i]); } else breakPart(i, +p[i]); }
+  }
+}
+/** A friend's blow, as far as the server allowed it: the beast here takes it as it takes ours. */
+function blowFrom(m, tolls, element) {
+  if (!alive()) return;
+  const i = R.b.parts[m.i] ? m.i : 0, open = R.b.open;
+  if (m.d > 0) felt(m.d, i, element, activeHeroId(), !!m.s, !!m.z);
+  if (m.w > 0 && R.b.parts[i].active !== false) wearPart(i, m.w, 'edge');
+  if (m.d > 0 && !open && !R.b.open && !m.z) jolt(i, m.d);
+  for (const [k, v] of m.tl) addToll(tolls[k], v, i);
+}
+/** A friend's trap, bomb or smoke, seen here. */
+function toolFrom(tool, x, z, yaw) {
+  const u = tool.use, sx = Math.sin(yaw), sz = Math.cos(yaw), y = groundY(x, z);
+  if (u.kind === 'trap') placeTrap(tool, x + sx * 1.1, z + sz * 1.1);
+  else if (u.kind === 'smoke') smokes.push({ x, z, r: u.radius, t: u.dur, puff: 0, handle: fx('zone', { x, y, z, radius: u.radius, dur: u.dur, color: '#b9c0d8' }) });
+  else if (u.kind === 'flash') { fx('elemBurst', { x: x + sx, y: y + 1.6, z: z + sz, radius: 3, element: 'lumen' }); play('chime', x, z, 1, 1.5); }
+  else if (u.kind === 'bomb') { const d = R.b && !u.fuse ? clamp(dist2(R.b.x, R.b.z, x, z) - 0.5, 2, u.throw) : u.throw, a = R.b && !u.fuse ? Math.atan2(R.b.x - x, R.b.z - z) : yaw; throwBomb(tool, x + Math.sin(a) * d, z + Math.cos(a) * d); const o = bombs[bombs.length - 1]; o.theirs = true; o.sx = x; o.sy = y + 1.2; o.sz = z; }
+  else fx('ring', { x, z, radius: 6, dur: 0.8, color: '#ffc83a' });
+}
+function trapGone(x, z) { let k = -1, bd = 4; for (let i = 0; i < traps.length; i++) { const d = distSq2(traps[i].x, traps[i].z, x, z); if (d < bd) { bd = d; k = i; } } if (k >= 0) { fx('elemBurst', { x, y: groundY(x, z) + 0.6, z, radius: traps[k].u.radius, element: 'bloom' }); removeTrap(k); } }
+/** A friend's rock, flare or plunge caught it. */
+function askFrom(name, a) {
+  if (!alive()) return;
+  if (name === 'topple') doTopple(0, a.dur, 'hazard'); else if (name === 'trip') doTrip(0, a.dur, 'leg'); else if (name === 'bound') doBound(a.dur, 'snarevine');
+  else if (name === 'dazzle') { const up = R.b.aloft; if (cmd('dazzle', a) && up) fell(-1); } else cmd(name, a);
+}
 /** Remove every trace of the running hunt from the world (not from the save). */
 function teardown() {
   numRestore(); flushNothing(); releaseShots(); easeWeather();
@@ -1956,7 +2084,7 @@ function resume() {
   if (run.phase === 'done' || run.phase === 'failed' || !bindWrit(run)) { s.run = null; gearCall('clearSupper'); return; }
   if (run.phase === 'taken') { beastCall('prewarm', run.beastId); return; }
   spawnBeast(run);
-  if (run.phase === 'quelled') { cmd('quell'); if (R.b) R.b.frac = 0; for (const g of run.gleans) pushGlean(g); R.revealedOnce = true; return; }
+  if (run.phase === 'quelled') { cmd('quell', { still: true }); if (R.b) R.b.frac = 0; for (const g of run.gleans) pushGlean(g); R.revealedOnce = true; return; }
   R.revealedOnce = run.trail >= TRAIL.need || run.markT > 0;
   makeSigns(run);
   for (const g of run.gleans) pushGlean(g);
@@ -2411,7 +2539,7 @@ function stepBeast(dt, run) {
   if (R.leaving) { R.leaveT -= dt; if (b.state === 'gone' || R.leaveT <= 0) removeBeast(); return; }
   if (!running(run)) return;
   if (b.state === 'gone') { fail('gone'); return; }
-  if (b.healRate > 0 && run.beast.hp > 0 && run.beast.hp < R.maxHp) { run.beast.hp = Math.min(R.maxHp, run.beast.hp + b.healRate * R.maxHp * dt); b.frac = run.beast.hp / R.maxHp; }
+  if (b.healRate > 0 && !together.shared() && run.beast.hp > 0 && run.beast.hp < R.maxHp) { run.beast.hp = Math.min(R.maxHp, run.beast.hp + b.healRate * R.maxHp * dt); b.frac = run.beast.hp / R.maxHp; }
   if (b.aware && !R.engaged) engage(run);
   else if (!b.aware && R.engaged && (b.state === 'idle' || b.state === 'travel' || b.state === 'feed')) lose();
   if (b.state !== 'sleep') R.drowse = false;
@@ -2447,6 +2575,7 @@ function simulate(dt) {
   handleInteract();
   run = curRun();
   stepGuard(dt); stepHone(dt); stepVault(dt);
+  if (H.want) stepWant(dt);
   if (H.cast) stepCast(dt);
   stepHeal(dt);
   if (traps.length) stepTraps(dt);
@@ -2464,6 +2593,7 @@ function simulate(dt) {
   stepHazards(dt);
   run = curRun();
   if (run) {
+    if (R.b && HELPLESS[R.b.state]) clearFields();
     stepFields(dt);
     if (running(run)) {
       run.t += dt;
@@ -2480,6 +2610,7 @@ function simulate(dt) {
       if (run.quellT <= 0 || (left <= 0 && R.finishT <= 0)) complete();
     }
   }
+  together.step();
   if (R.b) stepBeast(dt, curRun());
   run = curRun();
   if (run) {
@@ -2533,7 +2664,7 @@ const debug = {
   start(writId) {
     const w = writOf(writId);
     if (!w || !ready) return no(HUNT_TEXT.cannot.locked);
-    teardown(); makeRun(w); gearCall('restock');
+    together.left(); teardown(); makeRun(w); gearCall('restock');
     const run = curRun();
     slice().camps[run.campId] = true; refreshCamps();
     emit('hunt:accepted', { writId: w.id, beastId: w.beast });
@@ -2555,10 +2686,11 @@ const debug = {
     return false;
   },
   state(name, arg) { return cmd(name, arg); },
+  shared: together.peek,
 };
 const api = {
   slice, get run() { return curRun(); }, get beast() { return R.b; }, get core() { return R.core; }, get writ() { return curRun() ? R.writ : null; },
-  target, strike, cue, cancelCue, partAt, shot, field, stun, pull, stones, crash, hushOf, smokeAt,
+  target, strike, cue, cancelCue, partAt, shot, field, stun, pull, stones, crash, hushOf, smokeAt, quiet,
   canAccept, accept, setOut, abandon, canSetOut,
   aim: () => R.aim, cycleAim, bracing: () => H.bracing, honing, useSelected, hone: startHone, casting: () => (H.cast ? clamp01(H.castT / H.cast.cast) : 0), pulse,
   timeLeft, wicksLeft, trail: () => { const r = curRun(); return r ? r.trail / TRAIL.need : 0; }, revealed, lampward, condition,
@@ -2613,6 +2745,7 @@ export function initHunts(ctx) {
   try { if (SCENE.scene) buildWorld(SCENE.scene); } catch (err) { warnOnce('world dressing failed', err); }
   wrapWorld(); wrapEnemies();
   callOn(beasts, 'beasts', 'init', ctx);
+  together.init({ R, curRun, restock: () => gearCall('restock'), data: (id) => BEASTS[id], guest, partGuest, payLate, fall, setMax, parts, blowFrom, toolFrom, trapGone, askFrom });
   callOn(gear, 'huntgear', 'init');
   callOn(huntui, 'huntui', 'init', ctx);
   // registered after ui.js and quests.js on purpose: see HUNT.md 3.6 and 7.7

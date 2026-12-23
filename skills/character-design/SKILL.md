@@ -52,6 +52,17 @@ All of it is our own. Take no name, face, costume, hairstyle combination or embl
 - Costumes must be registered before the body loads, while it is still in its T-pose.
 - Bases are the licensed files in `assets/anime/`. Record the source and licence of any new one. No AI-generated pictures.
 
+### Pella is the bar
+
+Of all the townsfolk she looks best, and her recipe is the simplest. Copy the recipe, not her look:
+
+- Start from the base whose face and body already fit the person. Do not turn a grown boy into a girl or a child by scaling.
+- Keep the scaling mild: head about 1.0 to 1.2, limbs within a third of the base. Strong numbers look wrong before they look young.
+- Keep the base's own hair. Cut, recolour and add a few pieces (a bun, a curl, some loose strands) to make it theirs. A whole head of
+  hand-made locks turns into a helmet.
+- One or two clean, large accessories that say who they are. No small busy parts.
+- Judge everyone in one line-up beside her, in the same light. Whoever looks weakest is next.
+
 ### Children
 
 A child is not a small adult. Larger head for the body, shorter limbs, narrower shoulders, larger and lower eyes, softer jaw, looser

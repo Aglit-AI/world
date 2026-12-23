@@ -3,7 +3,7 @@
 import http from 'node:http';
 import { attach } from '../../server/index.mjs';
 import { HEROES } from '../data.js';
-import { PROTOCOL, NET } from '../net/protocol.js';
+import { PROTOCOL, NET, PF, PLAYER_STATES, encodeState } from '../net/protocol.js';
 import { RULE, foeHp } from './referee.js';
 import { FOES } from './foes.js';
 
@@ -82,6 +82,10 @@ try {
   check('it is gone for a while', got(B, 'on').gone === 1);
   const hp = foe().hp; say(B, 'hit', { d: 100 }); await wait(200);
   check('and cannot be hurt meanwhile', foe().hp === hp);
+  part('The temple over the sea');
+  const T = FOES.umbral_warden.home, q = D.p, was = hub.troubles.get('moved too far') || 0; Object.assign(q, { x: T.x, y: 20, z: T.z - 7 }); let far = 0;
+  for (let i = 1; i <= 40; i++) { D.ws.send(encodeState({ seq: i, x: T.x + (i % 20) * 0.25, y: 20, z: T.z - 7, yaw: 0, speed: 5, state: PLAYER_STATES.indexOf('ground'), hero: 0, hp: 1, flags: PF.GROUNDED, enemies: [] })); await wait(66); far = Math.max(far, q.x - T.x); }
+  check('its floor carries whoever walks there', far > 4 && (hub.troubles.get('moved too far') || 0) === was, far.toFixed(1) + ' m, ' + ((hub.troubles.get('moved too far') || 0) - was) + ' refused');
   check('nobody honest was sent away', [B, D].every((b) => b.ws.readyState === 1));
 } catch (err) { check('no crash', false, err && err.stack); }
 for (const b of [...all]) b.bye();

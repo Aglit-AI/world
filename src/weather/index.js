@@ -16,9 +16,9 @@ import { G, on, emit, clamp01, damp, heightAt, slopeAt } from '../core.js';
 import { WEATHER } from '../data.js';
 import { resolveCircle } from '../world.js';
 import { weatherAt, snowlineAt, seasonOf, SLOT_HOURS } from './forecast.js';
+import { nameAt } from '../daylight/blend.js';
 
 const OWN_T = 41.5;                 // the timer we keep world.js on; an odd number nobody else uses, so we know our own
-const RAIN = { rain: 0.8, storm: 1 };
 const PETAL_LAND = { meadow: 1, highlands: 0.55, marsh: 0.3 };
 
 let scene = null, camera = null, renderer = null, ready = false;
@@ -154,7 +154,7 @@ function drive(env) {
   const fc = weatherAt(env.biome, G.time.day, G.time.hours);
   wx.intensity = fc.intensity; wx.next = fc.next; wx.blend = fc.blend; wx.front = fc.front; wx.season = fc.season;
   wx.snowline = snowlineAt(G.time.day, G.time.hours);
-  let want = fc.id;
+  let want = nameAt(fc.id, fc.next, fc.k);                              // the rules change with the first drops; the sky is on its way before
   const y = G.player && G.player.pos ? G.player.pos.y : 0;
   if (want === 'rain' && y > wx.snowline) want = 'snow';                 // up high, the rain falls as snow
   if (fc.season.i !== lastSeason) { const was = lastSeason; lastSeason = fc.season.i; if (was >= 0) emit('weather:season', { season: fc.season.id, name: fc.season.name }); }
@@ -181,15 +181,15 @@ export function update(dt) {
   if (!live) return;
   if (env.biome) drive(env);
   wx.leading = leading;
-  const w = env.show && WEATHER[env.show.weather] ? env.show.weather : env.weather;        // what the own world shows wins for the eye
+  const m = env.mix; if (!m) return;                                    // the picture's amounts (daylight/): never the name
   const outdoors = !env.indoors;
-  const rainNow = (RAIN[w] || 0) * (leading ? 0.55 + 0.45 * wx.intensity : 1) * (outdoors ? 1 : 0);
+  const rainNow = m.rain * (leading ? 0.55 + 0.45 * wx.intensity : 1) * (outdoors ? 1 : 0);
   wx.rain = damp(wx.rain, rainNow, 0.6, dt);
-  wx.snow = damp(wx.snow, w === 'snow' ? 1 : 0, 0.4, dt);
-  const clear = w === 'clear' ? 1 : 0;
+  wx.snow = damp(wx.snow, m.snow, 0.6, dt);
+  const clear = m.clear;
   const cloud = clamp01(1 - (env.wetness || 0) * 1.5);
   wx.golden = damp(wx.golden, clear * cloud * Math.max(hourNear(h, 18.2, 1.6), 0.6 * hourNear(h, 6.6, 1.0)), 0.5, dt);
-  const day = h > 6.2 && h < 18.8 ? 1 : 0;
+  const day = clamp01((h - 6) / 0.6) * clamp01((19 - h) / 0.6);
   const breeze = clamp01(Math.hypot(env.windX || 0, env.windZ || 0) / 0.9);
   const se = wx.season || seasonOf(G.time.day);
   wx.petals = damp(wx.petals, clear * day * (PETAL_LAND[env.biome] || 0) * se.petals * (0.5 + 0.5 * breeze) * (outdoors ? 1 : 0), 0.3, dt);
@@ -198,11 +198,11 @@ export function update(dt) {
 
   // puddles: near the hero, filling with wetness, rings while it rains
   const p = G.player && G.player.pos;
-  const pudOn = outdoors && wx.puddles > 0.08 && w !== 'snow' && env.biome !== 'peak';
+  const pudOn = outdoors && wx.puddles > 0.08 && m.snow < 0.95 && env.biome !== 'peak';
   puddles.visible = pudOn;
   if (pudOn && p) {
     placePuddles(p.x, p.z);
-    pudU.uWet.value = Math.min(1, wx.puddles * 1.4); pudU.uRain.value = Math.min(1, wx.rain * 1.3);
+    pudU.uWet.value = Math.min(1, wx.puddles * 1.4) * (1 - m.snow); pudU.uRain.value = Math.min(1, wx.rain * 1.3);
     pudU.uTime.value += dt; pudU.uLight.value = 0.35 + 0.65 * clamp01(env.light === undefined ? 1 : env.light);
   }
 

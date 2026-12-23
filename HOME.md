@@ -6,14 +6,14 @@ Units are metres. North is -z.
 
 ## 1. Fiction and terms
 
-Wardens once kept a meadow beside every great lamp. Lamplight soaks into such ground for years and leaves it *lampsoft*: it moves under a
-patient hand and stays where it is put. Lanternrest's meadow, on the bluff south of the village, has had no keeper since the lamps failed.
+Wardens once kept a meadow beside every great dwamp. Lamplight soaks into such ground for years and leaves it *lampsoft*: it moves under a
+patient hand and stays where it is put. Dwampville's meadow, on the bluff south of the village, has had no keeper since the dwamps failed.
 The pink slimes moved in. Now it is yours to look after.
 
 | Term | Meaning |
 |---|---|
 | **Lamplea** | the homestead: one 60 x 72 m lot |
-| **Tending Post** | the lamp post at the gate; interact to start tending |
+| **Tending Post** | the dwamp post at the gate; interact to start tending |
 | **Tending** | the shaping and building view (raised camera, pointer) |
 | **Lift, Sink, Shelf, Ease, Slope** | raise, lower, terrace, smooth, ramp |
 | **Trail, Pool, Brook** | path paint, pond, river |
@@ -42,7 +42,7 @@ daily chores, no ratings, no crafting bench.
 
 ## 3. Player flow
 
-1. A marker on the map and a one-time toast when the hero first enters the village: "The old lamp meadow south of the village has no keeper."
+1. A marker on the map and a one-time toast when the hero first enters the village: "The old dwamp meadow south of the village has no keeper."
 2. At the Tending Post: prompt **Tend**. The camera rises, the pointer appears, three short hints are shown once.
 3. First visit offers *Start with a cottage* (small preset house, trail and pool in one undoable step) or *Start empty*.
 4. Shape land, draw water, place a house, change its bays and colours, furnish it.
@@ -84,6 +84,9 @@ waterfall without any extra tool.
 0.84 and 0.96 rad can be neither walked nor climbed. Inside the lot `slopeAt` therefore samples +-0.5 m and returns 0.97 for anything between
 0.84 and 0.97. Every bank is then walkable or climbable and no pit can hold the hero. **CHECK this first**, with pits of 1, 1.25, 2, 3 and 6 m,
 straight and diagonal, before building anything on top.
+
+Ground under walls, floors and ramps the player raised at home (`src/raise/`) stays as it is: `plot.setGuard` refuses the change and the
+preview says why. Undo and redo are not asked.
 
 ## 5. Water
 
@@ -154,9 +157,9 @@ placed again.
 | | Honeycomb Larder, Tea Tray (stands on tables) | materials |
 | Store | Crate, Barrel, Sack, Boot Rack | Known |
 | | Shard Case, Coffer Shelf | first Hollow Shards, first coffer |
-| Light | Lantern, Post Lamp, Lamp Moth Jar | Known |
-| | Skyglass Window Lamp, Puff-spore Lantern | materials |
-| | Little Waylamp | light three Waylamps |
+| Light | Lantern, Post Dwamp, Dwamp Moth Jar | Known |
+| | Skyglass Window Dwamp, Puff-spore Lantern | materials |
+| | Little Waydwamp | light three Waydwamps |
 | Garden | round tree, pine, bush, flowering bush, two flower beds, fern, grass tuft, mushrooms, stones, stepping stones | Known |
 | | Shellback Planter, Mothlight Trellis, twisted tree | materials |
 | Edges | Wood Fence, Gate, Hedge, Low Stone Wall | Known |
@@ -361,3 +364,18 @@ Small additions so that hand, Bring panel and The Creator share this one plot. N
 * **Bring is the one list, Hand is the one hand.** Bring already lists every entry of `ITEMS_HOME` (group names from `GROUPS_HOME`) and every house of `HOMES`, with search, limits, turning, sizes and one undo step each. It starts to show the catalogue as soon as `decor.js` exports `rebuild`. Hand chooses, drags, turns, sizes, copies and removes any row of `items`. Please do not register a second list or hand; a `furnish` tool only for tables, walls and rooms is fine.
 * For pictures and the ghost in the hand, `decor.js` may export `figure(type, tint = 0)` -> a new `THREE.Object3D` standing at the origin, front along +z. Without it a card shows an icon and the ring alone marks the place.
 * New calls: `home.attach(name, module)`, `home.take`, `home.setUndo`, `home.undoOwn/redoOwn`, `home.canUndo/canRedo`, `home.touched()`; `items { set, del, put }` in `plot.js`; optional tool fields of `tend.registerTool`: `own`, `sizeLabel`, `bad`, `radius`, `take`, `pad`, `back`; `tend.use(id)`, `tend.setSize(v)`, `tend.hush()`.
+
+## Guests (2026-12-22, src/visit/, server/visits.mjs)
+
+- **Invite** is a labelled button at your house and in the list of players (also beside each name). The window shows the players of
+  this world, a field for a name, **Invite everybody nearby** (60 m), your eight-letter code and the people of the island. A hint
+  tells a new player once.
+- The invited player sees a card with **Accept** (Enter) and **Not now** for a minute. Accepting brings them to your gate, the house
+  is drawn with `home.show(slice, { readOnly: true, name })`, and everybody in it sees each other move. **Leave** or the home button
+  brings them back to where they were. A code also works from another open world, which the guest then joins.
+- **Up to seven guests at once**, which is everybody else a world holds (eight players). `node server/visitcheck.mjs PORT` measures it.
+- Your changes reach guests about two seconds later. The house stays open while you play in that world, also when you go out.
+- The server checks a house like the save does and keeps nothing of it. Players you muted cannot invite you.
+- **Not shown to guests:** your own designs (item numbers from 10000), your creatures and your mood of sky.
+- **People of the island** (`src/home/townsfolk.js`, walked by `life.js`): eight neighbours without a quest or shop. Up to four visit
+  by day and four live here, turning in at night. Kept in `G.world.homefolk`. They are seen only by you.

@@ -32,9 +32,11 @@ const server = http.createServer({ maxHeaderSize: 4096, headersTimeout: 5000, re
     let job = null; try { job = JSON.parse(raw); } catch { /* answered below */ }
     if (!good(job)) { end(400, {}); return; }
     res.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' });
-    const how = await engine.say({ system: job.system, turns: job.turns, text: job.text, max: Math.min(Number(job.max) || 110, 200), temperature: job.temperature >= 0 && job.temperature <= 1 ? job.temperature : 0.7 }, { signal: stop.signal, onText: (text) => res.write(JSON.stringify({ text }) + '\n') });
-    res.end(JSON.stringify({ end: how }) + '\n');
+    let why = '';
+    const how = await engine.say({ system: job.system, turns: job.turns, text: job.text, max: Math.min(Number(job.max) || 110, 200), temperature: job.temperature >= 0 && job.temperature <= 1 ? job.temperature : 0.7 }, { signal: stop.signal, onWhy: (w) => { why = w; }, onText: (text) => res.write(JSON.stringify({ text }) + '\n') });
+    res.end(JSON.stringify(why ? { end: how, why } : { end: how }) + '\n');
   } catch { res.destroy(); } finally { clearTimeout(late); busy = false; }
 });
+setInterval(() => engine.warm(), 45000).unref();            // the helper lets the model go after 90 quiet seconds: it never gets that quiet here
 server.listen(port, host, () => { console.log('Reply service on ' + host + ':' + server.address().port); engine.status(); });
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { engine.close(); process.exit(0); });

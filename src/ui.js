@@ -23,6 +23,7 @@ import {
   QUEST_OBJECT_MAP,
 } from './data.js';
 import { faceOf, onFace } from './anime/portraits.js';
+import { canParry, kitOf, weaponTypeOf, weaponTypes } from './arms.js';
 import * as login from './account.js';
 
 const HAS_DOM = typeof document !== 'undefined';
@@ -118,6 +119,7 @@ const GLYPHS = {
   bow: 'o:M7.5 2.5c9 3.5 9 15.5 0 19|s:M7.5 2.5c9 3.5 9 15.5 0 19|l:M7.5 2.5v19M2.5 12h18.5M21 12l-3.2-2.5M21 12l-3.2 2.5',
   focus: 'l:M3.5 15.5c3-6 11-10 17-7|a@12,12,5.2|b@19.5,7.5,1.8|w:M9.6 10.6c.6-1 1.6-1.6 2.8-1.6',
   glaive: 'l:M4 20 15 9|a:M14 3.5c4 .2 6.5 2.8 6.5 6.6-2.6-1.8-5-1.6-7 .4l-2.6-2.6c1.4-1.2 2.6-2.6 3.1-4.4z',
+  spear: 'l:M3.500 20.500 14.500 9.500|a:M21.500 2.500l-2.600 7-4.600.200.200-4.600z|l:M11.500 9.500l3 3',
   charm: 'l:M7 3.5c1.5 3.5 3 5.5 5 6.5 2-1 3.5-3 5-6.5|a:M12 9.5c2.6 2.8 4.5 4.8 4.5 7.2a4.5 4.5 0 0 1-9 0c0-2.4 1.9-4.4 4.5-7.2z',
   sigil: 'a@12,12,8.5|l:M12 6.5v11M7.2 9.2l9.6 5.6M16.8 9.2l-9.6 5.6',
   // currencies
@@ -129,6 +131,10 @@ const GLYPHS = {
   recipe: 'b:M6 3h9l4 4v14H6z|l:M9.2 11h6.6M9.2 14.5h6.6M9.2 18h4|a:M15 3v4h4z',
   // materials
   ore: 'a:M4 16l3.5-8L13 5l6 4.5L21 17l-6 3.5H7.5z|l:M7.5 8l4 5 7.5-3.5M11.5 13 7.5 20.5M11.5 13 21 17',
+  log: 'a:M4.5 10.5 15 5.5l4.5 6.5L9 17.5z|b@6.8,14,3.6|l:M6.8 12.2a1.8 1.8 0 1 1-.1 0M12 8.6l4.6-2.2M12.6 13.6l4.4-2.2',
+  stick: 'o:M5 19 17 5M9 18 20 11M11 12 9 7|s:M5 19 17 5M9 18 20 11M11 12 9 7',
+  seed: 'a:M12 21c-4-1.8-6-4.6-6-8 0-2.6 2.6-4.4 6-4.4s6 1.8 6 4.4c0 3.4-2 6.2-6 8z|b:M12 8.6c0-3 1.6-5 5-5.6 0 3.4-1.8 5.4-5 5.6z|w:M9 12.5c.2 1.8.8 3 1.8 4.2',
+  axe: 'o:M6 20.5 15.5 6|s:M6 20.5 15.5 6|b:M12.4 3.6c3.6-1 6.8.6 8.4 4.4-2 .4-3.2 1.4-4 3.2l-5-3.4z',
   ingot: 'a:M6.5 8.5h11L21 17H3z|b:M6.5 8.5h11l-1.6-3H8.1z',
   core: 'a@12,12,8|b@12,12,3.6|l:M12 4v3.5M12 16.5V20M4 12h3.5M16.5 12H20',
   crown: 'a:M3.5 18l-1-10 5.5 4.5L12 5l4 7.5L21.5 8l-1 10z|l:M3.5 18h17',
@@ -180,6 +186,7 @@ const GLYPHS = {
   map: 'b:M3.5 6l5.5-2 6 2 5.5-2v14l-5.5 2-6-2-5.5 2z|l:M9 4v14M15 6v14',
   pause: 'a:M7 5h3.4v14H7zM13.6 5H17v14h-3.4z',
   bag: 'a:M5 9.5h14l1 9.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z|l:M8.5 9.5V7a3.5 3.5 0 0 1 7 0v2.5',
+  saw: 'l:M12 3.5v11M12 19.3v.4',
   quest: 'b:M6 3.5h12v17l-6-3.5-6 3.5z|l:M9.5 8h5M9.5 11.5h5',
   hero: 'a@12,8,4|a:M4.5 20.5c.6-4.4 3.6-7 7.5-7s6.9 2.6 7.5 7z',
   star: 'a:M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z',
@@ -245,6 +252,8 @@ function icon(key, color, name, cls) {
   return '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true"' +
     (color ? ' style="--ic:' + color + '"' : '') + '>' + m + '</svg>';
 }
+export { icon };
+export const refreshMenu = () => { if (menu.id) renderMenuBody(false); };
 /** Icon for any inventory ref, coloured by rarity (elements keep their own colour). */
 function refIcon(ref, info) {
   info = info || core.refInfo(ref);
@@ -298,7 +307,8 @@ function portrait(model, bg, key) {
   return svg;
 }
 /** The hero's picture taken from its real model; the drawn head stands in until there is one. */
-const heroPortrait = (id) => { const f = faceOf(id); return f ? '<img class="portrait" src="' + f + '" alt="" draggable="false">' : portrait(HEROES[id].model, HEROES[id].colors.primary, 'h_' + id).replace('<svg ', '<svg data-face="' + id + '" '); };
+import { rosterPortrait, chosen as titleChoice, nameError } from './anime/titlepick.js';
+export const heroPortrait = (id) => { const f = (G.mode !== 'title' && id === G.player.heroId && rosterPortrait(G.world.shape?.s)) || faceOf(id); return f ? '<img class="portrait" src="' + f + '" alt="" draggable="false">' : portrait(HEROES[id].model, HEROES[id].colors.primary, 'h_' + id).replace('<svg ', '<svg data-face="' + id + '" '); };
 onFace((id) => { for (const n of document.querySelectorAll('svg[data-face="' + id + '"]')) n.outerHTML = heroPortrait(id); });
 
 // -----------------------------------------------------------------------------
@@ -542,8 +552,7 @@ function buildHud() {
     const c = e.target.closest('.pchip');
     if (!c || G.mode !== 'play') return;
     e.preventDefault();
-    const n = 'switch' + (+c.dataset.i + 1);
-    call('input', 'setVirtualButton', n, true); call('input', 'setVirtualButton', n, false);
+    openMenu('character');
   });
   buildWorldLayer();
   bindStick();
@@ -583,9 +592,9 @@ function rebuildParty() {
   for (let i = 0; i < m.length; i++) {
     const def = HEROES[m[i]];
     hud.members.push(m[i]);
-    h += '<button class="pchip" data-i="' + i + '" style="--hc:' + def.colors.ui + '"><span class="pchip-port">' + heroPortrait(m[i]) +
+    h += '<button class="pchip" aria-label="Character and saves" title="Character and saves (C)" style="--hc:' + def.colors.ui + '"><span class="pchip-port">' + heroPortrait(m[i]) +
       '<i class="pchip-cd"></i></span><span class="pchip-el">' + icon(def.element, elemColor(def.element)) + '</span>' +
-      '<kbd>' + (i + 1) + '</kbd><span class="pchip-hp"><i></i></span><span class="pchip-en"><i></i></span></button>';
+      '<kbd>C</kbd><span class="pchip-hp"><i></i></span><span class="pchip-en"><i></i></span></button>';
   }
   hud.chipBox.innerHTML = h;
   const nodes = hud.chipBox.children;
@@ -623,7 +632,7 @@ function objLabel(o) {
     }
     case 'boss': return 'Defeat ' + (BOSSES[o.boss] ? BOSSES[o.boss].name : 'the boss');
     case 'collect': return 'Gather ' + (ITEMS[o.item] ? ITEMS[o.item].name : o.item);
-    case 'activate': return 'Light the ' + (WAYPOINT_MAP[o.waypoint] ? WAYPOINT_MAP[o.waypoint].name : 'Waylamp');
+    case 'activate': return 'Light the ' + (WAYPOINT_MAP[o.waypoint] ? WAYPOINT_MAP[o.waypoint].name : 'Waydwamp');
     case 'shrine': return 'Solve the ' + (SHRINE_MAP[o.shrine] ? SHRINE_MAP[o.shrine].name : 'shrine');
     case 'interact': return QUEST_OBJECT_MAP[o.target] ? QUEST_OBJECT_MAP[o.target].prompt + ': ' + QUEST_OBJECT_MAP[o.target].name : 'Investigate';
     case 'cook': return 'Cook ' + (o.recipe && RECIPES[o.recipe] ? ITEMS[RECIPES[o.recipe].result[0]].name : 'dishes');
@@ -631,6 +640,7 @@ function objLabel(o) {
     case 'shards': return 'Collect Hollow Shards';
     case 'loom': return 'Raise the Skyloom to level ' + o.level;
     case 'chests': return 'Open chests';
+    case 'flag': return o.label;
     default: return 'Objective';
   }
 }
@@ -665,7 +675,7 @@ function updateHud(dt) {
   const heroId = core.activeHeroId(), hero = G.party.heroes[heroId], def = HEROES[heroId];
   if (!hero || !def) return;
 
-  const vNm = G.sys.names ? G.sys.names.nameOf(heroId) : def.name;   // the name the player gave this hero (wardrobe/name.js)
+  const vNm = G.sys.shapes?.KIND[G.world.shape?.s]?.name || (G.sys.names ? G.sys.names.nameOf(heroId) : def.name);   // the name the player gave this hero (wardrobe/name.js)
   if (hud.vHero !== heroId || hud.vNm !== vNm) {       // active hero changed: swap names, icons, colours (rare)
     hud.vHero = heroId; hud.vNm = vNm;
     const ec = elemColor(def.element);
@@ -865,14 +875,14 @@ function refreshTracker() {
 
 const HINTS = {
   kbm: {
-    ground: [['WASD', 'Move'], ['Space', 'Jump'], ['Shift', 'Dash'], ['Click', 'Attack']],   // skills show their keys on their own buttons
+    ground: [['WASD', 'Move']],   // attack, parry, dodge, jump and the skills show their keys on their own buttons
     climb: [['WASD', 'Climb'], ['Space', 'Leap'], ['X', 'Let go']],
     glide: [['WASD', 'Steer'], ['X', 'Fold the Windkite']],
     swim: [['WASD', 'Swim'], ['Shift', 'Swim fast']],
     air: [['Space', 'Windkite'], ['LMB', 'Plunge']],
   },
   gamepad: {
-    ground: [['L', 'Move'], ['A', 'Jump'], ['B', 'Dash'], ['X', 'Attack']],
+    ground: [['L', 'Move']],
     climb: [['L', 'Climb'], ['A', 'Leap'], ['L3', 'Let go']],
     glide: [['L', 'Steer'], ['L3', 'Fold the Windkite']],
     swim: [['L', 'Swim'], ['B', 'Swim fast']],
@@ -975,6 +985,7 @@ function updateMinimap() {
   if (!ctx) return;
   ctx.setTransform(miniDpr, 0, 0, miniDpr, 0, 0);
   ctx.clearRect(0, 0, S, S);
+  if (G.sys.earth) G.sys.earth.mini(ctx, S, ppm, yaw);   // land and sea beyond the island
   const cy = Math.cos(yaw), sy = Math.sin(yaw), w = G.world, R2 = (MINI_RANGE + 12) * (MINI_RANGE + 12);
 
   for (let i = 0; i < SHRINES.length; i++) {
@@ -1083,6 +1094,9 @@ function buildWorldLayer() {
     RING_ST.toFixed(2) + '" stroke-dashoffset="0"/></svg>';
   for (let i = 0; i < FLOAT_MAX; i++) h += '<div class="flt"></div>';
   L.innerHTML = h;
+  wl.playerTag = document.createElement('div');
+  wl.playerTag.className = 'traveler-tag';
+  L.append(wl.playerTag);
   const kids = L.children;
   let k = 0;
   wl.reticle = kids[k++];
@@ -1127,8 +1141,20 @@ function updateFloats(dt) {
   }
 }
 
+/** Bars keep below the row of top buttons, and a great foe's bar stays in sight when you stand right under it. */
+const topRow = { left: 1e9, bottom: 0, w: 0, t: 0 };
+function measureTopRow() {
+  if (ui.frame < topRow.t && topRow.w === ui.vw) return; topRow.t = ui.frame + 30; topRow.w = ui.vw;
+  const el = document.querySelector('.hud-btns'), r = el && el.getBoundingClientRect(); topRow.left = r && r.width > 0 ? r.left : 1e9; topRow.bottom = r && r.width > 0 ? r.bottom : 0;
+}
+function barTop(e) {
+  const tall = e.elite ? ui.vh * 0.064 : ui.vh * 0.035, under = _px + ui.vh * 0.09 > topRow.left ? topRow.bottom + ui.vh * 0.012 : 0;
+  if (under ? _py - tall < under : e.elite && _py < tall) _py = under + tall;
+}
 function updateEnemyBars() {
-  const en = G.enemies, p = G.player.pos, fr = ui.frame, R2 = C.BAR_RANGE * C.BAR_RANGE;
+  measureTopRow();
+  const hurt_ = G.sys.townlife ? G.sys.townlife.bars : null, en = hurt_ && hurt_.length ? G.enemies.concat(hurt_) : G.enemies;      // villagers who are hurt (src/townlife)
+  const p = G.player.pos, fr = ui.frame, R2 = C.BAR_RANGE * C.BAR_RANGE;
   const target = G.player.targetId, lock = G.player.lockOn;
   let reticleOn = false;
   for (let i = 0; i < en.length; i++) {
@@ -1145,7 +1171,8 @@ function updateEnemyBars() {
     const hurt = e.hp < e.maxHp || (e.shield && e.shield.hp < e.shield.maxHp);
     if (!e.aggro && !hurt) continue;
     if (!project(e.x, top + 0.35, e.z)) continue;
-    if (_px < -80 || _px > ui.vw + 80 || _py < -40 || _py > ui.vh + 40) continue;
+    if (_px < -80 || _px > ui.vw + 80 || (_py < -40 && !e.elite) || _py > ui.vh + 40) continue;
+    barTop(e);
     // find this enemy's slot, or take a free one
     let slot = null, free = null;
     for (let s = 0; s < EBAR_MAX; s++) {
@@ -1189,13 +1216,13 @@ function updateEnemyBars() {
   setOp(wl.reticle, reticleOn ? 1 : 0);
 }
 
-const MARK_ICON = { quest: ['quest', '#ffc83a'], turnin: ['check', '#3fd0c0'], shop: ['glint', '#ff8fb0'] };
+const MARK_ICON = { quest: ['quest', '#ffc83a'], turnin: ['check', '#3fd0c0'], shop: ['glint', '#ff8fb0'], saw: ['saw', '#ff5a4a'] };      // saw: they saw a killing (src/townlife)
 function updateNpcTags() {
   const npcs = G.npcs, p = G.player.pos, fr = ui.frame;
   let used = 0;
   for (let i = 0; i < npcs.length && used < NTAG_MAX; i++) {
     const n = npcs[i];
-    if (n.visible === false) continue;
+    if (n.visible === false || n.down) continue;
     const dx = n.x - p.x, dz = n.z - p.z, d2 = dx * dx + dz * dz;
     const bark = n.bark && n.bark.t > 0 && n.bark.text ? n.bark.text : '';
     if (d2 > 3600 || (d2 > 144 && !n.marker && !bark)) continue;
@@ -1206,7 +1233,7 @@ function updateNpcTags() {
     const t = ntags[used++];
     t.seen = fr;
     if (t.npc !== n) { t.npc = n; setTxt(t.name, def ? def.name : ''); }
-    const mk = n.marker || '';
+    const mk = n.saw ? 'saw' : n.marker || '';
     if (t.markKey !== mk) { t.markKey = mk; t.mark.innerHTML = MARK_ICON[mk] ? icon(MARK_ICON[mk][0], MARK_ICON[mk][1]) : ''; setShow(t.mark, !!MARK_ICON[mk]); }
     if (t.barkTxt !== bark) { t.barkTxt = bark; if (bark) setTxt(t.bark, bark); setCls(t.bark, 'on', !!bark); }
     setCls(t.name, 'on', d2 < 100);
@@ -1252,6 +1279,15 @@ function updateStamina(dt) {
 function updateWorldLayer(dt) {
   if (!beginProjection()) return;
   updateFloats(dt);
+  const p = G.player.pos, net = G.sys.net;
+  const height = G.sys.shapes?.avatar()?.tall || HEROES[G.player.heroId]?.model.height || 1.7;
+  const showName = G.mode === 'play' && project(p.x, p.y + height + (G.player.ride ? 1.15 : 0.24), p.z);
+  wl.playerTag.hidden = !showName;
+  if (showName) {
+    const name = net?.live ? net.name : login.account.name || (G.sys.names?.playerName() || 'Traveler') + '#TRAV';
+    if (wl.playerTag.textContent !== name) wl.playerTag.textContent = name;
+    setTx(wl.playerTag, 'translate3d(' + r2(_px) + 'px,' + r2(_py) + 'px,0) translate(-50%,-100%)');
+  }
   if (G.mode === 'play') { updateEnemyBars(); updateNpcTags(); }
   updateBeacon();
   updateStamina(dt);
@@ -1268,7 +1304,7 @@ export function rich(text) {
     const names = new Set();
     for (const set of [NPCS, HEROES, BOSSES, ITEMS, BIOMES]) for (const id in set) if (set[id].name) names.add(set[id].name);
     for (const w of WAYPOINTS) names.add(w.name);
-    names.add('Lanternrest').add('Mount Halcyon').add('Skyloom').add('Windkite').add('Warden Hall');
+    names.add('Dwampville').add('Mount Halcyon').add('Skyloom').add('Windkite').add('Warden Hall');
     const list = [...names].filter((n) => n.length > 3).sort((a, b) => b.length - a.length).map((n) => esc(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     nameRe = new RegExp('(?<![\\w&])(' + list.join('|') + ')(?!\\w)', 'g');
   }
@@ -1371,7 +1407,7 @@ function buildTitle() {
         '<circle cx="214" cy="40" r="2.5"/><circle cx="262" cy="22" r="3.5"/><circle cx="312" cy="48" r="2.5"/></svg>' +
       '<div class="title-logo">' + esc(GAME.title) + '</div>' +
       '<div class="title-sub">' + esc(GAME.subtitle) + '</div>' +
-      '<div class="title-btns"></div>' +
+      '<div class="title-actions"><div class="title-btns"></div></div>' +
     '</div>' +
     '<div class="title-ver">v' + esc(GAME.version) + ' · keyboard &amp; mouse, gamepad or touch</div>';
   title.btns = L.querySelector('.title-btns');
@@ -1385,15 +1421,25 @@ function buildTitle() {
     if (act === 'reload') { location.reload(); return; }
     if (act === 'enter' || act === 'local') { enterWorld(); return; }
     if (act !== 'signin') return;
+    login.rememberSignInName(titleChoice().name);
     login.signIn(b.dataset.provider).then((r) => {
       if (G.mode !== 'title' || r === 'leaving') return;
       if (r === 'in') enterWorld();
-      else { login.check().then(refreshTitle); emit('toast', { text: login.isLocal() ? 'Signing in is not connected here yet. Continue local works.' : 'Sign-in is not available right now. Please try again in a moment.', kind: 'warn' }); }
+      else { login.check().then(refreshTitle); emit('toast', { text: login.isLocal() ? 'Signing in is not connected here yet. You can play as a guest.' : 'Sign-in is not available right now. Please try again in a moment.', kind: 'warn' }); }
     });
   });
 }
 /** Open this player's journey: the saved one if there is one, otherwise a fresh start. */
-function enterWorld() {   // src/anime/opening.js
+async function enterWorld() {
+  if (title.saving) return;
+  if (login.account.state === 'in') {
+    title.saving = true;
+    const { name, tag } = titleChoice();
+    const ok = await login.saveName(name, tag);
+    title.saving = false;
+    if (!ok) return nameError(login.account.nameTaken ? 'That name is taken. Choose another name.' : 'Could not reserve that name. Check your connection or try another name.');
+    if (G.mode !== 'title' || titleChoice().name !== name || titleChoice().tag !== tag) return;
+  }
   try { if (!ui.hasSave && call('opening', 'begin', false)) return; startGame(ui.hasSave ? 'ui:continue' : 'ui:newGame'); } catch (err) { console.error('[ui] entering failed', err); }
   if (G.mode === 'title') stuckTitle();   // never a dead button: say so and offer a reload
 }
@@ -1417,7 +1463,7 @@ function refreshTitle() {
   if (!title.btns) return;
   try { ui.hasSave = ui.hasSave || !!core.getBootSave(); } catch (err) { /* storage unavailable */ }
   if (login.account.state === 'checking' && !title.asked) { title.asked = true; login.check().then(refreshTitle); }
-  title.btns.innerHTML = login.buttons(esc) +
+  title.btns.innerHTML = login.buttons(esc, ui.hasSave) +
     '<button class="btn big" data-act="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>';
   title.tipI = Math.floor(Math.random() * TIPS.length);
   title.tipT = 0;
@@ -1435,8 +1481,8 @@ function updateTitle(dt) {
 function buildDeath() {
   const L = ui.L.death;
   L.innerHTML = '<div class="death-card"><div class="death-lamp">' + icon('lamp', '#5a5280') + '</div>' +
-    '<h2>The lamps went dark…</h2><p class="death-sub"></p>' +
-    '<button class="btn big gold" data-act="respawn">' + icon('ember', '#fff8ea') + 'Rekindle at the last Waylamp</button></div>';
+    '<h2>The dwamps went dark…</h2><p class="death-sub"></p>' +
+    '<button class="btn big gold" data-act="respawn">' + icon('ember', '#fff8ea') + 'Rekindle at the last Waydwamp</button></div>';
   L.querySelector('button').addEventListener('click', () => {
     if (G.mode !== 'dead') return;
     click();
@@ -1447,7 +1493,7 @@ function buildDeath() {
 }
 function refreshDeath() {
   const wp = WAYPOINT_MAP[G.world.lastWaypoint];
-  ui.L.death.querySelector('.death-sub').textContent = '…but ' + (wp ? 'the ' + wp.name : 'a Waylamp') + ' still remembers your light.';
+  ui.L.death.querySelector('.death-sub').textContent = '…but ' + (wp ? 'the ' + wp.name : 'a Waydwamp') + ' still remembers your light.';
   call('input', 'exitPointerLock');
 }
 
@@ -1488,7 +1534,7 @@ const menu = {
   sel: { hero: null, pick: null, inv: null, useHero: null, quest: null, shop: 0, recipe: null, forge: null, mark: null },
 };
 const MENU_META = {
-  pause: ['Paused', 'pause'], map: ['Map', 'map'], character: ['Heroes', 'hero'], inventory: ['Satchel', 'bag'],
+  pause: ['Paused', 'pause'], map: ['Map', 'map'], character: ['Character', 'hero'], inventory: ['Satchel', 'bag'],
   quests: ['Journal', 'quest'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
@@ -1512,6 +1558,9 @@ export function openMenu(id, arg) {
     menu.returnTo = id === 'settings' && menu.id === 'pause' ? 'pause' : null;
     G.menu = id;
   } else { menu.pending = { id, arg }; return; }       // dialogue is still closing: open on the next play frame
+  if (id === 'character') {
+    menu.sel.hero = core.activeHeroId(); menu.sel.pick = null;
+  }
   menu.id = id;
   menu.arg = arg !== undefined ? arg : null;
   menu.pending = null;
@@ -1654,6 +1703,7 @@ function useText(use) {
   if (!use) return '';
   const who = use.target === 'party' ? 'the whole party' : 'one hero';
   const out = [];
+  if (use.plant) out.push('Plants a tree in the ground in front of you.');
   if (use.heal) out.push('Restores ' + pct(use.heal.frac) + ' of max HP + ' + use.heal.flat + ' to ' + who + '.');
   if (use.revive) out.push('Revives a fallen hero with ' + pct(use.revive) + ' HP.');
   if (use.buff) out.push(use.buff.name + ': ' + statLine(use.buff.stats) + ' for ' + fmtTime(use.buff.dur) + '.');
@@ -1668,8 +1718,8 @@ SCREENS.pause = { render() {
   const count = (o) => { let n = 0; for (const k in o) n++; return n; };
   let links = '';
   for (const j of JOURNAL) links += '<button class="btn" data-act="goto" data-arg="' + j + '">' + icon(MENU_META[j][1], 'var(--gold)') + MENU_META[j][0] + '</button>';
-  const keys = [['WASD', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['LMB', 'Attack · hold to charge'],
-    ['E', 'Skill'], ['Q', 'Ultimate'], ['1–4', 'Switch hero'], ['Tab', 'Potion · 5 for the next'], ['F', 'Interact'], ['X', 'Let go · fold kite'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe']];
+  const keys = [['WASD', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['LMB', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword, glaive or spear'],
+    ['E', 'Skill'], ['Q', 'Ultimate'], ['Tab', 'Potion · 5 for the next'], ['X', 'Change weapon (Shift + wheel) · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe']];
   let kh = '';
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
   return '<div class="pause"><div class="pause-col">' +
@@ -1677,6 +1727,7 @@ SCREENS.pause = { render() {
     (G.sys.net ? '<button class="btn big" data-act="together">' + icon('hero', 'var(--gold)') + 'Play together</button>' : '') +
     (G.sys.pet ? '<button class="btn big" data-act="pet">' + SLIME_IC + 'Your slime</button>' : '') +
     (G.sys.wardrobe ? '<button class="btn big" data-act="wardrobe">' + icon('hero', 'var(--gold)') + 'Wardrobe</button>' : '') +
+    (G.sys.village ? '<button class="btn big" data-act="villages">' + icon('lamp', 'var(--gold)') + 'Villages</button>' : '') +
     (G.sys.fishing ? '<button class="btn big" data-act="fishbook">' + icon('fish', 'var(--gold)') + 'Fish journal</button>' : '') +
     myWorldButton() +
     '<button class="btn big" data-act="goto" data-arg="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>' +
@@ -1685,7 +1736,7 @@ SCREENS.pause = { render() {
     '<div class="pause-links">' + links + '</div></div>' +
     '<div class="pause-side scroll" data-scroll="pause"><h4>The journey so far</h4><div class="facts">' +
     '<div><b>Day ' + G.time.day + '</b><span>' + fmtClock(G.time.hours) + ' · ' + fmtPlay(G.time.playSec) + ' played</span></div>' +
-    '<div><b>' + count(w.waypoints) + ' / ' + WAYPOINTS.length + '</b><span>Waylamps lit</span></div>' +
+    '<div><b>' + count(w.waypoints) + ' / ' + WAYPOINTS.length + '</b><span>Waydwamps lit</span></div>' +
     '<div><b>' + (w.shardsTotal || 0) + ' / ' + SHARDS.length + '</b><span>Hollow Shards</span></div>' +
     '<div><b>' + count(w.chests) + ' / ' + CHESTS.length + '</b><span>Chests opened</span></div>' +
     '<div><b>' + count(w.shrines) + ' / ' + SHRINES.length + '</b><span>Shrines solved</span></div>' +
@@ -1700,6 +1751,7 @@ ACT.together = () => { closeMenu(); emit('net:open', {}); };   // src/net/panel.
 function myWorldButton() { const w = G.sys.homemade; if (!w) return ''; const c = w.inside ? { ok: true } : w.canEnter(); return '<button class="btn big" data-act="myworld"' + (c.ok ? '' : ' disabled') + '>' + icon('lamp', 'var(--gold)') + (w.inside ? 'Back to the island' : 'My world') + (c.ok ? '' : '<small style="display:block;font-size:.72em;font-weight:500">' + esc(c.reason) + '</small>') + '</button>'; }
 ACT.myworld = () => { const w = G.sys.homemade; closeMenu(); if (w) { if (w.inside) w.leave(); else w.enter(); } };
 ACT.goto = (arg) => openMenu(arg);
+ACT.villages = () => { closeMenu(); setTimeout(() => G.sys.village && G.sys.village.open(), 60); };      // src/village/
 ACT.pet = () => { closeMenu(); if (G.sys.pet) G.sys.pet.openStyler(); };              // src/pet/styler.js
 ACT.fishbook = () => { closeMenu(); setTimeout(() => G.sys.fishing && G.sys.fishing.openBook(true), 60); };      // src/fishing/
 ACT.wardrobe = () => { closeMenu(); setTimeout(() => G.sys.wardrobe && G.sys.wardrobe.open(), 60); };      // src/wardrobe/panel.js, also on 7
@@ -1717,6 +1769,7 @@ const SETTINGS = [
   ['touchSize', 'Touch button size', 'choice', ['small', 'medium', 'large']], ['touchSide', 'Action buttons on', 'choice', ['right', 'left']],
   ['autoTarget', 'Auto-target the nearest foe', 'bool'], ['showFps', 'Show FPS', 'bool'],
   ['parryWindow', 'Parry and dodge timing', 'choice', ['strict', 'steady', 'gentle']], ['flashes', 'Flashes', 'choice', ['full', 'reduced']],
+  ['friendlyFire', 'Friendly fire', 'bool'],               // src/duel/: players who both have it on can hurt each other in a shared world
 ];
 function setSetting(key, value) {
   G.settings[key] = value;
@@ -1757,11 +1810,6 @@ ACT.fullscreen = () => {
 // ---- character ----
 function heroTabs(sel) {
   let h = '<div class="ctabs">';
-  for (const id of HERO_IDS) {
-    const hero = G.party.heroes[id], d = HEROES[id];
-    if (hero && hero.unlocked) h += '<button class="ctab' + (id === sel ? ' on' : '') + '" data-act="hero" data-arg="' + esc(id) + '" style="--hc:' + d.colors.ui + '">' + heroPortrait(id) + '<span>' + esc(G.sys.names ? G.sys.names.nameOf(id) : d.name) + '</span></button>';
-    else h += '<div class="ctab locked"><span class="ctab-q">?</span><span>Not yet met</span></div>';
-  }
   if (G.sys.pet) h += '<button class="ctab" data-act="pet" title="Change how your slime looks"><span class="ctab-slime">' + SLIME_IC + '</span><span>' + esc(G.sys.pet.getLook().name) + '</span></button>';
   return h + '</div>';
 }
@@ -1794,9 +1842,11 @@ function techCard(heroId, which) {
     '<p>' + esc(t.desc) + '</p>' + (lv > 1 ? '<p class="fine">Your weapon makes this hit ×' + core.skillScale(lv).toFixed(2) + ' as hard.</p>' : '') + '</div>';
 }
 function gearPicker(heroId, slot) {
-  const hero = G.party.heroes[heroId], d = HEROES[heroId];
-  let h = '<div class="picker-head"><button class="btn sm" data-act="pick" data-arg="">' + icon('back') + 'Back</button><b>Choose a ' + (slot === 'weapon' ? d.weaponType : slot) + '</b></div><div class="rows">';
-  const list = (slot === 'weapon' ? G.inv.weapons.filter((w) => WEAPONS[w.id] && WEAPONS[w.id].type === d.weaponType) : G.inv.relics.filter((r) => RELICS[r.id] && RELICS[r.id].slot === slot)).slice();
+  const hero = G.party.heroes[heroId];
+  const only = slot === 'weapon' ? menu.sel.wtype || '' : '';                 // any hero, any weapon (arms.js): the filter only shortens the list
+  let h = '<div class="picker-head"><button class="btn sm" data-act="pick" data-arg="">' + icon('back') + 'Back</button><b>Choose a ' + slot + '</b></div>' +
+    (slot === 'weapon' ? '<div class="segs">' + ['', ...weaponTypes()].map((t) => '<button class="seg' + (t === only ? ' on' : '') + '" data-act="wtype" data-arg="' + t + '" aria-pressed="' + (t === only) + '">' + (t ? icon(t) + cap(t) : 'All') + '</button>').join('') + '</div>' : '') + '<div class="rows">';
+  const list = (slot === 'weapon' ? G.inv.weapons.filter((w) => WEAPONS[w.id] && (!only || WEAPONS[w.id].type === only)) : G.inv.relics.filter((r) => RELICS[r.id] && RELICS[r.id].slot === slot)).slice();
   const defs = slot === 'weapon' ? WEAPONS : RELICS;
   list.sort((a, b) => defs[b.id].rarity - defs[a.id].rarity || b.level - a.level);
   const cur = slot === 'weapon' ? hero.weapon : hero.relics[slot];
@@ -1813,7 +1863,8 @@ function gearPicker(heroId, slot) {
 SCREENS.character = { render() {
   let id = menu.sel.hero;
   if (!id || !G.party.heroes[id] || !G.party.heroes[id].unlocked) id = menu.sel.hero = core.activeHeroId();
-  const hero = G.party.heroes[id], d = HEROES[id], s = core.heroStats(id), el0 = ELEMENTS[d.element];
+  const hero = G.party.heroes[id], d = HEROES[id], kit = kitOf(id), armed = weaponTypeOf(id), s = core.heroStats(id), el0 = ELEMENTS[d.element];
+  const creature = G.sys.shapes?.KIND[G.world.shape?.s];
   const rows = [['HP', fmtInt(Math.ceil(hero.hp)) + ' / ' + fmtInt(s.maxHp)], ['ATK', fmtInt(s.atk)], ['DEF', fmtInt(s.def)], ['Crit Rate', pct(s.crit, 1)], ['Crit Damage', '+' + pct(s.critDmg, 1)],
     [el0.name + ' Damage', '+' + pct(s.elem[d.element], 1)], ['Physical Damage', '+' + pct(s.physBonus, 1)], ['Energy Gain', pct(s.energyRate)], ['Healing', pct(s.healBonus)],
     ['Stamina Thrift', pct(s.staminaSave)], ['Cooldown Cut', pct(s.skillCdr)], ['Move Speed', pct(s.moveSpd)]];
@@ -1821,18 +1872,25 @@ SCREENS.character = { render() {
   for (const r of rows) sr += '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>';
   const side = menu.sel.pick ? gearPicker(id, menu.sel.pick)
     : '<h4>Gear</h4>' + gearCard(id, 'weapon') + gearCard(id, 'charm') + gearCard(id, 'sigil') + '<h4>Techniques</h4>' + techCard(id, 'skill') + techCard(id, 'ult') +
-      '<div class="card tech"><div class="tech-nm">' + esc(d.charged.name) + '</div><div class="tech-meta">Charged attack · hold Attack · ' + d.charged.stamina + ' stamina</div><p>' + esc(d.charged.desc) + '</p></div>';
+      '<div class="card tech"><div class="tech-nm">' + esc(kit.charged.name) + '</div><div class="tech-meta">Charged attack · hold Attack · ' + kit.charged.stamina + ' stamina</div><p>' + esc(kit.charged.desc) + '</p></div>';
   return '<div class="char">' + heroTabs(id) + '<div class="char-main scroll" data-scroll="cm" style="--hc:' + d.colors.ui + '">' +
-    '<div class="char-head"><div class="char-port">' + heroPortrait(id) + '</div><div><div class="char-name">' + esc(d.fullName) + '</div><div class="char-title">' + esc(d.title) + '</div>' + shapeButton() +
+    '<div class="char-head"><div class="char-port">' + heroPortrait(id) + '</div><div><div class="char-name">' + esc(creature?.name || d.fullName) + '</div><div class="char-title">' + esc(creature ? d.name + ' · ' + d.title : d.title) + '</div>' +
     (G.sys.wardrobe ? '<button class="btn" data-act="wardrobe">Wardrobe</button>' : '') +
-    '<div class="char-tags"><span class="chip">' + icon(d.element, el0.color) + el0.name + '</span><span class="chip">' + icon(d.weaponType, 'var(--gold)') + cap(d.weaponType) + '</span></div></div></div>' +
+    '<div class="char-tags"><span class="chip">' + icon(d.element, el0.color) + el0.name + '</span><span class="chip">' + icon(armed, 'var(--gold)') + cap(armed) + '</span><span class="chip">' + (canParry(armed) ? 'Parry or dodge' : 'Dodge') + '</span></div></div></div>' +
+    login.savePanel(esc) +
     '<div class="stats">' + sr + '</div><blockquote>“' + esc(d.quote) + '”</blockquote><p class="bio">' + esc(d.bio) + '</p></div>' +
     '<div class="char-side scroll" data-scroll="cs">' + side + '</div></div>';
 } };
-/** Being a creature: src/shapes/picker.js. */
-function shapeButton() { const s = G.sys.shapes, c = s && s.get(); return s ? '<button class="btn" data-act="shape">' + (c ? 'You are a creature: ' + esc(s.KIND[c.s].name) : 'Be a creature') + '</button>' : ''; }
-ACT.shape = () => { closeMenu(); setTimeout(() => G.sys.shapes && G.sys.shapes.openPicker(), 60); };
-ACT.hero = (arg) => { menu.sel.hero = arg; menu.sel.pick = null; renderMenuBody(false); };
+ACT.saveAccount = async (_, button) => {
+  if (!core.saveToStorage()) { toast('Could not save in this browser. Free some space before signing in.', 'warn'); return; }
+  button.disabled = true;
+  login.rememberSignInName(G.sys.names.playerName());
+  const result = await login.signIn(button.dataset.provider);
+  button.disabled = false;
+  if (result === 'in') { renderMenuBody(false); return; }
+  if (result !== 'leaving') toast('Sign-in unavailable. Your journey is saved in this browser.', 'warn');
+};
+ACT.wtype = (arg) => { menu.sel.wtype = arg || ''; renderMenuBody(false); };
 ACT.pick = (arg) => { menu.sel.pick = arg || null; renderMenuBody(false); };
 ACT.equip = (arg) => {
   const slot = menu.sel.pick, id = menu.sel.hero;
@@ -1868,7 +1926,7 @@ function invDetail(e) {
   if (e.kind === 'weapon') {
     const owner = core.equippedBy(e.inst.uid);
     h += '<div class="det-st">' + cap(d.type) + ' · ATK ' + core.weaponAtk(e.inst) + (d.sub ? '<br>' + statLine(d.sub, core.weaponSubMul(e.inst)) : '') + '</div>' +
-      (d.passive ? '<p><b>' + esc(d.passive.name) + '.</b> ' + esc(d.passive.text) + '</p>' : '') + '<p class="flavour">' + esc(d.desc) + '</p>' +
+      (d.passive ? '<p><b>' + esc(d.passive.name) + '.</b> ' + esc(d.passive.text) + '</p>' : '') + '<p class="flavour">' + esc(d.desc) + '</p>' + (G.sys.craft ? G.sys.craft.detailHtml(e) : '') +
       (owner ? '<div class="det-own">' + heroPortrait(owner) + 'Carried by ' + HEROES[owner].name + '</div>' : '<div class="det-btns"><button class="btn sm" data-act="isell" data-arg="one">Sell · ' + icon('glint', 'var(--gold)') + fmtInt(sellValue('weapon', e.id)) + '</button></div>');
   } else if (e.kind === 'relic') {
     const owner = core.equippedBy(e.inst.uid);
@@ -1907,7 +1965,7 @@ function invDetail(e) {
 function tileHtml(e, on, act) {
   const ref = e.kind === 'item' ? e.id : e.kind + ':' + e.id, owner = e.inst ? core.equippedBy(e.inst.uid) : null;
   return '<button class="tile' + (on ? ' on' : '') + '" data-act="' + act + '" data-arg="' + esc(e.key) + '" style="--rc:' + rarityColor(e.rarity) + '" title="' + esc(e.d.name) + '">' + refIcon(ref) +
-    (e.inst ? '' : '<b>×' + fmtInt(e.n) + '</b>') + (owner ? '<i class="tile-own">' + heroPortrait(owner) + '</i>' : '') + '</button>';
+    (e.inst ? (G.sys.craft ? G.sys.craft.tileBar(e) : '') : '<b>×' + fmtInt(e.n) + '</b>') + (owner ? '<i class="tile-own">' + heroPortrait(owner) + '</i>' : '') + '</button>';
 }
 SCREENS.inventory = { render() {
   const tab = menu.tab.inv, list = invEntries(tab);
@@ -1916,7 +1974,7 @@ SCREENS.inventory = { render() {
   let tabs = '', tiles = '';
   for (const t of INV_TABS) tabs += '<button class="seg' + (t[0] === tab ? ' on' : '') + '" data-act="itab" data-arg="' + t[0] + '">' + icon(t[2], 'var(--gold)') + '<span>' + t[1] + '</span></button>';
   for (const e of list) tiles += tileHtml(e, sel && e.key === sel.key, 'isel');
-  return '<div class="inv"><div class="inv-left"><div class="segs">' + tabs + '</div><div class="tiles scroll" data-scroll="inv">' + (tiles || '<div class="empty">Nothing here yet. The island is generous to the curious.</div>') + '</div></div>' +
+  return '<div class="inv"><div class="inv-left"><div class="segs">' + tabs + '</div>' + (G.sys.craft ? '<div>' + G.sys.craft.button() + '</div>' : '') + '<div class="tiles scroll" data-scroll="inv">' + (tiles || '<div class="empty">Nothing here yet. The island is generous to the curious.</div>') + '</div></div>' +
     '<div class="detail scroll" data-scroll="invd">' + invDetail(sel) + '</div></div>';
 } };
 function invSelected() { return invEntries(menu.tab.inv).find((e) => e.key === menu.sel.inv) || null; }
@@ -1994,7 +2052,7 @@ SCREENS.quests = { render() {
   }
   return '<div class="split"><div class="list scroll" data-scroll="ql"><h4>Main story</h4><div class="rows">' + (groups.main || '<div class="empty">—</div>') + '</div>' +
     '<h4>Side stories</h4><div class="rows">' + (groups.side || '<div class="empty">Folk around the island will have errands for a Warden.</div>') + '</div>' +
-    (cm ? '<h4>Today’s rounds</h4><div class="rows">' + cm + '</div><p class="fine">Collect your pay for finished rounds at the Warden Board in Lanternrest.</p>' : '') + '</div>' +
+    (cm ? '<h4>Today’s rounds</h4><div class="rows">' + cm + '</div><p class="fine">Collect your pay for finished rounds at the Warden Board in Dwampville.</p>' : '') + '</div>' +
     '<div class="detail scroll" data-scroll="qd">' + (sel ? questDetail(sel) : '<div class="empty">No quests yet.</div>') + '</div></div>';
 } };
 ACT.qsel = (arg) => { menu.sel.quest = arg; renderMenuBody(false); };
@@ -2032,6 +2090,7 @@ function mapMarkersHtml() {
   if (bc.has) h += mk(bc.x, bc.z, 'mk-obj', icon('lumen', '#ffe95e'), 'obj', 'Tracked objective');
   if (G.sys.home && G.sys.home.mapMark) { const q = G.sys.home.mapMark(); if (q) h += mk(q.x, q.z, 'mk-home go', q.icon, 'home', q.name + ' · click to go there'); }
   if (G.sys.worldboss) h += G.sys.worldboss.mapHtml(mk, icon);   // world foes (src/worldboss)
+  if (G.sys.village) h += G.sys.village.mapHtml(mk);              // player villages (src/village)
   if (G.sys.temples) h += G.sys.temples.mapHtml(mk, icon);       // temple doors (src/temples)
   if (G.sys.net) h += G.sys.net.mapHtml(mapPct);                 // friends and their pointers
   h += '<div class="mk-hero" style="left:' + mapPct(p.pos.x) + '%;top:' + mapPct(p.pos.z) + '%"><span style="transform:rotate(' + (Math.PI - p.yaw).toFixed(2) + 'rad)">' +
@@ -2045,8 +2104,8 @@ function mapSideHtml() {
   let card = '<div class="empty">Click anywhere to go there at once. Drag to pan, scroll or pinch to zoom.</div>';
   if (kind === 'wp' && WAYPOINT_MAP[id]) {
     const wp = WAYPOINT_MAP[id], lit = !!w.waypoints[id];
-    card = '<div class="q-type">Waylamp · ' + esc(BIOMES[wp.biome] ? BIOMES[wp.biome].name : '') + '</div><div class="q-name">' + esc(wp.name) + '</div>' +
-      (lit ? '<p>Its flame is steady. A Warden can step from one lit lamp to another.</p><div class="det-btns"><button class="btn gold" data-act="travel" data-arg="' + esc(id) + '">' + icon('lamp', '#fff8ea') + 'Travel</button></div>'
+    card = '<div class="q-type">Waydwamp · ' + esc(BIOMES[wp.biome] ? BIOMES[wp.biome].name : '') + '</div><div class="q-name">' + esc(wp.name) + '</div>' +
+      (lit ? '<p>Its flame is steady. A Warden can step from one lit dwamp to another.</p><div class="det-btns"><button class="btn gold" data-act="travel" data-arg="' + esc(id) + '">' + icon('lamp', '#fff8ea') + 'Travel</button></div>'
         : '<p>Dark for now. Find it and light it to travel here.</p>');
   } else if (kind === 'sh' && SHRINE_MAP[id]) {
     const s = SHRINE_MAP[id];
@@ -2073,7 +2132,7 @@ function mapSideHtml() {
   }
   const lg = (ic, col, label, n) => '<div>' + icon(ic, col) + '<span>' + label + '</span>' + (n !== undefined ? '<b>' + n + '</b>' : '') + '</div>';
   return '<div class="card map-card">' + card + '</div><h4>Legend</h4><div class="legend">' +
-    lg('lamp', '#ffc83a', 'Waylamps lit', count(w.waypoints) + ' / ' + WAYPOINTS.length) + lg('shrine', '#c08cff', 'Shrines solved', count(w.shrines) + ' / ' + SHRINES.length) +
+    lg('lamp', '#ffc83a', 'Waydwamps lit', count(w.waypoints) + ' / ' + WAYPOINTS.length) + lg('shrine', '#c08cff', 'Shrines solved', count(w.shrines) + ' / ' + SHRINES.length) +
     lg('camp', '#e8432e', 'Enemy camps cleared', count(w.campsEver) + ' / ' + CAMPS.length) + lg('chest', '#ffcf5a', 'Chests opened', count(w.chests) + ' / ' + CHESTS.length) +
     lg('shard', '#7f8fff', 'Hollow Shards found', (w.shardsTotal || 0) + ' / ' + SHARDS.length) + lg('boss', '#e8432e', 'Great foes') + lg('lumen', '#ffe95e', 'Tracked objective') + '</div>';
 }
@@ -2153,6 +2212,7 @@ SCREENS.map = {
     });
     v.el.addEventListener('pointercancel', up);
     v.el.addEventListener('pointerleave', up);
+    if (G.sys.earth) G.sys.earth.mount(body, closeMenu);   // the map of the whole world (src/earth/map.js)
     v.el.addEventListener('wheel', (e) => {
       e.preventDefault();
       const r = v.el.getBoundingClientRect();
@@ -2172,7 +2232,7 @@ ACT.center = () => mapCenterOn(G.player.pos.x, G.player.pos.z);
 ACT.gohome = () => { if (goHome()) closeMenu(); };
 ACT.travel = (arg) => {
   const res = call('quests', 'teleport', arg);
-  if (res && res.ok) { closeMenu(); toast('Stepped through to the ' + (WAYPOINT_MAP[arg] ? WAYPOINT_MAP[arg].name : 'Waylamp') + '.', 'info'); }
+  if (res && res.ok) { closeMenu(); toast('Stepped through to the ' + (WAYPOINT_MAP[arg] ? WAYPOINT_MAP[arg].name : 'Waydwamp') + '.', 'info'); }
   else result(res);
 };
 
@@ -2288,7 +2348,7 @@ SCREENS.cooking = { render() {
       '<div class="det-btns"><button class="btn gold' + (can >= 1 ? '' : ' dim') + '" data-act="cook" data-arg="1">' + icon('pot', '#fff8ea') + (it.type === 'potion' ? 'Brew' : 'Cook') + '</button>' +
       (can >= 2 ? '<button class="btn" data-act="cook" data-arg="' + Math.min(can, 5) + '">' + (it.type === 'potion' ? 'Brew' : 'Cook') + ' ×' + Math.min(can, 5) + '</button>' : '') + '</div>';
   }
-  return '<div class="split"><div class="list scroll" data-scroll="ck"><div class="rows">' + rows + '</div></div><div class="detail scroll" data-scroll="ckd">' + det + '</div></div>';
+  return '<div class="split"><div class="list scroll" data-scroll="ck">' + (G.sys.craft ? G.sys.craft.button('yours') : '') + '<div class="rows">' + rows + '</div></div><div class="detail scroll" data-scroll="ckd">' + det + '</div></div>';
 } };
 ACT.rsel = (arg) => { menu.sel.recipe = arg; renderMenuBody(false); };
 ACT.cook = (arg) => { result(call('quests', 'cook', menu.sel.recipe, +arg || 1)); renderMenuBody(false); };
@@ -2328,7 +2388,6 @@ SCREENS.forge = { render() {
 ACT.ftab = (arg) => { menu.tab.forge = arg; menu.sel.forge = null; renderMenuBody(false); };
 ACT.fsel = (arg) => { menu.sel.forge = arg; renderMenuBody(false); };
 ACT.fdesign = () => { if (G.sys.forgeUi) G.sys.forgeUi.open({ onClose: () => renderMenuBody(false) }); };
-ACT.fcare = (arg) => { if (G.sys.forgeUi) result(G.sys.forgeUi.care(+arg)); renderMenuBody(false); };
 ACT.fup = () => {
   const e = invEntries(menu.tab.forge).find((x) => x.key === menu.sel.forge);
   if (!e) return;
@@ -2592,6 +2651,7 @@ function onHit(e) {
   }
   if (e.blocked) { if (floatBudget-- > 0) spawnFloat('Immune', e.x, e.y, e.z, 'lbl', '#d8cfb8', 0.9, 0.7); return; }
   if (!G.settings.dmgNumbers || !(e.amount >= 0.5) || floatBudget-- <= 0) return;
+  if (G.sys.timing && G.sys.timing.numbers(e)) return;       // the answer combo counts its own (src/timing/tally.js)
   const big = e.crit ? 1.4 : e.kind === 'reaction' ? 1.15 : e.kind === 'dot' ? 0.8 : 1;
   spawnFloat(fmtInt(Math.round(e.amount)), e.x, e.y, e.z, 'dmg' + (e.crit ? ' crit' : '') + (e.shield ? ' ward' : ''), elemColor(e.element), big, e.crit ? 1.05 : 0.85);
 }
@@ -2646,6 +2706,9 @@ function bindEvents() {
   on('shield:break', (e) => { if (e && G.mode === 'play') spawnFloat('Shield broken!', e.x, e.y + 0.4, e.z, 'react', elemColor(e.element), 1.1, 1.2); });
   on('shield:gain', () => { if (hud.vWard) retrigger(hud.vWard, 'gain'); });
   on('shield:lost', (e) => { if (e && e.broken && G.mode === 'play') floatAtHero('Ward broken', 'lbl', '#bfefff', 1, 1); });
+  on('townlife:hurt', (e) => { if (G.mode === 'play') spawnFloat(fmtInt(e.d), e.x, e.y, e.z, 'dmg' + (e.crit ? ' crit' : ''), elemColor('none'), e.crit ? 1.4 : 1, 0.85); });      // my blow at a villager (src/townlife)
+  on('duel:seen', (e) => { if (G.mode === 'play') spawnFloat(e.text, e.x, e.y, e.z, 'lbl', e.color, 1, 1); });      // how my blow on another player ended
+  on('settings:changed', (e) => { if (e && e.key === 'friendlyFireShown') { core.saveSettings(); if (G.menu === 'settings') renderMenuBody(false); } });      // friendly fire: the server kept it on
   on('heal:seen', (e) => { if (G.mode === 'play') spawnFloat(e.text, e.x, e.y, e.z, 'dmg heal', '#8dffa0', 1, 1.2); });      // a friend was healed (src/potions/look.js)
   on('hero:healed', (e) => { if (e && e.amount >= 1 && G.mode === 'play' && e.heroId === core.activeHeroId()) spawnFloat('+' + fmtInt(Math.round(e.amount)), e.x, e.y + 0.3, e.z, 'dmg heal', '#8dffa0', 1, 1.2); });
   on('hero:down', (e) => { hud.dirty = true; if (e && HEROES[e.heroId]) toast(HEROES[e.heroId].name + ' has fallen.', 'warn'); });
@@ -2692,6 +2755,7 @@ function bindEvents() {
     const inMenu = G.mode === 'menu';
     if (inMenu) { if (e.source !== 'starcall' && e.source !== 'shop' && e.source !== 'cook' && e.source !== 'sell') toast('Received ' + (e.name || 'an item') + (e.count > 1 ? ' ×' + fmtInt(e.count) : ''), 'reward', core.refInfo(e.ref).icon); return; }
     if (G.mode === 'title' || G.mode === 'boot') return;
+    if (e.source === 'drop') return;                       // quests.js says all the pieces of a fall in one line
     pushFeed(e.ref, e.count || 1, e.name, e.rarity);
   });
   on('inv:changed', () => { hud.dirty = true; menu.dirty = true; });
@@ -2713,7 +2777,7 @@ function bindEvents() {
   });
   on('chest:opened', () => { menu.dirty = true; });
   on('shard:collected', (e) => { hud.dirty = true; toast('Hollow Shard found · ' + ((e && e.total) || G.world.shardsTotal || 0) + ' / ' + SHARDS.length, 'reward', 'shard'); });
-  on('waypoint:activated', (e) => { const w = e ? WAYPOINT_MAP[e.id] : null; toast('Waylamp lit' + (w ? ': ' + w.name : ''), 'quest', 'lamp'); menu.dirty = true; });
+  on('waypoint:activated', (e) => { const w = e ? WAYPOINT_MAP[e.id] : null; toast('Waydwamp lit' + (w ? ': ' + w.name : ''), 'quest', 'lamp'); menu.dirty = true; });
   on('teleport', () => { hud.dirty = true; });
   on('shrine:started', (e) => { if (e) showShrine({ id: e.id, cur: 0, max: 1, ok: true, timeLeft: 0, fresh: true }); });
   on('shrine:progress', showShrine);
@@ -2812,7 +2876,7 @@ function frame(dt) {
   floatBudget = 10;
 
   // --- menu keys (M, C, B, J, G, Esc / Start) and cancel
-  const forging = !!(G.sys.forgeUi && G.sys.forgeUi.isOpen()), want = forging ? null : it.menu;
+  const forging = !!(G.sys.forgeUi && G.sys.forgeUi.isOpen()) || !!(G.sys.craft && G.sys.craft.isOpen()), want = forging ? null : it.menu;
   if (want && MENU_META[want] && !modal.open) {
     if (mode === 'play') openMenu(want);
     else if (mode === 'menu' && menu.id) {

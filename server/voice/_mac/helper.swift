@@ -2,7 +2,7 @@
 // Asks Apple's on-device model (FoundationModels, macOS 26 or later) for one short reply at a time. engine.mjs starts it and talks
 // to it in lines of JSON over stdin and stdout. It has no tools, opens no files, uses no network and writes nothing down.
 //   in   {"id":1,"system":"…","turns":[["said","answered"]],"text":"…","max":110,"temperature":0.7}   {"cancel":1}   {"warm":true}
-//   out  {"live":true,"why":""}   {"id":1,"text":"everything so far"}   {"id":1,"end":"ok|refused|busy|error|cancelled"}
+//   out  {"live":true,"why":""}   {"id":1,"text":"everything so far"}   {"id":1,"end":"ok|refused|busy|error|cancelled","why":"what macOS said, with error and busy"}
 import Foundation
 import FoundationModels
 
@@ -27,6 +27,21 @@ func outcome(_ error: Error) -> String {
   case "rateLimited", "concurrentRequests": return "busy"
   default: return "error"
   }
+}
+
+/// What macOS said, from the outermost error to the innermost, and whether this Mac is short of memory:
+/// then macOS refuses the model (ModelManagerError 1013) and tells the cause only to its own log.
+func reason(_ error: Error) -> String {
+  var parts: [String] = [], next: Error? = error
+  while let e = next, parts.count < 8 {
+    let n = e as NSError, told = (n.userInfo[NSDebugDescriptionErrorKey] as? String) ?? (n.userInfo[NSLocalizedFailureReasonErrorKey] as? String) ?? ""
+    let name = String(describing: e), short = name.hasPrefix("Error Domain") ? "" : name
+    parts.append(String((n.domain.split(separator: ".").last.map(String.init) ?? "") .prefix(40)) + " " + String(n.code) + (short.isEmpty ? "" : " " + String(short.prefix(120))) + (told.isEmpty ? "" : " " + String(told.prefix(120))))
+    next = n.underlyingErrors.first
+  }
+  var level: Int32 = 0, size = MemoryLayout<Int32>.size
+  if sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) == 0 { parts[0] = "memory " + (level >= 4 ? "critical" : level >= 2 ? "short" : "fine") + "; " + parts[0] }
+  return parts.joined(separator: " < ")
 }
 
 /// macOS unloads the model as soon as no session is open, and loading it again can take most of a minute on a busy Mac. So one session
@@ -56,8 +71,13 @@ func answer(_ o: Order, _ id: Int) async {
       if Task.isCancelled { break }
       if part.content != last { last = part.content; put(["id": id, "text": last]) }
     }
-    put(["id": id, "end": Task.isCancelled ? "cancelled" : last.isEmpty ? "error" : "ok"])
-  } catch { put(["id": id, "end": Task.isCancelled ? "cancelled" : outcome(error)]) }
+    if !Task.isCancelled && last.isEmpty { put(["id": id, "end": "error", "why": "an empty answer"]) }
+    else { put(["id": id, "end": Task.isCancelled ? "cancelled" : "ok"]) }
+  } catch {
+    let end = Task.isCancelled ? "cancelled" : outcome(error)
+    // a refusal is told without its text, which may quote the player
+    put(end == "error" || end == "busy" ? ["id": id, "end": end, "why": reason(error)] : ["id": id, "end": end])
+  }
 }
 
 @main struct Helper {

@@ -56,12 +56,14 @@ export function quick() {
   const r = use(chosen);
   if (!r.ok) { if (r.reason === 'rest') bar.shake(); else if (r.reason) say(r.reason); }
 }
+/** Tab belongs to the belt that traps and potions share (src/trapping/): what was picked in the satchel is what Tab uses next. */
+const inBelt = (id) => { const t = G.sys.trapping; if (t && t.holdPotion) t.holdPotion(id); };
 /** From the satchel (quests.useItem): the same rules, and it becomes the chosen one. */
 export function drink(itemId) {
   const d = BY_ITEM[itemId]; if (!d) return no('That cannot be used.');
-  if (d.kind === 'throw') { choose(d.id); return no('Chosen. Close the satchel and throw it with Tab.'); }
+  if (d.kind === 'throw') { choose(d.id); inBelt(d.id); return no('Chosen. Close the satchel and throw it with Tab.'); }
   const r = use(d.id);
-  if (r.ok) choose(d.id); else if (r.reason === 'rest') return no('Not yet: ' + Math.ceil(restLeft(d.id)) + ' s until the next one.');
+  if (r.ok) { choose(d.id); inBelt(d.id); } else if (r.reason === 'rest') return no('Not yet: ' + Math.ceil(restLeft(d.id)) + ' s until the next one.');
   return r;
 }
 export function use(id) {
@@ -162,7 +164,7 @@ export function init(ctx) {
   on('action:start', (e) => { const s = !live() && e.kind === 'ult' && SKILL_HEALS[e.heroId] && SKILL_HEALS[e.heroId].ult; if (s) { const p = G.player.pos, x = p.x, z = p.z;
     for (let i = 0; i <= s.ticks; i++) later.push({ t: s.delay + i * s.tick + 0.05, fn: () => expect('me', 'ult', s.frac, Math.hypot(G.player.pos.x - x, G.player.pos.z - z) <= s.radius ? s.ticks - i : 0) }); } });
   window.addEventListener('keydown', (e) => {
-    if ((e.code !== 'Tab' && e.code !== 'Digit5') || e.repeat || e.metaKey || e.ctrlKey || e.altKey || hunting() || !mayUse()) return;
+    if ((e.code !== 'Tab' && e.code !== 'Digit5') || e.repeat || e.metaKey || e.ctrlKey || e.altKey || hunting() || (G.sys.trapping && G.sys.trapping.holdsTab) || !mayUse()) return;      // trapping/: one belt for both
     const t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t && t.isContentEditable) return;
     e.preventDefault();
     if (e.code === 'Tab') quick(); else next(e.shiftKey ? -1 : 1);

@@ -5,6 +5,7 @@
 //                                       then lays the shadow of this person's own fringe on the forehead. soft 0..1: how much goes.
 //   roundLight(sk)                      face normals of a smooth, slightly flat mask, so the shadow crosses a face as one clean curve
 //   softBrows(sk, { level, thick, raise })  turns the base's stern brows gentler: level 1 = flat, thick x height, raise in metres
+//   warmMouth(sk, ctx, W, H)            townsfolk: the corners of the resting mouth turned up a little
 // Eye movement, blinking and small expressions are in personality.js; the drawn iris is drawEyes in costumes.js.
 // =============================================================================
 import * as THREE from 'three';
@@ -79,4 +80,19 @@ export function softBrows(sk, { level = 0.6, thick = 1.1, raise = 0 } = {}) {
     const tilt = xy / xx * level; for (const i of I) P.setY(i, my + (P.getY(i) - my - tilt * (P.getX(i) - mx)) * thick + raise);
   }
   P.needsUpdate = true;
+}
+
+/** Finds the drawn mouth line in the face picture (its place differs from base to base) and lifts its corners. Before anything is painted. */
+export function warmMouth(sk, g, W, H, lift = 0.0024) {
+  const e = find(sk, /Face_00_SKIN/), eye = eyeOf(sk); if (!e || !eye) return; sk.group.updateMatrixWorld(true); const m = mapOf(e.mesh, eye); if (!m) return;
+  const lum = (d, i) => d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, y0 = Math.round(H * 0.71), h = Math.round(H * 0.16), x0 = Math.round(W * 0.48), w = Math.round(W * 0.04), d = g.getImageData(x0, y0, w, h).data;
+  let row = 0, low = 1e9; for (let y = 0; y < h; y++) { let q = 0; for (let x = 0; x < w; x++) q += lum(d, (y * w + x) * 4) / w; if (q < low) { low = q; row = y; } }
+  const L = g.getImageData(0, y0 + row, W, 1).data, skin = lum(L, Math.round(W * 0.36) * 4); if (skin - low < 14) return;
+  let half = 0; while (half < W * 0.12 && lum(L, Math.round(W / 2 + half) * 4) < skin - 9) half++;
+  const s = eye.x / 0.0415, hw = Math.min(0.034, Math.max(0.012, half / W / m.kx)), ym = ((y0 + row) / H - m.y(0)) / (m.y(1) - m.y(0));
+  for (const k in sk.materials) if (/Face_00_SKIN|FaceMouth/.test(k)) {
+    const M = sk.materials[k].mesh, P = M.geometry.attributes.position, add = [];
+    for (let i = 0; i < P.count; i++) { at(M, i); const q = Math.abs(_v.x) / hw; if (q > 2.2 || _v.z < eye.z - 0.05 * s) continue; add.push([i, lift * s * Math.min(1.2, q * q) * (1 - sm(1.2, 2.2, q)) * Math.exp(-(((_v.y - ym) / (0.009 * s)) ** 2))]); }
+    for (const [i, a] of add) P.setY(i, P.getY(i) + a); P.needsUpdate = true;
+  }
 }
