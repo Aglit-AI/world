@@ -1,0 +1,379 @@
+/* =============================================================================
+   Aglitica — touch.js  ·  thumb controls for phones and tablets (team Mobile)
+   A movement stick under the left thumb, looking by dragging anywhere on the
+   right, and a cluster of square thumb buttons under the right thumb.
+   Every control feeds the same virtual input as before (G.sys.input), so the
+   game logic does not know about fingers. Several fingers work at once: each
+   pointer is tracked by its own id.
+   Shown when the last thing used was a touch screen (or Settings says On);
+   hidden again as soon as a key or a gamepad button is used.
+   Also answers the native app shell: back button, pause/resume, vibration.
+   ============================================================================= */
+
+import { G, on } from './core.js';
+
+const LOOK_RAD_PER_PX = 0.0052;
+const SIZES = { small: 0.86, medium: 1, large: 1.18 };
+const DEFAULTS = { touchSize: 'medium', touchSide: 'right' };
+
+/* Glyphs: simple strokes, drawn for this game. viewBox 0 0 24 24. */
+const GLYPH = {
+  attack: '<path d="M5 19 17 7"/><path d="M14 5h5v5"/><path d="M7 14l3 3"/>',
+  skill: '<path d="M12 12a2.2 2.2 0 1 1 2.2 2.2A4.4 4.4 0 0 1 9.8 9.8a6.6 6.6 0 0 1 6.6-6.6"/><path d="M12 12a8 8 0 0 1-8 8"/>',
+  ult: '<path d="M12 2.8 14.6 9.4 21.2 12 14.6 14.6 12 21.2 9.4 14.6 2.8 12 9.4 9.4Z"/>',
+  jump: '<path d="M12 19V6"/><path d="M6.5 11.5 12 6l5.5 5.5"/><path d="M7 20h10"/>',
+  dash: '<path d="M4 8h9M3 12h12M4 16h9"/><path d="M15 6l5 6-5 6"/>',
+  use: '<path d="M8 11V5.5a1.6 1.6 0 0 1 3.2 0V10"/><path d="M11.2 9.5a1.6 1.6 0 0 1 3.2 0v1"/><path d="M14.4 10.2a1.6 1.6 0 0 1 3.1.3V15a5.5 5.5 0 0 1-5.5 5.5h-.6a5 5 0 0 1-4-2L5 15.6a1.6 1.6 0 0 1 2.5-2L8 14"/>',
+  lock: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/>',
+  hero: '<path d="M4 9h13l-3.5-3.5"/><path d="M20 15H7l3.5 3.5"/>',
+  drop: '<path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M6 20h12"/>',
+  menu: '<path d="M5 7h14M5 12h14M5 17h14"/>',
+};
+
+/* Button layout, measured from the corner under the thumb, in CSS px at size medium.
+   [id, virtual button, cx, cy, diameter, label] — cx/cy are the centre's distance
+   from the right / bottom edge (mirrored when the pad is on the left). */
+const PAD = [
+  // Kept under ~190px tall so the pad stays clear of the minimap on a 390px-high phone.
+  ['attack', 'attack', 62, 62, 80, 'Attack'],
+  ['skill', 'skill', 158, 50, 58, 'Skill'],
+  ['ult', 'ult', 146, 132, 58, 'Burst'],
+  ['jump', 'jump', 58, 150, 56, 'Jump, fly'],
+  ['dash', 'sprint', 244, 44, 52, 'Dodge'],
+  ['use', 'interact', 232, 118, 52, 'Use'],
+  ['lock', 'lockOn', 304, 104, 46, 'Lock on'],
+  ['hero', '_hero', 232, 186, 46, 'Next hero'],
+  ['drop', 'drop', 312, 40, 46, 'Let go'],
+];
+const VB = {}; for (const b of PAD) VB[b[0]] = b[1];
+
+const T = {
+  root: null, hud: null, zones: null, pad: null, stickZone: null, lookZone: null,
+  stick: null, knob: null, btn: {}, visible: false, device: 'none',
+  stickId: null, sx: 0, sy: 0, radius: 56, looks: new Map(), downs: new Map(),
+  cdSig: '', raf: 0, built: false,
+};
+const _cd = { skill: 0, skillMax: 0, ult: 0, ultMax: 0, energy: 0, energyMax: 0 };
+
+const inp = (fn, ...a) => { const s = G.sys && G.sys.input; if (s && typeof s[fn] === 'function') s[fn](...a); };
+const setting = (k) => (G.settings && G.settings[k] != null ? G.settings[k] : DEFAULTS[k]);
+const scale = () => SIZES[setting('touchSize')] || 1;
+
+// ---------------------------------------------------------------- build
+function svg(g) {
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + g + '</svg>';
+}
+
+function build() {
+  if (T.built) return true;
+  T.root = document.getElementById('ui-root');
+  T.hud = T.root && T.root.querySelector('.L-hud');
+  if (!T.hud || !T.hud.firstChild) return false;
+  T.built = true;
+  document.documentElement.classList.add('tc-ready');
+
+  T.zones = document.createElement('div');
+  T.zones.className = 'tc-zones';
+  T.zones.innerHTML = '<div class="tc-look"></div><div class="tc-stickzone"><div class="tc-stick"><i class="tc-knob"></i></div></div>';
+  T.hud.insertBefore(T.zones, T.hud.firstChild);
+  T.lookZone = T.zones.querySelector('.tc-look');
+  T.stickZone = T.zones.querySelector('.tc-stickzone');
+  T.stick = T.zones.querySelector('.tc-stick');
+  T.knob = T.zones.querySelector('.tc-knob');
+
+  T.pad = document.createElement('div');
+  T.pad.className = 'tc-pad';
+  let h = '';
+  for (const b of PAD) {
+    const timed = b[0] === 'skill' || b[0] === 'ult';
+    h += '<button class="tc-b tc-' + b[0] + '" data-tc="' + b[0] + '" aria-label="' + b[5] + '" style="--cx:' + b[2] + 'px;--cy:' + b[3] + 'px;--d:' + b[4] + 'px">' +
+      '<span class="tc-g">' + svg(GLYPH[b[0]]) + '</span>' +
+      (timed ? '<span class="tc-cd"></span><span class="tc-t"></span>' : '') +
+      (b[0] === 'ult' ? '<span class="tc-en"><i></i></span>' : '') +
+      '</button>';
+  }
+  T.pad.innerHTML = h;
+  T.hud.appendChild(T.pad);
+  for (const n of T.pad.querySelectorAll('.tc-b')) { T.btn[n.dataset.tc] = n; bindButton(n); }
+
+  bindStick();
+  bindLook(T.lookZone);
+  applySettings();
+  return true;
+}
+
+// ---------------------------------------------------------------- buttons
+function bindButton(n) {
+  const id = n.dataset.tc;
+  const vb = VB[id];
+  n.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault(); e.stopPropagation();
+    try { n.setPointerCapture(e.pointerId); } catch (_) { /* old browsers */ }
+    T.downs.set(e.pointerId, n);
+    n.classList.add('down');
+    if (e.pointerType !== 'mouse') markTouch();
+    if (id === 'menu') { inp('setVirtualButton', 'pause', true); return; }
+    if (id === 'hero') { nextHero(); return; }
+    inp('setVirtualButton', vb, true);
+  });
+  const up = (e) => {
+    if (T.downs.get(e.pointerId) !== n) return;
+    T.downs.delete(e.pointerId);
+    n.classList.remove('down');
+    if (vb && vb[0] !== '_') inp('setVirtualButton', vb, false);
+  };
+  n.addEventListener('pointerup', up);
+  n.addEventListener('pointercancel', up);
+  n.addEventListener('lostpointercapture', up);
+  n.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+function nextHero() {
+  const p = G.party;
+  if (!p || !p.members || p.members.length < 2) return;
+  const n = ((p.active || 0) + 1) % p.members.length;
+  inp('setVirtualButton', 'switch' + (n + 1), true);
+  inp('setVirtualButton', 'switch' + (n + 1), false);
+}
+
+// ---------------------------------------------------------------- stick (floating)
+function bindStick() {
+  const z = T.stickZone;
+  z.addEventListener('pointerdown', (e) => {
+    if (T.stickId !== null || e.pointerType === 'mouse') return;
+    e.preventDefault();
+    try { z.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+    markTouch();
+    T.stickId = e.pointerId;
+    T.radius = Math.max(40, Math.min(64, Math.min(innerWidth, innerHeight) * 0.11)) * scale();
+    T.sx = e.clientX; T.sy = e.clientY;
+    placeStick();
+    T.stick.style.setProperty('--r', T.radius + 'px');
+    T.stick.classList.add('on');
+    moveStick(e);
+  });
+  z.addEventListener('pointermove', (e) => { if (e.pointerId === T.stickId) moveStick(e); });
+  const end = (e) => { if (e.pointerId === T.stickId) releaseStick(); };
+  z.addEventListener('pointerup', end);
+  z.addEventListener('pointercancel', end);
+  z.addEventListener('lostpointercapture', end);
+}
+
+function placeStick() {
+  const r = T.stickZone.getBoundingClientRect();
+  T.stick.style.left = (T.sx - r.left) + 'px';
+  T.stick.style.top = (T.sy - r.top) + 'px';
+}
+
+function moveStick(e) {
+  let dx = e.clientX - T.sx, dy = e.clientY - T.sy;
+  const R = T.radius, d = Math.hypot(dx, dy);
+  if (d > R) {
+    // the base follows a thumb that slides past the rim, so turning round stays quick
+    const k = (d - R) / d;
+    T.sx += dx * k; T.sy += dy * k;
+    placeStick();
+    dx = e.clientX - T.sx; dy = e.clientY - T.sy;
+  }
+  T.knob.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
+  let nx = dx / R, ny = dy / R;
+  if (Math.hypot(nx, ny) < 0.12) { nx = 0; ny = 0; }
+  inp('setVirtualStick', nx, -ny);
+}
+
+function releaseStick() {
+  T.stickId = null;
+  if (T.knob) T.knob.style.transform = '';
+  if (T.stick) T.stick.classList.remove('on');
+  inp('setVirtualStick', 0, 0);
+}
+
+// ---------------------------------------------------------------- look (multi-finger)
+function bindLook(el) {
+  el.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') return;
+    e.preventDefault();
+    try { el.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+    markTouch();
+    T.looks.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  });
+  el.addEventListener('pointermove', (e) => {
+    const l = T.looks.get(e.pointerId);
+    if (!l) return;
+    inp('addVirtualLook', (e.clientX - l.x) * LOOK_RAD_PER_PX, (e.clientY - l.y) * LOOK_RAD_PER_PX);
+    l.x = e.clientX; l.y = e.clientY;
+  });
+  const end = (e) => { T.looks.delete(e.pointerId); };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  el.addEventListener('lostpointercapture', end);
+}
+
+function releaseAll() {
+  if (T.stickId !== null) releaseStick();
+  T.looks.clear();
+  for (const [, n] of T.downs) {
+    n.classList.remove('down');
+    const vb = VB[n.dataset.tc];
+    if (vb && vb[0] !== '_') inp('setVirtualButton', vb, false);
+  }
+  T.downs.clear();
+}
+
+// ---------------------------------------------------------------- showing and hiding
+function markTouch() { if (T.device !== 'touch') { T.device = 'touch'; refreshVisible(false); } }
+function markOther(kind) { if (T.device !== kind) { T.device = kind; refreshVisible(false); } }
+
+function refreshVisible(force) {
+  if (!T.built) return;
+  const mode = setting('touch') || 'auto';
+  const show = mode === 'on' || (mode === 'auto' && T.device === 'touch');
+  if (!force && show === T.visible) return;
+  T.visible = show;
+  document.documentElement.classList.toggle('tc-on', show);
+  if (show && T.root) T.root.classList.add('touch-on');
+  if (!show) releaseAll();
+}
+
+function applySettings() {
+  document.documentElement.style.setProperty('--tc-s', String(scale()));
+  document.documentElement.classList.toggle('tc-left', setting('touchSide') === 'left');
+  refreshVisible(true);
+}
+
+function isTyping(t) {
+  return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+}
+
+// ---------------------------------------------------------------- per frame
+function frame() {
+  T.raf = requestAnimationFrame(frame);
+  if (!T.built && !build()) return;
+  // a pressed gamepad button hides the thumb controls
+  if (T.device !== 'gamepad' && G.intent && G.intent.device === 'gamepad') markOther('gamepad');
+  if (!T.visible || G.mode !== 'play' || document.hidden) return;
+  updateCooldowns();
+  // the "let go" button follows the HUD's own decision about when it is useful
+  const old = T.hud.querySelector('.tb-drop');
+  T.btn.drop.classList.toggle('show', !!(old && old.classList.contains('show')));
+  const p = G.party;
+  T.btn.hero.classList.toggle('off', !p || !p.members || p.members.length < 2);
+}
+
+function updateCooldowns() {
+  const p = G.party;
+  if (!p || !p.members || !p.members.length) return;
+  const m = p.members[p.active || 0];
+  const heroId = m && typeof m === 'object' ? m.id : m;
+  const cb = G.sys && G.sys.combat;
+  let ok = false;
+  if (cb && typeof cb.cooldownInfo === 'function') {
+    try { ok = cb.cooldownInfo(heroId, _cd) !== false; } catch (_) { ok = false; }
+  }
+  if (!ok) {
+    const h = p.heroes && p.heroes[heroId];
+    if (!h) return;
+    _cd.skill = h.skillCd || 0; _cd.ult = h.ultCd || 0; _cd.energy = h.energy || 0;
+    _cd.skillMax = _cd.skillMax || 1; _cd.ultMax = _cd.ultMax || 1; _cd.energyMax = _cd.energyMax || 1;
+  }
+  const fill = _cd.energyMax ? Math.min(1, _cd.energy / _cd.energyMax) : 1;
+  const sig = Math.ceil(_cd.skill * 10) + '|' + Math.ceil(_cd.ult * 10) + '|' + Math.round(fill * 40);
+  if (sig === T.cdSig) return;
+  T.cdSig = sig;
+  setCd(T.btn.skill, _cd.skill, _cd.skillMax);
+  setCd(T.btn.ult, _cd.ult, _cd.ultMax);
+  const en = T.btn.ult.querySelector('.tc-en i');
+  if (en) en.style.transform = 'scaleX(' + fill.toFixed(3) + ')';
+  T.btn.ult.classList.toggle('ready', fill >= 1 && _cd.ult <= 0.05);
+}
+
+function setCd(n, left, max) {
+  const cool = left > 0.05;
+  n.classList.toggle('cool', cool);
+  n.style.setProperty('--cd', cool && max > 0 ? String(Math.min(1, left / max)) : '0');
+  const t = n.querySelector('.tc-t');
+  if (t) t.textContent = cool ? (left >= 10 ? String(Math.ceil(left)) : left.toFixed(1)) : '';
+}
+
+// ---------------------------------------------------------------- page protection
+function guardPage() {
+  const scrollable = (t) => t && t.closest && t.closest('.scroll, .menu-body, [data-scroll], .map-view, input, textarea, select');
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches.length > 1 || !scrollable(e.target)) e.preventDefault();
+  }, { passive: false });
+  for (const ev of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('selectstart', (e) => { if (!isTyping(e.target)) e.preventDefault(); });
+  document.addEventListener('contextmenu', (e) => { if (T.device === 'touch') e.preventDefault(); });
+}
+
+// ---------------------------------------------------------------- native shell
+function vibrate(ms) {
+  try {
+    const w = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.aglitica;
+    if (w) { w.postMessage({ type: 'haptic', ms }); return; }
+    if (window.AgliticaAndroid && typeof window.AgliticaAndroid.vibrate === 'function') { window.AgliticaAndroid.vibrate(ms); return; }
+    if (navigator.vibrate && T.device === 'touch') navigator.vibrate(ms);
+  } catch (_) { /* vibration is optional */ }
+}
+
+function exposeShellHooks() {
+  /** Android back button. Returns true when the game used it (closed something or paused). */
+  window.__agliticaBack = () => {
+    const open = T.root && (T.root.classList.contains('menu-open') || T.root.querySelector('.L-modal.on'));
+    if (open || G.mode === 'menu' || G.mode === 'dialogue') {
+      pulse('cancel');
+      return true;
+    }
+    if (G.mode === 'play') { pulse('pause'); return true; }
+    return false;
+  };
+  /** The app went to the background ('pause') or came back ('resume'). Saving on the
+      way out is done by main.js on visibilitychange / pagehide, which web views fire too. */
+  window.__agliticaLife = (state) => {
+    if (state === 'pause') {
+      releaseAll();
+      if (G.mode === 'play') pulse('pause');
+    }
+  };
+}
+
+/** Press a virtual button for a few frames, then let go. */
+function pulse(name) {
+  inp('setVirtualButton', name, true);
+  setTimeout(() => inp('setVirtualButton', name, false), 60);
+}
+
+// ---------------------------------------------------------------- init
+export function init() {
+  if (!document.querySelector('link[data-touch-css]')) {
+    const l = document.createElement('link');
+    l.rel = 'stylesheet'; l.href = new URL('./touch.css', import.meta.url).href; l.dataset.touchCss = '1';
+    document.head.appendChild(l);
+  }
+  if (G.settings) for (const k in DEFAULTS) if (G.settings[k] == null) G.settings[k] = DEFAULTS[k];
+  // a phone or tablet with no mouse starts with the thumb controls showing
+  try { if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) T.device = 'touch'; } catch (_) { /* old browsers */ }
+
+  window.addEventListener('touchstart', markTouch, { passive: true, capture: true });
+  window.addEventListener('keydown', (e) => { if (!isTyping(e.target) && !e.repeat) markOther('kbm'); }, true);
+  window.addEventListener('blur', releaseAll);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+
+  on('settings:changed', (p) => {
+    if (!p || p.key === 'touch' || p.key === 'touchSize' || p.key === 'touchSide') applySettings();
+  });
+  on('mode:changed', (p) => { if (p && p.mode !== 'play') releaseAll(); });
+  on('hit', (p) => {
+    if (!p || p.target !== 'hero' || p.blocked) return;
+    vibrate(p.heavy || p.killed ? 45 : 18);
+  });
+
+  guardPage();
+  exposeShellHooks();
+  build();
+  if (!T.raf) T.raf = requestAnimationFrame(frame);
+}
+
+/** For tests and the app shell: are the thumb controls showing? */
+export function isShown() { return T.visible; }
