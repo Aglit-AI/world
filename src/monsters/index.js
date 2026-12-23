@@ -82,7 +82,7 @@ function create(k, i) {
   const a = (i / Math.max(1, k.count)) * Math.PI * 2, r = k.count > 1 ? 2.5 + i : 0;
   const M = {
     k, def: DEFS[k.id], idx: i, ox: Math.cos(a) * r, oz: Math.sin(a) * r, x: 0, z: 0, yaw: 0, wx: 0, wz: 0,
-    rig: build(k.id), e: null, phase: 'calm', act: 'graze', t: 0, actT: 0, move: null, tx: 0, tz: 0, spots: [],
+    rig: build(k.base || k.id), e: null, phase: 'calm', act: 'graze', t: 0, actT: 0, move: null, tx: 0, tz: 0, spots: [],
     weakHp: 0, weakMax: 0, broke: false, perfect: 0, helped: false, helpers: 0, gone: false, diedAt: 0, deadT: 0,
     breath: Math.random() * 10, moved: 0, foe: null, fx: 0, S: null, far: null, seq: 0, seenSeq: -1, told: '',
   };
@@ -317,7 +317,7 @@ function pick(M, d) {
 const laneW = (M) => M.k.big ? M.k.stats.radius * 2 : 1.4;
 function begin(M, name, tgt, told) {
   const m = M.k.moves[name], e = M.e;
-  if (M.rig.bells) M.chime = -1;
+  if (M.rig.bells || M.rig.bat) M.chime = -1;
   M.move = name; M.phase = 'windup'; M.t = 0; M.sx = M.x; M.sz = M.z;
   let d = 0;
   if (tgt) {
@@ -336,6 +336,11 @@ function begin(M, name, tgt, told) {
   else if (m.shape === 'target') spawn('telegraph', { x: M.tx, z: M.tz, shape: 'circle', radius: big ? 3 : 2, dur });
   else if (m.shape === 'leap') { if (tgt) { const l = Math.min(d, 4); M.tx = x + Math.sin(yaw) * l; M.tz = z + Math.cos(yaw) * l; } spawn('telegraph', { x: M.tx, z: M.tz, shape: 'circle', radius: m.range, dur }); }
   else if (m.shape === 'rain') {
+    if (M.k.id === 'christcrane') {
+      if (tgt) for (const [dx,dz] of [[0,0],[6,0],[-6,0],[0,6],[0,-6]]) M.spots.push({x:M.tx+dx,z:M.tz+dz});
+      for (const q of M.spots) spawn('telegraph',{x:q.x,z:q.z-2.5,shape:'line',yaw:0,length:5,width:5,dur});
+      return;
+    }
     for (const q of M.spots) spawn('telegraph', { x: q.x, z: q.z, shape: 'circle', radius: 2.5, dur });
     const n = big ? 5 : 3;
     for (let i = 0; tgt && i < n; i++) {
@@ -348,7 +353,7 @@ function begin(M, name, tgt, told) {
 function strike(M) {
   const m = M.k.moves[M.move], e = M.e, yaw = M.yaw, cb = G.sys.combat, big = M.k.big;
   if (!cb) return;
-  if (M.rig.bells) G.sys.audio?.play?.('clock:slam', { x: M.x, z: M.z });
+  if (M.rig.bells || M.rig.bat) G.sys.audio?.play?.('clock:slam', { x: M.x, z: M.z });
   const o = { dmg: m.dmg, element: 'none', knock: big ? 7 : 4, heavy: big, kind: m.kind };
   const y = e.y;
   if (m.shape === 'arc') cb.enemyAttack(e, { type: 'arc', x: M.x, z: M.z, yaw, range: m.range, arc: 1.6 }, o);
@@ -370,7 +375,9 @@ function strike(M) {
     cb.enemyAttack(e, { type: 'circle', x: M.tx, z: M.tz, radius: r }, o);
     spawn('elemBurst', { x: M.tx, y: ground(M.tx, M.tz) + 0.5, z: M.tz, element: 'none', radius: r });
   } else if (m.shape === 'rain') {
-    for (const s of M.spots) { cb.enemyAttack(e, { type: 'circle', x: s.x, z: s.z, radius: 2.5 }, o); spawn('pillar', { x: s.x, y: ground(s.x, s.z), z: s.z, radius: 1.2, height: 3, dur: 0.4 }); }
+    for (const s of M.spots) { cb.enemyAttack(e, M.k.id === 'christcrane'
+      ? { type:'line', x:s.x, z:s.z-2.5, yaw:0, length:5, width:5 }
+      : { type:'circle', x:s.x, z:s.z, radius:2.5 }, o); spawn('pillar', { x: s.x, y: ground(s.x, s.z), z: s.z, radius: 1.2, height: 3, dur: 0.4 }); }
   }
 }
 function stagger(M, sec) { M.phase = 'stagger'; M.t = 0; M.stunFor = sec; M.move = null; if (M.e) { M.e._atk = null; M.e.state = 'stagger'; } }
@@ -532,6 +539,27 @@ function pose(M, dt, pd) {
   M.breath += dt * (walking ? 9 : M.act === 'sleep' ? 1 : 2.5);
   const m = M.move && k.moves[M.move];
   const w = M.phase === 'windup' && m ? Math.min(1, M.t / m.windup) : 0;
+  if (rig.bat) {
+    const beat = Math.min(2, Math.floor(w * 3));
+    if (M.phase === 'windup' && beat !== M.chime) {
+      M.chime = beat;
+      G.sys.audio?.play?.('clock:tap', {x:M.x,z:M.z,pitch:0.74+beat*0.07});
+    }
+    const strike = M.phase === 'active' && m ? Math.min(1,M.t/m.active) : 0;
+    const sweep = M.phase === 'active' ? 1 - strike : w*w;
+    const stride = walking ? 0.28*Math.sin(M.breath) : 0;
+    rig.arms[0].rotation.x = -0.07 - 1.41*sweep + 0.15*stride;
+    rig.arms[1].rotation.x = -0.14 + stride + 0.66*sweep;
+    rig.bat.rotation.x = -0.58 - 1.12*sweep + Math.sin(strike*Math.PI)*1.42;
+    rig.bat.rotation.z = -0.38 + 0.32*sweep;
+    rig.grin.scale.y = 1 + 0.56*w;
+    rig.body.rotation.y = -0.46*sweep + 0.62*Math.sin(strike*Math.PI);
+  }
+  if (k.id === 'christcrane') {
+    rig.body.rotation.x = M.phase === 'recover' && m ? 0.32*Math.sin(Math.min(1,M.t/m.recover)*Math.PI) : -w*0.13;
+    rig.weak.rotation.y = M.breath*0.15;
+    rig.tell.rotation.y = w*Math.PI;
+  }
   if (rig.bells) {
     // Use combat time so interrupts cancel the count-in and shared attacks stay in sync.
     const beat = Math.min(2, Math.floor(w * 3));
@@ -606,6 +634,7 @@ function tick(M, dt) {
     if (M.e && M.deadT > 3.5) release(M);
     if (!live(M) && G.time.now - M.diedAt > RETURN_S && pd > 100) { M.gone = false; M.phase = 'calm'; setAct(M, 'graze'); M.broke = false; M.perfect = 0; M.helped = false; M.rig.weak.scale.setScalar(1); M.rig.root.rotation.set(0, 0, 0); placeAtHome(M); }
     pose(M, dt, pd);
+    if (M.k.scale && M.rig.root.visible) M.rig.root.scale.multiplyScalar(M.k.scale);
     return;
   }
   const busy = M.phase !== 'calm';
@@ -624,6 +653,7 @@ function tick(M, dt) {
   const e = M.e;
   if (e && !e.removed) { e.x = M.x; e.z = M.z; e.y = ground(M.x, M.z) + (e._airY || 0); e.yaw = M.yaw; e.stateT += dt; if (M.phase === 'calm') e.state = M.act === 'sleep' ? 'sleep' : 'idle'; }
   pose(M, dt, pd);
+  if (M.k.scale && M.rig.root.visible) M.rig.root.scale.multiplyScalar(M.k.scale);
 }
 
 // ---------------------------------------------------------------- public ------------------------------------------------
@@ -651,7 +681,7 @@ export function mapCard(id) {
     '<p>By day it ' + k.habits.day + '. At night it ' + k.habits.night + '.</p>' +
     '<p>' + Object.values(k.moves).map((m) => { const s = m.tell.charAt(0).toUpperCase() + m.tell.slice(1); return s + ': ' + ({ parry: 'parry or dash', dodge: 'dash away', jump: 'jump' })[(ANSWER[m.kind] || 'dodge')] + '.'; }).join(' ') + '</p>' +
     '<p>Its weak point is ' + k.weak.text + '. It leaves ' + k.mats[0].name + ' and ' + k.mats[1].name + ', and ' + k.mats[2].name + '.</p>' +
-    (k.boss ? '<p>Break the key or land three perfect parries to guarantee two keys.</p>' : '');
+    (k.boss ? '<p>Break the weak point or land three perfect parries for an extra rare drop.</p>' : '');
 }
 export const info = () => mons.map((M) => ({ id: M.k.id, x: Math.round(M.x), z: Math.round(M.z), phase: M.phase, act: M.act, gone: M.gone, broke: M.broke, hp: M.e ? M.e.hp : 0, maxHp: M.e ? M.e.maxHp : 0 }));
 /** Testing (Try things panel or console): bring a kind's whole home next to you, wake one, make a squabble. */
@@ -676,7 +706,7 @@ export function init(ctx) {
   for (const id of MONSTER_IDS) {
     const k = MONSTERS[id];
     DEFS[id] = makeDef(k);
-    homes[id] = { x: k.home.x, z: k.home.z, r: k.home.r, fixed: false, nest: nest(id) };
+    homes[id] = { x: k.home.x, z: k.home.z, r: k.home.r, fixed: false, nest: nest(k.base || id) };
     homes[id].nest.visible = false;
     scene.add(homes[id].nest);
     if (k.big && k.rival) squabbleT[id] = 20 + Math.random() * 30;

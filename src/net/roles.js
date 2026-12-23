@@ -3,7 +3,7 @@ const roles = ['rally', 'frost', 'thunder', 'ward'];
 const assigned = new Map([
   ['sorrel','rally'], ['niv','frost'], ['tock','thunder'], ['maren','ward'],
   ['npc_dave','rally'], ['choirhen','rally'], ['bellmother','ward'], ['bramblemaw','ward'],
-  ['dondolo','thunder'], ['veyrhowl','frost'], ['enemy_zean','frost'], ['noctyra','thunder'],
+  ['sahur','thunder'], ['christcrane','ward'], ['dondolo','thunder'], ['veyrhowl','frost'], ['enemy_zean','frost'], ['noctyra','thunder'],
 ]);
 export const roleNames = { rally:'Battle song', frost:'Frost snare', thunder:'Thunder stun', ward:'Great shield' };
 export function roleOf(id) {

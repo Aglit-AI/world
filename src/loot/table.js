@@ -21,6 +21,9 @@ const item = (id, name, rarity, icon, desc, part) => ({ id, name, type: 'materia
 const OWN = [
   item('zean_stitch', 'Neverending Stitch', 3, 'filament', 'Pull on one end and a glove grows on the other.', { slots: ['grip', 'finish'], elem: 'bloom', wrap: 'corded', tint: '#bc66b4', word: 'Knitted' }),
   item('dawn_mane', 'Dawn Mane', 4, 'filament', 'One warm streak of sunrise from Veyrhowl’s mane.', { slots: ['grip', 'finish'], elem: 'lumen', wrap: 'bound', tint: '#ffb969', word: 'Dawn' }),
+  item('mon_watchwood', 'Watchwood', 3, 'shard', 'Knock twice and it knocks back.', { slots:['grip','head'], elem:null, tint:'#bd652b', word:'Knocking' }),
+  item('mon_watchbat', 'Midnight Bat', 5, 'core', 'The whole village is awake now.', { slots:['core'], elem:'volt', tint:'#ebad50', word:'Midnight' }),
+  item('mon_royal', 'Royal Gambit', 5, 'core', 'One move ahead of the other pieces.', { slots:['core'], elem:'rime', tint:'#83dfee', word:'Royal' }),
   item('mon_chiming_tile', 'Chiming Tile', 3, 'shard', 'A red roof tile that hums on the hour.', { slots: ['head', 'finish'], elem: null, shape: 'broad', tint: '#c94737', word: 'Chiming' }),
   item('mon_clock_spring', 'Supper Spring', 4, 'filament', 'Uncoils whenever dinner is served.', { slots: ['grip', 'finish'], elem: 'volt', wrap: 'corded', tint: '#238878', word: 'Clockwork' }),
   item('mon_late_key', 'Key of the Thirteenth Hour', 5, 'core', 'One extra hour, beautifully wrapped. Always arrives late.', { slots: ['core'], elem: 'volt', tint: '#ffc248', word: 'Thirteenth' }),

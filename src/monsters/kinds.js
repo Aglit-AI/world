@@ -1,6 +1,6 @@
 // =============================================================================
 // monsters/kinds.js - the wild monsters of Aglitica, as plain data (Monsters team, MONSTERS.md).
-// Every name, shape, habit and material here is our own design. No three.js, no DOM.
+// Shared definitions, including the watchman adapted from the supplied reference. No three.js or DOM.
 //
 // A kind:
 //   id, name, region (BIOME id), big (made for friends) or small (made for one hero), danger (fixed strength, dangerWord),
@@ -197,13 +197,53 @@ export const MONSTERS = {
       { id: 'mon_ember_horn', name: 'Ember Horn', rarity: 5, n: 1, icon: 'ember', desc: 'A horn tip from a Kilnhorn, still glowing. It keeps a forge hot by itself.' },
     ],
   },
+  sahur: {
+    id:'sahur', name:'Tung Tung Tung Sahur', title:'The Night Watch', boss:true, region:'meadow', big:true, danger:20, count:1, night:false, rival:null,
+    look:'A wooden watchman with a bat. Count three knocks and jump the shockwave or dodge the swing.',
+    stats:{ hp:4400, atk:109, def:63, poise:360, radius:1.23, height:6.05, speed:5.3 },
+    home:{ x:-82, z:367, r:27 },
+    habits:{day:'inspects the road',dusk:'calls the village',night:'checks every door'}, warn:'taps the ground three times',
+    moves:{
+      bonk:{kind:'melee', windup:1.05,active:0.28,recover:0.9,range:6,dmg:1.1,shape:'arc',tell:'the bat rises overhead'},
+      wake:{kind:'ring',windup:1.5,active:0.3,recover:1.35,range:13,dmg:1.24,shape:'ring',tell:'the watchman stamps three times'},
+      rush:{kind:'lunge',windup:1.2,active:0.55,recover:1.12,range:17,dmg:1.35,shape:'line',tell:'he leans into a long stride'},
+    },
+    weak:{part:'knot',when:'behind',text:'the knot in the wood on his back'},
+    mats:['mon_watchwood','mon_clock_spring','mon_watchbat'].map(id=>({...LOOT_ITEMS[id],n:1})),
+  },
+  christcrane: {
+    id:'christcrane',name:'Christ Crane',title:'King of the Midnight Court',boss:true,region:'peak',big:true,danger:30,count:1,night:false,rival:null,
+    look:'Northhem’s giant chess king. Step between the five marked squares and strike the diamond belt when he bows.',
+    stats:{hp:8600,atk:129,def:82,poise:470,radius:2.48,height:9.3,speed:4.6},
+    home:{x:-904,z:-2860,r:28},
+    habits:{day:'counts pawns',dusk:'practises castling',night:'plays both sides'},warn:'announces check',
+    moves:{
+      check:{kind:'rain',windup:1.7,active:0.25,recover:1.3,range:19,dmg:1.24,shape:'rain',tell:'five squares glow in a cross'},
+      castle:{kind:'lunge',windup:1.15,active:0.6,recover:1.45,range:18,dmg:1.18,shape:'line',tell:'the king slides along a file'},
+      mate:{kind:'spin',windup:1.22,active:0.55,recover:1.35,range:9,dmg:1.14,shape:'circle',tell:'the crown tilts'},
+    },
+    weak:{part:'diamond belt',when:'low',text:'his diamond belt during recovery'},
+    mats:['mon_chiming_tile','mon_watchwood','mon_royal'].map(id=>({...LOOT_ITEMS[id],n:1})),
+  },
 };
 
+// These three share the smaller beasts’ rigs, attack patterns and crafting drops.
+for (const [id, base, name, x, z, scale] of [
+  ['nightflute','cragwhistle','Nightfall Piper',-776,-2860,1.85],
+  ['ashhorn','kilnhorn','Ashhorn',1456,1820,2.35],
+  ['gloomlily','mossmantle','Gloomlily',1584,1820,2.45],
+]) {
+  const b = MONSTERS[base], t = b.stats;
+  MONSTERS[id] = { ...b, id, name, base, scale, title:z<0?'Giant of Northhem':'Giant of Southhem', boss:true, rival:null,
+    look:name + ' guards the ' + (z<0?'northern violet cliffs.':'southern black sands.'), home:{x,z,r:29}, danger:28,
+    stats:{...t, hp:t.hp*4, atk:t.atk+26, radius:t.radius*scale, height:t.height*scale, poise:t.poise*1.5},
+    moves:Object.fromEntries(Object.entries(b.moves).map(([n,m])=>[n,{...m,range:m.range<10?m.range*1.6:m.range,windup:m.windup+0.2}])) };
+}
 export const MONSTER_IDS = Object.keys(MONSTERS);
 
 /** Every material any monster leaves, by id: { ...mat, monster }. */
 export const MATS = {};
-for (const id of MONSTER_IDS) for (const m of MONSTERS[id].mats) MATS[m.id] = Object.assign({ monster: id }, m);
+for (const id of MONSTER_IDS) for (const m of MONSTERS[id].mats) MATS[m.id] ??= Object.assign({ monster: id }, m);
 
 /** Which part of the day a monster is in, from the shared clock (0..24 hours): 'awake' | 'dusk' | 'asleep'. */
 export function dayPart(kind, hours) {

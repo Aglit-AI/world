@@ -51,6 +51,73 @@ function fourLegs(add, root, mat, foot, pts, len, rad) {
 
 // ---------------------------------------------------------------- builders ----------------------------------------------
 const BUILD = {
+  sahur(root) {
+    // Lathed silhouette and raised face from the supplied wooden night-watch figure.
+    const add = kit(root, 0.017), wood = toonMat('#ba612b'), sun = toonMat('#ed9950'), dark = toonMat('#673118');
+    const cocoa = toonMat('#301822'), white = toonMat('#ffefd3'), tellMat = glow('#d07a32','#ff7435',0.06);
+    const body = group(root,0,2.18,0), head = group(body,0,2.72,0), legs = [], arms = [];
+    const lathe = points => new THREE.LatheGeometry(points.map(([x,y]) => new THREE.Vector2(x,y)),28);
+    const oval = (g,mat,x,y,z,a,b,c) => { const m=add(S(0.25),mat,x,y,z,g); m.scale.set(4*a,4*b,4*c); return m; };
+    add(lathe([[0,0],[0.55,0],[0.61,0.06],[0.65,1.7],[0.68,3.63],[0.64,3.78],[0.52,3.84],[0,3.84]]),wood,0,0,0,body);
+    add(C(0.56,0.56,0.04,28),sun,0,3.83,0,body);
+    for (let i=0;i<17;i++) {
+      const a=i*2.4;
+      oval(body,i%2 ? sun:dark,0.638*Math.sin(a),1.08+0.32*Math.cos(i),0.638*Math.cos(a),0.014,0.46+0.36*Math.sin(i),0.014);
+    }
+    const lids = root.userData.eyes = [];
+    for (const s of [-1,1]) {
+      const eye = group(head,s*0.355,0.24,0.57); eye.rotation.y = s*0.32; lids.push(eye);
+      oval(eye,dark,0,0,0,0.335,0.35,0.14);
+      oval(eye,white,0,0,0.07,0.299,0.288,0.16);
+      oval(eye,cocoa,-s*0.036,0,0.2,0.195,0.206,0.095);
+      oval(eye,LIGHT,-0.075,0.072,0.293,0.045,0.045,0.017);
+      oval(head,cocoa,s*0.36,0.61,0.56,0.326,0.065,0.104).rotation.z = -s*0.18;
+      oval(head,sun,s*0.443,-0.13,0.49,0.26,0.19,0.167);
+      const leg = group(root,s*0.32,2.19,0); legs.push(leg);
+      add(C(0.158,0.11,1.94),wood,0,-0.96,0,leg);
+      add(S(0.154),wood,0,-0.89,0.044,leg);
+      oval(leg,wood,0,-2,0.18,0.245,0.19,0.49);
+      for(let i=0;i<4;i++) oval(leg,sun,s*(i-1.5)*0.123,-2.08,0.62-i*0.04,0.076,0.09,0.14);
+      const arm = group(body,s*0.669,1.55,0); arms.push(arm);
+      add(new THREE.CapsuleGeometry(0.105,0.66,4,10),wood,s*0.059,-0.34,0,arm).rotation.z=s*0.17;
+      add(C(0.103,0.074,0.7),sun,s*0.12,-0.99,0.147,arm).rotation.x=-0.42;
+      oval(arm,wood,s*0.12,-1.34,0.33,0.133,0.18,0.155);
+      for(let i=0;i<3;i++) oval(arm,sun,s*0.106,-1.42,0.26+0.088*i,0.117,0.13,0.046);
+    }
+    oval(head,sun,0,0,0.72,0.104,0.33,0.117);
+    oval(head,wood,0,-0.216,0.8,0.195,0.107,0.16);
+    const grin=group(head,0,-0.448,0.67);
+    for(const [mat,y,r] of [[cocoa,0,0.081],[white,0.036,0.03]]) {
+      const curve=new THREE.CatmullRomCurve3([-1,-0.5,0,0.5,1].map(t=>new THREE.Vector3(t*0.39,y+t*t*0.134,0.05-t*t*0.112+(mat===white?0.058:0))));
+      add(new THREE.TubeGeometry(curve,14,r,7),mat,0,0,0,grin);
+    }
+    const bat=group(arms[0],-0.12,-1.34,0.33);
+    bat.rotation.z=-0.38; bat.rotation.x=-0.58;
+    add(lathe([[0,-2.68],[0.18,-2.67],[0.226,-2.59],[0.214,-1.73],[0.071,-0.42],[0.071,0.16],[0.098,0.18],[0.098,0.24],[0,0.24]]),tellMat,0,0,0,bat);
+    const tell=group(bat,0,-2.45,0);
+    add(C(0.23,0.23,0.083,16),dark,0,0,0,tell);
+    const weak=group(body,0,1.77,-0.665);
+    oval(weak,dark,0,0,0,0.28,0.41,0.055); oval(weak,sun,0,0,-0.047,0.16,0.28,0.031);
+    return {body,head,legs,arms,bat,tell,tellMat,weak,grin};
+  },
+  christcrane(root) {
+    const add=kit(root,0.045), ivory=toonMat('#fff0cb'), gold=toonMat('#f2ac42'), black=toonMat('#29244a'), tellMat=glow('#87f6ff','#5ddfff');
+    const body=group(root,0,0,0), head=group(body,0,6.5,0), tell=group(head,0,1.8,0), weak=group(body,0,1.38,0);
+    const lathe=(g,mat,pts)=>add(new THREE.LatheGeometry(pts.map(([x,y])=>new THREE.Vector2(x,y)),32),mat,0,0,0,g);
+    lathe(body,black,[[0,0],[2.45,0],[2.48,0.26],[2.17,0.5],[2.33,0.76],[1.89,1.18],[1.55,1.54],[1.03,2.45],[0.75,4.62],[1.54,5.18],[1.47,5.4],[0,5.4]]);
+    lathe(head,ivory,[[0,-1.2],[1,-1.2],[1.58,0.84],[1.47,1.07],[0,1.07]]);
+    for(const [r,y] of [[2.46,0.27],[2.26,0.76],[1.5,5.29],[1.53,7.37]]) add(C(r,r,0.145,32),gold,0,y,0,body);
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6;
+      add(K(0.33,i%2?0.62:1.05),gold,1.29*Math.sin(a),1.2,1.29*Math.cos(a),head);
+      const tile=add(new THREE.BoxGeometry(0.37,0.37,0.12),i%2?ivory:gold,1.77*Math.sin(a),0,1.77*Math.cos(a),weak);
+      tile.rotation.y=a;tile.rotation.z=Math.PI/4;
+    }
+    add(new THREE.BoxGeometry(0.42,1.92,0.42),tellMat,0,0,0,tell);
+    add(new THREE.BoxGeometry(1.49,0.39,0.43),tellMat,0,0.23,0,tell);
+    eyes(add,head,0.55,-0.02,1.25,0.221,false);
+    return { body,head,legs:[],weak,tell,tellMat };
+  },
   dondolo(root) {
     const add = kit(root), red = toonMat('#c94737'), cream = toonMat('#fff0c9');
     const brass = toonMat('#ec9c34'), jade = toonMat('#238878'), tellMat = glow('#ffc248', '#ff621e');
@@ -377,6 +444,8 @@ export function build(kindId) {
 
 // ---------------------------------------------------------------- nests --------------------------------------------------
 const NEST = {
+  sahur: { ring:'#91481e', egg:'#edab64', glow:true, r:2.4 },
+  christcrane: { ring:'#352c55', egg:'#7de4ff', glow:true, r:4.3, stones:true },
   dondolo: { ring: '#238878', egg: '#ffc248', glow: true, r: 3.2, stones: true },
   thistlehop: { ring: '#e8e0c8', egg: '#ffffff', glow: false, r: 1.2 },     // dandelion fluff around a burrow
   haybellow: { ring: '#d8b45a', egg: '#8fb8ff', glow: false, r: 3.0 },      // a ring of hay with fallen seed-bells

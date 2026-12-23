@@ -44,6 +44,15 @@ function enemy(id, def) {
 }
 const oddity = limbed(() => import('./oddities.js'));
 export const KINDS = [
+  monster('sahur','Tung Tung Tung Sahur','Wooden night watch · South of Dwampville',
+    { boss:true, meme:true, scale:0.3, tall:1.82, r:0.42, cam:0.65, gait:'strut', accent:'#ed9950' },
+    ['butt','stamp','spin','kick'],'stamp','charge','honk',0.72),
+  monster('christcrane','Christ Crane','Chess king · Northhem',
+    { boss:true, scale:0.208, tall:1.93, r:0.52, cam:0.73, gait:'slide', accent:'#87f6ff' },
+    ['butt','spin','charge','stamp'],'spin','charge','bellow',0.7),
+  ...[['nightflute','Nightfall Piper','cragwhistle',0.32],['ashhorn','Ashhorn','kilnhorn',0.44],['gloomlily','Gloomlily','mossmantle',0.44]]
+    .map(([id,name,base,scale]) => monster(id,name,id==='nightflute'?'Giant of Northhem':'Giant of Southhem',
+      {base,boss:true,scale,tall:1.96,r:0.77,cam:0.75,gait:'heavy'},['stamp','butt','spin','kick'],'charge','spin','bellow',0.7)),
   monster('dondolo', 'Don Din Dondolo', 'Clocktower drummer · West of Dwampville',
     { boss: true, meme: true, scale: 0.29, tall: 1.8, r: 0.54, cam: 0.65, gait: 'heavy', accent: '#ffb339' },
     ['butt', 'spin', 'kick', 'stamp'], 'spin', 'charge', 'honk', 0.7),

@@ -174,7 +174,18 @@ export function pathDist(x, z) {
   return m;
 }
 /** Which of the first island's six regions a land borrows for footsteps, weather, haze and water. */
-const LIKE = { honeystone: 'badlands', rainmantle: 'marsh', '': 'meadow' }, MIX = { honeystone: [0.55, 0, 0, 0.45, 0, 0], rainmantle: [0.15, 0.25, 0.6, 0, 0, 0], '': [0.8, 0.2, 0, 0, 0, 0] };
+const LIKE = {
+  honeystone: 'badlands', rainmantle: 'marsh', windlea: 'meadow', cloverholm: 'highlands',
+  farsteps: 'marsh', rustwater: 'badlands', northhem: 'peak', southhem: 'crown', '': 'meadow',
+};
+// meadow, highlands, marsh, badlands, peak, crown
+const MIX = {
+  honeystone: [0.55, 0, 0, 0.45, 0, 0], rainmantle: [0.15, 0.25, 0.6, 0, 0, 0],
+  windlea: [0.85, 0.15, 0, 0, 0, 0], cloverholm: [0.22, 0.78, 0, 0, 0, 0],
+  farsteps: [0.25, 0, 0.75, 0, 0, 0], rustwater: [0.1, 0.1, 0, 0.8, 0, 0],
+  northhem: [0, 0, 0, 0, 0.73, 0.27], southhem: [0, 0, 0, 0.3, 0, 0.7],
+  '': [0.8, 0.2, 0, 0, 0, 0],
+};
 export const far = {
   heightAt: farHeight, open: isOpen,
   biomeAt: (x, z) => LIKE[landId(x, z)] || 'meadow',
