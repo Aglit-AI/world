@@ -29,7 +29,7 @@
 #pet footer button { padding: .55em 1em .6em; border-radius: 2px; background: rgba(255, 246, 224, .09); font-weight: 700; } #pet footer button:hover { background: rgba(255, 246, 224, .18); } #pet footer button:disabled { opacity: .35; cursor: default; }
 #pet footer .main { margin-left: auto; min-width: 6em; background: var(--gold); color: #2a2440; } #pet footer .main:hover { background: #ffd870; }
 #pet .pet-stay { align-self: flex-start; margin: .75em 1.5em 0; opacity: .7; text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; max-width: calc(100% - 3em); overflow: hidden; text-overflow: ellipsis; } #pet .pet-stay:hover { opacity: 1; }
-.pet-open #trybox-b { display: none; }
+.pet-open #trybox-b, .pet-open .L-top { display: none; }
 /* a tall, narrow screen: the slime above, the page below */
 @media (max-width: 640px) and (orientation: portrait) {
   .pet-panel { left: 0; top: auto; width: auto; height: 58vh; padding-top: .8em; box-shadow: 0 -1px 0 rgba(255, 226, 160, .28); } .pet-body { padding-top: 0; } #pet .pet-words button, #pet footer button { min-height: 40px; } .pet-swatches { grid-template-columns: repeat(6, 1fr); } #pet .pet-swatches button { aspect-ratio: 1.5; } .pet-slide { height: 2.6em; }
