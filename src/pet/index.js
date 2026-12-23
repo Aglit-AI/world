@@ -35,7 +35,7 @@ export function openStyler(opts = {}) { return !!pet && playing && styler.open({
 
 /** Stroke it. For a moment afterwards the same button offers to change its look. */
 export function stroke() {
-  if (!pet) return false; pet.mood('happy', 2.6); pet.jump(2.6); pet.wobble(0.8); pet.burst(6); sound('chime', 0.35); offer = 4.5; if (post) post.prompt = 'Change the look of'; return true;
+  if (!pet) return false; pet.mood('happy', 2.6); pet.jump(2.6); pet.wobble(0.8); pet.burst(6); sound('chime', 0.35); offer = 4.5; emit('pet:stroked', {}); if (post) post.prompt = 'Change the look of'; return true;
 }
 function use() { if (offer > 0 && offer < 4.25) { offer = 0; post.prompt = 'Stroke'; return openStyler(); } if (offer > 0) return false; return stroke(); }
 /** Only offered when nothing else is, and only to somebody who turns to the slime. */
