@@ -10,6 +10,7 @@ import { HEROES, WORLD, VILLAGE } from '../data.js';
 import * as pet from '../pet/index.js';
 import { chosen as titleChoice } from './titlepick.js';
 import { cleanName } from '../wardrobe/name.js';
+import '../wardrobe/meet.js';                                          // the first quest, "Meet the Creator", before mq1
 
 // left to right as the camera sees the title line-up
 const ORDER = ['tock', 'sorrel', 'maren', 'niv'];
