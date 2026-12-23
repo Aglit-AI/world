@@ -69,6 +69,9 @@
 >   second source. A team edits only what it owns; for anything else it asks the owner in TEAMS.md. `src/main.js`, `src/ui.js`,
 >   `src/ui.css`, `src/data.js`, `src/core.js`, `index.html`, `server/index.mjs` and `server/hosted.mjs` are shared: at most a few lines at a
 >   time, re-read right before, committed right after, never left changed while you do something else.
+> * PUBLIC ACCESS (user, 2026-12-22, final): only Production is public, through Tailscale Funnel on the one computer that hosts it, and only
+>   after the user approves that release. Dev and Staging stay inside the team's network, never Funnel. No Cloudflare. No route may ever
+>   let a visitor run code: the packed server contains nothing that starts a program.
 > * This Mac is overloaded (8 cores, 16 GB): one browser tab per agent, close it when done, no extra headless browsers.
 > * Several agents share these files: small targeted edits only, re-read the spot first, no whole-file rewrites.
 > * CO-OP: `server/` (Node, standard library only) and `src/net/` (browser). `server/PROTOCOL.md` is the contract between them. `core.js` and
