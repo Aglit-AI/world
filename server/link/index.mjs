@@ -4,8 +4,8 @@
 // nothing is written to disk: a link is a hash in memory that dies on Disconnect, on a new link, on restart, or 30 minutes
 // after its tab has gone. The key itself is never stored and never logged.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { isIP } from 'node:net';
 import { Peer, handshake, refuse } from '../ws.mjs';
+import { addrKey } from '../addr.mjs';
 import { NET } from '../../src/net/protocol.js';
 import { check } from '../../src/link/check.js';
 import { NAME, VERSION, list, isTool, schemaOf } from '../../src/link/tools.js';
@@ -18,6 +18,7 @@ export const LIMITS = {
   links: 48, linksPerIp: 4, tabs: 96, tabsPerIp: 8,
   body: 64 * 1024, answer: 64 * 1024, perMinute: 60, queue: 3, callMs: 15000,
   goneMs: 30 * 60 * 1000, idleTabMs: 60 * 1000, deadTabMs: 75 * 1000, badKeysPerMinute: 20,
+  tabOpensPerMinute: 10, tabOpensPerHour: 120,
 };
 const LOOPBACK = ['localhost', '127.0.0.1', '[::1]'];
 const HEAD = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
@@ -41,13 +42,24 @@ export function attach(server, { origin = null, hosts = [], ipOf = null, log = n
   const links = new Map();         // sha256(key) hex -> link
   const byToken = new Map();       // sha256(resume token) hex -> link
   const peers = new Set();         // open tab sockets
-  const tabs = new Map();          // ip -> open tab sockets
-  const badKeys = new Map();       // ip -> wrong keys this minute
+  const tabs = new Map();          // addrKey -> open tab sockets
+  const badKeys = new Map();       // addrKey -> wrong keys this minute
+  const opens = new Map();         // addrKey -> times of tab sockets asked for in the last hour, oldest first
   const counts = { calls: 0, refused: 0, badKey: 0, opened: 0 };
   let callId = 0, toolsJson = null;
   const say = (t) => { if (log) log('link: ' + t); };
   const named = () => (typeof hosts === 'function' ? hosts() : hosts).map((h) => String(h).toLowerCase());
-  const addr = (req) => { const s = ipOf ? String(ipOf(req) || '') : ''; return isIP(s) ? s : req.socket.remoteAddress || '?'; };
+  // one name per visitor: IPv4 alone, IPv6 by its /64, so a new address in the same /64 does not reset a limit
+  const addr = (req) => (ipOf && addrKey(ipOf(req))) || addrKey(req.socket.remoteAddress) || '?';
+  /** True when this address may ask for one more tab socket now; counts the try. */
+  const mayOpen = (ip, now) => {
+    let list = opens.get(ip);
+    if (list) while (list.length && list[0] <= now - 3600000) list.shift();
+    else { list = []; opens.set(ip, list); }
+    let minute = 0; for (let i = list.length - 1; i >= 0 && list[i] > now - 60000; i--) minute++;
+    if (minute >= L.tabOpensPerMinute || list.length >= L.tabOpensPerHour) return false;
+    list.push(now); return true;
+  };
   const perIp = (ip) => { let n = 0; for (const k of links.values()) if (k.ip === ip) n++; return n; };
   const tell = (peer, m) => { if (peer && peer.open) peer.send(JSON.stringify(m)); };
 
@@ -109,6 +121,7 @@ export function attach(server, { origin = null, hosts = [], ipOf = null, log = n
       counts.refused++; refuse(socket, '403 Forbidden', 'Open the game from this server.'); return;
     }
     const ip = addr(req);
+    if (!mayOpen(ip, Date.now())) { counts.refused++; refuse(socket, '429 Too Many Requests', 'Too many tries. Wait a minute.', { 'Retry-After': '60' }); return; }
     if (peers.size >= L.tabs || (tabs.get(ip) || 0) >= L.tabsPerIp) { refuse(socket, '503 Service Unavailable', 'Too many connections.'); return; }
     const accept = handshake(req, socket);
     if (!accept) return;
@@ -254,6 +267,7 @@ export function attach(server, { origin = null, hosts = [], ipOf = null, log = n
   const sweep = setInterval(() => {
     const now = Date.now();
     badKeys.clear();
+    for (const [ip, list] of opens) { while (list.length && list[0] <= now - 3600000) list.shift(); if (!list.length) opens.delete(ip); }
     for (const link of [...links.values()]) {
       if (!link.peer && link.goneAt && now - link.goneAt > L.goneMs) { kill(link, 'The link ran out.'); say('ran out (' + links.size + ' open)'); }
       while (link.minute.length && link.minute[0] < now - 60000) link.minute.shift();
