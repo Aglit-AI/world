@@ -42,8 +42,15 @@ export function safeName(name) {
   return n && !CONTACT.test(n.replace(/[\s._-]/g, '')) && !CONTACT.test(n) ? n : '';
 }
 
-/** Enough distinct people in the world asked for this player to go: half of the others who are here, and never fewer than two. */
+/**
+ * Enough distinct people in the world asked for this player to go: half of the others who are here, and never fewer than two.
+ * People are counted by address, not by seat: one address may hold PER_WORLD seats, and four tabs are still one voter.
+ * Seats on the player's own address never count. Loopback seats each count alone, as in pickWorld (a local proxy hides who is behind it).
+ */
+const voter = (p) => (loop(p.ip) ? 'seat:' + p.slot : addressKey(p.ip));
 export function reportsEnough(room, q) {
-  const others = [...room.present()].filter((p) => p !== q).length;
-  return q.reports.size >= Math.max(2, Math.ceil(others / 2));
+  const own = loop(q.ip) ? null : addressKey(q.ip), others = new Set(), votes = new Set();
+  for (const p of room.present()) if (p !== q && voter(p) !== own) others.add(voter(p));
+  for (const slot of q.reports) { const p = room.players[slot]; if (p && p !== q && voter(p) !== own) votes.add(voter(p)); }
+  return votes.size >= Math.max(2, Math.ceil(others.size / 2));
 }

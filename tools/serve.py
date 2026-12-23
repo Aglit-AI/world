@@ -4,9 +4,18 @@ import os
 import sys
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import unquote
 
 
 class Handler(SimpleHTTPRequestHandler):
+    def send_head(self):
+        # never serve hidden files or folders (.git, .aglit, .env ...), however the path is spelled
+        path = unquote(self.path.split('?', 1)[0].split('#', 1)[0]).replace('\\', '/')
+        if any(part.startswith('.') for part in path.split('/') if part):
+            self.send_error(404)
+            return None
+        return super().send_head()
+
     def end_headers(self):
         self.send_header('Cache-Control', 'no-cache')
         super().end_headers()

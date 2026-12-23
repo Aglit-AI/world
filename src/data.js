@@ -2088,7 +2088,7 @@ export const GATHER = [
 // constellation line-work as decoration. No hard sci-fi chrome, no dark glass panels.
 export const UI_THEME = {
   fonts: { display: "'Philosopher', 'Palatino', serif", body: "'Alegreya Sans', 'Gill Sans', sans-serif" },
-  fontUrl: 'https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,500&family=Fredoka:wght@600;700&family=Philosopher:wght@400;700&display=swap',
+  fontUrl: 'assets/fonts/fonts.css',
   colors: {
     ink: '#2a2440', inkSoft: '#5a5280', paper: '#fff8ea', paperShade: '#f2e6cc', gold: '#ffc83a', goldDeep: '#d98a1e',
     night: '#1e1a3a', nightSoft: '#3a3468', rose: '#ff8fb0', teal: '#3fd0c0', danger: '#e8432e', ok: '#5fc86a',

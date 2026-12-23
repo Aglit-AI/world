@@ -1,0 +1,38 @@
+// Aglit World server — csp.mjs
+// The content policy for the game page. Scripts only from this address; each inline <script> in index.html (the import map and
+// the boot watchdog) is allowed by its own sha256, worked out from the file when the server starts, so editing one never
+// silently switches the policy off: the changed script is simply blocked and the watchdog's absence shows at once.
+// Shared by server/hosted.mjs and tools/dev-server.mjs so Dev and Production send the same policy.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+/** 'sha256-…' for every inline <script> (no src attribute) in the page, in order. */
+export function inlineHashes(html) {
+  const out = [];
+  for (const m of String(html).matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
+    if (/\bsrc\s*=/i.test(m[1])) continue;
+    out.push("'sha256-" + createHash('sha256').update(m[2], 'utf8').digest('base64') + "'");
+  }
+  return out;
+}
+
+/** The full policy string. frame: exact origins that may show the game in a frame, besides this one. */
+export function policy(root, frame = []) {
+  const hashes = inlineHashes(readFileSync(path.join(root, 'index.html'), 'utf8'));
+  return [
+    "default-src 'self'",
+    "script-src 'self' " + hashes.join(' '),
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    // the interface sets element styles from script (and three.js / the watchdog write style attributes)
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    "media-src 'self' data: blob:",
+    "worker-src 'self' blob:",
+    "connect-src 'self'",
+    "frame-ancestors 'self'" + frame.map((f) => ' ' + f).join(''),
+  ].join('; ');
+}

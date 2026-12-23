@@ -8,6 +8,7 @@
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { WHO, nameOf, persona, personOf, said, scene } from './personas.mjs';
+import { addrKey } from '../addr.mjs';
 // This file never chooses or starts an engine: the caller gives one (remote() from ./remote.mjs, or on a Mac with --voice the local one in _mac/).
 
 export const LIMITS = {
@@ -16,6 +17,7 @@ export const LIMITS = {
   reply: 420, tokens: 110,                      // longest reply
   waitMs: 10000, firstMs: 40000, totalMs: 60000,   // in the queue · until the first words (seconds usually; the first ever, on a busy Mac, 30) · until the last
   perMinute: 8, perHour: 90, allPerMinute: 20, allPerHour: 500,
+  opensPerMinute: 10, opensPerHour: 120,        // new conversations per address: one address must not push everybody else's talks out of memory
   misses: 2, restMs: 120000,                    // so many replies in a row that never came: no live replies for this long
   talks: 200, talkMs: 600000,                   // conversations remembered at once, and for how long after the last word
 };
@@ -56,7 +58,7 @@ function meter() {
 export function attach(target, opts = {}) {
   const { origin = null, hosts = [], playerOf = (req) => req.socket.remoteAddress || '?', log = () => {} } = opts;
   if (!opts.engine || typeof opts.engine.say !== 'function') throw new Error('voice: no reply engine was given.');
-  const engine = opts.engine, talks = new Map(), people = meter(), all = meter();
+  const engine = opts.engine, talks = new Map(), people = meter(), all = meter(), opens = meter();
   let misses = 0, restUntil = 0;
   const status = () => (Date.now() < restUntil ? { live: false, why: 'the model does not keep up right now' } : engine.status());
   let running = false, waiting = null;           // one reply at a time and one more in line; everybody else hears "busy"
@@ -131,21 +133,22 @@ export function attach(target, opts = {}) {
       if (req.method !== 'POST' || !['/voice/open', '/voice/say', '/voice/end'].includes(at)) { req.resume(); return json(res, 404, { error: 'Not found.' }); }
       const b = await read(req);
       if (!b) { res.setHeader('Connection', 'close'); return json(res, 400, { error: 'Not a message.' }); }
-      const who = playerOf(req), talk = typeof b.talk === 'string' ? talks.get(b.talk) : null;
+      const who = playerOf(req), talk = typeof b.talk === 'string' ? talks.get(b.talk) : null, key = addrKey(who) || who;   // IPv6 counts per /64
       if (at === '/voice/open') {
         const id = personOf(b.who);
         if (!id) return json(res, 400, { error: 'Nobody of that name.' });
+        if (opens.over(key, LIMITS.opensPerMinute, LIMITS.opensPerHour)) return json(res, 429, { error: 'Too many conversations for now.' });
         sweep(); if (talks.size >= LIMITS.talks) return json(res, 503, { error: 'Too many conversations.' });
-        const key = randomUUID();
-        talks.set(key, { who: id, name: nameOf(id), by: who, turns: [], at: Date.now(), busy: false }); engine.warm();
-        return json(res, 200, { talk: key });
+        const talkId = randomUUID();
+        talks.set(talkId, { who: id, name: nameOf(id), by: who, turns: [], at: Date.now(), busy: false }); engine.warm();
+        return json(res, 200, { talk: talkId });
       }
       if (!talk || talk.by !== who) return json(res, 404, { error: 'That conversation is over.' });
       if (at === '/voice/end') { talks.delete(b.talk); return json(res, 200, {}); }
       if (typeof b.text !== 'string' || !b.text.trim() || b.text.length > LIMITS.chars) return json(res, 413, { error: 'Between 1 and ' + LIMITS.chars + ' characters.' });
       if (HIDDEN.test(b.text)) return json(res, 400, { error: 'Plain text only.' });
       if (talk.busy) return json(res, 409, { error: 'One thing at a time.' });
-      if (people.over(who, LIMITS.perMinute, LIMITS.perHour) || all.over('all', LIMITS.allPerMinute, LIMITS.allPerHour)) return json(res, 429, { error: 'Too much talk for now.' });
+      if (people.over(key, LIMITS.perMinute, LIMITS.perHour) || all.over('all', LIMITS.allPerMinute, LIMITS.allPerHour)) return json(res, 429, { error: 'Too much talk for now.' });
       return say(req, res, b, talk);
     })().catch(() => { if (!res.headersSent) json(res, 500, { error: 'Something went wrong.' }); else res.destroy(); });
     return true;
