@@ -172,6 +172,7 @@ function frame(rawDt) {
   if (G.sys.build) guard('build input', G.sys.build.input, dt);   // build/: shared building in the start area (BUILD.md)
   if (net) guard('net begin', net.begin, dt);
   if (G.mode !== 'menu' || live) guard('world', world.update, dt);
+  if (G.sys.weather && (G.mode !== 'menu' || live)) guard('weather', G.sys.weather.update, dt);   // weather/: the forecast, puddles, petals (WEATHER.md)
   if (home && (G.mode !== 'menu' || live)) guard('home', home.update, dt);
   if (G.sys.build && (G.mode !== 'menu' || live)) guard('build', G.sys.build.update, dt);
   if (G.sys.homemade && (G.mode !== 'menu' || live)) guard('own world', G.sys.homemade.update, dt);
@@ -380,6 +381,7 @@ async function boot(hot) {
   import('./touch.js').then((m) => { m.init(); G.sys.touch = m; }).catch((err) => console.warn('[main] thumb controls are not available', err));
   import('./timing/index.js').then((m) => { m.init(ctx); G.sys.timing = m; }).catch((err) => console.warn('[main] parry and timed dodge are not available', err));
   import('./worldboss/index.js').then((m) => { m.init(ctx); G.sys.worldboss = m; }).catch((err) => console.warn('[main] world foes are not available', err));
+  import('./weather/index.js').then((m) => { m.init(ctx); G.sys.weather = m; }).catch((err) => console.warn('[main] living weather is not available', err));
 
   // playing together is an extra: if it cannot load, the game is simply a single-player game
   import('./net/index.js').then((m) => m.init({ scene, camera, enemies, combat, veyrhowl, player, fx })).then((n) => { if (n) G.sys.net = n; })
