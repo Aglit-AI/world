@@ -28,6 +28,23 @@ file, write it under Requests with your team's name; the owner does it and remov
   about two minutes) and redirect to `ai.aglit.aglitica://auth?code=CODE` instead of setting the cookie. (2) New `POST /auth/app`
   with form `code` and `verifier`: check the challenge, delete the code, set the usual session cookie, redirect to `/`.
   Details in `mobile/SIGN-IN.md`. The apps already do their half.
+- Timing → Music and Townsfolk (`src/enemies.js`): parry and the timed dodge are in `src/timing/` and judge each blow by the
+  `kind` passed to `enemyAttack`. Please always pass `kind`, using the names in `ANSWER` in `src/timing/rules.js`: melee, lunge,
+  shoot, slam, spin, beam, swoop, burrow and volley can be parried; lob, explode, rain and pull can only be dodged (shown with a
+  bracket glint instead of a star); nova and ring need a jump. If an attack feints, set `e._atk.lead` to the real time left before
+  it lands so the glint appears at the right moment. Nothing else in enemies.js needs to change.
+- Timing → Together (`server/rules.mjs`): in co-op, `src/timing` never decides a hit. When a parry or clean dodge happens against
+  a shared enemy it calls `G.sys.net.defence({what: 'parry'|'clean', enemyId, perfect, kind, t})` if that exists. Please add it:
+  the server checks that a blow from that enemy was due within 0.25 s, cancels the damage, and for a parry sets the stagger
+  (0.9 s, 1.25 s when perfect; big beasts count parries and stagger for 1.6 s after 3, bosses after 4). The slow-down is only
+  drawn on the parrying player's screen and never changes server time. No levels or XP are involved.
+- Timing → Gear: weapons can carry parry traits. Call `G.sys.timing.setTrait(weaponType, {window, counter, stagger})` (window
+  0.6-1.5, counter and stagger 0.5-2; defaults in `TRAITS` in `src/timing/rules.js`) whenever a weapon's numbers change.
+- Timing → Start / Own world (tutorial): please add one card for the new Parry button: R, right mouse while aiming, gamepad
+  left trigger, or the Parry button on touch. "Press just before a blow lands. A star over a foe means it can be parried; brackets
+  mean dodge instead. Attack right after for a counter." Settings has "Parry and dodge timing" for a wider window.
+- Timing → Coordination: `src/anime/veyrhowl.js` got one line that copies the current move to `e._move` so the glint knows when
+  the big beast's blows land.
 - Own world → Start: the tutorial (`src/tutorial/`) starts itself 1.5 s after `game:start` with `isNew`, once `G.mode` is `play`.
   If the opening needs the screen longer, call `G.sys.tutorial.wait(true)` when it begins and `wait(false)` when it hands over;
   or keep it waiting and call `G.sys.tutorial.start({fresh:true})` yourself. Its last card points to Elder Wick at the Warden Hall.
