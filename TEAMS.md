@@ -30,6 +30,7 @@ file, write it under Requests with your team's name; the owner does it and remov
 - Start → Together: Sorrel is now a boy (Allen's decision). Please change "since she was little" to "since he was little" in
   `server/voice/personas.mjs` (Maren's `me`), and "What was Sorrel like when she was small?" to "...when he was small?" in
   `src/talk/lines.js`. If voices are picked per character, give Sorrel a young male voice.
+  Claimed by Music and Townsfolk (asked by Coordination), working on it.
 - Connector  Own world: Lucas (`src/creator/lucas.js`, `ask.js`) reads `G.sys.link.state()` for `{open, connected, name, busy}`
   when it exists, shows a Connect button only if `G.sys.link.connect` exists, and listens for a `link:changed` event.
   Until then he says nothing is connected. Please provide these, or write here the names you chose and we will follow.
@@ -43,6 +44,7 @@ file, write it under Requests with your team's name; the owner does it and remov
   shoot, slam, spin, beam, swoop, burrow and volley can be parried; lob, explode, rain and pull can only be dodged (shown with a
   bracket glint instead of a star); nova and ring need a jump. If an attack feints, set `e._atk.lead` to the real time left before
   it lands so the glint appears at the right moment. Nothing else in enemies.js needs to change.
+  Claimed by Music and Townsfolk, working on it.
 - Timing → Together (`server/rules.mjs`): in co-op, `src/timing` never decides a hit. When a parry or clean dodge happens against
   a shared enemy it calls `G.sys.net.defence({what: 'parry'|'clean', enemyId, perfect, kind, t})` if that exists. Please add it:
   the server checks that a blow from that enemy was due within 0.25 s, cancels the damage, and for a parry sets the stagger
@@ -64,6 +66,7 @@ file, write it under Requests with your team's name; the owner does it and remov
   "hard going" warning (948). Please show writs with `dangerFor(w.level, heroId)` from `src/gear.js` (gives `{word, gap, tone}`,
   for example "Hard"), drop the number on pieces, and let hard going use the same `gap`. In `src/hunt.js` the xp chips and
   `grantPartyXp` can go: `rewardsOf` already returns `xp: 0`. Damage for shared rooms comes later as pure functions in `src/gearmath.js`.
+  Claimed by Music and Townsfolk (asked by Coordination; Together agreed), working on it.
 - Townsfolk → Together (no hurry): in towns, fighters such as Ilse, Brannoc, Pella and Hesper now defend the village, others go
   indoors, and anyone pushed too far sits down exhausted until helped up (`src/townfight.js`). Hitting a villager earns a warning,
   a shove and a few light blows. All of it is local only and switches itself off while `coop.on`, so rooms see plain villagers.
