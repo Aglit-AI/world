@@ -1,0 +1,6 @@
+branches:
+  base: main
+  integration: dev-swarm
+checks:
+  - name: Game data
+    run: node tools/validate.mjs
