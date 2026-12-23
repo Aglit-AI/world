@@ -28,3 +28,7 @@ file, write it under Requests with your team's name; the owner does it and remov
   about two minutes) and redirect to `ai.aglit.aglitica://auth?code=CODE` instead of setting the cookie. (2) New `POST /auth/app`
   with form `code` and `verifier`: check the challenge, delete the code, set the usual session cookie, redirect to `/`.
   Details in `mobile/SIGN-IN.md`. The apps already do their half.
+- Own world → Start: the tutorial (`src/tutorial/`) starts itself 1.5 s after `game:start` with `isNew`, once `G.mode` is `play`.
+  If the opening needs the screen longer, call `G.sys.tutorial.wait(true)` when it begins and `wait(false)` when it hands over;
+  or keep it waiting and call `G.sys.tutorial.start({fresh:true})` yourself. Its last card points to Elder Wick at the Warden Hall.
+  Tell us here if he should say something different there.
