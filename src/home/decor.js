@@ -11,8 +11,8 @@ import { ITEMS } from '../data.js';
 import { ITEMS_HOME, GROUPS_HOME, GLOWS, itemByType } from './catalog.js';
 import { WALL_IN, WALL_OUT, houseIn, houseOut, eachBay, bayAt, sideLen, isDoor, solidsOf, scaleOf, under, houseRule } from './rules.js';
 import { OWN } from './plot.js';
-import { KitSet, kitHas } from './kitset.js';
-import { build, figure, join, shine, tintOf, GROWS } from './pieces.js';
+import { KitSet, kitHas, lane, onLane } from './kitset.js';
+import { build, figure, join, veil, shine, tintOf, GROWS, paintMat, paintIn } from './pieces.js';
 import * as tend from './tend.js';
 import { h as el, btn, row, side, padPanel, dropSide } from './panel.js';
 
@@ -24,7 +24,7 @@ const entry = (q) => (q[0] < OWN ? itemByType(q[0]) : null), house = (i) => home
 // ---------- where a thing stands ----------
 /** World height of the foot of a record: on the ground, the water, a table, the banks of a brook, or hanging on a wall. */
 export function heightOf(q, n = -1) {
-  const e = home.plot.itemOf(q[0]) || {}, x = home.X0 + q[1] / 4, z = home.Z0 + q[2] / 4, g = heightAt(x, z);
+  const e = home.plot.itemOf(q[0]) || {}, x = home.X0 + q[1] / 4, z = home.Z0 + q[2] / 4, g = heightAt(x, z) + (home.plot.inHouse(q[1] / 4, q[2] / 4, 0) ? 0.045 : 0);      // floorboards lie a little above the ground
   if (e.wall) { const h = home.plot.inHouse(q[1] / 4, q[2] / 4, 0.7); return (h ? h.y : g) + e.wall; } if (e.onTop) { const k = under(home.plot.items, home.plot.itemOf, q[1] / 4, q[2] / 4, n); if (k >= 0) { const o = home.plot.items[k]; return heightOf(o, k) + home.plot.itemOf(o[0]).top * scaleOf(o); } }
   if (e.floats) return g + home.waterAt(x, z); if (e.bridge) { const a = q[3] * TURN, r = 1.8, s = Math.sin(a) * r, c = Math.cos(a) * r; return Math.max(heightAt(x + s, z + c), heightAt(x - s, z - c), g) - 0.02; } if (e.flat || e.wet || e.group === 'garden') return g - (e.flat ? 0 : 0.02); return g;
 }
@@ -47,13 +47,20 @@ function draw() {
     if (e.light) { const f = e.id === 'post_lamp' ? 0.5 : e.id === 'window_lamp' ? 0.24 : 0; lamps.push({ x: x + Math.sin(a) * f * k, y: y + e.light[0] * k, z: z + Math.cos(a) * f * k, glow: e.glow || tintOf(e, q[4]), s: 0.4 + e.light[1] * 0.28 * k }); if (inside) houseLights[inside.i] = (houseLights[inside.i] || 0) + 1; else cs.glows.push({ by: 'decor', x: x + Math.sin(a) * f, z: z + Math.cos(a) * f, r: e.light[1] * k, s: 0.7 }); }
     if (e.seat || e.bed) seats.push({ n, e, x, y, z, a, k, inside: !!inside });
   });
-  for (const [id, l] of lists) { const key = l.map((q) => [q.e.type, q.tint, q.x, q.y, q.z, q.a, q.k].map((v) => Math.round(v * 100)).join()).join(';'); let c = chunks.get(id); if (c && c.key === key) continue; if (c) wipe(c); c = { key, group: new THREE.Group(), id }; c.group.name = 'things ' + id; for (const m of join(l.map((q) => ({ group: build(q.e, q.tint), m: new THREE.Matrix4().compose(_p.set(q.x, q.y, q.z), _q.setFromAxisAngle(UP, q.a), _s.setScalar(q.k)) })))) c.group.add(m); root.add(c.group); chunks.set(id, c); }
+  for (const [id, l] of lists) { const key = l.map((q) => [q.e.type, q.tint, q.x, q.y, q.z, q.a, q.k].map((v) => Math.round(v * 100)).join()).join(';'); let c = chunks.get(id); if (c && c.key === key) continue; if (c) wipe(c); c = { key, group: new THREE.Group(), id }; c.group.name = 'things ' + id; for (const m of join(l.map((q) => ({ group: build(q.e, q.tint), m: new THREE.Matrix4().compose(_p.set(q.x, q.y, q.z), _q.setFromAxisAngle(UP, q.a), _s.setScalar(q.k)) })))) { if (id[0] !== 'g' && m.material === paintMat()) m.material = paintIn(Number(id[1])); c.group.add(m); } root.add(c.group); c.l = l; c.off = new Set(); chunks.set(id, c); }
   for (const [id, c] of chunks) if (!lists.has(id)) { wipe(c); chunks.delete(id); }
   for (const [key, g] of grow) { let s = wild.get(key); if (s && s.cap < g.l.length) { drop(s); s = null; } if (!s) { const cap = Math.max(16, g.l.length * 2); s = { cap, set: new KitSet(root, g.w[0], { ...g.w[2], cap, accent: g.acc, ground: home.land.ground, ink: false }) }; wild.set(key, s); } s.set.set(g.l); s.set.dirty = true; } for (const [key, s] of wild) if (!grow.has(key)) { drop(s); wild.delete(key); }
   halos(lamps); show(); home.land.repaint(); moved = 9;
 }
 const wipe = (c) => { for (const m of c.group.children) m.geometry.dispose(); c.group.removeFromParent(); }, drop = (s) => { s.set.set([]); s.set.sort(0, 0, 0); s.set.group.removeFromParent(); };
 const H = () => home.part('house');
+/** In a house: garden things between the camera and the house step aside, so the room can be seen. */
+function clearView() {
+  const hs = H(), p = G.player.pos, c = G.three.camera.position, was = lane.on; lane.on = false;
+  if (hs && hs.active && !home.tending) { const n = Math.ceil(Math.hypot(p.x - c.x, p.z - c.z) / 0.25); let k = 0; while (k < n && !home.plot.inHouse(c.x + (p.x - c.x) * k / n - home.X0, c.z + (p.z - c.z) * k / n - home.Z0, 0)) k++; if (k > 0) { lane.on = true; lane.ax = c.x; lane.az = c.z; lane.bx = c.x + (p.x - c.x) * k / n; lane.bz = c.z + (p.z - c.z) * k / n; } }
+  if (!lane.on && !was) return; for (const s of wild.values()) s.set.sort(c.x, c.y, c.z, home.tending ? 0 : 1.1);
+  for (const [id, h] of chunks) if (id[0] === 'g') h.l.forEach((q, i) => { const off = lane.on && !q.e.flat && q.e.h * q.k > 0.7 && onLane(q.x, q.z, 0.7 + Math.max(...q.e.size) * q.k); if (off !== h.off.has(i)) { veil(h.group.children, i, off); if (off) h.off.add(i); else h.off.delete(i); } });
+}
 /** Rooms are drawn while someone could look in; hanging things go down with their wall. */
 function show() {
   const p = G.player.pos, hs = H(), o = hs && hs.openNow ? hs.openNow() : 0; for (const [id, c] of chunks) { if (id[0] === 'g') { c.group.visible = true; continue; } const i = Number(id[1]), h = house(i); if (!h) { c.group.visible = true; continue; } if (id[0] === 'w') { c.group.visible = !(o === i && hs.lowered(Number(id[3]))); continue; } c.group.visible = o === i || Math.hypot(home.X0 + h.x - p.x, home.Z0 + h.z - p.z) < 16 || /[oa]/.test(h.bays); }
@@ -78,7 +85,7 @@ export function setLive(v) { if (!v) stand(false); }
 let moved = 0, seatT = 0; const cam = { x: 1e9, y: 0, z: 0 };
 export function update(dt) {
   if (!home.shown) return; time += dt; const look = stage.getLook(), w = look.time ? look.time.window : 0, c = G.three.camera.position; shine(w); moved += dt; if (Math.abs(c.x - cam.x) + Math.abs(c.z - cam.z) > 1.5 || moved > 0.5) { cam.x = c.x; cam.z = c.z; moved = 0; for (const s of wild.values()) s.set.sort(c.x, c.y, c.z, home.tending ? 0 : 1.1); show(); }
-  const u = halo.material.uniforms; u.uK.value = 0.85 * w; u.uT.value = time; u.uPx.value = G.three.canvas ? G.three.canvas.height * 0.9 : 900; halo.visible = w > 0.03 && halo.userData.n > 0; seatT -= dt; if (seatT <= 0) { seatT = 0.15; offerSeat(); }
+  const u = halo.material.uniforms; u.uK.value = 0.85 * w; u.uT.value = time; u.uPx.value = G.three.canvas ? G.three.canvas.height * 0.9 : 900; halo.visible = w > 0.03 && halo.userData.n > 0; seatT -= dt; if (seatT <= 0) { seatT = 0.15; offerSeat(); clearView(); }
 }
 
 // ---------- sitting and lying down ----------
@@ -107,7 +114,7 @@ const snd = (n) => { const a = G.sys.audio; if (a && a.play) a.play(n); };
 // =============================================================================
 // THE FURNISH TOOL
 // =============================================================================
-const SIZES = [2, 3, 4, 5, 6, 8], GRID = [0.25, 0.5, 1], tints = {}; let cur = itemByType(1), group = 'rest', turn = 0, own = false, ghost = null, done = null, grid = 0, snap = true, run = null, inRoom = 0;
+const SIZES = [2, 3, 4, 5, 6, 8], GRID = [0.25, 0.5, 1], tints = {}; let cur = itemByType(1), group = 'rest', turn = 0, own = false, ghost = null, done = null, grid = 0, snap = true, run = null, placed = false, just = '', inRoom = 0;
 /**
  * The record for a thing at lot x, z: on the grid, and against a wall when one is near. free: never touch the turn the player chose.
  * Hanging things look for the nearest plain stretch of wall, inside or outside.
@@ -123,20 +130,20 @@ function setGhost() { const k = cur.type + '|' + tintNow(); if (ghost && ghost.k
 /** Take a pattern in hand. o: { rot, size, tint, done: called after it was put down }. */
 export function choose(type, o = {}) { const e = itemByType(type); if (!e) return false; cur = e; group = e.group; turn = o.rot ?? turn; own = o.rot !== undefined; if (o.tint !== undefined) tints[type] = o.tint; done = o.done || null; tend.use('furnish'); if (o.size) tend.setSize(Math.round(o.size * 4)); tend.refresh(); tend.say(hintFor(), false); return true; }
 const hintFor = () => (!knows(cur) ? 'This pattern is not known yet.' : cur.wall ? 'Press a wall to hang it, inside or outside.' : cur.run ? 'Press for one piece, or drag to draw a line.' : cur.onTop ? 'Stands on the ground or on a table.' : cur.bridge ? 'Lay it across a brook.' : G.intent.device === 'gamepad' ? 'A puts it down, Y turns it, X opens the list.' : G.intent.device === 'touch' ? 'Tap where it should stand.' : 'Press to put it down. R turns it. Shift keeps it off the wall.');
-function put(q) { const r = home.apply({ t: 'item', a: 'put', v: q }); if (!r.ok) { tend.say(r.reason, true); snd('ui_error'); } else snd('ui_click'); return r.ok; }
+function put(q) { const r = home.apply({ t: 'item', a: 'put', v: q }); if (!r.ok) { tend.say(r.reason, true); snd('ui_error'); } else { snd('ui_click'); just = q.slice(0, 3).join(); } return r.ok; }
 function tool() {
   tend.registerTool({
     id: 'furnish', group: 'things', key: 'Digit1', label: 'Furnish', icon: '<path d="M5 11V6c0-1.500 1-2 2-2h10c1 0 2 .5 2 2v5" fill="#e4766c"/><path d="M3 11h4v4h10v-4h4v8H3z" fill="#e6b95a"/><path d="M5 19v2M19 19v2"/>', hint: 'Choose a piece in the list, then press where it should stand.',
     get sizes() { return cur.fixed ? null : SIZES; }, size: 4, sizeLabel: (s) => (s === 4 ? 'Normal size' : s * 25 + ' %'), get options() { return cur.tints ? cur.tints.map(([label, v]) => ({ label, swatch: /^#/.test(v) ? v : GLOWS[v] || { cloth: '#e4766c', clothAlt: '#efdfc2', roof3: '#4f949c', roof: '#5b6ba8' }[v] || ['#e4766c', '#f598bb', '#efdfc2'][v] })) : null; }, ring: true,
     radius: (e) => Math.max(0.35, Math.hypot(...cur.size) * (cur.fixed ? 1 : e.size / 4) * 0.8), enter() { own = false; }, leave() { if (ghost) { ghost.group.removeFromParent(); ghost = null; } run = null; done = null; inRoom = 0; H()?.lookInside?.(0); dropSide(); },
     turn(d) { turn = (turn + d + 16) % 16; own = true; }, back() { if (!done) return false; const f = done; done = null; f(); return true; },
-    bad(e) { if (tints[cur.type] !== e.opt && cur.tints) { tints[cur.type] = e.opt; setGhost(); } if (!e.hit) return null; if (!knows(cur)) return 'This pattern is not known yet. The list says how to learn it.'; const v = home.plot.preview({ t: 'item', a: 'put', v: recordFor(e) }); return v.ok ? null : v.reason; },
-    down(e) { if (!knows(cur)) { tend.say('This pattern is not known yet.', true); snd('ui_error'); return; } run = cur.run ? { x: e.x, z: e.z, n: 0 } : null; if (!run) { if (put(recordFor(e)) && done) { const f = done; done = null; setTimeout(f, 0); } } },
+    bad(e) { if (tints[cur.type] !== e.opt && cur.tints) { tints[cur.type] = e.opt; setGhost(); } if (!e.hit) return null; if (!knows(cur)) return 'This pattern is not known yet. The list says how to learn it.'; const q = recordFor(e); if (q.slice(0, 3).join() === just) return null; just = ''; const v = home.plot.preview({ t: 'item', a: 'put', v: q }); return v.ok ? null : v.reason; },      // no refusal over the piece just set down
+    down(e) { if (!knows(cur)) { tend.say('This pattern is not known yet.', true); snd('ui_error'); return; } run = cur.run ? { x: e.x, z: e.z, n: 0 } : null; if (!run) placed = put(recordFor(e)); },
     held(e) { if (!run || !knows(cur)) return; const L = cur.size[0] * 2; for (let g = 0; g < 4; g++) { const d = Math.hypot(e.x - run.x, e.z - run.z); if (d < L * 0.85) return; const a = Math.round(Math.atan2(-(e.z - run.z), e.x - run.x) / TURN), t = a * TURN, dx = Math.cos(t), dz = -Math.sin(t), q = [cur.type, Math.round((run.x + dx * L / 2) * 4), Math.round((run.z + dz * L / 2) * 4), (a + 16) % 16, tintNow(), 0]; if (run.n === 0) { q[1] = Math.round(q[1]); } if (!put(q)) { run.x = e.x; run.z = e.z; return; } turn = q[3]; run.n++; run.x = q[1] / 4 + dx * L / 2; run.z = q[2] / 4 + dz * L / 2; } },
-    up(e) { if (run && !run.n && knows(cur)) put(recordFor(e, run.x, run.z)); run = null; }, cancel() { run = null; }, pad: padPanel, panel: list,
+    up(e) { if (run && knows(cur)) placed = run.n > 0 || put(recordFor(e, run.x, run.z)); run = null; if (placed && done) { const f = done; done = null; setTimeout(f, 0); } placed = false; }, cancel() { run = null; placed = false; }, pad: padPanel, panel: list,
     update(e, dt) {
       if (photo) { try { photo.work(); } catch (err) { photo = null; } } const f = e.hit ? home.plot.inHouse(e.x, e.z, inRoom ? 1.2 : -0.1) : null, near = home.plot.inHouse(home.focus.x - home.X0, home.focus.z - home.Z0, 0); inRoom = f ? f.i : near && !e.hit ? near.i : 0; H()?.lookInside?.(inRoom);
-      setGhost(); const g = ghost.group; g.visible = e.hit && !run; if (!g.visible) return; const q = recordFor(e), [x, y, z] = spot(q, cur, -1); g.position.set(x, y + 0.03 + (cur.wall || cur.flat ? 0 : 0.05 + Math.sin(time * 4) * 0.02), z); g.rotation.y = q[3] * TURN; g.scale.setScalar(scaleOf(q)); g.updateMatrixWorld(true);
+      setGhost(); const g = ghost.group; g.visible = e.hit && !run; if (!g.visible) return; const q = recordFor(e); if (q.slice(0, 3).join() === just) { g.visible = false; return; } const [x, y, z] = spot(q, cur, -1); g.position.set(x, y + 0.03 + (cur.wall || cur.flat ? 0 : 0.05 + Math.sin(time * 4) * 0.02), z); g.rotation.y = q[3] * TURN; g.scale.setScalar(scaleOf(q)); g.updateMatrixWorld(true);
     },
   });
 }

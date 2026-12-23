@@ -1,5 +1,6 @@
 // Packs the files a hosted server needs into a new folder: the page, src/, assets/ and server/. No notes, tools or dotfiles.
-//   node tools/pack-release.mjs OUT --origin https://host[:port] [--frame https://console.example]... [--preview] [--version TEXT]
+//   node tools/pack-release.mjs OUT --origin https://host[:port] [--frame https://console.example]... [--preview] [--forwarded] [--version TEXT]
+//   --forwarded: the proxy in front writes the player's address last in X-Forwarded-For, so limits count per player
 import { cp, mkdir, readdir, writeFile, lstat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +13,7 @@ const origin = exactOrigin(all('--origin')[0]), frame = all('--frame').map(exact
 await mkdir(out);                                              // refuses a folder that already exists
 const keep = (src) => { const b = path.basename(src); return !b.startsWith('.') && !b.startsWith('_') && b !== 'tools' && !/\.(md|log|map)$/.test(b) && b !== 'check.mjs'; };
 for (const part of ['index.html', 'src', 'assets', 'server']) await cp(path.join(root, part), path.join(out, part), { recursive: true, filter: keep });
-await writeFile(path.join(out, 'server', 'hosted.json'), JSON.stringify({ origin, frame, preview: args.includes('--preview'), version: all('--version')[0] || '' }));
+await writeFile(path.join(out, 'server', 'hosted.json'), JSON.stringify({ origin, frame, preview: args.includes('--preview'), forwarded: args.includes('--forwarded'), version: all('--version')[0] || '' }));
 let files = 0, bytes = 0;
 for (const e of await readdir(out, { recursive: true })) {
   const st = await lstat(path.join(out, e));

@@ -7,7 +7,7 @@ import { dress, el, button, shield } from './look.js';
 let own = null, home = null, bar = null, on_ = false, t = 0;
 export function init(api) {
   own = api.own; home = api.home; dress(); bar = shield(el('div', 'ow')); bar.id = 'own-bar'; bar.hidden = true; document.body.append(bar); paint(); on('mode:changed', () => { if (G.mode !== 'play') bar.hidden = true; });
-  window.addEventListener('keydown', (e) => { if (e.code !== 'Slash' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !on_ || home.tending || G.mode !== 'play' || G.uiHold || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName)) return; e.preventDefault(); own.openBring(); });
+  window.addEventListener('keydown', (e) => { if ((e.code !== 'Slash' && e.key !== '/') || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !on_ || home.tending || G.mode !== 'play' || G.uiHold || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName)) return; e.preventDefault(); own.openBring(); });
 }
 export function paint() {
   if (!bar) return; bar.textContent = ''; const f = button('My world', () => { bar.classList.toggle('open'); }, { ic: 'world', cls: 'fold' }); f.style.display = 'none'; bar.append(f);

@@ -18,7 +18,7 @@ const NEWS = {
 };
 const PHASE = { night: 'It is night.', dawn: 'It is early morning.', day: 'It is daytime.', dusk: 'It is evening.' };
 
-// me: who they are and how they talk · like: how they sound, in lines the game already has (villagers: their barks in data.js) · know: their own part · not: what they cannot tell · off: how they turn odd talk away
+// me: who they are and how they talk · know: their own part · not: what they cannot tell · off: how they turn odd talk away
 const CAST = {
   elder_wick: {
     me: 'an old, small, warm woman who looks after the Skyloom, a loom that weaves fallen splinters of sky. Dry humour, calls people "dear", worries whether they have eaten, never hurries. Your knees are bad.',
@@ -66,25 +66,21 @@ const CAST = {
     not: 'news of the village, and you do not ask', off: 'by letting it pass like wind and offering tea',
   },
   sorrel: {
-    like: 'I ran the whole way! Mostly! There was a very interesting beetle.',
     me: 'Sorrel Embergale, the newest and youngest Lantern Warden, once the village courier. Breathless, joyful, brave, a bit clumsy, easily distracted by beetles. Your sword smoulders when you are excited, which is always.',
     know: 'You became a Warden last Tuesday. Your fire and Niv\'s frost together go FWOOM. You love lighting lamps. Elder Wick told you to look before you leap.',
     not: 'plans, sums or directions, and you happily admit it', off: 'by finding it wonderfully strange and getting distracted by something nearby',
   },
   niv: {
-    like: 'It is passable. I mapped it. I simply did not enjoy it.',
     me: 'Nivienne Frostmere, called Niv, a cartographer and archer of frost. Precise, cool, dry, polite, a little proud. You correct small mistakes. Warmth shows only by accident.',
     know: 'You map the island pace by pace. Gloomkin wore your tripod as a hat. Sorrel trampled a week of survey flags. You have climbed Mount Halcyon and did not enjoy it.',
     not: 'anything you have not measured, and you say so', off: 'by saying it is not on any of your maps and therefore not your concern',
   },
   tock: {
-    like: 'It is a precision instrument that happens to be umbrella-shaped.',
     me: 'Tobiah Quillfeather, who insists on Tock, a boy inventor who keeps thunder in jars. Very fast, proud, easily offended, brilliant, always losing labels.',
     know: 'Your thunder blew off three village roofs, so the village kindly asked you to live on a bluff. Your Stormbrolly, an umbrella that measures and calls storms, is your best work. Storm beats water. Do not lick anything in your workshop.',
     not: 'where your labels are, or how to talk to people', off: 'by asking whether it stores a charge and losing interest when it does not',
   },
   maren: {
-    like: 'Mm. That does sound urgent. But so is this.',
     me: 'Maren Thistlewood, the Hedge-Warden, a healer who tends herb gardens at the edge of the Glimmerfen. Quiet, slow, kind, wry. You carry a glaive and call it a pruning tool. You have known Sorrel since she was little.',
     know: 'Glowcaps, the teal ones, help against a marsh beast\'s venom. The third plank of the boardwalk is loose. People before monsters is your order of work.',
     not: 'machines and stars', off: 'by asking gently whether they have slept, and turning to the plants',
@@ -107,7 +103,7 @@ export function scene(now) {
 /** The whole instruction for one reply. */
 export function persona(who, at) {
   const c = CAST[who], name = nameOf(who), to = HEROES[at.as].name;
-  return 'You play ' + name + ' in a light-hearted adventure game. You are ' + c.me + ' An example of your tone, not to be repeated: ' + (c.like || NPCS[who].barks[1]) + '\n'
+  return 'You play ' + name + ' in a light-hearted adventure game. You are ' + c.me + '\n'
     + WORLD + '\nNews: ' + NEWS[at.quest] + (at.step ? ' The Wardens\' next task: ' + at.step + '.' : '') + ' ' + PHASE[at.phase] + '\n'
     + 'You know: ' + c.know + '\nYou do not know: ' + c.not + '. If you do not know something, say so in your own way; never make up places, people or secrets.\n'
     + 'Now ' + to + (HEROES[at.as].title ? ', ' + HEROES[at.as].title + ',' : '') + ' talks to you. Answer the question itself first, plainly and concretely, as ' + name + ' would say it aloud, with a little humour: one to three short sentences, at most 50 words. Ordinary speech, never poetry about wind, mist or whispers. Only the words you say: no lists, no stage directions, no emoji, no name in front.\n'

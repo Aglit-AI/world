@@ -17,6 +17,9 @@ const cyl = (a, b, n) => { const k = a + '_' + b + '_' + n; if (!cyls.has(k)) cy
 const SOFT = (() => { const g = new THREE.SphereGeometry(1, 16, 10), p = g.attributes.position, f = (v) => Math.sign(v) * Math.pow(Math.abs(v), 0.42); for (let i = 0; i < p.count; i++) p.setXYZ(i, f(p.getX(i)) / 2, f(p.getY(i)) / 2, f(p.getZ(i)) / 2); g.computeVertexNormals(); return g; })();
 let paint = null; const glowMats = new Map();
 export const paintMat = () => (paint ||= pairMat('prop', [[1, 1, 1], [0.50, 0.41, 0.66]], { vertexColors: true, detail: 0 }));
+const indoor = [];
+/** The same paint for what stands in house i: it warms up with the room when the lamps are lit (house.js sets uEmis). */
+export const paintIn = (i) => (indoor[i] ||= pairMat('prop', [[1, 1, 1], [0.50, 0.41, 0.66]], { vertexColors: true, detail: 0, emissive: [0.0003 * (i + 1), 0.0002, 0.0001] }));
 /** The material of something that shines: brighter as the island's windows light up. */
 export function glowMat(name) { let m = glowMats.get(name); if (!m) { const c = lin(GLOWS[name] || GLOWS.gold); m = pairMat('prop', [c, mix3(c, [0.45, 0.22, 0.18], 0.45)], { emissive: [0.0011 + glowMats.size * 0.0001, 0.0009, 0.0006], detail: 0 }); m.userData.glow = { c, name }; glowMats.set(name, m); } return m; }
 export function shine(window) { for (const m of glowMats.values()) { const g = m.userData.glow, k = g.name === 'ember' ? 0.75 + 0.6 * window : 0.10 + 1.25 * window; m.userData.look.u.uEmis.value.set(g.c[0] * k, g.c[1] * k, g.c[2] * k); } }

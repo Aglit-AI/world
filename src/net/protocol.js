@@ -11,7 +11,7 @@ export const PROTOCOL = 1;
 export const NET = Object.freeze({
   PATH: '/ws',
   TICK_HZ: 15,              // server snapshots, and the rate a client sends its own state
-  INTERP_MS: 140,           // suggested interpolation delay (two snapshots and a little jitter)
+  INTERP_MS: 140,           // the delay playback starts with; play.js then follows the line (100 to 400 ms)
   MAX_PLAYERS: 8,
   SEAT_HOLD_MS: 60000,      // a lost connection keeps its seat this long
   SEE_PLAYER: 180,          // metres: players nearer than this are in the snapshots

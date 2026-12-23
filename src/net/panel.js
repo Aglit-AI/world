@@ -23,7 +23,7 @@ const PIC = {
   spark: ['Ready', svg('<path d="M16 3l3 9 10 4-10 4-3 9-3-9-10-4 10-4z"/>')],
 };
 let net = null, root = null, card = null, tags = null, log = null, hud = null, talk = null, moods = null, help = null, note = null, pill = null;
-let placeT = 0, shown = false, asked = '', said = '', saidOk = false, marksT = 0, copied = 0, listT = 0;
+let placeT = 0, shown = false, asked = '', said = '', saidOk = false, marksT = 0, copied = 0, listT = 0, sure = -1, sureT = 0, wasTalk = false;
 const tagOf = new Map(), pinEls = new Map(), lines = [];
 
 /** el('div', 'class', 'text', [children], { props }) */
@@ -121,13 +121,14 @@ const field = (name, label, props) => { const i = el('input', props.className ||
 function doorCard(st) {
   const busy = st === 'connecting' || st === 'lost';
   const [nl, name] = field('name', 'The name your friends see', { maxLength: NET.NAME_MAX, value: remembered() || (account.name || '').split(' ')[0].slice(0, NET.NAME_MAX), placeholder: 'Warden' });
-  const [cl, code] = field('code', 'Room code', { className: 'code', maxLength: 9, value: asked, placeholder: '6 letters' }), [pl, pass] = field('pass', 'Password, if any', { maxLength: NET.PASS_MAX });
-  pass.type = 'password'; pass.autocomplete = 'new-password';
+  const [cl, code] = field('code', 'Room code', { className: 'code', maxLength: 9, value: asked, placeholder: '6 letters' }), [pl, pass] = field('pass', 'Its password, if it has one', { maxLength: NET.PASS_MAX }),
+    [ol, lock] = field('lock', 'Password for your room, if you want one', { maxLength: NET.PASS_MAX });
+  for (const i of [pass, lock]) { i.type = 'password'; i.autocomplete = 'new-password'; }
   const go = (fn) => { said = ''; remember(name.value.trim()); fn(); refresh(); };
   const doJoin = () => { asked = code.value; go(() => net.join(code.value, name.value, pass.value)); };
   code.addEventListener('keydown', (e) => { if (e.key === 'Enter') doJoin(); });
   const kids = [el('h2', '', busy ? 'Finding the room…' : 'Play together'), el('p', '', 'Up to eight friends on one island. You share the monsters, the weather and the fights. Story, bag and rewards stay your own.'), nl,
-    el('div', 'net-row', null, [button('Open a new room', asked ? '' : 'gold', () => go(() => net.make(name.value, pass.value)))]), el('div', 'net-hr'),
+    ol, el('div', 'net-row', null, [button('Open a new room', asked ? '' : 'gold', () => go(() => net.make(name.value, lock.value)))]), el('div', 'net-hr'),
     el('div', 'net-two', null, [cl, pl]), el('div', 'net-row', null, [button('Join the room', asked ? 'gold' : '', doJoin)])];
   if (busy) for (const b of kids.flatMap((k) => [...k.querySelectorAll('button')])) b.disabled = true;
   return kids;
@@ -139,17 +140,19 @@ function roomCard(st) {
   for (const f of heroes.all()) {
     const d = f.seen || f.far ? Math.round(Math.hypot(f.pos.x - p.x, f.pos.z - p.z)) + ' m away' : '';
     const b = button('Go there', '', () => { if (net.goTo(f.slot)) close(); }); b.disabled = f.idle || !(f.seen || f.far) || G.mode === 'dead';
-    list.append(row(f.color, f.name, f.idle ? 'Connection lost' : f.dead ? 'Fallen, needs a hand' : [heroName(f.hero), d].filter(Boolean).join(' · '), b));
+    const quiet = net.muted(f.slot), acts = [b, button(quiet ? 'Unmute' : 'Mute', 'quiet', () => net.mute(f.slot), quiet ? 'Show their messages, gestures and pointers again' : 'Hide their messages, gestures and pointers, only for you')];
+    if (net.hosting) acts.push(button(sure === f.slot ? 'Really?' : 'Remove', 'quiet', () => { if (sure === f.slot) { sure = -1; net.remove(f.slot); } else { sure = f.slot; sureT = 4; refresh(); } }, 'Send this player out of the room for ten minutes'));
+    list.append(row(f.color, f.name, f.idle ? 'Connection lost' : f.dead ? 'Fallen, needs a hand' : [heroName(f.hero), d, quiet ? 'muted' : ''].filter(Boolean).join(' · '), el('div', 'net-acts', null, acts)));
   }
   const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
-  return [el('h2', '', 'Your room'), el('div', 'net-code', null, [el('b', '', net.room), el('span', '', st === 'on' ? Math.round(net.link.rtt) + ' ms' : 'Reconnecting…')]),
+  return [el('h2', '', 'Your room'), el('div', 'net-code', null, [el('b', '', net.room), el('span', '', (net.lock ? 'Password set' : 'No password') + ' · ' + (st === 'on' ? Math.round(net.link.rtt) + ' ms' : 'Reconnecting…'))]),
     local ? el('p', '', 'This page runs only on this computer. For friends on your network, start the server with --lan.') : null,
     list, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy), button('Leave the room', 'quiet', () => { net.leave(); said_('You are back in your own world.', true); })])].filter(Boolean);
 }
 
 // ---- talk, notes, gestures -------------------------------------------------------------------------------------------------------------
 function push(node) { log.append(node); lines.push({ node, t: 12 }); while (lines.length > 7) lines.shift().node.remove(); }
-export function line(text) { push(el('div', 'note', text)); }
+export function line(text) { push(el('div', 'net-line', text)); }
 export function chat(slot, text) {
   const f = heroes.get(slot), who = slot === net.you ? net.name : f ? f.name : 'Somebody', b = el('b', '', who + ': ', null, { style: 'color:' + heroes.colorOf(slot) });
   push(el('div', '', null, [b, document.createTextNode(text)]));
@@ -157,6 +160,8 @@ export function chat(slot, text) {
 }
 export function emoted(slot, id) { if (PIC[id]) { if (slot === net.you) { const d = pic(id); own.replaceChildren(d); ownT = 2.6; } else bubble(slot, pic(id), 2.6); } }
 export function pinned(slot) { const f = heroes.get(slot); line((slot === net.you ? 'You point' : (f ? f.name : 'A friend') + ' points') + ' at a place.'); }
+/** Take down what a muted player last said. */
+export function hush(slot) { const t = tagOf.get(slot); if (t) { t.over.replaceChildren(); t.overT = 0; } }
 let ownT = 0; const own = el('div');
 function bubble(slot, node, t) { const f = heroes.get(slot); if (!f) return; const g = tagFor(f); g.over.replaceChildren(node); g.overT = t; }
 function tagFor(f) {
@@ -188,7 +193,11 @@ export function update(dt) {
   const busy = G.mode === 'menu';
   tags.style.display = busy ? 'none' : ''; hud.style.display = busy || G.mode === 'dialogue' ? 'none' : ''; log.style.display = busy ? 'none' : '';
   if (copied > 0 && (copied -= dt) <= 0) refresh();
-  if ((placeT -= dt) <= 0) { placeT = 1; const o = document.querySelector('.hud-tr'), r = o && o.getBoundingClientRect(); if (r && r.height > 0) hud.style.top = Math.round(r.bottom + 8) + 'px'; }   // below the small map and purse
+  const talking = G.mode === 'dialogue';                                   // the log makes room for whoever is speaking
+  if (talking !== wasTalk) { wasTalk = talking; root.classList.toggle('talking', talking); placeT = 0; }
+  if (sureT > 0 && (sureT -= dt) <= 0) { sure = -1; refresh(); }
+  if ((placeT -= dt) <= 0) { placeT = 1; const o = document.querySelector('.hud-tr'), r = o && o.getBoundingClientRect(); if (r && r.height > 0) hud.style.top = Math.round(r.bottom + 8) + 'px';   // below the small map and purse
+    const d = talking && document.querySelector('.L-dialogue .dlg'), q = d && d.getBoundingClientRect(); log.style.bottom = q && q.height > 0 ? Math.round(innerHeight - q.top + 34) + 'px' : ''; if (talking) placeT = 0.2; }
   if (shown && (listT -= dt) <= 0) { listT = 1; if (!card.contains(document.activeElement)) refresh(); }
   for (const f of heroes.all()) {
     const t = tagFor(f), see = f.seen && f.dist < 120;

@@ -3,9 +3,10 @@
 // Playing together: ties the connection (link.js), the other heroes (heroes.js), the shared monsters (mobs.js) and the panel (panel.js)
 // to the running game. main.js loads this file on its own and wraps every call: if anything here fails, the game goes on alone.
 // =============================================================================
-import { G, C, on, emit, setMode, heroStats, heightAt, checkCond, weaponByUid, relicByUid, inWorld } from '../core.js';
-import { HERO_IDS, BOSSES, WAYPOINTS, WORLD, HEROES } from '../data.js';
+import { G, C, on, emit, setMode, heroStats, heightAt, checkCond, weaponByUid, relicByUid, inWorld, questStep } from '../core.js';
+import { HERO_IDS, BOSSES, WAYPOINTS, WORLD, HEROES, CAMP_MAP } from '../data.js';
 import { loadHero } from '../player.js';
+import { atHome, goHome } from '../home/travel.js';
 import { NET, PF, PLAYER_STATES, ACTION_KINDS, encodeState, cleanCode, cleanText } from './protocol.js';
 import { createLink } from './link.js';
 import * as heroes from './heroes.js';
@@ -14,15 +15,19 @@ import * as panel from './panel.js';
 
 const STEP = 1 / NET.TICK_HZ, LIFT_RANGE = 3.6, LIFT_TIME = 1.6;
 let ctx = null, link = null, joined = false, seq = 0, sendT = 0, lastSent = 0, profT = 0, profSig = '', env = null, own = null, noTell = false, myName = '', lift = null;
-let pins = [], poseT = 0, sandbox = false, broken = 0, returning = '';
+let pins = [], poseT = 0, sandbox = false, broken = 0, returning = '', host = -1;
+const mutes = new Map();                                       // seat -> name of a player this window does not want to hear
 
 const net = {
   get live() { return joined; },
   get posing() { return poseT > 0; },
+  /** While the room's clock is running: the hour and day of the player's own world, which is what the save keeps (core.serialize). */
+  get ownTime() { return joined ? own : null; },
   link: null, heroes, mobs,
   begin, end, leave, call, mapHtml: () => (joined ? '<div class="net-marks"></div>' : ''), eachPin,
   // for the panel
-  get you() { return link.you; }, get room() { return link.room; }, get status() { return link.status; }, get sandbox() { return sandbox; }, get name() { return myName; }, get pins() { return pins; }, get lift() { return lift; },
+  get you() { return link.you; }, get room() { return link.room; }, get status() { return link.status; }, get sandbox() { return sandbox; }, get name() { return myName; }, get pins() { return pins; }, get lift() { return lift; }, get lock() { return link.lock; }, get hosting() { return host === link.you; },
+  muted, mute, remove: (slot) => link.send({ t: 'remove', p: slot }),
   make, join, chat, emote, point, goTo, holdLift,
 };
 export function init(c) {
@@ -47,7 +52,19 @@ function prof() {
   return out;
 }
 const open = () => Object.keys(BOSSES).filter((id) => { const wb = G.world.bosses[id]; return checkCond(BOSSES[id].requires) && (!wb || !(wb.kills > 0) || G.time.day - (wb.day || 0) >= (BOSSES[id].respawnDays || 1)); });
-const me = () => ({ prof: prof(), open: open(), hero: G.player.heroId, x: G.player.pos.x, z: G.player.pos.z });
+/** Camps a step of the story asks for: the room brings them back for this player. */
+function need() {
+  const out = [];
+  for (const id in G.quests.active) { const s = questStep(id); for (const o of (s && s.objectives) || []) if (o.type === 'clearCamp' && !G.world.campsEver[o.camp]) out.push(o.camp); }
+  return out;
+}
+/** The own house is not part of a room: whoever joins from there arrives where they had come from. */
+function place() {
+  const p = G.player.pos, b = G.world.ownWorld && G.world.ownWorld.back;
+  return !atHome() ? { x: p.x, z: p.z } : Array.isArray(b) && b.length === 3 && b.every(Number.isFinite) ? { x: b[0], z: b[1] } : { x: WORLD.spawn.x, z: WORLD.spawn.z };
+}
+const kit = () => ({ prof: prof(), open: open(), need: need() });
+const me = () => ({ ...kit(), hero: G.player.heroId, ...place() });
 const playing = () => G.mode !== 'boot' && G.mode !== 'title';
 
 function make(name, pass) { if (!playing()) return; myName = cleanText(name, NET.NAME_MAX) || 'Warden'; link.open({ t: 'make', name: myName, pass: pass || undefined, clock: { h: Math.min(23.99, Math.max(0, G.time.hours)), d: Math.max(1, G.time.day | 0) }, ...me() }); }
@@ -62,27 +79,29 @@ function join(code, name, pass) {
 function started() {
   if (joined) leave();
   const kept = link.kept(), asked = cleanCode(new URLSearchParams(location.search).get('room') || '');
-  if (kept && (!asked || asked === kept.room)) { returning = kept.room; link.back(kept, me()); return; }
+  if (kept && (!asked || asked === kept.room)) { returning = kept.room; link.back(kept, kit()); return; }
   if (asked) setTimeout(() => panel.open(asked), 600);
 }
 function leave() { if (link.status !== 'off') link.leave(); solo(); }
 function solo() {
   if (!joined) return;
-  joined = false; lift = null; pins = [];
+  joined = false; lift = null; pins = []; host = -1;
   heroes.clear(); mobs.stop();
-  if (own) { G.time.hours = own.hours; own = null; }
+  if (own) { G.time.hours = own.hours; G.time.day = own.day; own = null; }
   G.env.weatherT = Math.min(G.env.weatherT, 30); env = null;
   panel.refresh();
 }
 
 // ---- what the link tells us --------------------------------------------------------------------------------------------------
 function state(status) { panel.refresh(); if (status === 'lost' && joined) panel.line('Connection lost. Trying to come back…'); }
-function closed(text, code) { const was = joined; solo(); panel.said(text, code); const back = returning; returning = ''; if (!was && back) panel.open(back);      // the seat is gone: the room may still be there
-  if (was) emit('toast', { text, kind: 'warn' }); panel.refresh(); }
+function closed(text, code, room) { const was = joined; solo(); panel.said(text, code); returning = '';
+  if (code === 'seat') panel.open(room);                                    // only the seat is gone: the room is still there
+  else if (was) emit('toast', { text, kind: 'warn' }); panel.refresh(); }
 function welcome(m) {
   const again = joined;
-  if (!again) { own = { hours: G.time.hours }; mobs.start(); } else mobs.reset();
-  joined = true; returning = ''; sandbox = !!m.sandbox; profSig = ''; profT = 0.2;
+  if (!again && atHome()) goHome();                          // still in the own world here, so the house closes and lets go as always
+  if (!again) { own = { hours: G.time.hours, day: G.time.day }; mobs.start(); } else mobs.reset();
+  joined = true; returning = ''; host = m.host === undefined ? -1 : m.host; sandbox = !!m.sandbox; profSig = ''; profT = 0.2;
   heroes.clear();
   for (const c of m.players) if (c.p !== m.you) heroes.add(c); else myName = c.n;
   setEnv(m.env);
@@ -96,24 +115,25 @@ function snapshot(s) { if (!joined) return; heroes.sample(s.time, s.players); mo
 
 const HEAR = {
   in(m) { heroes.add(m); panel.line(m.n + ' has arrived.'); panel.refresh(); },
-  out(m) { const f = heroes.get(m.p); if (f) panel.line(f.name + (m.why === 'lost' ? ' lost the way.' : ' has left.')); heroes.drop(m.p); panel.refresh(); },
+  out(m) { const f = heroes.get(m.p); if (f) panel.line(f.name + (m.why === 'lost' ? ' lost the way.' : m.why === 'removed' ? ' was sent away.' : ' has left.')); heroes.drop(m.p); panel.refresh(); },
   idle(m) { const f = heroes.get(m.p); if (!f) return; f.idle = !!m.on; panel.line(f.name + (m.on ? ' is losing the connection…' : ' is back.')); panel.refresh(); },
+  host(m) { host = m.p; if (m.p === link.you) panel.line('You look after the room now.'); panel.refresh(); },
   prof(m) { heroes.look(m.p, m.l); },
   act(m) { heroes.act(m); },
-  chat(m) { panel.chat(m.p, m.m); },
-  emote(m) { heroes.emote(m.p, m.id); panel.emoted(m.p, m.id); },
+  chat(m) { if (!muted(m.p)) panel.chat(m.p, m.m); },
+  emote(m) { if (muted(m.p)) return; heroes.emote(m.p, m.id); panel.emoted(m.p, m.id); },
   tp(m) { heroes.jump(m.p, m.x, m.y, m.z); },
   map(m) { heroes.farRows(m.l); },
   env(m) { setEnv(m); },
-  fix(m) { moveHero(m.x, m.z, m.y); },
-  mob: mobs.group, gone: mobs.gone, sim: mobs.sim, h: mobs.struck, hp: mobs.health, sts: mobs.statuses, foe: mobs.foe, kill: mobs.kill, camp: mobs.campCleared, boss: mobs.boss, lure: mobs.lured,
-  mark(m) { pins = pins.filter((p) => p.slot !== m.p); pins.push({ slot: m.p, x: m.x, z: m.z, t: 14 }); const y = Math.max(heightAt(m.x, m.z), 0), o = { x: m.x, y, z: m.z, color: heroes.colorOf(m.p), radius: 0.8 }; spawnFx('pillar', { ...o, dur: 1.4 }); spawnFx('ring', { ...o, radius: 2.4, dur: 0.6 }); panel.pinned(m.p); },
+  fix(m) { if (m.tp && Math.hypot(m.x - G.player.pos.x, m.z - G.player.pos.z) > 12) emit('toast', { text: 'You cannot travel there while you play together.', kind: 'warn' }); moveHero(m.x, m.z, m.y); },
+  mob: mobs.group, gone: mobs.gone, sim: mobs.sim, h: mobs.struck, hp: mobs.health, sts: mobs.statuses, foe: mobs.foe, kill: mobs.kill, camp(m) { mobs.campCleared(m); if (CAMP_MAP[m.id] && !(m.who || []).includes(link.you) && need().includes(m.id)) panel.line('Others cleared ' + CAMP_MAP[m.id].name + '. It fills up again for your story once nobody stands near it.'); }, boss: mobs.boss, lure: mobs.lured,
+  mark(m) { if (muted(m.p)) return; pins = pins.filter((p) => p.slot !== m.p); pins.push({ slot: m.p, x: m.x, z: m.z, t: 14 }); const y = Math.max(heightAt(m.x, m.z), 0), o = { x: m.x, y, z: m.z, color: heroes.colorOf(m.p), radius: 0.8 }; spawnFx('pillar', { ...o, dur: 1.4 }); spawnFx('ring', { ...o, radius: 2.4, dur: 0.6 }); panel.pinned(m.p); },
   revive(m) { revived(m); },
   no(m) { if (m.code === 'call') emit('toast', { text: m.m, kind: 'warn' }); else panel.said(m.m, m.code); },
 };
 function message(m) {
   const fn = Object.hasOwn(HEAR, m.t) ? HEAR[m.t] : null;
-  if (!fn || !joined) return;
+  if (!fn || !joined || !link.fresh(m)) return;
   try { fn(m); } catch (err) { if (broken++ < 5) console.error('[net] could not follow "' + m.t + '":', err); }
 }
 const spawnFx = (type, o) => { if (G.sys.fx) G.sys.fx.spawn(type, o); };
@@ -185,10 +205,10 @@ function sendState(away) {
     flags, hp: rec ? Math.max(0, Math.min(1, rec.hp / Math.max(1, heroStats(p.heroId).maxHp))) : 1, enemies: away ? [] : mobs.rows(now) }));
 }
 function tellGear() {
-  const l = prof(), o = open(), sig = JSON.stringify([l, o]);
+  const l = prof(), o = open(), n = need(), sig = JSON.stringify([l, o, n]);
   if (sig === profSig) return;
   if (profSig === '' && link.status !== 'on') return;
-  if (link.send({ t: 'prof', prof: l, open: o })) profSig = sig;
+  if (link.send({ t: 'prof', prof: l, open: o, need: n })) profSig = sig;
 }
 
 // ---- every frame (main.js) ---------------------------------------------------------------------------------------------------------
@@ -213,6 +233,8 @@ function end(dt) {
 
 // ---- together ------------------------------------------------------------------------------------------------------------------------
 function call(d, x, z) { return link.send({ t: 'call', d, x, z }) ? d : null; }
+function muted(slot) { const f = heroes.get(slot); return !!f && mutes.get(slot) === f.name; }
+function mute(slot) { const f = heroes.get(slot); if (!f) return; if (muted(slot)) mutes.delete(slot); else { mutes.set(slot, f.name); pins = pins.filter((p) => p.slot !== slot); panel.hush(slot); } panel.refresh(); }
 function chat(text) { const m = cleanText(text, NET.CHAT_MAX); return m && joined ? link.send({ t: 'chat', m }) : false; }
 function emote(id) {
   if (!joined || !link.send({ t: 'emote', id })) return;

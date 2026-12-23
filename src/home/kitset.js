@@ -21,6 +21,9 @@ function coreOf(C, key, pine) {
 }
 const coreMat = (alt) => { const [a, b] = slotPair(alt ? 'foliageAlt' : 'foliage', 'meadow').map(lin); return pairMat('foliage', [mix3(a, b, 0.30), b], { vary: true }); };
 
+/** While the hero is in a house: the line of sight from the camera to the house wall. Plants on it are left out, so the room can be seen. */
+export const lane = { on: false, ax: 0, az: 0, bx: 0, bz: 0 };
+export function onLane(x, z, r) { if (!lane.on) return false; const dx = lane.bx - lane.ax, dz = lane.bz - lane.az, t = Math.max(0, Math.min(1, ((x - lane.ax) * dx + (z - lane.az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(lane.ax + dx * t - x, lane.az + dz * t - z) < r; }
 export class KitSet {
   /** o: { kind: 'tree' | 'bush' | 'rock' | 'flower' | 'plant' | 'prop', cap, ground, alt, accent, ink, shadow, near: metres of full detail, far } */
   constructor(parent, key, o = {}) {
@@ -45,7 +48,7 @@ export class KitSet {
   /** Choose the detail of each copy. clear: leave out copies this close to the camera (it would look through leaves). */
   sort(cx, cy, cz, clear = 0) {
     const L = this.levels, near = this.o.near ** 2, far = this.o.far ** 2, c2 = clear * clear; for (const l of L) l.n = 0;
-    for (let i = 0; i < this.n; i++) { const dx = this.pos[i * 3] - cx, dy = this.pos[i * 3 + 1] - cy, dz = this.pos[i * 3 + 2] - cz, d = dx * dx + dy * dy + dz * dz; if (d > far || dx * dx + dz * dz < c2) continue; const l = L[d < near || L.length < 2 ? 0 : 1]; l.attr.array.set(this.mat.subarray(i * 16, i * 16 + 16), l.n * 16); l.n++; }
+    for (let i = 0; i < this.n; i++) { const dx = this.pos[i * 3] - cx, dy = this.pos[i * 3 + 1] - cy, dz = this.pos[i * 3 + 2] - cz, d = dx * dx + dy * dy + dz * dz; if (d > far || dx * dx + dz * dz < c2 || (lane.on && onLane(this.pos[i * 3], this.pos[i * 3 + 2], this.o.kind === 'tree' ? 2.4 : 1.3))) continue; const l = L[d < near || L.length < 2 ? 0 : 1]; l.attr.array.set(this.mat.subarray(i * 16, i * 16 + 16), l.n * 16); l.n++; }
     for (const l of L) { for (const m of l.meshes) { m.count = l.n; m.visible = l.n > 0; } if (l.n) l.attr.needsUpdate = true; } this.dirty = false;
   }
 }
