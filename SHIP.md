@@ -14,6 +14,11 @@ There are only two places the game runs: Dev and Production. Nothing goes to Sta
 
 ## Settings
 
+Check can run in a clean checkout of Aglit-AI/world over SSH or HTTPS without private settings. The former
+aglit-demo SSH origin is also recognized, but its commit must be on the current world repository's main branch.
+An existing settings file still pins the exact origin. An explicit AGLITICA_SHIP_ENV must point to a file.
+Package and all subsequent steps still require private settings.
+
 Which computer hosts Production, and how to reach it, is not in Git. It lives in `.aglit/ship.env` on the controller,
 which Git ignores. Copy `tools/ship/ship.env.example` and fill it in. Lines are `KEY=value` and are never run as code.
 Set `HOST=local` when the controller is the Production computer; otherwise the steps reach it over SSH with a known host key.

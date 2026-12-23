@@ -230,6 +230,7 @@ try {
   simmer.silent = false; await wait(200);
   other.flags |= PF.AWAY; check('so does a hidden tab', await until(() => simmer.sims.get(camp.id) === simmer.me)); other.flags &= ~PF.AWAY;
   // the one who moves them hits one, then the line drops; the other finishes it: the reward waits
+  simmer.put(at.x - 1, at.z); // Start within melee range after the simulation changes hands.
   simmer.act('charged'); await wait(50); simmer.hit(id2, 30, 'charged', { el: 0 });
   check('a charged blow at arm\'s length lands', await until(() => other.mobs.get(id2).hp < at.hp));
   const seat = simmer.seat, slot = simmer.me; simmer.drop();
