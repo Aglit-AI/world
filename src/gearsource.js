@@ -7,6 +7,7 @@
 // =============================================================================
 import { ENEMIES, BOSSES, GATHER, SHOPS, CHEST_TIERS, BIOMES, NPCS, ITEMS } from './data.js';
 import { MATS, BEASTS, BEAST_IDS } from './huntdata.js';
+import { playSourcesOf } from './gearloot.js';
 
 const KIND_WORD = { c1: 'any hunt', c2: 'any hunt', u: 'a well-timed hunt', m: 'breaking its head or horns', p: 'breaking a part', t: 'breaking its tail', g: 'any hunt', chip: 'any hunt' };
 const MODEL_WORD = { oreVein: 'Ore veins', flower: 'Flowers', bush: 'Bushes', mushroom: 'Mushrooms', crystal: 'Crystals' };
@@ -38,7 +39,8 @@ function build() {
 /** One or two plain sentences saying where to get a material, or '' when nothing drops it. */
 export function sourceOf(id) {
   if (!cache) cache = build();
-  const o = cache[id];
+  const play = playSourcesOf(id);
+  const o = cache[id] || (play.length ? { beasts: [], gather: [], foes: [], chest: false, shops: [] } : null);
   if (!o) return '';
   const bits = [];
   if (o.beasts.length) {
@@ -51,6 +53,8 @@ export function sourceOf(id) {
     for (const w in by) { const p = by[w]; bits.push(w + ' in ' + (p.length > 2 ? p.slice(0, 2).join(', ') + ' and ' + (p.length - 2) + ' other ' + (p.length > 3 ? 'lands' : 'land') : list(p)) + '.'); }
   }
   if (o.foes.length) bits.push('Dropped by ' + (o.foes.length > 2 ? o.foes.slice(0, 2).join(', ') + ' and others' : list(o.foes)) + '.');
+  // fishing, wildlife, temples and the world boss (gearloot.js); one sentence, the first that fits
+  if (play.length && bits.length < 3) bits.push(play[0] + (play.length > 1 ? ', or ' + play[1].charAt(0).toLowerCase() + play[1].slice(1) : '') + '.');
   if (o.chest && bits.length < 2) bits.push('Sometimes in chests.');
   if (o.shops.length) bits.push(list(o.shops) + (o.shops.length > 1 ? ' sell it.' : ' sells it.'));
   return bits.slice(0, 3).join(' ');

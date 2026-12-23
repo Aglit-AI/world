@@ -40,9 +40,6 @@ const net = {
   /** Free words: in a private room, or between people who came by invite. With strangers only gestures and phrases. */
   get canTalk() { return joined && (!world || [...mates].some((s) => heroes.get(s))); },
   isMate: (slot) => mates.has(slot), say, report, hide, hidden, choose,
-  /** Shared building in the start area (server/build.mjs): what this player changes goes to the server. */
-  bld: (o) => { if (joined) link.send({ t: 'bld', ...o }); }, bldUndo: (redo) => { if (joined) link.send({ t: 'bldundo', redo: redo ? 1 : 0 }); },
-  nameOf: (slot) => (slot === link.you ? myName : (heroes.get(slot) || {}).name || 'A friend'),
 };
 export function init(c) {
   ctx = c;
@@ -184,7 +181,6 @@ const HEAR = {
   mark(m) { if (muted(m.p)) return; pins = pins.filter((p) => p.slot !== m.p); pins.push({ slot: m.p, x: m.x, z: m.z, t: 14 }); const y = Math.max(heightAt(m.x, m.z), 0), o = { x: m.x, y, z: m.z, color: heroes.colorOf(m.p), radius: 0.8 }; spawnFx('pillar', { ...o, dur: 1.4 }); spawnFx('ring', { ...o, radius: 2.4, dur: 0.6 }); panel.pinned(m.p); },
   revive(m) { revived(m); },
   play(m) { emit('net:play', m); },                    // Merry Mead games: src/play/
-  bldmap: toBuild, bldset: toBuild, bldwho: toBuild, bldno: toBuild, bldsteps: toBuild,
   no(m) { if (m.code === 'call') emit('toast', { text: m.m, kind: 'warn' }); else if (m.code === 'chat' || m.code === 'phrase') panel.line(m.m); else panel.said(m.m, m.code); },
 };
 function message(m) {
@@ -192,8 +188,6 @@ function message(m) {
   if (!fn || !joined || !link.fresh(m)) return;
   try { fn(m); } catch (err) { if (broken++ < 5) console.error('[net] could not follow "' + m.t + '":', err); }
 }
-/** The shared start-area map (src/build/index.js hears it; until that has loaded it asks for the whole map itself). */
-function toBuild(m) { const b = G.sys.build; if (b && b.hear) b.hear(m, net); }
 const spawnFx = (type, o) => { if (G.sys.fx) G.sys.fx.spawn(type, o); };
 
 function moveHero(x, z, y) {

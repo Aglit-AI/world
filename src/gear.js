@@ -17,6 +17,7 @@ import { HERO_IDS, WEAPONS, RELICS } from './data.js';
 import { ARMOR_PIECES, MATS, BEASTS, BEAST_IDS, HUNT_WEAPONS } from './huntdata.js';
 import { useHuntTables } from './gearparts.js';
 import * as wear from './gearwear.js';
+import * as playLoot from './gearloot.js';
 
 useHuntTables({ MATS, BEASTS, BEAST_IDS, HUNT_WEAPONS });   // beast materials become weapon parts (gearparts.js)
 
@@ -103,6 +104,8 @@ export function init() {
   if (installed) return;
   installed = true;
   wear.init();                 // forged weapons wear with use and break only after a fight (gearwear.js)
+  // fishing, wildlife, temples and the world boss give forge materials too (gearloot.js)
+  import('./core.js').then((core) => import('./fishing/fish.js').then((f) => playLoot.init(core, (id) => (f.FISH_BY_ID[id] || {}).size || null))).catch((e) => console.warn('play loot', e));
   // the forge screen (gearforgeui.js) loads only where there is a page to draw on
   if (typeof document !== 'undefined') import('./gearforgeui.js').then((m) => { m.init(); G.sys.forgeUi = m; }).catch((e) => console.warn('forge screen', e));
   for (const ev of ['equip:changed', 'inv:changed', 'hunt:gear', 'hunt:temper']) on(ev, refresh);

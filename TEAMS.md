@@ -35,9 +35,6 @@ file, write it under Requests with your team's name; the owner does it and remov
   `bldmap` once; `place` uses the patched ground. (4) `server/store.mjs` keeps the map's versions and the default proposal in
   its data folder. (5) `src/net/`: `G.sys.net.build(msg)` sends, and the `bld*` messages are passed to `G.sys.build`. Each
   hook is a few lines, written in PROTOCOL.md, committed at once.
-- Builders → Together (security review): each room now has its own start-area land. In `server/rooms.mjs`, `buildScope(room)`
-  is called at the top of `Link.hear`, before each late link's `catchUp` in `Hub.tick` and before each `room.tick`
-  (`buildScope(null)` after the loop), so ground checks read that room's land. Nothing about the map is saved by `store.mjs` now.
 - Start → Together: Sorrel is now a boy (Allen's decision). Please change "since she was little" to "since he was little" in
   `server/voice/personas.mjs` (Maren's `me`), and "What was Sorrel like when she was small?" to "...when he was small?" in
   `src/talk/lines.js`. If voices are picked per character, give Sorrel a young male voice.

@@ -151,34 +151,6 @@ hero could do with every buff, a crit and the best reaction (more is cut, over 3
 **HP** grows by half for every further player within 125 m, keeping the share that is left; it shrinks again only after a full heal.
 **Camps** appear at 95 m, come back after `camp.respawn`, partial kills are remembered. **Bosses** appear when a player whose `open` names them is near, for everyone.
 
-### Shared building in the start area (server/build.mjs, BUILD.md)
-
-Each room has its own land, copied from the default map on the room's first change and shaped with the home lot's land tools; tiles `n` 0–5, op coordinates in tile metres. A change in one room never reaches another room, a public world or the default map. An op is only data from the fixed list in
-`cleanOp` (src/build/map.js): `lift`, `shelf`, `ease`, `trail`, `pool`, `natural`, `slope`, `brook`. Anything else is refused; stray fields are dropped.
-
-| Client → server | Fields | Notes |
-|---|---|---|
-| `bld` | `open: 1 \| 0` | the build view opened or closed → `bldwho` to the room (on only where building is on and the player is within 48 m of the area) |
-| `bld` | `s: 1 \| 0` | a stroke starts or ends: one undo step |
-| `bld` | `n`, `op` | one change, within 48 m of the player → `bldset` to everyone in the same room |
-| `bld` | `want: 1` | send the whole map again (costs 10) |
-| `bldundo` | `redo: 0 \| 1` | undo or redo one of this player's own steps (costs 2) → `bldsteps` |
-
-| Server → client | Fields | Notes |
-|---|---|---|
-| `bldmap` | `rev, on, who: [slot], sets` | right after `welcome`, and again whenever the sender's view went wrong (refused, far, too fast) |
-| `bldset` | `by, rev, sets` | changed ground in this room; `by` is the builder's seat |
-| `bldwho` | `p, on` | someone opened or closed the build view |
-| `bldno` | `code, m` | refused: `off` (building is off in this world), `far`, `slow` (this player or room is too fast), `busy` (the server's building budget is spent), or a land reason |
-| `bldsteps` | `undo, redo` | whether this player has steps left to undo and redo |
-
-A set is `{ n, x0, z0, x1, z1, m, c }`: a rectangle of the tile in vertices with its packed heights and cells. Building is on in private rooms and on servers started with
-`sandbox` or `buildWorlds`, off in public shared worlds otherwise. Limits: 20 changes/s per player (burst 40), 60 per room (burst 120), and for the whole server
-150 ms of building work a second (burst 400 ms), charged with the measured time of each change; a change copies only the tiles it touches and their neighbours.
-Undo belongs to one player in one room (40 steps) and is forgotten on leaving or rejoining. While the server checks movement for a room, the start-area ground is
-that room's land (`buildScope` in rooms.mjs). Nothing is written to disk: a room's land and its last 10 versions live in memory until the room closes; the default
-map changes only through Allen's own export and `tools/map-default.mjs`.
-
 ## 6. Flows
 
 * **Join**: `make`/`join` → `welcome` → `mob`… ; others get `in`. Start the 15 Hz state loop at once: the first state makes you eligible to simulate.
