@@ -1,0 +1,150 @@
+# Aglit World co-op protocol (version 1)
+
+Wire format shared by `src/net/protocol.js` (constants, id tables, binary codecs; imported by both sides) and `server/`.
+All limits come from the game's own `data.js` / `core.js` through `server/rules.mjs`.
+
+    node server/index.mjs [--port 8781] [--lan] [--sandbox] [--log]     serves the game and ws://…/ws on one port
+    node server/check.mjs [port]                                        plays against it with scripted clients (< 1 min)
+
+```js
+import { attach } from './server/index.mjs';                    // inside another node:http server that serves the page
+const coop = attach(httpServer, { log: console.log });          // opts: path '/ws', lan false, hosts [], sandbox false, maxRooms 64, maxLinks 256, maxPerIp 64
+coop.stats(); coop.close();                                     // only upgrades for `path` are touched; other 'upgrade' listeners keep working
+```
+
+## 1. Who decides what
+
+| Thing | Decided by |
+|---|---|
+| Rooms, codes, seats, names, clock, weather | server |
+| Which monsters exist, their ids, max HP, HP, shield, death, camp clears, boss wake / phase / sleep, who is rewarded | server |
+| Where a monster is and what it does | the client that *simulates* its group (chosen by the server), checked for speed, leash and cooldowns |
+| Whether a monster's attack hits a hero, and the hero's HP | that hero's own client (each client runs the attack against its own hero only) |
+| Hero position | own client, checked for speed and jumps |
+| Damage a hero deals | own client computes it, server caps, rate-limits and applies it |
+| Story, inventory, chests, loot, XP, save | own client; nothing of it is sent except the gear needed for the damage limits |
+
+**Groups.** Monsters come in groups `g`: a camp (`c_meadow_1`), a boss (`boss:bramblemaw`) or a called foe (`call:7`). One client
+simulates a whole group. Shrine trials, NPCs, pick-ups, gather nodes and chests are not shared.
+
+## 2. Connection
+
+`ws(s)://<the page's own host>/ws`. The `Origin` host and port must equal the `Host` header and be a loopback name (plus this machine's
+addresses with `--lan`, plus `hosts`). No extensions. Text frames are JSON objects with a `t` field; binary frames are snapshots.
+The first message must be `make`, `join` or `back`, within 15 s. One connection = one seat; open a new socket for the next room.
+
+Close codes: `1000` left (seat freed at once) · `1001` server closing · `1008/1009` flood / too big · `4000` no room chosen ·
+`4001` this seat was opened somewhere else (do not reconnect) · `4003` thrown out for bad messages (seat gone). Any other end keeps the seat 60 s.
+
+### Client → server, before a seat
+
+| t | fields | answer |
+|---|---|---|
+| `make` | `v` 1, `name`, `pass?` (≤ 32), `clock? {h, d}` (the opener's hour and day), + *me* | `welcome` or `no` |
+| `join` | `v`, `room` (any case, spaces and dashes ignored), `name`, `pass?`, + *me* | `welcome` or `no` |
+| `back` | `v`, `room`, `seat` (from `welcome`), `prof?`, `open?` | `welcome` or `no` |
+
+*me* = `prof`, `open`, `hero` (hero id on the field), `x`, `z` (where the save puts the hero).
+* `prof`: one row per **unlocked** hero `{ id, lv, w: [weaponId, level] \| null, c: [relicId, level] \| null, s: [relicId, level] \| null, sk, ul }`
+  (`c` charm, `s` sigil, `sk`/`ul` skill and ultimate rank). The server feeds it to `core.heroStats` to know the most each hit can do.
+  A hero missing here cannot act, hit or be shown: send `prof` again after an unlock, level-up, upgrade or gear change.
+* `open`: boss ids this player's own story allows right now (`checkCond(def.requires)` and respawn days).
+
+`no { code, m }`: `code` = `full · room · pass · version · rate · busy · seat · seated · chat · call`, `m` = a sentence to show. The socket stays open.
+
+### `welcome`
+
+`{ v, room, lock, you (slot 0–7), seat (secret, keep in sessionStorage), hold (ms), now (room clock ms), sandbox, at: [x,y,z], players: [card], env, owed: [kill | camp messages] }`
+
+*card* = `{ p slot, n name, l: [[heroIndex, level, weaponId | null]], h heroIndex, x, y, z, idle? 1 }`. After `welcome` come a `mob` for every group nearby.
+Everything known before a `welcome` (monsters, players) is to be thrown away: it always describes the whole state.
+
+## 3. Snapshots (binary, 15 Hz)
+
+`encodeState` / `decodeSnapshot` in `src/net/protocol.js`. Positions in 2 cm steps, yaw in 1.4° steps.
+
+* **Up** `{ seq, x, y, z, yaw, speed, state, hero, flags, hp, enemies }` = 14 bytes + 11 per monster. Keep sending when standing still (at least once a second);
+  1.5 s of silence hands your monsters to someone else. `flags` (PF): GROUNDED, SPRINT, COMBAT, **BUSY** (menu or dialogue open: you are the second choice
+  for simulating), **AWAY** (tab hidden: set it from `visibilitychange`, you will not simulate and get 1 snapshot a second).
+  `enemies`: only monsters of groups you simulate, only when changed. State `return` mends the monster 60 %/s and arriving in `idle`/`hidden` heals it fully.
+* **Down** `{ time (room ms), ack (your last seq), players, enemies }` = 9 + 12 per player + 11 per monster.
+  `players`: every other player within 180 m, always: *missing = out of sight, hide it*.
+  `enemies`: only those that changed since your last snapshot and that you do not simulate: *missing = unchanged*. They leave through `gone` or `kill`.
+  Play both back about `NET.INTERP_MS` (140 ms) in the past, by `time`.
+* `map { l: [[slot, x, z, heroIndex, hp%]] }` once a second: players too far for snapshots (map pins).
+
+## 4. Between players
+
+| t | up | down | limit |
+|---|---|---|---|
+| `prof` | `prof`, `open?` | `p`, `l` | 1/s, burst 5 |
+| `act` | `k` normal·charged·skill·ult·plunge, `i` chain index, `h` heroIndex, `y` yaw, `a? [x,y,z]` aim | same + `p`, to players within 180 m | 5/s, burst 10; skill and ult at least half their cooldown apart |
+| `chat` | `m` ≤ 140 characters | `p`, `m` (to the sender too) | 1 per 2 s, burst 5 |
+| `emote` | `id` from `EMOTES` | `p`, `id` | burst 3 |
+| `tp` | `why`, `x`, `z`, `p?` | `p`, `x`, `y`, `z` (snap, do not glide) | 1 per 2.5 s, burst 2 |
+| `revive` | `p` slot of a fallen player within 6 m | `p` who gets up, `by` (to everyone; the fallen one's own client stands its party up) | 1/s, burst 4 (shared with the next two) |
+| `mark` | `x`, `z` | `p`, `x`, `z` (to the sender too): a pointer on the map and in the world | |
+| `lure` | `l: [monster ids]`, `x`, `z` | same, to the clients that simulate them: a decoy calls these monsters for about a second | ½ each |
+| `ping` | `c` any number | `pong { c, now }` | 2/s |
+| `leave` | | closes with 1000 | |
+
+Server only: `in { …card }` joined · `out { p, why: left·lost·removed }` · `idle { p, on }` connection lost / back (seat still held) ·
+`env { h, d, w: { biome: weatherId }, at }` on change and every 10 s (each biome has its own weather: use the one the hero stands in;
+advance `h` locally by 24/840 h per second) · `fix { x, y, z }` your position was refused: **put the hero there at once**.
+
+`tp.why`: `lamp` (within 9 m of any Waylamp; also for respawning) · `home` (world spawn) · `friend` (`p` = slot, within 9 m of them) · `safe` (≤ 80 m, back to
+`safeX/safeZ`) · `free` (sandbox only; sandbox rooms also take `time { h }`). **Send it before the next state message** or the jump is undone.
+Text is stripped of control, bidirectional and invisible characters and cut to length. It is *not* HTML-escaped: show it with `textContent` only.
+
+## 5. Monsters
+
+*row* = `{ i id, d defId, n camp slot (−1 = none), lv, x?, y?, z?, w yaw, s state, f flags (EF), hp, mh max, sh shield, sm shield max, se shield element, o? owner id, au? [element, ms left], st? [[status, s left, power, slot]] }`,
+bosses also `ph` phase, `on` fighting, `iv` ms invulnerable. Without `x` nobody has placed it yet: use the camp's own spot number `n` (`campSpots` order in enemies.js).
+In a room the client spawns **only** what `mob` says; `scanCamps`, `scanBosses`, `G.world.camps` and local healing are off. Indices are positions in the tables of `protocol.js`.
+
+| t (down) | meaning |
+|---|---|
+| `mob { g, sim, l: [row], more? }` | group came near (`more`: these were added to it). `sim` = slot that simulates it, −1 nobody |
+| `gone { g, e? }` | forget the group (or only monster `e`) without a death |
+| `sim { g, p, l? }` | slot `p` simulates from now on. If it is you, `l` has every monster as the server knows it: continue from there. If you were it: stop |
+| `h { l: [[e, slot, kind, el, amount, flags, aura, poise, rx, hp, shield]] }` | accepted hits, your own too. `hp`/`shield` are the truth. `aura` −1 unchanged, 0 none, else element. The simulating client applies stagger from `poise` and knock-back away from `slot` |
+| `hp { l: [[e, hp, shield, max, shieldMax]], se? }` | correction, healing, growth: take as is |
+| `sts { l: [[e, status, dur, power, slot]] }` | statuses applied. Only the client that caused a burn deals its ticks |
+| `foe { e, i, y, x, z, s }` | the monster starts attack `i` of `def.attacks` facing `y` at target `x, z`; `s` seeds its random parts |
+| `kill { e, g, d, lv, x, y, z, by, who: [slots], add?, fuse? }` | dead. If you are in `who`: XP, drops, quest progress, energy as for your own kill (`add`: a summoned one). `fuse`: it blew itself up, nobody is rewarded |
+| `camp { id, who }` | camp cleared: players in `who` record it (`G.world.camps*`, `camp:cleared`) |
+| `boss { g, on, r: row }` | woke up / next phase (`on` 1, intro runs for `r.iv` ms) or went back to sleep (`on` 0) |
+
+| t (up) | fields | rules |
+|---|---|---|
+| `hit` | `l: [[e, kind, heroIndex, el, amount, flags, aura, poise, rx]]`, ≤ 32 rows, all whole numbers | see below. `amount` as `damageEnemy` computed it (shield multiplier included), `aura` what is on the target afterwards, `rx` reaction index or −1 |
+| `sts` | `l: [[e, status, dur, power]]`, ≤ 32 | only statuses heroes can cause, cut to the longest and strongest in data.js; 20/s |
+| `foe` | `e, i, y, x, z, s` (whole number < 2³²) | simulating client only, 2.5/s per monster. Send at wind-up |
+| `adds` | `e, i, l: [[index in attack.adds, x, z]]` | after its `foe`; per monster ≤ `max` alive, half the cooldown apart. Answer: `mob … more` (level, id, HP by the server) |
+| `ward` | `e, i` | after its `foe`: a Shellback regrows its shield → `hp` |
+| `fuse` | `e, i` | after its `foe`: an exploder went off → `kill … fuse` |
+| `call` | `d` defId, `x`, `z` | a practice foe (L key, try box) of the hero's level, also `veyrhowl` (one per room); within 45 m, 3 per player |
+
+**Hits** count when: the monster is known and awake; for normal/charged/skill/ult/plunge an `act` of that hero and kind came before and could still be landing blows (+2 s);
+the hero is in reach (weapon reach + 6 m, or 100 m for skills, ults, reactions, burns); at most so many per second per monster and kind; and the amount is at most what this
+hero could do with every buff, a crit and the best reaction (more is cut, over 3 × is refused as forged). A refused hit is answered with `hp`.
+
+**Rewards**: everyone whose accepted hits (shield included) landed in the last 90 s and who is within 150 m, or whose connection is down (they get it in `owed`).
+**HP** grows by half for every further player within 125 m, keeping the share that is left; it shrinks again only after a full heal.
+**Camps** appear at 95 m, come back after `camp.respawn`, partial kills are remembered. **Bosses** appear when a player whose `open` names them is near, for everyone.
+
+## 6. Flows
+
+* **Join**: `make`/`join` → `welcome` → `mob`… ; others get `in`. Start the 15 Hz state loop at once: the first state makes you eligible to simulate.
+* **Leave**: `leave` or close 1000 → others get `out`, groups go to the next nearest player.
+* **Hand-over**: checked twice a second and on every join, leave and loss. A group moves when its client left, was silent 1.5 s, went AWAY, went beyond 150 m, or is
+  more than 60 m away while someone else is 25 m closer. Messages of a client that no longer simulates are ignored, so there is no overlap to handle.
+* **Reconnect**: on any close except 1000, 4001, 4003 open a new socket and send `back` (retry e.g. after 0.5, 1, 2, 4 … s, up to 60 s). Same slot, position and pending
+  rewards. After a page reload the same works with `room` and `seat` from sessionStorage. `no { code: 'seat' | 'room' }` = offer to `join` afresh.
+
+## 7. Limits
+
+Message ≤ 8 KB, 60 messages/s (burst 120), 40 KB/s. Sustained speed about 15 m/s over the ground plus 21 m for a dash or shove, up 16 m/s, down 60 m/s (all from `C`, relics, buffs, updrafts).
+Impossible or malformed messages add trouble points (malformed or forged 10, too fast ½–2), ½ point is forgiven per second, 60 closes with 4003.
+Per address: 64 connections, 12 rooms then 1 per 5 s, 24 wrong codes then 1 per 2.5 s. A reader more than 1 MB behind is cut off; from 64 KB its snapshots are skipped.
+Nothing is written to disk; `--log` prints only counts of rooms and connections.

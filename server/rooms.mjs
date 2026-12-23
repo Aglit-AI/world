@@ -45,7 +45,7 @@ class Player {
     this.used = HERO_IDS.map(() => Object.create(null)); this.lastAct = -1e9; this.acts = new Bucket(5, 10, now);
     this.known = new Set(); this.sent = new Map(); this.fix = new Set(); this.owed = [];
     this.statusB = new Bucket(20, 48, now); this.chatB = new Bucket(0.5, 5, now); this.emoteB = new Bucket(0.7, 3, now);
-    this.tpB = new Bucket(0.4, 2, now); this.callB = new Bucket(0.5, 3, now); this.profB = new Bucket(1, 5, now); this.pingB = new Bucket(2, 5, now);
+    this.tpB = new Bucket(0.4, 2, now); this.callB = new Bucket(0.5, 3, now); this.profB = new Bucket(1, 5, now); this.pingB = new Bucket(2, 5, now); this.helpB = new Bucket(1, 4, now);
   }
   get here() { return this.link !== null; }
   get away() { return (this.flags & PF.AWAY) !== 0; }
@@ -455,6 +455,27 @@ SAY.chat = (link, p, room, m, now) => {
 SAY.emote = (link, p, room, m, now) => {
   if (!EMOTES.includes(m.id)) return bad(link, 'emote');
   if (p.emoteB.take(1, now)) room.cast({ t: 'emote', p: p.slot, id: m.id }, p);
+  return undefined;
+};
+// ---- helping hands: lift a fallen friend, point at a place, call monsters to a decoy ------------------------------------------
+SAY.revive = (link, p, room, m, now) => {
+  const q = isInt(m.p, 0, NET.MAX_PLAYERS - 1) ? room.players[m.p] : null;
+  if (!q || q === p) return bad(link, 'revive');
+  if (p.dead || !q.here || !q.dead || flat(p.x, p.z, q.x, q.z) > 6 || Math.abs(p.y - q.y) > 6 || !p.helpB.take(1, now)) return undefined;
+  room.cast({ t: 'revive', p: q.slot, by: p.slot });
+  return undefined;
+};
+SAY.mark = (link, p, room, m, now) => {
+  if (!inside(m.x, m.z)) return bad(link, 'mark');
+  if (p.helpB.take(1, now)) room.cast({ t: 'mark', p: p.slot, x: round(m.x), z: round(m.z) });
+  return undefined;
+};
+SAY.lure = (link, p, room, m, now) => {
+  if (!Array.isArray(m.l) || m.l.length > NET.MAX_STATUS || !inside(m.x, m.z)) return bad(link, 'lure');
+  if (p.dead || !p.helpB.take(0.5, now) || flat(p.x, p.z, m.x, m.z) > 60) return undefined;
+  const by = new Map();
+  for (const id of m.l) { const e = reachable(p, room, id), s = e && e.group.sim; if (s && s !== p && s.here && flat(e.x, e.z, m.x, m.z) < 20) by.set(s, [...(by.get(s) || []), e.id]); }
+  for (const [s, l] of by) room.tell(s, { t: 'lure', l, x: round(m.x), z: round(m.z) });
   return undefined;
 };
 

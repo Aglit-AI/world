@@ -10,7 +10,8 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G } from '../core.js';
-import { createVrmHero, registerCostume, getSkin } from './vrmhero.js';
+import { partyReady } from './warm.js';
+import { createVrmHero, registerCostume } from './vrmhero.js';
 import { Tailor, V, INK, TORSO, NECK, HEAD, ARM, HAND, LEG, FOOT, mix, shade, light, lerp, clamp, smooth, tube, paintByPlace, cutHair } from './garments.js';
 import { headSize, celLook, hairLine, drawEyes, lashes, face, blush, mood, lock, torsoMap, colliders, hang, belt, boots, block, normal, scarfTail, furRegion, fur, lampMark } from './costumes.js';
 
@@ -25,7 +26,7 @@ const FOLK = {
   pella: { base: 'F', head: 1.12, hair: 'lowbun', lower: 'skirt', len: 0.22, sleeve: 'rolled', apron: CREAM, kerchief: '#fff6e6', front: 'buttons', motif: 'berry', round: 0.014, cheeks: 0.8 },
   brannoc: { base: 'M', head: 1.1, hair: 'short', lower: 'none', sleeve: 'rolled', shirt: '#d8cdbb', apron: '#7a4e38', bigArms: 1.16, beard: 'full', front: 'open', brows: 1 },
   orrin: { base: 'M', head: 1.16, hair: 'long', lower: 'robe', len: 0.06, sleeve: 'wide', hat: 'wide', front: 'sash', motif: 'star', cape: 0.8, collar: 1 },
-  juno: { base: 'G', head: 1.34, hair: 'pony', lower: 'skirt', len: 0.42, sleeve: 'puff', front: 'buttons', motif: 'moth', bow: 1, cheeks: 1, legs: '#fff6e6', eye: 1.12 },
+  juno: { base: 'M', head: 1.36, hair: 'pony', lower: 'skirt', len: 0.42, sleeve: 'puff', front: 'buttons', motif: 'moth', bow: 1, cheeks: 1, legs: '#fff6e6', eye: 1.12 },
   ilse: { base: 'F', head: 1.06, hair: 'highpony', lower: 'coat', len: 0.34, sleeve: 'cuffed', front: 'officer', motif: 'lamp', cape: 0.55, eyepatch: 1, collar: 1, pauldron: 1, legs: '#3a3a52' },
   fenwick: { base: 'M', head: 1.12, hair: 'short', lower: 'none', sleeve: 'rolled', shirt: '#efe2c4', front: 'open', hat: 'straw', beard: 'moustache', round: 0.02, old: 1, eye: 0.85 },
   brindle: { base: 'S', head: 1.18, hair: 'bob', lower: 'coat', len: 0.36, sleeve: 'cuffed', front: 'buttons', motif: 'coin', hat: 'trader', scarf: 1, pack: 1, legs: '#6b4a3a' },
@@ -84,8 +85,8 @@ async function dressFolk(sk) {
   sk.tint(/HAIR/, ramp, 1);
   const tl = new Tailor(sk, { size: 2048, tall: 1024 }), L = marks(sk), k = L.k; await tl.rest();
   if (!cutG) await paintByPlace(tl, /Tops/, () => SHIRT, 0.3);
-  const glove = o.gloves !== SKIN && !bare;
-  await paintByPlace(tl, /Body/, (x, y, z, part) => { if (part & (HAND | ARM)) { const X = Math.abs(x); if (bare) return X < lerp(L.ex, L.wx, 0.12) ? SHIRT : null; return X > L.wx - 0.012 ? (glove ? o.gloves : null) : SHIRT; } if (part & HEAD || y > L.top) return null; return y > L.waist - 0.02 ? SHIRT : legCol; });
+  const glove = o.gloves !== SKIN && !bare, bt = F.base === 'G' ? L.knee - 0.17 * k : L.knee - 0.07 * k;
+  await paintByPlace(tl, /Body/, (x, y, z, part) => { if (part & (HAND | ARM)) { const X = Math.abs(x); if (bare) return X < lerp(L.ex, L.wx, 0.12) ? SHIRT : null; return X > L.wx - 0.012 ? (glove ? o.gloves : null) : SHIRT; } if (part & HEAD || y > L.top) return null; return y > L.waist - 0.02 ? SHIRT : y < bt - 0.012 ? BOOT : legCol; });
   if (F.lower === 'none') sk.tint(/Bottoms/, [shade(LOW, 0.45), LOW, light(LOW, 0.2)], 1); await tl.rest();
   const fT = tl.field(TORSO, { lo: L.hip + 0.012, hi: L.top, from: ALL }); await tl.rest(); const hm = headMarks(sk, tl), hf = tl.field(HEAD, { lo: L.head - 0.03, hi: hm.top - 0.035, nt: 24, from: /HAIR|Face/ }); colliders(tl, sk); await tl.rest();
   const e0 = 0.011 + (F.round || 0), D = shade(TOP, 0.38), Lt = light(TOP, 0.2), dom = [-3.5, 3.5, L.top + 0.03, L.waist - 0.05], Yb = (t) => lerp(dom[2], dom[3], t);
@@ -128,7 +129,7 @@ async function dressFolk(sk) {
   if (F.apron) {
     const A = F.apron, dark = F.base === 'M', len = dark ? L.knee + 0.02 : lerp(L.ankle, L.waist, 0.36), wd = dark ? 0.95 : 0.72;
     const rA = tl.region(260, 330, (p) => { p.grad([[0, A], [1, light(A, 0.1)]]); p.folds(5, shade(A, 0.3), { seed: 3, top: 0, len: 0.8, wid: 0.05 }); for (const q of [[[0.03, 0], [0.03, 0.97], [0.97, 0.97], [0.97, 0]]]) p.line(q, dark ? shade(A, 0.4) : TOP, 9, false); if (dark) { p.rect(0.3, 0.2, 0.7, 0.46, light(A, 0.12)); p.line([[0.3, 0.2], [0.3, 0.46], [0.7, 0.46], [0.7, 0.2]], shade(A, 0.5), 4, false, [8, 6]); } else for (let i = 0; i < 4; i++) motif(p, F.motif, 0.2 + i * 0.2, 0.86, 17, '#d8543e', '#5a9a4a'); });
-    hang(tl, 'hips', (u, v) => { const a = lerp(-wd, wd, u), y = lerp(L.waist, len, v), b = fT.p(Math.max(y, L.waist - 0.03), a, eW + 0.007); b.y = y; const s = F.lower === 'none' ? 0.02 : 0.045, g = F.lower === 'none' ? 0.03 : 0.135; return b.add(V(Math.sin(a) * 0.6, 0, Math.cos(a)).multiplyScalar(k * (s * smooth(0, 0.22, v) + g * v))); }, { across: 4, seg: 3, nu: 10, nv: 10, region: rA, lining: shade(A, 0.3), stiff: 1.6, stiffEnd: 0.8, gravity: 0.3, drag: 0.5, hit: 0.03, blend: 0.1 });
+    hang(tl, 'hips', (u, v) => { const a = lerp(-wd, wd, u), y = lerp(L.waist, len, v), b = fT.p(Math.max(y, L.waist - 0.03), a, eW + 0.007); b.y = y; const s = F.lower === 'none' ? 0.02 : 0.058, g = F.lower === 'none' ? 0.03 : 0.172; return b.add(V(Math.sin(a) * 0.6, 0, Math.cos(a)).multiplyScalar(k * (s * smooth(0, 0.22, v) + g * v))); }, { across: 4, seg: 3, nu: 10, nv: 10, region: rA, lining: shade(A, 0.3), stiff: 1.6, stiffEnd: 0.8, gravity: 0.3, drag: 0.5, hit: 0.03, blend: 0.1 });
     const rBib = tl.region(200, 170, (p) => { p.grad([[0, light(A, 0.1)], [1, A]]); p.line([[0.04, 1], [0.04, 0.06], [0.96, 0.06], [0.96, 1]], dark ? shade(A, 0.4) : TOP, 8, false); p.folds(3, shade(A, 0.26), { seed: 8, top: 0.4, len: 0.5, wid: 0.05 }); });
     tl.sheet({ P: (u, v) => { const y = lerp(L.up + 0.02 * k, L.waist - 0.004, v), a = lerp(-1, 1, u) * lerp(0.5, wd, v); return fT.p(y, a, eW + 0.007 + (F.round ? 0.008 : 0.004)); }, nu: 10, nv: 8, region: rBib, lining: shade(A, 0.3), parts: TORSO, from: ALL });
     for (const s of [-1, 1]) { const Q = []; for (let i = 0; i <= 6; i++) { const t = i / 6; Q.push(t < 0.5 ? fT.p(lerp(L.up + 0.012 * k, L.top - 0.004, t * 2), s * lerp(0.46, 1.1, t * 2), eW + 0.01) : fT.p(lerp(L.top - 0.004, L.waist, t * 2 - 1), s * lerp(2.2, 2.75, t * 2 - 1), eW + 0.008)); } tl.sheet({ P: tube(Q, () => [0.011 * k, 0.004], { up: (v, q) => V(q.x, 0.02, q.z) }), nu: 6, nv: 16, closed: true, region: tl.swatch(shade(A, 0.12)), weights: spineW }); }
@@ -138,7 +139,7 @@ async function dressFolk(sk) {
   if (F.apron) { const p = fT.p(L.waist, PI, eW + 0.02); for (const s of [-1, 1]) tl.sheet({ P: tube([p, p.clone().add(V(s * 0.04 * k, 0.018, -0.018)), p.clone().add(V(s * 0.075 * k, -0.006, -0.012))], (v) => { const w = Math.sin(clamp(0.12 + v * 0.75, 0, 1) * PI); return [0.02 * w * k, 0.007 * w]; }, { up: V(0, 0, -1) }), nu: 8, nv: 6, closed: true, region: tl.swatch(shade(F.apron, 0.12)), weights: 'hips', capTop: true, capEnd: true }); }
 
   // ---- boots
-  const bt = F.base === 'G' ? L.knee - 0.17 * k : L.knee - 0.07 * k, bb = F.base === 'M' ? 0.085 : cutG ? 0.115 : 0.095;
+  const bb = F.base === 'M' ? 0.085 : cutG ? 0.115 : 0.095;
   boots(tl, sk, { top: bt, col: BOOT, bottom: bb, from: F.lower === 'none' ? /Body|Bottoms/ : /Body/, region: tl.region(200, 240, (p) => { p.grad([[0, light(BOOT, 0.2)], [0.5, BOOT], [1, shade(BOOT, 0.25)]]); p.folds(5, shade(BOOT, 0.5), { seed: 6, top: 0.6, len: 0.2, wid: 0.09, slant: 1.4, lip: light(BOOT, 0.28) }); p.band(bt - 0.035, bt, F.lower === 'none' ? shade(BOOT, 0.3) : TRIM); }, [-3.5, 3.5, bt + 0.005, bb - 0.015]) }); await tl.rest();
 
   // ---- shoulders
@@ -232,10 +233,10 @@ function bake(sk) {
   const g = new THREE.BufferGeometry(), idx = lined.concat(plain); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW, 4)); g.setIndex(idx); g.addGroup(0, idx.length, 0); g.addGroup(0, lined.length, 1);
   // coarser versions for distance: the same vertices, joined where they share a cell of the grid and a patch of the atlas
   const coarse = (cell, ink) => {
-    const rep = new Map(), to = new Uint32Array(PT.length); for (let i = 0; i < PT.length; i++) { const q = [PT[i], Math.round(P[i * 3] / cell), Math.round(P[i * 3 + 1] / cell), Math.round(P[i * 3 + 2] / cell), Math.floor(U[i * 2] * 24), Math.floor(U[i * 2 + 1] * 24), N[i * 3 + 2] > 0 ? 1 : 0].join(); let r = rep.get(q); if (r === undefined) rep.set(q, r = i); to[i] = r; }
+    const rep = new Map(), to = new Uint32Array(PT.length); for (let i = 0; i < PT.length; i++) { const q = [PT[i], Math.round(P[i * 3] / cell), Math.round(P[i * 3 + 1] / cell), Math.round(P[i * 3 + 2] / cell), Math.floor(U[i * 2] * 10), Math.floor(U[i * 2 + 1] * 10), N[i * 3 + 2] > 0 ? 1 : 0].join(); let r = rep.get(q); if (r === undefined) rep.set(q, r = i); to[i] = r; }
     const cut = (L) => { const o = []; for (let i = 0; i < L.length; i += 3) { const a = to[L[i]], b = to[L[i + 1]], d = to[L[i + 2]]; if (a !== b && b !== d && a !== d) o.push(a, b, d); } return o; }, a = cut(lined), b = cut(plain), h = new THREE.BufferGeometry(); for (const n in g.attributes) h.setAttribute(n, g.attributes[n]); h.setIndex(a.concat(b)); h.addGroup(0, a.length + b.length, 0); if (ink) h.addGroup(0, a.length, 1); return h;
   };
-  sk.lods = [g, coarse(0.016, true), coarse(0.034, false)];
+  sk.lods = [g, coarse(0.021, true), coarse(0.04, false)];
   const tex = (q, n) => { const x = new THREE.CanvasTexture(q); x.flipY = false; x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; x.name = sk.id + n; return x; }, T0 = tex(cv, ' atlas'), T1 = tex(sv, ' shade'), old = sk.materials.costume, main = old.mats[0], out = old.mats[1];
   for (const q of [main, out]) { q.map = T0; q.shadeMultiplyTexture = T1; q.shadeColorFactor.set('#ffffff'); q.alphaTest = 0.4; q.needsUpdate = true; } main.side = THREE.DoubleSide;
   const mesh = new THREE.SkinnedMesh(g, [main, out]); mesh.name = 'villager'; mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = false; sk.group.add(mesh); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones, inv), new THREE.Matrix4());
@@ -250,7 +251,7 @@ registerCostume(dressFolk);
 let build = null;
 /** player.js hands over its buildHumanoid (importing it here would go round in a circle). */
 export function useBuilder(fn) { build = fn; }
-const _f = new THREE.Frustum(), _m = new THREE.Matrix4(), _s = new THREE.Sphere(); let _fAt = -1;
+const _f = new THREE.Frustum(), _m = new THREE.Matrix4(), _s = new THREE.Sphere(); let _fAt = -1, _busy = null; const _near = { f: -1, d: 1e9, h: null, pick: null };   // bodies are made one at a time, nearest first, so a hero never waits behind the whole village
 export function buildVillager(id, model) {
   const F = FOLK[id]; if (!F || !build) return null;
   const B = BASE[F.base], h = build(Object.assign({}, model, { height: B.tall, extras: (model.extras || []).filter((x) => x === 'lantern') }), { npc: true }), k = model.height / B.tall;
@@ -258,11 +259,12 @@ export function buildVillager(id, model) {
   const step = h.update; let asked = false, age = 0, acc = 0, seen = true;
   h.update = (dt, move) => {
     const p = h.root.position, cam = G.three.camera, d = cam ? Math.hypot(p.x - cam.position.x, p.z - cam.position.z) : 0; age += dt;
-    if (!asked && d < 62 && (getSkin(G.player.heroId) || age > 12)) { asked = true; age = 0; createVrmHero('npc:' + id, h.model, h, { npc: true, set: { file: B.file, head: 1, walk: 'walk', idleAlt: null } }); }
-    if (!h.skin) { if (asked && age > 25) h.rig.visible = true; return step(dt, move); }
+    if (!asked && d < 62 && partyReady()) { if (_near.f !== G.time.frame) { _near.pick = _near.h; _near.d = 1e9; _near.f = G.time.frame; } if (d < _near.d) { _near.d = d; _near.h = h; } }
+    if (!asked && _near.pick === h && (!_busy || _busy.skin || _busy.gaveUp)) { asked = true; age = 0; _busy = h; createVrmHero('npc:' + id, h.model, h, { npc: true, set: { file: B.file, head: 1, walk: 'walk', idleAlt: null } }); }
+    if (!h.skin) { if (asked && age > 25) h.rig.visible = h.gaveUp = true; return step(dt, move); }
     if (cam && _fAt !== G.time.frame) { _fAt = G.time.frame; _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); }
     _s.center.set(p.x, p.y + 1, p.z); _s.radius = 2.6; const vis = _f.intersectsSphere(_s); if (vis !== seen) { seen = vis; h.skin.group.visible = vis; }
-    const L = h.skin.lods; if (L) { const lv = d < 11 ? 0 : d < 30 ? 1 : 2, m = h.skin.materials.costume.mesh; if (m.geometry !== L[lv]) m.geometry = L[lv]; }
+    const L = h.skin.lods; if (L) { const lv = d < 7 ? 0 : d < 26 ? 1 : 2, m = h.skin.materials.costume.mesh; if (m.geometry !== L[lv]) m.geometry = L[lv]; }
     acc += dt; if (acc < (!vis ? 0.4 : d < 13 ? 0 : d < 28 ? 0.032 : 0.09)) return; const q = Math.min(acc, 0.12); acc = 0; step(q, move);   // far villagers move at a lower rate
   };
   return h;

@@ -44,7 +44,7 @@ export function staticHandler(root) {
       const st = file === want ? await stat(file) : null;
       if (!st || !st.isFile()) { plain(req, res, 404, 'Not found.'); return; }
       const tag = '"' + st.size.toString(36) + '-' + Math.round(st.mtimeMs).toString(36) + '"';
-      const head = { 'Content-Type': TYPES[path.extname(file).toLowerCase()], 'Cache-Control': 'no-cache', ETag: tag, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+      const head = { 'Content-Type': TYPES[path.extname(file).toLowerCase()], 'Cache-Control': 'no-cache', ETag: tag, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' };
       if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); res.end(); return; }
       res.writeHead(200, { ...head, 'Content-Length': st.size });
       if (req.method === 'HEAD') { res.end(); return; }

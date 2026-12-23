@@ -1,0 +1,36 @@
+// Aglit World server — hosted.mjs
+// How a packed release runs behind a proxy: one port on this machine only, one exact public origin, no arguments.
+// server/hosted.json (written by tools/pack-release.mjs): { origin, frame: [origins that may show the game in a frame], preview, version }.
+// preview = sign-in is not connected on this server: players may enter, and their progress stays in their own browser.
+import http from 'node:http';
+import path from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { staticHandler } from './static.mjs';
+
+/** An https origin written exactly the way browsers send it, or an error. */
+export function exactOrigin(v) {
+  if (typeof v !== 'string' || !v.startsWith('https://') || new URL(v).origin !== v) throw new Error('Not an exact https origin.');
+  return v;
+}
+
+export async function start(root, attach) {
+  let text;
+  try { text = await readFile(path.join(root, 'server', 'hosted.json'), 'utf8'); } catch (err) { if (err.code === 'ENOENT') return false; throw err; }
+  const cfg = JSON.parse(text), origin = exactOrigin(cfg.origin), frame = (cfg.frame || []).map(exactOrigin), preview = cfg.preview === true;
+  const port = Number(process.env.PORT || 8080), files = staticHandler(root), csp = "frame-ancestors 'self'" + frame.map((f) => ' ' + f).join('');
+  const json = (res, body) => { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)); };
+  let coop = null;
+  const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, keepAliveTimeout: 5000 }, (req, res) => {
+    res.setHeader('Content-Security-Policy', csp);
+    const at = String(req.url).split('?', 1)[0], get = req.method === 'GET';
+    if (get && at === '/health') return json(res, { ok: true, game: 'Aglit World', version: String(cfg.version || ''), uptime: Math.round(process.uptime()), ...coop.stats() });
+    if (get && at === '/auth/status' && preview) return json(res, { available: false, signedIn: false, preview: true });   // a sign-in proxy in front answers this itself
+    return files(req, res);
+  });
+  server.on('clientError', (_e, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else socket.destroy(); });
+  // every player arrives through the same proxy address, so the per-address limit is the server's own limit here
+  coop = attach(server, { origin, maxLinks: 256, maxPerIp: 256 });
+  await new Promise((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', ok); });
+  console.log('Aglit World (hosted) listens on 127.0.0.1:' + port);
+  return true;
+}

@@ -1153,7 +1153,7 @@ function updateSky(dt) {
   const title = G.mode === 'title' || G.mode === 'boot';
   const p = G.player.pos;
   const tx = title ? WORLD.titleCam.x : p.x, tz = title ? WORLD.titleCam.z : p.z, ty = title ? VILLAGE.groundY : p.y;
-  const half = title ? 80 : 46;
+  const half = title ? 26 : 46;
   if (half !== shadowHalf || sunLight.shadow.camera.right !== half) {
     shadowHalf = half;
     const sc = sunLight.shadow.camera;

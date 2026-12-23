@@ -2423,9 +2423,9 @@ export function updateCamera(dt) {
     CAM.dlg = damp(CAM.dlg, 1, 3.5, dt);
   } else CAM.dlg = damp(CAM.dlg, 0, 5, dt);
   if (CAM.dlg > 0.003) {
-    const k = CAM.dlg * 0.6;                            // whoever talks is the subject, the hero's shoulder frames them
+    const k = CAM.dlg * 0.72;                            // whoever talks is the subject, the hero's shoulder frames them
     lx = lerp(lx, CAM.fx, k); ly = lerp(ly, CAM.fy, k * 0.8); lz = lerp(lz, CAM.fz, k);
-    wantDist = lerp(wantDist, clamp(2.9 + dist2(p.x, p.z, CAM.fx, CAM.fz) * 0.5, 3.4, 7.5), CAM.dlg);
+    wantDist = lerp(wantDist, clamp(2.1 + dist2(p.x, p.z, CAM.fx, CAM.fz) * 0.5, 2.7, 7), CAM.dlg);
   }
 
   // --- boom with terrain / obstacle collision (pulls in at once, eases back out)
