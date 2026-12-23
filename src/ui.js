@@ -2517,15 +2517,15 @@ function setModeClass(mode) {
   const r = ui.root;
   for (let i = 0; i < MODES.length; i++) r.classList.toggle('m-' + MODES[i], MODES[i] === mode);
 }
-function applyMode(mode) {
-  if (!ui.built) return;
-  setModeClass(mode);
 /** True for a moment after the world opens: extra clicks on the opening's Skip (top right) must not open the map below it. */
 function justArrived() { return ui.clock - (ui.playAt == null ? -9 : ui.playAt) < 1.2; }
-  if (mode !== 'menu' && menu.id) hideMenu();
-  if (mode !== 'play') { releaseVirtuals(); setOp(ui.L.lowhp, 0); }
+function applyMode(mode) {
+  if (!ui.built) return;
   if (mode === 'play' && ui.lastMode !== 'menu' && ui.lastMode !== 'dialogue') ui.playAt = ui.clock;   // see justArrived()
   ui.lastMode = mode;
+  setModeClass(mode);
+  if (mode !== 'menu' && menu.id) hideMenu();
+  if (mode !== 'play') { releaseVirtuals(); setOp(ui.L.lowhp, 0); }
   if (mode !== 'boot') hideBoot();
   if (modal.open && mode !== 'menu') closeModal();
   if (mode === 'title') { menu.pending = null; clearTransient(); refreshTitle(); ui.root.classList.remove('in-combat'); call('input', 'exitPointerLock'); }

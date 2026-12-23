@@ -1077,6 +1077,8 @@ function poseSit(h, t, p) {
   const low = clamp01((0.4 - up) / 0.25); p[LLX] = p[LRX] = 1.45 + 0.1 * low; p[KL] = 1.4 - 1.0 * low; p[KR] = 1.28 - 0.95 * low; p[LLZ] = p[LRZ] = 0.1; p[ALX] = p[ARX] = 0.42; p[ALZ] = p[ARZ] = 0.1; p[EL] = p[ER] = 0.55;
 }
 function poseRest(h, t, p) { const b = Math.sin(t * 1.1 + h.seed), up = P.seat ? P.seat.h : 0.5; p[BRX] = -1.53; p[BY] = (up + 0.13 - h.hipY) / h.k; p[TRX] = 0.02 + b * 0.012; p[HRX] = 0.1; p[HRZ] = 0.08; p[LLZ] = p[LRZ] = 0.05; p[KL] = 0.05; p[ALX] = 0.10; p[EL] = 0.35; p[ARX] = 0.05; p[ALZ] = 0.16; p[ARZ] = 0.2; p[ER] = 0.2; }
+// astride a Cat Horse: P.ride = { h: saddle height above P.pos.y } (mount/, TEAMS.md); h.rideH lets a friend's copy sit too
+function poseRide(h, t, p) { const up = h.rideH != null ? h.rideH : P.ride ? P.ride.h : 1.47, b = Math.sin(t * 9 + h.seed) * Math.min(1, P.speed / 9); p[BY] = (up + 0.06 - h.hipY + b * 0.03) / h.k; p[TRX] = 0.12 + b * 0.04; p[HRX] = -0.06; p[LLX] = p[LRX] = 0.8; p[KL] = p[KR] = 1.25; p[LLZ] = p[LRZ] = 0.5; p[ALX] = p[ARX] = 0.62; p[ALZ] = p[ARZ] = 0.12; p[EL] = p[ER] = 0.95; }
 function poseDeath(h, t, p) {
   const u = t * t * (3 - 2 * t);
   p[BRX] = -1.5 * u; p[BY] = -(h.hipY / h.k - 0.14) * u;
@@ -1323,6 +1325,7 @@ const ANIMS = {
   plunge: { loop: true, blend: 0.08, fn: posePlunge },
   wave:   { loop: false, len: 1.8, blend: 0.2, fn: poseWave },
   sit:    { loop: true, blend: 0.22, fn: poseSit },
+  ride:   { loop: true, blend: 0.22, fn: poseRide },
   rest:   { loop: true, blend: 0.3, fn: poseRest },
   n1: { attack: true }, n2: { attack: true }, n3: { attack: true }, n4: { attack: true },
   charged: { attack: true }, skill: { attack: true }, ult: { attack: true },
@@ -1655,7 +1658,7 @@ function groundMove(dt, vx, vz) {
 
 function doJump() {
   const v = P.vel;
-  v.y = C.JUMP_SPEED;
+  v.y = C.JUMP_SPEED * (P.rideJump || 1);                                 // a Cat Horse jumps higher (mount/)
   P.grounded = false; P.airTime = 0; P.fallStart = P.pos.y;
   S.coyoteT = 0; S.jumpBufT = 0; S.jumped = true; S.holdLatch = false; S.fallHoldT = 0; S.sliding = false; S.hop = 0;
   setBase('air');
@@ -2144,7 +2147,7 @@ export function update(dt) {
   S.costMul = 1;
   if (G.party.heroes[P.heroId]) { const st = heroStats(P.heroId); moveMul = st.moveSpd; S.costMul = 1 - st.staminaSave; }
   moveMul *= (1 - statusPower('chill')) * (1 - statusPower('snare'));
-  S.moveMul = clamp(moveMul * (P.carryMul || 1), 0.2, 3);                    // P.carryMul: slower with a heavy load (carry/, TEAMS.md)
+  S.moveMul = clamp(moveMul * (P.carryMul || 1) * (P.rideMul || 1), 0.2, 3);  // P.carryMul: slower with a heavy load (carry/, TEAMS.md); P.rideMul: on a Cat Horse (mount/)
   S.snared = hasStatus('snare');
 
   // --- timers
@@ -2267,7 +2270,8 @@ export function update(dt) {
       default: break;                                     // 'action': the attack animation is already playing
     }
   }
-  if (P.seat && (name === 'idle' || name === 'walk' || name === 'run' || name === 'land')) name = P.seat.bed ? 'rest' : 'sit';
+  if (P.ride && name) name = 'ride';                                        // on a Cat Horse (mount/)
+  else if (P.seat && (name === 'idle' || name === 'walk' || name === 'run' || name === 'land')) name = P.seat.bed ? 'rest' : 'sit';
   if (name === 'idle' && G.sys.net && G.sys.net.posing) name = null;   // a gesture for friends (src/net/)
   if (name) setAnim(h, name);
   const yr = angleDelta(yaw0, P.yaw) / dt;

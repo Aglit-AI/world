@@ -21,7 +21,7 @@ const TEXT = /\.(?:m?js|json|html)$/;
 const hash = (b) => createHash('sha256').update(b).digest('hex');
 const ID = /^[a-f0-9]{10}$/;
 
-export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 3600e3, log = (t) => console.log(t), badge = '' } = {}) {
+export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 3600e3, log = (t) => console.log(t), badge = '', pagePolicy = null } = {}) {
   const versions = new Map();          // id -> { id, at, files: Map(rel -> { buf, hash, type }), problems, used }
   let current = null, seen = '', seenAt = 0, tried = '', held = null, waiting = false;
   const lines = [], say = (t) => { const line = new Date().toISOString() + ' [versions] ' + t; lines.push(line); if (lines.length > 300) lines.shift(); log(line); };
@@ -95,7 +95,11 @@ export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 
     if (req.method !== 'GET' && req.method !== 'HEAD') return false;
     const at = String(req.url).split(/[?#]/, 1)[0];
     let v = current && versions.get(current), rel = null;
-    if (at === '/' || at === '/index.html') { if (!v) return false; v.used = Date.now(); send(req, res, 200, TYPES['.html'], page(v), 'no-store'); return true; }
+    if (at === '/' || at === '/index.html') {   // the content policy allows exactly the inline scripts of the page sent, badge included
+      if (!v) return false; v.used = Date.now(); const body = page(v);
+      if (pagePolicy) res.setHeader('Content-Security-Policy', pagePolicy(body.toString('utf8')));
+      send(req, res, 200, TYPES['.html'], body, 'no-store'); return true;
+    }
     const m = /^\/v\/([^/]+)(\/.*)$/.exec(at);
     if (m) {
       if (m[2].startsWith('/assets/')) { req.url = m[2] + (String(req.url).includes('?') ? '?' + String(req.url).split('?').slice(1).join('?') : ''); live(req, res); return true; }

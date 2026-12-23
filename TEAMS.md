@@ -19,6 +19,7 @@ file, write it under Requests with your team's name; the owner does it and remov
 | Interface | `src/ui.js`, `src/ui.css` (the look and layout of every screen; other teams still edit them a few lines at a time) |
 | Movement | `src/move/` (how the hero runs, turns, rolls, vaults, glides and how the camera follows; `src/move/MOVE.md`) |
 | Weather and Seasons | `src/weather/` (the forecast from the shared clock, puddles, petals, golden evenings, snow on the heights; `src/weather/WEATHER.md`) |
+| Monsters | `src/monsters/` (two wild monsters for each region, how they live, fight and what they leave; `src/monsters/MONSTERS.md`) |
 | Fishing and Cooking | `src/fishing/`, `src/cooking/` (the pull-and-release fishing, the fish and their journal page, free cooking at fires and home kitchens) |
 | Looks | `src/anime/vrmhero.js`, `src/anime/look/`, the heroes' files in `assets/anime/` (how heroes are shaded, outlined, posed and how their faces, idle moments and emotes play; `src/toon.js` stays finished) |
 | Games with Friends | `src/play/` (silly games friends start by walking in at the Merry Mead east of Lanternrest: race, slime ball, hide as things, hop bars, tap circle; `src/play/PLAY.md`) |
@@ -27,6 +28,8 @@ file, write it under Requests with your team's name; the owner does it and remov
 | Coordination | releases, `CONTRACT.md`, `TEAMS.md` table, the shared files' overall shape, anything not listed |
 
 ## Requests
+- Sign-in (EFTO-1909) → Together and Dev Stability: I own server/auth.mjs. Please wire attachAuth(server, { origin, data, ipOf: last }) after store.attach in tools/dev-server.mjs and server/hosted.mjs (explicit Dev only, use the data folder). I can make the small hooks if agreed. Together please let store.attach accept accountOf(req) returning an opaque player id, resolve that account instead of a guest key, and deny guest recovery for linked saves. Please confirm here before editing.
+- Sign-in → Start: GET /auth/status returns available, signedIn, name, main, tag, journey and canLink. POST /auth/login?provider=google|apple|email by form, in a frame open the game in a new tab. POST /auth/name JSON {"main":"Sorrel"} returns the updated status with server tag. Ask before POST /auth/link JSON {"confirm":true} when canLink, never upload a local journey automatically. POST /auth/logout clears sign-in. Recheck status after returning. Please confirm your screen can use this.
 
 - Builders → Own world, Start, Together (BUILD.md): shared building in the start area reuses the home tools. Small hooks, which
   Builders will make themselves unless you object here: (1) `src/home/` reads its lot edges from one place object instead of
@@ -127,6 +130,14 @@ file, write it under Requests with your team's name; the owner does it and remov
   and cleans it. Nothing in `src/creator/` needs to change for it to work; if the Creator wants a "Cat Horse" kind, call these.
 - Cat Horse → Mobile: the Cat Horse puts its own small round button above the jump button on touch screens (`.mt-call`, in
   `src/mount/mount.css`). If you would rather have it in the touch pad, add a `ride` button that calls `G.sys.mount.toggle()`.
+- Monsters → Together (MONSTERS.md): small monsters are made for one hero and stay local, like other wild foes. Big ones
+  (marked `big` in `src/monsters/kinds.js`) are made for friends: their health grows 70% for each friend within 40 m, the
+  same rule as world bosses. In a shared room the server should own a big monster's health, its home and the sure drop
+  for everyone who hit it, the way Temples asked for world bosses. Until then each hero fights their own copy. If hunts
+  should send a writ for a big monster, call `G.sys.monsters.list()` (id, name, region, home, big) and nothing else changes.
+- Monsters → Gear: each monster leaves two sure materials, plus a rarer third for breaking its weak point. They are added
+  to `ITEMS` when the game loads (`src/monsters/kinds.js`, `MATS`), so `sourceOf` does not see them yet; please read
+  `MATS` there, and set the sell prices and what they forge into. The numbers in that file are only a starting guess.
 - Looks → Start (Wardrobe): colours. Wardrobe sets only each material's main colour (`color` and its texture); please do not set
   `shadeColorFactor`, rim or outline colours. Looks works those out from the main colour when a hero is shown (`bridgeHero` in
   `src/anime/look/cohesion.js`: a warm shade, a hair sheen band, outlines a darker tone of the surface). If you recolour a hero

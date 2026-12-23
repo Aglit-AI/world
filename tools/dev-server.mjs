@@ -14,6 +14,7 @@ import { statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { staticHandler } from '../server/static.mjs';
 import { exactOrigin } from '../server/hosted.mjs';
+import { policy, inlineHashes } from '../server/csp.mjs';
 import { attach } from '../server/index.mjs';
 import { attach as attachLink } from '../server/link/index.mjs';
 import { createVersions } from './check/versions.mjs';
@@ -21,7 +22,10 @@ import { checkFiles, closure } from './check/modules.mjs';
 
 const args = process.argv.slice(2), all = (name) => args.flatMap((a, i) => (a === name ? [args[i + 1]] : []));
 const self = fileURLToPath(import.meta.url), root = path.dirname(path.dirname(self)), origin = exactOrigin(all('--origin')[0]), data = all('--data')[0];
-const port = Number(all('--port')[0] || 8794), csp = ["frame-ancestors 'self'", ...all('--frame').map(exactOrigin)].join(' ');
+// The same content policy as a hosted release (server/csp.mjs). A Dev page carries the badge script and may be newer than the
+// index.html read at start, so the page itself is sent with the hashes of exactly its own inline scripts.
+const port = Number(all('--port')[0] || 8794), csp = policy(root, all('--frame').map(exactOrigin));
+const pageCsp = (html) => csp.replace(/script-src [^;]*/, "script-src 'self' " + inlineHashes(html).join(' '));
 const stamp = () => new Date().toISOString(), lines = [], note = (t) => { const line = stamp() + ' [server] ' + t; lines.push(line); if (lines.length > 100) lines.shift(); console.log(line); };
 const files = staticHandler(root), funnel = (req) => req.headers['tailscale-funnel-request'] !== undefined;
 const json = (res, body) => { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)); };
@@ -35,13 +39,11 @@ const show=()=>{const on=seen(document.querySelector('.L-title'))||seen(document
 const ask=()=>fetch('/health',{cache:'no-store'}).then((r)=>r.json()).then((h)=>{const v=h.version||{};note=v.newest&&v.newest.state==='held back'?'newest files held back ('+String(v.newest.problems[0]||'').split(' ')[0]+')':v.id&&v.id!==id?'newer version, click to reload':''}).catch(()=>{});
 el.onclick=()=>location.reload();show();ask();setInterval(show,1500);setInterval(ask,30000)})();</script>
 `;
-const versions = createVersions({ root, log: (t) => console.log(t), badge });
+const versions = createVersions({ root, log: (t) => console.log(t), badge, pagePolicy: pageCsp });
 setInterval(() => versions.tick(), 1000).unref();
 
 let coop = null, changed = 0, serverHeld = null;
 const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, keepAliveTimeout: 5000 }, (req, res) => {
-  res.setHeader('Content-Security-Policy', csp);
-  if (funnel(req)) { res.writeHead(403, { Connection: 'close' }); res.end(); return; }
   const at = String(req.url).split('?', 1)[0], get = req.method === 'GET';
   if (get && at === '/auth/status') return json(res, { available: false, signedIn: false, preview: true });
   if (get && at === '/health') return json(res, { ok: true, version: versions.status(), log: '/dev/log', uptime: Math.round(process.uptime()), newerServerWaiting: changed > 0, serverHeldBack: serverHeld, ...coop.stats() });
@@ -49,7 +51,16 @@ const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, r
   if (versions.handle(req, res, files)) return;
   files(req, res);
 });
-server.prependListener('upgrade', (req, socket) => { if (funnel(req)) { socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); socket.destroy(); } });
+// Outermost, as in server/hosted.mjs: the game, link and store listeners may answer before the handler above, so the Funnel
+// refusal and the content policy sit on emit itself, ahead of every listener, whatever order they were added in.
+const emit = server.emit.bind(server);
+server.emit = (ev, req, out, ...rest) => {
+  if (ev === 'request' || ev === 'checkContinue' || ev === 'checkExpectation') {
+    out.setHeader('Content-Security-Policy', csp);
+    if (funnel(req)) { out.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' }); out.end('Not public.\n'); return true; }
+  } else if ((ev === 'upgrade' || ev === 'connect') && funnel(req)) { out.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); out.destroy(); return true; }
+  return emit(ev, req, out, ...rest);
+};
 server.on('clientError', (_e, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else socket.destroy(); });
 server.maxConnections = 200;
 const last = (req) => String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();      // Tailscale Serve adds the player's address

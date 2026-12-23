@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { G, C } from '../core.js';
 import { HEROES } from '../data.js';
 import { lightFigure } from './look/herolight.js';
+import { personaPose, personaFace } from './look/personality.js';
 
 const ASSETS = new URL('../../assets/anime/', import.meta.url).href;
 const PI = Math.PI, TAU = PI * 2, HALF_PI = PI / 2;
@@ -351,6 +352,7 @@ function updateSkin(sk, dt, move01) {
   evaluate(sk, dt, move01);
   const O = sk.out; copyPose(O, sk.target);
   if (sk.bt < sk.bd) { sk.bt += dt; const u = clamp01(sk.bt / sk.bd); copyPose(_t3, O); copyPose(O, sk.from); mixPose(O, _t3, u * u * (3 - 2 * u)); }
+  personaPose(sk, O, dt, move01);                                                   // each hero's own walk, idle moments, emotes (look/personality.js)
 
   // --- soles on the ground: never below it, and carried poses are pressed down onto it
   fk(sk, O);
@@ -376,10 +378,8 @@ function updateSkin(sk, dt, move01) {
   // --- face
   const x = sk.vrm.expressionManager;
   if (x) {
-    const mood = h.mood, sm = 1 - Math.exp(-16 * dt), F = sk.face;
-    F.happy = lerp(F.happy, mood === 'happy' ? 0.85 : 0, sm); F.sad = lerp(F.sad, mood === 'hurt' ? 0.8 : 0, sm); F.angry = lerp(F.angry, h.atk ? 0.4 : 0, sm);
-    F.aa = lerp(F.aa, h.talkOpen ? 0.55 : h.atk && (h.anim === 'ult' || h.anim === 'n4') ? 0.45 : 0, 1 - Math.exp(-28 * dt));
-    F.blink = lerp(F.blink, (h.blinkOn && mood !== 'happy') || (h.anim === 'death' && sk.t > 0.5) ? 1 : 0, 1 - Math.exp(-45 * dt));
+    const F = sk.face;
+    personaFace(sk, F, dt);                                                          // moods, winks, sleepy lids and comic touches
     for (const k in F) x.setValue(k, F[k] < 0.01 ? 0 : F[k]);
   }
   // --- hit flash (rim light pushed over the whole figure for a moment)
