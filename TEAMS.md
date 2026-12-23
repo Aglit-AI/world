@@ -17,6 +17,7 @@ file, write it under Requests with your team's name; the owner does it and remov
 | Performance | `PERF.md`, `tools/perf*` (measures only; fixes go through the owners) |
 | Cat Horse | `src/mount/` (the rideable Cat Horse every player owns; `src/mount/MOUNT.md`) |
 | Interface | `src/ui.js`, `src/ui.css` (the look and layout of every screen; other teams still edit them a few lines at a time) |
+| Movement | `src/move/` (how the hero runs, turns, rolls, vaults, glides and how the camera follows; `src/move/MOVE.md`) |
 | Weather and Seasons | `src/weather/` (the forecast from the shared clock, puddles, petals, golden evenings, snow on the heights; `src/weather/WEATHER.md`) |
 | Coordination | releases, `CONTRACT.md`, `TEAMS.md` table, the shared files' overall shape, anything not listed |
 

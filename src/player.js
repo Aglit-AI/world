@@ -24,6 +24,7 @@ import { HEROES, WORLD, WEAPONS, RARITY } from './data.js';
 import { createVrmHero } from './anime/vrmhero.js';
 import { buildVillager, useBuilder } from './anime/villagers.js';
 import './anime/costumes.js';   // dresses each anime body before it is shown
+import { groundAccel, turnRate, runLean } from './move/feel.js';   // Movement team (TEAMS.md)
 import { INK, toonMat, glowMat, addOutline, outlineMat, outlineGeometry, bakeColor, part, mergeGeometries, canvasTexture } from './toon.js';
 
 const PI = Math.PI, HALF_PI = Math.PI / 2;
@@ -1820,8 +1821,9 @@ function stepGround(dt, act) {
   const gh0 = heightAt(p.x, p.z);
   if (gh0 < 0) maxSp *= 1 - 0.4 * clamp01(-gh0 / C.SWIM_DEPTH);                   // wading
   if (S.landLockT > 0) maxSp *= 0.2;
-  steer(wishX * wishMag * maxSp, wishZ * wishMag * maxSp, (wishMag > 0.01 ? ACCEL_GROUND : DECEL_GROUND) * dt);
-  if (wishMag > 0.05) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), 14, dt);
+  const sp0 = Math.hypot(v.x, v.z), dot0 = sp0 > 0.1 ? (v.x * wishX + v.z * wishZ) / sp0 : 1;   // src/move/feel.js
+  steer(wishX * wishMag * maxSp, wishZ * wishMag * maxSp, groundAccel(sp0, wishMag * maxSp, dot0, wishMag > 0.01) * dt);
+  if (wishMag > 0.05) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), turnRate(sp0, C.SPRINT_SPEED, C.WALK_SPEED), dt);
   const gh = Math.max(groundMove(dt, v.x + S.knockX, v.z + S.knockZ), P.floorAt ? P.floorAt(p.x, p.z, p.y) : -1e9);   // carry/: crate tops (TEAMS.md)
   if (S.blocked) {
     // pushing into a climbable face grabs it after a brief moment
@@ -2258,7 +2260,8 @@ export function update(dt) {
   S.hopVis = damp(S.hopVis, S.hop, 28, dt);
   const run = S.base === 'ground' ? clamp01(P.speed / C.SPRINT_SPEED) : 0;
   S.bank = damp(S.bank, clamp(-S.yawRate * 0.045 * run, -0.3, 0.3), 8, dt);
-  S.tilt = damp(S.tilt, S.base === 'climb' ? clamp(HALF_PI - slopeAt(p.x, p.z), 0, 0.75) * 0.9 : 0, 10, dt);
+  S.mvAcc = damp(S.mvAcc || 0, run > 0 ? (P.speed - (S.mvSp0 ?? P.speed)) / dt : 0, 6, dt); S.mvSp0 = P.speed;   // lean into runs (src/move/)
+  S.tilt = damp(S.tilt, S.base === 'climb' ? clamp(HALF_PI - slopeAt(p.x, p.z), 0, 0.75) * 0.9 : runLean(run, S.mvAcc), 10, dt);
   h.root.position.set(p.x, p.y + S.hopVis + (S.base === 'swim' ? Math.sin(G.time.now * 2.1) * 0.035 : 0), p.z);
   h.root.rotation.y = P.yaw;
   h.rig.rotation.set(S.tilt, 0, S.bank);
