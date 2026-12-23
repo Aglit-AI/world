@@ -865,14 +865,14 @@ function refreshTracker() {
 
 const HINTS = {
   kbm: {
-    ground: [['WASD', 'Move'], ['Space', 'Jump'], ['Shift', 'Dash'], ['LMB', 'Attack'], ['E', 'Skill'], ['Q', 'Ultimate'], ['1–4', 'Switch'], ['T', 'Lock on']],
+    ground: [['WASD', 'Move'], ['Space', 'Jump'], ['Shift', 'Dash'], ['Click', 'Attack']],   // skills show their keys on their own buttons
     climb: [['WASD', 'Climb'], ['Space', 'Leap'], ['X', 'Let go']],
     glide: [['WASD', 'Steer'], ['X', 'Fold the Windkite']],
     swim: [['WASD', 'Swim'], ['Shift', 'Swim fast']],
     air: [['Space', 'Windkite'], ['LMB', 'Plunge']],
   },
   gamepad: {
-    ground: [['L', 'Move'], ['A', 'Jump'], ['B', 'Dash'], ['X', 'Attack'], ['Y', 'Skill'], ['RB', 'Ultimate'], ['D-pad', 'Switch'], ['LB', 'Interact']],
+    ground: [['L', 'Move'], ['A', 'Jump'], ['B', 'Dash'], ['X', 'Attack']],
     climb: [['L', 'Climb'], ['A', 'Leap'], ['L3', 'Let go']],
     glide: [['L', 'Steer'], ['L3', 'Fold the Windkite']],
     swim: [['L', 'Swim'], ['B', 'Swim fast']],
@@ -894,9 +894,9 @@ function refreshHints() {
   const set = HINTS[dev];
   let h = '';
   if (set) {
-    if (free) h += '<span><kbd>Click</kbd>Capture mouse</span><span><kbd>RMB drag</kbd>Look</span>';
+    if (free) h += '<span><kbd>Click</kbd>Look around</span>';
     const list = set[st];
-    for (let i = 0; i < list.length; i++) h += '<span><kbd>' + list[i][0] + '</kbd>' + list[i][1] + '</span>';
+    for (let i = 0; i < list.length; i++) if (!(free && list[i][0] === 'Click')) h += '<span><kbd>' + list[i][0] + '</kbd>' + list[i][1] + '</span>';
   }
   hud.hints.innerHTML = h;
 }

@@ -177,7 +177,7 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .pchip.burst .pchip-en { animation: lr-burst .5s ease; }
 
 /* no card: bars and text sit straight on the picture, held by a soft shadow */
-.vital { width: 11.5em; color: var(--paper); text-shadow: 0 1px 2px rgba(20, 16, 40, .85), 0 0 5px rgba(20, 16, 40, .5); }
+.vital { width: 10em; color: var(--paper); text-shadow: 0 1px 2px rgba(20, 16, 40, .85), 0 0 5px rgba(20, 16, 40, .5); }
 .vital-top { display: flex; align-items: baseline; gap: .3em; line-height: 1.1; }
 .vital-el { display: none; }
 .vital-name { font: 700 1em var(--f-display); }
@@ -188,7 +188,7 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .vital-hp.low { background: var(--danger); }
 .vital-ward { position: absolute; left: 0; right: 0; top: 0; height: 40%; background: var(--shield); transform-origin: left center; opacity: 0; }
 .vital-ward.gain { animation: lr-flash .4s ease; }
-.vital-en { width: 74%; height: .24em; margin-top: 3px; border-radius: 1px 2px 2px 1px; background: rgba(30, 24, 52, .6); overflow: hidden; }
+.vital-en { width: 100%; height: .3em; margin-top: 3px; border-radius: 1px 2px 2px 1px; background: rgba(30, 24, 52, .6); overflow: hidden; }
 .vital-en i { display: block; height: 100%; background: var(--energy); transform-origin: left center; }
 .vital-en i.full { background: var(--gold); }
 .vital-xp { display: none; }
@@ -317,7 +317,7 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .hud-prompt.on { opacity: 1; visibility: visible; transition: opacity .12s ease; }
 .hud-prompt.down { transform: translate(3.5em, -50%) scale(.95); }
 .pr-verb { font-weight: 700; color: #ffd98a; }
-.hud-hints { position: absolute; left: 50%; bottom: .7em; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 30em); display: flex; flex-wrap: wrap; justify-content: center; gap: .25em 1em; font-size: .76em; font-weight: 700; color: var(--paper); text-shadow: var(--outline); }
+.hud-hints { position: absolute; left: 50%; bottom: .7em; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 30em); display: flex; flex-wrap: wrap; justify-content: center; gap: .3em 1.4em; font-size: .92em; font-weight: 600; color: var(--paper); text-shadow: var(--outline); opacity: .9; }
 .hud-hints span { display: inline-flex; align-items: center; gap: .32em; white-space: nowrap; }
 .in-combat .hud-hints { opacity: .55; }
 .hud-fps { position: absolute; left: .7em; bottom: .4em; font: 600 .7em var(--f-display); color: var(--paper); text-shadow: var(--outline); }
