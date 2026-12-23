@@ -31,7 +31,7 @@ export function show(note, done) {
       + '<p>Nothing is left to chance any more. Everything you drew there stays yours. '
       + 'The calls you had counted towards a sure Radiant star came back as Starseeds, for the Creator’s looks and designs:</p>'
     : '<h3>Your heroes have no levels now</h3>'
-      + '<p>From here on a hero is as strong as the weapon and armour you build for them at Brannoc’s anvil. '
+      + '<p>From here on a hero is as strong as the weapon and armour you build for them at Jo’s anvil. '
       + (rows.length
         ? 'Everything they learned and every upgrade you paid for came back to you'
           + (note.wishes ? ', and the Starwell’s unfinished count came back as Starseeds' : '') + ':</p>'

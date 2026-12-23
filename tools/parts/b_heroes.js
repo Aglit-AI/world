@@ -356,7 +356,7 @@ function it(id, name, type, rarity, icon, desc, extra) { return Object.assign({ 
 export const ITEMS = {
   // --- forge materials
   skyiron_ore:     it('skyiron_ore', 'Skyiron Ore', 'material', 2, 'ore', 'Dull grey until struck, then it rings like a bell. Weapon upgrade material.', { price: 60 }),
-  starsteel_ingot: it('starsteel_ingot', 'Starsteel Ingot', 'material', 3, 'ingot', 'Skyiron folded with starlight. Brannoc charges extra for the folding.', { price: 320 }),
+  starsteel_ingot: it('starsteel_ingot', 'Starsteel Ingot', 'material', 3, 'ingot', 'Skyiron folded with starlight. Jo charges extra for the folding.', { price: 320 }),
   hollow_core:     it('hollow_core', 'Hollow Core', 'material', 4, 'core', 'The cold lantern at the centre of a Glasswright. Needed for master-level upgrades.', { sell: 400 }),
   crown_fragment:  it('crown_fragment', 'Fragment of the Crown', 'material', 5, 'crown', 'A sliver of the Unlit Crown. Unlocks the final rank of a technique.', { sell: 900 }),
   gleam_dust:      it('gleam_dust', 'Gleam Dust', 'material', 2, 'dust', 'What is left when a relic is polished. Used to polish other relics.', { price: 80 }),
@@ -377,6 +377,7 @@ export const ITEMS = {
   pine_nut:        it('pine_nut', 'Bluepine Nut', 'gather', 1, 'nut', 'Resinous and rich. The squirrels of Pinecrown consider this theft.', { price: 16 }),
   honeycomb:       it('honeycomb', 'Ridge Honeycomb', 'gather', 2, 'honey', 'Highland bees make it from pine blossom. Dark and smoky.', { price: 34 }),
   glowcap:         it('glowcap', 'Glowcap', 'gather', 2, 'mushroom', 'A marsh mushroom that glows teal. Safe to eat; alarming to digest.', { price: 30 }),
+  purple_iris:     it('purple_iris', 'Purple Iris', 'gather', 2, 'lotus', 'Three violet petals held high and three hanging low. Apu and Yi trade the first flowers of spring.', { price: 22 }),
   fen_lotus:       it('fen_lotus', 'Fen Lotus', 'gather', 2, 'lotus', 'Opens only in rain. Brews into a tea that sharpens the mind.', { price: 36 }),
   silverfin:       it('silverfin', 'Silverfin', 'gather', 2, 'fish', 'A quick little fish found at reedy shorelines.', { price: 32 }),
   emberroot:       it('emberroot', 'Emberroot', 'gather', 2, 'root', 'A tuber that grows beside lava cracks and comes out of the ground already roasted.', { price: 34 }),

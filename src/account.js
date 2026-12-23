@@ -22,8 +22,8 @@ export async function saveName(main, tag) {
   if (account.state !== 'in' || main + '#' + (tag || account.name.split('#')[1]) === account.name) return true;
   try {
     const r = await fetch('/auth/name', { method: 'POST', credentials: 'same-origin', cache: 'no-store',
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ main, tag }), signal: AbortSignal.timeout(8000) });
-    if (!r.ok) { account.nameTaken = r.status === 409; return false; }
+      headers: { 'Content-Type': 'application/json', 'X-Journey-Owner': account.who }, body: JSON.stringify({ main, tag }), signal: AbortSignal.timeout(8000) });
+    if (!r.ok) { account.nameTaken = r.status === 409 && (await r.json()).error === 'name_taken'; return false; }
     const data = await r.json();
     if (!data.signedIn || data.who !== account.who) return false;
     account.name = data.name;
@@ -31,8 +31,12 @@ export async function saveName(main, tag) {
   } catch { return false; }
 }
 
-let poll = 0;
-export async function check(tries = 3) {
+let poll = 0, checking;
+export function check(tries = 3) {
+  // The title and journey sync can start together. Consume a pending name and initialize a new account only once.
+  return checking ??= readStatus(tries).finally(() => { checking = null; });
+}
+async function readStatus(tries) {
   try {
     const r = await fetch('/auth/status', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(6000) });
     account.none = r.status === 403;
@@ -46,7 +50,7 @@ export async function check(tries = 3) {
       try {
         const pending = JSON.parse(sessionStorage.getItem(PENDING) || 'null');
         sessionStorage.removeItem(PENDING);
-        if (/^Player[0-9]*$/.test(s.main) && pending?.main && Date.now() - pending.at < 900000) await saveName(pending.main);
+        if (s.newProfile === true && pending?.main && Date.now() - pending.at < 900000) await saveName(pending.main);
       } catch { /* the name can also be entered on the title */ }
     }
     account.journey = inside && s.journey === true; account.canLink = inside && s.canLink === true;
@@ -59,7 +63,7 @@ export async function check(tries = 3) {
     if (inside && !account.journey && !account.canLink && !hasLocal() && await post('/auth/journey', { fresh: true })) { account.journey = true; agree(); }
   } catch (err) {
     // while the game is still starting, a busy page can miss the time limit although the answer came: ask again
-    if (tries > 1) { await new Promise((done) => setTimeout(done, 400)); return check(tries - 1); }
+    if (tries > 1) { await new Promise((done) => setTimeout(done, 400)); return readStatus(tries - 1); }
     account.state = 'off'; account.name = ''; account.who = ''; account.journey = account.canLink = false;
   }
   return account.state;
@@ -77,16 +81,17 @@ const agree = () => { try { window.localStorage.setItem(AGREED, account.who); } 
 export const agreed = () => !!account.who && read(AGREED) === account.who;
 async function post(at, body) {
   try {
-    const r = await fetch(at, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) });
+    const r = await fetch(at, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-Journey-Owner': account.who }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) });
     return r.ok;
   } catch { return false; }
 }
 function offer() {
-  const ask = !account.journey && hasLocal(), mine = ask && !localOwner();
-  return '<small class="title-local">' + (mine ? 'The journey in this browser is not in your account yet. Move it there? This works once.<br>' +
-    '<button class="btn" data-account="move">Move it into my account</button> ' : ask ? 'The journey in this browser belongs to another account.<br>' +
-    '<button class="btn" data-account="own">Start my own</button> ' : '') +
-    '<button class="btn" data-account="out">Sign out</button></small>';
+  const mine = !account.journey && !localOwner() && (hasLocal() || account.canLink);
+  const prompt = mine ? 'Keep your guest journey with this account?<br>' +
+    '<button class="btn" data-account="move">Link my journey</button> '
+    : !account.journey ? (hasLocal() ? 'This journey belongs to another account.<br>' : '') +
+      '<button class="btn" data-account="own">Start my own journey</button> ' : '';
+  return '<small class="title-local">' + prompt + '<button class="btn" data-account="out">Sign out</button></small>';
 }
 /** Puts another account's journey aside, whole, so this account starts with its own. That account also has it on the server. */
 function setAside() {
@@ -97,8 +102,18 @@ function setAside() {
 async function press(b) {
   b.disabled = true;
   const own = b.dataset.account === 'own', move = own || b.dataset.account === 'move';
-  const ok = move ? await post(account.canLink ? '/auth/link' : '/auth/journey', account.canLink ? { confirm: true } : { fresh: true }) : await post('/auth/logout', {});
-  if (move && ok) { try { if (own) setAside(); } catch { /* no room: it stays as it is */ } agree(); }
+  const link = !own && account.canLink;
+  const ok = move ? await post(link ? '/auth/link' : '/auth/journey', link ? { confirm: true } : { fresh: true }) : await post('/auth/logout', {});
+  if (move && ok) {
+    try {
+      if (own && hasLocal()) setAside();
+      else if (parsed(KEEP)?.off) window.localStorage.removeItem(KEEP);
+      agree();
+    } catch {
+      b.textContent = 'Free some space before opening this journey';
+      return;
+    }
+  }
   if (ok) location.reload(); else { b.disabled = false; b.textContent = 'That did not work. Try again'; }
 }
 if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
@@ -121,13 +136,23 @@ export function buttons(esc, saved) {
     (note ? '<small class="title-local">' + note + '</small>' : '') + providers('signin');
 }
 
+let panelNumber = 0;
 export function savePanel(esc) {
+  // The character screen inserts this markup synchronously. Attach only to the current render.
+  const id = 'journey-friends-' + (++panelNumber);
+  import('./friends.js').then(({ friendsPanel }) => {
+    const host = document.getElementById(id);
+    if (host) return friendsPanel(host);
+  }).catch(() => {
+    const host = document.getElementById(id);
+    if (host) host.textContent = 'Friends are unavailable right now.';
+  });
   const signed = account.state === 'in';
   const detail = signed ? 'Signed in' + (account.name ? ' as ' + esc(account.name) : '') + (account.journey ? '. Check Settings for sync status.' : '. Return to the title to link your journey.')
     : account.state === 'ready' ? 'Sign in to keep this journey across devices.' : account.state === 'checking' ? 'Checking account options…' : 'Account sign-in is unavailable here.';
   return '<section class="journey"><h4>My journey</h4><p>' + detail + '</p>' +
     '<button class="btn" data-act="save">Save now</button>' + providers('saveAccount') +
-    '<button class="btn" data-act="goto" data-arg="settings">Storage settings</button></section>';
+    '<button class="btn" data-act="goto" data-arg="settings">Storage settings</button></section><div id="' + id + '"></div>';
 }
 /** Press on a provider button. Returns 'leaving' (off to the login page), 'in' (already signed in) or 'unavailable'. */
 export async function signIn(provider) {

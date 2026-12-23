@@ -3101,6 +3101,28 @@ function propBoard() {
 
 // gather models: base (always) + fruit (hidden when depleted). mat = material of the fruit mesh.
 const GATHER_MODELS = {
+  iris: () => ({ r: 0, h: 0.88, glow: '#dcb0ff',
+    base: () => {
+      const leaves = [];
+      for (let i = 0; i < 6; i++) {
+        const a = i * TAU / 6;
+        leaves.push(co(i % 2 ? '#499960' : '#78bf73', .055, .65, 4, .14*Math.sin(a), .26, .14*Math.cos(a), .46*Math.cos(a), 0, -.46*Math.sin(a)));
+      }
+      return leaves;
+    },
+    fruit: () => {
+      const petals = [];
+      for (const [x,y,z] of [[-.14,.76,0],[.16,.57,.08],[.04,.67,-.16]]) {
+        petals.push(cy('#479564',.015,.024,y,5,x,y/2,z));
+        for (let i=0;i<3;i++) {
+          const a=i*TAU/3, dx=Math.sin(a), dz=Math.cos(a);
+          petals.push(sp('#8038cb',.092,x+dx*.112,y,z+dz*.112,1,.6,1,1),
+            sp('#bc81fa',.065,x-dx*.049,y+.089,z-dz*.049,1,1.85,1,1),
+            sp('#ffcb53',.032,x+dx*.085,y+.05,z+dz*.085,1,.65,1,0));
+        }
+      }
+      return petals;
+    } }),
   berryBush: () => ({ r: 0, h: 1.0,
     base: () => [sp('#4fae5a', 0.5, 0, 0.42, 0, 1, 0.85, 1), sp('#6fcf6a', 0.38, 0.38, 0.36, 0.14, 1, 0.85, 1), sp('#3f9a50', 0.36, -0.34, 0.32, -0.16, 1, 0.85, 1), cy(WOOD_D, 0.05, 0.07, 0.3, 5, 0, 0.12, 0)],
     fruit: () => { const p = []; for (let i = 0; i < 8; i++) { const a = i * 0.9; p.push(sp(i % 3 ? '#ffb03a' : '#ffd86a', 0.085, Math.sin(a) * (0.36 + (i % 2) * 0.16), 0.42 + Math.sin(i * 2.1) * 0.24, Math.cos(a) * (0.36 + (i % 2) * 0.12), 1, 1, 1, 1)); } return p; } }),

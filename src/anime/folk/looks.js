@@ -45,7 +45,7 @@ export const LOOKS = {
       K.hangers(2, 1.35, 1.75, (q, i) => K.solid(K.block(0.05, 0.07, 0.035, 0.7), 'hips', i ? '#d8c8a0' : '#e6d8b4', { x: q.x, y: q.y - 0.03, z: q.z }), { e: 0.045 });
     },
   },
-  // Sabina Crook, lamplighter. Outline: a small bent figure under a long pole with a lamp. Night blue, copper, silver plaits.
+  // Yi, lamplighter. Outline: a small bent figure under a long pole with a lamp. Night blue, copper, silver plaits.
   sabina_crook: {
     height: 1.46, skin: '#8a5a40', hair: ['#e6e2ea', '#a8a2bc'], eyes: '#c88a30', top: '#34466e', trim: '#d88a4a', low: '#27325a', boots: '#3a2c34', gloves: '#d88a4a', accent: '#ffd27a', cape: ['#4a5e94', '#d88a4a'],
     F: { base: 'F', head: 1.18, lower: 'skirt', len: 0.13, sleeve: 'cuffed', front: 'sash', motif: M.flame, cape: 0.36, old: 1, eye: 0.88, shape: SMALL_OLD },

@@ -154,7 +154,7 @@ export const STEPS = [
   },
   {
     id: 'end', title: 'That is all you need.',
-    text: T('Your meadow stays as you left it. Elder Wick is waiting outside the Warden Hall, and he has a lantern for you.'),
+    text: T('Your meadow stays as you left it. Elder Apu is waiting outside the Warden Hall, and she has a lantern for you.'),
     buttons: () => [['Take me to the village', 'village', true], ['Stay here', 'finish']],
     free: true,
   },

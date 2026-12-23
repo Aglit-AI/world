@@ -150,7 +150,7 @@ async function contract() {
   const out = await p.status(); check('and shows no name with a hashtag', out.available && !out.signedIn && out.email === true && !('name' in out) && !('tag' in out));
   const guestKey = p.jar.get('__Host-aglitica');
   await p.signIn(person('d')); const st = await p.status();
-  check('signed in, the name has a hashtag', /^Player#\d{6}$/.test(st.name)); check('the journey of this browser is offered, not taken', st.canLink && !st.journey);
+  check('signed in, the unique name has a six-digit tag', /^Player(?:[2-9]|[1-9]\d+)?#\d{6}$/.test(st.name) && st.name === st.main + '#' + st.tag, st.name); check('the journey of this browser is offered, not taken', st.canLink && !st.journey);
   check('no consent, no move', (await p.post('/auth/link', { confirm: false })).code === 400 && (await p.post('/auth/link', {})).code === 400 && !(await p.status()).journey);
   check('nothing uploads itself before that', (await p.post('/save/start')).code === 409);
   check('with consent it moves', (await p.post('/auth/link', { confirm: true })).json.journey === true);

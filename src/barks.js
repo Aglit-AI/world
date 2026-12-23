@@ -1,7 +1,7 @@
 // =============================================================================
 // barks.js: the wordless voices of the cast.
-// Made entirely in code: a soft glottal tone and a little breath through three vowel formants. No recordings, no samples,
-// nobody's real voice.
+// Dialogue uses a soft glottal tone and breath through three vowel formants.
+// Combat adds short locally synthesized efforts. No player audio is used.
 //   * a line of dialogue is murmured for as long as its text types out: vowels and lip sounds follow the letters, commas and full
 //     stops are pauses, a question rises, an exclamation starts high. The same line always sounds the same;
 //   * every speaker has a voice of their own: pitch, mouth size, home vowel, pace, tune, roughness, breath;
@@ -210,6 +210,40 @@ function follow() {
   }
 }
 
+// Eight 350 ms slots, including silence between cuts. Decode once after audio unlocks.
+// The live formant voice still plays if a clip is unavailable or the game is offline.
+let efforts = null, requestedEfforts = false;
+async function loadEfforts(ac) {
+  requestedEfforts = true;
+  try {
+    const response = await fetch(new URL('../assets/voice/efforts.wav', import.meta.url));
+    if (response.ok) efforts = await ac.decodeAudioData(await response.arrayBuffer());
+  } catch { /* Keep the synthesizer. */ }
+}
+function playerVoice() {
+  const shape = G.world?.shape?.s;
+  return voiceFor(shape ? shape.replace(/^npc_/, '') : activeHeroId());
+}
+const LOW = [0, 1, 2], BRIGHT = [3, 4, 7], WARM = [5, 6, 7];
+let attackN = 0;
+function attackVoice(p) {
+  if (!p || !voicesOn() || G.mode !== 'play') return;
+  const o = getOut(); if (!o) return;
+  const light = p.kind === 'normal';
+  if (!efforts) return effort(light ? 'swing' : 'heavy', 0, 1);
+  const v = playerVoice(), bank = v.f0 < 160 ? LOW : v.f0 > 210 ? BRIGHT : WARM;
+  const i = light ? attackN++ % 2 : p.kind === 'skill' ? 1 : 2;
+  const src = o.ac.createBufferSource(), volume = o.ac.createGain();
+  src.buffer = efforts;
+  const base = bank === LOW ? 145 : bank === BRIGHT ? 250 : 190;
+  const pitch = Math.max(0.76, Math.min(1.4, v.f0 / base));
+  src.playbackRate.value = pitch * (p.kind === 'ult' ? 0.91 : light ? 1.08 : 1) * (0.97 + Math.random() * 0.06);
+  volume.gain.value = light ? 0.20 : 0.28;
+  src.connect(volume); volume.connect(o.out);
+  effortT = o.ac.currentTime;
+  src.start(effortT, bank[i] * 0.35, 0.35);
+}
+
 /** A quiet effort sound of the hero in front. */
 let effortT = -9, effortN = 0;
 function effort(kind, gap, chance) {
@@ -217,7 +251,7 @@ function effort(kind, gap, chance) {
   const o = getOut(); if (!o) return;
   const now = o.ac.currentTime; if (now - effortT < gap || Math.random() > chance) return;
   effortT = now;
-  const v = voiceFor(activeHeroId()), list = EFFORT[kind];
+  const v = playerVoice(), list = EFFORT[kind];
   try { render(o.ac, o.out, v, syllables(v, list[effortN++ % list.length], Math.random), now + 0.01, EFF); } catch (e) { /* silent */ }
 }
 
@@ -372,8 +406,8 @@ export function initBarks(getOutFn) {
   on('player:jump', () => { if (!(G.player && G.player.ride)) effort('jump', 0.7, 0.6); });
   on('player:land', (p) => { if (p && p.hard) effort('land', 0.3, 1); });
   on('player:dash', () => effort('dash', 0.8, 0.5));
-  on('action:start', (p) => { if (p && (p.kind === 'skill' || p.kind === 'ult' || p.kind === 'charged')) effort('heavy', 0.4, p.kind === 'ult' ? 1 : 0.75); });
-  on('action:swing', (p) => { if (p && p.kind !== 'skill' && p.kind !== 'ult' && !p.hit) effort(p.kind === 'plunge' ? 'heavy' : 'swing', 0.55, 0.45); });
+  // One call per move, even when its swing hits several times or misses entirely.
+  on('action:start', attackVoice);
   on('hit', (p) => { if (p && p.target === 'hero' && !p.blocked && !p.shield && p.kind !== 'dot' && p.kind !== 'fall') effort('hurt', 0.5, p.heavy ? 1 : 0.8); });
   on('hero:down', () => effort('down', 0, 1));
   // greetings: quests.js starts a wave (npc._waveT) when an NPC with business sees the hero, and puts a speech bubble (npc._bark) over
@@ -385,6 +419,10 @@ export function initBarks(getOutFn) {
     if (g1 > game && r1 - real < 1000) pace += (Math.max(0.2, Math.min(1, (g1 - game) * 1000 / (r1 - real))) - pace) * 0.2;
     real = r1; game = g1;
     if (!voicesOn()) return;                                  // (also fills in the setting for older saves)
+    if (!requestedEfforts) {
+      const o = getOut();
+      if (o) loadEfforts(o.ac);
+    }
     follow();
     if (G.mode !== 'play' || !G.npcs) return;
     for (const n of G.npcs) {

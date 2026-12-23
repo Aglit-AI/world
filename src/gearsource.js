@@ -3,7 +3,7 @@
 // Read from the same tables the game drops from, so it never drifts: ore veins and plants
 // (GATHER), foes (ENEMIES, BOSSES), chests (CHEST_TIERS), shops (SHOPS) and hunted beasts
 // (huntdata MATS). No game state, no randomness.
-//   sourceOf(id) -> 'Ore veins in the Meadow and the Highlands. Brannoc sells it.'
+//   sourceOf(id) -> 'Ore veins in the Meadow and the Highlands. Jo sells it.'
 // =============================================================================
 import { ENEMIES, BOSSES, GATHER, SHOPS, CHEST_TIERS, BIOMES, NPCS, ITEMS } from './data.js';
 import { MATS, BEASTS, BEAST_IDS } from './huntdata.js';

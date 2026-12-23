@@ -7,7 +7,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G, heightAt, angleDelta } from '../core.js';
-import { soundAt } from '../sounds/index.js';
+import { soundAt, note } from '../sounds/index.js';
 import { timeAt } from '../anime/look/palette.js';
 import { pairMat } from '../anime/look/cohesion.js';
 import { MOVES } from '../gestures/moves.js';
@@ -76,6 +76,31 @@ function greet(p, now) {
   was = here;
 }
 
+// A short two-part hum in G. Play one syllable at a time, so dialogue interrupts the phrase.
+const choir = [
+  ['dave', [98, 123.47, 130.81, 146.83, 123.47, 98]],
+  ['julie', [392, 493.88, 523.25, 440, 392, 293.66]],
+];
+let beat = 0, wait = 1;
+function rehearse(dt) {
+  const h = G.time.hours;
+  if (!mayRing() || G.dialogue?.active || !(h >= 7.8 && h < 12 || h >= 13.7 && h < 18.65 || h >= 19.9 && h < 21.8)) {
+    beat = 0; wait = 1; return;
+  }
+  if ((wait -= dt) > 0) return;
+  for (const [id, melody] of choir) {
+    const singer = G.npcs.find(n => n.id === id);
+    if (!singer?.visible || singer.down || !inside(singer.x, singer.z)) continue;
+    const hz = melody[beat], len = beat === 5 ? 1.65 : 0.84;
+    soundAt(s => {
+      note(s, 'triangle', [hz * 0.99, hz, hz], 0, len, 0.13, { cut: 1200, rise: 0.11, wob: 0.004, rate: 5 });
+      note(s, 'sine', [2 * hz], 0, len, 0.04, { rise: 0.12 });
+    }, { x: singer.x, z: singer.z, reach: 15, vol: 0.5 });
+  }
+  beat = (beat + 1) % 6;
+  wait = beat ? 0.66 : 32;
+}
+
 export function init({ scene }) { build(scene); setJob(ID, { work: ['lantern', 'think', 'sweep', 'letter'], talk: ['think', 'bow', 'laugh'] }); }
 export function update(dt) {
   if (!root) return; const p = G.player.pos, d = Math.hypot(p.x - CHAPEL.x, p.z - CHAPEL.z), c = G.mode === 'title' ? 0 : d;
@@ -84,6 +109,7 @@ export function update(dt) {
   if ((slow -= dt) <= 0) { slow = 0.2; const t = timeAt(G.time.hours); const night = G.env.night || 0; clear = 1 - 0.9 * night; sun.fromArray(t.sunDir).applyAxisAngle(UP, -CHAPEL.yaw); light.light(sun, d < SEE ? 0.62 * t.swap * clear * sky : 0, 0.05 + 0.3 * t.window); lightPanes((1 - 0.88 * night) * (0.35 + 0.65 * sky), t.window); }
   const under = inside(p.x, p.z, -0.1) && p.y < CHAPEL.y + 3.5; if (under) G.env.indoors = true;            // no rain round somebody who stands under its roof
   const m = him(); if (m) m.def.rainHat = inside(m.x, m.z);                                              // and no umbrella for him in there (gestures/)
+  if (d < 18) rehearse(dt); else { beat = 0; wait = 1; }
   if (G.mode === 'play') greet(p, G.time.now);
 }
 /** For the checks. */

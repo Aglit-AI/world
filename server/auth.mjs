@@ -59,12 +59,16 @@ function small(req) {
     req.on('error', no); req.on('close', () => no(Error('gone')));
   });
 }
-/** The one-key JSON object a page may send, or null. */
-function one(req, text) {
+/** Keep the accepted keys specific to the route. */
+function payload(req, text, path) {
   if (req.headers['content-type']?.split(';')[0] !== 'application/json') return null;
   try {
     const obj = JSON.parse(text);
-    return obj && Object.getPrototypeOf(obj) === Object.prototype && Object.keys(obj).length === 1 ? obj : null;
+    if (!obj || Object.getPrototypeOf(obj) !== Object.prototype) return null;
+    const keys = Object.keys(obj);
+    if (path === '/auth/name') return keys.every(k => k === 'main' || k === 'tag') ? obj : null;
+    if (path === '/auth/friends') return keys.every(k => k === 'action' || k === 'name') ? obj : null;
+    return keys.length === 1 ? obj : null;
   } catch { return null; }
 }
 /** The login service's answer as an object, read only up to a limit. */
@@ -214,7 +218,7 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, enviro
     if (!playerId) return { available: true, signedIn: false, ...(dev ? {} : { email: true }), ...(sessions.get(keyOf(req))?.waiting ? { waiting: true } : {}), ...(barredFor(req) ? { closed: true } : {}), ...(asks.get(keyOf(req)) > Date.now() ? { again: true } : {}) };
     const { main, tag, journey } = store.profile(playerId);
     // who: the same for this account whatever it is called, so a browser can tell whose journey it holds; it opens nothing
-    return { available: true, signedIn: true, main, tag, name: main + '#' + tag, who: hash('journey:' + playerId).slice(0, 24),
+    return { available: true, signedIn: true, main, tag, newProfile: current(req)?.newProfile === true, name: main + '#' + tag, who: hash('journey:' + playerId).slice(0, 24),
       journey, canLink: !journey && !!guestOf(req) };
   };
 
@@ -274,19 +278,28 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, enviro
         return req.headers.accept === 'application/json' ? send(200, { go }) : redirect(go);
       }
       if (url.search) return deny(400, 'query');
+      const owner = req.headers['x-journey-owner'];
+      if (owner !== undefined && owner !== (playerId ? hash('journey:' + playerId).slice(0, 24) : 'guest')) return deny(409, 'account_changed');
       if (path === '/auth/logout') {
         if (sessions.has(keyOf(req))) end(sessions.get(keyOf(req)), false);
         asks.delete(keyOf(req)); if (!barredFor(req)) setCookie(res, '', 0);        // signing out does not open the door again
         return send(200, status(req, null));
       }
       if (!playerId) return deny(401, 'signed_out');
-      const body = one(req, text);
+      const body = payload(req, text, path);
+      if (path === '/auth/friends') {
+        if (!body || !['list', 'find', 'add', 'accept', 'remove'].includes(body.action) ||
+            (body.name !== undefined && (typeof body.name !== 'string' || body.name.length > 64)) ||
+            (body.action !== 'list' && !body.name?.trim())) return deny(400, 'invalid_friend_request');
+        return send(200, store.friends(playerId, body));
+      }
       if (path === '/auth/name') {
         const main = typeof body?.main === 'string' && body.main.normalize('NFKC').trim().replace(/\s+/g, ' ');
         if (!main || safeName(main) !== main || !/^\p{L}[\p{L}\p{M}\p{N} '._-]{0,15}$/u.test(main)) return deny(400, 'invalid_name');
         const tag = body.tag;
         if (tag !== undefined && (typeof tag !== 'string' || !/^[a-zA-Z0-9_-]{1,12}$/.test(tag) || /^trav$/i.test(tag))) return deny(400, 'invalid_tag');
         if (!store.profile(playerId, main, tag)) return deny(409, 'name_taken');
+        session.newProfile = false;
       } else if (path === '/auth/journey') {
         if (body?.fresh !== true) return deny(400, 'choice_required');
         if (!store.startAccount(playerId)) return deny(409, 'journey_unavailable');
@@ -345,13 +358,13 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, enviro
         !/^p_[a-f0-9]{64}$/.test(data.playerId) || typeof data.displayName !== 'string' ||
         !/^Player [A-F0-9]{6}$/.test(data.displayName) || (!dev && (typeof data.check !== 'string' || !CHECK.test(data.check)))) return deny(503, 'identity');
     if (going.browser.done) return deny(400, 'state');                              // the other tab was faster
-    store.profile(data.playerId);
+    const newProfile = store.profile(data.playerId).created === true;
     going.browser.done = true; if (barred.delete(had)) keep('unbar', had);                                  // an account in good order opens the door again
     for (const [k, v] of signIns) if (v.browser === going.browser) signIns.delete(k);
     // one account cannot fill the memory either: its own oldest session makes room
     const same = [...sessions.values(), ...[...asleep.values()].filter(r => r.player === data.playerId)].filter(s => (s.playerId || s.player) === data.playerId).sort((x, y) => x.until - y.until);
     while (same.length >= LIMITS.perAccount) { const s = same.shift(); if (s.key) end(s, true); else { asleep.delete(s.hash); keep('drop', s.hash); } }
-    const raw = token(), s = { key: hash(raw), playerId: data.playerId, check: dev ? '' : data.check, until: asked + life, good: asked, next: asked + every, sockets: new Set(), timer: null };
+    const raw = token(), s = { key: hash(raw), playerId: data.playerId, newProfile, check: dev ? '' : data.check, until: asked + life, good: asked, next: asked + every, sockets: new Set(), timer: null };
     sessions.set(s.key, s); plan(s);
     if (kept) try { kept.put(s.key, s.playerId, s.until, seal(raw, s.check, place, s.key, s.playerId, s.until)); } catch { note('store_put'); }
     setCookie(res, raw, life);

@@ -103,6 +103,12 @@ export function open(dir, opts = {}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS player_names (player TEXT PRIMARY KEY, main TEXT NOT NULL,
       folded TEXT NOT NULL, tag TEXT NOT NULL, UNIQUE(folded,tag)) STRICT;
+    CREATE TABLE IF NOT EXISTS friendships (
+      sender TEXT NOT NULL REFERENCES player_names(player) ON DELETE CASCADE,
+      recipient TEXT NOT NULL REFERENCES player_names(player) ON DELETE CASCADE,
+      accepted INTEGER NOT NULL DEFAULT 0, CHECK(sender <> recipient), PRIMARY KEY(sender,recipient)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS friend_inbox ON friendships(recipient);
     CREATE TABLE IF NOT EXISTS guests (id INTEGER PRIMARY KEY, made INTEGER NOT NULL, seen INTEGER NOT NULL, rev INTEGER NOT NULL DEFAULT 0,
       bytes INTEGER NOT NULL DEFAULT 0, recovery BLOB UNIQUE, account TEXT UNIQUE) STRICT;
     CREATE TABLE IF NOT EXISTS keys (hash BLOB PRIMARY KEY, guest INTEGER NOT NULL REFERENCES guests(id) ON DELETE CASCADE, made INTEGER NOT NULL) STRICT;
@@ -113,6 +119,15 @@ export function open(dir, opts = {}) {
     CREATE TABLE IF NOT EXISTS signins (hash TEXT PRIMARY KEY, player TEXT NOT NULL, until INTEGER NOT NULL, sealed BLOB NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS barred (hash TEXT PRIMARY KEY, until INTEGER NOT NULL) STRICT;`);
   const q = Object.fromEntries(Object.entries({
+    findPlayer: 'SELECT player,main,tag FROM player_names WHERE folded=? AND (? IS NULL OR tag=? COLLATE NOCASE) LIMIT 2',
+    connections: `SELECT n.main,n.tag,f.accepted,f.sender FROM friendships f
+      JOIN player_names n ON n.player=CASE WHEN f.sender=? THEN f.recipient ELSE f.sender END
+      WHERE f.sender=? OR f.recipient=? ORDER BY n.folded`,
+    linked: 'SELECT sender,accepted FROM friendships WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)',
+    requestFriend: 'INSERT INTO friendships(sender,recipient) VALUES (?,?)',
+    acceptFriend: 'UPDATE friendships SET accepted=1 WHERE recipient=? AND sender=?',
+    removeFriend: 'DELETE FROM friendships WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)',
+    friendCount: 'SELECT count(*) AS n FROM friendships WHERE sender=? OR recipient=?',
     profile: 'SELECT main,tag FROM player_names WHERE player = ?',
     name: 'INSERT INTO player_names VALUES (?,?,?,?) ON CONFLICT(player) DO UPDATE SET main=excluded.main, folded=excluded.folded, tag=excluded.tag',
     taken: 'SELECT 1 FROM player_names WHERE folded=? LIMIT 1',
@@ -254,7 +269,32 @@ export function open(dir, opts = {}) {
           if (old && old.tag !== tag && q.other.get(folded, player)) return null;
           q.name.run(player, main, folded, tag);
         }
-        return { main, tag, journey: !!q.byAccount.get(player) };
+        return { main, tag, journey: !!q.byAccount.get(player), created: !old };
+      });
+    },
+    // Account keys stay on the server. Names may change without breaking a relationship.
+    friends(player, { action, name }) {
+      return tx(() => {
+        if (!q.profile.get(player)) return { error: 'Choose a player name first.' };
+        const state = edge => edge.accepted ? 'friends' : edge.sender === player ? 'sent' : 'received';
+        const handle = row => row.main + '#' + row.tag;
+        if (action !== 'list') {
+          const [base, tag = null, extra] = name.trim().split('#');
+          const found = q.findPlayer.all(foldName(base), tag, tag);
+          if (extra !== undefined || !found.length) return { error: 'No saved player found. Check their name and tag.' };
+          if (found.length > 1) return { error: 'Enter their full name including the tag.' };
+          const other = found[0].player;
+          if (other === player) return { error: 'That is your own name.' };
+          const edge = q.linked.get(player, other, other, player);
+          if (action === 'find') return { match: { name: handle(found[0]), state: edge ? state(edge) : 'new' } };
+          if (action === 'add' && !edge) {
+            if ([player, other].some(id => q.friendCount.get(id,id).n >= 150)) return { error: 'Friend list full.' };
+            q.requestFriend.run(player, other);
+          }
+          if (action === 'accept') q.acceptFriend.run(player, other);
+          if (action === 'remove') q.removeFriend.run(player, other, other, player);
+        }
+        return { people: q.connections.all(player, player, player).map(row => ({ name: handle(row), state: state(row) })) };
       });
     },
     startAccount(player) {
@@ -365,6 +405,11 @@ export function attach(target, opts) {
     const who = addr || 'local', net = netKey(addr);
     if (addrReq(who)) { req.resume(); return send(res, 429, SLOW); }
     const player = opts.accountOf?.(req);
+    // A tab may still be saving while another tab switches accounts.
+    const owner = req.headers['x-journey-owner'];
+    if (owner !== undefined && owner !== (player ? sha('journey:' + player).toString('hex').slice(0, 24) : 'guest')) {
+      req.resume(); return send(res, 409, { error: 'Journey changed. Open it again.' });
+    }
     const key = keyOf(req), g = player ? store.account(player) : store.guest(key), refresh = g && g.refresh ? cookieOf(key) : undefined;
 
     if (get && at === '/save/status') return send(res, 200, g ? statusOf(g) : { on: true, guest: false, full: store.full(true), keepDays: LIMITS.keepDays }, refresh);

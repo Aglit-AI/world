@@ -1017,3 +1017,13 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .tp-name #tp-tag-input {width:7em;color:var(--gold);font:600 14px var(--f-body);margin-left:-5px;border-bottom:1px solid #ffe2a555}
 .tp-name #tp-tag-input:read-only {width:3em;border:0;cursor:default}
 .tp-name input:focus {background:#fff1;border-radius:4px}
+
+.player-friends > div, .player-friends form, .player-friends section > div {
+  display:flex; align-items:center; flex-wrap:wrap; gap:.4em; margin:.4em 0;
+}
+.player-friends h4, .player-friends span {flex:1;overflow-wrap:anywhere}
+.player-friends h5 {margin:.9em 0 .2em;color:var(--gold)}
+.player-friends input {flex:1;min-width:7em;border:1px solid #ffe3a569;border-radius:10px;background:#17162b;color:#fff6df;font:16px var(--f-body);padding:.55em}
+.player-friends input::placeholder {color:#e1d7c8}
+.player-friends .btn {margin:0;font-size:.9em}
+.player-friends p:empty {display:none}

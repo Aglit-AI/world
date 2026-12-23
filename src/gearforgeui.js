@@ -94,7 +94,7 @@ const CSS = `
 
 export function init() {
   if (typeof document === 'undefined' || document.getElementById('forgeui-css')) return;
-  // Brannoc offers the forge itself, not a menu on the way to it
+  // Jo offers the forge itself, not a menu on the way to it
   const talk = DIALOGUES.brannoc_idle, at = talk && Array.isArray(talk.choices) ? talk.choices.findIndex((c) => /^Forge/.test(c.text)) : -1;
   if (at >= 0) { talk.choices[at].text = 'Look over my gear'; talk.choices.unshift({ text: 'Forge or repair a weapon', actions: [['flag', 'forge_now']] }); }
   on('craft:done', (r) => { if (root && r) { note = r.ok ? 'Repaired, as good as new.' : r.why; render(); } });      // a shared world answered
