@@ -8,10 +8,10 @@ file, write it under Requests with your team's name; the owner does it and remov
 | Start | `src/world.js`, `src/lanternrest.js`, `src/anime/env/`, title scene, the opening, quests and dialogue |
 | Own world (also Gear) | `GEAR.md`, `src/gear*.js`, `src/huntgear.js`, gear parts of `src/huntdata.js`, reward numbers, `src/home/`, `src/creator/`, `src/pet/`, `src/anime/slimes.js`, the tutorial |
 | Together | `src/net/`, `src/talk/`, `server/` except `server/link/`, hunts (`src/hunt*.js`, `src/huntui.css`) |
-| Connector | `src/link/`, `server/link/`, `LINK.md`, `MCP.md` |
+| Connector (also Carry) | `src/carry/`, `src/link/`, `server/link/`, `LINK.md`, `MCP.md` |
 | Music | `src/song.js`, `assets/music/`, choosing a song in `src/audio.js` |
 | Music (also Townsfolk) | `src/barks.js`, `src/townfight.js`, `src/enemies.js` |
-| Mobile | `mobile/`, `src/touch*.js`, `touch.css` |
+| Mobile (also Timing) | `src/timing/`, `mobile/`, `src/touch*.js`, `touch.css` |
 | Performance | `PERF.md`, `tools/perf*` (measures only; fixes go through the owners) |
 | Coordination | releases, `CONTRACT.md`, `TEAMS.md` table, the shared files' overall shape, anything not listed |
 
