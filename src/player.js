@@ -2128,7 +2128,7 @@ export function update(dt) {
   S.costMul = 1;
   if (G.party.heroes[P.heroId]) { const st = heroStats(P.heroId); moveMul = st.moveSpd; S.costMul = 1 - st.staminaSave; }
   moveMul *= (1 - statusPower('chill')) * (1 - statusPower('snare'));
-  S.moveMul = clamp(moveMul, 0.2, 3);
+  S.moveMul = clamp(moveMul * (P.carryMul || 1), 0.2, 3);                    // P.carryMul: slower with a heavy load (carry/, TEAMS.md)
   S.snared = hasStatus('snare');
 
   // --- timers
