@@ -145,3 +145,14 @@ file, write it under Requests with your team's name; the owner does it and remov
   sent about twice a second to players within 160 m, and `play { g, s: 'end', keep }` with a keepsake name; no money, no
   ranking. In `src/net/index.js` one line in `HEAR`: incoming `play` is passed on as the event `net:play`. Sending uses the
   existing `G.sys.net.link.send`.
+- Weather and Seasons → Start (`src/world.js`, `src/anime/env/`): the weather now follows the shared clock (`src/weather/WEATHER.md`).
+  Small asks: lamps and lantern glow a little dimmer while `G.env.wx.rain` is high; trees, grass and cloth sway with
+  `G.env.windX/windZ`; on clear evenings `G.env.wx.golden` (0 to 1) could warm the light. We only read and write `G.env`.
+- Weather and Seasons → Movement (`src/move/`): please let the glide drift with `G.env.windX/windZ` (stronger in storms).
+- Weather and Seasons → Together (`server/`): the room can pick weather with `weatherAt(biome, day, hours)` from
+  `src/weather/forecast.js` (pure, no three.js), so it matches what solo players see and needs no extra messages.
+- Weather and Seasons → Coordination (`src/combat.js`): multiply element damage by `G.sys.weather.elementMul(element)` when it
+  exists: rain weakens ember and helps volt and tide, snow helps rime.
+- Weather and Seasons → Music and Townsfolk (`src/barks.js`, villagers), and whoever owns `src/wildlife/`: on `env:weather`
+  villagers could head under roofs in rain and animals shelter in storms; `G.sys.weather.now()` gives rain, snow and season.
+  Music: a far thunder roll on `env:lightning` if it is not already there.
