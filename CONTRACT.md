@@ -72,6 +72,8 @@
 > * PUBLIC ACCESS (user, 2026-12-22, final): only Production is public, through Tailscale Funnel on the one computer that hosts it, and only
 >   after the user approves that release. Dev and Staging stay inside the team's network, never Funnel. No Cloudflare. No route may ever
 >   let a visitor run code: the packed server contains nothing that starts a program.
+> * NO LEVELS (user, 2026-12-22): hero levels, XP and skill levels are removed. Strength comes from weapons and armour the player builds
+>   and upgrades with materials. GEAR.md is the design; older text about levels no longer counts. New work must not use level or XP.
 > * This Mac is overloaded (8 cores, 16 GB): one browser tab per agent, close it when done, no extra headless browsers.
 > * Several agents share these files: small targeted edits only, re-read the spot first, no whole-file rewrites.
 > * CO-OP: `server/` (Node, standard library only) and `src/net/` (browser). `server/PROTOCOL.md` is the contract between them. `core.js` and
