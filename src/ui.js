@@ -21,6 +21,7 @@ import {
   QUEST_OBJECT_MAP,
 } from './data.js';
 import { faceOf, onFace } from './anime/portraits.js';
+import * as login from './account.js';
 
 const HAS_DOM = typeof document !== 'undefined';
 
@@ -1330,13 +1331,18 @@ function buildTitle() {
     click();
     const act = b.dataset.act;
     if (act === 'settings') { openMenu('settings'); return; }
-    if (act === 'new' && ui.hasSave) {
-      confirmBox('Begin a new journey?', 'Your saved journey will be replaced the next time the game saves.', 'Begin anew', () => startGame('ui:newGame'));
-      return;
-    }
-    startGame(act === 'continue' ? 'ui:continue' : 'ui:newGame');
+    if (act === 'enter') { enterWorld(); return; }
+    if (act !== 'signin') return;
+    if (login.account.state === 'off' && login.isLocal()) { enterWorld(); return; }   // straight away, so the click may capture the mouse
+    login.signIn(b.dataset.provider).then((r) => {
+      if (G.mode !== 'title' || r === 'leaving') return;
+      if (r === 'local') enterWorld();
+      else { login.check().then(refreshTitle); emit('toast', { text: 'Sign-in is not available right now. Please try again in a moment.', kind: 'warn' }); }
+    });
   });
 }
+/** Open this player's journey: the saved one if there is one, otherwise a fresh start. */
+function enterWorld() { startGame(ui.hasSave ? 'ui:continue' : 'ui:newGame'); }
 /** Runs inside a click handler: unlock audio, try to capture the mouse, then tell main.js. */
 function startGame(evt) {
   call('audio', 'unlock');
@@ -1346,8 +1352,9 @@ function startGame(evt) {
 function refreshTitle() {
   if (!title.btns) return;
   try { ui.hasSave = ui.hasSave || !!core.getBootSave(); } catch (err) { /* storage unavailable */ }
-  title.btns.innerHTML = (ui.hasSave ? '<button class="btn big gold" data-act="continue">' + icon('lamp', '#fff8ea') + 'Continue</button>' : '') +
-    '<button class="btn big' + (ui.hasSave ? '' : ' gold') + '" data-act="new">' + icon('star', 'var(--gold)') + 'New Game</button>' +
+  if (login.account.state === 'checking' && !title.asked) { title.asked = true; login.check().then(refreshTitle); }
+  title.btns.innerHTML = login.buttons(esc) +
+    (login.account.state === 'off' && login.isLocal() ? '<small class="title-local">Sign-in is not connected on this copy yet: either button opens the journey saved in this browser.</small>' : '') +
     '<button class="btn big" data-act="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>';
   title.tipI = Math.floor(Math.random() * TIPS.length);
   title.tipT = 0;
@@ -2894,7 +2901,7 @@ function frame(dt) {
   ui.deadT = mode === 'dead' ? (ui.deadT || 0) + dt : 0;
   if (it.confirm && !it.interact && !modal.open && !menu.id) {
     if (mode === 'dead' && ui.deadT > 0.6) ui.L.death.querySelector('button').click();
-    else if (mode === 'title') { click(); startGame(ui.hasSave ? 'ui:continue' : 'ui:newGame'); }
+    else if (mode === 'title') { const b = title.btns && title.btns.querySelector('button'); if (b) b.click(); }
   }
 
   const now = G.mode;

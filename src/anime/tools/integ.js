@@ -34,3 +34,17 @@ export async function perf(sec = 4) {
   T.sort((a, b) => a - b); const cpu = []; for (let i = 0; i < 40; i++) { const a = performance.now(); D.step(1); cpu.push(performance.now() - a); } cpu.sort((a, b) => a - b); const L = getLook().stats;
   return { fps: +(1000 / (T.reduce((a, b) => a + b, 0) / T.length)).toFixed(1), med: T[T.length >> 1], p95: T[Math.floor(T.length * 0.95)], max: T[T.length - 1], cpuMed: +cpu[20].toFixed(1), cpu95: +cpu[37].toFixed(1), L: { ...L } };
 }
+/** Fresh start for a test: clicks through the title, hooks errors into window.errs, loads all four heroes. */
+export async function begin(newGame = false) {
+  const b = (t) => [...document.querySelectorAll('button')].find((x) => x.innerText.includes(t)); for (let i = 0; i < 300 && G.mode === 'boot'; i++) await wait(100);
+  if (!window.errs) { window.errs = []; const ce = console.error; console.error = (...a) => { window.errs.push(a.map((x) => String((x && x.stack) || x)).join(' ').slice(0, 600)); ce.apply(console, a); }; window.addEventListener('error', (e) => window.errs.push(e.message)); window.addEventListener('unhandledrejection', (e) => window.errs.push('P:' + ((e.reason && e.reason.stack) || e.reason))); }
+  if (G.mode === 'title') { if (newGame || !b('Continue') || !b('Continue').offsetParent) { b('New Game').click(); await wait(400); if (b('Begin anew')) b('Begin anew').click(); } else b('Continue').click(); await wait(500); }
+  window.G = G; window.D = D; window.w = wait; window.dr = await import('./drive.js'); window.I = await import('./integ.js?v=' + new URL(import.meta.url).search.slice(3)); return ready();
+}
+export const enemy = () => G.enemies.filter((e) => e.alive && !e.removed && Math.hypot(e.x - G.player.pos.x, e.z - G.player.pos.z) < 40).sort((a, b) => Math.hypot(a.x - G.player.pos.x, a.z - G.player.pos.z) - Math.hypot(b.x - G.player.pos.x, b.z - G.player.pos.z))[0];
+/** Start one move against a tough foe: await fight('sorrel', () => dr.tap('KeyQ'), 45) leaves the frame 45 steps in. rest = steps to let old effects die. */
+export async function fight(id, start, upto, { rest = 150, cam = 0.5, foe = 'gloomkin_scrapper' } = {}) {
+  const dr = window.dr; hero(id); dr.step(rest); const h = G.party.heroes[id]; h.energy = 999; h.skillCd = 0; h.ultCd = 0; h.hp = window.__core.heroStats(id).maxHp;
+  let e = enemy(); if (!e) { D.foe(foe); dr.step(60); e = enemy(); } if (e) { e.maxHp = 1e6; e.hp = 1e6; G.player.yaw = Math.atan2(e.x - G.player.pos.x, e.z - G.player.pos.z); G.cam.yaw = G.player.yaw + cam; }
+  start(); dr.step(upto);
+}

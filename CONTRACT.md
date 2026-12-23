@@ -8,6 +8,11 @@
 > * WORLD LOOK: the user prefers the lab island (`../charlab/world/`: terrain.js, scenery.js, sky.js) to this game's world. Its
 >   look is the target here: bring over its ground painting, scenery density, tree and rock shapes, sky and light, keeping this
 >   game's own map, heights, colliders, quests and biomes. The lab stays as a test page and is not the place for new game features.
+> * TITLE AND ACCOUNTS (user, 2026-12-22): no Continue or New Game. The title offers only "Continue with Google" and "Continue
+>   with Apple" (Aglit's own login) plus Settings; `src/account.js` owns it. The game server will answer `/auth/status`
+>   ({available, signedIn, name}) and `/auth/login?provider=`; do not invent another login, name prompt or account system.
+>   "Play together" belongs in the pause menu and for signed-in players, not as a way round sign-in. Saves will follow the
+>   account; in a local copy without sign-in the buttons open the save in this browser.
 > * This Mac is overloaded (8 cores, 16 GB): one browser tab per agent, close it when done, no extra headless browsers.
 > * Several agents share these files: small targeted edits only, re-read the spot first, no whole-file rewrites.
 

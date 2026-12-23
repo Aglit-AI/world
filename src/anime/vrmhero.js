@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { G, C } from '../core.js';
 import { HEROES } from '../data.js';
+import { lightFigure } from './look/herolight.js';
 
 const ASSETS = new URL('../../assets/anime/', import.meta.url).href;
 const PI = Math.PI, TAU = PI * 2, HALF_PI = PI / 2;
@@ -367,6 +368,7 @@ function updateSkin(sk, dt, move01) {
   for (let i = 0; i < sk.fingers.length; i++) { const f = sk.fingers[i], c = (f.right ? sk.curlR : sk.curlL) * f.k; f.node.quaternion.setFromAxisAngle(Z, (f.right ? c : -c) * s); }
   sk.group.rotation.copy(h.rig.rotation); sk.group.scale.copy(h.rig.scale);
   h.handR.quaternion.copy(h.wtype === 'bow' ? QID : O.wr); h.handL.quaternion.copy(h.wtype === 'bow' ? O.wr : QID);
+  sk.mounts.backMount.visible = h.wtype === 'sword' || (h.anim !== 'glide' && h.anim !== 'swim');   // a long bow or glaive on the back would pierce the Windkite
   sk.bodyMount.position.copy(h.body.position); sk.bodyMount.quaternion.copy(h.body.quaternion);
   if (h.kite && h.kite.visible) placeKite(sk, h);
 
@@ -386,6 +388,7 @@ function updateSkin(sk, dt, move01) {
   }
   // --- cloth and hair: settle at once after a teleport or a switch instead of whipping across the map
   h.root.updateWorldMatrix(true, false); _v1.setFromMatrixPosition(h.root.matrixWorld);
+  if (sk.light) sk.light.update(_v1.x, _v1.y, _v1.z, dt);
   const jump = _v1.distanceToSquared(sk.lastPos) > 6.25 || !sk.shown; sk.lastPos.copy(_v1); sk.shown = true;
   sk.vrm.update(Math.min(dt, 1 / 30));
   if (jump && sk.vrm.springBoneManager) sk.vrm.springBoneManager.reset();
@@ -511,6 +514,7 @@ async function buildSkin(id, h, set) {
   sk.mounts.backMount.position.set(0, 0.02 * u, -0.15 * u); sk.attach.chest.add(sk.mounts.backMount);
   sk.bodyMount = new THREE.Group(); sk.group.add(sk.bodyMount); sk.bodyMount.add(sk.mounts.focusMount);
   if (bow && h.weapon) addBowString(sk, h);
+  sk.light = lightFigure(sk.group); for (const e of sk.mtoon) e.rim.setRGB(0, 0, 0);   // the rim now comes from the sun; the hit flash still adds to it
   return sk;
 }
 function fkRestY(sk, i) { let y = 0; for (let k = i; k >= 0; k = PARENT[k]) y += sk.rest[k].y; return y; }
@@ -620,7 +624,7 @@ const idle = () => new Promise((r) => setTimeout(r, 60));
  * opts.npc: a story stand-in (own instance, not registered as the playable skin).
  */
 export function createVrmHero(heroId, model, humanoid, opts) {
-  const set = SETUP[heroId], npc = !!(opts && opts.npc), h = humanoid;
+  const set = (opts && opts.set) || SETUP[heroId], npc = !!(opts && opts.npc), h = humanoid;   // set: townsfolk bring their own (villagers.js)
   if (!set || !h || h.skin) return h;
   h.skin = null;
   const job = _queue.then(async () => {

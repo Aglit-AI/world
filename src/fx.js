@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { G, C, TAU, on, emit, clamp, clamp01, lerp, easeOutCubic, easeOutBack, heightAt, surfaceAt, waterDepthAt, makePool } from './core.js';
 import { ELEMENTS, PHYSICAL, REACTIONS, STATUSES, HEROES, CHEST_TIERS, BOSSES } from './data.js';
 import { glowMat, toonMat, canvasTexture, outlineTree, addOutline, instancedOutline, part, mergeGeometries } from './toon.js';
+import { veil } from './anime/look/veil.js';   // soft edges for shells, pillars and beams
 
 // -----------------------------------------------------------------------------
 // 1. HELPERS + COLOURS
@@ -393,20 +394,20 @@ function drawSigil(ctx, W) {
 
 // ---- unit shells / tubes ----
 let icoGeo = null, tubeFadeGeo = null, tubeFlatGeo = null;
-function makeShell() { const m = new THREE.Mesh(icoGeo, glowMat('#ffffff', { unique: true })); m.renderOrder = 4; m.raycast = () => {}; return m; }
-function shell(additive, c, opacity) {
-  const m = take(P_SHELL), mt = m.material;
+function makeShell() { const m = new THREE.Mesh(icoGeo, veil(glowMat('#ffffff', { unique: true }))); m.renderOrder = 4; m.raycast = () => {}; return m; }
+function shell(additive, c, opacity, glow) {
+  const m = take(P_SHELL), mt = m.material; mt.userData.veil.value = glow ? 1 : 0;
   mt.blending = additive ? THREE.AdditiveBlending : THREE.NormalBlending; mt.color.copy(c); mt.opacity = opacity;
   return m;
 }
 function makeTube(fadeUp) {
-  const mat = glowMat('#ffffff', { unique: true });
+  const mat = veil(glowMat('#ffffff', { unique: true }));
   if (fadeUp) mat.vertexColors = true;
   const m = new THREE.Mesh(fadeUp ? tubeFadeGeo : tubeFlatGeo, mat); m.renderOrder = 4; m.raycast = () => {};
   return m;
 }
 function tube(fadeUp, c, opacity, additive) {
-  const m = take(fadeUp ? P_TUBE : P_TUBEF), mt = m.material;
+  const m = take(fadeUp ? P_TUBE : P_TUBEF), mt = m.material; mt.userData.veil.value = additive ? 1 : 0;
   mt.blending = additive ? THREE.AdditiveBlending : THREE.NormalBlending; mt.color.copy(c); mt.opacity = opacity; m.quaternion.identity(); m.renderOrder = additive ? 5 : 4;
   return m;
 }
@@ -492,7 +493,7 @@ function curtainBuild(m, cx, cy, cz, radius, phase, height, c, bright) {
 
 // ---- small toon models (original designs; outlined) ----
 function makeBubble() {
-  const mat = toonMat('#ffffff', { transparent: true, opacity: 0.22, depthWrite: false, rim: 1.25, emissive: '#ffffff', emissiveIntensity: 0.35, unique: true });
+  const mat = toonMat('#ffffff', { transparent: true, opacity: 0.12, depthWrite: false, rim: 1.25, emissive: '#ffffff', emissiveIntensity: 0.35, unique: true });
   const m = new THREE.Mesh(icoGeo, mat); m.renderOrder = 4; m.raycast = () => {};
   return m;
 }
@@ -758,14 +759,14 @@ const D_SHELL = { tick(e) {
   const k = clamp01(e.t / e.dur), m0 = e.m[0], m1 = e.m[1];
   m0.position.set(e.x, e.y, e.z); m0.scale.setScalar(e.r * (0.25 + 0.75 * easeOutCubic(k))); m0.material.opacity = e.b * (1 - k) * (1 - k);
   if (m1) {
-    const q = k < 0.3 ? 1 : 1 - (k - 0.3) / 0.7;
+    const q = k < 0.16 ? 1 : 1 - (k - 0.16) / 0.84;
     m1.position.set(e.x, e.y, e.z); m1.scale.setScalar(e.r * 0.52 * easeOutCubic(clamp01(k * 2.4)) * (1 - k * 0.25)); m1.material.opacity = 0.95 * q * q;
   }
 } };
 function shellFx(x, y, z, radius, ca, cb, dur, opacity, core) {
   const e = fxNew(D_SHELL, x, y, z, dur);
   e.r = radius; e.b = opacity; e.m[0] = shell(false, ca, opacity); e.m[0].renderOrder = 4;
-  if (core) { e.m[1] = shell(false, cb, 0.95); e.m[1].renderOrder = 5; }
+  if (core) { e.m[1] = shell(false, cb, 0.95, true); e.m[1].renderOrder = 5; }
   D_SHELL.tick(e, 0);
   return e;
 }
@@ -972,7 +973,7 @@ let heroBubbles = 0;             // explicit bubbles following the hero (suppres
 const D_BUBBLE = { fadeOut: 0.3,
   tick(e) {
     const m = e.m[0], grow = e.t < 0.25 ? easeOutBack(e.t / 0.25) : 1, s = e.r * grow * (1 + 0.03 * sin(e.t * 5)) * (0.6 + 0.4 * e.fade);
-    m.position.set(e.x, e.y, e.z); m.scale.setScalar(s); m.rotation.y = e.t * 0.6; m.material.opacity = (0.2 + 0.06 * sin(e.t * 3)) * e.fade;
+    m.position.set(e.x, e.y, e.z); m.scale.setScalar(s); m.rotation.y = e.t * 0.6; m.material.opacity = (0.1 + 0.04 * sin(e.t * 3)) * e.fade;   // the hero inside keeps their own colours
     for (let i = 0; i < 3; i++) {
       const a = e.t * 1.7 + i * 2.1, b = sin(e.t * 1.1 + i * 1.9) * 0.9, cb = cos(b);
       imm(GLOW, 1, e.x + sin(a) * cb * s, e.y + sin(b) * s, e.z + cos(a) * cb * s, 0.32, e.cb, e.fade, 0);
@@ -2114,9 +2115,9 @@ export function init(ctx) {
   CEL = new Batch(440, celTex, true);
   root.add(CEL.mesh); root.add(GLOW.mesh);
 
-  icoGeo = new THREE.IcosahedronGeometry(1, 3);
+  icoGeo = new THREE.IcosahedronGeometry(1, 5);
   tubeFlatGeo = new THREE.CylinderGeometry(1, 1, 1, 18, 1, true); tubeFlatGeo.translate(0, 0.5, 0);
-  tubeFadeGeo = new THREE.CylinderGeometry(0.7, 1, 1, 18, 1, true); tubeFadeGeo.translate(0, 0.5, 0);
+  tubeFadeGeo = new THREE.CylinderGeometry(0.7, 1, 1, 28, 4, true); tubeFadeGeo.translate(0, 0.5, 0);
   { // pillars fade to nothing toward the top (vertex alpha, so it works with either blending)
     const pos = tubeFadeGeo.getAttribute('position'), cl = new Float32Array(pos.count * 4);
     for (let i = 0; i < pos.count; i++) { cl[i * 4] = cl[i * 4 + 1] = cl[i * 4 + 2] = 1; cl[i * 4 + 3] = 1 - clamp01(pos.getY(i)); }

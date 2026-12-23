@@ -448,6 +448,10 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .title-sub { font: 600 1.3em var(--f-display); letter-spacing: .16em; text-transform: uppercase; color: var(--gold); text-shadow: var(--outline); margin-top: .45em; }
 .title-tag { max-width: 32em; margin: .7em 1em 1.5em; font-size: 1.04em; font-style: italic; color: var(--paper); text-shadow: var(--outline); }
 .title-btns { display: flex; flex-direction: column; align-items: center; gap: .75em; }
+.btn.sso { justify-content: center; gap: .6em; min-width: 16em; }
+.btn.sso.google { background: #fff !important; color: #1f1f1f !important; }
+.btn.sso.apple { background: #000 !important; color: #fff !important; }
+.title-local { max-width: 26em; font-size: .82em; line-height: 1.35; color: var(--paper); text-shadow: var(--outline); }
 .title-tip { position: absolute; left: 50%; bottom: 2.6em; transform: translateX(-50%); width: min(38em, 92vw); background: var(--paper); border-radius: 1.2em; padding: .45em 1.1em .55em; text-align: center; font-size: .9em; box-shadow: var(--shadow); }
 .title-tip b { display: flex; align-items: center; justify-content: center; gap: .3em; font: 600 .78em var(--f-display); letter-spacing: .08em; text-transform: uppercase; color: var(--gold-deep); }
 .title-tip span { display: block; }

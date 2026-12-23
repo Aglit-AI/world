@@ -418,7 +418,7 @@ function buildHumanoidFor(npc) {
   let h = null;
   const p = G.sys.player;
   if (p && typeof p.buildHumanoid === 'function') {
-    try { h = p.buildHumanoid(model, { npc: true }); } catch (err) { logErr('buildHumanoid ' + npc.id, err); h = null; }
+    try { h = (!def.hero && typeof p.buildVillager === 'function' && p.buildVillager(npc.id, model)) || p.buildHumanoid(model, { npc: true }); } catch (err) { logErr('buildHumanoid ' + npc.id, err); h = null; }
     if (h && def.hero && typeof p.dressHero === 'function') p.dressHero(def.hero, h);     // heroes met before they join wear their anime body too
   }
   if (!h || !h.root || !h.root.position) h = fallbackHumanoid(model);

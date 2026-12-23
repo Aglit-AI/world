@@ -473,3 +473,5 @@ DRESS.maren = async (sk, m, o) => {
 };
 
 registerCostume(dress);
+// shared with the townsfolk (villagers.js)
+export { headSize, celLook, hairLine, drawEyes, lashes, face, blush, mood, lock, torsoMap, colliders, hang, belt, boots, block, frame, normal, scarfTail, furRegion, fur, lampMark, flame };

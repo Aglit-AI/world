@@ -4,11 +4,9 @@
 import * as THREE from 'three';
 import { G, on, emit, heightAt, inWorld, heroStats, defFactor, activeHeroId } from '../core.js';
 import { createBeast, BEAST_NAME } from './beasts/wolf.js';
+import { BEAST_DEF } from './beasts/veyrhowl-def.js';
 
-const DEF = {
-  id: 'veyrhowl', name: BEAST_NAME, tag: 'beast', ai: 'external', element: null, elite: true, hp: 2900, atk: 90, def: 45, poise: 420,
-  speed: 6, turn: 3, radius: 1.7, height: 4.2, aggro: 60, leash: 120, xp: 900, glint: [200, 300], resist: {}, shield: null, attacks: [], drops: [],
-};
+const DEF = { ...BEAST_DEF, name: BEAST_NAME };
 const CLEAR = 2.4;             // metres kept free around the middle of the animal
 const GONE_AFTER = 7;          // seconds the fallen beast stays
 let scene = null, cur = null;  // cur: { b, e, deadT }
@@ -41,7 +39,7 @@ export function summon(x, z, level) {
   drop();
   const p = G.player.pos, st = heroStats(activeHeroId()), b = createBeast(scene, ground, fx);
   b.x = x; b.z = z; b.yaw = Math.atan2(p.x - x, p.z - z);
-  const hp = Math.max(DEF.hp, Math.round(st.atk * 70));
+  const hp = Math.max(DEF.hp, Math.round(st.atk * DEF.hpPerAtk));
   const e = {
     id: 0, defId: DEF.id, def: DEF, name: BEAST_NAME, tag: DEF.tag, level: Math.max(1, level | 0), elite: true, boss: false, external: true,
     x, y: ground(x, z), z, yaw: b.yaw, radius: DEF.radius, height: DEF.height, hover: 0, hp, maxHp: hp, atk: DEF.atk, defense: DEF.def,

@@ -22,6 +22,7 @@ import {
 } from './core.js';
 import { HEROES, WORLD, WEAPONS, RARITY } from './data.js';
 import { createVrmHero } from './anime/vrmhero.js';
+import { buildVillager, useBuilder } from './anime/villagers.js';
 import './anime/costumes.js';   // dresses each anime body before it is shown
 import { INK, toonMat, glowMat, addOutline, outlineMat, outlineGeometry, bakeColor, part, mergeGeometries, canvasTexture } from './toon.js';
 
@@ -1496,6 +1497,8 @@ function applyWeaponTint(id) {
   h.weapon.gemMat.emissive.set(col);
 }
 /** Give a story stand-in of a hero (quests.js) the same anime body as the playable one. */
+export { buildVillager };
+useBuilder(buildHumanoid);
 export function dressHero(id, humanoid) { return createVrmHero(id, HEROES[id].model, humanoid, { npc: true }); }
 function getModel(id) {
   let h = S.models[id];
@@ -2420,9 +2423,9 @@ export function updateCamera(dt) {
     CAM.dlg = damp(CAM.dlg, 1, 3.5, dt);
   } else CAM.dlg = damp(CAM.dlg, 0, 5, dt);
   if (CAM.dlg > 0.003) {
-    const k = CAM.dlg * 0.5;
+    const k = CAM.dlg * 0.6;                            // whoever talks is the subject, the hero's shoulder frames them
     lx = lerp(lx, CAM.fx, k); ly = lerp(ly, CAM.fy, k * 0.8); lz = lerp(lz, CAM.fz, k);
-    wantDist = lerp(wantDist, clamp(3.0 + dist2(p.x, p.z, CAM.fx, CAM.fz) * 0.6, 3.4, 7.5), CAM.dlg);
+    wantDist = lerp(wantDist, clamp(2.9 + dist2(p.x, p.z, CAM.fx, CAM.fz) * 0.5, 3.4, 7.5), CAM.dlg);
   }
 
   // --- boom with terrain / obstacle collision (pulls in at once, eases back out)

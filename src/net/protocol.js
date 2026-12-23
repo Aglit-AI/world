@@ -1,0 +1,150 @@
+// =============================================================================
+// Aglit World — net/protocol.js
+// The wire format, shared by the browser and by server/ (Node): constants, id
+// tables and the two binary snapshot codecs. PURE JS: imports only data.js.
+// Everything that is not a snapshot is a JSON text message; server/PROTOCOL.md
+// lists every one of them. Changing anything here needs a new PROTOCOL number.
+// =============================================================================
+import { HERO_IDS, ELEMENT_IDS, REACTIONS, STATUSES } from '../data.js';
+
+export const PROTOCOL = 1;
+export const NET = Object.freeze({
+  PATH: '/ws',
+  TICK_HZ: 15,              // server snapshots, and the rate a client sends its own state
+  INTERP_MS: 140,           // suggested interpolation delay (two snapshots and a little jitter)
+  MAX_PLAYERS: 8,
+  SEAT_HOLD_MS: 60000,      // a lost connection keeps its seat this long
+  SEE_PLAYER: 180,          // metres: players nearer than this are in the snapshots
+  SEE_GROUP: 125, FORGET_GROUP: 150,   // monster groups enter / leave a client at these distances
+  NAME_MAX: 16, CHAT_MAX: 140, PASS_MAX: 32, CODE_LEN: 6,
+  MAX_MESSAGE: 8192,        // bytes, either direction from a client's point of view as sender
+  MAX_HITS: 32, MAX_STATUS: 32, MAX_SIM: 64,   // rows per message
+});
+/** Room codes: no vowels and no look-alikes, so a code never spells a word or gets misread. */
+export const CODE_ALPHABET = 'BCDFGHJKLMNPQRSTVWXZ';
+
+// ---- id tables: the index is what travels -------------------------------------
+export const HEROES_NET = HERO_IDS;
+export const ELEMENTS_NET = ['none', ...ELEMENT_IDS];
+export const HIT_KINDS = ['normal', 'charged', 'plunge', 'skill', 'ult', 'reaction', 'dot', 'proc'];
+export const REACTIONS_NET = Object.keys(REACTIONS);
+export const STATUSES_NET = Object.keys(STATUSES).filter((id) => !STATUSES[id].hero);
+export const PLAYER_STATES = ['ground', 'air', 'glide', 'climb', 'swim', 'dash', 'action', 'plunge', 'hitstun', 'dead'];
+export const ENEMY_STATES = ['idle', 'combat', 'windup', 'active', 'recover', 'return', 'hidden', 'emerge', 'dormant', 'intro', 'dead'];
+export const ACTION_KINDS = ['normal', 'charged', 'skill', 'ult', 'plunge'];
+/** Gestures. The client decides how each one looks; the server only knows the ids. */
+export const EMOTES = ['wave', 'lantern', 'cheer', 'bow', 'rest', 'point', 'puzzled', 'spark'];
+
+export const HIT = Object.freeze({ CRIT: 1, HEAVY: 2, SHIELD: 4 });          // hit row flags
+export const PF = Object.freeze({ GROUNDED: 1, SPRINT: 2, COMBAT: 4, BUSY: 8, AWAY: 16 });   // player flags (BUSY: menu / dialogue, AWAY: tab hidden)
+export const EF = Object.freeze({ AGGRO: 1, HIDDEN: 2, STUN: 4 });           // enemy flags
+export const NO_TARGET = 255;
+
+// ---- quantisation ---------------------------------------------------------------
+const POS = 50, TAU = Math.PI * 2;                       // 2 cm steps, +-655 m
+const q16 = (v) => { v = Math.round(v * POS); return v > 32767 ? 32767 : v < -32768 ? -32768 : v || 0; };
+const qYaw = (v) => (Math.round((v / TAU) * 256) & 255);
+const uYaw = (b) => { const a = (b / 256) * TAU; return a > Math.PI ? a - TAU : a; };
+const q8 = (v) => { v = Math.round(v); return v > 255 ? 255 : v > 0 ? v : 0; };
+
+const UP = 1, DOWN = 2;
+const UP_HEAD = 14, DOWN_HEAD = 9, P_ROW = 12, E_ROW = 11;
+
+function putEnemy(d, o, e) {
+  d.setUint16(o, e.id, true);
+  d.setInt16(o + 2, q16(e.x), true); d.setInt16(o + 4, q16(e.y), true); d.setInt16(o + 6, q16(e.z), true);
+  d.setUint8(o + 8, qYaw(e.yaw));
+  d.setUint8(o + 9, (e.state & 15) | ((e.flags & 15) << 4));
+  d.setUint8(o + 10, e.target);
+}
+function getEnemy(d, o) {
+  const s = d.getUint8(o + 9);
+  return { id: d.getUint16(o, true), x: d.getInt16(o + 2, true) / POS, y: d.getInt16(o + 4, true) / POS, z: d.getInt16(o + 6, true) / POS,
+    yaw: uYaw(d.getUint8(o + 8)), state: s & 15, flags: s >> 4, target: d.getUint8(o + 10) };
+}
+
+/**
+ * Client -> server, TICK_HZ times a second. s = { seq, x, y, z, yaw, speed (m/s), state (PLAYER_STATES index), hero (HERO_IDS index),
+ * flags (PF), hp (0..1 of the hero on the field), enemies: [{ id, x, y, z, yaw, state (ENEMY_STATES index), flags (EF), target (slot | NO_TARGET) }] }.
+ * `enemies` holds only monsters this client simulates; leave out those that did not change.
+ */
+export function encodeState(s) {
+  const list = s.enemies || [], n = Math.min(list.length, NET.MAX_SIM);
+  const buf = new ArrayBuffer(UP_HEAD + n * E_ROW), d = new DataView(buf);
+  d.setUint8(0, UP); d.setUint16(1, s.seq & 65535, true);
+  d.setInt16(3, q16(s.x), true); d.setInt16(5, q16(s.y), true); d.setInt16(7, q16(s.z), true);
+  d.setUint8(9, qYaw(s.yaw)); d.setUint8(10, q8(s.speed * 10));
+  d.setUint8(11, (s.state & 15) | ((s.hero & 15) << 4));
+  d.setUint8(12, q8(s.hp * 255) );
+  d.setUint8(13, s.flags & 255);
+  for (let i = 0; i < n; i++) putEnemy(d, UP_HEAD + i * E_ROW, list[i]);
+  return buf;
+}
+/** Uint8Array -> the object encodeState took, or null when the bytes are not a valid state. */
+export function decodeState(u8) {
+  const len = u8.byteLength;
+  if (len < UP_HEAD || (len - UP_HEAD) % E_ROW !== 0 || u8[0] !== UP) return null;
+  const n = (len - UP_HEAD) / E_ROW;
+  if (n > NET.MAX_SIM) return null;
+  const d = new DataView(u8.buffer, u8.byteOffset, len), a = d.getUint8(11), enemies = [];
+  const s = { seq: d.getUint16(1, true), x: d.getInt16(3, true) / POS, y: d.getInt16(5, true) / POS, z: d.getInt16(7, true) / POS,
+    yaw: uYaw(d.getUint8(9)), speed: d.getUint8(10) / 10, state: a & 15, hero: a >> 4, hp: d.getUint8(12) / 255, flags: d.getUint8(13), enemies };
+  if (s.state >= PLAYER_STATES.length || s.hero >= HERO_IDS.length) return null;
+  for (let i = 0; i < n; i++) {
+    const e = getEnemy(d, UP_HEAD + i * E_ROW);
+    if (e.state >= ENEMY_STATES.length) return null;
+    enemies.push(e);
+  }
+  return s;
+}
+
+/** Server -> client. players rows: { slot, x, y, z, yaw, speed, state, hero, hp, flags }, enemies rows as in encodeState. */
+export function encodeSnapshot(time, ack, players, enemies) {
+  const np = Math.min(players.length, 255), ne = Math.min(enemies.length, 255);
+  const buf = new ArrayBuffer(DOWN_HEAD + np * P_ROW + ne * E_ROW), d = new DataView(buf);
+  d.setUint8(0, DOWN); d.setUint32(1, time >>> 0, true); d.setUint16(5, ack & 65535, true); d.setUint8(7, np); d.setUint8(8, ne);
+  let o = DOWN_HEAD;
+  for (let i = 0; i < np; i++, o += P_ROW) {
+    const p = players[i];
+    d.setUint8(o, p.slot);
+    d.setInt16(o + 1, q16(p.x), true); d.setInt16(o + 3, q16(p.y), true); d.setInt16(o + 5, q16(p.z), true);
+    d.setUint8(o + 7, qYaw(p.yaw)); d.setUint8(o + 8, q8(p.speed * 10));
+    d.setUint8(o + 9, (p.state & 15) | ((p.hero & 15) << 4)); d.setUint8(o + 10, q8(p.hp * 255)); d.setUint8(o + 11, p.flags & 255);
+  }
+  for (let i = 0; i < ne; i++, o += E_ROW) putEnemy(d, o, enemies[i]);
+  return buf;
+}
+/** ArrayBuffer | Uint8Array -> { time (ms, room clock), ack (last seq the server applied), players, enemies } or null. */
+export function decodeSnapshot(data) {
+  const u8 = data instanceof Uint8Array ? data : new Uint8Array(data);
+  if (u8.byteLength < DOWN_HEAD || u8[0] !== DOWN) return null;
+  const np = u8[7], ne = u8[8];
+  if (u8.byteLength !== DOWN_HEAD + np * P_ROW + ne * E_ROW) return null;
+  const d = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), players = [], enemies = [];
+  let o = DOWN_HEAD;
+  for (let i = 0; i < np; i++, o += P_ROW) {
+    const a = d.getUint8(o + 9);
+    players.push({ slot: d.getUint8(o), x: d.getInt16(o + 1, true) / POS, y: d.getInt16(o + 3, true) / POS, z: d.getInt16(o + 5, true) / POS,
+      yaw: uYaw(d.getUint8(o + 7)), speed: d.getUint8(o + 8) / 10, state: a & 15, hero: a >> 4, hp: d.getUint8(o + 10) / 255, flags: d.getUint8(o + 11) });
+  }
+  for (let i = 0; i < ne; i++, o += E_ROW) enemies.push(getEnemy(d, o));
+  return { time: d.getUint32(1, true), ack: d.getUint16(5, true), players, enemies };
+}
+
+// ---- text ------------------------------------------------------------------------
+// Control, bidirectional-override and invisible characters never belong in a name or a chat line.
+const BAD_CHARS = /[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zl}\p{Zp}\u115f\u1160\u3164\uffa0]/gu;
+/** Plain, single-line, length-limited text (counted in characters, at most two combining marks in a row). '' when nothing is left. */
+export function cleanText(v, max) {
+  if (typeof v !== 'string') return '';
+  const s = v.slice(0, max * 8).toWellFormed().normalize('NFC').replace(BAD_CHARS, ' ').replace(/(\p{M}{2})\p{M}+/gu, '$1').replace(/\s+/gu, ' ').trim();
+  return Array.from(s).slice(0, max).join('').trim();
+}
+/** What someone typed as a room code -> the canonical code, or ''. */
+export function cleanCode(v) {
+  if (typeof v !== 'string' || v.length > 32) return '';
+  const s = v.toUpperCase().replace(/[\s-]/g, '');
+  if (s.length !== NET.CODE_LEN) return '';
+  for (const c of s) if (!CODE_ALPHABET.includes(c)) return '';
+  return s;
+}
