@@ -1626,6 +1626,9 @@ export function play(name, opts) {
   try { sfx(name, opts || null); } catch (err) { warnOnce(err); }
 }
 
+/** { ac, out } into the effects bus while audio runs, else null: lets a feature voice its own code-made sounds (src/mount). */
+export function sfxOut() { return ready && !broken && ac && ac.state === 'running' ? { ac, out: sfxIn } : null; }
+
 /** Force a music cue (a MUSIC_CUES id or a biome id), or null to return to automatic selection. */
 export function setMusic(cue) {
   if (cue === 'victory') { try { sting(true); } catch (err) { warnOnce(err); } return; }
