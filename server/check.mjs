@@ -181,6 +181,8 @@ try {
   // =============================================================================================================================
   part('Two players');
   const A = new Bot('  Ada\u202e\u0000<b>  '), B = new Bot('Ada <b>');
+  // Do not queue spawn coordinates while the two starting positions are being arranged.
+  A.silent = B.silent = true;
   const wa = await A.enter({ t: 'make', pass: 'lamp oil', clock: { h: 23, d: 4 } });
   check('opens a room', wa && /^[A-Z]{8}$/.test(wa.room) && wa.you === 0 && wa.lock === 1, wa && wa.room);
   const X = new Bot('X'); const no1 = await X.enter({ t: 'join', room: wa.room }); X.ws.close();
@@ -198,7 +200,7 @@ try {
   hub.rooms.get(A.room).hours = 23.999;
   A.path = circle(-18, 316, 5, 0); B.path = circle(-18, 316, 5, 2);
   // Start on the circle instead of teleporting from spawn on the first movement packet.
-  for (const b of [A, B]) { b.path(b); b.put(b.x, b.z); }
+  for (const b of [A, B]) { b.path(b); b.put(b.x, b.z); b.silent = false; b.step(); }
   await wait(900);
   const seen = B.others.get(0);
   check('they see each other move', seen && A.others.get(1) && Math.hypot(seen.x - A.x, seen.z - A.z) < 3 && !A.got('fix') && !B.got('fix'), (seen ? 'position ' + Math.hypot(seen.x - A.x, seen.z - A.z).toFixed(2) + ' m behind' : 'B does not see A') + (A.others.get(1) ? '' : ', A does not see B') + [A, B].map((b, i) => { const f = b.got('fix'); return f ? ', ' + 'AB'[i] + ' was put back: ' + JSON.stringify(f) : ''; }).join(''));
