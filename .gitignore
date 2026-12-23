@@ -3,3 +3,9 @@ node_modules/
 *.log
 tools/_*/
 dist/
+.aglit/surface.json
+.aglit/release.env
+.aglit/surface.*.json
+.aglit/dev.env
+
+assets/music/*.m4a

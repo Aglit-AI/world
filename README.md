@@ -1,6 +1,6 @@
 # Aglit World
 
-**Aglit World: Shards of the Hollow Sky** is an original open-world action RPG that runs in the browser. You explore a
+**Aglitica: Agents of the Vibe** is an original open-world action RPG that runs in the browser. You explore a
 hand-built island as a party of four heroes, combine six elements, fight camps and giant beasts, and relight the lamps
 that hold up a broken sky.
 

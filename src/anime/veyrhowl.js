@@ -21,6 +21,7 @@ const fx = {
   hitPlayer(d) {
     if (!cur) return;
     const e = cur.e, st = heroStats(activeHeroId()), p = G.player.pos;
+    if (e._net && !target.own && Math.hypot(p.x - target.pos.x, p.z - target.pos.z) > 2.2) return;   // co-op: it struck somebody else
     opts.dmg = (st.maxHp * d / 110) / Math.max(1, e.atk * defFactor(st.def, e.level));
     shape.x = p.x; shape.z = p.z;                        // the animal already decided that it connected
     const dx = p.x - e.x, dz = p.z - e.z, l = Math.hypot(dx, dz) || 1; shape.x -= dx / l * 0.6; shape.z -= dz / l * 0.6;
@@ -52,9 +53,9 @@ export function summon(x, z, level) {
   return e;
 }
 
-function onHit(p) {
+function onHit(p, from) {
   if (!cur || !p || p.target !== 'enemy' || p.enemy !== cur.e || p.blocked || !(p.amount > 0)) return;
-  const { b, e } = cur, pos = G.player.pos;
+  const { b, e } = cur, pos = from && from.x !== undefined ? from : G.player.pos;
   if (p.killed) { b.hp = 1; b.damage('body', 50); cur.deadT = 0; return; }
   // Area hits report the middle of the body: use the spot in front of the hero instead, as a sword would find it.
   if (Math.hypot(p.x - e.x, p.z - e.z) < 0.05) { const dx = e.x - pos.x, dz = e.z - pos.z, l = Math.hypot(dx, dz) || 1, r = Math.min(1.3, l); pt.set(pos.x + dx / l * r, pos.y + 1.1, pos.z + dz / l * r); } else pt.set(p.x, p.y, p.z);
@@ -62,6 +63,38 @@ function onHit(p) {
   b.hp = 1e9;                                            // part damage only: HP is the enemy record's business
   const r = b.damage(part ? part.id : 'body', p.amount * k);
   if (r && r.dealt > p.amount * k) e.hp = Math.max(1, e.hp - Math.round(r.dealt / k - p.amount));   // weak spots hurt more
+}
+
+// ---- co-op (src/net/mobs.js): one client runs the animal, the others copy its moves and its place ----
+const MOVES = ['chase', 'roar', 'bite', 'pounce', 'rake', 'weave', 'whip', 'howl', 'stagger', 'topple', 'idle'];
+const target = { pos: { x: 0, y: 0, z: 0, up: true }, own: true };       // whoever it is after
+let order = null;
+export const coop = {
+  send: () => {},                       // (kind, enemy, data)
+  target: null, follow: null,           // as in enemies.js
+  order(e, q) { if (cur && cur.e === e) order = q; },
+  /** Somebody else's blow, on the client that runs it: broken parts and stumbles count for everyone. */
+  struck(e, amount, x, z) { if (cur && cur.e === e && e.alive) { const p = G.player.pos, ev = { target: 'enemy', enemy: e, amount, x: e.x, y: 0, z: e.z }, hp = e.hp; onHit(ev, { x, y: p.y, z }); e.hp = hp; } },
+  /** The room says it is dead. */
+  fall(e) { if (cur && cur.e === e) { e.alive = false; e.hp = 0; cur.b.hp = 1; cur.b.damage('body', 50); cur.deadT = 0; } },
+};
+function coopStep(dt) {
+  const { b, e } = cur, own = G.player.pos, mine = e._net.mine, T = target.pos;
+  T.x = own.x; T.y = own.y; T.z = own.z; T.up = true; target.own = true;
+  if (coop.target) target.own = coop.target(e, T) !== false;
+  if (order && !mine && G.time.now >= order.at) { const n = MOVES[order.i]; b.setState(n || 'chase'); if (order.s === 1 && n === 'bite') b.s.n = 1; order = null; }
+  const was = b.s, name = was.name;
+  b.update(dt, target);
+  if (!e.alive) return;
+  if (mine) {
+    order = null;
+    if (b.s !== e._net.move && b.s.name !== 'chase' && MOVES.indexOf(b.s.name) >= 0) coop.send('foe', e, { i: MOVES.indexOf(b.s.name), y: b.yaw, x: T.x, z: T.z, s: b.s.n ? 1 : 0 });
+    e._net.move = b.s;
+    return;
+  }
+  if (b.s !== was && b.s.name !== name && ['chase', 'stagger', 'topple', 'dead', 'roar'].indexOf(b.s.name) < 0) b.setState('chase');   // only its keeper picks the next move
+  const s = coop.follow ? coop.follow(e) : null;
+  if (s) { b.x = s.x; b.z = s.z; if (b.s.name === 'chase') b.yaw = s.yaw; }
 }
 
 export function init(ctx) {
@@ -79,13 +112,15 @@ export function update(dt) {
     if (!b.enraged && b.hp < b.maxHp * 0.5) b.damage('body', 0);          // crosses into its second phase
     if (e.staggerT > 0) { e.staggerT = 0; if (b.s.name !== 'topple' && b.s.name !== 'roar') b.setState('stagger'); }
   }
+  if (e._made) { const rest = !(e._manner && e._struck); b.debugFreeze = rest; if (rest && e.alive && b.s.name !== 'idle') b.setState('idle'); }      // a guest of the own world: it only stands and breathes until struck
   const ox = b.x, oz = b.z;
-  b.update(dt, G.player);
+  if (e._net) coopStep(dt); else b.update(dt, G.player);
+  e._move = b.s.name; e._moveT = b.s.t; e._rage = b.rage;   // read by src/timing to show when its blows land
   // it obeys the land: no deep water, no cliffs, round trees and houses
   const w = G.sys.world, r = w.resolveCircle(b.x, b.z, 1.2, out) || out;
   if (r.hit) { b.x = r.x; b.z = r.z; }
   const d = Math.hypot(b.x - ox, b.z - oz);
-  if (d > 1e-5 && (heightAt(b.x, b.z) < -0.6 || !inWorld(b.x, b.z, 6) || heightAt(b.x, b.z) - heightAt(ox, oz) > Math.max(0.25, d * 1.3))) { b.x = ox; b.z = oz; }
+  if (d > 1e-5 && (heightAt(b.x, b.z) < -0.6 || !inWorld(b.x, b.z, 6) || (e._made && G.sys.home && !G.sys.home.owns(b.x, b.z, 1)) || heightAt(b.x, b.z) - heightAt(ox, oz) > Math.max(0.25, d * 1.3))) { b.x = ox; b.z = oz; }
   if (e.alive) {                                         // nobody stands inside it: the hero is eased out from under its chest
     const p = G.player.pos, dx = p.x - b.x, dz = p.z - b.z, l = Math.hypot(dx, dz);
     if (l < CLEAR && l > 0.01 && p.y - ground(p.x, p.z) < 2.5) {

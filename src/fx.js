@@ -760,7 +760,7 @@ const D_SHELL = { tick(e) {
   m0.position.set(e.x, e.y, e.z); m0.scale.setScalar(e.r * (0.25 + 0.75 * easeOutCubic(k))); m0.material.opacity = e.b * (1 - k) * (1 - k);
   if (m1) {
     const q = k < 0.16 ? 1 : 1 - (k - 0.16) / 0.84;
-    m1.position.set(e.x, e.y, e.z); m1.scale.setScalar(e.r * 0.52 * easeOutCubic(clamp01(k * 2.4)) * (1 - k * 0.25)); m1.material.opacity = 0.95 * q * q;
+    m1.position.set(e.x, e.y, e.z); m1.scale.setScalar(e.r * 0.52 * easeOutCubic(clamp01(k * 2.4)) * (1 - k * 0.25)); m1.material.opacity = 0.95 * q * q * (e.r > 2.4 ? q * q : 1);   // a big burst clears off its caster fast
   }
 } };
 function shellFx(x, y, z, radius, ca, cb, dur, opacity, core) {
@@ -774,10 +774,10 @@ function shellFx(x, y, z, radius, ca, cb, dur, opacity, core) {
 // ---- pillar of light / fire / ice ----
 const D_PILLAR = { tick(e, dt) {
   const k = clamp01(e.t / e.dur), grow = easeOutBack(clamp01(e.t / 0.16)), thin = k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1;
-  const r = e.r * thin * (1 + 0.07 * sin(e.t * 34)), h = e.len * (0.2 + 0.8 * grow), m0 = e.m[0], m1 = e.m[1];
-  m0.position.set(e.x, e.y, e.z); m0.scale.set(r, h, r); m0.rotation.y = e.t * 2; m0.material.opacity = 0.62 * (0.35 + 0.65 * thin);
-  m1.position.set(e.x, e.y, e.z); m1.scale.set(r * 0.42, h * 1.08, r * 0.42); m1.material.opacity = 0.9 * thin;
-  imm(GLOW, 0, e.x, e.y + 0.3, e.z, e.r * 4.5 * thin, e.ca, 0.5, 0);
+  const r = e.r * thin * (1 + 0.07 * sin(e.t * 34)), h = e.len * (0.2 + 0.8 * grow), m0 = e.m[0], m1 = e.m[1], wide = e.r > 1.15, hot = wide ? Math.max(0, 1 - e.t / 0.1) : 1;   // wide: somebody stands in it, so only the first instant is blinding
+  m0.position.set(e.x, e.y, e.z); m0.scale.set(r, h, r); m0.rotation.y = e.t * 2; m0.material.opacity = (wide ? 0.4 : 0.62) * (0.35 + 0.65 * thin);
+  m1.position.set(e.x, e.y, e.z); m1.scale.set(r * 0.42, h * 1.08, r * 0.42); m1.material.opacity = (0.24 + 0.66 * hot) * thin;
+  imm(GLOW, 0, e.x, e.y + 0.3, e.z, e.r * 4.5 * thin, e.ca, wide ? 0.2 + 0.3 * hot : 0.5, 0);
   e.acc += dt * 26 * Q;
   while (e.acc >= 1) { e.acc -= 1; const a = rnd() * TAU, rd = e.r * rr(0.2, 1); mote(e.el, e.x + sin(a) * rd, e.y + rr(0, 0.6), e.z + cos(a) * rd, e.ca, e.cb, 4 + e.len * 0.4); }
 } };

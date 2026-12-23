@@ -1,0 +1,64 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Lumenreach score bench</title>
+<style>
+ body{margin:0;padding:24px;background:#1b1a2b;color:#f3ead6;font:15px/1.5 system-ui,sans-serif;max-width:900px}
+ h1{font-size:20px;margin:0 0 4px} p{margin:0 0 14px;color:#b9b2c9}
+ fieldset{border:1px solid #3c3a55;border-radius:10px;margin:0 0 14px;padding:10px 14px} legend{color:#ffd98a;padding:0 6px}
+ button{background:#2c2a44;color:inherit;border:1px solid #4c4970;border-radius:8px;padding:7px 12px;margin:3px;font:inherit;cursor:pointer}
+ button:hover{background:#3a3760} button.on{background:#ffd98a;color:#241f33;border-color:#ffd98a}
+ pre{white-space:pre-wrap;background:#12111e;border-radius:10px;padding:12px;font-size:12.5px;max-height:420px;overflow:auto}
+</style>
+<h1>Score bench</h1><p>Plays the written score without the game. Nothing here touches a save.</p>
+<fieldset><legend>Cue</legend><div id="cues"></div></fieldset>
+<fieldset><legend>State</legend><div id="state"></div></fieldset>
+<fieldset><legend>Hits</legend><div id="hits"></div></fieldset>
+<fieldset><legend>Checks</legend><button id="chk">Check the notes</button><button id="ren">Measure every cue (offline)</button></fieldset>
+<pre id="out">Press a cue to begin.</pre>
+<script type="module">
+import { SCORE, checkScore } from './scoredata.js';
+import { createEngine, createBank } from './score.js';
+const $ = (id) => document.getElementById(id), out = $('out'), want = { cue: null, night: false, heat: false, blaze: false, shift: 0 };
+let ac = null, bank = null, eng = null, n = 0;
+const getBank = () => { if (!bank) { bank = createBank(); bank.start(); } return bank; };
+async function live() {
+  if (ac) return;
+  ac = new AudioContext(); out.textContent = 'Making the instruments…';
+  await getBank().ready;
+  const vol = ac.createGain(); vol.gain.value = 0.7; vol.connect(ac.destination);
+  eng = createEngine(ac, vol, bank); eng.want = want;
+  setInterval(() => { eng.advance(ac.currentTime); const d = eng.cur; out.textContent = d ? d.id + '  ' + d.sid + ' bar ' + (d.bar + 1) + '   voices ' + eng.playing + ' (most ' + eng.peakVoices + ')\n' + eng.log.slice(-10).map((l) => JSON.stringify(l)).join('\n') : 'silence'; }, 60);
+}
+const btn = (box, text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => fn(b); $(box).append(b); return b; };
+for (const id in SCORE) if (!SCORE[id].once) btn('cues', id, async (b) => { await live(); want.cue = id; for (const o of $('cues').children) o.classList.toggle('on', o === b); });
+for (const k of ['heat', 'blaze', 'night']) btn('state', k, (b) => { want[k] = !want[k]; b.classList.toggle('on', want[k]); });
+btn('state', 'boss phase +', () => { want.shift = (want.shift + 2) % 6; });
+btn('hits', 'parry', async () => { await live(); eng.hit('parry', ac.currentTime, { n: n = n % 12 + 1 }); });
+btn('hits', 'perfect parry', async () => { await live(); eng.hit('parry', ac.currentTime, { n: n = n % 12 + 1, perfect: true }); });
+for (const h of ['reprise', 'break', 'stagger', 'discover', 'quest']) btn('hits', h, async () => { await live(); eng.hit(h, ac.currentTime, { tier: 2 }); });
+btn('hits', 'win', async () => { await live(); eng.win(ac.currentTime); }); btn('hits', 'party falls', async () => { await live(); eng.fall(ac.currentTime); });
+$('chk').onclick = () => { const r = checkScore(); out.textContent = r.errors.length + ' errors\n' + r.errors.join('\n') + '\n' + r.warnings.length + ' passing rubs\n' + r.warnings.join('\n') + '\n' + JSON.stringify(r.stats, null, 1); };
+
+/** Render the real engine offline. script(eng, t) runs every 50 ms of music time. */
+export async function render(seconds, script, o) {
+  await getBank().ready;
+  const oc = new OfflineAudioContext(2, seconds * 32000, 32000), tap = oc.createGain(); tap.connect(oc.destination);
+  const e = createEngine(oc, tap, bank, { offline: true });
+  if (o && o.want) Object.assign(e.want, o.want);
+  if (o && o.raw) { e.mix.disconnect(); e.mix.connect(oc.destination); }        // before the safety curve
+  const t0 = performance.now(); let worst = 0;
+  for (let t = 0; t < seconds; t += 0.05) { if (script) script(e, +t.toFixed(3)); const a = performance.now(); e.advance(t); worst = Math.max(worst, performance.now() - a); }
+  const buf = await oc.startRendering();
+  return { buf, e, ms: performance.now() - t0, worst };
+}
+export function measure(buf, from, to) {
+  const sr = buf.sampleRate, L = buf.getChannelData(0), R = buf.getChannelData(1), a = (from || 0) * sr | 0, b = Math.min(L.length, to ? to * sr | 0 : L.length);
+  let pk = 0, e = 0, bad = 0, dc = 0, quiet = 0, longest = 0; const W = sr / 4 | 0, win = [];
+  for (let i = a; i < b; i += W) { let s = 0; for (let j = i; j < Math.min(b, i + W); j++) { const l = L[j], r = R[j]; if (!(l - l === 0) || !(r - r === 0)) bad++; const v = Math.max(Math.abs(l), Math.abs(r)); if (v > pk) pk = v; s += l * l + r * r; dc += l + r; } e += s; const db = 10 * Math.log10(s / 2 / W + 1e-12); win.push(db); if (db < -55) { quiet += 0.25; longest = Math.max(longest, quiet); } else quiet = 0; }
+  const q = win.length / 4 | 0, avg = (x) => 10 * Math.log10(x.reduce((s, v) => s + Math.pow(10, v / 10), 0) / x.length), sorted = win.slice().sort((x, y) => x - y);
+  return { peak: +pk.toFixed(3), rmsDb: +(10 * Math.log10(e / 2 / (b - a))).toFixed(1), badSamples: bad, dc: +(dc / 2 / (b - a)).toExponential(1), longestSilence: longest, firstQuarterDb: +avg(win.slice(0, q)).toFixed(1), lastQuarterDb: +avg(win.slice(-q)).toFixed(1), quietestDb: +sorted[4].toFixed(1) };
+}
+$('ren').onclick = async () => {
+  out.textContent = 'Rendering…'; const rows = [];
+  for (const id in SCORE) { const c = SCORE[id], r = await render(c.once ? 28 : 75, null, { want: { cue: id, heat: c.fight, blaze: c.fight } }); rows.push(id.padEnd(10) + JSON.stringify(measure(r.buf, 0.5, id === 'resolve' ? 12 : id === 'hush' ? 24 : 0)) + ' voices ' + r.e.peakVoices + ' missed ' + r.e.missed); out.textContent = rows.join('\n'); }
+};
+window.bench = { SCORE, render, measure, checkScore, getBank, createEngine };
+</script></html>

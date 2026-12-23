@@ -1,0 +1,132 @@
+// =============================================================================
+// Aglit World — net/link.js
+// One seat in one room: the socket, the greeting, reconnecting to the same seat, the room clock. No game code in here.
+// =============================================================================
+import { PROTOCOL, NET, decodeSnapshot } from './protocol.js';
+import { createPace } from './play.js';
+
+const KEY = 'aglit-world.seat', RETRY = [500, 1000, 2000, 4000, 6000, 8000, 10000];
+const BEAT = 2000, DEAD = 6000;             // ms between pings; a seated player hears something every second, so this much silence is a dead line
+const FULL = 2048;                          // bytes still waiting to leave: positions are skipped, they would only arrive stale
+const store = () => { try { return window.sessionStorage; } catch { return null; } };
+/** { room, seat, paid (number of the last reward this game has had) } or null. */
+export const readSeat = () => { try { const v = JSON.parse(store().getItem(KEY)); return v && v.room && v.seat ? v : null; } catch { return null; } };
+const writeSeat = (v) => { try { if (v) store().setItem(KEY, JSON.stringify(v)); else store().removeItem(KEY); } catch { /* private window: reconnecting after a reload will not work */ } };
+export const socketUrl = () => (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + NET.PATH;
+
+/** on: { state(status, text), welcome(m), message(m), snapshot(s), closed(text, code, room) } */
+export function createLink(on) {
+  let ws = null, hello = null, lostAt = 0, tries = 0, retryT = 0, pingT = 0, seat = null, quiet = false;
+  let offset = 0, haveOffset = false, exact = false, rtt = 0, trips = [], heardAt = 0, beatAt = 0, beats = 0, paid = 0;
+  const pace = createPace();
+  const link = {
+    status: 'off',            // off | connecting | on | lost
+    room: '', you: -1, lock: false,
+    get rtt() { return rtt; },
+    get buffered() { return ws ? ws.bufferedAmount : 0; },
+    /** Room clock, in ms, as the snapshots count it. */
+    now() { return performance.now() + offset; },
+    /** The moment on the room clock that is on screen: a little in the past, so that there is always something to show. */
+    view() { return pace.view(link.now(), performance.now()); },
+    get delay() { return pace.delay; },
+    /** How long a message has been under way, about. */
+    get trip() { return trips.length ? Math.min(...trips) / 2 : 0; },
+    kept: readSeat,
+    open(message) { shut(); hello = message; tries = 0; lostAt = 0; dial(); },
+    back(kept, me) { shut(); seat = kept; paid = kept.paid || 0; hello = { t: 'back', room: kept.room, seat: kept.seat, ...me }; lostAt = performance.now(); tries = 0; dial(); },
+    send(m) { if (link.status === 'on' && ws && ws.readyState === 1) { ws.send(JSON.stringify(m)); return true; } return false; },
+    raw(buf) { if (link.status === 'on' && ws && ws.readyState === 1 && ws.bufferedAmount < FULL) { ws.send(buf); return true; } return false; },
+    /** Rewards are numbered and repeated until they are confirmed: true for one this game has not had yet. */
+    fresh(m) {
+      if (!(m.r > 0)) return true;
+      if (m.r <= paid) return false;
+      paid = m.r; if (seat) writeSeat({ ...seat, paid });
+      return true;
+    },
+    leave() { writeSeat(null); if (ws && ws.readyState === 1 && link.status === 'on') { try { ws.send('{"t":"leave"}'); } catch { /* closing anyway */ } } shut(); set('off'); },
+    /** Test hook: cut the line the way a bad network does. */
+    drop() { if (ws) ws.close(3999, 'test'); },
+  };
+  function set(status, text) { link.status = status; on.state(status, text || ''); }
+  function shut(code = 1000) {
+    clearTimeout(retryT); clearTimeout(pingT);
+    if (ws) { const w = ws; ws = null; w.onopen = w.onmessage = w.onclose = w.onerror = null; try { w.close(code); } catch { /* never opened */ } }
+  }
+  function dial() {
+    clearTimeout(retryT);
+    if (link.status !== 'lost') set(lostAt ? 'lost' : 'connecting');
+    let w;
+    try { w = new WebSocket(socketUrl()); } catch { over('This page cannot reach a game server.'); return; }
+    ws = w; w.binaryType = 'arraybuffer';
+    const slow = setTimeout(() => { if (ws === w && link.status !== 'on') { shut(3002); ended(1006); } }, 9000);
+    w.onopen = () => { quiet = false; w.send(JSON.stringify({ v: PROTOCOL, ...hello, ...(hello.t === 'back' ? { r: paid } : {}) })); };
+    w.onerror = () => {};
+    w.onclose = (e) => { clearTimeout(slow); if (ws === w) { ws = null; ended(e.code); } };
+    w.onmessage = (e) => {
+      if (ws !== w) return;
+      heardAt = performance.now();
+      if (typeof e.data !== 'string') { const s = decodeSnapshot(e.data); if (s) { clock(s.time, 0); pace.note(link.now() - s.time, heardAt); on.snapshot(s); } return; }
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.t === 'welcome') {
+        clearTimeout(slow);
+        if (hello.t !== 'back') paid = 0;
+        seat = { room: m.room, seat: m.seat }; writeSeat({ ...seat, paid });
+        hello = { t: 'back', room: m.room, seat: m.seat };
+        link.room = m.room; link.you = m.you; link.lock = !!m.lock; link.shut = !!m.shut; tries = 0; lostAt = 0;
+        haveOffset = exact = false; trips = []; pace.reset(); clock(m.now, 0);
+        set('on'); on.welcome(m);
+        beats = 0; beatAt = performance.now(); beat();
+      } else if (m.t === 'pong') pong(m);
+      else if (m.t === 'door') {
+        // the room got a new code or its door was closed: keep the seat under the new code so a lost line still finds its way back
+        const before = link.room; link.shut = !!m.shut;
+        if (typeof m.room === 'string' && m.room !== link.room) { link.room = m.room; if (seat) { seat = { ...seat, room: m.room }; writeSeat({ ...seat, paid }); } if (hello) hello = { ...hello, room: m.room }; }
+        on.message({ ...m, was: before });
+      } else if (m.t === 'no' && link.status !== 'on') {
+        clearTimeout(slow);
+        if (lostAt && (m.code === 'rate' || m.code === 'busy')) { shut(3002); ended(1013); return; }     // the seat is still ours: try again a little later
+        quiet = true; shut(); if (m.code === 'seat' || m.code === 'room') writeSeat(null); refused(m);
+      } else on.message(m);
+    };
+  }
+  /** Ask for the time, confirm rewards, and notice a line that has gone dead without a word (another Wi-Fi, a laptop waking up). */
+  function beat() {
+    clearTimeout(pingT);
+    const now = performance.now(), wait = beats++ < 5 ? 1000 : BEAT;
+    if (now - beatAt > 2 * BEAT) heardAt = now;              // this page itself was asleep: listen first
+    else if (now - heardAt > DEAD) { shut(3002); ended(1006); return; }
+    beatAt = now;
+    link.send({ t: 'ping', c: now, r: paid });
+    pingT = setTimeout(beat, wait);
+  }
+  function pong(m) {
+    rtt = performance.now() - m.c; trips.push(rtt); if (trips.length > 8) trips.shift();
+    if (rtt > Math.min(...trips) * 1.25 + 10) return;        // it was held up somewhere: it says little about the time
+    const o = m.now + rtt / 2 - performance.now();
+    offset = exact ? offset + (o - offset) * 0.3 : o; exact = true;
+  }
+  /** Follow the room clock: a snapshot can never come from the future. How much earlier it was sent, a pong tells. */
+  function clock(t) { const o = t - performance.now(); if (!haveOffset || o > offset) { offset = o; haveOffset = true; } }
+  function refused(m) {
+    const was = lostAt > 0, room = hello && hello.room || '';
+    set('off');
+    on.closed(!was ? m.m || 'The server said no.' : m.code === 'seat' ? 'Your place in room ' + room + ' was given up, but the room is still open. Join it again.'
+      : m.code === 'room' ? 'The room has closed. You are back in your own world.' : m.m || 'The server said no.', m.code, room);
+  }
+  function over(text) { writeSeat(null); shut(); set('off'); on.closed(text); }
+  function ended(code) {
+    clearTimeout(pingT);
+    if (quiet) return;
+    if (code === 1000) { over('You left the room.'); return; }
+    if (code === 4001) { over('This seat was opened in another window.'); return; }
+    if (code === 4002) { over('The player who looks after the room has sent you away. You are back in your own world.'); return; }
+    if (code === 4003) { over('The room closed your connection. You are back in your own world.'); return; }
+    if (code === 4004) { over('Nobody played in the room for a long time, so it closed. You are back in your own world.'); return; }
+    if (!hello || hello.t !== 'back') { over('No game server answers here. You can keep playing on your own.'); return; }
+    if (!lostAt) lostAt = performance.now();
+    if (performance.now() - lostAt > NET.SEAT_HOLD_MS) { over('The connection did not come back. You are back in your own world.'); return; }
+    set('lost');
+    retryT = setTimeout(dial, RETRY[Math.min(tries++, RETRY.length - 1)]);
+  }
+  return link;
+}

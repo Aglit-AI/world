@@ -13,6 +13,8 @@
 // =============================================================================
 import { G, on, clamp, clamp01, makeRng, hashStr } from './core.js';
 import { BIOMES, SCALES, MUSIC_CUES, BOSSES, HEROES, HERO_IDS } from './data.js';
+import { song, hush } from './song.js';
+import { initBarks, voicesOn } from './barks.js';
 
 // -----------------------------------------------------------------------------
 // 1. CONSTANTS + STATE
@@ -41,7 +43,7 @@ let warned = false;
 let master, musicIn, musicWetIn, musicVolA, musicVolB, musicLP, musicDuckA, musicDuckB;
 let sfxIn, sfxInWet, sfxVolA, sfxVolB, ambIn, ambLP, ambVol, revIn;
 let whiteBuf = null, pinkBuf = null;
-let windBP, windG, rainG, rumLP, rumG, glideBP, glideG;
+let windBP, windG, rainG, rumLP, rumG, glideBP, glideG, fallLP, fallG;
 
 /** Live voice counters (m = music, s = sfx, a = ambience events) and the latest scheduled end time of each kind. */
 const cnt = { m: 0, s: 0, a: 0 };
@@ -143,6 +145,8 @@ function buildBeds() {
   pink.connect(rumLP); rumLP.connect(rumG); rumG.connect(ambIn);
   glideBP = mkFilter('bandpass', 700, 0.8); glideG = mkGain(0);
   white.connect(glideBP); glideBP.connect(glideG); glideG.connect(ambIn);
+  fallLP = mkFilter('lowpass', 1500, 0.3); fallG = mkGain(0);                        // falling water close by (G.env.falls, 0..1)
+  pink.connect(fallLP); fallLP.connect(fallG); fallG.connect(ambIn);
   white.start(); pink.start();
 }
 
@@ -493,7 +497,7 @@ let forcedCue = null;       // setMusic()
 let bossCue = null, bossPhase = 0;
 let musicHoldT = 0;         // no new deck before this audio time (lets the victory sting breathe)
 let stingUntil = 0;
-const want = { cue: 'title', combat: false, night: false, phase: 0 };
+const want = { cue: 'title', combat: false, night: false, phase: 0, song: 'title' };   // song: which recorded song (src/song.js), or null
 let wantT = 0, duckNow = 1, lpNow = 18000;
 
 const isSpecial = (cue) => !BIOMES[cue] && cue !== 'village';   // title, boss and forced cues switch quickly
@@ -510,15 +514,18 @@ function computeWant() {
   const biome = BIOMES[env.biome] ? env.biome : 'meadow';
   const inCombat = !!(G.combat && G.combat.inCombat);
   let cue, combat = false, phase = 0, plain = false;
+  want.song = null;
   if (forcedCue === 'combat' || forcedCue === 'night') { cue = biome; plain = true; }
   else if (forcedCue) cue = forcedCue;
-  else if (mode === 'title' || mode === 'boot') cue = 'title';
+  else if (mode === 'title' || mode === 'boot') { cue = 'title'; want.song = 'title'; }
   else {
     let bc = bossCue;
     if (!bc && G.boss && G.boss.active && G.boss.id) bc = bossCueFor(G.boss.id);
-    if (bc) { cue = bc; phase = bossPhase; }
-    else if (env.inVillage && !inCombat && MUSIC_CUES.village) { cue = 'village'; plain = true; }
-    else { cue = biome; plain = true; combat = inCombat; }
+    const own = !inCombat && G.sys.homemade && G.sys.homemade.musicWant ? G.sys.homemade.musicWant() : null;
+    if (bc) { cue = bc; phase = bossPhase; want.song = 'boss'; }
+    else if (own) { cue = own; plain = own !== 'silence'; }             // chosen for the own world (src/creator/mood.js)
+    else if (env.inVillage && !inCombat && MUSIC_CUES.village) { cue = 'village'; plain = true; want.song = 'village'; }
+    else { cue = biome; plain = true; combat = inCombat; want.song = inCombat ? 'fight' : biome; }
   }
   if (forcedCue === 'combat') combat = true;
   want.cue = cue; want.combat = combat; want.phase = phase;
@@ -803,8 +810,10 @@ function updateMusic(adt, now) {
   const duck = (G.mode === 'dead' ? 0.35 : G.mode === 'dialogue' ? 0.78 : 1) * (now < stingUntil ? 0.35 : 1);
   if (duck !== duckNow) { duckNow = duck; const tc = duck < 1 ? 0.1 : 0.6; musicDuckA.gain.setTargetAtTime(duck, now, tc); musicDuckB.gain.setTargetAtTime(duck, now, tc); }
 
-  if (!(G.settings && G.settings.music > 0)) return;            // music off: compose nothing
+  if (!(G.settings && G.settings.music > 0)) { song(ac, musicIn, false, now); return; }            // music off: compose nothing
   computeWant();
+  if (song(ac, musicIn, want.song, now)) want.cue = 'silence';
+  if (want.cue === 'silence') { if (deck) { retireDeck(deck, false); deck = null; } return; }
   const d = deck;
   if (d && d.cue === want.cue && d.combat === want.combat && d.night === want.night && d.phase === want.phase) wantT = 0;
   else {
@@ -943,7 +952,7 @@ function updateAmbience(adt, now) {
   const A = AMB[BIOMES[env.biome] && BIOMES[env.biome].ambience] || AMB.birdsong;
   if (amb.tick <= 0) {
     amb.tick = 0.2;
-    const w = env.weather;
+    const w = (env.show && env.show.weather) || env.weather;
     const gust = 0.5 + 0.5 * Math.sin(amb.t * 0.31) * Math.sin(amb.t * 0.113 + 1.7);
     let wind = A.wind * (1 - A.gust + A.gust * 2 * gust), wf = A.wf * (0.8 + 0.5 * gust), rain = 0, rum = A.rum;
     if (w === 'rain') rain = 0.11;
@@ -961,13 +970,14 @@ function updateAmbience(adt, now) {
     const rush = !playing ? 0 : st === 'glide' ? 0.3 : (st === 'air' || st === 'plunge') && p.vel.y < -16 ? 0.18 : 0;
     glideTo(11, glideG.gain, rush, 0.15); glideTo(12, glideBP.frequency, 520 + clamp(p.speed || 0, 0, 20) * 45, 0.2);
     glideTo(13, ambLP.frequency, env.indoors ? 700 : 16000, 0.3);
+    const fw = title ? 0 : clamp01(env.falls || 0); glideTo(14, fallG.gain, fw * 0.5, 0.35); glideTo(15, fallLP.frequency, 700 + fw * 1900, 0.4);
     setDrone(A.drone && !title ? A.drone : 0, now);
   }
   amb.evT -= adt;
   if (amb.evT <= 0) amb.evT = env.indoors ? 2 : ambEvent(A.ev) * (title ? 1.6 : 1);
   amb.wxT -= adt;
   if (amb.wxT <= 0) {
-    const w = env.weather;
+    const w = (env.show && env.show.weather) || env.weather;
     if (w === 'storm') { if (now - amb.lastThunder > 7) distantThunder(); amb.wxT = rnd.range(9, 22); }
     else if (w === 'ashfall') { crackle(); amb.wxT = rnd.range(0.8, 2.5); }
     else amb.wxT = 3;
@@ -1318,6 +1328,16 @@ def('commission:done', 0.8, 0.3, 'w', (t) => { FM(t, 784, 3.5, 1, 0.4, 0.14); FM
 def('area', 0.7, 1, 'w', (t) => { FM(t, D5, 2, 1, 1.2, 0.12); FM(t + 0.18, 880, 2, 1, 1.6, 0.12); H(t, 'sine', 293.66, 293.66, 0.9, 0.05, 0.3, 0.6); });
 def('phase:dawn', 0.5, 5, 'w', (t) => { arpFM(t, D5, [0, 4, 7, 11], 0.16, 1.2, 0.1); });
 def('phase:night', 0.5, 5, 'w', (t) => { FM(t, 880, 2, 1, 1.4, 0.1); FM(t + 0.25, 698.5, 2, 1, 1.8, 0.1); });
+// timing (src/timing): warning tick per answer, parry ring, clean-dodge whoosh, counter, finisher, miss
+def('tm:glint', 0.7, 0.12, '', (t) => { T(t, 'sine', 2350, 2350, 0.07, 0.14); T(t + 0.035, 'sine', 3130, 3130, 0.06, 0.08); });
+def('tm:glintLow', 0.7, 0.12, '', (t) => { T(t, 'triangle', 520, 380, 0.14, 0.2); N(t, 'lowpass', 600, 300, 1, 0.1, 0.08); });
+def('tm:glintUp', 0.7, 0.12, '', (t) => { T(t, 'sine', 900, 1500, 0.1, 0.14); T(t + 0.06, 'sine', 1500, 1800, 0.07, 0.08); });
+def('tm:parry', 0.9, 0.05, '', (t) => { T(t, 'square', 1760, 1200, 0.05, 0.08); T(t, 'triangle', 1318, 1318, 0.32, 0.22); T(t, 'sine', 2637, 2637, 0.2, 0.08); N(t, 'bandpass', 4200, 2600, 3, 0.07, 0.18); });
+def('tm:parryPerfect', 0.95, 0.05, '', (t) => { T(t, 'square', 1975, 1400, 0.05, 0.09); T(t, 'triangle', 1480, 1480, 0.5, 0.24); T(t + 0.04, 'sine', 2960, 2960, 0.4, 0.1); T(t + 0.08, 'sine', 2217, 2217, 0.45, 0.08); N(t, 'bandpass', 5000, 3000, 4, 0.08, 0.2); });
+def('tm:dodge', 0.9, 0.1, '', (t) => { N(t, 'bandpass', 900, 3800, 1.5, 0.22, 0.22, 0.04, true); T(t + 0.05, 'sine', 740, 1110, 0.3, 0.12); T(t + 0.12, 'sine', 1110, 1110, 0.4, 0.08); });
+def('tm:counter', 0.9, 0.06, '', (t) => { N(t, 'highpass', 2600, 900, 0.8, 0.12, 0.26); T(t, 'sawtooth', 220, 90, 0.14, 0.2); T(t + 0.02, 'triangle', 660, 440, 0.12, 0.1); });
+def('tm:finisher', 1, 0.2, '', (t) => { T(t, 'sine', 110, 46, 0.6, 0.4); N(t, 'lowpass', 1800, 200, 1, 0.5, 0.3); T(t + 0.05, 'triangle', 880, 880, 0.5, 0.12); T(t + 0.12, 'triangle', 1318, 1318, 0.6, 0.1); });
+def('tm:miss', 0.6, 0.15, '', (t) => { T(t, 'triangle', 300, 240, 0.08, 0.12); N(t, 'bandpass', 700, 500, 2, 0.06, 0.06); });
 
 /** Render one SFX. o = { x, z, vol, pitch } or null; a, b, c go to the recipe. */
 let sfxDelay = 0;           // extra start delay for the next sfx() call (item jingles queue up instead of stacking)
@@ -1496,6 +1516,7 @@ function wire() {
     p = p || E;
     const id = p.speaker || 'narrator', text = typeof p.text === 'string' ? p.text : '';
     const kind = id === 'narrator' || (!p.name && !HEROES[id]) ? 1 : id === 'noctyra' ? 2 : 0;
+    if (kind !== 1 && voicesOn()) return;                    // barks.js gives the speaker a voice instead
     sfx('blips', null, kind === 2 ? 170 : voiceOf(id), clamp((text.length / 12) | 0, 3, 8), kind);
   });
   on('dialogue:close', () => sfx('dialogue:close', null));
@@ -1526,7 +1547,6 @@ function wire() {
   on('cook:done', () => sfx('cook', null));
   on('shop:bought', () => sfx('shop', null));
   on('item:used', () => sfx('item:used', null));
-  on('starcall:result', (p) => { const r = p && p.results; if (r && r.length) sfx('starcall', null, r); });
   on('commission:done', () => sfx('commission:done', null));
   on('commission:claimed', () => { sfx('coin', null); sfx('commission:done', null); });
   on('area:entered', () => sfx('area', null));
@@ -1542,6 +1562,7 @@ export function init(ctx) {
   if (!AC) { broken = true; return; }
   try {
     wire();
+    initBarks(() => (ready && !broken && ac.state === 'running' ? { ac, out: sfxIn } : null));
     // Safety net: any gesture unlocks (and re-resumes after an interruption) even if the UI forgets to call unlock().
     const gesture = () => { if (!ready || (ac && ac.state !== 'running' && !document.hidden)) unlock(); };
     window.addEventListener('pointerdown', gesture, { passive: true });
@@ -1550,6 +1571,7 @@ export function init(ctx) {
     document.addEventListener('visibilitychange', () => {
       if (!ready) return;
       try {
+        hush(document.hidden);
         const p = document.hidden ? ac.suspend() : ac.resume();
         if (p && p.catch) p.catch(noop);
       } catch (e) { /* context busy */ }

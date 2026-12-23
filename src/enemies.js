@@ -14,6 +14,7 @@ import {
 } from './core.js';
 import { ELEMENTS, STATUSES, CAMPS, BOSSES, TEMPLE } from './data.js';
 import { toonMat, glowMat, outlineTree, part, mergeGeometries, canvasTexture, softDotTexture } from './toon.js';
+import * as townfight from './townfight.js';
 
 const PI = Math.PI, HALF_PI = Math.PI / 2;
 const sin = Math.sin, cos = Math.cos, abs = Math.abs;
@@ -70,6 +71,7 @@ const _shape = { type: 'circle', x: 0, z: 0, radius: 0, yaw: 0, range: 0, arc: 0
 const _hitOpts = { dmg: 1, element: 'none', knock: 4, heavy: false, grounded: false };
 function strikeHero(e, a, mul, knock, heavy, grounded) {
   const cb = G.sys.combat;
+  try { townfight.struck(e, _shape, (a.dmg === undefined ? 1 : a.dmg) * mul, heavy); } catch (err) { warnOnce('townfight.struck', err); }
   if (!cb || !cb.enemyAttack) return false;
   _hitOpts.dmg = (a.dmg === undefined ? 1 : a.dmg) * mul;
   _hitOpts.element = a.element || 'none';
@@ -1024,6 +1026,7 @@ export function adopt(e) {
 /** Take an enemy out of the world right now (no drops, no death). The G.enemies slot is swept on the next update. */
 function removeEnemy(e) {
   if (!e || e.removed) return;
+  if (e._made && e.mesh) e.mesh.scale.setScalar(1);          // the figure goes back to the shared pool in its normal size
   e.removed = true; e.hidden = true; e.aggro = false;
   if (e._tele) { fxKill(e._tele); e._tele = 0; }
   idMap.delete(e.id);
@@ -1043,6 +1046,14 @@ function sweep() {
 
 /** Silent removal (no drops). Safe to call from anywhere; the enemy is ignored by every system immediately. */
 export function despawn(enemy) { removeEnemy(enemy); }
+
+// ---- creatures the player brought to the own world (src/creator/creatures.js): e._made = their number, e._manner 0 calm | 1 spar, e._struck = somebody hit it
+/** End its fight: it walks back to its place and heals. */
+export function settle(e) { if (e && e.alive && !e.removed && !e._dying && !e.external) { e._struck = false; if (e.aggro || e._atk) dropAggro(e); } }
+/** A bare figure for a picture or a ghost; give it back with putFigure. */
+export function takeFigure(defId) { const def = enemyDef(defId); return def && ready ? acquireRig(def) : null; }
+export function putFigure(rig) { if (rig) { rig.outer.scale.setScalar(1); releaseRig(rig); } }
+const offLot = (x, z) => !!(G.sys.home && !G.sys.home.owns(x, z, 1));
 
 /** Live enemy by id, or null. */
 export function byId(id) { return idMap.get(id) || null; }
@@ -1095,7 +1106,7 @@ function face(e, yaw, rate, dt) {
   e.yaw += d > m ? m : d < -m ? -m : d;
 }
 function canStand(e, x, z) {
-  if (!inWorld(x, z, 6)) return false;
+  if (!inWorld(x, z, 6) || (e._made && offLot(x, z))) return false;
   const ar = e._arena;
   if (ar) {
     // bosses stay in their arena (moving back toward the centre is always allowed)
@@ -1125,6 +1136,8 @@ function stepMove(e, dx, dz, speed, dt, noResolve) {
 
 function setAggro(e) {
   if (e.aggro || !e.alive || e.removed || e._dying || e.state === 'dormant' || e.state === 'intro') return;
+  if (e._net && !e._net.mine) return;            // co-op: whoever runs this monster decides
+  if (e._made && !(e._manner && e._struck)) return;             // the player's own creatures fight only when struck, calm ones never
   if (e.state === 'return' && e._noAggroT > 0) return;
   e.aggro = true; e._lostT = 0; e._alertT = 0;
   if (e.state === 'hidden') { e.hidden = false; e._an.pop = 1; setState(e, 'emerge'); fx('splash', { x: e.x, y: groundAt(e.x, e.z), z: e.z, scale: 1.2 }); }
@@ -1161,7 +1174,7 @@ function idle(e, dt, dHero, py) {
   if (e._alertT > 0) { e._alertT -= dt; if (e._alertT <= 0) { setAggro(e); return; } }
   if (e._noAggroT > 0) e._noAggroT -= dt;
   else if (heroUp && dHero < def.aggro && abs(py - e.y) < 8 + e.hover) { setAggro(e); return; }
-  if (def.ai === 'elite' || def.ai === 'shield' || e._rooted) return;   // the big ones stand guard
+  if (((def.ai === 'elite' || def.ai === 'shield') && !e._made) || e._rooted) return;   // the big ones stand guard
   e._wanderT -= dt;
   if (e._wanderT <= 0) {
     e._wanderT = 3 + rand() * 5;
@@ -1304,11 +1317,12 @@ function chooseAttack(e, d) {
   return last;
 }
 
-function startAttack(e, i) {
+function startAttack(e, i, order) {
   const a = e.def.attacks[i];
   e._atk = a; e._atkI = i;
   setState(e, 'windup');
-  e._aimYaw = Math.atan2(_t.x - e.x, _t.z - e.z);
+  e._aimYaw = order ? order.y : Math.atan2(_t.x - e.x, _t.z - e.z);
+  if (e._net) coopSeed(e, i, order);             // co-op: same random numbers for everybody, and tell the others
   e._sub = 0; e._subT = 0; e._hitDone = false; e._dive = 0; e._pass = false;
   if (a.kind === 'lunge') e._dash = Math.max(0, Math.min(a.dist, _t.d - a.reach * 0.55));
   if (a.kind === 'beam') {
@@ -1387,21 +1401,24 @@ function fireRing(e, a, offset) {
 }
 function doSummon(e, a) {
   let have = countSummons(e);
-  const max = a.max || 3, lvl = Math.max(1, e.level - 2);
+  const max = a.max || 3, lvl = Math.max(1, e.level - 2), asked = [];
+  if (e._net && !e._net.mine) return;            // co-op: the server sends them
   for (let k = 0; k < a.adds.length; k++) {
     for (let c = 0; c < a.adds[k].count; c++) {
       if (have >= max) return;
       const ang = rand() * TAU, r = e.radius + 2.2 + rand() * 2.5;
       let x = e.x + sin(ang) * r, z = e.z + cos(ang) * r;
       if (heightAt(x, z) < -0.6 || slopeAt(x, z) > 0.7) { x = e.x + sin(ang) * (e.radius + 1.2); z = e.z + cos(ang) * (e.radius + 1.2); }
+      if (e._net) { asked.push([k, x, z]); have++; continue; }
       const m = spawnAt(a.adds[k].def, x, z, lvl, { group: 'summon' });
       if (!m) continue;
-      m._owner = e; m._arena = e._arena;
+      m._owner = e; m._arena = e._arena; if (e._made) { m._made = -1; m._manner = 1; m._struck = true; }
       setAggro(m);
       fx('elemBurst', { x: m.x, y: m.y + 0.5, z: m.z, element: m.def.element || e.def.element || 'none', radius: 1.2 });
       have++;
     }
   }
+  if (asked.length) coop.send('adds', e, asked);
 }
 function beamFx(e, a, yaw, dur) {
   const y = e.y + Math.min(e.height * 0.6, 2.4), r = Math.min(e.radius, 2.2);
@@ -1435,6 +1452,7 @@ function strike(e, a) {
       fx('ring', { x: e.x, y: gy, z: e.z, radius: a.radius, dur: 0.35, element: a.element });
       shake(0.3, 0.25);
       hitCircle(e, a, e.x, e.z, a.radius, 1, 7, true, false);
+      if (e._net) { if (e._net.mine) coop.send('fuse', e); break; }
       // the fuse ran out: it is gone, without drops, XP or a kill credit
       e.hp = 0; e.alive = false;
       beginDeath(e, true);
@@ -1461,10 +1479,11 @@ function strike(e, a) {
     case 'burrow':
       e.hidden = true;
       break;
-    case 'volley': e._actDur = Math.max(e._actDur, (a.waves || 1) * (a.interval || 0.5) + 0.1); e._orbit = rand() * TAU; break;
+    case 'volley': e._actDur = Math.max(e._actDur, (a.waves || 1) * (a.interval || 0.5) + 0.1); e._orbit = (e._rnd || rand)() * TAU; break;
     case 'shieldUp':
       setShield(e, a.element && a.element !== 'none' ? a.element : e.def.shield.element, a.hpFrac || 0.5);
       fx('elemBurst', { x: e.x, y: e.y + e.height * 0.5, z: e.z, element: e.shield.element, radius: e.radius + 1 });
+      if (e._net && e._net.mine) coop.send('ward', e);
       break;
     default: break;
   }
@@ -1536,7 +1555,7 @@ function active(e, dt, px, pz, dHero) {
       if (e._sub < (a.count || 1) && e._subT <= 0) {
         e._subT = a.interval || 0.3;
         // the first one lands right on the target, the rest scatter around it
-        const ang = rand() * TAU, r = e._sub === 0 ? 0 : Math.sqrt(rand()) * (a.spreadR || 6);
+        const rn = e._rnd || rand, ang = rn() * TAU, r = e._sub === 0 ? 0 : Math.sqrt(rn()) * (a.spreadR || 6);
         addBlast(e, a, _t.x + sin(ang) * r, _t.z + cos(ang) * r, a.radius, RAIN_WARN);
         e._sub++;
       }
@@ -1546,6 +1565,7 @@ function active(e, dt, px, pz, dHero) {
       if (e._subT <= 0) {
         e._subT = 0.2;
         const pl = G.sys.player;
+        if (e._net) { px = G.player.pos.x; pz = G.player.pos.z; dHero = Math.hypot(px - e.x, pz - e.z); }   // co-op: it drags every hero, each on their own screen
         if (pl && pl.knockback && dHero < a.radius && dHero > 1.5 + e.radius) {
           try { pl.knockback((e.x - px) / dHero, (e.z - pz) / dHero, a.strength); } catch (err) { warnOnce('player.knockback', err); }
         }
@@ -1723,7 +1743,7 @@ function updateEnemy(e, dt, px, py, pz) {
   }
   if (e.removed) return;
   // far-away strays that belong to no camp just fade from the world
-  if (!e.campId && !e.boss && !e.aggro && dHero > C.ENEMY_DESPAWN_RANGE) { removeEnemy(e); return; }
+  if (!e._net && !e.campId && !e.boss && !e.aggro && dHero > C.ENEMY_DESPAWN_RANGE) { removeEnemy(e); return; }
 
   // ---- body: stick to the ground (or hover), remember the footing for the wall test
   const gh = heightAt(e.x, e.z);
@@ -1732,7 +1752,7 @@ function updateEnemy(e, dt, px, py, pz) {
   let ty = e._flyer ? Math.max(gh, 0) + e.hover : e._amph ? Math.max(gh, -0.3) : gh;
   if (e._dive > 0) ty -= Math.max(0, e.hover - 0.7) * e._dive;
   e.y = e._flyer ? damp(e.y, ty, e._dive > 0 ? 16 : 6, dt) : damp(e.y, ty, 16, dt);
-  updateVisual(e, dt, dHero);
+  updateVisual(e, dt, e._net ? Math.hypot(G.player.pos.x - e.x, G.player.pos.z - e.z) : dHero);
 }
 
 const moteMats = {}, bubbleMats = {};
@@ -1829,17 +1849,18 @@ function separate(px, py, pz) {
   for (let i = 0; i < n; i++) {
     const a = list[i];
     if (a.removed || !a.alive || a.hidden || a.state === 'dormant') continue;
-    if (!a._flyer && !a._pass && !a.boss && abs(py - a.y) < 2) {
+    const aFar = !!a._net && !a._net.mine;                     // co-op: moved by another player
+    if (!aFar && !a._flyer && !a._pass && !a.boss && abs(py - a.y) < 2) {
       const dx = a.x - px, dz = a.z - pz, rr = a.radius + C.HERO_RADIUS, d2 = dx * dx + dz * dz;
       if (d2 < rr * rr && d2 > 1e-6) { const d = Math.sqrt(d2), k = (rr - d) / d; a.x += dx * k; a.z += dz * k; }
     }
-    const wa = a.boss ? 0 : a.elite ? 0.3 : 1;
+    const wa = a.boss || aFar ? 0 : a.elite ? 0.3 : 1;
     for (let j = i + 1; j < n; j++) {
       const b = list[j];
       if (b.removed || !b.alive || b.hidden || b.state === 'dormant' || a._flyer !== b._flyer) continue;
       const dx = b.x - a.x, dz = b.z - a.z, rr = (a.radius + b.radius) * 0.9, d2 = dx * dx + dz * dz;
       if (d2 >= rr * rr || d2 < 1e-6) continue;
-      const wb = b.boss ? 0 : b.elite ? 0.3 : 1, tot = wa + wb;
+      const wb = b.boss || (b._net && !b._net.mine) ? 0 : b.elite ? 0.3 : 1, tot = wa + wb;
       if (tot <= 0) continue;
       const d = Math.sqrt(d2), push = (rr - d) / d;
       a.x -= dx * push * (wa / tot); a.z -= dz * push * (wa / tot);
@@ -2092,6 +2113,143 @@ function bossFlow(dt, px, pz) {
 }
 
 // =============================================================================
+// 8b. CO-OP — monsters shared by a room (src/net/mobs.js). Nothing here runs in single-player.
+// e._net = { id, g, mine, seed, next } marks a shared monster. mine: this client moves it and chooses its attacks; otherwise it
+// follows what the room says and only plays the attacks, which still strike nobody but this player's own hero.
+// =============================================================================
+export const coop = {
+  on: false,                      // the room decides which camps and bosses exist
+  send: () => {},                 // (kind, enemy, data)
+  target: null,                   // (enemy, out) fills out { x, y, z, up }: the player it is after
+  follow: null,                   // (enemy) -> { x, y, z, yaw, state, aggro, hidden, stun } or null
+  /** Bring in a monster. o: { d, n, lv, x?, z?, camp?, boss? } */
+  spawn(o) {
+    if (o.boss) {
+      const rt = bossRt[o.d];
+      if (!rt) return null;
+      if (rt.enemy) { removeEnemy(rt.enemy); rt.enemy = null; }
+      spawnBoss(rt);
+      return rt.enemy;
+    }
+    const cs = o.camp ? campRt[o.camp] : null, spot = cs && o.n >= 0 ? campSpots(cs)[o.n] : null;
+    const hx = spot ? spot.x : cs ? cs.camp.x + 2.5 : o.x, hz = spot ? spot.z : cs ? cs.camp.z - 2.5 : o.z;
+    const e = spawnAt(o.d, o.x === undefined ? hx : o.x, o.z === undefined ? hz : o.z, o.lv, { group: cs ? 'camp' : 'summon', campId: cs ? o.camp : null });
+    if (!e) return null;
+    if (o.x !== undefined) { e.x = o.x; e.z = o.z; }
+    e.spawnX = hx; e.spawnZ = hz; e._campIdx = o.n; e.y = footY(e, e.x, e.z);
+    e.state = 'idle'; e.hidden = false; e._an.sink = 0;
+    return e;
+  },
+  /** Give a monster the state the room reports (when it appears, or when this client takes it over). */
+  assume(e, state, aggro, hidden) {
+    if (e._atk) interruptAttack(e, true);
+    e.aggro = aggro; e.hidden = hidden; e._alertT = 0; e._noAggroT = 0; e._lostT = 0; e._stuckT = 0;
+    if (e.state !== 'intro' && e.state !== 'dormant') setState(e, state === 'windup' || state === 'active' || state === 'recover' || state === 'intro' || state === 'dead' ? 'combat' : state);
+    if (state === 'hidden') e._an.sink = 1;
+    e._gcd = 0.4;
+  },
+  attack(e, order) { if (e._net) e._net.next = order; },         // { i, y, x, z, s, at (G.time.now) }
+  aggro(e) { setAggro(e); },
+  shield(e, element, hp, max) {
+    if (!(max > 0)) { e.shield = null; return; }
+    if (!e.shield) e.shield = { element, hp, maxHp: max };
+    e.shield.hp = hp; e.shield.maxHp = max; if (element) e.shield.element = element;
+  },
+  boss(e, on, phase, introSec) {
+    const rt = bossRt[e.defId];
+    if (!rt || rt.enemy !== e) return;
+    if (!on) { resetBoss(rt); return; }
+    if (!rt.fighting) startFight(rt);
+    if (phase > e._phase) enterPhase(rt, phase);
+    if (introSec > 0) e._introDur = introSec; else if (e.state === 'intro') { e.invuln = false; e._an.intro = 0; setState(e, 'combat'); }
+  },
+  /** It died and this player gets nothing for it: only the show. */
+  fade(e, fast) {
+    if (e.removed || e._dying) return;
+    if (e.external) { e.alive = false; e.hp = 0; return; }
+    const cs = e.campId ? campRt[e.campId] : null, rt = e.boss ? bossRt[e.defId] : null;
+    if (cs) { const i = cs.members.indexOf(e); if (i >= 0) cs.members.splice(i, 1); }
+    fx('elemBurst', { x: e.x, y: e.y + e.height * 0.5, z: e.z, element: e.def.element || 'none', radius: e.radius + 0.6 });
+    beginDeath(e, !!fast);
+    if (rt) {
+      const was = rt.fighting;
+      rt.fighting = false;
+      if (rt.dome) { fxKill(rt.dome); rt.dome = 0; }
+      clearHazardsOf(e); removeSummonsOf(e);
+      G.boss.active = false; G.boss.enemy = null;
+      if (was) emit('boss:reset', { id: rt.def.id });
+    }
+  },
+  /** A boss fell while this player's connection was down: the same record as for any other win. */
+  bossWon(id, x, y, z) {
+    const wb = G.world.bosses[id];
+    G.world.bosses[id] = { kills: ((wb && wb.kills) || 0) + 1, day: G.time.day };
+    G.stats.bossKills = (G.stats.bossKills || 0) + 1;
+    emit('boss:defeated', { id, x, y, z });
+  },
+};
+const _ct = { x: 0, y: 0, z: 0, up: true };
+function coopSeed(e, i, order) {
+  const s = order ? order.s : (Math.random() * 4294967296) >>> 0;
+  e._rnd = makeRng(s); e._strafe = s & 1 ? 1 : -1;
+  if (!order && e._net.mine) coop.send('foe', e, { i, y: e._aimYaw, x: _t.x, z: _t.z, s });
+}
+function coopUpdate(e, dt) {
+  const n = e._net, own = G.player.pos;
+  if (n.mine || e._dying) {
+    const up = heroUp;
+    _ct.x = own.x; _ct.y = own.y; _ct.z = own.z; _ct.up = up;
+    if (coop.target) coop.target(e, _ct);
+    heroUp = _ct.up;
+    try { updateEnemy(e, dt, _ct.x, _ct.y, _ct.z); } finally { heroUp = up; }
+    return;
+  }
+  const s = coop.follow ? coop.follow(e) : null, dOwn = Math.hypot(own.x - e.x, own.z - e.z);
+  if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 5);
+  if (e.staggerT > 0) e.staggerT = Math.max(0, e.staggerT - dt);
+  if (e._spawnT < SPAWN_IN) e._spawnT += dt;
+  e.knockX = 0; e.knockZ = 0; e._rooted = false; e._slow = 1;
+  const fz = e.statuses.frozen, calm = e.state === 'dormant' || e.state === 'intro';
+  e._frozen = !calm && !!fz && fz.t > 0;
+  e._stun = !calm && (e._frozen || e.staggerT > 0 || !!(s && s.stun));
+  _t.x = own.x; _t.y = own.y; _t.z = own.z; _t.taunt = false;
+  _ct.x = own.x; _ct.y = own.y; _ct.z = own.z;
+  if (coop.target) { coop.target(e, _ct); _t.x = _ct.x; _t.y = _ct.y; _t.z = _ct.z; }
+  _t.d = Math.hypot(_t.x - e.x, _t.z - e.z);
+  if (n.next && G.time.now >= n.next.at) {
+    const q = n.next; n.next = null;
+    if (!e._stun && !calm && e.def.attacks[q.i]) {
+      if (e._atk) interruptAttack(e, true);
+      const kx = _t.x, kz = _t.z;
+      _t.x = q.x; _t.z = q.z; _t.d = Math.hypot(q.x - e.x, q.z - e.z);
+      e.hidden = false;
+      startAttack(e, q.i, q);
+      _t.x = kx; _t.z = kz; _t.d = Math.hypot(kx - e.x, kz - e.z);
+    }
+  }
+  if (e._stun) { if (e.state === 'windup' || e.state === 'active') interruptAttack(e, false); }
+  else if (e.state === 'intro') {
+    e.stateT += dt; e._an.intro = clamp01(e.stateT / e._introDur);
+    if (e.stateT >= e._introDur) { e.invuln = false; e._an.intro = 0; setState(e, 'combat'); }
+  } else if (e.state === 'windup') windup(e, dt);
+  else if (e.state === 'active') active(e, dt, own.x, own.z, dOwn);
+  else if (e.state === 'recover') recover(e, dt);
+  if (e.removed) return;
+  const busy = e._atk && (e.state === 'windup' || e.state === 'active');
+  if (s) {
+    e.x = s.x; e.y = s.y; e.z = s.z;
+    if (!busy) e.yaw = s.yaw;
+    if (!e._atk && e.state !== 'intro' && e.state !== 'dormant') {
+      const st = s.state === 'windup' || s.state === 'active' || s.state === 'recover' || s.state === 'intro' || s.state === 'dead' ? 'combat' : s.state;
+      if (st !== e.state) { if (st === 'emerge') { e._an.pop = 1; fx('splash', { x: e.x, y: groundAt(e.x, e.z), z: e.z, scale: 1.2 }); } setState(e, st); }
+      e.hidden = s.hidden;
+      if (s.aggro !== e.aggro) { e.aggro = s.aggro; if (e.aggro) emit('enemy:aggro', { enemy: e }); }
+    }
+  }
+  updateVisual(e, dt, dOwn);
+}
+
+// =============================================================================
 // 9. EVENTS, INIT, UPDATE
 // =============================================================================
 function onKilled(p) {
@@ -2104,6 +2262,7 @@ function onKilled(p) {
 function onHit(p) {
   if (!p || p.target !== 'enemy') return;
   const e = p.enemy;
+  if (e && e._made && e._manner) e._struck = true;
   if (e && e.alive && !e.aggro && !e.removed && e._dying === false) setAggro(e);
 }
 /** Party wiped or the hero teleported: everyone calms down, heals up; temporary spawns vanish; bosses reset. */
@@ -2111,17 +2270,18 @@ function calmAll() {
   const list = G.enemies;
   for (let i = 0; i < list.length; i++) {
     const e = list[i];
-    if (e.removed || !e.alive || e._dying) continue;
+    if (e.removed || !e.alive || e._dying || e._net) continue;  // shared monsters belong to the room
     if (e.group === 'summon' || e.group === 'trial') { removeEnemy(e); continue; }
     if (e.boss) continue;
     if (e.aggro || e._atk) dropAggro(e);
     healFull(e);
   }
-  for (const id in bossRt) if (bossRt[id].fighting) resetBoss(bossRt[id]);
+  if (!coop.on) for (const id in bossRt) if (bossRt[id].fighting) resetBoss(bossRt[id]);
   hazards.releaseAll();
 }
 function requestCalm() { if (updating) calmPending = true; else calmAll(); }
 function onPhase(p) {
+  if (coop.on) return;
   const night = p && p.phase === 'night';
   for (const id in campRt) {
     const cs = campRt[id];
@@ -2163,6 +2323,7 @@ export function init(ctx) {
   on('player:teleport', requestCalm);
   on('env:phase', onPhase);
   on('env:newDay', () => { scanT = 0; });        // bosses may be back
+  townfight.init();                               // townsfolk fight back / flee (src/townfight.js)
   ready = true;
 }
 
@@ -2172,19 +2333,20 @@ export function update(dt) {
   const pp = G.player.pos, px = pp.x, py = pp.y, pz = pp.z;
   heroUp = anyHeroAlive();
   scanT -= dt;
-  if (scanT <= 0) { scanT = 0.5; scanCamps(px, pz); scanBosses(px, pz); }
+  if (scanT <= 0 && !coop.on) { scanT = 0.5; scanCamps(px, pz); scanBosses(px, pz); }
   if (warm.length) warmOne();
   updating = true;
   try {
-    bossFlow(dt, px, pz);
+    if (!coop.on) bossFlow(dt, px, pz);
     const list = G.enemies;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (e.removed || e.external) continue;      // external: another module moves it (anime/veyrhowl.js)
-      try { updateEnemy(e, dt, px, py, pz); } catch (err) { warnOnce('update failed for ' + e.defId, err); }
+      try { if (e._net) coopUpdate(e, dt); else updateEnemy(e, dt, px, py, pz); } catch (err) { warnOnce('update failed for ' + e.defId, err); }
     }
     separate(px, py, pz);
     updateHazards(dt);
+    try { townfight.update(dt, coop.on); } catch (err) { warnOnce('townfight.update', err); } // stands down and sleeps in shared rooms; cheap when nothing is near
   } finally {
     updating = false;
   }

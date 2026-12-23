@@ -47,13 +47,15 @@ export const HUNT_TUNE = {
   flinchDur: 1.0, tripDur: 4.5, toppleDur: 7.0, crashDur: 5.0, wingCrashDur: 6.0,
   openMul: 1.10,                       // damage multiplier while tripped / toppled / bound (on top of the zone)
   sneakMul: 2.5, wakeMul: 2.0,         // first hit on an unaware beast / on a sleeping one
-  cling: { plunge: 34, perBeat: 9, need: 100, decay: 4 }, // plunges onto back parts fill a topple meter
+  // plunges and vaults (a jump attack over a back) fill a topple meter; need x toppleGrowth^times. reach / up: how near and how high a
+  // back may be for a vault, hop: m/s back into the air, gap: s between two vaults
+  cling: { plunge: 36, need: 100, decay: 1.5, reach: 1.0, up: 2.4, minAir: 0.5, hop: 6.5, gap: 0.8 },
   // --- temper of the beast
   anger: { need: 0.12, growth: 1.2, decay: 0.004, dur: 70, speed: 1.15, wind: 0.85, dmg: 1.15, rest: [0.6, 1.1] },
   calmRest: [1.2, 2.2],                // pause between recovery and the next windup
   minWind: 0.42,                       // hard floor after every multiplier
   vigor: { max: 100, regen: 1.6, windedDur: 15, wind: 1.3, rec: 1.6, turn: 0.6, speed: 0.7, afterRage: true },
-  limpAt: 0.20, limpSpeed: 0.72, sleepRegen: 0.004, sleepMax: 40, forceWakeR: 4,
+  limpAt: 0.20, limpSpeed: 0.72, sleepRegen: 0.0025, sleepMax: 40, forceWakeR: 4,
   roarR: 11, cower: 0.55,
   // --- statuses ("tolls")
   toll: { need: 100, growth: 1.35, decay: 1.2,
@@ -100,7 +102,7 @@ export const BLOW_TEXT = { edge: 'Swords and glaives', haft: 'Foci, plunges, hea
 /** Status build-ups ("tolls"), one per element plus Daze. id === element (or 'daze'). */
 export const TOLLS = {
   ember: { id: 'ember', name: 'Flashover',  color: '#ff6a3d', dur: 0,   effect: 'burst',  frac: 0.030, partDmg: 420, text: 'The fire gets under the skin and goes off at once: a burst of damage that also cracks the nearest part.' },
-  rime:  { id: 'rime',  name: 'Stillfrost', color: '#7fd8ff', dur: 4.0, effect: 'hold',   mul: 1.5, text: 'Frozen mid-stride for four seconds. The blow that breaks the ice lands half again as hard.' },
+  rime:  { id: 'rime',  name: 'Stillfrost', color: '#7fd8ff', dur: 4.0, effect: 'hold',   mul: 1.5, text: 'Frozen mid-stride for four seconds. A heavy blow breaks the ice early, and that one lands half again as hard.' },
   volt:  { id: 'volt',  name: 'Lockjolt',   color: '#c18bff', dur: 5.0, effect: 'bind',   text: 'Every muscle argues with every other. It cannot move or strike for five seconds.' },
   bloom: { id: 'bloom', name: 'Drowse',     color: '#7be06a', dur: 24,  effect: 'sleep',  mul: 2.5, text: 'Pollen-heavy eyes. It lies down and sleeps until struck, and the first blow counts for two and a half.' },
   tide:  { id: 'tide',  name: 'Waterlog',   color: '#3fa7ff', dur: 26,  effect: 'slow',   speed: 0.78, wind: 1.15, vigor: 2, text: 'Soaked to the marrow: slower on its feet, slower to strike and twice as quick to tire.' },
@@ -127,7 +129,7 @@ export const PERKS = {
   hush:      { name: 'Soft Tread',      text: (v) => 'Beasts notice you from ' + Math.round(v * 100) + '% less far away.' },
   lowDmg:    { name: 'Back to the Wall', text: (v) => pct(v) + ' damage while below 40% HP.' },
   resistAll: { name: 'Weatherproof',    text: (v) => pct(v) + ' resistance to every element.' },
-  cling:     { name: 'Burr-fingered',   text: (v) => 'Plunges onto a back build topple ' + Math.round(v * 100) + '% faster.' },
+  cling:     { name: 'Burr-fingered',   text: (v) => 'Plunges and vaults onto a back build topple ' + Math.round(v * 100) + '% faster.' },
   tools:     { name: 'Deep Pockets',    text: (v) => 'Carry ' + v + ' more of every restocked tool.' },
   gall:      { name: 'Lucky Lantern',   text: (v) => pct(v) + ' chance of a gall when gleaning.' },
 };
@@ -312,7 +314,7 @@ export const BEASTS = {
     speed: { walk: 2.6, run: 7.5, turn: 1.6 },
     areas: ['furrowfield', 'windmill_lea'], lair: 'stonefall_green', camp: 'wf_windmill', feedAt: 'furrowfield',
     senses: { sight: 20, cone: 1.9, hear: 7, forget: 14 }, mood: 'defends',   // 'defends' warns first | 'hunts' attacks on sight | 'ignores' until struck
-    look: 'A badger-mole the size of a hay wagon. Low wedge head with a shovel-shaped bone plate over the snout, tiny amber eyes, velvet star-shaped nose. The whole back is living thatch: straw, moss, poppies and one small confused apple sapling. Enormous spade forepaws, short bowed hindlegs, a stub of a tail it is embarrassed about. Sky-splinters stick out of the thatch like garden canes.',
+    look: 'An old field-digger the size of a hay wagon. Low wedge head with a shovel-shaped bone plate over the snout, tiny amber eyes, velvet star-shaped nose. The whole back is living thatch: straw, moss, poppies and one small confused apple sapling. Enormous spade forepaws, short bowed hindlegs, a stub of a tail it is embarrassed about. Sky-splinters stick out of the thatch like garden canes.',
     palette: { hide: '#7a5a44', belly: '#d8bd94', plate: '#e8dcc0', thatch: '#c9a24a', moss: '#6fae4a', flower: '#e8574a', claw: '#f0e4c8', nose: '#d98a8a', eye: '#ffb84a', gall: '#8fe06a' },
     voice: { base: 74, formant: 420, rough: 0.55, len: 1.5, shape: 'bellow' }, music: 'hunt_vale',
     rig: { plan: 'quadruped', gait: 'amble', hip: 1.25, stride: 1.7, bob: 0.10,
@@ -340,7 +342,7 @@ export const BEASTS = {
       atk('triple_swipe', 'Harrowing', 'swipe', { weight: 3, range: [0, 6], wind: 0.8, act: 1.5, rec: 1.7, cd: 9, dmg: 0.85, tire: 10, gate: { rage: true }, ops: [{ t: 0, op: 'arc', at: 'body', range: 5.4, arc: 140 * T, step: 1.2 }, { t: 0.6, op: 'arc', at: 'body', range: 5.4, arc: 140 * T, step: 1.2 }, { t: 1.3, op: 'arc', at: 'body', range: 6.2, arc: 170 * T, dmg: 1.2 }], tell: 'Both ears flat, breath like a bellows: three passes, the last one wide.', answer: 'Back out of the first, stay out for the third, then walk straight in.' }),
       atk('thatch_shake', 'Thatch Shake', 'shake', { weight: 2, range: [0, 12], face: 'any', wind: 1.0, act: 0.9, rec: 1.2, cd: 14, dmg: 0.6, element: 'bloom', tire: 6, ops: [{ t: 0, op: 'rain', at: 'body', n: 6, radius: 2.3, spreadR: 7, gap: 0.12, delay: 0.8 }], tell: 'Shivers from the nose back. Straw stands on end.', answer: 'Clumps fall in a ring around it. Close in, right against the ribs, is dry.' }),
     ],
-    chains: [{ seq: ['snout_swipe', 'rump_bump'], p: 0.3 }, { seq: ['sod_fling', 'furrow_charge'], p: 0.25, rage: true }],
+    chains: [{ seq: ['snout_swipe', 'spade_slam'], p: 0.3 }, { seq: ['sod_fling', 'furrow_charge'], p: 0.25, rage: true }],
     habits: ['graze', 'scratch', 'dig'], feed: { item: 'turnips it has clearly stolen', heal: 0 },
     signs: { print: 'A paw print you could bathe a dog in, edges still crumbling.', mark: 'A gatepost, scratched to splinters at exactly itching height.', shed: 'A tussock of thatch with a live poppy in it.', feed: 'A trench of pulled turnips. The small ones have been left, sorted by size.' },
     drops: {
@@ -438,7 +440,7 @@ export const BEASTS = {
       atk('lure_flash', 'Lure Flash', 'cast', { weight: 2, range: [3, 15], half: 0.8, wind: 1.1, rec: 1.4, cd: 16, dmg: 0.2, tire: 8, ops: [{ t: 0, op: 'flash', at: 'feature:lure', range: 16, arc: 120 * T, stun: 1.6 }], tell: 'The lantern dims to nothing. Everything else gets very interested.', answer: 'Turn your back, or get behind it. Do not look at the pretty light.' }),
       atk('body_slam', 'Belly Flop', 'body', { weight: 2, range: [3, 10], half: 0.6, wind: 1.0, act: 0.55, rec: 2.0, cd: 11, dmg: 1.4, element: 'tide', heavy: true, knock: 8, tire: 12, flip: { p: 0.65, dur: 2.4 }, ops: [{ t: 0, op: 'leap', air: 0.5, lock: 0.5, radius: 3.8, maxDist: 8, height: 1.8 }, { t: 0.5, op: 'line', at: 'body', length: 7, width: 5.4 }], tell: 'Rocks backward and lifts both hands, like a diver.', answer: 'It lands belly-up more often than not. Be standing beside that.' }),
       atk('submerge', 'Something in the Mud', 'burrow', { weight: 2, range: [6, 32], face: 'any', wind: 1.0, act: 3.2, rec: 1.6, cd: 20, dmg: 1.9, element: 'tide', heavy: true, knock: 9, tire: 14, gate: { below: 0.80 }, ops: [{ t: 0, op: 'burrow', speed: 8, dur: 2.5, lock: 0.75, radius: 4.4, lure: true }], tell: 'Sinks. A small teal light comes bobbing up out of the mud, looking lost.', answer: 'The light is the mouth. Lead it to a pool and give it a shock.' }),
-      atk('frenzy_thrash', 'Frenzy', 'tail', { weight: 3, range: [0, 7], face: 'any', wind: 0.85, act: 1.9, rec: 1.9, cd: 13, dmg: 0.95, tire: 14, gate: { rage: true }, ops: [{ t: 0, op: 'arc', at: 'body', range: 6.6, arc: 110 * T }, { t: 0.75, op: 'arc', at: 'body', range: 8.4, arc: 200 * T, yaw: Math.PI, grounded: true }, { t: 1.6, op: 'circle', at: 'body', radius: 6.2, dmg: 1.2 }], tell: 'Frills snap wide open: bite, tail, then everything at once.', answer: 'Leave after the tail. Come back when it is catching its breath.' }),
+      atk('frenzy_thrash', 'Reedbreaker', 'tail', { weight: 3, range: [0, 7], face: 'any', wind: 0.85, act: 1.9, rec: 1.9, cd: 13, dmg: 0.95, tire: 14, gate: { rage: true }, ops: [{ t: 0, op: 'arc', at: 'body', range: 6.6, arc: 110 * T }, { t: 0.75, op: 'arc', at: 'body', range: 8.4, arc: 200 * T, yaw: Math.PI, grounded: true }, { t: 1.6, op: 'circle', at: 'body', radius: 6.2, dmg: 1.2 }], tell: 'Frills snap wide open: bite, tail, then everything at once.', answer: 'Leave after the tail. Come back when it is catching its breath.' }),
       atk('tidal_belch', 'Tidal Belch', 'beam', { weight: 3, range: [5, 22], half: 0.7, wind: 1.1, act: 1.3, rec: 1.8, cd: 15, dmg: 1.5, element: 'tide', heavy: true, knock: 7, tire: 14, gate: { below: 0.65 }, ops: [{ t: 0, op: 'beam', at: 'head', length: 22, width: 2.8, sweep: 1.2, dur: 1.2, tick: 0.3 }], tell: 'Inhales. The nearest pond gets noticeably shallower.', answer: 'Run the way the head is not turning, or go in under the chin.' }),
     ],
     chains: [{ seq: ['mud_spit', 'body_slam'], p: 0.3 }, { seq: ['lure_flash', 'jaw_snap'], p: 0.7 }],
@@ -608,7 +610,7 @@ export const BEASTS = {
       story: 'Orrin has a theory. The temple builders needed the great dome level, and there is no level long enough, so they grew one: something patient on four legs that would always know which way was down. Then the floor it was measuring fell out of the sky. Orrin says that when it is quelled and the light goes soft, it stoops, sets its weight on the ground at the exact centre of the Crown, and does not move until morning.' },
   },
 
-  // =========================================================================== Apex - Hollowhart
+  // =========================================================================== Lodestar - Hollowhart
   hollowhart: {
     id: 'hollowhart', name: 'Hollowhart', short: 'Hollowhart', epithet: 'The window that learned to run', tier: 4, level: 30, biome: 'crown',
     element: 'lumen', elem: { ember: 1.0, rime: 1.0, volt: 1.0, bloom: 1.0, tide: 1.0, lumen: 1.0 }, best: [],
@@ -643,7 +645,7 @@ export const BEASTS = {
       ashfall_verge:      { element: 'ember', best: ['rime', 'tide'],  name: 'Cinder Coat',  signature: 'sig_kiln',     line: 'Ash settles on its back, and each flake lights.' },
       own: 0.35, bestMul: 1.35, other: 0.95,
     },
-    phases: [{ below: 0.66, move: true }, { below: 0.33, move: true, last: 'crownshadow_shelf' }],
+    phases: [{ below: 0.80, move: true }, { below: 0.58, move: true }, { below: 0.36, move: true }],   // four grounds, four coats; the limp home is the fifth walk
     gauge: null,
     attacks: [
       atk('antler_sweep', 'Antler Sweep', 'swipe', { weight: 4, range: [0, 7], wind: 0.75, rec: 1.0, cd: 3, dmg: 1.2, heavy: true, tire: 5, ops: [{ t: 0, op: 'arc', at: 'body', range: 7.4, arc: 160 * T }], tell: 'Bows, courteously, to one side.', answer: 'Return the bow: under the antlers and past the neck.' }),
@@ -652,7 +654,7 @@ export const BEASTS = {
       atk('back_kick', 'Backward Glance', 'kick', { weight: 3, range: [0, 6], face: 'rear', half: 0.9, wind: 0.65, rec: 0.9, cd: 4, dmg: 1.3, knock: 11, tire: 5, ops: [{ t: 0, op: 'arc', at: 'rear', fwd: 1.6, range: 5.6, arc: 100 * T, yaw: Math.PI }], tell: 'Looks over its shoulder. It is not looking at the view.', answer: 'Be beside the hip when it looks.' }),
       atk('tail_comet', 'Tail Comet', 'tail', { weight: 3, range: [0, 11], face: 'any', wind: 0.95, act: 0.6, rec: 1.2, cd: 7, dmg: 1.2, element: 'lumen', knock: 8, tire: 7, ops: [{ t: 0, op: 'arc', at: 'body', range: 9, arc: 220 * T, yaw: Math.PI, grounded: true }, { t: 0.2, op: 'shoot', at: 'tail', n: 3, spread: 0.5, gap: 0, speed: 15, radius: 0.5, life: 2, homing: 0.6, visual: 'starBolt' }], tell: 'The plume brightens from the root to the tip.', answer: 'Jump the tail, then let the three sparks chase you in a curve.' }),
       atk('bound', 'Bound', 'leap', { weight: 3, range: [8, 26], wind: 0.9, act: 1.0, rec: 1.5, cd: 10, dmg: 1.8, heavy: true, knock: 9, tire: 11, stuck: 0.6, ops: [{ t: 0, op: 'leap', air: 0.9, lock: 0.32, radius: 5.2, maxDist: 26, height: 8 }], tell: 'Every star on its flank gathers at the haunches.', answer: 'Wait for the mark to stop. Then do not be on it.' }),
-      atk('starfall', 'Window, Open', 'cast', { weight: 2, range: [0, 30], face: 'any', wind: 1.1, act: 2.0, rec: 1.4, cd: 14, dmg: 1.1, element: 'lumen', tire: 10, gate: { below: 0.85 }, ops: [{ t: 0, op: 'rain', at: 'hero', n: 9, radius: 2.8, spreadR: 9, gap: 0.2, delay: 0.85 }], tell: 'Lowers its head so the ring faces the ground. Things fall through it.', answer: 'Under the beast there is no window. Go there.' }),
+      atk('starfall', 'Window, Open', 'cast', { weight: 2, range: [0, 30], face: 'any', wind: 1.1, act: 2.0, rec: 1.4, cd: 14, dmg: 1.1, element: 'lumen', tire: 10, gate: { below: 0.85 }, ops: [{ t: 0, op: 'rain', at: 'hero', n: 9, radius: 2.8, spreadR: 9, gap: 0.2, delay: 0.85, clear: 4.5 }], tell: 'Lowers its head so the ring faces the ground. Things fall through it.', answer: 'Under the beast there is no window. Go there.' }),
       atk('hollowing', 'The Hollowing', 'beam', { weight: 3, range: [0, 22], face: 'any', wind: 1.2, act: 2.5, rec: 2.2, cd: 24, dmg: 2.1, element: 'lumen', heavy: true, tire: 20, gate: { below: 0.66 }, ops: [{ t: 0, op: 'pull', at: 'front', fwd: 3, radius: 18, strength: 6.2, dur: 2.1, then: 7.5 }], tell: 'The stars in the window begin to move outward. No: you are moving in.', answer: 'Sprint straight away from it. If that fails, dodge through the moment it closes.' }),
       atk('sig_eclipse', 'Eclipse Step', 'leap', { weight: 4, range: [5, 28], face: 'any', wind: 1.0, act: 2.4, rec: 1.7, cd: 16, dmg: 1.4, element: 'lumen', heavy: true, tire: 14, gate: { weather: 'lumen' }, ops: [{ t: 0, op: 'leap', air: 0.6, lock: 0.3, radius: 4.2, maxDist: 20, height: 1, blink: true }, { t: 0.85, op: 'leap', air: 0.6, lock: 0.3, radius: 4.2, maxDist: 20, height: 1, blink: true }, { t: 1.7, op: 'leap', air: 0.6, lock: 0.3, radius: 4.8, maxDist: 20, height: 1, blink: true, dmg: 1.2 }], tell: 'Goes out like a lamp. Three times.', answer: 'It comes back where the ring of light is brightest. Same beat each time.' }),
       atk('sig_skirl', 'Skirl', 'roar', { weight: 4, range: [0, 20], face: 'any', wind: 1.1, act: 1.8, rec: 1.7, cd: 16, dmg: 1.2, element: 'volt', heavy: true, tire: 14, gate: { weather: 'volt' }, ops: [{ t: 0, op: 'ring', at: 'body', r0: 2, speed: 14, maxR: 20, width: 1.5, grounded: true }, { t: 0.4, op: 'rain', at: 'hero', n: 5, radius: 2.6, spreadR: 6, gap: 0.24, delay: 0.7 }], tell: 'Calls, and the hill calls back in a higher key.', answer: 'Jump the ring, then keep walking while the bolts look for you.' }),
@@ -660,7 +662,7 @@ export const BEASTS = {
       atk('sig_kiln', 'Kiln Wind', 'flap', { weight: 4, range: [0, 18], half: 1.0, wind: 1.1, act: 1.2, rec: 1.7, cd: 16, dmg: 1.4, element: 'ember', heavy: true, tire: 14, gate: { weather: 'ember' }, ops: [{ t: 0, op: 'arc', at: 'body', range: 14, arc: 110 * T }, { t: 0.3, op: 'pools', at: 'front', fwd: 8, n: 5, spread: 8, radius: 2.4, dur: 7, tick: 0.8, dmg: 0.25 }], tell: 'Shakes its mane and the ash in it wakes up.', answer: 'Behind it is cool. Rime puts the puddles out.' }),
       atk('last_light', 'Last Light', 'charge', { weight: 5, range: [0, 30], face: 'any', wind: 1.2, act: 3.4, rec: 2.8, cd: 26, dmg: 1.5, element: 'lumen', heavy: true, knock: 10, tire: 24, gate: { rage: true, below: 0.33 }, ops: [{ t: 0, op: 'charge', dist: 18, speed: 19, width: 3.8, steer: 0.1 }, { t: 1.15, op: 'charge', dist: 18, speed: 20, width: 3.8, steer: 0.1, retarget: true }, { t: 2.3, op: 'leap', air: 0.9, lock: 0.3, radius: 6.0, maxDist: 24, height: 9, dmg: 1.9 }], tell: 'It looks at the Crown, then at you, and decides.', answer: 'Pass, pass, fall. Then it lies there a while, breathing. So may you.' }),
     ],
-    chains: [{ seq: ['antler_sweep', 'back_kick'], p: 0.3 }, { seq: ['bound', 'antler_sweep', 'rearing_hooves'], p: 0.3, rage: true }, { seq: ['hart_charge', 'tail_comet'], p: 0.3 }],
+    chains: [{ seq: ['antler_sweep', 'rearing_hooves'], p: 0.3 }, { seq: ['bound', 'antler_sweep', 'rearing_hooves'], p: 0.3, rage: true }, { seq: ['hart_charge', 'tail_comet'], p: 0.3 }],
     habits: ['survey', 'graze', 'gaze'], feed: { item: 'nothing you can see; it chews, though', heal: 0.02 },
     signs: { print: 'A hoofprint made of light. It goes out while you are looking at it.', mark: 'A tree with a slice of night sky where the bark has been rubbed away.', shed: 'A strip of velvet from the antlers. It weighs slightly less than nothing.', feed: 'A ring of grass standing perfectly still in the wind.' },
     drops: {
@@ -675,8 +677,8 @@ export const BEASTS = {
 
 /** Order used by every list (Field Book, slate). */
 export const BEAST_IDS = ['thatchback', 'cairnram', 'skulk', 'kilnback', 'hushwing', 'stilter', 'hollowhart'];
-export const TIER_NAMES = { 1: 'Trail Mark I', 2: 'Trail Mark II', 3: 'Trail Mark III', 4: 'Trail Mark Apex' };
-export const TIER_SHORT = { 1: 'I', 2: 'II', 3: 'III', 4: 'Apex' };
+export const TIER_NAMES = { 1: 'Trail Mark I', 2: 'Trail Mark II', 3: 'Trail Mark III', 4: 'Trail Mark Lodestar' };
+export const TIER_SHORT = { 1: 'I', 2: 'II', 3: 'III', 4: 'Lodestar' };
 
 // -----------------------------------------------------------------------------
 // 4. MATERIALS (registered into ITEMS: type 'material', never sold in shops)
@@ -1026,7 +1028,7 @@ export const MARKS = [
   { mark: 1, name: 'Trail Mark I',    need: [], text: 'You have a lamp, a blade and permission to make things worse.' },
   { mark: 2, name: 'Trail Mark II',   need: ['w_furrow', 'w_masonry'], text: 'The captain has stopped checking your bootlaces.' },
   { mark: 3, name: 'Trail Mark III',  need: ['w_wrong_lamp', 'w_crockery'], text: 'Somebody has named a sandwich after you at the Kettle.' },
-  { mark: 4, name: 'Trail Mark Apex', need: ['w_no_sound', 'w_out_of_true'], text: 'Verrow turns the slate round. There was writing on the back the whole time.' },
+  { mark: 4, name: 'Trail Mark Lodestar', need: ['w_no_sound', 'w_out_of_true'], text: 'Verrow turns the slate round. There was writing on the back the whole time.' },
 ];
 
 /** Posted writs: two a day, any beast already quelled, one modifier each. rolled by huntgear.postedWrits(day). */
@@ -1081,7 +1083,7 @@ export const HUNT_TEXT = {
   tabs: { writs: 'Writs', kettle: 'Kettle', belt: 'Belt', gallwork: 'Gallwork', harness: 'Harness', book: 'Field Book' },
   intro: 'Pieces of the fallen sky lodge in things. In a lamp they make a Waylamp; in a rock, a shrine. In an animal they make a gall, and the animal gets very large and very unhappy. A writ asks you to go and take it out.',
   accept: 'Take the writ', setOut: 'Set out', abandon: 'Give up the writ', abandonAsk: 'Give up this writ? You keep what you have gathered.', repeat: 'Take it again',
-  lockedMark: (n) => 'Needs ' + (TIER_NAMES[n] || ''), lockedDone: (name) => 'First finish "' + name + '"', nightOnly: 'After dark only', hardGoing: 'Hard going at your level',
+  lockedMark: (n) => 'Needs ' + (TIER_NAMES[n] || ''), lockedDone: (name) => 'First finish "' + name + '"', nightOnly: 'After dark only', waitDark: 'Nothing here by daylight. Set out from the slate, or wait for dark.', hardGoing: 'Hard going at your level',
   accepted: (n) => 'Writ taken: ' + n, firstFire: (n) => 'Light the ' + n + ' and you can set straight out to it from now on.', fireLit: (n) => n + ' is lit', restocked: 'Belt refilled',
   signRead: { print: 'You read the print', mark: 'You read the mark', shed: 'You pocket what it shed', feed: 'You study its leavings' },
   revealed: (n) => n + ' found: the Lampward points the way', lost: 'It has slipped away. The Lampward gutters.', sees: 'It has seen you', unaware: 'It has not noticed you',
@@ -1103,6 +1105,7 @@ export const HUNT_TEXT = {
     'Every sign you read is a sign you never have to read again: the Field Book remembers.',
     'If your blade skids, stop and hone. If it still skids, you are hitting the wrong end.',
     'Read the coat, not the beast.',
+    'Jump at its back and strike. A few of those and it sits down to think about it.',
   ],
 };
 
@@ -1138,7 +1141,7 @@ export function fightStats(writId, mod, out) {
   o.hp = Math.round(b.hp * k * (w.hard ? h.hp : 1) * (w.hpMul || 1) * (set.hp || 1));
   o.atk = Math.round(b.atk * (lift > 0 ? 1 + lift * 0.045 : 1) * (w.hard ? h.atk : 1));
   o.def = Math.round(b.def * (lift > 0 ? 1 + lift * 0.03 : 1));
-  o.xp = Math.round(b.xp * k * (w.hard ? h.xp : 1));
+  o.xp = 0;   // heroes have no levels (GEAR.md); beasts pay in parts and materials
   return o;
 }
 

@@ -8,7 +8,7 @@ All limits come from the game's own `data.js` / `core.js` through `server/rules.
 
 ```js
 import { attach } from './server/index.mjs';                    // inside another node:http server that serves the page
-const coop = attach(httpServer, { log: console.log });          // opts: path '/ws', lan false, hosts [], sandbox false, maxRooms 64, maxLinks 256, maxPerIp 64
+const coop = attach(httpServer, { log: console.log });          // opts: path '/ws', lan false, hosts [], sandbox false, maxRooms 64, maxLinks 96, maxPerIp 16, roomsPerIp 3, idleMs 30 min, ipOf
 coop.stats(); coop.close();                                     // only upgrades for `path` are touched; other 'upgrade' listeners keep working
 ```
 
@@ -34,7 +34,12 @@ addresses with `--lan`, plus `hosts`). No extensions. Text frames are JSON objec
 The first message must be `make`, `join` or `back`, within 15 s. One connection = one seat; open a new socket for the next room.
 
 Close codes: `1000` left (seat freed at once) · `1001` server closing · `1008/1009` flood / too big · `4000` no room chosen ·
-`4001` this seat was opened somewhere else (do not reconnect) · `4003` thrown out for bad messages (seat gone). Any other end keeps the seat 60 s.
+`4001` this seat was opened somewhere else (do not reconnect) · `4002` removed by the one who looks after the room (barred for ten minutes) ·
+`4003` thrown out for bad messages (seat gone) · `4004` nobody moved, spoke or fought in the room for 30 minutes, so it closed. Any other end keeps the seat 60 s.
+
+**Addresses.** With `ipOf` (a hosted server behind its gateway) only the address the gateway reports counts; a connection without a valid one is
+refused with 400 and never counted under the gateway's own address. IPv6 addresses count per /64. One address may hold `maxPerIp` connections and
+open `roomsPerIp` rooms; more answer `no busy`.
 
 ### Client → server, before a seat
 
@@ -50,11 +55,16 @@ Close codes: `1000` left (seat freed at once) · `1001` server closing · `1008/
   A hero missing here cannot act, hit or be shown: send `prof` again after an unlock, level-up, upgrade or gear change.
 * `open`: boss ids this player's own story allows right now (`checkCond(def.requires)` and respawn days).
 
-`no { code, m }`: `code` = `full · room · pass · version · rate · busy · seat · seated · chat · call`, `m` = a sentence to show. The socket stays open.
+`no { code, m }`: `code` = `full · room · pass · version · rate · busy · shut · seat · seated · chat · call`, `m` = a sentence to show. The socket stays open.
+Room codes are 8 letters from `NET.CODE_ALPHABET`.
 
 ### `welcome`
 
-`{ v, room, lock, you (slot 0–7), seat (secret, keep in sessionStorage), hold (ms), now (room clock ms), sandbox, at: [x,y,z], players: [card], env, owed: [kill | camp messages] }`
+`{ v, room, lock, shut, you (slot 0–7), seat (secret, keep in sessionStorage), hold (ms), now (room clock ms), sandbox, at: [x,y,z], players: [card], env, owed: [kill | camp messages] }`
+
+**The one who looks after the room** (`host`) may send `remove { p }` (closes that player with 4002 and bars their address for ten minutes) and
+`door { shut?, fresh? }`: `shut` 1 lets nobody new join (seated players and their `back` keep working), `fresh` 1 gives the room a new code so the old
+one stops working. Everyone hears `door { room, shut }`: keep the new code for `back`. 1 per second, shared with `remove`.
 
 *card* = `{ p slot, n name, l: [[heroIndex, level, weaponId | null]], h heroIndex, x, y, z, idle? 1 }`. After `welcome` come a `mob` for every group nearby.
 Everything known before a `welcome` (monsters, players) is to be thrown away: it always describes the whole state.

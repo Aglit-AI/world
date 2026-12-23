@@ -6,7 +6,7 @@
 // =============================================================================
 
 export const GAME = {
-  title: 'Aglit World',
+  title: 'Aglitica',
   subtitle: 'Shards of the Hollow Sky',
   version: '1.0.0',
   saveVersion: 1,
@@ -405,7 +405,7 @@ export const WORLD = {
   seed: 20261,
   islandInner: 455, islandOuter: 580,     // coast falloff band (distance from centre, after warp)
   peak: { x: -40, z: -360, height: 204 }, // summit of Mount Halcyon
-  spawn: { x: -18, z: 312, yaw: Math.PI }, // new-game start, facing north
+  spawn: { x: -18.6, z: 323, yaw: 3.2 }, // new-game start: on Lamp Lane, looking up it to the Warden Hall
   titleCam: { x: -28, z: 372, radius: 80, height: 30, speed: 0.045 }, // where the title cast stands (anime/titlecast.js); a slow orbit until it is ready
 };
 
@@ -413,26 +413,40 @@ export const WORLD = {
 // world.js builds meshes + colliders from this list (kind decides the look), free to add fences/lamps/props.
 export const VILLAGE = {
   id: 'lanternrest', name: 'Lanternrest', x: -20, z: 300, radius: 62, groundY: 10,
+  // Where people walk: [x, z] points and half the paved width. Lamp Lane runs from the south field up to the Warden Hall; the rest leave it.
+  // world.js paves these, core.js reads them for footsteps, and the trails outside (world.js ROADS) join their ends.
+  lanes: [
+    { id: 'lamp', w: 2.5, pts: [[-9.5, 352], [-13, 344], [-17, 334.5], [-19, 324], [-18.4, 314], [-20, 304], [-20.6, 294], [-19.6, 285], [-19.4, 279]] },
+    { id: 'north', w: 1.8, pts: [[-18, 282.5], [-10, 277.6], [-6.6, 270], [-6.4, 262], [-8, 250]] },
+    { id: 'east', w: 2.0, pts: [[-19, 297], [-10, 295], [3, 294.4], [12, 297.6], [25, 301.2]] },
+    { id: 'west', w: 2.0, pts: [[-20, 306], [-27, 309.4], [-38, 310.2], [-49, 308]] },
+    { id: 'star', w: 1.4, pts: [[11, 297.6], [12.2, 308], [8, 316], [6.4, 320.5]] },
+    { id: 'post', w: 1.4, pts: [[-14, 341], [-19.5, 345], [-24, 345.6]] },
+  ],
+  greens: [{ x: -20, z: 299.5, r: 6.6 }, { x: -26.5, z: 301, r: 3.4 }, { x: -13, z: 288, r: 3.2 }, { x: -13, z: 304, r: 3.0 }, { x: -19.6, z: 279.6, r: 4.2 }],   // where a lane widens to a small square
   buildings: [
-    { id: 'elder_hall', kind: 'hall',    x: -20, z: 262, yaw: 0,      w: 16, d: 11, h: 6.0, roof: '#d9603f', wall: '#fff1d6', trim: '#8a5a3c', sign: 'Warden Hall' },
-    { id: 'kettle_inn', kind: 'inn',     x: -52, z: 292, yaw: 1.57,   w: 12, d: 10, h: 5.0, roof: '#3f9ad9', wall: '#fff6e6', trim: '#6b4a3a', sign: 'The Simmering Kettle' },
-    { id: 'smithy',     kind: 'smithy',  x: 12,  z: 290, yaw: -1.57,  w: 10, d: 9,  h: 4.4, roof: '#5a5a6e', wall: '#e6d8c8', trim: '#3a3a48', sign: 'Flint & Daughter' },
-    { id: 'starwell',   kind: 'tower',   x: 14,  z: 328, yaw: 0,      w: 9,  d: 9,  h: 11,  roof: '#6f5fd0', wall: '#eee6ff', trim: '#4a3f8a', sign: 'Starwell Observatory' },
-    { id: 'house_a',    kind: 'house',   x: -56, z: 322, yaw: 0.6,    w: 9,  d: 8,  h: 4.2, roof: '#e0a03a', wall: '#fff1d6', trim: '#8a5a3c' },
-    { id: 'house_b',    kind: 'house',   x: -34, z: 340, yaw: 0.1,    w: 8,  d: 8,  h: 4.2, roof: '#5fb86a', wall: '#fff6e6', trim: '#6b4a3a' },
-    { id: 'house_c',    kind: 'house',   x: -8,  z: 346, yaw: -0.2,   w: 9,  d: 7,  h: 4.0, roof: '#d9603f', wall: '#fbead0', trim: '#8a5a3c' },
-    { id: 'house_d',    kind: 'house',   x: -62, z: 266, yaw: 1.2,    w: 8,  d: 7,  h: 4.0, roof: '#d0609a', wall: '#fff1d6', trim: '#6b4a3a' },
-    { id: 'house_e',    kind: 'house',   x: 24,  z: 262, yaw: -0.9,   w: 9,  d: 8,  h: 4.2, roof: '#3fb8b0', wall: '#fff6e6', trim: '#6b4a3a' },
+    { id: 'elder_hall', kind: 'hall',    x: -19, z: 268, yaw: 0.04,   w: 16, d: 11, h: 6.0, roof: '#d9603f', wall: '#fff1d6', trim: '#8a5a3c', sign: 'Warden Hall' },
+    { id: 'kettle_inn', kind: 'inn',     x: -35, z: 300, yaw: 1.57,   w: 12, d: 10, h: 5.0, roof: '#3f9ad9', wall: '#fff6e6', trim: '#6b4a3a', sign: 'The Simmering Kettle' },
+    { id: 'smithy',     kind: 'smithy',  x: -5,  z: 286.6, yaw: -1.45, w: 10, d: 9, h: 4.4, roof: '#5a5a6e', wall: '#e6d8c8', trim: '#3a3a48', sign: 'Flint & Daughter' },
+    { id: 'starwell',   kind: 'tower',   x: 14,  z: 328, yaw: -2.0,   w: 9,  d: 9,  h: 11,  roof: '#6f5fd0', wall: '#eee6ff', trim: '#4a3f8a', sign: 'Starwell Observatory' },
+    { id: 'house_a',    kind: 'house',   x: -32.5, z: 333.5, yaw: 1.75, w: 9, d: 8, h: 4.2, roof: '#e0a03a', wall: '#fff1d6', trim: '#8a5a3c' },
+    { id: 'house_b',    kind: 'house',   x: -30.6, z: 320, yaw: 1.42, w: 8,  d: 8,  h: 4.2, roof: '#5fb86a', wall: '#fff6e6', trim: '#6b4a3a' },
+    { id: 'house_c',    kind: 'house',   x: -9.2, z: 322, yaw: -1.72, w: 9,  d: 7,  h: 4.0, roof: '#d9603f', wall: '#fbead0', trim: '#8a5a3c' },
+    { id: 'house_d',    kind: 'house',   x: -33, z: 283.6, yaw: 1.22, w: 8,  d: 7,  h: 4.0, roof: '#d0609a', wall: '#fff1d6', trim: '#6b4a3a' },
+    { id: 'house_e',    kind: 'house',   x: 9,   z: 287.6, yaw: 0.12, w: 9,  d: 8,  h: 4.2, roof: '#3fb8b0', wall: '#fff6e6', trim: '#6b4a3a' },
+    { id: 'house_f',    kind: 'house',   x: -6.6, z: 336.5, yaw: -1.2, w: 8, d: 7,  h: 4.0, roof: '#5a5a6e', wall: '#fbead0', trim: '#6b4a3a' },
+    { id: 'house_g',    kind: 'house',   x: 2.6, z: 306, yaw: 2.98,   w: 8,  d: 7,  h: 4.0, roof: '#d0609a', wall: '#fff6e6', trim: '#8a5a3c' },
+    { id: 'loomhouse',  kind: 'loomhouse', x: -8.6, z: 304, yaw: -1.6, w: 6.4, d: 4.8, h: 3.3, roof: '#8c5e8a', wall: '#e6d8c8', trim: '#6b4a3a' },
     { id: 'post',       kind: 'watchpost', x: -22, z: 352, yaw: 3.14, w: 6,  d: 6,  h: 7.5, roof: '#d9603f', wall: '#e6d8c8', trim: '#8a5a3c', sign: 'Warden Post' },
-    { id: 'stall_a',    kind: 'stall',   x: -40, z: 302, yaw: 1.57,   w: 4,  d: 3,  h: 2.6, roof: '#ffd84a', wall: '#c9a06a', trim: '#8a5a3c' },
-    { id: 'stall_b',    kind: 'stall',   x: -2,  z: 318, yaw: -2.2,   w: 4,  d: 3,  h: 2.6, roof: '#ff8fb0', wall: '#c9a06a', trim: '#8a5a3c' },
-    { id: 'well',       kind: 'well',    x: -32, z: 316, yaw: 0,      w: 3,  d: 3,  h: 2.4, roof: '#8a5a3c', wall: '#b8b4c8', trim: '#6b4a3a' },
+    { id: 'stall_a',    kind: 'stall',   x: -28.4, z: 291, yaw: 1.3,  w: 4,  d: 3,  h: 2.6, roof: '#ffd84a', wall: '#c9a06a', trim: '#8a5a3c' },
+    { id: 'stall_b',    kind: 'stall',   x: -12.8, z: 312.6, yaw: -1.6, w: 4, d: 3, h: 2.6, roof: '#ff8fb0', wall: '#c9a06a', trim: '#8a5a3c' },
+    { id: 'well',       kind: 'well',    x: -24, z: 297.4, yaw: 0.5,  w: 3,  d: 3,  h: 2.4, roof: '#8a5a3c', wall: '#b8b4c8', trim: '#6b4a3a' },
   ],
   // Fixed service props (quests.js creates interactables here; world.js leaves these spots clear).
   props: {
-    loom:      { x: -20, z: 300 },   // the Skyloom, centre of the plaza
-    cookpot:   { x: -44, z: 296 },   // outside the Simmering Kettle
-    anvil:     { x: 5,   z: 292 },   // outside the smithy
+    loom:      { x: -8.8, z: 304, yaw: -1.6 },   // the Skyloom, under its own roof beside the square
+    cookpot:   { x: -27.4, z: 304.4 },           // outside the Simmering Kettle
+    anvil:     { x: -11.2, z: 285.6, yaw: -1.45 }, // under the smithy's lean-to
     starAltar: { x: 6,   z: 322 },   // in front of the Starwell
     board:     { x: -24, z: 344 },   // commission board by the Warden Post
   },
@@ -528,7 +542,7 @@ export const SKILL_UPGRADE = [
   { glint: 5000, items: [['insight_scroll', 6], ['crown_fragment', 1]] },
 ];
 
-// The Skyloom in the village plaza: offer Hollow Shards to weave new stamina.
+// The Skyloom in its open house by the village square: offer Hollow Shards to weave new stamina.
 // Every `perLevel` shards offered = one loom level.
 export const LOOM = {
   perLevel: 5, maxLevel: 12, staminaPerLevel: 8,

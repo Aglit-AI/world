@@ -2,8 +2,8 @@
 // Lumenreach: Shards of the Hollow Sky — quests.js
 // Quest state machine, NPC entities, dialogue runner, landmark interactions
 // (Waylamps, chests, Hollow Shards, Resonance Shrines, gather nodes, service
-// props, quest objects), loot pickups, shops, cooking, upgrades, Star Call and
-// commissions. Logic only: no DOM. Meshes come from G.sys.world.makeProp and
+// props, quest objects), loot pickups, shops, cooking, upgrades and
+// commissions (no wishing: CONTRACT.md NO WISHES). Logic only: no DOM. Meshes come from G.sys.world.makeProp and
 // G.sys.player.buildHumanoid (tiny toon fallbacks keep the game playable if
 // either is missing). See CONTRACT.md §10.8.
 // =============================================================================
@@ -19,7 +19,7 @@ import {
 } from './core.js';
 import {
   HEROES, WEAPONS, RELICS, ITEMS, RECIPES, SHOPS, NPCS, DIALOGUES, QUEST_ORDER, QUESTS, COMMISSIONS,
-  STAR_CALL, CHEST_TIERS, GATHER, LEVELS, WEAPON_UPGRADE, RELIC_UPGRADE, SKILL_UPGRADE, LOOM,
+  CHEST_TIERS, GATHER, LEVELS, WEAPON_UPGRADE, RELIC_UPGRADE, SKILL_UPGRADE, LOOM,
   VILLAGE, TEMPLE, AREAS, WAYPOINTS, SHRINES, CHESTS, SHARDS, QUEST_OBJECTS, WAYPOINT_MAP, RARITY,
 } from './data.js';
 import { toonMat, addOutline, disposeTree } from './toon.js';
@@ -85,7 +85,6 @@ const SERVICES = {
   loom:      { menu: 'loom',        prompt: 'Weave', label: 'The Skyloom',      radius: 1.6 },
   cookpot:   { menu: 'cooking',     prompt: 'Cook',  label: 'Cookpot',          radius: 0.8 },
   anvil:     { menu: 'forge',       prompt: 'Forge', label: 'Anvil',            radius: 0.8 },
-  starAltar: { menu: 'starcall',    prompt: 'Call',  label: 'The Starwell',     radius: 1.4 },
   board:     { menu: 'commissions', prompt: 'Read',  label: 'Warden Board'    , radius: 0.7 },
 };
 const QO_RADIUS = { crownGate: 3.6, brollyCrate: 0.6, reedPile: 0.8, lampmoth: 0.3 };
@@ -537,7 +536,7 @@ function updateNpcs(dt) {
     const shown = h.root.visible, show = d2 < (shown ? 100 * 100 : 90 * 90);
     if (shown !== show) h.root.visible = show;
     if (!show) continue;
-    const full = d2 < (npc._full ? 40 * 40 : 34 * 34);
+    const full = d2 < (npc._full ? 25 * 25 : 21 * 21);
     if (npc._full !== full) npcDetail(npc, full);
     if (d2 > 75 * 75) continue;
     // turn toward the hero when close, back to the post otherwise
@@ -627,6 +626,11 @@ function showLine(i) {
     for (const c of def.choices) if (checkCond(c.when)) open.push(c);
     if (open.length) { dlg.choiceDefs = open; choices = open.map((c) => ({ text: c.text })); }
   }
+  // everyday talk only: with live replies on this server (src/talk/) the player may also say something of their own
+  if (i === def.lines.length - 1 && dlg.npc && (dlg.npc.def.talk || []).some((t) => t.dialogue === dlg.id) && G.sys.talk && G.sys.talk.ready(dlg.npcId)) {
+    dlg.choiceDefs = (dlg.choiceDefs || [{ text: 'Goodbye.' }]).concat({ text: 'Say something…', say: true });
+    choices = dlg.choiceDefs.map((c) => (c.say ? { text: c.text, key: 'E' } : { text: c.text }));
+  }
   const sp = speakerInfo(line[0]);
   const d = G.dialogue;
   d.active = true; d.id = dlg.id; d.npcId = dlg.npcId; d.index = i;
@@ -664,6 +668,7 @@ export function choose(index) {
   const c = dlg.choiceDefs[index | 0];
   if (!c) return false;
   dlg.lastAdvT = G.time.now;
+  if (c.say) return G.sys.talk.open(dlg.npc);
   finishCurrent(c);
   return true;
 }
@@ -729,9 +734,10 @@ function queueSay(id, delay) {
 function updateDialogue(dt) {
   if (dlg.active) {
     if (G.mode === 'play') setMode('dialogue');        // a menu was opened and closed mid-conversation
-    if (G.mode !== 'dialogue') return;
+    if (G.mode !== 'dialogue' || (G.sys.talk && G.sys.talk.active())) return;
     const it = G.intent;
     if (dlg.choiceDefs) {
+      if (it.skill && dlg.choiceDefs[dlg.choiceDefs.length - 1].say) { choose(dlg.choiceDefs.length - 1); return; }
       if (it.switchTo >= 1 && it.switchTo <= dlg.choiceDefs.length) { choose(it.switchTo - 1); return; }
     }
     // a press first completes the line that is still being typed, the next one moves on (advance() waits at choices)
@@ -943,7 +949,7 @@ function objectiveMatches(o, type, p) {
     case 'kill': return (o.tag === undefined || o.tag === p.tag) && (o.def === undefined || o.def === p.defId) && (!o.elite || !!p.elite);
     case 'boss': return o.boss === p.id;
     case 'cook': return !o.recipe || o.recipe === p.recipe;
-    default: return true;      // clearCamps, upgradeWeapon, starcall, chests
+    default: return true;      // clearCamps, upgradeWeapon, chests
   }
 }
 /** Count an event toward every matching "since the step began" objective and commission. */
@@ -1099,6 +1105,7 @@ export function interact() {
   const it = G.focus;
   if (!it || !it.enabled || G.mode !== 'play') return false;
   const m = it._m;
+  if (typeof it.use === 'function') return !!it.use(it);        // things added by other modules bring their own action
   switch (it.kind) {
     case 'npc': return talkTo(it.ref);
     case 'waypoint': return useWaypoint(m);
@@ -1106,7 +1113,7 @@ export function interact() {
     case 'shrine': return useShrine(m.shrine);
     case 'gather': return useGather(m);
     case 'questObject': return useQuestObject(m);
-    case 'loom': case 'cookpot': case 'anvil': case 'starAltar': case 'board':
+    case 'loom': case 'cookpot': case 'anvil': case 'board':
       emit('menu:open', { menu: SERVICES[it.kind].menu });
       return true;
     default: return false;
@@ -1750,14 +1757,7 @@ export function useItem(itemId, heroId) {
   const party = G.party;
   let hid = unlockedHero(heroId) ? heroId : activeHeroId();
   // --- experience books
-  if (def.xp) {
-    const h = party.heroes[hid];
-    if (h.level >= LEVELS.maxHero) return fail(heroName(hid) + ' has nothing left to learn from books.');
-    if (!removeItem(itemId, 1)) return fail('You have none left.');
-    grantXp(hid, def.xp);
-    emit('item:used', { id: itemId, heroId: hid });
-    return ok();
-  }
+  if (def.xp) return fail('Heroes no longer learn from books. Old books were turned into forge materials.');   // GEAR.md
   const use = def.use;
   if (!use) return fail('That cannot be used.');
   const combat = G.sys.combat;
@@ -1959,7 +1959,10 @@ export function weaponUpgradeCost(uid) {
   for (const t of tiers) if (t.upTo >= inst.level) { tier = t; break; }
   return { glint: WEAPON_UPGRADE.glintPerLevel * inst.level, items: copyItems(tier.items), maxed: false };
 }
+// GEAR.md: gear is as strong as it was made. Honing, polishing and studying are gone; stronger pieces are forged.
+const NO_HONE = 'A piece is as strong as it was made. Forge a stronger one instead.';
 export function upgradeWeapon(uid) {
+  return fail(NO_HONE);
   const inst = weaponByUid(uid);
   if (!inst) return fail('That weapon is not in your pack.');
   const err = payCost(weaponUpgradeCost(uid));
@@ -1982,6 +1985,7 @@ export function relicUpgradeCost(uid) {
   return { glint: RELIC_UPGRADE.glintPerLevel * L, items: RELIC_UPGRADE.items.map((e) => [e[0], Math.ceil((e[1] * L) / 2)]), maxed: false };
 }
 export function upgradeRelic(uid) {
+  return fail(NO_HONE);
   const inst = relicByUid(uid);
   if (!inst) return fail('That relic is not in your pack.');
   const err = payCost(relicUpgradeCost(uid));
@@ -2005,6 +2009,7 @@ export function skillUpgradeCost(heroId, which) {
   return { glint: step.glint, items: copyItems(step.items), maxed: false };
 }
 export function upgradeSkill(heroId, which) {
+  return fail('Skills grow with the weapon a hero carries, not with study.');
   const h = G.party.heroes[heroId];
   if (!h || !h.unlocked) return fail('That hero has not joined yet.');
   const kind = which === 'ult' ? 'ult' : 'skill';
@@ -2014,55 +2019,6 @@ export function upgradeSkill(heroId, which) {
   emit('upgrade:done', { kind, id: heroId, level });
   flushQuests();
   return { ok: true, level };
-}
-
-// -----------------------------------------------------------------------------
-// Star Call (Starseeds are earned only in play; see STAR_CALL in data.js)
-// -----------------------------------------------------------------------------
-function rollTier(sc) {
-  const n5 = (sc.pity5 | 0) + 1, n4 = (sc.pity4 | 0) + 1;      // this call's number since the last Radiant / Lustrous
-  let p5 = STAR_CALL.rates[5];
-  if (n5 >= STAR_CALL.softPity.start) p5 += STAR_CALL.softPity.step * (n5 - STAR_CALL.softPity.start + 1);
-  const r = rand();
-  let tier = 3;
-  if (n5 >= STAR_CALL.hardPity[5] || r < p5) tier = 5;
-  else if (n4 >= STAR_CALL.hardPity[4] || r < p5 + STAR_CALL.rates[4]) tier = 4;
-  if (tier === 5) { sc.pity5 = 0; sc.pity4 = 0; }
-  else if (tier === 4) { sc.pity5 = n5; sc.pity4 = 0; }
-  else { sc.pity5 = n5; sc.pity4 = n4; }
-  return tier;
-}
-/** Make 1 or STAR_CALL.cost.multiCount calls at the Starwell. */
-export function starCall(count) {
-  const cost = STAR_CALL.cost;
-  count = (count | 0) || 1;
-  if (count !== 1 && count !== cost.multiCount) return fail('Call once, or ' + cost.multiCount + ' times.');
-  if (G.mode === 'dead' || G.mode === 'title' || G.mode === 'boot') return fail('Not right now.');
-  const price = count === 1 ? cost.single : cost.multi;
-  if ((G.inv.starseeds || 0) < price) return fail('Not enough Starseeds. They are found in chests, quests and Warden rounds.');
-  if (!spend('starseeds', price)) return fail('Not enough Starseeds.');
-  const sc = G.starcall;
-  if (!Array.isArray(sc.history)) sc.history = [];
-  const results = [];
-  for (let k = 0; k < count; k++) {
-    const tier = rollTier(sc);
-    const pool = STAR_CALL.pools[tier] || STAR_CALL.pools[3];
-    const e = rand.weighted(pool);
-    const info = refInfo(e.ref);
-    grant(e.ref, e.n || 1, 'starcall');
-    results.push({ ref: e.ref, n: e.n || 1, tier, name: info.name, rarity: info.rarity });
-    sc.history.push({ ref: e.ref, n: e.n || 1, tier, t: Math.round(G.time.playSec) });
-    sc.total = (sc.total | 0) + 1;
-  }
-  while (sc.history.length > 40) sc.history.shift();      // latest 40, oldest first
-  G.stats.calls += count;
-  const constellation = rand.pick(STAR_CALL.constellations);
-  emit('starcall:result', { results, constellation });
-  setTimedState(serviceMarks.starAltar, 'call', 4, 'idle');
-  notify('starcall', null, count);
-  flushQuests();
-  emit('save:request', EMPTY);
-  return { ok: true, results, constellation };
 }
 
 // -----------------------------------------------------------------------------
@@ -2155,6 +2111,8 @@ export function init(ctx) {
   on('enemy:killed', (p) => { if (p) notify('kill', p, 1); });
   on('camp:cleared', () => { notify('clearCamps', null, 1); if (root) refreshChestLocks(); });
   on('boss:defeated', (p) => { if (p) notify('boss', p, 1); condDirty = true; });
+  on('gear:forged', () => notify('upgradeWeapon', null, 1));   // GEAR.md: forging replaces weapon levels
+  on('hunt:gear', (p) => { if (p && p.what === 'forge') notify('upgradeWeapon', null, 1); });
   on('inv:changed', () => { questsDirty = true; });
   on('item:gained', onItemGained);
   on('hero:unlocked', () => { condDirty = true; });

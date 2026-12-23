@@ -1,0 +1,44 @@
+/* Aglit World — playing together (net/panel.js). Uses the tokens of ../ui.css. */
+#net { position: fixed; inset: 0; z-index: 12; pointer-events: none; overflow: hidden; color: var(--ink); font: 600 clamp(11px, calc(1.9vmin + 2px), 16px)/1.32 var(--f-body); user-select: none; -webkit-user-select: none; }
+#net * { box-sizing: border-box; } #net [hidden] { display: none !important; }
+#net button { font: 700 1em/1.1 var(--f-display); color: var(--ink); border: 0; background: var(--paper); border-radius: .8em; padding: .6em 1em; cursor: pointer; pointer-events: auto; box-shadow: 0 0 0 2px var(--ink), 0 .2em 0 2px var(--ink); }
+#net button:hover { filter: brightness(1.05); } #net button:active { transform: translateY(.14em); box-shadow: 0 0 0 2px var(--ink); }
+#net button:focus-visible, #net input:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+#net button.gold { background: var(--gold); } #net button.quiet { background: transparent; box-shadow: inset 0 0 0 2px rgba(42, 36, 64, .35); } #net button:disabled { opacity: .5; cursor: default; }
+.net-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(27em, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; pointer-events: auto; background: var(--paper); border-radius: var(--r-panel); padding: 1.2em 1.3em 1.3em; box-shadow: 0 0 0 3px var(--ink), 0 .5em 1.6em rgba(30, 26, 58, .45); }
+.net-card h2 { margin: 0 2em .15em 0; font: 700 1.6em/1.1 var(--f-display); } .net-card p { margin: .3em 0 .7em; font-weight: 600; opacity: .85; }
+.net-card label { display: block; margin: .7em 0 .25em; font: 600 .92em var(--f-display); }
+.net-card input { width: 100%; font: 700 1.05em var(--f-body); color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: .7em; padding: .5em .7em; user-select: text; -webkit-user-select: text; pointer-events: auto; }
+.net-card input.code { font-family: var(--f-display); letter-spacing: .18em; text-transform: uppercase; } .net-card input.code::placeholder { letter-spacing: 0; text-transform: none; }
+.net-row { display: flex; gap: .6em; margin-top: .8em; flex-wrap: wrap; } .net-row > * { flex: 1 1 8em; } .net-two { display: grid; grid-template-columns: 1fr 1fr; gap: .7em; }
+.net-hr { height: 2px; border-radius: 2px; background: rgba(42, 36, 64, .14); margin: 1.1em 0 .3em; }
+.net-x { position: absolute; right: .9em; top: .9em; padding: .4em .65em !important; }
+.net-said { min-height: 1.4em; margin: .8em 0 0 !important; color: #b03a24; opacity: 1 !important; } .net-said.ok { color: #1c7d6f; }
+.net-code { display: flex; align-items: center; justify-content: space-between; gap: .6em; background: var(--night); color: var(--paper); border-radius: .9em; padding: .55em .9em; margin: .5em 0; }
+.net-code b { font: 700 1.9em/1 var(--f-display); letter-spacing: .16em; color: var(--gold); user-select: text; -webkit-user-select: text; } .net-code span { font-size: .86em; opacity: .85; }
+.net-list { list-style: none; margin: .7em 0 0; padding: 0; display: grid; gap: .4em; }
+.net-list li { display: flex; align-items: center; gap: .6em; padding: .45em .6em; border-radius: .8em; background: rgba(42, 36, 64, .07); } .net-list li > div { flex: 1; min-width: 0; }
+.net-list b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .net-list small { opacity: .75; font-weight: 600; } .net-list button { padding: .45em .7em; font-size: .86em; }
+.net-list li { flex-wrap: wrap; } .net-list li > div { flex: 1 1 8em; } .net-list li > .net-acts { flex: none; display: flex; gap: .4em; margin-left: auto; }
+.net-dot { flex: none; width: .95em; height: .95em; border-radius: 50%; box-shadow: 0 0 0 2px var(--ink); }
+.net-tag { position: absolute; left: 0; top: 0; text-align: center; will-change: transform; text-shadow: var(--outline); color: var(--paper); font: 700 .92em/1.15 var(--f-body); white-space: nowrap; }
+.net-tag > div { transform: translate(-50%, -100%); display: grid; justify-items: center; gap: .18em; }
+.net-tag i { display: block; width: 4.4em; height: .42em; border-radius: 1em; background: rgba(30, 26, 58, .75); box-shadow: 0 0 0 1.5px var(--ink); overflow: hidden; } .net-tag i u { display: block; height: 100%; width: 100%; background: var(--ok); transform-origin: left; }
+.net-tag em { font-style: normal; } .net-tag.down i u { background: var(--danger); }
+.net-pic { width: 2.9em; height: 2.9em; padding: .4em; border-radius: 50% 50% 50% .5em; background: var(--paper); box-shadow: 0 0 0 2px var(--ink); animation: net-pop .22s ease-out; } .net-pic svg { width: 100%; height: 100%; display: block; }
+.net-say { max-width: 17em; white-space: normal; overflow-wrap: anywhere; background: var(--paper); color: var(--ink); text-shadow: none; padding: .35em .7em; border-radius: .9em .9em .9em .25em; box-shadow: 0 0 0 2px var(--ink); font-weight: 700; }
+@keyframes net-pop { from { transform: scale(.4); } to { transform: none; } }
+.net-hud { position: absolute; right: 1em; top: 17em; display: flex; flex-direction: column; align-items: flex-end; gap: .35em; }
+#net .net-pill { display: flex; align-items: center; gap: .45em; padding: .35em .75em; border-radius: 99px; font-size: .88em; box-shadow: 0 0 0 2px var(--ink); } .net-pill .net-dot { width: .7em; height: .7em; box-shadow: none; }
+.net-keys { display: flex; gap: .35em; } #net .net-keys button { padding: .35em .7em; font-size: .82em; border-radius: 99px; box-shadow: 0 0 0 2px var(--ink); }
+.net-log { position: absolute; left: 1em; bottom: 6.6em; width: min(23em, 46vw); display: flex; flex-direction: column; gap: .25em; align-items: flex-start; color: var(--paper); text-shadow: var(--outline); }
+.net-log div { max-width: 100%; overflow-wrap: anywhere; transition: opacity .6s; padding: .1em .5em; border-radius: .6em; background: rgba(30, 26, 58, .38); } .net-log .net-line { opacity: .92; } .net-log .old { opacity: 0; }
+#net.talking .net-log { bottom: 34vh; } #net.talking .net-log div:not(:nth-last-child(-n + 2)) { display: none; }
+.net-talk { position: absolute; left: 50%; bottom: 8.5em; transform: translateX(-50%); width: min(30em, calc(100vw - 32px)); pointer-events: auto; } .net-talk input { width: 100%; font: 700 1.05em var(--f-body); color: var(--ink); background: var(--paper); border: 0; border-radius: 99px; padding: .6em 1.1em; box-shadow: 0 0 0 2px var(--ink), 0 .3em 1em rgba(30, 26, 58, .4); user-select: text; -webkit-user-select: text; }
+.net-moods { position: absolute; left: 50%; bottom: 8.5em; transform: translateX(-50%); display: grid; grid-template-columns: repeat(4, 5.4em); gap: .5em; padding: .7em; border-radius: var(--r-panel); background: var(--paper); box-shadow: 0 0 0 2px var(--ink), 0 .4em 1.2em rgba(30, 26, 58, .4); pointer-events: auto; }
+#net .net-moods button { display: grid; justify-items: center; gap: .25em; padding: .45em .2em; font-size: .84em; } .net-moods svg { width: 2em; height: 2em; }
+.net-help { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); text-align: center; color: var(--paper); text-shadow: var(--outline); font: 700 1.1em var(--f-display); pointer-events: auto; } .net-help i { display: block; width: 12em; height: .6em; margin: .4em auto 0; border-radius: 1em; background: rgba(30, 26, 58, .7); box-shadow: 0 0 0 2px var(--paper); overflow: hidden; } .net-help u { display: block; height: 100%; background: var(--gold); transform-origin: left; }
+.net-note { position: absolute; left: 50%; top: 1.2em; transform: translateX(-50%); background: var(--night); color: var(--paper); border-radius: 99px; padding: .5em 1.2em; box-shadow: 0 0 0 2px var(--gold); max-width: calc(100vw - 24px); text-align: center; }
+.net-marks { position: absolute; inset: 0; pointer-events: none; } .net-mk { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; font: 700 .85em var(--f-body); color: var(--paper); text-shadow: var(--outline); white-space: nowrap; } .net-mk .net-dot { width: 1em; height: 1em; } .net-mk.star .net-dot { border-radius: .15em; transform: rotate(45deg); }
+@media (max-width: 760px) { .net-hud { top: 12em; } .net-keys button span { display: none; } }
+@media (prefers-reduced-motion: reduce) { .net-pic { animation: none; } }

@@ -1,7 +1,7 @@
 // =============================================================================
 // Lumenreach — ui.js
 // Every pixel of interface: boot/title, HUD, world-space labels, dialogue,
-// menus, Star Call presentation, death screen, touch controls, toasts.
+// menus, death screen, touch controls, toasts.
 // DOM only, inside #ui-root. Reads G / core / data, acts only through
 // G.sys.* functions and bus events. See CONTRACT.md §10.10.
 //
@@ -9,15 +9,17 @@
 //   1  helpers (DOM, formatting)          6  HUD: world-space pools (bars, numbers, tags)
 //   2  icon + portrait glyphs             7  dialogue, title, death, modal
 //   3  toasts, feed, banners              8  menus (frame + every screen)
-//   4  HUD build                          9  Star Call presentation
+//   4  HUD build                          9  (retired: there is no wishing)
 //   5  HUD per-frame update, minimap     10  touch controls, events, init/update
 // =============================================================================
 import * as core from './core.js';
+import { goHome, atHome, whyNot } from './home/travel.js';
+import { dangerWord, dangerFor } from './gear.js';
 import { G, C, on, emit, setMode, clamp, clamp01, fmtInt, fmtClock } from './core.js';
 import {
   GAME, ELEMENTS, PHYSICAL, STATUSES, BIOMES, WEATHER, VILLAGE, LEVELS, LOOM, RARITY, CURRENCIES,
   HERO_IDS, HEROES, WEAPONS, RELICS, ITEMS, RECIPES, SHOPS, BOSSES, NPCS, QUEST_ORDER, QUESTS, COMMISSIONS,
-  STAR_CALL, TIPS, WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, AREAS, WAYPOINT_MAP, CAMP_MAP, SHRINE_MAP,
+  TIPS, WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, AREAS, WAYPOINT_MAP, CAMP_MAP, SHRINE_MAP,
   QUEST_OBJECT_MAP,
 } from './data.js';
 import { faceOf, onFace } from './anime/portraits.js';
@@ -435,7 +437,6 @@ function updateBanners(dt) {
 function rewardChips(rw) {
   if (!rw) return '';
   let h = '';
-  if (rw.xp) h += '<span class="chip">' + icon('buff', 'var(--xp)') + fmtInt(rw.xp) + ' XP</span>';
   if (rw.glint) h += '<span class="chip">' + icon('glint', 'var(--gold)') + fmtInt(rw.glint) + '</span>';
   if (rw.starseeds) h += '<span class="chip">' + icon('starseed', '#c9b8ff') + fmtInt(rw.starseeds) + '</span>';
   const items = rw.items || [];
@@ -460,16 +461,19 @@ const RING_SK = 2 * Math.PI * 17, RING_ST = 2 * Math.PI * 15;
 const HUD_BTNS = [['map', 'map', 'M', 'Map'], ['character', 'hero', 'C', 'Heroes'], ['inventory', 'bag', 'B', 'Satchel'],
   ['quests', 'quest', 'J', 'Journal'], ['pause', 'pause', 'Esc', 'Pause']];
 
+const HOME_ICON = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M6 10v9.5h12V10"/><path d="M10.2 19.5v-5h3.6v5"/></svg>';
+
 function buildHud() {
   const L = ui.L.hud;
   let btns = '';
   for (const b of HUD_BTNS) btns += '<button class="hbtn" data-menu="' + b[0] + '" title="' + b[3] + ' (' + b[2] + ')">' + icon(b[1], 'var(--gold)') + '<kbd>' + b[2] + '</kbd></button>';
+  btns = '<button class="hbtn hbtn-home" data-home="1" title="Go to your house">' + HOME_ICON + '</button>' + btns;
   L.innerHTML =
     '<div class="hud-tl">' +
       '<div class="party"><svg class="party-line" viewBox="0 0 200 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 3C50 9 150 9 200 3"/></svg><div class="party-chips"></div></div>' +
-      '<div class="vital"><div class="vital-top"><span class="vital-el"></span><span class="vital-name"></span><span class="vital-lv"></span></div>' +
-        '<div class="vital-bar"><i class="vital-hp"></i><i class="vital-ward"></i><span class="vital-num"></span></div>' +
-        '<div class="vital-xp"><i></i></div><div class="buffs"></div></div>' +
+      '<div class="vital"><div class="vital-top"><span class="vital-el"></span><span class="vital-name"></span><span class="vital-num"></span></div>' +
+        '<div class="vital-bar"><i class="vital-hp"></i><i class="vital-ward"></i></div>' +
+        '<div class="vital-en"><i></i></div><div class="buffs"></div></div>' +
       '<div class="tracker"></div>' +
     '</div>' +
     '<div class="hud-tr">' +
@@ -505,8 +509,8 @@ function buildHud() {
 
   const q = (s) => L.querySelector(s);
   hud.chipBox = q('.party-chips');
-  hud.vName = q('.vital-name'); hud.vLv = q('.vital-lv'); hud.vEl = q('.vital-el');
-  hud.vHp = q('.vital-hp'); hud.vWard = q('.vital-ward'); hud.vNum = q('.vital-num'); hud.vXp = q('.vital-xp i');
+  hud.vName = q('.vital-name'); hud.vEl = q('.vital-el');
+  hud.vHp = q('.vital-hp'); hud.vWard = q('.vital-ward'); hud.vNum = q('.vital-num'); hud.vEn = q('.vital-en i');
   hud.buffs = q('.buffs'); hud.tracker = q('.tracker');
   hud.mini = q('.mini'); hud.miniMap = q('.mini-map'); hud.miniFx = q('.mini-fx'); hud.miniN = q('.mini-n');
   hud.skyIc = q('.sky-ic'); hud.skyTime = q('.sky-time'); hud.skyWx = q('.sky-wx');
@@ -526,6 +530,7 @@ function buildHud() {
 
   // HUD buttons: clicking is a user gesture, so menus open directly (not via the intent queue)
   L.querySelector('.hud-btns').addEventListener('click', (e) => {
+    if (e.target.closest('[data-home]')) { if (G.mode === 'play') { click(); goHome(); } return; }
     const b = e.target.closest('[data-menu]');
     if (b && G.mode === 'play') { click(); openMenu(b.dataset.menu); }
   });
@@ -622,8 +627,7 @@ function objLabel(o) {
     case 'shrine': return 'Solve the ' + (SHRINE_MAP[o.shrine] ? SHRINE_MAP[o.shrine].name : 'shrine');
     case 'interact': return QUEST_OBJECT_MAP[o.target] ? QUEST_OBJECT_MAP[o.target].prompt + ': ' + QUEST_OBJECT_MAP[o.target].name : 'Investigate';
     case 'cook': return 'Cook ' + (o.recipe && RECIPES[o.recipe] ? ITEMS[RECIPES[o.recipe].result[0]].name : 'dishes');
-    case 'upgradeWeapon': return 'Upgrade a weapon at the forge';
-    case 'starcall': return 'Make a Star Call at the Starwell';
+    case 'upgradeWeapon': return 'Forge a weapon at the anvil';
     case 'shards': return 'Collect Hollow Shards';
     case 'loom': return 'Raise the Skyloom to level ' + o.level;
     case 'chests': return 'Open chests';
@@ -693,7 +697,7 @@ function updateHud(dt) {
   setTx(hud.vHp, 'scaleX(' + q200(hpFrac) + ')');
   setCls(hud.vHp, 'low', hpFrac < 0.3);
   const hpInt = Math.max(0, Math.ceil(hero.hp));
-  if (hud.hpInt !== hpInt || hud.hpMax !== mh) { hud.hpInt = hpInt; hud.hpMax = mh; setTxt(hud.vNum, fmtInt(hpInt) + ' / ' + fmtInt(mh)); }
+  if (hud.hpInt !== hpInt || hud.hpMax !== mh) { hud.hpInt = hpInt; hud.hpMax = mh; setTxt(hud.vNum, fmtInt(hpInt)); }
   const sh = G.partyFx.shield;
   if (sh && sh.hp > 0) { setOp(hud.vWard, 1); setTx(hud.vWard, 'scaleX(' + q200(sh.hp / (sh.maxHp || sh.hp)) + ')'); }
   else setOp(hud.vWard, 0);
@@ -705,6 +709,9 @@ function updateHud(dt) {
   updSkill(hud.ult, ci.ult, ci.ultMax, ci.energy >= ci.energyMax);
   setTx(hud.ult.fill, 'scaleY(' + q200(ci.energy / (ci.energyMax || 1)) + ')');
   if (hud.denyT > 0) { hud.denyT -= dt; if (hud.denyT <= 0) hud.deny.classList.remove('on'); }
+
+  setTx(hud.vEn, 'scaleX(' + q200(clamp01(ci.energy / (ci.energyMax || 1))) + ')');
+  setCls(hud.vEn, 'full', ci.energy >= ci.energyMax);
 
   // --- low-HP vignette + screen flash (opacity only)
   const low = hero.hp > 0 && hpFrac < 0.3 ? 0.4 + 0.22 * Math.sin(ui.clock * 5.2) : 0;
@@ -766,8 +773,6 @@ function setBossPhase(phase) {
 /** 5 Hz refresh of everything that changes slowly or is costly to compute. */
 function refreshSlow(heroId, hero, def) {
   for (let i = 0; i < hud.members.length; i++) hud.maxHp[hud.members[i]] = core.heroStats(hud.members[i]).maxHp;
-  setTxt(hud.vLv, 'Lv ' + hero.level);
-  setTx(hud.vXp, 'scaleX(' + (hero.level >= LEVELS.maxHero ? 1 : q200(hero.xp / core.xpToNext(hero.level))) + ')');
 
   // purse
   const inv = G.inv;
@@ -820,7 +825,7 @@ function refreshBuffs(heroId) {
     if (c0 === 'i') t = inf ? inf.t : 0;
     else if (c0 === 'b') { const bf = fx.buffs[+k.slice(1)]; t = bf ? bf.t : 0; }
     else { const s = fx.statuses[k.slice(1)]; t = s ? s.t : 0; }
-    setTxt(tm[i], fmtTime(t));
+    setTxt(tm[i], t > 1e6 ? '' : fmtTime(t));
   }
 }
 
@@ -846,7 +851,7 @@ function refreshTracker() {
     hud.trackSig = sig;
     hud.tracker.innerHTML = '<div class="tr-type">' + icon('quest', q.type === 'main' ? 'var(--gold)' : 'var(--teal)') +
       (q.type === 'main' ? 'Main Quest' + (q.chapter ? ' · Chapter ' + q.chapter : '') : 'Side Quest') + '<span class="tr-dist"></span></div>' +
-      '<div class="tr-name">' + esc(q.name) + '</div><div class="tr-step">' + esc(step.text) + '</div>' + rows;
+      '<div class="tr-name">' + esc(q.name) + '</div><div class="tr-step">' + rich(step.text) + '</div>' + rows;
     hud.trackDist = hud.tracker.querySelector('.tr-dist');
     retrigger(hud.tracker, 'flash');
   }
@@ -993,7 +998,7 @@ function updateMinimap() {
   const en = G.enemies;
   for (let i = 0; i < en.length; i++) {
     const e = en[i];
-    if (!e.alive || e.hidden || !(e.aggro || e.boss)) continue;
+    if (!e.alive || e.hidden || e.unseen || !(e.aggro || e.boss)) continue;
     const dx = e.x - p.x, dz = e.z - p.z;
     if (dx * dx + dz * dz > R2 || !mPlace(dx, dz, cy, sy, ppm, half, e.boss)) continue;
     mDot(ctx, _mx, _my, e.boss ? 6 : e.elite ? 4.4 : 3.2, '#e8432e', INK);
@@ -1004,6 +1009,10 @@ function updateMinimap() {
     const pulse = 1 + 0.18 * Math.sin(ui.clock * 4);
     mStar(ctx, _mx, _my, (_min ? 7.5 : 5.5) * pulse, '#ffe95e');
   }
+  if (G.sys.net && G.sys.net.live) G.sys.net.eachPin((x, z, color, star) => {
+    if (!mPlace(x - p.x, z - p.z, cy, sy, ppm, half, true)) return;
+    if (star) mStar(ctx, _mx, _my, 6.5, color); else mDot(ctx, _mx, _my, 4.6, color, INK);
+  });
   // hero arrow in the centre, turned by the hero's facing relative to the camera
   ctx.save();
   ctx.translate(half, half); ctx.rotate(yaw - G.player.yaw);
@@ -1139,7 +1148,7 @@ function updateEnemyBars() {
     if (!slot) {
       if (!free) continue;
       slot = free; slot.id = e.id;
-      setTxt(slot.nm, 'Lv ' + e.level + ' ' + e.name);
+      setTxt(slot.nm, e.name);
       setCls(slot.el, 'elite', !!e.elite);
     }
     slot.seen = fr;
@@ -1243,7 +1252,42 @@ function updateWorldLayer(dt) {
 // -----------------------------------------------------------------------------
 // 7. DIALOGUE, TITLE, DEATH, MODAL
 // -----------------------------------------------------------------------------
-const dlg = { box: null, plate: null, text: null, next: null, choices: null, full: null, n: 0, typing: false, choiceRef: null, force: false, relock: false };
+const dlg = { box: null, plate: null, text: null, next: null, choices: null, full: null, n: 0, typing: false, choiceRef: null, force: false, relock: false, parts: null, at: -1 };
+let nameRe = null;
+/** Escaped text in which people, places and things of this world stand out. Only names from the game's own data are marked. */
+export function rich(text) {
+  if (!nameRe) {
+    const names = new Set();
+    for (const set of [NPCS, HEROES, BOSSES, ITEMS, BIOMES]) for (const id in set) if (set[id].name) names.add(set[id].name);
+    for (const w of WAYPOINTS) names.add(w.name);
+    names.add('Lanternrest').add('Mount Halcyon').add('Skyloom').add('Windkite').add('Warden Hall');
+    const list = [...names].filter((n) => n.length > 3).sort((a, b) => b.length - a.length).map((n) => esc(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    nameRe = new RegExp('(?<![\\w&])(' + list.join('|') + ')(?!\\w)', 'g');
+  }
+  return esc(text || '').replace(nameRe, '<b class="nm">$1</b>');
+}
+/** Lay the whole line out at once, then uncover it letter by letter. */
+function layLine() {
+  dlg.text.innerHTML = rich(dlg.full); dlg.parts = []; dlg.at = -1;
+  const walk = document.createTreeWalker(dlg.text, NodeFilter.SHOW_TEXT), nodes = [];
+  while (walk.nextNode()) nodes.push(walk.currentNode);
+  let from = 0;
+  for (const n of nodes) {
+    const rest = document.createElement('span'); rest.className = 'unsaid';
+    n.parentNode.insertBefore(rest, n.nextSibling);
+    dlg.parts.push({ said: n, rest, text: n.data, from }); from += n.data.length;
+  }
+  dlg.len = from;
+}
+function sayUpTo(k) {
+  if (k === dlg.at) return;
+  dlg.at = k;
+  for (const p of dlg.parts) {
+    const m = Math.max(0, Math.min(p.text.length, k - p.from));
+    if (p.m === m) continue;
+    p.m = m; p.said.data = p.text.slice(0, m); p.rest.textContent = p.text.slice(m);
+  }
+}
 const TYPE_SPEED = 62;           // characters per second
 
 function buildDialogue() {
@@ -1268,7 +1312,8 @@ function buildDialogue() {
 function finishTyping() {
   dlg.typing = false;
   dlg.n = dlg.full ? dlg.full.length : 0;
-  setTxt(dlg.text, dlg.full || '');
+  if (!dlg.parts) layLine();
+  sayUpTo(Infinity);
   dlg.box.classList.remove('typing');
   dlg.choices.classList.add('on');
 }
@@ -1291,19 +1336,19 @@ function updateDialogue(dt) {
     dlg.box.style.setProperty('--sc', d.color || '#ffc83a');
     let h = '';
     if (d.choices && d.choices.length) {
-      for (let i = 0; i < d.choices.length; i++) h += '<button class="dlg-choice" data-i="' + i + '"><kbd>' + (i + 1) + '</kbd><span>' + esc(d.choices[i].text) + '</span></button>';
+      for (let i = 0; i < d.choices.length; i++) h += '<button class="dlg-choice" data-i="' + i + '"><kbd>' + (d.choices[i].key || i + 1) + '</kbd><span>' + esc(d.choices[i].text) + '</span></button>';
       if (call('input', 'wasCaptured')) dlg.relock = true;     // take it back once the talk is over
       call('input', 'exitPointerLock');           // the mouse is needed to pick
     }
     dlg.choices.innerHTML = h;
     dlg.box.classList.toggle('has-choices', !!h);
-    if (!sameText) { dlg.n = 0; dlg.typing = true; setTxt(dlg.text, ''); dlg.box.classList.add('typing'); dlg.choices.classList.remove('on'); retrigger(dlg.box, 'line'); }
+    if (!sameText) { dlg.n = 0; dlg.typing = true; layLine(); sayUpTo(0); dlg.box.classList.add('typing'); dlg.choices.classList.remove('on'); retrigger(dlg.box, 'line'); }
     else if (!dlg.typing) dlg.choices.classList.add('on');
   }
   if (dlg.typing) {
     dlg.n += dt * TYPE_SPEED;
     if (dlg.n >= dlg.full.length) finishTyping();
-    else setTxt(dlg.text, dlg.full.slice(0, dlg.n | 0));
+    else sayUpTo(dlg.n | 0);
   }
 }
 
@@ -1331,18 +1376,17 @@ function buildTitle() {
     click();
     const act = b.dataset.act;
     if (act === 'settings') { openMenu('settings'); return; }
-    if (act === 'enter') { enterWorld(); return; }
+    if (act === 'enter' || act === 'local') { enterWorld(); return; }
     if (act !== 'signin') return;
-    if (login.account.state === 'off' && login.isLocal()) { enterWorld(); return; }   // straight away, so the click may capture the mouse
     login.signIn(b.dataset.provider).then((r) => {
       if (G.mode !== 'title' || r === 'leaving') return;
-      if (r === 'local') enterWorld();
-      else { login.check().then(refreshTitle); emit('toast', { text: 'Sign-in is not available right now. Please try again in a moment.', kind: 'warn' }); }
+      if (r === 'in') enterWorld();
+      else { login.check().then(refreshTitle); emit('toast', { text: login.isLocal() ? 'Signing in is not connected here yet. Continue local works.' : 'Sign-in is not available right now. Please try again in a moment.', kind: 'warn' }); }
     });
   });
 }
 /** Open this player's journey: the saved one if there is one, otherwise a fresh start. */
-function enterWorld() { startGame(ui.hasSave ? 'ui:continue' : 'ui:newGame'); }
+function enterWorld() { if (!ui.hasSave && call('opening', 'begin', false)) return; startGame(ui.hasSave ? 'ui:continue' : 'ui:newGame'); }   // src/anime/opening.js
 /** Runs inside a click handler: unlock audio, try to capture the mouse, then tell main.js. */
 function startGame(evt) {
   call('audio', 'unlock');
@@ -1354,7 +1398,6 @@ function refreshTitle() {
   try { ui.hasSave = ui.hasSave || !!core.getBootSave(); } catch (err) { /* storage unavailable */ }
   if (login.account.state === 'checking' && !title.asked) { title.asked = true; login.check().then(refreshTitle); }
   title.btns.innerHTML = login.buttons(esc) +
-    (login.account.state === 'off' && login.isLocal() ? '<small class="title-local">Sign-in is not connected on this copy yet: either button opens the journey saved in this browser.</small>' : '') +
     '<button class="btn big" data-act="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>';
   title.tipI = Math.floor(Math.random() * TIPS.length);
   title.tipT = 0;
@@ -1426,7 +1469,7 @@ const menu = {
 };
 const MENU_META = {
   pause: ['Paused', 'pause'], map: ['Map', 'map'], character: ['Heroes', 'hero'], inventory: ['Satchel', 'bag'],
-  quests: ['Journal', 'quest'], starcall: ['Star Call', 'starseed'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
+  quests: ['Journal', 'quest'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
 const JOURNAL = ['character', 'inventory', 'quests', 'map'];
@@ -1454,7 +1497,6 @@ export function openMenu(id, arg) {
   menu.pending = null;
   call('input', 'exitPointerLock');
   closeModal();
-  starStop();
   ui.root.classList.add('menu-open');
   renderMenuFrame();
   emit('ui:open', { menu: id });
@@ -1481,7 +1523,6 @@ export function closeMenu() {
 function hideMenu() {
   menu.id = null; menu.overlay = false; menu.returnTo = null; menu.body = null;
   mapView.el = null;
-  starStop();
   ui.root.classList.remove('menu-open');
   ui.L.menu.innerHTML = '';
 }
@@ -1601,17 +1642,21 @@ function useText(use) {
 function partyHeroes() { return G.party.members.slice(); }
 
 // ---- pause ----
+const SLIME_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="a" style="--ic:#ff8db8" d="M4 5.400c3.200.200 5.500.600 8.200 1.200 5.200 1.200 8.600 4.300 8.600 8.100s-3.500 5.500-8.700 5.500-8.700-1.800-8.700-5.500c0-3.300 2.200-4.500 2.100-6.700-.100-1-.600-1.800-1.500-2.600z"/><path class="k" d="M8 14.200a1 1.300 0 1 0 2 0a1 1.300 0 1 0-2 0zM14.600 14.200a1 1.300 0 1 0 2 0a1 1.300 0 1 0-2 0z"/></svg>';
 SCREENS.pause = { render() {
   const s = G.stats, w = G.world;
   const count = (o) => { let n = 0; for (const k in o) n++; return n; };
   let links = '';
   for (const j of JOURNAL) links += '<button class="btn" data-act="goto" data-arg="' + j + '">' + icon(MENU_META[j][1], 'var(--gold)') + MENU_META[j][0] + '</button>';
   const keys = [['WASD', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['LMB', 'Attack · hold to charge'],
-    ['E', 'Skill'], ['Q', 'Ultimate'], ['1–4', 'Switch hero'], ['F', 'Interact'], ['X', 'Let go · fold kite'], ['T', 'Lock on'], ['M C B J G', 'Map · Heroes · Satchel · Journal · Star Call']];
+    ['E', 'Skill'], ['Q', 'Ultimate'], ['1–4', 'Switch hero'], ['F', 'Interact'], ['X', 'Let go · fold kite'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal']];
   let kh = '';
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
   return '<div class="pause"><div class="pause-col">' +
     '<button class="btn big gold" data-act="close">' + icon('lamp', '#fff8ea') + 'Resume</button>' +
+    (G.sys.net ? '<button class="btn big" data-act="together">' + icon('hero', 'var(--gold)') + 'Play together</button>' : '') +
+    (G.sys.pet ? '<button class="btn big" data-act="pet">' + SLIME_IC + 'Your slime</button>' : '') +
+    myWorldButton() +
     '<button class="btn big" data-act="goto" data-arg="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>' +
     '<button class="btn big" data-act="save">' + icon('save', 'var(--gold)') + 'Save journey</button>' +
     '<button class="btn big ghost" data-act="quit">' + icon('back') + 'Quit to title</button>' +
@@ -1628,17 +1673,26 @@ SCREENS.pause = { render() {
     '<h4>Controls</h4><div class="keys">' + kh + '</div></div></div>';
 } };
 ACT.close = () => closeMenu();
+ACT.together = () => { closeMenu(); emit('net:open', {}); };   // src/net/panel.js
+/** The player's own world (src/creator/): the way in, or the way back while standing in it; a closed way says why. */
+function myWorldButton() { const w = G.sys.homemade; if (!w) return ''; const c = w.inside ? { ok: true } : w.canEnter(); return '<button class="btn big" data-act="myworld"' + (c.ok ? '' : ' disabled') + '>' + icon('lamp', 'var(--gold)') + (w.inside ? 'Back to the island' : 'My world') + (c.ok ? '' : '<small style="display:block;font-size:.72em;font-weight:500">' + esc(c.reason) + '</small>') + '</button>'; }
+ACT.myworld = () => { const w = G.sys.homemade; closeMenu(); if (w) { if (w.inside) w.leave(); else w.enter(); } };
 ACT.goto = (arg) => openMenu(arg);
+ACT.pet = () => { closeMenu(); if (G.sys.pet) G.sys.pet.openStyler(); };              // src/pet/styler.js
 ACT.save = () => { menu.saveAsked = true; emit('save:request', {}); };
 ACT.quit = () => confirmBox('Return to the title?', 'Your journey is saved before you leave.', 'Quit to title', () => emit('ui:quitToTitle', {}));
+ACT.opening = () => { closeMenu(); call('opening', 'replay'); };   // your journey is saved and kept as it is
 
 // ---- settings ----
 const SETTINGS = [
   ['master', 'Master volume', 'range', 0, 1], ['music', 'Music', 'range', 0, 1], ['sfx', 'Sound effects', 'range', 0, 1],
+  ['voices', 'Character voices', 'bool'],
   ['sens', 'Look sensitivity', 'range', 0.3, 2.5], ['invertY', 'Invert vertical look', 'bool'],
-  ['quality', 'Graphics quality', 'choice', ['low', 'medium', 'high']], ['shake', 'Camera shake', 'range', 0, 1.5],
+  ['quality', 'Graphics quality', 'choice', ['low', 'medium', 'high']], ['fps', 'Frame rate limit', 'choice', ['30', '60', 'max']], ['shake', 'Camera shake', 'range', 0, 1.5],
   ['dmgNumbers', 'Damage numbers', 'bool'], ['touch', 'Touch controls', 'choice', ['auto', 'on', 'off']],
+  ['touchSize', 'Touch button size', 'choice', ['small', 'medium', 'large']], ['touchSide', 'Action buttons on', 'choice', ['right', 'left']],
   ['autoTarget', 'Auto-target the nearest foe', 'bool'], ['showFps', 'Show FPS', 'bool'],
+  ['parryWindow', 'Parry and dodge timing', 'choice', ['strict', 'steady', 'gentle']], ['flashes', 'Flashes', 'choice', ['full', 'reduced']],
 ];
 function setSetting(key, value) {
   G.settings[key] = value;
@@ -1659,6 +1713,7 @@ SCREENS.settings = { render() {
     h += '</div></div>';
   }
   h += '<div class="set-row"><label>Display</label><div class="set-ctl"><button class="seg" data-act="fullscreen">Toggle fullscreen</button></div></div>';
+  if (G.sys.opening) h += '<div class="set-row"><label>Opening</label><div class="set-ctl"><button class="seg" data-act="opening">See the opening again</button></div></div>';
   return h + '<p class="fine">Settings are kept on this device. Starseeds and every other reward are only ever earned by playing.</p></div>';
 } };
 ACT.set = (arg) => {
@@ -1680,9 +1735,10 @@ function heroTabs(sel) {
   let h = '<div class="ctabs">';
   for (const id of HERO_IDS) {
     const hero = G.party.heroes[id], d = HEROES[id];
-    if (hero && hero.unlocked) h += '<button class="ctab' + (id === sel ? ' on' : '') + '" data-act="hero" data-arg="' + id + '" style="--hc:' + d.colors.ui + '">' + heroPortrait(id) + '<span>' + d.name + '</span><em>Lv ' + hero.level + '</em></button>';
+    if (hero && hero.unlocked) h += '<button class="ctab' + (id === sel ? ' on' : '') + '" data-act="hero" data-arg="' + id + '" style="--hc:' + d.colors.ui + '">' + heroPortrait(id) + '<span>' + d.name + '</span></button>';
     else h += '<div class="ctab locked"><span class="ctab-q">?</span><span>Not yet met</span></div>';
   }
+  if (G.sys.pet) h += '<button class="ctab" data-act="pet" title="Change how your slime looks"><span class="ctab-slime">' + SLIME_IC + '</span><span>' + esc(G.sys.pet.getLook().name) + '</span></button>';
   return h + '</div>';
 }
 function gearCard(heroId, slot) {
@@ -1690,31 +1746,28 @@ function gearCard(heroId, slot) {
   if (slot === 'weapon') {
     const inst = core.weaponByUid(hero.weapon);
     if (!inst) return '';
-    const d = WEAPONS[inst.id], cost = call('quests', 'weaponUpgradeCost', inst.uid);
+    const d = WEAPONS[inst.id];
     return '<div class="card gear" style="--rc:' + rarityColor(d.rarity) + '"><div class="gear-ic">' + icon(d.type, rarityColor(d.rarity)) + '</div><div class="gear-txt"><div class="gear-nm">' + esc(d.name) + pips(d.rarity) + '</div>' +
-      '<div class="gear-st">Lv ' + inst.level + ' / ' + LEVELS.maxWeapon + ' · ATK ' + core.weaponAtk(inst) + (d.sub ? ' · ' + statLine(d.sub, core.weaponSubMul(inst)) : '') + '</div>' +
-      (d.passive ? '<div class="gear-ps"><b>' + esc(d.passive.name) + '</b> ' + esc(d.passive.text) + '</div>' : '') + costHtml(cost) +
-      '<div class="gear-btns"><button class="btn sm" data-act="pick" data-arg="weapon">Change</button>' +
-      (cost && cost.maxed ? '' : '<button class="btn sm gold' + (affordable(cost) ? '' : ' dim') + '" data-act="upw" data-arg="' + inst.uid + '">Hone</button>') + '</div></div></div>';
+      '<div class="gear-st">ATK ' + core.weaponAtk(inst) + (d.sub ? ' · ' + statLine(d.sub, core.weaponSubMul(inst)) : '') + '</div>' +
+      (d.passive ? '<div class="gear-ps"><b>' + esc(d.passive.name) + '</b> ' + esc(d.passive.text) + '</div>' : '') +
+      '<div class="gear-btns"><button class="btn sm" data-act="pick" data-arg="weapon">Change</button></div></div></div>';
   }
   const inst = core.relicByUid(hero.relics[slot]);
   if (!inst) return '<div class="card gear empty-slot"><div class="gear-ic">' + icon(slot, '#d8cfb8') + '</div><div class="gear-txt"><div class="gear-nm">Empty ' + slot + ' slot</div>' +
     '<div class="gear-st">Relics add steady bonuses.</div><div class="gear-btns"><button class="btn sm" data-act="pick" data-arg="' + slot + '">Equip</button></div></div></div>';
-  const d = RELICS[inst.id], cost = call('quests', 'relicUpgradeCost', inst.uid);
+  const d = RELICS[inst.id];
   return '<div class="card gear" style="--rc:' + rarityColor(d.rarity) + '"><div class="gear-ic">' + icon(d.slot, rarityColor(d.rarity)) + '</div><div class="gear-txt"><div class="gear-nm">' + esc(d.name) + pips(d.rarity) + '</div>' +
-    '<div class="gear-st">' + cap(slot) + ' · Lv ' + inst.level + ' / ' + LEVELS.maxRelic + ' · ' + statLine(d.stats, core.relicMul(inst)) + '</div>' + costHtml(cost) +
-    '<div class="gear-btns"><button class="btn sm" data-act="pick" data-arg="' + slot + '">Change</button>' +
-    (cost && cost.maxed ? '' : '<button class="btn sm gold' + (affordable(cost) ? '' : ' dim') + '" data-act="upr" data-arg="' + inst.uid + '">Polish</button>') + '</div></div></div>';
+    '<div class="gear-st">' + cap(slot) + ' · ' + statLine(d.stats, core.relicMul(inst)) + '</div>' +
+    '<div class="gear-btns"><button class="btn sm" data-act="pick" data-arg="' + slot + '">Change</button></div></div></div>';
 }
 function techCard(heroId, which) {
   const hero = G.party.heroes[heroId], d = HEROES[heroId], t = d[which], lv = which === 'skill' ? hero.skillLv : hero.ultLv;
-  const cost = call('quests', 'skillUpgradeCost', heroId, which), ec = elemColor(t.element);
+  const ec = elemColor(t.element);
   let cdTxt = '';
   try { cdTxt = core.cooldownOf(heroId, which).toFixed(1).replace(/\.0$/, '') + ' s cooldown'; } catch (err) { cdTxt = t.cd + ' s cooldown'; }
   return '<div class="card tech" style="--ec:' + ec + '"><div class="tech-head">' + icon(which === 'skill' ? d.weaponType : t.element, ec) + '<div><div class="tech-nm">' + esc(t.name) + '</div>' +
-    '<div class="tech-meta">' + (which === 'skill' ? 'Skill' : 'Ultimate') + ' · Rank ' + lv + ' / ' + LEVELS.maxSkill + ' · ' + cdTxt + (which === 'ult' ? ' · ' + t.cost + ' energy' : '') + '</div></div></div>' +
-    '<p>' + esc(t.desc) + '</p>' + (lv > 1 ? '<p class="fine">Rank bonus: damage ×' + core.skillScale(lv).toFixed(2) + '</p>' : '') + costHtml(cost) +
-    (cost && cost.maxed ? '' : '<div class="gear-btns"><button class="btn sm gold' + (affordable(cost) ? '' : ' dim') + '" data-act="upsk" data-arg="' + which + '">Study</button></div>') + '</div>';
+    '<div class="tech-meta">' + (which === 'skill' ? 'Skill' : 'Ultimate') + ' · ' + cdTxt + (which === 'ult' ? ' · ' + t.cost + ' energy' : '') + '</div></div></div>' +
+    '<p>' + esc(t.desc) + '</p>' + (lv > 1 ? '<p class="fine">Your weapon makes this hit ×' + core.skillScale(lv).toFixed(2) + ' as hard.</p>' : '') + '</div>';
 }
 function gearPicker(heroId, slot) {
   const hero = G.party.heroes[heroId], d = HEROES[heroId];
@@ -1727,7 +1780,7 @@ function gearPicker(heroId, slot) {
   for (const inst of list) {
     const dd = defs[inst.id], owner = core.equippedBy(inst.uid);
     h += '<button class="row' + (inst.uid === cur ? ' on' : '') + '" data-act="equip" data-arg="' + inst.uid + '" style="--rc:' + rarityColor(dd.rarity) + '"><span class="row-ic">' + icon(slot === 'weapon' ? dd.type : dd.slot, rarityColor(dd.rarity)) + '</span>' +
-      '<span class="row-main"><b>' + esc(dd.name) + '</b><small>Lv ' + inst.level + ' · ' + (slot === 'weapon' ? 'ATK ' + core.weaponAtk(inst) + (dd.sub ? ' · ' + statLine(dd.sub, core.weaponSubMul(inst)) : '') : statLine(dd.stats, core.relicMul(inst))) + '</small></span>' +
+      '<span class="row-main"><b>' + esc(dd.name) + '</b><small>' + (slot === 'weapon' ? 'ATK ' + core.weaponAtk(inst) + (dd.sub ? ' · ' + statLine(dd.sub, core.weaponSubMul(inst)) : '') : statLine(dd.stats, core.relicMul(inst))) + '</small></span>' +
       (owner ? '<span class="row-own" title="Held by ' + HEROES[owner].name + '">' + heroPortrait(owner) + '</span>' : '') + '</button>';
   }
   if (!list.length) h += '<div class="empty">Nothing of that kind in the satchel yet.</div>';
@@ -1737,12 +1790,6 @@ SCREENS.character = { render() {
   let id = menu.sel.hero;
   if (!id || !G.party.heroes[id] || !G.party.heroes[id].unlocked) id = menu.sel.hero = core.activeHeroId();
   const hero = G.party.heroes[id], d = HEROES[id], s = core.heroStats(id), el0 = ELEMENTS[d.element];
-  const maxed = hero.level >= LEVELS.maxHero, need = maxed ? 1 : core.xpToNext(hero.level);
-  let xpItems = '';
-  for (const iid in G.inv.items) {
-    const it = ITEMS[iid];
-    if (it && it.type === 'xp') xpItems += '<button class="btn sm" data-act="usexp" data-arg="' + iid + '" title="' + esc(it.desc) + '">' + icon(it.icon, rarityColor(it.rarity), it.name) + '+' + fmtInt(it.xp) + ' XP <em>×' + G.inv.items[iid] + '</em></button>';
-  }
   const rows = [['HP', fmtInt(Math.ceil(hero.hp)) + ' / ' + fmtInt(s.maxHp)], ['ATK', fmtInt(s.atk)], ['DEF', fmtInt(s.def)], ['Crit Rate', pct(s.crit, 1)], ['Crit Damage', '+' + pct(s.critDmg, 1)],
     [el0.name + ' Damage', '+' + pct(s.elem[d.element], 1)], ['Physical Damage', '+' + pct(s.physBonus, 1)], ['Energy Gain', pct(s.energyRate)], ['Healing', pct(s.healBonus)],
     ['Stamina Thrift', pct(s.staminaSave)], ['Cooldown Cut', pct(s.skillCdr)], ['Move Speed', pct(s.moveSpd)]];
@@ -1754,8 +1801,6 @@ SCREENS.character = { render() {
   return '<div class="char">' + heroTabs(id) + '<div class="char-main scroll" data-scroll="cm" style="--hc:' + d.colors.ui + '">' +
     '<div class="char-head"><div class="char-port">' + heroPortrait(id) + '</div><div><div class="char-name">' + esc(d.fullName) + '</div><div class="char-title">' + esc(d.title) + '</div>' +
     '<div class="char-tags"><span class="chip">' + icon(d.element, el0.color) + el0.name + '</span><span class="chip">' + icon(d.weaponType, 'var(--gold)') + cap(d.weaponType) + '</span></div></div></div>' +
-    '<div class="xp"><div class="xp-top"><b>Level ' + hero.level + '</b><span>' + (maxed ? 'Highest level' : fmtInt(hero.xp) + ' / ' + fmtInt(need) + ' XP') + '</span></div><div class="bar xpbar"><i style="transform:scaleX(' + (maxed ? 1 : clamp01(hero.xp / need)) + ')"></i></div>' +
-    (xpItems ? '<div class="xp-items">' + xpItems + '</div>' : '<p class="fine">Lore Leaves, Folios and Tomes can be read here for XP.</p>') + '</div>' +
     '<div class="stats">' + sr + '</div><blockquote>“' + esc(d.quote) + '”</blockquote><p class="bio">' + esc(d.bio) + '</p></div>' +
     '<div class="char-side scroll" data-scroll="cs">' + side + '</div></div>';
 } };
@@ -1768,10 +1813,6 @@ ACT.equip = (arg) => {
   if (result(res)) menu.sel.pick = null;
   renderMenuBody(false);
 };
-ACT.upw = (arg) => { result(call('quests', 'upgradeWeapon', +arg)); renderMenuBody(false); };
-ACT.upr = (arg) => { result(call('quests', 'upgradeRelic', +arg)); renderMenuBody(false); };
-ACT.upsk = (arg) => { result(call('quests', 'upgradeSkill', menu.sel.hero, arg)); renderMenuBody(false); };
-ACT.usexp = (arg) => { result(call('quests', 'useItem', arg, menu.sel.hero)); renderMenuBody(false); };
 
 // ---- inventory ----
 const INV_TABS = [['weapons', 'Weapons', 'sword'], ['relics', 'Relics', 'charm'], ['food', 'Provisions', 'stew'], ['materials', 'Materials', 'ore'], ['key', 'Keepsakes', 'kite']];
@@ -1798,19 +1839,19 @@ function invDetail(e) {
   let h = '<div class="det-head" style="--rc:' + rc + '"><div class="det-ic">' + refIcon(ref) + '</div><div><div class="det-nm">' + esc(d.name) + '</div>' + rarityTag(e.rarity) + pips(e.rarity) + '</div></div>';
   if (e.kind === 'weapon') {
     const owner = core.equippedBy(e.inst.uid);
-    h += '<div class="det-st">' + cap(d.type) + ' · Lv ' + e.inst.level + ' / ' + LEVELS.maxWeapon + ' · ATK ' + core.weaponAtk(e.inst) + (d.sub ? '<br>' + statLine(d.sub, core.weaponSubMul(e.inst)) : '') + '</div>' +
+    h += '<div class="det-st">' + cap(d.type) + ' · ATK ' + core.weaponAtk(e.inst) + (d.sub ? '<br>' + statLine(d.sub, core.weaponSubMul(e.inst)) : '') + '</div>' +
       (d.passive ? '<p><b>' + esc(d.passive.name) + '.</b> ' + esc(d.passive.text) + '</p>' : '') + '<p class="flavour">' + esc(d.desc) + '</p>' +
       (owner ? '<div class="det-own">' + heroPortrait(owner) + 'Carried by ' + HEROES[owner].name + '</div>' : '<div class="det-btns"><button class="btn sm" data-act="isell" data-arg="one">Sell · ' + icon('glint', 'var(--gold)') + fmtInt(sellValue('weapon', e.id)) + '</button></div>');
   } else if (e.kind === 'relic') {
     const owner = core.equippedBy(e.inst.uid);
-    h += '<div class="det-st">' + cap(d.slot) + ' · Lv ' + e.inst.level + ' / ' + LEVELS.maxRelic + '<br>' + statLine(d.stats, core.relicMul(e.inst)) + '</div><p class="flavour">' + esc(d.desc) + '</p>' +
+    h += '<div class="det-st">' + cap(d.slot) + '<br>' + statLine(d.stats, core.relicMul(e.inst)) + '</div><p class="flavour">' + esc(d.desc) + '</p>' +
       (owner ? '<div class="det-own">' + heroPortrait(owner) + 'Worn by ' + HEROES[owner].name + '</div>' : '<div class="det-btns"><button class="btn sm" data-act="isell" data-arg="one">Sell · ' + icon('glint', 'var(--gold)') + fmtInt(sellValue('relic', e.id)) + '</button></div>');
   } else {
     h += '<div class="det-st">In the satchel: ' + fmtInt(e.n) + '</div><p class="flavour">' + esc(d.desc) + '</p>';
-    const usable = !!(d.use || d.xp);
+    const usable = !!d.use;
     if (d.use) h += '<p>' + esc(useText(d.use)) + '</p>';
     if (usable) {
-      const needsHero = d.xp || (d.use && d.use.target === 'hero');
+      const needsHero = d.use && d.use.target === 'hero';
       if (needsHero) {
         let tgt = menu.sel.useHero;
         const members = partyHeroes();
@@ -1827,7 +1868,7 @@ function invDetail(e) {
         }
         h += '</div>';
       }
-      h += '<div class="det-btns"><button class="btn sm gold" data-act="iuse">' + (d.xp ? 'Read' : 'Use') + '</button>';
+      h += '<div class="det-btns"><button class="btn sm gold" data-act="iuse">Use</button>';
     } else h += '<div class="det-btns">';
     const val = sellValue('item', e.id);
     if (val > 0) h += '<button class="btn sm" data-act="isell" data-arg="one">Sell 1 · ' + icon('glint', 'var(--gold)') + fmtInt(val) + '</button>' + (e.n > 1 ? '<button class="btn sm" data-act="isell" data-arg="all">Sell all · ' + icon('glint', 'var(--gold)') + fmtInt(val * e.n) + '</button>' : '');
@@ -1838,7 +1879,7 @@ function invDetail(e) {
 function tileHtml(e, on, act) {
   const ref = e.kind === 'item' ? e.id : e.kind + ':' + e.id, owner = e.inst ? core.equippedBy(e.inst.uid) : null;
   return '<button class="tile' + (on ? ' on' : '') + '" data-act="' + act + '" data-arg="' + e.key + '" style="--rc:' + rarityColor(e.rarity) + '" title="' + esc(e.d.name) + '">' + refIcon(ref) +
-    '<b>' + (e.inst ? 'Lv ' + e.inst.level : '×' + fmtInt(e.n)) + '</b>' + (owner ? '<i class="tile-own">' + heroPortrait(owner) + '</i>' : '') + '</button>';
+    (e.inst ? '' : '<b>×' + fmtInt(e.n) + '</b>') + (owner ? '<i class="tile-own">' + heroPortrait(owner) + '</i>' : '') + '</button>';
 }
 SCREENS.inventory = { render() {
   const tab = menu.tab.inv, list = invEntries(tab);
@@ -1961,6 +2002,8 @@ function mapMarkersHtml() {
   }
   const bc = hud.beacon;
   if (bc.has) h += mk(bc.x, bc.z, 'mk-obj', icon('lumen', '#ffe95e'), 'obj', 'Tracked objective');
+  if (G.sys.home && G.sys.home.mapMark) { const q = G.sys.home.mapMark(); if (q) h += mk(q.x, q.z, 'mk-home', q.icon, 'home', q.name); }
+  if (G.sys.net) h += G.sys.net.mapHtml(mapPct);                 // friends and their pointers
   h += '<div class="mk-hero" style="left:' + mapPct(p.pos.x) + '%;top:' + mapPct(p.pos.z) + '%"><span style="transform:rotate(' + (Math.PI - p.yaw).toFixed(2) + 'rad)">' +
     '<svg viewBox="0 0 24 24"><path d="M12 2l7.5 19-7.5-5-7.5 5z" fill="#fff8ea" stroke="#2a2440" stroke-width="2" stroke-linejoin="round"/></svg></span></div>';
   return h;
@@ -1980,12 +2023,16 @@ function mapSideHtml() {
     card = '<div class="q-type">Resonance Shrine</div><div class="q-name">' + esc(s.name) + '</div><p>' + (w.shrines[id] ? 'Solved. It hums contentedly.' : esc(s.hint)) + '</p>';
   } else if (kind === 'camp' && CAMP_MAP[id]) {
     const c = CAMP_MAP[id];
-    card = '<div class="q-type">Enemy camp · Level ' + c.level + '</div><div class="q-name">' + esc(c.name) + '</div><p>' + (w.camps[id] ? 'Cleared for now. They will be back.' : 'Occupied.') + '</p>';
+    card = '<div class="q-type">Enemy camp · ' + dangerWord(c.level) + '</div><div class="q-name">' + esc(c.name) + '</div><p>' + (w.camps[id] ? 'Cleared for now. They will be back.' : 'Occupied. ' + dangerFor(c.level).word + '.') + '</p>';
   } else if (kind === 'boss' && BOSSES[id]) {
     const b = BOSSES[id], rec = w.bosses[id];
-    card = '<div class="q-type">Great foe · Level ' + b.level + '</div><div class="q-name">' + esc(b.name) + '</div><p class="flavour">' + esc(b.title) + '. ' + esc(b.desc) + '</p>' + (rec && rec.kills ? '<p>Defeated ' + rec.kills + (rec.kills === 1 ? ' time.' : ' times.') + '</p>' : '');
+    card = '<div class="q-type">Great foe · ' + dangerWord(b.level) + '</div><div class="q-name">' + esc(b.name) + '</div><p class="flavour">' + esc(b.title) + '. ' + esc(b.desc) + '</p><p>' + dangerFor(b.level).word + '.</p>' + (rec && rec.kills ? '<p>Defeated ' + rec.kills + (rec.kills === 1 ? ' time.' : ' times.') + '</p>' : '');
   } else if (kind === 'npc' && NPCS[id]) {
     card = '<div class="q-type">' + esc(NPCS[id].title || 'Islander') + '</div><div class="q-name">' + esc(NPCS[id].name) + '</div>';
+  } else if (kind === 'home') {
+    const no = whyNot(), here = atHome();
+    card = '<div class="q-type">Your house</div><div class="q-name">Lamplea</div><p>' + (no ? esc(no) : here ? 'You are here. You can go back to where you came from.' : 'Yours to build on and come back to. You can return to this exact spot afterwards.') + '</p>' +
+      '<div class="det-btns"><button class="btn gold" data-act="gohome"' + (no ? ' disabled' : '') + '>' + HOME_ICON + (here ? 'Go back' : 'Go home') + '</button></div>';
   } else if (kind === 'obj') {
     const q = QUESTS[G.quests.tracked], st = G.quests.tracked ? core.questStep(G.quests.tracked) : null;
     card = '<div class="q-type">Tracked objective</div><div class="q-name">' + esc(q ? q.name : '') + '</div><p>' + esc(st ? st.text : '') + '</p>';
@@ -2082,6 +2129,7 @@ SCREENS.map = {
 ACT.mark = (arg) => { if (mapView.moved) return; menu.sel.mark = arg; SCREENS.map.refresh(); };
 ACT.zoom = (arg) => mapZoomAt(mapView.vw / 2, mapView.vh / 2, mapView.zoom * (arg === '1' ? 1.4 : 1 / 1.4));
 ACT.center = () => mapCenterOn(G.player.pos.x, G.player.pos.z);
+ACT.gohome = () => { if (goHome()) closeMenu(); };
 ACT.travel = (arg) => {
   const res = call('quests', 'teleport', arg);
   if (res && res.ok) { closeMenu(); toast('Stepped through to the ' + (WAYPOINT_MAP[arg] ? WAYPOINT_MAP[arg].name : 'Waylamp') + '.', 'info'); }
@@ -2147,7 +2195,7 @@ SCREENS.shop = { render() {
     for (const e of list) {
       const ref = e.kind === 'item' ? e.id : e.kind + ':' + e.id;
       rows += '<div class="row' + (sel && e.key === sel.key ? ' on' : '') + '" data-act="isel" data-arg="' + e.key + '" style="--rc:' + rarityColor(e.rarity) + '"><span class="row-ic">' + refIcon(ref) + '</span>' +
-        '<span class="row-main"><b>' + esc(e.d.name) + '</b><small>' + (e.inst ? 'Lv ' + e.inst.level : 'You have ' + fmtInt(e.n)) + '</small></span>' +
+        '<span class="row-main"><b>' + esc(e.d.name) + '</b><small>' + (e.inst ? (e.kind === 'weapon' ? 'ATK ' + core.weaponAtk(e.inst) : cap(e.d.slot)) : 'You have ' + fmtInt(e.n)) + '</small></span>' +
         '<span class="chip">' + icon('glint', 'var(--gold)') + fmtInt(e.val) + '</span><button class="btn sm" data-act="sellrow" data-arg="' + e.key + '|1">Sell</button>' +
         (!e.inst && e.n > 1 ? '<button class="btn sm" data-act="sellrow" data-arg="' + e.key + '|all">All</button>' : '') + '</div>';
     }
@@ -2218,23 +2266,20 @@ SCREENS.forge = { render() {
   for (const e of list) {
     const owner = core.equippedBy(e.inst.uid);
     rows += '<button class="row' + (sel && e.key === sel.key ? ' on' : '') + '" data-act="fsel" data-arg="' + e.key + '" style="--rc:' + rarityColor(e.rarity) + '"><span class="row-ic">' + icon(e.kind === 'weapon' ? e.d.type : e.d.slot, rarityColor(e.rarity)) + '</span>' +
-      '<span class="row-main"><b>' + esc(e.d.name) + '</b><small>Lv ' + e.inst.level + ' / ' + (e.kind === 'weapon' ? LEVELS.maxWeapon : LEVELS.maxRelic) + '</small></span>' + (owner ? '<span class="row-own">' + heroPortrait(owner) + '</span>' : '') + '</button>';
+      '<span class="row-main"><b>' + esc(e.d.name) + '</b><small>' + (e.kind === 'weapon' ? 'ATK ' + core.weaponAtk(e.inst) : cap(e.d.slot)) + '</small></span>' + (owner ? '<span class="row-own">' + heroPortrait(owner) + '</span>' : '') + '</button>';
   }
   let det = '<div class="empty">Nothing to work on.</div>';
   if (sel) {
     const weapon = sel.kind === 'weapon', inst = sel.inst, d = sel.d;
-    const cost = call('quests', weapon ? 'weaponUpgradeCost' : 'relicUpgradeCost', inst.uid);
-    const maxed = cost ? !!cost.maxed : inst.level >= (weapon ? LEVELS.maxWeapon : LEVELS.maxRelic);
-    const next = { uid: inst.uid, id: inst.id, level: inst.level + 1 };
     let cmp = '';
     if (weapon) {
-      cmp = '<div><span>ATK</span><b>' + core.weaponAtk(inst) + (maxed ? '' : ' → ' + core.weaponAtk(next)) + '</b></div>';
-      if (d.sub) cmp += '<div><span>Bonus</span><b>' + statLine(d.sub, core.weaponSubMul(inst)) + (maxed ? '' : ' → ' + statLine(d.sub, core.weaponSubMul(next)).replace(/^[^+-]*/, '')) + '</b></div>';
-    } else cmp = '<div><span>Bonus</span><b>' + statLine(d.stats, core.relicMul(inst)) + '</b></div>' + (maxed ? '' : '<div><span>Next</span><b>' + statLine(d.stats, core.relicMul(next)) + '</b></div>');
+      cmp = '<div><span>ATK</span><b>' + core.weaponAtk(inst) + '</b></div>';
+      if (d.sub) cmp += '<div><span>Bonus</span><b>' + statLine(d.sub, core.weaponSubMul(inst)) + '</b></div>';
+    } else cmp = '<div><span>Bonus</span><b>' + statLine(d.stats, core.relicMul(inst)) + '</b></div>';
     det = '<div class="det-head" style="--rc:' + rarityColor(sel.rarity) + '"><div class="det-ic">' + icon(weapon ? d.type : d.slot, rarityColor(sel.rarity)) + '</div><div><div class="det-nm">' + esc(d.name) + '</div>' + rarityTag(sel.rarity) + pips(sel.rarity) + '</div></div>' +
-      '<div class="lvl-line"><b>Lv ' + inst.level + '</b>' + (maxed ? '<span>Fully honed</span>' : icon('arrow') + '<b>Lv ' + (inst.level + 1) + '</b>') + '</div><div class="stats two">' + cmp + '</div>' +
+      '<div class="stats two">' + cmp + '</div>' +
       (weapon && d.passive ? '<p><b>' + esc(d.passive.name) + '.</b> ' + esc(d.passive.text) + '</p>' : '') +
-      (maxed ? '' : '<h4>Brannoc needs</h4>' + costHtml(cost) + '<div class="det-btns"><button class="btn gold' + (affordable(cost) ? '' : ' dim') + '" data-act="fup">' + icon('anvil', '#fff8ea') + (weapon ? 'Hone' : 'Polish') + '</button></div>');
+      '<p class="fine">A blade is as strong as it was made. Stronger ones are forged new from materials.</p>';
   }
   return '<div class="split"><div class="list"><div class="segs"><button class="seg' + (tab === 'weapons' ? ' on' : '') + '" data-act="ftab" data-arg="weapons">Weapons</button><button class="seg' + (tab === 'relics' ? ' on' : '') +
     '" data-act="ftab" data-arg="relics">Relics</button></div><div class="rows scroll" data-scroll="fg">' + (rows || '<div class="empty">No relics yet.</div>') + '</div></div><div class="detail scroll" data-scroll="fgd">' + det + '</div></div>';
@@ -2295,165 +2340,6 @@ SCREENS.commissions = { render() {
 } };
 ACT.claim = (arg) => { result(call('quests', 'claimCommission', arg)); renderMenuBody(false); };
 ACT.claimbonus = () => { result(call('quests', 'claimCommissionBonus')); renderMenuBody(false); };
-
-// -----------------------------------------------------------------------------
-// 9. STAR CALL (the Starwell): raise a paper lantern into the Hollow; stars fall one by one and are
-//    joined into a hand-drawn constellation; then the result cards turn over.
-// -----------------------------------------------------------------------------
-const star = { phase: 'idle', results: null, name: '', timer: 0, body: null, lastCount: 1 };
-function starStop() {
-  if (star.timer) { clearTimeout(star.timer); star.timer = 0; }
-  star.phase = 'idle'; star.results = null; star.body = null;
-}
-const tierColor = (t) => rarityColor(t);
-const STAR_PATH = 'M0-10 2.6-2.6 10 0 2.6 2.6 0 10-2.6 2.6-10 0-2.6-2.6z';
-const HOLLOW_PATH = 'M318 78l22-30 34 8 20-26 30 14 26-12 14 30 30 10-12 28 16 24-34 12-10 28-32-8-22 20-28-18-34 10-6-32-30-14 20-24z';
-function skyBackdrop(seed) {
-  const rng = core.makeRng(seed);
-  let h = '';
-  for (let i = 0; i < 70; i++) h += '<circle class="bgstar" cx="' + (rng() * 800).toFixed(0) + '" cy="' + (rng() * 450).toFixed(0) + '" r="' + (0.6 + rng() * 1.4).toFixed(1) + '" style="--tw:' + (rng() * 4).toFixed(1) + 's"/>';
-  return '<rect width="800" height="450" fill="url(#lr-sky)"/>' + h + '<path class="hollow-glow" d="' + HOLLOW_PATH + '"/><path class="hollow" d="' + HOLLOW_PATH + '"/>';
-}
-const LANTERN_SVG = '<g class="lantern"><path d="M-3-34v8" stroke="#2a2440" stroke-width="2" fill="none"/><path d="M-14-26h22l5 26-6 18h-20l-6-18z" fill="#ffc83a" stroke="#2a2440" stroke-width="2.4" stroke-linejoin="round"/>' +
-  '<path d="M-3-12c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" fill="#fff8ea"/><path d="M-11 18h16" stroke="#2a2440" stroke-width="2.4"/><circle class="lantern-halo" r="34" cy="-4"/></g>';
-
-function starIdleHtml() {
-  const sc = G.starcall, cost = STAR_CALL.cost, seeds = G.inv.starseeds || 0;
-  const to4 = Math.max(1, STAR_CALL.hardPity[4] - (sc.pity4 | 0)), to5 = Math.max(1, STAR_CALL.hardPity[5] - (sc.pity5 | 0));
-  let tabBody = '';
-  if (menu.tab.star === 'history') {
-    const hist = sc.history || [];
-    for (let i = hist.length - 1; i >= 0; i--) {
-      const info = core.refInfo(hist[i].ref);
-      tabBody += '<div class="row flat" style="--rc:' + tierColor(hist[i].tier) + '"><span class="row-ic">' + refIcon(hist[i].ref, info) + '</span><span class="row-main"><b>' + esc(info.name) + (hist[i].n > 1 ? ' ×' + hist[i].n : '') +
-        '</b><small>' + STAR_CALL.tierNames[hist[i].tier] + ' star</small></span></div>';
-    }
-    if (!tabBody) tabBody = '<div class="empty">No calls yet. The Hollow is listening.</div>';
-  } else {
-    const rates = { 5: STAR_CALL.rates[5], 4: STAR_CALL.rates[4], 3: 1 - STAR_CALL.rates[5] - STAR_CALL.rates[4] };
-    for (const t of [5, 4, 3]) {
-      const pool = STAR_CALL.pools[t];
-      let sum = 0;
-      for (const e of pool) sum += e.w;
-      tabBody += '<div class="rate-tier" style="--rc:' + tierColor(t) + '"><b>' + STAR_CALL.tierNames[t] + ' stars</b><span>' + pct(rates[t], 1) + '</span></div><div class="rate-list">';
-      for (const e of pool) {
-        const info = core.refInfo(e.ref);
-        tabBody += '<div><span>' + refIcon(e.ref, info) + esc(info.name) + (e.n > 1 ? ' ×' + e.n : '') + '</span><em>' + pct(rates[t] * e.w / sum, 2) + '</em></div>';
-      }
-      tabBody += '</div>';
-    }
-    tabBody += '<p class="fine">From the ' + STAR_CALL.softPity.start + 'th call after a Radiant star, the chance of another grows by ' + pct(STAR_CALL.softPity.step) + ' with every call.</p>';
-  }
-  return '<div class="sc"><div class="sc-stage"><svg class="sc-sky" viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">' + skyBackdrop(7) +
-    '<g transform="translate(400 360) scale(1.5)" class="lantern-idle">' + LANTERN_SVG + '</g></svg>' +
-    '<div class="sc-caption">Raise a lantern into the Hollow.<br>Whatever is up there sometimes answers.</div></div>' +
-    '<div class="sc-info scroll" data-scroll="sc"><div class="sc-bal">' + icon('starseed', '#c9b8ff') + '<b>' + fmtInt(seeds) + '</b><span>Starseeds</span></div>' +
-    '<div class="sc-btns"><button class="btn gold' + (seeds >= cost.single ? '' : ' dim') + '" data-act="sccall" data-arg="1">Call once<em>' + icon('starseed', '#fff8ea') + cost.single + '</em></button>' +
-    '<button class="btn gold' + (seeds >= cost.multi ? '' : ' dim') + '" data-act="sccall" data-arg="' + cost.multiCount + '">Call ×' + cost.multiCount + '<em>' + icon('starseed', '#fff8ea') + cost.multi + '</em></button></div>' +
-    '<div class="sc-pity"><div style="--rc:' + tierColor(4) + '"><b>' + to4 + '</b><span>' + (to4 === 1 ? 'call' : 'calls') + ' until a guaranteed Lustrous star</span></div>' +
-    '<div style="--rc:' + tierColor(5) + '"><b>' + to5 + '</b><span>' + (to5 === 1 ? 'call' : 'calls') + ' until a guaranteed Radiant star</span></div></div>' +
-    '<div class="segs"><button class="seg' + (menu.tab.star !== 'history' ? ' on' : '') + '" data-act="sctab" data-arg="rates">What may fall</button><button class="seg' + (menu.tab.star === 'history' ? ' on' : '') +
-    '" data-act="sctab" data-arg="history">Past calls</button></div><div class="sc-tab">' + tabBody + '</div>' +
-    '<p class="fine">Starseeds are found by adventuring: chests, quests, Warden rounds, Waylamps and the Skyloom. ' + fmtInt(sc.total | 0) + ' calls made so far.</p></div></div>';
-}
-
-/** Lay the stars of one call out as a wandering left-to-right figure. Returns [{ x, y, res|null }]. */
-function constellationLayout(results, seed) {
-  const rng = core.makeRng(seed), m = Math.max(results.length, 5);
-  const pts = [];
-  for (let i = 0; i < m; i++) {
-    const u = m === 1 ? 0.5 : i / (m - 1);
-    pts.push({ x: 130 + u * 540 + (rng() - 0.5) * 36, y: 262 + (i % 2 ? -1 : 1) * (26 + rng() * 62) + (rng() - 0.5) * 30, res: null });
-  }
-  // results take random points; a single call gets the middle one
-  const order = [];
-  for (let i = 0; i < m; i++) order.push(i);
-  if (results.length === 1) pts[Math.floor(m / 2)].res = results[0];
-  else {
-    for (let i = m - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)), t = order[i]; order[i] = order[j]; order[j] = t; }
-    for (let i = 0; i < results.length; i++) pts[order[i]].res = results[i];
-  }
-  return pts;
-}
-function starShowSky() {
-  const res = star.results, body = star.body;
-  if (!res || !body) return;
-  let best = 3;
-  for (const r of res) if (r.tier > best) best = r.tier;
-  const pts = constellationLayout(res, core.hashStr(star.name) + (G.starcall.total | 0));
-  const T0 = 1.35, STEP = res.length > 1 ? 0.3 : 0.24;
-  let stars = '', joins = '', bestDone = false;
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i], d = T0 + i * STEP, r = p.res;
-    const isBest = !!r && r.tier === best && !bestDone;
-    if (isBest) bestDone = true;
-    stars += '<g class="fall' + (r ? ' res' : '') + (isBest ? ' best' : '') + '" style="--tx:' + p.x.toFixed(0) + 'px;--ty:' + p.y.toFixed(0) + 'px;--d:' + d.toFixed(2) + 's;--c:' + (r ? tierColor(r.tier) : '#e9e2ff') + '">' +
-      (r ? '<circle class="glow" r="' + (isBest ? 26 : 16) + '"/><path d="' + STAR_PATH + '" transform="scale(' + (isBest ? 1.7 : r.tier >= 4 ? 1.25 : 1) + ')"/>' : '<circle r="3.2"/>') + '</g>';
-    if (i > 0) {
-      const a = pts[i - 1], mx = (a.x + p.x) / 2 + (p.y - a.y) * 0.08, my = (a.y + p.y) / 2 - (p.x - a.x) * 0.08;    // slight hand-drawn bow
-      joins += '<path class="join" pathLength="1" d="M' + a.x.toFixed(0) + ' ' + a.y.toFixed(0) + 'Q' + mx.toFixed(0) + ' ' + my.toFixed(0) + ' ' + p.x.toFixed(0) + ' ' + p.y.toFixed(0) + '" style="--d:' + (d + 0.5).toFixed(2) + 's"/>';
-    }
-  }
-  if (pts.length > 3) { const a = pts[1], b = pts[3]; joins += '<path class="join faint" pathLength="1" d="M' + a.x.toFixed(0) + ' ' + a.y.toFixed(0) + 'L' + b.x.toFixed(0) + ' ' + b.y.toFixed(0) + '" style="--d:' + (T0 + pts.length * STEP + 0.4).toFixed(2) + 's"/>'; }
-  const tEnd = T0 + pts.length * STEP + 0.7;
-  body.innerHTML = '<div class="sc-show ph-sky" data-act="scskip" style="--best:' + tierColor(best) + ';--end:' + tEnd.toFixed(2) + 's"><svg class="sc-sky" viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">' + skyBackdrop(11) +
-    '<g class="lantern-rise">' + LANTERN_SVG + '</g>' + joins + stars + '</svg>' +
-    '<div class="sc-cname"><small>A new constellation</small><b>' + esc(star.name) + '</b></div><div class="sc-skip">tap to hurry the stars</div></div>';
-  star.phase = 'sky';
-  star.timer = setTimeout(starShowCards, (tEnd + 1.9) * 1000);
-}
-function starShowCards() {
-  if (star.timer) { clearTimeout(star.timer); star.timer = 0; }
-  const res = star.results, body = star.body;
-  if (!res || !body || menu.id !== 'starcall') return;
-  let best = 3, cards = '';
-  for (const r of res) if (r.tier > best) best = r.tier;
-  for (let i = 0; i < res.length; i++) {
-    const r = res[i], info = core.refInfo(r.ref);
-    cards += '<div class="sc-card t' + r.tier + '" style="--rc:' + tierColor(r.tier) + ';--d:' + (0.25 + i * 0.16).toFixed(2) + 's"><div class="sc-card-in">' +
-      '<div class="sc-back"><svg viewBox="0 0 60 80" aria-hidden="true"><polyline points="12,60 24,34 38,46 48,18"/><circle cx="12" cy="60" r="2.5"/><circle cx="24" cy="34" r="3.5"/><circle cx="38" cy="46" r="2.5"/><circle cx="48" cy="18" r="4"/></svg></div>' +
-      '<div class="sc-front"><div class="sc-card-ic">' + refIcon(r.ref, info) + '</div><div class="sc-card-nm">' + esc(info.name) + (r.n > 1 ? ' ×' + r.n : '') + '</div>' +
-      '<div class="sc-card-t">' + STAR_CALL.tierNames[r.tier] + '</div>' + pips(r.tier) + '</div></div></div>';
-  }
-  const cost = STAR_CALL.cost, again = star.lastCount === 1 ? cost.single : cost.multi;
-  body.innerHTML = '<div class="sc-show ph-cards" data-act="scskip" style="--best:' + tierColor(best) + '"><div class="sc-cname small"><small>You drew</small><b>' + esc(star.name) + '</b></div>' +
-    '<div class="sc-cards n' + res.length + '">' + cards + '</div><div class="sc-end"><button class="btn gold" data-act="scdone">' + icon('check', '#fff8ea') + 'Lovely</button>' +
-    '<button class="btn' + ((G.inv.starseeds || 0) >= again ? '' : ' dim') + '" data-act="sccall" data-arg="' + star.lastCount + '">Call again<em>' + icon('starseed', '#c9b8ff') + again + '</em></button></div></div>';
-  star.phase = 'cards';
-}
-function starPresent(results, name) {
-  if (menu.id !== 'starcall' || !menu.body) return;
-  if (star.timer) { clearTimeout(star.timer); star.timer = 0; }
-  star.results = [];
-  for (const r of results) star.results.push({ ref: r.ref, n: r.n || 1, tier: r.tier || 3 });
-  star.name = name || 'An Unnamed Shape';
-  star.body = menu.body;
-  starShowSky();
-}
-SCREENS.starcall = {
-  custom: true,
-  build(body) { star.body = body; star.phase = 'idle'; body.innerHTML = starIdleHtml(); },
-  refresh() { if (star.phase === 'idle' && menu.body) { const sc = menu.body.querySelector('.sc-info'), top = sc ? sc.scrollTop : 0; menu.body.innerHTML = starIdleHtml(); const n = menu.body.querySelector('.sc-info'); if (n) n.scrollTop = top; } },
-};
-ACT.sctab = (arg) => { menu.tab.star = arg; SCREENS.starcall.refresh(); };
-ACT.sccall = (arg, b, e) => {
-  if (e) e.stopPropagation();
-  const count = +arg || 1;
-  star.lastCount = count;
-  star.phase = 'calling';                       // the 'starcall:result' event (emitted inside starCall) starts the show
-  const res = call('quests', 'starCall', count);
-  if (!res || !res.ok) { star.phase = star.results ? 'cards' : 'idle'; result(res); if (star.phase === 'idle') SCREENS.starcall.refresh(); return; }
-  if (star.phase === 'calling') starPresent(res.results || [], res.constellation);
-};
-ACT.scskip = () => {
-  if (star.phase === 'sky') starShowCards();
-  else if (star.phase === 'cards' && star.body) { const c = star.body.querySelector('.sc-cards'); if (c) c.classList.add('all'); }
-};
-ACT.scdone = (arg, b, e) => {
-  if (e) e.stopPropagation();
-  star.phase = 'idle'; star.results = null;
-  if (menu.body) menu.body.innerHTML = starIdleHtml();
-};
 
 // -----------------------------------------------------------------------------
 // 10. TOUCH CONTROLS, EVENTS, INIT / UPDATE
@@ -2761,11 +2647,7 @@ function bindEvents() {
     pushFeed(e.ref, e.count || 1, e.name, e.rarity);
   });
   on('inv:changed', () => { hud.dirty = true; menu.dirty = true; });
-  on('xp:gained', () => { hud.dirty = true; if (menu.id === 'character') menu.dirty = true; });
-  on('hero:levelup', (e) => {
-    hud.dirty = true; menu.dirty = true;
-    if (e && HEROES[e.heroId]) fanfare('level', 'Level up!', HEROES[e.heroId].name + ' Lv ' + e.level, 'buff', HEROES[e.heroId].colors.ui);
-  });
+  on('gear:changed', () => { hud.dirty = true; menu.dirty = true; });
   on('hero:unlocked', (e) => {
     hud.dirty = true; menu.dirty = true;
     const d = e ? HEROES[e.heroId] : null;
@@ -2779,7 +2661,7 @@ function bindEvents() {
     if (e.kind === 'weapon') { const w = core.weaponByUid(e.id); name = w && WEAPONS[w.id] ? WEAPONS[w.id].name : WEAPONS[e.id] ? WEAPONS[e.id].name : 'Weapon'; }
     else if (e.kind === 'relic') { const r = core.relicByUid(e.id); name = r && RELICS[r.id] ? RELICS[r.id].name : RELICS[e.id] ? RELICS[e.id].name : 'Relic'; }
     else { const d = HEROES[e.id] || HEROES[menu.sel.hero]; name = d && d[e.kind] ? d[e.kind].name : 'Technique'; }
-    toast(name + (e.kind === 'weapon' || e.kind === 'relic' ? ' is now Lv ' : ' reaches rank ') + e.level + '.', 'reward', 'anvil');
+    toast(name + ' is stronger now.', 'reward', 'anvil');
   });
   on('chest:opened', () => { menu.dirty = true; });
   on('shard:collected', (e) => { hud.dirty = true; toast('Hollow Shard found · ' + ((e && e.total) || G.world.shardsTotal || 0) + ' / ' + SHARDS.length, 'reward', 'shard'); });
@@ -2797,7 +2679,6 @@ function bindEvents() {
   });
   on('shop:bought', (e) => { menu.dirty = true; if (e) { const info = core.refInfo(e.ref); toast('Bought ' + info.name + (e.count > 1 ? ' ×' + e.count : ''), 'reward', info.icon); } });
   on('item:used', () => { hud.dirty = true; menu.dirty = true; hud.buffSig = '\u0000'; });
-  on('starcall:result', (e) => { if (e && e.results && menu.id === 'starcall') starPresent(e.results, e.constellation); });
   on('commission:done', () => { menu.dirty = true; });
   on('commission:claimed', () => { menu.dirty = true; toast('Rounds pay collected.', 'reward', 'board'); });
   on('area:entered', (e) => { if (e && e.name && (G.mode === 'play' || G.mode === 'dialogue')) showArea(e.name, e.subtitle); });
@@ -2809,8 +2690,6 @@ function onCancel() {
   ui.lastCancelAt = now;
   if (modal.open) { closeModal(); return; }
   if (!menu.id) return;
-  if (menu.id === 'starcall' && star.phase === 'sky') { starShowCards(); return; }
-  if (menu.id === 'starcall' && star.phase === 'cards') { ACT.scdone(); return; }
   if (menu.id === 'character' && menu.sel.pick) { menu.sel.pick = null; renderMenuBody(false); return; }
   closeMenu();
 }
@@ -2888,9 +2767,9 @@ function frame(dt) {
   const want = it.menu;
   if (want && MENU_META[want] && !modal.open) {
     if (mode === 'play') openMenu(want);
-    else if (mode === 'menu' && menu.id && star.phase !== 'sky') {
+    else if (mode === 'menu' && menu.id) {
       if (want === menu.id || want === 'pause') closeMenu();
-      else if (JOURNAL.indexOf(menu.id) >= 0 || menu.id === 'pause' || menu.id === 'starcall') { click(); openMenu(want); }
+      else if (JOURNAL.indexOf(menu.id) >= 0 || menu.id === 'pause') { click(); openMenu(want); }
     }
   }
   if (it.cancel && (mode === 'menu' || modal.open || menu.id)) onCancel();

@@ -1,0 +1,73 @@
+// Aglit World — helper.swift
+// Asks Apple's on-device model (FoundationModels, macOS 26 or later) for one short reply at a time. engine.mjs starts it and talks
+// to it in lines of JSON over stdin and stdout. It has no tools, opens no files, uses no network and writes nothing down.
+//   in   {"id":1,"system":"…","turns":[["said","answered"]],"text":"…","max":110,"temperature":0.7}   {"cancel":1}   {"warm":true}
+//   out  {"live":true,"why":""}   {"id":1,"text":"everything so far"}   {"id":1,"end":"ok|refused|busy|error|cancelled"}
+import Foundation
+import FoundationModels
+
+struct Order: Decodable, Sendable {
+  var id: Int?, system: String?, turns: [[String]]?, text: String?, max: Int?, temperature: Double?
+  var cancel: Int?, warm: Bool?
+}
+
+func put(_ fields: [String: Any]) {
+  guard var line = try? JSONSerialization.data(withJSONObject: fields) else { return }
+  line.append(10)
+  FileHandle.standardOutput.write(line)      // one write per line, unbuffered
+}
+
+func part(_ s: String) -> [Transcript.Segment] { [.text(Transcript.TextSegment(content: s))] }
+
+/// The errors of macOS 26 and 27 are different types with the same case names, so the name decides.
+func outcome(_ error: Error) -> String {
+  if error is CancellationError { return "cancelled" }
+  switch Mirror(reflecting: error).children.first?.label ?? String(describing: error) {
+  case "guardrailViolation", "refusal", "unsupportedLanguageOrLocale": return "refused"
+  case "rateLimited", "concurrentRequests": return "busy"
+  default: return "error"
+  }
+}
+
+func answer(_ o: Order, _ id: Int) async {
+  // a fresh session for every reply: only what the game server sent, and no tools
+  var entries: [Transcript.Entry] = [.instructions(Transcript.Instructions(segments: part(o.system ?? ""), toolDefinitions: []))]
+  for t in o.turns ?? [] where t.count == 2 {
+    entries.append(.prompt(Transcript.Prompt(segments: part(t[0]))))
+    entries.append(.response(Transcript.Response(assetIDs: [], segments: part(t[1]))))
+  }
+  let session = LanguageModelSession(tools: [], transcript: Transcript(entries: entries))
+  let options = GenerationOptions(temperature: o.temperature ?? 0.7, maximumResponseTokens: min(o.max ?? 110, 200))
+  do {
+    var last = ""
+    for try await part in session.streamResponse(to: o.text ?? "", options: options) {
+      if Task.isCancelled { break }
+      if part.content != last { last = part.content; put(["id": id, "text": last]) }
+    }
+    put(["id": id, "end": Task.isCancelled ? "cancelled" : last.isEmpty ? "error" : "ok"])
+  } catch { put(["id": id, "end": Task.isCancelled ? "cancelled" : outcome(error)]) }
+}
+
+@main struct Helper {
+  static func main() async {
+    let model = SystemLanguageModel.default
+    switch model.availability {
+    case .available: put(["live": true, "why": ""])
+    case .unavailable(let reason): put(["live": false, "why": String(describing: reason)]); return
+    @unknown default: put(["live": false, "why": "unknown"]); return
+    }
+    var running: (id: Int, task: Task<Void, Never>)?
+    do {
+      for try await line in FileHandle.standardInput.bytes.lines {
+        guard let o = try? JSONDecoder().decode(Order.self, from: Data(line.utf8)) else { continue }
+        if o.warm == true { LanguageModelSession().prewarm() }
+        else if let id = o.cancel { if running?.id == id { running?.task.cancel() } }
+        else if let id = o.id {
+          if let r = running { await r.task.value }        // one reply at a time, always
+          running = (id, Task { await answer(o, id) })
+        }
+      }
+    } catch {}
+    running?.task.cancel()                                 // stdin closed: the game server is gone, and so is this
+  }
+}

@@ -15,6 +15,7 @@ import {
   WAYPOINTS, SHRINES, CAMPS, CHESTS, QUEST_OBJECTS, STRUCTURES,
   WAYPOINT_MAP, SHRINE_MAP, CAMP_MAP, QUEST_OBJECT_MAP,
 } from './data.js';
+import { needsGearConversion, convertSave, gearBackupSuffix, BOOKS as BOOK_SWAP } from './gearsave.js';   // pure, no imports: old saves lose their levels once (GEAR.md)
 
 // -----------------------------------------------------------------------------
 // 1. EVENT BUS
@@ -257,7 +258,11 @@ const BIOME_SHARP = 13;
 const BI = {}; BIOME_IDS.forEach((id, i) => { BI[id] = i; });
 
 /** Terrain grid. heights[iz * (GRID+1) + ix] is the height at x = -HALF + ix*CELL, z = -HALF + iz*CELL. */
-export const TERRAIN = { N, CELL, NV, heights: null, biome: null, ready: false, minH: 0, maxH: 0 };
+export const TERRAIN = { N, CELL, NV, heights: null, biome: null, ready: false, minH: 0, maxH: 0, patch: null };
+/** The homestead (HOME.md): the one lot whose land players may shape. Nothing is scattered on it. src/home/ sets TERRAIN.patch
+ *  = { x0, z0, x1, z1, at(x, z) -> height, waterAt(x, z) -> depth } while shaped land is live; without it the lot is natural ground. */
+export const HOME_LOT = Object.freeze({ x0: -48, z0: 381, x1: 12, z1: 453 });
+const inPatch = (x, z) => { const p = TERRAIN.patch; return p !== null && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1; };
 
 const _w = new Float64Array(BIOME_COUNT);
 
@@ -414,6 +419,7 @@ export function buildTerrain(onProgress) {
  */
 export function heightAt(x, z) {
   if (!TERRAIN.ready) buildTerrain();
+  if (TERRAIN.patch !== null && inPatch(x, z)) return TERRAIN.patch.at(x, z);
   let fx = (x + HALF) / CELL, fz = (z + HALF) / CELL;
   if (fx < 0 || fz < 0 || fx > N || fz > N) return -16;
   let ix = fx | 0, iz = fz | 0;
@@ -428,7 +434,7 @@ export function heightAt(x, z) {
 const _n = { x: 0, y: 1, z: 0 };
 /** Smoothed unit ground normal at (x,z). Fills and returns `out` ({x,y,z}); default is a shared scratch object. */
 export function normalAt(x, z, out = _n) {
-  const e = 1.5;
+  const e = TERRAIN.patch !== null && inPatch(x, z) ? 0.5 : 1.5;                  // shaped land has 1 m banks
   const dx = heightAt(x + e, z) - heightAt(x - e, z);
   const dz = heightAt(x, z + e) - heightAt(x, z - e);
   const inv = 1 / Math.hypot(dx, 2 * e, dz);
@@ -437,10 +443,11 @@ export function normalAt(x, z, out = _n) {
 }
 /** Ground slope in radians (0 = flat, PI/2 = vertical). */
 export function slopeAt(x, z) {
-  const e = 1.2;
+  const fine = TERRAIN.patch !== null && inPatch(x, z), e = fine ? 0.5 : 1.2;
   const dx = heightAt(x + e, z) - heightAt(x - e, z);
   const dz = heightAt(x, z + e) - heightAt(x, z - e);
-  return Math.atan(Math.hypot(dx, dz) / (2 * e));
+  const s = Math.atan(Math.hypot(dx, dz) / (2 * e));
+  return fine && s >= C.MAX_WALK_SLOPE && s < C.CLIMB_SLOPE + 0.01 ? C.CLIMB_SLOPE + 0.01 : s;   // shaped banks are walkable or climbable, never neither
 }
 /** Biome id at (x,z) (nearest grid vertex). */
 export function biomeAt(x, z) {
@@ -455,13 +462,26 @@ export function waterDepthAt(x, z) {
 }
 /** True if (x,z) is inside the playable square. */
 export const inWorld = (x, z, pad = 0) => x > -HALF + pad && x < HALF - pad && z > -HALF + pad && z < HALF - pad;
+/** Metres inside the edge of the village's paved lanes and squares (VILLAGE.lanes, greens); negative outside, -99 far away. */
+export function laneInside(x, z) {
+  let best = -99;
+  if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) > VILLAGE.radius + 4) return best;
+  for (const g of VILLAGE.greens) best = Math.max(best, g.r - Math.hypot(x - g.x, z - g.z));
+  for (const l of VILLAGE.lanes) for (let i = 0; i < l.pts.length - 1; i++) {
+    const a = l.pts[i], b = l.pts[i + 1], ax = b[0] - a[0], az = b[1] - a[1];
+    const t = clamp01(((x - a[0]) * ax + (z - a[1]) * az) / (ax * ax + az * az));
+    best = Math.max(best, l.w - Math.hypot(x - a[0] - ax * t, z - a[1] - az * t));
+  }
+  return best;
+}
 /**
  * Footstep / material surface at (x,z): 'water' | 'sand' | 'stone' | 'wood' | 'snow' | 'mud' | 'grass'.
  */
 export function surfaceAt(x, z) {
   const h = heightAt(x, z);
   if (h < -0.05) return 'water';
-  if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < 30) return 'stone';
+  if (TERRAIN.patch !== null && inPatch(x, z) && TERRAIN.patch.waterAt(x, z) > 0.05) return 'water';
+  if (laneInside(x, z) > -0.3) return 'stone';
   if (Math.hypot(x - TEMPLE.x, z - TEMPLE.z) < TEMPLE.plateauR + 4) return 'stone';
   const b = biomeAt(x, z);
   if (h < 1.3 && b !== 'marsh') return 'sand';
@@ -526,6 +546,7 @@ export function reservedZones() {
 }
 /** True if (x,z) is within `pad` of any reserved circle. */
 export function isReserved(x, z, pad = 0) {
+  if (x > HOME_LOT.x0 - pad && x < HOME_LOT.x1 + pad && z > HOME_LOT.z0 - pad && z < HOME_LOT.z1 + pad) return true;
   const r = reservedZones();
   for (let i = 0; i < r.length; i++) {
     const dx = x - r[i].x, dz = z - r[i].z, rr = r[i].r + pad;
@@ -605,7 +626,7 @@ export function clearIntentEdges(i) {
 
 function defaultSettings() {
   return { master: 0.8, music: 0.6, sfx: 0.85, sens: 1.0, invertY: false, quality: 'high', shake: 1.0,
-           dmgNumbers: true, touch: 'auto', autoTarget: true, showFps: false };
+           dmgNumbers: true, touch: 'auto', autoTarget: true, showFps: false, fps: '60' };
 }
 function freshHero(id) {
   return { id, unlocked: false, level: 1, xp: 0, hp: 1, energy: 0, weapon: null, relics: { charm: null, sigil: null },
@@ -619,7 +640,7 @@ function freshPersistent() {
     inv: { glint: 0, starseeds: 0, shards: 0, items: {}, weapons: [], relics: [], recipes: {}, nextUid: 1 },
     quests: { active: {}, done: {}, tracked: null, flags: {} },
     world: { waypoints: {}, chests: {}, shards: {}, shardsTotal: 0, shrines: {}, camps: {}, campsEver: {}, gather: {},
-             questObjects: {}, loomLevel: 0, bosses: {}, shop: {}, shopDay: 0, areas: {}, lastWaypoint: null },
+             questObjects: {}, loomLevel: 0, bosses: {}, shop: {}, shopDay: 0, areas: {}, lastWaypoint: null, gear: 1 },
     starcall: { pity5: 0, pity4: 0, total: 0, history: [] },
     commissions: { day: 0, list: [], bonusClaimed: false },
     stats: { kills: 0, chests: 0, reactions: 0, calls: 0, deaths: 0, cooked: 0, bossKills: 0 },
@@ -776,7 +797,8 @@ const _statCache = {};
  *   energyRate, healBonus, staminaSave, skillCdr, moveSpd }
  */
 export function heroStats(heroId) {
-  const h = G.party.heroes[heroId], def = HEROES[heroId], g = LEVELS.heroGrowth, k = h.level - 1;
+  // no hero levels (GEAR.md): h.level mirrors the weapon's make, h.body the armour's (gear.js keeps both)
+  const h = G.party.heroes[heroId], def = HEROES[heroId], g = LEVELS.heroGrowth, k = h.level - 1, kb = (h.body || h.level) - 1;
   accReset();
   const w = weaponByUid(h.weapon);
   let wAtk = 0, passive = null;
@@ -792,7 +814,7 @@ export function heroStats(heroId) {
   if (sigil) accAdd(RELICS[sigil.id].stats, relicMul(sigil));
   const buffs = G.partyFx.buffs;
   for (let i = 0; i < buffs.length; i++) if (!buffs[i].heroId || buffs[i].heroId === heroId) accAdd(buffs[i].stats, 1);
-  const baseHp = def.base.hp * (1 + g.hp * k), baseAtk = def.base.atk * (1 + g.atk * k), baseDef = def.base.def * (1 + g.def * k);
+  const baseHp = def.base.hp * (1 + g.hp * kb), baseAtk = def.base.atk * (1 + g.atk * k), baseDef = def.base.def * (1 + g.def * kb);
   let maxHp = Math.round(baseHp * (1 + _acc.hpPct) + _acc.hp);
   if (passive && (passive.kind === 'lowHp' || passive.kind === 'highHp')) {
     const frac = maxHp > 0 ? h.hp / maxHp : 1;
@@ -899,6 +921,8 @@ export function spend(kind, n) {
  */
 export function grant(ref, n = 1, source = '', opts) {
   const { kind, id } = parseRef(ref);
+  // Lore books gave XP; heroes have no levels now (GEAR.md), so a book arrives as forge materials.
+  if (kind === 'item' && BOOK_SWAP[id]) { let last = null; for (const [m, k] of BOOK_SWAP[id]) last = grant(m, k * n, source, opts); return last; }
   let inst = null;
   if (kind === 'item') { if (!ITEMS[id]) { console.warn('[grant] unknown item', id); return null; } G.inv.items[id] = (G.inv.items[id] || 0) + n; }
   else if (kind === 'weapon') { if (!WEAPONS[id]) { console.warn('[grant] unknown weapon', id); return null; } for (let i = 0; i < n; i++) { inst = { uid: G.inv.nextUid++, id, level: 1 }; G.inv.weapons.push(inst); } }
@@ -917,37 +941,17 @@ export function grant(ref, n = 1, source = '', opts) {
 /** Is the recipe known (default-known or learned)? */
 export const recipeKnown = (id) => !!(RECIPES[id] && (RECIPES[id].known || G.inv.recipes[id]));
 
-/**
- * Give XP to one hero, handling level-ups (hp rises by the gained max HP). Emits 'xp:gained' { heroId, amount }
- * and 'hero:levelup' { heroId, level, prev } once per call if the level changed. Returns levels gained.
- */
-export function grantXp(heroId, amount) {
-  const h = G.party.heroes[heroId];
-  if (!h || amount <= 0 || h.level >= LEVELS.maxHero) return 0;
-  const prev = h.level, hpBefore = heroStats(heroId).maxHp;
-  h.xp += Math.round(amount);
-  while (h.level < LEVELS.maxHero && h.xp >= xpToNext(h.level)) { h.xp -= xpToNext(h.level); h.level++; }
-  if (h.level >= LEVELS.maxHero) h.xp = 0;
-  emit('xp:gained', { heroId, amount });
-  if (h.level !== prev) {
-    if (h.hp > 0) h.hp = Math.min(heroStats(heroId).maxHp, h.hp + (heroStats(heroId).maxHp - hpBefore));
-    emit('hero:levelup', { heroId, level: h.level, prev });
-  }
-  return h.level - prev;
-}
-/** XP to every unlocked hero (quest rewards). */
-export function grantPartyXp(amount) { for (const id of HERO_IDS) if (G.party.heroes[id].unlocked) grantXp(id, amount); }
+// Heroes have no levels any more (GEAR.md): XP is never earned. Kept as no-ops so older callers stay harmless.
+export function grantXp(heroId, amount) { return 0; }
+export function grantPartyXp(amount) { /* no levels */ }
 
 /**
- * Unlock a hero and add it to the party (full HP, level = max(1, lowest current member level - 1)).
+ * Unlock a hero and add it to the party (full HP; its strength is its gear, see gear.js).
  * Emits 'hero:unlocked' { heroId, index }. No-op if already unlocked.
  */
 export function unlockHero(heroId) {
   const h = G.party.heroes[heroId];
   if (!h || h.unlocked) return false;
-  let lv = 99;
-  for (const id of G.party.members) lv = Math.min(lv, G.party.heroes[id].level);
-  h.level = lv === 99 ? 1 : Math.max(1, lv - 1);
   h.unlocked = true; h.xp = 0; h.energy = 0;
   if (G.party.members.indexOf(heroId) < 0 && G.party.members.length < C.MAX_PARTY) G.party.members.push(heroId);
   h.hp = heroStats(heroId).maxHp;
@@ -1075,11 +1079,12 @@ export function newGame() {
 export function serialize() {
   // Loot still lying on the ground belongs to the party: quests.js hands it over when the save is loaded.
   const q = G.sys.quests, loot = q && typeof q.pendingLoot === 'function' ? q.pendingLoot() : [];
+  const clock = (G.sys.net && G.sys.net.ownTime) || G.time;       // in a shared room the hour is the room's: the save keeps the player's own
   return JSON.parse(JSON.stringify({
     v: GAME.saveVersion, savedAt: Date.now(),
     party: G.party, inv: G.inv, quests: Object.assign({}, G.quests, { pendingLoot: loot }), world: G.world, starcall: G.starcall, commissions: G.commissions, stats: G.stats,
     settings: G.settings,
-    time: { hours: G.time.hours, day: G.time.day, playSec: G.time.playSec },
+    time: { hours: clock.hours, day: clock.day, playSec: G.time.playSec },
     env: { weather: G.env.weather, weatherT: G.env.weatherT },
     player: { x: G.player.safeX, z: G.player.safeZ, yaw: G.player.yaw, stamina: G.player.stamina, camYaw: G.cam.yaw, camPitch: G.cam.pitch },
   }));
@@ -1101,6 +1106,13 @@ function mergeInto(dst, src) {
 export function applySave(data) {
   try {
     if (!isUsableSave(data)) return false;
+    if (needsGearConversion(data)) {         // a save from before Gear: convert once, keep the original beside it
+      const raw = JSON.stringify(data);
+      const keep = GAME.saveKey + gearBackupSuffix(data);   // '.pregear' before Gear, '.prewish' before NO WISHES
+      data = JSON.parse(raw);
+      convertSave(data);
+      try { if (hasWindow && window.localStorage && !window.localStorage.getItem(keep)) window.localStorage.setItem(keep, raw); } catch (err) { /* no room for a copy */ }
+    }
     newGame();
     const fresh = freshPersistent();
     for (const slice of ['party', 'inv', 'quests', 'world', 'starcall', 'commissions', 'stats']) {

@@ -5,7 +5,7 @@
 //
 //   buildVillager(npcId, model) -> Humanoid (same object API as player.buildHumanoid), or null when there is no wardrobe for that id
 //
-// The plain figure is never shown: a villager appears when dressed, or as the built-in figure if the body cannot be loaded.
+// A villager wears the plain figure until the dressed body is ready: an empty village on a slow computer is worse than a simple one.
 // Everything is measured from the skeleton (marks), so a design fits any of the bases.
 // =============================================================================
 import * as THREE from 'three';
@@ -256,12 +256,12 @@ export function buildVillager(id, model) {
   const F = FOLK[id]; if (!F || !build) return null;
   const B = BASE[F.base], h = build(Object.assign({}, model, { height: B.tall, extras: (model.extras || []).filter((x) => x === 'lantern') }), { npc: true }), k = model.height / B.tall;
   h.root.scale.setScalar(k); h.rig.visible = false;
-  const step = h.update; let asked = false, age = 0, acc = 0, seen = true;
+  const step = h.update; let asked = false, age = 0, acc = 0, seen = true, waited = 0;
   h.update = (dt, move) => {
     const p = h.root.position, cam = G.three.camera, d = cam ? Math.hypot(p.x - cam.position.x, p.z - cam.position.z) : 0; age += dt;
     if (!asked && d < 62 && partyReady()) { if (_near.f !== G.time.frame) { _near.pick = _near.h; _near.d = 1e9; _near.f = G.time.frame; } if (d < _near.d) { _near.d = d; _near.h = h; } }
     if (!asked && _near.pick === h && (!_busy || _busy.skin || _busy.gaveUp)) { asked = true; age = 0; _busy = h; createVrmHero('npc:' + id, h.model, h, { npc: true, set: { file: B.file, head: 1, walk: 'walk', idleAlt: null } }); }
-    if (!h.skin) { if (asked && age > 25) h.rig.visible = h.gaveUp = true; return step(dt, move); }
+    if (!h.skin) { waited += dt; if (waited > 1.2) h.rig.visible = true; if (asked && age > 25) h.gaveUp = true; return step(dt, move); }
     if (cam && _fAt !== G.time.frame) { _fAt = G.time.frame; _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); }
     _s.center.set(p.x, p.y + 1, p.z); _s.radius = 2.6; const vis = _f.intersectsSphere(_s); if (vis !== seen) { seen = vis; h.skin.group.visible = vis; }
     const L = h.skin.lods; if (L) { const lv = d < 7 ? 0 : d < 26 ? 1 : 2, m = h.skin.materials.costume.mesh; if (m.geometry !== L[lv]) m.geometry = L[lv]; }

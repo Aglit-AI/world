@@ -25,7 +25,7 @@ const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 // ---- per-hero set-up ----------------------------------------------------------------------------------------------
 // head: extra head scale. walk: walk clip. idleAlt: relaxed idle that takes over after a few seconds.
 const SETUP = {
-  sorrel: { file: 'sorrel.vrm', head: 1.04, walk: 'walk', idleAlt: null },
+  sorrel: { file: 'tock.vrm',   head: 1.0,  walk: 'walk', idleAlt: null },   // a young man: the male base, dressed and shaped apart from Tock
   niv:    { file: 'niv.vrm',    head: 1.02, walk: 'walkFormal', idleAlt: 'idleFold' },
   tock:   { file: 'tock.vrm',   head: 1.16, walk: 'walk', idleAlt: null },
   maren:  { file: 'maren.vrm',  head: 1.0,  walk: 'walkFormal', idleAlt: null },
@@ -314,7 +314,7 @@ function evaluate(sk, dt, move01) {
     T.hy += (C.SWIM_DEPTH - 0.2) / (sk.hipH * sk.scale) + 0.03; air = true;   // the clips have the water line at the root, the controller at chest height
   } else {                                                                     // glide, climb, dash, plunge, wave, anything new
     proc = true; carryPose(h, ch, T);
-    air = a === 'glide' || a === 'climb' || a === 'plunge' || a === 'dash'; T.stick = air ? 0 : 1;
+    air = a === 'glide' || a === 'climb' || a === 'plunge' || a === 'dash' || a === 'sit' || a === 'rest'; T.stick = air ? 0 : 1;
     hold = armed ? 1 : 0;
   }
   if (a !== 'walk' && a !== 'run' && a !== 'sprint') sk.gaitAge += dt;
@@ -330,6 +330,7 @@ function evaluate(sk, dt, move01) {
     }
     carryArm(ch, left, T);
   }
+  if (h.heldArms && !proc) { carryArm(ch, true, T); carryArm(ch, false, T); }   // carry/: both arms around what is held (TEAMS.md)
   fk(sk, T);
   if (hold) { weaponWorld(ch, left, _qb); sk.dirQ.copy(_qb); if (!proc) { euler(_body, ch[BRX], ch[BRY], ch[BRZ], 'YXZ'); sk.dirQ.premultiply(_body.invert()).premultiply(sk.wq[HIPS]); } holdWeapon(sk, T, left, sk.dirQ, 1.05); fk(sk, T); }
   if (proc) { solveFeet(sk, T, air); }
@@ -593,7 +594,7 @@ const mixHex = (a, b, t) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t)
 export const COOL = (r, g, b) => b > r * 1.04 || g > r * 1.08;
 // first-pass cloth colours, [dark, mid, light] per material; the finished costumes come from registerCostume
 const CLOTH = {
-  sorrel: [[/Tops/, ['#3a1524', '#d63a2c', '#ffd070']], [/Body.*SKIN/, ['#2c2136', '#4a3350', '#ffb347'], COOL], [/Shoes/, ['#33201f', '#7a4030', '#ffc83a']]],
+  sorrel: [[/Tops/, ['#3a1524', '#d63a2c', '#ffd070']], [/AccessoryNeck/, ['#8a6a4a', '#fff1d6', '#ffffff']], [/Bottoms/, ['#1c1c2c', '#3a3a52', '#6a6a8a']], [/Shoes/, ['#33201f', '#7a4030', '#ffc83a']]],
   niv: [[/HAIR_03/, ['#1f2f5e', '#2a3f7a', '#5fb8f0']], [/Tops/, ['#2a3f7a', '#8cc6ee', '#f7fcff']], [/Shoes/, ['#1f2f5e', '#34508f', '#9fd8ff']]],
   tock: [[/Tops/, ['#35246a', '#7d55d2', '#fff3c4']], [/AccessoryNeck/, ['#1c7f78', '#3fd0c0', '#c8fff4']], [/Bottoms/, ['#2c2546', '#4a3f6a', '#7d6fae']], [/Shoes/, ['#241d30', '#4a3a58', '#ffe95e']]],
   maren: [[/Tops/, ['#1f5236', '#4fae6a', '#fbeed6']], [/AccessoryNeck/, ['#b8506e', '#ff8fb0', '#ffe0ea']], [/Bottoms/, ['#4a3423', '#7a5a3c', '#c9a274']], [/Shoes/, ['#33231a', '#5a3f2a', '#a37a4e']]],
@@ -642,4 +643,6 @@ export function createVrmHero(heroId, model, humanoid, opts) {
   _queue = job.catch((err) => { console.warn('[anime] ' + heroId + ' keeps the built-in figure:', err); });
   return h;
 }
+/** For src/net/figure.js: other players' heroes are copies of these bodies, moved by the same code. */
+export { updateSkin, wear, takeOff, addBowString };
 setTimeout(() => preload('sorrel'), 0);

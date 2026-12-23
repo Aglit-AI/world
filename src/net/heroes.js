@@ -1,0 +1,242 @@
+// =============================================================================
+// Aglit World — net/heroes.js
+// The other players: where they are (played back a moment late, so it is smooth), what their hero does, and the show of their attacks.
+// Nothing here can hurt anybody: damage arrives through net/mobs.js.
+// =============================================================================
+import * as THREE from 'three';
+import { G, C, clamp, clamp01, damp, angleDelta, heightAt, slopeAt } from '../core.js';
+import { HEROES, HERO_IDS, WEAPONS, RARITY, ELEMENTS } from '../data.js';
+import { stowWeapon } from '../player.js';
+import { PLAYER_STATES, PF } from './protocol.js';
+import { createTrack, playback } from './play.js';
+import { makeFigure, dropFigure } from './figure.js';
+
+const FAR_HIDE = 150, CLOTH = 20, SHADOW = 32, LINES = 16, SNAP = 7;         // metres
+const COLORS = ['#ffc83a', '#3fd0c0', '#ff8fb0', '#8fb8ff', '#b6e26a', '#ffa45c', '#c9a2ff', '#f4efe6'];   // one per seat
+const friends = new Map();                                  // slot -> friend
+let scene = null, camera = null, link = null;
+const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), ball = new THREE.Sphere();
+
+export function init(ctx, l) { scene = ctx.scene; camera = ctx.camera; link = l; }
+export const all = () => friends.values();
+export const get = (slot) => friends.get(slot) || null;
+export const colorOf = (slot) => COLORS[slot & 7];
+
+export function add(card) {
+  drop(card.p);
+  const f = {
+    slot: card.p, name: card.n, color: colorOf(card.p), look: new Map(), idle: !!card.idle, hero: card.h, figures: {}, shown: null,
+    pos: { x: card.x, y: card.y, z: card.z }, yaw: 0, speed: 0, state: 'ground', hp: 1, flags: 0, seen: false, dead: false, known: true,
+    buf: [], track: createTrack(), far: null, vy: 0, turn: 0, bank: 0, tilt: 0, actT: 0, landT: 0, emoteT: 0, stowT: 0, queue: [], shows: [], fx: [], alive: true, removed: false, visible: false, lod: 0, acc: 0,
+  };
+  friends.set(card.p, f);
+  look(card.p, card.l);
+  return f;
+}
+export function look(slot, list) {
+  const f = friends.get(slot);
+  if (!f || !Array.isArray(list)) return;
+  f.look = new Map(list.map((r) => [r[0], { level: r[1], weapon: r[2] }]));
+  for (const id in f.figures) tint(f, HERO_IDS.indexOf(id));
+}
+export function drop(slot) {
+  const f = friends.get(slot);
+  if (!f) return;
+  f.alive = false; f.removed = true;
+  for (const h of f.fx) kill(h);
+  for (const id in f.figures) dropFigure(f.figures[id]);
+  friends.delete(slot);
+}
+export function clear() { for (const s of [...friends.keys()]) drop(s); }
+
+const kill = (h) => { if (h && G.sys.fx) G.sys.fx.kill(h); };
+const show = (type, o) => (G.sys.fx ? G.sys.fx.spawn(type, o) || 0 : 0);
+
+// ---- what the room says -------------------------------------------------------------------------------------------------
+export function sample(time, rows) {
+  const here = new Set();
+  for (const r of rows) {
+    const f = friends.get(r.slot);
+    if (!f) continue;
+    here.add(r.slot);
+    r.t = time;
+    if (!f.seen) { f.buf.length = 0; f.track.live = false; }
+    f.seen = true; f.far = null;
+    f.buf.push(r);
+    if (f.buf.length > 24) f.buf.shift();
+  }
+  for (const f of friends.values()) if (f.seen && !here.has(f.slot)) { f.seen = false; f.buf.length = 0; }
+}
+export function farRows(list) { for (const [slot, x, z, hero, hp] of list) { const f = friends.get(slot); if (f && !f.seen) { f.far = { x, z }; f.pos.x = x; f.pos.z = z; f.hero = hero; f.hp = hp / 100; } } }
+export function jump(slot, x, y, z) {
+  const f = friends.get(slot);
+  if (!f) return;
+  f.buf.length = 0; f.track.live = false; f.pos.x = x; f.pos.y = y; f.pos.z = z;
+  if (f.visible) show('teleport', { x, y, z });
+}
+export function act(m) { const f = friends.get(m.p); if (f && f.queue.length < 8) f.queue.push({ ...m, at: link.now() - link.trip }); }
+export function emote(slot, id) { const f = friends.get(slot); if (f) { f.emoteT = 1.8; f.emote = id; const h = f.shown; if (h && f.state === 'ground' && f.speed < 0.5) gesture(h, id); } }
+/** Our own small set of gestures, made from the figures' own moves; the little picture over the head comes from net/panel.js. */
+export function gesture(h, id) {
+  h.setFace(id === 'puzzled' ? 'talk' : 'happy');
+  h.moodT = 1.8;
+  h.setAnim(id === 'cheer' || id === 'spark' ? 'jump' : id === 'rest' || id === 'bow' || id === 'puzzled' ? 'talk' : 'wave', { restart: true, dur: id === 'cheer' ? 0.6 : 1.8 });
+}
+
+// ---- every frame ----------------------------------------------------------------------------------------------------------
+export function update(dt) {
+  const t = link.view();
+  camera.updateMatrixWorld();
+  frustum.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  for (const f of friends.values()) { f.rank = 0; if (f.seen) for (const o of friends.values()) if (o !== f && o.seen && (o.dist < f.dist || (o.dist === f.dist && o.slot < f.slot))) f.rank++; }
+  for (const f of friends.values()) {
+    place(f, t, dt);
+    const d = Math.hypot(f.pos.x - G.player.pos.x, f.pos.z - G.player.pos.z);
+    f.dist = d;
+    const h = figure(f, d);
+    if (!h) continue;
+    while (f.queue.length && f.queue[0].at <= t) begin(f, h, f.queue.shift());
+    for (let i = f.shows.length - 1; i >= 0; i--) { const s = f.shows[i]; s.t -= dt; if (s.t <= 0) { f.shows.splice(i, 1); try { s.fn(); } catch (err) { /* a missing spark is no reason to stop */ } } }
+    animate(f, h, d, dt);
+  }
+}
+
+function place(f, t, dt) {
+  const b = f.buf;
+  if (!b.length) return;
+  const m = playback(f.track, b, t, SNAP, 0, performance.now()), a = m.a, c = m.c, k = m.k, x = m.x, y = m.y, z = m.z;
+  const s = k > 0.5 ? c : a, y0 = f.pos.y, yaw0 = f.yaw;
+  f.pos.x = x; f.pos.y = y; f.pos.z = z;
+  f.yaw = a.yaw + angleDelta(a.yaw, c.yaw) * k;
+  f.speed = a.speed + (c.speed - a.speed) * k;
+  const st = PLAYER_STATES[s.state];
+  if (f.state === 'air' && st === 'ground' && f.vy < -5) f.landT = 0.18;
+  f.state = st; f.dead = st === 'dead'; f.hero = s.hero; f.hp = s.hp; f.flags = s.flags;
+  if (dt > 0) { f.vy = damp(f.vy, clamp((y - y0) / dt, -40, 20), 14, dt); f.turn = damp(f.turn, clamp(angleDelta(yaw0, f.yaw) / dt, -12, 12), 10, dt); }
+}
+
+/** The body to show right now (built on first need), or null when nothing is to be drawn. */
+function figure(f, d) {
+  const id = HERO_IDS[f.hero] || 'sorrel';
+  const want = f.seen && d < FAR_HIDE;
+  if (f.shown && (!want || f.shown.heroId !== id)) { f.shown.root.visible = false; if (want) f.actT = 0; f.shown = null; }
+  f.visible = want;
+  if (!want) return null;
+  let h = f.figures[id];
+  if (!h) {
+    h = f.figures[id] = makeFigure(id, () => { h.shadows = h.lines = undefined; tint(f, f.hero); });
+    h.heroId = id; h.root.name = 'friend:' + f.slot + ':' + id; h.root.visible = false;
+    scene.add(h.root);
+    tint(f, f.hero);
+    stowWeapon(h, true);
+  }
+  if (f.shown !== h) { f.shown = h; h.setAnim('idle', { restart: true }); h.blendT = h.blendDur; }
+  ball.center.set(f.pos.x, f.pos.y + 1, f.pos.z); ball.radius = 2.6;
+  h.onScreen = frustum.intersectsSphere(ball);
+  h.root.visible = h.onScreen;
+  return h;
+}
+function tint(f, heroIndex) {
+  const h = f.figures[HERO_IDS[heroIndex]], l = f.look.get(heroIndex);
+  if (!h || !h.weapon) return;
+  const w = l && l.weapon && WEAPONS[l.weapon], col = (RARITY[w ? w.rarity : 1] || RARITY[1]).color;
+  if (h.weapon.gemMat) { h.weapon.gemMat.color.set(col); h.weapon.gemMat.emissive.set(col); }
+}
+
+function animate(f, h, d, dt) {
+  // --- weapon in hand while fighting
+  if (f.actT > 0 || (f.flags & PF.COMBAT)) { f.stowT = 4; stowWeapon(h, false); } else if (f.stowT > 0 && (f.stowT -= dt) <= 0) stowWeapon(h, true);
+  let name = null, sp = 0;
+  if (f.actT > 0) f.actT -= dt;
+  if (f.landT > 0) f.landT -= dt;
+  if (f.emoteT > 0) { f.emoteT -= dt; if (f.speed > 0.6 || f.state !== 'ground') f.emoteT = 0; }
+  if (f.dead) { name = 'death'; f.actT = 0; }
+  else if (f.state === 'hitstun') { name = 'hit'; f.actT = 0; }
+  else if (f.actT > 0 && (f.state === 'action' || f.state === 'ground' || f.state === 'air')) name = null;
+  else switch (f.state) {
+    case 'ground': if (f.landT > 0) name = 'land'; else if (f.speed > 0.5) { name = (f.flags & PF.SPRINT) && f.speed > C.WALK_SPEED * 1.05 ? 'sprint' : f.speed > 3 ? 'run' : 'walk'; sp = f.speed / C.SPRINT_SPEED; } else name = f.emoteT > 0 ? null : 'idle'; break;
+    case 'air': name = f.vy > 1.5 ? 'jump' : 'fall'; break;
+    case 'glide': name = 'glide'; break;
+    case 'climb': name = 'climb'; sp = Math.min(1.6, Math.max(Math.abs(f.vy), f.speed) / C.CLIMB_SPEED * 0.6); break;
+    case 'swim': name = 'swim'; sp = f.speed / C.SWIM_FAST_SPEED; break;
+    case 'dash': name = 'dash'; break;
+    case 'plunge': name = 'plunge'; break;
+    default: name = f.actT > 0 ? null : 'idle';
+  }
+  if (name) h.setAnim(name);
+  const run = f.state === 'ground' ? clamp01(f.speed / C.SPRINT_SPEED) : 0;
+  f.bank = damp(f.bank, clamp(-f.turn * 0.045 * run, -0.3, 0.3), 8, dt);
+  f.tilt = damp(f.tilt, f.state === 'climb' ? clamp(Math.PI / 2 - slopeAt(f.pos.x, f.pos.z), 0, 0.75) * 0.9 : 0, 10, dt);
+  h.root.position.set(f.pos.x, f.pos.y + (f.state === 'swim' ? Math.sin(G.time.now * 2.1 + f.slot) * 0.035 : 0), f.pos.z);
+  h.root.rotation.y = f.yaw;
+  // --- the further away, the fewer the poses: 60 a second close by, about 20 and then 10 beyond
+  f.acc += dt;
+  const step = !h.onScreen ? 0.25 : d < CLOTH ? 0 : d < 50 ? 1 / 32 : d < 90 ? 1 / 20 : 1 / 10;
+  if (f.acc < step) return;
+  const adt = Math.min(f.acc, 0.25); f.acc = 0;
+  h.rig.rotation.set(f.tilt, 0, f.bank);
+  h.motion.fwd = f.speed; h.motion.up = f.vy; h.motion.turn = f.turn;
+  if (h.skin && h.skin.copy) h.skin.vrm.near = d < CLOTH && h.onScreen && (f.rank < 3 || d < 6);
+  const sh = d < SHADOW && f.rank < (h.shadows ? 4 : 3), line = d < (h.lines ? LINES + 2 : LINES) && (f.rank < (h.lines ? 4 : 3) || d < 6);     // a hero is drawn up to three times: itself, its ink line, its shadow
+  if (h.lines !== line && h.skin && h.skin.copy) { h.lines = line; h.root.traverse((o) => { if (!o.isMesh || !(o.userData.both || (Array.isArray(o.material) && o.material.length === 2 && o.material[1].isOutline))) return; const b = o.userData.both || (o.userData.both = o.material); o.material = line ? b : b[0]; }); }
+  if (h.shadows !== sh && (h.skin || h.shadows === undefined)) { h.shadows = sh; h.root.traverse((o) => { if (!o.isMesh) return; if (o.userData.cast === undefined) o.userData.cast = o.castShadow; o.castShadow = sh && o.userData.cast; }); }
+  h.update(adt, sp);
+}
+
+// ---- attacks ---------------------------------------------------------------------------------------------------------------
+function defOf(hero, k, i) { const H = HEROES[hero]; return k === 'normal' ? H.normal[i % H.normal.length] : k === 'charged' ? H.charged : k === 'skill' ? H.skill : k === 'ult' ? H.ult : H.plunge; }
+function begin(f, h, m) {
+  const id = HERO_IDS[m.h];
+  if (id !== h.heroId) return;
+  const def = defOf(id, m.k, m.i), el0 = HEROES[id].element, near = f.dist < 90;
+  if (!def) return;
+  f.shows.length = 0; f.yaw = m.y;
+  if (m.k === 'plunge') { if (near) show('ring', { x: f.pos.x, y: ground(f.pos), z: f.pos.z, radius: def.radius, dur: 0.4, element: 'none' }); return; }
+  stowWeapon(h, false);
+  h.setAnim(def.anim, { restart: true, dur: def.dur });
+  f.actT = def.dur * 0.92; f.emoteT = 0;
+  if (!near) return;
+  const later = (t, fn) => f.shows.push({ t, fn }), el = m.k === 'skill' || m.k === 'ult' ? el0 : null;
+  if (def.motion && def.motion.dist > 3) show('trail', { follow: f, dur: (def.motion.t1 || 0.3) + 0.1, element: el || 'none' });
+  for (const [i, hit] of (def.hits || []).entries()) later(hit.t, () => blow(f, m, hit, i, hit.element && hit.element !== 'none' ? hit.element : el || 'none'));
+  const t0 = def.hits && def.hits.length ? def.hits[0].t : 0.25;
+  for (const e of def.effects || []) later(e.delay || (e.kind === 'decoy' ? 0.22 : t0 + 0.05), () => lasting(f, m, e));
+}
+const ground = (p) => Math.max(heightAt(p.x, p.z), 0);
+function blow(f, m, hit, i, element) {
+  const p = f.pos, yaw = m.y, sn = Math.sin(yaw), cs = Math.cos(yaw), sh = hit.shape;
+  if (sh.type === 'arc') show('slash', { x: p.x, y: p.y + 1, z: p.z, yaw, radius: sh.range, arc: sh.arc, element, tilt: (m.i % 2 ? -1 : 1) * 0.35, dir: (m.i + i) % 2 ? -1 : 1, scale: 1 });
+  else if (sh.type === 'line') show('slash', { x: p.x + sn * 1.2, y: p.y + 1, z: p.z + cs * 1.2, yaw, radius: Math.min(4.5, sh.length * 0.6), arc: 0.9, element });
+  else if (sh.type === 'circle') {
+    const x = p.x + sn * (sh.offset || 0), z = p.z + cs * (sh.offset || 0), y = Math.max(heightAt(x, z), 0);
+    show('slash', { x, y: p.y + 1, z, yaw, radius: sh.radius, arc: 6.2, element });
+    if (m.k === 'skill' || m.k === 'ult') show('ring', { x, y, z, radius: sh.radius, dur: 0.45, element });
+    if (m.k === 'ult') show('elemBurst', { x, y: y + 1, z, radius: sh.radius * 0.6, element });
+  } else if (sh.type === 'proj' && G.sys.combat) {
+    const a = m.a || [p.x + sn * 20, p.y + 1, p.z + cs * 20], n = sh.count || 1;
+    let dx = a[0] - p.x, dy = a[1] - (p.y + 1.15), dz = a[2] - p.z; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
+    for (let k = 0; k < n; k++) {
+      const off = n > 1 ? (k - (n - 1) / 2) * (sh.spread || 0) : 0, c = Math.cos(off), s = Math.sin(off), vx = dx * c + dz * s, vz = dz * c - dx * s;
+      // a picture of a shot: it flies and ends where it lands, and touches nobody (-1 in _hit = this player's hero is already passed)
+      const pr = G.sys.combat.spawnProjectile({ owner: 'enemy', x: p.x + vx * 0.6, y: p.y + 1.15, z: p.z + vz * 0.6, dx: vx, dy, dz: vz, speed: sh.speed, radius: sh.radius, life: Math.min(sh.life, (l + 1.5) / sh.speed), element: element, visual: sh.visual, dmg: 0, kind: 'normal' });
+      if (pr) { pr._hit.push(-1); pr.aoe = 0; }
+    }
+  }
+}
+function lasting(f, m, e) {
+  const p = f.pos, yaw = m.y; let h = 0, h2 = 0;
+  if (e.kind === 'infuse') h = show('aura', { follow: f, element: e.element, dur: e.dur });
+  else if (e.kind === 'drone') h = show('drone', { follow: f, dur: e.dur, element: e.element });
+  else if (e.kind === 'orbit') h = show('orbit', { follow: f, count: e.count, radius: e.radius, dur: e.dur, element: e.element });
+  else if (e.kind === 'shield') h = show('shieldBubble', { follow: f, element: e.element, dur: Math.min(e.dur, 12) });
+  else if (e.kind === 'decoy') { const x = p.x + Math.sin(yaw) * (e.throw || 0), z = p.z + Math.cos(yaw) * (e.throw || 0); h = show('decoy', { x, y: Math.max(heightAt(x, z), 0), z, dur: e.dur, radius: e.radius, element: e.element }); }
+  else if (e.kind === 'field') {
+    const far = e.at === 'target', a = far && m.a ? m.a : [p.x + (far ? Math.sin(yaw) * 9 : 0), 0, p.z + (far ? Math.cos(yaw) * 9 : 0)], y = Math.max(heightAt(a[0], a[2]), 0);
+    h = show('zone', { x: a[0], y, z: a[2], radius: e.radius, dur: e.dur, element: e.element });
+    if (far) h2 = show('arrowRain', { x: a[0], y, z: a[2], radius: e.radius, dur: e.dur, element: e.element });
+  }
+  f.fx = f.fx.concat(h || [], h2 || []).slice(-6);
+}
+/** Where a small picture or a name belongs. */
+export function headOf(f, out) { const h = HEROES[HERO_IDS[f.hero] || 'sorrel']; out.x = f.pos.x; out.y = f.pos.y + (f.dead ? 0.9 : (h.model.height || 1.6) + 0.24); out.z = f.pos.z; return out; }
+export const elementColor = (f) => { const e = ELEMENTS[HEROES[HERO_IDS[f.hero] || 'sorrel'].element]; return e ? e.color : '#f4efe6'; };

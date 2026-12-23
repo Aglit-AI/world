@@ -8,7 +8,7 @@ import path from 'node:path';
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.vrm': 'model/gltf-binary',
-  '.bin': 'application/octet-stream', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav',
+  '.bin': 'application/octet-stream', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav',
 };
 const OPEN = new Set(['src', 'assets']);          // folders at the top of the game that may be read
 const CLOSED = new Set(['server', 'tools', 'node_modules']);   // never, at any depth
@@ -27,8 +27,11 @@ export function route(target) {
   return Object.hasOwn(TYPES, path.extname(p).toLowerCase()) ? seg : null;
 }
 
-export function staticHandler(root) {
+// A reader that stops reading would hold a file and a socket for ever: sending stops after `stallMs` without progress
+// or `totalMs` in all, and at most `maxSending` files go out at the same time (the rest hear 503 and try again).
+export function staticHandler(root, { maxSending = 48, stallMs = 15000, totalMs = 120000 } = {}) {
   root = realpathSync(root);
+  let sending = 0;
   const plain = (req, res, status, text, extra) => {
     res.writeHead(status, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff', ...extra });
     res.end(req.method === 'HEAD' ? undefined : text + '\n');
@@ -46,11 +49,28 @@ export function staticHandler(root) {
       const tag = '"' + st.size.toString(36) + '-' + Math.round(st.mtimeMs).toString(36) + '"';
       const head = { 'Content-Type': TYPES[path.extname(file).toLowerCase()], 'Cache-Control': 'no-cache', ETag: tag, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' };
       if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); res.end(); return; }
+      if (req.method !== 'HEAD' && sending >= maxSending) { plain(req, res, 503, 'Busy. Try again in a moment.', { 'Retry-After': '2' }); return; }
       res.writeHead(200, { ...head, 'Content-Length': st.size });
       if (req.method === 'HEAD') { res.end(); return; }
+      sending++;
+      let done = false;
+      // res.setTimeout does not fire while writes sit queued, so watch what really left for the network
+      const sock = res.socket, began = Date.now();
+      const sent = () => (sock ? sock.bytesWritten - sock.writableLength : 0);
+      const cut = () => { res.destroy(); sock?.destroy(); };
+      let last = sent(), moved = began;
+      const watch = setInterval(() => {
+        const now = Date.now(), b = sent();
+        if (b !== last) { last = b; moved = now; }
+        if (now - moved >= stallMs || now - began >= totalMs) cut();
+      }, Math.max(250, Math.min(2000, stallMs / 4)));
+      watch.unref?.();
       const s = createReadStream(file, { end: Math.max(0, st.size - 1) });
-      s.on('error', () => res.destroy());
-      res.on('close', () => s.destroy());
+      const gone = () => { finish(); s.destroy(); };
+      const finish = () => { if (done) return; done = true; sending--; clearInterval(watch); sock?.off('close', gone); };
+      s.on('error', cut);
+      res.on('close', gone);
+      sock?.once('close', gone);
       s.pipe(res);
     } catch {
       if (!res.headersSent) plain(req, res, 500, 'Could not read that.'); else res.destroy();

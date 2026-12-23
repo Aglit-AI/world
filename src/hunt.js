@@ -178,6 +178,7 @@ const R = {
   engaged: false, revealedOnce: false, leaveT: 0, leaving: false, finishT: 0, dist: 1e9,
   pendFail: null, pendCamp: false, drowse: false, sneakT: -99, quellPend: false, depth: 0, stagT: -99,
   chimeT: 0, chimeX: 0, chimeZ: 0, cling: 0, music: null, syncT: 0, scanT: 0, printX: 0, printZ: 0, pulseCd: 0, pullV: 0, pullX: 0, pullZ: 0,
+  coreY: 0, coreMissed: false, vaultT: 0, vault: -1, darkTold: false,
   aim: -1, dt: 0, t: 0,                                 // t: simulated seconds since boot, hit-stop included
 };
 const SCENE = { scene: null, camera: null };
@@ -233,7 +234,7 @@ function makeCore() {
     maxHp: R.maxHp, maxPoise: 1e6, x: b.x, y: groundY(b.x, b.z), z: b.z, yaw: b.yaw || 0, radius: 1, height: 1.2, hover: 0,
     alive: true, removed: false, hidden: true, aggro: false, _dying: true, _deathT: 0, _deathDur: Infinity, _rig: null, state: 'dormant',
     campId: null, shield: null, aura: { element: null, t: 0 }, reactT: 0, statuses: {}, knockX: 0, knockZ: 0, hitFlash: 0, taunt: null,
-    invuln: false, mesh: null, spawnX: b.x, spawnZ: b.z, stateT: 0, hunt: true, ownCues: true,
+    invuln: false, mesh: null, spawnX: b.x, spawnZ: b.z, stateT: 0, hunt: true, ownCues: true, unseen: true,
     def: { id, name: d.name, tag: 'beast', element: d.element, resist, drops: [], glint: [0, 0], attacks: [] },
   };
   const hpNow = () => { const run = curRun(); return run && run === r ? Math.max(1, run.beast.hp) : 1; };
@@ -252,7 +253,7 @@ function dropCore() {
   const c = R.core;
   if (!c) return;
   c.alive = false; c.removed = true; c.aggro = false; c.hidden = true;
-  R.core = null; coreLeft = true;
+  R.core = null; coreLeft = true; R.coreMissed = false;
   if (G.player.targetId === CORE_ID) { G.player.targetId = 0; G.player.lockOn = false; }
   cap.open = false; cap.dmg = 0; cap.poise = 0;
 }
@@ -319,7 +320,6 @@ function value(i, blow, kind, el, hero) {
   if (Q >= TUNE.quality[0].min) X *= 1 + perk(hero, 'tender') + (b.dazzleT > 0 ? TOLLS.lumen.tender : 0);
   if (asleep) X *= Math.max(TUNE.wakeMul, R.drowse ? TOLLS.bloom.mul : 0);
   else if (unaware()) X *= TUNE.sneakMul;
-  if (b.state === 'held') X *= TOLLS.rime.mul;
   if (H.riposteT > 0 && hero === 'sorrel' && kind !== 'dot' && kind !== 'reaction') X *= GUARD.sorrel.mul;
   const h = G.party.heroes[hero];
   if (h) { const low = perk(hero, 'lowDmg'); if (low && h.hp < heroStats(hero).maxHp * 0.4) X *= 1 + low; }
@@ -351,6 +351,7 @@ function setFocus(i, kind, hero, cx, cy, cz) {
   const type = cy === undefined && !touch && _n.low > p.y + 2.9 ? weaponKind(hero) : '';
   c.y = cy !== undefined ? cy - c.height * 0.5 : type === 'bow' || type === 'focus' ? _n.y - c.height * 0.5 : clamp(_n.low, p.y - 1.0, p.y + 2.9);
   c.radius = touch ? Math.max(0.45, r) : clamp(r, 0.45, 2.2);
+  R.coreMissed = false;
   F.part = i; F.kind = kind; F.hero = hero;
   fillResist();
   return true;
@@ -375,7 +376,7 @@ function idleFocus(dt) {
   }
   const c = R.core;
   if (F.part >= 0) { setFocus(F.part, 'normal', hero); return; }
-  c.x = b.x; c.z = b.z; c.y = p.y - 40; c.radius = 0.45; c.height = 1.2;        // buried: nothing to hit
+  R.coreMissed = false; c.x = b.x; c.z = b.z; c.y = p.y - 40; c.radius = 0.45; c.height = 1.2;        // buried: nothing to hit
 }
 
 // ---- melee: find the part a swing really touches, before combat.js collects its targets
@@ -416,12 +417,13 @@ function onSwing(e) {
     if (!partLive(i)) continue;
     if (!touches(i, e)) continue;                      // leaves _n for this part
     if (_n.low > e.y + reach || _n.high < e.y - TUNE.reach.below) continue;
-    const s = i === R.aim ? -1 : Math.abs(angleDelta(e.yaw, Math.atan2(_hitPt.x - e.x, _hitPt.z - e.z))) + 0.15 * Math.max(0, _n.d);
+    const s = i === R.vault ? -9 : i === R.aim ? -1 : (e.kind === 'plunge' && R.b.parts[i].data.back ? -0.6 : 0) + Math.abs(angleDelta(e.yaw, Math.atan2(_hitPt.x - e.x, _hitPt.z - e.z))) + 0.15 * Math.max(0, _n.d);
     if (s < bs) { bs = s; best = i; bx = _hitPt.x; bz = _hitPt.z; }
   }
   if (best >= 0) { setFocus(best, e.kind, e.heroId, bx, undefined, bz); F.holdT = TUNE.focusHold; return; }
-  // a negative radius makes combat's own test fail for every shape; late() puts it back before player.js reads it
-  c.radius = sh.type === 'circle' ? -sh.radius : -1000;
+  // out of combat's height window: every shape misses. late() puts it back before player.js reads it
+  if (!R.coreMissed) { R.coreMissed = true; R.coreY = c.y; }
+  c.y = R.coreY - 200;
 }
 
 // ---- projectiles: put the core where the next arrow lands
@@ -487,7 +489,7 @@ function routeShots(dt) {
 // =============================================================================
 // 6. WOUNDS (HUNT.md 3.5 finalise, 7.3)
 // =============================================================================
-const _note = { dmg: 0, frac: 0, element: 'none', heroId: '', partIndex: 0, sneak: false };
+const _note = { dmg: 0, frac: 0, element: 'none', heroId: '', partIndex: 0, sneak: false, dot: false };
 const _hh = { partIndex: 0, partId: '', amount: 0, q: 1, zone: 1, blow: 'edge', kind: 'normal', element: 'none', crit: false, heroId: '', x: 0, y: 0, z: 0, open: false };
 const _wEv = { partId: '', dur: 0, why: '' };
 const _bEv = { partId: '', part: '', stage: 0, name: '', say: '' };
@@ -499,8 +501,15 @@ function wEvent(type, i, dur, why) {
   _wEv.partId = i >= 0 && R.b.parts[i] ? R.b.parts[i].id : ''; _wEv.dur = dur; _wEv.why = why;
   emit(type, _wEv);
 }
+/** A flinch or a flash can bring a flying beast down: that is a topple like any other, and the player must feel it. */
+function fell(i) {
+  if (!R.b || R.b.state !== 'topple') return false;
+  hitstop(TUNE.stop.topple); shake(TUNE.shake.topple, 0.4); wEvent('hunt:topple', i, num(R.b.stateDur, TUNE.wingCrashDur), 'fall'); stagger();
+  return true;
+}
 function doFlinch(i, why) {
   if (!cmd('flinch', { partIndex: i, dur: TUNE.flinchDur })) return false;
+  if (fell(i)) return true;
   hitstop(TUNE.stop.flinch); wEvent('hunt:flinch', i, TUNE.flinchDur, why || 'blow'); stagger();
   return true;
 }
@@ -617,7 +626,7 @@ function ring(id, i) {
     case 'bind': done = doBound(t.dur, 'volt'); break;
     case 'sleep': done = cmd('sleep', { dur: t.dur }); if (done) R.drowse = true; break;
     case 'slow': done = cmd('waterlog', { dur: t.dur }); break;
-    case 'dazzle': done = cmd('dazzle', { dur: t.dur }); break;
+    case 'dazzle': { const up = b.aloft; done = cmd('dazzle', { dur: t.dur }); if (done && up) fell(i); break; }
     case 'topple': done = doTopple(i, t.dur, 'daze'); break;
     default: break;
   }
@@ -626,13 +635,13 @@ function ring(id, i) {
 }
 
 /** Subtract HP and tell everyone. The one place HP changes on the way down. */
-function takeHp(dmg, i, element, hero, sneak) {
+function takeHp(dmg, i, element, hero, sneak, dot) {
   const beast = curRun().beast, b = R.b;
   beast.hp = Math.max(0, beast.hp - dmg);
   b.frac = beast.hp / R.maxHp;
   b.hitFlash = 1; b.hitPart = i;
   const asleep = b.state === 'sleep';
-  _note.dmg = dmg; _note.frac = dmg / R.maxHp; _note.element = element; _note.heroId = hero; _note.partIndex = i; _note.sneak = sneak;
+  _note.dmg = dmg; _note.frac = dmg / R.maxHp; _note.element = element; _note.heroId = hero; _note.partIndex = i; _note.sneak = sneak; _note.dot = !!dot;
   beastCall('noteDamage', b, _note);
   if (asleep) { if (b.state === 'sleep') cmd('wake'); R.drowse = false; }
 }
@@ -667,14 +676,14 @@ function finalise(raw, poise, kind, element, hero, crit, heavy, x, y, z) {
   const r = curRun(), b = R.b, i = F.part >= 0 ? F.part : 0, p = b.parts[i], d = p.data, P = R.P[i];
   const blow = blowOf(hero, kind), used = Math.max(0.01, 1 - num(R.core && R.core.def.resist[element], 0));
   value(i, blow, kind, element, hero);
-  const q = _m.q, zone = _m.z, dmg = Math.max(1, Math.round(raw * (q * _m.x) / used));   // the focus may have guessed another kind or hero
   const wasOpen = b.open, sneak = unaware(), asleep = b.state === 'sleep';
   const direct = kind !== 'dot' && kind !== 'reaction' && kind !== 'proc' && kind !== 'field';
-  const weaponHit = kind === 'normal' || kind === 'charged' || kind === 'plunge';
+  const weaponHit = kind === 'normal' || kind === 'charged' || kind === 'plunge', thaw = direct && heavy && b.state === 'held';   // the blow that breaks the ice
+  const q = _m.q, zone = _m.z, dmg = Math.max(1, Math.round(raw * (q * _m.x * (thaw ? TOLLS.rime.mul : 1)) / used));   // the focus may have guessed another kind or hero
   R.depth++;
   try {
     // HP, then the animal's own reaction
-    takeHp(dmg, i, element, hero, sneak);
+    takeHp(dmg, i, element, hero, sneak, !direct);
     if (sneak || asleep) R.sneakT = R.t;
     // parts
     if (p.active !== false) wearPart(i, dmg * (1 + perk(hero, 'partDmg') + (H.springT > 0 && hero === 'niv' ? GUARD.niv.partDmg : 0)), blow);
@@ -703,11 +712,13 @@ function finalise(raw, poise, kind, element, hero, crit, heavy, x, y, z) {
     }
     // a parry's poise is the only poise a beast feels
     if (poise > 0 && kind === 'proc' && raw <= 4) addToll('daze', poise * GUARD.parryDaze * (1 + perk(hero, 'guard')), i);
-    // plunges onto a back
-    if (kind === 'plunge' && d.back && !b.open) {
+    // plunges and vaults onto a back
+    if (kind === 'plunge' && d.back && !b.open && r.beast.hp > 0) {
+      const n = r.beast.counts;
       R.cling += TUNE.cling.plunge * (1 + perk(hero, 'cling'));
-      if (R.cling >= TUNE.cling.need && doTopple(i, TUNE.toppleDur, 'plunge')) R.cling = 0;
+      if (R.cling >= TUNE.cling.need * Math.pow(TUNE.toppleGrowth, n.cling || 0) && doTopple(i, TUNE.toppleDur, 'plunge')) { R.cling = 0; n.cling = (n.cling || 0) + 1; }
     }
+    if (thaw && r.beast.hp > 0 && b.state === 'held' && cmd('wake')) { fx('elemBurst', { x, y, z, radius: 2, element: 'rime' }); play('shield:break', x, z); }
     // temper and recoil
     if (weaponHit) {
       const w = gearCall('wearTemper', hero, q), tier = (w && w.tier) || gearCall('temperTier', hero);
@@ -1082,6 +1093,24 @@ function stepGuard(dt) {
   else if (can && !p.action && p.hitstunT <= 0 && !H.cast && H.braceHeld >= GUARD.maren.after) { H.bracing = true; play('ward:gain', p.pos.x, p.pos.z, 0.6); }
 }
 
+// ---- vaulting: player.js starts a plunge only from `C.PLUNGE_MIN_HEIGHT` up, more than a jump reaches. A jump attack over a back is struck from here.
+function stepVault(dt) {
+  if (R.vaultT > 0) { R.vaultT -= dt; return; }
+  const p = G.player, V = TUNE.cling, combat = G.sys.combat;
+  if (!G.intent.attack || p.state !== 'air' || !R.core || !alive() || !heroUp() || p.hitstunT > 0 || H.cast || !combat || !combat.tryAction) return;
+  if (p.pos.y - groundY(p.pos.x, p.pos.z) < V.minAir) return;
+  let best = -1, bd = V.reach;
+  for (let i = 0; i < R.b.parts.length; i++) {
+    if (!partLive(i) || !R.b.parts[i].data.back) continue;
+    nearOn(i, p.pos.x, p.pos.z);
+    if (_n.d < bd && p.pos.y + V.up >= _n.y && p.pos.y <= _n.high + V.up) { bd = _n.d; best = i; }
+  }
+  if (best < 0) return;
+  R.vault = best; R.vaultT = V.gap;
+  try { if (combat.tryAction('plunge') && p.state === 'air') p.vel.y = Math.max(p.vel.y, V.hop); } catch (err) { warnOnce('combat.tryAction', err); }
+  R.vault = -1;
+}
+
 // ---- walking slowly (tools, honing, bracing, patches): one short party buff on moveSpd, player.js does the rest
 const SLOW = { id: 'hunt_slow', name: 'Careful', stats: { moveSpd: 0 }, dur: 0.4, icon: 'mist', heroId: null };
 let slowBuff = null;
@@ -1245,8 +1274,8 @@ function toolEffect(tool) {
       fx('elemBurst', { x: p.x + sx, y: p.y + 1.6, z: p.z + sz, radius: 3, element: 'lumen' }); fx('ring', { x: p.x, z: p.z, radius: 9, dur: 0.4, color: '#fff3c0' });
       play('chime', p.x, p.z, 1, 1.5);
       if (near && Math.abs(angleDelta(R.b.yaw, Math.atan2(p.x - R.b.x, p.z - R.b.z))) <= u.arc * 0.5) {
-        const n = curRun().beast.counts;
-        if (cmd('dazzle', { dur: u.dur * Math.pow(u.fade, n.flash || 0) })) n.flash = (n.flash || 0) + 1;
+        const n = curRun().beast.counts, up = R.b.aloft;
+        if (cmd('dazzle', { dur: u.dur * Math.pow(u.fade, n.flash || 0) })) { n.flash = (n.flash || 0) + 1; if (up) fell(-1); }
       }
       break;
     }
@@ -1654,7 +1683,7 @@ function bindWrit(run) {
   if (!w || !BEASTS[run.beastId]) return false;
   R.writ = w; R.mod = MODIFIERS[run.mod] || null; R.set = (R.mod && R.mod.set) || EMPTY; R.data = BEASTS[run.beastId];
   fightStats(w, R.mod, R.lvl);
-  R.maxHp = run.beast.maxHp; R.k = R.maxHp / R.data.hp;
+  R.maxHp = run.beast.maxHp; R.k = R.maxHp / R.data.hp; R.darkTold = false;
   return true;
 }
 function trailStart(beastId) {
@@ -1719,22 +1748,22 @@ function startTrack() {
   if (!run || run.phase !== 'taken') return;
   run.phase = 'track'; run.t = 0;
   resetHazards();
-  setWeather(run, true);
+  setWeather();
   spawnBeast(run);
   makeSigns(run);
   if (run.trail >= TRAIL.need) reveal();
   saveSoon();
 }
-/** A modifier's weather holds from start to finish; world.js would otherwise let foreign weather blow over in seconds. */
-function setWeather(run, first) {
+/** A modifier's weather is renewed while the writ burns (world.js would let foreign weather blow over in seconds) and clears soon after. */
+function setWeather() {
   const w = R.set.weather || (R.writ && R.writ.weather), env = G.env;
-  if (!w || !WEATHER[w]) return;
-  env.weatherT = first ? run.limit : Math.max(env.weatherT || 0, 30);
-  if (env.weather === w) return;
+  if (!w || !WEATHER[w] || (G.sys.net && G.sys.net.live)) return;     // in a shared room the server owns the sky
+  if (env.weather === w) { env.weatherT = Math.max(env.weatherT || 0, 30); return; }
   const prev = env.weather;
-  env.weather = w;
+  env.weather = w; env.weatherT = 30;
   emit('env:weather', { weather: w, prev });
 }
+function easeWeather() { const w = R.set.weather || (R.writ && R.writ.weather); if (w && G.env.weather === w) G.env.weatherT = Math.min(G.env.weatherT || 0, 20); }
 function spawnBeast(run) {
   const rb = run.beast, r = rb;
   if (R.b) removeBeast();
@@ -1836,6 +1865,7 @@ function campSpot(c, out) {
 // ---- how a writ ends
 function endRun(run, phase) {
   run.phase = phase;
+  easeWeather();
   syncRun();
   dropCore(); clearFields(); clearGadgets(); clearSigns(); clearGleans(); camBack(); H.riposteT = 0; H.springT = 0; if (H.bracing) endBrace();
   R.pendFail = null; R.pendCamp = false; R.revealedOnce = false; R.engaged = false; R.aim = -1;
@@ -1853,7 +1883,7 @@ function fail(reason) {
   endRun(run, 'failed');
   setMusic(null);
   if (reason === 'wicks') toast(HUNT_TEXT.failWicks, 'warn'); else if (reason === 'time') toast(HUNT_TEXT.failTime, 'warn'); else toast(HUNT_TEXT.failGone, 'info');
-  const payload = { writId: run.writId, beastId: id, reason, time: run.t, items: Object.entries(run.got), breaks: run.breaks };
+  const payload = { writId: run.writId, beastId: id, reason, time: run.t, items: Object.entries(run.got), breaks: run.breaks, out: wasOut };
   emit('hunt:failed', payload);
   if (wasOut) emit('hunt:end', { result: 'failed' });
   s.run = null;
@@ -1871,11 +1901,12 @@ function complete() {
   const s = slice(), w = R.writ, id = run.beastId, time = Math.round(run.t * 10) / 10, first = w.posted ? !s.posted.done[w.id] : !s.done[w.id];
   // trophy writs pay their extra only when enough parts broke
   const plain = R.set.breaks && run.breaks < R.set.breaks;
-  const pay = gearCall('rewardsOf', plain ? Object.assign({}, w, { mod: null }) : w, first) || { glint: w.rewards ? w.rewards.glint : 0, starseeds: 0, xp: R.lvl.xp, items: (w.rewards && w.rewards.items) || [] };
+  const pay = gearCall('rewardsOf', w, first, run.breaks) || { glint: w.rewards ? w.rewards.glint : 0, starseeds: 0, xp: R.lvl.xp, items: (w.rewards && w.rewards.items) || [] };
   // reward rolls: one for the writ and one for every part that came off (HUNT.md 7.6; the validator counts about four)
   const before = Object.assign({}, run.got);
   for (let i = 0; i <= run.breaks; i++) gleanRoll('reward', 0);
-  const items = Object.assign({}, run.got);
+  const items = {};                                    // what the writ paid; what was gleaned is listed apart
+  for (const ref in run.got) { const n = run.got[ref] - (before[ref] || 0); if (n > 0) items[ref] = n; }
   for (const [ref, n] of pay.items || []) { grant(ref, n, 'hunt'); items[ref] = (items[ref] || 0) + n; }
   if (pay.glint > 0) grant('glint', pay.glint, 'hunt');
   if (pay.starseeds > 0) grant('starseeds', pay.starseeds, 'hunt');
@@ -1910,7 +1941,7 @@ function complete() {
 }
 /** Remove every trace of the running hunt from the world (not from the save). */
 function teardown() {
-  numRestore(); flushNothing(); releaseShots();
+  numRestore(); flushNothing(); releaseShots(); easeWeather();
   dropCore(); clearFields(); clearGadgets(); clearSigns(); clearGleans(); clearPrints(); camBack();
   removeBeast();
   if (H.bracing) endBrace();
@@ -1929,7 +1960,7 @@ function resume() {
   R.revealedOnce = run.trail >= TRAIL.need || run.markT > 0;
   makeSigns(run);
   for (const g of run.gleans) pushGlean(g);
-  setWeather(run, true);
+  setWeather();
 }
 
 // ---- music
@@ -2380,13 +2411,14 @@ function stepBeast(dt, run) {
   if (R.leaving) { R.leaveT -= dt; if (b.state === 'gone' || R.leaveT <= 0) removeBeast(); return; }
   if (!running(run)) return;
   if (b.state === 'gone') { fail('gone'); return; }
+  if (b.healRate > 0 && run.beast.hp > 0 && run.beast.hp < R.maxHp) { run.beast.hp = Math.min(R.maxHp, run.beast.hp + b.healRate * R.maxHp * dt); b.frac = run.beast.hp / R.maxHp; }
   if (b.aware && !R.engaged) engage(run);
   else if (!b.aware && R.engaged && (b.state === 'idle' || b.state === 'travel' || b.state === 'feed')) lose();
   if (b.state !== 'sleep') R.drowse = false;
   recoverCore();
   const c = R.core;
   if (!c) return;
-  c.yaw = b.yaw; c.hidden = !(R.dist < HIDE_FAR || revealed()); c.aggro = fighting(); c.state = c.aggro ? 'combat' : 'dormant'; c.hitFlash = 0; c.knockX = 0; c.knockZ = 0;
+  c.yaw = b.yaw; c.hidden = !(R.dist < HIDE_FAR || revealed()); c.aggro = fighting(); c.unseen = !c.aggro && !revealed(); c.state = c.aggro ? 'combat' : 'dormant'; c.hitFlash = 0; c.knockX = 0; c.knockZ = 0;
   if (c.statuses.slow) delete c.statuses.slow;
   if (c.taunt) { c.taunt.t -= dt; if (!(c.taunt.t > 0)) c.taunt = null; }
   idleFocus(dt);
@@ -2414,7 +2446,7 @@ function simulate(dt) {
   H.slow = 1; H.hazardSlow = 1;
   handleInteract();
   run = curRun();
-  stepGuard(dt); stepHone(dt);
+  stepGuard(dt); stepHone(dt); stepVault(dt);
   if (H.cast) stepCast(dt);
   stepHeal(dt);
   if (traps.length) stepTraps(dt);
@@ -2423,14 +2455,19 @@ function simulate(dt) {
   if (R.chimeT > 0) R.chimeT -= dt;
   if (H.bracing) H.slow = Math.min(H.slow, GUARD.maren.move);
   R.scanT -= dt;
-  if (R.scanT <= 0) { R.scanT = 0.5; stream(); if (run && run.phase === 'taken' && nearGrounds(run, START_NEAR)) startTrack(); }
+  if (R.scanT <= 0) { R.scanT = 0.5; stream(); 
+    if (run && run.phase === 'taken' && nearGrounds(run, START_NEAR)) {
+      if (!R.writ.hours || inHours(R.writ.hours)) startTrack();
+      else if (!R.darkTold) { R.darkTold = true; toast(HUNT_TEXT.waitDark, 'info'); }
+    }
+  }
   stepHazards(dt);
   run = curRun();
   if (run) {
     stepFields(dt);
     if (running(run)) {
       run.t += dt;
-      setWeather(run, false);
+      setWeather();
       stepTracking(dt, run);
       decay(dt, run);
     }
@@ -2470,8 +2507,8 @@ export function updateHunts(sdt) {
 updateHunts.late = function (dt) {
   lateDue = false;
   if (!ready) return;
-  // the core may have been shrunk for a swing that touched nothing: player.js reads the radius before main runs again
-  if (R.core && R.core.radius < 0) R.core.radius = R.b && F.part >= 0 ? clamp(R.b.caps[F.part * 7 + 6], 0.45, 2.2) : 0.45;
+  // the core may have been lowered for a swing that touched nothing: player.js reads its place before main runs again
+  if (R.coreMissed) { R.coreMissed = false; if (R.core) R.core.y = R.coreY; }
   numRestore();
   if (H.recoil) {
     H.recoil = false;

@@ -6,8 +6,8 @@
 // =============================================================================
 
 export const GAME = {
-  title: 'Aglit World',
-  subtitle: 'Shards of the Hollow Sky',
+  title: 'Aglitica',
+  subtitle: 'Agents of the Vibe',
   version: '1.0.0',
   saveVersion: 1,
   saveKey: 'lumenreach.save.v1',
@@ -405,7 +405,7 @@ export const WORLD = {
   seed: 20261,
   islandInner: 455, islandOuter: 580,     // coast falloff band (distance from centre, after warp)
   peak: { x: -40, z: -360, height: 204 }, // summit of Mount Halcyon
-  spawn: { x: -18, z: 312, yaw: Math.PI }, // new-game start, facing north
+  spawn: { x: -18.6, z: 323, yaw: 3.2 }, // new-game start: on Lamp Lane, looking up it to the Warden Hall
   titleCam: { x: -28, z: 372, radius: 80, height: 30, speed: 0.045 }, // where the title cast stands (anime/titlecast.js); a slow orbit until it is ready
 };
 
@@ -413,26 +413,40 @@ export const WORLD = {
 // world.js builds meshes + colliders from this list (kind decides the look), free to add fences/lamps/props.
 export const VILLAGE = {
   id: 'lanternrest', name: 'Lanternrest', x: -20, z: 300, radius: 62, groundY: 10,
+  // Where people walk: [x, z] points and half the paved width. Lamp Lane runs from the south field up to the Warden Hall; the rest leave it.
+  // world.js paves these, core.js reads them for footsteps, and the trails outside (world.js ROADS) join their ends.
+  lanes: [
+    { id: 'lamp', w: 2.5, pts: [[-9.5, 352], [-13, 344], [-17, 334.5], [-19, 324], [-18.4, 314], [-20, 304], [-20.6, 294], [-19.6, 285], [-19.4, 279]] },
+    { id: 'north', w: 1.8, pts: [[-18, 282.5], [-10, 277.6], [-6.6, 270], [-6.4, 262], [-8, 250]] },
+    { id: 'east', w: 2.0, pts: [[-19, 297], [-10, 295], [3, 294.4], [12, 297.6], [25, 301.2]] },
+    { id: 'west', w: 2.0, pts: [[-20, 306], [-27, 309.4], [-38, 310.2], [-49, 308]] },
+    { id: 'star', w: 1.4, pts: [[11, 297.6], [12.2, 308], [8, 316], [6.4, 320.5]] },
+    { id: 'post', w: 1.4, pts: [[-14, 341], [-19.5, 345], [-24, 345.6]] },
+  ],
+  greens: [{ x: -20, z: 299.5, r: 6.6 }, { x: -26.5, z: 301, r: 3.4 }, { x: -13, z: 288, r: 3.2 }, { x: -13, z: 304, r: 3.0 }, { x: -19.6, z: 279.6, r: 4.2 }],   // where a lane widens to a small square
   buildings: [
-    { id: 'elder_hall', kind: 'hall',    x: -20, z: 262, yaw: 0,      w: 16, d: 11, h: 6.0, roof: '#d9603f', wall: '#fff1d6', trim: '#8a5a3c', sign: 'Warden Hall' },
-    { id: 'kettle_inn', kind: 'inn',     x: -52, z: 292, yaw: 1.57,   w: 12, d: 10, h: 5.0, roof: '#3f9ad9', wall: '#fff6e6', trim: '#6b4a3a', sign: 'The Simmering Kettle' },
-    { id: 'smithy',     kind: 'smithy',  x: 12,  z: 290, yaw: -1.57,  w: 10, d: 9,  h: 4.4, roof: '#5a5a6e', wall: '#e6d8c8', trim: '#3a3a48', sign: 'Flint & Daughter' },
-    { id: 'starwell',   kind: 'tower',   x: 14,  z: 328, yaw: 0,      w: 9,  d: 9,  h: 11,  roof: '#6f5fd0', wall: '#eee6ff', trim: '#4a3f8a', sign: 'Starwell Observatory' },
-    { id: 'house_a',    kind: 'house',   x: -56, z: 322, yaw: 0.6,    w: 9,  d: 8,  h: 4.2, roof: '#e0a03a', wall: '#fff1d6', trim: '#8a5a3c' },
-    { id: 'house_b',    kind: 'house',   x: -34, z: 340, yaw: 0.1,    w: 8,  d: 8,  h: 4.2, roof: '#5fb86a', wall: '#fff6e6', trim: '#6b4a3a' },
-    { id: 'house_c',    kind: 'house',   x: -8,  z: 346, yaw: -0.2,   w: 9,  d: 7,  h: 4.0, roof: '#d9603f', wall: '#fbead0', trim: '#8a5a3c' },
-    { id: 'house_d',    kind: 'house',   x: -62, z: 266, yaw: 1.2,    w: 8,  d: 7,  h: 4.0, roof: '#d0609a', wall: '#fff1d6', trim: '#6b4a3a' },
-    { id: 'house_e',    kind: 'house',   x: 24,  z: 262, yaw: -0.9,   w: 9,  d: 8,  h: 4.2, roof: '#3fb8b0', wall: '#fff6e6', trim: '#6b4a3a' },
+    { id: 'elder_hall', kind: 'hall',    x: -19, z: 268, yaw: 0.04,   w: 16, d: 11, h: 6.0, roof: '#d9603f', wall: '#fff1d6', trim: '#8a5a3c', sign: 'Warden Hall' },
+    { id: 'kettle_inn', kind: 'inn',     x: -35, z: 300, yaw: 1.57,   w: 12, d: 10, h: 5.0, roof: '#3f9ad9', wall: '#fff6e6', trim: '#6b4a3a', sign: 'The Simmering Kettle' },
+    { id: 'smithy',     kind: 'smithy',  x: -5,  z: 286.6, yaw: -1.45, w: 10, d: 9, h: 4.4, roof: '#5a5a6e', wall: '#e6d8c8', trim: '#3a3a48', sign: 'Flint & Daughter' },
+    { id: 'starwell',   kind: 'tower',   x: 14,  z: 328, yaw: -2.0,   w: 9,  d: 9,  h: 11,  roof: '#6f5fd0', wall: '#eee6ff', trim: '#4a3f8a', sign: 'Starwell Observatory' },
+    { id: 'house_a',    kind: 'house',   x: -32.5, z: 333.5, yaw: 1.75, w: 9, d: 8, h: 4.2, roof: '#e0a03a', wall: '#fff1d6', trim: '#8a5a3c' },
+    { id: 'house_b',    kind: 'house',   x: -30.6, z: 320, yaw: 1.42, w: 8,  d: 8,  h: 4.2, roof: '#5fb86a', wall: '#fff6e6', trim: '#6b4a3a' },
+    { id: 'house_c',    kind: 'house',   x: -9.2, z: 322, yaw: -1.72, w: 9,  d: 7,  h: 4.0, roof: '#d9603f', wall: '#fbead0', trim: '#8a5a3c' },
+    { id: 'house_d',    kind: 'house',   x: -33, z: 283.6, yaw: 1.22, w: 8,  d: 7,  h: 4.0, roof: '#d0609a', wall: '#fff1d6', trim: '#6b4a3a' },
+    { id: 'house_e',    kind: 'house',   x: 9,   z: 287.6, yaw: 0.12, w: 9,  d: 8,  h: 4.2, roof: '#3fb8b0', wall: '#fff6e6', trim: '#6b4a3a' },
+    { id: 'house_f',    kind: 'house',   x: -6.6, z: 336.5, yaw: -1.2, w: 8, d: 7,  h: 4.0, roof: '#5a5a6e', wall: '#fbead0', trim: '#6b4a3a' },
+    { id: 'house_g',    kind: 'house',   x: 2.6, z: 306, yaw: 2.98,   w: 8,  d: 7,  h: 4.0, roof: '#d0609a', wall: '#fff6e6', trim: '#8a5a3c' },
+    { id: 'loomhouse',  kind: 'loomhouse', x: -8.6, z: 304, yaw: -1.6, w: 6.4, d: 4.8, h: 3.3, roof: '#8c5e8a', wall: '#e6d8c8', trim: '#6b4a3a' },
     { id: 'post',       kind: 'watchpost', x: -22, z: 352, yaw: 3.14, w: 6,  d: 6,  h: 7.5, roof: '#d9603f', wall: '#e6d8c8', trim: '#8a5a3c', sign: 'Warden Post' },
-    { id: 'stall_a',    kind: 'stall',   x: -40, z: 302, yaw: 1.57,   w: 4,  d: 3,  h: 2.6, roof: '#ffd84a', wall: '#c9a06a', trim: '#8a5a3c' },
-    { id: 'stall_b',    kind: 'stall',   x: -2,  z: 318, yaw: -2.2,   w: 4,  d: 3,  h: 2.6, roof: '#ff8fb0', wall: '#c9a06a', trim: '#8a5a3c' },
-    { id: 'well',       kind: 'well',    x: -32, z: 316, yaw: 0,      w: 3,  d: 3,  h: 2.4, roof: '#8a5a3c', wall: '#b8b4c8', trim: '#6b4a3a' },
+    { id: 'stall_a',    kind: 'stall',   x: -28.4, z: 291, yaw: 1.3,  w: 4,  d: 3,  h: 2.6, roof: '#ffd84a', wall: '#c9a06a', trim: '#8a5a3c' },
+    { id: 'stall_b',    kind: 'stall',   x: -12.8, z: 312.6, yaw: -1.6, w: 4, d: 3, h: 2.6, roof: '#ff8fb0', wall: '#c9a06a', trim: '#8a5a3c' },
+    { id: 'well',       kind: 'well',    x: -24, z: 297.4, yaw: 0.5,  w: 3,  d: 3,  h: 2.4, roof: '#8a5a3c', wall: '#b8b4c8', trim: '#6b4a3a' },
   ],
   // Fixed service props (quests.js creates interactables here; world.js leaves these spots clear).
   props: {
-    loom:      { x: -20, z: 300 },   // the Skyloom, centre of the plaza
-    cookpot:   { x: -44, z: 296 },   // outside the Simmering Kettle
-    anvil:     { x: 5,   z: 292 },   // outside the smithy
+    loom:      { x: -8.8, z: 304, yaw: -1.6 },   // the Skyloom, under its own roof beside the square
+    cookpot:   { x: -27.4, z: 304.4 },           // outside the Simmering Kettle
+    anvil:     { x: -11.2, z: 285.6, yaw: -1.45 }, // under the smithy's lean-to
     starAltar: { x: 6,   z: 322 },   // in front of the Starwell
     board:     { x: -24, z: 344 },   // commission board by the Warden Post
   },
@@ -528,7 +542,7 @@ export const SKILL_UPGRADE = [
   { glint: 5000, items: [['insight_scroll', 6], ['crown_fragment', 1]] },
 ];
 
-// The Skyloom in the village plaza: offer Hollow Shards to weave new stamina.
+// The Skyloom in its open house by the village square: offer Hollow Shards to weave new stamina.
 // Every `perLevel` shards offered = one loom level.
 export const LOOM = {
   perLevel: 5, maxLevel: 12, staminaPerLevel: 8,
@@ -546,7 +560,7 @@ export const RARITY = {
 
 export const CURRENCIES = {
   glint:     { id: 'glint',     name: 'Glint',     icon: 'glint',     desc: 'Chips of skyglass polished by many pockets. Lumenreach runs on them.' },
-  starseeds: { id: 'starseeds', name: 'Starseeds', icon: 'starseed',  desc: 'Warm little lights that fall through the Hollow. The Starwell hums when you carry enough of them. Found only by adventuring.' },
+  starseeds: { id: 'starseeds', name: 'Starseeds', icon: 'starseed',  desc: 'Warm little lights that fall through the Hollow. The Creator takes them for a new look, a weapon shape or a flourish, never for strength. Found only by adventuring.' },
   shards:    { id: 'shards',    name: 'Hollow Shards', icon: 'shard', desc: 'Splinters of the missing sky. Offer them at the Skyloom.' },
 };
 
@@ -599,12 +613,12 @@ export const HEROES = {
     id: 'sorrel', name: 'Sorrel', fullName: 'Sorrel Embergale', title: 'Junior Lantern Warden',
     element: 'ember', weaponType: 'sword', startWeapon: 'wardens_brand',
     base: { hp: 980, atk: 24, def: 48 },
-    bio: 'Newest of the Lantern Wardens and the fastest courier Lanternrest ever had, mostly because she never ' +
-         'remembers to stop. Carries a blade that smoulders when she gets excited, which is always.',
+    bio: 'Newest of the Lantern Wardens and the fastest courier Lanternrest ever had, mostly because he never ' +
+         'remembers to stop. Carries a blade that smoulders when he gets excited, which is always.',
     quote: 'If a lamp has gone out, somebody has to go and light it. Might as well be somebody quick!',
     colors: { primary: '#e8432e', secondary: '#fff1d6', accent: '#ffc83a', ui: '#ff6a3d' },
     model: {
-      height: 1.58, headScale: 1.12, build: 'slim', skin: '#ffe0c4',
+      height: 1.66, headScale: 1.06, build: 'slim', skin: '#ffe0c4',
       hair: { color: '#d9562e', shade: '#a8361e', style: 'spiky', ahoge: true, length: 0.35 },
       eyes: { color: '#ffb020', style: 'wide', brow: 'arched' }, mouth: 'grin',
       outfit: { style: 'jacket', top: '#e8432e', trim: '#ffc83a', bottom: '#3a3a52', boots: '#6b3a2a', gloves: '#3a3a52', accent: '#fff1d6',
@@ -626,14 +640,14 @@ export const HEROES = {
     charged: { anim: 'charged', dur: 0.85, cancel: 0.62, stamina: 20, motion: { t0: 0.05, t1: 0.4, dist: 1.4, hop: 1.0 },
       hits: [{ t: 0.20, mult: 0.62, shape: { type: 'circle', radius: 3.0, offset: 0 }, element: 'none', poise: 20 },
              { t: 0.46, mult: 0.92, shape: { type: 'circle', radius: 3.2, offset: 0 }, element: 'none', poise: 40, heavy: true }],
-      name: 'Rising Wheel', desc: 'Spins up off the ground, slashing everything around her twice.' },
+      name: 'Rising Wheel', desc: 'Spins up off the ground, slashing everything around him twice.' },
     plunge: { mult: 1.5, radius: 3.4, poise: 45 },
     skill: {
       id: 'kindle_rush', name: 'Kindle Rush', cd: 6, energy: 10, element: 'ember',
       anim: 'skill', dur: 0.55, cancel: 0.42, iframes: [0, 0.3], motion: { t0: 0.05, t1: 0.3, dist: 7.5 },
       hits: [{ t: 0.18, mult: 1.6, shape: { type: 'line', length: 8.5, width: 2.6 }, element: 'ember', poise: 35, heavy: true }],
       effects: [{ kind: 'infuse', element: 'ember', dur: 8 }],
-      desc: 'Dashes straight through her foes in a line of fire (160% ATK as Ember). For 8 s afterwards her blade ' +
+      desc: 'Dashes straight through his foes in a line of fire (160% ATK as Ember). For 8 s afterwards his blade ' +
             'stays lit and every sword hit deals Ember damage.',
     },
     ult: {
@@ -906,12 +920,12 @@ export const RELICS = {
 function it(id, name, type, rarity, icon, desc, extra) { return Object.assign({ id, name, type, rarity, icon, desc }, extra || {}); }
 export const ITEMS = {
   // --- forge materials
-  skyiron_ore:     it('skyiron_ore', 'Skyiron Ore', 'material', 2, 'ore', 'Dull grey until struck, then it rings like a bell. Weapon upgrade material.', { price: 60 }),
+  skyiron_ore:     it('skyiron_ore', 'Skyiron Ore', 'material', 2, 'ore', 'Dull grey until struck, then it rings like a bell. Brannoc forges blades from it.', { price: 60 }),
   starsteel_ingot: it('starsteel_ingot', 'Starsteel Ingot', 'material', 3, 'ingot', 'Skyiron folded with starlight. Brannoc charges extra for the folding.', { price: 320 }),
-  hollow_core:     it('hollow_core', 'Hollow Core', 'material', 4, 'core', 'The cold lantern at the centre of a Glasswright. Needed for master-level upgrades.', { sell: 400 }),
-  crown_fragment:  it('crown_fragment', 'Fragment of the Crown', 'material', 5, 'crown', 'A sliver of the Unlit Crown. Unlocks the final rank of a technique.', { sell: 900 }),
+  hollow_core:     it('hollow_core', 'Hollow Core', 'material', 4, 'core', 'The cold lantern at the centre of a Glasswright. The heart of the finest forged pieces.', { sell: 400 }),
+  crown_fragment:  it('crown_fragment', 'Fragment of the Crown', 'material', 5, 'crown', 'A sliver of the Unlit Crown. Only the last pieces of a weapon line ask for one.', { sell: 900 }),
   gleam_dust:      it('gleam_dust', 'Gleam Dust', 'material', 2, 'dust', 'What is left when a relic is polished. Used to polish other relics.', { price: 80 }),
-  insight_scroll:  it('insight_scroll', 'Insight Scroll', 'scroll', 3, 'scroll', 'Notes from Wardens past. Used to improve skills and ultimates.', { sell: 150 }),
+  insight_scroll:  it('insight_scroll', 'Insight Scroll', 'scroll', 3, 'scroll', 'Notes from Wardens past on how a weapon should be shaped. Brannoc asks for them.', { sell: 150 }),
   // --- monster drops
   cracked_mask:    it('cracked_mask', 'Cracked Mask', 'material', 1, 'mask', 'Gloomkin wear them. Nobody has seen what is underneath, and everyone has agreed not to look.', { sell: 12 }),
   lamp_oil:        it('lamp_oil', 'Stolen Lamp Oil', 'material', 1, 'oil', 'Gloomkin collect it by the thimble. Burns blue.', { sell: 14 }),
@@ -992,7 +1006,7 @@ export const SHOPS = {
     { item: 'relic:wardens_seal', price: 700, stock: 1 }, { item: 'relic:lampwick_charm', price: 700, stock: 1 },
   ] },
   orrin: { id: 'orrin', name: 'Starwell Sundries', keeper: 'orrin', stock: [
-    { item: 'lore_leaf', price: 120, stock: 5 }, { item: 'lore_folio', price: 520, stock: 2 }, { item: 'insight_scroll', price: 800, stock: 1 },
+    { item: 'insight_scroll', price: 800, stock: 1 },
     { item: 'phial_of_dawn', price: 520, stock: 1 },
   ] },
   brindle: { id: 'brindle', name: "Brindle's Travelling Emporium", keeper: 'brindle', stock: [
@@ -1082,7 +1096,7 @@ const ENEMY_BASE = {
       atk('bullrush', 'lunge', { range: [5, 12], windup: 0.8, active: 0.55, recover: 1.2, cd: 7, weight: 2, dmg: 1.6, dist: 10, arc: 1.6, reach: 2.6 }),
       atk('rally', 'summon', { range: [0, 20], windup: 1.2, recover: 1, cd: 22, weight: 1, dmg: 0, adds: [{ def: 'gloomkin_scrapper', count: 2 }], max: 3 }),
     ],
-    drops: [{ id: 'cracked_mask', chance: 1, min: 3, max: 5 }, { id: 'skyiron_ore', chance: 1, min: 1, max: 3 }, { id: 'lore_leaf', chance: 0.6, min: 1, max: 1 }, { id: 'gleam_dust', chance: 0.4, min: 1, max: 2 }],
+    drops: [{ id: 'cracked_mask', chance: 1, min: 3, max: 5 }, { id: 'skyiron_ore', chance: 1, min: 1, max: 3 }, { id: 'skyiron_ore', chance: 0.6, min: 1, max: 1 }, { id: 'gleam_dust', chance: 0.4, min: 1, max: 2 }],
     starseeds: 2,
     model: { kind: 'gloomkin', scale: 2.1, colors: { body: '#241e3a', belly: '#3d3560', mask: '#f4efe6', eye: '#ff8a3a', accent: '#c9b8ff' }, prop: 'lampPost', masks: 2,
       notes: 'A hulking Gloomkin with a second mask on its shoulder, dragging an uprooted lamp-post.' },
@@ -1171,7 +1185,7 @@ const ENEMY_BASE = {
       atk('lance', 'beam', { range: [6, 22], windup: 1.2, active: 0.5, recover: 1.2, cd: 8, weight: 2, dmg: 1.8, element: 'lumen', length: 24, width: 2.0 }),
       atk('whirl', 'spin', { range: [0, 7], windup: 0.9, active: 2.2, recover: 1.5, cd: 12, weight: 1, dmg: 0.7, element: 'lumen', radius: 4.4, ticks: 5, moveSpeed: 3.5 }),
     ],
-    drops: [{ id: 'hollow_core', chance: 1, min: 1, max: 1 }, { id: 'starsteel_ingot', chance: 0.8, min: 1, max: 2 }, { id: 'lore_folio', chance: 0.5, min: 1, max: 1 }, { id: 'insight_scroll', chance: 0.35, min: 1, max: 1 }],
+    drops: [{ id: 'hollow_core', chance: 1, min: 1, max: 1 }, { id: 'starsteel_ingot', chance: 0.8, min: 1, max: 2 }, { id: 'starsteel_ingot', chance: 0.5, min: 1, max: 1 }, { id: 'insight_scroll', chance: 0.35, min: 1, max: 1 }],
     starseeds: 4,
     model: { kind: 'sentinel', scale: 1.0, colors: { frame: '#4a4670', glass: '#ffe9a8', glass2: '#c9b8ff', core: '#ffffff', joints: '#2a2440' },
       notes: 'Tall, narrow guardian assembled from stained skyglass panes in a dark lead frame around a hollow lantern chest. Long arms ending in pane-blades, no head: a floating diamond lens.' },
@@ -1279,7 +1293,7 @@ export const BOSSES = {
       { at: 0.5, name: 'In Full Thorn', attacks: ['chomp', 'bellyflop', 'sporeLob', 'tongue', 'hatch', 'thrash', 'rootwall'], speedMul: 1.25, intro: 2.0,
         line: 'Thorns burst along its back. It looks, if anything, pleased.', shield: { element: 'bloom', hpFrac: 0.12 } },
     ],
-    drops: [{ id: 'bramble_heart', chance: 1, min: 1, max: 1 }, { id: 'starsteel_ingot', chance: 1, min: 2, max: 3 }, { id: 'lore_folio', chance: 1, min: 1, max: 2 },
+    drops: [{ id: 'bramble_heart', chance: 1, min: 1, max: 1 }, { id: 'starsteel_ingot', chance: 1, min: 2, max: 3 }, { id: 'starsteel_ingot', chance: 1, min: 1, max: 2 },
             { id: 'insight_scroll', chance: 1, min: 1, max: 2 }, { id: 'relic:sprig_of_first_spring', chance: 0.5, min: 1, max: 1 }, { id: 'relic:tidewoven_band', chance: 0.5, min: 1, max: 1 }],
     starseeds: 30,
     model: { kind: 'bramblemaw', scale: 1.0, colors: { body: '#3f7a5a', belly: '#d8e6a8', bramble: '#256b3a', thorn: '#f7e6c8', flower: '#ff8fb0', eye: '#fff27a', mouth: '#c8405a' },
@@ -1315,7 +1329,7 @@ export const BOSSES = {
       { at: 0.33, name: 'The Unlit Star', element: 'lumen', attacks: ['glaive', 'blink', 'thunderfall', 'cinderRings', 'starfall', 'hollowing', 'crownbeam'], speedMul: 1.3, intro: 2.8,
         line: 'NOCTYRA: Then come. See the Hollow from the inside.', shield: { element: 'lumen', hpFrac: 0.1 }, dimArena: true },
     ],
-    drops: [{ id: 'crown_fragment', chance: 1, min: 1, max: 2 }, { id: 'hollow_core', chance: 1, min: 2, max: 3 }, { id: 'lore_tome', chance: 1, min: 1, max: 1 },
+    drops: [{ id: 'crown_fragment', chance: 1, min: 1, max: 2 }, { id: 'hollow_core', chance: 1, min: 2, max: 3 }, { id: 'hollow_core', chance: 1, min: 1, max: 1 },
             { id: 'insight_scroll', chance: 1, min: 2, max: 3 }, { id: 'relic:sigil_of_the_unblinking', chance: 0.4, min: 1, max: 1 }, { id: 'relic:hollow_star_fragment', chance: 0.4, min: 1, max: 1 }],
     starseeds: 80,
     model: { kind: 'noctyra', scale: 1.0, colors: { armor: '#1e1a3a', trim: '#ffe9a8', glass: '#c9b8ff', halo: '#ffffff', cloak: '#2a2460', cloakInner: '#6f5fd0', eye: '#ffe9a8', p2: '#ff8a3a', p3: '#ffffff' },
@@ -1334,13 +1348,13 @@ export function enemyDef(id) { return ENEMIES[id] || BOSSES[id] || null; }
 // hero: uses HEROES[hero].model (story stand-ins for heroes not yet in the party).
 // showWhen: condition (see core.checkCond) - NPC exists only while it holds (null = always).
 // shop: SHOPS id. services: extra menu entries offered at the end of idle talk
-//   ('cook' | 'forge' | 'starcall' | 'loom' | 'commissions' | 'rest').
+//   ('cook' | 'forge' | 'loom' | 'commissions' | 'rest').
 // talk: ordered list of { when, dialogue } for idle conversation - first whose `when` holds is used
 //   (quest objectives and quest offers targeting this NPC take priority, see CONTRACT quests.js).
 // barks: one-liners shown as a small speech bubble when the hero walks past.
 export const NPCS = {
   elder_wick: {
-    id: 'elder_wick', name: 'Elder Wick', title: 'Keeper of the Skyloom', x: -20, z: 272, yaw: 0, showWhen: null,
+    id: 'elder_wick', name: 'Elder Wick', title: 'Keeper of the Skyloom', x: -20.6, z: 278.4, yaw: 0.1, showWhen: null,
     model: { height: 1.42, headScale: 1.2, build: 'small', skin: '#f0d0b0',
       hair: { color: '#f4f0ff', shade: '#c9c0e0', style: 'bun', length: 0.4 }, eyes: { color: '#8a6fd0', style: 'sleepy', brow: 'soft' }, mouth: 'smile',
       outfit: { style: 'robe', top: '#6f5fd0', trim: '#ffd84a', bottom: '#4a3f8a', boots: '#3a3048', gloves: '#f0d0b0', accent: '#ffe9a8', cape: { color: '#4a3f8a', inner: '#ffd84a', length: 0.8 } },
@@ -1353,7 +1367,7 @@ export const NPCS = {
     barks: ['Mind the lamps, dear.', 'The sky looks a touch steadier today.', 'Have you eaten? You look like you have not eaten.'],
   },
   pella: {
-    id: 'pella', name: 'Pella Marrowby', title: 'Cook, The Simmering Kettle', x: -47, z: 298, yaw: 1.2, showWhen: null, shop: 'pella',
+    id: 'pella', name: 'Pella Marrowby', title: 'Cook, The Simmering Kettle', x: -28.6, z: 302.4, yaw: 1.3, showWhen: null, shop: 'pella',
     model: { height: 1.55, headScale: 1.08, build: 'round', skin: '#e8b890',
       hair: { color: '#c8562e', shade: '#8a361e', style: 'curly', length: 0.5 }, eyes: { color: '#5a8a3a', style: 'round', brow: 'arched' }, mouth: 'grin',
       outfit: { style: 'apron', top: '#3f9ad9', trim: '#fff6e6', bottom: '#6b4a3a', boots: '#5a3f2a', gloves: '#e8b890', accent: '#ffd84a', skirt: true },
@@ -1363,7 +1377,7 @@ export const NPCS = {
     barks: ['Stew is on!', 'Somebody has been at my sunberries again.', 'Wardens eat free. Wardens also wash up.'],
   },
   brannoc: {
-    id: 'brannoc', name: 'Brannoc Flint', title: 'Smith, Flint & Daughter', x: 7, z: 288, yaw: -1.0, showWhen: null, shop: 'brannoc',
+    id: 'brannoc', name: 'Brannoc Flint', title: 'Smith, Flint & Daughter', x: -11, z: 288, yaw: -1.2, showWhen: null, shop: 'brannoc',
     model: { height: 1.78, headScale: 0.98, build: 'sturdy', skin: '#c89a70',
       hair: { color: '#3a3a48', shade: '#22222e', style: 'short', length: 0.2 }, eyes: { color: '#6a5a4a', style: 'sharp', brow: 'stern' }, mouth: 'neutral',
       outfit: { style: 'vest', top: '#5a5a6e', trim: '#d9603f', bottom: '#3a3a48', boots: '#2a2a34', gloves: '#6b4a3a', accent: '#ff8a3a' },
@@ -1373,17 +1387,17 @@ export const NPCS = {
     barks: ['Edge first. Always edge first.', 'The daughter is the sign-painter. I just hit things.', 'Bring ore. I am not made of ore.'],
   },
   orrin: {
-    id: 'orrin', name: 'Orrin Dabble', title: 'Stargazer of the Starwell', x: 10, z: 325, yaw: -2.2, showWhen: null, shop: 'orrin',
+    id: 'orrin', name: 'Orrin Dabble', title: 'Stargazer of the Starwell', x: 8.4, z: 324.6, yaw: -2.2, showWhen: null, shop: 'orrin',
     model: { height: 1.70, headScale: 1.05, build: 'slim', skin: '#f6dcc0',
       hair: { color: '#2a3f7a', shade: '#1a2850', style: 'long', length: 0.9 }, eyes: { color: '#ffd84a', style: 'wide', brow: 'arched' }, mouth: 'open',
       outfit: { style: 'robe', top: '#2a2460', trim: '#ffe9a8', bottom: '#1e1a3a', boots: '#1e1a3a', gloves: '#2a2460', accent: '#c9b8ff', cape: { color: '#1e1a3a', inner: '#6f5fd0', length: 0.9 } },
       extras: ['wideHat', 'starPin'], weapon: null },
     talk: [{ when: null, dialogue: 'orrin_idle' }],
-    services: ['starcall'],
+    services: [],
     barks: ['Seventeen new stars last night! Or one very fast one.', 'Do not lick the Starwell. Again.', 'The Hollow is exactly as big as yesterday. Good, good.'],
   },
   juno: {
-    id: 'juno', name: 'Juno Tallow', title: 'Lampmoth Wrangler (Age 8)', x: -29, z: 321, yaw: 0.6, showWhen: null,
+    id: 'juno', name: 'Juno Tallow', title: 'Lampmoth Wrangler (Age 8)', x: -23.6, z: 314.6, yaw: 1.5, showWhen: null,
     model: { height: 1.12, headScale: 1.32, build: 'small', skin: '#ffe0c4',
       hair: { color: '#ffd84a', shade: '#d0a030', style: 'ponytail', ahoge: true, length: 0.4 }, eyes: { color: '#3f9ad9', style: 'wide', brow: 'arched' }, mouth: 'open',
       outfit: { style: 'tunic', top: '#ff8fb0', trim: '#fff6e6', bottom: '#5a6ab0', boots: '#8a5a3c', gloves: '#ffe0c4', accent: '#ffd84a', skirt: true },
@@ -1467,7 +1481,7 @@ export const NPCS = {
 // actions (run by quests.js): ['startQuest', questId] (ignores `requires`) ['flag', name] ['give', ref, n]
 //   ['take', itemId, n] (removes up to n, never fails)
 //   ['glint', n] ['starseeds', n] ['unlockHero', heroId] ['teach', recipeId] ['healParty']
-//   ['openShop', shopId] ['openMenu', 'cooking'|'forge'|'starcall'|'loom'|'commissions'] ['setTime', hour]
+//   ['openShop', shopId] ['openMenu', 'cooking'|'forge'|'loom'|'commissions'] ['setTime', hour]
 //   ref = item id, or 'weapon:<id>' / 'relic:<id>'.
 const D = {};
 
@@ -1501,21 +1515,20 @@ D.brannoc_idle = { lines: [
   ['brannoc', "Blade, bow, bauble or polearm. If it is dull I sharpen it. If it is sharp I sell you another."],
 ], choices: [
   { text: 'Browse the forge', actions: [['openShop', 'brannoc']] },
-  { text: 'Upgrade equipment', actions: [['openMenu', 'forge']] },
+  { text: 'Forge equipment', actions: [['openMenu', 'forge']] },
   { text: 'Later.' },
 ] };
 D.orrin_idle = { lines: [
   ['orrin', "Ah! A fellow looker-upper! The Starwell is humming tonight. Or today. It hums constantly, I have stopped keeping track."],
 ], choices: [
-  { text: 'Make a Star Call', actions: [['openMenu', 'starcall']] },
   { text: 'Browse Starwell Sundries', actions: [['openShop', 'orrin']] },
-  { text: 'How does a Star Call work?', goto: 'orrin_explain' },
+  { text: 'What are Starseeds for?', goto: 'orrin_explain' },
   { text: 'Goodbye, Orrin.' },
 ] };
 D.orrin_explain = { lines: [
-  ['orrin', "Simple! Starseeds are bits of starlight that fell through the Hollow. Pour them in the Starwell, raise a lantern, and call."],
-  ['orrin', "Something up there calls back. Usually it throws things. Weapons, relics, the odd sack of ore. Stars have no sense of gift-wrapping."],
-  ['orrin', "The longer you go without something marvellous, the harder the well tugs. Forty calls at the very most. I counted. Then I counted again, for fun."],
+  ['orrin', "Starseeds are bits of starlight that fell through the Hollow. The well used to swallow them. Now it just hums, which is cheaper."],
+  ['orrin', "The Creator takes them instead. A new look, a weapon shape of your own, a flourish for your swing. You see it first and pay only if you keep it."],
+  ['orrin', "What they never buy is strength. That comes out of the forge, from ore and beast and boss. Brannoc will tell you so, at length."],
   ['orrin', "You only find Starseeds out there, mind. Chests, deeds, favours. Nobody sells them. Believe me, I asked."],
 ] };
 D.juno_idle = { lines: [
@@ -1583,7 +1596,7 @@ D.mq1_niv = { lines: [
 ], actions: [['unlockHero', 'niv'], ['flag', 'niv_joined']] };
 D.mq1_end = { lines: [
   ['elder_wick', "I saw it flare up from the porch. Well lit, Sorrel. And you have brought a guest."],
-  ['niv', "Nivienne. Your Warden trampled a week of survey flags. I am staying until she has helped me replace them."],
+  ['niv', "Nivienne. Your Warden trampled a week of survey flags. I am staying until he has helped me replace them."],
   ['sorrel', "She shoots SNOW, Elder! And when my fire hits her frost everything goes FWOOM!"],
   ['elder_wick', "Thawburst, we used to call that. Good. You will want every trick. That lamp did not go out by itself, and neither did the other two."],
   ['elder_wick', "The Gloomkin are being bold because something has them stirred up. Something at the top of the island, I think."],
@@ -1686,7 +1699,7 @@ D.mq6_victory = { lines: [
   ['narrator', "The broken halo rises, turning slowly, and settles into the Hollow like a coin into a palm. For the first time in an age there is a star in the gap."],
 ], actions: [['flag', 'star_relit']] };
 D.mq6_end = { lines: [
-  ['elder_wick', "I watched it go up. The whole village did. Orrin is lying down in the plaza and refuses to stop pointing."],
+  ['elder_wick', "I watched it go up. The whole village did. Orrin is lying down in the square and refuses to stop pointing."],
   ['elder_wick', "One star does not mend a sky, mind. There are shards still to gather and lamps that will need lighting again by Tuesday."],
   ['niv', "Then I will need to redraw the night charts. All of them."],
   ['tock', "And I need new needles. Mine have all fallen in love with that star."],
@@ -1737,14 +1750,14 @@ D.sq_moths_end = { lines: [
 ] };
 D.sq_stars_offer = { lines: [
   ['orrin', "You there! Yes! You have the look of someone who walks into things because they are staring upward. Splendid. I need a field assistant."],
-  ['orrin', "Hollow Shards. Little splinters of the missing sky, they float about humming. Collect five, give them to Wick's loom, then come and make a Star Call so I can take notes."],
+  ['orrin', "Hollow Shards. Little splinters of the missing sky, they float about humming. Collect five, give them to Wick's loom, then come and tell me what it wove so I can take notes."],
 ], choices: [
   { text: 'For science.', actions: [['startQuest', 'sq_stars']] },
   { text: 'I have lamps to light.' },
 ] };
 D.sq_stars_end = { lines: [
-  ['orrin', "Marvellous! Did you see the constellation it drew? No two alike! I have named yours 'The Slightly Singed Courier'."],
-  ['orrin', "Your wages, assistant. Spend them at the well. I shall be watching, quite closely, with a notebook."],
+  ['orrin', "Marvellous! A whole thread of new sky, and a little crooked at the end. I have named it 'The Slightly Singed Courier'."],
+  ['orrin', "Your wages, assistant. Starseeds for the Creator, and a starsteel ingot for Brannoc's forge. I shall be watching what you make, with a notebook."],
 ] };
 D.sq_float_offer = { lines: [
   ['fenwick', "Ah, a Warden. Tragic news. My lucky float. The ladybird one. I lent it to a cousin fishing the Glimmerfen and a Lurker took it clean off the line."],
@@ -1817,8 +1830,8 @@ export const SPEAKERS = {
 //   { type:'shrine', shrine }                 shrine solved (already solved counts)
 //   { type:'interact', target }               QUEST_OBJECTS id used
 //   { type:'cook', recipe?, count }           dishes cooked since the step began
-//   { type:'upgradeWeapon', count }           weapon level-ups since the step began
-//   { type:'starcall', count }                Star Calls since the step began
+//   { type:'upgradeWeapon', count }           weapons forged since the step began (the id is kept for saves)
+//   ('starcall' is retired: there is no wishing. Old quest progress on it is simply ignored.)
 //   { type:'shards', count }                  total Hollow Shards ever collected >= count
 //   { type:'loom', level }                    Skyloom level >= level
 //   { type:'chests', count }                  chests opened since the step began
@@ -1837,7 +1850,7 @@ export const QUESTS = {
       { text: 'Light the Windmill Rise Waylamp', objectives: [{ type: 'activate', waypoint: 'wl_meadow' }] },
       { text: 'Report back to Elder Wick', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq1_end' }] },
     ],
-    rewards: { xp: 300, glint: 400, starseeds: 40, items: [['wardens_flatbread', 3], ['lore_leaf', 2]] },
+    rewards: { glint: 400, starseeds: 40, items: [['wardens_flatbread', 3], ['skyiron_ore', 4]] },
   },
   mq2: {
     id: 'mq2', type: 'main', chapter: 2, next: 'mq3', name: 'The Tinker on the Bluff', giver: 'elder_wick', requires: { questDone: 'mq1' },
@@ -1850,7 +1863,7 @@ export const QUESTS = {
       { text: "Light the Tinker's Bluff Waylamp", objectives: [{ type: 'activate', waypoint: 'wl_highlands' }] },
       { text: 'Return to Tock', objectives: [{ type: 'talk', npc: 'tock_npc', dialogue: 'mq2_end' }] },
     ],
-    rewards: { xp: 900, glint: 800, starseeds: 60, items: [['lore_leaf', 3], ['skyiron_ore', 4], ['insight_scroll', 1]] },
+    rewards: { glint: 800, starseeds: 60, items: [['skyiron_ore', 6], ['skyiron_ore', 4], ['insight_scroll', 1]] },
   },
   mq3: {
     id: 'mq3', type: 'main', chapter: 3, next: 'mq4', name: 'Roots in the Glimmerfen', giver: 'tock_npc', requires: { questDone: 'mq2' },
@@ -1861,7 +1874,7 @@ export const QUESTS = {
       { text: 'Break the Tidal Shellback holding the fen road (Volt and Bloom crack Tide shells)', objectives: [{ type: 'clearCamp', camp: 'c_fen_3' }] },
       { text: 'Return to Maren', objectives: [{ type: 'talk', npc: 'maren_npc', dialogue: 'mq3_end' }] },
     ],
-    rewards: { xp: 2200, glint: 1200, starseeds: 60, items: [['lore_folio', 1], ['starsteel_ingot', 2], ['sunberry_stew', 2]] },
+    rewards: { glint: 1200, starseeds: 60, items: [['starsteel_ingot', 1], ['starsteel_ingot', 2], ['sunberry_stew', 2]] },
   },
   mq4: {
     id: 'mq4', type: 'main', chapter: 4, next: 'mq5', name: 'Cinders and Keys', giver: 'maren_npc', requires: { questDone: 'mq3' },
@@ -1871,7 +1884,7 @@ export const QUESTS = {
       { text: 'Cross the Cinderscar to Forge Hollow', objectives: [{ type: 'reach', x: 372, z: -232, r: 34, label: 'Forge Hollow' }] },
       { text: 'Defeat the Ashen Glasswright', objectives: [{ type: 'clearCamp', camp: 'c_forge' }], say: 'mq4_end' },
     ],
-    rewards: { xp: 4500, glint: 1800, starseeds: 80, items: [['lore_folio', 2], ['insight_scroll', 2], ['relic:emberheart_pendant', 1]] },
+    rewards: { glint: 1800, starseeds: 80, items: [['starsteel_ingot', 2], ['insight_scroll', 2], ['relic:emberheart_pendant', 1]] },
   },
   mq5: {
     id: 'mq5', type: 'main', chapter: 5, next: 'mq6', name: 'The Quiet Summit', giver: 'maren_npc', requires: { questDone: 'mq4' },
@@ -1882,7 +1895,7 @@ export const QUESTS = {
       { text: 'Ring the pillars of the summit shrine in the order they light', objectives: [{ type: 'shrine', shrine: 'sh_summit' }], say: 'mq5_end' },
       { text: 'Light the Quiet Summit Waylamp', objectives: [{ type: 'activate', waypoint: 'wl_summit' }] },
     ],
-    rewards: { xp: 7000, glint: 2400, starseeds: 80, items: [['lore_folio', 3], ['insight_scroll', 2], ['relic:rimebell', 1]] },
+    rewards: { glint: 2400, starseeds: 80, items: [['starsteel_ingot', 3], ['insight_scroll', 2], ['relic:rimebell', 1]] },
   },
   mq6: {
     id: 'mq6', type: 'main', chapter: 6, name: 'The Unlit Crown', giver: 'elder_wick', requires: { questDone: 'mq5' },
@@ -1893,7 +1906,7 @@ export const QUESTS = {
       { text: 'Face Noctyra, the Unlit Crown', objectives: [{ type: 'boss', boss: 'noctyra' }], say: 'mq6_victory' },
       { text: 'Return to Elder Wick', objectives: [{ type: 'talk', npc: 'elder_wick', dialogue: 'mq6_end' }] },
     ],
-    rewards: { xp: 12000, glint: 6000, starseeds: 160, items: [['lore_tome', 2], ['relic:crown_sigil_replica', 1], ['phial_of_dawn', 2]] },
+    rewards: { glint: 6000, starseeds: 160, items: [['hollow_core', 2], ['relic:crown_sigil_replica', 1], ['phial_of_dawn', 2]] },
   },
   // ------------------------------------------------------------------ side quests
   sq_cook: {
@@ -1905,7 +1918,7 @@ export const QUESTS = {
       { text: 'Cook Sunberry Stew at the cookpot', objectives: [{ type: 'cook', recipe: 'sunberry_stew', count: 1 }] },
       { text: 'Let Pella taste it', objectives: [{ type: 'talk', npc: 'pella', dialogue: 'sq_cook_end' }] },
     ],
-    rewards: { xp: 250, glint: 300, starseeds: 20, items: [['wardens_flatbread', 4], ['honeycomb', 2], ['pine_nut', 4]] },
+    rewards: { glint: 300, starseeds: 20, items: [['wardens_flatbread', 4], ['honeycomb', 2], ['pine_nut', 4]] },
   },
   sq_smith: {
     id: 'sq_smith', type: 'side', name: 'Edge of Reason', giver: 'brannoc', requires: { flag: 'windkite' }, offer: 'sq_smith_offer',
@@ -1913,10 +1926,10 @@ export const QUESTS = {
     steps: [
       { text: 'Collect 4 Skyiron Ore (grey ore veins, Gloomkin camp chests)', objectives: [{ type: 'collect', item: 'skyiron_ore', count: 4 }] },
       { text: 'Show the ore to Brannoc', objectives: [{ type: 'talk', npc: 'brannoc', dialogue: 'sq_smith_teach' }] },
-      { text: 'Upgrade any weapon at the anvil', objectives: [{ type: 'upgradeWeapon', count: 1 }] },
+      { text: 'Forge a weapon at the anvil', objectives: [{ type: 'upgradeWeapon', count: 1 }] },
       { text: 'Speak with Brannoc', objectives: [{ type: 'talk', npc: 'brannoc', dialogue: 'sq_smith_end' }] },
     ],
-    rewards: { xp: 400, glint: 500, starseeds: 20, items: [['weapon:coalbiter', 1], ['skyiron_ore', 4]] },
+    rewards: { glint: 500, starseeds: 20, items: [['weapon:coalbiter', 1], ['skyiron_ore', 4]] },
   },
   sq_moths: {
     id: 'sq_moths', type: 'side', name: 'Biscuit and the Runaway Lampmoths', giver: 'juno', requires: { flag: 'windkite' }, offer: 'sq_moths_offer',
@@ -1925,18 +1938,17 @@ export const QUESTS = {
       { text: 'Find the three lampmoths around Lanternrest', objectives: [{ type: 'interact', target: 'moth_crumb' }, { type: 'interact', target: 'moth_dumpling' }, { type: 'interact', target: 'moth_flaps' }] },
       { text: 'Return the lampmoths to Juno', objectives: [{ type: 'talk', npc: 'juno', dialogue: 'sq_moths_end' }] },
     ],
-    rewards: { xp: 250, glint: 200, starseeds: 30, items: [['relic:lampwick_charm', 1]] },
+    rewards: { glint: 200, starseeds: 30, items: [['relic:lampwick_charm', 1]] },
   },
   sq_stars: {
     id: 'sq_stars', type: 'side', name: 'Counting on Stars', giver: 'orrin', requires: { flag: 'windkite' }, offer: 'sq_stars_offer',
-    summary: 'Orrin needs a field assistant: collect Hollow Shards, feed the Skyloom, and make a Star Call while he takes notes.',
+    summary: 'Orrin needs a field assistant: collect Hollow Shards and feed the Skyloom while he takes notes.',
     steps: [
       { text: 'Collect 5 Hollow Shards', objectives: [{ type: 'shards', count: 5 }] },
-      { text: 'Offer the shards at the Skyloom in the plaza', objectives: [{ type: 'loom', level: 1 }] },
-      { text: 'Make a Star Call at the Starwell', objectives: [{ type: 'starcall', count: 1 }] },
+      { text: 'Offer the shards at the Skyloom, in its open house by the square', objectives: [{ type: 'loom', level: 1 }] },
       { text: 'Report to Orrin', objectives: [{ type: 'talk', npc: 'orrin', dialogue: 'sq_stars_end' }] },
     ],
-    rewards: { xp: 500, glint: 300, starseeds: 64, items: [['lore_folio', 1]] },
+    rewards: { glint: 300, starseeds: 64, items: [['starsteel_ingot', 1]] },
   },
   sq_rounds: {
     id: 'sq_rounds', type: 'side', name: "Captain's Rounds", giver: 'ilse', requires: { questDone: 'mq1' }, offer: 'sq_rounds_offer',
@@ -1945,7 +1957,7 @@ export const QUESTS = {
       { text: 'Clear 3 enemy camps and open 3 chests', objectives: [{ type: 'clearCamps', count: 3 }, { type: 'chests', count: 3 }] },
       { text: 'Report to Captain Verrow', objectives: [{ type: 'talk', npc: 'ilse', dialogue: 'sq_rounds_end' }] },
     ],
-    rewards: { xp: 800, glint: 800, starseeds: 30, items: [['relic:wardens_seal', 1], ['lore_leaf', 2]] },
+    rewards: { glint: 800, starseeds: 30, items: [['relic:wardens_seal', 1], ['skyiron_ore', 4]] },
   },
   sq_float: {
     id: 'sq_float', type: 'side', name: 'The One That Got Away', giver: 'fenwick', requires: { questDone: 'mq2' }, offer: 'sq_float_offer',
@@ -1955,7 +1967,7 @@ export const QUESTS = {
       { text: 'Search the reed pile for the float', objectives: [{ type: 'interact', target: 'float_reeds' }], onComplete: [['give', 'lucky_float', 1]] },
       { text: 'Return the float to Fenwick at Mirror Lake', objectives: [{ type: 'talk', npc: 'fenwick', dialogue: 'sq_float_end' }] },
     ],
-    rewards: { xp: 1500, glint: 700, starseeds: 30, items: [['silverfin', 4], ['frostmint', 2]] },
+    rewards: { glint: 700, starseeds: 30, items: [['silverfin', 4], ['frostmint', 2]] },
   },
   sq_tyrant: {
     id: 'sq_tyrant', type: 'side', name: 'Tyrant of the Fen', giver: 'ilse', requires: { questDone: 'mq3' }, offer: 'sq_tyrant_offer',
@@ -1964,7 +1976,7 @@ export const QUESTS = {
       { text: "Defeat Bramblemaw in the Tyrant's Wallow (south-east Glimmerfen)", objectives: [{ type: 'boss', boss: 'bramblemaw' }] },
       { text: 'Report to Captain Verrow', objectives: [{ type: 'talk', npc: 'ilse', dialogue: 'sq_tyrant_end' }] },
     ],
-    rewards: { xp: 4000, glint: 2500, starseeds: 80, items: [['weapon:mosswarden_halberd', 1], ['lore_folio', 2]] },
+    rewards: { glint: 2500, starseeds: 80, items: [['weapon:mosswarden_halberd', 1], ['starsteel_ingot', 2]] },
   },
   sq_snail: {
     id: 'sq_snail', type: 'side', name: "Mr. Pemberton's Day Out", giver: 'brindle', requires: null, offer: 'sq_snail_offer',
@@ -1973,7 +1985,7 @@ export const QUESTS = {
       { text: 'Dig up 3 Emberroot near the lava cracks of the Cinderscar', objectives: [{ type: 'collect', item: 'emberroot', count: 3 }] },
       { text: 'Feed Mr. Pemberton (talk to Brindle)', objectives: [{ type: 'talk', npc: 'brindle', dialogue: 'sq_snail_end' }] },
     ],
-    rewards: { xp: 2500, glint: 900, starseeds: 30, items: [['relic:seal_of_the_long_road', 1], ['ashpepper', 3]] },
+    rewards: { glint: 900, starseeds: 30, items: [['relic:seal_of_the_long_road', 1], ['ashpepper', 3]] },
   },
 };
 
@@ -1984,7 +1996,7 @@ export const QUESTS = {
 // objective uses the quest objective types above (counted from the moment the day's list is rolled).
 export const COMMISSIONS = {
   perDay: 3,
-  reward: { glint: 250, starseeds: 10, xp: 200, items: [['lore_leaf', 1]] },   // per commission
+  reward: { glint: 250, starseeds: 10, items: [['skyiron_ore', 2]] },   // per commission
   bonus: { starseeds: 20, glint: 400, items: [['insight_scroll', 1]] },        // all of the day's commissions claimed
   pool: [
     { id: 'cm_gloomkin',  name: 'Lamp-Oil Thieves',     text: 'Defeat 6 Gloomkin of any kind.',            objective: { type: 'kill', tag: 'gloomkin', count: 6 }, requires: null },
@@ -2003,50 +2015,9 @@ export const COMMISSIONS = {
 };
 
 // -----------------------------------------------------------------------------
-// STAR CALL
+// NO WISHES (CONTRACT.md, 2026-12-22). The old Star Call table is gone: nothing is decided by chance.
+// Starseeds pay the Creator for looks, designs and moves; strength comes from the forge (GEAR.md).
 // -----------------------------------------------------------------------------
-// Spends Starseeds (earned only by playing). One call rolls a tier:
-//   Radiant (5): chance rates[5]; from call number softPity.start since the last Radiant the chance grows by
-//                softPity.step per call; guaranteed on call hardPity[5].
-//   Lustrous (4): chance rates[4]; guaranteed at least one per hardPity[4] calls.
-//   otherwise Fine (3).
-// Then picks an entry of that tier by weight `w`. ref: item id | 'weapon:<id>' | 'relic:<id>' | 'glint'.
-export const STAR_CALL = {
-  name: 'Star Call', place: 'The Starwell',
-  cost: { single: 16, multi: 120, multiCount: 8 },
-  rates: { 5: 0.02, 4: 0.13 },
-  softPity: { start: 28, step: 0.07 },
-  hardPity: { 5: 40, 4: 8 },
-  tierNames: { 5: 'Radiant', 4: 'Lustrous', 3: 'Fine' },
-  pools: {
-    5: [
-      { ref: 'weapon:dawnsplitter', n: 1, w: 1 }, { ref: 'weapon:aurora_chord', n: 1, w: 1 },
-      { ref: 'weapon:heart_of_the_hollow_star', n: 1, w: 1 }, { ref: 'weapon:evergreen_oath', n: 1, w: 1 },
-      { ref: 'relic:hollow_star_fragment', n: 1, w: 0.7 }, { ref: 'relic:sigil_of_the_unblinking', n: 1, w: 0.7 },
-    ],
-    4: [
-      { ref: 'weapon:skyglass_saber', n: 1, w: 1 }, { ref: 'weapon:hushfall', n: 1, w: 1 },
-      { ref: 'weapon:gyre_of_small_thunders', n: 1, w: 1 }, { ref: 'weapon:mosswarden_halberd', n: 1, w: 1 },
-      { ref: 'relic:emberheart_pendant', n: 1, w: 0.8 }, { ref: 'relic:rimebell', n: 1, w: 0.8 },
-      { ref: 'relic:voltaic_coil_ring', n: 1, w: 0.8 }, { ref: 'relic:sprig_of_first_spring', n: 1, w: 0.8 },
-      { ref: 'relic:crown_sigil_replica', n: 1, w: 0.6 }, { ref: 'relic:tidewoven_band', n: 1, w: 0.6 },
-      { ref: 'lore_tome', n: 1, w: 0.8 }, { ref: 'hollow_core', n: 1, w: 0.6 },
-    ],
-    3: [
-      { ref: 'weapon:coalbiter', n: 1, w: 0.6 }, { ref: 'weapon:frostfern_recurve', n: 1, w: 0.6 },
-      { ref: 'weapon:stormglass_lens', n: 1, w: 0.6 }, { ref: 'weapon:briarhook', n: 1, w: 0.6 },
-      { ref: 'relic:couriers_knot', n: 1, w: 0.4 }, { ref: 'relic:sunberry_brooch', n: 1, w: 0.4 },
-      { ref: 'relic:seal_of_the_long_road', n: 1, w: 0.4 }, { ref: 'relic:gloomkin_trophy_mask', n: 1, w: 0.4 },
-      { ref: 'skyiron_ore', n: 4, w: 2 }, { ref: 'starsteel_ingot', n: 1, w: 1.4 }, { ref: 'gleam_dust', n: 3, w: 1.4 },
-      { ref: 'lore_leaf', n: 3, w: 2 }, { ref: 'lore_folio', n: 1, w: 1.2 }, { ref: 'insight_scroll', n: 1, w: 0.8 },
-      { ref: 'glint', n: 500, w: 2 }, { ref: 'sunberry_stew', n: 2, w: 1 }, { ref: 'lantern_cake', n: 1, w: 0.8 },
-    ],
-  },
-  // Flavour shown while the constellation is drawn (one picked at random per call).
-  constellations: ['The Slightly Singed Courier', 'The Patient Kettle', 'The Third Plank', 'The Sulking Cloud', 'The Unfinished Map',
-    'The Lamp That Stayed Lit', 'The Very Large Snail', 'The Hedge and the Thorn', 'The Eleven-Year Float', 'The Borrowed Scarf',
-    'The Open Gate', 'The Returning Star'],
-};
 
 // -----------------------------------------------------------------------------
 // CHESTS
@@ -2057,14 +2028,14 @@ export const CHEST_TIERS = {
   wicker: {
     id: 'wicker', name: 'Wicker Cache', color: '#c9a06a', glint: [60, 140], starseeds: 2, always: [], rolls: 2,
     table: [
-      { ref: 'lore_leaf', min: 1, max: 1, w: 3 }, { ref: 'skyiron_ore', min: 1, max: 2, w: 3 }, { ref: 'wardens_flatbread', min: 1, max: 2, w: 2 },
+      { ref: 'skyiron_ore', min: 1, max: 1, w: 3 }, { ref: 'skyiron_ore', min: 1, max: 2, w: 3 }, { ref: 'wardens_flatbread', min: 1, max: 2, w: 2 },
       { ref: 'gleam_dust', min: 1, max: 1, w: 1.5 }, { ref: 'sunberry', min: 2, max: 3, w: 2 }, { ref: 'cracked_mask', min: 1, max: 2, w: 1 },
     ],
   },
   gilded: {
-    id: 'gilded', name: 'Gilded Coffer', color: '#ffcf5a', glint: [220, 380], starseeds: 6, always: [['lore_leaf', 2]], rolls: 3,
+    id: 'gilded', name: 'Gilded Coffer', color: '#ffcf5a', glint: [220, 380], starseeds: 6, always: [['skyiron_ore', 4]], rolls: 3,
     table: [
-      { ref: 'skyiron_ore', min: 2, max: 4, w: 3 }, { ref: 'starsteel_ingot', min: 1, max: 1, w: 2 }, { ref: 'lore_folio', min: 1, max: 1, w: 2 },
+      { ref: 'skyiron_ore', min: 2, max: 4, w: 3 }, { ref: 'starsteel_ingot', min: 1, max: 1, w: 2 }, { ref: 'starsteel_ingot', min: 1, max: 1, w: 2 },
       { ref: 'gleam_dust', min: 2, max: 3, w: 2 }, { ref: 'sunberry_stew', min: 1, max: 2, w: 1.5 }, { ref: 'insight_scroll', min: 1, max: 1, w: 1 },
       { ref: 'relic:lampwick_charm', min: 1, max: 1, w: 0.4 }, { ref: 'relic:sunberry_brooch', min: 1, max: 1, w: 0.4 }, { ref: 'relic:wardens_seal', min: 1, max: 1, w: 0.4 },
       { ref: 'weapon:tollkeepers_cutlass', min: 1, max: 1, w: 0.25 }, { ref: 'weapon:thistlebow', min: 1, max: 1, w: 0.25 },
@@ -2072,9 +2043,9 @@ export const CHEST_TIERS = {
     ],
   },
   starbound: {
-    id: 'starbound', name: 'Starbound Reliquary', color: '#c9b8ff', glint: [600, 900], starseeds: 16, always: [['lore_folio', 1], ['insight_scroll', 1]], rolls: 3,
+    id: 'starbound', name: 'Starbound Reliquary', color: '#c9b8ff', glint: [600, 900], starseeds: 16, always: [['starsteel_ingot', 1], ['insight_scroll', 1]], rolls: 3,
     table: [
-      { ref: 'starsteel_ingot', min: 2, max: 3, w: 3 }, { ref: 'hollow_core', min: 1, max: 1, w: 1.5 }, { ref: 'lore_tome', min: 1, max: 1, w: 1 },
+      { ref: 'starsteel_ingot', min: 2, max: 3, w: 3 }, { ref: 'hollow_core', min: 1, max: 1, w: 1.5 }, { ref: 'hollow_core', min: 1, max: 1, w: 1 },
       { ref: 'phial_of_dawn', min: 1, max: 1, w: 1.5 }, { ref: 'gleam_dust', min: 3, max: 5, w: 2 },
       { ref: 'relic:voltaic_coil_ring', min: 1, max: 1, w: 0.5 }, { ref: 'relic:tidewoven_band', min: 1, max: 1, w: 0.5 }, { ref: 'relic:gloomkin_trophy_mask', min: 1, max: 1, w: 0.6 },
       { ref: 'weapon:frostfern_recurve', min: 1, max: 1, w: 0.5 }, { ref: 'weapon:stormglass_lens', min: 1, max: 1, w: 0.5 }, { ref: 'weapon:briarhook', min: 1, max: 1, w: 0.5 },
@@ -2116,8 +2087,8 @@ export const GATHER = [
 // deep-indigo ink, lantern-gold accents, soft rounded "paper lantern" shapes (pill + notched corners) and thin
 // constellation line-work as decoration. No hard sci-fi chrome, no dark glass panels.
 export const UI_THEME = {
-  fonts: { display: "'Fredoka', 'Trebuchet MS', sans-serif", body: "'Nunito', 'Segoe UI', sans-serif" },
-  fontUrl: 'https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap',
+  fonts: { display: "'Philosopher', 'Palatino', serif", body: "'Alegreya Sans', 'Gill Sans', sans-serif" },
+  fontUrl: 'https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,500&family=Fredoka:wght@600;700&family=Philosopher:wght@400;700&display=swap',
   colors: {
     ink: '#2a2440', inkSoft: '#5a5280', paper: '#fff8ea', paperShade: '#f2e6cc', gold: '#ffc83a', goldDeep: '#d98a1e',
     night: '#1e1a3a', nightSoft: '#3a3468', rose: '#ff8fb0', teal: '#3fd0c0', danger: '#e8432e', ok: '#5fc86a',

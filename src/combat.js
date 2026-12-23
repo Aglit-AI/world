@@ -135,7 +135,7 @@ function shake(amp, dur) {
 }
 function hitstop(sec) { if (G.time.hitstop < sec) G.time.hitstop = sec; }
 
-const targetable = (e) => !!e && e.alive && !e.removed && !e.hidden;
+const targetable = (e) => !!e && e.alive && !e.removed && !e.hidden && !(e._made && !e._manner);   // _made: brought by the player (src/creator/); manner 0 = calm, nobody fights it
 function enemyById(id) {
   if (!id) return null;
   const list = G.enemies;
@@ -439,6 +439,7 @@ function heroDown(heroId) {
  * minHp > 0 keeps the hero alive (burn ticks never finish anyone off).
  */
 function damageHero(amount, element, kind, heavy, minHp) {
+  const bout = !!(G.sys.homemade && G.sys.homemade.bout); if (bout) minHp = Math.max(minHp || 0, 1);      // a friendly bout in the own world never fells anyone
   const heroId = activeHeroId(), h = heroRec(heroId);
   if (!h || h.hp <= 0) return 0;
   const pos = G.player.pos;
@@ -459,6 +460,7 @@ function damageHero(amount, element, kind, heavy, minHp) {
   const lost = before - h.hp, killed = h.hp <= 0;
   emitHit('hero', null, heroId, pos.x, pos.y + 1.2, pos.z, lost, false, element, kind, heavy, false, killed, false);
   if (killed) heroDown(heroId);
+  else if (bout && h.hp <= 1) G.sys.homemade.softLanding();
   return absorbed + lost;
 }
 
@@ -532,6 +534,7 @@ export function enemyAttack(enemy, shape, opts) {
     const refY = shape.y !== undefined ? shape.y : heightAt(sx, sz);
     if (Math.abs(pos.y - refY) >= 3 && !(enemy && Math.abs(pos.y - enemy.y) < 3)) return false;
   }
+  if (G.sys.defence && G.sys.defence.defend(enemy, o.kind, shape)) return false;   // parried (src/timing)
   if (p.iframeT > 0) { emitDodged(); return false; }
   const atk = enemy ? (enemy.atk || 0) : (o.atk || 40);
   const level = enemy ? (enemy.level || 1) : (o.level || 1);
@@ -585,7 +588,8 @@ function applyStatusFrom(enemy, id, dur, power, heroId) {
   const all = enemy.statuses || (enemy.statuses = {});
   const cur = all[id];
   const pw = power || 0;
-  if (cur) { if (cur.t < dur) cur.t = dur; if (pw > cur.power) cur.power = pw; }
+  if (enemy._net) coop.status(enemy, id, dur, pw);
+  if (cur) { if (cur.t < dur) cur.t = dur; if (pw > cur.power) cur.power = pw; cur.far = false; }
   else all[id] = { t: dur, power: pw };
   if (id === 'burn') x.burnHero = heroId || activeHeroId();
   if (id === 'frozen' || id === 'rooted') { enemy.knockX = 0; enemy.knockZ = 0; }
@@ -643,6 +647,7 @@ function tickInnate(e, x, dt) {
 export function applyAura(enemy, element) {
   if (!enemy || !enemy.alive || enemy.removed || enemy.invuln || !ELEMENTS[element]) return null;
   if (enemy.shield && enemy.shield.hp > 0) return null;
+  if (enemy._net && !enemy._net.mine) { if (!(enemy.aura && enemy.aura.element)) setAura(enemy, element); return null; }   // co-op: one client only sets these off
   const rx = touchAura(enemy, element);
   if (rx) {
     const heroId = activeHeroId();
@@ -690,6 +695,7 @@ function rollDrops(enemy, def, es) {
 function onEnemyKilled(enemy, def, heroId) {
   const p = G.player;
   if (p.targetId === enemy.id) p.targetId = 0;
+  if (enemy._made) { emit('creature:down', { enemy, n: enemy._made }); return; }      // the player's own creatures: no experience, items, energy, statistics or quest progress
   enemy.taunt = null;
   if (enemy.aura) { enemy.aura.element = null; enemy.aura.t = 0; }
   const summon = enemy.group === 'summon';
@@ -717,7 +723,7 @@ function onEnemyKilled(enemy, def, heroId) {
 export function damageEnemy(enemy, spec) {
   const res = _res;
   res.dealt = 0; res.killed = false; res.crit = false; res.reaction = null;
-  if (!enemy || !enemy.alive || enemy.removed || !spec) return res;
+  if (!enemy || !enemy.alive || enemy.removed || !spec || (enemy._made && !enemy._manner)) return res;
   // read the whole spec first: nested hits (reactions, shatter) reuse scratch specs
   const heroId = validHero(spec.heroId);
   const kind = spec.kind || 'normal';
@@ -763,6 +769,7 @@ export function damageEnemy(enemy, spec) {
       enemy.staggerT = Math.max(enemy.staggerT || 0, 3);
       if (enemy.aura) { enemy.aura.element = null; enemy.aura.t = 0; }
     }
+    if (enemy._net) coop.report(enemy, kind, heroId, element, sd, crit, heavy, true, poiseDmg, null);
     markHeroHit(kind);
     emitHit('enemy', enemy, heroId, hx, hy, hz, sd, crit, element, kind, heavy, true, false, false);
     if (broke) {
@@ -806,6 +813,10 @@ export function damageEnemy(enemy, spec) {
     const k = (heavy ? 6.5 : kind === 'reaction' ? 4 : 2.4) * clamp(0.6 / (enemy.radius || 0.6), 0.4, 1.1);
     enemy.knockX = dx * k; enemy.knockZ = dz * k;
   }
+  if (enemy._net) {                 // co-op: the room keeps the real HP and says when it is over
+    coop.report(enemy, kind, heroId, element, dmg, crit, heavy, false, poiseDmg, rx);
+    if (enemy.hp < 1) enemy.hp = 1;
+  }
   const killed = enemy.hp <= 0;
   if (killed) { enemy.hp = 0; enemy.alive = false; }
 
@@ -846,7 +857,7 @@ function rxSpec(heroId, amount, element, poise, ox, oz) {
 function runReaction(rx, enemy, heroId, level, a, b) {
   const x = enemy.x, gy = enemy.y, y = enemy.y + (enemy.height || 1) * 0.5, z = enemy.z;
   const base = reactionBase(level);
-  G.stats.reactions++;
+  if (!enemy._made) G.stats.reactions++;
   const ev = _rxEv;
   ev.id = rx.id; ev.name = rx.name; ev.color = rx.color; ev.x = x; ev.y = y; ev.z = z; ev.enemy = enemy; ev.a = a; ev.b = b; ev.heroId = heroId;
   emit('reaction', ev);
@@ -1049,6 +1060,7 @@ function enemyProjStrike(pr, radius) {
     const r = radius + C.HERO_RADIUS;
     if (distSq2(pr.x, pr.z, pos.x, pos.z) > r * r || Math.abs(pos.y + 0.8 - pr.y) > radius + 1.6) return false;
   }
+  if (G.sys.defence && G.sys.defence.defend(pr.src, radius > 0 ? 'lob' : 'shoot', null, pr)) { killProjectile(pr); return false; }   // parried shot
   if (p.iframeT > 0) { emitDodged(); return false; }
   const src = pr.src;
   const down = src && src.alive && src.statuses && src.statuses.atkDown ? src.statuses.atkDown.power : 0;
@@ -1074,7 +1086,7 @@ function tickProjectiles(dt) {
     // ---- steering
     if (pr.homing > 0 && !pr._lob) {
       let tx = 0, ty = 0, tz = 0, has = false;
-      if (pr.owner === 'enemy') { tx = pos.x; ty = pos.y + 1.0; tz = pos.z; has = true; }
+      if (pr.owner === 'enemy') { const q = pr.src && pr.src._net && pr.src._net.aim || pos; tx = q.x; ty = q.y + 1.0; tz = q.z; has = true; }
       else {
         let t = enemyById(pr.targetId);
         if (!targetable(t)) {         // lost its mark: take the nearest foe still around
@@ -1874,7 +1886,7 @@ function tickEnemies(dt) {
       if (s.t <= 0) {
         delete sts[id];
         if (id === 'frozen') x.frozenLock = STATUSES.frozen.reapplyLock || 0;
-      } else if (id === 'burn') burn = s;
+      } else if (id === 'burn' && !s.far) burn = s;
     }
     if (burn) {
       x.burnT += dt;
@@ -1989,6 +2001,46 @@ function tickHeroTimers(dt) {
 }
 
 // -----------------------------------------------------------------------------
+// Co-op (src/net/mobs.js): used only for monsters with a `_net` record, never in single-player
+// -----------------------------------------------------------------------------
+export const coop = {
+  report: () => {},                // (enemy, kind, heroId, element, amount, crit, heavy, onShield, poise, reaction)
+  status: () => {},                // (enemy, statusId, dur, power)
+  /** Another player's accepted hit, on the client that moves the monster: poise, stagger, shove away from (x, z). */
+  strike(enemy, kind, poise, heavy, onShield, x, z) {
+    enemy.hitFlash = 1;
+    if (onShield) return;
+    const big = !!(enemy.elite || enemy.boss), xx = ex(enemy);
+    if (heavy && enemy.statuses.frozen) { delete enemy.statuses.frozen; xx.frozenLock = STATUSES.frozen.reapplyLock || 0; }
+    if (poise > 0 && enemy.maxPoise > 0) {
+      enemy.poise -= poise; xx.poiseT = POISE_REGEN_DELAY;
+      if (enemy.poise <= 0) { enemy.poise = enemy.maxPoise; enemy.staggerT = Math.max(enemy.staggerT || 0, big ? 1.2 : 0.6); }
+    } else if (poise > 0 && !big && heavy) enemy.staggerT = Math.max(enemy.staggerT || 0, 0.4);
+    if (!big && poise >= KNOCK_MIN_POISE && kind !== 'dot' && !enemy.statuses.frozen && !enemy.statuses.rooted) {
+      const dx = enemy.x - x, dz = enemy.z - z, d = Math.hypot(dx, dz) || 1, k = (heavy ? 6.5 : kind === 'reaction' ? 4 : 2.4) * clamp(0.6 / (enemy.radius || 0.6), 0.4, 1.1);
+      enemy.knockX = dx / d * k; enemy.knockZ = dz / d * k;
+    }
+  },
+  aura(enemy, element, reacted) {
+    const a = enemy.aura || (enemy.aura = { element: null, t: 0 });
+    if (element) setAura(enemy, element); else { a.element = null; a.t = 0; }
+    if (reacted) { ex(enemy).innateT = INNATE_DELAY; enemy.reactT = C.REACTION_ICD; }
+  },
+  farStatus(enemy, id, dur, power) {
+    if (!STATUSES[id] || !(dur > 0)) return;
+    const cur = enemy.statuses[id];
+    if (id === 'stagger') enemy.staggerT = Math.max(enemy.staggerT || 0, dur);
+    if (cur) { if (cur.t < dur) cur.t = dur; if (power > cur.power) cur.power = power; } else enemy.statuses[id] = { t: dur, power, far: true };
+  },
+  /** The room says it is dead and this player helped: XP, drops, energy and quest progress as for any kill. */
+  reward(enemy) {
+    enemy.hp = 0; enemy.alive = false;
+    if (enemy.shield) enemy.shield.hp = 0;
+    onEnemyKilled(enemy, enemy.def || enemyDef(enemy.defId) || EMPTY_DEF, activeHeroId());
+  },
+};
+
+// -----------------------------------------------------------------------------
 // Module lifecycle
 // -----------------------------------------------------------------------------
 function resetRuntime() {
@@ -2036,7 +2088,7 @@ export function init(ctx) {
 }
 
 export function update(dt) {
-  if (G.mode !== 'play' || !(dt > 0)) return;
+  if ((G.mode !== 'play' && !(G.sys.net && G.sys.net.live)) || !(dt > 0)) return;   // in a shared room the fight goes on behind a menu
   _listDepth = 0;
   tickHeroTimers(dt);
   tickAction(dt);

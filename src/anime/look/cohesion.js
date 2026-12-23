@@ -29,6 +29,8 @@ export const CONTACTS = new Float32Array(CONTACT.max * 4);
 /** i 0..7; r metres; s 0..1 (fade it out yourself as the foot or hero leaves the ground). */
 export function setContact(i, x, z, r = CONTACT.hero, s = CONTACT.strength) { CONTACTS.set([x, z, r, s], i * 4); }
 const CON = { value: CONTACTS };
+/** The homestead (src/home/land.js): inside the rectangle uBox (x0, z0, x1, z1) the one lawn reads this ground instead of the island's. Empty box = no homestead. */
+export const LAWN_HOME = { uBox: { value: new THREE.Vector4() }, hGL: { value: null }, hGS: { value: null }, hGN: { value: null }, hTL: { value: null }, hTS: { value: null }, hHT: { value: null }, hGR: { value: new THREE.Vector4(0, 0, 1, 1) }, hHG: { value: new THREE.Vector3(1, 1, 1) } };
 
 // ---------- shared GLSL ----------
 const G_CONTACT = `
@@ -38,17 +40,29 @@ float lkContact(vec2 p){ float k = 1.; for (int i = 0; i < ${CONTACT.max}; i++){
 // the baked ground, read the same way by terrain (fragment), grass, rocks, walls and plants (vertex)
 const G_GROUND = `
 uniform sampler2D uGL, uGS, uGN, uTL, uTS; uniform highp sampler2D uHT; uniform vec4 uGR; uniform vec3 uHG;
-// the height the terrain mesh really draws (same triangles): uHG = half size, cell, cells per side
-float lkTri(vec2 p){ vec2 f = clamp((p + uHG.x)/uHG.y, vec2(0.), vec2(uHG.z - .001)); ivec2 i = ivec2(f); vec2 u = f - vec2(i);
-  float b = texelFetch(uHT, i + ivec2(1, 0), 0).r, c = texelFetch(uHT, i + ivec2(0, 1), 0).r;
-  if (u.x + u.y <= 1.) { float a = texelFetch(uHT, i, 0).r; return a + (b - a)*u.x + (c - a)*u.y; }
-  float d = texelFetch(uHT, i + ivec2(1), 0).r; return d + (c - d)*(1. - u.x) + (b - d)*(1. - u.y); }
+#ifdef LK_WRAP
+uniform sampler2D hGL, hGS, hGN, hTL, hTS; uniform highp sampler2D hHT; uniform vec4 hGR, uBox; uniform vec3 hHG; bool lkHome;     // lkHome: this blade stands on the homestead
+#define LKR (lkHome ? hGR : uGR)
+#define LKH (lkHome ? hHG : uHG)
+#define LKF(i) (lkHome ? texelFetch(hHT, i, 0).r : texelFetch(uHT, i, 0).r)
+#define LKT(u, h, p) (lkHome ? texture2D(h, p) : texture2D(u, p))
+#else
+#define LKR uGR
+#define LKH uHG
+#define LKF(i) texelFetch(uHT, i, 0).r
+#define LKT(u, h, p) texture2D(u, p)
+#endif
+// the height the terrain mesh really draws (same triangles): uGR.xy = its corner, uHG = half size, cell, cells per side
+float lkTri(vec2 p){ vec2 f = clamp((p - LKR.xy)/LKH.y, vec2(0.), vec2(LKH.z - .001)); ivec2 i = ivec2(f); vec2 u = f - vec2(i);
+  float b = LKF(i + ivec2(1, 0)), c = LKF(i + ivec2(0, 1));
+  if (u.x + u.y <= 1.) { float a = LKF(i); return a + (b - a)*u.x + (c - a)*u.y; }
+  float d = LKF(i + ivec2(1)); return d + (c - d)*(1. - u.x) + (b - d)*(1. - u.y); }
 struct LkG { vec3 lit; vec3 shd; vec3 n; vec3 tl; vec3 ts; float con; float gr; float h; float glow; float dens; };
 LkG lkGround(vec2 p, float dist){
-  LkG g; vec2 w = p; if (dist < 70.) w += (vec2(lkNoise(p*1.3), lkNoise(p*1.3 + 31.7)) - .5)*.8 + (lkNoise(p*4.1) - .5)*.18;   // ragged, hand-cut borders
-  vec2 uv = (p - uGR.xy)/uGR.zw, uw = (w - uGR.xy)/uGR.zw;
-  vec4 a = texture2D(uGL, uw), b = texture2D(uGS, uw), n = texture2D(uGN, uv), tl = texture2D(uTL, uv);
-  g.lit = a.rgb; g.shd = b.rgb; g.con = a.a; g.gr = b.a; g.h = n.a; g.glow = n.b; g.tl = tl.rgb; g.dens = tl.a; g.ts = texture2D(uTS, uv).rgb;
+  LkG g; vec2 w = p; if (dist < 70. && LKH.y > 1.5) w += (vec2(lkNoise(p*1.3), lkNoise(p*1.3 + 31.7)) - .5)*.8 + (lkNoise(p*4.1) - .5)*.18;   // ragged, hand-cut borders (the homestead's 1 m ground has them baked in, so that boards stay straight)
+  vec2 uv = (p - LKR.xy)/LKR.zw, uw = (w - LKR.xy)/LKR.zw;
+  vec4 a = LKT(uGL, hGL, uw), b = LKT(uGS, hGS, uw), n = LKT(uGN, hGN, uv), tl = LKT(uTL, hTL, uv);
+  g.lit = a.rgb; g.shd = b.rgb; g.con = a.a; g.gr = b.a; g.h = n.a; g.glow = n.b; g.tl = tl.rgb; g.dens = tl.a; g.ts = LKT(uTS, hTS, uv).rgb;
   g.n = vec3(n.x, sqrt(max(0., 1. - n.x*n.x - n.y*n.y)), n.y);
   float lip = smoothstep(.10, .34, g.gr)*(1. - smoothstep(.40, .72, g.gr))*(1. - smoothstep(30., 60., dist));
   g.lit = mix(g.lit, g.shd, lip*.34);
@@ -109,6 +123,7 @@ const VERT_GRASS = `
   if (cp > .5) { float ahead = dot(dv, fw.xz)/cp; off = off || ahead < -1.5 || abs(dot(dv, rt)) > (max(ahead, 0.) + 5.)/(projectionMatrix[0][0]*cp) + 1.; }
   if (off) { gl_Position = vec4(2., 2., 2., 1.); return; }                         // before any texture read
   if (uRing.z > 0.) sink = 1. - smoothstep(uRing.z, uRing.y, dist);
+  lkHome = root.x > uBox.x && root.z > uBox.y && root.x < uBox.z && root.z < uBox.w;
 #else
   mat4 lkM = modelMatrix;
  #ifdef USE_INSTANCING
@@ -322,7 +337,7 @@ export function pairMat(kind, pair, opts = {}) {
   const u = { uLK: LOOK, uLit: col(lit), uShd: col(shd), uTipL: col(o.tip ? o.tip[0] : lit), uTipS: col(o.tip ? o.tip[1] : shd), uEmis: col(o.emissive || [0, 0, 0]),
     uP: { value: new THREE.Vector4(o.mean || 0.5, o.detail ?? b.detail, o.keep || 0, o.alphaTest || 0) }, uWind: { value: o.wind ?? 1 }, uCon: CON };
   if (o.ground) Object.assign(u, o.ground.uniforms);
-  if (kind === 'grass') { u.uRing = { value: new THREE.Vector4(...(o.ring || [0, 0, 0, 0])) }; u.uBlade = { value: new THREE.Vector3(...(o.blade || [0.045, 0.34, 0])) }; }
+  if (kind === 'grass') { Object.assign(u, LAWN_HOME); u.uRing = { value: new THREE.Vector4(...(o.ring || [0, 0, 0, 0])) }; u.uBlade = { value: new THREE.Vector3(...(o.blade || [0.045, 0.34, 0])) }; }
   if (o.detailMap) { o.detailMap.wrapS = o.detailMap.wrapT = THREE.RepeatWrapping; u.uDet = { value: o.detailMap }; u.uDetP = { value: new THREE.Vector2(o.detailMean || 0.5, b.detail) }; }
   if ((kind === 'grass' || kind === 'terrain') && !o.ground) throw new Error('cohesion: ' + kind + ' needs { ground: bakeGround(...) }');
 

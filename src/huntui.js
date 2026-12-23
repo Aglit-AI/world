@@ -517,8 +517,8 @@ function paintBeast(cv, id, o) {
 const st = {
   built: false, root: null, layer: null, camera: null, clock: 0, vw: 1280, vh: 720,
   slowT: 0, miniT: 0, rectT: 0, rects: null,          // throttles (real seconds) and measured anchors
-  quellT: 0, toolT: 0, toolDur: 0, pendResult: null, pendT: 0, lastKey: '', lastAt: -99,
-  gleaned: Object.create(null), touchHone: 0,
+  toolT: 0, toolDur: 0, pendResult: null, pendT: 0, lastKey: '', lastAt: -99,
+  touchHone: 0,
 };
 const hud = {};
 const N_PRINTS = 12;
@@ -715,8 +715,7 @@ function updateHud(dt, run) {
   const b = beastOf();
   // --- clock: the writ, or the minute left for gleaning
   const quelled = run.phase === 'quelled';
-  if (quelled && st.quellT > 0) st.quellT -= dt * (G.time.scale || 1);
-  const t = quelled ? Math.max(0, st.quellT) : numOr(H('timeLeft'), (run.limit || 0) - (run.t || 0)), sec = Math.max(0, Math.ceil(t));
+  const t = quelled ? Math.max(0, numOr(run.quellT, 0)) : numOr(H('timeLeft'), (run.limit || 0) - (run.t || 0)), sec = Math.max(0, Math.ceil(t));
   if (hud.sec !== sec) { hud.sec = sec; setTxt(hud.clock, mmss(sec)); setCls(hud.clockBox, 'late', !quelled && sec < 120); setCls(hud.clockBox, 'glean', quelled); }
 
   st.slowT -= dt;
@@ -744,7 +743,7 @@ function updateHud(dt, run) {
   let any = false;
   const tl = run.beast && run.beast.tolls, ct = (run.beast && run.beast.counts) || EMPTY;
   for (let i = 0; i < TOLL_IDS.length; i++) {
-    const id = TOLL_IDS[i], v = fight && tl ? numOr(tl[id], 0) : 0, need = (id === 'daze' ? TUNE.toll.headDaze.need : TUNE.toll.need) * Math.pow(TUNE.toll.growth, numOr(ct[id], 0)), f = Math.round(clamp01(v / need) * 25) / 25;
+    const id = TOLL_IDS[i], v = fight && tl ? numOr(tl[id], 0) : 0, need = (id === 'daze' ? TUNE.toll.headDaze.need : TUNE.toll.need) * Math.pow(TUNE.toll.growth, numOr(ct['toll:' + id], 0)), f = Math.round(clamp01(v / need) * 25) / 25;
     setShow(hud.tolls[i], f > 0);
     if (f > 0) { any = true; if (hud.tolls[i]._f !== f) { hud.tolls[i]._f = f; hud.tolls[i].style.setProperty('--p', (f * 100).toFixed(0) + '%'); setCls(hud.tolls[i], 'near', f >= 0.8); } }
   }
@@ -762,10 +761,9 @@ function updateHud(dt, run) {
     const dx = L.x - p.x, dz = L.z - p.z, cy = Math.cos(G.cam.yaw), sy = Math.sin(G.cam.yaw), rx = -dx * cy + dz * sy, ry = -dx * sy - dz * cy;
     const a = Math.round(Math.atan2(rx, -ry) * 57.296);
     setTx(hud.ring, 'rotate(' + a + 'deg)'); setCls(hud.ring, 'known', !!L.known);
-    const m = Math.round(Math.hypot(dx, dz) / 5) * 5;
-    if (hud.leadM !== m) { hud.leadM = m; setTxt(hud.lead, m + ' m'); }
-  } else if (hud.leadM !== -1) { hud.leadM = -1; setTxt(hud.lead, ''); }
-  if (run.phase === 'taken') { const c = HUNT_CAMPS[run.campId]; if (c && hud.leadM !== -2) { hud.leadM = -2; setTxt(hud.lead, c.name); } }
+  }
+  const m = L ? Math.round(Math.hypot(L.x - p.x, L.z - p.z) / 5) * 5 : -1, camp = (run.phase === 'taken' && HUNT_CAMPS[run.campId]) || null;
+  if (hud.leadM !== m || hud.leadC !== camp) { hud.leadM = m; hud.leadC = camp; setTxt(hud.lead, (m >= 0 ? m + ' m' : '') + (camp ? (m >= 0 ? ' · ' : '') + camp.name : '')); }
 
   // --- hunt marks on the minimap, eight times a second
   st.miniT -= dt;
@@ -795,10 +793,10 @@ function drawMini(run) {
   };
   const tri = (r, f) => { c.beginPath(); c.moveTo(mx, my - r); c.lineTo(mx + r, my + r * 0.8); c.lineTo(mx - r, my + r * 0.8); c.closePath(); c.fillStyle = f; c.fill(); c.stroke(); };
   const disc = (r, f) => { c.beginPath(); c.arc(mx, my, r, 0, 6.2832); c.fillStyle = f; c.fill(); c.stroke(); };
-  each(H('hazards'), (h) => { if (h.spent || h.used || h.charges === 0) return; if (place(h, false)) tri(3.4, '#ff9d5a'); });
+  each(H('hazards'), (h) => { if (h.state === 'spent') return; if (place(h, false)) tri(3.4, '#ff9d5a'); });
   each(H('signs'), (s) => {
     const done = s.read === true || s.done === true, d = Math.hypot((s.x || 0) - p.x, (s.z || 0) - p.z);
-    if (!done && d > 14 && !(s.glowT > 0)) return;            // unread signs show only once they glow
+    if (!done && d > 14 && !(s.glow > 0)) return;            // unread signs show only once they glow
     if (place(s, false)) disc(done ? 1.8 : 3.6, done ? '#8d87a3' : '#6ff2e0');
   });
   each(H('gleans'), (g) => { if (g.taken || g.done || g.left === 0) return; if (place(g, true)) { c.save(); c.translate(mx, my); c.rotate(0.785); c.fillStyle = '#ffc83a'; c.fillRect(-3.6, -3.6, 7.2, 7.2); c.strokeRect(-3.6, -3.6, 7.2, 7.2); c.restore(); } });
@@ -868,7 +866,7 @@ function updateWorld(dt, run) {
 function bindEvents() {
   const short = (e) => { const r = runOf(), id = (e && e.beastId) || (r && r.beastId); return BEASTS[id] ? BEASTS[id].short : ''; };
   on('hunt:hit', onHit);
-  on('hunt:accepted', (e) => { st.gleaned = Object.create(null); st.slowT = 0; hud.planSig = ''; const w = e && writOf(e.writId); if (w) say('writ', TX.accepted(w.name), HUNT_CAMPS[w.camp] ? HUNT_CAMPS[w.camp].name : '', 'slate', '#8d87a3', 5); dirty(); });
+  on('hunt:accepted', (e) => { st.slowT = 0; hud.planSig = ''; const w = e && writOf(e.writId); if (w) say('writ', TX.accepted(w.name), HUNT_CAMPS[w.camp] ? HUNT_CAMPS[w.camp].name : '', 'slate', '#8d87a3', 5); dirty(); });
   on('hunt:setout', () => { st.slowT = 0; dirty(); });
   on('hunt:sign', (e) => {
     if (!e) return;
@@ -904,20 +902,19 @@ function bindEvents() {
     dirty();
   });
   on('hunt:wick', (e) => { st.slowT = 0; const left = e ? numOr(e.left, 0) : 0; say('wick', left < 1 ? TX.failWicks : TX.wick(left), '', 'flame', '#ff6b6b', 5); retrigger(hud.card, 'jolt'); });
-  on('hunt:quelled', (e) => { st.quellT = TUNE.quellTime; hud.sec = -1; clearFeed(); curtain(TX.quelled(short(e)), TX.quelledSub, 'k-quelled', 4.6); });
-  on('hunt:glean', (e) => { if (e && ITEMS[e.itemId]) { st.gleaned[e.itemId] = (st.gleaned[e.itemId] || 0) + (e.n || 1); const b = runOf(); if (b && MATS[b.beastId] && MATS[b.beastId].g === e.itemId) { say('gall', TX.gall, itemName(e.itemId), 'gem', rar(ITEMS[e.itemId].rarity), 5); chime('chime', 1); } } });
+  on('hunt:quelled', (e) => { hud.sec = -1; clearFeed(); curtain(TX.quelled(short(e)), TX.quelledSub, 'k-quelled', 4.6); });
+  on('hunt:glean', (e) => { if (e && ITEMS[e.itemId]) { const b = runOf(); if (b && MATS[b.beastId] && MATS[b.beastId].g === e.itemId) { say('gall', TX.gall, itemName(e.itemId), 'gem', rar(ITEMS[e.itemId].rarity), 5); chime('chime', 1); } } });
   on('hunt:lore', (e) => { if (e && e.rankUp && BEASTS[e.beastId]) { const r = LORE.ranks[e.rank]; say('lore', TX.tabs.book + ': ' + (r ? r.name : ''), BEASTS[e.beastId].short, 'book', '#c9b8ff', 5); } hud.planSig = ''; dirty(); });
   on('hunt:gear', () => { st.slowT = 0; dirty(); });
   on('inv:changed', dirty);
   on('equip:changed', () => { st.slowT = 0; dirty(); });
   on('party:switch', () => { st.slowT = 0; });
   on('hunt:complete', (e) => result(e));
-  on('hunt:failed', (e) => result(e));
+  on('hunt:failed', (e) => { if (e && e.out !== false) result(e); });      // a writ handed back before setting out needs no page
   on('mode:changed', (e) => { if (P.open && e && e.mode !== 'menu') hidePanel(); });
   on('game:start', () => {
-    hidePanel(); clearFeed(); curQ.length = 0; curT = 0; hud.curtain.classList.remove('on'); st.pendResult = null; st.lastKey = ''; st.gleaned = Object.create(null); st.toolT = 0;
+    hidePanel(); clearFeed(); curQ.length = 0; curT = 0; hud.curtain.classList.remove('on'); st.pendResult = null; st.lastKey = ''; st.toolT = 0;
     st.slowT = 0; st.rectT = 0; hud.planSig = ''; hud.sec = -1; hud.leadM = -3; P.sel = freshSel(); P.tab = 'writs';
-    st.quellT = TUNE.quellTime;                       // a save made while gleaning: hunt.js decides when it ends
     for (const f of floatPool) { f.on = false; setOp(f.el, 0); } floatsLive = 0;
   });
 }
@@ -1549,11 +1546,10 @@ export function result(payload) {
   if (st.lastKey === key && st.clock - st.lastAt < 4) return;          // hunt.js may both emit the event and call us
   st.lastKey = key; st.lastAt = st.clock;
   const w = writOf(payload.writId), items = [];
-  for (const i of payload.items || []) items.push([i[0], i[1]]);
-  const gl = []; for (const id in st.gleaned) gl.push([id, st.gleaned[id]]);
+  if (!failed) for (const i of payload.items || []) items.push([i[0], i[1]]);          // what the writ paid
+  const gl = ((failed ? payload.items : payload.gleaned) || []).map((i) => [i[0], i[1]]);   // what was picked up on the way
   st.pendResult = { failed, reason: payload.reason || '', writ: w, writId: payload.writId, beastId: payload.beastId || (w && w.beast), time: numOr(payload.time, 0), best: payload.best, items, gleaned: gl,
     glint: numOr(payload.glint, 0), xp: numOr(payload.xp, 0), starseeds: numOr(payload.starseeds, 0), mark: payload.mark || 0, size: payload.size, breaks: payload.breaks, tip: TX.tips[Math.floor(Math.random() * TX.tips.length)] };
-  st.gleaned = Object.create(null);
   if (P.open) { const r = st.pendResult; st.pendResult = null; showResult(r); return; }     // given up from the slate itself
   st.pendT = failed ? 2.6 : 0.5;
   if (failed) curtain(TX.result.fail, payload.reason === 'time' ? TX.failTime : payload.reason === 'gone' ? TX.failGone : TX.failWicks, 'k-fail', 2.6);

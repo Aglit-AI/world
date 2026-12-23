@@ -1,0 +1,117 @@
+/* =============================================================================
+   Aglitica — touch.css  ·  thumb controls (team Mobile), loaded by touch.js
+   Dark, square-cornered, thin lines. Sizes in CSS px so every target stays at
+   least 44px whatever the root font size; --tc-s is the size from Settings.
+   Every edge keeps clear of the notch and the home bar with env(safe-area-*).
+   ============================================================================= */
+
+:root {
+  --tc-s: 1;
+  --tc-bg: rgba(14, 12, 26, .54); --tc-bg-down: rgba(255, 200, 58, .3);
+  --tc-line: rgba(236, 228, 210, .34); --tc-ink: #ece4d2;
+  --tc-sl: env(safe-area-inset-left, 0px); --tc-sr: env(safe-area-inset-right, 0px);
+  --tc-sb: env(safe-area-inset-bottom, 0px); --tc-st: env(safe-area-inset-top, 0px);
+  --tc-edge: 14px;
+  --tc-lift: 0px; /* raises the pad off the bottom edge, used in portrait */
+}
+
+/* the older round controls step aside once these are loaded */
+html.tc-on .hud-br > .tb, html.tc-on .hud-br > .sk, html.tc-on .stick-zone { display: none !important; }
+html.tc-on .hud-br { width: 0 !important; height: 0 !important; right: var(--tc-sr) !important; bottom: var(--tc-sb) !important; transform: none !important; }
+html.tc-on .hud-br > .sk-deny { right: calc(var(--tc-edge) + 12px) !important; bottom: calc(var(--tc-edge) + 300px * var(--tc-s)) !important; }
+html.tc-on.tc-left .hud-br > .sk-deny { right: auto !important; left: calc(var(--tc-sl) + var(--tc-edge) + 12px); }
+
+/* ---------------------------------------------------------------- zones */
+.tc-zones { display: none; position: absolute; inset: 0; pointer-events: none; }
+html.tc-on .m-play .tc-zones { display: block; }
+.tc-look, .tc-stickzone { position: absolute; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; }
+.tc-look { inset: 0; }
+.tc-stickzone { left: 0; bottom: 0; width: 44%; height: 72%; }
+html.tc-left .tc-stickzone { left: auto; right: 0; }
+
+.tc-stick {
+  --r: 56px;
+  position: absolute; left: calc(var(--tc-sl) + 120px); top: calc(100% - var(--tc-sb) - 140px); /* above the bottom-left HUD button */
+  width: calc(var(--r) * 2); height: calc(var(--r) * 2); margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1);
+  border-radius: 50%; border: 1px solid var(--tc-line); background: rgba(14, 12, 26, .28);
+  opacity: .5; transition: opacity .15s ease; pointer-events: none;
+}
+html.tc-left .tc-stick { left: calc(100% - var(--tc-sr) - 120px); }
+.tc-stick::before { /* the four headings, small ticks only */
+  content: ''; position: absolute; inset: 6px; border-radius: 50%;
+  background:
+    linear-gradient(var(--tc-line), var(--tc-line)) 50% 0 / 1px 7px no-repeat,
+    linear-gradient(var(--tc-line), var(--tc-line)) 50% 100% / 1px 7px no-repeat,
+    linear-gradient(var(--tc-line), var(--tc-line)) 0 50% / 7px 1px no-repeat,
+    linear-gradient(var(--tc-line), var(--tc-line)) 100% 50% / 7px 1px no-repeat;
+}
+.tc-stick.on { opacity: 1; transition: none; }
+.tc-knob {
+  position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px;
+  border-radius: 50%; background: rgba(14, 12, 26, .7); border: 1px solid rgba(255, 200, 58, .75);
+  box-shadow: 0 0 0 3px rgba(14, 12, 26, .25); will-change: transform;
+}
+
+/* ---------------------------------------------------------------- the pad */
+.tc-pad { display: none; position: absolute; inset: 0; pointer-events: none; }
+html.tc-on .m-play .tc-pad { display: block; }
+
+.tc-b {
+  --w: max(44px, calc(var(--d) * var(--tc-s)));
+  position: absolute; width: var(--w); height: var(--w);
+  right: calc(var(--tc-sr) + var(--tc-edge) + var(--cx) * var(--tc-s) - var(--w) / 2);
+  bottom: calc(var(--tc-sb) + var(--tc-edge) + var(--tc-lift) + var(--cy) * var(--tc-s) - var(--w) / 2);
+  display: grid; place-items: center;
+  pointer-events: auto; touch-action: none !important; -webkit-user-select: none; user-select: none;
+  background: var(--tc-bg) !important; color: var(--tc-ink) !important;
+  border: 1px solid var(--tc-line) !important; border-radius: 3px !important;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .35); overflow: hidden;
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  transition: background-color .08s ease, border-color .08s ease;
+}
+html.tc-left .tc-b { right: auto; left: calc(var(--tc-sl) + var(--tc-edge) + var(--cx) * var(--tc-s) - var(--w) / 2); }
+.tc-b.down { background: var(--tc-bg-down) !important; border-color: var(--gold, #ffc83a) !important; }
+.tc-g { position: relative; z-index: 2; display: grid; width: 46%; height: 46%; }
+.tc-g svg { width: 100%; height: 100%; }
+html.tc-left .tc-dash .tc-g, html.tc-left .tc-attack .tc-g { transform: scaleX(-1); } /* the arrow and blade face the middle */
+
+/* the main button: slightly brighter frame, a corner notch to tell it apart by feel of the eye */
+.tc-attack { border-color: rgba(255, 200, 58, .55) !important; }
+.tc-attack::after { content: ''; position: absolute; right: 4px; top: 4px; width: 7px; height: 7px; border-top: 1px solid rgba(255, 200, 58, .7); border-right: 1px solid rgba(255, 200, 58, .7); }
+.tc-attack .tc-g { width: 40%; height: 40%; }
+
+/* cooldown: a dark shutter that falls from the top as the skill comes back, plus seconds */
+.tc-cd { position: absolute; inset: 0; z-index: 1; background: rgba(6, 5, 12, .62); transform-origin: top; transform: scaleY(var(--cd, 0)); pointer-events: none; }
+.tc-t { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; font: 700 15px var(--f-display); color: var(--tc-ink); text-shadow: 0 1px 2px #000; pointer-events: none; }
+.tc-b.cool .tc-g { opacity: .28; }
+.tc-en { position: absolute; left: 5px; right: 5px; bottom: 4px; z-index: 3; height: 3px; background: rgba(236, 228, 210, .16); pointer-events: none; }
+.tc-en i { display: block; height: 100%; background: var(--energy, #c9b8ff); transform-origin: left; transform: scaleX(0); }
+.tc-ult.ready { border-color: var(--energy, #c9b8ff) !important; box-shadow: 0 0 0 1px rgba(201, 184, 255, .35), 0 0 12px rgba(201, 184, 255, .35); }
+.tc-ult.ready .tc-en i { background: #fff; }
+
+.tc-drop { display: none; }
+.tc-drop.show { display: grid; }
+.tc-hero.off { display: none; }
+
+/* ---------------------------------------------------------------- the rest of the HUD, by thumb */
+html.tc-on .hbtn { width: max(44px, 2.9em) !important; height: max(44px, 2.9em) !important; }
+html.tc-on .hud-tr { right: calc(var(--tc-sr) + 10px); top: calc(var(--tc-st) + 8px); }
+html.tc-on .hud-tl { margin-left: var(--tc-sl); margin-top: var(--tc-st); }
+html.tc-on .pchip { min-width: 44px; min-height: 44px; }
+html.tc-on .hud-prompt { min-height: 44px; }
+
+/* menus, map, building and dialogue: every control a thumb can hit */
+html.tc-on .L-menu button, html.tc-on .L-modal button, html.tc-on .L-dialogue button, html.tc-on .L-title button { min-height: 44px; }
+html.tc-on .L-menu button.seg, html.tc-on .L-menu .menu-x, html.tc-on .L-menu [data-close], html.tc-on .L-menu .tab { min-width: 44px; }
+html.tc-on .L-menu, html.tc-on .L-modal, html.tc-on .L-dialogue, html.tc-on .L-title {
+  padding: var(--tc-st) var(--tc-sr) var(--tc-sb) var(--tc-sl); box-sizing: border-box;
+}
+html.tc-on .set-ctl input[type=range] { height: 44px; }
+
+/* portrait: a narrower pad that still leaves the middle of the screen open */
+@media (orientation: portrait) {
+  html.tc-on { --tc-edge: 10px; --tc-lift: 56px; }
+  .tc-stickzone { width: 50%; height: 48%; }
+  .tc-stick { top: calc(100% - var(--tc-sb) - 160px); left: calc(var(--tc-sl) + 92px); }
+  html.tc-left .tc-stick { left: calc(100% - var(--tc-sr) - 92px); }
+}

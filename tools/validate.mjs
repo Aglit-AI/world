@@ -49,13 +49,12 @@ for (const id in D.QUESTS) { const q = D.QUESTS[id]; if (q.next && !D.QUESTS[q.n
       else if (o.type === 'collect') { if (!D.ITEMS[o.item]) E(w + ' item'); }
       else if (o.type === 'cook') { if (o.recipe && !D.RECIPES[o.recipe]) E(w + ' recipe'); }
       else if (o.type === 'reach') { if (H(o.x, o.z) < 0) E(w + ' underwater'); }
-      else if (!['clearCamps', 'kill', 'upgradeWeapon', 'starcall', 'shards', 'loom', 'chests'].includes(o.type)) E(w + ' unknown objective type');
+      else if (!['clearCamps', 'kill', 'upgradeWeapon', 'shards', 'loom', 'chests'].includes(o.type)) E(w + ' unknown objective type');
       if (['talk', 'reach', 'clearCamp', 'activate', 'shrine', 'interact', 'boss'].includes(o.type) && !core.objectiveMarker(o)) E(w + ' no marker');
     } }); }
 for (const id in D.DIALOGUES) { const reach = usedDialogues.has(id) || Object.values(D.NPCS).some((n) => n.talk.some((t) => t.dialogue === id)) || Object.values(D.DIALOGUES).some((d) => d.next === id || (d.choices || []).some((c) => c.goto === id)); if (!reach) W('dialogue never referenced: ' + id); }
 for (const c of D.COMMISSIONS.pool) if (c.objective.type === 'collect' && !D.ITEMS[c.objective.item]) E('commission item ' + c.id);
-// star call + chests
-for (const t of [3, 4, 5]) for (const e of D.STAR_CALL.pools[t]) if (!refOk(e.ref)) E('star call ref ' + e.ref);
+// chests (the star call table is gone: NO WISHES)
 for (const t in D.CHEST_TIERS) { for (const e of D.CHEST_TIERS[t].table) if (!refOk(e.ref)) E('chest table ' + e.ref); for (const [r] of D.CHEST_TIERS[t].always) if (!refOk(r)) E('chest always ' + r); }
 // placements
 const seen = new Set();
@@ -78,7 +77,8 @@ for (const k in D.VILLAGE.props) if (Math.abs(H(D.VILLAGE.props[k].x, D.VILLAGE.
 // new game + rules + save round trip
 core.newGame();
 const st = core.heroStats('sorrel'); if (!(st.maxHp > 0 && st.atk > 0)) E('heroStats');
-core.unlockHero('niv'); core.grantPartyXp(5000); if (core.G.party.heroes.sorrel.level < 5) E('xp curve too steep');
+core.unlockHero('niv'); core.grantPartyXp(5000); if (core.G.party.heroes.sorrel.xp || core.G.party.heroes.sorrel.level !== 1) E('xp must not raise heroes (GEAR.md: no levels)');
+if (core.G.world.gear !== 1) E('new game must be marked gear format');
 core.grant('weapon:dawnsplitter', 1, 'test'); core.grant('glowcap', 3, 'test'); core.G.quests.flags.windkite = true; core.G.world.waypoints.wl_meadow = true;
 const snap = core.serialize(); const json = JSON.stringify(snap);
 core.newGame(); if (!core.applySave(JSON.parse(json))) E('applySave failed');

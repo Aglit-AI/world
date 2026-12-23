@@ -2,11 +2,11 @@
 import { G, emit, on } from './core.js';
 
 const CSS = `
-#trybox-b{position:fixed;left:14px;bottom:44px;z-index:60;font:600 13px/1 system-ui,sans-serif;padding:9px 13px;border-radius:999px;border:2px solid #2a2440;background:#fff8ea;color:#2a2440;cursor:pointer;box-shadow:0 3px 0 #2a2440}
+#trybox-b{position:fixed;left:14px;bottom:44px;z-index:60;font:600 13px/1 system-ui,sans-serif;padding:9px 13px;border-radius:3px;border:1px solid rgba(255,226,160,.35);background:rgba(30,24,52,.8);color:#fff8ea;cursor:pointer;box-shadow:0 3px 0 #2a2440}
 #trybox{position:fixed;left:14px;bottom:88px;z-index:61;width:min(320px,calc(100vw - 28px));max-height:min(70vh,560px);overflow:auto;box-sizing:border-box;padding:14px;border-radius:18px;border:2px solid #2a2440;background:#fff8ea;color:#2a2440;font:500 13px/1.35 system-ui,sans-serif;box-shadow:0 5px 0 rgba(42,36,64,.9)}
 #trybox h3{margin:12px 0 6px;font-size:12px;opacity:.7}#trybox h3:first-child{margin-top:0}
 #trybox .r{display:flex;flex-wrap:wrap;gap:6px}#trybox .r button{font:600 13px/1 system-ui,sans-serif;padding:9px 11px;border-radius:11px;border:1.5px solid #2a2440;background:#ffe9b8;color:#2a2440;cursor:pointer}
-#trybox .r button:hover,#trybox-b:hover{background:#ffd98a}#trybox-b:focus-visible,#trybox button:focus-visible{outline:3px solid #5fb8f0;outline-offset:2px}
+#trybox .r button:hover,#trybox-b:hover{background:#57457c}#trybox-b:focus-visible,#trybox button:focus-visible{outline:3px solid #5fb8f0;outline-offset:2px}
 #trybox p{margin:6px 0 0;opacity:.8}#trybox[hidden],#trybox-b[hidden]{display:none}`;
 let box = null, btn = null, acts = null;
 
@@ -36,9 +36,13 @@ export function init(a) {
   box = document.createElement('div'); box.id = 'trybox'; box.hidden = true;
   document.body.append(btn, box);
   row('Fight', [['Veyrhowl, giant wolf', () => acts.beast()], ['Hammer brute', () => acts.foe('gloomkin_lampbreaker')], ['Frost stalker', () => acts.foe('rimefang_stalker')], ['Glass sentinel', () => acts.foe('glasswright_sentinel')]]);
-  row('Friends', [['Call the pink slime', () => acts.slime()], ['Slime meadow', () => acts.tp(-28, 384)]]);
-  row('Heroes', [['Heal everyone', () => acts.heal(), true], ['Unlock all four', () => acts.unlock()], ['Level 10', () => acts.level(10)], ['Level 25', () => acts.level(25)]], 'Unlocking and levelling change your saved game. Switch heroes with 1 to 4.');
-  row('Go to', [['Village', () => acts.tp(-18, 312)], ['Marsh boss', () => acts.tp(372, 340)], ['First camp', () => acts.tp(118, 180)]]);
+  row('Hunts', [['Thatchback, field hauler', () => acts.hunt('w_furrow')], ['Cairn ram', () => acts.hunt('w_masonry')], ['Kilnback', () => acts.hunt('w_crockery')], ['The Hart, Unlit', () => acts.hunt('w_unlit')]], 'Takes you to the hunting ground with the beast already found. Hunts add gear and materials to your saved game.');
+  row('Friends', [['Call your slime', () => acts.slime()], ['Slime meadow', () => acts.tp(-28, 384)]]);
+  row('Flying', [['Fly on / off', () => acts.fly()]], 'Jump, then press Space again in the air. Hold Space to climb, look up or down to steer, Shift for speed, X to let go.');
+  row('My world', [['Go there', () => acts.own('go')], ['Bring anything', () => acts.own('things')], ['Bring company', () => acts.own('company')], ['Pink slime in hand', () => acts.own('hold', 'creature:slime')], ['Hour and weather', () => acts.own('sky')], ['Back to the island', () => acts.own('back')]], 'Your own meadow: place, move, size, copy and remove what you like. Z undoes. The story island is never changed.');
+  row('Homestead', [['Visit the homestead', () => acts.home(false)], ['Free build', () => acts.home(true)]], 'Shape the land, dig ponds and brooks. Free build opens every pattern. It changes your saved homestead.');
+  row('Heroes', [['Heal everyone', () => acts.heal(), true], ['Unlock all four', () => acts.unlock()]], 'Unlocking changes your saved game. Switch heroes with 1 to 4.');
+  row('Go to', [['Village', () => acts.tp(-18.6, 323)], ['Marsh boss', () => acts.tp(372, 340)], ['First camp', () => acts.tp(118, 180)]]);
   row('Time of day', [['Morning', () => acts.time(9), true], ['Sunset', () => acts.time(18.5), true], ['Night', () => acts.time(23), true]]);
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
