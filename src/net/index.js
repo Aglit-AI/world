@@ -178,6 +178,7 @@ const HEAR = {
   mob: mobs.group, gone: mobs.gone, sim: mobs.sim, h: mobs.struck, hp: mobs.health, sts: mobs.statuses, foe: mobs.foe, kill: mobs.kill, camp(m) { mobs.campCleared(m); if (CAMP_MAP[m.id] && !(m.who || []).includes(link.you) && need().includes(m.id)) panel.line('Others cleared ' + CAMP_MAP[m.id].name + '. It fills up again for your story once nobody stands near it.'); }, boss: mobs.boss, lure: mobs.lured,
   mark(m) { if (muted(m.p)) return; pins = pins.filter((p) => p.slot !== m.p); pins.push({ slot: m.p, x: m.x, z: m.z, t: 14 }); const y = Math.max(heightAt(m.x, m.z), 0), o = { x: m.x, y, z: m.z, color: heroes.colorOf(m.p), radius: 0.8 }; spawnFx('pillar', { ...o, dur: 1.4 }); spawnFx('ring', { ...o, radius: 2.4, dur: 0.6 }); panel.pinned(m.p); },
   revive(m) { revived(m); },
+  play(m) { emit('net:play', m); },                    // Merry Mead games: src/play/
   no(m) { if (m.code === 'call') emit('toast', { text: m.m, kind: 'warn' }); else if (m.code === 'chat' || m.code === 'phrase') panel.line(m.m); else panel.said(m.m, m.code); },
 };
 function message(m) {

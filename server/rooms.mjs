@@ -9,6 +9,7 @@ import { C, data, enemyDef, enemyStats, KIT, MOVE, HIT_RATE, POISE_MAX, own, isI
 import { pickWorld, safeName, reportsEnough } from './worlds.mjs';
 import { PHRASES } from '../src/net/protocol.js';
 import { addHunts, huntTick, huntUnseat } from './hunts.mjs';
+import { addPlay, playTick, playUnseat, playWelcome } from '../src/play/referee.js';
 
 const isLoopback = (ip) => ip === '::1' || ip.startsWith('127.') || ip.startsWith('::ffff:127.');
 const { CAMPS, BOSSES, BIOMES, WEATHER, WORLD, WAYPOINTS, HERO_IDS } = data;
@@ -153,6 +154,7 @@ class Room {
     this.tell(p, { t: 'welcome', v: PROTOCOL, room: this.code, lock: this.pass ? 1 : 0, shut: this.shut ? 1 : 0, you: p.slot, seat: p.seat, hold: NET.SEAT_HOLD_MS, now: this.time(now), sandbox: this.sandbox ? 1 : 0,
       at: [round(p.x), round(p.y), round(p.z)], players: [...this.seated()].map((q) => this.cardFor(q, p)), env: this.env(now), owed: p.owed, host: this.world ? -1 : this.host ? this.host.slot : -1,
       world: this.world ? 1 : 0, ticket: p.ticket });
+    playWelcome(this, p);
     this.scan(now);
   }
   /** A player as another one sees it: f marks a friend, somebody who came by the same invite. */
@@ -164,6 +166,7 @@ class Room {
     for (const q of this.seated()) q.reports.delete(p.slot);
     for (const g of this.groups.values()) { if (g.sim === p) g.sim = null; g.credit.delete(p); for (const e of g.members) e.by.delete(p); }
     huntUnseat(this, p);
+    playUnseat(this, p);
     this.cast({ t: 'out', p: p.slot, why });
     if (this.host === p) { this.host = [...this.seated()].sort((a, b) => a.sat - b.sat)[0] || null; if (this.host) this.cast({ t: 'host', p: this.host.slot }); }
     if (this.players.some(Boolean)) this.scan(now);
@@ -408,6 +411,7 @@ class Room {
     if (this.ticks % 8 === 0) this.scan(now);
     this.bosses(now);
     huntTick(this, now);
+    playTick(this, now);
     // monsters walking home mend; the rows go out a few times a second
     const heal = this.ticks % 5 === 0;
     for (const g of this.groups.values()) {
@@ -608,6 +612,7 @@ SAY.emote = (link, p, room, m, now) => {
 };
 // ---- helping hands: lift a fallen friend, point at a place, call monsters to a decoy ------------------------------------------
 addHunts(SAY);                                      // big-beast hunts with friends: server/hunts.mjs
+addPlay(SAY);                                       // silly games at the Merry Mead: src/play/referee.js
 SAY.revive = (link, p, room, m, now) => {
   const q = isInt(m.p, 0, NET.MAX_PLAYERS - 1) ? room.players[m.p] : null;
   if (!q || q === p) return bad(link, 'revive');

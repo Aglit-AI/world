@@ -77,7 +77,8 @@ export function place(tending) {
   const ref = (tending && document.getElementById('lea-top')) || document.querySelector('.hud-tl');
   let top = 96, left = 14;
   if (ref && ref.offsetParent !== null) { const r = ref.getBoundingClientRect(); if (r.height > 0) { top = Math.round(r.bottom + 10); left = Math.max(10, Math.round(tending ? r.left : r.left)); } }
-  top = Math.min(top, Math.round(window.innerHeight * 0.55));
+  const cap = Math.round(window.innerHeight * 0.55), r2 = ref && ref.offsetParent !== null && ref.getBoundingClientRect();   // too low? sit beside the quest text, never over it
+  if (top > cap && r2 && r2.right + 12 + box.offsetWidth <= window.innerWidth - 10) { top = Math.round(r2.top); left = Math.round(r2.right + 12); } else top = Math.min(top, cap);
   const t = top + 'px', l = left + 'px';
   if (box.style.top !== t) box.style.top = t;
   if (box.style.left !== l) box.style.left = l;
