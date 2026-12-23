@@ -4,6 +4,7 @@
 import { G, heightAt } from '../core.js';
 import { WORLD } from '../data.js';
 import * as slimes from './slimes.js';
+import * as opening from './opening.js';
 
 // place in the line-up: x to the right, z towards the camera, yaw offset from facing it
 const CAST = [
@@ -14,7 +15,8 @@ const CAST = [
 ];
 const SLIMES = [{ x: -1.12, z: 0.5, yaw: 0.35, size: 0.78 }, { x: 0.86, z: 0.3, yaw: -0.15, size: 0.66 }];
 const PATIENCE = 14;                       // seconds before showing whoever has arrived
-let on = false, t = 0, asked = 0, waveT = 2.2, waveI = 2, mx = 0, my = 0, sx = 0, sy = 0;
+const FILM_SLIMES = [{ x: -2.05, z: 0.95, yaw: 0.5, size: 0.78 }, { x: 2.35, z: 0.55, yaw: -0.45, size: 0.66 }];   // out of the heroes' way while choosing
+let on = false, t = 0, asked = 0, waveT = 2.2, waveI = 2, mx = 0, my = 0, sx = 0, sy = 0, filmed = false;
 
 if (typeof window !== 'undefined') window.addEventListener('pointermove', (e) => { mx = e.clientX / window.innerWidth * 2 - 1; my = e.clientY / window.innerHeight * 2 - 1; }, { passive: true });
 
@@ -26,34 +28,39 @@ function place() {
     h.root.visible = !!h.skin; m.h = h;
     h.setAnim('idle', { restart: true }); h.setFace('neutral');
   }
-  slimes.pose(SLIMES.map((s) => ({ x: c.x + s.x, z: c.z + s.z, yaw: s.yaw, size: s.size })));
+  slimes.pose(SLIMES.map((s) => ({ x: c.x + s.x, z: c.z + s.z, yaw: s.yaw, size: s.size }))); filmed = false;
 }
 
 /** After the usual title camera: true while the cast is on screen. */
 export function update(dt) {
   if (G.mode !== 'title') {
+    opening.meet(dt);                                                                            // the slime and the Creator line, in the game
     if (on) { on = false; t = 0; for (const m of CAST) if (m.h && G.player.model !== m.h.root) m.h.root.visible = false; }
     return false;
   }
   const P = G.sys.player, camera = G.three && G.three.camera;
   if (!P || !P.loadHero || !camera) return false;
   t += dt;
+  const film = opening.active();                                                                 // the new-journey opening owns the camera
   if (!on) {
     if (asked < CAST.length && t > 0.3) P.loadHero(CAST[CAST.length - 1 - asked++].id);          // one request per frame, Sorrel first
-    if (asked < CAST.length) return false;
+    if (asked < CAST.length) return film ? opening.update(dt, null) : false;
     const ready = CAST.filter((m) => P.loadHero(m.id).skin).length;
-    if (ready < CAST.length && !(t > PATIENCE && ready)) return false;
+    if (ready < CAST.length && !(t > PATIENCE && ready)) return film ? opening.update(dt, null) : false;
     on = true; t = 0; place();
   }
   waveT -= dt;
-  if (waveT <= 0) { waveT = 7 + Math.random() * 5; waveI = (waveI + 1) % CAST.length; const h = CAST[waveI].h; h.setAnim('wave', { once: true, restart: true }); h.setFace('happy'); CAST[waveI].back = 1.9; }
+  if (waveT <= 0 && !film) { waveT = 7 + Math.random() * 5; waveI = (waveI + 1) % CAST.length; const h = CAST[waveI].h; h.setAnim('wave', { once: true, restart: true }); h.setFace('happy'); CAST[waveI].back = 1.9; }
   for (const m of CAST) {
+    if (m.mine) continue;                                                                        // stepping forward in the opening
     if (!m.h.root.visible && m.h.skin) m.h.root.visible = true;
     if (m.start > 0 && t < 0.05) m.h.update(m.start, 0);                                         // not all breathing in step
     if (m.back > 0 && (m.back -= dt) <= 0) { m.h.setAnim('idle'); m.h.setFace('neutral'); }
     m.h.update(dt, 0);
   }
+  if (film !== filmed) { filmed = film; const c = WORLD.titleCam; slimes.pose((film ? FILM_SLIMES : SLIMES).map((s) => ({ x: c.x + s.x, z: c.z + s.z, yaw: s.yaw, size: s.size }))); }
   slimes.breathe(dt);
+  if (film && opening.update(dt, CAST)) return true;
   // camera: low and close, drifting a little and leaning with the pointer
   sx += (mx - sx) * Math.min(1, dt * 2.5); sy += (my - sy) * Math.min(1, dt * 2.5);
   const c = WORLD.titleCam, wide = camera.aspect > 1.1, fov = 34, half = Math.tan(fov * Math.PI / 360);

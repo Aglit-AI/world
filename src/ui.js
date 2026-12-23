@@ -1389,7 +1389,7 @@ function buildTitle() {
   });
 }
 /** Open this player's journey: the saved one if there is one, otherwise a fresh start. */
-function enterWorld() { startGame(ui.hasSave ? 'ui:continue' : 'ui:newGame'); }
+function enterWorld() { if (!ui.hasSave && call('opening', 'begin', false)) return; startGame(ui.hasSave ? 'ui:continue' : 'ui:newGame'); }   // src/anime/opening.js
 /** Runs inside a click handler: unlock audio, try to capture the mouse, then tell main.js. */
 function startGame(evt) {
   call('audio', 'unlock');
@@ -1686,6 +1686,7 @@ ACT.goto = (arg) => openMenu(arg);
 ACT.pet = () => { closeMenu(); if (G.sys.pet) G.sys.pet.openStyler(); };              // src/pet/styler.js
 ACT.save = () => { menu.saveAsked = true; emit('save:request', {}); };
 ACT.quit = () => confirmBox('Return to the title?', 'Your journey is saved before you leave.', 'Quit to title', () => emit('ui:quitToTitle', {}));
+ACT.opening = () => { closeMenu(); call('opening', 'replay'); };   // your journey is saved and kept as it is
 
 // ---- settings ----
 const SETTINGS = [
@@ -1716,6 +1717,7 @@ SCREENS.settings = { render() {
     h += '</div></div>';
   }
   h += '<div class="set-row"><label>Display</label><div class="set-ctl"><button class="seg" data-act="fullscreen">Toggle fullscreen</button></div></div>';
+  if (G.sys.opening) h += '<div class="set-row"><label>Opening</label><div class="set-ctl"><button class="seg" data-act="opening">See the opening again</button></div></div>';
   return h + '<p class="fine">Settings are kept on this device. Starseeds and every other reward are only ever earned by playing.</p></div>';
 } };
 ACT.set = (arg) => {
