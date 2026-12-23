@@ -6,16 +6,14 @@
 <meta name="claude:search" content="Aglitica: Agents of the Vibe is an original open-world action RPG that runs in the browser. You explore a hand-built island as a party of four switchable heroes, climbing, gliding and swimming, combining six elements into reactions, lighting Waylamps, solving shrines and fighting bosses. It is drawn in a bright cel-shaded anime style with ink outlines and a paper-lantern interface. Genres: open-world, action RPG, elemental combat, exploration.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1e1a3a">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,500&family=Fredoka:wght@600;700&family=Philosopher:wght@400;700&display=swap">
+<link rel="stylesheet" href="assets/fonts/fonts.css">
 <link rel="stylesheet" href="src/ui.css">
 <link rel="stylesheet" href="src/huntui.css">
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-  "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"
+  "three": "./assets/vendor/three/build/three.module.js",
+  "three/addons/": "./assets/vendor/three/examples/jsm/",
+  "@pixiv/three-vrm": "./assets/vendor/three-vrm/three-vrm.module.min.js"
 } }
 </script>
 </head>
@@ -41,6 +39,37 @@
   </div>
 </div>
 
-<script type="module" src="src/main.js" onerror="document.getElementById('boot-label').textContent='Some of the game did not arrive. Please reload the page.'"></script>
+<!-- Boot watchdog: if the game cannot start, say which part failed and offer Reload instead of waiting forever. -->
+<script>
+(function () {
+  function where(u) { u = String(u || ''); var i = u.indexOf('/src/'); return i >= 0 ? u.slice(i + 1).split('?')[0] : ''; }
+  function stuck(text) {
+    var s = document.getElementById('boot-screen');
+    if (!s || s.classList.contains('gone') || document.getElementById('boot-stuck')) return;
+    var d = document.createElement('div');
+    d.id = 'boot-stuck'; d.setAttribute('role', 'alert');
+    var l = document.getElementById('boot-label'); if (l) l.style.display = 'none';   // one message, not two
+    d.style.cssText = 'margin-top:14px;font-size:14px;line-height:1.5;color:#ffe9d6;text-align:center';
+    d.textContent = text + ' ';
+    var b = document.createElement('button');
+    b.textContent = 'Reload'; b.className = 'btn';
+    b.style.cssText = 'margin-left:8px;padding:4px 14px;border-radius:8px;cursor:pointer';
+    b.onclick = function () { location.reload(); };
+    d.appendChild(b);
+    (s.querySelector('.boot-card') || s).appendChild(d);
+  }
+  addEventListener('error', function (e) {
+    var t = e.target, el = t && t.tagName === 'SCRIPT', f = el ? '' : where(e.filename);
+    var loadErr = el || (e.error && e.error.name === 'SyntaxError') || /import|export|module/i.test(e.message || '');
+    if (!loadErr) return;   // ordinary runtime errors are the game's to handle
+    var why = el ? 'a game file did not arrive' : (f || 'a game file') + (e.message ? ' (' + e.message + ')' : '');
+    window.__bootErr = window.__bootErr || why;
+    stuck('Some of the game did not load: ' + why + '.');
+  }, true);
+  setTimeout(function () { stuck('This is taking longer than it should.'); }, 45000);
+})();
+</script>
+<!-- No inline handlers: the content policy blocks them. The watchdog above already reports a script that fails to arrive. -->
+<script type="module" src="src/main.js"></script>
 </body>
 </html>

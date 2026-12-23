@@ -4,7 +4,7 @@
 // the checked door of creator/index.js (run, undo) and the slime's own setLook. Calls come over the private link (the game server
 // relays them over /link/tab) or from the browser itself (WebMCP, when the browser has it). Only the player's click opens either.
 // =============================================================================
-import { G, on } from '../core.js';
+import { G, on, emit } from '../core.js';
 import { check } from './check.js';
 import { NAME, NAMES, EXTRAS, isTool, schemaOf, info } from './tools.js';
 import { HOMES, itemByType } from '../home/catalog.js';
@@ -14,7 +14,7 @@ import { DEFAULT_LOOK } from '../pet/look.js';
 import * as panel from './panel.js';
 
 const TAB = '/link/tab', TOKEN = 'aglitica.link.token', MAX_OPS = 200, LIST = 40;
-let ws = null, state = 'off', token = null, retry = 0, retryT = 0, webmcp = null, closing = false;
+let ws = null, state = 'off', token = null, retry = 0, retryT = 0, webmcp = null, closing = false, called = false, lastCall = -1e9;
 /** What The Creator changed since the player connected: { id (undo line) | null, label, slime?: look before, undone } */
 const changes = [];
 
@@ -25,6 +25,7 @@ const fail = (text) => ({ text, isError: true }), done = (text, data) => ({ text
 // ---------- the connection ----------
 export function init() {
   panel.mount({ connect, disconnect, status, undoAll: () => undo({ all: true }, 'hand'), changes: () => changes, webmcp: !!webmcpHost() });
+  G.sys.link = { state: linkState, connect, disconnect, status };   // read by creator/lucas.js and tutorial/ (TEAMS.md)
   on('creator:changed', (e) => { const c = e && changes.find((x) => x.id === e.id); if (c) { c.undone = !!e.undone; panel.paint(); } });
   try { token = window.sessionStorage.getItem(TOKEN); } catch (err) { token = null; }
   if (token) { state = 'resuming'; dial(); }
@@ -47,9 +48,9 @@ function lost() {
 function hear(raw) {
   let m; try { m = JSON.parse(raw); } catch (err) { return; } if (!m || typeof m.t !== 'string') return;
   if (m.t === 'opened' && typeof m.key === 'string' && typeof m.token === 'string' && typeof m.path === 'string') {
-    keepToken(m.token); state = 'on'; startWebMCP(); panel.showOnce(location.origin + m.path); m.key = m.path = null; return;
+    keepToken(m.token); state = 'on'; called = false; startWebMCP(); panel.showOnce(location.origin + m.path); m.key = m.path = null; told(); return;
   }
-  if (m.t === 'resumed') { state = 'on'; startWebMCP(); panel.paint(); return; }
+  if (m.t === 'resumed') { state = 'on'; startWebMCP(); panel.paint(); told(); return; }
   if (m.t === 'gone') { keepToken(null); set('off', 'The link had ended. Make a new one to connect again.'); return; }
   if (m.t === 'refused') { keepToken(null); set('off', typeof m.why === 'string' ? m.why : 'The server refused a new link.'); return; }
   if (m.t === 'closed') { keepToken(null); set('off', typeof m.why === 'string' ? m.why : 'The Creator was disconnected.'); return; }
@@ -59,11 +60,17 @@ function hear(raw) {
   }
 }
 function keepToken(t) { token = t; try { if (t) window.sessionStorage.setItem(TOKEN, t); else window.sessionStorage.removeItem(TOKEN); } catch (err) { /* private mode: the link lives as long as the socket */ } }
-function set(s, note) { state = s; if (s === 'off') { stopWebMCP(); closing = true; if (ws) { try { ws.close(); } catch (err) { /* already closed */ } ws = null; } } panel.paint(note); }
+function set(s, note) { state = s; if (s === 'off') { called = false; stopWebMCP(); closing = true; if (ws) { try { ws.close(); } catch (err) { /* already closed */ } ws = null; } } panel.paint(note); told(); }
+function told() { try { emit('link:changed', linkState()); } catch (err) { /* a listener failed; the link goes on */ } }
 /** The player's click: a fresh link (any old one dies on the server). */
 function connect() { if (ws && ws.readyState === 1) { state = 'opening'; ws.send(JSON.stringify({ t: 'open' })); return; } state = 'opening'; token = null; dial(); panel.paint(); }
 function disconnect() { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'close' })); keepToken(null); set('off', 'Disconnected. The link no longer works.'); }
 export const status = () => ({ state, changes: changes.length, webmcp: !!webmcp });
+/** The plain state for other modules: open = a link exists, connected = an assistant has used it, busy = a call in the last moment. */
+export function linkState() {
+  const open = state === 'on';
+  return { open, connected: open && called, name: '', busy: open && performance.now() - lastCall < 1500 };
+}
 
 // ---------- WebMCP: the same tools, offered to the browser's own assistant while connected ----------
 function webmcpHost() { const t = typeof window !== 'undefined' && (window.toolManager || (navigator && navigator.modelContext)); return t && typeof t.registerTool === 'function' ? t : null; }
@@ -83,6 +90,7 @@ function stopWebMCP() { if (webmcp) { webmcp.abort(); webmcp = null; } }
 /** One tool call, checked again here. Always answers { text, data?, isError? }; never throws. */
 export function perform(name, args) {
   if (state !== 'on') return fail('The Creator is not connected.');
+  lastCall = performance.now(); if (!called) { called = true; told(); }
   if (!isTool(name)) return fail('There is no tool called that.');
   const a = args === undefined || args === null ? {} : args, bad = check(schemaOf(name), a);
   if (bad) return fail(bad);

@@ -5,9 +5,10 @@
 // The same length limit and cleaning as playing together (net/protocol.js), plus a small word filter. Plain text only:
 // every place that shows it must put it in as text, never as markup.
 // =============================================================================
-import { G, emit } from '../core.js';
+import { G, emit, on } from '../core.js';
 import { HEROES } from '../data.js';
 import { NET, cleanText } from '../net/protocol.js';
+import { keepName } from '../net/panel.js';
 
 export const NAME_MAX = NET.NAME_MAX;
 // Words a name may not contain (checked without spaces, digits read as letters). Short on purpose: the server filters again.
@@ -45,7 +46,12 @@ export function setName(id, v) {
   const n = cleanName(v); if (!n) return false;
   if (HEROES[id] && n === HEROES[id].name) delete h.name; else h.name = n;
   emit('hero:named', { heroId: id, name: nameOf(id) }); emit('save:request', {});
+  shareName();
   return true;
 }
+/** Playing together reads its remembered name (net/panel.js); keep it the same as the journey's, so the tag above the head
+ *  and the room list show what the player chose. Uses the room code's own setter; nothing of theirs is changed. */
+function shareName() { try { keepName(playerName()); } catch { /* playing together not loaded */ } }
+on('game:start', shareName);
 
 G.sys.names = { nameOf, playerName, setName, cleanName, nameProblem, NAME_MAX };

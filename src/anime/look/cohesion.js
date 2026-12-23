@@ -755,16 +755,21 @@ export function bridgeHero(vrmRoot) {
   vrmRoot.traverse((n) => { if (!n.isMesh) return; const was = [n.castShadow, n.receiveShadow]; n.castShadow = true; n.receiveShadow = false; undo.push(() => { [n.castShadow, n.receiveShadow] = was; }); probe ||= n;
     for (const m of Array.isArray(n.material) ? n.material : [n.material]) {
       if (!m || seen.has(m)) continue; seen.add(m); if (!m.isMToonMaterial) continue;
-      const keep = { shade: m.shadeColorFactor.clone(), rim: m.parametricRimColorFactor.clone(), mode: m.outlineWidthMode, width: m.outlineWidthFactor, line: m.outlineColorFactor.clone(), mix: m.outlineLightingMixFactor, obc: m.onBeforeCompile, key: m.customProgramCacheKey, fog: m.fog };
+      const keep = { shade: m.shadeColorFactor.clone(), rim: m.parametricRimColorFactor.clone(), mode: m.outlineWidthMode, width: m.outlineWidthFactor, line: m.outlineColorFactor.clone(), mix: m.outlineLightingMixFactor, obc: m.onBeforeCompile, key: m.customProgramCacheKey, fog: m.fog, toony: m.shadingToonyFactor, shift: m.shadingShiftFactor };
+      const HL = P.HERO_LOOK, line = m.isOutline || /outline/i.test(m.name), hair = !line && /hair/i.test(m.name), eye = !line && /eye(iris|highlight|white|extra)/i.test(m.name), faceSkin = /face.*skin/i.test(m.name), bodySkin = !line && !faceSkin && /skin/i.test(m.name), cloth = !line && !hair && !eye && !/face|eye|mouth|brow|skin/i.test(m.name);
+      keep.base = keep.shade.clone(); if (cloth || bodySkin) keep.base.setRGB(keep.shade.r * HL.warm[0], keep.shade.g * HL.warm[1], keep.shade.b * HL.warm[2]);
+      if (cloth) m.shadingToonyFactor = Math.max(keep.toony, HL.toonCloth); else if (bodySkin) m.shadingToonyFactor = Math.max(keep.toony, HL.toonSkin); else if (hair) m.shadingToonyFactor = Math.max(keep.toony, HL.toonHair);
+      if (eye) m.shadingShiftFactor = Math.min(keep.shift, HL.eyeShift);
       m.fog = true; m.parametricRimColorFactor.setRGB(0, 0, 0); m.uniforms.uDim = dim; m.uniforms.uLK = LOOK;
       m.onBeforeCompile = function (s, r) { keep.obc.call(m, s, r); const a = 'vec3 col = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;'; if (!s.fragmentShader.includes(a)) return; s.uniforms.uDim = dim; s.uniforms.uLK = LOOK;
         s.fragmentShader = GLSL.common + 'uniform float uDim;\n' + s.fragmentShader.replace(a, () => a + `
   #ifndef OUTLINE
-  { vec3 nw = normalize(normal*mat3(viewMatrix)); float fr = 1. - saturate(dot(normalize(vViewPosition), normal)); col += diffuseColor.rgb*uLK[9].rgb*(uLK[9].w*uDim*smoothstep(.60, .74, fr)*smoothstep(.05, .45, dot(nw, uLK[4].xyz))); }
+  { vec3 nw = normalize(normal*mat3(viewMatrix)); float fr = 1. - saturate(dot(normalize(vViewPosition), normal)); col += diffuseColor.rgb*uLK[9].rgb*(uLK[9].w*uDim*smoothstep(.60, .74, fr)*smoothstep(.05, .45, dot(nw, uLK[4].xyz))); }${hair ? `
+  { vec3 nw = normalize(normal*mat3(viewMatrix)); float ny = normal.y, band = smoothstep(.28, .40, ny)*(1. - smoothstep(.48, .62, ny)); col += mix(diffuseColor.rgb, vec3(1.), .35)*(band*${P.HERO_LOOK.hairBand.toFixed(3)}*step(.95, uLK[8].w)*(.55 + .45*saturate(dot(nw, uLK[4].xyz) + .5))); }` : ''}
   #endif
   col *= uDim;`); };
-      m.customProgramCacheKey = () => keep.key.call(m) + '|lkhero'; m.needsUpdate = true;
-      const face = /face|eye|mouth|brow|skin/i.test(m.name), line = m.isOutline || /outline/i.test(m.name); if (line) { m.outlineWidthMode = 'screenCoordinates'; m.outlineColorFactor.setRGB(...P.mix3(P.lin(P.INK), P.mix3([0, 0, 0], L3(keep.shade), LINE_RULE.shadeDark), LINE_RULE.inkMix)); m.outlineLightingMixFactor = 0.6; }
+      m.customProgramCacheKey = () => keep.key.call(m) + (hair ? '|lkhero|lkhair' : '|lkhero'); m.needsUpdate = true;
+      const face = /face|eye|mouth|brow|skin/i.test(m.name); if (line) { m.outlineWidthMode = 'screenCoordinates'; m.outlineColorFactor.setRGB(...P.mix3(P.lin(P.INK), P.mix3([0, 0, 0], L3(keep.base), LINE_RULE.shadeDark), HL.lineInk)); m.outlineLightingMixFactor = 0.6; }
       mats.push({ m, keep, face: /face/i.test(m.name) || face && !/body/i.test(m.name), line });
     } });
   if (probe) { const old = probe.onBeforeRender; probe.onBeforeRender = function (r, s, cam, ...a) { vrmRoot.getWorldPosition(at); at.y += 1.2; dist = at.distanceTo(cam.position); vh = P.PACK[34] || 900; old.call(this, r, s, cam, ...a); }; undo.push(() => { probe.onBeforeRender = old; }); }
@@ -775,11 +780,11 @@ export function bridgeHero(vrmRoot) {
       const target = 1 - (1 - H.inShade) * clamp(inShade, 0, 1); dim.value += (target - dim.value) * (dt > 0 ? 1 - Math.exp(-dt * 3 / H.easeSec) : 1);
       const K = P.PACK, wH = 2 * px('hero') / 900, wF = 2 * px('heroFace') / 900;
       for (const { m, keep, face, line } of mats) {
-        const r = (i) => clamp(K[4 + i] / Math.max(K[i], 1e-3), H.shadeClamp[0], H.shadeClamp[1]); m.shadeColorFactor.setRGB(keep.shade.r * r(0), keep.shade.g * r(1), keep.shade.b * r(2));
+        const r = (i) => clamp(K[4 + i] / Math.max(K[i], 1e-3), H.shadeClamp[0], H.shadeClamp[1]); m.shadeColorFactor.setRGB(keep.base.r * r(0), keep.base.g * r(1), keep.base.b * r(2));
         if (line) m.outlineWidthFactor = keep.width > 0 ? (face ? wF : wH) : 0;
       }
     },
-    dispose() { for (const { m, keep } of mats) { m.shadeColorFactor.copy(keep.shade); m.parametricRimColorFactor.copy(keep.rim); m.outlineWidthMode = keep.mode; m.outlineWidthFactor = keep.width; m.outlineColorFactor.copy(keep.line); m.outlineLightingMixFactor = keep.mix; m.onBeforeCompile = keep.obc; m.customProgramCacheKey = keep.key; m.fog = keep.fog; m.needsUpdate = true; } undo.forEach((f) => f()); },
+    dispose() { for (const { m, keep } of mats) { m.shadeColorFactor.copy(keep.shade); m.parametricRimColorFactor.copy(keep.rim); m.outlineWidthMode = keep.mode; m.outlineWidthFactor = keep.width; m.outlineColorFactor.copy(keep.line); m.outlineLightingMixFactor = keep.mix; m.onBeforeCompile = keep.obc; m.customProgramCacheKey = keep.key; m.fog = keep.fog; m.shadingToonyFactor = keep.toony; m.shadingShiftFactor = keep.shift; m.needsUpdate = true; } undo.forEach((f) => f()); },
   };
 }
 

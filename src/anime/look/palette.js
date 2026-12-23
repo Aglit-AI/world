@@ -142,7 +142,7 @@ export const WARM_EDGE = [0.10, 0.035, 0.0];   // extra light along the light/sh
 
 // Ink. px at 900 px viewport height with the subject 4.4 m away; far = metres at which the line is gone.
 export const LINES = {
-  hero: { px: 1.6, far: 60 }, heroFace: { px: 0.9, far: 25 }, beast: { px: 2.2, far: 90 }, weapon: { px: 1.3, far: 40 },
+  hero: { px: 1.3, far: 60 }, heroFace: { px: 0.65, far: 25 }, beast: { px: 2.2, far: 90 }, weapon: { px: 1.3, far: 40 },
   prop: { px: 1.2, far: 40 }, building: { px: 1.1, far: 50 }, rock: { px: 0.9, far: 35 },   // rock: only pieces taller than 1.5 m
 };
 export const LINE_RULE = { refDist: 4.4, falloff: 0.6, maxScale: 1.25, minPx: 0.45, inkMix: 0.5, shadeDark: 0.45 };
@@ -159,6 +159,8 @@ export const POST = {
 };
 export const EMISSIVE = { core: 4.0, body: 1.8, outer: 0.5, lamp: 2.4, window: 2.2, eye: 2.6, glint: 2.0, glowPlant: 1.7, sunDisc: 6.0, max: 8.0 };
 export const HERO = { ambient: 0.28, tintShare: 0.55, minLuma: { dawn: 0.80, day: 0.95, golden: 0.80, dusk: 0.62, night: 0.44 }, shadeClamp: [0.45, 1.25], flatLit: 0.84, inShade: 0.80, easeSec: 0.25 };
+// Hero polish: warm shade multiplier (instead of grey/lilac), hard-edge toony per part, eyes kept lit, hair sheen band strength, line colour share taken from the surface.
+export const HERO_LOOK = { warm: [1.06, 0.95, 0.86], toonCloth: 0.9, toonSkin: 0.6, toonHair: 0.88, eyeShift: -0.6, hairBand: 0.16, lineInk: 0.62 };
 export const QUALITY = {
   low:  { pixels: 1.44e6, msaa: 0, fxaa: true,  bloomLevels: 4, grassMul: 1.0, foliageCards: 45, ink: 0.8, shadowTaps: 4 },
   high: { pixels: 3.20e6, msaa: 4, fxaa: false, bloomLevels: 5, grassMul: 1.55, foliageCards: 65, ink: 1.0, shadowTaps: 9 },

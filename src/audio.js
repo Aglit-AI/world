@@ -1536,7 +1536,7 @@ function wire() {
   on('chest:opened', (p) => { p = p || E; sfx('chest', at(p.x, p.z), p.tier); });
   on('shard:collected', (p) => { p = p || E; sfx('shard', null, (p.total | 0) % 6); });
   on('waypoint:activated', () => sfx('waypoint', null));
-  on('teleport', () => sfx('teleport', null));
+  on('teleport', () => { if (!(G.sys.travel && G.sys.travel.busy)) sfx('teleport', null); });   // one-click travel plays its own poof
   on('shrine:started', () => sfx('shrine:started', null));
   on('shrine:progress', (p) => { p = p || E; if (p.tick) return; if (p.ok === false) sfx('shrine:wrong', null); else sfx('shrine:note', null, p.cur); });
   on('shrine:failed', () => sfx('shrine:failed', null));
@@ -1625,6 +1625,9 @@ export function play(name, opts) {
   if (!ready || broken) return;
   try { sfx(name, opts || null); } catch (err) { warnOnce(err); }
 }
+
+/** { ac, out } into the effects bus while audio runs, else null: lets a feature voice its own code-made sounds (src/mount). */
+export function sfxOut() { return ready && !broken && ac && ac.state === 'running' ? { ac, out: sfxIn } : null; }
 
 /** Force a music cue (a MUSIC_CUES id or a biome id), or null to return to automatic selection. */
 export function setMusic(cue) {

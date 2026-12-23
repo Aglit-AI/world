@@ -1592,7 +1592,7 @@ D.mq1_niv = { lines: [
   ['sorrel', "I am Sorrel! Lantern Warden! I am here about the lamp!"],
   ['niv', "Nivienne Frostmere. Cartographer. I am here about my tripod, which one of them is wearing as a hat."],
   ['niv', "You hit the near ones. I will discourage the far ones. Try not to stand in front of my arrows; it ruins the trajectory."],
-  ['narrator', "Niv has joined the party. Press 1-4 to switch between heroes; mixing their elements triggers reactions."],
+  ['narrator', "Niv will see this through with you. Press 1-4 to switch between heroes; mixing their elements triggers reactions."],
 ], actions: [['unlockHero', 'niv'], ['flag', 'niv_joined']] };
 D.mq1_end = { lines: [
   ['elder_wick', "I saw it flare up from the porch. Well lit, Sorrel. And you have brought a guest."],
@@ -1625,7 +1625,7 @@ D.mq2_end = { lines: [
   ['tock', "It is not sagging. It is being PULLED. Something up on the Hollow Crown is reeling the sky in like a fish."],
   ['niv', "The Crown is sealed. It has been sealed since before the maps."],
   ['tock', "Then we unseal it! I am coming. Somebody has to carry the instruments, and it is going to be you two, but I shall supervise."],
-  ['narrator', "Tock has joined the party. His Stormbrolly keeps zapping foes even after he steps back: start a reaction, then switch."],
+  ['narrator', "Tock is coming along. His Stormbrolly keeps zapping foes even after he steps back: start a reaction, then switch."],
   ['sorrel', "First we tell the Elder. Then... Maren! Maren knows the old paths. She will be down in the Glimmerfen with her herbs."],
 ], actions: [['unlockHero', 'tock'], ['flag', 'tock_joined']] };
 
@@ -1645,7 +1645,7 @@ D.mq3_end = { lines: [
   ['niv', "You know where they are."],
   ['maren', "One sleeps in Forge Hollow, in the Cinderscar, with something glass standing over it. The other is on the Quiet Summit of Halcyon, where it is very cold and nobody talks."],
   ['maren', "I will come. Somebody ought to keep you three watered."],
-  ['narrator', "Maren has joined the party. Her ward shields whoever is fighting, and Bloom mends as readily as it tangles."],
+  ['narrator', "Maren comes too. Her ward shields whoever is fighting, and Bloom mends as readily as it tangles."],
 ], actions: [['take', 'glowcap', 3], ['unlockHero', 'maren'], ['flag', 'maren_joined']] };
 
 // ---- MQ4: Cinders and Keys ----------------------------------------------------
@@ -2088,7 +2088,7 @@ export const GATHER = [
 // constellation line-work as decoration. No hard sci-fi chrome, no dark glass panels.
 export const UI_THEME = {
   fonts: { display: "'Philosopher', 'Palatino', serif", body: "'Alegreya Sans', 'Gill Sans', sans-serif" },
-  fontUrl: 'https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,500&family=Fredoka:wght@600;700&family=Philosopher:wght@400;700&display=swap',
+  fontUrl: 'assets/fonts/fonts.css',
   colors: {
     ink: '#2a2440', inkSoft: '#5a5280', paper: '#fff8ea', paperShade: '#f2e6cc', gold: '#ffc83a', goldDeep: '#d98a1e',
     night: '#1e1a3a', nightSoft: '#3a3468', rose: '#ff8fb0', teal: '#3fd0c0', danger: '#e8432e', ok: '#5fc86a',

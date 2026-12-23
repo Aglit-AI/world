@@ -62,6 +62,8 @@ const GROUND_SEAT = 0.1;    // hip height for sitting on the ground (player.js p
 const SIT_MIN = 12;         // exhausted people sit at least this long unless the player helps them up
 const ANNOY = 9;            // seconds a hit villager stays cross; then the count is forgotten
 const MAX_BLOWS = 3;        // light blows a provoked defender gives before only scolding
+const BLOW_LEAD = 0.45;     // seconds from a villager drawing back to the blow landing: time to parry or dodge (src/timing)
+const BLOW_REACH = 2.6;     // a player who stepped farther away than this when it lands is not touched
 const PET = { atk: 5, cd: 1.8, see: 4.5, reach: 1.8, lunge: 2.5 };  // the companion slime: fixed, small, a bump every 1.8 s
 
 const HIT_LINES = [
@@ -85,6 +87,8 @@ let villT = 0, villageNear = false, scanT = 0, now = 0, busy = 0, annoyedN = 0;
 let petT = 0, petBumps = 0;
 const recs = new Map();                       // npc id -> record (made lazily)
 const threats = [];                           // dangerous enemies near the player (refreshed each scan)
+const blows = [];                             // villager blows on their way to the player: { src, t, dirX, dirZ, speed, hurt, cueId }
+const _bs = { type: 'circle', x: 0, z: 0, radius: 0.5 };
 const _rc = { x: 0, z: 0, hit: false };
 let doors = null;                             // village doors [{x, z}], made on first use
 
@@ -316,9 +320,10 @@ function petGuard(dt) {
 export function update(dt, sharedRoom) {
   if (!on_ || !(dt > 0)) return;
   shared = !!sharedRoom;
-  if (live()) { if (!wasShared) { wasShared = true; standDownAll(); } return; }
+  if (live()) { blows.length = 0; if (!wasShared) { wasShared = true; standDownAll(); } return; }
   wasShared = false;
   now += dt;
+  if (blows.length) landBlows(dt);
   villT -= dt;
   if (villT <= 0) { villT = VILLAGE_CHECK; villageNear = checkVillage(); }
   const fighting = !!(G.combat && G.combat.inCombat);    // out in the wild the slime still stands up for itself
@@ -552,7 +557,7 @@ function hitByPlayer(npc) {
   }
   if (r.hitN === 3) {                                     // a defender: a shove first
     say(npc, r.role.provoke || pick(SHOVE_LINES), 'alarm');
-    shovePlayer(ax / l, az / l, 7);
+    throwBlow(npc, ax / l, az / l, 7, false);
     return;
   }
   if (r.blows < MAX_BLOWS) {                              // then a few light blows, never enough to knock the hero out
@@ -561,8 +566,7 @@ function hitByPlayer(npc) {
     if (r.state === 'post') { npc.yaw = turn; if (npc.humanoid) npc.humanoid.root.rotation.y = turn; } else r.yaw = turn;
     try { npc.humanoid.setAnim(pick(r.role.anims || ['n1']), { once: true, restart: true }); npc._anim = 'n1'; } catch (_) { /* ok */ }
     say(npc, pick(BLOW_LINES), 'alarm');
-    lightBlow();
-    shovePlayer(ax / l, az / l, 5);
+    throwBlow(npc, ax / l, az / l, 5, true);
     return;
   }
   say(npc, pick(SCOLD_LINES), 'sad');                     // out of patience for blows: only words now
@@ -570,6 +574,31 @@ function hitByPlayer(npc) {
 
 function shovePlayer(dirX, dirZ, speed) {
   try { const pl = G.sys.player; if (pl && pl.knockback) pl.knockback(-dirX, -dirZ, speed); } catch (_) { /* no shove then */ }
+}
+// A villager's shove or blow is an ordinary melee blow for src/timing: the glint shows BLOW_LEAD before it lands,
+// and a parry in time (or a dash) stops it. Villagers are never staggered: they are not enemies.
+function throwBlow(npc, dirX, dirZ, speed, hurt) {
+  const src = { x: npc.x, y: npc.y || 0, z: npc.z, height: 1.6, radius: 0.4 };
+  let cueId = 0;
+  try { const d = G.sys.defence; if (d && d.cue) cueId = d.cue({ src, inSec: BLOW_LEAD, kind: 'melee' }); } catch (_) { /* no glint then */ }
+  blows.push({ src, t: BLOW_LEAD, dirX, dirZ, speed, hurt, cueId });
+}
+function landBlows(dt) {
+  for (let i = blows.length - 1; i >= 0; i--) {
+    const b = blows[i];
+    b.t -= dt;
+    if (b.t > 0) continue;
+    blows.splice(i, 1);
+    const d = G.sys.defence, p = G.player;
+    try { if (d && d.cancelCue) d.cancelCue(b.cueId); } catch (_) { /* fine */ }
+    if (!p || !p.pos || Math.hypot(p.pos.x - b.src.x, p.pos.z - b.src.z) > BLOW_REACH) continue;   // stepped out of reach
+    _bs.x = b.src.x; _bs.z = b.src.z;
+    let stopped = false;
+    try { stopped = !!(d && d.defend && d.defend(b.src, 'melee', _bs)); } catch (_) { /* no parry then */ }
+    if (stopped || p.iframeT > 0) continue;              // parried, or dashed clear
+    if (b.hurt) lightBlow();
+    shovePlayer(b.dirX, b.dirZ, b.speed);
+  }
 }
 function lightBlow() {
   const cb = G.sys.combat, h = G.party && G.party.heroes && G.party.heroes[activeHeroId()];

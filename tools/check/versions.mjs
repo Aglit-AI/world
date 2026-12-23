@@ -1,0 +1,129 @@
+// Keeps whole, checked versions of the game for the Dev server, so a page never gets half-saved files or files that do not match.
+//  * It looks at index.html and src/ every second. Once nothing has changed for a few seconds it reads every file, checks that they
+//    fit together (modules.mjs) and only then switches to them, all at once. Until then the last good version is served.
+//  * A new problem holds the newest files back and says which file and why (log() and status()). A problem the served version
+//    already had does not hold anything back, so one old fault cannot stop everyone else's work.
+//  * Each version has an address of its own (/v/<id>/src/...). A page loads its modules from the version it started with, so a page
+//    that is already open keeps getting matching files, also for parts it loads later. Reloading gets the newest good version.
+//  * assets/ is not copied: /v/<id>/assets/... is the live assets folder.
+// Plain Node, no packages; works the same on Windows and Mac.
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import path from 'node:path';
+import { route } from '../../server/static.mjs';
+import { checkFiles } from './modules.mjs';
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.md': 'text/markdown; charset=utf-8', '.txt': 'text/plain; charset=utf-8',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
+  '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.woff2': 'font/woff2', '.vrm': 'application/octet-stream', '.glb': 'model/gltf-binary' };
+const TEXT = /\.(?:m?js|json|html)$/;
+const hash = (b) => createHash('sha256').update(b).digest('hex');
+const ID = /^[a-f0-9]{10}$/;
+
+export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 3600e3, log = (t) => console.log(t), badge = '', pagePolicy = null } = {}) {
+  const versions = new Map();          // id -> { id, at, files: Map(rel -> { buf, hash, type }), problems, used }
+  let current = null, seen = '', seenAt = 0, tried = '', held = null, waiting = false;
+  const lines = [], say = (t) => { const line = new Date().toISOString() + ' [versions] ' + t; lines.push(line); if (lines.length > 300) lines.shift(); log(line); };
+
+  const list = () => {                 // [rel, mtime, size] of every served file, sorted
+    const out = [];
+    const add = (rel) => { if (!route('/' + rel)) return; try { const s = statSync(path.join(root, ...rel.split('/'))); if (s.isFile()) out.push([rel, s.mtimeMs, s.size]); } catch { /* gone again */ } };
+    add('index.html');
+    const walk = (rel) => { let d; try { d = readdirSync(path.join(root, ...rel.split('/')), { withFileTypes: true }); } catch { return; }
+      for (const e of d) { const r = rel + '/' + e.name; if (e.name.startsWith('.')) continue; if (e.isDirectory()) walk(r); else add(r); } };
+    walk('src'); out.sort((a, b) => (a[0] < b[0] ? -1 : 1)); return out;
+  };
+  const sign = (l) => l.map((f) => f.join(':')).join('\n');
+
+  function build(l, sig) {
+    const before = current && versions.get(current), files = new Map();
+    for (const [rel] of l) {
+      let buf; try { buf = readFileSync(path.join(root, ...rel.split('/'))); } catch { return 'moving'; }
+      const h = hash(buf), old = before && before.files.get(rel);
+      files.set(rel, old && old.hash === h ? old : { buf, hash: h, type: TYPES[path.extname(rel).toLowerCase()] || 'application/octet-stream' });
+    }
+    if (sign(list()) !== sig) return 'moving';                         // something was saved while we read: wait for quiet again
+    const texts = new Map(); for (const [rel, f] of files) texts.set(rel, TEXT.test(rel) ? f.buf.toString('utf8') : '');   // others only need to be there
+    const problems = checkFiles(texts); if (!texts.has('index.html')) problems.unshift({ file: 'index.html', line: 0, msg: 'index.html is missing', key: 'index.html | missing' });
+    const known = new Set(before ? before.problems.map((p) => p.key) : []);
+    const fresh = before ? problems.filter((p) => !known.has(p.key)) : [];
+    const changed = [...files.keys()].filter((r) => !before || !before.files.has(r) || before.files.get(r).hash !== files.get(r).hash);
+    const removed = before ? [...before.files.keys()].filter((r) => !files.has(r)) : [];
+    if (fresh.length) {
+      const was = held && held.problems.map((p) => p.key).join('\n'), now = fresh.map((p) => p.key).join('\n');
+      held = { since: held && was === now ? held.since : Date.now(), problems: fresh, changed: [...changed, ...removed.map((r) => r + ' (removed)')] };
+      if (was !== now) for (const p of fresh) say('HELD BACK, still serving ' + current + ': ' + p.file + (p.line ? ':' + p.line : '') + ' ' + p.msg);
+      return 'held';
+    }
+    if (held) say('the held-back files fit together again'); held = null;
+    const id = hash([...files].map(([r, f]) => r + ' ' + f.hash).join('\n')).slice(0, 10);
+    if (id === current) return 'same';
+    versions.set(id, { id, at: Date.now(), files, problems, used: Date.now() });
+    const prev = current; current = id;
+    const what = [...changed, ...removed.map((r) => r + ' (removed)')];
+    say('serving ' + id + (prev ? ' instead of ' + prev : '') + ': ' + files.size + ' files' + (prev ? ', changed ' + (what.slice(0, 8).join(', ') || 'nothing') + (what.length > 8 ? ' and ' + (what.length - 8) + ' more' : '') : '') +
+      (problems.length ? ' (' + problems.length + ' older problem(s) still open: ' + problems.slice(0, 3).map((p) => p.file + ' ' + p.msg).join('; ') + ')' : ''));
+    trim(); return 'served';
+  }
+  function trim() {
+    const now = Date.now(), old = [...versions.values()].filter((v) => v.id !== current).sort((a, b) => a.used - b.used);
+    while (versions.size > keep && old.length) { const v = old.shift(); if (now - v.used < inUseMs && versions.size <= keep * 2) break; versions.delete(v.id); }
+  }
+  function tick(force = false) {
+    const l = list(), sig = sign(l), now = Date.now();
+    if (sig !== seen) { seen = sig; seenAt = now; }
+    if (sig === tried) { waiting = false; return; }
+    waiting = true; if (!force && now - seenAt < quietMs) return;
+    const r = build(l, sig); if (r === 'moving') { seenAt = Date.now(); return; }
+    tried = sig; waiting = false;
+  }
+  tick(true);
+
+  const page = (v) => {                // index.html, pointed at this version, plus the small Dev badge
+    const html = v.files.get('index.html').buf.toString('utf8')
+      .replace(/(\b(?:src|href)=["'])(?:\.\/)?src\//g, '$1v/' + v.id + '/src/')
+      .replace(/<\/body>/i, (badge ? badge.replace(/__ID__/g, v.id).replace(/__AT__/g, String(v.at)) : '') + '</body>');
+    return Buffer.from(html);
+  };
+  const send = (req, res, code, type, body, cache) => {
+    res.writeHead(code, { 'Content-Type': type, 'Content-Length': body.length, 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' });
+    res.end(req.method === 'HEAD' ? undefined : body);
+  };
+  /** Answers '/', '/index.html', '/src/...' and '/v/<id>/...'; returns false for anything else (assets, the game server). */
+  function handle(req, res, live) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+    const at = String(req.url).split(/[?#]/, 1)[0];
+    let v = current && versions.get(current), rel = null;
+    if (at === '/' || at === '/index.html') {   // the content policy allows exactly the inline scripts of the page sent, badge included
+      if (!v) return false; v.used = Date.now(); const body = page(v);
+      if (pagePolicy) res.setHeader('Content-Security-Policy', pagePolicy(body.toString('utf8')));
+      send(req, res, 200, TYPES['.html'], body, 'no-store'); return true;
+    }
+    const m = /^\/v\/([^/]+)(\/.*)$/.exec(at);
+    if (m) {
+      if (m[2].startsWith('/assets/')) { req.url = m[2] + (String(req.url).includes('?') ? '?' + String(req.url).split('?').slice(1).join('?') : ''); live(req, res); return true; }
+      v = ID.test(m[1]) ? versions.get(m[1]) : null; rel = m[2].slice(1);
+      if (!v) { send(req, res, 404, TYPES['.txt'], Buffer.from('This version of the game is no longer kept on Dev. Please reload the page.\n'), 'no-store'); return true; }
+    } else if (at.startsWith('/src/')) rel = at.slice(1);
+    else return false;
+    if (!v || !route('/' + rel)) return false;
+    const f = v.files.get(rel); v.used = Date.now();
+    if (!f) { send(req, res, 404, TYPES['.txt'], Buffer.from('Not in this version: ' + rel + '\n'), 'no-store'); return true; }
+    const tag = '"' + f.hash.slice(0, 20) + '"';
+    if (req.headers['if-none-match'] === tag) { res.writeHead(304, { ETag: tag }); res.end(); return true; }
+    res.setHeader('ETag', tag);
+    send(req, res, 200, f.type, f.buf, m ? 'public, max-age=86400, immutable' : 'no-cache'); return true;
+  }
+  function status() {
+    const v = current && versions.get(current), now = Date.now();
+    return {
+      id: current, builtAt: v ? new Date(v.at).toISOString() : null, ageSeconds: v ? Math.round((now - v.at) / 1000) : null, files: v ? v.files.size : 0,
+      olderProblems: v ? v.problems.slice(0, 20).map((p) => p.file + (p.line ? ':' + p.line : '') + ' ' + p.msg) : [],
+      newest: held ? { state: 'held back', since: new Date(held.since).toISOString(), problems: held.problems.slice(0, 20).map((p) => p.file + (p.line ? ':' + p.line : '') + ' ' + p.msg), changed: held.changed.slice(0, 20) }
+        : { state: waiting ? 'waiting for the files to stop changing' : 'served' },
+      kept: versions.size,
+    };
+  }
+  return { tick, handle, status, log: () => lines.join('\n') + '\n', get current() { return current; } };
+}

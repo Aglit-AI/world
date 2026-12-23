@@ -139,7 +139,8 @@ function levelsStep(data, out) {
   bag.glint = Math.round(bag.glint);
   inv.glint = Math.max(0, Math.round(num(inv.glint))) + bag.glint;
   for (const id in bag.items) inv.items[id] = Math.max(0, Math.floor(num(inv.items[id]))) + bag.items[id];
-  data.world.gearNote = { kind: 'levels', glint: bag.glint, items: Object.keys(bag.items).map((id) => [NAMES[id] || id.replace(/_/g, ' '), bag.items[id]]) };
+  // a save that never spent anything on levels (a new journey) gets no notice
+  if (bag.glint > 0 || Object.keys(bag.items).length) data.world.gearNote = { kind: 'levels', glint: bag.glint, items: Object.keys(bag.items).map((id) => [NAMES[id] || id.replace(/_/g, ' '), bag.items[id]]) };
   out.glint = bag.glint; out.items = bag.items;
 }
 

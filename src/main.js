@@ -10,6 +10,7 @@ import * as world from './world.js';
 import * as veyrhowl from './anime/veyrhowl.js';
 import * as slimes from './anime/slimes.js';
 import * as pet from './pet/index.js';           // the player's own slime
+import * as mount from './mount/index.js';       // everybody's own Cat Horse (MOUNT.md)
 import * as gear from './gear.js';               // strength from built gear instead of levels (GEAR.md)
 import * as titlecast from './anime/titlecast.js';
 import * as trybox from './trybox.js';
@@ -166,29 +167,40 @@ function frame(rawDt) {
 
   // G.mode can change inside any step (a line of dialogue opens, the party falls), so it is re-read every time.
   guard('input', input.update, dt);
+  if (G.sys.carry) guard('carry input', G.sys.carry.input, dt);              // carry/: attack throws while carrying (TEAMS.md)
+  if (G.sys.fishing) guard('fishing', G.sys.fishing.input, dt);            // fishing/: cast, strike, reel (TEAMS.md)
   const home = G.sys.home;                                  // the homestead (src/home/), when it loaded
   if (home) guard('home input', home.input, dt);
+  if (G.sys.build) guard('build input', G.sys.build.input, dt);   // build/: shared building in the start area (BUILD.md)
   if (net) guard('net begin', net.begin, dt);
   if (G.mode !== 'menu' || live) guard('world', world.update, dt);
+  if (G.sys.weather && (G.mode !== 'menu' || live)) guard('weather', G.sys.weather.update, dt);   // weather/: the forecast, puddles, petals (WEATHER.md)
   if (home && (G.mode !== 'menu' || live)) guard('home', home.update, dt);
+  if (G.sys.build && (G.mode !== 'menu' || live)) guard('build', G.sys.build.update, dt);
   if (G.sys.homemade && (G.mode !== 'menu' || live)) guard('own world', G.sys.homemade.update, dt);
   if (G.mode === 'play' || G.mode === 'dialogue' || G.mode === 'dead' || (live && G.mode === 'menu')) guard('player', player.update, sdt);
   if (G.mode === 'play' || live) guard('enemies', enemies.update, live ? dt : sdt);
   if (G.mode === 'play' || live) guard('veyrhowl', veyrhowl.update, live ? dt : sdt);
   if (G.mode === 'play' || G.mode === 'dialogue') guard('slimes', slimes.update, dt);
   guard('pet', pet.update, dt);
+  guard('mount', mount.update, dt);
+  if (G.sys.carry) guard('carry', G.sys.carry.update, dt);
   guard('hunts', updateHunts, sdt);
   if (G.mode === 'play' || live) guard('combat', combat.update, sdt);
   if (G.sys.timing) guard('timing', G.sys.timing.update, dt);
+  if (G.sys.worldboss) guard('worldboss', G.sys.worldboss.update, sdt);
+  if (G.sys.monsters) guard('monsters', G.sys.monsters.update, sdt);
+  if (G.sys.temples) guard('temples', G.sys.temples.update, sdt);
   if (G.sys.talk) guard('talk', G.sys.talk.update, dt);
   if (G.mode === 'play' || G.mode === 'dialogue') guard('quests', quests.update, dt);
   if (net) guard('net end', net.end, dt);
   if (G.mode !== 'menu' || live) {
     guard('fx', fx.update, dt);
-    if (!(home && home.tending && homeCamera(dt))) guard('camera', player.updateCamera, dt);
+    if (!(home && home.tending && homeCamera(dt)) && !(G.sys.build && G.sys.build.camera(dt))) guard('camera', player.updateCamera, dt);
     guard('title cast', titlecast.update, dt);
   }
   guard('pet page', pet.frame, dt);                         // changing its look: its own camera, after the game's
+  guard('mount page', mount.frame, dt);
   guard('hunts late', updateHunts.late, dt);
   guard('audio', audio.update, dt);
   guard('ui', ui.update, dt);
@@ -331,6 +343,7 @@ async function boot(hot) {
   guard('audio init', audio.init, ctx);
   guard('ui init', ui.init, ctx);
   guard('pet init', pet.init, ctx);
+  guard('mount init', mount.init, ctx);
   guard('gear init', gear.init, ctx);
   guard('hunts init', initHunts, ctx);
   guard('try box', trybox.init, {
@@ -351,10 +364,12 @@ async function boot(hot) {
   await progress('Counting the stars…', 0.9);
   // the homestead is an extra too: a broken file costs the lot and never the game, and a slow one joins when it is ready
   const homeReady = import('./home/index.js').then(async (home) => { if (await home.init(ctx)) { G.sys.home = home; home.join(); } }).catch((err) => console.error('[home] not available:', err));
+  homeReady.then(() => G.sys.home && import('./build/index.js')).then(async (m) => { if (m && await m.init(ctx)) G.sys.build = m; }).catch((err) => console.error('[build] not available:', err));   // BUILD.md
   await Promise.race([homeReady, new Promise((ok) => setTimeout(ok, 5000))]);
   // the player's own world on that land (src/creator/): company, own designs, mood. Another extra: without it the homestead works as before
   const ownReady = homeReady.then(() => import('./creator/index.js')).then(async (m) => { if (await m.init(ctx)) { G.sys.homemade = m; m.join(); } }).catch((err) => console.error('[own world] not available:', err));
   ownReady.then(() => G.sys.homemade && import('./link/index.js').then((m) => m.init(ctx))).catch((err) => console.error('[link] not available:', err));   // The Creator link (LINK.md)
+  ownReady.then(() => import('./carry/index.js')).then((m) => { m.init(ctx); G.sys.carry = m; }).catch((err) => console.error('[carry] not available:', err));   // Picking things up (TEAMS.md, Carry)
   await Promise.race([ownReady, new Promise((ok) => setTimeout(ok, 5000))]);
   guard('compile', stage.compile);   // shaders up front, so the first steps do not hitch
 
@@ -372,6 +387,12 @@ async function boot(hot) {
   import('./talk/index.js').then((m) => { m.init(); G.sys.talk = m; }).catch((err) => console.warn('[main] open conversations are not available', err));
   import('./touch.js').then((m) => { m.init(); G.sys.touch = m; }).catch((err) => console.warn('[main] thumb controls are not available', err));
   import('./timing/index.js').then((m) => { m.init(ctx); G.sys.timing = m; }).catch((err) => console.warn('[main] parry and timed dodge are not available', err));
+  import('./worldboss/index.js').then((m) => { m.init(ctx); G.sys.worldboss = m; }).catch((err) => console.warn('[main] world foes are not available', err));
+  import('./monsters/index.js').then((m) => { m.init(ctx); G.sys.monsters = m; }).catch((err) => console.warn('[main] wild monsters are not available', err));
+  import('./temples/index.js').then((m) => { m.init(ctx); G.sys.temples = m; }).catch((err) => console.warn('[main] temples are not available', err));
+  import('./move/teleport.js').then((m) => m.init(ctx)).catch((err) => console.warn('[main] one-click travel is not available', err));   // MOVE.md
+  import('./fishing/index.js').then((m) => { m.init(ctx); G.sys.fishing = m; }).catch((err) => console.warn('[main] fishing is not available', err));
+  import('./weather/index.js').then((m) => { m.init(ctx); G.sys.weather = m; }).catch((err) => console.warn('[main] living weather is not available', err));
 
   // playing together is an extra: if it cannot load, the game is simply a single-player game
   import('./net/index.js').then((m) => m.init({ scene, camera, enemies, combat, veyrhowl, player, fx })).then((n) => { if (n) G.sys.net = n; })

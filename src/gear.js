@@ -14,7 +14,12 @@
 // =============================================================================
 import { G, on, emit, weaponByUid, heroStats } from './core.js';
 import { HERO_IDS, WEAPONS, RELICS } from './data.js';
-import { ARMOR_PIECES } from './huntdata.js';
+import { ARMOR_PIECES, MATS, BEASTS, BEAST_IDS, HUNT_WEAPONS } from './huntdata.js';
+import { useHuntTables } from './gearparts.js';
+import * as wear from './gearwear.js';
+import * as playLoot from './gearloot.js';
+
+useHuntTables({ MATS, BEASTS, BEAST_IDS, HUNT_WEAPONS });   // beast materials become weapon parts (gearparts.js)
 
 /** Make of an ordinary weapon by rarity (index = rarity). */
 export const WEAPON_MAKE = [1, 3, 7, 12, 18, 24];
@@ -98,6 +103,12 @@ function refresh() { if (syncGear()) emit('gear:changed', {}); }
 export function init() {
   if (installed) return;
   installed = true;
+  wear.init();                 // forged weapons wear with use and break only after a fight (gearwear.js)
+  // fishing, wildlife, temples and the world boss give forge materials too (gearloot.js)
+  // fish sizes come from the fishing system once it has loaded itself (G.sys.fishing); gear never imports fishing/
+  import('./core.js').then((core) => playLoot.init(core, (id) => { const F = G.sys.fishing && G.sys.fishing.FISH_BY_ID, f = F && F[id]; return (f && f.size) || null; })).catch((e) => console.warn('play loot', e));
+  // the forge screen (gearforgeui.js) loads only where there is a page to draw on
+  if (typeof document !== 'undefined') import('./gearforgeui.js').then((m) => { m.init(); G.sys.forgeUi = m; }).catch((e) => console.warn('forge screen', e));
   for (const ev of ['equip:changed', 'inv:changed', 'hunt:gear', 'hunt:temper']) on(ev, refresh);
   // a new companion arrives with full health for the gear it carries
   on('hero:unlocked', (e) => { refresh(); const h = e && G.party.heroes[e.heroId]; if (h) h.hp = heroStats(e.heroId).maxHp; });

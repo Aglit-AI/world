@@ -7,5 +7,4 @@ dist/
 .aglit/release.env
 .aglit/surface.*.json
 .aglit/dev.env
-
-assets/music/*.m4a
+.aglit/ship.env

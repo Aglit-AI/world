@@ -255,7 +255,7 @@ D.mq1_niv = { lines: [
 ], actions: [['unlockHero', 'niv'], ['flag', 'niv_joined']] };
 D.mq1_end = { lines: [
   ['elder_wick', "I saw it flare up from the porch. Well lit, Sorrel. And you have brought a guest."],
-  ['niv', "Nivienne. Your Warden trampled a week of survey flags. I am staying until she has helped me replace them."],
+  ['niv', "Nivienne. Your Warden trampled a week of survey flags. I am staying until he has helped me replace them."],
   ['sorrel', "She shoots SNOW, Elder! And when my fire hits her frost everything goes FWOOM!"],
   ['elder_wick', "Thawburst, we used to call that. Good. You will want every trick. That lamp did not go out by itself, and neither did the other two."],
   ['elder_wick', "The Gloomkin are being bold because something has them stirred up. Something at the top of the island, I think."],

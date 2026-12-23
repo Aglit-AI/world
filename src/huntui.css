@@ -207,6 +207,9 @@
 .hp-btns.hpin { position: sticky; bottom: -1em; padding: .7em 0 1em; margin-bottom: -1em; background: linear-gradient(transparent, var(--bg, var(--paper-shade)) .7em); }
 .wd-why { display: inline-flex; align-items: center; gap: .35em; font-weight: 700; font-size: .9em; color: var(--ink-soft); }
 .wd-why.warn { color: #b3321f; }
+/* how hard a writ is for the active hero's weapon (dangerFor in gear.js) */
+.hp .dg-easy { color: #2f6f3a; } .hp .dg-hard { color: #b3321f; } .hp .dg-grim { color: #8a1a10; font-weight: 700; }
+.hp .chip.dg-hard, .hp .chip.dg-grim { border-color: currentColor; }
 .hp .chips { display: flex; flex-wrap: wrap; gap: .35em; margin: .4em 0; }
 .hp .chips.mid { justify-content: center; }
 .hp ul.fx { list-style: none; margin: .4em 0; padding: 0; font-size: .93em; }

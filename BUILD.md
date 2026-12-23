@@ -54,7 +54,7 @@ get only small hooks, agreed in TEAMS.md.
 - `node tools/map-default.mjs <file | --proposal URL>` checks the file, prints what changes (tiles, ground, things, houses), and
   only with `--write` puts it into `src/build/default-map.json`, keeping the old file as `default-map.prev.json`.
   `--restore` brings the previous default back. New worlds start from `default-map.json`.
-- The owner alone decides the default. In Dev they can say "Change the world" in the chat, and their agent runs this command. Everyone may
+- Allen alone decides the default. In Dev he can say "Change the world" in the chat, and his agent runs this command. Everyone may
   build, but nobody else turns a map into the default.
 
 ## 4. Homestead (after 1 to 3)
@@ -66,7 +66,7 @@ things: only me, friends, or anyone visiting.
 ## 5. A switch for each world
 
 Each room has `build: on | off`. It is on in Dev, Staging and private or invited worlds, and off in public shared worlds until
-The owner decides. Homesteads work everywhere. When building is off, the start area simply shows the default map.
+Allen decides. Homesteads work everywhere. When building is off, the start area simply shows the default map.
 
 ## 6. Later: villages on free land (after 1 to 4)
 

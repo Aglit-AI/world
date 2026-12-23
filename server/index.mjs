@@ -84,7 +84,7 @@ export async function serve({ port = 8781, lan = false, root = GAME, hosts = [],
   const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, keepAliveTimeout: 5000 }, answer);
   server.on('clientError', (_e, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else socket.destroy(); });
   server.maxConnections = 1024;
-  const coop = attach(server, { lan, hosts, ...opts }), named = hosts.map((h) => h.toLowerCase());
+  const coop = attach(server, { lan, hosts, data: data ? path.resolve(data) : null, ...opts }), named = hosts.map((h) => h.toLowerCase());
   const names = () => [...named, ...(lan ? [...lanAddresses(), hostname().toLowerCase()] : [])];
   // live replies from Apple's model on this Mac, only when asked for and only for this computer; the released package has no _mac folder
   if (voice) attachVoice(server, { engine: (await import('./voice/_mac/apple.mjs')).apple({ log: opts.log || undefined }), hosts: names, log: opts.log || undefined });

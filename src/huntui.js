@@ -10,6 +10,7 @@ import {
   G, on, emit, setMode, clamp, clamp01, fmtInt, itemCount, refInfo, activeHeroId, weaponByUid, equippedBy, hashStr,
 } from './core.js';
 import { ELEMENTS, ELEMENT_IDS, HEROES, HERO_IDS, WEAPONS, ITEMS, RARITY, BIOMES } from './data.js';
+import { dangerFor } from './gear.js';
 import {
   HUNT_TUNE, HUNT_TEXT, HUNT_AREAS, HUNT_CAMPS, BEASTS, BEAST_IDS, TIER_NAMES, TIER_SHORT, MATS, GALL_TRADE, TOLLS, BLOWS, BLOW_NAMES, BLOW_TEXT,
   HUNT_WEAPONS, FORGE_TREE, LINE_NAMES, ARMOR_SLOTS, ARMOR_SLOT_NAMES, ARMOR_SETS, ARMOR_PIECES, ARMOR_UPGRADE, HUNT_TOOLS, BELT_ORDER, SUPPERS,
@@ -938,16 +939,22 @@ const quelledOf = (id) => numOr((sub('tally')[id] || EMPTY).quelled, 0);
 const nameKnown = (id) => shows(id, 'name') || quelledOf(id) > 0;
 const markOf = () => numOr(slice().mark, 1);
 function doneOf(id) { return sub('done')[id] || ((sub('posted').done || EMPTY)[id] ? { n: 1 } : null); }
+// Heroes have no levels: how hard a writ is depends on the weapon the active hero holds (dangerFor in gear.js).
+const DANGER_SHORT = { easy: 'Easy', fair: 'Fair', hard: 'Hard going', grim: 'Very dangerous' };
+function dangerOf(w) { return dangerFor(numOr(w && w.level, 1)); }
 function stateOf(id) {
+  const s = rawState(id), w = writOf(id);
+  return w ? Object.assign({}, s, { hardGoing: dangerOf(w).gap > 2 }) : s;
+}
+function rawState(id) {
   const s = W('writState', id);
   if (s && s.state) return s;
   const w = HUNTS[id];
   if (!w) return { state: 'open', reason: '', hardGoing: false };
   if (w.needs.mark > markOf()) return { state: 'locked', reason: TX.lockedMark(w.needs.mark), hardGoing: false };
   for (const d of w.needs.done || []) if (!doneOf(d)) return { state: 'locked', reason: TX.lockedDone(HUNTS[d].name), hardGoing: false };
-  return { state: doneOf(id) ? 'done' : 'open', reason: '', hardGoing: heroLevel() < w.level - TUNE.partyLevelNote };
+  return { state: doneOf(id) ? 'done' : 'open', reason: '', hardGoing: false };
 }
-function heroLevel() { let m = 1; for (const id of G.party.members) m = Math.max(m, G.party.heroes[id].level); return m; }
 function posted() { const l = W('postedWrits', G.time.day); return Array.isArray(l) ? l.filter((w) => w && BEASTS[w.beast]) : []; }
 function payOf(w, first) {
   const r = W('rewardsOf', w, first);
@@ -1268,7 +1275,7 @@ const thumb = (c) => '<svg class="wax" viewBox="0 0 24 24" aria-hidden="true"><p
 function noteHtml(w, extra) {
   const s = stateOf(w.id), r = runOf(), mine = r && r.writId === w.id, known = nameKnown(w.beast);
   return '<button class="note' + (P.sel.writ === w.id ? ' on' : '') + ' s-' + s.state + (mine ? ' mine' : '') + (w.hard ? ' hard' : '') + '" data-act="sel" data-arg="writ:' + esc(w.id) + '" style="--tilt:' + tilt(w.id, 1.5).toFixed(2) + 'deg">' +
-    thumb(s.state === 'locked' ? '#8d87a3' : elColor(BEASTS[w.beast].element)) + '<b>' + esc(w.name) + '</b><small>' + esc(known ? BEASTS[w.beast].short : '?') + ' · ' + LB.level + ' ' + w.level + '</small>' + (extra || '') +
+    thumb(s.state === 'locked' ? '#8d87a3' : elColor(BEASTS[w.beast].element)) + '<b>' + esc(w.name) + '</b><small>' + esc(known ? BEASTS[w.beast].short : '?') + ' · <span class="dg-' + dangerOf(w).tone + '">' + DANGER_SHORT[dangerOf(w).tone] + '</span></small>' + (extra || '') +
     (s.state === 'done' ? '<i class="tick" title="' + LB.done + '">' + icon('check') + '</i>' : s.state === 'locked' ? '<i class="tick">' + icon('lock', '#b9b4c8') + '</i>' : w.hours ? '<i class="tick" title="' + esc(TX.nightOnly) + '">' + icon('moon', '#c9b8ff') + '</i>' : '') + '</button>';
 }
 PAGES.writs = () => {
@@ -1291,7 +1298,7 @@ function writDetail(w) {
   const mod = MODIFIERS[w.mod], camp = HUNT_CAMPS[w.camp || B.camp], ground = placeOf(w.start), lit = !!sub('camps')[camp ? camp.id : ''], once = payOf(w, true), usual = payOf(w, false);
   const limit = mod && mod.set.limit ? mod.set.limit : w.limit, wicks = mod && mod.set.wicks ? mod.set.wicks : w.wicks;
   let h = '<div class="wd-top">' + beastCv(w.beast, known ? 'colour' : 'blot', 'wd-cv') + '<div><h3>' + esc(w.name) + '</h3><small class="wd-by">' + esc(LB.poster) + ' ' + esc(w.poster || TX.slateTitle) + '</small><div class="wd-beast">' + (known ? esc(B.name) : inked(3)) + '</div>' +
-    '<div class="chips">' + chip(icon('flame', '#6ff2e0'), TIER_NAMES[w.tier] || '') + chip('', LB.level + ' ' + w.level) + (w.hard ? chip(icon('storm', '#c18bff'), 'Hard-weather') : '') + '</div></div></div>';
+    '<div class="chips">' + chip(icon('flame', '#6ff2e0'), TIER_NAMES[w.tier] || '') + chip('', dangerOf(w).word, 'dg-' + dangerOf(w).tone) + (w.hard ? chip(icon('storm', '#c18bff'), 'Hard-weather') : '') + '</div></div></div>';
   if (w.brief) h += '<blockquote class="hand">' + esc(w.brief) + '</blockquote>';
   if (mod) h += '<div class="wd-mod">' + icon('storm', '#c18bff') + '<span><b>' + esc(mod.name) + '</b> ' + esc(mod.text) + '</span></div>';
   h += '<div class="wd-facts"><div><span>' + LB.where + '</span><b>' + esc(ground ? ground.name : '') + '</b><small>' + esc(biomeName(B.biome)) + '</small></div><div><span>' + LB.camp + '</span><b>' + esc(camp ? camp.name : '') + '</b>' + (camp && !lit ? '<small>' + esc(TX.firstFire(camp.name)) + '</small>' : '') + '</div>' +
@@ -1309,14 +1316,13 @@ function writDetail(w) {
   else if (s.state === 'locked') h += '<span class="wd-why">' + icon('lock', '#b9b4ac') + esc(s.reason || TX.cannot.locked) + '</span>';
   else if (r) h += '<span class="wd-why">' + icon('lock', '#b9b4ac') + LB.oneWrit + '</span>';
   else { const c = canTake(w.id); h += btn('take', w.id, s.state === 'done' ? TX.repeat : TX.accept, 'gold', c.ok ? false : c.reason) + (c.ok ? '' : '<span class="wd-why">' + esc(c.reason) + '</span>'); }
-  if (s.hardGoing && s.state !== 'locked') h += '<span class="wd-why warn">' + esc(TX.hardGoing) + '</span>';
+  if (s.hardGoing && s.state !== 'locked') h += '<span class="wd-why warn">' + esc(dangerOf(w).word) + '</span>';
   return h + '</div>';
 }
 function diffItems(a, b) { const out = []; for (const i of a || []) { let n = i[1]; for (const j of b || []) if (j[0] === i[0]) n -= j[1]; if (n > 0) out.push([i[0], n]); } return out; }
 function payChips(p) {
   let h = p.glint ? chip(icon('glint', '#ffc83a'), fmtInt(p.glint)) : '';
   if (p.starseeds > 0) h += chip(icon('starseed', '#c9b8ff'), String(p.starseeds));
-  if (p.xp > 0) h += chip(icon('xp', '#7be06a'), fmtInt(p.xp) + ' XP');
   for (const i of p.items || []) h += chip(itemIcon(i[0]), itemName(i[0]) + (i[1] > 1 ? ' ×' + i[1] : ''));
   return h;
 }
@@ -1397,7 +1403,7 @@ function weaponDetail(n) {
   h += '<p class="flavour">' + esc(w.desc) + '</p>';
   for (const i of own) {
     const by = equippedBy(i.uid);
-    h += '<div class="own">' + icon(w.type, rar(w.rarity)) + '<span>' + LB.level + ' ' + i.level + (by ? ' · ' + LB.wornBy + ' ' + esc(HEROES[by].name) : '') + '</span>' + (by === n.node.hero ? '' : btn('equip', n.node.hero + ':' + i.uid, LB.equip, 'sm')) + '</div>';
+    h += '<div class="own">' + icon(w.type, rar(w.rarity)) + '<span>' + (by ? LB.wornBy + ' ' + esc(HEROES[by].name) : esc(w.name)) + '</span>' + (by === n.node.hero ? '' : btn('equip', n.node.hero + ':' + i.uid, LB.equip, 'sm')) + '</div>';
   }
   if (locked) return h + '<div class="hp-btns hpin"><span class="wd-why">' + icon('lock', '#b9b4ac') + esc(nameKnown(x.beast) ? TX.quelled(B.short) + ': ' + TX.cannot.locked.toLowerCase() : TX.cannot.locked) + '</span></div>';
   const from = n.from ? weaponByUid(n.from) : null, parents = n.node.parents.map((id) => WEAPONS[id].name);
@@ -1439,7 +1445,7 @@ PAGES.harness = () => {
     ARMOR_SLOTS.forEach((slot) => {
       const id = 'ha_' + sid + '_' + slot, x = nodes[id], on = worn[slot] === id;
       if (on) n++;
-      cells += '<button class="piece s-' + x.state + (S.piece === id ? ' on' : '') + (on ? ' worn' : '') + '" data-act="sel" data-arg="piece:' + id + '" aria-label="' + esc(ARMOR_PIECES[id].name) + '" title="' + esc(ARMOR_PIECES[id].name) + '"><i>' + icon(slot, x.state === 'locked' ? '#c9c2dc' : s.colors.b) + '</i>' + (x.level > 0 ? '<b>' + x.level + '</b>' : x.state === 'locked' ? '<b class="lk">' + icon('lock', '#b9b4c8') + '</b>' : x.state === 'ready' ? '<b class="go"></b>' : '') + '</button>';
+      cells += '<button class="piece s-' + x.state + (S.piece === id ? ' on' : '') + (on ? ' worn' : '') + '" data-act="sel" data-arg="piece:' + id + '" aria-label="' + esc(ARMOR_PIECES[id].name) + '" title="' + esc(ARMOR_PIECES[id].name) + '"><i>' + icon(slot, x.state === 'locked' ? '#c9c2dc' : s.colors.b) + '</i>' + (x.level > 0 ? '' : x.state === 'locked' ? '<b class="lk">' + icon('lock', '#b9b4c8') + '</b>' : x.state === 'ready' ? '<b class="go"></b>' : '') + '</button>';
     });
     sets += '<div class="aset" style="--a:' + s.colors.a + ';--b:' + s.colors.b + ';--c:' + s.colors.c + '"><div class="aset-t"><b>' + esc(s.name) + '</b><small>' + esc(TIER_SHORT[s.tier]) + ' · ' + esc(nameKnown(s.beast) ? BEASTS[s.beast].short : '?') + '</small><span class="aset-n">' + '<i class="on"></i>'.repeat(n) + '<i></i>'.repeat(3 - n) + '</span></div><div class="aset-c">' + cells + '</div></div>';
   }
@@ -1456,7 +1462,7 @@ function pieceDetail(id, n, worn) {
   let cnt = 0; for (const k of ARMOR_SLOTS) if (ARMOR_PIECES[worn[k]] && ARMOR_PIECES[worn[k]].set === p.set) cnt++;
   let res = ''; for (const e in s.res) res += '<span class="res ' + (s.res[e] < 0 ? 'neg' : 'pos') + '">' + elIcon(e) + esc(elName(e)) + ' ' + signed(s.res[e]) + '</span>';
   const bonus = (need, b) => '<li class="' + (cnt >= need ? 'lit' : '') + '"><b>' + need + ' · ' + esc(b.name) + '</b> ' + esc(statText(b.stats)) + (Object.keys(b.stats || EMPTY).length ? '. ' : '') + esc(perkText(b.perks)) + '</li>';
-  let h = '<div class="det-head"><div class="det-ic" style="--rc:' + s.colors.b + '">' + icon(p.slot, s.colors.b) + '</div><div><div class="det-nm">' + esc(p.name) + '</div><small>' + esc(ARMOR_SLOT_NAMES[p.slot]) + ' · ' + esc(s.name) + (n.level ? ' · ' + LB.level + ' ' + n.level : '') + '</small></div></div>' +
+  let h = '<div class="det-head"><div class="det-ic" style="--rc:' + s.colors.b + '">' + icon(p.slot, s.colors.b) + '</div><div><div class="det-nm">' + esc(p.name) + '</div><small>' + esc(ARMOR_SLOT_NAMES[p.slot]) + ' · ' + esc(s.name) + (n.level ? ' · ' + (max ? 'Fully tempered' : n.level > 1 ? 'Tempered' : 'Forged') : '') + '</small></div></div>' +
     '<div class="det-st">DEF ' + def(lv) + (n.level && !max ? ' <span class="up">→ ' + def(lv + 1) + '</span>' : '') + '</div><div class="ress">' + res + '</div><ul class="fx sets">' + bonus(2, s.two) + bonus(3, s.three) + '</ul><p class="flavour">' + esc(s.desc) + '</p>';
   if (n.state === 'locked') return h + '<div class="hp-btns hpin"><span class="wd-why">' + icon('lock', '#b9b4ac') + esc(TX.cannot.locked) + '</span></div>';
   const cost = n.level ? (max ? null : n.cost || upCost(p, n.level)) : n.cost || p.cost, ok = affords(cost);

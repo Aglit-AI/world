@@ -33,6 +33,34 @@ the weapon in hand (it keeps its name history and colours) or builds it outright
 - **Wish list.** Pin a weapon or piece; its missing materials stay in a thin bar at the screen edge and tick down.
 - **Colours.** Every built weapon and piece can be recoloured for free from three swatches and a custom wheel.
 
+**Designing a weapon (NO WISHES).** Players design their own weapons as well as following the lines. Choose a type,
+then a head (blade, limbs, lens or head), a grip, and optionally a core and a finish. Each part is made from one
+material: 3 for a head, 2 for a grip, 1 for a core, 2 for a finish. The part decides shape, colour, element, reach,
+speed, the special move and a bonus stat; the materials' rarity decides the weapon's make, and so its strength, by
+the same ladder as the built-in weapons (a skyiron head, mask grip and lamp-oil core make an ember sword one step
+above the starter). Boss materials fit every type and add that boss's trait. The same choices always give the same
+weapon; the design is kept after forging (and after a break) so it can be forged again. Starseeds pay the Creator
+for custom looks and animations only: they never change strength, hit timing, reach or damage. Code:
+`src/gearparts.js` (pure rules) and `src/gearforge.js` (preview, forge).
+
+**Wear, care and breaking.** Only designed weapons wear; a hero's starting weapon and the weapons found in the world
+never do. Each hit that lands adds a little wear. A weapon lasts 1500 + 500 × rarity landed hits; steady fighting lands
+about 400 hits an hour, so the expected life is:
+
+| Rarity | Example make | Landed hits | Hours of steady fighting | Care (glint) |
+|---|---|---|---|---|
+| 1 | 3 | 2000 | about 5 | 20 |
+| 2 | 7 (the first design) | 2500 | about 6 | 40 |
+| 3 | 12 | 3000 | about 7½ | 60 |
+| 4 | 18 | 3500 | about 9 | 80 |
+| 5 | 24 | 4000 | about 10 | 100 |
+
+Plain warnings come at three quarters ("showing wear") and at nine tenths ("will break soon"). Caring for it at a forge
+or a camp costs the glint above and takes wear back to zero. A worn-out weapon keeps its full strength until the fight
+ends, then breaks: nothing breaks while the hero is in a fight, so never mid-combo, mid-parry or mid-finisher. Breaking
+gives back half of each material it was made from (at least one of each), puts the starting weapon back in the hero's
+hands and keeps the design. In a shared room the server must agree wear, breaks and refunds. Code: `src/gearwear.js`.
+
 **How lines play.** Type sets the base: sword parries on a well-timed block and ends its combo with a rising cut;
 bow charges for long reach; focus works at middle reach and leaves elemental marks; glaive sweeps wide and ends in a
 lunge. The line adds the rest: Warden steps add a plain bonus stat; Earth adds stagger and part-breaking; Sky adds
@@ -101,6 +129,12 @@ The room decides damage. `src/gearmath.js` holds pure functions (no DOM, no game
 (hero, weapon, armour, charms) into stats and damage; Together moves `server/rules.mjs` onto them. Until they
 switch, each hero still sends the same fields as before, with the fixed makes in place of the old levels, so shared
 rooms keep working.
+
+What is in it: `heroHit` (a hero's hit on an enemy, the same sum as `damageEnemy` in combat.js, with the client's
+0.95–1.05 roll passed in and clamped), `heroHitMax` (the largest that hit can be, for a quick server ceiling),
+`enemyHit` and `heroTaken` (an enemy's strike and the party ward), `shieldHit`, `defFactor`, `atkOfMake`,
+`rarityOfMake`, `wearBudget` and `wearAfter`. Nothing in it rolls dice or reads the game, so the server can repeat a
+reported number exactly. If combat.js changes its sum, gearmath.js changes in the same commit.
 
 ## 7. Open decisions for the coordinator
 

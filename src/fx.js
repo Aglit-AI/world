@@ -1880,6 +1880,7 @@ function listen() {
     if (G.env.wetness > 0.5 && rnd() < 0.5) pBurst(CEL, 3, 1, p.x, y + 0.08, p.z, 0.6, 1.2, 1.8, 0.25, 0.4, 0.08, 0.03, WHITE, col(SURF.water), 0.4, 12, -0.06, 0);
   });
   const tp = (x, z) => {                                        // 'teleport' and 'player:teleport' usually arrive together: once is enough
+    if (G.sys.travel && G.sys.travel.busy) return;              // one-click travel draws its own poof (src/move/teleport.js)
     if (clock - lastTpT < 0.6 && Math.abs(x - lastTpX) + Math.abs(z - lastTpZ) < 6) return;
     lastTpT = clock; lastTpX = x; lastTpZ = z;
     teleportFx(x, ground(x, z), z, col(K.goldLt), WHITE);

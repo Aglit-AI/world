@@ -1,4 +1,4 @@
-# Aglit World co-op protocol (version 1)
+# Aglit World co-op protocol (version 2)
 
 Wire format shared by `src/net/protocol.js` (constants, id tables, binary codecs; imported by both sides) and `server/`.
 All limits come from the game's own `data.js` / `core.js` through `server/rules.mjs`.
@@ -31,7 +31,7 @@ simulates a whole group. Shrine trials, NPCs, pick-ups, gather nodes and chests 
 
 `ws(s)://<the page's own host>/ws`. The `Origin` host and port must equal the `Host` header and be a loopback name (plus this machine's
 addresses with `--lan`, plus `hosts`). No extensions. Text frames are JSON objects with a `t` field; binary frames are snapshots.
-The first message must be `make`, `join` or `back`, within 15 s. One connection = one seat; open a new socket for the next room.
+The first message must be `any`, `make`, `join` or `back`, within 15 s. One connection = one seat; open a new socket for the next room.
 
 Close codes: `1000` left (seat freed at once) · `1001` server closing · `1008/1009` flood / too big · `4000` no room chosen ·
 `4001` this seat was opened somewhere else (do not reconnect) · `4002` removed by the one who looks after the room (barred for ten minutes) ·
@@ -45,9 +45,15 @@ open `roomsPerIp` rooms; more answer `no busy`.
 
 | t | fields | answer |
 |---|---|---|
-| `make` | `v` 1, `name`, `pass?` (≤ 32), `clock? {h, d}` (the opener's hour and day), + *me* | `welcome` or `no` |
-| `join` | `v`, `room` (any case, spaces and dashes ignored), `name`, `pass?`, + *me* | `welcome` or `no` |
+| `any` | `v` 2, `name`, `clock? {h, d}`, + *me* | `welcome` in a shared world, or `no` (`busy` when every world is full) |
+| `make` | `v` 2, `name`, `pass?` (≤ 32), `clock? {h, d}` (the opener's hour and day), + *me* | `welcome` or `no` |
+| `join` | `v`, `room` (any case, spaces and dashes ignored), `name`, `pass?`, `with?` (the inviter's `ticket`), + *me* | `welcome` or `no` |
 | `back` | `v`, `room`, `seat` (from `welcome`), `prof?`, `open?` | `welcome` or `no` |
+
+**Shared worlds (`any`).** The server picks the fullest open world where this address holds fewer than 4 seats, and opens a new one when
+none has space (within `maxRooms` and `roomsPerIp`). A shared world has nobody who looks after it: no `remove`, no `door`, `host` is -1.
+Strangers there exchange only `say` phrases and emotes; `chat` reaches only players who came by the same invite (`join` with `with`).
+Names are cleaned of markup and contact details. Hosted limits: 16 connections in all, 8 per world, 4 per address (IPv6 per /64), 3 worlds opened per address.
 
 *me* = `prof`, `open`, `hero` (hero id on the field), `x`, `z` (where the save puts the hero).
 * `prof`: one row per **unlocked** hero `{ id, lv, w: [weaponId, level] \| null, c: [relicId, level] \| null, s: [relicId, level] \| null, sk, ul }`
@@ -60,13 +66,13 @@ Room codes are 8 letters from `NET.CODE_ALPHABET`.
 
 ### `welcome`
 
-`{ v, room, lock, shut, you (slot 0–7), seat (secret, keep in sessionStorage), hold (ms), now (room clock ms), sandbox, at: [x,y,z], players: [card], env, owed: [kill | camp messages] }`
+`{ v, room, lock, shut, you (slot 0–7), seat (secret, keep in sessionStorage), hold (ms), now (room clock ms), sandbox, at: [x,y,z], players: [card], env, owed: [kill | camp messages], world (1 in a shared world), ticket (put in invite links as `with`) }`
 
 **The one who looks after the room** (`host`) may send `remove { p }` (closes that player with 4002 and bars their address for ten minutes) and
 `door { shut?, fresh? }`: `shut` 1 lets nobody new join (seated players and their `back` keep working), `fresh` 1 gives the room a new code so the old
 one stops working. Everyone hears `door { room, shut }`: keep the new code for `back`. 1 per second, shared with `remove`.
 
-*card* = `{ p slot, n name, l: [[heroIndex, level, weaponId | null]], h heroIndex, x, y, z, idle? 1 }`. After `welcome` come a `mob` for every group nearby.
+*card* = `{ p slot, n name, l: [[heroIndex, level, weaponId | null]], h heroIndex, x, y, z, idle? 1, f? 1 (came by the same invite as you) }`. After `welcome` come a `mob` for every group nearby.
 Everything known before a `welcome` (monsters, players) is to be thrown away: it always describes the whole state.
 
 ## 3. Snapshots (binary, 15 Hz)
@@ -89,7 +95,9 @@ Everything known before a `welcome` (monsters, players) is to be thrown away: it
 |---|---|---|---|
 | `prof` | `prof`, `open?` | `p`, `l` | 1/s, burst 5 |
 | `act` | `k` normal·charged·skill·ult·plunge, `i` chain index, `h` heroIndex, `y` yaw, `a? [x,y,z]` aim | same + `p`, to players within 180 m | 5/s, burst 10; skill and ult at least half their cooldown apart |
-| `chat` | `m` ≤ 140 characters | `p`, `m` (to the sender too) | 1 per 2 s, burst 5 |
+| `chat` | `m` ≤ 140 characters | `p`, `m` (to the sender too; in a shared world only to the same invite, else `no chat`) | 1 per 2 s, burst 5 |
+| `say` | `id` from `PHRASES` | `p`, `id` (the client shows its own words) | shared with `emote` |
+| `report` | `p` slot | nothing; enough reports from different players in a shared world remove that player (4002) and bar the address | 1/s, shared with `revive` |
 | `emote` | `id` from `EMOTES` | `p`, `id` | burst 3 |
 | `tp` | `why`, `x`, `z`, `p?` | `p`, `x`, `y`, `z` (snap, do not glide) | 1 per 2.5 s, burst 2 |
 | `revive` | `p` slot of a fallen player within 6 m | `p` who gets up, `by` (to everyone; the fallen one's own client stands its party up) | 1/s, burst 4 (shared with the next two) |
@@ -142,6 +150,34 @@ hero could do with every buff, a crit and the best reaction (more is cut, over 3
 **Rewards**: everyone whose accepted hits (shield included) landed in the last 90 s and who is within 150 m, or whose connection is down (they get it in `owed`).
 **HP** grows by half for every further player within 125 m, keeping the share that is left; it shrinks again only after a full heal.
 **Camps** appear at 95 m, come back after `camp.respawn`, partial kills are remembered. **Bosses** appear when a player whose `open` names them is near, for everyone.
+
+### Shared building in the start area (server/build.mjs, BUILD.md)
+
+Each room has its own land, copied from the default map on the room's first change and shaped with the home lot's land tools; tiles `n` 0–5, op coordinates in tile metres. A change in one room never reaches another room, a public world or the default map. An op is only data from the fixed list in
+`cleanOp` (src/build/map.js): `lift`, `shelf`, `ease`, `trail`, `pool`, `natural`, `slope`, `brook`. Anything else is refused; stray fields are dropped.
+
+| Client → server | Fields | Notes |
+|---|---|---|
+| `bld` | `open: 1 \| 0` | the build view opened or closed → `bldwho` to the room (on only where building is on and the player is within 48 m of the area) |
+| `bld` | `s: 1 \| 0` | a stroke starts or ends: one undo step |
+| `bld` | `n`, `op` | one change, within 48 m of the player → `bldset` to everyone in the same room |
+| `bld` | `want: 1` | send the whole map again (costs 10) |
+| `bldundo` | `redo: 0 \| 1` | undo or redo one of this player's own steps (costs 2) → `bldsteps` |
+
+| Server → client | Fields | Notes |
+|---|---|---|
+| `bldmap` | `rev, on, who: [slot], sets` | right after `welcome`, and again whenever the sender's view went wrong (refused, far, too fast) |
+| `bldset` | `by, rev, sets` | changed ground in this room; `by` is the builder's seat |
+| `bldwho` | `p, on` | someone opened or closed the build view |
+| `bldno` | `code, m` | refused: `off` (building is off in this world), `far`, `slow` (this player or room is too fast), `busy` (the server's building budget is spent), or a land reason |
+| `bldsteps` | `undo, redo` | whether this player has steps left to undo and redo |
+
+A set is `{ n, x0, z0, x1, z1, m, c }`: a rectangle of the tile in vertices with its packed heights and cells. Building is on in private rooms and on servers started with
+`sandbox` or `buildWorlds`, off in public shared worlds otherwise. Limits: 20 changes/s per player (burst 40), 60 per room (burst 120), and for the whole server
+150 ms of building work a second (burst 400 ms), charged with the measured time of each change; a change copies only the tiles it touches and their neighbours.
+Undo belongs to one player in one room (40 steps) and is forgotten on leaving or rejoining. While the server checks movement for a room, the start-area ground is
+that room's land (`buildScope` in rooms.mjs). Nothing is written to disk: a room's land and its last 10 versions live in memory until the room closes; the default
+map changes only through Allen's own export and `tools/map-default.mjs`.
 
 ## 6. Flows
 

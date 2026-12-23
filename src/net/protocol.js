@@ -7,7 +7,7 @@
 // =============================================================================
 import { HERO_IDS, ELEMENT_IDS, REACTIONS, STATUSES } from '../data.js';
 
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 export const NET = Object.freeze({
   PATH: '/ws',
   TICK_HZ: 15,              // server snapshots, and the rate a client sends its own state
@@ -34,9 +34,11 @@ export const ENEMY_STATES = ['idle', 'combat', 'windup', 'active', 'recover', 'r
 export const ACTION_KINDS = ['normal', 'charged', 'skill', 'ult', 'plunge'];
 /** Gestures. The client decides how each one looks; the server only knows the ids. */
 export const EMOTES = ['wave', 'lantern', 'cheer', 'bow', 'rest', 'point', 'puzzled', 'spark'];
+/** Ready-made phrases, the only words strangers in a shared world read. The client holds the wording. */
+export const PHRASES = ['hello', 'thanks', 'follow', 'wait', 'help', 'ready', 'nice', 'careful', 'here', 'bye'];
 
 export const HIT = Object.freeze({ CRIT: 1, HEAVY: 2, SHIELD: 4 });          // hit row flags
-export const PF = Object.freeze({ GROUNDED: 1, SPRINT: 2, COMBAT: 4, BUSY: 8, AWAY: 16 });   // player flags (BUSY: menu / dialogue, AWAY: tab hidden)
+export const PF = Object.freeze({ GROUNDED: 1, SPRINT: 2, COMBAT: 4, BUSY: 8, AWAY: 16, HOME: 32 });   // player flags (BUSY: menu / dialogue, AWAY: tab hidden, HOME: at their own house, seat kept)
 export const EF = Object.freeze({ AGGRO: 1, HIDDEN: 2, STUN: 4 });           // enemy flags
 export const NO_TARGET = 255;
 

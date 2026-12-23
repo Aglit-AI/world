@@ -1,0 +1,540 @@
+// =============================================================================
+// monsters/index.js - wild monsters that live before they fight (Monsters team, see MONSTERS.md).
+// They graze, hunt, sleep on the shared clock, warn you off their nests and squabble with their rivals.
+// In a fight they show a warning sign for every blow (src/timing answers by its kind), and each has
+// one weak point that rewards watching: break it for a stagger and its rarest material.
+// Small monsters are for one hero. Big ones grow 70% tougher for each friend within 40 m.
+// Each monster is an external enemy record (enemies.adopt), so combat, lock-on and the HUD see it.
+// Far monsters are not simulated, and their bodies are hidden (PERF: far things get simpler).
+// =============================================================================
+import { G, on, emit, heightAt, grant, enemyStats } from '../core.js';
+import { ITEMS } from '../data.js';
+import { spawn, shake } from '../fx.js';
+import { dangerWord } from '../gear.js';
+import { resolveCircle } from '../world.js';
+import * as heroes from '../net/heroes.js';
+import { MONSTERS, MONSTER_IDS, MATS, dayPart } from './kinds.js';
+import { build, nest } from './look.js';
+
+const SIM_NEAR = 230;         // closer than this, monsters live and have an enemy record
+const DROP_FAR = 270;         // further than this, the record is let go (it comes back on return)
+const SEE_SMALL = 120, SEE_BIG = 200, ANIM_NEAR = 70;
+const HELP_NEAR = 40;         // friends this close to a big monster's home make it tougher (TEAMS.md)
+const RETURN_S = 240;         // a fallen monster comes back after this long, once you are away
+const WARN_S = 1.6;           // how long a nest warning lasts before it attacks
+const ground = (x, z) => Math.max(heightAt(x, z), 0);
+const out = { x: 0, z: 0, hit: false };
+
+// what a big monster and its rival do when they meet (shown when you are near)
+const SQUABBLE = {
+  haybellow: 'A Haybellow rings its bell at a Thistlehop over the clover. The Thistlehop thumps back.',
+  cragwhistle: 'A Conebrisk tugs a twig from a Cragwhistle cairn. The Cragwhistle trills, scandalised.',
+  mossmantle: 'A Mossmantle shoos a Wickfrog off its lily pad. The Wickfrog croaks rudely.',
+  kilnhorn: 'A Cinderpip sneaks onto the Kilnhorn\'s warm rock. The Kilnhorn snorts sparks at it.',
+};
+
+let scene = null;
+const DEFS = {};              // kind id -> enemy def (enemyStats input)
+const homes = {};             // kind id -> { x, z, r, fixed, nest }
+const mons = [];              // every monster
+const squabbleT = {};         // big kind id -> seconds until it may squabble again
+let warnToastT = 0;
+
+// ---------------------------------------------------------------- setup -------------------------------------------------
+function makeDef(k) {
+  const s = k.stats;
+  return { id: 'mon_' + k.id, name: k.name, tag: k.big ? 'big monster' : 'monster', ai: 'external', external: true, element: 'none',
+    level: k.danger, hp: s.hp, atk: s.atk, def: s.def, poise: s.poise, radius: s.radius, height: s.height, xp: 0,
+    glint: k.big ? [40, 70] : [10, 18], resist: {}, shield: null, attacks: [], drops: [] };
+}
+function registerItems() {
+  for (const id in MATS) {
+    const m = MATS[id];
+    if (!ITEMS[id]) ITEMS[id] = { id, name: m.name, type: 'material', rarity: m.rarity, icon: m.icon, desc: m.desc, sell: m.rarity * 90, monster: m.monster };
+  }
+}
+/** Its home moved onto dry ground (or shallow water for waders), searched in a widening spiral. */
+function fixHome(k) {
+  const h = homes[k.id];
+  if (h.fixed) return;
+  const ok = (x, z) => heightAt(x, z) > (k.wades ? -0.4 : 0.3);
+  if (!ok(h.x, h.z)) {
+    for (let i = 1; i < 60; i++) {
+      const a = i * 2.4, r = i * 2.5, x = h.x + Math.cos(a) * r, z = h.z + Math.sin(a) * r;
+      if (ok(x, z)) { h.x = x; h.z = z; break; }
+    }
+  }
+  h.fixed = true;
+  if (h.nest) h.nest.position.set(h.x, ground(h.x, h.z), h.z);
+  for (const M of mons) if (M.k === k) placeAtHome(M);
+}
+function placeAtHome(M) {
+  const h = homes[M.k.id];
+  M.x = h.x + M.ox; M.z = h.z + M.oz; M.yaw = Math.random() * Math.PI * 2;
+  M.wx = M.x; M.wz = M.z;
+}
+function create(k, i) {
+  const a = (i / Math.max(1, k.count)) * Math.PI * 2, r = k.count > 1 ? 2.5 + i : 0;
+  const M = {
+    k, def: DEFS[k.id], idx: i, ox: Math.cos(a) * r, oz: Math.sin(a) * r, x: 0, z: 0, yaw: 0, wx: 0, wz: 0,
+    rig: build(k.id), e: null, phase: 'calm', act: 'graze', t: 0, actT: 0, move: null, tx: 0, tz: 0, spots: [],
+    weakHp: 0, weakMax: 0, broke: false, perfect: 0, helped: false, helpers: 0, gone: false, diedAt: 0, deadT: 0,
+    breath: Math.random() * 10, moved: 0, foe: null, fx: 0,
+  };
+  scene.add(M.rig.root);
+  placeAtHome(M);
+  return M;
+}
+
+// ---------------------------------------------------------------- the enemy record --------------------------------------
+function adopt(M) {
+  const es = enemyStats(M.def, M.def.level);
+  M.e = {
+    id: 0, defId: M.def.id, def: M.def, name: M.def.name, tag: M.def.tag, level: M.def.level, elite: false, boss: false, external: true,
+    x: M.x, y: ground(M.x, M.z), z: M.z, yaw: M.yaw, radius: M.def.radius, height: M.def.height, hover: 0, hp: es.maxHp, maxHp: es.maxHp, atk: es.atk, defense: es.def,
+    poise: M.def.poise, maxPoise: M.def.poise, shield: null, aura: { element: null, t: 0 }, reactT: 0, statuses: {}, staggerT: 0, knockX: 0, knockZ: 0,
+    hitFlash: 0, taunt: null, invuln: false, hidden: false, state: 'idle', stateT: 0, aggro: false, alive: true, removed: false,
+    campId: null, group: 'monsters', spawnX: M.x, spawnZ: M.z, mesh: null, _monster: M.k.id,
+  };
+  M.weakMax = M.weakHp = Math.round(es.maxHp * (M.k.big ? 0.14 : 0.22));
+  G.sys.enemies.adopt(M.e);
+}
+function release(M) { if (M.e && !M.e.removed && G.sys.enemies) G.sys.enemies.despawn(M.e); M.e = null; }
+const byEnemy = (en) => { for (const M of mons) if (M.e === en) return M; return null; };
+
+/** Where everyone who might fight it stands: this hero first, then friends. Counts helpers near a big monster's home. */
+const _f = [];
+function nearestFighter(M) {
+  _f.length = 0;
+  const p = G.player.pos, h = homes[M.k.id];
+  if (G.player.state !== 'dead') _f.push(p);
+  let n = 0;
+  try { for (const f of heroes.all()) if (f && f.pos && !f.dead) { _f.push(f.pos); if (Math.hypot(f.pos.x - h.x, f.pos.z - h.z) < HELP_NEAR) n++; } } catch (err) { /* not in a room */ }
+  M.helpers = n;
+  let best = null, bd = 1e9;
+  for (const q of _f) { const d = Math.hypot(q.x - M.x, q.z - M.z); if (d < bd) { bd = d; best = q; } }
+  return best ? { q: best, d: bd } : null;
+}
+/** Big monsters: more friends, more health; what is already taken stays taken. */
+function scaleForHelpers(M) {
+  if (!M.k.big || !M.e) return;
+  const base = enemyStats(M.def, M.def.level).maxHp, want = Math.round(base * (1 + 0.7 * M.helpers));
+  if (want === M.e.maxHp) return;
+  const f = M.e.hp / M.e.maxHp; M.e.maxHp = want; M.e.hp = Math.max(1, Math.round(want * f));
+}
+
+// ---------------------------------------------------------------- life before the fight ---------------------------------
+function setAct(M, act) { if (M.act !== act) { M.act = act; M.actT = 0; } }
+function wanderPick(M, r) {
+  const h = homes[M.k.id], a = Math.random() * Math.PI * 2, d = Math.random() * r;
+  M.wx = h.x + Math.cos(a) * d; M.wz = h.z + Math.sin(a) * d;
+}
+function nestWarn(M) {
+  // everyone of its kind near the nest stands up to warn you; a short while later they defend it
+  for (const o of mons) if (o.k === M.k && !o.gone && o.phase === 'calm') { setAct(o, 'warn'); o.yaw = Math.atan2(G.player.pos.x - o.x, G.player.pos.z - o.z); }
+  spawn('ring', { x: M.x, z: M.z, radius: M.k.big ? 6 : 3, speed: 8, dur: 0.6, width: 0.6 });
+  if (warnToastT <= 0) {
+    warnToastT = 12;
+    emit('toast', { text: (M.k.big ? 'The ' : 'A ') + M.k.name + ' ' + M.k.warn + '. You are close to its nest.', kind: 'warn', icon: 'boss' });
+  }
+}
+function calm(M, dt, pd) {
+  const k = M.k, h = homes[k.id], p = G.player.pos, alive = G.player.state !== 'dead';
+  const part = dayPart(k, G.time.hours || 12), nestD = Math.hypot(p.x - h.x, p.z - h.z);
+  const nestR = k.big ? 9 : 6;
+  M.actT += dt;
+  if (M.act === 'warn') {
+    M.yaw = turnTo(M.yaw, Math.atan2(p.x - M.x, p.z - M.z), 4 * dt);
+    if (!alive || nestD > nestR + 6) { setAct(M, 'graze'); return; }
+    if (M.actT > WARN_S) wake(M);
+    return;
+  }
+  if (M.act === 'squabble') {
+    const o = M.foe;
+    if (o && !o.gone) M.yaw = turnTo(M.yaw, Math.atan2(o.x - M.x, o.z - M.z), 4 * dt);
+    if (M.actT > 1.2 && M.actT - dt <= 1.2 && k.big) spawn('ring', { x: M.x, z: M.z, radius: 3.5, speed: 7, dur: 0.6, width: 0.5 });
+    if (M.actT > 5) { setAct(M, 'graze'); M.foe = null; wanderPick(M, h.r * 0.5); }
+    return;
+  }
+  if (M.act === 'meet') {              // walking to meet its rival halfway
+    const o = M.foe;
+    if (!o || o.gone || o.phase !== 'calm') { setAct(M, 'graze'); M.foe = null; return; }
+    const d = Math.hypot(o.x - M.x, o.z - M.z);
+    if (d < (k.big ? 5 : 3) + o.k.stats.radius) { setAct(M, 'squabble'); return; }
+    moveTo(M, M.wx, M.wz, k.stats.speed * 0.7, dt, h.r + 40);
+    if (M.actT > 25) { setAct(M, 'graze'); M.foe = null; }
+    return;
+  }
+  // you came too close to its nest
+  if (alive && nestD < nestR && pd < nestR + 6 && M.act !== 'sleep') { nestWarn(M); return; }
+  if (alive && M.act === 'sleep' && pd < 2.5) { setAct(M, k.big ? 'graze' : 'flee'); if (k.big) nestWarn(M); return; }
+  // small ones are skittish away from their nest; big ones want their space
+  if (alive && !k.big && pd < 7 && M.act !== 'sleep') setAct(M, 'flee');
+  if (alive && k.big && pd < 5 && M.act !== 'sleep') { nestWarn(M); return; }
+  if (M.act === 'flee') {
+    const ax = M.x - p.x, az = M.z - p.z, l = Math.hypot(ax, az) || 1;
+    moveTo(M, M.x + ax / l * 5, M.z + az / l * 5, k.stats.speed * 1.25, dt, h.r + 8);
+    if (M.actT > 2.5 && pd > 10) setAct(M, 'graze');
+    return;
+  }
+  if (part === 'asleep') {
+    if (M.act !== 'sleep') setAct(M, 'tobed');
+    if (M.act === 'tobed') {
+      const sx = h.x + M.ox * 0.6, sz = h.z + M.oz * 0.6;
+      if (Math.hypot(sx - M.x, sz - M.z) > 0.6) moveTo(M, sx, sz, k.stats.speed * 0.5, dt, h.r); else setAct(M, 'sleep');
+    }
+    return;
+  }
+  if (M.act === 'sleep' || M.act === 'tobed') setAct(M, 'graze');
+  // awake or at dusk: wander, eat, hunt little things, show off its dusk habit
+  if (M.act === 'pounce') {
+    if (M.actT < 0.45) moveTo(M, M.x + Math.sin(M.yaw) * 3, M.z + Math.cos(M.yaw) * 3, 7, dt, h.r);
+    else { spawn('dust', { x: M.x + Math.sin(M.yaw), z: M.z + Math.cos(M.yaw), radius: 0.8 }); setAct(M, 'graze'); }
+    return;
+  }
+  if (M.act === 'show') {             // the dusk habit, done where you can see it
+    M.fx -= dt;
+    if (M.fx <= 0) {
+      M.fx = k.big ? 3 : 2.2;
+      if (k.id === 'kilnhorn') spawn('ring', { x: M.x, z: M.z, radius: 4, speed: 3, dur: 1.6, width: 0.8 });
+      else spawn('ring', { x: M.x, z: M.z, radius: k.big ? 3 : 1.6, speed: 4, dur: 0.9, width: 0.3 });
+    }
+    if (M.actT > 7) setAct(M, 'graze');
+    return;
+  }
+  const dHere = Math.hypot(M.wx - M.x, M.wz - M.z);
+  if (dHere > 0.6) moveTo(M, M.wx, M.wz, k.stats.speed * (part === 'dusk' ? 0.45 : 0.35), dt, h.r);
+  else if (M.actT > 2 + (M.idx % 3)) {
+    setAct(M, 'graze');
+    const roll = Math.random();
+    if (part === 'dusk' && roll < 0.35) setAct(M, 'show');
+    else if (!k.big && roll < 0.25) { M.yaw += (Math.random() - 0.5) * 1.5; setAct(M, 'pounce'); }
+    else wanderPick(M, h.r);
+  }
+}
+/** A big monster now and then meets one of its rivals halfway and they squabble (most often at dusk). */
+function squabbles(dt) {
+  for (const id in squabbleT) {
+    squabbleT[id] -= dt;
+    if (squabbleT[id] > 0) continue;
+    const big = mons.find((m) => m.k.id === id && !m.gone && m.phase === 'calm');
+    squabbleT[id] = 40 + Math.random() * 40;
+    if (!big || big.act === 'sleep' || big.act === 'tobed' || big.act === 'warn') continue;
+    const dusk = dayPart(big.k, G.time.hours || 12) === 'dusk';
+    if (!dusk && Math.random() < 0.5) continue;
+    const small = mons.find((m) => m.k.id === big.k.rival && !m.gone && m.phase === 'calm' && m.act !== 'sleep' && m.act !== 'tobed' && m.act !== 'warn');
+    if (!small) continue;
+    const mx = (big.x + small.x) / 2, mz = (big.z + small.z) / 2;
+    big.foe = small; small.foe = big;
+    setAct(big, 'meet'); setAct(small, 'meet');
+    big.wx = mx; big.wz = mz; small.wx = mx; small.wz = mz;
+    const pd = Math.hypot(G.player.pos.x - mx, G.player.pos.z - mz);
+    if (pd < 45) emit('toast', { text: SQUABBLE[id], kind: 'good', icon: 'boss' });
+  }
+}
+
+// ---------------------------------------------------------------- the fight ---------------------------------------------
+function wake(M) {
+  if (!M.e || M.phase !== 'calm' || M.gone) return;
+  M.phase = 'chase'; M.t = 0; M.e.aggro = true; M.e.state = 'chase'; M.foe = null;
+  spawn('ring', { x: M.x, z: M.z, radius: M.k.big ? 7 : 3, speed: 12, dur: 0.5, width: 1 });
+  if (M.k.big) shake(0.2, 0.4);
+}
+function goHome(M) { M.phase = 'home'; M.t = 0; M.move = null; if (M.e) { M.e.aggro = false; M.e.state = 'idle'; M.e._atk = null; } }
+function pick(M, d) {
+  const names = Object.keys(M.k.moves);
+  let pool = names.filter((n) => M.k.moves[n].range >= d * 0.9 && n !== M.move);
+  if (!pool.length) pool = names.filter((n) => M.k.moves[n].range >= d * 0.9);
+  if (!pool.length) { let best = names[0]; for (const n of names) if (M.k.moves[n].range > M.k.moves[best].range) best = n; return best; }
+  return pool[(Math.random() * pool.length) | 0];
+}
+const laneW = (M) => M.k.big ? M.k.stats.radius * 2 : 1.4;
+function begin(M, name, tgt) {
+  const m = M.k.moves[name], e = M.e;
+  M.move = name; M.phase = 'windup'; M.t = 0;
+  M.yaw = Math.atan2(tgt.x - M.x, tgt.z - M.z);
+  const d = Math.min(Math.hypot(tgt.x - M.x, tgt.z - M.z), m.range);
+  M.tx = M.x + Math.sin(M.yaw) * d; M.tz = M.z + Math.cos(M.yaw) * d;
+  e._atk = { kind: m.kind, windup: m.windup, active: m.active, reach: m.range, radius: m.range };
+  e.state = 'windup'; e.stateT = 0;
+  const dur = m.windup, yaw = M.yaw, x = M.x, z = M.z, big = M.k.big;
+  if (m.shape === 'arc') spawn('telegraph', { x, z, shape: 'cone', yaw, radius: m.range, arc: 1.6, dur });
+  else if (m.shape === 'line') spawn('telegraph', { x, z, shape: 'line', yaw, length: m.range, width: laneW(M), dur });
+  else if (m.shape === 'circle' || m.shape === 'ring') spawn('telegraph', { x, z, shape: 'circle', radius: m.range, dur });
+  else if (m.shape === 'target') spawn('telegraph', { x: M.tx, z: M.tz, shape: 'circle', radius: big ? 3 : 2, dur });
+  else if (m.shape === 'leap') { const l = Math.min(d, 4); M.tx = x + Math.sin(yaw) * l; M.tz = z + Math.cos(yaw) * l; spawn('telegraph', { x: M.tx, z: M.tz, shape: 'circle', radius: m.range, dur }); }
+  else if (m.shape === 'rain') {
+    M.spots.length = 0;
+    const n = big ? 5 : 3;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, r = i === 0 ? 0 : 2.5 + Math.random() * 5;
+      const sx = tgt.x + Math.cos(a) * r, sz = tgt.z + Math.sin(a) * r;
+      M.spots.push({ x: sx, z: sz }); spawn('telegraph', { x: sx, z: sz, shape: 'circle', radius: 2.5, dur });
+    }
+  }
+}
+function strike(M) {
+  const m = M.k.moves[M.move], e = M.e, yaw = M.yaw, cb = G.sys.combat, big = M.k.big;
+  if (!cb) return;
+  const o = { dmg: m.dmg, element: 'none', knock: big ? 7 : 4, heavy: big, kind: m.kind };
+  const y = e.y;
+  if (m.shape === 'arc') cb.enemyAttack(e, { type: 'arc', x: M.x, z: M.z, yaw, range: m.range, arc: 1.6 }, o);
+  else if (m.shape === 'line') {
+    cb.enemyAttack(e, { type: 'line', x: M.x, z: M.z, yaw, length: m.range, width: laneW(M) }, o);
+    if (m.kind === 'beam') spawn('beam', { x: M.x, y: y + M.k.stats.height * 0.8, z: M.z, yaw, length: m.range, radius: 0.8, dur: 0.35 });
+    else if (m.kind === 'shoot') spawn('elemBurst', { x: M.x + Math.sin(yaw) * m.range * 0.6, y: y + 0.8, z: M.z + Math.cos(yaw) * m.range * 0.6, element: 'none', radius: 0.8 });
+    else spawn('dust', { x: M.x, z: M.z, radius: big ? 3 : 1 });
+  } else if (m.shape === 'circle') {
+    cb.enemyAttack(e, { type: 'circle', x: M.x, z: M.z, radius: m.range }, { ...o, grounded: m.kind === 'nova' });
+    if (m.kind === 'explode') spawn('elemBurst', { x: M.x, y: y + 1, z: M.z, element: 'none', radius: m.range });
+    else spawn('ring', { x: M.x, z: M.z, radius: m.range, speed: 18, dur: 0.4, width: 1.2 });
+    if (big) shake(0.25, 0.3);
+  } else if (m.shape === 'ring') {
+    cb.enemyAttack(e, { type: 'circle', x: M.x, z: M.z, radius: m.range }, { ...o, grounded: true });
+    spawn('ring', { x: M.x, z: M.z, radius: m.range, speed: 14, dur: 0.6, width: 2 }); shake(0.3, 0.4);
+  } else if (m.shape === 'target' || m.shape === 'leap') {
+    const r = m.shape === 'leap' ? m.range : (big ? 3 : 2);
+    cb.enemyAttack(e, { type: 'circle', x: M.tx, z: M.tz, radius: r }, o);
+    spawn('elemBurst', { x: M.tx, y: ground(M.tx, M.tz) + 0.5, z: M.tz, element: 'none', radius: r });
+  } else if (m.shape === 'rain') {
+    for (const s of M.spots) { cb.enemyAttack(e, { type: 'circle', x: s.x, z: s.z, radius: 2.5 }, o); spawn('pillar', { x: s.x, y: ground(s.x, s.z), z: s.z, radius: 1.2, height: 3, dur: 0.4 }); }
+  }
+}
+function stagger(M, sec) { M.phase = 'stagger'; M.t = 0; M.stunFor = sec; M.move = null; if (M.e) { M.e._atk = null; M.e.state = 'stagger'; } }
+
+function onHit(p) {
+  if (!p || p.target !== 'enemy' || !(p.amount > 0)) return;
+  const M = byEnemy(p.enemy);
+  if (!M || M.gone) return;
+  M.helped = true;
+  if (M.phase === 'calm') wake(M);
+  if (M.broke) return;
+  const hx = p.x !== undefined ? p.x : G.player.pos.x, hz = p.z !== undefined ? p.z : G.player.pos.z;
+  const fx = Math.sin(M.yaw), fz = Math.cos(M.yaw), dx = hx - M.x, dz = hz - M.z, l = Math.hypot(dx, dz) || 1;
+  const dot = (dx * fx + dz * fz) / l, high = G.player.pos.y > M.e.y + M.k.stats.height * 0.75;
+  const when = M.k.weak.when;
+  const open = when === 'behind' ? (dot < -0.35 || high)
+    : when === 'above' ? high
+    : when === 'low' ? (M.phase === 'recover' || M.phase === 'stagger')
+    : when === 'front' ? (M.phase === 'stagger' && dot > 0.3) : false;
+  if (!open) return;
+  M.weakHp -= p.amount;
+  M.flash = 0.25;
+  if (M.weakHp <= 0) breakWeak(M);
+}
+function breakWeak(M) {
+  M.broke = true; M.weakHp = 0;
+  M.rig.weak.scale.setScalar(0.55);
+  if (M.e) M.e.defense = Math.round(M.e.defense * 0.75);
+  stagger(M, M.k.big ? 3 : 2.2);
+  spawn('elemBurst', { x: M.x, y: (M.e ? M.e.y : 0) + M.k.stats.height, z: M.z, element: 'none', radius: M.k.big ? 3 : 1.5 });
+  shake(M.k.big ? 0.4 : 0.15, 0.4);
+  emit('toast', { text: 'You hit its ' + M.k.weak.part + '! The ' + M.k.name + ' reels.', kind: 'good', icon: 'boss' });
+}
+function onParry(p) {
+  if (!p) return;
+  const M = byEnemy(p.enemy);
+  if (!M || M.gone) return;
+  M.helped = true;
+  if (p.perfect) M.perfect++;
+  // a parried blow leaves it dizzy for a moment: the time to go for its weak point
+  if (M.phase === 'windup' || M.phase === 'active') stagger(M, (M.k.big ? 1.2 : 1.6) + (p.perfect ? 0.6 : 0));
+}
+
+function die(M) {
+  M.phase = 'dead'; M.deadT = 0; M.gone = true; M.diedAt = G.time.now;
+  if (M.e) { M.e.alive = false; M.e.hp = 0; M.e._atk = null; }
+  if (M.k.big) shake(0.4, 0.6);
+  const near = Math.hypot(G.player.pos.x - M.x, G.player.pos.z - M.z) < HELP_NEAR;
+  if (!M.helped && !near) return;
+  const mats = M.k.mats;
+  grant(mats[0].id, mats[0].n, 'monsters');
+  grant(mats[1].id, mats[1].n, 'monsters');
+  const rare = M.broke || (M.k.big && M.perfect >= 3);
+  if (rare) grant(mats[2].id, mats[2].n, 'monsters');
+  const hint = M.k.big ? 'Break ' + M.k.weak.text + ', or parry it perfectly three times, for its ' + mats[2].name + '.'
+    : 'Break ' + M.k.weak.text + ' for its ' + mats[2].name + '.';
+  emit('toast', { text: 'The ' + M.k.name + ' gives up and scampers off. ' + (rare ? 'It left its ' + mats[2].name + '!' : hint), kind: 'good', icon: 'boss' });
+  emit('monster:fallen', { id: M.k.id, big: M.k.big, broke: M.broke, helpers: M.helpers });
+  emit('save:request', {});
+}
+
+function fight(M, dt, pd) {
+  const k = M.k, e = M.e, h = homes[k.id];
+  if (!e.alive) { die(M); return; }
+  if (M.phase === 'home') {
+    const hd = Math.hypot(h.x + M.ox - M.x, h.z + M.oz - M.z);
+    if (hd > 0.8) moveTo(M, h.x + M.ox, h.z + M.oz, k.stats.speed, dt, h.r + 30);
+    e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.2 * dt);
+    if (hd <= 0.8 && e.hp >= e.maxHp) { M.phase = 'calm'; setAct(M, 'graze'); M.broke = false; M.weakHp = M.weakMax; M.perfect = 0; M.rig.weak.scale.setScalar(1); e.defense = enemyStats(M.def, M.def.level).def; }
+    return;
+  }
+  scaleForHelpers(M);
+  const t = nearestFighter(M), leash = h.r + 25;
+  if (!t || t.d > leash + 15 || Math.hypot(M.x - h.x, M.z - h.z) > leash + 5) { goHome(M); return; }
+  if (M.phase === 'stagger') { if (M.t > M.stunFor) { M.phase = 'chase'; M.t = 0; e.state = 'chase'; } return; }
+  if (e.staggerT > 0) { e.staggerT = 0; stagger(M, 1.4); return; }
+  const m = M.move && k.moves[M.move];
+  if (M.phase === 'chase') {
+    M.yaw = turnTo(M.yaw, Math.atan2(t.q.x - M.x, t.q.z - M.z), 3 * dt);
+    const reach = k.big ? 7 : 3;
+    if (M.t > (k.big ? 0.9 : 0.7) && (t.d < reach || M.t > 2.4)) { begin(M, pick(M, t.d), t.q); return; }
+    if (t.d > reach - 1) moveTo(M, t.q.x, t.q.z, k.stats.speed, dt, leash);
+  } else if (M.phase === 'windup') {
+    if (m.shape === 'arc' || m.shape === 'circle') M.yaw = turnTo(M.yaw, Math.atan2(t.q.x - M.x, t.q.z - M.z), 1.2 * dt);
+    if (M.t >= m.windup) { M.phase = 'active'; M.t = 0; e.state = 'active'; e.stateT = 0; if (m.shape !== 'leap' && m.kind !== 'swoop' && m.kind !== 'lunge') strike(M); }
+  } else if (M.phase === 'active') {
+    if (m.kind === 'lunge') moveTo(M, M.x + Math.sin(M.yaw) * 30, M.z + Math.cos(M.yaw) * 30, m.range / m.active, dt, leash);
+    else if (m.shape === 'leap' || m.kind === 'swoop') moveTo(M, M.tx, M.tz, Math.hypot(M.tx - M.x, M.tz - M.z) / Math.max(0.05, m.active - M.t) + 1, dt, leash);
+    if (M.t >= m.active) {
+      if (m.kind === 'lunge' || m.shape === 'leap' || m.kind === 'swoop') strike(M);    // lands at the end of the rush
+      M.phase = 'recover'; M.t = 0; e.state = 'recover'; e._atk = null;
+    }
+  } else if (M.phase === 'recover') {
+    if (M.t >= m.recover) { M.phase = 'chase'; M.t = 0; e.state = 'chase'; }
+  }
+}
+
+// ---------------------------------------------------------------- moving ------------------------------------------------
+function turnTo(a, b, k) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + Math.max(-k, Math.min(k, d)); }
+function moveTo(M, x, z, sp, dt, leash) {
+  const dx = x - M.x, dz = z - M.z, l = Math.hypot(dx, dz);
+  if (l < 0.05) return;
+  const s = Math.min(l, sp * dt), h = homes[M.k.id];
+  let nx = M.x + dx / l * s, nz = M.z + dz / l * s;
+  const hd = Math.hypot(nx - h.x, nz - h.z);
+  if (hd > leash) { nx = h.x + (nx - h.x) / hd * leash; nz = h.z + (nz - h.z) / hd * leash; }
+  if (heightAt(nx, nz) < (M.k.wades ? -1.2 : -0.3)) return;
+  const r = resolveCircle(nx, nz, M.k.stats.radius, out);
+  if (r && r.hit) { nx = r.x; nz = r.z; }
+  M.moved += Math.hypot(nx - M.x, nz - M.z);
+  M.x = nx; M.z = nz;
+  if (M.phase !== 'active' && M.phase !== 'windup') M.yaw = turnTo(M.yaw, Math.atan2(dx, dz), (M.act === 'flee' ? 8 : 4) * dt);
+}
+
+// ---------------------------------------------------------------- drawing -----------------------------------------------
+function pose(M, dt, pd) {
+  const rig = M.rig, k = M.k, see = k.big ? SEE_BIG : SEE_SMALL;
+  rig.root.visible = pd < see && !(M.gone && M.deadT > 3.5);
+  if (!rig.root.visible) return;
+  const y = ground(M.x, M.z);
+  rig.root.position.set(M.x, y, M.z);
+  rig.root.rotation.set(0, M.yaw, 0);
+  rig.root.scale.set(1, 1, 1);
+  if (pd > ANIM_NEAR && M.phase === 'calm') return;            // far: stand still, no limb work
+  const walking = M.moved > 0.002;
+  M.breath += dt * (walking ? 9 : M.act === 'sleep' ? 1 : 2.5);
+  const m = M.move && k.moves[M.move];
+  const w = M.phase === 'windup' && m ? Math.min(1, M.t / m.windup) : 0;
+  // the warning sign: its tell part swells and glows through the windup
+  const base = rig.tellMat.userData.base !== undefined ? rig.tellMat.userData.base : (rig.tellMat.userData.base = rig.tellMat.emissiveIntensity);
+  rig.tellMat.emissiveIntensity = base + w * 1.6 + (M.act === 'warn' ? 0.6 + 0.4 * Math.sin(M.breath * 6) : 0);
+  if (!M.broke || rig.tell !== rig.weak) rig.tell.scale.setScalar(1 + 0.35 * w);
+  if (M.flash > 0) { M.flash -= dt; rig.weak.scale.setScalar((M.broke ? 0.55 : 1) * (1 + 0.2 * M.flash / 0.25)); }
+  // legs and hops
+  for (let i = 0; i < rig.legs.length; i++) rig.legs[i].rotation.x = walking ? Math.sin(M.breath + i * (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI / 2 : 0)) * 0.5 : 0;
+  if (!k.big && walking && (M.act === 'flee' || M.act === 'pounce' || M.phase === 'chase')) rig.root.position.y += Math.abs(Math.sin(M.breath * 0.8)) * 0.35;
+  if (rig.tail) rig.tail.rotation.y = Math.sin(M.breath * 0.7) * 0.25;
+  rig.head.rotation.x = 0;
+  // moods
+  if (M.act === 'sleep' && M.phase === 'calm') {
+    rig.root.scale.set(1, 0.82, 1);
+    rig.head.rotation.x = 0.4;
+    if (k.id === 'conebrisk') rig.head.scale.setScalar(0.01); else if (rig.head.scale.x < 1) rig.head.scale.setScalar(1);
+  } else if (rig.head.scale.x < 1) rig.head.scale.setScalar(1);
+  if (M.act === 'squabble') rig.root.position.y += Math.abs(Math.sin(M.actT * 7)) * (k.big ? 0.25 : 0.4);
+  if (M.act === 'warn') rig.root.position.y += Math.abs(Math.sin(M.actT * 9)) * (k.big ? 0.1 : 0.2);
+  if (M.act === 'graze' && !walking && M.phase === 'calm') rig.head.rotation.x = 0.35 + 0.1 * Math.sin(M.breath);
+  if (rig.ears) for (const ear of rig.ears) ear.rotation.x = (M.move === 'kick' && w > 0) ? -1.3 * w : M.act === 'warn' ? 0.3 : 0;
+  if (rig.cheeks) for (const c of rig.cheeks) c.scale.setScalar(M.move === 'tongue' && w > 0 ? 1 + 1.2 * w : 1);
+  if (rig.neck) rig.neck.rotation.x = M.move === 'stab' ? (M.phase === 'windup' ? -0.5 * w : M.phase === 'active' ? 0.7 : M.phase === 'recover' ? 0.5 : 0) : (M.act === 'graze' && !walking ? 0.6 : 0);
+  if (M.phase === 'windup' && m && m.kind === 'lunge') rig.root.rotation.x = -0.08 * w;
+  if (M.phase === 'active' && m && m.kind === 'spin') rig.root.rotation.y = M.yaw + M.t / m.active * Math.PI * 2;
+  if ((M.phase === 'active' && m && (m.shape === 'leap' || m.kind === 'swoop'))) rig.root.position.y += Math.sin(Math.min(1, M.t / m.active) * Math.PI) * (k.big ? 3 : 1.4);
+  if (M.phase === 'stagger') rig.root.rotation.z = Math.sin(M.t * 10) * 0.08;
+  if (M.phase === 'dead') { rig.root.rotation.z = Math.min(1.5, M.deadT * 1.5); rig.root.position.y -= Math.min(1, M.deadT * 0.3) * (k.big ? 1.5 : 0.5); }
+}
+
+// ---------------------------------------------------------------- frame -------------------------------------------------
+function tick(M, dt) {
+  const p = G.player.pos, pd = Math.hypot(p.x - M.x, p.z - M.z);
+  M.moved = 0;
+  if (M.gone) {
+    M.deadT += dt;
+    if (M.e && M.deadT > 3.5) release(M);
+    if (G.time.now - M.diedAt > RETURN_S && pd > 100) { M.gone = false; M.phase = 'calm'; setAct(M, 'graze'); M.broke = false; M.perfect = 0; M.helped = false; M.rig.weak.scale.setScalar(1); M.rig.root.rotation.set(0, 0, 0); placeAtHome(M); }
+    pose(M, dt, pd);
+    return;
+  }
+  const busy = M.phase !== 'calm';
+  if (!busy && pd > DROP_FAR) { if (M.e) release(M); M.rig.root.visible = false; return; }
+  if (!M.e) { if (pd < SIM_NEAR && G.mode === 'play' && G.sys.enemies) adopt(M); else { M.rig.root.visible = false; return; } }
+  M.t += dt;
+  if (M.phase === 'calm') {
+    calm(M, dt, pd);
+    if (M.e && M.e.hp < M.e.maxHp && M.e.alive && M.phase === 'calm') wake(M);       // something hurt it
+    if (M.e && !M.e.alive) die(M);
+  } else fight(M, dt, pd);
+  const e = M.e;
+  if (e && !e.removed) { e.x = M.x; e.z = M.z; e.y = ground(M.x, M.z); e.yaw = M.yaw; e.stateT += dt; if (M.phase === 'calm') e.state = M.act === 'sleep' ? 'sleep' : 'idle'; }
+  pose(M, dt, pd);
+}
+
+// ---------------------------------------------------------------- public ------------------------------------------------
+/** For hunts and the map: { id, name, region, home: { x, z }, big } for every kind. */
+export function list() {
+  return MONSTER_IDS.map((id) => { const k = MONSTERS[id], h = homes[id] || k.home; return { id, name: k.name, region: k.region, home: { x: h.x, z: h.z }, big: k.big }; });
+}
+/** A card's worth of words about one kind: its look, habits, warning signs and weak point. */
+export function card(id) {
+  const k = MONSTERS[id];
+  if (!k) return null;
+  return { name: k.name, danger: dangerWord(k.danger), big: k.big, look: k.look, habits: k.habits, warn: k.warn, weak: k.weak.text,
+    tells: Object.keys(k.moves).map((n) => ({ move: n, kind: k.moves[n].kind, tell: k.moves[n].tell })), mats: k.mats.map((m) => m.name) };
+}
+export const info = () => mons.map((M) => ({ id: M.k.id, x: Math.round(M.x), z: Math.round(M.z), phase: M.phase, act: M.act, gone: M.gone, broke: M.broke, hp: M.e ? M.e.hp : 0, maxHp: M.e ? M.e.maxHp : 0 }));
+/** Testing (Try things panel or console): bring a kind's whole home next to you, wake one, make a squabble. */
+export const debug = {
+  bring(id) {
+    const k = MONSTERS[id]; if (!k) return 'unknown monster';
+    const p = G.player.pos, yaw = G.player.yaw || 0, d = k.big ? 22 : 14;
+    const h = homes[id]; h.x = p.x + Math.sin(yaw) * d; h.z = p.z + Math.cos(yaw) * d; h.fixed = false;
+    for (const M of mons) if (M.k === k) { release(M); M.gone = false; M.phase = 'calm'; setAct(M, 'graze'); M.broke = false; M.rig.weak.scale.setScalar(1); M.rig.root.rotation.set(0, 0, 0); }
+    fixHome(k);
+    return k.name + ' brought near you';
+  },
+  wake(id) { for (const M of mons) if (M.k.id === id && M.e) { wake(M); return true; } return false; },
+  squabble(id) { if (id in squabbleT) squabbleT[id] = 0; },
+  hurt(id, f) { for (const M of mons) if (M.k.id === id && M.e) M.e.hp = Math.max(1, Math.round(M.e.maxHp * f)); },
+};
+
+export function init(ctx) {
+  scene = ctx.scene;
+  registerItems();
+  for (const id of MONSTER_IDS) {
+    const k = MONSTERS[id];
+    DEFS[id] = makeDef(k);
+    homes[id] = { x: k.home.x, z: k.home.z, r: k.home.r, fixed: false, nest: nest(id) };
+    homes[id].nest.visible = false;
+    scene.add(homes[id].nest);
+    if (k.big) squabbleT[id] = 20 + Math.random() * 30;
+    for (let i = 0; i < k.count; i++) mons.push(create(k, i));
+  }
+  on('hit', onHit);
+  on('defence:parry', onParry);
+  on('enemy:despawn', (p) => { const M = p && byEnemy(p.enemy); if (M) M.e = null; });
+  on('game:start', () => { for (const M of mons) { release(M); M.gone = false; M.phase = 'calm'; setAct(M, 'graze'); placeAtHome(M); } });
+}
+
+export function update(dt) {
+  if (!(dt > 0) || !scene || !G.player || !G.time) return;
+  warnToastT -= dt;
+  const p = G.player.pos;
+  for (const id of MONSTER_IDS) {
+    const h = homes[id], d = Math.hypot(p.x - h.x, p.z - h.z);
+    if (!h.fixed && d < SIM_NEAR + 40) fixHome(MONSTERS[id]);
+    h.nest.visible = h.fixed && d < (MONSTERS[id].big ? SEE_BIG : SEE_SMALL);
+  }
+  squabbles(dt);
+  for (const M of mons) tick(M, dt);
+}

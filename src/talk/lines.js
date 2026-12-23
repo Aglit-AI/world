@@ -25,6 +25,6 @@ export const LINES = {
     off: 'I would rather not. Next subject, please.', busy: 'One moment. I am measuring.', lost: 'I lost my place. Please repeat the question.' },
   tock: { ask: ['What is in the jars?', 'How does the Stormbrolly work?', 'What happened to the third roof?'],
     off: 'Boring! And rude. Mostly boring.', busy: 'Not now, something is humming that should not hum.', lost: 'I had the answer right here. It was RIGHT here.' },
-  maren: { ask: ['What are you growing?', 'What was Sorrel like when she was small?', 'How do you stay so calm?'],
+  maren: { ask: ['What are you growing?', 'What was Sorrel like when he was small?', 'How do you stay so calm?'],
     off: 'Let us leave that one in the ground.', busy: 'A moment. This one needs water first.', lost: 'Forgive me, my mind wandered off among the ferns.' },
 };

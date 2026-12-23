@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import {
   G, C, on, emit, clamp, clamp01, lerp, angleDelta, distSq2, dist2, inArc, inLine, makeRng, rand, heightAt, slopeAt, waterDepthAt,
-  heroStats, activeHeroId, anyHeroAlive, addBuff, grant, grantPartyXp, checkCond, defFactor, weaponByUid, maxStamina, yawTo,
+  heroStats, activeHeroId, anyHeroAlive, addBuff, grant, checkCond, defFactor, weaponByUid, maxStamina, yawTo,
 } from './core.js';
 import { HEROES, WEAPONS, ELEMENT_IDS, WEATHER, WAYPOINT_MAP } from './data.js';
 import { toonMat, glowMat, addOutline, instancedOutline, part, mergeGeometries } from './toon.js';
@@ -1901,7 +1901,7 @@ function complete() {
   const s = slice(), w = R.writ, id = run.beastId, time = Math.round(run.t * 10) / 10, first = w.posted ? !s.posted.done[w.id] : !s.done[w.id];
   // trophy writs pay their extra only when enough parts broke
   const plain = R.set.breaks && run.breaks < R.set.breaks;
-  const pay = gearCall('rewardsOf', w, first, run.breaks) || { glint: w.rewards ? w.rewards.glint : 0, starseeds: 0, xp: R.lvl.xp, items: (w.rewards && w.rewards.items) || [] };
+  const pay = gearCall('rewardsOf', w, first, run.breaks) || { glint: w.rewards ? w.rewards.glint : 0, starseeds: 0, xp: 0, items: (w.rewards && w.rewards.items) || [] };
   // reward rolls: one for the writ and one for every part that came off (HUNT.md 7.6; the validator counts about four)
   const before = Object.assign({}, run.got);
   for (let i = 0; i <= run.breaks; i++) gleanRoll('reward', 0);
@@ -1910,7 +1910,7 @@ function complete() {
   for (const [ref, n] of pay.items || []) { grant(ref, n, 'hunt'); items[ref] = (items[ref] || 0) + n; }
   if (pay.glint > 0) grant('glint', pay.glint, 'hunt');
   if (pay.starseeds > 0) grant('starseeds', pay.starseeds, 'hunt');
-  if (pay.xp > 0) grantPartyXp(pay.xp);
+  // heroes have no levels (GEAR.md): a hunt pays in glint, starseeds and parts, never xp
   // tally, best time, stamps
   const t = tallyOf(s, id), scale = run.beast.scale;
   t.quelled++;

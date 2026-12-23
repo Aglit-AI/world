@@ -113,13 +113,13 @@ export function createLink(on) {
     on.closed(!was ? m.m || 'The server said no.' : m.code === 'seat' ? 'Your place in room ' + room + ' was given up, but the room is still open. Join it again.'
       : m.code === 'room' ? 'The room has closed. You are back in your own world.' : m.m || 'The server said no.', m.code, room);
   }
-  function over(text) { writeSeat(null); shut(); set('off'); on.closed(text); }
+  function over(text, code) { writeSeat(null); shut(); set('off'); on.closed(text, code); }
   function ended(code) {
     clearTimeout(pingT);
     if (quiet) return;
     if (code === 1000) { over('You left the room.'); return; }
-    if (code === 4001) { over('This seat was opened in another window.'); return; }
-    if (code === 4002) { over('The player who looks after the room has sent you away. You are back in your own world.'); return; }
+    if (code === 4001) { over('This seat was opened in another window.', 'other'); return; }
+    if (code === 4002) { over('You were sent out of this room. You are back in your own world.', 'removed'); return; }
     if (code === 4003) { over('The room closed your connection. You are back in your own world.'); return; }
     if (code === 4004) { over('Nobody played in the room for a long time, so it closed. You are back in your own world.'); return; }
     if (!hello || hello.t !== 'back') { over('No game server answers here. You can keep playing on your own.'); return; }

@@ -188,7 +188,7 @@ try {
   check('another version is told to reload', no3.code === 'version');
   const wb = await B.enter({ t: 'join', room: wa.room.slice(0, 3).toLowerCase() + ' ' + wa.room.slice(3), pass: 'lamp oil' });
   check('second player joins with a hand-typed code', wb && wb.t === 'welcome' && wb.you === 1 && wb.players.length === 2);
-  check('names are plain, cleaned and unique', wa.players[0].n === 'Ada <b>' && wb.players[1].n === 'Ada <b> 2', wb.players.map((p) => p.n).join(' / '));
+  check('names are plain, cleaned and unique', wa.players[0].n === 'Ada b' && wb.players[1].n === 'Ada b 2', wb.players.map((p) => p.n).join(' / '));
   A.path = circle(-18, 316, 5, 0); B.path = circle(-18, 316, 5, 2);
   await wait(900);
   const seen = B.others.get(0);

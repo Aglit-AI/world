@@ -251,9 +251,18 @@ registerCostume(dressFolk);
 let build = null;
 /** player.js hands over its buildHumanoid (importing it here would go round in a circle). */
 export function useBuilder(fn) { build = fn; }
+// Important people (the first-quest Creator) have a costume of their own, like the heroes, instead of a FOLK entry. Their module
+// registers a maker here: maker(model, buildHumanoid) -> Humanoid. tools/validate.mjs reads these calls, so keep the id a literal.
+const OWN = {}, _told = new Set();
+export function registerVillager(id, maker) { OWN[id] = maker; }
+/** True when this NPC id has an anime body (a FOLK entry or its own costume). */
+export function hasAnimeBody(id) { return !!(FOLK[id] || OWN[id]); }
 const _f = new THREE.Frustum(), _m = new THREE.Matrix4(), _s = new THREE.Sphere(); let _fAt = -1, _busy = null; const _near = { f: -1, d: 1e9, h: null, pick: null };   // bodies are made one at a time, nearest first, so a hero never waits behind the whole village
 export function buildVillager(id, model) {
-  const F = FOLK[id]; if (!F || !build) return null;
+  if (OWN[id] && build) return OWN[id](model, build);
+  const F = FOLK[id];
+  if (!F) { if (!_told.has(id)) { _told.add(id); console.error('[villagers] "' + id + '" has no anime body: add FOLK.' + id + ' in src/anime/villagers.js or registerVillager(\'' + id + '\', …). Showing the plain figure.'); } return null; }
+  if (!build) return null;
   const B = BASE[F.base], h = build(Object.assign({}, model, { height: B.tall, extras: (model.extras || []).filter((x) => x === 'lantern') }), { npc: true }), k = model.height / B.tall;
   h.root.scale.setScalar(k); h.rig.visible = false;
   const step = h.update; let asked = false, age = 0, acc = 0, seen = true, waited = 0;

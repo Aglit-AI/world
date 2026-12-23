@@ -88,6 +88,7 @@ export const ITEMS_HOME = [
   E(83, 'wagon', 'Hay Wagon', 'show', 'cart wheels', { box: [0.95, 1.25], size: [1.0, 1.4], h: 1.5, top: 0.8, cost: { glint: 700, items: [['meadow_wheat', 6]] } }),
   E(84, 'bramble_keepsake', "Bramblemaw's Root", 'show', 'boss trophy', { r: 0.4, size: [0.5, 0.5], h: 1.7, cond: { bossDefeated: 'bramblemaw', text: 'Defeat Bramblemaw' } }),
   E(85, 'noctyra_keepsake', "Noctyra's Ember", 'show', 'boss trophy star night glow', { r: 0.4, size: [0.5, 0.5], h: 1.9, light: [1.45, 3], glow: 'lilac', cond: { bossDefeated: 'noctyra', text: 'Defeat Noctyra' } }),
+  E(86, 'drowned_bell', 'Drowned Hand-bell', 'show', 'bell bronze lake keepsake willow', { r: 0.3, size: [0.4, 0.4], h: 1.4, cond: { flag: 'bellmother_sung', text: 'Help the Bell Mother finish her song' } }),
 ];
 // a renamed item or boss must never lock a pattern: then it is simply known
 for (const e of ITEMS_HOME) {

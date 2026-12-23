@@ -22,7 +22,7 @@ export function whyNot() {
 export function goHome() {
   const no = whyNot(); if (no) return say(no);
   const own = G.sys.homemade, home = G.sys.home, p = G.player.pos, w = ownWorld(), back = atHome();
-  if (back && G.sys.net && G.sys.net.live) {                // in a shared room one can jump to the village, not to any place
+  if (back && G.sys.net && G.sys.net.live && !(G.sys.net.homeSeat && own && own.leave)) {   // homeSeat: back to the very spot instead                // in a shared room one can jump to the village, not to any place
     home.closeTending(); G.sys.player.teleport(WORLD.spawn.x, WORLD.spawn.z, WORLD.spawn.yaw);
     emit('toast', { text: 'You are back in the village.', kind: 'info' }); return true;
   }

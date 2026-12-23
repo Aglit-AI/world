@@ -1,0 +1,248 @@
+// =============================================================================
+// Aglitica: mount/index.js — everybody's own Cat Horse (MOUNT.md).
+// Free from the first minute, in old saves too; its look is kept with the journey in G.world.mount (look.js).
+//   G (or the mobile button) calls it; it gallops over and you are up. G again, and you are down.
+//   It trots, gallops, jumps, lands softly like a cat and swims with its head up. It will not go indoors or into
+//   a temple, and a hit in a fight knocks the rider off.
+//   getLook() / setLook(look)   the player's Cat Horse; setLook cleans it, shows it and saves it
+//   openStyler()                "Your Cat Horse" (styler.js); hold G for it too
+//   restyle(words)              the Creator: plain words -> the same checked fields (restyle.js)
+//   riding() / ride()           what a friend sees: { k: look, r: 0|1 } (net, TEAMS.md)
+// player.js reads three hooks while riding: P.ride = { h } (seat height), P.rideMul, P.rideJump.
+// =============================================================================
+import { G, C, on, emit, heightAt, slopeAt, inWorld } from '../core.js';
+import { cleanLook, sameLook, starterLook, DEFAULT_LOOK } from './look.js';
+import { buildCatHorse } from './model.js';
+import * as sfx from './sound.js';
+
+export { buildCatHorse, cleanLook };
+const RIDE_MUL = 1.55, RIDE_JUMP = 1.15, DEEP = 1.35;      // a Cat Horse wades up to about its chest
+const damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const voices = () => !(G.settings && G.settings.voices === false);
+const say = (t) => { const u = G.sys.ui; if (u && u.toast) u.toast(t, 'info'); };
+
+let scene = null, playing = false, m = null, styler = null, restyler = null;
+// the Cat Horse in the world: where it is, where it is heading, and what it is doing
+const s = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, vy: 0, speed: 0, shown: false, coming: false, riding: false, air: false,
+  swim: false, stillT: 0, stepT: 0, purrT: 12, stuck: 0, noRideT: 0, offer: 0, detailT: 0, odd: false, holdT: -1, hint: false };
+const st = { speed: 0, air: false, vy: 0, swim: false, still: true, fight: false };
+let post = null, insideTemple = false, templeT = 0;
+const _r = { x: 0, z: 0, hit: false };
+
+export const getLook = () => cleanLook(G.world && G.world.mount);
+export const isRiding = () => s.riding;
+export const isOpen = () => !!(styler && styler.isOpen());
+
+function rebuild(look) {
+  if (m) m.dispose();
+  m = buildCatHorse(look); m.root.visible = s.shown; scene.add(m.root); place();
+  if (post) post.label = look.name;
+}
+/** Any input is cleaned first. save: false only shows it (the styler while trying things out). */
+export function setLook(look, { save = true } = {}) {
+  const l = cleanLook(look, getLook());
+  if (!m || !sameLook(m.look, l)) rebuild(l);
+  if (save && G.world) {
+    const was = G.world.mount; G.world.mount = l;
+    if (!was || !sameLook(cleanLook(was), l)) { emit('mount:changed', { look: l }); emit('save:request', {}); }
+  }
+  return l;
+}
+
+/** Where the rules say no Cat Horse: inside a house or a temple. */
+function noRideHere() { return !!(G.env && G.env.indoors) || insideTemple; }
+function free(x, z, r = 0.6) {
+  if (!inWorld(x, z, 4) || slopeAt(x, z) > 0.9) return false;
+  const w = G.sys.world; if (!w || !w.resolveCircle) return true;
+  _r.hit = false; w.resolveCircle(x, z, r, _r); return !_r.hit;
+}
+const depth = (x, z) => -heightAt(x, z);
+
+// ---- the player's own commands ----
+/** G / the mobile button: call it, get up, get down. */
+export function call() {
+  if (!playing || !m || G.mode !== 'play' || G.uiHold || isOpen()) return false;
+  if (s.riding) { dismount(); return true; }
+  const p = G.player;
+  if (noRideHere()) { say('Your Cat Horse waits outside.'); return false; }
+  if (G.player.carryMul && G.player.carryMul !== 1) { say('Put it down first.'); return false; }
+  const d = Math.hypot(s.x - p.pos.x, s.z - p.pos.z);
+  if (s.shown && d < 3.2 && !s.swim) { mount(); return true; }
+  if (!s.shown || d > 40) arrive();
+  s.coming = true; if (voices()) sfx.meow(s.x, s.z, { pitch: pitch() });
+  emit('mount:called', {});
+  return true;
+}
+const pitch = () => 1.05 / (m ? m.look.size : 1);
+/** Appear a little way behind the hero, on open dry ground, and gallop in. */
+function arrive() {
+  const p = G.player, back = p.yaw + Math.PI;
+  for (const [dist, turn] of [[14, 0], [14, 0.7], [14, -0.7], [9, 1.4], [9, -1.4], [5, 0], [3, 2.2]]) {
+    const x = p.pos.x + Math.sin(back + turn) * dist, z = p.pos.z + Math.cos(back + turn) * dist;
+    if (free(x, z) && depth(x, z) < DEEP * 0.6) { s.x = x; s.z = z; s.y = Math.max(heightAt(x, z), 0); s.yaw = Math.atan2(p.pos.x - x, p.pos.z - z); show(true); return; }
+  }
+  s.x = p.pos.x; s.z = p.pos.z; s.y = p.pos.y; s.yaw = p.yaw; show(true);
+}
+function show(v) { s.shown = v; if (m) m.root.visible = v; }
+function mount() {
+  const p = G.player;
+  s.riding = true; s.coming = false; s.offer = 0;
+  p.ride = { h: m.seatY }; p.rideMul = RIDE_MUL; p.rideJump = RIDE_JUMP;
+  s.x = p.pos.x; s.z = p.pos.z; s.yaw = p.yaw;
+  if (voices()) sfx.trill(s.x, s.z, { pitch: pitch() });
+  emit('mount:ride', { on: true }); post.enabled = false;
+}
+/** Down again. knocked: thrown off by a hit (the hero tumbles; the Cat Horse shies away). */
+export function dismount(knocked = false) {
+  if (!s.riding) return;
+  const p = G.player; s.riding = false; p.ride = null; p.rideMul = 1; p.rideJump = 1;
+  // the Cat Horse steps forward and to the side so the hero is standing free
+  const side = s.yaw + Math.PI / 2 * (knocked ? -1 : 1);
+  s.vx = Math.sin(side) * (knocked ? 4 : 2) + Math.sin(s.yaw) * 1.5; s.vz = Math.cos(side) * (knocked ? 4 : 2) + Math.cos(s.yaw) * 1.5;
+  s.stillT = 0; s.offer = knocked ? 0 : 4.5;
+  if (knocked && voices()) sfx.meow(s.x, s.z, { pitch: pitch() * 1.2, short: true });
+  emit('mount:ride', { on: false, knocked });
+}
+
+// ---- once a frame ----
+function rideFrame(dt) {
+  const p = G.player, ps = p.state;
+  // things you cannot do on a Cat Horse: you get down first
+  if (noRideHere() || ps === 'climb' || ps === 'glide' || ps === 'plunge' || ps === 'dead' || p.seat || p.action || (p.carryMul && p.carryMul !== 1)) { dismount(); return; }
+  const was = s.air;
+  s.vx = p.vel.x; s.vz = p.vel.z; s.vy = p.vel.y; s.x = p.pos.x; s.z = p.pos.z; s.yaw = p.yaw;
+  s.swim = ps === 'swim'; s.air = !p.grounded && !s.swim;
+  s.speed = Math.hypot(s.vx, s.vz);
+  if (s.swim) s.y = -1.05 * m.look.size + Math.sin(G.time.now * 2.1) * 0.03;
+  else s.y = p.pos.y;
+  p.ride.h = s.y + m.seatY - p.pos.y;
+  if (s.air && p.fallStart > p.pos.y + 5) p.fallStart = p.pos.y + 5;      // a cat always lands softly
+  if (was && !s.air && !s.swim) sfx.step(s.x, s.z, { hard: 1 });
+}
+function walkFrame(dt) {
+  const p = G.player, dx = p.pos.x - s.x, dz = p.pos.z - s.z, d = Math.hypot(dx, dz);
+  if (d > 160) { show(false); s.coming = false; return; }                       // left far behind: it waits at home
+  if (s.coming && noRideHere()) s.coming = false;
+  // follow loosely: stand off to the side; come right up when called
+  let tx, tz, want;
+  if (s.coming) { tx = p.pos.x; tz = p.pos.z; want = d > 10 ? 12 : d > 3 ? 7 : 3; }
+  else {
+    const side = p.yaw - Math.PI / 2;
+    tx = p.pos.x + Math.sin(side) * 2.6 - Math.sin(p.yaw) * 1.2; tz = p.pos.z + Math.cos(side) * 2.6 - Math.cos(p.yaw) * 1.2;
+    const td = Math.hypot(tx - s.x, tz - s.z);
+    want = noRideHere() || d < 4.5 ? (td > 1.2 && d > 4.5 ? 2.5 : 0) : d > 18 ? 11 : d > 8 ? 7.5 : td > 1.5 ? 3 : 0;
+    if (noRideHere()) want = 0;                                                  // waits outside
+  }
+  const ax = tx - s.x, az = tz - s.z, al = Math.hypot(ax, az) || 1;
+  const fx = want ? (ax / al) * want : 0, fz = want ? (az / al) * want : 0;
+  s.vx = damp(s.vx, fx, 3, dt); s.vz = damp(s.vz, fz, 3, dt);
+  let nx = s.x + s.vx * dt, nz = s.z + s.vz * dt;
+  const deep = depth(nx, nz) > DEEP;
+  if (!free(nx, nz) || (deep && !s.coming && depth(p.pos.x, p.pos.z) < DEEP)) {     // blocked, or would swim for no reason
+    s.vx *= 0.5; s.vz *= 0.5; nx = s.x; nz = s.z; if (want) s.stuck += dt;
+  } else s.stuck = Math.max(0, s.stuck - dt);
+  s.x = nx; s.z = nz; s.speed = Math.hypot(s.vx, s.vz);
+  if (s.stuck > 2.5 && d > 6) { s.stuck = 0; arrive(); }                       // find another way round
+  s.swim = depth(s.x, s.z) > DEEP;
+  const gy = s.swim ? -1.05 * m.look.size : Math.max(heightAt(s.x, s.z), -0.4);
+  s.vy -= 30 * dt; s.y += s.vy * dt; if (s.y <= gy) { if (s.air && s.vy < -4) sfx.step(s.x, s.z, { hard: 0.8 }); s.y = gy; s.vy = 0; s.air = false; } else s.air = s.y > gy + 0.3;
+  if (s.speed > 0.3) s.yaw = s.yaw + wrap(Math.atan2(s.vx, s.vz) - s.yaw) * (1 - Math.exp(-dt * 6));
+  else if (d < 6) s.yaw = s.yaw + wrap(Math.atan2(dx, dz) - s.yaw) * (1 - Math.exp(-dt * 1.2));   // keeps an eye on you
+  if (s.coming && d < 1.8 && !G.combat.inCombat && !s.swim && !noRideHere()) mount();
+}
+function place() {
+  if (!m) return;
+  m.root.position.set(s.x, s.y, s.z); m.root.rotation.y = s.yaw;
+}
+
+/** The interactable: "Ride", and for a moment after getting down, "Make it yours". */
+function offered() {
+  if (!s.shown || s.riding || G.mode !== 'play' || G.combat.inCombat || G.uiHold || noRideHere() || s.swim) return false;
+  const p = G.player, d = Math.hypot(s.x - p.pos.x, s.z - p.pos.z); if (d > 3) return false;
+  for (const it of G.interactables) if (it !== post && it.enabled && !it.auto && Math.hypot(it.x - p.pos.x, it.z - p.pos.z) < 2.6 + (it.radius || 0)) return false;
+  return true;
+}
+function use() { if (s.offer > 0) { s.offer = 0; return openStyler(); } if (!s.riding) { mount(); return true; } return false; }
+
+export function update(dt) {
+  if (!playing || !m || isOpen()) return;
+  if (G.mode !== 'play' && G.mode !== 'dialogue' && G.mode !== 'dead' && !(G.sys.net && G.sys.net.live)) return;
+  templeT -= dt; if (templeT <= 0) { templeT = 0.5; const t = G.sys.temples; insideTemple = !!(t && t.info && t.info().inside); }
+  if (s.riding) rideFrame(dt);
+  if (!s.riding && s.shown) walkFrame(dt);
+  if (!s.shown) { post.enabled = false; return; }
+  place();
+  // how it moves
+  const p = G.player;
+  s.stillT = s.speed < 0.3 ? s.stillT + dt : 0;
+  st.speed = s.speed; st.air = s.air; st.vy = s.vy; st.swim = s.swim; st.still = s.stillT > 1; st.fight = !!G.combat.inCombat;
+  // less detail far away (and skip every other frame very far away)
+  const c = G.cam, dc = Math.hypot(c.x - s.x, c.z - s.z), lvl = dc < 26 ? 0 : dc < 48 ? 1 : 2;
+  m.setDetail(lvl); s.odd = !s.odd;
+  if (lvl < 2 || s.odd) m.tick(lvl < 2 ? dt : dt * 2, st);
+  m.root.visible = dc < 140;
+  // sounds: paws, a purr now and then when you stand with it
+  if (s.speed > 0.6 && !s.air && !s.swim) {
+    s.stepT -= dt * (s.speed > 7 ? 3.4 : 1.6 + s.speed * 0.45);
+    if (s.stepT <= 0) { s.stepT = 1; sfx.step(s.x, s.z, { hard: s.speed > 7 ? 0.7 : 0.2, vol: s.riding ? 0.3 : 0.25 }); }
+  }
+  const near = Math.hypot(s.x - p.pos.x, s.z - p.pos.z) < 4;
+  if (st.still && near && !st.fight) { s.purrT -= dt; if (s.purrT <= 0) { s.purrT = 18 + Math.random() * 14; if (voices()) (Math.random() < 0.7 ? sfx.purr : sfx.meow)(s.x, s.z, { pitch: pitch() }); } }
+  // the prompt
+  if (s.offer > 0) s.offer -= dt;
+  post.prompt = s.offer > 0 ? 'Make it yours:' : 'Ride';
+  post.x = s.x; post.y = s.y; post.z = s.z; post.label = m.look.name;
+  post.enabled = offered(); if (!G.interactables.includes(post)) G.interactables.push(post);
+}
+/** After the game camera: the styler has its own camera and clock. True while open. */
+export function frame(dt) { if (!isOpen()) return false; m.tick(dt, { speed: 0, still: true }); styler.update(dt); return true; }
+
+// ---- "Your Cat Horse" and the Creator (loaded on first use) ----
+export function openStyler(opts = {}) {
+  if (!playing || !m) return false;
+  if (s.riding) dismount();
+  import('./styler.js').then((mod) => {
+    styler = mod; if (!mod.ready) mod.init({ scene });
+    mod.open({ model: () => m, getLook, setLook, spot: () => s }, opts);
+  }).catch((err) => console.warn('[mount] styler is not available', err));
+  return true;
+}
+/** The Creator (TEAMS.md): plain words -> checked fields. Returns { look, changed: [field names] } or null. */
+export async function restyle(words) {
+  if (!restyler) restyler = await import('./restyle.js');
+  const r = restyler.wordsToLook(String(words || '').slice(0, 300), getLook());
+  if (r && r.changed.length) setLook(r.look);
+  return r;
+}
+
+// ---- multiplayer (net, TEAMS.md): only a small checked description ----
+/** { k: look, r: 0|1 } for net: the look is the cleaned fields only (names and small numbers). */
+export const riding = () => ({ k: getLook(), r: s.riding ? 1 : 0 });
+
+function start() {
+  playing = true;
+  if (!G.world.mount) { const seed = [...String(G.world.slot || '') + (G.player.heroId || '')].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7); G.world.mount = starterLook(Math.abs(seed) + Date.now() % 997); }
+  const l = getLook(); G.world.mount = l; rebuild(l);
+  s.riding = false; s.coming = false; show(false);
+  const p = G.player; s.x = p.pos.x + 2.5; s.z = p.pos.z; s.y = p.pos.y; s.yaw = p.yaw;
+  if (!post) post = { id: 'mount', kind: 'mount', x: 0, y: 0, z: 0, radius: 0.4, prompt: 'Ride', label: l.name, enabled: false, auto: false, obj: null, ref: null, _m: null, use };
+  if (!G.interactables.includes(post)) G.interactables.push(post);
+}
+function onKey(e) {
+  if (e.code !== 'KeyG' || e.metaKey || e.ctrlKey || e.altKey) return;
+  const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  if (e.type === 'keydown') { if (e.repeat) return; s.holdT = performance.now(); clearTimeout(s.hold); s.hold = setTimeout(() => { if (s.holdT > 0) { s.holdT = -1; openStyler(); } }, 650); return; }
+  if (s.holdT > 0) { s.holdT = -1; clearTimeout(s.hold); call(); }               // a tap: call / ride / get down
+}
+export function init(ctx) {
+  scene = ctx.scene;
+  addEventListener('keydown', onKey); addEventListener('keyup', onKey);
+  on('game:start', start);
+  on('mode:changed', ({ mode }) => { if (mode === 'title' || mode === 'boot') { if (s.riding) dismount(); playing = false; show(false); if (styler) styler.close(); } });
+  on('player:teleport', () => { if (s.riding) dismount(); show(false); s.coming = false; });     // doors, waypoints, temples: it waits to be called
+  on('hit', (h) => { if (s.riding && h && h.target === 'hero' && h.amount > 0 && !h.shield) dismount(true); });   // a shield keeps you up
+  on('hero:down', () => { if (s.riding) dismount(true); });
+  G.sys.mount = { call, dismount, isRiding, isOpen, getLook, setLook, openStyler, restyle, riding, buildCatHorse, cleanLook };
+  window.__mount = { ...G.sys.mount, mount: () => mount(), state: () => ({ ...s }) };
+}
