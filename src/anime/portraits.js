@@ -13,7 +13,7 @@ import { G } from '../core.js';
 import { HERO_IDS, HEROES } from '../data.js';
 import { registerCostume } from './vrmhero.js';
 
-const VERSION = 3, KEY = 'lumenreach.faces', SIZE = 168, SS = 2;
+const VERSION = 4, KEY = 'lumenreach.faces', SIZE = 168, SS = 2;
 const faces = {}, listeners = [];
 try { const o = JSON.parse(window.localStorage.getItem(KEY)); if (o && o.v === VERSION) for (const id of HERO_IDS) if (/^data:image\//.test(o[id] || '')) faces[id] = o[id]; } catch (err) { /* none kept */ }
 export const faceOf = (id) => faces[id] || null;

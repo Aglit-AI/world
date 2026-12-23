@@ -11,6 +11,7 @@ import { PHRASES } from '../src/net/protocol.js';
 import { addHunts, huntTick, huntUnseat } from './hunts.mjs';
 import { addPlay, playTick, playUnseat, playWelcome } from '../src/play/referee.js';
 import { addBuild, buildWelcome, buildUnseat, buildScope } from './build.mjs';
+import { ROOM_TALK, ADDR_TALK, SAME_MS, screen, print, nearby, Mutes } from './talk.mjs';
 
 const isLoopback = (ip) => ip === '::1' || ip.startsWith('127.') || ip.startsWith('::ffff:127.');
 const { CAMPS, BOSSES, BIOMES, WEATHER, WORLD, WAYPOINTS, HERO_IDS } = data;
@@ -66,7 +67,7 @@ class Player {
     this.down = new Bucket(MOVE.down, MOVE.down * MOVE.hold + MOVE.downBurst, now);
     this.used = HERO_IDS.map(() => Object.create(null)); this.lastAct = -1e9; this.acts = new Bucket(5, 10, now);
     this.known = new Set(); this.sent = new Map(); this.fix = new Set(); this.owed = [];
-    this.statusB = new Bucket(20, 48, now); this.chatB = new Bucket(0.5, 5, now); this.emoteB = new Bucket(0.7, 3, now);
+    this.statusB = new Bucket(20, 48, now); this.chatB = new Bucket(0.5, 5, now); this.near = new Set(); this.shush = new Set(); this.ears = true; this.emoteB = new Bucket(0.7, 3, now);
     this.tpB = new Bucket(0.4, 2, now); this.callB = new Bucket(0.5, 3, now); this.profB = new Bucket(1, 5, now); this.pingB = new Bucket(2, 5, now); this.helpB = new Bucket(1, 4, now);
   }
   get here() { return this.link !== null; }
@@ -587,12 +588,32 @@ SAY.chat = (link, p, room, m, now) => {
   if (!p.chatB.take(1, now)) { link.trouble(1, 'chat rate'); return link.send({ t: 'no', code: 'chat', m: 'You are sending messages too fast.' }); }
   if (!text) return undefined;
   if (!room.world) return room.cast({ t: 'chat', p: p.slot, m: text });
-  const mates = [...room.present()].filter((q) => q.band === p.band);      // strangers never read free words, only friends who came by invite
-  if (mates.length < 2) return link.send({ t: 'no', code: 'chat', m: 'Here only friends you invited read words. Use a phrase.' });
-  const s = JSON.stringify({ t: 'chat', p: p.slot, m: text });
-  for (const q of mates) q.link.raw(s);
+  // A shared world: friends (the same invite) hear each other anywhere, everybody else only who stands near. Nothing is kept: server/talk.mjs
+  const no = (t) => link.send({ t: 'no', code: 'chat', m: t }), rec = link.hub.ip(link.ip, now), friends = m.to === 'friends';
+  rec.talk ||= { b: new Bucket(...ADDR_TALK, now), print: '', at: -1e9 }; room.talkB ||= new Bucket(...ROOM_TALK, now);
+  if (!rec.talk.b.take(1, now) || !room.talkB.take(1, now)) return no('Too many messages at once. Wait a moment.');
+  const seen = screen(text), mark = print(text);
+  if (seen.refused) { link.hub.count('chat refused'); return no(seen.refused); }
+  if (rec.talk.print === mark && now - rec.talk.at < SAME_MS) return no('You just said that.');
+  const to = (friends ? [...room.present()].filter((q) => q !== p && q.band === p.band) : nearby(room, p, flat).filter((q) => q.ears))
+    .filter((q) => !q.shush.has(p.slot) && (q.ip === p.ip || !link.hub.mutes.has(q.ip, p.ip, now)));
+  if (!to.length) return no(friends ? 'None of your friends are here. Send them the invite link.' : 'Nobody is near enough to hear you.');
+  rec.talk.print = mark; rec.talk.at = now;
+  const s = JSON.stringify({ t: 'chat', p: p.slot, m: seen.text, w: friends ? 'friends' : 'near' });
+  for (const q of to) q.link.raw(s);
+  return link.raw(s);
+};
+/** Mute or unmute somebody on the server too, so their words are not even sent. Kept by address, it outlasts a reconnection. */
+SAY.hush = (link, p, room, m, now) => {
+  const q = isInt(m.p, 0, NET.MAX_PLAYERS - 1) ? room.players[m.p] : null;
+  if (!q || q === p) return undefined;
+  if (!p.helpB.take(0.25, now)) return undefined;
+  if (m.on) p.shush.add(q.slot); else p.shush.delete(q.slot);
+  if (q.ip !== p.ip) link.hub.mutes.set(p.ip, q.ip, !!m.on, now);
   return undefined;
 };
+/** Nearby chat on or off for this player: when off, strangers' words are not sent here at all. */
+SAY.ears = (link, p, room, m, now) => { if (p.helpB.take(0.25, now)) p.ears = !!m.on; };
 /** A ready-made phrase: everybody in the room may read these, the client puts the words to the id. */
 SAY.say = (link, p, room, m, now) => {
   if (!PHRASES.includes(m.id)) return bad(link, 'phrase');
@@ -965,7 +986,7 @@ export class Hub {
   constructor(opts) {
     this.opts = { maxRooms: 64, maxLinks: 96, maxPerIp: 16, roomsPerIp: 3, idleMs: 1800000, sandbox: false, log: null, beasts: {}, ...opts };
     this.beasts = this.opts.beasts;
-    this.rooms = new Map(); this.links = new Set(); this.ips = new Map(); this.troubles = new Map(); this.faults = 0; this.graceT = 0;
+    this.rooms = new Map(); this.links = new Set(); this.ips = new Map(); this.mutes = new Mutes(); this.troubles = new Map(); this.faults = 0; this.graceT = 0;
     this.last = this.now(); this.slowest = 0; this.sweepT = 0;
     this.timer = setInterval(() => this.tick(), TICK);
     this.timer.unref();

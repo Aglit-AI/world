@@ -1,6 +1,7 @@
 // Shows this folder for trying edits before they are released, but only whole versions whose files fit together.
 //   bash tools/dev.sh        (starts this file with its rights cut down, and again after a change to the server)
 //   node tools/dev-server.mjs --origin https://dev.example:8448 [--port 8794] [--frame https://console.example]... [--data <folder>]
+//   node tools/dev-server.mjs --origin http://localhost:8794     (just this computer: local play, no sign-in)
 // Many people save files here at once. tools/check/versions.mjs waits until the files stop changing, checks that every module parses
 // and every import is there, and only then switches the page to them, all at once; until then the last good version is served. A page
 // that is open keeps the version it started with. See what is served and what is held back: /health (version) and /dev/log.
@@ -21,7 +22,7 @@ import { createVersions } from './check/versions.mjs';
 import { checkFiles, closure } from './check/modules.mjs';
 
 const args = process.argv.slice(2), all = (name) => args.flatMap((a, i) => (a === name ? [args[i + 1]] : []));
-const self = fileURLToPath(import.meta.url), root = path.dirname(path.dirname(self)), origin = exactOrigin(all('--origin')[0]), data = all('--data')[0];
+const self = fileURLToPath(import.meta.url), root = path.dirname(path.dirname(self)), given = all('--origin')[0], own = /^http:\/\/localhost:\d{2,5}$/.test(given || ''), origin = own ? given : exactOrigin(given), data = all('--data')[0];
 // The same content policy as a hosted release (server/csp.mjs). A Dev page carries the badge script and may be newer than the
 // index.html read at start, so the page itself is sent with the hashes of exactly its own inline scripts.
 const port = Number(all('--port')[0] || 8794), csp = policy(root, all('--frame').map(exactOrigin));
@@ -63,7 +64,8 @@ server.emit = (ev, req, out, ...rest) => {
 };
 server.on('clientError', (_e, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else socket.destroy(); });
 server.maxConnections = 200;
-const last = (req) => String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();      // Tailscale Serve adds the player's address
+// With --origin http://localhost:<port> only this computer plays: no proxy adds an address, and sign-in, which needs https, stays off.
+const last = own ? (req) => req.socket.remoteAddress : (req) => String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();      // Tailscale Serve adds the player's address
 coop = attach(server, { origin, maxLinks: 96, maxPerIp: 16, ipOf: last });
 attachLink(server, { origin, ipOf: last });
 if (data) {
@@ -72,8 +74,10 @@ if (data) {
   let accountOf;
   const { guestOf } = attachStore(server, { store, origin, ipOf: last, needAddr: true,
     accountOf: req => accountOf?.(req) });
-  const { attachAuth } = await import('../server/auth.mjs');
-  accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf });
+  if (!own) {
+    const { attachAuth } = await import('../server/auth.mjs');
+    accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf });
+  }
 }
 server.listen(port, '127.0.0.1', () => console.log(stamp() + ' Aglitica (work in progress) on http://127.0.0.1:' + port + '/, serving version ' + versions.current));
 

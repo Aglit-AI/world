@@ -32,7 +32,8 @@ export function policy(root, frame = []) {
     "font-src 'self'",
     "media-src 'self' data: blob:",
     "worker-src 'self' blob:",
-    "connect-src 'self'",
+    // blob: the model loader fetches the textures packed inside a figure from memory; without it every hero is drawn bare
+    "connect-src 'self' blob:",
     "frame-ancestors 'self'" + frame.map((f) => ' ' + f).join(''),
   ].join('; ');
 }

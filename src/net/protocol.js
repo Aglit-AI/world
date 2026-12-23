@@ -34,7 +34,7 @@ export const ENEMY_STATES = ['idle', 'combat', 'windup', 'active', 'recover', 'r
 export const ACTION_KINDS = ['normal', 'charged', 'skill', 'ult', 'plunge'];
 /** Gestures. The client decides how each one looks; the server only knows the ids. */
 export const EMOTES = ['wave', 'lantern', 'cheer', 'bow', 'rest', 'point', 'puzzled', 'spark'];
-/** Ready-made phrases, the only words strangers in a shared world read. The client holds the wording. */
+/** Ready-made phrases, readable by everybody in a shared world. The client holds the wording. */
 export const PHRASES = ['hello', 'thanks', 'follow', 'wait', 'help', 'ready', 'nice', 'careful', 'here', 'bye'];
 
 export const HIT = Object.freeze({ CRIT: 1, HEAVY: 2, SHIELD: 4 });          // hit row flags

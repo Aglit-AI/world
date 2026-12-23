@@ -37,8 +37,8 @@ const net = {
   muted, mute, remove: (slot) => link.send({ t: 'remove', p: slot }), door: (o) => link.send({ t: 'door', ...o }), get shut() { return !!link.shut; },
   make, join, chat, emote, point, goTo, holdLift,
   get world() { return world; }, get ticket() { return ticket; }, get choice() { return choice(); }, get seeking() { return auto && !joined; },
-  /** Free words: in a private room, or between people who came by invite. With strangers only gestures and phrases. */
-  get canTalk() { return joined && (!world || [...mates].some((s) => heroes.get(s))); },
+  /** Free words: in a private room to everybody, in a shared world to who stands near or to friends who came by invite. */
+  get canTalk() { return joined; }, get hasMates() { return [...mates].some((s) => heroes.get(s)); }, get ears() { return ears; }, setEars,
   isMate: (slot) => mates.has(slot), say, report, hide, hidden, choose,
   /** Shared building in the start area (server/build.mjs): what this player changes goes to the server. */
   bld: (o) => { if (joined) link.send({ t: 'bld', ...o }); }, bldUndo: (redo) => { if (joined) link.send({ t: 'bldundo', redo: redo ? 1 : 0 }); },
@@ -155,6 +155,7 @@ function welcome(m) {
   host = m.host === undefined ? -1 : m.host; sandbox = !!m.sandbox; profSig = ''; profT = 0.2;
   heroes.clear(); mates.clear(); if (!again) hides.clear();
   for (const c of m.players) if (c.p !== m.you) { const f = heroes.add(c); if (c.f) mates.add(c.p); f.hidden = hidden(c.p); } else myName = c.n;
+  if (world && !ears) link.send({ t: 'ears', on: 0 });
   setEnv(m.env);
   if (!again && Math.hypot(m.at[0] - G.player.pos.x, m.at[2] - G.player.pos.z) > 6) moveHero(m.at[0], m.at[2]);
   if (G.mode === 'play' || G.mode === 'menu' || G.mode === 'dialogue') sendState(false);
@@ -173,7 +174,7 @@ const HEAR = {
   door(m) { panel.line(m.room !== m.was ? 'The room has a new code: ' + m.room + '. Only people you give it to can find it.' : m.shut ? 'Nobody new can come in now.' : 'People with the code can come in again.'); panel.refresh(); },
   prof(m) { heroes.look(m.p, m.l); },
   act(m) { heroes.act(m); },
-  chat(m) { if (!muted(m.p)) panel.chat(m.p, m.m); },
+  chat(m) { if (!muted(m.p) && (ears || m.w !== 'near' || m.p === link.you)) panel.chat(m.p, m.m, m.w); },
   say(m) { const w = words(m.id); if (w && !muted(m.p)) panel.chat(m.p, w); },
   emote(m) { if (muted(m.p)) return; heroes.emote(m.p, m.id); panel.emoted(m.p, m.id); },
   tp(m) { heroes.jump(m.p, m.x, m.y, m.z); },
@@ -297,8 +298,11 @@ function end(dt) {
 // ---- together ------------------------------------------------------------------------------------------------------------------------
 function call(d, x, z) { return link.send({ t: 'call', d, x, z }) ? d : null; }
 function muted(slot) { const f = heroes.get(slot); return !!f && mutes.get(slot) === f.name; }
-function mute(slot) { const f = heroes.get(slot); if (!f) return; if (muted(slot)) mutes.delete(slot); else { mutes.set(slot, f.name); pins = pins.filter((p) => p.slot !== slot); panel.hush(slot); } panel.refresh(); }
-function chat(text) { const m = cleanText(text, NET.CHAT_MAX); return m && joined ? link.send({ t: 'chat', m }) : false; }
+function mute(slot) { const f = heroes.get(slot); if (!f) return; if (muted(slot)) mutes.delete(slot); else { mutes.set(slot, f.name); pins = pins.filter((p) => p.slot !== slot); panel.hush(slot); } if (joined) link.send({ t: 'hush', p: slot, on: muted(slot) ? 1 : 0 }); panel.refresh(); }
+function chat(text, to) { const m = cleanText(text, NET.CHAT_MAX); return m && joined ? link.send(world ? { t: 'chat', m, to: to === 'friends' ? 'friends' : 'near' } : { t: 'chat', m }) : false; }
+/** Nearby chat on or off, remembered on this device. Off: strangers' words are not sent here. */
+const EARS = 'aglit-world.nearby'; let ears = true; try { ears = localStorage.getItem(EARS) !== 'off'; } catch { /* storage closed */ }
+function setEars(on) { ears = !!on; try { localStorage.setItem(EARS, on ? 'on' : 'off'); } catch { /* this visit only */ } if (joined) link.send({ t: 'ears', on: ears ? 1 : 0 }); panel.refresh(); }
 function say(id) { return joined && !!words(id) && link.send({ t: 'say', id }); }
 /** Report a player; enough reports from different players send them out of a shared world. The reporter stops seeing and hearing them at once. */
 function report(slot) {

@@ -53,11 +53,14 @@ export function init(n) {
   pill = button('', 'net-pill', () => open(), 'Playing together');
   hud = el('div', 'net-hud', null, [pill, el('div', 'net-keys', null, [button('Talk (K)', '', openTalk), button('Gesture (V)', '', toggleMoods), button('Point (H)', '', () => net.point())])]);
   const input = el('input', '', null, null, { type: 'text', maxLength: NET.CHAT_MAX, placeholder: 'Say something, Enter to send', autocomplete: 'off' }); input.setAttribute('aria-label', 'Message to the room');
-  talk = el('div', 'net-talk', null, [input], { hidden: true });
-  input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) { if (input.value.trim()) net.chat(input.value); input.value = ''; closeTalk(); } else if (e.key === 'Escape') closeTalk(); });
+  // beside the words: who hears them (a tap changes it) and the ready phrases. A press must not take the focus, or the box would close.
+  const keep = (b) => { b.addEventListener('pointerdown', (e) => e.preventDefault()); return b; };
+  toB = keep(button('', 'net-to', () => { to = to === 'friends' ? 'near' : 'friends'; aim(); }));
+  talk = el('div', 'net-talk', null, [input, toB, keep(button('Phrases', 'net-to', () => { closeTalk(); toggleWords(true); }, 'Ready-made phrases'))], { hidden: true });
+  input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) { if (input.value.trim()) net.chat(input.value, to); input.value = ''; closeTalk(); } else if (e.key === 'Escape') closeTalk(); });
   input.addEventListener('blur', () => closeTalk());
   moods = el('div', 'net-moods', null, EMOTES.map((id, i) => { const b = button('', '', () => { toggleMoods(false); net.emote(id); }); const s = el('span'); s.innerHTML = PIC[id][1]; b.append(s, el('span', '', (i + 1) + ' ' + PIC[id][0])); return b; }), { hidden: true });
-  // ready phrases: the only words strangers can send each other
+  // ready phrases: quick words everybody in the world may read
   phr = el('div', 'net-moods net-words', null, PHRASES.map((id, i) => button(((i + 1) % 10) + ' ' + words(id), '', () => { toggleWords(false); net.say(id); })), { hidden: true });
   help = el('div', 'net-help', null, [el('span'), el('i', '', null, [el('u')])], { hidden: true });
   help.addEventListener('pointerdown', () => net.holdLift(true)); for (const t of ['pointerup', 'pointerleave', 'pointercancel']) help.addEventListener(t, () => net.holdLift(false));
@@ -87,8 +90,16 @@ function keyDown(e) {
 }
 const free = () => { if (G.sys.input) G.sys.input.exitPointerLock(); };
 const hold = () => { G.uiHold = shown || !talk.hidden || !moods.hidden || !phr.hidden; };
-function openTalk() { if (!net.live || G.mode !== 'play') return; toggleMoods(false); if (!net.canTalk) { toggleWords(); return; } toggleWords(false); talk.hidden = false; free(); hold(); talk.firstChild.focus(); }
+function openTalk() { if (!net.live || G.mode !== 'play') return; toggleMoods(false); if (!net.canTalk) { toggleWords(); return; } toggleWords(false); aim(); talk.hidden = false; free(); hold(); talk.firstChild.focus(); }
 function toggleWords(v) { const want = typeof v === 'boolean' ? v : phr.hidden; if (want === !phr.hidden) return; phr.hidden = !want || !net.live; if (!phr.hidden) { toggleMoods(false); free(); } hold(); }
+/** Say who will hear: people nearby, or friends anywhere. A private room has no choice to make. */
+function aim() {
+  if (!net.hasMates) to = 'near';
+  toB.hidden = !net.world; toB.disabled = !net.hasMates; toB.textContent = to === 'friends' ? 'Friends' : 'Nearby';
+  toB.title = to === 'friends' ? 'Only friends who came by your invite hear this, anywhere' : 'Everybody close to you hears this';
+  talk.firstChild.placeholder = !net.world ? 'Say something, Enter to send' : to === 'friends' ? 'Say something to your friends' : 'Say something to people nearby';
+}
+let to = 'near', toB = null;
 function closeTalk() { if (talk.hidden) return; talk.hidden = true; talk.firstChild.blur(); hold(); }
 function toggleMoods(v) { const want = typeof v === 'boolean' ? v : moods.hidden; if (want === !moods.hidden) return; moods.hidden = !want || !net.live; if (!moods.hidden) free(); hold(); }
 
@@ -168,17 +179,18 @@ function roomCard(st) {
   const count = [...heroes.all()].length + 1;
   const other = net.world ? button('Private room', 'quiet', () => { net.choose('private', net.name); }, 'Leave this world and open a room only for people you invite')
     : button('Shared world', 'quiet', () => { net.choose('world', net.name); }, 'Leave this room and join a shared world');
-  return [el('h2', '', net.world ? 'Shared world' : 'Your room'), el('div', 'net-code', null, [el('b', '', net.world ? count + ' of ' + NET.MAX_PLAYERS + ' here' : net.room), el('span', '', (net.world ? 'Strangers: gestures and phrases only' : (net.lock ? 'Password set' : 'No password') + (net.shut ? ' · Closed to newcomers' : '')) + ' · ' + (st === 'on' ? Math.round(net.link.rtt) + ' ms' : 'Reconnecting…'))]),
+  return [el('h2', '', net.world ? 'Shared world' : 'Your room'), el('div', 'net-code', null, [el('b', '', net.world ? count + ' of ' + NET.MAX_PLAYERS + ' here' : net.room), el('span', '', (net.world ? (net.ears ? 'People near you can hear you' : 'Nearby chat is off') : (net.lock ? 'Password set' : 'No password') + (net.shut ? ' · Closed to newcomers' : '')) + ' · ' + (st === 'on' ? Math.round(net.link.rtt) + ' ms' : 'Reconnecting…'))]),
     local ? el('p', '', 'This page runs only on this computer. For friends on your network, start the server with --lan.') : null,
-    list, net.world ? null : door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy), other, button('Play alone', 'quiet', () => { net.choose('alone', net.name); said_('You play alone. Your choice is remembered.', true); })])].filter(Boolean);
+    list, net.world ? el('div', 'net-row', null, [button(net.ears ? 'Turn nearby chat off' : 'Turn nearby chat on', 'quiet', () => net.setEars(!net.ears), 'Whether you read what strangers near you type')]) : door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy), other, button('Play alone', 'quiet', () => { net.choose('alone', net.name); said_('You play alone. Your choice is remembered.', true); })])].filter(Boolean);
 }
 
 // ---- talk, notes, gestures -------------------------------------------------------------------------------------------------------------
 function push(node) { log.append(node); lines.push({ node, t: 12 }); while (lines.length > 7) lines.shift().node.remove(); }
 export function line(text) { push(el('div', 'net-line', text)); }
-export function chat(slot, text) {
+export function chat(slot, text, where) {
   const f = heroes.get(slot), who = slot === net.you ? net.name : f ? f.name : 'Somebody', b = el('b', '', who + ': ', null, { style: 'color:' + heroes.colorOf(slot) });
-  push(el('div', '', null, [b, document.createTextNode(text)]));
+  const stranger = where === 'near' && slot !== net.you && !net.isMate(slot);
+  push(el('div', '', null, [where ? el('i', 'net-where', where === 'friends' ? 'Friends ' : 'Nearby ') : null, b, document.createTextNode(text), stranger ? button('Mute', 'net-mute', () => { if (!net.muted(slot)) net.mute(slot); }, 'Stop hearing ' + who) : null, stranger ? button('Report', 'net-mute', () => net.report(slot), 'Report ' + who + '. You will no longer see or hear them') : null].filter(Boolean)));
   if (f) bubble(slot, el('div', 'net-say', text), Math.min(9, 3 + text.length / 18));
 }
 export function emoted(slot, id) { if (PIC[id]) { if (slot === net.you) { const d = pic(id); own.replaceChildren(d); ownT = 2.6; } else bubble(slot, pic(id), 2.6); } }
