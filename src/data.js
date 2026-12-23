@@ -7,7 +7,7 @@
 
 export const GAME = {
   title: 'Aglitica',
-  subtitle: 'Shards of the Hollow Sky',
+  subtitle: 'Agents of the Vibe',
   version: '1.0.0',
   saveVersion: 1,
   saveKey: 'lumenreach.save.v1',
