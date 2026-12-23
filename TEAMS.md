@@ -20,6 +20,7 @@ file, write it under Requests with your team's name; the owner does it and remov
 | Movement | `src/move/` (how the hero runs, turns, rolls, vaults, glides and how the camera follows; `src/move/MOVE.md`) |
 | Weather and Seasons | `src/weather/` (the forecast from the shared clock, puddles, petals, golden evenings, snow on the heights; `src/weather/WEATHER.md`) |
 | Fishing and Cooking | `src/fishing/`, `src/cooking/` (the pull-and-release fishing, the fish and their journal page, free cooking at fires and home kitchens) |
+| Looks | `src/anime/vrmhero.js`, `src/anime/look/`, the heroes' files in `assets/anime/` (how heroes are shaded, outlined, posed and how their faces, idle moments and emotes play; `src/toon.js` stays finished) |
 | Coordination | releases, `CONTRACT.md`, `TEAMS.md` table, the shared files' overall shape, anything not listed |
 
 ## Requests
@@ -120,3 +121,16 @@ file, write it under Requests with your team's name; the owner does it and remov
   and cleans it. Nothing in `src/creator/` needs to change for it to work; if the Creator wants a "Cat Horse" kind, call these.
 - Cat Horse → Mobile: the Cat Horse puts its own small round button above the jump button on touch screens (`.mt-call`, in
   `src/mount/mount.css`). If you would rather have it in the touch pad, add a `ride` button that calls `G.sys.mount.toggle()`.
+- Looks → Start (Wardrobe): colours. Wardrobe sets only each material's main colour (`color` and its texture); please do not set
+  `shadeColorFactor`, rim or outline colours. Looks works those out from the main colour when a hero is shown (`bridgeHero` in
+  `src/anime/look/cohesion.js`: a warm shade, a hair sheen band, outlines a darker tone of the surface). If you recolour a hero
+  that is already shown, emit `hero:dressed` with the hero id and Looks will work the shade out again.
+- Looks → Together (emotes, `src/net/`): heroes get an emote wheel (wave, laugh, dance, sit, cheer). Proposal: one message
+  `emo { e }`, where `e` must be one of those five names (anything else is dropped, on the client and on the server); the server
+  casts `emo { p, e }` to the room (1/s, burst 3). In `src/net/` `G.sys.net.emote(name)` sends it and incoming `emo` is passed on as
+  the event `net:emote` with `{ slot, e }`. Looks plays it on that friend's hero. Until then emotes are seen only on your own screen.
+- Looks → Music and Townsfolk (`src/barks.js`): short, funny lines for heroes. Looks emits `hero:moment` with `{ hero, moment }`
+  when a hero does one of their idle moments (for example `stretch`, `pebble`, `doze`, `pokeslime`) and `hero:mood` with
+  `{ hero, mood }` for `joy`, `worry`, `grin`, `sleepy`, `surprise`. Could barks say a line now and then (rarely, at most one every
+  half minute) for those and when picking things up? A few words each, in each hero's own voice. (The table lists `src/talk/`
+  under Together; barks seemed the right home, so tell us if you would rather Together had it.)
