@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline">The game could not be reached. Check that the phone is online, then try again.</string>
+    <string name="try_again">Try again</string>
+</resources>

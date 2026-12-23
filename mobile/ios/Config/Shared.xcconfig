@@ -1,0 +1,5 @@
+// Build settings shared by Debug and Release.
+// The game's address is set per machine in Local.xcconfig, which Git ignores.
+// Copy Local.xcconfig.example to Local.xcconfig and fill it in before building.
+AGLITICA_GAME_URL =
+#include? "Local.xcconfig"

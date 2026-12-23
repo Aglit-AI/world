@@ -317,10 +317,25 @@ function vibrate(ms) {
   } catch (_) { /* vibration is optional */ }
 }
 
+/** Tell the app shell whether a journey is open, so it keeps the screen on only then. */
+function keepAwake() {
+  const on = G.mode === 'play' || G.mode === 'menu' || G.mode === 'dialogue' || G.mode === 'dead';
+  if (on === T.awake) return;
+  T.awake = on;
+  try {
+    const w = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.aglitica;
+    if (w) w.postMessage({ type: 'awake', on });
+    else if (window.AgliticaAndroid && typeof window.AgliticaAndroid.awake === 'function') window.AgliticaAndroid.awake(on);
+  } catch (_) { /* only the app shells listen */ }
+}
+
 function exposeShellHooks() {
-  /** Android back button. Returns true when the game used it (closed something or paused). */
+  /** Android back button. Returns true when the game used it (closed something or paused).
+      On the plain pause menu it returns false, so the app steps back to the phone with the world still paused. */
   window.__agliticaBack = () => {
-    const open = T.root && (T.root.classList.contains('menu-open') || T.root.querySelector('.L-modal.on'));
+    const modal = T.root && T.root.querySelector('.L-modal.on');
+    if (!modal && G.mode === 'menu' && G.menu === 'pause') return false;
+    const open = modal || (T.root && T.root.classList.contains('menu-open'));
     if (open || G.mode === 'menu' || G.mode === 'dialogue') {
       pulse('cancel');
       return true;
@@ -363,7 +378,7 @@ export function init() {
   on('settings:changed', (p) => {
     if (!p || p.key === 'touch' || p.key === 'touchSize' || p.key === 'touchSide') applySettings();
   });
-  on('mode:changed', (p) => { if (p && p.mode !== 'play') releaseAll(); });
+  on('mode:changed', (p) => { if (p && p.mode !== 'play') releaseAll(); keepAwake(); });
   on('hit', (p) => {
     if (!p || p.target !== 'hero' || p.blocked) return;
     vibrate(p.heavy || p.killed ? 45 : 18);

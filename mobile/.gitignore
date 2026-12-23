@@ -1,0 +1,19 @@
+# Per-machine game address, never in Git
+ios/Config/Local.xcconfig
+android/game.properties
+android/local.properties
+
+# Generated and built
+ios/*.xcodeproj/
+ios/build/
+ios/DerivedData/
+android/.gradle/
+android/build/
+android/app/build/
+android/.idea/
+*.iml
+*.apk
+*.aab
+*.ipa
+*.keystore
+*.jks
