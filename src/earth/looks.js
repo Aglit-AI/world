@@ -21,6 +21,16 @@ export const LOOKS = {
   ...plotLooks(),
 };
 LOOKS[''] = { ...LOOKS.honeystone, ground: ['#a9d38e', '#5f8a7c'], tip: ['#c8e69c', '#7da583'], cliff: ['#b9b6dd', '#6d6aa8'], patch: ['#c6c4ea', '#7773b0'], sand: ['#efe6d2', '#a79cb0'], tiles: 0, lawn: 0.3 };     // shoals of the Mend
+LOOKS.windlea = { ...LOOKS[''], lawn: 0.9 };
+LOOKS.cloverholm = { ...LOOKS.rainmantle, ground: ['#86b36e','#426457'] };
+LOOKS.farsteps = { ...LOOKS.rainmantle, sand: ['#ffe4a4','#b99386'] };
+LOOKS.rustwater = { ...LOOKS.honeystone, tiles: 0, ground: ['#c46f47','#733e52'] };
+for (const id of ['northhem','southhem']) {
+  const ice = id === 'northhem', glow = ice ? ['#64e9ed','#7664cf'] : ['#ff9952','#bd355c'];
+  const rock = ice ? ['#52477c','#231b45'] : ['#673648','#301e39'];
+  LOOKS[id] = { ...LOOKS[''], ground:rock, far:rock, patch:rock, stone:rock, dirt:rock, tip:glow, leafTip:glow,
+    cliff:['#302845','#17132b'], sand:['#484361','#24213e'], leaf:rock, bush:rock, stoneTop:glow, bloom:[glow,glow,glow] };
+}
 export const lookOf = (id) => LOOKS[id] || LOOKS[''];
 /** Sky-stone: the arches of the Mend. */
 export const SKYSTONE = { stone: ['#cfd3fb', '#7f7cc4'], top: ['#f3f1ff', '#a6a2de'], seam: [0.55, 0.62, 1.0] };

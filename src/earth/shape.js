@@ -118,6 +118,12 @@ function ground(x, z, L) {
   const d = L.d + (fbm2(x * 0.019, z * 0.019, 3, 801) - 0.5) * 26, id = LAND_IDS[L.li];
   return Math.max(mendAt(x, z), shore(d, d > 0 ? (RELIEF[id] || RELIEF.other)(x, z, d) : 0));
 }
+// Sample distant silhouettes without creating a full collision chunk for every coast.
+export function horizonHeight(x, z) {
+  if (Math.abs(x) < HOME && Math.abs(z) < HOME) return FLOOR;
+  landRaw(x, z, _l);
+  return lay(x, z, pads(x, z, ground(x, z, _l)));
+}
 function pads(x, z, h) {
   for (const p of PADS) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + p.fall) h = lerp(h, p.h, smoothstep(p.r + p.fall, p.r, d)); }
   return h;

@@ -2186,7 +2186,7 @@ export const TIPS = [
   'Offer Hollow Shards at the Skyloom in Dwampville to weave more stamina.',
   'Cooked food heals far more than raw ingredients. Pella\'s cookpot is always free to use.',
   'Starseeds are found in chests, quests and Warden rounds. They cannot be bought, only earned.',
-  'Lit Waydwamps can be travelled between from the map (M).',
+  'Open the map (M) to travel to any Waydwamp or distant shore, even on your first day.',
   'Captain Verrow posts three new rounds on the Warden Board every morning.',
   'Attack while falling from a height to plunge. It hits everything around the landing.',
   'A tap of Sprint is a dash with a moment of invulnerability. Holding it runs.',

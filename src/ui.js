@@ -954,7 +954,7 @@ function mLamp(ctx, x, y, s, lit) {
   ctx.beginPath();
   ctx.moveTo(x - s * 0.6, y - s); ctx.lineTo(x + s * 0.6, y - s); ctx.lineTo(x + s * 0.85, y + s * 0.3); ctx.lineTo(x + s * 0.5, y + s);
   ctx.lineTo(x - s * 0.5, y + s); ctx.lineTo(x - s * 0.85, y + s * 0.3); ctx.closePath();
-  ctx.fillStyle = lit ? '#ffc83a' : '#b9b4c8'; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.fillStyle = lit ? '#ffc83a' : '#4edbd0'; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = INK; ctx.stroke();
   if (lit) mDot(ctx, x, y, s * 0.3, '#fff8ea', null);
 }
 let _mx = 0, _my = 0, _min = false;
@@ -2090,7 +2090,7 @@ function mk(x, z, cls, inner, arg, titleText) {
 function mapMarkersHtml() {
   const w = G.world, p = G.player;
   let h = '';
-  for (const a of AREAS) if (w.areas[a.id]) h += '<div class="mk-area" style="left:' + mapPct(a.x) + '%;top:' + mapPct(a.z) + '%"><span>' + esc(a.name) + '</span></div>';
+  for (const a of AREAS) h += '<div class="mk-area" style="left:' + mapPct(a.x) + '%;top:' + mapPct(a.z) + '%"><span>' + esc(a.name) + '</span></div>';
   for (const c of CAMPS) {
     if (!w.campsEver[c.id] && core.dist2(p.pos.x, p.pos.z, c.x, c.z) > 160) continue;      // unknown until seen or cleared
     h += mk(c.x, c.z, 'mk-camp' + (w.camps[c.id] ? ' done' : ''), icon('camp', w.camps[c.id] ? '#b9b4c8' : '#e8432e'), 'camp:' + c.id, c.name);
@@ -2101,7 +2101,7 @@ function mapMarkersHtml() {
     if (!core.checkCond(b.requires) && !(w.bosses[id] && w.bosses[id].kills)) continue;
     h += mk(b.arena.x, b.arena.z, 'mk-boss', icon('boss', '#e8432e'), 'boss:' + id, b.name);
   }
-  for (const wp of WAYPOINTS) h += mk(wp.x, wp.z, 'mk-lamp' + (w.waypoints[wp.id] ? ' lit go' : ' go'), icon('lamp', w.waypoints[wp.id] ? '#ffc83a' : '#b9b4c8'), 'wp:' + wp.id, wp.name + (w.waypoints[wp.id] ? ' · click to go there' : ' · dark · click to go there'));
+  for (const wp of WAYPOINTS) h += mk(wp.x, wp.z, 'mk-lamp' + (w.waypoints[wp.id] ? ' lit go' : ' go'), icon('lamp', w.waypoints[wp.id] ? '#ffc83a' : '#4edbd0'), 'wp:' + wp.id, wp.name + (w.waypoints[wp.id] ? ' · click to go there' : ' · travel here to light it'));
   for (const n of G.npcs) {
     if (n.visible === false) continue;
     const def = n.def || NPCS[n.id] || {};
@@ -2123,12 +2123,12 @@ function mapSideHtml() {
   const w = G.world, sel = menu.sel.mark || '';
   const count = (o) => { let n = 0; for (const k in o) n++; return n; };
   const i = sel.indexOf(':'), kind = i > 0 ? sel.slice(0, i) : sel, id = i > 0 ? sel.slice(i + 1) : '';
-  let card = '<div class="empty">Click anywhere to go there at once. Drag to pan, scroll or pinch to zoom.</div>';
+  let card = '<div class="empty">Choose a town to travel, or open Lumenreach for island waypoints. Drag to pan, scroll or pinch to zoom.</div>';
   if (kind === 'wp' && WAYPOINT_MAP[id]) {
     const wp = WAYPOINT_MAP[id], lit = !!w.waypoints[id];
     card = '<div class="q-type">Waydwamp · ' + esc(BIOMES[wp.biome] ? BIOMES[wp.biome].name : '') + '</div><div class="q-name">' + esc(wp.name) + '</div>' +
-      (lit ? '<p>Its flame is steady. A Warden can step from one lit dwamp to another.</p><div class="det-btns"><button class="btn gold" data-act="travel" data-arg="' + esc(id) + '">' + icon('lamp', '#fff8ea') + 'Travel</button></div>'
-        : '<p>Dark for now. Find it and light it to travel here.</p>');
+      (lit ? '<p>Lit. Rest here to restore your party.</p>' : '<p>Travel here and light the dwamp to earn Starseeds.</p>') +
+      '<div class="det-btns"><button class="btn gold" data-act="travel" data-arg="' + esc(id) + '">' + icon('lamp', '#fff8ea') + 'Travel</button></div>';
   } else if (kind === 'sh' && SHRINE_MAP[id]) {
     const s = SHRINE_MAP[id];
     card = '<div class="q-type">Resonance Shrine</div><div class="q-name">' + esc(s.name) + '</div><p>' + (w.shrines[id] ? 'Solved. It hums contentedly.' : esc(s.hint)) + '</p>';
@@ -2154,7 +2154,7 @@ function mapSideHtml() {
   }
   const lg = (ic, col, label, n) => '<div>' + icon(ic, col) + '<span>' + label + '</span>' + (n !== undefined ? '<b>' + n + '</b>' : '') + '</div>';
   return '<div class="card map-card">' + card + '</div><h4>Legend</h4><div class="legend">' +
-    lg('lamp', '#ffc83a', 'Waydwamps lit', count(w.waypoints) + ' / ' + WAYPOINTS.length) + lg('shrine', '#c08cff', 'Shrines solved', count(w.shrines) + ' / ' + SHRINES.length) +
+    lg('lamp', '#4edbd0', 'Available for travel') + lg('lamp', '#ffc83a', 'Waydwamps lit', count(w.waypoints) + ' / ' + WAYPOINTS.length) + lg('shrine', '#c08cff', 'Shrines solved', count(w.shrines) + ' / ' + SHRINES.length) +
     lg('camp', '#e8432e', 'Enemy camps cleared', count(w.campsEver) + ' / ' + CAMPS.length) + lg('chest', '#ffcf5a', 'Chests opened', count(w.chests) + ' / ' + CHESTS.length) +
     lg('shard', '#7f8fff', 'Hollow Shards found', (w.shardsTotal || 0) + ' / ' + SHARDS.length) + lg('boss', '#e8432e', 'Great foes') + lg('lumen', '#ffe95e', 'Tracked objective') + '</div>';
 }
@@ -2206,7 +2206,7 @@ SCREENS.map = {
     mapCenterOn(G.player.pos.x, G.player.pos.z);
     // pan with one pointer, pinch with two, zoom with the wheel
     v.el.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.map-zoom')) return;
+      if (!v.layer.contains(e.target)) return;
       v.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
       v.moved = false; v.downX = e.clientX; v.downY = e.clientY; v.pinch = 0;
     });
@@ -2228,7 +2228,7 @@ SCREENS.map = {
     v.el.addEventListener('pointerup', up);
     // a click on open land: go there. Marks and buttons have their own clicks.
     v.el.addEventListener('click', (e) => {
-      if (v.moved || !G.sys.travel || e.target.closest('[data-act], .map-zoom')) return;
+      if (v.moved || !G.sys.travel || !v.layer.contains(e.target) || e.target.closest('[data-act]')) return;
       const r = v.layer.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width - 0.5) * C.WORLD_SIZE, z = ((e.clientY - r.top) / r.height - 0.5) * C.WORLD_SIZE;
       if (G.sys.travel.pick('at:' + x.toFixed(1) + ',' + z.toFixed(1)) === 'go') closeMenu();
     });

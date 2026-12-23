@@ -6,7 +6,7 @@
 //   PLACES  settlements and landmarks: found on foot or by boat, kept in the save as G.world.areas
 //   PADS    level ground under them; PATHS trodden earth between them
 // =============================================================================
-import { PLOTS, boxesOf, plotLands, plotPlaces, plotPaths } from './plots.js';
+import { plotLands, plotPlaces, plotPaths } from './plots.js';
 
 export const M_PER_DEG = 30;
 export const LAT0 = -16.7;                 // this latitude lies on z = 0: Lumenreach sits in the great western gulf
@@ -24,11 +24,17 @@ export const LANDS = {
 export const LAND_IDS = Object.keys(LANDS);
 /** The whole map, for the map screen: west, north, east, south. */
 export const WORLD_BOX = { x0: -5500, z0: -3150, x1: 6600, z1: 2250 };
-/** Clear sea: boxes that overlap. Beyond them the fog turns every boat and swimmer round. */
-export const OPEN = [
-  { x0: -2330, z0: -1010, x1: 640, z1: 900 },
-  { x0: -640, z0: -900, x1: 2160, z1: 900 },
-];
+// One continuous navigable sea shared by movement, the atlas and the room server.
+export const OPEN = [WORLD_BOX];
+export const SHORES = [
+  ['windlea', -4440, -2460, 'Western grasslands beyond Quillrise.'],
+  ['cloverholm', 5120, -2500, 'The high green islands of the northeast.'],
+  ['farsteps', 4480, -460, 'Cross the straits between the scattered islands.'],
+  ['rustwater', 5120, 180, 'Ochre hills above a copper shoreline.'],
+  ['northhem', -840, -2860, 'A dark polar continent of violet cliffs. Two giants guard the midnight court.'],
+  ['southhem', 1520, 1820, 'A dark continent of black sand and glowing embers. Two giants walk the ash.'],
+].map(([land, x, z, line]) => ({ land, x, z, line }));
+for (const q of SHORES) Object.assign(LANDS[q.land], { open: true, line: q.line });
 /** The Mend: the line of arches down the middle of the world, from the north ice to the south ice. x at a given z. */
 export const MEND = { step: 118, half: 46, height: 62, x: (z) => -905 + 74 * Math.sin(z / 610 + 0.6) + 26 * Math.sin(z / 233) };
 export const PLACES = [
@@ -40,10 +46,12 @@ export const PLACES = [
   { id: 'e_mosswade', kind: 'wild', land: 'rainmantle', name: 'Mosswade', subtitle: 'Rainmantle', x: -1535, z: 10, r: 80 },
   { id: 'e_mend', kind: 'mark', land: '', name: 'The Mend', subtitle: 'Where the two halves of the world were stitched', x: -930, z: -40, r: 150 },
 ];
-for (const p of PLOTS) OPEN.push(...boxesOf(p));
+
 PLACES.push(...plotPlaces());
 export const PLACE = Object.fromEntries(PLACES.map((p) => [p.id, p]));
 export const PADS = [
+  ...SHORES.map(({ x, z }) => ({ x, z, r: 9, fall: 15, h: 11 })),
+  ...SHORES.filter(q => q.land.endsWith('hem')).flatMap(q => [-64,64].map(dx => ({ x:q.x+dx, z:q.z, r:32, fall:17, h:14 }))),
   { x: 1535, z: -152, r: 34, fall: 22, h: 4.2 },
   { x: 1500, z: -342, r: 17, fall: 20, h: 38 },
   { x: -1528, z: -204, r: 34, fall: 22, h: 9 },
