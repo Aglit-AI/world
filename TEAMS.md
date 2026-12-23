@@ -5,7 +5,7 @@ file, write it under Requests with your team's name; the owner does it and remov
 
 | Team | Owns |
 |---|---|
-| Start | `src/world.js`, `src/lanternrest.js`, `src/anime/env/`, title scene, the opening, quests and dialogue |
+| Start (also Wardrobe) | `src/wardrobe/`, `src/world.js`, `src/lanternrest.js`, `src/anime/env/`, title scene, the opening, quests and dialogue |
 | Own world (also Gear) | `GEAR.md`, `src/gear*.js`, `src/huntgear.js`, gear parts of `src/huntdata.js`, reward numbers, `src/home/`, `src/creator/`, `src/pet/`, `src/anime/slimes.js`, the tutorial |
 | Together | `src/net/`, `src/talk/`, `server/` except `server/link/`, hunts (`src/hunt*.js`, `src/huntui.css`) |
 | Connector (also Carry) | `src/carry/`, `src/link/`, `server/link/`, `LINK.md`, `MCP.md` |
