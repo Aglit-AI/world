@@ -60,7 +60,17 @@ export async function start(root, attach) {
   const { AGLIT_VOICE_URL: url, AGLIT_VOICE_TOKEN: token } = process.env;
   if (url && token) attachVoice(server, { origin, engine: remote({ url, token }), playerOf: (req) => last(req) || req.socket.remoteAddress || '?' });
   // players' journeys, kept in the one data folder the hosting gives (its own small disk); without it they stay in each browser
-  if (process.env.AGLIT_DATA_DIR) { const store = await import('./store.mjs'); store.attach(server, { store: store.open(process.env.AGLIT_DATA_DIR, { log: (t) => console.log(t) }), origin, ipOf: last, needAddr: true }); }
+  if (process.env.AGLIT_DATA_DIR) {
+    const { open: openStore, attach: attachStore } = await import('./store.mjs');
+    const store = openStore(process.env.AGLIT_DATA_DIR, { log: t => console.log(t) });
+    let accountOf;
+    const { guestOf } = attachStore(server, { store, origin, ipOf: last, needAddr: true,
+      accountOf: req => accountOf?.(req) });
+    if (cfg.devLogin === true && !open && cfg.forwarded === true) {
+      const { attachAuth } = await import('./auth.mjs');
+      accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf });
+    }
+  }
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', ok); });
   console.log('Aglitica (hosted) listens on 127.0.0.1:' + port);
   return true;
