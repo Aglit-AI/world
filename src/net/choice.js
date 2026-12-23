@@ -5,12 +5,16 @@
 // =============================================================================
 const KEY = 'aglit-world.play';
 export const CHOICES = ['world', 'private', 'alone'];
+let held = '';                                             // this visit's pick, for when the device will not store it
 
 export function choice() {
-  try { const v = localStorage.getItem(KEY); return CHOICES.includes(v) ? v : 'world'; } catch { return 'world'; }
+  let v = held;
+  try { v = localStorage.getItem(KEY) || held; } catch { /* storage closed: the pick of this visit */ }
+  return CHOICES.includes(v) ? v : 'world';
 }
 export function choose(v) {
   if (!CHOICES.includes(v)) return false;
+  held = v;
   try { localStorage.setItem(KEY, v); } catch { /* private window: it holds for this visit only */ }
   return true;
 }
