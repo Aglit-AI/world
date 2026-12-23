@@ -1071,7 +1071,7 @@ function poseHit(h, t, p) {
 }
 // on a bench or a bed of the homestead: P.seat = { x, y, z, h: height of the seat, yaw, bed } (home/decor.js)
 function poseSit(h, t, p) {
-  const b = Math.sin(t * 1.6 + h.seed), up = P.seat ? P.seat.h : 0.46; p[BY] = (up + 0.09 - h.hipY) / h.k; p[TRX] = 0.05 + b * 0.015; p[HRX] = 0.02 - b * 0.01; p[HRY] = Math.sin(t * 0.5 + h.seed) * 0.22;
+  const b = Math.sin(t * 1.6 + h.seed), up = h.seatH != null ? h.seatH : P.seat ? P.seat.h : 0.46; p[BY] = (up + 0.09 - h.hipY) / h.k; p[TRX] = 0.05 + b * 0.015; p[HRX] = 0.02 - b * 0.01; p[HRY] = Math.sin(t * 0.5 + h.seed) * 0.22;
   const low = clamp01((0.4 - up) / 0.25); p[LLX] = p[LRX] = 1.45 + 0.1 * low; p[KL] = 1.4 - 1.0 * low; p[KR] = 1.28 - 0.95 * low; p[LLZ] = p[LRZ] = 0.1; p[ALX] = p[ARX] = 0.42; p[ALZ] = p[ARZ] = 0.1; p[EL] = p[ER] = 0.55;
 }
 function poseRest(h, t, p) { const b = Math.sin(t * 1.1 + h.seed), up = P.seat ? P.seat.h : 0.5; p[BRX] = -1.53; p[BY] = (up + 0.13 - h.hipY) / h.k; p[TRX] = 0.02 + b * 0.012; p[HRX] = 0.1; p[HRZ] = 0.08; p[LLZ] = p[LRZ] = 0.05; p[KL] = 0.05; p[ALX] = 0.10; p[EL] = 0.35; p[ARX] = 0.05; p[ALZ] = 0.16; p[ARZ] = 0.2; p[ER] = 0.2; }

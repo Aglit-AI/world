@@ -14,6 +14,7 @@ import {
 } from './core.js';
 import { ELEMENTS, STATUSES, CAMPS, BOSSES, TEMPLE } from './data.js';
 import { toonMat, glowMat, outlineTree, part, mergeGeometries, canvasTexture, softDotTexture } from './toon.js';
+import * as townfight from './townfight.js';
 
 const PI = Math.PI, HALF_PI = Math.PI / 2;
 const sin = Math.sin, cos = Math.cos, abs = Math.abs;
@@ -70,6 +71,7 @@ const _shape = { type: 'circle', x: 0, z: 0, radius: 0, yaw: 0, range: 0, arc: 0
 const _hitOpts = { dmg: 1, element: 'none', knock: 4, heavy: false, grounded: false };
 function strikeHero(e, a, mul, knock, heavy, grounded) {
   const cb = G.sys.combat;
+  try { townfight.struck(e, _shape, (a.dmg === undefined ? 1 : a.dmg) * mul, heavy); } catch (err) { warnOnce('townfight.struck', err); }
   if (!cb || !cb.enemyAttack) return false;
   _hitOpts.dmg = (a.dmg === undefined ? 1 : a.dmg) * mul;
   _hitOpts.element = a.element || 'none';
@@ -2321,6 +2323,7 @@ export function init(ctx) {
   on('player:teleport', requestCalm);
   on('env:phase', onPhase);
   on('env:newDay', () => { scanT = 0; });        // bosses may be back
+  townfight.init();                               // townsfolk fight back / flee (src/townfight.js)
   ready = true;
 }
 
@@ -2343,6 +2346,7 @@ export function update(dt) {
     }
     separate(px, py, pz);
     updateHazards(dt);
+    try { townfight.update(dt, coop.on); } catch (err) { warnOnce('townfight.update', err); } // stands down and sleeps in shared rooms; cheap when nothing is near
   } finally {
     updating = false;
   }
