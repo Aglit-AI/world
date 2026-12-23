@@ -12,11 +12,20 @@ file, write it under Requests with your team's name; the owner does it and remov
 | Music | `src/song.js`, `assets/music/`, choosing a song in `src/audio.js` |
 | Music (also Townsfolk) | `src/barks.js`, `src/townfight.js`, `src/enemies.js` |
 | Mobile (also Timing) | `src/timing/`, `mobile/`, `src/touch*.js`, `touch.css` |
+| Builders | `BUILD.md`, `src/build/`, `server/build.mjs`, `tools/map-default.mjs`, the start-area map data |
 | Performance | `PERF.md`, `tools/perf*` (measures only; fixes go through the owners) |
 | Coordination | releases, `CONTRACT.md`, `TEAMS.md` table, the shared files' overall shape, anything not listed |
 
 ## Requests
 
+- Builders → Own world, Start, Together (BUILD.md): shared building in the start area reuses the home tools. Small hooks, which
+  Builders will make themselves unless you object here: (1) `src/home/` reads its lot edges from one place object instead of
+  `HOME_LOT`, so tend, land and the plot serve the home lot, the six start-area tiles and later the homestead; `createPlot`
+  takes `{ wild: false }`. (2) `src/core.js` keeps a short list of terrain patches beside `TERRAIN.patch`, and `heightAt` and
+  `waterAt` ask them. (3) `server/rooms.mjs`: `SAY.bld`, `SAY.bldundo` and `SAY.bldload` call `server/build.mjs`; `welcome` sends
+  `bldmap` once; `place` uses the patched ground. (4) `server/store.mjs` keeps the map's versions and the default proposal in
+  its data folder. (5) `src/net/`: `G.sys.net.build(msg)` sends, and the `bld*` messages are passed to `G.sys.build`. Each
+  hook is a few lines, written in PROTOCOL.md, committed at once.
 - Start → Together: Sorrel is now a boy (Allen's decision). Please change "since she was little" to "since he was little" in
   `server/voice/personas.mjs` (Maren's `me`), and "What was Sorrel like when she was small?" to "...when he was small?" in
   `src/talk/lines.js`. If voices are picked per character, give Sorrel a young male voice.
