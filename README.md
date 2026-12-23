@@ -1,60 +1,42 @@
 # Aglit World
 
-Aglit World opens in **Canal Orchard**, a watercolor village built in Blender and played in your browser. Read the four stanzas under the stars, select **Enter the orchard**, and walk Lucas across the bridge with WASD, arrow keys, or the on-screen controls.
+**Aglit World: Shards of the Hollow Sky** is an original open-world action RPG that runs in the browser. You explore a
+hand-built island as a party of four heroes, combine six elements, fight camps and giant beasts, and relight the lamps
+that hold up a broken sky.
 
-## Play Canal Orchard
+Everything is plain JavaScript modules and three.js. There is no build step.
 
-From the repository root, run `npm ci` and `npm run dev`, then open the printed local address. The default game runs in your browser and does not need Unity. To try the optional Unity version, use `npm run dev:unity` with a licensed Unity 2022.3.22f1 editor. For a custom installation, set `UNITY_EDITOR` to the editor executable. The editable village is in `Art/Canal Orchard.blend`. The existing hosted browser and simulator demos remain the classic platformer, not a Unity WebGL build.
+## Run it
 
-## Play the classic browser game locally
-
-Use Node.js 22.12 or newer. From the repository root, start the live development server:
-
-```sh
-npm ci
-npm run dev:classic
+```bash
+python3 tools/serve.py 8080
 ```
 
-Open [Local Dev](http://127.0.0.1:5173/dev/). Styles and artwork update as you save. HTML and gameplay edits reload the page and restore saved progress. Move with the arrow keys or A and D. Jump with Space. On touchscreens, hold a direction and tap **Jump**. Reloading restores the current route and collected sparks.
+Then open http://127.0.0.1:8080/ in a browser. The page loads three.js and three-vrm from a CDN, so it needs an internet connection.
 
-## Run the iPhone Simulator app
+## Controls
 
-On a Mac with Xcode and an installed iPhone simulator runtime, build the native wrapper from the repository root:
+| Action | Keys |
+| --- | --- |
+| Move, sprint or dash | `W` `A` `S` `D`, `Shift` |
+| Attack, charged attack | Left click, hold left click |
+| Skill, ultimate | `E`, `Q` |
+| Jump, glide | `Space`, `Space` again in the air |
+| Lock on, switch hero | `T`, `1` to `4` |
+| Map, character, bag, quests | `M`, `C`, `B`, `J` |
+| Try things (fights, travel, time of day) | `U` |
 
-```sh
-npm ci
-node ios/build-web.mjs
-sh ios/build-simulator.sh
-```
+## Where things are
 
-After booting an iPhone simulator in Xcode, install and launch the app:
+| Path | What |
+| --- | --- |
+| `src/` | The game. `main.js` starts it; `data.js` holds all content |
+| `src/anime/` | Hero models, costumes, world art and Veyrhowl, the dawn wolf |
+| `assets/anime/` | Models, movement clips and textures, with their credits |
+| `CONTRACT.md` | How the modules fit together. Read it before changing code |
+| `HUNT.md`, `SYSTEMS.md` | Designs for beast hunts, building, parrying and music (in progress) |
+| `tools/` | Local server and data checks (`node tools/validate.mjs`) |
 
-```sh
-xcrun simctl install booted dist/ios/AglitWorld.app
-xcrun simctl launch booted ai.aglit.world.demo
-```
+## Credits
 
-The app bundles the game and plays offline. Progress is saved in the app's web view. Rebuild to pick up source changes.
-
-## Run the Android emulator app
-
-With an existing Android emulator, JDK 21, Android SDK Platform 36 and Build Tools 36.0.0, run from the repository root:
-
-```sh
-sh android/build-emulator.sh
-adb devices
-adb -s EMULATOR_SERIAL install -r dist/android/AglitWorld.apk
-adb -s EMULATOR_SERIAL shell am start -n ai.aglit.world.demo/.AglitWorldActivity
-```
-
-Replace `EMULATOR_SERIAL` with the booted emulator's serial. The debug build bundles the game, plays offline and keeps its progress in the app. Rebuild after editing the game.
-
-## Run the Aglit demo
-
-Read [AGENTS.md](AGENTS.md) before editing. The [demo walkthrough](.aglit/wiki/index.md) covers project sync, Review, Wiki, Pipelines, and device control. Use the [device walkthrough](.aglit/wiki/devices.md) to play the same candidate on desktop, iPhone, and Android.
-
-- [Dev](https://aglit-ai.github.io/aglit-demo/dev/) follows the `dev-swarm` integration branch after its Aglit pipeline publishes.
-- [Staging](https://aglit-ai.github.io/aglit-demo/staging/) shows the candidate for review.
-- [Production](https://aglit-ai.github.io/aglit-demo/) shows the approved release.
-
-Register the [release branch](https://github.com/Aglit-AI/aglit-demo/tree/codex/production-release) on an authorized device in the Production Demo Team. Each Pages URL has its own browser save. The [Dev preview guide](.aglit/wiki/dev-preview.md) covers branch updates and local preview.
+Base avatars, movement clips, scenery and textures are CC0; see `assets/anime/CREDITS.txt`.

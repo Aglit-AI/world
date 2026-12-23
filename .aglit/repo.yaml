@@ -2,5 +2,5 @@ branches:
   base: main
   integration: dev-swarm
 checks:
-  - name: Browser module syntax
-    run: node scripts/release.mjs check
+  - name: Game data
+    run: node tools/validate.mjs

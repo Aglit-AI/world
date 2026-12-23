@@ -1,0 +1,27 @@
+Anime hero bodies and movement: sources and licences
+====================================================
+
+Base avatars (VRM 0.x), licence CC0 1.0 (stated in each file's own VRM metadata: licenseName "CC0", commercial use allowed).
+The author field in all four files is empty; the titles below are the ones in the metadata.
+  sorrel.vrm  from "Vita"               (face skin texture taken from "Victoria Rubin")
+  niv.vrm     from "Victoria Rubin"
+  tock.vrm    from "Sakurada Fumiriya"
+  maren.vrm   from "Sendagaya Shino"
+Changes: thumbnail removed, textures reduced, hair pieces merged, normals of the face shapes dropped (src/anime/tools/shrink-vrm.mjs).
+At load the game recolours hair, eyes, skin and clothes and resizes every body, so each becomes one of our own heroes.
+
+Movement clips (moves.bin), licence CC0 1.0, by Quaternius (https://quaternius.com)
+  Universal Animation Library [Standard] and Universal Animation Library 2 [Standard]
+Changes: 24 clips re-expressed as rotations of a T-posed humanoid and packed into one file (src/anime/tools/bake-anim.mjs).
+
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
+
+Code loaded from the CDN: three.js r160 (MIT), @pixiv/three-vrm 3.6.1 (MIT).
+
+Scenery (assets/anime/world), licence CC0 1.0
+  Nature, village and prop models: Quaternius (https://quaternius.com), Stylized Nature, Medieval Village and Fantasy Props MegaKits
+  Terrain textures: Jonas Voland / Voxel Core Lab
+Changes: selected, packed into world.bin, textures reduced to 1024 px at most and recoloured (src/anime/tools/pack-world.mjs).
+
+Costumes, added hair, accessories and emblems of the four heroes: this game's own designs, modelled and painted in code
+(src/anime/costumes.js, garments.js). The round portraits are pictures of those models (src/anime/portraits.js).

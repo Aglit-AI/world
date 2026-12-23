@@ -1,0 +1,2520 @@
+// =============================================================================
+// Lumenreach — player.js
+// Procedural cel-shaded humanoids (heroes + NPCs) with part-based animation,
+// the character controller (run / sprint / dash / jump / glide / climb / swim /
+// plunge + the combat action protocol), party switching, stamina and the
+// third-person camera. See CONTRACT.md §10.7.
+//
+// Layout of this file:
+//   1. shared helpers (geometry cache, colours, oriented parts)
+//   2. face atlas (canvas texture: moods x blink)
+//   3. buildHumanoid  (model spec -> rig of merged, outlined bone meshes)
+//   4. animation      (pose channels, procedural loops, keyframed attacks)
+//   5. controller     (state machine driven by G.intent)
+//   6. camera
+//   7. init / events / public API
+// =============================================================================
+import * as THREE from 'three';
+import {
+  G, C, TAU, on, emit, clamp, clamp01, lerp, damp, dampAngle, angleDelta, wrapAngle, smoothstep, dist2, yawTo,
+  heightAt, normalAt, slopeAt, surfaceAt, raycastTerrain, updraftAt,
+  heroStats, activeHeroId, maxStamina, weaponByUid, makeRng, hashStr, createIntent,
+} from './core.js';
+import { HEROES, WORLD, WEAPONS, RARITY } from './data.js';
+import { createVrmHero } from './anime/vrmhero.js';
+import { buildVillager, useBuilder } from './anime/villagers.js';
+import './anime/costumes.js';   // dresses each anime body before it is shown
+import { INK, toonMat, glowMat, addOutline, outlineMat, outlineGeometry, bakeColor, part, mergeGeometries, canvasTexture } from './toon.js';
+
+const PI = Math.PI, HALF_PI = Math.PI / 2;
+
+// =============================================================================
+// 1. SHARED HELPERS
+// =============================================================================
+const _geoCache = new Map();
+function cached(key, make) { let g = _geoCache.get(key); if (!g) { g = make(); _geoCache.set(key, g); } return g; }
+const gSphere = (seg) => cached('s' + seg, () => new THREE.SphereGeometry(1, seg, Math.max(6, Math.round(seg * 0.7))));
+const gCap = (seg, len) => cached('c' + seg + '_' + len, () => new THREE.SphereGeometry(1, seg, Math.max(5, Math.round(seg * 0.5)), 0, TAU, 0, len));
+const gBand = (seg, gap, t0, tl) => cached('n' + seg + '_' + gap + '_' + t0 + '_' + tl, () => new THREE.SphereGeometry(1, seg, 5, HALF_PI + gap, TAU - gap * 2, t0, tl));
+const gCyl = (taper, seg) => cached('y' + taper.toFixed(2) + '_' + seg, () => new THREE.CylinderGeometry(taper, 1, 1, seg));
+const gCone = (seg) => cached('k' + seg, () => new THREE.ConeGeometry(1, 1, seg));
+const gBox = () => cached('b', () => new THREE.BoxGeometry(1, 1, 1));
+const gTorus = (tube, seg, arc) => cached('t' + tube + '_' + seg + '_' + arc, () => new THREE.TorusGeometry(1, tube, 6, seg, arc));
+const gOcta = () => cached('o', () => new THREE.OctahedronGeometry(1, 0));
+// the curved patch on the front of the head that carries the face texture
+const FACE_AZ = 1.15, FACE_T0 = 0.95, FACE_TL = 1.45;
+const gFace = () => cached('face', () => softNormals(new THREE.SphereGeometry(1, 16, 12, HALF_PI - FACE_AZ, FACE_AZ * 2, FACE_T0, FACE_TL)));
+/**
+ * Bend a geometry's normals towards +Y. Used on faces and head skin so the toon ramp never draws a hard shadow band
+ * across a face (the usual anime-face trick): the whole face sits in one light band, whichever way the hero looks.
+ */
+function softNormals(geo) {
+  const n = geo.attributes.normal;
+  if (!n) return geo;
+  const a = n.array;
+  for (let i = 0; i < a.length; i += 3) {
+    const x = a[i], y = a[i + 1] + 1.1, z = a[i + 2], l = Math.hypot(x, y, z) || 1;
+    a[i] = x / l; a[i + 1] = y / l; a[i + 2] = z / l;
+  }
+  n.needsUpdate = true;
+  return geo;
+}
+
+const _ca = new THREE.Color(), _cb = new THREE.Color();
+/** Mix two hex colours (t = 0 -> a, 1 -> b); returns a '#rrggbb' string. */
+function mixHex(a, b, t) { _ca.set(a); _cb.set(b); _ca.lerp(_cb, t); return '#' + _ca.getHexString(); }
+
+const vcMat = () => toonMat('#ffffff', { vertexColors: true });
+
+function makeBone(parent, x = 0, y = 0, z = 0) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  parent.add(g);
+  return { g, parts: [], mesh: null };
+}
+/** Merge everything collected on a bone into one vertex-coloured mesh (one draw call + one outline per bone). */
+function finishBone(bone, mat) {
+  if (!bone.parts.length) return null;
+  const geo = mergeGeometries(bone.parts);
+  for (let i = 0; i < bone.parts.length; i++) bone.parts[i].dispose();
+  bone.parts.length = 0;
+  const mesh = new THREE.Mesh(geo, mat || vcMat());
+  mesh.castShadow = true;
+  bone.g.add(mesh);
+  bone.mesh = mesh;
+  return mesh;
+}
+
+// primitive builders: push a transformed, coloured clone onto a bone
+function sph(b, col, x, y, z, sx, sy, sz, seg) {
+  b.parts.push(part(gSphere(seg || 10), col, { x, y, z, sx, sy: sy === undefined ? sx : sy, sz: sz === undefined ? sx : sz }));
+}
+/** Cylinder along Y: bottom radius r, top radius r*taper, optional different depth radius (flattening). */
+function cyl(b, col, x, y, z, r, len, taper, rz, seg) {
+  b.parts.push(part(gCyl(taper === undefined ? 1 : taper, seg || 10), col, { x, y, z, sx: r, sy: len, sz: rz === undefined ? r : rz }));
+}
+function box(b, col, x, y, z, w, h, d, rot) {
+  const t = { x, y, z, sx: w, sy: h, sz: d };
+  if (rot) { t.rx = rot.rx; t.ry = rot.ry; t.rz = rot.rz; }
+  b.parts.push(part(gBox(), col, t));
+}
+/** Horizontal ring (torus lying flat) with radii rx / rz and tube thickness `tube`. */
+function ring(b, col, x, y, z, rx, rz, tube) {
+  b.parts.push(part(gTorus(0.12, 14, TAU), col, { x, y, z, rx: HALF_PI, sx: rx, sy: rz, sz: tube / 0.12 }));
+}
+const _bx = new THREE.Vector3(), _by = new THREE.Vector3(), _bz = new THREE.Vector3(), _bm = new THREE.Matrix4(), _bs = new THREE.Matrix4();
+/**
+ * Piece whose +Y axis points along (dx,dy,dz), centred at (px,py,pz); (nx,ny,nz) hints where its local +Z should
+ * face (so flattened shapes keep their flat side towards the surface they sit on).
+ */
+function orient(b, geo, col, px, py, pz, dx, dy, dz, nx, ny, nz, sx, sy, sz) {
+  _by.set(dx, dy, dz).normalize();
+  _bz.set(nx, ny, nz);
+  _bx.crossVectors(_by, _bz);
+  if (_bx.lengthSq() < 1e-6) {                       // hint parallel to the axis: any perpendicular will do
+    _bx.set(1, 0, 0).cross(_by);
+    if (_bx.lengthSq() < 1e-6) _bx.set(0, 0, 1).cross(_by);
+  }
+  _bx.normalize();
+  _bz.crossVectors(_bx, _by).normalize();
+  _bm.makeBasis(_bx, _by, _bz);
+  _bm.setPosition(px, py, pz);
+  _bs.makeScale(sx, sy, sz);
+  _bm.multiply(_bs);
+  const g = geo.clone();
+  g.applyMatrix4(_bm);
+  bakeColor(g, col);
+  b.parts.push(g);
+}
+
+// Build proportions, half-widths in metres for a 1.6 m figure (scaled by height / 1.6).
+const BUILDS = {
+  slim:   { sh: 0.160, waist: 0.102, hip: 0.122, limb: 0.044, flat: 0.70 },
+  sturdy: { sh: 0.215, waist: 0.150, hip: 0.150, limb: 0.060, flat: 0.74 },
+  tall:   { sh: 0.180, waist: 0.112, hip: 0.132, limb: 0.048, flat: 0.70 },
+  small:  { sh: 0.148, waist: 0.104, hip: 0.118, limb: 0.045, flat: 0.74 },
+  round:  { sh: 0.185, waist: 0.185, hip: 0.175, limb: 0.056, flat: 0.92 },
+};
+const DEFAULT_MODEL = {
+  height: 1.6, headScale: 1.05, build: 'slim', skin: '#f2d2b8', hair: { color: '#6b4a3a', shade: '#4a3028', style: 'short', length: 0.3 },
+  eyes: { color: '#5a7ab0', style: 'round', brow: 'soft' }, mouth: 'smile',
+  outfit: { style: 'tunic', top: '#7a9ab0', trim: '#f4efe6', bottom: '#4a4a5a', boots: '#5a3f2a', gloves: '#f2d2b8', accent: '#ffc83a' },
+  extras: [], weapon: null,
+};
+
+// =============================================================================
+// 2. FACE ATLAS  (4 moods x 2 rows: eyes open / blink) on one canvas per character
+// =============================================================================
+const FACE_CELL = 192;
+const MOODS = ['neutral', 'happy', 'hurt', 'talk'];
+const MOOD_COL = { neutral: 0, happy: 1, hurt: 2, talk: 3 };
+
+function drawMouth(ctx, S, kind) {
+  const mx = S * 0.5, my = S * 0.785;
+  ctx.strokeStyle = INK; ctx.lineWidth = S * 0.02; ctx.fillStyle = '#b8424a';
+  ctx.beginPath();
+  switch (kind) {
+    case 'neutral': ctx.moveTo(mx - S * 0.04, my); ctx.lineTo(mx + S * 0.04, my); ctx.stroke(); break;
+    case 'frown': ctx.moveTo(mx - S * 0.055, my + S * 0.02); ctx.quadraticCurveTo(mx, my - S * 0.03, mx + S * 0.055, my + S * 0.02); ctx.stroke(); break;
+    case 'cat':
+      ctx.moveTo(mx - S * 0.065, my - S * 0.012); ctx.quadraticCurveTo(mx - S * 0.03, my + S * 0.04, mx, my - S * 0.008);
+      ctx.quadraticCurveTo(mx + S * 0.03, my + S * 0.04, mx + S * 0.065, my - S * 0.012); ctx.stroke(); break;
+    case 'open': ctx.ellipse(mx, my + S * 0.008, S * 0.036, S * 0.034, 0, 0, TAU); ctx.fill(); ctx.stroke(); break;
+    case 'talk': ctx.ellipse(mx, my + S * 0.012, S * 0.044, S * 0.05, 0, 0, TAU); ctx.fill(); ctx.stroke(); break;
+    case 'hurt':
+      ctx.moveTo(mx - S * 0.06, my + S * 0.012); ctx.lineTo(mx - S * 0.03, my - S * 0.012); ctx.lineTo(mx, my + S * 0.012);
+      ctx.lineTo(mx + S * 0.03, my - S * 0.012); ctx.lineTo(mx + S * 0.06, my + S * 0.012); ctx.stroke(); break;
+    case 'grin':
+      ctx.moveTo(mx - S * 0.075, my - S * 0.018); ctx.quadraticCurveTo(mx, my + S * 0.1, mx + S * 0.075, my - S * 0.018); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(mx - S * 0.048, my - S * 0.012, S * 0.096, S * 0.02);
+      break;
+    default: // smile
+      ctx.moveTo(mx - S * 0.058, my - S * 0.014); ctx.quadraticCurveTo(mx, my + S * 0.044, mx + S * 0.058, my - S * 0.014); ctx.stroke();
+  }
+}
+
+function drawFace(ctx, S, m, mood, blink) {
+  const eyes = m.eyes || {}, style = eyes.style || 'round', brow = eyes.brow || 'soft';
+  const eyeCol = eyes.color || '#5a7ab0';
+  const hair = m.hair || {}, extras = m.extras || [];
+  const skin = m.skin || '#f2d2b8';
+  const browCol = mixHex(hair.shade || hair.color || '#4a3028', INK, 0.4);
+  ctx.fillStyle = skin; ctx.fillRect(-2, -2, S + 4, S + 4);      // opaque skin base: the patch blends into the head
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // cheeks
+  for (let sd = -1; sd <= 1; sd += 2) {
+    const bx = S * (0.5 + sd * 0.32), by = S * 0.68;
+    const g = ctx.createRadialGradient(bx, by, 0, bx, by, S * 0.105);
+    g.addColorStop(0, mood === 'hurt' ? 'rgba(255,96,96,0.5)' : 'rgba(255,120,128,0.4)');
+    g.addColorStop(1, 'rgba(255,120,128,0)');
+    ctx.fillStyle = g; ctx.fillRect(bx - S * 0.11, by - S * 0.11, S * 0.22, S * 0.22);
+  }
+  let w = S * 0.13, h = S * 0.17, slant = 0;
+  if (style === 'wide') { w *= 1.08; h *= 1.12; } else if (style === 'sharp') { w *= 1.1; h *= 0.74; slant = 0.16; } else if (style === 'sleepy') { h *= 0.92; }
+  const ey = S * 0.47;
+  const closed = blink || mood === 'happy' || mood === 'hurt';
+  for (let sd = -1; sd <= 1; sd += 2) {
+    const ex = S * (0.5 + sd * 0.215);
+    if (sd === -1 && extras.indexOf('eyepatch') >= 0) {
+      ctx.strokeStyle = INK; ctx.lineWidth = S * 0.016;
+      ctx.beginPath(); ctx.moveTo(S * 0.04, S * 0.2); ctx.lineTo(ex, ey); ctx.lineTo(S * 0.96, S * 0.16); ctx.stroke();
+      ctx.fillStyle = '#2a2438';
+      ctx.beginPath(); ctx.ellipse(ex, ey + h * 0.05, w * 1.2, h * 1.05, 0.1, 0, TAU); ctx.fill(); ctx.stroke();
+      continue;
+    }
+    ctx.save(); ctx.translate(ex, ey); ctx.rotate(-sd * slant);
+    if (closed) {
+      ctx.strokeStyle = INK; ctx.lineWidth = S * 0.03; ctx.beginPath();
+      if (mood === 'happy') { ctx.moveTo(-w, h * 0.25); ctx.quadraticCurveTo(0, -h * 0.8, w, h * 0.25); }
+      else if (mood === 'hurt') { ctx.moveTo(sd * w * 0.9, -h * 0.5); ctx.lineTo(-sd * w * 0.7, 0); ctx.lineTo(sd * w * 0.9, h * 0.5); }
+      else { ctx.moveTo(-w, -h * 0.05); ctx.quadraticCurveTo(0, h * 0.55, w, -h * 0.05); }
+      ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.ellipse(0, 0, w, h, 0, 0, TAU); ctx.fillStyle = '#ffffff'; ctx.fill();
+      ctx.save(); ctx.clip();
+      const ig = ctx.createLinearGradient(0, -h, 0, h);
+      ig.addColorStop(0, mixHex(eyeCol, INK, 0.62)); ig.addColorStop(0.5, eyeCol); ig.addColorStop(1, mixHex(eyeCol, '#ffffff', 0.55));
+      ctx.fillStyle = ig; ctx.beginPath(); ctx.ellipse(0, h * 0.06, w * 0.82, h * 0.92, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = mixHex(eyeCol, INK, 0.82); ctx.beginPath(); ctx.ellipse(0, h * 0.05, w * 0.36, h * 0.46, 0, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 0.6; ctx.fillStyle = mixHex(eyeCol, '#ffffff', 0.7);
+      ctx.beginPath(); ctx.ellipse(0, h * 0.62, w * 0.5, h * 0.2, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(36,31,61,0.26)'; ctx.fillRect(-w, -h, w * 2, h * 0.44);              // shadow under the lid
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.ellipse(-w * 0.32, -h * 0.38, w * 0.3, h * 0.24, -0.4, 0, TAU); ctx.fill();   // big highlight
+      ctx.beginPath(); ctx.arc(w * 0.36, h * 0.32, w * 0.13, 0, TAU); ctx.fill();                         // small highlight
+      if (style === 'sleepy') { ctx.fillStyle = skin; ctx.fillRect(-w * 1.2, -h * 1.1, w * 2.4, h * 0.74); }
+      ctx.restore();
+      ctx.strokeStyle = INK; ctx.lineWidth = S * 0.032; ctx.beginPath();
+      if (style === 'sleepy') { ctx.moveTo(-w * 1.02, -h * 0.34); ctx.quadraticCurveTo(0, -h * 0.5, w * 1.02, -h * 0.34); }
+      else ctx.ellipse(0, 0, w, h, 0, PI * 1.08, PI * 1.92);
+      ctx.stroke();
+      ctx.lineWidth = S * 0.022; ctx.beginPath();                                                  // outer lash flick
+      ctx.moveTo(sd * w * 0.95, -h * 0.3); ctx.lineTo(sd * w * 1.28, -h * (style === 'sharp' ? 0.8 : 0.56)); ctx.stroke();
+      ctx.lineWidth = S * 0.012; ctx.beginPath(); ctx.ellipse(0, 0, w, h, 0, PI * 0.25, PI * 0.75); ctx.stroke();
+    }
+    ctx.restore();
+    // eyebrow
+    let inner = 0, outer = 0, arch = 0;
+    if (brow === 'arched') arch = -S * 0.04; else if (brow === 'stern') { inner = S * 0.038; outer = -S * 0.022; }
+    else if (brow === 'soft') { outer = S * 0.02; arch = -S * 0.014; }
+    if (mood === 'hurt') { inner = -S * 0.04; outer = S * 0.025; arch = 0; } else if (mood === 'happy') arch -= S * 0.02;
+    const by0 = ey - h - S * 0.055;
+    ctx.strokeStyle = browCol; ctx.lineWidth = S * 0.024; ctx.beginPath();
+    ctx.moveTo(ex - sd * w * 0.85, by0 + inner);
+    ctx.quadraticCurveTo(ex, by0 + arch + (inner + outer) * 0.5, ex + sd * w * 0.95, by0 + outer);
+    ctx.stroke();
+  }
+  // nose hint
+  ctx.strokeStyle = 'rgba(140,70,60,0.5)'; ctx.lineWidth = S * 0.012;
+  ctx.beginPath(); ctx.moveTo(S * 0.497, S * 0.655); ctx.lineTo(S * 0.507, S * 0.673); ctx.stroke();
+  // mouth
+  let mo = m.mouth || 'smile';
+  if (mood === 'happy') mo = (mo === 'neutral' || mo === 'frown') ? 'smile' : (mo === 'cat' ? 'cat' : 'grin');
+  else if (mood === 'hurt') mo = 'hurt';
+  else if (mood === 'talk') mo = 'talk';
+  drawMouth(ctx, S, mo);
+  if (extras.indexOf('moustache') >= 0) {
+    ctx.strokeStyle = hair.color || '#888888'; ctx.lineWidth = S * 0.034; ctx.beginPath();
+    ctx.moveTo(S * 0.5, S * 0.722); ctx.quadraticCurveTo(S * 0.44, S * 0.715, S * 0.385, S * 0.76);
+    ctx.moveTo(S * 0.5, S * 0.722); ctx.quadraticCurveTo(S * 0.56, S * 0.715, S * 0.615, S * 0.76);
+    ctx.stroke();
+  }
+}
+
+function makeFaceTexture(m) {
+  const tex = canvasTexture(FACE_CELL * MOODS.length, FACE_CELL * 2, (ctx) => {
+    for (let c = 0; c < MOODS.length; c++) for (let r = 0; r < 2; r++) {
+      ctx.save(); ctx.translate(c * FACE_CELL, r * FACE_CELL);
+      ctx.beginPath(); ctx.rect(0, 0, FACE_CELL, FACE_CELL); ctx.clip();
+      drawFace(ctx, FACE_CELL, m, MOODS[c], r === 1);
+      ctx.restore();
+    }
+  });
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.repeat.set(1 / MOODS.length, 0.5);
+  tex.offset.set(0, 0.5);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// =============================================================================
+// 3. HUMANOID BUILDER
+// =============================================================================
+function buildWeapon(spec, k) {
+  const type = spec.type, a = spec.a || '#e8e8f0', b = spec.b || '#8a5a3c', glow = spec.glow || '#ffffff';
+  const obj = new THREE.Group();
+  const bone = { g: obj, parts: [], mesh: null };
+  const tip = new THREE.Object3D();
+  obj.add(tip);
+  const gemMat = toonMat('#ffffff', { unique: true, emissive: '#ffffff', emissiveIntensity: 0.3 });
+  const litMat = toonMat(glow, { emissive: glow, emissiveIntensity: 0.85, rim: 0 });
+  const dark = mixHex(b, INK, 0.5);
+  const gem = new THREE.Mesh(gOcta(), gemMat);
+  const spinners = [];
+  let lit = null;
+  if (type === 'sword') {
+    bone.parts.push(part(gCyl(1, 4), a, { y: 0.5 * k, sx: 0.05 * k, sy: 0.72 * k, sz: 0.013 * k }));          // diamond-section blade
+    bone.parts.push(part(gCone(4), a, { y: 0.93 * k, sx: 0.05 * k, sy: 0.14 * k, sz: 0.013 * k }));            // point
+    box(bone, b, 0, 0.115 * k, 0, 0.3 * k, 0.045 * k, 0.06 * k);                                              // guard
+    sph(bone, b, 0.15 * k, 0.125 * k, 0, 0.035 * k); sph(bone, b, -0.15 * k, 0.125 * k, 0, 0.035 * k);
+    cyl(bone, dark, 0, 0.01 * k, 0, 0.02 * k, 0.18 * k, 1);                                                   // grip
+    lit = new THREE.Mesh(gBox(), litMat); lit.scale.set(0.02 * k, 0.56 * k, 0.03 * k); lit.position.y = 0.46 * k;   // glowing fuller
+    gem.scale.setScalar(0.04 * k); gem.position.y = -0.1 * k;
+    tip.position.set(0, 0.98 * k, 0);
+  } else if (type === 'glaive') {
+    cyl(bone, b, 0, 0.175 * k, 0, 0.02 * k, 1.75 * k, 1, undefined, 6);                                       // shaft
+    ring(bone, a, 0, 1.05 * k, 0, 0.04 * k, 0.04 * k, 0.02 * k);
+    ring(bone, a, 0, 0.2 * k, 0, 0.028 * k, 0.028 * k, 0.012 * k);
+    bone.parts.push(part(gCone(4), a, { x: 0.02 * k, y: 1.36 * k, sx: 0.11 * k, sy: 0.62 * k, sz: 0.016 * k }));   // leaf blade
+    orient(bone, gCone(4), a, -0.09 * k, 1.16 * k, 0, -0.8, 0.6, 0, 0, 0, 1, 0.05 * k, 0.2 * k, 0.014 * k);       // back hook
+    orient(bone, gCone(5), spec.glow || '#ffffff', 0.05 * k, 0.98 * k, 0, 0.3, -1, 0, 0, 0, 1, 0.025 * k, 0.14 * k, 0.025 * k); // tassel
+    sph(bone, a, 0, -0.7 * k, 0, 0.035 * k);
+    lit = new THREE.Mesh(gBox(), litMat); lit.scale.set(0.014 * k, 0.46 * k, 0.03 * k); lit.position.set(-0.035 * k, 1.3 * k, 0);
+    gem.scale.setScalar(0.04 * k); gem.position.set(0, 1.05 * k, 0.045 * k);
+    tip.position.set(0, 1.62 * k, 0);
+  } else if (type === 'bow') {
+    const R = 0.72 * k, al = 0.92;
+    bone.parts.push(part(gTorus(0.03, 16, al * 2), a, { rz: -al, ry: -HALF_PI, z: -R, s: R }));                 // limbs (arc in the YZ plane)
+    sph(bone, b, 0, 0, 0.005 * k, 0.035 * k, 0.11 * k, 0.04 * k);                                             // grip wrap
+    const tz = R * Math.cos(al) - R, ty = R * Math.sin(al);
+    cyl(bone, '#f4efe6', 0, 0, tz, 0.005 * k, ty * 2, 1, undefined, 4);                                       // string
+    orient(bone, gCone(5), b, 0, ty + 0.03 * k, tz - 0.015 * k, 0, 0.8, -0.6, 1, 0, 0, 0.03 * k, 0.1 * k, 0.03 * k);
+    orient(bone, gCone(5), b, 0, -ty - 0.03 * k, tz - 0.015 * k, 0, -0.8, -0.6, 1, 0, 0, 0.03 * k, 0.1 * k, 0.03 * k);
+    lit = new THREE.Mesh(gSphere(8), litMat); lit.scale.setScalar(0.03 * k); lit.position.set(0, 0.12 * k, 0.012 * k);
+    gem.scale.setScalar(0.035 * k); gem.position.set(0, -0.13 * k, 0.012 * k);
+    tip.position.set(0, 0, 0.15 * k);
+  } else { // focus: a little floating orrery
+    lit = new THREE.Mesh(gSphere(10), litMat); lit.scale.setScalar(0.085 * k);
+    const halo = new THREE.Mesh(gSphere(8), glowMat(glow, { opacity: 0.3 })); halo.scale.setScalar(0.15 * k); halo.userData.noOutline = true;
+    obj.add(halo);
+    const r1 = new THREE.Group(), r2 = new THREE.Group();
+    const b1 = { g: r1, parts: [], mesh: null }, b2 = { g: r2, parts: [], mesh: null };
+    b1.parts.push(part(gTorus(0.07, 18, TAU), a, { s: 0.17 * k }));
+    sph(b1, a, 0.17 * k, 0, 0, 0.028 * k);
+    b2.parts.push(part(gTorus(0.055, 18, TAU), b, { s: 0.225 * k }));
+    finishBone(b1); finishBone(b2);
+    r1.rotation.set(1.1, 0, 0.3); r2.rotation.set(0.5, 0.8, 0);
+    obj.add(r1, r2);
+    spinners.push({ g: r1, ax: 'y', sp: 2.6 }, { g: r2, ax: 'z', sp: -1.7 });
+    gem.scale.setScalar(0.034 * k); gem.position.set(0.225 * k, 0, 0); r2.add(gem);
+    tip.position.set(0, 0, 0);
+  }
+  finishBone(bone);
+  gem.userData.noOutline = true;
+  if (lit) { lit.userData.noOutline = type !== 'focus'; obj.add(lit); }
+  if (type !== 'focus') obj.add(gem);
+  return { obj, tip, gemMat, type, spinners };
+}
+
+/** The Windkite: a swept paper kite with a hand bar, in the wearer's colours. Origin = centre of the hand bar. */
+function buildKite(k, colA, colB, sways) {
+  const g = new THREE.Group();
+  const N = [0, 0.3, 0.62], T = [0, 0.24, -0.7], L = [1.4, 0.4, -0.12], R = [-1.4, 0.4, -0.12], ML = [0.72, 0.27, -0.58], MR = [-0.72, 0.27, -0.58];
+  const tris = [[N, L, ML, colA], [N, ML, T, colB], [N, T, MR, colB], [N, MR, R, colA]];
+  const pos = new Float32Array(tris.length * 9), col = new Float32Array(tris.length * 9);
+  for (let i = 0; i < tris.length; i++) {
+    _ca.set(tris[i][3]);
+    for (let v = 0; v < 3; v++) {
+      const p = tris[i][v], o = i * 9 + v * 3;
+      pos[o] = p[0] * k; pos[o + 1] = p[1] * k; pos[o + 2] = p[2] * k;
+      col[o] = _ca.r; col[o + 1] = _ca.g; col[o + 2] = _ca.b;
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  const canopy = new THREE.Mesh(geo, toonMat('#ffffff', { vertexColors: true, side: THREE.DoubleSide }));
+  canopy.castShadow = true; canopy.userData.noOutline = true;
+  g.add(canopy);
+  const frame = { g, parts: [], mesh: null };
+  const spar = '#5a3f2a';
+  const seg = (a, b, r) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz) * k;
+    orient(frame, gCyl(1, 5), spar, (a[0] + b[0]) * 0.5 * k, (a[1] + b[1]) * 0.5 * k, (a[2] + b[2]) * 0.5 * k, dx, dy, dz, 0, 1, 0.01, r * k, len, r * k);
+  };
+  seg(N, T, 0.014); seg(N, L, 0.014); seg(N, R, 0.014); seg(L, ML, 0.01); seg(R, MR, 0.01); seg(ML, T, 0.01); seg(MR, T, 0.01);
+  seg([0.34, 0, 0], [-0.34, 0, 0], 0.016);                                    // hand bar
+  seg([0.2, 0, 0], [0.26, 0.31, 0.1], 0.009); seg([-0.2, 0, 0], [-0.26, 0.31, 0.1], 0.009);
+  sph(frame, colB, 0, 0.31 * k, 0.62 * k, 0.045 * k, 0.045 * k, 0.045 * k, 8);   // nose bead
+  finishBone(frame);
+  // two paper streamers off the tail
+  for (let s = -1; s <= 1; s += 2) {
+    const t1 = makeBone(g, s * 0.1 * k, 0.24 * k, -0.7 * k);
+    box(t1, colA, 0, -0.2 * k, 0, 0.07 * k, 0.4 * k, 0.012 * k);
+    const t2 = makeBone(t1.g, 0, -0.4 * k, 0);
+    box(t2, colB, 0, -0.18 * k, 0, 0.06 * k, 0.36 * k, 0.012 * k);
+    finishBone(t1); finishBone(t2);
+    sways.push(makeSway(t1.g, 1.3, s * 0.15, 0.35, 0.12, 60, s));
+    sways.push(makeSway(t2.g, 0.2, 0, 0.3, 0.16, 50, s + 1.3));
+  }
+  return g;
+}
+
+function makeSway(g, restX, restZ, gain, amp, stiff, phase) {
+  g.rotation.x = restX; g.rotation.z = restZ;
+  return { g, rx: restX, rz: restZ, gain, amp, k: stiff, c: 2 * Math.sqrt(stiff) * 0.45, ph: phase, x: restX, vx: 0, z: restZ, vz: 0 };
+}
+
+/**
+ * Build a Humanoid from a MODEL SPEC (data.js). opts.npc = lighter model (fewer segments, no weapon, no Windkite).
+ * Returns { root, height, setAnim(name, { speed?, once? }), update(dt, moveSpeed01), setFace(mood),
+ *           setWeaponVisible(bool), headPos(out) } plus fields player.js itself uses.
+ */
+export function buildHumanoid(model, opts) {
+  const m = model || DEFAULT_MODEL, o = opts || {};
+  const npc = !!o.npc;
+  const seg = npc ? 8 : 12;
+  const H = m.height || 1.6, hs = m.headScale || 1, k = H / 1.6;
+  const B = BUILDS[m.build] || BUILDS.slim;
+  const out = m.outfit || DEFAULT_MODEL.outfit, hair = m.hair || DEFAULT_MODEL.hair, extras = m.extras || [];
+  const has = (x) => extras.indexOf(x) >= 0;
+  const style = out.style || 'tunic';
+  const skin = m.skin || '#f2d2b8';
+  const top = out.top || '#7a9ab0', trim = out.trim || '#f4efe6', bottom = out.bottom || '#4a4a5a', boots = out.boots || '#5a3f2a';
+  const gloves = out.gloves || skin, accent = out.accent || trim;
+  const rng = makeRng(hashStr((hair.color || '') + (hair.style || '') + top + H));
+  const sways = [];
+
+  // ---- proportions (anime: big head, long legs)
+  const hd = H * 0.232 * hs, hr = hd / 2;
+  const hipY = H * 0.47, neckY = H - hd * 0.96;
+  const shW = B.sh * k, waistW = B.waist * k, hipW = B.hip * k, limb = B.limb * k, flat = B.flat;
+  const armLen = H * 0.35, upper = armLen * 0.48, fore = armLen * 0.52;
+  const legTop = hipW * 0.2, legLen = hipY - legTop, thigh = legLen * 0.5, shin = legLen * 0.5;
+  const waistUp = hipW * 0.25, tl = neckY - hipY - waistUp;      // torso bone: waist -> base of the neck
+  const longSkirt = style === 'robe' || style === 'dress';
+  const skirted = !!out.skirt || longSkirt;
+
+  // ---- skeleton
+  const root = new THREE.Group(); root.name = 'humanoid';
+  const rig = new THREE.Group(); root.add(rig);
+  const body = makeBone(rig, 0, hipY, 0); body.g.rotation.order = 'YXZ';
+  const hips = makeBone(body.g);
+  const torso = makeBone(body.g, 0, waistUp, 0);
+  const head = makeBone(torso.g, 0, tl, 0);
+  const shY = tl * 0.86;
+  const armL = makeBone(torso.g, shW, shY, 0), armR = makeBone(torso.g, -shW, shY, 0);
+  armL.g.rotation.order = 'YXZ'; armR.g.rotation.order = 'YXZ';
+  const foreL = makeBone(armL.g, 0, -upper, 0), foreR = makeBone(armR.g, 0, -upper, 0);
+  const legX = hipW * 0.5;
+  const legL = makeBone(hips.g, legX, -legTop, 0), legR = makeBone(hips.g, -legX, -legTop, 0);
+  const shinL = makeBone(legL.g, 0, -thigh, 0), shinR = makeBone(legR.g, 0, -thigh, 0);
+  const handL = new THREE.Group(), handR = new THREE.Group();
+  handL.position.set(0, -fore * 0.86, 0); handR.position.set(0, -fore * 0.86, 0);
+  foreL.g.add(handL); foreR.g.add(handR);
+  const bones = [hips, torso, head, armL, armR, foreL, foreR, legL, legR, shinL, shinR];
+  const zf = (y) => lerp(waistW, shW * 0.92, clamp01(y / tl)) * flat;     // front surface of the chest at height y
+
+  // ---- hips + legs
+  sph(hips, bottom, 0, -hipW * 0.08, 0, hipW, hipW * 0.74, hipW * flat * 1.05, seg);
+  const beltCol = style === 'robe' || style === 'tunic' || style === 'dress' ? trim : mixHex(bottom, INK, 0.35);
+  ring(hips, beltCol, 0, hipW * 0.36, 0, waistW * 1.05, waistW * flat * 1.08, 0.022 * k);
+  if (style === 'tunic' || style === 'coat') sph(hips, accent, 0, hipW * 0.36, waistW * flat * 1.1, 0.03 * k, 0.03 * k, 0.018 * k, 8);
+  const legCol = skirted ? skin : bottom;
+  const bootTop = skirted ? 0.18 : 0.5;         // where the boot starts, as a fraction of the shin (tall boots under skirts)
+  for (let s = 0; s < 2; s++) {
+    const leg = s ? legR : legL, sh = s ? shinR : shinL;
+    cyl(leg, legCol, 0, -thigh * 0.5, 0, limb * 1.02, thigh, 1.32, undefined, seg);
+    sph(leg, legCol, 0, -thigh, 0, limb * 1.04, limb * 1.04, limb * 1.04, 8);
+    if (bootTop > 0.2) cyl(sh, legCol, 0, -shin * bootTop * 0.5, 0, limb * 0.9, shin * bootTop, 1.12, undefined, seg);
+    const bl = shin * (0.94 - bootTop);
+    cyl(sh, boots, 0, -shin * bootTop - bl * 0.5, 0, limb * 1.06, bl, skirted ? 1.0 : 0.98, undefined, seg);
+    ring(sh, trim, 0, -shin * bootTop, 0, limb * 1.14, limb * 1.14, limb * 0.2);
+    sph(sh, boots, 0, -shin + limb * 0.62, limb * 0.72, limb * 1.15, limb * 0.62, limb * 1.95, 8);
+    if (style === 'armor') sph(sh, trim, 0, 0, limb * 0.7, limb * 0.9, limb * 1.0, limb * 0.5, 8);
+  }
+
+  // ---- torso
+  const taper = (shW * 0.92) / waistW;
+  cyl(torso, top, 0, tl * 0.46, 0, waistW, tl * 0.92, taper, waistW * flat, seg);
+  sph(torso, top, 0, tl * 0.9, 0, shW * 0.93, tl * 0.13, shW * 0.9 * flat, seg);
+  cyl(torso, skin, 0, tl * 0.99, 0, limb * 0.82, tl * 0.14, 1, undefined, 8);
+  ring(torso, trim, 0, tl * 0.945, 0, limb * 1.3, limb * 1.2, limb * 0.3);
+  const aproned = style === 'apron' || has('apron');
+  switch (style) {
+    case 'jacket':
+      box(torso, accent, 0, tl * 0.5, zf(tl * 0.5) * 0.93, waistW * 0.55, tl * 0.74, 0.03 * k);
+      box(torso, trim, waistW * 0.36, tl * 0.58, zf(tl * 0.58) * 0.99, 0.034 * k, tl * 0.56, 0.03 * k, { rz: -0.12 });
+      box(torso, trim, -waistW * 0.36, tl * 0.58, zf(tl * 0.58) * 0.99, 0.034 * k, tl * 0.56, 0.03 * k, { rz: 0.12 });
+      ring(torso, trim, 0, tl * 0.03, 0, waistW * 1.07, waistW * flat * 1.09, 0.024 * k);
+      break;
+    case 'coat':
+      for (let i = 0; i < 3; i++) for (let s = -1; s <= 1; s += 2) sph(torso, trim, s * waistW * 0.24, tl * (0.3 + i * 0.2), zf(tl * (0.3 + i * 0.2)) * 1.02, 0.02 * k, 0.02 * k, 0.012 * k, 8);
+      ring(torso, trim, 0, tl * 0.9, 0, shW * 0.62, shW * 0.55, 0.03 * k);       // wide collar
+      ring(torso, accent, 0, tl * 0.14, 0, waistW * 1.05, waistW * flat * 1.07, 0.02 * k);
+      break;
+    case 'tunic':
+      b_cone(torso, trim, 0, tl * 0.74, zf(tl * 0.74) * 0.985, waistW * 0.42, tl * 0.3, 0.02 * k);
+      ring(torso, trim, 0, tl * 0.1, 0, waistW * 1.05, waistW * flat * 1.07, 0.02 * k);
+      break;
+    case 'dress':
+      b_cone(torso, accent, 0.05 * k, tl * 0.76, zf(tl * 0.76) * 1.04, 0.045 * k, 0.07 * k, 0.02 * k, HALF_PI);
+      b_cone(torso, accent, -0.05 * k, tl * 0.76, zf(tl * 0.76) * 1.04, 0.045 * k, 0.07 * k, 0.02 * k, -HALF_PI);
+      sph(torso, trim, 0, tl * 0.76, zf(tl * 0.76) * 1.05, 0.02 * k, 0.02 * k, 0.016 * k, 8);
+      ring(torso, trim, 0, tl * 0.12, 0, waistW * 1.04, waistW * flat * 1.06, 0.02 * k);
+      break;
+    case 'robe':
+      ring(torso, trim, 0, tl * 0.14, 0, waistW * 1.06, waistW * flat * 1.08, 0.036 * k);
+      box(torso, trim, 0, tl * 0.52, zf(tl * 0.52) * 0.96, waistW * 0.3, tl * 0.8, 0.03 * k);
+      break;
+    case 'armor':
+      cyl(torso, mixHex(top, '#ffffff', 0.12), 0, tl * 0.58, 0, waistW * 1.1, tl * 0.6, taper, waistW * flat * 1.12, seg);
+      ring(torso, trim, 0, tl * 0.29, 0, waistW * 1.12, waistW * flat * 1.14, 0.02 * k);
+      ring(torso, trim, 0, tl * 0.87, 0, shW * 0.98, shW * flat, 0.02 * k);
+      sph(torso, accent, 0, tl * 0.62, zf(tl * 0.62) * 1.14, 0.05 * k, 0.05 * k, 0.02 * k, 8);
+      for (let s = -1; s <= 1; s += 2) box(hips, top, s * hipW * 0.82, -hipW * 0.35, 0, 0.03 * k, hipW * 0.9, hipW * 1.1, { rz: s * 0.2 });
+      break;
+    case 'vest':
+      box(torso, accent, 0, tl * 0.5, zf(tl * 0.5) * 0.95, waistW * 0.7, tl * 0.82, 0.03 * k);
+      ring(torso, trim, 0, tl * 0.05, 0, waistW * 1.05, waistW * flat * 1.07, 0.018 * k);
+      break;
+    default: break;
+  }
+  if (aproned) {
+    const ac = style === 'apron' ? trim : '#7a5236';
+    box(torso, ac, 0, tl * 0.38, zf(tl * 0.38) * 1.02, waistW * 1.3, tl * 0.66, 0.025 * k);
+    box(hips, ac, 0, -hipW * 0.75, hipW * flat * 1.08, hipW * 1.5, hipW * 2.0, 0.025 * k);
+    ring(torso, ac, 0, tl * 0.12, 0, waistW * 1.07, waistW * flat * 1.09, 0.014 * k);
+  }
+
+  // ---- arms
+  const longSleeve = style === 'jacket' || style === 'coat' || style === 'robe';
+  const upCol = style === 'vest' ? accent : style === 'armor' ? bottom : top;
+  const foreCol = longSleeve ? top : style === 'armor' ? gloves : skin;
+  const puff = style === 'dress' || style === 'tunic' || style === 'apron';
+  for (let s = 0; s < 2; s++) {
+    const arm = s ? armR : armL, fa = s ? foreR : foreL;
+    sph(arm, upCol, 0, 0, 0, limb * (puff ? 1.55 : 1.32), limb * (puff ? 1.4 : 1.32), limb * (puff ? 1.5 : 1.32), 8);
+    cyl(arm, upCol, 0, -upper * 0.5, 0, limb * 0.9, upper, 1.18, undefined, 8);
+    sph(fa, foreCol, 0, 0, 0, limb * 0.94, limb * 0.94, limb * 0.94, 8);
+    const wr = style === 'robe' ? limb * 1.4 : limb * (style === 'armor' ? 1.05 : 0.82);
+    cyl(fa, foreCol, 0, -fore * 0.36, 0, wr, fore * 0.72, style === 'robe' ? 0.62 : 1.12, undefined, 8);
+    if (longSleeve || style === 'armor') ring(fa, trim, 0, -fore * 0.7, 0, wr * 1.06, wr * 1.06, limb * 0.2);
+    sph(fa, gloves, 0, -fore * 0.86, 0, limb * 1.1, limb * 1.25, limb * 1.0, 8);
+  }
+  if (has('pauldron')) {
+    sph(armL, mixHex(trim, '#aab0c4', 0.55), limb * 0.3, limb * 0.55, 0, limb * 2.2, limb * 1.3, limb * 2.1, 8);
+    ring(armL, accent, limb * 0.3, limb * 0.15, 0, limb * 2.15, limb * 2.05, limb * 0.22);
+  }
+
+  // ---- head + face
+  const cy = hr * 0.9;
+  // skin is its own mesh: it is shaded with softened normals but outlined with the true ones
+  const skull = makeBone(head.g);
+  sph(skull, skin, 0, cy, 0, hr, hr * 0.98, hr * 0.95, seg + 4);
+  sph(skull, skin, 0, cy - hr * 0.52, hr * 0.1, hr * 0.7, hr * 0.55, hr * 0.64, seg);
+  sph(skull, skin, hr * 0.96, cy - hr * 0.06, -hr * 0.02, hr * 0.13, hr * 0.2, hr * 0.12, 6);
+  sph(skull, skin, -hr * 0.96, cy - hr * 0.06, -hr * 0.02, hr * 0.13, hr * 0.2, hr * 0.12, 6);
+  const skullTrue = mergeGeometries(skull.parts);
+  for (let i = 0; i < skull.parts.length; i++) skull.parts[i].dispose();
+  skull.parts.length = 0;
+  const skullMesh = new THREE.Mesh(softNormals(skullTrue.clone()), vcMat());
+  skullMesh.castShadow = true; skullMesh.userData.noOutline = true;
+  skull.g.add(skullMesh);
+  const faceTex = makeFaceTexture(m);
+  const faceMesh = new THREE.Mesh(gFace(), toonMat('#ffffff', { map: faceTex }));
+  faceMesh.position.set(0, cy, 0);
+  faceMesh.scale.set(hr * 1.012, hr * 0.98 * 1.012, hr * 0.95 * 1.012);
+  faceMesh.userData.noOutline = true;
+  head.g.add(faceMesh);
+
+  // ---- hair
+  const hc = hair.color || '#6b4a3a', hsd = hair.shade || mixHex(hc, INK, 0.3);
+  const hstyle = hair.style || 'short', hlen = hair.length === undefined ? 0.4 : hair.length;
+  const R = hr * 1.075;
+  const bang = (az, len, wid, sweep) => {
+    const pol = 0.72, ra = Math.sin(pol) * R * 0.84, yTop = cy + Math.cos(pol) * R * 0.9, rb = hr * 1.07;   // roots buried in the cap
+    const az2 = az + (sweep || 0);
+    const tx = Math.sin(az) * ra, tz = Math.cos(az) * ra * 0.97, bx = Math.sin(az2) * rb, bz = Math.cos(az2) * rb * 0.97;
+    let L = (len + 0.22) * hr;
+    const overEye = Math.abs(az2) > 0.2 && Math.abs(az2) < 0.78;
+    if (overEye) L = Math.min(L, yTop - (cy + hr * 0.2));     // strands over an eye stop at the lash line
+    orient(head, gCone(5), hc, (tx + bx) * 0.5, yTop - L * 0.42, (tz + bz) * 0.5, bx - tx, -L, bz - tz, Math.sin(az), 0, Math.cos(az), wid * hr, L * 1.15, hr * 0.1);
+  };
+  const spike = (dx, dy, dz, len, wid, bx, by, bz) => {
+    const dl = Math.hypot(dx, dy, dz) || 1; dx /= dl; dy /= dl; dz /= dl;
+    const ox = dx + (bx || 0), oy = dy + (by || 0), oz = dz + (bz || 0);
+    orient(head, gCone(6), hc, dx * (R * 0.9 + len * hr * 0.3), cy + dy * (R * 0.9 + len * hr * 0.3), dz * (R * 0.9 + len * hr * 0.3), ox, oy, oz, dx, dy + 0.01, dz, wid * hr, len * hr, wid * hr * 0.8);
+  };
+  const tailChain = (ax, ay, az, len, r, restX, restZ, gain, kind) => {
+    const s1 = makeBone(head.g, ax, ay, az);
+    const l1 = len * 0.5, l2 = len * 0.55;
+    if (kind === 'braid') {
+      for (let i = 0; i < 3; i++) sph(s1, i % 2 ? hsd : hc, 0, -l1 * (0.18 + i * 0.32), 0, r * (1 - i * 0.06), l1 * 0.22, r * (0.9 - i * 0.06), 8);
+    } else if (kind === 'curtain') {
+      cyl(s1, hc, 0, -l1 * 0.5, 0, r, l1, 1.05, r * 0.38, 10);
+    } else sph(s1, hc, 0, -l1 * 0.5, 0, r, l1 * 0.62, r, 8);
+    const s2 = makeBone(s1.g, 0, -l1, 0);
+    if (kind === 'braid') {
+      for (let i = 0; i < 3; i++) sph(s2, i % 2 ? hc : hsd, 0, -l2 * (0.1 + i * 0.27), 0, r * (0.8 - i * 0.08), l2 * 0.2, r * (0.72 - i * 0.08), 8);
+      ring(s2, accent, 0, -l2 * 0.78, 0, r * 0.62, r * 0.6, r * 0.2);
+      s2.parts.push(part(gCone(6), hc, { y: -l2 * 0.92, sx: r * 0.55, sy: l2 * 0.3, sz: r * 0.5, rx: PI }));
+    } else if (kind === 'curtain') {
+      s2.parts.push(part(gCone(8), hsd, { y: -l2 * 0.45, sx: r * 0.98, sy: l2, sz: r * 0.36, rx: PI }));
+    } else s2.parts.push(part(gCone(8), hc, { y: -l2 * 0.42, sx: r * 0.95, sy: l2, sz: r * 0.95, rx: PI }));
+    bones.push(s1, s2);
+    sways.push(makeSway(s1.g, restX, restZ, gain, 0.05, 70, ax * 9 + 1));
+    sways.push(makeSway(s2.g, 0.08, 0, gain * 0.9, 0.08, 55, ax * 9 + 2.4));
+  };
+  if (hstyle !== 'bald') {
+    head.parts.push(part(gCap(seg + 4, 1.5), hc, { y: cy, rx: -0.5, s: R }));
+    sph(head, hsd, 0, cy - hr * 0.22, -hr * 0.3, hr * 0.94, hr * 0.8, hr * 0.8, seg);              // darker under-layer at the nape
+  } else {
+    head.parts.push(part(gTorus(0.16, 12, 3.4), hc, { y: cy - hr * 0.12, rz: -HALF_PI - 1.7, rx: HALF_PI, sx: hr * 0.94, sy: hr * 0.9, sz: hr * 0.7 }));
+  }
+  // a fringe over the forehead for the styles that wear one; the bangs below are its jagged edge
+  if (hstyle !== 'bald' && hstyle !== 'short' && hstyle !== 'bun' && hstyle !== 'curly') {
+    head.parts.push(part(gCap(seg + 4, 0.8), hc, { y: cy, z: hr * 0.01, rx: 0.47, s: R * 0.992 }));
+  }
+  const neat = [[-0.66, 0.6, 0.4, -0.08], [-0.3, 0.5, 0.4, 0.04], [0.02, 0.62, 0.36, 0], [0.32, 0.5, 0.4, -0.04], [0.66, 0.6, 0.4, 0.08]];
+  switch (hstyle) {
+    case 'spiky': {
+      [[-0.78, 0.74, 0.3, -0.16], [-0.38, 0.6, 0.3, -0.1], [0, 0.86, 0.3, 0.12], [0.36, 0.6, 0.3, 0.1], [0.76, 0.78, 0.3, 0.16]].forEach((b) => bang(b[0], b[1], b[2], b[3]));
+      [[0, 0.95, -0.3], [0.5, 0.8, -0.3], [-0.5, 0.8, -0.3], [0.85, 0.4, -0.4], [-0.85, 0.4, -0.4], [0, 0.6, -0.8], [0.5, 0.2, -0.88], [-0.5, 0.2, -0.88],
+        [0, 0.02, -1], [0.3, 0.95, 0.15], [-0.3, 0.95, 0.15], [0.75, -0.1, -0.7], [-0.75, -0.1, -0.7]]
+        .forEach((d) => spike(d[0], d[1], d[2], 0.62 + rng() * 0.3, 0.32, 0, 0.25, -0.4));
+      break;
+    }
+    case 'messy': {
+      [[-0.72, 0.7, 0.33, 0.2], [-0.3, 0.5, 0.3, -0.16], [0.1, 0.74, 0.3, 0.2], [0.5, 0.55, 0.3, -0.1], [0.85, 0.7, 0.3, 0.1]].forEach((b) => bang(b[0], b[1], b[2], b[3]));
+      for (let i = 0; i < 11; i++) {
+        const a = rng() * TAU, e = 0.15 + rng() * 1.1;
+        spike(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e) - 0.35, 0.36 + rng() * 0.3, 0.34, rng.range(-0.5, 0.5), rng.range(-0.1, 0.4), rng.range(-0.5, 0.2));
+      }
+      break;
+    }
+    case 'twintails': {
+      neat.forEach((b) => bang(b[0], b[1], b[2], b[3]));
+      bang(-1.2, 1.2, 0.26, 0); bang(1.2, 1.2, 0.26, 0);
+      const L = H * (0.12 + 0.3 * hlen);
+      for (let s = -1; s <= 1; s += 2) {
+        sph(head, accent, s * hr * 0.95, cy + hr * 0.48, -hr * 0.15, hr * 0.17, hr * 0.17, hr * 0.17, 8);
+        tailChain(s * hr * 1.0, cy + hr * 0.44, -hr * 0.18, L, hr * 0.3, 0.1, s * 0.38, 0.75, 'tail');
+      }
+      break;
+    }
+    case 'ponytail': {
+      neat.forEach((b) => bang(b[0], b[1], b[2], b[3]));
+      sph(head, accent, 0, cy + hr * 0.6, -hr * 0.88, hr * 0.17, hr * 0.17, hr * 0.17, 8);
+      tailChain(0, cy + hr * 0.58, -hr * 0.95, H * (0.1 + 0.3 * hlen), hr * 0.3, 0.55, 0, 0.8, 'tail');
+      break;
+    }
+    case 'braid': {
+      neat.forEach((b) => bang(b[0], b[1], b[2], b[3]));
+      bang(-1.15, 1.25, 0.28, 0); bang(1.15, 1.25, 0.28, 0);
+      tailChain(0, cy - hr * 0.4, -hr * 0.82, H * (0.15 + 0.3 * hlen), hr * 0.24, 0.12, 0, 0.6, 'braid');
+      break;
+    }
+    case 'long': {
+      neat.forEach((b) => bang(b[0], b[1], b[2], b[3]));
+      bang(-1.15, 1.5, 0.3, 0); bang(1.15, 1.5, 0.3, 0);
+      tailChain(0, cy - hr * 0.05, -hr * 0.6, H * (0.12 + 0.3 * hlen), hr * 0.92, 0.1, 0, 0.5, 'curtain');
+      break;
+    }
+    case 'bun': {
+      neat.forEach((b) => bang(b[0], b[1], b[2], b[3]));
+      sph(head, hc, 0, cy + hr * 0.82, -hr * 0.62, hr * 0.42, hr * 0.4, hr * 0.42, 10);
+      orient(head, gCyl(1, 5), accent, 0, cy + hr * 0.86, -hr * 0.62, 1, 0.25, 0.1, 0, 1, 0, hr * 0.03, hr * 1.15, hr * 0.03);
+      break;
+    }
+    case 'bob': {
+      for (let i = 0; i < 6; i++) bang(-0.8 + i * 0.32, 0.52, 0.3, 0);
+      head.parts.push(part(gBand(14, 0.85, 1.05, 1.05), hc, { y: cy, s: hr * 1.11 }));
+      break;
+    }
+    case 'curly': {
+      for (let i = 0; i < 16; i++) {
+        const a = rng() * TAU, e = -0.25 + rng() * 1.5;
+        const dx = Math.sin(a) * Math.cos(e), dy = Math.sin(e), dz = Math.cos(a) * Math.cos(e);
+        if (dz > 0.45 && dy < 0.45) continue;                                    // keep the face clear
+        sph(head, i % 3 ? hc : hsd, dx * hr * 0.98, cy + dy * hr * 0.98, dz * hr * 0.98, hr * 0.3, hr * 0.3, hr * 0.3, 8);
+      }
+      for (let i = 0; i < 4; i++) sph(head, hc, Math.sin(-0.6 + i * 0.4) * hr * 0.9, cy + hr * 0.62, Math.cos(-0.6 + i * 0.4) * hr * 0.86, hr * 0.24, hr * 0.22, hr * 0.2, 8);
+      break;
+    }
+    case 'short': [[-0.5, 0.4, 0.36, 0], [0, 0.46, 0.36, 0.1], [0.5, 0.4, 0.36, 0]].forEach((b) => bang(b[0], b[1], b[2], b[3])); break;
+    default: break;
+  }
+  if (hair.ahoge) {
+    const ah = makeBone(head.g, 0, cy + R * 0.96, hr * 0.12);
+    orient(ah, gCone(5), hc, 0, hr * 0.2, hr * 0.06, 0, 1, 0.35, 0, 0, 1, hr * 0.1, hr * 0.44, hr * 0.05);
+    orient(ah, gCone(5), hc, 0, hr * 0.44, hr * 0.2, 0, 0.35, 1, 0, 1, 0, hr * 0.07, hr * 0.34, hr * 0.045);
+    bones.push(ah);
+    sways.push(makeSway(ah.g, 0, 0, 0.5, 0.12, 110, 0.7));
+  }
+
+  // ---- extras
+  if (has('headband')) {
+    ring(head, trim, 0, cy + hr * 0.5, 0, hr * 0.95, hr * 0.92, hr * 0.085);
+    for (let s = -1; s <= 1; s += 2) {
+      const tb = makeBone(head.g, s * hr * 0.12, cy + hr * 0.46, -hr * 0.95);
+      box(tb, trim, 0, -hr * 0.42, 0, hr * 0.17, hr * 0.84, hr * 0.03);
+      bones.push(tb);
+      sways.push(makeSway(tb.g, 0.5, s * 0.2, 1.0, 0.14, 55, s * 2));
+    }
+  }
+  if (has('goggles')) {
+    ring(head, '#6b4a3a', 0, cy + hr * 0.66, 0, hr * 0.84, hr * 0.8, hr * 0.06);
+    for (let s = -1; s <= 1; s += 2) {
+      orient(head, gCyl(1, 10), '#c9a05a', s * hr * 0.34, cy + hr * 0.72, hr * 0.74, 0, 0.45, 1, 0, 1, 0, hr * 0.24, hr * 0.16, hr * 0.24);
+      orient(head, gCyl(1, 10), accent, s * hr * 0.34, cy + hr * 0.745, hr * 0.79, 0, 0.45, 1, 0, 1, 0, hr * 0.18, hr * 0.14, hr * 0.18);
+    }
+  }
+  if (has('flowerCrown')) {
+    const cols = [accent, '#fff6e6', '#ffd84a'];
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU;
+      sph(head, cols[i % 3], Math.sin(a) * hr * 0.9, cy + hr * 0.62 + Math.cos(a) * hr * 0.05, Math.cos(a) * hr * 0.86, hr * 0.15, hr * 0.12, hr * 0.15, 6);
+      orient(head, gCone(4), '#4fae6a', Math.sin(a + 0.3) * hr * 0.95, cy + hr * 0.57, Math.cos(a + 0.3) * hr * 0.9, Math.sin(a + 0.3), 0.3, Math.cos(a + 0.3), 0, 1, 0, hr * 0.07, hr * 0.22, hr * 0.03);
+    }
+  }
+  if (has('wideHat')) {
+    const hatCol = mixHex(top, '#ffffff', 0.08);
+    head.parts.push(part(gCyl(1, 16), hatCol, { y: cy + hr * 0.7, sx: hr * 1.95, sy: hr * 0.07, sz: hr * 1.95, rx: -0.12 }));
+    head.parts.push(part(gCyl(0.55, 12), hatCol, { y: cy + hr * 1.08, z: -hr * 0.05, sx: hr * 0.98, sy: hr * 0.72, sz: hr * 0.98, rx: -0.12 }));
+    sph(head, hatCol, 0, cy + hr * 1.42, -hr * 0.1, hr * 0.54, hr * 0.2, hr * 0.54, 10);
+    head.parts.push(part(gTorus(0.12, 14, TAU), trim, { y: cy + hr * 0.8, z: -hr * 0.02, rx: HALF_PI - 0.12, sx: hr * 1.0, sy: hr * 1.0, sz: hr * 0.6 }));
+  }
+  if (has('cap')) {
+    sph(head, trim, 0, cy + hr * 0.98, -hr * 0.08, hr * 0.8, hr * 0.46, hr * 0.8, 10);
+    ring(head, mixHex(trim, INK, 0.12), 0, cy + hr * 0.74, -hr * 0.04, hr * 0.8, hr * 0.78, hr * 0.09);
+  }
+  if (has('hood')) {
+    head.parts.push(part(gCap(seg + 2, 2.0), top, { y: cy, z: -hr * 0.06, rx: -0.55, s: hr * 1.2 }));
+    ring(torso, top, 0, tl * 0.95, -0.01 * k, shW * 0.66, shW * 0.6, 0.045 * k);
+  }
+  if (has('earmuffs')) {
+    head.parts.push(part(gTorus(0.06, 14, PI), accent, { y: cy, sx: hr * 1.1, sy: hr * 1.12, sz: hr * 1.0 }));
+    for (let s = -1; s <= 1; s += 2) sph(head, '#ffffff', s * hr * 1.02, cy - hr * 0.06, 0, hr * 0.2, hr * 0.33, hr * 0.33, 8);
+  }
+  if (has('glasses')) {
+    for (let s = -1; s <= 1; s += 2) head.parts.push(part(gTorus(0.07, 14, TAU), '#3a3048', { x: s * hr * 0.4, y: cy - hr * 0.08, z: hr * 0.95, ry: s * 0.4, s: hr * 0.29 }));
+    box(head, '#3a3048', 0, cy - hr * 0.06, hr * 1.02, hr * 0.26, hr * 0.035, hr * 0.03);
+  }
+  if (has('beard')) {
+    sph(head, hc, 0, cy - hr * 1.0, hr * 0.32, hr * 0.6, hr * 0.46, hr * 0.48, 10);
+    sph(head, hsd, 0, cy - hr * 1.28, hr * 0.3, hr * 0.38, hr * 0.34, hr * 0.32, 8);
+  }
+  if (has('bow')) {
+    for (let s = -1; s <= 1; s += 2) b_cone(head, accent, s * hr * 0.3, cy + hr * 1.02, -hr * 0.3, hr * 0.26, hr * 0.5, hr * 0.12, s * HALF_PI);
+    sph(head, accent, 0, cy + hr * 1.02, -hr * 0.3, hr * 0.13, hr * 0.13, hr * 0.13, 8);
+  }
+  if (has('pipe')) {
+    orient(head, gCyl(1, 5), '#5a3f2a', hr * 0.3, cy - hr * 0.56, hr * 1.02, 0.25, -0.35, 1, 0, 1, 0, hr * 0.03, hr * 0.42, hr * 0.03);
+    cyl(head, '#5a3f2a', hr * 0.36, cy - hr * 0.6, hr * 1.22, hr * 0.07, hr * 0.14, 1.2, undefined, 6);
+  }
+  if (has('satchel')) {
+    box(hips, '#8a5a3c', -hipW * 1.12, -hipW * 0.25, -hipW * 0.1, hipW * 0.5, hipW * 1.1, hipW * 1.25);
+    box(hips, trim, -hipW * 1.4, -hipW * 0.05, -hipW * 0.1, hipW * 0.06, hipW * 0.55, hipW * 1.3);
+    // strap from the left shoulder to the right hip, front and back
+    const strapA = Math.atan2(shW * 1.5, tl * 0.8), strapL = Math.hypot(shW * 1.5, tl * 0.8) * 1.04;
+    box(torso, '#8a5a3c', 0, tl * 0.5, zf(tl * 0.5) * 1.03, 0.036 * k, strapL, 0.014 * k, { rz: -strapA });
+    box(torso, '#8a5a3c', 0, tl * 0.5, -zf(tl * 0.5) * 1.03, 0.036 * k, strapL, 0.014 * k, { rz: -strapA });
+  }
+  if (has('backpack')) {
+    const bz = -(zf(tl * 0.5) + 0.085 * k);
+    box(torso, '#8a5a3c', 0, tl * 0.48, bz, 0.3 * k, 0.34 * k, 0.17 * k);
+    box(torso, trim, 0, tl * 0.6, bz - 0.09 * k, 0.26 * k, 0.12 * k, 0.02 * k);
+    torso.parts.push(part(gCyl(1, 8), accent, { y: tl * 0.48 + 0.21 * k, z: bz, rz: HALF_PI, sx: 0.06 * k, sy: 0.34 * k, sz: 0.06 * k }));
+    for (let s = -1; s <= 1; s += 2) box(torso, '#6b4a3a', s * shW * 0.6, tl * 0.62, zf(tl * 0.62) * 1.0, 0.035 * k, tl * 0.62, 0.02 * k);
+  }
+
+  // ---- skirts and coat tails (one swaying bone under the hips)
+  let skirtLen = 0, skirtCol = bottom, overLen = 0;
+  if (style === 'robe') { overLen = legLen * 0.86; } else if (style === 'dress') { overLen = legLen * 0.62; }
+  else if (style === 'coat') { overLen = legLen * 0.4; } else if (style === 'tunic') { overLen = legLen * 0.26; }
+  if (out.skirt && !longSkirt) skirtLen = Math.max(legLen * 0.36, overLen + legLen * 0.08);
+  if (skirtLen > 0 || overLen > 0) {
+    const sk = makeBone(hips.g, 0, hipW * 0.3, 0);
+    if (skirtLen > 0) cyl(sk, skirtCol, 0, -skirtLen * 0.5, 0, hipW * 1.55 + skirtLen * 0.16, skirtLen, (waistW * 1.02) / (hipW * 1.55 + skirtLen * 0.16), (hipW * 1.55 + skirtLen * 0.16) * 0.9, seg);
+    if (overLen > 0) {
+      const rb = hipW * 1.3 + overLen * 0.24;
+      cyl(sk, top, 0, -overLen * 0.5, 0, rb, overLen, (waistW * 1.06) / rb, rb * (style === 'robe' ? 0.92 : 0.86), seg);
+      ring(sk, trim, 0, -overLen * 0.97, 0, rb * 1.01, rb * (style === 'robe' ? 0.93 : 0.87), 0.016 * k);
+      if (style === 'robe') box(sk, trim, 0, -overLen * 0.5, rb * 0.8, waistW * 0.3, overLen * 0.96, 0.03 * k, { rx: -0.2 });
+    }
+    bones.push(sk);
+    sways.push(makeSway(sk.g, 0, 0, 0.14, 0.02, 90, 0.3));
+  }
+
+  // ---- cape, scarf, lantern (secondary motion)
+  const zb = -zf(tl * 0.9);
+  if (out.cape) {
+    const cp = out.cape, total = (0.25 + 0.6 * (cp.length || 0.5)) * H * 0.62, n = 3, sl = total / n;
+    let parent = torso.g, py = tl * 0.92, pz = zb - 0.012 * k;
+    box(torso, cp.color, 0, tl * 0.93, zb * 0.5, shW * 1.95, 0.03 * k, Math.abs(zb) * 1.5);       // mantle over the shoulders
+    for (let i = 0; i < n; i++) {
+      const cb = makeBone(parent, 0, py, pz);
+      // each panel flares towards the hem, so the three of them read as one piece of cloth
+      const wT = shW * (0.9 + i * 0.13), wB = shW * (0.9 + (i + 1) * 0.13), w0 = wB * 2;
+      cyl(cb, cp.color, 0, -sl * 0.5, -0.008 * k, wB, sl * 1.03, wT / wB, 0.014 * k, 4);
+      cyl(cb, cp.inner || cp.color, 0, -sl * 0.5, 0.008 * k, wB * 0.93, sl * 1.0, wT / wB, 0.01 * k, 4);
+      if (i === n - 1) for (let j = -1; j <= 1; j++) cb.parts.push(part(gCone(4), cp.color, { x: j * w0 * 0.3, y: -sl * 1.08, z: -0.008 * k, sx: w0 * 0.16, sy: sl * 0.3, sz: 0.012 * k, rx: PI }));
+      bones.push(cb);
+      sways.push(makeSway(cb.g, i === 0 ? 0.16 : 0.06, 0, i === 0 ? 0.55 : 0.45, 0.035 + i * 0.02, 60 - i * 8, i * 1.1));
+      parent = cb.g; py = -sl; pz = 0;
+    }
+  }
+  if (out.scarf) {
+    const sc = out.scarf, tailLen = (0.12 + 0.34 * (sc.tail === undefined ? 0.5 : sc.tail)) * H;
+    ring(torso, sc.color, 0, tl * 0.97, 0, limb * 1.75, limb * 1.6, limb * 0.62);
+    sph(torso, sc.color, -limb * 1.2, tl * 0.96, -limb * 1.3, limb * 0.7, limb * 0.6, limb * 0.7, 8);    // knot
+    for (let t = 0; t < 2; t++) {
+      const l1 = tailLen * (t ? 0.4 : 0.5), l2 = tailLen * (t ? 0.4 : 0.5);
+      const s1 = makeBone(torso.g, -limb * (1.2 + t * 0.5), tl * 0.95, -limb * 1.5);
+      box(s1, sc.color, 0, -l1 * 0.5, 0, limb * 2.3, l1 * 1.05, 0.014 * k);
+      const s2 = makeBone(s1.g, 0, -l1, 0);
+      box(s2, sc.color, 0, -l2 * 0.45, 0, limb * 2.1, l2 * 0.9, 0.014 * k);
+      box(s2, mixHex(sc.color, accent, 0.6), 0, -l2 * 0.84, 0, limb * 2.14, l2 * 0.12, 0.018 * k);
+      for (let j = -1; j <= 1; j += 2) s2.parts.push(part(gCone(4), sc.color, { x: j * limb * 0.55, y: -l2 * 1.0, sx: limb * 0.5, sy: l2 * 0.24, sz: 0.012 * k, rx: PI }));
+      bones.push(s1, s2);
+      sways.push(makeSway(s1.g, 0.22 + t * 0.16, -0.1 - t * 0.2, 1.0, 0.1, 50, t * 2.1));
+      sways.push(makeSway(s2.g, 0.15, 0, 0.9, 0.14, 42, t * 2.1 + 1));
+    }
+  }
+  const lights = [];
+  if (has('lantern')) {
+    const lb = makeBone(hips.g, hipW * 1.02, hipW * 0.25, hipW * 0.25);
+    cyl(lb, '#5a3f2a', 0, -0.05 * k, 0, 0.006 * k, 0.1 * k, 1, undefined, 4);
+    cyl(lb, trim, 0, -0.105 * k, 0, 0.042 * k, 0.018 * k, 0.6, undefined, 6);
+    cyl(lb, trim, 0, -0.215 * k, 0, 0.03 * k, 0.018 * k, 1.4, undefined, 6);
+    for (let i = 0; i < 4; i++) cyl(lb, '#5a3f2a', Math.sin(i * HALF_PI) * 0.036 * k, -0.16 * k, Math.cos(i * HALF_PI) * 0.036 * k, 0.004 * k, 0.1 * k, 1, undefined, 4);
+    bones.push(lb);
+    const core = new THREE.Mesh(gSphere(8), toonMat('#ffd27a', { emissive: '#ffb84a', emissiveIntensity: 1.0, rim: 0 }));
+    core.scale.set(0.03 * k, 0.04 * k, 0.03 * k); core.position.y = -0.16 * k; core.userData.noOutline = true;
+    const halo = new THREE.Mesh(gSphere(8), glowMat('#ffc85a', { opacity: 0.28 }));
+    halo.scale.setScalar(0.085 * k); halo.position.y = -0.16 * k;
+    lb.g.add(core, halo);
+    lights.push(halo);
+    sways.push(makeSway(lb.g, 0, 0, 0.7, 0.07, 40, 2.2));
+  }
+  if (has('starPin')) {
+    const pin = new THREE.Mesh(gOcta(), toonMat('#ffe9a8', { emissive: '#ffd84a', emissiveIntensity: 0.8, rim: 0 }));
+    pin.scale.set(0.035 * k, 0.045 * k, 0.014 * k); pin.userData.noOutline = true;
+    if (has('wideHat')) { pin.position.set(0, cy + hr * 0.86, hr * 0.98); head.g.add(pin); }
+    else { pin.position.set(waistW * 0.5, tl * 0.72, zf(tl * 0.72) * 1.08); torso.g.add(pin); }
+  }
+
+  // ---- merge bones into meshes
+  for (let i = 0; i < bones.length; i++) finishBone(bones[i]);
+
+  // ---- weapon, mounts, Windkite
+  const wspec = !npc && m.weapon ? m.weapon : null;
+  const wtype = wspec ? wspec.type : null;
+  let weapon = null;
+  const backMount = new THREE.Group();
+  backMount.position.set(0, tl * 0.55, -(zf(tl * 0.55) + 0.07 * k + (out.cape ? 0.03 * k : 0)));
+  torso.g.add(backMount);
+  const focusMount = new THREE.Group();
+  const focusBase = { x: -0.36 * k, y: waistUp + tl * 0.72, z: 0.24 * k };
+  focusMount.position.set(focusBase.x, focusBase.y, focusBase.z);
+  body.g.add(focusMount);
+  if (wspec) weapon = buildWeapon(wspec, k);
+  let kite = null;
+  if (!npc && o.kite !== false) {
+    kite = buildKite(k, top, mixHex(trim, '#ffffff', 0.2), sways);
+    kite.position.set(0, shY + armLen * 0.9, armLen * 0.34);
+    kite.visible = false;
+    torso.g.add(kite);
+  }
+
+  // ink outlines: a finer line on the head, where the detail is
+  if (kite) kite.scale.setScalar(1);
+  const ink = 0.015 * clamp(k, 0.85, 1.1);
+  root.updateWorldMatrix(true, true);
+  const inkList = [];
+  root.traverse((ob) => {
+    if (!ob.isMesh || ob.userData.noOutline || ob.userData.isOutline || ob.material.transparent) return;
+    let onHead = false;
+    for (let q = ob.parent; q && q !== root; q = q.parent) if (q === head.g) { onHead = true; break; }
+    inkList.push(ob, onHead ? ink * 0.72 : ink);
+  });
+  for (let i = 0; i < inkList.length; i += 2) {
+    const ob = inkList[i];
+    addOutline(ob, Math.round((inkList[i + 1] / (ob.scale.x || 1)) * 2000) / 2000);
+  }
+  const skullInk = new THREE.Mesh(outlineGeometry(skullTrue), outlineMat(Math.round(ink * 0.72 * 2000) / 2000, INK));
+  skullInk.userData.isOutline = true; skullInk.matrixAutoUpdate = false; skullInk.raycast = () => {};
+  skullMesh.add(skullInk);
+  if (kite) kite.scale.setScalar(0.01);
+
+  // ---- the Humanoid object
+  const h = {
+    root, height: H, model: m, k, hipY, wtype, npc,
+    rig, body: body.g, torso: torso.g, head: head.g, armL: armL.g, armR: armR.g, foreL: foreL.g, foreR: foreR.g,
+    legL: legL.g, legR: legR.g, shinL: shinL.g, shinR: shinR.g, handL, handR, backMount, focusMount, focusBase,
+    weapon, weaponShown: true, stowed: false, kite, kiteOn: false, kiteS: 0,
+    faceTex, faceCy: cy, mood: 'neutral', moodT: 0, blinkT: 1 + rng() * 3, blinkOn: 0, talkT: 0, talkOpen: false,
+    sways, lights, seed: rng() * 10,
+    pose: new Float32Array(NCH), from: new Float32Array(NCH), target: new Float32Array(NCH),
+    anim: '', animDef: null, animT: 0, animSpeed: 1, animOnce: false, blendT: 1, blendDur: 0.16,
+    phase: 0, moveAmt: 0, time: rng() * 20, stepped: 0,
+    motion: { fwd: 0, up: 0, turn: 0 },
+    setAnim(name, op) { setAnim(h, name, op); },
+    update(dt, moveSpeed01) { updateHumanoid(h, dt, moveSpeed01 || 0); },
+    setFace(mood) { setFace(h, mood); },
+    setWeaponVisible(v) { h.weaponShown = !!v; if (h.weapon) h.weapon.obj.visible = h.weaponShown; },
+    headPos(out) {
+      h.head.updateWorldMatrix(true, false);
+      const e = h.head.matrixWorld.elements;
+      out.x = e[12] + e[4] * h.faceCy; out.y = e[13] + e[5] * h.faceCy; out.z = e[14] + e[6] * h.faceCy;
+      return out;
+    },
+  };
+  if (weapon) { h.stowed = true; setStowed(h, false); }
+  setAnim(h, 'idle');
+  restPose(h.pose, wtype);
+  applyPose(h, h.pose);
+  return h;
+}
+
+/** Flattened cone used for ribbons and necklines: tip down by default, `roll` turns it about Z. */
+function b_cone(b, col, x, y, z, w, hgt, d, roll) {
+  b.parts.push(part(gCone(4), col, { x, y, z, sx: w, sy: hgt, sz: d, rz: roll === undefined ? PI : roll }));
+}
+
+/** Move the weapon between the hand and the back (or, for a focus, between floating at the hand and at the shoulder). */
+function setStowed(h, stowed) {
+  const w = h.weapon;
+  if (!w || h.stowed === stowed) return;
+  h.stowed = stowed;
+  const o = w.obj, k = h.k;
+  o.rotation.set(0, 0, 0); o.position.set(0, 0, 0); o.scale.setScalar(1);
+  if (w.type === 'focus') {
+    h.focusMount.add(o);
+    if (stowed) { o.position.set(0.5 * k, 0.05 * k, -0.42 * k); o.scale.setScalar(0.7); }
+    return;
+  }
+  if (!stowed) { (w.type === 'bow' ? h.handL : h.handR).add(o); return; }
+  h.backMount.add(o);
+  if (w.type === 'sword') { o.rotation.z = 2.55; o.position.set(0.22 * k, 0.32 * k, 0); }
+  else if (w.type === 'glaive') { o.rotation.z = 0.32; o.position.set(-0.06 * k, -0.3 * k, 0); }
+  else { o.rotation.set(0, HALF_PI, 0.5); o.position.set(0, 0.04 * k, -0.03 * k); }
+}
+
+function setFace(h, mood) {
+  if (!(mood in MOOD_COL)) mood = 'neutral';
+  h.mood = mood;
+  h.talkOpen = false;
+  h.faceTex.offset.x = MOOD_COL[mood] / MOODS.length;
+}
+
+// =============================================================================
+// 4. ANIMATION
+// =============================================================================
+// Pose channels (radians unless noted). Arms: x = raise forward, y = sweep inward, z = lift sideways; e = elbow.
+// Legs: x = swing forward, z = spread; k = knee. w* = weapon grip rotation. f* = focus offset (m). sq = squash.
+const BY = 0, BRX = 1, BRY = 2, BRZ = 3, TRX = 4, TRY = 5, TRZ = 6, HRX = 7, HRY = 8, HRZ = 9,
+  ALX = 10, ALY = 11, ALZ = 12, EL = 13, ARX = 14, ARY = 15, ARZ = 16, ER = 17,
+  LLX = 18, LLZ = 19, KL = 20, LRX = 21, LRZ = 22, KR = 23,
+  WRX = 24, WRY = 25, WRZ = 26, FX = 27, FY = 28, FZ = 29, SQ = 30, BZ = 31, NCH = 32;
+const CHN = {
+  by: BY, brx: BRX, bry: BRY, brz: BRZ, trx: TRX, try: TRY, trz: TRZ, hrx: HRX, hry: HRY, hrz: HRZ,
+  alx: ALX, aly: ALY, alz: ALZ, el: EL, arx: ARX, ary: ARY, arz: ARZ, er: ER,
+  llx: LLX, llz: LLZ, kl: KL, lrx: LRX, lrz: LRZ, kr: KR, wrx: WRX, wry: WRY, wrz: WRZ, fx: FX, fy: FY, fz: FZ, sq: SQ, bz: BZ,
+};
+const GRIP_REST = { sword: 2.3, glaive: 0.2, bow: 0.12, focus: 0 };
+const GRIP_REST_Z = { sword: 0.3, glaive: 0, bow: 0, focus: 0 };
+
+function restPose(p, wtype) {
+  p.fill(0);
+  p[ALZ] = 0.13; p[ARZ] = 0.13; p[EL] = 0.2; p[ER] = 0.2;
+  p[WRX] = GRIP_REST[wtype] || 0; p[WRZ] = GRIP_REST_Z[wtype] || 0;
+}
+
+function applyPose(h, p) {
+  const b = h.body;
+  b.position.y = h.hipY + p[BY] * h.k; b.position.z = p[BZ] * h.k;
+  b.rotation.set(p[BRX], p[BRY], p[BRZ]);
+  h.torso.rotation.set(p[TRX], p[TRY], p[TRZ]);
+  h.head.rotation.set(p[HRX], p[HRY], p[HRZ]);
+  h.armL.rotation.set(-p[ALX], -p[ALY], p[ALZ]);
+  h.armR.rotation.set(-p[ARX], p[ARY], -p[ARZ]);
+  h.foreL.rotation.x = -p[EL]; h.foreR.rotation.x = -p[ER];
+  h.legL.rotation.set(-p[LLX], 0, p[LLZ]);
+  h.legR.rotation.set(-p[LRX], 0, -p[LRZ]);
+  h.shinL.rotation.x = p[KL]; h.shinR.rotation.x = p[KR];
+  if (h.wtype === 'bow') h.handL.rotation.set(p[WRX], p[WRY], p[WRZ]);
+  else if (h.wtype) h.handR.rotation.set(p[WRX], p[WRY], p[WRZ]);
+  const sq = p[SQ];
+  h.rig.scale.set(1 - sq * 0.5, 1 + sq, 1 - sq * 0.5);
+  if (h.wtype === 'focus') {
+    const fb = h.focusBase;
+    h.focusMount.position.set(fb.x + p[FX] * h.k, fb.y + (p[FY] + Math.sin(h.time * 2.2) * 0.03) * h.k, fb.z + p[FZ] * h.k);
+  }
+}
+
+// ---- procedural loops ---------------------------------------------------------
+function poseIdle(h, t, p) {
+  const b = Math.sin(t * 1.9 + h.seed), b2 = Math.sin(t * 0.7 + h.seed * 2.3);
+  p[BY] = -0.006 + b * 0.006;
+  p[TRX] = 0.02 + b * 0.018;
+  p[HRX] = -0.03 - b * 0.012; p[HRY] = b2 * 0.12; p[HRZ] = Math.sin(t * 0.43 + 1) * 0.03;
+  p[ALX] = -0.04 + b * 0.03; p[ARX] = -0.04 - b * 0.03;
+  p[ALZ] = 0.14 + b * 0.015; p[ARZ] = 0.14 + b * 0.015;
+  p[EL] = 0.24; p[ER] = 0.24;
+  p[LLZ] = 0.05; p[LRZ] = 0.05;
+  p[BRZ] = b2 * 0.012;
+}
+function poseTalk(h, t, p) {
+  poseIdle(h, t, p);
+  const g = Math.sin(t * 2.6 + h.seed), g2 = Math.sin(t * 4.1);
+  p[ARX] = 0.85 + g * 0.18; p[ARY] = 0.3 + g2 * 0.1; p[ER] = 1.35 + g2 * 0.25;
+  p[ALX] = 0.25 + g * 0.08; p[EL] = 0.7;
+  p[HRX] = Math.sin(t * 5) * 0.04; p[TRX] = 0.04;
+}
+function poseLoco(h, p, gait) {
+  const ph = h.phase, s = Math.sin(ph), c = Math.cos(ph);
+  const A = gait === 0 ? 0.42 : gait === 1 ? 0.82 : 1.02;
+  const kb = gait === 0 ? 0.55 : gait === 1 ? 1.25 : 1.5;
+  const arm = gait === 0 ? 0.36 : gait === 1 ? 0.85 : 1.12;
+  p[LLX] = s * A + 0.08; p[LRX] = -s * A + 0.08;
+  p[KL] = 0.12 + kb * Math.max(0, c); p[KR] = 0.12 + kb * Math.max(0, -c);
+  p[ALX] = -s * arm; p[ARX] = s * arm;
+  const eb = gait === 0 ? 0.32 : 1.15;
+  p[EL] = eb + Math.max(0, -s) * 0.3; p[ER] = eb + Math.max(0, s) * 0.3;
+  p[ALZ] = p[ARZ] = gait === 0 ? 0.12 : 0.2;
+  p[BY] = (Math.cos(2 * ph) * 0.5 - 0.5) * (gait === 0 ? 0.022 : 0.055) - (gait === 2 ? 0.03 : 0);
+  p[BRX] = gait === 0 ? 0.04 : gait === 1 ? 0.16 : 0.3;
+  p[TRY] = s * (gait === 0 ? 0.08 : 0.2);
+  p[HRY] = -p[TRY] * 0.7; p[HRX] = -p[BRX] * 0.6;
+  p[BRZ] = s * 0.03;
+  if (h.wtype === 'sword' && !h.stowed) { p[ARX] = s * arm * 0.4 - 0.2; p[ER] = 0.7; p[WRX] = 2.5; }   // blade trails low
+}
+function poseJump(h, t, p) {
+  const u = 1 - (1 - t) * (1 - t);
+  p[LLX] = lerp(0.2, 0.8, u); p[KL] = lerp(0.4, 1.35, u); p[LRX] = lerp(0, -0.3, u); p[KR] = lerp(0.2, 0.55, u);
+  p[ALX] = -0.45 * u; p[ARX] = -0.45 * u; p[ALZ] = 0.13 + 0.45 * u; p[ARZ] = 0.13 + 0.45 * u; p[EL] = 0.5; p[ER] = 0.5;
+  p[BRX] = 0.12; p[SQ] = 0.07 * (1 - u); p[HRX] = -0.1;
+}
+function poseFall(h, t, p) {
+  const w = Math.sin(t * 9);
+  p[ALX] = 0.3 + w * 0.12; p[ARX] = 0.3 - w * 0.12; p[ALZ] = 1.1 + w * 0.1; p[ARZ] = 1.1 - w * 0.1; p[EL] = 0.5; p[ER] = 0.5;
+  p[LLX] = 0.25 + w * 0.1; p[KL] = 0.5; p[LRX] = -0.15 - w * 0.1; p[KR] = 0.7;
+  p[BRX] = -0.06; p[HRX] = 0.15;
+}
+function poseGlide(h, t, p) {
+  const w = Math.sin(t * 1.3);
+  p[ALX] = 2.75; p[ARX] = 2.75; p[ALZ] = 0.3; p[ARZ] = 0.3; p[EL] = 0.2; p[ER] = 0.2;
+  p[BRX] = 0.3 + w * 0.03; p[HRX] = -0.3;
+  p[LLX] = -0.28 + Math.sin(t * 2) * 0.06; p[KL] = 0.35; p[LRX] = -0.45 - Math.sin(t * 2) * 0.06; p[KR] = 0.6;
+  p[BRZ] = clamp(-h.motion.turn * 0.12, -0.4, 0.4);           // bank into turns
+}
+function poseClimb(h, t, p) {
+  const s = Math.sin(h.phase), c = Math.cos(h.phase);
+  p[ALX] = 2.3 + s * 0.5; p[EL] = 0.9 - s * 0.6; p[ARX] = 2.3 - s * 0.5; p[ER] = 0.9 + s * 0.6; p[ALZ] = 0.3; p[ARZ] = 0.3;
+  p[LLX] = 0.75 - s * 0.55; p[KL] = 1.3 - s * 0.8; p[LRX] = 0.75 + s * 0.55; p[KR] = 1.3 + s * 0.8;
+  p[LLZ] = 0.3; p[LRZ] = 0.3;
+  p[BRX] = 0.06; p[HRX] = -0.35; p[BY] = c * 0.02; p[BZ] = -0.1;
+}
+function poseSwim(h, t, p) {
+  const mv = h.moveAmt, s = Math.sin(h.phase), c = Math.cos(h.phase);
+  p[BRX] = lerp(0.2, 1.2, mv); p[HRX] = -p[BRX] * 0.78; p[BY] = lerp(0, -0.12, mv) + s * 0.012;
+  p[ALX] = lerp(0.9, 1.9 + s * 0.8, mv); p[ARX] = p[ALX];
+  p[ALZ] = lerp(0.9 + s * 0.35, 0.2 + (c * 0.5 + 0.5) * 1.0, mv); p[ARZ] = p[ALZ];
+  p[EL] = 0.4 + Math.max(0, -s) * 0.7 * mv; p[ER] = p[EL];
+  p[LLX] = s * 0.4 - 0.1; p[LRX] = -s * 0.4 - 0.1;
+  p[KL] = 0.3 + Math.max(0, c) * 0.5; p[KR] = 0.3 + Math.max(0, -c) * 0.5;
+}
+function poseDash(h, t, p) {
+  p[BRX] = 0.6; p[HRX] = -0.42; p[ALX] = -1.0; p[ARX] = -0.9; p[ALZ] = 0.35; p[ARZ] = 0.35; p[EL] = 0.3; p[ER] = 0.3;
+  p[LLX] = 1.0; p[KL] = 0.5; p[LRX] = -0.8; p[KR] = 0.9; p[SQ] = -0.06; p[BY] = -0.06;
+}
+function poseHit(h, t, p) {
+  const r = Math.sin(Math.min(1, t / 0.25) * HALF_PI) * (1 - smoothstep(0.4, 1, t));
+  p[BRX] = -0.3 * r; p[TRX] = -0.2 * r; p[HRX] = -0.3 * r;
+  p[ALZ] = 0.13 + 0.7 * r; p[ARZ] = 0.13 + 0.7 * r; p[ALX] = -0.3 * r; p[ARX] = -0.3 * r;
+  p[KL] = 0.4 * r; p[KR] = 0.4 * r; p[BY] = -0.05 * r;
+}
+function poseDeath(h, t, p) {
+  const u = t * t * (3 - 2 * t);
+  p[BRX] = -1.5 * u; p[BY] = -(h.hipY / h.k - 0.14) * u;
+  p[ALZ] = 0.13 + 1.1 * u; p[ARZ] = 0.13 + 1.0 * u; p[EL] = 0.3; p[ER] = 0.5;
+  p[LLZ] = 0.16 * u; p[LRZ] = 0.1 * u; p[KR] = 0.5 * u; p[LRX] = 0.3 * u; p[HRX] = 0.2 * u; p[HRZ] = 0.3 * u;
+}
+function poseLand(h, t, p) {
+  const c = 1 - smoothstep(0, 1, t);
+  p[BY] = -0.2 * c; p[KL] = 1.0 * c; p[KR] = 1.0 * c; p[LLX] = 0.5 * c; p[LRX] = 0.5 * c; p[BRX] = 0.3 * c;
+  p[ALZ] = 0.13 + 0.5 * c; p[ARZ] = 0.13 + 0.5 * c; p[SQ] = -0.1 * c;
+}
+function posePlunge(h, t, p) {
+  p[BRX] = 0.35; p[HRX] = 0.2;
+  p[ARX] = 0.9; p[ER] = 0.6; p[ARY] = 0.3; p[ALX] = 0.9; p[EL] = 0.7; p[ALY] = 0.4;
+  if (h.wtype === 'sword' || h.wtype === 'glaive') p[WRX] = PI + 1.5;
+  p[LLX] = 0.6; p[KL] = 1.2; p[LRX] = -0.2; p[KR] = 0.9;
+}
+function poseWave(h, t, p) {
+  poseIdle(h, h.time, p);
+  const e = smoothstep(0, 0.15, t) * (1 - smoothstep(0.85, 1, t));
+  p[ARX] = 0; p[ARZ] = lerp(0.13, 2.45 + Math.sin(t * TAU * 3) * 0.28, e); p[ER] = lerp(0.2, 0.45, e);
+  p[HRZ] = -0.08 * e; p[TRZ] = -0.04 * e;
+}
+
+// ---- keyframed attacks ----------------------------------------------------------
+// Each attack: [time 0..1, { channel: value }, snap?]. Values are overrides on the weapon's combat stance;
+// `_: 1` keeps the previous key's overrides (then applies its own). Strike keys use `snap` (accelerating ease).
+const STANCE = {
+  sword:  { bry: -0.3, hry: 0.3, llx: 0.3, kl: 0.25, lrx: -0.25, kr: 0.3, by: -0.05, arx: 0.9, ary: 0.15, er: 0.9, wrx: 2.0, alx: -0.2, alz: 0.45, el: 0.5 },
+  glaive: { bry: -0.35, hry: 0.35, llx: 0.3, kl: 0.25, lrx: -0.25, kr: 0.3, by: -0.05, arx: 0.75, ary: 0.35, er: 1.0, wrx: 2.5, alx: 0.95, aly: 0.7, el: 0.9 },
+  bow:    { bry: -0.5, hry: 0.5, alx: 0.7, aly: -0.2, el: 0.5, wrx: 1.3, arx: 0.2, er: 0.6, llx: 0.25, lrx: -0.2, kl: 0.2, kr: 0.25, by: -0.04 },
+  focus:  { arx: 0.8, ary: 0.25, er: 1.3, alx: -0.1, alz: 0.3, el: 0.4, llx: 0.15, lrx: -0.12, by: -0.02 },
+};
+const AIM = { bry: -1.05, hry: 0.95, alx: 1.55, aly: -1.0, el: 0.05, wrx: 1.57, arx: 1.45, ary: -1.4, er: 2.4 };
+const A2 = TAU, A4 = TAU * 2;
+const ATTACKS = {
+  sword: {
+    n1: { len: 0.42, keys: [
+      [0.16, { bry: -0.75, try: -0.4, arx: 1.5, ary: -1.25, er: 0.7, wrx: 2.7, alx: 0.4, alz: 0.6 }],
+      [0.36, { bry: 0.35, try: 0.45, arx: 1.35, ary: 1.05, er: 0.15, wrx: 3.0, alx: -0.6, alz: 0.7, brx: 0.15, llx: 0.55, kl: 0.5, hry: -0.2 }, 1],
+      [0.7, { bry: 0.45, try: 0.5, arx: 1.0, ary: 1.2, er: 0.5, wrx: 2.8, brx: 0.1, hry: -0.3 }],
+      [1, { bry: 0.3, try: 0.3, arx: 0.9, ary: 0.9, er: 0.8, wrx: 2.4, hry: -0.2 }]] },
+    n2: { len: 0.42, keys: [
+      [0.16, { bry: 0.6, try: 0.5, arx: 1.3, ary: 1.25, er: 0.9, wrx: 2.8, hry: -0.4 }],
+      [0.36, { bry: -0.5, try: -0.45, arx: 1.4, ary: -1.1, er: 0.1, wrx: 3.05, brx: 0.15, alx: 0.5, alz: 0.5, lrx: 0.4, kr: 0.45, llx: -0.2, hry: 0.4 }, 1],
+      [0.7, { bry: -0.6, try: -0.5, arx: 1.1, ary: -1.25, er: 0.4, wrx: 2.8, hry: 0.5 }],
+      [1, { bry: -0.4, arx: 0.9, ary: -0.6, er: 0.8, wrx: 2.3 }]] },
+    n3: { len: 0.55, keys: [
+      [0.1, { bry: -0.7, try: -0.3, arx: 1.45, ary: -1.0, er: 0.5, wrx: 2.9, by: -0.1 }],
+      [0.27, { bry: 2.6, try: 0.4, arx: 1.45, ary: 0.6, er: 0.1, wrx: 3.05, alz: 0.9, alx: 0.2, hry: 0 }, 1],
+      [0.52, { bry: A2 + 0.3, try: 0.4, arx: 1.4, ary: 0.9, er: 0.1, wrx: 3.05, alz: 0.9, brx: 0.12, hry: -0.2 }, 1],
+      [0.8, { bry: A2 + 0.45, arx: 1.0, ary: 1.0, er: 0.5, wrx: 2.7, hry: -0.3 }],
+      [1, { bry: A2 + 0.3, arx: 0.9, ary: 0.8, er: 0.8, wrx: 2.4, hry: -0.2 }]] },
+    n4: { len: 0.78, keys: [
+      [0.14, { by: -0.22, kl: 0.9, kr: 0.9, llx: 0.6, lrx: 0.3, arx: 0.4, er: 1.2, brx: 0.2, bry: -0.2 }],
+      [0.32, { bry: 0, hry: 0, brx: -0.3, trx: -0.2, arx: 3.0, ary: 0, er: 0.5, wrx: 2.6, alx: 2.8, alz: 0.2, el: 0.6, llx: 0.5, kl: 1.0, lrx: -0.3, kr: 0.8, by: 0 }],
+      [0.43, { bry: 0, hry: 0, brx: 0.55, trx: 0.25, arx: 0.75, er: 0.05, wrx: 3.1, alx: 0.7, alz: 0.2, el: 0.2, by: -0.25, llx: 0.9, kl: 1.0, lrx: -0.5, kr: 0.9, hrx: -0.3 }, 1],
+      [0.75, { _: 1, by: -0.2 }],
+      [1, {}]] },
+    charged: { len: 0.85, keys: [
+      [0.08, { by: -0.2, kl: 0.8, kr: 0.8, bry: -0.8, arx: 1.4, ary: -1.0, er: 0.4, wrx: 3.0 }],
+      [0.26, { bry: 5.5, hry: 0, arx: 1.5, ary: 0.2, er: 0.1, wrx: 3.05, alz: 1.2, brz: 0.15, llx: 0.4, kl: 0.9, lrx: -0.3, kr: 0.5, sq: 0.06, by: 0 }, 1],
+      [0.55, { bry: 12.2, hry: 0, arx: 1.6, ary: 0.4, er: 0.1, wrx: 3.05, alz: 1.2, brz: -0.1, llx: 0.4, kl: 0.9, lrx: -0.3, kr: 0.5, by: 0 }],
+      [0.78, { bry: A4 + 0.2, by: -0.18, kl: 0.8, kr: 0.8, arx: 0.9, ary: 0.9, er: 0.5, wrx: 2.6 }],
+      [1, { bry: A4 - 0.3 }]] },
+    skill: { len: 0.55, keys: [
+      [0.1, { brx: 0.3, bry: -0.6, arx: 0.6, ary: -0.8, er: 1.4, wrx: 2.9, by: -0.15, kl: 0.7, kr: 0.7 }],
+      [0.3, { brx: 0.65, bry: 0.1, hry: 0, try: 0.3, arx: 1.6, ary: 0.35, er: 0, wrx: 3.14, alx: -1.0, alz: 0.5, llx: 1.0, kl: 0.5, lrx: -0.9, kr: 0.7, by: -0.12, hrx: -0.5 }, 1],
+      [0.6, { _: 1 }],
+      [0.8, { brx: 0.25, bry: 0.5, hry: -0.3, arx: 1.1, ary: 1.1, er: 0.3, wrx: 2.9, llx: 0.5, kl: 0.5, lrx: -0.3, kr: 0.4 }],
+      [1, {}]] },
+    ult: { len: 1.5, keys: [
+      [0.12, { by: -0.3, kl: 1.1, kr: 1.1, llx: 0.7, lrx: 0.4, brx: 0.35, bry: 0, hry: 0, arx: -0.5, alx: -0.5, er: 0.4, el: 0.4, wrx: 2.2 }],
+      [0.3, { by: 0, brx: -0.35, trx: -0.25, bry: 0, hry: 0, arx: 3.0, alx: 2.9, alz: 0.15, arz: 0.15, er: 0.4, el: 0.5, wrx: 2.75, llx: 0.3, kl: 1.2, lrx: -0.4, kr: 1.0, hrx: -0.2, sq: 0.05 }],
+      [0.5, { _: 1, brx: -0.45 }],
+      [0.58, { by: -0.32, brx: 0.7, trx: 0.3, bry: 0, hry: 0, arx: 0.6, alx: 0.65, er: 0.05, el: 0.2, wrx: 3.2, llx: 1.0, kl: 1.2, lrx: -0.6, kr: 1.1, hrx: -0.4, sq: -0.06 }, 1],
+      [0.8, { _: 1, sq: 0 }],
+      [1, {}]] },
+  },
+  glaive: {
+    n1: { len: 0.56, keys: [
+      [0.18, { bry: -0.8, try: -0.45, arx: 1.3, ary: -1.1, er: 0.6, wrx: 3.2, alx: 1.2, aly: 0.2, el: 0.8 }],
+      [0.38, { bry: 0.35, try: 0.5, arx: 1.3, ary: 0.95, er: 0.25, wrx: 3.0, alx: 1.0, aly: 1.0, el: 1.2, brx: 0.15, llx: 0.5, kl: 0.5, hry: -0.2 }, 1],
+      [0.72, { bry: 0.45, try: 0.5, arx: 1.0, ary: 1.1, er: 0.5, wrx: 2.9, hry: -0.3 }],
+      [1, { bry: 0.3, arx: 0.8, ary: 0.8, er: 0.9, wrx: 2.6, hry: -0.2 }]] },
+    n2: { len: 0.56, keys: [
+      [0.18, { bry: 0.6, try: 0.5, arx: 1.3, ary: 1.2, er: 0.7, wrx: 3.2, alx: 1.0, aly: 1.0, el: 1.2, hry: -0.4 }],
+      [0.38, { bry: -0.5, try: -0.45, arx: 1.3, ary: -1.05, er: 0.2, wrx: 3.0, alx: 1.3, aly: 0.1, el: 0.6, brx: 0.15, lrx: 0.4, kr: 0.45, llx: -0.2, hry: 0.4 }, 1],
+      [0.72, { bry: -0.6, try: -0.5, arx: 1.1, ary: -1.2, er: 0.4, wrx: 2.9, hry: 0.5 }],
+      [1, {}]] },
+    n3: { len: 0.62, keys: [
+      [0.16, { bry: -0.6, arx: 0.5, ary: 0.1, er: 1.9, wrx: 3.9, alx: 1.3, aly: 0.5, el: 0.4, by: -0.1 }],
+      [0.36, { bry: 0.15, hry: 0, brx: 0.35, arx: 1.5, ary: 0.25, er: 0.05, wrx: 3.1, alx: 0.9, aly: 0.8, el: 1.0, llx: 0.9, kl: 0.6, lrx: -0.6, kr: 0.4, by: -0.12, hrx: -0.3 }, 1],
+      [0.65, { _: 1 }],
+      [1, {}]] },
+    n4: { len: 0.9, keys: [
+      [0.14, { bry: -0.9, try: -0.4, arx: 1.4, ary: -1.0, er: 0.4, wrx: 3.3, by: -0.1 }],
+      [0.42, { bry: 5.4, hry: 0, arx: 1.45, ary: 0.1, er: 0.15, wrx: 3.15, alx: 1.2, aly: 0.6, el: 0.9, brx: 0.1 }, 1],
+      [0.6, { bry: A2 + 0.3, hry: -0.2, arx: 1.3, ary: 0.6, er: 0.3, wrx: 3.0 }],
+      [1, { bry: A2 - 0.35 }]] },
+    charged: { len: 0.9, keys: [
+      [0.18, { bry: -0.5, brx: 0.25, arx: 0.6, er: 1.7, wrx: 3.85, alx: 1.3, aly: 0.5, el: 0.5, by: -0.15, kl: 0.7, kr: 0.7 }],
+      [0.25, { brx: 0.5, bry: 0, hry: 0, arx: 1.35, ary: 0.3, er: 0.2, wrx: 3.1, alx: 1.0, aly: 0.8, el: 0.9, llx: 0.9, kl: 0.5, lrx: -0.8, kr: 0.8, hrx: -0.4, by: -0.1 }, 1],
+      [0.36, { _: 1, llx: -0.7, kl: 0.8, lrx: 0.9, kr: 0.5 }],
+      [0.47, { _: 1, llx: 0.9, kl: 0.5, lrx: -0.8, kr: 0.8 }],
+      [0.7, { brx: 0.3, bry: 0, hry: 0, arx: 1.4, er: 0.1, wrx: 3.05, llx: 0.6, kl: 0.5, lrx: -0.4, kr: 0.4 }],
+      [1, {}]] },
+    skill: { len: 0.7, keys: [
+      [0.25, { bry: 0, hry: 0, arx: 2.5, ary: 0.2, er: 0.5, wrx: 3.0, alx: 2.3, aly: 0.3, el: 0.6, brx: -0.15, by: 0.02 }],
+      [0.44, { bry: 0, hry: 0, arx: 0.9, ary: 0.3, er: 0.7, wrx: 1.6, alx: 1.1, aly: 0.6, el: 0.9, brx: 0.25, by: -0.2, kl: 0.7, kr: 0.7, llx: 0.5, lrx: 0.1 }, 1],
+      [0.75, { _: 1 }],
+      [1, {}]] },
+    ult: { len: 1.4, keys: [
+      [0.15, { bry: 0, hry: 0, by: -0.2, kl: 0.8, kr: 0.8, arx: 0.8, er: 0.9, wrx: 1.7, alx: 0.8, el: 0.9, brx: 0.2 }],
+      [0.4, { bry: 0, hry: 0, arx: 2.6, ary: 0.2, er: 0.4, wrx: 3.0, alx: 2.6, aly: 0.2, el: 0.4, brx: -0.2, hrx: -0.3, by: 0.03 }],
+      [0.58, { bry: 0, hry: 0, arx: 0.9, ary: 0.3, er: 0.7, wrx: 1.6, alx: 0.2, aly: 0, alz: 1.3, el: 0.2, brx: 0.2, by: -0.22, kl: 0.8, kr: 0.8, llx: 0.5 }, 1],
+      [0.85, { _: 1, alx: 1.6, alz: 1.0, hrx: -0.3 }],
+      [1, {}]] },
+  },
+  bow: {
+    n1: { len: 0.46, keys: [
+      [0.2, AIM], [0.34, { _: 1, brx: -0.05 }], [0.4, { _: 1, ary: -1.9, er: 1.5, alx: 1.6 }, 1],
+      [1, { bry: -0.8, hry: 0.75, alx: 1.2, aly: -0.8, el: 0.2, wrx: 1.5, arx: 0.6, er: 0.8 }]] },
+    n2: { len: 0.46, keys: [
+      [0.2, Object.assign({}, AIM, { by: -0.07, kl: 0.4, kr: 0.4 })], [0.34, { _: 1, brx: -0.05 }], [0.4, { _: 1, ary: -1.9, er: 1.5, alx: 1.6 }, 1],
+      [1, { bry: -0.8, hry: 0.75, alx: 1.2, aly: -0.8, el: 0.2, wrx: 1.5, arx: 0.6, er: 0.8 }]] },
+    n3: { len: 0.72, keys: [
+      [0.12, Object.assign({}, AIM, { by: -0.15, kl: 0.8, kr: 0.8, er: 2.0, ary: -1.2 })],
+      [0.3, Object.assign({}, AIM, { by: 0.05, llx: 0.5, kl: 0.9, lrx: -0.2, kr: 0.6, brx: -0.12 })],
+      [0.36, { _: 1, ary: -1.9, er: 1.5 }, 1],
+      [0.6, { _: 1, by: -0.1, kl: 0.6, kr: 0.6, llx: 0.3, lrx: -0.2 }],
+      [1, {}]] },
+    charged: { len: 0.9, keys: [
+      [0.15, Object.assign({}, AIM, { er: 1.6, by: -0.08, kl: 0.4, kr: 0.4 })],
+      [0.5, Object.assign({}, AIM, { er: 2.5, ary: -1.5, brx: -0.08, trz: 0.05, by: -0.08, kl: 0.4, kr: 0.4 })],
+      [0.58, { _: 1, ary: -2.0, er: 1.3, alx: 1.62, brx: -0.15 }, 1],
+      [0.8, { _: 1, brx: -0.05 }],
+      [1, {}]] },
+    skill: { len: 0.6, keys: [
+      [0.15, { by: -0.15, kl: 0.8, kr: 0.8, arx: -0.9, er: 0.5, bry: -0.3 }],
+      [0.45, { arx: 2.2, ary: 0.2, er: 0.1, brx: 0.2, by: 0.03, bry: 0.2, llx: 0.4, kl: 0.8, lrx: -0.3, kr: 0.5 }, 1],
+      [0.7, { _: 1, by: -0.1 }],
+      [1, {}]] },
+    ult: { len: 1.2, keys: [
+      [0.2, { bry: -1.05, hry: 0.7, brx: -0.25, trx: -0.2, hrx: -0.5, alx: 2.6, aly: -0.6, el: 0.05, wrx: 1.57, arx: 2.2, ary: -1.2, er: 2.3, by: -0.08, kl: 0.4, kr: 0.4 }],
+      [0.45, { _: 1, er: 2.5 }],
+      [0.5, { _: 1, arx: 2.0, ary: -1.8, er: 1.4 }, 1],
+      [0.8, { _: 1 }],
+      [1, {}]] },
+  },
+  focus: {
+    n1: { len: 0.48, keys: [
+      [0.2, { arx: 0.5, ary: 0.7, er: 2.0, try: 0.35, bry: 0.2, fz: -0.1 }],
+      [0.39, { arx: 1.5, ary: 0.1, er: 0.05, try: -0.35, bry: -0.15, brx: 0.12, fz: 0.55, fy: 0.05, llx: 0.35, kl: 0.3 }, 1],
+      [0.7, { _: 1 }],
+      [1, {}]] },
+    n2: { len: 0.48, keys: [
+      [0.2, { alx: 0.5, aly: 0.7, el: 2.0, try: -0.35, bry: -0.2, fz: -0.1 }],
+      [0.39, { alx: 1.5, aly: 0.1, el: 0.05, alz: 0.1, try: 0.35, bry: 0.15, brx: 0.12, fz: 0.55, fx: 0.3, lrx: 0.35, kr: 0.3 }, 1],
+      [0.7, { _: 1 }],
+      [1, {}]] },
+    n3: { len: 0.8, keys: [
+      [0.2, { arx: 0.7, er: 2.1, ary: 0.4, alx: 0.7, el: 2.1, aly: 0.4, alz: 0.1, brx: -0.15, by: -0.08, kl: 0.4, kr: 0.4, fz: -0.1, fy: 0.1, fx: 0.3 }],
+      [0.39, { arx: 1.5, er: 0.05, ary: 0.3, alx: 1.5, el: 0.05, aly: 0.3, alz: 0.1, brx: 0.25, fz: 0.7, fy: 0.1, fx: 0.3, llx: 0.5, kl: 0.4, lrx: -0.4, kr: 0.3 }, 1],
+      [0.7, { _: 1 }],
+      [1, {}]] },
+    charged: { len: 0.95, keys: [
+      [0.15, { arx: 2.6, er: 0.3, ary: 0.2, fy: 0.7, brx: -0.15 }],
+      [0.3, { arx: 1.6, er: 1.2, ary: 0.9, fy: 0.4, bry: 0.4, try: 0.4 }],
+      [0.38, { arx: 0.7, er: 2.0, ary: 0.3, fy: 0.1, bry: -0.3, try: -0.3, by: -0.1, kl: 0.5, kr: 0.5 }],
+      [0.46, { arx: 1.5, er: 0, ary: 0.1, alx: 1.4, el: 0.1, aly: 0.4, alz: 0.1, brx: 0.3, fz: 0.8, fy: 0.1, fx: 0.2, llx: 0.6, kl: 0.5, lrx: -0.5, kr: 0.4 }, 1],
+      [0.75, { _: 1 }],
+      [1, {}]] },
+    skill: { len: 0.6, keys: [
+      [0.2, { by: -0.1, kl: 0.5, kr: 0.5, arx: 0.3, er: 1.5 }],
+      [0.42, { arx: 3.0, er: 0.05, ary: 0, arz: 0.15, alz: 0.9, alx: -0.2, by: 0.03, brx: -0.1, hrx: -0.3, fy: 1.1, fz: 0.1, fx: 0.15, sq: 0.04 }, 1],
+      [0.8, { _: 1, sq: 0 }],
+      [1, {}]] },
+    ult: { len: 1.3, keys: [
+      [0.15, { by: -0.2, kl: 0.9, kr: 0.9, arx: 0.4, er: 1.8, alx: 0.4, el: 1.8, aly: 0.5, ary: 0.5, alz: 0.1, brx: 0.25, fy: -0.1, fx: 0.3 }],
+      [0.5, { bry: A2, arx: 0, arz: 1.5, er: 0.1, alx: 0, alz: 1.5, el: 0.1, by: 0.05, fy: 1.0, fx: 0.36, brx: -0.1, llx: 0.2, lrx: -0.2 }],
+      [0.56, { bry: A2, arx: 2.9, arz: 0.5, alx: 2.9, alz: 0.5, er: 0.1, el: 0.1, hrx: -0.4, fy: 1.5, fx: 0.36, brx: -0.2, sq: 0.05 }, 1],
+      [0.85, { _: 1, sq: 0 }],
+      [1, { bry: A2 }]] },
+  },
+};
+// compile: every key becomes a full pose (rest + stance + overrides)
+(function compileAttacks() {
+  for (const wt in ATTACKS) {
+    for (const name in ATTACKS[wt]) {
+      const def = ATTACKS[wt][name];
+      let prev = {};
+      const keys = [];
+      const base = new Float32Array(NCH);
+      restPose(base, wt);
+      for (const ch in STANCE[wt]) base[CHN[ch]] = STANCE[wt][ch];
+      keys.push({ t: 0, p: base, snap: false });
+      for (const raw of def.keys) {
+        const ov = raw[1]._ ? Object.assign({}, prev, raw[1]) : raw[1];
+        const p = new Float32Array(base);
+        for (const ch in ov) if (ch !== '_') p[CHN[ch]] = ov[ch];
+        keys.push({ t: raw[0], p, snap: !!raw[2] });
+        prev = ov;
+      }
+      def.ck = keys;
+    }
+  }
+})();
+function evalKeys(keys, t, out) {
+  let i = 0;
+  const last = keys.length - 1;
+  if (t >= keys[last].t) { out.set(keys[last].p); return; }
+  while (i < last - 1 && t >= keys[i + 1].t) i++;
+  const a = keys[i], b = keys[i + 1];
+  let u = clamp01((t - a.t) / (b.t - a.t));
+  u = b.snap ? u * u * u : u * u * (3 - 2 * u);
+  const pa = a.p, pb = b.p;
+  for (let c = 0; c < NCH; c++) out[c] = pa[c] + (pb[c] - pa[c]) * u;
+}
+
+// Animation table. loop anims get seconds; once anims get normalised time 0..1 (len = seconds at speed 1).
+const ANIMS = {
+  idle:   { loop: true, blend: 0.2, fn: poseIdle },
+  talk:   { loop: true, blend: 0.25, fn: poseTalk },
+  walk:   { loop: true, blend: 0.16, gait: 0 },
+  run:    { loop: true, blend: 0.14, gait: 1 },
+  sprint: { loop: true, blend: 0.14, gait: 2 },
+  jump:   { loop: false, len: 0.35, blend: 0.07, fn: poseJump },
+  fall:   { loop: true, blend: 0.2, fn: poseFall },
+  glide:  { loop: true, blend: 0.18, fn: poseGlide },
+  climb:  { loop: true, blend: 0.16, fn: poseClimb, phase: 1 },
+  swim:   { loop: true, blend: 0.25, fn: poseSwim, phase: 1 },
+  dash:   { loop: true, blend: 0.05, fn: poseDash },
+  hit:    { loop: false, len: 0.36, blend: 0.04, fn: poseHit },
+  death:  { loop: false, len: 0.9, blend: 0.08, fn: poseDeath },
+  land:   { loop: false, len: 0.32, blend: 0.05, fn: poseLand },
+  plunge: { loop: true, blend: 0.08, fn: posePlunge },
+  wave:   { loop: false, len: 1.8, blend: 0.2, fn: poseWave },
+  n1: { attack: true }, n2: { attack: true }, n3: { attack: true }, n4: { attack: true },
+  charged: { attack: true }, skill: { attack: true }, ult: { attack: true },
+};
+
+function attackDef(h, name) {
+  const set = ATTACKS[h.wtype] || ATTACKS.sword;
+  return set[name] || set.n1;
+}
+
+/** setAnim(name, { speed?, once?, restart?, dur? }): unknown names fall back to 'idle'. `dur` stretches a one-shot to exactly that many seconds. */
+function setAnim(h, name, op) {
+  let def = ANIMS[name];
+  if (!def) { name = 'idle'; def = ANIMS.idle; }
+  const once = def.attack ? true : (op && op.once !== undefined ? !!op.once : !def.loop);
+  const same = h.anim === name;
+  if (same && !(op && op.restart) && !(once && h.animT >= 1 && op && op.once)) {
+    if (op && op.speed !== undefined) h.animSpeed = op.speed;
+    return;
+  }
+  // blend from whatever is on screen right now
+  h.from.set(h.pose);
+  h.from[BRY] = wrapAngle(h.from[BRY]);
+  h.blendT = 0;
+  h.animSeq = (h.animSeq | 0) + 1;                       // lets the anime body (h.skin) notice restarts
+  h.anim = name; h.animDef = def; h.animT = 0; h.animOnce = once;
+  let len = def.len || 1, blend = def.blend === undefined ? 0.16 : def.blend;
+  if (def.attack) { h.atk = attackDef(h, name); len = h.atk.len; blend = 0.06; } else h.atk = null;
+  h.animLen = len;
+  h.blendDur = blend;
+  h.animSpeed = op && op.speed !== undefined ? op.speed : 1;
+  if (op && op.dur > 0) h.animSpeed = len / op.dur;
+  h.kiteOn = name === 'glide';
+}
+
+function updateHumanoid(h, dt, move01) {
+  h.time += dt;
+  h.stepped = 0;
+  const def = h.animDef || ANIMS.idle, p = h.target;
+  // --- advance time / stride phase
+  if (def.gait !== undefined) {
+    let speed = move01 * C.SPRINT_SPEED;
+    if (speed < 0.05) speed = def.gait === 0 ? 1.6 : def.gait === 1 ? C.WALK_SPEED : C.SPRINT_SPEED;
+    const cycle = h.cycleM || (def.gait === 0 ? 1.5 : def.gait === 1 ? 2.7 : 3.4) * h.k;       // metres per two steps
+    const prev = h.phase;
+    h.phase += (TAU * speed / cycle) * dt * h.animSpeed;
+    const a = Math.floor((prev - HALF_PI) / PI), b = Math.floor((h.phase - HALF_PI) / PI);
+    if (a !== b) h.stepped = (b & 1) ? 2 : 1;
+  } else if (def.phase) {
+    h.moveAmt = damp(h.moveAmt, clamp01(move01 * 1.6), 6, dt);
+    h.phase += (h.anim === 'swim' ? 2.6 + move01 * 5.5 : move01 * 11) * dt;
+  }
+  if (h.animOnce) h.animT = Math.min(1, h.animT + (dt * h.animSpeed) / (h.animLen || 1));
+  else h.animT += dt * h.animSpeed;
+  // --- target pose
+  if (h.atk) evalKeys(h.atk.ck, h.animT, p);
+  else {
+    restPose(p, h.stowed ? null : h.wtype);
+    if (def.gait !== undefined) poseLoco(h, p, def.gait);
+    else def.fn(h, h.animT, p);
+  }
+  // --- blend from the pose that was showing when the animation changed
+  const out = h.pose;
+  if (h.blendT < h.blendDur) {
+    h.blendT += dt;
+    let a = clamp01(h.blendT / h.blendDur);
+    a = a * a * (3 - 2 * a);
+    const f = h.from;
+    for (let c = 0; c < NCH; c++) out[c] = f[c] + (p[c] - f[c]) * a;
+  } else out.set(p);
+  applyPose(h, out);
+
+  // --- face: blink + talk flap + timed moods
+  if (h.moodT > 0) { h.moodT -= dt; if (h.moodT <= 0) setFace(h, 'neutral'); }
+  h.blinkT -= dt;
+  if (h.blinkT <= 0) {
+    if (h.blinkOn) { h.blinkOn = 0; h.blinkT = 2.2 + Math.random() * 3.2; } else { h.blinkOn = 1; h.blinkT = 0.11; }
+    h.faceTex.offset.y = h.blinkOn ? 0 : 0.5;
+  }
+  if (h.mood === 'talk' || h.anim === 'talk') {
+    h.talkT -= dt;
+    if (h.talkT <= 0) {
+      h.talkT = 0.09 + Math.random() * 0.1;
+      h.talkOpen = !h.talkOpen;
+      h.faceTex.offset.x = (h.talkOpen ? MOOD_COL.talk : MOOD_COL.neutral) / MOODS.length;
+    }
+  } else if (h.talkOpen) { h.talkOpen = false; h.faceTex.offset.x = MOOD_COL[h.mood] / MOODS.length; }
+
+  // --- secondary motion: hair, cape, scarf, skirt, lantern, kite streamers
+  const mo = h.motion, t = h.time;
+  const back = clamp(mo.fwd * 0.085 - mo.up * 0.05, -0.6, 1.5);
+  const side = clamp(-mo.turn * 0.12, -0.6, 0.6);
+  const wind = (Math.sin(t * 1.3) + Math.sin(t * 2.1 + 1.7) * 0.5) * 0.6;
+  const d = Math.min(dt, 0.034), sw = h.sways;
+  for (let i = 0; i < sw.length; i++) {
+    const s = sw[i];
+    const tx = s.rx + back * s.gain + (wind + Math.sin(t * 3.1 + s.ph)) * s.amp;
+    const tz = s.rz + side * s.gain + Math.sin(t * 2.3 + s.ph * 1.7) * s.amp * 0.6;
+    s.vx += ((tx - s.x) * s.k - s.vx * s.c) * d; s.x += s.vx * d;
+    s.vz += ((tz - s.z) * s.k - s.vz * s.c) * d; s.z += s.vz * d;
+    s.g.rotation.x = s.x; s.g.rotation.z = s.z;
+  }
+  if (h.weapon && h.weapon.spinners.length) {
+    const sp = h.weapon.spinners;
+    for (let i = 0; i < sp.length; i++) sp[i].g.rotation[sp[i].ax] += sp[i].sp * dt * (h.atk ? 3 : 1);
+  }
+  for (let i = 0; i < h.lights.length; i++) h.lights[i].scale.setScalar(0.085 * h.k * (1 + Math.sin(t * 5.3 + i) * 0.12));
+  // --- Windkite pops open / folds away
+  if (h.kite) {
+    const target = h.kiteOn ? 1 : 0;
+    if (h.kiteS !== target) {
+      h.kiteS = target > h.kiteS ? Math.min(1, h.kiteS + dt * 7) : Math.max(0, h.kiteS - dt * 9);
+      h.kite.visible = h.kiteS > 0.02;
+      const e = h.kiteS, s = e < 1 ? e * (1.25 - 0.25 * e) : 1;       // slight overshoot while opening
+      h.kite.scale.set(Math.max(0.01, s), Math.max(0.01, 0.4 + 0.6 * e), Math.max(0.01, s));
+    }
+  }
+  if (h.skin) h.skin.update(dt, move01);                    // anime body: follows the pose, phase and moods worked out above
+}
+
+// =============================================================================
+// 5. CONTROLLER
+// =============================================================================
+const P = G.player;                                   // G.player is mutated in place, never replaced
+const FLOAT_Y = -C.SWIM_DEPTH + 0.2;                  // feet height while swimming
+const TAN_WALK = Math.tan(C.MAX_WALK_SLOPE);
+const NO_INTENT = Object.freeze(createIntent());      // what the hero "hears" when the player has no control
+const ACCEL_GROUND = 44, DECEL_GROUND = 38, ACCEL_AIR = 44 * C.AIR_CONTROL;
+const COYOTE = 0.12, JUMP_BUFFER = 0.13, INPUT_BUFFER = 0.3, STOW_DELAY = 5, STEEP_PAD = 0.06;
+
+// private controller state
+const S = {
+  ready: false, scene: null, camera: null,
+  models: {}, active: null, prebuildT: 3,
+  base: 'ground', baseT: 0,           // physics state; the public label G.player.state adds 'hitstun' / 'dead'
+  dead: false, stunned: false,
+  moveMul: 1, costMul: 1, snared: false,
+  coyoteT: 0, jumpBufT: 0, jumped: false, fallHoldT: 0, holdLatch: false, glideCdT: 0,
+  chargeUsed: false, bufKind: null, bufT: 0, faceYaw: null,
+  exhausted: false, emptySent: false,
+  knockX: 0, knockZ: 0,
+  blocked: false, wallUX: 0, wallUZ: 1, movedD: 0, pushT: 0,
+  climbCdT: 0, leapT: 0, leapMX: 0, leapMZ: 1, climbSpeed: 0,
+  sliding: false, slideStuckT: 0, graceT: 0,
+  dashT: 0, dashX: 0, dashZ: 1,
+  landLockT: 0, landAnimT: 0,
+  hop: 0, hopVis: 0, stowT: 0, safeT: 0,
+  yawRate: 0, bank: 0, tilt: 0,
+};
+let wishX = 0, wishZ = 0, wishMag = 0;                // camera-relative move wish in world space (unit dir + 0..1)
+const _n = { x: 0, y: 1, z: 0 }, _res = { x: 0, z: 0, hit: false }, _mv = { x: 0, z: 0 };
+// event payloads are reused (listeners copy what they keep)
+const EV_NONE = {}, EV_STATE = { state: 'ground', prev: 'ground' }, EV_LAND = { speed: 0, hard: false };
+const EV_POS = { x: 0, y: 0, z: 0 }, EV_STEP = { surface: 'grass', sprint: false, x: 0, y: 0, z: 0 };
+const EV_SWITCH = { from: '', to: '', index: 0, forced: false }, EV_TP = { x: 0, y: 0, z: 0 };
+const HURT = { frac: 0, kind: 'fall' };
+
+function heroAlive() { const hh = G.party && G.party.heroes[P.heroId]; return !!hh && hh.hp > 0; }
+function questFlag(name) { return !!(G.quests && G.quests.flags && G.quests.flags[name]); }
+function statusPower(id) { const s = G.partyFx.statuses[id]; return s && !(s.t <= 0) ? (s.power || 0) : 0; }
+function hasStatus(id) { const s = G.partyFx.statuses[id]; return !!s && !(s.t <= 0); }
+
+function setBase(b) { if (S.base !== b) { S.base = b; S.baseT = 0; } }
+function refreshLabel() {
+  const label = S.dead ? 'dead' : S.stunned ? 'hitstun' : S.base;
+  if (label === P.state) return;
+  EV_STATE.prev = P.state; EV_STATE.state = label;
+  P.state = label;
+  emit('player:state', EV_STATE);
+}
+function spend(amount) {
+  if (amount <= 0) return;
+  P.stamina -= amount * S.costMul;
+  if (P.stamina < 0) P.stamina = 0;
+  P.staminaLockT = C.STAMINA_REGEN_DELAY;
+}
+
+// ---- hero models -------------------------------------------------------------------
+function applyWeaponTint(id) {
+  const h = S.models[id];
+  if (!h || !h.weapon) return;
+  let rarity = 1;
+  try {
+    const inst = weaponByUid(G.party.heroes[id].weapon);
+    if (inst && WEAPONS[inst.id]) rarity = WEAPONS[inst.id].rarity;
+  } catch (err) { rarity = 1; }
+  const col = (RARITY[rarity] || RARITY[1]).color;
+  h.weapon.gemMat.color.set(col);
+  h.weapon.gemMat.emissive.set(col);
+}
+/** Give a story stand-in of a hero (quests.js) the same anime body as the playable one. */
+export { buildVillager };
+useBuilder(buildHumanoid);
+export function dressHero(id, humanoid) { return createVrmHero(id, HEROES[id].model, humanoid, { npc: true }); }
+function getModel(id) {
+  let h = S.models[id];
+  if (h) return h;
+  const def = HEROES[id] || HEROES.sorrel;
+  h = createVrmHero(id, def.model, buildHumanoid(def.model));   // shows the built figure until the anime body has loaded
+  h.root.visible = false;
+  h.root.name = 'hero:' + id;
+  if (S.scene) S.scene.add(h.root);
+  S.models[id] = h;
+  applyWeaponTint(id);
+  return h;
+}
+/** Start loading a hero's body before it is needed (anime/portraits.js). Returns its model. */
+export function loadHero(id) { return getModel(id); }
+function placeModel(h) {
+  const p = P.pos;
+  h.root.position.set(p.x, p.y + S.hopVis, p.z);
+  h.root.rotation.y = P.yaw;
+}
+/** Make `id` the visible hero, carrying the animation state over so a switch is seamless. */
+function showHero(id) {
+  const next = getModel(id), prev = S.active;
+  if (prev && prev !== next) prev.root.visible = false;
+  next.root.visible = true;
+  S.active = next;
+  P.model = next.root;
+  if (prev && prev !== next) {
+    next.phase = prev.phase;
+    setAnim(next, prev.atk ? 'idle' : prev.anim, { restart: true });
+    next.blendT = next.blendDur;                       // no blend-in: the new hero is simply there
+    setStowed(next, !(G.combat && G.combat.inCombat));
+    S.stowT = STOW_DELAY;
+  }
+  placeModel(next);
+  return next;
+}
+function ensureActive() {
+  if (S.active && S.models[P.heroId] === S.active) return S.active;
+  if (!S.scene) return null;
+  return showHero(HEROES[P.heroId] ? P.heroId : activeHeroId());
+}
+
+// ---- actions (combat protocol, CONTRACT §10.4) ----------------------------------------
+function dropAction(interrupted) {
+  const a = P.action;
+  S.hop = 0;
+  if (!a) return;
+  P.action = null;
+  if (interrupted && a.t < a.cancel) {
+    const c = G.sys.combat;
+    if (c && c.cancelAction) { try { c.cancelAction(); } catch (err) { /* combat logs its own errors */ } }
+  }
+}
+function beginAction(a) {
+  P.action = a;
+  a.t = 0;
+  setBase('action');
+  S.faceYaw = typeof a.faceYaw === 'number' && Number.isFinite(a.faceYaw) ? a.faceYaw : null;
+  S.hop = 0; S.stowT = STOW_DELAY; S.bufKind = null; S.pushT = 0;
+  P.vel.x = 0; P.vel.z = 0; P.vel.y = 0; P.sprinting = false;
+  const h = S.active;
+  if (h) { setStowed(h, false); setAnim(h, a.anim, { restart: true, dur: a.dur > 0 ? a.dur : 0.4 }); }
+}
+function tryStart(kind) {
+  const c = G.sys.combat;
+  if (!c || !c.tryAction) return false;
+  let a = null;
+  try { a = c.tryAction(kind); } catch (err) { a = null; }
+  if (!a || !(a.dur > 0)) return false;
+  beginAction(a);
+  return true;
+}
+function bufferInput(kind) { S.bufKind = kind; S.bufT = INPUT_BUFFER; }
+/** Remember this frame's combat press so one made a moment too early (end of a swing, a dash, a landing) still counts. */
+function bufferCombat(act) {
+  if (act.ult) bufferInput('ult'); else if (act.skill) bufferInput('skill'); else if (act.attack) bufferInput('normal');
+}
+
+// ---- movement primitives ----------------------------------------------------------------
+function readWish(it) {
+  const yaw = G.cam.yaw, s = Math.sin(yaw), c = Math.cos(yaw);
+  const x = s * it.moveZ - c * it.moveX, z = c * it.moveZ + s * it.moveX;   // forward * moveZ + right * moveX
+  const m = Math.hypot(x, z);
+  if (m > 0.02) { wishMag = Math.min(1, m); wishX = x / m; wishZ = z / m; } else { wishMag = 0; wishX = 0; wishZ = 0; }
+}
+/** Push (x,z) out of static obstacles and keep it inside the world. Result in _mv. */
+function resolveXZ(x, z) {
+  const w = G.sys.world;
+  if (w && w.resolveCircle) {
+    _res.x = x; _res.z = z; _res.hit = false;
+    w.resolveCircle(x, z, C.HERO_RADIUS, _res);
+    if (Number.isFinite(_res.x) && Number.isFinite(_res.z)) { x = _res.x; z = _res.z; }
+  }
+  const lim = C.WORLD_HALF - 3;
+  _mv.x = clamp(x, -lim, lim); _mv.z = clamp(z, -lim, lim);
+}
+/** Accelerate the horizontal velocity towards (tx,tz) by at most `step` m/s. */
+function steer(tx, tz, step) {
+  const v = P.vel, ax = tx - v.x, az = tz - v.z, al = Math.hypot(ax, az);
+  if (al <= step || al < 1e-6) { v.x = tx; v.z = tz; } else { v.x += (ax / al) * step; v.z += (az / al) * step; }
+}
+/**
+ * Walk the hero horizontally by (vx,vz)*dt over the terrain: obstacles, world edge, and no walking up ground
+ * steeper than MAX_WALK_SLOPE (the step is bent along the contour instead). Sets S.blocked / S.wallU* / S.movedD
+ * and returns the ground height at the new spot (the caller decides about pos.y).
+ */
+function groundMove(dt, vx, vz) {
+  const p = P.pos, ox = p.x, oz = p.z;
+  resolveXZ(ox + vx * dt, oz + vz * dt);
+  let nx = _mv.x, nz = _mv.z;
+  const gh0 = heightAt(ox, oz);
+  let gh1 = heightAt(nx, nz);
+  let dx = nx - ox, dz = nz - oz, d = Math.hypot(dx, dz);
+  S.blocked = false;
+  if (d > 1e-5 && gh1 - gh0 > d * TAN_WALK && S.graceT <= 0) {
+    S.blocked = true;
+    normalAt(ox + (dx / d) * 0.5, oz + (dz / d) * 0.5, _n);
+    let ux = -_n.x, uz = -_n.z;
+    const ul = Math.hypot(ux, uz);
+    if (ul > 1e-4) {
+      ux /= ul; uz /= ul;
+      S.wallUX = ux; S.wallUZ = uz;
+      const along = dx * ux + dz * uz;
+      if (along > 0) { dx -= ux * along; dz -= uz * along; }
+    } else { dx = 0; dz = 0; }
+    nx = ox + dx; nz = oz + dz;
+    gh1 = heightAt(nx, nz);
+    d = Math.hypot(dx, dz);
+    if (d > 1e-5 && gh1 - gh0 > d * TAN_WALK) { nx = ox; nz = oz; gh1 = gh0; d = 0; }
+  }
+  p.x = nx; p.z = nz;
+  S.movedD = d;
+  return gh1;
+}
+
+function doJump() {
+  const v = P.vel;
+  v.y = C.JUMP_SPEED;
+  P.grounded = false; P.airTime = 0; P.fallStart = P.pos.y;
+  S.coyoteT = 0; S.jumpBufT = 0; S.jumped = true; S.holdLatch = false; S.fallHoldT = 0; S.sliding = false; S.hop = 0;
+  setBase('air');
+  emit('player:jump', EV_NONE);
+  if (S.active) setAnim(S.active, 'jump', { restart: true });
+}
+function leaveGround() {
+  P.grounded = false; P.airTime = 0; P.fallStart = P.pos.y;
+  S.coyoteT = COYOTE; S.jumped = false; S.holdLatch = false; S.fallHoldT = 0;
+  setBase('air');
+}
+function tryDash() {
+  if (P.dashCdT > 0 || S.snared || S.exhausted || P.stamina <= 0) return false;
+  spend(C.COST_DASH);
+  let dx = Math.sin(P.yaw), dz = Math.cos(P.yaw);
+  if (wishMag > 0.2) { dx = wishX; dz = wishZ; P.yaw = Math.atan2(dx, dz); }
+  S.dashX = dx; S.dashZ = dz; S.dashT = C.DASH_TIME;
+  P.dashCdT = C.DASH_CD;
+  if (P.iframeT < C.DASH_IFRAME) P.iframeT = C.DASH_IFRAME;
+  dropAction(true);
+  S.landLockT = 0; S.landAnimT = 0;
+  setBase('dash');
+  emit('player:dash', EV_NONE);
+  return true;
+}
+function canClimb() { return !S.exhausted && P.stamina > 0 && S.climbCdT <= 0 && !S.dead && !S.stunned; }
+/**
+ * Is there a climbable face (>= CLIMB_SLOPE) just ahead in direction (ux,uz), reached without the ground levelling
+ * out first? Smooth terrain always has a band at the foot of a cliff that is too steep to walk but not yet steep
+ * enough to climb; without this look-ahead that band would fence off every cliff.
+ */
+function climbableAhead(x, z, ux, uz) {
+  for (let d = 0; d <= 3.01; d += 0.6) {
+    const sl = slopeAt(x + ux * d, z + uz * d);
+    if (sl >= C.CLIMB_SLOPE) return true;
+    if (d > 0 && sl < C.MAX_WALK_SLOPE - 0.15) return false;
+  }
+  return false;
+}
+function startClimb() {
+  dropAction(true);
+  setBase('climb');
+  P.grounded = false; P.sprinting = false;
+  P.vel.x = 0; P.vel.y = 0; P.vel.z = 0;
+  S.leapT = 0; S.pushT = 0; S.sliding = false; S.jumped = false; S.jumpBufT = 0; S.climbSpeed = 0;
+  if (S.active) setStowed(S.active, true);
+}
+function releaseClimb(ux, uz, push) {
+  P.vel.x = -ux * push; P.vel.z = -uz * push; P.vel.y = 0;
+  P.airTime = 0; P.fallStart = P.pos.y;
+  S.climbCdT = 0.5; S.jumped = false; S.holdLatch = true; S.coyoteT = 0;
+  setBase('air');
+}
+function canGlide() { return questFlag('windkite') && !S.exhausted && P.stamina > 0 && S.glideCdT <= 0; }
+function startGlide() {
+  dropAction(true);
+  setBase('glide');
+  S.jumpBufT = 0; S.fallHoldT = 0; S.sliding = false; S.jumped = false;
+  if (P.vel.y < -7) P.vel.y = -7;                    // the kite catches the fall
+  if (S.active) setStowed(S.active, true);
+}
+function enterSwim(splash) {
+  dropAction(true);
+  const p = P.pos;
+  if (splash) { EV_POS.x = p.x; EV_POS.y = 0; EV_POS.z = p.z; emit('player:splash', EV_POS); }
+  setBase('swim');
+  P.grounded = false; P.sprinting = false;
+  S.sliding = false; S.jumped = false; S.jumpBufT = 0;
+  P.vel.y = 0; P.vel.x *= 0.5; P.vel.z *= 0.5;
+  if (p.y < FLOAT_Y - 0.6) p.y = FLOAT_Y - 0.6;
+  if (S.active) setStowed(S.active, true);
+}
+function land(gh, speed, plunge) {
+  const p = P.pos, v = P.vel, h = S.active;
+  const wasGlide = S.base === 'glide';
+  p.y = gh; v.y = 0;
+  P.grounded = true; P.airTime = 0;
+  S.sliding = false; S.slideStuckT = 0; S.jumped = false; S.fallHoldT = 0;
+  setBase('ground');
+  const wet = gh < -0.3;
+  EV_LAND.speed = speed; EV_LAND.hard = speed > 15;
+  emit('player:land', EV_LAND);
+  if (wet && speed > 5) { EV_POS.x = p.x; EV_POS.y = 0; EV_POS.z = p.z; emit('player:splash', EV_POS); }
+  if (plunge) {
+    v.x = 0; v.z = 0;
+    S.landLockT = 0.3; S.landAnimT = 0.34;
+    if (h) { setStowed(h, false); S.stowT = STOW_DELAY; setAnim(h, 'land', { restart: true }); }
+    const c = G.sys.combat;
+    if (!wet && c && c.tryAction) { try { c.tryAction('plunge'); } catch (err) { /* ignore */ } }   // resolved instantly by combat
+    return;
+  }
+  if (!wasGlide && !wet && speed > C.FALL_DMG_SPEED) {
+    const c = G.sys.combat;
+    HURT.frac = (speed - C.FALL_DMG_SPEED) * C.FALL_DMG_PER; HURT.kind = 'fall';
+    if (c && c.hurtHero) { try { c.hurtHero(HURT); } catch (err) { /* ignore */ } }
+  }
+  if (speed > 15) {
+    S.landLockT = 0.2; S.landAnimT = 0.32; v.x *= 0.3; v.z *= 0.3;
+    if (h) setAnim(h, 'land', { restart: true });
+  } else if (speed > 8) {
+    S.landAnimT = 0.16;
+    if (h) setAnim(h, 'land', { restart: true });
+  }
+}
+function drown() {
+  const c = G.sys.combat;
+  HURT.frac = 0.12; HURT.kind = 'env';
+  if (c && c.hurtHero) { try { c.hurtHero(HURT); } catch (err) { /* ignore */ } }
+  P.stamina = P.maxStamina * 0.5; S.exhausted = false;
+  emit('toast', { text: 'Out of breath! The tide carries you back to shore.', kind: 'warn' });
+  teleport(P.safeX, P.safeZ);
+}
+
+// ---- state steps ---------------------------------------------------------------------------
+function stepGround(dt, act) {
+  const p = P.pos, v = P.vel;
+  // ground too steep to stand on: slide
+  if (S.graceT <= 0 && slopeAt(p.x, p.z) > C.MAX_WALK_SLOPE + STEEP_PAD) {
+    P.grounded = false; P.airTime = 0; P.fallStart = p.y;
+    S.coyoteT = 0; S.jumped = false; S.sliding = true;
+    setBase('air');
+    stepAir(dt, act);
+    return;
+  }
+  bufferCombat(act);
+  if (S.landLockT <= 0) {
+    if (S.bufT > 0 && S.bufKind) {
+      const kind = S.bufKind;
+      S.bufKind = null;
+      if (tryStart(kind)) return;
+    } else if (act.attackHeld && act.attackHeldT >= C.CHARGE_HOLD && !S.chargeUsed) { S.chargeUsed = true; if (tryStart('charged')) return; }
+    if (act.dash && tryDash()) { stepDash(dt, act); return; }
+    if (S.jumpBufT > 0) { doJump(); stepAir(dt, act); return; }
+  }
+  // run / sprint
+  const sprint = act.sprint && wishMag > 0.2 && !S.exhausted && P.stamina > 0;
+  P.sprinting = sprint;
+  if (sprint) spend(C.COST_SPRINT * dt);
+  let maxSp = (sprint ? C.SPRINT_SPEED : C.WALK_SPEED) * S.moveMul;
+  const gh0 = heightAt(p.x, p.z);
+  if (gh0 < 0) maxSp *= 1 - 0.4 * clamp01(-gh0 / C.SWIM_DEPTH);                   // wading
+  if (S.landLockT > 0) maxSp *= 0.2;
+  steer(wishX * wishMag * maxSp, wishZ * wishMag * maxSp, (wishMag > 0.01 ? ACCEL_GROUND : DECEL_GROUND) * dt);
+  if (wishMag > 0.05) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), 14, dt);
+  const gh = groundMove(dt, v.x + S.knockX, v.z + S.knockZ);
+  if (S.blocked) {
+    // pushing into a climbable face grabs it after a brief moment
+    const into = wishMag > 0.3 ? wishX * S.wallUX + wishZ * S.wallUZ : 0;
+    if (into > 0.45 && canClimb() && climbableAhead(p.x, p.z, S.wallUX, S.wallUZ)) {
+      S.pushT += dt;
+      if (S.pushT > 0.14) {
+        resolveXZ(p.x + S.wallUX * 0.3, p.z + S.wallUZ * 0.3);
+        p.x = _mv.x; p.z = _mv.z; p.y = heightAt(p.x, p.z);
+        startClimb();
+        return;
+      }
+    } else S.pushT = 0;
+    v.x *= 0.6; v.z *= 0.6;
+  } else S.pushT = 0;
+  if (p.y - gh > S.movedD * 1.6 + 0.04) { v.y = 0; leaveGround(); }                 // walked off an edge
+  else { p.y = gh; v.y = 0; P.grounded = true; }
+  if (gh < -C.SWIM_DEPTH) enterSwim(false);
+}
+
+function stepDash(dt, act) {
+  const p = P.pos, v = P.vel;
+  bufferCombat(act);
+  S.dashT -= dt;
+  const k = S.dashT > 0.08 ? 1 : lerp(0.55, 1, Math.max(0, S.dashT) / 0.08);
+  v.x = S.dashX * C.DASH_SPEED * k; v.z = S.dashZ * C.DASH_SPEED * k; v.y = 0;
+  P.sprinting = false;
+  const gh = groundMove(dt, v.x, v.z);
+  if (gh < -C.SWIM_DEPTH) { p.y = Math.min(p.y, FLOAT_Y + 0.3); enterSwim(true); return; }
+  if (p.y - gh > S.movedD * 1.6 + 0.04) {
+    const sp = Math.hypot(v.x, v.z), cap = C.SPRINT_SPEED * 1.15;
+    if (sp > cap) { v.x *= cap / sp; v.z *= cap / sp; }
+    leaveGround();
+    return;
+  }
+  p.y = gh; P.grounded = true;
+  if (S.jumpBufT > 0) {                                  // dash-jump keeps a good part of the burst
+    const sp = Math.hypot(v.x, v.z), cap = C.SPRINT_SPEED * 1.15;
+    if (sp > cap) { v.x *= cap / sp; v.z *= cap / sp; }
+    doJump();
+    return;
+  }
+  if (S.dashT <= 0) {
+    const keep = (act.sprint && wishMag > 0.2 ? C.SPRINT_SPEED : C.WALK_SPEED) * S.moveMul * (wishMag > 0.1 ? 1 : 0.35);
+    v.x = S.dashX * keep; v.z = S.dashZ * keep;
+    setBase('ground');
+  }
+}
+
+function stepAir(dt, act) {
+  const p = P.pos, v = P.vel;
+  let plunge = S.base === 'plunge';
+  P.airTime += dt;
+  P.sprinting = false;
+  if (!act.jumpHeld) S.holdLatch = false;
+  if (!plunge) {
+    if (S.jumpBufT > 0 && S.coyoteT > 0 && !S.sliding) { doJump(); }
+    else {
+      const above = p.y - Math.max(heightAt(p.x, p.z), FLOAT_Y);
+      // Windkite: press jump in the air, or keep it held while falling
+      if (act.jumpHeld && v.y < 0 && !S.holdLatch) S.fallHoldT += dt; else S.fallHoldT = 0;
+      const press = act.jump && S.coyoteT <= 0 && P.airTime > 0.1 && above > 0.8;
+      const hold = S.fallHoldT >= 0.25 && above > 2.0;
+      if ((press || hold) && canGlide()) { startGlide(); stepGlide(dt, NO_INTENT); return; }
+      if (act.attack && above >= C.PLUNGE_MIN_HEIGHT) {
+        setBase('plunge'); plunge = true;
+        S.sliding = false;
+        v.x *= 0.25; v.z *= 0.25; if (v.y > -10) v.y = -10;
+        if (S.active) setStowed(S.active, false);
+      }
+    }
+  }
+  // gravity (releasing jump early cuts the rise short)
+  if (plunge) v.y -= C.GRAVITY * 3 * dt;
+  else v.y -= C.GRAVITY * (v.y > 0 && S.jumped && !act.jumpHeld ? 2.2 : 1) * dt;
+  if (v.y < -C.TERMINAL_FALL) v.y = -C.TERMINAL_FALL;
+  // air control
+  if (!plunge && !S.sliding) {
+    if (wishMag > 0.01) {
+      const cur = Math.hypot(v.x, v.z);
+      const maxSp = Math.max(C.WALK_SPEED * S.moveMul, Math.min(cur, C.SPRINT_SPEED * 1.15));
+      steer(wishX * wishMag * maxSp, wishZ * wishMag * maxSp, ACCEL_AIR * dt);
+      P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), 9, dt);
+    } else { const f = Math.exp(-0.7 * dt); v.x *= f; v.z *= f; }
+  }
+  resolveXZ(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
+  const nx = _mv.x, nz = _mv.z, ny = p.y + v.y * dt;
+  const gh = heightAt(nx, nz);
+  if (gh < -C.SWIM_DEPTH && ny <= FLOAT_Y) {             // into deep water
+    const sp = -v.y;
+    p.x = nx; p.z = nz; p.y = ny;
+    enterSwim(sp > 4);
+    return;
+  }
+  if (ny > gh) { p.x = nx; p.y = ny; p.z = nz; S.sliding = false; S.slideStuckT = 0; return; }
+  // --- touching the terrain
+  const sl = slopeAt(nx, nz);
+  if (sl <= C.MAX_WALK_SLOPE + STEEP_PAD || S.graceT > 0) { p.x = nx; p.z = nz; land(gh, -v.y, plunge); return; }
+  normalAt(nx, nz, _n);
+  let ux = -_n.x, uz = -_n.z;
+  const ul = Math.hypot(ux, uz) || 1;
+  ux /= ul; uz /= ul;
+  p.x = nx; p.z = nz; p.y = gh;
+  if (plunge) { S.graceT = 1.0; land(gh, -v.y, true); return; }
+  const into = wishMag > 0.25 ? wishX * ux + wishZ * uz : 0;
+  if (into > 0.25 && canClimb() && climbableAhead(nx, nz, ux, uz)) { S.wallUX = ux; S.wallUZ = uz; startClimb(); return; }
+  // slide down the face: drop the velocity into the surface, add a little friction
+  const vn = v.x * _n.x + v.y * _n.y + v.z * _n.z;
+  if (vn < 0) { v.x -= _n.x * vn; v.y -= _n.y * vn; v.z -= _n.z * vn; }
+  const f = Math.exp(-1.4 * dt);
+  v.x *= f; v.y *= f; v.z *= f;
+  S.sliding = true; S.coyoteT = 0;
+  if (Math.hypot(v.x, v.y, v.z) < 1.2) {
+    S.slideStuckT += dt;
+    if (S.slideStuckT > 0.35) { S.graceT = 1.2; land(gh, 0, false); }     // wedged in a gully: let the hero stand and walk out
+  } else S.slideStuckT = 0;
+}
+
+function stepGlide(dt, act) {
+  const p = P.pos, v = P.vel;
+  P.airTime += dt;
+  P.sprinting = false;
+  if (!updraftAt(P.pos.x, P.pos.z)) spend(C.COST_GLIDE * dt);   // rising air carries the kite for free
+  if (act.drop || act.jump || P.stamina <= 0 || S.exhausted) {
+    S.glideCdT = 0.3; S.holdLatch = true; S.jumpBufT = 0; S.jumped = false; S.coyoteT = 0;
+    setBase('air');
+    return;
+  }
+  const gh0 = heightAt(p.x, p.z);
+  if (act.attack && p.y - Math.max(gh0, FLOAT_Y) >= C.PLUNGE_MIN_HEIGHT) {
+    S.glideCdT = 0.3;
+    setBase('plunge');
+    v.x *= 0.25; v.z *= 0.25; v.y = -10;
+    if (S.active) setStowed(S.active, false);
+    return;
+  }
+  if (wishMag > 0.05) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), 3.4, dt);
+  const up = updraftAt(p.x, p.z);
+  if (up && wishMag <= 0.05) {
+    // hands off the stick inside an updraft: circle up its middle instead of drifting out of the side
+    v.x = damp(v.x, clamp((up.x - p.x) * 1.5, -4, 4), 4, dt);
+    v.z = damp(v.z, clamp((up.z - p.z) * 1.5, -4, 4), 4, dt);
+  } else {
+    const sp = C.GLIDE_SPEED * (0.4 + 0.6 * wishMag);
+    v.x = damp(v.x, Math.sin(P.yaw) * sp, 4, dt);
+    v.z = damp(v.z, Math.cos(P.yaw) * sp, 4, dt);
+  }
+  // sink slowly, or ride the updraft up to its ceiling
+  let vyT = -C.GLIDE_FALL;
+  if (up) {
+    const top = Math.max(gh0, 0) + up.h;
+    vyT = p.y < top - 3 ? up.strength : p.y < top ? up.strength * (top - p.y) / 3 : -C.GLIDE_FALL * 0.4;
+  }
+  v.y = damp(v.y, vyT, up ? 3.5 : 7, dt);
+  resolveXZ(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
+  const nx = _mv.x, nz = _mv.z, ny = p.y + v.y * dt;
+  const gh = heightAt(nx, nz);
+  if (gh < -C.SWIM_DEPTH && ny <= FLOAT_Y) { p.x = nx; p.z = nz; p.y = ny; enterSwim(true); return; }
+  if (ny > gh) { p.x = nx; p.y = ny; p.z = nz; return; }
+  const sl = slopeAt(nx, nz);
+  p.x = nx; p.z = nz;
+  if (sl <= C.MAX_WALK_SLOPE + STEEP_PAD) { land(gh, 0, false); return; }
+  p.y = gh;
+  normalAt(nx, nz, _n);
+  let ux = -_n.x, uz = -_n.z;
+  const ul = Math.hypot(ux, uz) || 1;
+  ux /= ul; uz /= ul;
+  const into = wishMag > 0.25 ? wishX * ux + wishZ * uz : Math.sin(P.yaw) * ux + Math.cos(P.yaw) * uz;
+  if (into > 0.25 && canClimb() && climbableAhead(nx, nz, ux, uz)) { S.wallUX = ux; S.wallUZ = uz; startClimb(); return; }
+  S.glideCdT = 0.3; S.holdLatch = true; S.sliding = true; S.jumped = false; S.coyoteT = 0;
+  setBase('air');
+}
+
+function stepClimb(dt, act) {
+  const p = P.pos, v = P.vel;
+  normalAt(p.x, p.z, _n);
+  let ux = -_n.x, uz = -_n.z;
+  const ul = Math.hypot(ux, uz);
+  const sl = slopeAt(p.x, p.z);
+  // the face has flattened out: stand up (not in the first moment of a climb, which starts at the gentler foot)
+  if (ul < 1e-3 || (sl < C.MAX_WALK_SLOPE - 0.02 && (S.baseT > 0.9 || sl < 0.5))) {
+    p.y = heightAt(p.x, p.z);
+    v.x = 0; v.y = 0; v.z = 0;
+    P.grounded = true; S.graceT = 0.5;
+    setBase('ground');
+    return;
+  }
+  ux /= ul; uz /= ul;
+  S.wallUX = ux; S.wallUZ = uz;
+  P.yaw = dampAngle(P.yaw, Math.atan2(ux, uz), 12, dt);
+  if (P.stamina <= 0 || S.exhausted) { releaseClimb(ux, uz, 0.6); return; }
+  if (act.drop) { releaseClimb(ux, uz, 1.6); return; }
+  let mx = act.moveX, mz = act.moveZ;                    // up / down / sideways relative to the hero, not the camera
+  const rx = -uz, rz = ux;                               // the hero's right while facing the wall
+  if (act.jump && S.leapT <= 0) {
+    if (mz < -0.3) {                                     // kick off the wall
+      spend(C.COST_CLIMB_JUMP * 0.5);
+      v.x = -ux * 5.5; v.z = -uz * 5.5; v.y = 7.5;
+      P.yaw = Math.atan2(-ux, -uz);
+      P.airTime = 0; P.fallStart = p.y;
+      S.climbCdT = 0.45; S.jumped = true; S.jumpBufT = 0; S.coyoteT = 0; S.holdLatch = true;
+      setBase('air');
+      emit('player:jump', EV_NONE);
+      if (S.active) setAnim(S.active, 'jump', { restart: true });
+      return;
+    }
+    spend(C.COST_CLIMB_JUMP);
+    S.leapT = 0.3; S.jumpBufT = 0;
+    const il = Math.hypot(mx, mz);
+    if (il > 0.3) { S.leapMX = mx / il; S.leapMZ = mz / il; } else { S.leapMX = 0; S.leapMZ = 1; }
+    emit('player:jump', EV_NONE);
+  }
+  let speed = C.CLIMB_SPEED;
+  if (S.leapT > 0) { S.leapT -= dt; mx = S.leapMX; mz = S.leapMZ; speed = C.CLIMB_JUMP / 0.3; }
+  const ml = Math.min(1, Math.hypot(mx, mz));
+  if (ml > 0.05) {
+    if (S.leapT <= 0) spend(C.COST_CLIMB * dt * ml);
+    const cs = Math.max(0.12, _n.y);                     // uphill travel is foreshortened on the map by the slope
+    const hx = (ux * mz * cs + rx * mx) * speed, hz = (uz * mz * cs + rz * mx) * speed;
+    resolveXZ(p.x + hx * dt, p.z + hz * dt);
+    const ny = heightAt(_mv.x, _mv.z);
+    v.x = (_mv.x - p.x) / dt; v.z = (_mv.z - p.z) / dt; v.y = (ny - p.y) / dt;
+    p.x = _mv.x; p.z = _mv.z; p.y = ny;
+  } else { v.x = 0; v.y = 0; v.z = 0; p.y = heightAt(p.x, p.z); }
+  S.climbSpeed = ml * speed;
+  if (p.y <= FLOAT_Y && heightAt(p.x, p.z) < -C.SWIM_DEPTH) enterSwim(false);
+}
+
+function stepSwim(dt, act) {
+  const p = P.pos, v = P.vel;
+  const fast = act.sprint && wishMag > 0.2 && P.stamina > 0;
+  P.sprinting = fast;
+  spend((fast ? C.COST_SWIM_FAST : C.COST_SWIM * (wishMag > 0.1 ? 1 : 0.35)) * dt);
+  if (P.stamina <= 0 && !S.dead) { drown(); return; }
+  const sp = (fast ? C.SWIM_FAST_SPEED : C.SWIM_SPEED) * S.moveMul * wishMag;
+  steer(wishX * sp, wishZ * sp, (wishMag > 0.01 ? 13 : 6) * dt);
+  if (wishMag > 0.05) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), 6, dt);
+  resolveXZ(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
+  const gh = heightAt(_mv.x, _mv.z);
+  p.x = _mv.x; p.z = _mv.z;
+  v.y = 0;
+  if (-gh < C.SWIM_DEPTH - 0.12) {                        // feet find the bottom: wade out
+    p.y = gh;
+    P.grounded = true; S.graceT = Math.max(S.graceT, 0.4);
+    setBase('ground');
+  } else p.y = damp(p.y, FLOAT_Y, 8, dt);
+}
+
+function stepAction(dt, act) {
+  const a = P.action, p = P.pos, v = P.vel;
+  if (!a) { setBase('ground'); return; }
+  const t0 = a.t;
+  a.t += dt;
+  const t = a.t;
+  bufferCombat(act);                                      // presses made too early are served once the action allows it
+  if (S.faceYaw !== null) P.yaw = dampAngle(P.yaw, S.faceYaw, 26, dt);
+  // scripted motion along the facing (collision checked, never over a ledge)
+  let mvx = 0, mvz = 0;
+  S.hop = 0;
+  const m = a.motion;
+  if (m && m.t1 > m.t0) {
+    const seg = Math.min(t, m.t1) - Math.max(t0, m.t0);
+    if (seg > 0) {
+      const sp = ((m.dist || 0) / (m.t1 - m.t0)) * (seg / dt);
+      mvx = Math.sin(P.yaw) * sp; mvz = Math.cos(P.yaw) * sp;
+    }
+    if (m.hop) S.hop = m.hop * Math.sin(PI * clamp01((t - m.t0) / (m.t1 - m.t0)));
+  }
+  v.x = mvx; v.z = mvz; v.y = 0;
+  const tx = mvx + S.knockX, tz = mvz + S.knockZ;
+  if (tx !== 0 || tz !== 0) {
+    if (heightAt(p.x + tx * dt, p.z + tz * dt) > p.y - 1.4) {
+      const gh = groundMove(dt, tx, tz);
+      if (gh < -C.SWIM_DEPTH) { enterSwim(true); return; }
+      p.y = gh;
+    }
+  } else p.y = heightAt(p.x, p.z);
+  if (t >= a.dur) { P.action = null; S.hop = 0; setBase('ground'); return; }
+  const light = a.kind === 'normal' || a.kind === 'charged';
+  if (act.dash && (light || t >= a.cancel) && tryDash()) return;          // dodge-cancel
+  if (t < a.cancel) return;
+  if (S.bufT > 0 && S.bufKind) {
+    const k = S.bufKind;
+    S.bufKind = null;
+    if (tryStart(k)) return;
+  }
+  if (act.attackHeld && act.attackHeldT >= C.CHARGE_HOLD && !S.chargeUsed) { S.chargeUsed = true; if (tryStart('charged')) return; }
+  if (S.jumpBufT > 0) { P.action = null; doJump(); return; }
+  if (wishMag > 0.35) { P.action = null; S.hop = 0; setBase('ground'); }
+}
+
+/** Per-frame controller. `dt` is already scaled by hit-stop. */
+export function update(dt) {
+  if (!S.ready || !(dt > 0)) return;
+  let h = ensureActive();
+  if (!h) return;
+  const mode = G.mode, p = P.pos, v = P.vel;
+  if (!Number.isFinite(p.x + p.y + p.z) || p.y < -60) { v.x = v.y = v.z = 0; teleport(P.safeX, P.safeZ); }
+  const x0 = p.x, z0 = p.z, yaw0 = P.yaw;
+
+  // --- stats and statuses that shape movement this frame
+  let moveMul = 1;
+  S.costMul = 1;
+  if (G.party.heroes[P.heroId]) { const st = heroStats(P.heroId); moveMul = st.moveSpd; S.costMul = 1 - st.staminaSave; }
+  moveMul *= (1 - statusPower('chill')) * (1 - statusPower('snare'));
+  S.moveMul = clamp(moveMul, 0.2, 3);
+  S.snared = hasStatus('snare');
+
+  // --- timers
+  if (P.switchCdT > 0) P.switchCdT = Math.max(0, P.switchCdT - dt);
+  if (P.dashCdT > 0) P.dashCdT = Math.max(0, P.dashCdT - dt);
+  if (P.iframeT > 0) P.iframeT = Math.max(0, P.iframeT - dt);
+  if (P.hitstunT > 0) P.hitstunT = Math.max(0, P.hitstunT - dt);
+  if (P.staminaLockT > 0) P.staminaLockT = Math.max(0, P.staminaLockT - dt);
+  S.coyoteT -= dt; S.jumpBufT -= dt; S.bufT -= dt; S.climbCdT -= dt; S.glideCdT -= dt; S.graceT -= dt;
+  S.landLockT -= dt; S.landAnimT -= dt; S.baseT += dt;
+  const kf = Math.exp(-5.5 * dt);
+  S.knockX *= kf; S.knockZ *= kf;
+  if (Math.abs(S.knockX) + Math.abs(S.knockZ) < 0.05) { S.knockX = 0; S.knockZ = 0; }
+
+  // --- dead / hit-stun overlays
+  const dead = mode === 'dead' || !heroAlive();
+  if (dead !== S.dead) {
+    S.dead = dead;
+    if (dead) {
+      dropAction(true);
+      if (S.base !== 'ground' && S.base !== 'air' && S.base !== 'swim') setBase(P.grounded ? 'ground' : 'air');
+      setAnim(h, 'death', { restart: true }); setFace(h, 'hurt'); h.moodT = 0;
+    } else { setFace(h, 'neutral'); setAnim(h, 'idle', { restart: true }); }
+  }
+  const stunned = !dead && P.hitstunT > 0;
+  if (stunned !== S.stunned) {
+    S.stunned = stunned;
+    if (stunned) {
+      dropAction(true);
+      if (S.base !== 'ground' && S.base !== 'air' && S.base !== 'swim') { setBase(P.grounded ? 'ground' : 'air'); S.climbCdT = 0.4; S.glideCdT = 0.4; S.jumped = false; }
+      setAnim(h, 'hit', { restart: true }); setFace(h, 'hurt'); h.moodT = 0.7;
+    }
+  }
+  const free = mode === 'play' && !dead && !stunned;
+  const act = free ? G.intent : NO_INTENT;
+  readWish(act);
+  if (act.jump) S.jumpBufT = JUMP_BUFFER;
+  if (!act.attackHeld) S.chargeUsed = false;
+  if (act.switchTo) { switchTo(act.switchTo - 1, false); h = S.active; }
+
+  // --- physics
+  switch (S.base) {
+    case 'ground': stepGround(dt, act); break;
+    case 'air': case 'plunge': stepAir(dt, act); break;
+    case 'glide': stepGlide(dt, act); break;
+    case 'climb': stepClimb(dt, act); break;
+    case 'swim': stepSwim(dt, act); break;
+    case 'dash': stepDash(dt, act); break;
+    case 'action': stepAction(dt, act); break;
+    default: setBase('ground');
+  }
+  h = S.active;                                           // (drowning teleports, switching swaps models)
+  P.grounded = S.base === 'ground' || S.base === 'dash' || S.base === 'action';
+  if (mode === 'dialogue' && S.base === 'ground' && G.cam.focus) {
+    P.yaw = dampAngle(P.yaw, yawTo(p.x, p.z, G.cam.focus.x, G.cam.focus.z), 6, dt);   // turn to whoever is talking
+  }
+
+  // --- bookkeeping others read
+  const sp = Math.hypot(p.x - x0, p.z - z0) / dt;
+  P.speed = sp < 40 ? damp(P.speed, sp, 25, dt) : 0;      // (teleports do not count as speed)
+  P.moving = P.speed > 0.3;
+  if (S.base !== 'ground' && S.base !== 'swim') P.sprinting = false;
+
+  // --- stamina
+  const busy = S.base === 'climb' || S.base === 'glide' || S.base === 'swim' || S.base === 'dash' || P.sprinting;
+  if (!busy && P.staminaLockT <= 0 && P.stamina < P.maxStamina) {
+    P.stamina = Math.min(P.maxStamina, P.stamina + C.STAMINA_REGEN * (hasStatus('soaked') ? 0.5 : 1) * dt);
+  }
+  if (P.stamina <= 0.001) {
+    P.stamina = 0; S.exhausted = true;
+    if (!S.emptySent) { S.emptySent = true; emit('stamina:empty', EV_NONE); }
+  } else {
+    if (P.stamina > 8) S.emptySent = false;
+    if (S.exhausted && P.stamina >= Math.min(22, P.maxStamina * 0.22)) S.exhausted = false;
+  }
+
+  // --- slow housekeeping: safe spot, max stamina, background model builds
+  S.safeT -= dt;
+  if (S.safeT <= 0) {
+    S.safeT = 0.4;
+    const ms = maxStamina();
+    if (ms !== P.maxStamina) { P.stamina = clamp(P.stamina + Math.max(0, ms - P.maxStamina), 0, ms); P.maxStamina = ms; }
+    if (S.base === 'ground' && !S.dead && !(G.combat && G.combat.inCombat) && heightAt(p.x, p.z) > 0.15 &&
+        slopeAt(p.x, p.z) < C.MAX_WALK_SLOPE * 0.85) { P.safeX = p.x; P.safeZ = p.z; }
+  }
+  S.prebuildT -= dt;
+  if (S.prebuildT <= 0 && mode === 'play' && S.base === 'ground' && !P.moving) {
+    S.prebuildT = 1.5;                                    // build the other party members while standing still, one at a time
+    const mem = G.party.members;
+    for (let i = 0; i < mem.length; i++) if (!S.models[mem[i]] && HEROES[mem[i]]) { getModel(mem[i]); break; }
+  }
+
+  // --- weapon in hand while fighting, on the back after a while
+  if (S.base === 'action' || (G.combat && G.combat.inCombat)) S.stowT = STOW_DELAY;
+  else if (S.stowT > 0) { S.stowT -= dt; if (S.stowT <= 0) setStowed(h, true); }
+
+  // --- animation + model
+  let name = null, sp01 = 0;
+  if (S.dead) name = 'death';
+  else if (S.stunned) name = 'hit';
+  else {
+    switch (S.base) {
+      case 'ground':
+        if (S.landAnimT > 0) name = 'land';
+        else if (P.speed > 0.5) {
+          name = P.sprinting && P.speed > C.WALK_SPEED * 1.05 ? 'sprint' : P.speed > 3.0 ? 'run' : 'walk';
+          sp01 = P.speed / C.SPRINT_SPEED;
+        } else name = mode === 'dialogue' && G.dialogue.active && G.dialogue.speaker === P.heroId ? 'talk' : 'idle';
+        break;
+      case 'air': name = !S.sliding && S.jumped && v.y > 1.5 ? 'jump' : 'fall'; break;
+      case 'plunge': name = 'plunge'; break;
+      case 'glide': name = 'glide'; break;
+      case 'climb': name = 'climb'; sp01 = Math.min(1.6, (S.climbSpeed / C.CLIMB_SPEED) * 0.6); break;
+      case 'swim': name = 'swim'; sp01 = P.speed / C.SWIM_FAST_SPEED; break;
+      case 'dash': name = 'dash'; break;
+      default: break;                                     // 'action': the attack animation is already playing
+    }
+  }
+  if (name) setAnim(h, name);
+  const yr = angleDelta(yaw0, P.yaw) / dt;
+  S.yawRate = damp(S.yawRate, clamp(yr, -12, 12), 10, dt);
+  S.hopVis = damp(S.hopVis, S.hop, 28, dt);
+  const run = S.base === 'ground' ? clamp01(P.speed / C.SPRINT_SPEED) : 0;
+  S.bank = damp(S.bank, clamp(-S.yawRate * 0.045 * run, -0.3, 0.3), 8, dt);
+  S.tilt = damp(S.tilt, S.base === 'climb' ? clamp(HALF_PI - slopeAt(p.x, p.z), 0, 0.75) * 0.9 : 0, 10, dt);
+  h.root.position.set(p.x, p.y + S.hopVis + (S.base === 'swim' ? Math.sin(G.time.now * 2.1) * 0.035 : 0), p.z);
+  h.root.rotation.y = P.yaw;
+  h.rig.rotation.set(S.tilt, 0, S.bank);
+  h.motion.fwd = v.x * Math.sin(P.yaw) + v.z * Math.cos(P.yaw);
+  h.motion.up = v.y;
+  h.motion.turn = S.yawRate;
+  updateHumanoid(h, dt, sp01);
+  if (h.stepped && S.base === 'ground' && P.speed > 0.5) {
+    EV_STEP.surface = surfaceAt(p.x, p.z); EV_STEP.sprint = P.sprinting;
+    EV_STEP.x = p.x; EV_STEP.y = p.y; EV_STEP.z = p.z;
+    emit('player:footstep', EV_STEP);
+  }
+  refreshLabel();
+}
+
+// ---- public controller API ---------------------------------------------------------------------
+/** Put the hero on the ground at (x,z): zero velocity, camera snapped behind, emits 'player:teleport'. */
+export function teleport(x, z, yaw) {
+  const lim = C.WORLD_HALF - 3;
+  x = clamp(Number.isFinite(x) ? x : WORLD.spawn.x, -lim, lim);
+  z = clamp(Number.isFinite(z) ? z : WORLD.spawn.z, -lim, lim);
+  dropAction(true);
+  const p = P.pos, v = P.vel, gh = heightAt(x, z), deep = gh < -C.SWIM_DEPTH;
+  p.x = x; p.z = z; p.y = deep ? FLOAT_Y : gh;
+  v.x = 0; v.y = 0; v.z = 0;
+  if (Number.isFinite(yaw)) { P.yaw = yaw; G.cam.yaw = yaw; }
+  P.grounded = !deep; P.airTime = 0; P.fallStart = p.y; P.speed = 0; P.moving = false; P.sprinting = false;
+  if (!deep) { P.safeX = x; P.safeZ = z; }
+  S.knockX = 0; S.knockZ = 0; S.sliding = false; S.jumped = false; S.hop = 0; S.hopVis = 0;
+  S.landLockT = 0; S.landAnimT = 0; S.coyoteT = 0; S.jumpBufT = 0; S.graceT = 0.6; S.pushT = 0;
+  setBase(deep ? 'swim' : 'ground');
+  if (S.active) placeModel(S.active);
+  CAM.snap = true;
+  refreshLabel();
+  EV_TP.x = p.x; EV_TP.y = p.y; EV_TP.z = p.z;
+  emit('player:teleport', EV_TP);
+}
+
+/** Switch to party slot `index` (0..3). `forced` skips the cooldown / iframe checks (hero down). */
+export function switchTo(index, forced) {
+  const party = G.party;
+  if (!party || !Number.isInteger(index) || index < 0 || index >= party.members.length) return false;
+  const id = party.members[index];
+  if (!id || id === P.heroId) return false;
+  const hero = party.heroes[id];
+  if (!hero || !(hero.hp > 0)) return false;
+  if (!forced) {
+    if (P.switchCdT > 0) return false;
+    const a = P.action;
+    if (a && a.iframes && a.t >= a.iframes[0] && a.t <= a.iframes[1]) return false;
+  }
+  const from = P.heroId;
+  P.action = null; S.hop = 0; S.bufKind = null;
+  const c = G.sys.combat;
+  if (c && c.cancelAction) { try { c.cancelAction(); } catch (err) { /* ignore */ } }
+  if (S.base === 'action') setBase('ground');
+  party.active = index;
+  P.heroId = id;
+  P.switchCdT = C.SWITCH_CD;
+  if (S.scene) showHero(id);
+  EV_SWITCH.from = from; EV_SWITCH.to = id; EV_SWITCH.index = index; EV_SWITCH.forced = !!forced;
+  emit('party:switch', EV_SWITCH);
+  return true;
+}
+
+/** Horizontal shove (unit direction, m/s). Ignored during dodge / skill invulnerability. */
+export function knockback(dirX, dirZ, speed) {
+  if (!(speed > 0) || !Number.isFinite(dirX) || !Number.isFinite(dirZ)) return;
+  // A hit sets its own post-hit iframes (and hit-stun) right before calling this, so "ignored while iframes"
+  // can only mean invulnerability that did NOT come from that hit: dashes and skill windows never carry hit-stun.
+  if (P.iframeT > 0 && !(P.hitstunT > 0)) return;
+  const l = Math.hypot(dirX, dirZ);
+  if (l < 1e-5) return;
+  S.knockX += (dirX / l) * speed; S.knockZ += (dirZ / l) * speed;
+  const m = Math.hypot(S.knockX, S.knockZ);
+  if (m > 16) { S.knockX *= 16 / m; S.knockZ *= 16 / m; }
+}
+
+/** World position of the active hero's weapon tip (or focus). Fills and returns `out`. */
+export function weaponTip(out) {
+  const h = S.active, p = P.pos;
+  if (!h || !h.weapon || (h.stowed && h.weapon.type !== 'focus')) {
+    out.x = p.x + Math.sin(P.yaw) * 0.6; out.y = p.y + 1.1; out.z = p.z + Math.cos(P.yaw) * 0.6;
+    return out;
+  }
+  const tip = h.weapon.tip;
+  tip.updateWorldMatrix(true, false);
+  const e = tip.matrixWorld.elements;
+  out.x = e[12]; out.y = e[13]; out.z = e[14];
+  return out;
+}
+
+// =============================================================================
+// 6. CAMERA
+// =============================================================================
+const CAM = { tx: 0, ty: 0, tz: 0, dist: C.CAM_DIST, snap: true, titleA: 0, dlg: 0, fight: 0, lift: 0, fx: 0, fy: 0, fz: 0 };
+const _look = new THREE.Vector3();
+
+function findEnemy(id) {
+  if (!id) return null;
+  const es = G.sys.enemies;
+  let e = null;
+  if (es && es.byId) e = es.byId(id);
+  else { const list = G.enemies; for (let i = 0; i < list.length; i++) if (list[i].id === id) { e = list[i]; break; } }
+  return e && e.alive !== false && !e.hidden && !e.removed ? e : null;
+}
+/** Distance along the camera boom at which a big obstacle (building, boulder) blocks it, or `dist`. */
+function boomObstacle(ox, oy, oz, dx, dy, dz, dist) {
+  const w = G.sys.world;
+  if (!w || !w.resolveCircle) return dist;
+  for (let i = 1; i <= 5; i++) {
+    const t = dist * (0.2 + i * 0.16), x = ox + dx * t, z = oz + dz * t;
+    if (oy + dy * t - heightAt(x, z) > 3.8) continue;       // well above roofs and rocks
+    _res.x = x; _res.z = z; _res.hit = false;
+    w.resolveCircle(x, z, 0.25, _res);
+    // thin things (trunks, posts) only nudge the probe; walls and boulders throw it far: only those block the view
+    if (Math.hypot(_res.x - x, _res.z - z) > 0.9) return Math.max(0.8, t - 0.6);
+  }
+  return dist;
+}
+/** Vertical field of view; a tall phone screen gets a wider one so the hero does not fill it. */
+function baseFov() {
+  const a = S.camera ? S.camera.aspect : 1.6;
+  return C.CAM_FOV + (a < 1 ? (1 - a) * 28 : 0);
+}
+function writeCamera(cx, cy, cz, lx, ly, lz) {
+  const cam = G.cam, camera = S.camera;
+  let fx = lx - cx, fy = ly - cy, fz = lz - cz;
+  const fl = Math.hypot(fx, fy, fz) || 1;
+  fx /= fl; fy /= fl; fz /= fl;
+  // shake: random offset, decaying ~6/s
+  if (cam.shake > 0.0008) {
+    const a = cam.shake;
+    cx += (Math.random() - 0.5) * 2 * a; cy += (Math.random() - 0.5) * 2 * a; cz += (Math.random() - 0.5) * 2 * a;
+  }
+  cam.x = cx; cam.y = cy; cam.z = cz; cam.fx = fx; cam.fy = fy; cam.fz = fz;
+  camera.position.set(cx, cy, cz);
+  _look.set(cx + fx, cy + fy, cz + fz);
+  camera.lookAt(_look);
+  if (Math.abs(camera.fov - cam.fov) > 0.02) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
+}
+
+/** Third-person orbit camera (title: slow orbit over the village). Runs after everything has moved. */
+export function updateCamera(dt) {
+  const camera = S.camera, cam = G.cam;
+  if (!camera || !(dt > 0)) return;
+  const mode = G.mode;
+  cam.shake = cam.shake > 0.0008 ? cam.shake * Math.exp(-6 * dt) : 0;
+  if (mode === 'title' || mode === 'boot') {
+    const tc = WORLD.titleCam;
+    CAM.titleA += tc.speed * dt;
+    const cx = tc.x + Math.sin(CAM.titleA) * tc.radius, cz = tc.z + Math.cos(CAM.titleA) * tc.radius;
+    const base = Math.max(heightAt(tc.x, tc.z), 0);
+    const cy = Math.max(base + tc.height, heightAt(cx, cz) + 8);
+    cam.fov = baseFov();
+    CAM.snap = true;
+    writeCamera(cx, cy, cz, tc.x, base + 6, tc.z);
+    return;
+  }
+  const it = G.intent, p = P.pos;
+  if (mode === 'play' || mode === 'dead') {
+    cam.yaw = wrapAngle(cam.yaw - it.lookX);
+    cam.pitch = clamp(cam.pitch + it.lookY, C.CAM_PITCH_MIN, C.CAM_PITCH_MAX);
+    cam.dist = clamp(cam.dist + it.zoom, C.CAM_DIST_MIN, C.CAM_DIST_MAX);
+  }
+  if (mode === 'dead') cam.yaw = wrapAngle(cam.yaw + 0.08 * dt);
+
+  // --- lock-on: toggle, validate, ease the view towards the target
+  if (mode === 'play' && it.lockOn) {
+    if (P.lockOn) P.lockOn = false;
+    else {
+      const c = G.sys.combat;
+      let e = null;
+      if (c && c.pickTarget) { try { e = c.pickTarget(34); } catch (err) { e = null; } }
+      if (e) { P.lockOn = true; if (e.id) P.targetId = e.id; }
+    }
+  }
+  if (P.lockOn) {
+    const e = findEnemy(P.targetId);
+    if (!e || dist2(p.x, p.z, e.x, e.z) > 48) P.lockOn = false;
+    else if (mode === 'play') {
+      const d = angleDelta(cam.yaw, yawTo(p.x, p.z, e.x, e.z));
+      cam.yaw = wrapAngle(cam.yaw + d * (1 - Math.exp(-(Math.abs(d) > 0.35 ? 5.5 : 1.6) * dt)));
+      const want = clamp(0.2 + (p.y - e.y) * 0.04, 0.02, 0.7);
+      cam.pitch = damp(cam.pitch, clamp(cam.pitch, want - 0.25, want + 0.3), 3, dt);
+    }
+  }
+
+  // --- follow point (chest), smoothed so steps and hops do not jolt the view
+  const tx = p.x, ty = p.y + 1.35 + S.hopVis * 0.5, tz = p.z;
+  if (CAM.snap || Math.abs(tx - CAM.tx) + Math.abs(ty - CAM.ty) + Math.abs(tz - CAM.tz) > 30) {
+    CAM.tx = tx; CAM.ty = ty; CAM.tz = tz; CAM.dist = cam.dist; CAM.dlg = 0; CAM.lift = -1; CAM.snap = false;
+  } else {
+    CAM.tx = damp(CAM.tx, tx, 22, dt); CAM.tz = damp(CAM.tz, tz, 22, dt);
+    CAM.ty = damp(CAM.ty, ty, 12, dt);
+  }
+  CAM.fight = damp(CAM.fight, G.combat.inCombat && mode === 'play' ? 1 : 0, 1.4, dt);
+  let lx = CAM.tx, ly = CAM.ty, lz = CAM.tz, wantDist = Math.max(cam.dist, Math.min(cam.dist + CAM.fight * C.CAM_FIGHT, C.CAM_DIST_MAX));
+
+  // --- dialogue: over-the-shoulder two-shot of the hero and whoever G.cam.focus points at
+  const f = cam.focus;
+  if (mode === 'dialogue' && f) {
+    CAM.fx = f.x; CAM.fy = f.y; CAM.fz = f.z;
+    const yawF = yawTo(p.x, p.z, f.x, f.z);
+    const side = angleDelta(yawF, cam.yaw) >= 0 ? 1 : -1;
+    cam.yaw = wrapAngle(dampAngle(cam.yaw, yawF + side * 0.55, 3, dt));
+    cam.pitch = damp(cam.pitch, 0.14, 3, dt);
+    CAM.dlg = damp(CAM.dlg, 1, 3.5, dt);
+  } else CAM.dlg = damp(CAM.dlg, 0, 5, dt);
+  if (CAM.dlg > 0.003) {
+    const k = CAM.dlg * 0.6;                            // whoever talks is the subject, the hero's shoulder frames them
+    lx = lerp(lx, CAM.fx, k); ly = lerp(ly, CAM.fy, k * 0.8); lz = lerp(lz, CAM.fz, k);
+    wantDist = lerp(wantDist, clamp(2.9 + dist2(p.x, p.z, CAM.fx, CAM.fz) * 0.5, 3.4, 7.5), CAM.dlg);
+  }
+
+  // --- boom with terrain / obstacle collision (pulls in at once, eases back out)
+  const oy = Math.max(ly, heightAt(lx, lz) + 0.35);
+  // a slope right behind the hero: look over it from higher up instead of ramming the camera into the hero's back
+  const need = Math.min(wantDist, 3.6);
+  let lift = 0;
+  if (cam.pitch > -0.2) for (; lift < 0.9; lift += 0.15) {
+    const p = Math.min(cam.pitch + lift, 1.3), c = Math.cos(p);
+    const h = raycastTerrain(lx, oy, lz, -Math.sin(cam.yaw) * c, Math.sin(p), -Math.cos(cam.yaw) * c, need + 0.6);
+    if (h < 0) break;
+  }
+  CAM.lift = CAM.lift < 0 ? lift : damp(CAM.lift, lift, lift > CAM.lift ? 9 : 2.5, dt);
+  const pitch = Math.max(cam.pitch, Math.min(cam.pitch + CAM.lift, 1.3));
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const bx = -Math.sin(cam.yaw) * cp, by = sp, bz = -Math.cos(cam.yaw) * cp;       // from the follow point back to the camera
+  let maxD = wantDist;
+  const hit = raycastTerrain(lx, oy, lz, bx, by, bz, wantDist + 0.6);
+  if (hit >= 0) maxD = Math.min(maxD, Math.max(0.6, hit - 0.45));
+  maxD = Math.min(maxD, boomObstacle(lx, oy, lz, bx, by, bz, maxD));
+  CAM.dist = maxD < CAM.dist ? maxD : damp(CAM.dist, maxD, 5, dt);
+  let cx = lx + bx * CAM.dist, cy = oy + by * CAM.dist, cz = lz + bz * CAM.dist;
+  const floor = Math.max(heightAt(cx, cz), C.SEA_LEVEL) + 0.4;                     // never under the ground or the sea
+  if (cy < floor) cy = floor;
+
+  // --- field of view: a little wider when moving fast, a little tighter in conversation
+  const fast = (P.sprinting && P.moving) || S.base === 'glide' || S.base === 'dash';
+  cam.fov = damp(cam.fov, baseFov() + (fast ? 6 : 0) - CAM.dlg * 6, 5, dt);
+  // squeezed against a wall: do not fill the screen with the back of the hero's head
+  if (S.active) S.active.root.visible = Math.hypot(cx - lx, cy - oy, cz - lz) > 1.15;
+  writeCamera(cx, cy, cz, lx, oy, lz);
+}
+
+// =============================================================================
+// 7. INIT + EVENTS
+// =============================================================================
+function resetController() {
+  S.dead = false; S.stunned = false;
+  S.coyoteT = 0; S.jumpBufT = 0; S.jumped = false; S.fallHoldT = 0; S.holdLatch = false; S.glideCdT = 0;
+  S.chargeUsed = false; S.bufKind = null; S.bufT = 0; S.faceYaw = null;
+  S.exhausted = false; S.emptySent = false;
+  S.knockX = 0; S.knockZ = 0; S.blocked = false; S.pushT = 0; S.climbCdT = 0; S.leapT = 0; S.climbSpeed = 0;
+  S.sliding = false; S.slideStuckT = 0; S.graceT = 0.6; S.dashT = 0; S.landLockT = 0; S.landAnimT = 0;
+  S.hop = 0; S.hopVis = 0; S.stowT = 0; S.safeT = 0; S.yawRate = 0; S.bank = 0; S.tilt = 0; S.prebuildT = 3;
+  P.action = null; P.vel.x = 0; P.vel.y = 0; P.vel.z = 0;
+  P.moving = false; P.sprinting = false; P.speed = 0; P.airTime = 0;
+  P.staminaLockT = 0; P.iframeT = 0; P.hitstunT = 0; P.switchCdT = 0; P.dashCdT = 0; P.lockOn = false;
+}
+/** 'game:start': throw away live state and rebuild from G (new game or loaded save). */
+function onGameStart() {
+  resetController();
+  for (const id in S.models) { S.models[id].root.visible = false; applyWeaponTint(id); }
+  S.active = null;
+  const id = activeHeroId();
+  P.heroId = HEROES[id] ? id : 'sorrel';
+  P.maxStamina = maxStamina();
+  P.stamina = clamp(Number.isFinite(P.stamina) ? P.stamina : P.maxStamina, 0, P.maxStamina);
+  const p = P.pos, gh = heightAt(p.x, p.z), deep = gh < -C.SWIM_DEPTH;
+  p.y = deep ? FLOAT_Y : gh;
+  P.grounded = !deep; P.fallStart = p.y;
+  S.base = deep ? 'swim' : 'ground'; S.baseT = 0;
+  if (S.scene) {
+    const h = showHero(P.heroId);
+    setFace(h, 'neutral');
+    setAnim(h, 'idle', { restart: true });
+    setStowed(h, true);
+  }
+  CAM.snap = true;
+  refreshLabel();
+}
+
+export function init(ctx) {
+  S.scene = (ctx && ctx.scene) || G.three.scene;
+  S.camera = (ctx && ctx.camera) || G.three.camera;
+  if (S.ready) return;
+  S.ready = true;
+  on('game:start', onGameStart);
+  on('boot:ready', () => { const id = activeHeroId(); getModel(HEROES[id] ? id : 'sorrel'); });   // title screen: load the first hero's anime body before play starts
+  on('equip:changed', (e) => { if (e && e.heroId) applyWeaponTint(e.heroId); });
+  on('loom:upgraded', () => {
+    const ms = maxStamina();
+    P.stamina = clamp(P.stamina + Math.max(0, ms - P.maxStamina), 0, ms);
+    P.maxStamina = ms;
+  });
+  on('hero:healed', (e) => { const h = S.active; if (h && e && e.heroId === P.heroId && !S.dead) { setFace(h, 'happy'); h.moodT = 1.0; } });
+  on('hero:levelup', (e) => { const h = S.active; if (h && e && e.heroId === P.heroId && !S.dead) { setFace(h, 'happy'); h.moodT = 1.6; } });
+  on('quest:completed', () => { const h = S.active; if (h && !S.dead) { setFace(h, 'happy'); h.moodT = 2.0; } });
+  on('mode:changed', (e) => {
+    // coming back from death (respawn): stand up at once instead of waiting for the next frame's pose
+    if (e && e.prev === 'dead' && S.active && heroAlive()) { S.dead = false; setFace(S.active, 'neutral'); setAnim(S.active, 'idle', { restart: true }); refreshLabel(); }
+  });
+}

@@ -1,0 +1,336 @@
+// =============================================================================
+// Lumenreach: Shards of the Hollow Sky — main.js
+// Entry point: boot order, renderer, the frame loop, pause rules, save / load
+// and the title -> game -> title flow. Contains no gameplay (see CONTRACT §8).
+// =============================================================================
+import * as THREE from 'three';
+import * as core from './core.js';
+import * as data from './data.js';
+import * as world from './world.js';
+import * as veyrhowl from './anime/veyrhowl.js';
+import * as slimes from './anime/slimes.js';
+import * as trybox from './trybox.js';
+import * as stage from './anime/env/stage.js';   // light, post chain and the painted world
+import * as player from './player.js';
+import * as input from './input.js';
+import * as combat from './combat.js';
+import * as enemies from './enemies.js';
+import * as fx from './fx.js';
+import * as audio from './audio.js';
+import * as quests from './quests.js';
+import * as ui from './ui.js';
+
+const { G, C, on, emit, setMode } = core;
+
+const PIXEL_RATIO = { high: 2, medium: 1.5, low: 1 };
+const HITSTOP_SCALE = 0.08;        // speed of actors while a heavy hit freezes the action
+const SAVE_THROTTLE_MS = 2000;
+
+let renderer = null, scene = null, camera = null, canvas = null;
+let started = false;               // a game has been started or continued this session
+let hotData = null;                // state handed over by the host when it reloads the page
+
+// -----------------------------------------------------------------------------
+// 1. SMALL HELPERS
+// -----------------------------------------------------------------------------
+const failed = Object.create(null);
+/** Run one module step. The first error of each module is logged; the loop always survives. */
+function guard(name, fn, arg) {
+  try { fn(arg); } catch (err) {
+    if (!failed[name]) { failed[name] = true; console.error('[main] ' + name + ' failed:', err); }
+  }
+}
+/** Let the browser paint. A timer, not requestAnimationFrame, so boot also finishes in a background tab. */
+const breathe = () => new Promise((done) => setTimeout(done, 16));
+
+/** Replace the boot card's progress bar with a plain explanation. */
+function bootFailure(text) {
+  const label = document.getElementById('boot-label');
+  const bar = document.querySelector('#boot-screen .boot-bar');
+  if (bar) bar.style.display = 'none';
+  if (label) label.textContent = text;
+}
+
+// -----------------------------------------------------------------------------
+// 2. RENDERER
+// -----------------------------------------------------------------------------
+function createRenderer() {
+  canvas = document.getElementById('game-canvas');
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NoToneMapping;
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(C.CAM_FOV, 1, 0.25, 1500);
+  G.three.renderer = renderer; G.three.scene = scene; G.three.camera = camera; G.three.canvas = canvas;
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (started) save(true); });
+  stage.attach(renderer, scene, camera, G.settings.quality);
+  resize();
+}
+function resize() {
+  if (!renderer) return;
+  const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
+  stage.resize(w, h, PIXEL_RATIO[G.settings.quality] || 2);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+// -----------------------------------------------------------------------------
+// 3. SAVE
+// -----------------------------------------------------------------------------
+let lastSaveAt = -1e9, saveQueued = false, autosaveT = 0;
+let memSave = null;                // the latest save, held here only while the browser refuses to store it
+const continueSave = () => memSave || core.loadFromStorage() || hotData;
+const canSave = () => started && G.mode !== 'boot' && G.mode !== 'title';
+
+/** Write the save now, or (unless `now`) at most once per SAVE_THROTTLE_MS with a trailing write. */
+function save(now) {
+  if (!canSave()) return;
+  if (!now && performance.now() - lastSaveAt < SAVE_THROTTLE_MS) { saveQueued = true; return; }
+  saveQueued = false; autosaveT = 0;
+  lastSaveAt = performance.now();
+  memSave = core.saveToStorage() ? null : core.serialize();
+}
+
+// -----------------------------------------------------------------------------
+// 4. TITLE -> GAME -> TITLE
+// -----------------------------------------------------------------------------
+function startGame(saveData) {
+  // Settings changed on the title screen are newer than the copy inside the save.
+  const settings = Object.assign({}, G.settings);
+  const loaded = !!saveData && core.applySave(saveData);
+  if (!loaded) core.newGame();
+  Object.assign(G.settings, settings);
+  started = true;
+  autosaveT = 0; saveQueued = false;
+  G.time.hitstop = 0;
+  core.installHotSnapshot();
+  emit('game:start', { isNew: !loaded });
+  setMode('play');
+}
+function quitToTitle() {
+  save(true);
+  enemies.clearAll();
+  setMode('title');
+  emit('boot:ready', { hasSave: !!continueSave() });
+  if (memSave) emit('toast', { text: 'This browser blocks saving. Your journey is kept until you close the page.', kind: 'warn' });
+}
+/** A free, walkable spot a couple of metres from (x, z). */
+const _spot = { x: 0, z: 0, hit: false };
+function besideOf(x, z, out) {
+  for (let i = 0; i < 12; i++) {
+    const a = Math.PI + i * 0.52, px = x + Math.sin(a) * 2.4, pz = z + Math.cos(a) * 2.4;
+    world.resolveCircle(px, pz, C.HERO_RADIUS + 0.1, _spot);
+    if (_spot.hit || core.slopeAt(px, pz) > 0.6 || core.heightAt(px, pz) < 0.3) continue;
+    out.x = px; out.z = pz;
+    return out;
+  }
+  out.x = x; out.z = z;
+  return out;
+}
+/** After a wipe: wake at the last Waylamp with everyone at half health. */
+function respawn() {
+  if (G.mode !== 'dead') return;
+  const lamp = data.WAYPOINT_MAP[G.world.lastWaypoint], spawn = data.WORLD.spawn;
+  combat.reviveAll(0.5);
+  if (lamp) {
+    const s = besideOf(lamp.x, lamp.z, { x: 0, z: 0 });
+    player.teleport(s.x, s.z, core.yawTo(lamp.x, lamp.z, s.x, s.z));
+  } else player.teleport(spawn.x, spawn.z, spawn.yaw);
+  setMode('play');
+  save();
+}
+
+// -----------------------------------------------------------------------------
+// 5. FRAME LOOP (order fixed by CONTRACT §8)
+// -----------------------------------------------------------------------------
+const draw = (dt) => stage.render(dt);
+
+function frame(rawDt) {
+  const dt = Math.min(rawDt, C.MAX_DT), T = G.time;
+  const frozen = G.mode === 'menu';
+  T.frame++;
+  if (!frozen) {
+    T.dt = dt; T.now += dt;
+    if (G.mode === 'play' || G.mode === 'dialogue') T.playSec += dt;
+  }
+  const sdt = dt * T.scale * (T.hitstop > 0 ? HITSTOP_SCALE : 1);
+  if (!frozen && T.hitstop > 0) T.hitstop = Math.max(0, T.hitstop - dt);
+
+  // G.mode can change inside any step (a line of dialogue opens, the party falls), so it is re-read every time.
+  guard('input', input.update, dt);
+  if (G.mode !== 'menu') guard('world', world.update, dt);
+  if (G.mode === 'play' || G.mode === 'dialogue' || G.mode === 'dead') guard('player', player.update, sdt);
+  if (G.mode === 'play') guard('enemies', enemies.update, sdt);
+  if (G.mode === 'play') guard('veyrhowl', veyrhowl.update, sdt);
+  if (G.mode === 'play' || G.mode === 'dialogue') guard('slimes', slimes.update, dt);
+  if (G.mode === 'play') guard('combat', combat.update, sdt);
+  if (G.mode === 'play' || G.mode === 'dialogue') guard('quests', quests.update, dt);
+  if (G.mode !== 'menu') {
+    guard('fx', fx.update, dt);
+    guard('camera', player.updateCamera, dt);
+  }
+  guard('audio', audio.update, dt);
+  guard('ui', ui.update, dt);
+  guard('render', draw, dt);
+  guard('input end', input.endFrame);
+
+  if (G.mode === 'play') {
+    autosaveT += dt;
+    if (autosaveT >= C.AUTOSAVE_SEC) save(true);
+  }
+  if (saveQueued) save(false);
+}
+
+let lastT = 0;
+function loop(t) {
+  requestAnimationFrame(loop);
+  const raw = (t - lastT) / 1000;
+  lastT = t;
+  if (document.hidden || !(raw > 0)) return;   // the clock stands still while the tab is hidden
+  frame(raw > 0.5 ? 1 / 60 : raw);
+}
+
+// -----------------------------------------------------------------------------
+// 6. DEBUG HOOKS (always on; built from the public module APIs)
+// -----------------------------------------------------------------------------
+const PRACTICE = ['gloomkin_lampbreaker', 'rimefang_stalker', 'glasswright_sentinel'];
+let practiceI = 0;
+function installDebug() {
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyL' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && G.mode === 'play') window.__dbg.foe();
+  });
+  window.__game = G;
+  window.__core = core;
+  window.__data = data;
+  window.__dbg = {
+    /** All heroes, all Waylamps, the Windkite and every recipe. */
+    unlockAll() {
+      for (const id of data.HERO_IDS) core.unlockHero(id);
+      for (const w of data.WAYPOINTS) G.world.waypoints[w.id] = true;
+      for (const id in data.RECIPES) G.inv.recipes[id] = true;
+      G.quests.flags.windkite = true;
+    },
+    give: (ref, n = 1) => core.grant(ref, n, 'debug'),
+    tp: (x, z, yaw) => player.teleport(x, z, yaw),
+    time: (h) => world.setTime(h),
+    level(n) {
+      for (const id of G.party.members) {
+        const h = G.party.heroes[id];
+        h.level = core.clamp(Math.round(n), 1, data.LEVELS.maxHero); h.xp = 0;
+        h.hp = core.heroStats(id).maxHp;
+      }
+    },
+    killAll() {
+      for (const e of G.enemies.slice()) {
+        if (!e.alive || e.removed || e.group === 'boss') continue;
+        e.invuln = false;
+        if (e.shield) e.shield.hp = 0;
+        combat.damageEnemy(e, { heroId: core.activeHeroId(), amount: 1e7, element: 'none', kind: 'proc', noAura: true });
+      }
+    },
+    /** Call a monster of the hero's level to a dry, flat spot nearby (also on the L key). Returns its name or null. */
+    foe(defId) {
+      if (G.mode !== 'play' || G.enemies.filter((e) => e.alive && !e.removed && e._practice).length >= 3) return null;
+      const id = defId || PRACTICE[practiceI++ % PRACTICE.length], p = G.player.pos;
+      const lvl = Math.max(1, G.party.heroes[core.activeHeroId()].level);
+      for (let i = 0; i < 24; i++) {   // ahead of the camera first, then fan out to both sides and further away
+        const a = G.cam.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.27, d = 9 + (i % 3) * 2;
+        const x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d, y = core.heightAt(x, z);
+        if (y < 0.4 || Math.abs(y - p.y) > 3 || !core.inWorld(x, z)) continue;
+        const e = enemies.spawnAt(id, x, z, lvl, { group: 'summon', aggro: true });
+        if (e) { e._practice = true; return e.name; }
+      }
+      return null;
+    },
+    /** Bring Veyrhowl to the widest open ground nearby. Returns its name or null. */
+    beast() {
+      if (G.mode !== 'play') return null;
+      const p = G.player.pos;
+      for (let i = 0; i < 48; i++) {
+        const a = G.cam.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.27, d = 17 + (i % 3) * 3;
+        const x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d, y = core.heightAt(x, z);
+        if (y < 0.4 || Math.abs(y - p.y) > 5 || core.slopeAt(x, z) > 0.5 || !core.inWorld(x, z, 10)) continue;
+        world.resolveCircle(x, z, 2.2, _spot);
+        if (_spot.hit) continue;
+        const e = veyrhowl.summon(x, z, G.party.heroes[core.activeHeroId()].level);
+        if (e) return e.name;
+      }
+      return null;
+    },
+    /** Advance n frames by hand (works while the tab is in the background). */
+    step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) frame(dt); },
+  };
+}
+
+// -----------------------------------------------------------------------------
+// 7. BOOT
+// -----------------------------------------------------------------------------
+async function boot(hot) {
+  hotData = core.isUsableSave(hot) ? hot : null;
+  if (hotData && hotData.settings) Object.assign(G.settings, hotData.settings);
+  core.loadSettings();
+  try { createRenderer(); } catch (err) {
+    console.warn('[main] WebGL is not available', err);
+    bootFailure('This game needs WebGL, and this browser has it turned off. Try another browser, or switch on hardware acceleration.');
+    return;
+  }
+  Object.assign(G.sys, { world, player, input, combat, enemies, fx, audio, quests, ui });
+  installDebug();
+
+  const progress = async (label, frac) => { emit('boot:progress', { label, frac }); await breathe(); };
+  const ctx = { G, scene, camera, renderer, canvas, uiRoot: document.getElementById('ui-root') };
+  await progress('Raising the island…', 0.08);
+  core.buildTerrain();
+  await progress('Planting the meadows…', 0.3);
+  await stage.preload();
+  guard('world init', world.init, ctx);
+  await progress('Lighting the lamps…', 0.66);
+  guard('fx init', fx.init, ctx);
+  guard('player init', player.init, ctx);
+  guard('input init', input.init, ctx);
+  guard('combat init', combat.init, ctx);
+  await progress('Waking the Gloomkin…', 0.78);
+  guard('enemies init', enemies.init, ctx);
+  guard('veyrhowl init', veyrhowl.init, ctx);
+  guard('slimes init', slimes.init, ctx);
+  guard('quests init', quests.init, ctx);
+  guard('audio init', audio.init, ctx);
+  guard('ui init', ui.init, ctx);
+  guard('try box', trybox.init, {
+    slime: () => { if (!slimes.call()) throw new Error('no open ground'); },
+    beast: () => { if (!window.__dbg.beast()) throw new Error('no open ground'); },
+    foe: (id) => { if (!window.__dbg.foe(id)) throw new Error('no room, or three already here'); },
+    heal: () => combat.reviveAll(1), unlock: () => { for (const id of data.HERO_IDS) core.unlockHero(id); },
+    level: (n) => window.__dbg.level(n), tp: (x, z) => player.teleport(x, z), time: (h) => world.setTime(h),
+  });
+  core.newGame();
+  await progress('Counting the stars…', 0.9);
+  guard('compile', stage.compile);   // shaders up front, so the first steps do not hitch
+
+  on('ui:newGame', () => { memSave = null; hotData = null; startGame(null); });
+  on('ui:continue', () => startGame(continueSave()));
+  on('ui:quitToTitle', quitToTitle);
+  on('ui:respawn', respawn);
+  on('save:request', () => save(false));
+  on('settings:changed', (e) => { if (e && e.key === 'quality') resize(); });
+  window.addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
+  window.addEventListener('pagehide', () => save(true));
+
+  setMode('title');
+  emit('boot:progress', { label: 'Ready', frac: 1 });
+  emit('boot:ready', { hasSave: !!(core.getBootSave() || hotData) });
+  lastT = performance.now();
+  requestAnimationFrame(loop);
+  if (core.staleSaveText()) emit('toast', { text: 'A journey from another version of the game was found. A copy is kept, but it cannot be continued here.', kind: 'warn' });
+  if (hotData) startGame(hotData);   // the host reloaded the page mid-game: carry straight on
+}
+
+// The host may offer the state of the page it just replaced; without a host this boots at once.
+const hot = window.claude && window.claude.hot;
+if (hot && typeof hot.ready === 'function') {
+  let begun = false;
+  const begin = (d) => { if (!begun) { begun = true; boot(d || hot.data); } };
+  try { hot.ready(begin); } catch (err) { begin(null); }
+  setTimeout(() => begin(null), 2500);
+} else boot(hot ? hot.data : null);

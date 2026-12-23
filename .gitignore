@@ -1,6 +1,4 @@
-/dist/
-/node_modules/
-/.env
-/.env.*
-/private/
-/.DS_Store
+.DS_Store
+node_modules/
+*.log
+tools/_*/

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aglit World: Shards of the Hollow Sky</title>
+<meta name="claude:search" content="Aglit World: Shards of the Hollow Sky is an original open-world action RPG that runs in the browser. You explore a hand-built island as a party of four switchable heroes, climbing, gliding and swimming, combining six elements into reactions, lighting Waylamps, solving shrines and fighting bosses. It is drawn in a bright cel-shaded anime style with ink outlines and a paper-lantern interface. Genres: open-world, action RPG, elemental combat, exploration.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#1e1a3a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="src/ui.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"
+} }
+</script>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+
+<!-- Everything the interface draws lives in here (src/ui.js). -->
+<div id="ui-root"></div>
+
+<!-- Static boot screen: visible before any script runs. ui.js fills the bar and removes it on 'boot:ready'. -->
+<div id="boot-screen" role="status" aria-live="polite">
+  <svg class="boot-stars" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <polyline points="52,168 104,120 168,138 214,84 282,104 338,58" />
+    <circle cx="52" cy="168" r="3" /><circle cx="104" cy="120" r="4" /><circle cx="168" cy="138" r="3" />
+    <circle cx="214" cy="84" r="5" /><circle cx="282" cy="104" r="3" /><circle cx="338" cy="58" r="4" />
+  </svg>
+  <div class="boot-card">
+    <div class="boot-lantern" aria-hidden="true"><i></i></div>
+    <div class="boot-title">Aglit World</div>
+    <div class="boot-sub">Shards of the Hollow Sky</div>
+    <div class="boot-bar"><div id="boot-bar-fill" class="boot-bar-fill"></div></div>
+    <div id="boot-label" class="boot-label">Trimming the wicks…</div>
+  </div>
+</div>
+
+<script type="module" src="src/main.js" onerror="document.getElementById('boot-label').textContent='Some of the game did not arrive. Please reload the page.'"></script>
+</body>
+</html>

@@ -1,0 +1,325 @@
+// Aglit World server — check.mjs:  node server/check.mjs [port]
+// Starts the real server and plays against it with scripted clients (Node's own WebSocket, an independent implementation) and with hand-made
+// bad bytes. Prints one line per check, bandwidth, and exits 1 if anything failed. Takes well under a minute.
+import net from 'node:net';
+import http from 'node:http';
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { serve } from './index.mjs';
+import { staticHandler } from './static.mjs';
+import { heightAt, hashStr } from '../src/core.js';
+import { CAMP_MAP, WAYPOINT_MAP, HERO_IDS, WEAPONS, HEROES, BOSSES } from '../src/data.js';
+import { PROTOCOL, NET, HIT_KINDS, ENEMY_STATES, EF, PF, NO_TARGET, encodeState, decodeSnapshot } from '../src/net/protocol.js';
+
+const PORT = Number(process.argv[2] || 8781), HOST = '127.0.0.1:' + PORT, T0 = performance.now();
+let failed = 0, passed = 0;
+const check = (name, ok, more = '') => { ok ? passed++ : failed++; console.log((ok ? '  ok    ' : '  FAIL  ') + name + (more !== '' ? '  [' + more + ']' : '')); return !!ok; };
+const part = (name) => console.log('\n' + name + '  (' + ((performance.now() - T0) / 1000).toFixed(1) + ' s)');
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+async function until(fn, ms = 3000) { const end = performance.now() + ms; for (;;) { const v = fn(); if (v) return v; if (performance.now() > end) return null; await wait(15); } }
+
+const s = await serve({ port: PORT }), hub = s.coop.hub;
+console.log('server on ' + s.urls[0] + ' pid ' + process.pid);
+
+// ---- a scripted player ----------------------------------------------------------------------------------------------------
+const hero = (id, lv = 1, w = HEROES[id].startWeapon, wl = 1) => ({ id, lv, w: [w, wl], c: null, s: null, sk: 1, ul: 1 });
+class Bot {
+  constructor(name, over = {}) {
+    Object.assign(this, { name, log: [], x: 0, y: 0, z: 0, yaw: 0, speed: 0, flags: PF.GROUNDED, state: 0, hero: 0, hp: 1, seq: 0, mobs: new Map(), sims: new Map(), others: new Map(), snaps: 0, inB: 0, outB: 0, code: null, silent: false,
+      prof: [hero('sorrel'), hero('niv')], open: [], ...over });
+  }
+  dial() {
+    this.ws = new WebSocket('ws://' + HOST + '/ws', { headers: { Origin: 'http://' + HOST } });
+    this.ws.binaryType = 'arraybuffer'; this.code = null;
+    this.ws.onmessage = (e) => this.hear(e.data);
+    this.ws.onclose = (e) => { this.code = e.code; clearInterval(this.beat); };
+    return new Promise((ok, no) => { this.ws.onopen = ok; this.ws.onerror = () => no(new Error('refused')); });
+  }
+  send(m) { if (this.ws.readyState !== 1) return; const d = m instanceof ArrayBuffer ? m : JSON.stringify(m); this.outB += (typeof d === 'string' ? d.length : d.byteLength) + 6; this.ws.send(d); }
+  hear(d) {
+    this.inB += (typeof d === 'string' ? Buffer.byteLength(d) : d.byteLength) + ((typeof d === 'string' ? d.length : d.byteLength) > 125 ? 4 : 2);
+    if (typeof d !== 'string') {
+      const snap = decodeSnapshot(d); this.snaps++; this.others = new Map(snap.players.map((p) => [p.slot, p])); this.ack = snap.ack;
+      for (const e of snap.enemies) { const m = this.mobs.get(e.id); if (m) Object.assign(m, { x: e.x, y: e.y, z: e.z, s: e.state, f: e.flags }); }
+      return;
+    }
+    const m = JSON.parse(d); this.log.push(m);
+    if (m.t === 'welcome') { this.me = m.you; this.seat = m.seat; this.room = m.room; [this.x, this.y, this.z] = m.at; this.mobs.clear(); this.sims.clear(); }
+    if (m.t === 'mob') { this.sims.set(m.g, m.sim); for (const r of m.l) this.mobs.set(r.i, { ...r, g: m.g }); }
+    if (m.t === 'sim') { this.sims.set(m.g, m.p); if (m.l) for (const r of m.l) this.mobs.set(r.i, { ...r, g: m.g }); }
+    if (m.t === 'gone') { if (m.e) this.mobs.delete(m.e); else { this.sims.delete(m.g); for (const [i, e] of this.mobs) if (e.g === m.g) this.mobs.delete(i); } }
+    if (m.t === 'h') for (const r of m.l) { const e = this.mobs.get(r[0]); if (e) { e.hp = r[9]; e.sh = r[10]; } }
+    if (m.t === 'hp') for (const r of m.l) { const e = this.mobs.get(r[0]); if (e) { e.hp = r[1]; e.sh = r[2]; e.mh = r[3]; } }
+    if (m.t === 'kill') this.mobs.delete(m.e);
+    if (m.t === 'fix') { this.x = m.x; this.y = m.y; this.z = m.z; }
+  }
+  got(t, f = () => true) { return this.log.find((m) => m.t === t && f(m)); }
+  async enter(msg) {
+    await this.dial();
+    this.send({ v: PROTOCOL, name: this.name, prof: this.prof, open: this.open, hero: 'sorrel', x: -18, z: 312, ...msg });
+    const r = await until(() => this.got('welcome') || this.got('no'));
+    if (r && r.t === 'welcome') this.live();
+    return r;
+  }
+  live() { clearInterval(this.beat); this.beat = setInterval(() => this.step(), 1000 / NET.TICK_HZ); this.step(); }
+  step() {
+    if (this.silent) return;
+    if (this.path) this.path(this);
+    const enemies = [];
+    for (const [id, e] of this.mobs) {
+      if (this.sims.get(e.g) !== this.me) continue;
+      if (e.x === undefined) { const c = CAMP_MAP[e.g], a = (hashStr(e.g) % 6) + e.n * 1.7; e.x = c.x + Math.sin(a) * 6; e.z = c.z + Math.cos(a) * 6; e.y = heightAt(e.x, e.z); }
+      if (this.roam) { const t = performance.now() / 900 + id; e.x += Math.sin(t) * 0.2; e.z += Math.cos(t) * 0.2; e.y = heightAt(e.x, e.z); e.w = t % 3; }
+      if (e.s === ENEMY_STATES.indexOf('dormant') || e.s === ENEMY_STATES.indexOf('intro')) continue;
+      enemies.push({ id, x: e.x, y: e.y, z: e.z, yaw: e.w || 0, state: e.want || 1, flags: EF.AGGRO, target: this.me });
+    }
+    this.send(encodeState({ seq: ++this.seq, x: this.x, y: this.y, z: this.z, yaw: this.yaw, speed: this.speed, state: this.state, hero: this.hero, flags: this.flags, hp: this.hp, enemies }));
+  }
+  tp(x, z, why = 'lamp', more) { this.x = x; this.z = z; this.y = Math.max(heightAt(x, z), -1); this.send({ t: 'tp', why, x, z, ...more }); }
+  lamp(id) { const w = WAYPOINT_MAP[id]; this.tp(w.x + 2, w.z + 1); }
+  act(k, h = 0, i = 0) { this.send({ t: 'act', k, i, h, y: 0 }); }
+  hit(e, amount, kind = 'skill', o = {}) { this.send({ t: 'hit', l: [[e, HIT_KINDS.indexOf(kind), o.h || 0, o.el === undefined ? 1 : o.el, amount, o.f || 0, o.aura === undefined ? 1 : o.aura, 10, -1]] }); }
+  bye() { this.send({ t: 'leave' }); }
+  drop() { clearInterval(this.beat); this.ws.close(3000); }
+}
+const circle = (cx, cz, r, ph) => (b) => { const t = performance.now() / 1000 * (7 / r) + ph; b.x = cx + Math.sin(t) * r; b.z = cz + Math.cos(t) * r; b.y = heightAt(b.x, b.z); b.yaw = t % 3; b.speed = 7; };
+
+// ---- raw bytes -------------------------------------------------------------------------------------------------------------
+const rawHead = (h = {}) => { const all = { Host: HOST, Upgrade: 'websocket', Connection: 'Upgrade', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==', Origin: 'http://' + HOST, ...h };
+  return 'GET ' + (h.path || '/ws') + ' HTTP/1.1\r\n' + Object.entries(all).filter(([k, v]) => k !== 'path' && v !== null).map(([k, v]) => k + ': ' + v).join('\r\n') + '\r\n\r\n'; };
+/** One HTTP exchange or one socket, everything it answered. Resolves when the server hangs up or after ms. */
+function raw(bytes, ms = 400, keep = false) {
+  return new Promise((ok) => {
+    const c = net.connect(PORT, '127.0.0.1'), got = [];
+    const end = () => { const b = Buffer.concat(got), at = b.indexOf('\r\n\r\n'); if (!keep) c.destroy(); ok({ head: b.toString('latin1', 0, at < 0 ? b.length : at), body: at < 0 ? Buffer.alloc(0) : b.subarray(at + 4), shut, c }); };
+    let shut = false;
+    c.on('data', (d) => got.push(d)); c.on('error', () => {}); c.on('close', () => { shut = true; end(); });
+    c.on('connect', () => { for (const b of [].concat(bytes)) c.write(b); });
+    setTimeout(end, ms);
+  });
+}
+/** A client frame. o: fin, rsv, mask (false = none), len (lie about the length: [byte, ...extended]) */
+function frame(op, body = '', o = {}) {
+  body = Buffer.from(body); const n = body.length, m = Buffer.from([1, 2, 3, 4]), masked = o.mask !== false;
+  const len = o.len || (n < 126 ? [n] : n < 65536 ? [126, n >> 8, n & 255] : [127, 0, 0, 0, 0, (n >>> 24) & 255, (n >> 16) & 255, (n >> 8) & 255, n & 255]);
+  const head = Buffer.from([(o.fin === false ? 0 : 128) | (o.rsv || 0) | op, len[0] | (masked ? 128 : 0), ...len.slice(1)]);
+  return Buffer.concat([head, masked ? m : Buffer.alloc(0), masked ? Buffer.from(body.map((v, i) => v ^ m[i & 3])) : body]);
+}
+/** Close code in what a raw connection received (0 = none). */
+function closeCode(body) {
+  for (let i = 0; i + 1 < body.length;) { const op = body[i] & 15; let n = body[i + 1], o = i + 2; if (n === 126) { n = body.readUInt16BE(o); o += 2; } if (op === 8) return n >= 2 ? body.readUInt16BE(o) : 1005; i = o + n; }
+  return 0;
+}
+const get = (p, method = 'GET') => raw(method + ' ' + p + ' HTTP/1.1\r\nHost: ' + HOST + '\r\nConnection: close\r\n\r\n', 3000);
+
+try {
+  // =============================================================================================================================
+  part('Files');
+  for (const [p, type] of [['/', 'text/html'], ['/index.html?x=1', 'text/html'], ['/src/main.js', 'text/javascript'], ['/src/net/protocol.js', 'text/javascript'], ['/src/ui.css', 'text/css'], ['/assets/anime/world/world.json', 'application/json']]) {
+    const r = await get(p); check('serves ' + p, r.head.startsWith('HTTP/1.1 200') && r.head.includes(type) && r.body.length > 100, r.body.length + ' bytes');
+  }
+  const secret = ['/server/index.mjs', '/tools/serve.py', '/package.json', '/CONTRACT.md', '/.git/config', '/src/.hidden.js', '/src/../package.json', '/src/%2e%2e/package.json', '/src/..%2f..%2fdumpdata.mjs', '/../../../../etc/passwd', '/src/%2e%2e%2f%2e%2e%2f%2e%2e%2fetc%2fpasswd',
+    '/src/..\\..\\package.json', '//etc/passwd', '/src/main.js%00.png', '/src/%ZZ.js', '/src', '/src/', '/assets/../server/rooms.mjs', '/SERVER/index.mjs', '/src/anime/tools/drive.js', '/src/anime/tools/glb.mjs', '/%73erver/index.mjs', 'http://evil/src/../package.json', '/src/main.js/../../package.json'];
+  const leaks = []; for (const p of secret) { const r = await get(p); if (!/^HTTP\/1\.1 40[04]/.test(r.head)) leaks.push(p + ' ' + r.head.split('\r\n')[0]); }
+  check('refuses ' + secret.length + ' paths outside the game or inside its private folders', !leaks.length, leaks.join(' | '));
+  check('refuses writing', (await get('/index.html', 'POST')).head.startsWith('HTTP/1.1 405'));
+  {
+    const dir = mkdtempSync(path.join(tmpdir(), 'aw-')); mkdirSync(path.join(dir, 'g/src'), { recursive: true });
+    writeFileSync(path.join(dir, 'secret.js'), 'x'); writeFileSync(path.join(dir, 'g/src/ok.js'), 'x'); symlinkSync(path.join(dir, 'secret.js'), path.join(dir, 'g/src/link.js'));
+    const h = http.createServer(staticHandler(path.join(dir, 'g'))); await new Promise((ok) => h.listen(0, '127.0.0.1', ok));
+    const st = async (p) => { const r = await fetch('http://127.0.0.1:' + h.address().port + p); await r.arrayBuffer(); return r.status; };
+    check('does not follow a link out of the game folder', (await st('/src/ok.js')) === 200 && (await st('/src/link.js')) === 404);
+    h.closeAllConnections(); h.close(); rmSync(dir, { recursive: true });
+  }
+
+  part('Who may connect');
+  const up = async (h) => (await raw(rawHead(h), 250)).head.split('\r\n')[0];
+  check('the page itself', (await up({})).includes('101'));
+  check('accept key is the RFC example', (await raw(rawHead(), 200)).head.includes('s3pPLMBiTxaQ9kYGzzhZRbK+xOo='));
+  const wrong = [{ Origin: 'http://evil.example' }, { Origin: null }, { Origin: 'null' }, { Origin: 'http://127.0.0.1:9999' }, { Origin: 'http://127.0.0.1.evil.example:' + PORT }, { Origin: 'http://' + HOST + '@evil.example' }, { Origin: 'http://' + HOST + '/x' },
+    { Origin: 'http://evil.example:' + PORT, Host: 'evil.example:' + PORT }, { Origin: 'file://' }];
+  const bad403 = []; for (const h of wrong) { const r = await up(h); if (!r.includes('403')) bad403.push(JSON.stringify(h) + r); }
+  check(wrong.length + ' wrong origins or host names are refused', !bad403.length, bad403.join(' | '));
+  check('other sockets paths, versions and keys are refused', (await up({ path: '/other' })).includes('404') && (await up({ 'Sec-WebSocket-Version': '8' })).includes('426') && (await up({ 'Sec-WebSocket-Key': 'short' })).includes('400'));
+
+  part('Broken frames');
+  const ws = async (...f) => { const r = await raw([rawHead(), ...f], 250); return closeCode(r.body); };
+  const cases = [['unmasked frame', 1002, frame(1, '{}', { mask: false })], ['reserved bit', 1002, frame(1, '{}', { rsv: 64 })], ['unknown opcode', 1002, frame(3, 'x')], ['long ping', 1002, frame(9, 'x'.repeat(126))], ['split ping', 1002, frame(9, 'x', { fin: false })],
+    ['continuation of nothing', 1002, frame(0, 'x')], ['new message inside another', 1002, frame(1, 'a', { fin: false }), frame(1, 'b')], ['length not minimal', 1002, frame(1, 'ab', { len: [126, 0, 2] })], ['oversized message', 1009, frame(1, 'x'.repeat(NET.MAX_MESSAGE + 1))],
+    ['8 EiB announced', 1009, frame(1, '', { len: [127, 0x7f, 255, 255, 255, 255, 255, 255, 255] })], ['oversized in pieces', 1009, frame(1, 'x'.repeat(6000), { fin: false }), frame(0, 'x'.repeat(6000))], ['bad UTF-8', 1007, frame(1, Buffer.from([0xc3, 0x28]))],
+    ['one-byte close', 1002, frame(8, 'x')], ['illegal close code', 1002, frame(8, Buffer.from([3, 237]))], ['endless empty fragments', 1008, frame(1, '', { fin: false }), ...Array.from({ length: 70 }, () => frame(0, '', { fin: false }))], ['polite close', 1000, frame(8, Buffer.from([3, 232]))]];
+  for (const [name, code, ...f] of cases) { const c = await ws(...f); check(name + ' -> ' + code, c === code, c === code ? '' : 'got ' + c); }
+  {
+    const msg = Buffer.from(JSON.stringify({ t: 'join', v: PROTOCOL, room: 'BCDFGH', name: 'é', prof: [hero('sorrel')] })), i = msg.indexOf(0xc3) + 1;     // cut in the middle of a character, a ping between, byte by byte
+    const all = Buffer.concat([rawHead(), frame(1, msg.subarray(0, i), { fin: false }), frame(9, 'hi'), frame(0, msg.subarray(i))].map((x) => Buffer.from(x)));
+    const r = await raw([...all].map((v) => Buffer.from([v])), 500);
+    check('fragments, a ping between them and single-byte arrival work', r.body.includes('No room has that code') && r.body.includes(Buffer.from([0x8a, 2, 0x68, 0x69])));
+  }
+
+  // =============================================================================================================================
+  part('Two players');
+  const A = new Bot('  Ada\u202e\u0000<b>  '), B = new Bot('Ada <b>');
+  const wa = await A.enter({ t: 'make', pass: 'lamp oil', clock: { h: 23.99, d: 4 } });
+  check('opens a room', wa && /^[A-Z]{6}$/.test(wa.room) && wa.you === 0 && wa.lock === 1, wa && wa.room);
+  const X = new Bot('X'); const no1 = await X.enter({ t: 'join', room: wa.room }); X.ws.close();
+  const Y = new Bot('Y'); const no2 = await Y.enter({ t: 'join', room: 'ZZZZZZ' }); Y.ws.close();
+  check('needs the password and a real code', no1.code === 'pass' && no2.code === 'room');
+  const V = new Bot('V'); const no3 = await V.enter({ t: 'join', room: wa.room, v: 99 }); V.ws.close();
+  check('another version is told to reload', no3.code === 'version');
+  const wb = await B.enter({ t: 'join', room: wa.room.slice(0, 3).toLowerCase() + ' ' + wa.room.slice(3), pass: 'lamp oil' });
+  check('second player joins with a hand-typed code', wb && wb.t === 'welcome' && wb.you === 1 && wb.players.length === 2);
+  check('names are plain, cleaned and unique', wa.players[0].n === 'Ada <b>' && wb.players[1].n === 'Ada <b> 2', wb.players.map((p) => p.n).join(' / '));
+  A.path = circle(-18, 316, 5, 0); B.path = circle(-18, 316, 5, 2);
+  await wait(900);
+  const seen = B.others.get(0);
+  check('they see each other move', seen && A.others.get(1) && Math.hypot(seen.x - A.x, seen.z - A.z) < 3 && !A.got('fix') && !B.got('fix'), seen && 'position ' + Math.hypot(seen.x - A.x, seen.z - A.z).toFixed(2) + ' m behind');
+  A.send({ t: 'chat', m: ' <img src=x onerror=alert(1)>\n\u0007hi ' }); B.send({ t: 'emote', id: 'lantern' }); A.send({ t: 'ping', c: 5 }); A.act('normal');
+  await until(() => B.got('chat') && A.got('emote') && A.got('pong') && B.got('act'));
+  check('chat, gestures, actions and clock pass through', B.got('chat').m === '<img src=x onerror=alert(1)> hi' && A.got('emote').id === 'lantern' && A.got('pong').c === 5 && B.got('act').k === 'normal');
+  check('the clock rolls over to a new day for both', !!(await until(() => A.got('env', (m) => m.d === 5) && B.got('env', (m) => m.d === 5), 4000)) && Object.keys(wa.env.w).length === 6);
+
+  part('One monster, two heroes');
+  const camp = CAMP_MAP.c_meadow_1;
+  A.path = B.path = null; for (const b of [A, B]) { b.lamp('wl_meadow'); b.tp(camp.x - 1, camp.z + 1, 'safe'); await wait(60); }
+  await until(() => A.sims.has(camp.id) && B.sims.has(camp.id) && [...A.mobs.values()].every((e) => e.x !== undefined));
+  const camped = (b) => [...b.mobs.values()].filter((e) => e.g === camp.id).length;
+  check('the camp appears for both, one of them moves it', camped(A) === 3 && camped(B) === 3 && A.sims.get(camp.id) === B.sims.get(camp.id) && A.sims.get(camp.id) >= 0, 'moved by player ' + A.sims.get(camp.id));
+  await until(() => [...B.mobs.values()].every((e) => e.x !== undefined));
+  const same = () => [...A.mobs].every(([i, e]) => { const o = B.mobs.get(i); return o && Math.hypot(o.x - e.x, o.z - e.z) < 0.1 && o.hp === e.hp; });
+  check('both know the same monsters at the same places', await until(same));
+  const id = [...A.mobs.values()].find((e) => e.g === camp.id).i, hp0 = A.mobs.get(id).hp;
+  A.hit(id, 40); await wait(150);
+  check('a hit without the action that causes it is refused', A.mobs.get(id).hp === hp0 && hub.troubles.get('hit unannounced') === 1);
+  const full1 = A.mobs.get(id).hp; A.act('skill'); B.act('skill'); await wait(60); A.hit(id, 60, 'skill', { f: 2 }); await wait(120);
+  check('damage reaches both', A.mobs.get(id).hp === full1 - 60 && B.mobs.get(id).hp === full1 - 60, full1 + ' -> ' + B.mobs.get(id).hp);
+  const row = B.got('h').l[0]; check('others learn who, what and the aura left behind', row[1] === 0 && row[2] === 3 && row[4] === 60 && row[6] === 1);
+  for (let i = 0; i < 12 && B.mobs.has(id); i++) { B.hit(id, 60); await wait(120); }
+  const kill = await until(() => A.got('kill') && B.got('kill'));
+  check('it dies once and both are credited', kill && kill.who.sort().join() === '0,1' && kill.by === 1 && A.log.filter((m) => m.t === 'kill').length === 1);
+
+  part('Taking over');
+  const simmer = A.sims.get(camp.id) === A.me ? A : B, other = simmer === A ? B : A;
+  const id2 = [...other.mobs.values()].find((e) => e.g === camp.id).i, at = { ...simmer.mobs.get(id2) };
+  simmer.silent = true;
+  const took = await until(() => other.sims.get(camp.id) === other.me, 4000);
+  const handed = other.log.filter((m) => m.t === 'sim' && m.g === camp.id && m.p === other.me && m.l).pop();
+  check('a silent client loses its monsters to the other', took && handed.l.some((r) => r.i === id2 && Math.hypot(r.x - at.x, r.z - at.z) < 0.1 && r.hp === at.hp), handed && handed.l.length + ' monsters with position and HP');
+  simmer.silent = false; await wait(200);
+  other.flags |= PF.AWAY; check('so does a hidden tab', await until(() => simmer.sims.get(camp.id) === simmer.me)); other.flags &= ~PF.AWAY;
+  // the one who moves them hits one, then the line drops; the other finishes it: the reward waits
+  simmer.act('charged'); await wait(50); simmer.hit(id2, 30, 'charged', { el: 0 });
+  check('a charged blow at arm\'s length lands', await until(() => other.mobs.get(id2).hp < at.hp));
+  const seat = simmer.seat, slot = simmer.me; simmer.drop();
+  check('leaving hands them over', await until(() => other.sims.get(camp.id) === other.me && other.got('idle', (m) => m.p === slot && m.on === 1)));
+  other.act('ult'); await wait(50);
+  for (let i = 0; i < 14 && other.mobs.has(id2); i++) { other.hit(id2, 60, 'ult'); await wait(100); }
+  check('the fight goes on without the other player', !other.mobs.has(id2));
+
+  part('Coming back');
+  simmer.log = [];
+  await simmer.dial(); simmer.send({ t: 'back', v: PROTOCOL, room: simmer.room, seat });
+  const again = await until(() => simmer.got('welcome')); simmer.live();
+  check('same seat, same place', again && again.you === slot && again.players.length === 2 && Math.hypot(again.at[0] - simmer.x, again.at[2] - simmer.z) < 1);
+  check('the reward earned while away was kept', again && again.owed.length === 1 && again.owed[0].t === 'kill' && again.owed[0].who.includes(slot));
+  check('the others are told', await until(() => other.got('idle', (m) => m.p === slot && m.on === 0)));
+  const thief = new Bot('T'); await thief.dial(); thief.send({ t: 'back', v: PROTOCOL, room: simmer.room, seat: 'x'.repeat(22) });
+  check('a wrong seat key is refused', (await until(() => thief.got('no'))).code === 'seat'); thief.ws.close();
+  simmer.drop(); await until(() => other.log.filter((m) => m.t === 'idle' && m.on === 1).length === 2);
+  hub.rooms.get(simmer.room).players[slot].lostAt -= NET.SEAT_HOLD_MS;          // a minute passes
+  check('after 60 s the seat is free', await until(() => other.got('out', (m) => m.p === slot && m.why === 'lost')) && hub.rooms.get(simmer.room).players[slot] === null);
+
+  part('Cheating and nonsense');
+  const C = other, room = hub.rooms.get(C.room), P = room.players[C.me];
+  await wait(300); const trueX = P.x; C.log = [];
+  C.x += 120; C.step(); await until(() => C.got('fix'));
+  check('a 120 m jump is undone', Math.abs(P.x - trueX) < 0.1 && Math.abs(C.got('fix').x - trueX) < 0.1);
+  let far = 0; const x0 = P.x, t0 = performance.now(); C.log = []; C.path = (b) => { b.x -= 8; far += 8; b.y = heightAt(b.x, b.z); }; await until(() => far >= 240, 6000); C.path = null;
+  const most = 60 + 15.2 * (performance.now() - t0) / 1000; await wait(100);
+  check('running at 120 m/s does not get there', Math.abs(P.x - x0) < most && Math.abs(P.x - x0) < far - 15 && C.got('fix'), Math.abs(P.x - x0).toFixed(0) + ' m allowed, ' + far + ' m claimed');
+  await wait(2600); C.lamp('wl_meadow'); await wait(400); C.log = [];
+  C.tp(300, -300); check('a teleport to nowhere special is undone', await until(() => C.got('fix')) && P.x > 80 && P.x < 100);
+  await wait(200); const id3 = [...C.mobs.keys()][0], e3 = room.byId.get(id3), hpB = e3.hp, heatWas = C.ws.readyState;
+  C.act('skill'); await wait(50); C.hit(id3, 9999999); await wait(150);
+  check('forged damage is refused and corrected', e3.hp === hpB && hub.troubles.get('hit forged') === 1 && C.got('hp') && heatWas === 1);
+  const t2 = performance.now(); for (let i = 0; i < 40; i++) C.hit(id3, 1); await wait(200);
+  check('attack rate is limited', hpB - e3.hp <= 9 + 3.5 * (performance.now() - t2) / 1000 && hpB - e3.hp > 5, hpB - e3.hp + ' of 40 landed');
+  check('the server is still fine and the client was thrown out or tamed', hub.faults === 0);
+  C.bye(); await until(() => hub.rooms.size === 0);
+  check('an empty room is gone', hub.rooms.size === 0);
+
+  // every kind of nonsense, each on its own connection until it is thrown out
+  const junk = ['{', '[]', 'null', '1', '""', '{"t":1}', '{"t":"__proto__"}', '{"t":"constructor"}', '{"t":"hit"}', '{"t":"hit","l":[[NaN]]}', '{"t":"hit","l":[[1,0,0,0,1e999,0,0,0,-1]]}', '{"t":"hit","l":[["1",0,0,0,5,0,0,0,-1]]}', '{"t":"hit","l":[[1.5,0,0,0,5,0,0,0,-1]]}', '{"t":"hit","l":[[1,0,0,0,-5,0,0,0,-1]]}',
+    '{"t":"sts","l":[[1,0,-1,1]]}', '{"t":"sts","l":[[1,0,1e999,1]]}', '{"t":"act","k":"normal","i":99,"h":0,"y":0}', '{"t":"act","k":"normal","i":0,"h":9,"y":0}', '{"t":"act","k":"__proto__","i":0,"h":0,"y":0}', '{"t":"act","k":"ult","i":0,"h":0,"y":null}', '{"t":"tp","why":"lamp","x":null,"z":0}', '{"t":"tp","why":"constructor","x":1,"z":0}',
+    '{"t":"call","d":"__proto__","x":0,"z":0}', '{"t":"call","d":{"a":1},"x":0,"z":0}', '{"t":"foe","e":1}', '{"t":"foe","e":[],"i":{},"y":0,"x":0,"z":0,"s":0}', '{"t":"adds","e":1,"i":0,"l":7}', '{"t":"chat","m":{"toString":1}}', '{"t":"emote","id":"__proto__"}', '{"t":"prof","prof":[{"id":"sorrel","lv":999}]}', '{"t":"prof","prof":{"length":1}}',
+    '{"t":"back","v":1}', '{"t":"make","v":1,"prof":[]}', '[' .repeat(4000), new Uint8Array([1]).buffer, new Uint8Array([2, 0, 0]).buffer, new ArrayBuffer(0), new Uint8Array(300).fill(255).buffer, new Uint8Array(14).fill(255).buffer];
+  let kicked = 0, cur = null, n = 0;
+  for (const j of junk) { if (!cur || cur.code !== null) { if (cur) kicked++; cur = new Bot('J'); await cur.enter({ t: 'make' }); clearInterval(cur.beat); } cur.ws.send(j); n++; await wait(12); }
+  check(n + ' malformed messages: no fault, repeat offenders thrown out', hub.faults === 0 && kicked >= 3, kicked + ' connections closed'); cur.bye();
+  {   // random bytes and random fields, straight at the message handlers
+    const F = new Bot('F'); await F.enter({ t: 'make' }); clearInterval(F.beat);
+    const link = [...hub.links].find((l) => l.player && l.player.name === 'F'), names = ['hit', 'sts', 'act', 'foe', 'fuse', 'ward', 'adds', 'call', 'tp', 'chat', 'emote', 'prof', 'ping', 'time', 'make', 'join', 'back'];
+    let r = 7; const rnd = (k) => (r = (r * 1103515245 + 12345) % 2147483648) % k;
+    const any = (d = 0) => [0, 1, -1, 2.5, 1e308, null, true, '', 'sorrel', 'lamp', 'ult', 'x'.repeat(40), {}, [], [1, 2, 3], d < 3 ? [any(d + 1), any(d + 1)] : 0, d < 3 ? { id: any(d + 1), lv: any(d + 1) } : 0, 65535, 4294967296, '\ud800'][rnd(20)];
+    link.trouble = () => {}; link.msgs.take = link.bytes.take = () => true;       // no throwing out: every message must be survived
+    for (let i = 0; i < 8000; i++) {
+      if (i % 4) { const m = { t: names[rnd(names.length)] }; for (const k of ['l', 'e', 'i', 'x', 'y', 'z', 's', 'k', 'h', 'a', 'm', 'id', 'd', 'why', 'p', 'prof', 'open', 'c', 'v', 'room', 'seat', 'clock']) if (rnd(2)) m[k] = any(); link.over = false; link.hear(JSON.stringify(m)); }
+      else { const b = Buffer.alloc(14 + 11 * rnd(4)).map(() => rnd(256)); b[0] = 1; link.over = false; link.hear(b); }
+      if (i % 400 === 0) { hub.tick(); await wait(0); }
+    }
+    const finite = [F, ...[]].every(() => [...hub.rooms.values()].every((q) => [...q.seated()].every((p) => Number.isFinite(p.x + p.y + p.z + p.hp)) && [...q.byId.values()].every((e) => Number.isFinite(e.x + e.y + e.z + e.hp + e.shield))));
+    check('8000 random messages: no fault, every number still finite', hub.faults === 0 && finite); F.bye();
+  }
+  const fl = new Bot('Flood'); await fl.enter({ t: 'make' }); for (let i = 0; i < 3000 && fl.ws.readyState === 1; i++) { fl.ws.send('{"t":"ping","c":1}'); if (i % 100 === 0) await wait(1); }
+  check('a flood ends the connection', await until(() => fl.code !== null) && fl.code === 4003 && hub.faults === 0, 'code ' + fl.code);
+  await until(() => hub.rooms.size === 0); check('no rooms left behind', hub.rooms.size === 0, 'connections ' + hub.links.size);
+
+  // =============================================================================================================================
+  part('Eight players');
+  const W = Object.values(WEAPONS).filter((w) => w.type === 'sword').sort((a, b) => b.atk - a.atk)[0];
+  hub.ips.clear();
+  const all = HERO_IDS.concat(HERO_IDS).map((h, i) => new Bot('P' + i, { prof: [hero('sorrel', 40, W.id, 20), hero('niv', 40, HEROES.niv.startWeapon, 20)], open: Object.keys(BOSSES) }));
+  const first = await all[0].enter({ t: 'make' });
+  await Promise.all(all.slice(1).map((b) => b.enter({ t: 'join', room: first.room })));
+  const nine = new Bot('P9'); const full = await nine.enter({ t: 'join', room: first.room }); nine.ws.close();
+  check('eight sit down, the ninth is told it is full', new Set(all.map((b) => b.me)).size === 8 && full.code === 'full');
+  all.forEach((b, i) => { b.lamp('wl_meadow'); b.tp(camp.x - 2, camp.z, 'safe'); b.roam = true; b.path = circle(camp.x, camp.z, 2.5, i * 0.8); });
+  await until(() => all.every((b) => b.mobs.size >= 3 && b.others.size === 7), 4000);
+  for (const b of all) { b.inB = b.outB = b.snaps = 0; } const t1 = performance.now(), c1 = process.cpuUsage(); hub.slowest = 0;
+  const target = [...all[0].mobs.values()].find((e) => e.g === camp.id).i, maxHp = all[0].mobs.get(target).mh;
+  for (let k = 0; k < 6; k++) { for (const b of all) { b.act('normal', 0, k % 4); b.hit(target, 8, 'normal', { el: 0 }); } await wait(1000); }
+  const sec = (performance.now() - t1) / 1000, cpu = process.cpuUsage(c1), mean = (k) => all.reduce((a, b) => a + b[k], 0) / 8 / sec / 1024;
+  check('all eight see all others and the monsters', all.every((b) => b.others.size === 7 && !b.got('fix')), all[0].mobs.size + ' monsters, ' + (all.reduce((a, b) => a + b.snaps, 0) / 8 / sec).toFixed(1) + ' snapshots/s');
+  check('monster HP grew with the group', maxHp > 150, maxHp + ' HP instead of 150');
+  const downK = mean('inB'), upK = mean('outB'), mostUp = Math.max(...all.map((b) => b.outB)) / sec / 1024;
+  check('bandwidth per player stays small', downK < 12 && upK < 5, 'down ' + downK.toFixed(2) + ' KB/s, up ' + upK.toFixed(2) + ' KB/s, the one moving the monsters up ' + mostUp.toFixed(2) + ' KB/s; slowest tick ' + hub.slowest.toFixed(1) + ' ms; server and 8 clients together ' + ((cpu.user + cpu.system) / 1e4 / sec).toFixed(0) + '% of one core');
+  all.forEach((b) => b.act('ult')); await wait(80);
+  for (let i = 0; i < 8 && all[0].mobs.has(target); i++) { all.forEach((b) => b.hit(target, 200, 'ult')); await wait(120); }
+  const k8 = await until(() => all[7].got('kill', (m) => m.e === target)); check('one kill, eight credited', k8 && k8.who.length === 8);
+  const holder = all.find((b) => b.sims.get(camp.id) === b.me); holder.bye();
+  const rest = all.filter((b) => b !== holder);
+  check('the one moving the camp leaves: exactly one other takes it', await until(() => rest.filter((b) => b.sims.get(camp.id) === b.me).length === 1 && new Set(rest.map((b) => b.sims.get(camp.id))).size === 1));
+
+  part('A boss');
+  const [q, r2] = rest, ar = BOSSES.bramblemaw.arena; await wait(1500); for (const b of [q, r2]) { b.path = null; b.roam = false; b.lamp('wl_fen_deep'); }
+  await wait(300); for (const b of [q, r2]) b.tp(ar.x + 12, ar.z - 24, 'safe'); await until(() => q.sims.has('boss:bramblemaw'));
+  const bossId = [...q.mobs.values()].find((e) => e.g === 'boss:bramblemaw');
+  check('it sleeps in its arena', bossId && bossId.on === 0);
+  await wait(2600); q.tp(ar.x + 5, ar.z - 10, 'safe');
+  const start = await until(() => r2.got('boss', (m) => m.on === 1 && m.r.ph === 0)); check('it wakes when someone steps in', start && start.r.iv > 1000 && start.r.hp === start.r.mh, start && start.r.hp + ' HP');
+  const E = hub.rooms.get(first.room).byId.get(bossId.i); await wait(2400);
+  q.act('ult'); await wait(60); E.hp = Math.round(E.maxHp * 0.52); q.hit(E.id, 5000, 'ult'); await wait(100); q.hit(E.id, 2000, 'ult'); await wait(100); q.hit(E.id, 2000, 'ult');
+  const ph = await until(() => r2.got('boss', (m) => m.r.ph === 1)); check('its second phase follows its HP', ph && ph.r.iv > 0);
+  const roar = E.hp; q.hit(E.id, 2000, 'ult'); await wait(120); check('and it cannot be hurt while it roars', E.hp === roar);
+  await wait(1500); for (const b of [q, r2]) b.lamp('wl_fen_deep');
+  check('it goes back to sleep when everyone has gone', await until(() => r2.got('boss', (m) => m.on === 0 && m.r.hp === m.r.mh) && E.hp === E.maxHp && !E.group.fighting));
+
+  part('Cleaning up');
+  rest.forEach((b) => b.bye()); await until(() => hub.rooms.size === 0 && hub.links.size === 0);
+  const st = s.coop.stats();
+  check('no rooms, players, monsters or connections left, no fault', st.rooms + st.players + st.monsters + st.connections + st.faults === 0, JSON.stringify(st));
+} catch (err) { failed++; console.error(err); }
+
+await s.close();
+console.log('\n' + passed + ' passed, ' + failed + ' failed, ' + ((performance.now() - T0) / 1000).toFixed(1) + ' s');
+process.exit(failed ? 1 : 0);

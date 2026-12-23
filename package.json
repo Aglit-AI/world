@@ -1,16 +1,6 @@
 {
-  "name": "aglit-world",
+  "name": "lumenreach",
   "private": true,
-  "scripts": {
-    "dev": "node scripts/play-orchard.mjs --browser",
-    "dev:unity": "node scripts/play-orchard.mjs --unity",
-    "dev:preview": "node scripts/play-orchard.mjs --preview",
-    "dev:classic": "vite"
-  },
-  "devDependencies": {
-    "vite": "8.4.1"
-  },
-  "dependencies": {
-    "three": "0.182.0"
-  }
+  "type": "module",
+  "description": "No build step. This file only tells Node (used by tools/) that .js files are ES modules."
 }

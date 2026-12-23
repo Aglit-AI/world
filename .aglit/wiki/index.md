@@ -1,20 +1,7 @@
----
-type: walkthrough
-title: Aglit World demo
-description: Ship a small platformer change through Aglit from first edit to approved release.
-tags: [demo, projects, review, pipelines]
----
+# Aglit World
 
-Start with [project setup](setup.md). For a first change, move the first Ravine spark a few pixels in `site/levels.js` and collect it in a fresh run.
+An original open-world action RPG that runs in the browser. Four heroes explore a hand-built island, combine elements, fight camps and giant beasts, and relight the lamps that hold up a broken sky.
 
-| Show | Do it with Aglit World |
-| --- | --- |
-| Project sync | Edit the spark in the registered shared folder. Open the project on a second authorized computer and observe the change before pushing. |
-| Tasks and collaboration | Give one teammate the edit and another the touch playthrough. Record the intended result and attach fresh proof to the task. |
-| Review | Open the project’s Review tab. Play a run and check the personal best, then inspect their commit guides and diffs. |
-| Dev preview | Push a change to `dev-swarm` and watch the open [Dev preview](dev-preview.md) update after Pages publishes it. |
-| Wiki | Open the project’s Wiki tab and follow the [device walkthrough](devices.md). |
-| Pipelines and approvals | Follow the commit through build and staging. Follow [Releases](releases.md) to verify the candidate and approve it for production. |
-| Multi-device control | Open the staging game in a desktop browser, iPhone Safari, and the Android emulator’s browser. Switch between the device streams in Aglit and play on each. |
-
-Project sync shares source files. Browser progress stays with the browser and release channel.
+- Start the game with `python3 tools/serve.py 8080` and open http://127.0.0.1:8080/.
+- Press `U` in the game to try fights, slimes, travel and time of day.
+- Controls and file map: [README](../../README.md). Rules for changes: [agent guide](../../AGENTS.md).

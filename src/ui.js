@@ -1,0 +1,2935 @@
+// =============================================================================
+// Lumenreach — ui.js
+// Every pixel of interface: boot/title, HUD, world-space labels, dialogue,
+// menus, Star Call presentation, death screen, touch controls, toasts.
+// DOM only, inside #ui-root. Reads G / core / data, acts only through
+// G.sys.* functions and bus events. See CONTRACT.md §10.10.
+//
+// Layout of this file:
+//   1  helpers (DOM, formatting)          6  HUD: world-space pools (bars, numbers, tags)
+//   2  icon + portrait glyphs             7  dialogue, title, death, modal
+//   3  toasts, feed, banners              8  menus (frame + every screen)
+//   4  HUD build                          9  Star Call presentation
+//   5  HUD per-frame update, minimap     10  touch controls, events, init/update
+// =============================================================================
+import * as core from './core.js';
+import { G, C, on, emit, setMode, clamp, clamp01, fmtInt, fmtClock } from './core.js';
+import {
+  GAME, ELEMENTS, PHYSICAL, STATUSES, BIOMES, WEATHER, VILLAGE, LEVELS, LOOM, RARITY, CURRENCIES,
+  HERO_IDS, HEROES, WEAPONS, RELICS, ITEMS, RECIPES, SHOPS, BOSSES, NPCS, QUEST_ORDER, QUESTS, COMMISSIONS,
+  STAR_CALL, TIPS, WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, AREAS, WAYPOINT_MAP, CAMP_MAP, SHRINE_MAP,
+  QUEST_OBJECT_MAP,
+} from './data.js';
+import { faceOf, onFace } from './anime/portraits.js';
+import * as login from './account.js';
+
+const HAS_DOM = typeof document !== 'undefined';
+
+// -----------------------------------------------------------------------------
+// 1. HELPERS
+// -----------------------------------------------------------------------------
+/** Create an element. cls = class string, html = innerHTML (trusted, built from game data). */
+function el(tag, cls, html) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (html !== undefined && html !== null) n.innerHTML = html;
+  return n;
+}
+/** Escape text that comes from data strings before it goes into innerHTML. */
+function esc(s) {
+  return String(s === undefined || s === null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+// Cached style writers: the HUD calls these every frame, the DOM is only touched when the value changed.
+function setTx(n, s) { if (n._tx !== s) { n._tx = s; n.style.transform = s; } }
+function setOp(n, v) { if (n._op !== v) { n._op = v; n.style.opacity = v; } }
+function setTxt(n, s) { if (n._s !== s) { n._s = s; n.textContent = s; } }
+function setCls(n, c, flag) { const k = '_c_' + c; flag = !!flag; if (n[k] !== flag) { n[k] = flag; n.classList.toggle(c, flag); } }
+function setShow(n, flag) { flag = !!flag; if (n._sh !== flag) { n._sh = flag; n.style.display = flag ? '' : 'none'; } }
+function setBg(n, c) { if (n._bg !== c) { n._bg = c; n.style.background = c; } }
+function setDash(n, v) { if (n._d !== v) { n._d = v; n.style.strokeDashoffset = v; } }
+/** Restart a CSS animation class on an element. */
+function retrigger(n, cls) { n.classList.remove(cls); void n.offsetWidth; n.classList.add(cls); }
+
+const sys = (name) => G.sys[name] || null;
+/** Call G.sys.<mod>.<fn>(...args) if it exists; swallow errors from half-booted modules. */
+function call(mod, fn, a, b, c) {
+  const m = G.sys[mod];
+  if (!m || typeof m[fn] !== 'function') return undefined;
+  try { return m[fn](a, b, c); } catch (err) { console.warn('[ui] ' + mod + '.' + fn + ' failed', err); return undefined; }
+}
+const click = () => emit('ui:click', {});
+const errSound = () => emit('ui:error', {});
+
+const pct = (v, d = 0) => (v * 100).toFixed(d).replace(/\.0+$/, '') + '%';
+const STAT_LABEL = {
+  hp: 'HP', atk: 'ATK', def: 'DEF', hpPct: 'HP', atkPct: 'ATK', defPct: 'DEF', crit: 'Crit Rate', critDmg: 'Crit Damage',
+  elemAll: 'Elemental Damage', physBonus: 'Physical Damage', energyRate: 'Energy Gain', healBonus: 'Healing',
+  staminaSave: 'Stamina Thrift', skillCdr: 'Cooldown Cut', moveSpd: 'Move Speed',
+};
+const FLAT_STAT = { hp: 1, atk: 1, def: 1 };
+function statLabel(k) {
+  if (STAT_LABEL[k]) return STAT_LABEL[k];
+  if (k.indexOf('elem_') === 0 && ELEMENTS[k.slice(5)]) return ELEMENTS[k.slice(5)].name + ' Damage';
+  return k;
+}
+/** "ATK +6% · Crit Rate +4%" for a stats object scaled by mul. */
+function statLine(stats, mul = 1) {
+  if (!stats) return '';
+  const out = [];
+  for (const k in stats) {
+    const v = stats[k] * mul;
+    out.push(statLabel(k) + ' ' + (v >= 0 ? '+' : '') + (FLAT_STAT[k] ? Math.round(v) : pct(v, 1)));
+  }
+  return out.join(' · ');
+}
+function fmtTime(sec) {
+  sec = Math.max(0, Math.ceil(sec));
+  return sec >= 60 ? Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') : sec + 's';
+}
+function fmtPlay(sec) {
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
+  return (h ? h + 'h ' : '') + m + 'm';
+}
+const elemColor = (id) => (ELEMENTS[id] ? ELEMENTS[id].color : PHYSICAL.color);
+const rarityColor = (r) => (RARITY[r] || RARITY[1]).color;
+
+// -----------------------------------------------------------------------------
+// 2. ICONS + PORTRAITS (original glyphs, inline SVG on a 24 x 24 grid)
+// -----------------------------------------------------------------------------
+// Each glyph is a list of parts "cls:pathdata" or "cls@cx,cy,r" joined by "|".
+// cls: a = main colour fill + ink line, b = paper fill + ink line, k = ink fill, l = ink line,
+//      o = thick ink line (outline for s), s = coloured line, w = white highlight line.
+const BOWL = 'a:M3.5 11.5h17c0 5-3.6 8.5-8.5 8.5s-8.5-3.5-8.5-8.5z';
+const CLOUD = 'b:M7 15a4 4 0 0 1 .6-8 5 5 0 0 1 9.6 1.2A3.4 3.4 0 0 1 17 15z';
+const GLYPHS = {
+  // elements
+  ember: 'a:M12 2.5c.6 3.6 5.5 5.6 5.5 11a5.5 5.5 0 0 1-11 0c0-2.6 1.6-3.8 2.1-6 1.5.9 2.6 2 2.4 3.6 1-1.6 1.4-5 1-8.6z|b:M12 13.5c1.6 1.4 2.4 2.6 2.4 4a2.4 2.4 0 0 1-4.8 0c0-1.4.9-2.5 2.4-4z',
+  rime: 'o:M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9|s:M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9|b@12,12,2.4',
+  volt: 'a:M13.5 2 5 13.2h5.2L8.6 22 19 9.8h-5.6z',
+  bloom: 'a@12,6.8,3.6|a@17.2,12,3.6|a@12,17.2,3.6|a@6.8,12,3.6|b@12,12,2.6',
+  tide: 'a:M12 2.5c3 4.2 6.5 7.6 6.5 11.6a6.5 6.5 0 0 1-13 0c0-4 3.5-7.4 6.5-11.6z|w:M8.6 14.6c.4 2 1.6 3.2 3.4 3.4',
+  lumen: 'a:M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z|b@12,12,2',
+  none: 'a@12,12,7.5|b@12,12,3.2',
+  // gear
+  sword: 'a:M19.5 2.5l2 2L10 16l-2.5.5.5-2.5z|a:M5.2 14.2l4.6 4.6-1.8 1.8-1.6-1.6-2.6 2.6-1.4-1.4 2.6-2.6-1.6-1.6z',
+  bow: 'o:M7.5 2.5c9 3.5 9 15.5 0 19|s:M7.5 2.5c9 3.5 9 15.5 0 19|l:M7.5 2.5v19M2.5 12h18.5M21 12l-3.2-2.5M21 12l-3.2 2.5',
+  focus: 'l:M3.5 15.5c3-6 11-10 17-7|a@12,12,5.2|b@19.5,7.5,1.8|w:M9.6 10.6c.6-1 1.6-1.6 2.8-1.6',
+  glaive: 'l:M4 20 15 9|a:M14 3.5c4 .2 6.5 2.8 6.5 6.6-2.6-1.8-5-1.6-7 .4l-2.6-2.6c1.4-1.2 2.6-2.6 3.1-4.4z',
+  charm: 'l:M7 3.5c1.5 3.5 3 5.5 5 6.5 2-1 3.5-3 5-6.5|a:M12 9.5c2.6 2.8 4.5 4.8 4.5 7.2a4.5 4.5 0 0 1-9 0c0-2.4 1.9-4.4 4.5-7.2z',
+  sigil: 'a@12,12,8.5|l:M12 6.5v11M7.2 9.2l9.6 5.6M16.8 9.2l-9.6 5.6',
+  // currencies
+  glint: 'a:M12 2.8l7.6 4.4v9.6L12 21.2l-7.6-4.4V7.2z|w:M8 9.4l4-2.3 4 2.3',
+  starseed: 'a:M12 21c-4.6-2.4-6.8-6-6.8-9.6C5.2 7 8.4 4.4 12 3c3.6 1.4 6.8 4 6.8 8.4 0 3.6-2.2 7.2-6.8 9.6z|b:M12 7.6l1.2 3.2 3.2 1.2-3.2 1.2-1.2 3.2-1.2-3.2-3.2-1.2 3.2-1.2z',
+  shard: 'a:M13.5 2 19 10.5 14.5 22 6 15.5 8 6.5z|l:M8 6.5l6.5 15.5M19 10.5 6 15.5|w:M10 9l3-3.5',
+  gem: 'a:M7 4h10l4 5.5L12 21 3 9.5z|l:M3 9.5h18M9.2 9.5 12 21M14.8 9.5 12 21',
+  buff: 'a:M12 3l7 8h-4v9H9v-9H5z',
+  recipe: 'b:M6 3h9l4 4v14H6z|l:M9.2 11h6.6M9.2 14.5h6.6M9.2 18h4|a:M15 3v4h4z',
+  // materials
+  ore: 'a:M4 16l3.5-8L13 5l6 4.5L21 17l-6 3.5H7.5z|l:M7.5 8l4 5 7.5-3.5M11.5 13 7.5 20.5M11.5 13 21 17',
+  ingot: 'a:M6.5 8.5h11L21 17H3z|b:M6.5 8.5h11l-1.6-3H8.1z',
+  core: 'a@12,12,8|b@12,12,3.6|l:M12 4v3.5M12 16.5V20M4 12h3.5M16.5 12H20',
+  crown: 'a:M3.5 18l-1-10 5.5 4.5L12 5l4 7.5L21.5 8l-1 10z|l:M3.5 18h17',
+  dust: 'a@8,15,3.2|a@15.5,16.5,2.4|a@12.5,9,2.8|a@18,9.5,1.4|a@6.5,7.5,1.4',
+  scroll: 'b:M6 5.5h11a2 2 0 0 1 2 2v9.5H8a2 2 0 0 1-2-2z|a:M6 5.5a2 2 0 0 0-2 2V9h2zM19 17v1.5a2 2 0 0 1-2 2H8a2 2 0 0 0 2-2V17z|l:M9.5 9.5h6M9.5 13h6',
+  mask: 'b:M5 4.5h14v8c0 4.5-3 7.5-7 8.5-4-1-7-4-7-8.5z|k:M8.5 10h7v1.8h-7z|l:M12 4.5v3.5M9.8 16h4.4',
+  oil: 'a:M8 9.5h8l1.5 3V20a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-7.5z|b:M9.5 5h5v4.5h-5z|l:M9.5 3.5h5',
+  filament: 'o:M5 19c2-7 6-2 8-8s4-4 6-7|s:M5 19c2-7 6-2 8-8s4-4 6-7|b@5,19,1.6|b@19,4,1.6',
+  plate: 'a:M12 3l8 4.5v6.5c0 3.5-3.5 6-8 7.5-4.5-1.5-8-4-8-7.5V7.5z|l:M12 3v18.5M4.6 11h14.8',
+  spore: 'l:M12 6.5V3M7 8 5 6M17 8l2-2|a@12,13,6.5|b@9.8,11,1.5|b@14.4,13.4,1.2|b@11.4,16,1',
+  fang: 'a:M7 4c4-1.5 7-1.5 10 0-.5 7-2.5 12.5-5 16.5C9.5 16.5 7.5 11 7 4z|w:M10 7.5c.3 3 1 5.4 2 7.4',
+  scale: 'a:M12 3c5 3.2 7.5 6.8 7.5 10.4A7.5 7.5 0 0 1 12 21a7.5 7.5 0 0 1-7.5-7.6C4.5 9.8 7 6.2 12 3z|l:M7 13c1.6 1.8 3.2 2.6 5 2.6s3.4-.8 5-2.6M9.2 9.6c.9.9 1.8 1.3 2.8 1.3s1.9-.4 2.8-1.3',
+  heart: 'a:M12 20.5C6 16.5 3.2 13 3.2 9.4A4.4 4.4 0 0 1 12 7.6a4.4 4.4 0 0 1 8.8 1.8c0 3.6-2.8 7.1-8.8 11.1z|l:M12 7.6c-1 2-1 4 0 6',
+  // ingredients
+  berry: 'a@8.5,15,4.2|a@15.5,15,4.2|a@12,10,4.2|l:M12 5.8c0-1.6.8-2.6 2.4-3.2',
+  wheat: 'l:M12 21V8|a:M12 3c1.6 1.4 1.6 3.4 0 5-1.6-1.6-1.6-3.6 0-5zM7.6 6.6c2 .2 3.4 1.6 3.6 3.8-2-.2-3.4-1.6-3.6-3.8zM16.4 6.6c-2 .2-3.4 1.6-3.6 3.8 2-.2 3.4-1.6 3.6-3.8zM7.6 11.6c2 .2 3.4 1.6 3.6 3.8-2-.2-3.4-1.6-3.6-3.8zM16.4 11.6c-2 .2-3.4 1.6-3.6 3.8 2-.2 3.4-1.6 3.6-3.8z',
+  egg: 'a:M12 3c3.6 0 6.5 5.6 6.5 10.2a6.5 6.5 0 0 1-13 0C5.5 8.6 8.4 3 12 3z|k@10,10,.9|k@14,12.5,.9|k@10.5,15.5,.9',
+  nut: 'a:M5.5 10.5c0 6 3 9.5 6.5 10.5 3.5-1 6.5-4.5 6.5-10.5z|b:M4.5 10.5C4.5 6.6 7.8 4.6 12 4.6s7.5 2 7.5 5.9z|l:M12 4.6V2.8',
+  honey: 'a:M8 4.5l3.6 2v4.2L8 12.8 4.4 10.7V6.5zM16 4.5l3.6 2v4.2L16 12.8l-3.6-2.1V6.5zM12 11.8l3.6 2v4.2L12 20l-3.6-2v-4.2z',
+  mushroom: 'b:M9.5 12.5h5l.8 7.5a1 1 0 0 1-1 1h-4.6a1 1 0 0 1-1-1z|a:M3.5 12.5C3.5 7.5 7.3 4 12 4s8.5 3.5 8.5 8.5z|b@9,8.6,1.3|b@14.6,9.4,1',
+  lotus: 'a:M4 9c4 .5 6.6 3.4 8 8-4.4-.6-7.2-3.4-8-8zM20 9c-4 .5-6.6 3.4-8 8 4.4-.6 7.2-3.4 8-8z|a:M12 4c2.4 3 2.4 9 0 13-2.4-4-2.4-10 0-13z|l:M4.5 19.5c5 1.6 10 1.6 15 0',
+  fish: 'a:M3 12c3-4.5 7-6 11-4.5 1.6.6 3 1.8 4 3.2L21.5 8v8L18 13.3c-1 1.4-2.4 2.6-4 3.2-4 1.5-8 0-11-4.5z|k@8,11,1',
+  root: 'l:M12 6V3M12 6 9 3.5M12 6l3-2.5|a:M9 6.5c5-1.5 8.5 1 8.5 5 0 5-4 7.5-5.5 10-1.5-2.5-6.5-5-6.5-10 0-2.4 1.2-4.2 3.5-5z',
+  pepper: 'a:M9 7.5c6-1 9.5 2.5 8.5 7-.8 3.6-4 6-8.5 6.5 2-2.5 2.5-4.5 1.5-6.5-1-2-2.2-4-1.5-7z|l:M10 7.5C9.6 5.5 8.4 4.2 6.5 3.6',
+  mint: 'a:M12 21c-5-2-7.5-5.6-7.5-9.4 0-3 1.6-5.6 4.5-7.6 1.2 2.2 2.2 3.4 3 3.8.8-.4 1.8-1.6 3-3.8 2.9 2 4.5 4.6 4.5 7.6 0 3.8-2.5 7.4-7.5 9.4z|l:M12 8v12.5M12 13l-3.5-2.5M12 16l3.5-2.5',
+  pear: 'a:M12 5.5c2.2 0 3 1.8 3.2 3.6.3 2.6 3.3 4 3.3 7.4a6.5 6.5 0 0 1-13 0c0-3.4 3-4.8 3.3-7.4C9 7.3 9.8 5.5 12 5.5z|l:M12 5.5c0-1.4.6-2.4 1.8-3',
+  // food
+  bread: 'a:M3.5 12.5C3.5 8.9 7.3 6 12 6s8.5 2.9 8.5 6.5c0 1.2-.6 2-1.5 2.4V18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-3.1c-.9-.4-1.5-1.2-1.5-2.4z|l:M9 9.5l-1 2.5M12.5 9l-1 2.5M16 9.5l-1 2.5',
+  stew: BOWL + '|l:M8.5 8.5c-.8-1.2.8-2-.1-3.4M12.5 8.5c-.8-1.2.8-2-.1-3.4M16.5 8.5c-.8-1.2.8-2-.1-3.4',
+  broth: BOWL + '|b:M5.5 11.5h13c-.4 1.6-3 2.6-6.5 2.6s-6.1-1-6.5-2.6z|l:M12.5 8c-.8-1.2.8-2-.1-3.4',
+  curry: 'b@9,10,2.6|b@14.5,9.6,2.2|' + BOWL,
+  feast: 'a@8,8.5,2.2|b@12.5,7.5,2.6|a@16.5,8.8,2|' + BOWL,
+  brittle: 'a:M4 9l9-4.5L20 9l-2.5 9.5L7 20z|l:M8.5 10.5l3 3M14.5 9.5l-1.5 6M9 16.5l6.5-1.5',
+  skewer: 'l:M3.5 20.5l17-17|a@8.5,15.5,2.8|a@12.5,11.5,2.8|a@16.5,7.5,2.8',
+  tea: 'a:M4.5 9h11v6.5a4.5 4.5 0 0 1-4.5 4.5H9a4.5 4.5 0 0 1-4.5-4.5z|l:M15.5 11h1.8a2.4 2.4 0 0 1 0 4.8h-1.8M8 6.5c-.7-1 .7-1.8 0-3M12 6.5c-.7-1 .7-1.8 0-3',
+  sorbet: 'b:M7.5 12.5h9L12 21.5z|a@12,8.5,5',
+  cake: 'a:M4.5 12.5h15V19a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z|b:M4.5 12.5c0-2 1.4-3 3-3h9c1.6 0 3 1 3 3-1.2 1.4-2.6 1.4-3.8 0-1.2 1.4-2.6 1.4-3.7 0-1.2 1.4-2.6 1.4-3.8 0-1.1 1.4-2.5 1.4-3.7 0z|l:M12 9.5V6.5|a:M12 2.5c1 1.2 1.4 2 1.4 2.8a1.4 1.4 0 0 1-2.8 0c0-.8.4-1.6 1.4-2.8z',
+  phial: 'b:M10 3h4v5l3.5 7.5a3.6 3.6 0 0 1-3.3 5.5H9.8a3.6 3.6 0 0 1-3.3-5.5L10 8z|a:M8.2 13.5h7.6l1.7 3.5a2.6 2.6 0 0 1-2.4 3.5H8.9a2.6 2.6 0 0 1-2.4-3.5z|l:M9 3h6',
+  // books
+  leaf: 'a:M5 19C4 11 8 5 19.5 4.5 19 16 13 20 5 19z|l:M5 19C8.5 14 12 10.5 16 8',
+  folio: 'a:M5 4.5h12a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2z|b:M7 16h12v4H7a2 2 0 0 1 0-4z|l:M9 8h6M9 11.5h4',
+  tome: 'a:M4.5 4h13a2 2 0 0 1 2 2v15h-13a2 2 0 0 1-2-2z|b:M12 7.5l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z|l:M4.5 17.5a2 2 0 0 1 2-1.5h13',
+  // key items
+  kite: 'a:M12 2.5 20 10l-8 8-8-8z|l:M12 2.5V18M4 10h16M12 18c-.5 1.6.8 2.4 0 4',
+  brolly: 'a:M3 12a9 9 0 0 1 18 0c-1.5-1.2-3-1.2-4.5 0-1.5-1.2-3-1.2-4.5 0-1.5-1.2-3-1.2-4.5 0-1.5-1.2-3-1.2-4.5 0z|l:M12 3V1.8M12 12v6.5a2 2 0 0 1-4 0',
+  posy: 'l:M8 10l3 6M15.5 9.5l-3 6.5M12 13.5V16|a@8,7.5,2.8|a@15.5,6.5,2.8|a@12,10.5,2.8|b:M9.5 16h5l-1 5.5h-3z',
+  float: 'l:M12 4.5V2M12 17.5V22|a:M12 4.5a5 5 0 0 1 5 5c0 3-2.5 5.5-5 8-2.5-2.5-5-5-5-8a5 5 0 0 1 5-5z|b:M7.2 8.2h9.6a5 5 0 0 0-9.6 0z',
+  // interface
+  map: 'b:M3.5 6l5.5-2 6 2 5.5-2v14l-5.5 2-6-2-5.5 2z|l:M9 4v14M15 6v14',
+  pause: 'a:M7 5h3.4v14H7zM13.6 5H17v14h-3.4z',
+  bag: 'a:M5 9.5h14l1 9.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z|l:M8.5 9.5V7a3.5 3.5 0 0 1 7 0v2.5',
+  quest: 'b:M6 3.5h12v17l-6-3.5-6 3.5z|l:M9.5 8h5M9.5 11.5h5',
+  hero: 'a@12,8,4|a:M4.5 20.5c.6-4.4 3.6-7 7.5-7s6.9 2.6 7.5 7z',
+  star: 'a:M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5-5.8-3.1-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9z',
+  lamp: 'l:M12 2.5v3M9.5 21.5h5|a:M8 5.5h8l1.5 8.5-2 5.5h-7l-2-5.5z|b:M12 9c1.3 1.5 2 2.6 2 3.6a2 2 0 0 1-4 0c0-1 .7-2.1 2-3.6z',
+  chest: 'a:M3.5 11h17v8a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z|a:M3.5 11c0-3.6 2.4-6 5.5-6h6c3.1 0 5.5 2.4 5.5 6z|b:M10.5 9.5h3v4h-3z',
+  camp: 'l:M12 4V2|a:M12 4 21 19.5H3z|b:M12 11l3.5 8.5h-7z',
+  shrine: 'l:M12 5V2.8|a:M6 17c0-2 1-3 1-7a5 5 0 0 1 10 0c0 4 1 5 1 7z|l:M4.5 17h15|b@12,19.6,1.6',
+  boss: 'a:M4 8l4 3 4-6 4 6 4-3-1.5 10h-13z|k@9.5,14,1.1|k@14.5,14,1.1',
+  lock: 'l:M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5|a:M5.5 10.5h13V20h-13z',
+  check: 'o:M5 12.5l4.5 4.5L19 7.5|s:M5 12.5l4.5 4.5L19 7.5',
+  close: 'l:M6 6l12 12M18 6 6 18',
+  gear: 'o:M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1|a@12,12,6|b@12,12,2.4',
+  pot: 'a:M4.5 10h15v5.5A5.5 5.5 0 0 1 14 21h-4a5.5 5.5 0 0 1-5.5-5.5z|l:M3 10h18M9 6.5c-.7-1 .7-1.8 0-3M14 6.5c-.7-1 .7-1.8 0-3',
+  anvil: 'a:M3 7h14c2.5 0 4 1 4.5 2.5-2 .5-4 1.5-5 3.5v2h2v4h-12v-4h2v-2C8 11 5.5 9.5 3 9z',
+  loom: 's:M8.5 5.5v13M12 5.5v13M15.5 5.5v13|l:M5 3v18M19 3v18M5 5.5h14M5 18.5h14',
+  board: 'l:M7 16.5V21M17 16.5V21|a:M4 4.5h16v12H4z|b:M6.5 7h5v4h-5z|b:M13.5 8.5h4v5h-4z',
+  hand: 'a:M8 11V5.5a1.6 1.6 0 0 1 3.2 0V10h.6V4.2a1.6 1.6 0 0 1 3.2 0V10h.6V6a1.5 1.5 0 0 1 3 0v8.5c0 4-2.6 6.5-6.3 6.5-3 0-4.6-1.4-6.3-4.4L3.6 12.8c-.6-1.2.9-2.4 2-1.4z',
+  jump: 'a:M12 3.5l7.5 8h-4.2V14H8.7v-2.5H4.5zM8.7 16h6.6v2H8.7zM8.7 19.8h6.6v1.4H8.7z',
+  dash: 'a:M3 5l8 7-8 7zM12 5l8 7-8 7z',
+  drop: 'a:M12 21l-8-9h5V3h6v9h5z',
+  target: 'l@12,12,6.5|l:M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4|a@12,12,2',
+  save: 'a:M5 4h11l3 3v13H5z|b:M8 4h7v5H8z|b:M8 14h8v6H8z',
+  arrow: 'l:M9 5l7 7-7 7',
+  back: 'l:M15 5l-7 7 7 7',
+  // sky
+  clear: 'l:M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7|a@12,12,5',
+  moon: 'a:M19 14.5A8 8 0 0 1 9.5 5a8 8 0 1 0 9.5 9.5z',
+  rain: CLOUD + '|o:M9 17.5l-1 3M13 17.5l-1 3M17 17.5l-1 3|s:M9 17.5l-1 3M13 17.5l-1 3M17 17.5l-1 3',
+  storm: CLOUD + '|a:M12.5 13.5l-3 4.5h2.6l-1 3.5 4-5h-2.6l1-3z',
+  mist: 'l:M4 8h13M7 12h13M4 16h11M9 20h9',
+  ashfall: CLOUD + '|k@9,18.5,1|k@13,20,1|k@16.5,18,1',
+  snow: CLOUD + '|b@9,18.5,1.3|b@13,20.2,1.3|b@16.5,18,1.3',
+};
+const _glyphCache = {};
+function glyphMarkup(key) {
+  let m = _glyphCache[key];
+  if (m !== undefined) return m;
+  const src = GLYPHS[key];
+  if (!src) { _glyphCache[key] = null; return null; }
+  m = '';
+  const parts = src.split('|');
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i], colon = p.indexOf(':'), at = p.indexOf('@');
+    if (at > 0 && (colon < 0 || at < colon)) {
+      const v = p.slice(at + 1).split(',');
+      m += '<circle class="' + p.slice(0, at) + '" cx="' + v[0] + '" cy="' + v[1] + '" r="' + v[2] + '"/>';
+    } else m += '<path class="' + p.slice(0, colon) + '" d="' + p.slice(colon + 1) + '"/>';
+  }
+  _glyphCache[key] = m;
+  return m;
+}
+/**
+ * Inline SVG for an icon key. Unknown keys fall back to a gem in `color` carrying the first letter of `name`.
+ * color sets the main fill (CSS --ic). cls adds classes to the <svg>.
+ */
+function icon(key, color, name, cls) {
+  let m = glyphMarkup(key);
+  if (!m) {
+    const letter = esc(String(name || key || '?').trim().charAt(0).toUpperCase() || '?');
+    m = glyphMarkup('gem').replace(/<path class="l"[^>]*>/, '') +
+      '<text x="12" y="14.6" text-anchor="middle" class="t">' + letter + '</text>';
+  }
+  return '<svg class="ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true"' +
+    (color ? ' style="--ic:' + color + '"' : '') + '>' + m + '</svg>';
+}
+/** Icon for any inventory ref, coloured by rarity (elements keep their own colour). */
+function refIcon(ref, info) {
+  info = info || core.refInfo(ref);
+  const col = ELEMENTS[info.icon] ? ELEMENTS[info.icon].color : info.color;
+  return icon(info.icon, col, info.name);
+}
+
+const _portraitCache = {};
+/** A small original chibi head built from a MODEL SPEC (skin, hair, eyes) on a disc of the hero colour. */
+function portrait(model, bg, key) {
+  if (key && _portraitCache[key]) return _portraitCache[key];
+  const hair = (model && model.hair) || { color: '#6b4a3a', style: 'short' };
+  const skin = (model && model.skin) || '#ffe0c4';
+  const eye = (model && model.eyes && model.eyes.color) || '#2a2440';
+  const st = hair.style;
+  let back = '', front = '';
+  const hc = hair.color, ink = 'stroke="#2a2440" stroke-width="1.6" stroke-linejoin="round"';
+  if (st === 'spiky') {
+    back = '<path d="M8 28 5 17l6 2-2-10 8 5 2-10 6 8 6-7 1 10 8-3-4 9 6 1-5 8z" fill="' + hc + '" ' + ink + '/>';
+    front = '<path d="M12.5 25c1-8 5-12 11.5-12s10.5 4 11.5 12l-4.5-4-2.5 4-3.5-5-3 5-3.5-4.5z" fill="' + hc + '" ' + ink + '/>';
+  } else if (st === 'twintails') {
+    back = '<ellipse cx="7.5" cy="29" rx="5" ry="10" fill="' + hc + '" ' + ink + '/><ellipse cx="40.5" cy="29" rx="5" ry="10" fill="' + hc + '" ' + ink + '/>' +
+      '<circle cx="24" cy="22" r="14" fill="' + hc + '" ' + ink + '/>';
+    front = '<path d="M11.5 26c0-9 5-13.5 12.5-13.5S36.5 17 36.5 26c-3-1-5.5-3-7-6-2.5 3.5-9 6-18 6z" fill="' + hc + '" ' + ink + '/>';
+  } else if (st === 'messy' || st === 'curly') {
+    back = '<path d="M7 27c-3-6 0-11 3-12-1-5 5-9 9-6 3-4 10-3 11 1 5-1 9 4 7 9 3 3 2 8-1 10z" fill="' + hc + '" ' + ink + '/>';
+    front = '<path d="M12 26c0-8 4.5-12.5 12-12.5S36 18 36 26c-2.5 0-4-1.5-5-4-1 2.5-3 3.5-5 2-1.5 2.5-4.5 2.5-6 0-2 2-5 2.5-8 2z" fill="' + hc + '" ' + ink + '/>';
+  } else if (st === 'braid' || st === 'long' || st === 'ponytail') {
+    back = '<path d="M9.5 24c0-10 6-15 14.5-15s14.5 5 14.5 15v13h-6V26h-17v11h-6z" fill="' + hc + '" ' + ink + '/>' +
+      '<circle cx="38" cy="33" r="3.6" fill="' + hc + '" ' + ink + '/><circle cx="39" cy="39" r="3" fill="' + hc + '" ' + ink + '/>';
+    front = '<path d="M12 26c0-8 4.5-12.5 12-12.5S36 18 36 26c-6-1-10-4-12-8-1.5 4-5.5 7-12 8z" fill="' + hc + '" ' + ink + '/>';
+  } else if (st === 'bald') {
+    back = ''; front = '';
+  } else { // bob, bun, short and anything else
+    back = '<circle cx="24" cy="23" r="15" fill="' + hc + '" ' + ink + '/>' +
+      (st === 'bun' ? '<circle cx="24" cy="7.5" r="5" fill="' + hc + '" ' + ink + '/>' : '');
+    front = '<path d="M12 26c0-8 4.5-12.5 12-12.5S36 18 36 26c-4-1-7-3-9-6-3 3.5-8 5.5-15 6z" fill="' + hc + '" ' + ink + '/>';
+  }
+  const ahoge = hair.ahoge ? '<path d="M24 12c-1-5 2-8 6-8-2 2-2.5 4-2 7z" fill="' + hc + '" ' + ink + '/>' : '';
+  const svg = ('<svg class="portrait" viewBox="0 0 48 48" aria-hidden="true">' +
+    '<circle cx="24" cy="24" r="23" fill="' + (bg || '#ffc83a') + '"/>' +
+    '<circle cx="24" cy="24" r="23" fill="url(#lr-pg)"/>' + back +
+    '<ellipse cx="24" cy="28" rx="11.5" ry="11" fill="' + skin + '" ' + ink + '/>' + front + ahoge +
+    '<ellipse cx="19.3" cy="29.5" rx="2.2" ry="2.9" fill="' + eye + '" stroke="#2a2440" stroke-width="1.2"/>' +
+    '<ellipse cx="28.7" cy="29.5" rx="2.2" ry="2.9" fill="' + eye + '" stroke="#2a2440" stroke-width="1.2"/>' +
+    '<circle cx="20" cy="28.6" r=".8" fill="#fff"/><circle cx="29.4" cy="28.6" r=".8" fill="#fff"/>' +
+    '<path d="M21.8 34.6c1.4 1.2 3 1.2 4.4 0" fill="none" stroke="#2a2440" stroke-width="1.3" stroke-linecap="round"/>' +
+    '<ellipse cx="16.5" cy="33" rx="2" ry="1.1" fill="#ff8fb0" opacity=".55"/><ellipse cx="31.5" cy="33" rx="2" ry="1.1" fill="#ff8fb0" opacity=".55"/>' +
+    '</svg>');
+  if (key) _portraitCache[key] = svg;
+  return svg;
+}
+/** The hero's picture taken from its real model; the drawn head stands in until there is one. */
+const heroPortrait = (id) => { const f = faceOf(id); return f ? '<img class="portrait" src="' + f + '" alt="" draggable="false">' : portrait(HEROES[id].model, HEROES[id].colors.primary, 'h_' + id).replace('<svg ', '<svg data-face="' + id + '" '); };
+onFace((id) => { for (const n of document.querySelectorAll('svg[data-face="' + id + '"]')) n.outerHTML = heroPortrait(id); });
+
+// -----------------------------------------------------------------------------
+// 3. SHARED UI STATE, TOASTS, ITEM FEED, BANNERS
+// -----------------------------------------------------------------------------
+const ui = {
+  root: null, built: false,
+  clock: 0,                // seconds of UI time (keeps running in menus, unlike G.time.now)
+  frame: 0,
+  hasSave: false,
+  touchSeen: false, touchOn: false, device: 'kbm',
+  vw: 1280, vh: 720,
+  L: {},                   // layers: fx, hud, world, dialogue, menu, title, death, modal
+  lastCancelAt: -1,
+};
+
+// ---- toasts (queue, at most 4 on screen) ----
+const TOAST_LIFE = { info: 3.2, reward: 3.6, warn: 2.8, quest: 4.2 };
+const TOAST_ICON = { info: 'lamp', reward: 'starseed', quest: 'quest' };
+const toastQueue = [];
+const toastLive = [];
+let toastBox = null, narrBox = null, narrT = 0;
+
+/** Show a short message. kind: 'info' | 'reward' | 'warn' | 'quest' | 'area' (area = narration ribbon). */
+export function toast(text, kind = 'info', iconKey) {
+  if (!text || !HAS_DOM) return;
+  text = String(text);
+  if (kind === 'area') { showNarration(text); return; }
+  if (!TOAST_LIFE[kind]) kind = 'info';
+  for (let i = 0; i < toastLive.length; i++) {
+    if (toastLive[i].text === text) { toastLive[i].t = TOAST_LIFE[kind]; retrigger(toastLive[i].el, 'bump'); return; }
+  }
+  for (let i = 0; i < toastQueue.length; i++) if (toastQueue[i].text === text) return;
+  if (toastQueue.length >= 8) toastQueue.shift();
+  toastQueue.push({ text, kind, icon: iconKey || null });
+}
+function updateToasts(dt) {
+  if (!toastBox) return;
+  for (let i = toastLive.length - 1; i >= 0; i--) {
+    const t = toastLive[i];
+    t.t -= dt;
+    if (t.t <= 0 && !t.out) { t.out = true; t.el.classList.add('out'); }
+    if (t.t <= -0.24) { t.el.remove(); toastLive.splice(i, 1); }
+  }
+  const room = areaT > 0 || fanT > 0 ? 1 : 4;   // leave the middle to an area banner or a fanfare
+  while (toastLive.length < room && toastQueue.length) {
+    const q = toastQueue.shift();
+    const ic = q.kind === 'warn' ? '<span class="toast-bang">!</span>' : icon(q.icon || TOAST_ICON[q.kind] || 'lamp', null, q.icon);
+    const n = el('div', 'toast k-' + q.kind, ic + '<span>' + esc(q.text) + '</span>');
+    toastBox.appendChild(n);
+    toastLive.push({ el: n, t: TOAST_LIFE[q.kind], text: q.text, out: false });
+  }
+  if (narrT > 0) { narrT -= dt; if (narrT <= 0) narrBox.classList.remove('on'); }
+}
+/** Story ribbon near the bottom (boss lines and other 'area' toasts). */
+function showNarration(text) {
+  if (!narrBox) return;
+  let who = '', body = text;
+  const m = /^([A-Z][A-Z' ]{2,24}):\s*(.+)$/.exec(text);   // "NOCTYRA: ..." style lines get a name plate
+  if (m) { who = m[1].charAt(0) + m[1].slice(1).toLowerCase(); body = m[2]; }
+  narrBox.innerHTML = (who ? '<b>' + esc(who) + '</b>' : '') + '<span>' + esc(body) + '</span>';
+  retrigger(narrBox, 'on');
+  narrT = clamp(2.6 + body.length * 0.045, 3.5, 8);
+}
+
+// ---- item-gained feed ----
+const FEED_MAX = 5, FEED_LIFE = 3.6;
+const feed = [];                 // { ref, count, t, el, countEl }
+let feedBox = null;
+function pushFeed(ref, count, name, rarity) {
+  if (!feedBox) return;
+  for (let i = 0; i < feed.length; i++) {
+    if (feed[i].ref === ref && feed[i].t > 0.3) {
+      feed[i].count += count; feed[i].t = FEED_LIFE;
+      setTxt(feed[i].countEl, '×' + fmtInt(feed[i].count));
+      retrigger(feed[i].el, 'bump');
+      return;
+    }
+  }
+  if (feed.length >= FEED_MAX) { const old = feed.shift(); old.el.remove(); }
+  const info = core.refInfo(ref);
+  const n = el('div', 'feed-row', '<span class="feed-ic" style="--rc:' + rarityColor(rarity || info.rarity) + '">' + refIcon(ref, info) +
+    '</span><span class="feed-nm">' + esc(name || info.name) + '</span><span class="feed-ct">×' + fmtInt(count) + '</span>');
+  feedBox.appendChild(n);
+  feed.push({ ref, count, t: FEED_LIFE, el: n, countEl: n.lastChild, out: false });
+}
+function updateFeed(dt) {
+  for (let i = feed.length - 1; i >= 0; i--) {
+    const f = feed[i];
+    f.t -= dt;
+    if (f.t <= 0.25 && !f.out) { f.out = true; f.el.classList.add('out'); }
+    if (f.t <= 0) { f.el.remove(); feed.splice(i, 1); }
+  }
+}
+
+// ---- area banner + fanfares (one at a time, queued) ----
+let areaBox = null, areaT = 0;
+let areaNext = null;               // banner waiting for a fanfare to leave the same spot on screen
+function showArea(name, subtitle) {
+  if (!areaBox) return;
+  if (fanT > 0 || toastLive.length > 1) { areaNext = { name, subtitle }; return; }
+  areaNext = null;
+  areaBox.innerHTML = '<svg class="area-line" viewBox="0 0 240 14" aria-hidden="true"><path d="M2 7h78l8-5 8 10 8-10 8 10 8-5h118"/><circle cx="2" cy="7" r="2"/><circle cx="120" cy="7" r="3"/><circle cx="238" cy="7" r="2"/></svg>' +
+    '<div class="area-name">' + esc(name) + '</div>' + (subtitle ? '<div class="area-sub">' + esc(subtitle) + '</div>' : '');
+  retrigger(areaBox, 'on');
+  areaT = 4.2;
+}
+const fanfareQueue = [];
+let fanBox = null, fanT = 0;
+/** Big centre-top announcement. kind: 'level' | 'quest' | 'hero' | 'boss' | 'shrine'. rewards = html string (optional). */
+function fanfare(kind, title, sub, iconKey, color, rewards) {
+  if (kind === 'level') {                                // merge party level-ups: one card, each hero's latest level
+    const who = sub.slice(0, sub.indexOf(' Lv '));
+    const open = fanfareQueue.find((f) => f.kind === 'level');
+    if (open) { open.levels[who] = sub; open.sub = Object.values(open.levels).join(' · '); return; }
+    fanfareQueue.push({ kind, title, sub, icon: iconKey, color, rewards: '', levels: { [who]: sub } });
+    return;
+  }
+  if (fanfareQueue.length > 5) fanfareQueue.shift();
+  fanfareQueue.push({ kind, title, sub, icon: iconKey, color, rewards: rewards || '' });
+}
+function updateBanners(dt) {
+  if (areaT > 0) { areaT -= dt; if (areaT <= 0) areaBox.classList.remove('on'); }
+  if (fanT > 0) { fanT -= dt; if (fanT <= 0) fanBox.classList.remove('on'); }
+  if (areaNext && fanT <= 0 && !fanfareQueue.length && toastLive.length < 2) showArea(areaNext.name, areaNext.subtitle);
+  if (fanT <= -0.3 && areaT <= 0 && fanfareQueue.length && fanBox) {
+    const f = fanfareQueue.shift();
+    fanBox.className = 'hud-fanfare k-' + f.kind;
+    fanBox.innerHTML = '<div class="fan-ic">' + icon(f.icon || 'star', f.color || null) + '</div><div class="fan-txt"><div class="fan-title">' + esc(f.title) +
+      '</div><div class="fan-sub">' + esc(f.sub || '') + '</div>' + (f.rewards ? '<div class="fan-rw">' + f.rewards + '</div>' : '') + '</div>';
+    retrigger(fanBox, 'on');
+    fanT = f.kind === 'quest' ? 5 : 3.4;
+  } else if (fanT <= 0 && fanT > -1) fanT -= dt;
+}
+/** Compact reward chips: [[ref, n], ...] plus xp / glint / starseeds from a quest reward object. */
+function rewardChips(rw) {
+  if (!rw) return '';
+  let h = '';
+  if (rw.xp) h += '<span class="chip">' + icon('buff', 'var(--xp)') + fmtInt(rw.xp) + ' XP</span>';
+  if (rw.glint) h += '<span class="chip">' + icon('glint', 'var(--gold)') + fmtInt(rw.glint) + '</span>';
+  if (rw.starseeds) h += '<span class="chip">' + icon('starseed', '#c9b8ff') + fmtInt(rw.starseeds) + '</span>';
+  const items = rw.items || [];
+  for (let i = 0; i < items.length; i++) {
+    const info = core.refInfo(items[i][0]);
+    h += '<span class="chip" title="' + esc(info.name) + '" style="--rc:' + info.color + '">' + refIcon(items[i][0], info) + esc(info.name) + (items[i][1] > 1 ? ' ×' + items[i][1] : '') + '</span>';
+  }
+  return h;
+}
+
+// -----------------------------------------------------------------------------
+// 4. HUD: BUILD
+// -----------------------------------------------------------------------------
+const hud = {
+  chips: [], members: [], maxHp: {}, dirty: true,
+  slowT: 0, trackSig: '', buffSig: '', hintSig: '', purseSig: '', skySig: '',
+  flash: { t: 0, dur: 0, alpha: 0 }, comboShown: 0, focusRef: null, focusSig: '',
+  bossPhases: 0, fpsT: 0, fpsN: 0, lowHp: 0, denyT: 0, shrineT: 0, saveT: 0,
+  beacon: { has: false, x: 0, y: 0, z: 0, label: '' },
+};
+const RING_SK = 2 * Math.PI * 17, RING_ST = 2 * Math.PI * 15;
+const HUD_BTNS = [['map', 'map', 'M', 'Map'], ['character', 'hero', 'C', 'Heroes'], ['inventory', 'bag', 'B', 'Satchel'],
+  ['quests', 'quest', 'J', 'Journal'], ['pause', 'pause', 'Esc', 'Pause']];
+
+function buildHud() {
+  const L = ui.L.hud;
+  let btns = '';
+  for (const b of HUD_BTNS) btns += '<button class="hbtn" data-menu="' + b[0] + '" title="' + b[3] + ' (' + b[2] + ')">' + icon(b[1], 'var(--gold)') + '<kbd>' + b[2] + '</kbd></button>';
+  L.innerHTML =
+    '<div class="hud-tl">' +
+      '<div class="party"><svg class="party-line" viewBox="0 0 200 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 3C50 9 150 9 200 3"/></svg><div class="party-chips"></div></div>' +
+      '<div class="vital"><div class="vital-top"><span class="vital-el"></span><span class="vital-name"></span><span class="vital-lv"></span></div>' +
+        '<div class="vital-bar"><i class="vital-hp"></i><i class="vital-ward"></i><span class="vital-num"></span></div>' +
+        '<div class="vital-xp"><i></i></div><div class="buffs"></div></div>' +
+      '<div class="tracker"></div>' +
+    '</div>' +
+    '<div class="hud-tr">' +
+      '<div class="hud-btns">' + btns + '</div>' +
+      '<div class="mini" title="Map (M)"><div class="mini-clip"><div class="mini-map"></div><canvas class="mini-fx"></canvas></div>' +
+        '<div class="mini-ring"></div><div class="mini-n"><b>N</b></div></div>' +
+      '<div class="sky-chip"><span class="sky-ic"></span><span class="sky-time"></span><span class="sky-wx"></span></div>' +
+      '<div class="purse"><span class="chip">' + icon('glint', 'var(--gold)') + '<b class="p-glint">0</b></span>' +
+        '<span class="chip">' + icon('starseed', '#c9b8ff') + '<b class="p-seeds">0</b></span>' +
+        '<span class="chip">' + icon('shard', '#7f8fff') + '<b class="p-shards">0</b></span></div>' +
+    '</div>' +
+    '<div class="hud-tc">' +
+      '<div class="boss"><div class="boss-head"><span class="boss-name"></span><span class="boss-title"></span></div>' +
+        '<div class="boss-bar"><i class="boss-hp"></i><i class="boss-sh"></i></div><div class="boss-pips"></div></div>' +
+      '<div class="shrine-chip"></div>' +
+    '</div>' +
+    '<div class="hud-area"></div><div class="hud-fanfare"></div><div class="hud-feed"></div>' +
+    '<div class="hud-combo"><b>0</b><span>hits</span></div>' +
+    '<div class="hud-narr"></div>' +
+    '<button class="hud-prompt"><kbd>F</kbd><span class="pr-verb"></span><span class="pr-label"></span></button>' +
+    '<div class="hud-hints"></div>' +
+    '<div class="hud-br">' +
+      '<div class="sk-deny"></div>' +
+      skillButton('skill', 'E') + skillButton('ult', 'Q') +
+      '<button class="tb tb-attack" data-vb="attack">' + icon('sword', '#fff8ea') + '</button>' +
+      '<button class="tb tb-jump" data-vb="jump">' + icon('jump', '#fff8ea') + '</button>' +
+      '<button class="tb tb-dash" data-vb="sprint">' + icon('dash', '#fff8ea') + '</button>' +
+      '<button class="tb tb-lock" data-vb="lockOn">' + icon('target', '#fff8ea') + '</button>' +
+      '<button class="tb tb-drop" data-vb="drop">' + icon('drop', '#fff8ea') + '</button>' +
+    '</div>' +
+    '<div class="stick-zone"><div class="stick"><i class="stick-knob"></i></div></div>' +
+    '<div class="hud-fps"></div><div class="hud-save">' + icon('save', 'var(--gold)') + '<span>Saved</span></div>';
+
+  const q = (s) => L.querySelector(s);
+  hud.chipBox = q('.party-chips');
+  hud.vName = q('.vital-name'); hud.vLv = q('.vital-lv'); hud.vEl = q('.vital-el');
+  hud.vHp = q('.vital-hp'); hud.vWard = q('.vital-ward'); hud.vNum = q('.vital-num'); hud.vXp = q('.vital-xp i');
+  hud.buffs = q('.buffs'); hud.tracker = q('.tracker');
+  hud.mini = q('.mini'); hud.miniMap = q('.mini-map'); hud.miniFx = q('.mini-fx'); hud.miniN = q('.mini-n');
+  hud.skyIc = q('.sky-ic'); hud.skyTime = q('.sky-time'); hud.skyWx = q('.sky-wx');
+  hud.pGlint = q('.p-glint'); hud.pSeeds = q('.p-seeds'); hud.pShards = q('.p-shards');
+  hud.boss = q('.boss'); hud.bossName = q('.boss-name'); hud.bossTitle = q('.boss-title');
+  hud.bossHp = q('.boss-hp'); hud.bossSh = q('.boss-sh'); hud.bossPips = q('.boss-pips');
+  hud.shrine = q('.shrine-chip');
+  areaBox = q('.hud-area'); fanBox = q('.hud-fanfare'); feedBox = q('.hud-feed'); narrBox = q('.hud-narr');
+  hud.combo = q('.hud-combo'); hud.comboN = q('.hud-combo b');
+  hud.prompt = q('.hud-prompt'); hud.prKey = q('.hud-prompt kbd'); hud.prVerb = q('.pr-verb'); hud.prLabel = q('.pr-label');
+  hud.hints = q('.hud-hints'); hud.br = q('.hud-br'); hud.deny = q('.sk-deny');
+  hud.skill = skillRefs(q('.sk-skill')); hud.ult = skillRefs(q('.sk-ult'));
+  hud.tbDrop = q('.tb-drop');
+  hud.stickZone = q('.stick-zone'); hud.stick = q('.stick'); hud.knob = q('.stick-knob');
+  hud.fps = q('.hud-fps'); hud.save = q('.hud-save');
+  setShow(hud.boss, false);
+
+  // HUD buttons: clicking is a user gesture, so menus open directly (not via the intent queue)
+  L.querySelector('.hud-btns').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-menu]');
+    if (b && G.mode === 'play') { click(); openMenu(b.dataset.menu); }
+  });
+  hud.mini.addEventListener('click', () => { if (G.mode === 'play') { click(); openMenu('map'); } });
+  // interaction prompt doubles as a button (mouse without pointer lock, touch)
+  bindVirtual(hud.prompt, 'interact');
+  hud.br.querySelectorAll('[data-vb]').forEach((b) => bindVirtual(b, b.dataset.vb));
+  hud.chipBox.addEventListener('pointerdown', (e) => {
+    const c = e.target.closest('.pchip');
+    if (!c || G.mode !== 'play') return;
+    e.preventDefault();
+    const n = 'switch' + (+c.dataset.i + 1);
+    call('input', 'setVirtualButton', n, true); call('input', 'setVirtualButton', n, false);
+  });
+  buildWorldLayer();
+  bindStick();
+}
+function skillButton(which, key) {
+  return '<button class="sk sk-' + which + '" data-vb="' + which + '"><span class="sk-fill"><i></i></span><span class="sk-ic"></span>' +
+    '<svg class="sk-ring" viewBox="0 0 40 40" aria-hidden="true"><circle class="bg" cx="20" cy="20" r="17"/><circle class="cd" cx="20" cy="20" r="17" stroke-dasharray="' +
+    RING_SK.toFixed(2) + '" stroke-dashoffset="' + RING_SK.toFixed(2) + '"/></svg><span class="sk-cd"></span><kbd>' + key + '</kbd></button>';
+}
+function skillRefs(n) {
+  return { el: n, fill: n.querySelector('.sk-fill i'), ic: n.querySelector('.sk-ic'), cd: n.querySelector('.cd'), txt: n.querySelector('.sk-cd'), key: n.querySelector('kbd'), hero: null };
+}
+/** Wire an element to a virtual input button: down while pressed (mouse, pen or finger). */
+function bindVirtual(node, name) {
+  const up = (e) => {
+    if (node._vbDown) { node._vbDown = false; node.classList.remove('down'); call('input', 'setVirtualButton', name, false); }
+    if (e && e.pointerId !== undefined) { try { node.releasePointerCapture(e.pointerId); } catch (err) { /* not captured */ } }
+  };
+  node.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (G.mode !== 'play' && G.mode !== 'dialogue') return;
+    node._vbDown = true; node.classList.add('down');
+    try { node.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
+    call('input', 'setVirtualButton', name, true);
+  });
+  node.addEventListener('pointerup', up);
+  node.addEventListener('pointercancel', up);
+  node.addEventListener('lostpointercapture', up);
+  node.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+/** (Re)build the party chips when the member list changed. */
+function rebuildParty() {
+  const m = G.party.members;
+  hud.members.length = 0; hud.chips.length = 0;
+  let h = '';
+  for (let i = 0; i < m.length; i++) {
+    const def = HEROES[m[i]];
+    hud.members.push(m[i]);
+    h += '<button class="pchip" data-i="' + i + '" style="--hc:' + def.colors.ui + '"><span class="pchip-port">' + heroPortrait(m[i]) +
+      '<i class="pchip-cd"></i></span><span class="pchip-el">' + icon(def.element, elemColor(def.element)) + '</span>' +
+      '<kbd>' + (i + 1) + '</kbd><span class="pchip-hp"><i></i></span><span class="pchip-en"><i></i></span></button>';
+  }
+  hud.chipBox.innerHTML = h;
+  const nodes = hud.chipBox.children;
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    hud.chips.push({ el: n, hp: n.querySelector('.pchip-hp i'), en: n.querySelector('.pchip-en i'), cd: n.querySelector('.pchip-cd') });
+  }
+  hud.skill.hero = null; hud.ult.hero = null; hud.vHero = null;
+  hud.dirty = true;
+}
+function partyChanged() {
+  const m = G.party.members;
+  if (m.length !== hud.members.length) return true;
+  for (let i = 0; i < m.length; i++) if (m[i] !== hud.members[i]) return true;
+  return false;
+}
+
+// -----------------------------------------------------------------------------
+// 5. HUD: PER-FRAME UPDATE, MINIMAP
+// -----------------------------------------------------------------------------
+const _cd = { skill: 0, skillMax: 1, ult: 0, ultMax: 1, energy: 0, energyMax: 1 };
+const q200 = (v) => Math.round(clamp01(v) * 200) / 200;
+const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
+
+/** Human label for a quest / commission objective. */
+function objLabel(o) {
+  switch (o.type) {
+    case 'talk': return 'Speak with ' + (NPCS[o.npc] ? NPCS[o.npc].name : 'someone');
+    case 'reach': return 'Reach ' + (o.label || 'the marked place');
+    case 'clearCamp': return 'Clear ' + (CAMP_MAP[o.camp] ? CAMP_MAP[o.camp].name : 'the camp');
+    case 'clearCamps': return 'Clear enemy camps';
+    case 'kill': {
+      const d = o.def ? core.enemyDef(o.def) : null;
+      return 'Defeat ' + (d ? d.name : o.tag ? cap(o.tag) + ' foes' : o.elite ? 'elite foes' : 'foes');
+    }
+    case 'boss': return 'Defeat ' + (BOSSES[o.boss] ? BOSSES[o.boss].name : 'the boss');
+    case 'collect': return 'Gather ' + (ITEMS[o.item] ? ITEMS[o.item].name : o.item);
+    case 'activate': return 'Light the ' + (WAYPOINT_MAP[o.waypoint] ? WAYPOINT_MAP[o.waypoint].name : 'Waylamp');
+    case 'shrine': return 'Solve the ' + (SHRINE_MAP[o.shrine] ? SHRINE_MAP[o.shrine].name : 'shrine');
+    case 'interact': return QUEST_OBJECT_MAP[o.target] ? QUEST_OBJECT_MAP[o.target].prompt + ': ' + QUEST_OBJECT_MAP[o.target].name : 'Investigate';
+    case 'cook': return 'Cook ' + (o.recipe && RECIPES[o.recipe] ? ITEMS[RECIPES[o.recipe].result[0]].name : 'dishes');
+    case 'upgradeWeapon': return 'Upgrade a weapon at the forge';
+    case 'starcall': return 'Make a Star Call at the Starwell';
+    case 'shards': return 'Collect Hollow Shards';
+    case 'loom': return 'Raise the Skyloom to level ' + o.level;
+    case 'chests': return 'Open chests';
+    default: return 'Objective';
+  }
+}
+/** Current count of objective i (quest progress record `a` may be missing for commissions: pass prog directly). */
+function objProgress(prog, o) {
+  const max = core.objectiveTarget(o);
+  let cur = +prog || 0;
+  const w = G.world;
+  switch (o.type) {
+    case 'collect': cur = Math.max(cur, core.itemCount(o.item)); break;
+    case 'activate': if (w.waypoints[o.waypoint]) cur = max; break;
+    case 'shrine': if (w.shrines[o.shrine]) cur = max; break;
+    case 'shards': cur = Math.max(cur, w.shardsTotal); break;
+    case 'loom': cur = Math.max(cur, w.loomLevel); break;
+    case 'interact': if (w.questObjects[o.target]) cur = max; break;
+    default: break;
+  }
+  return Math.min(cur, max);
+}
+
+function updSkill(ref, cd, max, usable) {
+  const frac = cd > 0 && max > 0 ? clamp01(cd / max) : 0;
+  setDash(ref.cd, (RING_SK * (1 - frac)).toFixed(1));
+  setTxt(ref.txt, cd > 0 ? (cd >= 9.95 ? String(Math.ceil(cd)) : cd.toFixed(1)) : '');
+  setCls(ref.el, 'cooling', cd > 0);
+  setCls(ref.el, 'ready', cd <= 0 && usable);
+}
+
+function updateHud(dt) {
+  const p = G.player;
+  if (partyChanged()) rebuildParty();
+  const heroId = core.activeHeroId(), hero = G.party.heroes[heroId], def = HEROES[heroId];
+  if (!hero || !def) return;
+
+  if (hud.vHero !== heroId) {       // active hero changed: swap names, icons, colours (rare)
+    hud.vHero = heroId;
+    const ec = elemColor(def.element);
+    setTxt(hud.vName, def.name);
+    hud.vEl.innerHTML = icon(def.element, ec);
+    hud.skill.ic.innerHTML = icon(def.weaponType, ec);
+    hud.ult.ic.innerHTML = icon(def.element, ec);
+    hud.br.style.setProperty('--ec', ec);
+    hud.skill.el.title = def.skill.name; hud.ult.el.title = def.ult.name;
+    hud.dirty = true;
+  }
+  hud.slowT -= dt;
+  if (hud.slowT <= 0 || hud.dirty) { hud.slowT = 0.2; hud.dirty = false; refreshSlow(heroId, hero, def); }
+
+  // --- party chips
+  for (let i = 0; i < hud.chips.length; i++) {
+    const id = hud.members[i], h = G.party.heroes[id], c = hud.chips[i];
+    if (!h) continue;
+    const cost = HEROES[id].ult.cost, active = i === G.party.active;
+    setTx(c.hp, 'scaleX(' + q200(h.hp / (hud.maxHp[id] || 1)) + ')');
+    setTx(c.en, 'scaleY(' + q200(h.energy / cost) + ')');
+    setCls(c.el, 'full', h.energy >= cost);
+    setCls(c.el, 'active', active);
+    setCls(c.el, 'down', h.hp <= 0);
+    setTx(c.cd, 'scaleY(' + (active ? 0 : q200(p.switchCdT / C.SWITCH_CD)) + ')');
+  }
+
+  // --- active hero vitals
+  const mh = hud.maxHp[heroId] || 1, hpFrac = clamp01(hero.hp / mh);
+  setTx(hud.vHp, 'scaleX(' + q200(hpFrac) + ')');
+  setCls(hud.vHp, 'low', hpFrac < 0.3);
+  const hpInt = Math.max(0, Math.ceil(hero.hp));
+  if (hud.hpInt !== hpInt || hud.hpMax !== mh) { hud.hpInt = hpInt; hud.hpMax = mh; setTxt(hud.vNum, fmtInt(hpInt) + ' / ' + fmtInt(mh)); }
+  const sh = G.partyFx.shield;
+  if (sh && sh.hp > 0) { setOp(hud.vWard, 1); setTx(hud.vWard, 'scaleX(' + q200(sh.hp / (sh.maxHp || sh.hp)) + ')'); }
+  else setOp(hud.vWard, 0);
+
+  // --- skill / ultimate buttons
+  let ci = call('combat', 'cooldownInfo', heroId, _cd);
+  if (!ci) { ci = _cd; ci.skill = hero.skillCd; ci.skillMax = def.skill.cd; ci.ult = hero.ultCd; ci.ultMax = def.ult.cd; ci.energy = hero.energy; ci.energyMax = def.ult.cost; }
+  updSkill(hud.skill, ci.skill, ci.skillMax, true);
+  updSkill(hud.ult, ci.ult, ci.ultMax, ci.energy >= ci.energyMax);
+  setTx(hud.ult.fill, 'scaleY(' + q200(ci.energy / (ci.energyMax || 1)) + ')');
+  if (hud.denyT > 0) { hud.denyT -= dt; if (hud.denyT <= 0) hud.deny.classList.remove('on'); }
+
+  // --- low-HP vignette + screen flash (opacity only)
+  const low = hero.hp > 0 && hpFrac < 0.3 ? 0.4 + 0.22 * Math.sin(ui.clock * 5.2) : 0;
+  setOp(ui.L.lowhp, Math.round(low * 40) / 40);
+
+  // --- combo counter
+  const hits = G.combat.hits | 0;
+  if (hits >= 2) {
+    if (hits !== hud.comboShown) { hud.comboShown = hits; setTxt(hud.comboN, String(hits)); retrigger(hud.combo, 'pop'); }
+    setCls(hud.combo, 'on', true);
+  } else { hud.comboShown = 0; setCls(hud.combo, 'on', false); }
+
+  // --- interaction prompt
+  const f = G.mode === 'play' ? G.focus : null;
+  if (f) {
+    if (hud.focusRef !== f || hud.focusSig !== f.prompt + f.label) {
+      hud.focusRef = f; hud.focusSig = f.prompt + f.label;
+      setTxt(hud.prVerb, f.prompt || 'Use'); setTxt(hud.prLabel, f.label || '');
+    }
+    setCls(hud.prompt, 'on', true);
+  } else setCls(hud.prompt, 'on', false);
+
+  // --- boss bar
+  const b = G.boss;
+  if (b.active && b.enemy) {
+    if (!hud.bossOn || hud.bossId !== b.id) setupBossBar();
+    const e = b.enemy;
+    setTx(hud.bossHp, 'scaleX(' + q200(e.hp / (e.maxHp || 1)) + ')');
+    if (e.shield && e.shield.hp > 0) { setOp(hud.bossSh, 1); setTx(hud.bossSh, 'scaleX(' + q200(e.shield.hp / (e.shield.maxHp || 1)) + ')'); setBg(hud.bossSh, elemColor(e.shield.element)); }
+    else setOp(hud.bossSh, 0);
+    if (hud.bossPhase !== b.phase) setBossPhase(b.phase);
+  } else if (hud.bossOn) { hud.bossOn = false; setShow(hud.boss, false); }
+
+  if (hud.shrineT > 0) { hud.shrineT -= dt; if (hud.shrineT <= 0) hud.shrine.classList.remove('on'); }
+  updateMinimap();
+}
+
+function setupBossBar() {
+  const b = G.boss, def = BOSSES[b.id];
+  hud.bossOn = true; hud.bossId = b.id; hud.bossPhase = -1;
+  setTxt(hud.bossName, b.name || (def ? def.name : 'Boss'));
+  const n = def && def.phases ? def.phases.length : 1;
+  let h = '';
+  for (let i = 0; i < n; i++) h += '<i></i>';
+  hud.bossPips.innerHTML = h;
+  setShow(hud.boss, true);
+  retrigger(hud.boss, 'in');
+  setBossPhase(b.phase);
+}
+function setBossPhase(phase) {
+  const b = G.boss, def = BOSSES[b.id];
+  hud.bossPhase = phase;
+  const idx = clamp(phase | 0, 0, 9), ph = def && def.phases ? def.phases[idx] : null;
+  setTxt(hud.bossTitle, (b.title || (def ? def.title : '')) + (ph && ph.name ? ' · ' + ph.name : ''));
+  const pips = hud.bossPips.children;
+  for (let i = 0; i < pips.length; i++) pips[i].className = i < idx ? 'past' : i === idx ? 'now' : '';
+}
+
+/** 5 Hz refresh of everything that changes slowly or is costly to compute. */
+function refreshSlow(heroId, hero, def) {
+  for (let i = 0; i < hud.members.length; i++) hud.maxHp[hud.members[i]] = core.heroStats(hud.members[i]).maxHp;
+  setTxt(hud.vLv, 'Lv ' + hero.level);
+  setTx(hud.vXp, 'scaleX(' + (hero.level >= LEVELS.maxHero ? 1 : q200(hero.xp / core.xpToNext(hero.level))) + ')');
+
+  // purse
+  const inv = G.inv;
+  setTxt(hud.pGlint, fmtInt(inv.glint)); setTxt(hud.pSeeds, fmtInt(inv.starseeds)); setTxt(hud.pShards, fmtInt(inv.shards));
+
+  // clock + weather
+  const wx = WEATHER[G.env.weather] || WEATHER.clear;
+  const night = G.time.phase === 'night';
+  const wic = wx.id === 'clear' && night ? 'moon' : wx.id;
+  if (hud.skySig !== wic) { hud.skySig = wic; hud.skyIc.innerHTML = icon(wic, wic === 'moon' ? '#e9e2ff' : wic === 'clear' ? 'var(--gold)' : '#7fd8ff'); }
+  setTxt(hud.skyTime, fmtClock(G.time.hours));
+  setTxt(hud.skyWx, 'Day ' + G.time.day + ' · ' + (wx.id === 'clear' && night ? 'Starlit' : wx.name));
+
+  refreshBuffs(heroId);
+  refreshTracker();
+  refreshHints();
+  setCls(hud.tbDrop, 'show', G.player.state === 'climb' || G.player.state === 'glide');
+  if (!hud.mapReady) ensureMiniMap();
+}
+
+function refreshBuffs(heroId) {
+  const fx = G.partyFx;
+  let sig = '';
+  const inf = fx.infuse && fx.infuse[heroId];
+  if (inf && inf.t > 0) sig += 'i' + inf.element + ',';
+  for (let i = 0; i < fx.buffs.length; i++) if (!fx.buffs[i].heroId || fx.buffs[i].heroId === heroId) sig += 'b' + fx.buffs[i].id + ',';
+  for (const id in fx.statuses) if (fx.statuses[id] && fx.statuses[id].t > 0) sig += 's' + id + ',';
+  if (sig !== hud.buffSig) {
+    hud.buffSig = sig;
+    let h = '';
+    if (inf && inf.t > 0) h += '<span class="buff" title="Blade infused with ' + esc(ELEMENTS[inf.element] ? ELEMENTS[inf.element].name : '') + '">' + icon(inf.element, elemColor(inf.element)) + '<b data-k="i"></b></span>';
+    for (let i = 0; i < fx.buffs.length; i++) {
+      const bf = fx.buffs[i];
+      if (bf.heroId && bf.heroId !== heroId) continue;
+      h += '<span class="buff" title="' + esc(bf.name + ': ' + statLine(bf.stats)) + '">' + icon(bf.icon || 'buff', 'var(--ok)', bf.name) + '<b data-k="b' + i + '"></b></span>';
+    }
+    for (const id in fx.statuses) {
+      if (!fx.statuses[id] || fx.statuses[id].t <= 0) continue;
+      const st = STATUSES[id] || { name: id, icon: 'none', color: '#fff' };
+      h += '<span class="buff bad" title="' + esc(st.name) + '">' + icon(st.icon, st.color, st.name) + '<b data-k="s' + id + '"></b></span>';
+    }
+    hud.buffs.innerHTML = h;
+    hud.buffTimers = hud.buffs.querySelectorAll('b');
+  }
+  const tm = hud.buffTimers;
+  if (!tm) return;
+  for (let i = 0; i < tm.length; i++) {
+    const k = tm[i].dataset.k, c0 = k.charAt(0);
+    let t = 0;
+    if (c0 === 'i') t = inf ? inf.t : 0;
+    else if (c0 === 'b') { const bf = fx.buffs[+k.slice(1)]; t = bf ? bf.t : 0; }
+    else { const s = fx.statuses[k.slice(1)]; t = s ? s.t : 0; }
+    setTxt(tm[i], fmtTime(t));
+  }
+}
+
+function refreshTracker() {
+  const qs = G.quests, id = qs.tracked, a = id ? qs.active[id] : null, q = id ? QUESTS[id] : null;
+  const bc = hud.beacon;
+  bc.has = false;
+  if (!a || !q) { if (hud.trackSig !== '') { hud.trackSig = ''; hud.tracker.innerHTML = ''; hud.trackDist = null; } return; }
+  const step = q.steps[a.step];
+  if (!step) return;
+  let sig = id + ':' + a.step, rows = '';
+  for (let i = 0; i < step.objectives.length; i++) {
+    const o = step.objectives[i], max = core.objectiveTarget(o), cur = objProgress(a.prog ? a.prog[i] : 0, o);
+    const done = cur >= max;
+    sig += ',' + cur;
+    if (step.objectives.length > 1 || max > 1) rows += '<div class="tr-obj' + (done ? ' done' : '') + '"><i></i><span>' + esc(objLabel(o)) + '</span>' + (max > 1 ? '<b>' + cur + '/' + max + '</b>' : '') + '</div>';
+    if (!done && !bc.has) {
+      const m = core.objectiveMarker(o);
+      if (m) { bc.has = true; bc.x = m.x; bc.z = m.z; bc.y = Math.max(core.heightAt(m.x, m.z), 0) + 2.4; }
+    }
+  }
+  if (sig !== hud.trackSig) {
+    hud.trackSig = sig;
+    hud.tracker.innerHTML = '<div class="tr-type">' + icon('quest', q.type === 'main' ? 'var(--gold)' : 'var(--teal)') +
+      (q.type === 'main' ? 'Main Quest' + (q.chapter ? ' · Chapter ' + q.chapter : '') : 'Side Quest') + '<span class="tr-dist"></span></div>' +
+      '<div class="tr-name">' + esc(q.name) + '</div><div class="tr-step">' + esc(step.text) + '</div>' + rows;
+    hud.trackDist = hud.tracker.querySelector('.tr-dist');
+    retrigger(hud.tracker, 'flash');
+  }
+  if (hud.trackDist) {
+    const d = bc.has ? core.dist2(G.player.pos.x, G.player.pos.z, bc.x, bc.z) : -1;
+    bc.dist = d;
+    setTxt(hud.trackDist, d >= 0 ? Math.round(d) + ' m' : '');
+  }
+}
+
+const HINTS = {
+  kbm: {
+    ground: [['WASD', 'Move'], ['Space', 'Jump'], ['Shift', 'Dash'], ['LMB', 'Attack'], ['E', 'Skill'], ['Q', 'Ultimate'], ['1–4', 'Switch'], ['T', 'Lock on']],
+    climb: [['WASD', 'Climb'], ['Space', 'Leap'], ['X', 'Let go']],
+    glide: [['WASD', 'Steer'], ['X', 'Fold the Windkite']],
+    swim: [['WASD', 'Swim'], ['Shift', 'Swim fast']],
+    air: [['Space', 'Windkite'], ['LMB', 'Plunge']],
+  },
+  gamepad: {
+    ground: [['L', 'Move'], ['A', 'Jump'], ['B', 'Dash'], ['X', 'Attack'], ['Y', 'Skill'], ['RB', 'Ultimate'], ['D-pad', 'Switch'], ['LB', 'Interact']],
+    climb: [['L', 'Climb'], ['A', 'Leap'], ['L3', 'Let go']],
+    glide: [['L', 'Steer'], ['L3', 'Fold the Windkite']],
+    swim: [['L', 'Swim'], ['B', 'Swim fast']],
+    air: [['A', 'Windkite'], ['X', 'Plunge']],
+  },
+};
+function refreshHints() {
+  const dev = G.intent.device || 'kbm';
+  ui.device = dev;
+  let st = G.player.state;
+  if (st !== 'climb' && st !== 'glide' && st !== 'swim' && st !== 'air') st = 'ground';
+  if (st === 'air' && !G.quests.flags.windkite) st = 'ground';
+  const free = dev === 'kbm' && !G.intent.pointerLocked;
+  const sig = dev + st + (free ? 'f' : '');
+  if (sig === hud.hintSig) return;
+  hud.hintSig = sig;
+  const pad = dev === 'gamepad';           // key caps on the buttons follow the device in use
+  setTxt(hud.prKey, pad ? 'LB' : 'F'); setTxt(hud.skill.key, pad ? 'Y' : 'E'); setTxt(hud.ult.key, pad ? 'RB' : 'Q');
+  const set = HINTS[dev];
+  let h = '';
+  if (set) {
+    if (free) h += '<span><kbd>Click</kbd>Capture mouse</span><span><kbd>RMB drag</kbd>Look</span>';
+    const list = set[st];
+    for (let i = 0; i < list.length; i++) h += '<span><kbd>' + list[i][0] + '</kbd>' + list[i][1] + '</span>';
+  }
+  hud.hints.innerHTML = h;
+}
+
+// ---- minimap: the island image is a CSS-transformed layer (rotate + translate only), markers go on a small canvas ----
+const MINI_RANGE = 85;           // metres from the hero to the rim
+let miniDpr = 1;
+function ensureMiniMap() {
+  const src = call('world', 'getMapCanvas');
+  if (!src || !src.width || !src.getContext) return false;
+  let c = hud.miniMap.firstChild;
+  if (!c) { c = document.createElement('canvas'); hud.miniMap.appendChild(c); }
+  c.width = src.width; c.height = src.height;
+  try { c.getContext('2d').drawImage(src, 0, 0); } catch (err) { return false; }
+  hud.mapPx = src.width;
+  hud.miniMap.style.width = hud.miniMap.style.height = src.width + 'px';
+  hud.mapReady = true;
+  ui.mapSrc = src;
+  return true;
+}
+function measureMini() {
+  const S = hud.mini ? hud.mini.clientWidth : 0;
+  if (!S) return;
+  hud.miniS = S;
+  miniDpr = Math.min(window.devicePixelRatio || 1, 2);
+  hud.miniFx.width = hud.miniFx.height = Math.round(S * miniDpr);
+  hud.miniCtx = hud.miniFx.getContext('2d');
+}
+const INK = '#2a2440';
+function mDot(ctx, x, y, r, fill, stroke) {
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832);
+  ctx.fillStyle = fill; ctx.fill();
+  if (stroke) { ctx.lineWidth = 1.4; ctx.strokeStyle = stroke; ctx.stroke(); }
+}
+function mStar(ctx, x, y, r, fill) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.3, y - r * 0.3); ctx.lineTo(x + r, y); ctx.lineTo(x + r * 0.3, y + r * 0.3);
+  ctx.lineTo(x, y + r); ctx.lineTo(x - r * 0.3, y + r * 0.3); ctx.lineTo(x - r, y); ctx.lineTo(x - r * 0.3, y - r * 0.3);
+  ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = INK; ctx.stroke();
+}
+function mLamp(ctx, x, y, s, lit) {
+  ctx.beginPath();
+  ctx.moveTo(x - s * 0.6, y - s); ctx.lineTo(x + s * 0.6, y - s); ctx.lineTo(x + s * 0.85, y + s * 0.3); ctx.lineTo(x + s * 0.5, y + s);
+  ctx.lineTo(x - s * 0.5, y + s); ctx.lineTo(x - s * 0.85, y + s * 0.3); ctx.closePath();
+  ctx.fillStyle = lit ? '#ffc83a' : '#b9b4c8'; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = INK; ctx.stroke();
+  if (lit) mDot(ctx, x, y, s * 0.3, '#fff8ea', null);
+}
+let _mx = 0, _my = 0, _min = false;
+/** World offset from the hero -> minimap pixel (camera-up). Sets _mx,_my and _min (inside the rim). clampRim keeps it on the edge. */
+function mPlace(dx, dz, cy, sy, ppm, half, clampRim) {
+  let rx = (-dx * cy + dz * sy) * ppm, ry = (-dx * sy - dz * cy) * ppm;
+  const d = Math.hypot(rx, ry), lim = half - 7;
+  _min = d <= lim;
+  if (!_min && clampRim) { rx *= lim / d; ry *= lim / d; }
+  _mx = half + rx; _my = half + ry;
+  return _min || clampRim;
+}
+function updateMinimap() {
+  const S = hud.miniS;
+  if (!S) { measureMini(); return; }
+  const p = G.player.pos, yaw = G.cam.yaw, half = S / 2, ppm = half / MINI_RANGE;
+  if (hud.mapReady) {
+    const k = (C.WORLD_SIZE * ppm) / hud.mapPx;
+    const hx = ((p.x + C.WORLD_HALF) / C.WORLD_SIZE) * hud.mapPx, hy = ((p.z + C.WORLD_HALF) / C.WORLD_SIZE) * hud.mapPx;
+    setTx(hud.miniMap, 'translate(' + half + 'px,' + half + 'px) rotate(' + (yaw + Math.PI).toFixed(3) + 'rad) scale(' + k.toFixed(4) + ') translate(' + (-hx).toFixed(1) + 'px,' + (-hy).toFixed(1) + 'px)');
+  }
+  setTx(hud.miniN, 'rotate(' + (yaw + Math.PI).toFixed(3) + 'rad)');
+  const ctx = hud.miniCtx;
+  if (!ctx) return;
+  ctx.setTransform(miniDpr, 0, 0, miniDpr, 0, 0);
+  ctx.clearRect(0, 0, S, S);
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), w = G.world, R2 = (MINI_RANGE + 12) * (MINI_RANGE + 12);
+
+  for (let i = 0; i < SHRINES.length; i++) {
+    const s = SHRINES[i], dx = s.x - p.x, dz = s.z - p.z;
+    if (dx * dx + dz * dz > R2 || !mPlace(dx, dz, cy, sy, ppm, half, false)) continue;
+    ctx.beginPath(); ctx.moveTo(_mx, _my - 5); ctx.lineTo(_mx + 4.5, _my + 3.5); ctx.lineTo(_mx - 4.5, _my + 3.5); ctx.closePath();
+    ctx.fillStyle = w.shrines[s.id] ? '#b9b4c8' : '#c08cff'; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = INK; ctx.stroke();
+  }
+  for (let i = 0; i < CHESTS.length; i++) {
+    const c = CHESTS[i], dx = c.x - p.x, dz = c.z - p.z;
+    if (dx * dx + dz * dz > 3600 || w.chests[c.id] || !chestVisible(c) || !mPlace(dx, dz, cy, sy, ppm, half, false)) continue;
+    ctx.fillStyle = '#ffcf5a'; ctx.strokeStyle = INK; ctx.lineWidth = 1.4;
+    ctx.fillRect(_mx - 3.5, _my - 2.5, 7, 5.5); ctx.strokeRect(_mx - 3.5, _my - 2.5, 7, 5.5);
+  }
+  for (let i = 0; i < WAYPOINTS.length; i++) {
+    const wp = WAYPOINTS[i], dx = wp.x - p.x, dz = wp.z - p.z;
+    if (dx * dx + dz * dz > R2 || !mPlace(dx, dz, cy, sy, ppm, half, false)) continue;
+    mLamp(ctx, _mx, _my, 5, !!w.waypoints[wp.id]);
+  }
+  const npcs = G.npcs;
+  for (let i = 0; i < npcs.length; i++) {
+    const n = npcs[i];
+    if (n.visible === false) continue;
+    const dx = n.x - p.x, dz = n.z - p.z;
+    if (dx * dx + dz * dz > R2 || !mPlace(dx, dz, cy, sy, ppm, half, false)) continue;
+    if (n.marker === 'quest' || n.marker === 'turnin') mStar(ctx, _mx, _my, 6, n.marker === 'quest' ? '#ffc83a' : '#3fd0c0');
+    else mDot(ctx, _mx, _my, 3.2, n.marker === 'shop' ? '#ff8fb0' : '#3fd0c0', INK);
+  }
+  const en = G.enemies;
+  for (let i = 0; i < en.length; i++) {
+    const e = en[i];
+    if (!e.alive || e.hidden || !(e.aggro || e.boss)) continue;
+    const dx = e.x - p.x, dz = e.z - p.z;
+    if (dx * dx + dz * dz > R2 || !mPlace(dx, dz, cy, sy, ppm, half, e.boss)) continue;
+    mDot(ctx, _mx, _my, e.boss ? 6 : e.elite ? 4.4 : 3.2, '#e8432e', INK);
+    if (e.boss) mDot(ctx, _mx, _my, 2, '#fff8ea', null);
+  }
+  const bc = hud.beacon;
+  if (bc.has && mPlace(bc.x - p.x, bc.z - p.z, cy, sy, ppm, half, true)) {
+    const pulse = 1 + 0.18 * Math.sin(ui.clock * 4);
+    mStar(ctx, _mx, _my, (_min ? 7.5 : 5.5) * pulse, '#ffe95e');
+  }
+  // hero arrow in the centre, turned by the hero's facing relative to the camera
+  ctx.save();
+  ctx.translate(half, half); ctx.rotate(yaw - G.player.yaw);
+  ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6.5); ctx.lineTo(0, 3); ctx.lineTo(-6, 6.5); ctx.closePath();
+  ctx.fillStyle = '#fff8ea'; ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.restore();
+}
+/** Is a chest's lock (camp / shrine / boss) already met, i.e. is the chest out in the open? */
+function chestVisible(c) {
+  const l = c.lock, w = G.world;
+  if (!l) return true;
+  if (l.camp) return !!(w.campsEver[l.camp] || w.camps[l.camp]);
+  if (l.shrine) return !!w.shrines[l.shrine];
+  if (l.boss) return !!(w.bosses[l.boss] && w.bosses[l.boss].kills > 0);
+  return true;
+}
+
+// -----------------------------------------------------------------------------
+// 6. HUD: WORLD-SPACE LAYER (pooled DOM: damage numbers, enemy bars, NPC tags, beacon, stamina ring)
+// -----------------------------------------------------------------------------
+// project(): world metres -> screen pixels using the real camera matrices. Results in _px/_py (pixels),
+// _nx/_ny (NDC, mirrored when behind the camera) and the return value (true = in front of the camera).
+let _mv = null, _pm = null, _px = 0, _py = 0, _nx = 0, _ny = 0;
+function beginProjection() {
+  const cam = G.three.camera;
+  if (!cam || !cam.matrixWorldInverse || !cam.projectionMatrix) { _mv = null; return false; }
+  try { if (cam.updateMatrixWorld) cam.updateMatrixWorld(); } catch (err) { /* keep last frame's matrices */ }
+  _mv = cam.matrixWorldInverse.elements; _pm = cam.projectionMatrix.elements;
+  return true;
+}
+function project(x, y, z) {
+  const e = _mv, p = _pm;
+  const vx = e[0] * x + e[4] * y + e[8] * z + e[12];
+  const vy = e[1] * x + e[5] * y + e[9] * z + e[13];
+  const vz = e[2] * x + e[6] * y + e[10] * z + e[14];
+  const w = -vz, front = w > 0.05;
+  const iw = 1 / (front ? w : Math.max(-w, 0.05));
+  _nx = (p[0] * vx + p[8] * vz) * iw; _ny = (p[5] * vy + p[9] * vz) * iw;
+  if (!front) { _nx = -_nx; _ny = -_ny; }
+  _px = (_nx * 0.5 + 0.5) * ui.vw; _py = (0.5 - _ny * 0.5) * ui.vh;
+  return front;
+}
+const r2 = (v) => Math.round(v * 2) / 2;
+
+const FLOAT_MAX = 44, EBAR_MAX = 14, NTAG_MAX = 8;
+const floats = [], ebars = [], ntags = [];
+let floatNext = 0;
+const wl = { stam: null, stamFg: null, stamOp: 0, beacon: null, bcArrow: null, bcDist: null, reticle: null };
+
+function buildWorldLayer() {
+  const L = ui.L.world;
+  let h = '<div class="reticle"></div>';
+  for (let i = 0; i < EBAR_MAX; i++) {
+    h += '<div class="ebar"><div class="ebar-top"><i class="ebar-aura"></i><span class="ebar-nm"></span></div>' +
+      '<div class="ebar-hp"><i></i></div><div class="ebar-sh"><i></i></div><div class="ebar-st"><i></i><i></i><i></i><i></i></div></div>';
+  }
+  for (let i = 0; i < NTAG_MAX; i++) h += '<div class="ntag"><div class="ntag-bark"></div><div class="ntag-mark"></div><div class="ntag-name"></div></div>';
+  h += '<div class="beacon"><div class="beacon-arrow"></div><div class="beacon-ic">' + icon('lumen', '#ffe95e') + '</div><div class="beacon-dist"></div></div>';
+  h += '<svg class="stam" viewBox="0 0 40 40" aria-hidden="true"><circle class="bg" cx="20" cy="20" r="15"/><circle class="fg" cx="20" cy="20" r="15" stroke-dasharray="' +
+    RING_ST.toFixed(2) + '" stroke-dashoffset="0"/></svg>';
+  for (let i = 0; i < FLOAT_MAX; i++) h += '<div class="flt"></div>';
+  L.innerHTML = h;
+  const kids = L.children;
+  let k = 0;
+  wl.reticle = kids[k++];
+  ebars.length = 0; ntags.length = 0; floats.length = 0;
+  for (let i = 0; i < EBAR_MAX; i++) {
+    const n = kids[k++];
+    ebars.push({ el: n, id: 0, seen: -1, px: 0, py: 0, aura: n.querySelector('.ebar-aura'), nm: n.querySelector('.ebar-nm'), hp: n.querySelector('.ebar-hp i'),
+      shBox: n.querySelector('.ebar-sh'), sh: n.querySelector('.ebar-sh i'), st: n.querySelectorAll('.ebar-st i') });
+  }
+  for (let i = 0; i < NTAG_MAX; i++) {
+    const n = kids[k++];
+    ntags.push({ el: n, npc: null, seen: -1, bark: n.children[0], mark: n.children[1], name: n.children[2], markKey: '', barkTxt: '' });
+  }
+  wl.beacon = kids[k++]; wl.bcArrow = wl.beacon.children[0]; wl.bcDist = wl.beacon.children[2];
+  wl.stam = kids[k++]; wl.stamFg = wl.stam.querySelector('.fg');
+  for (let i = 0; i < FLOAT_MAX; i++) floats.push({ el: kids[k++], on: false, x: 0, y: 0, z: 0, t: 0, dur: 1, jx: 0, rise: 40, scale: 1, pop: false });
+}
+
+/** Spawn a floating world label (damage number, reaction name, "Dodged", ...). */
+function spawnFloat(text, x, y, z, cls, color, scale, dur) {
+  if (!floats.length || G.mode === 'menu') return;
+  const f = floats[floatNext];
+  floatNext = (floatNext + 1) % FLOAT_MAX;
+  f.on = true; f.x = x; f.y = y; f.z = z; f.t = 0; f.dur = dur || 0.9;
+  f.jx = (Math.random() - 0.5) * 46; f.rise = 34 + Math.random() * 18; f.scale = scale || 1;
+  f.el.className = 'flt ' + cls;
+  f.el.textContent = text;
+  f.el.style.color = color || '';
+}
+function updateFloats(dt) {
+  for (let i = 0; i < FLOAT_MAX; i++) {
+    const f = floats[i];
+    if (!f.on) continue;
+    f.t += dt;
+    const u = f.t / f.dur;
+    if (u >= 1 || !_mv) { f.on = false; setOp(f.el, 0); continue; }
+    if (!project(f.x, f.y, f.z)) { setOp(f.el, 0); continue; }
+    const pop = u < 0.14 ? 0.6 + (u / 0.14) * 0.6 : u < 0.26 ? 1.2 - ((u - 0.14) / 0.12) * 0.2 : 1;   // quick overshoot
+    const e = 1 - (1 - u) * (1 - u);
+    setTx(f.el, 'translate3d(' + r2(_px + f.jx * e) + 'px,' + r2(_py - f.rise * e) + 'px,0) translate(-50%,-50%) scale(' + (pop * f.scale).toFixed(2) + ')');
+    setOp(f.el, u > 0.7 ? Math.round((1 - (u - 0.7) / 0.3) * 20) / 20 : 1);
+  }
+}
+
+function updateEnemyBars() {
+  const en = G.enemies, p = G.player.pos, fr = ui.frame, R2 = C.BAR_RANGE * C.BAR_RANGE;
+  const target = G.player.targetId, lock = G.player.lockOn;
+  let reticleOn = false;
+  for (let i = 0; i < en.length; i++) {
+    const e = en[i];
+    if (!e.alive || e.hidden || e.removed) continue;
+    const dx = e.x - p.x, dz = e.z - p.z, d2 = dx * dx + dz * dz;
+    if (d2 > R2) continue;
+    const top = e.y + (e.height || 1.4);
+    if (lock && e.id === target && project(e.x, e.y + (e.height || 1.4) * 0.55, e.z)) {
+      reticleOn = true;
+      setTx(wl.reticle, 'translate3d(' + r2(_px) + 'px,' + r2(_py) + 'px,0) translate(-50%,-50%)');
+    }
+    if (e.boss) continue;                                   // bosses use the big bar
+    const hurt = e.hp < e.maxHp || (e.shield && e.shield.hp < e.shield.maxHp);
+    if (!e.aggro && !hurt) continue;
+    if (!project(e.x, top + 0.35, e.z)) continue;
+    if (_px < -80 || _px > ui.vw + 80 || _py < -40 || _py > ui.vh + 40) continue;
+    // find this enemy's slot, or take a free one
+    let slot = null, free = null;
+    for (let s = 0; s < EBAR_MAX; s++) {
+      const b = ebars[s];
+      if (b.id === e.id && b.seen >= fr - 1) { slot = b; break; }
+      if (!free && b.seen < fr - 1) free = b;
+    }
+    if (!slot) {
+      if (!free) continue;
+      slot = free; slot.id = e.id;
+      setTxt(slot.nm, 'Lv ' + e.level + ' ' + e.name);
+      setCls(slot.el, 'elite', !!e.elite);
+    }
+    slot.seen = fr;
+    // bars of a tight pack stack upwards instead of covering each other
+    const step = ui.vh * 0.026, reach = ui.vh * 0.13;
+    for (let pass = 0; pass < 4; pass++) {
+      let hitBar = false;
+      for (let s = 0; s < EBAR_MAX; s++) {
+        const b = ebars[s];
+        if (b !== slot && b.seen === fr && Math.abs(b.px - _px) < reach && Math.abs(b.py - _py) < step - 0.5) { _py = b.py - step; hitBar = true; }
+      }
+      if (!hitBar) break;
+    }
+    slot.px = _px; slot.py = _py;
+    setTx(slot.el, 'translate3d(' + r2(_px) + 'px,' + r2(_py) + 'px,0) translate(-50%,-100%)');
+    setOp(slot.el, d2 > 900 ? 0.75 : 1);
+    setTx(slot.hp, 'scaleX(' + q200(e.hp / (e.maxHp || 1)) + ')');
+    const sh = e.shield;
+    if (sh && sh.hp > 0) { setOp(slot.shBox, 1); setTx(slot.sh, 'scaleX(' + q200(sh.hp / (sh.maxHp || 1)) + ')'); setBg(slot.sh, elemColor(sh.element)); }
+    else setOp(slot.shBox, 0);
+    const au = e.aura && e.aura.element && e.aura.t > 0 ? e.aura.element : null;
+    if (au) { setOp(slot.aura, 1); setBg(slot.aura, elemColor(au)); } else setOp(slot.aura, 0);
+    let n = 0;
+    const st = e.statuses;
+    if (st) for (const id in st) { if (n < 4 && st[id] && st[id].t > 0) { setBg(slot.st[n], STATUSES[id] ? STATUSES[id].color : '#fff'); setOp(slot.st[n], 1); n++; } }
+    for (; n < 4; n++) setOp(slot.st[n], 0);
+    setCls(slot.el, 'target', e.id === target);
+  }
+  for (let s = 0; s < EBAR_MAX; s++) { const b = ebars[s]; if (b.seen !== fr) { setOp(b.el, 0); if (b.seen < fr - 1) b.id = 0; } }
+  setOp(wl.reticle, reticleOn ? 1 : 0);
+}
+
+const MARK_ICON = { quest: ['quest', '#ffc83a'], turnin: ['check', '#3fd0c0'], shop: ['glint', '#ff8fb0'] };
+function updateNpcTags() {
+  const npcs = G.npcs, p = G.player.pos, fr = ui.frame;
+  let used = 0;
+  for (let i = 0; i < npcs.length && used < NTAG_MAX; i++) {
+    const n = npcs[i];
+    if (n.visible === false) continue;
+    const dx = n.x - p.x, dz = n.z - p.z, d2 = dx * dx + dz * dz;
+    const bark = n.bark && n.bark.t > 0 && n.bark.text ? n.bark.text : '';
+    if (d2 > 3600 || (d2 > 144 && !n.marker && !bark)) continue;
+    const def = n.def || NPCS[n.id];
+    const ht = (n.humanoid && n.humanoid.height) || (def && def.model && def.model.height) || (def && def.hero && HEROES[def.hero] ? HEROES[def.hero].model.height : 1.6);
+    if (!project(n.x, n.y + ht + 0.3, n.z)) continue;
+    if (_px < -60 || _px > ui.vw + 60 || _py < -30 || _py > ui.vh + 30) continue;
+    const t = ntags[used++];
+    t.seen = fr;
+    if (t.npc !== n) { t.npc = n; setTxt(t.name, def ? def.name : ''); }
+    const mk = n.marker || '';
+    if (t.markKey !== mk) { t.markKey = mk; t.mark.innerHTML = MARK_ICON[mk] ? icon(MARK_ICON[mk][0], MARK_ICON[mk][1]) : ''; setShow(t.mark, !!MARK_ICON[mk]); }
+    if (t.barkTxt !== bark) { t.barkTxt = bark; if (bark) setTxt(t.bark, bark); setCls(t.bark, 'on', !!bark); }
+    setCls(t.name, 'on', d2 < 100);
+    setTx(t.el, 'translate3d(' + r2(_px) + 'px,' + r2(_py) + 'px,0) translate(-50%,-100%)');
+    setOp(t.el, 1);
+  }
+  for (let i = used; i < NTAG_MAX; i++) { const t = ntags[i]; if (t.seen !== fr) { setOp(t.el, 0); t.npc = null; } }
+}
+
+function updateBeacon() {
+  const bc = hud.beacon;
+  if (!bc.has || G.mode !== 'play') { setOp(wl.beacon, 0); return; }
+  const p = G.player.pos, d = core.dist2(p.x, p.z, bc.x, bc.z);
+  if (d < 7) { setOp(wl.beacon, 0); return; }
+  const front = project(bc.x, bc.y, bc.z);
+  const mx = 1 - 70 / ui.vw, my = 1 - 110 / ui.vh;          // keep clear of the screen edges
+  let nx = _nx, ny = _ny, edge = !front;
+  if (!front) { const s = 2 / Math.max(Math.abs(nx), Math.abs(ny), 0.001); nx *= s; ny *= s; }   // behind: push it out to the rim
+  const m = Math.max(Math.abs(nx) / mx, Math.abs(ny) / my);
+  if (m > 1) { nx /= m; ny /= m; edge = true; }
+  const x = (nx * 0.5 + 0.5) * ui.vw, y = (0.5 - ny * 0.5) * ui.vh;
+  setTx(wl.beacon, 'translate3d(' + r2(x) + 'px,' + r2(y) + 'px,0) translate(-50%,-50%)');
+  setCls(wl.beacon, 'edge', edge);
+  if (edge) setTx(wl.bcArrow, 'rotate(' + Math.atan2(nx, ny).toFixed(2) + 'rad)');
+  setTxt(wl.bcDist, Math.round(d) + ' m');
+  setOp(wl.beacon, 1);
+}
+
+function updateStamina(dt) {
+  const p = G.player, max = p.maxStamina || 1, frac = clamp01(p.stamina / max);
+  const want = frac < 0.995 && G.mode === 'play' ? 1 : 0;
+  wl.stamOp = clamp01(wl.stamOp + (want ? dt * 8 : -dt * 2.5));
+  setOp(wl.stam, Math.round(wl.stamOp * 20) / 20);
+  if (wl.stamOp <= 0) return;
+  if (project(p.pos.x, p.pos.y + 1.15, p.pos.z)) {
+    const off = Math.min(ui.vh, ui.vw) * 0.085 + 18;
+    setTx(wl.stam, 'translate3d(' + r2(_px + off) + 'px,' + r2(_py) + 'px,0) translate(-50%,-50%)');
+  }
+  setDash(wl.stamFg, (RING_ST * (1 - frac)).toFixed(1));
+  setCls(wl.stam, 'low', frac < 0.25);
+}
+
+function updateWorldLayer(dt) {
+  if (!beginProjection()) return;
+  updateFloats(dt);
+  if (G.mode === 'play') { updateEnemyBars(); updateNpcTags(); }
+  updateBeacon();
+  updateStamina(dt);
+}
+
+// -----------------------------------------------------------------------------
+// 7. DIALOGUE, TITLE, DEATH, MODAL
+// -----------------------------------------------------------------------------
+const dlg = { box: null, plate: null, text: null, next: null, choices: null, full: null, n: 0, typing: false, choiceRef: null, force: false, relock: false };
+const TYPE_SPEED = 62;           // characters per second
+
+function buildDialogue() {
+  const L = ui.L.dialogue;
+  L.innerHTML = '<div class="dlg-choices"></div><div class="dlg"><div class="dlg-plate"></div><div class="dlg-text"></div>' +
+    '<div class="dlg-next">' + icon('drop', 'var(--gold)') + '</div></div>';
+  dlg.choices = L.children[0]; dlg.box = L.children[1];
+  dlg.plate = dlg.box.children[0]; dlg.text = dlg.box.children[1]; dlg.next = dlg.box.children[2];
+  dlg.box.addEventListener('click', () => {
+    if (G.mode !== 'dialogue') return;
+    if (dlg.typing) { finishTyping(); return; }
+    if (G.dialogue.choices && G.dialogue.choices.length) return;      // must pick
+    call('quests', 'advance');
+  });
+  dlg.choices.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-i]');
+    if (!b || G.mode !== 'dialogue') return;
+    click();
+    call('quests', 'choose', +b.dataset.i);
+  });
+}
+function finishTyping() {
+  dlg.typing = false;
+  dlg.n = dlg.full ? dlg.full.length : 0;
+  setTxt(dlg.text, dlg.full || '');
+  dlg.box.classList.remove('typing');
+  dlg.choices.classList.add('on');
+}
+/** Show the rest of a line that is still being typed. Returns true if there was something to finish (quests.js asks before advancing). */
+export function skipTyping() {
+  if (!ui.built || !dlg.typing || dlg.force || dlg.full !== G.dialogue.text) return false;
+  finishTyping();
+  return true;
+}
+function updateDialogue(dt) {
+  const d = G.dialogue;
+  if (!d.active) return;
+  if (dlg.force || d.text !== dlg.full || d.choices !== dlg.choiceRef) {
+    const sameText = !dlg.force && d.text === dlg.full;
+    dlg.force = false;
+    dlg.full = d.text || ''; dlg.choiceRef = d.choices;
+    const narrator = !d.name;
+    dlg.box.classList.toggle('narr', narrator);
+    dlg.plate.textContent = d.name || '';
+    dlg.box.style.setProperty('--sc', d.color || '#ffc83a');
+    let h = '';
+    if (d.choices && d.choices.length) {
+      for (let i = 0; i < d.choices.length; i++) h += '<button class="dlg-choice" data-i="' + i + '"><kbd>' + (i + 1) + '</kbd><span>' + esc(d.choices[i].text) + '</span></button>';
+      if (call('input', 'wasCaptured')) dlg.relock = true;     // take it back once the talk is over
+      call('input', 'exitPointerLock');           // the mouse is needed to pick
+    }
+    dlg.choices.innerHTML = h;
+    dlg.box.classList.toggle('has-choices', !!h);
+    if (!sameText) { dlg.n = 0; dlg.typing = true; setTxt(dlg.text, ''); dlg.box.classList.add('typing'); dlg.choices.classList.remove('on'); retrigger(dlg.box, 'line'); }
+    else if (!dlg.typing) dlg.choices.classList.add('on');
+  }
+  if (dlg.typing) {
+    dlg.n += dt * TYPE_SPEED;
+    if (dlg.n >= dlg.full.length) finishTyping();
+    else setTxt(dlg.text, dlg.full.slice(0, dlg.n | 0));
+  }
+}
+
+// ---- title ----
+const title = { tip: null, tipT: 0, tipI: 0, btns: null };
+function buildTitle() {
+  const L = ui.L.title;
+  L.innerHTML =
+    '<div class="title-card">' +
+      '<svg class="title-stars" viewBox="0 0 320 90" aria-hidden="true"><polyline points="8,70 58,38 112,52 160,14 214,40 262,22 312,48"/>' +
+        '<circle cx="8" cy="70" r="2.5"/><circle cx="58" cy="38" r="3.5"/><circle cx="112" cy="52" r="2.5"/><circle class="big" cx="160" cy="14" r="5"/>' +
+        '<circle cx="214" cy="40" r="2.5"/><circle cx="262" cy="22" r="3.5"/><circle cx="312" cy="48" r="2.5"/></svg>' +
+      '<div class="title-logo">' + esc(GAME.title) + '</div>' +
+      '<div class="title-sub">' + esc(GAME.subtitle) + '</div>' +
+      '<div class="title-tag">' + esc(GAME.tagline) + '</div>' +
+      '<div class="title-btns"></div>' +
+    '</div>' +
+    '<div class="title-tip"><b>' + icon('lamp', 'var(--gold)') + 'Warden’s note</b><span></span></div>' +
+    '<div class="title-ver">v' + esc(GAME.version) + ' · keyboard &amp; mouse, gamepad or touch</div>';
+  title.btns = L.querySelector('.title-btns');
+  title.tip = L.querySelector('.title-tip span');
+  title.btns.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b || G.mode !== 'title') return;
+    click();
+    const act = b.dataset.act;
+    if (act === 'settings') { openMenu('settings'); return; }
+    if (act === 'enter') { enterWorld(); return; }
+    if (act !== 'signin') return;
+    if (login.account.state === 'off' && login.isLocal()) { enterWorld(); return; }   // straight away, so the click may capture the mouse
+    login.signIn(b.dataset.provider).then((r) => {
+      if (G.mode !== 'title' || r === 'leaving') return;
+      if (r === 'local') enterWorld();
+      else { login.check().then(refreshTitle); emit('toast', { text: 'Sign-in is not available right now. Please try again in a moment.', kind: 'warn' }); }
+    });
+  });
+}
+/** Open this player's journey: the saved one if there is one, otherwise a fresh start. */
+function enterWorld() { startGame(ui.hasSave ? 'ui:continue' : 'ui:newGame'); }
+/** Runs inside a click handler: unlock audio, try to capture the mouse, then tell main.js. */
+function startGame(evt) {
+  call('audio', 'unlock');
+  if (!ui.touchSeen) call('input', 'requestPointerLock');
+  emit(evt, {});
+}
+function refreshTitle() {
+  if (!title.btns) return;
+  try { ui.hasSave = ui.hasSave || !!core.getBootSave(); } catch (err) { /* storage unavailable */ }
+  if (login.account.state === 'checking' && !title.asked) { title.asked = true; login.check().then(refreshTitle); }
+  title.btns.innerHTML = login.buttons(esc) +
+    (login.account.state === 'off' && login.isLocal() ? '<small class="title-local">Sign-in is not connected on this copy yet: either button opens the journey saved in this browser.</small>' : '') +
+    '<button class="btn big" data-act="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>';
+  title.tipI = Math.floor(Math.random() * TIPS.length);
+  title.tipT = 0;
+}
+function updateTitle(dt) {
+  title.tipT -= dt;
+  if (title.tipT > 0 || !title.tip) return;
+  title.tipT = 8;
+  title.tipI = (title.tipI + 1) % TIPS.length;
+  title.tip.textContent = TIPS[title.tipI];
+  retrigger(title.tip, 'swap');
+}
+
+// ---- death ----
+function buildDeath() {
+  const L = ui.L.death;
+  L.innerHTML = '<div class="death-card"><div class="death-lamp">' + icon('lamp', '#5a5280') + '</div>' +
+    '<h2>The lamps went dark…</h2><p class="death-sub"></p>' +
+    '<button class="btn big gold" data-act="respawn">' + icon('ember', '#fff8ea') + 'Rekindle at the last Waylamp</button></div>';
+  L.querySelector('button').addEventListener('click', () => {
+    if (G.mode !== 'dead') return;
+    click();
+    call('audio', 'unlock');
+    if (!ui.touchSeen) call('input', 'requestPointerLock');
+    emit('ui:respawn', {});
+  });
+}
+function refreshDeath() {
+  const wp = WAYPOINT_MAP[G.world.lastWaypoint];
+  ui.L.death.querySelector('.death-sub').textContent = '…but ' + (wp ? 'the ' + wp.name : 'a Waylamp') + ' still remembers your light.';
+  call('input', 'exitPointerLock');
+}
+
+// ---- modal confirm (DOM dialog; never window.confirm) ----
+const modal = { open: false, onYes: null };
+function confirmBox(titleText, bodyText, yesLabel, onYes) {
+  const L = ui.L.modal;
+  L.innerHTML = '<div class="modal-card panel"><h3>' + esc(titleText) + '</h3><p>' + esc(bodyText) + '</p><div class="modal-btns">' +
+    '<button class="btn" data-m="no">Not now</button><button class="btn gold" data-m="yes">' + esc(yesLabel || 'Yes') + '</button></div></div>';
+  modal.open = true; modal.onYes = onYes;
+  L.classList.add('on');
+}
+function closeModal() {
+  modal.open = false; modal.onYes = null;
+  ui.L.modal.classList.remove('on');
+  ui.L.modal.innerHTML = '';
+}
+function bindModal() {
+  ui.L.modal.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-m]');
+    if (!b) { if (e.target === ui.L.modal) closeModal(); return; }
+    click();
+    const fn = modal.onYes, yes = b.dataset.m === 'yes';
+    closeModal();
+    if (yes && fn) fn();
+  });
+}
+
+// -----------------------------------------------------------------------------
+// 8. MENUS
+// -----------------------------------------------------------------------------
+// One paper panel; each screen is a function returning HTML (re-rendered when the game state it shows
+// changes) and a set of click actions dispatched through data-act / data-arg attributes.
+const menu = {
+  id: null, arg: null, hadLock: false, overlay: false, returnTo: null, dirty: false, pending: null, saveAsked: false,
+  body: null, purse: null,
+  tab: { inv: 'weapons', shop: 'buy', forge: 'weapons', star: 'rates' },
+  sel: { hero: null, pick: null, inv: null, useHero: null, quest: null, shop: 0, recipe: null, forge: null, mark: null },
+};
+const MENU_META = {
+  pause: ['Paused', 'pause'], map: ['Map', 'map'], character: ['Heroes', 'hero'], inventory: ['Satchel', 'bag'],
+  quests: ['Journal', 'quest'], starcall: ['Star Call', 'starseed'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
+  forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
+};
+const JOURNAL = ['character', 'inventory', 'quests', 'map'];
+const SCREENS = {};              // id -> { render() } or { custom:true, build(body), refresh() }
+const ACT = {};                  // action name -> fn(arg, element)
+
+/** Open a menu (ids as in G.menu). From play it pauses the world; from the title only 'settings' opens, as an overlay. */
+export function openMenu(id, arg) {
+  if (!HAS_DOM || !ui.built || !MENU_META[id]) return;
+  if (G.mode === 'title') {
+    if (id !== 'settings') return;
+    menu.overlay = true; menu.returnTo = null;
+  } else if (G.mode === 'play') {
+    menu.overlay = false; menu.returnTo = null;
+    // Esc has already dropped the capture by the time the pause menu opens, so ask whether it was in use at all
+    menu.hadLock = !!G.intent.pointerLocked || !!call('input', 'wasCaptured');
+    G.menu = id;
+    setMode('menu');
+  } else if (G.mode === 'menu') {
+    menu.returnTo = id === 'settings' && menu.id === 'pause' ? 'pause' : null;
+    G.menu = id;
+  } else { menu.pending = { id, arg }; return; }       // dialogue is still closing: open on the next play frame
+  menu.id = id;
+  menu.arg = arg !== undefined ? arg : null;
+  menu.pending = null;
+  call('input', 'exitPointerLock');
+  closeModal();
+  starStop();
+  ui.root.classList.add('menu-open');
+  renderMenuFrame();
+  emit('ui:open', { menu: id });
+}
+
+/** Close the open menu (or step back to the menu it was opened from). */
+export function closeMenu() {
+  if (!menu.id) return;
+  const id = menu.id;
+  if (menu.returnTo && G.mode === 'menu') {
+    menu.id = menu.returnTo; menu.returnTo = null; G.menu = menu.id;
+    renderMenuFrame();
+    emit('ui:close', { menu: id });
+    return;
+  }
+  const overlay = menu.overlay;
+  hideMenu();
+  emit('ui:close', { menu: id });
+  if (!overlay && G.mode === 'menu') {
+    setMode('play');
+    if (menu.hadLock) call('input', 'requestPointerLock');   // only where capture is known to work
+  }
+}
+function hideMenu() {
+  menu.id = null; menu.overlay = false; menu.returnTo = null; menu.body = null;
+  mapView.el = null;
+  starStop();
+  ui.root.classList.remove('menu-open');
+  ui.L.menu.innerHTML = '';
+}
+
+function purseHtml() {
+  const inv = G.inv;
+  return '<span class="chip" title="Glint">' + icon('glint', 'var(--gold)') + fmtInt(inv.glint) + '</span>' +
+    '<span class="chip" title="Starseeds">' + icon('starseed', '#c9b8ff') + fmtInt(inv.starseeds) + '</span>';
+}
+function renderMenuFrame() {
+  const id = menu.id, meta = MENU_META[id];
+  let name = meta[0];
+  if (id === 'shop' && SHOPS[menu.arg]) name = SHOPS[menu.arg].name;
+  let tabs = '';
+  if (JOURNAL.indexOf(id) >= 0) {
+    for (const j of JOURNAL) tabs += '<button class="mtab' + (j === id ? ' on' : '') + '" data-act="goto" data-arg="' + j + '">' + icon(MENU_META[j][1], 'var(--gold)') + '<span>' + MENU_META[j][0] + '</span></button>';
+  }
+  ui.L.menu.innerHTML = '<div class="menu-shade"></div><div class="panel menu-panel mp-' + id + '"><header class="menu-head">' +
+    (menu.returnTo ? '<button class="menu-x" data-act="close" title="Back">' + icon('back') + '</button>' : '') +
+    '<div class="menu-title">' + icon(meta[1], 'var(--gold)') + '<span>' + esc(name) + '</span></div><nav class="menu-tabs">' + tabs + '</nav>' +
+    '<div class="menu-purse"></div><button class="menu-x" data-act="close" title="Close (Esc)">' + icon('close') + '</button></header>' +
+    '<div class="menu-body"></div></div>';
+  menu.body = ui.L.menu.querySelector('.menu-body');
+  menu.purse = ui.L.menu.querySelector('.menu-purse');
+  renderMenuBody(true);
+}
+function renderMenuBody(fresh) {
+  const scr = SCREENS[menu.id];
+  menu.dirty = false;
+  if (!scr || !menu.body) return;
+  try {
+    if (scr.custom) { if (fresh) scr.build(menu.body); else if (scr.refresh) scr.refresh(); }
+    else {
+      const keep = [];
+      if (!fresh) menu.body.querySelectorAll('[data-scroll]').forEach((n) => keep.push([n.dataset.scroll, n.scrollTop]));
+      menu.body.innerHTML = scr.render();
+      for (let i = 0; i < keep.length; i++) {
+        const n = menu.body.querySelector('[data-scroll="' + keep[i][0] + '"]');
+        if (n) n.scrollTop = keep[i][1];
+      }
+    }
+    if (fresh) { const cur = menu.body.querySelector('.row.on, .tile.on'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' }); }
+  } catch (err) {
+    console.error('[ui] menu "' + menu.id + '" failed to render', err);
+    menu.body.innerHTML = '<div class="empty">This page is still waking up. Close it and try again in a moment.</div>';
+  }
+  if (menu.purse) menu.purse.innerHTML = menu.overlay ? '' : purseHtml();
+}
+function bindMenu() {
+  const L = ui.L.menu;
+  L.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b || b.disabled) return;
+    const fn = ACT[b.dataset.act];
+    if (!fn) return;
+    click();
+    fn(b.dataset.arg, b, e);
+  });
+  L.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t && t.dataset && t.dataset.set) {
+      const v = +t.value;
+      setSetting(t.dataset.set, v);
+      const lab = t.parentNode.querySelector('.set-val');
+      if (lab) lab.textContent = Math.round(v * 100) + '%';
+    }
+  });
+  L.addEventListener('pointerover', (e) => {
+    const b = e.target.closest && e.target.closest('.btn,.tile,.row,.mtab');
+    if (b && b !== menu._hover) { menu._hover = b; if (e.pointerType === 'mouse') emit('ui:hover', {}); }
+  });
+}
+/** Standard handling of a { ok, reason } result from G.sys.quests. */
+function result(res, okText) {
+  menu.dirty = true;
+  if (res && res.ok) { if (okText) toast(okText, 'reward'); return true; }
+  errSound();
+  toast(res && res.reason ? res.reason : 'That is not possible right now.', 'warn');
+  return false;
+}
+
+// ---- shared pieces ----
+const pips = (r) => '<span class="pips" style="--rc:' + rarityColor(r) + '">' + '<i></i>'.repeat(r) + '</span>';
+const rarityTag = (r) => '<span class="rtag" style="--rc:' + rarityColor(r) + '">' + (RARITY[r] || RARITY[1]).name + '</span>';
+function affordable(cost) {
+  if (!cost || cost.maxed) return false;
+  if ((G.inv.glint || 0) < (cost.glint || 0)) return false;
+  return core.hasItems(cost.items || []);
+}
+function costHtml(cost) {
+  if (!cost) return '';
+  if (cost.maxed) return '<div class="cost"><span class="chip">Fully honed</span></div>';
+  let h = '<div class="cost"><span class="chip' + (G.inv.glint >= cost.glint ? '' : ' short') + '">' + icon('glint', 'var(--gold)') + fmtInt(cost.glint) + '</span>';
+  const items = cost.items || [];
+  for (let i = 0; i < items.length; i++) {
+    const info = core.refInfo(items[i][0]), have = core.itemCount(items[i][0]);
+    h += '<span class="chip' + (have >= items[i][1] ? '' : ' short') + '" title="' + esc(info.name) + '">' + refIcon(items[i][0], info) + esc(info.name) + ' ' + have + '/' + items[i][1] + '</span>';
+  }
+  return h + '</div>';
+}
+function sellValue(kind, id) {
+  if (kind === 'weapon') return WEAPONS[id] ? WEAPONS[id].rarity * WEAPONS[id].rarity * 60 : 0;
+  if (kind === 'relic') return RELICS[id] ? RELICS[id].rarity * RELICS[id].rarity * 60 : 0;
+  const it = ITEMS[id];
+  if (!it || it.type === 'key') return 0;
+  return it.sell !== undefined ? it.sell : Math.floor((it.price || 0) * 0.3);
+}
+function useText(use) {
+  if (!use) return '';
+  const who = use.target === 'party' ? 'the whole party' : 'one hero';
+  const out = [];
+  if (use.heal) out.push('Restores ' + pct(use.heal.frac) + ' of max HP + ' + use.heal.flat + ' to ' + who + '.');
+  if (use.revive) out.push('Revives a fallen hero with ' + pct(use.revive) + ' HP.');
+  if (use.buff) out.push(use.buff.name + ': ' + statLine(use.buff.stats) + ' for ' + fmtTime(use.buff.dur) + '.');
+  return out.join(' ');
+}
+function partyHeroes() { return G.party.members.slice(); }
+
+// ---- pause ----
+SCREENS.pause = { render() {
+  const s = G.stats, w = G.world;
+  const count = (o) => { let n = 0; for (const k in o) n++; return n; };
+  let links = '';
+  for (const j of JOURNAL) links += '<button class="btn" data-act="goto" data-arg="' + j + '">' + icon(MENU_META[j][1], 'var(--gold)') + MENU_META[j][0] + '</button>';
+  const keys = [['WASD', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['LMB', 'Attack · hold to charge'],
+    ['E', 'Skill'], ['Q', 'Ultimate'], ['1–4', 'Switch hero'], ['F', 'Interact'], ['X', 'Let go · fold kite'], ['T', 'Lock on'], ['M C B J G', 'Map · Heroes · Satchel · Journal · Star Call']];
+  let kh = '';
+  for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
+  return '<div class="pause"><div class="pause-col">' +
+    '<button class="btn big gold" data-act="close">' + icon('lamp', '#fff8ea') + 'Resume</button>' +
+    '<button class="btn big" data-act="goto" data-arg="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>' +
+    '<button class="btn big" data-act="save">' + icon('save', 'var(--gold)') + 'Save journey</button>' +
+    '<button class="btn big ghost" data-act="quit">' + icon('back') + 'Quit to title</button>' +
+    '<div class="pause-links">' + links + '</div></div>' +
+    '<div class="pause-side scroll" data-scroll="pause"><h4>The journey so far</h4><div class="facts">' +
+    '<div><b>Day ' + G.time.day + '</b><span>' + fmtClock(G.time.hours) + ' · ' + fmtPlay(G.time.playSec) + ' played</span></div>' +
+    '<div><b>' + count(w.waypoints) + ' / ' + WAYPOINTS.length + '</b><span>Waylamps lit</span></div>' +
+    '<div><b>' + (w.shardsTotal || 0) + ' / ' + SHARDS.length + '</b><span>Hollow Shards</span></div>' +
+    '<div><b>' + count(w.chests) + ' / ' + CHESTS.length + '</b><span>Chests opened</span></div>' +
+    '<div><b>' + count(w.shrines) + ' / ' + SHRINES.length + '</b><span>Shrines solved</span></div>' +
+    '<div><b>' + fmtInt(s.kills) + '</b><span>Foes defeated</span></div>' +
+    '<div><b>' + fmtInt(s.reactions) + '</b><span>Reactions</span></div>' +
+    '<div><b>' + fmtInt(s.bossKills) + '</b><span>Bosses felled</span></div></div>' +
+    '<h4>Controls</h4><div class="keys">' + kh + '</div></div></div>';
+} };
+ACT.close = () => closeMenu();
+ACT.goto = (arg) => openMenu(arg);
+ACT.save = () => { menu.saveAsked = true; emit('save:request', {}); };
+ACT.quit = () => confirmBox('Return to the title?', 'Your journey is saved before you leave.', 'Quit to title', () => emit('ui:quitToTitle', {}));
+
+// ---- settings ----
+const SETTINGS = [
+  ['master', 'Master volume', 'range', 0, 1], ['music', 'Music', 'range', 0, 1], ['sfx', 'Sound effects', 'range', 0, 1],
+  ['sens', 'Look sensitivity', 'range', 0.3, 2.5], ['invertY', 'Invert vertical look', 'bool'],
+  ['quality', 'Graphics quality', 'choice', ['low', 'medium', 'high']], ['shake', 'Camera shake', 'range', 0, 1.5],
+  ['dmgNumbers', 'Damage numbers', 'bool'], ['touch', 'Touch controls', 'choice', ['auto', 'on', 'off']],
+  ['autoTarget', 'Auto-target the nearest foe', 'bool'], ['showFps', 'Show FPS', 'bool'],
+];
+function setSetting(key, value) {
+  G.settings[key] = value;
+  emit('settings:changed', { key, value });
+  core.saveSettings();
+  if (key === 'touch') applyTouchMode();
+  if (key === 'showFps') setShow(hud.fps, !!value);
+}
+SCREENS.settings = { render() {
+  const st = G.settings;
+  let h = '<div class="settings scroll" data-scroll="set">';
+  for (const s of SETTINGS) {
+    const key = s[0], v = st[key];
+    h += '<div class="set-row"><label>' + s[1] + '</label><div class="set-ctl">';
+    if (s[2] === 'range') h += '<input type="range" data-set="' + key + '" min="' + s[3] + '" max="' + s[4] + '" step="0.05" value="' + v + '"><span class="set-val">' + Math.round(v * 100) + '%</span>';
+    else if (s[2] === 'bool') h += '<button class="seg' + (v ? ' on' : '') + '" data-act="set" data-arg="' + key + '=1">On</button><button class="seg' + (v ? '' : ' on') + '" data-act="set" data-arg="' + key + '=0">Off</button>';
+    else for (const o of s[3]) h += '<button class="seg' + (v === o ? ' on' : '') + '" data-act="set" data-arg="' + key + '=' + o + '">' + cap(o) + '</button>';
+    h += '</div></div>';
+  }
+  h += '<div class="set-row"><label>Display</label><div class="set-ctl"><button class="seg" data-act="fullscreen">Toggle fullscreen</button></div></div>';
+  return h + '<p class="fine">Settings are kept on this device. Starseeds and every other reward are only ever earned by playing.</p></div>';
+} };
+ACT.set = (arg) => {
+  const i = arg.indexOf('='), key = arg.slice(0, i), raw = arg.slice(i + 1);
+  const def = SETTINGS.find((s) => s[0] === key);
+  if (!def) return;
+  setSetting(key, def[2] === 'bool' ? raw === '1' : raw);
+  renderMenuBody(false);
+};
+ACT.fullscreen = () => {
+  try {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else { const p = document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => toast('Fullscreen is not available here.', 'warn')); }
+  } catch (err) { toast('Fullscreen is not available here.', 'warn'); }
+};
+
+// ---- character ----
+function heroTabs(sel) {
+  let h = '<div class="ctabs">';
+  for (const id of HERO_IDS) {
+    const hero = G.party.heroes[id], d = HEROES[id];
+    if (hero && hero.unlocked) h += '<button class="ctab' + (id === sel ? ' on' : '') + '" data-act="hero" data-arg="' + id + '" style="--hc:' + d.colors.ui + '">' + heroPortrait(id) + '<span>' + d.name + '</span><em>Lv ' + hero.level + '</em></button>';
+    else h += '<div class="ctab locked"><span class="ctab-q">?</span><span>Not yet met</span></div>';
+  }
+  return h + '</div>';
+}
+function gearCard(heroId, slot) {
+  const hero = G.party.heroes[heroId];
+  if (slot === 'weapon') {
+    const inst = core.weaponByUid(hero.weapon);
+    if (!inst) return '';
+    const d = WEAPONS[inst.id], cost = call('quests', 'weaponUpgradeCost', inst.uid);
+    return '<div class="card gear" style="--rc:' + rarityColor(d.rarity) + '"><div class="gear-ic">' + icon(d.type, rarityColor(d.rarity)) + '</div><div class="gear-txt"><div class="gear-nm">' + esc(d.name) + pips(d.rarity) + '</div>' +
+      '<div class="gear-st">Lv ' + inst.level + ' / ' + LEVELS.maxWeapon + ' · ATK ' + core.weaponAtk(inst) + (d.sub ? ' · ' + statLine(d.sub, core.weaponSubMul(inst)) : '') + '</div>' +
+      (d.passive ? '<div class="gear-ps"><b>' + esc(d.passive.name) + '</b> ' + esc(d.passive.text) + '</div>' : '') + costHtml(cost) +
+      '<div class="gear-btns"><button class="btn sm" data-act="pick" data-arg="weapon">Change</button>' +
+      (cost && cost.maxed ? '' : '<button class="btn sm gold' + (affordable(cost) ? '' : ' dim') + '" data-act="upw" data-arg="' + inst.uid + '">Hone</button>') + '</div></div></div>';
+  }
+  const inst = core.relicByUid(hero.relics[slot]);
+  if (!inst) return '<div class="card gear empty-slot"><div class="gear-ic">' + icon(slot, '#d8cfb8') + '</div><div class="gear-txt"><div class="gear-nm">Empty ' + slot + ' slot</div>' +
+    '<div class="gear-st">Relics add steady bonuses.</div><div class="gear-btns"><button class="btn sm" data-act="pick" data-arg="' + slot + '">Equip</button></div></div></div>';
+  const d = RELICS[inst.id], cost = call('quests', 'relicUpgradeCost', inst.uid);
+  return '<div class="card gear" style="--rc:' + rarityColor(d.rarity) + '"><div class="gear-ic">' + icon(d.slot, rarityColor(d.rarity)) + '</div><div class="gear-txt"><div class="gear-nm">' + esc(d.name) + pips(d.rarity) + '</div>' +
+    '<div class="gear-st">' + cap(slot) + ' · Lv ' + inst.level + ' / ' + LEVELS.maxRelic + ' · ' + statLine(d.stats, core.relicMul(inst)) + '</div>' + costHtml(cost) +
+    '<div class="gear-btns"><button class="btn sm" data-act="pick" data-arg="' + slot + '">Change</button>' +
+    (cost && cost.maxed ? '' : '<button class="btn sm gold' + (affordable(cost) ? '' : ' dim') + '" data-act="upr" data-arg="' + inst.uid + '">Polish</button>') + '</div></div></div>';
+}
+function techCard(heroId, which) {
+  const hero = G.party.heroes[heroId], d = HEROES[heroId], t = d[which], lv = which === 'skill' ? hero.skillLv : hero.ultLv;
+  const cost = call('quests', 'skillUpgradeCost', heroId, which), ec = elemColor(t.element);
+  let cdTxt = '';
+  try { cdTxt = core.cooldownOf(heroId, which).toFixed(1).replace(/\.0$/, '') + ' s cooldown'; } catch (err) { cdTxt = t.cd + ' s cooldown'; }
+  return '<div class="card tech" style="--ec:' + ec + '"><div class="tech-head">' + icon(which === 'skill' ? d.weaponType : t.element, ec) + '<div><div class="tech-nm">' + esc(t.name) + '</div>' +
+    '<div class="tech-meta">' + (which === 'skill' ? 'Skill' : 'Ultimate') + ' · Rank ' + lv + ' / ' + LEVELS.maxSkill + ' · ' + cdTxt + (which === 'ult' ? ' · ' + t.cost + ' energy' : '') + '</div></div></div>' +
+    '<p>' + esc(t.desc) + '</p>' + (lv > 1 ? '<p class="fine">Rank bonus: damage ×' + core.skillScale(lv).toFixed(2) + '</p>' : '') + costHtml(cost) +
+    (cost && cost.maxed ? '' : '<div class="gear-btns"><button class="btn sm gold' + (affordable(cost) ? '' : ' dim') + '" data-act="upsk" data-arg="' + which + '">Study</button></div>') + '</div>';
+}
+function gearPicker(heroId, slot) {
+  const hero = G.party.heroes[heroId], d = HEROES[heroId];
+  let h = '<div class="picker-head"><button class="btn sm" data-act="pick" data-arg="">' + icon('back') + 'Back</button><b>Choose a ' + (slot === 'weapon' ? d.weaponType : slot) + '</b></div><div class="rows">';
+  const list = (slot === 'weapon' ? G.inv.weapons.filter((w) => WEAPONS[w.id] && WEAPONS[w.id].type === d.weaponType) : G.inv.relics.filter((r) => RELICS[r.id] && RELICS[r.id].slot === slot)).slice();
+  const defs = slot === 'weapon' ? WEAPONS : RELICS;
+  list.sort((a, b) => defs[b.id].rarity - defs[a.id].rarity || b.level - a.level);
+  const cur = slot === 'weapon' ? hero.weapon : hero.relics[slot];
+  if (slot !== 'weapon' && cur) h += '<button class="row" data-act="equip" data-arg="none"><span class="row-ic">' + icon('close') + '</span><span class="row-main"><b>Remove the ' + slot + '</b></span></button>';
+  for (const inst of list) {
+    const dd = defs[inst.id], owner = core.equippedBy(inst.uid);
+    h += '<button class="row' + (inst.uid === cur ? ' on' : '') + '" data-act="equip" data-arg="' + inst.uid + '" style="--rc:' + rarityColor(dd.rarity) + '"><span class="row-ic">' + icon(slot === 'weapon' ? dd.type : dd.slot, rarityColor(dd.rarity)) + '</span>' +
+      '<span class="row-main"><b>' + esc(dd.name) + '</b><small>Lv ' + inst.level + ' · ' + (slot === 'weapon' ? 'ATK ' + core.weaponAtk(inst) + (dd.sub ? ' · ' + statLine(dd.sub, core.weaponSubMul(inst)) : '') : statLine(dd.stats, core.relicMul(inst))) + '</small></span>' +
+      (owner ? '<span class="row-own" title="Held by ' + HEROES[owner].name + '">' + heroPortrait(owner) + '</span>' : '') + '</button>';
+  }
+  if (!list.length) h += '<div class="empty">Nothing of that kind in the satchel yet.</div>';
+  return h + '</div>';
+}
+SCREENS.character = { render() {
+  let id = menu.sel.hero;
+  if (!id || !G.party.heroes[id] || !G.party.heroes[id].unlocked) id = menu.sel.hero = core.activeHeroId();
+  const hero = G.party.heroes[id], d = HEROES[id], s = core.heroStats(id), el0 = ELEMENTS[d.element];
+  const maxed = hero.level >= LEVELS.maxHero, need = maxed ? 1 : core.xpToNext(hero.level);
+  let xpItems = '';
+  for (const iid in G.inv.items) {
+    const it = ITEMS[iid];
+    if (it && it.type === 'xp') xpItems += '<button class="btn sm" data-act="usexp" data-arg="' + iid + '" title="' + esc(it.desc) + '">' + icon(it.icon, rarityColor(it.rarity), it.name) + '+' + fmtInt(it.xp) + ' XP <em>×' + G.inv.items[iid] + '</em></button>';
+  }
+  const rows = [['HP', fmtInt(Math.ceil(hero.hp)) + ' / ' + fmtInt(s.maxHp)], ['ATK', fmtInt(s.atk)], ['DEF', fmtInt(s.def)], ['Crit Rate', pct(s.crit, 1)], ['Crit Damage', '+' + pct(s.critDmg, 1)],
+    [el0.name + ' Damage', '+' + pct(s.elem[d.element], 1)], ['Physical Damage', '+' + pct(s.physBonus, 1)], ['Energy Gain', pct(s.energyRate)], ['Healing', pct(s.healBonus)],
+    ['Stamina Thrift', pct(s.staminaSave)], ['Cooldown Cut', pct(s.skillCdr)], ['Move Speed', pct(s.moveSpd)]];
+  let sr = '';
+  for (const r of rows) sr += '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>';
+  const side = menu.sel.pick ? gearPicker(id, menu.sel.pick)
+    : '<h4>Gear</h4>' + gearCard(id, 'weapon') + gearCard(id, 'charm') + gearCard(id, 'sigil') + '<h4>Techniques</h4>' + techCard(id, 'skill') + techCard(id, 'ult') +
+      '<div class="card tech"><div class="tech-nm">' + esc(d.charged.name) + '</div><div class="tech-meta">Charged attack · hold Attack · ' + d.charged.stamina + ' stamina</div><p>' + esc(d.charged.desc) + '</p></div>';
+  return '<div class="char">' + heroTabs(id) + '<div class="char-main scroll" data-scroll="cm" style="--hc:' + d.colors.ui + '">' +
+    '<div class="char-head"><div class="char-port">' + heroPortrait(id) + '</div><div><div class="char-name">' + esc(d.fullName) + '</div><div class="char-title">' + esc(d.title) + '</div>' +
+    '<div class="char-tags"><span class="chip">' + icon(d.element, el0.color) + el0.name + '</span><span class="chip">' + icon(d.weaponType, 'var(--gold)') + cap(d.weaponType) + '</span></div></div></div>' +
+    '<div class="xp"><div class="xp-top"><b>Level ' + hero.level + '</b><span>' + (maxed ? 'Highest level' : fmtInt(hero.xp) + ' / ' + fmtInt(need) + ' XP') + '</span></div><div class="bar xpbar"><i style="transform:scaleX(' + (maxed ? 1 : clamp01(hero.xp / need)) + ')"></i></div>' +
+    (xpItems ? '<div class="xp-items">' + xpItems + '</div>' : '<p class="fine">Lore Leaves, Folios and Tomes can be read here for XP.</p>') + '</div>' +
+    '<div class="stats">' + sr + '</div><blockquote>“' + esc(d.quote) + '”</blockquote><p class="bio">' + esc(d.bio) + '</p></div>' +
+    '<div class="char-side scroll" data-scroll="cs">' + side + '</div></div>';
+} };
+ACT.hero = (arg) => { menu.sel.hero = arg; menu.sel.pick = null; renderMenuBody(false); };
+ACT.pick = (arg) => { menu.sel.pick = arg || null; renderMenuBody(false); };
+ACT.equip = (arg) => {
+  const slot = menu.sel.pick, id = menu.sel.hero;
+  if (!slot || !id) return;
+  const res = slot === 'weapon' ? call('quests', 'equipWeapon', id, +arg) : call('quests', 'equipRelic', id, slot, arg === 'none' ? null : +arg);
+  if (result(res)) menu.sel.pick = null;
+  renderMenuBody(false);
+};
+ACT.upw = (arg) => { result(call('quests', 'upgradeWeapon', +arg)); renderMenuBody(false); };
+ACT.upr = (arg) => { result(call('quests', 'upgradeRelic', +arg)); renderMenuBody(false); };
+ACT.upsk = (arg) => { result(call('quests', 'upgradeSkill', menu.sel.hero, arg)); renderMenuBody(false); };
+ACT.usexp = (arg) => { result(call('quests', 'useItem', arg, menu.sel.hero)); renderMenuBody(false); };
+
+// ---- inventory ----
+const INV_TABS = [['weapons', 'Weapons', 'sword'], ['relics', 'Relics', 'charm'], ['food', 'Provisions', 'stew'], ['materials', 'Materials', 'ore'], ['key', 'Keepsakes', 'kite']];
+function itemTab(it) { return it.type === 'key' ? 'key' : it.type === 'food' || it.type === 'xp' || it.use ? 'food' : 'materials'; }
+/** Entries of one satchel tab: { key, kind, id, inst, n, d (def), rarity }. */
+function invEntries(tab) {
+  const out = [];
+  if (tab === 'weapons' || tab === 'relics') {
+    const kind = tab === 'weapons' ? 'weapon' : 'relic', defs = kind === 'weapon' ? WEAPONS : RELICS, list = kind === 'weapon' ? G.inv.weapons : G.inv.relics;
+    for (const inst of list) if (defs[inst.id]) out.push({ key: kind.charAt(0) + ':' + inst.uid, kind, id: inst.id, inst, n: 1, d: defs[inst.id], rarity: defs[inst.id].rarity });
+    out.sort((a, b) => b.rarity - a.rarity || b.inst.level - a.inst.level || (a.d.name < b.d.name ? -1 : 1));
+  } else {
+    for (const id in G.inv.items) {
+      const it = ITEMS[id];
+      if (it && itemTab(it) === tab) out.push({ key: 'i:' + id, kind: 'item', id, inst: null, n: G.inv.items[id], d: it, rarity: it.rarity });
+    }
+    out.sort((a, b) => b.rarity - a.rarity || (a.d.name < b.d.name ? -1 : 1));
+  }
+  return out;
+}
+function invDetail(e) {
+  if (!e) return '<div class="empty">Pick something to look at it more closely.</div>';
+  const d = e.d, rc = rarityColor(e.rarity), ref = e.kind === 'item' ? e.id : e.kind + ':' + e.id;
+  let h = '<div class="det-head" style="--rc:' + rc + '"><div class="det-ic">' + refIcon(ref) + '</div><div><div class="det-nm">' + esc(d.name) + '</div>' + rarityTag(e.rarity) + pips(e.rarity) + '</div></div>';
+  if (e.kind === 'weapon') {
+    const owner = core.equippedBy(e.inst.uid);
+    h += '<div class="det-st">' + cap(d.type) + ' · Lv ' + e.inst.level + ' / ' + LEVELS.maxWeapon + ' · ATK ' + core.weaponAtk(e.inst) + (d.sub ? '<br>' + statLine(d.sub, core.weaponSubMul(e.inst)) : '') + '</div>' +
+      (d.passive ? '<p><b>' + esc(d.passive.name) + '.</b> ' + esc(d.passive.text) + '</p>' : '') + '<p class="flavour">' + esc(d.desc) + '</p>' +
+      (owner ? '<div class="det-own">' + heroPortrait(owner) + 'Carried by ' + HEROES[owner].name + '</div>' : '<div class="det-btns"><button class="btn sm" data-act="isell" data-arg="one">Sell · ' + icon('glint', 'var(--gold)') + fmtInt(sellValue('weapon', e.id)) + '</button></div>');
+  } else if (e.kind === 'relic') {
+    const owner = core.equippedBy(e.inst.uid);
+    h += '<div class="det-st">' + cap(d.slot) + ' · Lv ' + e.inst.level + ' / ' + LEVELS.maxRelic + '<br>' + statLine(d.stats, core.relicMul(e.inst)) + '</div><p class="flavour">' + esc(d.desc) + '</p>' +
+      (owner ? '<div class="det-own">' + heroPortrait(owner) + 'Worn by ' + HEROES[owner].name + '</div>' : '<div class="det-btns"><button class="btn sm" data-act="isell" data-arg="one">Sell · ' + icon('glint', 'var(--gold)') + fmtInt(sellValue('relic', e.id)) + '</button></div>');
+  } else {
+    h += '<div class="det-st">In the satchel: ' + fmtInt(e.n) + '</div><p class="flavour">' + esc(d.desc) + '</p>';
+    const usable = !!(d.use || d.xp);
+    if (d.use) h += '<p>' + esc(useText(d.use)) + '</p>';
+    if (usable) {
+      const needsHero = d.xp || (d.use && d.use.target === 'hero');
+      if (needsHero) {
+        let tgt = menu.sel.useHero;
+        const members = partyHeroes();
+        if (!tgt || members.indexOf(tgt) < 0) {
+          tgt = core.activeHeroId();
+          if (d.use && d.use.revive) { for (const m of members) if (G.party.heroes[m].hp <= 0) { tgt = m; break; } }
+          menu.sel.useHero = tgt;
+        }
+        h += '<div class="targets">';
+        for (const m of members) {
+          const hh = G.party.heroes[m], mx = core.heroStats(m).maxHp;
+          h += '<button class="tgt' + (m === tgt ? ' on' : '') + (hh.hp <= 0 ? ' down' : '') + '" data-act="itarget" data-arg="' + m + '" style="--hc:' + HEROES[m].colors.ui + '">' + heroPortrait(m) +
+            '<span class="bar"><i style="transform:scaleX(' + clamp01(hh.hp / mx) + ')"></i></span></button>';
+        }
+        h += '</div>';
+      }
+      h += '<div class="det-btns"><button class="btn sm gold" data-act="iuse">' + (d.xp ? 'Read' : 'Use') + '</button>';
+    } else h += '<div class="det-btns">';
+    const val = sellValue('item', e.id);
+    if (val > 0) h += '<button class="btn sm" data-act="isell" data-arg="one">Sell 1 · ' + icon('glint', 'var(--gold)') + fmtInt(val) + '</button>' + (e.n > 1 ? '<button class="btn sm" data-act="isell" data-arg="all">Sell all · ' + icon('glint', 'var(--gold)') + fmtInt(val * e.n) + '</button>' : '');
+    h += '</div>';
+  }
+  return h;
+}
+function tileHtml(e, on, act) {
+  const ref = e.kind === 'item' ? e.id : e.kind + ':' + e.id, owner = e.inst ? core.equippedBy(e.inst.uid) : null;
+  return '<button class="tile' + (on ? ' on' : '') + '" data-act="' + act + '" data-arg="' + e.key + '" style="--rc:' + rarityColor(e.rarity) + '" title="' + esc(e.d.name) + '">' + refIcon(ref) +
+    '<b>' + (e.inst ? 'Lv ' + e.inst.level : '×' + fmtInt(e.n)) + '</b>' + (owner ? '<i class="tile-own">' + heroPortrait(owner) + '</i>' : '') + '</button>';
+}
+SCREENS.inventory = { render() {
+  const tab = menu.tab.inv, list = invEntries(tab);
+  let sel = list.find((e) => e.key === menu.sel.inv);
+  if (!sel && list.length) { sel = list[0]; menu.sel.inv = sel.key; }
+  let tabs = '', tiles = '';
+  for (const t of INV_TABS) tabs += '<button class="seg' + (t[0] === tab ? ' on' : '') + '" data-act="itab" data-arg="' + t[0] + '">' + icon(t[2], 'var(--gold)') + '<span>' + t[1] + '</span></button>';
+  for (const e of list) tiles += tileHtml(e, sel && e.key === sel.key, 'isel');
+  return '<div class="inv"><div class="inv-left"><div class="segs">' + tabs + '</div><div class="tiles scroll" data-scroll="inv">' + (tiles || '<div class="empty">Nothing here yet. The island is generous to the curious.</div>') + '</div></div>' +
+    '<div class="detail scroll" data-scroll="invd">' + invDetail(sel) + '</div></div>';
+} };
+function invSelected() { return invEntries(menu.tab.inv).find((e) => e.key === menu.sel.inv) || null; }
+ACT.itab = (arg) => { menu.tab.inv = arg; menu.sel.inv = null; renderMenuBody(false); };
+ACT.isel = (arg) => { menu.sel.inv = arg; renderMenuBody(false); };
+ACT.itarget = (arg) => { menu.sel.useHero = arg; renderMenuBody(false); };
+ACT.iuse = () => {
+  const e = invSelected();
+  if (!e || e.kind !== 'item') return;
+  const party = e.d.use && e.d.use.target === 'party';
+  result(call('quests', 'useItem', e.id, party ? core.activeHeroId() : menu.sel.useHero || core.activeHeroId()));
+  renderMenuBody(false);
+};
+function doSell(e, all) {
+  if (!e) return;
+  const go = () => {
+    const res = e.kind === 'item' ? call('quests', 'sell', e.id, all ? e.n : 1) : call('quests', 'sell', e.kind + ':' + e.id, 1, e.inst.uid);
+    if (result(res) && res.glint) toast('Sold for ' + fmtInt(res.glint) + ' Glint.', 'reward', 'glint');
+    if (menu.id) renderMenuBody(false);
+  };
+  if (e.kind !== 'item' && e.rarity >= 4) confirmBox('Sell ' + e.d.name + '?', 'A ' + RARITY[e.rarity].name + ' piece is hard to come by. This cannot be undone.', 'Sell it', go);
+  else go();
+}
+ACT.isell = (arg) => doSell(invSelected(), arg === 'all');
+
+// ---- journal (quests) ----
+const Q_STATE_ICON = { active: ['quest', 'var(--gold)'], available: ['quest', 'var(--teal)'], done: ['check', 'var(--ok)'] };
+function questDetail(id) {
+  const q = QUESTS[id];
+  if (!q) return '<div class="empty">No quest selected.</div>';
+  const st = core.questState(id), a = G.quests.active[id], giver = NPCS[q.giver];
+  let h = '<div class="q-type">' + (q.type === 'main' ? 'Main Quest' + (q.chapter ? ' · Chapter ' + q.chapter : '') : 'Side Quest') + '</div><div class="q-name">' + esc(q.name) + '</div><p class="flavour">' + esc(q.summary) + '</p>';
+  if (st === 'available') h += '<div class="q-note">' + icon('lamp', 'var(--teal)') + 'Speak with ' + esc(giver ? giver.name : 'the quest giver') + ' to begin.</div>';
+  else {
+    h += '<div class="steps">';
+    const cur = st === 'done' ? q.steps.length : a.step;
+    for (let i = 0; i < q.steps.length && i <= cur; i++) {
+      const s = q.steps[i], done = i < cur;
+      h += '<div class="step' + (done ? ' done' : ' now') + '"><i></i><div><span>' + esc(s.text) + '</span>';
+      if (!done) for (let k = 0; k < s.objectives.length; k++) {
+        const o = s.objectives[k], max = core.objectiveTarget(o), c = objProgress(a.prog ? a.prog[k] : 0, o);
+        if (s.objectives.length > 1 || max > 1) h += '<small class="' + (c >= max ? 'ok' : '') + '">' + esc(objLabel(o)) + (max > 1 ? ' — ' + c + ' / ' + max : c >= max ? ' — done' : '') + '</small>';
+      }
+      h += '</div></div>';
+    }
+    if (cur < q.steps.length - 1) h += '<div class="step later"><i></i><div><span>The road goes on…</span></div></div>';
+    h += '</div>';
+  }
+  h += '<h4>Rewards</h4><div class="q-rw">' + rewardChips(q.rewards) + '</div>';
+  if (st === 'active') h += '<div class="det-btns">' + (G.quests.tracked === id ? '<span class="chip">' + icon('lumen', '#ffe95e') + 'Tracking</span>' : '<button class="btn sm gold" data-act="qtrack" data-arg="' + id + '">Track this quest</button>') + '</div>';
+  if (st === 'done') h += '<div class="q-note">' + icon('check', 'var(--ok)') + 'Completed.</div>';
+  return h;
+}
+SCREENS.quests = { render() {
+  const groups = { main: '', side: '' };
+  let first = null;
+  for (const id of QUEST_ORDER) {
+    const q = QUESTS[id], st = q ? core.questState(id) : 'locked';
+    if (st === 'locked') continue;
+    if (!first || (st === 'active' && core.questState(first) !== 'active')) first = first && core.questState(first) === 'active' ? first : id;
+    const ic = Q_STATE_ICON[st];
+    groups[q.type === 'main' ? 'main' : 'side'] += '<button class="row q-row s-' + st + (id === menu.sel.quest ? ' on' : '') + '" data-act="qsel" data-arg="' + id + '"><span class="row-ic">' + icon(ic[0], ic[1]) + '</span>' +
+      '<span class="row-main"><b>' + esc(q.name) + '</b><small>' + (st === 'active' ? esc(q.steps[G.quests.active[id].step] ? q.steps[G.quests.active[id].step].text : '') : st === 'done' ? 'Completed' : 'Waiting to be taken up') + '</small></span>' +
+      (G.quests.tracked === id ? '<span class="row-own">' + icon('lumen', '#ffe95e') + '</span>' : '') + '</button>';
+  }
+  let sel = menu.sel.quest;
+  if (!sel || !QUESTS[sel] || core.questState(sel) === 'locked') sel = menu.sel.quest = (G.quests.tracked && QUESTS[G.quests.tracked] ? G.quests.tracked : first);
+  let cm = '';
+  const cl = G.commissions.list || [];
+  for (const c of cl) {
+    const def = COMMISSIONS.pool.find((p) => p.id === c.id);
+    if (!def) continue;
+    const max = core.objectiveTarget(def.objective), cur = c.done ? max : Math.min(c.prog | 0, max);
+    cm += '<div class="row flat"><span class="row-ic">' + icon(c.claimed ? 'check' : 'board', c.claimed ? 'var(--ok)' : 'var(--gold)') + '</span><span class="row-main"><b>' + esc(def.name) + '</b><small>' + esc(def.text) + ' ' + cur + ' / ' + max + '</small></span></div>';
+  }
+  return '<div class="split"><div class="list scroll" data-scroll="ql"><h4>Main story</h4><div class="rows">' + (groups.main || '<div class="empty">—</div>') + '</div>' +
+    '<h4>Side stories</h4><div class="rows">' + (groups.side || '<div class="empty">Folk around the island will have errands for a Warden.</div>') + '</div>' +
+    (cm ? '<h4>Today’s rounds</h4><div class="rows">' + cm + '</div><p class="fine">Collect your pay for finished rounds at the Warden Board in Lanternrest.</p>' : '') + '</div>' +
+    '<div class="detail scroll" data-scroll="qd">' + (sel ? questDetail(sel) : '<div class="empty">No quests yet.</div>') + '</div></div>';
+} };
+ACT.qsel = (arg) => { menu.sel.quest = arg; renderMenuBody(false); };
+ACT.qtrack = (arg) => { call('quests', 'trackQuest', arg); hud.dirty = true; renderMenuBody(false); };
+
+// ---- map (custom screen: keeps pan / zoom between refreshes) ----
+const mapView = { el: null, layer: null, side: null, zoom: 2.4, x: 0, y: 0, base: 400, vw: 400, vh: 400, ptrs: new Map(), pinch: 0, moved: false, downX: 0, downY: 0 };
+const mapPct = (v) => (((v + C.WORLD_HALF) / C.WORLD_SIZE) * 100).toFixed(2);
+function mk(x, z, cls, inner, arg, titleText) {
+  return '<button class="mk ' + cls + (menu.sel.mark === arg ? ' sel' : '') + '" style="left:' + mapPct(x) + '%;top:' + mapPct(z) + '%"' + (arg ? ' data-act="mark" data-arg="' + arg + '"' : ' tabindex="-1"') +
+    ' title="' + esc(titleText || '') + '"><span>' + inner + '</span></button>';
+}
+function mapMarkersHtml() {
+  const w = G.world, p = G.player;
+  let h = '';
+  for (const a of AREAS) if (w.areas[a.id]) h += '<div class="mk-area" style="left:' + mapPct(a.x) + '%;top:' + mapPct(a.z) + '%"><span>' + esc(a.name) + '</span></div>';
+  for (const c of CAMPS) {
+    if (!w.campsEver[c.id] && core.dist2(p.pos.x, p.pos.z, c.x, c.z) > 160) continue;      // unknown until seen or cleared
+    h += mk(c.x, c.z, 'mk-camp' + (w.camps[c.id] ? ' done' : ''), icon('camp', w.camps[c.id] ? '#b9b4c8' : '#e8432e'), 'camp:' + c.id, c.name);
+  }
+  for (const s of SHRINES) h += mk(s.x, s.z, 'mk-shrine' + (w.shrines[s.id] ? ' done' : ''), icon('shrine', w.shrines[s.id] ? '#b9b4c8' : '#c08cff'), 'sh:' + s.id, s.name);
+  for (const id in BOSSES) {
+    const b = BOSSES[id];
+    if (!core.checkCond(b.requires) && !(w.bosses[id] && w.bosses[id].kills)) continue;
+    h += mk(b.arena.x, b.arena.z, 'mk-boss', icon('boss', '#e8432e'), 'boss:' + id, b.name);
+  }
+  for (const wp of WAYPOINTS) h += mk(wp.x, wp.z, 'mk-lamp' + (w.waypoints[wp.id] ? ' lit' : ''), icon('lamp', w.waypoints[wp.id] ? '#ffc83a' : '#b9b4c8'), 'wp:' + wp.id, wp.name);
+  for (const n of G.npcs) {
+    if (n.visible === false) continue;
+    const def = n.def || NPCS[n.id] || {};
+    const m = MARK_ICON[n.marker];
+    h += mk(n.x, n.z, 'mk-npc' + (m ? ' has' : ''), m ? icon(m[0], m[1]) : '<i></i>', 'npc:' + n.id, def.name || '');
+  }
+  const bc = hud.beacon;
+  if (bc.has) h += mk(bc.x, bc.z, 'mk-obj', icon('lumen', '#ffe95e'), 'obj', 'Tracked objective');
+  h += '<div class="mk-hero" style="left:' + mapPct(p.pos.x) + '%;top:' + mapPct(p.pos.z) + '%"><span style="transform:rotate(' + (Math.PI - p.yaw).toFixed(2) + 'rad)">' +
+    '<svg viewBox="0 0 24 24"><path d="M12 2l7.5 19-7.5-5-7.5 5z" fill="#fff8ea" stroke="#2a2440" stroke-width="2" stroke-linejoin="round"/></svg></span></div>';
+  return h;
+}
+function mapSideHtml() {
+  const w = G.world, sel = menu.sel.mark || '';
+  const count = (o) => { let n = 0; for (const k in o) n++; return n; };
+  const i = sel.indexOf(':'), kind = i > 0 ? sel.slice(0, i) : sel, id = i > 0 ? sel.slice(i + 1) : '';
+  let card = '<div class="empty">Drag to pan, scroll or pinch to zoom. Pick a lit Waylamp to travel.</div>';
+  if (kind === 'wp' && WAYPOINT_MAP[id]) {
+    const wp = WAYPOINT_MAP[id], lit = !!w.waypoints[id];
+    card = '<div class="q-type">Waylamp · ' + esc(BIOMES[wp.biome] ? BIOMES[wp.biome].name : '') + '</div><div class="q-name">' + esc(wp.name) + '</div>' +
+      (lit ? '<p>Its flame is steady. A Warden can step from one lit lamp to another.</p><div class="det-btns"><button class="btn gold" data-act="travel" data-arg="' + id + '">' + icon('lamp', '#fff8ea') + 'Travel</button></div>'
+        : '<p>Dark for now. Find it and light it to travel here.</p>');
+  } else if (kind === 'sh' && SHRINE_MAP[id]) {
+    const s = SHRINE_MAP[id];
+    card = '<div class="q-type">Resonance Shrine</div><div class="q-name">' + esc(s.name) + '</div><p>' + (w.shrines[id] ? 'Solved. It hums contentedly.' : esc(s.hint)) + '</p>';
+  } else if (kind === 'camp' && CAMP_MAP[id]) {
+    const c = CAMP_MAP[id];
+    card = '<div class="q-type">Enemy camp · Level ' + c.level + '</div><div class="q-name">' + esc(c.name) + '</div><p>' + (w.camps[id] ? 'Cleared for now. They will be back.' : 'Occupied.') + '</p>';
+  } else if (kind === 'boss' && BOSSES[id]) {
+    const b = BOSSES[id], rec = w.bosses[id];
+    card = '<div class="q-type">Great foe · Level ' + b.level + '</div><div class="q-name">' + esc(b.name) + '</div><p class="flavour">' + esc(b.title) + '. ' + esc(b.desc) + '</p>' + (rec && rec.kills ? '<p>Defeated ' + rec.kills + (rec.kills === 1 ? ' time.' : ' times.') + '</p>' : '');
+  } else if (kind === 'npc' && NPCS[id]) {
+    card = '<div class="q-type">' + esc(NPCS[id].title || 'Islander') + '</div><div class="q-name">' + esc(NPCS[id].name) + '</div>';
+  } else if (kind === 'obj') {
+    const q = QUESTS[G.quests.tracked], st = G.quests.tracked ? core.questStep(G.quests.tracked) : null;
+    card = '<div class="q-type">Tracked objective</div><div class="q-name">' + esc(q ? q.name : '') + '</div><p>' + esc(st ? st.text : '') + '</p>';
+  }
+  const lg = (ic, col, label, n) => '<div>' + icon(ic, col) + '<span>' + label + '</span>' + (n !== undefined ? '<b>' + n + '</b>' : '') + '</div>';
+  return '<div class="card map-card">' + card + '</div><h4>Legend</h4><div class="legend">' +
+    lg('lamp', '#ffc83a', 'Waylamps lit', count(w.waypoints) + ' / ' + WAYPOINTS.length) + lg('shrine', '#c08cff', 'Shrines solved', count(w.shrines) + ' / ' + SHRINES.length) +
+    lg('camp', '#e8432e', 'Enemy camps cleared', count(w.campsEver) + ' / ' + CAMPS.length) + lg('chest', '#ffcf5a', 'Chests opened', count(w.chests) + ' / ' + CHESTS.length) +
+    lg('shard', '#7f8fff', 'Hollow Shards found', (w.shardsTotal || 0) + ' / ' + SHARDS.length) + lg('boss', '#e8432e', 'Great foes') + lg('lumen', '#ffe95e', 'Tracked objective') + '</div>';
+}
+function mapApply() {
+  const v = mapView, size = v.base * v.zoom;
+  v.x = size <= v.vw ? (v.vw - size) / 2 : clamp(v.x, v.vw - size, 0);
+  v.y = size <= v.vh ? (v.vh - size) / 2 : clamp(v.y, v.vh - size, 0);
+  v.layer.style.transform = 'translate(' + v.x.toFixed(1) + 'px,' + v.y.toFixed(1) + 'px) scale(' + v.zoom.toFixed(3) + ')';
+  v.layer.style.setProperty('--iz', (1 / v.zoom).toFixed(3));
+}
+function mapZoomAt(px, py, z) {
+  const v = mapView;
+  z = clamp(z, 1, 7);
+  const ux = (px - v.x) / v.zoom, uy = (py - v.y) / v.zoom;
+  v.zoom = z; v.x = px - ux * z; v.y = py - uy * z;
+  mapApply();
+}
+function mapCenterOn(x, z) {
+  const v = mapView, size = v.base * v.zoom;
+  v.x = v.vw / 2 - ((x + C.WORLD_HALF) / C.WORLD_SIZE) * size;
+  v.y = v.vh / 2 - ((z + C.WORLD_HALF) / C.WORLD_SIZE) * size;
+  mapApply();
+}
+function mapMeasure() {
+  const v = mapView;
+  if (!v.el) return;
+  v.vw = v.el.clientWidth || 400; v.vh = v.el.clientHeight || 400;
+  v.base = Math.max(120, Math.min(v.vw, v.vh));
+  v.layer.style.width = v.layer.style.height = v.base + 'px';
+}
+SCREENS.map = {
+  custom: true,
+  build(body) {
+    body.innerHTML = '<div class="map"><div class="map-view"><div class="map-layer"></div><div class="map-zoom"><button class="btn sm" data-act="zoom" data-arg="1" title="Zoom in">+</button>' +
+      '<button class="btn sm" data-act="zoom" data-arg="-1" title="Zoom out">−</button><button class="btn sm" data-act="center" title="Centre on the party">' + icon('hero', 'var(--gold)') + '</button></div>' +
+      '<div class="map-compass"><b>N</b></div></div><div class="map-side scroll" data-scroll="map"></div></div>';
+    const v = mapView;
+    v.el = body.querySelector('.map-view'); v.layer = body.querySelector('.map-layer'); v.side = body.querySelector('.map-side');
+    v.ptrs.clear();
+    const c = document.createElement('canvas');
+    const src = ui.mapSrc || call('world', 'getMapCanvas');
+    if (src && src.width) { c.width = src.width; c.height = src.height; try { c.getContext('2d').drawImage(src, 0, 0); } catch (err) { /* blank parchment */ } }
+    c.className = 'map-img';
+    v.layer.appendChild(c);
+    v.marks = el('div', 'map-marks');
+    v.layer.appendChild(v.marks);
+    this.refresh();
+    mapMeasure();
+    mapCenterOn(G.player.pos.x, G.player.pos.z);
+    // pan with one pointer, pinch with two, zoom with the wheel
+    v.el.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.map-zoom')) return;
+      v.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      v.moved = false; v.downX = e.clientX; v.downY = e.clientY; v.pinch = 0;
+    });
+    v.el.addEventListener('pointermove', (e) => {
+      const pt = v.ptrs.get(e.pointerId);
+      if (!pt) return;
+      const dx = e.clientX - pt.x, dy = e.clientY - pt.y;
+      pt.x = e.clientX; pt.y = e.clientY;
+      if (Math.abs(e.clientX - v.downX) + Math.abs(e.clientY - v.downY) > 8) v.moved = true;
+      if (v.ptrs.size === 1) { if (v.moved) { v.x += dx; v.y += dy; mapApply(); } }
+      else if (v.ptrs.size === 2) {
+        const it = v.ptrs.values(), a = it.next().value, b = it.next().value;
+        const d = Math.hypot(a.x - b.x, a.y - b.y), r = v.el.getBoundingClientRect();
+        if (v.pinch > 0 && d > 0) mapZoomAt((a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top, v.zoom * (d / v.pinch));
+        v.pinch = d; v.moved = true;
+      }
+    });
+    const up = (e) => { v.ptrs.delete(e.pointerId); v.pinch = 0; };
+    v.el.addEventListener('pointerup', up);
+    v.el.addEventListener('pointercancel', up);
+    v.el.addEventListener('pointerleave', up);
+    v.el.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const r = v.el.getBoundingClientRect();
+      mapZoomAt(e.clientX - r.left, e.clientY - r.top, v.zoom * (e.deltaY < 0 ? 1.18 : 1 / 1.18));
+    }, { passive: false });
+  },
+  refresh() {
+    const v = mapView;
+    if (!v.el) return;
+    v.marks.innerHTML = mapMarkersHtml();
+    v.side.innerHTML = mapSideHtml();
+  },
+};
+ACT.mark = (arg) => { if (mapView.moved) return; menu.sel.mark = arg; SCREENS.map.refresh(); };
+ACT.zoom = (arg) => mapZoomAt(mapView.vw / 2, mapView.vh / 2, mapView.zoom * (arg === '1' ? 1.4 : 1 / 1.4));
+ACT.center = () => mapCenterOn(G.player.pos.x, G.player.pos.z);
+ACT.travel = (arg) => {
+  const res = call('quests', 'teleport', arg);
+  if (res && res.ok) { closeMenu(); toast('Stepped through to the ' + (WAYPOINT_MAP[arg] ? WAYPOINT_MAP[arg].name : 'Waylamp') + '.', 'info'); }
+  else result(res);
+};
+
+// ---- shop ----
+function shopStockList(shopId) {
+  const got = call('quests', 'shopStock', shopId);
+  if (got && got.length !== undefined) return got;
+  const shop = SHOPS[shopId], out = [];           // quests.js not ready: show the shelf from data
+  if (!shop) return out;
+  const rec = (G.world.shop && G.world.shop[shopId]) || {};
+  for (let i = 0; i < shop.stock.length; i++) out.push({ index: i, item: shop.stock[i].item, price: shop.stock[i].price, left: rec[i] !== undefined ? rec[i] : shop.stock[i].stock, info: core.refInfo(shop.stock[i].item) });
+  return out;
+}
+/** Everything that may be sold: [{ key, kind, id, inst, n, d, rarity, val }]. */
+function sellables() {
+  const out = [];
+  for (const tab of ['materials', 'food', 'weapons', 'relics']) {
+    for (const e of invEntries(tab)) {
+      if (e.inst && core.equippedBy(e.inst.uid)) continue;
+      e.val = sellValue(e.kind, e.id);
+      if (e.val > 0) out.push(e);
+    }
+  }
+  return out;
+}
+function refDetail(ref, info) {
+  info = info || core.refInfo(ref);
+  let extra = '';
+  if (info.kind === 'weapon') { const d = WEAPONS[info.id]; extra = '<div class="det-st">' + cap(d.type) + ' · ATK ' + d.atk + (d.sub ? ' · ' + statLine(d.sub) : '') + '</div>' + (d.passive ? '<p><b>' + esc(d.passive.name) + '.</b> ' + esc(d.passive.text) + '</p>' : ''); }
+  else if (info.kind === 'relic') { const d = RELICS[info.id]; extra = '<div class="det-st">' + cap(d.slot) + ' · ' + statLine(d.stats) + '</div>'; }
+  else if (info.kind === 'item' && ITEMS[info.id]) { const d = ITEMS[info.id]; extra = (d.use ? '<p>' + esc(useText(d.use)) + '</p>' : '') + '<div class="det-st">In the satchel: ' + core.itemCount(info.id) + '</div>'; }
+  else if (info.kind === 'recipe') extra = '<div class="det-st">' + (core.recipeKnown(info.id) ? 'Already learned.' : 'Not yet learned.') + '</div>';
+  return '<div class="det-head" style="--rc:' + info.color + '"><div class="det-ic">' + refIcon(ref, info) + '</div><div><div class="det-nm">' + esc(info.name) + '</div>' + rarityTag(info.rarity) + pips(info.rarity) + '</div></div>' +
+    extra + '<p class="flavour">' + esc(info.desc) + '</p>';
+}
+SCREENS.shop = { render() {
+  const shopId = menu.arg, shop = SHOPS[shopId];
+  if (!shop) return '<div class="empty">The stall is shuttered.</div>';
+  const tab = menu.tab.shop, keeper = NPCS[shop.keeper];
+  const segs = '<div class="segs"><button class="seg' + (tab === 'buy' ? ' on' : '') + '" data-act="stab" data-arg="buy">Buy</button><button class="seg' + (tab === 'sell' ? ' on' : '') + '" data-act="stab" data-arg="sell">Sell</button>' +
+    '<span class="fine">' + (keeper ? esc(keeper.name) + ' · ' : '') + 'restocks every morning</span></div>';
+  let rows = '', det = '';
+  if (tab === 'buy') {
+    const stock = shopStockList(shopId);
+    if (menu.sel.shop >= stock.length) menu.sel.shop = 0;
+    for (const s of stock) {
+      const info = s.info || core.refInfo(s.item), out = s.left <= 0, poor = G.inv.glint < s.price;
+      const known = info.kind === 'recipe' && core.recipeKnown(info.id);
+      rows += '<div class="row' + (s.index === menu.sel.shop ? ' on' : '') + (out ? ' out' : '') + '" data-act="ssel" data-arg="' + s.index + '" style="--rc:' + info.color + '"><span class="row-ic">' + refIcon(s.item, info) + '</span>' +
+        '<span class="row-main"><b>' + esc(info.name) + '</b><small>' + (known ? 'Already learned' : out ? 'Sold out today' : s.left + ' left today') + '</small></span>' +
+        '<span class="chip' + (poor ? ' short' : '') + '">' + icon('glint', 'var(--gold)') + fmtInt(s.price) + '</span>' +
+        '<button class="btn sm gold' + (out || poor || known ? ' dim' : '') + '" data-act="buy" data-arg="' + s.index + ':1">Buy</button>' +
+        (s.left >= 5 && info.kind === 'item' ? '<button class="btn sm' + (G.inv.glint < s.price * 5 ? ' dim' : '') + '" data-act="buy" data-arg="' + s.index + ':5">×5</button>' : '') + '</div>';
+    }
+    const cur = stock[menu.sel.shop];
+    det = cur ? refDetail(cur.item, cur.info) : '<div class="empty">Nothing on the shelf.</div>';
+  } else {
+    const list = sellables();
+    let sel = list.find((e) => e.key === menu.sel.inv) || list[0] || null;
+    for (const e of list) {
+      const ref = e.kind === 'item' ? e.id : e.kind + ':' + e.id;
+      rows += '<div class="row' + (sel && e.key === sel.key ? ' on' : '') + '" data-act="isel" data-arg="' + e.key + '" style="--rc:' + rarityColor(e.rarity) + '"><span class="row-ic">' + refIcon(ref) + '</span>' +
+        '<span class="row-main"><b>' + esc(e.d.name) + '</b><small>' + (e.inst ? 'Lv ' + e.inst.level : 'You have ' + fmtInt(e.n)) + '</small></span>' +
+        '<span class="chip">' + icon('glint', 'var(--gold)') + fmtInt(e.val) + '</span><button class="btn sm" data-act="sellrow" data-arg="' + e.key + '|1">Sell</button>' +
+        (!e.inst && e.n > 1 ? '<button class="btn sm" data-act="sellrow" data-arg="' + e.key + '|all">All</button>' : '') + '</div>';
+    }
+    if (!list.length) rows = '<div class="empty">Nothing in the satchel that a shop would take.</div>';
+    det = sel ? refDetail(sel.kind === 'item' ? sel.id : sel.kind + ':' + sel.id) : '';
+  }
+  return '<div class="split"><div class="list">' + segs + '<div class="rows scroll" data-scroll="shop">' + rows + '</div></div><div class="detail scroll" data-scroll="shopd">' + det + '</div></div>';
+} };
+ACT.stab = (arg) => { menu.tab.shop = arg; renderMenuBody(false); };
+ACT.ssel = (arg) => { menu.sel.shop = +arg; renderMenuBody(false); };
+ACT.buy = (arg, b, e) => {
+  if (e) e.stopPropagation();
+  const p = arg.split(':');
+  menu.sel.shop = +p[0];
+  if (result(call('quests', 'buy', menu.arg, +p[0], +p[1]))) emit('ui:click', {});
+  renderMenuBody(false);
+};
+ACT.sellrow = (arg) => {
+  const p = arg.split('|'), e = sellables().find((x) => x.key === p[0]);
+  menu.sel.inv = p[0];
+  doSell(e, p[1] === 'all');
+};
+
+// ---- cooking ----
+SCREENS.cooking = { render() {
+  let rows = '', unknown = 0, sel = menu.sel.recipe;
+  const ids = Object.keys(RECIPES);
+  if (!sel || !core.recipeKnown(sel)) sel = menu.sel.recipe = ids.find((id) => core.recipeKnown(id)) || null;
+  for (const id of ids) {
+    const r = RECIPES[id];
+    if (!core.recipeKnown(id)) { unknown++; continue; }
+    const it = ITEMS[r.result[0]];
+    let can = 99;
+    for (const ing of r.ingredients) can = Math.min(can, Math.floor(core.itemCount(ing[0]) / ing[1]));
+    rows += '<button class="row' + (id === sel ? ' on' : '') + '" data-act="rsel" data-arg="' + id + '" style="--rc:' + rarityColor(it.rarity) + '"><span class="row-ic">' + icon(it.icon, rarityColor(it.rarity), it.name) + '</span>' +
+      '<span class="row-main"><b>' + esc(it.name) + (r.result[1] > 1 ? ' ×' + r.result[1] : '') + '</b><small>' + (can > 0 ? 'Enough for ' + can : 'Missing ingredients') + '</small></span></button>';
+  }
+  if (unknown) rows += '<div class="row flat out"><span class="row-ic">' + icon('lock', '#d8cfb8') + '</span><span class="row-main"><b>' + unknown + ' unknown ' + (unknown === 1 ? 'recipe' : 'recipes') + '</b><small>Sold by cooks and pedlars, or taught by friends</small></span></div>';
+  let det = '<div class="empty">No recipes yet.</div>';
+  if (sel) {
+    const r = RECIPES[sel], it = ITEMS[r.result[0]];
+    let ings = '', can = 99;
+    for (const ing of r.ingredients) {
+      const have = core.itemCount(ing[0]), info = core.refInfo(ing[0]);
+      can = Math.min(can, Math.floor(have / ing[1]));
+      ings += '<span class="chip' + (have >= ing[1] ? '' : ' short') + '">' + refIcon(ing[0], info) + esc(info.name) + ' ' + have + '/' + ing[1] + '</span>';
+    }
+    det = '<div class="det-head" style="--rc:' + rarityColor(it.rarity) + '"><div class="det-ic">' + icon(it.icon, rarityColor(it.rarity), it.name) + '</div><div><div class="det-nm">' + esc(it.name) + '</div>' + rarityTag(it.rarity) + pips(it.rarity) + '</div></div>' +
+      '<p>' + esc(useText(it.use)) + '</p><p class="flavour">' + esc(it.desc) + '</p><h4>Ingredients</h4><div class="cost">' + ings + '</div><div class="det-st">In the satchel: ' + core.itemCount(it.id) + '</div>' +
+      '<div class="det-btns"><button class="btn gold' + (can >= 1 ? '' : ' dim') + '" data-act="cook" data-arg="1">' + icon('pot', '#fff8ea') + 'Cook</button>' +
+      (can >= 2 ? '<button class="btn" data-act="cook" data-arg="' + Math.min(can, 5) + '">Cook ×' + Math.min(can, 5) + '</button>' : '') + '</div>';
+  }
+  return '<div class="split"><div class="list scroll" data-scroll="ck"><div class="rows">' + rows + '</div></div><div class="detail scroll" data-scroll="ckd">' + det + '</div></div>';
+} };
+ACT.rsel = (arg) => { menu.sel.recipe = arg; renderMenuBody(false); };
+ACT.cook = (arg) => { result(call('quests', 'cook', menu.sel.recipe, +arg || 1)); renderMenuBody(false); };
+
+// ---- forge ----
+SCREENS.forge = { render() {
+  const tab = menu.tab.forge, list = invEntries(tab);
+  let sel = list.find((e) => e.key === menu.sel.forge);
+  if (!sel) {
+    const mine = core.activeHero();
+    sel = list.find((e) => e.inst.uid === mine.weapon || e.inst.uid === mine.relics.charm || e.inst.uid === mine.relics.sigil) || list[0] || null;
+    menu.sel.forge = sel ? sel.key : null;
+  }
+  let rows = '';
+  for (const e of list) {
+    const owner = core.equippedBy(e.inst.uid);
+    rows += '<button class="row' + (sel && e.key === sel.key ? ' on' : '') + '" data-act="fsel" data-arg="' + e.key + '" style="--rc:' + rarityColor(e.rarity) + '"><span class="row-ic">' + icon(e.kind === 'weapon' ? e.d.type : e.d.slot, rarityColor(e.rarity)) + '</span>' +
+      '<span class="row-main"><b>' + esc(e.d.name) + '</b><small>Lv ' + e.inst.level + ' / ' + (e.kind === 'weapon' ? LEVELS.maxWeapon : LEVELS.maxRelic) + '</small></span>' + (owner ? '<span class="row-own">' + heroPortrait(owner) + '</span>' : '') + '</button>';
+  }
+  let det = '<div class="empty">Nothing to work on.</div>';
+  if (sel) {
+    const weapon = sel.kind === 'weapon', inst = sel.inst, d = sel.d;
+    const cost = call('quests', weapon ? 'weaponUpgradeCost' : 'relicUpgradeCost', inst.uid);
+    const maxed = cost ? !!cost.maxed : inst.level >= (weapon ? LEVELS.maxWeapon : LEVELS.maxRelic);
+    const next = { uid: inst.uid, id: inst.id, level: inst.level + 1 };
+    let cmp = '';
+    if (weapon) {
+      cmp = '<div><span>ATK</span><b>' + core.weaponAtk(inst) + (maxed ? '' : ' → ' + core.weaponAtk(next)) + '</b></div>';
+      if (d.sub) cmp += '<div><span>Bonus</span><b>' + statLine(d.sub, core.weaponSubMul(inst)) + (maxed ? '' : ' → ' + statLine(d.sub, core.weaponSubMul(next)).replace(/^[^+-]*/, '')) + '</b></div>';
+    } else cmp = '<div><span>Bonus</span><b>' + statLine(d.stats, core.relicMul(inst)) + '</b></div>' + (maxed ? '' : '<div><span>Next</span><b>' + statLine(d.stats, core.relicMul(next)) + '</b></div>');
+    det = '<div class="det-head" style="--rc:' + rarityColor(sel.rarity) + '"><div class="det-ic">' + icon(weapon ? d.type : d.slot, rarityColor(sel.rarity)) + '</div><div><div class="det-nm">' + esc(d.name) + '</div>' + rarityTag(sel.rarity) + pips(sel.rarity) + '</div></div>' +
+      '<div class="lvl-line"><b>Lv ' + inst.level + '</b>' + (maxed ? '<span>Fully honed</span>' : icon('arrow') + '<b>Lv ' + (inst.level + 1) + '</b>') + '</div><div class="stats two">' + cmp + '</div>' +
+      (weapon && d.passive ? '<p><b>' + esc(d.passive.name) + '.</b> ' + esc(d.passive.text) + '</p>' : '') +
+      (maxed ? '' : '<h4>Brannoc needs</h4>' + costHtml(cost) + '<div class="det-btns"><button class="btn gold' + (affordable(cost) ? '' : ' dim') + '" data-act="fup">' + icon('anvil', '#fff8ea') + (weapon ? 'Hone' : 'Polish') + '</button></div>');
+  }
+  return '<div class="split"><div class="list"><div class="segs"><button class="seg' + (tab === 'weapons' ? ' on' : '') + '" data-act="ftab" data-arg="weapons">Weapons</button><button class="seg' + (tab === 'relics' ? ' on' : '') +
+    '" data-act="ftab" data-arg="relics">Relics</button></div><div class="rows scroll" data-scroll="fg">' + (rows || '<div class="empty">No relics yet.</div>') + '</div></div><div class="detail scroll" data-scroll="fgd">' + det + '</div></div>';
+} };
+ACT.ftab = (arg) => { menu.tab.forge = arg; menu.sel.forge = null; renderMenuBody(false); };
+ACT.fsel = (arg) => { menu.sel.forge = arg; renderMenuBody(false); };
+ACT.fup = () => {
+  const e = invEntries(menu.tab.forge).find((x) => x.key === menu.sel.forge);
+  if (!e) return;
+  result(call('quests', e.kind === 'weapon' ? 'upgradeWeapon' : 'upgradeRelic', e.inst.uid));
+  renderMenuBody(false);
+};
+
+// ---- the Skyloom ----
+SCREENS.loom = { render() {
+  const w = G.world, lv = w.loomLevel || 0, shards = G.inv.shards || 0, maxed = lv >= LOOM.maxLevel;
+  const canLv = maxed ? 0 : Math.min(LOOM.maxLevel - lv, Math.floor(shards / LOOM.perLevel));
+  let threads = '';
+  for (let i = 0; i < LOOM.maxLevel; i++) {
+    const x = 26 + i * (188 / (LOOM.maxLevel - 1));
+    threads += '<line class="' + (i < lv ? 'lit' : i < lv + canLv ? 'next' : '') + '" x1="' + x.toFixed(1) + '" y1="22" x2="' + x.toFixed(1) + '" y2="118"/>' + (LOOM.milestones[i + 1] ? '<circle class="' + (i < lv ? 'lit' : '') + '" cx="' + x.toFixed(1) + '" cy="126" r="3.5"/>' : '');
+  }
+  let miles = '';
+  for (const k in LOOM.milestones) miles += '<div class="' + (lv >= +k ? 'ok' : '') + '"><b>Thread ' + k + '</b><span>' + rewardChips({ items: LOOM.milestones[k] }) + '</span></div>';
+  return '<div class="loom"><div class="loom-art"><svg viewBox="0 0 240 140" aria-hidden="true"><path class="frame" d="M14 12h212M14 128h212M18 6v130M222 6v130"/>' + threads + '</svg>' +
+    '<div class="loom-lv">Thread ' + lv + ' <small>of ' + LOOM.maxLevel + '</small></div></div>' +
+    '<div class="loom-side scroll" data-scroll="loom"><p class="flavour">Every Hollow Shard is a splinter of the missing sky. The Skyloom weaves them back into something a Warden can lean on.</p>' +
+    '<div class="stats two"><div><span>Stamina</span><b>' + core.maxStamina() + (maxed ? '' : ' → ' + (core.maxStamina() + LOOM.staminaPerLevel * Math.max(1, canLv))) + '</b></div>' +
+    '<div><span>Hollow Shards held</span><b>' + shards + (maxed ? '' : ' / ' + LOOM.perLevel + ' per thread') + '</b></div></div>' +
+    '<h4>Each new thread</h4><div class="q-rw">' + rewardChips({ glint: LOOM.rewards.glint, starseeds: LOOM.rewards.starseeds }) + '<span class="chip">' + icon('buff', 'var(--stamina)') + '+' + LOOM.staminaPerLevel + ' stamina</span></div>' +
+    '<h4>Milestones</h4><div class="miles">' + miles + '</div>' +
+    '<div class="det-btns">' + (maxed ? '<span class="chip">' + icon('check', 'var(--ok)') + 'The weave is whole.</span>' : '<button class="btn gold' + (canLv > 0 ? '' : ' dim') + '" data-act="offer">' + icon('shard', '#c9b8ff') + 'Offer shards' + (canLv > 1 ? ' (' + canLv + ' threads)' : '') + '</button>') + '</div></div></div>';
+} };
+ACT.offer = () => {
+  const res = call('quests', 'offerShards');
+  result(res, res && res.ok ? 'The Skyloom takes the shards. Stamina rises.' : null);
+  renderMenuBody(false);
+};
+
+// ---- commissions ----
+SCREENS.commissions = { render() {
+  const cm = G.commissions, list = cm.list || [];
+  let rows = '', all = list.length > 0;
+  for (const c of list) {
+    const def = COMMISSIONS.pool.find((p) => p.id === c.id);
+    if (!def) continue;
+    const max = core.objectiveTarget(def.objective), cur = c.done ? max : Math.min(c.prog | 0, max);
+    if (!c.claimed) all = false;
+    rows += '<div class="card cm' + (c.claimed ? ' claimed' : c.done ? ' ready' : '') + '"><div class="cm-pin"></div><div class="cm-nm">' + esc(def.name) + '</div><p>' + esc(def.text) + '</p>' +
+      '<div class="bar"><i style="transform:scaleX(' + clamp01(cur / max) + ')"></i></div><div class="cm-pg">' + cur + ' / ' + max + '</div>' +
+      (c.claimed ? '<span class="chip">' + icon('check', 'var(--ok)') + 'Paid</span>' : c.done ? '<button class="btn sm gold" data-act="claim" data-arg="' + c.id + '">Collect pay</button>' : '<span class="chip">In progress</span>') + '</div>';
+  }
+  return '<div class="cms scroll" data-scroll="cms"><p class="flavour">Captain Verrow pins three fresh rounds to the board every morning. Day ' + G.time.day + '.</p><div class="cm-grid">' +
+    (rows || '<div class="empty">No postings yet today. Check back after dawn.</div>') + '</div>' +
+    '<h4>Pay per round</h4><div class="q-rw">' + rewardChips(COMMISSIONS.reward) + '</div>' +
+    '<h4>All three done</h4><div class="q-rw">' + rewardChips(COMMISSIONS.bonus) + (cm.bonusClaimed ? '<span class="chip">' + icon('check', 'var(--ok)') + 'Collected</span>'
+      : '<button class="btn sm gold' + (all ? '' : ' dim') + '" data-act="claimbonus">Collect the bonus</button>') + '</div></div>';
+} };
+ACT.claim = (arg) => { result(call('quests', 'claimCommission', arg)); renderMenuBody(false); };
+ACT.claimbonus = () => { result(call('quests', 'claimCommissionBonus')); renderMenuBody(false); };
+
+// -----------------------------------------------------------------------------
+// 9. STAR CALL (the Starwell): raise a paper lantern into the Hollow; stars fall one by one and are
+//    joined into a hand-drawn constellation; then the result cards turn over.
+// -----------------------------------------------------------------------------
+const star = { phase: 'idle', results: null, name: '', timer: 0, body: null, lastCount: 1 };
+function starStop() {
+  if (star.timer) { clearTimeout(star.timer); star.timer = 0; }
+  star.phase = 'idle'; star.results = null; star.body = null;
+}
+const tierColor = (t) => rarityColor(t);
+const STAR_PATH = 'M0-10 2.6-2.6 10 0 2.6 2.6 0 10-2.6 2.6-10 0-2.6-2.6z';
+const HOLLOW_PATH = 'M318 78l22-30 34 8 20-26 30 14 26-12 14 30 30 10-12 28 16 24-34 12-10 28-32-8-22 20-28-18-34 10-6-32-30-14 20-24z';
+function skyBackdrop(seed) {
+  const rng = core.makeRng(seed);
+  let h = '';
+  for (let i = 0; i < 70; i++) h += '<circle class="bgstar" cx="' + (rng() * 800).toFixed(0) + '" cy="' + (rng() * 450).toFixed(0) + '" r="' + (0.6 + rng() * 1.4).toFixed(1) + '" style="--tw:' + (rng() * 4).toFixed(1) + 's"/>';
+  return '<rect width="800" height="450" fill="url(#lr-sky)"/>' + h + '<path class="hollow-glow" d="' + HOLLOW_PATH + '"/><path class="hollow" d="' + HOLLOW_PATH + '"/>';
+}
+const LANTERN_SVG = '<g class="lantern"><path d="M-3-34v8" stroke="#2a2440" stroke-width="2" fill="none"/><path d="M-14-26h22l5 26-6 18h-20l-6-18z" fill="#ffc83a" stroke="#2a2440" stroke-width="2.4" stroke-linejoin="round"/>' +
+  '<path d="M-3-12c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" fill="#fff8ea"/><path d="M-11 18h16" stroke="#2a2440" stroke-width="2.4"/><circle class="lantern-halo" r="34" cy="-4"/></g>';
+
+function starIdleHtml() {
+  const sc = G.starcall, cost = STAR_CALL.cost, seeds = G.inv.starseeds || 0;
+  const to4 = Math.max(1, STAR_CALL.hardPity[4] - (sc.pity4 | 0)), to5 = Math.max(1, STAR_CALL.hardPity[5] - (sc.pity5 | 0));
+  let tabBody = '';
+  if (menu.tab.star === 'history') {
+    const hist = sc.history || [];
+    for (let i = hist.length - 1; i >= 0; i--) {
+      const info = core.refInfo(hist[i].ref);
+      tabBody += '<div class="row flat" style="--rc:' + tierColor(hist[i].tier) + '"><span class="row-ic">' + refIcon(hist[i].ref, info) + '</span><span class="row-main"><b>' + esc(info.name) + (hist[i].n > 1 ? ' ×' + hist[i].n : '') +
+        '</b><small>' + STAR_CALL.tierNames[hist[i].tier] + ' star</small></span></div>';
+    }
+    if (!tabBody) tabBody = '<div class="empty">No calls yet. The Hollow is listening.</div>';
+  } else {
+    const rates = { 5: STAR_CALL.rates[5], 4: STAR_CALL.rates[4], 3: 1 - STAR_CALL.rates[5] - STAR_CALL.rates[4] };
+    for (const t of [5, 4, 3]) {
+      const pool = STAR_CALL.pools[t];
+      let sum = 0;
+      for (const e of pool) sum += e.w;
+      tabBody += '<div class="rate-tier" style="--rc:' + tierColor(t) + '"><b>' + STAR_CALL.tierNames[t] + ' stars</b><span>' + pct(rates[t], 1) + '</span></div><div class="rate-list">';
+      for (const e of pool) {
+        const info = core.refInfo(e.ref);
+        tabBody += '<div><span>' + refIcon(e.ref, info) + esc(info.name) + (e.n > 1 ? ' ×' + e.n : '') + '</span><em>' + pct(rates[t] * e.w / sum, 2) + '</em></div>';
+      }
+      tabBody += '</div>';
+    }
+    tabBody += '<p class="fine">From the ' + STAR_CALL.softPity.start + 'th call after a Radiant star, the chance of another grows by ' + pct(STAR_CALL.softPity.step) + ' with every call.</p>';
+  }
+  return '<div class="sc"><div class="sc-stage"><svg class="sc-sky" viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">' + skyBackdrop(7) +
+    '<g transform="translate(400 360) scale(1.5)" class="lantern-idle">' + LANTERN_SVG + '</g></svg>' +
+    '<div class="sc-caption">Raise a lantern into the Hollow.<br>Whatever is up there sometimes answers.</div></div>' +
+    '<div class="sc-info scroll" data-scroll="sc"><div class="sc-bal">' + icon('starseed', '#c9b8ff') + '<b>' + fmtInt(seeds) + '</b><span>Starseeds</span></div>' +
+    '<div class="sc-btns"><button class="btn gold' + (seeds >= cost.single ? '' : ' dim') + '" data-act="sccall" data-arg="1">Call once<em>' + icon('starseed', '#fff8ea') + cost.single + '</em></button>' +
+    '<button class="btn gold' + (seeds >= cost.multi ? '' : ' dim') + '" data-act="sccall" data-arg="' + cost.multiCount + '">Call ×' + cost.multiCount + '<em>' + icon('starseed', '#fff8ea') + cost.multi + '</em></button></div>' +
+    '<div class="sc-pity"><div style="--rc:' + tierColor(4) + '"><b>' + to4 + '</b><span>' + (to4 === 1 ? 'call' : 'calls') + ' until a guaranteed Lustrous star</span></div>' +
+    '<div style="--rc:' + tierColor(5) + '"><b>' + to5 + '</b><span>' + (to5 === 1 ? 'call' : 'calls') + ' until a guaranteed Radiant star</span></div></div>' +
+    '<div class="segs"><button class="seg' + (menu.tab.star !== 'history' ? ' on' : '') + '" data-act="sctab" data-arg="rates">What may fall</button><button class="seg' + (menu.tab.star === 'history' ? ' on' : '') +
+    '" data-act="sctab" data-arg="history">Past calls</button></div><div class="sc-tab">' + tabBody + '</div>' +
+    '<p class="fine">Starseeds are found by adventuring: chests, quests, Warden rounds, Waylamps and the Skyloom. ' + fmtInt(sc.total | 0) + ' calls made so far.</p></div></div>';
+}
+
+/** Lay the stars of one call out as a wandering left-to-right figure. Returns [{ x, y, res|null }]. */
+function constellationLayout(results, seed) {
+  const rng = core.makeRng(seed), m = Math.max(results.length, 5);
+  const pts = [];
+  for (let i = 0; i < m; i++) {
+    const u = m === 1 ? 0.5 : i / (m - 1);
+    pts.push({ x: 130 + u * 540 + (rng() - 0.5) * 36, y: 262 + (i % 2 ? -1 : 1) * (26 + rng() * 62) + (rng() - 0.5) * 30, res: null });
+  }
+  // results take random points; a single call gets the middle one
+  const order = [];
+  for (let i = 0; i < m; i++) order.push(i);
+  if (results.length === 1) pts[Math.floor(m / 2)].res = results[0];
+  else {
+    for (let i = m - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)), t = order[i]; order[i] = order[j]; order[j] = t; }
+    for (let i = 0; i < results.length; i++) pts[order[i]].res = results[i];
+  }
+  return pts;
+}
+function starShowSky() {
+  const res = star.results, body = star.body;
+  if (!res || !body) return;
+  let best = 3;
+  for (const r of res) if (r.tier > best) best = r.tier;
+  const pts = constellationLayout(res, core.hashStr(star.name) + (G.starcall.total | 0));
+  const T0 = 1.35, STEP = res.length > 1 ? 0.3 : 0.24;
+  let stars = '', joins = '', bestDone = false;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], d = T0 + i * STEP, r = p.res;
+    const isBest = !!r && r.tier === best && !bestDone;
+    if (isBest) bestDone = true;
+    stars += '<g class="fall' + (r ? ' res' : '') + (isBest ? ' best' : '') + '" style="--tx:' + p.x.toFixed(0) + 'px;--ty:' + p.y.toFixed(0) + 'px;--d:' + d.toFixed(2) + 's;--c:' + (r ? tierColor(r.tier) : '#e9e2ff') + '">' +
+      (r ? '<circle class="glow" r="' + (isBest ? 26 : 16) + '"/><path d="' + STAR_PATH + '" transform="scale(' + (isBest ? 1.7 : r.tier >= 4 ? 1.25 : 1) + ')"/>' : '<circle r="3.2"/>') + '</g>';
+    if (i > 0) {
+      const a = pts[i - 1], mx = (a.x + p.x) / 2 + (p.y - a.y) * 0.08, my = (a.y + p.y) / 2 - (p.x - a.x) * 0.08;    // slight hand-drawn bow
+      joins += '<path class="join" pathLength="1" d="M' + a.x.toFixed(0) + ' ' + a.y.toFixed(0) + 'Q' + mx.toFixed(0) + ' ' + my.toFixed(0) + ' ' + p.x.toFixed(0) + ' ' + p.y.toFixed(0) + '" style="--d:' + (d + 0.5).toFixed(2) + 's"/>';
+    }
+  }
+  if (pts.length > 3) { const a = pts[1], b = pts[3]; joins += '<path class="join faint" pathLength="1" d="M' + a.x.toFixed(0) + ' ' + a.y.toFixed(0) + 'L' + b.x.toFixed(0) + ' ' + b.y.toFixed(0) + '" style="--d:' + (T0 + pts.length * STEP + 0.4).toFixed(2) + 's"/>'; }
+  const tEnd = T0 + pts.length * STEP + 0.7;
+  body.innerHTML = '<div class="sc-show ph-sky" data-act="scskip" style="--best:' + tierColor(best) + ';--end:' + tEnd.toFixed(2) + 's"><svg class="sc-sky" viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice">' + skyBackdrop(11) +
+    '<g class="lantern-rise">' + LANTERN_SVG + '</g>' + joins + stars + '</svg>' +
+    '<div class="sc-cname"><small>A new constellation</small><b>' + esc(star.name) + '</b></div><div class="sc-skip">tap to hurry the stars</div></div>';
+  star.phase = 'sky';
+  star.timer = setTimeout(starShowCards, (tEnd + 1.9) * 1000);
+}
+function starShowCards() {
+  if (star.timer) { clearTimeout(star.timer); star.timer = 0; }
+  const res = star.results, body = star.body;
+  if (!res || !body || menu.id !== 'starcall') return;
+  let best = 3, cards = '';
+  for (const r of res) if (r.tier > best) best = r.tier;
+  for (let i = 0; i < res.length; i++) {
+    const r = res[i], info = core.refInfo(r.ref);
+    cards += '<div class="sc-card t' + r.tier + '" style="--rc:' + tierColor(r.tier) + ';--d:' + (0.25 + i * 0.16).toFixed(2) + 's"><div class="sc-card-in">' +
+      '<div class="sc-back"><svg viewBox="0 0 60 80" aria-hidden="true"><polyline points="12,60 24,34 38,46 48,18"/><circle cx="12" cy="60" r="2.5"/><circle cx="24" cy="34" r="3.5"/><circle cx="38" cy="46" r="2.5"/><circle cx="48" cy="18" r="4"/></svg></div>' +
+      '<div class="sc-front"><div class="sc-card-ic">' + refIcon(r.ref, info) + '</div><div class="sc-card-nm">' + esc(info.name) + (r.n > 1 ? ' ×' + r.n : '') + '</div>' +
+      '<div class="sc-card-t">' + STAR_CALL.tierNames[r.tier] + '</div>' + pips(r.tier) + '</div></div></div>';
+  }
+  const cost = STAR_CALL.cost, again = star.lastCount === 1 ? cost.single : cost.multi;
+  body.innerHTML = '<div class="sc-show ph-cards" data-act="scskip" style="--best:' + tierColor(best) + '"><div class="sc-cname small"><small>You drew</small><b>' + esc(star.name) + '</b></div>' +
+    '<div class="sc-cards n' + res.length + '">' + cards + '</div><div class="sc-end"><button class="btn gold" data-act="scdone">' + icon('check', '#fff8ea') + 'Lovely</button>' +
+    '<button class="btn' + ((G.inv.starseeds || 0) >= again ? '' : ' dim') + '" data-act="sccall" data-arg="' + star.lastCount + '">Call again<em>' + icon('starseed', '#c9b8ff') + again + '</em></button></div></div>';
+  star.phase = 'cards';
+}
+function starPresent(results, name) {
+  if (menu.id !== 'starcall' || !menu.body) return;
+  if (star.timer) { clearTimeout(star.timer); star.timer = 0; }
+  star.results = [];
+  for (const r of results) star.results.push({ ref: r.ref, n: r.n || 1, tier: r.tier || 3 });
+  star.name = name || 'An Unnamed Shape';
+  star.body = menu.body;
+  starShowSky();
+}
+SCREENS.starcall = {
+  custom: true,
+  build(body) { star.body = body; star.phase = 'idle'; body.innerHTML = starIdleHtml(); },
+  refresh() { if (star.phase === 'idle' && menu.body) { const sc = menu.body.querySelector('.sc-info'), top = sc ? sc.scrollTop : 0; menu.body.innerHTML = starIdleHtml(); const n = menu.body.querySelector('.sc-info'); if (n) n.scrollTop = top; } },
+};
+ACT.sctab = (arg) => { menu.tab.star = arg; SCREENS.starcall.refresh(); };
+ACT.sccall = (arg, b, e) => {
+  if (e) e.stopPropagation();
+  const count = +arg || 1;
+  star.lastCount = count;
+  star.phase = 'calling';                       // the 'starcall:result' event (emitted inside starCall) starts the show
+  const res = call('quests', 'starCall', count);
+  if (!res || !res.ok) { star.phase = star.results ? 'cards' : 'idle'; result(res); if (star.phase === 'idle') SCREENS.starcall.refresh(); return; }
+  if (star.phase === 'calling') starPresent(res.results || [], res.constellation);
+};
+ACT.scskip = () => {
+  if (star.phase === 'sky') starShowCards();
+  else if (star.phase === 'cards' && star.body) { const c = star.body.querySelector('.sc-cards'); if (c) c.classList.add('all'); }
+};
+ACT.scdone = (arg, b, e) => {
+  if (e) e.stopPropagation();
+  star.phase = 'idle'; star.results = null;
+  if (menu.body) menu.body.innerHTML = starIdleHtml();
+};
+
+// -----------------------------------------------------------------------------
+// 10. TOUCH CONTROLS, EVENTS, INIT / UPDATE
+// -----------------------------------------------------------------------------
+const MODES = ['boot', 'title', 'play', 'dialogue', 'menu', 'dead'];
+const stick = { id: -1, ox: 0, oy: 0, r: 56 };
+const look = { id: -1, x: 0, y: 0 };
+const LOOK_RAD_PER_PX = 0.0052;
+
+function stickReset() {
+  if (!hud.stick) return;
+  stick.id = -1;
+  call('input', 'setVirtualStick', 0, 0);
+  setTx(hud.knob, 'translate(-50%,-50%)');
+  hud.stick.classList.remove('on');
+  hud.stick.style.left = ''; hud.stick.style.top = '';
+}
+/** Floating left stick: it appears where the thumb lands and reports -1..1 (x right, y forward). */
+function bindStick() {
+  const z = hud.stickZone;
+  const move = (e) => {
+    if (e.pointerId !== stick.id) return;
+    let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy;
+    const d = Math.hypot(dx, dy), R = stick.r;
+    if (d > R) { dx *= R / d; dy *= R / d; }
+    setTx(hud.knob, 'translate(-50%,-50%) translate(' + dx.toFixed(0) + 'px,' + dy.toFixed(0) + 'px)');
+    let nx = dx / R, ny = dy / R;
+    if (Math.hypot(nx, ny) < 0.14) { nx = 0; ny = 0; }
+    call('input', 'setVirtualStick', nx, -ny);
+  };
+  const up = (e) => { if (e.pointerId === stick.id) stickReset(); };
+  z.addEventListener('pointerdown', (e) => {
+    if (stick.id !== -1 || G.mode !== 'play') return;
+    e.preventDefault();
+    const r = z.getBoundingClientRect();
+    stick.id = e.pointerId;
+    stick.r = clamp(Math.min(ui.vw, ui.vh) * 0.11, 36, 68);
+    stick.ox = clamp(e.clientX, r.left + stick.r * 0.8, r.right - stick.r * 0.8);
+    stick.oy = clamp(e.clientY, r.top + stick.r * 0.8, r.bottom - stick.r * 0.8);
+    hud.stick.style.left = (stick.ox - r.left).toFixed(0) + 'px';
+    hud.stick.style.top = (stick.oy - r.top).toFixed(0) + 'px';
+    hud.stick.classList.add('on');
+    try { z.setPointerCapture(e.pointerId); } catch (err) { /* fine without capture */ }
+    move(e);
+  });
+  z.addEventListener('pointermove', move);
+  z.addEventListener('pointerup', up);
+  z.addEventListener('pointercancel', up);
+  z.addEventListener('lostpointercapture', up);
+  z.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+/** Look drag: any finger that lands on the bare canvas (everything not covered by a control) turns the camera. */
+function bindLook(canvas) {
+  if (!canvas || !canvas.addEventListener) return;
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    markTouch();
+    if (look.id !== -1 || G.mode !== 'play') return;
+    look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY;
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== look.id) return;
+    call('input', 'addVirtualLook', (e.clientX - look.x) * LOOK_RAD_PER_PX, (e.clientY - look.y) * LOOK_RAD_PER_PX);
+    look.x = e.clientX; look.y = e.clientY;
+  });
+  const end = (e) => { if (e.pointerId === look.id) look.id = -1; };
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+}
+function markTouch() {
+  if (ui.touchSeen) return;
+  ui.touchSeen = true;
+  applyTouchMode();
+}
+function applyTouchMode() {
+  if (!ui.root) return;
+  const s = G.settings.touch;
+  const want = s === 'on' || (s !== 'off' && ui.touchSeen);
+  if (want === ui.touchOn) return;
+  ui.touchOn = want;
+  ui.root.classList.toggle('touch-on', want);
+  if (!want) stickReset();
+  hud.hintSig = ''; hud.miniS = 0;          // sizes differ in touch layout: measure again
+}
+
+// ---- boot screen ----
+const boot = { el: null, fill: null, label: null, gone: false };
+function bootRefs() {
+  if (!HAS_DOM || boot.el || boot.gone) return;
+  boot.el = document.getElementById('boot-screen');
+  boot.fill = document.getElementById('boot-bar-fill');
+  boot.label = document.getElementById('boot-label');
+}
+function hideBoot() {
+  bootRefs();
+  if (boot.gone || !boot.el) { boot.gone = true; return; }
+  boot.gone = true;
+  const n = boot.el;
+  boot.el = null;
+  n.classList.add('gone');
+  setTimeout(() => { if (n.parentNode) n.parentNode.removeChild(n); }, 650);
+}
+// main.js reports progress before ui.init() runs (ui is the last module to init), so listen from module load.
+on('boot:progress', (e) => {
+  bootRefs();
+  if (!boot.el || !e) return;
+  if (boot.fill) { boot.fill.classList.add('live'); boot.fill.style.transform = 'scaleX(' + clamp01(+e.frac || 0).toFixed(3) + ')'; }
+  if (boot.label && e.label) boot.label.textContent = e.label;
+});
+
+// ---- small helpers for the event handlers ----
+function clearTransient() {
+  toastQueue.length = 0;
+  for (let i = 0; i < toastLive.length; i++) toastLive[i].el.remove();
+  toastLive.length = 0;
+  for (let i = 0; i < feed.length; i++) feed[i].el.remove();
+  feed.length = 0;
+  fanfareQueue.length = 0;
+  fanT = 0; areaT = 0; narrT = 0;
+  if (fanBox) fanBox.classList.remove('on');
+  if (areaBox) areaBox.classList.remove('on');
+  if (narrBox) narrBox.classList.remove('on');
+  for (let i = 0; i < floats.length; i++) { floats[i].on = false; setOp(floats[i].el, 0); }
+  for (let i = 0; i < ebars.length; i++) { ebars[i].id = 0; ebars[i].seen = -9; setOp(ebars[i].el, 0); }
+  for (let i = 0; i < ntags.length; i++) { ntags[i].npc = null; ntags[i].seen = -9; setOp(ntags[i].el, 0); }
+  if (hud.boss) { hud.bossOn = false; setShow(hud.boss, false); }
+  if (hud.shrine) hud.shrine.classList.remove('on');
+  hud.shrineT = 0; hud.flash.t = 0;
+  if (ui.L.flash) setOp(ui.L.flash, 0);
+  if (ui.L.lowhp) setOp(ui.L.lowhp, 0);
+}
+function releaseVirtuals() {
+  stickReset();
+  look.id = -1;
+  if (!hud.br) return;
+  const held = ui.L.hud.querySelectorAll('.down');
+  for (let i = 0; i < held.length; i++) {
+    const n = held[i];
+    n.classList.remove('down');
+    if (n._vbDown) { n._vbDown = false; call('input', 'setVirtualButton', n.dataset.vb || 'interact', false); }
+  }
+}
+function setModeClass(mode) {
+  const r = ui.root;
+  for (let i = 0; i < MODES.length; i++) r.classList.toggle('m-' + MODES[i], MODES[i] === mode);
+}
+function applyMode(mode) {
+  if (!ui.built) return;
+  setModeClass(mode);
+  if (mode !== 'menu' && menu.id) hideMenu();
+  if (mode !== 'play') { releaseVirtuals(); setOp(ui.L.lowhp, 0); }
+  if (mode !== 'boot') hideBoot();
+  if (modal.open && mode !== 'menu') closeModal();
+  if (mode === 'title') { menu.pending = null; clearTransient(); refreshTitle(); ui.root.classList.remove('in-combat'); call('input', 'exitPointerLock'); }
+  else if (mode === 'dead') { menu.pending = null; refreshDeath(); }
+  else if (mode === 'dialogue') dlg.force = true;
+  else if (mode === 'play') { hud.dirty = true; hud.hintSig = ''; }
+}
+function heroPos() { return G.player.pos; }
+function enemyTop(e) { return (e.y || 0) + (e.height || 1.4); }
+function floatAtHero(text, cls, color, scale, dur) {
+  const p = heroPos();
+  spawnFloat(text, p.x, p.y + 1.9, p.z, cls, color, scale, dur);
+}
+const DENY_TEXT = { cooldown: 'Not ready yet', energy: 'Not enough energy', stamina: 'Out of stamina' };
+function showDeny(kind, reason) {
+  if (!hud.deny) return;
+  setTxt(hud.deny, DENY_TEXT[reason] || 'Not now');
+  retrigger(hud.deny, 'on');
+  hud.denyT = 1.1;
+  const b = kind === 'ult' ? hud.ult : kind === 'skill' ? hud.skill : null;
+  if (b) retrigger(b.el, 'shake');
+}
+function showShrine(e) {
+  if (!hud.shrine || !e) return;
+  const def = SHRINE_MAP[e.id];
+  const max = Math.max(1, e.max | 0), cur = clamp(e.cur | 0, 0, max);
+  let dots = '';
+  if (e.fresh) dots = 'stirring';
+  else if (max <= 12) for (let i = 0; i < max; i++) dots += '<i class="' + (i < cur ? 'on' : '') + '"></i>';
+  const sig = e.id + ':' + cur + ':' + max + (e.fresh ? 'f' : '');
+  if (hud.shrineSig !== sig) {
+    hud.shrineSig = sig;
+    hud.shrine.innerHTML = icon('shrine', '#c08cff') + '<span>' + esc(def ? def.name : 'Shrine') + '</span><em>' + (dots || cur + ' / ' + max) + '</em><b></b>';
+    hud.shrineTime = hud.shrine.lastChild;
+  }
+  if (hud.shrineTime) setTxt(hud.shrineTime, e.timeLeft > 0 ? Math.ceil(e.timeLeft) + ' s' : '');
+  hud.shrine.classList.add('on');
+  hud.shrine.classList.toggle('bad', e.ok === false);
+  hud.shrineT = e.timeLeft > 0 ? Math.max(2, e.timeLeft + 1) : 6;
+}
+
+let floatBudget = 0;             // damage numbers allowed this frame (dense area hits stay readable)
+function onHit(e) {
+  if (!e || G.mode !== 'play') return;
+  if (e.target === 'hero') {
+    if (e.heroId && e.heroId !== core.activeHeroId()) return;
+    if (e.blocked) { floatAtHero('Dodged', 'lbl', '#fff8ea', 1, 0.8); return; }
+    if (!(e.amount > 0)) return;
+    if (e.shield) { if (G.settings.dmgNumbers) spawnFloat(fmtInt(Math.round(e.amount)), e.x, e.y + 0.4, e.z, 'dmg ward', '#bfefff', 0.9, 0.7); return; }
+    if (G.settings.dmgNumbers) spawnFloat('-' + fmtInt(Math.round(e.amount)), e.x, e.y + 0.4, e.z, 'dmg hurt', '#ff6b6b', e.heavy ? 1.25 : 1, 0.9);
+    return;
+  }
+  if (e.blocked) { if (floatBudget-- > 0) spawnFloat('Immune', e.x, e.y, e.z, 'lbl', '#d8cfb8', 0.9, 0.7); return; }
+  if (!G.settings.dmgNumbers || !(e.amount >= 0.5) || floatBudget-- <= 0) return;
+  const big = e.crit ? 1.4 : e.kind === 'reaction' ? 1.15 : e.kind === 'dot' ? 0.8 : 1;
+  spawnFloat(fmtInt(Math.round(e.amount)), e.x, e.y, e.z, 'dmg' + (e.crit ? ' crit' : '') + (e.shield ? ' ward' : ''), elemColor(e.element), big, e.crit ? 1.05 : 0.85);
+}
+
+function bindEvents() {
+  on('boot:ready', (e) => { ui.hasSave = !!(e && e.hasSave); refreshTitle(); hideBoot(); });
+  on('mode:changed', (e) => applyMode(e && e.mode ? e.mode : G.mode));
+  on('game:start', () => {
+    ui.hasSave = true;
+    hideBoot();        // applyMode('title') has cleared old messages; toasts queued by this very start must survive
+    ui.root.classList.remove('in-combat');
+    hud.members.length = 0; hud.vHero = null;          // forces the party chips and the active hero block to rebuild
+    hud.trackSig = ''; hud.tracker.innerHTML = ''; hud.trackDist = null;
+    hud.buffSig = '\u0000'; hud.hintSig = ''; hud.skySig = ''; hud.focusRef = null; hud.shrineSig = '';
+    hud.mapReady = false; hud.miniS = 0; hud.dirty = true;
+    hud.beacon.has = false;
+    menu.sel.hero = null; menu.sel.pick = null; menu.sel.inv = null; menu.sel.quest = null; menu.sel.mark = null; menu.sel.forge = null; menu.sel.recipe = null;
+    menu.pending = null;
+    dlg.full = null; dlg.force = true;
+  });
+  on('toast', (e) => { if (e) toast(e.text, e.kind, e.icon); });
+  on('screen:flash', (e) => {
+    if (!e || !ui.L.flash) return;
+    const f = hud.flash;
+    f.dur = Math.max(0.05, +e.dur || 0.25); f.t = f.dur; f.alpha = clamp01(e.alpha === undefined ? 0.5 : +e.alpha);
+    setBg(ui.L.flash, e.color || '#ffffff');
+  });
+  on('save:done', (e) => {
+    const ok = !e || e.ok !== false;
+    if (ok && hud.save) { hud.save.classList.add('on'); hud.saveT = 1.8; }
+    if (menu.saveAsked) { menu.saveAsked = false; toast(ok ? 'Journey saved.' : 'Could not save: storage is not available here.', ok ? 'info' : 'warn', ok ? 'save' : null); }
+    if (ok) ui.hasSave = true;
+  });
+  on('settings:changed', (e) => { if (e && e.key === 'touch') applyTouchMode(); if (e && e.key === 'showFps' && hud.fps) setShow(hud.fps, !!e.value); });
+  on('menu:open', (e) => { if (e && e.menu) openMenu(e.menu, e.arg); });
+
+  // --- player / party
+  on('player:state', () => { hud.hintSig = ''; hud.dirty = true; });
+  on('party:switch', (e) => { hud.dirty = true; if (e && hud.chips[e.index]) retrigger(hud.chips[e.index].el, 'swap'); });
+  on('stamina:empty', () => { if (wl.stam) retrigger(wl.stam, 'empty'); if (G.mode === 'play') floatAtHero('Out of breath', 'lbl', '#ffd84a', 1, 1); });
+  on('action:denied', (e) => { if (e) showDeny(e.kind, e.reason); });
+
+  // --- combat
+  on('hit', onHit);
+  on('reaction', (e) => { if (e && G.mode === 'play') spawnFloat(e.name || '', e.x, e.y + 0.55, e.z, 'react', e.color || '#fff8ea', 1.15, 1.25); });
+  on('status:applied', (e) => {
+    if (!e) return;
+    const st = STATUSES[e.id];
+    if (e.target === 'hero') { hud.buffSig = '\u0000'; hud.dirty = true; if (st && G.mode === 'play') floatAtHero(st.name, 'lbl', st.color, 1, 1); }
+    else if (e.enemy && st && G.mode === 'play') spawnFloat(st.name, e.enemy.x, enemyTop(e.enemy) + 0.2, e.enemy.z, 'lbl', st.color, 0.9, 0.9);
+  });
+  on('shield:break', (e) => { if (e && G.mode === 'play') spawnFloat('Shield broken!', e.x, e.y + 0.4, e.z, 'react', elemColor(e.element), 1.1, 1.2); });
+  on('shield:gain', () => { if (hud.vWard) retrigger(hud.vWard, 'gain'); });
+  on('shield:lost', (e) => { if (e && e.broken && G.mode === 'play') floatAtHero('Ward broken', 'lbl', '#bfefff', 1, 1); });
+  on('hero:healed', (e) => { if (e && e.amount >= 1 && G.mode === 'play') spawnFloat('+' + fmtInt(Math.round(e.amount)), e.x, e.y + 0.3, e.z, 'dmg heal', '#5fc86a', 1, 1); });
+  on('hero:down', (e) => { hud.dirty = true; if (e && HEROES[e.heroId]) toast(HEROES[e.heroId].name + ' has fallen.', 'warn'); });
+  on('hero:revived', (e) => { hud.dirty = true; if (e && HEROES[e.heroId] && G.mode !== 'dead' && G.mode !== 'title') toast(HEROES[e.heroId].name + ' is back on their feet.', 'info', 'heart'); });
+  on('party:wiped', () => { if (ui.built) refreshDeath(); });
+  on('energy:full', (e) => {
+    if (!e) return;
+    const i = hud.members.indexOf(e.heroId);
+    if (i >= 0 && hud.chips[i]) retrigger(hud.chips[i].el, 'burst');
+    if (e.heroId === core.activeHeroId() && hud.ult) retrigger(hud.ult.el, 'burst');
+  });
+  on('skill:ready', (e) => { if (e && e.heroId === core.activeHeroId() && hud.skill) retrigger((e.which === 'ult' ? hud.ult : hud.skill).el, 'burst'); });
+  on('combat:enter', () => ui.root.classList.add('in-combat'));
+  on('combat:exit', () => ui.root.classList.remove('in-combat'));
+  on('buff:added', () => { hud.buffSig = '\u0000'; hud.dirty = true; });
+
+  // --- enemies
+  on('enemy:aggro', (e) => { if (e && e.enemy && !e.enemy.boss && G.mode === 'play') spawnFloat('!', e.enemy.x, enemyTop(e.enemy) + 0.7, e.enemy.z, 'alert', '#e8432e', 1.3, 0.75); });
+  on('camp:cleared', (e) => { if (e && CAMP_MAP[e.campId]) toast((e.first ? 'Camp cleared: ' : 'Cleared again: ') + CAMP_MAP[e.campId].name, 'info', 'camp'); menu.dirty = true; });
+  on('boss:start', () => { hud.bossOn = false; });
+  on('boss:phase', (e) => { if (e && e.line && e.phase > 0) showNarration(e.line); });
+  on('boss:defeated', (e) => {
+    const def = e ? BOSSES[e.id] : null;
+    fanfare('boss', def ? def.name + ' is defeated' : 'A great foe is defeated', def ? def.title : '', 'boss', '#e8432e');
+  });
+  on('boss:reset', () => { hud.bossOn = false; if (hud.boss) setShow(hud.boss, false); });
+
+  // --- quests, items, world
+  on('quest:started', () => { hud.dirty = true; menu.dirty = true; });
+  on('quest:step', () => { hud.dirty = true; menu.dirty = true; });
+  on('quest:progress', () => { hud.dirty = true; });
+  on('quest:tracked', () => { hud.dirty = true; menu.dirty = true; });
+  on('quest:completed', (e) => {
+    hud.dirty = true; menu.dirty = true;
+    const q = e ? QUESTS[e.id] : null;
+    if (q) fanfare('quest', q.name, q.type === 'main' ? 'Main quest complete' : 'Side quest complete', 'quest', q.type === 'main' ? '#ffc83a' : '#3fd0c0', rewardChips(e.rewards || q.rewards));
+  });
+  on('dialogue:open', () => { dlg.full = null; dlg.force = true; });
+  on('dialogue:line', () => { dlg.force = true; });
+  on('item:gained', (e) => {
+    if (!e) return;
+    hud.dirty = true; menu.dirty = true;
+    if (e.kind === 'glint' && e.count < 5) return;
+    const inMenu = G.mode === 'menu';
+    if (inMenu) { if (e.source !== 'starcall' && e.source !== 'shop' && e.source !== 'cook' && e.source !== 'sell') toast('Received ' + (e.name || 'an item') + (e.count > 1 ? ' ×' + fmtInt(e.count) : ''), 'reward', core.refInfo(e.ref).icon); return; }
+    if (G.mode === 'title' || G.mode === 'boot') return;
+    pushFeed(e.ref, e.count || 1, e.name, e.rarity);
+  });
+  on('inv:changed', () => { hud.dirty = true; menu.dirty = true; });
+  on('xp:gained', () => { hud.dirty = true; if (menu.id === 'character') menu.dirty = true; });
+  on('hero:levelup', (e) => {
+    hud.dirty = true; menu.dirty = true;
+    if (e && HEROES[e.heroId]) fanfare('level', 'Level up!', HEROES[e.heroId].name + ' Lv ' + e.level, 'buff', HEROES[e.heroId].colors.ui);
+  });
+  on('hero:unlocked', (e) => {
+    hud.dirty = true; menu.dirty = true;
+    const d = e ? HEROES[e.heroId] : null;
+    if (d && e.index > 0) fanfare('hero', d.name + ' joins the party', d.title + ' · press ' + (e.index + 1) + ' to switch', d.element, elemColor(d.element));
+  });
+  on('equip:changed', () => { hud.dirty = true; menu.dirty = true; });
+  on('upgrade:done', (e) => {
+    hud.dirty = true; menu.dirty = true;
+    if (!e) return;
+    let name = '';
+    if (e.kind === 'weapon') { const w = core.weaponByUid(e.id); name = w && WEAPONS[w.id] ? WEAPONS[w.id].name : WEAPONS[e.id] ? WEAPONS[e.id].name : 'Weapon'; }
+    else if (e.kind === 'relic') { const r = core.relicByUid(e.id); name = r && RELICS[r.id] ? RELICS[r.id].name : RELICS[e.id] ? RELICS[e.id].name : 'Relic'; }
+    else { const d = HEROES[e.id] || HEROES[menu.sel.hero]; name = d && d[e.kind] ? d[e.kind].name : 'Technique'; }
+    toast(name + (e.kind === 'weapon' || e.kind === 'relic' ? ' is now Lv ' : ' reaches rank ') + e.level + '.', 'reward', 'anvil');
+  });
+  on('chest:opened', () => { menu.dirty = true; });
+  on('shard:collected', (e) => { hud.dirty = true; toast('Hollow Shard found · ' + ((e && e.total) || G.world.shardsTotal || 0) + ' / ' + SHARDS.length, 'reward', 'shard'); });
+  on('waypoint:activated', (e) => { const w = e ? WAYPOINT_MAP[e.id] : null; toast('Waylamp lit' + (w ? ': ' + w.name : ''), 'quest', 'lamp'); menu.dirty = true; });
+  on('teleport', () => { hud.dirty = true; });
+  on('shrine:started', (e) => { if (e) showShrine({ id: e.id, cur: 0, max: 1, ok: true, timeLeft: 0, fresh: true }); });
+  on('shrine:progress', showShrine);
+  on('shrine:failed', () => { if (hud.shrine) { hud.shrine.classList.add('bad'); hud.shrineT = 1.4; } });
+  on('shrine:solved', () => { if (hud.shrine) { hud.shrine.classList.remove('bad'); hud.shrineT = 1.2; } menu.dirty = true; });
+  on('loom:upgraded', (e) => { hud.dirty = true; menu.dirty = true; if (e) fanfare('shrine', 'The Skyloom gains a thread', 'Thread ' + e.level + ' · stamina ' + e.stamina, 'loom', '#c9b8ff'); });
+  on('cook:done', (e) => {
+    menu.dirty = true;
+    const r = e ? RECIPES[e.recipe] : null, it = r ? ITEMS[r.result[0]] : null;
+    if (it) toast('Cooked ' + it.name + ' ×' + (r.result[1] || 1) * (e.count || 1), 'reward', it.icon);
+  });
+  on('shop:bought', (e) => { menu.dirty = true; if (e) { const info = core.refInfo(e.ref); toast('Bought ' + info.name + (e.count > 1 ? ' ×' + e.count : ''), 'reward', info.icon); } });
+  on('item:used', () => { hud.dirty = true; menu.dirty = true; hud.buffSig = '\u0000'; });
+  on('starcall:result', (e) => { if (e && e.results && menu.id === 'starcall') starPresent(e.results, e.constellation); });
+  on('commission:done', () => { menu.dirty = true; });
+  on('commission:claimed', () => { menu.dirty = true; toast('Rounds pay collected.', 'reward', 'board'); });
+  on('area:entered', (e) => { if (e && e.name && (G.mode === 'play' || G.mode === 'dialogue')) showArea(e.name, e.subtitle); });
+}
+
+function onCancel() {
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (now - ui.lastCancelAt < 160) return;
+  ui.lastCancelAt = now;
+  if (modal.open) { closeModal(); return; }
+  if (!menu.id) return;
+  if (menu.id === 'starcall' && star.phase === 'sky') { starShowCards(); return; }
+  if (menu.id === 'starcall' && star.phase === 'cards') { ACT.scdone(); return; }
+  if (menu.id === 'character' && menu.sel.pick) { menu.sel.pick = null; renderMenuBody(false); return; }
+  closeMenu();
+}
+
+/** Build every layer inside #ui-root and subscribe to the bus. Calls no other module (see CONTRACT §8). */
+export function init(ctx) {
+  if (!HAS_DOM || ui.built) return;
+  const root = (ctx && ctx.uiRoot) || document.getElementById('ui-root');
+  if (!root) return;
+  ui.root = root;
+  ui.vw = window.innerWidth || 1280; ui.vh = window.innerHeight || 720;
+  root.innerHTML =
+    '<svg class="lr-defs" width="0" height="0" aria-hidden="true"><defs>' +
+      '<radialGradient id="lr-pg" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#2a2440" stop-opacity=".28"/></radialGradient>' +
+      '<linearGradient id="lr-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e1a3a"/><stop offset=".62" stop-color="#3a3468"/><stop offset="1" stop-color="#7a5a8c"/></linearGradient>' +
+    '</defs></svg>' +
+    '<div class="L L-fx"><div class="fx-vig"></div><div class="fx-lowhp"></div><div class="fx-flash"></div></div>' +
+    '<div class="L L-world"></div><div class="L L-hud"></div><div class="L L-dialogue"></div>' +
+    '<div class="L L-title"></div><div class="L L-death"></div><div class="L L-menu"></div><div class="L L-modal"></div>' +
+    '<div class="L L-top"><div class="toasts"></div></div>';
+  const q = (s) => root.querySelector(s);
+  const L = ui.L;
+  L.fx = q('.L-fx'); L.lowhp = q('.fx-lowhp'); L.flash = q('.fx-flash');
+  L.world = q('.L-world'); L.hud = q('.L-hud'); L.dialogue = q('.L-dialogue');
+  L.title = q('.L-title'); L.death = q('.L-death'); L.menu = q('.L-menu'); L.modal = q('.L-modal'); L.top = q('.L-top');
+  toastBox = q('.toasts');
+  setOp(L.lowhp, 0); setOp(L.flash, 0);
+
+  buildHud();
+  buildDialogue();
+  buildTitle();
+  buildDeath();
+  bindModal();
+  bindMenu();
+  setShow(hud.fps, !!G.settings.showFps);
+  ui.built = true;
+
+  window.addEventListener('resize', () => {
+    ui.vw = window.innerWidth || ui.vw; ui.vh = window.innerHeight || ui.vh;
+    hud.miniS = 0;
+    if (mapView.el) { mapMeasure(); mapApply(); }
+  });
+  window.addEventListener('touchstart', markTouch, { passive: true });
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Escape' || G.mode === 'menu') return;     // in menu mode input.js reports Esc as intent.cancel
+    if (modal.open || menu.id) { e.preventDefault(); onCancel(); }
+  });
+  // keep the page from scrolling or selecting while playing; scrollers inside menus opt back in through CSS
+  root.addEventListener('contextmenu', (e) => { if (!e.target.closest('input')) e.preventDefault(); });
+  bindLook((ctx && ctx.canvas) || document.getElementById('game-canvas'));
+  bindEvents();
+
+  try { ui.hasSave = !!core.getBootSave(); } catch (err) { ui.hasSave = false; }
+  ui.touchOn = false;
+  if (G.settings.touch === 'on') { ui.touchOn = true; root.classList.add('touch-on'); }
+  setModeClass(G.mode);
+  refreshTitle();
+}
+
+let lastErrAt = -10;
+/** Frame step 10: runs in every mode and never throws. */
+export function update(dt) {
+  if (!ui.built) return;
+  dt = dt > 0 ? Math.min(dt, 0.1) : 0;
+  try { frame(dt); } catch (err) {
+    if (ui.clock - lastErrAt > 2) { lastErrAt = ui.clock; console.error('[ui] update failed', err); }
+  }
+}
+function frame(dt) {
+  ui.clock += dt; ui.frame++;
+  const it = G.intent, mode = G.mode;
+  floatBudget = 10;
+
+  // --- menu keys (M, C, B, J, G, Esc / Start) and cancel
+  const want = it.menu;
+  if (want && MENU_META[want] && !modal.open) {
+    if (mode === 'play') openMenu(want);
+    else if (mode === 'menu' && menu.id && star.phase !== 'sky') {
+      if (want === menu.id || want === 'pause') closeMenu();
+      else if (JOURNAL.indexOf(menu.id) >= 0 || menu.id === 'pause' || menu.id === 'starcall') { click(); openMenu(want); }
+    }
+  }
+  if (it.cancel && (mode === 'menu' || modal.open || menu.id)) onCancel();
+  if (menu.pending && G.mode === 'play') { const p = menu.pending; menu.pending = null; openMenu(p.id, p.arg); }
+  if (menu.pending && (G.mode === 'title' || G.mode === 'dead')) menu.pending = null;
+
+  // --- Enter or gamepad A on the title and after a defeat (input.js leaves Enter to a focused button)
+  ui.deadT = mode === 'dead' ? (ui.deadT || 0) + dt : 0;
+  if (it.confirm && !it.interact && !modal.open && !menu.id) {
+    if (mode === 'dead' && ui.deadT > 0.6) ui.L.death.querySelector('button').click();
+    else if (mode === 'title') { const b = title.btns && title.btns.querySelector('button'); if (b) b.click(); }
+  }
+
+  const now = G.mode;
+  if (dlg.relock && now !== 'dialogue') {
+    dlg.relock = false;
+    if (now === 'play') call('input', 'requestPointerLock');
+  }
+  if (now === 'play') {
+    updateHud(dt);
+    updateWorldLayer(dt);
+    updateFeed(dt);
+    updateBanners(dt);
+  } else if (now === 'dialogue') {
+    updateDialogue(dt);
+    updateWorldLayer(dt);
+  } else if (now === 'title') updateTitle(dt);
+  if (menu.id && menu.dirty) renderMenuBody(false);
+  updateToasts(dt);
+
+  // --- screen flash (opacity only)
+  const f = hud.flash;
+  if (f.t > 0) { f.t -= dt; setOp(ui.L.flash, f.t > 0 ? Math.round(f.alpha * (f.t / f.dur) * 50) / 50 : 0); }
+  // --- save mark
+  if (hud.saveT > 0) { hud.saveT -= dt; if (hud.saveT <= 0) hud.save.classList.remove('on'); }
+  // --- FPS (twice a second)
+  if (G.settings.showFps) {
+    hud.fpsN++; hud.fpsT += dt;
+    if (hud.fpsT >= 0.5) { setTxt(hud.fps, Math.round(hud.fpsN / hud.fpsT) + ' fps'); hud.fpsN = 0; hud.fpsT = 0; }
+  }
+}
+
