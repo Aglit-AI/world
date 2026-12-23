@@ -665,10 +665,11 @@ function updateHud(dt) {
   const heroId = core.activeHeroId(), hero = G.party.heroes[heroId], def = HEROES[heroId];
   if (!hero || !def) return;
 
-  if (hud.vHero !== heroId) {       // active hero changed: swap names, icons, colours (rare)
-    hud.vHero = heroId;
+  const vNm = G.sys.names ? G.sys.names.nameOf(heroId) : def.name;   // the name the player gave this hero (wardrobe/name.js)
+  if (hud.vHero !== heroId || hud.vNm !== vNm) {       // active hero changed: swap names, icons, colours (rare)
+    hud.vHero = heroId; hud.vNm = vNm;
     const ec = elemColor(def.element);
-    setTxt(hud.vName, def.name);
+    setTxt(hud.vName, vNm);
     hud.vEl.innerHTML = icon(def.element, ec);
     hud.skill.ic.innerHTML = icon(def.weaponType, ec);
     hud.ult.ic.innerHTML = icon(def.element, ec);
