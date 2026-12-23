@@ -23,7 +23,7 @@ export async function start(root, attach) {
   const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, keepAliveTimeout: 5000 }, (req, res) => {
     res.setHeader('Content-Security-Policy', csp);
     const at = String(req.url).split('?', 1)[0], get = req.method === 'GET';
-    if (get && at === '/health') return json(res, { ok: true, game: 'Aglit World', version: String(cfg.version || ''), uptime: Math.round(process.uptime()), ...coop.stats() });
+    if (get && at === '/health') return json(res, { ok: true, game: 'Aglitica', version: String(cfg.version || ''), uptime: Math.round(process.uptime()), ...coop.stats() });
     if (get && at === '/auth/status' && preview) return json(res, { available: false, signedIn: false, preview: true });   // a sign-in proxy in front answers this itself
     return files(req, res);
   });
@@ -31,6 +31,6 @@ export async function start(root, attach) {
   // every player arrives through the same proxy address, so the per-address limit is the server's own limit here
   coop = attach(server, { origin, maxLinks: 256, maxPerIp: 256 });
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', ok); });
-  console.log('Aglit World (hosted) listens on 127.0.0.1:' + port);
+  console.log('Aglitica (hosted) listens on 127.0.0.1:' + port);
   return true;
 }

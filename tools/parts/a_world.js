@@ -6,7 +6,7 @@
 // =============================================================================
 
 export const GAME = {
-  title: 'Aglit World',
+  title: 'Aglitica',
   subtitle: 'Shards of the Hollow Sky',
   version: '1.0.0',
   saveVersion: 1,

@@ -627,6 +627,11 @@ function showLine(i) {
     for (const c of def.choices) if (checkCond(c.when)) open.push(c);
     if (open.length) { dlg.choiceDefs = open; choices = open.map((c) => ({ text: c.text })); }
   }
+  // everyday talk only: with live replies on this server (src/talk/) the player may also say something of their own
+  if (i === def.lines.length - 1 && dlg.npc && (dlg.npc.def.talk || []).some((t) => t.dialogue === dlg.id) && G.sys.talk && G.sys.talk.ready(dlg.npcId)) {
+    dlg.choiceDefs = (dlg.choiceDefs || [{ text: 'Goodbye.' }]).concat({ text: 'Say something…', say: true });
+    choices = dlg.choiceDefs.map((c) => (c.say ? { text: c.text, key: 'E' } : { text: c.text }));
+  }
   const sp = speakerInfo(line[0]);
   const d = G.dialogue;
   d.active = true; d.id = dlg.id; d.npcId = dlg.npcId; d.index = i;
@@ -664,6 +669,7 @@ export function choose(index) {
   const c = dlg.choiceDefs[index | 0];
   if (!c) return false;
   dlg.lastAdvT = G.time.now;
+  if (c.say) return G.sys.talk.open(dlg.npc);
   finishCurrent(c);
   return true;
 }
@@ -729,9 +735,10 @@ function queueSay(id, delay) {
 function updateDialogue(dt) {
   if (dlg.active) {
     if (G.mode === 'play') setMode('dialogue');        // a menu was opened and closed mid-conversation
-    if (G.mode !== 'dialogue') return;
+    if (G.mode !== 'dialogue' || (G.sys.talk && G.sys.talk.active())) return;
     const it = G.intent;
     if (dlg.choiceDefs) {
+      if (it.skill && dlg.choiceDefs[dlg.choiceDefs.length - 1].say) { choose(dlg.choiceDefs.length - 1); return; }
       if (it.switchTo >= 1 && it.switchTo <= dlg.choiceDefs.length) { choose(it.switchTo - 1); return; }
     }
     // a press first completes the line that is still being typed, the next one moves on (advance() waits at choices)
@@ -1099,6 +1106,7 @@ export function interact() {
   const it = G.focus;
   if (!it || !it.enabled || G.mode !== 'play') return false;
   const m = it._m;
+  if (typeof it.use === 'function') return !!it.use(it);        // things added by other modules bring their own action
   switch (it.kind) {
     case 'npc': return talkTo(it.ref);
     case 'waypoint': return useWaypoint(m);

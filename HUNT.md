@@ -38,7 +38,7 @@ wakes small-eyed and calm and wanders off.
 Loop: *writ → Trail Supper + belt → set out (Wayfire) → read signs until Trailsense is full → Lampward points the way → 4 to 10
 minute fight across two or three grounds → it limps to its den → quell → glean → Gallwork (weapons, harness) → next Trail Mark.*
 
-Words to use, everywhere: writ, Slate, quell, glean, gall, Wick (a shared life), Trail Mark I / II / III / Apex, Trailsense,
+Words to use, everywhere: writ, Slate, quell, glean, gall, Wick (a shared life), Trail Mark I / II / III / Lodestar, Trailsense,
 Lampward (pointer flame), sign, Temper (Bright / True / Dulled / Spent), Temperstone, Wayfire, Trail Supper, Gallwork, Harness,
 Field Book, toll (status build-up), hard-weather (tougher variant). Blows are **Edge / Haft / Point**.
 Never use terms, names, layouts or fanfares from any existing hunting game. No swarm of guiding insects. No quest-board imitation:
@@ -70,12 +70,13 @@ Wayfires and beast trails). No builder has to do anything for this.
 
 ### 3.2 Frame order (after integration)
 ```
-input → world → player → enemies → updateHunts(sdt) → combat → quests → fx → camera → updateHunts.late(dt) → audio → ui → render
+input → net begin → world → player → enemies → veyrhowl → slimes → updateHunts(sdt) → combat → quests → net end
+      → fx → camera → title cast → updateHunts.late(dt) → audio → ui → render
 ```
 - `updateHunts(sdt)` ("main"): called every frame in every mode, `sdt` already includes time scale and hit-stop. Simulation runs
   only when `G.mode === 'play'`. Order inside: **recover → flush → gear.update → tools/brace/commit → tracking/hazards →
   beasts.updateBeast → focus and projectile routing**.
-- `updateHunts.late(dt)`: real dt, every mode. **Restore core radius → own 'hit' leftovers → props/gleans/camps idle animation →
+- `updateHunts.late(dt)`: real dt, every mode. **Put the core back after a whiff → own 'hit' leftovers → props/gleans/camps idle animation →
   camera pull → huntui.update(dt)**.
 - If late was not called during the previous frame (compare `G.time.frame`), main runs it itself at its start and warns once.
 - `G.time.now` stands still in menus. All timers use accumulated sdt or `G.time.now`; nothing uses wall time except huntui.
@@ -96,6 +97,7 @@ Object.defineProperty(core, 'staggerT', { get: () => 0, set() {} })
 ```
 combat.js therefore does all damage maths (hero kits, crits, reactions, passives, energy) and never kills it: hunt.js owns HP, XP
 and loot. `boss: true` makes frozen / rooted turn into slow (ignore `core.statuses`; clear `slow` each frame) and hides ui bars.
+`core.unseen` is true while the beast is neither revealed nor aggressive: the minimap must not draw it then (section 13).
 **Never set `G.boss.enemy`.** Mirror `hitFlash` to `b.hitFlash` and decay it in hunt.js (0.12 s).
 
 `enemies.clearAll()` (on `'game:start'` and quit) drops the entity: hunt.js re-adds it whenever a live beast's core is not in
@@ -115,8 +117,8 @@ the capsule, hero.y − 1.0, hero.y + 3.0) (combat accepts melee targets between
   Test every live capsule against `e.shape` (use core `inArc / inLine`, circle at `offset` ahead; pad = cap.r; sample both capsule
   ends and the point nearest the hero). Reachable when its lowest point is within `reach.melee` (`reach.plunge` for plunges) above
   and `reach.below` under the hero's feet. Pick: aimed part if touched; else the smallest (angle to facing + 0.15 × distance).
-  Touched → setFocus. Nothing touched → `core.radius = shape.type === 'circle' ? -shape.radius : -1000` so that combat misses;
-  **late() must restore the radius** (player.js reads it next frame before main runs).
+  A plunge prefers `back` parts; a vault (7.3) takes its back part. Touched → setFocus. Nothing touched → `core.y` drops 200 m, out of combat's height window (−1.5 to +3.5 m), so every shape misses;
+  **late() puts `core.y` back** (player.js reads it next frame before main runs). Never use a negative radius: combat squares it and then hits everything.
 - **Projectiles**: in main, for each `G.projectiles` with `owner === 'hero'` and `alive`: segment (position → position + v × sdt)
   against all capsules (+ its radius). First one that will hit gets the focus and core is placed at the contact point; if a second
   projectile would hit a *different* part this frame, set its speed aside for one frame (keep it 1 frame back) so each is
@@ -136,12 +138,13 @@ X     = open state ? openMul * (1 + perk.open) : 1             // tripped, toppl
       * (normal|charged|plunge ? 1 + temperTier.atk : 1)
       * (Q >= 1.2 ? 1 + perk.tender + (dazzled ? TOLLS.lumen.tender : 0) : 1)
       * (first hit on unaware beast ? sneakMul : asleep ? max(wakeMul, drowse ? TOLLS.bloom.mul : 0) : 1)
-      * (held by Stillfrost ? TOLLS.rime.mul : 1) * (riposte ? guard.sorrel.mul : 1) * (hero < 40% HP ? 1 + perk.lowDmg : 1)
+      * (riposte ? guard.sorrel.mul : 1) * (hero < 40% HP ? 1 + perk.lowDmg : 1)
 core.def.resist[element] = 1 - Q * X      for 'none' and all six elements, every time the focus or a state changes
 ```
 `beastElem(el)`: `beast.elem[el]`; for the Hollowhart, from its current `weather` entry: own element 0.35, `best` 1.35, others 0.95.
 The hp setter adds to `cap.dmg`; `on('hit', e)` with `e.enemy === core` finalises it with kind, element, hero, crit. Damage
 captured without a following 'hit' (dots) is flushed at the next main as kind `'dot'`.
+Stillfrost is not part of `X`: finalise multiplies only the **first direct heavy blow** on a `held` beast by `TOLLS.rime.mul`, and that blow ends the hold (`wake`).
 
 **finalise(dmg, info)** in order: subtract HP; `beasts.noteDamage`; part damage; flinch / trip accumulators; toll build-up; daze;
 temper wear + recoil; hit-stop (`HUNT_TUNE.stop`, via `G.time.hitstop = Math.max(...)`); lore; emit `'hunt:hit'`; then quell check.
@@ -185,7 +188,7 @@ All calls are optional-chained; the hunt must be complete without that layer, an
 | Kilnback Rumbler | II / 19 | Cinderscar | Heat gauge: stoked is dangerous but soft; make it flip |
 | Hushwing Greatmoth | III / 24 | Frostspine | aloft / grounded rhythm; wing panes; silence |
 | Skyglass Stilter | III / 27 | Crown Rise | break one leg to bring everything down to your height |
-| The Hollowhart | Apex / 30 | four grounds | wears the weather of the ground it stands on |
+| The Hollowhart | Lodestar / 30 | four grounds | wears the weather of the ground it stands on |
 
 **Rewards.** `core.grant('weapon:hw_…')` works like any weapon. Drops: `dropTable(beastId, source)` rows `[slot, weight, n]`,
 source `body | shed | reward | tail | <part.drop>`; `matOf(beastId, slot)` gives the item. Slot `p` only from broken parts, `t`
@@ -242,7 +245,8 @@ recognisable as a black silhouette. +Z is forward in rig space.
 - **Solver order**: root → spine follow-the-leader → body plane from foot heights → clip channels → two-bone IK legs (replant when
   drift > 0.45 stride, swing 0.28 to 0.5 s, never both feet of a pair) → verlet tail → head look (yaw ±70°, pitch ±35°, eased; not during committed attacks) →
   springs → write caps. Feet must not slide when standing or turning.
-- **Budget**: ≤ 58 meshes, ≤ 116 draw calls with outlines, ≤ 26k triangles, ≤ 1.2 ms per update. Beyond 80 m: half-rate solver, no springs. Beyond 140 m hidden.
+- **Budget**: ≤ 58 meshes, ≤ 116 draw calls with outlines, ≤ 26k triangles including outlines, ≤ 1.2 ms per update. Only meshes with a bounding radius above 0.6 m cast shadows (adds up to about 42 draws to each shadow pass, for the Hushwing); outlines never do.
+  Beyond 80 m: half-rate solver, no springs, no outlines. Beyond 140 m hidden.
 - Anger: eyes and gall brighten, breath puffs, faster bob. Winded: head low, tongue / vents, visible panting. Limp: one leg short-steps.
   Damage reads on the body: hitFlash tints `b.hitPart` only. Hard variants: palette 12% darker, larger galls.
 
@@ -276,7 +280,7 @@ its real position); `hero` = target now; `last` = where the previous op of this 
 | burrow | speed, dur, lock, radius, lure | `buried`: no caps active, molehill / ripple trail follows the target, position freezes `lock` s before it bursts out. `lure`: lantern stays visible and leads |
 | lob | n, spread, flight, aoe, gap, visual | n lobbed shots via `hunt.shot` around the target |
 | shoot | n, gap, spread, speed, radius, life, homing, visual, radial, waves, spin | straight shots; `radial` = full circle of n, `waves` repeats every gap, turned by `spin` |
-| rain | n, radius, spreadR, gap, delay | n circles at random spots around the origin, each telegraphed `delay` s |
+| rain | n, radius, spreadR, gap, delay, clear | n circles at random spots around the origin, each telegraphed `delay` s; `clear` = metres round the beast's centre that no circle reaches |
 | steps | n, gap, delay, radius, foot, numbered | n circles that follow the hero's path; `foot` real steps, `numbered` = decals light one after the other |
 | beam | length, width, sweep, dur, tick | line from the head sweeping `sweep` rad across, strike every tick |
 | spin | radius, dur, tick, speed, crash:'flip' | spins and drifts at the hero; meets a stone → `flags.flipped` + open for `crashDur` |
@@ -292,11 +296,12 @@ the wind pose, hold it, snap to contact in ≤ 0.12 s, settle slowly. Contact fr
 - **Unaware**: walk `areas` in order along `routeBetween(area, next)` (steer to polyline points, look-ahead 4 m, `heightAt`, never leave the route by > 6 m), staying
   90 to 150 s in each, playing `habits`; `feedAt` → feed. `noticing`: sight cone `senses.sight × (1 − hush)` × 0.25 in smoke, hearing `senses.hear` (sprinting / attacking × 2). `mood`: `defends` = warning roar when
   closer than 12 m for 2 s or struck; `hunts` = attacks on sight; `ignores` = until struck.
-- **Fight**: pause `calmRest` / `anger.rest`, then chains (`p`; `rage` only) or weighted choice among attacks that pass gate, cooldown, range, face; × 0.35 for the last one used. No candidate → reposition
+- **Fight**: pause `calmRest` / `anger.rest`, then chains (`p` per decision, not per second; `rage` only; a follow-up is dropped if the hero is out of its reach or its facing, so follow-ups should be frontal or `any`) or weighted choice among attacks that pass gate, cooldown, range, face; × 0.35 for the last one used. No candidate → reposition
   (walk / run to the best range, turn at `speed.turn`). It never attacks from outside the camera's reach without a sound cue.
-- **Anger**: `noteDamage` adds `frac`; at `anger.need × growth^n × angerMul` → rage `dur × rageDurMul` s, opens with roar. Rage ends → winded (`vigor.afterRage`). Attacks spend `tire`; vigor 0 → winded `windedDur`.
-- **Moves on** at HP 0.72 and 0.45 (Hart: `phases`, last → `phases.last`), after current recovery: disengage, travel to the next area, wait there. At `limpAt` → `limp` to `lair` at `limpSpeed`, then sleep
-  (heals `sleepRegen` max HP/s, ≤ `sleepMax` s). `forget` s without contact beyond 45 m → back to roaming. Never enters water deeper than 0.8 m or crosses the village radius; fight leash = area r + 14 m.
+- **Smoke**: hero in smoke, more than 3 m off and not having struck for 1.5 s → it goes for the last place it saw (`B.hid`); 6 s of that ends the chase. Sight in smoke = `HUNT_TOOLS.smokewick.use.sight`.
+- **Anger**: `noteDamage` adds `frac`; it decays only after 12 s without damage or while unaware; at `anger.need × growth^n × angerMul` → rage `dur × rageDurMul` s, opens with roar. Rage ends → winded (`vigor.afterRage`). Attacks spend `tire`; vigor 0 → winded `windedDur`.
+- **Moves on** at HP 0.72 and 0.45 (Hart: `phases` at 0.80, 0.58, 0.36, so it wears all four coats), after current recovery: disengage, travel to the next area, wait there. At `limpAt` → `limp` to `lair` at `limpSpeed`, then sleep
+  (`b.healRate = sleepRegen` max HP/s, ≤ `sleepMax` s: about 10% if nobody comes; hunt.js applies `healRate`, for sleep and for feeding). `forget` s without contact beyond 45 m → back to roaming. Never enters water deeper than 0.8 m or crosses the village radius; fight leash = area r + 14 m.
 - **Gauge**: `rise[atkId]` on act start, `onHitElement` per hit, `idle` per s, 0..max; `blocked` = flag that keeps it at 0. States: highest `at` reached or `below`. Hushwing `air`: `aloft` s up, `grounded` s down, `liftWind`; flinch on a wing or
   dazzle while aloft → fall, topple `wingCrashDur`. It never flies while limping.
 - Flag effects: `deaf` hearing × 0.4; `halfBlind` sight × 0.6, aim error 0.15 rad; `breathless` vigor regen × 0.6; `leaky` heat idle × 0.5; `heavyStep` speed × 0.85; `maneless` rage × 0.8; `headOut` = Kilnback head not retracted (retracts while spinning, venting and 1.5 s after a head flinch).
@@ -341,7 +346,7 @@ beltList() -> [{ id, count, max }];  beltCount(id);  beltTake(id) -> bool;  belt
 postedWrits(day) -> [writ, writ]             // deterministic from day and mark (makeRng); id 'p_<day>_<i>'; only beasts already quelled; writ shape of HUNTS plus { posted:true, mod: MODIFIERS id }
 writOf(id) -> writ | null                    // HUNTS[id] or a posted one
 writState(id) -> { state:'open'|'done'|'locked', reason, hardGoing:boolean }
-rewardsOf(writ, first) -> { glint, starseeds, xp, items }     // repeats pay 60% glint; posted: POSTED × MODIFIERS.reward + chips
+rewardsOf(writ, first, breaks) -> { glint, starseeds, xp, items }     // repeats pay 60% glint; posted: POSTED × MODIFIERS.reward + chips
 lore(beastId) -> { pts, rank, next }          // LORE.ranks
 addLore(beastId, kind, key) -> { gained, rankUp }     // LORE.points; 'attackSeen' / 'partFirst' / 'tollFirst' count once per key
 update(dt)                                    // cheap; re-applies missing buffs (newGame clears partyFx.buffs)
@@ -387,7 +392,8 @@ updateHunts.late = function (dt) {}     // late phase (assigned as a property)
 - `flinch` / `trip` thresholds × K × growth^times. Open beasts do not accumulate.
 - **Tolls**: per finalised hit with an element: `toll.build[kind] × stars[beast.toll[el]] × (1 + perk toll)`, + `weapon.hunt.toll.add` on normal / charged / plunge hits (its own element, even on 'none' blows). `need × growth^n`, decays. Effects: burst = `wound(frac × maxHp)` + partDmg on the focus part; hold → `held`; bind → `bound`; sleep → `sleep`;
   slow → `waterlog`; dazzle → `dazzle`. **Daze** from heavy blows and any Haft blow on the head part.
-- **Cling**: plunge on a `back: true` part adds `cling.plunge × (1 + perk cling)` and sticks the hero to the back for up to 4 beats of 0.5 s (hero position follows `capPoint`; attack = beat +9, jump = leave) → at `need` topple. If it cannot be made to feel right, keep only the meter.
+- **Vault and cling**: player.js starts a plunge only from `C.PLUNGE_MIN_HEIGHT` (3 m) up and a jump peaks at 1.84 m, so hunt.js adds the **vault**: attack pressed in the air within `cling.reach` of a `back: true` part and no more than `cling.up` below or above it → `combat.tryAction('plunge')` on that part, then the hero hops off (`cling.hop`); once per `cling.gap` s.
+  Plunges and vaults on a back add `cling.plunge × (1 + perk cling)`, decaying `cling.decay`/s; at `cling.need × toppleGrowth^times` → topple. No hanging on. Nothing in player.js changes.
 - **Quell** at HP ≤ 0: hit-stop 0.45 s, `command('quell')`, music `victory`, `'hunt:quelled'`.
 
 ### 7.4 Hero side
@@ -410,8 +416,8 @@ Text from `beast.signs`. × (1 + perk sense). Field Book rank 3 starts at `trail
 ### 7.6 Writ flow
 `run.phase`: `'taken'` → `'track'` → `'fight'` (first aware) → `'quelled'` → `'done'`; or `'failed'`.
 - **accept**: refuse without `HUNT_SLATE.unlock` (use `core.checkCond`), in combat, during a story boss, if a run exists. Builds the run, spends nothing.
-- **setOut**: `slice.camps[camp]` lit → `player.teleport` beside the fire. Else `quests.teleport(camp.waypoint)` if that Waylamp is lit, and the Lampward leads to the Wayfire. `writ.hours` → `world.setTime(hours[0] + 0.3)`. Modifier weather → set `G.env.weather`, `G.env.weatherT = limit`, emit `'env:weather' {weather, prev}`.
-- The clock starts (`phase = 'track'`) on setOut or within 90 m of the camp or an area of the beast. Runs only in mode play.
+- **setOut**: `slice.camps[camp]` lit → `player.teleport` beside the fire. Else `quests.teleport(camp.waypoint)` if that Waylamp is lit, and the Lampward leads to the Wayfire. `writ.hours` → `world.setTime(hours[0] + 0.3)`. Modifier weather → set `G.env.weather`, emit `'env:weather' {weather, prev}`, keep `G.env.weatherT ≥ 30` while the writ runs, cut it to ≤ 20 s when it ends. Never in a shared room.
+- The clock starts (`phase = 'track'`) on setOut or within 90 m of the camp or an area of the beast; a writ with `hours` starts by walking only inside them (one toast otherwise). Runs only in mode play.
 - **Wayfire** (interactable): light (once, stored), rest = all heroes full, `gear.restock()`, `fullTemper()`, one supper per writ. Refuse while the beast is `aware` within 40 m.
 - **Wicks**: `wicksLeft = writ.wicks (or modifier) + perk wick − downs`. Each `'hero:down'` costs one. In that listener, if every hero is down and Wicks are left: `combat.reviveHero(id, 1)` synchronously (the wipe is decided right after), then next main teleport to the Wayfire, everyone ≥ 50%. Wicks 0 or time 0 → `failed`: message, beast `leave`, normal game goes on (a real wipe then uses the base respawn).
 - **Quelled**: `quellTime` s to glean (`gleanBody` + perk glean pieces at the body, 1 per broken part added at the break as `reward` rolls, tail separately), then `result` panel, then `leave`. Pay `gear.rewardsOf`, `core.grantPartyXp(xp)`, `core.grant(...)`, tally, marks (`MARKS`), size stamp.
@@ -487,8 +493,8 @@ F stays shared through `G.focus`. Touch: huntui shows buttons for tool, next and
 | `hunt:wick` | `{left, heroId}` | hunt |
 | `hunt:quelled` | `{beastId, time}` | hunt |
 | `hunt:glean` | `{itemId, n, source}` | hunt |
-| `hunt:complete` | `{writId, beastId, time, best, items:[[id,n]], glint, xp, starseeds, mark, size, breaks}` | hunt |
-| `hunt:failed` | `{writId, reason:'wicks'\|'time'\|'gone'}` | hunt |
+| `hunt:complete` | `{writId, beastId, time, best, newBest, first, items:[[id,n]] /* what the writ paid */, gleaned:[[id,n]] /* picked up on the way */, glint, xp, starseeds, mark, size, breaks, extraPaid}` | hunt |
+| `hunt:failed` | `{writId, beastId, reason:'wicks'\|'time'\|'gone', time, items:[[id,n]] /* kept */, breaks, out /* false: handed back before setting out, no result page */}` | hunt |
 | `hunt:gear` | `{what, id}` · `hunt:lore {beastId, gained, rank, rankUp}` | huntgear |
 
 Banners use the existing `'toast' {text, kind:'info'|'reward'|'quest'|'warn', icon}`. Sounds use existing `audio.play(name, {x,z,vol,pitch})` names (`ui:open`, `ui:error`, `sparkle`, `chime`, `upgrade`, `hit:blocked`, `shield:break`, `ward:gain`, `quest:step`, `camp:cleared`…); unknown names are silent.
@@ -498,20 +504,63 @@ Music: `audio.setMusic('hunt_trail')` when revealed or within 80 m, `beast.music
 hunt.js: glean, sense, partDmg, toll, tender, open, roar, guard, iframe, heal, trap, hush, lowDmg, cling, wick, gall (extra chance on a glean to become `g`). huntgear.js: wear, tools (restock), resistAll.
 
 ## 12. Balance (computed by the validator)
-At fitting level and gear with about 40% uptime: tier I 3 to 5 min, II 5 to 7, III 7 to 9, Apex 9 to 14. A standard hit takes 15 to 21% HP (26% in the optional last writ, whose worst single hit is 54%; elsewhere ≤ 39%). One weapon plus a full harness of a beast takes about 5 quellings. Tune only in huntdata.js and re-run `node tools/validate-hunt.mjs -v`.
+At fitting level and gear with about 40% uptime: tier I 3 to 5 min, II 5 to 7, III 7 to 9, Lodestar 9 to 14. A standard hit takes 15 to 21% HP (26% in the optional last writ, whose worst single hit is 54%; elsewhere ≤ 39%). One weapon plus a full harness of a beast takes about 5 quellings. Tune only in huntdata.js and re-run `node tools/validate-hunt.mjs -v`.
+
+Missing from the validator (its owner may add it): rages per fight. With damage arriving steadily there should be 2 to 4: count n while `sum(anger.need × growth^i) + n × (share dealt during anger.dur) < 1 − limpAt`; 0 is an error.
 
 ## 13. Integration (one person, after all four are done)
 
-**index.html**, after the ui.css line: `<link rel="stylesheet" href="src/huntui.css">` (optional: huntui injects it).
+Match the quoted lines, not line numbers: other people edit these files. Each quoted line occurs exactly once (checked against the files on 2026-12-22).
 
-**src/main.js**, four insertions:
-```js
-import { initHunts, updateHunts } from './hunt.js';            // with the other imports
-  guard('hunts init', initHunts, ctx);                         // boot(): directly after guard('ui init', …), before core.newGame()
-  guard('hunts', updateHunts, sdt);                            // frame(): between the enemies and combat lines, no mode condition
-  guard('hunts late', updateHunts.late, dt);                   // frame(): after the `if (G.mode !== 'menu') { fx, camera }` block, before audio
-```
-Only the first three are essential; without the last, main runs late itself one frame behind. The import must be static: hunt weapons must be registered before a save is applied.
+**A. `src/main.js`, four insertions (required)**
+
+1. After `import * as ui from './ui.js';` add
+   ```js
+   import { initHunts, updateHunts } from './hunt.js';
+   ```
+   It must be a static import: hunt weapons have to be registered before a save is applied.
+2. In `boot()`, directly after `guard('ui init', ui.init, ctx);` (so before `guard('try box', …)` and `core.newGame()`) add
+   ```js
+   guard('hunts init', initHunts, ctx);
+   ```
+3. In `frame()`, directly before `if (G.mode === 'play' || live) guard('combat', combat.update, sdt);` (after the slimes line) add, with **no** mode condition,
+   ```js
+   guard('hunts', updateHunts, sdt);
+   ```
+4. In `frame()`, after the closing brace of `if (G.mode !== 'menu' || live) { fx, camera, title cast }` and directly before `guard('audio', audio.update, dt);` add, also without a condition,
+   ```js
+   guard('hunts late', updateHunts.late, dt);
+   ```
+
+**B. `src/ui.js`, two one-line changes**
+
+5. Required, or the minimap gives away a beast nobody has tracked yet. In the minimap loop over `G.enemies` replace
+   `if (!e.alive || e.hidden || !(e.aggro || e.boss)) continue;` with
+   ```js
+   if (!e.alive || e.hidden || e.unseen || !(e.aggro || e.boss)) continue;
+   ```
+6. Cosmetic: harness and supper are buffs of 1e9 s, and `refreshBuffs` would print "16666666:40" under them. Replace `setTxt(tm[i], fmtTime(t));` with
+   ```js
+   setTxt(tm[i], t > 1e6 ? '' : fmtTime(t));
+   ```
+
+**C. `index.html` (optional)**
+
+7. After `<link rel="stylesheet" href="src/ui.css">` add `<link rel="stylesheet" href="src/huntui.css">`. Without it huntui.js links the sheet itself, a moment later.
+
+**D. Nothing else.** No change to `player.js`, `combat.js`, `enemies.js`, `quests.js`, `world.js`, `fx.js`, `audio.js`, `input.js`, `core.js` or `data.js`. New files that must ship: `src/huntdata.js`, `src/beasts.js`, `src/hunt.js`, `src/huntgear.js`, `src/huntui.js`, `src/huntui.css`.
+
+**E. Check, in this order**
+
+8. `node --check` on the edited files, then `node tools/validate.mjs`, `node tools/validate-systems.mjs`, `node tools/validate-hunt.mjs` (`--plain` tests without the quarries).
+9. In the browser, console open: `__dbg.unlockAll()`, `__game.quests.done.mq1 = true`, then `__game.sys.hunt.debug.start('w_furrow')`. No `[main] hunts … failed` and no `[hunt] …` line may appear.
+10. Before the beast is found there is no red dot on the minimap; after `__game.sys.hunt.debug.reveal()` there is one.
+11. Swing at the air 5 m from the beast: no number, no damage. Jump beside its back and attack: a hit, and after three in a row it goes down.
+12. `__game.sys.hunt.debug.hurt(1)` quells it; glean; the result page lists "gleaned" and "rewards" separately. Save, reload, continue.
+
+**Shared rooms (`src/net/`)**: a writ is private to the player who took it. The others see the hero fight nothing, the room's clock and weather win over the writ's, and an open menu stops the beast (and the writ's clock) while the rest of the room goes on. No wiring is needed for that.
+
+**Debug keys**: `__dbg.killAll()` also quells a running beast.
 
 **Existing things relied on** (verified in source):
 
@@ -531,12 +580,10 @@ Only the first three are essential; without the last, main runs late itself one 
 **If something is missing**: feature-detect at init and degrade, never throw. No `'action:swing'` → keep the idle focus. No `resolveCircle` wrapper possible → no body collision. `boot:progress` renamed → call `reserveHuntGrounds()` before `world.init`. No `G.projectiles` → projectiles use idle focus. `G.settings.dmgNumbers` gone → huntui draws none.
 `G.sys.enemies` cannot be replaced → lock-on loses the beast, the rest works.
 
-**Frame order with both layers**: input → systems.pre → world → player → enemies → **hunts** → combat → systems.update → quests → fx → camera → **hunts late** → systems.late → audio → ui → render. `systems.init` and `initHunts` may run in either order.
+**Frame order with both layers**: input → systems.pre → world → player → enemies → veyrhowl → slimes → **hunts** → combat → systems.update → quests → fx → camera → **hunts late** → systems.late → audio → ui → render. `systems.init` and `initHunts` may run in either order.
 
 **While building**: port 8770 is the user's running game and reloads whenever a `.js` changes. Write each module completely, `node --check` a copy, then put it in place once. Never open 8770; use your own server and tab. Several agents share the existing files: touch none of them.
 
 **Rendering** goes through `src/anime/env/stage.js` (light, post). Use toon.js materials only and do not add lights or passes.
-
-**Check after wiring**: `node tools/validate.mjs`, `node tools/validate-systems.mjs`, `node tools/validate-hunt.mjs` (add `--plain` to test without the quarries), then in the browser `__dbg.unlockAll()`, finish or flag quest `mq1`, `__game.sys.hunt.debug.start('w_furrow')`.
 
 **Warning**: once a save contains a hunt weapon or material, the hunt files cannot simply be removed (heroStats looks the weapon up). To retire the layer, keep importing huntdata.js.

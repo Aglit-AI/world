@@ -20,6 +20,7 @@ import * as fx from './fx.js';
 import * as audio from './audio.js';
 import * as quests from './quests.js';
 import * as ui from './ui.js';
+import { initHunts, updateHunts } from './hunt.js';
 
 const { G, C, on, emit, setMode } = core;
 
@@ -109,6 +110,7 @@ function startGame(saveData) {
   setMode('play');
 }
 function quitToTitle() {
+  if (G.sys.net) guard('net leave', G.sys.net.leave);
   save(true);
   enemies.clearAll();
   setMode('title');
@@ -145,10 +147,13 @@ function respawn() {
 // 5. FRAME LOOP (order fixed by CONTRACT §8)
 // -----------------------------------------------------------------------------
 const draw = (dt) => stage.render(dt);
+/** The tending view of the homestead. True when it placed the camera this frame. */
+function homeCamera(dt) { let ok = false; guard('home camera', (d) => { ok = G.sys.home.camera(d); }, dt); return ok; }
 
 function frame(rawDt) {
   const dt = Math.min(rawDt, C.MAX_DT), T = G.time;
-  const frozen = G.mode === 'menu';
+  const net = G.sys.net, live = !!(net && net.live);        // in a shared room (src/net/) nothing may stop or slow the world for the others
+  const frozen = G.mode === 'menu' && !live;
   T.frame++;
   if (!frozen) {
     T.dt = dt; T.now += dt;
@@ -159,18 +164,27 @@ function frame(rawDt) {
 
   // G.mode can change inside any step (a line of dialogue opens, the party falls), so it is re-read every time.
   guard('input', input.update, dt);
-  if (G.mode !== 'menu') guard('world', world.update, dt);
-  if (G.mode === 'play' || G.mode === 'dialogue' || G.mode === 'dead') guard('player', player.update, sdt);
-  if (G.mode === 'play') guard('enemies', enemies.update, sdt);
-  if (G.mode === 'play') guard('veyrhowl', veyrhowl.update, sdt);
+  const home = G.sys.home;                                  // the homestead (src/home/), when it loaded
+  if (home) guard('home input', home.input, dt);
+  if (net) guard('net begin', net.begin, dt);
+  if (G.mode !== 'menu' || live) guard('world', world.update, dt);
+  if (home && (G.mode !== 'menu' || live)) guard('home', home.update, dt);
+  if (G.sys.homemade && (G.mode !== 'menu' || live)) guard('own world', G.sys.homemade.update, dt);
+  if (G.mode === 'play' || G.mode === 'dialogue' || G.mode === 'dead' || (live && G.mode === 'menu')) guard('player', player.update, sdt);
+  if (G.mode === 'play' || live) guard('enemies', enemies.update, live ? dt : sdt);
+  if (G.mode === 'play' || live) guard('veyrhowl', veyrhowl.update, live ? dt : sdt);
   if (G.mode === 'play' || G.mode === 'dialogue') guard('slimes', slimes.update, dt);
-  if (G.mode === 'play') guard('combat', combat.update, sdt);
+  guard('hunts', updateHunts, sdt);
+  if (G.mode === 'play' || live) guard('combat', combat.update, sdt);
+  if (G.sys.talk) guard('talk', G.sys.talk.update, dt);
   if (G.mode === 'play' || G.mode === 'dialogue') guard('quests', quests.update, dt);
-  if (G.mode !== 'menu') {
+  if (net) guard('net end', net.end, dt);
+  if (G.mode !== 'menu' || live) {
     guard('fx', fx.update, dt);
-    guard('camera', player.updateCamera, dt);
+    if (!(home && home.tending && homeCamera(dt))) guard('camera', player.updateCamera, dt);
     guard('title cast', titlecast.update, dt);
   }
+  guard('hunts late', updateHunts.late, dt);
   guard('audio', audio.update, dt);
   guard('ui', ui.update, dt);
   guard('render', draw, dt);
@@ -183,9 +197,18 @@ function frame(rawDt) {
   if (saveQueued) save(false);
 }
 
-let lastT = 0;
+let lastT = 0, awayT = 0, drivenT = -1e9;     // drivenT: when a test last stepped the game by hand (__dbg.step)
+/** Frames per second to aim for: the player's limit, and far fewer while they are busy in another window. */
+function frameLimit(t) {
+  const cap = G.settings.fps === 'max' ? 1000 : Number(G.settings.fps) || 60;
+  if (document.hasFocus()) awayT = t;
+  const net = G.sys.net;
+  if (t - drivenT < 120000 && !document.hasFocus()) return 2;          // a test tab in the background: it draws its own frames
+  return t - awayT > 3000 && !(net && net.live) ? Math.min(cap, 20) : cap;
+}
 function loop(t) {
   requestAnimationFrame(loop);
+  if (t > lastT && t - lastT < 1000 / frameLimit(t) - 2) return;     // 2 ms of slack, so a 60 Hz screen never misses a turn
   const raw = (t - lastT) / 1000;
   lastT = t;
   if (document.hidden || !(raw > 0)) return;   // the clock stands still while the tab is hidden
@@ -239,6 +262,7 @@ function installDebug() {
         const a = G.cam.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.27, d = 9 + (i % 3) * 2;
         const x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d, y = core.heightAt(x, z);
         if (y < 0.4 || Math.abs(y - p.y) > 3 || !core.inWorld(x, z)) continue;
+        if (G.sys.net && G.sys.net.live) return G.sys.net.call(id, x, z);          // in a shared room the server brings it, for everybody
         const e = enemies.spawnAt(id, x, z, lvl, { group: 'summon', aggro: true });
         if (e) { e._practice = true; return e.name; }
       }
@@ -254,13 +278,15 @@ function installDebug() {
         if (y < 0.4 || Math.abs(y - p.y) > 5 || core.slopeAt(x, z) > 0.5 || !core.inWorld(x, z, 10)) continue;
         world.resolveCircle(x, z, 2.2, _spot);
         if (_spot.hit) continue;
+        if (G.sys.net && G.sys.net.live) return G.sys.net.call('veyrhowl', x, z);
         const e = veyrhowl.summon(x, z, G.party.heroes[core.activeHeroId()].level);
         if (e) return e.name;
       }
       return null;
     },
     /** Advance n frames by hand (works while the tab is in the background). */
-    step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) frame(dt); },
+    step(n = 1, dt = 1 / 60) {
+      drivenT = performance.now(); for (let i = 0; i < n; i++) frame(dt); },
   };
 }
 
@@ -298,15 +324,29 @@ async function boot(hot) {
   guard('quests init', quests.init, ctx);
   guard('audio init', audio.init, ctx);
   guard('ui init', ui.init, ctx);
+  guard('hunts init', initHunts, ctx);
   guard('try box', trybox.init, {
     slime: () => { if (!slimes.call()) throw new Error('no open ground'); },
     beast: () => { if (!window.__dbg.beast()) throw new Error('no open ground'); },
     foe: (id) => { if (!window.__dbg.foe(id)) throw new Error('no room, or three already here'); },
+    hunt: (id) => { const h = G.sys.hunt; const r = h && h.debug.start(id); if (!r || !r.ok) throw new Error((r && r.reason) || 'the hunt could not start'); setTimeout(() => h.debug.reveal(), 900); },
     heal: () => combat.reviveAll(1), unlock: () => { for (const id of data.HERO_IDS) core.unlockHero(id); },
+    home: (build) => { if (!G.sys.home || !G.sys.home.visit(build)) throw new Error('the homestead is not available'); },
+    own: (what, id) => { const w = G.sys.homemade; if (!w) throw new Error('the own world is not available'); if (what === 'go') w.enter(); else if (what === 'back') w.leave(); else if (what === 'hold') w.hold(id); else w.openBring(what); },
+    fly: () => {
+      const f = G.quests.flags; f.flight = !f.flight;
+      core.emit('toast', { text: f.flight ? 'You can fly. Jump, then press Space again in the air.' : 'Flying is off.', kind: 'info' });
+    },
     level: (n) => window.__dbg.level(n), tp: (x, z) => player.teleport(x, z), time: (h) => world.setTime(h),
   });
   core.newGame();
   await progress('Counting the stars…', 0.9);
+  // the homestead is an extra too: a broken file costs the lot and never the game, and a slow one joins when it is ready
+  const homeReady = import('./home/index.js').then(async (home) => { if (await home.init(ctx)) { G.sys.home = home; home.join(); } }).catch((err) => console.error('[home] not available:', err));
+  await Promise.race([homeReady, new Promise((ok) => setTimeout(ok, 5000))]);
+  // the player's own world on that land (src/creator/): company, own designs, mood. Another extra: without it the homestead works as before
+  const ownReady = homeReady.then(() => import('./creator/index.js')).then(async (m) => { if (await m.init(ctx)) { G.sys.homemade = m; m.join(); } }).catch((err) => console.error('[own world] not available:', err));
+  await Promise.race([ownReady, new Promise((ok) => setTimeout(ok, 5000))]);
   guard('compile', stage.compile);   // shaders up front, so the first steps do not hitch
 
   on('ui:newGame', () => { memSave = null; hotData = null; startGame(null); });
@@ -318,6 +358,13 @@ async function boot(hot) {
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
   window.addEventListener('pagehide', () => save(true));
+
+  // talking freely with the characters is an extra too: without live replies on this server the choice never appears
+  import('./talk/index.js').then((m) => { m.init(); G.sys.talk = m; }).catch((err) => console.warn('[main] open conversations are not available', err));
+
+  // playing together is an extra: if it cannot load, the game is simply a single-player game
+  import('./net/index.js').then((m) => m.init({ scene, camera, enemies, combat, veyrhowl, player, fx })).then((n) => { if (n) G.sys.net = n; })
+    .catch((err) => console.warn('[main] playing together is not available', err));
 
   setMode('title');
   emit('boot:progress', { label: 'Ready', frac: 1 });

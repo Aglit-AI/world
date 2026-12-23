@@ -1,0 +1,33 @@
+/* Open conversations (src/talk/index.js). The box itself is the game's own dialogue box (.dlg in ui.css). */
+.talk { display: none; flex-direction: column; align-items: center; width: min(46em, 94vw); }
+.L-dialogue.talking > .talk { display: flex; }
+.L-dialogue.talking > .dlg, .L-dialogue.talking > .dlg-choices { display: none; }
+.talk .dlg { width: 100%; cursor: default; }
+.talk-you { max-width: 44.6em; margin: 0 auto .3em; font-size: 1em; font-style: italic; color: #cbbfe6; overflow-wrap: anywhere; }
+.talk-you:empty { display: none; }
+.talk .dlg-text { overflow-wrap: anywhere; }
+.talk-mark { position: absolute; right: 1.2em; bottom: .5em; font-size: .78em; color: #a99cc8; }
+.talk-mark.live::before { content: ''; display: inline-block; width: .5em; height: .5em; margin-right: .45em; border-radius: 50%; background: #8fd6a6; }
+.talk-dots i { display: inline-block; width: .34em; height: .34em; margin-right: .3em; border-radius: 50%; background: #e9dcff; animation: talk-dot 1.1s ease-in-out infinite; }
+.talk-dots i:nth-child(2) { animation-delay: .16s; } .talk-dots i:nth-child(3) { animation-delay: .32s; }
+@keyframes talk-dot { 0%, 70%, 100% { opacity: .3; } 35% { opacity: 1; } }
+.talk-with { display: flex; flex-wrap: wrap; align-self: flex-start; gap: .4em; margin: 0 0 1.35em; pointer-events: auto; }
+.talk-with:empty { display: none; }
+.talk-row { display: flex; gap: .5em; width: 100%; margin-top: .55em; pointer-events: auto; }
+.talk button { background: rgba(28, 22, 48, .92) !important; color: #fbf3e2 !important; border-radius: 3px !important; padding: .42em 1em !important; font-size: 1.02em; font-weight: 500 !important; box-shadow: 0 0 0 1px rgba(255, 226, 160, .28); }
+.talk button:hover { background: #57457c !important; }
+.talk button.on { box-shadow: 0 0 0 1px var(--gold); color: #ffe9ae !important; }
+.talk button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.talk button:disabled { opacity: .5; }
+.talk input { flex: 1; min-width: 0; font-family: inherit; font-size: max(16px, 1.12em); font-weight: 500; line-height: 1.3; color: #fbf3e2; background: rgba(28, 22, 48, .94); border: 0; border-radius: 3px; padding: .5em .8em; box-shadow: 0 0 0 1px rgba(255, 226, 160, .4); user-select: text; -webkit-user-select: text; }
+.talk input:focus { outline: none; box-shadow: 0 0 0 2px var(--gold); }
+.talk input::placeholder { color: #a99cc8; }
+.talk-left { align-self: center; min-width: 2.2em; text-align: right; font-size: .85em; color: #a99cc8; }
+.talk-left:empty { display: none; }
+.talk-left.low { color: #ffb08a; }
+.talk-ask { display: flex; flex-wrap: wrap; gap: .4em; width: 100%; margin-top: .55em; pointer-events: auto; }
+.talk-ask button { font-size: .94em; }
+#ui-root .talk-ask kbd { display: none; margin-right: .45em; }
+#ui-root .talk.pad .talk-ask kbd { display: inline-block; }
+@media (max-height: 520px) { .talk .dlg { min-height: 4.6em; padding-top: 1.1em; padding-bottom: 1.2em; } .talk-with { margin-bottom: 1em; } .talk.typed .talk-ask { display: none; } }
+@media (prefers-reduced-motion: reduce) { .talk-dots i { animation: none; } }

@@ -82,7 +82,7 @@
 .hh-prints i.on .ic .k { fill: #8ff5e2; }
 .hh-trail.ink { animation: hu-ink .6s ease; }
 @keyframes hu-ink { 30% { transform: scale(1.05); filter: brightness(1.5); } }
-.hh-lead { font: 600 .76em var(--f-display); color: #8ff5e2; white-space: nowrap; max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+.hh-lead { font: 600 .76em var(--f-display); color: #8ff5e2; white-space: nowrap; max-width: 14em; overflow: hidden; text-overflow: ellipsis; }
 .hh-gauge { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .05em .5em; margin-top: .3em; font-size: .8em; --gc: var(--gold); }
 .hh-gauge b { font: 600 1em var(--f-display); }
 .hh-gauge small { grid-column: 1 / -1; font-size: .95em; color: var(--chalk-dim); line-height: 1.2; }

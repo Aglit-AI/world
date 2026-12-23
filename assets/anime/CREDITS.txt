@@ -25,3 +25,5 @@ Changes: selected, packed into world.bin, textures reduced to 1024 px at most an
 
 Costumes, added hair, accessories and emblems of the four heroes: this game's own designs, modelled and painted in code
 (src/anime/costumes.js, garments.js). The round portraits are pictures of those models (src/anime/portraits.js).
+
+Townsfolk (src/anime/villagers.js): the nine villagers of Lanternrest reuse the four base bodies above; hair, clothes, hats, beards and colours are made in code.

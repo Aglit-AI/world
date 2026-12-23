@@ -44,7 +44,7 @@ function makeKit() {
   };
 }
 
-const flat = (x, z) => inWorld(x, z, 8) && heightAt(x, z) > 0.35 && slopeAt(x, z) < 0.6;
+const flat = (x, z) => inWorld(x, z, 8) && heightAt(x, z) > 0.35 && slopeAt(x, z) < 0.6 && !(G.sys.home && G.sys.home.waterAt(x, z) > 0.2);
 function free(x, z) {
   if (!flat(x, z)) return false;
   const w = G.sys.world, r = w && w.resolveCircle ? w.resolveCircle(x, z, 0.5, out) || out : null;
@@ -73,9 +73,11 @@ function hop(s) {
     const a = (lost || close) && i < 8 ? home + (close ? Math.PI : 0) + Math.random() - 0.5 : Math.random() * Math.PI * 2, step = lost ? 3.4 : 1 + Math.random() * 1.8;
     const x = s.x + Math.sin(a) * step, z = s.z + Math.cos(a) * step, n = Math.hypot(x - cx, z - cz);
     if ((n < near || n > far) && Math.abs(n - mid) >= Math.abs(d - mid)) continue;
-    if (!free(x, z) || !flat((s.x + x) / 2, (s.z + z) / 2)) continue;
+    if (!free(x, z) || !flat((s.x + x) / 2, (s.z + z) / 2) || (s.made && !G.sys.home.owns(x, z))) continue;
     s.ex = x; s.ez = z; break;
   }
+  const lea = G.sys.home;                                    // on the homestead a slime may have somewhere it would rather be
+  if (!s.friend && lea && lea.slimeSpot && lea.slimeSpot(s, out) && free(out.x, out.z)) { const a = Math.atan2(out.x - s.x, out.z - s.z), n = Math.min(2.6, Math.hypot(out.x - s.x, out.z - s.z)), x = s.x + Math.sin(a) * n, z = s.z + Math.cos(a) * n; if (free(x, z)) { s.ex = x; s.ez = z; } }
   const moved = s.ex !== s.sx || s.ez !== s.sz;
   s.yaw = s.root.rotation.y; s.turn = moved ? wrap(Math.atan2(s.ex - s.sx, s.ez - s.sz) - s.yaw) : 0;
   s.wind = 0.04 + 0.12 * Math.abs(s.turn) / Math.PI; s.dur = lost ? 0.48 : 0.55 + Math.random() * 0.38; s.h = 0.42 + Math.random() * 0.55; s.t = 0;
@@ -96,6 +98,9 @@ export function init(ctx) {
   add(-18, 318, true);
   for (const [x, z] of HERD) if (flat(x, z)) add(x, z, false);
 }
+/** The own world (src/creator/creatures.js): one more slime at (x, z), and send it away again. */
+export function bring(x, z, { size = 1 } = {}) { if (!kit) return null; const s = add(x, z, false); s.made = true; s.size = size; s.root.scale.setScalar(SIZE * size); return s; }
+export function dismiss(s) { const i = list.indexOf(s); if (i < 0) return; list.splice(i, 1); s.root.removeFromParent(); }
 /** Try things: call the companion to the hero's side. */
 export function call() { return !!list[0] && join(list[0]); }
 export const all = () => list;
@@ -120,7 +125,7 @@ export function breathe(dt) {
 export function update(dt) {
   if (!kit || !(dt > 0)) return;
   const p = G.player.pos;
-  if (seated) { for (const s of list) s.root.scale.setScalar(SIZE); seated = 0; }      // back from the title screen
+  if (seated) { for (const s of list) s.root.scale.setScalar(SIZE * (s.size || 1)); seated = 0; }      // back from the title screen
   for (const s of list) {
     let d = Math.hypot(s.x - p.x, s.z - p.z);
     if (s.friend && d > 30 && join(s)) d = 8;

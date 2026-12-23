@@ -6,7 +6,7 @@
 // =============================================================================
 
 export const GAME = {
-  title: 'Aglit World',
+  title: 'Aglitica',
   subtitle: 'Shards of the Hollow Sky',
   version: '1.0.0',
   saveVersion: 1,
@@ -2116,8 +2116,8 @@ export const GATHER = [
 // deep-indigo ink, lantern-gold accents, soft rounded "paper lantern" shapes (pill + notched corners) and thin
 // constellation line-work as decoration. No hard sci-fi chrome, no dark glass panels.
 export const UI_THEME = {
-  fonts: { display: "'Fredoka', 'Trebuchet MS', sans-serif", body: "'Nunito', 'Segoe UI', sans-serif" },
-  fontUrl: 'https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap',
+  fonts: { display: "'Philosopher', 'Palatino', serif", body: "'Alegreya Sans', 'Gill Sans', sans-serif" },
+  fontUrl: 'https://fonts.googleapis.com/css2?family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;0,800;1,500&family=Fredoka:wght@600;700&family=Philosopher:wght@400;700&display=swap',
   colors: {
     ink: '#2a2440', inkSoft: '#5a5280', paper: '#fff8ea', paperShade: '#f2e6cc', gold: '#ffc83a', goldDeep: '#d98a1e',
     night: '#1e1a3a', nightSoft: '#3a3468', rose: '#ff8fb0', teal: '#3fd0c0', danger: '#e8432e', ok: '#5fc86a',

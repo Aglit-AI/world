@@ -642,4 +642,6 @@ export function createVrmHero(heroId, model, humanoid, opts) {
   _queue = job.catch((err) => { console.warn('[anime] ' + heroId + ' keeps the built-in figure:', err); });
   return h;
 }
+/** For src/net/figure.js: other players' heroes are copies of these bodies, moved by the same code. */
+export { updateSkin, wear, takeOff, addBowString };
 setTimeout(() => preload('sorrel'), 0);

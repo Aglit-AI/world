@@ -183,6 +183,7 @@ const ROADS = [
   [[30, 156], [60, 120], [98, 74], [150, 10], [190, -50], [228, -88], [255, -125], [300, -170], [350, -212], [372, -230]],
   [[-232, 122], [-228, -18], [-200, -120], [-140, -200], [-114, -300], [-70, -340], [-34, -350]],
   [[-20, 300], [-22, 330], [-24, 342]], [[-20, 300], [-20, 272]], [[-20, 300], [-44, 294]], [[-20, 300], [4, 291]], [[-20, 300], [5, 320]],
+  [[8, 306], [1.5, 317], [1, 330], [2, 346], [-2, 362], [-6, 381]],        // past the star altar to the homestead gate (HOME.md)
 ];
 let roadSeg = null; // Float32Array [x0,z0,x1,z1, minx,minz,maxx,maxz] per segment
 function buildRoads() {
@@ -377,6 +378,24 @@ function buildTerrainMeshes() {
   scene.add(group);
 }
 
+/**
+ * Leave a hole in the terrain mesh where something else draws the ground: whole grid cells whose middle lies inside the
+ * rectangle {x0, z0, x1, z1}. Pass null to close it again. Only what is drawn changes, never a height.
+ */
+export function cutTerrain(rect) {
+  for (const m of terrainChunks) {
+    const g = m.geometry, full = m.userData.fullIndex || (m.userData.fullIndex = g.index), P = g.attributes.position.array, I = full.array;
+    if (!rect) { if (g.index !== full) g.setIndex(full); continue; }
+    const keep = [];
+    for (let k = 0; k < I.length; k += 6) {
+      const a = I[k] * 3, x = P[a] + CELL / 2, z = P[a + 2] + CELL / 2;
+      if (x > rect.x0 && x < rect.x1 && z > rect.z0 && z < rect.z1) continue;
+      for (let j = 0; j < 6; j++) keep.push(I[k + j]);
+    }
+    g.setIndex(keep.length === I.length ? full : new THREE.BufferAttribute(new Uint16Array(keep), 1));
+  }
+}
+
 function buildMapCanvas() {
   const S = 512;
   mapCanvas = document.createElement('canvas');
@@ -496,6 +515,7 @@ export function resolveCircle(x, z, r, out) {
         }
       }
     }
+    if (extraColliders !== null && extraColliders(px, pz, r, _exOut)) { px = _exOut.x; pz = _exOut.z; moved = hit = true; }
     for (let i = 0; i < dynCount; i++) {
       const dx = px - dynX[i], dz = pz - dynZ[i], rr = r + dynR[i], d2 = dx * dx + dz * dz;
       if (d2 < rr * rr) {
@@ -509,6 +529,11 @@ export function resolveCircle(x, z, r, out) {
   out.x = px; out.z = pz; out.hit = hit;
   return out;
 }
+
+let extraColliders = null;
+const _exOut = { x: 0, z: 0 };
+/** One more set of obstacles, asked once per pass: fn(x, z, r, out) pushes the circle out, fills out {x, z} and returns true when it moved. */
+export function setExtraColliders(fn) { extraColliders = typeof fn === 'function' ? fn : null; }
 
 /** Add a dynamic circular blocker. Returns a numeric handle (never reused) for removeObstacle. */
 export function addObstacle(o) {
@@ -970,10 +995,10 @@ function updateWeather(dt, playing) {
     if (odds[env.weather] === undefined && env.weatherT > 8) env.weatherT = 8; // this weather does not belong here: move on soon
     if (!(env.weatherT > 0)) setWeather(pickWeather(env.biome));
   }
-  const w = WEATHER[env.weather];
+  const real = WEATHER[env.weather], w = (env.show && WEATHER[env.show.weather]) || real;     // env.show: what the own world shows (src/creator/mood.js); the true weather runs on
   fogMul = damp(fogMul, w.fog, 0.35, dt);
   lightMul = damp(lightMul, w.light, 0.35, dt);
-  env.wetness = clamp01(env.wetness + (w.wet ? dt / 18 : -dt / 70));
+  env.wetness = clamp01(env.wetness + (real.wet ? dt / 18 : -dt / 70));
   // wind: a slowly wandering direction, stronger in rough weather
   windAng += dt * 0.02 * (1 + Math.sin(U.time.value * 0.05));
   windMag = damp(windMag, w.lightning ? 1.7 : w.wet ? 1.15 : w.id === 'snow' || w.id === 'ashfall' ? 0.95 : 0.7, 0.3, dt);
@@ -1091,23 +1116,24 @@ function applyShadowQuality() {
 const PAINT = { hours: 12, weather: 'clear', weights: new Float64Array(BIOME_IDS.length), flash: 0, relit: 0, windX: 0.7, windZ: 0.3, focus: null, lightDir, near: [] };
 let paintT = 0;
 function paintedWorld(dt) {
-  const title = G.mode === 'title' || G.mode === 'boot', p = title ? PAINT_TITLE : G.player.pos;
+  const title = G.mode === 'title' || G.mode === 'boot', home = G.sys.home, p = title ? PAINT_TITLE : home && home.tending ? home.focus : G.player.pos;   // while tending, light and shadows follow the view
   paintT -= dt;
   if (paintT <= 0) { paintT = 0.25; biomeWeights(p.x, p.z, PAINT.weights); }
-  PAINT.hours = G.time.hours; PAINT.weather = G.env.weather; PAINT.flash = flash; PAINT.windX = G.env.windX; PAINT.windZ = G.env.windZ; PAINT.focus = p;
+  PAINT.hours = shownHours(); PAINT.weather = (G.env.show && G.env.show.weather) || G.env.weather; PAINT.flash = flash; PAINT.windX = G.env.windX; PAINT.windZ = G.env.windZ; PAINT.focus = p;
   PAINT.relit = G.quests && G.quests.flags && G.quests.flags.star_relit ? 1 : 0;
   // soft contact shade under whoever stands on the ground nearby
   let n = 0;
   const put = (x, z, r, s) => { const c = PAINT.near[n] || (PAINT.near[n] = { x: 0, z: 0, r: 0, s: 0 }); c.x = x; c.z = z; c.r = r; c.s = s; n++; };
-  if (!title) put(p.x, p.z, 0.62, 0.6 * (1 - clamp01((p.y - heightAt(p.x, p.z)) / 2.5)));
+  if (!title) { const h = G.player.pos; put(h.x, h.z, 0.62, 0.6 * (1 - clamp01((h.y - heightAt(h.x, h.z)) / 2.5))); }
   for (let i = 0; i < G.enemies.length && n < 8; i++) { const e = G.enemies[i]; if (e && e.alive && !e.removed && e.pos && Math.abs(e.pos.x - p.x) < 28 && Math.abs(e.pos.z - p.z) < 28) put(e.pos.x, e.pos.z, (e.radius || 0.6) * 1.35, 0.6); }
   PAINT.near.length = n;
   stage.update(dt, PAINT);
 }
+const shownHours = () => (G.env.show && G.env.show.hours !== null && G.env.show.hours !== undefined ? G.env.show.hours : G.time.hours);
 const PAINT_TITLE = { x: WORLD.titleCam.x, y: VILLAGE.groundY, z: WORLD.titleCam.z };
 
 function updateSky(dt) {
-  const env = G.env, hours = G.time.hours;
+  const env = G.env, hours = shownHours();
   sampleSky(hours);
   celestial(hours);
   const overcast = clamp01((1 - lightMul) / 0.42);

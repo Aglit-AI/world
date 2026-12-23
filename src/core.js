@@ -257,7 +257,11 @@ const BIOME_SHARP = 13;
 const BI = {}; BIOME_IDS.forEach((id, i) => { BI[id] = i; });
 
 /** Terrain grid. heights[iz * (GRID+1) + ix] is the height at x = -HALF + ix*CELL, z = -HALF + iz*CELL. */
-export const TERRAIN = { N, CELL, NV, heights: null, biome: null, ready: false, minH: 0, maxH: 0 };
+export const TERRAIN = { N, CELL, NV, heights: null, biome: null, ready: false, minH: 0, maxH: 0, patch: null };
+/** The homestead (HOME.md): the one lot whose land players may shape. Nothing is scattered on it. src/home/ sets TERRAIN.patch
+ *  = { x0, z0, x1, z1, at(x, z) -> height, waterAt(x, z) -> depth } while shaped land is live; without it the lot is natural ground. */
+export const HOME_LOT = Object.freeze({ x0: -48, z0: 381, x1: 12, z1: 453 });
+const inPatch = (x, z) => { const p = TERRAIN.patch; return p !== null && x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1; };
 
 const _w = new Float64Array(BIOME_COUNT);
 
@@ -414,6 +418,7 @@ export function buildTerrain(onProgress) {
  */
 export function heightAt(x, z) {
   if (!TERRAIN.ready) buildTerrain();
+  if (TERRAIN.patch !== null && inPatch(x, z)) return TERRAIN.patch.at(x, z);
   let fx = (x + HALF) / CELL, fz = (z + HALF) / CELL;
   if (fx < 0 || fz < 0 || fx > N || fz > N) return -16;
   let ix = fx | 0, iz = fz | 0;
@@ -428,7 +433,7 @@ export function heightAt(x, z) {
 const _n = { x: 0, y: 1, z: 0 };
 /** Smoothed unit ground normal at (x,z). Fills and returns `out` ({x,y,z}); default is a shared scratch object. */
 export function normalAt(x, z, out = _n) {
-  const e = 1.5;
+  const e = TERRAIN.patch !== null && inPatch(x, z) ? 0.5 : 1.5;                  // shaped land has 1 m banks
   const dx = heightAt(x + e, z) - heightAt(x - e, z);
   const dz = heightAt(x, z + e) - heightAt(x, z - e);
   const inv = 1 / Math.hypot(dx, 2 * e, dz);
@@ -437,10 +442,11 @@ export function normalAt(x, z, out = _n) {
 }
 /** Ground slope in radians (0 = flat, PI/2 = vertical). */
 export function slopeAt(x, z) {
-  const e = 1.2;
+  const fine = TERRAIN.patch !== null && inPatch(x, z), e = fine ? 0.5 : 1.2;
   const dx = heightAt(x + e, z) - heightAt(x - e, z);
   const dz = heightAt(x, z + e) - heightAt(x, z - e);
-  return Math.atan(Math.hypot(dx, dz) / (2 * e));
+  const s = Math.atan(Math.hypot(dx, dz) / (2 * e));
+  return fine && s >= C.MAX_WALK_SLOPE && s < C.CLIMB_SLOPE + 0.01 ? C.CLIMB_SLOPE + 0.01 : s;   // shaped banks are walkable or climbable, never neither
 }
 /** Biome id at (x,z) (nearest grid vertex). */
 export function biomeAt(x, z) {
@@ -461,6 +467,7 @@ export const inWorld = (x, z, pad = 0) => x > -HALF + pad && x < HALF - pad && z
 export function surfaceAt(x, z) {
   const h = heightAt(x, z);
   if (h < -0.05) return 'water';
+  if (TERRAIN.patch !== null && inPatch(x, z) && TERRAIN.patch.waterAt(x, z) > 0.05) return 'water';
   if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < 30) return 'stone';
   if (Math.hypot(x - TEMPLE.x, z - TEMPLE.z) < TEMPLE.plateauR + 4) return 'stone';
   const b = biomeAt(x, z);
@@ -526,6 +533,7 @@ export function reservedZones() {
 }
 /** True if (x,z) is within `pad` of any reserved circle. */
 export function isReserved(x, z, pad = 0) {
+  if (x > HOME_LOT.x0 - pad && x < HOME_LOT.x1 + pad && z > HOME_LOT.z0 - pad && z < HOME_LOT.z1 + pad) return true;
   const r = reservedZones();
   for (let i = 0; i < r.length; i++) {
     const dx = x - r[i].x, dz = z - r[i].z, rr = r[i].r + pad;
@@ -605,7 +613,7 @@ export function clearIntentEdges(i) {
 
 function defaultSettings() {
   return { master: 0.8, music: 0.6, sfx: 0.85, sens: 1.0, invertY: false, quality: 'high', shake: 1.0,
-           dmgNumbers: true, touch: 'auto', autoTarget: true, showFps: false };
+           dmgNumbers: true, touch: 'auto', autoTarget: true, showFps: false, fps: '60' };
 }
 function freshHero(id) {
   return { id, unlocked: false, level: 1, xp: 0, hp: 1, energy: 0, weapon: null, relics: { charm: null, sigil: null },

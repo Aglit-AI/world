@@ -13,6 +13,7 @@
 //   5  HUD per-frame update, minimap     10  touch controls, events, init/update
 // =============================================================================
 import * as core from './core.js';
+import { goHome, atHome, whyNot } from './home/travel.js';
 import { G, C, on, emit, setMode, clamp, clamp01, fmtInt, fmtClock } from './core.js';
 import {
   GAME, ELEMENTS, PHYSICAL, STATUSES, BIOMES, WEATHER, VILLAGE, LEVELS, LOOM, RARITY, CURRENCIES,
@@ -460,16 +461,19 @@ const RING_SK = 2 * Math.PI * 17, RING_ST = 2 * Math.PI * 15;
 const HUD_BTNS = [['map', 'map', 'M', 'Map'], ['character', 'hero', 'C', 'Heroes'], ['inventory', 'bag', 'B', 'Satchel'],
   ['quests', 'quest', 'J', 'Journal'], ['pause', 'pause', 'Esc', 'Pause']];
 
+const HOME_ICON = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M6 10v9.5h12V10"/><path d="M10.2 19.5v-5h3.6v5"/></svg>';
+
 function buildHud() {
   const L = ui.L.hud;
   let btns = '';
   for (const b of HUD_BTNS) btns += '<button class="hbtn" data-menu="' + b[0] + '" title="' + b[3] + ' (' + b[2] + ')">' + icon(b[1], 'var(--gold)') + '<kbd>' + b[2] + '</kbd></button>';
+  btns = '<button class="hbtn hbtn-home" data-home="1" title="Go to your house">' + HOME_ICON + '</button>' + btns;
   L.innerHTML =
     '<div class="hud-tl">' +
       '<div class="party"><svg class="party-line" viewBox="0 0 200 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 3C50 9 150 9 200 3"/></svg><div class="party-chips"></div></div>' +
-      '<div class="vital"><div class="vital-top"><span class="vital-el"></span><span class="vital-name"></span><span class="vital-lv"></span></div>' +
-        '<div class="vital-bar"><i class="vital-hp"></i><i class="vital-ward"></i><span class="vital-num"></span></div>' +
-        '<div class="vital-xp"><i></i></div><div class="buffs"></div></div>' +
+      '<div class="vital"><div class="vital-top"><span class="vital-el"></span><span class="vital-name"></span><span class="vital-lv"></span><span class="vital-num"></span></div>' +
+        '<div class="vital-bar"><i class="vital-hp"></i><i class="vital-ward"></i></div>' +
+        '<div class="vital-en"><i></i></div><div class="vital-xp"><i></i></div><div class="buffs"></div></div>' +
       '<div class="tracker"></div>' +
     '</div>' +
     '<div class="hud-tr">' +
@@ -506,7 +510,7 @@ function buildHud() {
   const q = (s) => L.querySelector(s);
   hud.chipBox = q('.party-chips');
   hud.vName = q('.vital-name'); hud.vLv = q('.vital-lv'); hud.vEl = q('.vital-el');
-  hud.vHp = q('.vital-hp'); hud.vWard = q('.vital-ward'); hud.vNum = q('.vital-num'); hud.vXp = q('.vital-xp i');
+  hud.vHp = q('.vital-hp'); hud.vWard = q('.vital-ward'); hud.vNum = q('.vital-num'); hud.vXp = q('.vital-xp i'); hud.vEn = q('.vital-en i');
   hud.buffs = q('.buffs'); hud.tracker = q('.tracker');
   hud.mini = q('.mini'); hud.miniMap = q('.mini-map'); hud.miniFx = q('.mini-fx'); hud.miniN = q('.mini-n');
   hud.skyIc = q('.sky-ic'); hud.skyTime = q('.sky-time'); hud.skyWx = q('.sky-wx');
@@ -526,6 +530,7 @@ function buildHud() {
 
   // HUD buttons: clicking is a user gesture, so menus open directly (not via the intent queue)
   L.querySelector('.hud-btns').addEventListener('click', (e) => {
+    if (e.target.closest('[data-home]')) { if (G.mode === 'play') { click(); goHome(); } return; }
     const b = e.target.closest('[data-menu]');
     if (b && G.mode === 'play') { click(); openMenu(b.dataset.menu); }
   });
@@ -693,7 +698,7 @@ function updateHud(dt) {
   setTx(hud.vHp, 'scaleX(' + q200(hpFrac) + ')');
   setCls(hud.vHp, 'low', hpFrac < 0.3);
   const hpInt = Math.max(0, Math.ceil(hero.hp));
-  if (hud.hpInt !== hpInt || hud.hpMax !== mh) { hud.hpInt = hpInt; hud.hpMax = mh; setTxt(hud.vNum, fmtInt(hpInt) + ' / ' + fmtInt(mh)); }
+  if (hud.hpInt !== hpInt || hud.hpMax !== mh) { hud.hpInt = hpInt; hud.hpMax = mh; setTxt(hud.vNum, fmtInt(hpInt)); }
   const sh = G.partyFx.shield;
   if (sh && sh.hp > 0) { setOp(hud.vWard, 1); setTx(hud.vWard, 'scaleX(' + q200(sh.hp / (sh.maxHp || sh.hp)) + ')'); }
   else setOp(hud.vWard, 0);
@@ -705,6 +710,9 @@ function updateHud(dt) {
   updSkill(hud.ult, ci.ult, ci.ultMax, ci.energy >= ci.energyMax);
   setTx(hud.ult.fill, 'scaleY(' + q200(ci.energy / (ci.energyMax || 1)) + ')');
   if (hud.denyT > 0) { hud.denyT -= dt; if (hud.denyT <= 0) hud.deny.classList.remove('on'); }
+
+  setTx(hud.vEn, 'scaleX(' + q200(clamp01(ci.energy / (ci.energyMax || 1))) + ')');
+  setCls(hud.vEn, 'full', ci.energy >= ci.energyMax);
 
   // --- low-HP vignette + screen flash (opacity only)
   const low = hero.hp > 0 && hpFrac < 0.3 ? 0.4 + 0.22 * Math.sin(ui.clock * 5.2) : 0;
@@ -820,7 +828,7 @@ function refreshBuffs(heroId) {
     if (c0 === 'i') t = inf ? inf.t : 0;
     else if (c0 === 'b') { const bf = fx.buffs[+k.slice(1)]; t = bf ? bf.t : 0; }
     else { const s = fx.statuses[k.slice(1)]; t = s ? s.t : 0; }
-    setTxt(tm[i], fmtTime(t));
+    setTxt(tm[i], t > 1e6 ? '' : fmtTime(t));
   }
 }
 
@@ -846,7 +854,7 @@ function refreshTracker() {
     hud.trackSig = sig;
     hud.tracker.innerHTML = '<div class="tr-type">' + icon('quest', q.type === 'main' ? 'var(--gold)' : 'var(--teal)') +
       (q.type === 'main' ? 'Main Quest' + (q.chapter ? ' · Chapter ' + q.chapter : '') : 'Side Quest') + '<span class="tr-dist"></span></div>' +
-      '<div class="tr-name">' + esc(q.name) + '</div><div class="tr-step">' + esc(step.text) + '</div>' + rows;
+      '<div class="tr-name">' + esc(q.name) + '</div><div class="tr-step">' + rich(step.text) + '</div>' + rows;
     hud.trackDist = hud.tracker.querySelector('.tr-dist');
     retrigger(hud.tracker, 'flash');
   }
@@ -993,7 +1001,7 @@ function updateMinimap() {
   const en = G.enemies;
   for (let i = 0; i < en.length; i++) {
     const e = en[i];
-    if (!e.alive || e.hidden || !(e.aggro || e.boss)) continue;
+    if (!e.alive || e.hidden || e.unseen || !(e.aggro || e.boss)) continue;
     const dx = e.x - p.x, dz = e.z - p.z;
     if (dx * dx + dz * dz > R2 || !mPlace(dx, dz, cy, sy, ppm, half, e.boss)) continue;
     mDot(ctx, _mx, _my, e.boss ? 6 : e.elite ? 4.4 : 3.2, '#e8432e', INK);
@@ -1004,6 +1012,10 @@ function updateMinimap() {
     const pulse = 1 + 0.18 * Math.sin(ui.clock * 4);
     mStar(ctx, _mx, _my, (_min ? 7.5 : 5.5) * pulse, '#ffe95e');
   }
+  if (G.sys.net && G.sys.net.live) G.sys.net.eachPin((x, z, color, star) => {
+    if (!mPlace(x - p.x, z - p.z, cy, sy, ppm, half, true)) return;
+    if (star) mStar(ctx, _mx, _my, 6.5, color); else mDot(ctx, _mx, _my, 4.6, color, INK);
+  });
   // hero arrow in the centre, turned by the hero's facing relative to the camera
   ctx.save();
   ctx.translate(half, half); ctx.rotate(yaw - G.player.yaw);
@@ -1243,7 +1255,42 @@ function updateWorldLayer(dt) {
 // -----------------------------------------------------------------------------
 // 7. DIALOGUE, TITLE, DEATH, MODAL
 // -----------------------------------------------------------------------------
-const dlg = { box: null, plate: null, text: null, next: null, choices: null, full: null, n: 0, typing: false, choiceRef: null, force: false, relock: false };
+const dlg = { box: null, plate: null, text: null, next: null, choices: null, full: null, n: 0, typing: false, choiceRef: null, force: false, relock: false, parts: null, at: -1 };
+let nameRe = null;
+/** Escaped text in which people, places and things of this world stand out. Only names from the game's own data are marked. */
+export function rich(text) {
+  if (!nameRe) {
+    const names = new Set();
+    for (const set of [NPCS, HEROES, BOSSES, ITEMS, BIOMES]) for (const id in set) if (set[id].name) names.add(set[id].name);
+    for (const w of WAYPOINTS) names.add(w.name);
+    names.add('Lanternrest').add('Mount Halcyon').add('Skyloom').add('Windkite').add('Warden Hall');
+    const list = [...names].filter((n) => n.length > 3).sort((a, b) => b.length - a.length).map((n) => esc(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    nameRe = new RegExp('(?<![\\w&])(' + list.join('|') + ')(?!\\w)', 'g');
+  }
+  return esc(text || '').replace(nameRe, '<b class="nm">$1</b>');
+}
+/** Lay the whole line out at once, then uncover it letter by letter. */
+function layLine() {
+  dlg.text.innerHTML = rich(dlg.full); dlg.parts = []; dlg.at = -1;
+  const walk = document.createTreeWalker(dlg.text, NodeFilter.SHOW_TEXT), nodes = [];
+  while (walk.nextNode()) nodes.push(walk.currentNode);
+  let from = 0;
+  for (const n of nodes) {
+    const rest = document.createElement('span'); rest.className = 'unsaid';
+    n.parentNode.insertBefore(rest, n.nextSibling);
+    dlg.parts.push({ said: n, rest, text: n.data, from }); from += n.data.length;
+  }
+  dlg.len = from;
+}
+function sayUpTo(k) {
+  if (k === dlg.at) return;
+  dlg.at = k;
+  for (const p of dlg.parts) {
+    const m = Math.max(0, Math.min(p.text.length, k - p.from));
+    if (p.m === m) continue;
+    p.m = m; p.said.data = p.text.slice(0, m); p.rest.textContent = p.text.slice(m);
+  }
+}
 const TYPE_SPEED = 62;           // characters per second
 
 function buildDialogue() {
@@ -1268,7 +1315,8 @@ function buildDialogue() {
 function finishTyping() {
   dlg.typing = false;
   dlg.n = dlg.full ? dlg.full.length : 0;
-  setTxt(dlg.text, dlg.full || '');
+  if (!dlg.parts) layLine();
+  sayUpTo(Infinity);
   dlg.box.classList.remove('typing');
   dlg.choices.classList.add('on');
 }
@@ -1291,19 +1339,19 @@ function updateDialogue(dt) {
     dlg.box.style.setProperty('--sc', d.color || '#ffc83a');
     let h = '';
     if (d.choices && d.choices.length) {
-      for (let i = 0; i < d.choices.length; i++) h += '<button class="dlg-choice" data-i="' + i + '"><kbd>' + (i + 1) + '</kbd><span>' + esc(d.choices[i].text) + '</span></button>';
+      for (let i = 0; i < d.choices.length; i++) h += '<button class="dlg-choice" data-i="' + i + '"><kbd>' + (d.choices[i].key || i + 1) + '</kbd><span>' + esc(d.choices[i].text) + '</span></button>';
       if (call('input', 'wasCaptured')) dlg.relock = true;     // take it back once the talk is over
       call('input', 'exitPointerLock');           // the mouse is needed to pick
     }
     dlg.choices.innerHTML = h;
     dlg.box.classList.toggle('has-choices', !!h);
-    if (!sameText) { dlg.n = 0; dlg.typing = true; setTxt(dlg.text, ''); dlg.box.classList.add('typing'); dlg.choices.classList.remove('on'); retrigger(dlg.box, 'line'); }
+    if (!sameText) { dlg.n = 0; dlg.typing = true; layLine(); sayUpTo(0); dlg.box.classList.add('typing'); dlg.choices.classList.remove('on'); retrigger(dlg.box, 'line'); }
     else if (!dlg.typing) dlg.choices.classList.add('on');
   }
   if (dlg.typing) {
     dlg.n += dt * TYPE_SPEED;
     if (dlg.n >= dlg.full.length) finishTyping();
-    else setTxt(dlg.text, dlg.full.slice(0, dlg.n | 0));
+    else sayUpTo(dlg.n | 0);
   }
 }
 
@@ -1612,6 +1660,8 @@ SCREENS.pause = { render() {
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
   return '<div class="pause"><div class="pause-col">' +
     '<button class="btn big gold" data-act="close">' + icon('lamp', '#fff8ea') + 'Resume</button>' +
+    (G.sys.net ? '<button class="btn big" data-act="together">' + icon('hero', 'var(--gold)') + 'Play together</button>' : '') +
+    myWorldButton() +
     '<button class="btn big" data-act="goto" data-arg="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>' +
     '<button class="btn big" data-act="save">' + icon('save', 'var(--gold)') + 'Save journey</button>' +
     '<button class="btn big ghost" data-act="quit">' + icon('back') + 'Quit to title</button>' +
@@ -1628,6 +1678,10 @@ SCREENS.pause = { render() {
     '<h4>Controls</h4><div class="keys">' + kh + '</div></div></div>';
 } };
 ACT.close = () => closeMenu();
+ACT.together = () => { closeMenu(); emit('net:open', {}); };   // src/net/panel.js
+/** The player's own world (src/creator/): the way in, or the way back while standing in it; a closed way says why. */
+function myWorldButton() { const w = G.sys.homemade; if (!w) return ''; const c = w.inside ? { ok: true } : w.canEnter(); return '<button class="btn big" data-act="myworld"' + (c.ok ? '' : ' disabled') + '>' + icon('lamp', 'var(--gold)') + (w.inside ? 'Back to the island' : 'My world') + (c.ok ? '' : '<small style="display:block;font-size:.72em;font-weight:500">' + esc(c.reason) + '</small>') + '</button>'; }
+ACT.myworld = () => { const w = G.sys.homemade; closeMenu(); if (w) { if (w.inside) w.leave(); else w.enter(); } };
 ACT.goto = (arg) => openMenu(arg);
 ACT.save = () => { menu.saveAsked = true; emit('save:request', {}); };
 ACT.quit = () => confirmBox('Return to the title?', 'Your journey is saved before you leave.', 'Quit to title', () => emit('ui:quitToTitle', {}));
@@ -1636,7 +1690,7 @@ ACT.quit = () => confirmBox('Return to the title?', 'Your journey is saved befor
 const SETTINGS = [
   ['master', 'Master volume', 'range', 0, 1], ['music', 'Music', 'range', 0, 1], ['sfx', 'Sound effects', 'range', 0, 1],
   ['sens', 'Look sensitivity', 'range', 0.3, 2.5], ['invertY', 'Invert vertical look', 'bool'],
-  ['quality', 'Graphics quality', 'choice', ['low', 'medium', 'high']], ['shake', 'Camera shake', 'range', 0, 1.5],
+  ['quality', 'Graphics quality', 'choice', ['low', 'medium', 'high']], ['fps', 'Frame rate limit', 'choice', ['30', '60', 'max']], ['shake', 'Camera shake', 'range', 0, 1.5],
   ['dmgNumbers', 'Damage numbers', 'bool'], ['touch', 'Touch controls', 'choice', ['auto', 'on', 'off']],
   ['autoTarget', 'Auto-target the nearest foe', 'bool'], ['showFps', 'Show FPS', 'bool'],
 ];
@@ -1961,6 +2015,8 @@ function mapMarkersHtml() {
   }
   const bc = hud.beacon;
   if (bc.has) h += mk(bc.x, bc.z, 'mk-obj', icon('lumen', '#ffe95e'), 'obj', 'Tracked objective');
+  if (G.sys.home && G.sys.home.mapMark) { const q = G.sys.home.mapMark(); if (q) h += mk(q.x, q.z, 'mk-home', q.icon, 'home', q.name); }
+  if (G.sys.net) h += G.sys.net.mapHtml(mapPct);                 // friends and their pointers
   h += '<div class="mk-hero" style="left:' + mapPct(p.pos.x) + '%;top:' + mapPct(p.pos.z) + '%"><span style="transform:rotate(' + (Math.PI - p.yaw).toFixed(2) + 'rad)">' +
     '<svg viewBox="0 0 24 24"><path d="M12 2l7.5 19-7.5-5-7.5 5z" fill="#fff8ea" stroke="#2a2440" stroke-width="2" stroke-linejoin="round"/></svg></span></div>';
   return h;
@@ -1986,6 +2042,10 @@ function mapSideHtml() {
     card = '<div class="q-type">Great foe · Level ' + b.level + '</div><div class="q-name">' + esc(b.name) + '</div><p class="flavour">' + esc(b.title) + '. ' + esc(b.desc) + '</p>' + (rec && rec.kills ? '<p>Defeated ' + rec.kills + (rec.kills === 1 ? ' time.' : ' times.') + '</p>' : '');
   } else if (kind === 'npc' && NPCS[id]) {
     card = '<div class="q-type">' + esc(NPCS[id].title || 'Islander') + '</div><div class="q-name">' + esc(NPCS[id].name) + '</div>';
+  } else if (kind === 'home') {
+    const no = whyNot(), here = atHome();
+    card = '<div class="q-type">Your house</div><div class="q-name">Lamplea</div><p>' + (no ? esc(no) : here ? 'You are here. You can go back to where you came from.' : 'Yours to build on and come back to. You can return to this exact spot afterwards.') + '</p>' +
+      '<div class="det-btns"><button class="btn gold" data-act="gohome"' + (no ? ' disabled' : '') + '>' + HOME_ICON + (here ? 'Go back' : 'Go home') + '</button></div>';
   } else if (kind === 'obj') {
     const q = QUESTS[G.quests.tracked], st = G.quests.tracked ? core.questStep(G.quests.tracked) : null;
     card = '<div class="q-type">Tracked objective</div><div class="q-name">' + esc(q ? q.name : '') + '</div><p>' + esc(st ? st.text : '') + '</p>';
@@ -2082,6 +2142,7 @@ SCREENS.map = {
 ACT.mark = (arg) => { if (mapView.moved) return; menu.sel.mark = arg; SCREENS.map.refresh(); };
 ACT.zoom = (arg) => mapZoomAt(mapView.vw / 2, mapView.vh / 2, mapView.zoom * (arg === '1' ? 1.4 : 1 / 1.4));
 ACT.center = () => mapCenterOn(G.player.pos.x, G.player.pos.z);
+ACT.gohome = () => { if (goHome()) closeMenu(); };
 ACT.travel = (arg) => {
   const res = call('quests', 'teleport', arg);
   if (res && res.ok) { closeMenu(); toast('Stepped through to the ' + (WAYPOINT_MAP[arg] ? WAYPOINT_MAP[arg].name : 'Waylamp') + '.', 'info'); }

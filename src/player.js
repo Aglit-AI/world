@@ -1497,7 +1497,7 @@ function applyWeaponTint(id) {
   h.weapon.gemMat.emissive.set(col);
 }
 /** Give a story stand-in of a hero (quests.js) the same anime body as the playable one. */
-export { buildVillager };
+export { buildVillager, setStowed as stowWeapon };
 useBuilder(buildHumanoid);
 export function dressHero(id, humanoid) { return createVrmHero(id, HEROES[id].model, humanoid, { npc: true }); }
 function getModel(id) {
@@ -1691,7 +1691,38 @@ function releaseClimb(ux, uz, push) {
   S.climbCdT = 0.5; S.jumped = false; S.holdLatch = true; S.coyoteT = 0;
   setBase('air');
 }
-function canGlide() { return questFlag('windkite') && !S.exhausted && P.stamina > 0 && S.glideCdT <= 0; }
+/** Flight (Try things, or a story reward later): off in a shared room, where the server checks how fast heroes move. */
+function canFly() { return questFlag('flight') && !(G.sys.net && G.sys.net.live); }
+const FLY = { speed: 13, fast: 25, rise: 9, ceiling: 270 };
+function stepFly(dt, act) {
+  const p = P.pos, v = P.vel;
+  P.airTime += dt; P.sprinting = false; P.fallStart = p.y;                       // no fall damage from where the flight began
+  const above = p.y - Math.max(heightAt(p.x, p.z), FLOAT_Y);
+  if (act.drop || (act.attack && above >= C.PLUNGE_MIN_HEIGHT)) {               // X lets go, attack dives
+    S.glideCdT = 0.3; S.holdLatch = true; S.jumpBufT = 0; S.jumped = false; S.coyoteT = 0;
+    setBase(act.drop ? 'air' : 'plunge');
+    if (!act.drop) { v.x *= 0.25; v.z *= 0.25; v.y = -10; if (S.active) setStowed(S.active, false); }
+    return;
+  }
+  const go = wishMag > 0.05, sp = go ? (act.sprint ? FLY.fast : FLY.speed) * wishMag : 0;
+  if (go) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), 5, dt);
+  v.x = damp(v.x, go ? Math.sin(P.yaw) * sp : 0, 3.2, dt); v.z = damp(v.z, go ? Math.cos(P.yaw) * sp : 0, 3.2, dt);
+  // Space climbs; otherwise the height follows the view: look up to rise, well down to sink, level to keep it
+  const look = G.cam.fy, tilt = look > 0.05 ? look - 0.05 : look < -0.42 ? look + 0.42 : 0;
+  let up = act.jumpHeld && S.baseT > 0.15 ? FLY.rise : go ? tilt * sp * 1.5 : 0;
+  if (up > 0) up *= clamp((FLY.ceiling - p.y) / 12, 0, 1);
+  v.y = damp(v.y, up, 4.5, dt);
+  resolveXZ(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
+  const nx = _mv.x, nz = _mv.z, gh = heightAt(nx, nz), floor = Math.max(gh, FLOAT_Y + 0.6);
+  let ny = p.y + v.y * dt;
+  p.x = nx; p.z = nz;
+  if (ny <= floor) {
+    if (gh >= FLOAT_Y && v.y < -0.4 && slopeAt(nx, nz) <= C.MAX_WALK_SLOPE + STEEP_PAD) { land(gh, 0, false); return; }
+    ny = floor; if (v.y < 0) v.y = 0;                                            // skim over water and up steep ground
+  }
+  p.y = ny;
+}
+function canGlide() { if (canFly()) return S.glideCdT <= 0; return questFlag('windkite') && !S.exhausted && P.stamina > 0 && S.glideCdT <= 0; }
 function startGlide() {
   dropAction(true);
   setBase('glide');
@@ -1729,7 +1760,7 @@ function land(gh, speed, plunge) {
     if (!wet && c && c.tryAction) { try { c.tryAction('plunge'); } catch (err) { /* ignore */ } }   // resolved instantly by combat
     return;
   }
-  if (!wasGlide && !wet && speed > C.FALL_DMG_SPEED) {
+  if (!wasGlide && !wet && speed > C.FALL_DMG_SPEED && !canFly()) {
     const c = G.sys.combat;
     HURT.frac = (speed - C.FALL_DMG_SPEED) * C.FALL_DMG_PER; HURT.kind = 'fall';
     if (c && c.hurtHero) { try { c.hurtHero(HURT); } catch (err) { /* ignore */ } }
@@ -1901,6 +1932,7 @@ function stepAir(dt, act) {
 }
 
 function stepGlide(dt, act) {
+  if (canFly()) { stepFly(dt, act); return; }
   const p = P.pos, v = P.vel;
   P.airTime += dt;
   P.sprinting = false;
@@ -2206,6 +2238,7 @@ export function update(dt) {
       default: break;                                     // 'action': the attack animation is already playing
     }
   }
+  if (name === 'idle' && G.sys.net && G.sys.net.posing) name = null;   // a gesture for friends (src/net/)
   if (name) setAnim(h, name);
   const yr = angleDelta(yaw0, P.yaw) / dt;
   S.yawRate = damp(S.yawRate, clamp(yr, -12, 12), 10, dt);
