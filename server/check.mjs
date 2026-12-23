@@ -410,6 +410,11 @@ try {
   await wait(1500); for (const b of [q, r2]) b.lamp('wl_fen_deep');
   check('it goes back to sleep when everyone has gone', await until(() => r2.got('boss', (m) => m.on === 0 && m.r.hp === m.r.mh) && E.hp === E.maxHp && !E.group.fighting));
 
+  part('A room nobody plays in');
+  const idleMs = hub.opts.idleMs; hub.opts.idleMs = 1;         // any quiet moment now counts as a long one
+  check('it closes and everybody in it hears why', await until(() => !hub.rooms.has(first.room) && rest.every((b) => b.code === 4004), 6000));
+  hub.opts.idleMs = idleMs;
+
   part('Cleaning up');
   rest.forEach((b) => b.bye()); await until(() => hub.rooms.size === 0 && hub.links.size === 0);
   const st = s.coop.stats();
