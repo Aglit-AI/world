@@ -75,6 +75,6 @@ export const ORCHARD = [{
   gait: 'plod', speed: 0.75, seg: 12, temper: 'curious', habits: ['graze', 'sit', 'look', 'sit'], flee: { style: 'bounce', way: 'bounces away like a dropped apple', at: 0, loud: 2.2, speed: 4.5, secs: 1.8 },
   voice: { kind: 'hum', f: 165, len: 1.15, vol: 0.55 }, call: moo, food: ['meadow_wheat', 'sunberry', 'dew_pearl'], fight: { level: 1, hp: 210, def: 16, feeds: 2, butt: 28 },
   brush: true,                       // petting always brings an apple, once in a while
-  line: 'The apple cow of Dwampville. Answers to Angus, and to apples. Brush him and see what falls off.',
+  line: 'The apple cow of Dwamptopia. Answers to Angus, and to apples. Brush him and see what falls off.',
   model, move: wobble, headAt: [0, 0.68, 0.42], legsAt: [[0.22, 0.31, 0.2], [-0.22, 0.31, 0.2], [0.22, 0.31, -0.24], [-0.22, 0.31, -0.24]], tailAt: [0, 0.68, -0.5], shadow: 0.6, ink: 0.03,
 }];

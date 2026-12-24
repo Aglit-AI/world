@@ -92,7 +92,7 @@ const mark = (g, x, y, kind, on) => {
   g.fill(); g.stroke();
 };
 function label(g, text, x, y, size, col = INK) { g.font = '600 ' + size + 'px ' + (getComputedStyle(document.documentElement).getPropertyValue('--f-display') || 'sans-serif'); g.textAlign = 'center'; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(255,250,240,.92)'; g.strokeText(text, x, y); g.fillStyle = col; g.fillText(text, x, y); }
-const landName = (gate) => LANDS[gate.land]?.name || 'Lumenreach';
+const landName = (gate) => LANDS[gate.land]?.name || 'Dwamptopia';
 
 /** The map screen, straight on the whole world: what a Threadgate opens. */
 export function openWorld() { emit('menu:open', { menu: 'map' }); }
@@ -110,7 +110,7 @@ export function mount(body, close) {
   segment.append(new Option('Regions',''));
   const regions = {skyisland:'Sky World',hell:'Hell World',galaxy:'Galaxy',space:'Space',underwater:'Underwater',volcano:'Volcano'};
   for(const [id,name] of Object.entries(regions)) segment.append(new Option(name,id));
-  segment.append(new Option('Lumenreach','lumenreach'));
+  segment.append(new Option('Dwamptopia','lumenreach'));
   const continents=el('optgroup',''); continents.label='Continents';
   for (const land of new Set(GATES.map(gate => gate.land))) {
     if (land !== 'lumenreach' && !regions[land]) continents.append(new Option(LANDS[land].name, land));
@@ -145,7 +145,7 @@ export function mount(body, close) {
       : landName(q) + (q.name === landName(q) ? '' : ' · ' + q.name);
     groups.get(section).append(new Option(title, q.id));
   }
-  const island=el('optgroup',''); island.label='Lumenreach waypoints';
+  const island=el('optgroup',''); island.label='Dwamptopia waypoints';
   for(const q of lamps) { destinations.set(q.id,q); island.append(new Option(q.name,q.id)); }
   select.insertBefore(island,select.children[1]);
   go.disabled = true;

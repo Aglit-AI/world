@@ -34,7 +34,7 @@ for (const id in NPCS) claim({ x: NPCS[id].x, z: NPCS[id].z }, 5);
 
 // ---- waypoints
 const WP = [
-  ['wl_village', 'Dwampville Waylamp', -10, 248, { start: true, villagePad: 0, space: 0 }],
+  ['wl_village', 'Dwamptopia Waylamp', -10, 248, { start: true, villagePad: 0, space: 0 }],
   ['wl_meadow', 'Windmill Rise Waylamp', 90, 190], ['wl_lake', 'Mirror Lake Waylamp', -205, 262],
   ['wl_ridge', 'Pinecrown Gate Waylamp', -232, 122], ['wl_highlands', "Tinker's Bluff Waylamp", -350, -12],
   ['wl_fen', 'Glimmerfen Boardwalk Waylamp', 244, 262, { minH: 0.8 }], ['wl_fen_deep', 'Drowned Lantern Waylamp', 396, 204, { minH: 0.8 }],

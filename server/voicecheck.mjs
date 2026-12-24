@@ -40,7 +40,7 @@ const say = async (talk, text, now = {}, by = from) => { const r = await post('s
 // ---- everybody has a part ----
 for (const id of Object.keys(NPCS)) check('a part for ' + id, personOf(id) && persona(personOf(id), scene({})).length < 6000);
 check('Lucas has a part', WHO.includes('lucas_npc') && /never grown-up|innocent/.test(persona('lucas_npc', scene({}))));
-check('a part can be made from written lines alone', /Stew is on/.test(built('pella').know) && /Dwampville/.test(built('pella').know));
+check('a part can be made from written lines alone', /Stew is on/.test(built('pella').know) && /Dwamptopia/.test(built('pella').know));
 for (const odd of ['__proto__', 'constructor', '', null, 7, {}, '../data.js']) check('nobody called ' + String(odd), personOf(odd) === null);
 const sc = scene({ quest: '__proto__', hour: 99, weather: 'constructor', place: '../x', deeds: ['boss:__proto__', 'camp:c_meadow_1', 'rm:-rf', 7, 'boss:bramblemaw'], as: 'toString' });
 check('only known labels count', sc.quest === 'mq1' && sc.hour === -1 && !sc.sky && !sc.place && sc.as === 'sorrel' && sc.deeds === 'drove off the Windmill Rise Raiders', JSON.stringify(sc));
