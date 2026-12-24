@@ -51,6 +51,114 @@ function fourLegs(add, root, mat, foot, pts, len, rad) {
 
 // ---------------------------------------------------------------- builders ----------------------------------------------
 const BUILD = {
+  creatorlucas(root) {
+    // The Creator's mechanical avatar. Keep his white hood, trainer soles,
+    // bright blue eyes, chest A and the single curl at the crown.
+    const add=kit(root,0.048), navy=toonMat('#19234b'), blue=toonMat('#365cde');
+    const white=toonMat('#e9f5ff'), gold=toonMat('#ffc969'), steel=toonMat('#596d99');
+    const tellMat=glow('#94faff','#339aff',0.72), light=glow('#7cefff','#2386ff',0.65);
+    const body=group(root,0,4.3,0), head=group(body,0,3.97,0.12);
+    const weak=group(body,0,2.15,1.18), tell=group(weak,0,0,0);
+    const box=(p,m,x,y,z,w,h,d)=>add(new THREE.BoxGeometry(w,h,d),m,x,y,z,p);
+    const plate=(p,m,x,y,z,w,h,d)=>add(new THREE.OctahedronGeometry(1),m,x,y,z,p).scale.set(w,h,d);
+    const legs=[], arms=[], elbows=[], fins=[], shoulders=[], sails=[], rings=[];
+    add(C(1.32,1.05,1.22),navy,0,0.39,0,body);
+    add(C(1.46,1.21,0.36),steel,0,0.68,0,body);
+    add(C(1.86,1.04,1.91),blue,0,1.88,0,body).scale.z=0.72;
+    add(S(1.52),white,0,2.99,-0.37,body).scale.set(1.2,0.59,1);
+    add(S(1.31),blue,0,0,-0.22,head).scale.set(1.12,1,0.99);
+    add(S(1.15),white,0,0,0.2,head).scale.set(1.09,1.02,0.99);
+    add(S(1.05),navy,0,-0.04,0.45,head).scale.set(1.14,0.77,0.95);
+    add(drop(0.19,0.88),blue,0.12,1.33,0,head).rotation.z=2.4;
+    for(const side of [-1,1]) {
+      add(S(0.24),light,side*0.47,-0.04,1.36,head).scale.set(0.75,1.62,0.46);
+      add(C(0.42,0.5,0.38),gold,side*1.31,0.02,-0.12,head).rotation.z=Math.PI/2;
+      const fin=group(head,side*1.31,0.21,-0.12);
+      add(K(0.22,1.42),white,0,0.66,0,fin);
+      fins.push(fin);
+      box(body,white,side*0.99,2.37,0.86,1.66,0.65,0.51).rotation.z=side*0.33;
+      box(body,gold,side*0.92,1.43,0.77,1.36,0.18,0.31).rotation.z=side*0.4;
+      box(tell,navy,side*0.18,0,0.37,0.115,0.86,0.1).rotation.z=side*0.42;
+      const leg=group(root,side*0.88,4.35,0);
+      legs.push(leg);
+      add(C(0.65,0.51,1.72),steel,0,-0.84,0,leg);
+      add(S(0.59),navy,0,-1.77,0,leg);
+      add(C(0.68,0.79,1.77),blue,0,-2.7,0,leg);
+      plate(leg,white,0,-2.4,0.61,0.67,1.21,0.43);
+      box(leg,white,0,-3.82,0.27,1.38,0.77,2.19);
+      box(leg,navy,0,-4.19,0.28,1.44,0.32,2.27);
+      box(leg,light,0,-3.94,1.39,1.05,0.12,0.08);
+      const arm=group(body,side*2.06,2.42,0), shoulder=group(arm,0,0,0);
+      const elbow=group(arm,0,-1.89,0);
+      arms.push(arm); elbows.push(elbow); shoulders.push(shoulder);
+      add(C(0.56,0.43,1.94),navy,0,-0.9,0,arm);
+      plate(shoulder,white,side*0.2,0,0,1.28,1.04,1.1);
+      plate(shoulder,blue,side*0.41,0.08,0,1.18,0.69,1.17);
+      box(shoulder,light,side*0.41,0.1,1.06,0.78,0.13,0.14);
+      add(S(0.52),steel,0,0,0,elbow);
+      add(C(0.56,0.91,1.52),blue,0,-0.91,0,elbow);
+      add(C(0.93,0.94,0.29),white,0,-1.52,0,elbow);
+      add(C(0.85,0.83,0.16),light,0,-1.78,0,elbow);
+      box(elbow,navy,0,-2.13,0,1.11,0.77,1.06);
+      for(let j=-1;j<=1;j++) box(elbow,steel,0.32*j,-2.12,0.51,0.27,0.57,0.25);
+      const sail=group(body,side*1.12,2.18,-1.2); sails.push(sail);
+      for(let i=0;i<5;i++) {
+        const r=6.8-i*0.66, a=0.85-i*0.35;
+        const blade=group(sail,0,0,-0.18*i); blade.rotation.z=side*a;
+        plate(blade,blue,side*r/2,0,0,r/2,0.57,0.3);
+        plate(blade,light,side*r*0.57,0,0.19,r*0.49,0.26,0.23);
+      }
+    }
+    add(new THREE.OctahedronGeometry(0.84),gold,0,0,-0.19,weak).scale.z=0.5;
+    plate(tell,tellMat,0,0,0,0.67,0.68,0.35);
+    box(tell,navy,0,-0.12,0.38,0.47,0.11,0.1);
+    const halo=group(body,0,5.69,-0.35);
+    add(new THREE.TorusGeometry(1.68,0.059,5,36),gold,0,0,0,halo).rotation.x=Math.PI/2;
+    for(let i=0;i<3;i++) {
+      const ring=group(root,0,0,0); rings.push(ring);
+      add(new THREE.TorusGeometry(1,0.013,4,48),light,0,0,0,ring).rotation.x=Math.PI/2;
+      for(let j=0;j<6;j++) plate(ring,light,Math.sin(j*Math.PI/3),0,Math.cos(j*Math.PI/3),0.045,0.12,0.045);
+      ring.visible=false;
+    }
+    let lift=0, collapse=0, charge=0, rise=0, tier=0, shell=0;
+    function creatorPose({dt,phase=0,armored=false,down=false,windup=0,time=0}) {
+      const ease=1-Math.exp(-7*dt);
+      if (phase>tier || (armored && shell<0.01 && !down)) rise=1;
+      tier=phase; rise=Math.max(0,rise-dt*0.56);
+      collapse+=((down?1:0)-collapse)*ease;
+      shell+=((armored?1:0)-shell)*ease;
+      charge+=(windup-charge)*(1-Math.exp(-13*dt));
+      lift+=((down?0:Math.min(1,0.35*phase+0.32*shell+0.72*charge+rise))-lift)*ease;
+      const pulse=Math.sin(time*3), flare=Math.sin(rise*Math.PI);
+      body.position.y=4.3+lift*0.14*pulse-collapse*0.45;
+      body.rotation.x=0.53*collapse-0.12*charge-0.15*flare;
+      halo.position.y=5.62+lift*0.39+0.09*pulse; halo.rotation.z=pulse*0.11;
+      halo.scale.setScalar(0.8+0.29*shell+0.46*flare);
+      light.emissiveIntensity=0.45+0.38*lift+1.2*charge+flare;
+      for(let i=0;i<2;i++) {
+        const s=i?1:-1;
+        arms[i].rotation.x=-0.18-1.37*charge-0.47*flare-0.57*legs[i].rotation.x+0.43*collapse;
+        arms[i].rotation.z=s*(0.14+0.2*shell+0.87*flare+0.35*charge);
+        elbows[i].rotation.x=-0.25-0.53*charge+0.1*pulse;
+        shoulders[i].position.x=s*(0.22*shell+0.45*flare);
+        shoulders[i].scale.setScalar(0.86+0.29*shell+0.2*flare);
+        fins[i].rotation.z=-s*(1.23-0.69*lift);
+        sails[i].visible=lift>0.02;
+        sails[i].scale.setScalar(Math.max(0.01,lift));
+        sails[i].rotation.y=s*(1.19-1.04*lift+0.12*pulse);
+        sails[i].rotation.z=s*(0.18*pulse-0.41*(1-lift));
+      }
+      for(let i=0;i<rings.length;i++) {
+        const r=rings[i], u=(1-rise)*1.4-i*0.2;
+        r.visible=rise>0 && u>0 && u<1 && !down;
+        if (!r.visible) continue;
+        r.position.y=0.35+u*11;
+        r.scale.setScalar(1.1+Math.sin(u*Math.PI)*3.3);
+        r.rotation.y=time*(i%2?1:-1);
+      }
+    }
+    return {body,head,legs,arms,weak,tell,tellMat,creatorPose};
+  },
   sahur(root) {
     // Lathed silhouette and raised face from the supplied wooden night-watch figure.
     const add = kit(root, 0.017), wood = toonMat('#ba612b'), sun = toonMat('#ed9950'), dark = toonMat('#673118');
@@ -444,6 +552,7 @@ export function build(kindId) {
 
 // ---------------------------------------------------------------- nests --------------------------------------------------
 const NEST = {
+  creatorlucas: { ring:'#29409c', egg:'#56edff', glow:true, r:4.3, stones:true },
   sahur: { ring:'#91481e', egg:'#edab64', glow:true, r:2.4 },
   christcrane: { ring:'#352c55', egg:'#7de4ff', glow:true, r:4.3, stones:true },
   dondolo: { ring: '#238878', egg: '#ffc248', glow: true, r: 3.2, stones: true },

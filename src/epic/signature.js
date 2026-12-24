@@ -41,6 +41,24 @@ export function signatures(root, portrait) {
       G.sys.fx?.spawn('aura',{follow:G.player,element:hero.element,dur:0.85,count:9});
     }
   }
+  const warning=document.createElement('div');
+  warning.className='final-mark'; warning.hidden=true;
+  warning.innerHTML='<b>LETHAL · PARRY OR ROLL</b><div></div>';
+  root.append(warning);
+  let frame;
+  on('creator:warning',({dur,enemy})=>{
+    cancelAnimationFrame(frame);
+    const meter=warning.lastChild;
+    function draw() {
+      const remaining=dur-enemy.stateT;
+      if (!enemy.alive || enemy.removed || enemy.state!=='windup' || remaining<=0) { warning.hidden=true; return; }
+      warning.hidden=false;
+      meter.style.transform='scaleX('+Math.min(1,remaining/dur)+')';
+      warning.firstChild.textContent=remaining<.14 ? 'NOW' : 'LETHAL · PARRY OR ROLL';
+      frame=requestAnimationFrame(draw);
+    }
+    draw();
+  });
   on('action:start',ultimate); on('ally:ultimate',ultimate);
   on('boss:signature',({name,move})=>show(lanes[1],name,move,'#ff9569'));
   on('boss:phase',({id,phase,name})=>{ if (phase>0 && name) show(lanes[1],BOSSES[id]?.name || G.boss.name,name,'#ff9569'); });

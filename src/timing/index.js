@@ -395,4 +395,15 @@ export function init(ctx) {
   on('enemy:despawn', (e) => { if (e && e.enemy) guards.delete(e.enemy); });
   on('net:parry', heard);
 }
-const api = { exposed, armedForParry, press, defend, cue, cancelCue, lift, setTrait, state, stats, threats, windows, update, guarding, lesson, answer: combo.info };
+// Only deliberate, fresh inputs count for the Creator's marked finishers.
+function lastStand(enemy) {
+  const t=now();
+  if (armedForParry() && !S.spent && t<=S.readyUntil && t-S.pressT<=.115) {
+    S.spent=true; parried(enemy,'melee',true); return true;
+  }
+  if (!S.dashUsed && G.player.iframeT>0 && t-S.dashT<=.14) {
+    S.dashUsed=true; perfectDodge(enemy,'melee'); return true;
+  }
+  return false;
+}
+const api = { lastStand, exposed, armedForParry, press, defend, cue, cancelCue, lift, setTrait, state, stats, threats, windows, update, guarding, lesson, answer: combo.info };

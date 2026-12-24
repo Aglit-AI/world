@@ -547,6 +547,11 @@ export function enemyAttack(enemy, shape, opts) {
     default: inside = false;
   }
   if (!inside) return false;
+  if (o.lethal && enemy?._monster==='creatorlucas') {
+    if (G.sys.defence?.lastStand(enemy)) { emitDodged(); return false; }
+    emitHit('hero',null,heroId,pos.x,pos.y+1.2,pos.z,h.hp,false,'volt','enemy',true,false,true,false);
+    heroDown(heroId); return true;
+  }
   if (G.sys.raise && G.sys.raise.shields(sx, sz, pos)) return false;      // a raised wall takes it (src/raise)
   if (o.grounded) {
     if (pos.y - heightAt(pos.x, pos.z) >= 0.5) return false;       // jumped over it

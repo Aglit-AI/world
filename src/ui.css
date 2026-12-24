@@ -1135,3 +1135,7 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .explore-list { display:flex; flex-direction:column; gap:.65em; padding:.35em; }
 .explore-list .row { flex:none; }
 .explore-list .row small { white-space:normal; }
+
+.final-mark { position:absolute; top:21%; left:50%; transform:translateX(-50%); color:#fff; text-align:center; width:min(290px,60vw); background:#6f0d2bea; border:2px solid #ffbd88; padding:.4em; border-radius:.55em; font:700 .95em var(--f-display); pointer-events:none; }
+.final-mark div { height:5px; margin-top:.25em; background:#ffde91; }
+#ui-root:not(.m-play) .final-mark {display:none}

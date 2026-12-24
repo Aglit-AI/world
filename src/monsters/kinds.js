@@ -239,6 +239,22 @@ for (const [id, base, name, x, z, scale] of [
     stats:{...t, hp:t.hp*4, atk:t.atk+26, radius:t.radius*scale, height:t.height*scale, poise:t.poise*1.5},
     moves:Object.fromEntries(Object.entries(b.moves).map(([n,m])=>[n,{...m,range:m.range<10?m.range*1.6:m.range,windup:m.windup+0.2}])) };
 }
+MONSTERS.creatorlucas = {
+  id:'creatorlucas', name:'Lucas', title:'A Challenge from the Creator', boss:true, region:'peak', big:true,
+  danger:38, count:1, night:false, rival:null, home:{x:-3400,z:1080,r:42},
+  look:'The Creator tests the party. Break blue armor with three hammer strikes or a perfect parry. Dodge or parry the red execution mark at impact.',
+  stats:{hp:18200,atk:148,def:95,poise:760,radius:2.6,height:10,speed:5.2},
+  habits:{day:'forges constellations',dusk:'inspects his sentries',night:'counts stars'},warn:'raises the orbital crown',
+  moves:{
+    sweep:{kind:'melee',windup:1.1,active:.25,recover:1.3,range:10,dmg:1.05,shape:'arc',tell:'the gauntlet pulls back'},
+    judgment:{kind:'melee',windup:2,active:.24,recover:1.7,range:38,dmg:1,shape:'circle',lethal:true,tell:'the red circle closes. Parry or roll at impact'},
+    decree:{kind:'melee',windup:1.35,active:.2,recover:1.25,range:39,dmg:1,shape:'circle',lethal:true,tell:'the shorter red circle closes. Parry or roll at impact'},
+    legion:{kind:'rain',windup:2.1,active:.25,recover:1.8,range:30,dmg:.92,shape:'rain',tell:'five stars fall and the guards awaken'},
+    zenith:{kind:'melee',windup:1.7,active:.22,recover:1.6,range:42,dmg:1,shape:'circle',lethal:true,tell:'his crown turns red. Parry or roll at impact'},
+  },
+  weak:{part:'blue armor',when:'low',text:'Three hammer blows or one perfect parry bring him to his knees.'},
+  mats:['mon_watchbat','mon_royal','mon_clock_spring'].map(id=>({...LOOT_ITEMS[id],n:2})),
+};
 export const MONSTER_IDS = Object.keys(MONSTERS);
 
 /** Every material any monster leaves, by id: { ...mat, monster }. */

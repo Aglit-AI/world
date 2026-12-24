@@ -100,8 +100,10 @@ function together(M) {
   return share('mon_' + M.k.id, {
     hp(hp, max, d, by, weak, mine) { if (!M.e || M.gone) return; M.e.maxHp = max; M.e.hp = hp; if (weak && !mine) hurtWeak(M, d); },
     act(a) { M.far = a; follow(M); },
-    poke(c) {
+    poke(c,v) {
       if (!M.e || M.gone || !leads(M)) return;
+      if (c===6 && M.k.id==='creatorlucas') { crack(M); return; }
+      if (c === POKE.PARRY && v===1 && M.k.id==='creatorlucas' && armored(M)) { crack(M,true); return; }
       if (c === POKE.WAKE) wake(M); else if (c === POKE.STAGGER) M.e.staggerT = Math.max(M.e.staggerT, 1);
       else if (c === POKE.PARRY && (M.phase === 'windup' || M.phase === 'active')) stagger(M, 1.2);
     },
@@ -112,6 +114,7 @@ function together(M) {
 }
 function tellAll(M) {
   const a = [M.x, M.z, M.yaw, PH.indexOf(M.phase), M.seq, Object.keys(M.k.moves).indexOf(M.move), M.broke ? 1 : 0, ACTS.indexOf(M.act), M.tx, M.tz, M.stunFor || 0];
+  if (creator(M)) a.push(M.stage||0,M.cracks||0);
   if (M.phase === 'windup') for (const q of M.spots) a.push(q.x, q.z);
   const sig = M.phase + M.seq + M.act + M.broke, soon = sig !== M.told; M.told = sig;
   M.S.tell(a, soon);
@@ -119,11 +122,15 @@ function tellAll(M) {
 function follow(M) {
   if (!M.far || !M.e || M.gone || leads(M)) return;
   const [x, z, yaw, ph, seq, mv, broke, act, tx, tz, stun] = M.far, phase = PH[ph];
+  if (creator(M)) {
+    M.cracks=M.far[12]||0;
+    if (phase!=='windup') M.stage=M.far[11]||0;
+  }
   if (broke && !M.broke) breakWeak(M);
   if (!broke && M.broke && phase === 'calm') mend(M);
   if (phase === 'windup' && seq !== M.seenSeq) {
     M.seenSeq = M.seq = seq; M.x = x; M.z = z; M.spots.length = 0; M.e.aggro = true;
-    for (let i = 11; i + 1 < M.far.length; i += 2) M.spots.push({ x: M.far[i], z: M.far[i + 1] });
+    for (let i = creator(M)?13:11; i + 1 < M.far.length; i += 2) M.spots.push({ x: M.far[i], z: M.far[i + 1] });
     begin(M, Object.keys(M.k.moves)[Math.max(0, mv)], null, { yaw, tx, tz }); return;
   }
   const busy = M.phase === 'windup' || M.phase === 'active' || (M.phase === 'recover' && phase !== 'chase');
@@ -310,7 +317,27 @@ function wake(M) {
 function goHome(M) { M.phase = 'home'; M.t = 0; M.move = null; if (M.e) { M.e.aggro = false; M.e.state = 'idle'; M.e._atk = null; } }
 // The lead chooses attacks. Peers play the same windup and impact from the shared sequence.
 // Each threshold opens with a signature, then a shorter chase. Never shorten the dodge cue.
+const creator=M=>M.k.id==='creatorlucas';
+const armored=M=>creator(M) && M.stage>=1 && !M.broke;
+function crack(M,perfect=false) {
+  if (!armored(M) || !leads(M)) return;
+  if (!perfect && ++M.cracks<3) return;
+  breakWeak(M); stagger(M,4.5);
+}
+function dismiss(M) {
+  for (const e of M.guards||[]) if(!e.removed) G.sys.enemies.despawn(e);
+  M.guards=null;
+}
+function legion(M) {
+  dismiss(M); M.guards=[]; M.until=G.time.now+18;
+  for (const [i,id] of ['gloomkin_scrapper','rimefang_stalker','cinderkin_scrapper','glasswright_sentinel'].entries()) {
+    const a=Math.PI*i/2+M.yaw;
+    const e=G.sys.enemies.spawnAt(id,M.sx+8*Math.sin(a),M.sz+8*Math.cos(a),22,{group:'summon',aggro:true});
+    if(e) M.guards.push(e);
+  }
+}
 const chains = {
+  creatorlucas:[['legion','Blue Ascension'],['zenith','End of Creation']],
   sahur: [['wake','Midnight Roll'],['rush','Last Patrol']],
   dondolo: [['noon','Thirteen Strikes'],['alarm','Final Alarm']],
   christcrane: [['check','Cross the Board'],['mate','Checkmate']],
@@ -327,6 +354,17 @@ const shells = {
 function accepts(M,weapon,kind,element) {
   const lock=shells[M.k.id], direct=kind==='normal'||kind==='charged'||kind==='plunge';
   let hint='';
+  if (armored(M)) {
+    if (weapon==='hammer' && direct) {
+      if (!(M.crackAt>G.time.now)) {
+        M.crackAt=G.time.now+.25;
+        if (leads(M)) crack(M); else M.S.poke(6);
+        spawn('elemBurst',{x:M.x,y:M.e.y+4,z:M.z,element:'volt',radius:2});
+      }
+      return false;
+    }
+    hint='Blue armor · land three hammer blows or a perfect parry';
+  }
   if (lock && !M.broke && !(lock[0]==='hammer' ? direct && weapon==='hammer' : element===lock[0])) hint=lock[1];
   if (M.k.id==='nightflute' && M.move==='hop' && M.phase==='active' && weapon!=='bow') hint='Airborne · shoot with a bow or wait for the landing';
   if (!hint) return true;
@@ -339,6 +377,11 @@ function accepts(M,weapon,kind,element) {
 function pick(M, d) {
   const phase=stage(M);
   if (phase && phase>(M.stage||0) && chains[M.k.id]) return chains[M.k.id][phase-1][0];
+  if (creator(M)) {
+    const rotation=phase===2 ? ['decree','judgment','sweep','zenith','legion'] :
+      phase===1 ? ['sweep','judgment','decree','sweep','legion'] : ['sweep','judgment','legion','sweep'];
+    return rotation[M.seq%rotation.length];
+  }
   const names = Object.keys(M.k.moves);
   let pool = names.filter((n) => M.k.moves[n].range >= d * 0.9 && n !== M.move);
   if (!pool.length) pool = names.filter((n) => M.k.moves[n].range >= d * 0.9);
@@ -351,6 +394,10 @@ function begin(M, name, tgt, told) {
   const phase=stage(M), signature=chains[M.k.id]?.[phase-1];
   if (signature && name===signature[0] && phase>(M.stage||0)) {
     M.stage=phase;
+    if (creator(M) && phase===1) {
+      M.cracks=0;
+      emit('toast',{text:'Blue armor · stagger Lucas with three hammer hits or a perfect parry.',kind:'warn'});
+    }
     if (Math.hypot(M.x-G.player.pos.x,M.z-G.player.pos.z)<60) {
       emit('boss:signature',{name:M.k.name,move:signature[1]});
       spawn('ring',{x:M.x,y:e.y,z:M.z,radius:8,dur:.7,element:phase===1?'volt':'ember'});
@@ -368,6 +415,10 @@ function begin(M, name, tgt, told) {
   e._atk = { kind: m.kind, windup: m.windup, active: m.active, reach: m.range, radius: m.range,
     lands: m.kind === 'lunge' || m.shape === 'leap' || m.kind === 'swoop' ? m.windup + m.active : m.windup };      // src/timing/TIMING.md: when it strikes
   e.state = 'windup'; e.stateT = 0;
+  if (m.lethal && Math.hypot(G.player.pos.x-M.x,G.player.pos.z-M.z)<m.range+8) {
+    emit('boss:signature',{name:'LUCAS · LETHAL',move:'Parry or roll at impact'});
+    emit('creator:warning',{dur:m.windup,enemy:e});
+  }
   const dur = m.windup, yaw = M.yaw, x = M.x, z = M.z, big = M.k.big;
   if (m.shape === 'arc') spawn('telegraph', { x, z, shape: 'cone', yaw, radius: m.range, arc: 1.6, dur });
   else if (m.shape === 'line') spawn('telegraph', { x, z, shape: 'line', yaw, length: m.range, width: laneW(M), dur });
@@ -393,7 +444,8 @@ function strike(M) {
   const m = M.k.moves[M.move], e = M.e, yaw = M.yaw, cb = G.sys.combat, big = M.k.big;
   if (!cb) return;
   if (M.rig.bells || M.rig.bat) G.sys.audio?.play?.('clock:slam', { x: M.x, z: M.z });
-  const o = { dmg: m.dmg, element: 'none', knock: big ? 7 : 4, heavy: big, kind: m.kind };
+  if (creator(M) && M.move==='legion' && Math.hypot(G.player.pos.x-M.x,G.player.pos.z-M.z)<62) legion(M);
+  const o = { dmg: m.dmg, lethal:!!m.lethal, element: M.k.element || 'none', knock: big ? 7 : 4, heavy: big, kind: m.kind };
   const y = e.y;
   if (m.shape === 'arc') cb.enemyAttack(e, { type: 'arc', x: M.x, z: M.z, yaw, range: m.range, arc: 1.6 }, o);
   else if (m.shape === 'line') {
@@ -433,7 +485,7 @@ function onHit(p) {
   const fx = Math.sin(M.yaw), fz = Math.cos(M.yaw), dx = hx - M.x, dz = hz - M.z, l = Math.hypot(dx, dz) || 1;
   const dot = (dx * fx + dz * fz) / l, high = G.player.pos.y > M.e.y + M.k.stats.height * 0.75;
   const when = M.k.weak.when;
-  const open = shells[M.k.id] ? !M.broke : when === 'behind' ? (dot < -0.35 || high)
+  const open = creator(M) ? false : shells[M.k.id] ? !M.broke : when === 'behind' ? (dot < -0.35 || high)
     : when === 'above' ? high
     : when === 'low' ? (M.phase === 'recover' || M.phase === 'stagger')
     : when === 'front' ? (M.phase === 'stagger' && dot > 0.3) : false;
@@ -459,6 +511,10 @@ function onParry(p) {
   if (!M || M.gone) return;
   M.helped = true;
   if (p.perfect) M.perfect++;
+  if (armored(M) && p.perfect) {
+    if (leads(M)) crack(M,true); else M.S.poke(POKE.PARRY,1);
+    return;
+  }
   if (!leads(M)) M.S.poke(POKE.PARRY, p.perfect ? 1 : 0);
   // a parried blow leaves it dizzy for a moment: the time to go for its weak point
   if (M.phase === 'windup' || M.phase === 'active') stagger(M, (M.k.big ? 1.2 : 1.6) + (p.perfect ? 0.6 : 0));
@@ -578,6 +634,7 @@ function pose(M, dt, pd) {
   M.breath += dt * (walking ? 9 : M.act === 'sleep' ? 1 : 2.5);
   const m = M.move && k.moves[M.move];
   const w = M.phase === 'windup' && m ? Math.min(1, M.t / m.windup) : 0;
+  if (rig.creatorPose) rig.creatorPose({dt,phase:M.stage||0,armored:armored(M),down:M.phase==='stagger',windup:w,time:G.time.now});
   if (rig.bat) {
     const beat = Math.min(2, Math.floor(w * 3));
     if (M.phase === 'windup' && beat !== M.chime) {
@@ -662,6 +719,8 @@ function pose(M, dt, pd) {
 // ---------------------------------------------------------------- frame -------------------------------------------------
 function tick(M, dt) {
   const p = G.player.pos, pd = Math.hypot(p.x - M.x, p.z - M.z);
+  if (M.guards && (M.gone || M.phase==='home' || M.phase==='calm' || G.time.now>M.until || pd>74)) dismiss(M);
+  if (M.phase==='calm') { M.stage=0; M.cracks=0; }
   M.moved = 0;
   if (M.S) M.S.tick(inReach('mon_' + M.k.id, p.x, p.z));
   if (M.S && M.S.asking) return;                             // the room is about to say how it stands
@@ -751,6 +810,7 @@ export function init(ctx) {
     if (k.big && k.rival) squabbleT[id] = 20 + Math.random() * 30;
     for (let i = 0; i < k.count; i++) mons.push(create(k, i));
   }
+  for (const event of ['game:start','party:wiped','player:teleport']) on(event,()=>{for(const M of mons) if(M.guards) dismiss(M);});
   on('hit', onHit);
   on('defence:parry', onParry);
   on('enemy:despawn', (p) => { const M = p && byEnemy(p.enemy); if (M) M.e = null; });

@@ -50,6 +50,9 @@ export const KINDS = [
   monster('christcrane','Christ Crane','Chess king · Northhem',
     { boss:true, scale:0.208, tall:1.93, r:0.52, cam:0.73, gait:'slide', accent:'#87f6ff' },
     ['butt','spin','charge','stamp'],'spin','charge','bellow',0.7),
+  monster('creatorlucas','Lucas · Creator Mecha','A Challenge from the Creator · Galaxy Mecha World',
+    { boss:true, scale:0.19, tall:1.92, r:0.48, cam:0.72, gait:'heavy', accent:'#5ccfff' },
+    ['butt','stamp','spin','kick'],'stamp','charge','bellow',0.7),
   ...[['nightflute','Nightfall Piper','cragwhistle',0.32],['ashhorn','Ashhorn','kilnhorn',0.44],['gloomlily','Gloomlily','mossmantle',0.44]]
     .map(([id,name,base,scale]) => monster(id,name,id==='nightflute'?'Giant of Northhem':'Giant of Southhem',
       {base,boss:true,scale,tall:1.96,r:0.77,cam:0.75,gait:'heavy'},['stamp','butt','spin','kick'],'charge','spin','bellow',0.7)),
