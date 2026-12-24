@@ -129,6 +129,8 @@ export function make(kind, choice, scene, { portrait = false } = {}) {
       const a = st.act;
       // poseRide lifts the hips relative to the world floor. Non-human rigs
       // already stand at saddle height and have no humanoid hip solver.
+      h.parryPose = st.parryPose;
+      if (st.parryPose) h.guardT = 0.08;
       h.rideH = st.rideH ?? null;
       const seated = h.rideH !== null && !lantern && !specialBody(id);
       root.position.set(st.x, seated ? st.y - h.rideH : st.y, st.z);

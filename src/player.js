@@ -1428,10 +1428,42 @@ function setAnim(h, name, op) {
   h.kiteOn = false; // The feather wings now open during a glide.
 }
 
+// A successful block plants the feet, then sweeps the weapon up and out.
+// Blend only the visible pose. Movement, damage and the counter window stay live.
+function brace(h, p, pose) {
+  const { weight: w, lift } = pose;
+  const heavy = h.wtype === 'hammer', high = lift * (heavy ? 0.68 : 1);
+  p[BY] -= (0.085 - high * 0.065) * w;
+  p[TRY] += (0.45 - high * 0.75) * w;
+  p[HRY] -= (0.32 - high * 0.52) * w;
+  p[TRX] += (0.16 - high * 0.23) * w;
+  p[LLZ] += 0.2 * w; p[LRZ] += 0.19 * w;
+  p[KL] += 0.42 * w; p[LLX] += 0.31 * w; p[KR] += 0.19 * w;
+  p[ARX] = lerp(p[ARX], 0.76 + high * 0.72, w);
+  p[ARY] = lerp(p[ARY], 0.55 - high * 0.8, w);
+  p[ARZ] = lerp(p[ARZ], 0.24 + high * 0.54, w);
+  p[ER] = lerp(p[ER], 1.05 - high * 0.65, w);
+  p[WRZ] = lerp(p[WRZ], 0.85 - 0.55 * high, w);
+  p[ALX] = lerp(p[ALX], heavy ? 0.92 : -0.24, w);
+  p[ALZ] = lerp(p[ALZ], heavy ? 0.18 : 0.72, w);
+  p[EL] = lerp(p[EL], heavy ? 1.1 : 0.52, w);
+}
+
 function updateHumanoid(h, dt, move01) {
   if (h.kite && (h.flap || h.anim === 'glide')) {
     h.flap ??= wings(h.root, 1.65, undefined, 0.73);
     h.flap(dt, h.anim);
+  }
+  if (h === G.player.hum && h.parryPose) {
+    const pose = h.parryPose, t = (performance.now() - pose.start) / 1000;
+    const end = pose.perfect ? 0.58 : 0.36;
+    if (t >= end || G.mode !== 'play' || G.player.ride ||
+        !['ground', 'action'].includes(G.player.state) ||
+        (G.player.action && G.player.action.kind !== 'parry')) h.parryPose = null;
+    else {
+      pose.weight = smoothstep(0, 0.055, t) * (1 - smoothstep(end * 0.55, end, t));
+      pose.lift = smoothstep(0.09, end * 0.62, t) * (pose.perfect ? 1 : 0.38);
+    }
   }
   h.time += dt;
   h.stepped = 0;
@@ -1468,6 +1500,7 @@ function updateHumanoid(h, dt, move01) {
     const f = h.from;
     for (let c = 0; c < NCH; c++) out[c] = f[c] + (p[c] - f[c]) * a;
   } else out.set(p);
+  if (h.parryPose && !h.heldArms) brace(h, out, h.parryPose);
   applyPose(h, out);
 
   // --- face: blink + talk flap + timed moods
@@ -2693,6 +2726,9 @@ export function init(ctx) {
   if (S.ready) return;
   S.ready = true;
   on('game:start', onGameStart);
+  on('defence:parry', ({ perfect }) => {
+    if (P.hum) P.hum.parryPose = { start: performance.now(), perfect, weight: 0, lift: 0 };
+  });
   on('boot:ready', () => { const id = activeHeroId(); getModel(HEROES[id] ? id : 'sorrel'); });   // title screen: load the first hero's anime body before play starts
   on('equip:changed', (e) => { if (e && e.heroId) applyWeaponTint(e.heroId); else for (const id in S.models) applyWeaponTint(id); });
   on('loom:upgraded', () => {

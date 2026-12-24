@@ -52,6 +52,7 @@ function me(dt) {
   if (!mine || !mine.ready || (!h && !posing)) { P.shape = null; return; }
   const k = mine.kind, st = mine.st; FEEL.r = k.r; FEEL.up = mine.tall * 0.68; FEEL.back = k.cam; FEEL.turn = k.feel.turn; P.shape = FEEL;
   if (posing) { picker.stand(mine, dt); if (h) veiled.push(h); veiled.push(...picker.aside()); mine.show(true); mine.update(dt); return; }
+  st.parryPose = P.hum?.parryPose;
   if (k.npc) st.weapon = weaponTypeOf(P.heroId);
   st.x = P.pos.x; st.y = P.pos.y; st.z = P.pos.z; st.yaw = P.yaw; st.vy = P.vel.y; st.state = P.state; st.speed = Math.hypot(P.vel.x, P.vel.z); st.climb = Math.hypot(P.vel.x, P.vel.y, P.vel.z); st.fight = G.combat.inCombat; st.floor = undefined;
   const top = saddle(mine, P.ride?.h);

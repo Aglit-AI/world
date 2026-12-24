@@ -178,16 +178,16 @@ export function parry(enemy, perfect, broke, proj, row) {
   const h = heroAt(), s = proj || enemy || h, col = tint();
   const dx = (s.x !== undefined ? s.x : h.x) - h.x, dz = (s.z !== undefined ? s.z : h.z) - h.z, d = Math.hypot(dx, dz) || 1, k = Math.min(0.9, d * 0.5) / d;
   const x = h.x + dx * k, y = h.y + 0.3, z = h.z + dz * k;
-  flare(x, y, z, col, perfect ? 4.6 : 2.7, perfect ? 0.34 : 0.22);
-  if (perfect) flare(x, y, z, '#fff6df', 2.4, 0.2);
-  fx('hitSpark', { x, y, z, color: col, scale: perfect ? 1.9 : 1.2, heavy: true });
-  fx('ring', { x: h.x, z: h.z, y: G.player.pos.y + 0.05, color: col, radius: perfect ? 3.4 : 1.9, dur: perfect ? 0.4 : 0.28, width: perfect ? 0.12 : 0.07 });
+  flare(x, y, z, col, perfect ? 3.6 : 2.1, perfect ? 0.28 : 0.18);
+  if (perfect) flare(x, y, z, '#fff6df', 1.8, 0.16);
+  fx('hitSpark', { x, y, z, color: col, scale: perfect ? 1.55 : 1, heavy: perfect });
+  fx('ring', { x: h.x, z: h.z, y: G.player.pos.y + 0.05, color: col, radius: perfect ? 2.7 : 1.55, dur: perfect ? 0.34 : 0.24, width: perfect ? 0.09 : 0.05 });
   if (perfect && !reduced()) fx('elemBurst', { x, y, z, color: col, radius: 1.3 });
   if (broke && enemy && enemy.x !== undefined) fx('dust', { x: enemy.x, z: enemy.z, y: enemy.y || 0, radius: Math.min(3, (enemy.radius || 0.6) + 0.4) });
-  shake(perfect ? 0.24 : 0.13, 0.12); nudge(perfect ? 6 : 3);
-  flash(col, perfect ? 0.55 : 0.25, perfect ? 0.34 : 0.2);
+  shake(perfect ? 0.15 : 0.08, 0.1); nudge(perfect ? 4 : 2);
+  flash(col, perfect ? 0.32 : 0.14, perfect ? 0.26 : 0.16);
   say(perfect ? 'Perfect' : 'Parried', !perfect);
-  sfx(perfect ? 'tm:parryPerfect' : 'tm:parry', { pitch: Math.pow(2, [0, 2, 4, 7, 9, 12][Math.min(5, Math.max(0, (row || 1) - 1))] / 12) });   // a run climbs a scale
+  sfx(perfect ? 'tm:parryPerfect' : 'tm:parry', { vol: 0.78, pitch: Math.pow(2, [0, 2, 4, 7, 9, 12][Math.min(5, Math.max(0, (row || 1) - 1))] / 12) });   // a run climbs a scale
 }
 /** Another player turned a blow: a small spark in front of them. */
 export function others(pos, e, perfect) {
@@ -279,7 +279,7 @@ function count(th) {
   for (let i = 0; i < BEATS.length; i++) if (r.last > BEATS[i] && th.inSec <= BEATS[i]) knock(th, i);
   r.last = th.inSec; r.frame = tick;
 }
-function knock(th, i) { sfx(th.answer === 'parry' ? 'tm:glint' : th.answer === 'jump' ? 'tm:glintUp' : 'tm:glintLow', { x: th.x, z: th.z, vol: 1.15, pitch: i ? 1.26 : 1 }); }
+function knock(th, i) { sfx(th.answer === 'parry' ? 'tm:glint' : th.answer === 'jump' ? 'tm:glintUp' : 'tm:glintLow', { x: th.x, z: th.z, vol: th.answer === 'parry' ? 0.9 : 1.15, pitch: i ? 1.26 : 1 }); }
 
 export function update(dt, threats, st) {
   if (!scene) return;
@@ -292,10 +292,10 @@ export function update(dt, threats, st) {
     const s = glints[used++], ring = s.userData.ring, dark = s.userData.dark, ans = th.answer;
     if (s.material.map !== tex[ans]) { s.material.map = tex[ans]; s.material.needsUpdate = true; }
     const k = Math.min(1, th.inSec / TUNE.glintLead);       // 1 far, 0 at impact
-    const far = cam ? Math.hypot(cam.x - th.x, cam.y - th.y, cam.z - th.z) : 8, size = Math.max(Math.min(0.95, far * 0.16), far * 0.115);   // never smaller than a thumb on the screen, and not in the way up close
+    const far = cam ? Math.hypot(cam.x - th.x, cam.y - th.y, cam.z - th.z) : 8, size = Math.max(Math.min(0.95, far * 0.16), far * 0.115) * (ans === 'parry' ? 0.84 : 1);   // never smaller than a thumb on the screen, and not in the way up close
     const now = ans === 'parry' && th.inSec <= st.parry * (st.tight ? st.tight(th.src) : 1) && !st.ready;
     let sx = size, sy = size;
-    if (ans === 'parry') { s.material.rotation = k * 0.8; if (now) sx = sy = size * 1.25; }
+    if (ans === 'parry') { s.material.rotation = k * 0.8; if (now) sx = sy = size * 1.18; }
     else if (ans === 'dodge') { sx = size * (0.9 + 0.8 * (1 - k)); s.material.rotation = 0; }
     else { sy = size * (0.8 + 0.5 * (1 - k)); s.material.rotation = 0; }
     s.material.color.set(now && !still ? '#ffffff' : '#ffe9c4'); s.material.opacity = Math.min(1, (1 - k) * 6 + 0.25);

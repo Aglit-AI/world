@@ -290,6 +290,19 @@ export function personaPose(sk, O, dt, move01) {
   P.lw = damp(P.lw, a === 'land' ? 1 : 0, a === 'land' ? 30 : 6, dt);
   if (P.lw > 0.01) def.land(O, a === 'land' ? sk.t : 0.6, P.lw);
 
+  // Brace over the lead knee. The weapon solver keeps the grip on the blade.
+  if (h.parryPose && !h.heldArms) {
+    const { weight: w, lift } = h.parryPose;
+    const high = lift * (h.wtype === 'hammer' ? 0.68 : 1);
+    add(O, SPINE, (0.16 - 0.24 * high) * w, (0.38 - 0.65 * high) * w, -0.08 * w);
+    add(O, HEAD, -0.08 * w, (-0.31 + 0.52 * high) * w, 0.06 * w);
+    add(O, LUL, -0.32 * w, 0, 0.16 * w); add(O, LLL, 0.46 * w, 0, 0);
+    add(O, RUL, -0.12 * w, 0, -0.18 * w); add(O, RLL, 0.19 * w, 0, 0);
+    arm(O, false, 0.2 + high * 0.55, -0.55 + high, 0.9, 68 - high * 40, w);
+    if (h.wtype !== 'hammer') arm(O, true, 0.8, -0.65, -0.35, 28, w);
+    F.happy = high * w * 0.6;
+  }
+
   // victory, emote and idle moment: one at a time, any movement or action ends them
   const busy = !still;
   if (P.vic >= 0) {
