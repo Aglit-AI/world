@@ -46,6 +46,14 @@ export function make(kind, choice, scene) {
         else if (a.name === 'flop') { lift = v > 0 ? 0 : Math.sin(u * Math.PI * 0.82) * 1.0; want = v > 0 ? 1 - 0.5 * out : 0.78 + 0.5 * u; fwd = 0.3 * (1 - v); }
         else if (a.name === 'swell') { big = 1 + 0.5 * back + 0.75 * out; want = 1 + 0.25 * back - 0.2 * out; roll = Math.sin(S.t * 38) * 0.05 * back; }
       }
+      if (st.parryPose) {
+        const { weight: w, lift } = st.parryPose;
+        want += w * (0.51 * lift - 0.29);
+        pitch += w * (0.32 - 0.64 * lift);
+        roll += 0.18 * w;
+        fwd += 0.16 * w;
+        if (st.parryPose.perfect) mood = 'happy';
+      }
       // the jelly keeps shaking a little after landings, blows and stops
       const air = st.state === 'air' || st.state === 'plunge'; if (S.air && !air) S.swV -= 3.4; S.air = air; if (S.act !== a) { S.act = a; S.swV += 0.8; }
       S.swV += (-150 * S.sw - 9 * S.swV) * dt; S.sw = clamp(S.sw + S.swV * dt, -0.3, 0.3); S.sq = damp(S.sq, want, 22, dt); S.x = damp(S.x, fwd, 26, dt); S.lift = damp(S.lift, lift, 40, dt);

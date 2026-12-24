@@ -26,6 +26,7 @@ const BASE = { F: { file: 'maren.vrm', tall: 1.74 }, M: { file: 'tock.vrm', tall
 // ---- wardrobe ----------------------------------------------------------------------------------------------------------
 // top / sleeve / low: garment colours. lower: robe | skirt | coat | none (trousers show). len: hem height, 0 floor .. 1 waist.
 const FOLK = {
+  doctor: { base: 'F', head: 1.04, hair: 'bun', lower: 'coat', len: 0.32, sleeve: 'cuffed', front: 'buttons', glasses: '#364560', collar: 1 },
   elder_wick: { base: 'F', head: 1.2, hair: 'bun', lower: 'robe', len: 0.07, sleeve: 'wide', cape: 0.34, front: 'sash', motif: 'star', glasses: '#4a3a5a', old: 1, eye: 0.8, collar: 1 },
   pella: { base: 'F', head: 1.12, hair: 'lowbun', lower: 'skirt', len: 0.22, sleeve: 'rolled', apron: CREAM, kerchief: '#fff6e6', front: 'buttons', motif: 'berry', round: 0.014, cheeks: 0.8 },
   brannoc: { base: 'M', head: 1.03, hair: 'short', lower: 'none', sleeve: 'rolled', shirt: '#d8cdbb', apron: '#7a4e38', bigArms: 1.16, beard: 'full', front: 'open', brows: 1 },
