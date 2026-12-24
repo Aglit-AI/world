@@ -18,7 +18,7 @@ export function climate(frame){
     return reading;
   };
   let retry=0,x0=Infinity,z0=Infinity,controller,expiry=0;
-  function clear(){local.weather=null;local.rainScale=1;local.label=''}
+  function clear(){local.weather=null;local.rainScale=1;local.label='Simulated weather'}
   local.follow=(x,z)=>{
     const now=Date.now();
     if(now>=expiry&&local.weather)clear();
@@ -53,7 +53,7 @@ export function climate(frame){
       local.weather=/thunder/i.test(s)?'storm':/snow|sleet|flurr|ice pellets/i.test(s)?'snow':
         /rain|shower|drizzle/i.test(s)?'rain':/fog|haze|smoke|overcast|mostly cloudy/i.test(s)?'mist':'clear';
       local.rainScale=/drizzle|slight chance/i.test(s)?.35:/light|chance/i.test(s)?.62:1;
-      local.label=s;
+      local.label='NWS · '+s;
       expiry=Date.parse(period.endTime);retry=Math.min(retry,expiry);
     })().catch(()=>{if(controller===request)retry=Date.now()+300000}).finally(()=>clearTimeout(timer));
   };

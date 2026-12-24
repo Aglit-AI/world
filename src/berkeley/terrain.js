@@ -2,6 +2,45 @@ import {tones} from './cover.js';
 import * as T from 'three';
 
 import {N} from './projection.js';
+// One repeatable texture packs paving, fractured stone and grain into RGB.
+// Use metres in the world frame to keep seams fixed when the grid recentres.
+function surfaceMaterial(){
+  const side=256,bytes=new Uint8Array(side*side*4);
+  let seed=491;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+  const sites=Array.from({length:64},()=>[.15+random()*.7,.15+random()*.7,random()]);
+  for(let y=0;y<side;y++)for(let x=0;x<side;x++){
+    const grain=random()-.5;
+    const u=x/32+.13*Math.sin(y*.098175)+.03*grain,v=y/32+.12*Math.sin(x*.147262);
+    let first=10,second=10,shade=0;
+    for(let i=Math.floor(u)-1;i<=Math.floor(u)+1;i++)for(let j=Math.floor(v)-1;j<=Math.floor(v)+1;j++){
+      const [a,b,t]=sites[(i&7)+8*(j&7)],d=(u-i-a)**2+(v-j-b)**2;
+      if(d<first){second=first;first=d;shade=t}
+      else if(d<second)second=d;
+    }
+    const k=(x+y*side)*4,px=(x+32*(Math.floor(y/32)%2))%64,py=y%32;
+    bytes[k]=(px===0||py===0?80:px===1||py===1?154:123+sites[(x>>6)+4*(y>>5)][2]*11)+grain*15;
+    bytes[k+1]=(second-first<.042?65:second-first<.105?152:104+shade*44)+grain*23;
+    bytes[k+2]=128+grain*31;bytes[k+3]=255;
+  }
+  const map=new T.DataTexture(bytes,side,side);
+  map.wrapS=map.wrapT=T.RepeatWrapping;map.generateMipmaps=true;
+  map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.needsUpdate=true;
+  const mat=new T.MeshToonMaterial({vertexColors:true});
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.detailMap={value:map};
+    shader.vertexShader='attribute vec2 surfaceMix; varying vec4 detailUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n detailUV=vec4((position.xz+modelMatrix[3].xz)/8.,surfaceMix);');
+    shader.fragmentShader='uniform sampler2D detailMap; varying vec4 detailUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec3 texelDetail=texture2D(detailMap,detailUV.xy).rgb;
+      float rock=texture2D(detailMap,detailUV.yx*.375).g;
+      float value=mix(texelDetail.b,texelDetail.r,detailUV.z);
+      diffuseColor.rgb*=mix(value,rock*.72+texelDetail.g*.28,detailUV.w)*1.99;
+    `);
+  };
+  return mat;
+}
 export function terrain(world,survey,invalidate,frame){
   const tiles=new Map(),clamp=T.MathUtils.clamp;
   const geo=new T.PlaneGeometry(3200,3200,320,320);
@@ -9,7 +48,10 @@ export function terrain(world,survey,invalidate,frame){
   const pos=geo.attributes.position;
   const rgb=new T.BufferAttribute(new Float32Array(pos.count*3),3);
   geo.setAttribute('color',rgb);
-  const land=new T.Mesh(geo,new T.MeshToonMaterial({vertexColors:true}));
+  const mix=new T.BufferAttribute(new Float32Array(pos.count*2),2);
+  geo.setAttribute('surfaceMix',mix);
+  const land=new T.Mesh(geo,surfaceMaterial());
+  land.receiveShadow=true;
   world.add(land);
   let settle,revision=0,cx=Infinity,cz=Infinity,changed=true,retry=0;
   function sample(x,z){
@@ -92,13 +134,15 @@ export function terrain(world,survey,invalidate,frame){
       const u=a+pos.getX(k),v=b+pos.getZ(k),y=pos.getY(k);
       const slope=Math.hypot(k%stride?y-pos.getY(k-1):0,k>=stride?y-pos.getY(k-stride):0)/10;
       const d=.025*Math.sin(u/57)*Math.cos(v/76)+.015*Math.sin(u*.42+v*.32);
+      mix.setXY(k,0,0);
       if(y<=-95.98)rgb.setXYZ(k,.075,.39,.59);
       else{
-        const [r,g,b]=tones[material(u,v,slope)];
+        const kind=material(u,v,slope),[r,g,b]=tones[kind];
+        mix.setXY(k,kind==='urban'?1:0,kind==='stone'||kind==='rust'?1:0);
         rgb.setXYZ(k,r+d,g+d,b+d);
       }
     }
-    rgb.needsUpdate=true;
+    rgb.needsUpdate=mix.needsUpdate=true;
     if(regrade){pos.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere()}
   }
   function reset(){

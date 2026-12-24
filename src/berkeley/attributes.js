@@ -60,9 +60,9 @@ export function attributes(frame,refresh){
     if(levels>=1&&levels<=150)b.levels=Math.round(levels);
     if(height>=3&&height<=850)b.height=height;
     else if(b.levels&&h.height===5)b.height=b.levels*3.35+1;
-    if(t.building==='apartments'&&h.size>480&&b.height<45){
+    if(info?.kind==='residential'&&h.size>480&&b.height<45){
       b.residential=true;
-      if(!levels&&!height&&h.height===5){
+      if(!levels&&!height&&(h.height===5||h.quad&&h.levels)){
         b.levels=Math.min(7,Math.max(3,Math.round(Math.sqrt(h.size)/16)));
         b.height=b.levels*3.25+1;
       }

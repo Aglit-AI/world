@@ -1,3 +1,5 @@
+import {climate} from './climate.js';
+import {neighborhood} from './neighborhood.js';
 import {arrivals} from './arrivals.js';
 import '../song.js';
 import { createDistrict } from './district.js';
@@ -30,6 +32,9 @@ const survey=new T.Scene();survey.background=new T.Color('#071823');
 
 
 const {frame,ground,blocked,city,outer,roads,showGround,list,points,styles,defaults,history,rebuild,lightWindows}=await createDistrict(world,gl,fetchAsset,()=>{dirty=true});
+const weather=climate(frame),nature=neighborhood(frame,roads,ground,null,blocked,true);
+const conditions=document.createElement('small');
+document.querySelector('h1').after(conditions);
 const visits=arrivals(frame,roads,list,points,(name,subtitle)=>{
   const title=$('arrival');
   title.textContent=name;
@@ -37,7 +42,7 @@ const visits=arrivals(frame,roads,list,points,(name,subtitle)=>{
   title.getAnimations().forEach(a=>a.cancel());
   title.animate([{opacity:0},{opacity:1,offset:.13},{opacity:1,offset:.76},{opacity:0}],4200);
 });
-let hour=16.6,playing=false,hero,jump=0,vy=0;
+let live=false,wx='',hour=16.6,playing=false,hero,jump=0,vy=0;
 const query=new URLSearchParams(location.search);
 if(['sorrel','niv','maren','tock'].includes(query.get('hero')))$('hero').value=query.get('hero');
 const locations=list.filter(b=>b.name).map(b=>[b.name,b.x,b.z]);
@@ -202,7 +207,11 @@ window.onkeydown=e=>{
 window.onkeyup=e=>{keys.delete(e.key.toLowerCase());if(!e.shiftKey)keys.delete('shift')};window.onblur=()=>keys.clear();
 function resize(){look.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();dirty=true}
 $('sun').onclick=()=>{
-  hour=hour===16.6?19.2:hour===19.2?11:16.6;
+  if(!live&&hour===16.6){
+    live=true;nextPulse=0;wx='';$('sun').textContent='Local';dirty=true;return;
+  }
+  hour=live?19.2:hour===19.2?11:16.6;
+  live=false;look.setWeather('clear',true);
   $('sun').textContent=hour===11?'Day':hour===16.6?'Golden':'Dusk';
   lightWindows.color.set(LANTERN).multiplyScalar(hour===19.2?2.2:hour===11?.75:1.4);
   look.setTimeOfDay(hour);dirty=true;
@@ -225,7 +234,22 @@ function tick(ms){
  }
  const moved=Math.hypot(target.x-prevX,target.z-prevZ);
  if(!raw&&(dirty||playing||ms>=nextPulse)){
-   nextPulse=ms+2000;
+   if(ms>=nextPulse){
+     nextPulse=ms+2000;
+     if(location.protocol!=='file:'){
+       weather.follow(target.x,target.z);nature.follow(target.x,target.z);
+       const bird=nature.birds?.[0]?.preferred_common_name;
+       const text=(weather.label||'Checking forecast…')+(bird?' · Local sighting · '+bird+' (iNaturalist)':'');
+       if(conditions.textContent!==text)conditions.textContent=text;
+       if(live){
+         const h=weather.time().h,sky=weather.weather||'clear';
+         if(Math.abs(hour-h)>.015||wx!==sky){
+           hour=h;wx=sky;look.setTimeOfDay(h);look.setWeather(sky,true);
+           lightWindows.color.set(LANTERN).multiplyScalar(h<6||h>=18?2.2:.75);dirty=true;
+         }
+       }
+     }
+   }
    outer.follow(target.x,target.z);
    roads.follow(target.x,target.z,outer.revision);
    const survey=roads.survey;

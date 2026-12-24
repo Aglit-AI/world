@@ -19,7 +19,7 @@ const themes={
     [/puffin|auk\b/i,'puffermine'],
     [/hawk|kite\b|falcon|eagle/i,null,'ashkite'],
     [/woodpecker|flicker/i,'tapanda','flintpeck'],
-    [/sparrow|finch|robin|crow|jay\b|pigeon|dove|blackbird|starling|magpie/i,null,'flintpeck'],
+    [/sparrow|finch|robin|crow|jay\b|pigeon|dove|blackbird|starling|magpie|junco|towhee|bluebird|chickadee|wren|warbler/i,'quaglet','flintpeck'],
     [/chicken|junglefowl/i,'chicken'],
   ],
   Insecta:[[/moth|butterfly|monarch|swallowtail|painted lady|skipper/i,'mothkit']],
@@ -43,16 +43,16 @@ export function fauna(roads,ground,origin,blocked){
   function update(x,z,animals,seed){
     cleanup(x+origin.x,z+origin.z);
     if(!animals.size||roads.pending||!G.sys.wildlife)return;
-    const wild=new Set(),enemies=new Set();
+    const wild=new Map(),enemies=new Set();
     for(const [group,rules] of Object.entries(themes)){
       for(const t of animals.get(group)||[]){
         if(t.introduced)continue;
         const match=rules.find(([re])=>re.test(t.preferred_common_name));
-        if(match?.[1])wild.add(match[1]);
+        if(match?.[1])wild.set(match[1],t.preferred_common_name);
         if(match?.[2])enemies.add(match[2]);
       }
     }
-    const hostile=enemies.size&&!foe&&!G.combat.inCombat&&(!encounter||Math.hypot(encounter.x-x,encounter.z-z)>95);
+    const hostile=(!wild.size||flock.length>0)&&enemies.size&&!foe&&!G.combat.inCombat&&(!encounter||Math.hypot(encounter.x-x,encounter.z-z)>95);
     if(!hostile&&(!wild.size||flock.length>=4))return;
     // Sample one site per pulse near a mapped route, away from the player.
     const angle=(seed%628)*.01+(attempt++)*2.4;
@@ -68,10 +68,13 @@ export function fauna(roads,ground,origin,blocked){
       foe=G.sys.enemies?.spawnAt([...enemies][seed%enemies.size],wx,wz,1,{group:'summon'});
       if(foe)encounter={x,z};
     }else{
-      const fresh=[...wild].filter(id=>!flock.some(a=>a.k.id===id));
-      const choices=fresh.length?fresh:[...wild];
+      const fresh=[...wild.keys()].filter(id=>!flock.some(a=>a.k.id===id));
+      const choices=fresh.length?fresh:[...wild.keys()];
       const a=G.sys.wildlife.bring(choices[(seed+attempt)%choices.length],wx,wz,{roam:3,baby:flock.length===3});
-      if(a)flock.push(a);
+      if(a){
+        a.name=a.k.name+' · '+wild.get(a.k.id);
+        flock.push(a);
+      }
     }
   }
   return {update,reset(){cleanup(0,0,true);encounter=null;attempt=0}};

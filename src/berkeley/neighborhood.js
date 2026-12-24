@@ -6,6 +6,8 @@ import {sfxOut} from '../audio.js';
 const buffers=new Map();
 const floraPatterns={
   banana:/^Musa |\bbanana plant\b|\bplantain tree\b/i,
+  fanPalm:/^(Washingtonia|Sabal|Livistona|Trachycarpus) |fan palm/i,
+  featherPalm:/^(Phoenix|Cocos|Syagrus|Roystonea) |date palm/i,
   palm:/^Phoenix |^Cocos |^Washingtonia |^Sabal |\bpalm\b/i,
   bamboo:/^Bambusa |^Phyllostachys |\bbamboo\b/i,
   fern:/fern|^Polystichum |^Pteridium |^Adiantum /i,
@@ -33,10 +35,10 @@ async function call(kind){
   }catch{buffers.delete(kind)}
 }
 const hash=text=>{let n=17;for(const char of text)n=Math.imul(n,31)+char.charCodeAt(0)|0;return n>>>0};
-export function neighborhood(frame,roads,ground,origin,blocked){
+export function neighborhood(frame,roads,ground,origin,blocked,preview=false){
   let next=0,queryAt=0,callAt=0,last='',seed=0,source=null;
-  const facts=[],animals=new Map(),wildlife=fauna(roads,ground,origin,blocked);
-  let request;
+  const facts=[],animals=new Map(),wildlife=preview?null:fauna(roads,ground,origin,blocked);
+  let request,failed=false;
   async function read(url,signal){
     const r=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'});
     if(!r.ok)throw Error();
@@ -44,6 +46,7 @@ export function neighborhood(frame,roads,ground,origin,blocked){
   }
   function load(lat,lon,now){
     const key=lat.toFixed(2)+','+lon.toFixed(2);
+    if(failed&&now>=queryAt){last='';failed=false}
     if(key===last)return;
     if(last){
       const [a,b]=last.split(',').map(Number);
@@ -56,7 +59,7 @@ export function neighborhood(frame,roads,ground,origin,blocked){
     const {signal}=request;facts.length=0;animals.clear();roads.planting(new Set());
     const wiki=new URL('https://en.wikipedia.org/w/api.php');
     wiki.search=new URLSearchParams({origin:'*',action:'query',generator:'geosearch',ggscoord:key.replace(',','|'),ggsradius:2200,ggslimit:8,prop:'extracts',exintro:1,explaintext:1,exsentences:1,exlimit:8,format:'json',formatversion:2});
-    read(wiki,signal).then(data=>{
+    if(!preview)read(wiki,signal).then(data=>{
       if(signal.aborted)return;
       for(const p of data.query?.pages||[]){
         if(!p.extract||p.extract.length>235||p.extract.length<35||!Number.isInteger(p.pageid))continue;
@@ -65,12 +68,14 @@ export function neighborhood(frame,roads,ground,origin,blocked){
     }).catch(()=>{});
     const [a,b]=key.split(',');
     for(const [i,group] of ['Aves','Insecta','Mammalia','Plantae'].entries()){
+      if(preview&&group!=='Aves'&&group!=='Plantae')continue;
       setTimeout(async()=>{
         if(signal.aborted)return;
         const url=new URL('https://api.inaturalist.org/v1/observations/species_counts');
-        url.search=new URLSearchParams({lat:a,lng:b,radius:6,quality_grade:'research',iconic_taxa:group,month:new Date().getUTCMonth()+1,per_page:group==='Plantae'?100:24,wild:true});
+        url.search=new URLSearchParams({lat:a,lng:b,radius:6,quality_grade:'research',iconic_taxa:group,month:new Date().getUTCMonth()+1,per_page:group==='Plantae'?100:40,wild:true});
         // Include cultivated and evergreen plants even outside their flowering season.
         if(group==='Plantae'){url.searchParams.delete('month');url.searchParams.delete('wild');url.searchParams.set('quality_grade','research,needs_id')}
+        else url.searchParams.set('native','true');
         try{
           const data=await read(url,signal);
           if(signal.aborted)return;
@@ -86,16 +91,17 @@ export function neighborhood(frame,roads,ground,origin,blocked){
             roads.planting(flora);
           }
           if(subset.length)animals.set(group,subset);
-        }catch{}
+        }catch{if(!signal.aborted){failed=true;queryAt=performance.now()+180000}}
       },i*1300);
     }
   }
   function follow(x,z){
     const now=performance.now();
-    if(now<next||G.mode!=='play')return;
+    if(now<next||!preview&&G.mode!=='play')return;
     next=now+1100;
     const [lat,lon]=frame.coords(x,z);
     load(lat,lon,now);
+    if(preview)return;
     wildlife.update(x,z,animals,hash(lat.toFixed(3)+','+lon.toFixed(3)));
     if(now>callAt&&G.env.weather!=='storm'){
       const daytime=G.time.hours>=5.5&&G.time.hours<19;
@@ -120,5 +126,5 @@ export function neighborhood(frame,roads,ground,origin,blocked){
     source=options[(hash(npc.id)+seed+index++)%options.length];
     return source.text;
   }
-  return {follow,fact,get source(){return source},reset(){wildlife.reset();request?.abort();facts.length=0;animals.clear();roads.planting(new Set());last='';next=0}};
+  return {follow,fact,get birds(){return animals.get('Aves')},get source(){return source},reset(){wildlife?.reset();request?.abort();facts.length=0;animals.clear();roads.planting(new Set());last='';next=0;failed=false;queryAt=0}};
 }
