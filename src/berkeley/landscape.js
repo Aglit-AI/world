@@ -75,7 +75,7 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
         const [x,z]=points[0];
         if(width&&(x<a-16||x>a+116||z<b-16||z>b+116))return;
         ctx.beginPath();for(const [u,v] of points)ctx.lineTo(u,v);
-        if(width){ctx.lineWidth=width+.65;ctx.stroke()}else ctx.fill();
+        if(width){ctx.lineWidth=width+(width>=7?3.4:1.3);ctx.stroke()}else ctx.fill();
       });
       cover=ctx.getImageData(0,0,128,128).data;
     }

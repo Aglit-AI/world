@@ -1,4 +1,7 @@
+import {characterize} from './architecture.js';
+import {infill} from './infill.js';
 import * as T from 'three';
+import {identity} from './details.js';
 import {decodeTile} from './vector.js';
 
 import {N} from './projection.js';
@@ -10,7 +13,7 @@ function parse(buf,x0,z0,span,inside){
   const cells=new Map(),names=[];
   // Rasterize the area once. Roads, water, sports fields and homes always
   // take priority over a park boundary, regardless of layer order.
-  const vegetation=[],clearings=[],routes=[],places=[];
+  const vegetation=[],clearings=[],routes=[],places=[],districts=[];
   function paint(paths,shade,width=0){clearings.push({paths,shade,width})}
   function at(x,z){
     const k=key(x,z);
@@ -20,9 +23,8 @@ function parse(buf,x0,z0,span,inside){
   function owns(x,z){return x>=x0&&z>=z0&&x<x0+span&&z<z0+span}
   decodeTile(buf,x0,z0,span,(layer,type,tags,paths)=>{
     if(layer==='poi'&&paths[0]?.length){
-      const [x,z]=paths[0][0],kind=tags.class;
-      if(['cafe','restaurant','fast_food','place_of_worship','library','museum','pitch','school'].includes(kind))
-        places.push({x,z,kind,sub:tags.subclass,name:tags.name});
+      const [x,z]=paths[0][0],info=identity(tags);
+      if(info)places.push({x,z,...info});
     }
     if(tags.name&&['poi','place','transportation_name'].includes(layer)){
       const [x,z]=paths[0][Math.floor(paths[0].length/2)];
@@ -30,6 +32,16 @@ function parse(buf,x0,z0,span,inside){
     }
     if(type===3){
       const group=tags.class;
+      if(layer==='landuse'&&['school','university','college','industrial','hospital','retail'].includes(group)){
+        const info=identity(tags);
+        if(info)for(const ring of paths){
+          if(area(ring)<=0)continue;
+          const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);
+          const u=Math.floor(Math.max(x0,Math.min(...xs))/cell),v=Math.floor(Math.min(x0+span,Math.max(...xs))/cell);
+          const r=Math.floor(Math.max(z0,Math.min(...zs))/cell),t=Math.floor(Math.min(z0+span,Math.max(...zs))/cell);
+          districts.push({u,v,r,t,paths,info});
+        }
+      }
       if(layer==='landuse'&&['pitch','playground'].includes(group)){
         for(const ring of paths){
           if(area(ring)<45)continue;
@@ -38,12 +50,12 @@ function parse(buf,x0,z0,span,inside){
         }
       }
       const dense=layer==='landcover'&&['wood','forest','scrub'].includes(group);
-      if(dense||layer==='park'||(layer==='landuse'&&['park','forest','recreation_ground','cemetery','garden'].includes(group))){
-        vegetation.push({paths,shade:dense?'#fff':'#999'});
+      if(dense||layer==='park'||(layer==='landuse'&&['park','forest','recreation_ground','cemetery','garden','orchard'].includes(group))){
+        vegetation.push({paths,shade:group==='scrub'?'#ddd':dense?'#fff':group==='garden'?'#bbb':group==='orchard'?'#aaa':'#999'});
       }
       if(['water','building'].includes(layer)||['pitch','stadium','playground','track','parking','sand','ice','rock','sports_centre','grassland'].includes(group))paint(paths,'#000',2);
     }
-    if(layer==='building'&&type===3){
+    if(layer==='building'&&type===3&&!tags.hide_3d){
       let house;
       for(const r of paths){
         if(r.length<3)continue;
@@ -56,7 +68,7 @@ function parse(buf,x0,z0,span,inside){
         const mapped=Number(tags.render_height);
         const floors=1+Math.floor(Math.min(4,Math.sqrt(size)/16)+Math.abs(Math.sin(x*1.73+z*.86))*1.6);
         const height=mapped>0?mapped:3.35*floors+.8;
-        house={x,z,rim:[r],height:Math.min(250,Math.max(4,height)),pitched:height<16};
+        house={x,z,rim:[r],size,colour:/^#[a-f0-9]{6}$/i.test(tags.colour)?tags.colour:null,category:identity(tags),height:Math.min(250,Math.max(4,height)),pitched:height<16};
         at(x,z).houses.push(house);
       }
     }
@@ -66,16 +78,24 @@ function parse(buf,x0,z0,span,inside){
       for(const path of paths)for(let i=1;i<path.length;i++){
         const [x,z]=path[i-1],[a,b]=path[i],dx=a-x,dz=b-z,l=Math.hypot(dx,dz);
         if(l<.1)continue;
-        const n=Math.ceil(l/3);
+        // Clip to the tile before subdivision so segments meet across seams.
+        let start=0,end=1;
+        for(const [pos,delta,min] of [[x,dx,x0],[z,dz,z0]]){
+          if(!delta){if(pos<min||pos>=min+span)end=0;continue}
+          const lo=(min-pos)/delta,hi=(min+span-pos)/delta;
+          start=Math.max(start,Math.min(lo,hi));end=Math.min(end,Math.max(lo,hi));
+        }
+        if((end-start)*l<.01)continue;
+        const n=Math.ceil((end-start)*l/3),dt=(end-start)/n;
         for(let j=0;j<n;j++){
-          const u=x+dx*(j+.5)/n,v=z+dz*(j+.5)/n;
-          if(!campus(u,v)&&owns(u,v))at(u,v).roads.push([u,v,dx/n,dz/n,width,j===0,j===n-1]);
+          const t=start+(j+.5)*dt,u=x+dx*t,v=z+dz*t;
+          if(!campus(u,v)&&owns(u,v))at(u,v).roads.push([u,v,dx*dt,dz*dt,width,j===0,j===n-1]);
         }
       }
     }
   });
   for(const place of places){
-    const {x,z,kind,sub,name}=place;
+    const {x,z,kind,style:sub,name}=place;
     const i=Math.floor(x/cell),j=Math.floor(z/cell);
     for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
       const data=cells.get(a+','+b);if(!data)continue;
@@ -85,12 +105,30 @@ function parse(buf,x0,z0,span,inside){
       }
       for(const h of data.houses){
         if(h.kind||!inside(x,z,h.rim[0])||h.rim.slice(1).some(r=>inside(x,z,r)))continue;
-        h.kind=kind==='fast_food'?'restaurant':kind;
-        h.style=sub;h.name=name;
+        h.kind=kind;h.style=sub;h.name=name;
       }
     }
   }
-  if(vegetation.length){
+  // An individual mapped place beats building metadata, which in turn
+  // beats the broader parcel. Avoid treating sheds as whole institutions.
+  for(const data of cells.values())for(const h of data.houses){
+    if(!h.kind&&h.category)Object.assign(h,h.category);
+    delete h.category;
+  }
+  for(const {u,v,r,t,paths,info} of districts){
+    for(let i=u;i<=v;i++)for(let j=r;j<=t;j++){
+      const data=cells.get(i+','+j);if(!data)continue;
+      for(const h of data.houses){
+        if(h.kind||h.size<160)continue;
+        let within=false;
+        for(const ring of paths)if(inside(h.x,h.z,ring))within=!within;
+        if(within)Object.assign(h,info);
+      }
+    }
+  }
+  infill({cells,places,at,owns,campus,x0,z0,span,clearings,routes,vegetation});
+  characterize(cells,names);
+  if(vegetation.length||routes.length){
     const mask=document.createElement('canvas'),side=Math.ceil(span/2);
     mask.width=mask.height=side;
     const ctx=mask.getContext('2d',{willReadFrequently:true});
@@ -108,6 +146,22 @@ function parse(buf,x0,z0,span,inside){
     vegetation.sort((a,b)=>a.shade.localeCompare(b.shade)).forEach(shape);
     clearings.forEach(shape);routes.forEach(shape);
     const pixels=ctx.getImageData(0,0,side,side).data;
+    // Sample verges outside the street mask, never across a junction,
+    // footprint, water boundary or mapped grove. Stagger both sides.
+    const occupied=new Set();
+    for(const data of cells.values())for(const [x,z,dx,dz,w] of data.roads){
+      if(w<7||w>12)continue;
+      const length=Math.hypot(dx,dz);
+      for(const sign of [-1,1]){
+        const d=sign*(w*.5+3.6)/length,u=x+dz*d,v=z-dx*d;
+        const a=Math.floor((u-x0)/2),b=Math.floor((v-z0)/2);
+        if(a<1||b<1||a>=side-1||b>=side-1||campus(u,v))continue;
+        const i=Math.floor(u/12),j=Math.floor(v/12),k=i+','+j;
+        if(occupied.has(k)||pixels[4*(b*side+a)+3]||Math.abs(Math.sin(i*17+j*31))<.48)continue;
+        if(Math.abs(u-i*12-6)>4.5||Math.abs(v-j*12-6)>4.5)continue;
+        occupied.add(k);at(u,v).trees.push([u,v,'street']);
+      }
+    }
     const random=n=>{const v=Math.sin(n)*43758.5453;return v-Math.floor(v)};
     for(let i=0;i<side;i+=6)for(let j=0;j<side;j+=6){
       const seed=(i+x0)*.72+(j+z0)*41.37;
@@ -117,14 +171,14 @@ function parse(buf,x0,z0,span,inside){
       const coverage=pixels[4*(Math.floor(b)*side+Math.floor(a))];
       if(!coverage)continue;
       const chance=coverage>200?.87:.28+.21*Math.sin(x/38)*Math.cos(z/33);
-      if(random(seed+8)<chance)at(x,z).trees.push([x,z]);
+      if(random(seed+8)<chance)at(x,z).trees.push([x,z,coverage>240?'wood':coverage>201?'scrub':coverage>180?'garden':coverage>160?'orchard':'park']);
     }
   }
   return {cells,names};
 }
 export function streets(scene,ground,inside,build,refresh,frame){
   const tiles=new Map(),blocks=new Map();
-  let generation=0,template,last='',version=0,dirty=true,retry=0;
+  let flora=new Set(),generation=0,template,last='',version=0,dirty=true,retry=0;
   async function fetchTile(i,j,t){
     try{
       template??=fetch('https://tiles.openfreemap.org/planet').then(r=>r.json()).then(d=>{
@@ -176,8 +230,8 @@ export function streets(scene,ground,inside,build,refresh,frame){
     for(const k of wanted){
       const parts=[...tiles.values()].map(t=>t.data?.cells.get(k)).filter(Boolean);
       const old=blocks.get(k);
-      if(old&&old.parts.length===parts.length&&parts.every((p,i)=>p===old.parts[i]))continue;
-      if(old)remove(k,old);
+      if(old&&(!old.planted||old.flora===flora)&&old.parts.length===parts.length&&parts.every((p,i)=>p===old.parts[i]))continue;
+      if(old&&!parts.length)remove(k,old);
       if(parts.length)pending.push({k,parts});
     }
     pending.sort((u,v)=>dist(u.k)-dist(v.k));
@@ -186,7 +240,8 @@ export function streets(scene,ground,inside,build,refresh,frame){
     if(pending.length){
       const {k,parts}=pending[0],group=new T.Group(),houses=parts.flatMap(p=>p.houses);
       build(group,houses,parts.flatMap(p=>p.roads),parts.flatMap(p=>p.trees),parts.flatMap(p=>p.sites));
-      blocks.set(k,{group,houses,parts});generation++;scene.add(group);
+      if(blocks.has(k))remove(k,blocks.get(k));
+      blocks.set(k,{group,houses,parts,flora,planted:parts.some(p=>p.trees.length)});generation++;scene.add(group);
       dirty=pending.length>1;
       if(dirty)refresh();
     }
@@ -214,6 +269,10 @@ export function streets(scene,ground,inside,build,refresh,frame){
   }
   function nearestRoad(x,z,limit=50){
     let best=null;
+    if(campus(x,z))for(const [u,v] of api.campusLanes||[]){
+      const d=Math.hypot(x-u,z-v);
+      if(d<limit&&!blocked(u,v)){best=[u,v];limit=d}
+    }
     for(const b of blocks.values())for(const part of b.parts)for(const [u,v] of part.roads){
       const d=Math.hypot(x-u,z-v);
       if(d<limit&&!blocked(u,v)){best=[u,v];limit=d}
@@ -223,7 +282,11 @@ export function streets(scene,ground,inside,build,refresh,frame){
   function near(x,z,r,visit){
     for(const b of blocks.values())b.group.userData.climb?.near(x,z,r,visit);
   }
-  return {near,follow,blocked,reset,nearestRoad,names,draw,get generation(){return generation},get pending(){return dirty}};
+  const api={get flora(){return flora},planting(next){
+    if(next.size===flora.size&&[...next].every(v=>flora.has(v)))return;
+    flora=next;dirty=true;
+  },near,follow,blocked,reset,nearestRoad,names,draw,get generation(){return generation},get pending(){return dirty}};
+  return api;
 }
 
 export function footprint(h,ground){

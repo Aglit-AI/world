@@ -1,0 +1,75 @@
+import * as T from 'three';
+
+// Work from local patterns, never a list of cities. Nearby street names
+// describe historic lanes even where individual buildings are unmapped.
+export function characterize(cells,names){
+  let han=0,kana=0;
+  const old=[],grid=[];
+  for(const [name,x,z] of names){
+    if(/[\u3400-\u9fff]/u.test(name))han++;
+    if(/[\u3040-\u30ff]/u.test(name))kana++;
+    if(/胡同|四合院|牌楼|宮殿|宫殿|故宫|王府|古街|古城|寺庙|古迹|古蹟|hutong/i.test(name))old.push([x,z]);
+    if(/\b(?:avenue|broadway|\d+(?:th|st|nd|rd) street)\b/i.test(name))grid.push([x,z]);
+  }
+  const localScript=han>8&&han>names.length*.32;
+  for(const [key,data] of cells){
+    const [i,j]=key.split(',').map(Number);
+    let high=0,total=0;
+    for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++){
+      const group=cells.get(u+','+v);
+      if(group)for(const b of group.houses){total++;if(b.height>=24)high++}
+    }
+    const dense=high>=6&&high>=total*.23;
+    const near=(dots,r)=>dots.some(([x,z])=>(x-i*128-64)**2+(z-j*128-64)**2<r*r);
+    const lanes=localScript&&near(old,205);
+    const avenue=near(grid,350);
+    for(const h of data.houses){
+      const name=h.name||'';
+      const historic=localScript&&/寺$|道观$|神社$|大殿$|宫$|皇庙$|佛堂$/.test(name);
+      if(historic&&!h.kind){h.kind='place_of_worship';h.style='traditional'}
+      const low=h.height<15&&!['industry','clinic','station'].includes(h.kind);
+      const hall=historic||localScript&&h.kind==='place_of_worship'&&['buddhist','taoist','shinto','traditional'].includes(h.style);
+      const lane=low&&localScript&&(lanes||h.rim.length>1||h.size<255&&!dense);
+      const row=!localScript&&avenue&&h.height<29&&h.size<750;
+      if(hall||lane)h.design=hall?'hall':kana>han*.12?'timber':'court';
+      else if(row)h.design='brick';
+      else if(h.height>28||dense&&h.height>16)h.design=avenue&&h.height<70?'masonry':'glass';
+      else if(dense||localScript)h.design='urban';
+    }
+  }
+}
+
+const schemes={
+  court:[['#a69e90','#c1b7a6','#938e88'],'#465267','#903e30'],
+  timber:[['#dfd0b7','#f0debf','#c69770'],'#394663','#5c3a32'],
+  hall:[['#bc4336','#aa4234','#c65539'],'#df9e39','#762e2e'],
+  brick:[['#a05747','#975140','#b57455'],'#514353','#5d3940'],
+  masonry:[['#b99c86','#c7b5a1','#d2bea0'],'#514c57','#7d6358'],
+  glass:[['#7193ac','#709a9d','#587591'],'#374c62','#37526a'],
+  urban:[['#d6cbbd','#dec5af','#d3d6cd'],'#657480','#63677a']
+};
+export function palette(b,style){
+  const s=schemes[b.design];if(!s)return {};
+  return {coat:b.colour||s[0][style%3],tile:s[1],frame:s[2],
+    mode:b.design==='hall'?'temple':['court','timber'].includes(b.design)?'simple':'flat'};
+}
+
+// A tiled sheet per facade keeps skyscrapers affordable. Pane lighting is
+// baked into a repeating pattern with mipmaps, not thousands of small boxes.
+export function towerPaint(stone){
+  const c=document.createElement('canvas');c.width=c.height=512;
+  const ctx=c.getContext('2d');
+  ctx.fillStyle=stone?'#c8ad94':'#405264';ctx.fillRect(0,0,512,512);
+  for(let i=0;i<8;i++)for(let j=0;j<8;j++){
+    const x=i*64,y=j*64,w=stone?39:57;
+    const lit=(i*37+j*97+i*j*13)%17<3;
+    const grad=ctx.createLinearGradient(0,y,0,y+56);
+    grad.addColorStop(0,lit?'#d79458':stone?'#394259':'#426581');
+    grad.addColorStop(1,lit?'#ffe2a3':stone?'#6b7d90':'#8fb7c6');
+    ctx.fillStyle=grad;ctx.fillRect(x+(64-w)/2,y+5,w,46);
+    ctx.fillStyle=stone?'#eed3b8':'#a4bcc0';ctx.fillRect(x,y+52,64,3);
+    ctx.fillStyle=stone?'#745951':'#34475c';ctx.fillRect(x+31,y+5,2,46);
+  }
+  const map=new T.CanvasTexture(c);map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;
+  return new T.MeshToonMaterial({map,side:T.DoubleSide});
+}

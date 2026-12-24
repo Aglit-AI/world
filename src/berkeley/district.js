@@ -1,3 +1,8 @@
+import {shopSigns} from './signs.js';
+import {plant} from './plants.js';
+import {palette,towerPaint} from './architecture.js';
+import {decorate} from './details.js';
+import {pave} from './pavement.js';
 import {recreation,frontage,storefront} from './amenities.js';
 import {box as climbBox,createStore} from '../climb/solids.js';
 import {projection} from './projection.js';
@@ -30,13 +35,30 @@ const city=new T.Group();world.add(city);
 const frames=[VILLAGE.roof[0],VILLAGE.roof2[0],VILLAGE.roof3[0],'#bf6456'];
 const wood='#704459',dark='#423351',gold=VILLAGE.brass[0];
 const lightWindows=new T.MeshBasicMaterial({color:LANTERN,fog:true});
+// One mipmapped pane replaces overlapping glass, frames and crossbars.
+function windowPaint(lit){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle=lit?'#61435a':'#433a55';ctx.fillRect(0,0,128,128);
+  const glass=ctx.createLinearGradient(0,6,0,122);
+  glass.addColorStop(0,lit?'#f8ac62':'#364666');
+  glass.addColorStop(1,lit?'#ffe4ab':'#86abc0');
+  ctx.fillStyle=glass;
+  for(const x of [7,67]){
+    ctx.fillRect(x,7,54,36);ctx.fillRect(x,49,54,72);
+    ctx.fillStyle='rgba(255,248,221,.22)';ctx.fillRect(x,49,3,72);ctx.fillStyle=glass;
+  }
+  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+  return lit?new T.MeshBasicMaterial({map}):new T.MeshToonMaterial({map});
+}
+const warm=windowPaint(true),cool=windowPaint(false);
 
 let seed=103;const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
 const colors=new Map();function color(c){if(!colors.has(c))colors.set(c,new T.Color(c));return colors.get(c)}
 const bins=new Map();
 function group(x,z){
   const id=Math.floor(x/115)+','+Math.floor(z/115);
-  if(!bins.has(id))bins.set(id,{v:[],c:[],boxes:[],lights:[],trim:[]});
+  if(!bins.has(id))bins.set(id,{v:[],c:[],boxes:[],lights:[],trim:[],warm:[],cool:[],glass:{v:[],uv:[]},masonry:{v:[],uv:[]}});
   return bins.get(id);
 }
 let g=group(0,0);
@@ -60,21 +82,22 @@ for(const b of source){
   const pref=index<0?defaults:styles[index];
   seed=103+(index>=0?index+1:Math.round(b.x*5+b.z))*7919;
   const automatic=index<0?(b.height>17?'flat':'guild'):((index+1)%7===0?'spire':'guild');
+  const look=palette(b,Math.floor(Math.abs(Math.sin(b.x*1.3+b.z))*4));
   const shrine=b.kind==='place_of_worship';
   const temple=shrine&&['buddhist','shinto','taoist'].includes(b.style);
   const civic=['library','museum','school'].includes(b.kind);
-  const shop=b.kind==='cafe'||b.kind==='restaurant';
-  const mode=temple?'temple':shrine&&b.style==='christian'?'spire':civic?'flat':pref.design==='auto'?automatic:pref.design;
+  const shop=['cafe','restaurant','market'].includes(b.kind);
+  const mode=look.mode|| (temple?'temple':shrine&&b.style==='christian'?'spire':civic?'flat':pref.design==='auto'?automatic:pref.design);
   g=group(b.x,b.z);
   const {points:q,faces:f,rim,eave,base}=b;
   const rise=eave-base, tall=rise>30, levels=Math.max(1,Math.round(rise/3.85));
   const guild=rise>14 && b.pitched,style=Math.floor(rand()*4);
-  const coat=temple?'#f3d195':civic?'#d7c9ae':shrine?'#f8e9cf':b.profile?PAPER:tall?'#b5c4d5':guild?'#ffdfa5':[VILLAGE.plaster[0],'#ffd1a4','#f3e5cf','#eaa881'][style];
-  const tile=temple?'#326569':shrine?'#535577':pref.tiles||(b.profile?'#337b96':tall?'#515785':frames[style]),trim=PAPER;
-  const frame=tall?'#494569':guild?wood:'#795369';
+  const coat=look.coat||b.colour||(temple?'#f3d195':civic?'#d7c9ae':shrine?'#f8e9cf':b.profile?PAPER:tall?'#b5c4d5':guild?'#ffdfa5':[VILLAGE.plaster[0],'#ffd1a4','#f3e5cf','#eaa881'][style]);
+  const tile=look.tile||(temple?'#326569':shrine?'#535577':pref.tiles||(b.profile?'#337b96':tall?'#515785':frames[style])),trim=PAPER;
+  const frame=look.frame||(tall?'#494569':guild?wood:'#795369');
   const cap=b.profile?Math.max(b.profile[3]+3,Math.min(...q.filter((_,i)=>i%3===1))):eave;
   const point=i=>[q[3*i],mode==='scan'?q[3*i+1]:cap,q[3*i+2]];
-  if(mode!=='scan')roofs.fit(b,cap,tile,mode,pref.pitch/100);
+  if(mode!=='scan')roofs.fit(b,cap,tile,mode,pref.pitch/100*(mode==='simple'?.62:1));
   for(let i=0;i<f.length;i+=3)tri(point(f[i]),point(f[i+1]),point(f[i+2]),tile);
   if(offset){
     const store=parent.userData.climb??=createStore();
@@ -109,6 +132,7 @@ for(const b of source){
     }
   }
   if(shop&&b.front)storefront(b,{ground,box,put:roofs.put,quad});
+  if(b.kind&&b.front)decorate(b,{ground,box,quad});
   if(temple)for(const r of b.ridges||[]){
     if(r.width>6)box(r.x,cap+r.rise*.29,r.z,r.width*.53,r.rise*.54,r.length*.72,r.yaw,'#b94936');
   }
@@ -197,6 +221,35 @@ for(const b of source){
         }
         for(let n=0;n<3;n++)at(d,y+.09*n,6.3-n*.4,.14,'#c1abc1',4.9-n*.79);
       }
+      if((b.design==='glass'||b.design==='masonry')&&height>9){
+        const sheet=g[b.design],nx=(v-z)/l,nz=(x-u)/l;
+        const pt=(t,y)=>[x+(u-x)*t+nx*.11,y,z+(v-z)*t+nz*.11];
+        const bottom=base+3.95,top=wall-.82;
+        const a=pt(.01,bottom),b0=pt(.99,bottom),c=pt(.99,top),d=pt(.01,top);
+        const w=cols/8,h=Math.max(1,levels-1)/8;
+        sheet.v.push(...a,...b0,...c,...a,...c,...d);
+        sheet.uv.push(0,0,w,0,w,h,0,0,w,h,0,h);
+        at(l/2,bottom,l+.38,.39,trim,.87);
+        if(l>6)for(let j=0;j<=cols;j+=3)at(l*j/cols,(bottom+top)/2,.27,top-bottom,frame,.46);
+        if(!storeSide&&!entry)at(l/2,base+2,l*.87,2.8,'#44607b',.48);
+        return;
+      }
+      if(['court','hall','timber'].includes(b.design)&&l>4){
+        at(l/2,wall-.62,l+.6,.18,frame,1.27);
+        for(const side of [.08,.92]){
+          at(l*side,base+height*.5,.28,height,frame,.64);
+          at(l*side,wall-.87,.65,.4,b.design==='hall'?gold:frame,.88);
+        }
+      }
+      if(b.design==='brick'&&l>5){
+        at(l/2,wall-.23,l+.55,.32,'#e1bb94',1.25);
+        for(let level=1;level<levels;level++){
+          const h=base+level*rise/levels;
+          at(l*.42,h,3.2,.13,dark,1.85);
+          at(l*.42,h+.88,3.2,.09,dark,1.85);
+          for(let k=0;k<7;k++)at(l*.42-1.5+k*.5,h+.44,.065,.9,dark,1.84);
+        }
+      }
       if(!tall && l>5)for(let k=1;k<cols;k+=guild?1:2)at(step*k,base+height/2,.18,height,frame,.43);
       for(let j=0;j<levels;j++){
         const y=base+(j+.53)*rise/levels;
@@ -209,12 +262,10 @@ for(const b of source){
         for(let k=0;k<cols;k++){
           const pos=step*(k+.5),w=Math.min(step*(tall?.76:.53),2.6);
           if(entry && !j && Math.abs(pos-l/2)<3)continue;
-          const glass=rand()<.18?LANTERN:rand()<.5?'#465985':'#527ca1';
-          at(pos,y,w+.24,2.18,dark,.29);
-          at(pos,y,w,1.93,glass,.34);
-          at(pos,y+.27,w,.1,trim,.41);
+          const lit=rand()<.18;
+          if(!lit)rand(); // Keep the original seeded sequence across block reloads.
+          (lit?g.warm:g.cool).push([x+(u-x)*pos/l,y,z+(v-z)*pos/l,w+.24,2.18,.34,yaw]);
           if(!tall){
-            at(pos,y,.105,1.96,frame,.39);
             at(pos,y-1.08,w+.48,.21,trim,.67);
             at(pos,y+1.12,w+.53,.24,tile,.81);
             if(j===1 && k%4===1 && l>8){
@@ -231,18 +282,26 @@ roofs.flush(parent);
 }
 const showGround=landscape(city,data,surface,roofs,rand,offset,()=>({roads,outer}));
 const m=new T.MeshToonMaterial({side:T.DoubleSide,vertexColors:true}),paint=new T.MeshToonMaterial();
+const panels={glass:towerPaint(false),masonry:towerPaint(true)};
 const cube=new T.BoxGeometry(),dummy=new T.Object3D();
 function bake(parent){
 function add(mesh){mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh)}
 for(const batch of bins.values()){
+  for(const key of ['glass','masonry']){
+    const {v,uv}=batch[key];if(!v.length)continue;
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(v,3));
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
+    add(new T.Mesh(geo,panels[key]));
+  }
   if(batch.v.length){
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(batch.v,3));geo.setAttribute('color',new T.Float32BufferAttribute(batch.c,3));geo.computeVertexNormals();add(new T.Mesh(geo,m));
   }
-  for(const [rows,geom] of [[batch.boxes,cube],[batch.trim,cube],[batch.lights,cube]]){
+  for(const [rows,material] of [[batch.boxes,paint],[batch.trim,paint],[batch.lights,lightWindows],[batch.warm,warm],[batch.cool,cool]]){
     if(!rows.length)continue;
-    const mesh=new T.InstancedMesh(geom,rows===batch.lights?lightWindows:paint,rows.length);
-    rows.forEach(([x,y,z,w,h,d,r,c],i)=>{dummy.position.set(x,y,z);dummy.rotation.y=r;dummy.scale.set(w,h,d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);if(rows!==batch.lights)mesh.setColorAt(i,color(c))});
+    const mesh=new T.InstancedMesh(cube,material,rows.length);
+    rows.forEach(([x,y,z,w,h,d,r,c],i)=>{dummy.position.set(x,y,z);dummy.rotation.y=r;dummy.scale.set(w,h,d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);if(material===paint)mesh.setColorAt(i,color(c))});
     add(mesh);
   }
 }
@@ -279,23 +338,25 @@ function block(parent,houses,roads,trees,sites){
    g=group(site.x,site.z);
    recreation(site,{box,quad,put:roofs.put,ground,inside});
  }
- for(const b of houses)if(b.kind==='cafe'||b.kind==='restaurant')b.front=frontage(b,roads);
+ for(const b of houses)if(b.kind)b.front=frontage(b,roads);
+ shopSigns(parent,houses,ground);
  for(const [x,z,dx,dz,w,joint,endJoint] of roads){
    g=group(x,z);
    const l=Math.hypot(dx,dz),h=w*.5,road=w>=9?'#807a89':w>=5?'#9f9399':'#e1be8c';
+   const grade=.065+w*.003;
    function edge(t,d){
      const a=x+dx*t+dz*d/l,b=z+dz*t-dx*d/l;
-     return [a,ground(a,b)+.055+w*.002,b];
+     return [a,ground(a,b)+grade,b];
    }
    // Give shoulders a continuous margin. Split broad roads across the slope.
    const count=Math.ceil(w/2.5);
    for(let i=0;i<count;i++){
      const a=i*w/count-h,b=(i+1)*w/count-h;
-     quad(edge(-.51,a),edge(-.51,b),edge(.51,b),edge(.51,a),road);
+     pave([edge(-.51,a),edge(-.51,b),edge(.51,b),edge(.51,a)],grade,road,ground,tri);
    }
    function band(a,b,from,to,color,lift){
      const pt=(s,t)=>{const p=edge(s,t);p[1]+=lift;return p};
-     quad(pt(from,a),pt(from,b),pt(to,b),pt(to,a),color);
+     pave([pt(from,a),pt(from,b),pt(to,b),pt(to,a)],grade+lift,color,ground,tri);
    }
    if(w>=7){
      for(const sign of [-1,1]){
@@ -309,13 +370,14 @@ function block(parent,houses,roads,trees,sites){
      if(t<0?!joint:!endJoint)continue;
      const rim=i=>edge(t+Math.cos(i*Math.PI/6)*h/l,Math.sin(i*Math.PI/6)*h);
      const middle=edge(t,0);
-     for(let i=0;i<12;i++)tri(middle,rim(i),rim(i+1),road);
+     for(let i=0;i<12;i++)pave([middle,rim(i),rim(i+1)],grade,road,ground,tri);
    }
  }
- for(const [x,z] of trees){
-   const n=Math.abs(Math.sin(x*3.1+z*1.6)),size=.76+.57*n;
-   roofs.put(n>.65?'tree_round_b':'tree_round_a',x,ground(x,z)-.15,z,x,size,size,size,n<.12?'#fba6ba':n<.5?'#63b567':'#a8ca55');
-   if(n>.64)roofs.put(n>.7?'bush_flowers':'bush',x+1,ground(x+1,z),z,z,.85,.85,.85,'#7db449');
+ const kit={ground,box,tri,quad,put:roofs.put};
+ for(const [x,z,habitat] of trees){
+   g=group(x,z);
+   const n=Math.abs(Math.sin(x*3.1+z*1.6));
+   plant(x,z,n,.76+.57*n,habitat,roads.flora,kit);
  }
  buildings(houses.map(h=>footprint(h,ground)),parent);bake(parent);
 }

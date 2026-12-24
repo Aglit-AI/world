@@ -4,6 +4,16 @@ import {G} from '../core.js';
 import {fauna} from './fauna.js';
 import {sfxOut} from '../audio.js';
 const buffers=new Map();
+const floraPatterns={
+  banana:/^Musa |\bbanana plant\b|\bplantain tree\b/i,
+  palm:/^Phoenix |^Cocos |^Washingtonia |^Sabal |\bpalm\b/i,
+  bamboo:/^Bambusa |^Phyllostachys |\bbamboo\b/i,
+  fern:/fern|^Polystichum |^Pteridium |^Adiantum /i,
+  shrub:/sagebrush|manzanita|azalea|rhododendron|honeysuckle|blackberry|ceanothus|camellia/i,
+  conifer:/\b(pine|fir|cedar|redwood|cypress|spruce|hemlock|juniper)\b/i,
+  broadleaf:/\b(oak|maple|willow|beech|acacia|birch|eucalyptus|poplar|sycamore|cherry|alder|elm|walnut)\b/i,
+  desert:/cactus|yucca|agave|opuntia|saguaro/i
+};
 async function call(kind){
   const mixer=sfxOut();
   if(!mixer||document.hidden||!G.settings.sfx)return;
@@ -38,12 +48,12 @@ export function neighborhood(frame,roads,ground,origin,blocked){
     if(last){
       const [a,b]=last.split(',').map(Number);
       if(Math.hypot(a-lat,b-lon)<.015)return;
-      if(now<queryAt){facts.length=0;animals.clear();request?.abort();last='';return}
+      if(now<queryAt){facts.length=0;animals.clear();roads.planting(new Set());request?.abort();last='';return}
     }
     if(now<queryAt)return;
     last=key;queryAt=now+30000;
     request?.abort();request=new AbortController();
-    const {signal}=request;facts.length=0;animals.clear();
+    const {signal}=request;facts.length=0;animals.clear();roads.planting(new Set());
     const wiki=new URL('https://en.wikipedia.org/w/api.php');
     wiki.search=new URLSearchParams({origin:'*',action:'query',generator:'geosearch',ggscoord:key.replace(',','|'),ggsradius:2200,ggslimit:8,prop:'extracts',exintro:1,explaintext:1,exsentences:1,exlimit:8,format:'json',formatversion:2});
     read(wiki,signal).then(data=>{
@@ -58,12 +68,23 @@ export function neighborhood(frame,roads,ground,origin,blocked){
       setTimeout(async()=>{
         if(signal.aborted)return;
         const url=new URL('https://api.inaturalist.org/v1/observations/species_counts');
-        url.search=new URLSearchParams({lat:a,lng:b,radius:6,quality_grade:'research',iconic_taxa:group,month:new Date().getUTCMonth()+1,per_page:group==='Plantae'?40:24,wild:true});
+        url.search=new URLSearchParams({lat:a,lng:b,radius:6,quality_grade:'research',iconic_taxa:group,month:new Date().getUTCMonth()+1,per_page:group==='Plantae'?100:24,wild:true});
+        // Include cultivated and evergreen plants even outside their flowering season.
+        if(group==='Plantae'){url.searchParams.delete('month');url.searchParams.delete('wild');url.searchParams.set('quality_grade','research,needs_id')}
         try{
           const data=await read(url,signal);
           if(signal.aborted)return;
           const species=data.results.map(r=>r.taxon).filter(t=>t.rank==='species'&&t.preferred_common_name&&!t.extinct);
-          const subset=group==='Plantae'?species.filter(t=>/oak|pine|fir|cedar|maple|eucalyptus|redwood|cypress|willow|birch|palm|poplar|sycamore|spruce|beech|acacia|cherry|hemlock|alder|elm|walnut/i.test(t.preferred_common_name)):species;
+          let subset=species;
+          if(group==='Plantae'){
+            const flora=new Set();
+            subset=species.filter(t=>{
+              const key=Object.keys(floraPatterns).find(k=>floraPatterns[k].test(t.name+' '+t.preferred_common_name));
+              if(key)flora.add(key);
+              return key;
+            });
+            roads.planting(flora);
+          }
           if(subset.length)animals.set(group,subset);
         }catch{}
       },i*1300);
@@ -117,11 +138,11 @@ export function neighborhood(frame,roads,ground,origin,blocked){
     const options=facts.slice();
     for(const list of animals.values()){
       const t=list[(seed+index)%list.length];
-      options.push({text:'People have recorded '+t.preferred_common_name+' ('+t.name+') around here this time of year.',title:'iNaturalist observations',url:'https://www.inaturalist.org/taxa/'+t.id});
+      options.push({text:'People have recorded '+t.preferred_common_name+' ('+t.name+') around here.',title:'iNaturalist observations',url:'https://www.inaturalist.org/taxa/'+t.id});
     }
     if(!options.length)return;
     source=options[(hash(npc.id)+seed+index++)%options.length];
     return source.text;
   }
-  return {follow,fact,get source(){return source},reset(){wildlife.reset();request?.abort();facts.length=0;animals.clear();last='';next=0}};
+  return {follow,fact,get source(){return source},reset(){wildlife.reset();request?.abort();facts.length=0;animals.clear();roads.planting(new Set());last='';next=0}};
 }

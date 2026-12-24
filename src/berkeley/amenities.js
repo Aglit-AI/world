@@ -102,7 +102,7 @@ export function storefront(b,{ground,box,put,quad}){
   if(h<2.45)return;
   const point=(u,v,d)=>[a+nz*u+nx*d,y+v,c-nx*u+nz*d];
   const piece=(u,v,d,width,height,depth,color)=>box(...point(u,v,d),width,height,depth,yaw,color);
-  const cafe=b.kind==='cafe',tint=cafe?'#277b70':b.kind==='restaurant'?'#bb423e':'#495d91';
+  const bakery=['bakery','pastry','confectionery'].includes(b.style),cafe=b.kind==='cafe',tint=bakery?'#b87330':cafe?'#277b70':b.kind==='restaurant'?'#bb423e':'#495d91';
   const cream='#fff0c6',wood='#5f3940';
   piece(0,h*.47,.38,w,h*.94,.25,wood);
   piece(0,h*.48,.54,w-.24,h*.82,.13,'#ffc773');
@@ -126,7 +126,11 @@ export function storefront(b,{ground,box,put,quad}){
   const u=w*.36;
   piece(u,h+.11,1.12,.11,.1,2,wood);
   piece(u,h-.25,1.98,.95,.68,.12,tint);
-  if(cafe){
+  if(bakery){
+    piece(u,h-.29,2.06,.6,.21,.05,cream);
+    piece(u,h-.15,2.06,.43,.09,.05,cream);
+    for(const k of [-1,0,1])piece(u+k*.13,h-.2,2.11,.04,.11,.035,tint);
+  }else if(cafe){
     piece(u,h-.27,2.06,.38,.25,.05,cream);
     piece(u+.22,h-.23,2.06,.13,.12,.05,cream);
     piece(u,h-.45,2.06,.56,.045,.05,cream);
