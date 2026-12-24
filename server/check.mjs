@@ -23,7 +23,7 @@ const part = (name) => console.log('\n' + name + '  (' + ((performance.now() - T
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 async function until(fn, ms = 3000) { const end = performance.now() + ms; for (;;) { const v = fn(); if (v) return v; if (performance.now() > end) return null; await wait(15); } }
 
-const s = await serve({ port: PORT }), hub = s.coop.hub;
+const s = await serve({ accountOf: req => req.socket.remotePort, chatCheck: () => () => true, port: PORT }), hub = s.coop.hub;
 console.log('server on ' + s.urls[0] + ' pid ' + process.pid);
 
 // ---- a scripted player ----------------------------------------------------------------------------------------------------
@@ -62,7 +62,7 @@ class Bot {
   got(t, f = () => true) { return this.log.find((m) => m.t === t && f(m)); }
   async enter(msg) {
     await this.dial();
-    this.send({ v: PROTOCOL, name: this.name, prof: this.prof, open: this.open, hero: 'sorrel', x: -18, z: 312, ...msg });
+    this.send({ v: PROTOCOL, chatOn: true, name: this.name, prof: this.prof, open: this.open, hero: 'sorrel', x: -18, z: 312, ...msg });
     const r = await until(() => this.got('welcome') || this.got('no'));
     if (r && r.t === 'welcome') this.live();
     return r;

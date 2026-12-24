@@ -7,7 +7,7 @@ import { heightAt, makeRng } from '../src/core.js';
 import { PROTOCOL, NET, CODE_ALPHABET, HEROES_NET, ELEMENTS_NET, HIT_KINDS, REACTIONS_NET, ACTION_KINDS, ENEMY_STATES, PLAYER_STATES, EMOTES,
   HIT, PF, LIFT_TIME, EF, NO_TARGET, decodeState, encodeSnapshot, cleanText, cleanCode } from '../src/net/protocol.js';
 import { C, data, enemyDef, enemyStats, CHAIN_MAX, MOVE, HIT_RATE, POISE_MAX, own, isInt, isNum, readProfile, hitCap, statusCap, enemySpeed, summonOf } from './rules.mjs';
-import { readChannel, atWorldLimit, safeName, reportsEnough, foldName, freeBase } from './worlds.mjs';
+import { PUBLIC_CHANNELS, readChannel, atWorldLimit, safeName, reportsEnough, foldName, freeBase } from './worlds.mjs';
 import { netKey } from './addr.mjs';
 import { PHRASES } from '../src/net/protocol.js';
 import { advance } from '../src/daylight/clock.js';
@@ -105,7 +105,7 @@ class Player {
     this.down = new Bucket(MOVE.down, MOVE.down * MOVE.hold + MOVE.downBurst, now);
     this.used = HERO_IDS.map(() => Object.create(null)); this.lastAct = -1e9; this.acts = new Bucket(5, 10, now);
     this.known = new Set(); this.sent = new Map(); this.fix = new Set(); this.owed = [];
-    this.statusB = new Bucket(20, 48, now); this.partyB = new Bucket(0.4, 5, now); this.chatB = new Bucket(0.5, 5, now); this.near = new Set(); this.shush = new Set(); this.ears = true; this.emoteB = new Bucket(0.7, 3, now);
+    this.statusB = new Bucket(20, 48, now); this.partyB = new Bucket(0.4, 5, now); this.chatB = new Bucket(0.5, 5, now); this.near = new Set(); this.shush = new Set(); this.ears = false; this.emoteB = new Bucket(0.7, 3, now);
     this.tpB = new Bucket(1, 4, now); this.callB = new Bucket(0.5, 3, now); this.profB = new Bucket(2, 8, now); this.pingB = new Bucket(2, 5, now); this.helpB = new Bucket(1, 4, now);
   }
   get here() { return this.link !== null; }
@@ -549,6 +549,7 @@ function sitDown(link, room, m, now, mate = null) {
   if (!prof) { link.hub.tidy(room); return bad(link, 'profile'); }
   const p = room.seatFor(link.hub.publicName(link, m.name), now);
   if (!p) return link.no('full', 'That room already has ' + NET.MAX_PLAYERS + ' players.');
+  p.ears = m.chatOn === true && canChat(link);
   if (mate && !mate.gone) p.band = mate.band;
   p.prof = prof; p.open = readOpen(m.open); p.need = readNeed(m.need, p);
   Object.assign(p, readPlace(m)); keepSafe(p, true);
@@ -563,7 +564,17 @@ function sitDown(link, room, m, now, mate = null) {
 SAY.any = (link, _p, _r, m, now) => {
   const hub = link.hub;
   if (!hub.tries(link.ip, now)) return slowDown(link, 'Too many tries. Wait a moment.');
-  const channel = readChannel(m.channel);
+  let channel = readChannel(m.channel);
+  // Automatic arrival prefers the first available public channel. Fixed
+  // invitations and explicit channel choices must never silently move.
+  if (m.channel === undefined) {
+    for (; channel <= PUBLIC_CHANNELS; channel++) {
+      const current = hub.channels.get(channel);
+      if (!current || (!current.shut && current.players.includes(null) &&
+          !current.barredNow(link.ip,now) && !atWorldLimit(current,link.ip))) break;
+    }
+    if (channel > PUBLIC_CHANNELS) return link.no('busy','All public channels are full.');
+  }
   if (channel === null) return link.no('channel', 'Choose a channel from 1 to 50 or enter a valid invitation code.');
   let room = hub.channels.get(channel);
   if (room) {
@@ -685,6 +696,7 @@ const canChat = link => !!link?.account && link.chatCheck?.() === true;
 const denyChat = link => link.send({t:'no',code:'chat',m:'Sign in to Aglit to chat.'});
 SAY.chat = (link, p, room, m, now) => {
   if (!canChat(link)) return denyChat(link);
+  if (!p.ears) return link.send({t:'no',code:'chat',m:'Turn on chat before sending.'});
   const text = cleanText(m.m, NET.CHAT_MAX);
   if (typeof m.m !== 'string') return bad(link, 'chat');
   if (!p.chatB.take(1, now)) { link.trouble(1, 'chat rate'); return link.send({ t: 'no', code: 'chat', m: 'You are sending messages too fast.' }); }
@@ -699,7 +711,7 @@ SAY.chat = (link, p, room, m, now) => {
   if (rec.talk.print === mark && now - rec.talk.at < SAME_MS) return no('You just said that.');
   const secret = !room.world || typeof room.channel === 'string';
   const to = (friends ? [...room.present()].filter((q) => q !== p && q.band === p.band) : secret ? [...room.present()].filter(q => q !== p) : (housemates(room, p) || nearby(room, p, flat)).filter((q) => q.ears))
-    .filter((q) => canChat(q.link) && !q.shush.has(p.slot) && (q.ip === p.ip || !link.hub.mutes.has(q.ip, p.ip, now)));
+    .filter((q) => q.ears && canChat(q.link) && !q.shush.has(p.slot) && (q.ip === p.ip || !link.hub.mutes.has(q.ip, p.ip, now)));
   if (!to.length && (!secret || friends)) return no(friends ? 'None of your friends are here. Send them the invite link.' : 'Nobody is near enough to hear you.');
   rec.talk.print = mark; rec.talk.at = now;
   const s = JSON.stringify({ t: 'chat', p: p.slot, m: seen.text, w: friends ? 'friends' : secret ? 'channel' : 'near' });
@@ -716,13 +728,15 @@ SAY.hush = (link, p, room, m, now) => {
   return undefined;
 };
 /** Nearby chat on or off for this player: when off, strangers' words are not sent here at all. */
-SAY.ears = (link, p, room, m, now) => { if (p.helpB.take(0.25, now)) p.ears = !!m.on; };
+SAY.ears = (link, p, room, m, now) => { if (!m.on) p.ears = false;
+  else if (canChat(link) && p.helpB.take(0.25, now)) p.ears = true; };
 /** A ready-made phrase: everybody in the room may read these, the client puts the words to the id. */
 SAY.say = (link, p, room, m, now) => {
   if (!canChat(link)) return denyChat(link);
+  if (!p.ears) return link.send({t:'no',code:'chat',m:'Turn on chat before sending.'});
   if (!PHRASES.includes(m.id)) return bad(link, 'phrase');
   if (p.emoteB.take(1, now)) for (const q of room.present()) {
-    if (canChat(q.link) && !q.shush.has(p.slot) && (q.ip === p.ip || !link.hub.mutes.has(q.ip,p.ip,now)))
+    if (q.ears && canChat(q.link) && !q.shush.has(p.slot) && (q.ip === p.ip || !link.hub.mutes.has(q.ip,p.ip,now)))
       room.tell(q,{t:'say',p:p.slot,id:m.id});
   }
   return undefined;

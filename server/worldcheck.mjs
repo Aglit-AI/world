@@ -15,7 +15,7 @@ const part = (name) => console.log('\n' + name + '  (' + ((performance.now() - T
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 async function until(fn, ms = 3000) { const end = performance.now() + ms; for (;;) { const v = fn(); if (v) return v; if (performance.now() > end) return null; await wait(15); } }
 
-const LIMITS = { maxLinks: 16, maxPerIp: 4, roomsPerIp: 3, maxRooms: 8 };
+const LIMITS = { accountOf: req => req.socket.remotePort, chatCheck: () => () => true, maxLinks: 16, maxPerIp: 4, roomsPerIp: 3, maxRooms: 8 };
 const server = http.createServer((_q, res) => { res.writeHead(404); res.end(); });
 await new Promise((ok) => server.listen(PORT, '127.0.0.1', ok));
 const last = (q) => String(q.headers['x-forwarded-for'] || '').split(',').pop().trim();
@@ -36,7 +36,7 @@ class Bot {
   async enter(msg = { t: 'any' }) {
     if (!(await this.dial())) return { t: 'refused' };
     this.log = [];
-    this.send({ v: PROTOCOL, name: this.name, prof: [hero('sorrel')], open: [], hero: 'sorrel', x: -18, z: 312, ...msg });
+    this.send({ v: PROTOCOL, chatOn: true, name: this.name, prof: [hero('sorrel')], open: [], hero: 'sorrel', x: -18, z: 312, ...msg });
     return (await until(() => this.got('welcome') || this.got('no'))) || { t: 'silent' };
   }
   bye() { this.send({ t: 'leave' }); try { this.ws.close(); } catch {} all.delete(this); }

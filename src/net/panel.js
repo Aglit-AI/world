@@ -136,8 +136,12 @@ function openTalk() {
   }
   if (!net.live) net.reconnect();
   if (net.live ? !net.canTalk : account.state !== 'in') return chatLocked();
+  if (!net.ears) {
+    if (!window.confirm('Turn on player chat for this session? Other players may be strangers. Never share contact details or your location. You can mute or report players in the multiplayer menu.')) return;
+    net.setEars(true);
+  }
   toggleMoods(false); toggleWords(false); aim(); talk.hidden = false; root.classList.add('chatting'); log.scrollTop = log.scrollHeight; free(); hold(); talk.firstChild.focus(); }
-function toggleWords(v) { const want = typeof v === 'boolean' ? v : phr.hidden; if (want === !phr.hidden) return; phr.hidden = !want || !net.canTalk; if (!phr.hidden) { toggleMoods(false); free(); } hold(); }
+function toggleWords(v) { const want = typeof v === 'boolean' ? v : phr.hidden; if (want === !phr.hidden) return; phr.hidden = !want || !net.canTalk || !net.ears; if (!phr.hidden) { toggleMoods(false); free(); } hold(); }
 /** Say who will hear: people nearby, or friends anywhere. A private room has no choice to make. */
 function aim() {
   // Do not quietly redirect a private draft to nearby strangers when a friend leaves.
@@ -350,7 +354,7 @@ function roomCard(st) {
   return [el('h2', '', net.world ? channelLabel() : 'Your room'), channels(), el('div', 'net-code', null, [el('b', '', net.world ? count + ' of ' + NET.MAX_PLAYERS + ' here' : net.room), el('span', '', (net.world ? (net.ears ? 'People near you can hear you' : 'Nearby chat is off') : (net.lock ? 'Password set' : 'No password') + (net.shut ? ' · Closed to newcomers' : '')) + ' · ' + (st === 'on' ? Math.round(net.link.rtt) + ' ms' : 'Reconnecting…'))]),
     local ? el('p', '', 'This page runs only on this computer. For friends on your network, start the server with --lan.') : null,
     G.sys.visit ? el('div', 'net-row', null, [button('Invite guests to my home', 'gold', () => { close(); G.sys.visit.open(); }, 'Players near you, by name or with a code, and people of the town')]) : null,
-    channelControls(net, heroes), partyControls(), list, net.world ? el('div', 'net-row', null, [button(net.ears ? 'Turn nearby chat off' : 'Turn nearby chat on', 'quiet', () => net.setEars(!net.ears), 'Whether you read what strangers near you type')]) : door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy)])].filter(Boolean);
+    channelControls(net, heroes), partyControls(), list, net.canTalk ? el('div', 'net-row', null, [button(net.ears ? 'Turn all chat off' : 'Turn chat on', 'quiet', () => net.setEars(!net.ears), 'Player chat, including private channels and quick phrases')]) : door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy)])].filter(Boolean);
 }
 
 // ---- talk, notes, gestures -------------------------------------------------------------------------------------------------------------

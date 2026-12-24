@@ -4,13 +4,14 @@ const invite = new URLSearchParams(location.hash.slice(1));
 export const validCode = v => typeof v === 'string' && /^(?:[a-zA-Z0-9]{1,64}|[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12})$/i.test(v);
 const secret = invite.get('secret'), number = Number(invite.get('channel'));
 let target = validCode(secret) ? secret : Number.isInteger(number) && number >= 1 && number <= 50 ? number : 1;
-let held = 'world';
+let held = 'world', selected = invite.has('channel') || validCode(secret);
+export const arrival = () => selected ? target : undefined;
 export const choice = () => held;
 export const channel = () => target;
 export function choose(mode, to = target) {
   if (!['alone','private','world'].includes(mode)) return false;
   if (!validCode(to) && !(Number.isInteger(to) && to >= 1 && to <= 50)) return false;
-  held = mode; target = to;
+  held = mode; target = to; selected = true;
   return true;
 }
 export const label = () => typeof target === 'string' ? 'Secret channel' : 'Channel ' + target;
@@ -57,6 +58,6 @@ export function channelPicker(connect) {
   };
   join.onclick = () => { if (draw()) connect('world', select.value === 'secret' ? code.value : Number(select.value)); };
   code.onkeydown = e => { if (e.key === 'Enter') { e.stopPropagation(); if (connect) join.click(); } };
-  draw();
+  const prior = selected; draw(); selected = prior;
   return box;
 }
