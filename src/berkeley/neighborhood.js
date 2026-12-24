@@ -1,6 +1,7 @@
 // Every query describes the simulated location, never the device's location.
 // Keep observations aggregated and never copy observation photos or audio.
 import {G} from '../core.js';
+import {fauna} from './fauna.js';
 import {sfxOut} from '../audio.js';
 const buffers=new Map();
 async function call(kind){
@@ -23,8 +24,8 @@ async function call(kind){
 }
 const hash=text=>{let n=17;for(const char of text)n=Math.imul(n,31)+char.charCodeAt(0)|0;return n>>>0};
 export function neighborhood(frame,roads,ground,origin,blocked){
-  let next=0,queryAt=0,callAt=0,place='',last='',seed=0,source=null;
-  const facts=[],animals=new Map();
+  let next=0,queryAt=0,callAt=0,last='',seed=0,source=null;
+  const facts=[],animals=new Map(),wildlife=fauna(roads,ground,origin,blocked);
   let request;
   async function read(url,signal){
     const r=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'});
@@ -57,7 +58,7 @@ export function neighborhood(frame,roads,ground,origin,blocked){
       setTimeout(async()=>{
         if(signal.aborted)return;
         const url=new URL('https://api.inaturalist.org/v1/observations/species_counts');
-        url.search=new URLSearchParams({lat:a,lng:b,radius:6,quality_grade:'research',iconic_taxa:group,month:new Date().getUTCMonth()+1,per_page:group==='Plantae'?40:12});
+        url.search=new URLSearchParams({lat:a,lng:b,radius:6,quality_grade:'research',iconic_taxa:group,month:new Date().getUTCMonth()+1,per_page:group==='Plantae'?40:24,wild:true});
         try{
           const data=await read(url,signal);
           if(signal.aborted)return;
@@ -74,6 +75,7 @@ export function neighborhood(frame,roads,ground,origin,blocked){
     next=now+1100;
     const [lat,lon]=frame.coords(x,z);
     load(lat,lon,now);
+    wildlife.update(x,z,animals,hash(lat.toFixed(3)+','+lon.toFixed(3)));
     if(now>callAt&&G.env.weather!=='storm'){
       const daytime=G.time.hours>=5.5&&G.time.hours<19;
       if(daytime&&animals.has('Aves'))call('bird');
@@ -81,20 +83,32 @@ export function neighborhood(frame,roads,ground,origin,blocked){
       callAt=now+26000+Math.random()*38000;
     }
     const area=lat.toFixed(3)+','+lon.toFixed(3);
-    if(place===area)return;
     seed=hash(area);
-    const visitors=G.npcs.filter(n=>n.visible&&['pella','orrin','juno','ilse','fenwick','hesper'].includes(n.id));
-    if(!visitors.length)return;
+    const visitors=G.npcs.filter(n=>n.visible&&!n.down&&['pella','orrin','juno','ilse','fenwick','hesper'].includes(n.id));
     const used=[];
-    for(let j=0;j<Math.min(3,visitors.length);j++){
-      const npc=visitors[(seed+j)%visitors.length],angle=(seed%628)/100+j*2.09;
-      const p=roads.nearestRoad(x+Math.cos(angle)*18,z+Math.sin(angle)*18,30);
-      if(!p||Math.hypot(p[0]-x,p[1]-z)<4||used.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<4)||blocked(...p))continue;
-      used.push(p);
-      const pos={x:p[0]+origin.x,z:p[1]+origin.z,y:ground(...p)+origin.y};
+    function placeAt(npc,u,v){
+      const pos={x:u+origin.x,z:v+origin.z,y:ground(u,v)+origin.y};
       Object.assign(npc,pos);Object.assign(npc._it,pos);npc.humanoid?.root.position.set(pos.x,pos.y,pos.z);
+      used.push([u,v]);
     }
-    if(used.length)place=area;
+    // Retain people in view and re-seat them when a height tile arrives.
+    for(const npc of visitors){
+      const u=npc.x-origin.x,v=npc.z-origin.z;
+      if(Math.hypot(x-u,z-v)<23&&!blocked(u,v))placeAt(npc,u,v);
+    }
+    if(used.length>=3||roads.pending)return;
+    const available=visitors.filter(n=>Math.hypot(n.x-origin.x-x,n.z-origin.z-z)>30||blocked(n.x-origin.x,n.z-origin.z));
+    const camera=G.three.camera.position,heading=Math.atan2(origin.z+z-camera.z,origin.x+x-camera.x);
+    for(let j=0;j<14&&used.length<3&&available.length;j++){
+      const angle=heading+(j?j*2.4+(seed%61)/100:0),d=6+j%5*2;
+      const a=x+Math.cos(angle)*d,b=z+Math.sin(angle)*d;
+      const p=roads.nearestRoad(a,b,5)||[a,b];
+      const range=Math.hypot(p[0]-x,p[1]-z);
+      if(range<4||used.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<4)||ground(...p)<=-95.98)continue;
+      let clear=true;
+      for(let k=1;k<=8;k++)if(blocked(x+(p[0]-x)*k/8,z+(p[1]-z)*k/8)){clear=false;break}
+      if(clear)placeAt(available.splice(seed%available.length,1)[0],...p);
+    }
   }
   let index=0;
   function fact(npc){
@@ -109,5 +123,5 @@ export function neighborhood(frame,roads,ground,origin,blocked){
     source=options[(hash(npc.id)+seed+index++)%options.length];
     return source.text;
   }
-  return {follow,fact,get source(){return source},reset(){request?.abort();facts.length=0;animals.clear();place=last='';next=0}};
+  return {follow,fact,get source(){return source},reset(){wildlife.reset();request?.abort();facts.length=0;animals.clear();last='';next=0}};
 }

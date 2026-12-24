@@ -41,8 +41,8 @@ export function terrain(world,survey,invalidate,frame){
       const c=document.createElement('canvas');c.width=c.height=256;
       const ctx=c.getContext('2d');ctx.drawImage(bitmap,0,0);bitmap.close();
       const pixels=ctx.getImageData(0,0,256,256).data;
-      t.data=new Float32Array(65536);
-      for(let k=0;k<65536;k++)t.data[k]=Math.max(0,pixels[k*4]*256+pixels[k*4+1]+pixels[k*4+2]/256-32768)-96;
+      t.pending=new Float32Array(65536);
+      for(let k=0;k<65536;k++)t.pending[k]=Math.max(0,pixels[k*4]*256+pixels[k*4+1]+pixels[k*4+2]/256-32768)-96;
     }catch(e){
       if(t.abort.signal.aborted)return;
       t.failed=true;retry=performance.now()+30000;
@@ -50,7 +50,10 @@ export function terrain(world,survey,invalidate,frame){
     if(t.abort.signal.aborted||t.failed)return;
     // Coalesce neighbouring tile completions before regrading every street.
     clearTimeout(settle);
-    settle=setTimeout(()=>{revision++;changed=true;invalidate()},180);
+    settle=setTimeout(()=>{
+      for(const t of tiles.values())if(t.pending){t.data=t.pending;t.pending=null}
+      revision++;changed=true;invalidate();
+    },180);
   }
   function follow(x,z){
     const a=Math.round(x/160)*160,b=Math.round(z/160)*160;

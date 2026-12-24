@@ -947,13 +947,19 @@ const evBiome = { biome: 'meadow', prev: 'meadow' }, evLightning = { x: 0, z: 0 
 let lastPhase = null, biomeT = 0, lightningT = 10, windAng = 0.4, windMag = 0.75;
 let wxPoints = null, wxU = null, wxType = null, wxK = 0, wxRoof = false;      // wxRoof: the hero stood in a house last frame, so nothing falls round the camera
 const WX = {
-  rain:  { vx: 0, vy: -34, size: 1.0, color: '#cfe6ff', color2: '#ffffff', opacity: 0.5, sway: 0.0, shape: 0, box: [34, 26, 34], wind: 7, additive: false },
+  rain:  { vx: 0, vy: -25, size: 0.78, color: '#cfe6ff', color2: '#ffffff', opacity: 0.34, sway: 0.0, shape: 0, box: [34, 26, 34], wind: 4, additive: false },
   snow:  { vx: 0, vy: -2.4, size: 0.16, color: '#ffffff', color2: '#dff3ff', opacity: 0.92, sway: 0.7, shape: 1, box: [40, 24, 40], wind: 2.5, additive: false },
   ash:   { vx: 0, vy: -1.3, size: 0.13, color: '#6a5a5c', color2: '#ff9a4a', opacity: 0.85, sway: 0.9, shape: 2, box: [40, 24, 40], wind: 2, additive: false },
   motes: { vx: 0, vy: 0.4, size: 0.24, color: '#7af7e0', color2: '#c9a0ff', opacity: 0.8, sway: 1.3, shape: 3, box: [44, 18, 44], wind: 0.6, additive: true },
 };
 const WX_COUNT = { high: 2600, medium: 1500, low: 700 };
 
+let weatherBudget = WX_COUNT.high;
+function setParticleBudget() {
+  const strength = wxType === 'rain' ? 0.62 * (G.sys.real?.climate?.rainScale ?? 1) : 1;
+  const count = Math.ceil(weatherBudget * strength);
+  if (wxPoints && wxPoints.geometry.drawRange.count !== count) wxPoints.geometry.setDrawRange(0, count);
+}
 function buildWeatherParticles() {
   const MAXN = WX_COUNT.high;
   const pos = new Float32Array(MAXN * 3), rnd = new Float32Array(MAXN);
@@ -1068,6 +1074,7 @@ function updateWeather(dt, playing) {
   wxPoints.visible = vis;
   if (vis) {
     const d = WX[wxType];
+    setParticleBudget();
     wxU.uOpacity.value = d.opacity * wxK * (wxType === 'motes' ? (G.sys.real ? 0 : 0.55 + 0.45 * U.night.value) : 1) * (wxRoof ? 0 : 1);
     wxU.uOffset.value.x += (d.vx + env.windX * d.wind) * dt;
     wxU.uOffset.value.y += d.vy * dt;
@@ -3559,7 +3566,7 @@ export function setQuality(q) {
   step('quality', () => {
     stage.setQuality(q);
     applyVegQuality();
-    if (wxPoints) wxPoints.geometry.setDrawRange(0, WX_COUNT[q] || WX_COUNT.high);
+    weatherBudget = WX_COUNT[q] || WX_COUNT.high; setParticleBudget();
     cullT = 0;
   });
 }

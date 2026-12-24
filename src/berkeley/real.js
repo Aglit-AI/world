@@ -109,7 +109,7 @@ export async function prepare(){
     else travel(u,v);
     remember();
     const [a,b]=toLocal();
-    landing={x:a,z:b,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
+    landing={x:a,z:b,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
     if(name)emit('area:entered',{id:'real_destination',name,subtitle:'Real World',first:true});
   }
   function activate(){
@@ -133,6 +133,7 @@ export async function prepare(){
     travel(...spawn);
     G.sys.quests.trackQuest(null);
     // Use the game-created NPCs so talk, shops and quest actions stay native.
+    roads.campusLanes=lanes;
     const placed=[spawn];
     const around=[...lanes].sort((a,b)=>distance(a,spawn)-distance(b,spawn));
     for(const id of ['elder_wick','brindle','brannoc','rachel','doctor','pella','orrin','juno','ilse','fenwick','hesper']){
@@ -164,9 +165,9 @@ export async function prepare(){
       else if(landing.rev!==outer.revision||landing.gen!==roads.generation){
         const moved=landing.rev!==outer.revision;
         landing.rev=outer.revision;landing.gen=roads.generation;
-        if((blocked(x,z)||moved)&&!G.player.climb?.on&&G.player.pos.y<=ground(x,z)+origin.y+1.5){
+        if((blocked(x,z)||moved)&&!G.player.climb?.on&&G.player.vel.y<=.1&&G.player.pos.y<=Math.max(landing.floor,ground(x,z)+origin.y)+.65){
           const [u,v]=blocked(x,z)?roads.nearestRoad(x,z)||nearby(x,z):[x,z];
-          landing.x=u;landing.z=v;
+          landing.x=u;landing.z=v;landing.floor=ground(u,v)+origin.y;
           G.sys.player.teleport(origin.x+u,origin.z+v,G.player.yaw);
         }
       }
@@ -174,7 +175,7 @@ export async function prepare(){
     if(Math.hypot(x-(frame.home?0:6000),z-(frame.home?0:6000))>4500){
       const [lat,lon]=frame.coords(x,z);
       frame.center(lat,lon,6000,6000);reset();travel(6000,6000);
-      landing={x:6000,z:6000,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
+      landing={x:6000,z:6000,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
       return;
     }
     eye.position.copy(G.three.camera.position).sub(origin);showGround(eye,true);
