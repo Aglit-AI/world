@@ -1,4 +1,6 @@
+import { loadoutLock } from './loadout.js';
 import { signatures } from './epic/signature.js';
+import { mount as mountAtlas } from './earth/map.js';
 import { bossTravel } from './earth/boss-travel.js';
 import { navigate } from './menu-keys.js';
 // =============================================================================
@@ -1602,7 +1604,7 @@ export function closeMenu() {
 }
 function hideMenu() {
   menu.id = null; menu.overlay = false; menu.returnTo = null; menu.body = null;
-  mapView.el = null; mapView.chooseBoss = null;
+  mapView.el = mapView.marks = mapView.side = mapView.chooseBoss = null;
   ui.root.classList.remove('menu-open');
   ui.L.menu.innerHTML = '';
 }
@@ -1741,7 +1743,7 @@ SCREENS.pause = { render() {
   const page = (id, label) => action('goto', label || MENU_META[id][0], MENU_META[id][1], id);
   const group = (title, ...buttons) => '<section><h4>' + title + '</h4><div class="pause-actions">' + buttons.filter(Boolean).join('') + '</div></section>';
   const keys = [['WASD', 'Move'], ['WASD / arrows', 'Browse menus · Enter to choose'], ['Arrows / mouse', 'Look'], ['P', 'Open or close menu'], ['Enter', 'Chat'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['K / click', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
-    ['E', 'Skill'], ['Q', 'Ultimate'], ['1', 'Next weapon · Shift for previous'], ['2', 'Heal'], ['3', 'Team heal'], ['4', 'Trap or feed'], ['5', 'Next item'], ['Tab', 'Use item · hold to choose'], ['X', 'Change weapon · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe']];
+    ['E', 'Skill'], ['Q', 'Ultimate'], ['1', 'Next weapon at a waypoint · Shift for previous'], ['2', 'Heal'], ['3', 'Team heal'], ['4', 'Trap or feed'], ['5', 'Next item'], ['Tab', 'Use item · hold to choose'], ['X', 'Change weapon at a waypoint · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe']];
   let kh = '';
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
   return '<div class="pause-layout scroll" data-scroll="pause"><div>' +
@@ -1772,6 +1774,11 @@ SCREENS.roster = { custom:true, build(host) {
   const active=G.world.shape?.s || G.player.heroId;
   host.innerHTML='<div class="swap-page"><input type="search" aria-label="Search characters" placeholder="Search heroes, animals, villagers and bosses"><div class="swap-grid scroll"></div></div>';
   const search=host.querySelector('input'), grid=host.querySelector('.swap-grid');
+  const lock=loadoutLock();
+  if (lock) {
+    const note=document.createElement('small');
+    note.textContent=lock; host.querySelector('.swap-page').prepend(note);
+  }
   for (const id of rosterOrder) {
     const human=HEROES[id], entry=human || G.sys.shapes?.KIND[id];
     if (!entry) continue;
@@ -1788,12 +1795,14 @@ SCREENS.roster = { custom:true, build(host) {
 } };
 ACT.become = id => {
   if (!rosterOrder.includes(id)) return;
+  const lock=loadoutLock(); if (lock) return toast(lock,'warn');
   const p=G.player, prev=p.heroId, shape=HEROES[id] ? null : cleanShape({s:id});
   if (!HEROES[id] && (!shape || !G.sys.shapes)) return;
   const target=shape ? (id==='npc_felele' ? 'niv' : 'sorrel') : id;
   const party=G.party, old=party.heroes[prev], next=party.heroes[target];
   if (!(old.hp>0) || p.ride || p.seat || p.action) { toast('Finish your action and dismount before switching.', 'warn'); return; }
   if (prev!==target) {
+    emit('party:changing',{});
     const ratio=old.hp / Math.max(1,core.heroStats(prev).maxHp);
     const prior={ hp:next.hp, unlocked:next.unlocked };
     next.hp=Math.max(1,Math.round(core.heroStats(target).maxHp*Math.min(1,ratio)));
@@ -1819,16 +1828,18 @@ SCREENS.explore={ render() {
   ];
   const row=(key,title,detail,off=false)=>'<button class="row" data-act="explore" data-arg="'+key+'" '+(off?'disabled':'')+'><span class="row-main"><b>'+esc(title)+'</b><small>'+esc(detail)+'</small></span></button>';
   let body=actions.map(a=>row(...a)).join('');
-  body+='<h4>Material fusion</h4><p>Spend one ingredient. Weapon coatings replace each other and last 60 seconds on the equipped weapon. A shield lasts 20 seconds or until it breaks.</p>';
+  const lock=loadoutLock();
+  body+='<h4>Material fusion</h4><p>'+(lock?esc(lock)+' ':'')+'Spend one ingredient. Weapon coatings replace each other and last 60 seconds on the equipped weapon. A shield lasts 20 seconds or until it breaks.</p>';
   for (const [id,el] of Object.entries(fusions)) {
     const n=core.itemCount(id);
-    body+=row(id,ITEMS[id].name+' ×'+n,el==='ward'?'Forge a one-hit ward':'Coat weapon with '+ELEMENTS[el].name,!n);
+    body+=row(id,ITEMS[id].name+' ×'+n,el==='ward'?'Forge a one-hit ward':'Coat weapon with '+ELEMENTS[el].name,!n || (el!=='ward' && !!lock));
   }
   return '<div class="scroll explore-list">'+body+'</div>';
 } };
 ACT.explore=key=>{
   const el=fusions[key];
   if (el) {
+    const lock=loadoutLock(); if (el!=='ward' && lock) return toast(lock,'warn');
     const id=G.player.heroId, weapon=G.party.heroes[id].weapon;
     if (!weapon && el!=='ward') { toast('Equip a weapon first.','warn'); return; }
     if (!core.removeItem(key)) return;
@@ -1943,6 +1954,8 @@ function gearPicker(heroId, slot) {
   const only = slot === 'weapon' ? menu.sel.wtype || '' : '';                 // any hero, any weapon (arms.js): the filter only shortens the list
   let h = '<div class="picker-head"><button class="btn sm" data-act="pick" data-arg="">' + icon('back') + 'Back</button><b>Choose a ' + slot + '</b></div>' +
     (slot === 'weapon' ? '<div class="segs">' + ['', ...weaponTypes()].map((t) => '<button class="seg' + (t === only ? ' on' : '') + '" data-act="wtype" data-arg="' + t + '" aria-pressed="' + (t === only) + '">' + (t ? icon(t) + cap(t) : 'All') + '</button>').join('') + '</div>' : '') + '<div class="rows">';
+  const lock = slot === 'weapon' && loadoutLock();
+  if (lock) h += '<p>' + esc(lock) + '</p>';
   const list = (slot === 'weapon' ? G.inv.weapons.filter((w) => WEAPONS[w.id] && (!only || WEAPONS[w.id].type === only)) : G.inv.relics.filter((r) => RELICS[r.id] && RELICS[r.id].slot === slot)).slice();
   const defs = slot === 'weapon' ? WEAPONS : RELICS;
   list.sort((a, b) => defs[b.id].rarity - defs[a.id].rarity || b.level - a.level);
@@ -2171,7 +2184,7 @@ ACT.qsel = (arg) => { menu.sel.quest = arg; renderMenuBody(false); };
 ACT.qtrack = (arg) => { call('quests', 'trackQuest', arg); hud.dirty = true; renderMenuBody(false); };
 
 // ---- map (custom screen: keeps pan / zoom between refreshes) ----
-const mapView = { el: null, layer: null, side: null, zoom: 2.4, x: 0, y: 0, base: 400, vw: 400, vh: 400, ptrs: new Map(), pinch: 0, moved: false, downX: 0, downY: 0 };
+const mapView = { el:null, marks:null, side:null, chooseBoss:null };
 const mapPct = (v) => (((v + C.WORLD_HALF) / C.WORLD_SIZE) * 100).toFixed(2);
 function mk(x, z, cls, inner, arg, titleText) {
   return '<button class="mk ' + cls + (menu.sel.mark === arg ? ' sel' : '') + '" style="left:' + mapPct(x) + '%;top:' + mapPct(z) + '%"' + (arg ? ' data-act="mark" data-arg="' + esc(arg) + '"' : ' tabindex="-1"') +
@@ -2213,7 +2226,7 @@ function mapSideHtml() {
   const w = G.world, sel = menu.sel.mark || '';
   const count = (o) => { let n = 0; for (const k in o) n++; return n; };
   const i = sel.indexOf(':'), kind = i > 0 ? sel.slice(0, i) : sel, id = i > 0 ? sel.slice(i + 1) : '';
-  let card = '<div class="empty">Choose a town to travel, or open Lumenreach for island waypoints. Drag to pan, scroll or pinch to zoom.</div>';
+  let card = '<div class="empty">Select a waypoint or town to travel. Drag to pan, scroll or pinch to zoom.</div>';
   if (kind === 'wp' && WAYPOINT_MAP[id]) {
     const wp = WAYPOINT_MAP[id], lit = !!w.waypoints[id];
     card = '<div class="q-type">Waydwamp · ' + esc(BIOMES[wp.biome] ? BIOMES[wp.biome].name : '') + '</div><div class="q-name">' + esc(wp.name) + '</div>' +
@@ -2248,92 +2261,18 @@ function mapSideHtml() {
     lg('camp', '#e8432e', 'Enemy camps cleared', count(w.campsEver) + ' / ' + CAMPS.length) + lg('chest', '#ffcf5a', 'Chests opened', count(w.chests) + ' / ' + CHESTS.length) +
     lg('shard', '#7f8fff', 'Hollow Shards found', (w.shardsTotal || 0) + ' / ' + SHARDS.length) + lg('boss', '#e8432e', 'Great foes') + lg('lumen', '#ffe95e', 'Tracked objective') + '</div>';
 }
-function mapApply() {
-  const v = mapView, size = v.base * v.zoom;
-  v.x = size <= v.vw ? (v.vw - size) / 2 : clamp(v.x, v.vw - size, 0);
-  v.y = size <= v.vh ? (v.vh - size) / 2 : clamp(v.y, v.vh - size, 0);
-  v.layer.style.transform = 'translate(' + v.x.toFixed(1) + 'px,' + v.y.toFixed(1) + 'px) scale(' + v.zoom.toFixed(3) + ')';
-  v.layer.style.setProperty('--iz', (1 / v.zoom).toFixed(3));
-}
-function mapZoomAt(px, py, z) {
-  const v = mapView;
-  z = clamp(z, 1, 7);
-  const ux = (px - v.x) / v.zoom, uy = (py - v.y) / v.zoom;
-  v.zoom = z; v.x = px - ux * z; v.y = py - uy * z;
-  mapApply();
-}
-function mapCenterOn(x, z) {
-  const v = mapView, size = v.base * v.zoom;
-  v.x = v.vw / 2 - ((x + C.WORLD_HALF) / C.WORLD_SIZE) * size;
-  v.y = v.vh / 2 - ((z + C.WORLD_HALF) / C.WORLD_SIZE) * size;
-  mapApply();
-}
-function mapMeasure() {
-  const v = mapView;
-  if (!v.el) return;
-  v.vw = v.el.clientWidth || 400; v.vh = v.el.clientHeight || 400;
-  v.base = Math.max(120, Math.min(v.vw, v.vh));
-  v.layer.style.width = v.layer.style.height = v.base + 'px';
-}
 SCREENS.map = {
   custom: true,
   build(body) {
-    body.innerHTML = '<div class="map"><div class="map-view"><div class="map-layer"></div><div class="map-zoom"><button class="btn sm" data-act="zoom" data-arg="1" title="Zoom in">+</button>' +
-      '<button class="btn sm" data-act="zoom" data-arg="-1" title="Zoom out">−</button><button class="btn sm" data-act="center" title="Centre on the party">' + icon('hero', 'var(--gold)') + '</button></div>' +
-      '<div class="map-compass"><b>N</b></div></div><div class="map-side scroll" data-scroll="map"><div class="boss-travel">' +
+    body.innerHTML = '<div class="map"><div class="map-view"><div class="map-marks"></div></div><div class="map-side scroll" data-scroll="map"><div class="boss-travel">' +
       '<label for="boss-area">Boss travel</label><select id="boss-area"><option value="">Choose a boss area</option></select>' +
       '<button type="button" class="btn gold" disabled>Teleport to area</button></div><div class="map-info"></div></div></div>';
     const v = mapView;
-    v.el = body.querySelector('.map-view'); v.layer = body.querySelector('.map-layer'); v.side = body.querySelector('.map-info');
+    v.el = body.querySelector('.map-view'); v.marks = body.querySelector('.map-marks'); v.side = body.querySelector('.map-info');
     v.chooseBoss = bossTravel(body.querySelector('.boss-travel'), closeMenu);
     v.chooseBoss(menu.sel.mark);
-    v.ptrs.clear();
-    const c = document.createElement('canvas');
-    const src = ui.mapSrc || call('world', 'getMapCanvas');
-    if (src && src.width) { c.width = src.width; c.height = src.height; try { c.getContext('2d').drawImage(src, 0, 0); } catch (err) { /* blank parchment */ } }
-    c.className = 'map-img';
-    v.layer.appendChild(c);
-    v.marks = el('div', 'map-marks');
-    v.layer.appendChild(v.marks);
     this.refresh();
-    mapMeasure();
-    mapCenterOn(G.player.pos.x, G.player.pos.z);
-    // pan with one pointer, pinch with two, zoom with the wheel
-    v.el.addEventListener('pointerdown', (e) => {
-      if (!v.layer.contains(e.target)) return;
-      v.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      v.moved = false; v.downX = e.clientX; v.downY = e.clientY; v.pinch = 0;
-    });
-    v.el.addEventListener('pointermove', (e) => {
-      const pt = v.ptrs.get(e.pointerId);
-      if (!pt) return;
-      const dx = e.clientX - pt.x, dy = e.clientY - pt.y;
-      pt.x = e.clientX; pt.y = e.clientY;
-      if (Math.abs(e.clientX - v.downX) + Math.abs(e.clientY - v.downY) > 8) v.moved = true;
-      if (v.ptrs.size === 1) { if (v.moved) { v.x += dx; v.y += dy; mapApply(); } }
-      else if (v.ptrs.size === 2) {
-        const it = v.ptrs.values(), a = it.next().value, b = it.next().value;
-        const d = Math.hypot(a.x - b.x, a.y - b.y), r = v.el.getBoundingClientRect();
-        if (v.pinch > 0 && d > 0) mapZoomAt((a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top, v.zoom * (d / v.pinch));
-        v.pinch = d; v.moved = true;
-      }
-    });
-    const up = (e) => { v.ptrs.delete(e.pointerId); v.pinch = 0; };
-    v.el.addEventListener('pointerup', up);
-    // a click on open land: go there. Marks and buttons have their own clicks.
-    v.el.addEventListener('click', (e) => {
-      if (v.moved || !G.sys.travel || !v.layer.contains(e.target) || e.target.closest('[data-act]')) return;
-      const r = v.layer.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width - 0.5) * C.WORLD_SIZE, z = ((e.clientY - r.top) / r.height - 0.5) * C.WORLD_SIZE;
-      if (G.sys.travel.pick('at:' + x.toFixed(1) + ',' + z.toFixed(1)) === 'go') closeMenu();
-    });
-    v.el.addEventListener('pointercancel', up);
-    v.el.addEventListener('pointerleave', up);
-    if (G.sys.earth) G.sys.earth.mount(body, closeMenu);   // the map of the whole world (src/earth/map.js)
-    v.el.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      const r = v.el.getBoundingClientRect();
-      mapZoomAt(e.clientX - r.left, e.clientY - r.top, v.zoom * (e.deltaY < 0 ? 1.18 : 1 / 1.18));
-    }, { passive: false });
+    mountAtlas(body, closeMenu);
   },
   refresh() {
     const v = mapView;
@@ -2342,9 +2281,7 @@ SCREENS.map = {
     v.side.innerHTML = mapSideHtml();
   },
 };
-ACT.mark = (arg) => { if (mapView.moved) return; const go = G.sys.travel ? G.sys.travel.pick(arg) : null; if (go === 'go') { closeMenu(); return; } if (go === 'no') return; menu.sel.mark = arg; SCREENS.map.refresh(); mapView.chooseBoss?.(arg); };
-ACT.zoom = (arg) => mapZoomAt(mapView.vw / 2, mapView.vh / 2, mapView.zoom * (arg === '1' ? 1.4 : 1 / 1.4));
-ACT.center = () => mapCenterOn(G.player.pos.x, G.player.pos.z);
+ACT.mark = (arg) => { const go = G.sys.travel ? G.sys.travel.pick(arg) : null; if (go === 'go') { closeMenu(); return; } if (go === 'no') return; menu.sel.mark = arg; SCREENS.map.refresh(); mapView.chooseBoss?.(arg); };
 ACT.gohome = () => { if (goHome()) closeMenu(); };
 ACT.travel = (arg) => {
   const res = call('quests', 'teleport', arg);
@@ -2958,7 +2895,6 @@ export function init(ctx) {
   window.addEventListener('resize', () => {
     ui.vw = window.innerWidth || ui.vw; ui.vh = window.innerHeight || ui.vh;
     hud.miniS = 0;
-    if (mapView.el) { mapMeasure(); mapApply(); }
   });
   window.addEventListener('touchstart', markTouch, { passive: true });
   window.addEventListener('keydown', (e) => {

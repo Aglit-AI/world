@@ -17,6 +17,7 @@ export const MARKETS = {
   underwater: ['Nell', 'Sam'],
   space: ['Mina', 'Ray'],
   skyisland: ['Sofia', 'Ben'],
+  hell: ['Eve','Sol'],
   galaxy: ['Lena', 'Eli'],
 };
 const idOf = (land,name) => land+'_'+name.toLowerCase();

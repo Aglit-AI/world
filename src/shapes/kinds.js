@@ -74,6 +74,7 @@ export const KINDS = [
     ['stormcoil','Stormcoil','Lightning dragon','#ffe862','trot'],
     ['mammoth','Mammoth','Tusked colossus','#bf8d6e','heavy'],
     ['megalodon','Megalodon','Ancient shark','#86c3e1','slide'],
+    ['ferryman','The Ferryman','Keeper of the Last Crossing · Hell World','#ffad46','slide'],
     ['reaper','Grim Reaper','Spectral harvester','#7dffc7','slide'],
     ['lich','Lich','Crowned sorcerer · Q stops time for 2.5s','#75e5ff','slide'],
   ].map(([id,name,line,accent,gait])=>monster(id,name,line,

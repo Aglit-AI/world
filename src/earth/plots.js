@@ -13,8 +13,10 @@ const specs = [
     ['#51b9b7','#194d79'],['#f8e29d','#568e98'],['#427e96','#222e59']],
   ['space','Space World',-4200,300,'Moonfall Basin','Walk between craters under the rings of a giant planet.',
     ['#b1abc7','#514c84'],['#abfffa','#598acf'],['#766e9f','#343564']],
-  ['skyisland','Sky Island',-5000,1300,'Cloud Harp','Five brass hoops hang above the high meadow. Watch the wind for wings.',
-    ['#80d69a','#4d8098'],['#fff1a7','#c68868'],['#9f94ba','#514874']],
+  ['skyisland','Sky Island',-5000,1300,'Cloud Harp','Walk the cloud bank from High Meadow to the five golden harps.',
+    ['#fffafa','#b6ccec'],['#ffe8a2','#efa777'],['#d0defb','#938bcb']],
+  ['hell','Hell World',-5020,-1580,'The Last Crossing','Follow the lanterns to the Ferryman beneath the eclipsed sun.',
+    ['#642f48','#291631'],['#ffb44e','#d63d32'],['#351831','#1a0b24']],
   ['galaxy','Galaxy Mecha World',-3400,1080,'The Last Hangar','A court of sleeping machines at the far end of the galaxy.',
     ['#494265','#221b46'],['#83ffeb','#2088ad'],['#645388','#27244c']],
 ];
@@ -25,6 +27,7 @@ const villages = {
   underwater: ['Bubble Bay', 'fen_lotus', 'teal', 'pearl'],
   space: ['Orbit Station', 'skyiron_ore', 'paint2', 'orrery'],
   skyisland: ['High Meadow', 'purple_iris', 'leafA', 'mill'],
+  hell: ['Ash Quay','emberroot','paint','brazier'],
   galaxy: ['Relay Nine', 'gleam_dust', 'bark', 'relay'],
 };
 function realm([id,name,x,z,arena,line,ground,path,cliff]) {
@@ -47,6 +50,7 @@ function realm([id,name,x,z,arena,line,ground,path,cliff]) {
     let relief=6+5*Math.sin(a*8)+3*Math.sin(u*0.12+v*0.05);
     if (id==='volcano') relief=24+8*Math.cos(a*8)+40*Math.max(0,-Math.sin(a));
     if (id==='space') relief=-3+5*Math.cos(u*0.08)*Math.cos(v*0.11);
+    if (id==='hell') relief=13+14*Math.abs(Math.sin(a*7))+8*Math.cos(r*.17);
     if (id==='galaxy') relief=3*Math.floor(relief/4);
     return Math.max(-16,12+edgeOfSquare*ridge*relief-Math.max(0,r-shore+24)*0.58);
   }

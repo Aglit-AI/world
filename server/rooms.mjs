@@ -1,8 +1,10 @@
+import { atWaypoint } from '../src/loadout.js';
 import { installEdits, editsWelcome } from './edits.mjs';
 // Aglit World server — rooms.mjs
 // Rooms, seats, monsters and every rule about who may say what. Transport-free: it talks to Peer objects (ws.mjs) and
 // is driven by one timer. PROTOCOL.md describes the messages; rules.mjs holds the limits, taken from the game's data.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { WOLF_COURT } from '../src/earth/lands.js';
 import { heightAt, makeRng } from '../src/core.js';
 import { PROTOCOL, NET, CODE_ALPHABET, HEROES_NET, ELEMENTS_NET, HIT_KINDS, REACTIONS_NET, ACTION_KINDS, ENEMY_STATES, PLAYER_STATES, EMOTES,
   HIT, PF, LIFT_TIME, EF, NO_TARGET, decodeState, encodeSnapshot, cleanText, cleanCode } from '../src/net/protocol.js';
@@ -315,6 +317,21 @@ class Room {
   scan(now) {
     this.now = now;
     const day = this.day;
+    // The same external beast rig also serves practice calls. Never run
+    // two on one client, and do not consume the visitor's practice allowance.
+    const den = WOLF_COURT, wolf = this.groups.get('wild:veyrhowl');
+    if (wolf && !this.near(den.x, den.z, den.leave)) this.dropGroup(wolf);
+    if (!wolf && this.bossDay.get('veyrhowl') !== day && this.near(den.x, den.z, den.wake)) {
+      for (const p of this.present()) {
+        if (p.dead || p.away || flat(p.x,p.z,den.x,den.z) > den.wake) continue;
+        const def = p.link.hub.beasts.veyrhowl;
+        if (!def || [...this.groups.values()].some(g => g.def === def)) break;
+        const sheet = p.prof.heroes[p.hero] || p.prof.heroes.find(Boolean);
+        const g = this.addGroup('wild:veyrhowl','wolf',den.x,den.z,{ def, reach:den.leave });
+        this.spawn(g,def,sheet.level,den.x,den.z,{placed:true, hp:Math.max(def.hp,Math.round(sheet.atk*def.hpPerAtk))});
+        break;
+      }
+    }
     for (const camp of CAMPS) {
       if (this.groups.has(camp.id) || !this.near(camp.x, camp.z, C.ENEMY_ACTIVE_RANGE)) continue;
       let c = this.camps.get(camp.id);
@@ -419,6 +436,7 @@ class Room {
         for (const p of g.credit) if (!p.gone) { p.need.delete(g.id); p.helped.add(g.id); this.pay(p, m); }
       }
     } else if (g.kind === 'boss' && e.def.boss) this.bossDay.set(e.def.id, this.day);
+    if (g.kind === 'wolf') this.bossDay.set(e.def.id, this.day);
     if (!g.members.length || (g.kind === 'boss' && e.def.boss)) this.dropGroup(g);
   }
 
@@ -648,6 +666,7 @@ SAY.back = (link, _p, _r, m, now) => {
   p.name = link.hub.publicName(link, m.name || p.name.split('#')[0], p);
   if (m.open !== undefined) p.open = readOpen(m.open);
   if (m.need !== undefined) p.need = readNeed(m.need, p);
+  p.awaitingLoadout = false; p.brokenWeapon = null;
   p.stateAt = -1e9;
   for (const b of [p.run, p.up, p.down]) b.credit(now - p.movedAt - MOVE.hold * 1000);     // the hero went on walking while the line was down
   p.movedAt = now;
@@ -661,11 +680,30 @@ function confirm(p, r) { if (p.owed.length && isInt(r, 1, 2 ** 31)) p.owed = p.o
 function slowDown(link, text) { link.trouble(5, 'rate'); if (link.peer.open) link.no('rate', text); }
 SAY.leave = (link) => link.peer.close(1000, 'Goodbye');
 
+// A profile also carries normal progression and quest state. Only a new hero
+// or weapon needs a waypoint. A worn weapon can fall back to the starter.
+function requiresWaypoint(p, prof, now) {
+  return prof.heroes.some((next, i) => {
+    const old = p.prof.heroes[i];
+    if (!old || !next) return old !== next;
+    if (old.made?.[0] === next.made?.[0] && old.equippedType === next.equippedType) return false;
+    const broke = p.brokenWeapon;
+    return !(broke && now <= broke.until && old.made?.[0] === broke.id && next.weapon === data.HEROES[HEROES_NET[i]].startWeapon);
+  });
+}
 SAY.prof = (link, p, room, m, now) => {
   if (!p.profB.take(1, now)) return link.trouble(1, 'prof rate');
   const prof = readProfile(m.prof);
   if (!prof) return bad(link, 'profile');
+  // Small allowance for the wire's position quantization. The client sends its
+  // current position immediately before changing, on this same ordered socket.
+  if (requiresWaypoint(p, prof, now) && (p.dead || (p.flags & PF.COMBAT) || !atWaypoint(p, 5.1))) {
+    p.awaitingLoadout = true;
+    return link.no('loadout', 'Visit a waypoint out of combat to sync your weapon and character.');
+  }
+  p.awaitingLoadout = false; p.brokenWeapon = null;
   p.prof = prof;
+  if (!prof.heroes[p.hero]) p.hero = prof.heroes.findIndex(Boolean);
   if (m.open !== undefined) p.open = readOpen(m.open);
   if (m.need !== undefined) p.need = readNeed(m.need, p);
   return room.cast({ t: 'prof', p: p.slot, l: p.look() }, p);
@@ -988,7 +1026,7 @@ SAY.call = (link, p, room, m, now) => {
   if (!p.callB.take(1, now) || p.dead) return refuse('Not right now.');
   if (flat(m.x, m.z, p.x, p.z) > 45 || heightAt(m.x, m.z) < -1) return refuse('Not there.');
   const mine_ = [...room.groups.values()].filter((g) => g.kind === 'call');
-  if (mine_.filter((g) => g.owner === p).length >= 3 || (def.external && mine_.some((g) => g.def === def)) || mine_.length >= 12) return refuse('Enough of those are here already.');
+  if (mine_.filter((g) => g.owner === p).length >= 3 || (def.external && [...room.groups.values()].some((g) => g.def === def)) || mine_.length >= 12) return refuse('Enough of those are here already.');
   const sheet = p.prof.heroes[p.hero] || p.prof.heroes.find(Boolean);
   const g = room.addGroup('call:' + room.nextCall++, 'call', m.x, m.z, { owner: p, def, reach: 60 });
   room.spawn(g, def, sheet.level, m.x, m.z, { placed: true, hp: def.hpPerAtk ? Math.max(def.hp, Math.round(sheet.atk * def.hpPerAtk)) : 0 });
@@ -1040,6 +1078,9 @@ function onState(link, p, room, u8, now) {
   if (!s) return bad(link, 'state');
   const silent = now - p.stateAt > SIM_SILENT;
   p.stateAt = now; p.seq = s.seq;
+  // A rejected profile must not freeze movement. Keep the last approved hero
+  // until the player has walked back to a waypoint and the profile syncs.
+  if (!p.prof.heroes[s.hero] && p.awaitingLoadout) s.hero = p.hero;
   if (!p.prof.heroes[s.hero]) return link.trouble(1, 'state hero');
   p.yaw = s.yaw; p.speed = s.speed; p.state = s.state; p.hero = s.hero; p.hp = s.hp; p.flags = s.flags & 127;
   if (p.dead || !(p.flags & PF.LIFT)) p.liftAt = 0; else if (!p.liftAt) p.liftAt = now;

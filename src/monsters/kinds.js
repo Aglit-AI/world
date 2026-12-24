@@ -299,6 +299,8 @@ giant('megalodon','Megalodon','Terror of the Reef',-3400,-290,33,12300,6.4,'none
   ['rush','sweep','quake','wheel'],['Breaker','Maelstrom'],'The shark swims through the air pocket. Jump the breaker and avoid its tail.','circles the pearl');
 giant('stormcoil','Stormcoil','Thunder in the Void',-4200,300,35,13200,5.8,'volt','dondolo',
   ['blast','sweep','storm','dive'],['Starfall','Lightning Rod'],'Dodge the lightning lane and leave the marked ground.','chases sparks between craters');
+giant('ferryman','The Ferryman','Keeper of the Last Crossing',-5020,-1580,37,15300,5.2,'ember','kilnhorn',
+  ['sweep','orb','quake','blast'],['Toll of the Lost','River of Fire'],'Jump the toll wave, then dodge across the beam and strike the coal in his chest.','counts the lamps of the departed');
 giant('rimewing','Rimewing','The Frozen Updraft',-5000,1300,36,14100,5.5,'rime','cragwhistle',
   ['dive','wheel','quake','blast'],['Glacial Wake','Whiteout'],'Jump the ice wave, then sidestep the frost beam.','listens to the cloud harp');
 registerTwins(giant);

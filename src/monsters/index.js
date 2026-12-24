@@ -1,3 +1,5 @@
+import { requirement, damageRoute } from './requirements.js';
+import { weaponTypeOf } from '../arms.js';
 // =============================================================================
 // monsters/index.js - wild monsters that live before they fight (Monsters team, see MONSTERS.md).
 // They graze, hunt, sleep on the shared clock, warn you off their nests and squabble with their rivals.
@@ -364,13 +366,15 @@ const stage = M => {
 };
 const signatures = M => M.k.signatures || chains[M.k.id];
 const shells = {
-  ashhorn: ['hammer','Heavy armor · equip a hammer and use normal or charged strikes'],
-  gloomlily: ['ember','Briar shell · use Sorrel’s Ember skill or ultimate'],
-  christcrane: ['volt','Conductive crown · use Tock’s Volt skill or ultimate'],
+  ashhorn: ['hammer','Heavy armor · use hammer strikes'],
+  gloomlily: ['ember','Briar shell · use Ember damage'],
+  christcrane: ['volt','Conductive crown · use Volt damage'],
 };
 function accepts(M,weapon,kind,element) {
   const lock=shells[M.k.id], direct=kind==='normal'||kind==='charged'||kind==='plunge';
   let hint='';
+  const rule=requirement(M.k.id);
+  if (rule && !damageRoute(rule,weapon,kind,element)) hint=rule.hint+'. Regroup at a waypoint.';
   if (armored(M)) {
     if (weapon==='hammer' && direct) {
       if (!(M.crackAt>G.time.now)) {
@@ -394,6 +398,7 @@ function accepts(M,weapon,kind,element) {
 // Each pair uses the ordinary networked windups. The first move creates a
 // positioning choice, the second leaves the weak point open to the party.
 const finishers = {
+  ferryman: ['quake','blast'],
   basaltgolem: ['orb', 'rush'], mammoth: ['rush', 'quake'],
   reaper: ['storm', 'rush'], lich: ['storm', 'blast'],
   pyredrake: ['storm', 'dive'], megalodon: ['rush', 'wheel'],
@@ -476,19 +481,7 @@ function begin(M, name, tgt, told) {
   else if (m.shape === 'rain') {
     if (M.k.id === 'christcrane') {
       if (tgt) for (const [dx,dz] of [[0,0],[6,0],[-6,0],[0,6],[0,-6]]) M.spots.push({x:M.tx+dx,z:M.tz+dz});
-      // Five points fit the existing wire format. Leave walkable gaps between
-    // impacts. Only the lead chooses positions, including the aimed centre.
-    if (M.k.signatures) {
-      if (tgt) for (let i=0;i<5;i++) {
-        const turn = M.k.id==='reaper' ? Math.PI/4 : M.k.id==='pyredrake' ? Math.PI/8 : 0;
-        const a = yaw + turn + i*Math.PI/2;
-        const r = i===0 ? 0 : M.k.id==='lich' ? 8 : 6.5;
-        M.spots.push({x:M.tx+Math.sin(a)*r,z:M.tz+Math.cos(a)*r});
-      }
-      for (const q of M.spots) spawn('telegraph',{x:q.x,z:q.z,shape:'circle',radius:2.5,dur});
-      return;
-    }
-    for (const q of M.spots) spawn('telegraph',{x:q.x,z:q.z-2.5,shape:'line',yaw:0,length:5,width:5,dur});
+      for (const q of M.spots) spawn('telegraph',{x:q.x,z:q.z-2.5,shape:'line',yaw:0,length:5,width:5,dur});
       return;
     }
     // Five points fit the existing wire format. Leave walkable gaps between
@@ -565,7 +558,11 @@ function onHit(p) {
     : when === 'above' ? high
     : when === 'low' ? (M.phase === 'recover' || M.phase === 'stagger')
     : when === 'front' ? (M.phase === 'stagger' && dot > 0.3) : false;
-  if (M.S) M.S.hit(creator(M) ? Math.min(p.amount,M.acceptedDamage) : p.amount, open);
+  if (M.S) {
+    const rule=requirement(M.k.id);
+    const route=rule ? damageRoute(rule,weaponTypeOf(p.heroId),p.kind,p.element) : '';
+    if (!rule || route) M.S.hit(creator(M) ? Math.min(p.amount,M.acceptedDamage) : p.amount, open, route);
+  }
   M.jolt = 0.22;
   if (open) { M.flash = 0.25; hurtWeak(M, p.amount); }
 }
