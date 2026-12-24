@@ -1,6 +1,7 @@
 // Aglitica server: raise.mjs
 // Walls, floors, ramps and roofs in a room (src/raise/RAISE.md): one referee for each room decides everything. In a player village only
 // who may build there may change them, and there they are kept with the village (village.mjs) and are the same in every shared world.
+import { canBuild, canDestroy } from './edits.mjs';
 import { heightAt } from '../src/core.js';
 import { isRanged } from '../src/arms.js';
 import { atLot, centre, rowOf, safeRow } from '../src/raise/rules.js';
@@ -25,6 +26,9 @@ function refOf(room, hub) {
     keeps: (q) => villageOf(room, hub, q) !== null,
     changed(q) { const v = villageOf(room, hub, q); if (v) (r.dirty ||= new Map()).set(v.id, v); },
   });
+  // Shared placement and removal still pass the ordinary distance, material
+  // and collision checks. A refund always goes only to the original builder.
+  if (room.world) r.owns = p => canBuild(room,p);
   r.players = () => room.present(); r.hub = hub; r.loaded = new Set(); return (room.raise = r);
 }
 /** The pieces of a village come into this world when somebody is there. */
@@ -49,6 +53,6 @@ export const raiseWelcome = (room, p, now) => { if (p.link) refOf(room, p.link.h
 export function raiseUnseat(room, p, now) { const r = room.raise; if (!r) return; r.leave(p.slot); if (!room.players.some(Boolean)) keep(room, r, now, true); }
 export function raiseTick(room, now) { const r = room.raise; if (!r) return; if (now - (r.lookAt || 0) > 1000) { r.lookAt = now; load(room, r, now); } r.tick(now); keep(room, r, now, false); }
 /** A move the fight has accepted (rooms.mjs SAY.act) may meet a piece. */
-export function raiseAct(room, p, k, h, m, now) { const r = room.raise; if (r && r.size) r.strike(p, k, m.y, isRanged(p.prof.heroes[h] && p.prof.heroes[h].type), now); }
+export function raiseAct(room, p, k, h, m, now) { const r = room.raise; if (r && r.size && canDestroy(room,p)) r.strike(p, k, m.y, isRanged(p.prof.heroes[h] && p.prof.heroes[h].type), now); }
 /** A monster begins an attack that the room has accepted (rooms.mjs relayFoe): pieces in its way take it. */
 export function raiseFoe(room, e, a, m, now) { const r = room.raise; if (r && r.size && a) r.foe(e.x, e.z, m.y, Math.hypot(m.x - e.x, m.z - e.z), a, e.def.boss ? 4 : e.def.elite ? 2 : 1, now); }

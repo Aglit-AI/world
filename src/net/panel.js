@@ -1,3 +1,4 @@
+import { controls as channelControls } from './editors.js';
 import { channelPicker, channel, channelHash, label as channelLabel } from './choice.js';
 // =============================================================================
 // Aglit World — net/panel.js
@@ -342,7 +343,7 @@ function roomCard(st) {
   return [el('h2', '', net.world ? channelLabel() : 'Your room'), channels(), el('div', 'net-code', null, [el('b', '', net.world ? count + ' of ' + NET.MAX_PLAYERS + ' here' : net.room), el('span', '', (net.world ? (net.ears ? 'People near you can hear you' : 'Nearby chat is off') : (net.lock ? 'Password set' : 'No password') + (net.shut ? ' · Closed to newcomers' : '')) + ' · ' + (st === 'on' ? Math.round(net.link.rtt) + ' ms' : 'Reconnecting…'))]),
     local ? el('p', '', 'This page runs only on this computer. For friends on your network, start the server with --lan.') : null,
     G.sys.visit ? el('div', 'net-row', null, [button('Invite guests to my home', 'gold', () => { close(); G.sys.visit.open(); }, 'Players near you, by name or with a code, and people of the town')]) : null,
-    partyControls(), list, net.world ? el('div', 'net-row', null, [button(net.ears ? 'Turn nearby chat off' : 'Turn nearby chat on', 'quiet', () => net.setEars(!net.ears), 'Whether you read what strangers near you type')]) : door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy)])].filter(Boolean);
+    channelControls(net, heroes), partyControls(), list, net.world ? el('div', 'net-row', null, [button(net.ears ? 'Turn nearby chat off' : 'Turn nearby chat on', 'quiet', () => net.setEars(!net.ears), 'Whether you read what strangers near you type')]) : door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy)])].filter(Boolean);
 }
 
 // ---- talk, notes, gestures -------------------------------------------------------------------------------------------------------------

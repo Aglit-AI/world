@@ -1,3 +1,4 @@
+import { receive as editRules } from './editors.js';
 // =============================================================================
 // Aglit World — net/index.js
 // Playing together: ties the connection (link.js), the other heroes (heroes.js), the shared monsters (mobs.js) and the panel (panel.js)
@@ -148,7 +149,7 @@ function choose(c, to = channel()) {
 }
 function solo() {
   if (!joined) return;
-  joined = false; lift = null; pins = []; host = -1;
+  joined = false; editRules(null); lift = null; pins = []; host = -1;
   heroes.clear(); mobs.stop();
   if (own) { G.time.hours = own.hours; G.time.day = own.day; own = null; }
   G.env.weatherT = Math.min(G.env.weatherT, 30); env = null; daylight.room(null);
@@ -213,6 +214,7 @@ const HEAR = {
   in(m) { const f = heroes.add(m); if (m.f) mates.add(m.p); else mates.delete(m.p); f.hidden = hidden(m.p); panel.line(m.n + (m.f ? ' has come to play with you.' : ' has arrived.')); panel.refresh(); },
   out(m) { mates.delete(m.p); const f = heroes.get(m.p); if (f) panel.line(f.name + (m.why === 'lost' ? ' lost the way.' : m.why === 'removed' ? ' was sent away.' : ' has left.')); heroes.drop(m.p); panel.refresh(); },
   idle(m) { const f = heroes.get(m.p); if (!f) return; f.idle = !!m.on; panel.refresh(); },     // shown on their name tag and in the list, not as a line each time
+  edits(m) { editRules(m); panel.refresh(); },
   host(m) { host = m.p; if (m.p === link.you) panel.line('You look after the room now.'); panel.refresh(); },
   door(m) { panel.line(m.room !== m.was ? 'The room has a new code: ' + m.room + '. Only people you give it to can find it.' : m.shut ? 'Nobody new can come in now.' : 'People with the code can come in again.'); panel.refresh(); },
   prof(m) { heroes.look(m.p, m.l); },

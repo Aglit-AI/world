@@ -1,3 +1,4 @@
+import { mayBuild, mayDestroy } from '../net/editors.js';
 // =============================================================================
 // Aglit World — build/index.js
 // Shaping shared land (BUILD.md): the Shape land button (G) opens the home's own tool bar over the land around you, in the start
@@ -5,7 +6,7 @@
 // (server/build.mjs); alone, the land is kept in this browser. The House button (=) beside it: to the
 // own house, and there its building tools. An extra like the homestead: if it fails to load, the game plays on.
 // =============================================================================
-import { G, TERRAIN, C, heightAt, waterDepthAt, patchAt, emit } from '../core.js';
+import { itemCount, removeItem, G, TERRAIN, C, heightAt, waterDepthAt, patchAt, emit } from '../core.js';
 import { W, D, WHY } from '../home/plot.js';
 import * as tend from '../home/tend.js';
 import { goHome } from '../home/travel.js';
@@ -44,12 +45,17 @@ function apiFor(t) {
     G, X0: t.x0, Z0: t.z0, W, D, WHY, reason: reasonOf, focus, box, only: ['land'], plot, moreCard: { title: 'Shape the land', build: moreCard },
     apply(op) {
       const n = online(); if (n && !allowed) return { ok: false, code: 'off', reason: OFF, same: false };
+      const placing = op.t === 'item' && op.a === 'put';
+      if (n && !(placing ? mayBuild() : mayDestroy())) return {ok:false, reason:'Only channel editors can do that.'};
+      const roof = placing && op.k >= 118 && op.k <= 120;
+      if (roof && itemCount('wood') < 4) return {ok:false, reason:'Each roof needs 4 wood. Hit a tree and collect the logs.'};
       const r = shown(map.apply(ME, t.n, op)); if (n && r.ok && r.sets.length) n.bld({ n: t.n, op });   // the server checks it again and tells everyone
+      if (roof && r.ok && r.sets.length) removeItem('wood',4);
       return { ok: r.ok, code: r.code, reason: r.ok ? null : r.reason, same: !r.ok && !!r.code };
     },
     beginStroke() { map.begin(ME); const n = online(); if (n) n.bld({ s: 1 }); }, endStroke() { const any = map.end(ME), n = online(); if (n) n.bld({ s: 0 }); return any; },
-    undo() { const ok = shown(map.undo(ME)).ok, n = online(); if (ok && n) n.bldUndo(false); return ok; },
-    redo() { const ok = shown(map.redo(ME)).ok, n = online(); if (ok && n) n.bldUndo(true); return ok; },
+    undo() { if (!mayDestroy()) return false; const ok = shown(map.undo(ME)).ok, n = online(); if (ok && n) n.bldUndo(false); return ok; },
+    redo() { if (!mayDestroy()) return false; const ok = shown(map.redo(ME)).ok, n = online(); if (ok && n) n.bldUndo(true); return ok; },
     canUndo: () => map.canUndo(ME), canRedo: () => map.canRedo(ME),
     canEdit: () => true, note: () => true, part: () => null, parts: () => [], learn: () => {}, setFree: () => {},
     stepOut: () => close(), closeTending: () => close(), openTending: () => {},
@@ -75,7 +81,7 @@ const atHome = () => { const h = G.sys.home, p = G.player && G.player.pos; retur
 /** '' when the land here can be shaped now, otherwise the reason in plain words. */
 export function whyNot() {
   const p = G.player && G.player.pos; if (!ready || !G.sys.home || !p) return 'Shaping the land could not be loaded this time.';
-  if (online() && !allowed) return OFF; if (G.combat && G.combat.inCombat) return 'Finish this fight first.';
+  if (online() && !mayBuild()) return 'Only channel editors can build.'; if (online() && !allowed) return OFF; if (G.combat && G.combat.inCombat) return 'Finish this fight first.';
   if (!tileAt(p.x, p.z) || Math.abs(p.y - heightAt(p.x, p.z)) > 30 || waterDepthAt(p.x, p.z) > C.SWIM_DEPTH) return 'Stand on open ground to shape it.'; return '';
 }
 export function canOpen() { const home = G.sys.home; return ready && !open && G.mode === 'play' && !G.uiHold && !!home && !home.tending; }

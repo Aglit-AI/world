@@ -1,3 +1,4 @@
+import { mayDestroy } from '../net/editors.js';
 // =============================================================================
 // wood/index.js - felling trees for wood (WOOD.md): the hero's blows on a trunk, what everybody sees of it, logs, seeds and the hints.
 // It asks the referee: the server's in a shared world, one of its own when alone. Both say the same words back.
@@ -47,7 +48,7 @@ function tell(o) { const n = net(); if (n) n.link.send({ t: 'wd', ...o }); else 
 
 // ---- the hero's blows ----------------------------------------------------------------------------------------------------------------------
 const post = { x: 0, y: undefined, z: 0, r: 0.4, onStrike: () => strike() };
-const free = () => G.mode === 'play' && !G.uiHold && !atHome() && !(G.sys.home && G.sys.home.tending) && !(G.sys.carry && G.sys.carry.state());
+const free = () => mayDestroy() && G.mode === 'play' && !G.uiHold && !atHome() && !(G.sys.home && G.sys.home.tending) && !(G.sys.carry && G.sys.carry.state());
 /** The tree in front of the hero, or -1. Never in the middle of a fight. */
 function pick() {
   if (!free() || G.combat.inCombat) return -1;

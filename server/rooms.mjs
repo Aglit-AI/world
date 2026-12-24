@@ -1,3 +1,4 @@
+import { installEdits, editsWelcome } from './edits.mjs';
 // Aglit World server — rooms.mjs
 // Rooms, seats, monsters and every rule about who may say what. Transport-free: it talks to Peer objects (ws.mjs) and
 // is driven by one timer. PROTOCOL.md describes the messages; rules.mjs holds the limits, taken from the game's data.
@@ -194,6 +195,7 @@ class Room {
     playWelcome(this, p);
     wildWelcome(this, p);
     carryWelcome(this, p);
+    editsWelcome(this,p);
     villageWelcome(this, p);
     inventWelcome(this, p);
     hoursWelcome(this, p);
@@ -1064,6 +1066,8 @@ function onState(link, p, room, u8, now) {
 // =============================================================================
 // Connections and the hub that owns them
 // =============================================================================
+installEdits(SAY);
+
 class Link {
   constructor(hub, peer, ip, now) {
     this.hub = hub; this.peer = peer; this.ip = ip; this.player = null; this.room = null; this.born = now;
