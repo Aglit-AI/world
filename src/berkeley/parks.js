@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {G,grant,makeRng,emit} from '../core.js';
 import {gladeFactory} from './gladeFactory.js';
+import {COURTS} from './campusRoster.js';
 import {makeCrowd} from '../kevins/crowd.js';
 import {miniature} from './miniatures.js';
 import {compactGraphics} from '../quality/index.js';
@@ -78,6 +79,11 @@ export function parks(root,frame,roads,ground,origin,blocked){
   }
   let pulse=0,lastX=Infinity,lastZ=Infinity,version=-1;
   function clear(x,z,r){
+    // Leave the players room to move. No cannons or flower patches under a net.
+    if(frame.home){
+      const {volleyball:v,spikeball:s}=COURTS;
+      if(Math.abs(x-v.x)<3.7+r&&Math.abs(z-v.z)<3.1+r||(x-s.x)**2+(z-s.z)**2<(1.9+r)**2)return false;
+    }
     const y=ground(x,z);
     return y+origin.y>0&&roads.clearSite(x,z,r)&&!blocked(x,z)&&
       !G.sys.climb.solids.resolve(x+origin.x,z+origin.z,r,y+origin.y+.25,scratch).hit;

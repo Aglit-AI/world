@@ -61,7 +61,10 @@ function surfaceMaterial(lighting){
 }
 export function terrain(world,survey,invalidate,frame,lighting){
   const tiles=new Map(),clamp=T.MathUtils.clamp;
-  const geo=new T.PlaneGeometry(3200,3200,320,320);
+  // Keep unwrapped columns distinct at the date line. Rows are in [0,N).
+  const tileKey=(i,j)=>i*N+j;
+  const reach=1600,step=160,segments=320;
+  const geo=new T.PlaneGeometry(2*reach,2*reach,segments,segments);
   geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position;
   const rgb=new T.BufferAttribute(new Float32Array(pos.count*3),3);
@@ -79,12 +82,13 @@ export function terrain(world,survey,invalidate,frame,lighting){
     if(edge<=0)return survey(x,z);
     const {span,ox,oz}=frame;
     const u=ox+x/span,v=oz+z/span;
-    const tile=tiles.get(Math.floor(u)+','+Math.floor(v))?.data;
+    const i=Math.floor(u),j=Math.floor(v);
+    const tile=j>=0&&j<N&&tiles.get(tileKey(i,j))?.data;
     if(!tile)return frame.home?survey(x,z):0;
-    const a=clamp((u-Math.floor(u))*256-.5,0,254.999);
-    const b=clamp((v-Math.floor(v))*256-.5,0,254.999);
-    const i=Math.floor(a)+Math.floor(b)*256,dx=a%1,dz=b%1;
-    const y=(tile[i]*(1-dx)+tile[i+1]*dx)*(1-dz)+(tile[i+256]*(1-dx)+tile[i+257]*dx)*dz;
+    const a=clamp((u-i)*256-.5,0,254.999);
+    const b=clamp((v-j)*256-.5,0,254.999);
+    const k=Math.floor(a)+Math.floor(b)*256,dx=a%1,dz=b%1;
+    const y=(tile[k]*(1-dx)+tile[k+1]*dx)*(1-dz)+(tile[k+256]*(1-dx)+tile[k+257]*dx)*dz;
     return edge>=75?y:T.MathUtils.lerp(survey(x,z),y,T.MathUtils.smoothstep(edge,0,75));
   }
   // Drape streamed streets and feet over the same triangle as the terrain.
@@ -94,8 +98,13 @@ export function terrain(world,survey,invalidate,frame,lighting){
     const ends=u+v<=1?sample(a,b)*(1-u-v):sample(a+10,b+10)*(u+v-1);
     return ends+sample(a+10,b)*Math.min(u,1-v)+sample(a,b+10)*Math.min(v,1-u);
   }
+  function intersects(i,j,radius){
+    const {ox,oz,span}=frame;
+    const x=(i-ox)*span,z=(j-oz)*span;
+    return x<=cx+radius&&x+span>=cx-radius&&z<=cz+radius&&z+span>=cz-radius;
+  }
   async function load(i,j,key){
-    const t={abort:new AbortController()};tiles.set(key,t);
+    const t={abort:new AbortController(),i,j};tiles.set(key,t);
     try{
       const url='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/14/'+((i%N+N)%N)+'/'+j+'.png';
       const res=await fetch(url,{signal:t.abort.signal});
@@ -111,11 +120,18 @@ export function terrain(world,survey,invalidate,frame,lighting){
       t.failed=true;retry=performance.now()+30000;
     }
     if(t.abort.signal.aborted||t.failed)return;
+    // Prefetched tiles can wait for the next grid movement. They shouldn't
+    // restart the debounce or rebuild the streets underneath the player.
+    if(!intersects(i,j,reach)){t.data=t.pending;t.pending=null;return}
     // Coalesce neighbouring tile completions before regrading every street.
     clearTimeout(settle);
     settle=setTimeout(()=>{
-      for(const t of tiles.values())if(t.pending){t.data=t.pending;t.pending=null}
-      revision++;changed=true;invalidate();
+      let visible=false;
+      for(const t of tiles.values())if(t.pending){
+        t.data=t.pending;t.pending=null;
+        if(intersects(t.i,t.j,reach))visible=true;
+      }
+      if(visible){revision++;changed=true;invalidate()}
     },180);
   }
   let streets,maskVersion=-1,recolorAt=0;
@@ -129,7 +145,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
   }
   function follow(x,z){
     const recolor=streets&&maskVersion!==streets.maskVersion&&performance.now()>=recolorAt;
-    const a=Math.round(x/160)*160,b=Math.round(z/160)*160;
+    const a=Math.round(x/step)*step,b=Math.round(z/step)*step;
     water.follow(x,z,a,b,streets);
     if(!recolor&&!changed&&cx===a&&cz===b&&(!retry||performance.now()<retry))return;
     if(streets)maskVersion=streets.maskVersion;
@@ -139,10 +155,14 @@ export function terrain(world,survey,invalidate,frame,lighting){
     const {span,ox,oz}=frame;
     const i=Math.floor(ox+x/span),j=Math.floor(oz+z/span);
     const refresh=retry&&performance.now()>=retry;if(refresh)retry=0;
+    // Request the landing tile first. Keep the same 3x3 cache, but defer
+    // downloads beyond the visible grid and one full movement step of padding.
     const keep=new Set();
-    for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++){
-      const key=u+','+v;keep.add(key);
-      if(!tiles.has(key)||(refresh&&tiles.get(key).failed))load(u,v,key);
+    for(const u of [i,i-1,i+1])for(const v of [j,j-1,j+1]){
+      if(v<0||v>=N)continue;
+      const key=tileKey(u,v);keep.add(key);
+      if(refresh&&tiles.get(key)?.failed)tiles.delete(key);
+      if(!tiles.has(key)&&intersects(u,v,reach+step))load(u,v,key);
     }
     for(const [k,t] of tiles)if(!keep.has(k)){t.abort.abort();tiles.delete(k)}
     land.position.set(a,0,b);
@@ -151,7 +171,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
       const y=sample(u,v);
       pos.setY(k,y-(u> -510&&u<340&&v> -440&&v<350?18:0));
     }
-    const stride=321;
+    const stride=segments+1;
     for(let k=0;k<pos.count;k++){
       const u=a+pos.getX(k),v=b+pos.getZ(k),y=pos.getY(k);
       const slope=Math.hypot(k%stride?y-pos.getY(k-1):0,k>=stride?y-pos.getY(k-stride):0)/10;

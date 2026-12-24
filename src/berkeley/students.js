@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {C,G} from '../core.js';
-import {campusRoster,studentId,DISC_COURT} from './campusRoster.js';
+import {campusRoster,studentId,DISC_COURT,COURTS} from './campusRoster.js';
+import {gladeGame} from './gladeGames.js';
 import {NPCS,DIALOGUES} from '../data.js';
 import {dressStudent} from './studentLooks.js';
 import {prepareActivity} from './studentMotion.js';
@@ -41,6 +42,8 @@ export function students(ground,origin,slacklines,root){
     }};
   }
   const bandClock=clock(),discClock=clock();
+  const games=new Map();
+  for(const role of Object.keys(COURTS))games.set(role,gladeGame(root,ground,role,clock()));
   const disc=new T.Mesh(new T.CylinderGeometry(.18,.19,.04,24),new T.MeshToonMaterial({color:'#ff712b'}));
   disc.name='Memorial Glade flying disc';disc.visible=false;root.add(disc);
   const throwTime=()=>discClock.read()/2.65;
@@ -54,6 +57,7 @@ export function students(ground,origin,slacklines,root){
   }
   const a={},b={};
   function follow(x,z){
+    for(const game of games.values())game.follow(x,z);
     disc.visible=(x+146)**2+(z+111)**2<85**2;
     if(!disc.visible)return;
     const t=throwTime(),turn=Math.floor(t),u=T.MathUtils.smoothstep(t-turn,.14,1);
@@ -91,6 +95,10 @@ export function students(ground,origin,slacklines,root){
     ['Florian · Dance practice at Lower Sproul',-218,312,-222,314],
     ['Slackline club · Nia and Ari',-4,-22,2,-24]
   ];
+  for(const {name,x,z} of Object.values(COURTS)){
+    stops.push([name,x-6,z-2,x,z]);
+    searchable.push([name,x,z,true]);
+  }
   function student(name,title,role,x,z,yaw,top,style,extras,line,delay=0,look={}){
     const k=cast.length,id=studentId(name,look.key);
     const model={height:[1.69,1.76,1.64,1.8][k%4],skin:['#b1714e','#ffdebd','#815039','#efb685','#d8946e'][k%5],
@@ -104,7 +112,8 @@ export function students(ground,origin,slacklines,root){
     const lineRig=role==='balance'?slacklines[delay]:null;
     const speed=role==='walk'?1.21+.09*(k%4):role==='run'?3.56+.13*(k%5):role==='disc'?1.19:route===band?1.52:lineRig?0.52:0;
     const pos={x,z,yaw};
-    const timeline=route===band?bandClock:role==='disc'?discClock:clock();
+    const game=games.get(role);
+    const timeline=game?game.clock:route===band?bandClock:role==='disc'?discClock:clock();
     timeline.ids.add(id);
     const track={route,speed,delay,clock:timeline};
     if(look.search){
@@ -120,7 +129,9 @@ export function students(ground,origin,slacklines,root){
     const routine={
       move(n){
         if(n.down)return;
+        if(game&&(G.player.pos.x-origin.x-x)**2+(G.player.pos.z-origin.z-z)**2>115**2)return;
         const t=timeline.read();
+        if(game)game.move(delay,t,pos);
         if(route)route(pos,t*speed-delay);
         if(role==='disc')thrower(delay,throwTime(),pos);
         if(role==='dance'){
@@ -139,7 +150,7 @@ export function students(ground,origin,slacklines,root){
         // Actors keep their place on distant loops without querying terrain
         // thousands of kilometres away or updating off-screen skeletons.
         if(dx*dx+dz*dz>115**2){n._it.x=n.x;n._it.z=n.z;return}
-        n.y=(height??ground(pos.x,pos.z))+origin.y;
+        n.y=(height??ground(pos.x,pos.z))+origin.y+(pos.lift||0);
         const talking=G.dialogue.active&&G.dialogue.npcId===id;
         const face=talking&&!lineRig?Math.atan2(dx,dz):pos.yaw;
         const turn=face-n.yaw;
@@ -159,6 +170,7 @@ export function students(ground,origin,slacklines,root){
           prepareActivity(h,role,delay);
           h.activity.elapsed=t;
           h.activity.talking=talking;
+          if(game)h.activity.rally=pos;
         }
         // Advance from distance along the route. A character who was
         // culled can re-enter mid-stride even on a slow rendering frame.

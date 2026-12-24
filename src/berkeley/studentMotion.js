@@ -6,7 +6,7 @@ import {reach} from '../anime/hold/arm.js';
 import {poseStudent} from './studentProps.js';
 
 const chest=3,head=5;
-const point=new T.Vector3(),off=new T.Vector3(),axis=new T.Vector3();
+const point=new T.Vector3(),off=new T.Vector3(),axis=new T.Vector3(),lean=new T.Euler();
 function anchor(group,sk,bone,x,y,z){
   group.quaternion.copy(sk.wq[bone]);
   group.position.copy(sk.wp[bone]).multiplyScalar(sk.scale);
@@ -46,6 +46,20 @@ export function prepareActivity(h,role,delay){
   }
   h.carryBody=(sk,p)=>{
     const q=p.q;
+    if(kit.rally){
+      if(kit.talking)return;
+      const {kind,hit,crouch,delta,lift}=kit.rally;
+      const pass=kind==='pass',swing=pass?0:hit*Math.sin(delta*9);
+      const bend=.17+.31*crouch+.09*Math.sin(now()*4+delay);
+      q[2].setFromEuler(lean.set(.12+(.22*crouch)-(pass?0:.23*hit),swing*.65,.04*Math.sin(now()*3+delay)));
+      q[head].setFromEuler(lean.set(-.31+.24*hit,0,0));
+      q[14].setFromEuler(lean.set(-bend-.1,0,.1));
+      q[15].setFromEuler(lean.set(2*bend,0,0));
+      q[18].setFromEuler(lean.set(-bend+.1,0,-.1));
+      q[19].setFromEuler(lean.set(2*bend+lift,0,0));
+      p.hy-=.45*bend*bend;
+      return;
+    }
     pose();
     if(kit.talking)return;
     if(role==='dance'){
@@ -64,6 +78,20 @@ export function prepareActivity(h,role,delay){
   };
   h.carryHands=(sk,p)=>{
     const t=now();
+    if(kit.rally){
+      if(kit.talking)return;
+      const {kind,handY,reach:forward,hit,delta,crouch}=kit.rally;
+      const pass=kind==='pass',swing=hit*Math.sin(9*delta);
+      const ready=1.08-.21*crouch;
+      // Two forearms under a pass, one palm above the ball on a downward strike.
+      const y=ready+(handY-ready+(pass?-.075:.055))*hit+(pass ? .22 : -.4)*swing;
+      const z=.32+(forward-.32)*hit;
+      placeHand(sk,p,false,right,point.set(-.28+.22*hit,y,z));
+      if(pass)point.set(.28-.22*hit,y,z);
+      else point.set(.28+.12*hit,ready+.25*hit-.18*swing,.32+.085*hit);
+      placeHand(sk,p,true,left,point);
+      return;
+    }
     const fit=sk.bandFit;
     if(band){
       anchor(hat,sk,head,0,fit?.brim??.168,0);
