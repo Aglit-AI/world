@@ -16,7 +16,7 @@ export function makeFigure(heroId, onReady) {
   const def = HEROES[heroId], h = buildHumanoid(def.model);
   h.gone = false;
   giveStand(h, bodyOf(heroId));                                  // until the hero's own body has loaded
-  loadHero(heroId);
+  loadHero(heroId).peerRequested = true;
   whenSkinned(heroId).then((src) => {
     if (h.gone) return;
     try { const sk = copySkin(src, h); wear(h, sk); } catch (err) {

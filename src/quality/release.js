@@ -12,7 +12,7 @@ const EVERY = 3000, HOLD = 30000, NEAR = 60, BIG = 200000;         // ms between
 const ASLEEP = 30000;                                             // ms in a hidden tab before nearly everything is freed
 let renderer = null, scene = null, opts = {}, shrinkOn = false, lastAt = 0, sleeping = 0, isAsleep = false;
 const tex = new Map(), geo = new Map();                            // thing -> { t: last wanted, freed, keep }
-const queue = [], shrunk = new WeakMap();
+const queue = [], shrunk = new WeakMap(), thumbnails = new WeakMap();
 export const stats = { freedTextures: 0, freedShapes: 0, returned: 0, shrunk: 0, tracked: 0 };
 
 const live = (t) => !!renderer.properties.get(t).__webglInit;
@@ -38,8 +38,17 @@ function shrink(t) {
   if (w < 1024 || h < 1024 || im.data || typeof im.getContext === 'undefined' && !(im instanceof HTMLImageElement) && !(typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap)) return;
   if (w === 1024 && /face|eye| atlas$/i.test(t.name || '')) return;
   try {
-    const c = document.createElement('canvas'); c.width = w >> 1; c.height = h >> 1; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
-    const source = t.source; t.dispose(); t.source = new THREE.Source(c); t.needsUpdate = true; shrunk.set(t, { source, v: t.version }); stats.shrunk++;
+    // Villagers clone textures from the same decoded image. Reuse its small
+    // source too, but never share a snapshot of a repaintable canvas.
+    const immutable = typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap;
+    let small = immutable && thumbnails.get(im);
+    if (!small) {
+      const c = document.createElement('canvas'); c.width = w >> 1; c.height = h >> 1;
+      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
+      small = new THREE.Source(c);
+      if (immutable) thumbnails.set(im, small);
+    }
+    const source = t.source; t.dispose(); t.source = small; t.needsUpdate = true; shrunk.set(t, { source, v: t.version }); stats.shrunk++;
   } catch { /* a picture from elsewhere: leave it */ }
 }
 
@@ -101,7 +110,8 @@ export function sweep(atOnce = false) {
   for (const [g, r] of geo) {
     if (r.t === t) { r.freed = false; continue; }
     if (!r.freed && t - r.t >= wait && plain(g, users)) { g.dispose(); r.freed = true; stats.freedShapes++; }
-    else if (!done.has(g) && t - r.t > 600000) geo.delete(g);
+    // Detached effects and figures used to retain their arrays for ten minutes.
+    if (!done.has(g) && t - r.t >= HOLD) geo.delete(g);
   }
   stats.tracked = tex.size;
 }
