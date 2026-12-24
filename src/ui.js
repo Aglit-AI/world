@@ -480,10 +480,11 @@ const hud = {
 };
 const RING_SK = 2 * Math.PI * 17, RING_ST = 2 * Math.PI * 15;
 const HUD_BTNS = [['map', 'map', 'M', 'Map'], ['character', 'hero', 'C', 'Character'], ['inventory', 'bag', 'B', 'Inventory'],
-  ['quests', 'quest', 'J', 'Journal'], ['pause', 'menu', 'Esc', 'Menu']];
+  ['pets', 'paw', '0', 'Your pets'], ['quests', 'quest', 'J', 'Journal'], ['pause', 'menu', 'Esc', 'Menu']];
 
 // Light enamel silhouettes for navigation; use the dark ink set inside menus.
 const HUD_ART = {
+  paw: '<g fill="#fff6dc"><ellipse cx="4" cy="10" rx="2.4" ry="3.1" transform="rotate(-24 4 10)"/><ellipse cx="9" cy="5.7" rx="2.4" ry="3.4"/><ellipse cx="15" cy="5.7" rx="2.4" ry="3.4"/><ellipse cx="20" cy="10" rx="2.4" ry="3.1" transform="rotate(24 20 10)"/><path d="M12 10c-4 0-5 4-7 6-3 5 2 7 5 5q2-1 4 0c4 2 8 0 5-5-2-2-3-6-7-6Z"/></g><path fill="#eca84d" d="M12 18l-2-2.1c-1.4-1.8.7-3.2 2-1.7 1.3-1.5 3.4-.1 2 1.7Z"/>',
   map: '<path fill="#fff6e0" d="M2 6l6-3 8 3 6-3v15l-6 3-8-3-6 3z"/><path stroke="#9b825d" fill="none" d="M8 3v15m8-12v15"/><path d="M6 14q5-5 11-1" stroke="#675545" fill="none" stroke-width="1.3" stroke-dasharray="2 1"/><path d="M16 7l1.4 2.6L20 11l-2.6 1.4L16 15l-1.4-2.6L12 11l2.6-1.4Z" fill="#ffbe47" stroke="#81613c"/>',
   hero: '<path d="M6 13C2 9 6 1 13 2c3 0 6 2 6 6l1.5 2-1.7 1-.4 3-3.6.6V16l5.5 3.4L21 21H3l1-3 5-2v-2l-2 1-2 1z" fill="#fff8e8"/><path d="M4 5l1.4 2.6L8 9l-2.6 1.4L4 13l-1.4-2.6L0 9l2.6-1.4Z" fill="#ffd370" stroke="#81613c"/><path d="M9 16l3 3 3-3" fill="none" stroke="#b79353" stroke-width="1.5"/>',
   bag: '<path d="M9 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="#ffdf99" stroke-width="2"/><path fill="#ffedc9" d="M4 8q0-3 3-3h10q3 0 3 3l1 10q0 3-3 3H6q-3 0-3-3z"/><path d="M4 10q8 6 16 0M7 14v4h10v-4" fill="none" stroke="#9e7551" stroke-width="1.3"/><path d="M12 9l2.5 3-2.5 3-2.5-3Z" stroke="#9b6933" fill="#ffc653"/>',
@@ -570,12 +571,30 @@ function buildHud() {
   L.querySelector('.hud-btns').addEventListener('click', (e) => {
     if (e.target.closest('[data-home]')) { if (G.mode === 'play') { click(); goHome(); } return; }
     const b = e.target.closest('[data-menu]');
-    if (b && G.mode === 'play' && !justArrived()) { click(); openMenu(b.dataset.menu); }
+    if (b && G.mode === 'play' && !justArrived()) {
+      click();
+      if (b.dataset.menu === 'pets') G.sys.wildlife?.journal?.toggle(true);
+      else openMenu(b.dataset.menu);
+    }
   });
   hud.mini.addEventListener('click', (e) => { if (G.mode === 'play' && !justArrived()) { if (miniTravel(e)) return; click(); openMenu('map'); } });
   // interaction prompt doubles as a button (mouse without pointer lock, touch)
   bindVirtual(hud.prompt, 'interact');
   hud.petKeys = q('.pet-keys');
+  const paw = q('[data-menu="pets"]');
+  hud.petCount = document.createElement('span');
+  hud.petCount.className = 'pet-total';
+  hud.petCount.setAttribute('aria-hidden','true');
+  paw.append(hud.petCount);
+  hud.refreshPets = () => {
+    const total = G.sys.wildlife?.journal?.petCount?.() ?? 2;
+    if (hud.totalPets === total) return;
+    hud.totalPets = total;
+    hud.petCount.textContent = total;
+    paw.title = 'Your pets (' + total + ') · 0';
+    paw.setAttribute('aria-label','Your pets, ' + total + ' companions (0)');
+  };
+  hud.refreshPets();
   q('[data-call="mount"]').onclick = () => G.sys.mount?.call();
   q('[data-call="pets"]').onclick = () => {
     if (G.mode === 'play' && !G.uiHold) G.sys.wildlife?.journal.toggle(true);
@@ -932,6 +951,7 @@ function refreshHints() {
   const sig = dev + st + (free ? 'f' : '');
   if (sig === hud.hintSig) return;
   hud.hintSig = sig;
+  hud.refreshPets();
   hud.petKeys.hidden = dev !== 'kbm' || st !== 'ground';
   const pad = dev === 'gamepad';           // key caps on the buttons follow the device in use
   setTxt(hud.prKey, pad ? 'LB' : 'F'); setTxt(hud.skill.key, pad ? 'Y' : 'E'); setTxt(hud.ult.key, pad ? 'RB' : 'Q');
@@ -1911,11 +1931,7 @@ ACT.pet = () => { closeMenu(); if (G.sys.pet) G.sys.pet.openStyler(); };        
 ACT.fishbook = () => { closeMenu(); setTimeout(() => G.sys.fishing && G.sys.fishing.openBook(true), 60); };      // src/fishing/
 ACT.wardrobe = () => { closeMenu(); setTimeout(() => G.sys.wardrobe && G.sys.wardrobe.open(), 60); };      // src/wardrobe/panel.js, also on 7
 ACT.save = () => {
-  if (G.sys.real) {
-    if (G.sys.real.remember()) toast('Location saved. Your Dwamptopia save stays separate.', 'info');
-    else toast('Could not save your Full World location.', 'warn');
-    return;
-  }
+  G.sys.real?.remember();
   menu.saveAsked = true; emit('save:request', {});
 };
 ACT.quit = () => confirmBox('Return to the title?', 'Your journey is saved before you leave.', 'Quit to title', () => emit('ui:quitToTitle', {}));
@@ -2061,7 +2077,7 @@ SCREENS.character = { render() {
     '<div class="char-side scroll" data-scroll="cs">' + side + '</div></div>';
 } };
 ACT.saveAccount = async (_, button) => {
-  if (G.sys.real) { toast('Return to Dwamptopia from the map to save your journey to an account.', 'info'); return; }
+  G.sys.real?.remember();
   if (!core.saveToStorage()) { toast('Could not save in this browser. Free some space before signing in.', 'warn'); return; }
   button.disabled = true;
   login.rememberSignInName(G.sys.names.playerName());

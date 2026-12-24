@@ -6,10 +6,12 @@ import { KIND } from '../shapes/kinds.js';
 import { makeAvatar } from '../shapes/avatar.js';
 import { makeFigure, dropFigure } from '../net/figure.js';
 import { buildCatHorse } from './model.js';
+import { buildBuffalo } from './buffalo.js';
 
 export function buildMount(look) {
   const id = look.form;
   if (!id) return buildCatHorse(look);
+  if (id === 'winged_buffalo') return buildBuffalo(look);
   const root = new THREE.Group(), kind = KIND[id], def = kind || HEROES[id];
   const avatar = kind && makeAvatar({ s: id }, root);
   const hero = !kind && makeFigure(id);

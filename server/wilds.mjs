@@ -20,6 +20,7 @@ import { ELEMENTS_NET, HIT_KINDS } from '../src/net/protocol.js';
 import { HERO_IDS } from '../src/data.js';
 import { layout, placeAt, STRAY } from '../src/wildlife/herds.js';
 import { KIND } from '../src/wildlife/kinds.js';
+import { nativeSpecies } from '../src/wildlife/nativeSpecies.js';
 import { DEFS, FEED_REACH, statsOf, Wilds } from '../src/wildlife/rules.js';
 import { copy } from '../src/wildlife/sea/guise.js';
 import { HIT_RATE, hitCap, isInt } from './rules.mjs';
@@ -109,7 +110,7 @@ export function addWilds(SAY) {
       const prior = new Map(p.pet ? [p.pet,...p.pet.pack].map(q=>[q.life,q.hp]) : []);
       const ids = new Set(), cards = [];
       for (const q of [m,...(m.pack || [])]) {
-        if (!q || typeof q.k !== 'string' || !(Object.hasOwn(KIND,q.k) || (SHAPE_IDS.includes(q.k) && !q.k.startsWith('npc_')))) return link.trouble(10,'pet');
+        if (!q || typeof q.k !== 'string' || !(Object.hasOwn(KIND,q.k) || nativeSpecies.has(q.k) || (SHAPE_IDS.includes(q.k) && !q.k.startsWith('npc_')))) return link.trouble(10,'pet');
         const life = q.life === undefined ? 0 : q.life;
         if (!isInt(life,0,2147483647) || ids.has(life)) return link.trouble(10,'pet id');
         ids.add(life);

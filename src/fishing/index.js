@@ -11,6 +11,8 @@ import * as friends from './friends.js';
 import * as share from '../wardrobe/share.js';
 
 const CAST = 7, BITE_WIN = 1.0;
+const NORMAL_CASTS = [CAST, CAST - 2, CAST + 2, CAST - 3.5];
+const RIVER_CASTS = [...NORMAL_CASTS, 6, 8, 4, 3, 2.5, 2, 1.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10];
 let scene = null, post = null, playing = false;
 let set = null, bob = null;
 let hud = null, hudName, hudBar, hudFill, hudHint, hudDist, book = null;
@@ -25,6 +27,7 @@ const log = () => { const w = G.world; if (!w) return {}; if (!w.fishing || type
 // ---------------------------------------------------------------- where the water is
 /** Water surface height at (x,z), or null on dry land. Sea and lake water sits at sea level; shaped ponds at their own level. */
 function waterAt(x, z) {
+  if (G.sys.real) return G.sys.real.fishingWater(x, z);
   const h = heightAt(x, z);
   if (h < C.SEA_LEVEL - 0.25) return { y: C.SEA_LEVEL, depth: C.SEA_LEVEL - h };
   const sp = patchAt(x, z); if (sp !== null) { const d = sp.waterAt(x, z); if (d > 0.2) return { y: h + d, depth: d }; }
@@ -32,6 +35,7 @@ function waterAt(x, z) {
 }
 /** What kind of water: decides which fish live there (fish.js). */
 function waterKind(x, z, depth) {
+  if (G.sys.real) return G.sys.real.fishingWater(x, z)?.kind || 'stream';
   if (Math.hypot(x + 165, z - 205) < 70) return 'lake';            // Mirror Lake
   if (depth > 4) return 'sea';
   const b = biomeAt(x, z);
@@ -42,8 +46,10 @@ const _spot = { x: 0, y: 0, z: 0, depth: 0 };
 function castSpot() {
   const P = G.player, s = Math.sin(P.yaw), c = Math.cos(P.yaw);
   if (P.state === 'swim' || P.state === 'climb' || P.state === 'glide' || P.state === 'dead') return null;
-  if (waterAt(P.pos.x, P.pos.z) && waterAt(P.pos.x, P.pos.z).depth > 0.9) return null;   // standing in deep water
-  for (const d of [CAST, CAST - 2, CAST + 2, CAST - 3.5]) {
+  const under = waterAt(P.pos.x, P.pos.z);
+  if (under && under.depth > 0.9 && P.pos.y <= under.y + .15) return null;
+  // A narrow creek can fall entirely between the usual four cast distances.
+  for (const d of G.sys.real ? RIVER_CASTS : NORMAL_CASTS) {
     const x = P.pos.x + s * d, z = P.pos.z + c * d, w = waterAt(x, z);
     if (w && w.depth > 0.5) { _spot.x = x; _spot.z = z; _spot.y = w.y; _spot.depth = w.depth; return _spot; }
   }

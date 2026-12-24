@@ -16,7 +16,7 @@ export function hold(tries = 6) {
   try { ws = new WebSocket(socketUrl()); } catch { return; }
   const end = setTimeout(() => ws.close(3001), LONGEST);
   ws.binaryType = 'arraybuffer';
-  ws.onopen = () => ws.send(JSON.stringify({ t: 'back', v: PROTOCOL, room: kept.room, seat: kept.seat, hold: 1 }));   // no reward is confirmed here: they come again
+  ws.onopen = () => ws.send(JSON.stringify({ t: 'back', v: PROTOCOL, room: kept.room, seat: kept.seat, globe: !!kept.globe, hold: 1 }));   // no reward is confirmed here: they come again
   ws.onmessage = (e) => {
     if (typeof e.data !== 'string') return;
     let m; try { m = JSON.parse(e.data); } catch { return; }

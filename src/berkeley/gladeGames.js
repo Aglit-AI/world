@@ -1,0 +1,116 @@
+import * as T from 'three';
+import {COURTS} from './campusRoster.js';
+import {miniature} from './miniatures.js';
+
+const navy='#1c2d45',gold='#ffbe20',cream='#fff6df';
+function net(parent,volley,ground,x,z){
+  const kit=miniature(),y=ground(x,z);
+  if(volley){
+    // Keep the tape level across the sloped lawn and sink each post separately.
+    for(const s of [-1,1]){
+      const end=s*3;
+      kit.rod(navy,[0,ground(x,z+end)-y-.05,end],[0,2.5,end],.053);
+      kit.rod(gold,[0,2.03,end],[0,2.51,end],.058);
+      kit.box(cream,0,1.78,end*.97,.04,.94,.055);
+    }
+    for(let j=-19;j<=19;j++)kit.box(navy,0,1.78,j*.15,.013,.9,.013);
+    for(let j=1;j<6;j++)kit.box(navy,0,1.33+j*.15,0,.013,.013,6);
+    kit.box(cream,0,2.23,0,.036,.09,6);
+    kit.box(gold,0,1.33,0,.026,.045,6);
+  }else{
+    const rim=i=>[.49*Math.cos(i*Math.PI/15),.23,.49*Math.sin(i*Math.PI/15)];
+    for(let i=0;i<30;i++){
+      const p=rim(i);
+      kit.rod(gold,p,rim(i+1),.023);
+      if(i%6===0)kit.rod(navy,p,[p[0]*1.07,-.045,p[2]*1.07],.028);
+    }
+    for(let j=-7;j<=7;j++){
+      const v=j*.065,w=2*Math.sqrt(.49**2-v*v);
+      kit.box(navy,v,.227,0,.012,.012,w);
+      kit.box(navy,0,.227,v,w,.012,.012);
+    }
+  }
+  kit.mesh(parent).position.set(x,y,z);
+}
+
+function ball(parent,volley){
+  // Curved colour panels show spin with one material and no texture fetches.
+  const sphere=new T.SphereGeometry(volley ? .116 : .083,24,12).toNonIndexed();
+  const p=sphere.attributes.position,colors=[],color=new T.Color();
+  const tones=volley?[cream,'#2a70cc',gold]:['#ffed45','#ffed45','#ff9c17'];
+  for(let i=0;i<p.count;i+=3){
+    const angle=Math.atan2(p.getX(i),p.getZ(i))+Math.PI+p.getY(i)*4;
+    color.set(tones[(Math.floor(angle*9/(2*Math.PI))+9)%3]);
+    for(let j=0;j<3;j++)colors.push(color.r,color.g,color.b);
+  }
+  sphere.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  const mesh=new T.Mesh(sphere,new T.MeshLambertMaterial({vertexColors:true}));
+  parent.add(mesh);return mesh;
+}
+
+// Each entry gives the contact, the stroke and the flight time to the next
+// contact. Opposing pairs trade the set and the finish on the second pass.
+const volleyShots=[
+  [0,'pass',1.16],[1,'jump',1.25],[3,'pass',1.08],[2,'jump',1.21],
+  [1,'pass',1.14],[0,'jump',1.26],[2,'pass',1.13],[3,'jump',1.22]
+];
+const roundShots=[
+  [0,'pass',.86],[1,'smash',.25],[-1,'bounce',.68],
+  [3,'pass',.82],[2,'smash',.26],[-1,'bounce',.67],
+  [1,'pass',.88],[0,'smash',.23],[-1,'bounce',.71],
+  [2,'pass',.81],[3,'smash',.25],[-1,'bounce',.69]
+];
+const strokes={pass:[1.14,.56],jump:[1.94,.31],smash:[1.42,.56]};
+export function gladeGame(root,ground,role,clock){
+  const {name,x,z,spots}=COURTS[role],volley=role==='volleyball';
+  const group=new T.Group();group.name=name;group.visible=false;root.add(group);
+  net(group,volley,ground,x,z);
+  const orb=ball(group,volley);
+  const players=spots.map(([dx,dz])=>{
+    const length=Math.hypot(dx,dz);
+    return {x:x+dx,z:z+dz,fx:-dx/length,fz:-dz/length,hits:[]};
+  });
+  const stride=volley ? .42 : .21;
+  let cycle=0,lastTime=-1;
+  const shots=(volley?volleyShots:roundShots).map(([index,kind,flight])=>{
+    const shot={kind,flight,time:cycle,x,y:ground(x,z)+.31,z};
+    cycle+=flight;
+    if(index>=0){
+      const p=players[index],[height,reach]=strokes[kind];
+      shot.x=p.x+p.fx*(stride+reach);shot.z=p.z+p.fz*(stride+reach);
+      shot.y=ground(p.x+p.fx*stride,p.z+p.fz*stride)+height+(kind==='jump' ? .43 : 0);
+      p.hits.push(shot);
+    }
+    return shot;
+  });
+  function follow(px,pz){
+    group.visible=(px-x)**2+(pz-z)**2<85**2;
+    if(!group.visible)return;
+    const t=clock.read()%cycle;
+    if(t===lastTime)return;
+    lastTime=t;
+    let i=0;
+    while(i+1<shots.length&&t>=shots[i+1].time)i++;
+    const from=shots[i],to=shots[(i+1)%shots.length],dt=t-from.time,u=dt/from.flight;
+    orb.position.set(from.x+(to.x-from.x)*u,from.y+(to.y-from.y)*u+4.905*dt*(from.flight-dt),from.z+(to.z-from.z)*u);
+    orb.rotation.set(12*t,4*t,0);
+  }
+  function move(index,time,pos){
+    const p=players[index],t=time%cycle;
+    let delta=cycle,kind;
+    for(const hit of p.hits){
+      const d=t-hit.time,wrapped=d-cycle*Math.round(d/cycle);
+      if(Math.abs(wrapped)<Math.abs(delta)){delta=wrapped;kind=hit.kind}
+    }
+    // Positive delta is follow-through. Plant the leading foot before impact.
+    const distance=Math.abs(delta),s=T.MathUtils.smoothstep;
+    const step=stride*(1-s(distance,.1,volley ? .82 : .54));
+    pos.x=p.x+p.fx*step;pos.z=p.z+p.fz*step;
+    pos.lift=kind==='jump'?Math.max(0,.43-4.905*delta*delta):0;
+    pos.hit=1-s(distance,.025,.32);
+    pos.crouch=1-s(Math.abs(delta+.32),0,.31);
+    pos.kind=kind;pos.delta=delta;
+    pos.handY=strokes[kind][0];pos.reach=strokes[kind][1];
+  }
+  return {clock,follow,move};
+}

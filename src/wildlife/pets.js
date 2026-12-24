@@ -8,6 +8,7 @@ import { animalPerk } from '../mount/perks.js';
 import { buildMount } from '../mount/companion.js';
 import { KIND as FORMS } from '../shapes/kinds.js';
 import { KIND } from './kinds.js';
+import { nativeType, nativePets } from './nativePets.js';
 
 export const MOST = 48;
 const SHOW = 60;
@@ -16,7 +17,8 @@ const S = { x: 0, z: 0, hit: false }, B = { rest: 0, i: 0, sleep: false, walk: 0
 let H = null, playing = false, inside = false, insideT = 0, told = '', tellT = 0;
 let sequence = 0, revision = 0, frame = 0, lastHit = -Infinity, lastAction = -Infinity;
 const toast = (text, kind = 'info') => emit('toast', { text, kind });
-const native = k => G.sys.real?.wildlife?.species(k);
+let nativeRigs;
+const native = k => G.sys.real?.wildlife?.species(k) || nativeType(k);
 const known = k => typeof k === 'string' && (Object.hasOwn(KIND,k) || (Object.hasOwn(FORMS,k) && !FORMS[k].npc && !FORMS[k].boss) || !!native(k));
 export const species = k => KIND[k] || FORMS[k] || native(k);
 function token(q) {
@@ -25,30 +27,31 @@ function token(q) {
 }
 export function clean(raw) {
   const list = (Array.isArray(raw?.list) ? raw.list : []).filter(p => p && known(p.k)).slice(0,MOST)
-    .map(p => ({ k:p.k, nextEgg:Number.isFinite(p.nextEgg) ? p.nextEgg : 0, b:p.b ? 1 : 0,
-      rest:!!p.rest, hp:p.hp === 1 || p.hp === 2 ? p.hp : 3, n:cleanName(p.n,species(p.k).name) }));
+    .map(p => ({ k:p.k, nextEgg:Number.isFinite(p.nextEgg) ? p.nextEgg : 0, b:p.b && !nativeType(p.k) ? 1 : 0,
+      rest:!!p.rest, farm:!!p.rest && p.farm!==false, hp:p.hp === 1 || p.hp === 2 ? p.hp : 3,
+      n:cleanName(p.n,cleanName(species(p.k).name,'Pet')) }));
   const out = Number.isInteger(raw?.out) && list[raw.out] && !list[raw.out].rest ? raw.out : list.findIndex(q => !q.rest);
   return { list, out };
 }
 const mine = () => G.world.pets || (G.world.pets = { list: [], out: -1 });
-function save() { revision++; G.sys.real?.wildlife?.save(); emit('save:request', {}); emit('pets:changed', {}); }
+function save() { revision++; emit('save:request', {}); emit('pets:changed', {}); }
 export const list = () => mine().list;
 export const outNow = () => mine().out;
 export const full = () => mine().list.length >= MOST;
 export function add(kind, baby) {
   if (!known(kind) || full()) return -1;
   const p = mine();
-  p.list.push({ k:kind, nextEgg:Date.now()+90000, b:baby ? 1 : 0, n:species(kind).name, rest:false, hp:3 });
+  p.list.push({ k:kind, nextEgg:Date.now()+90000, b:baby ? 1 : 0, n:cleanName(species(kind).name,'Pet'), rest:false, hp:3 });
   p.out = p.list.length-1; save(); return p.out;
 }
 export function call(i) {
   const p = mine(), q = p.list[i]; if (!q) return false;
-  q.rest = false; p.out = i; save(); return true;
+  q.rest = false; q.farm = false; p.out = i; save(); return true;
 }
 function chooseLead(p) { p.out = p.list.findIndex(q => !q.rest); }
 export function home(i = mine().out) {
   const p = mine(), q = p.list[i]; if (!q || q.rest) return false;
-  q.rest = true; fresh(q); lives.delete(q);
+  q.rest = true; q.farm = false; fresh(q); lives.delete(q);
   if (p.out === i) chooseLead(p);
   save(); return true;
 }
@@ -66,6 +69,7 @@ export const mineNow = () => {
 };
 export function init(hooks) {
   H = hooks;
+  nativeRigs = nativePets(H.scene);
   on('player:teleport', () => { for (const a of walkers.values()) a.x = NaN; });
   on('action:start', () => { lastAction = performance.now(); });
 }
@@ -89,7 +93,7 @@ export function hitPet(y, inside, ranged=false) {
     if (a.life == null || a.held || !a.root?.visible || Math.abs(y-a.y)>2) continue;
     const owner = a.local ? G.player.pos : net?.heroes?.get(a.owner)?.pos;
     if (!owner || Math.hypot(owner.x-a.x,owner.z-a.z)>9 || !inside(a.x,a.z,0.44)) continue;
-    if (net?.live) net.wild('petstrike',{p:a.local ? net.you : a.owner,life:a.life,shot:ranged});
+    if (net?.live && !G.sys.real) net.wild('petstrike',{p:a.local ? net.you : a.owner,life:a.life,shot:ranged});
     else if (a.local) hurt(a.life,a.local.hp-1);
     lastHit=performance.now(); return true;
   }
@@ -110,7 +114,7 @@ export function enemyHit(inside, single=false) {
   return hit;
 }
 export function start() { playing = true; G.world.pets = clean(G.world.pets); told = ''; tellT = 0; lastAction = -Infinity; }
-export function stop() { playing = false; for (const k of [...walkers.keys()]) fresh(k); }
+export function stop() { playing = false; for (const k of [...walkers.keys()]) fresh(k); nativeRigs?.flushPets(); }
 function fresh(key) {
   const a = walkers.get(key);
   if (!a) return;
@@ -161,8 +165,8 @@ function one(key, q, p, yaw, dt, t, rank, owner) {
   let a = walkers.get(key);
   if (a && (a.k.id !== q.k || a.baby !== !!q.b)) { fresh(key); a = null; }
   if (!a) {
-    const k = local && native(q.k);
-    if (k) a = G.sys.real.wildlife.follower(k);
+    const k = native(q.k);
+    if (k) a = nativeRigs.follower(k);
     else if (Object.hasOwn(KIND,q.k)) a = H.figure(q.k,!!q.b);
     else {
       const model = buildMount({ form:q.k });
@@ -220,7 +224,7 @@ export function update(dt,t) {
   if (!playing || !G.world) return;
   if ((insideT -= dt) <= 0) { insideT = .5; inside = !!G.sys.temples?.info?.().inside; }
   const m = mine(), lead = m.list[m.out], P = G.player, off = inside || G.env?.indoors;
-  const net = G.sys.net, live = !G.sys.real && !!(net?.live && net.heroes);
+  const net = G.sys.net, live = !!(net?.live && net.heroes);
   frame++;
   if (!off) {
     let rank = 0;
@@ -245,9 +249,9 @@ export function update(dt,t) {
   }
   for (const [key,a] of walkers) {
     if (a.frame !== frame) fresh(key);
-    else if (a.native) G.sys.real?.wildlife?.drawPet(a);
+    else if (a.native) nativeRigs.drawPet(a);
   }
-  G.sys.real?.wildlife?.flushPets();
+  nativeRigs.flushPets();
   tellT -= dt;
   if (!live) { told=''; return; }
   const now = net.room+':'+net.you+':'+revision;
@@ -262,7 +266,10 @@ export function update(dt,t) {
 const goal = { x:0, z:0 };
 export function pasture(i) {
   const p = mine(), a = p.list[i];
-  if (!a || !a.rest) return;
+  if (!a) return;
+  a.rest = a.farm = true;
+  fresh(a); lives.delete(a);
+  if(p.out===i)chooseLead(p);
   p.list.splice(i, 1);
   if (p.out >= 0 && p.out < i) p.out++;
   p.list.unshift(a);
@@ -276,16 +283,26 @@ export function harvest(i) {
   save();
 }
 function graze(m, dt, t, off) {
-  let n = 0;
+  let n = 0, personal = 0;
   if (!off && nearFarm(G.player.pos)) {
     const shared = G.sys.build?.pasture?.(), list = shared || (G.sys.net?.live ? null : m.list);
     for (let i=0; list && i<list.length && n<4; i++) {
-      if (!shared && !list[i].rest) continue;
+      if (!shared && !list[i].farm) continue;
       const q = list[i], phase = t*.27 + n*1.5;
       goal.x = pen.x + (n%2)*4 + Math.cos(phase)*1.3;
       goal.z = pen.z + Math.floor(n/2)*4 + Math.sin(phase);
       one('pen'+n, q, goal, phase, dt, t, 0);
       n++;
+    }
+    // Shared pens display the village herd. Never overwrite them with a
+    // private pet or a local species. Use the next strip of grass instead.
+    if(list!==m.list)for(const q of m.list){
+      if(!q.farm)continue;
+      const phase=t*.27 + personal*1.5;
+      goal.x=pen.x+personal*2.65-1.5+Math.cos(phase)*.66;
+      goal.z=pen.z-3.1+Math.sin(phase)*.74;
+      one('home'+personal,q,goal,phase,dt,t,0);
+      if(++personal===4)break;
     }
   }
   for (;n<4;n++) if (walkers.has('pen'+n)) fresh('pen'+n);

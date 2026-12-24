@@ -183,7 +183,7 @@ function parse(buf,x0,z0,span,inside){
       }
     }
     if(layer==='waterway'&&type===2&&!tags.intermittent&&tags.brunnel!=='tunnel'&&!tags.tunnel){
-      const width=({stream:2.6,canal:4.8,ditch:1.15,drain:1.4})[tags.class];
+      const width=({river:7.5,stream:2.6,canal:4.8,ditch:1.15,drain:1.4})[tags.class];
       if(width){
         routes.push({paths,width:width+1});
         for(const path of paths)channel(path,width,q=>{
@@ -226,8 +226,7 @@ function parse(buf,x0,z0,span,inside){
       const width=rail?(kind==='tram'?2.55:3.65):kind==='platform'?3:roadWidth;
       routes.push({paths,width:width+4});
       for(const path of paths){
-        const bridge=tags.brunnel==='bridge'||(!rail&&+tags.layer>0&&
-          (tags.class==='motorway'||tags.class==='trunk'||tags.ramp===1));
+        const bridge=tags.brunnel==='bridge'||(!!tags.bridge&&tags.bridge!=='no')||(!rail&&+tags.layer>0);
         const route=rail||bridge?{kind,service:tags.service,bridge,layer:Math.min(4,Math.max(1,+tags.layer||1)),path,length:0,points:[0],stops:[]}:null;
         if(rail&&!route.service)tracks.push(route);
         const street=roadWidth&&!rail&&kind!=='platform'?network.add(path,width,kind,tags,bridge):null;
@@ -416,6 +415,9 @@ function parse(buf,x0,z0,span,inside){
 }
 export function streets(scene,ground,inside,build,refresh,frame){
   const tiles=new Map(),blocks=new Map(),traffic=trains(scene,ground),autos=cars(scene,ground);
+  // Terrain and grass sample this map for each vertex. Avoid creating a
+  // string per lookup. Keep the continuous column across the date line.
+  const tileKey=(i,j)=>i*N+j;
   // Place and building metadata can change without changing any ground cell.
   let coverVersion=0,maskVersion=0,waterVersion=0;
   // Tile buffers may overlap. Draw each feature as a separate fill so an
@@ -429,9 +431,39 @@ export function streets(scene,ground,inside,build,refresh,frame){
       }
     }
   }
+  // The same tile outlines and smoothed centrelines as the water renderer.
+  // Query only intersecting blocks and only while looking for a cast.
+  const probe=document.createElement('canvas').getContext('2d');
+  function fishingWater(x,z){
+    let creek=false;
+    for(let i=Math.floor((x-18)/cell);i<=Math.floor((x+18)/cell);i++)
+    for(let j=Math.floor((z-18)/cell);j<=Math.floor((z+18)/cell);j++){
+      const block=blocks.get(i+','+j);
+      if(!block)continue;
+      for(const part of block.parts){
+        for(const s of part.roads){
+          const [u,v,dx,dz,w]=s;
+          const t=Math.max(-.5,Math.min(.5,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1)));
+          if((x-u-t*dx)**2+(z-v-t*dz)**2<(w*.5+(s.deck?1:.05))**2)return null;
+        }
+        for(const site of part.sites)if(site.kind==='creek'){
+          const {a,b,width}=site,dx=b[0]-a[0],dz=b[1]-a[1];
+          const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));
+          if((x-a[0]-t*dx)**2+(z-a[1]-t*dz)**2<(width*.46)**2)creek=true;
+        }
+      }
+    }
+    if(creek)return 'stream';
+    const u=Math.floor(frame.ox+x/frame.span),v=Math.floor(frame.oz+z/frame.span);
+    const mask=tiles.get(tileKey(u,v))?.data?.mask;
+    if(mask)for(const w of mask.water){
+      if(x>=w.left&&x<=w.right&&z>=w.top&&z<=w.bottom&&probe.isPointInPath(w.path,x,z,'evenodd'))return 'lake';
+    }
+    return null;
+  }
   function surface(x,z,slope=0){
     const u=frame.ox+x/frame.span,v=frame.oz+z/frame.span,i=Math.floor(u),j=Math.floor(v);
-    const mask=tiles.get(i+','+j)?.data?.mask;
+    const mask=j>=0&&j<N&&tiles.get(tileKey(i,j))?.data?.mask;
     if(!mask)return '';
     const kind=coverAt(mask,u-i,v-j);
     if((kind==='grounds'||kind==='urban'||!kind)&&photo.greenery(x,z))return 'grass';
@@ -543,7 +575,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       for(const u of [i,i+1])for(const v of [j,j+1]){
         const tx=Math.floor(ox+u*cell/span),tz=Math.floor(oz+v*cell/span);
         if(tz<0||tz>=N)continue;
-        const k=tx+','+tz;keep.add(k);
+        const k=tileKey(tx,tz);keep.add(k);
         if(!tiles.has(k)||(force&&tiles.get(k).failed)){
           const t={controller:new AbortController()};tiles.set(k,t);fetchTile(tx,tz,t);
         }
@@ -777,7 +809,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     return best;
   }
   function features(){return details.features.concat(...[...tiles.values()].map(t=>t.data?.features||[]))}
-  const api={features,posts,clearSite,treeFits,waterWindow,get waterVersion(){return waterVersion},
+  const api={fishingWater,features,posts,clearSite,treeFits,waterWindow,get waterVersion(){return waterVersion},
     coverage:(x,z,list)=>coverage(x,z,blocks,details,other,inside,list,dirty),traffic,autos,facing,get ready(){return blocks.size>=4},surface,get maskVersion(){return maskVersion},get coverVersion(){return coverVersion},get survey(){
     let tagged=0,matched=0,facades=0;
     for(const b of blocks.values())for(const h of b.houses)if(h.tagged)tagged++;else if(h.model){matched++;if(h.model.mapped)facades++}

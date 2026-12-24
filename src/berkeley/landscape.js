@@ -1,7 +1,6 @@
 import {campusTrees} from './campusTrees.js';
 import {factoryGround} from './gladeSite.js';
 import {channel,streams} from './creeks.js';
-import {pave as drape} from './pavement.js';
 import * as T from 'three';
 import { bakeGround, grassField, terrainMat } from '../anime/look/cohesion.js';
 import { pavingMesh } from '../anime/env/paving.js';
@@ -32,31 +31,29 @@ function cedar(){
 }
 
 function crossings(city,paths,creeks,ground,wet){
-  const pos=[],uv=[],centres=[],lift=.068;
+  const pos=[],uv=[],centres=[];
   function face(...points){
     for(const p of points){pos.push(p[0],p[1],p[2]);uv.push(p[3],p[4])}
   }
   function deck(x,z,dx,dz,half,span){
     // Survey polylines often meet at a shared vertex in the middle of the creek.
     if(centres.some(([u,v])=>(u-x)**2+(v-z)**2<4))return;
-    centres.push([x,z]);
+    centres.push([x,z,dx,dz,half,span]);
     const repeats=Math.round(span*2/.27)/8;
     const pt=(s,t)=>{
       const a=x+dx*t*span+dz*s*half,b=z+dz*t*span-dx*s*half;
-      return [a,ground(a,b)+lift,b,(s+1)/2,(t+1)/2*repeats];
+      return [a,ground(a,b)+.07+.21*(1-t*t),b,(s+1)/2,(t+1)/2*repeats];
     };
-    // Use the creek's exact terrain triangles. Wrap only boundary edges
-    // down to grade so the deck meets the bank, without raised obstructions.
-    drape([pt(-1,-1),pt(-1,1),pt(1,1),pt(1,-1)],lift,null,ground,(a,b,c)=>{
-      face(a,b,c);
-      const edge=(p,q)=>{
-        if(!(p[3]===q[3]&&(p[3]===0||p[3]===1)||p[4]===q[4]&&(p[4]===0||p[4]===repeats)))return;
-        const side=(r,h)=>[r[0],r[1]-h,r[2],r[3],0];
-        const u=side(p,0),v=side(q,0),l=side(p,.09),r=side(q,.09);
-        face(u,l,r);face(u,r,v);
-      };
-      edge(a,b);edge(b,c);edge(c,a);
-    },0,2.5);
+    // A shallow arch with a continuous walkable top. Keep the two ends at
+    // path grade and extend the fascia down past the water on both sides.
+    const drop=p=>[p[0],p[1]-.34,p[2],p[3],p[4]-.16];
+    const strip=(a,b,c,d)=>{face(a,b,c);face(a,c,d)};
+    let a=pt(-1,-1),b=pt(1,-1);
+    for(let j=1,n=Math.ceil(span*3);j<=n;j++){
+      const t=2*j/n-1,c=pt(-1,t),d=pt(1,t);
+      strip(a,c,d,b);strip(a,drop(a),drop(c),c);strip(b,d,drop(d),drop(b));
+      a=c;b=d;
+    }
   }
   for(const [width,path] of paths)if(width>0&&width<5)for(let i=1;i<path.length;i++){
     const [x,z]=path[i-1],[u,v]=path[i],dx=u-x,dz=v-z,len=Math.hypot(dx,dz);
@@ -76,12 +73,19 @@ function crossings(city,paths,creeks,ground,wet){
       deck(x+dx*t,z+dz*t,dx/len,dz/len,half,span);
     }
   }
-  if(!pos.length)return;
+  if(!pos.length)return ()=>0;
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
-  const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({map:cedar()}));
+  const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({map:cedar(),side:T.DoubleSide}));
   mesh.receiveShadow=true;city.add(mesh);
+  return (x,z)=>{
+    for(const [a,b,dx,dz,half,span] of centres){
+      const u=x-a,v=z-b,t=(u*dx+v*dz)/span;
+      if(Math.abs(t)<=1&&Math.abs(u*dz-v*dx)<=half)return .07+.21*(1-t*t);
+    }
+    return 0;
+  };
 }
 
 // A single signed distance field lets flagstones, the dirt margin and the
@@ -114,10 +118,12 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
     }
   }
   streams(city,creeks,heightAt,2.5);
-  crossings(city,data.paths,creeks,heightAt,(x,z)=>{
+  const wet=(x,z)=>{
     const i=Math.round((x+510)*2),j=Math.round((z+445)*2);
     return i>=0&&i<W&&j>=0&&j<H&&surface[j*W+i]===2;
-  });
+  };
+  const lift=crossings(city,data.paths,creeks,heightAt,wet);
+  city.userData.creek={wet,lift};
   // Adapt the landing to the width and heading of the actual entrance.
   for(const {a,c,nx,nz,l} of data.entries){
     const half=Math.min(10,l*.4),depth=Math.min(9,half+2);

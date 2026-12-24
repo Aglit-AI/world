@@ -46,7 +46,7 @@ const net = {
   muted, mute, remove: (slot) => link.send({ t: 'remove', p: slot }), door: (o) => link.send({ t: 'door', ...o }), get shut() { return !!link.shut; },
   inHouse: atHome,
   party: (op, data) => joined && link.send({ t: 'party', op, ...data }),
-  reconnect: autoJoin, make, join, chat, emote, point, goTo, holdLift, helper,
+  enterMap: started, reconnect: autoJoin, make, join, chat, emote, point, goTo, holdLift, helper,
   get world() { return world; }, get ticket() { return ticket; }, get choice() { return choice(); }, get seeking() { return auto && !joined; },
   get globalChat() { return globalChat; },
   get canTalk() { return joined && chatAllowed; }, get hasMates() { return [...mates].some((s) => heroes.get(s)); }, get ears() { return ears; }, setEars,
@@ -108,11 +108,12 @@ function need() {
 /** The own house is not part of a room: whoever joins from there arrives where they had come from. */
 function place() {
   const p = G.player.pos, b = G.world.ownWorld && G.world.ownWorld.back;
+  if (G.sys.real) return { globe: true };
   return !atHome() ? { x: p.x, z: p.z } : Array.isArray(b) && b.length === 3 && b.every(Number.isFinite) ? { x: b[0], z: b[1] } : { x: WORLD.spawn.x, z: WORLD.spawn.z };
 }
-const kit = () => ({ prof: prof(), open: open(), need: need() });
+const kit = () => ({ globe: !!G.sys.real, prof: prof(), open: open(), need: need() });
 const me = () => ({ ...kit(), chatOn: ears, hero: G.player.heroId, ...place() });
-const playing = () => !G.sys.real && G.mode !== 'boot' && G.mode !== 'title';
+const playing = () => (!G.sys.real || !!G.sys.real.returnPoint) && G.mode !== 'boot' && G.mode !== 'title';
 
 function make(name, pass) { if (!playing()) return; myName = cleanText(panel.nameToUse(), NET.NAME_MAX) || 'Warden'; link.open({ t: 'make', name: myName, pass: pass || undefined, clock: { h: Math.min(23.99, Math.max(0, G.time.hours)), d: Math.max(1, G.time.day | 0) }, ...me() }); }
 function join(code, name, pass, mate) {
@@ -126,11 +127,11 @@ function join(code, name, pass, mate) {
 function started() {
   if (!playing()) { waitPlay = true; return; }             // 'game:start' can come just before the mode turns to play
   waitPlay = false;
-  if (joined) leave();
+  if (joined || link.status !== 'off') leave();
   if (choice() === 'alone') { held = true; link.leave(); return; }
   held = false;
   const kept = link.kept(), asked = cleanCode(new URLSearchParams(location.search).get('room') || '');
-  if (kept && kept.channel === channel() && (!asked || asked === kept.room)) { returning = kept.room; link.back(kept, { ...kit(), name: panel.nameToUse() }); return; }
+  if (kept && !!kept.globe === !!G.sys.real && kept.channel === channel() && (!asked || asked === kept.room)) { returning = kept.room; link.back(kept, { ...kit(), name: panel.nameToUse() }); return; }
   const mate = String(new URLSearchParams(location.search).get('with') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
   held = false; told = false; autoWait = FIRST_WAIT;
   if (asked && mate && !location.hash.startsWith('#secret=')) { auto = false; join(asked, panel.nameToUse(), '', mate); return; }     // a friend's invite: straight into their world
@@ -194,12 +195,13 @@ function closed(text, code, room) { const was = joined, seeking = auto && !was, 
   if (choice() === 'world' && !held && code !== 'other' && code !== 'removed') later(was || back ? 1500 : autoWait);
   panel.refresh(); }
 function welcome(m) {
+  if (!!m.globe !== !!G.sys.real) { leave(); later(4000); return; }
   panel.resetParty();
   chatAllowed = m.canTalk === true;
   globalChat = m.globalChat === true;
   const again = joined;
   if (!again && atHome()) goHome();                          // still in the own world here, so the house closes and lets go as always
-  if (!again) { own = { hours: G.time.hours, day: G.time.day }; mobs.start(); } else mobs.reset();
+  if (!G.sys.real && !again) { own = { hours: G.time.hours, day: G.time.day }; mobs.start(); } else if (!G.sys.real) mobs.reset();
   const said = lostSaid;
   joined = true; returning = ''; auto = false; told = false; lostSaid = false; autoWait = FIRST_WAIT; clearTimeout(autoT);
   if (m.channel !== undefined) keepChoice('world',m.channel);
@@ -211,15 +213,22 @@ function welcome(m) {
     try { localStorage.setItem('world.guest-name', myName.split('#')[0]); } catch { /* private browsing */ }
   }
   if (chatAllowed) link.send({ t: 'ears', on: ears ? 1 : 0, global: globalChat });
-  setEnv(m.env);
-  if (!again && Math.hypot(m.at[0] - G.player.pos.x, m.at[2] - G.player.pos.z) > 6) moveHero(m.at[0], m.at[2]);
+  if (!G.sys.real) setEnv(m.env);
+  else if (!again) G.sys.real.arriveTogether(m.you);
+  if (!G.sys.real && !again && Math.hypot(m.at[0] - G.player.pos.x, m.at[2] - G.player.pos.z) > 6) moveHero(m.at[0], m.at[2]);
   if (G.mode === 'play' || G.mode === 'menu' || G.mode === 'dialogue') sendState(false);
   for (const o of m.owed || []) message(o);
   const others = m.players.length - 1;
   if (!again || said) panel.line(again ? 'You are back in the ' + (world ? 'shared world.' : 'room.') : world ? 'You are in a shared world.' + (others > 0 ? ' ' + others + (others === 1 ? ' other is here.' : ' others are here.') : '') : 'You are in room ' + m.room + '.');
   panel.refresh();
 }
-function snapshot(s) { if (!joined) return; heroes.sample(s.time, s.players); mobs.sample(s.time, s.enemies); }
+function snapshot(s) {
+  if (!joined || !!s.globe !== !!G.sys.real) return;
+  if (s.globe) {
+    for (const row of s.players) G.sys.real.placeVisitor(row);
+  } else mobs.sample(s.time, s.enemies);
+  heroes.sample(s.time, s.players);
+}
 
 const HEAR = {
   party: panel.partyMessage,
@@ -303,7 +312,7 @@ function moveHero(x, z, y) {
 }
 /** Every jump is told to the room before the next position, with the reason that makes it a fair one. */
 function teleported() {
-  if (!joined || noTell || atHome()) return;                 // at home the seat waits where we left (sendState)
+  if (G.sys.real || !joined || noTell || atHome()) return;                 // at home the seat waits where we left (sendState)
   const p = G.player.pos, at = (o, r) => Math.hypot(o.x - p.x, o.z - p.z) < r, m = { t: 'tp', why: 'safe', x: p.x, z: p.z };
   if (seatAt && at(seatAt, 2)) return;                        // back from home to the very spot the room still has
   if (WAYPOINTS.some((w) => at(w, 8.8))) m.why = 'lamp';
@@ -314,13 +323,13 @@ function teleported() {
 /** To a friend's side (from the panel). */
 function goTo(slot) {
   const f = heroes.get(slot);
-  if (!joined || !f || G.mode === 'dead') return false;
+  if (!joined || !f || (G.sys.real && !f.seen) || G.mode === 'dead') return false;
   const p = f.pos;
   for (let i = 0; i < 10; i++) {
     const a = i * 0.63, x = p.x + Math.sin(a) * 2.4, z = p.z + Math.cos(a) * 2.4;
     if (heightAt(x, z) < -0.4 || !inWorld(x, z)) continue;
     noTell = true;
-    try { link.send({ t: 'tp', why: 'friend', p: slot, x, z }); ctx.player.teleport(x, z); } finally { noTell = false; }
+    try { if (!G.sys.real) link.send({ t: 'tp', why: 'friend', p: slot, x, z }); ctx.player.teleport(x, z); } finally { noTell = false; }
     return true;
   }
   return false;
@@ -341,7 +350,7 @@ function followSky(dt) {
 
 // ---- my hero --------------------------------------------------------------------------------------------------------------------
 function acted(ev) {
-  if (!joined) return soloPower(ev);
+  if (!joined || G.sys.real) return soloPower(ev);
   if (!joined || !ACTION_KINDS.includes(ev.kind)) return;
   const h = HERO_IDS.indexOf(ev.heroId), p = G.player, m = { t: 'act', k: ev.kind, i: ev.kind === 'normal' || ev.kind === 'charged' ? ev.index : 0, h, y: Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)) };
   const t = p.targetId ? ctx.enemies.byId(p.targetId) : null;
@@ -365,8 +374,8 @@ function sendState(away) {
   if (home) flags |= PF.HOME | PF.GROUNDED;
   if (lift && lift.k > 0) flags |= PF.LIFT;
   lastSent = now;
-  link.raw(encodeState({ seq: ++seq, x: q.x, y: q.y, z: q.z, yaw: p.yaw, speed: home ? 0 : Math.min(25, p.speed || 0), state: st < 0 || home ? 0 : st, hero: Math.max(0, HERO_IDS.indexOf(p.heroId)),
-    flags, hp: rec ? Math.max(0, Math.min(1, rec.hp / Math.max(1, heroStats(p.heroId).maxHp))) : 1, enemies: away || home ? [] : mobs.rows(now) }));
+  link.raw(encodeState({ seq: ++seq, x: q.x, y: q.y, z: q.z, ...G.sys.real?.visitorPosition(), yaw: p.yaw, speed: home ? 0 : Math.min(25, p.speed || 0), state: st < 0 || home ? 0 : st, hero: Math.max(0, HERO_IDS.indexOf(p.heroId)),
+    flags, hp: rec ? Math.max(0, Math.min(1, rec.hp / Math.max(1, heroStats(p.heroId).maxHp))) : 1, enemies: away || home || G.sys.real ? [] : mobs.rows(now) }));
 }
 function tellGear() {
   if (retryLoadout && loadoutLock()) return;
@@ -380,17 +389,17 @@ function tellGear() {
 function begin(dt) {
   if (!joined) return;
   link.beginFrame();
-  followSky(dt);
+  if (!G.sys.real) followSky(dt);
   if (poseT > 0) { poseT -= dt; if (G.player.speed > 0.6 || G.player.state !== 'ground') poseT = 0; }
 }
 function end(dt) {
   if (joined) {
-    mobs.flush(); mobs.lures(dt);
+    if (!G.sys.real) { mobs.flush(); mobs.lures(dt); }
     sendT += dt;
     if (sendT >= STEP) { sendT = Math.min(sendT - STEP, STEP); sendState(false); }
     if ((profT -= dt) <= 0) { profT = 1; tellGear(); }
     heroes.update(dt);
-    helpUp(dt);
+    if (!G.sys.real) helpUp(dt);
     for (const p of pins) p.t -= dt;
     if (pins.length && pins[0].t <= 0) pins = pins.filter((p) => p.t > 0);
   }

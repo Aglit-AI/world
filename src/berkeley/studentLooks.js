@@ -8,7 +8,7 @@ const eyes=['#438fa4','#ab663a','#5f8790','#6754a4','#388575','#a06944','#3e669c
 const band=new Set(['snare','trumpet','tuba','clarinet']);
 const oneOf=(names,name)=>names.split(' ').includes(name);
 export function dressStudent(id,name,role,m,index,look){
-  const performance=band.has(role),active=role==='run'||role==='disc'||role==='balance';
+  const performance=band.has(role),active=role==='run'||role==='disc'||role==='balance'||role==='volleyball'||role==='spikeball';
   const style=m.hair.style,top=m.outfit.top;
   m.campus=true;
   const base=look.base||(oneOf('Nia Zuri Asha Joss Lani Miko',name)?'F':

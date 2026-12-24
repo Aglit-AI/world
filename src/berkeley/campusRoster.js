@@ -1,6 +1,11 @@
 // Plain descriptions shared with the NPC conversation service.
 import {classmates} from './classmates.js';
 export const DISC_COURT=[[-155,-109],[-146,-117],[-137,-109]];
+// Opposite lawns beside the diagonal footpath. Offsets are relative to the net.
+export const COURTS={
+  volleyball:{name:'Volleyball · Memorial Glade',x:-162.8,z:-100.4,spots:[[-3.25,-1.5],[-2.5,1.3],[3.2,1.55],[2.5,-1.35]]},
+  spikeball:{name:'Spikeball · Memorial Glade',x:-167.15,z:-94.5,spots:[[-1.55,.32],[-.34,-1.44],[1.55,-.32],[.34,1.44]]}
+};
 export const studentId=(name,key)=>'cal_'+name.toLowerCase()+(key?'_'+key:'');
 export function campusRoster(student,circuit,routes){
   let count=0;
@@ -42,4 +47,25 @@ export function campusRoster(student,circuit,routes){
   ])add(name,'Berkeley student','walk',-44,14,0,['#467d69','#b44757','#4657a1'][count%3],style,
     [delay%2?'backpack':'satchel'],[line],delay);
   classmates(add,circuit,routes);
+  function team(role,players){
+    const court=COURTS[role];
+    players.forEach(([name,style,base,line],i)=>{
+      const [dx,dz]=court.spots[i];
+      add(name,court.name,role,court.x+dx,court.z+dz,Math.atan2(-dx,-dz),
+        (role==='volleyball'?['#1c529a','#ed6944']:['#21796d','#9155af'])[i>>1],
+        style,[],[line],i,{base,height:[1.78,1.72,1.75,1.81][i]});
+    });
+  }
+  team('volleyball',[
+    ['Mina','ponytail','F','Mine! I’ve got the short one.'],
+    ['Toby','messy','M','Set it high. I want to see over the net for once.'],
+    ['Vera','bun','F','First to fifteen buys the other team smoothies.'],
+    ['Kai','short','M','Aim for the grass. Last time I sent it straight into the slimes.']
+  ]);
+  team('spikeball',[
+    ['Theo','short','M','If it clips the yellow rim, we lose the point.'],
+    ['Inez','ponytail','G','Try a soft tap. They’re expecting a smash.'],
+    ['Mira','bun','F','The trick is getting low before it hits the net.'],
+    ['Benji','spiky','M','We got a twenty-hit rally going before a squirrel stole the ball.']
+  ]);
 }

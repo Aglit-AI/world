@@ -1,8 +1,7 @@
 import * as T from 'three';
 import {G,C,emit,itemCount,removeItem} from '../core.js';
 import {ITEMS} from '../data.js';
-import {batch} from './campusWildlife.js';
-import {nativeSpecies,wildlifeModel,wildlifeMotion} from './wildlifeModels.js';
+import {nativeSpecies} from './wildlifeModels.js';
 
 const treats={
   bird:['meadow_wheat','pine_nut','sunberry','dandelion','hush_bun'],
@@ -14,12 +13,11 @@ const toast=(text,kind='info')=>emit('toast',{text,kind});
 const onFoot=()=>G.player.state==='ground'&&!G.player.ride&&!G.player.seat;
 const inReach=(a,p)=>Math.abs(p.y-a.y)<1.65&&(p.x-a.x)**2+(p.z-a.z)**2<=(C.INTERACT_RANGE+.5)**2;
 
-// Keep native species local. The Dream Land checkpoint and multiplayer
-// registries never need to understand the observation service's taxonomy.
+// World observations become normal journey pets once captured.
 export function realWildlife(root,origin){
-  const animals=[],models=new Map(),catalog=new Map(),pose=new T.Object3D();
+  const animals=[],catalog=new Map();
   const post={id:'world_wildlife',kind:'wildlife',radius:.5,auto:false,enabled:false,use};
-  let serial=0,visit=0,key='',loaded=false,chosen=null,extra=[];
+  let serial=0,visit=0,key='',loaded=false,chosen=null;
   function species(id,name){
     const def=nativeSpecies.get(id);
     if(!def)return;
@@ -38,19 +36,18 @@ export function realWildlife(root,origin){
     if(!Array.isArray(saved?.list))return;
     const rows=saved.list.slice(0,pets.MOST).filter(q=>q&&species(q.k,q.species));
     const local=pets.clean({list:rows,out:saved.out}),p=G.world.pets;
-    const room=Math.max(0,pets.MOST-p.list.length);
-    extra=local.list.splice(room);
-    for(const q of local.list)q.b=0;
-    if(local.list[local.out])p.out=p.list.length+local.out;
-    p.list.push(...local.list);
-  }
-  function save(){
-    if(!loaded||!key)return;
-    const p=G.world.pets,list=p.list.filter(q=>nativeSpecies.has(q.k)).concat(extra);
-    const out=list.indexOf(p.list[p.out]);
-    try{
-      localStorage.setItem(key,JSON.stringify({out,list:list.map(q=>({...q,species:species(q.k).name}))}));
-    }catch{/* This visit still works with storage disabled. */}
+    // Import the previous browser-only collection once. Keep any overflow
+    // available for the next visit after the player frees a spot.
+    const pending=local.list.slice(G.world.nativeImported|0);
+    const take=pending.slice(0,Math.max(0,pets.MOST-p.list.length));
+    for(const q of take)q.b=0;
+    const active=take.indexOf(local.list[local.out]);
+    if(active>=0)p.out=p.list.length+active;
+    if(take.length){
+      p.list.push(...take);
+      G.world.nativeImported=(G.world.nativeImported|0)+take.length;
+      emit('pets:changed',{});emit('save:request',{});
+    }
   }
   function start(saveKey){
     visit++;
@@ -71,8 +68,7 @@ export function realWildlife(root,origin){
     reset();
     const i=G.interactables.indexOf(post);
     if(i>=0)G.interactables.splice(i,1);
-    for(const m of models.values())m.draw.dispose();
-    models.clear();catalog.clear();key='';loaded=false;extra=[];
+    catalog.clear();key='';loaded=false;
   }
   function begin(){
     if(!loaded)restore();
@@ -141,39 +137,5 @@ export function realWildlife(root,origin){
     return true;
   }
 
-  // Pet locomotion, health and commands stay in wildlife/pets. Reuse the
-  // wild animal's model, palette and joint shader in one draw per species.
-  function follower(k){
-    return {k,root:new T.Object3D(),native:true,baby:false,ph:Math.random()*6.28};
-  }
-  function drawPet(a){
-    const {id,name,def}=a.k;
-    let m=models.get(id);
-    if(!m){
-      m={draw:batch(root,name,()=>wildlifeModel(def),G.sys.wildlife.pets.MOST,
-        def.kind==='squirrel'?undefined:wildlifeMotion)};
-      models.set(id,m);
-    }
-    m.shown=true;
-    const t=G.time.playSec+a.ph,run=a.moving?1:0,bird=def.kind==='bird',rabbit=def.kind==='rabbit';
-    const beat=run*Math.sin(t*(bird?12:rabbit?7.6:20)),hop=Math.abs(beat);
-    pose.position.copy(a.root.position).sub(origin);
-    pose.rotation.copy(a.root.rotation);pose.scale.setScalar(def.size);
-    if(def.kind==='butterfly'){
-      pose.position.y+=.84+.14*Math.sin(3*t);
-      pose.rotation.z=.23*Math.sin(t*2);
-      m.draw.show(pose,.47+.86*Math.sin(t*32),0,0,0);
-    }else{
-      pose.position.y+=def.size*(.009+hop*(rabbit?.17:.07));
-      m.draw.show(pose,.25*Math.sin(t*2.1),bird||rabbit?hop:beat,
-        (1-run)*Math.max(0,Math.sin(t*2.6)),rabbit?.16*Math.sin(t*3.7)-.19*run:run);
-    }
-  }
-  function flushPets(){
-    for(const [id,m] of models){
-      if(m.shown){m.draw.flush();m.shown=false}
-      else{m.draw.dispose();models.delete(id)}
-    }
-  }
-  return {start,reset,stop,begin,observe,end,animals,species,save,follower,drawPet,flushPets};
+  return {start,reset,stop,begin,observe,end,animals,species};
 }
