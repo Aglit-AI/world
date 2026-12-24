@@ -4,19 +4,18 @@ import { QUESTS, NPCS, SHARDS, CHESTS, CAMPS } from './data.js';
 import { HUNT_SLATE } from './huntdata.js';
 
 const CSS = `
-#trybox-b,#farm-open,#trybox button{font:700 14px/1.2 var(--f-display);cursor:pointer;color:var(--ink);border:2px solid var(--ink);border-radius:14px;background:var(--gold);padding:10px 13px;box-shadow:0 2px var(--ink)}
-#farm-open{position:fixed;left:136px;bottom:44px;z-index:59;background:var(--paper)}
-html.tc-on #farm-open,#trybox-b:is([hidden])+#farm-open{display:none}
-#trybox-b{position:fixed;left:14px;bottom:44px;z-index:60}
-#trybox{position:fixed;left:14px;bottom:98px;z-index:61;width:min(390px,calc(100vw - 28px));max-height:min(70dvh,600px);overflow:auto;overscroll-behavior:contain;box-sizing:border-box;border-radius:18px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);font:500 14px/1.35 var(--f-body);box-shadow:0 6px var(--ink)}
+#trybox button{font:700 14px/1.2 var(--f-display);cursor:pointer;color:var(--ink);border:2px solid var(--ink);border-radius:14px;background:var(--gold);padding:10px 13px;box-shadow:0 2px var(--ink)}
+#trybox{position:fixed;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 78px);touch-action:pan-y;z-index:61;width:min(390px,calc(100vw - 28px));max-height:min(600px,calc(100dvh - 100px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));overflow:auto;overscroll-behavior:contain;box-sizing:border-box;border-radius:18px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);font:500 14px/1.35 var(--f-body);box-shadow:0 6px var(--ink)}
 #trybox header,#trybox article{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px}
 #trybox header{position:sticky;top:0;background:var(--ink);color:var(--paper);font:700 19px var(--f-display)}
 #trybox article{border-bottom:1px solid #34294225}
 #trybox h3{margin:16px 16px 0;color:#644f81;font:700 13px var(--f-display);letter-spacing:.06em;text-transform:uppercase}
 #trybox p{margin:4px 0 0;opacity:.82}
-#trybox button:hover,#trybox-b:hover{filter:brightness(1.08)}
-#trybox button:focus-visible,#trybox-b:focus-visible{outline:3px solid #208caa;outline-offset:3px}
-#trybox[hidden],#trybox-b[hidden]{display:none}`;
+#trybox button:hover{filter:brightness(1.08)}
+#trybox button:focus-visible{outline:3px solid #208caa;outline-offset:3px}
+#trybox[hidden]{display:none}
+@media(max-width:530px){#trybox{width:calc(100vw - 24px);top:calc(env(safe-area-inset-top) + 12px);max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}}
+#trybox header button{min-height:44px}`;
 function node(tag, text) {
   const e = document.createElement(tag);
   if (text) e.textContent = text;
@@ -42,19 +41,25 @@ function target(o) {
 }
 export function init() {
   const style = node('style', CSS); document.head.append(style);
-  const btn = node('button', 'Quests'), box = node('section');
-  const key = node('span', ' (F9)'); key.className = 'quest-key'; btn.append(key);
-  btn.id = 'trybox-b'; box.id = 'trybox';
-  btn.setAttribute('aria-controls', box.id); box.setAttribute('aria-label', 'Quest destinations');
-  btn.hidden = box.hidden = true;
-  document.body.append(btn, box);
+  const btn = document.querySelector('[data-menu="questTravel"]'), box = node('section');
+  box.id = 'trybox'; box.hidden = true;
+  box.setAttribute('aria-label', 'Quest destinations');
+  btn?.setAttribute('aria-controls', box.id);
+  btn?.setAttribute('aria-expanded', 'false');
+  document.body.append(box);
   function entry(name, hint, point, id) {
-    const row = node('article'), info = node('div'), go = node('button', 'Teleport');
+    const row = node('article'), info = node('div'), go = node('button', G.sys.real ? 'To Dream Land' : 'Teleport');
     info.append(node('strong', name), node('p', hint));
-    go.setAttribute('aria-label', 'Teleport · ' + name);
+    go.setAttribute('aria-label', go.textContent + ' · ' + name);
     go.onclick = () => {
       if (!G.sys.travel) return emit('toast', { text: 'Travel is still loading.', kind: 'info' });
       if (G.sys.net?.inHouse()) return emit('toast', { text: 'Return to the island first.', kind: 'warn' });
+      // Quest coordinates belong to Dream Land. Leave the geographic frame first.
+      if (G.sys.real) {
+        show(false);
+        emit('ui:dwamptopia');
+        if (G.sys.real) return;
+      }
       if (G.sys.travel.pick('at:' + point.x + ',' + point.z) !== 'go') return;
       if (id) G.sys.quests.trackQuest(id);
       show(false);
@@ -62,7 +67,7 @@ export function init() {
     row.append(info, go); box.append(row);
   }
   function fill() {
-    const head = node('header', 'Quest log'), close = node('button', 'Close');
+    const head = node('header', G.sys.real ? 'Dream Land quests' : 'Quest log'), close = node('button', 'Close');
     close.onclick = () => show(false); head.append(close); box.replaceChildren(head);
     for (const state of ['active', 'available']) {
       const list = Object.values(QUESTS).filter(q => questState(q.id) === state);
@@ -92,21 +97,16 @@ export function init() {
   function show(open) {
     if (open && (G.mode !== 'play' || G.uiHold)) return;
     if (box.hidden === !open) return;
-    box.hidden = !open; G.uiHold = open; btn.setAttribute('aria-expanded', String(open));
+    box.hidden = !open; G.uiHold = open; btn?.setAttribute('aria-expanded', String(open));
     if (open) { G.sys.input.exitPointerLock(); fill(); box.scrollTop = 0; }
     else document.activeElement?.blur();
   }
-  on('quest:travel', () => show(true));
-  const farm = node('button','Pets & farm');
-  farm.id = 'farm-open'; farm.hidden = true;
-  farm.onclick = () => { farm.blur(); if (!box.hidden) show(false); if (!G.uiHold) G.sys.wildlife?.journal.toggle(true); };
-  btn.after(farm);
-  btn.onclick = () => { btn.blur(); show(box.hidden); };
+  on('quest:travel', () => show(box.hidden));
   window.addEventListener('keydown', e => {
-    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+    if (e.defaultPrevented || e.target?.closest?.('input,textarea,select,[contenteditable=true]') || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
     if (e.code === 'F9' || (!box.hidden && e.code === 'Escape')) {
       e.preventDefault(); e.stopImmediatePropagation(); show(box.hidden);
     }
   }, true);
-  on('mode:changed', () => { farm.hidden = btn.hidden = G.mode !== 'play'; if (btn.hidden) show(false); });
+  on('mode:changed', () => { if (G.mode !== 'play') show(false); });
 }

@@ -480,7 +480,7 @@ const hud = {
 };
 const RING_SK = 2 * Math.PI * 17, RING_ST = 2 * Math.PI * 15;
 const HUD_BTNS = [['map', 'map', 'M', 'Map'], ['character', 'hero', 'C', 'Character'], ['inventory', 'bag', 'B', 'Inventory'],
-  ['pets', 'paw', '0', 'Your pets'], ['quests', 'quest', 'J', 'Journal'], ['pause', 'menu', 'Esc', 'Menu']];
+  ['pets', 'paw', 'P', 'Your pets'], ['questTravel', 'questPin', 'F9', 'Quests'], ['quests', 'quest', 'J', 'Journal'], ['pause', 'menu', 'Esc', 'Menu']];
 
 // Light enamel silhouettes for navigation; use the dark ink set inside menus.
 const HUD_ART = {
@@ -488,6 +488,7 @@ const HUD_ART = {
   map: '<path fill="#fff6e0" d="M2 6l6-3 8 3 6-3v15l-6 3-8-3-6 3z"/><path stroke="#9b825d" fill="none" d="M8 3v15m8-12v15"/><path d="M6 14q5-5 11-1" stroke="#675545" fill="none" stroke-width="1.3" stroke-dasharray="2 1"/><path d="M16 7l1.4 2.6L20 11l-2.6 1.4L16 15l-1.4-2.6L12 11l2.6-1.4Z" fill="#ffbe47" stroke="#81613c"/>',
   hero: '<path d="M6 13C2 9 6 1 13 2c3 0 6 2 6 6l1.5 2-1.7 1-.4 3-3.6.6V16l5.5 3.4L21 21H3l1-3 5-2v-2l-2 1-2 1z" fill="#fff8e8"/><path d="M4 5l1.4 2.6L8 9l-2.6 1.4L4 13l-1.4-2.6L0 9l2.6-1.4Z" fill="#ffd370" stroke="#81613c"/><path d="M9 16l3 3 3-3" fill="none" stroke="#b79353" stroke-width="1.5"/>',
   bag: '<path d="M9 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="#ffdf99" stroke-width="2"/><path fill="#ffedc9" d="M4 8q0-3 3-3h10q3 0 3 3l1 10q0 3-3 3H6q-3 0-3-3z"/><path d="M4 10q8 6 16 0M7 14v4h10v-4" fill="none" stroke="#9e7551" stroke-width="1.3"/><path d="M12 9l2.5 3-2.5 3-2.5-3Z" stroke="#9b6933" fill="#ffc653"/>',
+  questPin: '<path fill="#fff6dc" stroke="#a98246" stroke-width=".7" d="M12 1a9 9 0 0 0-9 9c0 5 5.8 10.1 9 13 3.2-2.9 9-8 9-13a9 9 0 0 0-9-9Z"/><path d="M9 7.3c.6-3.4 6.2-3.1 6.2.3 0 2.6-3.2 2.2-3.2 5" fill="none" stroke="#705132" stroke-linecap="round" stroke-width="2.4"/><circle cx="12" cy="16" r="1.35" fill="#705132"/>',
   quest: '<path fill="#fff5de" d="M4 3h14q2 0 2 2v15H6q-3 0-3-3V5Q3 3 4 3"/><path d="M20 17H6q-2 0-2 1.5T6 20" fill="none" stroke="#9b825d" stroke-width="1.3"/><path d="M12 2h5v12l-2.5-2-2.5 2Z" fill="#e6aa45"/><path d="M6 5v10" stroke="#b4905b"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="#fff5de" stroke-linecap="round" stroke-width="2.6"/>',
 };
@@ -507,10 +508,13 @@ function buildHud() {
   btns = '<button class="hbtn hbtn-home" data-home="1" title="Go to your house">' + HOME_ICON + '</button>' + btns;
   L.innerHTML =
     '<div class="hud-tl">' +
-      '<div class="party"><svg class="party-line" viewBox="0 0 200 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 3C50 9 150 9 200 3"/></svg><div class="party-chips"></div></div>' +
-      '<div class="vital"><div class="vital-top"><span class="vital-el"></span><span class="vital-name"></span><span class="vital-num"></span></div>' +
-        '<div class="vital-bar"><i class="vital-hp"></i><i class="vital-ward"></i></div>' +
-        '<div class="vital-en"><i></i></div><div class="buffs"></div></div>' +
+      '<div class="hero-vitals">' +
+        '<div class="party"><div class="party-chips"></div></div>' +
+        '<div class="vital"><div class="vital-top"><span class="vital-el"></span><span class="vital-id"><span class="vital-name"></span><span class="vital-tag"></span></span>' +
+          '<span class="vital-health">' + icon('heart', '#ff897d') + '<span class="vital-num"></span></span></div>' +
+          '<div class="vital-bar"><i class="vital-hp"></i><i class="vital-ward"></i></div>' +
+          '<div class="vital-en"><i></i></div></div>' +
+      '</div><div class="buffs"></div>' +
       '<div class="tracker"></div>' +
     '</div>' +
     '<div class="hud-tr">' +
@@ -533,8 +537,7 @@ function buildHud() {
     '<button class="hud-prompt"><kbd>F</kbd><span class="pr-verb"></span><span class="pr-label"></span></button>' +
     '<div class="hud-hints"></div>' +
     '<div class="hud-br">' +
-      '<div class="pet-keys" hidden><button type="button" data-call="mount" aria-keyshortcuts="Z"><kbd>Z</kbd> Summon / ride</button>' +
-        '<button type="button" data-call="pets" aria-keyshortcuts="0" title="Open Your pets to summon a captured animal"><kbd>0</kbd> Your pets</button></div>' +
+      '<div class="pet-keys" hidden><button type="button" data-call="mount" aria-keyshortcuts="Z"><kbd>Z</kbd> Summon / ride</button></div>' +
       '<div class="sk-deny"></div>' +
       skillButton('skill', 'E') + skillButton('ult', 'Q') +
       '<button class="tb tb-attack" data-vb="attack">' + icon('sword', '#fff8ea') + '</button>' +
@@ -548,7 +551,7 @@ function buildHud() {
 
   const q = (s) => L.querySelector(s);
   hud.chipBox = q('.party-chips');
-  hud.vName = q('.vital-name'); hud.vEl = q('.vital-el');
+  hud.vName = q('.vital-name'); hud.vTag = q('.vital-tag'); hud.vEl = q('.vital-el');
   hud.vHp = q('.vital-hp'); hud.vWard = q('.vital-ward'); hud.vNum = q('.vital-num'); hud.vEn = q('.vital-en i');
   hud.buffs = q('.buffs'); hud.tracker = q('.tracker');
   hud.mini = q('.mini'); hud.miniMap = q('.mini-map'); hud.miniFx = q('.mini-fx'); hud.miniN = q('.mini-n');
@@ -574,6 +577,7 @@ function buildHud() {
     if (b && G.mode === 'play' && !justArrived()) {
       click();
       if (b.dataset.menu === 'pets') G.sys.wildlife?.journal?.toggle(true);
+      else if (b.dataset.menu === 'questTravel') emit('quest:travel', {});
       else openMenu(b.dataset.menu);
     }
   });
@@ -591,14 +595,11 @@ function buildHud() {
     if (hud.totalPets === total) return;
     hud.totalPets = total;
     hud.petCount.textContent = total;
-    paw.title = 'Your pets (' + total + ') · 0';
-    paw.setAttribute('aria-label','Your pets, ' + total + ' companions (0)');
+    paw.title = 'Your pets (' + total + ') · P';
+    paw.setAttribute('aria-label','Your pets, ' + total + ' companions (P)');
   };
   hud.refreshPets();
   q('[data-call="mount"]').onclick = () => G.sys.mount?.call();
-  q('[data-call="pets"]').onclick = () => {
-    if (G.mode === 'play' && !G.uiHold) G.sys.wildlife?.journal.toggle(true);
-  };
   hud.br.querySelectorAll('[data-vb]').forEach((b) => bindVirtual(b, b.dataset.vb));
   hud.chipBox.addEventListener('pointerdown', (e) => {
     const c = e.target.closest('.pchip');
@@ -721,17 +722,27 @@ function updSkill(ref, cd, max, usable) {
   setCls(ref.el, 'ready', cd <= 0 && usable);
 }
 
+// Use the same complete player handle on the health bar and above the rider.
+function playerHandle() {
+  const net=G.sys.net;
+  const name=(net?.live && net.name) || login.account.name || G.sys.names?.playerName() || HEROES[G.player.heroId]?.name || 'Traveler';
+  return name.includes('#') ? name : name+'#TRAV';
+}
+
 function updateHud(dt) {
   const p = G.player;
   if (partyChanged()) rebuildParty();
   const heroId = core.activeHeroId(), hero = G.party.heroes[heroId], def = HEROES[heroId];
   if (!hero || !def) return;
 
-  const vNm = G.sys.shapes?.KIND[G.world.shape?.s]?.name || (G.sys.names ? G.sys.names.nameOf(heroId) : def.name);   // the name the player gave this hero (wardrobe/name.js)
+  const vNm = playerHandle();
   if (hud.vHero !== heroId || hud.vNm !== vNm) {       // active hero changed: swap names, icons, colours (rare)
     hud.vHero = heroId; hud.vNm = vNm;
     const ec = elemColor(def.element);
-    setTxt(hud.vName, vNm);
+    const hash=vNm.lastIndexOf('#');
+    setTxt(hud.vName, vNm.slice(0,hash));
+    setTxt(hud.vTag, vNm.slice(hash));
+    hud.vName.parentElement.title=vNm;
     hud.vEl.innerHTML = icon(def.element, ec);
     hud.skill.ic.innerHTML = icon(def.weaponType, ec);
     hud.ult.ic.innerHTML = icon(def.element, ec);
@@ -1347,7 +1358,7 @@ function updateWorldLayer(dt) {
   const showName = G.mode === 'play' && project(p.x, p.y + height + 0.24, p.z);
   wl.playerTag.hidden = !showName;
   if (showName) {
-    const name = net?.live ? net.name : login.account.name || (G.sys.names?.playerName() || 'Traveler') + '#TRAV';
+    const name = playerHandle();
     const label = earnedLabels.get(G.world.title)?.name || '';
     if (wl.playerTag.dataset.rank !== label) wl.playerTag.dataset.rank = label;
     if (wl.playerTag.textContent !== name) wl.playerTag.textContent = name;
@@ -1812,7 +1823,7 @@ SCREENS.pause = { render() {
   const page = (id, label) => action('goto', label || MENU_META[id][0], MENU_META[id][1], id);
   const group = (title, ...buttons) => '<section><h4>' + title + '</h4><div class="pause-actions">' + buttons.filter(Boolean).join('') + '</div></section>';
   const keys = [['WASD', 'Move'], ['WASD / arrows', 'Browse menus · Enter to choose'], ['Arrows / mouse', 'Look'], ['Esc', 'Open or close menu'], ['Enter', 'Chat'], ['Space', 'Jump · Windkite · Leap · Reel in a bite'], ['Shift', 'Dash · hold to sprint'], ['K / click', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
-    ['E', 'Skill'], ['Q', 'Ultimate'], ['1', 'Next weapon at a waypoint · Shift for previous'], ['2', 'Heal'], ['3', 'Team heal'], ['4', 'Trap or feed'], ['5', 'Next item'], ['F9', 'Quest travel'], ['Tab', 'Use item · hold to choose'], ['X', 'Change weapon at a waypoint · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Character · Inventory · Journal'], ['7', 'Wardrobe'], ['Z', 'Summon mount · ride or dismount'], ['0', 'Your pets · choose Summon to call a pet']];
+    ['E', 'Skill'], ['Q', 'Ultimate'], ['1', 'Next weapon at a waypoint · Shift for previous'], ['2', 'Heal'], ['3', 'Team heal'], ['4', 'Trap or feed'], ['5', 'Next item'], ['F8', 'Hunt book'], ['F9', 'Quests · travel'], ['Tab', 'Use item · hold to choose'], ['X', 'Change weapon at a waypoint · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Character · Inventory · Journal'], ['7', 'Wardrobe'], ['Z', 'Summon mount · ride or dismount'], ['P', 'Your pets · choose Summon to call a pet']];
   let kh = '';
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
   return '<div class="pause-layout scroll" data-scroll="pause"><div>' +

@@ -38,7 +38,7 @@ const CSS = `
 #wardrobe .new{margin:8px 16px 0}#wardrobe .new[hidden]{display:none}#wardrobe .new>button{width:100%;text-align:center;font-weight:700;border:1px solid rgba(255,226,160,.45)}#wardrobe .page{display:flex;gap:12px;align-items:center}#wardrobe .page[hidden]{display:none}#wardrobe .page canvas{width:132px;height:176px;flex:none;transform:rotate(-1.5deg)}#wardrobe .page p{margin:0 0 6px;font-size:15px;line-height:1.35}
 @media (max-height:480px),(max-width:760px){#wardrobe .page canvas{width:90px;height:120px}}
 #wardrobe-view{position:fixed;inset:0;z-index:43;cursor:grab;touch-action:none}#wardrobe-view:active{cursor:grabbing}#wardrobe-view[hidden]{display:none}
-body.dressing .L-hud,body.dressing #lesson,body.dressing #trybox-b{visibility:hidden}
+body.dressing .L-hud,body.dressing #lesson{visibility:hidden}
 @media (max-width:760px){#wardrobe{top:auto;left:0;width:100%;height:min(56vh,520px);border-left:0;border-top:1px solid rgba(255,226,160,.35)}#wardrobe .sw button{min-height:28px}}
 @media (max-height:480px){#wardrobe{height:100%;top:0;left:auto;width:min(392px,60vw)}}`;
 

@@ -22,7 +22,7 @@ html.tc-on .hud-br > .sk-deny { right: calc(var(--tc-edge) + 12px) !important; b
 html.tc-on.tc-left .hud-br > .sk-deny { right: auto !important; left: calc(var(--tc-sl) + var(--tc-edge) + 12px); }
 
 /* a building, inventing or dressing page is open: no fight buttons, stick or chat lines over its tools */
-html.tc-busy .tc-pad, html.tc-busy .tc-zones, html.tc-busy .net-log, html.tc-busy .net-hud, html.tc-busy #trybox-b, html.tc-busy #lesson { display: none !important; }
+html.tc-busy .tc-pad, html.tc-busy .tc-zones, html.tc-busy .net-log, html.tc-busy .net-hud, html.tc-busy #lesson { display: none !important; }
 
 /* ---------------------------------------------------------------- zones */
 .tc-zones { display: none; position: absolute; inset: 0; pointer-events: none; }
@@ -134,7 +134,6 @@ html.tc-on #net.chatting .net-log { bottom: auto; top: calc(var(--tc-st) + 118px
 html.tc-on .net-moods { bottom: auto; top: 50%; transform: translate(-50%, -50%); max-width: calc(100vw - 24px); }
 html.tc-on #net .net-moods button, html.tc-on .net-talk input { min-height: 44px; }
 html.tc-on .net-talk input { font-size: 16px; }                            /* smaller and a phone zooms the page in */
-html.tc-on #trybox-b { left: calc(var(--tc-sl) + 10px); bottom: calc(var(--tc-sb) + 8px); min-height: 40px; }
 
 @media (orientation: landscape) {
   html.tc-on .net-hud { top: calc(var(--tc-st) + 62px) !important; right: calc(var(--tc-sr) + 122px); }      /* left of the small map */
@@ -260,15 +259,12 @@ html:not(.rs-on) .tc-pad .tc-b {
 
 
 @media (orientation: portrait), (max-height: 480px) {
-  html.tc-on #trybox-b { bottom: calc(var(--tc-sb) + 8px); min-width: 62px; padding: 4px 7px; }
-  html.tc-on.tc-left #trybox-b { left: auto; right: calc(var(--tc-sr) + 10px); }
   html.tc-on .mt-call, html.tc-on .wl-paw {
     right: auto; left: calc(var(--tc-sl) + 88px); bottom: calc(var(--tc-sb) + 8px);
     width: 44px; height: 44px;
   }
   html.tc-on.tc-left .mt-call, html.tc-on.tc-left .wl-paw { left: auto; right: calc(var(--tc-sr) + 88px); }
 
-  html.tc-on #trybox-b .quest-key { display:none; }
 }
 @media (orientation: portrait) {
   html.tc-on .wl-paw:not([hidden]) { bottom: calc(var(--tc-sb) + 58px); left: calc(var(--tc-sl) + 10px); }
