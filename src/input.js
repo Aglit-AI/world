@@ -26,7 +26,7 @@ for (const b of BUTTONS) { kbm[b] = false; virt[b] = false; pad[b] = false; padP
 
 // Keyboard codes -> held logical button.
 const KEY_BUTTON = {
-  KeyE: 'skill', KeyQ: 'ult', Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint',
+  KeyK: 'attack', KeyE: 'skill', KeyQ: 'ult', Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint',
   KeyF: 'interact', KeyX: 'drop', KeyT: 'lockOn', Enter: 'confirm', NumpadEnter: 'confirm',
 };
 // Keyboard codes -> menu id (edge only).
@@ -105,7 +105,15 @@ function onKeyDown(e) {
     if (b === 'jump' && G.mode === 'dialogue') press('confirm');    // Space advances dialogue lines
   }
   if (KEY_MENU[code]) pendMenu = KEY_MENU[code];
-  if (KEY_SWITCH[code]) pendSwitch = KEY_SWITCH[code];
+  const slot = KEY_SWITCH[code];
+  if (slot && G.mode === 'play' && !G.uiHold && !G.sys.home?.tending && !G.sys.build?.isOpen?.() &&
+      !e.defaultPrevented && !e.isComposing && !e.target?.closest?.('input,textarea,select,[contenteditable=true]')) {
+    // Only live play owns the quick bar. Dialogue choices and editors keep their numbers.
+    e.preventDefault();
+    if (slot === 1) G.sys.weaponswap?.step(e.shiftKey ? -1 : 1);
+    else if (slot === 4) G.sys.trapping?.quickTrap();
+    else G.sys.potions?.remedy(slot === 3);
+  } else if (slot) pendSwitch = slot;
   if (code === 'Escape') {
     // Some browsers deliver Esc *and* drop pointer lock: count that as one press, not two.
     if (nowMs() - lastLockLossAt < 250) return;

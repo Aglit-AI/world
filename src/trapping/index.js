@@ -120,6 +120,7 @@ export function release(touch = true, cancelled = false) {
   if (!opened) { if (belt.isOpen()) belt.show(false); use(touch); } else if (!touch) belt.show(false);      // a finger still has to tap one
 }
 /** A tired creature within reach comes first, unless a hurt player has a potion in hand. */
+export function quickTrap() { use(true); }
 function use(directTrap = false) {
   if (!mayOpen() || G.sys.build?.isOpen?.()) return;
   const h = G.party.heroes[G.player.heroId], potion = !directTrap && half() === 'potion';
