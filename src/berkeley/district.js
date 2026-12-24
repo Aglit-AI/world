@@ -1,3 +1,4 @@
+import {recreation,frontage,storefront} from './amenities.js';
 import {box as climbBox,createStore} from '../climb/solids.js';
 import {projection} from './projection.js';
 import { streets, footprint } from './streets.js';
@@ -59,13 +60,17 @@ for(const b of source){
   const pref=index<0?defaults:styles[index];
   seed=103+(index>=0?index+1:Math.round(b.x*5+b.z))*7919;
   const automatic=index<0?(b.height>17?'flat':'guild'):((index+1)%7===0?'spire':'guild');
-  const mode=pref.design==='auto'?automatic:pref.design;
+  const shrine=b.kind==='place_of_worship';
+  const temple=shrine&&['buddhist','shinto','taoist'].includes(b.style);
+  const civic=['library','museum','school'].includes(b.kind);
+  const shop=b.kind==='cafe'||b.kind==='restaurant';
+  const mode=temple?'temple':shrine&&b.style==='christian'?'spire':civic?'flat':pref.design==='auto'?automatic:pref.design;
   g=group(b.x,b.z);
   const {points:q,faces:f,rim,eave,base}=b;
   const rise=eave-base, tall=rise>30, levels=Math.max(1,Math.round(rise/3.85));
   const guild=rise>14 && b.pitched,style=Math.floor(rand()*4);
-  const coat=b.profile?PAPER:tall?'#b5c4d5':guild?'#ffdfa5':[VILLAGE.plaster[0],'#ffd1a4','#f3e5cf','#eaa881'][style];
-  const tile=pref.tiles||(b.profile?'#337b96':tall?'#515785':frames[style]),trim=PAPER;
+  const coat=temple?'#f3d195':civic?'#d7c9ae':shrine?'#f8e9cf':b.profile?PAPER:tall?'#b5c4d5':guild?'#ffdfa5':[VILLAGE.plaster[0],'#ffd1a4','#f3e5cf','#eaa881'][style];
+  const tile=temple?'#326569':shrine?'#535577':pref.tiles||(b.profile?'#337b96':tall?'#515785':frames[style]),trim=PAPER;
   const frame=tall?'#494569':guild?wood:'#795369';
   const cap=b.profile?Math.max(b.profile[3]+3,Math.min(...q.filter((_,i)=>i%3===1))):eave;
   const point=i=>[q[3*i],mode==='scan'?q[3*i+1]:cap,q[3*i+2]];
@@ -102,6 +107,10 @@ for(const b of source){
         }
       }
     }
+  }
+  if(shop&&b.front)storefront(b,{ground,box,put:roofs.put,quad});
+  if(temple)for(const r of b.ridges||[]){
+    if(r.width>6)box(r.x,cap+r.rise*.29,r.z,r.width*.53,r.rise*.54,r.length*.72,r.yaw,'#b94936');
   }
   // Connect each measured roof perimeter sample down to a continuous facade.
   let vertexIndex=0,segment=0;
@@ -162,7 +171,17 @@ for(const b of source){
       const cols=Math.max(1,Math.floor(l/(tall?2.7:3.55))),step=l/cols;
       // Broad fronts get a covered entrance. A repeatable bay module chooses
       // between buttresses, timber framing, ribbon windows and hanging flags.
-      const entry=height>5.2 && l>13 && l>=Math.max(...lengths)*.78 && ring===rim[0];
+      if((civic||shrine)&&l>9&&height>4){
+        const count=Math.max(2,Math.floor(l/5));
+        for(let n=0;n<count;n++){
+          const pos=l*(n+.5)/count;
+          at(pos,base+height/2,.53,height,temple?'#b64034':'#f3e6cb',.95);
+          at(pos,wall-.94,.84,.43,gold,1.18);
+        }
+        at(l/2,wall-.46,l+.95,.56,tile,1.42);
+      }
+      const storeSide=shop&&b.front?.i===i&&ring===rim[0];
+      const entry=!storeSide&&height>5.2 && l>13 && l>=Math.max(...lengths)*.78 && ring===rim[0];
       if(entry){
         (b.doors??=[]).push({x:(x+u)/2,z:(z+v)/2,normal:Math.atan2(v-z,x-u),length:l});
         const d=l*.5, y=ground((x+u)/2,(z+v)/2);
@@ -182,6 +201,7 @@ for(const b of source){
       for(let j=0;j<levels;j++){
         const y=base+(j+.53)*rise/levels;
         if(y>wall-1.25)break;
+        if(storeSide&&!j)continue;
         if(j>0){
           at(l/2,y-1.72,l+.12,tall?.53:.24,tall?frame:wood,.43);
           if(guild||tall)at(l/2,y-1.47,l+.23,.13,trim,.57);
@@ -254,7 +274,12 @@ if(offset){
   }
   batch();
 }else rebuild();
-function block(parent,houses,roads,trees){
+function block(parent,houses,roads,trees,sites){
+ for(const site of sites){
+   g=group(site.x,site.z);
+   recreation(site,{box,quad,put:roofs.put,ground,inside});
+ }
+ for(const b of houses)if(b.kind==='cafe'||b.kind==='restaurant')b.front=frontage(b,roads);
  for(const [x,z,dx,dz,w,joint,endJoint] of roads){
    g=group(x,z);
    const l=Math.hypot(dx,dz),h=w*.5,road=w>=9?'#807a89':w>=5?'#9f9399':'#e1be8c';

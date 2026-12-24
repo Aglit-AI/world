@@ -6,25 +6,37 @@ const cell=128,key=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
 const campus=(x,z)=>x>=-495&&x<=335&&z>=-435&&z<=345;
 const center=ring=>ring.reduce(([a,b],[x,z])=>[a+x/ring.length,b+z/ring.length],[0,0]);
 const area=r=>r.reduce((s,[x,z],i)=>s+x*r[(i+1)%r.length][1]-z*r[(i+1)%r.length][0],0)/2;
-function parse(buf,x0,z0,span){
+function parse(buf,x0,z0,span,inside){
   const cells=new Map(),names=[];
   // Rasterize the area once. Roads, water, sports fields and homes always
   // take priority over a park boundary, regardless of layer order.
-  const vegetation=[],clearings=[],routes=[];
+  const vegetation=[],clearings=[],routes=[],places=[];
   function paint(paths,shade,width=0){clearings.push({paths,shade,width})}
   function at(x,z){
     const k=key(x,z);
-    if(!cells.has(k))cells.set(k,{houses:[],roads:[],trees:[]});
+    if(!cells.has(k))cells.set(k,{houses:[],roads:[],trees:[],sites:[]});
     return cells.get(k);
   }
   function owns(x,z){return x>=x0&&z>=z0&&x<x0+span&&z<z0+span}
   decodeTile(buf,x0,z0,span,(layer,type,tags,paths)=>{
+    if(layer==='poi'&&paths[0]?.length){
+      const [x,z]=paths[0][0],kind=tags.class;
+      if(['cafe','restaurant','fast_food','place_of_worship','library','museum','pitch','school'].includes(kind))
+        places.push({x,z,kind,sub:tags.subclass,name:tags.name});
+    }
     if(tags.name&&['poi','place','transportation_name'].includes(layer)){
       const [x,z]=paths[0][Math.floor(paths[0].length/2)];
       if(owns(x,z))names.push([tags.name,x,z,layer==='place'||/^(station|railway|hospital|university|college|airport|museum|park|stadium|library|town_hall|attraction|castle|school)$/.test(tags.class)||/^(station|hospital|university|museum|park|stadium|library|town_hall|attraction|castle)$/.test(tags.subclass)]);
     }
     if(type===3){
       const group=tags.class;
+      if(layer==='landuse'&&['pitch','playground'].includes(group)){
+        for(const ring of paths){
+          if(area(ring)<45)continue;
+          const [x,z]=center(ring);
+          if(owns(x,z)&&!campus(x,z))at(x,z).sites.push({kind:group,ring,x,z});
+        }
+      }
       const dense=layer==='landcover'&&['wood','forest','scrub'].includes(group);
       if(dense||layer==='park'||(layer==='landuse'&&['park','forest','recreation_ground','cemetery','garden'].includes(group))){
         vegetation.push({paths,shade:dense?'#fff':'#999'});
@@ -62,6 +74,22 @@ function parse(buf,x0,z0,span){
       }
     }
   });
+  for(const place of places){
+    const {x,z,kind,sub,name}=place;
+    const i=Math.floor(x/cell),j=Math.floor(z/cell);
+    for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+      const data=cells.get(a+','+b);if(!data)continue;
+      if(kind==='pitch'){
+        for(const site of data.sites)if(site.kind==='pitch'&&inside(x,z,site.ring)&&sub!=='pitch')site.sport=sub;
+        continue;
+      }
+      for(const h of data.houses){
+        if(h.kind||!inside(x,z,h.rim[0])||h.rim.slice(1).some(r=>inside(x,z,r)))continue;
+        h.kind=kind==='fast_food'?'restaurant':kind;
+        h.style=sub;h.name=name;
+      }
+    }
+  }
   if(vegetation.length){
     const mask=document.createElement('canvas'),side=Math.ceil(span/2);
     mask.width=mask.height=side;
@@ -110,7 +138,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       const buffer=await res.arrayBuffer();
       if(t.controller.signal.aborted)return;
       const {span,ox,oz}=frame;
-      t.data=parse(buffer,(i-ox)*span,(j-oz)*span,span);
+      t.data=parse(buffer,(i-ox)*span,(j-oz)*span,span,inside);
       dirty=true;refresh();
     }catch(e){
       if(t.controller.signal.aborted)return;
@@ -157,7 +185,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     // Build at most one block per frame, starting at the player's feet.
     if(pending.length){
       const {k,parts}=pending[0],group=new T.Group(),houses=parts.flatMap(p=>p.houses);
-      build(group,houses,parts.flatMap(p=>p.roads),parts.flatMap(p=>p.trees));
+      build(group,houses,parts.flatMap(p=>p.roads),parts.flatMap(p=>p.trees),parts.flatMap(p=>p.sites));
       blocks.set(k,{group,houses,parts});generation++;scene.add(group);
       dirty=pending.length>1;
       if(dirty)refresh();
@@ -176,6 +204,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     for(const block of blocks.values())for(const part of block.parts){
       for(const [x,z,dx,dz,w] of part.roads)line([[x-dx/2,z-dz/2],[x+dx/2,z+dz/2]],w);
       for(const b of part.houses)line(b.rim[0],0);
+      for(const site of part.sites)line(site.ring,0);
     }
   }
   function reset(){

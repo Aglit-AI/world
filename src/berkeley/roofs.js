@@ -42,7 +42,7 @@ function wings(rings, inside) {
 }
 
 const root='../../assets/anime/world/';
-const files=['tree_round_a','tree_round_b','tree_twisted_b','bush','bush_flowers','roof_6x8','gable_6','roof_dormer','chimney','roof_tower','roof_porch'];
+const files=['table','bench','lantern','barrel','vase_tall','tree_round_a','tree_round_b','tree_twisted_b','bush','bush_flowers','roof_6x8','gable_6','roof_dormer','chimney','roof_tower','roof_porch'];
 const paint={Bark_NormalTree:'#977358',Bark_TwistedTree:'#906249',Flowers:'#ffb7c6',MI_WoodTrim:'#744359',MI_Plaster:'#ffdfab',MI_RockTrim:'#aa8b93',MI_Brick:'#bd6452',MI_WindowGlass:'#ffca67',MI_MetalOrnaments:'#ffbc44'};
 export async function roofBuilder(fetchAsset,inside){
   const [index,bin]=KITDATA.ready?[null,null]:await Promise.all(['world.json','world.bin'].map(f=>fetchAsset(root+f)));
@@ -116,6 +116,13 @@ export async function roofBuilder(fetchAsset,inside){
         }
         for(const sign of [-1,1])piece('gable_6',0,0,sign*length/2,sign<0?Math.PI:0,w/6.7,h,1);
         if(mode!=='simple'&&length>12)piece('chimney',w*.12,h*2.65-.6,-length*.3,0,1.55,1.9,1.55);
+        if(mode==='temple'&&i===0&&w>6){
+          // A smaller second eave over a solid central clerestory.
+          const rise=3.3*h;
+          for(let j=0;j<count;j++)piece('roof_6x8',0,rise,(j+.5-count/2)*step*.75,0,w*.092,h*.78,step*.084);
+          for(const sign of [-1,1])piece('gable_6',0,rise,sign*length*.375,sign<0?Math.PI:0,w*.1,h*.77,1);
+          b.ridges.at(-1).rise=rise+3.4*h;
+        }
         if(mode==='spire'&&i===0&&w>7){
           const t=Math.min(w*.135,1.25);
           piece('roof_tower',0,h*2.6,0,0,t,t,t);
