@@ -1,3 +1,4 @@
+import {campusPets} from './campusPets.js';
 import {stamp} from '../passport.js';
 import {parks} from './parks.js';
 import {getLook} from '../anime/env/stage.js';
@@ -57,6 +58,7 @@ async function build(coordinates){
     return {kind,y:origin.y+district.ground(x,z)+.035,depth:kind==='stream'?.78:2};
   }
 
+  const pets=campusPets(district.city,ground);
   const scenery=landforms(root,roads,ground);
   const sky=starlight(root,frame,asset,G.three.renderer);
   const remote=coordinates&&Math.hypot(...frame.position(...coordinates))>2500;
@@ -304,12 +306,13 @@ async function build(coordinates){
     scenery.follow(x,z,outer.revision);
     wildlife.begin();
     locals.follow(x,z);
-    const squirrel=district.wildlife(x,z,G.time.now)||locals.animal;
+    const nearbyWildlife=district.wildlife(x,z,G.time.now)||locals.animal;
     wildlife.end();
-    api.animal=squirrel?animalTag:null;
-    if(squirrel) {
-      animalTag.name=squirrel.name||'Fox squirrel';
-      animalTag.x=squirrel.labelX+origin.x;animalTag.y=squirrel.labelY+origin.y;animalTag.z=squirrel.labelZ+origin.z;
+    const animal=pets(x,z,G.time.now,frame.home)||nearbyWildlife;
+    api.animal=animal?animalTag:null;
+    if(animal) {
+      animalTag.name=animal.name||'Fox squirrel';
+      animalTag.x=animal.labelX+origin.x;animalTag.y=animal.labelY+origin.y;animalTag.z=animal.labelZ+origin.z;
     }
     if(G.time.now>=scanTrees){
       scanTrees=G.time.now+.19;

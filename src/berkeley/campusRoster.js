@@ -4,7 +4,7 @@ export const DISC_COURT=[[-155,-109],[-146,-117],[-137,-109]];
 // Opposite lawns beside the diagonal footpath. Offsets are relative to the net.
 export const COURTS={
   volleyball:{name:'Volleyball · Memorial Glade',x:-162.8,z:-100.4,spots:[[-3.25,-1.5],[-2.5,1.3],[3.2,1.55],[2.5,-1.35]]},
-  spikeball:{name:'Spikeball · Memorial Glade',x:-167.15,z:-94.5,spots:[[-1.55,.32],[-.34,-1.44],[1.55,-.32],[.34,1.44]]}
+  spikeball:{name:'Spikeball · Memorial Glade',x:-181,z:-96.3,spots:[[-1.55,.32],[-.34,-1.44],[1.55,-.32],[.34,1.44]]}
 };
 export const studentId=(name,key)=>'cal_'+name.toLowerCase()+(key?'_'+key:'');
 export function campusRoster(student,circuit,routes){
@@ -49,16 +49,18 @@ export function campusRoster(student,circuit,routes){
   classmates(add,circuit,routes);
   function team(role,players){
     const court=COURTS[role];
-    players.forEach(([name,style,base,line],i)=>{
+    players.forEach(([name,style,base,line,look,extras=[]],i)=>{
       const [dx,dz]=court.spots[i];
       add(name,court.name,role,court.x+dx,court.z+dz,Math.atan2(-dx,-dz),
         (role==='volleyball'?['#1c529a','#ed6944']:['#21796d','#9155af'])[i>>1],
-        style,[],[line],i,{base,height:[1.78,1.72,1.75,1.81][i]});
+        style,extras,[line],i,{base,height:[1.78,1.72,1.75,1.81][i],...look});
     });
   }
   team('volleyball',[
-    ['Mina','ponytail','F','Mine! I’ve got the short one.'],
-    ['Toby','messy','M','Set it high. I want to see over the net for once.'],
+    ['Ashley','ponytail','F','Mine! Kevin, get ready at the net.',
+      {height:1.67,skin:'#edb182',color:'#362237',eye:'#663b2b',search:'Ashley'}],
+    ['Kevin','messy','M','Set it high, Ashley! I’ve got the next one.',
+      {height:1.74,skin:'#eeb58c',color:'#2a2030',eye:'#533632',search:'Kevin'},['glasses']],
     ['Vera','bun','F','First to fifteen buys the other team smoothies.'],
     ['Kai','short','M','Aim for the grass. Last time I sent it straight into the slimes.']
   ]);
