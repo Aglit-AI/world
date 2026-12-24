@@ -58,11 +58,30 @@ function pick() {
   for (const [i, s] of saps) if (!cut.has(i) && now > s.ready) look1(i, s.t);
   return best;
 }
+// Share one contextual action across nearby trunks. This also works with a bow or touch controls.
+const trunk = { id: 'wood:trunk', kind: 'wood', prompt: 'Chop', label: 'Tree', auto: false, enabled: false,
+  use() {
+    if (!trunk.enabled || aim === null || pick() !== aim) return false;
+    strike();
+    return true;
+  }
+};
 function target() {
   const i = pick(), L = G.strikeTargets, n = L.indexOf(post);
-  if (i < 0) { aim = null; if (n >= 0) L.splice(n, 1); return; }
+  if (i < 0) { trunk.enabled = false; if (G.focus === trunk) G.focus = null; aim = null; if (n >= 0) L.splice(n, 1); return; }
   aim = i; const t = treeOf(i); post.x = t[0]; post.z = t[1]; post.r = max(0.3, look.girth(t[2], t[3])); if (n < 0) L.push(post);
-  if (!seen && !t[4] && mayDestroy() && G.quests.flags.woodfirst !== true) { seen = true; say(axe() ? 'Hit the tree to fell it. Your axe comes out by itself.' : 'Hit the tree to fell it. An axe is much faster: press ; to make one.'); }
+  const wasEnabled = trunk.enabled;
+  trunk.enabled = !t[4] && mayDestroy();
+  if (trunk.enabled) {
+    trunk.x = post.x; trunk.z = post.z; trunk.y = heightAt(post.x, post.z); trunk.radius = post.r;
+    const left = hurt.get(i)?.left;
+    trunk.label = left == null ? 'Tree' : 'Tree · ' + Math.ceil(left * 100) + '%';
+    if ((!wasEnabled || slow <= 0) && !G.interactables.includes(trunk)) G.interactables.push(trunk);
+    if (!seen && G.quests.flags.woodfirst !== true) {
+      seen = true;
+      say('Use Chop or attack repeatedly to fell the tree. An axe makes it faster.');
+    }
+  } else if (G.focus === trunk) G.focus = null;
 }
 let struck = -Infinity, blockedAt = -Infinity;
 function strike() {
@@ -189,7 +208,7 @@ function growing(i, s, now) {
   if (far || v <= 0.3) { if (s.fig) { s.fig.free(); s.fig = null; } } else { s.fig ||= look.figure(s.t); if (s.fig && s.drawn !== v) { s.drawn = v; look.pose(s.fig, s.t, 0, 0, { size: 0.16 + 0.84 * look.soft((v - 0.3) / 0.7) }); } if (!s.fig) s.drawn = -1; }
   if (v >= 1 && !s.wall) solid(i, true);
 }
-function reset() { clear(); aim = null; judge = net() ? null : new Trees(TREES, out, own); }
+function reset() { clear(); trunk.enabled = false; aim = null; judge = net() ? null : new Trees(TREES, out, own); }
 export function update(dt) {
   if (G.mode === 'title' || G.mode === 'boot') return;
   if (!ready) {
