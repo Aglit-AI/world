@@ -12,6 +12,7 @@ import { G, on, emit, heightAt, enemyStats } from '../core.js';
 import { burst, anySeed } from '../loot/table.js';
 import { ITEMS } from '../data.js';
 import { spawn, shake } from '../fx.js';
+import * as epic from '../epic/index.js';
 import { dangerWord } from '../gear.js';
 import { resolveCircle } from '../world.js';
 import * as push from '../push/index.js';
@@ -146,7 +147,7 @@ function follow(M) {
 function followStep(M, dt) {
   const m = M.move && M.k.moves[M.move], e = M.e;
   if (e.staggerT > 0) { e.staggerT = 0; M.S.poke(POKE.STAGGER); }
-  if (m && (M.phase === 'windup' || M.phase === 'active' || (M.phase === 'recover' && M.t < 1.5))) { swing(M, m, dt); return; }
+  if (m && (M.phase === 'windup' || M.phase === 'active' || (M.phase === 'recover' && M.t < Math.max(1.5,recovery(M,m))))) { swing(M, m, dt); return; }
   if (M.far) { const k = Math.min(1, dt * 7), x = (M.far[0] - M.x) * k, z = (M.far[1] - M.z) * k; M.x += x; M.z += z; M.moved = Math.hypot(x, z) / Math.max(dt, 0.001); M.yaw = turnTo(M.yaw, M.far[2], 4 * dt); }
 }
 
@@ -390,6 +391,26 @@ function accepts(M,weapon,kind,element) {
   }
   return false;
 }
+// Each pair uses the ordinary networked windups. The first move creates a
+// positioning choice, the second leaves the weak point open to the party.
+const finishers = {
+  basaltgolem: ['orb', 'rush'], mammoth: ['rush', 'quake'],
+  reaper: ['storm', 'rush'], lich: ['storm', 'blast'],
+  pyredrake: ['storm', 'dive'], megalodon: ['rush', 'wheel'],
+  stormcoil: ['storm', 'dive'], rimewing: ['quake', 'blast'],
+};
+const lightOf = M => ({ volt:'#a3bcff', ember:'#ff9a47', rime:'#85f4ff' }[M.k.element] ||
+  (M.k.id === 'megalodon' ? '#55ecd9' : M.k.id === 'reaper' ? '#cf93ff' : '#ffc57b'));
+function pairStep(M) {
+  const pair = finishers[M.k.id];
+  if (!pair || M.stage !== 2) return -1;
+  return M.seq % 4 === 1 && M.move === pair[0] ? 0 :
+    M.seq % 4 === 2 && M.move === pair[1] ? 1 : -1;
+}
+function recovery(M,m) {
+  const step = pairStep(M);
+  return step === 0 ? .48 : step === 1 ? m.recover + 1.25 : m.recover;
+}
 function pick(M, d) {
   const phase=stage(M);
   if (phase && phase>(M.stage||0) && signatures(M)) return signatures(M)[phase-1][0];
@@ -397,6 +418,11 @@ function pick(M, d) {
     const rotation=phase===2 ? ['decree','judgment','sweep','zenith','legion'] :
       phase===1 ? ['sweep','judgment','decree','sweep','legion'] : ['sweep','judgment','legion','sweep'];
     return rotation[M.seq%rotation.length];
+  }
+  const pair = finishers[M.k.id];
+  if (phase === 2 && pair) {
+    if (M.seq % 4 === 0) return pair[0];
+    if (pairStep(M) === 0) return pair[1];
   }
   const names = Object.keys(M.k.moves);
   if (M.k.signatures) names.length=phase+2;
@@ -417,7 +443,8 @@ function begin(M, name, tgt, told) {
     }
     if (Math.hypot(M.x-G.player.pos.x,M.z-G.player.pos.z)<60) {
       emit('boss:signature',{name:M.k.name,move:signature[1]});
-      spawn('ring',{x:M.x,y:e.y,z:M.z,radius:8,dur:.7,element:phase===1?'volt':'ember'});
+      if (M.k.element === 'volt' || creator(M)) epic.surge(M.x,e.y+3,M.z,lightOf(M),8);
+      epic.impact(M.x,M.z,{power:.55+.18*phase,color:lightOf(M),r:8,still:true});
     }
   }
   if (M.rig.bells || M.rig.bat) M.chime = -1;
@@ -449,7 +476,31 @@ function begin(M, name, tgt, told) {
   else if (m.shape === 'rain') {
     if (M.k.id === 'christcrane') {
       if (tgt) for (const [dx,dz] of [[0,0],[6,0],[-6,0],[0,6],[0,-6]]) M.spots.push({x:M.tx+dx,z:M.tz+dz});
-      for (const q of M.spots) spawn('telegraph',{x:q.x,z:q.z-2.5,shape:'line',yaw:0,length:5,width:5,dur});
+      // Five points fit the existing wire format. Leave walkable gaps between
+    // impacts. Only the lead chooses positions, including the aimed centre.
+    if (M.k.signatures) {
+      if (tgt) for (let i=0;i<5;i++) {
+        const turn = M.k.id==='reaper' ? Math.PI/4 : M.k.id==='pyredrake' ? Math.PI/8 : 0;
+        const a = yaw + turn + i*Math.PI/2;
+        const r = i===0 ? 0 : M.k.id==='lich' ? 8 : 6.5;
+        M.spots.push({x:M.tx+Math.sin(a)*r,z:M.tz+Math.cos(a)*r});
+      }
+      for (const q of M.spots) spawn('telegraph',{x:q.x,z:q.z,shape:'circle',radius:2.5,dur});
+      return;
+    }
+    for (const q of M.spots) spawn('telegraph',{x:q.x,z:q.z-2.5,shape:'line',yaw:0,length:5,width:5,dur});
+      return;
+    }
+    // Five points fit the existing wire format. Leave walkable gaps between
+    // impacts. Only the lead chooses positions, including the aimed centre.
+    if (M.k.signatures) {
+      if (tgt) for (let i=0;i<5;i++) {
+        const turn = M.k.id==='reaper' ? Math.PI/4 : M.k.id==='pyredrake' ? Math.PI/8 : 0;
+        const a = yaw + turn + i*Math.PI/2;
+        const r = i===0 ? 0 : M.k.id==='lich' ? 8 : 6.5;
+        M.spots.push({x:M.tx+Math.sin(a)*r,z:M.tz+Math.cos(a)*r});
+      }
+      for (const q of M.spots) spawn('telegraph',{x:q.x,z:q.z,shape:'circle',radius:2.5,dur});
       return;
     }
     for (const q of M.spots) spawn('telegraph', { x: q.x, z: q.z, shape: 'circle', radius: 2.5, dur });
@@ -468,6 +519,10 @@ function strike(M) {
   if (creator(M) && M.move==='legion' && Math.hypot(G.player.pos.x-M.x,G.player.pos.z-M.z)<62) legion(M);
   const o = { dmg: m.dmg, lethal:!!m.lethal, element: M.k.element || 'none', knock: big ? 7 : 4, heavy: big, kind: m.kind };
   const y = e.y;
+  if (M.k.signatures && M.stage && (M.move==='quake' || M.move==='dive' || M.move==='rush')) {
+    const land = M.move==='dive';
+    epic.impact(land?M.tx:M.x,land?M.tz:M.z,{color:lightOf(M),power:land ? .78 : .48,r:land?3:5,crack:M.move==='quake'});
+  }
   if (m.shape === 'arc') cb.enemyAttack(e, { type: 'arc', x: M.x, z: M.z, yaw, range: m.range, arc: 1.6 }, o);
   else if (m.shape === 'line') {
     cb.enemyAttack(e, { type: 'line', x: M.sx, z: M.sz, yaw, length: m.range, width: laneW(M) }, o);
@@ -582,7 +637,7 @@ function fight(M, dt, pd) {
   if (M.phase === 'chase') {
     M.yaw = turnTo(M.yaw, Math.atan2(t.q.x - M.x, t.q.z - M.z), 3 * dt);
     const reach = k.big ? 7 : 3;
-    if (M.t > (k.big ? 0.9 - (M.stage||0)*.17 : 0.7) && (t.d < reach || M.t > 2.4 || stage(M)>(M.stage||0))) { begin(M, pick(M, t.d), t.q); return; }
+    if (pairStep(M)===0 || M.t > (k.big ? 0.9 - (M.stage||0)*.17 : 0.7) && (t.d < reach || M.t > 2.4 || stage(M)>(M.stage||0))) { begin(M, pick(M, t.d), t.q); return; }
     if (t.d > reach - 1) moveTo(M, t.q.x, t.q.z, k.stats.speed*(1+.14*(M.stage||0)), dt, leash);
   } else swing(M, m, dt);
 }
@@ -590,6 +645,10 @@ function fight(M, dt, pd) {
 function swing(M, m, dt) {
   const e = M.e, k = M.k, leash = homes[k.id].r + 25;
   if (M.phase === 'windup') {
+    if (k.signatures && M.stage && Math.hypot(M.x-G.player.pos.x,M.z-G.player.pos.z)<65) {
+      const u = Math.min(1,M.t/m.windup);
+      epic.glow('charge:'+k.id,M.x,e.y+k.stats.height*.55,M.z,u*u,{r:2+2*u,color:lightOf(M)});
+    }
     if (M.t >= m.windup) { M.phase = 'active'; M.t = 0; e.state = 'active'; e.stateT = 0; if (m.shape !== 'leap' && m.kind !== 'swoop' && m.kind !== 'lunge') strike(M); }
   } else if (M.phase === 'active') {
     if (m.kind === 'lunge') moveTo(M, M.x + Math.sin(M.yaw) * 30, M.z + Math.cos(M.yaw) * 30, m.range / m.active, dt, leash);
@@ -597,9 +656,11 @@ function swing(M, m, dt) {
     if (M.t >= m.active) {
       if (m.kind === 'lunge' || m.shape === 'leap' || m.kind === 'swoop') strike(M);    // lands at the end of the rush
       M.phase = 'recover'; M.t = 0; e.state = 'recover'; e._atk = null;
+      if (pairStep(M)===1 && Math.hypot(M.x-G.player.pos.x,M.z-G.player.pos.z)<45)
+        emit('toast',{text:k.name+' exhausted · strike the '+k.weak.part,kind:'good'});
     }
   } else if (M.phase === 'recover') {
-    if (M.t >= m.recover) { M.phase = 'chase'; M.t = 0; e.state = 'chase'; }
+    if (M.t >= recovery(M,m)) { M.phase = 'chase'; M.t = 0; e.state = 'chase'; }
   }
 }
 
@@ -674,7 +735,7 @@ function pose(M, dt, pd) {
     rig.body.rotation.y = -0.46*sweep + 0.62*Math.sin(strike*Math.PI);
   }
   if (k.id === 'christcrane') {
-    rig.body.rotation.x = M.phase === 'recover' && m ? 0.32*Math.sin(Math.min(1,M.t/m.recover)*Math.PI) : -w*0.13;
+    rig.body.rotation.x = M.phase === 'recover' && m ? 0.32*Math.sin(Math.min(1,M.t/recovery(M,m))*Math.PI) : -w*0.13;
     rig.weak.rotation.y = M.breath*0.15;
     rig.tell.rotation.y = w*Math.PI;
   }
