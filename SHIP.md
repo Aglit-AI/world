@@ -56,6 +56,14 @@ the server does not start when these settings do not fit together. No address is
 
 The server also needs `AGLIT_DATA_DIR`, the folder with the saves. Sign-in needs no secret of its own.
 
+On the public Mac installation the game cannot open internet connections. Install the reviewed
+`server/voice/_mac/service.mjs` from the same revision in the existing authenticated loopback service
+before promoting World. That component is outside the game package. Keep the previous version until
+sign-in and live replies are verified. It accepts only the World exchange and session check operations
+from the local game, separately from the model queue. It connects directly to the production Console
+over TLS, without forwarding the local service credential or any player cookies. Do not open a new
+listener or relax the game sandbox. Remote model hosts and Dev do not handle these requests.
+
 - The login service must know the game as target `world` and send players back to exactly `<origin>/auth/callback`.
 - Without `LOGIN` the release opens with guest play only: the public server refuses every `/auth/*` path and the title shows no
   sign-in buttons. Dev and private servers refuse everything that comes from the internet.

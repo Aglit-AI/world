@@ -2,7 +2,7 @@ import {campusTrees} from './campusTrees.js';
 import {factoryGround} from './gladeSite.js';
 import {channel,streams} from './creeks.js';
 import * as T from 'three';
-import { bakeGround, grassField, terrainMat } from '../anime/look/cohesion.js';
+import { bakeGround, bakeGroundAsync, grassField, terrainMat } from '../anime/look/cohesion.js';
 import { pavingMesh } from '../anime/env/paving.js';
 
 // One repeating set of cedar boards. Recessed end bolts and joints stay
@@ -90,7 +90,7 @@ function crossings(city,paths,creeks,ground,wet){
 
 // A single signed distance field lets flagstones, the dirt margin and the
 // grass cutoff share a boundary even where several survey paths intersect.
-export function landscape(city,data,heightAt,kit,rand,offset,stream){
+export async function landscape(city,data,heightAt,kit,rand,offset,stream){
   const W=1701,H=1601;
   const lanes=new Float32Array(W*H).fill(-3);
   // Reuse the creek mask for the static road fallback. The detailed paint
@@ -141,7 +141,7 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
   };
   const flagstones=(x,z)=>inside(x,z,true);
   const occluders=campusTrees(data,kit,rand,heightAt,inside);
-  const res=offset?768:1024,ground=bakeGround({center:[-85,-45],size:[850,800],res,heightAt,
+  const res=offset?768:1024,ground=await bakeGroundAsync({center:[-85,-45],size:[850,800],res,heightAt,
     colorAt:(x,z)=>{
       const d=inside(x,z),kind=surface[Math.round((z+445)*2)*W+Math.round((x+510)*2)];
       if(kind>=3||kind&&d<-.2)return colors[kind];

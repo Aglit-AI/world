@@ -487,7 +487,28 @@ function applyPlantNormals(g) {
 
 // ---------- ground bake ----------
 const jHash = (x, y) => { let a = (Math.fround(x * 0.1031)) % 1, b = (y * 0.1031) % 1, c = a; if (a < 0) a++; if (b < 0) b++; c = a; const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; const v = (a + b) * c; return v - Math.floor(v); };
-const jNoise = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const a = jHash(i, j), b = jHash(i + 1, j), c = jHash(i, j + 1), d = jHash(i + 1, j + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+// A scanline reuses the same four noise corners for many neighbouring
+// pixels. Keep only the two active rows per octave, at the original precision.
+function noiseStrip(x0, width, scale) {
+  const start = Math.floor(x0 * scale), stride = Math.ceil(width * scale) + 2;
+  const rows = new Float64Array(2 * stride), tags = [null, null];
+  function row(j) {
+    const k = j & 1, base = k * stride;
+    if (tags[k] !== j) {
+      for (let i = 0; i < stride; i++) rows[base + i] = jHash(start + i, j);
+      tags[k] = j;
+    }
+    return base;
+  }
+  return (x, y) => {
+    x *= scale; y *= scale;
+    const i = Math.floor(x), j = Math.floor(y), p = row(j) + i - start, q = row(j + 1) + i - start;
+    let u = x - i, v = y - j;
+    u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+    const a = rows[p], b = rows[p + 1], c = rows[q], d = rows[q + 1];
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  };
+}
 const SRGB = (() => { const t = new Uint8Array(4097); for (let i = 0; i <= 4096; i++) t[i] = Math.round(P.toSRGB((i / 4096) ** 2) * 255); return (v) => t[(Math.sqrt(v < 0 ? 0 : v > 1 ? 1 : v) * 4096) | 0]; })();   // sqrt spacing keeps the darks exact
 const WK = ['path', 'sand', 'rock', 'grass'], FIELDS = ['ground', 'path', 'sand', 'rock', 'grassTip'];
 /** (+) How much of the lawn grows in each region (1 = full). */
@@ -500,8 +521,20 @@ export const GRASS_DENSITY = { meadow: 1, highlands: 1, marsh: 0.85, badlands: 0
  *  occluders [{ x, z, r, s }] or boxes [{ x, z, hx, hz, ry, r, s }].   glows [{ x, z, r, s }] (+) lamplight pools, lit by the clock's window level
  *  step (+) call the callbacks every n-th texel and interpolate, for slow height functions
  */
-export function bakeGround({ center = [0, 0], size = 512, res = 1024, colorAt = null, heightAt = () => 0, regionAt = 'meadow', occluders = [], glows = [], step = 1, slopeRock = true, anisotropy = 4 } = {}) {
+export function bakeGround(options) { return groundRows(options, false).next().value; }
+// The rolling lawn is tiny and synchronous. For a full campus, allow input
+// and rendering between batches without changing the finished textures.
+export async function bakeGroundAsync(options) {
+  const rows = groundRows(options, true);
+  for (;;) {
+    const next = rows.next();
+    if (next.done) return next.value;
+    await (globalThis.scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0)));
+  }
+}
+function* groundRows({ center = [0, 0], size = 512, res = 1024, colorAt = null, heightAt = () => 0, regionAt = 'meadow', occluders = [], glows = [], step = 1, slopeRock = true, anisotropy = 4 } = {}, sliced) {
   installLook(); const t0 = performance.now();
+  let deadline = t0 + 7;
   const cx = center.x ?? center[0], cz = center.z ?? center[center.length - 1], [sx, sz] = Array.isArray(size) ? size : [size, size], x0 = cx - sx / 2, z0 = cz - sz / 2, dx = sx / res, dz = sz / res, X = (i) => x0 + (i + 0.5) * dx, Z = (j) => z0 + (j + 0.5) * dz;
   // region palette on a coarse grid; hard ids are blurred over about 40 m
   const PG = 65, FN = FIELDS.length * 6 + 1, RI = P.REGION_IDS, wg = new Float32Array(PG * PG * RI.length); let hard = false;
@@ -510,22 +543,36 @@ export function bakeGround({ center = [0, 0], size = 512, res = 1024, colorAt = 
   const flat = RI.map((id) => { const a = []; for (const f of FIELDS) for (const c of P.slotPair(f, id)) a.push(...P.lin(c)); a.push(GRASS_DENSITY[id]); return a; }), pg = new Float32Array(PG * PG * FN);
   for (let q = 0; q < PG * PG; q++) { let sum = 0; for (let k = 0; k < RI.length; k++) sum += wg[q * RI.length + k]; for (let k = 0; k < RI.length; k++) { const w = wg[q * RI.length + k] / (sum || 1); if (w) for (let f = 0; f < FN; f++) pg[q * FN + f] += flat[k][f] * w; } }
   // heights
-  const st = Math.max(1, step | 0), hr = Math.ceil(res / st) + 3, hg = new Float32Array(hr * hr); for (let j = 0; j < hr; j++) for (let i = 0; i < hr; i++) hg[j * hr + i] = heightAt(X((i - 1) * st), Z((j - 1) * st));
+  const st = Math.max(1, step | 0), hr = Math.ceil(res / st) + 3, hg = new Float32Array(hr * hr);
+  for (let j = 0; j < hr; j++) {
+    if (sliced && !(j % 16) && performance.now() >= deadline) { yield; deadline = performance.now() + 7; }
+    const z = Z((j - 1) * st);
+    for (let i = 0; i < hr; i++) hg[j * hr + i] = heightAt(X((i - 1) * st), z);
+  }
   const hAt = st === 1 ? (i, j) => hg[(j + 1) * hr + i + 1] : (i, j) => { const u = i / st + 1, v = j / st + 1, a = Math.max(0, Math.floor(u)), b = Math.max(0, Math.floor(v)), s = u - a, t = v - b, o = b * hr + a; return (hg[o] * (1 - s) + hg[o + 1] * s) * (1 - t) + (hg[o + hr] * (1 - s) + hg[o + hr + 1] * s) * t; };
   const lit = new Uint8Array(res * res * 4), shd = new Uint8Array(res * res * 4), nor = new Uint16Array(res * res * 4), half = THREE.DataUtils.toHalfFloat, pal = new Float32Array(FN), rowC = new Array(Math.ceil(res / st) + 1), zero = half(0);
   const hexes = new Map(), toLin = (c) => { if (typeof c !== 'string') return L3(c); let v = hexes.get(c); if (!v) hexes.set(c, v = P.lin(c)); return v; };
-  for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) {
+  const broad = noiseStrip(x0, sx, .045), mottling = noiseStrip(x0, sx, .17), grain = noiseStrip(x0, sx, .9);
+  const constant = typeof regionAt === 'string';
+  if (constant) pal.set(pg.subarray(0, FN));
+  for (let j = 0; j < res; j++) {
+    if (sliced && !(j % 4) && performance.now() >= deadline) { yield; deadline = performance.now() + 7; }
+    paintRow(j);
+  }
+  function paintRow(j) {
+    for (let i = 0; i < res; i++) {
     const x = X(i), z = Z(j), o = (j * res + i) * 4, fu = (i + 0.5) / res * (PG - 1), fv = (j + 0.5) / res * (PG - 1), a = fu | 0, b = fv | 0, u = fu - a, v = fv - b, q0 = (b * PG + a) * FN, q1 = q0 + FN, q2 = q0 + PG * FN, q3 = q2 + FN;
-    for (let f = 0; f < FN; f++) pal[f] = (pg[q0 + f] * (1 - u) + pg[q1 + f] * u) * (1 - v) + (pg[q2 + f] * (1 - u) + pg[q3 + f] * u) * v;
+    if (!constant) for (let f = 0; f < FN; f++) pal[f] = (pg[q0 + f] * (1 - u) + pg[q1 + f] * u) * (1 - v) + (pg[q2 + f] * (1 - u) + pg[q3 + f] * u) * v;
     const nx = (hAt(i - 1, j) - hAt(i + 1, j)) / (2 * dx), nz = (hAt(i, j - 1) - hAt(i, j + 1)) / (2 * dz), nl = 1 / Math.hypot(nx, 1, nz);
     nor[o] = half(nx * nl); nor[o + 1] = half(nz * nl); nor[o + 2] = zero; nor[o + 3] = half(hAt(i, j));
-    const n = 0.65 * jNoise(x * 0.045, z * 0.045) + 0.35 * jNoise(x * 0.17, z * 0.17), k = 0.30 * sstep(0.50, 0.62, n), edge = jNoise(x * 0.9, z * 0.9) - 0.5; let c = null, gr = 1, A0, A1, A2, S0, S1, S2;
+    const n = 0.65 * broad(x,z) + 0.35 * mottling(x,z), k = 0.30 * sstep(0.50, 0.62, n), edge = grain(x,z) - 0.5; let c = null, gr = 1, A0, A1, A2, S0, S1, S2;
     A0 = pal[0] + (pal[24] - pal[0]) * k; A1 = pal[1] + (pal[25] - pal[1]) * k; A2 = pal[2] + (pal[26] - pal[2]) * k; S0 = pal[3] + (pal[27] - pal[3]) * k; S1 = pal[4] + (pal[28] - pal[4]) * k; S2 = pal[5] + (pal[29] - pal[5]) * k;
     if (colorAt) { const ci = (i / st) | 0; if (j % st === 0 && i % st === 0) { const r = colorAt(x, z); rowC[ci] = r && WK.some((k) => r[k] !== undefined) ? { path: r.path, sand: r.sand, rock: r.rock, grass: r.grass, w: 1 } : r; } c = rowC[ci]; }
     const over = (f, w) => { if (!(w > 0)) return; w = sstep(0.38, 0.62, w + edge * 0.3 * (w < 1 ? 1 : 0)); if (!w) return; A0 += (pal[f] - A0) * w; A1 += (pal[f + 1] - A1) * w; A2 += (pal[f + 2] - A2) * w; S0 += (pal[f + 3] - S0) * w; S1 += (pal[f + 4] - S1) * w; S2 += (pal[f + 5] - S2) * w; gr *= 1 - w; };
     if (c) { if (c.w) { over(12, c.sand); over(6, c.path); over(18, c.rock); if (c.grass !== undefined) gr *= c.grass; } else { const l = toLin(isPair(c) ? c[0] : c), s = isPair(c) ? toLin(c[1]) : P.autoShade(l); [A0, A1, A2] = l; [S0, S1, S2] = s; } }
     if (slopeRock) { const w = 1 - sstep(0.755, 0.82, nl + edge * 0.10); if (w > 0) over(18, w); }
     lit[o] = SRGB(A0); lit[o + 1] = SRGB(A1); lit[o + 2] = SRGB(A2); shd[o] = SRGB(S0); shd[o + 1] = SRGB(S1); shd[o + 2] = SRGB(S2); shd[o + 3] = gr * 255;
+    }
   }
   const splat = (q, put) => { const s = q.s ?? CONTACT.strength, r = q.r, ex = q.hx !== undefined ? Math.hypot(q.hx, q.hz) + r : r, cs = Math.cos(q.ry || 0), sn = Math.sin(q.ry || 0);
     const i0 = clamp(Math.floor((q.x - ex - x0) / dx), 0, res), i1 = clamp(Math.ceil((q.x + ex - x0) / dx), 0, res), j0 = clamp(Math.floor((q.z - ex - z0) / dz), 0, res), j1 = clamp(Math.ceil((q.z + ex - z0) / dz), 0, res);

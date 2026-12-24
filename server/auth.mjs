@@ -87,7 +87,7 @@ async function reply(response) {
  *  · open = true lets requests from the public entrance in · every, life: times in ms, shortened only by server/authcheck.mjs.
  * Returns accountOf(req) -> player id or null.
  */
-export function attachAuth(server, { origin, store, ipOf, guestOf, login, environment = '', open = false, every = 5 * MINUTE, life = 12 * HOUR }) {
+export function attachAuth(server, { origin, store, ipOf, guestOf, login, localIdentity, environment = '', open = false, every = 5 * MINUTE, life = 12 * HOUR }) {
   for (const o of login === undefined ? [origin] : [origin, login])
     if (typeof o !== 'string' || !o.startsWith('https://') || new URL(o).origin !== o) throw Error('Expected an exact HTTPS origin');
   const dev = login === undefined, base = dev ? DEV_LOGIN : login, host = new URL(origin).host;
@@ -194,10 +194,21 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, enviro
     else { note('check_' + code); s.next = Date.now() + every / 10; }
     plan(s);
   }
-  const ask = (path, body, wait = LIMITS.wait) => fetch(base + path, {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(Math.max(1, Math.ceil(wait))),
-    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  });
+  // The sandboxed host can reach its authenticated local service only. Never send
+  // its bearer header to the login service, even when the local service is down.
+  const ask = async (path, body, wait = LIMITS.wait) => {
+    const headers = { 'Content-Type': 'application/json' };
+    if (localIdentity) headers.Authorization = 'Bearer ' + localIdentity.token;
+    try {
+      return await fetch((localIdentity?.origin || base) + path, {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(Math.max(1, Math.ceil(wait))),
+        headers, body: JSON.stringify(body),
+      });
+    } catch (err) {
+      note(err?.name === 'TimeoutError' ? 'identity_timeout' : 'identity_unreachable');
+      throw err;
+    }
+  };
   // a socket belongs to the session it was opened with and goes when that session goes
   if (!dev) server.prependListener('upgrade', (req, socket) => {
     const s = known(req); if (!s) return;
