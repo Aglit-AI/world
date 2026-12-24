@@ -1103,3 +1103,11 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 @media(max-width:480px){.channel-pick :is(select,button){padding:7px 6px;font-size:12px}}
 
 :is(.L-menu,.L-modal,#forgeui) :focus-visible { outline: 3px solid var(--teal,#36cab7); outline-offset: -3px; }
+
+.swap-page { display:flex; flex-direction:column; height:100%; min-height:0; gap:.9em; padding:.8em; box-sizing:border-box; }
+.swap-page input { border:2px solid var(--ink); background:var(--paper); font:inherit; font-size:16px; padding:.7em 1em; border-radius:1em; }
+.swap-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(9em,100%),1fr)); align-content:start; overflow:auto; gap:.75em; padding:.4em; }
+.swap-grid .btn { flex-direction:column; height:auto; padding:.65em; white-space:normal; }
+.swap-grid .btn[hidden] { display:none; }
+.swap-grid .btn[aria-current=true] { background:var(--gold); }
+.swap-grid img,.swap-grid strong { width:3.6em; height:3.6em; object-fit:contain; display:grid; place-items:center; border-radius:50%; background:var(--paper-shade); }

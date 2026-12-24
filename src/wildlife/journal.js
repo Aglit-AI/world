@@ -1,3 +1,4 @@
+import { navigate } from '../menu-keys.js';
 // Wildlife journal (Wildlife team): one card per native hybrid, filled in the first time you meet it.
 // Saved as quest flags 'wildlife.seen.<id>' so it rides along with the normal save. Open with
 // 0, with the paw button on a touch screen, or G.sys.wildlife.journal.toggle(). The same page looks after your pets (pets.js).
@@ -23,12 +24,13 @@ export function meet(k) {
   f[FLAG + k.id] = 1;
   emit('toast', { text: 'New animal: ' + k.name + '! (' + count() + '/' + KINDS.length + ' in your wildlife journal)', kind: 'info' });
   emit('wildlife:met', { id: k.id, count: count() });
-  if (open) fill();
+  if (open) { fill(); grid.scrollTop=0; }
   return true;
 }
 
 export function init(ctx) {
   uiRoot = ctx.uiRoot || document.body;
+  on('pet:fallen',()=>{ if (open) fill(); });
   on('farm:changed', ({ farm }) => {
     if (!open) return;
     // Do not interrupt a player renaming a pet or editing another pen.
@@ -79,11 +81,11 @@ function style() { const st = document.createElement('style'); st.textContent = 
 function make() {
   if (root) return;
   root = document.createElement('div'); root.className = 'wl-journal'; root.style.display = 'none';
-  root.innerHTML = '<header><h2>Pet farm & wildlife</h2><span class="wl-n"></span><button type="button">Close</button></header><div class="wl-grid"></div>';
+  root.innerHTML = '<header><h2>Your pets</h2><span class="wl-n"></span><button type="button">Close</button></header><div class="wl-grid"></div>';
   head = root.querySelector('.wl-n'); grid = root.querySelector('.wl-grid');
   root.querySelector('button').onclick = () => toggle(false);
   root.addEventListener('keydown', e => { if (e.key === 'Escape') toggle(false); });
-  window.addEventListener('keydown', e => { if (open && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); toggle(false); } }, true);
+  window.addEventListener('keydown', e => { if (open) navigate(root,e); if (open && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); toggle(false); } }, true);
   uiRoot.appendChild(root);
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -105,7 +107,7 @@ function sharedPens(box, el, list) {
     box.append(shape);
   } else box.append(el('p', 'Building is off in this world.'));
   farm.forEach((q, i) => {
-    const label = el('label', 'Pen ' + (i + 1), 'wl-pet'), select = el('select');
+    const label = el('label', 'Barn ' + (i + 1), 'wl-pet'), select = el('select');
     select.dataset.pen = i; select.disabled = !near || !build.farmOpen();
     for (const candidate of [...herd(), ...list]) setPen(select, candidate);
     setPen(select, q);
@@ -122,7 +124,7 @@ function sharedPens(box, el, list) {
 function petRow() {
   const box = document.createElement('section'), L = pets.list(), el = (t, text, cls) => { const e = document.createElement(t); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
   const live = !!G.sys.net?.live;
-  box.className = 'wl-mine'; box.append(el('h3', live ? 'Lamp Lane · Shared farm' : 'Lamp Lane farm'));
+  box.className = 'wl-mine'; box.append(el('h3', live ? 'Shared barns · Lamp Lane' : 'Barns · Lamp Lane'));
   if (!live) box.append(el('p', 'Your first four resting pets roam here.'));
   const visit = el('button','Visit farm');
   visit.onclick = () => {
@@ -132,20 +134,20 @@ function petRow() {
   box.append(visit);
   if (live) sharedPens(box, el, L);
   box.append(el('h3', 'Your pets · ' + L.length + ' / ' + pets.MOST));
-  box.append(el('p', 'Lay a trap, stand by the caught animal and use a Hush Bun. Resting adult hens produce an egg every 3 minutes.'));
+  box.append(el('p', 'Feed a trapped animal a Hush Bun. Summoned pets disappear permanently after three direct hits from players. Resting adult hens produce an egg every 3 minutes.'));
   let resting = 0;
   if (!L.length) box.append(el('p', 'None yet. Walk up slowly to a wild animal with food it likes, and feed it until it trusts you.'));
   L.forEach((q, i) => {
     const on = pets.outNow() === i, card = el('div', '', 'wl-pet' + (on ? ' on' : '')), name = el('input'), row = el('div');
     name.value = q.n; name.maxLength = 16; name.setAttribute('aria-label', 'Name of your ' + KIND[q.k].name);
     name.onchange = () => { name.value = pets.rename(i, name.value); }; name.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') name.blur(); };
-    const go = el('button', on ? 'Rest' : 'Call'), free = el('button', 'Set free', 'free'); go.type = free.type = 'button';
+    const go = el('button', on ? 'Send home' : 'Summon'), free = el('button', 'Release', 'free'); go.type = free.type = 'button';
     go.onclick = () => { if (on) pets.home(); else pets.call(i); fill(); };
-    free.onclick = () => { if (free.dataset.sure) { pets.release(i); fill(); } else { free.dataset.sure = 1; free.textContent = 'Really set free?'; } };
+    free.onclick = () => { if (free.dataset.sure) { pets.release(i); fill(); } else { free.dataset.sure = 1; free.textContent = 'Confirm release?'; } };
     row.append(go);
     const grazing = !live && !on && resting++ < 4;
     if (!live && !on && !grazing) {
-      const pen = el('button','Move to pasture');
+      const pen = el('button','Move to barn');
       pen.onclick = () => { pets.pasture(i); fill(); }; row.append(pen);
     }
     if (!on && KIND[q.k].lays && !q.b) {
@@ -156,7 +158,7 @@ function petRow() {
       };
       row.append(egg);
     }
-    row.append(free); card.append(name, el('i', (q.b ? 'Baby ' : '') + KIND[q.k].name + (on ? ', with you' : grazing ? ', in pasture' : ', resting')), row); box.append(card);
+    row.append(free); card.append(name, el('i', (q.b ? 'Baby ' : '') + KIND[q.k].name + (on ? ', with you' : grazing ? ', in barn' : ', resting')), row); box.append(card);
   });
   return box;
 }
@@ -171,7 +173,14 @@ function fill() {
       `<small>Likes: ${esc(likes(k))} · Meals until it is yours: ${DEFS[k.id].feeds}${k.drop ? ' · Gives: ' + esc(k.drop.name) : ''}</small></div>`;
   }).join('');
   const hushed = G.sys.trapping && G.sys.trapping.page(); if (hushed) grid.prepend(hushed);      // trapping/: what you have hushed
-  grid.prepend(petRow());
+  const section=petRow(), title=section.querySelectorAll('h3')[1];
+  const barn=document.createElement('section'); barn.className='wl-mine';
+  while (section.firstChild && section.firstChild!==title) barn.append(section.firstChild);
+  if (G.sys.pet) {
+    const style=document.createElement('button'); style.textContent='Style slime';
+    style.onclick=()=>{ toggle(false); G.sys.pet.openStyler(); }; section.append(style);
+  }
+  grid.prepend(section,barn);
 }
 
 /** Show or hide the journal page. */
@@ -179,7 +188,7 @@ export function toggle(want) {
   make();
   open = want == null ? !open : !!want;
   root.style.display = open ? 'flex' : 'none';
-  if (open) fill();
+  if (open) { fill(); grid.scrollTop=0; }
   G.uiHold = open; if (open && G.sys.input) G.sys.input.exitPointerLock();
   emit('wildlife:journal', { open });
   return open;

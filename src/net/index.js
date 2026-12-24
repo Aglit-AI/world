@@ -72,7 +72,7 @@ export function init(c) {
   on('player:teleport', teleported);
   on('game:start', started);
   on('mode:changed', () => { if (waitPlay && playing()) started(); });
-  on('party:changed', () => { profT = 0; }); on('equip:changed', () => { profT = 0; });
+  on('party:changed', () => { if (joined) tellGear(); profT = 0; }); on('equip:changed', () => { profT = 0; });
   document.addEventListener('visibilitychange', () => { if (joined && document.hidden) sendState(true); });
   setInterval(() => { if (joined && performance.now() - lastSent > 600) sendState(document.hidden); }, 500);   // frames stop in a hidden tab, the seat must not
   // the game may already be running when this file arrives
@@ -240,7 +240,8 @@ const HEAR = {
   st(m) { emit('net:st', m); },                        // Kaya and Toro: src/strays/
   sea(m) { emit('net:sea', m); },                      // skiffs and frozen water: src/sea/
   wb(m) { emit('net:wb', m); },                        // great foes together: src/worldboss/share.js
-  wild(m) { emit('net:wild', m); }, wpet(m) { const f = heroes.get(m.p); if (f) f.pt = m.k ? { k: m.k, b: m.b } : null; },     // wild animals and pets: src/wildlife/
+  pethealth(m) { G.sys.wildlife?.pets.hurt(m.life,m.left); },
+  wild(m) { emit('net:wild', m); }, wpet(m) { const f = heroes.get(m.p); if (f) f.pt = m.k ? { k: m.k, b: m.b, life:m.life } : null; },     // wild animals and pets: src/wildlife/
   vil(m) { emit('net:vil', m); },                      // player villages: src/village/
   gear(m) { emit('net:gear', m); },                    // making and mending: src/craft/
   inv(m) { emit('net:inv', m); },                      // inventions: src/invent/

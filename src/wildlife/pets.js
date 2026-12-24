@@ -1,7 +1,7 @@
 // Aglitica: wildlife/pets.js
 // Pets: wild animals that were fed until they stayed. One walks with you, the others wait at home. They are kept with the journey in
 // G.world.pets { list: [{ k: kind, b: 1 for a baby, n: name }], out: which one is with you, or -1 }.
-// In a shared world the others see yours (server/wilds.mjs: wpet), without its name. A pet is never in G.enemies: nothing can hurt it.
+// In a shared world the others see yours (server/wilds.mjs: wpet), without its name. Summons take direct hits only. Barn animals are display copies.
 import { G, C, on, emit, grant, heightAt, waterDepthAt } from '../core.js';
 import { cleanName } from '../pet/look.js';
 import { HERO_IDS } from '../data.js';
@@ -38,6 +38,38 @@ export const mineNow = () => walkers.get('me') || null;
 export function init(hooks) {
   H = hooks;
   on('player:teleport', () => { const a = walkers.get('me'); if (a) a.x = NaN; });
+}
+// A summon is one life. Ignore late packets about an earlier pet, even of the same species.
+let life=0, current=null, hp=3, lastHit=0;
+function track() {
+  const q=mine().list[mine().out] || null;
+  if (q!==current) { current=q; life=(life+1)&0x7fffffff; hp=3; }
+}
+export function hurt(id, left) {
+  track();
+  if (!current || id!==life || left>=hp) return;
+  hp=left;
+  if (left>0) { toast(current.n+' · '+left+'/3 hearts left. Send home to protect this pet.', 'warn'); return; }
+  const name=current.n;
+  release(mine().out); emit('pet:fallen',{});
+  toast(name+' has fallen and left your collection.', 'warn');
+}
+export function hitPet(y,inside,ranged=false) {
+  if (!playing || performance.now()-lastHit<420) return false;
+  const net=G.sys.net;
+  for (const [key,a] of walkers) {
+    if ((key!=='me' && typeof key!=='number') || !a.root?.visible || Math.abs(y-a.y)>2 || !inside(a.x,a.z,0.44)) continue;
+    const owner=key==='me' ? G.player.pos : net?.heroes?.get(key)?.pos;
+    if (!owner || Math.hypot(owner.x-a.x,owner.z-a.z)>7) continue;
+    track();
+    if (net?.live) {
+      const id=key==='me' ? life : net.heroes.get(key)?.pt?.life;
+      if (id==null) continue;
+      net.wild('petstrike',{p:key==='me'?net.you:key,life:id,shot:ranged});
+    } else if (key==='me') hurt(life,hp-1);
+    lastHit=performance.now(); return true;
+  }
+  return false;
 }
 export function start() { playing = true; G.world.pets = clean(G.world.pets); told = ''; }
 export function stop() { playing = false; for (const k of [...walkers.keys()]) fresh(k); }
@@ -76,6 +108,7 @@ export function update(dt, t) {
   if (!playing || !G.world) return;
   if ((insideT -= dt) <= 0) { insideT = 0.5; const x = G.sys.temples; inside = !!(x && x.info && x.info().inside); }
   const m = mine(), q = m.list[m.out], P = G.player, off = inside || (G.env && G.env.indoors);
+  track();
   graze(m, dt, t, off);
   if (q) one('me', q.k, q.b, P.pos, P.yaw, dt, t, !off); else fresh('me');
   const net = G.sys.net, live = !!(net && net.live && net.heroes);
@@ -84,9 +117,9 @@ export function update(dt, t) {
   // tell the room when it changed, and once more in a new room
   tellT -= dt;
   if (!live) { told = ''; return; }
-  const at = net.room + ':' + net.you + ':', now = at + (q ? q.k + q.b : '');
+  const at = net.room + ':' + net.you + ':', now = at + (q ? q.k + q.b + life : '');
   if (now === told || tellT > 0 || !net.wild || (told === '' && !q)) return;
-  tellT = 2.1; if (net.wild('wpet', q ? { k: q.k, b: q.b } : {})) told = now;
+  tellT = 2.1; if (net.wild('wpet', q ? { k: q.k, b: q.b, life } : {})) told = now;
 }
 
 // Four display pens use the regular wildlife rig. The rest of the herd stays in the journal.

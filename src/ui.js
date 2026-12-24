@@ -312,7 +312,8 @@ function portrait(model, bg, key) {
   return svg;
 }
 /** The hero's picture taken from its real model; the drawn head stands in until there is one. */
-import { rosterPortrait, chosen as titleChoice, nameError } from './anime/titlepick.js';
+import { cleanShape } from "./shapes/ids.js";
+import { ORDER as rosterOrder, rosterPortrait, chosen as titleChoice, nameError } from './anime/titlepick.js';
 export const heroPortrait = (id) => { const f = (G.mode !== 'title' && id === G.player.heroId && rosterPortrait(G.world.shape?.s)) || faceOf(id); return f ? '<img class="portrait" src="' + f + '" alt="" draggable="false">' : portrait(HEROES[id].model, HEROES[id].colors.primary, 'h_' + id).replace('<svg ', '<svg data-face="' + id + '" '); };
 onFace((id) => { for (const n of document.querySelectorAll('svg[data-face="' + id + '"]')) n.outerHTML = heroPortrait(id); });
 
@@ -1542,7 +1543,7 @@ const menu = {
   sel: { hero: null, pick: null, inv: null, useHero: null, quest: null, shop: 0, recipe: null, forge: null, mark: null },
 };
 const MENU_META = {
-  pause: ['Paused', 'pause'], map: ['Map', 'map'], character: ['Character', 'hero'], inventory: ['Satchel', 'bag'],
+  roster: ['Your character', 'hero'], pause: ['Paused', 'pause'], map: ['Map', 'map'], character: ['Character', 'hero'], inventory: ['Satchel', 'bag'],
   quests: ['Journal', 'quest'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
@@ -1563,7 +1564,7 @@ export function openMenu(id, arg) {
     G.menu = id;
     setMode('menu');
   } else if (G.mode === 'menu') {
-    menu.returnTo = id === 'settings' && menu.id === 'pause' ? 'pause' : null;
+    menu.returnTo = (id === 'settings' || id === 'roster') && menu.id === 'pause' ? 'pause' : null;
     G.menu = id;
   } else { menu.pending = { id, arg }; return; }       // dialogue is still closing: open on the next play frame
   if (id === 'character') {
@@ -1738,14 +1739,15 @@ SCREENS.pause = { render() {
     ['E', 'Skill'], ['Q', 'Ultimate'], ['Tab', 'Potion · 5 for the next'], ['X', 'Change weapon · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe']];
   let kh = '';
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
-  return '<div class="pause"><div class="pause-col">' +
+  return '<div class="pause"><div class="pause-col scroll">' +
     '<button class="btn big gold" data-act="close">' + icon('lamp', '#fff8ea') + 'Resume</button>' +
     (G.sys.net ? '<button class="btn big" data-act="together">' + icon('hero', 'var(--gold)') + 'Play together</button>' : '') +
-    (G.sys.pet ? '<button class="btn big" data-act="pet">' + SLIME_IC + 'Your slime</button>' : '') +
+    '<button class="btn big" data-act="goto" data-arg="roster">' + icon('hero','var(--gold)') + 'Your character</button>' +
+    (G.sys.wildlife ? '<button class="btn big" data-act="pets">' + SLIME_IC + 'Your pets</button>' : '') +
     (G.sys.wardrobe ? '<button class="btn big" data-act="wardrobe">' + icon('hero', 'var(--gold)') + 'Wardrobe</button>' : '') +
     (G.sys.village ? '<button class="btn big" data-act="villages">' + icon('lamp', 'var(--gold)') + 'Villages</button>' : '') +
     (G.sys.fishing ? '<button class="btn big" data-act="fishbook">' + icon('fish', 'var(--gold)') + 'Fish journal</button>' : '') +
-    myWorldButton() +
+    (G.sys.homemade?.inside ? '<button class="btn big" data-act="myworld">Back to the island</button>' : '') +
     '<button class="btn big" data-act="goto" data-arg="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>' +
     '<button class="btn big" data-act="save">' + icon('save', 'var(--gold)') + 'Save journey</button>' +
     '<button class="btn big ghost" data-act="quit">' + icon('back') + 'Quit to title</button>' +
@@ -1763,9 +1765,47 @@ SCREENS.pause = { render() {
 } };
 ACT.close = () => closeMenu();
 ACT.together = () => { closeMenu(); emit('net:open', {}); };   // src/net/panel.js
-/** The player's own world (src/creator/): the way in, or the way back while standing in it; a closed way says why. */
-function myWorldButton() { const w = G.sys.homemade; if (!w) return ''; const c = w.inside ? { ok: true } : w.canEnter(); return '<button class="btn big" data-act="myworld"' + (c.ok ? '' : ' disabled') + '>' + icon('lamp', 'var(--gold)') + (w.inside ? 'Back to the island' : 'My world') + (c.ok ? '' : '<small style="display:block;font-size:.72em;font-weight:500">' + esc(c.reason) + '</small>') + '</button>'; }
-ACT.myworld = () => { const w = G.sys.homemade; closeMenu(); if (w) { if (w.inside) w.leave(); else w.enter(); } };
+ACT.myworld = () => { closeMenu(); if (G.sys.homemade?.inside) G.sys.homemade.leave(); };
+ACT.pets = () => { closeMenu(); G.sys.wildlife.journal.toggle(true); };
+SCREENS.roster = { custom:true, build(host) {
+  const active=G.world.shape?.s || G.player.heroId;
+  host.innerHTML='<div class="swap-page"><input type="search" aria-label="Search characters" placeholder="Search heroes, animals, villagers and bosses"><div class="swap-grid scroll"></div></div>';
+  const search=host.querySelector('input'), grid=host.querySelector('.swap-grid');
+  for (const id of rosterOrder) {
+    const human=HEROES[id], entry=human || G.sys.shapes?.KIND[id];
+    if (!entry) continue;
+    const button=document.createElement('button'), picture=human ? faceOf(id) : rosterPortrait(id);
+    button.className='btn'; button.dataset.act='become'; button.dataset.arg=id;
+    button.setAttribute('aria-current',String(id===active));
+    if (picture) { const img=document.createElement('img'); img.src=picture; img.alt=''; button.append(img); }
+    else { const initials=document.createElement('strong'); initials.textContent=entry.name.slice(0,1); button.append(initials); }
+    button.append(document.createTextNode(entry.name)); grid.append(button);
+  }
+  search.oninput=()=>{ const q=search.value.trim().toLowerCase(); for(const b of grid.children) b.hidden=!(b.lastChild.textContent+' '+b.dataset.arg).toLowerCase().includes(q); };
+  search.onkeydown=e=>{ if(e.key==='ArrowDown'||e.key==='Enter') { e.preventDefault(); grid.querySelector('button:not([hidden])')?.focus(); } };
+  grid.querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'});
+} };
+ACT.become = id => {
+  if (!rosterOrder.includes(id)) return;
+  const p=G.player, prev=p.heroId, shape=HEROES[id] ? null : cleanShape({s:id});
+  if (!HEROES[id] && (!shape || !G.sys.shapes)) return;
+  const target=shape ? (id==='npc_felele' ? 'niv' : 'sorrel') : id;
+  const party=G.party, old=party.heroes[prev], next=party.heroes[target];
+  if (!(old.hp>0) || p.ride || p.seat || p.action) { toast('Finish your action and dismount before switching.', 'warn'); return; }
+  if (prev!==target) {
+    const ratio=old.hp / Math.max(1,core.heroStats(prev).maxHp);
+    const prior={ hp:next.hp, unlocked:next.unlocked };
+    next.hp=Math.max(1,Math.round(core.heroStats(target).maxHp*Math.min(1,ratio)));
+    next.unlocked=true; party.members[0]=target;
+    if (!G.sys.player.switchTo(0,true)) { party.members[0]=prev; Object.assign(next,prior); return; }
+    if (old.name) next.name=old.name; else delete next.name;
+  }
+  if (prev!==target) emit('party:changed',{});
+  G.world.shape=shape;
+  G.sys.shapes?.wear(shape);
+  G.sys.names?.shareName();
+  hud.dirty=true; menu.returnTo=null; closeMenu(); emit('save:request',{});
+};
 ACT.goto = (arg) => openMenu(arg);
 ACT.villages = () => { closeMenu(); setTimeout(() => G.sys.village && G.sys.village.open(), 60); };      // src/village/
 ACT.pet = () => { closeMenu(); if (G.sys.pet) G.sys.pet.openStyler(); };              // src/pet/styler.js
