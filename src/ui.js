@@ -2184,13 +2184,18 @@ ACT.qsel = (arg) => { menu.sel.quest = arg; renderMenuBody(false); };
 ACT.qtrack = (arg) => { call('quests', 'trackQuest', arg); hud.dirty = true; renderMenuBody(false); };
 
 // ---- map (custom screen: keeps pan / zoom between refreshes) ----
-const mapView = { el:null, marks:null, side:null, chooseBoss:null };
+const mapView = { landings:new Map(), el:null, marks:null, side:null, chooseBoss:null };
 const mapPct = (v) => (((v + C.WORLD_HALF) / C.WORLD_SIZE) * 100).toFixed(2);
 function mk(x, z, cls, inner, arg, titleText) {
+  // Keep the information card, and offer a landing just outside the marker.
+  if (/^(camp:|sh:|npc:|obj$)/.test(arg)) {
+    mapView.landings.set(arg, 'at:' + x + ',' + (z + (arg.startsWith('camp:') ? 12 : 2)));
+  }
   return '<button class="mk ' + cls + (menu.sel.mark === arg ? ' sel' : '') + '" style="left:' + mapPct(x) + '%;top:' + mapPct(z) + '%"' + (arg ? ' data-act="mark" data-arg="' + esc(arg) + '"' : ' tabindex="-1"') +
     ' title="' + esc(titleText || '') + '"><span>' + inner + '</span></button>';
 }
 function mapMarkersHtml() {
+  mapView.landings.clear();
   const w = G.world, p = G.player;
   let h = '';
   for (const a of AREAS) h += '<div class="mk-area" style="left:' + mapPct(a.x) + '%;top:' + mapPct(a.z) + '%"><span>' + esc(a.name) + '</span></div>';
@@ -2226,7 +2231,7 @@ function mapSideHtml() {
   const w = G.world, sel = menu.sel.mark || '';
   const count = (o) => { let n = 0; for (const k in o) n++; return n; };
   const i = sel.indexOf(':'), kind = i > 0 ? sel.slice(0, i) : sel, id = i > 0 ? sel.slice(i + 1) : '';
-  let card = '<div class="empty">Select a waypoint or town to travel. Drag to pan, scroll or pinch to zoom.</div>';
+  let card = '<div class="empty">Select a map marker to travel. Drag to pan, scroll or pinch to zoom.</div>';
   if (kind === 'wp' && WAYPOINT_MAP[id]) {
     const wp = WAYPOINT_MAP[id], lit = !!w.waypoints[id];
     card = '<div class="q-type">Waydwamp · ' + esc(BIOMES[wp.biome] ? BIOMES[wp.biome].name : '') + '</div><div class="q-name">' + esc(wp.name) + '</div>' +
@@ -2255,6 +2260,8 @@ function mapSideHtml() {
     const q = QUESTS[G.quests.tracked], st = G.quests.tracked ? core.questStep(G.quests.tracked) : null;
     card = '<div class="q-type">Tracked objective</div><div class="q-name">' + esc(q ? q.name : '') + '</div><p>' + esc(st ? st.text : '') + '</p>';
   }
+  const landing = mapView.landings.get(sel);
+  if (landing) card += '<button class="btn gold" data-act="mark" data-arg="' + esc(landing) + '">Travel here</button>';
   const lg = (ic, col, label, n) => '<div>' + icon(ic, col) + '<span>' + label + '</span>' + (n !== undefined ? '<b>' + n + '</b>' : '') + '</div>';
   return '<div class="card map-card">' + card + '</div><h4>Legend</h4><div class="legend">' +
     lg('lamp', '#4edbd0', 'Available for travel') + lg('lamp', '#ffc83a', 'Waydwamps lit', count(w.waypoints) + ' / ' + WAYPOINTS.length) + lg('shrine', '#c08cff', 'Shrines solved', count(w.shrines) + ' / ' + SHRINES.length) +
