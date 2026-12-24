@@ -36,7 +36,7 @@ function shrink(t) {
   if (rec) { if (t.version === rec.v) return; t.source = rec.source; shrunk.delete(t); t.dispose(); t.needsUpdate = true; return; }
   const im = t.image, w = im.width, h = im.height;
   if (w < 1024 || h < 1024 || im.data || typeof im.getContext === 'undefined' && !(im instanceof HTMLImageElement) && !(typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap)) return;
-  if (w === 1024 && /face|eye/i.test(t.name || '')) return;
+  if (w === 1024 && /face|eye| atlas$/i.test(t.name || '')) return;
   try {
     const c = document.createElement('canvas'); c.width = w >> 1; c.height = h >> 1; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
     const source = t.source; t.dispose(); t.source = new THREE.Source(c); t.needsUpdate = true; shrunk.set(t, { source, v: t.version }); stats.shrunk++;
@@ -63,18 +63,38 @@ export function sweep(atOnce = false) {
     let r = map.get(thing); if (!r) map.set(thing, r = { t, freed: false, keep: false, back: 0 });
     if (wanted) { r.t = t; if (r.freed) { r.freed = false; if (map === tex) queue.push(thing); } }
   };
-  const seenTex = (x, wanted) => { if (x && x.isTexture && safe(x)) { touch(tex, x, wanted); if (shrinkOn && !done.has(x)) { done.add(x); shrink(x); } } };
+  // Many thousands of meshes share a handful of materials. Collect visibility
+  // first, then inspect each material once, including shader uniforms.
+  const materials = new Map();
+  const collect = (m, wanted) => {
+    if (m && (wanted || !materials.has(m))) materials.set(m, wanted);
+  };
+  const seenTex = (x, wanted) => {
+    if (!x?.isTexture || !safe(x)) return;
+    touch(tex, x, wanted);
+    if (done.has(x)) return;
+    done.add(x);
+    if (shrinkOn) shrink(x);
+  };
   walk((o, wanted) => {
     const g = o.geometry;
     if (!done.has(g)) { done.add(g); for (const k in g.attributes) users.set(g.attributes[k], (users.get(g.attributes[k]) || 0) + 1); if (g.index) users.set(g.index, (users.get(g.index) || 0) + 1); }
     touch(geo, g, wanted);
-    const mats = Array.isArray(o.material) ? o.material : [o.material];
-    for (const m of mats) { if (!m) continue; for (const k in m) { const v = m[k]; if (v && v.isTexture) seenTex(v, wanted); } if (m.uniforms) for (const k in m.uniforms) { const u = m.uniforms[k]; if (u && u.value && u.value.isTexture) seenTex(u.value, wanted); } }
+    if (Array.isArray(o.material)) {
+      for (const m of o.material) collect(m, wanted);
+    } else collect(o.material, wanted);
   });
+  for (const [m, wanted] of materials) {
+    for (const k in m) if (m[k]?.isTexture) seenTex(m[k], wanted);
+    if (m.uniforms) for (const k in m.uniforms) seenTex(m.uniforms[k]?.value, wanted);
+  }
   const wait = atOnce ? 0 : HOLD;
   for (const [x, r] of tex) {
     if (r.t === t) continue;                                          // wanted now
-    if (r.freed) { if (live(x)) { r.freed = false; r.keep = ++r.back > 2; stats.returned++; } else if (!done.has(x) && t - r.t > 600000) tex.delete(x); continue; }   // drawn by something this walk cannot see: leave it alone from now on
+    // A discarded model may never have been uploaded, or may have disposed
+    // its own texture. Neither goes through our r.freed path.
+    if (!done.has(x) && t - r.t >= HOLD && !live(x)) { tex.delete(x); continue; }
+    if (r.freed) { if (live(x)) { r.freed = false; r.keep = ++r.back > 2; stats.returned++; } continue; }   // drawn by something this walk cannot see: leave it alone from now on
     if (r.keep || t - r.t < wait || !live(x) || !safe(x)) continue;
     x.dispose(); r.freed = true; stats.freedTextures++;
   }
