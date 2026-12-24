@@ -1,3 +1,4 @@
+import {arrivals} from './arrivals.js';
 import {neighborhood} from './neighborhood.js';
 import { account } from '../account.js';
 import {atlas} from './atlas.js';
@@ -29,6 +30,7 @@ export async function prepare(){
   const {frame,roads,outer,ground,blocked,list,points,paths,showGround}=district;
   const mapped=list.filter(b=>b.name).map(b=>[b.name,b.x,b.z]).concat(points);
   const toLocal=()=>[G.player.pos.x-origin.x,G.player.pos.z-origin.z];
+  const visits=arrivals(frame,roads,list,points,name=>emit('area:entered',{id:'real_destination',name,subtitle:'Real World',first:true}));
   const lanes=[];
   for(const [width,path] of paths)if(width>=2)for(const [x,z] of path){
     if(x< -490||x>330||z< -430||z>340)continue;
@@ -99,7 +101,7 @@ export async function prepare(){
   function reset(){
     locals.reset();roads.reset();outer.reset();api.climate.reset();landing=null;
   }
-  function home(){frame.reset();reset();travel(...spawn);remember()}
+  function home(){frame.reset();reset();travel(...spawn);visits.announce('Berkeley',...toLocal());remember()}
   function go(lat,lon,name,exact=false,yaw){
     const [x,z]=frame.position(lat,lon);
     if(Math.hypot(x-toLocal()[0],z-toLocal()[1])>=1500){
@@ -113,7 +115,7 @@ export async function prepare(){
     remember();
     const [a,b]=toLocal();
     landing={x:a,z:b,street:!exact&&!frame.home,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
-    if(name)emit('area:entered',{id:'real_destination',name,subtitle:'Real World',first:true});
+    visits.announce(name,a,b);
   }
   function activate(){
     G.sys.real=api;
@@ -161,7 +163,10 @@ export async function prepare(){
     }
     const camp=around.find(p=>distance(p,spawn)>48&&placed.every(q=>distance(p,q)>18)&&!blocked(...p));
     if(camp)G.sys.enemies.spawnAt('gloomkin_scrapper',camp[0]+origin.x,camp[1]+origin.z,1);
-    if(!restore())emit('area:entered',{id:'real_berkeley',name:'Berkeley',subtitle:'California',first:true});
+    if(!restore()){
+      visits.announce(null,...toLocal());
+      emit('area:entered',{id:'real_berkeley',name:'Berkeley',subtitle:'California',first:true});
+    }
     update();
   }
   const eye={position:new T.Vector3()};
@@ -173,6 +178,7 @@ export async function prepare(){
     api.climate.follow(x,z);
     outer.follow(x,z);roads.follow(x,z,outer.revision);
     locals.follow(x,z);
+    if(G.mode==='play')visits.follow(x,z);
     if(landing){
       if(performance.now()>landing.until||Math.hypot(x-landing.x,z-landing.z)>4)landing=null;
       else if(landing.rev!==outer.revision||landing.gen!==roads.generation){

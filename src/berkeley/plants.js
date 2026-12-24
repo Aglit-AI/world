@@ -79,16 +79,16 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,quad,put}){
     return;
   }
   if(has('conifer')&&roll>(grove?.25:.61)){
-    stem(0,0,4,.49,'#745444');
-    for(let k=0;k<4;k++){
-      const h=1.35+k*1.82,r=3.1-k*.56,apex=point(yaw,0,h+3.95);
-      const edge=i=>point(yaw+i*Math.PI/4+k*.61,r,h+(i%2)*.29);
-      for(let j=0;j<8;j++)tri(apex,edge(j+1),edge(j),['#29645b','#307d62','#428b62','#5ea064'][k]);
-    }
+    const key=accent<.33?'pine_a':accent<.68?'pine_b':'pine_c';
+    const width=size*(.78+.3*n);
+    put(key,x,y,z,yaw,width,size*(1+.26*accent),width,accent<.5?'#43846c':'#6eaa74');
     return;
   }
   const scale=size*(garden?.71:grove?1.16:1);
   const tint=garden&&accent<.13?'#f6b4bc':accent<.36?'#64af62':accent<.7?'#87bf49':'#a5ca59';
-  put(n>.65?'tree_round_b':'tree_round_a',x,y,z,yaw,scale,scale,scale,tint);
+  const mature=grove&&roll>.81;
+  const tree=mature?(n<.5?'tree_twisted_a':'tree_twisted_b'):n>.65?'tree_round_b':n<.33?'tree_round_c':'tree_round_a';
+  const width=scale*(habitat==='street'?.76:.89+.21*accent);
+  put(tree,x,y,z,yaw,width,scale,width*(.86+.21*roll),tint);
   if(roll>.68)shrub(size*.83);
 }

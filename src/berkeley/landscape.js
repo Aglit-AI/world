@@ -126,15 +126,15 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
   if(!offset)paving.add(pavingMesh({matte:true,ground,heightAt,inside,box:[-510,-445,340,355]}));
   city.add(paving);
   for(const [x,z,h] of data.trees){
-    const y=heightAt(x,z),wide=rand()<.22;
-    const key=wide?'tree_twisted_b':rand()<.55?'tree_round_a':'tree_round_b';
+    const y=heightAt(x,z),n=rand();
+    const key=h>13?(n<.5?'tree_twisted_a':'tree_twisted_b'):n<.33?'tree_round_c':n<.68?'tree_round_a':'tree_round_b';
     if(data.entries?.some(({a,c,nx,nz})=>{
       const dx=x-a,dz=z-c,d=dx*nx+dz*nz;
       return d>0&&d<24&&Math.abs(dx*nz-dz*nx)<Math.min(4,1.5+h*.12);
     }))continue;
-    const scale=Math.min(1.85,h/(wide?15.46:key==='tree_round_a'?7.02:9.18));
-    const tone=rand()<.13?'#ffa0c0':['#68bb53','#abce4d','#47ae79','#97c53e'][Math.floor(rand()*4)];
-    kit.put(key,x,y-.18,z,rand()*6.28,scale,scale,scale,tone);
+    const scale=Math.min(1.85,h/({tree_twisted_a:16.52,tree_twisted_b:15.46,tree_round_a:7.02,tree_round_b:9.18,tree_round_c:6.76})[key]);
+    const tone=rand()<.04?'#ffa0c0':['#68bb53','#abce4d','#47ae79','#97c53e'][Math.floor(rand()*4)];
+    kit.put(key,x,y-.18,z,rand()*6.28,scale*(.82+.26*n),scale,scale*(1.07-.23*n),tone);
     for(let j=0;j<3;j++){
       const a=rand()*6.28,r=rand()*3+1,u=x+Math.cos(a)*r,v=z+Math.sin(a)*r;
       if(inside(u,v)>-1.25)continue;
@@ -144,6 +144,7 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
   }
   kit.flush(city);
   return (cam,walking)=>{
+    kit.follow(cam.position);
     grass.group.visible=walking;
     if(walking)moveGrass(cam.position.x,cam.position.z);
     if(offset&&walking)pave(cam.position.x,cam.position.z);

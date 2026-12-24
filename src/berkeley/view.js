@@ -1,3 +1,4 @@
+import {arrivals} from './arrivals.js';
 import '../song.js';
 import { createDistrict } from './district.js';
 import { loadHero } from '../player.js';
@@ -29,6 +30,12 @@ const survey=new T.Scene();survey.background=new T.Color('#071823');
 
 
 const {frame,ground,blocked,city,outer,roads,showGround,list,points,styles,defaults,history,rebuild,lightWindows}=await createDistrict(world,gl,fetchAsset,()=>{dirty=true});
+const visits=arrivals(frame,roads,list,points,name=>{
+  const title=$('arrival');
+  title.textContent=name;
+  title.getAnimations().forEach(a=>a.cancel());
+  title.animate([{opacity:0},{opacity:1,offset:.13},{opacity:1,offset:.76},{opacity:0}],4200);
+});
 let hour=16.6,playing=false,hero,jump=0,vy=0;
 const query=new URLSearchParams(location.search);
 if(['sorrel','niv','maren','tock'].includes(query.get('hero')))$('hero').value=query.get('hero');
@@ -43,6 +50,7 @@ function destinations(){
    seen.add(name);
    const btn=document.createElement('button');btn.textContent=name;
    btn.onclick=()=>{
+     visits.announce(name,x,z);
      const building=frame.home&&list.find(b=>b.name===name);
      if(building){visit(building);$('play').click();return}
      for(let d=0;d<=120;d+=3)for(let j=0;j<12;j++){
@@ -228,6 +236,7 @@ function tick(ms){
  if(playing){
    if(keys.has(' ')&&jump===0)vy=7;
    vy-=dt*19;jump=Math.max(0,jump+vy*dt);if(!jump)vy=0;
+   visits.follow(target.x,target.z);
    G.time.now+=dt;G.time.frame++;G.time.dt=dt;
    hero.root.position.copy(target);hero.root.position.y+=jump-1.75;
    Object.assign(G.player.pos,{x:target.x,y:hero.root.position.y,z:target.z});
@@ -284,7 +293,7 @@ if(query.has('lat')&&query.has('lon')&&Math.abs(lat)<=85&&Math.abs(lon)<=180&&Ma
 }else{
   const named=query.get('building');
   const destination=named&&list.find(b=>b.name===named);
-  if(destination)visit(destination);
+  if(destination){visit(destination);visits.announce(destination.name,destination.x,destination.z)}
   $('coverage').textContent=list.length+' surveyed campus buildings · ';
   $('play').click();
 }

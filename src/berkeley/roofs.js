@@ -1,3 +1,4 @@
+import {canopy} from './canopy.js';
 import {coffeePart} from './coffee.js';
 import { KITDATA,model } from '../anime/env/kit.js';
 import { foliageMat } from '../anime/look/cohesion.js';
@@ -43,37 +44,48 @@ function wings(rings, inside) {
 }
 
 const root='../../assets/anime/world/';
-const files=['table','bench','lantern','barrel','vase_tall','tree_round_a','tree_round_b','tree_twisted_b','bush','bush_flowers','roof_6x8','gable_6','roof_dormer','chimney','roof_tower','roof_porch'];
+const files=['table','bench','lantern','barrel','vase_tall','tree_round_a','tree_round_b','tree_round_c','pine_a','pine_b','pine_c','tree_twisted_a','tree_twisted_b','bush','bush_flowers','roof_6x8','gable_6','roof_dormer','chimney','roof_tower','roof_porch'];
 const paint={Bark_NormalTree:'#977358',Bark_TwistedTree:'#906249',Flowers:'#ffb7c6',MI_WoodTrim:'#744359',MI_Plaster:'#ffdfab',MI_RockTrim:'#aa8b93',MI_Brick:'#bd6452',MI_WindowGlass:'#ffca67',MI_MetalOrnaments:'#ffbc44'};
 export async function roofBuilder(fetchAsset,inside){
   const [index,bin]=KITDATA.ready?[null,null]:await Promise.all(['world.json','world.bin'].map(f=>fetchAsset(root+f)));
   const parts=new Map(),maps=new Map(),loader=new T.TextureLoader();
+  const foliage=canopy();
+  function geometry(p){
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.BufferAttribute(new Float32Array(bin,p.p,p.n*3),3));
+    geo.setIndex(new T.BufferAttribute(new (p.i32?Uint32Array:Uint16Array)(bin,p.i,p.ic),1));
+    if(p.u!==undefined)geo.setAttribute('uv',new T.BufferAttribute(new Float32Array(bin,p.u,p.n*2),2));
+    const normals=new Int8Array(bin,p.nr,p.n*4),xyz=new Int8Array(p.n*3);
+    for(let i=0;i<p.n;i++)for(let k=0;k<3;k++)xyz[3*i+k]=normals[4*i+k];
+    geo.setAttribute('normal',new T.BufferAttribute(xyz,3,true));
+    return geo;
+  }
   for(const name of files){
+    const plant=/^(tree_|pine_|bush)/.test(name);
     const pieces=[];
     if(KITDATA.ready){
-      for(const mesh of model(name,99).children){
+      const levels=plant?[0,1,2].map(i=>model(name,i).children):null;
+      for(const mesh of (levels?.at(-1)||model(name,99).children)){
         const slot=mesh.material.name,leaves=slot.startsWith('Leaves');
         const opts={side:T.DoubleSide,alphaTest:mesh.material.alphaTest,map:mesh.material.map};
         const material=leaves?foliageMat({...opts,detail:0,tip:'foliageTip'}):new T.MeshToonMaterial(opts);
-        pieces.push({geo:mesh.geometry,material,slot,leaves});
+        pieces.push({geo:mesh.geometry,material,slot,leaves,lods:levels?.map(row=>row.find(m=>m.material.name===slot).geometry)});
       }
     }else for(const p of index.models[name].lods.at(-1)){
-      const geo=new T.BufferGeometry();
-      geo.setAttribute('position',new T.BufferAttribute(new Float32Array(bin,p.p,p.n*3),3));
-      geo.setIndex(new T.BufferAttribute(new (p.i32?Uint32Array:Uint16Array)(bin,p.i,p.ic),1));
-      geo.computeVertexNormals();
+      const lods=plant?index.models[name].lods.map(row=>geometry(row.find(item=>item.m===p.m))):null;
+      const geo=lods?.at(-1)||geometry(p);
       const opts={side:T.DoubleSide,alphaTest:p.at||0};
       if(p.t){
         const path=root+index.textures[p.t];
         if(!maps.has(path))maps.set(path,loader.loadAsync(typeof embeddedTextures==='undefined'?path:embeddedTextures[path.split('/').pop()]));
         const map=await maps.get(path);
         map.flipY=false;map.wrapS=map.wrapT=T.RepeatWrapping;
-        geo.setAttribute('uv',new T.BufferAttribute(new Float32Array(bin,p.u,p.n*2),2));
+        map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
         opts.map=map;
       }
       const leaves=p.m.startsWith('Leaves');
       const material=leaves?foliageMat({...opts,detail:0,tip:'foliageTip'}):new T.MeshToonMaterial(opts);
-      pieces.push({geo,material,slot:p.m,leaves});
+      pieces.push({geo,material,slot:p.m,leaves,lods});
     }
     parts.set(name,pieces);
   }
@@ -133,7 +145,10 @@ export async function roofBuilder(fetchAsset,inside){
     }
   }
   function flush(parent){
-    for(const [name,rows] of batches)for(const {geo,material,slot,leaves} of parts.get(name)){
+    for(const [name,rows] of batches){
+      const pieces=parts.get(name);
+      if(pieces[0].lods){foliage.add(parent,name,rows,pieces,paint);continue}
+      for(const {geo,material,slot,leaves} of pieces){
       const mesh=new T.InstancedMesh(geo,material,rows.length);
       rows.forEach(([matrix,tint],i)=>{
         mesh.setMatrixAt(i,matrix);
@@ -143,7 +158,8 @@ export async function roofBuilder(fetchAsset,inside){
       });
       mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh);
     }
+    }
     batches.clear();
   }
-  return {fit,flush,put};
+  return {fit,flush,put,follow:foliage.follow};
 }

@@ -37,7 +37,8 @@ function parse(buf,x0,z0,span,inside){
     }
     if(tags.name&&['poi','place','transportation_name'].includes(layer)){
       const [x,z]=paths[0][Math.floor(paths[0].length/2)];
-      if(owns(x,z))names.push([tags.name,x,z,layer==='place'||/^(station|railway|hospital|university|college|airport|museum|park|stadium|library|town_hall|attraction|castle|school)$/.test(tags.class)||/^(station|hospital|university|museum|park|stadium|library|town_hall|attraction|castle)$/.test(tags.subclass)]);
+      const skip=layer==='transportation_name'||['bus','entrance','information','parking','bicycle_rental','toilets','bench','waste_basket'].includes(tags.class);
+      if(owns(x,z))names.push([tags.name,x,z,layer==='place'||/^(station|railway|hospital|university|college|airport|museum|park|stadium|library|town_hall|attraction|castle|school)$/.test(tags.class)||/^(station|hospital|university|museum|park|stadium|library|town_hall|attraction|castle)$/.test(tags.subclass),skip?'skip':layer]);
     }
     if(type===3){
       cover.add(layer,tags,paths);
@@ -284,7 +285,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
         }
       }
     }
-    for(const [k,t] of tiles)if(!keep.has(k)){t.controller.abort();tiles.delete(k)}
+    for(const [k,t] of tiles)if(!keep.has(k)){t.controller.abort();tiles.delete(k);coverVersion++}
     for(const [k,block] of blocks)if(!wanted.has(k))remove(k,block);
     version=rev;
     const pending=[];
