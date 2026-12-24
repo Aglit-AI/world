@@ -30,6 +30,7 @@ export function shot({ from, to, look, lookTo, dur = 3.4, ease = 0.7, phase = fa
   K.shot = { moveX, moveZ, from, to: to || from, look, lookTo: lookTo || look, dur, ease, t: 0, out: null };
   // Keep the live controls and combat warnings visible through multiplayer and phase changes.
   document.body.classList.toggle('epic-shot', !phase && !live());
+  document.body.classList.toggle('boss-reveal', !phase);
   return true;
 }
 export function phaseShot(options) {
@@ -44,7 +45,7 @@ function endShot(interrupt = true) {
   s.out = s.t;
   s.weight = smooth(s.t / s.ease);
   s.returnTime = interrupt ? 0.14 : s.ease;
-  document.body.classList.remove('epic-shot');
+  document.body.classList.remove('epic-shot', 'boss-reveal');
 }
 
 function dom() {
@@ -54,6 +55,8 @@ function dom() {
 .epic-card i{position:absolute;left:0;right:0;height:9vh;background:#0c0818;transition:transform .55s cubic-bezier(.2,.8,.2,1)}
 .epic-card i:first-child{top:0;transform:translateY(-101%)}.epic-card i:nth-child(2){bottom:0;transform:translateY(101%)}
 .epic-shot .epic-card i{transform:none}
+.boss-reveal .hud-area{visibility:hidden}
+.boss-reveal .hud-narr{bottom:8%}
 .epic-shot #ui-root>*:not(.epic-card):not(.drama){opacity:0!important;transition:opacity .25s}
 .epic-name{position:absolute;left:50%;bottom:17%;transform:translateX(-50%);text-align:center;opacity:0;width:92vw;color:var(--c,#ffe9c0);text-shadow:0 2px 0 #120c22,0 0 1.2em rgba(12,8,24,.9)}
 .epic-name b{display:block;font:700 clamp(30px,6.4vmin,68px)/1.05 var(--f-display,serif);letter-spacing:.06em}
@@ -86,16 +89,19 @@ function reveal(e, framing = e) {
   if (K.shot || e._atk || e.state === 'windup' || e.state === 'active') return;
   const h = Math.max(2, framing.height || 0), y = framing.y + (framing.hover || 0);
   const long = e.defId === 'mon_megalodon' || e.defId === 'mon_mammoth';
-  const distance = Math.max(long ? 11 : 4, 1.14 * h, 2.9 * (e.radius || 0));
+  const distance = Math.max(long ? 11 : 4, 1.24 * h, 2.9 * (e.radius || 0));
   const { x, z, yaw = 0 } = framing;
   function eye(angle, lift, scale) {
     return { x: x + Math.sin(yaw + angle) * distance * scale, y: y + lift * h,
       z: z + Math.cos(yaw + angle) * distance * scale };
   }
   if (e.defId?.startsWith('mon_')) card(e.name, e.def?.title, { dur: 2 });
-  if (shot({ from: eye(0.58, 0.26, 1.18), to: eye(0.19, 0.57, 1),
-    look: { x, y: y + h * 0.53, z }, lookTo: { x, y: y + h * 0.69, z },
-    dur: 1.44, ease: 0.32, phase: true })) K.shot.focus = e;
+  if (shot({ from: eye(0.53, 0.31, 1.18), to: eye(0.19, 0.57, 1),
+    look: { x, y: y + h * 0.62, z }, lookTo: { x, y: y + h * 0.74, z },
+    dur: 1.44, ease: 0.32, phase: true })) {
+    K.shot.focus = e;
+    document.body.classList.add('boss-reveal');
+  }
 }
 function entrances() {
   if (trip && K.t > trip.until) trip = null;
@@ -119,7 +125,7 @@ export function build() {
   });
   on('player:teleport', () => {
     if (trip?.ready) trip = null;
-    observed = null; K.shot = null; document.body.classList.remove('epic-shot');
+    observed = null; K.shot = null; document.body.classList.remove('epic-shot', 'boss-reveal');
   });
 }
 /** After the game's own camera. */
@@ -136,13 +142,18 @@ export function step(dt, camera) {
   if (K.room > 0) { camera.getWorldDirection(dir); at.copy(camera.position).addScaledVector(dir, -K.room); const g = Math.max(heightAt(at.x, at.z), 0) + 0.5; if (at.y > g) { camera.position.copy(at); moved = true; } }
   if (K.y) { camera.position.y += K.y; moved = true; }
   if (s) {
+    // Opposite sides of a giant require a cut. A linear dolly would pass through its body.
+    if (s.focus && !s.t) {
+      const dx = camera.position.x - s.look.x, dz = camera.position.z - s.look.z;
+      s.cut = dx * (s.from.x - s.look.x) + dz * (s.from.z - s.look.z) < 0;
+    }
     const moving = Math.hypot(i.moveX, i.moveZ) > 0.16;
     const redirect = moving && (s.t > 0.95 || Math.hypot(i.moveX - s.moveX, i.moveZ - s.moveZ) > 0.32);
     if (!moving) s.moveX = s.moveZ = 0;
     if (redirect || (s.focus && (!available(s.focus) || s.focus._atk)) || steering(i) || G.player.lockOn || G.mode !== 'play' || !shakes() || reduced?.matches) endShot();
     s.t += dt;
     if (s.t >= s.dur) endShot(false);
-    const k = s.out !== null ? s.weight * (1 - smooth((s.t - s.out) / s.returnTime)) : smooth(s.t / s.ease);
+    const k = s.cut ? Number(s.out === null) : s.out !== null ? s.weight * (1 - smooth((s.t - s.out) / s.returnTime)) : smooth(s.t / s.ease);
     if (s.out !== null && k <= 0) K.shot = null;
     else {
       const q = smooth((s.out ?? s.t) / s.dur); camera.getWorldDirection(dir); b.copy(camera.position).addScaledVector(dir, 12);
@@ -153,4 +164,4 @@ export function step(dt, camera) {
   if (K.fov) { camera.fov = G.cam.fov + K.fov; camera.updateProjectionMatrix(); }
   if (moved) camera.updateMatrixWorld();
 }
-export function reset() { seen.clear(); observed = trip = null; K.shot = null; K.back.clear(); K.room = K.y = K.v = K.fov = 0; if (K.slow) { K.slow = 0; G.time.scale = 1; } document.body.classList.remove('epic-shot'); }
+export function reset() { seen.clear(); observed = trip = null; K.shot = null; K.back.clear(); K.room = K.y = K.v = K.fov = 0; if (K.slow) { K.slow = 0; G.time.scale = 1; } document.body.classList.remove('epic-shot', 'boss-reveal'); }
