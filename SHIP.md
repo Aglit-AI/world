@@ -1,7 +1,13 @@
 # Shipping Dwamptopia
 
-A merge to `main` ships by itself as far as a private candidate. Players only see a new version after the owner approves it.
+The **World** pipeline tracks `Aglit-AI/world` on `main`. Each merge ships by itself as far as a private candidate.
+Players only see a new version after the owner approves it.
 The steps are in `.aglit/pipelines.yaml`; each one is `bash tools/ship/ship.sh <step>`.
+
+Track the game by its World commit. Desktop, mobile, Web and API releases run independently.
+The controller can be shared, so check its available disk space if a run cannot start.
+For an approved release, use the Public step for that candidate. It runs the save backup before
+switching players and stops if the backup fails. Guest play can ship independently of sign-in.
 
 | Step | What it does |
 | --- | --- |
