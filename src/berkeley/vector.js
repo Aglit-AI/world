@@ -57,7 +57,7 @@ export function decodeTile(bytes,x,z,span,emit){
       if(id===4)values.push(d);
       if(id===5)extent=d;
     });
-    if(!['building','transportation','transportation_name','poi','place','water','landcover','park','landuse'].includes(name))return;
+    if(!['building','transportation','transportation_name','poi','place','water','landcover','park','landuse','water_name','waterway','mountain_peak','aerodrome_label'].includes(name))return;
     const attrs=values.map(value);
     for(const f of features){
       const tags=Object.create(null);let type,geo;

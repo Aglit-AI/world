@@ -1,3 +1,4 @@
+import {athletics} from './athletics.js';
 import {winding} from './shops.js';
 import {display} from './displays.js';
 // Fit equipment inside the mapped polygon. Use its long edge for orientation.
@@ -19,9 +20,12 @@ export function layout(ring,inside){
   return {x,z,w:Math.max(w,d),d:Math.min(w,d),angle:angle+(d>w?Math.PI/2:0)};
 }
 
-export function recreation(site,{box,quad,put,ground,inside}){
+export function recreation(site,kit){
+  const {box,quad,put,ground,inside}=kit;
+  if(site.kind==='track')return athletics(site,kit);
   const fit=layout(site.ring,inside);
   if(!fit)return;
+  if(site.kind==='pitch')return athletics(site,kit,fit);
   const {x,z,angle}=fit,c=Math.cos(angle),s=Math.sin(angle);
   const w=Math.min(65,fit.w),d=Math.min(40,fit.d);
   const point=(i,j,h=0)=>{const a=x+i*c+j*s,b=z-i*s+j*c;return [a,ground(a,b)+h,b]};
@@ -57,26 +61,6 @@ export function recreation(site,{box,quad,put,ground,inside}){
       }
     }
     if(d>3.4)put('bench',...point(0,-d+.65,.09),angle,1,1,1,wood);
-    return;
-  }
-  const court=/tennis|basketball|volleyball/.test(site.sport)||(!site.sport&&w<19);
-  const white='#fff7d7',turf=court?'#468d97':'#76ae5b';
-  for(let i=0;i<10;i++)patch(w*(i/5-1),-d,w*((i+1)/5-1),d,i%2||court?turf:'#7dbb61');
-  for(const sign of [-1,1]){
-    const u=sign*(w-.46),v=sign*(d-.46);
-    patch(u-.08,-d+.38,u+.08,d-.38,white,.115);
-    patch(-w+.38,v-.08,w-.38,v+.08,white,.115);
-    if(court)patch(-w*.52,v*.72-.07,w*.52,v*.72+.07,white,.115);
-    if(!court&&(!site.sport||site.sport==='soccer')&&d>6){
-      const post=Math.min(3.6,d*.27);
-      for(const j of [-post,post])piece(u,j,1.27,.16,2.44,.16,white);
-      piece(u,0,2.49,.18,.16,post*2+.16,white);
-    }
-  }
-  patch(-.08,-d+.4,.08,d-.4,white,.115);
-  if(court&&site.sport!=='basketball'){
-    for(const j of [-d+.3,d-.3])piece(0,j,.65,.1,1.2,.1,'#373b57');
-    for(let k=1;k<=8;k++)piece(0,0,.2+k*.11,.04,.034,d*2-.6,k===8?white:'#364362');
   }
 }
 
@@ -98,7 +82,7 @@ export function frontage(b,paths){
   }
   return front;
 }
-export function storefront(b,{ground,box,put,quad}){
+export function storefront(b,{ground,box,put,quad,sheet}){
   const {a,c,nx,nz,l,yaw}=b.front;
   const y=ground(a,c),w=Math.min(l-.6,7.4),h=Math.min(3.45,b.eave-y-.56);
   if(h<2.45)return;
@@ -114,6 +98,12 @@ export function storefront(b,{ground,box,put,quad}){
   // Deep frames, a recessed warm shop window and a continuous stone sill.
   piece(0,h*.47,.38,w,h*.94,.25,wood);
   piece(0,h*.48,.54,w-.24,h*.82,.13,cafe?'#653343':'#65414b');
+  // Recess the lit back wall behind the hand-built displays and counter.
+  const corner=(u,v)=>point(u,v,.627);
+  const a0=corner(.19-w/2,.42),a1=corner(w/2-.19,.42),a2=corner(w/2-.19,h-.28),a3=corner(.19-w/2,h-.28);
+  sheet.v.push(...a0,...a1,...a2,...a0,...a2,...a3);
+  sheet.uv.push(.753,.253,.997,.253,.997,.497,.753,.253,.997,.497,.753,.497);
+  for(let i=0;i<6;i++)sheet.c.push(.72,.64,.55);
   piece(0,.21,.7,w-.16,.39,.32,tint);
   piece(0,.44,.79,w,.07,.54,cream);
   for(const side of [-1,1]){

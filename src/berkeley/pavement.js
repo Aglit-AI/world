@@ -1,11 +1,12 @@
+import {markings,roadPaint} from './markings.js';
 // Split at exactly the same grid lines and diagonals as terrain.height.
 // This keeps even narrow markings on the ground as a street crests a hill.
-export function pave(poly,lift,tint,ground,tri,axis=0){
+export function pave(poly,lift,tint,ground,tri,axis=0,step=10){
   for(;axis<3;axis++){
     const coord=axis===0?p=>p[0]:axis===1?p=>p[2]:p=>p[0]+p[2];
     let lo=Infinity,hi=-Infinity;
     for(const p of poly){const v=coord(p);lo=Math.min(lo,v);hi=Math.max(hi,v)}
-    const cut=10*Math.ceil((lo+.0001)/10);
+    const cut=step*Math.ceil((lo+.0001)/step);
     if(cut>=hi-.0001)continue;
     const left=[],right=[];
     let a=poly[poly.length-1],u=coord(a)-cut;
@@ -13,15 +14,352 @@ export function pave(poly,lift,tint,ground,tri,axis=0){
       const v=coord(b)-cut;
       if(u*v<0){
         const t=u/(u-v),x=a[0]+(b[0]-a[0])*t,z=a[2]+(b[2]-a[2])*t;
-        const p=[x,ground(x,z)+lift,z];left.push(p);right.push(p);
+        const p=[x,ground(x,z)+lift,z];
+        for(let i=3;i<a.length;i++)p.push(a[i]+t*(b[i]-a[i]));
+        left.push(p);right.push(p);
       }
       if(v<=0)left.push(b);
       if(v>=0)right.push(b);
       a=b;u=v;
     }
-    pave(left,lift,tint,ground,tri,axis+1);
-    pave(right,lift,tint,ground,tri,axis);
+    pave(left,lift,tint,ground,tri,axis+1,step);
+    pave(right,lift,tint,ground,tri,axis,step);
     return;
   }
   for(let i=2;i<poly.length;i++)tri(poly[0],poly[i-1],poly[i],tint);
+}
+
+// One tiled, linear-light detail map. The red channel carries fine asphalt
+// aggregate, green the cast slabs, blue the curb grain, alpha broad patches.
+// Keep the imprint in the surface itself so junctions need no extra decals.
+let detailMap;
+function pavementMap(T){
+  if(detailMap)return detailMap;
+  const size=256,data=new Uint8Array(size*size*4);
+  let seed=341;
+  const random=()=>((seed=Math.imul(1664525,seed)+1013904223)>>>0)/4294967296;
+  function noise(n){
+    const grid=Float32Array.from({length:n*n},()=>random()-.5);
+    const at=(x,y)=>grid[(y%n)*n+x%n];
+    return (x,y)=>{
+      const a=x*n/size,b=y*n/size,i=Math.floor(a),j=Math.floor(b),u=a-i,v=b-j;
+      return (at(i,j)*(1-u)+at(i+1,j)*u)*(1-v)+(at(i,j+1)*(1-u)+at(i+1,j+1)*u)*v;
+    };
+  }
+  const wear=noise(8),sand=noise(64),patch=noise(4);
+  const slabs=Array.from({length:16},()=>random()-.5);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const k=4*(x+y*size),grain=random()-.5,dust=sand(x,y),scuff=wear(x,y);
+    const chip=grain<-.46?-17:grain>.47?13:0;
+    const a=x%64,b=y%64,joint=Math.min(a,b,64-a,64-b);
+    const slab=slabs[(x>>6)+4*(y>>6)];
+    // Each 1.6 m slab gets a narrow cut and a lightly bevelled lip. Only
+    // the groove is dark, so grazing angles filter to the original tone.
+    const groove=joint===0?-49:joint===1?-9:joint===2?7:0;
+    data[k]=125+grain*20+dust*18+scuff*13+chip;
+    data[k+1]=130+slab*10+groove+grain*13+dust*10+scuff*8+chip*.4;
+    data[k+2]=128+grain*13+dust*10+scuff*9;
+    data[k+3]=128+patch(x,y)*19+scuff*7;
+  }
+  const map=new T.DataTexture(data,size,size);
+  map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.generateMipmaps=true;
+  map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;
+  map.needsUpdate=true;
+  return detailMap=map;
+}
+
+// Composite the street network in plan view. Every square of ground belongs
+// to just one patch, even when roads arrive from several streamed map cells.
+// Geometry follows the terrain grid and only exists under painted squares.
+export function roadSurface(T,city,ground,lighting){
+  const patches=new Map(),dirty=new Set(),size=120,guard=2;
+  const detail=pavementMap(T);
+  function rebuild(tile){
+    const {x,z,sources}=tile;
+    if(tile.mesh){
+      tile.mesh.removeFromParent();tile.mesh.geometry.dispose();
+      tile.mesh.material.map.dispose();tile.mesh.material.dispose();
+      tile.mesh=null;
+    }
+    if(!sources.size){patches.delete(tile.id);return}
+    const strokes=new Map(),squares=new Set(),plazas=new Map();
+    let left=size,right=0,near=size,far=0;
+    for(const rows of sources.values())for(const s of rows){
+      let [a,b,dx,dz,w]=s.plaza?[(s.x0+s.x1)/2,(s.z0+s.z1)/2,s.x1-s.x0,s.z1-s.z0,0]:s;
+      if(s.plaza){
+        if(!plazas.has(s.plaza))plazas.set(s.plaza,[]);
+        plazas.get(s.plaza).push(s);
+      }else{
+        if(!strokes.has(w))strokes.set(w,[]);
+        strokes.get(w).push(s);
+      }
+      // Round the crop out to whole 10 m DEM cells. A small border of
+      // neighbouring paint keeps bilinear samples seamless across crops.
+      const r=w/2+1.3+guard;
+      const u=Math.abs(dx)*.5+r,v=Math.abs(dz)*.5+r;
+      const x0=Math.max(0,10*Math.floor((a-u-x)/10)),x1=Math.min(size,10*Math.ceil((a+u-x)/10));
+      const z0=Math.max(0,10*Math.floor((b-v-z)/10)),z1=Math.min(size,10*Math.ceil((b+v-z)/10));
+      left=Math.min(left,x0);right=Math.max(right,x1);near=Math.min(near,z0);far=Math.max(far,z1);
+      for(let i=x0;i<x1;i+=10)for(let j=z0;j<z1;j+=10)squares.add(i*size+j);
+    }
+    if(!squares.size)return;
+    const ox=x+left-guard,oz=z+near-guard;
+    const width=right-left+2*guard,depth=far-near+2*guard;
+    const pixels=2.5;
+    const canvas=document.createElement('canvas');
+    canvas.width=width*pixels;canvas.height=depth*pixels;
+    const ctx=canvas.getContext('2d');
+    ctx.setTransform(pixels,0,0,pixels,-ox*pixels,-oz*pixels);
+    const widths=[...strokes.keys()].sort((a,b)=>a-b);
+    // Stroke each class together so adjacent three-metre samples form a
+    // single ribbon. Pave the entire junction before painting the lines.
+    for(const [plaza,areas] of plazas){
+      ctx.save();ctx.beginPath();
+      for(const p of areas)ctx.rect(p.x0,p.z0,p.x1-p.x0,p.z1-p.z0);
+      ctx.clip();ctx.beginPath();
+      for(const ring of plaza.paths){
+        ctx.moveTo(...ring[0]);
+        for(let i=1;i<ring.length;i++)ctx.lineTo(...ring[i]);
+        ctx.closePath();
+      }
+      ctx.fillStyle=plaza.surface==='unpaved'?'#ad9675':'#c2bfb8';
+      ctx.fill('evenodd');ctx.lineWidth=.36;ctx.strokeStyle='#a4a39e';ctx.stroke();ctx.restore();
+    }
+    function stroke(w,d,color){
+      const groups=new Map();
+      for(const s of strokes.get(w)){
+        const [a,b,dx,dz]=s,tint=color||roadPaint(w,s.road);
+        if(!groups.has(tint))groups.set(tint,new Path2D());
+        const path=groups.get(tint);
+        path.moveTo(a-dx/2,b-dz/2);path.lineTo(a+dx/2,b+dz/2);
+      }
+      ctx.lineCap='round';ctx.lineWidth=d;
+      for(const [tint,path] of groups){ctx.strokeStyle=tint;ctx.stroke(path)}
+    }
+    for(const w of widths)if(w>=7)stroke(w,w+2.44,'#bdbcb7');
+    for(const w of widths)stroke(w,w+.5,w>=5?'#97999e':'#aaa69c');
+    for(const w of widths)stroke(w,w);
+
+    const map=new T.CanvasTexture(canvas);
+    map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+    const mat=new T.MeshLambertMaterial({map,alphaTest:.44});
+    mat.onBeforeCompile=shader=>{
+      lighting?.attach(shader);
+      shader.uniforms.roadGrain={value:detail};
+      shader.vertexShader='attribute vec2 stripe; varying vec2 paintBand,roadUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n roadUV=position.xz/6.4; paintBand=vec2(stripe.x/127.,stripe.y);');
+      // Discard unpainted corners before sampling the two detail layers.
+      shader.fragmentShader='varying vec2 paintBand,roadUV; uniform sampler2D roadGrain;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`
+        #include <alphatest_fragment>
+        vec4 pattern=texture2D(roadGrain,roadUV);
+        // Reconstruct the asphalt/curb boundary at screen resolution.
+        // The composited base still joins roads at intersections. Only
+        // sharpen the transition between cool asphalt and cast concrete.
+        float red=diffuseColor.r, dist=1./gl_FragCoord.w;
+        float feather=clamp(.72*fwidth(red),.009,.084);
+        float curb=smoothstep(.211-feather,.211+feather,red);
+        float lip=1.-smoothstep(.022,.022+feather,abs(red-.239));
+        float edge=smoothstep(.132,.18,red)*(1.-smoothstep(.36,.48,red));
+        edge*=smoothstep(-.006,.017,diffuseColor.b-red)*(1.-smoothstep(16.,55.,dist));
+        vec3 raised=mix(vec3(.108,.122,.158),vec3(.342,.345,.365)+.12*lip,curb);
+        diffuseColor.rgb=mix(diffuseColor.rgb,raised,edge);
+        float slab=smoothstep(.24,.41,diffuseColor.r);
+        float wear=texture2D(roadGrain,roadUV.yx*.375).a;
+        if(paintBand.y>.5){
+          // Filter at pixel scale, then let the unmarked asphalt take
+          // over before a subpixel line can shimmer at grazing angles.
+          float footprint=fwidth(paintBand.x);
+          float aa=clamp(.58*footprint,.014,.49);
+          float coverage=1.-smoothstep(.5-aa,.5+aa,abs(paintBand.x));
+          coverage*=(1.-smoothstep(.6,2.,footprint))*(1.-smoothstep(30.,78.,1./gl_FragCoord.w));
+          if(coverage<.01)discard;
+          vec3 paint=paintBand.y<1.5?vec3(.84,.84,.73):paintBand.y<2.5?vec3(1.,.56,.05):vec3(.81,.45,.06);
+          diffuseColor.rgb=mix(diffuseColor.rgb,paint,coverage*.94);
+        }
+        float aggregate=mix(pattern.r,pattern.g,slab);
+        float relief=(aggregate-.502)*(1.-.44*smoothstep(2.,18.,dist));
+        diffuseColor.rgb*=clamp(1.+2.65*relief+1.7*(wear-.502),.49,1.42);
+      `);
+    };
+    const geometry=new T.BufferGeometry(),positions=[],uv=[],normals=[],index=[],vertices=new Map();
+    function vertex(a,b){
+      const key=(a-x)*64+b-z;
+      if(vertices.has(key))return vertices.get(key);
+      const id=positions.length/3;
+      vertices.set(key,id);
+      positions.push(a,ground(a,b)+.082,b);
+      uv.push((a-ox)/width,1-(b-oz)/depth);
+      const nx=ground(a-3,b)-ground(a+3,b),nz=ground(a,b-3)-ground(a,b+3);
+      const k=1/Math.hypot(nx,6,nz);
+      normals.push(nx*k,6*k,nz*k);
+      return id;
+    }
+    for(const key of squares){
+      const a=x+Math.floor(key/size),b=z+key%size;
+      // The home survey uses a finer 2.5 m grid.
+      const step=a>=-510&&a<340&&b>=-450&&b<355?2.5:10;
+      for(let u=a;u<a+10;u+=step)for(let v=b;v<b+10;v+=step){
+        const i=vertex(u,v),j=vertex(u+step,v),k=vertex(u,v+step),l=vertex(u+step,v+step);
+        index.push(i,k,j,j,k,l);
+      }
+    }
+    // A patch owns all triangles inside its boundary. pave splits on
+    // every boundary as well as the internal terrain grid. Reuse the
+    // surface texture, lighting, and draw call for the paint.
+    const stripe=new Array(positions.length/3*2).fill(0);
+    // Interpolate the existing triangle's height and normals. This avoids
+    // more terrain lookups and keeps the gap exactly 12 mm, even on slopes.
+    function paintVertex(p,tint,ax,az,step,i,j,k){
+      if(p.id!==undefined)return p.id;
+      const [a,,b,t]=p;
+      const u=(a-ax)/step,v=(b-az)/step;
+      const y=positions[i*3+1]*(1-u-v)+positions[j*3+1]*u+positions[k*3+1]*v;
+      p.id=positions.length/3;
+      positions.push(a,y+.012,b);stripe.push(Math.round(t*127),tint);
+      uv.push((a-ox)/width,1-(b-oz)/depth);
+      for(let n=0;n<3;n++)normals.push(normals[i*3+n]*(1-u-v)+normals[j*3+n]*u+normals[k*3+n]*v);
+      return p.id;
+    }
+    function face(a,b,c,tint){
+      const u=(a[0]+b[0]+c[0])/3-x,v=(a[2]+b[2]+c[2])/3-z;
+      if(u<0||v<0||u>=size||v>=size)return;
+      let step=x+u>=-510&&x+u<340&&z+v>=-450&&z+v<360?2.5:10;
+      let dx=Math.floor(u/step)*step,dz=Math.floor(v/step)*step;
+      if(u-dx+v-dz>step){dx+=step;dz+=step;step=-step}
+      const key=dx*64+dz;
+      const i=vertices.get(key),j=vertices.get(key+step*64),k=vertices.get(key+step);
+      if(i===undefined||j===undefined||k===undefined)return;
+      for(const p of [a,b,c])index.push(paintVertex(p,tint,x+dx,z+dz,step,i,j,k));
+    }
+    const flat=()=>0;
+    function edge(a,b,t){return [a,0,b,t]}
+    markings(strokes,(a,b,c,d,u,v,r,t,tint)=>{
+      const step=a>=-515&&a<345&&b>=-455&&b<360?2.5:10;
+      pave([edge(a-u,b-v,-1),edge(c-r,d-t,-1),edge(c+r,d+t,1),edge(a+u,b+v,1)],
+        0,tint,flat,face,0,step);
+    });
+    geometry.setAttribute('stripe',new T.Int8BufferAttribute(stripe,2));
+    geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+    geometry.setIndex(index);
+    tile.mesh=new T.Mesh(geometry,mat);
+    tile.mesh.receiveShadow=true;city.add(tile.mesh);
+  }
+  function flush(){
+    for(const tile of dirty)rebuild(tile);
+    dirty.clear();
+  }
+  function invalidate(tile){
+    if(!dirty.size)queueMicrotask(flush);
+    dirty.add(tile);
+  }
+  return (owner,segments,sites)=>{
+    const used=new Set();
+    function include(s,a,b,dx,dz,w){
+      const r=w/2+1.3+guard;
+      const u=Math.abs(dx)*.5+r,v=Math.abs(dz)*.5+r;
+      for(let i=Math.floor((a-u)/size);i<=Math.floor((a+u)/size);i++)
+      for(let j=Math.floor((b-v)/size);j<=Math.floor((b+v)/size);j++){
+        const id=i+','+j;
+        if(!patches.has(id))patches.set(id,{id,x:i*size,z:j*size,sources:new Map()});
+        const tile=patches.get(id);
+        if(!tile.sources.has(owner)){tile.sources.set(owner,[]);used.add(tile);invalidate(tile)}
+        tile.sources.get(owner).push(s);
+      }
+    }
+    for(const s of segments)if(!s.deck)include(s,s[0],s[1],s[2],s[3],s[4]);
+    for(const p of sites)if(p.plaza)include(p,(p.x0+p.x1)/2,(p.z0+p.z1)/2,p.x1-p.x0,p.z1-p.z0,0);
+    if(used.size)owner.addEventListener('removed',function detach(){
+      owner.removeEventListener('removed',detach);
+      for(const tile of used){tile.sources.delete(owner);invalidate(tile)}
+    });
+  };
+}
+
+export function pavementMaterial(T){
+  const mat=new T.MeshToonMaterial({side:T.DoubleSide,vertexColors:true});
+  // Pack stone and roof relief into one mipmapped texture. Keep the mapped hue.
+  const pixels=new Uint8Array(256*256*4);
+  for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+    const i=(y*256+x)*4,u=(x+16*(y>>5))%32,v=y%32;
+    const roll=Math.cos(u*Math.PI/16);
+    // Course relief and a small colour shift for each fired tile, baked
+    // into the mipmaps so distant roofs stay calm when the camera pans.
+    const tile=((x+16*(y>>5))>>5)%8+8*(y>>5);
+    const firing=((Math.imul(tile+193,2654435761)>>>23)%17)-8;
+    // Sparse pale crystals, dark flecks and soft, continuous bands in the stone.
+    const a=x*Math.PI/128,b=y*Math.PI/128;
+    const seed=Math.imul((i>>>2)^0x6395,0x45d9f3b);
+    const fleck=(seed^(seed>>>15))&255;
+    const grain=4*Math.sin(a*2+Math.sin(3*b))+3*Math.sin(7*b+Math.cos(a*5));
+    const stone=128+grain+(fleck<14?-23:fleck>243?22:(fleck-128)*.1);
+    const clay=126+firing+grain*.8+(fleck-128)*.07;
+    pixels[i]=v<2?74:v<4?162:u===0?89:clay-16*roll+v*.26+(v>29&&fleck<58?-21:0);
+    const seam=x%64,lap=y%128;
+    pixels[i+1]=seam<2||lap<2?91:seam<4||lap===2?151:128+grain+(fleck-128)*.06;
+    pixels[i+2]=y%128===0?83:y%128===1?154:stone;
+    pixels[i+3]=(x+(y>>6)*64)%128===0||y%64===0?93:stone;
+  }
+  const surface=new T.DataTexture(pixels,256,256,T.RGBAFormat);
+  surface.wrapS=surface.wrapT=T.RepeatWrapping;surface.generateMipmaps=true;
+  surface.minFilter=T.LinearMipmapLinearFilter;surface.magFilter=T.LinearFilter;
+  surface.anisotropy=4;surface.needsUpdate=true;
+  const map=pavementMap(T);
+  // district.js batches roads and walls together. Match only its reserved
+  // paving swatches in linear RGB at vertices. Other faces keep their paint.
+  const matches=(...swatches)=>swatches.map(hex=>{
+    const rgb=new T.Color(hex).toArray().map(v=>v.toFixed(7)).join(',');
+    return 'all(lessThan(abs(color.rgb-vec3('+rgb+')),vec3(0.000001)))';
+  }).join(' || ');
+  const varying='varying vec3 pavingDetail;\n';
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute float roofFace;\n'+varying+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      float pavingKind=0.0;
+      if(${matches('#656574','#797682','#555b68','#676d77')})pavingKind=1.0;
+      else if(${matches('#ad977c','#b29f8e','#bdbcb7','#b5a89c','#aa9e94')})pavingKind=2.0;
+      else if(${matches('#968e8b','#9c896f','#97999e')})pavingKind=3.0;
+      else if(${matches('#6d9e58','#76aa60','#559468','#5e9e6e','#457f91','#508fa3','#b65442','#c45f47')})pavingKind=1.0;
+      pavingDetail=vec3(position.xz/6.4,pavingKind);
+      if(roofFace>3.5){
+        // One oblique projection keeps mineral bands continuous from a
+        // boulder's side to its crown, using the same packed stone grain.
+        pavingDetail=vec3((position.x+.43*position.z)/2.7,
+          (position.y-.19*position.z+.08*position.x)/1.7,8.);
+      }else if(roofFace>1.5){
+        vec2 tangent=vec2(normal.z,-normal.x);
+        pavingDetail=vec3(dot(position.xz,tangent)/3.4,position.y/3.4,4.+roofFace);
+      }else if(roofFace>.5){
+        vec3 n=normal*sign(normal.y);
+        if(n.y<.992 && n.y>.01){
+          vec3 along=normalize(vec3(n.z,0.,-n.x));
+          vec3 up=cross(n,along);
+          pavingDetail=vec3(dot(position,along)/2.65,dot(position,up)/3.15,4.);
+        }else pavingDetail=vec3(position.xz/5.6,5.);
+      }
+    `);
+    shader.uniforms.pavingMap={value:map};
+    shader.uniforms.roofMap={value:surface};
+    shader.fragmentShader=varying+'uniform sampler2D roofMap,pavingMap;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      if(pavingDetail.z>7.5){
+        vec4 flecks=texture2D(roofMap,pavingDetail.xy);
+        float noise=texture2D(pavingMap,pavingDetail.yx*.47).a-.5;
+        float strata=sin(26.*pavingDetail.y+13.*noise+sin(4.*pavingDetail.x));
+        float vein=smoothstep(.76,.99,strata)*(1.-smoothstep(.006,.065,fwidth(pavingDetail.y)));
+        diffuseColor.rgb*=.35+1.24*flecks.b+noise*3.+.18*vein;
+      }else if(pavingDetail.z>3.5){
+        vec4 relief=texture2D(roofMap,pavingDetail.xy);
+        diffuseColor.rgb*=1.992*(pavingDetail.z<4.5?relief.r:pavingDetail.z<5.5?relief.g:pavingDetail.z<6.5?relief.b:relief.a);
+      }else if(pavingDetail.z>0.5){
+        vec4 imprint=texture2D(pavingMap,pavingDetail.xy);
+        float tint=pavingDetail.z<1.5?imprint.r:(pavingDetail.z<2.5?imprint.g:imprint.b);
+        float patchTone=texture2D(pavingMap,pavingDetail.yx*0.375).a;
+        diffuseColor.rgb*=max(0.42,(tint+patchTone-0.502)*1.992);
+      }
+    `);
+  };
+  return mat;
 }

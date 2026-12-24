@@ -1,9 +1,12 @@
+import {residents} from './residents.js';
+import {starlight} from './starlight.js';
+import {landforms} from './landforms.js';
 import {arrivals} from './arrivals.js';
 import {neighborhood} from './neighborhood.js';
-import { account } from '../account.js';
-import {atlas} from './atlas.js';
+import {atlas,locationKey,savedPosition} from './atlas.js';
 // A separate region on the existing World scene. Reuse the current character,
 // camera, combat, NPCs and input. The campaign keeps its own coordinates.
+import {transit} from './transit.js';
 import { climate } from './climate.js';
 import * as T from 'three';
 import { G, TERRAIN, emit } from '../core.js';
@@ -23,14 +26,35 @@ function asset(name){
 }
 export function preload(){return Promise.all([asset('model.json'),asset('places.json'),asset('campus.json')])}
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
-export async function prepare(){
+// Keep one static district per renderer. The streamed tiles and live services
+// are reset when returning to Dwamptopia. Reopening the map shares pending work.
+let ready;
+export function prepare(start){
+  return ready??=build(start).catch(err=>{ready=null;throw err});
+}
+async function build(coordinates){
   await preload();
   const root=new T.Group();root.position.copy(origin);
   const district=await createDistrict(root,G.three.renderer,asset,()=>{},origin);
   const {frame,roads,outer,ground,blocked,list,points,paths,showGround}=district;
+  const scenery=landforms(root,roads,ground);
+  const sky=starlight(root,frame,asset,G.three.renderer);
+  const remote=coordinates&&Math.hypot(...frame.position(...coordinates))>2500;
+  if(remote){
+    // Build the first streets behind the existing character picker. No provisional
+    // flat terrain and no one-storey version of the target in front of the player.
+    frame.center(...coordinates,6000,6000);
+    const until=performance.now()+5500;
+    do{
+      outer.follow(6000,6000);roads.follow(6000,6000,outer.revision);
+      if(roads.ready&&outer.revision>0)break;
+      await new Promise(resolve=>setTimeout(resolve,35));
+    }while(performance.now()<until);
+    frame.reset();
+  }
   const mapped=list.filter(b=>b.name).map(b=>[b.name,b.x,b.z]).concat(points);
   const toLocal=()=>[G.player.pos.x-origin.x,G.player.pos.z-origin.z];
-  const visits=arrivals(frame,roads,list,points,(name,subtitle)=>emit('area:entered',{id:'real_destination',name,subtitle,first:true}));
+  const visits=arrivals(frame,roads,list,points,(name,subtitle,update)=>emit(update?'area:subtitle':'area:entered',{id:'real_destination',name,subtitle,first:true}));
   const lanes=[];
   for(const [width,path] of paths)if(width>=2)for(const [x,z] of path){
     if(x< -490||x>330||z< -430||z>340)continue;
@@ -50,7 +74,8 @@ export async function prepare(){
     }
     return nearest||target;
   }
-  const spawn=nearby(12,16),far=TERRAIN.far,base=G.sys.world;
+  const spawn=nearby(12,16);
+  let far,base,lawn,lawnVisible,adventureWetness,previous;
   function travel(x,z){
     // Approach mapped landmarks from the outside and face the wall.
     const target=list.find(b=>Math.hypot(x-b.x,z-b.z)<1);
@@ -75,33 +100,59 @@ export async function prepare(){
     const [a,b]=nearby(x,z);
     G.sys.player.teleport(origin.x+a,origin.z+b,Math.atan2(x-a,z-b));
   }
+  const transport=transit(frame,roads,origin,ground,blocked);
   const locals=neighborhood(frame,roads,ground,origin,blocked);
-  let landing,saveKey,nextSave=0,lastPosition='';
+  const residentsHere=residents(frame,roads,ground,origin,blocked,locals);
+  let landing,saveKey,returnPoint,nextSave=0,lastPosition='';
   function remember(){
     if(!saveKey||G.sys.real!==api||!local(G.player.pos.x,G.player.pos.z))return;
     const [x,y]=toLocal(),[lat,lon]=frame.coords(x,y);
     if(!Number.isFinite(lat+lon)||Math.abs(lat)>85)return;
-    const key=lat.toFixed(6)+','+lon.toFixed(6);
-    if(key===lastPosition)return;
+    const name=visits.nearbyName(x,y);
+    const key=lat.toFixed(6)+','+lon.toFixed(6)+','+G.player.yaw.toFixed(2)+','+name;
+    if(key===lastPosition)return true;
     try{
-      localStorage.setItem(saveKey,JSON.stringify({x,y,lat,lon,yaw:G.player.yaw}));
+      localStorage.setItem(saveKey,JSON.stringify({x,y,lat,lon,name,yaw:G.player.yaw}));
       lastPosition=key;
-    }catch{} // Storage can be unavailable in private browsing.
+      return true;
+    }catch{return false} // Storage can be unavailable in private browsing.
   }
-  function restore(){
-    saveKey='world.location.v1.'+(account.state==='in'&&account.who?'account.'+account.who:'guest');
+  function onHidden(){if(document.hidden)remember()}
+  function restore(destination){
+    saveKey=locationKey();
+    previous=destination?.home?savedPosition():null;
+    if(previous){
+      if(!Number.isFinite(previous.yaw))previous.yaw=undefined;
+      if(typeof previous.name!=='string')previous.name='';
+      if(distance(frame.position(previous.lat,previous.lon),spawn)<25)previous=null;
+    }
     window.addEventListener('pagehide',remember);
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)remember()});
-    let pos;
-    try{pos=JSON.parse(localStorage.getItem(saveKey))}catch{}
-    if(!pos||!Number.isFinite(pos.lat)||!Number.isFinite(pos.lon)||Math.abs(pos.lat)>85||Math.abs(pos.lon)>180)return false;
-    go(pos.lat,pos.lon,null,true,pos.yaw);
-    return true;
+    document.addEventListener('visibilitychange',onHidden);
+    if(destination){
+      if(destination.home)return false;
+      go(...destination.loc,destination.title||destination.name,!!destination.resume,destination.yaw,destination.region);
+      return true;
+    }
+    if(coordinates){
+      if(remote)frame.center(...coordinates,6000,6000);
+      const [x,z]=frame.position(...coordinates);
+      // Never spawn in a wall. Point at the nearest surveyed frontage when available.
+      const [u,v]=blocked(x,z)?roads.nearestRoad(x,z,60)||nearby(x,z):[x,z];
+      const front=roads.facing(u,v),near=!!front;
+      const yaw=near?Math.atan2(front.m-u,front.n-v):G.player.yaw;
+      G.sys.player.teleport(origin.x+u,origin.z+v,yaw);
+      if(near)G.cam.pitch=front.monumental?-.28:-.1;
+      visits.announce(near?front.name:null,u,v);
+      landing={x:u,z:v,street:false,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+15000};
+      return true;
+    }
+    return false;
   }
   function reset(){
-    locals.reset();roads.reset();outer.reset();api.climate.reset();landing=null;
+    if(G.sys.real===api)G.env.wetness=0;
+    visits.reset();residentsHere.reset();scenery.reset();transport.reset();locals.reset();roads.reset();outer.reset();api.climate.reset();landing=null;
   }
-  function home(){frame.reset();reset();travel(...spawn);visits.announce('Berkeley',...toLocal());remember()}
+  function home(){frame.reset();reset();travel(...spawn);visits.announce('UC Berkeley',...toLocal());remember()}
   function go(lat,lon,name,exact=false,yaw,region){
     const [x,z]=frame.position(lat,lon);
     if(Math.hypot(x-toLocal()[0],z-toLocal()[1])>=1500){
@@ -118,6 +169,7 @@ export async function prepare(){
     visits.announce(name,a,b,region);
   }
   function activate(){
+    far=TERRAIN.far;base=G.sys.world;adventureWetness=G.env.wetness;G.env.wetness=0;
     G.sys.real=api;
     G.sys.climb.addSource(district.climb);
     G.sys.net?.leave();
@@ -127,12 +179,32 @@ export async function prepare(){
       keep(x,z,o){if(!local(x,z))return far.keep(x,z,o);o.x=x;o.z=z;return o}
     };
     G.sys.world={...base,resolveCircle(x,z,r,out={},feet){
-      if(!local(x,z)||Number.isFinite(feet))return base.resolveCircle(x,z,r,out,feet);
+      if(!local(x,z))return base.resolveCircle(x,z,r,out,feet);
+      if(Number.isFinite(feet)){
+        const p=G.player.pos;
+        const from=feet===p.y+G.player.stepUp&&Math.hypot(p.x-x,p.z-z)<8?p:undefined;
+        return G.sys.climb.solids.resolve(x,z,r,feet,out,from);
+      }
       return G.sys.climb.solids.resolve(x,z,r,ground(x-origin.x,z-origin.z)+origin.y+.2,out);
     }};
     G.three.scene.add(root);
-    const lawn=G.three.scene.children.find(o=>o.name==='lk-grass');
-    if(lawn)lawn.visible=false;
+    lawn=G.three.scene.children.find(o=>o.name==='lk-grass');
+    if(lawn){lawnVisible=lawn.visible;lawn.visible=false}
+  }
+  function deactivate(){
+    if(G.sys.real!==api)return;
+    try{remember()}finally{
+      window.removeEventListener('pagehide',remember);
+      document.removeEventListener('visibilitychange',onHidden);
+      G.sys.real=null;G.sys.world=base;TERRAIN.far=far;G.env.wetness=adventureWetness;
+      const sources=G.sys.climb.solids.sources,i=sources.indexOf(district.climb);
+      if(i>=0)sources.splice(i,1);
+      root.removeFromParent();
+      if(lawn)lawn.visible=lawnVisible;
+      returnPoint=saveKey=coordinates=campus=streetMap=null;nextSave=0;lastPosition='';
+      transport.deactivate();
+      frame.reset();reset();
+    }
   }
   // Fixed posts are assigned once, before restoring a saved destination.
   // Their geographic anchors remain searchable after a distant map rebase.
@@ -143,7 +215,10 @@ export async function prepare(){
     juno:'Mitchell Monument',ilse:'Sproul Hall',fenwick:'Valley Life Sciences Building',
     hesper:'C V Starr East Asian Library'
   };
-  function enter(){
+  function enter(destination,checkpoint){
+    returnPoint=checkpoint;
+    // game:start rebuilds the interaction list before Real World enters.
+    transport.activate();
     travel(...spawn);
     G.sys.quests.trackQuest(null);
     // Use the game-created NPCs so talk, shops and quest actions stay native.
@@ -163,9 +238,8 @@ export async function prepare(){
     }
     const camp=around.find(p=>distance(p,spawn)>48&&placed.every(q=>distance(p,q)>18)&&!blocked(...p));
     if(camp)G.sys.enemies.spawnAt('gloomkin_scrapper',camp[0]+origin.x,camp[1]+origin.z,1);
-    if(!restore()){
-      visits.announce(null,...toLocal());
-      emit('area:entered',{id:'real_berkeley',name:'Berkeley',subtitle:'California, United States',first:true});
+    if(!restore(destination)){
+      visits.announce('UC Berkeley',...toLocal());
     }
     update();
   }
@@ -173,12 +247,19 @@ export async function prepare(){
   function update(){
     const [x,z]=toLocal();
     root.visible=local(G.player.pos.x,G.player.pos.z);
-    if(!root.visible){visits.hide();return}
+    if(!root.visible)return;
     if(performance.now()>=nextSave){remember();nextSave=performance.now()+4000}
     api.climate.follow(x,z);
+    api.sky=sky(x,z);
+    roads.traffic.paused=G.mode!=='play';
     outer.follow(x,z);roads.follow(x,z,outer.revision);
+    district.lighting.follow(district.city,x,z,roads.generation,G.env.night);
+    scenery.follow(x,z,outer.revision);
+    transport.follow(x,z);
+    if(transport.riding||G.player.seat?.bench)landing=null;
     locals.follow(x,z);
-    if(G.mode==='play')visits.follow(x,z);else visits.hide();
+    residentsHere.follow(x,z);
+    if(G.mode==='play')visits.follow(x,z);
     if(landing){
       if(performance.now()>landing.until||Math.hypot(x-landing.x,z-landing.z)>4)landing=null;
       else if(landing.rev!==outer.revision||landing.gen!==roads.generation){
@@ -213,20 +294,31 @@ export async function prepare(){
       if(width){ctx.lineWidth=width;ctx.stroke()}else ctx.fill();
     };
     // Draw the fixed survey once. The minimap only rotates and crops it.
-    if(!campus){
+    const radius=Math.hypot(w,h)/(2*ppm);
+    const onCampus=frame.home&&x+radius>=-510&&x-radius<=340&&z+radius>=-445&&z-radius<=355;
+    if(!frame.home&&campus){campus.width=campus.height=0;campus=null}
+    if(onCampus&&!campus){
       campus=document.createElement('canvas');campus.width=1700;campus.height=1600;
       const c=campus.getContext('2d');c.scale(2,2);c.translate(510,445);
       c.strokeStyle=ctx.strokeStyle;c.fillStyle=ctx.fillStyle;
       for(const [width,path] of paths)if(width)line(path,width,c);
       for(const b of list)line(b.rim[0],0,c);
     }
-    ctx.drawImage(campus,-510,-445,850,800);
+    if(onCampus)ctx.drawImage(campus,-510,-445,850,800);
     // Reuse the streamed street layer between block changes.
-    if(!streetMap||streetMap.generation!==roads.generation){
-      const layer=document.createElement('canvas');layer.width=layer.height=800;
-      const c=layer.getContext('2d');c.translate(400-x,400-z);
+    if(!streetMap||streetMap.generation!==roads.generation||Math.abs(streetMap.x-x)>220||Math.abs(streetMap.z-z)>220){
+      const layer=streetMap?.layer||document.createElement('canvas');
+      if(!streetMap)layer.width=layer.height=800;
+      const c=layer.getContext('2d');
+      c.resetTransform();c.clearRect(0,0,800,800);c.translate(400-x,400-z);
       c.strokeStyle=ctx.strokeStyle;c.fillStyle=ctx.fillStyle;
-      roads.draw((r,width)=>line(r,width,c));
+      roads.draw((r,width,rail,plaza,creek)=>{
+        if(plaza||creek)return;
+        if(!rail){line(r,width,c);return}
+        c.strokeStyle='#423e4f';line(r,width,c);
+        c.strokeStyle='#e8dcd1';line(r,1,c);
+        c.strokeStyle=ctx.strokeStyle;
+      });
       streetMap={layer,x,z,generation:roads.generation};
     }
     ctx.drawImage(streetMap.layer,streetMap.x-400,streetMap.z-400);
@@ -234,11 +326,11 @@ export async function prepare(){
   }
   function mini(ctx,S,ppm,yaw){draw(ctx,S,S,ppm,yaw+Math.PI)}
   function map(body,close){
-    const names=roads.names();
+    const names=roads.names().concat(transport.names());
     if(frame.home)names.push(...mapped.map(([n,x,z])=>[n,x,z,/library|museum|hall|stadium|tower|plaza|theat|park|center/i.test(n)]));
     for(const post of posts)names.push([post.name,...frame.position(...post.loc),frame.home]);
-    atlas(body,close,frame,toLocal(),names,go,home);
+    return atlas(body,close,frame,toLocal(),names,go,()=>roads.coverage(...toLocal(),frame.home?list:[]),null,previous);
   }
-  const api={locals,climate:climate(frame),respawn:home,activate,enter,update,mini,map};
+  const api={locals,climate:climate(frame),respawn:home,activate,deactivate,enter,remember,update,mini,map,get returnPoint(){return returnPoint}};
   return api;
 }

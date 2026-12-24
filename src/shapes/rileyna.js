@@ -43,7 +43,7 @@ export function make(kind, choice, scene) {
       root.position.set(st.x, st.y - (h.rideH ?? 0), st.z);
       root.rotation.set(0, st.yaw, 0, 'YXZ');
       if (st.weapon && h.wtype !== st.weapon) rearm(h, st.weapon);
-      const a = st.act, name = motion(st);
+      const a = st.act, name = st.bench ? 'sit' : motion(st);
       stowWeapon(h, !a && !st.fight);
       h.setAnim(name, a ? { dur: a.dur, restart: a !== last } : undefined);
       last = a;

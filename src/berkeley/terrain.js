@@ -1,10 +1,11 @@
 import {tones} from './cover.js';
+import {waterLife} from './waterLife.js';
 import * as T from 'three';
 
 import {N} from './projection.js';
-// One repeatable texture packs paving, fractured stone and grain into RGB.
+// One repeatable texture packs paving, fractured stone, granular soil and wind ridges.
 // Use metres in the world frame to keep seams fixed when the grid recentres.
-function surfaceMaterial(){
+function surfaceMaterial(lighting){
   const side=256,bytes=new Uint8Array(side*side*4);
   let seed=491;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
@@ -20,37 +21,50 @@ function surfaceMaterial(){
     }
     const k=(x+y*side)*4,px=(x+32*(Math.floor(y/32)%2))%64,py=y%32;
     bytes[k]=(px===0||py===0?80:px===1||py===1?154:123+sites[(x>>6)+4*(y>>5)][2]*11)+grain*15;
-    bytes[k+1]=(second-first<.042?65:second-first<.105?152:104+shade*44)+grain*23;
-    bytes[k+2]=128+grain*31;bytes[k+3]=255;
+    const a=x*Math.PI/128,b=y*Math.PI/128;
+    const vein=Math.sin(5*a+8*b+2*Math.sin(3*a-b)+.3*Math.sin(18*b));
+    const patch=Math.sin(3*a+2*b+Math.sin(4*b))+Math.cos(7*b-2*a+Math.sin(5*a));
+    const pebble=first<.018?16:first<.031?-13:0;
+    bytes[k+1]=(second-first<.042?65:second-first<.105?152:104+shade*44)
+      +grain*23+patch*4+(vein>.968?14:vein>.87?-5:0);
+    bytes[k+2]=128+grain*28+patch*7+(shade-.5)*17+pebble;
+    const ridge=14*b+4*a+1.6*Math.sin(3*a+b)+.6*Math.cos(6*a-4*b);
+    bytes[k+3]=128+10*Math.sin(ridge)+4*Math.sin(2*ridge)+grain*13+patch*3;
   }
   const map=new T.DataTexture(bytes,side,side);
   map.wrapS=map.wrapT=T.RepeatWrapping;map.generateMipmaps=true;
   map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.needsUpdate=true;
   const mat=new T.MeshToonMaterial({vertexColors:true});
   mat.onBeforeCompile=shader=>{
+    lighting?.attach(shader);
     shader.uniforms.detailMap={value:map};
-    shader.vertexShader='attribute vec2 surfaceMix; varying vec4 detailUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n detailUV=vec4((position.xz+modelMatrix[3].xz)/8.,surfaceMix);');
-    shader.fragmentShader='uniform sampler2D detailMap; varying vec4 detailUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.vertexShader='attribute vec3 surfaceMix; varying vec2 detailUV; varying vec3 groundMix;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n detailUV=(position.xz+modelMatrix[3].xz)/8.;groundMix=surfaceMix;');
+    shader.fragmentShader='uniform sampler2D detailMap; varying vec2 detailUV; varying vec3 groundMix;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
-      vec3 texelDetail=texture2D(detailMap,detailUV.xy).rgb;
-      float rock=texture2D(detailMap,detailUV.yx*.375).g;
-      float value=mix(texelDetail.b,texelDetail.r,detailUV.z);
-      diffuseColor.rgb*=mix(value,rock*.72+texelDetail.g*.28,detailUV.w)*1.99;
+      vec4 small=texture2D(detailMap,detailUV.xy);
+      vec4 broad=texture2D(detailMap,detailUV.yx*.375);
+      float base=mix(small.b*.77+broad.b*.23,small.r,groundMix.x);
+      float mineral=broad.g*.66+small.g*.34;
+      float grit=mix(base,mineral,groundMix.y);
+      grit=mix(grit,small.a*.85+broad.b*.15,groundMix.z);
+      diffuseColor.rgb*=grit*1.992;
     `);
   };
   return mat;
 }
-export function terrain(world,survey,invalidate,frame){
+export function terrain(world,survey,invalidate,frame,lighting){
   const tiles=new Map(),clamp=T.MathUtils.clamp;
   const geo=new T.PlaneGeometry(3200,3200,320,320);
   geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position;
   const rgb=new T.BufferAttribute(new Float32Array(pos.count*3),3);
   geo.setAttribute('color',rgb);
-  const mix=new T.BufferAttribute(new Float32Array(pos.count*2),2);
+  const mix=new T.BufferAttribute(new Float32Array(pos.count*3),3);
   geo.setAttribute('surfaceMix',mix);
-  const land=new T.Mesh(geo,surfaceMaterial());
+  const land=new T.Mesh(geo,surfaceMaterial(lighting));
+  const water=waterLife();
+  water.attach(land.material);
   land.receiveShadow=true;
   world.add(land);
   let settle,revision=0,cx=Infinity,cz=Infinity,changed=true,retry=0;
@@ -98,7 +112,7 @@ export function terrain(world,survey,invalidate,frame){
       revision++;changed=true;invalidate();
     },180);
   }
-  let streets,coverVersion=-1;
+  let streets,maskVersion=-1,recolorAt=0;
   function material(x,z,slope){
     const mapped=streets?.surface(x,z,slope);
     if(slope>.58&&(!mapped||mapped==='scrub'||mapped==='woods'||mapped==='grass'))return 'stone';
@@ -108,10 +122,12 @@ export function terrain(world,survey,invalidate,frame){
     return 'grass';
   }
   function follow(x,z){
-    const recolor=streets&&coverVersion!==streets.coverVersion;
-    if(streets)coverVersion=streets.coverVersion;
+    const recolor=streets&&maskVersion!==streets.maskVersion&&performance.now()>=recolorAt;
     const a=Math.round(x/160)*160,b=Math.round(z/160)*160;
+    water.follow(x,z,a,b,streets);
     if(!recolor&&!changed&&cx===a&&cz===b&&(!retry||performance.now()<retry))return;
+    if(streets)maskVersion=streets.maskVersion;
+    recolorAt=performance.now()+200;
     const regrade=changed||cx!==a||cz!==b;
     cx=a;cz=b;changed=false;
     const {span,ox,oz}=frame;
@@ -134,11 +150,11 @@ export function terrain(world,survey,invalidate,frame){
       const u=a+pos.getX(k),v=b+pos.getZ(k),y=pos.getY(k);
       const slope=Math.hypot(k%stride?y-pos.getY(k-1):0,k>=stride?y-pos.getY(k-stride):0)/10;
       const d=.025*Math.sin(u/57)*Math.cos(v/76)+.015*Math.sin(u*.42+v*.32);
-      mix.setXY(k,0,0);
+      mix.setXYZ(k,0,0,0);
       if(y<=-95.98)rgb.setXYZ(k,.075,.39,.59);
       else{
         const kind=material(u,v,slope),[r,g,b]=tones[kind];
-        mix.setXY(k,kind==='urban'?1:0,kind==='stone'||kind==='rust'?1:0);
+        mix.setXYZ(k,kind==='urban'||kind==='hard'||kind==='grounds'?1:0,kind==='stone'||kind==='rust'?1:0,kind==='sand'?1:0);
         rgb.setXYZ(k,r+d,g+d,b+d);
       }
     }
@@ -146,6 +162,7 @@ export function terrain(world,survey,invalidate,frame){
     if(regrade){pos.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere()}
   }
   function reset(){
+    water.reset();
     clearTimeout(settle);
     for(const t of tiles.values())t.abort.abort();
     tiles.clear();changed=true;revision++;retry=0;

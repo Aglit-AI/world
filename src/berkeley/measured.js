@@ -51,7 +51,7 @@ export function measuredShell(b,{coat,tile,frame,tri,box,quad,batches}){
     const horizontal=Math.hypot(uy*vz-uz*vy,ux*vy-uy*vx);
     if(Math.abs(det)>Math.max(.001,horizontal*.19)&&top>base+.45){
       roofs.push({a,c,d,ux,uz,vx,vz,det});
-      tri(a,c,d,tile);continue;
+      tri(a,c,d,tile,true);continue;
     }
     const {bitmap,uv}=b.model,k=i/9*6;
     const mapped=bitmap&&uv[k]>=0;
@@ -87,12 +87,115 @@ export function measuredShell(b,{coat,tile,frame,tri,box,quad,batches}){
       }
     }
   }
-  return {height(x,z){
-    let y=base;
-    for(const {a,c,d,ux,uz,vx,vz,det} of roofs){
-      const dx=x-a[0],dz=z-a[2],u=(dx*vz-dz*vx)/det,v=(dz*ux-dx*uz)/det;
-      if(u>=-.001&&v>=-.001&&u+v<=1.001)y=Math.max(y,a[1]+u*(c[1]-a[1])+v*(d[1]-a[1]));
+  return projectedRoof(roofs,base+height);
+}
+
+// The map polygon only located this building. Its actual walkable outline
+// is the union of the surveyed roof triangles, including separate wings,
+// open courtyards and overlapping eaves at different heights.
+function projectedRoof(roofs,fallback){
+  if(!roofs.length)return {height:()=>fallback};
+  let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
+  for(const q of roofs){
+    const {a,c,d}=q;
+    q.left=Math.min(a[0],c[0],d[0]);q.right=Math.max(a[0],c[0],d[0]);
+    q.near=Math.min(a[2],c[2],d[2]);q.far=Math.max(a[2],c[2],d[2]);
+    x0=Math.min(x0,q.left);x1=Math.max(x1,q.right);
+    z0=Math.min(z0,q.near);z1=Math.max(z1,q.far);
+  }
+  const w=x1-x0,d=z1-z0,cell=Math.max(5,w/32,d/32);
+  const ix=x=>Math.floor((x-x0)/cell),iz=z=>Math.floor((z-z0)/cell);
+  const bins=[];
+  for(const q of roofs){
+    for(let j=iz(q.near);j<=iz(q.far);j++)for(let i=ix(q.left);i<=ix(q.right);i++){
+      (bins[j*34+i]??=[]).push(q);
     }
-    return y>base+.45?y:base+height;
-  }};
+  }
+  // A collision query usually asks for occupancy and then the height at
+  // exactly the same position. Cache that one vertical ray.
+  let lastX,lastZ,lastY;
+  function cast(x,z){
+    if(x===lastX&&z===lastZ)return lastY;
+    lastX=x;lastZ=z;lastY=-Infinity;
+    if(x<x0||x>x1||z<z0||z>z1)return lastY;
+    const bin=bins[iz(z)*34+ix(x)];
+    if(bin)for(const {a,c,d,ux,uz,vx,vz,det} of bin){
+      const dx=x-a[0],dz=z-a[2],u=(dx*vz-dz*vx)/det,v=(dz*ux-dx*uz)/det;
+      if(u>=-1e-7&&v>=-1e-7&&u+v<=1.0000001)
+        lastY=Math.max(lastY,a[1]+u*(c[1]-a[1])+v*(d[1]-a[1]));
+    }
+    return lastY;
+  }
+  const edges=[],seen=new Set();
+  // Orient each edge with the triangle to its left. Clip off portions
+  // covered on the right by another triangle. This also removes internal
+  // diagonals when a long edge adjoins several shorter edges.
+  function exterior(p,r,neighbors){
+    const x=p[0],z=p[2],dx=r[0]-x,dz=r[2]-z,len=Math.hypot(dx,dz);
+    if(len<.001)return;
+    const cx=x+dz*1e-6/len,cz=z-dx*1e-6/len;
+    const covered=[];
+    let lo,hi;
+    // Barycentric coordinate a + t*b must be nonnegative.
+    function clip(a,b){
+      if(Math.abs(b)<1e-12)return a>=-1e-12;
+      if(b>0)lo=Math.max(lo,-a/b);else hi=Math.min(hi,-a/b);
+      return lo<hi;
+    }
+    for(const {a,ux,uz,vx,vz,det} of neighbors){
+      const ax=cx-a[0],az=cz-a[2],u=(ax*vz-az*vx)/det,v=(az*ux-ax*uz)/det;
+      const du=(dx*vz-dz*vx)/det,dv=(dz*ux-dx*uz)/det;
+      lo=0;hi=1;
+      if(!clip(u,du)||!clip(v,dv)||!clip(1-u-v,-du-dv))continue;
+      if(lo*len<.001&&(1-hi)*len<.001)return;
+      covered.push([lo,hi]);
+    }
+    function emit(s,t){
+      if((t-s)*len<.001)return;
+      const edge=[x+s*dx,z+s*dz,x+t*dx,z+t*dz];
+      const id=edge.map(v=>Math.round(v*1000)).join(',');
+      if(!seen.has(id)){seen.add(id);edges.push(edge)}
+    }
+    let start=0;
+    covered.sort((a,b)=>a[0]-b[0]);
+    for(const [s,t] of covered){emit(start,s);start=Math.max(start,t)}
+    emit(start,1);
+  }
+  const neighbors=new Set();
+  for(const q of roofs){
+    neighbors.clear();
+    for(let j=iz(q.near);j<=iz(q.far);j++)for(let i=ix(q.left);i<=ix(q.right);i++){
+      for(const n of bins[j*34+i]){
+        if(n!==q&&n.left<=q.right&&n.right>=q.left&&n.near<=q.far&&n.far>=q.near)neighbors.add(n);
+      }
+    }
+    const a=q.a,b=q.det>0?q.c:q.d,c=q.det>0?q.d:q.c;
+    exterior(a,b,neighbors);exterior(b,c,neighbors);exterior(c,a,neighbors);
+  }
+  seen.clear();neighbors.clear();
+  if(!edges.length)return {height:()=>fallback};
+  function boundary(x,z){
+    let best=Infinity,edge;
+    for(const [a,b,u,v] of edges){
+      const dx=u-a,dz=v-b,len2=dx*dx+dz*dz;
+      const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/len2));
+      const fx=a+t*dx,fz=b+t*dz,dist=(fx-x)**2+(fz-z)**2;
+      if(dist>=best)continue;
+      best=dist;
+      const k=1/Math.sqrt(len2);
+      edge={x:fx,z:fz,nx:dz*k,nz:-dx*k};
+    }
+    return edge;
+  }
+  function height(x,z){
+    const y=cast(x,z);
+    if(y!==-Infinity)return y;
+    // A padded wall contact can be just outside the polygon. Project it
+    // back to the local eave, not the tallest point of the whole building.
+    const e=boundary(x,z),rim=cast(e.x,e.z);
+    if(rim!==-Infinity)return rim;
+    const inward=cast(e.x-e.nx*1e-5,e.z-e.nz*1e-5);
+    return inward!==-Infinity?inward:fallback;
+  }
+  return {height,footprint:(x,z)=>cast(x,z)!==-Infinity,bounds:{x0,z0,w,d},boundary,edges};
 }

@@ -961,7 +961,7 @@ function strike(p, room, e, kind, hero, el, amount, flags, aura, poise, rx, now)
   if (!b.take(1, now)) return 'rate';
   const crit = (flags & HIT.CRIT) !== 0 && k !== 'dot' && k !== 'reaction', plain = hitCap(sheet, kind, el, crit, e, arms), cap = plain * counterRoom(p, hero, k, amount, plain, now);
   if (amount > cap * 3) return 'forged';
-  let n = Math.min(amount, cap);
+  let n = Math.round(Math.min(amount, cap));
   if (n < 1) return 'late';
   h.at = now; e.hurtAt = now;
   n = gearBlow(p, hero, n, now, readProfile);             // weapons wear with the blows that count: src/craft/referee.js

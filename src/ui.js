@@ -1,6 +1,7 @@
 import { loadoutLock } from './loadout.js';
 import { signatures } from './epic/signature.js';
 import { mount as mountAtlas } from './earth/map.js';
+import { preview as previewEarth } from './berkeley/atlas.js';
 import { bossTravel } from './earth/boss-travel.js';
 import { navigate } from './menu-keys.js';
 // =============================================================================
@@ -1451,20 +1452,6 @@ function buildTitle() {
     if (!b || G.mode !== 'title') return;
     click();
     const act = b.dataset.act;
-    if (act === 'real-world') {
-      if(title.saving)return;
-      title.saving=true;
-      b.textContent='Loading Berkeley…';
-      import('./berkeley/real.js').then(m=>m.prepare()).then(real=>{
-        if(G.mode!=='title')return;
-        real.activate();
-        startGame('ui:newGame');
-        real.enter();
-      }).catch(err=>{
-        console.error('[Real World]',err);nameError('Berkeley could not load. '+err.message);
-      }).finally(()=>{title.saving=false;b.textContent='Real World'});
-      return;
-    }
     if (act === 'settings') { openMenu('settings'); return; }
     if (act === 'reload') { location.reload(); return; }
     if (act === 'enter' || act === 'local') { enterWorld(); return; }
@@ -1488,24 +1475,15 @@ async function enterWorld() {
     if (!ok) return nameError(login.account.nameTaken ? 'That name and tag are taken. Try a different tag.' : 'Could not reserve that name. Check your connection or try another name.');
     if (G.mode !== 'title' || titleChoice().name !== name || titleChoice().tag !== tag) return;
   }
-  try { if (!ui.hasSave && call('opening', 'begin', false)) return; startGame(ui.hasSave ? 'ui:continue' : 'ui:newGame'); } catch (err) { console.error('[ui] entering failed', err); }
-  if (G.mode === 'title') stuckTitle();   // never a dead button: say so and offer a reload
-}
-/** The journey did not start: say plainly what went wrong and offer Reload. */
-function stuckTitle() {
-  if (!title.btns || title.btns.querySelector('.title-stuck')) return;
-  const why = (typeof window !== 'undefined' && window.__bootErr) || 'part of the game did not load';
-  const d = document.createElement('div');
-  d.className = 'title-stuck'; d.setAttribute('role', 'alert');
-  d.style.cssText = 'flex-basis:100%;margin:8px 0;padding:10px 14px;border-radius:10px;background:rgba(40,12,20,.85);color:#ffe9d6;font-size:14px;text-align:center';
-  d.innerHTML = 'Your journey could not start: ' + esc(why) + '. <button class="btn" data-act="reload" style="margin-left:8px">Reload</button>';
-  title.btns.prepend(d);
-}
-/** Runs inside a click handler: unlock audio, try to capture the mouse, then tell main.js. */
-function startGame(evt) {
+  // A shared coordinate link uses the same Play action and identity checks.
+  const start = new URLSearchParams(location.search).get('start')?.split(',').map(s => s.trim() ? Number(s) : NaN);
+  const linked = start?.length === 2 && Math.abs(start[0]) <= 85 && Math.abs(start[1]) <= 180;
+  title.saving = true;
   call('audio', 'unlock');
-  if (!ui.touchSeen) call('input', 'requestPointerLock');
-  emit(evt, {});
+  try {
+    await fullWorld(title.btns.querySelector('[data-act="local"],[data-act="enter"]'),
+      linked ? start : null, linked ? undefined : { home: true });
+  } finally { title.saving = false; }
 }
 function refreshTitle() {
   if (!title.btns) return;
@@ -1513,17 +1491,6 @@ function refreshTitle() {
   if (login.account.state === 'checking' && !title.asked) { title.asked = true; login.check().then(refreshTitle); }
   title.btns.innerHTML = login.buttons(esc, ui.hasSave) +
     '<button class="btn big" data-act="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>';
-  const test=title.btns.querySelector('[data-act="local"],[data-act="enter"]');
-  if(test){
-    test.textContent='Test World';
-    const real=document.createElement('button');
-    real.className='btn big gold';real.dataset.act='real-world';real.textContent='Real World';
-    real.title='Berkeley · Single player · Preview';
-    const warm=()=>import('./berkeley/real.js').then(m=>m.preload()).catch(()=>{});
-    real.addEventListener('pointerenter',warm,{once:true});
-    real.addEventListener('focus',warm,{once:true});
-    test.before(real);
-  }
   title.tipI = Math.floor(Math.random() * TIPS.length);
   title.tipT = 0;
 }
@@ -1620,6 +1587,7 @@ export function openMenu(id, arg) {
   if (id === 'character') {
     menu.sel.hero = core.activeHeroId(); menu.sel.pick = null;
   }
+  if (id === 'map') mapView.page = 'world';
   menu.id = id;
   menu.arg = arg !== undefined ? arg : null;
   menu.pending = null;
@@ -1650,7 +1618,7 @@ export function closeMenu() {
 }
 function hideMenu() {
   menu.id = null; menu.overlay = false; menu.returnTo = null; menu.body = null;
-  mapView.el = mapView.marks = mapView.side = mapView.chooseBoss = null;
+  clearMapView();
   ui.root.classList.remove('menu-open');
   ui.L.menu.innerHTML = '';
 }
@@ -1661,17 +1629,23 @@ function purseHtml() {
     '<span class="chip" title="Starseeds">' + icon('starseed', '#c9b8ff') + fmtInt(inv.starseeds) + '</span>';
 }
 function renderMenuFrame() {
+  clearMapView();
   const id = menu.id, meta = MENU_META[id];
   let name = meta[0];
   if (id === 'shop' && SHOPS[menu.arg]) name = SHOPS[menu.arg].name;
   let tabs = '';
-  if (JOURNAL.indexOf(id) >= 0) {
+  if (id === 'map') {
+    for (const [key,label] of [['world','World Map'],['dream','Dream Land']]) {
+      tabs += '<button class="mtab" data-act="mapPage" data-arg="' + key + '" aria-pressed="' + (mapView.page === key) + '">' + label + '</button>';
+    }
+  } else if (JOURNAL.indexOf(id) >= 0) {
     for (const j of JOURNAL) tabs += '<button class="mtab' + (j === id ? ' on' : '') + '" data-act="goto" data-arg="' + j + '">' + icon(MENU_META[j][1], 'var(--gold)') + '<span>' + MENU_META[j][0] + '</span></button>';
   }
   ui.L.menu.innerHTML = '<div class="menu-shade"></div><div class="panel menu-panel mp-' + id + '"><header class="menu-head">' +
     (menu.returnTo ? '<button class="menu-x" data-act="close" title="Back">' + icon('back') + '</button>' : '') +
-    '<div class="menu-title">' + icon(meta[1], 'var(--gold)') + '<span>' + esc(name) + '</span></div><nav class="menu-tabs">' + tabs + '</nav>' +
-    '<div class="menu-purse"></div><button class="menu-x" data-act="close" title="Close (Esc)">' + icon('close') + '</button></header>' +
+    (id === 'map' ? '<nav class="map-tabs" aria-label="Maps">' + tabs + '</nav>' :
+      '<div class="menu-title">' + icon(meta[1], 'var(--gold)') + '<span>' + esc(name) + '</span></div><nav class="menu-tabs">' + tabs + '</nav><div class="menu-purse"></div>') +
+    '<button class="menu-x" data-act="close" aria-label="Close" title="' + (id === 'map' ? 'Close (M)' : 'Close (Esc)') + '">' + icon('close') + '</button></header>' +
     '<div class="menu-body"></div></div>';
   menu.body = ui.L.menu.querySelector('.menu-body');
   menu.purse = ui.L.menu.querySelector('.menu-purse');
@@ -1779,7 +1753,7 @@ function useText(use) {
 function partyHeroes() { return G.party.members.slice(); }
 
 // ---- pause ----
-const SLIME_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="a" style="--ic:#6db7f2" d="M4 5.400c3.200.200 5.500.600 8.200 1.200 5.200 1.200 8.600 4.300 8.600 8.100s-3.500 5.500-8.700 5.500-8.700-1.800-8.700-5.500c0-3.300 2.200-4.500 2.100-6.700-.100-1-.600-1.800-1.500-2.600z"/><path class="k" d="M8 14.200a1 1.300 0 1 0 2 0a1 1.300 0 1 0-2 0zM14.600 14.200a1 1.300 0 1 0 2 0a1 1.300 0 1 0-2 0z"/></svg>';
+const SLIME_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="a" style="--ic:#6db7f2" d="M6 9Q12 4 18 9L22 4Q23 8 20 11L23 10Q23 14 19 15Q20 21 15 19Q12 20 9 19Q4 21 5 15Q1 14 1 10L4 11Q1 8 2 4Z"/><path fill="#ebfff7" d="M12 11C6 7 4 17 12 18C20 17 18 7 12 11"/><path class="k" d="M8 13a1.4 1.8 0 1 0 2.8 0a1.4 1.8 0 1 0-2.8 0M13.2 13a1.4 1.8 0 1 0 2.8 0a1.4 1.8 0 1 0-2.8 0"/><path stroke="#ffbc43" stroke-width="1.5" fill="none" d="M20 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0"/></svg>';
 SCREENS.pause = { render() {
   const s = G.stats, w = G.world;
   const count = (o) => { let n = 0; for (const k in o) n++; return n; };
@@ -1909,7 +1883,14 @@ ACT.villages = () => { closeMenu(); setTimeout(() => G.sys.village && G.sys.vill
 ACT.pet = () => { closeMenu(); if (G.sys.pet) G.sys.pet.openStyler(); };              // src/pet/styler.js
 ACT.fishbook = () => { closeMenu(); setTimeout(() => G.sys.fishing && G.sys.fishing.openBook(true), 60); };      // src/fishing/
 ACT.wardrobe = () => { closeMenu(); setTimeout(() => G.sys.wardrobe && G.sys.wardrobe.open(), 60); };      // src/wardrobe/panel.js, also on 7
-ACT.save = () => { menu.saveAsked = true; emit('save:request', {}); };
+ACT.save = () => {
+  if (G.sys.real) {
+    if (G.sys.real.remember()) toast('Location saved. Your Dwamptopia save stays separate.', 'info');
+    else toast('Could not save your Full World location.', 'warn');
+    return;
+  }
+  menu.saveAsked = true; emit('save:request', {});
+};
 ACT.quit = () => confirmBox('Return to the title?', 'Your journey is saved before you leave.', 'Quit to title', () => emit('ui:quitToTitle', {}));
 ACT.opening = () => { closeMenu(); call('opening', 'replay'); };   // your journey is saved and kept as it is
 
@@ -2053,6 +2034,7 @@ SCREENS.character = { render() {
     '<div class="char-side scroll" data-scroll="cs">' + side + '</div></div>';
 } };
 ACT.saveAccount = async (_, button) => {
+  if (G.sys.real) { toast('Return to Dwamptopia from the map to save your journey to an account.', 'info'); return; }
   if (!core.saveToStorage()) { toast('Could not save in this browser. Free some space before signing in.', 'warn'); return; }
   button.disabled = true;
   login.rememberSignInName(G.sys.names.playerName());
@@ -2230,7 +2212,23 @@ ACT.qsel = (arg) => { menu.sel.quest = arg; renderMenuBody(false); };
 ACT.qtrack = (arg) => { call('quests', 'trackQuest', arg); hud.dirty = true; renderMenuBody(false); };
 
 // ---- map (custom screen: keeps pan / zoom between refreshes) ----
-const mapView = { landings:new Map(), el:null, marks:null, side:null, chooseBoss:null };
+const mapView = { page:'world', release:null, landings:new Map(), el:null, marks:null, side:null, chooseBoss:null };
+function clearMapView() {
+  mapView.release?.();
+  mapView.release = mapView.el = mapView.marks = mapView.side = mapView.chooseBoss = null;
+}
+ACT.mapPage = page => {
+  if (menu.id !== 'map' || page === mapView.page) return;
+  clearMapView();
+  mapView.page = page;
+  for (const b of ui.L.menu.querySelectorAll('.map-tabs button')) b.setAttribute('aria-pressed', String(page === b.dataset.arg));
+  renderMenuBody(true);
+};
+function returnToDream() {
+  if (!G.sys.real || menu.id !== 'map' || mapView.page !== 'dream') return;
+  closeMenu();
+  emit('ui:dwamptopia');
+}
 const mapPct = (v) => (((v + C.WORLD_HALF) / C.WORLD_SIZE) * 100).toFixed(2);
 function mk(x, z, cls, inner, arg, titleText) {
   // Keep the information card, and offer a landing just outside the marker.
@@ -2239,6 +2237,12 @@ function mk(x, z, cls, inner, arg, titleText) {
   }
   return '<button class="mk ' + cls + (menu.sel.mark === arg ? ' sel' : '') + '" style="left:' + mapPct(x) + '%;top:' + mapPct(z) + '%"' + (arg ? ' data-act="mark" data-arg="' + esc(arg) + '"' : ' tabindex="-1"') +
     ' title="' + esc(titleText || '') + '"><span>' + inner + '</span></button>';
+}
+function waypointMarkers() {
+  return WAYPOINTS.map(wp => {
+    const lit = G.world.waypoints[wp.id];
+    return mk(wp.x, wp.z, 'mk-lamp go' + (lit ? ' lit' : ''), icon('lamp', lit ? '#ffc83a' : '#4edbd0'), 'wp:' + wp.id, wp.name);
+  }).join('');
 }
 function mapMarkersHtml() {
   mapView.landings.clear();
@@ -2255,7 +2259,7 @@ function mapMarkersHtml() {
     if (!b.arena) continue;
     h += mk(b.arena.x, b.arena.z, 'mk-boss', icon('boss', '#e8432e'), 'boss:' + id, b.name);
   }
-  for (const wp of WAYPOINTS) h += mk(wp.x, wp.z, 'mk-lamp' + (w.waypoints[wp.id] ? ' lit go' : ' go'), icon('lamp', w.waypoints[wp.id] ? '#ffc83a' : '#4edbd0'), 'wp:' + wp.id, wp.name + (w.waypoints[wp.id] ? ' · click to go there' : ' · travel here to light it'));
+  h += waypointMarkers();
   for (const n of G.npcs) {
     if (n.visible === false) continue;
     const def = n.def || NPCS[n.id] || {};
@@ -2314,10 +2318,41 @@ function mapSideHtml() {
     lg('camp', '#e8432e', 'Enemy camps cleared', count(w.campsEver) + ' / ' + CAMPS.length) + lg('chest', '#ffcf5a', 'Chests opened', count(w.chests) + ' / ' + CHESTS.length) +
     lg('shard', '#7f8fff', 'Hollow Shards found', (w.shardsTotal || 0) + ' / ' + SHARDS.length) + lg('boss', '#e8432e', 'Great foes') + lg('lumen', '#ffe95e', 'Tracked objective') + '</div>';
 }
+async function fullWorld(button, start, destination) {
+  if (!button || button.disabled) return;
+  const label = button.textContent, fromTitle = G.mode === 'title';
+  button.disabled = true; button.textContent = 'Loading…';
+  try {
+    const real = await import('./berkeley/real.js').then(m => m.prepare(start));
+    // Closing this map (including opening another one) cancels the trip.
+    if (fromTitle ? G.mode !== 'title' : !button.isConnected || G.mode !== 'menu' || menu.id !== 'map') return;
+    if (!fromTitle) closeMenu();
+    emit('ui:fullWorld', { real, destination });
+  } catch (err) {
+    console.error('[Full World]', err);
+    if (fromTitle) nameError('The World could not load. Please try again.');
+    else toast('Full World could not load. Please try again.', 'warn');
+  } finally { button.disabled = false; button.textContent = label; }
+}
 SCREENS.map = {
   custom: true,
   build(body) {
-    if(G.sys.real){mapView.el=null;G.sys.real.map(body,closeMenu);return}
+    if (mapView.page === 'world') {
+      mapView.release = G.sys.real ? G.sys.real.map(body, closeMenu) :
+        previewEarth(body, (button, destination) => fullWorld(button, null, destination));
+      return;
+    }
+    if (G.sys.real) {
+      // Show the saved campaign position without allowing live marker handlers
+      // or a boss shortcut to move the player in geographic coordinates.
+      body.innerHTML = '<div class="map"><div class="map-view"><div class="map-marks"></div></div>' +
+        '<div class="map-side dream-resume"><button class="btn gold">Enter Dream Land</button>' +
+        '<p>Resume your adventure where you left off, or choose a destination on the map.</p></div></div>';
+      body.querySelector('.dream-resume button').onclick = returnToDream;
+      body.querySelector('.map-marks').innerHTML = waypointMarkers();
+      mapView.release = mountAtlas(body, closeMenu, returnToDream);
+      return;
+    }
     body.innerHTML = '<div class="map"><div class="map-view"><div class="map-marks"></div></div><div class="map-side scroll" data-scroll="map"><div class="boss-travel">' +
       '<label for="boss-area">Boss travel</label><select id="boss-area"><option value="">Choose a boss area</option></select>' +
       '<button type="button" class="btn gold" disabled>Teleport to area</button></div><div class="map-info"></div></div></div>';
@@ -2326,7 +2361,7 @@ SCREENS.map = {
     v.chooseBoss = bossTravel(body.querySelector('.boss-travel'), closeMenu);
     v.chooseBoss(menu.sel.mark);
     this.refresh();
-    mountAtlas(body, closeMenu);
+    mapView.release = mountAtlas(body, closeMenu);
   },
   refresh() {
     const v = mapView;
@@ -2901,6 +2936,14 @@ function bindEvents() {
   on('item:used', () => { hud.dirty = true; menu.dirty = true; hud.buffSig = '\u0000'; });
   on('commission:done', () => { menu.dirty = true; });
   on('commission:claimed', () => { menu.dirty = true; toast('Rounds pay collected.', 'reward', 'board'); });
+  on('area:subtitle', ({ name, subtitle }) => {
+    if (!G.sys.real || !areaBox || !subtitle) return;
+    if (areaNext?.name === name) areaNext.subtitle = subtitle;
+    if (areaT <= 0 || areaBox.querySelector('.area-name')?.textContent !== name) return;
+    const line = areaBox.querySelector('.area-sub') || document.createElement('div');
+    line.className = 'area-sub'; line.textContent = subtitle;
+    if (!line.parentNode) areaBox.append(line);
+  });
   on('area:entered', (e) => { if (e && e.name && (G.mode === 'play' || G.mode === 'dialogue')) showArea(e.name, e.subtitle); });
 }
 

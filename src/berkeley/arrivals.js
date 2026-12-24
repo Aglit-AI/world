@@ -1,7 +1,7 @@
 // Spatially index only the active map window. A busy plaza should produce
 // one arrival, not a sequence of names as the player turns in place.
 export function arrivals(frame,roads,list,points,show){
-  const bins=new Map(),recent=new Map();
+  const bins=new Map(),recent=new Map(),areas=[],lines=new Map();
   let version=-1,active,last,next=0,cooldown=0;
   const bin=(x,z)=>Math.floor(x/80)*65536+Math.floor(z/80);
   function add(name,x,z,r,shop=false){
@@ -10,8 +10,43 @@ export function arrivals(frame,roads,list,points,show){
     if(!bins.has(key))bins.set(key,[]);
     bins.get(key).push({name,x,z,r,shop,id:name.toLowerCase().trim()});
   }
+  function outline(name,paths,type){
+    const open=type==='street'||type==='waterway'||type==='water_name'||type==='cliff';
+    if(!open){
+      let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
+      for(const ring of paths)for(const [x,z] of ring){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);b=Math.max(b,z)}
+      areas.push({name,id:name.toLowerCase().trim(),l,r,t,b,paths,area:(r-l)*(b-t)});
+      return;
+    }
+    // Retain segments, not just the middle vertex of a long street or river.
+    for(const path of paths)for(let k=1;k<path.length;k++){
+      const [a,b]=path[k-1],[c,d]=path[k],dx=c-a,dz=d-b;
+      const line={name,id:name.toLowerCase().trim(),a,b,dx,dz,type};
+      const steps=Math.ceil(Math.hypot(dx,dz)/55)||1;
+      let prev;
+      for(let i=0;i<=steps;i++){
+        const key=bin(a+dx*i/steps,b+dz*i/steps);
+        if(key===prev)continue;
+        if(!lines.has(key))lines.set(key,[]);
+        lines.get(key).push(line);prev=key;
+      }
+    }
+  }
+  function districtAt(x,z){
+    let best;
+    for(const a of areas){
+      if(x<a.l||x>a.r||z<a.t||z>a.b||best&&a.area>=best.area)continue;
+      let inside=false;
+      for(const ring of a.paths)for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+        const [u,v]=ring[i],[s,t]=ring[j];
+        if((v>z)!==(t>z)&&x<(s-u)*(z-v)/(t-v)+u)inside=!inside;
+      }
+      if(inside)best=a;
+    }
+    return best;
+  }
   function rebuild(){
-    version=roads.coverVersion;bins.clear();
+    version=roads.coverVersion;bins.clear();areas.length=0;lines.clear();
     if(frame.home){
       for(const b of list)if(b.name){
         if(b.front)add(b.name,b.front.a,b.front.c,22);
@@ -19,18 +54,36 @@ export function arrivals(frame,roads,list,points,show){
       }
       for(const [name,x,z] of points)add(name,x,z,12);
     }
-    for(const [name,x,z,major,type] of roads.names()){
+    for(const [name,x,z,major,type,,paths] of roads.names()){
       if(type==='skip')continue;
-      add(name,x,z,type==='place'?65:major?30:type==='shop'?23:10,type==='shop');
+      if(paths){outline(name,paths,type);continue}
+      const range=type==='place'?72:type==='waterfall'||type==='volcano'?80:major?50:22;
+      add(name,x,z,range,type==='shop');
     }
   }
-  let cached,request,serial=0;
-  async function locality(x,z,known){
+  let cached,request,serial=0,pending,current,streetAfter=0,waiting=false;
+  const campus=['Berkeley','California','United States'];
+  let refreshAfter=0;
+  function regionAt(x,z,known){
     const [lat,lon]=frame.coords(x,z);
-    if(known)return (cached={lat,lon,parts:known}).parts;
-    if(frame.home&&x>=-510&&x<=340&&z>=-445&&z<=355)return ['Berkeley','California','United States'];
-    if(cached&&Math.hypot(lat-cached.lat,lon-cached.lon)<.009)return cached.parts;
+    // Survey bounds are reliable even with no connection. Both the first
+    // arrival and the next hall, path or shop must see the same locality.
+    if(frame.home&&x>=-510&&x<=340&&z>=-445&&z<=355)known=campus;
+    if(known?.length){
+      if(cached?.parts!==known)cached={lat,lon,parts:known};
+      return known;
+    }
+    return cached&&Math.hypot(lat-cached.lat,lon-cached.lon)<.009?cached.parts:[];
+  }
+  function subtitle(name,parts){
+    return parts.filter(p=>p.toLowerCase()!==name.trim().toLowerCase()).join(', ');
+  }
+  async function locality(x,z,known){
+    const local=regionAt(x,z,known);
+    if(local.length)return local;
+    const [lat,lon]=frame.coords(x,z);
     if(location.protocol==='file:')return [];
+    refreshAfter=performance.now()+15000;
     request=new AbortController();
     const {signal}=request,timer=setTimeout(()=>request?.signal===signal&&request.abort(),1800);
     try{
@@ -39,71 +92,122 @@ export function arrivals(frame,roads,list,points,show){
       const p=(await r.json()).features?.[0]?.properties;
       if(!p||signal.aborted)return [];
       const parts=[p.city||p.town||p.village||p.county,p.state||p.province,p.country].filter(Boolean);
-      cached={lat,lon,parts};return parts;
-    }catch{return []}finally{clearTimeout(timer)}
+      if(parts.length)cached={lat,lon,parts};
+      return parts;
+    }catch{return []}finally{clearTimeout(timer);if(request?.signal===signal)request=null}
   }
   function announce(name,x,z,known){
     const ticket=++serial;
-    request?.abort();
+    request?.abort();request=null;refreshAfter=0;
     const now=performance.now();
-    cooldown=now+6500;last={x,z};active=null;
+    pending=current=active=last=null;
+    waiting=true;
     for(const [id,time] of recent)if(now-time>60000)recent.delete(id);
-    if(!name)return;
-    recent.set(name.toLowerCase().trim(),now);
+    cooldown=now+2200;
     locality(x,z,known).then(parts=>{
       if(ticket!==serial)return;
-      const sub=[...new Set(parts)].filter(p=>p.toLowerCase()!==name.toLowerCase());
-      show(name,sub.join(', '));
+      waiting=false;
+      const title=name||parts[0];
+      if(!title)return;
+      pending={name:title,subtitle:subtitle(title,parts),x,z,until:performance.now()+2500};
     });
   }
-  // Street-level names can change more often than the large arrival banner.
-  // Keep the current storefront until a different one is clearly closer.
-  let frontVersion=-1,fronts=[],label;
+  function nearbyName(x,z){
+    const place=current||pending;
+    return place&&Math.hypot(place.x-x,place.z-z)<65?place.name:'';
+  }
+  // Feed nearby storefronts into the game's existing area banner.
+  let frontVersion=-1,fronts=[],doors=[];
   function storefront(x,z){
     if(frontVersion!==roads.generation){
-      frontVersion=roads.generation;fronts=roads.venues();
+      frontVersion=roads.generation;fronts=roads.venues();doors=roads.entrances();
     }
-    let name='',score=25;
-    function consider(n,a,b){
-      const d=Math.hypot(a-x,b-z)-(n===label?.textContent?3:0);
-      if(d<score){score=d;name=n}
+    let score=32,shop;
+    function consider(name,a,b){
+      const d=Math.hypot(a-x,b-z)-(name===current?.name?3:0);
+      if(d<score){
+        score=d;
+        shop={name,id:name.toLowerCase().trim(),x:a,z:b,r:32,shop:true};
+      }
     }
     for(const [n,a,b] of fronts)consider(n,a,b);
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)
       for(const p of bins.get(bin(x,z)+i*65536+j)||[])if(p.shop)consider(p.name,p.x,p.z);
-    if(!name&&!label)return;
-    if(!label){
-      label=document.createElement('div');
-      Object.assign(label.style,{position:'fixed',top:'21%',left:'50%',transform:'translateX(-50%)',zIndex:'3',
-        pointerEvents:'none',maxWidth:'65vw',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',
-        padding:'4px 12px',background:'#172639cc',borderRadius:'13px',font:'600 13px system-ui',color:'#fff1c2'});
-      document.body.append(label);
-    }
-    if(label.textContent!==name)label.textContent=name;
-    label.hidden=!name;
+    return shop;
   }
-  function hide(){if(label)label.hidden=true}
   function follow(x,z){
     const now=performance.now();
     if(now<next)return;
     next=now+260;
     if(version!==roads.coverVersion)rebuild();
-    storefront(x,z);
-    if(now<cooldown)return;
-    if(last&&Math.hypot(x-last.x,z-last.z)<15)return;
-    if(active&&Math.hypot(x-active.x,z-active.z)<active.r+10)return;
+    if(waiting)return;
+    // Refresh as the player walks out of a locality. Update a visible
+    // subtitle in place so the entrance animation and sound fire once.
+    if(!request&&now>=refreshAfter&&!regionAt(x,z).length&&location.protocol!=='file:'){
+      const ticket=serial;
+      locality(x,z).then(parts=>{
+        if(ticket!==serial||!parts.length)return;
+        const place=pending||current;
+        if(!place||place.subtitle||Math.hypot(place.x-x,place.z-z)>250)return;
+        place.subtitle=subtitle(place.name,parts);
+        if(!pending&&place.subtitle)show(place.name,place.subtitle,true);
+      });
+    }
+    // Deliver only in gameplay, once the first street blocks have had time to load.
+    if(pending){
+      if(roads.pending&&now<pending.until)return;
+      current=pending;pending=null;
+      recent.set(current.name.toLowerCase().trim(),now);
+      last={x,z};cooldown=now+6500;streetAfter=now+2250;
+      show(current.name,current.subtitle);
+      return;
+    }
+    // Passing a shop takes less time than the general landmark cooldown.
+    // Use the same banner immediately without awaiting the road queue or reverse geocoding.
+    const shop=storefront(x,z);
+    if(shop&&now>=streetAfter&&(shop.id!==current?.name.toLowerCase().trim()||!active)&&
+       (!last||Math.hypot(x-last.x,z-last.z)>1.5)&&now-(recent.get(shop.id)??-Infinity)>12000){
+      current={name:shop.name,x,z,subtitle:subtitle(shop.name,regionAt(x,z))};
+      active=shop;last={x,z};recent.set(shop.id,now);
+      streetAfter=now+2250;cooldown=now+4500;
+      show(current.name,current.subtitle);
+      return;
+    }
+    if(active?.shop&&!shop&&Math.hypot(x-active.x,z-active.z)>32)active=null;
+    if(now<cooldown||last&&Math.hypot(x-last.x,z-last.z)<4)return;
+    if(shop&&active?.shop&&shop.id===active.id)return;
     let best=null,score=Infinity;
+    function consider(name,id,d,r,penalty=0){
+      if(d>r||id===current?.name.toLowerCase().trim()||now-(recent.get(id)??-Infinity)<60000)return;
+      if(d+penalty<score){score=d+penalty;best={name,id,x,z,r}}
+    }
+    for(const [name,a,b] of doors)consider(name,name.toLowerCase().trim(),Math.hypot(x-a,z-b),27);
     for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
-      const rows=bins.get(bin(x,z)+u*65536+v);
-      if(!rows)continue;
-      for(const p of rows){
-        const d=Math.hypot(x-p.x,z-p.z);
-        if(p.shop||d>p.r||now-(recent.get(p.id)??-Infinity)<60000)continue;
-        const s=d+(p.r===65?16:p.r===10?6:0);
-        if(s<score){score=s;best=p}
+      const key=bin(x,z)+u*65536+v;
+      for(const p of bins.get(key)||[]){
+        if(!p.shop)consider(p.name,p.id,Math.hypot(x-p.x,z-p.z),p.r,p.r===72?20:0);
+      }
+      for(const p of lines.get(key)||[]){
+        const {a,b,dx,dz}=p;
+        const t=Math.min(1,Math.max(0,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
+        const street=p.type==='street';
+        consider(p.name,p.id,Math.hypot(x-a-t*dx,z-b-t*dz),street?12:40,street?110:45);
       }
     }
-    if(best){announce(best.name,x,z);active=best}
+    const area=districtAt(x,z);
+    if(area)consider(area.name,area.id,0,35,37);
+    if(best){
+      // A new arrival should not wait for a network round trip for the subtitle.
+      current={...best,subtitle:subtitle(best.name,regionAt(x,z))};
+      recent.set(best.id,now);active=best;last={x,z};cooldown=now+5300;streetAfter=now+2300;
+      show(best.name,current.subtitle);
+      for(const [id,time] of recent)if(now-time>60000)recent.delete(id);
+    }
   }
-  return {follow,announce,hide};
+  function reset(){
+    serial++;request?.abort();request=null;waiting=false;
+    pending=current=active=last=cached=null;
+    cooldown=streetAfter=next=refreshAfter=0;recent.clear();
+  }
+  return {follow,announce,nearbyName,reset};
 }

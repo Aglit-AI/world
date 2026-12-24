@@ -12,7 +12,11 @@ export function buildingStyle(b,row,metadata={}){
   const drum=floors<=2&&size>=16&&b.height<9&&!b.pitched;
   const arcade=b.arcade&&b.height<=14&&!year&&!concrete&&b.shape!=='flat';
   const collegiate=b.collegiate&&b.height<24&&!year&&!concrete;
-  const type=b.residential?'apartments':arcade?'arcade':collegiate?'victorian':historic?'victorian':concrete?'concrete':terrace?'terrace':drum?'drum':
+  // Low, broad classroom wings with no roof survey often have a light
+  // membrane roof. A tagged pitch, clay imagery or a historic style wins.
+  const wing=b.kind==='school'&&b.style==='school'&&b.size>200&&!classic&&!historic&&!b.roofWarm&&
+    (!b.shape||b.shape==='flat')&&!arcade&&!collegiate;
+  const type=wing?(floors===1?'modern':'concrete'):b.residential?'apartments':arcade?'arcade':collegiate?'victorian':historic?'victorian':concrete?'concrete':terrace?'terrace':drum?'drum':
     classic||library&&year&&year<1950||!year&&!row&&['library','museum','bank'].includes(b.kind)&&size<=12&&b.height>=8&&b.height<25&&b.size>300&&b.design!=='glass'?'classical':b.pitched?'clay':'modern';
   const [coat,tile,frame]={
     apartments:['#ece3d3','#585966','#4e5058'],
@@ -25,7 +29,7 @@ export function buildingStyle(b,row,metadata={}){
     clay:['#e5d1b4','#b96348','#997960'],
     modern:['#d0c5b5','#858585','#736560']
   }[type];
-  return {type,coat,tile,frame,library,mode:b.residential?'flat':!row&&(arcade||type==='clay'||collegiate)&&b.height<19?'simple':undefined,floors:Math.max(1,Math.min(24,floors))};
+  return {type,coat,tile,frame,library,mode:wing||b.residential?'flat':!row&&(arcade||type==='clay'||collegiate)&&b.height<19?'simple':undefined,floors:Math.max(1,Math.min(24,floors))};
 }
 
 export function facade(style,{at,l,wall,base,door,primary,shops,groundAt,plate,arch}){

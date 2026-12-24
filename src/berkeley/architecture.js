@@ -66,17 +66,29 @@ export function palette(b,style){
 export function towerPaint(stone){
   const c=document.createElement('canvas');c.width=c.height=512;
   const ctx=c.getContext('2d');
-  ctx.fillStyle=stone?'#c8ad94':'#405264';ctx.fillRect(0,0,512,512);
+  const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
+  const shade='rgba(12,19,31,.26)',shine='rgba(255,255,255,.32)';
+  rect(0,0,512,512,stone?'#c8ad94':'#405264');
   for(let i=0;i<8;i++)for(let j=0;j<8;j++){
-    const x=i*64,y=j*64,w=stone?39:57;
-    const lit=(i*37+j*97+i*j*13)%17<3;
+    const x=i*64,y=j*64,w=stone?40:56,left=x+(64-w)/2;
+    const pattern=(i*37+j*97+i*j*13)%17,lit=pattern<3;
     const grad=ctx.createLinearGradient(0,y,0,y+56);
     grad.addColorStop(0,lit?'#d79458':stone?'#394259':'#426581');
     grad.addColorStop(1,lit?'#ffe2a3':stone?'#6b7d90':'#8fb7c6');
-    ctx.fillStyle=grad;ctx.fillRect(x+(64-w)/2,y+5,w,46);
-    ctx.fillStyle=stone?'#eed3b8':'#a4bcc0';ctx.fillRect(x,y+52,64,3);
-    ctx.fillStyle=stone?'#745951':'#34475c';ctx.fillRect(x+31,y+5,2,46);
+    rect(left-2,y+3,w+4,50,shade);rect(left,y+5,w,46,grad);
+    // Reflections align in columns and continue across floor divisions.
+    const horizon=35+Math.floor(Math.sin(i*1.6)*6);
+    if(!lit)rect(left,y+horizon,w,51-horizon,'rgba(12,19,31,.17)');
+    if(pattern%4===1)for(let t=6;t<17+pattern;t+=4)rect(left,y+t,w,2,shade);
+    if(lit||pattern===6){
+      rect(left+2,y+33,w*.25,18,shade);rect(x+35,y+42,w*.35,9,shade);
+    }
+    rect(left,y+5,w,5,shade);rect(left,y+5,2,46,shade);
+    rect(x+31,y+5,2,46,stone?'#745951':'#34475c');rect(x+33,y+6,1,45,shine);
+    rect(x,y+52,64,3,stone?'#eed3b8':'#a4bcc0');rect(x,y+55,64,3,shade);
+    if(stone){rect(x,y,1,52,shade);rect(x+1,y,1,52,shine)}
+    else rect(left+w-2,y+5,2,46,shine);
   }
-  const map=new T.CanvasTexture(c);map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;
+  const map=new T.CanvasTexture(c);map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
   return new T.MeshToonMaterial({map,side:T.DoubleSide});
 }

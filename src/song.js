@@ -31,14 +31,56 @@ const track = (name) => tracks[name] || (tracks[name] = { state: 'none', el: nul
 const nudge = () => { const t = cur && tracks[cur]; if (t && t.el && t.el.paused && !document.hidden) { const p = t.el.play(); if (p && p.catch) p.catch(() => {}); } };
 for (const type of ['pointerdown', 'keydown', 'touchend']) addEventListener(type, nudge, { passive: true });
 
+// The main recording runs for nearly the entire visit. On roomy desktops keep
+// just that track on the mixer clock. This avoids the separate media decoder
+// clock drifting or starving while map cells upload. At 48 kHz it costs 74 MiB.
+// Keep the compressed element path on phones and for all occasional tracks.
+function bufferedTrack(ac, gain, buffer) {
+  let source = null, start = 0, offset = 0;
+  return {
+    get paused() { return !source; },
+    get currentTime() { return source ? (ac.currentTime - start) % buffer.duration : offset; },
+    play() {
+      if (source) return;
+      const node = ac.createBufferSource();
+      node.buffer = buffer; node.loop = true; node.connect(gain);
+      const now = ac.currentTime;
+      node.start(now, offset); start = now - offset; source = node;
+    },
+    pause() {
+      if (!source) return;
+      offset = this.currentTime;
+      source.stop(); source.disconnect(); source = null;
+    }
+  };
+}
+
 async function load(ac, out, name) {
   const t = track(name); t.state = 'loading';
   try {
     const r = await fetch(new URL(name + '.m4a', TRYING && BATTLE[name] ? TRY_DIR : DIR)); if (!r.ok) throw new Error('HTTP ' + r.status);
-    const el = new Audio(URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'audio/mp4' })));   // a blob can always be rewound, whatever the server supports
-    el.loop = true; el.preload = 'auto';
-    await new Promise((ok, no) => { el.addEventListener('canplay', ok, { once: true }); el.addEventListener('error', () => no(new Error('this browser cannot play it')), { once: true }); setTimeout(ok, 8000); el.load(); });   // some browsers say 'canplay' only after play()
-    const gain = ac.createGain(); gain.gain.value = 0; ac.createMediaElementSource(el).connect(gain); gain.connect(out);
+    const bytes = await r.arrayBuffer();
+    const gain = ac.createGain(); gain.gain.value = 0;
+    let el;
+    if (name === MAIN && ac.sampleRate <= 48000 && navigator.deviceMemory >= 8 &&
+        !matchMedia('(pointer: coarse)').matches && bytes.byteLength < 5000000) {
+      try { el = bufferedTrack(ac, gain, await ac.decodeAudioData(bytes.slice(0))); }
+      catch { /* Some browsers support AAC playback only through a media element. */ }
+    }
+    if (!el) {
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'audio/mp4' }));
+      try {
+        el = new Audio(url);
+        el.loop = true; el.preload = 'auto';
+        await new Promise((ok, no) => {
+          el.addEventListener('canplay', ok, { once: true });
+          el.addEventListener('error', () => no(new Error('this browser cannot play it')), { once: true });
+          setTimeout(ok, 8000); el.load();
+        });
+        ac.createMediaElementSource(el).connect(gain);
+      } catch (err) { URL.revokeObjectURL(url); throw err; }
+    }
+    gain.connect(out);
     t.el = el; t.gain = gain; t.state = 'ready';
   } catch (err) { t.state = 'failed'; t.again = now0 + RETRY; console.warn('[music] ' + name + ' is not available, the composed score plays instead:', err.message); }
 }
@@ -86,7 +128,7 @@ export function song(ac, out, want, now) {
   const boss = bossSongActive();                                                                   // a boss song (src/bossong.js) carries the fight
   if (boss) name = null;
   switchTo(name, now, fast);
-  if (cur) { const el = tracks[cur].el, from = ENTRY[cur] || 0; if (from && el.currentTime < from - 0.1 && !el.seeking) el.currentTime = from; if (el.paused) { const p = el.play(); if (p && p.catch) p.catch(() => { /* waits for the first key or click */ }); } }
+  if (cur && !document.hidden) { const el = tracks[cur].el, from = ENTRY[cur] || 0; if (from && el.currentTime < from - 0.1 && !el.seeking) el.currentTime = from; if (el.paused) { const p = el.play(); if (p && p.catch) p.catch(() => { /* waits for the first key or click */ }); } }
   for (const n in tracks) { const t = tracks[n]; if (n !== cur && t.pauseAt && now > t.pauseAt) { t.pauseAt = 0; t.el.pause(); } }   // goes on from the same bar next time
   return !!cur || boss;
 }

@@ -130,7 +130,6 @@ function walk(){
  }
 }
 function stopPlay(){
- visits.hide();
  playing=false;jump=vy=0;if(hero)hero.root.visible=false;
  document.body.classList.remove('playing','menu');$('dash').hidden=$('jump').hidden=true;$('play').textContent='Play';
 }
@@ -220,7 +219,7 @@ window.addEventListener('error',e=>{if(e.message){$('status').textContent=e.mess
 window.onresize=resize;resize();visit(focus);let last=0,nextPulse=0;
 function tick(ms){
  const dt=Math.min(.12,(ms-last)/1000);last=ms;
- if(playing&&document.body.classList.contains('menu')){visits.hide();requestAnimationFrame(tick);return}
+ if(playing&&document.body.classList.contains('menu')){requestAnimationFrame(tick);return}
  const f=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));
  const r=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
  const sprint=keys.has('shift'),speed=playing?(sprint?8.8:6):walking?6:90;

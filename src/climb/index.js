@@ -31,13 +31,22 @@ function step(dt, act, s, wx, wz, wm) {
   if (s.base === 'air' && v.y > 0 && !mover.now && solids.ceiling(p.x, p.z, p.y) - 1.65 < p.y) v.y = 0;                  // a roof overhead stops a jump
   if (ON_FEET[s.base]) { const f = solids.floor(p.x, p.z, p.y + 0.05); if (f > heightAt(p.x, p.z) + 0.5 && Math.abs(f - p.y) < 0.2) { const h = solids.floor(p.x + wx * 0.3, p.z + wz * 0.3, p.y + 0.6, 0.05); if (h - f > 0.12 && !(solids.at(p.x, p.z, f - 0.04) || f).tilt) s.moveMul *= 0.62; } }   // up a steep roof
   // Riders keep their hands on the reins. A carried object also prevents high climbs.
-  i.hands = !P.ride && !(s.climbCdT > 0) && !s.sliding; if (i.hands && carrying() && (G.sys.real || s.base === 'air' || mover.now === 'hang' || mover.now === 'wall')) { i.hands = false; if (mover.now === 'hang' || mover.now === 'wall') mover.stop(); }
+  i.hands = !P.ride && !(s.climbCdT > 0) && !s.sliding; if (i.hands && carrying() && (G.sys.real || s.base === 'glide' || s.base === 'air' || mover.now === 'hang' || mover.now === 'wall')) { i.hands = false; if (mover.now === 'hang' || mover.now === 'wall') mover.stop(); }
   i.walkUp = G.sys.real ? Math.max(0.4, P.shape?.r || 0) : 0;
   i.wx = wx; i.wz = wz; i.wm = wm; i.mx = act.moveX || 0; i.mz = act.moveZ || 0; i.base = s.base; i.vx = v.x; i.vz = v.z; i.vy = v.y; i.jump = !!act.jump; i.drop = !!act.drop; i.t = s.baseT; i.breath = s.exhausted ? 0 : P.stamina;
+  if (s.base === 'glide') {
+    if (!s.flyHit || !i.hands || i.drop || act.attack || i.breath <= 0) return false;
+    i.wx = s.flyNX; i.wz = s.flyNZ; i.wm = 1; i.jump = false;
+    i.walkUp = Math.max(.4, P.shape?.r || 0);
+  }
   body.x = p.x; body.y = p.y; body.z = p.z; body.yaw = P.yaw;
   const was = mover.now || giant.on;
   const r = (!mover.now && giant.step(dt, i, body)) || mover.step(dt, i, body); if (!r) return false;
-  if (!was && G.sys.real && mover.now === 'wall') say('Climbing · Forward to ascend · X to drop');
+  if (s.base === 'glide') {
+    s.active?.flap?.(0, 'ground');
+    s.flyHit = false; s.holdLatch = true; s.glideCdT = .3;
+  }
+  if (!was && mover.now === 'wall') say('Climbing · Forward to ascend · X to drop');
   if (!was) { P.sprinting = false; s.jumpBufT = 0; s.hop = 0; s.stowT = 0.001; P.action = null; }
   v.x = (body.x - p.x) / dt; v.y = (body.y - p.y) / dt; v.z = (body.z - p.z) / dt; p.x = body.x; p.y = body.y; p.z = body.z; P.yaw = body.yaw; P.fallStart = p.y;
   if (r.cost) { P.stamina = Math.max(0, P.stamina - r.cost * (s.costMul || 1)); }

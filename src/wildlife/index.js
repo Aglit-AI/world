@@ -18,7 +18,7 @@ import { asItem } from './materials.js';
 import { toonMat, addOutline, mergeGeometries } from '../toon.js';
 import { KINDS, KIND } from './kinds.js';
 import { makeKit, assemble, detail, sketch, paintMat } from './body.js';
-import { wake, call, sfx } from './voice.js';
+import { call, sfx } from './voice.js';
 import { SEED, asleepAt, herdOf, hi, hs, layout, memberOf, okSpot, placeAt, rng } from './herds.js';
 import { lend } from './wild/ways.js';
 import * as bond from './bond.js';
@@ -462,7 +462,6 @@ function aimPost(a, t) {
 const petName = () => { const q = pets.list()[pets.outNow()]; return q ? q.n : ''; };
 function usePost() {
   const a = post && post.ref; if (!a || !a.fig) return false;
-  wake();
   const t = clock(), k = a.k;
   if (a === pets.mineNow()) { a.joy = 1.6; hearts(a, 3); sfx('pet', a.x, a.z); call(k, a.x, a.z, a.baby ? 1.5 : 1.2, 0.6); journal.toggle(true); return true; }
   if (bond.isWild(a)) { const f = bond.offer(a); if (f) { meet(k); return bond.feed(a, f); } }
@@ -592,9 +591,6 @@ export function init(c) {
   const start = () => { for (const k of KINDS) k.met = journal.seen(k.id); build(); };
   on('game:start', start);
   on('mode:changed', e => { const m = e && typeof e === 'object' ? (e.mode || e.to) : e; if (m === 'title' || m === 'boot') clear(); });
-  const w = () => wake();
-  addEventListener('pointerdown', w, { passive: true });
-  addEventListener('keydown', w, { passive: true });
   if (G.mode && G.mode !== 'title' && G.mode !== 'boot' && G.player) start();
 }
 

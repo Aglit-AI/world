@@ -1,20 +1,32 @@
-# Real World preview
+# The World
 
-Choose Real World on the game title screen to explore Berkeley with your selected character and pet. Use the regular controls and M to find a place. This preview is single player and does not save campaign progress. The last position is stored in this browser per signed-in account, or shared by guest plays. It uses game coordinates only. Return to start resets the destination.
+Play starts at UC Berkeley with the selected character and companion. A link with `?start=latitude,longitude` opens at those coordinates instead, for example [Strawberry Creek](http://localhost:8799/?start=37.8733284,-122.2614577). The World is a single-player preview. It stores its last game coordinates in this browser per signed-in account, or shared by guests. A previous location away from spawn appears as Last visit in the map.
 
-Press M to see the [OpenStreetMap](https://www.openstreetmap.org/copyright) map and nearby major landmarks. Click a landmark or the map itself, or submit an address to [Photon](https://photon.komoot.io/). Choose the teleport button to confirm. A latitude, longitude pair works without transmitting the search text. Visible map tiles are fetched from OpenStreetMap while the map is open. The public address service is for moderate preview traffic. Coverage depends on mapped data. Test World opens the original game.
+M opens World Map first. The separate Dream Land tab lets you resume the adventure or choose a destination there. Switching tabs leaves the player in place until travel is confirmed. Walk up to a bench and press F or tap Sit. Use F, Stand up, movement or jump to leave.
+
+Press M to see the [OpenStreetMap](https://www.openstreetmap.org/copyright) map and nearby major landmarks. Click a landmark or the map itself, or submit an address to [Photon](https://photon.komoot.io/). Choose the teleport button to confirm. A latitude, longitude pair works without transmitting the search text. Visible map tiles are fetched from OpenStreetMap while the map is open. The public address service is for moderate preview traffic. Coverage depends on mapped data.
 
 The campus uses surveyed heights and automatically fitted World roofs and facades across about 850 by 800 metres. Nearby streets, building outlines and place names stream from [OpenFreeMap](https://openfreemap.org/) using OpenMapTiles and OpenStreetMap. Coverage and detail vary. Tile requests expose the viewed area to the providers.
 
 Elevation uses a rolling window of [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) from AWS. See [attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Missing heights fall back to the campus edge. The projection recenters around distant destinations. Oceans, missing elevation and polar regions have limited coverage.
 
-The clock uses the map location's NWS time zone, initially Pacific time. [NWS](https://www.weather.gov/documentation/services-web-api) receives the simulated map coordinates and supplies an hourly forecast at most every 15 minutes while stationary, with retries after failures. Conditions map to the closest existing game effects. Outside coverage or offline, weather falls back to game simulation and the clock estimates the time offset from longitude.
+The clock uses the destination's time zone when available and otherwise estimates the offset from longitude. [NWS](https://www.weather.gov/documentation/services-web-api) receives the simulated map coordinates for a US hourly forecast. The game maps conditions to its nearest visual effect. Missing or pending forecasts use a dry sky. Dream Land's weather, altitude snow and drifting particles stay in the adventure.
 
-For Real World only, holding forward into a tall wall starts a climb. Look for the climbing cue. Map navigation supports drag, wheel, two-finger pinch, coordinate entry and named waypoints.
+The sky uses UTC, the in-game coordinates, [sidereal time](https://aa.usno.navy.mil/faq/GAST) and low-precision solar and lunar terms from Meeus, *Astronomical Algorithms*. The Moon's illuminated side faces the Sun. Both discs are enlarged for readability. Clouds and visibility are artistic approximations. The lazy-loaded bright-star table contains the 1,263 entries brighter than magnitude 4.8 in the [ESA Hipparcos catalogue, 1997, I/239/hip_main](https://vizier.cfa.harvard.edu/viz-bin/VizieR?-source=I%2F239%2Fhip_main). Columns are J2000 right ascension and declination in degrees, visual magnitude and B−V colour. Catalogue proper motions advance the coordinates from epoch 1991.25 to 2000. This work has made use of the VizieR catalogue access tool, CDS, Strasbourg, France.
+
+Mapped stream distance drives animated currents. Lines and crossings follow the terrain grid. School grounds, sports markings and architecture are inferred from the same parcel data for primary and supplemental buildings. Where available, [USGS imagery](https://www.usgs.gov/programs/national-geospatial-program/national-map) supplies additional evidence of roof colour and greenery. The US reader can use cached map tiles when an imagery export times out.
+
+In The World, holding forward into a tall wall starts a climb. Look for the climbing cue. Map navigation supports drag, wheel, two-finger pinch, coordinate entry and named waypoints.
 
 Nearby characters can quote an introductory sentence from [Wikipedia](https://en.wikipedia.org/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), linked in dialogue, or mention a species from aggregated [iNaturalist](https://www.inaturalist.org/) research-grade observations within 6 km for the current month across years. Queries use rounded game coordinates. The short ambient bird and insect effects are generated interpretations, not recordings of the named species. Plant and animal models remain stylized.
 
 The separate building editor lives at /src/berkeley/index.html. With esbuild on PATH, run `python3 tools/berkeley-offline.py Berkeley-Builder.html` to package the local sample. Streaming requires internet access.
+
+## Map coverage
+
+Map coverage in M compares nearby outlines from [OpenStreetMap](https://www.openstreetmap.org/copyright) and [Overture Maps Foundation](https://docs.overturemaps.org/attribution/) with the current scene within 180 metres. Sources overlap and can share the same underlying data. A high match rate means the available footprints are represented. It cannot establish that the source surveyed every structure or that the facades are accurate. The other rows separate available heights, architecture, roof shapes and material evidence. Map attributes arrive from bounded Overpass requests, with nearby Overture building tiles fetched by byte range where available. A failed request or a missing tag leaves a gap in this evidence.
+
+The generator retains mapped structures down to 1 m². It can keep even smaller supports where multiple posts meet a raised slab. It groups colonnades, steps and roof bands by footprint, height and use. A shared terrain height keeps those parts together. The same geometry supports climbing. Doors, steps, relief, grain and window positions are estimates unless a survey supplies them. Architectural forms follow per-building tags where available, then local context. Coverage differs even within a city.
 
 ## Data and credits
 

@@ -179,7 +179,7 @@ export function update(dt) {
   if (!ready || !G.env) return;
   const env = G.env, h = G.time.hours, live = G.mode !== 'boot';
   if (!live) return;
-  if (G.sys.real?.climate.weather) leading = false;
+  if (G.sys.real) leading = false;
   else if (env.biome) drive(env);
   wx.leading = leading;
   const m = env.mix; if (!m) return;                                    // the picture's amounts (daylight/): never the name
@@ -187,7 +187,13 @@ export function update(dt) {
   const rainNow = m.rain * (leading ? 0.55 + 0.45 * wx.intensity : 1) * (outdoors ? 1 : 0);
   wx.rain = damp(wx.rain, rainNow, 0.6, dt);
   wx.snow = damp(wx.snow, m.snow, 0.6, dt);
-  const clear = m.clear;
+  if (G.sys.real) {
+    // Dream Land petals and evening motes read as flakes in the Earth sky.
+    wx.golden = wx.petals = 0;
+    if (!m.snow) wx.snow = 0;
+    if (!m.rain) wx.rain = 0;
+  }
+  const clear = G.sys.real ? 0 : m.clear;
   const cloud = clamp01(1 - (env.wetness || 0) * 1.5);
   wx.golden = damp(wx.golden, clear * cloud * Math.max(hourNear(h, 18.2, 1.6), 0.6 * hourNear(h, 6.6, 1.0)), 0.5, dt);
   const day = clamp01((h - 6) / 0.6) * clamp01((19 - h) / 0.6);

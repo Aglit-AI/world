@@ -59,7 +59,6 @@ export function make(kind, choice, scene) {
       S.swV += (-150 * S.sw - 9 * S.swV) * dt; S.sw = clamp(S.sw + S.swV * dt, -0.3, 0.3); S.sq = damp(S.sq, want, 22, dt); S.x = damp(S.x, fwd, 26, dt); S.lift = damp(S.lift, lift, 40, dt);
       fig.root.position.set(st.x, st.y + 0.015, st.z); fig.root.rotation.set(0, st.yaw + spin, 0); fig.root.scale.setScalar(size * big); fig.squash(clamp(S.sq + S.sw, 0.36, 1.6));
       const b = fig.body; b.position.set(0, S.lift / size, S.x / size); b.rotation.x = damp(b.rotation.x, pitch, 18, dt); b.rotation.z = damp(b.rotation.z, roll + st.turn * -0.04 * gait, 14, dt);
-      const q = fig.dropAt; fig.drop.position.set(q[0], q[1] - S.sw * 0.25 + Math.sin(S.t * 2.2) * 0.018, q[2]);
       const high = st.y - st.ground; fig.shadow.visible = st.state !== 'swim' && st.state !== 'climb' && high < 9; fig.shadow.position.y = 0.02 - high / size; fig.shadow.scale.setScalar(Math.max(0.35, 1 - 0.4 * S.lift - high * 0.08));
       S.blink -= dt; if (S.blink < -0.13) S.blink = 1.8 + Math.random() * 4; fig.setMood(mood === 'calm' && S.blink < 0 ? 'blink' : mood); fig.glow(Math.min(1, st.night * 2.2));
     },

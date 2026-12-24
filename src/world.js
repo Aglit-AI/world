@@ -16,7 +16,6 @@ import {
   WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, QUEST_OBJECTS, STRUCTURES,
 } from './data.js';
 import * as stage from './anime/env/stage.js';
-import { raise as raiseCafe } from './cafe/raise.js';
 import * as daylight from './daylight/index.js';      // the hour and weather to show: always on the way, never jumping
 import * as feet from './daylight/feet.js';
 import { advance } from './daylight/clock.js';
@@ -26,6 +25,7 @@ import * as CLIMB from './climb/index.js';
 import { YARDS, HALF as YARD, inYard } from './hours/yards.js';
 import { LIBRARY, LIBRARY_ROWS } from './rachel/who.js';
 import { raise as raiseChapel } from './chapel/raise.js';
+import { raise as raiseCafe } from './cafe/raise.js';
 import { WALLS, FENCES, HEDGES, TREES, BEDS, POSTS, STRINGS, GATES, THINGS } from './lanternrest.js';
 import { SITE as VIK, SOLIDS as VIK_SOLIDS, at as vikAt } from './vik/who.js';
 import {
@@ -1058,6 +1058,7 @@ function updateWeather(dt, playing) {
 
   // particles: fade the old kind out, swap, fade the new one in
   let want = null, much = 0.004; for (const k in FALLS) if (m[k] > much) { much = m[k]; want = FALLS[k]; }
+  if (local && wxType !== want) wxK = 0;
   if (wxType !== want) {
     wxK = Math.max(0, wxK - dt * 0.25);
     if (wxK <= 0) {
@@ -1084,6 +1085,7 @@ function updateWeather(dt, playing) {
   }
 
   // lightning
+  if (local && local !== 'storm') { flashT = 9; lightningT = 6; }
   flashT += dt;
   if (m.storm > 0.6 && playing) {
     lightningT -= dt;
@@ -1170,6 +1172,7 @@ function paintedWorld(dt, hours) {
   const title = G.mode === 'title' || G.mode === 'boot', home = G.sys.home, p = title ? PAINT_TITLE : home && home.tending ? home.focus : G.player.pos;   // while tending, light and shadows follow the view
   paintT -= dt;
   if (paintT <= 0) { paintT = 0.25; biomeWeights(p.x, p.z, PAINT.weights); }
+  PAINT.astronomy = title ? null : G.sys.real?.sky;
   PAINT.hours = hours; PAINT.flash = flash; PAINT.windX = G.env.windX; PAINT.windZ = G.env.windZ; PAINT.focus = p;
   PAINT.relit = G.quests && G.quests.flags && G.quests.flags.star_relit ? 1 : 0;
   // soft contact shade under whoever stands on the ground nearby
@@ -1180,11 +1183,16 @@ const shownHours = () => (G.env.show && G.env.show.hours !== null && G.env.show.
 const PAINT_TITLE = { x: WORLD.titleCam.x, y: VILLAGE.groundY, z: WORLD.titleCam.z };
 
 function updateSky(dt) {
-  const env = G.env, hours = daylight.hour(shownHours(), dt);      // glides when somebody turned the clock
-  sampleSky(hours);
+  const env = G.env, hours = G.sys.real ? G.time.hours : daylight.hour(shownHours(), dt);      // glides when somebody turned the clock
+  const localSky = G.sys.real?.sky;
+  sampleSky(localSky?.paintHour ?? hours);
   celestial(hours);
+  if (localSky) {
+    sunDir.fromArray(localSky.sun);
+    moonDir.fromArray(localSky.moon);
+  }
   const overcast = clamp01((1 - lightMul) / 0.42);
-  const night = sky.stars;
+  const night = localSky?.night ?? sky.stars;
   env.night = night; U.night.value = night;
   env.light = sky.light * lightMul;
   paintedWorld(dt, hours);
@@ -2004,7 +2012,7 @@ function signTexture(text, w, h) {
   });
 }
 /** Where each kind of house carries its name: [lx, y, lz out of the front wall, width, 'arm' (sticks out over the lane) | 'flat'] */
-const SIGN_AT = { library: [0, 2.82, 0.63, 2.5, 'flat'], vik: [0, 4.3, 0.35, 3.1, 'flat'], cafe: [0, 3.52, 0.5, 2.7, 'flat'], hall: [0, 4.35, 0.86, 4.4, 'flat'], inn: [1.75, 3.25, 0.1, 2.0, 'arm'], smithy: [0, 2.36, 3.05, 3.0, 'flat'], tower: [0, 3.62, 0.34, 3.4, 'flat'], watchpost: [-1.45, 2.5, 0.42, 1.7, 'flat'] };
+const SIGN_AT = { library: [0, 2.82, 0.63, 2.5, 'flat'], cafe: [0, 3.52, 0.5, 2.7, 'flat'], vik: [0, 4.3, 0.35, 3.1, 'flat'], hall: [0, 4.35, 0.86, 4.4, 'flat'], inn: [1.75, 3.25, 0.1, 2.0, 'arm'], smithy: [0, 2.36, 3.05, 3.0, 'flat'], tower: [0, 3.62, 0.34, 3.4, 'flat'], watchpost: [-1.45, 2.5, 0.42, 1.7, 'flat'] };
 function addSign(site, b, y) {
   const at = SIGN_AT[b.kind]; if (!at) return;
   const [lx, ly, out, wide, how] = at, front = b.kind === 'tower' ? b.w / 2 - 0.55 : b.kind === 'watchpost' ? (b.w - 1.4) / 2 : (b.d - 0.9) / 2, arm = how === 'arm', h = arm ? 0.5 : 0.5;
@@ -3529,7 +3537,16 @@ export function init(ctx) {
   step('first update', () => { tick(0); });
 }
 
+let earthSky = false;
 function tick(dt) {
+  // A weather fade belongs to one world only. Clear the last visible
+  // particle batch and flash on both entry and exit, including fast travel.
+  if (earthSky !== !!G.sys.real) {
+    earthSky = !!G.sys.real;
+    daylight.snap(); paintT = 0;
+    wxK = flash = 0; wxType = null;
+    flashT = 9; lightningT = 6;
+  }
   const mode = G.mode, playing = mode === 'play' || mode === 'dialogue' || mode === 'dead';
   U.time.value += dt;
   updateClock(dt);

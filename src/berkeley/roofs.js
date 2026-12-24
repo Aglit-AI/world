@@ -1,5 +1,6 @@
 import {canopy} from './canopy.js';
-import {createStore,round} from '../climb/solids.js';
+import {createStore,round,box} from '../climb/solids.js';
+import {addBench} from '../benches.js';
 import {coffeePart} from './coffee.js';
 import { KITDATA,model } from '../anime/env/kit.js';
 import { foliageMat } from '../anime/look/cohesion.js';
@@ -172,6 +173,15 @@ export async function roofBuilder(fetchAsset,inside,offset){
     }
     for(const [name,rows] of batches){
       const pieces=parts.get(name);
+      if(offset&&name==='bench'){
+        const store=parent.userData.climb??=createStore();
+        for(const [matrix] of rows){
+          addBench(parent,matrix,offset);
+          const e=matrix.elements;
+          store.add(box(offset.x+e[12],offset.z+e[14],1.39*Math.hypot(e[0],e[2]),.26*Math.hypot(e[8],e[10]),
+            Math.atan2(-e[2],e[0]),offset.y+e[13]-.12,offset.y+e[13]+.52*e[5],'thing'));
+        }
+      }
       if(pieces[0].lods){foliage.add(parent,name,rows,pieces,paint);continue}
       for(const {geo,material,slot,leaves} of pieces){
       const mesh=new T.InstancedMesh(geo,material,rows.length);

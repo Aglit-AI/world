@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { G, on, emit, grant, removeItem, itemCount, heightAt } from '../core.js';
 import { ITEMS } from '../data.js';
 import { addObstacle, removeObstacle } from '../world.js';
+import { addBench } from '../benches.js';
 import { heal } from '../combat.js';
 import * as stage from '../anime/env/stage.js';
 import { DECK, FOUND, PROJECTS, VIL, mendCost, onDeck, placeProblem, wallRuns, works } from './rules.js';
@@ -100,6 +101,7 @@ function dress(s, v) {
     const y = heightAt(b.x, b.z), auto = PROJECTS[b.k].auto, g = b.done ? auto ? M.spread(v, b.k) : M.building(b, y) : M.site(b), q = { b, key, g, handles: [] };
     if (!(b.done && auto)) { const [x, z] = auto ? autoSite(v, b) : [b.x, b.z]; g.position.set(x, heightAt(x, z), z); g.rotation.y = auto ? Math.atan2(v.x - x, v.z - z) : b.w; if (b.hurt) { g.rotation.order = 'YXZ'; g.rotation.z = 0.07; g.rotation.x = -0.04; g.position.y -= 0.12; } }
     g.traverse((n) => { n.userData.noOutline = true; }); s.group.add(g); g.updateMatrixWorld(true); q.handles = solids(v, b).map(([x, z, r]) => addObstacle({ x, z, r, h: 0.3 })); s.parts.set(b.n, q);
+    if (g.userData.bench) addBench(g, g.userData.bench.premultiply(g.matrixWorld));
   }
   for (const [n, q] of s.parts) if (!keep.has(n)) { undress(q); s.parts.delete(n); }
   clearLawn(ctx.renderer, [{ x: v.x, z: v.z, r: 1.6 }, ...v.b.filter((b) => b.done && !PROJECTS[b.k].auto && b.k !== 'landing').map((b) => ({ x: b.x, z: b.z, r: PROJECTS[b.k].r * 0.95 })), ...[...s.parts.values()].flatMap((q) => q.g.userData.bare || [])]);

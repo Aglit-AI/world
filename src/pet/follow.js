@@ -87,7 +87,6 @@ export function makeCompanion(look, host, { scene, mine = false } = {}) {
       if (s.spin > 0) s.spin = Math.max(0, s.spin - dt * 1.5); const turn = s.spin * s.spin * (3 - 2 * s.spin) * TAU;
       root.position.set(s.x, s.y + 0.015 + (s.bob || 0) + (onWater ? Math.sin(s.clock * 2.1) * 0.035 : 0), s.z); root.rotation.y = s.yaw + turn; root.scale.setScalar(SCALE * size * Math.max(0.02, p)); fig.squash(Math.max(0.6, s.sq + s.swell));
       const up = (lift + s.jump) / (SCALE * size); fig.body.position.y = up; fig.body.rotation.x = (s.lean || 0) - Math.min(0.12, run * 0.012); fig.body.rotation.z = s.roll || 0;
-      const q = fig.dropAt; fig.drop.position.set(q[0], q[1] - s.swell * 0.25 + Math.sin(s.clock * 2.2) * 0.018 + (gait ? -0.05 * Math.sin(s.phase * TAU) : 0), q[2]);
       const high = s.y - rest(s.x, s.z); fig.shadow.visible = high < 1.2 && !onWater; fig.shadow.scale.setScalar(Math.max(0.35, 1 - 0.55 * up));
       // ---- the face
       s.moodT -= dt; if (s.moodT <= 0 && s.mood !== 'calm' && !(asleep && s.idle > 1)) s.mood = 'calm'; s.blink -= dt; if (s.blink < -0.13) s.blink = 1.8 + Math.random() * 4; if (mine && !posing && s.mood === 'calm' && s.idle > (G.env.night > 0.5 ? 14 : 45)) { s.mood = 'sleep'; s.moodT = 1; }

@@ -1,4 +1,5 @@
 import { loadoutLock } from './loadout.js';
+import { nearbyBench, benchPrompt } from './benches.js';
 // =============================================================================
 // Lumenreach: Shards of the Hollow Sky — quests.js
 // Quest state machine, NPC entities, dialogue runner, landmark interactions
@@ -532,7 +533,6 @@ function refreshMarkers() {
     }
   }
 }
-let lateCd = 1;
 /** They look first, then turn on the spot with real steps (anime/look/turnsteps.js): never faster than feet can follow, easing in and out. */
 function turnNpc(npc, want, looks, dt) {
   const h = npc.humanoid, d = angleDelta(npc.yaw, want), far = Math.abs(d);
@@ -543,6 +543,7 @@ function turnNpc(npc, want, looks, dt) {
   npc._turnV = v + Math.max(-9 * dt, Math.min(9 * dt, go - v));
   npc.yaw += npc._turnV * dt; h.root.rotation.y = npc.yaw;
 }
+let lateCd = 1;
 function updateNpcs(dt) {
   const p = G.player.pos, list = G.npcs;
   if (npcBuildCd > 0) npcBuildCd -= dt;
@@ -1757,6 +1758,7 @@ function updatePickups(dt) {
 function rebuildNear() {
   near.length = 0;
   autos.length = 0;
+  nearbyBench();
   const list = G.interactables, p = G.player.pos, r2 = NEAR_RADIUS * NEAR_RADIUS;
   for (let i = 0; i < list.length; i++) {
     const it = list[i];
@@ -1770,9 +1772,11 @@ function rebuildNear() {
 /** G.focus = nearest enabled interactable in reach, preferring what the hero faces. */
 function pickFocus() {
   const p = G.player.pos, yaw = G.player.yaw;
+  const bench = benchPrompt();
+  if (G.player.seat?.bench) { G.focus = bench; return; }
   let best = null, bs = 1e9;
-  for (let i = 0; i < near.length; i++) {
-    const it = near[i];
+  for (let i = 0; i < near.length + (bench ? 1 : 0); i++) {
+    const it = i === near.length ? bench : near[i];
     if (!it.enabled) continue;
     const dx = it.x - p.x, dz = it.z - p.z, d = Math.hypot(dx, dz);
     if (d > C.INTERACT_RANGE + it.radius || Math.abs(it.y - p.y) > 3.6) continue;

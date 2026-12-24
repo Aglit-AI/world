@@ -1,3 +1,6 @@
+import {coveragePanel} from './coverage.js';
+import {projection} from './projection.js';
+import {account} from '../account.js';
 // Only visible map tiles are requested. Address lookup is explicit, never per keystroke.
 const rad=Math.PI/180;
 function project(lat,lon){
@@ -7,28 +10,53 @@ function project(lat,lon){
 function coords(x,y){
   return [Math.atan(Math.sinh(Math.PI*(1-2*y)))/rad,((x%1+1)%1)*360-180];
 }
+export const locationKey=()=> 'world.location.v1.'+(account.state==='in'&&account.who?'account.'+account.who:'guest');
+export function savedPosition(){
+  try{
+    const pos=JSON.parse(localStorage.getItem(locationKey()));
+    if(pos&&Number.isFinite(pos.lat)&&Number.isFinite(pos.lon)&&Math.abs(pos.lat)<=85&&Math.abs(pos.lon)<=180)return pos;
+  }catch{} // Browsing with storage disabled.
+}
+// Opening the map must not create a district, move the player or leave their room.
+export function preview(body,launch){
+  const frame=projection(),pos=savedPosition();
+  const start=pos?frame.position(pos.lat,pos.lon):[0,0];
+  const names=pos?[]:[['Starting point',...start,true]];
+  if(pos)names.unshift([typeof pos.name==='string'&&pos.name.trim()?pos.name.slice(0,180):'Last visit',...start,true]);
+  return atlas(body,null,frame,start,names,null,null,{launch,pos});
+}
 let lastRequest=0;
-export function atlas(body,close,frame,[px,pz],names,go,home){
+export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,previous){
   body.innerHTML=`<section class="map atlas">
     <div class="map-view">
       <div class="atlas-tiles"></div><div class="atlas-pins"></div>
       <div class="atlas-nav"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button aria-label="Center on player">◎</button></div>
+      <div class="atlas-trip" hidden>
+        <div class="atlas-destination" role="status"></div>
+        <button class="btn gold atlas-travel" type="button">Travel</button>
+        <button class="atlas-cancel" type="button" aria-label="Clear destination">×</button>
+      </div>
       <a class="atlas-credit" target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
     </div>
     <div class="map-side">
       <form><input type="search" aria-label="Address or place" placeholder="Search worldwide" maxlength="180"><button type="submit" class="btn gold">Search</button></form>
-      <button class="btn atlas-home">Return to start</button>
       <div class="atlas-status" role="status"></div>
       <div class="atlas-list scroll"></div>
-      <small>MLIT PLATEAU (modified) · Photon · OpenFreeMap · OpenMapTiles · USGS · Mapzen · NWS</small>
+      <details class="atlas-coverage"><summary>Map coverage · 180 m around you</summary><div></div></details>
+      <small><a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">© Overture Maps Foundation</a> · MLIT PLATEAU (modified) · Photon · OpenFreeMap · OpenMapTiles · USGS 3DEP / The National Map · IGN France BD ORTHO · GSI Japan seamless aerial imagery (modified) · Mapzen · NWS · GTFS via MobilityData</small>
     </div>
   </section>`;
   const $=s=>body.querySelector(s),view=$('.map-view'),tiles=$('.atlas-tiles'),pins=$('.atlas-pins'),status=$('.atlas-status'),list=$('.atlas-list'),input=$('input');
+  if(preview){
+    $('.atlas-coverage').remove();
+    $('.map-side>small').textContent='Address search by Photon';
+    $('.atlas-nav button:last-child').setAttribute('aria-label','Center on starting point');
+  }else coveragePanel($('.atlas-coverage'),readCoverage);
   const me=project(...frame.coords(px,pz)),images=new Map();
   // A street can have dozens of labelled segments, and a campus site may
   // be present in both layers. Keep a single nearby result per named place.
   const locations=new Map();
-  const near=names.map(([name,x,z,major])=>({name,major,d:Math.hypot(x-px,z-pz),loc:frame.coords(x,z)})).sort((a,b)=>a.d-b.d).filter(p=>{
+  const near=names.map(([name,x,z,major,type,title])=>({name,major,title,d:Math.hypot(x-px,z-pz),loc:frame.coords(x,z)})).sort((a,b)=>a.d-b.d).filter(p=>{
     const key=p.name.trim().toLowerCase();
     const matches=locations.get(key)||[];
     if(matches.some(q=>Math.hypot(q.loc[0]-p.loc[0],q.loc[1]-p.loc[1])<.0015))return false;
@@ -45,25 +73,38 @@ export function atlas(body,close,frame,[px,pz],names,go,home){
   if(!waypoints.length)waypoints.push(...near.slice(0,10));
   let cx=me[0],cy=me[1],zoom=16,selected=null,drag,request;
   const size=()=>256*2**zoom;
-  const point=(x,y)=>[view.clientWidth/2+(x-cx-Math.round(x-cx))*size(),view.clientHeight/2+(y-cy)*size()];
-  function option(item,travel=false){
+  const markers=new Map(),positions=new WeakMap();
+  const trip=$('.atlas-trip'),travel=$('.atlas-travel'),title=$('.atlas-destination');
+  function cancelSearch(){request?.abort();request=null}
+  function option(item){
     const button=document.createElement('button');
-    button.textContent=(travel?'Teleport to ':'')+item.name;
-    button.className=travel?'btn gold':'atlas-option';
-    if(!travel&&Number.isFinite(item.d)){
+    button.textContent=item.name;
+    button.className='atlas-option';
+    if(Number.isFinite(item.d)){
       const label=document.createElement('small');
       label.textContent=item.d>999?(item.d/1000).toFixed(1)+' km':Math.round(item.d)+' m';
       button.append(label);
     }
-    button.onclick=()=>{if(travel){close();go(...item.loc,item.title||item.name,false,undefined,item.region)}else select(item)};
+    button.onclick=()=>select(item);
     return button;
   }
   function select(item){
+    cancelSearch();input.blur();
     selected=item;[cx,cy]=project(...item.loc);zoom=Math.max(16,zoom);
-    status.replaceChildren(option(item,true));draw();
+    if(status.textContent==='Looking up address…')status.textContent='';
+    title.textContent=item.name;title.title=item.name;
+    travel.setAttribute('aria-label','Travel to '+item.name);
+    trip.hidden=false;draw();
   }
+  $('.atlas-cancel').onclick=()=>{selected=null;trip.hidden=true;draw()};
+  travel.onclick=()=>{
+    const item=selected;
+    if(!item||travel.disabled)return;
+    if(preview){preview.launch(travel,item);return}
+    close();go(...item.loc,item.title||item.name,!!item.resume,item.yaw,item.region);
+  };
   function results(items,title){
-    selected=null;status.textContent=title;
+    selected=null;trip.hidden=true;status.textContent=title;
     list.replaceChildren(...items.slice(0,30).map(item=>option(item)));list.scrollTop=0;
     draw();
   }
@@ -83,21 +124,30 @@ export function atlas(body,close,frame,[px,pz],names,go,home){
       img.style.transform='translate('+(i*tile-ox)+'px,'+(j*tile-oy)+'px)';
     }
     for(const [k,img] of images)if(!wanted.has(k)){img.remove();images.delete(k)}
-    pins.replaceChildren();
-    const placed=[];
+    const placed=[],active=new Set();
     function pin(pos,label,kind,item){
-      const [x,y]=point(...pos);
-      if(x<0||y<0||x>w||y>h||kind==='waypoint'&&placed.some(p=>Math.hypot(p[0]-x,p[1]-y)<36))return;
+      const x=w/2+(pos[0]-cx-Math.round(pos[0]-cx))*size(),y=h/2+(pos[1]-cy)*size();
+      if(x<0||y<0||x>w||y>h||kind==='waypoint'&&placed.some(p=>Math.hypot(p[0]-x,p[1]-y)<44))return;
       placed.push([x,y]);
-      const el=document.createElement(item?'button':'span');
-      el.className='atlas-pin '+kind;el.title=label;el.setAttribute('aria-label',label);
+      const key=kind==='waypoint'?item:kind;
+      active.add(key);
+      let el=markers.get(key);
+      if(!el){
+        el=document.createElement(item?'button':'span');
+        el.className='atlas-pin '+kind;
+        if(item)el.onclick=()=>{if(kind!=='chosen')select(item)};
+        markers.set(key,el);pins.append(el);
+      }
+      if(el.title!==label){el.title=label;el.setAttribute('aria-label',label)}
       el.style.left=x+'px';el.style.top=y+'px';
-      if(item)el.onclick=()=>select(item);
-      pins.append(el);
     }
     if(selected)pin(project(...selected.loc),selected.name,'chosen',selected);
-    pin(me,'You','player');
-    for(const item of waypoints)pin(project(...item.loc),item.name,'waypoint',item);
+    if(!preview)pin(me,'You','player');
+    for(const item of waypoints){
+      if(!positions.has(item))positions.set(item,project(...item.loc));
+      pin(positions.get(item),item.name,'waypoint',item);
+    }
+    for(const [key,el] of markers)if(!active.has(key)){el.remove();markers.delete(key)}
   }
   const nav=body.querySelectorAll('.atlas-nav button');
   let queued=false;
@@ -112,8 +162,7 @@ export function atlas(body,close,frame,[px,pz],names,go,home){
     const r=view.getBoundingClientRect();return [e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2];
   }
   nav[0].onclick=()=>scale(1);nav[1].onclick=()=>scale(-1);
-  nav[2].onclick=()=>{[cx,cy]=me;zoom=16;results(waypoints,'Nearby waypoints')};
-  $('.atlas-home').onclick=()=>{close();home()};
+  nav[2].onclick=()=>{[cx,cy]=me;zoom=16;input.value='';local()};
   view.onwheel=e=>{
     e.preventDefault();e.stopPropagation();
     const pixels=e.deltaY*(e.deltaMode?16:1);
@@ -126,10 +175,10 @@ export function atlas(body,close,frame,[px,pz],names,go,home){
     return {x:(x+u)/2,y:(y+v)/2,d:Math.max(1,Math.hypot(u-x,v-y))};
   }
   view.onpointerdown=e=>{
-    if(e.target.closest('button,a'))return;
+    if(e.target.closest('.atlas-nav,.atlas-trip,a'))return;
     view.setPointerCapture(e.pointerId);pointers.set(e.pointerId,relative(e));
     if(pointers.size===2){pinch=pair();drag=null;return}
-    drag={x:e.clientX,y:e.clientY,cx,cy};
+    drag={x:e.clientX,y:e.clientY,cx,cy,pin:e.target.closest('button.atlas-pin')};
   };
   view.onpointermove=e=>{
     if(!pointers.has(e.pointerId))return;
@@ -147,6 +196,7 @@ export function atlas(body,close,frame,[px,pz],names,go,home){
     if(pinch){pinch=drag=null;return}
     if(!drag||!e.isPrimary)return;
     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6){
+      if(drag.pin){const pin=drag.pin;drag=null;pin.click();return}
       const rect=view.getBoundingClientRect();
       const loc=coords(cx+(e.clientX-rect.left-rect.width/2)/size(),cy+(e.clientY-rect.top-rect.height/2)/size());
       select({loc,name:loc.map(n=>n.toFixed(5)).join(', ')});
@@ -154,15 +204,31 @@ export function atlas(body,close,frame,[px,pz],names,go,home){
     drag=null;
   };
   function local(){
-    request?.abort();
+    cancelSearch();
     const text=input.value.trim().toLowerCase();
+    if(preview&&!text){
+      const pos=preview.pos;
+      const start={...near[0],home:!pos,resume:!!pos,yaw:pos?.yaw};
+      results([], '');select(start);
+      const hint=document.createElement('p');
+      hint.textContent='Search for an address or tap the map to choose where to travel.';
+      list.append(hint);
+      return;
+    }
     results(text?near.filter(p=>p.name.toLowerCase().includes(text)):waypoints,text?'Press Search for worldwide results':'Nearby waypoints');
+    if(!text&&previous){
+      const {lat,lon,yaw,name}=previous;
+      const entry=option({loc:[lat,lon],name:name||'Previous location',resume:true,yaw});
+      entry.textContent='Last visit · '+(name||lat.toFixed(4)+', '+lon.toFixed(4));
+      list.prepend(entry);
+    }
   }
   input.oninput=local;
   input.onkeydown=e=>{if(e.key!=='Escape')e.stopPropagation()};
   $('form').onsubmit=async e=>{
     e.preventDefault();const q=input.value.trim();
     if(!q)return local();
+    input.blur();cancelSearch();trip.hidden=true;selected=null;draw();
     const exact=locations.get(q.toLowerCase())||[];
     if(exact.length)results(exact,'Nearby matches');
     const loc=q.split(',').map(Number);
@@ -187,6 +253,7 @@ export function atlas(body,close,frame,[px,pz],names,go,home){
     }catch{if(exact.length&&request===current)results(exact,'Nearby matches');else if(request===current&&input.value.trim()===q)status.textContent='Address search unavailable. Tap the map to drop a pin.'}
     finally{clearTimeout(timer)}
   };
-  const observer=new ResizeObserver(()=>{if(view.isConnected)draw();else observer.disconnect()});
+  const observer=new ResizeObserver(()=>{if(view.isConnected)draw();else {observer.disconnect();request?.abort()}});
   observer.observe(view);local();
+  return ()=>{observer.disconnect();cancelSearch()};
 }

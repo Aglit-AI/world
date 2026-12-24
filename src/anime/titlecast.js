@@ -64,7 +64,9 @@ export function update(dt) {
   const dist = Math.max(split ? 4.35 : 6.45, 2.6 / (2 * half * width));
   const g = heightAt(c.x, c.z), side = split ? half * dist * camera.aspect * 0.45 : 0;
   const cx = c.x + 0.42 - side, cz = c.z + dist, cy = Math.max(g + 1.3, heightAt(cx, cz) + 0.5);
-  const lx = cx, ly = g + (split ? 0.92 : 0.92 - half * dist * 0.13), lz = c.z;
+  const short = Math.min(1, Math.max(0, (1.66 - (titlepick.previewHeight() || 1.8)) / .4));
+  const drop = Math.min(.66, Math.max(0, (965 - innerHeight) / 450)) * short;
+  const lx = cx, ly = g + (split ? 0.92 : 0.92 - half * dist * 0.13 - drop), lz = c.z;
   camera.position.set(cx, cy, cz); camera.lookAt(lx, ly, lz);
   if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const l = Math.hypot(lx - cx, ly - cy, lz - cz) || 1, k = G.cam;

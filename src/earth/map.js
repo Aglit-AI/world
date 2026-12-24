@@ -96,7 +96,7 @@ const landName = (gate) => LANDS[gate.land]?.name || 'Dwamptopia';
 
 /** The map screen, straight on the whole world: what a Threadgate opens. */
 export function openWorld() { emit('menu:open', { menu: 'map' }); }
-export function mount(body, close) {
+export function mount(body, close, returnToDream) {
   const host = body.querySelector('.map-view'); if (!host) return;
   if (!document.getElementById('earth-map-css')) { const st = document.createElement('style'); st.id = 'earth-map-css'; st.textContent = CSS; document.head.append(st); }
   wide ||= sheet(W, 18); near ||= sheet(O, 7);
@@ -104,7 +104,8 @@ export function mount(body, close) {
   const view = el('div', 'earth-map'), cv = document.createElement('canvas'), tabs = el('div', 'earth-tabs'), zoom = el('div', 'earth-zoom'), card = el('div', 'earth-card'); card.hidden = true;
   const marks=host.querySelector('.map-marks');
   const center=el('button','btn sm','◎'); center.setAttribute('aria-label','Center on player');
-  const bWorld = el('button', 'btn sm', 'Whole world'), bIn = el('button', 'btn sm', '+'), bOut = el('button', 'btn sm', '−'); bIn.title = 'Zoom in'; bOut.title = 'Zoom out';
+  const bWorld = el('button', 'btn sm', 'Overview'), bIn = el('button', 'btn sm', '+'), bOut = el('button', 'btn sm', '−'); bIn.title = 'Zoom in'; bOut.title = 'Zoom out';
+  bIn.setAttribute('aria-label',bIn.title);bOut.setAttribute('aria-label',bOut.title);
   const segment=el('select','');
   segment.setAttribute('aria-label','Map region');
   segment.append(new Option('Regions',''));
@@ -122,6 +123,10 @@ export function mount(body, close) {
   const landmarks = PLACES.filter(q => !GATES.some(g => g.id === q.id || (g.land === q.land && g.name === q.name)))
     .map(q => ({ ...q, landmark: true })).sort((a,b) => a.name.localeCompare(b.name));
   function leave(q) {
+    if (G.sys.real) {
+      returnToDream?.();
+      if (G.sys.real || G.mode !== 'play') return;
+    }
     if (q.landmark) {
       // The Mend's pin is over open water. Land beside the closest arch instead.
       const arch = q.id === 'e_mend' ? stitch(Math.round(q.z / MEND.step)) : null;
@@ -129,7 +134,21 @@ export function mount(body, close) {
       if (G.sys.travel?.pick('at:' + x + ',' + z) === 'go') close();
     } else if ((q.lamp ? G.sys.travel?.pick(q.id) : travel(q)) === 'go') close();
   }
-  const goBtn = (q, text) => { const b = el('button', 'btn sm gold', text); b.onclick = () => leave(q); return b; };
+  const goBtn = q => {
+    const b=el('button','btn gold','Travel');
+    b.setAttribute('aria-label','Travel to '+q.name);
+    b.onclick=()=>leave(q);
+    return b;
+  };
+  // The preview and the campaign share these targets. In preview, restore
+  // the campaign before dispatching a waypoint to its travel controller.
+  marks.addEventListener('click', e=>{
+    const target=e.target.closest('.mk-lamp');
+    if(!target)return;
+    e.stopPropagation();
+    const lamp=destinations.get(target.dataset.arg);
+    if(lamp)focusGate(lamp);
+  });
   select.setAttribute('aria-label', 'Travel destination');
   select.append(el('option', '', 'Choose destination'));
   const groups=new Map();
@@ -169,7 +188,8 @@ export function mount(body, close) {
       else { V.x=0; V.z=0; V.s=Math.max(.32,Math.min(w,h)/1080); }
     }
     hold();
-
+    const name=el('b','',q.name);
+    card.replaceChildren(name,goBtn(q));card.hidden=false;
   }
   segment.onchange=()=>focusGate(GATES.find(q=>q.land===segment.value));
   select.onchange=()=>focusGate(destination());
@@ -179,24 +199,24 @@ export function mount(body, close) {
   for (const bar of [tabs, strip]) for (const event of ['pointerdown', 'click', 'dblclick', 'wheel']) {
     bar.addEventListener(event, (e) => e.stopPropagation());
   }
-  const V = { x: 0, z: 0, s: 0.1 }, p = G.player.pos, g = cv.getContext('2d'), ptrs = new Map(); let w = 1, h = 1, moved = 0, pinch = 0, last = 0;
-  let pending = 0, detail = null;
+  const V = { x: 0, z: 0, s: 0.1 }, p = G.sys.real?.returnPoint || G.player.pos, g = cv.getContext('2d'), ptrs = new Map(); let w = 1, h = 1, moved = 0, pinch = 0, last = 0;
+  let pending = 0, detail = null, dirty = true;
   function overview() {
     cancelAnimationFrame(pending);
     segment.value=select.value=''; go.disabled=true; detail=null;
-    card.hidden=true;
+    card.hidden=true;dirty=true;
     size(); V.x=(W.x0+W.x1)/2; V.z=(W.z0+W.z1)/2; V.s=fit();
     pending=requestAnimationFrame(frame);
   }
   const fit = () => Math.min(w / (W.x1 - W.x0), h / (W.z1 - W.z0));
-  const hold = () => { V.s = Math.min(2.6, Math.max(fit(), V.s)); V.x = Math.min(W.x1, Math.max(W.x0, V.x)); V.z = Math.min(W.z1, Math.max(W.z0, V.z)); };
+  const hold = () => { dirty=true; V.s = Math.min(2.6, Math.max(fit(), V.s)); V.x = Math.min(W.x1, Math.max(W.x0, V.x)); V.z = Math.min(W.z1, Math.max(W.z0, V.z)); };
   function size() { const r = view.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1); w = r.width || 1; h = r.height || 1; if (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); } g.setTransform(k, 0, 0, k, 0, 0); hold(); }
   const captions = [];
   const sx = (x) => w / 2 + (x - V.x) * V.s, sz = (z) => h / 2 + (z - V.z) * V.s;
   const zoomAt = (px, py, k) => { const x = V.x + (px - w / 2) / V.s, z = V.z + (py - h / 2) / V.s; V.s *= k; if(V.s<=fit()){overview();return;} hold(); V.x = x - (px - w / 2) / V.s; V.z = z - (py - h / 2) / V.s; hold(); };
   function draw() {
     size();
-    marks.hidden=V.s<.23;
+    marks.hidden=V.s<.16;
     if(!marks.hidden){
       marks.classList.toggle('close',V.s>.78);
       marks.style.width=marks.style.height=C.WORLD_SIZE*V.s+'px';
@@ -224,6 +244,7 @@ export function mount(body, close) {
     captions.length=0;
     const big = V.s > 0.11;
     if (big) for (const q of landmarks) {
+      if(sx(q.x)<-90||sx(q.x)>w+90||sz(q.z)<-20||sz(q.z)>h+20)continue;
       if (GATES.some(v => Math.hypot(v.x - q.x, v.z - q.z) < Math.max(24, 28 / V.s))) continue;
       mark(g, sx(q.x), sz(q.z), q.kind, true);
       const y = sz(q.z) + (q.kind === 'mark' ? -13 : 22);
@@ -247,9 +268,15 @@ export function mount(body, close) {
     }
     captions.push(...townLabels);
     const net = G.sys.net; if (net && net.live && net.heroes && net.heroes.all) for (const f of net.heroes.all()) if ((f.seen || f.far) && !f.hidden && f.pos) { g.beginPath(); g.arc(sx(f.pos.x), sz(f.pos.z), 5, 0, 7); g.fillStyle = f.color || '#3fd0c0'; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke(); if (big) label(g, f.name || '', sx(f.pos.x), sz(f.pos.z) - 10, 11); }
-    g.save(); g.translate(sx(p.x), sz(p.z)); g.rotate(Math.PI - G.player.yaw); g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fillStyle = '#fff8ea'; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke(); g.restore();
+    g.save(); g.translate(sx(p.x), sz(p.z)); g.rotate(Math.PI - (p.yaw ?? G.player.yaw)); g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fillStyle = '#fff8ea'; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke(); g.restore();
   }
-  function frame(t) { if (!view.isConnected || view.hidden) return; const busy = (detail && paint(detail, 4)) || paint(wide, 4) || paint(near, 4); if (busy || t - last > 60) { last = t; draw(); } pending = requestAnimationFrame(frame); }
+  function frame(t) {
+    if (!view.isConnected || view.hidden) return;
+    const busy = (detail && paint(detail, 3)) || paint(wide, 3) || paint(near, 3);
+    const live=!!G.sys.net?.live;
+    if (dirty || busy || (live && t-last>100)) {last=t;draw();dirty=false}
+    pending=requestAnimationFrame(frame);
+  }
   function pick(px, py) {
     let best = null, gate = null, bd = 22;
     for (const q of GATES) {
@@ -289,10 +316,10 @@ export function mount(body, close) {
       return;
     }
     // Gate markers remain selectable at overview scale, even before a first visit.
-    if (gate) { say(gate.name, landName(gate)); card.append(goBtn(gate, 'Travel')); return; }
+    if (gate) { say(gate.name, landName(gate)); card.append(goBtn(gate)); return; }
     if (best) {
       say(best.name, best.subtitle);
-      card.append(goBtn(best, 'Travel here'));
+      card.append(goBtn(best));
       return;
     }
     const x = V.x + (px - w / 2) / V.s, z = V.z + (py - h / 2) / V.s;
@@ -301,7 +328,7 @@ export function mount(body, close) {
     if (land && isOpen(x, z)) {
       const q = GATES.find((v) => v.land === L.id);
       say(land.name, land.line || q?.name || '');
-      if (q) card.append(goBtn(q, 'Travel'));
+      if (q) card.append(goBtn(q));
     } else card.hidden = true;
   }
   view.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.target !== cv) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]); try { view.setPointerCapture(e.pointerId); } catch { /* already up */ } if (ptrs.size === 1) moved = 0; pinch = 0; });
@@ -315,7 +342,10 @@ export function mount(body, close) {
   view.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); const r = view.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.18 : 1 / 1.18); }, { passive: false });
   bIn.onclick = () => zoomAt(w / 2, h / 2, 1.4); bOut.onclick = () => zoomAt(w / 2, h / 2, 1 / 1.4); bWorld.onclick=overview;
   center.onclick=()=>{overview(); V.x=p.x; V.z=p.z; V.s=1.2; hold();};
+  const resize=new ResizeObserver(()=>{dirty=true});
+  resize.observe(view);
   overview();
+  return ()=>{cancelAnimationFrame(pending);resize.disconnect()};
 }
 
 // ---- the small map ---------------------------------------------------------------------------------------------------------------------

@@ -15,6 +15,7 @@
 //   7. init / events / public API
 // =============================================================================
 import { activePerk } from './mount/perks.js';
+import { stand as leaveBench } from './benches.js';
 import * as THREE from 'three';
 import { wings } from './shapes/flight.js';
 import {
@@ -1578,7 +1579,7 @@ const S = {
   exhausted: false, emptySent: false,
   knockX: 0, knockZ: 0,
   blocked: false, wallUX: 0, wallUZ: 1, movedD: 0, pushT: 0,
-  climbCdT: 0, leapT: 0, leapMX: 0, leapMZ: 1, climbSpeed: 0,
+  flyHit: false, flyNX: 0, flyNZ: 0, climbCdT: 0, leapT: 0, leapMX: 0, leapMZ: 1, climbSpeed: 0,
   sliding: false, slideStuckT: 0, graceT: 0,
   dashT: 0, dashX: 0, dashZ: 1,
   landLockT: 0, landAnimT: 0, rollT: 0,
@@ -1849,6 +1850,17 @@ function releaseClimb(ux, uz, push) {
 /** Flight (Try things, or a story reward later), alone and with others. The server allows for FLY's speeds: server/rules.mjs. */
 function canFly() { return questFlag('flight'); }
 const FLY = { speed: 13, fast: 25, rise: 9, climb: 18, ceiling: 270 };
+// Reuse the physical collision normal, including the last bit of coasting
+// after lifting a thumb. There is no wall search during unobstructed flight.
+function flightMove(x, z) {
+  resolveXZ(x, z);
+  S.flyHit = false;
+  if (!_res.hit || !P.climb) return;
+  const dx = x - _mv.x, dz = z - _mv.z, d = Math.hypot(dx, dz);
+  const v = P.vel, speed = Math.hypot(v.x, v.z);
+  if (d < .0001 || speed < .45 || v.x * dx + v.z * dz < .32 * speed * d) return;
+  S.flyNX = dx / d; S.flyNZ = dz / d; S.flyHit = true;
+}
 function stepFly(dt, act) {
   const p = P.pos, v = P.vel;
   P.airTime += dt; P.sprinting = false; P.fallStart = p.y;                       // no fall damage from where the flight began
@@ -1870,7 +1882,7 @@ function stepFly(dt, act) {
     up = Math.min(FLY.climb, up * (lift ? 1.3 : 1)) * clamp((FLY.ceiling + (lift ? 25 : 0) - p.y) / 12, 0, 1);
   }
   v.y = damp(v.y, up, 4.5, dt);
-  resolveXZ(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
+  flightMove(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
   const nx = _mv.x, nz = _mv.z, gh = floorOf(nx, nz, p.y), floor = Math.max(gh, FLOAT_Y + 0.6);
   let ny = p.y + v.y * dt;
   p.x = nx; p.z = nz;
@@ -1883,6 +1895,7 @@ function stepFly(dt, act) {
 function canGlide() { if (canFly()) return S.glideCdT <= 0; return !S.exhausted && P.stamina > 0 && S.glideCdT <= 0; }
 function startGlide() {
   dropAction(true);
+  S.flyHit = false;
   setBase('glide');
   S.jumpBufT = 0; S.fallHoldT = 0; S.sliding = false; S.jumped = false;
   if (P.vel.y < -7) P.vel.y = -7;                    // the kite catches the fall
@@ -2134,7 +2147,7 @@ function stepGlide(dt, act) {
     vyT = p.y < top - 3 ? up.strength : p.y < top ? up.strength * (top - p.y) / 3 : -C.GLIDE_FALL * 0.4;
   }
   v.y = damp(v.y, vyT, up ? 3.5 : 7, dt);
-  resolveXZ(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
+  flightMove(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
   const nx = _mv.x, nz = _mv.z, ny = p.y + v.y * dt;
   const gh = floorOf(nx, nz, p.y);
   if (gh < -C.SWIM_DEPTH && ny <= FLOAT_Y) { p.x = nx; p.z = nz; p.y = ny; enterSwim(true); return; }
@@ -2327,12 +2340,25 @@ export function update(dt) {
   if (act.switchTo) { switchTo(act.switchTo - 1, false); h = S.active; }
 
   // --- sitting or lying down: any wish to move, jump or fight gets the hero up
-  const seat = P.seat; if (seat) { seat.t += dt; if (!free || S.base !== 'ground' || (seat.t > 0.35 && (wishMag > 0.3 || act.jump || act.dash || act.attack || act.skill || act.ult))) { S.jumpBufT = 0; if (G.sys.home && G.sys.home.part('decor')) G.sys.home.part('decor').stand(S.base === 'ground'); P.seat = null; } }
+  const seat = P.seat;
+  if (seat) {
+    seat.t += dt;
+    if (!free || S.base !== 'ground' || (seat.t > 0.35 && (wishMag > 0.3 || act.jump || act.dash || act.attack || act.skill || act.ult))) {
+      S.jumpBufT = 0;
+      if (seat.bench) leaveBench();
+      else if (G.sys.home && G.sys.home.part('decor')) G.sys.home.part('decor').stand(S.base === 'ground');
+      P.seat = null;
+    }
+  }
 
   // --- physics
   if (P.deck) { const q = P.deck; p.x = q.x; p.y = q.y; p.z = q.z; v.x = v.y = v.z = 0; P.yaw = q.yaw; S.jumpBufT = 0; P.fallStart = p.y; if (S.base !== 'ground') { dropAction(true); setBase('ground'); } }   // aboard a skiff (sea/)
   else if (P.climb && P.climb.step(dt, act, S, wishX, wishZ, wishMag)) { /* over a wall: climb/ */ }
-  else if (P.seat) { p.x = seat.x; p.y = seat.y; p.z = seat.z; v.x = v.y = v.z = 0; P.yaw = dampAngle(P.yaw, seat.yaw, 12, dt); } else switch (S.base) {
+  else if (P.seat?.bench) {
+    const u = smoothstep(0, .24, seat.t);
+    p.x = lerp(seat.back.x, seat.x, u); p.y = lerp(seat.back.y, seat.y, u); p.z = lerp(seat.back.z, seat.z, u);
+    P.sprinting = false; v.x = v.y = v.z = 0; P.yaw = dampAngle(P.yaw, seat.yaw, 12, dt);
+  } else if (P.seat) { p.x = seat.x; p.y = seat.y; p.z = seat.z; v.x = v.y = v.z = 0; P.yaw = dampAngle(P.yaw, seat.yaw, 12, dt); } else switch (S.base) {
     case 'ground': stepGround(dt, act); break;
     case 'air': case 'plunge': stepAir(dt, act); break;
     case 'glide': stepGlide(dt, act); break;
@@ -2349,7 +2375,7 @@ export function update(dt) {
   }
 
   // --- bookkeeping others read
-  const sp = Math.hypot(p.x - x0, p.z - z0) / dt;
+  const sp = P.seat?.bench ? 0 : Math.hypot(p.x - x0, p.z - z0) / dt;
   P.speed = sp < 40 ? damp(P.speed, sp, 25, dt) : 0;      // (teleports do not count as speed)
   P.moving = P.speed > 0.3;
   if (S.base !== 'ground' && S.base !== 'swim') P.sprinting = false;
@@ -2373,7 +2399,7 @@ export function update(dt) {
     S.safeT = 0.4;
     const ms = maxStamina();
     if (ms !== P.maxStamina) { P.stamina = clamp(P.stamina + Math.max(0, ms - P.maxStamina), 0, ms); P.maxStamina = ms; }
-    if (S.base === 'ground' && !S.dead && !(G.combat && G.combat.inCombat) && heightAt(p.x, p.z) > 0.15 && !onDeck(p.x, p.z, p.y) &&
+    if (S.base === 'ground' && !P.seat && !S.dead && !(G.combat && G.combat.inCombat) && heightAt(p.x, p.z) > 0.15 && !onDeck(p.x, p.z, p.y) &&
         slopeAt(p.x, p.z) < C.MAX_WALK_SLOPE * 0.85) { P.safeX = p.x; P.safeZ = p.z; }
   }
   S.prebuildT -= dt;

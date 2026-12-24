@@ -48,11 +48,18 @@ function regions(x, z, dt) {
 export function update(dt, x, z) {
   const e = G.env, show = e.show && WEATHER[e.show.weather] ? e.show.weather : null, w = G.sys.weather;
   if (G.mode !== mode) { if (mode === 'title' || mode === 'boot' || mode === null) snap(); mode = G.mode; }
-  const call = G.sys.real?.climate.weather || show || (env || !w || w.now().leading ? null : e.weather);                      // a hunt or the own world asks for one weather everywhere
+  // Forecast changes are geographic cuts. Entering Earth can otherwise
+  // leave Dream Land snow and lightning active under a clear forecast.
+  if (G.sys.real) {
+    Object.assign(mix, PURE[G.sys.real.climate.weather] || PURE.clear);
+    e.mix = mix; called = null; cut = true;
+    return mix;
+  }
+  const call = show || (env || !w || w.now().leading ? null : e.weather);                      // a hunt or the own world asks for one weather everywhere
   if (call !== called) { Object.assign(start, mix); called = call; calledT = 0; }
   if (call && PURE[call]) { calledT += dt / (show ? HOME : OTHERS); stage(start, PURE[call], cut ? 1 : clamp01(calledT), want); if (cut) calledT = 1; } else regions(x, z, dt);
   // up high the rain falls as snow
-  const y = G.player && G.player.pos ? G.player.pos.y : 0, high = clamp01((y - snowlineAt(G.time.day, G.time.hours) + 8) / 16); if (!G.sys.real?.climate.weather && high > 0 && want.rain > 0) { want.snow = Math.max(want.snow, want.rain * high); want.rain *= 1 - high; }
+  const y = G.player && G.player.pos ? G.player.pos.y : 0, high = clamp01((y - snowlineAt(G.time.day, G.time.hours) + 8) / 16); if (high > 0 && want.rain > 0) { want.snow = Math.max(want.snow, want.rain * high); want.rain *= 1 - high; }
   const k = cut || dt < 0 ? 1 : 1 - Math.exp(-dt / EASE); for (const n of KEYS) mix[n] += (want[n] - mix[n]) * k;
   e.mix = mix; cut = false; return mix;
 }

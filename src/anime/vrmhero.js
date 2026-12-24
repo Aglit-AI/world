@@ -309,7 +309,7 @@ function evaluate(sk, dt, move01) {
   } else {                                                                     // glide, climb, dash, plunge, wave, anything new
     proc = true; carryPose(h, ch, T);
     air = a === 'glide' || a === 'climb' || a === 'plunge' || a === 'dash' || a === 'sit' || a === 'rest' || a === 'ride' || a === 'hang' || a === 'vault' || a === 'pull'; T.stick = air ? 0 : 1;
-    if (a === 'ride') T.hy *= h.hipY / (sk.hipH * sk.scale);                   // the seat is a height in metres: longer legs must not lift the hips off it
+    if (a === 'ride' || a === 'sit') T.hy *= h.hipY / (sk.hipH * sk.scale);     // the seat is a height in metres: longer legs must not lift the hips off it
     hold = armed ? 1 : 0;
   }
   if (a !== 'walk' && a !== 'run' && a !== 'sprint') sk.gaitAge += dt;
