@@ -1,3 +1,4 @@
+import { direction } from '../menu-keys.js';
 // =============================================================================
 // trapping/index.js - laying traps and showing what they hold (TRAPPING.md). Tab uses what is chosen in the belt, a trap or a potion;
 // holding Tab opens the row to choose, 5 takes the next. Potions stay in potions/: this file only calls quick() and choose().
@@ -368,6 +369,15 @@ export function init(ctx) {
       e.preventDefault();
       if (!e.repeat) use(true);
       return;
+    }
+    if (!hunting() && belt.isOpen()) {
+      const d = direction(e);
+      if (d) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        const list = things(), i = list.findIndex(q=>q.at);
+        if (list.length) take(list[(Math.max(i,0)+d[0]+d[1]+list.length)%list.length]);
+        return;
+      }
     }
     if (!hunting() && belt.isOpen() && /^Digit[1-9]$/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); const o = things()[Number(e.code[5]) - 1]; if (o) pick(o); return; }
     if ((e.code !== 'Tab' && e.code !== 'Digit5') || !mayOpen() || hunting()) return;

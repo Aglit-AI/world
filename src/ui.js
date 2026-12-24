@@ -1,3 +1,4 @@
+import { navigate } from './menu-keys.js';
 // =============================================================================
 // Lumenreach — ui.js
 // Every pixel of interface: boot/title, HUD, world-space labels, dialogue,
@@ -879,7 +880,7 @@ function refreshTracker() {
 
 const HINTS = {
   kbm: {
-    ground: [['WASD', 'Move']],   // attack, parry, dodge, jump and the skills show their keys on their own buttons
+    ground: [['WASD', 'Move'], ['WASD / arrows', 'Browse menus · Enter to choose']],   // attack, parry, dodge, jump and the skills show their keys on their own buttons
     climb: [['WASD', 'Climb'], ['Space', 'Leap'], ['X', 'Let go']],
     glide: [['WASD', 'Steer'], ['X', 'Fold the Windkite']],
     swim: [['WASD', 'Swim'], ['Shift', 'Swim fast']],
@@ -1649,6 +1650,14 @@ function renderMenuBody(fresh) {
 }
 function bindMenu() {
   const L = ui.L.menu;
+  window.addEventListener('keydown', e => {
+    if ((!modal.open && !menu.id) || document.querySelector('#craftui,#forgeui') || e.defaultPrevented) return;
+    const panel = modal.open ? ui.L.modal : L;
+    if (e.key==='Enter' && !e.repeat && panel.contains(e.target) && e.target.matches('[data-act]:not(button):not(input)')) {
+      e.preventDefault(); e.stopImmediatePropagation(); e.target.click(); return;
+    }
+    navigate(panel,e);
+  },true);
   L.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled) return;
@@ -1725,8 +1734,8 @@ SCREENS.pause = { render() {
   const count = (o) => { let n = 0; for (const k in o) n++; return n; };
   let links = '';
   for (const j of JOURNAL) links += '<button class="btn" data-act="goto" data-arg="' + j + '">' + icon(MENU_META[j][1], 'var(--gold)') + MENU_META[j][0] + '</button>';
-  const keys = [['WASD', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['LMB', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
-    ['E', 'Skill'], ['Q', 'Ultimate'], ['Tab', 'Potion · 5 for the next'], ['X', 'Change weapon (Shift + wheel) · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe']];
+  const keys = [['WASD', 'Move'], ['WASD / arrows', 'Browse menus · Enter to choose'], ['Mouse', 'Look'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['LMB', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
+    ['E', 'Skill'], ['Q', 'Ultimate'], ['Tab', 'Potion · 5 for the next'], ['X', 'Change weapon · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe']];
   let kh = '';
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
   return '<div class="pause"><div class="pause-col">' +

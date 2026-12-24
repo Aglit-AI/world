@@ -1101,3 +1101,5 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .channel-pick input::placeholder {color:#d7c9c1}
 .channel-pick :is(input,select,button):focus-visible {outline:2px solid #ffbc42;outline-offset:1px}
 @media(max-width:480px){.channel-pick :is(select,button){padding:7px 6px;font-size:12px}}
+
+:is(.L-menu,.L-modal,#forgeui) :focus-visible { outline: 3px solid var(--teal,#36cab7); outline-offset: -3px; }

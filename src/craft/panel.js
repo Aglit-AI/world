@@ -1,3 +1,4 @@
+import { direction } from '../menu-keys.js';
 // =============================================================================
 // craft/panel.js - quick crafting and repair in one screen. Opens from the satchel, the forge, a cookpot or a camp, with ; or by touch.
 // What can be made now stands first; everything else says what is missing and who drops it. "Yours" shows how worn each thing is.
@@ -139,7 +140,9 @@ function onClick(e) {
 }
 function onKey(e) {
   if (!root || e.metaKey || e.ctrlKey || e.altKey) return;
-  const k = e.key; let used = true;
+  const d = direction(e);
+  const k = !d ? e.key : d[0] ? (d[0]>0 ? 'ArrowRight':'ArrowLeft') : (d[1]>0 ? 'ArrowDown':'ArrowUp');
+  let used = true;
   if (k === 'Escape' || e.code === 'Semicolon') close();
   else if (k === 'ArrowDown' || k === 'ArrowUp') { const l = listOf(), i = l.findIndex((r) => r.key === pick), n = l[Math.max(0, Math.min(l.length - 1, i + (k === 'ArrowDown' ? 1 : -1)))]; if (n) { pick = n.key; note = made = null; render(); const el = root.querySelector('.cf-row.on'); if (el) el.scrollIntoView({ block: 'nearest' }); } }
   else if (k === 'ArrowLeft' || k === 'ArrowRight') { const i = TABS.findIndex((t) => t[0] === tab); tab = TABS[(i + (k === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length][0]; pick = ''; note = made = null; render(false); }

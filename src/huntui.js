@@ -1,3 +1,4 @@
+import { direction } from './menu-keys.js';
 // =============================================================================
 // Lumenreach: Shards of the Hollow Sky - huntui.js
 // Everything the hunt layer ("Writs") shows on paper and slate: the in-hunt HUD, damage numbers, the
@@ -1195,7 +1196,7 @@ function bindPanel() {
   n.addEventListener('pointerover', (e) => { const b = e.target.closest && e.target.closest('button'); if (b !== over) { over = b; if (b && e.pointerType === 'mouse') emit('ui:hover', {}); } });
   window.addEventListener('keydown', (e) => {
     if (!P.open || G.mode !== 'menu' || e.ctrlKey || e.metaKey || e.altKey) return;
-    const d = e.code === 'ArrowLeft' ? [-1, 0] : e.code === 'ArrowRight' ? [1, 0] : e.code === 'ArrowUp' ? [0, -1] : e.code === 'ArrowDown' ? [0, 1] : null;
+    const d = direction(e);
     if (d) { if (moveFocus(d[0], d[1])) e.preventDefault(); return; }
     // the Field Book key shuts what it opened; done on the next frame, so that hunt.js does not see 'play' in the same event
     if (e.code === HUNT_KEYS.book && !e.repeat && G.time.frame > P.frame + 1) P.wantClose = true;
