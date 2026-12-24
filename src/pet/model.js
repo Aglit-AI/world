@@ -32,9 +32,9 @@ const front = (x, y) => { const v = Math.acos(1 - Math.min(0.62, Math.max(0.02, 
 const dab = (c, x, y, sx, sy, out = 0, deep = 0.014) => { const z = front(x, y); return part(part(ball, c, { sx, sy, sz: deep }), null, { x: x * (1 + out), y, z: z * (1 + out), ry: Math.atan2(x, z), rx: -(y - 0.3) * 1.5 }); };
 const line = (pts, r = 0.011, c = INK) => sweep(pts.map(([x, y]) => { const z = front(x, y), k = 1.012; return [x * k, y, z * k, r]; }), c, { sides: 6, steps: 16 });
 const both = (fn) => [-1, 1].flatMap(fn);
-const EX = 0.192, EY = 0.373;
+const EX = 0.158, EY = 0.393;
 const EYES = {
-  bead: () => both((s) => [part(ball, INK, { x: s * EX, y: EY, z: 0.373, sx: 0.052, sy: 0.061, sz: 0.044 }), part(ball, GLEAM, { x: s * EX - 0.013, y: 0.392, z: 0.412, sx: 0.016, sy: 0.017, sz: 0.01 })]),
+  bead: () => both((s) => [part(ball, INK, { x: s * EX, y: EY, z: 0.374, sx: 0.048, sy: 0.063, sz: 0.044 }), part(ball, GLEAM, { x: s * EX - 0.013, y: EY + 0.019, z: 0.413, sx: 0.016, sy: 0.017, sz: 0.01 })]),
   wide: () => both((s) => [dab(INK, s * 0.2, EY, 0.078, 0.086, 0, 0.034), dab(GLEAM, s * 0.2 - 0.024, EY + 0.032, 0.027, 0.029, 0.075), dab(GLEAM, s * 0.2 + 0.026, EY - 0.034, 0.013, 0.014, 0.075)]),
   star: () => both((s) => { const x = s * 0.196, g = [dab(INK, x, EY, 0.07, 0.077, 0, 0.034)]; for (const [a, b] of [[0.044, 0.0085], [0.0085, 0.05], [0.021, 0.022]]) g.push(dab('#ffe28a', x, EY + 0.004, a, b, 0.08, 0.008)); return g; }),
   sleepy: () => both((s) => [dab(INK, s * EX, EY - 0.014, 0.056, 0.036, 0, 0.034), dab(GLEAM, s * EX - 0.018, EY - 0.008, 0.013, 0.011, 0.075), line([[s * EX - 0.072, EY + 0.012], [s * EX, EY + 0.024], [s * EX + 0.072, EY + 0.012]], 0.0125)]),
@@ -64,7 +64,7 @@ const MOODS = {
 const faces = new Map();
 function faceShape(l, mood) {
   const key = (mood === 'happy' || mood === 'sleep' ? '' : l.mouth + (mood === 'blink' ? '' : l.eyes)) + mood + l.cheeks + (showsShine(l.hat) ? '+' : '-') + (l.finish === 'clear' ? 'o' : ''), hit = faces.get(key); if (hit) return hit;
-  const g = [...MOODS[mood](l), ...CHEEKS[l.cheeks]()]; if (showsShine(l.hat)) g.push(part(ball, GLEAM, { x: -0.193, y: 0.511, z: 0.279, sx: 0.041, sy: 0.032, sz: 0.03 }), part(ball, GLEAM, { x: -0.269, y: 0.456, z: 0.267, sx: 0.019, sy: 0.019, sz: 0.021 }));
+  const g = [...MOODS[mood](l), ...CHEEKS[l.cheeks]()]; if (showsShine(l.hat)) g.push(part(ball, GLEAM, { x: 0.122, y: 0.529, z: 0.264, sx: 0.041, sy: 0.032, sz: 0.03 }), part(ball, GLEAM, { x: 0.207, y: 0.497, z: 0.247, sx: 0.019, sy: 0.019, sz: 0.021 }));
   if (l.finish === 'clear') for (const [x, y, z, s] of [[0.13, 0.44, -0.05, 0.032], [0.2, 0.36, -0.12, 0.02], [-0.02, 0.5, 0.02, 0.024], [-0.21, 0.22, 0.05, 0.026], [0.06, 0.16, 0.12, 0.018], [-0.12, 0.33, -0.1, 0.016]]) g.push(part(ball, GLEAM, { x, y, z, s }));          // air caught in the jelly
   const geo = mergeGeometries(g); if (faces.size > 60) { const [k, old] = faces.entries().next().value; faces.delete(k); old.dispose(); } faces.set(key, geo); return geo;
 }

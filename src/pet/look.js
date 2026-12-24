@@ -29,7 +29,7 @@ export const PRESETS = Object.freeze([
 ].map(Object.freeze));
 
 export const DEFAULT_LOOK = Object.freeze({
-  v: LOOK_V, name: 'Kevin', body: '#ff8db8', mark: '#ffe3ee', finish: 'solid', pattern: 'plain', eyes: 'bead', mouth: 'curl', cheeks: 'none',
+  v: LOOK_V, name: 'Kevin', body: '#6db7f2', mark: '#e2f3ff', finish: 'solid', pattern: 'plain', eyes: 'bead', mouth: 'curl', cheeks: 'none',
   size: 1, hat: 'none', neck: 'none', trail: 'none', stay: false,          // stay: left at home, so nobody sees it
 });
 /** Fields in a fixed order: two equal looks give the same text. */

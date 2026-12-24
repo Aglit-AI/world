@@ -97,11 +97,11 @@ export const ROAD_FOLK = [
     ],
   },
   {
-    id: 'magda_thole', name: 'Liz', title: 'Lighthouse Bear', age: 55, pace: 1.3, tough: true,
+    id: 'magda_thole', name: 'Izzy', title: 'Lighthouse Bear', age: 55, pace: 1.3, tough: true,
     fighter: { tool: 'boathook', atk: 16, cd: 1.3, reach: 1.0, cap: 80, anims: ['n1', 'n2'], line: 'Not on my rocks!', provoke: 'I have shouted down gales. Try me.' },
     camp: { x: -158, z: 431, yaw: 0.7, cloth: '#eef0ee', stripe: '#c8453c' }, home: { x: -157.4, z: 431.7, yaw: 0.7 }, dry: null,
     day: [[5, -154, 437.6, 0.3, 'work'], [9, -158.6, 440.6, -0.6, 'watch'], [12, -155.4, 434.8, 1.4, 'eat'], [14, -160.6, 436, -1.2, 'work'], [17.5, -154.4, 440, 0.2, 'watch'], [23, 'in']],
-    first: ['SHE IS A GOOD LIGHT! Sorry. SORRY. I am used to the wind.', 'Liz. That tower is mine. Three hundred and twelve steps. I know, because my knees keep the count.'],
+    first: ['SHE IS A GOOD LIGHT! Sorry. SORRY. I am used to the wind.', 'Izzy. That tower is mine. Three hundred and twelve steps. I know, because my knees keep the count.'],
     hello: ['Two sails this morning. One waved. I waved back. That is a full day.', 'I dreamed the light went out. So I got up and stood next to it.', 'Company! I had a speech ready. I gave it to a gull.'],
     morning: 'Dwamp out, curtains drawn, kettle on. The sea can look after herself until dusk.',
     evening: 'There she goes. Once round every nine seconds. Somebody out there just breathed out.',
@@ -152,6 +152,6 @@ export const ROAD_FOLK = [
       ['It was HONEY! PINE honey! I had it on a biscuit! I dropped the biscuit! I made the cup, and I sat down on the road, and I was five years old.', 'And do you know, I thought that I would stop walking then. But somebody else must have lost one, too. Here. Have hers.'],
     ],
     gift: ['fen_lotus_tea', 3],
-    chats: [{ with: 'magda_thole', reach: 9, lines: ['Liz! Has a ship ever stopped for tea?', 'One did. By accident.', 'Did they LIKE it?'] }],
+    chats: [{ with: 'magda_thole', reach: 9, lines: ['Izzy! Has a ship ever stopped for tea?', 'One did. By accident.', 'Did they LIKE it?'] }],
   },
 ];
