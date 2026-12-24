@@ -9,6 +9,7 @@
 //   voice                 the sound of each motion, of its steps and of its jump (sound.js), pitch
 // Speed, stamina, reach and damage are never in here: they stay the active hero's, so no creature is stronger than another.
 // =============================================================================
+import { affinity } from './elements.js';
 import { ENEMIES } from '../data.js';
 import { KINDS as HEIGHTS, KIND_IDS } from '../monsters/heights/kinds.js';
 import { VILLAGERS, HUNT_FORMS } from './ids.js';
@@ -172,5 +173,5 @@ export const KINDS = [
     ...boss('enemy_' + id, name, scale, tall), enemy: true, ref: id, load: () => import('./hunt.js'),
     moves: { normal: ['snap', 'swipe', 'kick', 'slam'], charged: 'spin', skill: 'charge', ult: 'roar', plunge: 'stomp' },
   })),
-];
+].map(k => ({ ...k, line: affinity(k.id).name + ' · ' + k.line }));
 export const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k]));

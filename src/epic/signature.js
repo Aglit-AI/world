@@ -1,4 +1,5 @@
 // One recyclable cut-in per side. Never cover the centre or pause a shared fight.
+import { affinity } from '../shapes/elements.js';
 import { G, on } from '../core.js';
 import { HEROES, BOSSES, ELEMENTS } from '../data.js';
 import { faceOf } from '../anime/portraits.js';
@@ -52,7 +53,8 @@ export function signatures(root, portrait) {
     if (!hero) return;
     const shape=friend ? friend.shape?.s : G.world.shape?.s;
     const stop = clockMoves.get(shape);
-    let move = hero.ult.name;
+    const element = affinity(shape) || ELEMENTS[hero.element];
+    let move = shape === 'sahur' ? 'Midnight Knocks' : hero.ult.name;
     // Nearby allies share a lockout, preventing an endless chain of time stops.
     if (stop && G.time.now >= readyAt) {
       G.time.frozenUntil = G.time.now + 2.5;
@@ -66,11 +68,11 @@ export function signatures(root, portrait) {
     }
     lane.until=performance.now()+1250;
     const who=friend ? friend.name : G.sys.names?.playerName() || hero.name;
-    show(lane,who+'  /  '+ELEMENTS[hero.element].name,move,ELEMENTS[hero.element].color,shape ? portrait(shape) : faceOf(heroId));
+    show(lane,who+'  /  '+element.name,move,element.color,shape ? portrait(shape) : faceOf(heroId));
     if (!friend && !reduced.matches && G.settings.flashes!=='reduced') {
       const {x,y,z}=G.player.pos;
-      G.sys.fx?.spawn('ring',{x,y:y+0.1,z,radius:5.5,dur:0.56,element:hero.element});
-      G.sys.fx?.spawn('aura',{follow:G.player,element:hero.element,dur:0.85,count:9});
+      G.sys.fx?.spawn('ring',{x,y:y+0.1,z,radius:5.5,dur:0.56,element:element.id});
+      G.sys.fx?.spawn('aura',{follow:G.player,element:element.id,dur:0.85,count:9});
     }
   }
   const warning=document.createElement('div');

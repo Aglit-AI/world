@@ -1163,7 +1163,9 @@ function posePlunge(h, t, p) {
 function poseWave(h, t, p) {
   poseIdle(h, h.time, p);
   const e = smoothstep(0, 0.15, t) * (1 - smoothstep(0.85, 1, t));
-  p[ARX] = 0; p[ARZ] = lerp(0.13, 2.45 + Math.sin(t * TAU * 3) * 0.28, e); p[ER] = lerp(0.2, 0.45, e);
+  p[ARX] = lerp(p[ARX], 0.18, e);
+  p[ARZ] = lerp(p[ARZ], 2.22 + Math.sin(t * TAU * 2) * 0.13, e);
+  p[ER] = lerp(p[ER], 0.74 + Math.sin(t * TAU * 2 - 0.35) * 0.12, e);
   p[HRZ] = -0.08 * e; p[TRZ] = -0.04 * e;
 }
 
