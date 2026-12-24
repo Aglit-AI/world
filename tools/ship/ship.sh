@@ -74,6 +74,29 @@ healthy() {
   node -e 'const h = JSON.parse(require("node:fs").readFileSync(0,"utf8"));
     if (h.ok !== true || h.version !== process.argv[1]) process.exit(1)' "$version" <<< "$out"
 }
+# The local macOS installer restarts one game process. Defer while its listener
+# serves connections, including upgraded WebSockets. No addresses enter receipts.
+require_idle_game() {
+  local endpoint='http://127[.]0[.]0[.]1:([0-9]{1,5})/health([[:space:]]|$)' port sample
+  [[ $HEALTH =~ $endpoint ]] || fail "Cannot identify the game listener from HEALTH. Players are unchanged."
+  port=${BASH_REMATCH[1]}
+  for sample in 1 2 3 4 5 6; do
+    if ! ssh_ "/usr/sbin/netstat -an -p tcp" | awk -v listener="127.0.0.1.$port" '
+      $4 == listener {
+        if ($6 == "LISTEN") ready = 1
+        else if ($6 != "TIME_WAIT" && $6 != "CLOSED") busy = 1
+      }
+      END {
+        if (!ready) print "Game listener unavailable."
+        else if (busy) print "Game connections still open. Retry Public when quiet."
+        exit (!ready || busy)
+      }'; then
+      fail "Could not confirm an idle game. Players are unchanged."
+    fi
+    if [ "$sample" = 5 ]; then current_main; fi
+    if [ "$sample" != 6 ]; then sleep 1; fi
+  done
+}
 # A queued or retried job must never overwrite a newer release.
 current_main() {
   local repo="$REPO" tip
@@ -113,7 +136,7 @@ check)
   extract_source
   cd "$scratch/src"
   echo "Checking $short"
-  git -C "$root" ls-tree -r --name-only "$commit" | grep -E '\.m?js$' | xargs -P 4 -n 1 node --check   # node checks one file per call
+  git -C "$root" ls-tree -r --name-only "$commit" | grep -E '\.m?js$' | xargs -P 1 -n 1 node --check   # node checks one file per call
   for v in validate validate-systems validate-hunt; do
     node "tools/$v.mjs" > "$work/$v.log" 2>&1 || { tail -n 40 "$work/$v.log"; fail "tools/$v.mjs failed."; }
     echo "  ok    tools/$v.mjs"
@@ -191,13 +214,14 @@ public)
   # Re-select this package even when another run prepared a candidate in the meantime.
   out=$(host_cmd "$PREPARE" 2>&1) || fail "Could not prepare $version again. Players are unchanged."
   grep -Fq "$version" <<< "$out" || fail "The candidate is not $version. Players are unchanged."
+  require_idle_game
   echo "Backing up saves"
   nonce=$(node -e 'console.log(require("node:crypto").randomUUID())')
   proof=$(host_cmd "$BACKUP") || fail "The save backup failed. Players are unchanged."
   [[ $proof =~ ^world-backup[[:space:]]$version[[:space:]]$nonce[[:space:]][0-9a-f]{64}$ ]] ||
     fail "No verified save backup for $version. Players are unchanged."
   printf '%s\n' "$proof" > "$work/backup"
-  current_main
+  require_idle_game
   echo "Switching players to $version"
   if host_cmd "$ACTIVATE" && healthy; then
     echo "$commit $version public $(date -u +%FT%TZ)" > "$work/public"
