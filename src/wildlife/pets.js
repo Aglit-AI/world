@@ -10,7 +10,18 @@ import { KIND as FORMS } from '../shapes/kinds.js';
 import { KIND } from './kinds.js';
 import { nativeType, nativePets } from './nativePets.js';
 
+import { MAX_FOLLOWERS } from './rules.js';
+export { MAX_FOLLOWERS };
 export const MOST = 48;
+export function limitFollowers(p) {
+  // Keep a saved leader even when it is last in a large legacy collection.
+  let slots = MAX_FOLLOWERS - (p.list[p.out] && !p.list[p.out].rest ? 1 : 0);
+  p.list.forEach((q,i) => {
+    if (q.rest || i===p.out || slots-- > 0) return;
+    q.rest=true; q.farm=false;
+  });
+}
+export const partyFull = () => list().filter(q=>!q.rest).length >= MAX_FOLLOWERS;
 const SHOW = 60;
 const walkers = new Map(), lives = new WeakMap();
 const S = { x: 0, z: 0, hit: false }, B = { rest: 0, i: 0, sleep: false, walk: 0 };
@@ -31,6 +42,7 @@ export function clean(raw) {
       rest:!!p.rest, farm:!!p.rest && p.farm!==false, hp:p.hp === 1 || p.hp === 2 ? p.hp : 3,
       n:cleanName(p.n,cleanName(species(p.k).name,'Pet')) }));
   const out = Number.isInteger(raw?.out) && list[raw.out] && !list[raw.out].rest ? raw.out : list.findIndex(q => !q.rest);
+  limitFollowers({list,out});
   return { list, out };
 }
 const mine = () => G.world.pets || (G.world.pets = { list: [], out: -1 });
@@ -41,11 +53,16 @@ export const full = () => mine().list.length >= MOST;
 export function add(kind, baby) {
   if (!known(kind) || full()) return -1;
   const p = mine();
-  p.list.push({ k:kind, nextEgg:Date.now()+90000, b:baby ? 1 : 0, n:cleanName(species(kind).name,'Pet'), rest:false, hp:3 });
-  p.out = p.list.length-1; save(); return p.out;
+  const rest=partyFull();
+  p.list.push({ k:kind, nextEgg:Date.now()+90000, b:baby ? 1 : 0, n:cleanName(species(kind).name,'Pet'), rest, farm:false, hp:3 });
+  const i=p.list.length-1;
+  if (!rest) p.out=i;
+  else toast(p.list[i].n+' is in storage. All '+MAX_FOLLOWERS+' follower slots are full.');
+  save(); return i;
 }
 export function call(i) {
   const p = mine(), q = p.list[i]; if (!q) return false;
+  if (q.rest && partyFull()) { toast('Desummon a pet first. You can have '+MAX_FOLLOWERS+' followers.'); return false; }
   q.rest = false; q.farm = false; p.out = i; save(); return true;
 }
 function chooseLead(p) { p.out = p.list.findIndex(q => !q.rest); }
@@ -233,7 +250,7 @@ export function update(dt,t) {
     if (rank) assist(dt);
     // Keep every local follower and each nearby player's leader. Limit extra
     // remote rigs in crowded rooms, and avoid animating a whole pack at distance.
-    let extraBudget = G.settings?.quality === 'low' ? 12 : 48;
+    let extraBudget = G.settings?.quality === 'low' ? 3 : 8;
     if (live) for (const f of net.heroes.all()) {
       if (!f.visible || !f.pt) continue;
       const d = Math.hypot(f.pos.x-P.pos.x,f.pos.z-P.pos.z);
@@ -241,7 +258,7 @@ export function update(dt,t) {
       const show = (q,i) => { if (known(q.k)) one(f.slot+':'+q.life,q,f.pos,f.yaw,dt,t,i,f); };
       show(f.pt,0);
       const extra = f.pt.pack;
-      if (extra && d < 28) for (let i=0; extraBudget>0 && i<extra.length && (d<12 || i<3); i++) {
+      if (extra && d < 28) for (let i=0; extraBudget>0 && i<extra.length && i<MAX_FOLLOWERS-1 && (d<12 || i<1); i++) {
         show(extra[i],i+1); extraBudget--;
       }
     }

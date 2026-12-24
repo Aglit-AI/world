@@ -258,7 +258,7 @@ export function campusWildlife(city,trees,paths,ground){
   let px=Infinity,pz=Infinity,land=[],pools=[],visible=false;
   // Two familiar foragers share the lawn just east of the parade turn.
   for(const [x,z,yaw,run] of [[11.8,14.2,-1.38,1.84],[11.6,15.9,1.56,1.92]])
-    animals.push({x,z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),r:.22,time:z,pace:1,scale:1.24,run,rise:0,lawn:true});
+    animals.push({x,z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),r:.22,time:z,pace:1,scale:1.08,run,rise:0,lawn:true});
   let nearest=null,range=0;
   function forage(q,t,x,z){
     const phase=t*q.pace+q.time,u=phase%19;
@@ -270,7 +270,7 @@ export function campusWildlife(city,trees,paths,ground){
     const beat=Math.sin(phase*19)*walk;
     const radius=q.r+.22*(1-up)+q.run*(1-back+out);
     const a=q.x+q.dx*radius,b=q.z+q.dz*radius;
-    const scale=q.scale*1.16*ease((36-Math.hypot(x-a,z-b))/8);
+    const scale=q.scale*.73*ease((36-Math.hypot(x-a,z-b))/8);
     if(scale<.03)return;
     const dip=up*.7+(1-up)*(.52+.46*Math.sin(phase*2.79))*(1-walk)+walk*.79*(1-up);
     const lift=.24*up+q.rise*rise+.057*Math.abs(beat);

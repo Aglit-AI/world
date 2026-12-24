@@ -591,7 +591,19 @@ const towerGround=campanileSteps(city,ground,offset,garden,m);
 const walkingGround=(x,z,treads=false)=>eastAsianSurface(x,z,entranceGround(x,z,towerGround(x,z,treads),treads),treads);
 const palms=palmBuilder();
 const drawGround=landscape(city,garden,surface,roofs,rand,offset,()=>({roads,outer}));
+// The textured walls, roofs and large architectural shapes stay in the skyline.
+// Cull fine trim as a block once even its nearest edge is distant.
+const fineTrim=new Set();
+let trimX=Infinity,trimZ=Infinity;
 function showGround(camera,walking){
+  const {x,z}=camera.position;
+  if(walking&&((x-trimX)**2+(z-trimZ)**2>16)){
+    trimX=x;trimZ=z;
+    for(const mesh of fineTrim){
+      const {center,radius}=mesh.boundingSphere;
+      mesh.visible=(center.x-x)**2+(center.z-z)**2<(radius+(mesh.visible?107:95))**2;
+    }
+  }
   drawGround(camera,walking);
   palms.follow(camera.position);
 }
@@ -635,7 +647,12 @@ for(const batch of bins.values()){
     if(!rows.length)continue;
     const mesh=new T.InstancedMesh(cube,material,rows.length);
     rows.forEach(([x,y,z,w,h,d,r,c],i)=>{dummy.position.set(x,y,z);dummy.rotation.y=r;dummy.scale.set(w,h,d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);if(material===paint)mesh.setColorAt(i,color(c))});
-    add(mesh);
+    if(offset&&parent===architecture&&rows===batch.trim){
+      mesh.computeBoundingSphere();
+      fineTrim.add(mesh);trimX=Infinity;
+      mesh.addEventListener('dispose',()=>fineTrim.delete(mesh));
+    }
+    add(mesh,rows!==batch.trim);
   }
 }
 bins.clear();g=null;

@@ -21,7 +21,7 @@ import { HERO_IDS } from '../src/data.js';
 import { layout, placeAt, STRAY } from '../src/wildlife/herds.js';
 import { KIND } from '../src/wildlife/kinds.js';
 import { nativeSpecies } from '../src/wildlife/nativeSpecies.js';
-import { DEFS, FEED_REACH, statsOf, Wilds } from '../src/wildlife/rules.js';
+import { MAX_FOLLOWERS, DEFS, FEED_REACH, statsOf, Wilds } from '../src/wildlife/rules.js';
 import { copy } from '../src/wildlife/sea/guise.js';
 import { HIT_RATE, hitCap, isInt } from './rules.mjs';
 
@@ -117,7 +117,8 @@ export function addWilds(SAY) {
         const hp = Math.min(prior.get(life) ?? 3,isInt(q.hp,1,3) ? q.hp : 3);
         cards.push({ k:q.k, b:q.b === 1 ? 1 : 0, life, hp });
       }
-      const [head,...pack] = cards;
+      // Accept the old wire shape while limiting what enters the room.
+      const [head,...pack] = cards.slice(0,MAX_FOLLOWERS);
       p.pet = { ...head,pack };
     }
     return room.cast({ t: 'wpet', p: p.slot, ...(p.pet || {}) }, p);

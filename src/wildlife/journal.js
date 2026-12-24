@@ -186,7 +186,9 @@ function petRow() {
   const box=el('section','','wl-mine'),L=pets.list();
   const real=!!G.sys.real,live=!!G.sys.net?.live;
   companions(box);
-  box.append(el('h3', 'Caught · ' + L.length + ' / ' + pets.MOST));
+  const active=L.filter(q=>!q.rest).length, atLimit=active>=pets.MAX_FOLLOWERS;
+  box.append(el('h3', 'Following '+active+' / '+pets.MAX_FOLLOWERS+' · Collection '+L.length+' / '+pets.MOST));
+  if(atLimit)box.append(el('p','New catches go to storage. Desummon a follower to bring another along.'));
   box.append(el('p', real
     ? 'Approach an animal on foot and choose Feed. You can also set a trap from Inventory, then choose Tame before it escapes. Only the leader gives a bonus.'
     : 'Your catches follow and fight together. Only the leader gives a bonus. Friends and enemies can hit them. At zero hearts a pet is lost permanently. Send it home for safety. Resting adult hens produce an egg every 3 minutes.'));
@@ -197,6 +199,7 @@ function petRow() {
     name.value = q.n; name.maxLength = 16; name.setAttribute('aria-label', 'Name of your ' + pets.species(q.k).name);
     name.onchange = () => { name.value = pets.rename(i, name.value); }; name.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') name.blur(); };
     const go = el('button', on ? 'Desummon' : 'Summon'), free = el('button', 'Release', 'free'); go.type = free.type = 'button';
+    go.disabled = !on && atLimit;
     go.onclick = () => { if (on) pets.home(i); else pets.call(i); fill(); };
     free.onclick = () => { if (free.dataset.sure) { pets.release(i); fill(); } else { free.dataset.sure = 1; free.textContent = 'Confirm release?'; } };
     row.append(go);

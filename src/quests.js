@@ -439,6 +439,12 @@ function buildHumanoidFor(npc) {
   if (!h || !h.root || !h.root.position) h = fallbackHumanoid(model);
   h.root.position.set(npc.x, npc.y, npc.z);
   h.root.rotation.y = npc.yaw;
+  // Three updates every bone of invisible NPCs unless we stop at their root.
+  // The root uses automatic matrices and recomputes the subtree when shown.
+  const updateMatrices=h.root.updateMatrixWorld;
+  h.root.updateMatrixWorld=function(force){
+    if(this.visible)updateMatrices.call(this,force);
+  };
   root.add(h.root);
   npc.humanoid = h;
   npc._full = true;
@@ -544,7 +550,11 @@ function turnNpc(npc, want, looks, dt) {
   npc.yaw += npc._turnV * dt; h.root.rotation.y = npc.yaw;
 }
 let lateCd = 1;
+const studentView=new THREE.Frustum(),studentProjection=new THREE.Matrix4();
+const studentBounds=new THREE.Sphere(new THREE.Vector3(),3.5);
 function updateNpcs(dt) {
+  const camera=G.sys.real&&G.three.camera;
+  if(camera)studentView.setFromProjectionMatrix(studentProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   const p = G.player.pos, list = G.npcs;
   if (npcBuildCd > 0) npcBuildCd -= dt;
   // whoever joined after the game began (their file came late on a slow line) is added now, not at the next start
@@ -558,14 +568,22 @@ function updateNpcs(dt) {
     const routine = npc.def.routine;
     routine?.move(npc);
     const d2 = distSq2(p.x, p.z, npc.x, npc.z);
+    const campus=!!(G.sys.real && routine && npc!==talking);
     let h = npc.humanoid;
+    if(campus && camera && d2>12*12){
+      studentBounds.center.set(npc.x,npc.y+1,npc.z);
+      if(!studentView.intersectsSphere(studentBounds)){
+        if(h)h.root.visible=false;
+        continue;
+      }
+    }
     if (!h) {
-      if (d2 > 105 * 105 || npcBuildCd > 0) continue;
+      if (d2 > (campus ? 68 * 68 : 105 * 105) || npcBuildCd > 0) continue;
       npcBuildCd = 0.05;                    // at most one humanoid build every few frames
       buildHumanoidFor(npc);
       h = npc.humanoid;
     }
-    const shown = h.root.visible, show = d2 < (shown ? 100 * 100 : 90 * 90);
+    const shown = h.root.visible, show = d2 < (campus ? (shown ? 65*65 : 58*58) : (shown ? 100*100 : 90*90));
     if (shown !== show) h.root.visible = show;
     if (!show) continue;
     const full = d2 < (npc._full ? 25 * 25 : 21 * 21);
@@ -589,7 +607,18 @@ function updateNpcs(dt) {
       npc._barkCd = npc.id === 'rachel' || npc.id === 'vik' ? 8 : rand.range(24, 44);
       globalBarkCd = 7;
     }
-    try { if (routine && !npc.down) routine.animate(h, dt); else if (typeof h.update === 'function') h.update(dt, 0); } catch (err) { logErr('humanoid.update', err); }
+    // Keep routes and interaction coordinates current, stagger distant poses.
+    let poseDt=dt;
+    if(campus && !routine.rally && d2>20*20 && !npc.down){
+      npc.poseTime=(npc.poseTime??0)+dt;
+      npc.poseDue=(npc.poseDue??(i%7)*.009)-dt;
+      const period=d2>36*36?1/12:1/24;
+      if(npc.poseDue>0)continue;
+      poseDt=Math.min(.1,npc.poseTime);
+      npc.poseTime=0;
+      npc.poseDue=period+npc.poseDue%period;
+    }else {npc.poseTime=0;npc.poseDue=undefined;}
+    try { if (routine && !npc.down) routine.animate(h, poseDt); else if (typeof h.update === 'function') h.update(dt, 0); } catch (err) { logErr('humanoid.update', err); }
   }
 }
 

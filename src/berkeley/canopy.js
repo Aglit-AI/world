@@ -13,12 +13,15 @@ export function canopy(){
       const e=rows[i][0].elements,dx=e[12]-px,dz=e[14]-pz,dy=e[13]-py;
       const d=dx*dx+dz*dz+dy*dy*.5;
       const close=(bush?16:32)+(levels[i]===0?6:0),mid=levels[i]===1?110:94;
-      const level=d<close*close?0:groups.length===2||d<mid*mid?1:2;
+      // Keep the skyline, but don't draw every shrub and crown across campus.
+      const far=(bush?82:215)+(levels[i]<groups.length?12:0);
+      const level=d>far*far?groups.length:d<close*close?0:groups.length===2||d<mid*mid?1:2;
       if(level!==levels[i]){changed=true;levels[i]=level}
     }
     if(!changed)return;
     for(const group of groups)for(const {mesh} of group)mesh.count=0;
     for(let i=0;i<rows.length;i++){
+      if(levels[i]===groups.length)continue;
       const [matrix,tint]=rows[i];
       for(const {mesh,base,leaves} of groups[levels[i]]){
         mesh.setMatrixAt(mesh.count,matrix);
