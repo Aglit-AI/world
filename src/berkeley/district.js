@@ -755,10 +755,21 @@ function block(parent,houses,segments,trees,sites,rails,key,cell){
  forecourts(shells.filter(b=>b.styleInfo&&b.front&&!b.outlets.length).map(b=>b.front),shells,segments,roads.treeFits);
  drawStreets(parent,segments,sites);
  streams(parent,sites,ground);
- const support=offset?(x,z,hx,hz,yaw,lo,top,tilt)=>{
+ const support=offset?(x,z,hx,hz,yaw,lo,top,tilt,height)=>{
    const store=parent.userData.climb??=createStore();
-   store.add(climbBox(offset.x+x,offset.z+z,hx,hz,yaw,
-     offset.y+lo,offset.y+top,'roof',{tilt,thick:.56}));
+   const deck=climbBox(offset.x+x,offset.z+z,hx,hz,yaw,
+     offset.y+lo,offset.y+top,'roof',{tilt,thick:.56});
+   if(height){
+     // The footprint and floor queries normally use the same contact point.
+     let px,pz,y;
+     function sample(u,v){
+       if(u!==px||v!==pz){px=u;pz=v;y=height(u-offset.x,v-offset.z)}
+       return y;
+     }
+     deck.footprint=(u,v)=>sample(u,v)!==null;
+     deck.sampleTop=(u,v)=>offset.y+(sample(u,v)??top);
+   }
+   store.add(deck);
  }:null;
  for(const s of segments)if(s.deck){
    g=group(s[0],s[1]);

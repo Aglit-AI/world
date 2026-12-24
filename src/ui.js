@@ -1811,12 +1811,13 @@ SCREENS.pause = { render() {
     (symbol === 'pet' ? SLIME_IC : icon(symbol, 'var(--gold)')) + '<span>' + label + '</span></button>';
   const page = (id, label) => action('goto', label || MENU_META[id][0], MENU_META[id][1], id);
   const group = (title, ...buttons) => '<section><h4>' + title + '</h4><div class="pause-actions">' + buttons.filter(Boolean).join('') + '</div></section>';
-  const keys = [['WASD', 'Move'], ['WASD / arrows', 'Browse menus · Enter to choose'], ['Arrows / mouse', 'Look'], ['Esc', 'Open or close menu'], ['Enter', 'Chat'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['K / click', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
+  const keys = [['WASD', 'Move'], ['WASD / arrows', 'Browse menus · Enter to choose'], ['Arrows / mouse', 'Look'], ['Esc', 'Open or close menu'], ['Enter', 'Chat'], ['Space', 'Jump · Windkite · Leap · Reel in a bite'], ['Shift', 'Dash · hold to sprint'], ['K / click', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
     ['E', 'Skill'], ['Q', 'Ultimate'], ['1', 'Next weapon at a waypoint · Shift for previous'], ['2', 'Heal'], ['3', 'Team heal'], ['4', 'Trap or feed'], ['5', 'Next item'], ['F9', 'Quest travel'], ['Tab', 'Use item · hold to choose'], ['X', 'Change weapon at a waypoint · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Character · Inventory · Journal'], ['7', 'Wardrobe'], ['Z', 'Summon mount · ride or dismount'], ['0', 'Your pets · choose Summon to call a pet']];
   let kh = '';
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
   return '<div class="pause-layout scroll" data-scroll="pause"><div>' +
     '<div class="pause-actions">' + action('close', 'Resume', 'lamp', '', 'gold') +
+    (login.account.state === 'in' ? action('journey', 'My journey', 'save') : action('journey', 'Sign in', 'save')) +
     (G.sys.net ? action('together', 'Play together', 'hero') : '') + '</div>' +
     group('Character', page('roster', 'Switch character'), page('character', 'Gear &amp; stats'),
       G.sys.wildlife && action('pets', 'Your pets', 'pet'), G.sys.wardrobe && action('wardrobe', 'Wardrobe', 'hero')) +
@@ -2076,12 +2077,21 @@ SCREENS.character = { render() {
     '<div class="stats">' + sr + '</div><blockquote>“' + esc(d.quote) + '”</blockquote><p class="bio">' + esc(d.bio) + '</p></div>' +
     '<div class="char-side scroll" data-scroll="cs">' + side + '</div></div>';
 } };
+ACT.journey = async (_, button) => {
+  if (login.account.state === 'ready' && login.account.email && !login.account.registration) {
+    return ACT.saveAccount(null, button);
+  }
+  // Keep separate provider choices, registration and account status in one place.
+  openMenu('character');
+  const panel = document.querySelector('.char .journey');
+  panel?.scrollIntoView({ block: 'nearest' });
+};
 ACT.saveAccount = async (_, button) => {
   G.sys.real?.remember();
   if (!core.saveToStorage()) { toast('Could not save in this browser. Free some space before signing in.', 'warn'); return; }
   button.disabled = true;
   login.rememberSignInName(G.sys.names.playerName());
-  const result = await login.signIn(button.dataset.provider);
+  const result = await login.signIn(button.dataset.provider || 'email');
   button.disabled = false;
   if (result === 'in') { renderMenuBody(false); return; }
   if (result !== 'leaving') toast('Sign-in unavailable. Your journey is saved in this browser.', 'warn');

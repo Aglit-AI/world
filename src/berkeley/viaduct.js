@@ -162,6 +162,35 @@ export function fitDecks(parts,ground){
   }
 }
 
+// A rectangle leaves gaps outside a bend and flattens the bank at a ramp.
+// Compile only the walkable triangles, in the same order as district.quad.
+// One bounded solid per segment keeps lane markings out of the contact grid.
+function deckFloor(faces,solid){
+  let left=Infinity,right=-Infinity,front=Infinity,back=-Infinity,low=Infinity,high=-Infinity;
+  const planes=[];
+  for(let i=0;i<faces.length;i+=3){
+    const [x,y,z]=faces[i],[u,h,v]=faces[i+1],[p,k,q]=faces[i+2];
+    const det=(u-x)*(q-z)-(v-z)*(p-x);
+    if(Math.abs(det)<1e-9)continue;
+    left=Math.min(left,x,u,p);right=Math.max(right,x,u,p);
+    front=Math.min(front,z,v,q);back=Math.max(back,z,v,q);
+    low=Math.min(low,y,h,k);high=Math.max(high,y,h,k);
+    planes.push(x,z,(q-z)/det,(x-p)/det,(z-v)/det,(u-x)/det,y,h-y,k-y);
+  }
+  if(!planes.length)return;
+  function height(x,z){
+    for(let i=0;i<planes.length;i+=9){
+      const dx=x-planes[i],dz=z-planes[i+1];
+      const a=dx*planes[i+2]+dz*planes[i+3];
+      if(a<-.000001||a>1.000001)continue;
+      const b=dx*planes[i+4]+dz*planes[i+5];
+      if(b>=-.000001&&a+b<=1.000001)return planes[i+6]+a*planes[i+7]+b*planes[i+8];
+    }
+    return null;
+  }
+  solid((left+right)/2,(front+back)/2,(right-left)/2,(back-front)/2,0,low-.56,high,0,height);
+}
+
 // Each end of the ribbon shares its height and miter with the next. Paint
 // and pavement use adjacent faces, so lane stripes never fight the asphalt.
 export function renderDeck(s,ground,quad,box,solid){
@@ -177,8 +206,11 @@ export function renderDeck(s,ground,quad,box,solid){
     const y=a[0]+t*(b[0]-a[0]);
     return [px,y+grade+(bank?bank*(ground(px,pz)-ground(x+ux*u,z+uz*u)):0),pz];
   }
+  const faces=solid&&(a[1]||b[1]||a[2]!==b[2]||a[3]||b[3])?[]:null;
   function band(left,right,color,from=0,to=1){
-    quad(point(from,left),point(from,right),point(to,right),point(to,left),color);
+    const p=point(from,left),q=point(from,right),r=point(to,right),s=point(to,left);
+    quad(p,q,r,s,color);
+    if(faces)faces.push(p,q,r,p,r,s);
   }
   const meta=s.road||{},road=w>=9?'#555b68':w>=5?'#676d77':'#bdbcb7';
   const division=barrier&&!meta.ramp?meta.division:'none';
@@ -246,7 +278,8 @@ export function renderDeck(s,ground,quad,box,solid){
     const bottom=ground(x,z)-1,depth=(a[0]+b[0])/2-bottom-.51;
     if(depth>0)box(x,bottom+depth*.5,z,1.7,depth,2,-Math.atan2(dz,dx),'#ad9f92');
   }
-  // Ramp colliders are defined uphill. A downward OSM line must reverse
+  if(faces)return deckFloor(faces,solid);
+  // Straight, unbanked ramps keep the fast box. A downward OSM line must reverse
   // the local axis or its low end gets rejected before the floor query.
   if(solid){
     const low=Math.min(a[0],b[0])+grade,tilt=Math.abs(b[0]-a[0]);
