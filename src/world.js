@@ -3173,9 +3173,30 @@ const GATHER_MODELS = {
   wheat: () => ({ r: 0, h: 1.1,
     base: () => { const p = []; for (let i = 0; i < 7; i++) p.push(bx('#c9a85a', 0.03, 0.22, 0.03, Math.sin(i * 2.4) * 0.25, 0.1, Math.cos(i * 2.4) * 0.25, 0.1 * Math.sin(i), 0, 0.1 * Math.cos(i))); return p; },
     fruit: () => { const p = []; for (let i = 0; i < 10; i++) { const a = i * 2.4, r = 0.08 + (i % 4) * 0.08, x = Math.sin(a) * r, z = Math.cos(a) * r, h = 0.75 + (i % 3) * 0.12; p.push(bx('#e8c860', 0.028, h, 0.028, x, h / 2, z, Math.cos(a) * 0.08, 0, -Math.sin(a) * 0.08), sp('#f4dc80', 0.06, x + Math.sin(a) * 0.05, h + 0.08, z + Math.cos(a) * 0.05, 1, 2.2, 1, 0)); } return p; } }),
-  nest: () => ({ r: 0, h: 0.4,
-    base: () => [tor('#8a6a4a', 0.3, 0.11, 0, 0.11, 0, Math.PI / 2, 0, 0, 5, 9), tor('#a8845a', 0.27, 0.07, 0, 0.19, 0, Math.PI / 2, 0, 0.5, 4, 8), cy('#6b4a3a', 0.26, 0.26, 0.06, 8, 0, 0.06, 0), sp('#8fdc5a', 0.14, 0.42, 0.06, 0.1, 1, 0.5, 1, 0)],
-    fruit: () => [sp('#f6f0e0', 0.1, -0.08, 0.2, 0.02, 1, 1.3, 1), sp('#f0e6d0', 0.1, 0.1, 0.2, -0.06, 1, 1.3, 1), sp('#f6f0e0', 0.09, 0.02, 0.2, 0.13, 1, 1.3, 1), sp('#8a6a4a', 0.02, -0.1, 0.27, 0.08, 1, 1, 1, 0), sp('#8a6a4a', 0.02, 0.13, 0.28, -0.02, 1, 1, 1, 0)] }),
+  nest: () => ({ r: 0, h: 0.69,
+    base: () => {
+      const bed = [cy('#674232', .43, .29, .26, 12, 0, .1, 0),
+        tor('#996038', .386, .097, 0, .18, 0, Math.PI / 2),
+        tor('#e7b964', .365, .058, 0, .27, 0, Math.PI / 2)];
+      for (let i = 0; i < 14; i++) {
+        const a = i * TAU / 14, x = Math.sin(a), z = Math.cos(a);
+        bed.push(bx(i % 2 ? '#f2cd80' : '#b97c3c', .36, .042, .047, x * .41, .22, z * .41, 0, a, .36));
+        if (i % 3 === 0) bed.push(co('#95be53', .1, .42, 5, x * .47, .14, z * .47, 1.06, a, 0));
+      }
+      return bed;
+    },
+    fruit: () => {
+      const eggs = [];
+      for (const side of [-1, 1]) {
+        const x = side * .155, z = side * .043;
+        eggs.push(sp(side < 0 ? '#fff4d5' : '#bbefea', .151, x, .405, z, 1, 1.32, 1, 2));
+        for (let i = 0; i < 7; i++) {
+          const a = side + i * 2.4, y = .15 + .11 * i, r = .149 * Math.cos(y);
+          eggs.push(sp('#9c633f', i % 2 ? .018 : .024, x + r * Math.sin(a), .405 + .197 * Math.sin(y), z + r * Math.cos(a), 1, 1, 1, 0));
+        }
+      }
+      return eggs;
+    } }),
   pineCone: () => ({ r: 0, h: 1.2,
     base: () => [cy(WOOD_D, 0.07, 0.1, 0.5, 5, 0, 0.25, 0), co('#2f8f7a', 0.42, 0.6, 6, 0, 0.62, 0), co('#3fa58a', 0.3, 0.5, 6, 0, 0.98, 0)],
     fruit: () => [sp('#7a6a8a', 0.12, 0.34, 0.14, 0.1, 1, 1.5, 1, 0), sp('#8a7a6a', 0.11, -0.26, 0.13, 0.26, 1, 1.5, 1, 0), sp('#7a6a8a', 0.1, -0.05, 0.12, -0.38, 1, 1.5, 1, 0)] }),
@@ -3234,6 +3255,9 @@ function propGather(o) {
       const u = (t * 0.45 + ph) % 1, j = u < 0.3 ? Math.sin(u / 0.3 * Math.PI) : 0;
       fg.position.set(Math.sin(ph) * 0.15, -0.12 + j * 0.5, Math.cos(ph) * 0.15);
       fg.rotation.set(-Math.cos(u / 0.3 * Math.PI) * (u < 0.3 ? 0.9 : 0), ph, 0);
+    } else if (name === 'nest') {
+      const beat = (t + ph) % 5;
+      fg.rotation.z = beat < .55 ? .055 * Math.sin(beat * TAU * 2 / .55) : 0;
     } else if (def.glow) fg.scale.setScalar(1 + 0.05 * Math.sin(t * 2.5 + ph));
     const tk = Math.max(0, Math.sin(t * 1.6 + ph));
     tw.scale.setScalar(0.12 + 0.55 * tk * tk * tk);

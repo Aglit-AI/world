@@ -69,6 +69,8 @@ const CSS = `
 .wl-mine h3{flex:1 0 100%;margin:0;font-size:18px}.wl-mine>p{margin:0;font-size:14px}
 .wl-pet{background:#fff;border:3px solid #241f3d;border-radius:14px;padding:10px 12px;width:250px;max-width:100%;box-sizing:border-box}
 .wl-pet select{display:block;width:100%;font:inherit;color:inherit;background:#fffaf0;border:2px solid #241f3d;border-radius:10px;padding:8px;margin-top:5px}
+.wl-pet button.egg:disabled{background:#f2ede4;color:#645949;border-color:#baaf9a;cursor:default;box-shadow:none}
+.wl-pet button.egg:enabled{background:#ffe38a}
 .wl-pet.on{background:#fff0c4}
 .wl-pet input{font:inherit;font-size:17px;font-weight:700;color:inherit;width:100%;box-sizing:border-box;border:0;border-bottom:2px dashed #241f3d55;background:none;padding:2px 0}
 .wl-pet small{display:block;margin-bottom:8px;color:#2d6255;font-weight:700}.wl-pet i{font-size:12px;opacity:.75;display:block;margin:4px 0 8px}.wl-pet div{display:flex;gap:8px;flex-wrap:wrap}
@@ -121,6 +123,18 @@ function sharedPens(box, el, list) {
     label.append(select); box.append(label);
   });
 }
+// Refresh only the egg buttons. Rebuilding the journal would interrupt renaming a pet.
+let eggTimer;
+function refreshEggs() {
+  const now = Date.now(), list = pets.list();
+  for (const egg of grid.querySelectorAll('[data-egg]')) {
+    const hen = list[Number(egg.dataset.egg)];
+    if (!hen) { egg.disabled = true; continue; }
+    const left = Math.ceil((hen.nextEgg - now) / 1000);
+    egg.disabled = left > 0;
+    egg.textContent = egg.disabled ? 'Egg in ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : 'Collect egg';
+  }
+}
 /** Your pets: name, call, send home, set free (asked twice). */
 function petRow() {
   const box = document.createElement('section'), L = pets.list(), el = (t, text, cls) => { const e = document.createElement(t); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
@@ -152,11 +166,9 @@ function petRow() {
       pen.onclick = () => { pets.pasture(i); fill(); }; row.append(pen);
     }
     if (!on && KIND[q.k].lays && !q.b) {
-      const egg = el('button','Collect egg');
-      egg.onclick = () => {
-        if (q.nextEgg > Date.now()) egg.textContent = 'Ready in ' + Math.ceil((q.nextEgg-Date.now())/1000) + 's';
-        else { pets.harvest(i); egg.textContent = 'Egg collected'; }
-      };
+      const egg = el('button', 'Collect egg', 'egg');
+      egg.dataset.egg = i;
+      egg.onclick = () => { pets.harvest(i); refreshEggs(); };
       row.append(egg);
     }
     row.append(free); card.append(name, el('i', (q.b ? 'Baby ' : '') + KIND[q.k].name + (on ? ', with you' : grazing ? ', in barn' : ', resting')), el('small',animalPerk(q.k).label), row); box.append(card);
@@ -182,6 +194,11 @@ function fill() {
     style.onclick=()=>{ toggle(false); G.sys.pet.openStyler(); }; section.append(style);
   }
   grid.prepend(section,barn);
+  clearInterval(eggTimer);
+  if (open && grid.querySelector('[data-egg]')) {
+    refreshEggs();
+    eggTimer = setInterval(refreshEggs, 1000);
+  }
 }
 
 /** Show or hide the journal page. */
@@ -190,6 +207,7 @@ export function toggle(want) {
   open = want == null ? !open : !!want;
   root.style.display = open ? 'flex' : 'none';
   if (open) { fill(); grid.scrollTop=0; }
+  else clearInterval(eggTimer);
   G.uiHold = open; if (open && G.sys.input) G.sys.input.exitPointerLock();
   emit('wildlife:journal', { open });
   return open;
