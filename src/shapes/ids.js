@@ -69,7 +69,7 @@ export const HUNT_FORMS = Object.freeze({
 export const SHAPE_IDS = Object.freeze([
   'brianton', 'sahur', 'christcrane', 'creatorlucas', 'basaltgolem', 'pyredrake', 'rimewing', 'stormcoil', 'mammoth', 'megalodon', 'reaper', 'lich', 'nightflute', 'ashhorn', 'gloomlily', 'dondolo', 'bongobun', 'teapotato', 'flapjacktopus',
   'bramblemaw', 'noctyra', 'wyndlass', 'umbral_warden', 'sebowl', 'bellmother', 'choirhen', 'treelliot',
-  'veyrhowl', 'slime', 'kevin', 'tong', 'shivmel', 'kellers', 'alx', 'elon2x', 'alexjen', 'somfong', 'shijade', 'angus', 'kaya', 'toro', 'ellie', 'mudgulp', 'kilnwallow',
+  'veyrhowl', 'slime', 'kevin', 'tong', 'shivmel', 'kellers', 'alx', 'elon2x', 'rileyna', 'alexjen', 'somfong', 'shijade', 'angus', 'kaya', 'toro', 'ellie', 'mudgulp', 'kilnwallow',
   'haybellow', 'kilnhorn', 'cragwhistle', 'mossmantle', 'thistlehop', 'conebrisk', 'wickfrog', 'cinderpip',
   'chicken', 'bunhen', 'axolay', 'squirrelhen', 'cluckhorn', 'plumebuck', 'kilnscale', 'domewaddle', 'curlbeak', 'ringstilt', 'hushfin', 'fleecoil', 'jackadune', 'mothkit', 'glimmerfrill',
   'quillbrock', 'kitemarten', 'quaglet', 'shagtusk', 'meermole', 'flaptoad', 'camadillo', 'marmopard', 'tapanda', 'ibeleon', 'huskibou', 'puffermine',

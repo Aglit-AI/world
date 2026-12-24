@@ -45,6 +45,8 @@ function enemy(id, def) {
 }
 const oddity = limbed(() => import('./oddities.js'));
 export const KINDS = [
+  { ...villager('rileyna', 'Rileyna'), line: 'Moonblade · Human hero', tall: 1.71,
+    accent: '#ffdc81', load: () => import('./rileyna.js') },
   monster('sahur','Tung Tung Tung Sahur','Wooden night watch · South of Dwampville',
     { boss:true, meme:true, scale:0.3, tall:1.82, r:0.42, cam:0.65, gait:'strut', accent:'#ed9950' },
     ['butt','stamp','spin','kick'],'stamp','charge','honk',0.72),
