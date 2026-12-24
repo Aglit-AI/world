@@ -1,3 +1,4 @@
+import {tenant} from './shops.js';
 import {characterize} from './architecture.js';
 import {infill} from './infill.js';
 import * as T from 'three';
@@ -64,11 +65,16 @@ function parse(buf,x0,z0,span,inside){
         house=null;
         const [x,z]=center(r);
         if(size<10||campus(x,z)||!owns(x,z))continue;
-        // When height is missing, vary the floor count by footprint and block.
-        const mapped=Number(tags.render_height);
-        const floors=1+Math.floor(Math.min(4,Math.sqrt(size)/16)+Math.abs(Math.sin(x*1.73+z*.86))*1.6);
-        const height=mapped>0?mapped:3.35*floors+.8;
-        house={x,z,rim:[r],size,colour:/^#[a-f0-9]{6}$/i.test(tags.colour)?tags.colour:null,category:identity(tags),height:Math.min(250,Math.max(4,height)),pitched:height<16};
+        const mapped=Number(tags.height)||Number(tags.render_height);
+        const levels=Number(tags['building:levels'])||Number(tags.levels);
+        const floors=levels>0?Math.min(90,Math.round(levels)):size<105?1:size<330?2:Math.min(6,Math.round(Math.sqrt(size)/10));
+        const height=Math.min(250,Math.max(3,mapped>0?mapped:3.15*floors+1.25));
+        const paint=(colour,material)=>/^#[a-f0-9]{6}$/i.test(colour)?colour:
+          ({brick:'#ac6951',wood:'#b38b6c',concrete:'#bebcb6',stone:'#b9af9e',slate:'#555e69',tiles:'#aa5e44',metal:'#88939b'})[material]||null;
+        house={x,z,rim:[r],size,category:identity(tags),height,pitched:height<16,
+          levels:levels>0?floors:null,shape:tags['roof:shape'],roofHeight:Number(tags['roof:height']),
+          colour:paint(tags['building:colour']||tags.colour,tags['building:material']),
+          tile:paint(tags['roof:colour'],tags['roof:material'])};
         at(x,z).houses.push(house);
       }
     }
@@ -104,8 +110,9 @@ function parse(buf,x0,z0,span,inside){
         continue;
       }
       for(const h of data.houses){
-        if(h.kind||!inside(x,z,h.rim[0])||h.rim.slice(1).some(r=>inside(x,z,r)))continue;
-        h.kind=kind;h.style=sub;h.name=name;
+        if(!inside(x,z,h.rim[0])||h.rim.slice(1).some(r=>inside(x,z,r)))continue;
+        tenant(h,place);
+        if(!h.kind){h.kind=kind;h.style=sub;h.name=name}
       }
     }
   }
@@ -122,7 +129,7 @@ function parse(buf,x0,z0,span,inside){
         if(h.kind||h.size<160)continue;
         let within=false;
         for(const ring of paths)if(inside(h.x,h.z,ring))within=!within;
-        if(within)Object.assign(h,info);
+        if(within)Object.assign(h,{kind:info.kind,style:info.style});
       }
     }
   }
@@ -224,13 +231,13 @@ export function streets(scene,ground,inside,build,refresh,frame){
       }
     }
     for(const [k,t] of tiles)if(!keep.has(k)){t.controller.abort();tiles.delete(k)}
-    for(const [k,block] of blocks)if(!wanted.has(k)||version!==rev)remove(k,block);
+    for(const [k,block] of blocks)if(!wanted.has(k))remove(k,block);
     version=rev;
     const pending=[];
     for(const k of wanted){
       const parts=[...tiles.values()].map(t=>t.data?.cells.get(k)).filter(Boolean);
       const old=blocks.get(k);
-      if(old&&(!old.planted||old.flora===flora)&&old.parts.length===parts.length&&parts.every((p,i)=>p===old.parts[i]))continue;
+      if(old&&old.rev===rev&&(!old.planted||old.flora===flora)&&old.parts.length===parts.length&&parts.every((p,i)=>p===old.parts[i]))continue;
       if(old&&!parts.length)remove(k,old);
       if(parts.length)pending.push({k,parts});
     }
@@ -241,7 +248,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       const {k,parts}=pending[0],group=new T.Group(),houses=parts.flatMap(p=>p.houses);
       build(group,houses,parts.flatMap(p=>p.roads),parts.flatMap(p=>p.trees),parts.flatMap(p=>p.sites));
       if(blocks.has(k))remove(k,blocks.get(k));
-      blocks.set(k,{group,houses,parts,flora,planted:parts.some(p=>p.trees.length)});generation++;scene.add(group);
+      blocks.set(k,{rev,group,houses,parts,flora,planted:parts.some(p=>p.trees.length)});generation++;scene.add(group);
       dirty=pending.length>1;
       if(dirty)refresh();
     }

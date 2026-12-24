@@ -1,0 +1,94 @@
+// Shared architectural families. Style and date take precedence over shape.
+// A survey supplies storeys and edge heights even on a hillside.
+export function buildingStyle(b,row,metadata={}){
+  const year=row?.[6]||metadata.year||0,floors=row?.[4]||Math.round((b.eave-b.base)/3.85);
+  const classic=['Q54111','Q1268134'].includes(metadata.architecture)||year>=1895&&year<1945;
+  const historic=metadata.architecture==='Q27958342'||year>0&&year<1895;
+  const steep=b.height-(b.eave-b.base)>7;
+  const size=b.rim[0].length;
+  const library=row?.[5]==='library'||/library/i.test(b.name);
+  const concrete=!classic&&!historic&&(floors>=8||year>=1955&&year<1980||metadata['building:material']==='concrete');
+  const terrace=!concrete&&!historic&&!classic&&steep&&floors>=4&&size<=8&&(b.eave-b.base)/floors<2.9;
+  const drum=floors<=2&&size>=16&&b.height<9&&!b.pitched;
+  const type=historic?'victorian':concrete?'concrete':terrace?'terrace':drum?'drum':
+    classic||library&&year&&year<1950?'classical':b.pitched?'clay':'modern';
+  const [coat,tile,frame]={
+    victorian:['#ad5440','#46505e','#673832'],
+    concrete:['#baa990','#928c80','#736b60'],
+    terrace:['#699089','#557976','#31565b'],
+    drum:['#d2c1a5','#8d887b','#63554b'],
+    classical:['#e9dbc4','#ab5c40','#a79583'],
+    clay:['#e5d1b4','#b96348','#997960'],
+    modern:['#d0c5b5','#858585','#736560']
+  }[type];
+  return {type,coat,tile,frame,library,floors:Math.max(1,Math.min(24,floors))};
+}
+
+export function facade(style,{at,l,wall,base,door,shops,groundAt,plate}){
+  const {type,coat,frame,library}=style;
+  const classic=type==='classical',brick=type==='victorian',ribbon=['concrete','modern','terrace','drum'].includes(type);
+  const stone=brick?'#f3cf9f':classic?'#f6ead4':type==='terrace'?'#8bb4a4':'#d3c6b0';
+  const dark='#343544',glass=type==='terrace'?'#345969':type==='concrete'?'#44484a':'#49617a';
+  const rise=wall-base;
+  if(rise<1||l<.3)return;
+  const levels=Math.max(1,Math.min(style.floors,Math.floor(rise/2.65)));
+  const step=rise/levels;
+  at(l/2,wall-.23,l+.2,.44,stone,.86);
+  at(l/2,wall-.56,l+.1,.18,frame,.69);
+  if(classic||brick){
+    at(l/2,wall-.86,l+.48,.31,stone,1.21);
+    at(l/2,base+.56,l,1.15,frame,.53);
+  }
+  if(l<1.25)return;
+  const cols=Math.max(1,Math.round(l/(classic?4.9:ribbon?4.1:3.45))),bay=l/cols;
+  const doorY=groundAt(l/2);
+  const entry=door&&wall-doorY>3.7;
+  for(let j=0;j<levels;j++){
+    const y=base+j*step;
+    const double=classic&&library&&j===levels-2&&levels>2;
+    if(classic&&library&&levels>2&&j===levels-1)continue;
+    const h=double?step*2:step;
+    if(j>0)at(l/2,y,l+.09,ribbon?.5:.19,stone,.47);
+    for(let k=0;k<cols;k++){
+      const d=(k+.5)*bay;
+      if(entry&&Math.abs(d-l/2)<2.25+bay*.34&&y<doorY+3.35)continue;
+      if(shops.some(s=>Math.abs(s.d-d)<s.w+bay*.38&&y<s.y+3.45))continue;
+      const w=bay*(ribbon?.88:classic?.57:.49),wh=Math.min(h*.63,wall-y-h*.22-.84);
+      if(wh<.48||y+h*.2+wh<groundAt(d))continue;
+      const cy=y+h*.2+wh/2;
+      at(d,cy,w+.18,wh+.22,dark,.24);
+      at(d,cy,w,wh,glass,.34);
+      at(d,cy,.085,wh,frame,.44);
+      if(!ribbon||type==='terrace'){
+        at(d,cy+wh*.21,w,.078,stone,.49);
+        at(d,cy-wh/2-.09,w+.36,.18,stone,.62);
+      }
+      if(brick||classic){
+        at(d,cy+wh/2+.14,w+.38,.24,stone,.58);
+        at(d,cy+wh/2+.29,.38,.19,stone,.64);
+      }
+    }
+  }
+  if(classic&&l>10&&rise>7){
+    const h=rise-2.7;
+    for(let k=0;k<=cols;k++){
+      const d=k*bay;
+      if(entry&&Math.abs(d-l/2)<2.55)continue;
+      at(d,base+1.15+h/2,.69,h,stone,1.16);
+      for(const v of [base+1.35,wall-1.64])at(d,v,1.04,.39,stone,1.45);
+      at(d,wall-1.33,1.22,.18,frame,1.54);
+    }
+  }
+  if(!entry)return;
+  const width=Math.min(5.6,l-.5);
+  at(l/2,doorY+1.62,width,3.25,frame,.95);
+  at(l/2,doorY+1.45,Math.min(3.15,width-.32),2.93,dark,1.1);
+  for(const s of [-1,1]){
+    at(l/2+s*.66,doorY+1.77,1.16,1.69,glass,1.21);
+    at(l/2+s*.12,doorY+1.2,.055,.5,'#d8a055',1.39);
+    at(l/2+s*(width/2-.16),doorY+1.56,.34,3.15,stone,1.42);
+  }
+  at(l/2,doorY+3.46,width+.4,.24,stone,1.92);
+  at(l/2,doorY+3.05,width,.61,classic?coat:dark,1.34);
+  if(plate)plate(doorY,width);
+}

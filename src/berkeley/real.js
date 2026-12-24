@@ -20,7 +20,7 @@ function asset(name){
   if(!cache.has(name))cache.set(name,fetchData(name).catch(e=>{cache.delete(name);throw e}));
   return cache.get(name);
 }
-export function preload(){return Promise.all([asset('model.json'),asset('places.json')])}
+export function preload(){return Promise.all([asset('model.json'),asset('places.json'),asset('campus.json')])}
 const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 export async function prepare(){
   await preload();
@@ -61,7 +61,10 @@ export async function prepare(){
           const dx=sign*(b-d)/length,dz=sign*(c-a)/length;
           const u=(a+c)/2,v=(b+d)/2;
           if(!blocked(u-dx*.4,v-dz*.4)||blocked(u+dx,v+dz)||blocked(u+dx*3,v+dz*3))continue;
-          sides.push({length,x:u+dx*3,z:v+dz*3,yaw:Math.atan2(-dx,-dz)});
+          let range=3;
+          while(range<11&&!blocked(u+dx*(range+1),v+dz*(range+1)))range++;
+          const entrance=target.front?.i===i;
+          sides.push({length:length+(entrance?200:0),x:u+dx*range,z:v+dz*range,yaw:Math.atan2(-dx,-dz)});
         }
       }
       const front=sides.sort((a,b)=>b.length-a.length)[0];

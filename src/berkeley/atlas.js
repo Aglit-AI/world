@@ -25,7 +25,15 @@ export function atlas(body,close,frame,[px,pz],names,go,home){
   </section>`;
   const $=s=>body.querySelector(s),view=$('.map-view'),tiles=$('.atlas-tiles'),pins=$('.atlas-pins'),status=$('.atlas-status'),list=$('.atlas-list'),input=$('input');
   const me=project(...frame.coords(px,pz)),images=new Map();
-  const near=names.map(([name,x,z,major])=>({name,major,d:Math.hypot(x-px,z-pz),loc:frame.coords(x,z)})).sort((a,b)=>a.d-b.d);
+  // A street can have dozens of labelled segments, and a campus site may
+  // be present in both layers. Keep a single nearby result per named place.
+  const locations=new Map();
+  const near=names.map(([name,x,z,major])=>({name,major,d:Math.hypot(x-px,z-pz),loc:frame.coords(x,z)})).sort((a,b)=>a.d-b.d).filter(p=>{
+    const key=p.name.trim().toLowerCase();
+    const matches=locations.get(key)||[];
+    if(matches.some(q=>Math.hypot(q.loc[0]-p.loc[0],q.loc[1]-p.loc[1])<.0015))return false;
+    matches.push(p);locations.set(key,matches);return true;
+  });
   const waypoints=[],seen=new Set();
   for(const item of near){
     if(!item.major||seen.has(item.name))continue;

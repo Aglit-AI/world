@@ -1,3 +1,4 @@
+import {coffeePart} from './coffee.js';
 import { KITDATA,model } from '../anime/env/kit.js';
 import { foliageMat } from '../anime/look/cohesion.js';
 import * as T from 'three';
@@ -78,13 +79,14 @@ export async function roofBuilder(fetchAsset,inside){
   }
   const batches=new Map(),obj=new T.Object3D();
   function put(name,x,y,z,yaw,w,h,d,tint){
+    if(name==='coffeeCounter'&&!parts.has(name))parts.set(name,[coffeePart()]);
     obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.set(w,h,d);obj.updateMatrix();
     if(!batches.has(name))batches.set(name,[]);
     batches.get(name).push([obj.matrix.clone(),tint]);
   }
   function fit(b,y,tint,mode,pitch){
     b.ridges=[];
-    if(mode==='flat')return;
+    if(mode==='flat'||b.roofBudget===0)return;
     if(b.profile){
       const width=Math.sqrt(Math.abs(b.rim[0].reduce((sum,[x,z],i,r)=>{
         const [u,v]=r[(i+1)%r.length];return sum+x*v-z*u;
@@ -98,11 +100,11 @@ export async function roofBuilder(fetchAsset,inside){
       const lanes=Math.ceil(width/26),w=width/lanes,k=w/6;
       // The kit is 8.24 m wide with a 4.89 m peak. Limit overhang and
       // let short houses keep a shallower roof than large public buildings.
-      const h=Math.min(1.85,w*.073,Math.max(.48,b.height*.125))*pitch;
+      const h=Math.min((b.roofBudget??Infinity)/4.89,Math.min(1.85,w*.073,Math.max(.48,b.height*.125))*pitch);
       const count=Math.ceil(length/16),step=length/count;
       for(let lane=0;lane<lanes;lane++){
         const shift=(lane+.5-lanes/2)*w;
-        b.ridges.push({x:x+c*shift,z:z-s*shift,yaw,width:w,length,rise:4.42*h});
+        b.ridges.push({x:x+c*shift,z:z-s*shift,yaw,width:w,length,rise:Math.max(0,4.89*h-.09)});
         function piece(name,u,v,l,r,a,b,d){
           u+=(lane+.5-lanes/2)*w;
           put(name,x+c*u+s*l,y+v,z-s*u+c*l,yaw+r,a,b,d,tint);

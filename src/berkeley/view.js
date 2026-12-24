@@ -90,7 +90,7 @@ function visit(b){
 function walk(){
  if(walking){walking=false;target.y+=10;distance=85;pitch=.55;stats();return}
  // Approach long facades first. Check both normals for opposite winding.
- for(const door of (focus.doors||[]).sort((a,b)=>b.length-a.length)){
+ for(const door of (focus.doors||[]).sort((a,b)=>Number(!!b.primary)-Number(!!a.primary)||b.length-a.length)){
    for(const angle of [door.normal,door.normal+Math.PI]){
      const at=d=>[door.x+Math.sin(angle)*d,door.z+Math.cos(angle)*d];
      for(let d=1;d<=17;d+=2){
@@ -250,4 +250,4 @@ function tick(ms){
 }
 $('status').hidden=true;$('play').click();tick(0);
 }
-start().catch(e=>{$('status').textContent=e.message;console.error(e)});
+start().catch(e=>{$('status').hidden=false;$('status').textContent=e.message||'Asset failed: '+(e.target?.src||'unknown').slice(0,120);console.error(e)});

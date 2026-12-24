@@ -1,3 +1,5 @@
+import {winding} from './shops.js';
+import {display} from './displays.js';
 // Fit equipment inside the mapped polygon. Use its long edge for orientation.
 export function layout(ring,inside){
   let longest=0,angle=0;
@@ -80,11 +82,11 @@ export function recreation(site,{box,quad,put,ground,inside}){
 
 // A facade faces the nearest street when one is mapped in its block.
 export function frontage(b,paths){
-  const rim=b.rim[0];let best=-Infinity,front;
+  const rim=b.rim[0],sign=winding(rim);let best=-Infinity,front;
   for(let i=0;i<rim.length;i++){
     const [x,z]=rim[i],[u,v]=rim[(i+1)%rim.length],l=Math.hypot(u-x,v-z);
     if(l<4.5)continue;
-    const a=(x+u)/2,c=(z+v)/2,nx=(v-z)/l,nz=(x-u)/l;
+    const a=(x+u)/2,c=(z+v)/2,nx=sign*(v-z)/l,nz=sign*(x-u)/l;
     let distance=45;
     for(const [p,q] of paths){
       const dx=p-a,dz=q-c;
@@ -98,41 +100,76 @@ export function frontage(b,paths){
 }
 export function storefront(b,{ground,box,put,quad}){
   const {a,c,nx,nz,l,yaw}=b.front;
-  const y=ground(a,c),w=Math.min(l-.6,7.4),h=Math.min(3.45,b.eave-y-.36);
+  const y=ground(a,c),w=Math.min(l-.6,7.4),h=Math.min(3.45,b.eave-y-.56);
   if(h<2.45)return;
   const point=(u,v,d)=>[a+nz*u+nx*d,y+v,c-nx*u+nz*d];
   const piece=(u,v,d,width,height,depth,color)=>box(...point(u,v,d),width,height,depth,yaw,color);
-  const bakery=['bakery','pastry','confectionery'].includes(b.style),cafe=b.kind==='cafe',tint=bakery?'#b87330':cafe?'#277b70':b.kind==='restaurant'?'#bb423e':'#495d91';
-  const cream='#fff0c6',wood='#5f3940';
+  const {type,tint}=b.theme;
+  const cream='#fff0d1',wood='#603844',brass='#dda447';
+  let seed=17;
+  for(const letter of b.name||type)seed=(seed*31+letter.charCodeAt(0))>>>0;
+  const cafe=type==='coffee',curtain=type==='noodles'||type==='tea'&&b.design==='court';
+  const canopy=!curtain&&!['books','pharmacy','bike'].includes(type);
+  const reach=Math.max(.98,Math.min(b.front.space-.15,canopy?1.85:1.28));
+  // Deep frames, a recessed warm shop window and a continuous stone sill.
   piece(0,h*.47,.38,w,h*.94,.25,wood);
-  piece(0,h*.48,.54,w-.24,h*.82,.13,'#ffc773');
-  for(const i of [-.46,-.25,-.11,.11,.25,.46])piece(w*i,h*.47,.65,.105,h*.91,.14,wood);
-  piece(0,h*.47,.69,1.22,h*.91,.15,tint);
-  piece(0,h*.62,.79,.92,h*.45,.08,'#ffe293');
-  for(let i=0;i<11;i++){
-    const left=(i/11-.5)*w,right=((i+1)/11-.5)*w,col=i%2?cream:tint;
-    quad(point(left,h,.3),point(left,h-.47,1.69),point(right,h-.47,1.69),point(right,h,.3),col);
-    piece((left+right)/2,h-.56,1.68,w/11,.2,.08,col);
+  piece(0,h*.48,.54,w-.24,h*.82,.13,cafe?'#653343':'#65414b');
+  piece(0,.21,.7,w-.16,.39,.32,tint);
+  piece(0,.44,.79,w,.07,.54,cream);
+  for(const side of [-1,1]){
+    piece(side*(w/2-.15),h*.45,.7,.16,h*.9,.19,wood);
+    piece(side*(w/2-.15),.29,.74,.26,.54,.34,brass);
   }
-  for(const sign of [-1,1]){
-    put('lantern',...point(sign*(w/2-.19),h-1.36,.71),yaw,.49,.49,.49,tint);
-    if(cafe&&w>5.8){
-      put('table',...point(sign*2,.03,2.16),yaw,.5,.87,.9,wood);
-      put('vase_tall',...point(sign*2,.74,2.16),yaw,.5,.5,.5,cream);
+  const door=cafe?-w*.345:0;
+  piece(door,h*.44,.69,1.25,h*.88,.15,tint);
+  piece(door,h*.55,.8,.94,h*.39,.09,'#ffda8a');
+  piece(door,h*.55,.87,.06,h*.4,.06,wood);
+  piece(door+.43,1,.93,.075,.22,.13,brass);
+  if(cafe){
+    const scale=Math.min(1,(w*.66)/4.2);
+    put('coffeeCounter',...point(w*.12,0,1.09),yaw,scale,Math.min(1,h/2.65),.88,'#eeeeee');
+    piece(w*.12,h-.92,.77,3.95*scale,.09,.36,wood);
+    for(let i=-4;i<=4;i++){
+      const u=w*.12+i*.41*scale,r=.14+(i+4)%3*.042;
+      piece(u,h-.87+r/2,.79,.22*scale,r,.18,[brass,'#cc8f87',cream][(i+4)%3]);
+      piece(u,h-.85+r,.79,.2*scale,.035,.18,wood);
     }
-    if(!cafe)put('barrel',...point(sign*(w/2-.44),0,1.17),yaw,.86,.86,.86,wood);
+  }else display(type,{piece,quad,point,w,h,seed});
+  piece(0,h-.12,.61,w+.08,.2,.84,wood);
+  piece(0,h-.24,.8,w,.05,.59,brass);
+  if(canopy){
+    const count=w>5?11:7;
+    for(let i=0;i<count;i++){
+      const left=(i/count-.5)*w,right=((i+1)/count-.5)*w,col=i%2?cream:tint;
+      quad(point(left,h-.22,.66),point(left,h-.53,reach),point(right,h-.53,reach),point(right,h-.22,.66),col);
+      for(let j=0;j<5;j++){
+        const x=k=>left+(right-left)*k/5;
+        const lip=k=>point(x(k),h-.66-.1*Math.sin(k*Math.PI/5),reach);
+        quad(point(x(j),h-.53,reach),lip(j),lip(j+1),point(x(j+1),h-.53,reach),col);
+      }
+    }
+    piece(0,h-.51,reach-.035,w,.048,.06,brass);
+  }else if(curtain){
+    piece(0,h-.28,reach,w,.08,.12,wood);
+    for(let j=0;j<7;j++){
+      const u=(j-3)*w/7;
+      piece(u,h-.64,reach,w/7-.034,.69,.04,tint);
+      piece(u,h-.91,reach+.027,w/7-.04,.05,.024,cream);
+    }
+  }else{
+    piece(0,h-.26,reach*.64,w+.14,.18,reach,tint);
+    piece(0,h-.34,reach,w,.06,.11,brass);
   }
-  // A projecting carved sign, with a cup or a pair of chopsticks.
-  const u=w*.36;
-  piece(u,h+.11,1.12,.11,.1,2,wood);
-  piece(u,h-.25,1.98,.95,.68,.12,tint);
-  if(bakery){
-    piece(u,h-.29,2.06,.6,.21,.05,cream);
-    piece(u,h-.15,2.06,.43,.09,.05,cream);
-    for(const k of [-1,0,1])piece(u+k*.13,h-.2,2.11,.04,.11,.035,tint);
-  }else if(cafe){
-    piece(u,h-.27,2.06,.38,.25,.05,cream);
-    piece(u+.22,h-.23,2.06,.13,.12,.05,cream);
-    piece(u,h-.45,2.06,.56,.045,.05,cream);
-  }else for(const k of [-1,1])piece(u+.1*k,h-.25,2.06,.052,.48,.05,cream);
+  for(const side of [-1,1]){
+    const u=side*(w/2-.22);
+    put('lantern',...point(u,h-1.15,1.02),yaw,.38,.38,.38,tint);
+    if(b.front.space<2.9||w<5.7)continue;
+    const [px,,pz]=point(u*.74,0,2.1),py=ground(px,pz);
+    if(Math.abs(py-y)>.32)continue;
+    if(cafe||type==='tea'){
+      put('table',px,py,pz,yaw,.54,.9,.82,wood);
+      put('vase_tall',px,py+.74,pz,yaw,.48,.48,.48,cream);
+    }else if(type==='florist')put('bush_flowers',px,py,pz,yaw,.7,.75,.7,'#68a04c');
+    else if(type==='bar')put('barrel',px,py,pz,yaw,.78,.78,.78,wood);
+  }
 }

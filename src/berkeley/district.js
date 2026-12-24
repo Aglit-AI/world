@@ -1,3 +1,6 @@
+import {buildingStyle,facade} from './facades.js';
+import {surveyRoof} from './surveyRoof.js';
+import {recipe,tenant,fitShops,winding} from './shops.js';
 import {shopSigns} from './signs.js';
 import {plant} from './plants.js';
 import {palette,towerPaint} from './architecture.js';
@@ -74,71 +77,109 @@ const defaults={design:'auto',tiles:'',pitch:100};
 let styles=data.buildings.map(()=>defaults);
 const history=[];
 const list=data.buildings.sort((a,b)=>b.height-a.height);
+const [points,survey]=await Promise.all([fetchAsset('places.json'),fetchAsset('campus.json')]);
+const records=new Map(survey.buildings.map(row=>[row[0]+','+row[1],row]));
+// Older surveyed footprints have a separate point layer without POI tags.
+const lanes=[];
+for(const [width,path] of data.paths)if(width)for(let j=1;j<path.length;j++){
+  const [x,z]=path[j-1],[a,b]=path[j];
+  const count=Math.ceil(Math.hypot(a-x,b-z)/5);
+  for(let k=0;k<count;k++)lanes.push([x+(a-x)*k/count,z+(b-z)*k/count,0,0,width]);
+}
+for(const b of list){b.tenants=[];b.outlets=[]}
+for(const [name,x,z] of points){
+  const theme=recipe(null,null,name);if(!theme)continue;
+  let best,score=14;
+  for(const b of list){
+    const ring=b.rim[0];
+    if(inside(x,z,ring)&&!b.rim.slice(1).some(r=>inside(x,z,r))){best=b;break}
+    for(let i=0;i<ring.length;i++){
+      const [a,c]=ring[i],[u,v]=ring[(i+1)%ring.length],dx=u-a,dz=v-c;
+      const t=clamp(((x-a)*dx+(z-c)*dz)/(dx*dx+dz*dz||1),0,1);
+      const d=Math.hypot(a+t*dx-x,c+t*dz-z);
+      if(d<score){best=b;score=d}
+    }
+  }
+  if(best)tenant(best,{x,z,name,style:theme.keys[0]});
+}
+for(const h of list){
+  if(h.tenants.length)h.outlets=fitShops(h,lanes);
+  h.front=frontage(h,lanes);
+  h.styleInfo=buildingStyle(h,records.get(h.x+','+h.z),survey.attributes?.[h.name]);
+}
 function buildings(source=list,parent=architecture){
+const signs=[];
 let i=0;
 for(const b of source){
   b.doors=[];
   const index=source===list?i++:list.indexOf(b);
   const pref=index<0?defaults:styles[index];
   seed=103+(index>=0?index+1:Math.round(b.x*5+b.z))*7919;
-  const automatic=index<0?(b.height>17?'flat':'guild'):((index+1)%7===0?'spire':'guild');
-  const look=palette(b,Math.floor(Math.abs(Math.sin(b.x*1.3+b.z))*4));
+  const home=index<0&&!b.kind&&!b.design&&b.height<=13&&b.size<450&&!b.outlets?.length;
+  const automatic=index<0?(home?'simple':b.height>17||b.size>650?'flat':'guild'):b.profile?'guild':'scan';
+  const academic=pref.design==='auto'&&!b.profile?b.styleInfo:null;
+  const look=academic||palette(b,Math.floor(Math.abs(Math.sin(b.x*1.3+b.z))*4));
   const shrine=b.kind==='place_of_worship';
   const temple=shrine&&['buddhist','shinto','taoist'].includes(b.style);
   const civic=['library','museum','school'].includes(b.kind);
-  const shop=['cafe','restaurant','market'].includes(b.kind);
-  const mode=look.mode|| (temple?'temple':shrine&&b.style==='christian'?'spire':civic?'flat':pref.design==='auto'?automatic:pref.design);
+  const outlets=b.outlets||[];
+  const mode=b.shape==='flat'?'flat':b.shape==='gabled'?'simple':look.mode|| (temple?'temple':shrine&&b.style==='christian'?'spire':civic?'flat':pref.design==='auto'?automatic:pref.design);
   g=group(b.x,b.z);
-  const {points:q,faces:f,rim,eave,base}=b;
-  const rise=eave-base, tall=rise>30, levels=Math.max(1,Math.round(rise/3.85));
+  const {points:q,faces:f,rim,base}=b;
+  // A mapped height includes the roof. Reserve its rise before placing walls.
+  if(index<0&&mode!=='flat'&&mode!=='temple'&&mode!=='spire'){
+    b.roofBudget=Math.max(0,Math.min(b.height-2.9,b.roofHeight>0?b.roofHeight:Math.min(3,b.height*.23,Math.sqrt(b.size)*.16)));
+    b.eave-=b.roofBudget;
+  }
+  const eave=b.eave;
+  const rise=eave-base, tall=rise>30, levels=b.levels||Math.max(1,Math.round(rise/(home?3.1:3.85)));
   const guild=rise>14 && b.pitched,style=Math.floor(rand()*4);
-  const coat=look.coat||b.colour||(temple?'#f3d195':civic?'#d7c9ae':shrine?'#f8e9cf':b.profile?PAPER:tall?'#b5c4d5':guild?'#ffdfa5':[VILLAGE.plaster[0],'#ffd1a4','#f3e5cf','#eaa881'][style]);
-  const tile=look.tile||(temple?'#326569':shrine?'#535577':pref.tiles||(b.profile?'#337b96':tall?'#515785':frames[style])),trim=PAPER;
+  const coat=b.colour||look.coat||(home?['#e6ddc9','#c6d3cf','#dad3c7','#ebd4b7'][style]:temple?'#f3d195':civic?'#d7c9ae':shrine?'#f8e9cf':b.profile?PAPER:tall?'#b5c4d5':guild?'#ffdfa5':[VILLAGE.plaster[0],'#ffd1a4','#f3e5cf','#eaa881'][style]);
+  const tile=pref.tiles||b.tile||look.tile||(home?['#58616b','#785c54','#6a6762','#a75a43'][style]:temple?'#326569':shrine?'#535577':pref.tiles||(b.profile?'#337b96':tall?'#515785':frames[style])),trim=PAPER;
   const frame=look.frame||(tall?'#494569':guild?wood:'#795369');
   const cap=b.profile?Math.max(b.profile[3]+3,Math.min(...q.filter((_,i)=>i%3===1))):eave;
-  const point=i=>[q[3*i],mode==='scan'?q[3*i+1]:cap,q[3*i+2]];
+  const measured=mode==='scan'?surveyRoof(b):null;
+  const point=measured?measured.point:i=>[q[3*i],cap,q[3*i+2]];
+  if(measured)b.ridges=[];
   if(mode!=='scan')roofs.fit(b,cap,tile,mode,pref.pitch/100*(mode==='simple'?.62:1));
   for(let i=0;i<f.length;i+=3)tri(point(f[i]),point(f[i+1]),point(f[i+2]),tile);
   if(offset){
     const store=parent.userData.climb??=createStore();
     const top=offset.y+cap;
+    const sample=measured?{sampleTop:(x,z)=>offset.y+measured.height(x-offset.x,z-offset.z)}:null;
     // Walls use measured edges, including openings around courtyards.
     for(const ring of rim)for(let n=0;n<ring.length;n++){
       const [x,z]=ring[n],[u,v]=ring[(n+1)%ring.length];
       const length=Math.hypot(u-x,v-z);
-      if(length>.01)store.add(climbBox(offset.x+(x+u)/2,offset.z+(z+v)/2,length/2,.18,-Math.atan2(v-z,u-x),-Infinity,top));
+      if(length>.01)store.add(climbBox(offset.x+(x+u)/2,offset.z+(z+v)/2,length/2,.18,-Math.atan2(v-z,u-x),-Infinity,top,'wall',sample));
     }
     for(const r of b.ridges||[]){
       store.add(climbBox(offset.x+r.x,offset.z+r.z,r.width/2,r.length/2,r.yaw,top-.22,top,'roof',{ridge:'z',rise:r.rise}));
     }
-    // Rasterize flat roof support into horizontal runs. The pitch above
-    // these slabs is sampled by the same climbing code used on the island.
-    const zs=rim[0].map(q=>q[1]),min=Math.min(...zs),max=Math.max(...zs);
-    const rows=Math.min(160,Math.ceil((max-min)/1.25)),depth=(max-min)/rows;
-    for(let n=0;n<rows;n++){
-      const z=min+(n+.5)*depth,cross=[];
-      for(const ring of rim)for(let i=0,j=ring.length-1;i<ring.length;j=i++){
-        const [x,a]=ring[i],[u,v]=ring[j];
-        if((a>z)!==(v>z))cross.push(x+(u-x)*(z-a)/(v-a));
-      }
-      cross.sort((a,b)=>a-b);
-      for(let k=1;k<cross.length;k+=2){
-        const x=cross[k-1],u=cross[k],pieces=Math.ceil((u-x)/16);
-        for(let j=0;j<pieces;j++){
-          const w=(u-x)/pieces;
-          store.add(climbBox(offset.x+x+(j+.5)*w,offset.z+z,w/2,depth/2,0,top-.22,top,'roof'));
-        }
-      }
-    }
+    // Use the rendered perimeter directly. Edge walls supply foot padding.
+    const xs=rim[0].map(p=>p[0]),zs=rim[0].map(p=>p[1]);
+    const x0=Math.min(...xs),z0=Math.min(...zs),w=Math.max(...xs)-x0,d=Math.max(...zs)-z0;
+    const footprint=(x,z)=>{
+      x-=offset.x;z-=offset.z;
+      if(!inside(x,z,rim[0]))return false;
+      for(let i=1;i<rim.length;i++)if(inside(x,z,rim[i]))return false;
+      return true;
+    };
+    store.add(climbBox(offset.x+x0+w/2,offset.z+z0+d/2,w/2,d/2,0,measured?offset.y+base:top-.22,top,'roof',{...sample,footprint}));
   }
-  if(shop&&b.front)storefront(b,{ground,box,put:roofs.put,quad});
-  if(b.kind&&b.front)decorate(b,{ground,box,quad});
+  for(const outlet of outlets){
+    storefront(outlet,{ground,box,put:roofs.put,quad});
+    signs.push(outlet);
+  }
+  if(!outlets.length&&b.front)signs.push(b);
+  if(!academic&&b.kind&&b.front)decorate(b,{ground,box,quad});
   if(temple)for(const r of b.ridges||[]){
     if(r.width>6)box(r.x,cap+r.rise*.29,r.z,r.width*.53,r.rise*.54,r.length*.72,r.yaw,'#b94936');
   }
   // Connect each measured roof perimeter sample down to a continuous facade.
   let vertexIndex=0,segment=0;
   for(const ring of rim){
+    const sign=winding(ring);
     const lengths=ring.map(([x,z],i)=>Math.hypot(x-ring[(i+1)%ring.length][0],z-ring[(i+1)%ring.length][1]));
     const count=b.segments.slice(segment,segment+ring.length),end=vertexIndex+count.reduce((s,n)=>s+n,0),start=vertexIndex;
     segment+=ring.length;
@@ -153,6 +194,23 @@ for(const b of source){
       }
       const height=Math.min(eave,wall)-base;
       const at=(d,y,w,h,t,depth=.26)=>box(x+(u-x)*d/l,y,z+(v-z)*d/l,w,h,depth,yaw,t);
+      if(academic){
+        const groundAt=d=>ground(x+(u-x)*d/l,z+(v-z)*d/l);
+        const shops=ring===rim[0]?outlets.filter(o=>o.front.i===i).map(({front:p})=>({
+          d:Math.hypot(p.a-x,p.c-z),w:Math.min(3.7,p.l/2),y:ground(p.a,p.c)
+        })):[];
+        const door=ring===rim[0]&&l>=4.5&&(b.front?.i===i||l>=Math.max(...lengths)*.82)
+          &&!shops.some(s=>Math.abs(s.d-l/2)<s.w+3);
+        const plate=(y,width)=>{
+          const nx=sign*(v-z)/l,nz=sign*(x-u)/l;
+          b.doors.push({x:(x+u)/2,z:(z+v)/2,primary:b.front?.i===i,normal:Math.atan2(nx,nz),length:l});
+          if(!b.name||b.front?.i!==i)return;
+          signs.push({name:b.name,theme:{tint:'#243c57'},plate:true,eave:wall,
+            front:{nx,nz,a:(x+u)/2,c:(z+v)/2,l:width}});
+        };
+        facade(academic,{at,l,wall,base,door,shops,groundAt,plate});
+        return;
+      }
       // Eaves, recessed shadow line and painted molding follow the measured ring.
       at(l/2,wall-.14,l+.45,.36,tile,.98);
       at(l/2,wall-.47,l+.33,.29,frame,.72);
@@ -204,8 +262,17 @@ for(const b of source){
         }
         at(l/2,wall-.46,l+.95,.56,tile,1.42);
       }
-      const storeSide=shop&&b.front?.i===i&&ring===rim[0];
-      const entry=!storeSide&&height>5.2 && l>13 && l>=Math.max(...lengths)*.78 && ring===rim[0];
+      const fronts=ring===rim[0]?outlets.filter(o=>o.front.i===i):[];
+      const storeSide=fronts.length>0;
+      const porch=home&&ring===rim[0]&&b.front?.i===i&&height>2.8;
+      if(porch){
+        const d=l/2,y=ground(b.front.a,b.front.c);
+        at(d,y+1.06,1.22,2.12,frame,.55);
+        at(d,y+1.58,.66,.62,dark,.58);
+        at(d,y+2.29,2.2,.17,tile,1.85);
+        at(d,y+.08,2.3,.16,trim,2.2);
+      }
+      const entry=!home&&!storeSide&&height>5.2 && l>13 && l>=Math.max(...lengths)*.78 && ring===rim[0];
       if(entry){
         (b.doors??=[]).push({x:(x+u)/2,z:(z+v)/2,normal:Math.atan2(v-z,x-u),length:l});
         const d=l*.5, y=ground((x+u)/2,(z+v)/2);
@@ -254,14 +321,15 @@ for(const b of source){
       for(let j=0;j<levels;j++){
         const y=base+(j+.53)*rise/levels;
         if(y>wall-1.25)break;
-        if(storeSide&&!j)continue;
+
         if(j>0){
           at(l/2,y-1.72,l+.12,tall?.53:.24,tall?frame:wood,.43);
           if(guild||tall)at(l/2,y-1.47,l+.23,.13,trim,.57);
         }
         for(let k=0;k<cols;k++){
           const pos=step*(k+.5),w=Math.min(step*(tall?.76:.53),2.6);
-          if(entry && !j && Math.abs(pos-l/2)<3)continue;
+          if(!j&&fronts.some(({front:f})=>Math.abs(pos-Math.hypot(f.a-x,f.c-z))<Math.min(3.7,f.l*.5)+w*.5))continue;
+          if((entry||porch) && !j && Math.abs(pos-l/2)<(porch?1+w/2:3))continue;
           const lit=rand()<.18;
           if(!lit)rand(); // Keep the original seeded sequence across block reloads.
           (lit?g.warm:g.cool).push([x+(u-x)*pos/l,y,z+(v-z)*pos/l,w+.24,2.18,.34,yaw]);
@@ -278,9 +346,11 @@ for(const b of source){
     });
   }
 }
+shopSigns(parent,signs,ground);
 roofs.flush(parent);
 }
-const showGround=landscape(city,data,surface,roofs,rand,offset,()=>({roads,outer}));
+const entries=list.filter(b=>b.name&&b.front).map(b=>b.front);
+const showGround=landscape(city,{...data,entries},surface,roofs,rand,offset,()=>({roads,outer}));
 const m=new T.MeshToonMaterial({side:T.DoubleSide,vertexColors:true}),paint=new T.MeshToonMaterial();
 const panels={glass:towerPaint(false),masonry:towerPaint(true)};
 const cube=new T.BoxGeometry(),dummy=new T.Object3D();
@@ -333,14 +403,22 @@ if(offset){
   }
   batch();
 }else rebuild();
-function block(parent,houses,roads,trees,sites){
+function block(parent,houses,segments,trees,sites){
  for(const site of sites){
    g=group(site.x,site.z);
    recreation(site,{box,quad,put:roofs.put,ground,inside});
  }
- for(const b of houses)if(b.kind)b.front=frontage(b,roads);
- shopSigns(parent,houses,ground);
- for(const [x,z,dx,dz,w,joint,endJoint] of roads){
+ const shells=houses.map(h=>footprint(h,ground));
+ for(const b of shells){
+   if(b.kind||b.height<=13&&b.size<450)b.front=frontage(b,segments);
+   if(['school','museum','library'].includes(b.kind)&&!b.design)b.styleInfo=buildingStyle(b);
+   if(!b.tenants?.length&&b.kind&&recipe(b.kind,b.style,b.name)){
+     const {x,z,kind,style,name}=b;
+     tenant(b,{x,z,kind,style,name});
+   }
+   b.outlets=fitShops(b,segments);
+ }
+ for(const [x,z,dx,dz,w,joint,endJoint] of segments){
    g=group(x,z);
    const l=Math.hypot(dx,dz),h=w*.5,road=w>=9?'#807a89':w>=5?'#9f9399':'#e1be8c';
    const grade=.065+w*.003;
@@ -379,10 +457,10 @@ function block(parent,houses,roads,trees,sites){
    const n=Math.abs(Math.sin(x*3.1+z*1.6));
    plant(x,z,n,.76+.57*n,habitat,roads.flora,kit);
  }
- buildings(houses.map(h=>footprint(h,ground)),parent);bake(parent);
+ buildings(shells,parent);bake(parent);
 }
 const roads=streets(city,ground,inside,block,redraw,frame);
-const points=await fetchAsset('places.json');
+
 function inside(x,z,r){
  let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){
    const [a,b]=r[i],[u,v]=r[j];if((b>z)!==(v>z)&&x<(u-a)*(z-b)/(v-b)+a)c=!c;

@@ -1852,7 +1852,7 @@ const FLY = { speed: 13, fast: 25, rise: 9, climb: 18, ceiling: 270 };
 function stepFly(dt, act) {
   const p = P.pos, v = P.vel;
   P.airTime += dt; P.sprinting = false; P.fallStart = p.y;                       // no fall damage from where the flight began
-  const above = p.y - Math.max(heightAt(p.x, p.z), FLOAT_Y);
+  const above = p.y - Math.max(floorOf(p.x, p.z, p.y), FLOAT_Y);
   if (act.drop || (act.attack && above >= C.PLUNGE_MIN_HEIGHT)) {               // X lets go, attack dives
     S.glideCdT = 0.3; S.holdLatch = true; S.jumpBufT = 0; S.jumped = false; S.coyoteT = 0;
     setBase(act.drop ? 'air' : 'plunge');
@@ -1871,11 +1871,11 @@ function stepFly(dt, act) {
   }
   v.y = damp(v.y, up, 4.5, dt);
   resolveXZ(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
-  const nx = _mv.x, nz = _mv.z, gh = heightAt(nx, nz), floor = Math.max(gh, FLOAT_Y + 0.6);
+  const nx = _mv.x, nz = _mv.z, gh = floorOf(nx, nz, p.y), floor = Math.max(gh, FLOAT_Y + 0.6);
   let ny = p.y + v.y * dt;
   p.x = nx; p.z = nz;
   if (ny <= floor) {
-    if (gh >= FLOAT_Y && v.y <= 0 && !act.jumpHeld && slopeAt(nx, nz) <= C.MAX_WALK_SLOPE + STEEP_PAD) { land(gh, 0, false); return; }
+    if (gh >= FLOAT_Y && v.y <= 0 && !act.jumpHeld && (onDeck(nx, nz, p.y) || slopeAt(nx, nz) <= C.MAX_WALK_SLOPE + STEEP_PAD)) { land(gh, 0, false); return; }
     ny = floor; if (v.y < 0) v.y = 0;                                            // skim over water and up steep ground
   }
   p.y = ny;
@@ -2037,7 +2037,7 @@ function stepAir(dt, act) {
   if (!plunge) {
     if (S.jumpBufT > 0 && S.coyoteT > 0 && !S.sliding) { doJump(); }
     else {
-      const above = p.y - Math.max(heightAt(p.x, p.z), FLOAT_Y);
+      const above = p.y - Math.max(floorOf(p.x, p.z, p.y), FLOAT_Y);
       // Windkite: press jump in the air, or keep it held while falling
       if (act.jumpHeld && v.y < 0 && !S.holdLatch) S.fallHoldT += dt; else S.fallHoldT = 0;
       const press = act.jump && S.coyoteT <= 0 && P.airTime > 0.1 && above > 0.8;
@@ -2109,7 +2109,7 @@ function stepGlide(dt, act) {
     return;
   }
   const gh0 = heightAt(p.x, p.z);
-  if (act.attack && p.y - Math.max(gh0, FLOAT_Y) >= C.PLUNGE_MIN_HEIGHT) {
+  if (act.attack && p.y - Math.max(floorOf(p.x, p.z, p.y), FLOAT_Y) >= C.PLUNGE_MIN_HEIGHT) {
     S.glideCdT = 0.3;
     setBase('plunge');
     v.x *= 0.25; v.z *= 0.25; v.y = -10;
@@ -2136,10 +2136,10 @@ function stepGlide(dt, act) {
   v.y = damp(v.y, vyT, up ? 3.5 : 7, dt);
   resolveXZ(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
   const nx = _mv.x, nz = _mv.z, ny = p.y + v.y * dt;
-  const gh = heightAt(nx, nz);
+  const gh = floorOf(nx, nz, p.y);
   if (gh < -C.SWIM_DEPTH && ny <= FLOAT_Y) { p.x = nx; p.z = nz; p.y = ny; enterSwim(true); return; }
   if (ny > gh) { p.x = nx; p.y = ny; p.z = nz; return; }
-  const sl = slopeAt(nx, nz);
+  const sl = onDeck(nx, nz, p.y) ? 0 : slopeAt(nx, nz);
   p.x = nx; p.z = nz;
   if (sl <= C.MAX_WALK_SLOPE + STEEP_PAD) { land(gh, 0, false); return; }
   p.y = gh;

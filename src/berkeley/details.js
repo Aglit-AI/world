@@ -2,9 +2,9 @@
 // mapped subtype, then the broad class. Use names only as a secondary cue.
 const kinds=new Map();
 for(const [kind,entries] of Object.entries({
-  cafe:'cafe coffee_shop coffee bakery pastry ice_cream tea confectionery',
-  restaurant:'restaurant fast_food food_court bar pub biergarten',
-  market:'shop supermarket marketplace greengrocer convenience florist books bookstore retail mall',
+  cafe:'bubble_tea frozen_yogurt cafe coffee_shop coffee bakery pastry ice_cream tea confectionery',
+  restaurant:'ramen noodle restaurant fast_food food_court bar pub biergarten',
+  market:'bicycle grocery garden_centre shop supermarket marketplace greengrocer convenience florist books bookstore retail mall',
   school:'school kindergarten college university',
   museum:'museum gallery arts_centre theatre opera',
   library:'library archives',
@@ -61,7 +61,7 @@ export function decorate(b,{ground,box,quad}){
     if(left<1.4&&right>-1.4)continue;
     rect(left,.08+row*.28,.29,right-left-.035,.25,((seed+i*7+row*13)&3)?shade:'#d1a688');
   }
-  if(b.kind==='cafe'||b.kind==='restaurant')return;
+  if(b.outlets?.length||b.kind==='cafe'||b.kind==='restaurant')return;
   if(b.kind==='hotel'&&rise>7){
     // Repeated projecting balconies use the same floor pitch as the glass.
     const floor=(b.eave-b.base)/Math.round((b.eave-b.base)/3.85);

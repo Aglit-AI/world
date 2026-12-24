@@ -109,7 +109,11 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
   for(const [x,z,h] of data.trees){
     const y=heightAt(x,z),wide=rand()<.22;
     const key=wide?'tree_twisted_b':rand()<.55?'tree_round_a':'tree_round_b';
-    const scale=h/(wide?15.46:key==='tree_round_a'?7.02:9.18);
+    if(data.entries?.some(({a,c,nx,nz})=>{
+      const dx=x-a,dz=z-c,d=dx*nx+dz*nz;
+      return d>0&&d<24&&Math.abs(dx*nz-dz*nx)<Math.min(4,1.5+h*.12);
+    }))continue;
+    const scale=Math.min(1.85,h/(wide?15.46:key==='tree_round_a'?7.02:9.18));
     const tone=rand()<.13?'#ffa0c0':['#68bb53','#abce4d','#47ae79','#97c53e'][Math.floor(rand()*4)];
     kit.put(key,x,y-.18,z,rand()*6.28,scale,scale,scale,tone);
     for(let j=0;j<3;j++){

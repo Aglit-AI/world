@@ -30,3 +30,5 @@ python3 tools/berkeley-mesh.py /tmp/berkeley-cloud/cloud.npy
 ```
 
 To replace the included OSM data with a newer export of the same area, run `python3 tools/berkeley.py map.json` before rebuilding the mesh. See that script for the bounds. Serve the linked data files alongside the viewer. The browser loads the sampled point cloud only when LiDAR is selected.
+
+After importing the map, run `python3 tools/building-context.py map.json src/berkeley/campus.json` to enrich the surveyed buildings with OpenStreetMap tags and [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) architectural metadata (CC0). The game fits roof planes to the survey. Elsewhere, streamed outlines and available heights, storeys and materials guide the design. Missing details and window placement are estimates.

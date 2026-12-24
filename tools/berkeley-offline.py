@@ -10,10 +10,10 @@ folder = Path('src/berkeley')
 vendor = Path('assets/vendor')
 anime = Path('assets/anime')
 kit = anime / 'world'
-assets = [folder/'places.json', folder/'model.json', folder/'scan.bin', kit/'world.json', kit/'world.bin',
+assets = [folder/'campus.json', folder/'places.json', folder/'model.json', folder/'scan.bin', kit/'world.json', kit/'world.bin',
           anime/'moves.bin', *(anime/(hero+'.vrm') for hero in ['tock','maren','niv','sorrel'])]
 images = [kit/'tex'/('v_'+name+'.jpg') for name in ['plaster','wood','brick','tiles','metal','rocktrim']]
-images.extend(kit/'tex'/name for name in ['bark_brown.jpg','leaves_round.png','bark_twisted.jpg','leaves_twisted.png','flowers_atlas.png'])
+images.extend(kit/'tex'/name for name in ['p_props.jpg','p_metal.jpg','p_furniture.jpg','bark_brown.jpg','leaves_round.png','bark_twisted.jpg','leaves_twisted.png','flowers_atlas.png'])
 def encoded(path):
     return base64.b64encode(path.read_bytes()).decode('ascii')
 
