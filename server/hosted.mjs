@@ -168,7 +168,9 @@ export async function start(root, attach) {
       accountOf: req => accountOf?.(req) });
     // Only the public World installation using the same-machine service.
     // A remote voice engine (or a Dev preview) must never receive login grants.
-    const localIdentity = open && origin === 'https://world.aglit.ai' && login === 'https://console.aglit.ai' &&
+    // The public proxy rewrites Origin to the private installation address.
+    // Bind to the operator's production login, never to a browser hostname.
+    const localIdentity = open && cfg.environment === 'production' && login === 'https://console.aglit.ai' &&
       /^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}\/?$/.test(url) && token?.length >= 24
       ? { origin: new URL(url).origin, token } : undefined;
     if (login) accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf, login, localIdentity, environment: String(cfg.environment || ''), open });
