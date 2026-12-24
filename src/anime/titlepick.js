@@ -316,7 +316,8 @@ function go() {
   if (p) { msg.textContent = p; return; }
   const btns = document.querySelector('.title-btns');
   const b = btns && (S.fresh ? btns.querySelector('[data-act="local"]') || btns.querySelector('[data-act="enter"]') : btns.querySelector('[data-act="enter"]') || btns.querySelector('[data-act="local"]')) || btns && btns.querySelector('[data-act="signin"]');
-  if (b) b.click();
+  const real=btns?.querySelector('[data-act="real-world"]');
+  if(real)real.click();else if (b) b.click();
 }
 
 function onKey(e) {

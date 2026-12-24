@@ -1,17 +1,12 @@
-# Berkeley World Builder
+# Real World preview
 
-Select a surveyed building and a hero, then Play for third-person exploration. Use WASD or arrows, Shift to sprint and Space to jump. Drag to orbit. Build returns to the editor. Change the roof family, tile palette or pitch for one building, or apply that selection across campus. Undo retains 40 edits in memory. The Survey option restores measured roof geometry. Slender towers have a dedicated cap. No game saves, combat or multiplayer are connected.
+Choose Real World on the game title screen to explore Berkeley with your selected character and pet. Use the regular controls and M to find a place. This preview is single player and does not save campaign progress. Test World opens the original game.
 
-The viewer fits World kit parts to rectangular wings inferred from each outline. It paints OSM path widths into one shared mask for World’s paving, meadow and grass shaders. Survey canopy peaks seed tree placement.
+The campus uses surveyed heights and automatically fitted World roofs and facades across about 850 by 800 metres. Nearby streets, building outlines and place names stream from [OpenFreeMap](https://openfreemap.org/) using OpenMapTiles and OpenStreetMap. Coverage and detail vary. Tile requests expose the viewed area to the providers.
 
-Beyond the surveyed block the preview streams a moving 3 × 3 window of [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) from AWS. See [attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). This is a local projection for exploring the surrounding area. Distant scale, oceans and polar travel are approximate or unsupported. Only the campus has roads, buildings and detailed vegetation. Missing terrain falls back to extended campus edge heights. Tile requests expose the viewed area to the data host.
+Elevation uses a rolling window of [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) from AWS. See [attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Missing heights fall back to the campus edge. Projection scale is local to Berkeley. Long-distance travel, oceans and polar regions are incomplete.
 
-With esbuild on PATH, run `python3 tools/berkeley-offline.py Berkeley-Builder.html` from the root to pack the assets for file use. External elevation tiles still need a connection.
-
-
-Open /src/berkeley/index.html on the local World server. Drag to orbit, use the wheel to zoom, and select Walk for first-person movement with WASD, arrows or the on-screen pad. Anime and LiDAR use the same camera. Golden cycles through dusk, daylight and golden hour. Walk looks for a clear approach to a generated entrance. Reset returns to the tallest structure.
-
-This is a single campus sample, about 850 by 800 metres. No landmark has a handwritten model. The building names are used only in the selector. The measurements are from the [USGS 3DEP public LAZ archive](https://registry.opendata.aws/usgs-lidar/), survey CA_AlamedaCo_3_2021. The fitted ground uses classified ground returns. The roof mesh uses local elevation maxima, median filtering and triangulation inside mapped outlines. On tall narrow structures the point density by height estimates a crown and the summit returns estimate its apex. World’s renderer and village palette light procedural window bays, entrance canopies, timber frames, banners and roof trim. These details and colors are stylistic guesses. Canopy peaks may include other objects. Missing coverage, survey date differences, terrain smoothing and vegetation can distort the roofs and ground level.
+The separate building editor lives at /src/berkeley/index.html. With esbuild on PATH, run `python3 tools/berkeley-offline.py Berkeley-Builder.html` to package the local sample. Streaming requires internet access.
 
 ## Data and credits
 

@@ -62,6 +62,7 @@ function places(p) {
 }
 
 export function update(dt) {
+  if(G.sys.real){G.sys.real.update();return}
   if (!ready || G.mode === 'boot') return;
   const title = G.mode === 'title', p = G.player.pos, cam = ctx.camera, d = title ? 0 : box(p);
   if (!shapes.ready) { if (shapes.work(title ? 1 : 2)) hideT = ''; }

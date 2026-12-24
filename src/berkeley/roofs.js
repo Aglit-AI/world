@@ -1,3 +1,4 @@
+import { KITDATA,model } from '../anime/env/kit.js';
 import { foliageMat } from '../anime/look/cohesion.js';
 import * as T from 'three';
 
@@ -44,11 +45,18 @@ const root='../../assets/anime/world/';
 const files=['tree_round_a','tree_round_b','tree_twisted_b','bush','bush_flowers','roof_6x8','gable_6','roof_dormer','chimney','roof_tower','roof_porch'];
 const paint={Bark_NormalTree:'#977358',Bark_TwistedTree:'#906249',Flowers:'#ffb7c6',MI_WoodTrim:'#744359',MI_Plaster:'#ffdfab',MI_RockTrim:'#aa8b93',MI_Brick:'#bd6452',MI_WindowGlass:'#ffca67',MI_MetalOrnaments:'#ffbc44'};
 export async function roofBuilder(fetchAsset,inside){
-  const [index,bin]=await Promise.all(['world.json','world.bin'].map(f=>fetchAsset(root+f)));
+  const [index,bin]=KITDATA.ready?[null,null]:await Promise.all(['world.json','world.bin'].map(f=>fetchAsset(root+f)));
   const parts=new Map(),maps=new Map(),loader=new T.TextureLoader();
   for(const name of files){
     const pieces=[];
-    for(const p of index.models[name].lods.at(-1)){
+    if(KITDATA.ready){
+      for(const mesh of model(name,99).children){
+        const slot=mesh.material.name,leaves=slot.startsWith('Leaves');
+        const opts={side:T.DoubleSide,alphaTest:mesh.material.alphaTest,map:mesh.material.map};
+        const material=leaves?foliageMat({...opts,detail:0,tip:'foliageTip'}):new T.MeshToonMaterial(opts);
+        pieces.push({geo:mesh.geometry,material,slot,leaves});
+      }
+    }else for(const p of index.models[name].lods.at(-1)){
       const geo=new T.BufferGeometry();
       geo.setAttribute('position',new T.BufferAttribute(new Float32Array(bin,p.p,p.n*3),3));
       geo.setIndex(new T.BufferAttribute(new (p.i32?Uint32Array:Uint16Array)(bin,p.i,p.ic),1));

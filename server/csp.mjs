@@ -4,7 +4,7 @@
 // silently switches the policy off: the changed script is simply blocked and the watchdog's absence shows at once.
 // Shared by server/hosted.mjs and tools/dev-server.mjs so Dev and Production send the same policy.
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 /** 'sha256-…' for every inline <script> (no src attribute) in the page, in order. */
@@ -18,8 +18,9 @@ export function inlineHashes(html) {
 }
 
 /** The full policy string. frame: exact origins that may show the game in a frame, besides this one. */
-export function policy(root, frame = []) {
-  const hashes = inlineHashes(readFileSync(path.join(root, 'index.html'), 'utf8'));
+export function policy(root, frame = [], campus = false) {
+  if (campus && !existsSync(path.join(root, 'src/berkeley/index.html'))) campus = false;
+  const hashes = inlineHashes(readFileSync(path.join(root, campus ? 'src/berkeley/index.html' : 'index.html'), 'utf8'));
   return [
     "default-src 'self'",
     "script-src 'self' " + hashes.join(' '),
@@ -33,7 +34,7 @@ export function policy(root, frame = []) {
     "media-src 'self' data: blob:",
     "worker-src 'self' blob:",
     // blob: the model loader fetches the textures packed inside a figure from memory; without it every hero is drawn bare
-    "connect-src 'self' blob:",
+    "connect-src 'self' blob:" + " https://s3.amazonaws.com/elevation-tiles-prod/terrarium/ https://tiles.openfreemap.org/planet https://tiles.openfreemap.org/planet/",
     "frame-ancestors 'self'" + frame.map((f) => ' ' + f).join(''),
   ].join('; ');
 }

@@ -1004,7 +1004,8 @@ function updateMinimap() {
   if (!ctx) return;
   ctx.setTransform(miniDpr, 0, 0, miniDpr, 0, 0);
   ctx.clearRect(0, 0, S, S);
-  if (G.sys.earth) G.sys.earth.mini(ctx, S, ppm, yaw);   // land and sea beyond the island
+  if(G.sys.real) G.sys.real.mini(ctx,S,ppm,yaw);
+  else if (G.sys.earth) G.sys.earth.mini(ctx, S, ppm, yaw);   // land and sea beyond the island
   const cy = Math.cos(yaw), sy = Math.sin(yaw), w = G.world, R2 = (MINI_RANGE + 12) * (MINI_RANGE + 12);
 
   for (let i = 0; i < SHRINES.length; i++) {
@@ -1439,6 +1440,20 @@ function buildTitle() {
     if (!b || G.mode !== 'title') return;
     click();
     const act = b.dataset.act;
+    if (act === 'real-world') {
+      if(title.saving)return;
+      title.saving=true;
+      b.textContent='Loading Berkeley…';
+      import('./berkeley/real.js').then(m=>m.prepare()).then(real=>{
+        if(G.mode!=='title')return;
+        real.activate();
+        startGame('ui:newGame');
+        real.enter();
+      }).catch(err=>{
+        console.error('[Real World]',err);nameError('Berkeley could not load. '+err.message);
+      }).finally(()=>{title.saving=false;b.textContent='Real World'});
+      return;
+    }
     if (act === 'settings') { openMenu('settings'); return; }
     if (act === 'reload') { location.reload(); return; }
     if (act === 'enter' || act === 'local') { enterWorld(); return; }
@@ -1487,6 +1502,17 @@ function refreshTitle() {
   if (login.account.state === 'checking' && !title.asked) { title.asked = true; login.check().then(refreshTitle); }
   title.btns.innerHTML = login.buttons(esc, ui.hasSave) +
     '<button class="btn big" data-act="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>';
+  const test=title.btns.querySelector('[data-act="local"],[data-act="enter"]');
+  if(test){
+    test.textContent='Test World';
+    const real=document.createElement('button');
+    real.className='btn big gold';real.dataset.act='real-world';real.textContent='Real World';
+    real.title='Berkeley · Single player · Preview';
+    const warm=()=>import('./berkeley/real.js').then(m=>m.preload()).catch(()=>{});
+    real.addEventListener('pointerenter',warm,{once:true});
+    real.addEventListener('focus',warm,{once:true});
+    test.before(real);
+  }
   title.tipI = Math.floor(Math.random() * TIPS.length);
   title.tipT = 0;
 }
@@ -2280,6 +2306,7 @@ function mapSideHtml() {
 SCREENS.map = {
   custom: true,
   build(body) {
+    if(G.sys.real){mapView.el=null;G.sys.real.map(body,closeMenu);return}
     body.innerHTML = '<div class="map"><div class="map-view"><div class="map-marks"></div></div><div class="map-side scroll" data-scroll="map"><div class="boss-travel">' +
       '<label for="boss-area">Boss travel</label><select id="boss-area"><option value="">Choose a boss area</option></select>' +
       '<button type="button" class="btn gold" disabled>Teleport to area</button></div><div class="map-info"></div></div></div>';

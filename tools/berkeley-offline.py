@@ -10,8 +10,8 @@ folder = Path('src/berkeley')
 vendor = Path('assets/vendor')
 anime = Path('assets/anime')
 kit = anime / 'world'
-assets = [folder/'model.json', folder/'scan.bin', kit/'world.json', kit/'world.bin',
-          anime/'moves.bin', *(anime/(hero+'.vrm') for hero in ['tock','maren','niv'])]
+assets = [folder/'places.json', folder/'model.json', folder/'scan.bin', kit/'world.json', kit/'world.bin',
+          anime/'moves.bin', *(anime/(hero+'.vrm') for hero in ['tock','maren','niv','sorrel'])]
 images = [kit/'tex'/('v_'+name+'.jpg') for name in ['plaster','wood','brick','tiles','metal','rocktrim']]
 images.extend(kit/'tex'/name for name in ['bark_brown.jpg','leaves_round.png','bark_twisted.jpg','leaves_twisted.png','flowers_atlas.png'])
 def encoded(path):
@@ -40,5 +40,5 @@ preface+='const embeddedTextures='+json.dumps(textures)+';'
 page = re.sub('<script type="importmap">.*?</script>', '', (folder/'index.html').read_text())
 credits='\n'.join(p.read_text() for p in [vendor/'three/LICENSE.txt',vendor/'three-vrm/LICENSE.txt',anime/'CREDITS.txt'])
 script=(preface+bundle).replace('</script','<\\/script')
-page=page.replace('<script type="module" src="view.js"></script>','<!--'+credits+'--><script>'+script+'</script>')
+page=page.replace('<script type="module" src="start.js"></script>','<!--'+credits+'--><script>'+script+'</script>')
 Path(sys.argv[1]).write_text(page)

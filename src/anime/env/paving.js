@@ -25,13 +25,14 @@ function stones() {
 /**
  * o: { ground, heightAt(x, z), inside(x, z) -> metres inside the edge of the paving (negative outside), box: [x0, z0, x1, z1] }. Returns the mesh.
  */
+let stoneMap;
 export function pavingMesh(o) {
   const step = 0.7, [x0, z0, x1, z1] = o.box, nx = Math.ceil((x1 - x0) / step), nz = Math.ceil((z1 - z0) / step), id = new Int32Array((nx + 1) * (nz + 1)).fill(-1), K = new Float32Array(id.length), P = [], UV = [], A = [], N = [], I = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) K[j * (nx + 1) + i] = Math.max(0, Math.min(1.25, o.inside(x0 + i * step, z0 + j * step) / 0.85));
   const vert = (i, j) => { const k = j * (nx + 1) + i; if (id[k] < 0) { const x = x0 + i * step, z = z0 + j * step; id[k] = P.length / 3; P.push(x, o.heightAt(x, z) + 0.025, z); UV.push(x / TILE, z / TILE); A.push(K[k]); N.push(0, 1, 0); } return id[k]; };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; if (Math.max(K[a], K[a + 1], K[a + nx + 1], K[a + nx + 2]) <= 0) continue; const p = vert(i, j), q = vert(i + 1, j), r = vert(i, j + 1), s = vert(i + 1, j + 1); I.push(p, r, q, q, r, s); }
   const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', P, 3], ['normal', N, 3], ['uv', UV, 2], ['aLaid', A, 1]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); g.setIndex(I); g.computeBoundingSphere();
-  const m = pairMat('building', null, { map: stones(), detail: 0 }), base = m.onBeforeCompile, key = m.customProgramCacheKey, U = o.ground.uniforms;
+  const m = pairMat('building', null, { map: stoneMap ??= stones(), detail: 0 }), base = m.onBeforeCompile, key = m.customProgramCacheKey, U = o.ground.uniforms;
   m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; m.customProgramCacheKey = () => key() + 'paving';
   m.onBeforeCompile = (s, r) => {
     base(s, r); Object.assign(s.uniforms, { uGL: U.uGL, uGN: U.uGN, uGR: U.uGR });

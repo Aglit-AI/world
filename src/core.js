@@ -1188,6 +1188,7 @@ function keepStaleSave() {
 }
 /** Write the save to localStorage (never throws). Emits 'save:done' { ok }. */
 export function saveToStorage() {
+  if(G.sys.real)return false;
   let ok = false;
   keepStaleSave();
   try { if (hasWindow && window.localStorage) { window.localStorage.setItem(GAME.saveKey, JSON.stringify(serialize())); ok = true; } } catch (err) { ok = false; }
@@ -1211,6 +1212,7 @@ export function getBootSave() {
 }
 /** Register the hot-reload snapshot provider (host keeps the latest save object across reloads). Safe if absent. */
 export function installHotSnapshot() {
+  if(G.sys.real)return;
   try { if (hasWindow && window.claude && window.claude.hot && typeof window.claude.hot.snapshot === 'function') window.claude.hot.snapshot(() => serialize()); } catch (err) { /* ignore */ }
 }
 /** Persist only the settings into an existing save (or a tiny settings-only record) so they survive on the title screen. */

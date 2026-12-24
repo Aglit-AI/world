@@ -50,3 +50,14 @@ data={'source':'© OpenStreetMap contributors, ODbL 1.0 · https://www.openstree
 print(len(B),len(P),len(T),len(E),sum(bool(b[4]) for b in B))
 for b in B:
     if any(s in b[2] for s in ('Evans','Doe Memorial','Dwinelle','Campanile','Pimentel','Soda','Wheeler','South Hall')):print(b[:7],len(b[7]),len(b[8]))
+
+# Public destinations. Do not include unlabelled nodes or private addresses.
+places=[]
+for item in items:
+    if item['type']!='node': continue
+    t=item.get('tags',{})
+    if not t.get('name') or t.get('access')=='private': continue
+    if not any(k in t for k in ('amenity','tourism','historic','shop','leisure','public_transport','natural','barrier','man_made')): continue
+    x,z=nodes[item['id']]
+    if -495<x<325 and -430<z<340: places.append([t['name'],x,z])
+(out/'places.json').write_text(json.dumps(places,ensure_ascii=False,separators=(',',':'))+'\n')

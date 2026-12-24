@@ -1,7 +1,7 @@
 import * as T from 'three';
 
 // Local metres around the survey origin. Keep only the nearby Terrarium images.
-export function terrain(world,survey,invalidate,label){
+export function terrain(world,survey,invalidate){
   const N=16384,span=360*87990/N;
   const ox=N*(180-122.257832)/360;
   const oz=N*(1-Math.asinh(Math.tan(37.87206*Math.PI/180))/Math.PI)/2;
@@ -13,7 +13,7 @@ export function terrain(world,survey,invalidate,label){
   geo.setAttribute('color',rgb);
   const land=new T.Mesh(geo,new T.MeshToonMaterial({vertexColors:true}));
   world.add(land);
-  let cx=Infinity,cz=Infinity,changed=true,retry=0;
+  let settle,revision=0,cx=Infinity,cz=Infinity,changed=true,retry=0;
   function height(x,z){
     const edge=Math.max(-510-x,x-340,-445-z,z-355);
     if(edge<=0)return survey(x,z);
@@ -42,7 +42,10 @@ export function terrain(world,survey,invalidate,label){
       if(t.abort.signal.aborted)return;
       t.failed=true;retry=performance.now()+30000;
     }
-    changed=true;invalidate();
+    if(t.abort.signal.aborted||t.failed)return;
+    // Coalesce neighbouring tile completions before regrading every street.
+    clearTimeout(settle);
+    settle=setTimeout(()=>{revision++;changed=true;invalidate()},180);
   }
   function follow(x,z){
     const a=Math.round(x/160)*160,b=Math.round(z/160)*160;
@@ -56,8 +59,6 @@ export function terrain(world,survey,invalidate,label){
       if(!tiles.has(key)||(refresh&&tiles.get(key).failed))load(u,v,key);
     }
     for(const [k,t] of tiles)if(!keep.has(k)){t.abort.abort();tiles.delete(k)}
-    const ready=[...tiles.values()].filter(t=>t.data).length;
-    label.textContent=ready+' / 9 terrain tiles'+(retry?' · retrying':'');
     land.position.set(a,0,b);
     for(let k=0;k<pos.count;k++){
       const u=a+pos.getX(k),v=b+pos.getZ(k);
@@ -70,5 +71,5 @@ export function terrain(world,survey,invalidate,label){
     pos.needsUpdate=rgb.needsUpdate=true;
     geo.computeVertexNormals();geo.computeBoundingSphere();
   }
-  return {height,follow};
+  return {height,follow,get revision(){return revision}};
 }

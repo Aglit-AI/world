@@ -90,7 +90,7 @@ function resize() {
 let lastSaveAt = -1e9, saveQueued = false, autosaveT = 0;
 let memSave = null;                // the latest save, held here only while the browser refuses to store it
 const continueSave = () => memSave || core.loadFromStorage() || hotData;
-const canSave = () => started && G.mode !== 'boot' && G.mode !== 'title';
+const canSave = () => !G.sys.real && started && G.mode !== 'boot' && G.mode !== 'title';
 
 /** Write the save now, or (unless `now`) at most once per SAVE_THROTTLE_MS with a trailing write. */
 function save(now) {
@@ -118,6 +118,7 @@ function startGame(saveData) {
   setMode('play');
 }
 function quitToTitle() {
+  if(G.sys.real){location.reload();return}
   if (G.sys.net) guard('net leave', G.sys.net.leave);
   save(true);
   enemies.clearAll();
@@ -143,7 +144,8 @@ function respawn() {
   if (G.mode !== 'dead') return;
   const lamp = data.WAYPOINT_MAP[G.world.lastWaypoint], spawn = data.WORLD.spawn;
   combat.reviveAll(0.5);
-  if (lamp) {
+  if (G.sys.real) G.sys.real.respawn();
+  else if (lamp) {
     const s = besideOf(lamp.x, lamp.z, { x: 0, z: 0 });
     player.teleport(s.x, s.z, core.yawTo(lamp.x, lamp.z, s.x, s.z));
   } else player.teleport(spawn.x, spawn.z, spawn.yaw);

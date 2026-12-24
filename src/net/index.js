@@ -111,7 +111,7 @@ function place() {
 }
 const kit = () => ({ prof: prof(), open: open(), need: need() });
 const me = () => ({ ...kit(), chatOn: ears, hero: G.player.heroId, ...place() });
-const playing = () => G.mode !== 'boot' && G.mode !== 'title';
+const playing = () => !G.sys.real && G.mode !== 'boot' && G.mode !== 'title';
 
 function make(name, pass) { if (!playing()) return; myName = cleanText(panel.nameToUse(), NET.NAME_MAX) || 'Warden'; link.open({ t: 'make', name: myName, pass: pass || undefined, clock: { h: Math.min(23.99, Math.max(0, G.time.hours)), d: Math.max(1, G.time.day | 0) }, ...me() }); }
 function join(code, name, pass, mate) {

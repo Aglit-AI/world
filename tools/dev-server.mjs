@@ -26,7 +26,7 @@ const args = process.argv.slice(2), all = (name) => args.flatMap((a, i) => (a ==
 const self = fileURLToPath(import.meta.url), root = path.dirname(path.dirname(self)), given = all('--origin')[0], own = /^http:\/\/localhost:\d{2,5}$/.test(given || ''), origin = own ? given : exactOrigin(given), data = all('--data')[0];
 // The same content policy as a hosted release (server/csp.mjs). A Dev page carries the badge script and may be newer than the
 // index.html read at start, so the page itself is sent with the hashes of exactly its own inline scripts.
-const port = Number(all('--port')[0] || 8794), csp = policy(root, all('--frame').map(exactOrigin));
+const port = Number(all('--port')[0] || 8794), csp = policy(root, all('--frame').map(exactOrigin)), campusCsp = policy(root, all('--frame').map(exactOrigin), true);
 const pageCsp = (html) => csp.replace(/script-src [^;]*/, "script-src 'self' " + inlineHashes(html).join(' '));
 const stamp = () => new Date().toISOString(), lines = [], note = (t) => { const line = stamp() + ' [server] ' + t; lines.push(line); if (lines.length > 100) lines.shift(); console.log(line); };
 const files = staticHandler(root), funnel = (req) => req.headers['tailscale-funnel-request'] !== undefined;
@@ -58,7 +58,7 @@ const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, r
 const emit = server.emit.bind(server);
 server.emit = (ev, req, out, ...rest) => {
   if (ev === 'request' || ev === 'checkContinue' || ev === 'checkExpectation') {
-    out.setHeader('Content-Security-Policy', csp);
+    out.setHeader('Content-Security-Policy', req.url.split('?')[0] === '/src/berkeley/index.html' ? campusCsp : csp);
     if (funnel(req)) { out.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' }); out.end('Not public.\n'); return true; }
   } else if ((ev === 'upgrade' || ev === 'connect') && funnel(req)) { out.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); out.destroy(); return true; }
   return emit(ev, req, out, ...rest);
