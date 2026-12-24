@@ -160,8 +160,9 @@ html.tc-on body:has(#net.chatting) .hud-tl, html.tc-on body:has(#net.chatting) .
 html.tc-on body:has(#net.chatting) .toasts { visibility: hidden; }
 html.tc-on body:has(#once-hint:not([hidden])) #lesson { display: none; }
 
-/* the change-weapon button (weaponswap.js brings its own place, where Trap and Emoji are now) */
-.tc-b.tc-arm { --lx: 338px !important; --ly: 150px !important; --px: 212px !important; --py: 208px !important; }
+/* Weapon swap occupies the former hero slot, within reach in either orientation. */
+.tc-b.tc-arm { --lx: 228px !important; --ly: 94px !important; --px: 98px !important; --py: 222px !important; }
+.tc-pad .tc-potion.none, .tc-pad .tc-flask.none { display: none; }
 html.tc-busy .hud-prompt, html.tc-busy .talk-near { visibility: hidden !important; }
 html.tc-on .menu-panel [data-craft] { margin: 4px 4px 10px; }
 /* building with pieces (src/raise/ sets rs-on): its own .rs-b buttons take the places of the ones not needed */

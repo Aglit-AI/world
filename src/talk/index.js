@@ -275,6 +275,8 @@ export function update(dt) {
   if (guest && !G.dialogue.active) guest = null;
   if (relock && G.mode !== 'dialogue') { relock = false; if (G.mode === 'play' && !G.uiHold && G.sys.input) G.sys.input.requestPointerLock(); }
   offer(); nearby(); wish.offer(() => live.ok);
+  // Android Back and gamepad cancel also work before the free-text field is opened.
+  if (G.mode === 'dialogue' && G.intent.cancel && person()) { leaveConversation(); return; }
   if (!npc && btn && !btn.hidden && G.intent.skill) { open(person()); return; }
   if (!npc) { if (G.mode === 'play' && G.focus && (G.focus.kind === 'npc' || G.focus.talk)) check(true); return; }      // walking up to somebody: ask before the talk opens
   if (!G.dialogue.active || (G.mode !== 'dialogue' && G.mode !== 'menu')) { close(); return; }
@@ -288,7 +290,6 @@ export function update(dt) {
   const it = G.intent;
   el.root.classList.toggle('pad', it.device === 'gamepad');
   if (G.time.frame <= openedAt + 1) return;                // the press that opened the field
-  if (it.cancel) { leaveConversation(); return; }
   if (it.device === 'gamepad' && it.switchTo >= 1 && it.switchTo <= 3 && !stop) say(lines().ask[it.switchTo - 1]);
 }
 
