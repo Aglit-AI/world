@@ -18,6 +18,55 @@ const SLOTS = ['ground', 'tip', 'path', 'sand', 'cliff', 'dirt', 'patch'], half 
 const SEG = []; for (const p of PATHS) for (let i = 1; i < p.length; i++) SEG.push([...p[i - 1], ...p[i]]);
 const NSEG = Math.min(64, SEG.length);                       // path pieces painted at once: phones have few uniforms, so only the nearest count
 
+// A distant tile may cross several streamed chunks. Keep sparse lists of
+// touched cells only, so closing the terrain window never loses an edit.
+const relief = new Map(), changed = new Set();
+export function setRelief(tile, squares, size) {
+  for (const [key, entries] of relief) {
+    if (!entries.delete(tile)) continue;
+    if (!entries.size) relief.delete(key);
+    changed.add(key);
+  }
+  for (const [x,z] of squares) {
+    for (let j = Math.floor(z/CELL); j < Math.ceil((z+size)/CELL); j++) {
+      for (let i = Math.floor(x/CELL); i < Math.ceil((x+size)/CELL); i++) {
+        const a = Math.floor(i/CN), b = Math.floor(j/CN), key = a + ',' + b;
+        if (!relief.has(key)) relief.set(key,new Map());
+        const entries = relief.get(key);
+        if (!entries.has(tile)) entries.set(tile,new Set());
+        entries.get(tile).add((j-b*CN)*CN + (i-a*CN));
+        changed.add(key);
+      }
+    }
+  }
+}
+
+// The wide world uses 4 m faces. Only touched faces need metre-resolution
+// triangles. Matching the collision grid also lets a deep cut show through.
+function refine(g,c,entries,indices) {
+  const cells = new Set();
+  for (const set of entries.values()) for (const cell of set) cells.add(cell);
+  const side = CELL + 1, count = CV*CV + cells.size*side*side;
+  const pos = new Float32Array(count*3), tris = [];
+  pos.set(g.attributes.position.array);
+  let vertex = CV*CV;
+  for (let cell=0; cell<CN*CN; cell++) {
+    if (!cells.has(cell)) {
+      for (let j=0; j<6; j++) tris.push(indices[6*cell+j]);
+      continue;
+    }
+    const x0 = c.i*CHUNK + cell%CN*CELL, z0 = c.j*CHUNK + Math.floor(cell/CN)*CELL;
+    for (let j=0;j<=CELL;j++) for (let i=0;i<=CELL;i++,vertex++) {
+      pos[3*vertex] = x0+i; pos[3*vertex+1] = heightAt(x0+i,z0+j); pos[3*vertex+2] = z0+j;
+      if (i<CELL && j<CELL) tris.push(vertex,vertex+side,vertex+1,vertex+1,vertex+side,vertex+side+1);
+    }
+  }
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  g.deleteAttribute('normal');
+  g.setIndex(tris);
+  g.computeVertexNormals();
+}
+
 const VERT = 'varying vec2 vP; uniform vec4 uGR; void main(){ vP = uGR.xy + uv*uGR.zw; gl_Position = vec4(position.xy, 0., 1.); }';
 const FRAG = /* glsl */`
 precision highp float; precision highp sampler2D; varying vec2 vP;
@@ -79,7 +128,10 @@ export function createWindow(renderer, res) {
   const INDEX = new THREE.BufferAttribute(idx, 1), up = new Int8Array(CV * CV * 4); for (let i = 1; i < up.length; i += 4) up[i] = 127; const UP = new THREE.BufferAttribute(up, 4, true), meshes = new Map();
   function meshOf(c) {
     const p = new Float32Array(CV * CV * 3); for (let b = 0, o = 0, q = 0; b < CV; b++) for (let a = 0; a < CV; a++) { p[o++] = c.i * CHUNK + a * CELL; p[o++] = c.h[q++]; p[o++] = c.j * CHUNK + b * CELL; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', UP); g.setIndex(INDEX); g.computeBoundingSphere();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', UP); g.setIndex(INDEX);
+    const edits = relief.get(c.i + ',' + c.j);
+    if (edits) refine(g,c,edits,idx);
+    g.computeBoundingSphere();
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.noOutline = true; return m;
   }
 
@@ -106,6 +158,19 @@ export function createWindow(renderer, res) {
     has: (x, z, pad = 0) => W.ready && x > rect.x + pad && z > rect.y + pad && x < rect.x + SIZE - pad && z < rect.y + SIZE - pad,
     /** Follow the player. budget: ms this frame may cost. extras(chunkSquare) -> { shade: [[x, z, r, s]…], clear: […] }. Returns true in the frame in which the window moved. */
     follow(x, z, budget, extras) {
+      for (const key of changed) {
+        const mesh = meshes.get(key); if (!mesh) continue;
+        const [i,j] = key.split(',').map(Number), c = chunkAt(i,j);
+        mesh.geometry.dispose();
+        mesh.geometry = meshOf(c).geometry;
+        // Keep instanced grass rooted to the ground after an edit or undo.
+        for (let b=0;b<CV;b++) for (let a=0;a<CV;a++) {
+          const gx=(i-ci)*CN+a, gz=(j-cj)*CN+b;
+          if (gx>=0 && gx<NV && gz>=0 && gz<NV) H[gz*NV+gx] = heightAt(i*CHUNK+a*CELL,j*CHUNK+b*CELL);
+        }
+        HT.needsUpdate = true;
+      }
+      changed.clear();
       const bi = Math.round(x / CHUNK) - SPAN / 2, bj = Math.round(z / CHUNK) - SPAN / 2, mid = SPAN / 2, off = Math.max(Math.abs(x / CHUNK - ci - mid), Math.abs(z / CHUNK - cj - mid)), now = !(off < 1.7);
       if (!job && !(off < 0.72)) job = { i: bi, j: bj, k: 0, row: 0, t: 0 };
       if (!job) return false; if (now && (Math.abs(job.i - bi) > 1 || Math.abs(job.j - bj) > 1)) job = { i: bi, j: bj, k: 0, row: 0, t: 0 };
@@ -121,7 +186,7 @@ export function createWindow(renderer, res) {
   };
   function fillRow(q, r) {
     const j = Math.min(SPAN - 1, r / CN | 0), v = r - j * CN, z = q.j * CHUNK + r * CELL;
-    for (let i = 0; i < SPAN; i++) { const c = chunkAt(q.i + i, q.j + j), o = r * NV + i * CN, n = i === SPAN - 1 ? CV : CN; for (let a = 0; a < n; a++) { const x = (q.i + i) * CHUNK + a * CELL; q.H[o + a] = Math.abs(x) < HOME && Math.abs(z) < HOME ? heightAt(x, z) : c.h[v * CV + a]; } }
+    for (let i = 0; i < SPAN; i++) { const c = chunkAt(q.i + i, q.j + j), edited = relief.has(c.i + ',' + c.j), o = r * NV + i * CN, n = i === SPAN - 1 ? CV : CN; for (let a = 0; a < n; a++) { const x = (q.i + i) * CHUNK + a * CELL; q.H[o + a] = (Math.abs(x) < HOME && Math.abs(z) < HOME || edited) ? heightAt(x, z) : c.h[v * CV + a]; } }
   }
   function commit(q, extras) {
     ci = q.i; cj = q.j; H.set(q.H); HT.needsUpdate = true; rect.set(ci * CHUNK, cj * CHUNK, SIZE, SIZE);

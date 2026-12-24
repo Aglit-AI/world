@@ -13,6 +13,7 @@ import { terrainMat, waterMat } from '../anime/look/cohesion.js';
 import { REGION_IDS, lin } from '../anime/look/palette.js';
 import { CLIFFS } from '../anime/env/ground.js';
 import { reseat } from '../anime/env/flora.js';
+import { setRelief } from '../earth/window.js';
 import { cutTerrain } from '../world.js';
 
 const CELL = TERRAIN.CELL, NV = TERRAIN.NV, HALF = (NV - 1) * CELL / 2, CI = W / CELL, CJ = D / CELL;     // 20 x 24 island cells per tile
@@ -35,29 +36,26 @@ export function createGround(scene, map, stage) {
   const buffer = (o) => { const g = new THREE.BufferGeometry(); for (const [k, [a, n]] of Object.entries(o)) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); return g; };
 
   function draw(n) {
-    const tile = map.at(n); let d = drawn.get(n); if (d) { drop(d); wilds(d, null); } if (!tile) { drawn.delete(n); return; }
+    const tile = map.at(n); let d = drawn.get(n); if (d) { drop(d); wilds(d, null); } if (!tile) { setRelief(n,[],CELL); drawn.delete(n); return; }
     if (!d) drawn.set(n, (d = { meshes: [], keys: [], spots: [], lawn: [], x0: tile.x0, z0: tile.z0, moved: false })); d.keys = []; d.spots = [];
+    const far = [];
     const p = tile.plot, E = p.E, base = p.base, cell = p.cell, wet = p.wet, on = new Uint8Array(CI * CJ), bare = new Uint8Array(CI * CJ);
     for (let J = 0; J < CJ; J++) for (let I = 0; I < CI; I++) {
       let hit = false, off = false; const q = (J * VX + I) * CELL, a = E[q], b = E[q + CELL], c = E[q + CELL * VX], e = E[q + CELL * VX + CELL];
       for (let j = 0; j <= CELL; j++) for (let i = 0; i <= CELL; i++) { const k = q + j * VX + i, u = i / CELL, v = j / CELL; if (Math.abs(E[k] - base[k]) > 1e-4) hit = true; if (Math.abs(E[k] - (u + v <= 1 ? a + (b - a) * u + (c - a) * v : e + (c - e) * (1 - u) + (b - e) * (1 - v))) > 0.42) off = true; }
       for (let j = 0; j < CELL; j++) for (let i = 0; i < CELL; i++) { const k = (J * W + I) * CELL + j * W + i; if (cell[k] || wet[k]) hit = off = true; }
-      if (hit) { on[J * CI + I] = 1; bare[J * CI + I] = off ? 1 : 0; d.keys.push((tile.x0 / CELL + I) + ',' + (tile.z0 / CELL + J)); }
+      if (hit) {
+        const x = tile.x0 + I*CELL, z = tile.z0 + J*CELL;
+        if (x < -HALF || x >= HALF || z < -HALF || z >= HALF) {
+          far.push([x,z]);
+          continue;
+        }
+        on[J * CI + I] = 1; bare[J * CI + I] = off ? 1 : 0; d.keys.push((tile.x0 / CELL + I) + ',' + (tile.z0 / CELL + J)); }
     }
+    setRelief(n,far,CELL);
     if (d.keys.length || d.moved) { d.moved = d.keys.length > 0; wilds(d, tile, on, bare); }
-    if (!d.keys.length) return;
-    // land: the whole vertex grid, indexed only where cells changed
-    const N = VX * (D + 1), pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), col = new Float32Array(N * 3), rock = [];
-    const h = (i, j) => (i < 0 || j < 0 || i > W || j > D ? beyond(tile, i, j) : E[j * VX + i]);
-    for (let j = 0; j <= 4; j++) for (let i = 0; i <= 4; i++) rock.push(rockAt(tile.x0 + i * W / 4, tile.z0 + j * D / 4));
-    for (let j = 0, k = 0; j <= D; j++) for (let i = 0; i <= W; i++, k++) {
-      pos[k * 3] = tile.x0 + i; pos[k * 3 + 1] = E[k]; pos[k * 3 + 2] = tile.z0 + j;
-      let nx = h(i - 1, j) - h(i + 1, j), nz = h(i, j - 1) - h(i, j + 1), ny = 2; const l = Math.hypot(nx, ny, nz); nor[k * 3] = nx / l; nor[k * 3 + 1] = ny / l; nor[k * 3 + 2] = nz / l;
-      const r = rock[Math.round(j * 4 / D) * 5 + Math.round(i * 4 / W)]; col[k * 3] = r[0]; col[k * 3 + 1] = r[1]; col[k * 3 + 2] = r[2];
-    }
-    const idx = [];
-    for (let J = 0; J < CJ; J++) for (let I = 0; I < CI; I++) if (on[J * CI + I]) for (let j = J * CELL; j < J * CELL + CELL; j++) for (let i = I * CELL; i < I * CELL + CELL; i++) { const a = j * VX + i, b = a + 1, c = a + VX, e = c + 1; idx.push(a, c, b, b, c, e); }
-    const g = buffer({ position: [pos, 3], normal: [nor, 3], color: [col, 3] }); g.setIndex(idx); const m = mesh(d, g, land); m.receiveShadow = true; m.name = 'build-land-' + n;
+    if (!d.keys.length && !far.length) return;
+    if (d.keys.length) drawLocal(n,d,tile,E,on);
     // paint and water, one quad per metre; the depth of the water comes from the ground under each corner
     const pp = [], pc = [], wp = [], wd = [];
     for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) {
@@ -75,6 +73,20 @@ export function createGround(scene, map, stage) {
       if (o.mp.length) mesh(d, buffer({ position: [o.mp, 3], aM: [o.ma, 4] }), fall.mist, THREE.Points).renderOrder = 2;
     }
   }
+  function drawLocal(n,d,tile,E,on) {
+    // land: the whole vertex grid, indexed only where cells changed
+    const N = VX * (D + 1), pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), col = new Float32Array(N * 3), rock = [];
+    const h = (i, j) => (i < 0 || j < 0 || i > W || j > D ? beyond(tile, i, j) : E[j * VX + i]);
+    for (let j = 0; j <= 4; j++) for (let i = 0; i <= 4; i++) rock.push(rockAt(tile.x0 + i * W / 4, tile.z0 + j * D / 4));
+    for (let j = 0, k = 0; j <= D; j++) for (let i = 0; i <= W; i++, k++) {
+      pos[k * 3] = tile.x0 + i; pos[k * 3 + 1] = E[k]; pos[k * 3 + 2] = tile.z0 + j;
+      let nx = h(i - 1, j) - h(i + 1, j), nz = h(i, j - 1) - h(i, j + 1), ny = 2; const l = Math.hypot(nx, ny, nz); nor[k * 3] = nx / l; nor[k * 3 + 1] = ny / l; nor[k * 3 + 2] = nz / l;
+      const r = rock[Math.round(j * 4 / D) * 5 + Math.round(i * 4 / W)]; col[k * 3] = r[0]; col[k * 3 + 1] = r[1]; col[k * 3 + 2] = r[2];
+    }
+    const idx = [];
+    for (let J = 0; J < CJ; J++) for (let I = 0; I < CI; I++) if (on[J * CI + I]) for (let j = J * CELL; j < J * CELL + CELL; j++) for (let i = I * CELL; i < I * CELL + CELL; i++) { const a = j * VX + i, b = a + 1, c = a + VX, e = c + 1; idx.push(a, c, b, b, c, e); }
+    const g = buffer({ position: [pos, 3], normal: [nor, 3], color: [col, 3] }); g.setIndex(idx); const m = mesh(d, g, land); m.receiveShadow = true; m.name = 'build-land-' + n;
+  }
   /** Height one step over the seam, so light runs on without a line. */
   function beyond(t, i, j) { const o = [...map.every()].find((q) => t.x0 + i >= q.x0 && t.x0 + i <= q.x1 && t.z0 + j >= q.z0 && t.z0 + j <= q.z1); return o ? o.plot.E[(t.z0 + j - o.z0) * VX + (t.x0 + i - o.x0)] : t.plot.E[Math.min(D, Math.max(0, j)) * VX + Math.min(W, Math.max(0, i))]; }
   function strip(P, C, E, x, z, k, u0, v0, u1, v1, c, s) {
@@ -88,7 +100,7 @@ export function createGround(scene, map, stage) {
     const p = tile.plot, gx = (tile.x0 + HALF) / CELL, gz = (tile.z0 + HALF) / CELL, is = (A, I, J) => I >= 0 && J >= 0 && I < CI && J < CJ && A[J * CI + I] === 1;
     for (let J = 0; J <= CJ; J++) for (let I = 0; I <= CI; I++) {
       const near = [[I, J], [I - 1, J], [I, J - 1], [I - 1, J - 1]]; if (!near.some(([a, b]) => is(on, a, b))) continue;
-      const k = (gz + J) * NV + gx + I; if (gx + I >= NV || gz + J >= NV) continue; d.lawn.push([k, TERRAIN.heights[k]]); lawn[k] = p.E[J * CELL * VX + I * CELL] - (near.some(([a, b]) => is(bare, a, b)) ? 0.9 : 0);
+      const k = (gz + J) * NV + gx + I; if (gx + I < 0 || gz + J < 0 || gx + I >= NV || gz + J >= NV) continue; d.lawn.push([k, TERRAIN.heights[k]]); lawn[k] = p.E[J * CELL * VX + I * CELL] - (near.some(([a, b]) => is(bare, a, b)) ? 0.9 : 0);
     }
     if (d.lawn.length) HT.needsUpdate = true;
     reseat({ x0: tile.x0, z0: tile.z0, x1: tile.x1 - 1e-3, z1: tile.z1 - 1e-3 }, (x, z, kind) => {
@@ -112,6 +124,6 @@ export function createGround(scene, map, stage) {
       const u = fall.uniforms; u.uT.value = (u.uT.value + dt) % 3600; wait -= dt; if (!dirty.size || (wait > 0 && !now)) return false;
       wait = 0.14; for (const n of dirty) draw(n); dirty.clear(); recut(); return true;
     },
-    dispose() { for (const d of drawn.values()) { drop(d); wilds(d, null); } scene.remove(group); cutTerrain(null, 'build'); },
+    dispose() { for (const [n,d] of drawn) { setRelief(n,[],CELL); drop(d); wilds(d, null); } scene.remove(group); cutTerrain(null, 'build'); },
   };
 }

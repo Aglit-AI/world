@@ -3,6 +3,7 @@
 // Pure: no three.js, no DOM. The server imports this too.
 import { VILLAGE, WORLD } from '../data.js';
 import { TERRAIN, HOME_LOT, heightAt, reservedZones, gatherNodes } from '../core.js';
+import { WORLD_BOX, PLACES } from '../earth/lands.js';
 import { W, D } from '../home/plot.js';
 
 /** Dwampville and the land around it, in world metres. It meets the homestead lot along z = 381. */
@@ -16,20 +17,38 @@ export const TILES = Object.freeze(Array.from({ length: COLS * ROWS }, (_, n) =>
 export const inArea = (x, z, pad = 0) => x >= AREA.x0 - pad && x <= AREA.x1 + pad && z >= AREA.z0 - pad && z <= AREA.z1 + pad;
 /** Open land: the same grid carried on over the island. Tile numbers 0..5 are the start area, 100 and up the open land (saved: never renumber). */
 const C0 = -8, C1 = 10, R0 = -11, R1 = 4, OPEN = 100, SPAN = C1 - C0 + 1, tileCache = new Map();
-/** The tile with number n, or null when there is none (the home lot, outside the island, a made-up number). */
-export function tileNo(n) {
-  if (!Number.isInteger(n)) return null; if (n >= 0 && n < TILES.length) return TILES[n]; const had = tileCache.get(n); if (had) return had;
-  const k = n - OPEN, r = Math.floor(k / SPAN) + R0, c = (k % SPAN) + C0; if (k < 0 || r > R1 || (c >= 0 && c < COLS && r >= 0 && r < ROWS)) return null;
-  const x0 = AREA.x0 + c * W, z0 = AREA.z0 + r * D; if (x0 === HOME_LOT.x0 && z0 === HOME_LOT.z0) return null;
-  const t = Object.freeze({ n, c, r, x0, z0, x1: x0 + W, z1: z0 + D }); tileCache.set(n, t); return t;
+// Keep the original 19-column save layout. New numbers begin past its
+// entire range, with one canonical address per cell, including at seams.
+export const FAR_START = 1000;
+const WEST = Math.floor((WORLD_BOX.x0 - AREA.x0) / W), EAST = Math.ceil((WORLD_BOX.x1 - AREA.x0) / W);
+const NORTH = Math.floor((WORLD_BOX.z0 - AREA.z0) / D), SOUTH = Math.ceil((WORLD_BOX.z1 - AREA.z0) / D);
+const STRIDE = EAST - WEST;
+function numAt(c,r) {
+  if (c < WEST || c >= EAST || r < NORTH || r >= SOUTH) return -1;
+  if (c >= 0 && c < COLS && r >= 0 && r < ROWS) return r * COLS + c;
+  if (c >= C0 && c <= C1 && r >= R0 && r <= R1) return OPEN + (r-R0) * SPAN + c-C0;
+  return FAR_START + (r-NORTH) * STRIDE + c-WEST;
 }
-const numAt = (c, r) => (c < C0 || c > C1 || r < R0 || r > R1 ? -1 : c >= 0 && c < COLS && r >= 0 && r < ROWS ? r * COLS + c : OPEN + (r - R0) * SPAN + (c - C0));
-/** Number of the tile under (x,z), or -1 where no tile can be. Cheap: asked for every ground height. */
-export function numUnder(x, z) { return numAt(Math.floor((x - AREA.x0) / W), Math.floor((z - AREA.z0) / D)); }
-/** The tile under (x,z), or null on the home lot and outside the island. The start area keeps its own outer edges. */
-export function tileAt(x, z) {
-  if (inArea(x, z)) return TILES[Math.min(ROWS - 1, Math.floor((z - AREA.z0) / D)) * COLS + Math.min(COLS - 1, Math.floor((x - AREA.x0) / W))];
-  return tileNo(numUnder(x, z));
+export function tileNo(n) {
+  if (!Number.isSafeInteger(n) || n < 0) return null;
+  if (n < TILES.length) return TILES[n];
+  const had = tileCache.get(n); if (had) return had;
+  const far = n >= FAR_START, k = n - (far ? FAR_START : OPEN), stride = far ? STRIDE : SPAN;
+  const r = Math.floor(k / stride) + (far ? NORTH : R0), c = k % stride + (far ? WEST : C0);
+  if (k < 0 || numAt(c,r) !== n) return null;
+  const x0 = AREA.x0 + c * W, z0 = AREA.z0 + r * D;
+  if (x0 === HOME_LOT.x0 && z0 === HOME_LOT.z0) return null;
+  const t = Object.freeze({ n,c,r,x0,z0,x1:x0+W,z1:z0+D });
+  tileCache.set(n,t);
+  return t;
+}
+export function numUnder(x,z) {
+  if (!(x >= WORLD_BOX.x0 && z >= WORLD_BOX.z0 && x < WORLD_BOX.x1 && z < WORLD_BOX.z1)) return -1;
+  return numAt(Math.floor((x-AREA.x0)/W),Math.floor((z-AREA.z0)/D));
+}
+export function tileAt(x,z) {
+  if (inArea(x,z)) return TILES[Math.min(ROWS-1,Math.floor((z-AREA.z0)/D))*COLS + Math.min(COLS-1,Math.floor((x-AREA.x0)/W))];
+  return tileNo(numUnder(x,z));
 }
 /** Tiles a circle touches. */
 export function tilesNear(x, z, r) {
@@ -43,7 +62,8 @@ export const beside = (t, dc, dr) => tileNo(numAt(t.c + dc, t.r + dr));
 function untouched(fn) { const p = TERRAIN.patch, ps = TERRAIN.patches, o = TERRAIN.open; TERRAIN.patch = null; TERRAIN.patches = []; TERRAIN.open = null; try { return fn(); } finally { TERRAIN.patch = p; TERRAIN.patches = ps; TERRAIN.open = o; } }
 /** The ground as the world made it, ignoring any shaped land laid over it. */
 export function naturalAt(x, z) {
-  return untouched(() => heightAt(x, z));
+  if (TERRAIN.far && (Math.abs(x) > WORLD.half || Math.abs(z) > WORLD.half)) return TERRAIN.far.heightAt(x,z);
+  return untouched(() => heightAt(x,z));
 }
 
 // ---------- ground that stays as it is: lanes, squares, buildings, quest places, the spawn ----------
@@ -59,11 +79,18 @@ export function keptBy(x, z) {
   return null;
 }
 // Open land keeps the sea and its shore, quest places, camps, Waylamps, temples and shrines, and a step round everything that is gathered.
-const SHORE = 0.6, RIM = 585;
+const SHORE = 0.6;
+const towns = PLACES.filter(p => p.kind === 'town');
+export const inTown = (x,z) => towns.some(p => (x-p.x)**2 + (z-p.z)**2 <= (p.r+1)**2);
 /** Spots that keep their ground near one tile: [x, z, r]. Gathering spots are worked out before any land is shaped. */
 function zonesFor(t) {
   const out = [], near = (x, z, r) => { if (x + r >= t.x0 && x - r <= t.x1 && z + r >= t.z0 && z - r <= t.z1) out.push([x, z, r]); };
-  for (const q of reservedZones()) if (q.id !== 'village') near(q.x, q.z, q.r + 1); for (const g of untouched(() => gatherNodes())) near(g.x, g.z, 1.6); return out;
+  for (const p of towns) near(p.x,p.z,p.r+1);
+  if (t.x0 < WORLD.half && t.x1 > -WORLD.half && t.z0 < WORLD.half && t.z1 > -WORLD.half) {
+    for (const q of reservedZones()) if (q.id !== 'village') near(q.x,q.z,q.r+1);
+    for (const g of untouched(() => gatherNodes())) near(g.x,g.z,1.6);
+  }
+  return out;
 }
 /** Kept vertices of the start area, worked out once: 1 = the edge towards the home lot, 3 = kept ground. */
 let grid = null;
@@ -79,7 +106,7 @@ export function keepFor(t) {
   if (t.n < TILES.length) { const g = keptGrid(); return (i, j) => g[(t.z0 - AREA.z0 + j) * GX + (t.x0 - AREA.x0 + i)]; }
   const g = new Uint8Array((W + 1) * (D + 1)), zones = zonesFor(t), meets = t.x1 >= AREA.x0 && t.x0 <= AREA.x1 && t.z1 >= AREA.z0 && t.z0 <= AREA.z1;
   for (let j = 0, k = 0; j <= D; j++) for (let i = 0; i <= W; i++, k++) {
-    const x = t.x0 + i, z = t.z0 + j; if (Math.abs(x) > RIM || Math.abs(z) > RIM || atHome(x, z)) { g[k] = 1; continue; }
+    const x = t.x0 + i, z = t.z0 + j; if (x <= WORLD_BOX.x0 || x >= WORLD_BOX.x1 || z <= WORLD_BOX.z0 || z >= WORLD_BOX.z1 || atHome(x,z)) { g[k] = 1; continue; }
     g[k] = naturalAt(x, z) < SHORE || zones.some((q) => Math.hypot(x - q[0], z - q[1]) <= q[2]) || (meets && inArea(x, z) && keptBy(x, z)) ? 3 : 0;
   }
   return (i, j) => g[j * (W + 1) + i];
