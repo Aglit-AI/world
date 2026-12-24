@@ -7,6 +7,7 @@ const ward = { label: 'Defense +18%', stats: { defPct: 0.18 } };
 const song = { label: 'Bard · Music & speed +15%', stats: swift.stats };
 const defaults = [swift, wind, might, ward];
 const perks = new Map([
+  ['winged_buffalo', wind],
   ['npc_dave', song], ['npc_cindy', swift], ['npc_ash', swift], ['ellie', swift],
   ['somfong', wind], ['shijade', wind], ['niv', wind], ['sorrel', might],
   ['enemy_zean', might], ['npc_brannoc', might], ['tock', swift], ['maren', ward],
@@ -33,5 +34,8 @@ for (const k of ['domewaddle','glimmerfrill','quaglet','camadillo','tapanda','hu
 export const animalPerk = id => animalRoles.get(id) || runner;
 export function activePerk(world) {
   const pets = world?.pets, pet = pets?.list?.[pets.out];
-  return pet ? animalPerk(pet.k) : perk(world?.companion);
+  const stable = world?.stable;
+  if (pet) return animalPerk(pet.k);
+  if (!stable) return perk(world?.companion);
+  return stable.shown && stable.active !== 'cat_horse' ? perk(stable.active) : undefined;
 }

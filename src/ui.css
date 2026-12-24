@@ -1382,6 +1382,12 @@ html { overscroll-behavior: none; }
 #ui-root .hud-btns .hbtn .ic, #ui-root .hud-btns .tc-top svg {
   width: 32px; height: 32px; filter: drop-shadow(0 1px 2px #140f37bb);
 }
+#ui-root .hud-btns .pet-total {
+  position: absolute; top: -2px; left: -2px; min-width: 16px; padding: 0 3px;
+  border: 1px solid #ffdf96; border-radius: 10px; background: #253658;
+  color: #fff6e0; font: 700 11px/15px system-ui, sans-serif;
+  text-shadow: none; box-shadow: 0 1px 3px #18203855; pointer-events: none;
+}
 #ui-root .hud-btns .hbtn:hover { transform: translateY(-2px); }
 #ui-root .hud-btns .hbtn kbd {
   position: absolute; right: -2px; bottom: -4px; pointer-events:none;

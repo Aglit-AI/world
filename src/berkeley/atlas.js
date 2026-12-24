@@ -1,5 +1,5 @@
 import {coveragePanel} from './coverage.js';
-import {projection} from './projection.js';
+import {projection,gladeStart} from './projection.js';
 import {account} from '../account.js';
 // Only visible map tiles are requested. Address lookup is explicit, never per keystroke.
 const rad=Math.PI/180;
@@ -10,19 +10,30 @@ function project(lat,lon){
 function coords(x,y){
   return [Math.atan(Math.sinh(Math.PI*(1-2*y)))/rad,((x%1+1)%1)*360-180];
 }
+function coordinatePair(text){
+  const parts=text.split(',');
+  if(parts.length!==2||!parts.every(v=>v.trim()))return;
+  const [lat,lon]=parts.map(Number);
+  if(Math.abs(lat)<=85&&Math.abs(lon)<=180)return [lat,lon];
+}
 export const locationKey=()=> 'world.location.v1.'+(account.state==='in'&&account.who?'account.'+account.who:'guest');
-export function savedPosition(){
+export function savedPosition(visit){
   try{
-    const pos=JSON.parse(localStorage.getItem(locationKey()));
-    if(pos&&Number.isFinite(pos.lat)&&Number.isFinite(pos.lon)&&Math.abs(pos.lat)<=85&&Math.abs(pos.lon)<=180)return pos;
+    const pos=visit&&Number.isFinite(visit.lat)&&Number.isFinite(visit.lon)?{...visit}:JSON.parse(localStorage.getItem(locationKey()));
+    if(pos&&Number.isFinite(pos.lat)&&Number.isFinite(pos.lon)&&Math.abs(pos.lat)<=85&&Math.abs(pos.lon)<=180){
+      // Older visits used the coordinate pair itself as the place name.
+      const name=typeof pos.name==='string'?pos.name.trim():'';
+      pos.name=coordinatePair(name)?'':name.slice(0,180);
+      return pos;
+    }
   }catch{} // Browsing with storage disabled.
 }
 // Opening the map must not create a district, move the player or leave their room.
 export function preview(body,launch){
   const frame=projection(),pos=savedPosition();
-  const start=pos?frame.position(pos.lat,pos.lon):[0,0];
+  const start=pos?frame.position(pos.lat,pos.lon):[gladeStart.x,gladeStart.z];
   const names=pos?[]:[['Starting point',...start,true]];
-  if(pos)names.unshift([typeof pos.name==='string'&&pos.name.trim()?pos.name.slice(0,180):'Last visit',...start,true]);
+  if(pos)names.unshift([pos.name||'Last visit',...start,true]);
   return atlas(body,null,frame,start,names,null,null,{launch,pos});
 }
 let lastRequest=0;
@@ -88,12 +99,20 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     button.onclick=()=>select(item);
     return button;
   }
+  // Map controls need a label. Leave unnamed destinations blank for the
+  // arrival banner so it can use a real locality or stay silent.
+  const pinLabel=item=>item.name||(item.resume?'Last visit':'Dropped pin');
   function select(item){
     cancelSearch();input.blur();
+    if(preview&&item===near[0]){
+      const {pos}=preview;
+      item={...item,home:!pos,resume:!!pos,yaw:pos?.yaw,name:pos?pos.name:item.name};
+    }
     selected=item;[cx,cy]=project(...item.loc);zoom=Math.max(16,zoom);
     if(status.textContent==='Looking up address…')status.textContent='';
-    title.textContent=item.name;title.title=item.name;
-    travel.setAttribute('aria-label','Travel to '+item.name);
+    const label=pinLabel(item);
+    title.textContent=label;title.title=label;
+    travel.setAttribute('aria-label','Travel to '+label);
     trip.hidden=false;draw();
   }
   $('.atlas-cancel').onclick=()=>{selected=null;trip.hidden=true;draw()};
@@ -142,7 +161,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       if(el.title!==label){el.title=label;el.setAttribute('aria-label',label)}
       el.style.left=x+'px';el.style.top=y+'px';
     }
-    if(selected)pin(project(...selected.loc),selected.name,'chosen',selected);
+    if(selected)pin(project(...selected.loc),pinLabel(selected),'chosen',selected);
     if(!preview)pin(me,'You','player');
     for(const item of waypoints){
       if(!positions.has(item))positions.set(item,project(...item.loc));
@@ -200,7 +219,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       if(drag.pin){const pin=drag.pin;drag=null;pin.click();return}
       const rect=view.getBoundingClientRect();
       const loc=coords(cx+(e.clientX-rect.left-rect.width/2)/size(),cy+(e.clientY-rect.top-rect.height/2)/size());
-      select({loc,name:loc.map(n=>n.toFixed(5)).join(', ')});
+      select({loc});
     }
     drag=null;
   };
@@ -220,8 +239,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     const text=input.value.trim();
     if(preview&&!text){
       const pos=preview.pos;
-      const start={...near[0],home:!pos,resume:!!pos,yaw:pos?.yaw};
-      results([start],pos?'Last visit':'');
+      results([near[0]],pos?.name?'Last visit':'');
       const hint=document.createElement('p');
       hint.textContent='Search for an address or tap the map to choose where to travel.';
       list.append(hint);
@@ -230,8 +248,8 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     results(text?nearbyMatches(text):waypoints,text?'Press Search for worldwide results':'Nearby waypoints');
     if(!text&&previous){
       const {lat,lon,yaw,name}=previous;
-      const entry=option({loc:[lat,lon],name:name||'Previous location',resume:true,yaw});
-      entry.textContent='Last visit · '+(name||lat.toFixed(4)+', '+lon.toFixed(4));
+      const entry=option({loc:[lat,lon],name,resume:true,yaw});
+      entry.textContent=name?'Last visit · '+name:'Last visit';
       list.prepend(entry);
     }
   }
@@ -241,8 +259,8 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     e.preventDefault();const q=input.value.trim();
     if(!q)return local();
     input.blur();cancelSearch();trip.hidden=true;selected=null;draw();
-    const loc=q.split(',').map(Number);
-    if(loc.length===2&&q.split(',').every(v=>v.trim())&&Math.abs(loc[0])<=85&&Math.abs(loc[1])<=180)return select({loc,name:q});
+    const loc=coordinatePair(q);
+    if(loc){input.value='';local();return select({loc})}
     const nearby=nearbyMatches(q);
     if(nearby.length)results(nearby,'Nearby matches');
     if(Date.now()-lastRequest<1200){status.textContent='Please wait a moment before searching again.';return}

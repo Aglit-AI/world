@@ -82,8 +82,8 @@ export function createLink(on) {
       if (m.t === 'welcome') {
         clearTimeout(slow);
         if (hello.t !== 'back') paid = 0;
-        seat = { room: m.room, seat: m.seat, channel: m.channel }; writeSeat({ ...seat, paid });
-        hello = { t: 'back', room: m.room, seat: m.seat };
+        seat = { room: m.room, seat: m.seat, globe: !!m.globe, channel: m.channel }; writeSeat({ ...seat, paid });
+        hello = { t: 'back', room: m.room, seat: m.seat, globe: !!m.globe };
         link.room = m.room; link.you = m.you; link.lock = !!m.lock; link.shut = !!m.shut; tries = 0; lostAt = 0;
         haveOffset = exact = false; trips = []; pace.reset(); clock(m.now, 0);
         set('on'); on.welcome(m);

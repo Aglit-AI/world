@@ -83,7 +83,9 @@ export function form(look) {
 
   // ---- head: a broad skull, cheeks with tufts, a small soft muzzle
   const hc = [0, 1.765, 0.98], hr = [0.29, 0.255, 0.265];
-  const head = skin(mass(hc, hr, A, { n: 28, m: 34, bend: (x, y, z) => 1 + 0.13 * Math.max(0, abs(x) - 0.35) * Math.max(0, 0.3 - y) - 0.05 * Math.max(0, y - 0.6) }), 'head');
+  const head = skin(mass(hc, hr, A, { n: 34, m: 40, bend: (x, y, z) => 1 + 0.13 * Math.max(0, abs(x) - 0.35) * Math.max(0, 0.3 - y) - 0.05 * Math.max(0, y - 0.6) }), 'head');
+  // Guard hairs give each cheek tuft a lighter edge using the same material.
+  for(const y of [1.701,1.635])head.push(...both(lock([[.205,y,1.099],[.261,y-.012,1.077],[.312,y-.04,1.018]],.021,blend(A,WHITE,.45),{n:7,m:7})));
   head.push(...both(marks(mass([0.055, 1.652, 1.2], [0.08, 0.062, 0.066], muz, { n: 12, m: 14 }), look.pattern === 'points' ? [] : [])), ...mass([0, 1.606, 1.165], [0.062, 0.042, 0.06], muz, { n: 9, m: 12 }));
   head.push(...tube([[0, 1.79, 1.2, 0.03, 0.02], [0, 1.735, 1.235, 0.036, 0.026], [0, 1.705, 1.252, 0.03, 0.026]], look.pattern === 'points' ? K.B : look.pattern === 'tuxedo' ? WHITE : A, { n: 7, m: 10, round: [0.15, 0.1] }));
   head.push(...tube([[-0.036, 1.706, 1.258, 0.004, 0.004], [-0.018, 1.704, 1.268, 0.017, 0.014], [0, 1.698, 1.274, 0.02, 0.019], [0.018, 1.704, 1.268, 0.017, 0.014], [0.036, 1.706, 1.258, 0.004, 0.004]], NOSE, { n: 10, m: 8, round: [0.1, 0.1], side: [0, 0, 1] }));

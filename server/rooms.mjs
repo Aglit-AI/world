@@ -193,7 +193,8 @@ class Room {
     p.known.clear(); p.sent.clear(); p.fix.clear();
     this.tell(p, { t: 'welcome', globalChat: publicWorld(this), canTalk: canChat(p.link), v: PROTOCOL, room: this.code, lock: this.pass ? 1 : 0, shut: this.shut ? 1 : 0, you: p.slot, seat: p.seat, hold: NET.SEAT_HOLD_MS, now: this.time(now), sandbox: this.sandbox ? 1 : 0,
       at: [round(p.x), round(p.y), round(p.z)], players: [...this.seated()].map((q) => this.cardFor(q, p)), env: this.env(now), owed: p.owed, host: this.world ? -1 : this.host ? this.host.slot : -1,
-      world: this.world ? 1 : 0, channel: this.channel, ticket: p.ticket });
+      globe: !!this.globe, world: this.world ? 1 : 0, channel: this.channel, ticket: p.ticket });
+    if (this.globe) return;
     if (p.link) buildWelcome(this, p, p.link.hub);                  // the shared start-area map, once: server/build.mjs
     playWelcome(this, p);
     wildWelcome(this, p);
@@ -490,6 +491,20 @@ class Room {
     this.now = now; this.ticks++;
     for (const p of this.seated()) if (!p.here && now - p.lostAt > NET.SEAT_HOLD_MS) this.unseat(p, 'lost', now);
     for (const p of [...this.present()]) if (now - Math.max(p.stateAt, p.satNow) > (p.away ? SILENT_AWAY_MS : SILENT_MS)) this.expel(p, 4000, 'Nobody is playing here', 'lost', now);
+    // Earth clients own their local sky, terrain and wildlife. Don't run Dream Land here.
+    if (this.globe) {
+      const heartbeat = this.ticks % NET.TICK_HZ === 0;
+      for (const p of this.present()) {
+        if (p.link.slow() || (p.away && !heartbeat)) continue;
+        const near = [];
+        if (p.geo) for (const q of this.present()) {
+          if (q !== p && inSight(p.geo, q.geo)) near.push(q.geo);
+        }
+        if (heartbeat || near.length || p.sawSomeone) p.link.raw(encodeSnapshot(this.time(now), p.seq, near, [], true));
+        p.sawSomeone = near.length > 0;
+      }
+      return;
+    }
     // clock and weather
     const later = advance(this.hours, dt / 1000); this.hours = later.h;
     let news = this.ticks % (NET.TICK_HZ * 10) === 0;
@@ -557,6 +572,17 @@ class Room {
 // =============================================================================
 const bad = (link, why) => link.trouble(10, why);
 const SAY = Object.create(null);
+// Only nearby avatars receive in-game positions. Wrap at the date line.
+function inSight(a, b, radius = NET.SEE_PLAYER) {
+  if (!a || !b) return false;
+  const north = (a.lat - b.lat) * 111320;
+  if (Math.abs(north) > radius) return false;
+  const dl = Math.abs(a.lon - b.lon);
+  const east = Math.min(dl, 360 - dl) * 111320 * Math.cos((a.lat + b.lat) * Math.PI / 360);
+  return north * north + east * east <= radius * radius;
+}
+const globeMessages = new Set(['leave','ping','prof','chat','ears','hush','globalMute','emote','report','ride','wpet','shape']);
+const channelKey = (channel, globe) => globe ? 'earth:' + channel : channel;
 SAY.party = partyMessage;
 
 const readPlace = (m) => (inside(m.x, m.z) ? { x: m.x, z: m.z, y: Math.max(heightAt(m.x, m.z), -1) } : { x: WORLD.spawn.x, z: WORLD.spawn.z, y: heightAt(WORLD.spawn.x, WORLD.spawn.z) });
@@ -583,19 +609,20 @@ function sitDown(link, room, m, now, mate = null) {
 SAY.any = (link, _p, _r, m, now) => {
   const hub = link.hub;
   if (!hub.tries(link.ip, now)) return slowDown(link, 'Too many tries. Wait a moment.');
+  const globe = m.globe === true;
   let channel = readChannel(m.channel);
   // Automatic arrival prefers the first available public channel. Fixed
   // invitations and explicit channel choices must never silently move.
   if (m.channel === undefined) {
     for (; channel <= PUBLIC_CHANNELS; channel++) {
-      const current = hub.channels.get(channel);
+      const current = hub.channels.get(channelKey(channel, globe));
       if (!current || (!current.shut && current.players.includes(null) &&
           !current.barredNow(link.ip,now) && !atWorldLimit(current,link.ip))) break;
     }
     if (channel > PUBLIC_CHANNELS) return link.no('busy','All public channels are full.');
   }
   if (channel === null) return link.no('channel', 'Choose a channel from 1 to 50 or enter a valid invitation code.');
-  let room = hub.channels.get(channel);
+  let room = hub.channels.get(channelKey(channel, globe));
   if (room) {
     if (room.barredNow(link.ip, now)) return link.no('barred', 'You cannot enter this channel right now.');
     if (room.shut || atWorldLimit(room, link.ip) || !room.players.includes(null)) return link.no('full', 'This channel is full. Choose another channel.');
@@ -605,10 +632,10 @@ SAY.any = (link, _p, _r, m, now) => {
     if (!hub.makes(link.ip, now)) return slowDown(link, 'Too many new worlds from here. Wait a minute.');
     const c = m.clock && typeof m.clock === 'object' ? m.clock : {};
     room = new Room(hub.freeCode(), '', now, { h: isNum(c.h, 0, 23.9999) ? c.h : 8, d: isInt(c.d, 1, 99999) ? c.d : 1 }, hub.opts.sandbox);
-    room.world = true; room.opener = link.ip;
+    room.world = true; room.globe = globe; room.opener = link.ip;
     room.channel = channel;
     room.scope = typeof channel === 'number' ? 'public:' + channel : 'invite:' + createHash('sha256').update(channel).digest('hex');
-    hub.channels.set(channel, room);
+    hub.channels.set(channelKey(channel, globe), room);
     hub.rooms.set(room.code, room);
     hub.note('world opened');
   }
@@ -624,7 +651,7 @@ SAY.make = (link, _p, _r, m, now) => {
   const c = m.clock && typeof m.clock === 'object' ? m.clock : {};
   const clock = { h: isNum(c.h, 0, 23.9999) ? c.h : 8, d: isInt(c.d, 1, 99999) ? c.d : 1 };
   const room = new Room(hub.freeCode(), pass, now, clock, hub.opts.sandbox);
-  room.opener = link.ip;
+  room.opener = link.ip; room.globe = m.globe === true;
   hub.rooms.set(room.code, room);
   hub.note('room opened');
   return sitDown(link, room, m, now);
@@ -633,7 +660,7 @@ SAY.join = (link, _p, _r, m, now) => {
   const hub = link.hub;
   if (!hub.tries(link.ip, now)) return slowDown(link, 'Too many tries. Wait a moment.');
   const room = hub.rooms.get(cleanCode(m.room));
-  if (!room || (typeof room.channel === 'string' && room.channel !== m.channel)) return link.no('room', 'No room has that code.');
+  if (!room || !!room.globe !== (m.globe === true) || (typeof room.channel === 'string' && room.channel !== m.channel)) return link.no('room', 'No room has that code.');
   if (room.world && atWorldLimit(room, link.ip)) return link.no('full', 'This channel is full.');
   if (!room.passOk(cleanText(m.pass, NET.PASS_MAX))) return link.no('pass', m.pass ? 'That password is not right.' : 'This room needs a password.');
   hub.tryOk(link.ip);
@@ -650,7 +677,7 @@ SAY.back = (link, _p, _r, m, now) => {
   if (++link.backs > 5 || !link.hub.backs(link.ip, now)) return slowDown(link, 'Too many tries. Wait a moment.');
   const room = link.hub.rooms.get(cleanCode(m.room)), seat = Buffer.from(typeof m.seat === 'string' ? m.seat.slice(0, 64) : '');
   let p = null;
-  if (!room) return link.no('room', 'The room has closed.');
+  if (!room || !!room.globe !== (m.globe === true)) return link.no('room', 'The room has closed.');
   for (const q of room.seated()) { const s = Buffer.from(q.seat); if (s.length === seat.length && timingSafeEqual(s, seat)) p = q; }
   if (!p && typeof room.channel === 'string') return link.no('room', 'The room has closed.');
   if (!p) return link.no('seat', 'That seat is no longer kept.');
@@ -701,7 +728,7 @@ SAY.prof = (link, p, room, m, now) => {
   if (!prof) return bad(link, 'profile');
   // Small allowance for the wire's position quantization. The client sends its
   // current position immediately before changing, on this same ordered socket.
-  if (requiresWaypoint(p, prof, now) && (p.dead || (p.flags & PF.COMBAT) || !atWaypoint(p, 5.1))) {
+  if (!room.globe && requiresWaypoint(p, prof, now) && (p.dead || (p.flags & PF.COMBAT) || !atWaypoint(p, 5.1))) {
     p.awaitingLoadout = true;
     return link.no('loadout', 'Visit a waypoint out of combat to sync your weapon and character.');
   }
@@ -795,7 +822,7 @@ SAY.chat = (link, p, room, m, now) => {
     return broadcastGlobal(link, p, room, { t: 'chat', m: seen.text }, now);
   }
   const secret = !room.world || typeof room.channel === 'string';
-  const to = (friends ? [...room.present()].filter((q) => q !== p && q.band === p.band) : secret ? [...room.present()].filter(q => q !== p) : (housemates(room, p) || nearby(room, p, flat)).filter((q) => q.ears))
+  const to = (friends ? [...room.present()].filter((q) => q !== p && q.band === p.band) : secret ? [...room.present()].filter(q => q !== p) : (room.globe ? [...room.present()].filter(q => q !== p && inSight(p.geo, q.geo)) : housemates(room, p) || nearby(room, p, flat)).filter((q) => q.ears))
     .filter((q) => q.ears && canChat(q.link) && !q.shush.has(p.slot) && (q.ip === p.ip || !link.hub.mutes.has(q.ip, p.ip, now)));
   if (!to.length && (!secret || friends)) return no(friends ? 'None of your friends are here. Send them the invite link.' : 'Nobody is near enough to hear you.');
   rec.talk.print = mark; rec.talk.at = now;
@@ -1127,7 +1154,7 @@ SAY.time = (link, p, room, m, now) => { if (room.sandbox && isNum(m.h, 0, 23.999
 // ---- the 15-a-second binary state -----------------------------------------------------------------------------------------------------
 function onState(link, p, room, u8, now) {
   const s = decodeState(u8);
-  if (!s) return bad(link, 'state');
+  if (!s || !!room.globe !== (s.lat !== undefined)) return bad(link, 'state');
   const silent = now - p.stateAt > SIM_SILENT;
   p.stateAt = now; p.seq = s.seq;
   // A rejected profile must not freeze movement. Keep the last approved hero
@@ -1138,6 +1165,12 @@ function onState(link, p, room, u8, now) {
   if (p.dead || !(p.flags & PF.LIFT)) p.liftAt = 0; else if (!p.liftAt) p.liftAt = now;
   if (p.dead) settle(p, now);                              // duel.mjs: nor just after getting up
   if (!p.away) p.awayAt = 0; else if (!p.awayAt) p.awayAt = now;
+  if (room.globe) {
+    s.slot = p.slot; s.flags = p.flags;
+    if (!inSight(p.geo, s, .1)) room.busyAt = now;
+    p.geo = s;
+    return;
+  }
   const afloat = seaStep(room, p, s, now);                 // skiffs, ice, and nobody walks on water: src/sea/referee.js
   const d = flat(p.x, p.z, s.x, s.z), dy = s.y - p.y, v = dy > 0 ? p.up : p.down;
   p.run.fill(now); v.fill(now);
@@ -1237,6 +1270,7 @@ class Link {
       }
       if (m.v !== PROTOCOL) { this.no('version', 'This page is from another version of the game. Reload it.'); return; }
     } else if (!this.player) { if (m.t === 'leave') this.peer.close(1000); else bad(this, 'not in a room'); return; }
+    if (this.room?.globe && !globeMessages.has(m.t)) return;
     this.room && (this.room.now = now);
     if (this.room && m.t !== 'ping' && m.t !== 'prof') this.room.busyAt = now;     // a page that only stays open does nothing
     fn(this, this.player, this.room, m, now);
@@ -1327,7 +1361,7 @@ export class Hub {
   }
   tidy(room) {
     if (!room.players.some(Boolean) && this.rooms.delete(room.code)) {
-      if (room.world) this.channels.delete(room.channel);
+      if (room.world) this.channels.delete(channelKey(room.channel, room.globe));
       buildKeep(room, this, true); this.note('room closed');
     }
   }

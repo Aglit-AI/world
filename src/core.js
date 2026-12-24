@@ -1098,13 +1098,15 @@ export function serialize() {
   // Loot still lying on the ground belongs to the party: quests.js hands it over when the save is loaded.
   const q = G.sys.quests, loot = q && typeof q.pendingLoot === 'function' ? q.pendingLoot() : [];
   const clock = (G.sys.net && G.sys.net.ownTime) || G.time;       // in a shared room the hour is the room's: the save keeps the player's own
+  const savedQuest=G.sys.real?.returnQuest;
+  const tracked=savedQuest && G.quests.active[savedQuest] ? savedQuest : G.quests.tracked;
   return JSON.parse(JSON.stringify({
     v: GAME.saveVersion, savedAt: Date.now(),
-    party: G.party, inv: G.inv, quests: Object.assign({}, G.quests, { pendingLoot: loot }), world: G.world, starcall: G.starcall, commissions: G.commissions, stats: G.stats,
+    party: G.party, inv: G.inv, quests: Object.assign({}, G.quests, { pendingLoot: loot, tracked }), world: G.world, starcall: G.starcall, commissions: G.commissions, stats: G.stats,
     settings: G.settings,
-    time: { hours: clock.hours, day: clock.day, playSec: G.time.playSec },
-    env: { weather: G.env.weather, weatherT: G.env.weatherT },
-    player: { x: G.player.safeX, z: G.player.safeZ, yaw: G.player.yaw, stamina: G.player.stamina, camYaw: G.cam.yaw, camPitch: G.cam.pitch },
+    time: { hours: G.sys.real?.returnSky?.hours ?? clock.hours, day: G.sys.real?.returnSky?.day ?? clock.day, playSec: G.time.playSec },
+    env: G.sys.real?.returnSky?.env || { weather: G.env.weather, weatherT: G.env.weatherT },
+    player: G.sys.real?.returnPoint || { x: G.player.safeX, z: G.player.safeZ, yaw: G.player.yaw, stamina: G.player.stamina, camYaw: G.cam.yaw, camPitch: G.cam.pitch },
   }));
 }
 /** True when a snapshot has the shape and the version this build can load. */
@@ -1194,7 +1196,7 @@ function keepStaleSave() {
 }
 /** Write the save to localStorage (never throws). Emits 'save:done' { ok }. */
 export function saveToStorage() {
-  if(G.sys.real)return false;
+  if (G.sys.real && !G.sys.real.returnPoint) return false;
   let ok = false;
   keepStaleSave();
   try { if (hasWindow && window.localStorage) { window.localStorage.setItem(GAME.saveKey, JSON.stringify(serialize())); ok = true; } } catch (err) { ok = false; }

@@ -15,6 +15,9 @@ import { cleanLook, sameLook, starterLook, DEFAULT_LOOK } from './look.js';
 import { buildMount } from './companion.js';
 import { mountLook } from './relay.js';
 import { buildCatHorse } from './model.js';
+import { HEROES } from '../data.js';
+import { KIND } from '../shapes/kinds.js';
+import { pastureMounts } from './pasture.js';
 import * as sfx from './sound.js';
 import * as friends from './friends.js';
 
@@ -22,10 +25,11 @@ export { buildCatHorse, cleanLook };
 const RIDE_MUL = 1.55, RIDE_JUMP = 1.15, DEEP = 1.35;      // a Cat Horse wades up to about its chest
 const damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const voices = () => !(G.settings && G.settings.voices === false);
+const voices = () => m?.look.form!==buffalo && !(G.settings && G.settings.voices === false);
 const say = (t) => { const u = G.sys.ui; if (u && u.toast) u.toast(t, 'info'); };
 
 let scene = null, playing = false, m = null, styler = null, restyler = null;
+const cat='cat_horse', buffalo='winged_buffalo';
 // the Cat Horse in the world: where it is, where it is heading, and what it is doing
 const s = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, vy: 0, speed: 0, shown: false, coming: false, riding: false, air: false,
   swim: false, stillT: 0, stepT: 0, purrT: 12, stuck: 0, noRideT: 0, offer: 0, detailT: 0, odd: false, holdT: -1, hint: false };
@@ -39,8 +43,63 @@ export const isOpen = () => !!(styler && styler.isOpen());
 
 function rebuild(look) {
   if (m) m.dispose();
-  m = buildMount(mountLook(look, G.world.companion)); m.root.visible = s.shown; scene.add(m.root); place();
-  if (post) post.label = look.name;
+  m = buildMount(mountLook(look, G.world.stable?.active || G.world.companion)); m.root.visible = s.shown; scene.add(m.root); place();
+  if (post) post.label = m.look.name;
+  if (btn) btn.setAttribute('aria-label', m.look.form ? 'Ride ' + m.look.name + ' or hop down' : 'Call Cat Horse or hop down');
+}
+
+// Rideable companions share one saddle slot, independent of the catch limit.
+// Retain the player's original title choice and their custom Cat Horse look.
+function setupStable(){
+  const w=G.world,old=w.stable,choice=mountLook(w.mount,w.companion).form||'';
+  const valid=id=>id===cat||id===buffalo||!!choice&&id===choice;
+  const resume=old?.choice===choice&&valid(old.active);
+  const active=resume?old.active:choice||cat;
+  const shown=resume?old.shown===true:!!choice;
+  const farm=Array.isArray(old?.farm)?[...new Set(old.farm.filter(id=>(valid(id)||id==='pet_slime'&&!choice)&&(!shown||id!==active)))]:[];
+  w.stable={choice,active,shown,farm};
+}
+function stableInfo(){
+  const {choice,active,shown,farm}=G.world.stable;
+  const entries=[{id:cat,name:G.world.mount.name,type:'Cat Horse'},{id:buffalo,name:'Winged Buffalo',type:'Winged Buffalo'}];
+  if(choice)entries.push({id:choice,name:KIND[choice]?.name||HEROES[choice]?.name||'Companion',type:'Companion'});
+  else if(G.sys.pet)entries.push({id:'pet_slime',name:G.sys.pet.getLook().name,type:'Slime'});
+  for(const p of entries){
+    p.shown=p.id==='pet_slime'?!G.sys.pet.getLook().stay:p.id===active&&shown;
+    p.farm=!p.shown&&farm.includes(p.id);
+    p.riding=p.id!=='pet_slime'&&p.shown&&s.riding;
+  }
+  return entries;
+}
+function remember(){
+  emit('save:request',{});emit('pets:changed',{});
+}
+function manage(id,action){
+  if(!playing||!m||isOpen()||!stableInfo().some(p=>p.id===id))return false;
+  if(!['summon','ride','dismiss','farm'].includes(action))return false;
+  const stable=G.world.stable,bring=action==='summon'||action==='ride';
+  if(bring&&(noRideHere()||G.player.deck)){say('Call your companion outside on dry land.');return false}
+  if(action==='ride'&&(G.combat.inCombat||G.player.seat||G.player.action||G.player.carryMul&&G.player.carryMul!==1)){
+    say('Finish your current action before riding.');return false;
+  }
+  if(id==='pet_slime'){
+    if(G.sys.pet.companion()?.s.held){say('Set your slime down first.');return false}
+    G.sys.pet.setLook({stay:!bring});
+    if(bring)G.sys.pet.call();
+  }else if(bring){
+    if(s.riding)dismount();
+    if(stable.active!==id){stable.active=id;rebuild(getLook())}
+    stable.shown=true;s.coming=false;s.offer=0;
+    s.vx=s.vz=s.vy=s.stuck=s.speed=0;s.air=s.swim=false;
+    arrive(true);
+    if(action==='ride')mount();
+  }else if(stable.active===id){
+    if(s.riding)dismount();
+    stable.shown=false;s.coming=false;show(false);post.enabled=false;
+  }
+  stable.farm=stable.farm.filter(k=>k!==id);
+  if(action==='farm')stable.farm.push(id);
+  remember();return true;
 }
 /** Any input is cleaned first. save: false only shows it (the styler while trying things out). */
 export function setLook(look, { save = true } = {}) {
@@ -71,6 +130,8 @@ export function call() {
   if (p.deck) { say('Your companion would rather stay on land.'); return false; }                  // aboard a skiff (sea/)
   if (noRideHere()) { say('Your companion waits outside.'); return false; }
   if (G.player.carryMul && G.player.carryMul !== 1) { say('Put it down first.'); return false; }
+  const stable=G.world.stable;
+  if(!stable.shown){stable.shown=true;stable.farm=stable.farm.filter(k=>k!==stable.active);remember()}
   const d = Math.hypot(s.x - p.pos.x, s.z - p.pos.z);
   if (s.shown && d < 3.2 && !s.swim) { mount(); return true; }
   if (!s.shown || d > 40) arrive();
@@ -114,7 +175,7 @@ export function dismount(knocked = false) {
 function rideFrame(dt) {
   const p = G.player, ps = p.state;
   // things you cannot do on a Cat Horse: you get down first
-  if (noRideHere() || ps === 'climb' || ps === 'glide' || ps === 'plunge' || ps === 'dead' || p.seat || p.action || (p.carryMul && p.carryMul !== 1)) { dismount(); return; }
+  if (noRideHere() || ps === 'climb' || (ps === 'glide' && m.look.form!==buffalo) || ps === 'plunge' || ps === 'dead' || p.seat || p.action || (p.carryMul && p.carryMul !== 1)) { dismount(); return; }
   const was = s.air;
   s.vx = p.vel.x; s.vz = p.vel.z; s.vy = p.vel.y; s.x = p.pos.x; s.z = p.pos.z; s.yaw = p.yaw;
   s.swim = ps === 'swim'; s.air = !p.grounded && !s.swim;
@@ -176,7 +237,8 @@ export function update(dt) {
   welcomeHint(dt);
   if (G.mode !== 'play' && G.mode !== 'dialogue' && G.mode !== 'dead' && !(G.sys.net && G.sys.net.live)) return;
   templeT -= dt; if (templeT <= 0) { templeT = 0.5; const t = G.sys.temples; insideTemple = !!(t && t.info && t.info().inside); }
-  if (m.look.form && !s.riding && !noRideHere() && !G.player.deck &&
+  pastureMounts(scene,G.world.stable.farm,dt);
+  if (G.world.stable.shown && !s.riding && !noRideHere() && !G.player.deck &&
       (!s.shown || Math.hypot(s.x - G.player.pos.x, s.z - G.player.pos.z) > 36)) arrive(true);
   if (s.riding) rideFrame(dt);
   if (!s.riding && s.shown) walkFrame(dt);
@@ -266,7 +328,7 @@ function welcomeHint(dt) {
 function start() {
   playing = true; s.helloT = 25;
   if (!G.world.mount) { const seed = [...String(G.world.slot || '') + (G.player.heroId || '')].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7); G.world.mount = starterLook(Math.abs(seed) + Date.now() % 997); }
-  const l = getLook(); G.world.mount = l; rebuild(l);
+  const l = getLook(); G.world.mount = l; setupStable(); rebuild(l);
   s.riding = false; s.coming = false; s.offer = 0; show(false);
   if (btn) btn.setAttribute('aria-label', m.look.form ? 'Ride ' + m.look.name + ' or hop down' : 'Call Cat Horse or hop down');
   const p = G.player; s.x = p.pos.x + 2.5; s.z = p.pos.z; s.y = p.pos.y; s.yaw = p.yaw;
@@ -288,6 +350,7 @@ export function init(ctx) {
   on('player:teleport', () => { if (s.riding) dismount(); show(false); s.coming = false; });     // doors, waypoints, temples: it waits to be called
   on('hit', (h) => { if (s.riding && h && h.target === 'hero' && h.amount > 0 && !h.shield) dismount(true); });   // a shield keeps you up
   on('hero:down', () => { if (s.riding) dismount(true); });
-  G.sys.mount = { call, dismount, isRiding, isOpen, getLook, setLook, openStyler, restyle, riding, buildCatHorse, cleanLook };
+  on('mode:changed',({mode})=>{if(mode==='title'||mode==='boot')pastureMounts(scene,[],0)});
+  G.sys.mount = { call, dismount, isRiding, isOpen, getLook, setLook, openStyler, restyle, riding, buildCatHorse, cleanLook, stableInfo, manage };
   window.__mount = { ...G.sys.mount, mount: () => mount(), state: () => ({ ...s }), friends };
 }

@@ -44,7 +44,7 @@ function beside(c, dt) {
 function under(c) {
   const f = c.f, p = f.pos;
   c.x = p.x; c.z = p.z; c.yaw = f.yaw; c.speed = f.speed; c.vx = c.vz = 0;
-  c.st.swim = f.state === 'swim'; c.st.air = f.state === 'air'; c.st.vy = f.vy;
+  c.st.swim = f.state === 'swim'; c.st.air = f.state === 'air' || f.state === 'glide'; c.st.vy = f.vy;
   c.y = c.st.swim ? -1.05 * c.m.look.size + Math.sin(G.time.now * 2.1 + f.slot) * 0.03 : p.y;
   f.rideH = c.y + c.m.seatY - p.y;
 }
@@ -63,7 +63,7 @@ export function update(dt) {
     if (!c) herd.set(f.slot, c = { f, m: null, src: null, x: NaN, y: 0, z: NaN, yaw: f.yaw, vx: 0, vz: 0, speed: 0, stepT: 0, stillT: 0, cast: true, r: 0, st: { speed: 0, air: false, vy: 0, swim: false, still: true, fight: false } });
     dress(c, rd.k);
     if (rd.r === 1) under(c); else { f.rideH = null; beside(c, dt); }
-    if (rd.r === 1 && c.r !== 1 && f.dist < 40 && !(G.settings && G.settings.voices === false)) sfx.trill(c.x, c.z, { pitch: 1.05 / c.m.look.size });
+    if (rd.r === 1 && c.r !== 1 && c.m.look.form!=='winged_buffalo' && f.dist < 40 && !(G.settings && G.settings.voices === false)) sfx.trill(c.x, c.z, { pitch: 1.05 / c.m.look.size });
     c.r = rd.r;
     c.stillT = c.speed < 0.3 ? c.stillT + dt : 0;
     c.st.riding = rd.r === 1; c.st.speed = c.speed; c.st.still = c.stillT > 1;

@@ -9,6 +9,7 @@ import {landforms} from './landforms.js';
 import {arrivals} from './arrivals.js';
 import {neighborhood} from './neighborhood.js';
 import {atlas,locationKey,savedPosition} from './atlas.js';
+import {gladeStart} from './projection.js';
 // A separate region on the existing World scene. Reuse the current character,
 // camera, combat, NPCs and input. The campaign keeps its own coordinates.
 import {transit} from './transit.js';
@@ -41,7 +42,21 @@ async function build(coordinates){
   await preload();
   const root=new T.Group();root.position.copy(origin);
   const district=await createDistrict(root,G.three.renderer,asset,()=>{},origin);
-  const {frame,roads,outer,ground,blocked,list,points,paths,showGround}=district;
+  const {frame,roads,outer,blocked,list,points,paths,showGround}=district;
+  const creek=district.city.userData.creek;
+  function ground(x,z,treads=false){
+    const base=district.ground(x,z,treads);
+    return frame.home&&x>=-510&&x<=340&&z>=-445&&z<=355?base+creek.lift(x,z):base;
+  }
+  function fishingWater(x,z){
+    x-=origin.x;z-=origin.z;
+    const home=frame.home&&x>=-510&&x<=340&&z>=-445&&z<=355;
+    if(home&&creek.lift(x,z))return null;
+    const kind=home&&creek.wet(x,z)?'stream':roads.fishingWater(x,z);
+    if(!kind)return null;
+    return {kind,y:origin.y+district.ground(x,z)+.035,depth:kind==='stream'?.78:2};
+  }
+
   const scenery=landforms(root,roads,ground);
   const sky=starlight(root,frame,asset,G.three.renderer);
   const remote=coordinates&&Math.hypot(...frame.position(...coordinates))>2500;
@@ -83,13 +98,15 @@ async function build(coordinates){
     }
     return nearest||target;
   }
-  const spawn=nearby(12,16);
+  // Keep the lawn viewpoint off the path. Only snap to a lane if it is obstructed.
+  const glade=[gladeStart.x,gladeStart.z];
+  const spawn=blocked(...glade)?nearby(...glade):glade;
   let far,base,lawn,lawnVisible,adventureWetness,previous;
+  function faceCampus(){
+    G.sys.player.teleport(origin.x+spawn[0],origin.z+spawn[1],gladeStart.yaw);
+    G.cam.pitch=gladeStart.pitch;
+  }
   function travel(x,z){
-    if(x===spawn[0]&&z===spawn[1]){
-      G.sys.player.teleport(origin.x+x,origin.z+z,Math.atan2(-x,-z));
-      return;
-    }
     // Approach mapped landmarks from the outside and face the wall.
     const target=list.find(b=>Math.hypot(x-b.x,z-b.z)<1);
     if(target){
@@ -128,7 +145,9 @@ async function build(coordinates){
     const key=lat.toFixed(6)+','+lon.toFixed(6)+','+G.player.yaw.toFixed(2)+','+name;
     if(key===lastPosition)return true;
     try{
-      localStorage.setItem(saveKey,JSON.stringify({x,y,lat,lon,name,yaw:G.player.yaw}));
+      const pos={x,y,lat,lon,name,yaw:G.player.yaw};
+      G.world.lastVisit=pos;
+      localStorage.setItem(saveKey,JSON.stringify(pos));
       lastPosition=key;
       return true;
     }catch{return false} // Storage can be unavailable in private browsing.
@@ -136,7 +155,7 @@ async function build(coordinates){
   function onHidden(){if(document.hidden)remember()}
   function restore(destination){
     saveKey=locationKey();
-    previous=destination?.home?savedPosition():null;
+    previous=destination?.home?savedPosition(G.world.lastVisit):null;
     if(previous){
       if(!Number.isFinite(previous.yaw))previous.yaw=undefined;
       if(typeof previous.name!=='string')previous.name='';
@@ -168,7 +187,7 @@ async function build(coordinates){
     if(G.sys.real===api)G.env.wetness=0;
     visits.reset();parkLife.reset();wildlife.reset();residentsHere.reset();scenery.reset();transport.reset();locals.reset();roads.reset();outer.reset();api.climate.reset();landing=null;
   }
-  function home(){frame.reset();reset();travel(...spawn);visits.announce('UC Berkeley',...toLocal());remember()}
+  function home(){frame.reset();reset();faceCampus();visits.announce('Memorial Glade',...toLocal());remember()}
   function go(lat,lon,name,exact=false,yaw,region){
     const [x,z]=frame.position(lat,lon);
     if(Math.hypot(x-toLocal()[0],z-toLocal()[1])>=1500){
@@ -192,7 +211,6 @@ async function build(coordinates){
     G.sys.real=api;
     campusCast.activate();
     G.sys.climb.addSource(district.climb);
-    G.sys.net?.leave();
     TERRAIN.far={...far,
       heightAt:(x,z)=>local(x,z)?ground(x-origin.x,z-origin.z)+origin.y:far.heightAt(x,z),
       open:(x,z,pad)=>local(x,z)||far.open(x,z,pad),
@@ -223,16 +241,19 @@ async function build(coordinates){
       if(i>=0)sources.splice(i,1);
       root.removeFromParent();
       if(lawn)lawn.visible=lawnVisible;
+      api.returnSky=api.returnQuest=null;
       returnPoint=saveKey=coordinates=campus=streetMap=null;nextSave=0;lastPosition='';
       transport.deactivate();
       frame.reset();reset();
     }
   }
-  function enter(destination,checkpoint){
+  function enter(destination,checkpoint,returnSky){
+    api.returnSky=returnSky;
     returnPoint=checkpoint;
     // game:start rebuilds the interaction list before Real World enters.
     transport.activate();
-    travel(...spawn);
+    faceCampus();
+    api.returnQuest=G.quests.tracked;
     G.sys.quests.trackQuest(null);
     // Use the game-created NPCs so talk, shops and quest actions stay native.
     roads.campusLanes=lanes;
@@ -259,10 +280,11 @@ async function build(coordinates){
       rachel.humanoid?.root.position.set(x,y,z);
     }
     if(!restore(destination)){
-      visits.announce('UC Berkeley',...toLocal());
+      visits.announce('Memorial Glade',...toLocal());
     }
     wildlife.start(saveKey);
     update();
+    G.sys.net?.enterMap();
   }
   const animalTag={name:"Fox squirrel"},treeTag={};
   let scanTrees=0;
@@ -386,7 +408,26 @@ async function build(coordinates){
     const [lat,lon]=frame.coords(...toLocal());
     return {world:'World',lat:+lat.toFixed(6),lon:+lon.toFixed(6)};
   }
-  const api={surveyPoint,footHeight:(x,z)=>local(x,z)?ground(x-origin.x,z-origin.z,true)+origin.y:undefined,
+  // Frame centres differ after travel. Convert the in-game position to the
+  // shared globe and send altitude relative to each client's terrain.
+  function arriveTogether(slot){
+    if(!slot||!frame.home||G.player.speed>.1)return;
+    const [x,z]=toLocal();
+    if(Math.hypot(x-spawn[0],z-spawn[1])>.1)return;
+    const side=(slot%2?1:-1)*Math.ceil(slot/2)*1.35;
+    const u=x+Math.cos(gladeStart.yaw)*side,v=z-Math.sin(gladeStart.yaw)*side;
+    if(!blocked(u,v))G.sys.player.teleport(origin.x+u,origin.z+v,gladeStart.yaw);
+  }
+  function visitorPosition(){
+    const [x,z]=toLocal(),[lat,lon]=frame.coords(x,z);
+    return {lat,lon,y:G.player.pos.y-origin.y-ground(x,z,true)};
+  }
+  function placeVisitor(row){
+    const [x,z]=frame.position(row.lat,row.lon);
+    row.x=x+origin.x;row.z=z+origin.z;
+    if(Math.hypot(row.x-G.player.pos.x,row.z-G.player.pos.z)<500)row.y+=origin.y+ground(x,z,true);
+  }
+  const api={surveyPoint,visitorPosition,placeVisitor,arriveTogether,fishingWater,footHeight:(x,z)=>local(x,z)?ground(x-origin.x,z-origin.z,true)+origin.y:undefined,
     locals,wildlife,catchCar:transport.catchCar,climate:climate(frame),respawn:home,activate,deactivate,enter,remember,update,mini,map,get returnPoint(){return returnPoint}};
   return api;
 }

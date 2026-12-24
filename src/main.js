@@ -46,8 +46,23 @@ let adventure = null;              // immutable return point while exploring Ful
 // -----------------------------------------------------------------------------
 const failed = Object.create(null);
 /** Run one module step. The first error of each module is logged; the loop always survives. */
+// TEMP PROFILE
+const profile=location.hostname==='127.0.0.1'&&location.search.includes('framecost');
+let totals={},samples=[],board;
+function reportFrame(ms){
+  if(G.mode!=='play')return;
+  samples.push(ms);
+  if(samples.length<40)return;
+  if(!board){board=document.createElement('output');board.style.cssText='position:fixed;left:4px;top:24%;z-index:999999;background:black;color:white;font:15px monospace';document.body.append(board)}
+  const q=G.sys.quality.info,r=G.three.renderer.info.render;
+  samples.sort((a,b)=>a-b);
+  board.textContent='FrameCost '+[samples[20].toFixed(1),samples[36].toFixed(1),q.step,q.gpuMs,q.why,r.calls,r.triangles,G.world.pets?.list.length,document.hasFocus(),...Object.entries(totals).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,v])=>k+' '+(v/40).toFixed(1))].join(' / ');
+  totals={};samples=[];
+}
+// END PROFILE
 function guard(name, fn, arg) {
-  try { fn(arg); } catch (err) {
+  const t0=profile&&performance.now();
+  try { fn(arg); if(profile) totals[name]=(totals[name]||0)+performance.now()-t0; } catch (err) {
     if (!failed[name]) { failed[name] = true; console.error('[main] ' + name + ' failed:', err); }
   }
 }
@@ -91,7 +106,7 @@ function resize() {
 let lastSaveAt = -1e9, saveQueued = false, autosaveT = 0;
 let memSave = null;                // the latest save, held here only while the browser refuses to store it
 const continueSave = () => memSave || core.loadFromStorage() || hotData;
-const canSave = () => !G.sys.real && started && G.mode !== 'boot' && G.mode !== 'title';
+const canSave = () => (!G.sys.real || !!G.sys.real.returnPoint) && started && G.mode !== 'boot' && G.mode !== 'title';
 
 /** Write the save now, or (unless `now`) at most once per SAVE_THROTTLE_MS with a trailing write. */
 function save(now) {
@@ -111,7 +126,7 @@ function startGame(saveData, returning = false) {
   const loaded = !!saveData && core.applySave(saveData);
   if (!loaded) core.newGame();
   Object.assign(G.settings, settings);
-  if (!started) core.installHotSnapshot(() => adventure || core.serialize());
+  if (!started) core.installHotSnapshot(core.serialize);
   started = true;
   autosaveT = 0; saveQueued = false;
   G.time.hitstop = 0;
@@ -135,7 +150,7 @@ function visitEarth({ real, destination }) {
     // a multiplayer room for one frame or replacing the stored adventure.
     real.activate();
     if (direct) { startGame(continueSave()); adventure = core.serialize(); }
-    real.enter(destination, adventure.player);
+    real.enter(destination, adventure.player, {hours:adventure.time.hours,day:adventure.time.day,env:adventure.env});
   } catch (err) {
     console.error('[Full World] entering failed', err);
     returnToAdventure();
@@ -144,14 +159,17 @@ function visitEarth({ real, destination }) {
 }
 function returnToAdventure() {
   if (!G.sys.real) return;
+  // Keep new gear, catches and progress. Serialization uses Dream Land's
+  // return point and sky rather than the streamed terrain's local coordinates.
+  const latest = G.sys.real.returnPoint && core.serialize();
+  const checkpoint = core.isUsableSave(latest) ? latest : adventure;
   guard('leave Full World', G.sys.real.deactivate);
-  const checkpoint = adventure;
   adventure = null;
   // game:start rebuilds the adventure NPCs and gear, and resumes the chosen channel.
   if (checkpoint) startGame(checkpoint, true);
 }
 function quitToTitle() {
-  if(G.sys.real){location.reload();return}
+  if(G.sys.real){save(true);location.reload();return}
   if (G.sys.net) guard('net leave', G.sys.net.leave);
   save(true);
   enemies.clearAll();
@@ -312,6 +330,7 @@ function loop(t) {
   const raw = (t - lastT) / 1000;
   lastT = t;
   if (document.hidden || !(raw > 0)) return;   // the clock stands still while the tab is hidden
+  if(profile)reportFrame(raw*1000);
   frame(raw > 0.5 ? 1 / 60 : raw);
 }
 

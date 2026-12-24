@@ -133,10 +133,6 @@ function chatLocked() {
 }
 function openTalk() {
   if (G.mode !== 'play') return;
-  if (G.sys.real && !net.live) {
-    emit('toast',{text:'Walk up to someone to talk. Player chat is available in multiplayer.',kind:'info'});
-    return;
-  }
   if (!net.live && net.choice !== 'world') {
     emit('toast',{text:'Chat is off while playing alone.',kind:'info'}); return;
   }
