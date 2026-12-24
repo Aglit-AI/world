@@ -26,7 +26,7 @@ for (const b of BUTTONS) { kbm[b] = false; virt[b] = false; pad[b] = false; padP
 
 // Keyboard codes -> held logical button.
 const KEY_BUTTON = {
-  KeyE: 'skill', KeyQ: 'ult', Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint',
+  KeyK: 'attack', KeyE: 'skill', KeyQ: 'ult', Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint',
   KeyF: 'interact', KeyX: 'drop', KeyT: 'lockOn', Enter: 'confirm', NumpadEnter: 'confirm',
 };
 // Keyboard codes -> menu id (edge only).
@@ -83,6 +83,12 @@ function fromTouch() { return nowMs() - lastTouchAt < TOUCH_MOUSE_GUARD; }
 function onKeyDown(e) {
   if (typingInField()) return;
   const code = e.code;
+  // Release the cursor for HUD actions without Esc opening the pause menu.
+  if ((code === 'AltLeft' || (code === 'Escape' && hasHudAction())) && locked && G.mode === 'play' && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    exitPointerLock();
+    return;
+  }
   // Only while the world has the keyboard: in menus / on the title Space, Tab and arrows keep their normal DOM meaning.
   const worldHasKeys = G.mode === 'play' || G.mode === 'dialogue' || G.mode === 'dead';
   if (worldHasKeys && PREVENT[code] && !e.ctrlKey && !e.metaKey) e.preventDefault();
@@ -99,7 +105,15 @@ function onKeyDown(e) {
     if (b === 'jump' && G.mode === 'dialogue') press('confirm');    // Space advances dialogue lines
   }
   if (KEY_MENU[code]) pendMenu = KEY_MENU[code];
-  if (KEY_SWITCH[code]) pendSwitch = KEY_SWITCH[code];
+  const slot = KEY_SWITCH[code];
+  if (slot && G.mode === 'play' && !G.uiHold && !G.sys.home?.tending && !G.sys.build?.isOpen?.() &&
+      !e.defaultPrevented && !e.isComposing && !e.target?.closest?.('input,textarea,select,[contenteditable=true]')) {
+    // Only live play owns the quick bar. Dialogue choices and editors keep their numbers.
+    e.preventDefault();
+    if (slot === 1) G.sys.weaponswap?.step(e.shiftKey ? -1 : 1);
+    else if (slot === 4) G.sys.trapping?.quickTrap();
+    else G.sys.potions?.remedy(slot === 3);
+  } else if (slot) pendSwitch = slot;
   if (code === 'Escape') {
     // Some browsers deliver Esc *and* drop pointer lock: count that as one press, not two.
     if (nowMs() - lastLockLossAt < 250) return;
@@ -168,16 +182,20 @@ function onWheel(e) {
 function onContextMenu(e) { if (onCanvas(e)) e.preventDefault(); }
 
 // ---- pointer lock ---------------------------------------------------------------
+function hasHudAction() {
+  return !!document.querySelector('#lesson:not([hidden]) button, .iv-say:not([hidden]) button');
+}
 function onLockChange() {
   const was = locked;
   lockPending = false;
   locked = !!canvas && document.pointerLockElement === canvas;
+  document.documentElement.classList.toggle('game-captured', locked);
   if (locked) { lockEverWorked = true; lockFails = 0; lockUnavailable = false; expectUnlock = false; rmbDrag = false; return; }
   if (was) {
     kbm.attack = false;
     lastLockLossAt = nowMs();
     // The browser swallows Esc to release the mouse: treat an unrequested loss during play as "pause".
-    if (!expectUnlock && G.mode === 'play') pendMenu = 'pause';
+    if (!expectUnlock && G.mode === 'play' && !hasHudAction()) pendMenu = 'pause';
     expectUnlock = false;
   }
 }

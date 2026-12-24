@@ -31,7 +31,7 @@ const btns = [];
 function make(cls, vars, team = false) {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'pot ' + cls; b.style.cssText = vars || '';
   b.innerHTML = PIC + '<span class="pot-cd"></span><span class="pot-t"></span><span class="pot-label">' +
-    (team ? 'Team' : 'Heal') + '</span><span class="pot-n"></span><kbd>' + (team ? ']' : '[') + '</kbd><span class="pot-nm"></span>';
+    (team ? 'Team' : 'Heal') + '</span><span class="pot-n"></span><kbd>' + (team ? '3' : '2') + '</kbd><span class="pot-nm"></span>';
   b.addEventListener('pointerdown', e => e.stopPropagation());
   b.addEventListener('click', e => { e.stopPropagation(); api.remedy(team); b.blur(); });
   const q = (s) => b.querySelector(s), r = { b, team, cd: q('.pot-cd'), t: q('.pot-t'), n: q('.pot-n'), nm: q('.pot-nm'), sig: '' };

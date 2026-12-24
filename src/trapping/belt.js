@@ -103,7 +103,7 @@ export function update(dt) {
     r.p.innerHTML = pic(k); r.n.textContent = n; const name = v.bun ? 'Hush Bun' : TRAP_ITEMS[TRAPS[v.k].item].name;
     if (!r.label) { r.label = document.createElement('span'); r.label.className = 'trp-label'; r.b.append(r.label); }
     r.label.textContent = v.bun ? 'Bun' : v.laying ? 'Setting' : 'Trap';
-    const key = r.b.querySelector('kbd'); if (key) key.textContent = '\\';
+    const key = r.b.querySelector('kbd'); if (key) key.textContent = '4';
     r.b.title = name + (v.bun ? ' · Feed the trapped creature' : ' · Tap to set, hold to choose');
     r.b.setAttribute('aria-label', r.b.title + ', ' + n + ' left');
   }

@@ -147,7 +147,7 @@ function providers(action) {
   return one('google', 'Google') + one('apple', 'Apple');
 }
 
-const policies = '<small class="world-notices"><a href="/src/legal/terms.html" target="_blank" rel="noopener">Terms</a> · <a href="/src/legal/privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="mailto:legal@aglit.ai">Report a concern</a></small>';
+const policies = '<small class="world-notices"><a href="/src/legal/terms.html" target="_blank" rel="noopener">Terms</a> · <a href="/src/legal/privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="https://github.com/Aglit-AI/world" target="_blank" rel="noopener noreferrer">Source code</a> · <a href="mailto:legal@aglit.ai">Report a concern</a></small>';
 export function buttons(esc, saved) { return playButtons(esc,saved) + policies; }
 function playButtons(esc, saved) {
   if (account.state === 'in') return '<button class="btn big gold" data-act="enter">' + (saved ? 'Continue journey' : 'Play') + '</button>' + offer();

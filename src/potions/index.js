@@ -40,7 +40,7 @@ export function view() {
 }
 // These controls always do what their labels promise, even after a different belt selection.
 const healing = () => countOf('dewpetal') || !countOf('slowbell') ? 'dewpetal' : 'slowbell';
-function remedy(team) {
+export function remedy(team) {
   if (!mayUse() || G.sys.build?.isOpen?.()) return;
   const id = team ? 'petalflask' : healing();
   if (!countOf(id)) { say('Out of ' + (team ? 'team flasks' : 'healing potions') + '. Brew by the inn or visit Dr. Lin for free healing.'); return; }
@@ -74,7 +74,7 @@ const inBelt = (id) => { const t = G.sys.trapping; if (t && t.holdPotion) t.hold
 /** From the satchel (quests.useItem): the same rules, and it becomes the chosen one. */
 export function drink(itemId) {
   const d = BY_ITEM[itemId]; if (!d) return no('That cannot be used.');
-  if (d.kind === 'throw') { choose(d.id); inBelt(d.id); return no('Close the satchel and press ] or tap Team to throw.'); }
+  if (d.kind === 'throw') { choose(d.id); inBelt(d.id); return no('Close the satchel and press 3 or tap Team to throw.'); }
   const r = use(d.id);
   if (r.ok) { choose(d.id); inBelt(d.id); } else if (r.reason === 'rest') return no('Not yet: ' + Math.ceil(restLeft(d.id)) + ' s until the next one.');
   return r;

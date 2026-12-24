@@ -21,6 +21,11 @@
 #invent footer { display: flex; gap: 6px; padding: .7em 1.2em 1em; border-top: 1px solid rgba(255, 214, 140, .18); } #invent footer button:first-child { margin-right: auto; }
 .iv-say { position: fixed; left: 50%; bottom: 7.2em; transform: translateX(-50%); z-index: 12; max-width: 92vw; pointer-events: none; text-align: center; color: #fffaf0; font: 600 clamp(13px, calc(1.7vmin + 2px), 17px)/1.5 var(--f-body); text-shadow: 0 1px 2px #1c1326, 0 0 7px rgba(28, 19, 38, .9); }
 .iv-say b { display: block; font: 700 1.15em var(--f-display); } .iv-say i { font-style: normal; margin: 0 .55em; white-space: nowrap; } .iv-say kbd { font: 700 .84em var(--f-body); padding: .05em .45em; margin-right: .35em; border-radius: 2px; background: rgba(28, 19, 38, .72); box-shadow: 0 0 0 1px rgba(255, 226, 170, .45); text-shadow: none; }
+.iv-say button { pointer-events:auto; cursor:pointer; touch-action:manipulation; font:inherit; color:#ffe2a0; background:rgba(28,19,38,.9); border:1px solid #bb9561; margin:3px; padding:.35em .65em; border-radius:6px; white-space:nowrap; }
+.iv-say button:is(:hover,:focus-visible) { color:#fff; border-color:#fff; }
+.iv-say small { display:none; }
+html.game-captured .iv-say small { display:block; }
+@media (pointer:coarse) { .iv-say button { min-height:44px; } }
 .iv-oil { position: fixed; left: 50%; bottom: 6.1em; width: 15em; height: 5px; transform: translateX(-50%); z-index: 12; pointer-events: none; background: rgba(28, 19, 38, .6); box-shadow: 0 0 0 1px rgba(255, 226, 170, .3); } .iv-oil i { display: block; height: 100%; width: 100%; transform-origin: left; background: linear-gradient(#ffd77a, #e79a35); } .iv-oil.low i { background: #e2694f; }
 .iv-tools { position: fixed; right: 12px; top: 42%; z-index: 13; display: none; flex-direction: column; gap: 8px; } html.tc-on .iv-tools.on { display: flex; }
 .iv-tools button { min-width: 64px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 2px; color: #fff6e0; background: rgba(34, 25, 42, .74); box-shadow: 0 0 0 1px rgba(255, 226, 170, .4); font: 700 15px var(--f-body); touch-action: none; }

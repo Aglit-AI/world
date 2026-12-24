@@ -13,7 +13,7 @@ import { NET, EMOTES, PHRASES, cleanCode } from './protocol.js';
 import { words } from './phrases.js';
 import * as heroes from './heroes.js';
 
-const KEYS = { chat: 'KeyK', mood: 'KeyV', point: 'KeyH' };
+const KEYS = { mood: 'KeyV', point: 'KeyH' };
 // our own pictures: one line drawing each
 const svg = (d, fill = '#ffc83a') => '<svg viewBox="0 0 32 32" fill="' + fill + '" stroke="#2a2440" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
 const PIC = {
@@ -57,7 +57,7 @@ export function init(n) {
   root = el('div'); root.id = 'net';
   tags = el('div'); log = el('div', 'net-log'); log.setAttribute('aria-live', 'polite');
   pill = button('', 'net-pill', () => open(), 'Playing together');
-  hud = el('div', 'net-hud', null, [pill, el('div', 'net-keys', null, [button('Chat (Enter)', '', openTalk, 'Text chat · Enter or K'), button('Emoji (V)', '', () => toggleMoods()), button('Point (H)', '', () => net.point())])]);
+  hud = el('div', 'net-hud', null, [pill, el('div', 'net-keys', null, [button('Chat (Enter)', '', openTalk, 'Text chat · Enter'), button('Emoji (V)', '', () => toggleMoods()), button('Point (H)', '', () => net.point())])]);
   const input = el('input', '', null, null, { type: 'text', maxLength: NET.CHAT_MAX, placeholder: 'Say something, Enter to send', autocomplete: 'off' }); input.setAttribute('aria-label', 'Message to the room');
   // beside the words: who hears them (a tap changes it) and the ready phrases. A press must not take the focus, or the box would close.
   const keep = (b) => { b.addEventListener('pointerdown', (e) => e.preventDefault()); return b; };
@@ -106,7 +106,7 @@ function keyDown(e) {
     return;
   }
   if (!talk.hidden || typing() || e.isComposing || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || G.mode !== 'play') return;
-  const chatKey = e.code === KEYS.chat || e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter';
+  const chatKey = e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter';
   if (!net.live) {
     if (chatKey && !e.repeat && !G.uiHold && !e.target?.closest?.('button,a,[role=button]')) {
       e.preventDefault(); e.stopImmediatePropagation();

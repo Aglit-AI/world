@@ -89,7 +89,7 @@ function draw() {
   const list = choices(id), show = mayUse() && now() < hideT, type = typeOf(w), s = [id, w.uid, list.length].join();
   if (s !== sig) {
     sig = s;
-    for (const b of btns) { b.innerHTML = pic(type) + '<kbd>X</kbd>'; b.classList.toggle('lone', list.length < 2); b.title = WEAPONS[w.id].name + ' (X or Shift + wheel for the next, hold to choose)'; b.setAttribute('aria-label', 'Change weapon, now ' + WEAPONS[w.id].name); }
+    for (const b of btns) { b.innerHTML = pic(type) + '<kbd>1</kbd>'; b.classList.toggle('lone', list.length < 2); b.title = WEAPONS[w.id].name + ' (1 to cycle, hold to choose)'; b.setAttribute('aria-label', 'Change weapon, now ' + WEAPONS[w.id].name); }
   }
   if (!strip) return;
   strip.classList.toggle('on', show); if (!show) { selecting = false; return; }

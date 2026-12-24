@@ -1,4 +1,5 @@
 import { signatures } from './epic/signature.js';
+import { bossTravel } from './earth/boss-travel.js';
 import { navigate } from './menu-keys.js';
 // =============================================================================
 // Lumenreach — ui.js
@@ -476,7 +477,7 @@ const hud = {
 };
 const RING_SK = 2 * Math.PI * 17, RING_ST = 2 * Math.PI * 15;
 const HUD_BTNS = [['map', 'map', 'M', 'Map'], ['character', 'hero', 'C', 'Heroes'], ['inventory', 'bag', 'B', 'Satchel'],
-  ['quests', 'quest', 'J', 'Journal'], ['pause', 'pause', 'Esc', 'Pause']];
+  ['quests', 'quest', 'J', 'Journal'], ['pause', 'pause', 'P', 'Pause']];
 
 const HOME_ICON = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M6 10v9.5h12V10"/><path d="M10.2 19.5v-5h3.6v5"/></svg>';
 
@@ -886,7 +887,7 @@ const HINTS = {
     climb: [['WASD', 'Climb'], ['Space', 'Leap'], ['X', 'Let go']],
     glide: [['WASD', 'Steer'], ['X', 'Fold the Windkite']],
     swim: [['WASD', 'Swim'], ['Shift', 'Swim fast']],
-    air: [['Space', 'Windkite'], ['LMB', 'Plunge']],
+    air: [['Space', 'Windkite'], ['K / click', 'Plunge']],
   },
   gamepad: {
     ground: [['L', 'Move']],
@@ -1601,7 +1602,7 @@ export function closeMenu() {
 }
 function hideMenu() {
   menu.id = null; menu.overlay = false; menu.returnTo = null; menu.body = null;
-  mapView.el = null;
+  mapView.el = null; mapView.chooseBoss = null;
   ui.root.classList.remove('menu-open');
   ui.L.menu.innerHTML = '';
 }
@@ -1734,27 +1735,25 @@ const SLIME_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path c
 SCREENS.pause = { render() {
   const s = G.stats, w = G.world;
   const count = (o) => { let n = 0; for (const k in o) n++; return n; };
-  let links = '';
-  for (const j of JOURNAL) links += '<button class="btn" data-act="goto" data-arg="' + j + '">' + icon(MENU_META[j][1], 'var(--gold)') + MENU_META[j][0] + '</button>';
-  const keys = [['WASD', 'Move'], ['WASD / arrows', 'Browse menus · Enter to choose'], ['Mouse', 'Look'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['LMB', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
-    ['E', 'Skill'], ['Q', 'Ultimate'], ['Tab', 'Potion · 5 for the next'], ['X', 'Change weapon · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe']];
+  const action = (id, label, symbol, arg = '', style = '') =>
+    '<button type="button" class="btn ' + style + '" data-act="' + id + '"' + (arg ? ' data-arg="' + arg + '"' : '') + '>' +
+    (symbol === 'pet' ? SLIME_IC : icon(symbol, 'var(--gold)')) + '<span>' + label + '</span></button>';
+  const page = (id, label) => action('goto', label || MENU_META[id][0], MENU_META[id][1], id);
+  const group = (title, ...buttons) => '<section><h4>' + title + '</h4><div class="pause-actions">' + buttons.filter(Boolean).join('') + '</div></section>';
+  const keys = [['WASD', 'Move'], ['WASD / arrows', 'Browse menus · Enter to choose'], ['Arrows / mouse', 'Look'], ['P', 'Open or close menu'], ['Enter', 'Chat'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['K / click', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
+    ['E', 'Skill'], ['Q', 'Ultimate'], ['1', 'Next weapon · Shift for previous'], ['2', 'Heal'], ['3', 'Team heal'], ['4', 'Trap or feed'], ['5', 'Next item'], ['Tab', 'Use item · hold to choose'], ['X', 'Change weapon · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe']];
   let kh = '';
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
-  return '<div class="pause"><div class="pause-col scroll">' +
-    '<button class="btn big gold" data-act="close">' + icon('lamp', '#fff8ea') + 'Resume</button>' +
-    (G.sys.net ? '<button class="btn big" data-act="together">' + icon('hero', 'var(--gold)') + 'Play together</button>' : '') +
-    '<button class="btn big" data-act="goto" data-arg="roster">' + icon('hero','var(--gold)') + 'Your character</button>' +
-    (G.sys.wildlife ? '<button class="btn big" data-act="pets">' + SLIME_IC + 'Your pets</button>' : '') +
-    (G.sys.wardrobe ? '<button class="btn big" data-act="wardrobe">' + icon('hero', 'var(--gold)') + 'Wardrobe</button>' : '') +
-    '<button class="btn big" data-act="goto" data-arg="explore">' + icon('map','var(--gold)') + 'Explore</button>' +
-    (G.sys.village ? '<button class="btn big" data-act="villages">' + icon('lamp', 'var(--gold)') + 'Villages</button>' : '') +
-    (G.sys.fishing ? '<button class="btn big" data-act="fishbook">' + icon('fish', 'var(--gold)') + 'Fish journal</button>' : '') +
-    (G.sys.homemade?.inside ? '<button class="btn big" data-act="myworld">Back to the island</button>' : '') +
-    '<button class="btn big" data-act="goto" data-arg="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>' +
-    '<button class="btn big" data-act="save">' + icon('save', 'var(--gold)') + 'Save journey</button>' +
-    '<button class="btn big ghost" data-act="quit">' + icon('back') + 'Quit to title</button>' +
-    '<div class="pause-links">' + links + '</div></div>' +
-    '<div class="pause-side scroll" data-scroll="pause"><h4>The journey so far</h4><div class="facts">' +
+  return '<div class="pause-layout scroll" data-scroll="pause"><div>' +
+    '<div class="pause-actions">' + action('close', 'Resume', 'lamp', '', 'gold') +
+    (G.sys.net ? action('together', 'Play together', 'hero') : '') + '</div>' +
+    group('Character', page('roster', 'Switch character'), page('character', 'Gear &amp; stats'),
+      G.sys.wildlife && action('pets', 'Your pets', 'pet'), G.sys.wardrobe && action('wardrobe', 'Wardrobe', 'hero')) +
+    group('Adventure', page('map'), page('quests', 'Quests'), page('inventory'), page('explore', 'Explore &amp; build'),
+      G.sys.village && action('villages', 'Villages', 'lamp'), G.sys.fishing && action('fishbook', 'Fish journal', 'fish'),
+      G.sys.homemade?.inside && action('myworld', 'Back to the island', 'back')) +
+    group('Game', page('settings'), action('save', 'Save journey', 'save'), action('quit', 'Quit to title', 'back', '', 'ghost')) +
+    '</div><aside class="pause-side"><h4>The journey so far</h4><div class="facts">' +
     '<div><b>Day ' + G.time.day + '</b><span>' + fmtClock(G.time.hours) + ' · ' + fmtPlay(G.time.playSec) + ' played</span></div>' +
     '<div><b>' + count(w.waypoints) + ' / ' + WAYPOINTS.length + '</b><span>Waydwamps lit</span></div>' +
     '<div><b>' + (w.shardsTotal || 0) + ' / ' + SHARDS.length + '</b><span>Hollow Shards</span></div>' +
@@ -1763,7 +1762,7 @@ SCREENS.pause = { render() {
     '<div><b>' + fmtInt(s.kills) + '</b><span>Foes defeated</span></div>' +
     '<div><b>' + fmtInt(s.reactions) + '</b><span>Reactions</span></div>' +
     '<div><b>' + fmtInt(s.bossKills) + '</b><span>Bosses felled</span></div></div>' +
-    '<h4>Controls</h4><div class="keys">' + kh + '</div></div></div>';
+    '<details><summary>Keyboard &amp; mouse</summary><div class="keys">' + kh + '</div></details></aside></div>';
 } };
 ACT.close = () => closeMenu();
 ACT.together = () => { closeMenu(); emit('net:open', {}); };   // src/net/panel.js
@@ -2189,7 +2188,7 @@ function mapMarkersHtml() {
   for (const s of SHRINES) h += mk(s.x, s.z, 'mk-shrine' + (w.shrines[s.id] ? ' done' : ''), icon('shrine', w.shrines[s.id] ? '#b9b4c8' : '#c08cff'), 'sh:' + s.id, s.name);
   for (const id in BOSSES) {
     const b = BOSSES[id];
-    if (!core.checkCond(b.requires) && !(w.bosses[id] && w.bosses[id].kills)) continue;
+    if (!b.arena) continue;
     h += mk(b.arena.x, b.arena.z, 'mk-boss', icon('boss', '#e8432e'), 'boss:' + id, b.name);
   }
   for (const wp of WAYPOINTS) h += mk(wp.x, wp.z, 'mk-lamp' + (w.waypoints[wp.id] ? ' lit go' : ' go'), icon('lamp', w.waypoints[wp.id] ? '#ffc83a' : '#4edbd0'), 'wp:' + wp.id, wp.name + (w.waypoints[wp.id] ? ' · click to go there' : ' · travel here to light it'));
@@ -2281,9 +2280,13 @@ SCREENS.map = {
   build(body) {
     body.innerHTML = '<div class="map"><div class="map-view"><div class="map-layer"></div><div class="map-zoom"><button class="btn sm" data-act="zoom" data-arg="1" title="Zoom in">+</button>' +
       '<button class="btn sm" data-act="zoom" data-arg="-1" title="Zoom out">−</button><button class="btn sm" data-act="center" title="Centre on the party">' + icon('hero', 'var(--gold)') + '</button></div>' +
-      '<div class="map-compass"><b>N</b></div></div><div class="map-side scroll" data-scroll="map"></div></div>';
+      '<div class="map-compass"><b>N</b></div></div><div class="map-side scroll" data-scroll="map"><div class="boss-travel">' +
+      '<label for="boss-area">Boss travel</label><select id="boss-area"><option value="">Choose a boss area</option></select>' +
+      '<button type="button" class="btn gold" disabled>Teleport to area</button></div><div class="map-info"></div></div></div>';
     const v = mapView;
-    v.el = body.querySelector('.map-view'); v.layer = body.querySelector('.map-layer'); v.side = body.querySelector('.map-side');
+    v.el = body.querySelector('.map-view'); v.layer = body.querySelector('.map-layer'); v.side = body.querySelector('.map-info');
+    v.chooseBoss = bossTravel(body.querySelector('.boss-travel'), closeMenu);
+    v.chooseBoss(menu.sel.mark);
     v.ptrs.clear();
     const c = document.createElement('canvas');
     const src = ui.mapSrc || call('world', 'getMapCanvas');
@@ -2339,7 +2342,7 @@ SCREENS.map = {
     v.side.innerHTML = mapSideHtml();
   },
 };
-ACT.mark = (arg) => { if (mapView.moved) return; const go = G.sys.travel ? G.sys.travel.pick(arg) : null; if (go === 'go') { closeMenu(); return; } if (go === 'no') return; menu.sel.mark = arg; SCREENS.map.refresh(); };
+ACT.mark = (arg) => { if (mapView.moved) return; const go = G.sys.travel ? G.sys.travel.pick(arg) : null; if (go === 'go') { closeMenu(); return; } if (go === 'no') return; menu.sel.mark = arg; SCREENS.map.refresh(); mapView.chooseBoss?.(arg); };
 ACT.zoom = (arg) => mapZoomAt(mapView.vw / 2, mapView.vh / 2, mapView.zoom * (arg === '1' ? 1.4 : 1 / 1.4));
 ACT.center = () => mapCenterOn(G.player.pos.x, G.player.pos.z);
 ACT.gohome = () => { if (goHome()) closeMenu(); };

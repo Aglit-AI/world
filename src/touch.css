@@ -207,11 +207,8 @@ html.rs-on .tc-b:not(.tc-attack, .tc-jump, .tc-dash, .tc-fly, .tc-drop, .rs-b) {
   html.tc-on .hud-feed { top: 156px; }                                                    /* above the stick */
   html.tc-on .op.inplay .op-cap { left: 345px; bottom: 44px; max-width: 290px; }         /* between the stick and the potion */
   html.tc-on.tc-left .op.inplay .op-cap { left: auto; right: 345px; transform: translateX(50%); }
-  /* pause: the list of buttons is longer than the screen, so it scrolls, two across */
-  html.tc-on .pause { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
-  html.tc-on .pause-col { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 10px; overflow-y: auto; touch-action: pan-y; pointer-events: auto; padding-bottom: 8px; }
-  html.tc-on .pause-col .btn.big { min-width: 0; width: 100%; min-height: 44px; padding: .3em .5em !important; }
-  html.tc-on .pause-links { grid-column: 1 / -1; margin-top: 0; }
+  html.tc-on .pause-layout { touch-action: pan-y; overscroll-behavior: contain; }
+
   html.tc-on .title-card { margin-bottom: 34px; }
   html.tc-on .title-btns { margin-top: 16px; }
   html.tc-on .m-play:not(.menu-open) .toasts { left: 345px; }                         /* clear of the mount buttons */
