@@ -1,3 +1,4 @@
+import { animalPerk } from '../mount/perks.js';
 import { navigate } from '../menu-keys.js';
 // Wildlife journal (Wildlife team): one card per native hybrid, filled in the first time you meet it.
 // Saved as quest flags 'wildlife.seen.<id>' so it rides along with the normal save. Open with
@@ -70,7 +71,7 @@ const CSS = `
 .wl-pet select{display:block;width:100%;font:inherit;color:inherit;background:#fffaf0;border:2px solid #241f3d;border-radius:10px;padding:8px;margin-top:5px}
 .wl-pet.on{background:#fff0c4}
 .wl-pet input{font:inherit;font-size:17px;font-weight:700;color:inherit;width:100%;box-sizing:border-box;border:0;border-bottom:2px dashed #241f3d55;background:none;padding:2px 0}
-.wl-pet i{font-size:12px;opacity:.75;display:block;margin:4px 0 8px}.wl-pet div{display:flex;gap:8px;flex-wrap:wrap}
+.wl-pet small{display:block;margin-bottom:8px;color:#2d6255;font-weight:700}.wl-pet i{font-size:12px;opacity:.75;display:block;margin:4px 0 8px}.wl-pet div{display:flex;gap:8px;flex-wrap:wrap}
 .wl-journal .wl-pet button{font-size:14px;min-height:36px}.wl-journal .wl-pet .free{background:none;border-color:transparent;text-decoration:underline}
 .wl-paw{display:none;position:fixed;z-index:12;right:calc(336px + env(safe-area-inset-right,0px));bottom:calc(222px + env(safe-area-inset-bottom,0px));width:48px;height:48px;padding:11px;border:1px solid #ffffff55;border-radius:50%;background:#241f3dcc;color:#fff8ea}
 html.tc-on .wl-paw:not([hidden]){display:block}html.tc-on.tc-left .wl-paw{right:auto;left:calc(336px + env(safe-area-inset-left,0px))}
@@ -134,7 +135,7 @@ function petRow() {
   box.append(visit);
   if (live) sharedPens(box, el, L);
   box.append(el('h3', 'Your pets · ' + L.length + ' / ' + pets.MOST));
-  box.append(el('p', 'Feed a trapped animal a Hush Bun. Summoned pets disappear permanently after three direct hits from players. Resting adult hens produce an egg every 3 minutes.'));
+  box.append(el('p', 'Summon one pet to replace your starting companion’s bonus. Send it home to restore that bonus. Feed a trapped animal a Hush Bun. Summoned pets disappear permanently after three direct hits from players. Resting adult hens produce an egg every 3 minutes.'));
   let resting = 0;
   if (!L.length) box.append(el('p', 'None yet. Walk up slowly to a wild animal with food it likes, and feed it until it trusts you.'));
   L.forEach((q, i) => {
@@ -158,7 +159,7 @@ function petRow() {
       };
       row.append(egg);
     }
-    row.append(free); card.append(name, el('i', (q.b ? 'Baby ' : '') + KIND[q.k].name + (on ? ', with you' : grazing ? ', in barn' : ', resting')), row); box.append(card);
+    row.append(free); card.append(name, el('i', (q.b ? 'Baby ' : '') + KIND[q.k].name + (on ? ', with you' : grazing ? ', in barn' : ', resting')), el('small',animalPerk(q.k).label), row); box.append(card);
   });
   return box;
 }
@@ -176,7 +177,7 @@ function fill() {
   const section=petRow(), title=section.querySelectorAll('h3')[1];
   const barn=document.createElement('section'); barn.className='wl-mine';
   while (section.firstChild && section.firstChild!==title) barn.append(section.firstChild);
-  if (G.sys.pet) {
+  if (G.sys.pet && !G.world.companion) {
     const style=document.createElement('button'); style.textContent='Style slime';
     style.onclick=()=>{ toggle(false); G.sys.pet.openStyler(); }; section.append(style);
   }
