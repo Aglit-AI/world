@@ -31,6 +31,10 @@ function tileWorker(url) {
       const stride=Number(method.match(/\d+/)[0])/8;
       return view[method](binary+field.byteOffset+i*stride,true)||null;
     }
+    const img=doc.images?.length===1&&doc.images[0];
+    const image=img&&doc.bufferViews[img.bufferView];
+    const atlas=image&&/^image\/(webp|png|jpeg)$/.test(img.mimeType)?
+      new Blob([new Uint8Array(buffer,bin+(image.byteOffset||0),image.byteLength)],{type:img.mimeType}):null;
     const buildings=new Map(),decoder=new D.Decoder();
     let available=300000;
     try{
@@ -40,7 +44,7 @@ function tileWorker(url) {
         const part=doc.bufferViews[compressed.bufferView],a=compressed.attributes;
         if(a._BATCHID===undefined||a.POSITION===undefined)continue;
         const bytes=new Int8Array(buffer,bin+(part.byteOffset||0),part.byteLength);
-        const mesh=new D.Mesh(),points=new D.DracoFloat32Array(),ids=new D.DracoFloat32Array(),face=new D.DracoInt32Array();
+        const uv=new D.DracoFloat32Array(),mesh=new D.Mesh(),points=new D.DracoFloat32Array(),ids=new D.DracoFloat32Array(),face=new D.DracoInt32Array();
         try{
           const status=decoder.DecodeArrayToMesh(bytes,bytes.length,mesh);
           if(!status.ok()||mesh.num_points()>500000||(available-=mesh.num_faces())<0)throw Error('Invalid or oversized mesh');
@@ -49,21 +53,25 @@ function tileWorker(url) {
             if(!attr.ptr||!decoder.GetAttributeFloatForAllPoints(mesh,attr,array))throw Error('Missing tile attributes');
           }
           if(points.size()!==mesh.num_points()*3||ids.size()!==mesh.num_points())throw Error('Unexpected vertex layout');
+          const tex=doc.materials?.[p.material]?.pbrMetallicRoughness?.baseColorTexture;
+          const coords=atlas&&tex&&a.TEXCOORD_0!==undefined&&decoder.GetAttributeFloatForAllPoints(mesh,decoder.GetAttributeByUniqueId(mesh,a.TEXCOORD_0),uv)&&uv.size()===ids.size()*2;
           const vertices=new Array(ids.size());
           for(let i=0;i<mesh.num_faces();i++){
             if(!decoder.GetFaceFromMesh(mesh,i,face))continue;
             const id=ids.GetValue(face.GetValue(0));
             if(!(id>=0&&id<feature.BATCH_LENGTH))continue;
-            if(!buildings.has(id))buildings.set(id,{id:attrs.gml_id?.[id],name:attrs['gml:name']?.[id]||'',levels:levels(id),triangles:[]});
-            const t=buildings.get(id).triangles;
+            if(!buildings.has(id))buildings.set(id,{id:attrs.gml_id?.[id],name:attrs['gml:name']?.[id]||'',levels:levels(id),triangles:[],uv:[]});
+            const {triangles:t,uv:map}=buildings.get(id);
             for(let j=0;j<3;j++){
               const k=face.GetValue(j),v=3*k;
               // glTF Y-up becomes Z-up in the tile frame.
               const pt=vertices[k]??=geodetic(cx+points.GetValue(v),cy-points.GetValue(v+2),cz+points.GetValue(v+1));
               t.push(...pt);
+              if(coords)map.push(uv.GetValue(2*k),uv.GetValue(2*k+1));
+              else map.push(-1,-1);
             }
           }
-        }finally{D.destroy(face);D.destroy(ids);D.destroy(points);D.destroy(mesh)}
+        }finally{D.destroy(uv);D.destroy(face);D.destroy(ids);D.destroy(points);D.destroy(mesh)}
       }
     }finally{D.destroy(decoder)}
     const results=[];
@@ -73,14 +81,21 @@ function tileWorker(url) {
       for(let i=2;i<t.length;i+=3){lo=Math.min(lo,t[i]);hi=Math.max(hi,t[i])}
       if(!(hi-lo>1&&hi-lo<1000))continue;
       for(let i=2;i<t.length;i+=3)t[i]-=lo;
-      b.height=hi-lo;b.triangles=new Float64Array(t);results.push(b);
+      b.uv=new Float32Array(b.uv);b.height=hi-lo;b.triangles=new Float64Array(t);results.push(b);
     }
-    return results;
+    return {results,atlas};
   }
   self.onmessage=async({data:{id,buffer}})=>{
     try{
-      const buildings=decode(buffer,await ready);
-      self.postMessage({id,buildings},buildings.map(b=>b.triangles.buffer));
+      const {results:buildings,atlas}=decode(buffer,await ready);
+      const transfers=buildings.flatMap(b=>[b.triangles.buffer,b.uv.buffer]);
+      let bitmap;
+      if(atlas&&buildings.length)try{
+        bitmap=await createImageBitmap(atlas,{resizeWidth:1024,resizeQuality:'medium'});
+        if(bitmap.width>1536||bitmap.height>1536){bitmap.close();bitmap=null}
+        else transfers.push(bitmap);
+      }catch{} // The geometry remains usable without WebP or worker image decoding.
+      self.postMessage({id,buildings,bitmap},transfers);
     }catch(error){self.postMessage({id,error:String(error)})}
   };
 }
@@ -97,10 +112,13 @@ function start(){
   const url=URL.createObjectURL(new Blob(['(',tileWorker.toString(),')(',JSON.stringify(path.href),')'],{type:'text/javascript'}));
   try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
   worker.onerror=stop;
-  worker.onmessage=({data:{id,buildings,error}})=>{
+  worker.onmessage=({data:{id,buildings,bitmap,error}})=>{
     const job=jobs.get(id);if(!job)return;
     jobs.delete(id);clearTimeout(job.timeout);
-    if(error)job.reject(Error(error));else job.resolve(buildings);
+    if(error)job.reject(Error(error));else{
+      if(bitmap)for(const b of buildings)b.bitmap=bitmap;
+      job.resolve(buildings);
+    }
     if(!jobs.size)idle=setTimeout(stop,25000);
   };
 }

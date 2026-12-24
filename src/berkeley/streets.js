@@ -359,9 +359,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
     for(const b of blocks.values())b.group.userData.climb?.near(x,z,r,visit);
   }
   const api={surface,get coverVersion(){return coverVersion},get survey(){
-    let matched=0;
-    for(const b of blocks.values())for(const h of b.houses)if(h.model)matched++;
-    return {...survey.state,matched};
+    let matched=0,facades=0;
+    for(const b of blocks.values())for(const h of b.houses)if(h.model){matched++;if(h.model.mapped)facades++}
+    return {...survey.state,matched,facades};
   },get flora(){return flora},planting(next){
     if(next.size===flora.size&&[...next].every(v=>flora.has(v)))return;
     flora=next;dirty=true;

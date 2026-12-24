@@ -24,13 +24,37 @@ export function arrivals(frame,roads,list,points,show){
       add(name,x,z,type==='place'?65:major?30:10);
     }
   }
-  function announce(name,x,z){
+  let cached,request,serial=0;
+  async function locality(x,z,known){
+    const [lat,lon]=frame.coords(x,z);
+    if(known)return (cached={lat,lon,parts:known}).parts;
+    if(frame.home&&x>=-510&&x<=340&&z>=-445&&z<=355)return ['Berkeley','California','United States'];
+    if(cached&&Math.hypot(lat-cached.lat,lon-cached.lon)<.009)return cached.parts;
+    if(location.protocol==='file:')return [];
+    request=new AbortController();
+    const {signal}=request,timer=setTimeout(()=>request?.signal===signal&&request.abort(),1800);
+    try{
+      const r=await fetch('https://photon.komoot.io/reverse?lat='+lat.toFixed(3)+'&lon='+lon.toFixed(3)+'&lang=en&limit=1',{signal,referrerPolicy:'no-referrer'});
+      if(!r.ok)return [];
+      const p=(await r.json()).features?.[0]?.properties;
+      if(!p||signal.aborted)return [];
+      const parts=[p.city||p.town||p.village||p.county,p.state||p.province,p.country].filter(Boolean);
+      cached={lat,lon,parts};return parts;
+    }catch{return []}finally{clearTimeout(timer)}
+  }
+  function announce(name,x,z,known){
+    const ticket=++serial;
+    request?.abort();
     const now=performance.now();
     cooldown=now+6500;last={x,z};active=null;
     for(const [id,time] of recent)if(now-time>60000)recent.delete(id);
     if(!name)return;
     recent.set(name.toLowerCase().trim(),now);
-    show(name);
+    locality(x,z,known).then(parts=>{
+      if(ticket!==serial)return;
+      const sub=[...new Set(parts)].filter(p=>p.toLowerCase()!==name.toLowerCase());
+      show(name,sub.join(', '));
+    });
   }
   function follow(x,z){
     const now=performance.now();

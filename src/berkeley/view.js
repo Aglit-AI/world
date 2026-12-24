@@ -30,9 +30,10 @@ const survey=new T.Scene();survey.background=new T.Color('#071823');
 
 
 const {frame,ground,blocked,city,outer,roads,showGround,list,points,styles,defaults,history,rebuild,lightWindows}=await createDistrict(world,gl,fetchAsset,()=>{dirty=true});
-const visits=arrivals(frame,roads,list,points,name=>{
+const visits=arrivals(frame,roads,list,points,(name,subtitle)=>{
   const title=$('arrival');
   title.textContent=name;
+  title.dataset.region=subtitle;
   title.getAnimations().forEach(a=>a.cancel());
   title.animate([{opacity:0},{opacity:1,offset:.13},{opacity:1,offset:.76},{opacity:0}],4200);
 });
@@ -228,7 +229,7 @@ function tick(ms){
    const survey=roads.survey;
    const surface=outer.material(target.x,target.z,Math.hypot(ground(target.x+4,target.z)-ground(target.x,target.z),ground(target.x,target.z+4)-ground(target.x,target.z))/4);
    if(!frame.home){
-     const label=(survey.matched?survey.matched+' surveyed buildings':survey.message==='Checking 3D coverage'?survey.message:'Map outlines')+' · '+surface+' · ';
+     const label=(survey.matched?survey.matched+' surveyed buildings'+(survey.facades?' · '+survey.facades+' mapped façades':''):survey.message==='Checking 3D coverage'?survey.message:'Map outlines')+' · '+surface+' · ';
      if($('coverage').textContent!==label)$('coverage').textContent=label;
    }
  }

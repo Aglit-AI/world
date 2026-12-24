@@ -55,7 +55,7 @@ export function atlas(body,close,frame,[px,pz],names,go,home){
       label.textContent=item.d>999?(item.d/1000).toFixed(1)+' km':Math.round(item.d)+' m';
       button.append(label);
     }
-    button.onclick=()=>{if(travel){close();go(...item.loc,item.name)}else select(item)};
+    button.onclick=()=>{if(travel){close();go(...item.loc,item.title||item.name,false,undefined,item.region)}else select(item)};
     return button;
   }
   function select(item){
@@ -177,7 +177,8 @@ export function atlas(body,close,frame,[px,pz],names,go,home){
       const hits=data.features.map(f=>{
         const p=f.properties,[lon,lat]=f.geometry.coordinates;
         const name=[...new Set([p.name,[p.housenumber,p.street].filter(Boolean).join(' '),p.city,p.state,p.country].filter(Boolean))].join(', ');
-        return {name,loc:[lat,lon]};
+        const region=[p.city||p.town||p.village||p.county,p.state||p.province,p.country].filter(Boolean);
+        return {name,loc:[lat,lon],title:p.name||[p.housenumber,p.street].filter(Boolean).join(' ')||region[0],region:region.length?region:undefined};
       }).filter(i=>i.name&&Math.abs(i.loc[0])<=85&&Math.abs(i.loc[1])<=180);
       if(hits.length)results(hits,'Select a destination');
       else status.textContent='No address found. Tap the map to drop a pin.';

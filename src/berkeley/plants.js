@@ -1,6 +1,6 @@
 // The caller supplies the species groups observed near this tile. Only
 // mapped habitat and those groups affect the mix. No per-frame objects.
-export function plant(x,z,n,size,habitat,flora,{ground,box,tri,quad,put}){
+export function plant(x,z,n,size,habitat,flora,{ground,box,tri,quad,put,trunk}){
   const y=ground(x,z)-.085;
   if(y<=-96)return;
   const has=k=>flora?.has(k),yaw=n*19.42;
@@ -51,6 +51,7 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,quad,put}){
   }
   if(low||roll<(has('shrub')?.22:.09)){shrub(size*(low?1.3:.95));return}
   if(has('banana')&&accent<(garden?.64:.29)){
+    trunk?.(x,y,z,.22*size,2.65*size);
     stem(0,0,2.65,.29,'#7b9b42');stem(.1,.08,2.47,.17,'#b0bd5c');
     crown(2.5,2.5,.47,8);
     if(roll>.56)for(let i=0;i<4;i++){
@@ -61,11 +62,14 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,quad,put}){
   }
   if(has('palm')&&roll>(grove?.76:.50)){
     const h=4.8+accent*3;
+    trunk?.(x,y,z,.21*size,h*size);
     stem(0,0,h,.38,'#946443');
     for(let j=1;j<6;j++)box(x,y+h*j*size/6,z,.42*size,.08*size,.42*size,yaw,'#c69361');
     crown(h-.12,3.45,.59,8,true);return;
   }
   if(has('bamboo')&&roll<.53){
+    // Treat the tightly packed canes as one grip to avoid conflicting pushes.
+    trunk?.(x,y,z,.43*size,5.05*size);
     for(let i=0;i<3;i++){
       const a=yaw+2.1*i,h=3.65+1.4*i;
       const u=Math.cos(a)*.38,v=Math.sin(a)*.38;

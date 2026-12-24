@@ -1,5 +1,5 @@
 import {outcrop} from './cover.js';
-import {measuredShell} from './measured.js';
+import {measuredShell,paintWalls} from './measured.js';
 import {monument} from './monument.js';
 import {buildingStyle,facade} from './facades.js';
 import {surveyRoof} from './surveyRoof.js';
@@ -74,7 +74,7 @@ function tri(a,b,c,t){
 }
 function quad(a,b,c,d,t){tri(a,b,c,t);tri(a,c,d,t)}
 function box(x,y,z,w,h,d,yaw,t){(t===LANTERN?g.lights:Math.min(w,h,d)<.2?g.trim:g.boxes).push([x,y,z,w,h,d,yaw,t])}
-const roofs=await roofBuilder(fetchAsset,inside);
+const roofs=await roofBuilder(fetchAsset,inside,offset);
 const architecture=new T.Group();city.add(architecture);
 const defaults={design:'auto',tiles:'',pitch:100};
 let styles=data.buildings.map(()=>defaults);
@@ -111,7 +111,7 @@ for(const h of list){
   h.styleInfo=buildingStyle(h,records.get(h.x+','+h.z),survey.attributes?.[h.name]);
 }
 function buildings(source=list,parent=architecture){
-const signs=[];
+const signs=[],batches=new Map();
 let i=0;
 for(const b of source){
   b.doors=[];
@@ -141,7 +141,7 @@ for(const b of source){
   const tile=pref.tiles||b.tile||look.tile||(home?['#58616b','#785c54','#6a6762','#a75a43'][style]:temple?'#326569':shrine?'#535577':pref.tiles||(b.profile?'#337b96':tall?'#515785':frames[style])),trim=PAPER;
   const frame=look.frame||(tall?'#494569':guild?wood:'#795369');
   const cap=b.profile?Math.max(b.profile[3]+3,Math.min(...q.filter((_,i)=>i%3===1))):eave;
-  const measured=b.model?measuredShell(b,{coat,tile,frame,tri,box,quad}):mode==='scan'?surveyRoof(b):null;
+  const measured=b.model?measuredShell(b,{coat,tile,frame,tri,box,quad,batches}):mode==='scan'?surveyRoof(b):null;
   const point=measured?measured.point:i=>[q[3*i],cap,q[3*i+2]];
   if(measured)b.ridges=[];
   if(mode!=='scan')roofs.fit(b,cap,tile,mode,pref.pitch/100*(mode==='simple'?.62:1));
@@ -361,6 +361,7 @@ for(const b of source){
     });
   }
 }
+paintWalls(parent,batches);
 shopSigns(parent,signs,ground);
 roofs.flush(parent);
 }
@@ -532,7 +533,7 @@ function block(parent,houses,segments,trees,sites){
      for(let i=0;i<12;i++)pave([middle,rim(i),rim(i+1)],grade,road,ground,tri);
    }
  }
- const kit={ground,box,tri,quad,put:roofs.put};
+ const kit={ground,box,tri,quad,put:roofs.put,trunk:roofs.trunk};
  for(const [x,z,habitat] of trees){
    g=group(x,z);
    const n=Math.abs(Math.sin(x*3.1+z*1.6));
@@ -552,6 +553,7 @@ for(const b of list)b.radius=Math.max(...b.rim[0].map(([x,z])=>Math.hypot(x-b.x,
 const blocked=(x,z)=>roads.blocked(x,z)||list.some(b=>Math.abs(x-b.x)<=b.radius&&Math.abs(z-b.z)<=b.radius&&inside(x,z,b.rim[0])&&!b.rim.slice(1).some(r=>inside(x,z,r)));
 
 const climb={near(x,z,r,visit){
+  city.userData.climb?.near(x,z,r,visit);
   architecture.userData.climb?.near(x,z,r,visit);
   roads.near(x,z,r,visit);
 }};

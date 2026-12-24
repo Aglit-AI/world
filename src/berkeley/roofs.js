@@ -1,4 +1,5 @@
 import {canopy} from './canopy.js';
+import {createStore,round} from '../climb/solids.js';
 import {coffeePart} from './coffee.js';
 import { KITDATA,model } from '../anime/env/kit.js';
 import { foliageMat } from '../anime/look/cohesion.js';
@@ -46,7 +47,12 @@ function wings(rings, inside) {
 const root='../../assets/anime/world/';
 const files=['table','bench','lantern','barrel','vase_tall','tree_round_a','tree_round_b','tree_round_c','pine_a','pine_b','pine_c','tree_twisted_a','tree_twisted_b','bush','bush_flowers','roof_6x8','gable_6','roof_dormer','chimney','roof_tower','roof_porch'];
 const paint={Bark_NormalTree:'#977358',Bark_TwistedTree:'#906249',Flowers:'#ffb7c6',MI_WoodTrim:'#744359',MI_Plaster:'#ffdfab',MI_RockTrim:'#aa8b93',MI_Brick:'#bd6452',MI_WindowGlass:'#ffca67',MI_MetalOrnaments:'#ffbc44'};
-export async function roofBuilder(fetchAsset,inside){
+// Bark radius in kit metres at gripping height, above the root flare.
+// Use a finite round wall so walking into a trunk starts the same climb as
+// a facade. The crown is still permeable above the top of the woody stem.
+const barkRadius={tree_round_a:.41,tree_round_b:.41,tree_round_c:.38,
+  tree_twisted_a:1.04,tree_twisted_b:.91,pine_a:.21,pine_b:.33,pine_c:.31};
+export async function roofBuilder(fetchAsset,inside,offset){
   const [index,bin]=KITDATA.ready?[null,null]:await Promise.all(['world.json','world.bin'].map(f=>fetchAsset(root+f)));
   const parts=new Map(),maps=new Map(),loader=new T.TextureLoader();
   const foliage=canopy();
@@ -87,10 +93,24 @@ export async function roofBuilder(fetchAsset,inside){
       const material=leaves?foliageMat({...opts,detail:0,tip:'foliageTip'}):new T.MeshToonMaterial(opts);
       pieces.push({geo,material,slot:p.m,leaves,lods});
     }
+    if(offset&&barkRadius[name]){
+      const bark=pieces.find(piece=>piece.slot.startsWith('Bark_')).lods[0];
+      if(!bark.boundingBox)bark.computeBoundingBox();
+      pieces.stemHeight=bark.boundingBox.max.y;
+    }
     parts.set(name,pieces);
   }
   const batches=new Map(),obj=new T.Object3D();
+  // Share each block's lifetime with its trunks. A distance-driven change
+  // of leaf or bark mesh never removes a surface from under the player.
+  const trunks=[];
+  function trunk(x,y,z,radius,height){
+    if(!offset)return;
+    trunks.push(round(offset.x+x,offset.z+z,Math.max(.2,radius),
+      -Infinity,offset.y+y+height,'wall'));
+  }
   function put(name,x,y,z,yaw,w,h,d,tint){
+    if(offset&&barkRadius[name])trunk(x,y,z,barkRadius[name]*Math.sqrt(w*d),parts.get(name).stemHeight*h);
     if(name==='coffeeCounter'&&!parts.has(name))parts.set(name,[coffeePart()]);
     obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.set(w,h,d);obj.updateMatrix();
     if(!batches.has(name))batches.set(name,[]);
@@ -145,6 +165,11 @@ export async function roofBuilder(fetchAsset,inside){
     }
   }
   function flush(parent){
+    if(trunks.length){
+      const store=parent.userData.climb??=createStore();
+      for(const solid of trunks)store.add(solid);
+      trunks.length=0;
+    }
     for(const [name,rows] of batches){
       const pieces=parts.get(name);
       if(pieces[0].lods){foliage.add(parent,name,rows,pieces,paint);continue}
@@ -161,5 +186,5 @@ export async function roofBuilder(fetchAsset,inside){
     }
     batches.clear();
   }
-  return {fit,flush,put,follow:foliage.follow};
+  return {fit,flush,put,trunk,follow:foliage.follow};
 }

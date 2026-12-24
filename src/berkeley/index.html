@@ -23,10 +23,10 @@ body.playing footer a{color:#fffae5}
 body:not(.playing) #nearby{display:none}body.playing.menu header{width:min(350px,92vw);max-width:92vw;max-height:78vh;padding:14px}
 #nearby{display:grid;gap:8px}
 #arrival{position:fixed;top:10%;z-index:2;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;opacity:0;font:bold clamp(21px,3vw,36px) Georgia,serif;color:#fff9e2;text-shadow:0 1px 5px #18253f,0 2px 16px #121429;background:linear-gradient(90deg,transparent,#1c254680,transparent);padding:10px 36px}
-#arrival:after{content:'Real World';display:block;letter-spacing:.19em;font:12px system-ui;margin-top:5px;color:#ffe2a0}
+#arrival:after{content:attr(data-region);display:block;letter-spacing:.19em;font:12px system-ui;margin-top:5px;color:#ffe2a0}
 </style>
 <button id="menu" aria-label="Game menu" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
-<header><b>✦ DWAMPTOPIA · WORLD BUILDER</b><h1>Berkeley, California</h1><select id="place" aria-label="Visit a building"></select><div class="row"><select id="hero" aria-label="Hero"><option value="sorrel">Sorrel</option><option value="tock">Tock</option><option value="maren">Maren</option><option value="niv">Niv</option></select><button id="play">Play</button></div>
+<header><b>✦ DWAMPTOPIA · WORLD BUILDER</b><h1>Berkeley, California, United States</h1><select id="place" aria-label="Visit a building"></select><div class="row"><select id="hero" aria-label="Hero"><option value="sorrel">Sorrel</option><option value="tock">Tock</option><option value="maren">Maren</option><option value="niv">Niv</option></select><button id="play">Play</button></div>
 <details><summary>Roof studio</summary><div id="edit">
 <label>Design<select id="design"><option value="auto">Village mix</option><option value="guild">Dormers</option><option value="simple">Gables</option><option value="spire">Spire</option><option value="scan">Survey</option></select></label>
 <label>Tiles<select id="tiles"><option value="">Regional</option><option value="#ce563e">Clay</option><option value="#288593">Jade</option><option value="#495da2">Indigo</option><option value="#923957">Berry</option></select></label>
