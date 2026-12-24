@@ -451,9 +451,9 @@ function words() {
     panel.thumbs('drive' + lift + table, [...(lift ? [['Up', hold('up')], ['Down', hold('low')]] : []), ...(table ? [['Table', hold('table')]] : []), ['Rewind', tap(rewind)], ['Bell', tap(bell)], ['Get up', tap(() => send({ a: 'up' }))]]); return;
   }
   const at = atHand();
-  if (at && at.h) { panel.hint('On the stand', [['X', 'Let go'], ['F', 'Take a part off'], ['8', 'More parts'], ['Z', 'Undo']]); panel.thumbs('stand', [['Let go', tap(flip)], ['Parts', tap(openShop)], ['Undo', tap(takeBack)]]); return; }
-  if (at) { panel.hint(bag.nameOf(at.d), [['X', 'Back on the stand'], ['8', 'Parts'], ['Z', 'Undo']]); panel.thumbs('off', [['On the stand', tap(flip)], ['Parts', tap(openShop)], ['Finish', tap(api.finish)]]); return; }
-  if (building) { panel.hint('Building', [['8', 'Parts'], ['Z', 'Undo']]); panel.thumbs('build', [['Parts', tap(panel.open)], ['Undo', tap(takeBack)], ['Finish', tap(api.finish)]]); return; }
+  if (at && at.h) { panel.hint('On the stand', [['X', 'Let go', flip], ['F', 'Take a part off'], ['8', 'More parts', openShop], ['Z', 'Undo', takeBack]]); panel.thumbs('stand', [['Let go', tap(flip)], ['Parts', tap(openShop)], ['Undo', tap(takeBack)]]); return; }
+  if (at) { panel.hint(bag.nameOf(at.d), [['X', 'Back on the stand', flip], ['8', 'Parts', openShop], ['Z', 'Undo', takeBack]]); panel.thumbs('off', [['On the stand', tap(flip)], ['Parts', tap(openShop)], ['Finish', tap(api.finish)]]); return; }
+  if (building) { panel.hint('Building', [['8', 'Parts', openShop], ['Z', 'Undo', takeBack]]); panel.thumbs('build', [['Parts', tap(panel.open)], ['Undo', tap(takeBack)], ['Finish', tap(api.finish)]]); return; }
   panel.hint(null); panel.thumbs('', []);
 }
 function key(e) {

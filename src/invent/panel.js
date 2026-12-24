@@ -17,6 +17,9 @@ export function init(a) {
   root = el('section'); root.id = 'invent'; root.hidden = true; root.setAttribute('aria-label', 'Workshop');
   for (const n of ['keydown', 'keyup', 'pointerdown', 'mousedown', 'wheel', 'touchstart']) root.addEventListener(n, (e) => { if (!n.startsWith('key')) e.stopPropagation(); }, { passive: true });
   say = el('div', 'iv-say'); say.hidden = true; oil = el('div', 'iv-oil'); oil.hidden = true; oil.append(el('i')); tools = el('div', 'iv-tools'); document.body.append(root, say, oil, tools);
+  for (const event of ['pointerdown', 'mousedown', 'touchstart']) {
+    say.addEventListener(event, (e) => e.stopPropagation(), { passive: true });
+  }
   window.addEventListener('keydown', (e) => { if (!isOpen()) return; navigate(root,e); if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); } }, true);
 }
 export function open(page) { if (!root) return; if (page==='own'||page==='parts') tab=page; root.hidden = false; document.body.classList.add('inventing'); G.uiHold = true; if (G.sys.input) G.sys.input.exitPointerLock(); draw(); }
@@ -56,10 +59,24 @@ function drawOwn(main) {
   const kept = api.saved(); if (kept.length) { group('Yours'); for (const s of kept) line(s.name, s.short || (s.away ? 'Put away' : 'Saved'), button(s.short ? 'Make parts and build' : 'Build', () => { if (api.build(s)) close(); }, s.can), button('Forget', () => api.forget(s))); }
   main.append(list);
 }
-/** The line at the bottom: a title and [[key, what it does]]. */
+/** The line at the bottom: a title and [[key, what it does, optional action]]. */
 export function hint(title, keys) {
-  const k = title === null ? '' : title + '|' + keys.map((r) => r.join()).join('|'); if (k === sayKey) return; sayKey = k; say.hidden = !k; if (!k) return;
-  say.replaceChildren(el('b', '', title)); for (const [key, what] of keys) { const i = el('i'); i.append(el('kbd', '', key), what); say.append(i); }
+  const k = title === null ? '' : title + '|' + keys.map(([key, what, action]) => key + what + !!action).join('|'); if (k === sayKey) return; sayKey = k; say.hidden = !k; if (!k) return;
+  say.replaceChildren(el('b', '', title));
+  for (const [key, what, action] of keys) {
+    const item = el(action ? 'button' : 'i');
+    item.append(el('kbd', '', key), what);
+    if (action) {
+      item.type = 'button';
+      item.addEventListener('click', (e) => {
+        e.stopPropagation();
+        item.blur();
+        if (!say.hidden && G.mode === 'play' && !G.uiHold && !isOpen()) action();
+      });
+    }
+    say.append(item);
+  }
+  if (keys.some(row => row[2])) say.append(el('small', '', 'Esc / Left Alt · Free cursor'));
 }
 export function fuel(v, dry) { const k = v < 0 ? '' : Math.round(v * 100) + (dry ? 'd' : ''); if (k === oilKey) return; oilKey = k; oil.hidden = !k; if (k) { oil.firstChild.style.transform = 'scaleX(' + Math.round(v * 100) / 100 + ')'; oil.classList.toggle('low', dry || v < 0.2); } }
 /** Thumb buttons on a touch screen: [[text, on(down)]]. A button that is held calls on(true), then on(false). */

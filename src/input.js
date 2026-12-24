@@ -83,6 +83,12 @@ function fromTouch() { return nowMs() - lastTouchAt < TOUCH_MOUSE_GUARD; }
 function onKeyDown(e) {
   if (typingInField()) return;
   const code = e.code;
+  // Release the cursor for HUD actions without Esc opening the pause menu.
+  if ((code === 'AltLeft' || (code === 'Escape' && hasHudAction())) && locked && G.mode === 'play' && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    exitPointerLock();
+    return;
+  }
   // Only while the world has the keyboard: in menus / on the title Space, Tab and arrows keep their normal DOM meaning.
   const worldHasKeys = G.mode === 'play' || G.mode === 'dialogue' || G.mode === 'dead';
   if (worldHasKeys && PREVENT[code] && !e.ctrlKey && !e.metaKey) e.preventDefault();
@@ -168,16 +174,20 @@ function onWheel(e) {
 function onContextMenu(e) { if (onCanvas(e)) e.preventDefault(); }
 
 // ---- pointer lock ---------------------------------------------------------------
+function hasHudAction() {
+  return !!document.querySelector('#lesson:not([hidden]) button, .iv-say:not([hidden]) button');
+}
 function onLockChange() {
   const was = locked;
   lockPending = false;
   locked = !!canvas && document.pointerLockElement === canvas;
+  document.documentElement.classList.toggle('game-captured', locked);
   if (locked) { lockEverWorked = true; lockFails = 0; lockUnavailable = false; expectUnlock = false; rmbDrag = false; return; }
   if (was) {
     kbm.attack = false;
     lastLockLossAt = nowMs();
     // The browser swallows Esc to release the mouse: treat an unrequested loss during play as "pause".
-    if (!expectUnlock && G.mode === 'play') pendMenu = 'pause';
+    if (!expectUnlock && G.mode === 'play' && !hasHudAction()) pendMenu = 'pause';
     expectUnlock = false;
   }
 }

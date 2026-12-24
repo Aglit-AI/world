@@ -22,6 +22,10 @@ const CSS = `
 #lesson .ls-b{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 #lesson .ls-b button{border-radius:0;border:1px solid rgba(255,226,160,.4);background:transparent;color:#ffe2a0;font:600 13px/1 var(--f-body,system-ui,sans-serif);padding:9px 11px;min-height:34px;cursor:pointer}
 #lesson .ls-b button.p{background:#ffc83a;border-color:#ffc83a;color:#1a1326}
+#lesson button{touch-action:manipulation}
+#lesson .ls-cursor{display:none}
+html.game-captured #lesson .ls-cursor{display:block;color:#ffe2a0;margin-top:6px}
+html:not(.tc-on) #lesson button.p::after{content:' · F2';opacity:.8}
 #lesson .ls-b button:hover{border-color:#ffe2a0}
 #lesson .ls-f{display:flex;gap:14px;margin-top:8px}
 #lesson .ls-f button{background:none;border:0;border-radius:0;padding:3px 0;color:rgba(241,233,216,.5);font:500 12px/1 var(--f-body,system-ui,sans-serif);cursor:pointer}
@@ -63,9 +67,10 @@ export function paint(m) {
     if (m.hint) h += '<p class="ls-h">' + esc(m.hint) + '</p>';
   }
   const btns = m.buttons || [];
-  if (btns.length) h += '<div class="ls-b">' + btns.map((b) => '<button type="button" tabindex="-1" data-a="' + esc(b[1]) + '"' + (b[2] ? ' class="p"' : '') + '>' + esc(b[0]) + '</button>').join('') + '</div>';
+  if (btns.length) h += '<div class="ls-b">' + btns.map((b) => '<button type="button" tabindex="-1" data-a="' + esc(b[1]) + '"' + (b[2] ? ' class="p" aria-keyshortcuts="F2"' : '') + '>' + esc(b[0]) + '</button>').join('') + '</div>';
   const foot = m.foot || [];
   if (foot.length && !m.fold) h += '<div class="ls-f">' + foot.map((b) => '<button type="button" tabindex="-1" data-a="' + esc(b[1]) + '">' + esc(b[0]) + '</button>').join('') + '</div>';
+  if (btns.length || foot.length) h += '<small class="ls-cursor">Esc / Left Alt · Free cursor</small>';
   box.innerHTML = h;
   box.classList.toggle('ok', !!m.ok); box.classList.toggle('fold', !!m.fold);
   box.hidden = false;
