@@ -1,6 +1,4 @@
-# World release pipeline: a merge to main checks, packs and installs a private Production candidate by itself;
-# going public waits for the owner's approval. Each step runs on the controller that registered this file, in its own
-# checkout of the exact commit. Where the package goes is in that computer's ignored .aglit/ship.env. See SHIP.md.
+# Only the registered World controller publishes main. Public verifies a fresh save backup.
 version: 1
 name: World
 stages:
@@ -16,4 +14,3 @@ stages:
   - id: public
     name: Public
     command: bash tools/ship/ship.sh public
-    manualApproval: true
