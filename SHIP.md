@@ -1,14 +1,20 @@
 # Shipping Dwamptopia
 
-A merge to `main` ships by itself as far as a private candidate. Players only see a new version after the owner approves it.
+The **World** pipeline tracks `Aglit-AI/world` on `main`. Each merge automatically publishes the latest passing revision.
+Only World has this release policy. An explicit controller hold still stops progression.
 The steps are in `.aglit/pipelines.yaml`; each one is `bash tools/ship/ship.sh <step>`.
+
+Track the game by its World commit. Desktop, mobile, Web and API releases run independently.
+The controller can be shared, so check its available disk space if a run cannot start.
+Public checks the current main revision before preparation and again after the save backup.
+A superseded run stops before switching players. A retry skips the switch if that version is healthy. Guest play can ship independently of sign-in.
 
 | Step | What it does |
 | --- | --- |
 | Check | Refuses any commit that is not on `main` in our own repository, then checks the commit's files and plays it together. |
 | Package | Packs the game for Production once, refuses server files that could start code, and plays the package. |
 | Private candidate | Copies the package to the Production computer, plays it there and makes it the private candidate. |
-| Public | Waits for the owner. Backs up saves, switches players over, and goes back by itself if the new version is unhealthy. |
+| Public | Requires a fresh verified save snapshot, switches players over and rolls back if the new version is unhealthy. |
 
 There are only two places the game runs: Dev and Production. Nothing goes to Staging. No outside services are used.
 
@@ -56,14 +62,27 @@ Check it with `node --test server/auth.test.mjs` (Dev) and `node server/authchec
 
 ## Register
 
-On the controller, clone our repository, write `.aglit/ship.env`, and run the repository poller for `main` from the Aglit
-pipeline app with `--repository <that checkout> --branch main`. A merge to `main` then starts a run.
+Use one registered controller and checkout for World. Keep the production settings in the controller’s
+private `.aglit/ship.env`. Check the registered origin and branch before enabling polling. Do not register
+another spelling of the same repository to recover a failed step. Check the failed command on the original run.
+
+## Unattended backup
+
+The host’s `BACKUP` command receives `{version}` and a unique `{nonce}` on each attempt. It must exit successfully
+and print exactly `world-backup VERSION NONCE SHA256` after validating a fresh SQLite snapshot.
+The receipt is kept with the run. A scheduled copy, a message or an earlier receipt cannot satisfy the step.
+
+`tools/ship/backup.sh` takes the database, private archive directory, version and nonce. Use a reviewed host-installed
+copy under the service identity with fixed database and archive paths. The controller should only be able to supply
+the version and nonce. Never grant it a general shell as the service identity. Keep the archive outside served content.
+The helper opens the live database read-only, copies it through SQLite, checks integrity and the save tables, then
+hashes the private copy. Monitor archive space alongside the existing scheduled backups.
 
 ## By hand
 
 ```sh
 bash tools/ship/ship.sh check COMMIT       # then package, candidate with the same commit
-aglit pipelines promote <run> --to public --source COMMIT   # the owner's approval for Public
+bash tools/ship/ship.sh public COMMIT      # recovery only, after the exact candidate succeeded
 bash tools/ship/ship.sh rollback           # go back to the version before
 bash tools/ship/ship.sh status             # what Production is serving
 ```

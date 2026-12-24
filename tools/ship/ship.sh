@@ -3,7 +3,7 @@
 #   bash tools/ship/ship.sh check     [COMMIT]   the commit is on main in our own repository; check its files and play it
 #   bash tools/ship/ship.sh package   [COMMIT]   pack it for Production once and play the package
 #   bash tools/ship/ship.sh candidate [COMMIT]   copy the package to the Production computer, play it there, make it the private candidate
-#   bash tools/ship/ship.sh public    [COMMIT]   (waits for the owner's approval) back up saves, switch players over, go back if unhealthy
+#   bash tools/ship/ship.sh public    [COMMIT]   back up saves, switch players over, go back if unhealthy
 #   bash tools/ship/ship.sh rollback             go back to the version before
 #   bash tools/ship/ship.sh status               what the Production computer is serving
 # COMMIT is an exact 40-character commit id; the pipeline leaves it out because it checks out the commit first.
@@ -67,8 +67,20 @@ remote_dir() {
   far="$INCOMING/$commit"
 }
 # fills {dir} and {version} in a host command from the settings; both are checked plain values
-host_cmd() { local c=$1; c=${c//\{dir\}/$far/out}; c=${c//\{version\}/$version}; ssh_ "$c"; }
-healthy() { local out; out=$(host_cmd "$HEALTH" 2>&1) || return 1; echo "$out"; grep -q "\"version\" *: *\"$version\"" <<< "$out" && grep -q '"ok" *: *true' <<< "$out"; }
+host_cmd() { local c=$1; c=${c//\{dir\}/$far/out}; c=${c//\{version\}/$version}; c=${c//\{nonce\}/${nonce:-}}; ssh_ "$c"; }
+healthy() {
+  local out
+  out=$(host_cmd "$HEALTH") || return 1
+  node -e 'const h = JSON.parse(require("node:fs").readFileSync(0,"utf8"));
+    if (h.ok !== true || h.version !== process.argv[1]) process.exit(1)' "$version" <<< "$out"
+}
+# A queued or retried job must never overwrite a newer release.
+current_main() {
+  local repo="$REPO" tip
+  [ "$repo" != git@github.com:Aglit-AI/aglit-demo.git ] || repo=git@github.com:Aglit-AI/world.git
+  tip=$(GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code "$repo" refs/heads/main) || fail "Cannot verify World main. Players are unchanged."
+  [ "${tip%%[[:space:]]*}" = "$commit" ] || fail "$short was superseded on main. Players are unchanged."
+}
 
 case $step in
   check|package|candidate|public)
@@ -77,6 +89,15 @@ case $step in
   rollback|status) need HOST HEALTH ;;
   *) sed -n '2,9p' "$0"; exit 1 ;;
 esac
+
+# Extract into step-owned scratch space. Only the package, logs and receipts survive.
+# Re-extracting the same Git object makes a package retry independent of a Check directory.
+extract_source() {
+  scratch=$(mktemp -d "$work/build.XXXXXXXX")
+  trap 'cd "$root"; rm -rf -- "$scratch"' EXIT
+  mkdir "$scratch/src"
+  git archive "$commit" | tar -x -C "$scratch/src"
+}
 
 case $step in
 check)
@@ -87,9 +108,10 @@ check)
   if [ "$REPO" = git@github.com:Aglit-AI/aglit-demo.git ]; then REPO=git@github.com:Aglit-AI/world.git; fi
   git fetch --quiet --no-tags "$REPO" refs/heads/main
   git merge-base --is-ancestor "$commit" FETCH_HEAD || fail "$short is not on main in our repository. Nothing was run."
-  rm -rf "$work"; mkdir -p "$work/src"
-  git archive "$commit" | tar -x -C "$work/src"
-  cd "$work/src"
+  mkdir -p "$work"
+  rm -f "$work/check" "$work/package" "$work/candidate"
+  extract_source
+  cd "$scratch/src"
   echo "Checking $short"
   git -C "$root" ls-tree -r --name-only "$commit" | grep -E '\.m?js$' | xargs -P 4 -n 1 node --check   # node checks one file per call
   for v in validate validate-systems validate-hunt; do
@@ -97,7 +119,7 @@ check)
     echo "  ok    tools/$v.mjs"
   done
   if [ -f tools/check/modules.mjs ]; then
-    node tools/check/modules.mjs "$work/src" > "$work/modules.log" 2>&1 || { tail -n 20 "$work/modules.log"; fail "The files of $short do not fit together."; }
+    node tools/check/modules.mjs "$scratch/src" > "$work/modules.log" 2>&1 || { tail -n 20 "$work/modules.log"; fail "The files of $short do not fit together."; }
     echo "  ok    tools/check/modules.mjs"
   fi
   # playing together, built from the same files: each check starts its own server on its own port
@@ -114,23 +136,26 @@ check)
 package)
   need ORIGIN
   receipt check
-  rm -rf "$work/out" "$work/package.tar"
+  rm -f "$work/package" "$work/candidate"
+  extract_source
   frames=(); for f in $FRAMES; do frames+=(--frame "$f"); done
   public=(); [ "$PUBLIC" = 1 ] && public=(--public)
   # sign-in only when the settings name the login service; without it players play without an account
   login=(); [ -n "$LOGIN" ] && login=(--login "$LOGIN")
   if [ -n "$LOGIN" ]; then echo "With sign-in."; else echo "Without sign-in: LOGIN is not set."; fi
   # a Production package: sign-in is not previewed, the gateway reports each player's address, one version id
-  node "$root/tools/pack-release.mjs" "$work/out" --from "$work/src" --origin "$ORIGIN" ${frames[@]+"${frames[@]}"} --forwarded --environment production ${public[@]+"${public[@]}"} ${login[@]+"${login[@]}"} --version "$version"
-  if grep -rlE "child_process|worker_threads|node:vm|node:cluster|[^.a-zA-Z]eval\(|new Function" "$work/out/server"; then fail "These packed server files could start code. Not packaged."; fi
-  node "$root/tools/ship/smoke.mjs" "$work/out" "$SMOKE_PORT"
-  ( cd "$work" && COPYFILE_DISABLE=1 tar -cf package.tar out )
+  node "$root/tools/pack-release.mjs" "$scratch/out" --from "$scratch/src" --origin "$ORIGIN" ${frames[@]+"${frames[@]}"} --forwarded --environment production ${public[@]+"${public[@]}"} ${login[@]+"${login[@]}"} --version "$version"
+  if grep -rlE "child_process|worker_threads|node:vm|node:cluster|[^.a-zA-Z]eval\(|new Function" "$scratch/out/server"; then fail "These packed server files could start code. Not packaged."; fi
+  node "$root/tools/ship/smoke.mjs" "$scratch/out" "$SMOKE_PORT"
+  ( cd "$scratch" && COPYFILE_DISABLE=1 tar -cf package.tar out )
+  mv "$scratch/package.tar" "$work/package.tar"
   sum=$(shasum -a 256 "$work/package.tar" | cut -d' ' -f1)
   echo "$commit $version $sum" > "$work/package"
   echo "Packaged $version ($sum)." ;;
 
 candidate)
   receipt package
+  rm -f "$work/candidate"
   read -r _ _ sum < "$work/package"
   [ "$(shasum -a 256 "$work/package.tar" | cut -d' ' -f1)" = "$sum" ] || fail "The package changed after it was checked."
   remote_dir
@@ -151,16 +176,28 @@ candidate)
   ssh_ "cd '$INCOMING' && ls -1t | grep -E '^[0-9a-f]{40}\$' | tail -n +$((KEEP + 1)) | while read -r d; do rm -rf \"./\$d\"; done" ;;
 
 public)
-  # Runs only after the owner approves this commit for the public stage.
-  need PREPARE BACKUP ACTIVATE ROLLBACK HEALTH
+  need REPO PREPARE BACKUP ACTIVATE ROLLBACK HEALTH
+  receipt check
+  receipt package
   receipt candidate
   grep -q ' prepared ' "$work/candidate" || fail "$version was only rehearsed; make it a real candidate first."
   remote_dir
-  # prepare again from this commit's own package, so approving an older commit never switches to a newer candidate
-  out=$(host_cmd "$PREPARE" 2>&1) || { echo "$out"; fail "Could not make $version the candidate again. Players are unchanged."; }
-  grep -q "$version" <<< "$out" || fail "The candidate is not $version. Players are unchanged."
+  current_main
+  if healthy 2>/dev/null; then
+    echo "$commit $version already-live $(date -u +%FT%TZ)" > "$work/public"
+    echo "$version is already healthy. No second switch."
+    exit 0
+  fi
+  # Re-select this package even when another run prepared a candidate in the meantime.
+  out=$(host_cmd "$PREPARE" 2>&1) || fail "Could not prepare $version again. Players are unchanged."
+  grep -Fq "$version" <<< "$out" || fail "The candidate is not $version. Players are unchanged."
   echo "Backing up saves"
-  host_cmd "$BACKUP" || fail "The save backup failed. Players are unchanged."
+  nonce=$(node -e 'console.log(require("node:crypto").randomUUID())')
+  proof=$(host_cmd "$BACKUP") || fail "The save backup failed. Players are unchanged."
+  [[ $proof =~ ^world-backup[[:space:]]$version[[:space:]]$nonce[[:space:]][0-9a-f]{64}$ ]] ||
+    fail "No verified save backup for $version. Players are unchanged."
+  printf '%s\n' "$proof" > "$work/backup"
+  current_main
   echo "Switching players to $version"
   if host_cmd "$ACTIVATE" && healthy; then
     echo "$commit $version public $(date -u +%FT%TZ)" > "$work/public"
