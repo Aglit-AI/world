@@ -9,7 +9,7 @@ Object.assign(doors,{ glade:[532,-112], library:[520,-23], plaza:[597,243] });
 function person(place,side,name,title,top,style,bark,story,question,answer,route) {
   const [u,v] = doors[place];
   return {
-    id:'cal_'+name.toLowerCase().replaceAll(' ', '_'), name, title, top, style,
+    id:'cal_'+name.toLowerCase().replaceAll(' ', '_'), name, title, top, style, age: 'grown',
     x:ORIGIN.x+u+side*3.2, z:ORIGIN.z+v, yaw:-side*1.17,
     barks:[bark], first:[story], hello:[bark,route],
     asks:[[question,[answer]],['Where should I go next?',[route]]],
