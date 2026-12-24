@@ -126,7 +126,7 @@ function parse(buf,x0,z0,span,inside){
       }
     }
   }
-  infill({cells,places,at,owns,campus,x0,z0,span,clearings,routes,vegetation});
+  infill({cells,places,names,at,owns,campus,x0,z0,span,clearings,routes,vegetation});
   characterize(cells,names);
   if(vegetation.length||routes.length){
     const mask=document.createElement('canvas'),side=Math.ceil(span/2);
@@ -267,15 +267,20 @@ export function streets(scene,ground,inside,build,refresh,frame){
     for(const [k,b] of blocks)remove(k,b);
     tiles.clear();dirty=true;last='';retry=0;
   }
-  function nearestRoad(x,z,limit=50){
+  function nearestRoad(x,z,limit=50,approach=false){
     let best=null;
     if(campus(x,z))for(const [u,v] of api.campusLanes||[]){
       const d=Math.hypot(x-u,z-v);
       if(d<limit&&!blocked(u,v)){best=[u,v];limit=d}
     }
-    for(const b of blocks.values())for(const part of b.parts)for(const [u,v] of part.roads){
+    for(const b of blocks.values())for(const part of b.parts)for(const [u,v,dx,dz] of part.roads){
       const d=Math.hypot(x-u,z-v);
-      if(d<limit&&!blocked(u,v)){best=[u,v];limit=d}
+      if(d>=limit||blocked(u,v))continue;
+      if(approach){
+        const scale=5/Math.hypot(dx,dz);
+        if(blocked(u-dx*scale,v-dz*scale)||blocked(u+dx*scale,v+dz*scale))continue;
+      }
+      best=approach?[u,v,Math.atan2(dx,dz)]:[u,v];limit=d;
     }
     return best;
   }

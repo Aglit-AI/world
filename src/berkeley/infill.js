@@ -1,10 +1,11 @@
 // Infer a small frontage only where a cluster of business points has no
 // mapped buildings. Keep the real point inside its inferred footprint.
 const shops=new Set(['cafe','restaurant','market','hotel','bank','clinic']);
-export function infill({cells,places,at,owns,campus,x0,z0,span,clearings,routes,vegetation}){
+export function infill({cells,places,names,at,owns,campus,x0,z0,span,clearings,routes,vegetation}){
   const dots=places.filter(p=>shops.has(p.kind)&&owns(p.x,p.z)&&!campus(p.x,p.z))
     .sort((a,b)=>a.x-b.x||a.z-b.z);
-  if(dots.length<2)return;
+  const lanes=names.filter(([name])=>/胡同|古街|hutong/i.test(name));
+  if(dots.length<2&&!lanes.length)return;
   const block=(i,j)=>cells.get(i+','+j);
   const candidates=[],cluster=new Set();
   for(let k=0;k<dots.length;k++){
@@ -18,7 +19,22 @@ export function infill({cells,places,at,owns,campus,x0,z0,span,clearings,routes,
     }
     if(cluster.has(p))candidates.push({p,i,j});
   }
-  if(!candidates.length)return;
+  // Reconstruct low street walls along historic lanes in footprint-poor
+  // districts only. Never give these inferred homes a real business name.
+  const housing=[];
+  for(const data of cells.values()){
+    if(!lanes.length||data.houses.length>3)continue;
+    for(let j=0;j<data.roads.length;j+=5){
+      const road=data.roads[j],[x,z,dx,dz,w]=road;
+      if(w<3||w>7||!lanes.some(([,u,v])=>(x-u)**2+(z-v)**2<145**2))continue;
+      const k=(w*.5+9.75)/Math.hypot(dx,dz);
+      for(const dir of [1,-1]){
+        const a=x+dir*k*dz,b=z-dir*k*dx;
+        if(owns(a,b))housing.push({p:{x:a,z:b,kind:'residential'},i:Math.floor(a/128),j:Math.floor(b/128),fixed:road});
+      }
+    }
+  }
+  if(!candidates.length&&!housing.length)return;
 
   // A single occupancy snapshot covers tile buffers, holes and irregular
   // lots, including mapped buildings whose centres fall on the next tile.
@@ -39,12 +55,12 @@ export function infill({cells,places,at,owns,campus,x0,z0,span,clearings,routes,
   clearings.forEach(reserve);vegetation.forEach(reserve);routes.forEach(reserve);
   const occupied=ctx.getImageData(0,0,side,side).data;
   let count=0;
-  for(const {p,i,j} of candidates){
-    if(count>=128)break;
+  for(const {p,i,j,fixed} of candidates.concat(housing)){
+    if(count>=(fixed?640:128)){if(fixed)break;continue}
     const {x,z,kind,style,name}=p;
-    if((block(i,j)?.houses.length||0)>=6)continue;
-    let road,best=32**2;
-    for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
+    if((block(i,j)?.houses.length||0)>=(fixed?20:6))continue;
+    let road=fixed,best=fixed?0:32**2;
+    if(!fixed)for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){
       for(const r of block(a,b)?.roads||[]){
         const d=(x-r[0])**2+(z-r[1])**2;
         if(r[4]>=5&&d<best){road=r;best=d}
@@ -54,9 +70,9 @@ export function infill({cells,places,at,owns,campus,x0,z0,span,clearings,routes,
     const length=Math.hypot(road[2],road[3]),c=road[2]/length,s=road[3]/length;
     const direction=(x-road[0])*(-s)+(z-road[1])*c<0?-1:1;
     const large=kind==='hotel'||kind==='bank'||kind==='market';
-    for(const [w,d] of large?[[16,12],[11,9]]:[[11,9],[8,7]]){
+    for(const [w,d] of fixed?[[11,9]]:large?[[16,12],[11,9]]:[[11,9],[8,7]]){
       // Make room for the pavement without relocating a business off its lot.
-      const shift=direction*Math.min(d/2-1,Math.max(0,road[4]/2+d/2+3-Math.sqrt(best)));
+      const shift=fixed?0:direction*Math.min(d/2-1,Math.max(0,road[4]/2+d/2+3-Math.sqrt(best)));
       const u=x-s*shift,v=z+c*shift;
       const ring=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>
         [u+(c*w*a-s*d*b)/2,v+(s*w*a+c*d*b)/2]);
@@ -75,8 +91,8 @@ export function infill({cells,places,at,owns,campus,x0,z0,span,clearings,routes,
       }
       if(!fits)continue;
       for(const k of pixels)occupied[k]=255;
-      const height=kind==='hotel'?14:large?10.6:kind==='cafe'?4.4:7.6;
-      at(u,v).houses.push({x:u,z:v,kind,style,name,rim:[ring],size:w*d,height,pitched:height<10,inferred:true});
+      const height=fixed?4.2:kind==='hotel'?14:large?10.6:kind==='cafe'?4.4:7.6;
+      at(u,v).houses.push({x:u,z:v,kind:fixed?null:kind,style,name,rim:[ring],size:w*d,height,pitched:height<10,inferred:true});
       clearings.push({paths:[ring],shade:'#000',width:2});
       count++;break;
     }

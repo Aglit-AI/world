@@ -109,7 +109,7 @@ export async function prepare(){
     else travel(u,v);
     remember();
     const [a,b]=toLocal();
-    landing={x:a,z:b,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
+    landing={x:a,z:b,street:!exact&&!frame.home,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
     if(name)emit('area:entered',{id:'real_destination',name,subtitle:'Real World',first:true});
   }
   function activate(){
@@ -175,10 +175,12 @@ export async function prepare(){
       else if(landing.rev!==outer.revision||landing.gen!==roads.generation){
         const moved=landing.rev!==outer.revision;
         landing.rev=outer.revision;landing.gen=roads.generation;
-        if((blocked(x,z)||moved)&&!G.player.climb?.on&&G.player.vel.y<=.1&&G.player.pos.y<=Math.max(landing.floor,ground(x,z)+origin.y)+.65){
-          const [u,v]=blocked(x,z)?roads.nearestRoad(x,z)||nearby(x,z):[x,z];
+        const street=landing.street&&!roads.pending?roads.nearestRoad(x,z,28,true):null;
+        if(street)landing.street=false;
+        if((street||blocked(x,z)||moved)&&!G.player.climb?.on&&G.player.vel.y<=.1&&G.player.pos.y<=Math.max(landing.floor,ground(x,z)+origin.y)+.65){
+          const [u,v,yaw]=street||(blocked(x,z)?roads.nearestRoad(x,z,50,true)||roads.nearestRoad(x,z)||nearby(x,z):[x,z]);
           landing.x=u;landing.z=v;landing.floor=ground(u,v)+origin.y;
-          G.sys.player.teleport(origin.x+u,origin.z+v,G.player.yaw);
+          G.sys.player.teleport(origin.x+u,origin.z+v,yaw??G.player.yaw);
         }
       }
     }
