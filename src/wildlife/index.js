@@ -11,6 +11,7 @@
 //   pose(list) / unpose()     line animals up for a photo: list of { id, x, z, yaw }
 //   journal                   the wildlife journal page (journal.js)
 import * as THREE from 'three';
+import { closeEnough, pawContacts } from '../move/contacts.js';
 import { G, on, emit, C, heightAt, slopeAt, waterDepthAt, inWorld, itemCount, removeItem, grant } from '../core.js';
 import { resolveCircle } from '../world.js';
 import { ITEMS } from '../data.js';
@@ -96,6 +97,7 @@ function showFig(a) {
   f.headBase = f.head ? f.head.position.clone() : null;
   f.headS = a.baby ? 1.3 : 1;
   f.small = [];
+  f.shifts = new Float32Array(f.legs.length);
   for (const p of [...f.legs, ...f.wings, f.tail]) if (p) p.traverse(o => { if (o.userData && o.userData.isOutline) f.small.push(o); });
   f.root.traverse(o => { if (o.isMesh && !(o.userData && o.userData.isOutline)) o.castShadow = quality === 'high'; });
   a.fig = f; a.root = f.root; a.body = f.body; a.lod = -1;
@@ -209,6 +211,9 @@ function animate(a, dt, v, b, t) {
   if (head) { head.rotation.y += sw * 0.8; head.rotation.x -= nd; }
   if (f.tail) { f.tail.rotation.y += sw * 1.4; f.tail.rotation.x += nd * 0.8; }
   body.rotation.z += sw * 0.12;
+  if (f.legs.length && !swim && g !== 'flit' && a.fl <= .01 && a.hop <= 0 && closeEnough(a.x, a.y, a.z, 10)) {
+    pawContacts(f.root, f.legs, k.legsAt, sc, a.y, f.shifts, dt, f.shadow);
+  } else if (f.legs.length) f.shifts.fill(0);
   if (f.lids) { a.blink -= dt; if (a.blink < 0) a.blink = Math.random() < 0.2 ? 0.28 : 2 + Math.random() * 4; f.lids.visible = sl > 0.5 || a.blink < 0.12; }
 }
 

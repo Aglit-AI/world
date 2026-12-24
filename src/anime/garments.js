@@ -59,6 +59,13 @@ export class Pen {
     for (let i = 0; i < n; i++) {
       const x = lerp(from, to, (i + 0.25 + R() * 0.5) / n) * this.w, y = (top + R() * 0.12) * this.h, L = len * (0.6 + R() * 0.6) * this.h, W = wid * (0.6 + R() * 0.8) * this.w, s = (slant + (R() - 0.5) * 0.25) * L;
       if (lip) { c.globalAlpha = alpha * 0.9; c.fillStyle = lip; c.beginPath(); c.moveTo(x + W * 0.3, y); c.quadraticCurveTo(x + s * 0.5 + W * 1.7, y + L * 0.5, x + s + W, y + L); c.quadraticCurveTo(x + s * 0.5 + W * 0.9, y + L * 0.5, x + W * 0.3, y); c.fill(); }
+      // A narrow line of bounce beside the fold, fading into the fabric.
+      if (!lip && W > 2) {
+        c.globalAlpha = alpha * 0.26; c.fillStyle = '#fff6de';
+        c.beginPath(); c.moveTo(x, y);
+        c.quadraticCurveTo(x + s * 0.28 + W * 1.3, y + L * 0.3, x + s * 0.78 + W * 0.81, y + L * 0.78);
+        c.quadraticCurveTo(x + s * 0.28 + W * 0.8, y + L * 0.3, x, y); c.fill();
+      }
       c.globalAlpha = alpha; c.fillStyle = col; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + s * 0.5 + W, y + L * 0.55, x + s + W * 0.7, y + L); c.quadraticCurveTo(x + s * 0.5 - W * 0.35, y + L * 0.5, x, y); c.fill();
     }
     c.restore(); return this;
@@ -73,12 +80,30 @@ export class Pen {
   fade(col, from, to, alpha = 0.5, across) { const g = across ? this.c.createLinearGradient(from * this.w, 0, to * this.w, 0) : this.c.createLinearGradient(0, from * this.h, 0, to * this.h); g.addColorStop(0, col + '00'); g.addColorStop(1, col + Math.round(alpha * 255).toString(16).padStart(2, '0')); this.c.fillStyle = g; const f = Math.min(from, to), t = Math.max(from, to); if (across) this.c.fillRect(from < to ? f * this.w : -8, -8, from < to ? this.w * (1 - f) + 8 : t * this.w + 8, this.h + 16); else this.c.fillRect(-8, from < to ? f * this.h : -8, this.w + 16, from < to ? this.h * (1 - f) + 8 : t * this.h + 8); return this; }
   /** hair: strands along v with a light band, colours [dark, mid, light] */
   hair([d, m, l], { seed = 3, band = 0.3, n = 26 } = {}) {
-    const R = rng(seed), c = this.c; this.grad([[0, mix(d, m, 0.55)], [0.18, m], [0.75, m], [1, mix(m, d, 0.45)]]);
+    const R = rng(seed), c = this.c;
+    this.grad([[0, mix(d, m, 0.42)], [0.2, m], [0.63, mix(m, d, 0.17)], [0.88, m], [1, mix(m, d, 0.38)]]);
     c.save();
     for (let i = 0; i < n; i++) { const x = R() * this.w, W = (0.01 + R() * 0.045) * this.w, y0 = -R() * 0.2 * this.h, y1 = (0.5 + R() * 0.6) * this.h; c.globalAlpha = 0.28 + R() * 0.25; c.fillStyle = R() < 0.62 ? mix(m, d, 0.6) : mix(m, l, 0.6); c.beginPath(); c.moveTo(x, y0); c.quadraticCurveTo(x + W, (y0 + y1) / 2, x + W * 0.5, y1); c.quadraticCurveTo(x - W * 0.6, (y0 + y1) / 2, x, y0); c.fill(); }
-    // light band: a row of soft teeth, as on hand-drawn hair
-    c.globalAlpha = 0.85; c.fillStyle = l; const N = Math.max(5, Math.round(n / 3)), y = band * this.h, H = this.h * 0.055;
-    c.beginPath(); c.moveTo(-8, y); for (let i = 0; i <= N; i++) { const x = i / N * this.w, k = 0.5 + R(); c.lineTo(x, y - H * k); c.lineTo(x + this.w / N * 0.5, y - H * 0.15); } for (let i = N; i >= 0; i--) { const x = i / N * this.w, k = 0.5 + R(); c.lineTo(x + this.w / N * 0.5, y + H * 0.2); c.lineTo(x, y + H * k); } c.closePath(); c.fill();
+    if (band > 0 && band < 1) {
+      // A broad, quiet sheen with broken, swept highlights. The glints
+      // follow each lock and taper off instead of forming a zigzag stripe.
+      const H = this.h * 0.057, y = this.h * band;
+      const gloss = c.createLinearGradient(0, y - H * 2.2, 0, y + H * 1.9);
+      gloss.addColorStop(0, l + '00'); gloss.addColorStop(0.54, l); gloss.addColorStop(1, l + '00');
+      c.globalAlpha = 0.31; c.fillStyle = gloss; c.fillRect(-2, y - H * 2.2, this.w + 4, H * 4.1);
+      const N = Math.max(6, Math.round(n / 2)), step = this.w / N, glint = light(l, 0.3);
+      for (let i = 0; i < N; i++) {
+        const x = step * (i + 0.12), w = step * (0.47 + R() * 0.45);
+        const a = y + H * (Math.cos(i / N * TAU) * 0.29 + R() * 0.25);
+        const rise = H * (0.31 + R() * 0.78), drop = H * (0.21 + R() * 0.82);
+        c.globalAlpha = 0.49 + R() * 0.42; c.fillStyle = i % 4 === 1 ? glint : l;
+        c.beginPath(); c.moveTo(x, a - rise);
+        c.quadraticCurveTo(x + 0.22 * w, a, x + w, a - rise * 0.38);
+        c.lineTo(x + w * 0.8, a + drop);
+        c.quadraticCurveTo(x + w * 0.52, a, x, a + drop * 0.4);
+        c.closePath(); c.fill();
+      }
+    }
     c.restore(); return this;
   }
 }

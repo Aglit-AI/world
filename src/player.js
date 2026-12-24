@@ -14,6 +14,7 @@
 //   6. camera
 //   7. init / events / public API
 // =============================================================================
+import { simpleFeet } from './anime/footing.js';
 import { activePerk } from './mount/perks.js';
 import { stand as leaveBench } from './benches.js';
 import * as THREE from 'three';
@@ -1553,6 +1554,7 @@ function updateHumanoid(h, dt, move01) {
       h.kite.scale.set(Math.max(0.01, s), Math.max(0.01, 0.4 + 0.6 * e), Math.max(0.01, s));
     }
   }
+  if (!h.skin && !h.stand) simpleFeet(h, dt, move01);
   if (h.stand && !h.skin) h.stand.update(dt, move01);       // until the anime body is ready (anime/line/stand.js)
   if (h.skin) h.skin.update(dt, move01);                    // anime body: follows the pose, phase and moods worked out above
 }

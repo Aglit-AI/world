@@ -73,7 +73,7 @@ export function campanileSteps(city,ground,offset,garden,material){
   city.add(mesh);
   // Player, camera and walkers share this contact surface. Ease the rise
   // over a shoe length so even tiny uphill steps stay below the slide limit.
-  return (px,pz)=>{
+  return (px,pz,treads=false)=>{
     const y=ground(px,pz);
     if(px<x-1||px>x+len+1||pz<z+dz-3||pz>z+3)return y;
     const u=(px-x)*c-(pz-z)*s,v=(px-x)*s+(pz-z)*c;
@@ -81,7 +81,7 @@ export function campanileSteps(city,ground,offset,garden,material){
     let top=prev;
     for(const step of steps){
       if(u>step.u+.15)continue;
-      top=T.MathUtils.lerp(step.lo,step.h,T.MathUtils.smoothstep(u,step.u-.15,step.u+.15));
+      top=treads ? (u>=step.u?step.h:step.lo) : T.MathUtils.lerp(step.lo,step.h,T.MathUtils.smoothstep(u,step.u-.15,step.u+.15));
       break;
     }
     const weight=T.MathUtils.smoothstep(u,0,.55)*(1-T.MathUtils.smoothstep(u,len,len+.4));

@@ -48,16 +48,38 @@ function drawEyes(sk, col, glow, { pupil = 0.3, grow = [1.1, 1.1] } = {}) {
   growIris(sk, grow[0], grow[1]);
   const c = sk.canvas('EyeIris'), g = c.ctx, W = c.w, H = c.h, d = g.getImageData(0, 0, W, H).data, dark = mix(col, '#1c1240', 0.78), deep = mix(col, '#2a1a58', 0.45), lit = mix(col, '#fffbe8', 0.55);
   const eyes = [[0.06, 0.44], [0.56, 0.94]].map(([a, b]) => { let x0 = W, x1 = 0, y0 = H, y1 = 0; for (let y = 0; y < H * 0.64; y++) for (let x = Math.floor(a * W); x < b * W; x++) if (d[(y * W + x) * 4 + 3] > 100) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2]; });
+  if (eyes.some(([, , rx, ry]) => rx <= 0 || ry <= 0)) return;
   g.clearRect(0, 0, W, H);
   for (const [x, y, rx, ry] of eyes) {
     const el = (px, py, a, b, f, rot = 0) => { g.beginPath(); g.ellipse(x + px * rx, y + py * ry, a * rx, b * ry, rot, 0, TAU); g.fillStyle = f; g.fill(); };
     g.save(); { const o = g.createLinearGradient(0, y - ry, 0, y + ry); o.addColorStop(0, dark); o.addColorStop(0.5, dark); o.addColorStop(1, deep); el(0, 0, 1.0, 1.0, o); } g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.clip();
     const q = g.createLinearGradient(0, y - ry, 0, y + ry); q.addColorStop(0, dark); q.addColorStop(0.28, deep); q.addColorStop(0.55, col); q.addColorStop(1, lit); el(0, 0.02, 0.9, 0.93, q);
-    g.globalAlpha = 0.5; for (let i = 0; i < 26; i++) { const t = i / 26 * TAU, k = 0.72 + 0.12 * ((i * 5) % 3); g.beginPath(); g.moveTo(x + Math.cos(t) * rx * 0.36, y + Math.sin(t) * ry * 0.36); g.lineTo(x + Math.cos(t - 0.045) * rx * k, y + Math.sin(t - 0.045) * ry * k); g.lineTo(x + Math.cos(t + 0.045) * rx * k, y + Math.sin(t + 0.045) * ry * k); g.fillStyle = i % 2 ? lit : deep; g.fill(); }
+    // Broken facets are clearest in the lower half, under the lid shadow.
+    for (let i = 0; i < 28; i++) {
+      const t = (i + 0.12 * Math.sin(i * 4)) / 28 * TAU, k = 0.67 + 0.07 * ((i * 5) % 4);
+      const width = 0.026 + (i % 3) * 0.012;
+      g.globalAlpha = 0.21 + 0.15 * Math.sin(t);
+      g.beginPath(); g.moveTo(x + Math.cos(t) * rx * 0.34, y + Math.sin(t) * ry * 0.34);
+      g.lineTo(x + Math.cos(t - width) * rx * k, y + Math.sin(t - width) * ry * k);
+      g.lineTo(x + Math.cos(t + width) * rx * k, y + Math.sin(t + width) * ry * k);
+      g.fillStyle = i % 2 ? lit : deep; g.fill();
+    }
     g.globalAlpha = 1; const s = g.createRadialGradient(x, y + ry * 0.62, 0, x, y + ry * 0.62, rx * 0.8); s.addColorStop(0, glow); s.addColorStop(0.45, glow + 'aa'); s.addColorStop(1, glow + '00'); el(0, 0.5, 0.72, 0.42, s);
-    el(0, -0.02, pupil, pupil * 1.25, mix(dark, '#120a2c', 0.55)); el(0, 0.1, pupil * 0.5, pupil * 0.55, mix(col, '#1c1240', 0.35));
-    g.globalAlpha = 0.55; el(0, -0.9, 1.1, 0.42, mix(dark, '#120a2c', 0.3)); g.globalAlpha = 1;
-    el(-0.3, -0.32, 0.33, 0.24, '#ffffff', -0.3); el(0.36, 0.4, 0.17, 0.12, 'rgba(255,255,255,.92)');
+    const ink = mix(dark, '#120a2c', 0.62);
+    const iris = g.createLinearGradient(x, y, x, y + pupil * ry * 1.31);
+    iris.addColorStop(0, ink); iris.addColorStop(1, mix(col, dark, 0.32));
+    el(0, -0.015, pupil * 1.13, pupil * 1.34, iris);
+    g.globalAlpha = 0.64; el(0, -0.89, 1.12, 0.49, ink);
+    // A warm reflected crescent and a cooler upper window catchlight.
+    g.save(); g.translate(x, y); g.scale(rx, ry);
+    g.beginPath(); g.moveTo(-0.63, 0.42);
+    g.bezierCurveTo(-0.39, 0.73, 0.13, 0.75, 0.54, 0.46);
+    g.bezierCurveTo(0.2, 0.89, -0.47, 0.88, -0.63, 0.42);
+    g.fillStyle = mix(glow, '#fffbea', 0.65); g.fill(); g.restore();
+    g.globalAlpha = 0.42; el(-0.35, -0.32, 0.37, 0.25, '#bbdaff', -0.42);
+    g.globalAlpha = 1; el(-0.36, -0.33, 0.25, 0.18, '#ffffff', -0.42);
+    el(-0.04, -0.5, 0.063, 0.058, '#ffffff');
+    el(0.42, 0.38, 0.105, 0.082, '#fffeed', -0.5);
     g.restore();
   }
   c.commit(); sk.hide(/EyeHighlight/);

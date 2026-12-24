@@ -6,6 +6,7 @@
 // their place, including in the saddle.
 // =============================================================================
 import { G, on, emit, getBootSave } from '../core.js';
+import { flushContacts } from '../move/contacts.js';
 import { HERO_IDS } from '../data.js';
 import { weaponTypeOf } from '../arms.js';
 import { cleanShape, sameShape } from './ids.js';
@@ -114,7 +115,7 @@ export const ON = true;
 export function init(ctx) {
   scene = ctx.scene; picker.init(api);
   // the hero's own `visible` still says what the game means by it; they are only left out while a picture is drawn
-  scene.onBeforeRender = () => { for (const o of veiled) { kept.push(o, o.visible); o.visible = false; } };
+  scene.onBeforeRender = () => { for (const o of veiled) { kept.push(o, o.visible); o.visible = false; } flushContacts(scene); };
   scene.onAfterRender = () => { while (kept.length) { const v = kept.pop(); kept.pop().visible = v; } };
   on('game:start', () => { playing = true; if (waiting !== undefined) { G.world.shape = waiting; waiting = undefined; } wear(get()); });
   on('mode:changed', ({ mode }) => { if (mode === 'title') { playing = false; waiting = undefined; wear(null); } });

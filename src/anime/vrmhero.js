@@ -14,6 +14,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G, C } from '../core.js';
+import { balance, groundFeet } from './footing.js';
 import { compactGraphics } from '../quality/index.js';
 import { kitOf } from '../arms.js';
 import { lentClips, ownType } from '../armposes.js';
@@ -342,11 +343,16 @@ function updateSkin(sk, dt, move01) {
   personaPose(sk, O, dt, move01);                                                   // each hero's own walk, idle moments, emotes (look/personality.js)
   if (h.carryBody) h.carryBody(sk, O, dt);                                          // carry/hands.js: bending and leaning with a load
 
+  const support = balance(sk, O, dt, move01);
   // --- soles on the ground: never below it, and carried poses are pressed down onto it
   fk(sk, O);
   const planted = PLANTED[h.anim] || h.atk, lo = soleHeight(sk);
   sk.plant = damp(sk.plant, planted ? 1 : 0, planted ? 40 : 14, dt);
   if (sk.plant > 0.01) { const dy = (lo < 0 ? -lo : -lo * O.stick) * sk.plant; O.hy += dy / sk.hipH; for (let i = 0; i < NB; i++) sk.wp[i].y += dy; if (O.stick > 0.02) { sk.steps = turnSteps(sk, dt); plantFeet(sk, O, O.stick * sk.plant); } }
+  if (support && sk.plant > 0.01) {
+    if (O.stick > 0.02) fk(sk, O);
+    groundFeet(sk, O, dt, support, limbIK);
+  }
   arms(sk, O, dt, h.atk && h.anim !== 'skill' && !(h.anim === 'ult' && ownType(h) !== 'bow') ? actionData(sk.id, h.anim, h.wtype) : false);
   if (h.carryHands) h.carryHands(sk, O, dt);                                        // carry/hands.js: palms on what is carried
   if (h.gestureHands) h.gestureHands(sk, O, dt);                                    // gestures/: things in the hands, and gestures

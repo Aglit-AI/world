@@ -5,6 +5,7 @@
 //   st.act: null or { name, t, dur, hit, u: 0..1 up to the blow, v: 0..1 after it, p: 0..1 over all }; the blow falls when the hero's does
 // =============================================================================
 import { G, heightAt } from '../core.js';
+import { closeEnough, surface, contact } from '../move/contacts.js';
 import { kitOf } from '../arms.js';
 import { KIND } from './kinds.js';
 import { wings } from './flight.js';
@@ -21,6 +22,7 @@ export function defOf(hero, kind, i, weapon) {
 
 export function makeAvatar(choice, scene, options) {
   const kind = KIND[choice.s]; let flap, fig = null, gone = false, yaw0 = null, was = 'ground', quiet = 0;
+  let offset=0;
   const st = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, vy: 0, turn: 0, state: 'ground', ground: 0, climb: 0, fight: false, night: 0, act: null, step() { if (quiet <= 0) voice('step', 0.12); } };
   const voice = (what, vol = 0.45) => { const n = kind.voice[what]; if (n) say(n, st.x, st.z, { pitch: kind.voice.pitch * (0.95 + Math.random() * 0.1), vol }); };
   const a = {
@@ -49,7 +51,23 @@ export function makeAvatar(choice, scene, options) {
       }
       const airborne = st.state === 'glide' && st.y > st.ground + 0.04;
       if (!airborne) flap?.(0,'ground');
+      // Ground custom bodies at the footprint, leaving saddle height, flight,
+      // native poses and all simulation coordinates under their own controllers.
+      const y=st.y;
+      st.footing=st.floor===undefined && !options?.portrait && !st.bench && st.rideH==null &&
+        st.state==='ground' && closeEnough(st.x,y,st.z,22);
+      if (st.footing && !kind.npc && kind.id!=='rileyna') {
+        const floor=surface(st.x,st.z,y,true);
+        const rise=(floor??y)-y;
+        offset=Math.max(rise,offset+(rise-offset)*(1-Math.exp(-24*dt)));
+        st.y+=offset;
+        if (floor!=null && !fig.hasShadow && kind.variant==null && !kind.hover && kind.gait!=='flit') {
+          const r=Math.max(.16,Math.min(.57,kind.r||.34));
+          contact(fig.root,0,st.x,floor,st.z,st.yaw,r,r*1.23);
+        }
+      } else offset=0;
       fig.update(dt, st);
+      st.y=y;
       if (!options?.portrait && !fig.nativeWings && airborne) {
         const broad = kind.boss || kind.species === 'hushfin' || kind.id === 'hushfin';
         flap ??= wings(fig.wingMount || fig.root, fig.tall || kind.tall, kind.accent,
