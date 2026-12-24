@@ -1,5 +1,6 @@
 import {markings,roadPaint} from './markings.js';
 import {wallDetail} from './wallDetail.js';
+import {G} from '../core.js';
 // Split at exactly the same grid lines and diagonals as terrain.height.
 // This keeps even narrow markings on the ground as a street crests a hill.
 export function pave(poly,lift,tint,ground,tri,axis=0,step=10){
@@ -76,14 +77,18 @@ function pavementMap(T){
 export function roadSurface(T,city,ground,lighting){
   const patches=new Map(),dirty=new Set(),size=120,guard=2;
   const detail=pavementMap(T);
-  function rebuild(tile){
+  function discard(mesh){
+    if(!mesh)return;
+    mesh.removeFromParent();
+    mesh.geometry.dispose();
+    const map=mesh.material.map;
+    mesh.material.dispose();map.dispose();
+    // Each patch owns its canvas. Release the backing store immediately
+    // on WebKit too, even if the renderer still holds its last draw list.
+    map.image.width=map.image.height=0;
+  }
+  function build(tile){
     const {x,z,sources}=tile;
-    if(tile.mesh){
-      tile.mesh.removeFromParent();tile.mesh.geometry.dispose();
-      tile.mesh.material.map.dispose();tile.mesh.material.dispose();
-      tile.mesh=null;
-    }
-    if(!sources.size){patches.delete(tile.id);return}
     const strokes=new Map(),squares=new Set(),plazas=new Map();
     let left=size,right=0,near=size,far=0;
     for(const rows of sources.values())for(const s of rows){
@@ -247,16 +252,56 @@ export function roadSurface(T,city,ground,lighting){
     geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
     geometry.setIndex(index);
-    tile.mesh=new T.Mesh(geometry,mat);
-    tile.mesh.receiveShadow=true;city.add(tile.mesh);
+    const mesh=new T.Mesh(geometry,mat);
+    mesh.receiveShadow=true;return mesh;
+  }
+  const frustum=new T.Frustum(),projection=new T.Matrix4(),area=new T.Sphere();
+  area.radius=size*.8;
+  let frame=null;
+  function nearest(now){
+    const camera=G.three.camera,origin=city.parent?.position;
+    if(!camera||!origin||dirty.size===1)return dirty.values().next().value;
+    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    const u=camera.position.x-origin.x,v=camera.position.z-origin.z;
+    let best,distance=Infinity;
+    for(const tile of dirty){
+      // Don't starve a patch on the far side of a busy intersection.
+      if(now-tile.since>550)return tile;
+      const x=tile.x+size*.5,z=tile.z+size*.5;
+      const dx=Math.max(0,Math.abs(u-x)-size*.5),dz=Math.max(0,Math.abs(v-z)-size*.5);
+      area.center.set(origin.x+x,origin.y+ground(x,z),origin.z+z);
+      const d=dx*dx+dz*dz+(frustum.intersectsSphere(area)?0:4*size*size);
+      if(d<distance){best=tile;distance=d}
+    }
+    return best;
   }
   function flush(){
-    for(const tile of dirty)rebuild(tile);
-    dirty.clear();
+    frame=null;
+    const until=performance.now()+1.5;
+    try{
+      // A single incoming block can touch nine patches. Finish one at a
+      // time and let adjacent source changes coalesce before its turn.
+      for(let n=0;n<3&&dirty.size;n++){
+        const tile=nearest(performance.now());
+        dirty.delete(tile);
+        const mesh=build(tile),old=tile.mesh;
+        if(mesh)city.add(mesh);
+        tile.mesh=mesh;discard(old);
+        if(performance.now()>=until)break;
+      }
+    }finally{
+      if(dirty.size&&frame===null)frame=requestAnimationFrame(flush);
+    }
   }
   function invalidate(tile){
-    if(!dirty.size)queueMicrotask(flush);
-    dirty.add(tile);
+    if(!tile.sources.size){
+      dirty.delete(tile);patches.delete(tile.id);
+      discard(tile.mesh);tile.mesh=null;
+      if(!dirty.size&&frame!==null){cancelAnimationFrame(frame);frame=null}
+      return;
+    }
+    if(!dirty.has(tile)){tile.since=performance.now();dirty.add(tile)}
+    if(frame===null)frame=requestAnimationFrame(flush);
   }
   return (owner,segments,sites)=>{
     const used=new Set();

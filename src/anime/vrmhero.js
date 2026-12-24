@@ -668,7 +668,8 @@ export function createVrmHero(heroId, model, humanoid, opts) {
       return h.titleSelected ? -10000 : null;
     }
     // Hidden party members stay queued until selected or needed by a peer.
-    if (compactGraphics && !npc && !h.peerRequested && !h.root.visible && G.player?.heroId !== heroId) return null;
+    if ((compactGraphics || G.sys.real) && !npc && !h.peerRequested && !h.root.visible && G.player?.heroId !== heroId) return null;
+    if (npc && G.sys.real && !h.playable && !h.peerRequested && h.root.position.distanceToSquared(G.player.pos) > 70 ** 2) return null;
     return G.player && G.player.heroId === heroId ? -10000 : npc ? 10 : 45;
   }), work: async (late) => {
     if (h.skin || late()) return; const sk = await buildSkin(heroId, h, set); if (late()) { sk.releaseBaked?.(); return; }

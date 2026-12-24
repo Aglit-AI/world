@@ -72,14 +72,17 @@ export function terrain(world,survey,invalidate,frame,lighting){
   const tiles=new Map(),clamp=T.MathUtils.clamp;
   // Keep unwrapped columns distinct at the date line. Rows are in [0,N).
   const tileKey=(i,j)=>i*N+j;
-  const reach=1600,step=160,segments=320;
+  const reach=1600,step=160,segments=320,stride=segments+1;
   const geo=new T.PlaneGeometry(2*reach,2*reach,segments,segments);
   geo.rotateX(-Math.PI/2);
-  const pos=geo.attributes.position;
+  const {position:pos,normal}=geo.attributes;
   const rgb=new T.BufferAttribute(new Float32Array(pos.count*3),3);
   geo.setAttribute('color',rgb);
-  const mix=new T.BufferAttribute(new Float32Array(pos.count*3),3);
+  // Surface weights at a vertex are binary. Normalized bytes interpolate
+  // exactly like floats and cut the streaming cost of this buffer by 75%.
+  const mix=new T.BufferAttribute(new Uint8Array(pos.count*3),3,true);
   geo.setAttribute('surfaceMix',mix);
+  for(const attr of [pos,normal,rgb,mix])attr.setUsage(T.DynamicDrawUsage);
   const surface=surfaceMaterial(lighting,world.position);
   // The vertex shader lowers the underlay by up to 3.18 m at the survey.
   const land=groundChunks(geo,surface,-2,3.2);
@@ -134,6 +137,14 @@ export function terrain(world,survey,invalidate,frame,lighting){
   function height(x,z){
     if(x>=-510&&x<=340&&z>=-445&&z<=355)return survey(x,z);
     const a=Math.floor(x/10)*10,b=Math.floor(z/10)*10,u=(x-a)/10,v=(z-b)/10;
+    // Every nearby street, rooftop and tree shares these same corners.
+    // Use the active mesh until a new height tile invalidates it.
+    const i=(a-cx+reach)/10,j=(b-cz+reach)/10;
+    if(!changed&&i>=0&&j>=0&&i<segments&&j<segments){
+      const k=(j*stride+i)*3+1,y=pos.array;
+      const ends=u+v<=1?y[k]*(1-u-v):y[k+3*stride+3]*(u+v-1);
+      return ends+y[k+3]*Math.min(u,1-v)+y[k+3*stride]*Math.min(v,1-u);
+    }
     const ends=u+v<=1?sample(a,b)*(1-u-v):sample(a+10,b+10)*(u+v-1);
     return ends+sample(a+10,b)*Math.min(u,1-v)+sample(a,b+10)*Math.min(v,1-u);
   }
@@ -150,7 +161,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
       if(!res.ok)throw Error('Terrain '+res.status);
       const bitmap=await createImageBitmap(await res.blob());
       const c=document.createElement('canvas');c.width=c.height=256;
-      const ctx=c.getContext('2d');ctx.drawImage(bitmap,0,0);bitmap.close();
+      const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,0,0);bitmap.close();
       const pixels=ctx.getImageData(0,0,256,256).data;
       t.pending=new Float32Array(65536);
       for(let k=0;k<65536;k++)t.pending[k]=Math.max(0,pixels[k*4]*256+pixels[k*4+1]+pixels[k*4+2]/256-32768)-96;
@@ -182,18 +193,68 @@ export function terrain(world,survey,invalidate,frame,lighting){
     if(slope>.28)return 'scrub';
     return 'grass';
   }
+  function normalAt(i,j,k){
+    // PlaneGeometry splits each quad along its SW–NE diagonal. Sum the
+    // adjacent face cross products (divided by ten) exactly as in Three,
+    // without walking the full index buffer after each shift.
+    const p=pos.array,n=normal.array,row=stride*3;
+    const y=p[k+1],w=i>0?p[k-2]:y,e=i<segments?p[k+4]:y;
+    const s=j<segments?p[k+row+1]:y,north=j>0?p[k-row+1]:y;
+    const sw=j<segments&&i>0?p[k+row-2]:y,ne=j>0&&i<segments?p[k-row+4]:y;
+    let x=0,h=0,z=0;
+    if(i>0&&j>0){x+=w-y;z+=north-y;h+=10}
+    if(i<segments&&j>0){x+=north-ne+y-e;z+=north-y+ne-e;h+=20}
+    if(i>0&&j<segments){x+=w-y+sw-s;z+=w-sw+y-s;h+=20}
+    if(i<segments&&j<segments){x+=y-e;z+=y-s;h+=10}
+    const scale=1/Math.sqrt(x*x+h*h+z*z);
+    n[k]=x*scale;n[k+1]=h*scale;n[k+2]=z*scale;
+  }
+  function shade(k,colors,weights){
+    const p=pos.array,u=cx+p[k],v=cz+p[k+2],y=p[k+1];
+    const dx=k%(3*stride)?y-p[k-2]:0,dz=k>=3*stride?y-p[k-3*stride+1]:0;
+    if(y<=-95.98){
+      colors[k]=.075;colors[k+1]=.39;colors[k+2]=.59;
+      weights[k]=weights[k+1]=weights[k+2]=0;
+      return;
+    }
+    const kind=material(u,v,Math.sqrt(dx*dx+dz*dz)/10),tone=groundTones[kind];
+    const d=.025*Math.sin(u/57)*Math.cos(v/76)+.015*Math.sin(u*.42+v*.32);
+    weights[k]=kind==='urban'||kind==='hard'||kind==='grounds'?255:0;
+    weights[k+1]=kind==='stone'||kind==='rust'?255:0;
+    weights[k+2]=kind==='sand'?255:0;
+    colors[k]=tone[0]+1.6*d;colors[k+1]=tone[1]+d;colors[k+2]=tone[2]-.32*d;
+  }
+  // New land cover doesn't change geometry. Paint a few rows per frame
+  // into scratch buffers and publish the new palette in a single update.
+  let row=0,target=-1,colors,weights;
+  function repaint(now){
+    if(!streets||streets.maskVersion===maskVersion||now<recolorAt)return;
+    if(!row||target!==streets.maskVersion){
+      target=streets.maskVersion;row=0;
+      colors??=new Float32Array(rgb.array.length);
+      weights??=new Uint8Array(mix.array.length);
+    }
+    const until=now+1.4;
+    do{
+      const start=row*stride*3;
+      row=Math.min(row+4,stride);
+      for(let k=start;k<row*stride*3;k+=3)shade(k,colors,weights);
+      if(row===stride){
+        rgb.array.set(colors);mix.array.set(weights);
+        rgb.needsUpdate=mix.needsUpdate=true;
+        row=0;maskVersion=target;recolorAt=now+200;return;
+      }
+    }while(performance.now()<until);
+  }
   function follow(x,z){
-    const repaint=streets&&maskVersion!==streets.maskVersion;
-    const recolor=repaint&&performance.now()>=recolorAt;
     const a=Math.round(x/step)*step,b=Math.round(z/step)*step;
     water.follow(x,z,a,b,streets);
-    if(!recolor&&!changed&&cx===a&&cz===b&&(!retry||performance.now()<retry))return;
-    if(streets)maskVersion=streets.maskVersion;
-    recolorAt=performance.now()+200;
+    const now=performance.now();
     const regrade=changed||cx!==a||cz!==b;
+    if(!regrade&&(!retry||now<retry)){repaint(now);return}
     // Each 160 m shift exposes only 16 of the 321 rows or columns. Retain
     // the overlapping terrain in world coordinates unless new data arrived.
-    const stride=segments+1,dx=(a-cx)/10,dz=(b-cz)/10;
+    const dx=(a-cx)/10,dz=(b-cz)/10;
     let slide=regrade&&!changed&&Math.abs(dx)<segments&&Math.abs(dz)<segments;
     cx=a;cz=b;changed=false;
     const {span,ox,oz}=frame;
@@ -212,6 +273,8 @@ export function terrain(world,survey,invalidate,frame,lighting){
       if(t.data&&intersects(t.i,t.j,reach))slide=false;
       t.abort.abort();tiles.delete(k);
     }
+    if(!regrade){repaint(now);return}
+    row=0;
     land.root.position.set(a,0,b);
     const left=Math.max(0,-dx),right=Math.min(segments,segments-dx);
     const top=Math.max(0,-dz),bottom=Math.min(segments,segments-dz);
@@ -221,40 +284,42 @@ export function terrain(world,survey,invalidate,frame,lighting){
       const shift=dz*stride+dx,step=shift>0?1:-1;
       const n=pos.count-Math.abs(shift),start=shift>0?0:pos.count-1;
       for(let k=start,i=0;i<n;i++,k+=step)pos.array[k*3+1]=pos.array[(k+shift)*3+1];
-      if(!repaint)for(const {array} of [rgb,mix]){
+      for(const {array} of [normal,rgb,mix]){
         array.copyWithin(Math.max(0,-shift)*3,Math.max(0,shift)*3);
       }
+    }else{
+      maskVersion=streets?.maskVersion??-1;recolorAt=now+200;
     }
-    if(regrade)for(let k=0;k<pos.count;k++){
-      const row=Math.floor(k/stride);
-      if(slide&&row>=top&&row<=bottom&&k%stride>=left&&k%stride<=right)continue;
-      const u=a+pos.getX(k),v=b+pos.getZ(k);
-      pos.setY(k,sample(u,v));
-    }
-    for(let k=0;k<pos.count;k++){
-      // Repaint the first retained row and column as well. Their upslope
-      // neighbours may just have appeared or left the grid.
-      const row=Math.floor(k/stride);
-      if(slide&&!repaint&&row>top&&row<=bottom&&k%stride>left&&k%stride<=right)continue;
-      const u=a+pos.getX(k),v=b+pos.getZ(k),y=pos.getY(k);
-      const slope=Math.hypot(k%stride?y-pos.getY(k-1):0,k>=stride?y-pos.getY(k-stride):0)/10;
-      const d=.025*Math.sin(u/57)*Math.cos(v/76)+.015*Math.sin(u*.42+v*.32);
-      mix.setXYZ(k,0,0,0);
-      if(y<=-95.98)rgb.setXYZ(k,.075,.39,.59);
-      else{
-        const kind=material(u,v,slope),[r,g,b]=groundTones[kind];
-        mix.setXYZ(k,kind==='urban'||kind==='hard'||kind==='grounds'?1:0,kind==='stone'||kind==='rust'?1:0,kind==='sand'?1:0);
-        rgb.setXYZ(k,r+1.6*d,g+d,b-.32*d);
+    function strips(margin,visit){
+      for(let j=0;j<=segments;j++){
+        if(!slide||j<top+margin||j>bottom-margin)visit(j,0,segments);
+        else{
+          if(left+margin>0)visit(j,0,left+margin-1);
+          if(right-margin<segments)visit(j,right-margin+1,segments);
+        }
       }
     }
-    rgb.needsUpdate=mix.needsUpdate=true;
-    if(regrade){pos.needsUpdate=true;geo.computeVertexNormals();land.updateBounds()}
+    strips(0,(j,lo,hi)=>{
+      for(let i=lo,k=(j*stride+lo)*3;i<=hi;i++,k+=3){
+        pos.array[k+1]=sample(a+pos.array[k],b+pos.array[k+2]);
+      }
+    });
+    // The innermost retained edge has a new neighbour. Recompute that
+    // one-vertex border as well to keep slopes seamless in both directions.
+    strips(1,(j,lo,hi)=>{
+      for(let i=lo,k=(j*stride+lo)*3;i<=hi;i++,k+=3){
+        normalAt(i,j,k);
+        shade(k,rgb.array,mix.array);
+      }
+    });
+    pos.needsUpdate=normal.needsUpdate=rgb.needsUpdate=mix.needsUpdate=true;
+    land.updateBounds();
   }
   function reset(){
     water.reset();
     clearTimeout(settle);
     for(const t of tiles.values())t.abort.abort();
-    tiles.clear();changed=true;revision++;retry=0;
+    tiles.clear();changed=true;revision++;retry=0;row=0;
   }
   return {connect(source){streets=source},material,height,follow,reset,get revision(){return revision}};
 }

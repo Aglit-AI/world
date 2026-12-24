@@ -81,6 +81,11 @@ async function parse(buf,x0,z0,span,inside,preview,signal){
     // Keep its original bytes so arrival never requires another download.
     if(preview&&layer!=='building'&&!(layer==='transportation'&&type===2)){
       if(type===3)cover.add(layer,tags,paths);
+      const title=tags.name||tags['name:en']||tags.name_int||tags.brand;
+      if(title&&(layer==='poi'||layer==='place'||layer==='park'||layer==='mountain_peak')){
+        const [x,z]=paths[0][0];
+        if(owns(x,z))names.push([title,x,z,layer!=='poi',layer]);
+      }
       return;
     }
     // Only an individual, typed tree point can confirm a palm here.
@@ -293,7 +298,7 @@ async function parse(buf,x0,z0,span,inside,preview,signal){
       const x=x0+u*span+4*Math.sin(i+j*19),z=z0+v*span+4*Math.sin(i*31-j);
       if(owns(x,z)&&!campus(x,z))at(x,z).trees.push([x,z,'wood']);
     }
-    return {cells,mask};
+    return {cells,mask,names};
   }
   network.finish();
   if(performance.now()>=until)await giveTime();
@@ -604,7 +609,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }catch(e){
       if(t.controller.signal.aborted)return;
       template=null;retry=performance.now()+20000;t.failed=true;t.problem=e.message;
-      if(panorama)dirty=true; // let the next queued tile start even on failure
+      dirty=true; // let the next queued tile start even on failure
       refresh();
     }finally{t.busy=false}
   }
@@ -614,10 +619,31 @@ export function streets(scene,ground,inside,build,refresh,frame){
     blocks.delete(k);generation++;
   }
   let extra=new Map(),outlinesVersion=-1;
+  // The skyline already represents every incoming block. At cruising
+  // height keep completed blocks, but only construct new street geometry
+  // where a tower could meet the rider. Check again during a descent even
+  // when hovering over the same block.
+  let clearance=Infinity;
+  function nearRoofs(a,b,ceiling,tiles){
+    const close=new Set();
+    for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++){
+      const k=i+','+j;
+      for(const t of tiles){
+        const houses=(t.data||t.preview)?.cells.get(k)?.houses;
+        if(houses?.some(h=>{
+          const p=h.anchor||h;
+          return h.height+ground(p.x,p.z)>=ceiling;
+        })){close.add(k);break}
+      }
+    }
+    return close;
+  }
   let initialAt=0,deckKey='',airborne=false,panorama=false,nextTraffic=0,nextBlock=0;
   function follow(x,z,rev,altitude=0){
     const now=performance.now(),high=altitude>(airborne?60:80);
     const wide=altitude>(panorama?15:28);
+    const floor=high?Math.floor((ground(x,z)+altitude)/24)*24:Infinity;
+    if(floor!==clearance){dirty=true;clearance=floor}
     if(wide!==panorama){
       panorama=wide;dirty=true;
       if(!wide)distant.reset();
@@ -639,14 +665,14 @@ export function streets(scene,ground,inside,build,refresh,frame){
       other.follow(x,z);photo.follow(x,z);survey.follow(x,z);details.follow(x,z);
     }
     const force=retry&&now>=retry;
-    if(last===key(x,z)&&version===rev&&!force&&(!dirty||airborne&&now<nextBlock)){
+    if(last===key(x,z)&&version===rev&&!force&&(!dirty||panorama&&now<nextBlock)){
       if(panorama)distant.update(generation);
       return;
     }
     if(force)retry=0;
     dirty=false;last=key(x,z);
     const keep=new Set(),wanted=new Set();
-    let nearest,nearestDistance=Infinity;
+    let nearest,nearestDistance=Infinity,upgrade,upgradeDistance=Infinity;
     for(let i=a-2;i<=a+2;i++)for(let j=b-2;j<=b+2;j++){
       wanted.add(i+','+j);
       for(const u of [i,i+1])for(const v of [j,j+1]){
@@ -658,13 +684,18 @@ export function streets(scene,ground,inside,build,refresh,frame){
         if(force&&tiles.get(k)?.failed)tiles.delete(k);
         const tile=tiles.get(k);
         if(tile){
-          tile.distant=false;
-          if(tile.preview&&!tile.busy&&!tile.failed)fetchTile(tx,tz,tile);
+          // A new overhead tile needs only its skyline. Keep the source
+          // bytes for descent. Promote early around tall buildings.
+          if(tile.distant&&(!airborne||nearRoofs(a,b,clearance-50,[tile]).size))tile.distant=false;
+          if(!tile.distant&&tile.preview&&!tile.busy&&!tile.failed){
+            const distance=(tx+.5-ox-x/span)**2+(tz+.5-oz-z/span)**2;
+            if(distance<upgradeDistance){upgradeDistance=distance;upgrade={tx,tz,tile}}
+          }
           continue;
         }
         if(airborne){
           const distance=(tx+.5-ox-x/span)**2+(tz+.5-oz-z/span)**2;
-          if(distance<nearestDistance){nearestDistance=distance;nearest={k,tx,tz}}
+          if(distance<nearestDistance){nearestDistance=distance;nearest={k,tx,tz,distant:true}}
         }else{
           const t={controller:new AbortController()};tiles.set(k,t);fetchTile(tx,tz,t);
         }
@@ -695,6 +726,11 @@ export function streets(scene,ground,inside,build,refresh,frame){
       if(t.preview)maskVersion++;
       if(t.data){maskVersion++;treeVersion++}
     }
+    // Descent can make multiple cached previews eligible in one frame.
+    // Decode the nearest first. Its completion queues the next pass.
+    if(upgrade&&![...tiles.values()].some(t=>t.busy&&t.raw)){
+      fetchTile(upgrade.tx,upgrade.tz,upgrade.tile);
+    }
     // Only one new vector request at a time in flight. Successful decodes
     // mark the stream dirty and recalculate priority at the current position.
     if(nearest&&![...tiles.values()].some(t=>t.busy)){
@@ -702,6 +738,13 @@ export function streets(scene,ground,inside,build,refresh,frame){
       tiles.set(k,t);fetchTile(tx,tz,t);
     }
     for(const [k,block] of blocks)if(!wanted.has(k))remove(k,block);
+    const towers=airborne?nearRoofs(a,b,clearance-26,[...tiles.values()]):null;
+    if(airborne&&!towers.size){
+      version=rev;
+      distant.plan(a,b,rev,tiles,maskVersion);
+      distant.update(generation);
+      return;
+    }
     // Lock geometry for the lifetime of each streamed block. Later image
     // patches may add detail to incoming blocks, never replace a visible wall.
     const elapsed=performance.now()-initialAt;
@@ -724,7 +767,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       deckKey=profile;
     }
     const sourceKey=last+','+coverVersion+','+other.revision;
-    if(outlinesVersion!==sourceKey){
+    if(!airborne&&outlinesVersion!==sourceKey){
       const nearby=other.around((a+.5)*cell,(b+.5)*cell,cell*2.5);
       const fresh=fillOutlines(tiles,details.ways.concat(nearby),inside,surveyedBuilding);
       const context=[];
@@ -751,6 +794,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
     version=rev;
     const pending=[];
     for(const k of wanted){
+      // During low flight the nearest nine blocks still carry full detail.
+      // Keep the outer ring if already built and fill it on landing.
+      if(towers?!towers.has(k):panorama&&dist(k)>1.5)continue;
       const parts=[...tiles.values()].map(t=>t.data?.cells.get(k)).filter(Boolean);
       if(extra.has(k))parts.push(extra.get(k));
       const old=blocks.get(k);
@@ -811,7 +857,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       blocks.set(k,{trees,candidates,sites,queries:checks,treeVersion,rails,locked:!!previous?.locked,photo:photo.revision,
         detail:details.revision,scan:survey.state.revision,rev,group,houses,parts,deckVersions:parts.map(p=>p.deckVersion),flora});
       generation++;scene.add(group);
-      if(airborne)nextBlock=performance.now()+72;
+      if(panorama)nextBlock=performance.now()+(airborne?72:42);
       dirty=pending.length>1;
       if(dirty)refresh();
 
@@ -864,7 +910,23 @@ export function streets(scene,ground,inside,build,refresh,frame){
   }
   function venues(){return [...blocks.values()].flatMap(b=>b.group.userData.venues||[])}
   function entrances(){return [...blocks.values()].flatMap(b=>b.group.userData.entrances||[])}
-  function names(){return [...tiles.values()].flatMap(t=>t.data?.names||[]).concat(details.names)}
+  function names(){return [...tiles.values()].flatMap(t=>t.data?.names||t.preview?.names||[]).concat(details.names)}
+  // The HUD needs only the cells behind the minimap. Read a skyline
+  // cell until its full street arrives. Distant block updates don't
+  // invalidate these parts and visibility changes never affect physics.
+  function mapParts(x,z,r){
+    const parts=[];
+    for(let i=Math.floor((x-r)/cell);i<=Math.floor((x+r)/cell);i++)
+    for(let j=Math.floor((z-r)/cell);j<=Math.floor((z+r)/cell);j++){
+      const k=i+','+j,block=blocks.get(k);
+      if(block)parts.push(...block.parts);
+      else for(const tile of tiles.values()){
+        const p=(tile.data||tile.preview)?.cells.get(k);
+        if(p)parts.push(p);
+      }
+    }
+    return parts;
+  }
   function draw(line,left=-Infinity,top=-Infinity,right=Infinity,bottom=Infinity){
     const seen=new Set();
     for(const block of blocks.values())for(const part of block.parts){
@@ -881,7 +943,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
   }
   function reset(){
-    distant.reset();panorama=airborne=false;nextTraffic=nextBlock=0;
+    distant.reset();panorama=airborne=false;clearance=Infinity;nextTraffic=nextBlock=0;
     traffic.reset();autos.reset();other.reset();extra.clear();initialAt=0;photo.reset();survey.reset();details.reset();
     extraFits=null;treeVersion++;
     for(const t of tiles.values())t.controller.abort();
@@ -932,7 +994,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     return best;
   }
   function features(){return details.features.concat(...[...tiles.values()].map(t=>t.data?.features||[]))}
-  const api={fishingWater,features,posts,clearSite,treeFits,waterWindow,get waterVersion(){return waterVersion},
+  const api={mapParts,fishingWater,features,posts,clearSite,treeFits,waterWindow,get waterVersion(){return waterVersion},
     coverage:(x,z,list)=>coverage(x,z,blocks,details,other,inside,list,dirty),traffic,autos,facing,get ready(){return blocks.size>=4},surface,get maskVersion(){return maskVersion},get coverVersion(){return coverVersion},get survey(){
     let tagged=0,matched=0,facades=0;
     for(const b of blocks.values())for(const h of b.houses)if(h.tagged)tagged++;else if(h.model){matched++;if(h.model.mapped)facades++}

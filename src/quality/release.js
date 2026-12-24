@@ -37,7 +37,9 @@ function safe(t) {
 }
 /** Static, not instanced, and not sharing its data with another shape (freeing would pull it away under the other one). */
 function plain(g, users) {
-  let b = 0; if (g.isInstancedBufferGeometry) return false;
+  // A surveyed facade releases its share of a texture on final disposal.
+  // Its block owns the geometry for that entire lifetime.
+  let b = 0; if (g.isInstancedBufferGeometry || g.userData?.blockOwned) return false;
   for (const k in g.attributes) { const a = g.attributes[k]; if (!a.isBufferAttribute || a.isInstancedBufferAttribute || a.usage !== THREE.StaticDrawUsage || !a.array || !a.array.length || users.get(a) > 1) return false; b += a.array.byteLength; }
   if (g.index && users.get(g.index) > 1) return false;
   for (const k in g.morphAttributes) if (g.morphAttributes[k].length) return false;
