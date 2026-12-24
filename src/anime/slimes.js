@@ -1,4 +1,4 @@
-// The pink slimes from the first Aglit World (Canal Orchard), brought along: same jelly body with a curled tip, floating
+// The sky-blue slimes from the first Aglit World (Canal Orchard), brought along: same jelly body with a curled tip, floating
 // droplet and small smile, same hop. They are neighbours, not enemies: they graze south of the
 // village. The slime that belongs to the player is another one, in src/pet/. Shapes and materials are shared; each slime is a few small meshes and a shadow.
 import * as THREE from 'three';
@@ -29,18 +29,18 @@ function jellyGeometry(around, up) {
   return g;
 }
 function makeKit() {
-  const ball = new THREE.SphereGeometry(1, 14, 10), ink = '#30182b', gleam = '#fff7f0', face = [];
+  const ball = new THREE.SphereGeometry(1, 14, 10), ink = '#152e54', gleam = '#fff7f0', face = [];
   const oval = (c, x, y, z, sx, sy, sz) => face.push(part(ball, c, { x, y, z, sx, sy, sz }));
-  for (const s of [-1, 1]) { oval(ink, s * 0.192, 0.373, 0.373, 0.052, 0.061, 0.044); oval(gleam, s * 0.192 - 0.013, 0.392, 0.412, 0.016, 0.017, 0.01); }
+  for (const s of [-1, 1]) { oval(ink, s * 0.158, 0.393, 0.374, 0.048, 0.063, 0.044); oval(gleam, s * 0.158 - 0.013, 0.412, 0.413, 0.016, 0.017, 0.01); }
   const smile = new THREE.CatmullRomCurve3([[-0.118, 0.295, 0.431], [-0.065, 0.259, 0.439], [0, 0.284, 0.448], [0.065, 0.259, 0.439], [0.118, 0.295, 0.431]].map((q) => new THREE.Vector3(...q)));
   face.push(part(new THREE.TubeGeometry(smile, 18, 0.01, 6), ink));
-  oval(gleam, -0.193, 0.511, 0.279, 0.041, 0.032, 0.03); oval(gleam, -0.269, 0.456, 0.267, 0.019, 0.019, 0.021);
+  oval(gleam, 0.122, 0.529, 0.264, 0.041, 0.032, 0.03); oval(gleam, 0.207, 0.497, 0.247, 0.019, 0.019, 0.021);
   const shadow = new THREE.CircleGeometry(0.4, 20); shadow.rotateX(-Math.PI / 2);
   return {
     skin: jellyGeometry(28, 26), face: mergeGeometries(face), shadow,
     drop: part(ball, null, { s: 0.079 }), gleam: part(ball, gleam, { x: -0.023, y: 0.029, z: 0.068, sx: 0.018, sy: 0.018, sz: 0.011 }),
-    pink: toonMat('#ff8db8', { emissive: '#f0588f', emissiveIntensity: 0.34 }), paint: toonMat('#ffffff', { vertexColors: true }),
-    shade: new THREE.MeshBasicMaterial({ color: 0x522442, transparent: true, opacity: 0.22, depthWrite: false }),
+    blue: toonMat('#6db7f2', { emissive: '#2384cf', emissiveIntensity: 0.34 }), paint: toonMat('#ffffff', { vertexColors: true }),
+    shade: new THREE.MeshBasicMaterial({ color: 0x19395c, transparent: true, opacity: 0.22, depthWrite: false }),
   };
 }
 
@@ -51,10 +51,10 @@ function free(x, z) {
   return !(r && r.hit);
 }
 function add(x, z) {
-  const root = new THREE.Group(), body = new THREE.Group(), skin = new THREE.Mesh(kit.skin, kit.pink), drop = new THREE.Mesh(kit.drop, kit.pink);
+  const root = new THREE.Group(), body = new THREE.Group(), skin = new THREE.Mesh(kit.skin, kit.blue), drop = new THREE.Mesh(kit.drop, kit.blue);
   const shadow = new THREE.Mesh(kit.shadow, kit.shade);
-  root.name = 'Pink slime'; root.scale.setScalar(SIZE); skin.castShadow = drop.castShadow = true;
-  addOutline(skin, 0.016, '#5a1f42');
+  root.name = 'Sky slime'; root.scale.setScalar(SIZE); skin.castShadow = drop.castShadow = true;
+  addOutline(skin, 0.016, '#193d73');
   drop.add(new THREE.Mesh(kit.gleam, kit.paint));
   drop.position.set(-0.45, 0.76, 0); shadow.position.y = 0.02;
   body.add(skin, new THREE.Mesh(kit.face, kit.paint), drop); root.add(body, shadow); scene.add(root);

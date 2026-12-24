@@ -29,7 +29,7 @@ export const HIGH_FOLK = [
     story: [
       ['My daughter. Imma. She lives with her mother by the coast, where the air is good for her chest.', 'Mine is the only trade I know, and it is the worst thing in the world for her to breathe.'],
       ['So once a week I climb up to where the wind is clean, and I open an envelope, and I close it again.', 'She wrote that she opens them in bed at night. She says it smells of high places.'],
-      ['Liz let me see the lighthouse lens. The big one has a crack. If I can make a new one, it is a coast job. Good air. The same town.', 'I made this on the first try that did not burst. You were lucky for me. Keep it.'],
+      ['Izzy let me see the lighthouse lens. The big one has a crack. If I can make a new one, it is a coast job. Good air. The same town.', 'I made this on the first try that did not burst. You were lucky for me. Keep it.'],
     ],
     gift: ['phial_of_dawn', 1],
     chats: [

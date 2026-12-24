@@ -104,6 +104,7 @@ function build() {
   addTopButtons();
   bindStick();
   bindLook(T.lookZone);
+  guardPage();
   applySettings();
   return true;
 }
@@ -116,7 +117,9 @@ function bindButton(n) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault(); e.stopPropagation();
     try { n.setPointerCapture(e.pointerId); } catch (_) { /* old browsers */ }
+    const held = n.classList.contains('down');
     T.downs.set(e.pointerId, n);
+    if (held) return; // two fingers on one button share one press
     n.classList.add('down');
     if (e.pointerType !== 'mouse') markTouch();
     if (id === 'menu') { inp('setVirtualButton', 'pause', true); return; }
@@ -125,18 +128,25 @@ function bindButton(n) {
     if (id === 'parry') { const tm = G.sys && G.sys.timing; if (tm && tm.press) tm.press(); return; }
     inp('setVirtualButton', vb, true);
   });
-  const up = (e) => {
-    if (T.downs.get(e.pointerId) !== n) return;
-    T.downs.delete(e.pointerId);
-    n.classList.remove('down');
-    if (id === 'trap') trap('release', e.type !== 'pointerup');
-    else if (id === 'fly') fly(false);                                      // a quick tap still finishes the take-off
-    else if (vb && vb[0] !== '_') inp('setVirtualButton', vb, false);
-  };
-  n.addEventListener('pointerup', up);
-  n.addEventListener('pointercancel', up);
-  n.addEventListener('lostpointercapture', up);
-  n.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+// Capture on the window as well as requesting pointer capture on the target.
+// WebViews can send up/cancel elsewhere after a drag, a rotation or a HUD change.
+function finishPointer(e) {
+  const id = e.pointerId;
+  if (T.stickId === id) releaseStick();
+  T.looks.delete(id);
+  const n = T.downs.get(id);
+  if (!n) return;
+  T.downs.delete(id);
+  for (const other of T.downs.values()) if (other === n) return;
+  n.classList.remove('down');
+  const vb = VB[n.dataset.tc];
+  if (vb === '_trap') trap('release', e.type !== 'pointerup');
+  else if (vb === '_fly') {
+    fly(false);
+    if (e.type !== 'pointerup') flyStop();
+  } else if (vb && vb[0] !== '_') inp('setVirtualButton', vb, false);
 }
 
 const trap = (what, cancelled = false) => G.sys.trapping?.[what]?.(true, cancelled);
@@ -167,6 +177,24 @@ const canFly = () => !!(G.quests && G.quests.flags);          // everybody has t
 function addTopButtons() {
   const row = T.hud.querySelector('.hud-btns');
   if (!row) return;
+  // Show building tools in place of the utility row, without moving the combat pad.
+  const more = document.createElement('button');
+  more.type = 'button'; more.className = 'hbtn tc-tools';
+  more.setAttribute('aria-label', 'Building tools');
+  more.innerHTML = svg('<path d="M4 19 15 8M10 5l4-2 7 7-3 3-7-7Z"/>');
+  const expand = visible => {
+    row.classList.toggle('tools-open', visible);
+    more.setAttribute('aria-expanded', String(visible));
+    more.setAttribute('aria-label', visible ? 'Close building tools' : 'Building tools');
+  };
+  expand(false);
+  more.onclick = () => expand(!row.classList.contains('tools-open'));
+  row.append(more);
+  window.addEventListener('pointerdown', e => {
+    if (row.classList.contains('tools-open') && !row.contains(e.target)) expand(false);
+  }, true);
+  row.addEventListener('click', e => { if (e.target.closest('.word-btn')) expand(false); });
+  on('mode:changed', () => expand(false));
   const before = row.querySelector('[data-menu="map"]');
   for (const [id, n, label] of [['emoji', 1, 'Gestures'], ['chat', 0, 'Talk']]) {
     const b = document.createElement('button');
@@ -197,11 +225,6 @@ function bindStick() {
     T.stick.classList.add('on');
     moveStick(e);
   });
-  z.addEventListener('pointermove', (e) => { if (e.pointerId === T.stickId) moveStick(e); });
-  const end = (e) => { if (e.pointerId === T.stickId) releaseStick(); };
-  z.addEventListener('pointerup', end);
-  z.addEventListener('pointercancel', end);
-  z.addEventListener('lostpointercapture', end);
 }
 
 function placeStick() {
@@ -229,7 +252,12 @@ function moveStick(e) {
 function releaseStick() {
   T.stickId = null;
   if (T.knob) T.knob.style.transform = '';
-  if (T.stick) T.stick.classList.remove('on');
+  if (T.stick) {
+    T.stick.classList.remove('on');
+    // Go back to the layout's home position, including after a change of orientation or handedness.
+    T.stick.style.left = T.stick.style.top = '';
+    T.stick.style.removeProperty('--r');
+  }
   inp('setVirtualStick', 0, 0);
 }
 
@@ -242,16 +270,14 @@ function bindLook(el) {
     markTouch();
     T.looks.set(e.pointerId, { x: e.clientX, y: e.clientY });
   });
-  el.addEventListener('pointermove', (e) => {
-    const l = T.looks.get(e.pointerId);
-    if (!l) return;
-    inp('addVirtualLook', (e.clientX - l.x) * LOOK_RAD_PER_PX, (e.clientY - l.y) * LOOK_RAD_PER_PX);
-    l.x = e.clientX; l.y = e.clientY;
-  });
-  const end = (e) => { T.looks.delete(e.pointerId); };
-  el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', end);
-  el.addEventListener('lostpointercapture', end);
+}
+
+function movePointer(e) {
+  if (e.pointerId === T.stickId) return moveStick(e);
+  const l = T.looks.get(e.pointerId);
+  if (!l) return;
+  inp('addVirtualLook', (e.clientX - l.x) * LOOK_RAD_PER_PX, (e.clientY - l.y) * LOOK_RAD_PER_PX);
+  l.x = e.clientX; l.y = e.clientY;
 }
 
 function releaseAll() {
@@ -278,11 +304,12 @@ function refreshVisible(force) {
   if (!force && show === T.visible) return;
   T.visible = show;
   document.documentElement.classList.toggle('tc-on', show);
-  if (show && T.root) T.root.classList.add('touch-on');
+  T.root.classList.toggle('touch-on', show);
   if (!show) releaseAll();
 }
 
 function applySettings() {
+  if (T.built) releaseAll();
   document.documentElement.style.setProperty('--tc-s', String(scale()));
   document.documentElement.classList.toggle('tc-left', setting('touchSide') === 'left');
   refreshVisible(true);
@@ -297,15 +324,17 @@ const BUSY = ['tending', 'inventing', 'dressing', 'bringing'];
 const toolOpen = () => BUSY.some((c) => document.body.classList.contains(c));
 
 // ---------------------------------------------------------------- per frame
+let lastDevice;
 function frame() {
   T.raf = requestAnimationFrame(frame);
   if (!T.built && !build()) return;
-  // a pressed gamepad button hides the thumb controls
-  if (T.device !== 'gamepad' && G.intent && G.intent.device === 'gamepad') markOther('gamepad');
-  if (!T.visible || G.mode !== 'play' || document.hidden) return;
-  const busy = toolOpen();                                              // touch.css hides the thumb controls; whatever was held is let go
+  // The input module remembers the last pad indefinitely. A tap must still restore touch.
+  const device = G.intent?.device;
+  if (device === 'gamepad' && lastDevice !== device && T.stickId === null && !T.looks.size && !T.downs.size) markOther('gamepad');
+  lastDevice = device;
+  const busy = T.visible && G.mode === 'play' && toolOpen();
   if (busy !== T.busy) { T.busy = busy; document.documentElement.classList.toggle('tc-busy', busy); if (busy) releaseAll(); }
-  if (busy) return;
+  if (busy || !T.visible || G.mode !== 'play' || document.hidden) return;
   flyFrame();
   updateCooldowns();
   // the "let go" button follows the HUD's own decision about when it is useful
@@ -362,11 +391,13 @@ function setCd(n, left, max) {
 
 // ---------------------------------------------------------------- page protection
 function guardPage() {
-  const scrollable = (t) => t && t.closest && t.closest('.scroll, .menu-body, [data-scroll], .map-view, input, textarea, select');
-  document.addEventListener('touchmove', (e) => {
-    if (e.touches.length > 1 || !scrollable(e.target)) e.preventDefault();
-  }, { passive: false });
-  for (const ev of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+  // Keep native scrolling, map pinch and horizontal picker swipes outside the game controls.
+  const guardGesture = e => { if (e.cancelable) e.preventDefault(); };
+  for (const surface of [T.zones, T.pad, document.getElementById('game-canvas')]) {
+    for (const ev of ['touchmove', 'gesturestart', 'gesturechange', 'dblclick']) {
+      surface?.addEventListener(ev, guardGesture, { passive: false });
+    }
+  }
   document.addEventListener('selectstart', (e) => { if (!isTyping(e.target)) e.preventDefault(); });
   document.addEventListener('contextmenu', (e) => { if (T.device === 'touch') e.preventDefault(); });
 }
@@ -435,11 +466,19 @@ export function init() {
     document.head.appendChild(l);
   }
   if (G.settings) for (const k in DEFAULTS) if (G.settings[k] == null) G.settings[k] = DEFAULTS[k];
-  // a phone or tablet with no mouse starts with the thumb controls showing
-  try { if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) T.device = 'touch'; } catch (_) { /* old browsers */ }
+  // Phones can have a paired mouse or trackpad and still need a visible pad on first play.
+  try { if (matchMedia('(pointer: coarse)').matches || document.getElementById('ui-root')?.classList.contains('touch-on')) T.device = 'touch'; } catch (_) { /* old browsers */ }
 
+  window.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') markTouch();
+  }, true);
+  window.addEventListener('pointermove', movePointer, { passive: true, capture: true });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) window.addEventListener(ev, finishPointer, true);
+  window.addEventListener('pagehide', releaseAll);
+  if (window.screen?.orientation?.addEventListener) screen.orientation.addEventListener('change', releaseAll);
+  else window.addEventListener('orientationchange', releaseAll);
   window.addEventListener('touchstart', markTouch, { passive: true, capture: true });
-  window.addEventListener('keydown', (e) => { if (!isTyping(e.target) && !e.repeat) markOther('kbm'); }, true);
+  window.addEventListener('keydown', (e) => { if (G.mode === 'play' && !isTyping(e.target) && !e.repeat && !e.isComposing && !T.looks.size && !T.downs.size && T.stickId === null) markOther('kbm'); }, true);
   window.addEventListener('blur', releaseAll);
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 
@@ -452,7 +491,6 @@ export function init() {
     vibrate(p.heavy || p.killed ? 45 : 18);
   });
 
-  guardPage();
   exposeShellHooks();
   build();
   if (!T.raf) T.raf = requestAnimationFrame(frame);

@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { specialBody, roadFigure } from './roadfriends.js';
 import { softBrows } from './look/faces.js';
 import { G } from '../core.js';
+import { compactGraphics } from '../quality/index.js';
 import { createVrmHero, registerCostume } from './vrmhero.js';
 import { giveStand, useMaker, prepareStands } from './line/stand.js';
 import { drop } from './line/line.js';
@@ -235,15 +236,19 @@ async function dressFolk(sk) {
 // =============================================================================
 const CELL = [[/costume/, 0, 0, 2048, 1024], [/Body/, 0, 1024, 1024, 1024], [/Tops|Bottoms/, 1024, 1024, 512, 512], [/HAIR_01/, 1536, 1024, 512, 512], [/HairBack/, 1024, 1536, 512, 512], [/Shoes/, 1536, 1536, 256, 256], [/HAIR_02/, 1792, 1536, 256, 256], [/HAIR|CLOTH/, 1536, 1792, 256, 256]];
 function bake(sk, near = 0.021, cells = CELL) {
-  const A = 2048, cv = document.createElement('canvas'), sv = document.createElement('canvas'), tmp = document.createElement('canvas'); cv.width = cv.height = A; sv.width = sv.height = A / 2; const c = cv.getContext('2d'), s = sv.getContext('2d'), t = tmp.getContext('2d');
+  // Keep the same UV layout and full-size cell metadata used for stand colours.
+  // A pair of 1024/512 canvases takes 5 MiB instead of 20 MiB per villager.
+  const factor = compactGraphics ? 0.5 : 1;
+  const A = 2048 * factor, cv = document.createElement('canvas'), sv = document.createElement('canvas'), tmp = document.createElement('canvas'); cv.width = cv.height = A; sv.width = sv.height = A / 2; const c = cv.getContext('2d'), s = sv.getContext('2d'), t = tmp.getContext('2d');
   c.fillStyle = s.fillStyle = '#8a7f98'; c.fillRect(0, 0, A, A); s.fillRect(0, 0, A, A); c.clearRect(0, A / 2, A, A / 2);
   const parts = [], used = new Set(); sk.group.updateMatrixWorld(true);
   for (const k in sk.materials) { const e = sk.materials[k]; if (!e.mats[0].visible || /Face|Eye/.test(k) || !e.mesh.isSkinnedMesh || (e.mesh.geometry.morphAttributes.position || []).length) continue; const cell = cells.find(([q], i) => !used.has(i) && q.test(k) && used.add(i)); if (!cell) throw new Error('no cell for ' + k); parts.push({ k, e, cell }); } sk.cells = parts.map(({ k, cell }) => ({ k, cell }));
   const bones = [], inv = [], index = new Map(), PT = [], P = [], N = [], U = [], SI = [], SW = [], lined = [], plain = [], v = V(0, 0, 0), M = new THREE.Matrix4(), nm = new THREE.Matrix3();
-  for (const { e, cell } of parts) {
+  for (const { e, cell: original } of parts) {
+    const cell = compactGraphics ? original.map((v, i) => i ? v * factor : v) : original;
     const g = e.mesh.geometry, main = e.mats.find((q) => !q.isOutline), uv = g.attributes.uv, [, cx, cy, cw, ch] = cell, I = g.index.array, n0 = g.groups.length ? g.groups[0].count : I.length, n1 = g.groups.length > 1 ? g.groups[1].count : 0; let um = 1, vm = 1;
     for (let i = 0; i < n0; i++) { um = Math.max(um, uv.getX(I[i])); vm = Math.max(vm, uv.getY(I[i])); }
-    const im = main.map.image, w = Math.round(cw / um), h = Math.round(ch / vm); tmp.width = cw; tmp.height = ch; for (let x = 0; x < cw; x += w) for (let y = 0; y < ch; y += h) t.drawImage(im, x, y, w, h);
+    const im = main.map.image, w = Math.max(1, Math.round(cw / um)), h = Math.max(1, Math.round(ch / vm)); tmp.width = cw; tmp.height = ch; for (let x = 0; x < cw; x += w) for (let y = 0; y < ch; y += h) t.drawImage(im, x, y, w, h);
     const tone = (ctx, col, f) => { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#' + col.getHexString(); ctx.fillRect(cx * f, cy * f, cw * f, ch * f); ctx.restore(); };
     const hair = /HAIR/.test(main.name); if (hair) { c.fillStyle = '#' + main.color.getHexString(); }
     c.save(); c.beginPath(); c.rect(cx, cy, cw, ch); c.clip(); c.drawImage(tmp, cx, cy); if (main.color.getHexString() !== 'ffffff') { t.globalCompositeOperation = 'source-in'; t.fillStyle = '#' + main.color.getHexString(); t.fillRect(0, 0, cw, ch); t.globalCompositeOperation = 'source-over'; c.globalCompositeOperation = 'multiply'; c.drawImage(tmp, cx, cy); } c.restore();
@@ -253,6 +258,7 @@ function bake(sk, near = 0.021, cells = CELL) {
     const put = (i) => { let j = re.get(i); if (j !== undefined) return j; j = P.length / 3; re.set(i, j); PT.push(cx * 7 + cy); v.fromBufferAttribute(p, i).applyMatrix4(M); P.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z); U.push((cx + clamp(uv.getX(i) / um, 0.002, 0.998) * cw) / A, (cy + clamp(uv.getY(i) / vm, 0.002, 0.998) * ch) / A); for (let q = 0; q < 4; q++) { SI.push(mapB[si.getComponent(i, q)] || 0); SW.push(sw.getComponent(i, q)); } return j; };
     for (let i = 0; i < n0; i++) (i < n1 ? lined : plain).push(put(I[i]));
   }
+  tmp.width = tmp.height = 0;
   const g = new THREE.BufferGeometry(), idx = lined.concat(plain); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW, 4)); g.setIndex(idx); g.addGroup(0, idx.length, 0); g.addGroup(0, lined.length, 1);
   // coarser versions for distance: the same vertices, joined where they share a cell of the grid and a patch of the atlas.
   // Never left with right: both boots use the same patch and nearly touch, and one joined point stretches a strip from foot to foot
@@ -293,7 +299,12 @@ export function hasAnimeBody(id) { return !!(FOLK[id] || OWN[id]); }
 const _f = new THREE.Frustum(), _m = new THREE.Matrix4(), _s = new THREE.Sphere(); let _fAt = -1; const people = new Set();
 function inView(h) { const c = G.three.camera, p = h.root.position; if (!c) return true; _s.center.set(p.x, p.y + 1, p.z); _s.radius = 2.6; return _f.setFromProjectionMatrix(_m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)).intersectsSphere(_s); }
 /** Everybody near who has no body yet gets in line, also while the title is up. */
-function callIn() { if (G.mode === 'boot') return; prepareStands(); for (const h of people) if (!h.root.parent) { people.delete(h); drop(h); } else if (!h.skin) h.wants(); }
+function callIn() {
+  if (G.mode === 'boot' || document.hidden) return;
+  const picking = compactGraphics && G.mode === 'title' && !document.body.classList.contains('op-on');
+  if (!picking) prepareStands();
+  for (const h of people) if (!h.root.parent) { people.delete(h); drop(h); } else if (!h.skin && (!picking || h.playable)) h.wants();
+}
 if (typeof document !== 'undefined') { setInterval(callIn, 400); setInterval(() => lookAround(people), 3000); }
 export function buildVillager(id, model, builder = build) {
   if (specialBody(id)) return roadFigure(id);

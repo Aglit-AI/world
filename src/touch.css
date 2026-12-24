@@ -184,7 +184,6 @@ html.rs-on .tc-b:not(.tc-attack, .tc-jump, .tc-dash, .tc-fly, .tc-drop, .rs-b) {
   html.tc-on .hud-btns .hbtn.word-btn > :not(svg) { display: none; }
   html.tc-on .hud-btns .hbtn.word-btn svg { width: 22px; height: 22px; }
   html.tc-on .purse { flex-direction: row; gap: .4em; }
-  html.tc-on .hud-btns .hbtn[data-menu="pause"] { grid-column: 3; }
   /* the left column under the quest: players, things found, what was said */
   html.tc-on .net-hud { top: calc(var(--tc-st) + 162px) !important; right: auto; left: 12px; align-items: flex-start; }
   html.tc-on .hud-feed { top: calc(var(--tc-st) + 206px); }
@@ -209,8 +208,8 @@ html.rs-on .tc-b:not(.tc-attack, .tc-jump, .tc-dash, .tc-fly, .tc-drop, .rs-b) {
   html.tc-on.tc-left .op.inplay .op-cap { left: auto; right: 345px; transform: translateX(50%); }
   html.tc-on .pause-layout { touch-action: pan-y; overscroll-behavior: contain; }
 
-  html.tc-on .title-card { margin-bottom: 34px; }
-  html.tc-on .title-btns { margin-top: 16px; }
+
+
   html.tc-on .m-play:not(.menu-open) .toasts { left: 345px; }                         /* clear of the mount buttons */
   html.tc-on .menu-open .toasts { left: 36%; }                                          /* clear of the map's buttons */
   html.tc-on .title-btns .title-local { flex-basis: 100%; max-width: none; }
@@ -221,3 +220,83 @@ html.tc-on .earth-go { top: 62px; }
 html.tc-on .earth-zoom .btn { width: 44px; height: 44px; min-width: 44px; }
 /* the round buttons of pets, mounts and boats belong to play only */
 body:has(#ui-root:not(.m-play)) :is(.wl-paw, .mt-call, .sea-b), html.tc-busy :is(.wl-paw, .mt-call, .sea-b) { display: none !important; }
+
+/* Keep the far column clear of the movement thumb, including with large buttons.
+   The pitch includes a 4px gutter around a minimum 44px target. */
+@media (orientation: portrait) and (max-width: 450px),
+       (orientation: landscape) and (max-height: 480px) {
+  html.tc-on .tc-pad {
+    --pitch: clamp(48px, calc(58px * var(--tc-s)), min(17vw, 68px));
+    --tc-edge: 8px;
+  }
+  .tc-pad .tc-b:not(.rs-b) {
+    --w: clamp(44px, calc(var(--d) * var(--tc-s)), calc(var(--pitch) - 4px));
+    --cx: calc((var(--col) + .5) * var(--pitch) / var(--tc-s));
+    --cy: calc((var(--row) + .5) * var(--pitch) / var(--tc-s));
+  }
+  .tc-attack { --col: 0; --row: 0; }
+  .tc-skill  { --col: 1; --row: 0; }
+  .tc-dash   { --col: 2; --row: 0; }
+  .tc-jump   { --col: 0; --row: 1; }
+  .tc-ult    { --col: 1; --row: 1; }
+  .tc-use    { --col: 2; --row: 1; }
+  .tc-fly    { --col: 0; --row: 2; }
+  .tc-parry  { --col: 1; --row: 2; }
+  .tc-lock   { --col: 2; --row: 2; }
+  .tc-potion { --col: 0; --row: 3; }
+  .tc-arm    { --col: 1; --row: 3; }
+  .tc-drop   { --col: 2; --row: 3; }
+  .tc-flask  { --col: 0; --row: 4; }
+  .spr       { --col: 1; --row: 4; }
+  .tc-trap   { --col: 2; --row: 4; }
+  .tc-stick { --r: clamp(40px, 11vmin, 56px); opacity: .75; }
+  .tc-stick.on { opacity: 1; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  html.tc-on .tc-pad {
+    --pitch: clamp(48px, calc(58px * var(--tc-s)), min(10vw, 14vh, 64px));
+  }
+  .tc-lock   { --col: 3; --row: 0; }
+  .tc-arm    { --col: 3; --row: 1; }
+  .tc-drop   { --col: 3; --row: 2; }
+  .tc-potion { --col: 4; --row: 0; }
+  .tc-trap   { --col: 4; --row: 1; }
+  .tc-flask  { --col: 4; --row: 2; }
+  .spr       { --col: 2; --row: 2; }
+  html.tc-on .hud-btns { max-width: none; flex-wrap: nowrap; gap: 3px; }
+  html.tc-on .mini { width: clamp(62px, 19vh, 90px); height: clamp(62px, 19vh, 90px); }
+  html.tc-on .purse { flex-direction: row; }
+}
+
+.wl-grid { touch-action: pan-y; overscroll-behavior: contain; }
+
+
+/* Swap tool groups instead of covering the map with a second toolbar. */
+.hud-btns .tc-tools { display: none; }
+@media (orientation: portrait), (max-height: 480px) {
+  html.tc-on .hud-btns .tc-tools { display: grid; color:var(--tc-ink) !important; }
+  html.tc-on .hud-btns:not(:has(.word-btn:not([hidden]))) .tc-tools { display:none; }
+  html.tc-on .tc-tools svg { width: 24px; height: 24px; }
+  html.tc-on .hud-btns:not(.tools-open) .hbtn.word-btn,
+  html.tc-on .hud-btns.tools-open .hbtn:not(.word-btn,.tc-tools),
+  html.tc-on .hud-btns .hbtn:is([data-menu="inventory"],[data-menu="character"],[data-menu="quests"]) { display: none !important; }
+  html.tc-on .hud-btns .tc-tools[aria-expanded=true] { color: var(--gold) !important; background: #362e52 !important; }
+  html.tc-on #trybox-b { bottom: calc(var(--tc-sb) + 8px); min-width: 62px; padding: 4px 7px; }
+  html.tc-on.tc-left #trybox-b { left: auto; right: calc(var(--tc-sr) + 10px); }
+  html.tc-on .mt-call, html.tc-on .wl-paw {
+    right: auto; left: calc(var(--tc-sl) + 88px); bottom: calc(var(--tc-sb) + 8px);
+    width: 44px; height: 44px;
+  }
+  html.tc-on.tc-left .mt-call, html.tc-on.tc-left .wl-paw { left: auto; right: calc(var(--tc-sr) + 88px); }
+
+  html.tc-on #trybox-b .quest-key { display:none; }
+}
+@media (orientation: portrait) {
+  html.tc-on .wl-paw:not([hidden]) { bottom: calc(var(--tc-sb) + 58px); left: calc(var(--tc-sl) + 10px); }
+  html.tc-on.tc-left .wl-paw:not([hidden]) { left: auto; right: calc(var(--tc-sr) + 10px); }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  html.tc-on #lesson { left: 50% !important; transform: translateX(-50%); max-width: 40vw; }
+  html.tc-on .wl-paw:not([hidden]) { left: calc(var(--tc-sl) + 140px); }
+  html.tc-on.tc-left .wl-paw:not([hidden]) { left: auto; right: calc(var(--tc-sr) + 140px); }
+}

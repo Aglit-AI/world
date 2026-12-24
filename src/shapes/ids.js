@@ -44,7 +44,7 @@ export const VILLAGERS = Object.freeze({
   quill_haverby: 'Weimoment',
   nomi_larkwell: 'Nomi Larkwell',
   rook_dannick: 'Timilian',
-  magda_thole: 'Liz',
+  magda_thole: 'Izzy',
   cobb_merriday: 'Jon',
   vik: 'Vik',
   matt_ryan: 'Matt Ryan',

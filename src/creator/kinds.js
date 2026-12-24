@@ -13,7 +13,7 @@ const MORE = { gloomkin: 'goblin mask', shellback: 'turtle shell', wisp: 'ghost 
 
 /** { id, name, group, words, draws, tris, r, h, element, spar (may fight), solo (one at a time) } */
 export const KINDS = [
-  { id: 'slime', name: 'Pink Slime', group: 'Friends', words: 'slime jelly pink pet friend blob', draws: 6, tris: 5200, r: 0.55, h: 0.9, hover: 0, element: null, spar: false, solo: false },
+  { id: 'slime', name: 'Sky Slime', group: 'Friends', words: 'slime jelly blue sky pink pet friend blob', draws: 6, tris: 5200, r: 0.55, h: 0.9, hover: 0, element: null, spar: false, solo: false },
   ...Object.values(ENEMIES).map((e) => ({ id: e.id, name: e.name, group: GROUP[e.tag] || 'Foes', words: ['foe monster creature', e.tag, e.ai, EL[e.element] || '', MORE[e.tag] || ''].join(' '), draws: DRAWS[e.tag] || 16, tris: TRIS[e.tag] || 4000, r: e.radius || 0.6, h: (e.height || 1.4) + (e.hover || 0), hover: e.hover || 0, element: e.element || null, spar: true, solo: false })),
   { id: 'veyrhowl', name: 'Veyrhowl', group: 'Giant', words: 'wolf beast giant big monster foe howl', draws: 39, tris: 129000, r: 2.4, h: 4.6, hover: 0, element: null, spar: true, solo: true },
 ];

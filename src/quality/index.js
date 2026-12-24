@@ -26,6 +26,10 @@ const now = () => performance.now();
 
 /** A phone or tablet: no mouse, and a graphics card that shares a few GB with everything else. */
 export const handheld = (() => { try { return matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; } catch { return false; } })();
+// Safari also hit critical memory pressure at launch on a Retina Mac.
+// Include Apple WebViews even when a keyboard or trackpad is connected.
+export const compactGraphics = handheld || (typeof navigator !== 'undefined' && navigator.vendor === 'Apple Computer, Inc.');
+
 
 const Q = { step: 0, held: false, late: 0, good: 0, quietTo: 0, raisedAt: -1e9, upWait: 20000, retry: 300000, ceiling: 0, was: [], fps: 0 };
 let stage = null, renderer = null, scene = null, drawnN = 0, lastAt = 0, lastDraw = 0, awayAt = 0, owed = 0, gaps = [], span = 0;
@@ -37,7 +41,9 @@ function currentStep() {
 function tune() {
   const s = currentStep();
 
-  stage.tune(handheld && s.ratio < 1.7 ? { ...s, ratio: 1.7 } : s);           // few CSS pixels on a phone: below this the picture turns to mush
+  // Keep the interface at native resolution. Let the 3D scene shed pixels on
+  // sustained slow frames instead of forcing the same canvas at the last two steps.
+  stage.tune(compactGraphics ? { ...s, ratio: Math.max(1.25, s.ratio), msaa: 0 } : s);
   renderer.shadowMap.autoUpdate = s.shadow === 1; renderer.shadowMap.needsUpdate = true;
 }
 function apply(step, why) {
@@ -106,15 +112,15 @@ export function before(dt) {
 /** s: { renderer, scene, tune(step), gpuMs(), rebuild(), look }. Once, right after the look exists. */
 export function attach(s) {
   stage = s; renderer = s.renderer; scene = s.scene; lastAt = awayAt = now();
-  let from = handheld ? 3 : 0; try { const k = Number(localStorage.getItem(KEY)); if (k > 0 && k <= LAST) from = handheld ? Math.max(2, k) : k; } catch { /* private window */ }
-  Q.ceiling = handheld ? 2 : 0;
-  release.init({ renderer, scene, small: handheld || G.settings.quality === 'low', freeTargets: s.freeTargets, buildTargets: s.buildTargets });
+  let from = compactGraphics ? 3 : 0; try { const k = Number(localStorage.getItem(KEY)); if (k > 0 && k <= LAST) from = compactGraphics ? Math.max(2, k) : k; } catch { /* private window */ }
+  Q.ceiling = compactGraphics ? 2 : 0;
+  release.init({ renderer, scene, small: compactGraphics || G.settings.quality === 'low', freeTargets: s.freeTargets, buildTargets: s.buildTargets });
   if (from) apply(from, 'last time');
   on('mode:changed', ({mode, prev}) => { if (mode === 'title' || prev === 'title') tune(); redraw(); Q.quietTo = Math.max(Q.quietTo, now() + SETTLE); gaps.length = span = 0; });
-  on('settings:changed', (e) => { if (e && e.key === 'quality') { Q.ceiling = handheld ? 2 : 0; Q.upWait = 20000; Q.was = []; release.small(handheld || e.value === 'low'); } });
+  on('settings:changed', (e) => { if (e && e.key === 'quality') { Q.ceiling = compactGraphics ? 2 : 0; Q.upWait = 20000; Q.was = []; release.small(compactGraphics || e.value === 'low'); } });
   G.sys.quality = {
     get pace() { return pace(now()); }, frames,
-    get info() { return { step: Q.step, of: LAST, why: Q.why, fps: Q.fps, gpuMs: stage.gpuMs(), handheld, ...release.stats }; },
+    get info() { return { step: Q.step, of: LAST, why: Q.why, fps: Q.fps, gpuMs: stage.gpuMs(), handheld, compactGraphics, ...release.stats }; },
     /** Hold one step (0 = full picture), or let it choose again with hold(). */
     hold(n) { Q.held = n != null; Q.was = []; if (Q.held) apply(n, 'held'); },
     small: (v) => release.small(v), releaseHidden: () => release.sweep(true), releaseAll: release.asleep, wake: release.awake,
@@ -122,4 +128,4 @@ export function attach(s) {
   };
 }
 /** The player chose another Graphics quality: stage.js has just reset the look to it. */
-export function refresh() { if (stage) apply(handheld ? Math.max(2, Q.step) : 0, 'setting'); }
+export function refresh() { if (stage) apply(compactGraphics ? Math.max(2, Q.step) : 0, 'setting'); }
