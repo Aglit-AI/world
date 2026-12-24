@@ -115,8 +115,8 @@ export const KINDS = [
   animal('shijade', 'Shijade', 'Jade moth fox', 1.65, 1.3, { species: 'mothkit', r: 0.42, accent: '#70e5b4' }, ['flap', 'chomp', 'spin'], 'spin', 'flap', 'chirp', 1.7),
   animal('angus', 'Angus the Apple Cow', 'The apple cow of Dwampville.', 1.32, 1.62, { r: 0.54, cam: 0.35 },
     ['butt', 'kick', 'stamp', 'spin'], 'spin', 'charge', 'bellow', 0.9),
-  ...['Graceful Kaya', 'Toro', 'Ellie'].map((name, i) => ({
-    id: ['kaya', 'toro', 'ellie'][i], name, line: name, stray: i, load: () => import('./stray.js'),
+  ...['Graceful Kaya', 'Toro', 'Ellie', 'Momo'].map((name, i) => ({
+    id: ['kaya', 'toro', 'ellie', 'momo'][i], name, line: name === 'Momo' ? 'Peach tabby cat' : name, stray: i, load: () => import('./stray.js'),
     scale: i ? 1.75 : 1.3, tall: i ? 1.04 : 1.24, r: 0.42, cam: 0, feel: { turn: 1 },
     moves: { normal: ['swipe', 'pounce', 'swipe', 'spin'], charged: 'spin', skill: 'pounce', ult: 'call', plunge: 'land' },
     voice: { swipe: 'claw', pounce: 'whoosh', spin: 'whoosh', call: 'growl', land: 'stomp', step: 'pad', jump: 'whoosh', pitch: i ? 1.5 : 1.2 },
