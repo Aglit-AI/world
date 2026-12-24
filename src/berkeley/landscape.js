@@ -31,6 +31,14 @@ export function landscape(city,data,heightAt,kit,rand){
   const geo=new T.PlaneGeometry(850,800,340,320);geo.rotateX(-Math.PI/2);geo.translate(-85,0,-45);
   const p=geo.attributes.position;
   for(let i=0;i<p.count;i++)p.setY(i,heightAt(p.getX(i),p.getZ(i)));
+  // The lawn shader samples the exact triangles, including the diagonal.
+  // Its square lookup needs 20 extra rows beyond the southern survey edge.
+  const heights=new Float32Array(341*341);
+  for(let i=0;i<heights.length;i++)heights[i]=p.getY(Math.min(i,320*341+i%341));
+  const grid=new T.DataTexture(heights,341,341,T.RedFormat,T.FloatType);
+  grid.needsUpdate=true;
+  ground.uniforms.uHT={value:grid};
+  ground.uniforms.uHG={value:new T.Vector3(425,2.5,340)};
   geo.computeVertexNormals();
   const turf=new T.Mesh(geo,terrainMat(ground));turf.receiveShadow=true;city.add(turf);
   const grass=grassField({ground,density:.66,radius:30});
