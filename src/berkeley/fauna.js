@@ -1,81 +1,120 @@
-// Use the game's own animated counterparts. A nearby sighting is evidence
-// for an encounter theme, never proof that the species is native.
-import {G} from '../core.js';
-const themes={
-  Mammalia:[
-    [/squirrel|chipmunk/i,'squirrelhen'],
-    [/rabbit|hare|cottontail/i,'bunhen'],
-    [/badger|porcupine|hedgehog/i,'quillbrock'],
-    [/deer|elk|moose/i,'plumebuck'],
-    [/marten|weasel|ferret/i,'kitemarten'],
-    [/coyote|fox\b|wolf\b|jackal/i,null,'rimefang_stalker'],
-    [/gopher|mole\b|meerkat/i,'meermole'],
-    [/caribou|reindeer/i,'huskibou'],
-  ],
-  Aves:[
-    [/heron|egret|stilt|crane|ibis|stork/i,'ringstilt','tottereed'],
-    [/quail|grouse|pheasant|partridge/i,'quaglet','flintpeck'],
-    [/owl\b/i,'hushfin'],
-    [/puffin|auk\b/i,'puffermine'],
-    [/hawk|kite\b|falcon|eagle/i,null,'ashkite'],
-    [/woodpecker|flicker/i,'tapanda','flintpeck'],
-    [/sparrow|finch|robin|crow|jay\b|pigeon|dove|blackbird|starling|magpie|junco|towhee|bluebird|chickadee|wren|warbler/i,'quaglet','flintpeck'],
-    [/chicken|junglefowl/i,'chicken'],
-  ],
-  Insecta:[[/moth|butterfly|monarch|swallowtail|painted lady|skipper/i,'mothkit']],
-};
+import * as T from 'three';
+import {hash2,makeRng} from '../core.js';
+import {compactGraphics} from '../quality/index.js';
+import {batch} from './campusWildlife.js';
+import {wildlifeModel,wildlifeMotion,wildlifeSpecies} from './wildlifeModels.js';
 
-export function fauna(roads,ground,origin,blocked){
-  const flock=[];
-  let foe=null,encounter=null,attempt=0;
-  function cleanup(x,z,reset=false){
-    for(let i=flock.length-1;i>=0;i--){
-      const a=flock[i];
-      if(a.held||(!reset&&Math.hypot(x-a.x,z-a.z)<90))continue;
-      if(a.e)G.sys.enemies?.despawn(a.e);
-      G.sys.wildlife?.dismiss(a);
-      flock.splice(i,1);
+const turn=Math.PI*2;
+function smooth(k){
+  k=Math.min(1,Math.max(0,k));return k*k*(3-2*k);
+}
+
+// The parent is already positioned at the district origin. These are
+// local ambient animals, separate from the combat and summon registries.
+export function fauna(roads,ground,origin,blocked,root){
+  const pose=new T.Object3D(),pools=new Map(),limit=compactGraphics?2:3;
+  let now=0,nearest=null,best=0;
+  function reset(){
+    for(const p of pools.values())p.batch.dispose();
+    pools.clear();nearest=null;
+  }
+  function occupied(x,z){
+    for(const p of pools.values())for(const q of p.rows)
+      if((x-q.x)**2+(z-q.z)**2<7*7)return true;
+    return false;
+  }
+  function clear(x,z){
+    const surface=roads.surface(x,z);
+    return surface!=='water'&&surface!=='hard'&&surface!=='snow'&&surface!=='court'&&
+      !blocked(x,z)&&roads.clearSite(x,z,.51);
+  }
+  function settle(p,x,z){
+    // Stable small home ranges on a jittered grid. Test both ends before
+    // choosing a range, never inside the animation loop. Keep living sites
+    // longer than the initial search radius to avoid swapping at the edge.
+    const i=Math.floor(x/17),j=Math.floor(z/17);
+    let attempts=0;
+    for(let n=0;n<25&&p.rows.length<limit&&attempts<4;n++){
+      const k=(n+p.cursor)%25,a=i+k%5-2,b=j+Math.floor(k/5)-2;
+      const u=(a+.13+.74*hash2(a,b,281))*17,v=(b+.13+.74*hash2(a,b,987))*17;
+      const d=(x-u)**2+(z-v)**2;
+      if(d<64||d>35*35||occupied(u,v))continue;
+      attempts++;
+      const rng=makeRng(Math.floor(hash2(a,b,317)*4294967296));
+      const yaw=rng()*turn,dx=Math.sin(yaw),dz=Math.cos(yaw);
+      const reach=p.def.kind==='bird'?.84:1.31;
+      if(!clear(u,v)||!clear(u+reach*dx,v+reach*dz)||!clear(u-reach*dx,v-reach*dz))continue;
+      p.rows.push({x:u,z:v,dx,dz,yaw,reach,start:now,time:rng()*17,rate:rng.range(.86,1.13),
+        scale:rng.range(.92,1.1)*p.def.size,name:p.name});
     }
-    if(foe&&(reset||foe.removed||Math.hypot(x-foe.x,z-foe.z)>115)){
-      G.sys.enemies?.despawn(foe);foe=null;
+    p.cursor=(p.cursor+7)%25;
+  }
+  function update(x,z,animals){
+    if(!root)return;
+    for(const group of ['Aves','Insecta','Mammalia']){
+      // The query supplies nearby native sightings in observation order.
+      // Use the most frequently observed taxon for which a model exists.
+      const t=animals.get(group)?.find(t=>wildlifeSpecies(group,t));
+      let p=pools.get(group);
+      if(p&&p.taxon!==t?.name){
+        p.batch.dispose();pools.delete(group);p=null;
+      }
+      if(!t)continue;
+      if(!p){
+        const def=wildlifeSpecies(group,t);
+        p={def,taxon:t.name,name:t.preferred_common_name,cursor:group.length,rows:[],
+          batch:batch(root,t.preferred_common_name,()=>wildlifeModel(def),limit,
+            def.kind==='squirrel'?undefined:wildlifeMotion)};
+        pools.set(group,p);
+      }
+      const changed=p.generation!==roads.generation;
+      p.rows=p.rows.filter(q=>(q.x-x)**2+(q.z-z)**2<46*46&&(!changed||clear(q.x,q.z)));
+      p.generation=roads.generation;
+      if(p.rows.length<limit)settle(p,x,z);
     }
   }
-  function update(x,z,animals,seed){
-    cleanup(x+origin.x,z+origin.z);
-    if(!animals.size||roads.pending||!G.sys.wildlife)return;
-    const wild=new Map(),enemies=new Set();
-    for(const [group,rules] of Object.entries(themes)){
-      for(const t of animals.get(group)||[]){
-        if(t.introduced)continue;
-        const match=rules.find(([re])=>re.test(t.preferred_common_name));
-        if(match?.[1])wild.set(match[1],t.preferred_common_name);
-        if(match?.[2])enemies.add(match[2]);
+  function animate(x,z,time){
+    now=time;nearest=null;best=11*11;
+    for(const p of pools.values()){
+      const kind=p.def.kind;
+      for(const q of p.rows){
+        const d=Math.hypot(q.x-x,q.z-z),s=q.scale*smooth((39-d)/8)*smooth((time-q.start)*1.5);
+        if(s<.01)continue;
+        const t=q.time+time*q.rate;
+        let a,b,y,yaw,roll=0,swish,beat,dip,run;
+        if(kind==='butterfly'){
+          const theta=t*1.34;
+          a=q.x+q.dx*Math.cos(theta)*q.reach+q.dz*.4*Math.sin(theta*2);
+          b=q.z+q.dz*Math.cos(theta)*q.reach-q.dx*.4*Math.sin(theta*2);
+          y=ground(a,b)+.81+.28*Math.cos(t*2.7)+.064*Math.sin(t*7);
+          yaw=q.yaw+Math.atan2(.8*Math.cos(2*theta),-q.reach*Math.sin(theta));
+          roll=.34*Math.cos(theta);
+          swish=.47+.86*Math.sin(t*32);beat=dip=run=0;
+        }else{
+          const bird=kind==='bird',rabbit=kind==='rabbit',phase=t%12;
+          const go=smooth((phase-.48)*.72),back=smooth((phase-6.48)*.72);
+          const distance=q.reach*(2*(go-back)-1);
+          const step=Math.max(Math.sin(Math.PI*go),Math.sin(Math.PI*back));
+          const hops=Math.abs(Math.sin(t*(bird?12:rabbit?7.6:10)))*step;
+          a=q.x+q.dx*distance;b=q.z+q.dz*distance;
+          y=ground(a,b)+s*(.009+hops*(bird?.08:rabbit?.17:.07));
+          yaw=q.yaw+Math.PI*(smooth(phase-5)+smooth(phase-11))+.08*Math.sin(t*2);
+          dip=(1-step)*smooth((Math.sin(t*(bird?4.8:2.6))+.14)*1.4);
+          swish=.27*Math.sin(t*2.1)+.083*Math.sin(t*5.2);
+          beat=bird||rabbit?hops:Math.sin(t*20)*step;
+          run=rabbit?.16*Math.sin(t*3.7)-.19*step:step;
+        }
+        pose.position.set(a,y,b);pose.rotation.set(0,yaw,roll,'YXZ');pose.scale.setScalar(s);
+        p.batch.show(pose,swish,beat,dip,run);
+        const r=(a-x)**2+(b-z)**2;
+        if(r<best){
+          best=r;nearest=q;q.labelX=a;q.labelZ=b;
+          q.labelY=y+.15+s*(kind==='butterfly'?.09:kind==='bird'?.29:.6);
+        }
       }
+      p.batch.flush();
     }
-    const hostile=(!wild.size||flock.length>0)&&enemies.size&&!foe&&!G.combat.inCombat&&(!encounter||Math.hypot(encounter.x-x,encounter.z-z)>95);
-    if(!hostile&&(!wild.size||flock.length>=4))return;
-    // Sample one site per pulse near a mapped route, away from the player.
-    const angle=(seed%628)*.01+(attempt++)*2.4;
-    const distance=hostile?42:12+(seed+attempt)%14;
-    const u=x+Math.cos(angle)*distance,v=z+Math.sin(angle)*distance;
-    if(!roads.nearestRoad(u,v,23)||blocked(u,v))return;
-    const y=ground(u,v);
-    for(const [dx,dz] of [[2,0],[-2,0],[0,2],[0,-2]]){
-      if(blocked(u+dx,v+dz)||Math.abs(ground(u+dx,v+dz)-y)>1.3)return;
-    }
-    const wx=u+origin.x,wz=v+origin.z;
-    if(hostile){
-      foe=G.sys.enemies?.spawnAt([...enemies][seed%enemies.size],wx,wz,1,{group:'summon'});
-      if(foe)encounter={x,z};
-    }else{
-      const fresh=[...wild.keys()].filter(id=>!flock.some(a=>a.k.id===id));
-      const choices=fresh.length?fresh:[...wild.keys()];
-      const a=G.sys.wildlife.bring(choices[(seed+attempt)%choices.length],wx,wz,{roam:3,baby:flock.length===3});
-      if(a){
-        a.name=a.k.name+' · '+wild.get(a.k.id);
-        flock.push(a);
-      }
-    }
+    return nearest;
   }
-  return {update,reset(){cleanup(0,0,true);encounter=null;attempt=0}};
+  return {update,animate,reset};
 }

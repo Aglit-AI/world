@@ -1602,6 +1602,7 @@ function hasStatus(id) { const s = G.partyFx.statuses[id]; return !!s && !(s.t <
 function setBase(b) {
   if (S.base === b) return;
   if (S.base === 'glide') S.active?.flap?.(0, 'ground');
+  if (b !== 'air') S.launched = false;
   S.base = b; S.baseT = 0;
 }
 function refreshLabel() {
@@ -1799,6 +1800,25 @@ function doJump() {
   setBase('air');
   emit('player:jump', EV_NONE);
   if (S.active) setAnim(S.active, 'jump', { restart: true });
+}
+/** A slime cannon gives a full arc even after releasing the interact button. */
+export function launch(yaw, barrel) {
+  if (G.mode !== 'play' || !P.grounded || P.deck || P.seat || P.ride || P.climb?.on || S.dead || S.stunned) return false;
+  dropAction(true);
+  const ux = Math.sin(yaw), uz = Math.cos(yaw);
+  P.pos.x = barrel.x + ux * .66;
+  P.pos.y = barrel.y + 1.66;
+  P.pos.z = barrel.z + uz * .66;
+  doJump();
+  S.jumped = false;
+  S.launched = true;
+  P.yaw = G.cam.yaw = yaw;
+  P.vel.x = 22 * ux;
+  P.vel.y = 37;
+  P.vel.z = 22 * uz;
+  G.sys.fx?.spawn('ring', { ...P.pos, radius: 2.4, color: '#74dfff', dur: .4 });
+  G.sys.fx?.spawn('aura', { follow: P, element: 'tide', dur: .95, count: 12 });
+  return true;
 }
 function leaveGround() {
   P.grounded = false; P.airTime = 0; P.fallStart = P.pos.y;
@@ -2055,7 +2075,7 @@ function stepAir(dt, act) {
       if (act.jumpHeld && v.y < 0 && !S.holdLatch) S.fallHoldT += dt; else S.fallHoldT = 0;
       const press = act.jump && S.coyoteT <= 0 && P.airTime > 0.1 && above > 0.8;
       const hold = S.fallHoldT >= 0.25 && above > 2.0;
-      if ((press || hold) && canGlide()) { startGlide(); stepGlide(dt, NO_INTENT); return; }
+      if ((press || hold || (S.launched && v.y <= 0 && above > 2)) && canGlide()) { startGlide(); stepGlide(dt, NO_INTENT); return; }
       if (act.attack && above >= C.PLUNGE_MIN_HEIGHT) {
         setBase('plunge'); plunge = true;
         S.sliding = false;
@@ -2069,7 +2089,7 @@ function stepAir(dt, act) {
   else v.y -= C.GRAVITY * (v.y > 0 && S.jumped && !act.jumpHeld ? 2.2 : 1) * dt;
   if (v.y < -C.TERMINAL_FALL) v.y = -C.TERMINAL_FALL;
   // air control
-  if (!plunge && !S.sliding) {
+  if (!plunge && !S.sliding && !S.launched) {
     if (wishMag > 0.01) {
       const cur = Math.hypot(v.x, v.z);
       const maxSp = Math.max(C.WALK_SPEED * S.moveMul, Math.min(cur, C.SPRINT_SPEED * 1.15));
@@ -2079,6 +2099,9 @@ function stepAir(dt, act) {
   }
   resolveXZ(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
   const nx = _mv.x, nz = _mv.z, ny = p.y + v.y * dt;
+  if (!plunge && v.y < 0 && G.sys.real?.catchCar(nx,nz,p.y,ny)) {
+    setBase('ground'); P.fallStart = p.y; P.airTime = 0; return;
+  }
   const gh = floorOf(nx, nz, p.y);   // carry/: crate tops (TEAMS.md)
   if (gh < -C.SWIM_DEPTH && ny <= FLOAT_Y) {             // into deep water
     const sp = -v.y;
@@ -2352,6 +2375,10 @@ export function update(dt) {
   }
 
   // --- physics
+  if (P.deck?.car && act.jump) {
+    P.deck.dismount();
+    doJump();
+  }
   if (P.deck) { const q = P.deck; p.x = q.x; p.y = q.y; p.z = q.z; v.x = v.y = v.z = 0; P.yaw = q.yaw; S.jumpBufT = 0; P.fallStart = p.y; if (S.base !== 'ground') { dropAction(true); setBase('ground'); } }   // aboard a skiff (sea/)
   else if (P.climb && P.climb.step(dt, act, S, wishX, wishZ, wishMag)) { /* over a wall: climb/ */ }
   else if (P.seat?.bench) {
@@ -2740,7 +2767,7 @@ function onGameStart() {
   const p = P.pos, gh = heightAt(p.x, p.z), deep = gh < -C.SWIM_DEPTH;
   p.y = deep ? FLOAT_Y : gh;
   P.grounded = !deep; P.fallStart = p.y;
-  S.base = deep ? 'swim' : 'ground'; S.baseT = 0;
+  S.launched = false; S.base = deep ? 'swim' : 'ground'; S.baseT = 0;
   if (S.scene) {
     const h = showHero(P.heroId);
     setFace(h, 'neutral');

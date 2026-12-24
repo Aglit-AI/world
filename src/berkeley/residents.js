@@ -1,14 +1,11 @@
-// Each neighbourhood borrows the actual Dream Land cast. Their usual
+// Only the regular market extras take street posts. Their usual
 // animation budget, dialogue, hit reactions and near/far limits still apply.
 import {G,hashStr} from '../core.js';
 import {DIALOGUES} from '../data.js';
-import {FOUNDERS,MARKET_NAMES} from '../earth/residents.js';
+import {MARKET_NAMES} from '../earth/residents.js';
 import {compactGraphics} from '../quality/index.js';
 
-const travellers=Object.keys({...FOUNDERS,...MARKET_NAMES}).sort();
-// At Berkeley these eleven already have permanent campus posts.
-const hosts=['elder_wick','brindle','brannoc','rachel','doctor','pella','orrin','juno','ilse','fenwick','hesper'];
-const cast=hosts.concat(travellers);
+const roster=Object.keys(MARKET_NAMES).sort();
 const compass=['north','northeast','east','southeast','south','southwest','west','northwest'];
 const limit=compactGraphics?11:17;
 
@@ -76,8 +73,8 @@ export function residents(frame,roads,ground,origin,blocked,locals){
       const yaw=Math.atan2(site.nx,site.nz)-Math.sign(along)*.45;
       post.npc=npc;post.x=x;post.z=z;
       post.saved={x:npc.x,y:npc.y,z:npc.z,yaw:npc.yaw,def:npc.def,use:npc._it.use};
-      npc.def={...npc.def,yaw,barks:null};
-      if(!npc.def.shop)npc._it.use=()=>talk(post);
+      npc.def={...npc.def,yaw,barks:null,localGuide:site};
+      npc._it.use=()=>talk(post);
       position(npc,wx,y,wz,yaw);
       occupied.set(post.key,post);
       return true;
@@ -105,6 +102,8 @@ export function residents(frame,roads,ground,origin,blocked,locals){
     const cells=new Map();
     roads.posts(x,z,116,site=>{
       const post=address(frame,site);
+      // The campus has its own students, with authored routines.
+      if(frame.home&&site.x>-455&&site.x<285&&site.z>-435&&site.z<245)return;
       if(occupied.has(post.key))return;
       // Low density blocks have fewer occupied pavements. Public venues
       // always participate, even in a hamlet with a single building.
@@ -113,7 +112,6 @@ export function residents(frame,roads,ground,origin,blocked,locals){
       if(!options)cells.set(post.key,[post]);
       else options.push(post);
     });
-    const roster=frame.home?travellers:cast;
     const available=new Map(G.npcs.map(n=>[n.id,n]));
     const distance=p=>(x-p.site.x)**2+(z-p.site.z)**2;
     const options=[...cells.values()];
@@ -124,7 +122,7 @@ export function residents(frame,roads,ground,origin,blocked,locals){
       // another face for the same address when the camera turns.
       const id=roster[hashStr(cell[0].key)%roster.length];
       const npc=available.get(id);
-      if(!npc?.visible||!npc._it||npc.down||used.has(id))continue;
+      if(!npc?.visible||npc.def.name!==MARKET_NAMES[id]||!npc._it||npc.down||used.has(id))continue;
       for(let i=0;i<Math.min(cell.length,3);i++)if(place(cell[i],npc)){used.add(id);break}
     }
   }

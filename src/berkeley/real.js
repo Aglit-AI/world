@@ -1,3 +1,6 @@
+import {parks} from './parks.js';
+import {students} from './students.js';
+import {encounters} from './encounters.js';
 import {residents} from './residents.js';
 import {starlight} from './starlight.js';
 import {landforms} from './landforms.js';
@@ -52,6 +55,7 @@ async function build(coordinates){
     }while(performance.now()<until);
     frame.reset();
   }
+  points.push(['Eucalyptus Grove',-547,68],['Memorial Glade',-148,-110]);
   const mapped=list.filter(b=>b.name).map(b=>[b.name,b.x,b.z]).concat(points);
   const toLocal=()=>[G.player.pos.x-origin.x,G.player.pos.z-origin.z];
   const visits=arrivals(frame,roads,list,points,(name,subtitle,update)=>emit(update?'area:subtitle':'area:entered',{id:'real_destination',name,subtitle,first:true}));
@@ -77,6 +81,10 @@ async function build(coordinates){
   const spawn=nearby(12,16);
   let far,base,lawn,lawnVisible,adventureWetness,previous;
   function travel(x,z){
+    if(x===spawn[0]&&z===spawn[1]){
+      G.sys.player.teleport(origin.x+x,origin.z+z,Math.atan2(-x,-z));
+      return;
+    }
     // Approach mapped landmarks from the outside and face the wall.
     const target=list.find(b=>Math.hypot(x-b.x,z-b.z)<1);
     if(target){
@@ -101,7 +109,10 @@ async function build(coordinates){
     G.sys.player.teleport(origin.x+a,origin.z+b,Math.atan2(x-a,z-b));
   }
   const transport=transit(frame,roads,origin,ground,blocked);
-  const locals=neighborhood(frame,roads,ground,origin,blocked);
+  const locals=neighborhood(frame,roads,ground,origin,blocked,false,list,root);
+  const campusCast=students(ground,origin,district.slacklines,root);
+  const parkLife=parks(root,frame,roads,ground,origin,blocked);
+  const camps=encounters(root,frame,roads,ground,origin,blocked);
   const residentsHere=residents(frame,roads,ground,origin,blocked,locals);
   let landing,saveKey,returnPoint,nextSave=0,lastPosition='';
   function remember(){
@@ -150,7 +161,7 @@ async function build(coordinates){
   }
   function reset(){
     if(G.sys.real===api)G.env.wetness=0;
-    visits.reset();residentsHere.reset();scenery.reset();transport.reset();locals.reset();roads.reset();outer.reset();api.climate.reset();landing=null;
+    visits.reset();parkLife.reset();camps.reset();residentsHere.reset();scenery.reset();transport.reset();locals.reset();roads.reset();outer.reset();api.climate.reset();landing=null;
   }
   function home(){frame.reset();reset();travel(...spawn);visits.announce('UC Berkeley',...toLocal());remember()}
   function go(lat,lon,name,exact=false,yaw,region){
@@ -162,6 +173,9 @@ async function build(coordinates){
     }
     const [u,v]=frame.position(lat,lon);
     if(exact&&!blocked(u,v))G.sys.player.teleport(origin.x+u,origin.z+v,yaw);
+    else if(name==='Slime cannon')G.sys.player.teleport(origin.x+u,origin.z+v-1.8,0);
+    else if(frame.home&&campusCast.arrive(name)){} // face the activity from its sideline
+    else if(frame.home&&name==='Eucalyptus Grove')G.sys.player.teleport(origin.x-543,origin.z+65,-1.14);
     else travel(u,v);
     remember();
     const [a,b]=toLocal();
@@ -171,6 +185,7 @@ async function build(coordinates){
   function activate(){
     far=TERRAIN.far;base=G.sys.world;adventureWetness=G.env.wetness;G.env.wetness=0;
     G.sys.real=api;
+    campusCast.activate();
     G.sys.climb.addSource(district.climb);
     G.sys.net?.leave();
     TERRAIN.far={...far,
@@ -196,6 +211,7 @@ async function build(coordinates){
     try{remember()}finally{
       window.removeEventListener('pagehide',remember);
       document.removeEventListener('visibilitychange',onHidden);
+      campusCast.deactivate();
       G.sys.real=null;G.sys.world=base;TERRAIN.far=far;G.env.wetness=adventureWetness;
       const sources=G.sys.climb.solids.sources,i=sources.indexOf(district.climb);
       if(i>=0)sources.splice(i,1);
@@ -206,15 +222,6 @@ async function build(coordinates){
       frame.reset();reset();
     }
   }
-  // Fixed posts are assigned once, before restoring a saved destination.
-  // Their geographic anchors remain searchable after a distant map rebase.
-  const posts=[],landmarks={
-    elder_wick:'The Campanile (Sather Tower)',brindle:'Sather Gate',
-    brannoc:'Hearst Memorial Mining Building',rachel:'Doe Memorial Library',
-    doctor:'Minor Hall',pella:'Caffé Strada',orrin:'Campbell Hall',
-    juno:'Mitchell Monument',ilse:'Sproul Hall',fenwick:'Valley Life Sciences Building',
-    hesper:'C V Starr East Asian Library'
-  };
   function enter(destination,checkpoint){
     returnPoint=checkpoint;
     // game:start rebuilds the interaction list before Real World enters.
@@ -223,26 +230,35 @@ async function build(coordinates){
     G.sys.quests.trackQuest(null);
     // Use the game-created NPCs so talk, shops and quest actions stay native.
     roads.campusLanes=lanes;
-    const placed=[spawn];
-    const around=[...lanes].sort((a,b)=>distance(a,spawn)-distance(b,spawn));
-    posts.length=0;
-    for(const [id,landmark] of Object.entries(landmarks)){
-      const npc=G.npcs.find(n=>n.id===id),near=mapped.find(([name])=>name===landmark);
-      if(!npc||!near)continue;
-      const point=nearby(near[1],near[2]);
-      placed.push(point);
-      const [a,b]=point,x=a+origin.x,z=b+origin.z,y=ground(a,b)+origin.y;
-      Object.assign(npc,{x,y,z});Object.assign(npc._it,{x,y,z});npc.humanoid?.root.position.set(x,y,z);
-      const arrival=lanes.find(([u,v])=>Math.hypot(a-u,b-v)>2&&Math.hypot(a-u,b-v)<4&&!blocked(u,v))||point;
-      posts.push({name:npc.def.name+' · '+landmark,loc:frame.coords(...arrival)});
+    const lucas=G.npcs.find(n=>n.id==='lucas_npc');
+    if(lucas&&district.lucas){
+      const q=district.lucas,x=origin.x+q.x,y=origin.y+q.y,z=origin.z+q.z;
+      Object.assign(lucas,{x,y,z,yaw:q.yaw,marker:null});
+      Object.assign(lucas._it,{x,y,z});
+      lucas.def={...lucas.def,yaw:q.yaw,barks:['There goes the band again.','I think that squirrel has been watching us, too.'],
+        routine:{move(){},animate(h,dt){
+          h.root.position.set(x,y,z);h.root.rotation.y=q.yaw;
+          h.seatH=.56/h.root.scale.y;
+          if(h.anim!=='sit')h.setAnim('sit');
+          h.lookYaw=Math.sin(G.time.playSec*.58)*.55;
+          h.update(dt,0);
+        }}};
     }
-    const camp=around.find(p=>distance(p,spawn)>48&&placed.every(q=>distance(p,q)>18)&&!blocked(...p));
-    if(camp)G.sys.enemies.spawnAt('gloomkin_scrapper',camp[0]+origin.x,camp[1]+origin.z,1);
+    const rachel=G.npcs.find(n=>n.id==='rachel');
+    if(rachel){
+      const x=origin.x-154.8,z=origin.z-56,y=ground(-154.8,-56)+origin.y;
+      rachel.def={...rachel.def,yaw:-2.85,localGuide:true};
+      Object.assign(rachel,{x,y,z,yaw:rachel.def.yaw});
+      Object.assign(rachel._it,{x,y,z});
+      rachel.humanoid?.root.position.set(x,y,z);
+    }
     if(!restore(destination)){
       visits.announce('UC Berkeley',...toLocal());
     }
     update();
   }
+  const animalTag={name:"Fox squirrel"},treeTag={};
+  let scanTrees=0;
   const eye={position:new T.Vector3()};
   function update(){
     const [x,z]=toLocal();
@@ -255,10 +271,32 @@ async function build(coordinates){
     outer.follow(x,z);roads.follow(x,z,outer.revision);
     district.lighting.follow(district.city,x,z,roads.generation,G.env.night);
     scenery.follow(x,z,outer.revision);
+    locals.follow(x,z);
+    const squirrel=district.wildlife(x,z,G.time.now)||locals.animal;
+    api.animal=squirrel?animalTag:null;
+    if(squirrel) {
+      animalTag.name=squirrel.name||'Fox squirrel';
+      animalTag.x=squirrel.labelX+origin.x;animalTag.y=squirrel.labelY+origin.y;animalTag.z=squirrel.labelZ+origin.z;
+    }
+    if(G.time.now>=scanTrees){
+      scanTrees=G.time.now+.19;
+      let best=6.5**2;
+      api.tree=null;
+      const p=G.player.pos;
+      district.climb.near(p.x,p.z,6.5,q=>{
+        if(!q.tree||p.y>q.top+2)return;
+        const d=(q.x-p.x)**2+(q.z-p.z)**2;
+        if(d>=best)return;
+        best=d;api.tree=treeTag;
+        treeTag.x=q.x;treeTag.y=Math.max(q.base+1.53,p.y+.48);treeTag.z=q.z;treeTag.name=q.tree;
+      });
+    }
     transport.follow(x,z);
     if(transport.riding||G.player.seat?.bench)landing=null;
-    locals.follow(x,z);
     residentsHere.follow(x,z);
+    parkLife.follow(x,z);
+    camps.follow(x,z);
+    campusCast.follow(x,z);
     if(G.mode==='play')visits.follow(x,z);
     if(landing){
       if(performance.now()>landing.until||Math.hypot(x-landing.x,z-landing.z)>4)landing=null;
@@ -327,10 +365,11 @@ async function build(coordinates){
   function mini(ctx,S,ppm,yaw){draw(ctx,S,S,ppm,yaw+Math.PI)}
   function map(body,close){
     const names=roads.names().concat(transport.names());
-    if(frame.home)names.push(...mapped.map(([n,x,z])=>[n,x,z,/library|museum|hall|stadium|tower|plaza|theat|park|center/i.test(n)]));
-    for(const post of posts)names.push([post.name,...frame.position(...post.loc),frame.home]);
+    if(frame.home)names.push(...mapped.map(([n,x,z])=>[n,x,z,/library|museum|hall|stadium|tower|grove|plaza|theat|park|center/i.test(n)]));
+    if(frame.home)names.push(...campusCast.names,['Rachel · Doe Memorial Library',-156,-60,true],['Lucas · Campanile wall',-5.2,11.7,true],['Fox squirrels · Campanile lawn',14.2,19,true]);
+    names.push(...camps.names(),...parkLife.names());
     return atlas(body,close,frame,toLocal(),names,go,()=>roads.coverage(...toLocal(),frame.home?list:[]),null,previous);
   }
-  const api={locals,climate:climate(frame),respawn:home,activate,deactivate,enter,remember,update,mini,map,get returnPoint(){return returnPoint}};
+  const api={locals,catchCar:transport.catchCar,climate:climate(frame),respawn:home,activate,deactivate,enter,remember,update,mini,map,get returnPoint(){return returnPoint}};
   return api;
 }

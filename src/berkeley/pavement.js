@@ -1,4 +1,5 @@
 import {markings,roadPaint} from './markings.js';
+import {wallDetail} from './wallDetail.js';
 // Split at exactly the same grid lines and diagonals as terrain.height.
 // This keeps even narrow markings on the ground as a street crests a hill.
 export function pave(poly,lift,tint,ground,tri,axis=0,step=10){
@@ -296,11 +297,16 @@ export function pavementMaterial(T){
     const grain=4*Math.sin(a*2+Math.sin(3*b))+3*Math.sin(7*b+Math.cos(a*5));
     const stone=128+grain+(fleck<14?-23:fleck>243?22:(fleck-128)*.1);
     const clay=126+firing+grain*.8+(fleck-128)*.07;
-    pixels[i]=v<2?74:v<4?162:u===0?89:clay-16*roll+v*.26+(v>29&&fleck<58?-21:0);
+    pixels[i]=v<2?68:v<4?177:u===0?83:clay-22*roll+v*.34+(v>28&&fleck<58?-21:0);
     const seam=x%64,lap=y%128;
-    pixels[i+1]=seam<2||lap<2?91:seam<4||lap===2?151:128+grain+(fleck-128)*.06;
-    pixels[i+2]=y%128===0?83:y%128===1?154:stone;
-    pixels[i+3]=(x+(y>>6)*64)%128===0||y%64===0?93:stone;
+    const sheet=(x>>6)+4*(y>>7);
+    pixels[i+1]=seam<2||lap<2?81:seam<4||lap===2?165:
+      130+grain+((sheet*13)%9-4)*2+(fleck-128)*.09;
+    pixels[i+2]=y%128===0?80:y%128===1?158:stone;
+    const course=y>>5,joint=(x+(course%2)*32)&255,j=joint%64,k=y%32;
+    const block=(((joint>>6)*7+course*11+course*course)%13)-6;
+    pixels[i+3]=j===0||k===0?81+fleck*.034:j===1||k===1?155:
+      stone+block*1.65+(j===63||k===31?-10:1);
   }
   const surface=new T.DataTexture(pixels,256,256,T.RGBAFormat);
   surface.wrapS=surface.wrapT=T.RepeatWrapping;surface.generateMipmaps=true;
@@ -323,7 +329,12 @@ export function pavementMaterial(T){
       else if(${matches('#968e8b','#9c896f','#97999e')})pavingKind=3.0;
       else if(${matches('#6d9e58','#76aa60','#559468','#5e9e6e','#457f91','#508fa3','#b65442','#c45f47')})pavingKind=1.0;
       pavingDetail=vec3(position.xz/6.4,pavingKind);
-      if(roofFace>3.5){
+      if(roofFace>4.5){
+        vec2 along=vec2(normal.z,-normal.x);
+        vec2 span=roofFace<5.5?vec2(4.6):roofFace<6.5?vec2(2.58,1.92):
+          roofFace<7.5?vec2(5.6,5.6):vec2(4.8,3.12);
+        pavingDetail=vec3(vec2(dot(position.xz,along),position.y)/span,4.+roofFace);
+      }else if(roofFace>3.5){
         // One oblique projection keeps mineral bands continuous from a
         // boulder's side to its crown, using the same packed stone grain.
         pavingDetail=vec3((position.x+.43*position.z)/2.7,
@@ -342,9 +353,14 @@ export function pavementMaterial(T){
     `);
     shader.uniforms.pavingMap={value:map};
     shader.uniforms.roofMap={value:surface};
-    shader.fragmentShader=varying+'uniform sampler2D roofMap,pavingMap;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.uniforms.wallMap={value:wallDetail()};
+    shader.fragmentShader=varying+'uniform sampler2D roofMap,pavingMap,wallMap;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
-      if(pavingDetail.z>7.5){
+      if(pavingDetail.z>8.5){
+        vec4 skin=texture2D(wallMap,pavingDetail.xy);
+        float detail=pavingDetail.z<9.5?skin.r:pavingDetail.z<10.5?skin.g:pavingDetail.z<11.5?skin.b:skin.a;
+        diffuseColor.rgb*=1.+(detail-.5)*2.23;
+      }else if(pavingDetail.z>7.5){
         vec4 flecks=texture2D(roofMap,pavingDetail.xy);
         float noise=texture2D(pavingMap,pavingDetail.yx*.47).a-.5;
         float strata=sin(26.*pavingDetail.y+13.*noise+sin(4.*pavingDetail.x));

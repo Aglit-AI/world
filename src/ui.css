@@ -1258,7 +1258,8 @@ html { overscroll-behavior: none; }
 .atlas-pin {position:absolute;width:21px;height:21px;transform:translate(-50%,-50%) rotate(45deg);border:3px solid #fff7da;border-radius:5px;background:#107c88;box-shadow:0 0 0 2px #243049,2px 3px 7px #24304955}
 .atlas button.atlas-pin {cursor:pointer;pointer-events:auto}
 .atlas-pin.player {background:#294bbc;border-radius:50%;z-index:2;width:16px;height:16px}
-.atlas-pin.chosen,.atlas-pin:hover {background:#d85447;z-index:3;width:26px;height:26px}
+.atlas-pin:hover {outline:2px solid #ffe9a3}
+.atlas-pin.chosen {background:#d85447;z-index:3;width:26px;height:26px}
 .atlas-nav {position:absolute;top:12px;left:12px;display:grid;gap:6px}
 .atlas-nav button {cursor:pointer;background:#fff7df;color:#34304d;border:2px solid;border-radius:12px;width:40px;height:40px;font:bold 24px system-ui}
 .atlas-credit {position:absolute;bottom:4px;right:6px;background:#fffdf4;color:#263456;font-size:12px;padding:4px 8px;border-radius:8px}

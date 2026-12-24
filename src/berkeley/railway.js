@@ -328,5 +328,5 @@ export function trains(scene,ground){
   return {update,reset,setRider,get train(){return route?train:null},get heavy(){return heavy},
     get stopped(){return clock<depart},get station(){return station?.name||''},
     get next(){return stop?.name||''},get mode(){return route?.kind},
-    set paused(v){paused=v}};
+    get paused(){return paused},set paused(v){paused=v}};
 }

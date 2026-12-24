@@ -45,7 +45,7 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,quad,put,trunk}){
   }
   if(low||roll<(has('shrub')?.22:.09)){shrub(size*(low?1.3:.95));return}
   if(has('banana')&&accent<(garden?.64:.29)){
-    trunk?.(x,y,z,.22*size,2.65*size);
+    trunk?.(x,y,z,.22*size,2.65*size,'Banana plant');
     stem(0,0,2.65,.29,'#7b9b42');stem(.1,.08,2.47,.17,'#b0bd5c');
     crown(2.5,2.5,.47,8);
     if(roll>.56)for(let i=0;i<4;i++){
@@ -57,7 +57,7 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,quad,put,trunk}){
   if((has('palm')||has('fanPalm')||has('featherPalm'))&&roll>(grove?.76:.50)){
     const fan=has('fanPalm')?(!has('featherPalm')||n<.5):!has('featherPalm')&&accent>.63;
     const h=4.8+accent*3+(fan?1.6:0);
-    trunk?.(x,y,z,.21*size,h*size);
+    trunk?.(x,y,z,.21*size,h*size,fan?'Fan palm':'Feather palm');
     // Flared roots, taper and a collar of old leaf bases. Keep the trunk
     // centered over its climb cylinder even where the crown leans outward.
     let ring;
@@ -107,7 +107,7 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,quad,put,trunk}){
   }
   if(has('bamboo')&&roll<.53){
     // Treat the tightly packed canes as one grip to avoid conflicting pushes.
-    trunk?.(x,y,z,.43*size,5.05*size);
+    trunk?.(x,y,z,.43*size,5.05*size,'Bamboo');
     for(let i=0;i<3;i++){
       const a=yaw+2.1*i,h=3.65+1.4*i;
       const u=Math.cos(a)*.38,v=Math.sin(a)*.38;

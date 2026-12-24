@@ -1,3 +1,4 @@
+import {waterDetail} from './waterDetail.js';
 import * as T from 'three';
 
 // Draw the schools through the water surface rather than putting a second
@@ -131,13 +132,13 @@ export function waterLife(){
       previous.call(this,shader,renderer);
       Object.assign(shader.uniforms,{
         waterArea:{value:area},waterFocus:{value:focus},waterMask:{value:mask},fishShape:{value:fish},
-        waterTime:clock,hasWater:visible,schools:{value:anchors},swimmers:{value:positions}
+        waterTime:clock,waterTile:{value:waterDetail()},hasWater:visible,schools:{value:anchors},swimmers:{value:positions}
       });
       shader.vertexShader='uniform vec4 waterArea; varying vec2 bankPosition;\n'+
         shader.vertexShader.replace('#include <begin_vertex>',
           '#include <begin_vertex>\n bankPosition=position.xz+waterArea.xy;');
       shader.fragmentShader=`
-        uniform sampler2D waterMask,fishShape;
+        uniform sampler2D waterMask,fishShape,waterTile;
         uniform vec4 waterArea,swimmers[${shoals*perSchool}];
         uniform float waterTime,hasWater;
         uniform vec2 waterFocus;
@@ -162,11 +163,11 @@ export function waterLife(){
             if(coverage>0.){
               float depth=max(0.,shore)*.047;
               vec2 flow=bankPosition+waterArea.zw;
-              float ripple=sin(dot(flow,vec2(.87,3.9))+waterTime*1.4+.85*sin(flow.x*1.97-waterTime*.84));
-              float wave=sin(dot(flow,vec2(-1.44,2.66))-waterTime*1.17);
+              vec4 tide=texture2D(waterTile,flow*.113-vec2(waterTime*.03125,0.));
+              float ripple=2.*tide.r-1., wave=2.*tide.g-1.;
               float shallow=1.-smoothstep(.025,.68,depth+.017*ripple);
               vec3 pool=mix(vec3(.028,.239,.439),vec3(.105,.54,.578),shallow);
-              pool*=1.+.091*ripple+.062*wave;
+              pool*=1.+.095*ripple+.078*wave+shallow*(.094*tide.b+.12*(tide.a-.5));
               float swell=sin(48.*depth+1.24*waterTime+.48*wave+.26*ripple);
               float lace=smoothstep(.68,.97,swell)*(1.-smoothstep(.05,.29,depth));
               for(int group=0;group<${shoals};group++){

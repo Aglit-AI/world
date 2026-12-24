@@ -4,9 +4,9 @@
 export const RACHEL_LINE = 'WHAT ARE THOSE!!!';
 export const RACHEL = {
   id: 'rachel', name: 'Rachel', title: 'Keeper of Maps, Tides and Old Stones', x: 0.5, z: 253, yaw: -1.45, showWhen: null,
-  model: { height: 1.66, headScale: 1.08, build: 'slim', skin: '#b67a55',
+  model: { height: 1.57, headScale: 1.08, build: 'slim', skin: '#f9d7c5',
     hair: { color: '#43283a', shade: '#28182c', style: 'bun', length: 0.4 }, eyes: { color: '#a5622a', style: 'round', brow: 'arched' }, mouth: 'smile',
-    outfit: { style: 'coat', top: '#23737a', trim: '#f4e4bc', bottom: '#5b4636', boots: '#6e4632', gloves: '#b67a55', accent: '#f2734e' },
+    outfit: { style: 'coat', top: '#23737a', trim: '#f4e4bc', bottom: '#5b4636', boots: '#6e4632', gloves: '#f9d7c5', accent: '#f2734e' },
     extras: [], weapon: null },
   talk: [{ when: null, dialogue: 'rachel_idle' }],
   services: [],

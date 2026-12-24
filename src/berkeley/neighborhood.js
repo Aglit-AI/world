@@ -1,3 +1,4 @@
+import {buildingStory} from './guide.js';
 // Every query describes the simulated location, never the device's location.
 // Keep observations aggregated and never copy observation photos or audio.
 import {G} from '../core.js';
@@ -35,10 +36,10 @@ async function call(kind){
   }catch{buffers.delete(kind)}
 }
 const hash=text=>{let n=17;for(const char of text)n=Math.imul(n,31)+char.charCodeAt(0)|0;return n>>>0};
-export function neighborhood(frame,roads,ground,origin,blocked,preview=false){
-  let next=0,queryAt=0,callAt=0,last='',seed=0,source=null;
-  const facts=[],animals=new Map(),wildlife=preview?null:fauna(roads,ground,origin,blocked);
-  let request,failed=false;
+export function neighborhood(frame,roads,ground,origin,blocked,preview=false,buildings=[],root){
+  let next=0,queryAt=0,callAt=0,last='',source=null;
+  const facts=[],animals=new Map(),wildlife=preview?null:fauna(roads,ground,origin,blocked,root);
+  let animal,request,failed=false;
   async function read(url,signal){
     const r=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'});
     if(!r.ok)throw Error();
@@ -58,12 +59,12 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false){
     request?.abort();request=new AbortController();
     const {signal}=request;facts.length=0;animals.clear();roads.planting(new Set());
     const wiki=new URL('https://en.wikipedia.org/w/api.php');
-    wiki.search=new URLSearchParams({origin:'*',action:'query',generator:'geosearch',ggscoord:key.replace(',','|'),ggsradius:2200,ggslimit:8,prop:'extracts',exintro:1,explaintext:1,exsentences:1,exlimit:8,format:'json',formatversion:2});
+    wiki.search=new URLSearchParams({origin:'*',action:'query',generator:'geosearch',ggscoord:key.replace(',','|'),ggsradius:2200,ggslimit:8,prop:'extracts|coordinates',exintro:1,explaintext:1,exsentences:1,exlimit:8,format:'json',formatversion:2});
     if(!preview)read(wiki,signal).then(data=>{
       if(signal.aborted)return;
       for(const p of data.query?.pages||[]){
-        if(!p.extract||p.extract.length>235||p.extract.length<35||!Number.isInteger(p.pageid))continue;
-        facts.push({text:p.extract,title:p.title,url:'https://en.wikipedia.org/?curid='+p.pageid});
+        if(!p.coordinates?.[0]||!p.extract||p.extract.length>235||p.extract.length<35||!Number.isInteger(p.pageid))continue;
+        facts.push({lat:p.coordinates[0].lat,lon:p.coordinates[0].lon,text:p.extract,title:p.title,url:'https://en.wikipedia.org/?curid='+p.pageid});
       }
     }).catch(()=>{});
     const [a,b]=key.split(',');
@@ -97,6 +98,7 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false){
   }
   function follow(x,z){
     const now=performance.now();
+    animal=wildlife?.animate?.(x,z,G.time.playSec);
     if(now<next||!preview&&G.mode!=='play')return;
     next=now+1100;
     const [lat,lon]=frame.coords(x,z);
@@ -109,22 +111,13 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false){
       else if(!daytime&&animals.get('Insecta')?.some(t=>/cricket|katydid/i.test(t.preferred_common_name)))call('cricket');
       callAt=now+26000+Math.random()*38000;
     }
-    const area=lat.toFixed(3)+','+lon.toFixed(3);
-    seed=hash(area);
-
   }
-  let index=0;
   function fact(npc){
     source=null;
-    if(!['elder_wick','rachel','pella','orrin','juno','ilse','fenwick','hesper'].includes(npc.id))return;
-    const options=facts.slice();
-    for(const list of animals.values()){
-      const t=list[(seed+index)%list.length];
-      options.push({text:'People have recorded '+t.preferred_common_name+' ('+t.name+') around here.',title:'iNaturalist observations',url:'https://www.inaturalist.org/taxa/'+t.id});
-    }
-    if(!options.length)return;
-    source=options[(hash(npc.id)+seed+index++)%options.length];
-    return source.text;
+    if(!npc.def?.localGuide&&!npc.def?.routine)return;
+    const story=buildingStory(frame,origin,buildings,facts,npc);
+    if(story?.url)source=story;
+    return story?.text;
   }
-  return {follow,fact,get birds(){return animals.get('Aves')},get source(){return source},reset(){wildlife?.reset();request?.abort();facts.length=0;animals.clear();roads.planting(new Set());last='';next=0;failed=false;queryAt=0}};
+  return {follow,fact,get animal(){return animal},get birds(){return animals.get('Aves')},get source(){return source},reset(){wildlife?.reset();request?.abort();facts.length=0;animals.clear();roads.planting(new Set());last='';next=0;failed=false;queryAt=0}};
 }

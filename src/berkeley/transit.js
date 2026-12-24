@@ -6,6 +6,7 @@ import {G,on,emit} from '../core.js';
 const modes={bus:'Bus',tram:'Tram',rail:'Train',subway:'Metro',ferry:'Ferry'};
 export function transit(frame,roads,origin,ground,blocked){
   const rail=roads.traffic;
+  let carSeat=null;
   let stops=[],request,last,seat,exitRequested=false,side=1,quiet=0;
   const p=G.player,point=new T.Vector3();
   const post={id:'real-train',kind:'train',x:0,y:0,z:0,radius:2.8,
@@ -21,7 +22,32 @@ export function transit(frame,roads,origin,ground,blocked){
     const i=G.interactables.indexOf(post);
     if(i>=0)G.interactables.splice(i,1);
   }
+  function dismount(){
+    if(!carSeat)return;
+    carSeat.car.rider=false;
+    if(p.deck===carSeat)p.deck=null;
+    carSeat=null;
+    quiet=performance.now()+500;
+  }
+  function pinCar(){
+    const car=carSeat.car;
+    if(car.gone||p.deck!==carSeat||p.state==='dead'){dismount();return}
+    carSeat.x=origin.x+car.x;carSeat.y=origin.y+roads.autos.height(car);carSeat.z=origin.z+car.z;
+    carSeat.yaw=Math.atan2(car.ux,car.uz);
+  }
+  function catchCar(x,z,from,to){
+    if(seat||p.deck||p.ride||p.seat||p.climb?.on||performance.now()<quiet)return false;
+    const car=roads.autos.roof(x-origin.x,z-origin.z,from-origin.y,to-origin.y);
+    if(!car)return false;
+    carSeat=p.deck={car,dismount};
+    pinCar();
+    p.pos.x=carSeat.x;p.pos.y=carSeat.y;p.pos.z=carSeat.z;
+    p.vel.x=p.vel.y=p.vel.z=0;
+    say('Riding on the roof · Jump to hop off');
+    return true;
+  }
   function release(){
+    dismount();
     if(seat&&p.deck===seat)p.deck=null;
     if(seat)rail.setRider(false);
     post.enabled=exitRequested=false;seat=null;
@@ -109,6 +135,7 @@ export function transit(frame,roads,origin,ground,blocked){
   }
   let stopped=false;
   function follow(x,z){
+    if(carSeat)pinCar();
     feed(x,z);
     const train=rail.train;
     if(seat&&(!train||p.deck!==seat||p.state==='dead'))release();
@@ -137,5 +164,5 @@ export function transit(frame,roads,origin,ground,blocked){
       post.label=label(a,b);post.enabled=true;
     }
   }
-  return {activate,deactivate,reset,follow,names,get riding(){return !!seat}};
+  return {activate,deactivate,reset,follow,names,catchCar,get riding(){return !!(seat||carSeat)}};
 }

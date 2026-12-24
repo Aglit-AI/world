@@ -1,0 +1,325 @@
+import * as T from 'three';
+import {makeRng} from '../core.js';
+import {compactGraphics} from '../quality/index.js';
+import {channel} from './creeks.js';
+
+// Shared indexed rings for fur, shells, whiskers and fins. Part numbers
+// let one instanced draw articulate every animal of the same shape.
+const tau=2*Math.PI;
+export function sculpt(palette){
+  const v=[],c=[],index=[],joints=[],tint=new T.Color();
+  const tangent=new T.Vector3(),across=new T.Vector3(),up=new T.Vector3();
+  const rng=makeRng(177);
+  function tube(bone,color,rows,n=6,vertical=false){
+    for(let i=0;i<rows.length;i++){
+      const [x,y,z,r,h=r]=rows[i],a=rows[Math.max(i-1,0)],b=rows[Math.min(i+1,rows.length-1)];
+      tangent.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize();
+      if(i===0){
+        const upright=vertical||Math.abs(tangent.x)>.9;
+        across.set(upright?0:1,upright?1:0,0);
+      }
+      up.crossVectors(tangent,across).normalize();across.crossVectors(up,tangent);
+      const first=v.length/3;
+      for(let j=0;j<n;j++){
+        const co=Math.cos(tau*j/n),si=Math.sin(tau*j/n),w=co*r,d=si*h;
+        v.push(x+across.x*w+up.x*d,y+across.y*w+up.y*d,z+across.z*w+up.z*d);
+        const hex=typeof color==='function'?color(co,si,i,j):color;
+        tint.set(palette?.[hex]||hex);
+        tint.multiplyScalar(rng.range(.91,1.08));
+        c.push(tint.r,tint.g,tint.b);joints.push(bone);
+        if(i){
+          const k=first+j,l=first+(j+1)%n;
+          index.push(k-n,l-n,k,l-n,l,k);
+        }
+      }
+    }
+  }
+  function oval(bone,color,x,y,z,w,h=w,d=w,n=7){
+    const rows=[];
+    for(let i=0;i<=5;i++){
+      const a=Math.PI*(i/5-.5);
+      rows.push([x,y,z+d*Math.sin(a),w*Math.cos(a),h*Math.cos(a)]);
+    }
+    tube(bone,color,rows,n);
+  }
+  function finish(){
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(v,3));
+    geo.setAttribute('color',new T.Float32BufferAttribute(c,3));
+    geo.setAttribute('joint',new T.Uint8BufferAttribute(joints,1));
+    geo.setIndex(index);geo.computeVertexNormals();
+    return geo;
+  }
+  return {tube,oval,finish};
+}
+
+export function foxSquirrel(palette){
+  const {tube,oval,finish}=sculpt(palette);
+  const rust='#b66031',honey='#e49c50',cream='#ffe1a7',umber='#6e3925',ink='#241824';
+  const coat=(_,h,i,j)=>h<-.24?cream:h>.45?(i+j)%3?'#945537':'#724130':honey;
+  // Broad plume rolling back over the shoulders, with a dark saddle,
+  // buff fringe, two rows of guard hairs and a pale tuft at the tip.
+  const plume=[[0,.119,-.088,.03],[0,.17,-.196,.046],[0,.226,-.278,.066],
+    [0,.31,-.324,.093],[0,.405,-.318,.105],[0,.487,-.264,.11],
+    [0,.526,-.185,.092],[0,.518,-.106,.066],[0,.477,-.062,.039],[0,.442,-.048,0]];
+  tube(1,(x,y,i,j)=>i>7||y>.7?cream:y<-.65?umber:Math.abs(x)>.92?honey:(i+j)%2?rust:'#bd7950',plume,12);
+  for(let i=2;i<8;i++)for(const k of [-1,1]){
+    const [,y,z,r]=plume[i],next=plume[i+1];
+    tube(1,i%2?'#edb77b':'#84533c',[[k*r*.72,y,z,.026],
+      [k*r*.97,y+.02,z+(next[2]-z)*.48,.019],[k*r*.96,next[1]+.03,next[2],0]],5);
+  }
+  oval(0,coat,0,.141,-.039,.107,.132,.155,12);
+  oval(0,coat,0,.193,.058,.091,.145,.108,10);
+  oval(0,cream,0,.18,.13,.064,.095,.039);
+  oval(2,coat,0,.286,.141,.10,.099,.108,12);
+  for(const k of [-1,1]){
+    oval(2,umber,k*.057,.377,.10,.035,.068,.027);
+    oval(2,'#ebad85',k*.058,.377,.117,.021,.047,.014);
+    oval(2,cream,k*.038,.261,.221,.042,.031,.036);
+    oval(2,cream,k*.068,.304,.204,.032,.034,.023);
+    oval(10,ink,k*.072,.309,.212,.025,.029,.025,9);
+    oval(10,'#fffdf0',k*.079,.319,.232,.009);
+    for(let j=-1;j<=1;j++)tube(2,'#684737',[[k*.053,.26,.238,.0023],[k*.10,.26+j*.013,.249,.0015],[k*.152,.264+j*.025,.229,0]],4);
+    oval(4,rust,k*.078,.09,-.079,.061,.079,.098,8);
+    oval(4,'#844326',k*.085,.026,-.019,.039,.025,.083);
+    tube(3,honey,[[k*.065,.213,.073,.038],[k*.067,.157,.124,.035],[k*.038,.169,.183,.019]]);
+    oval(3,umber,k*.031,.183,.187,.025,.027,.032);
+    for(let j=-1;j<=1;j++)oval(4,honey,k*.086+j*.015,.017,.048,.008,.012,.024,5);
+  }
+  oval(2,ink,0,.272,.252,.023,.016,.013);
+  oval(3,'#995126',0,.184,.207,.035,.037,.033);
+  oval(3,'#543826',0,.203,.208,.039,.016,.037);
+  return finish();
+}
+
+function crawdad(){
+  const {tube,oval,finish}=sculpt();
+  const rust='#ba5541',red='#dc6042',dark='#763b39',gold='#f4975b';
+  oval(0,rust,0,.042,.015,.045,.038,.074,10);
+  for(let i=0;i<5;i++){
+    const r=.039-i*.0038;
+    oval(5,i%2?rust:dark,0,.033,-.051-i*.019,r,.026-i*.002,.023);
+  }
+  for(const k of [-1,1]){
+    oval(5,red,.019*k,.019,-.149,.023,.009,.032);
+    oval(0,'#242334',k*.026,.067,.068,.012);
+    oval(0,'#ffffcf',k*.028,.073,.074,.004);
+    tube(6,gold,[[k*.011,.05,.069,.004],[k*.029,.068,.127,.003],[k*.078,.079,.23,0]],4);
+    tube(6,dark,[[k*.029,.031,.021,.012],[k*.087,.025,.042,.014],[k*.098,.046,.086,.012]]);
+    oval(6,red,k*.103,.047,.108,.028,.018,.045);
+    tube(6,red,[[k*.116,.044,.115,.019],[k*.117,.046,.15,.013],[k*.095,.047,.181,0]]);
+    tube(6,gold,[[k*.088,.046,.114,.015],[k*.079,.045,.139,.01],[k*.09,.045,.16,0]]);
+    for(let i=0;i<4;i++){
+      const z=.03-i*.026;
+      tube(7+i%2,rust,[[k*.027,.031,z,.0065],[k*.07,.045,z*1.35,.006],[k*.096,0,z*1.65,.002]],5);
+    }
+  }
+  return finish();
+}
+
+function minnow(){
+  const {tube,oval,finish}=sculpt();
+  tube(5,(_,h)=>h>.45?'#465f56':h<-.35?'#b4e6d9':h<.1?'#8fada9':'#6e9189',
+    [[0,0,-.104,.007,.013],[0,0,-.063,.016,.021],[0,0,-.004,.034,.042],
+      [0,0,.049,.031,.038],[0,0,.087,.021,.026],[0,0,.108,0]],10);
+  for(const k of [-1,1]){
+    oval(5,'#162d39',k*.021,.009,.068,.007,.008,.009);
+    tube(5,'#d4a35e',[[k*.019,-.007,.032,.006],[k*.052,-.02,-.005,0]],5);
+    tube(5,'#73988c',[[0,0,-.097,.007,.012],[0,.012*k,-.119,.005,.017],[0,.041*k,-.151,0]],6);
+  }
+  tube(5,'#6f886c',[[0,.034,-.024,.005],[0,.048,-.035,.008],[0,.057,-.055,0]]);
+  for(const z of [-.013,.009,.032])tube(9,'#d7ebce',[[0,.034,z,.004],[0,.066,z-.008,0]],5);
+  return finish();
+}
+
+function movement(shader){
+  shader.vertexShader='attribute float joint; attribute vec4 motion;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    float swish=motion.x,beat=motion.y,dip=motion.z,run=motion.w;
+    if(joint==0.){
+      transformed.y-=dip*.067*smoothstep(-.13,.12,position.z);
+    }else if(joint==1.){
+      float reach=max(position.y-.115,0.);
+      transformed.x+=swish*reach;
+      transformed.y-=reach*run*.62;
+      transformed.z-=reach*run*.55;
+    }else if(joint==2. || joint==10.){
+      if(joint==10.) transformed.y=mix(position.y,.309,smoothstep(.218,.25,abs(swish)));
+      transformed.y-=dip*(.085+.54*(position.z-.08));
+      transformed.z+=dip*.076;
+    }else if(joint==3.){
+      float paw=smoothstep(.064,.177,position.z);
+      transformed.y-=dip*mix(.054,.142,paw)-max(0.,beat)*paw*.056;
+      transformed.z+=paw*(dip*.034+beat*.056);
+    }else if(joint==4.){
+      transformed.y+=max(0.,-beat)*.058;
+      transformed.z-=beat*.068;
+    }else if(joint==5.){
+      transformed.x+=swish*max(0.,-position.z-.016);
+    }else if(joint==6.){
+      float lever=max(0.,position.z-.036);
+      transformed.x+=beat*sign(position.x)*lever*.15;
+      transformed.y+=abs(beat)*lever*.19;
+    }else if(joint==9.){
+      transformed.y=mix(.023,position.y,dip);
+    }else{
+      transformed.z+=beat*(joint==7.?1.:-1.)*.011;
+    }
+  `);
+}
+
+export function batch(city,name,make,limit,animate=movement){
+  let mesh,count=0;
+  function show(pose,x,y,z,w){
+    if(!mesh){
+      const geo=make();
+      geo.setAttribute('motion',new T.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(T.DynamicDrawUsage));
+      const mat=new T.MeshToonMaterial({vertexColors:true});
+      mat.onBeforeCompile=animate;
+      mesh=new T.InstancedMesh(geo,mat,limit);
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      mesh.frustumCulled=false;mesh.name=name;city.add(mesh);
+    }
+    pose.updateMatrix();
+    mesh.setMatrixAt(count,pose.matrix);
+    mesh.geometry.attributes.motion.setXYZW(count++,x,y,z,w);
+  }
+  function flush(){
+    if(!mesh)return;
+    mesh.count=count;mesh.visible=count>0;
+    if(count){mesh.instanceMatrix.needsUpdate=true;mesh.geometry.attributes.motion.needsUpdate=true}
+    count=0;
+  }
+  function dispose(){
+    if(!mesh)return;
+    mesh.removeFromParent();mesh.geometry.dispose();mesh.material.dispose();mesh.dispose();
+    mesh=null;count=0;
+  }
+  return {show,flush,dispose};
+}
+
+// Use only trunks actually drawn. The landscape omits some survey points
+// at doors, and the esplanade has its own set of pollarded trees.
+function territories(city,trees){
+  const trunk=new Map(),patches=new Set(),rows=[];
+  const base=city.parent.position;
+  const key=(x,z)=>Math.round(x*10)*65536+Math.round(z*10);
+  for(const q of city.userData.climb?.all||[])if(q.r)trunk.set(key(q.x-base.x,q.z-base.z),q.r);
+  for(const [x,z,h] of trees){
+    const radius=trunk.get(key(x,z));
+    if(!radius&&trunk.size)continue;
+    const small=h===3.5,size=small?13:27,cell=Math.floor(x/size)+','+Math.floor(z/size)+','+size;
+    if(patches.has(cell))continue;
+    patches.add(cell);
+    const rng=makeRng(key(x,z)),yaw=small?(x< -10?1.32:-1.72):rng()*tau;
+    rows.push({x,z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),r:radius||Math.min(1,h*.055),
+      time:rng()*19,pace:rng.range(.88,1.11),scale:rng.range(.9,1.16),
+      run:rng.range(1.66,small?2.6:3.2),rise:small?1.55:Math.min(2.65,h*.30)});
+  }
+  return rows;
+}
+
+// Reserve short reaches of the same rounded, measured channel that the
+// water shader uses. Stay off the survey boundaries and sharp corners.
+function shoals(paths){
+  const rows=[];
+  for(const [width,path] of paths)if(!width){
+    let last=-Infinity;
+    channel(path,3.7,({x,z,a,b})=>{
+      const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      if(a[4]-last<9||length<2||x< -505||x>335||z< -440||z>350)return;
+      last=a[4];
+      const rng=makeRng(Math.round(x*19+z*1333));
+      rows.push({x,z,dx:(b[0]-a[0])/length,dz:(b[1]-a[1])/length,reach:Math.min(2.1,length*.4),
+        time:rng()*tau,side:rng.sign()});
+    });
+  }
+  return rows;
+}
+
+const clamp=x=>Math.max(0,Math.min(1,x));
+function ease(x){x=clamp(x);return x*x*(3-2*x)}
+function nearby(list,x,z,range,count){
+  const rows=[];
+  for(const q of list){
+    const d=(x-q.x)**2+(z-q.z)**2;
+    if(d>=range*range)continue;
+    q.distance=d;rows.push(q);
+  }
+  return rows.sort((a,b)=>a.distance-b.distance).slice(0,count);
+}
+
+export function campusWildlife(city,trees,paths,ground){
+  const animals=territories(city,trees),water=shoals(paths),pose=new T.Object3D();
+  const landN=compactGraphics?5:9,waterN=compactGraphics?2:4;
+  const fox=batch(city,'Fox squirrels',foxSquirrel,landN);
+  const shell=batch(city,'Strawberry Creek crayfish',crawdad,waterN);
+  const fish=batch(city,'Roach minnows and sticklebacks',minnow,4*waterN);
+  let px=Infinity,pz=Infinity,land=[],pools=[],visible=false;
+  // Two familiar foragers share the lawn just east of the parade turn.
+  for(const [x,z,yaw,run] of [[11.8,14.2,-1.38,1.84],[11.6,15.9,1.56,1.92]])
+    animals.push({x,z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),r:.22,time:z,pace:1,scale:1.24,run,rise:0,lawn:true});
+  let nearest=null,range=0;
+  function forage(q,t,x,z){
+    const phase=t*q.pace+q.time,u=phase%19;
+    const face=ease((u-5.5)*2.4),back=ease((u-6)*.82),out=ease((u-14.75)*.79);
+    const up=q.lawn?0:ease((u-7.24)*2.6)-ease((u-14.32)*2.6);
+    const rise=ease((u-7.44)*.65)-ease((u-13.05)*.65);
+    const flip=ease((u-12.12)*1.5);
+    const walk=Math.max(Math.sin(Math.PI*back),Math.sin(Math.PI*out),Math.sin(Math.PI*rise));
+    const beat=Math.sin(phase*19)*walk;
+    const radius=q.r+.22*(1-up)+q.run*(1-back+out);
+    const a=q.x+q.dx*radius,b=q.z+q.dz*radius;
+    const scale=q.scale*1.16*ease((36-Math.hypot(x-a,z-b))/8);
+    if(scale<.03)return;
+    const dip=up*.7+(1-up)*(.52+.46*Math.sin(phase*2.79))*(1-walk)+walk*.79*(1-up);
+    const lift=.24*up+q.rise*rise+.057*Math.abs(beat);
+    pose.position.set(a,ground(a,b)+lift,b);
+    const d=(x-a)**2+(z-b)**2;
+    if(d<range){
+      range=d;nearest=q;
+      q.labelX=a;q.labelZ=b;q.labelY=pose.position.y+.77*scale;
+    }
+    pose.rotation.set(-up*Math.PI*.5,q.yaw+face*Math.PI+.16*(1-up)*Math.sin(phase*2.2),0,'YXZ');
+    pose.rotateY(flip*Math.PI);
+    pose.scale.setScalar(scale);
+    fox.show(pose,.18*Math.sin(phase*3.2)+.08*Math.sin(phase*9.8),beat,dip,Math.max(walk,up));
+  }
+  function swim(q,t,x,z){
+    const phase=t+q.time,fade=ease((24-Math.hypot(x-q.x,z-q.z))/6);
+    if(fade<.03)return;
+    // Face upstream. Stocky red crawdads walk in the margins, the small
+    // stickleback pauses at the opposite bank from the shoal and darts.
+    for(let i=0;i<5;i++){
+      const crab=i===0,stick=i===1,angle=phase*(crab?.58:1.2)+i*.77;
+      const wave=Math.sin(angle),dart=Math.tanh(4*wave);
+      const along=q.reach*(crab?.33*wave:stick?.36*dart:(i-3)*.35+.29*Math.sin(phase));
+      const side=q.side*(crab?1.32+.082*wave:stick?-.98+.094*dart:(i-3)*.33+.11*wave);
+      const a=q.x+q.dx*along+q.dz*side,b=q.z+q.dz*along-q.dx*side;
+      const scale=(crab?1:stick?.58:.94)*fade;
+      const heading=Math.atan2(-q.dx,-q.dz)+(crab?.72*q.side:.12)*Math.cos(angle);
+      const y=ground(a,b),tilt=Math.atan2(ground(a+q.dx*.18,b+q.dz*.18)-y,.18);
+      pose.position.set(a,y+.032+(crab?.002:.013)*scale,b);
+      pose.rotation.set(tilt,heading,0,'YXZ');pose.scale.setScalar(scale);
+      const stroke=Math.sin(angle*(crab?4:8));
+      if(crab)shell.show(pose,stroke*.12,Math.sin(angle*3),0,0);
+      else fish.show(pose,stroke*(stick?.28-.19*Math.abs(dart):.32),0,stick?1:0,0);
+    }
+  }
+  return (x,z,time)=>{
+    nearest=null;range=12*12;
+    const active=x>=-548&&x<=378&&z>=-485&&z<=398;
+    if(!active&&!visible)return;
+    visible=active;
+    if(!visible){land=[];pools=[];px=Infinity}
+    else if((x-px)**2+(z-pz)**2>16){
+      px=x;pz=z;
+      land=nearby(animals,x,z,40,landN);
+      pools=nearby(water,x,z,28,waterN);
+    }
+    for(const q of land)forage(q,time,x,z);
+    for(const q of pools)swim(q,time,x,z);
+    fox.flush();shell.flush();fish.flush();
+    return nearest;
+  };
+}

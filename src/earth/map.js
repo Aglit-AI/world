@@ -118,14 +118,20 @@ export function mount(body, close, returnToDream) {
   }
   segment.append(continents);
   tabs.append(bWorld,segment); zoom.append(bIn,bOut,center); view.append(cv,marks,zoom,card); host.append(view, tabs);
-  const strip = el('div', 'earth-go'), select = el('select', ''), go = el('button', 'btn sm gold', 'Travel');
+  const strip = el('div', 'earth-go'), select = el('select', '');
   const lamps=WAYPOINTS.map(w=>({...w,id:'wp:'+w.id,land:'lumenreach',lamp:true}));
   const landmarks = PLACES.filter(q => !GATES.some(g => g.id === q.id || (g.land === q.land && g.name === q.name)))
     .map(q => ({ ...q, landmark: true })).sort((a,b) => a.name.localeCompare(b.name));
-  function leave(q) {
+  async function leave(q) {
     if (G.sys.real) {
       returnToDream?.();
-      if (G.sys.real || G.mode !== 'play') return;
+      // The room welcome restores its own spawn. Let it finish before
+      // starting the fold, even if game:start queued the join for next frame.
+      const until=performance.now()+2500;
+      do {
+        await new Promise(requestAnimationFrame);
+        if (G.sys.real || G.mode !== 'play') return;
+      } while ((G.sys.net?.status==='connecting'||!G.sys.travel) && performance.now()<until);
     }
     if (q.landmark) {
       // The Mend's pin is over open water. Land beside the closest arch instead.
@@ -167,14 +173,13 @@ export function mount(body, close, returnToDream) {
   const island=el('optgroup',''); island.label='Dwamptopia waypoints';
   for(const q of lamps) { destinations.set(q.id,q); island.append(new Option(q.name,q.id)); }
   select.insertBefore(island,select.children[1]);
-  go.disabled = true;
   select.options[0].value='';
   const destination=()=>destinations.get(select.value);
   function focusGate(q) {
     overview();
     if(!q) return;
     segment.value=q.land;
-    select.value=q.id; go.disabled=false;
+    select.value=q.id;
     // Only rasterize the selected region at close range. Discard it on tab change.
     if (!q.landmark && regions[q.land]) detail=sheet({x0:q.x-260,x1:q.x+260,z0:q.z-376,z1:q.z+144},2);
     if(detail) {
@@ -193,8 +198,7 @@ export function mount(body, close, returnToDream) {
   }
   segment.onchange=()=>focusGate(GATES.find(q=>q.land===segment.value));
   select.onchange=()=>focusGate(destination());
-  go.onclick=()=>{const q=destination();if(q) leave(q);};
-  strip.append(select, go); host.append(strip);
+  strip.append(select); host.append(strip);
   // Tabs and destination buttons share the island viewport. Never treat them as a trip to the ground behind them.
   for (const bar of [tabs, strip]) for (const event of ['pointerdown', 'click', 'dblclick', 'wheel']) {
     bar.addEventListener(event, (e) => e.stopPropagation());
@@ -203,7 +207,7 @@ export function mount(body, close, returnToDream) {
   let pending = 0, detail = null, dirty = true;
   function overview() {
     cancelAnimationFrame(pending);
-    segment.value=select.value=''; go.disabled=true; detail=null;
+    segment.value=select.value=''; detail=null;
     card.hidden=true;dirty=true;
     size(); V.x=(W.x0+W.x1)/2; V.z=(W.z0+W.z1)/2; V.s=fit();
     pending=requestAnimationFrame(frame);
@@ -227,6 +231,10 @@ export function mount(body, close, returnToDream) {
     bWorld.setAttribute('aria-pressed',String(full));
     g.fillStyle = '#e2d8e2'; g.fillRect(0, 0, w, h); g.imageSmoothingEnabled = true;
     for (const s of [wide, near, detail]) if (s?.row) g.drawImage(s.c, 0, 0, s.c.width, s.row, sx(s.box.x0), sz(s.box.z0), s.c.width * s.m * V.s, s.row * s.m * V.s);
+    if(V.s>.42&&sx(600)>0&&sz(600)>0&&sx(-600)<w&&sz(-600)<h){
+      const base=G.sys.world?.getMapCanvas?.();
+      if(base?.width)g.drawImage(base,sx(-600),sz(-600),1200*V.s,1200*V.s);
+    }
     g.setLineDash([9, 7]); g.lineWidth = 2.5; g.strokeStyle = '#8f7fb8';
     g.strokeRect(sx(W.x0), sz(W.z0), (W.x1 - W.x0) * V.s, (W.z1 - W.z0) * V.s);
     g.setLineDash([]);

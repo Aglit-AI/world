@@ -105,13 +105,13 @@ export async function roofBuilder(fetchAsset,inside,offset){
   // Share each block's lifetime with its trunks. A distance-driven change
   // of leaf or bark mesh never removes a surface from under the player.
   const trunks=[];
-  function trunk(x,y,z,radius,height){
+  function trunk(x,y,z,radius,height,tree){
     if(!offset)return;
     trunks.push(round(offset.x+x,offset.z+z,Math.max(.2,radius),
-      -Infinity,offset.y+y+height,'wall'));
+      -Infinity,offset.y+y+height,'wall',{tree,base:y+offset.y}));
   }
   function put(name,x,y,z,yaw,w,h,d,tint){
-    if(offset&&barkRadius[name])trunk(x,y,z,barkRadius[name]*Math.sqrt(w*d),parts.get(name).stemHeight*h);
+    if(offset&&barkRadius[name])trunk(x,y,z,barkRadius[name]*Math.sqrt(w*d),parts.get(name).stemHeight*h,name.startsWith('pine')?'Pine':'Broadleaf tree');
     if(name==='coffeeCounter'&&!parts.has(name))parts.set(name,[coffeePart()]);
     obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.set(w,h,d);obj.updateMatrix();
     if(!batches.has(name))batches.set(name,[]);

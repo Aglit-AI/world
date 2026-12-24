@@ -1,10 +1,12 @@
 import {channel} from './creeks.js';
+import {cemeteryPlots} from './cemetery.js';
 import {streetNetwork} from './markings.js';
 import {minFootprint,structuralParts,towerParts} from './parts.js';
 import {supplement,coverage} from './coverage.js';
 import {tradition} from './timberHall.js';
 import {fillOutlines} from './outline.js';
 import {trains} from './railway.js';
+import {cars} from './cars.js';
 import {fitDecks} from './viaduct.js';
 import {ortho} from './ortho.js';
 import {attributes,architecturalTags} from './attributes.js';
@@ -27,7 +29,7 @@ function parse(buf,x0,z0,span,inside){
   const cells=new Map(),hidden=[],names=[],features=[],landmarks=[],stations=[],tracks=[];
   // Rasterize the area once. Roads, water, sports fields and homes always
   // take priority over a park boundary, regardless of layer order.
-  const vegetation=[],clearings=[],routes=[],places=[],districts=[];
+  const vegetation=[],clearings=[],routes=[],places=[],districts=[],cemeteries=[];
   function paint(paths,shade,width=0){clearings.push({paths,shade,width})}
   function at(x,z){
     const k=key(x,z);
@@ -113,7 +115,9 @@ function parse(buf,x0,z0,span,inside){
         }
       }
       const dense=layer==='landcover'&&['wood','forest','scrub'].includes(group);
-      if(dense||layer==='park'||(layer==='landuse'&&['park','forest','recreation_ground','cemetery','garden','orchard'].includes(group))){
+      const cemetery=layer==='landuse'&&['cemetery','grave_yard'].includes(group);
+      if(cemetery)cemeteries.push(paths);
+      if(cemetery||dense||layer==='park'||(layer==='landuse'&&['park','forest','recreation_ground','garden','orchard'].includes(group))){
         vegetation.push({paths,shade:group==='scrub'?'#ddd':dense?'#fff':group==='garden'?'#bbb':group==='orchard'?'#aaa':'#999'});
       }
       if(['water','building'].includes(layer)||['pitch','stadium','playground','track','parking','sand','ice','rock','sports_centre'].includes(group))paint(paths,'#000',2);
@@ -342,6 +346,7 @@ function parse(buf,x0,z0,span,inside){
     vegetation.sort((a,b)=>a.shade.localeCompare(b.shade)).forEach(shape);
     clearings.forEach(shape);routes.forEach(shape);
     const pixels=ctx.getImageData(0,0,side,side).data;
+    for(const paths of cemeteries)cemeteryPlots(paths,x0,z0,span,cell,pixels,side,at);
     // Sample verges outside the street mask, never across a junction,
     // footprint, water boundary or mapped grove. Stagger both sides.
     const occupied=new Set();
@@ -393,7 +398,7 @@ function parse(buf,x0,z0,span,inside){
   return {cells,names,features,mask:surface,applyParcels};
 }
 export function streets(scene,ground,inside,build,refresh,frame){
-  const tiles=new Map(),blocks=new Map(),traffic=trains(scene,ground);
+  const tiles=new Map(),blocks=new Map(),traffic=trains(scene,ground),autos=cars(scene,ground);
   // Place and building metadata can change without changing any ground cell.
   let coverVersion=0,maskVersion=0,waterVersion=0;
   // Tile buffers may overlap. Draw each feature as a separate fill so an
@@ -456,6 +461,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   let initialAt=0,deckKey='';
   function follow(x,z,rev){
     traffic.update(x,z,blocks);
+    autos.update(x,z,blocks,generation,traffic.paused,frame.home&&campus(x,z));
     if(!initialAt)initialAt=performance.now();
     const {span,ox,oz}=frame;
     const a=Math.floor(x/cell),b=Math.floor(z/cell);
@@ -578,7 +584,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
           }
           return true;
         });
-      build(group,houses,paths,trees,parts.flatMap(p=>p.sites),rails);
+      build(group,houses,paths,trees,parts.flatMap(p=>p.sites),rails,k,cell);
       if(blocks.has(k))remove(k,blocks.get(k));
       blocks.set(k,{trees,rails,locked:!!previous?.locked,photo:photo.revision,detail:details.revision,scan:survey.state.revision,rev,group,houses,parts,deckVersions:parts.map(p=>p.deckVersion),flora,planted:trees.length>0});generation++;scene.add(group);
       dirty=pending.length>1;
@@ -646,7 +652,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
   }
   function reset(){
-    traffic.reset();other.reset();extra.clear();initialAt=0;photo.reset();survey.reset();details.reset();
+    traffic.reset();autos.reset();other.reset();extra.clear();initialAt=0;photo.reset();survey.reset();details.reset();
     for(const t of tiles.values())t.controller.abort();
     for(const [k,b] of blocks)remove(k,b);
     coverVersion++;maskVersion++;waterVersion++;tiles.clear();dirty=true;last='';retry=0;
@@ -696,7 +702,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   }
   function features(){return details.features.concat(...[...tiles.values()].map(t=>t.data?.features||[]))}
   const api={features,posts,clearSite,waterWindow,get waterVersion(){return waterVersion},
-    coverage:(x,z,list)=>coverage(x,z,blocks,details,other,inside,list,dirty),traffic,facing,get ready(){return blocks.size>=4},surface,get maskVersion(){return maskVersion},get coverVersion(){return coverVersion},get survey(){
+    coverage:(x,z,list)=>coverage(x,z,blocks,details,other,inside,list,dirty),traffic,autos,facing,get ready(){return blocks.size>=4},surface,get maskVersion(){return maskVersion},get coverVersion(){return coverVersion},get survey(){
     let tagged=0,matched=0,facades=0;
     for(const b of blocks.values())for(const h of b.houses)if(h.tagged)tagged++;else if(h.model){matched++;if(h.model.mapped)facades++}
     const problem=[...tiles.values()].find(t=>t.failed)?.problem;

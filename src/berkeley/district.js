@@ -1,11 +1,15 @@
+import {campusWildlife} from './campusWildlife.js';
 import {streams} from './creeks.js';
+import {campanile} from './campanile.js';
+import {campanileSteps} from './campanileSteps.js';
 import {heritage,heritageRoof,heritageWall} from './heritage.js';
 import {structuralWall,staircase} from './parts.js';
 import {hallRoof,hallWall} from './timberHall.js';
 import {streetLight} from './streetLight.js';
 import {track} from './railway.js';
 import {renderDeck} from './viaduct.js';
-import {frontagePaint} from './frontagePaint.js';
+import {frontagePaint,trimPaint} from './frontagePaint.js';
+import {wallFinish} from './wallDetail.js';
 import {streetfront} from './streetfront.js';
 import {outcrop} from './cover.js';
 import {measuredShell,paintWalls} from './measured.js';
@@ -15,6 +19,8 @@ import {surveyRoof} from './surveyRoof.js';
 import {recipe,tenant,fitShops,winding} from './shops.js';
 import {shopSigns} from './signs.js';
 import {plant} from './plants.js';
+import {eucalyptusGrove} from './eucalyptus.js';
+import {cemeteryMarkers} from './cemetery.js';
 import {palette,towerPaint} from './architecture.js';
 import {decorate} from './details.js';
 import {pave,pavementMaterial,roadSurface} from './pavement.js';
@@ -22,6 +28,7 @@ import {recreation,frontage,storefront} from './amenities.js';
 import {box as climbBox,createStore} from '../climb/solids.js';
 import {projection} from './projection.js';
 import { streets, footprint } from './streets.js';
+import {esplanade} from './esplanade.js';
 import { landscape } from './landscape.js';
 import { terrain } from './terrain.js';
 import { roofBuilder } from './roofs.js';
@@ -62,6 +69,15 @@ function windowPaint(lit){
   ctx.fillStyle=glass;
   for(const x of [7,67]){
     ctx.fillRect(x,7,54,36);ctx.fillRect(x,49,54,72);
+    ctx.fillStyle=lit?'rgba(74,45,32,.20)':'rgba(30,44,66,.38)';
+    for(let i=0;i<6;i++){
+      const h=12+((i*17+x)%31);
+      ctx.fillRect(x+i*9,121-h,9,h);
+    }
+    ctx.fillStyle='rgba(255,250,217,.27)';
+    ctx.fillRect(x,49,54,2);ctx.fillRect(x+49,49,2,72);
+    ctx.beginPath();ctx.moveTo(x+19,49);ctx.lineTo(x+39,49);
+    ctx.lineTo(x+13,121);ctx.lineTo(x,121);ctx.lineTo(x,101);ctx.fill();
     ctx.fillStyle='rgba(255,248,221,.22)';ctx.fillRect(x,49,3,72);ctx.fillStyle=glass;
   }
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
@@ -78,7 +94,7 @@ const colors=new Map();function color(c){
 const bins=new Map();
 function group(x,z){
   const id=Math.floor(x/115)+','+Math.floor(z/115);
-  if(!bins.has(id))bins.set(id,{v:[],c:[],roof:[],stone:[],rocks:[],boxes:[],lights:[],trim:[],warm:[],cool:[],frontage:{v:[],uv:[],c:[]},glass:{v:[],uv:[]},masonry:{v:[],uv:[]}});
+  if(!bins.has(id))bins.set(id,{v:[],c:[],roof:[],stone:[],walls:[],rocks:[],boxes:[],lights:[],trim:[],warm:[],cool:[],frontage:{v:[],uv:[],c:[]},glass:{v:[],uv:[]},masonry:{v:[],uv:[]}});
   return bins.get(id);
 }
 let g=group(0,0);
@@ -163,6 +179,12 @@ for(const b of source){
   const index=source===list?i++:list.indexOf(b);
   const pref=index<0?defaults:styles[index];
   seed=103+(index>=0?index+1:b.seed)*7919;
+  if(index>=0&&b.name==='The Campanile (Sather Tower)'&&pref.design==='auto'&&!pref.tiles&&pref.pitch===100){
+    g=group(b.x,b.z);
+    const store=offset&&(parent.userData.climb??=createStore());
+    campanile(b,{parent,ground,offset,store,stoneFace,box,quad});
+    continue;
+  }
   const home=index<0&&!b.lift&&!b.kind&&(!b.design||b.design==='compact')&&b.height<=13&&b.size<450&&!b.outlets?.length;
   const automatic=index<0?(home?'simple':b.height>17||b.size>650?'flat':'guild'):b.profile?'guild':'scan';
   const academic=pref.design==='auto'&&!b.profile?b.styleInfo:null;
@@ -190,7 +212,9 @@ for(const b of source){
   const tile=pref.tiles||b.tile||(b.part?coat:null)||b.heritage?.tile||look.tile||(home?['#58616b','#785c54','#6a6762','#a75a43'][style]:temple?'#326569':shrine?'#535577':pref.tiles||(b.profile?'#337b96':tall?'#515785':frames[style])),trim=PAPER;
   const frame=look.frame||(tall?'#494569':guild?wood:'#795369');
   const cap=b.profile?Math.max(b.profile[3]+3,Math.min(...q.filter((_,i)=>i%3===1))):eave;
+  const finish=wallFinish(b,academic,index>=0&&survey.attributes?.[b.name]),startShell=g.v.length/3;
   const measured=b.model?measuredShell(b,{coat,tile,frame,tri,box,quad,batches}):mode==='scan'?surveyRoof(b):null;
+  if(b.model)g.walls.push(startShell,g.v.length/3,finish);
   const point=measured?measured.point:i=>[q[3*i],cap,q[3*i+2]];
   if(measured)b.ridges=[];
   const fitted=b.heritage?.roof?heritageRoof(b,cap,b.roofBudget,tile,{tri,quad,box}):
@@ -296,6 +320,7 @@ for(const b of source){
     ring.forEach(([x,z],i)=>{
       const [u,v]=ring[(i+1)%ring.length],l=lengths[i],yaw=-Math.atan2(v-z,u-x);
       if(!l){vertexIndex+=count[i];return}
+      const startFace=g.v.length/3;
       let wall=Infinity;
       for(let j=0;j<count[i];j++,vertexIndex++){
         const a=point(vertexIndex),c=point(vertexIndex+1===end?start:vertexIndex+1);
@@ -303,6 +328,7 @@ for(const b of source){
         (stone?stoneFace:quad)(a,c,[c[0],bottom,c[2]],[a[0],bottom,a[2]],coat,post);
         wall=Math.min(wall,a[1],c[1]);
       }
+      if(!stone)g.walls.push(startFace,g.v.length/3,finish);
       const height=Math.min(eave,wall)-base;
       const at=(d,y,w,h,t,depth=.26)=>box(x+(u-x)*d/l,y,z+(v-z)*d/l,w,h,depth,yaw,t);
       if(simplePart){
@@ -545,8 +571,12 @@ for(const [width,path] of data.paths)if(!width){
     }
   }
 }
-const showGround=landscape(city,{...data,entries},surface,roofs,rand,offset,()=>({roads,outer}));
-const m=pavementMaterial(T),paint=new T.MeshToonMaterial();
+const garden={...data,entries,surveyTrees:survey.trees};
+const slacklines=esplanade(city,garden,surface,offset);
+const walkingGround=campanileSteps(city,ground,offset,garden);
+const showGround=landscape(city,garden,surface,roofs,rand,offset,()=>({roads,outer}));
+const wildlife=campusWildlife(city,garden.trees.concat(garden.pollards),data.paths,surface);
+const m=pavementMaterial(T),paint=trimPaint(lighting);
 const panels={glass:towerPaint(false),masonry:towerPaint(true)};
 const cube=new T.BoxGeometry(),dummy=new T.Object3D();
 function bake(parent){
@@ -569,6 +599,8 @@ for(const batch of bins.values()){
   if(batch.v.length){
     const geo=new T.BufferGeometry();
     const flags=new Uint8Array(batch.v.length/3);
+    const walls=batch.walls;
+    for(let k=0;k<walls.length;k+=3)flags.fill(walls[k+2],walls[k],walls[k+1]);
     for(const i of batch.roof)flags.fill(1,i,i+3);
     for(const i of batch.rocks)flags.fill(4,i,i+3);
     for(const face of batch.stone){
@@ -646,8 +678,10 @@ function frontagePosts(buildings){
   for(const post of posts)post.count=posts.length;
   return posts;
 }
-function block(parent,houses,segments,trees,sites,rails){
+function block(parent,houses,segments,trees,sites,rails,key,cell){
+ let cemetery=false;
  for(const site of sites){
+   if(site.kind==='cemetery'){cemetery=true;continue}
    if(site.plaza||site.kind==='creek')continue;
    if(site.kind==='outcrop'){
      g=group(site.x,site.z);
@@ -694,14 +728,18 @@ function block(parent,houses,segments,trees,sites,rails){
  }
  const kit={ground,box,tri,quad,put:roofs.put,trunk:roofs.trunk};
  for(const r of rails){g=group(r[0],r[1]);track(r,kit)}
- for(const [x,z,habitat] of trees){
+ const grove=frame.home&&eucalyptusGrove(parent,key,cell,trees,shells,segments,sites,kit,roads,inside);
+ if(cemetery)cemeteryMarkers(sites,grove?.shade||trees,shells,roads,inside,ground,(x,y,z,...rest)=>{
+   g=group(x,z);box(x,y,z,...rest);
+ });
+ for(const [x,z,habitat] of grove?.other||trees){
    g=group(x,z);
    const n=Math.abs(Math.sin(x*3.1+z*1.6));
    plant(x,z,n,.76+.57*n,habitat,roads.flora,kit);
  }
  parent.userData.venues=shells.flatMap(b=>b.outlets.filter(o=>o.name).map(o=>[o.name,o.front.a,o.front.c,false,'shop']));
  buildings(shells,parent);bake(parent);
- lighting.block(parent,shells,trees,segments);
+ lighting.block(parent,shells,grove?.shade||trees,segments);
  parent.userData.posts=frontagePosts(shells);
  parent.userData.entrances=shells.filter(b=>!b.lift&&(b.name||b.steps&&b.colonnade?.name)).map(b=>{
    const d=b.doors?.find(p=>p.primary)||b.doors?.[0];
@@ -734,5 +772,5 @@ const climb={near(x,z,r,visit){
   architecture.userData.climb?.near(x,z,r,visit);
   roads.near(x,z,r,visit);
 }};
-return {lighting,climb,frame,ground,blocked,city,outer,roads,showGround,list,points,styles,defaults,history,rebuild,lightWindows,paths:data.paths};
+return {lighting,climb,frame,ground:walkingGround,blocked,slacklines,wildlife,lucas:garden.lucas,city,outer,roads,showGround,list,points,styles,defaults,history,rebuild,lightWindows,paths:data.paths};
 }

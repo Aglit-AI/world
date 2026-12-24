@@ -1118,6 +1118,12 @@ function buildWorldLayer() {
   wl.playerTag = document.createElement('div');
   wl.playerTag.className = 'traveler-tag';
   L.append(wl.playerTag);
+  for(const label of ['animal','tree']){
+    const tag=wl[label]=document.createElement('span');
+    tag.className='ntag ntag-name on';
+    tag.style.pointerEvents='none';tag.style.opacity='0';
+    L.append(tag);
+  }
   const kids = L.children;
   let k = 0;
   wl.reticle = kids[k++];
@@ -1129,7 +1135,7 @@ function buildWorldLayer() {
   }
   for (let i = 0; i < NTAG_MAX; i++) {
     const n = kids[k++];
-    ntags.push({ el: n, npc: null, seen: -1, bark: n.children[0], mark: n.children[1], name: n.children[2], markKey: '', barkTxt: '' });
+    ntags.push({ el: n, npc: null, seen: -1, bark: n.children[0], mark: n.children[1], name: n.children[2], markKey: null, barkTxt: '' });
   }
   wl.beacon = kids[k++]; wl.bcArrow = wl.beacon.children[0]; wl.bcDist = wl.beacon.children[2];
   wl.stam = kids[k++]; wl.stamFg = wl.stam.querySelector('.fg');
@@ -1248,7 +1254,7 @@ function updateNpcTags() {
     const bark = n.bark && n.bark.t > 0 && n.bark.text ? n.bark.text : '';
     if (d2 > 3600 || (d2 > 144 && !n.marker && !bark)) continue;
     const def = n.def || NPCS[n.id];
-    const ht = (n.humanoid && n.humanoid.height) || (def && def.model && def.model.height) || (def && def.hero && HEROES[def.hero] ? HEROES[def.hero].model.height : 1.6);
+    const ht = (def && def.model && def.model.height) || (n.humanoid && n.humanoid.height) || (def && def.hero && HEROES[def.hero] ? HEROES[def.hero].model.height : 1.6);
     if (!project(n.x, n.y + ht + 0.3, n.z)) continue;
     if (_px < -60 || _px > ui.vw + 60 || _py < -30 || _py > ui.vh + 30) continue;
     const t = ntags[used++];
@@ -1313,6 +1319,14 @@ function updateWorldLayer(dt) {
     setTx(wl.playerTag, 'translate3d(' + r2(_px) + 'px,' + r2(_py) + 'px,0) translate(-50%,-100%)');
   }
   if (G.mode === 'play') { updateEnemyBars(); updateNpcTags(); }
+  for(const label of ['animal','tree']){
+    const ob=G.mode==='play'&&G.sys.real?.[label],tag=wl[label];
+    if(!ob||!project(ob.x,ob.y,ob.z)||_px<0||_px>ui.vw||_py<0||_py>ui.vh){setOp(tag,0);continue}
+    const d=Math.hypot(G.player.pos.x-ob.x,G.player.pos.z-ob.z);
+    setTxt(tag,ob.name);
+    setTx(tag,'translate3d('+r2(_px)+'px,'+r2(_py)+'px,0) translate(-50%,-100%)');
+    setOp(tag,Math.max(0,Math.min(label==='tree'?.56:.79,((label==='tree'?6.5:12)-d)*.35)));
+  }
   updateBeacon();
   updateStamina(dt);
 }

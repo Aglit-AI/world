@@ -507,7 +507,7 @@ function applyNpcVisibility() {
     npc.visible = vis;
     npc._it.enabled = vis;
     if (npc.humanoid) npc.humanoid.root.visible = vis;
-    if (vis && !npc._obs) npc._obs = addObstacle(npc.x, npc.z, 0.4);
+    if (vis && !npc.def.routine && !npc._obs) npc._obs = addObstacle(npc.x, npc.z, 0.4);
     else if (!vis && npc._obs) { removeObstacle(npc._obs); npc._obs = 0; }
     if (!vis) npc.bark = null;
   }
@@ -555,6 +555,8 @@ function updateNpcs(dt) {
     const npc = list[i];
     if (npc.bark) { npc.bark.t -= dt; if (npc.bark.t <= 0) npc.bark = null; }
     if (!npc.visible) continue;
+    const routine = npc.def.routine;
+    routine?.move(npc);
     const d2 = distSq2(p.x, p.z, npc.x, npc.z);
     let h = npc.humanoid;
     if (!h) {
@@ -568,11 +570,11 @@ function updateNpcs(dt) {
     if (!show) continue;
     const full = d2 < (npc._full ? 25 * 25 : 21 * 21);
     if (npc._full !== full) npcDetail(npc, full);
-    if (d2 > 75 * 75) continue;
+    if (d2 > 75 * 75 && !routine) continue;
     // turn toward the hero when close, back to the post otherwise
     const nearHero = d2 < 49 || npc === talking;
     const want = nearHero ? yawTo(npc.x, npc.z, p.x, p.z) : (npc.def.yaw || 0);
-    turnNpc(npc, want, nearHero, dt);
+    if (!routine) turnNpc(npc, want, nearHero, dt);
     // a wave for the hero when this NPC has business with them
     if (npc._waveT > 0) { npc._waveT -= dt; if (npc._waveT <= 0 && npc !== talking) npcAnim(npc, 'idle'); }
     if (nearHero && !npc._greeted && npc !== talking && (npc.marker === 'quest' || npc.marker === 'turnin')) {
@@ -587,7 +589,7 @@ function updateNpcs(dt) {
       npc._barkCd = npc.id === 'rachel' || npc.id === 'vik' ? 8 : rand.range(24, 44);
       globalBarkCd = 7;
     }
-    try { if (typeof h.update === 'function') h.update(dt, 0); } catch (err) { logErr('humanoid.update', err); }
+    try { if (routine && !npc.down) routine.animate(h, dt); else if (typeof h.update === 'function') h.update(dt, 0); } catch (err) { logErr('humanoid.update', err); }
   }
 }
 
@@ -599,7 +601,8 @@ function talkTo(npc) {
   if (!npc || !npc.visible) return false;
   const fact = G.sys.real?.locals.fact(npc);
   if (fact) {
-    DIALOGUES.real_nearby = {lines:[[npc.id, fact]]};
+    const lines = npc.def.line?.map(text=>[npc.id,text]) || [];
+    DIALOGUES.real_nearby = {lines:[[npc.id, fact], ...lines]};
     return startDialogue('real_nearby', npc.id);
   }
   if (paused && paused.npcId === npc.id && !dlg.active && G.mode === 'play') { const p = paused; paused = null; if (DIALOGUES[p.id]) { beginDialogue(p.rootId, npc.id, p); return true; } }
@@ -1217,6 +1220,7 @@ export function teleport(waypointId) {
   G.world.lastWaypoint = waypointId;
   G.sys.combat?.reviveAll?.(1);
   emit('teleport', { id: waypointId, x: tx, z: tz });
+  emit('area:entered', { id: waypointId, name: w.name, subtitle: 'Dream Land' });
   burstScan = 4; tNear = 0; tArea = 0;
   emit('save:request', EMPTY);
   return ok();
@@ -2094,7 +2098,10 @@ function teardown() {
   for (const m of marks) if (m.obstacle) removeObstacle(m.obstacle);
   for (const h of gateObstacles) removeObstacle(h);
   gateObstacles.length = 0;
-  for (const npc of G.npcs) if (npc && npc._obs) removeObstacle(npc._obs);
+  for (const npc of G.npcs) {
+    if (npc?._obs) removeObstacle(npc._obs);
+    npc?.humanoid?.releaseVillager?.();
+  }
   for (const m of marks) if (m.obj && !m.obj.parent) { try { disposeTree(m.obj); } catch (err) { logErr('dispose mark', err); } }
   if (root) {
     try { disposeTree(root); } catch (err) { logErr('dispose', err); }

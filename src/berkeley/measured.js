@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {wallDetail} from './wallDetail.js';
 // One texture per tile, shared across block meshes. Let the surveyed wall
 // imagery drive the glazing pattern, with a small palette of lit/shaded tones.
 const sheets=new WeakMap();
@@ -10,13 +11,22 @@ export function paintWalls(parent,batches){
       map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true;
       const material=new T.MeshToonMaterial({map,side:T.DoubleSide});
       material.onBeforeCompile=shader=>{
-        shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+        // Use only a fine neutral grain on mapped imagery. Keep its actual
+        // windows, cladding and ornament in their measured positions.
+        shader.uniforms.facadeGrain={value:wallDetail()};
+        const data='varying vec2 wallPatch;\n';
+        shader.vertexShader=data+shader.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          wallPatch=vec2(dot(position.xz,vec2(normal.z,-normal.x)),position.y)/4.6;
+        `);
+        shader.fragmentShader=data+'uniform sampler2D facadeGrain;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
           #include <map_fragment>
           vec3 wallTone=diffuseColor.rgb;
           float lightness=dot(wallTone,vec3(.2126,.7152,.0722));
           float band=floor(sqrt(lightness)*8.+.5)/8.;
           vec3 ink=mix(vec3(.063,.102,.165),vec3(.99,.91,.77),band*band);
-          diffuseColor.rgb=mix(ink,wallTone,.47);
+          float detail=texture2D(facadeGrain,wallPatch).r;
+          diffuseColor.rgb=mix(ink,wallTone,.47)*(1.+(detail-.5)*1.16);
           diffuseColor.a=1.;
         `);
       };

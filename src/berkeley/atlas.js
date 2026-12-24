@@ -103,9 +103,10 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     if(preview){preview.launch(travel,item);return}
     close();go(...item.loc,item.title||item.name,!!item.resume,item.yaw,item.region);
   };
+  const resultLimit=30;
   function results(items,title){
     selected=null;trip.hidden=true;status.textContent=title;
-    list.replaceChildren(...items.slice(0,30).map(item=>option(item)));list.scrollTop=0;
+    list.replaceChildren(...items.slice(0,resultLimit).map(item=>option(item)));list.scrollTop=0;
     draw();
   }
   function draw(){
@@ -203,19 +204,30 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     }
     drag=null;
   };
+  // Keep nearby club and place names visible when Search adds worldwide
+  // results. A full name wins over a substring, then distance breaks ties.
+  function nearbyMatches(query){
+    const key=query.toLowerCase(),matches=[...(locations.get(key)||[])];
+    for(const item of near){
+      if(matches.length>=resultLimit)break;
+      const name=item.name.trim().toLowerCase();
+      if(name!==key&&name.includes(key))matches.push(item);
+    }
+    return matches;
+  }
   function local(){
     cancelSearch();
-    const text=input.value.trim().toLowerCase();
+    const text=input.value.trim();
     if(preview&&!text){
       const pos=preview.pos;
       const start={...near[0],home:!pos,resume:!!pos,yaw:pos?.yaw};
-      results([], '');select(start);
+      results([start],pos?'Last visit':'');
       const hint=document.createElement('p');
       hint.textContent='Search for an address or tap the map to choose where to travel.';
       list.append(hint);
       return;
     }
-    results(text?near.filter(p=>p.name.toLowerCase().includes(text)):waypoints,text?'Press Search for worldwide results':'Nearby waypoints');
+    results(text?nearbyMatches(text):waypoints,text?'Press Search for worldwide results':'Nearby waypoints');
     if(!text&&previous){
       const {lat,lon,yaw,name}=previous;
       const entry=option({loc:[lat,lon],name:name||'Previous location',resume:true,yaw});
@@ -229,10 +241,10 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     e.preventDefault();const q=input.value.trim();
     if(!q)return local();
     input.blur();cancelSearch();trip.hidden=true;selected=null;draw();
-    const exact=locations.get(q.toLowerCase())||[];
-    if(exact.length)results(exact,'Nearby matches');
     const loc=q.split(',').map(Number);
     if(loc.length===2&&q.split(',').every(v=>v.trim())&&Math.abs(loc[0])<=85&&Math.abs(loc[1])<=180)return select({loc,name:q});
+    const nearby=nearbyMatches(q);
+    if(nearby.length)results(nearby,'Nearby matches');
     if(Date.now()-lastRequest<1200){status.textContent='Please wait a moment before searching again.';return}
     lastRequest=Date.now();request?.abort();request=new AbortController();
     const current=request,timer=setTimeout(()=>current.abort(),12000);
@@ -248,9 +260,9 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
         const region=[p.city||p.town||p.village||p.county,p.state||p.province,p.country].filter(Boolean);
         return {name,loc:[lat,lon],title:p.name||[p.housenumber,p.street].filter(Boolean).join(' ')||region[0],region:region.length?region:undefined};
       }).filter(i=>i.name&&Math.abs(i.loc[0])<=85&&Math.abs(i.loc[1])<=180);
-      if(exact.length||hits.length)results([...exact,...hits],'Select a destination');
+      if(nearby.length||hits.length)results([...nearby.slice(0,resultLimit-hits.length),...hits],'Select a destination');
       else status.textContent='No address found. Tap the map to drop a pin.';
-    }catch{if(exact.length&&request===current)results(exact,'Nearby matches');else if(request===current&&input.value.trim()===q)status.textContent='Address search unavailable. Tap the map to drop a pin.'}
+    }catch{if(nearby.length&&request===current)results(nearby,'Nearby matches');else if(request===current&&input.value.trim()===q)status.textContent='Address search unavailable. Tap the map to drop a pin.'}
     finally{clearTimeout(timer)}
   };
   const observer=new ResizeObserver(()=>{if(view.isConnected)draw();else {observer.disconnect();request?.abort()}});

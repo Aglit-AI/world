@@ -1,4 +1,56 @@
 import * as T from 'three';
+import {wallDetail} from './wallDetail.js';
+
+// Surveyed halls use real box windows and pilasters. Shade their existing
+// instanced faces without duplicating the panes or adding a reflection pass.
+export function trimPaint(lighting){
+  const mat=new T.MeshToonMaterial();
+  const panes=['#49617a','#44484a','#345969','#475f72','#43576a','#384862'].map(hex=>{
+    const value=new T.Color(hex).toArray().map(y=>y.toFixed(7)).join(',');
+    return 'all(lessThan(abs(instanceColor-vec3('+value+')),vec3(.000001)))';
+  }).join(' || ');
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.facadeNight=lighting.night;
+    shader.uniforms.facadeGrain={value:wallDetail()};
+    const data='varying vec4 trimFace;\n';
+    shader.vertexShader=data+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      trimFace=vec4(0.);
+      #ifdef USE_INSTANCING_COLOR
+        float h=length(instanceMatrix[1].xyz);
+        float width=length(instanceMatrix[0].xyz);
+        if(h>.44 && width>.26 && abs(normal.z)>.9 && (${panes})){
+          float key=fract(dot(instanceMatrix[3].xyz,vec3(.272,.671,.413)));
+          trimFace=vec4(uv,1.,key);
+        }else if(h>1.6 && width>.27 && width<2.4 && abs(normal.y)<.1){
+          vec3 p=(instanceMatrix*vec4(position,1.)).xyz;
+          trimFace=vec4(dot(p.xz,vec2(.8,.6)),p.y,2.,0.);
+        }
+      #endif
+    `);
+    shader.fragmentShader=data+'uniform float facadeNight; uniform sampler2D facadeGrain;\n'+
+      shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        if(trimFace.z>1.5){
+          float grit=texture2D(facadeGrain,trimFace.xy*.33).r;
+          diffuseColor.rgb*=.29+grit*1.42;
+        }
+      `).replace('#include <opaque_fragment>',`
+        if(trimFace.z>.5 && trimFace.z<1.5){
+          vec2 p=trimFace.xy;
+          float k=trimFace.w;
+          float edge=smoothstep(.0,.10,min(p.x,1.-p.y));
+          float reflection=1.-smoothstep(.055,.12,abs(p.x-.44*p.y-k*.62));
+          float lit=.71+.34*smoothstep(.15,.71,p.y)+k*.23;
+          float rim=1.-abs(dot(normal,normalize(vViewPosition)));
+          outgoingLight*=lit*(.64+.36*edge);
+          outgoingLight+=vec3(.56,.78,1.)*(.025+.067*reflection+.14*rim*rim)*(1.-.84*facadeNight);
+        }
+        #include <opaque_fragment>
+      `);
+  };
+  return mat;
+}
 
 // One shared, mipmapped sheet. Colours on the geometry come from mapped
 // materials or the local architectural palette. Patterns add depth at walking distance without a mesh per mullion.
@@ -90,14 +142,14 @@ export function frontagePaint(lighting){
       rect(-6,-6,268,268,gradient);
       const seam='rgba(26,27,33,.28)',fleck='rgba(26,27,33,.09)';
       if(i===12){
-        for(let y=0;y<256;y+=16)for(let x=y%32?-32:0;x<256;x+=64){
-          rect(x,y,63,15,'rgba(60,34,38,'+(.065+rnd()*.18)+')');
-          rect(x,y+1,62,1,'#fff6e5');rect(x,y+14,63,1,seam);rect(x+62,y+2,1,11,fleck);
-          for(let n=0;n<5;n++)rect(x+4+rnd()*41,y+2+rnd()*11,3+rnd()*12,1+rnd(),fleck);
+        for(let y=0;y<256;y+=16)for(let x=y%32?-16:0;x<256;x+=32){
+          rect(x,y,31,15,'rgba(60,34,38,'+(.035+rnd()*.24)+')');
+          rect(x,y+1,30,1,'#fff6e5');rect(x,y+14,31,1,seam);rect(x+30,y+2,1,11,seam);
+          for(let n=0;n<4;n++)rect(x+2+rnd()*18,y+2+rnd()*10,2+rnd()*8,1+rnd(),fleck);
         }
       }else if(i===13){
         for(let x=0;x<256;x+=32){
-          rect(x,0,31,256,'rgba(83,50,30,'+rnd()*.25+')');
+          rect(x,0,31,256,'rgba(83,50,30,'+rnd()*.3+')');
           rect(x+29,0,2,256,seam);rect(x,0,1,256,'#fff6e5');
           const knot=55+rnd()*146;
           for(let n=0;n<10;n++){
@@ -114,11 +166,13 @@ export function frontagePaint(lighting){
       }else if(i===14){
         for(let i=0;i<3;i++){
           const x=i*256/3;
-          rect(x,0,85,256,'rgba(26,27,33,'+rnd()*.055+')');
+          rect(x,0,85,256,'rgba(26,27,33,'+rnd()*.09+')');
           rect(x,0,2,256,'#858689');rect(x+2,0,1,256,'#ffffff');
           for(const y of [0,182]){
             rect(x,y,85.4,2,'#a3a0a0');rect(x+3,y+2,82,1,'#ffffff');
-            for(const u of [x+7,x+78])rect(u,y+6,2,2,seam);
+            for(const u of [x+7,x+78]){
+              rect(u,y+6,3,3,seam);rect(u,y+9,3,1,'#ffffff');
+            }
           }
         }
       }else{
@@ -141,10 +195,21 @@ export function frontagePaint(lighting){
   // follow the actual daylight instead of glowing like lamps through the night.
   material.onBeforeCompile=shader=>{
     shader.uniforms.windowNight=lighting.night;
-    shader.fragmentShader='uniform float windowNight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    // Project a continuous layer over the repeated atlas bays. Preserve
+    // the grain across seams and the last clipped course on a steep street.
+    shader.uniforms.facadeGrain={value:wallDetail()};
+    const data='varying vec2 wallPatch;\n';
+    shader.vertexShader=data+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      wallPatch=vec2(dot(position.xz,vec2(normal.z,-normal.x)),position.y)/4.6;
+    `);
+    shader.fragmentShader=data+'uniform float windowNight; uniform sampler2D facadeGrain;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       // Matte cladding, glowing occupied rooms, and broad, soft sky bands
       // in the glass. No secondary camera or reflection target.
-      if(vMapUv.y>.25 && vMapUv.y<.50) {
+      if(vMapUv.y<.25) {
+        float grain=texture2D(facadeGrain,wallPatch).r;
+        outgoingLight*=1.+(grain-.5)*(vMapUv.x>.75?2.15:1.32);
+      } else if(vMapUv.y<.50) {
         outgoingLight=max(outgoingLight,diffuseColor.rgb*mix(.55,1.16,windowNight));
       } else if(vMapUv.y>.50) {
         vec3 eye=normalize(vViewPosition);

@@ -14,7 +14,7 @@ import { softBrows } from './look/faces.js';
 import { G } from '../core.js';
 import { compactGraphics } from '../quality/index.js';
 import { createVrmHero, registerCostume, takeOff } from './vrmhero.js';
-import { giveStand, useMaker, prepareStands } from './line/stand.js';
+import { giveStand, releaseStand, useMaker, prepareStands } from './line/stand.js';
 import { drop } from './line/line.js';
 import { lookAround } from './line/check.js';
 import { Tailor, V, INK, TORSO, NECK, HEAD, ARM, HAND, LEG, FOOT, mix, shade, light, lerp, clamp, smooth, tube, paintByPlace, cutHair } from './garments.js';
@@ -304,21 +304,24 @@ function callIn() {
   if (G.mode === 'boot' || document.hidden) return;
   const picking = compactGraphics && G.mode === 'title' && !document.body.classList.contains('op-on');
   if (!picking) prepareStands();
-  if (compactGraphics && !picking) {
+  if (!picking && (compactGraphics || G.sys.real)) {
     // Cap ordinary detailed NPCs. Prefer existing outfits near the cutoff
     // so walking past a crowd doesn't keep rebuilding the same two people.
-    const ranked = [];
+    // Campus students move across the district. Bound the number of full
+    // atlases on desktop too, without affecting the usual story characters.
+    const ranked = [], enter = compactGraphics ? 19 : 32, leave = enter + 12;
     for (const h of people) {
       if (!h.root.parent || h.playable || h.must || h.who === G.dialogue?.npcId) continue;
+      if (!compactGraphics && !h.model.campus) continue;
       const d = h.distance();
       h.detailed = false;
-      if (d < (h.skin ? 27 : 19)) ranked.push({ h, score: d - (h.skin ? 5 : 0) });
+      if (d < (h.skin ? leave : enter)) ranked.push({ h, score: d - (h.skin ? 5 : 0) });
     }
     ranked.sort((a, b) => a.score - b.score);
-    for (const { h } of ranked.slice(0, 5)) h.detailed = true;
+    for (const { h } of ranked.slice(0, compactGraphics ? 5 : 9)) h.detailed = true;
     for (const h of people) {
       if (!h.root.parent || h.playable || h.must || h.who === G.dialogue?.npcId || h.detailed || !h.skin?.releaseBaked) continue;
-      h.retire();
+      if (compactGraphics || h.model.campus) h.retire();
     }
   }
   for (const h of people) if (!h.root.parent) { people.delete(h); drop(h); } else if (!h.skin && (!picking || h.playable)) h.wants();
@@ -354,7 +357,16 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
     fitted = null; seen = true;
     giveStand(h, h.standLook);
   };
-  const range = () => compactGraphics && !h.playable && !priority() ? (h.detailed ? 19 : 0) : 70;
+  const range = () => {
+    if (h.playable || priority() || (!compactGraphics && !model.campus)) return 70;
+    return h.detailed ? (compactGraphics ? 19 : 32) : 0;
+  };
+  h.releaseVillager = () => {
+    people.delete(h);
+    drop(h);
+    releaseStand(h);
+    h.skin?.releaseBaked?.();
+  };
   h.order = () => {
     if (h.skin || !h.root.parent) return null;
     const d = away();

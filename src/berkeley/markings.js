@@ -4,11 +4,18 @@ export function streetNetwork(){
   const nodes=new Map(),roads=[];
   const key=(x,z)=>Math.round(x*20)+','+Math.round(z*20);
   function add(path,w,kind,tags,bridge){
-    const oneway=Math.abs(+tags.oneway)===1||tags.oneway==='yes'||tags.class==='motorway';
+    // Vector tiles can carry a reverse one-way as signed -1 or as a
+    // sign-extended uint64. Keep its direction when building traffic lanes.
+    const reverse=+tags.oneway===-1||+tags.oneway>Number.MAX_SAFE_INTEGER;
+    const oneway=reverse||+tags.oneway===1||tags.oneway==='yes'||
+      (tags.oneway==null&&(tags.class==='motorway'||tags.junction==='roundabout'));
     const lanes=Number(tags.lanes)||0,ramp=!!+tags.ramp;
     const surface=tags.surface,loose=surface==='unpaved';
     const division=ramp||loose||w<9||lanes===1?'none':oneway?'white':w>=10?'double':'yellow';
-    const road={oneway,lanes,ramp,kind,surface,division};
+    const drivable=/^(motorway|trunk|primary|secondary|tertiary|minor)$/.test(tags.class)&&
+      !/^(footway|pedestrian|cycleway|path|steps|bridleway|living_street|busway|bus_guideway|track|service)$/.test(kind)&&
+      !/^(no|private|destination)$/.test(tags.motor_vehicle||tags.vehicle||tags.access);
+    const road={oneway,lanes,ramp,kind,surface,division,drivable,reverse,left:tags.driving_side==='left'};
     const points=[0],joints=[],segments=[];
     for(let i=0;i<path.length;i++){
       const [x,z]=path[i];
