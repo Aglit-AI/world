@@ -516,6 +516,8 @@ function buildHud() {
     '<button class="hud-prompt"><kbd>F</kbd><span class="pr-verb"></span><span class="pr-label"></span></button>' +
     '<div class="hud-hints"></div>' +
     '<div class="hud-br">' +
+      '<div class="pet-keys" hidden><button type="button" data-call="mount" aria-keyshortcuts="Z"><kbd>Z</kbd> Summon / ride</button>' +
+        '<button type="button" data-call="pets" aria-keyshortcuts="0" title="Open Your pets to summon a captured animal"><kbd>0</kbd> Your pets</button></div>' +
       '<div class="sk-deny"></div>' +
       skillButton('skill', 'E') + skillButton('ult', 'Q') +
       '<button class="tb tb-attack" data-vb="attack">' + icon('sword', '#fff8ea') + '</button>' +
@@ -557,6 +559,11 @@ function buildHud() {
   hud.mini.addEventListener('click', (e) => { if (G.mode === 'play' && !justArrived()) { if (miniTravel(e)) return; click(); openMenu('map'); } });
   // interaction prompt doubles as a button (mouse without pointer lock, touch)
   bindVirtual(hud.prompt, 'interact');
+  hud.petKeys = q('.pet-keys');
+  q('[data-call="mount"]').onclick = () => G.sys.mount?.call();
+  q('[data-call="pets"]').onclick = () => {
+    if (G.mode === 'play' && !G.uiHold) G.sys.wildlife?.journal.toggle(true);
+  };
   hud.br.querySelectorAll('[data-vb]').forEach((b) => bindVirtual(b, b.dataset.vb));
   hud.chipBox.addEventListener('pointerdown', (e) => {
     const c = e.target.closest('.pchip');
@@ -908,6 +915,7 @@ function refreshHints() {
   const sig = dev + st + (free ? 'f' : '');
   if (sig === hud.hintSig) return;
   hud.hintSig = sig;
+  hud.petKeys.hidden = dev !== 'kbm' || st !== 'ground';
   const pad = dev === 'gamepad';           // key caps on the buttons follow the device in use
   setTxt(hud.prKey, pad ? 'LB' : 'F'); setTxt(hud.skill.key, pad ? 'Y' : 'E'); setTxt(hud.ult.key, pad ? 'RB' : 'Q');
   const set = HINTS[dev];
@@ -1743,7 +1751,7 @@ SCREENS.pause = { render() {
   const page = (id, label) => action('goto', label || MENU_META[id][0], MENU_META[id][1], id);
   const group = (title, ...buttons) => '<section><h4>' + title + '</h4><div class="pause-actions">' + buttons.filter(Boolean).join('') + '</div></section>';
   const keys = [['WASD', 'Move'], ['WASD / arrows', 'Browse menus · Enter to choose'], ['Arrows / mouse', 'Look'], ['P', 'Open or close menu'], ['Enter', 'Chat'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['K / click', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
-    ['E', 'Skill'], ['Q', 'Ultimate'], ['1', 'Next weapon at a waypoint · Shift for previous'], ['2', 'Heal'], ['3', 'Team heal'], ['4', 'Trap or feed'], ['5', 'Next item'], ['Tab', 'Use item · hold to choose'], ['X', 'Change weapon at a waypoint · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe']];
+    ['E', 'Skill'], ['Q', 'Ultimate'], ['1', 'Next weapon at a waypoint · Shift for previous'], ['2', 'Heal'], ['3', 'Team heal'], ['4', 'Trap or feed'], ['5', 'Next item'], ['Tab', 'Use item · hold to choose'], ['X', 'Change weapon at a waypoint · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe'], ['Z', 'Summon mount · ride or dismount'], ['0', 'Your pets · choose Summon to call a pet']];
   let kh = '';
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
   return '<div class="pause-layout scroll" data-scroll="pause"><div>' +

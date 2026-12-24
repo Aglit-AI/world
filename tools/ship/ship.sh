@@ -84,7 +84,7 @@ require_idle_game() {
     if ! ssh_ "/usr/sbin/netstat -an -p tcp" | awk -v listener="127.0.0.1.$port" '
       $4 == listener {
         if ($6 == "LISTEN") ready = 1
-        else if ($6 != "TIME_WAIT" && $6 != "CLOSED") busy = 1
+        else if ($6 != "FIN_WAIT_2" && $6 != "TIME_WAIT" && $6 != "CLOSED") busy = 1
       }
       END {
         if (!ready) print "Game listener unavailable."
