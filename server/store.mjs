@@ -272,6 +272,7 @@ export function open(dir, opts = {}) {
         return name;
       });
     },
+    hasProfile(player) { return !!q.profile.get(player); },
     profile(player, requested, customTag) {
       return tx(() => {
         const old = q.profile.get(player);

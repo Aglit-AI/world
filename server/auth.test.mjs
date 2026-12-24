@@ -54,6 +54,12 @@ test('Dev login, consent, save recovery and sign-out', async t => {
     assert.equal(result.code, player ? 303 : 503);
     assert.equal((await call(callback)).code, 400);
     cookie = result.set.split(';')[0];
+    const { registration } = (await call('/auth/status')).data;
+    if (registration) {
+      const created = await call('/auth/register', { eligible: registration });
+      assert.equal(created.code, 303);
+      cookie = created.set.split(';')[0];
+    }
   }
   assert.equal((await call('/auth/login?provider=apple', {}, 'https://other.example')).code, 403);
   await login('apple', true);
