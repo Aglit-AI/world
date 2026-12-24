@@ -576,19 +576,27 @@ export function enemyAttack(enemy, shape, opts) {
   const HR = C.HERO_RADIUS;
   const sx = shape.x !== undefined ? shape.x : (enemy ? enemy.x : pos.x);
   const sz = shape.z !== undefined ? shape.z : (enemy ? enemy.z : pos.z);
-  let inside = false;
-  switch (shape.type) {
-    case 'circle': { const r = (shape.radius || 0) + HR; inside = distSq2(sx, sz, pos.x, pos.z) <= r * r; break; }
-    case 'arc': inside = inArc(sx, sz, shape.yaw || 0, shape.range || 0, shape.arc || 0, pos.x, pos.z, HR); break;
-    case 'line': inside = inLine(sx, sz, shape.yaw || 0, shape.length || 0, shape.width || 0, pos.x, pos.z, HR); break;
-    case 'ring': {
-      const d = Math.sqrt(distSq2(sx, sz, pos.x, pos.z));
-      inside = Math.abs(d - (shape.radius || 0)) <= (shape.width || 0) * 0.5 + HR;
-      break;
+  const covers = (pos) => {
+    let inside = false;
+    switch (shape.type) {
+      case 'circle': { const r = (shape.radius || 0) + HR; inside = distSq2(sx, sz, pos.x, pos.z) <= r * r; break; }
+      case 'arc': inside = inArc(sx, sz, shape.yaw || 0, shape.range || 0, shape.arc || 0, pos.x, pos.z, HR); break;
+      case 'line': inside = inLine(sx, sz, shape.yaw || 0, shape.length || 0, shape.width || 0, pos.x, pos.z, HR); break;
+      case 'ring': {
+        const d = Math.sqrt(distSq2(sx, sz, pos.x, pos.z));
+        inside = Math.abs(d - (shape.radius || 0)) <= (shape.width || 0) * 0.5 + HR;
+        break;
+      }
+      default: inside = false;
     }
-    default: inside = false;
-  }
-  if (!inside) return false;
+    return inside;
+  };
+  if (o.dmg !== 0) G.sys.wildlife?.pets.enemyHit(a => {
+    if (!covers(a) || G.sys.raise?.shields(sx,sz,a)) return false;
+    if (o.grounded) return a.y-heightAt(a.x,a.z) < .5;
+    return shape.type === 'ring' || Math.abs(a.y-(shape.y ?? heightAt(sx,sz))) < 3 || (enemy && Math.abs(a.y-enemy.y)<3);
+  });
+  if (!covers(pos)) return false;
   if (o.lethal && enemy?._monster==='creatorlucas') {
     if (G.sys.defence?.lastStand(enemy)) { emitDodged(); return false; }
     emitHit('hero',null,heroId,pos.x,pos.y+1.2,pos.z,h.hp,false,'volt','enemy',true,false,true,false);
@@ -1161,6 +1169,7 @@ function enemyProjStrike(pr, radius) {
   if (!h || h.hp <= 0 || G.mode !== 'play') return false;
   if (radius > 0) {
     const r = radius + C.HERO_RADIUS;
+    G.sys.wildlife?.pets.enemyHit(a => distSq2(pr.x,pr.z,a.x,a.z) <= r*r && Math.abs(a.y+.6-pr.y)<radius+1.4);
     if (distSq2(pr.x, pr.z, pos.x, pos.z) > r * r || Math.abs(pos.y + 0.8 - pr.y) > radius + 1.6) return false;
   }
   if (G.sys.defence && G.sys.defence.defend(pr.src, radius > 0 ? 'lob' : 'shoot', null, pr)) {
@@ -1311,6 +1320,11 @@ function tickProjectiles(dt) {
         } else { killProjectile(pr); continue; }
       }
     } else if (!pr._lob) {
+      if (G.sys.wildlife?.pets.enemyHit(a => {
+        const u = seg2 ? clamp(((a.x-x0)*sx + (a.z-z0)*sz)/seg2,0,1) : 1;
+        const y = y0+sy*u;
+        return y>=a.y-pr.radius && y<=a.y+1.2+pr.radius && distSq2(x0+sx*u,z0+sz*u,a.x,a.z)<=(pr.radius+.4)**2;
+      },true)) { projImpactEvent(pr); killProjectile(pr); continue; }
       // ---- enemy shot against the hero's body (capsule: feet .. head)
       const t = seg2 > 0 ? clamp(((pos.x - x0) * sx + (pos.z - z0) * sz) / seg2, 0, 1) : 1;
       const cx = x0 + sx * t, cz = z0 + sz * t, cy = y0 + sy * t;

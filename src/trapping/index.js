@@ -151,7 +151,7 @@ function feed() {
   const q = hungry(); if (!q) return false;
   if (fedT > 0) return true;
   if (!itemCount(HUSH.item)) { belt.shake(); say('No Hush Buns left. Make some with ; from a sunberry and wheat.'); return true; }
-  if (q.H.a && full()) { say('You have as many pets as you can look after. Set one free first (0).'); return true; }
+  if (full()) { say('You have as many pets as you can look after. Set one free first (0).'); return true; }
   const P = G.player; fedT = 1; P.yaw = Math.atan2(q.o.x - P.pos.x, q.o.z - P.pos.z);
   hush.toss({ x: P.pos.x, y: P.pos.y + 1.3, z: P.pos.z }, { x: q.o.x, y: (q.o.y || 0) + tall(q.H) * 0.7, z: q.o.z }); sound('gather', P.pos.x, P.pos.z, 0.6, 1.3);
   tell({ a: 'bait', k: q.H.k, i: q.H.k === 'o' ? q.t.i : q.H.id }); return true;
@@ -175,7 +175,8 @@ function hushed(m) {
   if (got && got[1].length) emit('drop:spawn', { x, y, z, glint: 0, starseeds: 0, items: got[1].map(([ref, count]) => ({ ref, count })) });
   if (!mine && !got) return;
   const f = G.quests.flags, key = 'hush.' + d, n = f[key] = (f[key] || 0) + 1;
-  hush.card('Hushed!', name + (H && H.a ? (mine ? ' comes home with you' : ' found a friend') : n === 1 ? ', the first one ever' : ', number ' + n));
+  const caught = mine && m.k !== 'w' && !!d && G.sys.wildlife?.pets.add(d.startsWith('mon_') ? d.slice(4) : 'enemy_'+d, false) >= 0;
+  hush.card('Hushed!', name + (caught ? ' joins your pack' : H && H.a ? (mine ? ' comes home with you' : ' found a friend') : n === 1 ? ', the first one ever' : ', number ' + n));
   emit('trap:hushed', { id: d, name, n, mine, animal: !!(H && H.a) }); emit('save:request', {});
 }
 
@@ -305,7 +306,7 @@ function tired(dt) {
   }
   for (const t of traps.values()) for (const H of t.held) if (H.a && !H.calm) hush.sign(H.a, H.a.x, (H.a.y || 0) + H.a.k.size + 0.6, H.a.z, true);
 }
-const holdOf = (e) => { for (const t of traps.values()) for (const H of t.held) if (H.e === e) return H; return null; };
+export const holdOf = (e) => { for (const t of traps.values()) for (const H of t.held) if (H.e === e) return H; return null; };
 /** A fighter worth a trap is close: the button glows. */
 function worth() { const p = G.player.pos; return G.enemies.some((e) => catchable(e) && e.aggro && Math.hypot(e.x - p.x, e.z - p.z) < 14); }
 export function view() { return { left: snack ? Math.max(1, Math.ceil((snack.H.until - ms()) / 1000)) : 0,
