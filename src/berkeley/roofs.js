@@ -14,7 +14,7 @@ function wings(rings, inside) {
   const local=rings.map(r=>r.map(([x,z])=>[x*c-z*s,x*s+z*c]));
   const axis=k=>{
     const a=local[0].map(p=>p[k]),lo=Math.min(...a),span=Math.max(...a)-lo;
-    const n=Math.max(1,Math.round(span/2));
+    const n=Math.min(80,Math.max(1,Math.round(span/2)));
     return {lo,n,step:span/n};
   };
   const X=axis(0),Z=axis(1);
@@ -83,6 +83,8 @@ export async function roofBuilder(fetchAsset,inside){
     batches.get(name).push([obj.matrix.clone(),tint]);
   }
   function fit(b,y,tint,mode,pitch){
+    b.ridges=[];
+    if(mode==='flat')return;
     if(b.profile){
       const width=Math.sqrt(Math.abs(b.rim[0].reduce((sum,[x,z],i,r)=>{
         const [u,v]=r[(i+1)%r.length];return sum+x*v-z*u;
@@ -94,25 +96,29 @@ export async function roofBuilder(fetchAsset,inside){
     for(const [i,wing] of b.wings.entries()){
       const {x,z,yaw,width,length}=wing,s=Math.sin(yaw),c=Math.cos(yaw);
       const lanes=Math.ceil(width/26),w=width/lanes,k=w/6;
-      const h=Math.min(2.7,.45+k*.66)*pitch;
+      // The kit is 8.24 m wide with a 4.89 m peak. Limit overhang and
+      // let short houses keep a shallower roof than large public buildings.
+      const h=Math.min(1.85,w*.073,Math.max(.48,b.height*.125))*pitch;
       const count=Math.ceil(length/16),step=length/count;
       for(let lane=0;lane<lanes;lane++){
+        const shift=(lane+.5-lanes/2)*w;
+        b.ridges.push({x:x+c*shift,z:z-s*shift,yaw,width:w,length,rise:4.42*h});
         function piece(name,u,v,l,r,a,b,d){
           u+=(lane+.5-lanes/2)*w;
           put(name,x+c*u+s*l,y+v,z-s*u+c*l,yaw+r,a,b,d,tint);
         }
         for(let j=0;j<count;j++){
           const l=(j+.5-count/2)*step;
-          piece('roof_6x8',0,0,l,0,k,h,step/8);
-          if(step>8&&w>6&&mode!=='simple'){
-            for(const side of [-1,1])piece('roof_dormer',side*w*.2,h*2.77-1,l,side<0?Math.PI:0,1.55,1.44,1.6);
+          piece('roof_6x8',0,-.09,l,0,(w+.78)/8.24,h,(step+.65)/9.65);
+          if(step>8&&w>8&&h>.8&&mode!=='simple'){
+            for(const side of [-1,1])piece('roof_dormer',side*w*.17,h*2.22-.8,l,side<0?Math.PI:0,1.55,1.44,1.6);
           }
         }
-        for(const sign of [-1,1])piece('gable_6',0,0,sign*length/2,sign<0?Math.PI:0,k,h,1);
-        if(mode!=='simple'&&length>12)piece('chimney',w*.12,h*3-1,-length*.3,0,1.55,1.9,1.55);
+        for(const sign of [-1,1])piece('gable_6',0,0,sign*length/2,sign<0?Math.PI:0,w/6.7,h,1);
+        if(mode!=='simple'&&length>12)piece('chimney',w*.12,h*2.65-.6,-length*.3,0,1.55,1.9,1.55);
         if(mode==='spire'&&i===0&&w>7){
-          const t=Math.min(w*.28,3);
-          piece('roof_tower',0,h*3,0,0,t,t,t);
+          const t=Math.min(w*.135,1.25);
+          piece('roof_tower',0,h*2.6,0,0,t,t,t);
         }
       }
     }

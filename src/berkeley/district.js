@@ -1,3 +1,5 @@
+import {box,createStore} from '../climb/solids.js';
+import {projection} from './projection.js';
 import { streets, footprint } from './streets.js';
 import { landscape } from './landscape.js';
 import { terrain } from './terrain.js';
@@ -13,7 +15,15 @@ function surveyed(x,z){
   const a=Math.floor(u),b=Math.floor(v),i=b*171+a;
   return .1*((1-v+b)*((1-u+a)*DEM[i]+(u-a)*DEM[i+1])+(v-b)*((1-u+a)*DEM[i+171]+(u-a)*DEM[i+172]));
 }
-const outer=terrain(world,surveyed,redraw);
+// Match the diagonal of the rendered 2.5 m survey triangles at all contacts.
+function surface(x,z){
+  const i=Math.floor(x/2.5)*2.5,j=Math.floor(z/2.5)*2.5;
+  const u=(x-i)/2.5,v=(z-j)/2.5;
+  const ends=u+v<=1?surveyed(i,j)*(1-u-v):surveyed(i+2.5,j+2.5)*(u+v-1);
+  return ends+surveyed(i+2.5,j)*Math.min(u,1-v)+surveyed(i,j+2.5)*Math.min(v,1-u);
+}
+const frame=projection();
+const outer=terrain(world,surface,redraw,frame);
 const ground=outer.height;
 const city=new T.Group();world.add(city);
 const frames=[VILLAGE.roof[0],VILLAGE.roof2[0],VILLAGE.roof3[0],'#bf6456'];
@@ -35,19 +45,6 @@ function tri(a,b,c,t){
 }
 function quad(a,b,c,d,t){tri(a,b,c,t);tri(a,c,d,t)}
 function box(x,y,z,w,h,d,yaw,t){(t===LANTERN?g.lights:Math.min(w,h,d)<.2?g.trim:g.boxes).push([x,y,z,w,h,d,yaw,t])}
-for(const [width,path] of data.paths){
-  if(width)continue;
-  for(let i=1;i<path.length;i++){
-    const [a,b]=path[i-1],[x,z]=path[i],l=Math.hypot(x-a,z-b);
-    if(l<.1||l>370)continue;
-    const dx=(x-a)/l,dz=(z-b)/l,w=(width||4)/2;
-    const point=(s,o)=>{const u=a+dx*s+dz*o,v=b+dz*s-dx*o;return [u,ground(u,v)+.11+(width>=5?.03:0),v]};
-    for(let j=0;j<l;j+=3){
-      const k=Math.min(j+3,l)+.15;g=group(a+j*dx,b+j*dz);
-      quad(point(j-.15,w),point(k,w),point(k,-w),point(j-.15,-w),width===0?'#479499':width>=5?'#a28b96':'#e4be87');
-    }
-  }
-}
 const roofs=await roofBuilder(fetchAsset,inside);
 const architecture=new T.Group();city.add(architecture);
 const defaults={design:'auto',tiles:'',pitch:100};
@@ -61,7 +58,8 @@ for(const b of source){
   const index=source===list?i++:list.indexOf(b);
   const pref=index<0?defaults:styles[index];
   seed=103+(index>=0?index+1:Math.round(b.x*5+b.z))*7919;
-  const mode=pref.design==='auto'?((index+1)%7===0?'spire':'guild'):pref.design;
+  const automatic=index<0?(b.height>17?'flat':'guild'):((index+1)%7===0?'spire':'guild');
+  const mode=pref.design==='auto'?automatic:pref.design;
   g=group(b.x,b.z);
   const {points:q,faces:f,rim,eave,base}=b;
   const rise=eave-base, tall=rise>30, levels=Math.max(1,Math.round(rise/3.85));
@@ -73,18 +71,50 @@ for(const b of source){
   const point=i=>[q[3*i],mode==='scan'?q[3*i+1]:cap,q[3*i+2]];
   if(mode!=='scan')roofs.fit(b,cap,tile,mode,pref.pitch/100);
   for(let i=0;i<f.length;i+=3)tri(point(f[i]),point(f[i+1]),point(f[i+2]),tile);
+  if(offset){
+    const store=parent.userData.climb??=createStore();
+    const top=offset.y+cap;
+    // Walls use measured edges, including openings around courtyards.
+    for(const ring of rim)for(let n=0;n<ring.length;n++){
+      const [x,z]=ring[n],[u,v]=ring[(n+1)%ring.length];
+      const length=Math.hypot(u-x,v-z);
+      if(length>.01)store.add(box(offset.x+(x+u)/2,offset.z+(z+v)/2,length/2,.18,-Math.atan2(v-z,u-x),-Infinity,top));
+    }
+    for(const r of b.ridges||[]){
+      store.add(box(offset.x+r.x,offset.z+r.z,r.width/2,r.length/2,r.yaw,top-.22,top,'roof',{ridge:'z',rise:r.rise}));
+    }
+    // Rasterize flat roof support into horizontal runs. The pitch above
+    // these slabs is sampled by the same climbing code used on the island.
+    const zs=rim[0].map(q=>q[1]),min=Math.min(...zs),max=Math.max(...zs);
+    const rows=Math.min(160,Math.ceil((max-min)/1.25)),depth=(max-min)/rows;
+    for(let n=0;n<rows;n++){
+      const z=min+(n+.5)*depth,cross=[];
+      for(const ring of rim)for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+        const [x,a]=ring[i],[u,v]=ring[j];
+        if((a>z)!==(v>z))cross.push(x+(u-x)*(z-a)/(v-a));
+      }
+      cross.sort((a,b)=>a-b);
+      for(let k=1;k<cross.length;k+=2){
+        const x=cross[k-1],u=cross[k],pieces=Math.ceil((u-x)/16);
+        for(let j=0;j<pieces;j++){
+          const w=(u-x)/pieces;
+          store.add(box(offset.x+x+(j+.5)*w,offset.z+z,w/2,depth/2,0,top-.22,top,'roof'));
+        }
+      }
+    }
+  }
   // Connect each measured roof perimeter sample down to a continuous facade.
-  let offset=0,segment=0;
+  let vertexIndex=0,segment=0;
   for(const ring of rim){
     const lengths=ring.map(([x,z],i)=>Math.hypot(x-ring[(i+1)%ring.length][0],z-ring[(i+1)%ring.length][1]));
-    const count=b.segments.slice(segment,segment+ring.length),end=offset+count.reduce((s,n)=>s+n,0),start=offset;
+    const count=b.segments.slice(segment,segment+ring.length),end=vertexIndex+count.reduce((s,n)=>s+n,0),start=vertexIndex;
     segment+=ring.length;
     ring.forEach(([x,z],i)=>{
       const [u,v]=ring[(i+1)%ring.length],l=lengths[i],yaw=-Math.atan2(v-z,u-x);
-      if(!l){offset+=count[i];return}
+      if(!l){vertexIndex+=count[i];return}
       let wall=Infinity;
-      for(let j=0;j<count[i];j++,offset++){
-        const a=point(offset),c=point(offset+1===end?start:offset+1);
+      for(let j=0;j<count[i];j++,vertexIndex++){
+        const a=point(vertexIndex),c=point(vertexIndex+1===end?start:vertexIndex+1);
         quad(a,c,[c[0],base-9,c[2]],[a[0],base-9,a[2]],coat);
         wall=Math.min(wall,a[1],c[1]);
       }
@@ -132,7 +162,7 @@ for(const b of source){
       const cols=Math.max(1,Math.floor(l/(tall?2.7:3.55))),step=l/cols;
       // Broad fronts get a covered entrance. A repeatable bay module chooses
       // between buttresses, timber framing, ribbon windows and hanging flags.
-      const entry=l>13 && l>=Math.max(...lengths)*.78 && ring===rim[0];
+      const entry=height>5.2 && l>13 && l>=Math.max(...lengths)*.78 && ring===rim[0];
       if(entry){
         (b.doors??=[]).push({x:(x+u)/2,z:(z+v)/2,normal:Math.atan2(v-z,x-u),length:l});
         const d=l*.5, y=ground((x+u)/2,(z+v)/2);
@@ -179,7 +209,7 @@ for(const b of source){
 }
 roofs.flush(parent);
 }
-const showGround=landscape(city,data,surveyed,roofs,rand,offset);
+const showGround=landscape(city,data,surface,roofs,rand,offset,()=>({roads,outer}));
 const m=new T.MeshToonMaterial({side:T.DoubleSide,vertexColors:true}),paint=new T.MeshToonMaterial();
 const cube=new T.BoxGeometry(),dummy=new T.Object3D();
 function bake(parent){
@@ -225,21 +255,34 @@ if(offset){
   batch();
 }else rebuild();
 function block(parent,houses,roads,trees){
- for(const [x,z,dx,dz,w] of roads){
+ for(const [x,z,dx,dz,w,joint] of roads){
    g=group(x,z);
-   const l=Math.hypot(dx,dz);
+   const l=Math.hypot(dx,dz),h=w*.5,road=w>=5?'#ad9292':'#dfb97f';
    function edge(t,d){
      const a=x+dx*t+dz*d/l,b=z+dz*t-dx*d/l;
-     return [a,ground(a,b)+.13+w*.002,b];
+     return [a,ground(a,b)+.055+w*.002,b];
    }
-   const h=w*.5;
-   quad(edge(-.55,-h),edge(-.55,h),edge(.55,h),edge(.55,-h),w>=5?'#ad9292':'#dfb97f');
-   for(const sign of [-1,1])quad(edge(-.55,sign*h),edge(-.55,sign*(h+.23)),edge(.55,sign*(h+.23)),edge(.55,sign*h),'#ecd2aa');
+   // Give shoulders a continuous margin. Split broad roads across the slope.
+   const count=Math.ceil(w/2.5);
+   for(let i=0;i<count;i++){
+     const a=i*w/count-h,b=(i+1)*w/count-h;
+     quad(edge(-.51,a),edge(-.51,b),edge(.51,b),edge(.51,a),road);
+   }
+   for(const sign of [-1,1])quad(edge(-.51,sign*h),edge(-.51,sign*(h+.28)),edge(.51,sign*(h+.28)),edge(.51,sign*h),'#ecd2aa');
+   if(joint){
+     const rim=i=>edge(-.5+Math.cos(i*Math.PI/6)*h/l,Math.sin(i*Math.PI/6)*h);
+     const middle=edge(-.5,0);
+     for(let i=0;i<12;i++)tri(middle,rim(i),rim(i+1),road);
+   }
  }
- for(const [x,z] of trees)roofs.put('tree_round_a',x,ground(x,z),z,x,1.3,1.3,1.3,'#86be52');
+ for(const [x,z] of trees){
+   const n=Math.abs(Math.sin(x*3.1+z*1.6)),size=.76+.57*n;
+   roofs.put(n>.65?'tree_round_b':'tree_round_a',x,ground(x,z)-.15,z,x,size,size,size,n<.12?'#fba6ba':n<.5?'#63b567':'#a8ca55');
+   roofs.put(n>.7?'bush_flowers':'bush',x+1,ground(x+1,z),z,z,.85,.85,.85,'#7db449');
+ }
  buildings(houses.map(h=>footprint(h,ground)),parent);bake(parent);
 }
-const roads=streets(city,ground,inside,block,redraw);
+const roads=streets(city,ground,inside,block,redraw,frame);
 const points=await fetchAsset('places.json');
 function inside(x,z,r){
  let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){
@@ -249,5 +292,9 @@ function inside(x,z,r){
 for(const b of list)b.radius=Math.max(...b.rim[0].map(([x,z])=>Math.hypot(x-b.x,z-b.z)));
 const blocked=(x,z)=>roads.blocked(x,z)||list.some(b=>Math.abs(x-b.x)<=b.radius&&Math.abs(z-b.z)<=b.radius&&inside(x,z,b.rim[0])&&!b.rim.slice(1).some(r=>inside(x,z,r)));
 
-return {ground,blocked,city,outer,roads,showGround,list,points,styles,defaults,history,rebuild,lightWindows,paths:data.paths};
+const climb={near(x,z,r,visit){
+  architecture.userData.climb?.near(x,z,r,visit);
+  roads.near(x,z,r,visit);
+}};
+return {climb,frame,ground,blocked,city,outer,roads,showGround,list,points,styles,defaults,history,rebuild,lightWindows,paths:data.paths};
 }

@@ -1,10 +1,14 @@
 # Real World preview
 
-Choose Real World on the game title screen to explore Berkeley with your selected character and pet. Use the regular controls and M to find a place. This preview is single player and does not save campaign progress. Test World opens the original game.
+Choose Real World on the game title screen to explore Berkeley with your selected character and pet. Use the regular controls and M to find a place. This preview is single player and does not save campaign progress. The last position is stored in this browser per signed-in account, or shared by guest plays. It uses game coordinates only. Return to start resets the destination.
+
+Press M to see the [OpenStreetMap](https://www.openstreetmap.org/copyright) map and nearby major landmarks. Click a landmark or the map itself, or submit an address to [Photon](https://photon.komoot.io/). Choose the teleport button to confirm. A latitude, longitude pair works without transmitting the search text. Visible map tiles are fetched from OpenStreetMap while the map is open. The public address service is for moderate preview traffic. Coverage depends on mapped data. Test World opens the original game.
 
 The campus uses surveyed heights and automatically fitted World roofs and facades across about 850 by 800 metres. Nearby streets, building outlines and place names stream from [OpenFreeMap](https://openfreemap.org/) using OpenMapTiles and OpenStreetMap. Coverage and detail vary. Tile requests expose the viewed area to the providers.
 
-Elevation uses a rolling window of [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) from AWS. See [attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Missing heights fall back to the campus edge. Projection scale is local to Berkeley. Long-distance travel, oceans and polar regions are incomplete.
+Elevation uses a rolling window of [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) from AWS. See [attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Missing heights fall back to the campus edge. The projection recenters around distant destinations. Oceans, missing elevation and polar regions have limited coverage.
+
+The clock uses the map location's NWS time zone, initially Pacific time. [NWS](https://www.weather.gov/documentation/services-web-api) receives the simulated map coordinates and supplies an hourly forecast at most every 15 minutes while stationary, with retries after failures. Conditions map to the closest existing game effects. Outside coverage or offline, weather falls back to game simulation and the clock estimates the time offset from longitude.
 
 The separate building editor lives at /src/berkeley/index.html. With esbuild on PATH, run `python3 tools/berkeley-offline.py Berkeley-Builder.html` to package the local sample. Streaming requires internet access.
 

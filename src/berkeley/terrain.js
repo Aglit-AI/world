@@ -1,10 +1,7 @@
 import * as T from 'three';
 
-// Local metres around the survey origin. Keep only the nearby Terrarium images.
-export function terrain(world,survey,invalidate){
-  const N=16384,span=360*87990/N;
-  const ox=N*(180-122.257832)/360;
-  const oz=N*(1-Math.asinh(Math.tan(37.87206*Math.PI/180))/Math.PI)/2;
+import {N} from './projection.js';
+export function terrain(world,survey,invalidate,frame){
   const tiles=new Map(),clamp=T.MathUtils.clamp;
   const geo=new T.PlaneGeometry(3200,3200,320,320);
   geo.rotateX(-Math.PI/2);
@@ -14,17 +11,25 @@ export function terrain(world,survey,invalidate){
   const land=new T.Mesh(geo,new T.MeshToonMaterial({vertexColors:true}));
   world.add(land);
   let settle,revision=0,cx=Infinity,cz=Infinity,changed=true,retry=0;
-  function height(x,z){
+  function sample(x,z){
     const edge=Math.max(-510-x,x-340,-445-z,z-355);
     if(edge<=0)return survey(x,z);
+    const {span,ox,oz}=frame;
     const u=ox+x/span,v=oz+z/span;
     const tile=tiles.get(Math.floor(u)+','+Math.floor(v))?.data;
-    if(!tile)return survey(x,z);
+    if(!tile)return frame.home?survey(x,z):0;
     const a=clamp((u-Math.floor(u))*256-.5,0,254.999);
     const b=clamp((v-Math.floor(v))*256-.5,0,254.999);
     const i=Math.floor(a)+Math.floor(b)*256,dx=a%1,dz=b%1;
     const y=(tile[i]*(1-dx)+tile[i+1]*dx)*(1-dz)+(tile[i+256]*(1-dx)+tile[i+257]*dx)*dz;
     return edge>=75?y:T.MathUtils.lerp(survey(x,z),y,T.MathUtils.smoothstep(edge,0,75));
+  }
+  // Drape streamed streets and feet over the same triangle as the terrain.
+  function height(x,z){
+    if(x>=-510&&x<=340&&z>=-445&&z<=355)return survey(x,z);
+    const a=Math.floor(x/10)*10,b=Math.floor(z/10)*10,u=(x-a)/10,v=(z-b)/10;
+    const ends=u+v<=1?sample(a,b)*(1-u-v):sample(a+10,b+10)*(u+v-1);
+    return ends+sample(a+10,b)*Math.min(u,1-v)+sample(a,b+10)*Math.min(v,1-u);
   }
   async function load(i,j,key){
     const t={abort:new AbortController()};tiles.set(key,t);
@@ -51,6 +56,7 @@ export function terrain(world,survey,invalidate){
     const a=Math.round(x/160)*160,b=Math.round(z/160)*160;
     if(!changed&&cx===a&&cz===b&&(!retry||performance.now()<retry))return;
     cx=a;cz=b;changed=false;
+    const {span,ox,oz}=frame;
     const i=Math.floor(ox+x/span),j=Math.floor(oz+z/span);
     const refresh=retry&&performance.now()>=retry;if(refresh)retry=0;
     const keep=new Set();
@@ -62,8 +68,8 @@ export function terrain(world,survey,invalidate){
     land.position.set(a,0,b);
     for(let k=0;k<pos.count;k++){
       const u=a+pos.getX(k),v=b+pos.getZ(k);
-      const y=height(u,v);
-      pos.setY(k,y-(u>=-510&&u<=340&&v>=-445&&v<=355?.22:0));
+      const y=sample(u,v);
+      pos.setY(k,y-(u> -510&&u<340&&v> -440&&v<350?18:0));
       const d=.03*Math.sin(u/57)*Math.cos(v/76);
       if(y<=-95.98)rgb.setXYZ(k,.075,.39,.59);
       else rgb.setXYZ(k,.22+d,.48+d,.115+d);
@@ -71,5 +77,10 @@ export function terrain(world,survey,invalidate){
     pos.needsUpdate=rgb.needsUpdate=true;
     geo.computeVertexNormals();geo.computeBoundingSphere();
   }
-  return {height,follow,get revision(){return revision}};
+  function reset(){
+    clearTimeout(settle);
+    for(const t of tiles.values())t.abort.abort();
+    tiles.clear();changed=true;revision++;retry=0;
+  }
+  return {height,follow,reset,get revision(){return revision}};
 }

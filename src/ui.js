@@ -813,7 +813,7 @@ function refreshSlow(heroId, hero, def) {
   const wic = wx.id === 'clear' && night ? 'moon' : wx.id;
   if (hud.skySig !== wic) { hud.skySig = wic; hud.skyIc.innerHTML = icon(wic, wic === 'moon' ? '#e9e2ff' : wic === 'clear' ? 'var(--gold)' : '#7fd8ff'); }
   setTxt(hud.skyTime, fmtClock(G.time.hours));
-  setTxt(hud.skyWx, 'Day ' + G.time.day + ' · ' + (wx.id === 'clear' && night ? 'Starlit' : wx.name));
+  setTxt(hud.skyWx, G.sys.real?.climate.label || 'Day ' + G.time.day + ' · ' + (wx.id === 'clear' && night ? 'Starlit' : wx.name));
 
   refreshBuffs(heroId);
   refreshTracker();

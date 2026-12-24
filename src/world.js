@@ -1031,7 +1031,10 @@ function setWeather(id) {
 function updateWeather(dt, playing) {
   const env = G.env;
   if (!WEATHER[env.weather]) env.weather = 'clear';
-  if (playing) {
+  const local = G.sys.real?.climate.weather;
+  if (local) {
+    if (env.weather !== local) setWeather(local);
+  } else if (playing) {
     env.weatherT -= dt;
     const odds = (BIOMES[env.biome] || BIOMES.meadow).weather;
     if (odds[env.weather] === undefined && env.weatherT > 8) env.weatherT = 8; // this weather does not belong here: move on soon
@@ -1065,7 +1068,7 @@ function updateWeather(dt, playing) {
   wxPoints.visible = vis;
   if (vis) {
     const d = WX[wxType];
-    wxU.uOpacity.value = d.opacity * wxK * (wxType === 'motes' ? 0.55 + 0.45 * U.night.value : 1) * (wxRoof ? 0 : 1);
+    wxU.uOpacity.value = d.opacity * wxK * (wxType === 'motes' ? (G.sys.real ? 0 : 0.55 + 0.45 * U.night.value) : 1) * (wxRoof ? 0 : 1);
     wxU.uOffset.value.x += (d.vx + env.windX * d.wind) * dt;
     wxU.uOffset.value.y += d.vy * dt;
     wxU.uOffset.value.z += env.windZ * d.wind * dt;
@@ -1102,7 +1105,7 @@ function updateClock(dt) {
   const t = G.time, mode = G.mode;
   const rate = mode === 'play' || mode === 'dialogue' || mode === 'dead' ? 1 : mode === 'title' ? 0.2 : 0;
   if (!Number.isFinite(t.hours)) t.hours = 8;
-  const a = advance(t.hours, dt * rate * (t.scale || 1)); t.hours = a.h;
+  const a = G.sys.real ? G.sys.real.climate.time() : advance(t.hours, dt * rate * (t.scale || 1)); t.hours = a.h;
   if (a.days > 0) {
     if (rate === 1) { t.day = (t.day | 0) + a.days; evDay.day = t.day; emit('env:newDay', evDay); }
   }

@@ -179,7 +179,8 @@ export function update(dt) {
   if (!ready || !G.env) return;
   const env = G.env, h = G.time.hours, live = G.mode !== 'boot';
   if (!live) return;
-  if (env.biome) drive(env);
+  if (G.sys.real?.climate.weather) leading = false;
+  else if (env.biome) drive(env);
   wx.leading = leading;
   const m = env.mix; if (!m) return;                                    // the picture's amounts (daylight/): never the name
   const outdoors = !env.indoors;

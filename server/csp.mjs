@@ -29,12 +29,12 @@ export function policy(root, frame = [], campus = false) {
     "form-action 'self'",
     // the interface sets element styles from script (and three.js / the watchdog write style attributes)
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    "img-src 'self' data: blob: https://tile.openstreetmap.org",
     "font-src 'self'",
     "media-src 'self' data: blob:",
     "worker-src 'self' blob:",
     // blob: the model loader fetches the textures packed inside a figure from memory; without it every hero is drawn bare
-    "connect-src 'self' blob:" + " https://s3.amazonaws.com/elevation-tiles-prod/terrarium/ https://tiles.openfreemap.org/planet https://tiles.openfreemap.org/planet/",
+    "connect-src 'self' blob:" + " https://photon.komoot.io/api/ https://api.weather.gov/points/ https://api.weather.gov/gridpoints/ https://s3.amazonaws.com/elevation-tiles-prod/terrarium/ https://tiles.openfreemap.org/planet https://tiles.openfreemap.org/planet/",
     "frame-ancestors 'self'" + frame.map((f) => ' ' + f).join(''),
   ].join('; ');
 }

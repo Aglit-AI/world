@@ -32,7 +32,15 @@ export function pavingMesh(o) {
   const vert = (i, j) => { const k = j * (nx + 1) + i; if (id[k] < 0) { const x = x0 + i * step, z = z0 + j * step; id[k] = P.length / 3; P.push(x, o.heightAt(x, z) + 0.025, z); UV.push(x / TILE, z / TILE); A.push(K[k]); N.push(0, 1, 0); } return id[k]; };
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; if (Math.max(K[a], K[a + 1], K[a + nx + 1], K[a + nx + 2]) <= 0) continue; const p = vert(i, j), q = vert(i + 1, j), r = vert(i, j + 1), s = vert(i + 1, j + 1); I.push(p, r, q, q, r, s); }
   const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', P, 3], ['normal', N, 3], ['uv', UV, 2], ['aLaid', A, 1]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); g.setIndex(I); g.computeBoundingSphere();
-  const m = pairMat('building', null, { map: stoneMap ??= stones(), detail: 0 }), base = m.onBeforeCompile, key = m.customProgramCacheKey, U = o.ground.uniforms;
+  const m = pairMat('building', null, { map: stoneMap ??= stones(), detail: 0, pavingGround: o.ground });
+  if (!m.userData.paving) {
+    configurePaving(m, o.ground.uniforms);
+    m.userData.paving = true;
+  }
+  return pavingPatch(g, m);
+}
+function configurePaving(m, U) {
+  const base = m.onBeforeCompile, key = m.customProgramCacheKey;
   m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; m.customProgramCacheKey = () => key() + 'paving';
   m.onBeforeCompile = (s, r) => {
     base(s, r); Object.assign(s.uniforms, { uGL: U.uGL, uGN: U.uGN, uGR: U.uGR });
@@ -42,5 +50,7 @@ export function pavingMesh(o) {
     f = put(f, 'float ndl = dot(Nw, uLK[4].xyz);', 'float ndl = dot(Nw, uLK[4].xyz); vec2 gu = (vWP.xz - uGR.xy)/uGR.zw; con = texture2D(uGL, gu).a;');
     s.fragmentShader = put(f, 'vec3 outgoing = lkShade(lit, shd, t);', 'vec3 outgoing = lkGlow(lkShade(lit, shd, t), lit, max(texture2D(uGN, gu).b, 0.));');
   };
+}
+function pavingPatch(g, m) {
   const mesh = new THREE.Mesh(g, m); mesh.name = 'lantern paving'; mesh.receiveShadow = true; mesh.renderOrder = -0.5; mesh.matrixAutoUpdate = false; mesh.userData.noOutline = true; mesh.raycast = () => {}; return mesh;
 }

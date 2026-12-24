@@ -1,13 +1,12 @@
 import * as T from 'three';
 import {decodeTile} from './vector.js';
 
-const N=16384,span=360*87990/N,ox=N*(180-122.257832)/360;
-const oz=N*(1-Math.asinh(Math.tan(37.87206*Math.PI/180))/Math.PI)/2;
+import {N} from './projection.js';
 const cell=128,key=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
 const campus=(x,z)=>x>=-495&&x<=335&&z>=-435&&z<=345;
 const center=ring=>ring.reduce(([a,b],[x,z])=>[a+x/ring.length,b+z/ring.length],[0,0]);
 const area=r=>r.reduce((s,[x,z],i)=>s+x*r[(i+1)%r.length][1]-z*r[(i+1)%r.length][0],0)/2;
-function parse(buf,x0,z0){
+function parse(buf,x0,z0,span){
   const cells=new Map(),names=[];
   function at(x,z){
     const k=key(x,z);
@@ -18,7 +17,7 @@ function parse(buf,x0,z0){
   decodeTile(buf,x0,z0,span,(layer,type,tags,paths)=>{
     if(tags.name&&['poi','place','transportation_name'].includes(layer)){
       const [x,z]=paths[0][Math.floor(paths[0].length/2)];
-      if(owns(x,z))names.push([tags.name,x,z]);
+      if(owns(x,z))names.push([tags.name,x,z,layer==='place'||/^(station|railway|hospital|university|college|airport|museum|park|stadium|library|town_hall|attraction|castle|school)$/.test(tags.class)||/^(station|hospital|university|museum|park|stadium|library|town_hall|attraction|castle)$/.test(tags.subclass)]);
     }
     if(layer==='building'&&type===3){
       let house;
@@ -29,19 +28,23 @@ function parse(buf,x0,z0){
         house=null;
         const [x,z]=center(r);
         if(size<10||campus(x,z)||!owns(x,z))continue;
-        house={x,z,rim:[r],height:Math.min(250,Math.max(4,Number(tags.render_height)||7))};
+        // When height is missing, vary the floor count by footprint and block.
+        const mapped=Number(tags.render_height);
+        const floors=1+Math.floor(Math.min(4,Math.sqrt(size)/16)+Math.abs(Math.sin(x*1.73+z*.86))*1.6);
+        const height=mapped>0?mapped:3.35*floors+.8;
+        house={x,z,rim:[r],height:Math.min(250,Math.max(4,height)),pitched:height<16};
         at(x,z).houses.push(house);
       }
     }
-    if(layer==='transportation'&&type===2&&tags.brunnel!=='tunnel'){
+    if(layer==='transportation'&&type===2&&tags.brunnel!=='tunnel'&&!['ferry','aerialway','rail','transit'].includes(tags.class)){
       const width=({motorway:14,trunk:13,primary:12,secondary:10,tertiary:9,minor:7,service:5,path:2.3})[tags.class]||3;
       for(const path of paths)for(let i=1;i<path.length;i++){
         const [x,z]=path[i-1],[a,b]=path[i],dx=a-x,dz=b-z,l=Math.hypot(dx,dz);
         if(l<.1)continue;
-        const n=Math.ceil(l/5);
+        const n=Math.ceil(l/3);
         for(let j=0;j<n;j++){
           const u=x+dx*(j+.5)/n,v=z+dz*(j+.5)/n;
-          if(!campus(u,v)&&owns(u,v))at(u,v).roads.push([u,v,dx/n,dz/n,width]);
+          if(!campus(u,v)&&owns(u,v))at(u,v).roads.push([u,v,dx/n,dz/n,width,j===0]);
         }
       }
     }
@@ -53,9 +56,9 @@ function parse(buf,x0,z0){
   });
   return {cells,names};
 }
-export function streets(scene,ground,inside,build,refresh){
+export function streets(scene,ground,inside,build,refresh,frame){
   const tiles=new Map(),blocks=new Map();
-  let template,last='',version=0,dirty=true,retry=0;
+  let generation=0,template,last='',version=0,dirty=true,retry=0;
   async function fetchTile(i,j,t){
     try{
       template??=fetch('https://tiles.openfreemap.org/planet').then(r=>r.json()).then(d=>{
@@ -66,7 +69,10 @@ export function streets(scene,ground,inside,build,refresh){
       const url=(await template).replace('{z}','14').replace('{x}',(i%N+N)%N).replace('{y}',j);
       const res=await fetch(url,{signal:t.controller.signal});
       if(!res.ok)throw Error('Map unavailable');
-      t.data=parse(await res.arrayBuffer(),(i-ox)*span,(j-oz)*span);
+      const buffer=await res.arrayBuffer();
+      if(t.controller.signal.aborted)return;
+      const {span,ox,oz}=frame;
+      t.data=parse(buffer,(i-ox)*span,(j-oz)*span,span);
       dirty=true;refresh();
     }catch(e){
       if(t.controller.signal.aborted)return;
@@ -76,9 +82,10 @@ export function streets(scene,ground,inside,build,refresh){
   function remove(k,b){
     b.group.removeFromParent();
     b.group.traverse(m=>{if(m.isInstancedMesh)m.dispose();else if(m.isMesh)m.geometry.dispose()});
-    blocks.delete(k);
+    blocks.delete(k);generation++;
   }
   function follow(x,z,rev){
+    const {span,ox,oz}=frame;
     const a=Math.floor(x/cell),b=Math.floor(z/cell);
     const force=retry&&performance.now()>=retry;
     if(!dirty&&last===key(x,z)&&version===rev&&!force)return;
@@ -113,7 +120,7 @@ export function streets(scene,ground,inside,build,refresh){
     if(pending.length){
       const {k,parts}=pending[0],group=new T.Group(),houses=parts.flatMap(p=>p.houses);
       build(group,houses,parts.flatMap(p=>p.roads),parts.flatMap(p=>p.trees));
-      blocks.set(k,{group,houses,parts});scene.add(group);
+      blocks.set(k,{group,houses,parts});generation++;scene.add(group);
       dirty=pending.length>1;
       if(dirty)refresh();
     }
@@ -133,7 +140,23 @@ export function streets(scene,ground,inside,build,refresh){
       for(const b of part.houses)line(b.rim[0],0);
     }
   }
-  return {follow,blocked,names,draw,get pending(){return dirty}};
+  function reset(){
+    for(const t of tiles.values())t.controller.abort();
+    for(const [k,b] of blocks)remove(k,b);
+    tiles.clear();dirty=true;last='';retry=0;
+  }
+  function nearestRoad(x,z,limit=50){
+    let best=null;
+    for(const b of blocks.values())for(const part of b.parts)for(const [u,v] of part.roads){
+      const d=Math.hypot(x-u,z-v);
+      if(d<limit&&!blocked(u,v)){best=[u,v];limit=d}
+    }
+    return best;
+  }
+  function near(x,z,r,visit){
+    for(const b of blocks.values())b.group.userData.climb?.near(x,z,r,visit);
+  }
+  return {near,follow,blocked,reset,nearestRoad,names,draw,get generation(){return generation},get pending(){return dirty}};
 }
 
 export function footprint(h,ground){

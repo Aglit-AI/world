@@ -4,20 +4,22 @@ import { pavingMesh } from '../anime/env/paving.js';
 
 // A single signed distance field lets flagstones, the dirt margin and the
 // grass cutoff share a boundary even where several survey paths intersect.
-export function landscape(city,data,heightAt,kit,rand,offset){
+export function landscape(city,data,heightAt,kit,rand,offset,stream){
   const W=1701,H=1601;
   const lanes=new Float32Array(W*H).fill(-3);
+  const creek=new Uint8Array(W*H);
   for(const [width,path] of data.paths){
-    if(!width)continue;
     for(let k=1;k<path.length;k++){
       const [x,z]=path[k-1],[a,b]=path[k],dx=a-x,dz=b-z,len=dx*dx+dz*dz;
       if(!len||len>370*370)continue;
-      const radius=width/2,pad=radius+2;
+      const radius=width?width/2:1.85,pad=radius+2;
       const i0=Math.max(0,Math.floor((Math.min(x,a)+510-pad)*2)),i1=Math.min(W-1,(Math.max(x,a)+510+pad)*2);
       const j0=Math.max(0,Math.floor((Math.min(z,b)+445-pad)*2)),j1=Math.min(H-1,(Math.max(z,b)+445+pad)*2);
       for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
         const u=i/2-510-x,v=j/2-445-z,t=Math.max(0,Math.min(1,(u*dx+v*dz)/len));
-        lanes[j*W+i]=Math.max(lanes[j*W+i],radius-Math.hypot(u-t*dx,v-t*dz));
+        const depth=radius-Math.hypot(u-t*dx,v-t*dz);
+        if(width)lanes[j*W+i]=Math.max(lanes[j*W+i],depth);
+        else if(depth>-.8)creek[j*W+i]=Math.max(creek[j*W+i],depth>0?2:1);
       }
     }
   }
@@ -26,34 +28,74 @@ export function landscape(city,data,heightAt,kit,rand,offset){
     return i<0||i>=W||j<0||j>=H?-3:lanes[j*W+i];
   };
   const ground=bakeGround({center:[-85,-45],size:[850,800],res:offset?768:1024,heightAt,
-    colorAt:(x,z)=>{const d=inside(x,z);return d< -1?null:{path:.85+d*.65,grass:d<-.48?1:0}},
+    colorAt:(x,z)=>{
+      const d=inside(x,z),water=creek[Math.round((z+445)*2)*W+Math.round((x+510)*2)];
+      if(water&&d<-.2)return water===2?'#429baf':'#869687';
+      return d< -1?null:{path:.85+d*.65,grass:d<-.48?1:0};
+    },
     occluders:data.trees.map(([x,z,h])=>({x,z,r:Math.min(6,h*.38),s:.65}))});
   const geo=new T.PlaneGeometry(850,800,340,320);geo.rotateX(-Math.PI/2);geo.translate(-85,0,-45);
   const p=geo.attributes.position;
   for(let i=0;i<p.count;i++)p.setY(i,heightAt(p.getX(i),p.getZ(i)));
-  // The lawn shader samples the exact triangles, including the diagonal.
-  // Its square lookup needs 20 extra rows beyond the southern survey edge.
-  const heights=new Float32Array(341*341);
-  for(let i=0;i<heights.length;i++)heights[i]=p.getY(Math.min(i,320*341+i%341));
-  if(offset){
-    ground.rect.x+=offset.x;ground.rect.y+=offset.z;
-    for(let i=0;i<heights.length;i++)heights[i]+=offset.y;
-  }
-  const grid=new T.DataTexture(heights,341,341,T.RedFormat,T.FloatType);
-  grid.needsUpdate=true;
-  ground.uniforms.uHT={value:grid};
-  ground.uniforms.uHG={value:new T.Vector3(425,2.5,340)};
+  if(offset){ground.rect.x+=offset.x;ground.rect.y+=offset.z}
   geo.computeVertexNormals();
   const turf=new T.Mesh(geo,terrainMat(ground));turf.receiveShadow=true;city.add(turf);
-  const grass=grassField({ground,density:.66,radius:30});
+  // One rolling 100 m grass patch covers both surveyed and live tile terrain.
+  // Keep the height grid aligned with both the 2.5 m and the 10 m triangles.
+  const lawn=bakeGround({size:100,res:128});
+  const heights=new Float32Array(41*41);
+  const grid=new T.DataTexture(heights,41,41,T.RedFormat,T.FloatType);
+  lawn.uniforms.uHT={value:grid};
+  lawn.uniforms.uHG={value:new T.Vector3(50,2.5,40)};
+  const grass=grassField({ground:lawn,density:.94,radius:38});
+  for(const ring of grass.group.children){
+    const blade=ring.material.userData.look.u.uBlade.value;
+    blade.x*=1.35;blade.y*=1.38;
+  }
   city.add(grass.group);
+  const mask=document.createElement('canvas');mask.width=mask.height=128;
+  const ctx=mask.getContext('2d',{willReadFrequently:true});
+  let lastX,lastZ,lastRev;
+  function moveGrass(x,z){
+    const a=Math.round(x/20)*20-50,b=Math.round(z/20)*20-50;
+    const {roads,outer}=stream();
+    const outside=a< -510||b< -445||a+100>340||b+100>355;
+    const rev=outside?roads.generation+outer.revision:0;
+    if(a===lastX&&b===lastZ&&rev===lastRev)return;
+    lastX=a;lastZ=b;lastRev=rev;
+    lawn.rect.set(a+(offset?.x||0),b+(offset?.z||0),100,100);
+    for(let j=0;j<=40;j++)for(let i=0;i<=40;i++){
+      heights[j*41+i]=outer.height(a+i*2.5,b+j*2.5)+(offset?.y||0);
+    }
+    grid.needsUpdate=true;
+    let cover;
+    if(outside){
+      ctx.setTransform(1.28,0,0,1.28,-a*1.28,-b*1.28);ctx.clearRect(a,b,100,100);ctx.lineCap='round';
+      roads.draw((points,width)=>{
+        const [x,z]=points[0];
+        if(width&&(x<a-16||x>a+116||z<b-16||z>b+116))return;
+        ctx.beginPath();for(const [u,v] of points)ctx.lineTo(u,v);
+        if(width){ctx.lineWidth=width+.65;ctx.stroke()}else ctx.fill();
+      });
+      cover=ctx.getImageData(0,0,128,128).data;
+    }
+    const rgba=lawn.shade.image.data;
+    for(let k=0;k<16384;k++){
+      const u=a+((k%128)+.5)/1.28,v=b+(Math.floor(k/128)+.5)/1.28;
+      const i=Math.round((u+510)*2),j=Math.round((v+445)*2);
+      const streamBed=i>=0&&j>=0&&i<W&&j<H&&creek[j*W+i];
+      const wet=heights[Math.floor(k/128*40/128)*41+Math.floor(k%128*40/128)]<=(offset?.y||0)-95.9;
+      rgba[k*4+3]=wet||streamBed||inside(u,v)>-.3||cover?.[k*4+3]?0:255;
+    }
+    lawn.shade.needsUpdate=true;
+  }
   const paving=new T.Group(), patches=new Map();
   // 100 paving steps per patch. Keep the joints aligned across patch boundaries.
   function pave(x,z){
     const a=Math.round(x/70),b=Math.round(z/70);
     for(const [key,p] of patches){
       if(Math.abs(p.i-a)<=1&&Math.abs(p.j-b)<=1)continue;
-      paving.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();patches.delete(key);
+      paving.remove(p.mesh);p.mesh.geometry.dispose();patches.delete(key);
     }
     for(const di of [0,-1,1])for(const dj of [0,-1,1]){
       const i=a+di,j=b+dj,u=i*70-35,v=j*70-35,key=i+','+j;
@@ -79,7 +121,8 @@ export function landscape(city,data,heightAt,kit,rand,offset){
   }
   kit.flush(city);
   return (cam,walking)=>{
-    grass.group.visible=walking&&cam.position.x>-506&&cam.position.x<336&&cam.position.z>-441&&cam.position.z<351;
+    grass.group.visible=walking;
+    if(walking)moveGrass(cam.position.x,cam.position.z);
     if(offset&&walking)pave(cam.position.x,cam.position.z);
     paving.visible=walking||cam.position.y-heightAt(cam.position.x,cam.position.z)<100;
   };

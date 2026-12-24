@@ -333,7 +333,7 @@ export function pairMat(kind, pair, opts = {}) {
   const o = opts, b = BANDS[kind]; if (!b) throw new Error('cohesion: unknown kind ' + kind);
   const c3 = (c) => L3(c).map((v) => v.toFixed(5)).join(), mapId = o.map ? (o.map.name ? o.map.name + '@' + (o.map.image?.width || 0) + (o.map.flipY ? 'f' : '') : o.map.uuid) : '-';
   const key = [kind, pair ? c3(pair[0]) + '/' + c3(pair[1]) : 'auto', mapId, o.mean || '', o.keep || 0, o.tip ? c3(o.tip[0]) + '/' + c3(o.tip[1]) : '', o.side || 0, o.alphaTest || 0, o.vertexColors ? 1 : 0,
-    o.emissive ? c3(o.emissive) : '', o.detail ?? '', idOf(o.ground), o.wind ?? 1, o.plant ? 1 : 0, o.vary ? 1 : 0, o.eave ? 1 : 0, o.window ? 1 : 0, o.root || '', o.ring ? o.ring.join() + '/' + (o.blade || '') + '/' + (o.fadeTo || '') : '', o.kitGrass ? 1 : 0, o.detailMap ? idOf(o.detailMap) : '', o.geo ? 1 : 0].join('|');
+    o.emissive ? c3(o.emissive) : '', o.detail ?? '', idOf(o.ground || o.pavingGround), o.wind ?? 1, o.plant ? 1 : 0, o.vary ? 1 : 0, o.eave ? 1 : 0, o.window ? 1 : 0, o.root || '', o.ring ? o.ring.join() + '/' + (o.blade || '') + '/' + (o.fadeTo || '') : '', o.kitGrass ? 1 : 0, o.detailMap ? idOf(o.detailMap) : '', o.geo ? 1 : 0].join('|');
   const hit = cache.get(key); if (hit) return hit;
 
   const col = (c) => ({ value: new THREE.Vector3(...L3(c)) }), white = [1, 1, 1], [lit, shd] = pair || [white, white];
