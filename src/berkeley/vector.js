@@ -46,8 +46,15 @@ function geometry(buf,x,z,scale){
   return paths;
 }
 export function decodeTile(bytes,x,z,span,emit){
-  fields(new Uint8Array(bytes),(key,layer)=>{
-    if(key!==3)return;
+  for(const batch of tileBatches(bytes,x,z,span,emit))batch();
+}
+
+// Keep the synchronous survey reader and the street streamer on exactly
+// the same decoder. A large building layer can contain thousands of rings.
+export function* tileBatches(bytes,x,z,span,emit){
+  const layers=[];
+  fields(new Uint8Array(bytes),(key,layer)=>{if(key===3)layers.push(layer)});
+  for(const layer of layers){
     const features=[],keys=[],values=[];
     let name,extent=4096;
     fields(layer,(id,d)=>{
@@ -57,17 +64,21 @@ export function decodeTile(bytes,x,z,span,emit){
       if(id===4)values.push(d);
       if(id===5)extent=d;
     });
-    if(!['building','transportation','transportation_name','poi','place','water','landcover','park','landuse','water_name','waterway','mountain_peak','aerodrome_label'].includes(name))return;
+    if(!['building','transportation','transportation_name','poi','place','water','landcover','park','landuse','water_name','waterway','mountain_peak','aerodrome_label'].includes(name))continue;
     const attrs=values.map(value);
-    for(const f of features){
-      const tags=Object.create(null);let type,geo;
-      fields(f,(k,d)=>{
-        if(k===2){
-          const r={buf:d,i:0};
-          while(r.i<d.length)tags[keys[varint(r)]]=attrs[varint(r)];
-        }else if(k===3)type=d;else if(k===4)geo=d;
-      });
-      if(geo)emit(name,type,tags,geometry(geo,x,z,span/extent));
-    }
-  });
+    for(let start=0;start<features.length;start+=96)yield ()=>{
+      const end=Math.min(start+96,features.length);
+      for(let i=start;i<end;i++){
+        const f=features[i];
+        const tags=Object.create(null);let type,geo;
+        fields(f,(k,d)=>{
+          if(k===2){
+            const r={buf:d,i:0};
+            while(r.i<d.length)tags[keys[varint(r)]]=attrs[varint(r)];
+          }else if(k===3)type=d;else if(k===4)geo=d;
+        });
+        if(geo)emit(name,type,tags,geometry(geo,x,z,span/extent));
+      }
+    };
+  }
 }

@@ -1,3 +1,4 @@
+import {lowerSproulBuilding} from './sproulFootprints.js';
 import {eastAsianSurface} from './eastAsian.js';
 import {entranceSteps} from './entranceSteps.js';
 import {treeClearance} from './treeSpace.js';
@@ -169,17 +170,38 @@ const list=data.buildings.sort((a,b)=>b.height-a.height);
 const [points,survey]=await Promise.all([fetchAsset('places.json'),fetchAsset('campus.json')]);
 const records=new Map(survey.buildings.map(row=>[row[0]+','+row[1],row]));
 // Older surveyed footprints have a separate point layer without POI tags.
-const lanes=[];
+// Index the path samples once. A small shop only needs the points within
+// the frontage search radius, not every path on the other side of campus.
+const lanes=new Map(),laneBin=v=>Math.floor(v/32);
+let widest=0;
+function addLane(x,z,width){
+  const key=laneBin(x)*65536+laneBin(z);
+  if(!lanes.has(key))lanes.set(key,[]);
+  lanes.get(key).push([x,z,0,0,width]);
+  widest=Math.max(widest,width);
+}
+function lanesNear(x,z,r){
+  const close=[];
+  for(let i=laneBin(x-r);i<=laneBin(x+r);i++)for(let j=laneBin(z-r);j<=laneBin(z+r);j++){
+    const group=lanes.get(i*65536+j);
+    if(group)for(const lane of group)close.push(lane);
+  }
+  return close;
+}
 for(const [width,path] of data.paths)if(width)for(let j=1;j<path.length;j++){
   const [x,z]=path[j-1],[a,b]=path[j];
   const count=Math.ceil(Math.hypot(a-x,b-z)/5);
-  for(let k=0;k<count;k++)lanes.push([x+(a-x)*k/count,z+(b-z)*k/count,0,0,width]);
+  for(let k=0;k<count;k++)addLane(x+(a-x)*k/count,z+(b-z)*k/count,width);
 }
-for(const b of list){b.tenants=[];b.outlets=[]}
+for(const b of list){
+  b.radius=Math.max(...b.rim[0].map(([x,z])=>Math.hypot(x-b.x,z-b.z)));
+  b.tenants=[];b.outlets=[];
+}
 for(const [name,x,z] of points){
   const theme=recipe(null,null,name);if(!theme)continue;
   let best,score=14;
   for(const b of list){
+    if(Math.abs(x-b.x)>b.radius+score||Math.abs(z-b.z)>b.radius+score)continue;
     const ring=b.rim[0];
     if(inside(x,z,ring)&&!b.rim.slice(1).some(r=>inside(x,z,r))){best=b;break}
     for(let i=0;i<ring.length;i++){
@@ -192,8 +214,10 @@ for(const [name,x,z] of points){
   if(best)tenant(best,{x,z,name,style:theme.keys[0]});
 }
 for(const h of list){
-  if(h.tenants.length)h.outlets=fitShops(h,lanes);
-  h.front=frontage(h,lanes);
+  // fitShops considers 36 m out and 30 m across. Frontage stops at 45 m.
+  const close=lanesNear(h.x,h.z,h.radius+47);
+  if(h.tenants.length)h.outlets=fitShops(h,close);
+  h.front=frontage(h,close);
   h.styleInfo=campusStyle(h,buildingStyle(h,records.get(h.x+','+h.z),survey.attributes?.[h.name]));
 }
 function buildings(source=list,parent=architecture){
@@ -587,7 +611,8 @@ for(const {a,c,nx,nz,l,yaw} of fronts){
   }
 }
 }
-const treeFits=treeClearance(list,inside);
+const clearOfSurvey=treeClearance(list,inside);
+const treeFits=(x,z,r=0)=>!lowerSproulBuilding(x,z,r)&&clearOfSurvey(x,z,r);
 forecourts(list.filter(b=>b.name&&b.front&&!b.styleInfo?.spec).map(b=>b.front),list,null,treeFits);
 const entranceGround=entranceSteps(list,ground,city,offset,(x,z)=>{g=group(x,z)},box,quad,LANTERN);
 for(const [width,path] of data.paths)if(!width){
@@ -597,7 +622,7 @@ for(const [width,path] of data.paths)if(!width){
     for(let k=0;k<l;k+=4.3){
       const seed=Math.abs(Math.sin(a*3+c+k*1.6)),s=seed>.5?2.05:-2.05;
       const x=a+((u-a)*k+(v-c)*s)/l,z=c+((v-c)*k-(u-a)*s)/l;
-      if(lanes.some(([p,q,,,w])=>(p-x)**2+(q-z)**2<(w*.5+1.7)**2))continue;
+      if(lanesNear(x,z,widest*.5+1.7).some(([p,q,,,w])=>(p-x)**2+(q-z)**2<(w*.5+1.7)**2))continue;
       g=group(x,z);boulder(city,x,z,ground(x,z)-.12,false,seed*.62);
     }
   }
@@ -628,6 +653,7 @@ function showGround(camera,walking,altitude=0){
   }
   drawGround(camera,walking,altitude);
   palms.follow(camera.position);
+  garden.followPlanes?.(camera.position);
 }
 const wildlife=campusWildlife(city,garden.trees.concat(garden.pollards),data.paths,surface);
 const paint=trimPaint(lighting);
@@ -668,6 +694,7 @@ for(const batch of bins.values()){
   for(const [rows,material] of [[batch.boxes,paint],[batch.trim,paint],[batch.lights,lightWindows],[batch.warm,warm],[batch.cool,cool]]){
     if(!rows.length)continue;
     const mesh=new T.InstancedMesh(cube,material,rows.length);
+    mesh.name=rows===batch.boxes?'Facade structure':rows===batch.trim?'Facade trim':'Windows';
     rows.forEach(([x,y,z,w,h,d,r,c],i)=>{dummy.position.set(x,y,z);dummy.rotation.y=r;dummy.scale.set(w,h,d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);if(material===paint)mesh.setColorAt(i,color(c))});
     // Streamed neighbourhoods use the same distance check as campus.
     // The disposal handler releases the mesh when its block is unloaded.
@@ -854,7 +881,6 @@ function inside(x,z,r){
    const [a,b]=r[i],[u,v]=r[j];if((b>z)!==(v>z)&&x<(u-a)*(z-b)/(v-b)+a)c=!c;
  }return c;
 }
-for(const b of list)b.radius=Math.max(...b.rim[0].map(([x,z])=>Math.hypot(x-b.x,z-b.z)));
 const blocked=(x,z)=>roads.blocked(x,z)||list.some(b=>Math.abs(x-b.x)<=b.radius&&Math.abs(z-b.z)<=b.radius&&inside(x,z,b.rim[0])&&!b.rim.slice(1).some(r=>inside(x,z,r)));
 
 const climb={near(x,z,r,visit){

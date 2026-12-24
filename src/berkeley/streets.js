@@ -1,3 +1,4 @@
+import {lowerSproulBuilding} from './sproulFootprints.js';
 import {channel} from './creeks.js';
 import {cemeteryAt,cemeteryPlots} from './cemetery.js';
 import {treeClearance} from './treeSpace.js';
@@ -21,11 +22,12 @@ import {characterize} from './architecture.js';
 import {infill} from './infill.js';
 import * as T from 'three';
 import {identity} from './details.js';
-import {decodeTile} from './vector.js';
+import {tileBatches} from './vector.js';
 
 import {N} from './projection.js';
 const cell=128,key=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
 const campus=(x,z)=>x>=-495&&x<=335&&z>=-435&&z<=345;
+const surveyedBuilding=(x,z)=>campus(x,z)||lowerSproulBuilding(x,z);
 const center=ring=>ring.reduce(([a,b],[x,z])=>[a+x/ring.length,b+z/ring.length],[0,0]);
 const area=r=>r.reduce((s,[x,z],i)=>s+x*r[(i+1)%r.length][1]-z*r[(i+1)%r.length][0],0)/2;
 function* footprints(cells){
@@ -51,7 +53,16 @@ function parcelMatcher(parcels,courts,inside,x0,z0,span){
     }
   };
 }
-function parse(buf,x0,z0,span,inside,preview=false){
+// Don't run an entire urban tile between two input events. Abandon
+// partially decoded streets if the player has since left this district.
+async function parse(buf,x0,z0,span,inside,preview,signal){
+  let until=performance.now()+4;
+  async function giveTime(){
+    if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
+    else await new Promise(resolve=>setTimeout(resolve,0));
+    if(signal.aborted)throw signal.reason;
+    until=performance.now()+4;
+  }
   const cover=coverBuilder(x0,z0,span),network=streetNetwork();
   const cells=new Map(),hidden=[],names=[],features=[],landmarks=[],stations=[],tracks=[];
   // Rasterize the area once. Roads, water, sports fields and homes always
@@ -64,7 +75,7 @@ function parse(buf,x0,z0,span,inside,preview=false){
     return cells.get(k);
   }
   function owns(x,z){return x>=x0&&z>=z0&&x<x0+span&&z<z0+span}
-  decodeTile(buf,x0,z0,span,(layer,type,tags,paths)=>{
+  const batches=tileBatches(buf,x0,z0,span,(layer,type,tags,paths)=>{
     if(!paths[0]?.length)return;
     // A horizon tile needs the land mask, silhouettes and ribbons only.
     // Keep its original bytes so arrival never requires another download.
@@ -171,7 +182,7 @@ function parse(buf,x0,z0,span,inside,preview=false){
         house=null;
         const [x,z]=center(r);
         const mapped=Number(tags.height)||Number(tags.render_height);
-        if(!(size>0)||size<minFootprint&&!(mapped>=4&&size>=.15)||campus(x,z)||!owns(x,z))continue;
+        if(!(size>0)||size<minFootprint&&!(mapped>=4&&size>=.15)||surveyedBuilding(x,z)||!owns(x,z))continue;
         const levels=Number(tags['building:levels'])||Number(tags.levels);
         const floors=levels>0?Math.min(90,Math.round(levels)):size<105?1:size<330?2:Math.min(6,Math.round(Math.sqrt(size)/10));
         const unknown=!Number(tags.height)&&(!mapped||mapped===5);
@@ -270,6 +281,10 @@ function parse(buf,x0,z0,span,inside,preview=false){
       }
     }
   });
+  for(const batch of batches){
+    batch();
+    if(performance.now()>=until)await giveTime();
+  }
   if(preview){
     const mask=cover.finish([]);
     for(let j=1;j<mask.size;j+=3)for(let i=1;i<mask.size;i+=3){
@@ -281,6 +296,7 @@ function parse(buf,x0,z0,span,inside,preview=false){
     return {cells,mask};
   }
   network.finish();
+  if(performance.now()>=until)await giveTime();
   towerParts(cells,hidden,inside,at);
   for(const route of tracks)for(const station of stations){
     const {x,z,name}=station;
@@ -340,8 +356,10 @@ function parse(buf,x0,z0,span,inside,preview=false){
   }
   const applyParcels=parcelMatcher(parcels,courts,inside,x0,z0,span);
   applyParcels(cells);
+  if(performance.now()>=until)await giveTime();
   structuralParts(cells,inside);
-  infill({cells,places,names,at,owns,campus,x0,z0,span,clearings,routes,vegetation});
+  if(performance.now()>=until)await giveTime();
+  infill({cells,places,names,at,owns,campus:surveyedBuilding,x0,z0,span,clearings,routes,vegetation});
   // Use the distribution of heights around each courtyard, so new high
   // wings do not inherit the treatment of an older low-rise cloister.
   for(const data of cells.values())for(const h of data.houses){
@@ -349,6 +367,7 @@ function parse(buf,x0,z0,span,inside,preview=false){
     if(h.height<13&&h.size>250)h.arcade=true;
     else if(h.height<22&&h.size>350)h.collegiate=true;
   }
+  if(performance.now()>=until)await giveTime();
   characterize(cells,names);
   // Estimate only missing heights from measured neighbours and land use.
   // Ground and collision geometry consume this same metre-valued height.
@@ -365,6 +384,7 @@ function parse(buf,x0,z0,span,inside,preview=false){
       if(n>1){h.estimate=n;h.height=3.2*n+.85;h.pitched=h.height<16}
     }
   }
+  if(performance.now()>=until)await giveTime();
   if(vegetation.length||routes.length){
     const mask=document.createElement('canvas'),side=Math.ceil(span/2);
     mask.width=mask.height=side;
@@ -412,6 +432,7 @@ function parse(buf,x0,z0,span,inside,preview=false){
       if(random(seed+8)<chance)at(x,z).trees.push([x,z,coverage>240?'wood':coverage>201?'scrub':coverage>180?'garden':coverage>160?'orchard':'park']);
     }
   }
+  if(performance.now()>=until)await giveTime();
   const surface=cover.finish(names);
   // Unlabelled gaps on built-up blocks are usually hardscape. Keep explicit
   // lawns, street gardens and fields intact.
@@ -569,11 +590,13 @@ export function streets(scene,ground,inside,build,refresh,frame){
       }else await new Promise(resolve=>requestAnimationFrame(resolve));
       if(t.controller.signal.aborted)return;
       const {span,ox,oz}=frame;
-      if(t.distant){
-        t.preview=parse(buffer,(i-ox)*span,(j-oz)*span,span,inside,true);
-        t.raw=buffer;maskVersion++;dirty=true;refresh();return;
+      const preview=!!t.distant;
+      const result=await parse(buffer,(i-ox)*span,(j-oz)*span,span,inside,preview,t.controller.signal);
+      if(t.controller.signal.aborted)return;
+      if(preview){
+        t.preview=result;t.raw=buffer;maskVersion++;dirty=true;refresh();return;
       }
-      t.data=parse(buffer,(i-ox)*span,(j-oz)*span,span,inside);
+      t.data=result;
       t.raw=t.preview=null;
       if(t.data.mask.water.length)waterVersion++;
       coverVersion++;maskVersion++;treeVersion++;
@@ -703,7 +726,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     const sourceKey=last+','+coverVersion+','+other.revision;
     if(outlinesVersion!==sourceKey){
       const nearby=other.around((a+.5)*cell,(b+.5)*cell,cell*2.5);
-      const fresh=fillOutlines(tiles,details.ways.concat(nearby),inside,campus);
+      const fresh=fillOutlines(tiles,details.ways.concat(nearby),inside,surveyedBuilding);
       const context=[];
       for(const part of fresh.values()){
         part.sources=part.houses;

@@ -2508,7 +2508,8 @@ export function update(dt) {
   heroUp = anyHeroAlive();
   scanT -= dt;
   if (scanT <= 0 && !coop.on) { scanT = 0.5; scanCamps(px, pz); scanBosses(px, pz); }
-  if (warm.length) warmOne();
+  // Defer the island rig pool until entering Dream Land. Live spawns still build on demand.
+  if (warm.length && !G.sys.real) warmOne();
   try { drama.update(dt); } catch (err) { warnOnce('drama.update', err); }        // near defeat, a foe's last resort, the last blow
   updating = true;
   try {

@@ -2,6 +2,7 @@ import * as T from 'three';
 import {G} from '../core.js';
 import {box,createStore} from '../climb/solids.js';
 import {sproulLandmarks} from './sproulLandmarks.js';
+import {lowerSproul,lowerSproulStops} from './mlk.js';
 import {miniature} from './miniatures.js';
 
 // East edge of the surveyed walk from Sather Gate to Ludwig's Fountain.
@@ -213,15 +214,19 @@ export function sproulFair(root,ground,origin,student,stops,searchable){
     ['Golden Bear Café',-146.5,245,-157.1,244.06],
     ["Ludwig's Fountain",-137,267,-145.5,276.7],
     ['Sproul Piano · MLK Student Union',-132.8,300.6,-137.2,304],
-    ['Sproul Plaza',-142.3,229,-147.6,202]
+    ['Sproul Plaza',-142.3,229,-147.6,202],
+    ['Bancroft & Telegraph',-122.2,350.8,-123.45,343.45],
+    ...lowerSproulStops
   ];
   stops.push(...landmarks,['Golden Bear Cafe',...landmarks[1].slice(1)]);
   for(const [title,,,x,z] of landmarks)searchable.push([title,x,z,true]);
+  const [mlk,,,mx,mz]=lowerSproulStops[0];
+  searchable.push(['Martin Luther King Jr. Student Union',mx,mz,false,null,mlk]);
   student('Margot','Sproul pianist','piano',-136.49,303.88,-1.4,'#294481','bun',[],
     ['Do you have a request?','There’s always someone waiting to play outside the student union. I practice here on my way to class.'],0,{base:'F',height:1.66,key:'sproul'});
   student('Rory','Golden Bear Café','meet',-153.9,242.75,1.91,'#25517f','curly',['satchel'],
     ['The line starts here!','Meet me outside Golden Bear Café after lecture. Look for the white canopy across from the club tables.'],0,{base:'M',key:'sproul',host:true});
-  let group,plaza;
+  let group,plaza,built=false;
   return {
     follow(x,z){
       const near=(x-X)**2+(z-Z)**2<125**2;
@@ -234,7 +239,10 @@ export function sproulFair(root,ground,origin,student,stops,searchable){
       if(near&&!group)group=build(root,ground,origin,store);
       if(group)group.visible=near;
     },
-    activate(){G.sys.climb.addSource(store)},
+    activate(){
+      if(!built){lowerSproul(root,ground,origin,store);built=true}
+      G.sys.climb.addSource(store);
+    },
     deactivate(){
       const sources=G.sys.climb.solids.sources,i=sources.indexOf(store);
       if(i>=0)sources.splice(i,1);

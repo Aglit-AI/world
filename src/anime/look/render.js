@@ -200,7 +200,7 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
     /** Debug view: 'final' | 'nograde' | 'nobloom' | 'plain' (neither) | 'bloom' (the bloom buffer alone). */
     set stage(v) { view = v; },
     adaptive, flash: 0, maxRatio: 3,
-    render(dt = 1 / 60) {
+    render(dt = 1 / 60, updateScene = null) {
       adaptive = look.adaptive; poll(); adapt(dt); const d = Math.min(Math.max(dt, 0), .1); seconds += d;
       for (let i = 0; i < R.length; i++) wNow[i] = ease(wNow[i], wTo[i], 2.3, d);               // 99% there after 2 s
       for (const k in skyNow) skyNow[k] = ease(skyNow[k], skyTo[k], .77, d);                      // 99% after 6 s
@@ -221,7 +221,14 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
       const clear = renderer.autoClear, exp = renderer.getRenderTarget(); renderer.autoClear = true; renderer.info.reset();
       renderer.setRenderTarget(sceneRT); renderer.setClearColor(sky.setRGB(PACK[8], PACK[9], PACK[10]), 1);   // no sky mesh yet? then the empty part is haze, not black
       if (kept.dirty) renderer.shadowMap.needsUpdate = true; // otherwise respect the moving-shadow cadence
-      begin('scene'); renderer.render(scene, camera); end(); stats.calls = renderer.info.render.calls; stats.triangles = renderer.info.render.triangles;
+      // The shadow target has just moved. Refresh the active world before
+      // drawing and leave automatic updates intact for every other viewport.
+      const manual = updateScene && scene.matrixWorldAutoUpdate;
+      if (manual) { updateScene(scene); scene.matrixWorldAutoUpdate = false; }
+      begin('scene');
+      try { renderer.render(scene, camera); }
+      finally { if (manual) scene.matrixWorldAutoUpdate = true; end(); }
+      stats.calls = renderer.info.render.calls; stats.triangles = renderer.info.render.triangles;
       begin('post'); post(); end();
       renderer.setRenderTarget(exp); renderer.autoClear = clear;
     },
