@@ -28,7 +28,7 @@ export const WOOD = {
   SAPS: 60, SAPS_EACH: 5, APART: 3,        // planted trees in one world, for each player, and metres to the next tree
   CRUSH: 0.12, CRUSH_WIDE: 1.5,            // share of a monster's health a trunk takes (never the last of it), and how wide it hits
 };
-export const hpOf = (scale) => Math.round(7 + 5 * scale);
+export const hpOf = (scale) => Math.round(3 + 3 * scale);
 export const logsOf = (scale) => (scale < 0.95 ? 2 : scale < 1.35 ? 3 : 4);
 export const sticksOf = (scale) => (scale < 1.2 ? 2 : 3);
 export const lengthOf = (kind, scale) => TREE[KINDS[kind]].tall * scale;

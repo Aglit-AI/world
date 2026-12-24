@@ -97,6 +97,7 @@ function put(ruleId, region, x, y, z, sc, rot) {
  * h: { biomeAt, heightAt, slopeAt, isReserved, roadDist, half, village }
  */
 export function plantFlora(scene, buckets, h, G, occluder) {
+  spots = null; // A room snapshot may have queried trees before the kit loaded.
   ground = G; addOcc = occluder;
   for (const [key, a] of buckets) {
     const [, biome, kind] = key.split('|'), tuft = kind === 'grassTuft'; if (!RULES[kind] && !tuft) continue;
