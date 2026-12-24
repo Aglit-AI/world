@@ -5,6 +5,7 @@
 // =============================================================================
 import { ENEMIES } from '../data.js';
 import { KIND_IDS } from '../monsters/heights/kinds.js';
+import { FOUNDERS, MARKET_NAMES } from '../earth/residents.js';
 import { cleanLook } from '../pet/look.js';
 
 // Story characters and the people registered after terrain creation. The relay must know
@@ -51,11 +52,9 @@ export const VILLAGERS = Object.freeze({
   julie: 'Julie',
   ash: 'Ash',
   cindy: 'Cindy',
-  oda_tallow: 'Oda Tallow',
-  pim_sootwick: 'Pim Sootwick',
-  baro_thum: 'Baro Thum',
-  ysa_mirl: 'Ysa Mirl',
+  ...Object.fromEntries(Object.entries(FOUNDERS).map(([id,p])=>[id,p.name])),
   felele: 'Felele',
+  ...MARKET_NAMES,
 });
 
 // Keep the server independent of huntdata.js, which installs game hooks.

@@ -10,7 +10,8 @@
 // Speed, stamina, reach and damage are never in here: they stay the active hero's, so no creature is stronger than another.
 // =============================================================================
 import { affinity } from './elements.js';
-import { ENEMIES } from '../data.js';
+import { FOUNDERS, MARKET_NAMES } from '../earth/residents.js';
+import { ENEMIES, NPCS } from '../data.js';
 import { KINDS as HEIGHTS, KIND_IDS } from '../monsters/heights/kinds.js';
 import { VILLAGERS, HUNT_FORMS } from './ids.js';
 
@@ -28,8 +29,16 @@ const boss = (id, name, scale, tall, gait = 'heavy') => ({
     ['butt', 'spin', 'stamp', 'kick'], 'spin', 'charge', 'bellow', 1.15),
   boss: true,
 });
+// The portrait or a remote avatar can be requested before earth/index.js finishes loading.
+async function villagerModule(id) {
+  const key = id.slice(4);
+  if (!NPCS[key]?.model && (Object.hasOwn(FOUNDERS,key) || Object.hasOwn(MARKET_NAMES,key))) {
+    (await import('../earth/folk.js')).init();
+  }
+  return import('./villager.js');
+}
 const villager = (id, name, moves) => ({
-  id, name, line: id === 'npc_mikelex' ? 'Q · Time stop for 2.5s' : name, npc: true, load: () => import('./villager.js'),
+  id, name, line: id === 'npc_mikelex' ? 'Q · Time stop for 2.5s' : name, npc: true, load: () => villagerModule(id),
   tall: 1.65, scale: 1, r: 0.4, cam: 0, feel: { turn: 1 },
   moves: moves || { normal: ['n1', 'n2', 'n3', 'n4'], charged: 'charged', skill: 'skill', ult: 'ult', plunge: 'land' },
   voice: { ...BLOWS, pitch: 1, step: 'pad', jump: 'whoosh' },

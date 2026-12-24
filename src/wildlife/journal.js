@@ -112,7 +112,7 @@ function sharedPens(box, el, list) {
   farm.forEach((q, i) => {
     const label = el('label', 'Barn ' + (i + 1), 'wl-pet'), select = el('select');
     select.dataset.pen = i; select.disabled = !near || !build.farmOpen();
-    for (const candidate of [...herd(), ...list]) setPen(select, candidate);
+    for (const candidate of [...herd(), ...list.filter(q => Object.hasOwn(KIND,q.k))]) setPen(select, candidate);
     setPen(select, q);
     select.onkeydown = e => e.stopPropagation();
     select.onchange = () => {
@@ -149,29 +149,33 @@ function petRow() {
   box.append(visit);
   if (live) sharedPens(box, el, L);
   box.append(el('h3', 'Your pets · ' + L.length + ' / ' + pets.MOST));
-  box.append(el('p', 'Summon one pet to replace your starting companion’s bonus. Send it home to restore that bonus. Feed a trapped animal a Hush Bun. Summoned pets disappear permanently after three direct hits from players. Resting adult hens produce an egg every 3 minutes.'));
+  box.append(el('p', 'Your catches follow and fight together. Only the leader gives a bonus. Friends and enemies can hit them. At zero hearts a pet is lost permanently. Send it home for safety. Resting adult hens produce an egg every 3 minutes.'));
   let resting = 0;
   if (!L.length) box.append(el('p', 'None yet. Walk up slowly to a wild animal with food it likes, and feed it until it trusts you.'));
   L.forEach((q, i) => {
-    const on = pets.outNow() === i, card = el('div', '', 'wl-pet' + (on ? ' on' : '')), name = el('input'), row = el('div');
-    name.value = q.n; name.maxLength = 16; name.setAttribute('aria-label', 'Name of your ' + KIND[q.k].name);
+    const on = !q.rest, lead = pets.outNow() === i, card = el('div', '', 'wl-pet' + (on ? ' on' : '')), name = el('input'), row = el('div');
+    name.value = q.n; name.maxLength = 16; name.setAttribute('aria-label', 'Name of your ' + pets.species(q.k).name);
     name.onchange = () => { name.value = pets.rename(i, name.value); }; name.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') name.blur(); };
     const go = el('button', on ? 'Send home' : 'Summon'), free = el('button', 'Release', 'free'); go.type = free.type = 'button';
-    go.onclick = () => { if (on) pets.home(); else pets.call(i); fill(); };
+    go.onclick = () => { if (on) pets.home(i); else pets.call(i); fill(); };
     free.onclick = () => { if (free.dataset.sure) { pets.release(i); fill(); } else { free.dataset.sure = 1; free.textContent = 'Confirm release?'; } };
     row.append(go);
+    if (on && !lead) {
+      const choose = el('button','Make leader');
+      choose.onclick = () => { pets.call(i); fill(); }; row.append(choose);
+    }
     const grazing = !live && !on && resting++ < 4;
     if (!live && !on && !grazing) {
       const pen = el('button','Move to barn');
       pen.onclick = () => { pets.pasture(i); fill(); }; row.append(pen);
     }
-    if (!on && KIND[q.k].lays && !q.b) {
+    if (!on && KIND[q.k]?.lays && !q.b) {
       const egg = el('button', 'Collect egg', 'egg');
       egg.dataset.egg = i;
       egg.onclick = () => { pets.harvest(i); refreshEggs(); };
       row.append(egg);
     }
-    row.append(free); card.append(name, el('i', (q.b ? 'Baby ' : '') + KIND[q.k].name + (on ? ', with you' : grazing ? ', in barn' : ', resting')), el('small',animalPerk(q.k).label), row); box.append(card);
+    row.append(free); card.append(name, el('i', (q.b ? 'Baby ' : '') + pets.species(q.k).name + (lead ? ', leader' : on ? ', with you' : grazing ? ', in barn' : ', resting')), el('small',q.hp + '/3 hearts · ' + (lead ? '' : 'If leading · ') + animalPerk(q.k).label), row); box.append(card);
   });
   return box;
 }

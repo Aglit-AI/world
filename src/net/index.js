@@ -249,7 +249,7 @@ const HEAR = {
   sea(m) { emit('net:sea', m); },                      // skiffs and frozen water: src/sea/
   wb(m) { emit('net:wb', m); },                        // great foes together: src/worldboss/share.js
   pethealth(m) { G.sys.wildlife?.pets.hurt(m.life,m.left); },
-  wild(m) { emit('net:wild', m); }, wpet(m) { const f = heroes.get(m.p); if (f) f.pt = m.k ? { k: m.k, b: m.b, life:m.life } : null; },     // wild animals and pets: src/wildlife/
+  wild(m) { emit('net:wild', m); }, wpet(m) { const f = heroes.get(m.p); if (f) f.pt = m.k ? { k: m.k, b: m.b, life:m.life, pack:m.pack } : null; },     // wild animals and pets: src/wildlife/
   vil(m) { emit('net:vil', m); },                      // player villages: src/village/
   gear(m) { emit('net:gear', m); },                    // making and mending: src/craft/
   inv(m) { emit('net:inv', m); },                      // inventions: src/invent/
