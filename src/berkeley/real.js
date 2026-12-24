@@ -173,12 +173,12 @@ export async function prepare(){
   function update(){
     const [x,z]=toLocal();
     root.visible=local(G.player.pos.x,G.player.pos.z);
-    if(!root.visible)return;
+    if(!root.visible){visits.hide();return}
     if(performance.now()>=nextSave){remember();nextSave=performance.now()+4000}
     api.climate.follow(x,z);
     outer.follow(x,z);roads.follow(x,z,outer.revision);
     locals.follow(x,z);
-    if(G.mode==='play')visits.follow(x,z);
+    if(G.mode==='play')visits.follow(x,z);else visits.hide();
     if(landing){
       if(performance.now()>landing.until||Math.hypot(x-landing.x,z-landing.z)>4)landing=null;
       else if(landing.rev!==outer.revision||landing.gen!==roads.generation){

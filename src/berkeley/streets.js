@@ -1,3 +1,4 @@
+import {attributes} from './attributes.js';
 import {coverBuilder,coverAt} from './cover.js';
 import {plateau} from './plateau.js';
 import {tenant} from './shops.js';
@@ -38,11 +39,13 @@ function parse(buf,x0,z0,span,inside){
     if(tags.name&&['poi','place','transportation_name'].includes(layer)){
       const [x,z]=paths[0][Math.floor(paths[0].length/2)];
       const skip=layer==='transportation_name'||['bus','entrance','information','parking','bicycle_rental','toilets','bench','waste_basket'].includes(tags.class);
-      if(owns(x,z))names.push([tags.name,x,z,layer==='place'||/^(station|railway|hospital|university|college|airport|museum|park|stadium|library|town_hall|attraction|castle|school)$/.test(tags.class)||/^(station|hospital|university|museum|park|stadium|library|town_hall|attraction|castle)$/.test(tags.subclass),skip?'skip':layer]);
+      if(owns(x,z))names.push([tags.name,x,z,layer==='place'||/^(station|railway|hospital|university|college|airport|museum|park|stadium|library|town_hall|attraction|castle|school)$/.test(tags.class)||/^(station|hospital|university|museum|park|stadium|library|town_hall|attraction|castle)$/.test(tags.subclass),skip?'skip':layer==='poi'&&/^(shop|bakery|restaurant|cafe|fast_food|bar|pub|supermarket|pharmacy|clothing|hairdresser|convenience|hotel|bank|ice_cream|dentist|books|florist|grocery|laundry|bicycle|optician|beauty)$/.test(tags.class)?'shop':layer]);
     }
     if(type===3){
       cover.add(layer,tags,paths);
       const group=tags.class;
+      if(layer==='landcover'&&['grass','grassland','meadow'].includes(group))
+        vegetation.push({paths,shade:'#555'});
       if(layer==='landuse'&&['school','university','college','industrial','hospital','retail'].includes(group)){
         const info=identity(tags);
         if(info)for(const ring of paths){
@@ -64,7 +67,7 @@ function parse(buf,x0,z0,span,inside){
       if(dense||layer==='park'||(layer==='landuse'&&['park','forest','recreation_ground','cemetery','garden','orchard'].includes(group))){
         vegetation.push({paths,shade:group==='scrub'?'#ddd':dense?'#fff':group==='garden'?'#bbb':group==='orchard'?'#aaa':'#999'});
       }
-      if(['water','building'].includes(layer)||['pitch','stadium','playground','track','parking','sand','ice','rock','sports_centre','grassland'].includes(group))paint(paths,'#000',2);
+      if(['water','building'].includes(layer)||['pitch','stadium','playground','track','parking','sand','ice','rock','sports_centre'].includes(group))paint(paths,'#000',2);
     }
     if(layer==='building'&&type===3&&!tags.hide_3d){
       let house;
@@ -145,18 +148,32 @@ function parse(buf,x0,z0,span,inside){
     if(!h.kind&&h.category)Object.assign(h,h.category);
     delete h.category;
   }
+  const courts=names.filter(([name])=>/\b(quad|quadrangle|cloister|courtyard|patio|claustro|cortile)\b/i.test(name));
   for(const {u,v,r,t,paths,info} of districts){
     for(let i=u;i<=v;i++)for(let j=r;j<=t;j++){
       const data=cells.get(i+','+j);if(!data)continue;
       for(const h of data.houses){
-        if(h.kind||h.size<160)continue;
+        if(h.size<160||h.kind&&h.kind!=='school')continue;
         let within=false;
         for(const ring of paths)if(inside(h.x,h.z,ring))within=!within;
-        if(within)Object.assign(h,{kind:info.kind,style:info.style});
+        if(within){
+          if(!h.kind)Object.assign(h,{kind:info.kind,style:info.style});
+          if(h.kind==='school'&&(h.rim.length>1||courts.some(([,x,z])=>Math.hypot(h.x-x,h.z-z)<225)))h.quad=true;
+          if(h.kind==='school'&&h.height===5&&h.size>=440&&!h.levels){
+            h.height=h.size>1400?12:8.4;h.levels=h.size>1400?3:2;
+          }
+        }
       }
     }
   }
   infill({cells,places,names,at,owns,campus,x0,z0,span,clearings,routes,vegetation});
+  // Use the distribution of heights around each courtyard, so new high
+  // wings do not inherit the treatment of an older low-rise cloister.
+  for(const data of cells.values())for(const h of data.houses){
+    if(!h.quad)continue;
+    if(h.height<13&&h.size>250)h.arcade=true;
+    else if(h.height<22&&h.size>350)h.collegiate=true;
+  }
   characterize(cells,names);
   if(vegetation.length||routes.length){
     const mask=document.createElement('canvas'),side=Math.ceil(span/2);
@@ -200,7 +217,7 @@ function parse(buf,x0,z0,span,inside){
       if(!owns(x,z)||campus(x,z))continue;
       const coverage=pixels[4*(Math.floor(b)*side+Math.floor(a))];
       if(!coverage)continue;
-      const chance=coverage>200?.87:.28+.21*Math.sin(x/38)*Math.cos(z/33);
+      const chance=coverage<100?.12:coverage>200?.87:.28+.21*Math.sin(x/38)*Math.cos(z/33);
       if(random(seed+8)<chance)at(x,z).trees.push([x,z,coverage>240?'wood':coverage>201?'scrub':coverage>180?'garden':coverage>160?'orchard':'park']);
     }
   }
@@ -238,6 +255,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     return kind;
   }
   let flora=new Set(),generation=0,template,last='',version=0,dirty=true,retry=0;
+  const details=attributes(frame,()=>{coverVersion++;dirty=true;refresh()});
   const survey=plateau(frame,()=>{dirty=true;refresh()});
   async function fetchTile(i,j,t){
     try{
@@ -257,7 +275,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       dirty=true;refresh();
     }catch(e){
       if(t.controller.signal.aborted)return;
-      template=null;retry=performance.now()+20000;t.failed=true;refresh();
+      template=null;retry=performance.now()+20000;t.failed=true;t.problem=e.message;refresh();
     }
   }
   function remove(k,b){
@@ -268,7 +286,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   function follow(x,z,rev){
     const {span,ox,oz}=frame;
     const a=Math.floor(x/cell),b=Math.floor(z/cell);
-    survey.follow(x,z);
+    survey.follow(x,z);details.follow(x,z);
     const force=retry&&performance.now()>=retry;
     if(!dirty&&last===key(x,z)&&version===rev&&!force)return;
     if(force)retry=0;
@@ -292,7 +310,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     for(const k of wanted){
       const parts=[...tiles.values()].map(t=>t.data?.cells.get(k)).filter(Boolean);
       const old=blocks.get(k);
-      if(old&&old.rev===rev&&(!old.planted||old.flora===flora)&&old.parts.length===parts.length&&parts.every((p,i)=>p===old.parts[i])){
+      if(old&&old.detail===details.revision&&old.rev===rev&&(!old.planted||old.flora===flora)&&old.parts.length===parts.length&&parts.every((p,i)=>p===old.parts[i])){
         if(old.scan===survey.state.revision)continue;
         if(!old.houses.some(h=>survey.match(h,inside)!==h.model)){
           old.scan=survey.state.revision;continue;
@@ -307,11 +325,11 @@ export function streets(scene,ground,inside,build,refresh,frame){
     if(pending.length){
       const {k,parts}=pending[0],group=new T.Group(),houses=parts.flatMap(p=>p.houses).map(h=>{
         const model=survey.match(h,inside);
-        return model?{...h,model,height:model.height,levels:model.levels||h.levels}:h;
+        return model?{...h,model,height:model.height,levels:model.levels||h.levels}:details.match(h,inside);
       });
       build(group,houses,parts.flatMap(p=>p.roads),parts.flatMap(p=>p.trees),parts.flatMap(p=>p.sites));
       if(blocks.has(k))remove(k,blocks.get(k));
-      blocks.set(k,{scan:survey.state.revision,rev,group,houses,parts,flora,planted:parts.some(p=>p.trees.length)});generation++;scene.add(group);
+      blocks.set(k,{detail:details.revision,scan:survey.state.revision,rev,group,houses,parts,flora,planted:parts.some(p=>p.trees.length)});generation++;scene.add(group);
       dirty=pending.length>1;
       if(dirty)refresh();
     }
@@ -324,7 +342,8 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
     return false;
   }
-  function names(){return [...tiles.values()].flatMap(t=>t.data?.names||[])}
+  function venues(){return [...blocks.values()].flatMap(b=>b.group.userData.venues||[])}
+  function names(){return [...tiles.values()].flatMap(t=>t.data?.names||[]).concat(details.names)}
   function draw(line){
     for(const block of blocks.values())for(const part of block.parts){
       for(const [x,z,dx,dz,w] of part.roads)line([[x-dx/2,z-dz/2],[x+dx/2,z+dz/2]],w);
@@ -333,7 +352,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
   }
   function reset(){
-    survey.reset();
+    survey.reset();details.reset();
     for(const t of tiles.values())t.controller.abort();
     for(const [k,b] of blocks)remove(k,b);
     coverVersion++;tiles.clear();dirty=true;last='';retry=0;
@@ -359,13 +378,14 @@ export function streets(scene,ground,inside,build,refresh,frame){
     for(const b of blocks.values())b.group.userData.climb?.near(x,z,r,visit);
   }
   const api={surface,get coverVersion(){return coverVersion},get survey(){
-    let matched=0,facades=0;
-    for(const b of blocks.values())for(const h of b.houses)if(h.model){matched++;if(h.model.mapped)facades++}
-    return {...survey.state,matched,facades};
+    let tagged=0,matched=0,facades=0;
+    for(const b of blocks.values())for(const h of b.houses)if(h.tagged)tagged++;else if(h.model){matched++;if(h.model.mapped)facades++}
+    const problem=[...tiles.values()].find(t=>t.failed)?.problem;
+    return {...survey.state,tagged,matched,facades,problem,blocks:blocks.size};
   },get flora(){return flora},planting(next){
     if(next.size===flora.size&&[...next].every(v=>flora.has(v)))return;
     flora=next;dirty=true;
-  },near,follow,blocked,reset,nearestRoad,names,draw,get generation(){return generation},get pending(){return dirty}};
+  },near,follow,blocked,reset,nearestRoad,names,venues,draw,get generation(){return generation},get pending(){return dirty}};
   return api;
 }
 

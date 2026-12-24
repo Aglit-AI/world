@@ -125,6 +125,7 @@ function walk(){
  }
 }
 function stopPlay(){
+ visits.hide();
  playing=false;jump=vy=0;if(hero)hero.root.visible=false;
  document.body.classList.remove('playing','menu');$('dash').hidden=$('jump').hidden=true;$('play').textContent='Play';
 }
@@ -207,10 +208,10 @@ $('sun').onclick=()=>{
   look.setTimeOfDay(hour);dirty=true;
 };
 window.addEventListener('error',e=>{if(e.message){$('status').textContent=e.message;$('status').hidden=false}});
-window.onresize=resize;resize();visit(focus);let last=0;
+window.onresize=resize;resize();visit(focus);let last=0,nextPulse=0;
 function tick(ms){
  const dt=Math.min(.12,(ms-last)/1000);last=ms;
- if(playing&&document.body.classList.contains('menu')){requestAnimationFrame(tick);return}
+ if(playing&&document.body.classList.contains('menu')){visits.hide();requestAnimationFrame(tick);return}
  const f=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));
  const r=Number(keys.has('d')||keys.has('arrowright'))-Number(keys.has('a')||keys.has('arrowleft'));
  const sprint=keys.has('shift'),speed=playing?(sprint?8.8:6):walking?6:90;
@@ -223,13 +224,14 @@ function tick(ms){
   dirty=true;
  }
  const moved=Math.hypot(target.x-prevX,target.z-prevZ);
- if(!raw&&(dirty||playing)){
+ if(!raw&&(dirty||playing||ms>=nextPulse)){
+   nextPulse=ms+2000;
    outer.follow(target.x,target.z);
    roads.follow(target.x,target.z,outer.revision);
    const survey=roads.survey;
    const surface=outer.material(target.x,target.z,Math.hypot(ground(target.x+4,target.z)-ground(target.x,target.z),ground(target.x,target.z+4)-ground(target.x,target.z))/4);
    if(!frame.home){
-     const label=(survey.matched?survey.matched+' surveyed buildings'+(survey.facades?' · '+survey.facades+' mapped façades':''):survey.message==='Checking 3D coverage'?survey.message:'Map outlines')+' · '+surface+' · ';
+     const label=(survey.matched?survey.matched+' surveyed buildings'+(survey.facades?' · '+survey.facades+' mapped façades':''):survey.tagged?survey.tagged+' buildings with local records':survey.message==='Checking 3D coverage'?survey.message:survey.problem?'Retrying map · '+survey.problem:survey.blocks?'Map outlines · '+survey.blocks+' blocks':'Loading map…')+' · '+surface+' · ';
      if($('coverage').textContent!==label)$('coverage').textContent=label;
    }
  }

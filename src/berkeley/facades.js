@@ -10,9 +10,13 @@ export function buildingStyle(b,row,metadata={}){
   const concrete=!classic&&!historic&&(floors>=8||year>=1955&&year<1980||metadata['building:material']==='concrete');
   const terrace=!concrete&&!historic&&!classic&&steep&&floors>=4&&size<=8&&(b.eave-b.base)/floors<2.9;
   const drum=floors<=2&&size>=16&&b.height<9&&!b.pitched;
-  const type=historic?'victorian':concrete?'concrete':terrace?'terrace':drum?'drum':
+  const arcade=b.arcade&&b.height<=14&&!year&&!concrete&&b.shape!=='flat';
+  const collegiate=b.collegiate&&b.height<24&&!year&&!concrete;
+  const type=b.residential?'apartments':arcade?'arcade':collegiate?'victorian':historic?'victorian':concrete?'concrete':terrace?'terrace':drum?'drum':
     classic||library&&year&&year<1950||!year&&!row&&['library','museum','bank'].includes(b.kind)&&size<=12&&b.height>=8&&b.height<25&&b.size>300&&b.design!=='glass'?'classical':b.pitched?'clay':'modern';
   const [coat,tile,frame]={
+    apartments:['#ece3d3','#585966','#4e5058'],
+    arcade:['#d6b380','#b85331','#966044'],
     victorian:['#ad5440','#46505e','#673832'],
     concrete:['#baa990','#928c80','#736b60'],
     terrace:['#699089','#557976','#31565b'],
@@ -21,13 +25,13 @@ export function buildingStyle(b,row,metadata={}){
     clay:['#e5d1b4','#b96348','#997960'],
     modern:['#d0c5b5','#858585','#736560']
   }[type];
-  return {type,coat,tile,frame,library,floors:Math.max(1,Math.min(24,floors))};
+  return {type,coat,tile,frame,library,mode:b.residential?'flat':!row&&(arcade||type==='clay'||collegiate)&&b.height<19?'simple':undefined,floors:Math.max(1,Math.min(24,floors))};
 }
 
-export function facade(style,{at,l,wall,base,door,primary,shops,groundAt,plate}){
+export function facade(style,{at,l,wall,base,door,primary,shops,groundAt,plate,arch}){
   const {type,coat,frame,library}=style;
   const classic=type==='classical',brick=type==='victorian',ribbon=['concrete','modern','terrace','drum'].includes(type);
-  const stone=brick?'#f3cf9f':classic?'#f6ead4':type==='terrace'?'#8bb4a4':'#d3c6b0';
+  const stone=type==='arcade'?'#ffe3b5':brick?'#f3cf9f':classic?'#f6ead4':type==='terrace'?'#8bb4a4':'#d3c6b0';
   const dark='#343544',glass=type==='terrace'?'#345969':type==='concrete'?'#44484a':'#49617a';
   const rise=wall-base;
   if(rise<1||l<.3)return;
@@ -53,7 +57,8 @@ export function facade(style,{at,l,wall,base,door,primary,shops,groundAt,plate})
       const d=(k+.5)*bay;
       if(entry&&Math.abs(d-l/2)<2.25+bay*.34&&y<doorY+3.35)continue;
       if(shops.some(s=>Math.abs(s.d-d)<s.w+bay*.38&&y<s.y+3.45))continue;
-      const w=bay*(ribbon?.88:classic?.57:.49),wh=Math.min(h*.63,wall-y-h*.22-.84);
+      const balcony=type==='apartments'&&j>0&&k%4===1&&bay>2.6;
+      const w=bay*(balcony?.79:ribbon?.88:classic?.57:.49),wh=Math.min(h*.63,wall-y-h*.22-.84);
       if(wh<.48||y+h*.2+wh<groundAt(d))continue;
       const cy=y+h*.2+wh/2;
       at(d,cy,w+.18,wh+.22,dark,.24);
@@ -63,10 +68,32 @@ export function facade(style,{at,l,wall,base,door,primary,shops,groundAt,plate})
         at(d,cy+wh*.21,w,.078,stone,.49);
         at(d,cy-wh/2-.09,w+.36,.18,stone,.62);
       }
+      if(type==='apartments'){
+        if(k%4===2)at(d-bay*.47,y+h/2,.53,h,'#9c6046',.66);
+        if(balcony){
+          at(d,y+.16,bay,.23,stone,2.56);
+          at(d,y+1.18,bay,.08,frame,2.54);
+          for(const side of [-1,1])at(d+side*bay*.47,y+.68,.095,1,frame,2.51);
+        }
+      }
       if(brick||classic){
         at(d,cy+wh/2+.14,w+.38,.24,stone,.58);
         at(d,cy+wh/2+.29,.38,.19,stone,.64);
       }
+    }
+  }
+  if(type==='arcade'&&rise>3.1&&l>=6){
+    const count=Math.max(1,Math.floor(l/4.3)),span=l/count;
+    const top=Math.min(wall-.5,base+4.65),r=Math.min(span*.44,2.05,(top-base)*.43);
+    at(l/2,top+.05,l,.29,frame,1.35);
+    for(let k=0;k<=count;k++){
+      const d=k*span,y=groundAt(d),h=top-r-y;
+      if(h>.3){
+        at(d,y+h/2,.54,h,coat,1.12);
+        at(d,y+.23,.83,.46,stone,1.38);
+        at(d,top-r,.81,.29,stone,1.46);
+      }
+      if(k<count)arch(d+span/2,top-r,span*.5,r,stone);
     }
   }
   if(classic&&l>10&&rise>7){

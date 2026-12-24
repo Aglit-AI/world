@@ -15,7 +15,7 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,quad,put,trunk}){
     put(bloom?'bush_flowers':'bush',x,y,z,yaw,scale,scale*(low?.72:1),scale,accent>.5?'#86b74e':'#5a9d56');
   }
   // Drooping blades use two tones along a folded central vein.
-  function crown(h,r,w,count,palm=false){
+  function crown(h,r,w,count){
     for(let i=0;i<count;i++){
       const a=yaw+i*2.4,reach=r*(.72+.28*Math.cos(i*1.7)),lift=r*(.32+i/count*.53);
       const base=point(a,0,h),mid=point(a,reach*.45,h+lift*.73),tip=point(a,reach,h+lift-r*.65);
@@ -23,13 +23,7 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,quad,put,trunk}){
         const hull=point(a,reach*.49,h+lift*.65,w*side);
         const tint=side>0?(i%2?'#83bc48':'#abd65a'):(i%2?'#3c9461':'#579f42');
         tri(base,mid,hull,tint);
-        if(!palm)tri(mid,tip,hull,tint);
-        else for(let k=0;k<4;k++){
-          const blade=t=>mid.map((v,j)=>v+(tip[j]-v)*t);
-          const leaf=blade((k+1)/4);
-          leaf[0]-=Math.sin(a)*w*size*side;leaf[2]+=Math.cos(a)*w*size*side;leaf[1]-=.28*size;
-          tri(blade(k/4),blade((k+1)/4),leaf,tint);
-        }
+        tri(mid,tip,hull,tint);
       }
     }
   }
@@ -60,12 +54,56 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,quad,put,trunk}){
     }
     shrub(size*.72);return;
   }
-  if(has('palm')&&roll>(grove?.76:.50)){
-    const h=4.8+accent*3;
+  if((has('palm')||has('fanPalm')||has('featherPalm'))&&roll>(grove?.76:.50)){
+    const fan=has('fanPalm')?(!has('featherPalm')||n<.5):!has('featherPalm')&&accent>.63;
+    const h=4.8+accent*3+(fan?1.6:0);
     trunk?.(x,y,z,.21*size,h*size);
-    stem(0,0,h,.38,'#946443');
-    for(let j=1;j<6;j++)box(x,y+h*j*size/6,z,.42*size,.08*size,.42*size,yaw,'#c69361');
-    crown(h-.12,3.45,.59,8,true);return;
+    // Flared roots, taper and a collar of old leaf bases. Keep the trunk
+    // centered over its climb cylinder even where the crown leans outward.
+    let ring;
+    for(const [level,radius,tint] of [[0,.36],[.42,.22,'#856044'],[h*.46,.19,'#b38861'],[h*.48,.2,'#8c6345'],
+      [h-.68,.16,'#c29a72'],[h-.31,.36,'#845333'],[h,.21,'#a88b40']]){
+      const next=Array.from({length:7},(_,i)=>point(yaw+i*2*Math.PI/7,radius,level));
+      if(ring)for(let i=0;i<7;i++){
+        const j=(i+1)%7;
+        quad(ring[i],next[i],next[j],ring[j],tint);
+      }
+      ring=next;
+    }
+    const base=point(yaw,0,h-.14);
+    for(let i=0;i<7;i++)tri(ring[i],point(yaw,0,h+.12),ring[(i+1)%7],"#768337");
+    // Old fronds drape below the crown, young ones stand almost upright.
+    for(let i=0;i<12;i++){
+      const a=yaw+i*2.4,t=i/11,reach=(fan?2.55:3.48)*(1-.6*t*t+.09*Math.sin(i*4+yaw));
+      const lift=3.45*t-1.18;
+      const dark=i<3?'#467144':i<8?'#298361':'#55953b';
+      const light=i<3?'#84a748':i<8?'#78b946':'#b0d956';
+      if(fan){
+        const hub=point(a,reach*.51,h+lift*.54+.43);
+        tri(base,point(a,.26,h-.08,.11),hub,'#a9b555');
+        // Pleated fans with alternating ridge and valley tips.
+        let prev;
+        for(let k=-4;k<=4;k++){
+          const f=k/4;
+          const tip=point(a,reach*(1-.24*f*f),h+lift+.28-.46*f*f+(k%2?.19:0),f*.94);
+          if(prev)tri(hub,prev,tip,k%2?dark:light);
+          prev=tip;
+        }
+      }else{
+        // Sweep paired, tapered leaflets down a continuous arched spine.
+        let root=base;
+        for(let k=1;k<=6;k++){
+          const u=k/6,arch=h-.14+lift*u+3.6*u*(1-u);
+          const end=point(a,reach*u,arch),width=.18+.47*Math.sin(Math.PI*(u-.065));
+          for(const side of [-1,1]){
+            const tip=point(a,reach*u+.21,arch-.42*width,side*width);
+            tri(root,end,tip,side===1?light:dark);
+          }
+          root=end;
+        }
+      }
+    }
+    return;
   }
   if(has('bamboo')&&roll<.53){
     // Treat the tightly packed canes as one grip to avoid conflicting pushes.

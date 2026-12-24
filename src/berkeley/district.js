@@ -214,7 +214,15 @@ for(const b of source){
           signs.push({name:b.name,theme:{tint:'#243c57'},plate:true,eave:wall,
             front:{nx,nz,a:(x+u)/2,c:(z+v)/2,l:width}});
         };
-        facade(academic,{at,l,wall,base,door,primary:b.front?.i===i,shops,groundAt,plate});
+        const arch=(d,y,w,h,color)=>{
+          const p=(a,t)=>{const k=(d+(w-.26+t)*Math.cos(a))/l;
+            return [x+(u-x)*k+sign*(v-z)*.69/l,y+(h+t)*Math.sin(a),z+(v-z)*k+sign*(x-u)*.69/l]};
+          for(let n=0;n<10;n++){
+            const a=n*Math.PI/10,b=(n+1)*Math.PI/10;
+            quad(p(a,0),p(a,.32),p(b,.32),p(b,0),n===4||n===5?'#fff0cb':color);
+          }
+        };
+        facade(academic,{at,arch,l,wall,base,door,primary:b.front?.i===i,shops,groundAt,plate});
         return;
       }
       // Eaves, recessed shadow line and painted molding follow the measured ring.
@@ -490,7 +498,7 @@ function block(parent,houses,segments,trees,sites){
  for(const b of shells){
    if(b.kind||b.height<=13&&b.size<450)b.front=frontage(b,segments);
    if(!b.lift&&!b.model&&!['court','hall','timber'].includes(b.design)&&
-      (['school','museum','library','station'].includes(b.kind)||b.kind==='bank'&&b.size>300)){
+      (b.residential||['school','museum','library','station'].includes(b.kind)||b.kind==='bank'&&b.size>300)){
      b.styleInfo=buildingStyle(b,null,b.metadata);
    }
    if(!b.tenants?.length&&b.kind&&recipe(b.kind,b.style,b.name)){
@@ -539,6 +547,7 @@ function block(parent,houses,segments,trees,sites){
    const n=Math.abs(Math.sin(x*3.1+z*1.6));
    plant(x,z,n,.76+.57*n,habitat,roads.flora,kit);
  }
+ parent.userData.venues=shells.flatMap(b=>b.outlets.filter(o=>o.name).map(o=>[o.name,o.front.a,o.front.c,false,'shop']));
  buildings(shells,parent);bake(parent);
 }
 const roads=streets(city,ground,inside,block,redraw,frame);

@@ -163,6 +163,8 @@ export function atlas(body,close,frame,[px,pz],names,go,home){
   $('form').onsubmit=async e=>{
     e.preventDefault();const q=input.value.trim();
     if(!q)return local();
+    const exact=locations.get(q.toLowerCase())||[];
+    if(exact.length)results(exact,'Nearby matches');
     const loc=q.split(',').map(Number);
     if(loc.length===2&&q.split(',').every(v=>v.trim())&&Math.abs(loc[0])<=85&&Math.abs(loc[1])<=180)return select({loc,name:q});
     if(Date.now()-lastRequest<1200){status.textContent='Please wait a moment before searching again.';return}
@@ -180,9 +182,9 @@ export function atlas(body,close,frame,[px,pz],names,go,home){
         const region=[p.city||p.town||p.village||p.county,p.state||p.province,p.country].filter(Boolean);
         return {name,loc:[lat,lon],title:p.name||[p.housenumber,p.street].filter(Boolean).join(' ')||region[0],region:region.length?region:undefined};
       }).filter(i=>i.name&&Math.abs(i.loc[0])<=85&&Math.abs(i.loc[1])<=180);
-      if(hits.length)results(hits,'Select a destination');
+      if(exact.length||hits.length)results([...exact,...hits],'Select a destination');
       else status.textContent='No address found. Tap the map to drop a pin.';
-    }catch{if(request===current&&input.value.trim()===q)status.textContent='Address search unavailable. Tap the map to drop a pin.'}
+    }catch{if(exact.length&&request===current)results(exact,'Nearby matches');else if(request===current&&input.value.trim()===q)status.textContent='Address search unavailable. Tap the map to drop a pin.'}
     finally{clearTimeout(timer)}
   };
   const observer=new ResizeObserver(()=>{if(view.isConnected)draw();else observer.disconnect()});
