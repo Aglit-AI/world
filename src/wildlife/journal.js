@@ -2,7 +2,7 @@ import { animalPerk } from '../mount/perks.js';
 import { navigate } from '../menu-keys.js';
 // Wildlife journal (Wildlife team): one card per native hybrid, filled in the first time you meet it.
 // Saved as quest flags 'wildlife.seen.<id>' so it rides along with the normal save. Open with
-// 0, with the pets button, or G.sys.wildlife.journal.toggle(). The same page looks after your pets (pets.js).
+// P, with the pets button, or G.sys.wildlife.journal.toggle(). The same page looks after your pets (pets.js).
 import { G, emit, on } from '../core.js';
 import { BIOMES, ITEMS } from '../data.js';
 import { KINDS, KIND } from './kinds.js';
@@ -40,8 +40,8 @@ export function init(ctx) {
     controls.forEach((select, i) => setPen(select, farm[i]));
   });
   addEventListener('keydown', (e) => {
-    if (e.code !== 'Digit0' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !(open || (G.mode === 'play' && !G.uiHold))) return;
-    const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if (e.code !== 'KeyP' || e.defaultPrevented || e.isComposing || G.sys.home?.tending || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !(open || (G.mode === 'play' && !G.uiHold))) return;
+    const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
     toggle();
   });
   style();

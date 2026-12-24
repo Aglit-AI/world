@@ -2,6 +2,7 @@ import * as T from 'three';
 import {C,G} from '../core.js';
 import {campusRoster,studentId,DISC_COURT,COURTS} from './campusRoster.js';
 import {gladeGame} from './gladeGames.js';
+import {sproulFair} from './sproulFair.js';
 import {NPCS,DIALOGUES} from '../data.js';
 import {dressStudent} from './studentLooks.js';
 import {prepareActivity} from './studentMotion.js';
@@ -57,6 +58,7 @@ export function students(ground,origin,slacklines,root){
   }
   const a={},b={};
   function follow(x,z){
+    fair.follow(x,z);
     for(const game of games.values())game.follow(x,z);
     disc.visible=(x+146)**2+(z+111)**2<85**2;
     if(!disc.visible)return;
@@ -131,7 +133,7 @@ export function students(ground,origin,slacklines,root){
       rally:!!game,
       move(n){
         if(n.down)return;
-        if(game&&(G.player.pos.x-origin.x-x)**2+(G.player.pos.z-origin.z-z)**2>115**2)return;
+        if((game||look.key==='sproul')&&(G.player.pos.x-origin.x-x)**2+(G.player.pos.z-origin.z-z)**2>115**2)return;
         const t=timeline.read();
         if(game)game.move(delay,t,pos);
         if(route)route(pos,t*speed-delay);
@@ -166,7 +168,8 @@ export function students(ground,origin,slacklines,root){
       animate(h,dt){
         const t=timeline.read();
         const talking=G.dialogue.active&&G.dialogue.npcId===id;
-        const anim=talking?'talk':timeline.stopped?'idle':role==='run'?'run':speed?'walk':'idle';
+        const welcome=look.host&&(t+delay)%8<1.45;
+        const anim=talking?'talk':timeline.stopped||pos.browsing?'idle':welcome?'wave':role==='run'?'run':speed?'walk':'idle';
         if(h.anim!==anim)h.setAnim(anim);
         if(role!=='run'&&role!=='walk'&&role!=='meet'){
           prepareActivity(h,role,delay);
@@ -176,19 +179,20 @@ export function students(ground,origin,slacklines,root){
         }
         // Advance from distance along the route. A character who was
         // culled can re-enter mid-stride even on a slow rendering frame.
-        if(route&&!timeline.stopped){
+        if(route&&!timeline.stopped&&!pos.browsing){
           h.cycleM=route===band?1.52:(role==='run'?2.7:1.5)*h.k;
           const travelled=speed*(t-dt)-(route===band?0:delay);
           h.phase=2*Math.PI*(travelled%h.cycleM)/h.cycleM;
           h.blendT=1;
         }
-        h.update(dt,timeline.stopped?0:speed/C.SPRINT_SPEED);
+        h.update(dt,timeline.stopped||pos.browsing?0:speed/C.SPRINT_SPEED);
       }
     };
     cast.push({id,name,title,model,x:x+origin.x,z:z+origin.z,yaw,services:[],routine,
       talk:[{when:null,dialogue:id}],barks:[line[0]],line});
   }
   campusRoster(student,circuit,{south,west,glade,green});
+  const fair=sproulFair(root,ground,origin,student,stops,searchable);
   return {
     follow,arrive,
     get names(){
@@ -205,12 +209,14 @@ export function students(ground,origin,slacklines,root){
       return pins;
     },
     activate(){
+      fair.activate();
       for(const def of cast){
         NPCS[def.id]=def;
         DIALOGUES[def.id]={lines:def.line.map(text=>[def.id,text])};
       }
     },
     deactivate(){
+      fair.deactivate();
       for(const def of cast){delete NPCS[def.id];delete DIALOGUES[def.id]}
     }
   };

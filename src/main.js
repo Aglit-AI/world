@@ -46,23 +46,8 @@ let adventure = null;              // immutable return point while exploring Ful
 // -----------------------------------------------------------------------------
 const failed = Object.create(null);
 /** Run one module step. The first error of each module is logged; the loop always survives. */
-// TEMP PROFILE
-const profile=location.hostname==='127.0.0.1'&&location.search.includes('framecost');
-let totals={},samples=[],board;
-function reportFrame(ms){
-  if(G.mode!=='play')return;
-  samples.push(ms);
-  if(samples.length<40)return;
-  if(!board){board=document.createElement('output');board.style.cssText='position:fixed;left:4px;top:24%;z-index:999999;background:black;color:white;font:15px monospace';document.body.append(board)}
-  const q=G.sys.quality.info,r=G.three.renderer.info.render;
-  samples.sort((a,b)=>a-b);
-  board.textContent='FrameCost '+[samples[20].toFixed(1),samples[36].toFixed(1),q.step,q.gpuMs,q.why,r.calls,r.triangles,G.world.pets?.list.length,document.hasFocus(),...Object.entries(totals).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,v])=>k+' '+(v/40).toFixed(1))].join(' / ');
-  totals={};samples=[];
-}
-// END PROFILE
 function guard(name, fn, arg) {
-  const t0=profile&&performance.now();
-  try { fn(arg); if(profile) totals[name]=(totals[name]||0)+performance.now()-t0; } catch (err) {
+  try { fn(arg); } catch (err) {
     if (!failed[name]) { failed[name] = true; console.error('[main] ' + name + ' failed:', err); }
   }
 }
@@ -330,7 +315,6 @@ function loop(t) {
   const raw = (t - lastT) / 1000;
   lastT = t;
   if (document.hidden || !(raw > 0)) return;   // the clock stands still while the tab is hidden
-  if(profile)reportFrame(raw*1000);
   frame(raw > 0.5 ? 1 / 60 : raw);
 }
 

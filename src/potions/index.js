@@ -177,11 +177,6 @@ export function init(ctx) {
   on('action:start', (e) => { const s = !live() && e.kind === 'ult' && SKILL_HEALS[e.heroId] && SKILL_HEALS[e.heroId].ult; if (s) { const p = G.player.pos, x = p.x, z = p.z;
     for (let i = 0; i <= s.ticks; i++) later.push({ t: s.delay + i * s.tick + 0.05, fn: () => expect('me', 'ult', s.frac, Math.hypot(G.player.pos.x - x, G.player.pos.z - z) <= s.radius ? s.ticks - i : 0) }); } });
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
-      if (!mayUse() || e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || G.sys.build?.isOpen?.()) return;
-      if (e.target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName)) return;
-      e.preventDefault(); remedy(e.code === 'BracketRight'); return;
-    }
     if ((e.code !== 'Tab' && e.code !== 'Digit5') || e.repeat || e.metaKey || e.ctrlKey || e.altKey || hunting() || (G.sys.trapping && G.sys.trapping.holdsTab) || !mayUse()) return;      // trapping/: one belt for both
     const t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t && t.isContentEditable) return;
     e.preventDefault();

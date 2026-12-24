@@ -167,7 +167,7 @@ function feed() {
   const q = hungry(); if (!q) return false;
   if (fedT > 0) return true;
   if (!itemCount(HUSH.item)) { belt.shake(); say('No Hush Buns left. Make some with ; from a sunberry and wheat.'); return true; }
-  if (full()) { say('You have as many pets as you can look after. Set one free first (0).'); return true; }
+  if (full()) { say('You have as many pets as you can look after. Open Your pets (P) to release one.'); return true; }
   const P = G.player; fedT = 1; P.yaw = Math.atan2(q.o.x - P.pos.x, q.o.z - P.pos.z);
   hush.toss({ x: P.pos.x, y: P.pos.y + 1.3, z: P.pos.z }, { x: q.o.x, y: (q.o.y || 0) + tall(q.H) * 0.7, z: q.o.z }); sound('gather', P.pos.x, P.pos.z, 0.6, 1.3);
   tell({ a: 'bait', k: q.H.k, i: q.H.k === 'o' ? q.t.i : q.H.id }); return true;

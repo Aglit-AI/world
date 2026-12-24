@@ -153,7 +153,7 @@ export const foodFor = (a) => (a.k.food || []).find((id) => itemCount(id) > 0) |
 export function offer(a) { const s = seen.get(a.i); return s && Date.now() - s.ate < HUNGRY_AGAIN ? null : foodFor(a); }
 export function feed(a, food) {
   if (asked) return false;
-  if (H.full()) { toast('You have as many pets as you can look after. Set one free first (0).', 'warn'); return false; }
+  if (H.full()) { toast('You have as many pets as you can look after. Open Your pets (P) to release one.', 'warn'); return false; }
   asked = { i: a.i, f: food, at: Date.now() }; tell('wfeed', { i: a.i, f: food }); return true;
 }
 /** Alone: my trapped animal becomes my pet, in a shared world trapping/animals.js does it. */
