@@ -7,6 +7,7 @@ import { G, emit, heightAt } from '../core.js';
 import { LANDS, PLACES, WORLD_BOX as W, MEND } from './lands.js';
 import { landAt, stitch, isOpen, landId } from './shape.js';
 import { lookOf } from './looks.js';
+import { PLOTS } from './plots.js';
 import { GATES, travel } from './gates.js';
 
 const INK = '#2a2440', SEA = [126, 200, 214], DEEP = [120, 194, 211], LINEN = [226, 216, 226], CHALK = [250, 246, 250];
@@ -38,6 +39,20 @@ function pixel(x, z, m, out) {
   k *= ((x / m | 0) + (z / m | 0)) & 1 ? 1 : 0.985;                              // the weave
   out[0] = c[0] * k; out[1] = c[1] * k; out[2] = c[2] * k;
 }
+// Tint contour bands from the same height field used for walking and flight.
+function relief({plot:p,base,dark,gold}, x, z, out) {
+  const u=x-p.x,v=z-p.z,y=p.height(u,v);
+  if(y<=0) return;
+  const rise=y-(p.id==='skyisland'?138:12);
+  const light=(p.height(u-3,v-3)-p.height(u+3,v+3))*.035;
+  const band=Math.abs(rise)>2 && Math.abs(rise%6)<.85 ? .15 : 0;
+  const shade=Math.min(.76,Math.max(0,.08+Math.abs(rise)*.014+light+band));
+  const path=Math.abs(u)<3 && v>0 && v<120;
+  const ring=Math.abs(Math.hypot(u,v)-45)<1.25;
+  for(let i=0;i<3;i++){
+    out[i]=path||ring ? gold[i] : base[i]*(1-shade)+dark[i]*shade;
+  }
+}
 const _p = [0, 0, 0];
 /** Paint for at most ms. True when something changed. */
 function paint(s, ms) {
@@ -45,7 +60,7 @@ function paint(s, ms) {
   if (s.row >= s.c.height) return false; isle ||= islePixels();
   while (s.row < s.c.height && performance.now() - t < ms) {
     const d = s.img.data, z = s.box.z0 + (s.row + 0.5) * s.m;
-    for (let i = 0; i < s.c.width; i++) { pixel(s.box.x0 + (i + 0.5) * s.m, z, s.m, _p); d[i * 4] = _p[0]; d[i * 4 + 1] = _p[1]; d[i * 4 + 2] = _p[2]; d[i * 4 + 3] = 255; }
+    for (let i = 0; i < s.c.width; i++) { const x=s.box.x0+(i+.5)*s.m; pixel(x,z,s.m,_p); if(s.plot) relief(s,x,z,_p); d[i * 4] = _p[0]; d[i * 4 + 1] = _p[1]; d[i * 4 + 2] = _p[2]; d[i * 4 + 3] = 255; }
     s.g.putImageData(s.img, 0, s.row++);
   }
   return true;
@@ -113,6 +128,10 @@ export function mount(body, close) {
     select.value=q.id; go.disabled=false;
     // Only rasterize the selected region at close range. Discard it on tab change.
     if (regions[q.land]) detail=sheet({x0:q.x-260,x1:q.x+260,z0:q.z-376,z1:q.z+144},2);
+    if(detail) {
+      const plot=PLOTS.find(p=>p.id===q.land);
+      Object.assign(detail,{plot,base:rgb(plot.look.ground[0]),dark:rgb(plot.look.cliff[1]),gold:rgb(plot.look.path[0])});
+    }
     V.x=q.x; V.z=q.z-(regions[q.land]?72:0);
     V.s=Math.min(.86,Math.min(w,h)/(regions[q.land]?480:850));
     hold();

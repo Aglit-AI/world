@@ -61,6 +61,53 @@ const locals = {
   northhem: ['Night Guard','Lookout','#664594','We keep one eye on the spire and one on the road. Last night something huge moved on both sides.','The Nightfall Piper waits east. Another giant guards the west. Regroup at the gate before heading out.'],
   southhem: ['Fire Keeper','Scout','#ac3451','We carry a coal from the village fire in every lantern. If the fire goes out, any one of us can restart it.','Ashhorn is west. Gloomlily is east. If you take a hit, get back to the gate to heal.'],
 };
+// Shared tailoring keeps the costume and accessories in the existing skin atlas.
+// Each pair wears its town colours, but a different silhouette and a trade emblem.
+const uniforms = {
+  volcano: ['#faac5f','#512535','#451e29','#eb6a42','lamp','bun','sweep'],
+  underwater: ['#9bffed','#214062','#125167','#beecff','coin','part','back'],
+  space: ['#ffdc85','#2d2255','#393264','#8da7ff','star','straight','part'],
+  skyisland: ['#fff8c6','#285665','#bc7359','#6a381e','moth','sweep','wisps'],
+  hell: ['#ffb556','#362240','#26182a','#b16547','lamp','bun','part'],
+  galaxy: ['#74efff','#33254e','#643f92','#202643','star','part','back'],
+};
+function dress(land,i) {
+  const palette=uniforms[land];
+  if (!palette) return {};
+  const [accent,low,first,second,motif,style,other]=palette;
+  const hair=i ? second : first, cut=i ? other : style;
+  const goggles=land==='volcano' || land==='underwater' && !i || land==='galaxy' && i;
+  const cloak=land==='skyisland' || land==='hell' || land==='space';
+  const elder=i && land==='hell';
+  return {
+    hair:[hair,low], eyes:i ? first : accent, accent, low, trim:'#fff1cf',
+    height:i ? (elder ? 1.79 : 1.83) : land==='skyisland' ? 1.57 : 1.69,
+    F:{ base:i?'M':'F', shape:i ? (goggles?BROAD:SLIGHT) : (land==='volcano'?STOUT:SLIGHT),
+      head:i?1.04:1.1, eye:i ? .96 : 1.04, cheeks:i ? .26 : .58, brows:i?1:0, old:elder?1:0,
+      glasses:land==='space' && !i ? '#594767' : null,
+      lower:i?'none':cloak?'skirt':'coat', len:.34, sleeve:goggles?'rolled':'cuffed',
+      motif, front:i?'buttons':cloak?'sash':'open', shirt:low, cape:cloak ? .29 : 0,
+      apron:land==='volcano'&&!i ? '#784039':null, idleAlt:i?'idleFold':null },
+    more(K) {
+      K.cap({front:.56}); K.fringe(cut==='bun'?'wisps':cut,i?-1:1);
+      if(cut==='bun') K.knot(K.comb(Math.PI,.42),.063*K.E);
+      else if(!i && !cloak) K.long(.22,{n:3,wave:.01});
+      else K.back(i?1.28:1.48,{rows:1,flick:land==='skyisland' ? .043 : .021});
+      if(elder) K.beard(.055*K.E,{w:.02});
+      if(goggles) K.goggles('#db974d',land==='volcano'?'#69cad4':accent,{dy:.055,e:.029});
+      else if(land==='skyisland') {
+        const pin=K.band(low,{dy:.036,e:.025,tilt:.009});
+        K.feather(pin(1.32,.005),.155*K.E,accent,{tip:'#8adadf'});
+        K.feather(pin(1.51,.005),.11*K.E,'#e7ffff',{up:.26,tip:accent});
+      } else if(!i) K.flower(K.D(1.18,.71,.032),.024*K.E,accent);
+      if(!cloak || !i) {
+        K.strap(low,{s:1,w:.012});
+        K.satchel(low,accent,{s:-1,size:i?1:.85});
+      }
+    },
+  };
+}
+
 for (const [land, local] of Object.entries(locals)) {
   const village = PLACE['port_'+land].name, [job,trade,top,story,route] = local;
   const [,b] = MARKETS[land];
@@ -71,7 +118,7 @@ for (const [land, local] of Object.entries(locals)) {
   for (const [i,person] of residents(land,PLACE).entries()) {
     const {name} = person;
     const template = PEOPLE[i ? 2 : land === 'volcano' || land === 'galaxy' ? 0 : 3];
-    PEOPLE.push({ ...template, ...person, title:i ? trade : job, top,
+    PEOPLE.push({ ...template, ...person, title:i ? trade : job, top, ...dress(land,i),
       first:['Welcome to '+village+'! I’m '+name+'.', i ? route : story],
       hello:[i ? route : story, 'Good to see you back in '+village+'.'],
       asks: i ? [[court ? 'Any advice for the fight?' : 'Where should I go?', [route]], outing, ['Where can I rest?', ['Stand by the gate at the crossroads. It heals you for free.']]]

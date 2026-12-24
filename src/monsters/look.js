@@ -82,7 +82,19 @@ function giant(root,id) {
   if (dragon || shark) {
     chunk(body,dark,0,0,0,shark?2.3:2.1,shark?1.95:2.46,shark?5.9:3.5);
     chunk(body,bright,0,-0.89,0.3,1.82,1.4,shark?5:2.58);
-    if (dragon) chunk(body,dark,0,1.48,1.68,1.31,2.25,1.32).rotation.x=0.5;
+    if (dragon) {
+      chunk(body,dark,0,1.48,1.68,1.31,2.25,1.32).rotation.x=.5;
+      weak.position.z=3.46;
+      // Overlap the throat plates behind the jaw, leaving the weak point clear.
+      for(let j=0;j<4;j++) {
+        const plate=chunk(body,j===0?bone:bright,0,1.94-j*.44,3.23-j*.044,.69+j*.12,.48,.26);
+        plate.rotation.x=.29;
+      }
+      for(const side of [-1,1]) for(let j=0;j<3;j++) {
+        const barb=spike(body,j===0?gem:bright,side*(1.06+j*.23),1.58-j*.46,2.35,.31,1.38);
+        barb.rotation.z=-side*(1.02+j*.14); barb.rotation.x=-.36;
+      }
+    }
     chunk(head,dark,0,0,0.55,shark?2.06:1.38,1.33,shark?2.72:1.53);
     chunk(head,bright,0,-0.2,1.74,shark?1.57:1,0.61,1.26);
     jaw=group(head,0,-0.72,0.2);

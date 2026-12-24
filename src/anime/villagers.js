@@ -310,7 +310,7 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
   const h = builder(Object.assign({}, model, { height: B.tall, extras: (model.extras || []).filter((x) => x === 'lantern') }), { npc: true }), k = model.height / B.tall;
   h.root.scale.setScalar(k); h.rig.visible = false;
   const step = h.update; let fitted = null, acc = 0, seen = true; h.who = id; h.must = must;
-  const set = { file: B.file, head: B.head || 1, shape: B.shape, walk: 'walk', idleAlt: null };
+  const set = { file: B.file, head: B.head || 1, shape: B.shape, walk: 'walk', idleAlt: FOLK[id]?.idleAlt || null };
   const away = () => { if (h.playable) return 0; const p = h.root.position, c = G.mode === 'title' || G.mode === 'boot' ? G.player.pos : G.three.camera ? G.three.camera.position : G.player.pos; return Math.hypot(p.x - c.x, p.z - c.z); };
   // the line asks this each time it has a free place: whom the player talks to, then the story's people, then near and in view
   h.order = () => { if (h.skin || !h.root.parent) return null; const d = away(); if (d > 70) return null; const w = G.dialogue && G.dialogue.npcId === id ? -1000 : must ? -20 : 0; return w + d * (inView(h) ? 1 : 1.8) + (h.root.visible ? 0 : 60); };
