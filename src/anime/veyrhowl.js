@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { G, on, emit, heightAt, inWorld, heroStats, defFactor, activeHeroId } from '../core.js';
 import { createBeast, BEAST_NAME } from './beasts/wolf.js';
+import { WOLF_COURT } from '../earth/lands.js';
 import { BEAST_DEF } from './beasts/veyrhowl-def.js';
 import * as drama from '../worldboss/drama.js';
 import { bossBar } from '../worldboss/share.js';
@@ -79,7 +80,11 @@ function turned(perfect) {
   const { b, e } = cur, n = b.s.name, mine = !e._net || e._net.mine; b.flinch(perfect ? 1 : 0.7, b.side);
   if (mine && e.alive && (n === 'rake' || n === 'bite' || n === 'whip' || (n === 'weave' && b.s.bn === 2))) { b.setState('stagger'); b.s.k = perfect ? 0.5 : 0.3; }
 }
-function fallen() { const { b, e } = cur; b.hp = 1; b.damage('body', 50); cur.deadT = 0; e._atk = null; bossBar(e, DEF, false); drama.fall(e); }
+function fallen() {
+  const { b, e } = cur;
+  if (cur.wild) lastDay = G.time.day;
+  b.hp = 1; b.damage('body', 50); cur.deadT = 0; e._atk = null; bossBar(e, DEF, false); drama.fall(e);
+}
 
 function onHit(p, from) {
   if (!cur || !p || p.target !== 'enemy' || p.enemy !== cur.e || p.blocked || !(p.amount > 0)) return;
@@ -157,8 +162,25 @@ function tell(b, e) {
   else { e._atk = null; if (e.alive && !e._made) e.state = n === 'stagger' || n === 'topple' ? 'stagger' : 'chase'; else if (e.state === 'windup') e.state = 'chase'; }
 }
 
+// The room owns the encounter online. Keep the single-player rig out of
+// memory until somebody walks onto the shelf. Practice calls stay independent.
+let lastDay = -1;
+on('mode:changed', ({mode}) => { if (mode === 'title') lastDay = -1; });
 export function update(dt) {
-  if (!cur || !(dt > 0)) return;
+  if (!(dt > 0)) return;
+  if (!cur || cur.wild) {
+    const home = WOLF_COURT, p = G.player.pos;
+    const d = Math.hypot(p.x-home.x,p.z-home.z);
+    if (cur && (G.sys.net?.live || d > home.leave)) {
+      G.sys.enemies.despawn(cur.e);
+      return;
+    }
+    if (!cur && G.mode === 'play' && !G.sys.net?.live && d <= home.wake && lastDay !== G.time.day) {
+      const e = summon(home.x,home.z,G.party.heroes[activeHeroId()].level);
+      if (e) cur.wild = true;
+    }
+  }
+  if (!cur) return;
   const { b, e } = cur;
   if (e.removed) { drop(); return; }
   if (e.alive) {

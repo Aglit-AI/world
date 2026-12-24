@@ -5,7 +5,7 @@ import { FOES } from '../worldboss/foes.js';
 import { MONSTERS } from '../monsters/kinds.js';
 import { KINDS, KIND_IDS } from '../monsters/heights/kinds.js';
 import { BEASTS, HUNT_AREAS } from '../huntdata.js';
-import { LANDS } from './lands.js';
+import { LANDS, WOLF_COURT } from './lands.js';
 import { landAt } from './shape.js';
 
 function destinations() {
@@ -24,6 +24,7 @@ function destinations() {
   }
   add('wb:bellmother', 'Mother Hen', { x:30, z:0 }, 'Island bosses', 'Roost entrance', 0);
   add('tp:dawnwell', 'Umbral Warden', { x:-240.5, z:130 }, 'Island bosses', 'Dawnwell entrance', 0);
+  add('beast:veyrhowl', 'Veyrhowl', WOLF_COURT, 'World bosses', 'Violet Shelf · Northhem', 26);
   for (const k of Object.values(MONSTERS)) {
     if (k.big || k.boss) add('wb:mon_' + k.id, k.name, k.home, k.boss ? 'World bosses' : 'Great beasts', '', k.home.r + 4);
   }

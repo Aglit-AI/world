@@ -648,7 +648,14 @@ export function createBeast(scene, H, fx) {
     trunk.position.set(0, REST.trunk[1] + p.y * 0.95 + bob + br * 0.025 - sit * 1.42, REST.trunk[2] - sit * 0.3); trunk.rotation.set(p.pit - slope * 0.8 * (1 - p.roll) + gal * 0.17 - sit * 0.78, 0, p.lean); const str = p.str + gal * 0.45; B.chest.position.z = REST.chest[2] - REST.trunk[2] + str * 0.34; B.pelvis.position.z = REST.pelvis[2] - REST.trunk[2] - str * 0.30;
     const arch = p.arch - gal * 0.24; B.pelvis.rotation.x = -arch - sit * 0.15; B.spine.rotation.x = 0; B.chest.rotation.x = arch * 0.7 - br * 0.012 + sit * 0.1; B.pelvis.rotation.y = Math.sin(gp) * 0.06 * g * (1 - r); B.chest.rotation.y = -Math.sin(gp) * 0.05 * g * (1 - r);
     const nk = p.neck, tp = p.pit; B.neck1.rotation.set(nk * 0.95 - tp * 0.5 + br * 0.02 - gal * 0.12, p.look * 0.3, 0); B.neck2.rotation.set(nk * 0.75 - tp * 0.3 + Math.sin(tm * 1.9 - 0.7) * 0.02 * alive, p.look * 0.35, 0); B.head.rotation.set(p.head * 1.15 + Math.sin(tm * 1.9 - 1.3) * 0.025 * alive - gal * 0.08 - nk * 0.55 + b.ax * 0.7, p.look * 0.45 + b.ay, p.tilt + p.look * -0.08); B.neck2.rotation.x += b.ax * 0.3;
-    B.jaw.rotation.x = p.jaw * 0.66 + (p.jaw > 0.7 ? Math.sin(tm * 31) * 0.02 : 0); const tw = Math.max(0, Math.sin(tm * 0.9)) > 0.985 ? Math.sin(tm * 40) * 0.12 : 0; B.earL.rotation.set(-p.ear * 0.75 + tw, 0, -p.ear * 0.22); B.earR.rotation.set(-p.ear * 0.75, 0, p.ear * 0.22);
+    B.jaw.rotation.x = p.jaw * 0.66 + (p.jaw > 0.7 ? Math.sin(tm * 31) * 0.02 : 0);
+    // Ears turn toward the gaze before the heavy mane follows. Offset their
+    // flicks and soften both ends of each impulse so the silhouette never pops.
+    const listen = alive * (1 - p.ear) * (1 - 0.7 * g * r);
+    const flick = listen * Math.pow(Math.max(0, Math.sin(tm * 1.6)), 36);
+    const bearing = clamp(p.look * .34 + b.ay * .4, -.32, .32) * listen;
+    B.earL.rotation.set(-p.ear * .75 + flick * Math.sin(tm * 32) * .15, bearing, -p.ear * .22 - flick * .18);
+    B.earR.rotation.set(-p.ear * .75 + flick * Math.sin(tm * 32 - 1.4) * .08, bearing, p.ear * .22 + flick * .11);
     rig.updateMatrix(); trunk.updateMatrix(); root.updateMatrixWorld(true); m0.copy(rig.matrixWorld).invert();
     const cyw = Math.cos(b.yaw), syw = Math.sin(b.yaw), flat = 1 - Math.min(1, p.roll * 1.6), airK = smooth(0, 1.4, b.air);
     for (let i = 0; i < 4; i++) { const l = legs[i]; let ph = b.phase + lerp(OFFW[i], OFFR[i], r > 0.5 ? 1 : 0); ph -= Math.floor(ph); let fz = 0, up = 0, fl = 0; if (ph < duty) fz = reach * (1 - 2 * ph / duty); else { const u = (ph - duty) / (1 - duty); fz = reach * (-1 + 2 * smooth(0, 1, u)); up = Math.sin(u * Math.PI) * lerp(0.34, 0.75, r); fl = Math.sin(u * Math.PI) * lerp(0.7, 1.15, r); } const fz0 = fz;

@@ -3,6 +3,7 @@ import { installEdits, editsWelcome } from './edits.mjs';
 // Rooms, seats, monsters and every rule about who may say what. Transport-free: it talks to Peer objects (ws.mjs) and
 // is driven by one timer. PROTOCOL.md describes the messages; rules.mjs holds the limits, taken from the game's data.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { WOLF_COURT } from '../src/earth/lands.js';
 import { heightAt, makeRng } from '../src/core.js';
 import { PROTOCOL, NET, CODE_ALPHABET, HEROES_NET, ELEMENTS_NET, HIT_KINDS, REACTIONS_NET, ACTION_KINDS, ENEMY_STATES, PLAYER_STATES, EMOTES,
   HIT, PF, LIFT_TIME, EF, NO_TARGET, decodeState, encodeSnapshot, cleanText, cleanCode } from '../src/net/protocol.js';
@@ -315,6 +316,21 @@ class Room {
   scan(now) {
     this.now = now;
     const day = this.day;
+    // The same external beast rig also serves practice calls. Never run
+    // two on one client, and do not consume the visitor's practice allowance.
+    const den = WOLF_COURT, wolf = this.groups.get('wild:veyrhowl');
+    if (wolf && !this.near(den.x, den.z, den.leave)) this.dropGroup(wolf);
+    if (!wolf && this.bossDay.get('veyrhowl') !== day && this.near(den.x, den.z, den.wake)) {
+      for (const p of this.present()) {
+        if (p.dead || p.away || flat(p.x,p.z,den.x,den.z) > den.wake) continue;
+        const def = p.link.hub.beasts.veyrhowl;
+        if (!def || [...this.groups.values()].some(g => g.def === def)) break;
+        const sheet = p.prof.heroes[p.hero] || p.prof.heroes.find(Boolean);
+        const g = this.addGroup('wild:veyrhowl','wolf',den.x,den.z,{ def, reach:den.leave });
+        this.spawn(g,def,sheet.level,den.x,den.z,{placed:true, hp:Math.max(def.hp,Math.round(sheet.atk*def.hpPerAtk))});
+        break;
+      }
+    }
     for (const camp of CAMPS) {
       if (this.groups.has(camp.id) || !this.near(camp.x, camp.z, C.ENEMY_ACTIVE_RANGE)) continue;
       let c = this.camps.get(camp.id);
@@ -419,6 +435,7 @@ class Room {
         for (const p of g.credit) if (!p.gone) { p.need.delete(g.id); p.helped.add(g.id); this.pay(p, m); }
       }
     } else if (g.kind === 'boss' && e.def.boss) this.bossDay.set(e.def.id, this.day);
+    if (g.kind === 'wolf') this.bossDay.set(e.def.id, this.day);
     if (!g.members.length || (g.kind === 'boss' && e.def.boss)) this.dropGroup(g);
   }
 
@@ -988,7 +1005,7 @@ SAY.call = (link, p, room, m, now) => {
   if (!p.callB.take(1, now) || p.dead) return refuse('Not right now.');
   if (flat(m.x, m.z, p.x, p.z) > 45 || heightAt(m.x, m.z) < -1) return refuse('Not there.');
   const mine_ = [...room.groups.values()].filter((g) => g.kind === 'call');
-  if (mine_.filter((g) => g.owner === p).length >= 3 || (def.external && mine_.some((g) => g.def === def)) || mine_.length >= 12) return refuse('Enough of those are here already.');
+  if (mine_.filter((g) => g.owner === p).length >= 3 || (def.external && [...room.groups.values()].some((g) => g.def === def)) || mine_.length >= 12) return refuse('Enough of those are here already.');
   const sheet = p.prof.heroes[p.hero] || p.prof.heroes.find(Boolean);
   const g = room.addGroup('call:' + room.nextCall++, 'call', m.x, m.z, { owner: p, def, reach: 60 });
   room.spawn(g, def, sheet.level, m.x, m.z, { placed: true, hp: def.hpPerAtk ? Math.max(def.hp, Math.round(sheet.atk * def.hpPerAtk)) : 0 });
