@@ -2,6 +2,7 @@
 // Aglitica: earth/folk.js — the people of Waxwick and Drumleaf: who they are, how they look, what they tell. All our own.
 // They join NPCS once the land is built (like folk/index.js), so the first island keeps its shape. Bodies: anime/folk/parts.js.
 // =============================================================================
+import { FOUNDERS, MARKETS, residents } from './residents.js';
 import { TRAILS, PLACE } from './lands.js';
 import { G, reservedZones, gatherNodes } from '../core.js';
 import { NPCS, DIALOGUES } from '../data.js';
@@ -12,7 +13,7 @@ import { SLIGHT, STOUT, BROAD, CHILD } from '../anime/folk/builds.js';
 const seen = (id) => !!G.world.areas[id];
 export const PEOPLE = [
   // Oda Tallow. Outline: a tall poured hat that leans like a melted candle, a wide apron. Cream, amber, teal.
-  { id: 'oda_tallow', name: 'Oda Tallow', title: 'Keeper of the Long Candle', x: 1539.4, z: -146.2, yaw: 0.5, height: 1.66, skin: '#c98f68', hair: ['#5a3440', '#38222e'], eyes: '#d98a2e', top: '#2f8f94', trim: '#fff0cf', low: '#c7793c', boots: '#5d3f3c', accent: '#ffc45a',
+  { id: 'oda_tallow', ...FOUNDERS.oda_tallow, title: 'Keeper of the Long Candle', height: 1.66, skin: '#c98f68', hair: ['#5a3440', '#38222e'], eyes: '#d98a2e', top: '#2f8f94', trim: '#fff0cf', low: '#c7793c', boots: '#5d3f3c', accent: '#ffc45a',
     F: { base: 'F', head: 1.1, lower: 'skirt', len: 0.2, sleeve: 'rolled', apron: '#fff0cf', front: 'buttons', cheeks: 0.6, shape: STOUT },
     more(K) { K.under(0.016); K.cap({ front: 0.58 }); K.fringe('part'); K.back(1.2, { rows: 1, flick: 0.018 }); K.hat([[0.001, 2.05], [0.24, 1.98], [0.42, 1.55], [0.66, 1.0], [1.04, 0.52], [1.22, 0.2], [1.3, 0.02], [1.14, -0.1]], { col: '#fff0cf', y0: 0.016, lean: 0.05, dip: (a, v) => 0.03 * Math.max(0, Math.sin(a * 5)) * -v, paint: (p) => { p.grad([[0, '#ffd98c'], [0.35, '#fff3d6'], [1, '#f0cfa0']]); p.folds(9, '#cda07c', { seed: 4 }); } }); K.strap('#8a5a3c', { s: 1, w: 0.014 }); K.satchel('#a9774e', '#ffc45a', { s: -1, size: 1.05 }); },
     first: ['Mind the drips, they are friendly but they are hot. Oda Tallow. I keep the Long Candle.', 'You came over the water? From the small green island in the middle? We see your dwamps on clear nights. We always wondered whether you saw ours.'],
@@ -20,7 +21,7 @@ export const PEOPLE = [
     asks: [['What is the Mend?', ['The sky cracked once, right round the world. The lands began to slide off in two directions, like soup off a tilted table.', 'Then the sky dripped into the crack and set hard, and held it. Those arches out at sea are the drips. We are a town of candle makers. We feel we understand it.']], ['Why does everything here have six sides?', ['Ask the stone. It grew that way, slowly, while it cooled. We built the houses to match so it would not feel stared at.']], ['What is the Humming Comb?', () => [seen('e_comb') ? 'You have sat on the listening stone! Then you know. Low note, fair weather. High note, take in the washing.' : 'Follow the path north, up the steps. Pipes of stone, taller than my candle. The wind plays them. Nobody has ever worked out who tuned them.']]],
     barks: ['Drip, drip. That is the clock.', 'Trim the wick, not the flame.', 'Somebody left a boat at the mole again.'] },
   // Pim Sootwick. Outline: a small round figure under hair like a blown-out match. Soot, coral, cream.
-  { id: 'pim_sootwick', name: 'Pim Sootwick', title: 'Lamplighter, nearly', x: 1531.2, z: -139.4, yaw: 2.6, height: 1.24, skin: '#f0c49c', hair: ['#4a4458', '#2c283a'], eyes: '#3fa0a0', top: '#ff8a6b', trim: '#fff0cf', low: '#4d5a78', boots: '#5d3f3c', accent: '#ffd071', child: true,
+  { id: 'pim_sootwick', ...FOUNDERS.pim_sootwick, title: 'Lamplighter, nearly', height: 1.24, skin: '#f0c49c', hair: ['#4a4458', '#2c283a'], eyes: '#3fa0a0', top: '#ff8a6b', trim: '#fff0cf', low: '#4d5a78', boots: '#5d3f3c', accent: '#ffd071',
     F: { base: 'S', head: 1.26, lower: 'none', sleeve: 'cuffed', front: 'open', shirt: '#fff0cf', cheeks: 1, eye: 1.08, shape: CHILD },
     more(K) { K.cap({ front: 0.6 }); K.curls({ size: 0.034, off: 0.03, n: 74, keep: (a, t) => t < 1.05 || Math.cos(a) < 0.2 }); K.goggles('#d98f45', '#9fe0ea', { dy: 0.055 }); K.pole('#8a5a3c', 1.05, { r: 0.011, s: 1, tilt: 0.4 }); },
     first: ['I light the posts! All eight! Well, seven. The eighth one lights me.', 'Did you come through the Mend? Did you touch it? Grandmother says it rings if you touch it.'],
@@ -28,7 +29,7 @@ export const PEOPLE = [
     asks: [['What is over there?', ['West? Your island, then the stitches, then a land made of leaves. A sailor said you can hear it raining before you can see it.', 'And past the fog there is more. The fog is the hem, Oda says. They have not finished sewing there yet.']], ['Any good hiding places?', ['Behind the pipes at the Comb. But do not giggle. It comes out as music.']]],
     barks: ['Seven lit! One to go!', 'I am taller than last week.', 'It is not soot, it is my colour.'] },
   // Baro Thum. Outline: broad shoulders and a drum carried like a shell. Brick, sea blue, pale yellow.
-  { id: 'baro_thum', name: 'Baro Thum', title: 'Drum Maker', x: -1522.6, z: -197.2, yaw: -0.7, height: 1.86, skin: '#8a5638', hair: ['#e8e0f0', '#a89cc0'], eyes: '#d9a33a', top: '#b8485a', trim: '#f2d9a8', low: '#2c6f86', boots: '#54404a', accent: '#6cc98a',
+  { id: 'baro_thum', ...FOUNDERS.baro_thum, title: 'Drum Maker', height: 1.86, skin: '#8a5638', hair: ['#e8e0f0', '#a89cc0'], eyes: '#d9a33a', top: '#b8485a', trim: '#f2d9a8', low: '#2c6f86', boots: '#54404a', accent: '#6cc98a',
     F: { base: 'M', head: 1.02, lower: 'none', sleeve: 'rolled', shirt: '#f2d9a8', front: 'open', bigArms: 1.12, brows: 1, old: 1, shape: BROAD },
     more(K) { K.cap({ front: 0.5, back: 1.5 }); K.fringe('back'); K.back(1.2, { rows: 1, flick: 0.02 }); K.beard(0.04 * K.E, { tash: 1, w: 0.018 }); K.strap('#8a5a3c', { s: 1, w: 0.016 }); K.strap('#8a5a3c', { s: -1, w: 0.016 }); },
     first: ['Shh. There. Did you hear it? Two short, one long. That is rain on the Bowl. It will be here in one minute.', 'Baro Thum. I make the houses. They are drums first, houses second. A house that sounds wrong will never keep you dry.'],
@@ -36,7 +37,7 @@ export const PEOPLE = [
     asks: [['Why is the rain late here?', ['The leaves are broad. A drop lands on the top one, rests, tells its story, and moves down. By the time it reaches you it has been to seven parties.']], ['Tell me about the Rain Bowl.', () => [seen('e_rainbowl') ? 'You stood under it. Then you are wet, and wiser. My mother climbed it once. She says there are fish.' : 'Follow the sound of falling water, west and a little up. A tree so old that its crown sank into a bowl. It is always a little too full. That is where all our weather is kept.']], ['What is on the other side of the Mend?', ['One small island with a very proud dwamp. And past it, I am told, a gold land where the ground has corners. I would not sleep well there.']]],
     barks: ['Two short, one long.', 'That wall is flat. I mean the note.', 'Rain in one minute.'] },
   // Ysa Mirl. Outline: a slight figure under one leaf as wide as her arms. Pink, deep green, cream.
-  { id: 'ysa_mirl', name: 'Ysa Mirl', title: 'Leaf Mender', x: -1533.8, z: -192.6, yaw: 0.9, height: 1.6, skin: '#d9a078', hair: ['#2f6f68', '#1a4550'], eyes: '#e86fa0', top: '#f0a0c0', trim: '#fff3dc', low: '#23635f', boots: '#5a4a44', accent: '#ffd257',
+  { id: 'ysa_mirl', ...FOUNDERS.ysa_mirl, title: 'Leaf Mender', height: 1.6, skin: '#d9a078', hair: ['#2f6f68', '#1a4550'], eyes: '#e86fa0', top: '#f0a0c0', trim: '#fff3dc', low: '#23635f', boots: '#5a4a44', accent: '#ffd257',
     F: { base: 'G', head: 1.16, lower: 'skirt', len: 0.36, sleeve: 'wide', front: 'sash', cheeks: 0.8, legs: '#23635f', shape: SLIGHT },
     more(K) { K.cap({ front: 0.6 }); K.fringe('sweep'); K.long(0.24, { n: 3 }); K.flower(K.D(1.15, 0.72, 0.03), 0.026 * K.E, '#ff9cc4'); K.leaf(K.D(-0.9, 0.6, 0.05), 0.07 * K.E, '#3fae84', -0.7); K.leaf(K.D(-1.4, 0.66, 0.05), 0.06 * K.E, '#6cc98a', -1.1); K.satchel('#5f8a5c', '#ffd257', { s: 1, size: 0.9 }); },
     first: ['Do not step on that one, please, it is somebody\'s roof. Next year. It is growing.', 'I am Ysa. When a leaf tears I sew it. With spider thread and patience, mostly patience.'],
@@ -47,28 +48,29 @@ export const PEOPLE = [
 
 // Local guides and their neighbours share the existing village rigs and dialogue system.
 const locals = {
-  volcano: ['Ada','Glassblower','Max','Vent Scout','#c34632','I make windowpanes from the black sand. On a good day the mountain heats the furnace for us. On a bad day we all get new windows.','Pyredrake breathes straight down a lane. Step sideways, then watch for the falling lava.'],
-  underwater: ['Nell','Pearl Diver','Sam','Reef Warden','#177f9c','That pink shell holds our biggest pearl. Once a passing fish mistook it for an egg and sat on it for a week.','Jump the Megalodon’s breaking wave. Keep away from the tail when it turns.'],
-  space: ['Mina','Orbit Mapper','Ray','Meteor Spotter','#5751b3','The little blue moons on our tower help me explain orbits. They also tell me which way the wind blows, which is alarming up here.','Stormcoil calls lightning onto marked ground. Spread out so a friend has somewhere safe to dodge.'],
-  skyisland: ['Sofia','Wind Miller','Ben','Wing Coach','#3c9460','That mill was meant to grind grain. The wind is so strong that the first sack of flour fell as snow down below.','Jump Rimewing’s ice wave and sidestep the beam. Land before you try to roll.'],
-  galaxy: ['Lena','Radio Operator','Eli','Armorer','#81429c','We tune the five rods on the tower to catch messages from stranded pilots. Yesterday I picked up a very good soup recipe.','When Lucas turns blue, break the armor with three hammer blows or one perfect parry. Watch for the red execution mark.'],
-  windlea: ['May','Miller','Leo','Kite Maker','#378a93','We used to fly kites by the mill. Then one got wound around the axle. Best flour we ever made.','Follow the lamps south for a clear run. Keep your string away from the sails!'],
-  cloverholm: ['Rose','Clock Keeper','Finn','Gardener','#448253','I set the clock by the first clover to open. We run a little late in winter.','The clock is north of the gate. Meet your friends under its face.'],
-  farsteps: ['Pearl','Beacon Keeper','Kai','Boatwright','#3886bd','When the fog gets thick we light the beacon and bang on the pots. The gulls join in.','Look for a flame above the leaf roofs on your way back across the straits.'],
-  rustwater: ['Kit','Potter','June','Glaze Maker','#ba622c','Iron in the clay gives our cups the colour of sunset. Even the chipped ones look good.','The kiln is north of the stalls. Follow the copper roofs back to the gate.'],
-  northhem: ['Robin','Night Guard','Vera','Lookout','#664594','We keep one eye on the spire and one on the road. Last night something huge moved on both sides.','The Nightfall Piper waits east. Another giant guards the west. Regroup at the gate before heading out.'],
-  southhem: ['Dawn','Fire Keeper','Cole','Scout','#ac3451','We carry a coal from the village fire in every lantern. If the fire goes out, any one of us can restart it.','Ashhorn is west. Gloomlily is east. If you take a hit, get back to the gate to heal.'],
+  volcano: ['Glassblower','Vent Scout','#c34632','I make windowpanes from the black sand. On a good day the mountain heats the furnace for us. On a bad day we all get new windows.','Pyredrake breathes straight down a lane. Step sideways, then watch for the falling lava.'],
+  underwater: ['Pearl Diver','Reef Warden','#177f9c','That pink shell holds our biggest pearl. Once a passing fish mistook it for an egg and sat on it for a week.','Jump the Megalodon’s breaking wave. Keep away from the tail when it turns.'],
+  space: ['Orbit Mapper','Meteor Spotter','#5751b3','The little blue moons on our tower help me explain orbits. They also tell me which way the wind blows, which is alarming up here.','Stormcoil calls lightning onto marked ground. Spread out so a friend has somewhere safe to dodge.'],
+  skyisland: ['Wind Miller','Wing Coach','#3c9460','That mill was meant to grind grain. The wind is so strong that the first sack of flour fell as snow down below.','Jump Rimewing’s ice wave and sidestep the beam. Land before you try to roll.'],
+  galaxy: ['Radio Operator','Armorer','#81429c','We tune the five rods on the tower to catch messages from stranded pilots. Yesterday I picked up a very good soup recipe.','When Lucas turns blue, break the armor with three hammer blows or one perfect parry. Watch for the red execution mark.'],
+  windlea: ['Miller','Kite Maker','#378a93','We used to fly kites by the mill. Then one got wound around the axle. Best flour we ever made.','Follow the lamps south for a clear run. Keep your string away from the sails!'],
+  cloverholm: ['Clock Keeper','Gardener','#448253','I set the clock by the first clover to open. We run a little late in winter.','The clock is north of the gate. Meet your friends under its face.'],
+  farsteps: ['Beacon Keeper','Boatwright','#3886bd','When the fog gets thick we light the beacon and bang on the pots. The gulls join in.','Look for a flame above the leaf roofs on your way back across the straits.'],
+  rustwater: ['Potter','Glaze Maker','#ba622c','Iron in the clay gives our cups the colour of sunset. Even the chipped ones look good.','The kiln is north of the stalls. Follow the copper roofs back to the gate.'],
+  northhem: ['Night Guard','Lookout','#664594','We keep one eye on the spire and one on the road. Last night something huge moved on both sides.','The Nightfall Piper waits east. Another giant guards the west. Regroup at the gate before heading out.'],
+  southhem: ['Fire Keeper','Scout','#ac3451','We carry a coal from the village fire in every lantern. If the fire goes out, any one of us can restart it.','Ashhorn is west. Gloomlily is east. If you take a hit, get back to the gate to heal.'],
 };
 for (const [land, local] of Object.entries(locals)) {
-  const {x,z,name:village} = PLACE['port_'+land], [a,job,b,trade,top,story,route] = local;
+  const village = PLACE['port_'+land].name, [job,trade,top,story,route] = local;
+  const [,b] = MARKETS[land];
   const trail = TRAILS.find(t=>t.end.land===land), court = PLACE[land+'_arena'];
   const outing = trail
     ? ['Where can I find wildlife?', ['Leave by the '+trail.exit+' road. Follow the trail to '+trail.end.name+'.', trail.end.subtitle]]
     : ['Where is the arena?', ['Take the north road to '+court.name+'. Leave the tower behind you.',court.subtitle]];
-  for (const [i,name,title,side] of [[0,a,job,-1],[1,b,trade,1]]) {
+  for (const [i,person] of residents(land,PLACE).entries()) {
+    const {name} = person;
     const template = PEOPLE[i ? 2 : land === 'volcano' || land === 'galaxy' ? 0 : 3];
-    PEOPLE.push({ ...template, id: land+'_'+name.toLowerCase(), name, title, top,
-      x:x+side*5, z:z-3, yaw:-side*0.95,
+    PEOPLE.push({ ...template, ...person, title:i ? trade : job, top,
       first:['Welcome to '+village+'! I’m '+name+'.', i ? route : story],
       hello:[i ? route : story, 'Good to see you back in '+village+'.'],
       asks: i ? [[court ? 'Any advice for the fight?' : 'Where should I go?', [route]], outing, ['Where can I rest?', ['Stand by the gate at the crossroads. It heals you for free.']]]
@@ -81,11 +83,14 @@ function body(p) {
   registerFolk(p.id, { hair: 'own', ...p.F, more: (c) => p.more(kit(c)) });
   return { height: p.height, headScale: p.F.head, build: 'small', skin: p.skin, hair: { color: p.hair[0], shade: p.hair[1], style: 'short', length: 0.3 }, eyes: { color: p.eyes, style: 'round', brow: 'soft' }, mouth: 'smile', outfit: { style: 'tunic', top: p.top, trim: p.trim, bottom: p.low, boots: p.boots, gloves: p.skin, accent: p.accent }, extras: [], weapon: null };
 }
+let registered = false;
 export function init() {
+  if (registered) return;
   reservedZones(); gatherNodes();                              // both read NPCS once: before ours join
   for (const p of PEOPLE) { const id = p.id, D = 'earth_' + id, met = () => G.quests.flags['folk_met_' + id];
     NPCS[id] = { id, name: p.name, title: p.title, x: p.x, z: p.z, yaw: p.yaw, showWhen: null, model: body(p), child: !!p.child, timid: true, talk: [{ when: null, dialogue: D }], services: [], barks: p.barks };
     const say = (key, lines, more = {}) => { DIALOGUES[key] = Object.defineProperties({ ...more }, { lines: { enumerable: true, get: () => lines().map((t) => [id, t]) } }); };
     say(D, () => (met() ? [p.hello[(G.time.day | 0) % p.hello.length]] : p.first), { choices: [...p.asks.map(([text], i) => ({ text, goto: D + '_' + i, actions: [['flag', 'folk_met_' + id]] })), { text: 'Goodbye.', actions: [['flag', 'folk_met_' + id]] }] });
     p.asks.forEach(([, a], i) => say(D + '_' + i, typeof a === 'function' ? a : () => a)); }
+  registered = true;
 }
