@@ -185,7 +185,7 @@ ${GLSL.common}
 varying vec3 vDir;
 uniform sampler2D uNoise; uniform vec3 uLit, uSunDir, uMoonDir, uMoonX, uMoonY, uHollowDir; uniform float uWind, uSunVis, uMoonVis, uWisp, uRelit, uFlash, uStarK;
 uniform mat3 uStarRot;
-uniform float uEarth; uniform vec3 uPole;
+uniform float uClear, uEarth; uniform vec3 uPole;
 #define uTime uLK[7].z
 float h12(vec2 p){ vec3 a = fract(vec3(p.xyx)*.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y)*a.z); }
 vec3 h32(vec2 p){ vec3 a = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); a += dot(a, a.yxz + 33.33); return fract((a.xxy + a.yzz) * a.zyx); }
@@ -212,6 +212,10 @@ void main(){
   vec3 e = normalize(vec3(d.x, up + brush*.07*smoothstep(.02, .3, up), d.z)), col = lkSky(e);
   float sd = dot(d, uSunDir), side = max(sd, 0.);
   col += key*(pow(side, 22.)*.12 + pow(side, 5.)*.05)*uSunVis*above;
+  // A narrow band of afterglow follows the actual sun even after it sets.
+  float twilight = (1. - smoothstep(.025, .22, abs(uSunDir.y)))*uEarth*uClear;
+  float band = (1. - smoothstep(.015, .24, up))*smoothstep(-.02, .035, y);
+  col = mix(col, vec3(1.25, .39, .16), twilight*band*pow(side, 4.)*.78);
   float star = uStarK*smoothstep(.02, .30, y);
   if (star > .01) { vec3 s = uStarRot*d; float rv = uEarth>.5 ? dot(d,uPole) : s.x*.62 + s.y*.48 - s.z*.62, dust = texture2D(uNoise, s.xy*.55 + .3).r, river = exp(-rv*rv*16.)*smoothstep(.22, .85, dust + .12), lane = exp(-(rv + .03)*(rv + .03)*260.)*texture2D(uNoise, s.yz*.9).g;
     col += vec3(.20, .22, .52)*river*(1. - lane*.7)*star*.32; if(uEarth<.5)col += (stars(s, 24., .42, .052)*1.5 + stars(s, 64., .26 + river*.5, .095)*.8)*star; }
@@ -227,6 +231,7 @@ void main(){
       glowK = .5-.5*dot(uSunDir,uMoonDir);
       mc = mix(col*.76+vec3(.008,.012,.023),mc*(.76+.24*max(q,0.)),lit);
     }
+    col += vec3(.075, .145, .31)*exp(-ml*.18)*glowK*uMoonVis*above*(1. - disc);
     col += vec3(.30, .40, .80)*exp(-ml*.62)*.40*glowK*uMoonVis*(1. - disc)*above; col = mix(col, mc, disc*uMoonVis*above); }
   if (uSunVis > .001 && sd > .5) { float radius=mix(.040,.016,uEarth), an = acos(min(sd, 1.))/radius, aa = max(px/radius, .01), disc = 1. - smoothstep(1. - aa, 1. + aa, an), vis = uSunVis*smoothstep(-.002, .055, y);
     col = mix(col, key*1.25, clamp((exp(-(an - 1.)*.85)*.60 + exp(-an*.16)*.26)*vis, 0., 1.)); col = mix(col, key*2.6 + .5, disc*vis); }
@@ -315,7 +320,7 @@ function createCloudGeometry() {
 /** Returns { update(dt, { time, weather, flash, relit, wind, astronomy }) }. time = look.time. */
 export function createSky(scene, renderer) {
   const V = (x, y, z) => ({ value: new THREE.Vector3(x, y, z) }), N = (v) => ({ value: v }), rot4 = new THREE.Matrix4(), axis = new THREE.Vector3(0.35, 0.8, -0.48).normalize();
-  const U = { uEarth: N(0), uPole: V(0,1,0), uLK: LOOK, uNoise: N(createNoiseTexture()), uAtlas: N(createCloudAtlas(renderer).rt.texture), uLit: V(1, 1, 1), uShade: V(0.4, 0.5, 0.8), uSunDir: V(0, 1, 0), uMoonDir: V(0, -1, 0), uMoonX: V(1, 0, 0), uMoonY: V(0, 1, 0),
+  const U = { uClear: N(1), uEarth: N(0), uPole: V(0,1,0), uLK: LOOK, uNoise: N(createNoiseTexture()), uAtlas: N(createCloudAtlas(renderer).rt.texture), uLit: V(1, 1, 1), uShade: V(0.4, 0.5, 0.8), uSunDir: V(0, 1, 0), uMoonDir: V(0, -1, 0), uMoonX: V(1, 0, 0), uMoonY: V(0, 1, 0),
     uHollowDir: { value: new THREE.Vector3(0.1, 0.8, -0.59).normalize() }, uStarRot: { value: new THREE.Matrix3() }, uWind: N(0), uSunVis: N(1), uMoonVis: N(0), uWisp: N(0.5), uCover: N(1), uRelit: N(0), uFlash: N(0), uStarK: N(0), uGrey: N(0), uSide: N(1) };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({ uniforms: U, vertexShader: DOME_VERT, fragmentShader: DOME_FRAG, side: THREE.BackSide, depthWrite: false, fog: false }));
   const clouds = new THREE.Mesh(createCloudGeometry(), new THREE.ShaderMaterial({ uniforms: U, vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG, side: THREE.DoubleSide, transparent: true, depthWrite: false, fog: false }));
@@ -330,9 +335,10 @@ export function createSky(scene, renderer) {
       set(U.uLit.value, t.cloudLit); set(U.uShade.value, t.cloudShade); U.uGrey.value = Math.min(1, w.grey * 1.8); U.uSide.value = t.swap;      // clouds lose their lit side while sun and moon change over
       (t.isMoon ? U.uMoonDir : U.uSunDir).value.fromArray(t.sunDir); const k = Math.min(1, t.key * 1.4) * (1 - Math.min(1, w.grey * 1.9)); U.uSunVis.value = t.isMoon ? 0 : k; U.uMoonVis.value = t.isMoon ? k : 0;
       U.uEarth.value = astronomy ? 1 : 0;
+      U.uClear.value = clamp01(1 - w.grey * 1.95);
       if (astronomy) {
         const { sun, moon, night, pole, rotation } = astronomy;
-        astronomy.clear = clamp01(1 - w.grey * 1.95);
+        astronomy.clear = U.uClear.value;
         U.uSunDir.value.fromArray(sun); U.uMoonDir.value.fromArray(moon);
         U.uPole.value.fromArray(pole);
         U.uSunVis.value = astronomy.clear * smooth(-.012,.026,sun[1]);

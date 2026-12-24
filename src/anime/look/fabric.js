@@ -36,16 +36,32 @@ export function fabric(sk, p, dt, env, camera) {
       s.gravityPower = base.gravityPower;
     }
     p.windOn = false;
+    p.dragX = p.dragZ = 0;
     return;
   }
   const parts = p.fabric ||= collect(manager);
   const wx = env?.windX || 0, wz = env?.windZ || 0;
   const phase = p.clock * 2.5 + pos.x * 0.29 + pos.z * 0.17;
   const gust = (0.8 + 0.28 * Math.sin(phase) + 0.16 * Math.sin(phase * 2.36)) / Math.max(1, Math.hypot(wx, wz));
+  // Sample travel at the wind cadence. Ease out after a stop and discard
+  // teleports so a scene change can't whip the fringe across the face.
+  const elapsed = p.clock - p.windTime;
+  const dx = pos.x - p.windX, dz = pos.z - p.windZ;
+  if (p.windOn && elapsed > 0 && elapsed < 0.25 && dx*dx + dz*dz < 6.25) {
+    const scale = 0.85 / Math.max(6 * elapsed, Math.hypot(dx, dz));
+    const follow = 1 - Math.exp(-10 * elapsed);
+    p.dragX += (dx * scale - p.dragX) * follow;
+    p.dragZ += (dz * scale - p.dragZ) * follow;
+  } else {
+    p.dragX = p.dragZ = 0;
+  }
+  p.windTime = p.clock;
+  p.windX = pos.x; p.windZ = pos.z;
+  const airX = wx * gust - p.dragX, airZ = wz * gust - p.dragZ;
   for (const { s, base, strength } of parts) {
     const dir = base.gravityDir, power = base.gravityPower;
-    const x = dir.x * power + wx * strength * gust;
-    const y = dir.y * power, z = dir.z * power + wz * strength * gust;
+    const x = dir.x * power + airX * strength;
+    const y = dir.y * power, z = dir.z * power + airZ * strength;
     s.gravityPower = Math.sqrt(x*x + y*y + z*z);
     if (s.gravityPower > 0) s.gravityDir.set(x, y, z).multiplyScalar(1 / s.gravityPower);
   }

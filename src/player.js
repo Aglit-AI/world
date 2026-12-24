@@ -1081,6 +1081,20 @@ function poseJump(h, t, p) {
   p[ALX] = -0.45 * u; p[ARX] = -0.45 * u; p[ALZ] = 0.13 + 0.45 * u; p[ARZ] = 0.13 + 0.45 * u; p[EL] = 0.5; p[ER] = 0.5;
   p[BRX] = 0.12; p[SQ] = 0.07 * (1 - u); p[HRX] = -0.1;
 }
+// Tuck on release, then lean into the wind. Open the arms
+// as vertical speed runs out so the kite takes over from a balanced pose.
+function poseLaunch(h, t, p) {
+  const rise = smoothstep(0, 29, h.motion.up);
+  const tuck = 1 - smoothstep(.035, .24, t);
+  const reach = rise * (1 - tuck);
+  p[BRX] = .08 + .43 * reach; p[HRX] = -.85 * p[BRX];
+  p[BRZ] = -.12 * Math.sin(t * 6) * rise;
+  p[ALX] = -.58 * reach; p[ARX] = -.72 * reach;
+  p[ALZ] = 1.27 - .99 * rise; p[ARZ] = 1.23 - .91 * rise;
+  p[EL] = .34 + .86 * tuck; p[ER] = .29 + .72 * tuck;
+  p[LLX] = .19 + .79 * tuck - .38 * reach; p[KL] = .45 + .91 * tuck;
+  p[LRX] = -.22 + .5 * tuck - .19 * reach; p[KR] = .63 + .52 * tuck;
+}
 function poseFall(h, t, p) {
   const w = Math.sin(t * 9);
   p[ALX] = 0.3 + w * 0.12; p[ARX] = 0.3 - w * 0.12; p[ALZ] = 1.1 + w * 0.1; p[ARZ] = 1.1 - w * 0.1; p[EL] = 0.5; p[ER] = 0.5;
@@ -1379,6 +1393,7 @@ const ANIMS = {
   run:    { loop: true, blend: 0.14, gait: 1 },
   sprint: { loop: true, blend: 0.14, gait: 2 },
   jump:   { loop: false, len: 0.35, blend: 0.07, fn: poseJump },
+  launch: { loop: true, blend: 0.055, fn: poseLaunch },
   fall:   { loop: true, blend: 0.2, fn: poseFall },
   glide:  { loop: true, blend: 0.18, fn: poseGlide },
   climb:  { loop: true, blend: 0.16, fn: poseClimb, phase: 1 },
@@ -1803,6 +1818,7 @@ function doJump() {
   emit('player:jump', EV_NONE);
   if (S.active) setAnim(S.active, 'jump', { restart: true });
 }
+const reducedLaunchMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 /** A slime cannon gives a full arc even after releasing the interact button. */
 export function launch(yaw, barrel) {
   if (G.mode !== 'play' || !P.grounded || P.deck || P.seat || P.ride || P.climb?.on || S.dead || S.stunned) return false;
@@ -1818,6 +1834,8 @@ export function launch(yaw, barrel) {
   P.vel.x = 22 * ux;
   P.vel.y = 37;
   P.vel.z = 22 * uz;
+  G.sys.fx?.spawn('hitSpark', { ...P.pos, element: 'tide', scale: .78 });
+  G.sys.fx?.spawn('trail', { follow: P, width: .095, color: '#78cde6', dur: .5 });
   G.sys.fx?.spawn('ring', { ...P.pos, radius: 2.4, color: '#74dfff', dur: .4 });
   G.sys.fx?.spawn('aura', { follow: P, element: 'tide', dur: .95, count: 12 });
   return true;
@@ -2457,7 +2475,7 @@ export function update(dt) {
           sp01 = P.speed / C.SPRINT_SPEED;
         } else name = mode === 'dialogue' && G.dialogue.active && G.dialogue.speaker === P.heroId ? 'talk' : 'idle';
         break;
-      case 'air': name = !S.sliding && S.jumped && v.y > 1.5 ? 'jump' : 'fall'; break;
+      case 'air': name = S.launched && v.y > 0 ? 'launch' : !S.sliding && S.jumped && v.y > 1.5 ? 'jump' : 'fall'; break;
       case 'plunge': name = 'plunge'; break;
       case 'glide': name = 'glide'; break;
       case 'climb': name = 'climb'; sp01 = Math.min(1.6, (S.climbSpeed / C.CLIMB_SPEED) * 0.6); break;
@@ -2670,7 +2688,7 @@ export function updateCamera(dt) {
     CAM.tx = tx; CAM.ty = ty; CAM.tz = tz; CAM.dist = cam.dist; CAM.dlg = 0; CAM.lift = -1; CAM.snap = false;
   } else {
     CAM.tx = damp(CAM.tx, tx, 22, dt); CAM.tz = damp(CAM.tz, tz, 22, dt);
-    CAM.ty = damp(CAM.ty, ty, 12, dt);
+    CAM.ty = damp(CAM.ty, ty, S.launched ? 30 : 12, dt);
   }
   CAM.fight = damp(CAM.fight, G.combat.inCombat && mode === 'play' ? 1 : 0, 1.4, dt);
   let lx = CAM.tx, ly = CAM.ty + (cam.up || 0), lz = CAM.tz, wantDist = Math.max(cam.dist, Math.min(cam.dist + CAM.fight * C.CAM_FIGHT, C.CAM_DIST_MAX)) + (P.shape ? P.shape.back : 0) + (cam.back || 0);      // back, up: room for a tall foe (worldboss/arena.js)
@@ -2717,7 +2735,7 @@ export function updateCamera(dt) {
 
   // --- field of view: a little wider when moving fast, a little tighter in conversation
   const fast = (P.sprinting && P.moving) || S.base === 'glide' || S.base === 'dash';
-  cam.fov = damp(cam.fov, baseFov() + (fast ? 6 : 0) - CAM.dlg * 6 + (CAM.tall > 0.01 ? 9 : 0), 5, dt);
+  cam.fov = damp(cam.fov, baseFov() + (S.launched && !reducedLaunchMotion?.matches ? 8 * clamp01(P.vel.y / 30) : fast ? 6 : 0) - CAM.dlg * 6 + (CAM.tall > 0.01 ? 9 : 0), 5, dt);
   // squeezed against a wall: do not fill the screen with the back of the hero's head
   if (S.active) S.active.root.visible = Math.hypot(cx - lx, cy - oy, cz - lz) > 1.15;
   writeCamera(cx, cy, cz, lx, oy + tallView(cx, cy, cz, lx, oy, lz, dt), lz);

@@ -1,4 +1,5 @@
 import {parks} from './parks.js';
+import {getLook} from '../anime/env/stage.js';
 import {realWildlife} from './wildContacts.js';
 import {students} from './students.js';
 import {residents} from './residents.js';
@@ -323,7 +324,9 @@ async function build(coordinates){
       landing={x:6000,z:6000,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
       return;
     }
-    eye.position.copy(G.three.camera.position).sub(origin);showGround(eye,true);
+    eye.position.copy(G.three.camera.position).sub(origin);
+    eye.grassRadius=getLook()?.stats.grassRadius;
+    showGround(eye,true);
   }
   let campus,streetMap;
   function draw(ctx,w,h,ppm,yaw){

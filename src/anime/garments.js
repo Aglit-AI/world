@@ -66,7 +66,11 @@ export class Pen {
         c.quadraticCurveTo(x + s * 0.28 + W * 1.3, y + L * 0.3, x + s * 0.78 + W * 0.81, y + L * 0.78);
         c.quadraticCurveTo(x + s * 0.28 + W * 0.8, y + L * 0.3, x, y); c.fill();
       }
-      c.globalAlpha = alpha; c.fillStyle = col; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + s * 0.5 + W, y + L * 0.55, x + s + W * 0.7, y + L); c.quadraticCurveTo(x + s * 0.5 - W * 0.35, y + L * 0.5, x, y); c.fill();
+      // Pool colour in the pinched part of the fold, releasing into the hem.
+      const shade = c.createLinearGradient(x, y, x, y + L);
+      shade.addColorStop(0, col); shade.addColorStop(0.48, col);
+      shade.addColorStop(1, 'transparent');
+      c.globalAlpha = alpha; c.fillStyle = shade; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + s * 0.5 + W, y + L * 0.55, x + s + W * 0.7, y + L); c.quadraticCurveTo(x + s * 0.5 - W * 0.35, y + L * 0.5, x, y); c.fill();
     }
     c.restore(); return this;
   }

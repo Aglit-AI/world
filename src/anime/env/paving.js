@@ -11,13 +11,13 @@ const S = 512, TILE = 3.6;                         // one tile of the pattern is
 function stones() {
   let s = 4242; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
   const N = 15, P = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) P.push({ x: (i + 0.5 + (r() - 0.5) * 0.78 + (j % 2) * 0.35) / N, y: (j + 0.5 + (r() - 0.5) * 0.7) / N, t: r(), k: r(), a: r() });
-  const COL = [[206, 192, 180], [215, 202, 188], [194, 182, 177], [222, 207, 184], [203, 187, 172], [184, 175, 180], [209, 196, 186]], J = [172, 152, 138], d = new Uint8Array(S * S * 4);
+  const COL = [[216, 190, 162], [222, 205, 181], [195, 184, 183], [230, 211, 175], [214, 183, 165], [174, 174, 185], [211, 199, 187]], J = [151, 135, 139], d = new Uint8Array(S * S * 4);
   const wrap = (v) => v - Math.round(v);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const wob = Math.sin(y * 0.11 + Math.sin(x * 0.05) * 2) * 0.0016, u = x / S + wob, v = y / S + Math.sin(x * 0.0981747704 * 1) * 0.0014, ci = Math.floor(u * N), cj = Math.floor(v * N); let d1 = 9, d2 = 9, q = null, qx = 0, qy = 0, q2x = 0, q2y = 0;
     for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const p = P[((cj + j + N) % N) * N + (ci + i + N) % N], dx = wrap(u - p.x), dy = wrap(v - p.y), e = dx * dx + dy * dy; if (e < d1) { d2 = d1; q2x = qx; q2y = qy; d1 = e; q = p; qx = dx; qy = dy; } else if (e < d2) { d2 = e; q2x = dx; q2y = dy; } }
     const L = Math.hypot(q2x - qx, q2y - qy) || 1, edge = (d2 - d1) / (2 * L) * TILE, o = (y * S + x) * 4;     // metres to the joint
-    const k = Math.min(1, Math.max(0, (edge - 0.012) / 0.02)), rim = Math.min(1, Math.max(0, (edge - 0.02) / 0.04)), c = COL[Math.floor(q.t * COL.length)], sh = (0.955 + q.k * 0.07) * (0.93 + 0.07 * rim) * (1 + 0.02 * Math.sin(x * 0.21 + y * 0.07 + q.k * 9));
+    const k = Math.min(1, Math.max(0, (edge - 0.012) / 0.02)), rim = Math.min(1, Math.max(0, (edge - 0.02) / 0.04)), c = COL[Math.floor(q.t * COL.length)], sh = (0.955 + q.k * 0.07) * (0.93 + 0.07 * rim + (1 - rim) * 0.052 * (qx - q2x + qy - q2y) / L) * (1 + 0.02 * Math.sin(x * 0.21 + y * 0.07 + q.k * 9));
     for (let i = 0; i < 3; i++) d[o + i] = Math.min(255, J[i] + (c[i] * sh - J[i]) * k); d[o + 3] = Math.round((k > 0.5 ? 0.08 + 0.80 * q.a : 0.90) * 255);
   }
   const t = new THREE.DataTexture(d, S, S); t.name = 'lantern-paving'; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
@@ -48,7 +48,7 @@ function configurePaving(m, U, matte) {
     s.vertexShader = put('attribute float aLaid; varying float vLaid;\n' + s.vertexShader, '#include <uv_vertex>', '#include <uv_vertex>\n vLaid = aLaid;');
     let f = put('uniform sampler2D uGL, uGN; uniform vec4 uGR; varying float vLaid;\n' + s.fragmentShader, 'diffuseColor.a = tx.a;', 'diffuseColor.a = smoothstep(-.05, .05, vLaid - tx.a); if (diffuseColor.a < .01) discard;');
     f = put(f, 'float ndl = dot(Nw, uLK[4].xyz);', 'float ndl = dot(Nw, uLK[4].xyz); vec2 gu = (vWP.xz - uGR.xy)/uGR.zw; con = texture2D(uGL, gu).a;');
-    s.fragmentShader = put(f, 'vec3 outgoing = lkShade(lit, shd, t);', matte ? 'vec3 outgoing = lkShade(lit, shd, t) * vec3(.64, .67, .71);' : 'vec3 outgoing = lkGlow(lkShade(lit, shd, t), lit, max(texture2D(uGN, gu).b, 0.));');
+    s.fragmentShader = put(f, 'vec3 outgoing = lkShade(lit, shd, t);', matte ? 'vec3 outgoing = lkShade(lit, shd, t) * vec3(.75, .72, .70);' : 'vec3 outgoing = lkGlow(lkShade(lit, shd, t), lit, max(texture2D(uGN, gu).b, 0.));');
   };
 }
 function pavingPatch(g, m) {

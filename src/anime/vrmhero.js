@@ -309,7 +309,7 @@ function evaluate(sk, dt, move01) {
     T.hy += (C.SWIM_DEPTH - 0.2) / (sk.hipH * sk.scale) + 0.03; air = true;   // the clips have the water line at the root, the controller at chest height
   } else {                                                                     // glide, climb, dash, plunge, wave, anything new
     proc = true; carryPose(h, ch, T);
-    air = a === 'glide' || a === 'climb' || a === 'plunge' || a === 'dash' || a === 'sit' || a === 'rest' || a === 'ride' || a === 'hang' || a === 'vault' || a === 'pull'; T.stick = air ? 0 : 1;
+    air = a === 'launch' || a === 'glide' || a === 'climb' || a === 'plunge' || a === 'dash' || a === 'sit' || a === 'rest' || a === 'ride' || a === 'hang' || a === 'vault' || a === 'pull'; T.stick = air ? 0 : 1;
     if (a === 'ride' || a === 'sit') T.hy *= h.hipY / (sk.hipH * sk.scale);     // the seat is a height in metres: longer legs must not lift the hips off it
     hold = armed ? 1 : 0;
   }
@@ -664,7 +664,7 @@ export function createVrmHero(heroId, model, humanoid, opts) {
   giveStand(h, { file: set.file, head: set.head });                            // shown until the body is ready
   // the line (line/line.js) decides when: nearest and in view first for townsfolk, the hero being played before everybody
   ask({ key: h, name: heroId, files: [set.file, 'moves.bin'], order: (opts && opts.order) || (() => {
-    if (compactGraphics && !npc && G.mode === 'title' && !document.body.classList.contains('op-on') && h.titleSelected !== undefined) {
+    if (!npc && !h.peerRequested && G.mode === 'title' && !document.body.classList.contains('op-on') && h.titleSelected !== undefined) {
       return h.titleSelected ? -10000 : null;
     }
     // Hidden party members stay queued until selected or needed by a peer.

@@ -19,8 +19,8 @@ import { LOWLAND_FOES, LOWLAND_CAMPS, LOWLAND_CHESTS, LOWLAND_ITEMS } from './mo
 import { EARTH_CAMPS, EARTH_CHESTS } from './earth/camps.js';
 import { RACHEL, RACHEL_TALK } from './rachel/who.js';
 export const GAME = {
-  title: 'Dwamptopia',
-  subtitle: 'Brain rot, slop, anime, memes',
+  title: 'Aglitica',
+  subtitle: '',
   version: '1.0.0',
   saveVersion: 1,
   saveKey: 'lumenreach.save.v1',
@@ -421,6 +421,7 @@ export const WORLD = {
   islandInner: 455, islandOuter: 580,     // coast falloff band (distance from centre, after warp)
   peak: { x: -40, z: -360, height: 204 }, // summit of Mount Halcyon
   spawn: { x: -18.6, z: 323, yaw: 3.2 }, // new-game start: on Lamp Lane, looking up it to the Warden Hall
+  overlook: { x: -228, z: 150, yaw: -2.12 }, // dawn above the valley, separate from the opening cast
   titleCam: { x: -28, z: 372, radius: 80, height: 30, speed: 0.045 }, // where the title cast stands (anime/titlecast.js); a slow orbit until it is ready
 };
 

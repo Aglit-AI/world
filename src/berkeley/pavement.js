@@ -58,7 +58,7 @@ function pavementMap(T){
     // the groove is dark, so grazing angles filter to the original tone.
     const groove=joint===0?-49:joint===1?-9:joint===2?7:0;
     data[k]=125+grain*20+dust*18+scuff*13+chip;
-    data[k+1]=130+slab*10+groove+grain*13+dust*10+scuff*8+chip*.4;
+    data[k+1]=130+slab*17+groove+grain*13+dust*10+scuff*8+chip*.4;
     data[k+2]=128+grain*13+dust*10+scuff*9;
     data[k+3]=128+patch(x,y)*19+scuff*7;
   }
@@ -124,8 +124,8 @@ export function roadSurface(T,city,ground,lighting){
         for(let i=1;i<ring.length;i++)ctx.lineTo(...ring[i]);
         ctx.closePath();
       }
-      ctx.fillStyle=plaza.surface==='unpaved'?'#ad9675':'#c2bfb8';
-      ctx.fill('evenodd');ctx.lineWidth=.36;ctx.strokeStyle='#a4a39e';ctx.stroke();ctx.restore();
+      ctx.fillStyle=plaza.surface==='unpaved'?'#be9468':'#d4c3ab';
+      ctx.fill('evenodd');ctx.lineWidth=.36;ctx.strokeStyle='#958c89';ctx.stroke();ctx.restore();
     }
     function stroke(w,d,color){
       const groups=new Map();
@@ -138,7 +138,7 @@ export function roadSurface(T,city,ground,lighting){
       ctx.lineCap='round';ctx.lineWidth=d;
       for(const [tint,path] of groups){ctx.strokeStyle=tint;ctx.stroke(path)}
     }
-    for(const w of widths)if(w>=7)stroke(w,w+2.44,'#bdbcb7');
+    for(const w of widths)if(w>=7)stroke(w,w+2.44,'#d1bea6');
     for(const w of widths)stroke(w,w+.5,w>=5?'#97999e':'#aaa69c');
     for(const w of widths)stroke(w,w);
 
@@ -167,6 +167,8 @@ export function roadSurface(T,city,ground,lighting){
         diffuseColor.rgb=mix(diffuseColor.rgb,raised,edge);
         float slab=smoothstep(.24,.41,diffuseColor.r);
         float wear=texture2D(roadGrain,roadUV.yx*.375).a;
+        // Shift weathered asphalt toward blue slate before painting lane markings.
+        diffuseColor.rgb*=mix(vec3(.89,.98,1.14),vec3(1.04,1.,.97),slab)+(wear-.502)*vec3(1.2,.1,-1.05);
         if(paintBand.y>.5){
           // Filter at pixel scale, then let the unmarked asphalt take
           // over before a subpixel line can shimmer at grazing angles.

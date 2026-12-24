@@ -93,6 +93,7 @@ const flat = new Float32Array(REGION_IDS.length), ease = (a, b, k) => a + (b - a
 export function update(dt, s) {
   look.setTimeOfDay(s.astronomy?.paintHour ?? s.hours); for (let i = 0; i < flat.length; i++) flat[i] = s.weights[i]; look.setRegion(flat, dt <= 0); look.setWeather(s.mix); look.flash = s.flash; look.followTarget(focus.set(s.focus.x, s.focus.y, s.focus.z));
   wind.x = s.windX; wind.z = s.windZ; const t = look.time;
+  t.astronomy = s.astronomy;
   if (s.astronomy) t.sunDir = s.astronomy.light;
   s.lightDir.fromArray(t.sunDir);
   if (sky) sky.update(dt, { astronomy: s.astronomy, time: t, weather: t.weather, flash: s.flash, relit: s.relit, wind: 0.5 + Math.hypot(wind.x, wind.z) });

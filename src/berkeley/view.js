@@ -31,7 +31,7 @@ const sky=createSky(world,gl);
 const survey=new T.Scene();survey.background=new T.Color('#071823');
 
 
-const {frame,ground,blocked,city,outer,roads,showGround,list,points,styles,defaults,history,rebuild,lightWindows}=await createDistrict(world,gl,fetchAsset,()=>{dirty=true});
+const {lighting,frame,ground,blocked,city,outer,roads,showGround,list,points,styles,defaults,history,rebuild,lightWindows}=await createDistrict(world,gl,fetchAsset,()=>{dirty=true});
 const weather=climate(frame),nature=neighborhood(frame,roads,ground,null,blocked,true);
 const conditions=document.createElement('small');
 document.querySelector('h1').after(conditions);
@@ -209,10 +209,10 @@ $('sun').onclick=()=>{
   if(!live&&hour===16.6){
     live=true;nextPulse=0;wx='';$('sun').textContent='Local';dirty=true;return;
   }
-  hour=live?19.2:hour===19.2?11:16.6;
+  hour=live?19.2:hour===19.2?0:hour===0?11:16.6;
   live=false;look.setWeather('clear',true);
-  $('sun').textContent=hour===11?'Day':hour===16.6?'Golden':'Dusk';
-  lightWindows.color.set(LANTERN).multiplyScalar(hour===19.2?2.2:hour===11?.75:1.4);
+  $('sun').textContent=hour===0?'Moonlight':hour===11?'Day':hour===16.6?'Golden':'Dusk';
+  lightWindows.color.set(LANTERN).multiplyScalar(hour===0||hour===19.2?2.2:hour===11?.75:1.4);
   look.setTimeOfDay(hour);dirty=true;
 };
 window.addEventListener('error',e=>{if(e.message){$('status').textContent=e.message;$('status').hidden=false}});
@@ -289,6 +289,7 @@ function tick(ms){
   if(raw){cam.far=1550;cam.updateProjectionMatrix();gl.render(survey,cam)}
   else{
     showGround(cam,walking);cam.updateMatrixWorld();look.followTarget(target);
+    lighting.follow(city,target.x,target.z,roads.generation,look.time.window);
     sky.update(0,{time:look.time,weather:look.time.weather,flash:0,relit:0,wind:0});
     cam.far=raw?1550:playing?350:1550;cam.updateProjectionMatrix();
     look.render(playing?dt:0);

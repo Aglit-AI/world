@@ -3,6 +3,12 @@ import {waterLife} from './waterLife.js';
 import * as T from 'three';
 
 import {N} from './projection.js';
+// Warm limestone, shaded slate and cooler foliage. Keep non-ground cover unchanged.
+const groundTones={...tones,
+  grounds:[.48,.401,.29],hard:[.306,.329,.39],urban:[.414,.367,.336],
+  grass:[.166,.445,.19],woods:[.075,.27,.145],scrub:[.284,.403,.18],
+  stone:[.303,.314,.388],sand:[.79,.564,.285]
+};
 // One repeatable texture packs paving, fractured stone, granular soil and wind ridges.
 // Use metres in the world frame to keep seams fixed when the grid recentres.
 function surfaceMaterial(lighting){
@@ -19,8 +25,8 @@ function surfaceMaterial(lighting){
       if(d<first){second=first;first=d;shade=t}
       else if(d<second)second=d;
     }
-    const k=(x+y*side)*4,px=(x+32*(Math.floor(y/32)%2))%64,py=y%32;
-    bytes[k]=(px===0||py===0?80:px===1||py===1?154:123+sites[(x>>6)+4*(y>>5)][2]*11)+grain*15;
+    const k=(x+y*side)*4,rowX=(x+32*((y>>5)&1))%side,px=rowX%64,py=y%32;
+    bytes[k]=(px===0||py===0?80:px===1||py===1?154:120+sites[(rowX>>6)+4*(y>>5)][2]*17)+grain*12;
     const a=x*Math.PI/128,b=y*Math.PI/128;
     const vein=Math.sin(5*a+8*b+2*Math.sin(3*a-b)+.3*Math.sin(18*b));
     const patch=Math.sin(3*a+2*b+Math.sin(4*b))+Math.cos(7*b-2*a+Math.sin(5*a));
@@ -48,7 +54,7 @@ function surfaceMaterial(lighting){
       float mineral=broad.g*.66+small.g*.34;
       float grit=mix(base,mineral,groundMix.y);
       grit=mix(grit,small.a*.85+broad.b*.15,groundMix.z);
-      diffuseColor.rgb*=grit*1.992;
+      diffuseColor.rgb*=grit*1.992+(broad.b-.5)*vec3(.55,.09,-.42);
     `);
   };
   return mat;
@@ -153,9 +159,9 @@ export function terrain(world,survey,invalidate,frame,lighting){
       mix.setXYZ(k,0,0,0);
       if(y<=-95.98)rgb.setXYZ(k,.075,.39,.59);
       else{
-        const kind=material(u,v,slope),[r,g,b]=tones[kind];
+        const kind=material(u,v,slope),[r,g,b]=groundTones[kind];
         mix.setXYZ(k,kind==='urban'||kind==='hard'||kind==='grounds'?1:0,kind==='stone'||kind==='rust'?1:0,kind==='sand'?1:0);
-        rgb.setXYZ(k,r+d,g+d,b+d);
+        rgb.setXYZ(k,r+1.6*d,g+d,b-.32*d);
       }
     }
     rgb.needsUpdate=mix.needsUpdate=true;

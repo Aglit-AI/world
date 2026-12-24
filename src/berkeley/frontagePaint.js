@@ -7,7 +7,7 @@ export function trimPaint(lighting){
   const mat=new T.MeshToonMaterial();
   const panes=['#49617a','#44484a','#345969','#475f72','#43576a','#384862'].map(hex=>{
     const value=new T.Color(hex).toArray().map(y=>y.toFixed(7)).join(',');
-    return 'all(lessThan(abs(instanceColor-vec3('+value+')),vec3(.000001)))';
+    return 'all(lessThan(abs(instanceColor-vec3('+value+')),vec3(.001)))';
   }).join(' || ');
   mat.onBeforeCompile=shader=>{
     shader.uniforms.facadeNight=lighting.night;
@@ -45,6 +45,11 @@ export function trimPaint(lighting){
           float rim=1.-abs(dot(normal,normalize(vViewPosition)));
           outgoingLight*=lit*(.64+.36*edge);
           outgoingLight+=vec3(.56,.78,1.)*(.025+.067*reflection+.14*rim*rim)*(1.-.84*facadeNight);
+          // Use the fixed pane seed so rooms stay occupied as the camera moves.
+          float room=smoothstep(.76,.80,k)*facadeNight;
+          vec2 border=min(p,1.-p);
+          float pane=smoothstep(.015,.09,min(border.x,border.y));
+          outgoingLight=mix(outgoingLight,vec3(1.55,.73,.25)*(.7+.3*p.y),room*pane);
         }
         #include <opaque_fragment>
       `);

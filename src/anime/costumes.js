@@ -69,7 +69,13 @@ function drawEyes(sk, col, glow, { pupil = 0.3, grow = [1.1, 1.1] } = {}) {
     const iris = g.createLinearGradient(x, y, x, y + pupil * ry * 1.31);
     iris.addColorStop(0, ink); iris.addColorStop(1, mix(col, dark, 0.32));
     el(0, -0.015, pupil * 1.13, pupil * 1.34, iris);
-    g.globalAlpha = 0.64; el(0, -0.89, 1.12, 0.49, ink);
+    // Deep upper lid with a soft penumbra and a cool reflection along the iris.
+    const lid = g.createLinearGradient(x, y - ry, x, y);
+    lid.addColorStop(0, ink); lid.addColorStop(0.49, ink + 'aa'); lid.addColorStop(0.8, ink + '00');
+    el(0, -0.86, 1.12, 0.73, lid);
+    g.globalAlpha = 0.34;
+    el(0.62, -0.24, 0.097, 0.32, mix(col, '#bbdaff', 0.75), -0.38);
+    g.globalAlpha = 0.76;
     // A warm reflected crescent and a cooler upper window catchlight.
     g.save(); g.translate(x, y); g.scale(rx, ry);
     g.beginPath(); g.moveTo(-0.63, 0.42);
@@ -97,7 +103,14 @@ function mood(sk, name, v) { const x = sk.vrm.expressionManager; if (x && x.getE
 /** One lock of hair: pointed tube, flattened towards `up`. */
 function lock(tl, reg, pts, w, { flat = 0.42, up, bone = 'head', nv = 9, nu = 8, ridge = 0.3, root = 0.7, fat = 0.35, weights, end = 0 } = {}) {
   const prof = (v) => (v < fat ? lerp(root, 1, smooth(0, fat, v)) : lerp(Math.pow(Math.max(0, 1 - (v - fat) / (1 - fat)), 0.72), 1, end));
-  tl.sheet({ P: tube(pts, (v) => [w * prof(v), w * flat * prof(v)], { up, ridge }), nu, nv, closed: true, region: reg, weights: weights || bone, capTop: true });
+  // Sculpt a fuller crown and a finer tip on pointed locks at the same vertex count.
+  const section = (v) => {
+    const r = w * prof(v);
+    if (end) return [r, r * flat];
+    const tip = smooth(0.56, 1, v);
+    return [r * (1 + 0.08 * Math.sin(v * Math.PI) - 0.29 * tip), r * flat * (1 - 0.36 * tip)];
+  };
+  tl.sheet({ P: tube(pts, section, { up, ridge }), nu, nv, closed: true, region: reg, weights: weights || bone, capTop: true });
 }
 /** Lock that lies along the skull and flicks away at its tip. ang 0 = front, + = its left; y0 root, y1 where it leaves the head. */
 function flick(tl, reg, hf, ang, y0, y1, out, w, { turn = 0, rise = 0.02, lift = 0.004, flat = 0.4, nv = 10 } = {}) {

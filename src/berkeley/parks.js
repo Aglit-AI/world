@@ -44,17 +44,19 @@ function cannon(){
     a.rod(blue,[s*.71,.47,0],[s*.27,.47,0],.12);
     a.box('#a75c36',s*.41,.32,-.39,.16,.24,1.25,-.33);
   }
+  const carriage=a;
+  const tube=miniature(true);
   const axis=t=>[0,.77+t*.8,t*.6];
-  a.bead(blue,0,.67,-.16,.48,.53,.54);
-  a.rod(blue,axis(-.26),axis(1.05),.42);
-  for(const t of [.08,.74,.95])a.rod(gold,axis(t),axis(t+.104),t===.95?.529:.458);
-  a.rod('#151932',axis(1.055),axis(1.063),.419);
-  a.bead('#74dfff',...axis(1.09),.326,.293,.328);
+  tube.bead(blue,0,.67,-.16,.48,.53,.54);
+  tube.rod(blue,axis(-.26),axis(1.05),.42);
+  for(const t of [.08,.74,.95])tube.rod(gold,axis(t),axis(t+.104),t===.95?.529:.458);
+  tube.rod('#151932',axis(1.055),axis(1.063),.419);
+  tube.bead('#74dfff',...axis(1.09),.326,.293,.328);
   for(const side of [-1,1]){
-    a.bead('#224172',side*.105,1.69,.912,.041,.06,.032);
-    a.bead('#f5ffff',side*.105,1.71,.939,.015);
+    tube.bead('#224172',side*.105,1.69,.912,.041,.06,.032);
+    tube.bead('#f5ffff',side*.105,1.71,.939,.015);
   }
-  return a;
+  return {carriage,tube};
 }
 const grass=new Set(['grass','woods','field','scrub','grounds','park','garden']);
 export function parks(root,frame,roads,ground,origin,blocked){
@@ -67,7 +69,8 @@ export function parks(root,frame,roads,ground,origin,blocked){
     mesh.frustumCulled=false;mesh.count=0;root.add(mesh);batches.push(mesh);
     return mesh;
   }
-  const yellow=batch(flower(false),20),white=batch(flower(true),20),bees=batch(bee(),8),guns=batch(cannon(),3);
+  const yellow=batch(flower(false),20),white=batch(flower(true),20),bees=batch(bee(),8);
+  const art=cannon(),wheels=batch(art.carriage,3),guns=batch(art.tube,3);
   const flock=makeCrowd(root),factory=gladeFactory(root,frame,ground,origin,flock);
   function show(mesh,x,y,z,yaw,size=1){
     pose.position.set(x,y,z);pose.rotation.y=yaw;pose.scale.setScalar(size);
@@ -100,6 +103,7 @@ export function parks(root,frame,roads,ground,origin,blocked){
         if(!q.it.enabled)return false;
         if(gun){
           if(!G.sys.player.launch(yaw,q.it))emit('toast',{kind:'info',text:'Stand on the ground to launch.'});
+          else q.fired=G.time.playSec;
         }else{
           grant(q.daisy?'wild_daisy':'dandelion',1,'gather');
           used.set(key,G.time.playSec+240);
@@ -160,7 +164,13 @@ export function parks(root,frame,roads,ground,origin,blocked){
       const a=now*1.7+q.phase;
       show(bees,q.x+.43*Math.sin(a),q.y+.56+.116*Math.cos(3*a),q.z+.41*Math.cos(a),a+Math.PI/2);
     }
-    for(const q of launchers.values())show(guns,q.x,q.y,q.z,q.yaw);
+    for(const q of launchers.values()){
+      show(wheels,q.x,q.y,q.z,q.yaw);
+      // Slide along the bore, with a short damped rebound against the fixed axle.
+      const age=now-(q.fired??-1);
+      const kick=age>=0&&age<.62?.38*Math.sin(19*age)*Math.exp(-8*age):0;
+      show(guns,q.x-.6*kick*Math.sin(q.yaw),q.y-.8*kick,q.z-.6*kick*Math.cos(q.yaw),q.yaw);
+    }
     for(const m of batches){m.visible=m.count>0;if(m.visible)m.instanceMatrix.needsUpdate=true}
     flock.begin();
     factory.follow(x,z,roads.generation);

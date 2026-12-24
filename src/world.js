@@ -1173,14 +1173,14 @@ function paintedWorld(dt, hours) {
   paintT -= dt;
   if (paintT <= 0) { paintT = 0.25; biomeWeights(p.x, p.z, PAINT.weights); }
   PAINT.astronomy = title ? null : G.sys.real?.sky;
-  PAINT.hours = hours; PAINT.flash = flash; PAINT.windX = G.env.windX; PAINT.windZ = G.env.windZ; PAINT.focus = p;
+  PAINT.hours = title ? 6.15 : hours; PAINT.flash = flash; PAINT.windX = G.env.windX; PAINT.windZ = G.env.windZ; PAINT.focus = p;
   PAINT.relit = G.quests && G.quests.flags && G.quests.flags.star_relit ? 1 : 0;
   // soft contact shade under whoever stands on the ground nearby
   feet.near(p, PAINT.near, title ? null : G.player.pos, quality !== 'low');
   stage.update(dt, PAINT);
 }
 const shownHours = () => (G.env.show && G.env.show.hours !== null && G.env.show.hours !== undefined ? G.env.show.hours : G.time.hours);
-const PAINT_TITLE = { x: WORLD.titleCam.x, y: VILLAGE.groundY, z: WORLD.titleCam.z };
+const PAINT_TITLE = { ...WORLD.overlook, y: 63 };
 
 function updateSky(dt) {
   const env = G.env, hours = G.sys.real ? G.time.hours : daylight.hour(shownHours(), dt);      // glides when somebody turned the clock

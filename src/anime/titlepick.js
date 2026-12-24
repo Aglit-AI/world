@@ -56,8 +56,8 @@ function portraits() {
   for (const i of matches) {
     if (i < 4) continue;
     const tile = row.children[i];
-    if (tile.offsetLeft > row.scrollLeft + row.clientWidth) break;
-    if (tile.offsetLeft + tile.offsetWidth < row.scrollLeft) continue;
+    if (tile.offsetLeft >= row.scrollLeft + row.clientWidth) break;
+    if (tile.offsetLeft + tile.offsetWidth <= row.scrollLeft) continue;
     if (!photos.has(ORDER[i])) { scanPortraits = true; photo = makeAvatar(form(ORDER[i]), G.three.scene, { portrait: true }); break; }
   }
 }
@@ -66,8 +66,8 @@ function showCreature(id, dt) {
   if (!KIND[id]) return;
   if (!preview) preview = makeAvatar(form(id), G.three.scene);
   if (!preview.ready) return;
-  const c = WORLD.titleCam, x = c.x + 0.42, z = c.z + 0.2;
-  Object.assign(preview.st, { x, y: heightAt(x,z), z, yaw: (id === 'npc_ash' || id === 'npc_cindy' ? 0.85 : 0) + 0.23 * Math.sin(S.t * 0.85) });
+  const c = WORLD.overlook, x = c.x + 0.42, z = c.z + 0.2;
+  Object.assign(preview.st, { x, y: heightAt(x,z), z, yaw: c.yaw - .24 + (id === 'npc_ash' || id === 'npc_cindy' ? 0.85 : 0) + 0.23 * Math.sin(S.t * 0.85) });
   preview.show(true); preview.update(dt);
 }
 
@@ -75,7 +75,7 @@ const LINE = { npc_mikelex:'Lamp Lane robot', sebowl:'Rolling ramen boss', npc_e
 let matches = ORDER.map((_, i) => i);
 
 const S = { sel: 1, companion: '', edited: false, fresh: true, last: null, names: {}, checked: false, shown: false, pad: {}, down: null, t: 0, cast: null, lineT: 0 };
-let box = null, tagInput = null, jump = null, row = null, line = null, input = null, msg = null, tag = null;
+let box = null, tagInput = null, jump = null, row = null, line = null, input = null, msg = null;
 
 function matchesCast(id, q) {
   if (q === 'friends' || q === 'friend') return featured.has(id);
@@ -242,7 +242,6 @@ function build() {
     if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); e.stopPropagation(); go(); }
     else if (e.code === 'Escape') { input.blur(); }
   });
-  tag = document.createElement('div'); tag.className = 'tp-tag'; document.body.appendChild(tag);
   window.addEventListener('keydown', onKey, true);
   window.addEventListener('pointerdown', (e) => { S.down = { x: e.clientX, y: e.clientY }; }, true);
   window.addEventListener('pointerup', onPointerUp, true);
@@ -286,12 +285,23 @@ function select(i, byPointer) {
   const id = ORDER[S.sel], d = entry(id);
   if (row) row.querySelectorAll('.tp-h').forEach((b, k) => { b.tabIndex = k === S.sel ? 0 : -1; b.classList.toggle('sel', k === S.sel); b.setAttribute('aria-checked', k === S.sel ? 'true' : 'false'); });
   if (line) { line.style.setProperty('--hc', d.colors?.ui || (d.boss ? "#844749" : "#397074")); line.innerHTML = '<b></b><span></span>'; line.firstChild.textContent = d.name; line.lastChild.textContent = LINE[id] || ''; S.miss = null; }
-  checkFigure();
   if (box) box.style.setProperty('--hc', d.colors?.ui || (d.boss ? "#844749" : "#397074"));
 
   if (msg) msg.textContent = '';
   const m = castOf(id);
-  for (const c of S.cast || []) if (c.h && !c.mine) c.h.setFace(c === m ? 'happy' : 'neutral');
+  // Only the selected hero needs a live rig. The opening loads its full cast separately.
+  if (m) {
+    m.h ||= G.sys.player.loadHero(id);
+    m.offset = m.start;
+    m.requested = S.t;
+    G.sys.player.stowWeapon(m.h, true);
+    m.h.setAnim('idle', { restart: true });
+  }
+  checkFigure();
+  for (const c of S.cast || []) if (c.h && !c.mine) {
+    c.smile = c === m && byPointer ? .75 : 0;
+    c.h.setFace(c.smile ? 'happy' : 'neutral');
+  }
   emit('ui:hover', {});
   if (row && row.clientWidth) {
     const item = row.children[S.sel], x = item.offsetLeft - row.scrollLeft;
@@ -301,7 +311,7 @@ function select(i, byPointer) {
 }
 const castOf = (id) => (S.cast || []).find((c) => c.id === id) || null;
 // A figure that has not appeared after the cast's patience (allow extra time on slow devices) is treated as not loading.
-const missing = (id) => { const m = castOf(id); return S.t > 18 && (!m || !m.h || !m.h.skin); };
+const missing = (id) => { const m = castOf(id); return S.t - (m?.requested || 0) > 18 && !m?.h?.skin; };
 function checkFigure() {
   if (!line || !line.lastChild) return;
   const id = ORDER[S.sel];
@@ -421,16 +431,17 @@ export function update(dt, cast) {
     showCreature(forward, dt);
   }
   if (show && (S.lineT -= dt) <= 0) { S.lineT = 0.5; checkFigure(); }
-  const c = WORLD.titleCam;
+  const c = WORLD.overlook;
   for (const m of cast) {
     if (!m.h || m.mine) continue;
     const r = m.h.root;
     m.h.titleSelected = m.id === forward;
-    r.visible = !!m.h.skin && m.h.titleSelected;
-    if (!r.visible) { r.position.set(c.x + m.x, heightAt(c.x + m.x, c.z + m.z), c.z + m.z); r.rotation.y = m.yaw; continue; }
+    r.visible = m.h.titleSelected; // Keep the built hero in frame while the VRM streams in.
+    if (!r.visible) continue;
+    if (m.smile > 0 && (m.smile -= dt) <= 0) m.h.setFace('neutral');
     const x = c.x + 0.42, z = c.z + 0.2;
     r.position.set(x, heightAt(x, z), z);
-    r.rotation.y = 0;
+    r.rotation.y = c.yaw - .24;
   }
   const owner = account.name.split('#')[0];
   if (owner && !S.edited && input.value !== owner) input.value = owner;
@@ -443,30 +454,14 @@ export function update(dt, cast) {
       ? 'Guest tag locked · Sign in to reserve a custom name + tag.'
       : 'Choose your tag. Entering the world reserves this name + tag.';
   }
-  const suffix = '#' + tagInput.value;
-  const lm = castOf(forward);
-  const anchor = lm?.h?.root.visible ? lm.h.root.position : preview?.ready ? { x: c.x + 0.42, z: c.z + 0.2 } : null;
-  if (show && anchor && G.three?.camera) {
-    const v = G.three.camera.position.clone().set(anchor.x, heightAt(anchor.x, anchor.z), anchor.z);
-    const point = toScreen(v, lm ? 1.82 : Math.max(1.2, preview.tall + 0.16), G.three.camera);
-    if (point) {
-      const text = (cleanName(input.value) || 'Traveler') + suffix;
-      if (tag.textContent !== text) tag.textContent = text;
-      tag.style.setProperty('--hc', HEROES[forward]?.colors.ui || '#ffd778');
-      tag.style.display = 'block';
-      const pad = tag.offsetWidth / 2 + 6;
-      tag.style.left = Math.max(pad, Math.min(innerWidth - pad, point.x)) + 'px';
-      tag.style.top = Math.max(point.y, innerHeight > 600 ? 128 : 36) + 'px';
-    }
-  } else tag.style.display = 'none';
 }
 
 export function hide() {
   if (petDialog?.open) petDialog.close();
   if (preview) { preview.dispose(); preview = null; }
   if (photo) { photo.dispose(); photo = null; }
-  if (!box || box.style.display === 'none' && tag.style.display === 'none') return;
-  box.style.display = 'none'; tag.style.display = 'none'; document.body.classList.remove('tp-on'); S.pad = {};
+  if (!box || box.style.display === 'none') return;
+  box.style.display = 'none'; document.body.classList.remove('tp-on'); S.pad = {};
 }
 
 /** The opening asks: who walks first and under what name. `fresh` is false on a title with a saved journey. */

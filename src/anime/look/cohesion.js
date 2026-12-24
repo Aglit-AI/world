@@ -154,7 +154,13 @@ const VERT_GRASS = `
   for (int i = 0; i < ${CONTACT.max}; i++){ vec4 k = uCon[i]; if (k.w <= 0.) continue; vec2 d = root.xz - k.xy; float l = length(d) + 1e-3; bend += d/l*(1. - smoothstep(k.z*.5, k.z + .28, l))*bh*.34*k.w; }
   lkW.xz += bend; lkW.y -= dot(bend, bend)*1.1;
   float tp = ${F(GRASS.tip)}*pow(bh, ${F(GRASS.tipPow)});
-  vGL = mix(g.lit, g.tl, tp)*(1. + ${F(GRASS.gustLight)}*gust*bh); vGS = mix(g.shd, g.ts, tp); vGH = 0.;
+  vGL = mix(g.lit, g.tl, tp)*(1. + ${F(GRASS.gustLight)}*gust*bh); vGS = mix(g.shd, g.ts, tp);
+  // Keep roots the colour of the turf. Let wind carry bands of light across the tips.
+  float sweep = clamp(.5 + .45*gust + .35*(rnd - .5), 0., 1.);
+  vGS *= mix(vec3(1.), vec3(.68, .95, 1.14), bh);
+  vec3 viewRay = (root - cameraPosition)/max(dist, .01);
+  float backlit = smoothstep(.12, .94, dot(viewRay, uLK[4].xyz));
+  vGH = bh*bh*sweep*(.08 + .72*backlit)*(1. - smoothstep(12., 36., dist));
   vG = vec4(dot(g.n, uLK[4].xyz), (lkNoise(root.xz*1.1 + g.h*.7) - .5)*BRUSH, 1. - (1. - g.con)*(1. - lkContact(root.xz)), g.glow);
   vec3 lkRecv = mix(root + vec3(0., .05, 0.), lkW.xyz, .85);                     // a shadow lies across the blades; taken at the root it paints whole blades dark
   vec4 mvPosition = viewMatrix*lkW; gl_Position = projectionMatrix*mvPosition;
@@ -218,6 +224,7 @@ const FRAG_BODY = `
   float shK = lkFirm(getShadowMask()); lit = vGL; shd = vGS; con = clamp(vG.z, 0., 1.);
   float t = lkBand(vG.x, shK, BT, BW, vG.y)*(1. - con); shd *= 1. - ${F(CONTACT.shadeDark)}*con;
   vec3 outgoing = lkGlow(lkShade(lit, shd, t), lit, max(vG.w, 0.));
+  outgoing += uLK[9].rgb*(uLK[9].w*vGH*shK*(1. - con));
 #else
   float shK = lkFirm(getShadowMask()), ragged = (lkNoise(vWP.xz*1.1 + vWP.y*.7) - .5)*BRUSH;
  #ifdef LK_TERRAIN
@@ -541,7 +548,23 @@ export function grassField({ ground, density = 1, wind = 1, radius = GRASS.sinkT
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aBlade', new THREE.InstancedBufferAttribute(a, 4)); g.setIndex(idx); g.instanceCount = n;
     const m = new THREE.Mesh(g, grassMat({ ground, wind, root: 'wrap', ring: [from, r.to, last ? 1 : 0], blade: [r.width, r.height, 0] })); m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; m.raycast = () => {}; m.renderOrder = 1; group.add(m); rings.push({ m, from, to: r.to, n }); from = r.to;
   });
-  const F0 = { group, count: rings.reduce((s, r) => s + r.n, 0), setRadius(d) { rings.forEach((r) => { r.m.visible = r.from < d; const u = r.m.material.userData.look.u.uRing.value; u.y = Math.min(r.to, d); u.z = d <= r.to ? Math.max(r.from, d - 12) : 0; }); }, dispose() { rings.forEach((r) => r.m.geometry.dispose()); group.removeFromParent(); } };
+  const F0 = {
+    group, count: rings.reduce((s, r) => s + r.n, 0),
+    setRadius(d) {
+      for (const r of rings) {
+        r.m.visible = r.from < d;
+        if (!r.m.visible) continue;
+        const u = r.m.material.userData.look.u.uRing.value;
+        u.y = Math.min(r.to, d);
+        u.z = d <= r.to ? Math.max(r.from, d - 12) : 0;
+        // VERT_GRASS wraps seeds over a square of side 2*radius+4. Keep
+        // seeds per square metre stable as the quality ladder shrinks it.
+        const side = (2 * u.y + 4) / (2 * r.to + 4);
+        r.m.geometry.instanceCount = Math.round(r.n * side * side);
+      }
+    },
+    dispose() { rings.forEach((r) => r.m.geometry.dispose()); group.removeFromParent(); },
+  };
   F0.setRadius(radius); return F0;
 }
 
@@ -776,8 +799,17 @@ export function bridgeHero(vrmRoot) {
       m.onBeforeCompile = function (s, r) { keep.obc.call(m, s, r); const a = 'vec3 col = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;'; if (!s.fragmentShader.includes(a)) return; s.uniforms.uDim = dim; s.uniforms.uLK = LOOK;
         s.fragmentShader = GLSL.common + 'uniform float uDim;\n' + s.fragmentShader.replace(a, () => a + `
   #ifndef OUTLINE
-  { vec3 nw = normalize(normal*mat3(viewMatrix)); float fr = 1. - saturate(dot(normalize(vViewPosition), normal)); col += diffuseColor.rgb*uLK[9].rgb*(${faceSkin ? '.22*' : ''}uLK[9].w*uDim*smoothstep(.60, .74, fr)*smoothstep(.05, .45, dot(nw, uLK[4].xyz))); }${hair ? `
-  { vec3 nw = normalize(normal*mat3(viewMatrix)); float ny = normal.y, band = smoothstep(.28, .40, ny)*(1. - smoothstep(.48, .62, ny)); col += mix(diffuseColor.rgb, vec3(1.), .35)*(band*${P.HERO_LOOK.hairBand.toFixed(3)}*step(.95, uLK[8].w)*(.55 + .45*saturate(dot(nw, uLK[4].xyz) + .5))); }` : ''}
+  {
+    vec3 nw = normalize(normal*mat3(viewMatrix));
+    float fr = 1. - saturate(dot(normalize(vViewPosition), normal));
+    float toward = dot(nw, uLK[4].xyz);
+    // A thin light-facing edge stays visible even on dark cloth and hair.
+    vec3 edgeColor = mix(diffuseColor.rgb, vec3(1.), ${hair ? '.34' : '.18'});
+    float edge = smoothstep(.47, .78, fr) * smoothstep(-.16, .50, toward);
+    col += edgeColor*uLK[9].rgb*(${faceSkin ? '.27*' : ''}uLK[9].w*edge);
+    ${faceSkin ? 'col += diffuseColor.rgb*vec3(.125,.087,.072)*(1. - smoothstep(-.5,.65,toward))*(1. - fr);' : ''}
+  }${hair ? `
+  { vec3 nw = normalize(normal*mat3(viewMatrix)); float ny = normal.y, band = smoothstep(.28, .40, ny)*(1. - smoothstep(.48, .62, ny)); col += mix(diffuseColor.rgb, vec3(1.), .35)*(band*${P.HERO_LOOK.hairBand.toFixed(3)}*(.6 + .4*uLK[0].w)*(.55 + .45*saturate(dot(nw, uLK[4].xyz) + .5))); }` : ''}
   #endif
   col *= uDim;`); };
       m.customProgramCacheKey = () => keep.key.call(m) + (hair ? '|lkhero|lkhair' : faceSkin ? '|lkhero|lkface' : '|lkhero'); m.needsUpdate = true;

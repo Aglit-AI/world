@@ -92,7 +92,7 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
   // Reuse the creek mask for the static road fallback. The detailed paint
   // arrives with the streamed road network, never as a second set of stripes.
   const creeks=[],surface=new Uint8Array(W*H);
-  const colors=['','#819078','#597469','#bdbcb7','#97999e','#676d77','#555b68'];
+  const colors=['','#71967d','#397b80','#d1bea6','#928e96','#606c7e','#4f5b70'];
   for(const [width,raw] of data.paths){
     const path=width?raw:channel(raw,3.7,q=>creeks.push(q));
     for(let k=1;k<path.length;k++){
@@ -139,7 +139,7 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
     colorAt:(x,z)=>{
       const d=inside(x,z),kind=surface[Math.round((z+445)*2)*W+Math.round((x+510)*2)];
       if(kind>=3||kind&&d<-.2)return colors[kind];
-      if(d>=0)return d<.3?'#97999e':'#bdbcb7';
+      if(d>=0)return d<.3?colors[4]:colors[3];
       if(d>=-.75)return {path:.48+d*.55,grass:d<-.38?1:0};
       // Shade the creek banks and steep hillside cuts as exposed stone.
       const slope=Math.abs(heightAt(x+1,z)-heightAt(x-1,z))+Math.abs(heightAt(x,z+1)-heightAt(x,z-1));
@@ -170,7 +170,8 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
   const grid=new T.DataTexture(heights,41,41,T.RedFormat,T.FloatType);
   lawn.uniforms.uHT={value:grid};
   lawn.uniforms.uHG={value:new T.Vector3(50,2.5,40)};
-  const grass=grassField({ground:lawn,density:.94,radius:38});
+  let grassRadius=38;
+  const grass=grassField({ground:lawn,density:.94,radius:grassRadius});
   for(const ring of grass.group.children){
     const blade=ring.material.userData.look.u.uBlade.value;
     blade.x*=1.35;blade.y*=.73;
@@ -248,6 +249,8 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
   kit.flush(city);
   return (cam,walking)=>{
     kit.follow(cam.position);
+    const radius=Math.min(38,cam.grassRadius??38);
+    if(radius!==grassRadius){grassRadius=radius;grass.setRadius(radius)}
     if(walking)moveGrass(cam.position.x,cam.position.z);
     grass.group.visible=walking&&hasGrass;
     if(offset&&walking)pave(cam.position.x,cam.position.z);

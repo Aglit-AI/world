@@ -143,7 +143,7 @@ export const HOUSE_WORDS = {
   bays: { w: 'Wall', D: 'Door', W: 'Wide window', n: 'Narrow window', o: 'Open arch', a: 'Low rail' },
   walls: [['Lime plaster', '#f0e3cc'], ['Stone footing', '#cfc2b4'], ['Timber lattice', '#a9744f'], ['Fieldstone', '#a8a1b0']],
   roofs: [['Dusk blue', '#5b6ba8'], ['Plum', '#8c5e8a'], ['Pond teal', '#4f949c'], ['Barley', '#cf9a68']],
-  floors: [['Pale planks', '#cfa074'], ['Dark planks', '#8a5a48'], ['Flagstones', '#b9b3c1'], ['Reed matting', '#c9b87a']],
+  floors: [['Pale planks', '#deb47b'], ['Dark planks', '#905442'], ['Flagstones', '#9daebb'], ['Reed matting', '#d3c47c']],
   papers: [['Cream', '#efe2ca'], ['Sage', '#b4cba6'], ['Dawn pink', '#eebfb4'], ['Lilac', '#c5b8e0'], ['Pond blue', '#a4c8d2']],
 };
 /** Bits of `add`. */

@@ -48,6 +48,12 @@ function regions(x, z, dt) {
 export function update(dt, x, z) {
   const e = G.env, show = e.show && WEATHER[e.show.weather] ? e.show.weather : null, w = G.sys.weather;
   if (G.mode !== mode) { if (mode === 'title' || mode === 'boot' || mode === null) snap(); mode = G.mode; }
+  // Stage the overlook in clear air without changing the saved forecast.
+  if (mode === 'title' || mode === 'boot') {
+    Object.assign(mix, PURE.clear, { density: .48 });
+    e.mix = mix; called = null; cut = true;
+    return mix;
+  }
   // Forecast changes are geographic cuts. Entering Earth can otherwise
   // leave Dream Land snow and lightning active under a clear forecast.
   if (G.sys.real) {
