@@ -8,7 +8,6 @@ import { channelPicker, channel, channelHash, label as channelLabel } from './ch
 import { titles as earnedLabels } from '../title-data.js';
 import { G, on, emit, heightAt } from '../core.js';
 import { HEROES, HERO_IDS, WAYPOINTS } from '../data.js';
-import { account } from '../account.js';
 import { NET, EMOTES, PHRASES, cleanCode } from './protocol.js';
 import { words } from './phrases.js';
 import * as heroes from './heroes.js';
@@ -126,7 +125,7 @@ function keyDown(e) {
 const free = () => { if (G.sys.input) G.sys.input.exitPointerLock(); };
 const hold = () => { G.uiHold = shown || !talk.hidden || !moods.hidden || !phr.hidden; };
 function chatLocked() {
-  emit('toast',{text:'Chat requires an Aglit account. Sign in under Your character.',kind:'info'});
+  emit('toast',{text:'Chat is unavailable on this connection. Reconnect to try again.',kind:'info'});
 }
 function openTalk() {
   if (G.mode !== 'play') return;
@@ -134,9 +133,9 @@ function openTalk() {
     emit('toast',{text:'Chat is off while playing alone.',kind:'info'}); return;
   }
   if (!net.live) net.reconnect();
-  if (net.live ? !net.canTalk : account.state !== 'in') return chatLocked();
+  if (net.live && !net.canTalk) return chatLocked();
   if (!net.ears) {
-    if (!window.confirm('Turn on chat for this session? Global reaches all public worlds. Private messages stay in their room. Never share contact details or your location. You can mute or report players in the multiplayer menu.')) return;
+    if (!window.confirm('Turn on chat? Global reaches players in all public worlds, including guests. Private rooms stay separate. Never share contact details or your location. You can mute or report players in the multiplayer menu.')) return;
     net.setEars(true);
   }
   toggleMoods(false); toggleWords(false); aim(); talk.hidden = false; root.classList.add('chatting'); log.scrollTop = log.scrollHeight; free(); hold(); talk.firstChild.focus(); }
