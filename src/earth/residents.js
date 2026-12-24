@@ -1,6 +1,8 @@
 // Shared by the picker, the streamed dialogue cast and multiplayer hit checks.
 // Keep this module independent of terrain, rendering and runtime state.
+import { CAMPUS_SEATS } from './quillrise/people.js';
 export const FOUNDERS = {
+  ...CAMPUS_SEATS,
   oda_tallow: { name:'Oda Tallow', x:1539.4, z:-146.2, yaw:0.5 },
   pim_sootwick: { name:'Pim Sootwick', x:1531.2, z:-139.4, yaw:2.6, child:true },
   baro_thum: { name:'Baro Thum', x:-1522.6, z:-197.2, yaw:-0.7 },

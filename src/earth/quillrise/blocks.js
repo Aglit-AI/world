@@ -1,3 +1,4 @@
+import { HALLS } from './halls.js';
 // =============================================================================
 // Aglitica: earth/quillrise/blocks.js — what is built on Quillrise, as plain solids for browser and server (src/climb/solids.js). Pure.
 // Step one: grey blocks that hold every place's room, so the land can be walked. Later files replace the look and keep these footprints.
@@ -16,6 +17,13 @@ export function solids() {
   const box0 = (tag, u, v, w, h) => block(tag, u, v, w, w, h);
   /** A stair of n steps from (u, v), each `run` deep and `up` high, climbing towards yaw. */
   const stair = (tag, u, v, w, n, run, up, yaw, g) => { for (let i = 0; i < n; i++) block(tag, u + Math.sin(yaw) * run * (i + 0.5), v + Math.cos(yaw) * run * (i + 0.5), w, run + 0.02, up * (i + 1), yaw, null, g); };
+
+  for (const hall of HALLS) {
+    for (const [x,z,w,d,h] of hall.wings) {
+      if (h === undefined) post(hall.id, hall.u+x, hall.v+z, w, d);
+      else block(hall.id, hall.u+x, hall.v+z, w, d, h);
+    }
+  }
 
   // The Tall Hour: a square shaft round an open core, with a stair that winds up inside to the bell floor
   { const t = 'q_tower', { u, v, h: g } = SPOT[t], A = 5.2, W = 0.7, N = 14, UP = 0.29, TOP = N * UP * 11, S = 3.55; // half width, wall, bell floor, stair's distance from the middle

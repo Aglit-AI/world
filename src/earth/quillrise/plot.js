@@ -1,3 +1,4 @@
+import { HALLS } from './halls.js';
 // =============================================================================
 // Aglitica: earth/quillrise/plot.js — how Quillrise joins the wide world (WORLD.md, "Plots"). Pure: the server reads it too.
 // It lies in the world only once QUILLRISE stands in LIST in src/earth/plots.js.
@@ -5,6 +6,7 @@
 import { ORIGIN, SIZE, SPOTS, ROADS, rise, unbend } from './land.js';
 
 const ABOUT = {                                    // id: [kind, subtitle, how far the name reaches]
+  ...Object.fromEntries(HALLS.map(h => [h.id, ['mark', h.subtitle, h.r]])),
   q_landing: ['town', 'Where the ferries used to wait', 40], q_grove: ['wild', 'Two waters, one shade', 60], q_library: ['mark', 'Every shelf grew back', 46],
   q_glade: ['wild', 'UC Berkeley · Follow the path east to the Campanile', 34], q_tower: ['mark', 'The Campanile · Climb the stairs to the bells', 36], q_plaza: ['town', 'Through Sather Gate to Strawberry Creek', 50],
   q_theatre: ['mark', 'The hill is the audience', 40], q_stadium: ['mark', 'A bowl that remembers cheering', 72], q_lookout: ['mark', 'The whole slope and all the water', 34],

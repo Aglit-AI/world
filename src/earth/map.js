@@ -119,32 +119,45 @@ export function mount(body, close) {
   tabs.append(bWorld,segment); zoom.append(bIn,bOut,center); view.append(cv,marks,zoom,card); host.append(view, tabs);
   const strip = el('div', 'earth-go'), select = el('select', ''), go = el('button', 'btn sm gold', 'Travel');
   const lamps=WAYPOINTS.map(w=>({...w,id:'wp:'+w.id,land:'lumenreach',lamp:true}));
-  const leave = q => { if ((q.lamp ? G.sys.travel?.pick(q.id) : travel(q))==='go') close(); };
+  const landmarks = PLACES.filter(q => !GATES.some(g => g.id === q.id || (g.land === q.land && g.name === q.name)))
+    .map(q => ({ ...q, landmark: true })).sort((a,b) => a.name.localeCompare(b.name));
+  function leave(q) {
+    if (q.landmark) {
+      // The Mend's pin is over open water. Land beside the closest arch instead.
+      const arch = q.id === 'e_mend' ? stitch(Math.round(q.z / MEND.step)) : null;
+      const x = arch ? arch.ax - 6 : q.x, z = arch ? arch.az : q.z + 6;
+      if (G.sys.travel?.pick('at:' + x + ',' + z) === 'go') close();
+    } else if ((q.lamp ? G.sys.travel?.pick(q.id) : travel(q)) === 'go') close();
+  }
   const goBtn = (q, text) => { const b = el('button', 'btn sm gold', text); b.onclick = () => leave(q); return b; };
   select.setAttribute('aria-label', 'Travel destination');
   select.append(el('option', '', 'Choose destination'));
   const groups=new Map();
-  for(const q of GATES) {
-    const section=regions[q.land] || 'Surface';
+  const destinations = new Map();
+  for (const q of [...GATES, ...landmarks]) {
+    destinations.set(q.id, q);
+    const section = q.land === 'quillrise' ? 'UC Berkeley' : regions[q.land] || (q.landmark ? 'Landmarks' : 'Surface');
     if(!groups.has(section)) {
       const group=el('optgroup',''); group.label=section;
       groups.set(section,group); select.append(group);
     }
-    groups.get(section).append(new Option(landName(q)+(q.name===landName(q)?'':' · '+q.name),q.id));
+    const title = q.landmark && section === 'Landmarks' ? q.name + (q.land ? ' · ' + landName(q) : '')
+      : landName(q) + (q.name === landName(q) ? '' : ' · ' + q.name);
+    groups.get(section).append(new Option(title, q.id));
   }
   const island=el('optgroup',''); island.label='Lumenreach waypoints';
-  for(const q of lamps) island.append(new Option(q.name,q.id));
+  for(const q of lamps) { destinations.set(q.id,q); island.append(new Option(q.name,q.id)); }
   select.insertBefore(island,select.children[1]);
   go.disabled = true;
   select.options[0].value='';
-  const destination=()=>[...GATES,...lamps].find(q=>q.id===select.value);
+  const destination=()=>destinations.get(select.value);
   function focusGate(q) {
     overview();
     if(!q) return;
     segment.value=q.land;
     select.value=q.id; go.disabled=false;
     // Only rasterize the selected region at close range. Discard it on tab change.
-    if (regions[q.land]) detail=sheet({x0:q.x-260,x1:q.x+260,z0:q.z-376,z1:q.z+144},2);
+    if (!q.landmark && regions[q.land]) detail=sheet({x0:q.x-260,x1:q.x+260,z0:q.z-376,z1:q.z+144},2);
     if(detail) {
       const plot=PLOTS.find(p=>p.id===q.land);
       Object.assign(detail,{plot,base:rgb(plot.look.ground[0]),dark:rgb(plot.look.cliff[1]),gold:rgb(plot.look.path[0])});
@@ -210,7 +223,7 @@ export function mount(body, close) {
     }
     captions.length=0;
     const big = V.s > 0.11;
-    if (big) for (const q of PLACES) {
+    if (big) for (const q of landmarks) {
       if (GATES.some(v => Math.hypot(v.x - q.x, v.z - q.z) < Math.max(24, 28 / V.s))) continue;
       mark(g, sx(q.x), sz(q.z), q.kind, true);
       const y = sz(q.z) + (q.kind === 'mark' ? -13 : 22);
@@ -220,6 +233,7 @@ export function mount(body, close) {
     // Place the caption on the clearer side of each town, keeping names apart on small screens.
     const townLabels = [];
     for (const q of GATES) {
+      if (q.campus && !big) continue;
       const x = sx(q.x), z = sz(q.z);
       if (x < -12 || x > w + 12 || z < -12 || z > h + 12) continue;
       mark(g, x, z, 'town', true);
@@ -239,10 +253,11 @@ export function mount(body, close) {
   function pick(px, py) {
     let best = null, gate = null, bd = 22;
     for (const q of GATES) {
+      if (q.campus && V.s <= .11) continue;
       const d = Math.hypot(sx(q.x) - px, sz(q.z) - py);
       if (d < bd) { bd = d; gate = q; }
     }
-    if (V.s > 0.11) for (const q of PLACES) {
+    if (V.s > 0.11) for (const q of landmarks) {
       if (GATES.some(v => Math.hypot(v.x - q.x, v.z - q.z) < Math.max(24, 28 / V.s))) continue;
       const d = Math.hypot(sx(q.x) - px, sz(q.z) - py);
       if (d < bd) { bd = d; best = q; gate = null; }
@@ -277,12 +292,7 @@ export function mount(body, close) {
     if (gate) { say(gate.name, landName(gate)); card.append(goBtn(gate, 'Travel')); return; }
     if (best) {
       say(best.name, best.subtitle);
-      const go = el('button', 'btn sm gold', 'Travel here');
-      // The Mend's pin is over open water. Land beside the closest arch instead.
-      const arch = best.id === 'e_mend' ? stitch(Math.round(best.z / MEND.step)) : null;
-      const x = arch ? arch.ax - 6 : best.x, z = arch ? arch.az : best.z + 6;
-      go.onclick = () => { if (G.sys.travel?.pick('at:' + x + ',' + z) === 'go') close(); };
-      card.append(go);
+      card.append(goBtn(best, 'Travel here'));
       return;
     }
     const x = V.x + (px - w / 2) / V.s, z = V.z + (py - h / 2) / V.s;

@@ -1,3 +1,4 @@
+import { HALLS } from './halls.js';
 // =============================================================================
 // Aglitica: earth/quillrise/trees.js — what grows on Quillrise: wooded hills in the east, an avenue on the middle axis, loose trees on the
 // slope, and the giants of Twinwater Grove. Where they stand comes from fixed numbers, so everybody meets the same trees.
@@ -37,7 +38,7 @@ const bush = (l, k) => ({ leaf: join([[0, 0.35, 0, 0.9, 0.75], [0.8, 0.25, 0.3, 
 /** make, far, [detail steps], trunk radius, leaf colour */
 const KIND = { hood0: [hood, 0, FAR, [45, 120], 0.42, 'leaf'], hood1: [hood, 1, FAR, [45, 120], 0.42, 'leaf2'], cloud0: [cloud, 0, FAR, [45, 120], 0.36, 'leaf2'], cloud1: [cloud, 1, FAR, [45, 120], 0.36, 'leaf'], giant0: [giant, 0, 900, [80, 220], 1.6, 'leaf'], giant1: [giant, 1, 900, [80, 220], 1.6, 'leaf'], bush0: [bush, 0, 150, [30, 80], 0, 'leaf'], bush1: [bush, 1, 150, [30, 80], 0, 'bloom'] };
 // open ground: [u, v, radius]; and the view from the lookout, a wedge that widens down the slope
-const OPEN = [['q_landing', 34], ['q_library', 44], ['q_glade', 22], ['q_tower', 21], ['q_plaza', 52], ['q_theatre', 47], ['q_stadium', 78], ['q_lookout', 30]].map(([id, r]) => [SPOT[id].u, SPOT[id].v, r]).concat(CLEAR);
+const OPEN = [...HALLS.map(h => [h.id,h.r]), ['q_landing', 34], ['q_library', 44], ['q_glade', 22], ['q_tower', 21], ['q_plaza', 52], ['q_theatre', 47], ['q_stadium', 78], ['q_lookout', 30]].map(([id, r]) => [SPOT[id].u, SPOT[id].v, r]).concat(CLEAR);
 const o = { d: 0, h: 0 };
 const free = (u, v, big) => { if (roadDist(u, v) < (big ? 5 : 3.4)) return false; if (brookAt(u, v, o).d < 8) return false; if (u > 960 && u < 1236 && Math.abs(v + 30) < 10 + (1236 - u) * 0.34) return false; for (const q of OPEN) if ((u - q[0]) ** 2 + (v - q[1]) ** 2 < q[2] * q[2]) return false; return true; };
 

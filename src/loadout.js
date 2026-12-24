@@ -1,3 +1,4 @@
+import { HALLS, FORECOURT } from './earth/quillrise/halls.js';
 // Threadgate destinations and loadout rules share one set of coordinates.
 import { G, C, heightAt } from './core.js';
 import { VILLAGE, WAYPOINTS } from './data.js';
@@ -10,6 +11,7 @@ export const GATES = [
   town('e_waxwick', 12.5, 6, -1.9), town('e_drumleaf', 13, 3, -1.75),
   ...SHORES.map(({ land, x, z }) => ({ id: land, name: PORTS[land][0], land, x, z, yaw: 0 })),
   ...PLOTS.map((p) => ({ id: p.id, name: p.gate.name || p.name, land: p.id, x: p.x + p.gate.u, z: p.z + p.gate.v, yaw: p.gate.yaw })),
+  ...HALLS.map(h => ({ ...town(h.id, 0, FORECOURT, Math.PI), campus: true })),
   town('q_landing', 22, -5.5, Math.PI / 2), // Keep the old pier as a second campus waypoint.
 ];
 
