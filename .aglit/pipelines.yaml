@@ -4,13 +4,13 @@ name: World
 stages:
   - id: check
     name: Check
-    command: bash tools/ship/ship.sh check
+    command: nice -n 10 bash tools/ship/ship.sh check
   - id: package
     name: Package
-    command: bash tools/ship/ship.sh package
+    command: nice -n 10 bash tools/ship/ship.sh package
   - id: candidate
     name: Private candidate
-    command: bash tools/ship/ship.sh candidate
+    command: nice -n 10 bash tools/ship/ship.sh candidate
   - id: public
     name: Public
     manualApproval: true
