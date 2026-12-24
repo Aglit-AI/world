@@ -10,8 +10,6 @@ import { G, C, on, clearIntentEdges, clamp } from './core.js';
 
 // ---- tuning -----------------------------------------------------------------
 const MOUSE_SENS = 0.0024;        // rad per pixel of mouse travel at sens 1
-const KEY_LOOK_YAW = 2.4;         // rad/s with the arrow keys
-const KEY_LOOK_PITCH = 1.5;
 const PAD_LOOK_YAW = 3.1;         // rad/s at full right-stick deflection
 const PAD_LOOK_PITCH = 2.0;
 const PAD_DEADZONE = 0.18;
@@ -30,7 +28,7 @@ const KEY_BUTTON = {
   KeyF: 'interact', KeyX: 'drop', KeyT: 'lockOn', Enter: 'confirm', NumpadEnter: 'confirm',
 };
 // Keyboard codes -> menu id (edge only).
-const KEY_MENU = { KeyM: 'map', KeyC: 'character', KeyB: 'inventory', KeyJ: 'quests' };
+const KEY_MENU = { KeyM: 'map', KeyC: 'character', KeyB: 'inventory', KeyJ: 'quests', KeyI: 'pause' };
 const KEY_SWITCH = { Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Numpad1: 1, Numpad2: 2, Numpad3: 3, Numpad4: 4 };
 // Keys whose browser default (scrolling, focus change, quick find) would fight the game.
 const PREVENT = { Space: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Tab: 1, Slash: 1, Quote: 1 };
@@ -50,8 +48,6 @@ let rmbDrag = false;
 let locked = false;
 let lockEverWorked = false, lockFails = 0, lockUnavailable = false;   // lockFails: refusals since the last success
 let lockPending = false;            // a request is out; one refusal may arrive as an event AND a rejected promise
-let expectUnlock = false;           // true when WE asked to leave pointer lock (no pause then)
-let lastLockLossAt = -1e9;          // ms timestamps
 let lastTouchAt = -1e9;
 // Free look: where the browser will not capture the mouse, the camera follows plain mouse movement, and keeps
 // turning while the pointer rests near the left or right edge (it cannot travel any further there).
@@ -81,10 +77,11 @@ function fromTouch() { return nowMs() - lastTouchAt < TOUCH_MOUSE_GUARD; }
 
 // ---- keyboard -----------------------------------------------------------------
 function onKeyDown(e) {
-  if (typingInField()) return;
   const code = e.code;
-  // Release the cursor for HUD actions without Esc opening the pause menu.
-  if ((code === 'AltLeft' || (code === 'Escape' && hasHudAction())) && locked && G.mode === 'play' && !e.ctrlKey && !e.metaKey) {
+  if (typingInField() && !(code === 'Escape' && G.mode === 'menu' && !e.isComposing && !e.defaultPrevented)) return;
+  // Some browsers swallow Esc before dispatching the key. Both paths
+  // release mouse look without changing the current screen.
+  if ((code === 'AltLeft' || code === 'Escape') && locked && G.mode === 'play' && !e.ctrlKey && !e.metaKey) {
     e.preventDefault();
     exitPointerLock();
     return;
@@ -104,7 +101,7 @@ function onKeyDown(e) {
     if (b === 'interact') press('confirm');                         // F both interacts and confirms
     if (b === 'jump' && G.mode === 'dialogue') press('confirm');    // Space advances dialogue lines
   }
-  if (KEY_MENU[code]) pendMenu = KEY_MENU[code];
+  if (KEY_MENU[code] && !(code === 'KeyI' && (e.shiftKey || e.defaultPrevented || e.isComposing || G.uiHold))) pendMenu = KEY_MENU[code];
   const slot = KEY_SWITCH[code];
   if (slot && G.mode === 'play' && !G.uiHold && !G.sys.home?.tending && !G.sys.build?.isOpen?.() &&
       !e.defaultPrevented && !e.isComposing && !e.target?.closest?.('input,textarea,select,[contenteditable=true]')) {
@@ -114,12 +111,7 @@ function onKeyDown(e) {
     else if (slot === 4) G.sys.trapping?.quickTrap();
     else G.sys.potions?.remedy(slot === 3);
   } else if (slot) pendSwitch = slot;
-  if (code === 'Escape') {
-    // Some browsers deliver Esc *and* drop pointer lock: count that as one press, not two.
-    if (nowMs() - lastLockLossAt < 250) return;
-    press('cancel');
-    if (G.mode !== 'menu') pendMenu = 'pause';   // inside a menu Esc only closes it (never close-then-reopen)
-  }
+  if (code === 'Escape') press('cancel');
 }
 function onKeyUp(e) {
   const code = e.code;
@@ -182,22 +174,13 @@ function onWheel(e) {
 function onContextMenu(e) { if (onCanvas(e)) e.preventDefault(); }
 
 // ---- pointer lock ---------------------------------------------------------------
-function hasHudAction() {
-  return !!document.querySelector('#lesson:not([hidden]) button, .iv-say:not([hidden]) button');
-}
 function onLockChange() {
   const was = locked;
   lockPending = false;
   locked = !!canvas && document.pointerLockElement === canvas;
   document.documentElement.classList.toggle('game-captured', locked);
-  if (locked) { lockEverWorked = true; lockFails = 0; lockUnavailable = false; expectUnlock = false; rmbDrag = false; return; }
-  if (was) {
-    kbm.attack = false;
-    lastLockLossAt = nowMs();
-    // The browser swallows Esc to release the mouse: treat an unrequested loss during play as "pause".
-    if (!expectUnlock && G.mode === 'play' && !hasHudAction()) pendMenu = 'pause';
-    expectUnlock = false;
-  }
+  if (locked) { lockEverWorked = true; lockFails = 0; lockUnavailable = false; rmbDrag = false; return; }
+  if (was) kbm.attack = false;
 }
 function onLockError() {
   if (!lockPending) return;
@@ -225,7 +208,6 @@ export function wasCaptured() { return lockEverWorked && !lockUnavailable && las
 export function exitPointerLock() {
   try {
     if (typeof document !== 'undefined' && document.pointerLockElement) {
-      expectUnlock = true;
       document.exitPointerLock();
     }
   } catch (err) { /* ignore */ }
@@ -346,19 +328,17 @@ export function update(dt) {
   pollGamepad();
 
   // --- movement: keyboard + touch stick + left stick, clamped to the unit circle
-  let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-  let mz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+  let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  let mz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
   mx += stickX + padState.lx;
   mz += stickY - padState.ly;
   const len = Math.hypot(mx, mz);
   if (len > 1) { mx /= len; mz /= len; }
   it.moveX = mx; it.moveZ = mz;
 
-  // --- look: mouse + arrow keys + right stick + touch drag (all get sensitivity and invert-Y)
+  // --- look: mouse + right stick + touch drag (all get sensitivity and invert-Y)
   const sens = G.settings.sens > 0 ? G.settings.sens : 1;
   let lx = mouseDX * MOUSE_SENS, ly = mouseDY * MOUSE_SENS;
-  lx += ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * KEY_LOOK_YAW * dt;
-  ly += ((keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0)) * KEY_LOOK_PITCH * dt;
   lx += padState.rx * Math.abs(padState.rx) * PAD_LOOK_YAW * dt;      // squared response: fine aim near the centre
   ly += padState.ry * Math.abs(padState.ry) * PAD_LOOK_PITCH * dt;
   if (lockUnavailable && G.mode === 'play' && !G.uiHold) lx += edgeLook * EDGE_LOOK * dt;

@@ -148,7 +148,7 @@ export function planeRows(city,trees,ground,store,offset){
   const paintwork=paint(month,flush),rows=[[],[],[]],radii=new Map();
   const obj=new T.Object3D();
   for(const [x,z] of trees){
-    const rng=makeRng(x+','+z),r=rng.range(.315,.43),h=rng.range(1.86,2.24),y=ground(x,z);
+    const rng=makeRng(x+','+z),r=rng.range(.315,.43),h=rng.range(1.86,2.24)*(z>200?1.34:1),y=ground(x,z);
     obj.position.set(x,y,z);obj.rotation.y=rng()*tau;
     obj.scale.set(r/radius,h/2,r/radius);obj.updateMatrix();
     rows[rng.int(0,2)].push(obj.matrix.clone());
@@ -158,7 +158,7 @@ export function planeRows(city,trees,ground,store,offset){
   rows.forEach((parts,k)=>{
     if(!parts.length)return;
     const mesh=new T.InstancedMesh(plane(452+k,flush),paintwork,parts.length);
-    mesh.name='London planes · Campanile Esplanade';
+    mesh.name='London planes · Campanile and Sproul';
     parts.forEach((m,i)=>mesh.setMatrixAt(i,m));
     mesh.receiveShadow=true;city.add(mesh);
   });

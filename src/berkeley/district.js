@@ -51,7 +51,20 @@ function surveyed(x,z){
 // Each survey corner is used by the mesh, its texture, several million
 // slope probes, then feet and vegetation. Interpolate the DEM once per corner.
 const corners=new Float64Array(341*321);
-for(let j=0;j<=320;j++)for(let i=0;i<=340;i++)corners[j*341+i]=surveyed(i*2.5-510,j*2.5-445);
+for(let j=0;j<=320;j++)for(let i=0;i<=340;i++){
+  const x=i*2.5-510,z=j*2.5-445;
+  const edge=Math.min(x+510,340-x,z+445,355-z);
+  let y=surveyed(x,z);
+  // Along the perimeter follow the same 10 m triangles as the surrounding
+  // land. Both the walkable surface and the visible survey use these corners.
+  if(edge<36){
+    const a=Math.floor(x/10)*10,b=Math.floor(z/10)*10,u=(x-a)/10,v=(z-b)/10;
+    const ends=u+v<=1?surveyed(a,b)*(1-u-v):surveyed(a+10,b+10)*(u+v-1);
+    const coarse=ends+surveyed(a+10,b)*Math.min(u,1-v)+surveyed(a,b+10)*Math.min(v,1-u);
+    y=T.MathUtils.lerp(coarse,y,T.MathUtils.smoothstep(edge,18,36));
+  }
+  corners[j*341+i]=y;
+}
 function corner(x,z){
   return x< -510||x>340||z< -445||z>355?surveyed(x,z):corners[((z+445)*341+x+510)/2.5];
 }
@@ -601,19 +614,19 @@ const drawGround=await landscape(city,garden,surface,roofs,rand,offset,()=>({roa
 // The textured walls, roofs and large architectural shapes stay in the skyline.
 // Cull fine trim as a block once even its nearest edge is distant.
 const fineTrim=new Set();
-let trimX=Infinity,trimZ=Infinity;
+let trimX=Infinity,trimY=Infinity,trimZ=Infinity;
 let viewX=gladeStart.x,viewZ=gladeStart.z;
-function showGround(camera,walking){
-  const {x,z}=camera.position;
+function showGround(camera,walking,altitude=0){
+  const {x,y,z}=camera.position;
   if(walking){viewX=x;viewZ=z}
-  if(walking&&((x-trimX)**2+(z-trimZ)**2>16)){
-    trimX=x;trimZ=z;
+  if(walking&&((x-trimX)**2+(y-trimY)**2+(z-trimZ)**2>16)){
+    trimX=x;trimY=y;trimZ=z;
     for(const mesh of fineTrim){
       const {center,radius}=mesh.boundingSphere;
-      mesh.visible=(center.x-x)**2+(center.z-z)**2<(radius+(mesh.visible?107:95))**2;
+      mesh.visible=(center.x-x)**2+(center.y-y)**2+(center.z-z)**2<(radius+(mesh.visible?107:95))**2;
     }
   }
-  drawGround(camera,walking);
+  drawGround(camera,walking,altitude);
   palms.follow(camera.position);
 }
 const wildlife=campusWildlife(city,garden.trees.concat(garden.pollards),data.paths,surface);
@@ -656,7 +669,9 @@ for(const batch of bins.values()){
     if(!rows.length)continue;
     const mesh=new T.InstancedMesh(cube,material,rows.length);
     rows.forEach(([x,y,z,w,h,d,r,c],i)=>{dummy.position.set(x,y,z);dummy.rotation.y=r;dummy.scale.set(w,h,d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);if(material===paint)mesh.setColorAt(i,color(c))});
-    if(offset&&parent===architecture&&rows===batch.trim){
+    // Streamed neighbourhoods use the same distance check as campus.
+    // The disposal handler releases the mesh when its block is unloaded.
+    if(offset&&rows===batch.trim){
       mesh.computeBoundingSphere();
       fineTrim.add(mesh);trimX=Infinity;
       mesh.addEventListener('dispose',()=>fineTrim.delete(mesh));

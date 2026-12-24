@@ -206,7 +206,12 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
       for (const k in skyNow) skyNow[k] = ease(skyNow[k], skyTo[k], .77, d);                      // 99% after 6 s
       air.hazeMix = air.density = air.start = air.haze[0] = air.haze[1] = air.haze[2] = 0; let s = 0; for (const v of wNow) s += v;
       R.forEach((r, i) => { const w = wNow[i] / s; if (!w) return; air.hazeMix += r.hazeMix * w; air.density += r.density * w; air.start += r.start * w; for (let k = 0; k < 3; k++) air.haze[k] += r.haze[k] * w; });
+      if (look.flight) {
+        air.density *= 1 - (look.horizon ? .72 : .66) * look.flight;
+        air.start += (look.horizon ? 78 : 48) * look.flight;
+      }
       writePack(time, air, skyNow);
+      PACK[43] = look.horizon ? 1 / look.horizon : 0;
       if (look.flash > 0) for (let i = 0; i < 12; i++) if (i % 4 < 3) PACK[i] = PACK[i] * (1 + look.flash * .5) + look.flash * .10;   // lightning lifts light, shade and haze together
       if (look.mood) look.mood(PACK);                              // a great foe turns the sky (src/epic/mood.js)
       const g = .5 + .3 * Math.sin(seconds * .37) + .2 * Math.sin(seconds * .83 + 1.7), wl = Math.hypot(wind.x, wind.z) || 1;

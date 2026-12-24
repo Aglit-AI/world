@@ -99,6 +99,7 @@ function save(now) {
   if (!now && performance.now() - lastSaveAt < SAVE_THROTTLE_MS) { saveQueued = true; return; }
   saveQueued = false; autosaveT = 0;
   lastSaveAt = performance.now();
+  G.sys.real?.remember();
   memSave = core.saveToStorage() ? null : core.serialize();
 }
 
@@ -146,6 +147,7 @@ function returnToAdventure() {
   if (!G.sys.real) return;
   // Keep new gear, catches and progress. Serialization uses Dream Land's
   // return point and sky rather than the streamed terrain's local coordinates.
+  G.sys.real.remember();
   const latest = G.sys.real.returnPoint && core.serialize();
   const checkpoint = core.isUsableSave(latest) ? latest : adventure;
   guard('leave Full World', G.sys.real.deactivate);

@@ -1887,8 +1887,8 @@ function releaseClimb(ux, uz, push) {
   S.climbCdT = 0.5; S.jumped = false; S.holdLatch = true; S.coyoteT = 0;
   setBase('air');
 }
-/** Flight (Try things, or a story reward later), alone and with others. The server allows for FLY's speeds: server/rules.mjs. */
-function canFly() { return questFlag('flight'); }
+/** Powered flight comes from the current saddle or the hero’s own ability. The server allows for FLY's speeds: server/rules.mjs. */
+function canFly() { return P.ride?.flight || questFlag('flight'); }
 const FLY = { speed: 13, fast: 25, rise: 9, climb: 18, ceiling: 270 };
 // Reuse the physical collision normal, including the last bit of coasting
 // after lifting a thumb. There is no wall search during unobstructed flight.
@@ -1905,21 +1905,32 @@ function stepFly(dt, act) {
   const p = P.pos, v = P.vel;
   P.airTime += dt; P.sprinting = false; P.fallStart = p.y;                       // no fall damage from where the flight began
   const above = p.y - Math.max(floorOf(p.x, p.z, p.y), FLOAT_Y);
-  if (act.drop || (act.attack && above >= C.PLUNGE_MIN_HEIGHT)) {               // X lets go, attack dives
+  // Resolve a fresh tap on release, so continuing to hold the takeoff
+  // button, or pressing and holding again to climb, never folds the wings.
+  if (act.jump) S.foldTap = .22;
+  const fold = act.drop || (S.foldTap > 0 && !act.jumpHeld);
+  S.foldTap = act.jumpHeld ? Math.max(0, S.foldTap - dt) : 0;
+  if (fold || (act.attack && above >= C.PLUNGE_MIN_HEIGHT)) {
     S.glideCdT = 0.3; S.holdLatch = true; S.jumpBufT = 0; S.jumped = false; S.coyoteT = 0;
-    setBase(act.drop ? 'air' : 'plunge');
-    if (!act.drop) { v.x *= 0.25; v.z *= 0.25; v.y = -10; if (S.active) setStowed(S.active, false); }
+    setBase(fold ? 'air' : 'plunge');
+    if (fold) v.y = Math.min(v.y, 0);
+    else { v.x *= 0.25; v.z *= 0.25; v.y = -10; if (S.active) setStowed(S.active, false); }
     return;
   }
   const go = wishMag > 0.05, sp = go ? (act.sprint ? FLY.fast : FLY.speed) * wishMag : 0;
   if (go) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), 5, dt);
   v.x = damp(v.x, go ? Math.sin(P.yaw) * sp : 0, 3.2, dt); v.z = damp(v.z, go ? Math.cos(P.yaw) * sp : 0, 3.2, dt);
-  // Space climbs; otherwise the height follows the view: look up to rise, well down to sink, level to keep it
-  const look = G.cam.fy, tilt = look > 0.05 ? look - 0.05 : look < -0.42 ? look + 0.42 : 0;
-  let up = act.jumpHeld && S.baseT > 0.15 ? FLY.rise : go ? Math.min(FLY.climb, tilt * sp * 1.5) : 0;
+  // Use the player's pitch, independent of saddle framing and obstacle avoidance.
+  // Keep the normal third-person view level. Only forward input follows the view.
+  const pitch = G.cam.pitch;
+  const tilt = pitch < 0 ? -pitch : pitch > .32 ? .32 - pitch : 0;
+  const forward = go ? Math.max(0, G.intent.moveZ) : 0;
+  let up = act.jumpHeld && S.baseT > 0.15 ? FLY.rise
+    : Math.sin(tilt) * (act.sprint ? FLY.fast : FLY.speed) * forward;
   if (up > 0) {
-    const lift = activePerk(G.world)?.lift;
-    up = Math.min(FLY.climb, up * (lift ? 1.3 : 1)) * clamp((FLY.ceiling + (lift ? 25 : 0) - p.y) / 12, 0, 1);
+    const lift = P.ride?.flight || activePerk(G.world)?.lift;
+    up = Math.min(FLY.climb, up * (lift ? 1.3 : 1));
+    if (!G.sys.real) up *= clamp((FLY.ceiling + (lift ? 25 : 0) - p.y) / 12, 0, 1);
   }
   v.y = damp(v.y, up, 4.5, dt);
   flightMove(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
@@ -1934,6 +1945,7 @@ function stepFly(dt, act) {
 }
 function canGlide() { if (canFly()) return S.glideCdT <= 0; return !S.exhausted && P.stamina > 0 && S.glideCdT <= 0; }
 function startGlide() {
+  S.foldTap = 0;
   dropAction(true);
   S.flyHit = false;
   setBase('glide');
@@ -2025,6 +2037,9 @@ function stepGround(dt, act) {
   P.sprinting = sprint;
   if (sprint) spend(C.COST_SPRINT * dt);
   let maxSp = (sprint ? C.SPRINT_SPEED : C.WALK_SPEED) * S.moveMul;
+  // The Cat Horse beats unboosted flight on open ground, without speeding
+  // up swimming or jumping. Stay within the shared movement budget.
+  if (P.ride?.gallop) maxSp = Math.min(27, (sprint ? 26.7 : 14) * S.moveMul / P.rideMul);
   const gh0 = floorOf(p.x, p.z, p.y);
   if (gh0 < 0) maxSp *= 1 - 0.4 * clamp01(-gh0 / C.SWIM_DEPTH);                   // wading
   if (S.landLockT > 0) maxSp *= 0.2;
@@ -2095,7 +2110,10 @@ function stepAir(dt, act) {
       if (act.jumpHeld && v.y < 0 && !S.holdLatch) S.fallHoldT += dt; else S.fallHoldT = 0;
       const press = act.jump && S.coyoteT <= 0 && P.airTime > 0.1 && above > 0.8;
       const hold = S.fallHoldT >= 0.25 && above > 2.0;
-      if ((press || hold || (S.launched && v.y <= 0 && above > 2)) && canGlide()) { startGlide(); stepGlide(dt, NO_INTENT); return; }
+      // An intentional buffalo jump opens the wings once clear of the ground.
+      // Dropping clears jumped, so flight stays off until another jump.
+      const takeoff = P.ride?.flight && S.jumped && P.airTime > 0.1 && above > 0.8;
+      if ((takeoff || press || hold || (S.launched && v.y <= 0 && above > 2)) && canGlide()) { startGlide(); stepGlide(dt, NO_INTENT); return; }
       if (act.attack && above >= C.PLUNGE_MIN_HEIGHT) {
         setBase('plunge'); plunge = true;
         S.sliding = false;
@@ -2683,7 +2701,9 @@ export function updateCamera(dt) {
   }
 
   // --- follow point (chest), smoothed so steps and hops do not jolt the view
-  const tx = p.x, ty = p.y + (P.shape ? P.shape.up : 1.35) + S.hopVis * 0.5, tz = p.z;
+  // Frame the rider above the folded wings, easing out for the full span.
+  CAM.buffalo = damp(CAM.buffalo || 0, P.ride?.flight ? 1 : 0, 6, dt);
+  const tx = p.x, ty = p.y + CAM.buffalo * .51 + (P.shape ? P.shape.up : 1.35) + S.hopVis * 0.5, tz = p.z;
   if (CAM.snap || Math.abs(tx - CAM.tx) + Math.abs(ty - CAM.ty) + Math.abs(tz - CAM.tz) > 30) {
     CAM.tx = tx; CAM.ty = ty; CAM.tz = tz; CAM.dist = cam.dist; CAM.dlg = 0; CAM.lift = -1; CAM.snap = false;
   } else {
@@ -2693,6 +2713,7 @@ export function updateCamera(dt) {
   CAM.fight = damp(CAM.fight, G.combat.inCombat && mode === 'play' ? 1 : 0, 1.4, dt);
   let lx = CAM.tx, ly = CAM.ty + (cam.up || 0), lz = CAM.tz, wantDist = Math.max(cam.dist, Math.min(cam.dist + CAM.fight * C.CAM_FIGHT, C.CAM_DIST_MAX)) + (P.shape ? P.shape.back : 0) + (cam.back || 0);      // back, up: room for a tall foe (worldboss/arena.js)
 
+  wantDist += CAM.buffalo * (P.grounded ? 1.45 : 2.4);
   // --- dialogue: over-the-shoulder two-shot of the hero and whoever G.cam.focus points at
   const f = cam.focus;
   if (mode === 'dialogue' && f) {
@@ -2720,7 +2741,7 @@ export function updateCamera(dt) {
     if (h < 0) break;
   }
   CAM.lift = CAM.lift < 0 ? lift : damp(CAM.lift, lift, lift > CAM.lift ? 9 : 2.5, dt);
-  const pitch = Math.max(cam.pitch, Math.min(cam.pitch + CAM.lift, 1.3));
+  const pitch = Math.min(1.3, cam.pitch + CAM.lift + CAM.buffalo * .245 * (1 - CAM.dlg));
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
   const bx = -Math.sin(cam.yaw) * cp, by = sp, bz = -Math.cos(cam.yaw) * cp;       // from the follow point back to the camera
   let maxD = wantDist;

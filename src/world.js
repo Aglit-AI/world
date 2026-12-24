@@ -1177,6 +1177,15 @@ function paintedWorld(dt, hours) {
   PAINT.relit = G.quests && G.quests.flags && G.quests.flags.star_relit ? 1 : 0;
   // soft contact shade under whoever stands on the ground nearby
   feet.near(p, PAINT.near, title ? null : G.player.pos, quality !== 'low');
+  // Base visibility on height even while hovering, falling or looking at the
+  // city from a rooftop. Match the streamed skyline rather than the saddle.
+  const altitude=G.sys.real?.altitude||0;
+  PAINT.flight = damp(PAINT.flight || 0, G.sys.real ? smoothstep(12,90,altitude) :
+    G.player.state === 'glide' ? 1 : 0, 2.6, dt);
+  PAINT.horizon=G.sys.real?.horizon||0;
+  const camera=G.three.camera;
+  const clip=1500+Math.max(0,Math.ceil((altitude-600)/250))*250;
+  if(camera.far!==clip){camera.far=clip;camera.updateProjectionMatrix()}
   stage.update(dt, PAINT);
 }
 const shownHours = () => (G.env.show && G.env.show.hours !== null && G.env.show.hours !== undefined ? G.env.show.hours : G.time.hours);
@@ -1218,9 +1227,10 @@ function updateSky(dt) {
   bgColor.r += flash * 0.25; bgColor.g += flash * 0.27; bgColor.b += flash * 0.32;
   fog.color.copy(bgColor);
   skyU.uBottom.value.copy(bgColor);
-  const far = (FOG_FAR[quality] || 640) / Math.pow(fogMul, 0.85);
+  const baseFog = FOG_FAR[quality] || 640;
+  const far = lerp(baseFog,PAINT.horizon||baseFog, PAINT.flight||0) / Math.pow(fogMul, 0.85);
   fog.far = damp(fog.far, far, 2, dt);
-  fog.near = fog.far * (0.2 - 0.12 * clamp01(fogMul - 1));
+  fog.near = fog.far * (0.2 + .17 * (PAINT.flight || 0) - 0.12 * clamp01(fogMul - 1));
   setRimColor(sky.rim);
 
   // the two lights (sun 2.2 + hemisphere 1.0 = pi at light 1, see CONTRACT §4)

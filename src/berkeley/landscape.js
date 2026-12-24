@@ -4,6 +4,83 @@ import {channel,streams} from './creeks.js';
 import * as T from 'three';
 import { bakeGround, bakeGroundAsync, grassField, terrainMat } from '../anime/look/cohesion.js';
 import { pavingMesh } from '../anime/env/paving.js';
+import {pave as drape} from './pavement.js';
+
+// Metres along the Sather Gate walk, west and east edges measured from
+// that axis. Widen at the café, student tables and Sproul Hall steps.
+const plaza=[[-21,0,-8.93,8.93],[0,12,-10,10],[12,21,-13.5,13.6],
+  [21,62,-19,16],[62,68,-22,24],[68,89,-22,30],[89,95,-17,24],
+  [95,131,-14,15],[131,146,-13.5,13.5],[146,151.8,-13.5,13.5]];
+const gateAngle=Math.atan2(2.1,12.3),ca=Math.cos(gateAngle),sa=Math.sin(gateAngle);
+function onBridge(x,z){
+  const u=ca*(x+147.6)-sa*(z-202),v=sa*(x+147.6)+ca*(z-202);
+  return Math.abs(u)<8.93&&v>=-21&&v<=0;
+}
+function sproulBricks(city,heightAt){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#775f56';ctx.fillRect(0,0,512,512);
+  const brick=['#975345','#ae6150','#a45b4e','#96584d','#ac6855','#914a3d','#b76b55'];
+  for(let j=0;j<32;j++)for(let i=-1;i<16;i++){
+    const x=i*32+j%2*16,y=j*16;
+    ctx.fillStyle=brick[(i*53+j*17+i*j+84)%brick.length];
+    ctx.fillRect(x+1,y+1,31,15);
+    ctx.fillStyle='#fff3d236';ctx.fillRect(x+1,y+1,31,1);ctx.fillRect(x+1,y+2,1,13);
+    ctx.fillStyle='#63291233';ctx.fillRect(x+2,y+15,30,1);
+  }
+  // Straight pale stone inlays run through the brick panels, independent
+  // of the staggered brick courses. Keep one UV origin through all sections.
+  for(let i=0;i<2;i++){
+    ctx.fillStyle='#736962';ctx.fillRect(0,0,36,512);
+    ctx.fillStyle='#b3aaa0';ctx.fillRect(2,0,32,512);
+    ctx.fillStyle='#c9beb0';ctx.fillRect(2,0,2,512);
+    ctx.transform(0,1,1,0,0,0);
+  }
+  const map=new T.CanvasTexture(canvas);
+  map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const pos=[],uv=[],lift=.041;
+  function pt(u,v){
+    const x=-147.6+ca*u+sa*v,z=202-sa*u+ca*v;
+    return [x,heightAt(x,z)+lift,z,(u+1.42)/3.84,(v-12)/3.84];
+  }
+  function face(a,b,c){
+    for(const p of [a,b,c]){pos.push(p[0],p[1],p[2]);uv.push(p[3],p[4])}
+  }
+  for(const [a,b,l,r] of plaza){
+    drape([pt(l,a),pt(l,b),pt(r,b),pt(r,a)],lift,null,heightAt,face,0,2.5);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
+  const material=new T.MeshLambertMaterial({map});
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec2 plazaXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nplazaXZ=position.xz;');
+    shader.fragmentShader='varying vec2 plazaXZ;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec2 axis=plazaXZ-vec2(-147.6,202.);
+      float along=dot(axis,vec2(.16830,.98574));
+      if(along<12. || along>146.){
+        vec2 slab=vec2(dot(axis,vec2(.98574,-.16830)),along)/vec2(1.48,1.12);
+        vec2 joint=abs(fract(slab)-.5);
+        float h=fract(dot(floor(slab),vec2(.26,.41)));
+        float line=smoothstep(.477,.498,max(joint.x,joint.y));
+        diffuseColor.rgb=vec3(.325,.31,.283)*(.94+.12*h-.29*line);
+      }
+      float rim=length(plazaXZ-vec2(-145.5,276.7));
+      if(rim<5.64){
+        vec2 p=plazaXZ*6.7;
+        p.x+=.5*mod(floor(p.y),2.);
+        float shade=fract(dot(floor(p),vec2(.42,.27)));
+        vec2 q=fract(p)-.5;
+        diffuseColor.rgb=vec3(.38,.338,.28)*(.86+.38*shade-.5*smoothstep(.10,.27,dot(q,q)));
+        if(rim>5.44)diffuseColor.rgb=vec3(.175,.095,.065);
+      }
+    `);
+  };
+  const mesh=new T.Mesh(geo,material);
+  mesh.name='Upper Sproul • brick walk';mesh.receiveShadow=true;city.add(mesh);
+}
 
 // One repeating set of cedar boards. Recessed end bolts and joints stay
 // in the mipmapped colour, so they fade gently at grazing angles.
@@ -36,6 +113,7 @@ function crossings(city,paths,creeks,ground,wet){
     for(const p of points){pos.push(p[0],p[1],p[2]);uv.push(p[3],p[4])}
   }
   function deck(x,z,dx,dz,half,span){
+    if(onBridge(x,z))return; // the broad stone bridge at Sather Gate
     // Survey polylines often meet at a shared vertex in the middle of the creek.
     if(centres.some(([u,v])=>(u-x)**2+(v-z)**2<4))return;
     centres.push([x,z,dx,dz,half,span]);
@@ -73,13 +151,15 @@ function crossings(city,paths,creeks,ground,wet){
       deck(x+dx*t,z+dz*t,dx/len,dz/len,half,span);
     }
   }
-  if(!pos.length)return ()=>0;
+  const stone=(x,z)=>onBridge(x,z)?.041:0;
+  if(!pos.length)return stone;
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
   const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({map:cedar(),side:T.DoubleSide}));
   mesh.receiveShadow=true;city.add(mesh);
   return (x,z)=>{
+    if(onBridge(x,z))return .041;
     for(const [a,b,dx,dz,half,span] of centres){
       const u=x-a,v=z-b,t=(u*dx+v*dz)/span;
       if(Math.abs(t)<=1&&Math.abs(u*dz-v*dx)<=half)return .07+.21*(1-t*t);
@@ -96,7 +176,7 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
   // Reuse the creek mask for the static road fallback. The detailed paint
   // arrives with the streamed road network, never as a second set of stripes.
   const creeks=[],surface=new Uint8Array(W*H);
-  const colors=['','#71967d','#397b80','#d1bea6','#928e96','#606c7e','#4f5b70'];
+  const colors=['','#71967d','#397b80','#d1bea6','#928e96','#606c7e','#4f5b70','#bc846a'];
   for(const [width,raw] of data.paths){
     const path=width?raw:channel(raw,3.7,q=>creeks.push(q));
     for(let k=1;k<path.length;k++){
@@ -115,6 +195,16 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
           surface[k]=Math.max(surface[k],type);
         }else if(!width&&depth>-.8)surface[k]=Math.max(surface[k],depth>0?2:1);
       }
+    }
+  }
+  // Share the footprint between grass, low-detail colour and the ordinary
+  // flagstone cutout. Leave the bridge and the road at Bancroft intact.
+  for(let z=178;z<=355;z+=.5)for(let x=-170;x<=-90;x+=.5){
+    const u=ca*(x+147.6)-sa*(z-202),v=sa*(x+147.6)+ca*(z-202);
+    for(const [a,b,l,r] of plaza)if(v>=a-.45&&v<=b+.45&&u>=l-.45&&u<=r+.45){
+      const k=(z+445)*2*W+(x+510)*2;
+      if(surface[k]<3){surface[k]=v>=12&&v<=146?7:4;lanes[k]=1}
+      break;
     }
   }
   streams(city,creeks,heightAt,2.5);
@@ -169,6 +259,23 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
   if(offset){ground.rect.x+=offset.x;ground.rect.y+=offset.z}
   geo.computeVertexNormals();
   const turf=new T.Mesh(geo,terrainMat(ground));turf.receiveShadow=true;city.add(turf);
+  if(offset){
+    // Composite just the survey margin over the mapped land. Stay in the
+    // opaque pass so paths, players, water and glass still use the turf depth.
+    const m=turf.material,compile=m.onBeforeCompile,key=m.customProgramCacheKey();
+    turf.renderOrder=-1;
+    m.blending=T.CustomBlending;m.blendSrc=T.SrcAlphaFactor;m.blendDst=T.OneMinusSrcAlphaFactor;
+    m.customProgramCacheKey=()=>key+'-survey-margin';
+    m.onBeforeCompile=shader=>{
+      compile(shader);
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+        #include <opaque_fragment>
+        vec2 insideSurvey=vWP.xz-uGR.xy;
+        vec2 margin=min(insideSurvey,uGR.zw-insideSurvey);
+        gl_FragColor.a=smoothstep(0.,30.,min(margin.x,margin.y));
+      `);
+    };
+  }
   // One rolling 100 m grass patch covers both surveyed and live tile terrain.
   // Keep the height grid aligned with both the 2.5 m and the 10 m triangles.
   const lawn=bakeGround({size:100,res:128});
@@ -253,13 +360,22 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
   if(!offset)paving.add(pavingMesh({matte:true,ground,heightAt,inside:flagstones,box:[-510,-445,340,355]}));
   city.add(paving);
   kit.flush(city);
-  return (cam,walking)=>{
+  let blades=true,stones=true,bricks=false;
+  return (cam,walking,altitude=0)=>{
     kit.follow(cam.position);
+    if(!bricks&&(cam.position.x+137)**2+(cam.position.z-264)**2<195**2){
+      sproulBricks(city,heightAt);bricks=true;
+    }
+    // Terrain already carries the path and vegetation colours. Above the
+    // canopy, skip rebuilding thousands of grass cells and individual slabs.
+    // Keep the last patches so descending in place needs no extra bake.
+    blades=altitude<(blades?34:26);
+    stones=altitude<(stones?68:52);
     const radius=Math.min(38,cam.grassRadius??38);
     if(radius!==grassRadius){grassRadius=radius;grass.setRadius(radius)}
-    if(walking)moveGrass(cam.position.x,cam.position.z);
-    grass.group.visible=walking&&hasGrass;
-    if(offset&&walking)pave(cam.position.x,cam.position.z);
-    paving.visible=walking||cam.position.y-heightAt(cam.position.x,cam.position.z)<100;
+    if(walking&&blades)moveGrass(cam.position.x,cam.position.z);
+    grass.group.visible=walking&&blades&&hasGrass;
+    if(offset&&walking&&stones)pave(cam.position.x,cam.position.z);
+    paving.visible=walking?stones:cam.position.y-heightAt(cam.position.x,cam.position.z)<100;
   };
 }

@@ -11,7 +11,7 @@ const groundTones={...tones,
 };
 // One repeatable texture packs paving, fractured stone, granular soil and wind ridges.
 // Use metres in the world frame to keep seams fixed when the grid recentres.
-function surfaceMaterial(lighting){
+function surfaceMaterial(lighting,origin){
   const side=256,bytes=new Uint8Array(side*side*4);
   let seed=491;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
@@ -44,8 +44,16 @@ function surfaceMaterial(lighting){
   mat.onBeforeCompile=shader=>{
     lighting?.attach(shader);
     shader.uniforms.detailMap={value:map};
-    shader.vertexShader='attribute vec3 surfaceMix; varying vec2 detailUV; varying vec3 groundMix;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n detailUV=(position.xz+modelMatrix[3].xz)/8.;groundMix=surfaceMix;');
+    shader.uniforms.surveyOrigin={value:origin};
+    shader.vertexShader='uniform vec3 surveyOrigin; attribute vec3 surfaceMix; varying vec2 detailUV; varying vec3 groundMix;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vec2 at=position.xz+modelMatrix[3].xz;
+      detailUV=at/8.;groundMix=surfaceMix;
+      // Tuck the underlay under the fine mesh only after computing normals.
+      vec2 d=vec2(425.,400.)-abs(at-surveyOrigin.xz+vec2(85.,45.));
+      float rim=min(d.x,d.y);
+      transformed.y-=.18*smoothstep(-10.,0.,rim)+3.*smoothstep(10.,30.,rim);
+    `);
     shader.fragmentShader='uniform sampler2D detailMap; varying vec2 detailUV; varying vec3 groundMix;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec4 small=texture2D(detailMap,detailUV.xy);
@@ -71,7 +79,8 @@ export function terrain(world,survey,invalidate,frame,lighting){
   geo.setAttribute('color',rgb);
   const mix=new T.BufferAttribute(new Float32Array(pos.count*3),3);
   geo.setAttribute('surfaceMix',mix);
-  const land=new T.Mesh(geo,surfaceMaterial(lighting));
+  const land=new T.Mesh(geo,surfaceMaterial(lighting,world.position));
+  land.renderOrder=-2;
   const water=waterLife();
   water.attach(land.material);
   land.receiveShadow=true;
@@ -84,12 +93,41 @@ export function terrain(world,survey,invalidate,frame,lighting){
     const u=ox+x/span,v=oz+z/span;
     const i=Math.floor(u),j=Math.floor(v);
     const tile=j>=0&&j<N&&tiles.get(tileKey(i,j))?.data;
-    if(!tile)return frame.home?survey(x,z):0;
-    const a=clamp((u-i)*256-.5,0,254.999);
-    const b=clamp((v-j)*256-.5,0,254.999);
-    const k=Math.floor(a)+Math.floor(b)*256,dx=a%1,dz=b%1;
-    const y=(tile[k]*(1-dx)+tile[k+1]*dx)*(1-dz)+(tile[k+256]*(1-dx)+tile[k+257]*dx)*dz;
-    return edge>=75?y:T.MathUtils.lerp(survey(x,z),y,T.MathUtils.smoothstep(edge,0,75));
+    const a=(u-i)*256-.5,b=(v-j)*256-.5;
+    const col=Math.floor(a),row=Math.floor(b),dx=a-col,dz=b-row;
+    let y;
+    if(tile&&col>=0&&col<255&&row>=0&&row<255){
+      const k=col+row*256;
+      y=(tile[k]*(1-dx)+tile[k+1]*dx)*(1-dz)+(tile[k+256]*(1-dx)+tile[k+257]*dx)*dz;
+    }else if(tile){
+      // DEM samples sit at pixel centres. The half-pixel on either side
+      // of a boundary must interpolate the same pair of heights.
+      const read=(c,r)=>{
+        const ty=j+(r>>8),other=ty>=0&&ty<N&&tiles.get(tileKey(i+(c>>8),ty))?.data;
+        return other?other[(r&255)*256+(c&255)]:tile[clamp(r,0,255)*256+clamp(c,0,255)];
+      };
+      y=(read(col,row)*(1-dx)+read(col+1,row)*dx)*(1-dz)+(read(col,row+1)*(1-dx)+read(col+1,row+1)*dx)*dz;
+    }else{
+      // Continue the nearest loaded contour while its neighbour is arriving.
+      if(!tiles.size)return frame.home?survey(x,z):0;
+      const ca=clamp(col,0,254),cb=clamp(row,0,254);
+      let weight=0,sum=0;
+      for(let side=-1;side<=1;side+=2){
+        const across=tiles.get(tileKey(i+side,j))?.data;
+        const along=j+side>=0&&j+side<N&&tiles.get(tileKey(i,j+side))?.data;
+        if(across){
+          const k=cb*256+(side<0?255:0),w=1/(.01+(side<0?a+.5:255.5-a)**2);
+          sum+=T.MathUtils.lerp(across[k],across[k+256],clamp(b-cb,0,1))*w;weight+=w;
+        }
+        if(along){
+          const k=(side<0?255:0)*256+ca,w=1/(.01+(side<0?b+.5:255.5-b)**2);
+          sum+=T.MathUtils.lerp(along[k],along[k+1],clamp(a-ca,0,1))*w;weight+=w;
+        }
+      }
+      if(!weight)return frame.home?survey(x,z):0;
+      y=sum/weight;
+    }
+    return edge>=75?y:T.MathUtils.lerp(survey(x,z),y,T.MathUtils.smoothstep(edge,5,75));
   }
   // Drape streamed streets and feet over the same triangle as the terrain.
   function height(x,z){
@@ -144,13 +182,18 @@ export function terrain(world,survey,invalidate,frame,lighting){
     return 'grass';
   }
   function follow(x,z){
-    const recolor=streets&&maskVersion!==streets.maskVersion&&performance.now()>=recolorAt;
+    const repaint=streets&&maskVersion!==streets.maskVersion;
+    const recolor=repaint&&performance.now()>=recolorAt;
     const a=Math.round(x/step)*step,b=Math.round(z/step)*step;
     water.follow(x,z,a,b,streets);
     if(!recolor&&!changed&&cx===a&&cz===b&&(!retry||performance.now()<retry))return;
     if(streets)maskVersion=streets.maskVersion;
     recolorAt=performance.now()+200;
     const regrade=changed||cx!==a||cz!==b;
+    // Each 160 m shift exposes only 16 of the 321 rows or columns. Retain
+    // the overlapping terrain in world coordinates unless new data arrived.
+    const stride=segments+1,dx=(a-cx)/10,dz=(b-cz)/10;
+    let slide=regrade&&!changed&&Math.abs(dx)<segments&&Math.abs(dz)<segments;
     cx=a;cz=b;changed=false;
     const {span,ox,oz}=frame;
     const i=Math.floor(ox+x/span),j=Math.floor(oz+z/span);
@@ -164,15 +207,34 @@ export function terrain(world,survey,invalidate,frame,lighting){
       if(refresh&&tiles.get(key)?.failed)tiles.delete(key);
       if(!tiles.has(key)&&intersects(u,v,reach+step))load(u,v,key);
     }
-    for(const [k,t] of tiles)if(!keep.has(k)){t.abort.abort();tiles.delete(k)}
-    land.position.set(a,0,b);
-    if(regrade)for(let k=0;k<pos.count;k++){
-      const u=a+pos.getX(k),v=b+pos.getZ(k);
-      const y=sample(u,v);
-      pos.setY(k,y-(u> -510&&u<340&&v> -440&&v<350?18:0));
+    for(const [k,t] of tiles)if(!keep.has(k)){
+      if(t.data&&intersects(t.i,t.j,reach))slide=false;
+      t.abort.abort();tiles.delete(k);
     }
-    const stride=segments+1;
+    land.position.set(a,0,b);
+    const left=Math.max(0,-dx),right=Math.min(segments,segments-dx);
+    const top=Math.max(0,-dz),bottom=Math.min(segments,segments-dz);
+    if(slide){
+      // Shift the height component only. Local horizontal coordinates never
+      // move. Copy toward the vacated edge so source rows remain available.
+      const shift=dz*stride+dx,step=shift>0?1:-1;
+      const n=pos.count-Math.abs(shift),start=shift>0?0:pos.count-1;
+      for(let k=start,i=0;i<n;i++,k+=step)pos.array[k*3+1]=pos.array[(k+shift)*3+1];
+      if(!repaint)for(const {array} of [rgb,mix]){
+        array.copyWithin(Math.max(0,-shift)*3,Math.max(0,shift)*3);
+      }
+    }
+    if(regrade)for(let k=0;k<pos.count;k++){
+      const row=Math.floor(k/stride);
+      if(slide&&row>=top&&row<=bottom&&k%stride>=left&&k%stride<=right)continue;
+      const u=a+pos.getX(k),v=b+pos.getZ(k);
+      pos.setY(k,sample(u,v));
+    }
     for(let k=0;k<pos.count;k++){
+      // Repaint the first retained row and column as well. Their upslope
+      // neighbours may just have appeared or left the grid.
+      const row=Math.floor(k/stride);
+      if(slide&&!repaint&&row>top&&row<=bottom&&k%stride>left&&k%stride<=right)continue;
       const u=a+pos.getX(k),v=b+pos.getZ(k),y=pos.getY(k);
       const slope=Math.hypot(k%stride?y-pos.getY(k-1):0,k>=stride?y-pos.getY(k-stride):0)/10;
       const d=.025*Math.sin(u/57)*Math.cos(v/76)+.015*Math.sin(u*.42+v*.32);

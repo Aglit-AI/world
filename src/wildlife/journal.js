@@ -162,7 +162,7 @@ function companions(box){
     const card=el('div','','wl-pet'+(p.shown?' on':'')),row=el('div'),slime=p.id==='pet_slime';
     const status=p.riding?'Riding':p.shown?'With you':p.farm?'At Lamp Lane':'Resting';
     card.append(el('b',p.type),el('i',(p.name===p.type?'':p.name+' · ')+status));
-    if(!slime)card.append(el('small',p.id==='winged_buffalo'?'Wings open in the air · Fly higher':p.id==='cat_horse'?'Fast gallop · Soft landings':'Rideable companion'));
+    if(!slime)card.append(el('small',p.id==='winged_buffalo'?'Jump to fly · Hold to rise · Tap again to land':p.id==='cat_horse'?'Gallops faster than flight · Soft landings':'Rideable companion'));
     const action=(label,cmd,cls)=>{
       const button=el('button',label,cls);
       button.onclick=()=>{

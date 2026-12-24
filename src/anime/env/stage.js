@@ -91,6 +91,8 @@ const flat = new Float32Array(REGION_IDS.length), ease = (a, b, k) => a + (b - a
  * Every frame, after the clock and the weather. s: { hours, mix (daylight/blend.js), weights (array in BIOME_IDS order), flash 0..1, relit 0|1, windX, windZ, focus {x,y,z}, title, lightDir (written), near: [{x,z,r,s}] }
  */
 export function update(dt, s) {
+  look.flight = s.flight;
+  look.horizon = s.horizon;
   look.setTimeOfDay(s.astronomy?.paintHour ?? s.hours); for (let i = 0; i < flat.length; i++) flat[i] = s.weights[i]; look.setRegion(flat, dt <= 0); look.setWeather(s.mix); look.flash = s.flash; look.followTarget(focus.set(s.focus.x, s.focus.y, s.focus.z));
   wind.x = s.windX; wind.z = s.windZ; const t = look.time;
   t.astronomy = s.astronomy;

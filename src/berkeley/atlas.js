@@ -19,8 +19,11 @@ function coordinatePair(text){
 export const locationKey=()=> 'world.location.v1.'+(account.state==='in'&&account.who?'account.'+account.who:'guest');
 export function savedPosition(visit){
   try{
-    const pos=visit&&Number.isFinite(visit.lat)&&Number.isFinite(visit.lon)?{...visit}:JSON.parse(localStorage.getItem(locationKey()));
-    if(pos&&Number.isFinite(pos.lat)&&Number.isFinite(pos.lon)&&Math.abs(pos.lat)<=85&&Math.abs(pos.lon)<=180){
+    let cached;
+    try{cached=JSON.parse(localStorage.getItem(locationKey()))}catch{}
+    const valid=p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lon)&&Math.abs(p.lat)<=85&&Math.abs(p.lon)<=180;
+    const pos=valid(visit)&&(!valid(cached)||(Number(visit.at)||0)>=(Number(cached.at)||0))?{...visit}:cached;
+    if(valid(pos)){
       // Older visits used the coordinate pair itself as the place name.
       const name=typeof pos.name==='string'?pos.name.trim():'';
       pos.name=coordinatePair(name)?'':name.slice(0,180);
@@ -68,7 +71,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   // be present in both layers. Keep a single nearby result per named place.
   const locations=new Map();
   const near=names.map(([name,x,z,major,type,title])=>({name,major,type,title,d:Math.hypot(x-px,z-pz),loc:frame.coords(x,z)})).sort((a,b)=>a.d-b.d).filter(p=>{
-    const key=p.name.trim().toLowerCase();
+    const key=p.name.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     const matches=locations.get(key)||[];
     if(matches.some(q=>Math.hypot(q.loc[0]-p.loc[0],q.loc[1]-p.loc[1])<.0015))return false;
     matches.push(p);locations.set(key,matches);return true;

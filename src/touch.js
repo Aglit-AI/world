@@ -180,10 +180,11 @@ function flyFrame() {
   if (!wing.phase || G.time.frame === wing.at) return;                  // only frames the game has seen
   wing.at = G.time.frame; wing.n++;
   if (wing.phase === 1) {
+    if (G.player.state === 'glide') { wing.phase = 3; wing.n = 0; return; }
     if (G.player.grounded) { if (wing.n > 40) flyStop(); return; }
     if (++wing.up < 5) return;
     inp('setVirtualButton', 'jump', false); wing.phase = 2; wing.n = 0;
-  } else if (wing.phase === 2) { inp('setVirtualButton', 'jump', true); wing.phase = 3; wing.n = 0; }
+  } else if (wing.phase === 2) { if (G.player.state !== 'glide') inp('setVirtualButton', 'jump', true); wing.phase = 3; wing.n = 0; }
   else if (wing.n > 3 && !wing.held) flyStop();
 }
 function flyStop() { wing.phase = 0; wing.up = 0; inp('setVirtualButton', 'jump', false); }
