@@ -71,6 +71,8 @@ function build(ctx,q) {
   function block(x,z,r) { blockers.push(G.sys.world.addObstacle({x:q.x+x,z:q.z+z,r})); }
   for(let i=1;i<24;i++) {
     const a=i*tau/24, r=88+15*(i%4), x=Math.sin(a)*r,z=Math.cos(a)*r,y=q.height(x,z);
+    // Keep reefs, vents and parked mechs out of the homes and their doorways.
+    if (Math.hypot(x-q.gate.u,z-q.gate.v)<36) continue;
     const h=10+(i*11%19);
     if(q.id==='skyisland') {
       if (i%4===0) {

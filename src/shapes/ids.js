@@ -56,6 +56,17 @@ export const VILLAGERS = Object.freeze({
   baro_thum: 'Baro Thum',
   ysa_mirl: 'Ysa Mirl',
   felele: 'Felele',
+  windlea_may: 'May', windlea_leo: 'Leo',
+  cloverholm_rose: 'Rose', cloverholm_finn: 'Finn',
+  farsteps_pearl: 'Pearl', farsteps_kai: 'Kai',
+  rustwater_kit: 'Kit', rustwater_june: 'June',
+  northhem_robin: 'Robin', northhem_vera: 'Vera',
+  southhem_dawn: 'Dawn', southhem_cole: 'Cole',
+  volcano_ada: 'Ada', volcano_max: 'Max',
+  underwater_nell: 'Nell', underwater_sam: 'Sam',
+  space_mina: 'Mina', space_ray: 'Ray',
+  skyisland_sofia: 'Sofia', skyisland_ben: 'Ben',
+  galaxy_lena: 'Lena', galaxy_eli: 'Eli',
 });
 
 // Keep the server independent of huntdata.js, which installs game hooks.

@@ -18,14 +18,26 @@ const specs = [
   ['galaxy','Galaxy Mecha World',-3400,1080,'The Last Hangar','A court of sleeping machines at the far end of the galaxy.',
     ['#494265','#221b46'],['#83ffeb','#2088ad'],['#645388','#27244c']],
 ];
+// The five gates double as market squares. Keep all of this on the
+// shared terrain side so riders and remote players stand at the same height.
+const villages = {
+  volcano: ['Glassworks', 'emberroot', 'comb', 'forge'],
+  underwater: ['Bubble Bay', 'fen_lotus', 'teal', 'pearl'],
+  space: ['Orbit Station', 'skyiron_ore', 'paint2', 'orrery'],
+  skyisland: ['High Meadow', 'purple_iris', 'leafA', 'mill'],
+  galaxy: ['Relay Nine', 'gleam_dust', 'bark', 'relay'],
+};
 function realm([id,name,x,z,arena,line,ground,path,cliff]) {
+  const [town,gift,roof,landmark] = villages[id];
+  const village = { id:'port_'+id, name:town, kind:'town', subtitle:name, u:0, v:116, r:26, gift };
   function height(u,v) {
     const r=Math.hypot(u,v);
+    const edgeOfSquare = Math.max(0,Math.min(1,(Math.hypot(u,v-village.v)-23)/15));
     if (id==='skyisland') {
       if (r<68) return 138;
       const edge = 166+8*Math.sin(Math.atan2(v,u)*6);
       const spurs = Math.max(0,Math.min(1,(r-68)/34,(edge-r)/35,(Math.abs(u)-16)/17));
-      return Math.max(-16,138+spurs*(12+9*Math.cos(u*0.09+v*0.05))-Math.max(0,r-edge)*4);
+      return Math.max(-16,138+edgeOfSquare*spurs*(12+9*Math.cos(u*0.09+v*0.05))-Math.max(0,r-edge)*4);
     }
     if (r<68) return 12;
     if (r>228) return -16;
@@ -36,13 +48,14 @@ function realm([id,name,x,z,arena,line,ground,path,cliff]) {
     if (id==='volcano') relief=24+8*Math.cos(a*8)+40*Math.max(0,-Math.sin(a));
     if (id==='space') relief=-3+5*Math.cos(u*0.08)*Math.cos(v*0.11);
     if (id==='galaxy') relief=3*Math.floor(relief/4);
-    return Math.max(-16,12+ridge*relief-Math.max(0,r-shore+24)*0.58);
+    return Math.max(-16,12+edgeOfSquare*ridge*relief-Math.max(0,r-shore+24)*0.58);
   }
   return {
     id,name,x,z,line,height,u0:-232,u1:232,v0:-232,v1:232,
-    gate:{ u:0,v:116,yaw:Math.PI },
-    places:[{id:id+'_arena',name:arena,kind:'mark',subtitle:line,u:0,v:0,r:60}],
-    paths:[[[0,120],[0,0]]],
+    gate:{ name:town,u:village.u,v:village.v,yaw:Math.PI },
+    market:{ roof,landmark },
+    places:[village,{id:id+'_arena',name:arena,kind:'mark',subtitle:line,u:0,v:0,r:60}],
+    paths:[[[0,128],[0,0]],[[-14,116],[14,116]]],
     look:{ground,path,cliff,leaf:path,tip:path,sand:ground,dirt:cliff,patch:cliff,lawn:0,tiles:id==='galaxy'?1:0,far:ground},
     load:async()=> (await import('./realms.js')).createRealm(),
   };

@@ -11,6 +11,7 @@ import { pairMat, mergeStatic } from '../anime/look/cohesion.js';
 import { lin } from '../anime/look/palette.js';
 import { G, heightAt, hash2 } from '../core.js';
 import { PLACE, PORTS, SHORES, TRAILS } from './lands.js';
+import { PLOTS } from './plots.js';
 import { limb } from './plants.js';
 
 const TAU = Math.PI * 2, NEAR = 620, FAR = 780;
@@ -122,8 +123,8 @@ function rainbowl(P, S) {
 // ---- keeping them --------------------------------------------------------------------------------------------------------------
 // Gate at the crossing. Keep both lanes open for riders and the two polar boss routes.
 const cottages = [[-15,-9],[14,-10],[-16,8],[16,8],[-7,16],[7,16]];
-function port(P, S, land) {
-  const g = new THREE.Group(), [,roof, landmark] = PORTS[land];
+function port(P, S, land, market) {
+  const g = new THREE.Group(), roof = market?.roof || PORTS[land][1], landmark = market?.landmark || PORTS[land][2];
   const polar = land.endsWith('hem'), wall = polar ? 'stone' : 'wax';
   const solid = (x,z,r) => S.solid(P.x+x,P.z+z,r);
   cottages.forEach(([x,z],i) => {
@@ -140,16 +141,40 @@ function port(P, S, land) {
     }
     solid(x,z,3.1);
   });
-  const tower = child(g,0,0,-16);
+  // Realm courts are north of the gate. Put the tower behind the arrival point.
+  const towerZ = market ? 16 : -16;
+  const tower = child(g,0,0,towerZ,market ? Math.PI : 0);
   const high = landmark === 'forge' || landmark === 'brazier' ? 3 : 9;
   put(tower,wall,cyl(1.65,2.6,high,10,true));
   put(tower,roof,cyl(2.35,1.8,0.65,10,true),0,high,0);
-  solid(0,-16,2.6);
+  solid(0,towerZ,2.6);
   if (landmark === 'mill') {
     for (let j=0;j<4;j++) {
       const arm = child(tower,0,7,2.65); arm.rotation.z = (j+0.25)*TAU/4;
       box(arm,'timber',0.2,5,0.2,0,2.5,0);
       box(arm,'band',1.1,3.7,0.1,0.56,3.1,0);
+    }
+  } else if (landmark === 'pearl') {
+    put(tower,'drip',ball(12),0,high+2.4,0,0,2);
+    for (let i=0;i<8;i++) {
+      const a=TAU*i/8;
+      const bud=child(tower,Math.sin(a)*1.55,high+.5,Math.cos(a)*1.55,a);
+      put(bud,'paint',ball(7),0,1,0,0,[.8,1.7,.37]).rotation.x=.58;
+    }
+  } else if (landmark === 'orrery') {
+    const hoop=cached('orbit',()=>bare(new THREE.TorusGeometry(3,.095,5,24)));
+    put(tower,'amber',ball(10),0,high+3,0,0,1.25);
+    for (const side of [-1,1]) {
+      const orbit=child(tower,0,high+3,0,side*.55);
+      orbit.rotation.x=side*.72;
+      put(orbit,'band',hoop);
+      put(orbit,'drip',ball(7),side*3,0,0,0,.48);
+    }
+  } else if (landmark === 'relay') {
+    for (let i=-2;i<=2;i++) {
+      const h=6-Math.abs(i)*1.6;
+      box(tower,'stone',.62,h,.62,i*.87,high+h/2,0);
+      box(tower,'drip',.72,.8,.72,i*.87,high+h,0);
     }
   } else if (landmark === 'clock') {
     const face = child(tower,0,6,2.1);
@@ -173,7 +198,8 @@ function port(P, S, land) {
   }
   return g;
 }
-const ports = SHORES.map(({land}) => ['port_'+land,(P,S)=>port(P,S,land),cottages.map(([x,z])=>[x,z,4])]);
+const ports = [...SHORES,...PLOTS.filter(p=>p.market).map(p=>({land:p.id,market:p.market}))]
+  .map(({land,market}) => ['port_'+land,(P,S)=>port(P,S,land,market),cottages.map(([x,z])=>[x,z,4])]);
 // Static, merged scenery. The same distance limits, obstacle handles and
 // material cache apply to both the villages and the ends of their trails.
 function trailEnd(P, S, land) {

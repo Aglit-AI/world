@@ -2,7 +2,7 @@
 // Aglitica: earth/folk.js — the people of Waxwick and Drumleaf: who they are, how they look, what they tell. All our own.
 // They join NPCS once the land is built (like folk/index.js), so the first island keeps its shape. Bodies: anime/folk/parts.js.
 // =============================================================================
-import { SHORES, PORTS, TRAILS } from './lands.js';
+import { TRAILS, PLACE } from './lands.js';
 import { G, reservedZones, gatherNodes } from '../core.js';
 import { NPCS, DIALOGUES } from '../data.js';
 import { registerFolk } from '../anime/villagers.js';
@@ -47,6 +47,11 @@ export const PEOPLE = [
 
 // Local guides and their neighbours share the existing village rigs and dialogue system.
 const locals = {
+  volcano: ['Ada','Glassblower','Max','Vent Scout','#c34632','I make windowpanes from the black sand. On a good day the mountain heats the furnace for us. On a bad day we all get new windows.','Pyredrake breathes straight down a lane. Step sideways, then watch for the falling lava.'],
+  underwater: ['Nell','Pearl Diver','Sam','Reef Warden','#177f9c','That pink shell holds our biggest pearl. Once a passing fish mistook it for an egg and sat on it for a week.','Jump the Megalodon’s breaking wave. Keep away from the tail when it turns.'],
+  space: ['Mina','Orbit Mapper','Ray','Meteor Spotter','#5751b3','The little blue moons on our tower help me explain orbits. They also tell me which way the wind blows, which is alarming up here.','Stormcoil calls lightning onto marked ground. Spread out so a friend has somewhere safe to dodge.'],
+  skyisland: ['Sofia','Wind Miller','Ben','Wing Coach','#3c9460','That mill was meant to grind grain. The wind is so strong that the first sack of flour fell as snow down below.','Jump Rimewing’s ice wave and sidestep the beam. Land before you try to roll.'],
+  galaxy: ['Lena','Radio Operator','Eli','Armorer','#81429c','We tune the five rods on the tower to catch messages from stranded pilots. Yesterday I picked up a very good soup recipe.','When Lucas turns blue, break the armor with three hammer blows or one perfect parry. Watch for the red execution mark.'],
   windlea: ['May','Miller','Leo','Kite Maker','#378a93','We used to fly kites by the mill. Then one got wound around the axle. Best flour we ever made.','Follow the lamps south for a clear run. Keep your string away from the sails!'],
   cloverholm: ['Rose','Clock Keeper','Finn','Gardener','#448253','I set the clock by the first clover to open. We run a little late in winter.','The clock is north of the gate. Meet your friends under its face.'],
   farsteps: ['Pearl','Beacon Keeper','Kai','Boatwright','#3886bd','When the fog gets thick we light the beacon and bang on the pots. The gulls join in.','Look for a flame above the leaf roofs on your way back across the straits.'],
@@ -54,17 +59,19 @@ const locals = {
   northhem: ['Robin','Night Guard','Vera','Lookout','#664594','We keep one eye on the spire and one on the road. Last night something huge moved on both sides.','The Nightfall Piper waits east. Another giant guards the west. Regroup at the gate before heading out.'],
   southhem: ['Dawn','Fire Keeper','Cole','Scout','#ac3451','We carry a coal from the village fire in every lantern. If the fire goes out, any one of us can restart it.','Ashhorn is west. Gloomlily is east. If you take a hit, get back to the gate to heal.'],
 };
-for (const {land,x,z} of SHORES) {
-  const {end,exit} = TRAILS.find(t=>t.end.land===land);
-  const outing = ['Where can I find wildlife?', ['Leave by the '+exit+' road. Follow the trail to '+end.name+'.', end.subtitle]];
-  const village = PORTS[land][0], [a,job,b,trade,top,story,route] = locals[land];
+for (const [land, local] of Object.entries(locals)) {
+  const {x,z,name:village} = PLACE['port_'+land], [a,job,b,trade,top,story,route] = local;
+  const trail = TRAILS.find(t=>t.end.land===land), court = PLACE[land+'_arena'];
+  const outing = trail
+    ? ['Where can I find wildlife?', ['Leave by the '+trail.exit+' road. Follow the trail to '+trail.end.name+'.', trail.end.subtitle]]
+    : ['Where is the arena?', ['Take the north road to '+court.name+'. Leave the tower behind you.',court.subtitle]];
   for (const [i,name,title,side] of [[0,a,job,-1],[1,b,trade,1]]) {
-    const template = PEOPLE[i ? 2 : 3];
+    const template = PEOPLE[i ? 2 : land === 'volcano' || land === 'galaxy' ? 0 : 3];
     PEOPLE.push({ ...template, id: land+'_'+name.toLowerCase(), name, title, top,
       x:x+side*5, z:z-3, yaw:-side*0.95,
       first:['Welcome to '+village+'! I’m '+name+'.', i ? route : story],
       hello:[i ? route : story, 'Good to see you back in '+village+'.'],
-      asks: i ? [['Where should I go?', [route]], outing, ['Where can I rest?', ['Stand by the gate at the crossroads. It heals you for free.']]]
+      asks: i ? [[court ? 'Any advice for the fight?' : 'Where should I go?', [route]], outing, ['Where can I rest?', ['Stand by the gate at the crossroads. It heals you for free.']]]
         : [['Tell me about '+village+'.', [story]], ['Who knows the roads?', ['Talk to '+b+' across the market.',route]]],
       barks:[i ? 'Need directions?' : 'Welcome to '+village+'!'] });
   }
