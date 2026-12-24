@@ -1544,7 +1544,7 @@ const menu = {
   sel: { hero: null, pick: null, inv: null, useHero: null, quest: null, shop: 0, recipe: null, forge: null, mark: null },
 };
 const MENU_META = {
-  roster: ['Your character', 'hero'], pause: ['Paused', 'pause'], map: ['Map', 'map'], character: ['Character', 'hero'], inventory: ['Satchel', 'bag'],
+  explore: ['Explore', 'map'], roster: ['Your character', 'hero'], pause: ['Paused', 'pause'], map: ['Map', 'map'], character: ['Character', 'hero'], inventory: ['Satchel', 'bag'],
   quests: ['Journal', 'quest'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
@@ -1565,7 +1565,7 @@ export function openMenu(id, arg) {
     G.menu = id;
     setMode('menu');
   } else if (G.mode === 'menu') {
-    menu.returnTo = (id === 'settings' || id === 'roster') && menu.id === 'pause' ? 'pause' : null;
+    menu.returnTo = (id === 'settings' || id === 'roster' || id === 'explore') && menu.id === 'pause' ? 'pause' : null;
     G.menu = id;
   } else { menu.pending = { id, arg }; return; }       // dialogue is still closing: open on the next play frame
   if (id === 'character') {
@@ -1746,6 +1746,7 @@ SCREENS.pause = { render() {
     '<button class="btn big" data-act="goto" data-arg="roster">' + icon('hero','var(--gold)') + 'Your character</button>' +
     (G.sys.wildlife ? '<button class="btn big" data-act="pets">' + SLIME_IC + 'Your pets</button>' : '') +
     (G.sys.wardrobe ? '<button class="btn big" data-act="wardrobe">' + icon('hero', 'var(--gold)') + 'Wardrobe</button>' : '') +
+    '<button class="btn big" data-act="goto" data-arg="explore">' + icon('map','var(--gold)') + 'Explore</button>' +
     (G.sys.village ? '<button class="btn big" data-act="villages">' + icon('lamp', 'var(--gold)') + 'Villages</button>' : '') +
     (G.sys.fishing ? '<button class="btn big" data-act="fishbook">' + icon('fish', 'var(--gold)') + 'Fish journal</button>' : '') +
     (G.sys.homemade?.inside ? '<button class="btn big" data-act="myworld">Back to the island</button>' : '') +
@@ -1806,6 +1807,46 @@ ACT.become = id => {
   G.sys.shapes?.wear(shape);
   G.sys.names?.shareName();
   hud.dirty=true; menu.returnTo=null; closeMenu(); emit('save:request',{});
+};
+const fusions={ashpepper:'ember',frostmint:'rime',glowcap:'volt',purple_iris:'bloom',fen_lotus:'tide',skyiron_ore:'ward'};
+SCREENS.explore={ render() {
+  const actions=[
+    ['vehicle','Vehicle workshop','Grab, rotate and join parts. Choose a plan or build your own.'],
+    ['reverse','Rewind motion','Reverse four seconds of movement on your own nearby machine or loose part.'],
+    ['rise','Rise through a ceiling','Stand under a roof or raised floor within 14 metres. Land on the clear surface above.'],
+    ['build','Build a platform','Place walls, ramps, floors and roofs. Climb a wall and jump in the air to glide.'],
+    ['temple','Visit Dawnwell','Turn mirrors, push screens and split light through a crystal in four puzzle rooms.'],
+    ['creator','A Challenge from the Creator','Travel to the galaxy gate. Bring a hammer and time your dodge or parry against Lucas.'],
+  ];
+  const row=(key,title,detail,off=false)=>'<button class="row" data-act="explore" data-arg="'+key+'" '+(off?'disabled':'')+'><span class="row-main"><b>'+esc(title)+'</b><small>'+esc(detail)+'</small></span></button>';
+  let body=actions.map(a=>row(...a)).join('');
+  body+='<h4>Material fusion</h4><p>Spend one ingredient. Weapon coatings replace each other and last 60 seconds on the equipped weapon. A shield lasts 20 seconds or until it breaks.</p>';
+  for (const [id,el] of Object.entries(fusions)) {
+    const n=core.itemCount(id);
+    body+=row(id,ITEMS[id].name+' ×'+n,el==='ward'?'Forge a one-hit ward':'Coat weapon with '+ELEMENTS[el].name,!n);
+  }
+  return '<div class="scroll explore-list">'+body+'</div>';
+} };
+ACT.explore=key=>{
+  const el=fusions[key];
+  if (el) {
+    const id=G.player.heroId, weapon=G.party.heroes[id].weapon;
+    if (!weapon && el!=='ward') { toast('Equip a weapon first.','warn'); return; }
+    if (!core.removeItem(key)) return;
+    if (el==='ward') {
+      const ward=G.sys.combat.addShield({hp:1,element:'lumen',dur:20});
+      if (ward) ward.oneHitUntil=G.time.now+20;
+    } else G.partyFx.infuse[id]={element:el,t:60,weapon};
+    emit('save:request',{}); renderMenuBody(false);
+    toast(el==='ward'?'Ward ready · blocks one strike':ELEMENTS[el].name+' coating · 60 seconds','good'); return;
+  }
+  menu.returnTo=null; closeMenu();
+  if (key==='vehicle') G.sys.invent?.openVehicles();
+  if (key==='reverse') G.sys.invent?.rewind();
+  if (key==='rise') G.sys.climb.rise();
+  if (key==='build') G.sys.raise?.toggle(true);
+  if (key==='temple') G.sys.travel?.pick('at:-240.5,130');
+  if (key==='creator') G.sys.travel?.pick('at:-3400,1193');
 };
 ACT.goto = (arg) => openMenu(arg);
 ACT.villages = () => { closeMenu(); setTimeout(() => G.sys.village && G.sys.village.open(), 60); };      // src/village/

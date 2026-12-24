@@ -1131,3 +1131,7 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .signature.enter:not(.quiet)::after {content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 38%,#fff6 48%,transparent 55%);animation:sig-shine .68s both}
 @keyframes sig-in {0%{transform:translateX(var(--from))}14%,79%{transform:translateX(0)}100%{transform:translateX(var(--from));opacity:0}}
 @keyframes sig-shine {from{transform:translateX(-110%)}to{transform:translateX(110%)}}
+
+.explore-list { display:flex; flex-direction:column; gap:.65em; padding:.35em; }
+.explore-list .row { flex:none; }
+.explore-list .row small { white-space:normal; }

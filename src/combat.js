@@ -1357,10 +1357,10 @@ function deny(kind, reason) {
 
 /** Element a hero's physical hit carries right now (Kindle Rush style infusion). */
 function infusedElement(heroId, kind, element) {
-  if (element !== 'none') return element;
   if (kind !== 'normal' && kind !== 'charged' && kind !== 'plunge') return element;
   const inf = G.partyFx.infuse[heroId];
-  return inf && inf.t > 0 ? inf.element : element;
+  if (inf?.weapon) return inf.t>0 && heroRec(heroId).weapon===inf.weapon ? inf.element : element;
+  return element==='none' && inf && inf.t > 0 ? inf.element : element;
 }
 
 /** Unit aim vector from the hero's chest: at the target, a strike target, or along `yaw` following the slope. */
@@ -1513,7 +1513,7 @@ function startEffects(def, heroId, kind, yaw, tgt) {
     switch (e.kind) {
       case 'infuse': {
         const cur = G.partyFx.infuse[heroId];
-        if (cur) { cur.element = e.element; cur.t = e.dur; } else G.partyFx.infuse[heroId] = { element: e.element, t: e.dur };
+        if (cur) { delete cur.weapon; cur.element = e.element; cur.t = e.dur; } else G.partyFx.infuse[heroId] = { element: e.element, t: e.dur };
         fxKill(_infuseFx); _infuseFx = 0; _infuseFxHero = null;    // re-lit: tickParty spawns a fresh glow
         break;
       }
