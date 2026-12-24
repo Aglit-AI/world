@@ -1325,7 +1325,7 @@ export function rich(text) {
     const names = new Set();
     for (const set of [NPCS, HEROES, BOSSES, ITEMS, BIOMES]) for (const id in set) if (set[id].name) names.add(set[id].name);
     for (const w of WAYPOINTS) names.add(w.name);
-    names.add('Dwampville').add('Mount Halcyon').add('Skyloom').add('Windkite').add('Warden Hall');
+    names.add('Dwamptopia').add('Mount Halcyon').add('Skyloom').add('Windkite').add('Warden Hall');
     const list = [...names].filter((n) => n.length > 3).sort((a, b) => b.length - a.length).map((n) => esc(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     nameRe = new RegExp('(?<![\\w&])(' + list.join('|') + ')(?!\\w)', 'g');
   }
@@ -2185,7 +2185,7 @@ SCREENS.quests = { render() {
   }
   return '<div class="split"><div class="list scroll" data-scroll="ql"><h4>Main story</h4><div class="rows">' + (groups.main || '<div class="empty">—</div>') + '</div>' +
     '<h4>Side stories</h4><div class="rows">' + (groups.side || '<div class="empty">Folk around the island will have errands for a Warden.</div>') + '</div>' +
-    (cm ? '<h4>Today’s rounds</h4><div class="rows">' + cm + '</div><p class="fine">Collect your pay for finished rounds at the Warden Board in Dwampville.</p>' : '') + '</div>' +
+    (cm ? '<h4>Today’s rounds</h4><div class="rows">' + cm + '</div><p class="fine">Collect your pay for finished rounds at the Warden Board in Dwamptopia.</p>' : '') + '</div>' +
     '<div class="detail scroll" data-scroll="qd">' + (sel ? questDetail(sel) : '<div class="empty">No quests yet.</div>') + '</div></div>';
 } };
 ACT.qsel = (arg) => { menu.sel.quest = arg; renderMenuBody(false); };

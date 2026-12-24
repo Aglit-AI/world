@@ -153,7 +153,7 @@ D.wick_idle = { lines: [
 ] };
 D.wick_lore = { lines: [
   ['elder_wick', "Look up. See the patch with no stars, like a pane knocked out of a window? That is the Hollow."],
-  ['elder_wick', "Long ago the sky over Lumenreach cracked and a piece of it fell, temple and all. The Waydwamps were raised to prop up what was left."],
+  ['elder_wick', "Long ago the sky over Dwamptopia cracked and a piece of it fell, temple and all. The Waydwamps were raised to prop up what was left."],
   ['elder_wick', "So we keep them lit. It is not a glamorous job. It is only the one keeping the roof on."],
 ] };
 D.wick_idle_epilogue = { lines: [
@@ -592,9 +592,9 @@ export const QUESTS = {
   },
   sq_moths: {
     id: 'sq_moths', type: 'side', name: 'Biscuit and the Runaway Lampmoths', giver: 'juno', requires: { flag: 'windkite' }, offer: 'sq_moths_offer',
-    summary: "Three baby lampmoths have escaped. They will be sitting on something that glows, somewhere around Dwampville.",
+    summary: "Three baby lampmoths have escaped. They will be sitting on something that glows, somewhere around Dwamptopia.",
     steps: [
-      { text: 'Find the three lampmoths around Dwampville', objectives: [{ type: 'interact', target: 'moth_crumb' }, { type: 'interact', target: 'moth_dumpling' }, { type: 'interact', target: 'moth_flaps' }] },
+      { text: 'Find the three lampmoths around Dwamptopia', objectives: [{ type: 'interact', target: 'moth_crumb' }, { type: 'interact', target: 'moth_dumpling' }, { type: 'interact', target: 'moth_flaps' }] },
       { text: 'Return the lampmoths to Juno', objectives: [{ type: 'talk', npc: 'juno', dialogue: 'sq_moths_end' }] },
     ],
     rewards: { xp: 250, glint: 200, starseeds: 30, items: [['relic:lampwick_charm', 1]] },
@@ -811,7 +811,7 @@ export const TIPS = [
   'Frozen foes shatter under heavy hits: a charged attack, a plunge or an ultimate.',
   'Rain soaks everything, friend and foe. Rime freezes soaked enemies solid.',
   'Hollow Shards hum. If you can hear one, look up.',
-  'Offer Hollow Shards at the Skyloom in Dwampville to weave more stamina.',
+  'Offer Hollow Shards at the Skyloom in Dwamptopia to weave more stamina.',
   'Cooked food heals far more than raw ingredients. Pella\'s cookpot is always free to use.',
   'Starseeds are found in chests, quests and Warden rounds. They cannot be bought, only earned.',
   'Lit Waydwamps can be travelled between from the map (M).',

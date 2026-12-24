@@ -82,7 +82,7 @@ export function init() {
     entry('Nightfall Piper', 'Northhem · Dodge the giant bird’s falling stones.', {x:-794,z:-2860});
     entry('Ashhorn', 'Southhem · Sidestep the giant ram.', {x:1474,z:1820});
     entry('Gloomlily', 'Southhem · Strike the flower from behind.', {x:1566,z:1820});
-    entry('The Thirteenth Hour', 'Face Don Din Dondolo west of Dwampville. Dodge on the fourth beat.', { x: -119, z: 300 });
+    entry('The Thirteenth Hour', 'Face Don Din Dondolo west of Dwamptopia. Dodge on the fourth beat.', { x: -119, z: 300 });
     entry('The Beastwrit Slate', 'Choose a hunt after completing the first story quest.', HUNT_SLATE);
     entry('East Road Ambush', 'Look for Zean and the knitting needles.', { x: 126, z: 290 });
     entry('Meet Mikelex', 'Find the lantern robot at the end of Lamp Lane.', { x: -3, z: 347 });

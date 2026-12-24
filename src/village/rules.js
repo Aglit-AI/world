@@ -59,9 +59,9 @@ const arenas = [...Object.values(BOSSES).map((b) => [b.arena.x, b.arena.z, (b.ar
 export function placeProblem(x, z, others = []) {
   if (!Number.isFinite(x) || !Number.isFinite(z) || !inWorld(x, z, VIL.R + 6)) return 'Too close to the edge of the world.';
   if (heightAt(x, z) < 0.6) return 'Too wet here.';
-  if (flat(x, z, VILLAGE.x, VILLAGE.z) < 150) return 'Too close to Dwampville.';
+  if (flat(x, z, VILLAGE.x, VILLAGE.z) < 150) return 'Too close to Dwamptopia.';
   const pad = VIL.R + 8;
-  if (x > AREA.x0 - pad && x < AREA.x1 + pad && z > AREA.z0 - pad && z < AREA.z1 + pad) return 'Too close to Dwampville.';
+  if (x > AREA.x0 - pad && x < AREA.x1 + pad && z > AREA.z0 - pad && z < AREA.z1 + pad) return 'Too close to Dwamptopia.';
   if (x > HOME_LOT.x0 - pad && x < HOME_LOT.x1 + pad && z > HOME_LOT.z0 - pad && z < HOME_LOT.z1 + pad) return 'Too close to the home meadow.';
   for (const [ax, az, r] of arenas) if (flat(x, z, ax, az) < r) return 'A great monster fights here.';
   for (const c of CAMPS) if (flat(x, z, c.x, c.z) < c.r + VIL.R) return 'Monsters camp too close.';

@@ -13,7 +13,7 @@ function place(side) {
   };
 }
 
-const church = 'the choir at the Church of the Kept Light, north of Dwampville';
+const church = 'the choir at the Church of the Kept Light, north of Dwamptopia';
 export const CHOIR = [{
   ...place(-1), id: 'dave', name: 'Dave', title: 'Bard · Church Bass',
   first: ['Dave. I sing the low part. Put a hand on that bench when I get to the last note.', 'Feel it? That is how I knew my granddad was singing, even after I grew too tall to sit on his knee.'],

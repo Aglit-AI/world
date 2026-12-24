@@ -4,7 +4,7 @@
 // -----------------------------------------------------------------------------
 // Waylamps (teleport waypoints). start:true = lit in a new game.
 export const WAYPOINTS = [
-  {id: "wl_village", name: "Dwampville Waydwamp", x: -10, z: 248, biome: "meadow", start: true},
+  {id: "wl_village", name: "Dwamptopia Waydwamp", x: -10, z: 248, biome: "meadow", start: true},
   {id: "wl_meadow", name: "Windmill Rise Waydwamp", x: 90.4, z: 187, biome: "meadow"},
   {id: "wl_lake", name: "Mirror Lake Waydwamp", x: -211.6, z: 268.2, biome: "meadow"},
   {id: "wl_ridge", name: "Pinecrown Gate Waydwamp", x: -232, z: 122, biome: "highlands"},
