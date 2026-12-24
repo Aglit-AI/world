@@ -7,6 +7,7 @@
 // Low segment counts on purpose: these are seen often and from afar.
 // =============================================================================
 import * as THREE from 'three';
+import { realmRig } from './realm-art.js';
 import { twinRig, twinNests } from './twins-art.js';
 import { toonMat, glowMat, addOutline, part, mergeGeometries } from '../toon.js';
 
@@ -67,198 +68,124 @@ const giants = {
 function giant(root,id) {
   const [hide,trim,energy]=giants[id], add=kit(root,0.047);
   const dark=toonMat(hide), bright=toonMat(trim), bone=toonMat('#fff1cb'), gem=glow(energy,energy,0.65);
-  const stone=id==='basaltgolem', shark=id==='megalodon', wool=id==='mammoth';
-  const ghost=id==='ferryman'||id==='reaper'||id==='lich', dragon=!stone&&!shark&&!wool&&!ghost;
-  const base=shark?3.15:wool?4.7:4.5, body=group(root,0,base,0);
-  const head=group(body,0,shark?0:wool?1.15:dragon?2.42:2.6,shark?3.6:wool?2.55:dragon?2.2:0.3);
-  const weak=group(body,0,shark?-0.52:wool?0.2:0.55,shark?5.95:wool?4.23:dragon?2.13:1.66);
+  if (!['pyredrake','rimewing','stormcoil'].includes(id)) return realmRig(root,id,giants[id],gem);
+  const base=4.5, body=group(root,0,base,0);
+  const head=group(body,0,2.42,2.2);
+  const weak=group(body,0,.55,3.46);
   const tell=group(weak,0,0,0);
   const chunk=(p,m,x,y,z,w,h,d)=>{ const b=add(new THREE.DodecahedronGeometry(1),m,x,y,z,p); b.scale.set(w,h,d); return b; };
   const spike=(p,m,x,y,z,r,h)=>add(new THREE.ConeGeometry(r,h,6),m,x,y,z,p);
-  const legs=[], arms=[], fans=[], wrists=[];
-  const gaze=dragon ? group(head,0,.33,0) : null;
-  let jaw, tail, trunk;
+  const legs=[], fans=[], wrists=[];
+  const gaze=group(head,0,.33,0);
   add(new THREE.OctahedronGeometry(0.77),gem,0,0,0,tell);
-  if (dragon || shark) {
-    chunk(body,dark,0,0,0,shark?2.3:2.1,shark?1.95:2.46,shark?5.9:3.5);
-    chunk(body,bright,0,-0.89,0.3,1.82,1.4,shark?5:2.58);
-    if (dragon) {
-      chunk(body,dark,0,1.48,1.68,1.31,2.25,1.32).rotation.x=.5;
-      weak.position.z=3.46;
-      // Overlap the throat plates behind the jaw, leaving the weak point clear.
-      for(let j=0;j<4;j++) {
-        const plate=chunk(body,j===0?bone:bright,0,1.94-j*.44,3.23-j*.044,.69+j*.12,.48,.26);
-        plate.rotation.x=.29;
-      }
-      for(const side of [-1,1]) for(let j=0;j<3;j++) {
-        const barb=spike(body,j===0?gem:bright,side*(1.06+j*.23),1.58-j*.46,2.35,.31,1.38);
-        barb.rotation.z=-side*(1.02+j*.14); barb.rotation.x=-.36;
-      }
-    }
-    chunk(head,dark,0,0,0.55,shark?2.06:1.38,1.33,shark?2.72:1.53);
-    chunk(head,bright,0,-0.2,1.74,shark?1.57:1,0.61,1.26);
-    jaw=group(head,0,-0.72,0.2);
-    chunk(jaw,bright,0,-0.22,1.28,shark?1.7:1.13,0.45,1.69);
-    for(let j=-3;j<=3;j++) {
-      const x=j*(shark?0.38:0.27), z=2.63-Math.abs(j)*0.18;
-      spike(head,bone,x,-0.77,z,0.16,0.59).rotation.x=Math.PI;
-      spike(jaw,bone,x,0.16,z-0.23,0.13,0.49);
-    }
-    tail=group(body,0,0,-2.28);
-    spike(tail,dark,0,0,-2.26,1.54,6.7).rotation.x=-Math.PI/2;
-    for(let i=0;i<5;i++) spike(tail,bright,0,1.19-i*0.14,-i*1.09,0.53,1.34).rotation.x=-0.44;
-    if (shark) {
-      spike(body,dark,0,2.26,-0.25,1.09,3.33).rotation.x=-0.51;
-      for(const s of [-1,1]) spike(tail,bright,0,1.03*s,-5.15,0.78,3.46).rotation.x=s===1?-0.53:Math.PI+0.53;
-    }
-    for(const s of [-1,1]) {
-      if (shark) chunk(head,gem,s*1.42,0.26,1.47,0.27,0.23,0.36);
-      else {
-        // One shared eyelid pivot keeps the pupil, iris and catchlight in register.
-        const eye=(mat,x,y,z,w,h,d)=>{
-          const m=add(new THREE.SphereGeometry(1,10,7),mat,x*s,y,z,gaze);
-          m.scale.set(w,h,d); m.rotation.set(0,s*.54,s*.18,'YXZ');
-          m.userData.ink=0;
-        };
-        eye(INK,.91,0,1.56,.53,.39,.24);
-        eye(gem,.99,0,1.69,.415,.31,.17);
-        eye(INK,1.04,0,1.81,.116,.278,.075);
-        eye(LIGHT,1.04-s*.115,.134,1.89+s*.056,.085,.085,.045);
-        chunk(head,bright,.96*s,.73,1.46,.67,.145,.25).rotation.set(0,s*.52,s*.28,'YXZ');
-        chunk(head,INK,s*.39,.11,2.64,.137,.074,.16).rotation.x=.58;
-        // Rimewing has a swept crystal ruff and a forked ice-plume tail.
-        if (id==='rimewing') {
-          for(let j=0;j<4;j++) {
-            const plume=add(new THREE.OctahedronGeometry(1),j%2?bright:gem,s*1.4,.44-j*.38,.13,head);
-            plume.scale.set(.28,.33,1.46-.15*j);
-            plume.rotation.set(.46-j*.29,-s*(.47+.05*j),0,'YXZ');
-          }
-          const tip=add(new THREE.OctahedronGeometry(1),bright,.38*s,.16,-5.55,tail);
-          tip.scale.set(.43,.22,1.71); tip.rotation.y=-s*.29;
-        }
-      }
-      const fan=group(body,1.27*s,shark?-0.45:1.22,0.12);
-      fans.push(fan);
-      if (shark) {
-        spike(fan,dark,1.58*s,0,-0.9,1.16,5).rotation.set(0,s*0.48,-s*1.57,'YXZ');
-        for(let i=0;i<3;i++) chunk(body,INK,2.09*s,0.13,1.13+i*0.42,0.16,0.79,0.13);
-      } else {
-        // Shoulder, elbow and wrist carry a fan of overlapping, keeled
-        // flight feathers. Weld the facets into the wrist rather than animating
-        // every barb individually, so a larger wingspan needs no extra draws.
-        const frost=id==='rimewing', storm=id==='stormcoil';
-        const wrist=group(fan,3.29*s,.6,.36);
-        wrists.push(wrist);
-        chunk(fan,dark,1.59*s,.26,.22,2.04,.52,.7).rotation.z=s*.18;
-        chunk(fan,bright,2.68*s,.6,.44,1.13,.36,.54).rotation.z=s*.25;
-        for(let j=0;j<4;j++){
-          const vane=add(new THREE.OctahedronGeometry(1),j%2?bright:dark,s*(.74+j*.72),.19+j*.13,-1.28,fan);
-          vane.scale.set(.82,.32,2.46+j*.22); vane.rotation.y=-s*.13;
-        }
-        const blades=frost?8:storm?6:7;
-        for(let i=0;i<blades;i++) {
-          const f=i/(blades-1), angle=-.33+1.93*f;
-          const len=6.65-2.15*f+(storm && i%2 ? -1.02 : 0);
-          const dx=s*Math.cos(angle), dz=-Math.sin(angle);
-          const feather=(mat,t,y,w,h,l)=>{
-            const vane=add(new THREE.OctahedronGeometry(1),mat,dx*len*t,y,dz*len*t,wrist);
-            vane.scale.set(w,h,l); vane.rotation.y=Math.atan2(dx,dz);
-          };
-          feather(i%2 && !frost?bright:dark,.43,-.058*i,1.36,.29,len*.53);
-          feather(frost?bright:gem,.56,.16-.058*i,.84,.19,len*.5);
-          feather(gem,.46,.33-.058*i,.115,.08,len*.45);
-        }
-        spike(wrist,bone,.16*s,.51,.33,.32,1.52).rotation.x=.55;
-        const horns=id==='stormcoil'?3:id==='rimewing'?2:1;
-        for(let i=0;i<horns;i++) spike(head,i===0?bone:gem,s*(0.83+i*.29),1.13-i*.32,-.49,0.39,2.33).rotation.set(-.59,0,-s*.34);
-      }
-    }
-  } else if (wool) {
-    chunk(body,dark,0,0,0,3.2,3.2,4);
-    chunk(head,bright,0,0,0,2.34,2.38,2.1);
-    trunk=group(head,0,-0.1,1.86);
-    chunk(trunk,dark,0,-1.87,0,0.67,2.54,0.67);
-    chunk(trunk,bright,0,-3.8,0.58,0.58,0.63,1.26).rotation.x=0.34;
-    for(const s of [-1,1]){
-      chunk(head,dark,s*2.12,0,0.08,1.29,1.88,0.56);
-      chunk(head,INK,s*1.06,0.37,1.76,0.21,0.29,0.21);
-      const tusk=new THREE.CatmullRomCurve3([[s,-.62,1],[s*1.79,-1.75,2.6],[s*2.4,-1.35,3.72],[s*2.47,.3,4.2]].map(v=>new THREE.Vector3(...v)));
-      add(new THREE.TubeGeometry(tusk,10,.32,6),bone,0,0,0,head);
-      spike(head,bone,s*2.47,.78,4.2,.32,1.03);
-      for(let i=0;i<5;i++) spike(body,i%2?bright:dark,2.3*s,-.85,2.3-i*1.14,.92,3).rotation.x=Math.PI;
-    }
-    weak.position.set(0,2.13,4.15);
-  } else {
-    chunk(body,dark,0,0,0,stone?3.25:2.12,2.56,2.02);
-    chunk(head,dark,0,0,0,1.63,1.61,1.56);
-    chunk(head,ghost?INK:bright,0,-0.12,.84,1.24,1.02,.92);
-    if(ghost) {
-      add(C(1.13,2.48,4.41),dark,0,-1.6,0,body);
-      if(id==='ferryman') {
-        add(new THREE.TorusGeometry(2.42,.095,6,32),gem,0,.45,-.87,head);
-        for(let i=-4;i<=4;i++){
-          const a=i*.395;
-          spike(head,i%2?bright:bone,Math.sin(a)*2.44,.45+Math.cos(a)*2.44,-.87,.19,i%2?1:1.7).rotation.z=-a;
-        }
-        for(const s of [-1,1]) {
-          spike(head,bright,s*1.03,1.5,.41,.39,2.39).rotation.z=-s*.48;
-          for(let i=0;i<4;i++) chunk(body,i===3?gem:bright,s*(1.73-i*.4),1.72-i*.34,1.35+i*.23,.31,.34,.18);
-        }
-      }
-      if(id==='lich') for(let i=-2;i<=2;i++) spike(head,bone,i*.56,1.3,.55,.33,2.36-Math.abs(i)*.41);
-    } else weak.position.z=2.1;
-    for(const s of [-1,1]){
-      chunk(head,gem,s*.49,.11,1.68,.37,.16,.19).rotation.z=s*.19;
-      const arm=group(body,s*(stone?3.05:1.9),1,0); arms.push(arm);
-      chunk(arm,bright,0,0,0,1.25,1.24,1.39);
-      chunk(arm,dark,0,-1.64,0,.91,1.71,.94);
-      chunk(arm,bright,0,-3.1,.42,stone?1.42:.81,1.41,1.19);
-      if(stone) for(let i=0;i<3;i++) spike(arm,gem,s*i*.51,1.02,0,.38,1.49).rotation.z=-s*.46;
-      if(ghost&&s===1) {
-        add(C(.13,.16,7),bright,.72,-.74,1.57,arm);
-        if(id==='ferryman') {
-          chunk(arm,bright,.72,3.9,1.57,.98,2.1,.34);
-          chunk(arm,gem,.72,3.95,1.86,.23,1.56,.08);
-          add(new THREE.TorusGeometry(.61,.12,5,16),bone,.72,-3.93,1.57,arm);
-        } else if(id==='reaper') add(new THREE.TorusGeometry(3.5,.32,4,14,1.82),bone,-.38,-.66,1.57,arm).rotation.z=-.07;
-        else chunk(arm,gem,.72,2.74,1.57,.62,.86,.62);
-      }
-    }
+  chunk(body,dark,0,0,0,2.1,2.46,3.5);
+  chunk(body,bright,0,-0.89,0.3,1.82,1.4,2.58);
+  chunk(body,dark,0,1.48,1.68,1.31,2.25,1.32).rotation.x=.5;
+  // Overlap the throat plates behind the jaw, leaving the weak point clear.
+  for(let j=0;j<4;j++) {
+    const plate=chunk(body,j===0?bone:bright,0,1.94-j*.44,3.23-j*.044,.69+j*.12,.48,.26);
+    plate.rotation.x=.29;
   }
-  if(!shark&&!ghost) for(const z of stone?[0]:[1.47,-1.55]) for(const s of [-1,1]){
-    const leg=group(root,s*(wool?1.61:1.23),3.77,z); legs.push(leg);
+  for(const side of [-1,1]) for(let j=0;j<3;j++) {
+    const barb=spike(body,j===0?gem:bright,side*(1.06+j*.23),1.58-j*.46,2.35,.31,1.38);
+    barb.rotation.z=-side*(1.02+j*.14); barb.rotation.x=-.36;
+  }
+  chunk(head,dark,0,0,0.55,1.38,1.33,1.53);
+  chunk(head,bright,0,-0.2,1.74,1,0.61,1.26);
+  const jaw=group(head,0,-0.72,0.2);
+  chunk(jaw,bright,0,-0.22,1.28,1.13,0.45,1.69);
+  for(let j=-3;j<=3;j++) {
+    const x=j*.27, z=2.63-Math.abs(j)*0.18;
+    spike(head,bone,x,-0.77,z,0.16,0.59).rotation.x=Math.PI;
+    spike(jaw,bone,x,0.16,z-0.23,0.13,0.49);
+  }
+  const tail=group(body,0,0,-2.28);
+  spike(tail,dark,0,0,-2.26,1.54,6.7).rotation.x=-Math.PI/2;
+  for(let i=0;i<5;i++) spike(tail,bright,0,1.19-i*0.14,-i*1.09,0.53,1.34).rotation.x=-0.44;
+  for(const s of [-1,1]) {
+    // One shared eyelid pivot keeps the pupil, iris and catchlight in register.
+    const eye=(mat,x,y,z,w,h,d)=>{
+      const m=add(new THREE.SphereGeometry(1,10,7),mat,x*s,y,z,gaze);
+      m.scale.set(w,h,d); m.rotation.set(0,s*.54,s*.18,'YXZ');
+      m.userData.ink=0;
+    };
+    eye(INK,.91,0,1.56,.53,.39,.24);
+    eye(gem,.99,0,1.69,.415,.31,.17);
+    eye(INK,1.04,0,1.81,.116,.278,.075);
+    eye(LIGHT,1.04-s*.115,.134,1.89+s*.056,.085,.085,.045);
+    chunk(head,bright,.96*s,.73,1.46,.67,.145,.25).rotation.set(0,s*.52,s*.28,'YXZ');
+    chunk(head,INK,s*.39,.11,2.64,.137,.074,.16).rotation.x=.58;
+    // Rimewing has a swept crystal ruff and a forked ice-plume tail.
+    if (id==='rimewing') {
+      for(let j=0;j<4;j++) {
+        const plume=add(new THREE.OctahedronGeometry(1),j%2?bright:gem,s*1.4,.44-j*.38,.13,head);
+        plume.scale.set(.28,.33,1.46-.15*j);
+        plume.rotation.set(.46-j*.29,-s*(.47+.05*j),0,'YXZ');
+      }
+      const tip=add(new THREE.OctahedronGeometry(1),bright,.38*s,.16,-5.55,tail);
+      tip.scale.set(.43,.22,1.71); tip.rotation.y=-s*.29;
+    }
+    const fan=group(body,1.27*s,1.22,0.12);
+    fans.push(fan);
+    // Shoulder, elbow and wrist carry a fan of overlapping, keeled
+    // flight feathers. Weld the facets into the wrist rather than animating
+    // every barb individually, so a larger wingspan needs no extra draws.
+    const frost=id==='rimewing', storm=id==='stormcoil';
+    const wrist=group(fan,3.29*s,.6,.36);
+    wrists.push(wrist);
+    chunk(fan,dark,1.59*s,.26,.22,2.04,.52,.7).rotation.z=s*.18;
+    chunk(fan,bright,2.68*s,.6,.44,1.13,.36,.54).rotation.z=s*.25;
+    for(let j=0;j<4;j++){
+      const vane=add(new THREE.OctahedronGeometry(1),j%2?bright:dark,s*(.74+j*.72),.19+j*.13,-1.28,fan);
+      vane.scale.set(.82,.32,2.46+j*.22); vane.rotation.y=-s*.13;
+    }
+    const blades=frost?8:storm?6:7;
+    for(let i=0;i<blades;i++) {
+      const f=i/(blades-1), angle=-.33+1.93*f;
+      const len=6.65-2.15*f+(storm && i%2 ? -1.02 : 0);
+      const dx=s*Math.cos(angle), dz=-Math.sin(angle);
+      const feather=(mat,t,y,w,h,l)=>{
+        const vane=add(new THREE.OctahedronGeometry(1),mat,dx*len*t,y,dz*len*t,wrist);
+        vane.scale.set(w,h,l); vane.rotation.y=Math.atan2(dx,dz);
+      };
+      feather(i%2 && !frost?bright:dark,.43,-.058*i,1.36,.29,len*.53);
+      feather(frost?bright:gem,.56,.16-.058*i,.84,.19,len*.5);
+      feather(gem,.46,.33-.058*i,.115,.08,len*.45);
+    }
+    spike(wrist,bone,.16*s,.51,.33,.32,1.52).rotation.x=.55;
+    const horns=id==='stormcoil'?3:id==='rimewing'?2:1;
+    for(let i=0;i<horns;i++) spike(head,i===0?bone:gem,s*(0.83+i*.29),1.13-i*.32,-.49,0.39,2.33).rotation.set(-.59,0,-s*.34);
+  }
+  for(const z of [1.47,-1.55]) for(const s of [-1,1]){
+    const leg=group(root,s*1.23,3.77,z); legs.push(leg);
     chunk(leg,dark,0,-1.37,0,1.01,2.04,1);
     chunk(leg,bright,0,-3.03,0.19,1.04,.86,1.34);
-    if(dragon) for(let i=-1;i<=1;i++) spike(leg,bone,.46*i,-3.41,1.25,.26,1.11).rotation.x=Math.PI/2;
+    for(let i=-1;i<=1;i++) spike(leg,bone,.46*i,-3.41,1.25,.26,1.11).rotation.x=Math.PI/2;
   }
   let strain=0, slump=0;
   function dragonPose({dt,phase=0,down=false,windup=0,time=0}) {
     const k=1-Math.exp(-dt*10);
     strain+=(windup-strain)*k; slump+=((down?1:0)-slump)*k;
     const beat=Math.sin(time*(2.2+phase*.36)), sway=Math.sin(time*2.7);
-    body.position.y=base+beat*(ghost||shark ? .31 : .09)-.64*slump;
+    body.position.y=base+beat*.09-.64*slump;
     body.rotation.x=.34*slump-.14*strain;
-    if(jaw) jaw.rotation.x=.09+.46*strain+.046*beat;
-    if(tail) tail.rotation.y=sway*(shark ? .45 : .23);
-    if(trunk) trunk.rotation.set(-.76*strain,0,.17*beat);
-    if (gaze) {
-      const blink=Math.min(1,Math.abs(time%4.67-3.2)/.104);
-      gaze.scale.y=(.08+.92*blink)*(1-.31*strain-.67*slump);
-      const cycle=time*(2.2+phase*.36), lag=Math.sin(cycle-.68);
-      const open=.29+phase*.13+strain*.43;
-      for(let i=0;i<2;i++) {
-        const sign=i?1:-1;
-        fans[i].rotation.set(.09*lag,sign*(.37-.24*open+.22*slump),
-          sign*(.49+beat*open+.29*strain-.62*slump),'YXZ');
-        wrists[i].rotation.set(.09*beat,sign*(.71-.64*open+.19*lag+.42*slump),
-          sign*(-.28+.29*lag-.19*strain+.11*slump),'YXZ');
-      }
-      tail.rotation.x=-.14+.08*Math.sin(cycle-.98);
-    } else if(shark) for(let i=0;i<fans.length;i++) fans[i].rotation.z=(i?1:-1)*(-.23+beat*.17);
-    for(let i=0;i<arms.length;i++) arms[i].rotation.set(-.19-strain*1.91+.13*beat,0,(i?1:-1)*(.23+.24*strain));
+    jaw.rotation.x=.09+.46*strain+.046*beat;
+    tail.rotation.y=sway*.23;
+    const blink=Math.min(1,Math.abs(time%4.67-3.2)/.104);
+    gaze.scale.y=(.08+.92*blink)*(1-.31*strain-.67*slump);
+    const cycle=time*(2.2+phase*.36), lag=Math.sin(cycle-.68);
+    const open=.29+phase*.13+strain*.43;
+    for(let i=0;i<2;i++) {
+      const sign=i?1:-1;
+      fans[i].rotation.set(.09*lag,sign*(.37-.24*open+.22*slump),
+        sign*(.49+beat*open+.29*strain-.62*slump),'YXZ');
+      wrists[i].rotation.set(.09*beat,sign*(.71-.64*open+.19*lag+.42*slump),
+        sign*(-.28+.29*lag-.19*strain+.11*slump),'YXZ');
+    }
+    tail.rotation.x=-.14+.08*Math.sin(cycle-.98);
   }
   // The distant LOD skips animation, so start in a relaxed pose.
-  if (dragon) dragonPose({dt:0});
+  dragonPose({dt:0});
   return {body,head,legs,weak,tell,tellMat:gem,dragonPose};
 }
 
@@ -287,6 +214,12 @@ const BUILD = {
     for(const side of [-1,1]) {
       add(S(0.24),light,side*0.47,-0.04,1.36,head).scale.set(0.75,1.62,0.46);
       add(C(0.42,0.5,0.38),gold,side*1.31,0.02,-0.12,head).rotation.z=Math.PI/2;
+      // Gold brow and sapphire temple guards frame the eyes at long range.
+      const brow=box(head,blue,side*.58,.59,1.11,1.06,.17,.26);
+      brow.rotation.set(0,side*.35,side*.23,'YXZ');
+      plate(head,gold,side*.92,-.43,.97,.27,.55,.21);
+      plate(head,light,side*.92,-.39,1.11,.11,.29,.11);
+      add(S(.074),LIGHT,side*.47-.045,.095,1.469,head);
       const fin=group(head,side*1.31,0.21,-0.12);
       add(K(0.22,1.42),white,0,0.66,0,fin);
       fins.push(fin);
@@ -308,6 +241,10 @@ const BUILD = {
       add(C(0.56,0.43,1.94),navy,0,-0.9,0,arm);
       plate(shoulder,white,side*0.2,0,0,1.28,1.04,1.1);
       plate(shoulder,blue,side*0.41,0.08,0,1.18,0.69,1.17);
+      for(let i=0;i<3;i++) {
+        box(leg,steel,0,-3.39,.34+i*.28,.91,.13,.11);
+        box(shoulder,gold,side*(.72+i*.16),.28-i*.19,.74-i*.06,.15,.51,.16).rotation.z=-side*.48;
+      }
       box(shoulder,light,side*0.41,0.1,1.06,0.78,0.13,0.14);
       add(S(0.52),steel,0,0,0,elbow);
       add(C(0.56,0.91,1.52),blue,0,-0.91,0,elbow);
@@ -319,6 +256,9 @@ const BUILD = {
       for(let i=0;i<5;i++) {
         const r=6.8-i*0.66, a=0.85-i*0.35;
         const blade=group(sail,0,0,-0.18*i); blade.rotation.z=side*a;
+        // Keep each solar blade on the existing sail pivot for collapse.
+        plate(blade,gold,side*r*.81,0,0,r*.27,.39,.17);
+        plate(blade,white,side*r*.53,.29,0,r*.43,.21,.19);
         plate(blade,blue,side*r/2,0,0,r/2,0.57,0.3);
         plate(blade,light,side*r*0.57,0,0.19,r*0.49,0.26,0.23);
       }
@@ -328,6 +268,10 @@ const BUILD = {
     box(tell,navy,0,-0.12,0.38,0.47,0.11,0.1);
     const halo=group(body,0,5.69,-0.35);
     add(new THREE.TorusGeometry(1.68,0.059,5,36),gold,0,0,0,halo).rotation.x=Math.PI/2;
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6;
+      plate(halo,i%3===0?light:gold,1.68*Math.sin(a),0,1.68*Math.cos(a),.119,i%3===0?.41:.16,.117);
+    }
     for(let i=0;i<3;i++) {
       const ring=group(root,0,0,0); rings.push(ring);
       add(new THREE.TorusGeometry(1,0.013,4,48),light,0,0,0,ring).rotation.x=Math.PI/2;
@@ -346,7 +290,7 @@ const BUILD = {
       const pulse=Math.sin(time*3), flare=Math.sin(rise*Math.PI);
       body.position.y=4.3+lift*0.14*pulse-collapse*0.45;
       body.rotation.x=0.53*collapse-0.12*charge-0.15*flare;
-      halo.position.y=5.62+lift*0.39+0.09*pulse; halo.rotation.z=pulse*0.11;
+      halo.position.y=5.62+lift*0.39+0.09*pulse; halo.rotation.z=pulse*0.11; halo.rotation.y=time*.37;
       halo.scale.setScalar(0.8+0.29*shell+0.46*flare);
       light.emissiveIntensity=0.45+0.38*lift+1.2*charge+flare;
       for(let i=0;i<2;i++) {

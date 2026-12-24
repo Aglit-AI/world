@@ -44,8 +44,7 @@ async function readStatus(near) {
   } catch { live.ok = live.starting = false; }
 }
 /** Is a live answer from them worth asking for? */
-import { account } from '../account.js';
-const answers = (id) => account.state === 'in' && (live.ok || live.starting) && live.who.includes(heroOf(id));
+const answers = (id) => (live.ok || live.starting) && live.who.includes(heroOf(id));
 /** Who the running dialogue is with: somebody of G.npcs, or a guest. Nobody for a voice from nowhere. */
 function person() {
   const d = G.dialogue; if (!d.active) return null;
@@ -209,9 +208,10 @@ function begin() {
   if (talk || !answers(who)) return Promise.resolve();
   if (opening && opening.who === who) return opening.done;
   const me = opening = { who, done: null }, here = () => npc && who === me.who && opening === me;
-  me.done = post('open', { who }).then((o) => (o.ok ? o.json() : {})).catch(() => ({})).then((o) => {
+  me.done = post('open', { who: heroOf(who) }, { signal: AbortSignal.timeout(10000) }).then(o => o.ok ? o.json() : { status: o.status }).catch(() => ({ status: 0 })).then((o) => {
     if (o.talk) { if (here()) talk = o.talk; else post('end', { talk: o.talk }).catch(() => {}); }
     if (opening === me) opening = null;
+    return o.status;
   });
   return me.done;
 }
@@ -235,11 +235,15 @@ async function say(raw) {
   else try {
     end = 'error';
     for (let again = 0; again < 2; again++) {
-      if (!talk) await begin(); if (!here()) return;
+      const status = !talk && await begin();
+      if (!here()) return;
+      if (status === 403) { end = 'denied'; break; }
+      if (status === 429 || status === 503) { end = 'busy'; break; }
       if (!talk) { if (again) break; await new Promise((ok) => setTimeout(ok, 400)); if (!here()) return; continue; }
       let r; try { r = await post('say', { talk, text, now: now() }, { signal: ctl.signal }); } catch (err) { if (again || ctl.signal.aborted) throw err; await new Promise((ok) => setTimeout(ok, 400)); if (!here()) return; continue; }      // the line broke: once more
       if (r.status === 404 && !again) { talk = ''; continue; }              // the server forgot us (a restart, or a long silence): start over once
-      if (r.status === 429) end = 'busy';
+      if (r.status === 429 || r.status === 503) end = 'busy';
+      if (r.status === 403) end = 'denied';
       if (r.ok && r.body) end = await receive(r.body, here);
       break;
     }
@@ -252,6 +256,14 @@ async function say(raw) {
     written(scripted ? 'scripted' : end === 'refused' ? 'off' : end === 'busy' ? 'busy' : 'lost', text);
   }
   else mark('live reply', true);
+  if (end === 'refused') mark('Try a different question about the game.');
+  else if (end === 'denied') mark('This server blocked live replies. Try opening the game directly.');
+  else if (!scripted && end === 'none') {
+    if (live.starting) mark('The local model is starting. Try again shortly.');
+    else if (live.none) mark('This server has no live reply service.');
+    else if (live.ok && !answers(who)) mark('This character has written replies only.');
+    else mark('The local model is unavailable. You can use the suggested questions.');
+  } else if (end === 'error') mark('The reply didn’t arrive. Please try again.');
   if (G.intent.device === 'kbm') el.input.focus({ preventScroll: true });
 }
 async function receive(body, here) {

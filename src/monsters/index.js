@@ -1,3 +1,4 @@
+import { dressBoss } from './mantles.js';
 import { requirement, damageRoute } from './requirements.js';
 import { weaponTypeOf } from '../arms.js';
 // =============================================================================
@@ -85,7 +86,7 @@ function create(k, i) {
   const a = (i / Math.max(1, k.count)) * Math.PI * 2, r = k.count > 1 ? 2.5 + i : 0;
   const M = {
     k, def: DEFS[k.id], idx: i, ox: Math.cos(a) * r, oz: Math.sin(a) * r, x: 0, z: 0, yaw: 0, wx: 0, wz: 0,
-    rig: build(k.base || k.id), e: null, phase: 'calm', act: 'graze', t: 0, actT: 0, move: null, tx: 0, tz: 0, spots: [],
+    rig: dressBoss(build(k.base || k.id), k.id), e: null, phase: 'calm', act: 'graze', t: 0, actT: 0, move: null, tx: 0, tz: 0, spots: [],
     weakHp: 0, weakMax: 0, broke: false, perfect: 0, helped: false, helpers: 0, gone: false, diedAt: 0, deadT: 0,
     breath: Math.random() * 10, moved: 0, foe: null, fx: 0, S: null, far: null, seq: 0, seenSeq: -1, told: '',
   };
@@ -713,6 +714,10 @@ function pose(M, dt, pd) {
   M.breath += dt * (walking ? 9 : M.act === 'sleep' ? 1 : 2.5);
   const m = M.move && k.moves[M.move];
   const w = M.phase === 'windup' && m ? Math.min(1, M.t / m.windup) : 0;
+  if (rig.mantlePose) {
+    const strike = M.phase === 'active' && m ? Math.sin(Math.PI*Math.min(1,M.t/Math.max(.01,m.active || .2))) : 0;
+    rig.mantlePose(dt,G.time.now,w,M.stage||0,strike,M.phase==='stagger');
+  }
   if (rig.dragonPose) rig.dragonPose({dt,phase:M.stage||0,down:M.phase==='stagger',windup:w,time:G.time.now});
   if (rig.creatorPose) rig.creatorPose({dt,phase:M.stage||0,armored:armored(M),down:M.phase==='stagger',windup:w,time:G.time.now});
   if (rig.bat) {

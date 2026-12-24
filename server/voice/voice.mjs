@@ -22,9 +22,10 @@ export const LIMITS = {
   reply: 420, tokens: 110,                      // longest reply
   waitMs: 60000, firstMs: 60000, totalMs: 80000,   // in the queue · until the first words (seconds usually; 40 when a busy Mac has to load the model again) · until the last
   line: 8, lineEach: 3,                         // questions waiting at once, in all and per address
-  perMinute: 8, perHour: 90, allPerMinute: 20, allPerHour: 500,   // questions per address, and answers of the model for everybody together
+  // On-device replies have no time-based quotas. Bound only concurrent work and retained conversations.
+  perMinute: Infinity, perHour: Infinity, allPerMinute: Infinity, allPerHour: Infinity,
   perNetwork: 3,                                // a wider network (an IPv6 /48, addr.mjs netKey) may ask and open this many times what one address may
-  opensPerMinute: 10, opensPerHour: 120,        // new conversations per address: one address must not push everybody else's talks out of memory
+  opensPerMinute: Infinity, opensPerHour: Infinity,
   talksEach: 12,                                // conversations one address has open at once; a further one replaces its own oldest, never somebody else's
   keys: 20000,                                  // addresses one counter remembers at once; past it an address it does not know waits
   misses: 2, restMs: 30000,                     // so many failures in a row: no live replies, until the model answers a trial question; one trial in this time
@@ -59,9 +60,10 @@ function shorten(t) {
 function meter() {
   const seen = new Map(); let swept = 0;
   const recent = (key, now) => (seen.get(key) || []).filter((t) => now - t < 3600000);
-  const full = (key, minute, hour) => { const now = Date.now(), list = recent(key, now); return list.length >= hour || list.filter((t) => now - t < 60000).length >= minute; };
+  const full = (key, minute, hour) => { if (minute === Infinity && hour === Infinity) return false; const now = Date.now(), list = recent(key, now); return list.length >= hour || list.filter((t) => now - t < 60000).length >= minute; };
   const add = (key) => { const now = Date.now(), list = recent(key, now); list.push(now); seen.set(key, list); };
   return { full, add, over(key, minute, hour) {
+    if (minute === Infinity && hour === Infinity) return false;
     const now = Date.now();
     if (seen.size > 2000 && now - swept > 10000) { swept = now; for (const [k, l] of seen) if (now - l[l.length - 1] > 3600000) seen.delete(k); }      // not on every call: the walk is the dear part
     if (full(key, minute, hour) || (seen.size >= LIMITS.keys && !seen.has(key))) return true;
@@ -79,7 +81,7 @@ export function attach(target, opts = {}) {
   const engine = opts.engine, talks = new Map(), people = meter(), all = meter(), opens = meter(), nets = meter(), netOpens = meter();
   /** Too much from this address or its wider network? Counts the question. What everybody shares is counted later, when the model really starts (spend). */
   const tooMuch = (key, model = true) => { const net = netKey(key); return people.over(key, LIMITS.perMinute, LIMITS.perHour) || (!!net && nets.over(net, LIMITS.perMinute * LIMITS.perNetwork, LIMITS.perHour * LIMITS.perNetwork)) || (model && all.full('all', LIMITS.allPerMinute, LIMITS.allPerHour)); };
-  const spend = () => all.add('all');
+  const spend = () => { if (Number.isFinite(LIMITS.allPerMinute) || Number.isFinite(LIMITS.allPerHour)) all.add('all'); };
   let misses = 0, down = '', tryAt = 0, last = null;      // failures in a row · why there are no live replies · when to try again · the last failure { at, why }
   const status = () => { const s = engine.status(); if (down && s.live) trial(); return down && s.live ? { live: false, why: 'the model does not answer right now' } : s; };
   /** The model answered, if only with a refusal: all is well again. */
@@ -195,8 +197,10 @@ export function attach(target, opts = {}) {
       if (!ours(req, !get)) { req.resume(); return json(res, 403, { error: 'Open the game from this server.' }); }
       if (get) { await engine.refresh?.(); const s = status(); if (s.live && String(req.url).endsWith('?near')) engine.warm(); return json(res, 200, { ...s, who: WHO, max: LIMITS.chars }); }
       if (req.method !== 'POST' || !['/voice/open', '/voice/say', '/voice/end', '/voice/look'].includes(at)) { req.resume(); return json(res, 404, { error: 'Not found.' }); }
-      const owner = opts.accountOf?.(req);
-      if (!owner) { req.resume(); return json(res,403,{error:'Sign in to Aglit for custom conversations.'}); }
+      // Guest NPC sessions are scoped to the random conversation ID and
+      // address. Signing in or out invalidates that conversation on the next turn.
+      const owner = opts.accountOf?.(req) || null;
+      if (at === '/voice/look' && !owner) { req.resume(); return json(res,403,{error:'Sign in to Aglit for wardrobe requests.'}); }
       const b = await read(req);
       if (!b) { res.setHeader('Connection', 'close'); return json(res, 400, { error: 'Not a message.' }); }
       const who = playerOf(req), talk = typeof b.talk === 'string' ? talks.get(b.talk) : null, key = addrKey(who) || who;   // IPv6 counts per /64
