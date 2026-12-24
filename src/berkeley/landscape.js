@@ -23,6 +23,17 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
       }
     }
   }
+  // Adapt the landing to the width and heading of the actual entrance.
+  for(const {a,c,nx,nz,l} of data.entries){
+    const half=Math.min(10,l*.4),depth=Math.min(9,half+2);
+    for(let j=Math.max(0,Math.floor(2*(c+421)));j<Math.min(H,2*(c+469));j++)
+    for(let i=Math.max(0,Math.floor(2*(a+486)));i<Math.min(W,2*(a+534));i++){
+      const dx=i*.5-510-a,dz=j*.5-445-c,f=dx*nx+dz*nz;
+      const side=Math.abs(dx*nz-dz*nx);
+      const dist=Math.max(Math.min(half-side,depth-f,f+1),Math.min(2.35-side,22-f,f+1));
+      if(dist>-2&&!creek[j*W+i])lanes[j*W+i]=Math.max(lanes[j*W+i],dist);
+    }
+  }
   const inside=(x,z)=>{
     const i=Math.round((x+510)*2),j=Math.round((z+445)*2);
     return i<0||i>=W||j<0||j>=H?-3:lanes[j*W+i];
@@ -31,7 +42,12 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
     colorAt:(x,z)=>{
       const d=inside(x,z),water=creek[Math.round((z+445)*2)*W+Math.round((x+510)*2)];
       if(water&&d<-.2)return water===2?'#429baf':'#869687';
-      return d< -1?null:{path:.85+d*.65,grass:d<-.48?1:0};
+      if(d>3)return '#ada096';
+      if(d>=-1)return {path:.85+d*.65,grass:d<-.48?1:0};
+      // Shade the creek banks and steep hillside cuts as exposed stone.
+      const slope=Math.abs(heightAt(x+1,z)-heightAt(x-1,z))+Math.abs(heightAt(x,z+1)-heightAt(x,z-1));
+      if(slope>1.05)return {rock:Math.min(1,slope*.53),grass:0};
+      return null;
     },
     occluders:data.trees.map(([x,z,h])=>({x,z,r:Math.min(6,h*.38),s:.65}))});
   const geo=new T.PlaneGeometry(850,800,340,320);geo.rotateX(-Math.PI/2);geo.translate(-85,0,-45);
@@ -50,7 +66,7 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
   const grass=grassField({ground:lawn,density:.94,radius:38});
   for(const ring of grass.group.children){
     const blade=ring.material.userData.look.u.uBlade.value;
-    blade.x*=1.35;blade.y*=1.38;
+    blade.x*=1.35;blade.y*=.73;
   }
   city.add(grass.group);
   const mask=document.createElement('canvas');mask.width=mask.height=128;
@@ -87,7 +103,7 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
       const wet=heights[Math.floor(k/128*40/128)*41+Math.floor(k%128*40/128)]<=(offset?.y||0)-95.9;
       const h=Math.floor(k/128*40/128)*41+Math.floor(k%128*40/128);
       const slope=Math.hypot(heights[h]-heights[h+1],heights[h]-heights[h+41])/2.5;
-      const hard=outside&&!['grass','woods','scrub','field'].includes(outer.material(u,v,slope));
+      const hard=outside?!['grass','woods','scrub','field'].includes(outer.material(u,v,slope)):slope>.47;
       rgba[k*4+3]=hard||wet||streamBed||inside(u,v)>-.3||cover?.[k*4+3]?0:255;
     }
     lawn.shade.needsUpdate=true;

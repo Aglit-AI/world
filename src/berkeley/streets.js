@@ -82,6 +82,7 @@ function parse(buf,x0,z0,span,inside){
           ({brick:'#ac6951',wood:'#b38b6c',concrete:'#bebcb6',stone:'#b9af9e',slate:'#555e69',tiles:'#aa5e44',metal:'#88939b'})[material]||null;
         house={x,z,rim:[r],size,category:identity(tags),height,pitched:height<16,
           lift:Math.max(0,Math.min(height-.1,Number(tags.render_min_height)||0)),
+          metadata:tags.start_date||tags['building:material']?{year:parseInt(tags.start_date,10)||0,'building:material':tags['building:material']}:undefined,
           levels:levels>0?floors:null,shape:tags['roof:shape'],roofHeight:Number(tags['roof:height']),
           colour:paint(tags['building:colour']||tags.colour,tags['building:material']),
           tile:paint(tags['roof:colour'],tags['roof:material'])};

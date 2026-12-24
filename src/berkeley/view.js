@@ -134,7 +134,7 @@ $('play').onclick=()=>{
 function beginPlay(){
  choose();playing=true;
 
- ;pitch=.2;document.body.classList.add('playing');$('menu').setAttribute('aria-expanded','false');
+ pitch=frame.home?.025:.2;document.body.classList.add('playing');$('menu').setAttribute('aria-expanded','false');
  $('dash').hidden=$('jump').hidden=false;$('play').textContent='Build';$('play').blur();
  stats();
 };
@@ -281,7 +281,13 @@ if(query.has('lat')&&query.has('lon')&&Math.abs(lat)<=85&&Math.abs(lon)<=180&&Ma
     target.set(x,ground(x,z)+1.75,z);walking=true;
     beginPlay();$('play').textContent='Overview';
   };
-}else $('play').click();
+}else{
+  const named=query.get('building');
+  const destination=named&&list.find(b=>b.name===named);
+  if(destination)visit(destination);
+  $('coverage').textContent=list.length+' surveyed campus buildings · ';
+  $('play').click();
+}
 tick(0);
 }
 start().catch(e=>{$('status').hidden=false;$('status').textContent=e.message||'Asset failed: '+(e.target?.src||'unknown').slice(0,120);console.error(e)});

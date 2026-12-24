@@ -1,17 +1,17 @@
 // Shared architectural families. Style and date take precedence over shape.
 // A survey supplies storeys and edge heights even on a hillside.
 export function buildingStyle(b,row,metadata={}){
-  const year=row?.[6]||metadata.year||0,floors=row?.[4]||Math.round((b.eave-b.base)/3.85);
+  const year=row?.[6]||metadata.year||0,floors=row?.[4]||b.levels||Math.round((b.eave-b.base)/3.85);
   const classic=['Q54111','Q1268134'].includes(metadata.architecture)||year>=1895&&year<1945;
   const historic=metadata.architecture==='Q27958342'||year>0&&year<1895;
   const steep=b.height-(b.eave-b.base)>7;
   const size=b.rim[0].length;
-  const library=row?.[5]==='library'||/library/i.test(b.name);
+  const library=b.kind==='library'||row?.[5]==='library'||/library/i.test(b.name);
   const concrete=!classic&&!historic&&(floors>=8||year>=1955&&year<1980||metadata['building:material']==='concrete');
   const terrace=!concrete&&!historic&&!classic&&steep&&floors>=4&&size<=8&&(b.eave-b.base)/floors<2.9;
   const drum=floors<=2&&size>=16&&b.height<9&&!b.pitched;
   const type=historic?'victorian':concrete?'concrete':terrace?'terrace':drum?'drum':
-    classic||library&&year&&year<1950?'classical':b.pitched?'clay':'modern';
+    classic||library&&year&&year<1950||!year&&!row&&['library','museum','bank'].includes(b.kind)&&size<=12&&b.height>=8&&b.height<25&&b.size>300&&b.design!=='glass'?'classical':b.pitched?'clay':'modern';
   const [coat,tile,frame]={
     victorian:['#ad5440','#46505e','#673832'],
     concrete:['#baa990','#928c80','#736b60'],
@@ -24,7 +24,7 @@ export function buildingStyle(b,row,metadata={}){
   return {type,coat,tile,frame,library,floors:Math.max(1,Math.min(24,floors))};
 }
 
-export function facade(style,{at,l,wall,base,door,shops,groundAt,plate}){
+export function facade(style,{at,l,wall,base,door,primary,shops,groundAt,plate}){
   const {type,coat,frame,library}=style;
   const classic=type==='classical',brick=type==='victorian',ribbon=['concrete','modern','terrace','drum'].includes(type);
   const stone=brick?'#f3cf9f':classic?'#f6ead4':type==='terrace'?'#8bb4a4':'#d3c6b0';
@@ -90,5 +90,34 @@ export function facade(style,{at,l,wall,base,door,shops,groundAt,plate}){
   }
   at(l/2,doorY+3.46,width+.4,.24,stone,1.92);
   at(l/2,doorY+3.05,width,.61,classic?coat:dark,1.34);
+  // Recess the doors behind a projecting portico on large historic halls.
+  if(primary&&l>13&&wall-doorY>8){
+    const span=Math.min(18,l*.81),h=Math.min(wall-doorY-1.35,classic?12:7);
+    const navy='#193d69',gold='#e5ad3b';
+    if(classic){
+      const count=span>15?6:4;
+      at(l/2,doorY+h,span+.65,.56,stone,4.6);
+      at(l/2,doorY+h-.42,span+.38,.28,frame,4.2);
+      at(l/2,doorY+h+.42,span+1,.25,stone,5);
+      for(let i=0;i<count;i++){
+        const side=i<count/2?-1:1;
+        const gap=width*.5+.67;
+        const fraction=(Math.abs(i-(count-1)/2)-.5)/(count/2-1);
+        const d=l/2+side*(gap+(span*.45-gap)*fraction),g=groundAt(d);
+        const top=doorY+h-.62;
+        at(d,(top+g)*.5,.63,top-g,stone,3.45);
+        at(d,g+.32,1,.64,frame,3.91);
+        at(d,top-.25,1.09,.45,stone,4);
+        at(d,top-.61,.87,.29,frame,3.81);
+      }
+    }
+    for(const side of [-1,1]){
+      const d=l/2+side*(span*.45-.03),y=doorY+5.1,depth=classic?4.25:1.52;
+      at(d,y+1.5,1.36,.09,gold,depth+.18);
+      at(d,y,1.14,2.92,navy,depth);
+      at(d,y-1.19,1.18,.13,gold,depth+.05);
+      for(let k=-2;k<=2;k++)at(d+k*.16,y+.3,.17,.87-Math.abs(k)*.21,gold,depth+.06);
+    }
+  }
   if(plate)plate(doorY,width);
 }

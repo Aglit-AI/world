@@ -214,7 +214,7 @@ for(const b of source){
           signs.push({name:b.name,theme:{tint:'#243c57'},plate:true,eave:wall,
             front:{nx,nz,a:(x+u)/2,c:(z+v)/2,l:width}});
         };
-        facade(academic,{at,l,wall,base,door,shops,groundAt,plate});
+        facade(academic,{at,l,wall,base,door,primary:b.front?.i===i,shops,groundAt,plate});
         return;
       }
       // Eaves, recessed shadow line and painted molding follow the measured ring.
@@ -365,6 +365,55 @@ shopSigns(parent,signs,ground);
 roofs.flush(parent);
 }
 const entries=list.filter(b=>b.name&&b.front).map(b=>b.front);
+// Furnish the sides of wide landings. Leave the central approach open.
+function forecourts(fronts,neighbors,roads){
+for(const {a,c,nx,nz,l,yaw} of fronts){
+  if(l<14)continue;
+  g=group(a,c);
+  if(roads){
+    // Stop the apron at the curb, even on a narrow street.
+    let depth=8;
+    for(const [x,z,,,w] of roads){
+      const f=(x-a)*nx+(z-c)*nz;
+      if(f>0&&Math.abs((x-a)*nz-(z-c)*nx)<Math.min(10,l*.4)+w/2)depth=Math.min(depth,f-w/2-1);
+    }
+    if(depth<2.5)continue;
+    const point=(u,v)=>{
+      const x=a+nx*v+nz*u,z=c+nz*v-nx*u;
+      return [x,ground(x,z)+.044,z];
+    };
+    const half=Math.min(10,l*.4);
+    for(let i=0;i<4;i++){
+      const u=half*(i/2-1),v=u+half/2;
+      pave([point(u,0),point(v,0),point(v,depth),point(u,depth)],.044,i%2?'#aa9e94':'#b5a89c',ground,tri);
+    }
+    if(depth<6)continue;
+  }
+  for(const side of [-1,1]){
+    const w=side*Math.min(l*.32,8),x=a+nx*3.1+nz*w,z=c+nz*3.1-nx*w;
+    const y=ground(x,z);
+    if(Math.abs(y-ground(a,c))>.95||neighbors.some(b=>inside(x,z,b.rim[0])))continue;
+    roofs.put('bench',x,y+.04,z,yaw,1,1,1,'#88523e');
+    const u=x+nx*2.3,v=z+nz*2.3,h=ground(u,v);
+    box(u,h+.24,v,1.36,.52,1.36,yaw,'#af9278');
+    box(u,h+.51,v,1.53,.15,1.53,yaw,'#d5bc93');
+    roofs.put('bush_flowers',u,h+.47,v,yaw,.95,.88,.95,'#78984b');
+  }
+}
+}
+forecourts(entries,list,null);
+for(const [width,path] of data.paths)if(!width){
+  for(let i=1;i<path.length;i++){
+    const [a,c]=path[i-1],[u,v]=path[i],l=Math.hypot(u-a,v-c);
+    if(l<.2||l>370)continue;
+    for(let k=0;k<l;k+=4.3){
+      const seed=Math.abs(Math.sin(a*3+c+k*1.6)),s=seed>.5?2.05:-2.05;
+      const x=a+((u-a)*k+(v-c)*s)/l,z=c+((v-c)*k-(u-a)*s)/l;
+      if(lanes.some(([p,q,,,w])=>(p-x)**2+(q-z)**2<(w*.5+1.7)**2))continue;
+      g=group(x,z);outcrop(x,z,ground(x,z)-.12,false,seed*.62,tri);
+    }
+  }
+}
 const showGround=landscape(city,{...data,entries},surface,roofs,rand,offset,()=>({roads,outer}));
 const m=new T.MeshToonMaterial({side:T.DoubleSide,vertexColors:true}),paint=new T.MeshToonMaterial();
 const panels={glass:towerPaint(false),masonry:towerPaint(true)};
@@ -439,13 +488,17 @@ function block(parent,houses,segments,trees,sites){
  const shells=houses.map(h=>footprint(h,ground));
  for(const b of shells){
    if(b.kind||b.height<=13&&b.size<450)b.front=frontage(b,segments);
-   if(['school','museum','library'].includes(b.kind)&&!b.design)b.styleInfo=buildingStyle(b);
+   if(!b.lift&&!b.model&&!['court','hall','timber'].includes(b.design)&&
+      (['school','museum','library','station'].includes(b.kind)||b.kind==='bank'&&b.size>300)){
+     b.styleInfo=buildingStyle(b,null,b.metadata);
+   }
    if(!b.tenants?.length&&b.kind&&recipe(b.kind,b.style,b.name)){
      const {x,z,kind,style,name}=b;
      tenant(b,{x,z,kind,style,name});
    }
    b.outlets=fitShops(b,segments);
  }
+ forecourts(shells.filter(b=>b.styleInfo&&b.front&&!b.outlets.length).map(b=>b.front),shells,segments);
  for(const [x,z,dx,dz,w,joint,endJoint] of segments){
    g=group(x,z);
    const l=Math.hypot(dx,dz),h=w*.5,road=w>=9?'#656574':w>=5?'#797682':'#ad977c';
