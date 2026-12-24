@@ -358,7 +358,12 @@ function roomCard(st) {
 }
 
 // ---- talk, notes, gestures -------------------------------------------------------------------------------------------------------------
-function push(node) { log.append(node); if (root.classList.contains('chatting')) log.scrollTop = log.scrollHeight; lines.push({ node, t: 16 }); while (lines.length > 40) lines.shift().node.remove(); }
+function push(node, duration = 16) { log.append(node); if (root.classList.contains('chatting')) log.scrollTop = log.scrollHeight; lines.push({ node, t: duration }); while (lines.length > 40) lines.shift().node.remove(); }
+export function announceJoin(name) {
+  const row = el('div', 'net-join');
+  row.append(el('b', '', name), ' has joined the world.');
+  push(row, 6);
+}
 export function line(text) { const l = lines[lines.length - 1]; if (l && l.node.textContent === text && l.t > 0) { l.t = 16; l.node.classList.remove('old'); return; } push(el('div', 'net-line', text)); }
 export function chat(slot, text, where) {
   if (slot === net.you && where !== 'phrase') clearPending();

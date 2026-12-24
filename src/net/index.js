@@ -222,7 +222,14 @@ function snapshot(s) { if (!joined) return; heroes.sample(s.time, s.players); mo
 const HEAR = {
   party: panel.partyMessage,
   power,
-  in(m) { const f = heroes.add(m); if (m.f) mates.add(m.p); else mates.delete(m.p); f.hidden = hidden(m.p); panel.line(m.n + (m.f ? ' has come to play with you.' : ' has arrived.')); panel.refresh(); },
+  in(m) {
+    const f = heroes.add(m);
+    if (m.f) mates.add(m.p); else mates.delete(m.p);
+    f.hidden = hidden(m.p);
+    // Only a fresh seat sends "in". Welcome also carries existing players on reconnect.
+    if (!f.hidden && !muted(m.p)) panel.announceJoin(m.n);
+    panel.refresh();
+  },
   out(m) { mates.delete(m.p); const f = heroes.get(m.p); if (f) panel.line(f.name + (m.why === 'lost' ? ' lost the way.' : m.why === 'removed' ? ' was sent away.' : ' has left.')); heroes.drop(m.p); panel.refresh(); },
   idle(m) { const f = heroes.get(m.p); if (!f) return; f.idle = !!m.on; panel.refresh(); },     // shown on their name tag and in the list, not as a line each time
   edits(m) { editRules(m); panel.refresh(); },
