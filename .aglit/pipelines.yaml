@@ -13,4 +13,5 @@ stages:
     command: bash tools/ship/ship.sh candidate
   - id: public
     name: Public
+    manualApproval: true
     command: bash tools/ship/ship.sh public
