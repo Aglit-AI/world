@@ -26,7 +26,7 @@ function step(dt, act, s, wx, wz, wm) {
   S = s; const p = P.pos, v = P.vel, free = !P.deck && !P.seat && !s.dead && !s.stunned;
   P.stepUp = ON_FEET[s.base] ? CLIMB.step : CLIMB.air; name = null;
   if (!mover) return false;
-  if (giant.shakeOff(s)) { mover.stop(); return true; }
+  if (giant.shakeOff(s,dt)) { mover.stop(); return true; }
   if (!free || (mover.now && !(s.base === 'climb' || s.base === 'air'))) { mover.stop(); giant.stop(); return false; }
   if (s.base === 'air' && v.y > 0 && !mover.now && solids.ceiling(p.x, p.z, p.y) - 1.65 < p.y) v.y = 0;                  // a roof overhead stops a jump
   if (ON_FEET[s.base]) { const f = solids.floor(p.x, p.z, p.y + 0.05); if (f > heightAt(p.x, p.z) + 0.5 && Math.abs(f - p.y) < 0.2) { const h = solids.floor(p.x + wx * 0.3, p.z + wz * 0.3, p.y + 0.6, 0.05); if (h - f > 0.12 && !(solids.at(p.x, p.z, f - 0.04) || f).tilt) s.moveMul *= 0.62; } }   // up a steep roof
@@ -49,7 +49,7 @@ function step(dt, act, s, wx, wz, wm) {
 function late(s, anim) {
   const y = P.pos.y, d = y - lastY; if (ON_FEET[s.base] && Math.abs(d) > 0.1 && Math.abs(d) < 0.6 && !mover.now) s.hopVis -= d; lastY = y;
   if (P.deck) giant.stop();
-  if (hands) hands.rest(P.hum, mover.edge);
+  if (hands) hands.rest(P.hum, giant.edge() || mover.edge);
   return name && anim && anim !== 'death' && anim !== 'hit' ? name : anim;
 }
 
@@ -61,6 +61,7 @@ export function init() {
   P.climb = { step, late, strike: giant.strike, get on() { return mover.now !== null || giant.on; } };           // on: the body is on something built, upright whatever the ground's slope
   import('./hands.js').then((m) => { hands = m; }).catch((err) => console.warn('[climb] hands', err));
   on('enemy:attack', ({ enemy, phase }) => { if (phase === 'strike') giant.strike(enemy); });
+  on('mode:changed', () => { if (G.mode === 'title' || G.mode === 'dead') giant.stop(); });
   on('player:teleport', () => { mover.stop(); giant.stop(); lastY = P.pos.y; });
 }
 /** For the checks and the Try things panel. */

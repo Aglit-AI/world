@@ -39,7 +39,7 @@ export function limbed(kind, scene, rig) {
         case 'air': T.pit = clamp(-st.vy * 0.035, -0.4, 0.4); T.front = st.vy > 0 ? -0.8 : 0.5; T.back = st.vy > 0 ? 0.9 : -0.3; T.tail = clamp(-st.vy * 0.04, -0.4, 0.5); T.sq = clamp(Math.abs(st.vy) * 0.012, 0, 0.14); flap = 1; break;
         case 'plunge': T.pit = 0.55; T.sq = 0.16; T.front = -1; T.back = 0.8; T.head = 0.4; T.jaw = 0.4; flap = 0.2; break;
         case 'glide': T.pit = 0.1; T.front = -1.25; T.back = 1.25; T.sq = -0.16; T.tail = 0.3; T.roll = Math.sin(t * 2.2) * 0.08; flap = 0.8; break;
-        case 'climb': wantLean = -1.15; T.head = -0.15; break;
+        case 'climb': wantLean = -0.52; T.head = -0.15; T.front = -0.72; T.back = 0.44; break;
         case 'swim': T.head = -0.22; T.y = Math.sin(t * 2.1) * 0.04; T.pit = -0.06; break;
         case 'dash': T.pit = 0.14; T.front = -1; T.back = 1; T.head = 0.2; T.crouch = 1; T.ear = 1; q = 20; break;
         case 'hitstun': T.roll = Math.sin(t * 26) * 0.12; T.pit = -0.15; T.head = -0.3; T.jaw = 0.5; T.ear = 1; q = 18; break;
