@@ -375,10 +375,12 @@ async function boot(hot) {
 
   const progress = async (label, frac) => { emit('boot:progress', { label, frac }); await breathe(); };
   const ctx = { G, scene, camera, renderer, canvas, uiRoot: document.getElementById('ui-root') };
+  // Fetch the environment kit while terrain is being calculated.
+  const kitReady = stage.preload();
   await progress('Raising the island…', 0.08);
   core.buildTerrain();
   await progress('Planting the meadows…', 0.3);
-  await stage.preload();
+  await kitReady;
   guard('world init', world.init, ctx);
   await progress('Lighting the dwamps…', 0.66);
   guard('fx init', fx.init, ctx);

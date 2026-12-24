@@ -171,7 +171,11 @@ function start() {
 export async function init(c) {
   ctx = { ...c, world, stage, home: null }; TERRAIN.patch = null; plot = createPlot((x, z) => natural(X0 + x, Z0 + z), { itemOf: (n) => (G.sys.homemade ? G.sys.homemade.itemOf(n) : null) }); plot.setGuard(underRaised);
   try { land.init(ctx, plot, natural); tend.init(ctx, api); } catch (err) { console.error('[home] not available:', err); undoInit(); return false; }
-  for (const path of MODULES) { try { const m = await import(path), name = path.replace(/^.*\/|\.js$/g, ''), w = { name, failed: {} }; for (const k of Object.keys(m)) if (typeof m[k] === 'function') w[k] = m[k]; if (w.init) w.init(api, ctx); mods.push(w); } catch (err) { console.error('[home] ' + path + ' not available:', err); } }
+  const parts = await Promise.allSettled(MODULES.map(path => import(path)));
+  for (const [index, path] of MODULES.entries()) {
+    const part = parts[index];
+    if (part.status === 'rejected') { console.error('[home] ' + path + ' not available:', part.reason); continue; }
+    try { const m = part.value, name = path.replace(/^.*\/|\.js$/g, ''), w = { name, failed: {} }; for (const k of Object.keys(m)) if (typeof m[k] === 'function') w[k] = m[k]; if (w.init) w.init(api, ctx); mods.push(w); } catch (err) { console.error('[home] ' + path + ' not available:', err); } }
   world.setExtraColliders((x, z, r, o) => { const hit = collide(x, z, r, o); return more === null ? hit : hit ? (more(o.x, o.z, r, o), true) : more(x, z, r, o); }); on('game:start', start);
   on('mode:changed', () => { if (G.mode === 'title' || G.mode === 'boot') { closeTending(); live = false; setShown(false); } else if (G.mode !== 'play') closeTending(); });
   on('area:entered', (e) => { if (e && e.id === 'lanternrest' && live && !newer && !note(1)) emit('toast', { text: 'The old dwamp meadow south of the village has no keeper.', kind: 'quest' }); });
