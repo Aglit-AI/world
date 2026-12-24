@@ -129,6 +129,15 @@ export async function prepare(){
     const lawn=G.three.scene.children.find(o=>o.name==='lk-grass');
     if(lawn)lawn.visible=false;
   }
+  // Fixed posts are assigned once, before restoring a saved destination.
+  // Their geographic anchors remain searchable after a distant map rebase.
+  const posts=[],landmarks={
+    elder_wick:'The Campanile (Sather Tower)',brindle:'Sather Gate',
+    brannoc:'Hearst Memorial Mining Building',rachel:'Doe Memorial Library',
+    doctor:'Minor Hall',pella:'Caffé Strada',orrin:'Campbell Hall',
+    juno:'Mitchell Monument',ilse:'Sproul Hall',fenwick:'Valley Life Sciences Building',
+    hesper:'C V Starr East Asian Library'
+  };
   function enter(){
     travel(...spawn);
     G.sys.quests.trackQuest(null);
@@ -136,15 +145,16 @@ export async function prepare(){
     roads.campusLanes=lanes;
     const placed=[spawn];
     const around=[...lanes].sort((a,b)=>distance(a,spawn)-distance(b,spawn));
-    for(const id of ['elder_wick','brindle','brannoc','rachel','doctor','pella','orrin','juno','ilse','fenwick','hesper']){
-      const npc=G.npcs.find(n=>n.id===id);
-      if(!npc)continue;
-      const near=id==='rachel'?mapped.find(([name])=>name==='Doe Memorial Library'):null;
-      const point=near?nearby(near[1],near[2]):around.find(p=>placed.every(q=>distance(p,q)>5)&&!blocked(...p));
-      if(!point)continue;
+    posts.length=0;
+    for(const [id,landmark] of Object.entries(landmarks)){
+      const npc=G.npcs.find(n=>n.id===id),near=mapped.find(([name])=>name===landmark);
+      if(!npc||!near)continue;
+      const point=nearby(near[1],near[2]);
       placed.push(point);
       const [a,b]=point,x=a+origin.x,z=b+origin.z,y=ground(a,b)+origin.y;
       Object.assign(npc,{x,y,z});Object.assign(npc._it,{x,y,z});npc.humanoid?.root.position.set(x,y,z);
+      const arrival=lanes.find(([u,v])=>Math.hypot(a-u,b-v)>2&&Math.hypot(a-u,b-v)<4&&!blocked(u,v))||point;
+      posts.push({name:npc.def.name+' · '+landmark,loc:frame.coords(...arrival)});
     }
     const camp=around.find(p=>distance(p,spawn)>48&&placed.every(q=>distance(p,q)>18)&&!blocked(...p));
     if(camp)G.sys.enemies.spawnAt('gloomkin_scrapper',camp[0]+origin.x,camp[1]+origin.z,1);
@@ -215,6 +225,7 @@ export async function prepare(){
   function map(body,close){
     const names=roads.names();
     if(frame.home)names.push(...mapped.map(([n,x,z])=>[n,x,z,/library|museum|hall|stadium|tower|plaza|theat|park|center/i.test(n)]));
+    for(const post of posts)names.push([post.name,...frame.position(...post.loc),frame.home]);
     atlas(body,close,frame,toLocal(),names,go,home);
   }
   const api={locals,climate:climate(frame),respawn:home,activate,enter,update,mini,map};

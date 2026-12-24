@@ -105,31 +105,7 @@ export function neighborhood(frame,roads,ground,origin,blocked){
     }
     const area=lat.toFixed(3)+','+lon.toFixed(3);
     seed=hash(area);
-    const visitors=G.npcs.filter(n=>n.visible&&!n.down&&['pella','orrin','juno','ilse','fenwick','hesper'].includes(n.id));
-    const used=[];
-    function placeAt(npc,u,v){
-      const pos={x:u+origin.x,z:v+origin.z,y:ground(u,v)+origin.y};
-      Object.assign(npc,pos);Object.assign(npc._it,pos);npc.humanoid?.root.position.set(pos.x,pos.y,pos.z);
-      used.push([u,v]);
-    }
-    // Retain people in view and re-seat them when a height tile arrives.
-    for(const npc of visitors){
-      const u=npc.x-origin.x,v=npc.z-origin.z;
-      if(Math.hypot(x-u,z-v)<23&&!blocked(u,v))placeAt(npc,u,v);
-    }
-    if(used.length>=3||roads.pending)return;
-    const available=visitors.filter(n=>Math.hypot(n.x-origin.x-x,n.z-origin.z-z)>30||blocked(n.x-origin.x,n.z-origin.z));
-    const camera=G.three.camera.position,heading=Math.atan2(origin.z+z-camera.z,origin.x+x-camera.x);
-    for(let j=0;j<14&&used.length<3&&available.length;j++){
-      const angle=heading+(j?j*2.4+(seed%61)/100:0),d=6+j%5*2;
-      const a=x+Math.cos(angle)*d,b=z+Math.sin(angle)*d;
-      const p=roads.nearestRoad(a,b,5)||[a,b];
-      const range=Math.hypot(p[0]-x,p[1]-z);
-      if(range<4||used.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<4)||ground(...p)<=-95.98)continue;
-      let clear=true;
-      for(let k=1;k<=8;k++)if(blocked(x+(p[0]-x)*k/8,z+(p[1]-z)*k/8)){clear=false;break}
-      if(clear)placeAt(available.splice(seed%available.length,1)[0],...p);
-    }
+
   }
   let index=0;
   function fact(npc){
