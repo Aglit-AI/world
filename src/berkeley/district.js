@@ -1,6 +1,9 @@
+import {eastAsianSurface} from './eastAsian.js';
+import {entranceSteps} from './entranceSteps.js';
 import {treeClearance} from './treeSpace.js';
 import {campusWildlife} from './campusWildlife.js';
 import {streams} from './creeks.js';
+import {campusFront,campusStyle} from './campusFronts.js';
 import {campanile} from './campanile.js';
 import {campanileSteps} from './campanileSteps.js';
 import {heritage,heritageRoof,heritageWall} from './heritage.js';
@@ -171,7 +174,7 @@ for(const [name,x,z] of points){
 for(const h of list){
   if(h.tenants.length)h.outlets=fitShops(h,lanes);
   h.front=frontage(h,lanes);
-  h.styleInfo=buildingStyle(h,records.get(h.x+','+h.z),survey.attributes?.[h.name]);
+  h.styleInfo=campusStyle(h,buildingStyle(h,records.get(h.x+','+h.z),survey.attributes?.[h.name]));
 }
 function buildings(source=list,parent=architecture){
 const signs=[],batches=new Map();
@@ -351,6 +354,7 @@ for(const b of source){
         return;
       }
       if(academic){
+        if(academic.spec&&campusFront(b,{i,ring,sign,ground,box,tri,quad,signs}))return;
         const groundAt=d=>ground(x+(u-x)*d/l,z+(v-z)*d/l);
         const shops=ring===rim[0]?outlets.filter(o=>o.front.i===i).map(({front:p})=>({
           d:Math.hypot(p.a-x,p.c-z),w:Math.min(3.7,p.l/2),y:ground(p.a,p.c)
@@ -359,8 +363,8 @@ for(const b of source){
           &&!shops.some(s=>Math.abs(s.d-l/2)<s.w+3);
         const plate=(y,width)=>{
           const nx=sign*(v-z)/l,nz=sign*(x-u)/l;
-          b.doors.push({x:(x+u)/2,z:(z+v)/2,primary:b.front?.i===i,normal:Math.atan2(nx,nz),length:l});
-          if(!b.name||b.front?.i!==i)return;
+          b.doors.push({x:(x+u)/2,z:(z+v)/2,primary:!academic.spec&&b.front?.i===i,normal:Math.atan2(nx,nz),length:l});
+          if(!b.name||academic.spec||b.front?.i!==i)return;
           signs.push({name:b.name,theme:{tint:'#243c57'},plate:true,eave:wall,
             front:{nx,nz,a:(x+u)/2,c:(z+v)/2,l:width}});
         };
@@ -564,7 +568,8 @@ for(const {a,c,nx,nz,l,yaw} of fronts){
 }
 }
 const treeFits=treeClearance(list,inside);
-forecourts(entries,list,null,treeFits);
+forecourts(list.filter(b=>b.name&&b.front&&!b.styleInfo?.spec).map(b=>b.front),list,null,treeFits);
+const entranceGround=entranceSteps(list,ground,city,offset,(x,z)=>{g=group(x,z)},box,quad,LANTERN);
 for(const [width,path] of data.paths)if(!width){
   for(let i=1;i<path.length;i++){
     const [a,c]=path[i-1],[u,v]=path[i],l=Math.hypot(u-a,v-c);
@@ -577,10 +582,13 @@ for(const [width,path] of data.paths)if(!width){
     }
   }
 }
-const garden={...data,entries,treeFits,surveyTrees:survey.trees};
+// Clear plantings from the full width of custom approaches, including the lower apron.
+const onSteps=(x,z)=>eastAsianSurface(x,z,entranceGround(x,z,-1000,false))>-999;
+const garden={...data,entries,treeFits,surveyTrees:survey.trees,onSteps};
 const slacklines=esplanade(city,garden,surface,offset);
 const m=pavementMaterial(T);
-const walkingGround=campanileSteps(city,ground,offset,garden,m);
+const towerGround=campanileSteps(city,ground,offset,garden,m);
+const walkingGround=(x,z,treads=false)=>eastAsianSurface(x,z,entranceGround(x,z,towerGround(x,z,treads),treads),treads);
 const palms=palmBuilder();
 const drawGround=landscape(city,garden,surface,roofs,rand,offset,()=>({roads,outer}));
 function showGround(camera,walking){

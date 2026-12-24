@@ -5,7 +5,7 @@ import {wallDetail} from './wallDetail.js';
 // instanced faces without duplicating the panes or adding a reflection pass.
 export function trimPaint(lighting){
   const mat=new T.MeshToonMaterial();
-  const panes=['#49617a','#44484a','#345969','#475f72','#43576a','#384862'].map(hex=>{
+  const panes=['#304960','#263e50','#324d5b','#49617a','#44484a','#345969','#475f72','#43576a','#384862'].map(hex=>{
     const value=new T.Color(hex).toArray().map(y=>y.toFixed(7)).join(',');
     return 'all(lessThan(abs(instanceColor-vec3('+value+')),vec3(.001)))';
   }).join(' || ');

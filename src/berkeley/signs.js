@@ -14,6 +14,20 @@ export function shopSigns(parent,houses,ground){
   ctx.font='bold 39px system-ui, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
   signs.forEach((b,i)=>{
     const {a,c:z,nx,nz,l}=b.front,y=ground(a,z);
+    if(b.engraved){
+      // Carved stone lettering shares the existing block atlas and draw call.
+      const half=l/2,high=b.letterHeight/2,out=b.projection;
+      const p=(u,t)=>[a+nz*u+nx*out,b.plaque+t,z-nx*u+nz*out];
+      const left=p(-half,-high),right=p(half,-high),top=p(half,high),corner=p(-half,high);
+      v.push(...left,...right,...top,...left,...top,...corner);
+      const t=1-(64*i+1)/c.height,d=t-62/c.height;
+      uv.push(0,d,1,d,1,t,0,d,1,t,0,t);
+      ctx.fillStyle=b.theme.tint;ctx.fillRect(0,i*64,512,64);
+      ctx.font='38px Georgia, serif';
+      ctx.fillStyle='#fff6de';ctx.fillText(b.name,257,i*64+35,482);
+      ctx.fillStyle='#66513e';ctx.fillText(b.name,256,i*64+33,482);
+      return;
+    }
     const w=Math.min(l-.8,b.plaque!=null?12:5.6)*.5,h=b.plaque!=null?b.plaque-y:b.plate?2.88:Math.min(3.45,b.eave-y-.56);
     if(h<2.45)return;
     const type=b.theme?.type,serif=['coffee','books','tea','bakery','florist'].includes(type);

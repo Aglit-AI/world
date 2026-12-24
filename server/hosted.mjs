@@ -10,6 +10,7 @@
 // server writes only the public proxy's address into X-Forwarded-For. The key itself is in no file here, and neither header is ever logged or sent back.
 // login = the exact https origin of the Aglit login service: turns Production sign-in on (server/auth.mjs). It has no default, and a
 // server whose sign-in settings do not fit together does not start. devLogin = the Dev sign-in instead, never on a public server.
+import { surveys } from './survey.mjs';
 import http from 'node:http';
 import path from 'node:path';
 import { createHash, timingSafeEqual } from 'node:crypto';
@@ -121,7 +122,9 @@ export async function start(root, attach) {
   const limits = storeLimits(process.env), count = visitors(visitor);
   const port = Number(process.env.PORT || 8080), files = staticHandler(root, { memory: true, ipOf: visitor }), csp = policy(root, frame), campusCsp = policy(root, frame, true);
   const json = (res, body) => { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)); };
+  const receiveSurvey=surveys({data:process.env.AGLIT_DATA_DIR,origin,ipOf:visitor});
   const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, connectionsCheckingInterval: ROOM.checkMs, keepAliveTimeout: 5000 }, (req, res) => {
+    if (req.url === '/survey') return receiveSurvey(req,res);
     const at = String(req.url).split('?', 1)[0], get = req.method === 'GET';
     // the public answer says only that it runs and which version; a hosted build has no counters page at all
     if (get && at === '/health') return json(res, { ok: true, version: String(cfg.version || '') });
