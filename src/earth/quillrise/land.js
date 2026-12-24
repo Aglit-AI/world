@@ -1,3 +1,4 @@
+import { HALLS, WALKS } from './halls.js';
 // =============================================================================
 // Aglitica: earth/quillrise/land.js — Quillrise, a land of learning on one long slope, ten thousand years on. Pure: no three.js, no DOM.
 // Written in the land's own metres: u runs east from the west shore, v runs south from the middle axis. ORIGIN puts it in the world.
@@ -11,6 +12,7 @@ import { ORIGIN } from './origin.js';
 export { ORIGIN };
 export const SIZE = { u0: -90, u1: 1560, v0: -520, v1: 520 };
 export const SPOTS = [
+  ...HALLS,
   { id: 'q_landing', name: 'West Landing', u: 46, v: 0, r: 16, fall: 24, h: 2.2 },
   { id: 'q_grove', name: 'Strawberry Creek', u: 300, v: 40, r: 0, fall: 0, h: 9 },
   { id: 'q_library', name: 'Doe Library', u: 520, v: -26, r: 34, fall: 22, h: 24 },
@@ -29,6 +31,7 @@ export const BROOK = [
   [[300, 40, 7.6], [220, 78, 5], [130, 96, 2.2], [40, 118, 0.1], [-40, 128, -0.6]],
 ];
 export const ROADS = [
+  ...WALKS,
   [[14, 0], [46, 0], [170, 0], [250, 2], [350, 24], [440, -4], [520, -26], [600, -14], [680, 0], [790, 6], [880, 0], [960, -40], [1050, -6], [1110, -66], [1176, -16], [1212, -6], [1236, -12], [1242, -30]],
   [[596, 262], [598, 226], [602, 166], [612, 90], [640, 30], [680, 0]],
   [[520, -26], [532, -70], [540, -108], [640, -96], [680, 0]],

@@ -5,7 +5,7 @@
 import http from 'node:http';
 import { attach } from './index.mjs';
 import { HEROES } from '../src/data.js';
-import { PROTOCOL, NET, PHRASES } from '../src/net/protocol.js';
+import { PROTOCOL, NET, PHRASES, encodeState } from '../src/net/protocol.js';
 import { addrKey, netKey } from './addr.mjs';
 
 const PORT = Number(process.argv[2] || 8783), ORIGIN = 'http://127.0.0.1:' + PORT, T0 = performance.now();
@@ -100,8 +100,19 @@ try {
   const named = n.t === 'welcome' && n.players.find((p) => p && p.p === N.me);
   check('a name that looks like contact details becomes a plain default', named && !/@|mail/.test(named.n), named && named.n);
   const T = new Bot('Troll', addr(16)); await T.enter({ t: 'join', room: friendOf.room });
-  await until(() => [friendOf, B[1], B[2], F].every((b) => hub.now() - hub.rooms.get(b.room).players[b.me].sat >= hub.opts.voteAfterMs), 40000);      // a vote counts once its voter has been here a while
-  for (const b of [friendOf, B[1], B[2], F]) b.send({ t: 'report', p: T.me });
+  // D rejoined during the chat checks. The remaining vote wait can take
+  // the original seats past the 60s inactivity limit. Chat alone does not
+  // refresh a seat, so send an ordinary game state before waiting.
+  const voters = [friendOf, B[1], B[2], F];
+  const voterSeat = b => hub.rooms.get(b.room)?.players[b.me];
+  for (const b of voters) {
+    const p = voterSeat(b);
+    if (!p) throw new Error('Missing voter before report wait: ' + b.name);
+    b.ws.send(encodeState({ seq: 1, x: p.x, y: p.y, z: p.z, yaw: 0, speed: 0, state: 0, hero: p.hero, hp: p.hp, flags: p.flags }));
+  }
+  const eligible = await until(() => voters.every(b => voterSeat(b) && hub.now() - voterSeat(b).sat >= hub.opts.voteAfterMs), 40000);
+  if (!eligible) throw new Error('Report voters did not remain connected through the eligibility period');
+  for (const b of voters) b.send({ t: 'report', p: T.me });
   await until(() => T.code !== null);
   check('reports by enough players remove a stranger from the world', T.code === 4002, String(T.code));
   const T2 = new Bot('Troll', addr(16)); const t2 = await T2.enter({ t: 'join', room: friendOf.room });

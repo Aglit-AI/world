@@ -2,6 +2,7 @@
 // Aglitica: earth/folk.js — the people of Waxwick and Drumleaf: who they are, how they look, what they tell. All our own.
 // They join NPCS once the land is built (like folk/index.js), so the first island keeps its shape. Bodies: anime/folk/parts.js.
 // =============================================================================
+import { CAMPUS } from './quillrise/people.js';
 import { FOUNDERS, MARKETS, residents } from './residents.js';
 import { TRAILS, PLACE } from './lands.js';
 import { G, reservedZones, gatherNodes } from '../core.js';
@@ -125,6 +126,18 @@ for (const [land, local] of Object.entries(locals)) {
         : [['Tell me about '+village+'.', [story]], ['Who knows the roads?', ['Talk to '+b+' across the market.',route]]],
       barks:[i ? 'Need directions?' : 'Welcome to '+village+'!'] });
   }
+}
+
+// Campus residents use the same registered bodies in conversation and play.
+for (const [i, person] of CAMPUS.entries()) {
+  const masculine = person.style % 2, glasses = person.style >= 2;
+  const role = ['skyisland','underwater','space','hell'][person.style];
+  const look = dress(role, masculine);
+  PEOPLE.push({ ...PEOPLE[masculine ? 2 : 3], ...person, ...look,
+    skin:['#c68660','#8c573d','#dfac83','#efc099','#a66547'][i % 5],
+    hair:[['#3e2e3c','#201c34'],['#7c4833','#422836'],['#302935','#171735'],['#a77853','#6a4030']][(i*3+Math.floor(i/4))%4],
+    F:{ ...look.F, cape:0, glasses:glasses ? '#453957' : null, lower:masculine?'none':'coat' },
+  });
 }
 
 function body(p) {

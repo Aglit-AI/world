@@ -1,3 +1,5 @@
+import { HALL_BUILDERS } from './facades.js';
+import { gateAt } from '../gates.js';
 // =============================================================================
 // Aglitica: earth/quillrise/index.js — Quillrise in the browser. Costs one distance a frame until somebody comes near; then the pieces of the
 // land are made a few at a time, and given back when nobody has been near for a while. Where things stand: land.js and blocks.js.
@@ -19,15 +21,14 @@ import { plaza } from './plaza.js';
 import { library, theatre, stadium, lookout, landing } from './places.js';
 
 /** Places that have their real look; the others still show their blocks. */
-const BUILT = { q_tower: tower, q_plaza: plaza, q_library: library, q_theatre: theatre, q_stadium: stadium, q_lookout: lookout, q_landing: landing };
+const BUILT = { ...HALL_BUILDERS, q_tower: tower, q_plaza: plaza, q_library: library, q_theatre: theatre, q_stadium: stadium, q_lookout: lookout, q_landing: landing };
 
 const NEAR = 620, GONE = 760, KEEP_S = 40, root = new THREE.Group(); root.name = 'quillrise';
 let scene = null, camera = null, grow = null, solids = null, store = null, todo = null, up = false, lostT = 0, mats = null; const groups = [];
 /** Metres from the land's box, 0 over it. */
 const off = (p) => { const u = p.x - ORIGIN.x, v = p.z - ORIGIN.z; return Math.hypot(Math.max(SIZE.u0 - u, 0, u - SIZE.u1), Math.max(SIZE.v0 - v, 0, v - SIZE.v1)); };
 
-export function init(ctx, plot) {
-  if (plot) gate = { x: plot.x + plot.gate.u, z: plot.z + plot.gate.v, yaw: plot.gate.yaw };
+export function init(ctx) {
   scene = ctx.scene; camera = ctx.camera; scene.add(root);
   addSource({ near(x, z, r, visit) { if (store && off({ x, z }) <= r) store.near(x, z, r, visit); } });
 }
@@ -72,8 +73,17 @@ function clearAir(dt, p) {
   if (Math.abs(air - to) < 0.004) { if (air !== to) { air = to; AIR.beta = HAZE * air; } return; } air += (to - air) * Math.min(1, dt * 0.9); AIR.beta = HAZE * air; trees.reach(1 + (1 - air) * 0.9);
 }
 /** Whoever steps out of the gate looks up the avenue. */
-let gate = null, wasX = 0, wasZ = 0;
-function arrive(p) { const far = Math.abs(p.x - wasX) + Math.abs(p.z - wasZ) > 150; wasX = p.x; wasZ = p.z; if (far && gate && Math.hypot(p.x - gate.x, p.z - gate.z) < 7) { G.cam.yaw = G.player.yaw = gate.yaw; G.cam.pitch = 0.1; } }
+let wasX = 0, wasZ = 0;
+function arrive(p) {
+  const far = Math.abs(p.x - wasX) + Math.abs(p.z - wasZ) > 45;
+  wasX = p.x; wasZ = p.z;
+  if (!far) return;
+  const gate = gateAt(p, 7);
+  if (gate?.land === 'quillrise') {
+    G.cam.yaw = G.player.yaw = gate.yaw;
+    G.cam.pitch = gate.campus ? .18 : .1;
+  }
+}
 /** Animals near p come, those far away leave. */
 let herdT = 0;
 function herds(dt, p) {
