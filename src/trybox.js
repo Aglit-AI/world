@@ -96,6 +96,7 @@ export function init() {
     if (open) { G.sys.input.exitPointerLock(); fill(); box.scrollTop = 0; }
     else document.activeElement?.blur();
   }
+  on('quest:travel', () => show(true));
   const farm = node('button','Pets & farm');
   farm.id = 'farm-open'; farm.hidden = true;
   farm.onclick = () => { farm.blur(); if (!box.hidden) show(false); if (!G.uiHold) G.sys.wildlife?.journal.toggle(true); };

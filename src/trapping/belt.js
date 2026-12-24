@@ -1,5 +1,4 @@
-// trapping/belt.js - the trap button beside the potion and weapon buttons (among the thumb buttons on a phone), and the little row that opens
-// while Tab or the button is held: traps, and the potions in the satchel. Its own elements, put into the HUD that ui.js and touch.js build. index.js decides what happens.
+// Tap the quick slot to set a trap. Hold it or Tab to choose traps and potions.
 import { G } from '../core.js';
 import { ITEMS } from '../data.js';
 import { POTIONS } from '../potions/list.js';
@@ -17,6 +16,7 @@ const CSS = `
 @media (orientation:portrait){.trp.tc-b{--cx:var(--px);--cy:var(--py)}}
 .trp{pointer-events:auto}
 .trp:not(.spr) .p svg,.trp-in .p svg{inset:3% 22% auto;width:56%;height:56%}
+.trp-row[hidden]{display:none}
 .trp-row{max-height:58vh;overflow-y:auto;overscroll-behavior:contain;padding:5px}
 .trp-help{flex-basis:100%;padding:6px 10px;border-radius:10px;background:#201b35ef;font:600 14px/1.3 var(--f-body);color:#fff6df;text-align:center}
 .trp-catch{position:absolute;left:50%;bottom:30%;transform:translateX(-50%);z-index:25;pointer-events:auto;background:#281e35ed;border:2px solid #ffd680;border-radius:25px;padding:11px 18px;color:#fff6d0;font:700 16px/1.25 var(--f-body);touch-action:manipulation}
@@ -41,24 +41,24 @@ const pic = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + PIC[k] + '</
 let capture = null, api = null, openedAt = 0, slow = 0, row = null, open = false;
 const btns = [];
 
-function make(cls, vars) {
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'trp ' + cls; b.style.cssText = vars || ''; b.innerHTML = '<span class="p"></span><span class="trp-n"></span><kbd>Tab</kbd>';
+function make() {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'trp'; b.setAttribute('aria-keyshortcuts', '4');
+  b.innerHTML = '<span class="p"></span><span class="trp-n"></span><kbd>4</kbd><span class="item-tip"></span>';
   b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (e.button) return; try { b.setPointerCapture(e.pointerId); } catch { /* old browser */ } api.press(true); });
   b.addEventListener('pointerup', (e) => { e.preventDefault(); if (!e.button) api.release(true); b.blur(); });
   b.addEventListener('pointercancel', () => api.release(true, true)); b.addEventListener('contextmenu', (e) => e.preventDefault());
   b.addEventListener('click', e => { if (e.detail === 0) api.use(true); });
-  btns.push({ b, p: b.querySelector('.p'), n: b.querySelector('.trp-n'), sig: '' }); return b;
+  btns.push({ b, p: b.querySelector('.p'), n: b.querySelector('.trp-n'), tip: b.querySelector('.item-tip'), sig: '' }); return b;
 }
 export function init(a) { api = a; const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); }
 function place() {
   for (let i = btns.length - 1; i >= 0; i--) if (!btns[i].b.isConnected) btns.splice(i, 1);
-  const hud = document.querySelector('.L-hud'), br = hud && hud.querySelector('.hud-br'), pad = hud && hud.querySelector('.tc-pad'); if (!hud) return;
-  if (br && !br.querySelector('.trp:not(.spr)')) br.prepend(make(''));
-  const theirs = pad && pad.querySelector('.tc-trap:not(.trp)');             // touch.js brings its own and calls press() and release(): it only gets the picture and the number
-  if (theirs && !theirs.querySelector('.trp-n')) { const s = document.createElement('span'), n = document.createElement('span'), g = theirs.querySelector('.tc-g'); s.className = 'p'; n.className = 'trp-n'; if (g) g.remove(); theirs.classList.add('trp-in'); theirs.append(s, n); btns.push({ b: theirs, p: s, n, sig: '' }); }
-  if (pad && !theirs && !pad.querySelector('.trp:not(.spr)')) pad.append(make('tc-b tc-trap', '--lx:284px;--ly:94px;--px:156px;--py:262px;--d:46px'));
+  const hud = document.querySelector('.L-hud'); if (!hud) return;
+  const items = hud.querySelector('.hud-items');
+  if (items && !items.querySelector('.trp')) items.append(make());
   if (!row || !row.isConnected) {
-    row = document.createElement('div'); row.className = 'trp-row'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Traps and potions');
+    row = document.createElement('div'); row.className = 'trp-row'; row.hidden = true; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Traps and potions');
     capture = document.createElement('button'); capture.type = 'button'; capture.className = 'trp-catch'; capture.hidden = true;
     capture.addEventListener('pointerdown', e => e.stopPropagation());
     capture.addEventListener('click', e => { e.stopPropagation(); api.feed(); capture.blur(); });
@@ -85,7 +85,7 @@ let flashT = 0;
 /** 5 was pressed: the row shows for a moment, so one sees what was taken. */
 export function flash() { show(true); flashT = 1.1; }
 export const isOpen = () => open && flashT <= 0;
-export function show(on) { flashT = 0; if (on && row) fill(); if (on && !open) openedAt = performance.now(); open = !!on; if (row) row.classList.toggle('on', open); }
+export function show(on) { flashT = 0; if (on && row) fill(); if (on && !open) openedAt = performance.now(); open = !!on; if (row) { row.hidden = !open; row.classList.toggle('on', open); } }
 export function shake() { for (const r of btns) { r.b.classList.remove('no'); void r.b.offsetWidth; r.b.classList.add('no'); } }
 export function update(dt) {
   if ((slow -= dt) <= 0) { slow = 1; place(); }
@@ -101,11 +101,11 @@ export function update(dt) {
     if (r.sig === sig) continue; r.sig = sig;
     r.b.style.display = v.hide ? 'none' : ''; r.b.style.setProperty('--tc', tint); r.b.classList.toggle('none', !n); r.b.classList.toggle('bun', !!v.bun); r.b.classList.toggle('now', !!(v.now || v.bun));
     r.p.innerHTML = pic(k); r.n.textContent = n; const name = v.bun ? 'Hush Bun' : TRAP_ITEMS[TRAPS[v.k].item].name;
-    if (!r.label) { r.label = document.createElement('span'); r.label.className = 'trp-label'; r.b.append(r.label); }
-    r.label.textContent = v.bun ? 'Bun' : v.laying ? 'Setting' : 'Trap';
-    const key = r.b.querySelector('kbd'); if (key) key.textContent = '4';
-    r.b.title = name + (v.bun ? ' · Feed the trapped creature' : ' · Tap to set, hold to choose');
-    r.b.setAttribute('aria-label', r.b.title + ', ' + n + ' left');
+    const help = v.bun ? 'Feed the trapped creature' : v.laying ? 'Setting trap…' : 'Tap to set · Hold to choose';
+    r.b.classList.toggle('setting', !!v.laying);
+    r.tip.textContent = name;
+    const note = document.createElement('small'); note.textContent = help; r.tip.append(note);
+    r.b.setAttribute('aria-label', name + ', ' + help + ', ' + n + ' left');
   }
   if (open && row) fill();
   if (flashT > 0 && (flashT -= dt) <= 0) show(false);

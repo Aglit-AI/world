@@ -329,7 +329,7 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .hud-prompt.on { opacity: 1; visibility: visible; transition: opacity .12s ease; }
 .hud-prompt.down { transform: translate(3.5em, -50%) scale(.95); }
 .pr-verb { font-weight: 700; color: #ffd98a; }
-.hud-hints { position: absolute; left: 235px; right: 50em; bottom: .7em; display: flex; flex-wrap: wrap; justify-content: center; gap: .3em 1.4em; font-size: .92em; font-weight: 600; color: var(--paper); text-shadow: var(--outline); opacity: .9; }
+.hud-hints { position: absolute; left: 235px; right: 235px; bottom: .7em; display: flex; flex-wrap: wrap; justify-content: center; gap: .3em 1.4em; font-size: .92em; font-weight: 600; color: var(--paper); text-shadow: var(--outline); opacity: .9; }
 @media (max-width: 1190px) { .hud-hints { display: none; } }
 .hud-hints span { display: inline-flex; align-items: center; gap: .32em; white-space: nowrap; }
 .in-combat .hud-hints { opacity: .55; }
@@ -339,7 +339,7 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 
 /* ---------------------------------------------------------------- HUD: skills (bottom right) + touch buttons */
 .hud-br { position: absolute; right: 1.3em; bottom: 1.5em; display: flex; align-items: flex-end; gap: .8em; --ec: var(--gold); }
-.pet-keys { position: absolute; left: 0; bottom: calc(100% + 1.7em); display: flex; gap: .45em; }
+.pet-keys { position: absolute; right: 0; bottom: calc(100% + 1.7em); display: flex; gap: .45em; }
 .pet-keys[hidden], .touch-on .pet-keys, html.tc-on .pet-keys, .hud-br:has(.sk-deny.on) .pet-keys { display: none; }
 #ui-root .pet-keys button { display: inline-flex; align-items: center; gap: .4em; padding: .28em .75em .28em .4em; background: rgba(18,14,30,.72); color: var(--paper); font: 600 .85em var(--f-body); white-space: nowrap; border-radius: 1.5em; pointer-events: auto; }
 #ui-root .pet-keys button:hover { color: var(--gold); }
@@ -1340,3 +1340,94 @@ html { overscroll-behavior: none; }
 .atlas-coverage progress {display:block;width:100%;height:.36em;accent-color:#107c88}
 .atlas-coverage small {display:block;margin:.7em 0;line-height:1.4}
 .atlas .map-side>small a {color:inherit}
+
+/* Keep the field clear. The minimap, portrait and Pause still open all menus.
+   Hide only permanent shortcuts, leaving contextual actions and cooldowns intact. */
+#ui-root .hud-btns > :is(.word-btn,.hbtn-home),
+#ui-root .hud-br > :is(.arm-b,.spr,.tm-keys),
+html.rs-on .hud-items { display: none !important; }
+#ui-root .hud-btns {
+  position: relative; display: flex; align-items: center; flex-wrap: nowrap;
+  gap: 10px; max-width: none; margin: 3px 3px 7px 0;
+}
+#ui-root .hud-btns .hbtn {
+  background: radial-gradient(circle, #2422408a, #29294325 65%, transparent 72%) !important;
+  width: 40px; height: 44px; color: #fff8e9; transition: transform .15s;
+}
+#ui-root .hud-btns .hbtn .ic, #ui-root .hud-btns .tc-top svg {
+  width: 32px; height: 32px; filter: drop-shadow(0 1px 2px #140f37bb);
+}
+#ui-root .hud-btns .hbtn:hover { transform: translateY(-2px); }
+#ui-root .hud-btns .hbtn kbd {
+  position: absolute; right: -2px; bottom: -4px; pointer-events:none;
+  background:#292438e8; box-shadow:0 0 0 1px #fff2d5ad; font: 700 11px/16px var(--f-body);
+  border-radius: 4px; padding:0 3px; min-width:16px;
+}
+.hud-items { position: relative; display: flex; gap: 12px; align-items: center; margin-right: 12px; }
+.hud-items > button {
+  --tint: var(--pc, var(--tc, #f6d793));
+  position: relative; flex: none; padding: 0; width: 48px; height: 48px; border-radius: 50%;
+  color: #fffae9; background: linear-gradient(165deg,#433e58e8,#201e34e6);
+  border: 1.5px solid #fff2c2e0; box-shadow: 0 2px 5px #160f2f55, inset 0 0 0 3px #f2ebff1a;
+  touch-action: manipulation; transition: transform .12s ease, border-color .12s ease;
+}
+.hud-items > button.trp { touch-action: none; }
+.hud-items > button.none { border-color: #fff5df8c; opacity: 1; }
+.hud-items > button.none svg { opacity: .68; }
+.hud-items > button:active { transform: scale(.92); }
+.hud-items > button.setting { border-color: var(--tint); }
+.hud-items > .trp:not(.spr) .p svg, .hud-items > button svg {
+  position: absolute; inset: 10%; width: 80%; height: 80%;
+  filter: drop-shadow(0 1px 1px #120c28a8); pointer-events: none;
+}
+.hud-items :is(.pot-n,.trp-n) {
+  position: absolute; top: -5px; left: auto; right: -4px;
+  padding: 0 4px; min-width: 18px; border-radius: 12px; background: #262039; color: #fffaea;
+  box-shadow: 0 0 0 1px #ffedbbba; text-align: center; font: 700 13px/18px var(--f-body);
+  font-variant-numeric: tabular-nums; pointer-events: none;
+}
+.hud-items :is(.pot-n,.trp-n):not(:empty)::before { content: none; }
+#ui-root .hud-items kbd {
+  bottom: -5px; right: 0; background: #fff3d9; color: #2e253b; padding: 0 3px;
+  font: 700 12px/16px var(--f-body); min-width: 16px; border-radius: 4px;
+  box-shadow: 0 0 0 1px #30253a, 0 2px 3px #1c123e55;
+}
+.hud-items .item-tip {
+  position: absolute; z-index: 4; top: calc(100% + 14px); right: 0;
+  background: #221d35f5; color: #fff2cc; border-radius: 10px;
+  width: max-content; max-width: min(215px,49vw); text-align: left; padding: 9px 12px;
+  font: 700 15px/1.25 var(--f-body); pointer-events: none; visibility: hidden;
+}
+.hud-items .item-tip small { display: block; color: #fffbf3; font: 500 13px/1.3 var(--f-body); }
+.hud-items button:focus-visible .item-tip { visibility: visible; }
+@media (hover:hover) {
+  .hud-items button:hover { border-color: var(--tint); transform: translateY(-2px); }
+  .hud-items button:hover .item-tip { visibility: visible; }
+}
+html.tc-on #ui-root .hud-btns kbd { display: none; }
+html.tc-on #ui-root .hud-btns .hbtn, html.tc-on .hud-items > button { width: 44px; height: 44px; }
+html.tc-on #ui-root .hud-btns { gap: 4px; margin-bottom: 0; }
+html.tc-on .hud-items { gap: 7px; margin-right: 4px; }
+@media (max-width: 980px) {
+  #ui-root .hud-btns { gap: 6px; margin-right: 0; }
+  .hud-items { gap: 7px; margin-right: 4px; }
+  .hud-items > button { width: 44px; height: 44px; }
+  .hud-items > button:first-child .item-tip { right: -70px; }
+}
+@media (max-width: 660px) {
+  #ui-root .hud-btns { flex-wrap: wrap; justify-content: flex-end; max-width: 206px; gap: 6px 1px; }
+  .hud-items { order: 1; margin-right: 0; }
+  #ui-root .hud-btns .hbtn .ic { width: 27px; height: 27px; }
+  #ui-root .hud-btns .hbtn kbd { bottom: 0; right: 0; }
+}
+@media (max-width: 530px) {
+  #ui-root .hud-btns { max-width: 180px; }
+  html:not(.tc-on) #ui-root .hud-btns .hbtn { width: 34px; }
+  html.tc-on #ui-root .hud-btns { display:grid; grid-template-columns: repeat(3, 44px); gap: 4px 7px; }
+  html.tc-on .hud-items { grid-column: 1 / -1; order: 1; }
+  html.tc-on #ui-root .hud-btns .tc-emoji { position: absolute; top: calc(100% + 8px); right: 124px; }
+}
+@media (max-width: 350px) {
+  html:not(.tc-on) #ui-root .hud-btns { max-width: 153px; }
+  html:not(.tc-on) #ui-root .hud-btns .hbtn { width: 29px; }
+}

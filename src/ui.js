@@ -482,12 +482,22 @@ const RING_SK = 2 * Math.PI * 17, RING_ST = 2 * Math.PI * 15;
 const HUD_BTNS = [['map', 'map', 'M', 'Map'], ['character', 'hero', 'C', 'Heroes'], ['inventory', 'bag', 'B', 'Satchel'],
   ['quests', 'quest', 'J', 'Journal'], ['pause', 'pause', 'P', 'Pause']];
 
+// Light enamel silhouettes for navigation; use the dark ink set inside menus.
+const HUD_ART = {
+  map: '<path fill="#fff6e0" d="M2 6l6-3 8 3 6-3v15l-6 3-8-3-6 3z"/><path stroke="#9b825d" fill="none" d="M8 3v15m8-12v15"/><path d="M6 14q5-5 11-1" stroke="#675545" fill="none" stroke-width="1.3" stroke-dasharray="2 1"/><path d="M16 7l1.4 2.6L20 11l-2.6 1.4L16 15l-1.4-2.6L12 11l2.6-1.4Z" fill="#ffbe47" stroke="#81613c"/>',
+  hero: '<path d="M6 13C2 9 6 1 13 2c3 0 6 2 6 6l1.5 2-1.7 1-.4 3-3.6.6V16l5.5 3.4L21 21H3l1-3 5-2v-2l-2 1-2 1z" fill="#fff8e8"/><path d="M4 5l1.4 2.6L8 9l-2.6 1.4L4 13l-1.4-2.6L0 9l2.6-1.4Z" fill="#ffd370" stroke="#81613c"/><path d="M9 16l3 3 3-3" fill="none" stroke="#b79353" stroke-width="1.5"/>',
+  bag: '<path d="M9 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="#ffdf99" stroke-width="2"/><path fill="#ffedc9" d="M4 8q0-3 3-3h10q3 0 3 3l1 10q0 3-3 3H6q-3 0-3-3z"/><path d="M4 10q8 6 16 0M7 14v4h10v-4" fill="none" stroke="#9e7551" stroke-width="1.3"/><path d="M12 9l2.5 3-2.5 3-2.5-3Z" stroke="#9b6933" fill="#ffc653"/>',
+  quest: '<path fill="#fff5de" d="M4 3h14q2 0 2 2v15H6q-3 0-3-3V5Q3 3 4 3"/><path d="M20 17H6q-2 0-2 1.5T6 20" fill="none" stroke="#9b825d" stroke-width="1.3"/><path d="M12 2h5v12l-2.5-2-2.5 2Z" fill="#e6aa45"/><path d="M6 5v10" stroke="#b4905b"/>',
+  pause: '<path fill="#fff4d8" d="M6 5h4v14H6zM14 5h4v14h-4z"/>',
+};
+const hudIcon = key => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + HUD_ART[key] + '</svg>';
+
 const HOME_ICON = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M6 10v9.5h12V10"/><path d="M10.2 19.5v-5h3.6v5"/></svg>';
 
 function buildHud() {
   const L = ui.L.hud;
   let btns = '';
-  for (const b of HUD_BTNS) btns += '<button class="hbtn" data-menu="' + b[0] + '" title="' + b[3] + ' (' + b[2] + ')">' + icon(b[1], 'var(--gold)') + '<kbd>' + b[2] + '</kbd></button>';
+  for (const b of HUD_BTNS) btns += '<button class="hbtn" data-menu="' + b[0] + '" aria-label="' + b[3] + ' (' + b[2] + ')" aria-keyshortcuts="' + b[2] + '" title="' + b[3] + ' (' + b[2] + ')">' + hudIcon(b[1]) + '<kbd>' + b[2] + '</kbd></button>';
   btns = '<button class="hbtn hbtn-home" data-home="1" title="Go to your house">' + HOME_ICON + '</button>' + btns;
   L.innerHTML =
     '<div class="hud-tl">' +
@@ -498,7 +508,7 @@ function buildHud() {
       '<div class="tracker"></div>' +
     '</div>' +
     '<div class="hud-tr">' +
-      '<div class="hud-btns">' + btns + '</div>' +
+      '<div class="hud-btns"><div class="hud-items" role="group" aria-label="Quick items"></div>' + btns + '</div>' +
       '<div class="mini" title="Map (M)"><div class="mini-clip"><div class="mini-map"></div><canvas class="mini-fx"></canvas></div>' +
         '<div class="mini-ring"></div><div class="mini-n"><b>N</b></div></div>' +
       '<div class="sky-chip"><span class="sky-ic"></span><span class="sky-time"></span><span class="sky-wx"></span></div>' +
@@ -1777,7 +1787,7 @@ SCREENS.pause = { render() {
   const page = (id, label) => action('goto', label || MENU_META[id][0], MENU_META[id][1], id);
   const group = (title, ...buttons) => '<section><h4>' + title + '</h4><div class="pause-actions">' + buttons.filter(Boolean).join('') + '</div></section>';
   const keys = [['WASD', 'Move'], ['WASD / arrows', 'Browse menus · Enter to choose'], ['Arrows / mouse', 'Look'], ['P', 'Open or close menu'], ['Enter', 'Chat'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['K / click', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
-    ['E', 'Skill'], ['Q', 'Ultimate'], ['1', 'Next weapon at a waypoint · Shift for previous'], ['2', 'Heal'], ['3', 'Team heal'], ['4', 'Trap or feed'], ['5', 'Next item'], ['Tab', 'Use item · hold to choose'], ['X', 'Change weapon at a waypoint · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe'], ['Z', 'Summon mount · ride or dismount'], ['0', 'Your pets · choose Summon to call a pet']];
+    ['E', 'Skill'], ['Q', 'Ultimate'], ['1', 'Next weapon at a waypoint · Shift for previous'], ['2', 'Heal'], ['3', 'Team heal'], ['4', 'Trap or feed'], ['5', 'Next item'], ['F9', 'Quest travel'], ['Tab', 'Use item · hold to choose'], ['X', 'Change weapon at a waypoint · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe'], ['Z', 'Summon mount · ride or dismount'], ['0', 'Your pets · choose Summon to call a pet']];
   let kh = '';
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
   return '<div class="pause-layout scroll" data-scroll="pause"><div>' +
@@ -1785,7 +1795,7 @@ SCREENS.pause = { render() {
     (G.sys.net ? action('together', 'Play together', 'hero') : '') + '</div>' +
     group('Character', page('roster', 'Switch character'), page('character', 'Gear &amp; stats'),
       G.sys.wildlife && action('pets', 'Your pets', 'pet'), G.sys.wardrobe && action('wardrobe', 'Wardrobe', 'hero')) +
-    group('Adventure', page('map'), page('quests', 'Quests'), page('inventory'), page('explore', 'Explore &amp; build'),
+    group('Adventure', page('map'), page('quests', 'Quests'), action('questTravel', 'Quest travel', 'map'), page('inventory'), page('explore', 'Explore &amp; build'),
       G.sys.village && action('villages', 'Villages', 'lamp'), G.sys.fishing && action('fishbook', 'Fish journal', 'fish'),
       G.sys.homemade?.inside && action('myworld', 'Back to the island', 'back')) +
     group('Game', page('settings'), action('save', 'Save journey', 'save'), action('quit', 'Quit to title', 'back', '', 'ghost')) +
@@ -1857,6 +1867,10 @@ SCREENS.explore={ render() {
     ['reverse','Rewind motion','Reverse four seconds of movement on your own nearby machine or loose part.'],
     ['rise','Rise through a ceiling','Stand under a roof or raised floor within 14 metres. Land on the clear surface above.'],
     ['build','Build a platform','Place walls, ramps, floors and roofs. Climb a wall and jump in the air to glide.'],
+    ...(G.sys.build ? [
+      ['house','House','Return home or edit your house.'],
+      ['land','Shape land','Edit the ground around you.'],
+    ] : []),
     ['temple','Visit Dawnwell','Turn mirrors, push screens and split light through a crystal in four puzzle rooms.'],
     ['creator','A Challenge from the Creator','Travel to the galaxy gate. Bring a hammer and time your dodge or parry against Lucas.'],
   ];
@@ -1889,9 +1903,12 @@ ACT.explore=key=>{
   if (key==='reverse') G.sys.invent?.rewind();
   if (key==='rise') G.sys.climb.rise();
   if (key==='build') G.sys.raise?.toggle(true);
+  if (key==='house') G.sys.build?.openHouse();
+  if (key==='land') G.sys.build?.openBuild();
   if (key==='temple') G.sys.travel?.pick('at:-240.5,130');
   if (key==='creator') G.sys.travel?.pick('at:-3400,1193');
 };
+ACT.questTravel = () => { closeMenu(); emit('quest:travel', {}); };
 ACT.goto = (arg) => openMenu(arg);
 ACT.villages = () => { closeMenu(); setTimeout(() => G.sys.village && G.sys.village.open(), 60); };      // src/village/
 ACT.pet = () => { closeMenu(); if (G.sys.pet) G.sys.pet.openStyler(); };              // src/pet/styler.js

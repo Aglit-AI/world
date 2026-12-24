@@ -1,51 +1,43 @@
-// potions/bar.js — the potion button (beside the skills, and among the thumb buttons on a phone) and the pale part of the health bars
-// that shows healing on its way. Its own elements, put into the HUD that ui.js and touch.js build.
+// Shared quick items and the segment of the health bar showing healing on its way.
 import { G, activeHeroId, heroStats, clamp01 } from '../core.js';
 
 const CSS = `
-.pot{position:relative;width:3.7em;height:3.7em;flex:none;padding:0;border:0;border-radius:.3em .9em .3em .9em;background:rgba(30,24,52,.72);box-shadow:0 0 0 1.5px rgba(255,248,234,.34);color:#fff8ea;cursor:pointer;pointer-events:auto;overflow:visible}
-.pot svg{position:absolute;top:5%;left:22%;width:56%;height:56%}
-.pot-label,.trp-label{position:absolute;bottom:12%;left:0;right:0;text-align:center;color:#fff9eb;font:700 11px/1 var(--f-body);text-shadow:0 1px 3px #140e24;pointer-events:none}
-.pot:not(.none){border:1px solid var(--pc)}
-.pot .pot-t{bottom:25%}
-.pot .pot-nm{padding:6px 8px;background:#221b38ed;border-radius:8px}
-@media(hover:hover){.pot:hover .pot-nm{opacity:1}}
 .pot .liq{fill:var(--pc)}
 .pot-cd{position:absolute;inset:0;border-radius:inherit;background:rgba(10,8,22,.74);transform-origin:top;transform:scaleY(0)}
-.pot-t{position:absolute;inset:0;display:grid;place-items:center;font:700 1.15em var(--f-display);text-shadow:0 1px 3px #000}
-.pot-n{position:absolute;left:-.3em;top:-.35em;min-width:1.35em;padding:.05em .25em;border-radius:3px;background:#1e1834;box-shadow:0 0 0 1px rgba(255,248,234,.4);font:700 .86em/1.25 var(--f-body);text-align:center}
-
-.pot.none{opacity:.5}.pot.no{animation:lr-shake .3s ease}
-.pot-nm{position:absolute;right:0;bottom:calc(100% + 1.2em);white-space:nowrap;text-align:right;font:700 .95em/1.2 var(--f-display);color:#fff8ea;text-shadow:0 1px 3px #000,0 0 6px rgba(20,16,40,.8);opacity:0;transition:opacity .2s;pointer-events:none}
-.pot-nm small{display:block;font:500 .84em var(--f-body)}
-.touch-on .hud-br>.pot,html.tc-on .hud-br>.pot{display:none}
-.pot.tc-b{position:absolute;width:var(--w);height:var(--w);font-size:14px;overflow:visible}.pot.tc-b kbd{display:none}
-@media (orientation:portrait){.pot.tc-b{--cx:var(--px);--cy:var(--py)}}
+.pot-t{position:absolute;inset:0;display:grid;place-items:center;font:700 18px var(--f-display);text-shadow:0 1px 3px #000}
+.pot.no{animation:lr-shake .3s ease}
 .vital-mend{position:absolute;inset:0;background:#8cf0a0;transform-origin:left center;transition:transform .14s ease-out}
 .net-tag i{position:relative}.net-tag i s{position:absolute;inset:0;background:#d8ffd0;transform-origin:left center;transform:scaleX(0)}.net-tag i u{position:relative}
 .flt.heal{font-size:1.45em;text-shadow:0 0 3px #0c3a1c,0 2px 0 #0c3a1c,0 0 9px rgba(20,60,30,.8)}`;
-const PIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="liq" d="M7 14.5h10a5.2 5.2 0 1 1-10 0Z"/><path d="M10 3.2h4M10.6 3.2v5.2a6 6 0 1 0 2.8 0V3.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+// A single draught and a throwing flask have different silhouettes even without colour.
+const flask = team => '<svg viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="#fff5de" stroke-width="1.7" stroke-linejoin="round">' +
+  '<path fill="#d79655" d="M14 3h8v5h-8z"/><path fill="#e8fbff30" d="' +
+  (team ? 'M14 8v5L6 26q-2 5 4 5h16q6 0 4-5l-8-13V8Z' : 'M14 8v5a10 10 0 1 0 8 0V8Z') +
+  '"/><path class="liq" stroke="none" d="' +
+  (team ? 'M13 19q5-2 10 0l5 8q1 2-2 2H10q-3 0-2-2Z' : 'M10 20q4-2 8 0t8 0a8.25 8.25 0 1 1-16 0Z') +
+  '"/><path stroke-linecap="round" d="M12 8h12M12 11h11"/>' +
+  (team ? '<path fill="#fff" stroke="none" d="M27 5l1.5 4.5L33 11l-4.5 1.5L27 17l-1.5-4.5L21 11l4.5-1.5Z"/><path d="M12 24l3-5" stroke-linecap="round"/>' :
+    '<path d="M18 19v8m-4-4h8" stroke-width="2.7"/><path d="M11 19q1-2 3-3" stroke-linecap="round"/>') + '</svg>';
 let api = null, slow = 0, mend = null;
 const btns = [];
 
-function make(cls, vars, team = false) {
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'pot ' + cls; b.style.cssText = vars || '';
-  b.innerHTML = PIC + '<span class="pot-cd"></span><span class="pot-t"></span><span class="pot-label">' +
-    (team ? 'Team' : 'Heal') + '</span><span class="pot-n"></span><kbd>' + (team ? '3' : '2') + '</kbd><span class="pot-nm"></span>';
+function make(team) {
+  const b = document.createElement('button'), key = team ? '3' : '2';
+  b.type = 'button'; b.className = team ? 'pot pot-team' : 'pot';
+  b.setAttribute('aria-keyshortcuts', key);
+  b.innerHTML = flask(team) + '<span class="pot-cd"></span><span class="pot-t"></span>' +
+    '<span class="pot-n"></span><kbd>' + key + '</kbd><span class="item-tip"></span>';
   b.addEventListener('pointerdown', e => e.stopPropagation());
   b.addEventListener('click', e => { e.stopPropagation(); api.remedy(team); b.blur(); });
-  const q = (s) => b.querySelector(s), r = { b, team, cd: q('.pot-cd'), t: q('.pot-t'), n: q('.pot-n'), nm: q('.pot-nm'), sig: '' };
+  const q = (s) => b.querySelector(s), r = { b, team, cd: q('.pot-cd'), t: q('.pot-t'), n: q('.pot-n'), nm: q('.item-tip'), sig: '' };
   btns.push(r); return b;
 }
 export function init(a) { api = a; const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); }
-/** The HUD and the thumb buttons are built by others, later than this file. */
+/** The HUD is mounted later and can be rebuilt when switching worlds. */
 function place() {
   for (let i = btns.length - 1; i >= 0; i--) if (!btns[i].b.isConnected) btns.splice(i, 1);
-  const br = document.querySelector('.L-hud .hud-br'), pad = document.querySelector('.L-hud .tc-pad'), bar = document.querySelector('.L-hud .vital-bar');
-  if (br && !br.querySelector('.pot')) br.prepend(make(''), make('pot-team', '', true));
-  if (pad && !pad.querySelector('.pot')) pad.append(
-    make('tc-b tc-potion', '--lx:284px;--ly:38px;--px:44px;--py:240px;--d:48px'),
-    make('tc-b tc-flask', '--lx:338px;--ly:94px;--px:44px;--py:296px;--d:48px', true));
+  const items = document.querySelector('.L-hud .hud-items'), bar = document.querySelector('.L-hud .vital-bar');
+  if (items && !items.querySelector('.pot')) items.prepend(make(false), make(true));
   if (bar && !bar.querySelector('.vital-mend')) { mend = document.createElement('i'); mend.className = 'vital-mend'; bar.prepend(mend); }
 }
 export function shake() { for (const r of btns) { r.b.classList.remove('no'); void r.b.offsetWidth; r.b.classList.add('no'); } }
@@ -63,7 +55,6 @@ export function update(dt) {
     if (r.name !== v.id || r.n.textContent !== String(v.n)) {
       r.name = v.id; r.n.textContent = v.n;
       const text = r.team ? 'Throw toward hurt allies · +28% HP within 5 m' : v.note;
-      r.b.title = v.name + ' · ' + text;
       r.b.setAttribute('aria-label', (r.team ? 'Team heal' : 'Heal') + ', ' + text + ', ' + v.n + ' left');
       r.nm.textContent = v.name;
       const note = document.createElement('small'); note.textContent = text; r.nm.append(note);
