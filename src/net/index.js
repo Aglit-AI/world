@@ -31,7 +31,7 @@ let world = false, ticket = '', auto = false, autoT = 0, autoWait = FIRST_WAIT, 
 const mates = new Set(), hides = new Map();
 
 let seatAt = null, sentAt = null;                              // the spot the room keeps while we are at home, and the last one we told it
-let chatAllowed = false;
+let chatAllowed = false, globalChat = false;
 const net = {
   get live() { return joined; },
   homeSeat: true,                                              // one may go home from a room: the seat waits, away, where we left (creator/index.js)
@@ -47,7 +47,7 @@ const net = {
   party: (op, data) => joined && link.send({ t: 'party', op, ...data }),
   reconnect: autoJoin, make, join, chat, emote, point, goTo, holdLift, helper,
   get world() { return world; }, get ticket() { return ticket; }, get choice() { return choice(); }, get seeking() { return auto && !joined; },
-  /** Free words: in a private room to everybody, in a shared world to who stands near or to friends who came by invite. */
+  get globalChat() { return globalChat; },
   get canTalk() { return joined && chatAllowed; }, get hasMates() { return [...mates].some((s) => heroes.get(s)); }, get ears() { return ears; }, setEars,
   /** The hour, for everybody in the room. */
   setTime: (h) => joined && link.send({ t: 'time', h }),
@@ -195,6 +195,7 @@ function closed(text, code, room) { const was = joined, seeking = auto && !was, 
 function welcome(m) {
   panel.resetParty();
   chatAllowed = m.canTalk === true;
+  globalChat = m.globalChat === true;
   const again = joined;
   if (!again && atHome()) goHome();                          // still in the own world here, so the house closes and lets go as always
   if (!again) { own = { hours: G.time.hours, day: G.time.day }; mobs.start(); } else mobs.reset();
@@ -208,7 +209,7 @@ function welcome(m) {
   if (myName.endsWith('#TRAV')) {
     try { localStorage.setItem('world.guest-name', myName.split('#')[0]); } catch { /* private browsing */ }
   }
-  if (chatAllowed) link.send({ t: 'ears', on: ears ? 1 : 0 });
+  if (chatAllowed) link.send({ t: 'ears', on: ears ? 1 : 0, global: globalChat });
   setEnv(m.env);
   if (!again && Math.hypot(m.at[0] - G.player.pos.x, m.at[2] - G.player.pos.z) > 6) moveHero(m.at[0], m.at[2]);
   if (G.mode === 'play' || G.mode === 'menu' || G.mode === 'dialogue') sendState(false);
@@ -237,8 +238,8 @@ const HEAR = {
   door(m) { panel.line(m.room !== m.was ? 'The room has a new code: ' + m.room + '. Only people you give it to can find it.' : m.shut ? 'Nobody new can come in now.' : 'People with the code can come in again.'); panel.refresh(); },
   prof(m) { heroes.look(m.p, m.l); },
   act(m) { heroes.act(m); },
-  chat(m) { if (net.canTalk && ears && !muted(m.p) && (ears || m.w !== 'near' || m.p === link.you)) panel.chat(m.p, m.m, m.w); },
-  say(m) { const w = words(m.id); if (net.canTalk && ears && w && !muted(m.p)) panel.chat(m.p, w, 'phrase'); },
+  chat(m) { receiveChat(m, m.m, m.w); },
+  say(m) { receiveChat(m, words(m.id), 'phrase'); },
   bike(m) { emit('net:bike', m); },                    // somebody holds up one of the two on bikes: src/riders/
   shape(m) { emit('net:shape', m); },                  // being a creature: src/shapes/
   gest(m) { if (!muted(m.p)) emit('net:gest', m); }, gestask(m) { if (!muted(m.p)) emit('net:gest', m); }, gestno(m) { emit('net:gest', m); }, emo(m) { if (!muted(m.p)) emit('net:gest', m); },     // gestures/
@@ -399,10 +400,18 @@ function end(dt) {
 function call(d, x, z) { return link.send({ t: 'call', d, x, z }) ? d : null; }
 function muted(slot) { const f = heroes.get(slot); return !!f && mutes.get(slot) === f.name; }
 function mute(slot) { const f = heroes.get(slot); if (!f) return; if (muted(slot)) mutes.delete(slot); else { mutes.set(slot, f.name); pins = pins.filter((p) => p.slot !== slot); panel.hush(slot); } if (joined) link.send({ t: 'hush', p: slot, on: muted(slot) ? 1 : 0 }); panel.refresh(); }
-function chat(text, to) { const m = cleanText(text, NET.CHAT_MAX); return m && net.canTalk && ears ? link.send(world ? { t: 'chat', m, to: to === 'friends' ? 'friends' : 'near' } : { t: 'chat', m }) : false; }
-/** Nearby chat on or off, remembered on this device. Off: strangers' words are not sent here. */
+function receiveChat(m, text, where) {
+  if (!net.canTalk || !ears || !text) return;
+  if (m.author) {
+    if (globalChat && m.w === 'global') panel.remoteChat(m.author, m.n, text);
+  } else if (!muted(m.p)) panel.chat(m.p, text, where);
+}
+function chat(text) {
+  const m = cleanText(text, NET.CHAT_MAX);
+  return !!m && net.canTalk && ears && link.send({ t: 'chat', m, to: globalChat ? 'global' : 'near' });
+}
 let ears = false; // Chat is an explicit choice each session, including for private invitations.
-function setEars(on) { ears = !!on;  if (joined) link.send({ t: 'ears', on: ears ? 1 : 0 }); panel.refresh(); }
+function setEars(on) { ears = !!on;  if (joined) link.send({ t: 'ears', on: ears ? 1 : 0, global: globalChat }); panel.refresh(); }
 function say(id) { return net.canTalk && ears && !!words(id) && link.send({ t: 'say', id }); }
 /** Report a player; enough reports from different players send them out of a shared world. The reporter stops seeing and hearing them at once. */
 function report(slot) {

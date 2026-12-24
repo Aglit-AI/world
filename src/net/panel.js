@@ -59,13 +59,12 @@ export function init(n) {
   pill = button('', 'net-pill', () => open(), 'Playing together');
   hud = el('div', 'net-hud', null, [pill, el('div', 'net-keys', null, [button('Chat (Enter)', '', openTalk, 'Text chat · Enter'), button('Emoji (V)', '', () => toggleMoods()), button('Point (H)', '', () => net.point())])]);
   const input = el('input', '', null, null, { type: 'text', maxLength: NET.CHAT_MAX, placeholder: 'Say something, Enter to send', autocomplete: 'off' }); input.setAttribute('aria-label', 'Message to the room');
-  // beside the words: who hears them (a tap changes it) and the ready phrases. A press must not take the focus, or the box would close.
+  // Preserve input focus while using the chat buttons.
   const keep = (b) => { b.addEventListener('pointerdown', (e) => e.preventDefault()); return b; };
-  toB = keep(button('', 'net-to', () => { to = to === 'friends' ? 'near' : 'friends'; aim(); }));
   input.enterKeyHint = 'send';
   const send = keep(button('Send', 'gold net-send', sendText));
   const phrases = keep(button('Phrases', 'net-to', () => { closeTalk(); toggleWords(true); }, 'Ready-made phrases'));
-  talk = el('div', 'net-talk', null, [input, send, toB, phrases, keep(button('✕', 'net-close', closeTalk, 'Close chat'))], { hidden: true });
+  talk = el('div', 'net-talk', null, [input, send, phrases, keep(button('✕', 'net-close', closeTalk, 'Close chat'))], { hidden: true });
   talk.addEventListener('keydown', (e) => {
     e.stopPropagation();
     if (e.isComposing || e.keyCode === 229) return;
@@ -137,22 +136,21 @@ function openTalk() {
   if (!net.live) net.reconnect();
   if (net.live ? !net.canTalk : account.state !== 'in') return chatLocked();
   if (!net.ears) {
-    if (!window.confirm('Turn on player chat for this session? Other players may be strangers. Never share contact details or your location. You can mute or report players in the multiplayer menu.')) return;
+    if (!window.confirm('Turn on chat for this session? Global reaches all public worlds. Private messages stay in their room. Never share contact details or your location. You can mute or report players in the multiplayer menu.')) return;
     net.setEars(true);
   }
   toggleMoods(false); toggleWords(false); aim(); talk.hidden = false; root.classList.add('chatting'); log.scrollTop = log.scrollHeight; free(); hold(); talk.firstChild.focus(); }
 function toggleWords(v) { const want = typeof v === 'boolean' ? v : phr.hidden; if (want === !phr.hidden) return; phr.hidden = !want || !net.canTalk || !net.ears; if (!phr.hidden) { toggleMoods(false); free(); } hold(); }
-/** Say who will hear: people nearby, or friends anywhere. A private room has no choice to make. */
-function aim() {
-  // Do not quietly redirect a private draft to nearby strangers when a friend leaves.
-  if (net.live && (!net.world || (!net.hasMates && !talk.firstChild.value))) to = 'near';
-  const secret = net.world && typeof channel() === 'string';
-  toB.hidden = !net.world || secret; toB.disabled = !net.hasMates && to !== 'friends'; toB.textContent = to === 'friends' ? 'Invite group' : 'Nearby';
-  toB.title = to === 'friends' ? 'Only friends who came by your invite hear this, anywhere' : 'Players within 40 m with nearby chat enabled can hear this';
-  talk.firstChild.placeholder = !net.live || net.status !== 'on' ? 'Reconnecting… keep typing' : secret ? 'Message the private channel' : !net.world ? 'Message the room' : to === 'friends' ? 'Message your invite group' : 'Message nearby players';
-  talk.firstChild.setAttribute('aria-label', talk.firstChild.placeholder);
+function chatScope() {
+  if (net.globalChat) return 'Global';
+  return !net.world || typeof channel() === 'string' ? 'Private room' : 'Nearby';
 }
-let to = 'near', toB = null, pending = null;
+function aim() {
+  const input = talk.firstChild;
+  input.placeholder = !net.live || net.status !== 'on' ? 'Reconnecting… keep typing' : 'Message ' + chatScope();
+  input.setAttribute('aria-label', input.placeholder);
+}
+let pending = null;
 function sendText() {
   const input = talk.firstChild;
   if (!input.value.trim()) { input.focus(); return; }
@@ -160,15 +158,12 @@ function sendText() {
     net.reconnect(); line('Reconnecting… press Enter again when connected.'); return;
   }
   if (pending) { line('Waiting for your last message to be confirmed.'); return; }
-  if (net.world && to === 'friends' && !net.hasMates) {
-    line('Not sent. Nobody from your invite group is here.'); return;
-  }
-  if (!net.chat(input.value, to)) {
+  if (!net.chat(input.value)) {
     line(net.status === 'on' ? 'Not sent. Enter a message with visible text.' : 'Not sent. Wait for the connection to return.');
     return;
   }
   // Keep a single draft in memory until the server echoes it or returns a refusal.
-  pending = { text: input.value, to, timer: setTimeout(() => chatFailed('Delivery could not be confirmed.'), 8000) };
+  pending = { text: input.value, timer: setTimeout(() => chatFailed('Delivery could not be confirmed.'), 8000) };
   input.value = ''; closeTalk();
 }
 function clearPending() {
@@ -178,7 +173,7 @@ function clearPending() {
 export function chatFailed(reason) {
   const input = talk.firstChild;
   if (pending && !input.value) {
-    input.value = pending.text; to = pending.to;
+    input.value = pending.text;
     if (!talk.hidden) aim();
     reason += ' Your draft is in chat.';
   }
@@ -218,7 +213,7 @@ export function refresh() {
   const scope = net.choice === 'world' ? channelHash() : net.live ? net.room : net.choice;
   if (scope !== conversation) {
     conversation = scope;
-    clearPending(); talk.firstChild.value = ''; to = 'near'; closeTalk();
+    clearPending(); talk.firstChild.value = ''; closeTalk();
     for (const entry of lines.splice(0)) entry.node.remove();
   }
   if (!net.live) {
@@ -351,10 +346,10 @@ function roomCard(st) {
     button(net.shut ? 'Let people in' : 'Let nobody in', 'quiet', () => net.door({ shut: !net.shut }), net.shut ? 'Anyone with the code may join again' : 'Players already here stay; nobody new can join'),
     button('New code', 'quiet', () => net.door({ fresh: 1 }), 'The old code stops working. Give the new one only to the people you want')]) : null;
   const count = [...heroes.all()].length + 1;
-  return [el('h2', '', net.world ? channelLabel() : 'Your room'), channels(), el('div', 'net-code', null, [el('b', '', net.world ? count + ' of ' + NET.MAX_PLAYERS + ' here' : net.room), el('span', '', (net.world ? (net.ears ? 'People near you can hear you' : 'Nearby chat is off') : (net.lock ? 'Password set' : 'No password') + (net.shut ? ' · Closed to newcomers' : '')) + ' · ' + (st === 'on' ? Math.round(net.link.rtt) + ' ms' : 'Reconnecting…'))]),
+  return [el('h2', '', net.world ? channelLabel() : 'Your room'), channels(), el('div', 'net-code', null, [el('b', '', net.world ? count + ' of ' + NET.MAX_PLAYERS + ' here' : net.room), el('span', '', (net.world ? (net.ears ? chatScope() + ' chat is on' : 'Chat is off') : (net.lock ? 'Password set' : 'No password') + (net.shut ? ' · Closed to newcomers' : '')) + ' · ' + (st === 'on' ? Math.round(net.link.rtt) + ' ms' : 'Reconnecting…'))]),
     local ? el('p', '', 'This page runs only on this computer. For friends on your network, start the server with --lan.') : null,
     G.sys.visit ? el('div', 'net-row', null, [button('Invite guests to my home', 'gold', () => { close(); G.sys.visit.open(); }, 'Players near you, by name or with a code, and people of the town')]) : null,
-    channelControls(net, heroes), partyControls(), list, net.canTalk ? el('div', 'net-row', null, [button(net.ears ? 'Turn all chat off' : 'Turn chat on', 'quiet', () => net.setEars(!net.ears), 'Player chat, including private channels and quick phrases')]) : door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy)])].filter(Boolean);
+    channelControls(net, heroes), partyControls(), list, net.canTalk ? el('div', 'net-row', null, [button(net.ears ? 'Turn chat off' : 'Turn on ' + chatScope() + ' chat', 'quiet', () => net.setEars(!net.ears), 'Player chat, including private channels and quick phrases')]) : door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy)])].filter(Boolean);
 }
 
 // ---- talk, notes, gestures -------------------------------------------------------------------------------------------------------------
@@ -365,6 +360,19 @@ export function announceJoin(name) {
   push(row, 6);
 }
 export function line(text) { const l = lines[lines.length - 1]; if (l && l.node.textContent === text && l.t > 0) { l.t = 16; l.node.classList.remove('old'); return; } push(el('div', 'net-line', text)); }
+export function remoteChat(author, name, text) {
+  const actions = el('span', 'net-moderate');
+  const handle = report => {
+    if (!net.globalChat || !net.link.send({ t: 'globalMute', author, report })) return;
+    actions.replaceChildren();
+  };
+  for (const report of [false, true]) {
+    const b = button(report ? 'Report' : 'Mute', '', () => handle(report));
+    b.addEventListener('pointerdown', e => e.preventDefault());
+    actions.append(b);
+  }
+  push(el('div', '', null, [el('b', '', name + ': '), document.createTextNode(text), actions]));
+}
 export function chat(slot, text, where) {
   if (slot === net.you && where !== 'phrase') clearPending();
   const f = heroes.get(slot), who = slot === net.you ? net.name : f ? f.name : 'Somebody', b = el('b', '', who + ': ', null, { style: 'color:' + heroes.colorOf(slot) });

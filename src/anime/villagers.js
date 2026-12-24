@@ -325,8 +325,19 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
   const set = { file: B.file, head: B.head || 1, shape: B.shape, walk: 'walk', idleAlt: FOLK[id]?.idleAlt || null };
   const away = () => { if (h.playable) return 0; const p = h.root.position, c = G.mode === 'title' || G.mode === 'boot' ? G.player.pos : G.three.camera ? G.three.camera.position : G.player.pos; return Math.hypot(p.x - c.x, p.z - c.z); };
   // the line asks this each time it has a free place: whom the player talks to, then the story's people, then near and in view
-  h.order = () => { if (h.skin || !h.root.parent) return null; const d = away(); if (d > 70) return null; const w = G.dialogue && G.dialogue.npcId === id ? -1000 : must ? -20 : 0; return w + d * (inView(h) ? 1 : 1.8) + (h.root.visible ? 0 : 60); };
-  h.wants = () => { if (!h.skin && away() < 70) createVrmHero('npc:' + id, h.model, h, { npc: true, set, order: h.order }); };
+  // Keep a lightweight moving stand-in at distance. Check again when the
+  // queue is ready so a teleport cannot start a village full of stale jobs.
+  const priority = () => G.dialogue?.npcId === id ? -1000 : must ? -20 : 0;
+  const range = () => compactGraphics && !h.playable && !priority() && h.stand ? 26 : 70;
+  h.order = () => {
+    if (h.skin || !h.root.parent) return null;
+    const d = away();
+    if (d > range()) return null;
+    return priority() + d * (inView(h) ? 1 : 1.8) + (h.root.visible ? 0 : 60);
+  };
+  h.wants = () => {
+    if (!h.skin && away() < range()) createVrmHero('npc:' + id, h.model, h, { npc: true, set, order: h.order });
+  };
   people.add(h);
   h.update = (dt, move) => {
     const p = h.root.position, cam = G.three.camera, d = h.playable ? 0 : cam ? Math.hypot(p.x - cam.position.x, p.z - cam.position.z) : 0; people.add(h);
