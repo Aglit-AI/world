@@ -20,7 +20,7 @@ let chosen = 'dewpetal', asked = null, sip = null;
 try { const c = localStorage.getItem(KEEP); if (POTIONS[c]) chosen = c; } catch { /* storage closed */ }
 
 /** In a shared world the server heals. In one's own house nobody else is there, so it works as when playing alone. */
-export const shared = () => !!(G.sys.net && G.sys.net.live) && !atHome();
+export const shared = () => !G.sys.real && !!(G.sys.net && G.sys.net.live) && !atHome();
 const live = shared;
 export const countOf = (id) => itemCount(POTIONS[id].item);
 const owned = () => POTION_IDS.filter((id) => countOf(id) > 0);
