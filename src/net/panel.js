@@ -126,14 +126,18 @@ function keyDown(e) {
 }
 const free = () => { if (G.sys.input) G.sys.input.exitPointerLock(); };
 const hold = () => { G.uiHold = shown || !talk.hidden || !moods.hidden || !phr.hidden; };
+function chatLocked() {
+  emit('toast',{text:'Chat requires an Aglit account. Sign in under Your character.',kind:'info'});
+}
 function openTalk() {
   if (G.mode !== 'play') return;
   if (!net.live && net.choice !== 'world') {
     emit('toast',{text:'Chat is off while playing alone.',kind:'info'}); return;
   }
   if (!net.live) net.reconnect();
+  if (net.live ? !net.canTalk : account.state !== 'in') return chatLocked();
   toggleMoods(false); toggleWords(false); aim(); talk.hidden = false; root.classList.add('chatting'); log.scrollTop = log.scrollHeight; free(); hold(); talk.firstChild.focus(); }
-function toggleWords(v) { const want = typeof v === 'boolean' ? v : phr.hidden; if (want === !phr.hidden) return; phr.hidden = !want || !net.live; if (!phr.hidden) { toggleMoods(false); free(); } hold(); }
+function toggleWords(v) { const want = typeof v === 'boolean' ? v : phr.hidden; if (want === !phr.hidden) return; phr.hidden = !want || !net.canTalk; if (!phr.hidden) { toggleMoods(false); free(); } hold(); }
 /** Say who will hear: people nearby, or friends anywhere. A private room has no choice to make. */
 function aim() {
   // Do not quietly redirect a private draft to nearby strangers when a friend leaves.
@@ -217,7 +221,10 @@ export function refresh() {
     resetParty();
     if (pending) chatFailed('Disconnected before delivery was confirmed.');
   }
-  if (!talk.hidden) aim();
+  if (net.live && !net.canTalk) {
+    if (!talk.hidden) closeTalk();
+    clearPending(); talk.firstChild.value = ''; toggleWords(false);
+  } else if (!talk.hidden) aim();
   const st = net.status, n = net.live ? [...heroes.all()].length + 1 : 0;
   pill.replaceChildren(el('span', 'net-dot', null, null, { style: 'background:' + (st === 'on' ? '#4fbf6b' : '#e8432e') }), el('span', '', st === 'on' ? n + (n === 1 ? ' player' : ' players') : 'Reconnecting…'));
   if (!net.live) { if (G.mode !== 'title') note.hidden = true; for (const t of tagOf.values()) t.el.remove(); tagOf.clear(); for (const p of pinEls.values()) p.remove(); pinEls.clear(); if (net.choice !== 'world') closeTalk(); toggleMoods(false); toggleWords(false); help.hidden = true; }
@@ -329,7 +336,7 @@ function roomCard(st) {
       button(gone ? 'Show' : 'Hide', 'quiet', () => { net.hide(f.slot); refresh(); }, gone ? 'See this player again' : 'Stop seeing this player, only for you')];
     if (!members.includes(f.slot) && (!members.length || leader()) && members.length < 6 && !quiet && !gone && !f.idle)
       acts.unshift(button('Invite to party', 'gold', () => net.party('invite', { p: f.slot })));
-    if (net.world && !mate) acts.push(button(sure === f.slot ? 'Really?' : 'Report', 'quiet', () => { if (sure === f.slot) { sure = -1; net.report(f.slot); refresh(); } else { sure = f.slot; sureT = 4; refresh(); } }, 'Report this player. You will no longer see or hear them'));
+    if (net.live) acts.push(button(sure === f.slot ? 'Really?' : 'Report', 'quiet', () => { if (sure === f.slot) { sure = -1; net.report(f.slot); refresh(); } else { sure = f.slot; sureT = 4; refresh(); } }, 'Report this player. You will no longer see or hear them'));
     if (G.sys.visit) acts.splice(1, 0, button('Invite home', '', () => { G.sys.visit.ask({ p: f.slot }); }, 'Ask ' + f.name + ' to come to your house'));
     if (net.hosting) acts.push(button(sure === f.slot ? 'Really?' : 'Remove', 'quiet', () => { if (sure === f.slot) { sure = -1; net.remove(f.slot); } else { sure = f.slot; sureT = 4; refresh(); } }, 'Send this player out of the room for ten minutes'));
     list.append(row(f.color, f.name, f.idle ? 'Connection lost' : f.dead ? 'Fallen, needs a hand' : [heroName(f.hero), d, members.includes(f.slot) ? 'party' : '', mate && net.world ? 'friend' : '', quiet ? 'muted' : '', gone ? 'hidden' : ''].filter(Boolean).join(' · '), el('div', 'net-acts', null, acts)));

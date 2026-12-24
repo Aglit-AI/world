@@ -188,7 +188,7 @@ class Room {
   }
   welcome(p, now) {
     p.known.clear(); p.sent.clear(); p.fix.clear();
-    this.tell(p, { t: 'welcome', v: PROTOCOL, room: this.code, lock: this.pass ? 1 : 0, shut: this.shut ? 1 : 0, you: p.slot, seat: p.seat, hold: NET.SEAT_HOLD_MS, now: this.time(now), sandbox: this.sandbox ? 1 : 0,
+    this.tell(p, { t: 'welcome', canTalk: canChat(p.link), v: PROTOCOL, room: this.code, lock: this.pass ? 1 : 0, shut: this.shut ? 1 : 0, you: p.slot, seat: p.seat, hold: NET.SEAT_HOLD_MS, now: this.time(now), sandbox: this.sandbox ? 1 : 0,
       at: [round(p.x), round(p.y), round(p.z)], players: [...this.seated()].map((q) => this.cardFor(q, p)), env: this.env(now), owed: p.owed, host: this.world ? -1 : this.host ? this.host.slot : -1,
       world: this.world ? 1 : 0, channel: this.channel, ticket: p.ticket });
     if (p.link) buildWelcome(this, p, p.link.hub);                  // the shared start-area map, once: server/build.mjs
@@ -681,12 +681,15 @@ SAY.door = (link, p, room, m, now) => {
   return undefined;
 };
 SAY.ping = (link, p, room, m, now) => { confirm(p, m.r); if (p.pingB.take(1, now)) link.send({ t: 'pong', c: isNum(m.c, -1e15, 1e15) ? m.c : 0, now: room.time(now) }); };
+const canChat = link => !!link?.account && link.chatCheck?.() === true;
+const denyChat = link => link.send({t:'no',code:'chat',m:'Sign in to Aglit to chat.'});
 SAY.chat = (link, p, room, m, now) => {
+  if (!canChat(link)) return denyChat(link);
   const text = cleanText(m.m, NET.CHAT_MAX);
   if (typeof m.m !== 'string') return bad(link, 'chat');
   if (!p.chatB.take(1, now)) { link.trouble(1, 'chat rate'); return link.send({ t: 'no', code: 'chat', m: 'You are sending messages too fast.' }); }
   if (!text) return undefined;
-  if (!room.world) return room.cast({ t: 'chat', p: p.slot, m: text });
+
   // A shared world: friends (the same invite) hear each other anywhere, everybody else only who stands near. Nothing is kept: server/talk.mjs
   const no = (t) => link.send({ t: 'no', code: 'chat', m: t }), rec = link.hub.ip(link.ip, now), friends = m.to === 'friends';
   rec.talk ||= { b: new Bucket(...ADDR_TALK, now), print: '', at: -1e9 }; room.talkB ||= new Bucket(...ROOM_TALK, now);
@@ -694,9 +697,9 @@ SAY.chat = (link, p, room, m, now) => {
   const seen = screen(text), mark = print(text);
   if (seen.refused) { link.hub.count('chat refused'); return no(seen.refused); }
   if (rec.talk.print === mark && now - rec.talk.at < SAME_MS) return no('You just said that.');
-  const secret = typeof room.channel === 'string';
+  const secret = !room.world || typeof room.channel === 'string';
   const to = (friends ? [...room.present()].filter((q) => q !== p && q.band === p.band) : secret ? [...room.present()].filter(q => q !== p) : (housemates(room, p) || nearby(room, p, flat)).filter((q) => q.ears))
-    .filter((q) => !q.shush.has(p.slot) && (q.ip === p.ip || !link.hub.mutes.has(q.ip, p.ip, now)));
+    .filter((q) => canChat(q.link) && !q.shush.has(p.slot) && (q.ip === p.ip || !link.hub.mutes.has(q.ip, p.ip, now)));
   if (!to.length && (!secret || friends)) return no(friends ? 'None of your friends are here. Send them the invite link.' : 'Nobody is near enough to hear you.');
   rec.talk.print = mark; rec.talk.at = now;
   const s = JSON.stringify({ t: 'chat', p: p.slot, m: seen.text, w: friends ? 'friends' : secret ? 'channel' : 'near' });
@@ -716,8 +719,12 @@ SAY.hush = (link, p, room, m, now) => {
 SAY.ears = (link, p, room, m, now) => { if (p.helpB.take(0.25, now)) p.ears = !!m.on; };
 /** A ready-made phrase: everybody in the room may read these, the client puts the words to the id. */
 SAY.say = (link, p, room, m, now) => {
+  if (!canChat(link)) return denyChat(link);
   if (!PHRASES.includes(m.id)) return bad(link, 'phrase');
-  if (p.emoteB.take(1, now)) room.cast({ t: 'say', p: p.slot, id: m.id });
+  if (p.emoteB.take(1, now)) for (const q of room.present()) {
+    if (canChat(q.link) && !q.shush.has(p.slot) && (q.ip === p.ip || !link.hub.mutes.has(q.ip,p.ip,now)))
+      room.tell(q,{t:'say',p:p.slot,id:m.id});
+  }
   return undefined;
 };
 /** Somebody in a shared world asks for a player to go. Enough different people asking bars that address from the world for a while. */

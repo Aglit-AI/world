@@ -147,13 +147,13 @@ export async function start(root, attach) {
   // Allow 50 occupied public channels plus headroom while preserving the per-world and per-address limits.
   // joinRate: new connections per address, one every two seconds after the first twelve, so that reconnecting does not renew what one connection may do
   let accountOf, store;
-  const { hub } = attach(server, { origin, accountOf: req => accountOf?.(req),
+  const { hub } = attach(server, { origin, chatCheck: req => accountOf?.chatCheck(req), accountOf: req => accountOf?.(req),
     profileOf: id => store.profile(id), guestName: (...args) => store?.guestName(...args),
     maxLinks: 64, maxPerIp: 4, roomsPerIp: 3, maxRooms: 64, privateRooms: 6, joinRate: [0.5, 12], ipOf: cfg.forwarded === true ? last : () => '' });
   attachLink(server, cfg.forwarded === true ? { origin, ipOf: last } : { origin });     // The Creator link (LINK.md 6 lists the paths a proxy must pass)
   // live replies come from the reply service on a Mac (server/voice/_mac/service.mjs); without these two settings the characters keep to their written lines
   const { AGLIT_VOICE_URL: url, AGLIT_VOICE_TOKEN: token } = process.env;
-  if (voiceOn(process.env)) attachVoice(server, { origin, engine: remote({ url, token }), playerOf: (req) => last(req) || req.socket.remoteAddress || '?' });
+  if (voiceOn(process.env)) attachVoice(server, { origin, accountOf: req => accountOf?.(req), engine: remote({ url, token }), playerOf: (req) => last(req) || req.socket.remoteAddress || '?' });
   // Lucas' drawings (server/design/): off unless AGLIT_DESIGN=team and a designer are given; never on the public game without the owner's decision
   attachDesign(server, { origin, engine: designerFrom(process.env), playerOf: (req) => last(req) || req.socket.remoteAddress || '?' });
   // players' journeys, kept in the one data folder the hosting gives (its own small disk); without it they stay in each browser

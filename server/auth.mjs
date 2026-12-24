@@ -125,6 +125,15 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, enviro
     return s && !s.waiting && endOf(s) > Date.now() ? s : null;
   };
   const accountOf = req => current(req)?.playerId || null;
+  // Keep only the session digest on a long-lived socket. Recheck expiry and
+  // revocation on delivery as well as send, even when logout happens elsewhere.
+  accountOf.chatCheck = req => {
+    const key = keyOf(req), owner = accountOf(req);
+    return () => {
+      const session = sessions.get(key);
+      return !!owner && !!session && !session.waiting && session.playerId === owner && endOf(session) > Date.now();
+    };
+  };
   const barredFor = req => Math.max(0, (barred.get(keyOf(req)) || 0) - Date.now());
   /** This request's session, also one that still waits for its first check after a restart. */
   function known(req) {
