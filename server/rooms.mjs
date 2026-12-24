@@ -734,8 +734,10 @@ SAY.door = (link, p, room, m, now) => {
   return undefined;
 };
 SAY.ping = (link, p, room, m, now) => { confirm(p, m.r); if (p.pingB.take(1, now)) link.send({ t: 'pong', c: isNum(m.c, -1e15, 1e15) ? m.c : 0, now: room.time(now) }); };
-const canChat = link => !!link?.account && link.chatCheck?.() === true;
-const denyChat = link => link.send({t:'no',code:'chat',m:'Sign in to Aglit to chat.'});
+// A revoked account must reconnect as a guest before talking again.
+const canChat = link => !!link && (!link.account || link.chatCheck?.() === true);
+const chatKey = link => link.account ? 'account:' + link.account : link.device ? 'device:' + link.device : 'seat:' + link.player.chatId;
+const denyChat = link => link.send({t:'no',code:'chat',m:'Chat session expired. Reconnect to chat.'});
 // Global is opt-in, and only numeric public worlds participate. Never expose
 // room slots, invitation tickets, or account IDs outside their own room.
 const publicWorld = room => !!room?.world && Number.isInteger(room.channel);
@@ -750,12 +752,12 @@ function broadcastGlobal(link, p, room, message, now) {
     for (const q of other.present()) {
       if (q === p || !q.globalChat || !q.ears || !canChat(q.link)) continue;
       if (room === other && q.shush.has(p.slot)) continue;
-      if (hub.mutes.has(q.link.account, p.link.account, now) ||
+      if (hub.mutes.has(chatKey(q.link), chatKey(p.link), now) ||
           (q.ip !== p.ip && hub.mutes.has(q.ip, p.ip, now))) continue;
       if (room !== other) {
         q.heard ||= new Map();
         q.heard.delete(p.chatId);
-        q.heard.set(p.chatId, p.link.account);
+        q.heard.set(p.chatId, chatKey(p.link));
         if (q.heard.size > 128) q.heard.delete(q.heard.keys().next().value);
       }
       q.link.raw(room === other ? local : remote);
@@ -766,8 +768,8 @@ function broadcastGlobal(link, p, room, message, now) {
 SAY.globalMute = (link, p, room, m, now) => {
   if (!publicWorld(room) || !canChat(link) || !p.helpB.take(1, now)) return;
   const sender = p.heard?.get(m.author);
-  if (!sender || sender === link.account) return;
-  link.hub.mutes.set(link.account, sender, true, now);
+  if (!sender || sender === chatKey(link)) return;
+  link.hub.mutes.set(chatKey(link), sender, true, now);
   p.heard.delete(m.author);
   if (m.report === true) link.hub.count('global chat report');
   link.send({ t: 'no', code: 'call', m: m.report === true ? 'Report counted and player muted.' : 'Player muted.' });

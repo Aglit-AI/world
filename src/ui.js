@@ -2988,8 +2988,17 @@ function frame(dt) {
   if (hud.saveT > 0) { hud.saveT -= dt; if (hud.saveT <= 0) hud.save.classList.remove('on'); }
   // --- FPS (twice a second)
   if (G.settings.showFps) {
-    hud.fpsN++; hud.fpsT += dt;
-    if (hud.fpsT >= 0.5) { setTxt(hud.fps, Math.round(hud.fpsN / hud.fpsT) + ' fps'); hud.fpsN = 0; hud.fpsT = 0; }
+    // Simulation time is capped during stalls. Measure elapsed wall time here.
+    const now = performance.now();
+    if (!hud.fpsT) hud.fpsT = now;
+    else hud.fpsN++;
+    const elapsed = now - hud.fpsT;
+    if (elapsed >= 1000) {
+      setTxt(hud.fps, Math.round(1000 * hud.fpsN / elapsed) + ' fps');
+      hud.fpsN = 0; hud.fpsT = now;
+    }
+  } else {
+    hud.fpsN = hud.fpsT = 0;
   }
 }
 
