@@ -1,0 +1,74 @@
+import * as T from 'three';
+
+// Local metres around the survey origin. Keep only the nearby Terrarium images.
+export function terrain(world,survey,invalidate,label){
+  const N=16384,span=360*87990/N;
+  const ox=N*(180-122.257832)/360;
+  const oz=N*(1-Math.asinh(Math.tan(37.87206*Math.PI/180))/Math.PI)/2;
+  const tiles=new Map(),clamp=T.MathUtils.clamp;
+  const geo=new T.PlaneGeometry(3200,3200,320,320);
+  geo.rotateX(-Math.PI/2);
+  const pos=geo.attributes.position;
+  const rgb=new T.BufferAttribute(new Float32Array(pos.count*3),3);
+  geo.setAttribute('color',rgb);
+  const land=new T.Mesh(geo,new T.MeshToonMaterial({vertexColors:true}));
+  world.add(land);
+  let cx=Infinity,cz=Infinity,changed=true,retry=0;
+  function height(x,z){
+    const edge=Math.max(-510-x,x-340,-445-z,z-355);
+    if(edge<=0)return survey(x,z);
+    const u=ox+x/span,v=oz+z/span;
+    const tile=tiles.get(Math.floor(u)+','+Math.floor(v))?.data;
+    if(!tile)return survey(x,z);
+    const a=clamp((u-Math.floor(u))*256-.5,0,254.999);
+    const b=clamp((v-Math.floor(v))*256-.5,0,254.999);
+    const i=Math.floor(a)+Math.floor(b)*256,dx=a%1,dz=b%1;
+    const y=(tile[i]*(1-dx)+tile[i+1]*dx)*(1-dz)+(tile[i+256]*(1-dx)+tile[i+257]*dx)*dz;
+    return edge>=75?y:T.MathUtils.lerp(survey(x,z),y,T.MathUtils.smoothstep(edge,0,75));
+  }
+  async function load(i,j,key){
+    const t={abort:new AbortController()};tiles.set(key,t);
+    try{
+      const url='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/14/'+((i%N+N)%N)+'/'+j+'.png';
+      const res=await fetch(url,{signal:t.abort.signal});
+      if(!res.ok)throw Error('Terrain '+res.status);
+      const bitmap=await createImageBitmap(await res.blob());
+      const c=document.createElement('canvas');c.width=c.height=256;
+      const ctx=c.getContext('2d');ctx.drawImage(bitmap,0,0);bitmap.close();
+      const pixels=ctx.getImageData(0,0,256,256).data;
+      t.data=new Float32Array(65536);
+      for(let k=0;k<65536;k++)t.data[k]=Math.max(0,pixels[k*4]*256+pixels[k*4+1]+pixels[k*4+2]/256-32768)-96;
+    }catch(e){
+      if(t.abort.signal.aborted)return;
+      t.failed=true;retry=performance.now()+30000;
+    }
+    changed=true;invalidate();
+  }
+  function follow(x,z){
+    const a=Math.round(x/160)*160,b=Math.round(z/160)*160;
+    if(!changed&&cx===a&&cz===b&&(!retry||performance.now()<retry))return;
+    cx=a;cz=b;changed=false;
+    const i=Math.floor(ox+x/span),j=Math.floor(oz+z/span);
+    const refresh=retry&&performance.now()>=retry;if(refresh)retry=0;
+    const keep=new Set();
+    for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++){
+      const key=u+','+v;keep.add(key);
+      if(!tiles.has(key)||(refresh&&tiles.get(key).failed))load(u,v,key);
+    }
+    for(const [k,t] of tiles)if(!keep.has(k)){t.abort.abort();tiles.delete(k)}
+    const ready=[...tiles.values()].filter(t=>t.data).length;
+    label.textContent=ready+' / 9 terrain tiles'+(retry?' · retrying':'');
+    land.position.set(a,0,b);
+    for(let k=0;k<pos.count;k++){
+      const u=a+pos.getX(k),v=b+pos.getZ(k);
+      const y=height(u,v);
+      pos.setY(k,y-(u>=-510&&u<=340&&v>=-445&&v<=355?.22:0));
+      const d=.03*Math.sin(u/57)*Math.cos(v/76);
+      if(y<=-95.98)rgb.setXYZ(k,.075,.39,.59);
+      else rgb.setXYZ(k,.22+d,.48+d,.115+d);
+    }
+    pos.needsUpdate=rgb.needsUpdate=true;
+    geo.computeVertexNormals();geo.computeBoundingSphere();
+  }
+  return {height,follow};
+}

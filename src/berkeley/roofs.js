@@ -1,0 +1,126 @@
+import { foliageMat } from '../anime/look/cohesion.js';
+import * as T from 'three';
+
+// Cover each wing in the building's own street grid. Exclude courtyards.
+function wings(rings, inside) {
+  const rim=rings[0];
+  let yaw=0,longest=0;
+  rim.forEach(([x,z],i)=>{
+    const [u,v]=rim[(i+1)%rim.length],length=Math.hypot(u-x,v-z);
+    if(length>longest){longest=length;yaw=Math.atan2(u-x,v-z)}
+  });
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  const local=rings.map(r=>r.map(([x,z])=>[x*c-z*s,x*s+z*c]));
+  const axis=k=>{
+    const a=local[0].map(p=>p[k]),lo=Math.min(...a),span=Math.max(...a)-lo;
+    const n=Math.max(1,Math.round(span/2));
+    return {lo,n,step:span/n};
+  };
+  const X=axis(0),Z=axis(1);
+  const rows=Array.from({length:Z.n},(_,j)=>Array.from({length:X.n},(_,i)=>{
+    const x=X.lo+(i+.5)*X.step,z=Z.lo+(j+.5)*Z.step;
+    return inside(x,z,local[0])&&!local.slice(1).some(r=>inside(x,z,r));
+  }));
+  const result=[];
+  for(let j=0;j<Z.n;j++)for(let i=0;i<X.n;i++){
+    if(!rows[j][i])continue;
+    let w=0,h=0,best=0,limit=X.n-i;
+    for(let k=j;k<Z.n&&rows[k][i];k++){
+      let run=1;
+      while(run<limit&&rows[k][i+run])run++;
+      limit=run;
+      if(run*(k-j+1)>best){w=run;h=k-j+1;best=w*h}
+    }
+    for(let k=j;k<j+h;k++)rows[k].fill(false,i,i+w);
+    const x=X.lo+(i+w/2)*X.step,z=Z.lo+(j+h/2)*Z.step;
+    const a=w*X.step,b=h*Z.step;
+    if(Math.min(a,b)<3||Math.max(a,b)<5)continue;
+    result.push({x:c*x+s*z,z:c*z-s*x,width:Math.min(a,b),length:Math.max(a,b),yaw:yaw+(a>b?Math.PI/2:0)});
+  }
+  return result.sort((a,b)=>b.width*b.length-a.width*a.length);
+}
+
+const root='../../assets/anime/world/';
+const files=['tree_round_a','tree_round_b','tree_twisted_b','bush','bush_flowers','roof_6x8','gable_6','roof_dormer','chimney','roof_tower','roof_porch'];
+const paint={Bark_NormalTree:'#977358',Bark_TwistedTree:'#906249',Flowers:'#ffb7c6',MI_WoodTrim:'#744359',MI_Plaster:'#ffdfab',MI_RockTrim:'#aa8b93',MI_Brick:'#bd6452',MI_WindowGlass:'#ffca67',MI_MetalOrnaments:'#ffbc44'};
+export async function roofBuilder(fetchAsset,inside){
+  const [index,bin]=await Promise.all(['world.json','world.bin'].map(f=>fetchAsset(root+f)));
+  const parts=new Map(),maps=new Map(),loader=new T.TextureLoader();
+  for(const name of files){
+    const pieces=[];
+    for(const p of index.models[name].lods.at(-1)){
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.BufferAttribute(new Float32Array(bin,p.p,p.n*3),3));
+      geo.setIndex(new T.BufferAttribute(new (p.i32?Uint32Array:Uint16Array)(bin,p.i,p.ic),1));
+      geo.computeVertexNormals();
+      const opts={side:T.DoubleSide,alphaTest:p.at||0};
+      if(p.t){
+        const path=root+index.textures[p.t];
+        if(!maps.has(path))maps.set(path,loader.loadAsync(typeof embeddedTextures==='undefined'?path:embeddedTextures[path.split('/').pop()]));
+        const map=await maps.get(path);
+        map.flipY=false;map.wrapS=map.wrapT=T.RepeatWrapping;
+        geo.setAttribute('uv',new T.BufferAttribute(new Float32Array(bin,p.u,p.n*2),2));
+        opts.map=map;
+      }
+      const leaves=p.m.startsWith('Leaves');
+      const material=leaves?foliageMat({...opts,detail:0,tip:'foliageTip'}):new T.MeshToonMaterial(opts);
+      pieces.push({geo,material,slot:p.m,leaves});
+    }
+    parts.set(name,pieces);
+  }
+  const batches=new Map(),obj=new T.Object3D();
+  function put(name,x,y,z,yaw,w,h,d,tint){
+    obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.set(w,h,d);obj.updateMatrix();
+    if(!batches.has(name))batches.set(name,[]);
+    batches.get(name).push([obj.matrix.clone(),tint]);
+  }
+  function fit(b,y,tint,mode,pitch){
+    if(b.profile){
+      const width=Math.sqrt(Math.abs(b.rim[0].reduce((sum,[x,z],i,r)=>{
+        const [u,v]=r[(i+1)%r.length];return sum+x*v-z*u;
+      },0)/2));
+      put('roof_tower',b.x,y,b.z,0,width/4,(b.base+b.height-y)*pitch/6.79,width/4,tint);
+      return;
+    }
+    b.wings??=wings(b.rim,inside);
+    for(const [i,wing] of b.wings.entries()){
+      const {x,z,yaw,width,length}=wing,s=Math.sin(yaw),c=Math.cos(yaw);
+      const lanes=Math.ceil(width/26),w=width/lanes,k=w/6;
+      const h=Math.min(2.7,.45+k*.66)*pitch;
+      const count=Math.ceil(length/16),step=length/count;
+      for(let lane=0;lane<lanes;lane++){
+        function piece(name,u,v,l,r,a,b,d){
+          u+=(lane+.5-lanes/2)*w;
+          put(name,x+c*u+s*l,y+v,z-s*u+c*l,yaw+r,a,b,d,tint);
+        }
+        for(let j=0;j<count;j++){
+          const l=(j+.5-count/2)*step;
+          piece('roof_6x8',0,0,l,0,k,h,step/8);
+          if(step>8&&w>6&&mode!=='simple'){
+            for(const side of [-1,1])piece('roof_dormer',side*w*.2,h*2.77-1,l,side<0?Math.PI:0,1.55,1.44,1.6);
+          }
+        }
+        for(const sign of [-1,1])piece('gable_6',0,0,sign*length/2,sign<0?Math.PI:0,k,h,1);
+        if(mode!=='simple'&&length>12)piece('chimney',w*.12,h*3-1,-length*.3,0,1.55,1.9,1.55);
+        if(mode==='spire'&&i===0&&w>7){
+          const t=Math.min(w*.28,3);
+          piece('roof_tower',0,h*3,0,0,t,t,t);
+        }
+      }
+    }
+  }
+  function flush(parent){
+    for(const [name,rows] of batches)for(const {geo,material,slot,leaves} of parts.get(name)){
+      const mesh=new T.InstancedMesh(geo,material,rows.length);
+      rows.forEach(([matrix,tint],i)=>{
+        mesh.setMatrixAt(i,matrix);
+        const color=new T.Color(paint[slot]||tint);
+        if(leaves)color.lerp(new T.Color(0xffffff),.68);
+        mesh.setColorAt(i,color.multiplyScalar(leaves?1.12:1.45));
+      });
+      mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh);
+    }
+    batches.clear();
+  }
+  return {fit,flush,put};
+}
