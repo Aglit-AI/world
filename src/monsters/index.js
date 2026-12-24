@@ -1,3 +1,5 @@
+import { requirement, damageRoute } from './requirements.js';
+import { weaponTypeOf } from '../arms.js';
 // =============================================================================
 // monsters/index.js - wild monsters that live before they fight (Monsters team, see MONSTERS.md).
 // They graze, hunt, sleep on the shared clock, warn you off their nests and squabble with their rivals.
@@ -364,13 +366,15 @@ const stage = M => {
 };
 const signatures = M => M.k.signatures || chains[M.k.id];
 const shells = {
-  ashhorn: ['hammer','Heavy armor · equip a hammer and use normal or charged strikes'],
-  gloomlily: ['ember','Briar shell · use Sorrel’s Ember skill or ultimate'],
-  christcrane: ['volt','Conductive crown · use Tock’s Volt skill or ultimate'],
+  ashhorn: ['hammer','Heavy armor · use hammer strikes'],
+  gloomlily: ['ember','Briar shell · use Ember damage'],
+  christcrane: ['volt','Conductive crown · use Volt damage'],
 };
 function accepts(M,weapon,kind,element) {
   const lock=shells[M.k.id], direct=kind==='normal'||kind==='charged'||kind==='plunge';
   let hint='';
+  const rule=requirement(M.k.id);
+  if (rule && !damageRoute(rule,weapon,kind,element)) hint=rule.hint+'. Regroup at a waypoint.';
   if (armored(M)) {
     if (weapon==='hammer' && direct) {
       if (!(M.crackAt>G.time.now)) {
@@ -554,7 +558,11 @@ function onHit(p) {
     : when === 'above' ? high
     : when === 'low' ? (M.phase === 'recover' || M.phase === 'stagger')
     : when === 'front' ? (M.phase === 'stagger' && dot > 0.3) : false;
-  if (M.S) M.S.hit(creator(M) ? Math.min(p.amount,M.acceptedDamage) : p.amount, open);
+  if (M.S) {
+    const rule=requirement(M.k.id);
+    const route=rule ? damageRoute(rule,weaponTypeOf(p.heroId),p.kind,p.element) : '';
+    if (!rule || route) M.S.hit(creator(M) ? Math.min(p.amount,M.acceptedDamage) : p.amount, open, route);
+  }
   M.jolt = 0.22;
   if (open) { M.flash = 0.25; hurtWeak(M, p.amount); }
 }

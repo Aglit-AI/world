@@ -8,6 +8,7 @@
 //   down  wb { k:'on', f, p, hp, max, gone, a? }   how it stands, p leads        wb { k:'hp', f, hp, max, by, d, w }
 //         wb { k:'act', f, a }   wb { k:'poke', f, c, v, by }   wb { k:'fell', f }   wb { k:'fall', f, n }  (paid to each helper alone)
 // =============================================================================
+import { requirement } from '../monsters/requirements.js';
 import { seedFor } from '../loot/table.js';
 import { enemyStats } from '../core.js';
 import { FOES, PER_FRIEND } from './foes.js';
@@ -124,6 +125,12 @@ export function addFoes(SAY) {
       if (now < F.backAt || p.dead) return undefined;
       const x = F.act ? F.act[0] : home.x, z = F.act ? F.act[1] : home.z;
       if (Math.hypot(p.x - x, p.z - z) > 60) return link.trouble(1, 'foe reach');
+      // Check the equipped weapon in the room snapshot. Elemental proc
+      // attribution, like weak-point attribution, comes from the combat client.
+      const rule = F.id.startsWith('mon_') && requirement(F.id.slice(4));
+      if (rule && !(m.route === 'strike'
+        ? rule.weapon && p.prof.heroes[p.hero]?.equippedType === rule.weapon
+        : rule.elements?.includes(m.route))) return undefined;
       const one = base[F.id], R = limits[F.id];
       const d = Math.floor(spend(p, 'hit:' + F.id, Math.min(m.d, Math.ceil(one * R.BLOW)), one * R.RATE, one * R.STORE, now));
       helped(F, p, now); resize(F, now);

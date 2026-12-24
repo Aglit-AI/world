@@ -12,7 +12,7 @@ on('net:wb', (m) => { const s = m && all.get(m.f); if (s) s.hear(m); });
 const now = () => performance.now();
 
 export function share(id, hear) {
-  let seeAt = 0, toldAt = 0, p = -2, heardAt = 0, near = false, owed = 0, owedWeak = 0, owedAt = 0;
+  let seeAt = 0, toldAt = 0, p = -2, heardAt = 0, near = false, owed = 0, owedWeak = 0, owedAt = 0, route = '';
   const net = () => (G.sys.net && G.sys.net.live && G.sys.net.link ? G.sys.net : null);
   const send = (o) => { const n = net(); return !!n && n.link.send({ t: 'wb', f: id, ...o }); };
   const s = {
@@ -26,11 +26,11 @@ export function share(id, hear) {
       const n = net();
       if (!isNear || !n) { if (near) { p = -2; heardAt = 0; s.gone = false; } near = false; return; }
       if (!near || now() - seeAt > 2000) { near = true; seeAt = now(); send({ k: 'see' }); }
-      if (owed > 0 && now() - owedAt > 90) { send({ k: 'hit', d: Math.max(1, Math.round(owed)), w: owedWeak > owed / 2 ? 1 : 0 }); owed = owedWeak = 0; }   // quick blows travel together
+      if (owed > 0 && now() - owedAt > 90) { send({ k: 'hit', ...(route ? {route} : {}), d: Math.max(1, Math.round(owed)), w: owedWeak > owed / 2 ? 1 : 0 }); owed = owedWeak = 0; }   // quick blows travel together
     },
     /** soon: something new happened, say it now; otherwise a few times a second is enough. */
     tell(a, soon) { if (!s.live || p !== net().you || (!soon && now() - toldAt < 220)) return; toldAt = now(); send({ k: 'act', a: a.map((v) => Math.round(v * 100) / 100) }); },
-    hit(d, weak) { if (!s.live || !(d > 0)) return; if (!owed) owedAt = now(); owed += d; if (weak) owedWeak += d; },
+    hit(d, weak, via = '') { if (!s.live || !(d > 0)) return; if (!owed) { owedAt = now(); route = via; } owed += d; if (weak) owedWeak += d; },
     poke(c, v = 0) { if (s.live) send({ k: 'poke', c, v: Math.round(v) }); },
     rest() { if (s.live && p === net().you) send({ k: 'rest' }); },
     hear(m) {

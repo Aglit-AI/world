@@ -2,6 +2,7 @@
 import { G, checkCond, heightAt, inWorld, slopeAt } from '../core.js';
 import { BOSSES } from '../data.js';
 import { FOES } from '../worldboss/foes.js';
+import { preparation } from '../monsters/requirements.js';
 import { MONSTERS } from '../monsters/kinds.js';
 import { KINDS, KIND_IDS } from '../monsters/heights/kinds.js';
 import { BEASTS, HUNT_AREAS } from '../huntdata.js';
@@ -64,7 +65,15 @@ export function bossTravel(host, close) {
     groups.get(row.group).append(new Option(row.name + ' · ' + row.area, row.id));
     entries.set(row.id, row);
   }
-  select.onchange = () => { go.disabled = !entries.has(select.value); };
+  const note=document.createElement('small');
+  note.setAttribute('role','status');
+  go.before(note);
+  select.onchange = () => {
+    go.disabled = !entries.has(select.value);
+    note.textContent = select.value.startsWith('wb:mon_') ? preparation(select.value.slice(7)) : '';
+    note.hidden = !note.textContent;
+  };
+  select.onchange();
   go.onclick = () => {
     const row = entries.get(select.value);
     if (!row) return;
@@ -74,7 +83,7 @@ export function bossTravel(host, close) {
   return id => {
     if (entries.has(id)) {
       select.value = id;
-      go.disabled = false;
+      select.onchange();
       host.parentElement.scrollTop = 0;
     }
   };
