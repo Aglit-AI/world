@@ -1,0 +1,239 @@
+import * as T from 'three';
+import {box as solid,round} from '../climb/solids.js';
+
+export const campanileStone={granite:'#d6d2c9',light:'#e7e2d8'};
+
+// The real bronze numerals sit on the granite itself. Only the figures and
+// hands need a texture, shared across all four 17-foot dials. No timer runs
+// while the tower isn't being drawn.
+function clocks(parent,faces){
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=256;
+  const ctx=canvas.getContext('2d'),map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const clock=new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',hourCycle:'h23',hour:'2-digit',minute:'2-digit'});
+  let stamp=-1;
+  function refresh(){
+    const now=Date.now(),minute=Math.floor(now/60000);
+    if(stamp===minute)return;
+    stamp=minute;
+    const [hr,min]=clock.format(now).split(':').map(Number);
+    ctx.setTransform(1,0,0,1,128,128);ctx.clearRect(-128,-128,256,256);
+    ctx.fillStyle='#393a32';ctx.font='bold 22px Georgia, serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    for(const numeral of ['XII','I','II','III','IIII','V','VI','VII','VIII','IX','X','XI']){
+      ctx.fillText(numeral,0,-113,46);
+      ctx.rotate(Math.PI/6);
+    }
+    function hand(angle,length,width){
+      ctx.save();ctx.rotate(angle*2*Math.PI);
+      ctx.fillStyle='#203f40';ctx.beginPath();
+      ctx.moveTo(-width*.68,26);ctx.lineTo(-width,-length*.79);
+      ctx.lineTo(-width*1.39,-length*.86);ctx.lineTo(0,-length);
+      ctx.lineTo(width*1.39,-length*.86);ctx.lineTo(width,-length*.79);
+      ctx.lineTo(width*.68,26);ctx.closePath();ctx.fill();
+      ctx.beginPath();ctx.arc(0,25,width*1.65,0,Math.PI*2);ctx.fill();ctx.restore();
+    }
+    hand((hr+min/60)/12,82,6);hand(min/60,117,4);
+    ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#a8aa7c';ctx.beginPath();ctx.arc(0,0,3,0,Math.PI*2);ctx.fill();
+    map.needsUpdate=true;
+  }
+  const pos=[],uv=[],index=[],r=17*.3048*.5;
+  for(const point of faces){
+    const i=pos.length/3;
+    for(const [x,y] of [[0,0],[1,0],[1,1],[0,1]]){
+      pos.push(...point((2*x-1)*r,56+(2*y-1)*r,.065));uv.push(x,y);
+    }
+    index.push(i,i+1,i+2,i,i+2,i+3);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(index);
+  const material=new T.MeshBasicMaterial({map,alphaTest:.18});
+  const mesh=new T.Mesh(geo,material);mesh.name='Sather Tower · Pacific time';
+  refresh();mesh.onBeforeRender=refresh;parent.add(mesh);
+  geo.addEventListener('dispose',()=>{material.dispose();map.dispose()});
+}
+
+// Fit the four planes to the survey. One side of the mapped rectangle is
+// split at several collinear points, so it cannot be treated as seven bays.
+function footprint(rim){
+  let largest=0,yaw=0;
+  for(let i=0;i<rim.length;i++){
+    const [x,z]=rim[i],[u,v]=rim[(i+1)%rim.length],d=(x-u)**2+(z-v)**2;
+    if(d>largest){largest=d;yaw=Math.atan2(z-v,u-x)}
+  }
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  const xs=rim.map(([u,v])=>u*c-v*s),zs=rim.map(([u,v])=>u*s+v*c);
+  const w=(Math.max(...xs)-Math.min(...xs))/2,d=(Math.max(...zs)-Math.min(...zs))/2;
+  const a=Math.min(...xs)+w,b=Math.min(...zs)+d;
+  return {x:a*c+b*s,z:b*c-a*s,w,d,yaw,c,s};
+}
+
+export function campanile(b,{parent,ground,offset,store,stoneFace,box,quad}){
+  const {x,z,w,d,yaw,c,s}=footprint(b.rim[0]),y=b.base;
+  const {granite,light}=campanileStone,grey='#c4c0bb',shade='#9c9999';
+  const marble='#ecece5',patina='#426463',bronze='#776247',iron='#34383d';
+  const deck=61,spire=75,tip=307*.3048;
+  const point=(u,h,v)=>[x+u*c+v*s,y+h,z+v*c-u*s];
+  const band=(h,t,edge,color)=>box(x,y+h,z,(w+edge)*2,t,(d+edge)*2,yaw,color);
+  function collision(u,v,hw,hd,bottom,top,kind='wall',extra){
+    if(!store)return;
+    const [a,,r]=point(u,0,v);
+    store.add(solid(a+offset.x,r+offset.z,hw,hd,yaw,y+offset.y+bottom,y+offset.y+top,kind,extra));
+  }
+  // Open observation floor between the shaft and the roof. The corner
+  // piers and eight round columns leave actual passages between them.
+  collision(0,0,w+.12,d+.12,-Infinity,deck);
+  collision(0,0,w+.23,d+.23,67.8,72.45,'roof');
+  const faces=[];
+  for(let side=0;side<4;side++){
+    const angle=yaw+side*Math.PI/2,nx=Math.sin(angle),nz=Math.cos(angle);
+    const half=side%2?d:w,depth=side%2?w:d;
+    const p=(u,h,r=0)=>[x+nz*u+nx*(depth+r),y+h,z-nx*u+nz*(depth+r)];
+    const at=(u,h,r,width,height,thick,color)=>box(...p(u,h,r),width,height,thick,angle,color);
+    const wall=(l,r,lo,hi,tint,v=0)=>stoneFace(p(l,hi,v),p(r,hi,v),p(r,lo,v),p(l,lo,v),tint);
+    faces.push(p);
+    wall(-half,half,-3,deck,granite);
+    // Broad corner piers separated from the ashlar by a pair of cut reveals.
+    for(const sign of [-1,1]){
+      const border=half-3.46;
+      wall(sign*3.46,sign*half,.94,59.23,light,.10);
+      at(sign*(half-border/2),30.05,-.009,border,58.32,.20,grey);
+      at(sign*3.36,30.05,.05,.085,58.32,.12,shade);
+      at(sign*3.24,30.05,.065,.095,58.32,.14,light);
+    }
+    for(let level=0;level<6;level++){
+      const h=9.55+7.38*level;
+      at(0,h,.014,.39,1.94,.055,shade);
+      at(0,h,.048,.25,1.82,.042,iron);
+      at(0,h-.05,.075,.13,1.63,.034,'#637376');
+      at(0,h-.98,.09,.52,.105,.22,light);
+    }
+    const entry=b.front&&b.front.nx*nx+b.front.nz*nz>.93;
+    if(entry){
+      const [a,,v]=p(0,0),floor=ground(a,v)-y;
+      b.doors.push({x:a,z:v,normal:angle,length:2*half,primary:true});
+      // Patinated paired doors, deep jambs, fanlight and stepped lintel.
+      at(0,floor+1.73,.19,2.65,3.6,.4,iron);
+      for(const k of [-1,1]){
+        at(k*.6,floor+1.54,.43,1.13,3.04,.08,patina);
+        for(const h of [.53,1.54,2.54]){
+          at(k*.6,floor+h,.48,.85,.76,.055,'#283d42');
+          at(k*.6,floor+h,.515,.73,.63,.044,'#456261');
+        }
+        at(k*.18,floor+1.36,.59,.07,.52,.12,'#ccad72');
+        at(k*1.55,floor+1.86,.23,.46,3.8,.6,light);
+        at(k*1.55,floor+.34,.3,.61,.68,.72,grey);
+        at(k*1.55,floor+3.58,.31,.65,.29,.72,granite);
+      }
+      at(0,floor+3.27,.405,2.22,.26,.05,'#987953');
+      for(const [h,width,t,col] of [[3.78,3.83,.22,shade],[4.11,3.64,.49,light],[4.43,4.04,.17,grey],[4.58,4.24,.16,light]]){
+        at(0,floor+h,.25,width,t,.74,col);
+      }
+    }else{
+      at(0,3.4,.02,.34,1.86,.08,iron);
+      at(0,2.43,.07,.61,.13,.18,light);
+    }
+    for(let k=-6;k<=6;k++)at(k*.745,59.83,.11,.49,.34,.11,light);
+
+    // Three deep round-headed arcades on each elevation. The dark part
+    // inside the arch is its intrados, with daylight behind the bells.
+    const pitch=2.14,r=.84,spring=67.15;
+    for(const sign of [-1,1]){
+      const edge=half-pitch-r;
+      wall(sign*(pitch+r),sign*half,deck,69.18,granite);
+      at(sign*(half-edge/2),65.08,-edge*.5-.01,edge,8.16,edge,grey);
+      at(sign*(pitch+r+.19),65.08,.047,.17,7.92,.18,light);
+      const u=sign*pitch*.5;
+      for(let j=0;j<10;j++){
+        const column=(n,h,r)=>p(u+r*Math.cos(n*Math.PI/5),h,-.29+r*Math.sin(n*Math.PI/5));
+        quad(column(j,66.66,.2),column(j+1,66.66,.2),column(j+1,62,.245),column(j,62,.245),light);
+      }
+      for(const [h,size,t] of [[61.53,.63,1.06],[62.11,.62,.17],[66.69,.57,.2],[66.87,.7,.2],[67.06,.8,.19]]){
+        at(u,h,-.29,size,t,size,granite);
+      }
+      if(store){
+        const [a,,v]=p(u,0,-.29);
+        store.add(round(a+offset.x,v+offset.z,.26,offset.y+y+deck,offset.y+y+68));
+      }
+    }
+    for(const center of [-pitch,0,pitch]){
+      const arc=(a,r,v)=>p(center+r*Math.cos(a),spring+r*Math.sin(a),v);
+      for(let j=0;j<10;j++){
+        const a=j*Math.PI/10,b=(j+1)*Math.PI/10;
+        const left=center+pitch*.5*Math.cos(a),right=center+pitch*.5*Math.cos(b);
+        quad(arc(a,r,.05),arc(b,r,.05),arc(b,pitch*.5,.05),arc(a,pitch*.5,.05),j%2?light:granite);
+        quad(arc(a,r,.05),arc(b,r,.05),arc(b,r,-.7),arc(a,r,-.7),shade);
+        quad(arc(a,pitch*.5,0),arc(b,pitch*.5,0),p(right,69.18),p(left,69.18),granite);
+      }
+      at(center,62.02,-.26,pitch,.15,.63,light);
+      for(let j=-2;j<=2;j++)at(center+j*.31,61.51,-.26,.15,.94,.24,grey);
+    }
+    for(let j=-10;j<=10;j++)at(j*.46,70.22,.15,.22,.26,.26,light);
+  }
+  clocks(parent,faces);
+  // Each projecting course meets a shadow line. Avoid stacking coplanar
+  // caps on the shaft so the belt under the clock stays stable from below.
+  for(const row of [
+    [-.67,2.55,.19,grey],[.67,.16,.26,light],[.86,.22,.175,granite],
+    [59.25,.24,.19,light],[59.44,.14,.24,shade],[60.18,.17,.22,grey],
+    [60.38,.23,.39,light],[60.75,.5,.21,granite],
+    [69.55,.85,.1,grey],[70.04,.15,.25,light],[70.42,.18,.22,shade],
+    [70.74,.48,.45,granite],[71.1,.25,.56,light],[71.81,1.18,-.18,grey],[72.43,.16,-.04,light]
+  ])band(...row);
+  for(const i of [-1,1])for(const j of [-1,1]){
+    const u=i*(w-1.04),v=j*(d-1.04);
+    collision(u,v,1.04,1.04,deck,69.6);
+    // Small obelisk at each corner of the marble pavilion.
+    const a=i*(w-.78),r=j*(d-.78);
+    box(...point(a,72.61,r),1.58,.33,1.58,yaw,light);
+    const tip=(t,h,m)=>point(a+Math.sign(Math.cos(t+.4))*m,h,r+Math.sign(Math.sin(t+.4))*m);
+    for(let k=0;k<4;k++){
+      const p=k*Math.PI*.5,q=p+Math.PI*.5;
+      stoneFace(tip(p,75.4,.27),tip(q,75.4,.27),tip(q,72.76,.65),tip(p,72.76,.65),granite);
+    }
+    box(...point(a,75.56,r),.43,.39,.43,yaw,patina);
+    collision(a,r,.6,.6,72.43,75.75);
+  }
+  // Bronze carillon hung from crossbeams. Shared static faces, no point
+  // lights, bones or separate objects per bell.
+  for(const i of [-1,1]){
+    box(...point(0,67.82,i*1.7),7.7,.26,.27,yaw,iron);
+    for(const j of [-1,0,1]){
+      const h=j?65.7:64.3,r=j?.63:.85;
+      box(...point(j*2.28,(67.82+h)/2,i*1.7),.16,67.82-h,.16,yaw,iron);
+      const bell=(n,a,b)=>point(j*2.28+r*a*Math.cos(n*Math.PI/5),h+r*b,i*1.7+r*a*Math.sin(n*Math.PI/5));
+      const rings=[[.37,1.4],[.62,1.14],[.73,.4],[1,.1],[1,0]];
+      for(let n=0;n<10;n++)for(let k=1;k<rings.length;k++){
+        const a=rings[k-1],b=rings[k];
+        quad(bell(n,...a),bell(n+1,...a),bell(n+1,...b),bell(n,...b),k===4?'#ae915b':bronze);
+      }
+      box(...point(j*2.28,h,i*1.7),.16,.52,.16,yaw,iron);
+    }
+  }
+  const lower=3.68,upper=.63,peak=89.9;
+  box(...point(0,73.65,0),7.93,2.38,7.93,yaw,marble);
+  box(...point(0,74.83,0),8.16,.34,8.16,yaw,light);
+  for(let k=0;k<4;k++){
+    const a=k*Math.PI*.5;
+    const vertex=(f,h,r)=>point(r*(Math.cos(a)*f+Math.sin(a)),h,r*(Math.cos(a)-Math.sin(a)*f));
+    const cuts=[-1,-.78,-.75,.75,.78,1];
+    for(let i=1;i<cuts.length;i++){
+      const l=cuts[i-1],r=cuts[i];
+      stoneFace(vertex(l,peak,upper),vertex(r,peak,upper),vertex(r,spire,lower),vertex(l,spire,lower),
+        i%2?marble:'#b7bdb7');
+    }
+  }
+  for(const [h,edge,t,col] of [[90,.81,.29,marble],[90.36,.68,.43,light],[91.15,.53,1.18,patina],
+    [91.88,.69,.28,'#617e73'],[92.12,.44,.26,patina],[(tip+92.25)/2,.059,tip-92.25,bronze]]){
+    box(...point(0,h,0),edge*2,t,edge*2,yaw,col);
+  }
+  collision(0,0,4.02,4.02,72.42,spire,'roof');
+  collision(0,0,lower,lower,spire-.05,peak,'roof',{sampleTop:(u,v)=>{
+    const a=u-offset.x-x,b=v-offset.z-z,r=Math.max(Math.abs(a*c-b*s),Math.abs(a*s+b*c));
+    return y+offset.y+spire+(peak-spire)*Math.min(1,(lower-r)/(lower-upper));
+  }});
+  collision(0,0,.6,.6,peak-.1,92.25);
+}

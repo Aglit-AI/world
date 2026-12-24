@@ -152,7 +152,10 @@ function buildBeds() {
 }
 
 function buildGraph() {
-  ac = new AC();
+  // Let the device buffer a few more render quanta during map uploads.
+  // Leave the rate native so Bluetooth / USB devices aren't forced to resample.
+  try { ac = new AC({ latencyHint: 'balanced' }); }
+  catch { ac = new AC(); }
   buildNoise();
   master = mkGain(0);
   const limiter = ac.createDynamicsCompressor();
@@ -755,9 +758,13 @@ function scheduleStep(d, t) {
 }
 
 function tickDeck(d, now) {
-  if (d.nextT < now - 0.3) d.nextT = now + 0.06;                 // stalled (tab was away): resync instead of bursting
+  // Street geometry can block a frame. Cover short stalls on the audio clock
+  // and resume from the next unsent step instead of firing overdue events together.
+  const streaming = G.sys.real && G.mode === 'play';
+  const ahead = streaming ? 0.32 : LOOKAHEAD;
+  if (d.nextT < now + (streaming ? 0.012 : -0.3)) d.nextT = now + (streaming ? 0.025 : 0.06);
   let guard = 0;
-  while (d.nextT < now + LOOKAHEAD && guard++ < 16) {
+  while (d.nextT < now + ahead && guard++ < 16) {
     scheduleStep(d, d.nextT);
     d.nextT += d.stepDur;
     if (++d.step >= 16) { d.step = 0; d.bar++; }
@@ -1367,10 +1374,10 @@ def('tm:parryPerfect', 1.1, 0.05, '', (t) => { N(t, 'bandpass', 5200, 2800, 2.5,
 def('tm:dodge', 0.9, 0.1, '', (t) => { N(t, 'bandpass', 900, 3800, 1.5, 0.22, 0.22, 0.04, true); T(t + 0.05, 'sine', 740, 1110, 0.3, 0.12); T(t + 0.12, 'sine', 1110, 1110, 0.4, 0.08); });
 def('tm:counter', 0.9, 0.06, '', (t) => { N(t, 'highpass', 2600, 900, 0.8, 0.12, 0.26); T(t, 'sawtooth', 220, 90, 0.14, 0.2); T(t + 0.02, 'triangle', 660, 440, 0.12, 0.1); });
 def('tm:finisher', 1, 0.2, '', (t) => { T(t, 'sine', 110, 46, 0.6, 0.4); N(t, 'lowpass', 1800, 200, 1, 0.5, 0.3); T(t + 0.05, 'triangle', 880, 880, 0.5, 0.12); T(t + 0.12, 'triangle', 1318, 1318, 0.6, 0.1); });
-def('tm:miss', 0.6, 0.15, '', (t) => { T(t, 'triangle', 300, 240, 0.08, 0.12); N(t, 'bandpass', 700, 500, 2, 0.06, 0.06); });
-
 def('tm:raise', 0.5, 0.05, '', (t) => { N(t, 'bandpass', 1400, 2600, 1.4, 0.09, 0.12, 0.02, true); });
 def('tm:swing', 0.8, 0.05, '', (t) => { N(t, 'bandpass', 700, 3200, 1.2, 0.16, 0.22, 0.05, true); });
+def('tm:miss', 0.6, 0.15, '', (t) => { T(t, 'triangle', 300, 240, 0.08, 0.12); N(t, 'bandpass', 700, 500, 2, 0.06, 0.06); });
+
 /** Render one SFX. o = { x, z, vol, pitch } or null; a, b, c go to the recipe. */
 let sfxDelay = 0;           // extra start delay for the next sfx() call (item jingles queue up instead of stacking)
 function sfx(name, o, a, b, c) {
@@ -1477,7 +1484,7 @@ function wire() {
   });
   on('action:swing', (p) => {
     p = p || E;
-    const hero = HEROES[p.heroId], k = p.kind;
+    const k = p.kind;
     if (k === 'plunge') sfx('plunge', at(p.x, p.z), p.element);
     else if (k === 'skill' || k === 'ult') sfx('cast:hit', at(p.x, p.z), p.element, k === 'ult' ? 1.6 : 1);
     else sfx('swing', at(p.x, p.z, 1, 1 + ((p.index | 0) % 4) * 0.05), weaponTypeOf(p.heroId), k === 'charged', p.element);
@@ -1581,7 +1588,11 @@ function wire() {
   on('item:used', () => sfx('item:used', null));
   on('commission:done', () => sfx('commission:done', null));
   on('commission:claimed', () => { sfx('coin', null); sfx('commission:done', null); });
-  on('area:entered', () => sfx('area', null));
+  on('area:entered', (p) => {
+    // A shopping street may show several banners in a few seconds.
+    if (p?.id === 'real_destination' && running() && SFX.area.last >= 0 && ac.currentTime - SFX.area.last < 12) return;
+    sfx('area', null);
+  });
 }
 function _vol(v) { _at.x = undefined; _at.z = undefined; _at.vol = v; _at.pitch = 1; return _at; }
 
@@ -1616,7 +1627,7 @@ export function unlock() {
   if (broken || !AC) return false;
   try {
     if (!ac) buildGraph();
-    if (ac.state !== 'running') { const p = ac.resume(); if (p && p.catch) p.catch(noop); }
+    if (!document.hidden && ac.state !== 'running') { const p = ac.resume(); if (p && p.catch) p.catch(noop); }
     return true;
   } catch (err) {
     broken = true; ready = false;

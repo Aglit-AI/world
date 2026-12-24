@@ -13,7 +13,7 @@ const list = (...rows) => Object.freeze(rows.map(([id, name]) => Object.freeze({
 export const CHOICES = Object.freeze({
   finish: list(['solid', 'Solid'], ['clear', 'See-through'], ['pearl', 'Shimmering']),
   pattern: list(['plain', 'Plain'], ['spots', 'Spots'], ['bands', 'Bands'], ['belly', 'Pale belly'], ['dipped', 'Dipped tip'], ['stars', 'Stars'], ['swirl', 'Swirl']),
-  eyes: list(['bead', 'Beads'], ['wide', 'Wide'], ['star', 'Starry'], ['sleepy', 'Half shut'], ['tall', 'Tall'], ['dot', 'Dots']),
+  eyes: list(['bead', 'Bright'], ['wide', 'Wide'], ['star', 'Starry'], ['sleepy', 'Half shut'], ['tall', 'Tall'], ['dot', 'Happy']),
   mouth: list(['curl', 'Curly'], ['grin', 'Open grin'], ['line', 'Straight'], ['tooth', 'One tooth'], ['oh', 'Oh'], ['tongue', 'Tongue out']),
   cheeks: list(['none', 'None'], ['rosy', 'Rosy'], ['freckles', 'Freckles'], ['strokes', 'Blushing']),
   hat: list(['none', 'None'], ['acorn', 'Acorn cup'], ['lamp', 'Waydwamp'], ['wanderer', 'Bent felt hat'], ['wreath', 'Meadow wreath'], ['toadstool', 'Toadstool'],

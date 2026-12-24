@@ -14,7 +14,9 @@
 //   6. camera
 //   7. init / events / public API
 // =============================================================================
+import { simpleFeet } from './anime/footing.js';
 import { activePerk } from './mount/perks.js';
+import { stand as leaveBench } from './benches.js';
 import * as THREE from 'three';
 import { wings } from './shapes/flight.js';
 import {
@@ -1079,6 +1081,20 @@ function poseJump(h, t, p) {
   p[ALX] = -0.45 * u; p[ARX] = -0.45 * u; p[ALZ] = 0.13 + 0.45 * u; p[ARZ] = 0.13 + 0.45 * u; p[EL] = 0.5; p[ER] = 0.5;
   p[BRX] = 0.12; p[SQ] = 0.07 * (1 - u); p[HRX] = -0.1;
 }
+// Tuck on release, then lean into the wind. Open the arms
+// as vertical speed runs out so the kite takes over from a balanced pose.
+function poseLaunch(h, t, p) {
+  const rise = smoothstep(0, 29, h.motion.up);
+  const tuck = 1 - smoothstep(.035, .24, t);
+  const reach = rise * (1 - tuck);
+  p[BRX] = .08 + .43 * reach; p[HRX] = -.85 * p[BRX];
+  p[BRZ] = -.12 * Math.sin(t * 6) * rise;
+  p[ALX] = -.58 * reach; p[ARX] = -.72 * reach;
+  p[ALZ] = 1.27 - .99 * rise; p[ARZ] = 1.23 - .91 * rise;
+  p[EL] = .34 + .86 * tuck; p[ER] = .29 + .72 * tuck;
+  p[LLX] = .19 + .79 * tuck - .38 * reach; p[KL] = .45 + .91 * tuck;
+  p[LRX] = -.22 + .5 * tuck - .19 * reach; p[KR] = .63 + .52 * tuck;
+}
 function poseFall(h, t, p) {
   const w = Math.sin(t * 9);
   p[ALX] = 0.3 + w * 0.12; p[ARX] = 0.3 - w * 0.12; p[ALZ] = 1.1 + w * 0.1; p[ARZ] = 1.1 - w * 0.1; p[EL] = 0.5; p[ER] = 0.5;
@@ -1377,6 +1393,7 @@ const ANIMS = {
   run:    { loop: true, blend: 0.14, gait: 1 },
   sprint: { loop: true, blend: 0.14, gait: 2 },
   jump:   { loop: false, len: 0.35, blend: 0.07, fn: poseJump },
+  launch: { loop: true, blend: 0.055, fn: poseLaunch },
   fall:   { loop: true, blend: 0.2, fn: poseFall },
   glide:  { loop: true, blend: 0.18, fn: poseGlide },
   climb:  { loop: true, blend: 0.16, fn: poseClimb, phase: 1 },
@@ -1552,6 +1569,7 @@ function updateHumanoid(h, dt, move01) {
       h.kite.scale.set(Math.max(0.01, s), Math.max(0.01, 0.4 + 0.6 * e), Math.max(0.01, s));
     }
   }
+  if (!h.skin && !h.stand) simpleFeet(h, dt, move01);
   if (h.stand && !h.skin) h.stand.update(dt, move01);       // until the anime body is ready (anime/line/stand.js)
   if (h.skin) h.skin.update(dt, move01);                    // anime body: follows the pose, phase and moods worked out above
 }
@@ -1578,7 +1596,7 @@ const S = {
   exhausted: false, emptySent: false,
   knockX: 0, knockZ: 0,
   blocked: false, wallUX: 0, wallUZ: 1, movedD: 0, pushT: 0,
-  climbCdT: 0, leapT: 0, leapMX: 0, leapMZ: 1, climbSpeed: 0,
+  flyHit: false, flyNX: 0, flyNZ: 0, climbCdT: 0, leapT: 0, leapMX: 0, leapMZ: 1, climbSpeed: 0,
   sliding: false, slideStuckT: 0, graceT: 0,
   dashT: 0, dashX: 0, dashZ: 1,
   landLockT: 0, landAnimT: 0, rollT: 0,
@@ -1601,6 +1619,7 @@ function hasStatus(id) { const s = G.partyFx.statuses[id]; return !!s && !(s.t <
 function setBase(b) {
   if (S.base === b) return;
   if (S.base === 'glide') S.active?.flap?.(0, 'ground');
+  if (b !== 'air') S.launched = false;
   S.base = b; S.baseT = 0;
 }
 function refreshLabel() {
@@ -1799,6 +1818,28 @@ function doJump() {
   emit('player:jump', EV_NONE);
   if (S.active) setAnim(S.active, 'jump', { restart: true });
 }
+const reducedLaunchMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+/** A slime cannon gives a full arc even after releasing the interact button. */
+export function launch(yaw, barrel) {
+  if (G.mode !== 'play' || !P.grounded || P.deck || P.seat || P.ride || P.climb?.on || S.dead || S.stunned) return false;
+  dropAction(true);
+  const ux = Math.sin(yaw), uz = Math.cos(yaw);
+  P.pos.x = barrel.x + ux * .66;
+  P.pos.y = barrel.y + 1.66;
+  P.pos.z = barrel.z + uz * .66;
+  doJump();
+  S.jumped = false;
+  S.launched = true;
+  P.yaw = G.cam.yaw = yaw;
+  P.vel.x = 22 * ux;
+  P.vel.y = 37;
+  P.vel.z = 22 * uz;
+  G.sys.fx?.spawn('hitSpark', { ...P.pos, element: 'tide', scale: .78 });
+  G.sys.fx?.spawn('trail', { follow: P, width: .095, color: '#78cde6', dur: .5 });
+  G.sys.fx?.spawn('ring', { ...P.pos, radius: 2.4, color: '#74dfff', dur: .4 });
+  G.sys.fx?.spawn('aura', { follow: P, element: 'tide', dur: .95, count: 12 });
+  return true;
+}
 function leaveGround() {
   P.grounded = false; P.airTime = 0; P.fallStart = P.pos.y;
   S.coyoteT = COYOTE; S.jumped = false; S.holdLatch = false; S.fallHoldT = 0;
@@ -1849,10 +1890,21 @@ function releaseClimb(ux, uz, push) {
 /** Flight (Try things, or a story reward later), alone and with others. The server allows for FLY's speeds: server/rules.mjs. */
 function canFly() { return questFlag('flight'); }
 const FLY = { speed: 13, fast: 25, rise: 9, climb: 18, ceiling: 270 };
+// Reuse the physical collision normal, including the last bit of coasting
+// after lifting a thumb. There is no wall search during unobstructed flight.
+function flightMove(x, z) {
+  resolveXZ(x, z);
+  S.flyHit = false;
+  if (!_res.hit || !P.climb) return;
+  const dx = x - _mv.x, dz = z - _mv.z, d = Math.hypot(dx, dz);
+  const v = P.vel, speed = Math.hypot(v.x, v.z);
+  if (d < .0001 || speed < .45 || v.x * dx + v.z * dz < .32 * speed * d) return;
+  S.flyNX = dx / d; S.flyNZ = dz / d; S.flyHit = true;
+}
 function stepFly(dt, act) {
   const p = P.pos, v = P.vel;
   P.airTime += dt; P.sprinting = false; P.fallStart = p.y;                       // no fall damage from where the flight began
-  const above = p.y - Math.max(heightAt(p.x, p.z), FLOAT_Y);
+  const above = p.y - Math.max(floorOf(p.x, p.z, p.y), FLOAT_Y);
   if (act.drop || (act.attack && above >= C.PLUNGE_MIN_HEIGHT)) {               // X lets go, attack dives
     S.glideCdT = 0.3; S.holdLatch = true; S.jumpBufT = 0; S.jumped = false; S.coyoteT = 0;
     setBase(act.drop ? 'air' : 'plunge');
@@ -1870,12 +1922,12 @@ function stepFly(dt, act) {
     up = Math.min(FLY.climb, up * (lift ? 1.3 : 1)) * clamp((FLY.ceiling + (lift ? 25 : 0) - p.y) / 12, 0, 1);
   }
   v.y = damp(v.y, up, 4.5, dt);
-  resolveXZ(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
-  const nx = _mv.x, nz = _mv.z, gh = heightAt(nx, nz), floor = Math.max(gh, FLOAT_Y + 0.6);
+  flightMove(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
+  const nx = _mv.x, nz = _mv.z, gh = floorOf(nx, nz, p.y), floor = Math.max(gh, FLOAT_Y + 0.6);
   let ny = p.y + v.y * dt;
   p.x = nx; p.z = nz;
   if (ny <= floor) {
-    if (gh >= FLOAT_Y && v.y <= 0 && !act.jumpHeld && slopeAt(nx, nz) <= C.MAX_WALK_SLOPE + STEEP_PAD) { land(gh, 0, false); return; }
+    if (gh >= FLOAT_Y && v.y <= 0 && !act.jumpHeld && (onDeck(nx, nz, p.y) || slopeAt(nx, nz) <= C.MAX_WALK_SLOPE + STEEP_PAD)) { land(gh, 0, false); return; }
     ny = floor; if (v.y < 0) v.y = 0;                                            // skim over water and up steep ground
   }
   p.y = ny;
@@ -1883,6 +1935,7 @@ function stepFly(dt, act) {
 function canGlide() { if (canFly()) return S.glideCdT <= 0; return !S.exhausted && P.stamina > 0 && S.glideCdT <= 0; }
 function startGlide() {
   dropAction(true);
+  S.flyHit = false;
   setBase('glide');
   S.jumpBufT = 0; S.fallHoldT = 0; S.sliding = false; S.jumped = false;
   if (P.vel.y < -7) P.vel.y = -7;                    // the kite catches the fall
@@ -2037,12 +2090,12 @@ function stepAir(dt, act) {
   if (!plunge) {
     if (S.jumpBufT > 0 && S.coyoteT > 0 && !S.sliding) { doJump(); }
     else {
-      const above = p.y - Math.max(heightAt(p.x, p.z), FLOAT_Y);
+      const above = p.y - Math.max(floorOf(p.x, p.z, p.y), FLOAT_Y);
       // Windkite: press jump in the air, or keep it held while falling
       if (act.jumpHeld && v.y < 0 && !S.holdLatch) S.fallHoldT += dt; else S.fallHoldT = 0;
       const press = act.jump && S.coyoteT <= 0 && P.airTime > 0.1 && above > 0.8;
       const hold = S.fallHoldT >= 0.25 && above > 2.0;
-      if ((press || hold) && canGlide()) { startGlide(); stepGlide(dt, NO_INTENT); return; }
+      if ((press || hold || (S.launched && v.y <= 0 && above > 2)) && canGlide()) { startGlide(); stepGlide(dt, NO_INTENT); return; }
       if (act.attack && above >= C.PLUNGE_MIN_HEIGHT) {
         setBase('plunge'); plunge = true;
         S.sliding = false;
@@ -2056,7 +2109,7 @@ function stepAir(dt, act) {
   else v.y -= C.GRAVITY * (v.y > 0 && S.jumped && !act.jumpHeld ? 2.2 : 1) * dt;
   if (v.y < -C.TERMINAL_FALL) v.y = -C.TERMINAL_FALL;
   // air control
-  if (!plunge && !S.sliding) {
+  if (!plunge && !S.sliding && !S.launched) {
     if (wishMag > 0.01) {
       const cur = Math.hypot(v.x, v.z);
       const maxSp = Math.max(C.WALK_SPEED * S.moveMul, Math.min(cur, C.SPRINT_SPEED * 1.15));
@@ -2066,6 +2119,9 @@ function stepAir(dt, act) {
   }
   resolveXZ(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
   const nx = _mv.x, nz = _mv.z, ny = p.y + v.y * dt;
+  if (!plunge && v.y < 0 && G.sys.real?.catchCar(nx,nz,p.y,ny)) {
+    setBase('ground'); P.fallStart = p.y; P.airTime = 0; return;
+  }
   const gh = floorOf(nx, nz, p.y);   // carry/: crate tops (TEAMS.md)
   if (gh < -C.SWIM_DEPTH && ny <= FLOAT_Y) {             // into deep water
     const sp = -v.y;
@@ -2109,7 +2165,7 @@ function stepGlide(dt, act) {
     return;
   }
   const gh0 = heightAt(p.x, p.z);
-  if (act.attack && p.y - Math.max(gh0, FLOAT_Y) >= C.PLUNGE_MIN_HEIGHT) {
+  if (act.attack && p.y - Math.max(floorOf(p.x, p.z, p.y), FLOAT_Y) >= C.PLUNGE_MIN_HEIGHT) {
     S.glideCdT = 0.3;
     setBase('plunge');
     v.x *= 0.25; v.z *= 0.25; v.y = -10;
@@ -2134,12 +2190,12 @@ function stepGlide(dt, act) {
     vyT = p.y < top - 3 ? up.strength : p.y < top ? up.strength * (top - p.y) / 3 : -C.GLIDE_FALL * 0.4;
   }
   v.y = damp(v.y, vyT, up ? 3.5 : 7, dt);
-  resolveXZ(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
+  flightMove(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
   const nx = _mv.x, nz = _mv.z, ny = p.y + v.y * dt;
-  const gh = heightAt(nx, nz);
+  const gh = floorOf(nx, nz, p.y);
   if (gh < -C.SWIM_DEPTH && ny <= FLOAT_Y) { p.x = nx; p.z = nz; p.y = ny; enterSwim(true); return; }
   if (ny > gh) { p.x = nx; p.y = ny; p.z = nz; return; }
-  const sl = slopeAt(nx, nz);
+  const sl = onDeck(nx, nz, p.y) ? 0 : slopeAt(nx, nz);
   p.x = nx; p.z = nz;
   if (sl <= C.MAX_WALK_SLOPE + STEEP_PAD) { land(gh, 0, false); return; }
   p.y = gh;
@@ -2327,12 +2383,29 @@ export function update(dt) {
   if (act.switchTo) { switchTo(act.switchTo - 1, false); h = S.active; }
 
   // --- sitting or lying down: any wish to move, jump or fight gets the hero up
-  const seat = P.seat; if (seat) { seat.t += dt; if (!free || S.base !== 'ground' || (seat.t > 0.35 && (wishMag > 0.3 || act.jump || act.dash || act.attack || act.skill || act.ult))) { S.jumpBufT = 0; if (G.sys.home && G.sys.home.part('decor')) G.sys.home.part('decor').stand(S.base === 'ground'); P.seat = null; } }
+  const seat = P.seat;
+  if (seat) {
+    seat.t += dt;
+    if (!free || S.base !== 'ground' || (seat.t > 0.35 && (wishMag > 0.3 || act.jump || act.dash || act.attack || act.skill || act.ult))) {
+      S.jumpBufT = 0;
+      if (seat.bench) leaveBench();
+      else if (G.sys.home && G.sys.home.part('decor')) G.sys.home.part('decor').stand(S.base === 'ground');
+      P.seat = null;
+    }
+  }
 
   // --- physics
+  if (P.deck?.car && act.jump) {
+    P.deck.dismount();
+    doJump();
+  }
   if (P.deck) { const q = P.deck; p.x = q.x; p.y = q.y; p.z = q.z; v.x = v.y = v.z = 0; P.yaw = q.yaw; S.jumpBufT = 0; P.fallStart = p.y; if (S.base !== 'ground') { dropAction(true); setBase('ground'); } }   // aboard a skiff (sea/)
   else if (P.climb && P.climb.step(dt, act, S, wishX, wishZ, wishMag)) { /* over a wall: climb/ */ }
-  else if (P.seat) { p.x = seat.x; p.y = seat.y; p.z = seat.z; v.x = v.y = v.z = 0; P.yaw = dampAngle(P.yaw, seat.yaw, 12, dt); } else switch (S.base) {
+  else if (P.seat?.bench) {
+    const u = smoothstep(0, .24, seat.t);
+    p.x = lerp(seat.back.x, seat.x, u); p.y = lerp(seat.back.y, seat.y, u); p.z = lerp(seat.back.z, seat.z, u);
+    P.sprinting = false; v.x = v.y = v.z = 0; P.yaw = dampAngle(P.yaw, seat.yaw, 12, dt);
+  } else if (P.seat) { p.x = seat.x; p.y = seat.y; p.z = seat.z; v.x = v.y = v.z = 0; P.yaw = dampAngle(P.yaw, seat.yaw, 12, dt); } else switch (S.base) {
     case 'ground': stepGround(dt, act); break;
     case 'air': case 'plunge': stepAir(dt, act); break;
     case 'glide': stepGlide(dt, act); break;
@@ -2349,7 +2422,7 @@ export function update(dt) {
   }
 
   // --- bookkeeping others read
-  const sp = Math.hypot(p.x - x0, p.z - z0) / dt;
+  const sp = P.seat?.bench ? 0 : Math.hypot(p.x - x0, p.z - z0) / dt;
   P.speed = sp < 40 ? damp(P.speed, sp, 25, dt) : 0;      // (teleports do not count as speed)
   P.moving = P.speed > 0.3;
   if (S.base !== 'ground' && S.base !== 'swim') P.sprinting = false;
@@ -2373,7 +2446,7 @@ export function update(dt) {
     S.safeT = 0.4;
     const ms = maxStamina();
     if (ms !== P.maxStamina) { P.stamina = clamp(P.stamina + Math.max(0, ms - P.maxStamina), 0, ms); P.maxStamina = ms; }
-    if (S.base === 'ground' && !S.dead && !(G.combat && G.combat.inCombat) && heightAt(p.x, p.z) > 0.15 && !onDeck(p.x, p.z, p.y) &&
+    if (S.base === 'ground' && !P.seat && !S.dead && !(G.combat && G.combat.inCombat) && heightAt(p.x, p.z) > 0.15 && !onDeck(p.x, p.z, p.y) &&
         slopeAt(p.x, p.z) < C.MAX_WALK_SLOPE * 0.85) { P.safeX = p.x; P.safeZ = p.z; }
   }
   S.prebuildT -= dt;
@@ -2402,7 +2475,7 @@ export function update(dt) {
           sp01 = P.speed / C.SPRINT_SPEED;
         } else name = mode === 'dialogue' && G.dialogue.active && G.dialogue.speaker === P.heroId ? 'talk' : 'idle';
         break;
-      case 'air': name = !S.sliding && S.jumped && v.y > 1.5 ? 'jump' : 'fall'; break;
+      case 'air': name = S.launched && v.y > 0 ? 'launch' : !S.sliding && S.jumped && v.y > 1.5 ? 'jump' : 'fall'; break;
       case 'plunge': name = 'plunge'; break;
       case 'glide': name = 'glide'; break;
       case 'climb': name = 'climb'; sp01 = Math.min(1.6, (S.climbSpeed / C.CLIMB_SPEED) * 0.6); break;
@@ -2615,7 +2688,7 @@ export function updateCamera(dt) {
     CAM.tx = tx; CAM.ty = ty; CAM.tz = tz; CAM.dist = cam.dist; CAM.dlg = 0; CAM.lift = -1; CAM.snap = false;
   } else {
     CAM.tx = damp(CAM.tx, tx, 22, dt); CAM.tz = damp(CAM.tz, tz, 22, dt);
-    CAM.ty = damp(CAM.ty, ty, 12, dt);
+    CAM.ty = damp(CAM.ty, ty, S.launched ? 30 : 12, dt);
   }
   CAM.fight = damp(CAM.fight, G.combat.inCombat && mode === 'play' ? 1 : 0, 1.4, dt);
   let lx = CAM.tx, ly = CAM.ty + (cam.up || 0), lz = CAM.tz, wantDist = Math.max(cam.dist, Math.min(cam.dist + CAM.fight * C.CAM_FIGHT, C.CAM_DIST_MAX)) + (P.shape ? P.shape.back : 0) + (cam.back || 0);      // back, up: room for a tall foe (worldboss/arena.js)
@@ -2662,7 +2735,7 @@ export function updateCamera(dt) {
 
   // --- field of view: a little wider when moving fast, a little tighter in conversation
   const fast = (P.sprinting && P.moving) || S.base === 'glide' || S.base === 'dash';
-  cam.fov = damp(cam.fov, baseFov() + (fast ? 6 : 0) - CAM.dlg * 6 + (CAM.tall > 0.01 ? 9 : 0), 5, dt);
+  cam.fov = damp(cam.fov, baseFov() + (S.launched && !reducedLaunchMotion?.matches ? 8 * clamp01(P.vel.y / 30) : fast ? 6 : 0) - CAM.dlg * 6 + (CAM.tall > 0.01 ? 9 : 0), 5, dt);
   // squeezed against a wall: do not fill the screen with the back of the hero's head
   if (S.active) S.active.root.visible = Math.hypot(cx - lx, cy - oy, cz - lz) > 1.15;
   writeCamera(cx, cy, cz, lx, oy + tallView(cx, cy, cz, lx, oy, lz, dt), lz);
@@ -2714,7 +2787,7 @@ function onGameStart() {
   const p = P.pos, gh = heightAt(p.x, p.z), deep = gh < -C.SWIM_DEPTH;
   p.y = deep ? FLOAT_Y : gh;
   P.grounded = !deep; P.fallStart = p.y;
-  S.base = deep ? 'swim' : 'ground'; S.baseT = 0;
+  S.launched = false; S.base = deep ? 'swim' : 'ground'; S.baseT = 0;
   if (S.scene) {
     const h = showHero(P.heroId);
     setFace(h, 'neutral');

@@ -135,7 +135,7 @@ export function make(kind, choice, scene, { portrait = false } = {}) {
       root.position.set(st.x, seated ? st.y - h.rideH : st.y, st.z);
       root.rotation.set(0, st.yaw, 0, 'YXZ');
       const riding = cycle && cycle.update(dt, st);
-      const name = riding || (st.state === 'ride' && !seated) ? 'idle' : motion(st);
+      const name = st.bench && seated ? 'sit' : riding || (st.state === 'ride' && !seated) ? 'idle' : motion(st);
       if (lantern) {
         h.speed = st.speed;
         if (a) {

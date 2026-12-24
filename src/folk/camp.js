@@ -35,6 +35,7 @@ function shape(c) {
   for (const g of P) if (!g.attributes.normal) g.computeVertexNormals();
   return mergeGeometries(P.map((g) => { const k = g.index ? g.toNonIndexed() : g; for (const n in k.attributes) if (!['position', 'normal', 'color'].includes(n)) k.deleteAttribute(n); return k; }));
 }
+export { shape as tentGeometry };
 function build(e) {
   const c = e.c;
   if (!mat) { mat = toonMat('#ffffff', { vertexColors: true, side: THREE.DoubleSide }); flame = new THREE.MeshBasicMaterial({ color: '#ffb84a' }); }

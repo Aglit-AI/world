@@ -1,0 +1,191 @@
+import {outline} from './outline.js';
+// The base tiles merge features by render height and discard original tags.
+// Fetch one bounded window of attributes, without persisting city profiles.
+import {Color} from 'three';
+import {identity} from './details.js';
+
+export function architecturalTags(t,prior){
+  const architecture=t['building:architecture']||t.architectural_style||t.architecture||prior?.architecture;
+  const material=t['building:material']||t['facade:material']||prior?.['building:material'];
+  const roofMaterial=t['roof:material']||t['building:roof:material']||prior?.roofMaterial;
+  const year=parseInt(t.start_date,10)||prior?.year;
+  const historic=t.historic||prior?.historic;
+  if(architecture||material||roofMaterial||year||historic)return {architecture,roofMaterial,year,historic,'building:material':material};
+}
+
+// Use the first recognized value in a compound tag. An explicit paint
+// colour takes precedence over a material's approximate natural colour.
+const finishes=new Map();
+for(const [hex,keys] of Object.entries({
+  '#ad6752':'brick bricks brickwork red_brick masonry',
+  '#d5ba84':'yellow_brick buff_brick sandstone',
+  '#e1d6bd':'limestone white_stone plaster stucco render',
+  '#bdb7ad':'concrete reinforced_concrete concrete_block cement concrete_panels',
+  '#ac9e91':'stone fieldstone stonework natural_stone',
+  '#c58b59':'wood wooden timber wood_panels clapboard',
+  '#967454':'wood_shingles shingle shingles shake',
+  '#93a5ad':'metal sheet_metal corrugated_metal aluminium aluminum steel zinc',
+  '#607281':'slate eternit fibre_cement fiber_cement',
+  '#b75940':'tile tiles roof_tiles clay clay_tiles terracotta terra_cotta pantile',
+  '#8cb0bf':'glass glazed glazing mirror curtain_wall',
+  '#6f988a':'copper oxidized_copper',
+  '#555761':'tar tar_paper bitumen asphalt asphalt_shingles roofing_felt',
+  '#839967':'grass green_roof living_roof vegetation plants',
+  '#ceb47d':'thatch thatched straw',
+  '#f2ead7':'off_white cream ivory_white',
+  '#45474c':'anthracite charcoal',
+}))for(const key of keys.split(' '))finishes.set(key,hex);
+
+function paint(...values){
+  for(const value of values){
+    if(typeof value!=='string')continue;
+    for(const item of value.toLowerCase().split(';')){
+      const key=item.trim().replace(/[ -]+/g,'_');
+      if(/^#[a-f\d]{3}$/.test(key))return '#'+[...key.slice(1)].map(c=>c+c).join('');
+      if(/^#?[a-f\d]{6}$/.test(key))return '#'+key.slice(-6);
+      const rgb=Color.NAMES[key.replace(/_/g,'').replace(/grey/g,'gray')];
+      if(typeof rgb==='number')return '#'+rgb.toString(16).padStart(6,'0');
+      if(finishes.has(key))return finishes.get(key);
+    }
+  }
+}
+function taggedColour(t,...prefixes){
+  for(const prefix of prefixes){
+    const color=paint(t[prefix+'colour'],t[prefix+'color']);
+    if(color)return color;
+  }
+}
+function metres(value){
+  const s=String(value??'').trim().toLowerCase().replace(',','.');
+  const metric=s.match(/^(\d+(?:\.\d+)?)\s*(?:m|metres?|meters?)?$/);
+  if(metric)return +metric[1];
+  const feet=s.match(/^(\d+(?:\.\d+)?)\s*(?:ft\.?|feet|foot|'|′)\s*(?:(\d+(?:\.\d+)?)\s*(?:in\.?|inches|inch|"|″))?$/);
+  if(feet&&!(+feet[2]>=12))return +feet[1]*.3048+Number(feet[2]||0)*.0254;
+}
+
+export function attributes(frame,refresh){
+  let last,request,next=0,revision=0,limited=false,failures=0;
+  const cells=new Map(),names=[],features=[],ways=[];
+  function reset(){
+    request?.abort();request=null;last=null;failures=0;limited=false;next=0;ways.length=0;cells.clear();names.length=features.length=0;revision++;
+  }
+  function follow(x,z){
+    if(frame.home&&Math.abs(x)<340&&Math.abs(z)<290)return;
+    const now=performance.now();
+    if(now<next||last&&Math.hypot(x-last.x,z-last.z)<175)return;
+    const reach=failures?190:285;
+    const [s,w]=frame.coords(x-reach,z+reach),[n,e]=frame.coords(x+reach,z-reach);
+    if(w>e)return;
+    last={x,z};next=now+25000;
+    request?.abort();request=new AbortController();
+    const owner=request,{signal}=owner,{ox,oz,span}=frame;
+    const current=()=>request===owner&&frame.ox===ox&&frame.oz===oz&&frame.span===span;
+    const timer=setTimeout(()=>owner.abort(),14500);
+    const bounds=[s,w,n,e].map(v=>v.toFixed(5)).join(',');
+    // A tenant is often a node inside an unnamed building. Keep separate
+    // result limits so a dense residential block cannot crowd out the POIs.
+    const data='[out:json][timeout:10][bbox:'+bounds+'];'+
+      '(node[waterway=waterfall];way[waterway=waterfall];node[natural=volcano];);out geom 24;'+
+      '(node[name][~"^(shop|amenity|tourism|leisure|historic|office|craft)$"~"."];'+
+      'way[name][~"^(shop|amenity|tourism|leisure|historic|office|craft)$"~"."];);out center 360;'+
+      'way[building];out geom 600;';
+    fetch('https://overpass-api.de/api/interpreter?'+new URLSearchParams({data}),{signal,headers:{Accept:'application/json'},credentials:'omit',referrerPolicy:'no-referrer'})
+      .then(r=>{if(!r.ok)throw Error();return r.json()}).then(result=>{
+        if(signal.aborted||!current())return;
+        if(!Array.isArray(result.elements))throw Error('Missing building attributes');
+        cells.clear();names.length=features.length=0;
+        failures=0;limited=!!result.remark;
+        const incoming=[];
+        for(const row of result.elements){
+          if(row.geometry?.length&&!row.center){
+            const pts=row.geometry.filter(p=>p&&Number.isFinite(p.lat+p.lon));
+            if(pts.length!==row.geometry.length||pts.length>2000)continue;
+            const ys=pts.map(p=>p.lat),xs=pts.map(p=>p.lon);
+            row.center={lat:(Math.min(...ys)+Math.max(...ys))/2,lon:(Math.min(...xs)+Math.max(...xs))/2};
+          }
+          const {tags:t}=row,center=row.center||row;
+          if(!t||!center||!Number.isFinite(center.lat+center.lon))continue;
+          const [a,b]=frame.position(center.lat,center.lon);
+          const name=(t.name||t['name:en']||t['name:fr']||t.brand)?.trim().slice(0,110);
+          const nature=t.waterway==='waterfall'?'waterfall':t.natural==='volcano'?'volcano':null;
+          if(nature){
+            features.push({kind:nature,x:a,z:b,name,height:parseFloat(t.height),status:t['volcano:status'],path:row.geometry?.map(p=>frame.position(p.lat,p.lon))});
+            if(name)names.push([name,a,b,true,nature]);
+            continue;
+          }
+          if(name&&(t.shop||t.craft||t.amenity||t.tourism||t.leisure||t.historic||t.office)&&
+             !/^(bench|toilets|parking|waste_basket|bicycle_parking|vending_machine|recycling)$/.test(t.amenity)){
+            const shop=t.shop||t.craft||/^(cafe|restaurant|bar|fast_food|bank|pharmacy|pub|ice_cream|clinic|dentist)$/.test(t.amenity);
+            names.push([name,a,b,!!(t.historic||t.tourism||t.leisure==='park'),shop?'shop':'poi']);
+          }
+          if(!t.building||row.type!=='way')continue;
+          const way=outline(row,frame);if(way)incoming.push(way);
+          if(name)names.push([name,a,b,/hall|tower|museum|library|church|temple|theatre|palace|cathedral/i.test(name),'building']);
+          const k=Math.floor(a/32)+','+Math.floor(b/32);
+          if(!cells.has(k))cells.set(k,[]);
+          cells.get(k).push({a,b,t,name});
+        }
+        limited ||= incoming.length>=600;
+        const previous=ways.filter(h=>Math.hypot(x-h.x,z-h.z)<560);
+        ways.length=0;ways.push(...incoming,...previous.slice(0,600));
+        revision++;
+      }).catch(()=>{if(current()){last=null;limited=true;next=performance.now()+(++failures===1?12500:90000)}})
+      .finally(()=>{
+        clearTimeout(timer);
+        if(request!==owner)return;
+        if(!current()){last=null;next=0}
+        request=null;
+        refresh();
+      });
+  }
+  function match(h,inside){
+    if(h.lift||h.inferred||!cells.size)return h;
+    let best,limit=Math.min(36,Math.max(4,Math.sqrt(h.size)*.45));
+    // OSM returns the centre of the bounds. It may lie outside an L-shaped
+    // footprint or in an open courtyard, far from the vertex average.
+    const xs=h.rim[0].map(p=>p[0]),zs=h.rim[0].map(p=>p[1]);
+    const x=(Math.min(...xs)+Math.max(...xs))/2,z=(Math.min(...zs)+Math.max(...zs))/2;
+    const i=Math.floor(x/32),j=Math.floor(z/32);
+    for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++){
+      for(const p of cells.get(u+','+v)||[]){
+        const d=Math.hypot(p.a-x,p.b-z);
+        if(d>=limit||d>2&&(!inside(p.a,p.b,h.rim[0])||h.rim.slice(1).some(r=>inside(p.a,p.b,r))))continue;
+        best=p;limit=d;
+      }
+    }
+    if(!best)return h;
+    const {name,t}=best;
+    const info=identity({class:t.building,subclass:t.amenity||t.tourism,name});
+    if(info&&t.religion)info.style=t.religion;
+    const b={...h,tagged:true,name:name||h.name,metadata:architecturalTags(t,h.metadata)};
+    if(info&&(!b.kind||b.kind==='school')){b.kind=info.kind;b.style=info.style}
+    const floors=Number(t['building:levels']??t['building:storeys']??t['building:stories']??t.levels);
+    const levels=floors>=1&&floors<=150?Math.round(floors):0;
+    if(levels)b.levels=levels;
+    const roof=metres(t['roof:height']);
+    if(roof>=0&&roof<=100)b.roofHeight=roof;
+    const height=metres(t.height??t['building:height']);
+    const measured=height>=3&&height<=850&&!(height===5&&b.levels>1);
+    if(measured){b.measured=true;b.height=height}
+    else if(b.levels&&(h.unknown||h.height===5||height===5)){
+      // Five metres is the vector tile fallback for an unknown building.
+      const cap=Number.isFinite(b.roofHeight)?b.roofHeight:1;
+      b.height=b.levels*3.25+cap;
+    }
+    if(info?.kind==='residential'&&h.size>480&&b.height<45){
+      b.residential=true;
+      if(!levels&&!measured&&(!h.levels&&(h.height===5||h.unknown)||h.quad&&h.levels)){
+        b.levels=Math.min(7,Math.max(3,Math.round(Math.sqrt(h.size)/16)));
+        b.height=b.levels*3.25+1;
+      }
+    }
+    b.pitched=b.height<16;
+    b.shape=t['roof:shape']||b.shape;
+    b.colour=taggedColour(t,'building:','facade:','')||b.colour||paint(t['building:material'],t['facade:material']);
+    b.tile=taggedColour(t,'roof:','building:roof:')||b.tile||paint(t['roof:material'],t['building:roof:material']);
+    const glass=taggedColour(t,'window:','glass:','building:windows:','windows:','building:window:','building:glass:');
+    if(glass)b.glass=glass;
+    return b;
+  }
+  return {follow,match,reset,names,features,ways,get limited(){return limited},get busy(){return !!request},get revision(){return revision}};
+}

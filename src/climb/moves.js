@@ -40,15 +40,26 @@ export function createMover(S, ground, say = () => {}) {
   function start(dt, i, b) {
     if (i.wm < 0.4) { push = 0; return; }
     const onFeet = i.base === 'ground' || i.base === 'dash', pace = Math.hypot(i.vx, i.vz), u = [i.wx, i.wz];
-    if (!onFeet && i.base !== 'air') return;
-    const v = survey(S, b.x, b.z, b.y, u[0], u[1], onFeet ? 0.5 + Math.min(pace, 10) * 0.1 : 0.66, onFeet ? CLIMB.step : CLIMB.air, ground);
-    if (!v || v.into < 0.5) { push = 0; return; }
-    if (v.d < 0.62) push += dt;
+    const flying = i.base === 'glide';
+    if (!onFeet && i.base !== 'air' && !flying) return;
+    const reach = Math.max(onFeet ? 0.5 + Math.min(pace, 10) * 0.1 : 0.66, i.walkUp ? (i.walkUp + .24) * 1.65 : .28);
+    const v = survey(S, b.x, b.z, b.y, u[0], u[1], reach, onFeet ? CLIMB.step : CLIMB.air, ground);
+    if (!v || v.into < (i.walkUp ? .37 : .5)) { push = 0; return; }
+    if (i.walkUp ? v.d*v.into < i.walkUp+.2 : v.d < .62) push += dt;
+    else push = 0;
+    // Real World buildings accept a sustained push, including touch movement.
+    if (onFeet && i.walkUp && i.hands && i.breath > 0 && !i.drop &&
+        push >= .22 && (v.kind === 'wall' || v.kind === 'rock') && Number.isFinite(v.top) && v.top - b.y > CLIMB.vault) {
+      m = { k: 'wall', approach: true, limit: Infinity, t: 0, ux: -v.nx, uz: -v.nz, leap: 0, lx: 0, lz: 1 };
+      push = 0;
+      return;
+    }
     if (onFeet) {
       const rise = v.top - b.y; if (!AUTO[v.kind] || !v.lip || rise > CLIMB.vault || !i.hands || (pace < 3.2 && push < 0.3)) return;
       if (v.deep <= CLIMB.thin && clearOver(v)) over(b, v, u, clamp(pace, 4.2, 9)); else if (v.land) onto(b, v, u, 0.34, Math.min(pace, 5)); return;
     }
-    if (!i.hands || i.vy > 5 || i.vy < -17 || i.t < 0.08) return;
+    if (!i.hands || (!flying && (i.vy > 5 || i.vy < -17 || i.t < 0.08))) return;
+    if (flying && (!AUTO[v.kind] && v.kind !== 'plant' || i.drop || i.breath <= 0)) return;
     const rise = v.lip ? v.lip.y - b.y : Infinity;
     if (v.land && rise <= CLIMB.mantle) { onto(b, v, u, 0.3, Math.min(pace, v.deep < 0.7 ? 2 : 4)); return; }     // a jump lands on top, only a run goes over
     if (i.breath <= 0) return;
@@ -56,7 +67,8 @@ export function createMover(S, ground, say = () => {}) {
     // Legacy trunks have infinite collision columns. Allow a grip up to
     // branch height but never mantle onto an imaginary flat canopy.
     const trunk = v.kind === 'plant' && v.top === Infinity;
-    if ((!v.lip && !trunk) || i.vy < -12) return;
+    const faceGrab = flying && Number.isFinite(v.top) && v.top - b.y > CLIMB.air;
+    if ((!v.lip && !trunk && !faceGrab) || (!flying && i.vy < -12)) return;
     m = { k: 'wall', limit: trunk ? ground(v.q.x, v.q.z) + Math.min(8, v.q.r * 12 || 4) : Infinity, t: 0, ux: -v.nx, uz: -v.nz, leap: 0, lx: 0, lz: 1 };
   }
   function hang(b, v) { m = { k: 'hang', t: 0, ux: -v.nx, uz: -v.nz, x: v.lip.x + v.nx * CLIMB.body, z: v.lip.z + v.nz * CLIMB.body, y: Math.max(v.lip.y - CLIMB.hang, ground(b.x, b.z) + 0.02), v }; }
@@ -88,6 +100,11 @@ export function createMover(S, ground, say = () => {}) {
     }
     // ---- on a wall
     let mx = i.mx, mz = i.mz, sp = CLIMB.speed, cost = 0;
+    if (m.approach) {
+      const into = i.wx*m.ux+i.wz*m.uz;
+      if (i.wm < .3 || into < .35 || mz > .65) m.approach = false;
+      else { mx = 0; mz = i.wm; }
+    }
     if (i.jump && m.leap <= 0) {
       if (mz < -0.3 || b.y >= m.limit - 0.05) { wait = 0.45; const r = end('air', -m.ux * 5.5, 7.5, -m.uz * 5.5); r.jumped = true; r.cost = CLIMB.leapCost / 2; return r; }
       m.leap = CLIMB.leapTime; cost = CLIMB.leapCost; const l = Math.hypot(mx, mz); m.lx = l > 0.3 ? mx / l : 0; m.lz = l > 0.3 ? mz / l : 1;

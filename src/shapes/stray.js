@@ -1,9 +1,11 @@
 // The same figures as the village pets. Run their paw placement in unscaled coordinates.
+import { surface } from '../move/contacts.js';
 import { makeFigure } from '../strays/figure.js';
 
 export function make(kind, choice, scene) {
   const fig = makeFigure(kind.stray), root = fig.root, cat = kind.stray !== 0, scale = kind.scale;
   const pose = {};
+  const footing = {floor:(x,z,y)=>(surface(x*scale,z*scale,y*scale,true)??y*scale)/scale};
   let stride = 0;
   root.scale.multiplyScalar(scale);
   scene.add(root);
@@ -55,7 +57,7 @@ export function make(kind, choice, scene) {
       pose.x = (st.x + Math.sin(st.yaw) * reach) / scale;
       pose.y = y / scale;
       pose.z = (st.z + Math.cos(st.yaw) * reach) / scale;
-      fig.update(dt, pose);
+      fig.update(dt, pose, st.footing ? footing : undefined);
       root.position.multiplyScalar(scale);
     },
     dispose() { root.removeFromParent(); fig.dispose(); },

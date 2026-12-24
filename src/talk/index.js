@@ -2,8 +2,7 @@
 // Aglit World — talk/index.js
 // Open conversations: every talk with somebody has a "Say something" button (mouse, E, the pad's top button, touch). It opens a text field, and
 // the answer comes from the game server (server/voice/), where the character's story lives. quests.js waits while active(); written dialogue
-// is untouched. Without live replies the button and the field stay, and the character has written answers to the prepared questions and says of anything
-// else that they did not catch it (written.js), with a note that live replies are resting.
+// is untouched. Without live replies the player can still type. Matching questions have written replies (written.js).
 // The page sends only the player's words and ids. Whoever writes that they want to die or hurt themselves gets help instead (care.js), and nothing is sent.
 // =============================================================================
 import { G, emit, speakerInfo, phaseForHour, activeHeroId, biomeAt } from '../core.js';
@@ -19,7 +18,7 @@ const LEFT_FROM = 40;            // the counter appears when this few characters
 const live = { ok: false, who: [], max: 200, at: -1e9, asking: null, none: false, starting: false };
 let el = null, npc = null, who = '', talk = '', turnNo = 0, stop = null;
 let btn = null, guest = null, relock = false;   // the button · somebody who is not in G.npcs (meet) · the mouse goes back to the camera afterwards
-let full = '', n = 0, more = false, saying = false, openedAt = -1, wasAt = 0, askedAt = 0;
+let full = '', n = 0, more = false, saying = false, wasAt = 0, askedAt = 0;
 
 const h = (tag, cls, text, attrs) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
 const heroOf = (id) => (NPCS[id] && NPCS[id].hero) || id;
@@ -97,6 +96,13 @@ function nearby() {
   near.firstChild.hidden = G.intent.device === 'touch';
   if (G.intent.confirm && !G.intent.interact && G.time.now - playAt > 0.6) approach();      // not the Enter that has just ended a talk
 }
+// The multiplayer listener runs in capture phase, before the game reads
+// confirm. Give the visible NPC prompt priority over broadcasting a message.
+export function openNearby() {
+  if (G.mode !== 'play' || !near?.classList.contains('on')) return false;
+  if (G.time.now - playAt > 0.6) approach();
+  return true;
+}
 function approach() {
   const f = G.mode === 'play' ? G.focus : null; if (!f) return false;
   if (typeof f.talk === 'function') return meet(f.talk());
@@ -109,17 +115,16 @@ function build() {
   if (!layer) return false;
   el = { layer, root: h('div', 'talk'), box: h('div', 'dlg'), plate: h('div', 'dlg-plate'), you: h('div', 'talk-you'), text: h('div', 'dlg-text', '', { 'aria-live': 'polite' }), mark: h('div', 'talk-mark'),
     row: h('form', 'talk-row'), input: h('input', '', '', { type: 'text', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'send', 'aria-label': 'What do you want to say?' }), left: h('span', 'talk-left'),
-    send: h('button', '', 'Say it', { type: 'submit' }), back: h('button', '', 'Back', { type: 'button' }), ask: h('div', 'talk-ask') };
+    send: h('button', '', 'Say it', { type: 'submit' }), back: h('button', '', 'Back', { type: 'button' }) };
   el.box.append(el.plate, el.you, el.text, el.mark);
   el.row.append(el.input, el.left, el.send, el.back);
-  el.root.append(el.box, el.row, el.ask);
+  el.root.append(el.box, el.row);
   layer.append(el.root);
   el.row.addEventListener('submit', (e) => { e.preventDefault(); say(el.input.value); });
   el.back.addEventListener('click', close);
   // while the field has the keyboard, nothing else in the game hears it (key releases still pass, so no key stays stuck)
   el.root.addEventListener('keydown', (e) => { e.stopPropagation(); });
-  el.input.addEventListener('input', () => { count(); el.root.classList.toggle('typed', !!el.input.value); });
-  el.ask.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) say(b.dataset.say); });
+  el.input.addEventListener('input', count);
   if (window.visualViewport) {                      // a phone's on-screen keyboard must not cover the field
     const lift = () => { const v = window.visualViewport; el.root.style.marginBottom = npc ? Math.max(0, window.innerHeight - v.height - v.offsetTop) + 'px' : ''; };
     window.visualViewport.addEventListener('resize', lift); window.visualViewport.addEventListener('scroll', lift);
@@ -147,7 +152,6 @@ function address(id) {
   el.plate.textContent = s.name; el.box.style.setProperty('--sc', s.color);
   el.input.maxLength = live.max; el.input.placeholder = 'Say something to ' + s.name + '…';
   el.you.textContent = ''; full = ''; n = 0; mark(''); el.text.textContent = '';
-  el.ask.replaceChildren(...lines().ask.map((t, i) => { const b = h('button', '', '', { type: 'button' }); b.append(h('kbd', '', ['▲', '▶', '▼'][i]), t); b.dataset.say = t; return b; }));
   pose('idle'); count();
 }
 /** End the running reply and the server's memory of the conversation. */
@@ -157,19 +161,19 @@ function hush() {
   if (talk) { post('end', { talk }, { keepalive: true }).catch(() => {}); talk = ''; }
   if (el) busy(false);
 }
-function busy(v) { el.send.disabled = v; for (const b of el.ask.children) b.disabled = v; }
+function busy(v) { el.send.disabled = v; }
 
 /** Open the field with this NPC (an entry of G.npcs). Called by quests.js from the player's own press. */
 export function open(target) {
   if (npc || !target || !G.dialogue.active || (!el && !build())) return false;
   if (G.sys.input) G.sys.input.exitPointerLock();
-  npc = target; openedAt = G.time.frame;
-  el.layer.classList.add('talking'); el.root.classList.remove('typed'); el.input.value = '';
+  npc = target;
+  el.layer.classList.add('talking'); el.input.value = '';
   address(npc.id);
   if (answers(who)) begin();
   else Promise.resolve(check(true)).then(() => { if (npc === target) begin(); });
   show(G.dialogue.speaker === npc.id || G.dialogue.speaker === npc.hero || G.dialogue.speaker === heroOf(npc.id) ? G.dialogue.text : '');     // the line they have just said stays until the first answer
-  if (G.intent.device !== 'gamepad') try { el.input.focus({ preventScroll: true }); } catch { /* the player taps the field */ }
+  try { el.input.focus({ preventScroll: true }); } catch { /* the player taps the field */ }
   return true;
 }
 /** Back to the written choices. */
@@ -181,11 +185,11 @@ export function close() {
   el.root.style.marginBottom = ''; el.layer.classList.remove('talking');
 }
 
-/** No live reply: their own answer to a prepared question, or plainly that they did not catch it. The note says why, and the questions stay below. */
+/** Match the player's own words to a written answer if live replies are unavailable. */
 function written(kind, question) {
   const l = lines(), a = kind === 'lost' || kind === 'scripted' ? answerTo(question, heroOf(who), defOf(who)) : '';
   full = a || l[kind]; n = 0; more = false;
-  mark(kind === 'busy' ? 'written line · many are asking just now' : kind === 'off' || kind === 'scripted' ? 'written line' : a ? 'written line · live replies are resting' : 'live replies are resting · these questions work'); start();
+  mark(kind === 'busy' ? 'written line · many are asking just now' : kind === 'off' || kind === 'scripted' ? 'written line' : a ? 'written line · live replies are resting' : 'live replies are resting'); start();
 }
 /** Help from real people instead of an answer. Afterwards the talk is over, and begins at the same line the next time: no joke waits behind the page. */
 function care() {
@@ -221,7 +225,7 @@ async function say(raw) {
   if (!text || !npc || stop) return;
   if (needsCare(text)) return care();
   const mine = ++turnNo, ctl = stop = new AbortController(), here = () => mine === turnNo && npc;
-  el.input.value = ''; count(); el.root.classList.remove('typed'); busy(true);
+  el.input.value = ''; count(); busy(true);
   el.you.textContent = 'You: ' + text; mark('');
   full = ''; n = 0; saying = false; more = true; askedAt = G.time.now; pose('idle');
   el.text.replaceChildren((() => { const d = h('span', 'talk-dots', '', { role: 'img', 'aria-label': 'Thinking' }); d.append(h('i'), h('i'), h('i')); return d; })());
@@ -262,7 +266,7 @@ async function say(raw) {
     if (live.starting) mark('The local model is starting. Try again shortly.');
     else if (live.none) mark('This server has no live reply service.');
     else if (live.ok && !answers(who)) mark('This character has written replies only.');
-    else mark('The local model is unavailable. You can use the suggested questions.');
+    else mark('Live replies are unavailable. Try again shortly.');
   } else if (end === 'error') mark('The reply didn’t arrive. Please try again.');
   if (G.intent.device === 'kbm') el.input.focus({ preventScroll: true });
 }
@@ -300,10 +304,6 @@ export function update(dt) {
     if (n >= full.length && !more) { saying = false; pose('idle'); }
   }
   else if (stop && askedAt && G.time.now - askedAt > 8) { askedAt = 0; mark('still thinking…'); }
-  const it = G.intent;
-  el.root.classList.toggle('pad', it.device === 'gamepad');
-  if (G.time.frame <= openedAt + 1) return;                // the press that opened the field
-  if (it.device === 'gamepad' && it.switchTo >= 1 && it.switchTo <= 3 && !stop) say(lines().ask[it.switchTo - 1]);
 }
 
 // Back returns to the written choices. Escape leaves the conversation without completing a quest.

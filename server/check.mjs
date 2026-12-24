@@ -425,9 +425,12 @@ try {
   part('Healing');
   await healing({ Bot, hero, hub, check, wait, until });
 
+  part('Heal us');
   await healerChecks({ Bot, hero, hub, check, wait, until });
+
   part('Friendly fire');
   await duelling({ Bot, hero, hub, check, wait, until });
+
   part('A boss');
   const [q, r2] = rest, ar = BOSSES.bramblemaw.arena; await wait(1500); for (const b of [q, r2]) { b.path = null; b.roam = false; b.lamp('wl_fen_deep'); }
   await wait(300); for (const b of [q, r2]) b.put(ar.x + 12, ar.z - 24); const bossId = await until(() => q.sims.has('boss:bramblemaw') && [...q.mobs.values()].find((e) => e.g === 'boss:bramblemaw'), 12000);      // itself, not only its arena: on a busy computer they come apart

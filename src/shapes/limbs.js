@@ -4,6 +4,7 @@
 // root and body may be missing. Feet at y 0, facing +z. Every pivot's resting place is remembered; a pose is only ever added to it.
 // Motions: chomp, butt, stamp, spin, charge, kick, peck, flap, tail, call. gait: heavy | trot | strut | hop | flit | slide.
 // =============================================================================
+import { pawContacts } from '../move/contacts.js';
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, damp = (a, b, r, dt) => lerp(a, b, 1 - Math.exp(-r * dt));
 const smooth = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const KEYS = ['y', 'fwd', 'pit', 'roll', 'sq', 'head', 'look', 'tilt', 'reach', 'jaw', 'front', 'back', 'paw', 'tail', 'wag', 'wing', 'ear', 'crouch', 'twist', 'plant'];
@@ -13,12 +14,13 @@ export function limbed(kind, scene, rig) {
   const rest = parts.map((o) => ({ o, p: o.position.clone(), r: o.rotation.clone(), s: o.scale.clone() })), legs = rig.legs || [], wings = rig.wings || [], two = legs.length === 2;
   const legH = rig.leg || 0.4, heavy = rig.gait === 'heavy';
   // Pivots attached to the root need hip motion explicitly. Nested legs inherit it.
+  const shifts=new Float32Array(legs.length);
   const hips = legs.map(l => l.parent === root);
   root.rotation.order = 'YXZ'; scene.add(root); const shadow = rig.shadow, shadowR = shadow ? shadow.scale.x : 1;
   let lastAction = null, lastSpin = 0, unwind = 0;
   const P = {}, T = {}; for (const k of KEYS) P[k] = 0; let t = Math.random() * 9, stride = 0, cadence = 0, wag = t, g = 0, run = 0, idle = 0, lean = 0, land = 0, wasUp = false, bump = 0, flap = 0;
   return {
-    root, tall: kind.tall,
+    root, tall: kind.tall, hasShadow: !!shadow || legs.length>0,
     update(dt, st) {
       dt = Math.min(dt, 0.1); t += dt; for (const k of KEYS) T[k] = 0;
       const a = st.act, ground = st.state === 'ground' || st.state === 'action', up = st.state === 'air' || st.state === 'plunge' || st.state === 'glide', gait = rig.gait || 'trot'; let q = 12, spin = 0, wantLean = 0, flit = 0, moving = ground ? smooth(0.2, 1, st.speed) : 0;
@@ -119,6 +121,8 @@ export function limbed(kind, scene, rig) {
 
       const deep = st.state === 'swim' ? 0.95 - kind.tall * (kind.float || 0.5) : 0, high = up ? st.y - st.ground : 0;
       root.position.set(st.x, st.y + deep + (st.state === 'climb' ? kind.tall * 0.3 : 0), st.z); root.rotation.set(lean, st.yaw + spin, 0); root.scale.setScalar(s);
+      if (st.footing && !flit && !a && legs.length) pawContacts(root,legs,legH,s,st.y,shifts,dt,shadow);
+      else if (legs.length) shifts.fill(0);
       if (shadow) { shadow.visible = st.state !== 'swim' && st.state !== 'climb' && high < 8; shadow.position.y = 0.03 - high / s; shadow.scale.setScalar(shadowR * Math.max(0.4, 1 - high * 0.09)); }
     },
     dispose() { root.removeFromParent(); if (rig.free) rig.free(); },

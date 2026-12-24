@@ -14,12 +14,12 @@
 // can import it; gear.js hands over the hunt tables with useHuntTables() (huntdata imports core).
 // =============================================================================
 
-import { WEAPONS, ITEMS } from './data.js';
-import { HEIGHTS_PARTS } from './monsters/heights/kinds.js';
-import { LOWLAND_PARTS } from './monsters/lowlands/data.js';
 import { LOOT_PARTS } from './loot/table.js';
+import { WEAPONS, ITEMS } from './data.js';
 import { WILD_PARTS, LEAVES } from './wildlife/materials.js';
 import { ROAM_PARTS } from './craft/wildparts.js';
+import { LOWLAND_PARTS } from './monsters/lowlands/data.js';
+import { HEIGHTS_PARTS } from './monsters/heights/kinds.js';
 
 let MATS = {}, BEASTS = {}, BEAST_IDS = [], HUNT_WEAPONS = {};
 /** Give the hunt tables (gear.js does this at import). Beast materials count as parts from then on. */

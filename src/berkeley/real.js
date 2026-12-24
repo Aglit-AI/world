@@ -1,0 +1,384 @@
+import {parks} from './parks.js';
+import {getLook} from '../anime/env/stage.js';
+import {realWildlife} from './wildContacts.js';
+import {students} from './students.js';
+import {residents} from './residents.js';
+import {starlight} from './starlight.js';
+import {landforms} from './landforms.js';
+import {arrivals} from './arrivals.js';
+import {neighborhood} from './neighborhood.js';
+import {atlas,locationKey,savedPosition} from './atlas.js';
+// A separate region on the existing World scene. Reuse the current character,
+// camera, combat, NPCs and input. The campaign keeps its own coordinates.
+import {transit} from './transit.js';
+import { climate } from './climate.js';
+import * as T from 'three';
+import { G, TERRAIN, emit } from '../core.js';
+import { createDistrict } from './district.js';
+
+const origin=new T.Vector3(30000,96,30000);
+const local=(x,z)=>Math.abs(x)>14000||Math.abs(z)>14000;
+const cache=new Map();
+const fetchData=async name=>{
+  const r=await fetch(new URL(name,import.meta.url));
+  if(!r.ok)throw Error('Could not load '+name);
+  return name.endsWith('.bin')?r.arrayBuffer():r.json();
+};
+function asset(name){
+  if(!cache.has(name))cache.set(name,fetchData(name).catch(e=>{cache.delete(name);throw e}));
+  return cache.get(name);
+}
+export function preload(){return Promise.all([asset('model.json'),asset('places.json'),asset('campus.json')])}
+const distance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+// Keep one static district per renderer. The streamed tiles and live services
+// are reset when returning to Dwamptopia. Reopening the map shares pending work.
+let ready;
+export function prepare(start){
+  return ready??=build(start).catch(err=>{ready=null;throw err});
+}
+async function build(coordinates){
+  await preload();
+  const root=new T.Group();root.position.copy(origin);
+  const district=await createDistrict(root,G.three.renderer,asset,()=>{},origin);
+  const {frame,roads,outer,ground,blocked,list,points,paths,showGround}=district;
+  const scenery=landforms(root,roads,ground);
+  const sky=starlight(root,frame,asset,G.three.renderer);
+  const remote=coordinates&&Math.hypot(...frame.position(...coordinates))>2500;
+  if(remote){
+    // Build the first streets behind the existing character picker. No provisional
+    // flat terrain and no one-storey version of the target in front of the player.
+    frame.center(...coordinates,6000,6000);
+    const until=performance.now()+5500;
+    do{
+      outer.follow(6000,6000);roads.follow(6000,6000,outer.revision);
+      if(roads.ready&&outer.revision>0)break;
+      await new Promise(resolve=>setTimeout(resolve,35));
+    }while(performance.now()<until);
+    frame.reset();
+  }
+  points.push(['Eucalyptus Grove',-547,68],['Memorial Glade',-148,-110]);
+  const mapped=list.filter(b=>b.name).map(b=>[b.name,b.x,b.z]).concat(points);
+  const toLocal=()=>[G.player.pos.x-origin.x,G.player.pos.z-origin.z];
+  const visits=arrivals(frame,roads,list,points,(name,subtitle,update)=>emit(update?'area:subtitle':'area:entered',{id:'real_destination',name,subtitle,first:true}));
+  const lanes=[];
+  for(const [width,path] of paths)if(width>=2)for(const [x,z] of path){
+    if(x< -490||x>330||z< -430||z>340)continue;
+    lanes.push([x,z]);
+  }
+  function nearby(x,z){
+    const target=[x,z];
+    let nearest=null,best=100;
+    for(const p of lanes){
+      const d=distance(p,target);
+      if(d<best&&!blocked(...p)){best=d;nearest=p}
+    }
+    if(best<100)return nearest;
+    for(let r=0;r<70;r+=3)for(let i=0;i<16;i++){
+      const p=[x+r*Math.cos(i*Math.PI/8),z+r*Math.sin(i*Math.PI/8)];
+      if(!blocked(...p))return p;
+    }
+    return nearest||target;
+  }
+  const spawn=nearby(12,16);
+  let far,base,lawn,lawnVisible,adventureWetness,previous;
+  function travel(x,z){
+    if(x===spawn[0]&&z===spawn[1]){
+      G.sys.player.teleport(origin.x+x,origin.z+z,Math.atan2(-x,-z));
+      return;
+    }
+    // Approach mapped landmarks from the outside and face the wall.
+    const target=list.find(b=>Math.hypot(x-b.x,z-b.z)<1);
+    if(target){
+      const rim=target.rim[0],sides=[];
+      for(let i=0;i<rim.length;i++){
+        const [a,b]=rim[i],[c,d]=rim[(i+1)%rim.length],length=Math.hypot(a-c,b-d);
+        if(length<4)continue;
+        for(const sign of [-1,1]){
+          const dx=sign*(b-d)/length,dz=sign*(c-a)/length;
+          const u=(a+c)/2,v=(b+d)/2;
+          if(!blocked(u-dx*.4,v-dz*.4)||blocked(u+dx,v+dz)||blocked(u+dx*3,v+dz*3))continue;
+          let range=3;
+          while(range<11&&!blocked(u+dx*(range+1),v+dz*(range+1)))range++;
+          const entrance=target.front?.i===i;
+          sides.push({length:length+(entrance?200:0),x:u+dx*range,z:v+dz*range,yaw:Math.atan2(-dx,-dz)});
+        }
+      }
+      const front=sides.sort((a,b)=>b.length-a.length)[0];
+      if(front){G.sys.player.teleport(origin.x+front.x,origin.z+front.z,front.yaw);return}
+    }
+    const [a,b]=nearby(x,z);
+    G.sys.player.teleport(origin.x+a,origin.z+b,Math.atan2(x-a,z-b));
+  }
+  const transport=transit(frame,roads,origin,ground,blocked);
+  const locals=neighborhood(frame,roads,ground,origin,blocked,false,list,root);
+  const campusCast=students(ground,origin,district.slacklines,root);
+  const wildlife=realWildlife(root,origin);
+  const parkLife=parks(root,frame,roads,ground,origin,blocked);
+  const residentsHere=residents(frame,roads,ground,origin,blocked,locals);
+  let landing,saveKey,returnPoint,nextSave=0,lastPosition='';
+  function remember(){
+    if(!saveKey||G.sys.real!==api||!local(G.player.pos.x,G.player.pos.z))return;
+    const [x,y]=toLocal(),[lat,lon]=frame.coords(x,y);
+    if(!Number.isFinite(lat+lon)||Math.abs(lat)>85)return;
+    const name=visits.nearbyName(x,y);
+    const key=lat.toFixed(6)+','+lon.toFixed(6)+','+G.player.yaw.toFixed(2)+','+name;
+    if(key===lastPosition)return true;
+    try{
+      localStorage.setItem(saveKey,JSON.stringify({x,y,lat,lon,name,yaw:G.player.yaw}));
+      lastPosition=key;
+      return true;
+    }catch{return false} // Storage can be unavailable in private browsing.
+  }
+  function onHidden(){if(document.hidden)remember()}
+  function restore(destination){
+    saveKey=locationKey();
+    previous=destination?.home?savedPosition():null;
+    if(previous){
+      if(!Number.isFinite(previous.yaw))previous.yaw=undefined;
+      if(typeof previous.name!=='string')previous.name='';
+      if(distance(frame.position(previous.lat,previous.lon),spawn)<25)previous=null;
+    }
+    window.addEventListener('pagehide',remember);
+    document.addEventListener('visibilitychange',onHidden);
+    if(destination){
+      if(destination.home)return false;
+      go(...destination.loc,destination.title||destination.name,!!destination.resume,destination.yaw,destination.region);
+      return true;
+    }
+    if(coordinates){
+      if(remote)frame.center(...coordinates,6000,6000);
+      const [x,z]=frame.position(...coordinates);
+      // Never spawn in a wall. Point at the nearest surveyed frontage when available.
+      const [u,v]=blocked(x,z)?roads.nearestRoad(x,z,60)||nearby(x,z):[x,z];
+      const front=roads.facing(u,v),near=!!front;
+      const yaw=near?Math.atan2(front.m-u,front.n-v):G.player.yaw;
+      G.sys.player.teleport(origin.x+u,origin.z+v,yaw);
+      if(near)G.cam.pitch=front.monumental?-.28:-.1;
+      visits.announce(near?front.name:null,u,v);
+      landing={x:u,z:v,street:false,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+15000};
+      return true;
+    }
+    return false;
+  }
+  function reset(){
+    if(G.sys.real===api)G.env.wetness=0;
+    visits.reset();parkLife.reset();wildlife.reset();residentsHere.reset();scenery.reset();transport.reset();locals.reset();roads.reset();outer.reset();api.climate.reset();landing=null;
+  }
+  function home(){frame.reset();reset();travel(...spawn);visits.announce('UC Berkeley',...toLocal());remember()}
+  function go(lat,lon,name,exact=false,yaw,region){
+    const [x,z]=frame.position(lat,lon);
+    if(Math.hypot(x-toLocal()[0],z-toLocal()[1])>=1500){
+      frame.reset();
+      if(Math.hypot(...frame.position(lat,lon))>2500)frame.center(lat,lon,6000,6000);
+      reset();
+    }
+    const [u,v]=frame.position(lat,lon);
+    if(exact&&!blocked(u,v))G.sys.player.teleport(origin.x+u,origin.z+v,yaw);
+    else if(name==='Slime cannon')G.sys.player.teleport(origin.x+u,origin.z+v-1.8,0);
+    else if(frame.home&&(parkLife.visit(name)||campusCast.arrive(name))){} // face the activity from its sideline
+    else if(frame.home&&name==='Eucalyptus Grove')G.sys.player.teleport(origin.x-543,origin.z+65,-1.14);
+    else travel(u,v);
+    remember();
+    const [a,b]=toLocal();
+    landing={x:a,z:b,street:!exact&&!frame.home,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
+    visits.announce(name,a,b,region);
+  }
+  function activate(){
+    far=TERRAIN.far;base=G.sys.world;adventureWetness=G.env.wetness;G.env.wetness=0;
+    G.sys.real=api;
+    campusCast.activate();
+    G.sys.climb.addSource(district.climb);
+    G.sys.net?.leave();
+    TERRAIN.far={...far,
+      heightAt:(x,z)=>local(x,z)?ground(x-origin.x,z-origin.z)+origin.y:far.heightAt(x,z),
+      open:(x,z,pad)=>local(x,z)||far.open(x,z,pad),
+      keep(x,z,o){if(!local(x,z))return far.keep(x,z,o);o.x=x;o.z=z;return o}
+    };
+    G.sys.world={...base,resolveCircle(x,z,r,out={},feet){
+      if(!local(x,z))return base.resolveCircle(x,z,r,out,feet);
+      if(Number.isFinite(feet)){
+        const p=G.player.pos;
+        const from=feet===p.y+G.player.stepUp&&Math.hypot(p.x-x,p.z-z)<8?p:undefined;
+        return G.sys.climb.solids.resolve(x,z,r,feet,out,from);
+      }
+      return G.sys.climb.solids.resolve(x,z,r,ground(x-origin.x,z-origin.z)+origin.y+.2,out);
+    }};
+    G.three.scene.add(root);
+    lawn=G.three.scene.children.find(o=>o.name==='lk-grass');
+    if(lawn){lawnVisible=lawn.visible;lawn.visible=false}
+  }
+  function deactivate(){
+    if(G.sys.real!==api)return;
+    try{remember()}finally{
+      window.removeEventListener('pagehide',remember);
+      document.removeEventListener('visibilitychange',onHidden);
+      campusCast.deactivate();
+      wildlife.stop();
+      G.sys.real=null;G.sys.world=base;TERRAIN.far=far;G.env.wetness=adventureWetness;
+      const sources=G.sys.climb.solids.sources,i=sources.indexOf(district.climb);
+      if(i>=0)sources.splice(i,1);
+      root.removeFromParent();
+      if(lawn)lawn.visible=lawnVisible;
+      returnPoint=saveKey=coordinates=campus=streetMap=null;nextSave=0;lastPosition='';
+      transport.deactivate();
+      frame.reset();reset();
+    }
+  }
+  function enter(destination,checkpoint){
+    returnPoint=checkpoint;
+    // game:start rebuilds the interaction list before Real World enters.
+    transport.activate();
+    travel(...spawn);
+    G.sys.quests.trackQuest(null);
+    // Use the game-created NPCs so talk, shops and quest actions stay native.
+    roads.campusLanes=lanes;
+    const lucas=G.npcs.find(n=>n.id==='lucas_npc');
+    if(lucas&&district.lucas){
+      const q=district.lucas,x=origin.x+q.x,y=origin.y+q.y,z=origin.z+q.z;
+      Object.assign(lucas,{x,y,z,yaw:q.yaw,marker:null});
+      Object.assign(lucas._it,{x,y,z});
+      lucas.def={...lucas.def,yaw:q.yaw,barks:['There goes the band again.','I think that squirrel has been watching us, too.'],
+        routine:{move(){},animate(h,dt){
+          h.root.position.set(x,y,z);h.root.rotation.y=q.yaw;
+          h.seatH=.56/h.root.scale.y;
+          if(h.anim!=='sit')h.setAnim('sit');
+          h.lookYaw=Math.sin(G.time.playSec*.58)*.55;
+          h.update(dt,0);
+        }}};
+    }
+    const rachel=G.npcs.find(n=>n.id==='rachel');
+    if(rachel){
+      const x=origin.x-154.8,z=origin.z-56,y=ground(-154.8,-56)+origin.y;
+      rachel.def={...rachel.def,yaw:-2.85,localGuide:true};
+      Object.assign(rachel,{x,y,z,yaw:rachel.def.yaw});
+      Object.assign(rachel._it,{x,y,z});
+      rachel.humanoid?.root.position.set(x,y,z);
+    }
+    if(!restore(destination)){
+      visits.announce('UC Berkeley',...toLocal());
+    }
+    wildlife.start(saveKey);
+    update();
+  }
+  const animalTag={name:"Fox squirrel"},treeTag={};
+  let scanTrees=0;
+  const eye={position:new T.Vector3()};
+  function update(){
+    // The full-page atlas is independent of the paused 3D scene.
+    if(G.mode==='menu'&&G.menu==='map')return;
+    const [x,z]=toLocal();
+    root.visible=local(G.player.pos.x,G.player.pos.z);
+    if(!root.visible)return;
+    if(performance.now()>=nextSave){remember();nextSave=performance.now()+4000}
+    api.climate.follow(x,z);
+    api.sky=sky(x,z);
+    roads.traffic.paused=G.mode!=='play';
+    outer.follow(x,z);roads.follow(x,z,outer.revision);
+    district.lighting.follow(district.city,x,z,roads.generation,G.env.night);
+    scenery.follow(x,z,outer.revision);
+    wildlife.begin();
+    locals.follow(x,z);
+    const squirrel=district.wildlife(x,z,G.time.now)||locals.animal;
+    wildlife.end();
+    api.animal=squirrel?animalTag:null;
+    if(squirrel) {
+      animalTag.name=squirrel.name||'Fox squirrel';
+      animalTag.x=squirrel.labelX+origin.x;animalTag.y=squirrel.labelY+origin.y;animalTag.z=squirrel.labelZ+origin.z;
+    }
+    if(G.time.now>=scanTrees){
+      scanTrees=G.time.now+.19;
+      let best=6.5**2;
+      api.tree=null;
+      const p=G.player.pos;
+      district.climb.near(p.x,p.z,6.5,q=>{
+        if(!q.tree||p.y>q.top+2)return;
+        const d=(q.x-p.x)**2+(q.z-p.z)**2;
+        if(d>=best)return;
+        best=d;api.tree=treeTag;
+        treeTag.x=q.x;treeTag.y=Math.max(q.base+1.53,p.y+.48);treeTag.z=q.z;treeTag.name=q.tree;
+      });
+    }
+    transport.follow(x,z);
+    if(transport.riding||G.player.seat?.bench)landing=null;
+    residentsHere.follow(x,z);
+    parkLife.follow(x,z);
+    campusCast.follow(x,z);
+    if(G.mode==='play')visits.follow(x,z);
+    if(landing){
+      if(performance.now()>landing.until||Math.hypot(x-landing.x,z-landing.z)>4)landing=null;
+      else if(landing.rev!==outer.revision||landing.gen!==roads.generation){
+        const moved=landing.rev!==outer.revision;
+        landing.rev=outer.revision;landing.gen=roads.generation;
+        const street=landing.street&&!roads.pending?roads.nearestRoad(x,z,28,true):null;
+        if(street)landing.street=false;
+        if((street||blocked(x,z)||moved)&&!G.player.climb?.on&&G.player.vel.y<=.1&&G.player.pos.y<=Math.max(landing.floor,ground(x,z)+origin.y)+.65){
+          const [u,v,yaw]=street||(blocked(x,z)?roads.nearestRoad(x,z,50,true)||roads.nearestRoad(x,z)||nearby(x,z):[x,z]);
+          landing.x=u;landing.z=v;landing.floor=ground(u,v)+origin.y;
+          G.sys.player.teleport(origin.x+u,origin.z+v,yaw??G.player.yaw);
+        }
+      }
+    }
+    if(Math.hypot(x-(frame.home?0:6000),z-(frame.home?0:6000))>4500){
+      const [lat,lon]=frame.coords(x,z);
+      frame.center(lat,lon,6000,6000);reset();travel(6000,6000);
+      landing={x:6000,z:6000,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
+      return;
+    }
+    eye.position.copy(G.three.camera.position).sub(origin);
+    eye.grassRadius=getLook()?.stats.grassRadius;
+    showGround(eye,true);
+  }
+  let campus,streetMap;
+  function draw(ctx,w,h,ppm,yaw){
+    const [x,z]=toLocal();
+    ctx.save();ctx.fillStyle='#a4c88a';ctx.fillRect(0,0,w,h);
+    ctx.translate(w/2,h/2);ctx.rotate(yaw);ctx.scale(ppm,ppm);ctx.translate(-x,-z);
+    ctx.strokeStyle='#ffe4b2';ctx.fillStyle='#916467';
+    const target=ctx;
+    const line=(r,width,ctx=target)=>{
+      ctx.beginPath();for(const [a,b] of r)ctx.lineTo(a,b);
+      if(width){ctx.lineWidth=width;ctx.stroke()}else ctx.fill();
+    };
+    // Draw the fixed survey once. The minimap only rotates and crops it.
+    const radius=Math.hypot(w,h)/(2*ppm);
+    const onCampus=frame.home&&x+radius>=-510&&x-radius<=340&&z+radius>=-445&&z-radius<=355;
+    if(!frame.home&&campus){campus.width=campus.height=0;campus=null}
+    if(onCampus&&!campus){
+      campus=document.createElement('canvas');campus.width=1700;campus.height=1600;
+      const c=campus.getContext('2d');c.scale(2,2);c.translate(510,445);
+      c.strokeStyle=ctx.strokeStyle;c.fillStyle=ctx.fillStyle;
+      for(const [width,path] of paths)if(width)line(path,width,c);
+      for(const b of list)line(b.rim[0],0,c);
+    }
+    if(onCampus)ctx.drawImage(campus,-510,-445,850,800);
+    // Reuse the streamed street layer between block changes.
+    if(!streetMap||streetMap.generation!==roads.generation||Math.abs(streetMap.x-x)>220||Math.abs(streetMap.z-z)>220){
+      const layer=streetMap?.layer||document.createElement('canvas');
+      if(!streetMap)layer.width=layer.height=800;
+      const c=layer.getContext('2d');
+      c.resetTransform();c.clearRect(0,0,800,800);c.translate(400-x,400-z);
+      c.strokeStyle=ctx.strokeStyle;c.fillStyle=ctx.fillStyle;
+      roads.draw((r,width,rail,plaza,creek)=>{
+        if(plaza||creek)return;
+        if(!rail){line(r,width,c);return}
+        c.strokeStyle='#423e4f';line(r,width,c);
+        c.strokeStyle='#e8dcd1';line(r,1,c);
+        c.strokeStyle=ctx.strokeStyle;
+      });
+      streetMap={layer,x,z,generation:roads.generation};
+    }
+    ctx.drawImage(streetMap.layer,streetMap.x-400,streetMap.z-400);
+    ctx.restore();
+  }
+  function mini(ctx,S,ppm,yaw){draw(ctx,S,S,ppm,yaw+Math.PI)}
+  function map(body,close){
+    const names=roads.names().concat(transport.names());
+    if(frame.home)names.push(...mapped.map(([n,x,z])=>[n,x,z,/library|museum|hall|stadium|tower|grove|plaza|theat|park|center/i.test(n)]));
+    if(frame.home)names.push(...campusCast.names,['Rachel · Doe Memorial Library',-156,-60,true],['Lucas · Campanile wall',-5.2,11.7,true],['Fox squirrels · Campanile lawn',14.2,19,true]);
+    names.push(...parkLife.names());
+    return atlas(body,close,frame,toLocal(),names,go,()=>roads.coverage(...toLocal(),frame.home?list:[]),null,previous);
+  }
+  const api={footHeight:(x,z)=>local(x,z)?ground(x-origin.x,z-origin.z,true)+origin.y:undefined,
+    locals,wildlife,catchCar:transport.catchCar,climate:climate(frame),respawn:home,activate,deactivate,enter,remember,update,mini,map,get returnPoint(){return returnPoint}};
+  return api;
+}

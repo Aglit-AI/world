@@ -23,11 +23,7 @@
 .talk-left { align-self: center; min-width: 2.2em; text-align: right; font-size: .85em; color: #a99cc8; }
 .talk-left:empty { display: none; }
 .talk-left.low { color: #ffb08a; }
-.talk-ask { display: flex; flex-wrap: wrap; gap: .4em; width: 100%; margin-top: .55em; pointer-events: auto; }
-.talk-ask button { font-size: .94em; }
-#ui-root .talk-ask kbd { display: none; margin-right: .45em; }
-#ui-root .talk.pad .talk-ask kbd { display: inline-block; }
-@media (max-height: 520px) { .talk .dlg { min-height: 4.6em; padding-top: 1.1em; padding-bottom: 1.2em; } .talk.typed .talk-ask { display: none; } }
+@media (max-height: 520px) { .talk .dlg { min-height: 4.6em; padding-top: 1.1em; padding-bottom: 1.2em; } }
 @media (prefers-reduced-motion: reduce) { .talk-dots i { animation: none; } }
 /* the button on the dialogue box, across from the name */
 #ui-root .talk-open { position: absolute; right: 1.2em; top: 0; transform: translateY(-50%); display: flex; align-items: center; gap: .5em; background: #2b2346; color: #fbf3e2; border: 0; border-radius: 3px; padding: .34em .9em; font: 600 1em/1.3 var(--f-body); font-style: normal; box-shadow: 0 0 0 1px rgba(255, 226, 160, .5); cursor: pointer; pointer-events: auto; }
@@ -47,7 +43,7 @@ html.tc-on #ui-root .talk-near { top: calc(61% + 3.4em); min-height: 44px; paddi
   #ui-root .talk-open { transform: translateY(-78%); }
   #ui-root .talk-open::after, #ui-root .talk-near::after { content: ''; position: absolute; inset: -2px; }
   #ui-root .dlg-choices { margin-bottom: 3em; }
-  .talk-row button, .talk-ask button { min-height: 44px; }
+  .talk-row button { min-height: 44px; }
 }
 /* the caring page (careview.js): plain and calm, nothing of the game shows through */
 .care { box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); border: 0; overflow: auto; background: #20293a; color: #f4f1ea; user-select: text; -webkit-user-select: text; }

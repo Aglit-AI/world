@@ -106,10 +106,10 @@ export const KIT = {
 // key = light/shade contrast. bloom..vig = post. star = 0..1. rim = rim-light colour, rimK its strength. window = lit-window level.
 export const TIMES = {
   dawn:   { K: '#ffe0cc', S: '#e4d6f2', airMix: 0.12, zenith: '#5f7fcb', mid: '#c3b4dc', haze: '#ecc6bc', hazeSun: '#ffd0a8', sunGlow: '#ffe6bc', cloudLit: '#ffe6d2', cloudShade: '#b49cc9', rim: '#ffd9a8', rimK: 0.45, density: 1.25, key: 1, star: 0.05, window: 0.6, exposure: 1.00, bloom: 0.42, sat: 1.05, vig: 0.12 },
-  day:    { K: '#fffaf0', S: '#ffffff', airMix: 0.03, zenith: '#3f86da', mid: '#86c0ee', haze: '#cfe8ef', hazeSun: '#fff0d0', sunGlow: '#fff4d6', cloudLit: '#fffdf4', cloudShade: '#a9c0e4', rim: '#fff0c0', rimK: 0.35, density: 1.00, key: 1, star: 0.00, window: 0.0, exposure: 1.00, bloom: 0.30, sat: 1.05, vig: 0.08 },
-  golden: { K: '#ffe4b8', S: '#e6d0ec', airMix: 0.10, zenith: '#5b84cf', mid: '#b9b7cf', haze: '#f2cfa6', hazeSun: '#ffd08a', sunGlow: '#ffdf9a', cloudLit: '#ffecc4', cloudShade: '#b08fb4', rim: '#ffd890', rimK: 0.60, density: 1.15, key: 1, star: 0.00, window: 0.5, exposure: 1.00, bloom: 0.48, sat: 1.05, vig: 0.12 },
-  dusk:   { K: '#f0c4cc', S: '#b6a8de', airMix: 0.24, zenith: '#3b3f92', mid: '#8a639f', haze: '#cf8a9e', hazeSun: '#ff9c86', sunGlow: '#ffb088', cloudLit: '#ffb8a2', cloudShade: '#6a4e92', rim: '#ffa088', rimK: 0.55, density: 1.20, key: 1, star: 0.25, window: 1.0, exposure: 1.00, bloom: 0.55, sat: 1.06, vig: 0.14 },
-  night:  { K: '#8399d8', S: '#7884ca', airMix: 0.22, zenith: '#141b4a', mid: '#22336e', haze: '#33457f', hazeSun: '#4a5ca8', sunGlow: '#a9c4f0', cloudLit: '#6078b8', cloudShade: '#2a3670', rim: '#a9c4f0', rimK: 0.50, density: 1.10, key: 0.72, star: 1.00, window: 1.0, exposure: 1.00, bloom: 0.65, sat: 1.06, vig: 0.15 },
+  day:    { K: '#fffaf0', S: '#e0edff', airMix: 0.03, zenith: '#3f86da', mid: '#79b9ef', haze: '#cfe8ef', hazeSun: '#fff0d0', sunGlow: '#fff4d6', cloudLit: '#fffdf4', cloudShade: '#94b1df', rim: '#fff0c0', rimK: 0.35, density: 1.00, key: 1, star: 0.00, window: 0.0, exposure: 1.00, bloom: 0.30, sat: 1.05, vig: 0.08 },
+  golden: { K: '#ffe4b8', S: '#bcc7ef', airMix: 0.10, zenith: '#5b84cf', mid: '#929fdc', haze: '#e6b8ad', hazeSun: '#ffd08a', sunGlow: '#ffdf9a', cloudLit: '#ffecc4', cloudShade: '#897ead', rim: '#ffd890', rimK: 0.72, density: 1.15, key: 1, star: 0.00, window: 0.5, exposure: 1.00, bloom: 0.48, sat: 1.05, vig: 0.12 },
+  dusk:   { K: '#ffbf93', S: '#97ade7', airMix: 0.12, zenith: '#233477', mid: '#586dc0', haze: '#837db1', hazeSun: '#ffae79', sunGlow: '#ffb088', cloudLit: '#ff9987', cloudShade: '#514d91', rim: '#ffb177', rimK: 0.78, density: 0.96, key: 1, star: 0.25, window: 1.0, exposure: 1.00, bloom: 0.55, sat: 1.06, vig: 0.14 },
+  night:  { K: '#9cb9ff', S: '#6376ba', airMix: 0.13, zenith: '#0e163d', mid: '#233974', haze: '#465b99', hazeSun: '#8099ed', sunGlow: '#a9c4f0', cloudLit: '#718bd1', cloudShade: '#242f66', rim: '#98caff', rimK: 0.64, density: 1.03, key: 0.72, star: 1.00, window: 1.0, exposure: 1.00, bloom: 0.65, sat: 1.06, vig: 0.15 },
 };
 // [hour, TIMES key]. Two equal neighbours = a hold. Between keys: smoothstep, in linear space.
 export const HOURS = [[0, 'night'], [4, 'night'], [5.6, 'dawn'], [6.4, 'dawn'], [8.6, 'day'], [15.6, 'day'], [17.2, 'golden'], [17.8, 'golden'], [19.1, 'dusk'], [19.6, 'dusk'], [21.4, 'night'], [24, 'night']];
@@ -168,7 +168,7 @@ export const QUALITY = {
 };
 export const GRASS = {
   rings: [{ to: 14, perM2: 22, tris: 5, width: 0.045, height: 0.34 }, { to: 30, perM2: 8, tris: 3, width: 0.07, height: 0.36 }, { to: 52, perM2: 2.5, tris: 1, width: 0.12, height: 0.32 }],
-  tip: 0.55, tipPow: 1.6, farTip: 0.28, heightVar: 0.35, sinkFrom: 40, sinkTo: 52, bend: 0.10, gustBend: 0.22, gustLight: 0.12,
+  tip: 0.76, tipPow: 1.35, farTip: 0.28, heightVar: 0.35, sinkFrom: 40, sinkTo: 52, bend: 0.10, gustBend: 0.22, gustLight: 0.12,
 };
 export const UI = { ink: INK, paper: PAPER, panel: 'rgba(36,31,61,.72)', line: 'rgba(251,243,228,.22)', gold: LANTERN, text: '#fbf3e4', textDim: '#c9c2dc', danger: '#e2566a', heal: '#8fd694', link: '#9fc4f0' };
 
@@ -235,7 +235,7 @@ export const PACK_SIZE = 11;
 export const PACK = new Float32Array(PACK_SIZE * 4);
 // 0 K.rgb, key | 1 S.rgb, airMix | 2 haze.rgb, beta | 3 hazeSun.rgb, start | 4 sunDir.xyz, night
 // 5 zenith.rgb, airMax | 6 skyMid.rgb, windowLevel | 7 windDir.x, windDir.z, seconds, gust 0..1 | 8 pxPerMetreAt1m, width px, height px, inkScale | 9 rim.rgb, rimK
-// 10 xy = where the middle of the view lies in the shadow map, from its middle (render.js)
+// 10 xy = where the middle of the view lies in the shadow map, from its middle (render.js), z = direct moonlight
 const put = (i, c, w) => { PACK[i * 4] = c[0]; PACK[i * 4 + 1] = c[1]; PACK[i * 4 + 2] = c[2]; if (w !== undefined) PACK[i * 4 + 3] = w; };
 /** Write time + region + weather into PACK. time = timeAt(h) (fields may be overridden); region = REGIONS[id] or blendRegions(...). */
 export function writePack(time, region = REGIONS.meadow, weather = WEATHER_LOOK.clear) {
@@ -243,14 +243,23 @@ export function writePack(time, region = REGIONS.meadow, weather = WEATHER_LOOK.
   const night = time.star, rh = Array.isArray(region.haze) ? region.haze : lin(region.haze);
   const yT = luma(time.haze), yR = luma(rh) || 1, tint = rh.map((v) => v * yT / yR);         // region changes the haze HUE, the clock owns its value
   const hz = (c) => g(mix3(c, tint, region.hazeMix));
-  put(0, g(time.K).map((v) => v * W.light), time.key * W.key);
+  // World supplies the local sky anywhere on Earth. Dream Land paints a full moon.
+  // Preserve skylight for navigation even when the moon is below the horizon.
+  const a = time.astronomy;
+  const dark = a ? a.night : time.isMoon ? night : 0;
+  const lunar = a ? a.phase * smooth(Math.min(1, Math.max(0, a.moon[1] * 2))) : 1;
+  const clear = 1 - smooth(Math.min(1, Math.max(0, (W.cloud - .35) / .65)));
+  const moon = dark * lunar * clear * time.swap;
+  PACK[42] = moon;
+  const key = time.key * (1 - .68 * dark) + .68 * moon;
+  put(0, g(time.K).map((v) => v * W.light), key * W.key);
   put(1, g(time.S).map((v) => v * W.light), Math.min(0.4, time.airMix + W.grey * 0.15));
   put(2, hz(time.haze), AIR.beta * time.density * region.density * W.density);
   const swap = time.swap ?? 1; put(3, mix3(hz(time.haze), hz(time.hazeSun), (1 - W.grey) * swap), region.start / Math.sqrt(W.density));
   put(4, time.sunDir, night);
   put(5, mix3(g(time.zenith), hz(time.haze), W.grey), AIR.max);
   put(6, mix3(hz(time.mid), hz(time.haze), W.grey), time.window);
-  put(9, time.rim, time.rimK * W.key * swap);
+  put(9, time.rim, time.rimK * W.key * (swap * (1 - .75 * dark) + moon));
   return PACK;
 }
 /** Per frame: fovY in degrees, drawing-buffer size, ink scale (quality), seconds, wind. */
@@ -280,6 +289,8 @@ vec3 lkShade(vec3 lit, vec3 shd, float t){
   t = mix(.5, t, uLK[0].w);
   float gn = smoothstep(${f(GREEN_KEEP.from)}, ${f(GREEN_KEEP.to)}, (lit.g - max(lit.r, lit.b))/max(lit.g, 1e-4))*(1.-uLK[4].w);
   vec3 L = lit*mix(uLK[0].rgb, vec3(lkLum(uLK[0].rgb)), gn*${f(GREEN_KEEP.tint)}), c = mix(shd*uLK[1].rgb, L, t);
+  // Silver-blue light on the lit band of every painted surface, after cast shadows.
+  c += (lit + vec3(.035))*vec3(.095, .20, .34)*uLK[10].z*t*t;
   c += L*${v3(WARM_EDGE)}*(4.*t*(1.-t)*uLK[0].w);
   return mix(c, uLK[2].rgb*(lkLum(c)/max(lkLum(uLK[2].rgb), 1e-4)), uLK[1].w*(1.-gn*${f(GREEN_KEEP.air)}));
 }

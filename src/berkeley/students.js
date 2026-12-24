@@ -1,0 +1,203 @@
+import * as T from 'three';
+import {C,G} from '../core.js';
+import {campusRoster,studentId,DISC_COURT} from './campusRoster.js';
+import {NPCS,DIALOGUES} from '../data.js';
+import {dressStudent} from './studentLooks.js';
+import {prepareActivity} from './studentMotion.js';
+
+// The routes follow surveyed walks. Round the turns and cache arc-length
+// samples so a wide corner takes longer to run than a narrow one.
+function circuit(path){
+  const curve=new T.CatmullRomCurve3(path.map(([x,z])=>new T.Vector3(x,0,z)),true,'catmullrom',.24);
+  const length=curve.getLength(),n=Math.ceil(length*2),points=curve.getSpacedPoints(n);
+  return (out,distance)=>{
+    const t=((distance%length)+length)%length*n/length,i=Math.floor(t);
+    const a=points[i],b=points[i+1],prev=points[(i+n-1)%n],next=points[(i+2)%n];
+    out.x=a.x+(b.x-a.x)*(t-i);out.z=a.z+(b.z-a.z)*(t-i);
+    out.yaw=Math.atan2(next.x-prev.x,next.z-prev.z);
+  };
+}
+export function students(ground,origin,slacklines,root){
+  const band=circuit([[6.4,8.2],[12.6,6.4],[9.8,-2.7],[6.9,-12.3],[-2.8,-9.4],[-12,-6.7],[-9.2,2.4],[-6.3,12],[-.4,10.3]]);
+  const doe=circuit([[-112,-63],[-128,-65.5],[-159,-56.6],[-190.8,-47.2],[-203,-43],[-205.7,-13],[-209.6,-.2],[-200,29],[-188,36],[-183,56],[-113,35.8],[-91,29],[-101,10],[-112,-46]]);
+  const south=circuit([[-44,14],[-22,10],[-15,32],[-7,38],[10,48],[7,37],[3,23],[0,10],[7,8],[10,20],[15,41],[11,49],[-14,75],[-21,73],[-34,35]]);
+  const west=circuit([[-205.7,-13],[-209.6,-.2],[-200,29],[-188,36],[-187,20],[-193,-4]]);
+  const glade=circuit([[-192,-108],[-185,-130],[-176,-145],[-126,-148],[-101,-138],[-98,-99],[-125,-90],[-151,-93],[-180,-90],[-194,-94]]);
+  const green=circuit([[11,19],[14,35],[10,47],[-7,38],[-15,32],[-21,11],[-11,4],[-7,12],[1,11],[7,10]]);
+  const cast=[],searchable=[];
+  // Hold just the group in conversation, resuming from the same step.
+  // A shared clock keeps the band in formation when a musician pauses.
+  function clock(){
+    const ids=new Set();
+    let pausedAt=null,elapsed=0;
+    return {ids,get stopped(){return pausedAt!==null},read(){
+      const now=G.time.playSec;
+      if(G.dialogue.active&&ids.has(G.dialogue.npcId)){
+        pausedAt??=now;
+        return pausedAt-elapsed;
+      }
+      if(pausedAt!==null){elapsed+=now-pausedAt;pausedAt=null}
+      return now-elapsed;
+    }};
+  }
+  const bandClock=clock(),discClock=clock();
+  const disc=new T.Mesh(new T.CylinderGeometry(.18,.19,.04,24),new T.MeshToonMaterial({color:'#ff712b'}));
+  disc.name='Memorial Glade flying disc';disc.visible=false;root.add(disc);
+  const throwTime=()=>discClock.read()/2.65;
+  function thrower(i,t,out){
+    const [x,z]=DISC_COURT[i];
+    out.x=x+Math.sin(t*2.1+i*1.4)*1.4;
+    out.z=z+Math.sin(t*1.57-i)*1.26;
+    out.y=ground(out.x,out.z)+1.28;
+    out.yaw=Math.atan2(-146-out.x,-111-out.z);
+    return out;
+  }
+  const a={},b={};
+  function follow(x,z){
+    disc.visible=(x+146)**2+(z+111)**2<85**2;
+    if(!disc.visible)return;
+    const t=throwTime(),turn=Math.floor(t),u=T.MathUtils.smoothstep(t-turn,.14,1);
+    thrower(turn%3,t,a);thrower((turn+1)%3,t,b);
+    const bow=u*(1-u);
+    disc.position.set(a.x+(b.x-a.x)*u+bow*2,a.y+(b.y-a.y)*u+bow*6.6,a.z+(b.z-a.z)*u-bow*2);
+    disc.rotation.z=.32*(u-.5);
+  }
+  const movingStops=new Map();
+  function arrive(name){
+    const track=movingStops.get(name);
+    if(track){
+      const {route,speed,delay}=track,d=track.clock.read()*speed-delay;
+      route(a,d);
+      route(b,d+(route===doe?10:5));
+      // Look across the walk, giving the group room to go past.
+      const x=b.x+1.35*Math.cos(b.yaw),z=b.z-1.35*Math.sin(b.yaw);
+      G.sys.player.teleport(origin.x+x,origin.z+z,Math.atan2(a.x-x,a.z-z));
+      return true;
+    }
+    const stop=stops.find(([key])=>key===name);
+    if(!stop)return false;
+    const [,x,z,dx,dz]=stop;
+    G.sys.player.teleport(origin.x+x,origin.z+z,Math.atan2(dx-x,dz-z));
+    return true;
+  }
+  const stops=[
+    ['Campanile steps',-32,9.8,0,0],
+    ['Memorial Glade',-146,-94,-146,-112],['Flying disc · Memorial Glade',-146,-94,-146,-112],
+    ['CS study group · Jules and Rumi at Soda Hall',-75,-362,-75,-366],
+    ['Doughnut fishing · Poppy at Sather Gate',-145,194,-141,189],
+    ['Lucas · Campanile wall',-5.2,11.7,-5,15],
+    ['Fox squirrels · Campanile lawn',14.2,19,11,14],
+    ['Rachel · Doe Memorial Library',-156,-60,-154.8,-56],
+    ['Florian · Dance practice at Lower Sproul',-218,312,-222,314],
+    ['Slackline club · Nia and Ari',-4,-22,2,-24]
+  ];
+  function student(name,title,role,x,z,yaw,top,style,extras,line,delay=0,look={}){
+    const k=cast.length,id=studentId(name,look.key);
+    const model={height:[1.69,1.76,1.64,1.8][k%4],skin:['#b1714e','#ffdebd','#815039','#efb685','#d8946e'][k%5],
+      hair:{style,color:['#34293c','#783b2c','#211f2e','#d78b36'][k%4]},extras,
+      outfit:{style:'jacket',top,trim:'#ffca48',bottom:'#242e4b',boots:'#fff3dd',accent:'#f8f0d4'}};
+    if(role==='dance')model.height=1.96;
+    if(look.height)model.height=look.height;
+    if(look.skin)model.skin=look.skin;
+    dressStudent(id,name,role,model,k,look);
+    const route=role==='walk'?(look.route||(delay<0?west:south)):role==='run'?(delay<0?glade:delay>=400?green:doe):['snare','trumpet','tuba','clarinet'].includes(role)?band:null;
+    const lineRig=role==='balance'?slacklines[delay]:null;
+    const speed=role==='walk'?1.21+.09*(k%4):role==='run'?3.56+.13*(k%5):role==='disc'?1.19:route===band?1.52:lineRig?0.52:0;
+    const pos={x,z,yaw};
+    const timeline=route===band?bandClock:role==='disc'?discClock:clock();
+    timeline.ids.add(id);
+    const track={route,speed,delay,clock:timeline};
+    if(look.search){
+      searchable.push([look.search,x,z,false]);
+      if(route)movingStops.set(look.search,track);
+      else stops.push([look.search,x,z+3.7,x,z]);
+    }
+    if(name==='Zuri')movingStops.set('Doe running club · Zuri and Pax',track);
+    if(name==='Brian'){
+      movingStops.set('Brian · Clarinet in the marching band',track);
+      movingStops.set('Campus marching band · Campanile',track);
+    }
+    const routine={
+      move(n){
+        if(n.down)return;
+        const t=timeline.read();
+        if(route)route(pos,t*speed-delay);
+        if(role==='disc')thrower(delay,throwTime(),pos);
+        if(role==='dance'){
+          pos.x=x+Math.sin(t*2.7)*.46;
+          pos.yaw=yaw+Math.sin(t*2.7)*.39+Math.PI*2*T.MathUtils.smoothstep(t%9,7.6,8.65);
+        }
+        let height;
+        if(lineRig){
+          const phase=t*.27+delay*2,walk=Math.sin(phase);
+          const v=lineRig.bend(.5+.34*walk,.25-.09*walk*walk+.018*Math.sin(6*t));
+          pos.x=v.x;pos.z=v.z;height=v.y+.025;
+          pos.yaw=lineRig.yaw+Math.PI*T.MathUtils.smoothstep(-Math.cos(phase),-.12,.12);
+        }
+        n.x=pos.x+origin.x;n.z=pos.z+origin.z;
+        const dx=G.player.pos.x-n.x,dz=G.player.pos.z-n.z;
+        // Actors keep their place on distant loops without querying terrain
+        // thousands of kilometres away or updating off-screen skeletons.
+        if(dx*dx+dz*dz>115**2){n._it.x=n.x;n._it.z=n.z;return}
+        n.y=(height??ground(pos.x,pos.z))+origin.y;
+        const talking=G.dialogue.active&&G.dialogue.npcId===id;
+        const face=talking&&!lineRig?Math.atan2(dx,dz):pos.yaw;
+        const turn=face-n.yaw;
+        n.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,G.time.dt*14);
+        n._it.x=n.x;n._it.y=n.y;n._it.z=n.z;
+        if(n.humanoid){
+          n.humanoid.root.position.set(n.x,n.y,n.z);
+          n.humanoid.root.rotation.y=n.yaw;
+        }
+      },
+      animate(h,dt){
+        const t=timeline.read();
+        const talking=G.dialogue.active&&G.dialogue.npcId===id;
+        const anim=talking?'talk':timeline.stopped?'idle':role==='run'?'run':speed?'walk':'idle';
+        if(h.anim!==anim)h.setAnim(anim);
+        if(role!=='run'&&role!=='walk'&&role!=='meet'){
+          prepareActivity(h,role,delay);
+          h.activity.elapsed=t;
+          h.activity.talking=talking;
+        }
+        // Advance from distance along the route. A character who was
+        // culled can re-enter mid-stride even on a slow rendering frame.
+        if(route&&!timeline.stopped){
+          h.cycleM=route===band?1.52:(role==='run'?2.7:1.5)*h.k;
+          const travelled=speed*(t-dt)-(route===band?0:delay);
+          h.phase=2*Math.PI*(travelled%h.cycleM)/h.cycleM;
+          h.blendT=1;
+        }
+        h.update(dt,timeline.stopped?0:speed/C.SPRINT_SPEED);
+      }
+    };
+    cast.push({id,name,title,model,x:x+origin.x,z:z+origin.z,yaw,services:[],routine,
+      talk:[{when:null,dialogue:id}],barks:[line[0]],line});
+  }
+  campusRoster(student,circuit,{south,west,glade,green});
+  return {
+    follow,arrive,
+    get names(){
+      const pins=[['Campanile steps',-32,9.8,true],['Flying disc · Memorial Glade',-146,-94,true],['Florian · Dance practice at Lower Sproul',-218,312,true],['Slackline club · Nia and Ari',-4,-22,true],['Doe running club · Zuri and Pax',-155,-57,true],
+      ['Doughnut fishing · Poppy at Sather Gate',-144,194,true],['CS study group · Jules and Rumi at Soda Hall',-75,-362,true],
+      ['Brian · Clarinet in the marching band',6.4,8.2,true],['Campus marching band · Campanile',6,9,true]];
+      pins.push(...searchable);
+      for(const pin of pins){
+        const track=movingStops.get(pin[0]);
+        if(!track)continue;
+        track.route(a,track.clock.read()*track.speed-track.delay);
+        pin[1]=a.x;pin[2]=a.z;
+      }
+      return pins;
+    },
+    activate(){
+      for(const def of cast){
+        NPCS[def.id]=def;
+        DIALOGUES[def.id]={lines:def.line.map(text=>[def.id,text])};
+      }
+    },
+    deactivate(){
+      for(const def of cast){delete NPCS[def.id];delete DIALOGUES[def.id]}
+    }
+  };
+}

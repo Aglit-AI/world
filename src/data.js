@@ -17,11 +17,10 @@ import { WOOD_ITEMS } from './wood/rules.js';
 import { applyLoot } from './loot/table.js';
 import { LOWLAND_FOES, LOWLAND_CAMPS, LOWLAND_CHESTS, LOWLAND_ITEMS } from './monsters/lowlands/data.js';
 import { EARTH_CAMPS, EARTH_CHESTS } from './earth/camps.js';
-import { QUILL_CAMPS, QUILL_CHESTS } from './earth/quillrise/life.js';
 import { RACHEL, RACHEL_TALK } from './rachel/who.js';
 export const GAME = {
-  title: 'Dwamptopia',
-  subtitle: 'Brain rot, slop, anime, memes',
+  title: 'Aglitica',
+  subtitle: '',
   version: '1.0.0',
   saveVersion: 1,
   saveKey: 'lumenreach.save.v1',
@@ -422,6 +421,7 @@ export const WORLD = {
   islandInner: 455, islandOuter: 580,     // coast falloff band (distance from centre, after warp)
   peak: { x: -40, z: -360, height: 204 }, // summit of Mount Halcyon
   spawn: { x: -18.6, z: 323, yaw: 3.2 }, // new-game start: on Lamp Lane, looking up it to the Warden Hall
+  overlook: { x: -228, z: 150, yaw: -2.12 }, // dawn above the valley, separate from the opening cast
   titleCam: { x: -28, z: 372, radius: 80, height: 30, speed: 0.045 }, // where the title cast stands (anime/titlecast.js); a slow orbit until it is ready
 };
 
@@ -972,6 +972,8 @@ export const ITEMS = {
   pine_nut:        it('pine_nut', 'Bluepine Nut', 'gather', 1, 'nut', 'Resinous and rich. The squirrels of Pinecrown consider this theft.', { price: 16 }),
   honeycomb:       it('honeycomb', 'Ridge Honeycomb', 'gather', 2, 'honey', 'Highland bees make it from pine blossom. Dark and smoky.', { price: 34 }),
   glowcap:         it('glowcap', 'Glowcap', 'gather', 2, 'mushroom', 'A marsh mushroom that glows teal. Safe to eat; alarming to digest.', { price: 30 }),
+  wild_daisy:      it('wild_daisy', 'Wild Daisy', 'gather', 1, 'lotus', 'A little white daisy with a golden centre.', { price: 3 }),
+  dandelion:       it('dandelion', 'Dandelion', 'gather', 1, 'lotus', 'A bright yellow flower from an open lawn. A few seeds still cling to your sleeve.', { price: 3 }),
   purple_iris:     it('purple_iris', 'Purple Iris', 'gather', 2, 'lotus', 'Three violet petals held high and three hanging low. Apu and Yi trade the first flowers of spring.', { price: 22 }),
   fen_lotus:       it('fen_lotus', 'Fen Lotus', 'gather', 2, 'lotus', 'Opens only in rain. Brews into a tea that sharpens the mind.', { price: 36 }),
   silverfin:       it('silverfin', 'Silverfin', 'gather', 2, 'fish', 'A quick little fish found at reedy shorelines.', { price: 32 }),
@@ -1432,7 +1434,7 @@ export const NPCS = {
     barks: ['My best friend Yi brings me purple irises. I save the prettiest one for her.', 'The sky looks a touch steadier today.', 'Have you eaten? You look like you have not eaten.'],
   },
   doctor: {
-    id: 'doctor', name: 'Dr. Lin', title: 'Village Doctor', x: -25.5, z: 302.4, yaw: 0.65, showWhen: null, shop: 'doctor',
+    id: 'doctor', name: 'Dr. Jichen', title: 'Village Doctor', x: -25.5, z: 302.4, yaw: 0.65, showWhen: null, shop: 'doctor',
     model: { height: 1.64, headScale: 1.04, build: 'slim', skin: '#cc926c',
       hair: { color: '#43364a', shade: '#271d32', style: 'bun', length: 0.38 }, eyes: { color: '#386e66', style: 'round', brow: 'arched' }, mouth: 'smile',
       outfit: { style: 'coat', top: '#fcf7eb', trim: '#11857e', bottom: '#364560', boots: '#59403a', gloves: '#e6f9f3', accent: '#dd5667' },
@@ -2442,7 +2444,6 @@ Object.assign(ITEMS, SLIME_ITEMS);     // what a beaten slime leaves: kevins/ite
 Object.assign(ITEMS, WOOD_ITEMS);      // wood, sticks and tree seeds: wood/rules.js
 CAMPS.push(...LOWLAND_CAMPS); CHESTS.push(...LOWLAND_CHESTS); Object.assign(ENEMIES, LOWLAND_FOES); Object.assign(ITEMS, LOWLAND_ITEMS);   // monsters/lowlands
 CAMPS.push(...EARTH_CAMPS); CHESTS.push(...EARTH_CHESTS);   // the far shores (src/earth)
-CAMPS.push(...QUILL_CAMPS); CHESTS.push(...QUILL_CHESTS);   // Quillrise (src/earth/quillrise)
 applyLoot(ITEMS, ENEMIES, BOSSES);      // what every foe leaves: loot/table.js
 function indexById(list) { const m = {}; for (const e of list) m[e.id] = e; return m; }
 export const WAYPOINT_MAP = indexById(WAYPOINTS);

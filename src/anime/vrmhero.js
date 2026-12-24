@@ -14,6 +14,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G, C } from '../core.js';
+import { balance, groundFeet } from './footing.js';
 import { compactGraphics } from '../quality/index.js';
 import { kitOf } from '../arms.js';
 import { lentClips, ownType } from '../armposes.js';
@@ -308,8 +309,8 @@ function evaluate(sk, dt, move01) {
     T.hy += (C.SWIM_DEPTH - 0.2) / (sk.hipH * sk.scale) + 0.03; air = true;   // the clips have the water line at the root, the controller at chest height
   } else {                                                                     // glide, climb, dash, plunge, wave, anything new
     proc = true; carryPose(h, ch, T);
-    air = a === 'glide' || a === 'climb' || a === 'plunge' || a === 'dash' || a === 'sit' || a === 'rest' || a === 'ride' || a === 'hang' || a === 'vault' || a === 'pull'; T.stick = air ? 0 : 1;
-    if (a === 'ride') T.hy *= h.hipY / (sk.hipH * sk.scale);                   // the seat is a height in metres: longer legs must not lift the hips off it
+    air = a === 'launch' || a === 'glide' || a === 'climb' || a === 'plunge' || a === 'dash' || a === 'sit' || a === 'rest' || a === 'ride' || a === 'hang' || a === 'vault' || a === 'pull'; T.stick = air ? 0 : 1;
+    if (a === 'ride' || a === 'sit') T.hy *= h.hipY / (sk.hipH * sk.scale);     // the seat is a height in metres: longer legs must not lift the hips off it
     hold = armed ? 1 : 0;
   }
   if (a !== 'walk' && a !== 'run' && a !== 'sprint') sk.gaitAge += dt;
@@ -342,11 +343,16 @@ function updateSkin(sk, dt, move01) {
   personaPose(sk, O, dt, move01);                                                   // each hero's own walk, idle moments, emotes (look/personality.js)
   if (h.carryBody) h.carryBody(sk, O, dt);                                          // carry/hands.js: bending and leaning with a load
 
+  const support = balance(sk, O, dt, move01);
   // --- soles on the ground: never below it, and carried poses are pressed down onto it
   fk(sk, O);
   const planted = PLANTED[h.anim] || h.atk, lo = soleHeight(sk);
   sk.plant = damp(sk.plant, planted ? 1 : 0, planted ? 40 : 14, dt);
   if (sk.plant > 0.01) { const dy = (lo < 0 ? -lo : -lo * O.stick) * sk.plant; O.hy += dy / sk.hipH; for (let i = 0; i < NB; i++) sk.wp[i].y += dy; if (O.stick > 0.02) { sk.steps = turnSteps(sk, dt); plantFeet(sk, O, O.stick * sk.plant); } }
+  if (support && sk.plant > 0.01) {
+    if (O.stick > 0.02) fk(sk, O);
+    groundFeet(sk, O, dt, support, limbIK);
+  }
   arms(sk, O, dt, h.atk && h.anim !== 'skill' && !(h.anim === 'ult' && ownType(h) !== 'bow') ? actionData(sk.id, h.anim, h.wtype) : false);
   if (h.carryHands) h.carryHands(sk, O, dt);                                        // carry/hands.js: palms on what is carried
   if (h.gestureHands) h.gestureHands(sk, O, dt);                                    // gestures/: things in the hands, and gestures
@@ -658,7 +664,7 @@ export function createVrmHero(heroId, model, humanoid, opts) {
   giveStand(h, { file: set.file, head: set.head });                            // shown until the body is ready
   // the line (line/line.js) decides when: nearest and in view first for townsfolk, the hero being played before everybody
   ask({ key: h, name: heroId, files: [set.file, 'moves.bin'], order: (opts && opts.order) || (() => {
-    if (compactGraphics && !npc && G.mode === 'title' && !document.body.classList.contains('op-on') && h.titleSelected !== undefined) {
+    if (!npc && !h.peerRequested && G.mode === 'title' && !document.body.classList.contains('op-on') && h.titleSelected !== undefined) {
       return h.titleSelected ? -10000 : null;
     }
     // Hidden party members stay queued until selected or needed by a peer.

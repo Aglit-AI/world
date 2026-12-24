@@ -20,31 +20,43 @@ const _l = { d: 0, x: 0, z: 0, u: 0, v: 0 };
 /** How far (x, z) is from the footprint of q (0 inside). _l keeps the nearest point, in world metres and in the solid's own. */
 function near(q, x, z) {
   const dx = x - q.x, dz = z - q.z;
+  // An irregular solid can supply the closest point on its actual rim.
+  // Keep the ordinary circle and rectangle queries allocation-free.
+  if (q.project) return (_l.d = q.project(x, z, _l));
+  if (q.footprint && (Math.abs(dx) > q.hx || Math.abs(dz) > q.hz || !q.footprint(x, z))) return (_l.d = Infinity);
   if (q.r !== undefined) { const d = Math.hypot(dx, dz), k = d > q.r ? q.r / d : 1; _l.u = dx * k; _l.v = dz * k; _l.x = q.x + _l.u; _l.z = q.z + _l.v; return (_l.d = Math.max(0, d - q.r)); }
   const u = dx * q.c - dz * q.s, v = dx * q.s + dz * q.c, a = clamp(u, -q.hx, q.hx), b = clamp(v, -q.hz, q.hz);
   _l.u = a; _l.v = b; _l.x = q.x + a * q.c + b * q.s; _l.z = q.z - a * q.s + b * q.c; return (_l.d = Math.hypot(u - a, v - b));
 }
 /** Height of the surface of q over the point near() found last. */
 function surface(q) {
+  if (q.sampleTop) return q.sampleTop(_l.x, _l.z);
   if (q.tilt) return q.top + q.tilt * (_l.v / q.hz + 1) / 2;
   if (q.ridge) return q.top + q.rise * (q.ridge === 'x' ? 1 - Math.abs(_l.v) / q.hz : 1 - Math.abs(_l.u) / q.hx);
   if (q.dome) return q.top + q.dome * Math.sqrt(Math.max(0, 1 - (_l.u * _l.u + _l.v * _l.v) / (q.r * q.r)));
   return q.top;
 }
 /** Height of its underside there. */
-const HEAD = 1.15, under = (q) => (q.tilt ? surface(q) - q.thick : q.lo);
+const HEAD = 1.15, under = (q) => (q.sampleTop && q.kind === 'roof' && !q.boundary ? surface(q) - 0.22 : q.tilt ? surface(q) - q.thick : q.lo);
 export function surfaceOf(q, x, z) { near(q, x, z); return surface(q); }
 export const covers = (q, x, z, pad = 0) => near(q, x, z) <= pad;
 
 /** A set of solids that rarely changes, in a grid. */
 export function createStore() {
   let grid = new Map(), all = [];
+  let left=Infinity, top=Infinity, right=-Infinity, bottom=-Infinity;
   return {
     get all() { return all; },
-    add(q) { all.push(q); const R = q.r !== undefined ? q.r : Math.hypot(q.hx, q.hz); for (let j = Math.floor((q.z - R) / CS); j <= Math.floor((q.z + R) / CS); j++) for (let i = Math.floor((q.x - R) / CS); i <= Math.floor((q.x + R) / CS); i++) { const k = KEY(i, j), l = grid.get(k); if (l) l.push(q); else grid.set(k, [q]); } return q; },
-    clear() { grid = new Map(); all = []; },
+    add(q) { all.push(q); const R = q.r !== undefined ? q.r : Math.hypot(q.hx, q.hz);
+      left=Math.min(left,q.x-R);right=Math.max(right,q.x+R);
+      top=Math.min(top,q.z-R);bottom=Math.max(bottom,q.z+R);
+      for (let j = Math.floor((q.z - R) / CS); j <= Math.floor((q.z + R) / CS); j++) for (let i = Math.floor((q.x - R) / CS); i <= Math.floor((q.x + R) / CS); i++) { const k = KEY(i, j), l = grid.get(k); if (l) l.push(q); else grid.set(k, [q]); } return q; },
+    clear() { grid = new Map(); all = []; left=top=Infinity; right=bottom=-Infinity; },
     /** visit(q) for all that may touch the circle; some more than once. */
-    near(x, z, r, visit) { for (let j = Math.floor((z - r) / CS); j <= Math.floor((z + r) / CS); j++) for (let i = Math.floor((x - r) / CS); i <= Math.floor((x + r) / CS); i++) { const l = grid.get(KEY(i, j)); if (l) for (let n = 0; n < l.length; n++) visit(l[n]); } },
+    near(x, z, r, visit) {
+      // Most streamed blocks are too far away for this footstep or handhold.
+      if (x+r<left || x-r>right || z+r<top || z-r>bottom) return;
+      for (let j = Math.floor((z - r) / CS); j <= Math.floor((z + r) / CS); j++) for (let i = Math.floor((x - r) / CS); i <= Math.floor((x + r) / CS); i++) { const l = grid.get(KEY(i, j)); if (l) for (let n = 0; n < l.length; n++) visit(l[n]); } },
   };
 }
 
@@ -52,12 +64,32 @@ export function createStore() {
 export function createSolids(sources) {
   const each = (x, z, r, visit) => { for (let n = 0; n < sources.length; n++) sources[n].near(x, z, r, visit); };
   /** Push a circle at foot height y out of what is in its way there. out: { x, z, hit }. */
-  function resolve(x, z, r, y, out) {
+  function resolve(x, z, r, y, out, from) {
     let px = x, pz = z, hit = false, moved = false;
     const push = (q) => {
-      const d = near(q, px, pz); if (d >= r || q.lo > y || surface(q) <= y || (q.tilt && under(q) > y + HEAD)) return;
+      const d = near(q, px, pz); if (d >= r || q.lo > y || surface(q) <= y || ((q.tilt || q.sampleTop) && under(q) > y + HEAD)) return;
       const nx = _l.x, nz = _l.z, u = _l.u, v = _l.v; moved = hit = true;
       if (d > 1e-4) { const k = r / d; px = nx + (px - nx) * k; pz = nz + (pz - nz) * k; return; }
+      // A solid polygon may be concave or have courtyards. Exit across the
+      // actual nearest face, never the axis-aligned bounds of the whole block.
+      if (q.boundary) {
+        // A step into a higher terrace should stop at the riser. Only
+        // project to an outside edge when already embedded in a shell.
+        if (from && (near(q, from.x, from.z) > 0 || surface(q) <= y)) {
+          let a = 0, b = 1;
+          const dx = px - from.x, dz = pz - from.z;
+          for (let i = 0; i < 7; i++) {
+            const t = (a + b) / 2;
+            if (near(q, from.x + dx * t, from.z + dz * t) === 0 && surface(q) > y) b = t;
+            else a = t;
+          }
+          px = from.x + a * dx; pz = from.z + a * dz;
+          return;
+        }
+        const edge = q.boundary(px, pz);
+        px = edge.x + edge.nx * r; pz = edge.z + edge.nz * r;
+        return;
+      }
       if (q.r !== undefined) { const l = Math.hypot(u, v), R = q.r + r; if (l > 1e-4) { px = q.x + u / l * R; pz = q.z + v / l * R; } else px = q.x + R; return; }
       if (q.tilt && surface(q) - q.thick > y - 0.3) { const k = ((y + HEAD + q.thick - q.top) / q.tilt * 2 - 1) * q.hz + 0.01; if (k <= q.hz) { px += (k - v) * q.s; pz += (k - v) * q.c; return; } }     // under a ramp: back to where the head has room
       let a = u, b = v; if (q.hx - Math.abs(u) < q.hz - Math.abs(v)) a = (u < 0 ? -1 : 1) * (q.hx + r); else b = (v < 0 ? -1 : 1) * (q.hz + r);
@@ -67,9 +99,9 @@ export function createSolids(sources) {
     out.x = px; out.z = pz; out.hit = hit; return out;
   }
   /** The highest top at or below y that carries feet at (x, z), or -1e9. pad: how far over the edge a foot still holds. */
-  function floor(x, z, y, pad = 0.3) { let h = -1e9; each(x, z, pad, (q) => { if (q.top > y || near(q, x, z) > pad) return; const t = surface(q); if (t <= y && t > h) h = t; }); return h; }
+  function floor(x, z, y, pad = 0.3) { let h = -1e9; each(x, z, pad, (q) => { if ((!q.sampleTop && q.top > y) || near(q, x, z) > pad) return; const t = surface(q); if (t <= y && t > h) h = t; }); return h; }
   /** The lowest underside above y over (x, z), or Infinity. */
-  function ceiling(x, z, y) { let h = Infinity; each(x, z, 0.1, (q) => { if ((q.tilt || (q.lo > y && q.lo < h)) && near(q, x, z) <= 0.1) { const u = under(q); if (u > y && u < h) h = u; } }); return h; }
+  function ceiling(x, z, y) { let h = Infinity; each(x, z, 0.1, (q) => { if ((q.tilt || q.sampleTop || (q.lo > y && q.lo < h)) && near(q, x, z) <= 0.1) { const u = under(q); if (u > y && u < h) h = u; } }); return h; }
   /** What fills the point (x, z) at height y, or null. */
   function at(x, z, y) { let f = null; each(x, z, 0.01, (q) => { if (!f && near(q, x, z) <= 0.01 && under(q) <= y && surface(q) > y) f = q; }); return f; }
   /** Going up from height y at (x, z) through everything that is stacked there: where it ends. what.q = the solid on top. */
@@ -117,7 +149,7 @@ const _f = { x: 0, z: 0, hit: false };
 export function through(S, a, b, give = 0.7) {
   const y = Math.max(a.y, b.y) + give, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, R = Math.hypot(b.x - a.x, b.z - a.z) / 2; let bad = null;
   S.each(mx, mz, R + 0.1, (q) => {
-    if (bad || q.lo > y || q.top + (q.rise || q.dome || q.tilt || 0) <= y) return;
+    if (bad || q.lo > y || (!q.sampleTop && q.top + (q.rise || q.dome || q.tilt || 0) <= y)) return;
     let t0 = 0, t1 = 1;
     if (q.r !== undefined) {
       const r = Math.max(0.05, q.r - 0.3), dx = b.x - a.x, dz = b.z - a.z, fx = a.x - q.x, fz = a.z - q.z, A = dx * dx + dz * dz, B = fx * dx + fz * dz, C = fx * fx + fz * fz - r * r, D = B * B - A * C;
@@ -128,7 +160,7 @@ export function through(S, a, b, give = 0.7) {
       for (const [p, d, h] of [[ax, bx - ax, hx], [az, bz - az, hz]]) { if (Math.abs(d) < 1e-9) { if (Math.abs(p) > h) return; continue; } const u = (-h - p) / d, v = (h - p) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); }
       if (t0 > t1) return;
     }
-    const t = (t0 + t1) / 2; if (surfaceOf(q, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t) > y && under(q) <= (q.tilt ? y + 0.4 : y)) bad = q;
+    const t = (t0 + t1) / 2; if (near(q, a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t) === 0 && surface(q) > y && under(q) <= (q.tilt ? y + 0.4 : y)) bad = q;
   });
   return bad;
 }

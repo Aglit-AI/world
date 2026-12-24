@@ -14,7 +14,7 @@ import { softBrows } from './look/faces.js';
 import { G } from '../core.js';
 import { compactGraphics } from '../quality/index.js';
 import { createVrmHero, registerCostume, takeOff } from './vrmhero.js';
-import { giveStand, useMaker, prepareStands } from './line/stand.js';
+import { giveStand, releaseStand, useMaker, prepareStands } from './line/stand.js';
 import { drop } from './line/line.js';
 import { lookAround } from './line/check.js';
 import { Tailor, V, INK, TORSO, NECK, HEAD, ARM, HAND, LEG, FOOT, mix, shade, light, lerp, clamp, smooth, tube, paintByPlace, cutHair } from './garments.js';
@@ -236,16 +236,16 @@ async function dressFolk(sk) {
 // =============================================================================
 const CELL = [[/costume/, 0, 0, 2048, 1024], [/Body/, 0, 1024, 1024, 1024], [/Tops|Bottoms/, 1024, 1024, 512, 512], [/HAIR_01/, 1536, 1024, 512, 512], [/HairBack/, 1024, 1536, 512, 512], [/Shoes/, 1536, 1536, 256, 256], [/HAIR_02/, 1792, 1536, 256, 256], [/HAIR|CLOTH/, 1536, 1792, 256, 256]];
 function bake(sk, near = 0.021, cells = CELL) {
-  // Keep the same UV layout and full-size cell metadata used for stand colours.
-  // A pair of 1024/512 canvases takes 5 MiB instead of 20 MiB per villager.
-  const factor = compactGraphics ? 0.5 : 1;
+  // The two campus costume sheets use 5 MiB per student. Keep the face,
+  // playable outfits, UV layout and stand-in colour coordinates unchanged.
+  const factor = compactGraphics || (sk.h.model?.campus && !sk.h.playable) ? 0.5 : 1;
   const A = 2048 * factor, cv = document.createElement('canvas'), sv = document.createElement('canvas'), tmp = document.createElement('canvas'); cv.width = cv.height = A; sv.width = sv.height = A / 2; const c = cv.getContext('2d'), s = sv.getContext('2d'), t = tmp.getContext('2d');
   c.fillStyle = s.fillStyle = '#8a7f98'; c.fillRect(0, 0, A, A); s.fillRect(0, 0, A, A); c.clearRect(0, A / 2, A, A / 2);
   const parts = [], used = new Set(); sk.group.updateMatrixWorld(true);
   for (const k in sk.materials) { const e = sk.materials[k]; if (!e.mats[0].visible || /Face|Eye/.test(k) || !e.mesh.isSkinnedMesh || (e.mesh.geometry.morphAttributes.position || []).length) continue; const cell = cells.find(([q], i) => !used.has(i) && q.test(k) && used.add(i)); if (!cell) throw new Error('no cell for ' + k); parts.push({ k, e, cell }); } sk.cells = parts.map(({ k, cell }) => ({ k, cell }));
   const bones = [], inv = [], index = new Map(), PT = [], P = [], N = [], U = [], SI = [], SW = [], lined = [], plain = [], v = V(0, 0, 0), M = new THREE.Matrix4(), nm = new THREE.Matrix3();
   for (const { e, cell: original } of parts) {
-    const cell = compactGraphics ? original.map((v, i) => i ? v * factor : v) : original;
+    const cell = factor < 1 ? original.map((v, i) => i ? v * factor : v) : original;
     const g = e.mesh.geometry, main = e.mats.find((q) => !q.isOutline), uv = g.attributes.uv, [, cx, cy, cw, ch] = cell, I = g.index.array, n0 = g.groups.length ? g.groups[0].count : I.length, n1 = g.groups.length > 1 ? g.groups[1].count : 0; let um = 1, vm = 1;
     for (let i = 0; i < n0; i++) { um = Math.max(um, uv.getX(I[i])); vm = Math.max(vm, uv.getY(I[i])); }
     const im = main.map.image, w = Math.max(1, Math.round(cw / um)), h = Math.max(1, Math.round(ch / vm)); tmp.width = cw; tmp.height = ch; for (let x = 0; x < cw; x += w) for (let y = 0; y < ch; y += h) t.drawImage(im, x, y, w, h);
@@ -262,8 +262,17 @@ function bake(sk, near = 0.021, cells = CELL) {
   const g = new THREE.BufferGeometry(), idx = lined.concat(plain); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW, 4)); g.setIndex(idx); g.addGroup(0, idx.length, 0); g.addGroup(0, lined.length, 1);
   // coarser versions for distance: the same vertices, joined where they share a cell of the grid and a patch of the atlas.
   // Never left with right: both boots use the same patch and nearly touch, and one joined point stretches a strip from foot to foot
+  // Rest positions near x=0 can cross the midline, even on opposite
+  // boots. Merging these would stretch a strip between a runner's feet.
+  const lowerBone = new Uint16Array(PT.length);
+  for (let i = 0; i < PT.length; i++) {
+    if (P[i * 3 + 1] > .65) continue;
+    let best = i * 4;
+    for (let j = best + 1; j < i * 4 + 4; j++) if (SW[j] > SW[best]) best = j;
+    lowerBone[i] = SI[best] + 1;
+  }
   const coarse = (cell, ink) => {
-    const rep = new Map(), to = new Uint32Array(PT.length); for (let i = 0; i < PT.length; i++) { const q = [PT[i], Math.round(P[i * 3] / cell), Math.round(P[i * 3 + 1] / cell), Math.round(P[i * 3 + 2] / cell), Math.floor(U[i * 2] * 10), Math.floor(U[i * 2 + 1] * 10), N[i * 3 + 2] > 0 ? 1 : 0, P[i * 3] > 0 ? 1 : 0].join(); let r = rep.get(q); if (r === undefined) rep.set(q, r = i); to[i] = r; }
+    const rep = new Map(), to = new Uint32Array(PT.length); for (let i = 0; i < PT.length; i++) { const q = [PT[i], lowerBone[i], Math.round(P[i * 3] / cell), Math.round(P[i * 3 + 1] / cell), Math.round(P[i * 3 + 2] / cell), Math.floor(U[i * 2] * 10), Math.floor(U[i * 2 + 1] * 10), N[i * 3 + 2] > 0 ? 1 : 0, P[i * 3] > 0 ? 1 : 0].join(); let r = rep.get(q); if (r === undefined) rep.set(q, r = i); to[i] = r; }
     const cut = (L) => { const o = []; for (let i = 0; i < L.length; i += 3) { const a = to[L[i]], b = to[L[i + 1]], d = to[L[i + 2]]; if (a !== b && b !== d && a !== d) o.push(a, b, d); } return o; }, a = cut(lined), b = cut(plain), h = new THREE.BufferGeometry(); for (const n in g.attributes) h.setAttribute(n, g.attributes[n]); h.setIndex(a.concat(b)); h.addGroup(0, a.length + b.length, 0); if (ink) h.addGroup(0, a.length, 1); return h;
   };
   sk.lods = [g, coarse(near, true), coarse(0.04, false)];
@@ -301,23 +310,24 @@ const _f = new THREE.Frustum(), _m = new THREE.Matrix4(), _s = new THREE.Sphere(
 function inView(h) { const c = G.three.camera, p = h.root.position; if (!c) return true; _s.center.set(p.x, p.y + 1, p.z); _s.radius = 2.6; return _f.setFromProjectionMatrix(_m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)).intersectsSphere(_s); }
 /** Everybody near who has no body yet gets in line, also while the title is up. */
 function callIn() {
-  if (G.mode === 'boot' || document.hidden) return;
+  if (G.mode === 'boot' || document.hidden || (G.sys.real && G.mode === 'menu' && G.menu === 'map')) return;
   const picking = compactGraphics && G.mode === 'title' && !document.body.classList.contains('op-on');
   if (!picking) prepareStands();
-  if (compactGraphics && !picking) {
+  if (!picking && (compactGraphics || G.sys.real)) {
     // Cap ordinary detailed NPCs. Prefer existing outfits near the cutoff
     // so walking past a crowd doesn't keep rebuilding the same two people.
-    const ranked = [];
+    // Students and residents share the same limit in the real world.
+    const ranked = [], enter = compactGraphics ? 19 : 32, leave = enter + 12;
     for (const h of people) {
-      if (!h.root.parent || h.playable || h.must || h.who === G.dialogue?.npcId) continue;
+      if (!h.root.parent || h.playable || h.must || (G.dialogue?.active && h.who === G.dialogue.npcId)) continue;
       const d = h.distance();
       h.detailed = false;
-      if (d < (h.skin ? 27 : 19)) ranked.push({ h, score: d - (h.skin ? 5 : 0) });
+      if (d < (h.skin ? leave : enter)) ranked.push({ h, score: d - (h.skin ? 5 : 0) });
     }
     ranked.sort((a, b) => a.score - b.score);
-    for (const { h } of ranked.slice(0, 5)) h.detailed = true;
+    for (const { h } of ranked.slice(0, compactGraphics ? 5 : 9)) h.detailed = true;
     for (const h of people) {
-      if (!h.root.parent || h.playable || h.must || h.who === G.dialogue?.npcId || h.detailed || !h.skin?.releaseBaked) continue;
+      if (!h.root.parent || h.playable || h.must || (G.dialogue?.active && h.who === G.dialogue.npcId) || h.detailed || !h.skin?.releaseBaked) continue;
       h.retire();
     }
   }
@@ -345,7 +355,7 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
   // the line asks this each time it has a free place: whom the player talks to, then the story's people, then near and in view
   // Keep a lightweight moving stand-in at distance. Check again when the
   // queue is ready so a teleport cannot start a village full of stale jobs.
-  const priority = () => G.dialogue?.npcId === id ? -1000 : must ? -20 : 0;
+  const priority = () => G.dialogue?.active && G.dialogue.npcId === id ? -1000 : must ? -20 : 0;
   h.distance = away;
   h.retire = () => {
     const sk = h.skin;
@@ -354,9 +364,18 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
     fitted = null; seen = true;
     giveStand(h, h.standLook);
   };
-  const range = () => compactGraphics && !h.playable && !priority() ? (h.detailed ? 19 : 0) : 70;
+  const range = () => {
+    if (h.playable || priority() || (!compactGraphics && !G.sys.real && !model.campus)) return 70;
+    return h.detailed ? (compactGraphics ? 19 : 32) : 0;
+  };
+  h.releaseVillager = () => {
+    people.delete(h);
+    drop(h);
+    releaseStand(h);
+    h.skin?.releaseBaked?.();
+  };
   h.order = () => {
-    if (h.skin || !h.root.parent) return null;
+    if (h.skin || !h.root.parent || (G.sys.real && G.mode === 'menu' && G.menu === 'map' && !h.playable)) return null;
     const d = away();
     if (d >= range()) return null;
     return priority() + d * (inView(h) ? 1 : 1.8) + (h.root.visible ? 0 : 60);

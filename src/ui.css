@@ -77,6 +77,8 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .ic .a { fill: var(--ic, var(--gold)); stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
 .ic .b { fill: var(--paper); stroke: var(--ink); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
 .ic .k { fill: var(--ink); }
+.ic.trap-art { color: var(--ink); }
+.ic.trap-art .a { stroke: none; }
 .ic .l { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 .ic .o { fill: none; stroke: var(--ink); stroke-width: 4.4; stroke-linejoin: round; stroke-linecap: round; }
 .ic .s { fill: none; stroke: var(--ic, var(--gold)); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
@@ -329,7 +331,7 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .hud-prompt.on { opacity: 1; visibility: visible; transition: opacity .12s ease; }
 .hud-prompt.down { transform: translate(3.5em, -50%) scale(.95); }
 .pr-verb { font-weight: 700; color: #ffd98a; }
-.hud-hints { position: absolute; left: 235px; right: 50em; bottom: .7em; display: flex; flex-wrap: wrap; justify-content: center; gap: .3em 1.4em; font-size: .92em; font-weight: 600; color: var(--paper); text-shadow: var(--outline); opacity: .9; }
+.hud-hints { position: absolute; left: 235px; right: 235px; bottom: .7em; display: flex; flex-wrap: wrap; justify-content: center; gap: .3em 1.4em; font-size: .92em; font-weight: 600; color: var(--paper); text-shadow: var(--outline); opacity: .9; }
 @media (max-width: 1190px) { .hud-hints { display: none; } }
 .hud-hints span { display: inline-flex; align-items: center; gap: .32em; white-space: nowrap; }
 .in-combat .hud-hints { opacity: .55; }
@@ -339,7 +341,7 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 
 /* ---------------------------------------------------------------- HUD: skills (bottom right) + touch buttons */
 .hud-br { position: absolute; right: 1.3em; bottom: 1.5em; display: flex; align-items: flex-end; gap: .8em; --ec: var(--gold); }
-.pet-keys { position: absolute; left: 0; bottom: calc(100% + 1.7em); display: flex; gap: .45em; }
+.pet-keys { position: absolute; right: 0; bottom: calc(100% + 1.7em); display: flex; gap: .45em; }
 .pet-keys[hidden], .touch-on .pet-keys, html.tc-on .pet-keys, .hud-br:has(.sk-deny.on) .pet-keys { display: none; }
 #ui-root .pet-keys button { display: inline-flex; align-items: center; gap: .4em; padding: .28em .75em .28em .4em; background: rgba(18,14,30,.72); color: var(--paper); font: 600 .85em var(--f-body); white-space: nowrap; border-radius: 1.5em; pointer-events: auto; }
 #ui-root .pet-keys button:hover { color: var(--gold); }
@@ -362,11 +364,11 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .sk-cd { position: absolute; inset: 0; display: grid; place-items: center; font: 700 1.25em var(--f-display); text-shadow: 0 0 4px var(--paper), 0 0 4px var(--paper); }
 
 /* Action keys are square and low on the right. Stock is high on the left. */
-:is(.sk,.hk-cur,.trp,.arm-b,.pot,.tm-key) > kbd {
+:is(.sk,.hk-cur,.trp,.arm-b,.tm-key) > kbd {
   position: absolute; bottom: -.64em; right: -.36em; pointer-events: none;
   box-shadow: 0 0 0 1px var(--paper);
 }
-:is(.trp-n,.pot-n,.hk-cur > b,.hh-touch b):not(:empty)::before { content: '×'; }
+:is(.hk-cur > b,.hh-touch b):not(:empty)::before { content: '×'; }
 .sk-ult.ready { box-shadow: var(--line), 0 0 0 .3em var(--ec), 0 0 0 calc(.3em + 2px) var(--ink), 0 0 1.3em .2em var(--ec); }
 .sk.burst { animation: lr-burst .45s ease; }
 .sk.shake { animation: lr-shake .3s ease; }
@@ -1234,3 +1236,196 @@ html { overscroll-behavior: none; }
 .tp-identity [hidden], .tp-search[aria-expanded=false] svg > path, .tp-search[aria-expanded=true] g { display:none; }
 .tp-search { display:grid; place-items:center; min-width:44px; min-height:var(--field,44px); background:#0f1026b8; color:var(--gold); border:1px solid #f5d38655; border-radius:12px; cursor:pointer; }
 .tp-search:hover, .tp-search:focus-visible { border-color:var(--gold); }
+
+/* The two maps share one dedicated header, including at phone widths. */
+.mp-map .menu-head { display:grid; grid-template-columns:2.2em 1fr 2.2em; gap:.25em; align-items:center; }
+.map-tabs { grid-column:2; display:flex; justify-self:center; background:var(--paper-shade); padding:.22em; border-radius:2em; }
+.map-tabs .mtab { white-space:nowrap; min-height:2.25em; padding:.3em clamp(.65em, 2vw, 1.45em) !important; }
+.map-tabs .mtab[aria-pressed="true"] { background:var(--ink) !important; color:var(--paper) !important; }
+.mp-map .menu-x {grid-column:3}
+.dream-resume .btn { width:100%; white-space:normal; }
+.dream-resume p, .atlas-list p { line-height:1.5; margin:.4em 0 .8em; }
+@media(max-width:440px) {
+  .mp-map .menu-head { grid-template-columns:minmax(0,1fr) 2.5em; }
+  .map-tabs { grid-column:1; justify-self:start; }
+  .mp-map .menu-x {grid-column:2}
+  .mp-map .menu-x, .map-tabs .mtab { min-height:40px; }
+}
+/* Real World atlas */
+.atlas {flex:1;min-height:0}
+.atlas .map-view {background:#aecfb8;isolation:isolate}
+.atlas-tiles,.atlas-pins {position:absolute;inset:0;pointer-events:none}
+.atlas-tiles {filter:saturate(.84) sepia(.18)}
+.atlas-tiles img {position:absolute;top:0;left:0;width:256px;height:256px;max-width:none}
+.atlas-pin {position:absolute;width:21px;height:21px;transform:translate(-50%,-50%) rotate(45deg);border:3px solid #fff7da;border-radius:5px;background:#107c88;box-shadow:0 0 0 2px #243049,2px 3px 7px #24304955}
+.atlas button.atlas-pin {cursor:pointer;pointer-events:auto}
+.atlas-pin.player {background:#294bbc;border-radius:50%;z-index:2;width:16px;height:16px}
+.atlas-pin:hover {outline:2px solid #ffe9a3}
+.atlas-pin.chosen {background:#d85447;z-index:3;width:26px;height:26px}
+.atlas-nav {position:absolute;top:12px;left:12px;display:grid;gap:6px}
+.atlas-nav button {cursor:pointer;background:#fff7df;color:#34304d;border:2px solid;border-radius:12px;width:40px;height:40px;font:bold 24px system-ui}
+.atlas-credit {position:absolute;bottom:4px;right:6px;background:#fffdf4;color:#263456;font-size:12px;padding:4px 8px;border-radius:8px}
+.atlas .map-side {display:flex;flex-direction:column;gap:.55em;min-width:0}
+.atlas form {display:flex;gap:.3em}
+.atlas input {min-width:0;flex:1;font:16px system-ui;color:#282744;background:#fffaf0;border:1px solid #8c8166;border-radius:.7em;padding:.55em}
+.atlas-status {font-weight:700;font-size:.92em}
+/* Destination controls stay on the map, independent of the scrolling results. */
+.atlas-trip {position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:5;
+  width:min(31em,calc(100% - 20px));display:flex;align-items:center;gap:12px;
+  padding:10px 6px 12px 16px;border:2px solid var(--ink);border-radius:20px;
+  background:var(--paper);box-shadow:0 4px 14px #231f3940;cursor:default}
+.atlas-trip[hidden] {display:none}
+.atlas-destination {min-width:0;flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden;overflow-wrap:anywhere;font:600 clamp(14px,1.3vw,19px)/1.2 var(--f-display)}
+.atlas-trip .atlas-travel,.mp-map .earth-card .btn,.mp-map .dream-resume .btn {
+  min-height:48px;min-width:106px;font-size:18px!important;touch-action:manipulation}
+.atlas-cancel {background:transparent;color:var(--ink);min-width:44px;min-height:44px;font-size:22px;cursor:pointer}
+.atlas-nav {z-index:4}
+.atlas-nav button {min-width:44px;min-height:44px}
+.atlas-pin::before {content:'';position:absolute;inset:-13px;transform:rotate(-45deg)}
+.atlas input,.atlas form button {min-height:44px}
+.atlas-list {overscroll-behavior:contain;touch-action:pan-y}
+.mp-map .earth-card .btn {width:100%}
+.mp-map .earth-zoom .btn {min-width:44px;min-height:44px;font-size:18px!important}
+.mp-map .earth-card {max-width:calc(100% - 82px);width:min(19em,calc(100% - 82px))}
+.mp-map .earth-card p {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mp-map .earth-go {top:4em}
+.mp-map .earth-go .btn,.mp-map .earth-go select,.mp-map .earth-tabs select,.mp-map .earth-tabs .btn {min-height:36px}
+.mp-map .earth-go select,.mp-map .earth-tabs select {font-size:16px}
+.mp-map .map-side {overscroll-behavior:contain}
+
+.atlas-list {min-height:0;overflow-y:auto;flex:1}
+.atlas-option {display:flex;align-items:center;gap:.5em;width:100%;font:inherit;text-align:left;color:inherit;background:transparent;min-height:44px;padding:.65em .4em;border:0;border-bottom:1px solid #a3906c55;cursor:pointer}
+.atlas-option::before {content:'◆';color:#107c88}
+.atlas-option small {margin-left:auto;white-space:nowrap}
+.atlas-option:hover,.atlas-option:focus {background:#fff7db}
+.atlas .map-side>small {font-size:.7em}
+@media(max-width:760px),(max-height:520px) {
+  .mp-map .menu-body {display:flex;overflow:hidden;padding:.45em .65em .8em;touch-action:auto}
+  .mp-map .menu-body>.map {min-height:0;height:auto;gap:.6em}
+  .mp-map .map-view {min-height:0}
+  .mp-map .map-side {overflow-y:auto!important;touch-action:pan-y}
+  .mp-map .atlas .map-side {display:block;padding:.2em .3em .5em}
+  .atlas form {position:sticky;top:0;padding:3px 3px 8px;background:var(--paper);z-index:1}
+  .mp-map .atlas-list {overflow:visible;min-height:0}
+  .atlas-status {padding:.3em .3em 0}
+  .mp-map .atlas .map-side>small {display:block;font-size:11px}
+  .atlas-trip {gap:6px;padding:8px 0 10px 12px}
+  .atlas-trip .atlas-travel {padding:.42em .85em!important;min-width:94px}
+  .mp-map .earth-go {top:54px}
+  .mp-map .earth-tabs {top:6px}
+}
+@media(max-width:760px) and (min-height:521px) {
+  .mp-map .menu-body>.map {grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+  .mp-map .map-side {max-height:27vh;max-height:27dvh}
+  .mp-map .dream-resume {padding:4px 6px 8px}
+  .mp-map .dream-resume p {display:none}
+}
+@media(max-height:520px) {
+  .mp-map .menu-head {padding:2px 6px 4px}
+  .mp-map .menu-body>.map {grid-template-columns:minmax(0,1fr) min(34vw,19em);grid-template-rows:minmax(0,1fr)}
+  .mp-map .map-side {max-height:none}
+  .mp-map .dream-resume {padding:5px}
+  .mp-map .earth-card p {display:none}
+  .mp-map .earth-card b {margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mp-map .earth-go {top:50px}
+  .mp-map .earth-tabs {left:.5em;transform:none}
+  .mp-map .earth-tabs,.mp-map .earth-go {max-width:calc(100% - 76px);left:.6em;transform:none}
+  .mp-map .earth-zoom {gap:8px}
+  .atlas-trip {left:auto;right:8px;transform:none;max-width:calc(100% - 80px);bottom:27px}
+  .atlas form .btn {padding:.4em .55em!important}
+}
+.atlas-coverage {font-size:.86em; color:inherit; border-top:1px solid #a3906c55}
+.atlas-coverage summary {padding:.6em 0; cursor:pointer;font-weight:700}
+.atlas-coverage>div {max-height:32vh;overflow-y:auto;padding-right:.6em}
+.atlas-coverage p {display:flex;justify-content:space-between;gap:.4em;margin:.38em 0 .05em}
+.atlas-coverage progress {display:block;width:100%;height:.36em;accent-color:#107c88}
+.atlas-coverage small {display:block;margin:.7em 0;line-height:1.4}
+.atlas .map-side>small a {color:inherit}
+
+/* Keep the field clear. The minimap, portrait and Pause still open all menus.
+   Hide only permanent shortcuts, leaving contextual actions and cooldowns intact. */
+#ui-root .hud-btns > :is(.word-btn,.hbtn-home),
+#ui-root .hud-br > :is(.arm-b,.spr,.tm-keys) { display: none !important; }
+#ui-root .hud-btns {
+  position: relative; display: flex; align-items: center; flex-wrap: nowrap;
+  gap: 10px; max-width: none; margin: 3px 3px 7px 0;
+}
+#ui-root .hud-btns .hbtn {
+  background: radial-gradient(circle, #2422408a, #29294325 65%, transparent 72%) !important;
+  width: 40px; height: 44px; color: #fff8e9; transition: transform .15s;
+}
+#ui-root .hud-btns .hbtn .ic, #ui-root .hud-btns .tc-top svg {
+  width: 32px; height: 32px; filter: drop-shadow(0 1px 2px #140f37bb);
+}
+#ui-root .hud-btns .hbtn:hover { transform: translateY(-2px); }
+#ui-root .hud-btns .hbtn kbd {
+  position: absolute; right: -2px; bottom: -4px; pointer-events:none;
+  background:#292438e8; box-shadow:0 0 0 1px #fff2d5ad; font: 700 11px/16px var(--f-body);
+  border-radius: 4px; padding:0 3px; min-width:16px;
+}
+html.tc-on #ui-root .hud-btns kbd { display: none; }
+html.tc-on #ui-root .hud-btns .hbtn { width: 44px; height: 44px; }
+html.tc-on #ui-root .hud-btns { gap: 4px; margin-bottom: 0; }
+@media (max-width: 660px) {
+  #ui-root .hud-btns { gap: 1px; margin-right: 0; }
+  #ui-root .hud-btns .hbtn .ic { width: 27px; height: 27px; }
+  #ui-root .hud-btns .hbtn kbd { bottom: 0; right: 0; }
+}
+@media (max-width: 530px) {
+  html:not(.tc-on) #ui-root .hud-btns .hbtn { width: 34px; }
+  html.tc-on #ui-root .hud-btns { display:grid; grid-template-columns: repeat(3, 44px); gap: 4px 7px; }
+  html.tc-on #ui-root .hud-btns .tc-emoji { position: absolute; top: calc(100% + 8px); right: 124px; }
+}
+@media (max-width: 350px) {
+  html:not(.tc-on) #ui-root .hud-btns .hbtn { width: 29px; }
+}
+
+/* Aglitica • keep the ridge and the travelling party in the live scene. */
+.boot-title, .L-title .title-logo {
+  font:700 clamp(38px, 7.6vmin, 82px)/1.12 Philosopher,serif;
+  text-transform:uppercase;letter-spacing:.095em;color:#fff6de;
+  text-shadow:0 2px 3px #18213480,0 4px 32px #ffdb9c42;
+}
+.L-title .title-sub,.L-title .title-ver {display:none!important}
+.L-title .title-stars {display:block;width:42%;height:auto;margin:0 auto 5px;opacity:.9}
+.L-title .title-stars polyline {stroke:#ffe4a6;stroke-dasharray:none;stroke-width:1.8}
+.L-title .title-stars circle {stroke:none;fill:#fff0b9}
+.L-title .title-actions {background:none;box-shadow:none;border:0;padding-inline:0}
+.L-title .tp-face {width:clamp(40px,5.5vh,58px);box-shadow:0 0 0 1px #ffecc680}
+.L-title .tp-h.sel .tp-face {box-shadow:0 0 0 2px #172437,0 0 0 4px #ffe29a,0 0 18px #ffb34569}
+.L-title .tp-h.sel,.L-title .tp-line b {color:#ffe0a1}
+.L-title .tp-line {margin-block:4px 8px;font-size:15px;color:#e0e7ec}
+.L-title .tp-line b {font:700 21px Philosopher,serif}
+.L-title :is(.tp-name,.tp-search,.tp-pet) {border-radius:5px;background:#102337a6;box-shadow:inset 0 0 0 1px #fff0c93d}
+.L-title .tp-name {padding-inline:12px}
+.L-title .tp-name #tp-in {flex:1;min-width:0;width:0;color:#fff9ea}
+.L-title .title-btns .btn {border-radius:5px!important;box-shadow:none}
+.L-title .title-btns .btn.gold {background:linear-gradient(106deg,#ffe6ac,#ffca77)!important;color:#212a3e!important;font:700 21px Philosopher,serif!important;letter-spacing:.06em}
+.L-title .title-btns .btn.gold:hover {filter:brightness(1.1);box-shadow:0 0 20px #ffc77746}
+.L-title .title-btns .btn[data-act=settings] {padding:0!important;font-size:0!important;background:#13263dba!important;color:#fff1d2!important;box-shadow:inset 0 0 0 1px #fff0c961}
+.L-title .title-btns [data-act=settings] svg {width:28px;height:28px}
+.L-title .world-notices {margin-top:5px;color:#e1e9e9}
+.L-title .world-notices a {text-decoration:none}
+.L-title .world-notices a:hover {text-decoration:underline}
+@media (min-width:850px) and (aspect-ratio > 11/10), (max-height:600px) and (aspect-ratio > 11/10) {
+  .L-title {align-items:safe center;justify-content:flex-start;background:linear-gradient(90deg,#09172ded 0%,#102238d9 23%,#12254180 40%,transparent 61%),linear-gradient(0deg,#0c183858,transparent 30%)}
+  .L-title .title-card {width:min(440px,39vw);margin:3vh 0 3vh 5vw}
+  .L-title .title-logo {font-size:min(7.6vh,6.6vw,78px)}
+  .L-title .title-actions {margin-top:clamp(8px,3vh,40px);border-top:1px solid #ffe7b255;border-radius:0}
+  .L-title .tp-row .tp-h {flex-basis:25%}
+}
+@media (height > 600px) and (width < 850px), (aspect-ratio <= 11/10) {
+  .L-title {background:linear-gradient(180deg,#101933b5,transparent 25%,transparent 43%,#0a1c36e6 67%,#08162bf7)}
+  .L-title .title-logo {font-size:min(11vw,6vh)}
+  .L-title .title-stars {width:25%}
+  .L-title .title-actions {background:linear-gradient(#10213bcc,#11243bf5);padding:8px 12px;border-radius:12px}
+}
+@media (max-height:600px) {
+  .L-title .title-stars {display:none}
+  .L-title .title-card {width:min(420px,49vw);margin:6px 0 6px 2vw}
+  .L-title .title-actions {margin-top:4px;padding:4px 6px}
+  .L-title .tp-line {margin:0}
+  .L-title .tp-face {width:32px}
+}
+@media (prefers-reduced-motion:reduce) {.L-title .title-stars circle.big {animation:none}}

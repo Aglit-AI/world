@@ -119,7 +119,7 @@ export async function start(root, attach) {
   const last = visitorOf(cfg);
   const visitor = cfg.forwarded === true ? (req) => addrKey(last(req)) : () => '';      // '' = asked on this machine itself, such as a health check: not counted
   const limits = storeLimits(process.env), count = visitors(visitor);
-  const port = Number(process.env.PORT || 8080), files = staticHandler(root, { memory: true, ipOf: visitor }), csp = policy(root, frame);
+  const port = Number(process.env.PORT || 8080), files = staticHandler(root, { memory: true, ipOf: visitor }), csp = policy(root, frame), campusCsp = policy(root, frame, true);
   const json = (res, body) => { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)); };
   const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, connectionsCheckingInterval: ROOM.checkMs, keepAliveTimeout: 5000 }, (req, res) => {
     const at = String(req.url).split('?', 1)[0], get = req.method === 'GET';
@@ -134,7 +134,7 @@ export async function start(root, attach) {
   const emit = server.emit.bind(server);
   server.emit = (ev, req, out, ...rest) => {
     if (ev === 'request' || ev === 'checkContinue' || ev === 'checkExpectation') {
-      out.setHeader('Content-Security-Policy', csp);
+      out.setHeader('Content-Security-Policy', req.url.split('?')[0] === '/src/berkeley/index.html' ? campusCsp : csp);
       if (refused(req)) { out.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' }); out.end('Not public.\n'); return true; }
       // only /health itself is an answer for everybody; whatever is ever added below it stays inside
       if (String(req.url).startsWith('/health/')) { out.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' }); out.end('Not found.\n'); return true; }

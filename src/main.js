@@ -39,6 +39,7 @@ const SAVE_THROTTLE_MS = 2000;
 let renderer = null, scene = null, camera = null, canvas = null;
 let started = false;               // a game has been started or continued this session
 let hotData = null;                // state handed over by the host when it reloads the page
+let adventure = null;              // immutable return point while exploring Full World
 
 // -----------------------------------------------------------------------------
 // 1. SMALL HELPERS
@@ -90,7 +91,7 @@ function resize() {
 let lastSaveAt = -1e9, saveQueued = false, autosaveT = 0;
 let memSave = null;                // the latest save, held here only while the browser refuses to store it
 const continueSave = () => memSave || core.loadFromStorage() || hotData;
-const canSave = () => started && G.mode !== 'boot' && G.mode !== 'title';
+const canSave = () => !G.sys.real && started && G.mode !== 'boot' && G.mode !== 'title';
 
 /** Write the save now, or (unless `now`) at most once per SAVE_THROTTLE_MS with a trailing write. */
 function save(now) {
@@ -104,20 +105,53 @@ function save(now) {
 // -----------------------------------------------------------------------------
 // 4. TITLE -> GAME -> TITLE
 // -----------------------------------------------------------------------------
-function startGame(saveData) {
+function startGame(saveData, returning = false) {
   // Settings changed on the title screen are newer than the copy inside the save.
   const settings = Object.assign({}, G.settings);
   const loaded = !!saveData && core.applySave(saveData);
   if (!loaded) core.newGame();
   Object.assign(G.settings, settings);
+  if (!started) core.installHotSnapshot(() => adventure || core.serialize());
   started = true;
   autosaveT = 0; saveQueued = false;
   G.time.hitstop = 0;
-  core.installHotSnapshot();
-  emit('game:start', { isNew: !loaded });
+  emit('game:start', { isNew: !loaded, returning });
   setMode('play');
 }
+function visitEarth({ real, destination }) {
+  if (G.sys.real || (G.mode !== 'play' && G.mode !== 'title')) return;
+  const direct = G.mode === 'title';
+  if (!direct) {
+    const checkpoint = core.serialize();
+    if (!core.isUsableSave(checkpoint)) {
+      emit('toast', { text: 'Cannot save your return point yet. Try again in Dwamptopia.', kind: 'warn' });
+      return;
+    }
+    save(true);
+    adventure = checkpoint;
+  }
+  try {
+    // Coordinate links start with the same character selection, without joining
+    // a multiplayer room for one frame or replacing the stored adventure.
+    real.activate();
+    if (direct) { startGame(continueSave()); adventure = core.serialize(); }
+    real.enter(destination, adventure.player);
+  } catch (err) {
+    console.error('[Full World] entering failed', err);
+    returnToAdventure();
+    emit('toast', { text: 'Full World could not load. Please try again.', kind: 'warn' });
+  }
+}
+function returnToAdventure() {
+  if (!G.sys.real) return;
+  guard('leave Full World', G.sys.real.deactivate);
+  const checkpoint = adventure;
+  adventure = null;
+  // game:start rebuilds the adventure NPCs and gear, and resumes the chosen channel.
+  if (checkpoint) startGame(checkpoint, true);
+}
 function quitToTitle() {
+  if(G.sys.real){location.reload();return}
   if (G.sys.net) guard('net leave', G.sys.net.leave);
   save(true);
   enemies.clearAll();
@@ -143,7 +177,8 @@ function respawn() {
   if (G.mode !== 'dead') return;
   const lamp = data.WAYPOINT_MAP[G.world.lastWaypoint], spawn = data.WORLD.spawn;
   combat.reviveAll(0.5);
-  if (lamp) {
+  if (G.sys.real) G.sys.real.respawn();
+  else if (lamp) {
     const s = besideOf(lamp.x, lamp.z, { x: 0, z: 0 });
     player.teleport(s.x, s.z, core.yawTo(lamp.x, lamp.z, s.x, s.z));
   } else player.teleport(spawn.x, spawn.z, spawn.yaw);
@@ -222,10 +257,10 @@ function frame(rawDt) {
   if (G.sys.carshiv) guard('carshiv', G.sys.carshiv.update, dt);   // carshiv/: runs through the village, late for something
   if (G.sys.chapel) guard('chapel', G.sys.chapel.update, dt);   // chapel/: window light, bell, a word for whoever comes in
   if (net) guard('net end', net.end, dt);
+  if (G.sys.invent && (G.mode !== 'menu' || live)) guard('invent late', G.sys.invent.update, dt);
   if (G.sys.hours) guard('hours', G.sys.hours.update, dt);
   if (G.sys.raise) guard('raise', G.sys.raise.update, dt);
   if (G.sys.gestures) guard('gestures', G.sys.gestures.update, dt);   // gestures/: holding and using things, gestures, the wheel (GESTURES.md)
-  if (G.sys.invent && (G.mode !== 'menu' || live)) guard('invent late', G.sys.invent.update, dt);
   if (G.sys.trapping) guard('trapping', G.sys.trapping.update, dt);   // trapping/: traps and what they hold (TRAPPING.md)
   if (G.sys.spears) guard('spears', G.sys.spears.update, dt);
   if (G.sys.carry) guard('carry late', G.sys.carry.late, dt);   // carry/: what friends hold, after they moved
@@ -373,10 +408,12 @@ async function boot(hot) {
 
   const progress = async (label, frac) => { emit('boot:progress', { label, frac }); await breathe(); };
   const ctx = { G, scene, camera, renderer, canvas, uiRoot: document.getElementById('ui-root') };
+  // Fetch the environment kit while terrain is being calculated.
+  const kitReady = stage.preload();
   await progress('Raising the island…', 0.08);
   core.buildTerrain();
   await progress('Planting the meadows…', 0.3);
-  await stage.preload();
+  await kitReady;
   guard('world init', world.init, ctx);
   await progress('Lighting the dwamps…', 0.66);
   guard('fx init', fx.init, ctx);
@@ -413,6 +450,8 @@ async function boot(hot) {
 
   on('ui:newGame', () => { memSave = null; hotData = null; startGame(null); });
   on('ui:continue', () => startGame(continueSave()));
+  on('ui:fullWorld', visitEarth);
+  on('ui:dwamptopia', returnToAdventure);
   on('ui:quitToTitle', quitToTitle);
   on('ui:respawn', respawn);
   on('save:request', () => save(false));
@@ -438,11 +477,11 @@ async function boot(hot) {
   import('./gestures/index.js').then((m) => { m.init(ctx); G.sys.gestures = m; }).catch((err) => console.warn('[main] gestures are not available', err));   // GESTURES.md
   import('./fishing/index.js').then((m) => { m.init(ctx); G.sys.fishing = m; }).catch((err) => console.warn('[main] fishing is not available', err));
   import('./craft/index.js').then((m) => { m.init(ctx); G.sys.craft = m; }).catch((err) => console.warn('[main] making and mending are not available', err));   // GEAR.md
-  import('./village/index.js').then((m) => { m.init(ctx); G.sys.village = m; }).catch((err) => console.warn('[main] villages are not available', err));
-  import('./cafe/index.js').then((m) => { m.init(ctx); G.sys.cafe = m; }).catch((err) => console.warn('[main] the counter at Seb\'s Cafe is not available', err));   // CAFE.md
   import('./sea/index.js').then((m) => { m.init(ctx); G.sys.sea = m; }).catch((err) => console.warn('[main] sailing is not available', err));
   import('./wood/index.js').then((m) => { m.init(ctx); G.sys.wood = m; }).catch((err) => console.warn('[main] trees cannot be felled', err));   // WOOD.md
+  import('./village/index.js').then((m) => { m.init(ctx); G.sys.village = m; }).catch((err) => console.warn('[main] villages are not available', err));
   import('./wildlife/index.js').then((m) => { m.init(ctx); G.sys.wildlife = m; }).catch((err) => console.warn('[main] wild animals are not available', err));
+  import('./cafe/index.js').then((m) => { m.init(ctx); G.sys.cafe = m; }).catch((err) => console.warn('[main] the counter at Seb\'s Cafe is not available', err));   // CAFE.md
   import('./vik/index.js').then((m) => { m.init(ctx); G.sys.vik = m; }).catch((err) => console.warn('[main] the steam at The Open Secret is not available', err));
   import('./kevins/index.js').then((m) => { m.init(ctx); G.sys.kevins = m; }).catch((err) => console.warn('[main] the slime factory is not available', err));   // KEVINS.md
   import('./strays/index.js').then((m) => { m.init(ctx); G.sys.strays = m; }).catch((err) => console.warn('[main] Kaya and Toro are not available', err));   // src/strays/STRAYS.md

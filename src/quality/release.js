@@ -15,6 +15,20 @@ const tex = new Map(), geo = new Map();                            // thing -> {
 const queue = [], shrunk = new WeakMap(), thumbnails = new WeakMap();
 export const stats = { freedTextures: 0, freedShapes: 0, returned: 0, shrunk: 0, tracked: 0 };
 
+// When the owner destroys a streamed block or retires a character, drop
+// the strong reference straight away. Our own GPU-only releases are temporary.
+let cooling = null;
+function forget(resource) {
+  resource.removeEventListener('dispose', onDispose);
+  (resource.isTexture ? tex : geo).delete(resource);
+}
+function onDispose({ target }) {
+  if (target !== cooling) forget(target);
+}
+function cool(resource) {
+  cooling = resource;
+  try { resource.dispose(); } finally { cooling = null; }
+}
 const live = (t) => !!renderer.properties.get(t).__webglInit;
 /** The picture is still in the page, so it can be uploaded again. */
 function safe(t) {
@@ -33,7 +47,7 @@ function plain(g, users) {
 /** Phones: pictures of 1024 and more at half size, a quarter of the memory. A picture that is painted again gets its own size back first. */
 function shrink(t) {
   const rec = shrunk.get(t);
-  if (rec) { if (t.version === rec.v) return; t.source = rec.source; shrunk.delete(t); t.dispose(); t.needsUpdate = true; return; }
+  if (rec) { if (t.version === rec.v) return; t.source = rec.source; shrunk.delete(t); cool(t); t.needsUpdate = true; return; }
   const im = t.image, w = im.width, h = im.height;
   if (w < 1024 || h < 1024 || im.data || typeof im.getContext === 'undefined' && !(im instanceof HTMLImageElement) && !(typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap)) return;
   if (w === 1024 && /face|eye| atlas$/i.test(t.name || '')) return;
@@ -48,7 +62,7 @@ function shrink(t) {
       small = new THREE.Source(c);
       if (immutable) thumbnails.set(im, small);
     }
-    const source = t.source; t.dispose(); t.source = small; t.needsUpdate = true; shrunk.set(t, { source, v: t.version }); stats.shrunk++;
+    const source = t.source; cool(t); t.source = small; t.needsUpdate = true; shrunk.set(t, { source, v: t.version }); stats.shrunk++;
   } catch { /* a picture from elsewhere: leave it */ }
 }
 
@@ -69,7 +83,10 @@ function walk(fn) {
 export function sweep(atOnce = false) {
   const t = performance.now(), users = new Map(), done = new Set();
   const touch = (map, thing, wanted) => {
-    let r = map.get(thing); if (!r) map.set(thing, r = { t, freed: false, keep: false, back: 0 });
+    let r = map.get(thing); if (!r) {
+      map.set(thing, r = { t, freed: false, keep: false, back: 0 });
+      thing.addEventListener('dispose', onDispose);
+    }
     if (wanted) { r.t = t; if (r.freed) { r.freed = false; if (map === tex) queue.push(thing); } }
   };
   // Many thousands of meshes share a handful of materials. Collect visibility
@@ -102,16 +119,16 @@ export function sweep(atOnce = false) {
     if (r.t === t) continue;                                          // wanted now
     // A discarded model may never have been uploaded, or may have disposed
     // its own texture. Neither goes through our r.freed path.
-    if (!done.has(x) && t - r.t >= HOLD && !live(x)) { tex.delete(x); continue; }
+    if (!done.has(x) && t - r.t >= HOLD && !live(x)) { forget(x); continue; }
     if (r.freed) { if (live(x)) { r.freed = false; r.keep = ++r.back > 2; stats.returned++; } continue; }   // drawn by something this walk cannot see: leave it alone from now on
     if (r.keep || t - r.t < wait || !live(x) || !safe(x)) continue;
-    x.dispose(); r.freed = true; stats.freedTextures++;
+    cool(x); r.freed = true; stats.freedTextures++;
   }
   for (const [g, r] of geo) {
     if (r.t === t) { r.freed = false; continue; }
-    if (!r.freed && t - r.t >= wait && plain(g, users)) { g.dispose(); r.freed = true; stats.freedShapes++; }
+    if (!r.freed && t - r.t >= wait && plain(g, users)) { cool(g); r.freed = true; stats.freedShapes++; }
     // Detached effects and figures used to retain their arrays for ten minutes.
-    if (!done.has(g) && t - r.t >= HOLD) geo.delete(g);
+    if (!done.has(g) && t - r.t >= HOLD) forget(g);
   }
   stats.tracked = tex.size;
 }
@@ -119,7 +136,7 @@ export function sweep(atOnce = false) {
 /** The tab has been hidden for a while: free all that can be uploaded again, and the picture buffers. */
 export function asleep() {
   if (isAsleep) return; isAsleep = true; sweep();
-  for (const [x, r] of tex) if (!r.freed && live(x) && safe(x)) { x.dispose(); stats.freedTextures++; }
+  for (const [x, r] of tex) if (!r.freed && live(x) && safe(x)) { cool(x); stats.freedTextures++; }
   if (opts.freeTargets) opts.freeTargets();
 }
 export function awake() { clearTimeout(sleeping); sleeping = 0; if (!isAsleep) return; isAsleep = false; if (opts.buildTargets) opts.buildTargets(); }
@@ -127,7 +144,7 @@ export function awake() { clearTimeout(sleeping); sleeping = 0; if (!isAsleep) r
 /** Once per picture. */
 export function tick(t) {
   if (isAsleep) awake();
-  if (queue.length) { const x = queue.shift(); if (safe(x) && !live(x)) { renderer.initTexture(x); stats.returned++; } }
+  if (queue.length) { const x = queue.shift(); if (tex.has(x) && safe(x) && !live(x)) { renderer.initTexture(x); stats.returned++; } }
   if (t - lastAt < EVERY || G.mode === 'boot') return; lastAt = t; sweep();
 }
 export function small(v) { shrinkOn = !!v; }                       // turning it off takes effect for pictures made from then on

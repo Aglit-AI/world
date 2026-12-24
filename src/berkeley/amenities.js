@@ -1,0 +1,165 @@
+import {athletics} from './athletics.js';
+import {winding} from './shops.js';
+import {display} from './displays.js';
+// Fit equipment inside the mapped polygon. Use its long edge for orientation.
+export function layout(ring,inside){
+  let longest=0,angle=0;
+  for(let i=0;i<ring.length;i++){
+    const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length],length=Math.hypot(u-x,v-z);
+    if(length>longest){longest=length;angle=Math.atan2(z-v,u-x)}
+  }
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const a=ring.map(([x,z])=>x*c-z*s),b=ring.map(([x,z])=>x*s+z*c);
+  const mid=l=>(Math.max(...l)+Math.min(...l))/2;
+  const x=mid(a)*c+mid(b)*s,z=mid(b)*c-mid(a)*s;
+  let w=(Math.max(...a)-Math.min(...a))*.46,d=(Math.max(...b)-Math.min(...b))*.46;
+  if(!inside(x,z,ring))return;
+  const valid=()=>[-1,0,1].every(i=>[-1,0,1].every(j=>inside(x+i*w*c+j*d*s,z-i*w*s+j*d*c,ring)));
+  while(Math.min(w,d)>2&&!valid()){w*=.83;d*=.83}
+  if(Math.min(w,d)<=2)return;
+  return {x,z,w:Math.max(w,d),d:Math.min(w,d),angle:angle+(d>w?Math.PI/2:0)};
+}
+
+export function recreation(site,kit){
+  const {box,quad,put,ground,inside}=kit;
+  if(site.kind==='track')return athletics(site,kit);
+  const fit=layout(site.ring,inside);
+  if(!fit)return;
+  if(site.kind==='pitch')return athletics(site,kit,fit);
+  const {x,z,angle}=fit,c=Math.cos(angle),s=Math.sin(angle);
+  const w=Math.min(65,fit.w),d=Math.min(40,fit.d);
+  const point=(i,j,h=0)=>{const a=x+i*c+j*s,b=z-i*s+j*c;return [a,ground(a,b)+h,b]};
+  const piece=(i,j,h,width,height,depth,color)=>box(...point(i,j,h),width,height,depth,angle,color);
+  function patch(i,j,u,v,col,h=.07){
+    const nx=Math.ceil((u-i)/3),nz=Math.ceil((v-j)/3);
+    for(let a=0;a<nx;a++)for(let b=0;b<nz;b++){
+      const left=i+(u-i)*a/nx,right=i+(u-i)*(a+1)/nx,top=j+(v-j)*b/nz,bottom=j+(v-j)*(b+1)/nz;
+      quad(point(left,top,h),point(left,bottom,h),point(right,bottom,h),point(right,top,h),col);
+    }
+  }
+  if(site.kind==='playground'){
+    patch(-w,-d,w,d,'#d5a570');
+    const wood='#874b3d',gold='#ffb841',mint='#248f94',red='#d4544a';
+    const a=-Math.min(3,w*.47);
+    for(const i of [-.72,.72])for(const j of [-.72,.72])piece(a+i,j,1.32,.13,2.56,.13,wood);
+    piece(a,0,1.46,1.65,.2,1.65,mint);
+    for(let k=0;k<4;k++)piece(a,0,2.64+.19*k,2.15-.45*k,.21,2.15-.45*k,k%2?red:'#ed7951');
+    for(let k=0;k<6;k++)piece(a-.93,-.02,.24+k*.21,.48,.09,1.06,gold);
+    // Inclined chute and contrasting side rails.
+    const ramp=(t,j)=>point(a+.76+2.32*t,j,1.56-1.39*t*t*(3-2*t));
+    for(let i=0;i<10;i++){
+      const u=i/10,v=(i+1)/10;
+      quad(ramp(u,-.44),ramp(u,.44),ramp(v,.44),ramp(v,-.44),'#48bfd0');
+      for(const j of [-.46,.46])piece(a+.88+2.32*u,j,1.6-1.38*u*u*(3-2*u),.26,.19,.1,mint);
+    }
+    if(w>5){
+      for(const i of [2.1,5])piece(i,0,1.41,.17,2.7,.17,red);
+      piece(3.55,0,2.8,3.28,.2,.22,gold);
+      for(const i of [2.9,4.2]){
+        for(const k of [-.33,.33])piece(i+k,0,1.7,.046,2.12,.046,wood);
+        piece(i,0,.64,.83,.14,.41,mint);
+      }
+    }
+    if(d>3.4)put('bench',...point(0,-d+.65,.09),angle,1,1,1,wood);
+  }
+}
+
+// A facade faces the nearest street when one is mapped in its block.
+export function frontage(b,paths){
+  const rim=b.rim[0],sign=winding(rim);let best=-Infinity,front;
+  for(let i=0;i<rim.length;i++){
+    const [x,z]=rim[i],[u,v]=rim[(i+1)%rim.length],l=Math.hypot(u-x,v-z);
+    if(l<4.5)continue;
+    const a=(x+u)/2,c=(z+v)/2,nx=sign*(v-z)/l,nz=sign*(x-u)/l;
+    let distance=45;
+    for(const [p,q] of paths){
+      const dx=p-a,dz=q-c;
+      if(Math.abs(dx)>45||Math.abs(dz)>45||dx*nx+dz*nz<0)continue;
+      distance=Math.min(distance,Math.hypot(dx,dz));
+    }
+    const score=Math.min(l,18)*.6-distance;
+    if(score>best){best=score;front={i,a,c,nx,nz,l,yaw:Math.atan2(nx,nz)}}
+  }
+  return front;
+}
+export function storefront(b,{ground,box,put,quad,sheet}){
+  const {a,c,nx,nz,l,yaw}=b.front;
+  const y=ground(a,c),w=Math.min(l-.6,7.4),h=Math.min(3.45,b.eave-y-.56);
+  if(h<2.45)return;
+  const point=(u,v,d)=>[a+nz*u+nx*d,y+v,c-nx*u+nz*d];
+  const piece=(u,v,d,width,height,depth,color)=>box(...point(u,v,d),width,height,depth,yaw,color);
+  const {type,tint}=b.theme;
+  const cream='#fff0d1',wood='#603844',brass='#dda447';
+  let seed=17;
+  for(const letter of b.name||type)seed=(seed*31+letter.charCodeAt(0))>>>0;
+  const cafe=type==='coffee',curtain=type==='noodles'||type==='tea'&&b.design==='court';
+  const canopy=!curtain&&!['books','pharmacy','bike'].includes(type);
+  const reach=Math.max(.98,Math.min(b.front.space-.15,canopy?1.85:1.28));
+  // Deep frames, a recessed warm shop window and a continuous stone sill.
+  piece(0,h*.47,.38,w,h*.94,.25,wood);
+  piece(0,h*.48,.54,w-.24,h*.82,.13,cafe?'#653343':'#65414b');
+  // Recess the lit back wall behind the hand-built displays and counter.
+  const corner=(u,v)=>point(u,v,.627);
+  const a0=corner(.19-w/2,.42),a1=corner(w/2-.19,.42),a2=corner(w/2-.19,h-.28),a3=corner(.19-w/2,h-.28);
+  sheet.v.push(...a0,...a1,...a2,...a0,...a2,...a3);
+  sheet.uv.push(.753,.253,.997,.253,.997,.497,.753,.253,.997,.497,.753,.497);
+  for(let i=0;i<6;i++)sheet.c.push(.72,.64,.55);
+  piece(0,.21,.7,w-.16,.39,.32,tint);
+  piece(0,.44,.79,w,.07,.54,cream);
+  for(const side of [-1,1]){
+    piece(side*(w/2-.15),h*.45,.7,.16,h*.9,.19,wood);
+    piece(side*(w/2-.15),.29,.74,.26,.54,.34,brass);
+  }
+  const door=cafe?-w*.345:0;
+  piece(door,h*.44,.69,1.25,h*.88,.15,tint);
+  piece(door,h*.55,.8,.94,h*.39,.09,'#ffda8a');
+  piece(door,h*.55,.87,.06,h*.4,.06,wood);
+  piece(door+.43,1,.93,.075,.22,.13,brass);
+  if(cafe){
+    const scale=Math.min(1,(w*.66)/4.2);
+    put('coffeeCounter',...point(w*.12,0,1.09),yaw,scale,Math.min(1,h/2.65),.88,'#eeeeee');
+    piece(w*.12,h-.92,.77,3.95*scale,.09,.36,wood);
+    for(let i=-4;i<=4;i++){
+      const u=w*.12+i*.41*scale,r=.14+(i+4)%3*.042;
+      piece(u,h-.87+r/2,.79,.22*scale,r,.18,[brass,'#cc8f87',cream][(i+4)%3]);
+      piece(u,h-.85+r,.79,.2*scale,.035,.18,wood);
+    }
+  }else display(type,{piece,quad,point,w,h,seed});
+  piece(0,h-.12,.61,w+.08,.2,.84,wood);
+  piece(0,h-.24,.8,w,.05,.59,brass);
+  if(canopy){
+    const count=w>5?11:7;
+    for(let i=0;i<count;i++){
+      const left=(i/count-.5)*w,right=((i+1)/count-.5)*w,col=i%2?cream:tint;
+      quad(point(left,h-.22,.66),point(left,h-.53,reach),point(right,h-.53,reach),point(right,h-.22,.66),col);
+      for(let j=0;j<5;j++){
+        const x=k=>left+(right-left)*k/5;
+        const lip=k=>point(x(k),h-.66-.1*Math.sin(k*Math.PI/5),reach);
+        quad(point(x(j),h-.53,reach),lip(j),lip(j+1),point(x(j+1),h-.53,reach),col);
+      }
+    }
+    piece(0,h-.51,reach-.035,w,.048,.06,brass);
+  }else if(curtain){
+    piece(0,h-.28,reach,w,.08,.12,wood);
+    for(let j=0;j<7;j++){
+      const u=(j-3)*w/7;
+      piece(u,h-.64,reach,w/7-.034,.69,.04,tint);
+      piece(u,h-.91,reach+.027,w/7-.04,.05,.024,cream);
+    }
+  }else{
+    piece(0,h-.26,reach*.64,w+.14,.18,reach,tint);
+    piece(0,h-.34,reach,w,.06,.11,brass);
+  }
+  for(const side of [-1,1]){
+    const u=side*(w/2-.22);
+    put('lantern',...point(u,h-1.15,1.02),yaw,.38,.38,.38,tint);
+    if(b.front.space<2.9||w<5.7)continue;
+    const [px,,pz]=point(u*.74,0,2.1),py=ground(px,pz);
+    if(Math.abs(py-y)>.32)continue;
+    if(cafe||type==='tea'){
+      put('table',px,py,pz,yaw,.54,.9,.82,wood);
+      put('vase_tall',px,py+.74,pz,yaw,.48,.48,.48,cream);
+    }else if(type==='florist')put('bush_flowers',px,py,pz,yaw,.7,.75,.7,'#68a04c');
+    else if(type==='bar')put('barrel',px,py,pz,yaw,.78,.78,.78,wood);
+  }
+}

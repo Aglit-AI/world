@@ -30,7 +30,7 @@ const GLYPH = {
   chat: '<path d="M4 5h16v11h-9l-4 4v-4H4Z"/><path d="M8 9h8M8 12h5"/>',
   menu: '<path d="M5 7h14M5 12h14M5 17h14"/>',
   emoji: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9.6v.6M15 9.6v.6M8.2 14c1.8 2.8 5.8 2.8 7.6 0"/>',
-  trap: '<circle cx="12" cy="14" r="6"/><path d="M12 8V3M12 3l4 2"/><path d="M8.5 12l1.6 1.4M15.5 12l-1.6 1.4M12 17.6v-1.8"/>',
+  more: '<path d="m5 15 7-7 7 7"/>',
   parry: '<path d="M6 4v16M18 4v16"/><path d="M12 7.5l1.3 3.2 3.2 1.3-3.2 1.3L12 16.5l-1.3-3.2L7.5 12l3.2-1.3Z"/>',
 };
 
@@ -48,7 +48,6 @@ const PAD = [
   ['parry', '_parry', 178, 152, 100, 166, 48, 'Parry'],
   ['lock', 'lockOn', 230, 38, 156, 154, 44, 'Lock on'],
   ['drop', 'drop', 232, 150, 156, 208, 44, 'Let go'],
-  ['trap', '_trap', 284, 94, 156, 262, 46, 'Trap'],                     // G.sys.trapping: tap sets one, hold chooses
 ];
 const VB = {}; for (const b of PAD) VB[b[0]] = b[1];
 
@@ -93,7 +92,7 @@ function build() {
     const timed = b[0] === 'skill' || b[0] === 'ult';
     h += '<button class="tc-b tc-' + b[0] + '" data-tc="' + b[0] + '" aria-label="' + b[7] + '" style="--lx:' + b[2] + 'px;--ly:' + b[3] + 'px;--px:' + b[4] + 'px;--py:' + b[5] + 'px;--d:' + b[6] + 'px">' +
       '<span class="tc-g">' + svg(GLYPH[b[0]]) + '</span>' +
-      (timed ? '<span class="tc-cd"></span><span class="tc-t"></span>' : '') +
+      (timed ? '<span class="tc-key">' + (b[0] === 'skill' ? 'E' : 'Q') + '</span><span class="tc-cd"></span><span class="tc-t"></span>' : '') +
       (b[0] === 'ult' ? '<span class="tc-en"><i></i></span>' : '') +
       '</button>';
   }
@@ -101,6 +100,7 @@ function build() {
   T.hud.appendChild(T.pad);
   for (const n of T.pad.querySelectorAll('.tc-b')) { T.btn[n.dataset.tc] = n; bindButton(n); }
 
+  addPadToggle();
   addTopButtons();
   bindStick();
   bindLook(T.lookZone);
@@ -110,6 +110,26 @@ function build() {
 }
 
 // ---------------------------------------------------------------- buttons
+function addPadToggle() {
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'tc-b tc-more';
+  more.innerHTML = svg(GLYPH.more) + '<span></span>';
+  const expand = visible => {
+    T.pad.classList.toggle('tc-expanded', visible);
+    more.setAttribute('aria-expanded', String(visible));
+    more.setAttribute('aria-label', visible ? 'Hide extra controls' : 'Show attack, jump and more controls');
+    more.lastChild.textContent = visible ? 'Less' : 'More';
+  };
+  expand(false);
+  more.addEventListener('pointerdown', e => e.stopPropagation());
+  more.addEventListener('click', e => {
+    e.stopPropagation();
+    expand(!T.pad.classList.contains('tc-expanded'));
+  });
+  T.pad.append(more);
+}
+
 function bindButton(n) {
   const id = n.dataset.tc;
   const vb = VB[id];
@@ -124,7 +144,6 @@ function bindButton(n) {
     if (e.pointerType !== 'mouse') markTouch();
     if (id === 'menu') { inp('setVirtualButton', 'pause', true); return; }
     if (id === 'fly') { fly(true); return; }
-    if (id === 'trap') { trap('press'); return; }
     if (id === 'parry') { const tm = G.sys && G.sys.timing; if (tm && tm.press) tm.press(); return; }
     inp('setVirtualButton', vb, true);
   });
@@ -142,14 +161,11 @@ function finishPointer(e) {
   for (const other of T.downs.values()) if (other === n) return;
   n.classList.remove('down');
   const vb = VB[n.dataset.tc];
-  if (vb === '_trap') trap('release', e.type !== 'pointerup');
-  else if (vb === '_fly') {
+  if (vb === '_fly') {
     fly(false);
     if (e.type !== 'pointerup') flyStop();
   } else if (vb && vb[0] !== '_') inp('setVirtualButton', vb, false);
 }
-
-const trap = (what, cancelled = false) => G.sys.trapping?.[what]?.(true, cancelled);
 
 /** Fly: one press lifts off from the ground, holding it climbs. Steer with the stick, look up or down to rise or sink, Let go to drop.
     Counted in frames, not in time, so it also works on a phone that draws slowly. phase: 0 nothing, 1 jumping, 2 between, 3 wings open. */
@@ -177,24 +193,6 @@ const canFly = () => !!(G.quests && G.quests.flags);          // everybody has t
 function addTopButtons() {
   const row = T.hud.querySelector('.hud-btns');
   if (!row) return;
-  // Show building tools in place of the utility row, without moving the combat pad.
-  const more = document.createElement('button');
-  more.type = 'button'; more.className = 'hbtn tc-tools';
-  more.setAttribute('aria-label', 'Building tools');
-  more.innerHTML = svg('<path d="M4 19 15 8M10 5l4-2 7 7-3 3-7-7Z"/>');
-  const expand = visible => {
-    row.classList.toggle('tools-open', visible);
-    more.setAttribute('aria-expanded', String(visible));
-    more.setAttribute('aria-label', visible ? 'Close building tools' : 'Building tools');
-  };
-  expand(false);
-  more.onclick = () => expand(!row.classList.contains('tools-open'));
-  row.append(more);
-  window.addEventListener('pointerdown', e => {
-    if (row.classList.contains('tools-open') && !row.contains(e.target)) expand(false);
-  }, true);
-  row.addEventListener('click', e => { if (e.target.closest('.word-btn')) expand(false); });
-  on('mode:changed', () => expand(false));
   const before = row.querySelector('[data-menu="map"]');
   for (const [id, n, label] of [['emoji', 1, 'Gestures'], ['chat', 0, 'Talk']]) {
     const b = document.createElement('button');
@@ -286,7 +284,6 @@ function releaseAll() {
   for (const [, n] of T.downs) {
     n.classList.remove('down');
     const vb = VB[n.dataset.tc];
-    if (vb === '_trap') trap('release', true);
     if (vb && vb[0] !== '_') inp('setVirtualButton', vb, false);
   }
   T.downs.clear();
@@ -341,7 +338,6 @@ function frame() {
   const old = T.hud.querySelector('.tb-drop');
   T.btn.drop.classList.toggle('show', !!(old && old.classList.contains('show')));
   T.btn.fly.classList.toggle('off', !canFly());
-  T.btn.trap.classList.toggle('off', !(G.sys.trapping && G.sys.trapping.press));
   // Keep the thumb action whenever there is something to use, even if the prompt is obscured.
   // Do not hide a captured button until pointerup releases its virtual input.
   const use = T.btn.use, lock = T.btn.lock, p = G.player;

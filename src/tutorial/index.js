@@ -124,6 +124,7 @@ function model() {
 function events() {
   for (const n of EVENTS) on(n, (e) => { if (!running || !step || okT > 0 || folded || !step.on) return; safe(step.on, n, e, s, env); });
   on('game:start', (e) => {
+    if (G.sys.real) { armed = ''; paint(null); return; }
     if (running) finish(rec() && rec().state === 'on' ? 'on' : 'ended'); paint(null); back = false; msgT = 0;
     const r = rec();
     if ((e && e.isNew) || fresh) { fresh = false; G.world.tutorial = blank(); armed = 'new'; armT = 1.5; }
@@ -167,6 +168,7 @@ export function init(api) {
 }
 
 export function update(dt) {
+  if (G?.sys.real) return;
   if (!G || G.mode === 'title' || G.mode === 'boot') return;
   if (armed && !held && G.mode === 'play') { armT -= dt; if (armT <= 0) { const a = armed; armed = ''; if (a === 'new') start({ fresh: true }); else { back = true; unlock(); dirty = true; } } }
   if ((placeT -= dt) <= 0) { placeT = 0.5; place(!!(home && home.tending)); if (running && ((G.intent && G.intent.device) || 'kbm') !== device) { labels(); dirty = true; } }

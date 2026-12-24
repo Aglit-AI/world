@@ -27,7 +27,7 @@ export const WORLD_BOX = { x0: -5500, z0: -3150, x1: 6600, z1: 2250 };
 // One continuous navigable sea shared by movement, the atlas and the room server.
 export const OPEN = [WORLD_BOX];
 export const SHORES = [
-  ['windlea', -4440, -2460, 'Western grasslands beyond Quillrise.'],
+  ['windlea', -4440, -2460, 'Western grasslands around Kite Hollow.'],
   ['cloverholm', 5120, -2500, 'The high green islands of the northeast.'],
   ['farsteps', 4480, -460, 'Cross the straits between the scattered islands.'],
   ['rustwater', 5120, 180, 'Ochre hills above a copper shoreline.'],

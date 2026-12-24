@@ -16,7 +16,6 @@ import {
   WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, QUEST_OBJECTS, STRUCTURES,
 } from './data.js';
 import * as stage from './anime/env/stage.js';
-import { raise as raiseCafe } from './cafe/raise.js';
 import * as daylight from './daylight/index.js';      // the hour and weather to show: always on the way, never jumping
 import * as feet from './daylight/feet.js';
 import { advance } from './daylight/clock.js';
@@ -26,6 +25,7 @@ import * as CLIMB from './climb/index.js';
 import { YARDS, HALF as YARD, inYard } from './hours/yards.js';
 import { LIBRARY, LIBRARY_ROWS } from './rachel/who.js';
 import { raise as raiseChapel } from './chapel/raise.js';
+import { raise as raiseCafe } from './cafe/raise.js';
 import { WALLS, FENCES, HEDGES, TREES, BEDS, POSTS, STRINGS, GATES, THINGS } from './lanternrest.js';
 import { SITE as VIK, SOLIDS as VIK_SOLIDS, at as vikAt } from './vik/who.js';
 import {
@@ -947,13 +947,19 @@ const evBiome = { biome: 'meadow', prev: 'meadow' }, evLightning = { x: 0, z: 0 
 let lastPhase = null, biomeT = 0, lightningT = 10, windAng = 0.4, windMag = 0.75;
 let wxPoints = null, wxU = null, wxType = null, wxK = 0, wxRoof = false;      // wxRoof: the hero stood in a house last frame, so nothing falls round the camera
 const WX = {
-  rain:  { vx: 0, vy: -34, size: 1.0, color: '#cfe6ff', color2: '#ffffff', opacity: 0.5, sway: 0.0, shape: 0, box: [34, 26, 34], wind: 7, additive: false },
+  rain:  { vx: 0, vy: -25, size: 0.78, color: '#cfe6ff', color2: '#ffffff', opacity: 0.34, sway: 0.0, shape: 0, box: [34, 26, 34], wind: 4, additive: false },
   snow:  { vx: 0, vy: -2.4, size: 0.16, color: '#ffffff', color2: '#dff3ff', opacity: 0.92, sway: 0.7, shape: 1, box: [40, 24, 40], wind: 2.5, additive: false },
   ash:   { vx: 0, vy: -1.3, size: 0.13, color: '#6a5a5c', color2: '#ff9a4a', opacity: 0.85, sway: 0.9, shape: 2, box: [40, 24, 40], wind: 2, additive: false },
   motes: { vx: 0, vy: 0.4, size: 0.24, color: '#7af7e0', color2: '#c9a0ff', opacity: 0.8, sway: 1.3, shape: 3, box: [44, 18, 44], wind: 0.6, additive: true },
 };
 const WX_COUNT = { high: 2600, medium: 1500, low: 700 };
 
+let weatherBudget = WX_COUNT.high;
+function setParticleBudget() {
+  const strength = wxType === 'rain' ? 0.62 * (G.sys.real?.climate?.rainScale ?? 1) : 1;
+  const count = Math.ceil(weatherBudget * strength);
+  if (wxPoints && wxPoints.geometry.drawRange.count !== count) wxPoints.geometry.setDrawRange(0, count);
+}
 function buildWeatherParticles() {
   const MAXN = WX_COUNT.high;
   const pos = new Float32Array(MAXN * 3), rnd = new Float32Array(MAXN);
@@ -1031,7 +1037,10 @@ function setWeather(id) {
 function updateWeather(dt, playing) {
   const env = G.env;
   if (!WEATHER[env.weather]) env.weather = 'clear';
-  if (playing) {
+  const local = G.sys.real?.climate.weather;
+  if (local) {
+    if (env.weather !== local) setWeather(local);
+  } else if (playing) {
     env.weatherT -= dt;
     const odds = (BIOMES[env.biome] || BIOMES.meadow).weather;
     if (odds[env.weather] === undefined && env.weatherT > 8) env.weatherT = 8; // this weather does not belong here: move on soon
@@ -1049,6 +1058,7 @@ function updateWeather(dt, playing) {
 
   // particles: fade the old kind out, swap, fade the new one in
   let want = null, much = 0.004; for (const k in FALLS) if (m[k] > much) { much = m[k]; want = FALLS[k]; }
+  if (local && wxType !== want) wxK = 0;
   if (wxType !== want) {
     wxK = Math.max(0, wxK - dt * 0.25);
     if (wxK <= 0) {
@@ -1065,7 +1075,8 @@ function updateWeather(dt, playing) {
   wxPoints.visible = vis;
   if (vis) {
     const d = WX[wxType];
-    wxU.uOpacity.value = d.opacity * wxK * (wxType === 'motes' ? 0.55 + 0.45 * U.night.value : 1) * (wxRoof ? 0 : 1);
+    setParticleBudget();
+    wxU.uOpacity.value = d.opacity * wxK * (wxType === 'motes' ? (G.sys.real ? 0 : 0.55 + 0.45 * U.night.value) : 1) * (wxRoof ? 0 : 1);
     wxU.uOffset.value.x += (d.vx + env.windX * d.wind) * dt;
     wxU.uOffset.value.y += d.vy * dt;
     wxU.uOffset.value.z += env.windZ * d.wind * dt;
@@ -1074,6 +1085,7 @@ function updateWeather(dt, playing) {
   }
 
   // lightning
+  if (local && local !== 'storm') { flashT = 9; lightningT = 6; }
   flashT += dt;
   if (m.storm > 0.6 && playing) {
     lightningT -= dt;
@@ -1102,7 +1114,7 @@ function updateClock(dt) {
   const t = G.time, mode = G.mode;
   const rate = mode === 'play' || mode === 'dialogue' || mode === 'dead' ? 1 : mode === 'title' ? 0.2 : 0;
   if (!Number.isFinite(t.hours)) t.hours = 8;
-  const a = advance(t.hours, dt * rate * (t.scale || 1)); t.hours = a.h;
+  const a = G.sys.real ? G.sys.real.climate.time() : advance(t.hours, dt * rate * (t.scale || 1)); t.hours = a.h;
   if (a.days > 0) {
     if (rate === 1) { t.day = (t.day | 0) + a.days; evDay.day = t.day; emit('env:newDay', evDay); }
   }
@@ -1160,21 +1172,27 @@ function paintedWorld(dt, hours) {
   const title = G.mode === 'title' || G.mode === 'boot', home = G.sys.home, p = title ? PAINT_TITLE : home && home.tending ? home.focus : G.player.pos;   // while tending, light and shadows follow the view
   paintT -= dt;
   if (paintT <= 0) { paintT = 0.25; biomeWeights(p.x, p.z, PAINT.weights); }
-  PAINT.hours = hours; PAINT.flash = flash; PAINT.windX = G.env.windX; PAINT.windZ = G.env.windZ; PAINT.focus = p;
+  PAINT.astronomy = title ? null : G.sys.real?.sky;
+  PAINT.hours = title ? 6.15 : hours; PAINT.flash = flash; PAINT.windX = G.env.windX; PAINT.windZ = G.env.windZ; PAINT.focus = p;
   PAINT.relit = G.quests && G.quests.flags && G.quests.flags.star_relit ? 1 : 0;
   // soft contact shade under whoever stands on the ground nearby
   feet.near(p, PAINT.near, title ? null : G.player.pos, quality !== 'low');
   stage.update(dt, PAINT);
 }
 const shownHours = () => (G.env.show && G.env.show.hours !== null && G.env.show.hours !== undefined ? G.env.show.hours : G.time.hours);
-const PAINT_TITLE = { x: WORLD.titleCam.x, y: VILLAGE.groundY, z: WORLD.titleCam.z };
+const PAINT_TITLE = { ...WORLD.overlook, y: 63 };
 
 function updateSky(dt) {
-  const env = G.env, hours = daylight.hour(shownHours(), dt);      // glides when somebody turned the clock
-  sampleSky(hours);
+  const env = G.env, hours = G.sys.real ? G.time.hours : daylight.hour(shownHours(), dt);      // glides when somebody turned the clock
+  const localSky = G.sys.real?.sky;
+  sampleSky(localSky?.paintHour ?? hours);
   celestial(hours);
+  if (localSky) {
+    sunDir.fromArray(localSky.sun);
+    moonDir.fromArray(localSky.moon);
+  }
   const overcast = clamp01((1 - lightMul) / 0.42);
-  const night = sky.stars;
+  const night = localSky?.night ?? sky.stars;
   env.night = night; U.night.value = night;
   env.light = sky.light * lightMul;
   paintedWorld(dt, hours);
@@ -1994,7 +2012,7 @@ function signTexture(text, w, h) {
   });
 }
 /** Where each kind of house carries its name: [lx, y, lz out of the front wall, width, 'arm' (sticks out over the lane) | 'flat'] */
-const SIGN_AT = { library: [0, 2.82, 0.63, 2.5, 'flat'], vik: [0, 4.3, 0.35, 3.1, 'flat'], cafe: [0, 3.52, 0.5, 2.7, 'flat'], hall: [0, 4.35, 0.86, 4.4, 'flat'], inn: [1.75, 3.25, 0.1, 2.0, 'arm'], smithy: [0, 2.36, 3.05, 3.0, 'flat'], tower: [0, 3.62, 0.34, 3.4, 'flat'], watchpost: [-1.45, 2.5, 0.42, 1.7, 'flat'] };
+const SIGN_AT = { library: [0, 2.82, 0.63, 2.5, 'flat'], cafe: [0, 3.52, 0.5, 2.7, 'flat'], vik: [0, 4.3, 0.35, 3.1, 'flat'], hall: [0, 4.35, 0.86, 4.4, 'flat'], inn: [1.75, 3.25, 0.1, 2.0, 'arm'], smithy: [0, 2.36, 3.05, 3.0, 'flat'], tower: [0, 3.62, 0.34, 3.4, 'flat'], watchpost: [-1.45, 2.5, 0.42, 1.7, 'flat'] };
 function addSign(site, b, y) {
   const at = SIGN_AT[b.kind]; if (!at) return;
   const [lx, ly, out, wide, how] = at, front = b.kind === 'tower' ? b.w / 2 - 0.55 : b.kind === 'watchpost' ? (b.w - 1.4) / 2 : (b.d - 0.9) / 2, arm = how === 'arm', h = arm ? 0.5 : 0.5;
@@ -3519,7 +3537,16 @@ export function init(ctx) {
   step('first update', () => { tick(0); });
 }
 
+let earthSky = false;
 function tick(dt) {
+  // A weather fade belongs to one world only. Clear the last visible
+  // particle batch and flash on both entry and exit, including fast travel.
+  if (earthSky !== !!G.sys.real) {
+    earthSky = !!G.sys.real;
+    daylight.snap(); paintT = 0;
+    wxK = flash = 0; wxType = null;
+    flashT = 9; lightningT = 6;
+  }
   const mode = G.mode, playing = mode === 'play' || mode === 'dialogue' || mode === 'dead';
   U.time.value += dt;
   updateClock(dt);
@@ -3556,7 +3583,7 @@ export function setQuality(q) {
   step('quality', () => {
     stage.setQuality(q);
     applyVegQuality();
-    if (wxPoints) wxPoints.geometry.setDrawRange(0, WX_COUNT[q] || WX_COUNT.high);
+    weatherBudget = WX_COUNT[q] || WX_COUNT.high; setParticleBudget();
     cullT = 0;
   });
 }

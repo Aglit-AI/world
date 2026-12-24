@@ -1,7 +1,8 @@
 // Aglit World server - limitscheck.mjs:  node server/limitscheck.mjs [port]
 // No single visitor can use up the server for the others: the Creator link's tab socket, the disk for journeys (one address, one network and many at once), building too far
 // away, slow request bodies, the turns for large files, and addresses inside a Tailscale network. Short runs with the limits
-// turned down, not a load test. It uses [port] (default 8871) for a whole hosted server; the others take any free port.
+// turned down, not a load test. It uses [port] (default 8871) and the port after it for two whole hosted servers (the second believes the
+// visitor address of our own public proxy: hosted.mjs visitorOf); the others take any free port.
 // Prints one line per check and exits 1 if anything failed. Takes a few seconds.
 import http from 'node:http';
 import net from 'node:net';
@@ -15,7 +16,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { GAME } from '../src/data.js';
 import { addBuild, buildReset, BUILD } from './build.mjs';
 import { staticHandler } from './static.mjs';
-import { start, ROOM, storeLimits } from './hosted.mjs';
+import { start, ROOM, storeLimits, visitorOf } from './hosted.mjs';
+import { createHash } from 'node:crypto';
 import { addrKey } from './addr.mjs';
 import { addressKey } from './worlds.mjs';
 
@@ -161,6 +163,28 @@ async function hosted() {
   const t = performance.now(), three = (await Promise.all([0, 1, 2].map(async () => { const got = []; for (let i = 0; i < 420; i += 35) got.push(...await Promise.all(Array.from({ length: 35 }, (_, k) => ask(PORT, '/src/m' + (i + k) + '.js', '192.0.2.9')))); return got; }))).flat();
   check('three players behind one address load 420 files each', three.length === 1260 && three.every((r) => r.code === 200 && r.n > 16000), (performance.now() - t).toFixed(0) + ' ms');
   check('files from memory keep their tag and nothing else is served', (await ask(PORT, '/server/hosted.json', '192.0.2.9')).code === 404 && (await ask(PORT, '/src/', '192.0.2.9')).code === 404);
+
+  part('The visitor address our own public proxy passes on');
+  const KEY = 'k'.repeat(48), edgeKeyHash = createHash('sha256').update(KEY).digest('hex'), right = { 'X-Aglitica-Edge': KEY }, v = (i) => ({ 'X-Aglitica-Visitor': '203.0.113.' + i });
+  /** POST /save/start: one address makes six guests an hour, the seventh is refused. */
+  const begin = (port, xff, more) => new Promise((ok) => { const r = http.request({ port, host: '127.0.0.1', path: '/save/start', method: 'POST', agent: false, headers: { Origin: origin, 'Content-Type': 'application/json', 'Content-Length': 2, 'X-Forwarded-For': xff, ...more } }, (res) => { let s = ''; res.on('data', (b) => { s += b; }); res.on('end', () => ok(res.statusCode + (/203\.0\.113|kkkk/.test(s + JSON.stringify(res.headers)) ? ' echoed' : ''))); }); r.on('error', () => ok(0)); r.end('{}'); });
+  const seven = async (port, f) => { const l = []; for (let i = 1; i <= 7; i++) l.push(await begin(port, ...f(i))); return l.join(); }, SIX = '200,200,200,200,200,200', ALL = SIX + ',200', STOP = SIX + ',429';
+  /** An upgrade of the game's socket: one address holds four connections, the fifth is refused. */
+  const dial = async (port, xff, more) => { const r = raw(port, 'GET /ws HTTP/1.1\r\nHost: limits.example\r\nOrigin: ' + origin + '\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nX-Forwarded-For: ' + xff + '\r\n' + Object.entries(more).map(([k, t]) => k + ': ' + t + '\r\n').join('') + '\r\n'); await until(() => r.text.includes('\r\n')); return { r, code: r.text.slice(9, 12) }; };
+  const five = async (port, f) => { const l = []; for (let i = 1; i <= 5; i++) l.push(await dial(port, ...f(i))); const codes = l.map((d) => d.code).join(); for (const d of l) d.r.s.destroy(); await wait(150); return codes; };
+  check('without the setting the two headers count for nothing', (await seven(PORT, (i) => ['198.51.100.1', { ...right, ...v(i) }])) === STOP && (await five(PORT, (i) => ['198.51.100.2', { ...right, ...v(i) }])) === '101,101,101,101,503');
+  const root2 = folder('game2'); for (const d of ['server', 'src', 'assets']) folder('game2/' + d);
+  writeFileSync(path.join(root2, 'index.html'), '<!doctype html><title>x</title>'); writeFileSync(path.join(root2, 'server', 'hosted.json'), JSON.stringify({ origin, forwarded: true, version: 'edge', edgeKeyHash }));
+  const P2 = PORT + 1; Object.assign(process.env, { PORT: String(P2), AGLIT_DATA_DIR: folder('journeys2') }); await start(root2, attach);
+  check('with the right key each visitor counts alone, whatever address the proxy in front reports', (await seven(P2, (i) => ['198.51.100.3', { ...right, ...v(i) }])) === ALL && (await five(P2, (i) => ['198.51.100.3', { ...right, ...v(10 + i) }])) === '101,101,101,101,101');
+  check('and one visitor stays one, whichever proxy address comes with it', (await seven(P2, (i) => ['198.51.100.' + (10 + i), { ...right, ...v(30) }])) === STOP && (await five(P2, (i) => ['198.51.100.' + (20 + i), { ...right, ...v(31) }])) === '101,101,101,101,503');
+  check('a wrong key is not believed: the address of the proxy in front counts', (await seven(P2, (i) => ['198.51.100.40', { 'X-Aglitica-Edge': KEY + 'x', ...v(40 + i) }])) === STOP && (await five(P2, (i) => ['198.51.100.41', { 'X-Aglitica-Edge': 'K'.repeat(48), ...v(50 + i) }])) === '101,101,101,101,503');
+  check('nor is a missing key, an empty one or the hash itself', (await seven(P2, (i) => ['198.51.100.42', v(60 + i)])) === STOP && (await seven(P2, (i) => ['198.51.100.43', { 'X-Aglitica-Edge': '', ...v(70 + i) }])) === STOP && (await seven(P2, (i) => ['198.51.100.44', { 'X-Aglitica-Edge': edgeKeyHash, ...v(80 + i) }])) === STOP);
+  const none = [await begin(P2, '198.51.100.50', right), await begin(P2, '198.51.100.50', { ...right, 'X-Aglitica-Visitor': 'not an address' }), await begin(P2, '198.51.100.50', { ...right, 'X-Aglitica-Visitor': '203.0.113.90, 203.0.113.91' }), (await dial(P2, '198.51.100.50', right)).code, (await dial(P2, '198.51.100.50', { ...right, 'X-Aglitica-Visitor': '' })).code];
+  check('with the right key and no visitor address, nobody is let in under the proxy\'s name', none.join() === '400,400,400,400,400', none.join());
+  check('an IPv6 visitor counts by its network, as everywhere', (await five(P2, (i) => ['198.51.100.51', { ...right, 'X-Aglitica-Visitor': '2001:db8:1:2::' + i }])) === '101,101,101,101,503');
+  const bad = (cfg) => { try { visitorOf(cfg); return false; } catch { return true; } };
+  check('a setting that is not a hash, or stands without the proxy\'s address, stops the start', [{ edgeKeyHash: KEY, forwarded: true }, { edgeKeyHash: edgeKeyHash.toUpperCase(), forwarded: true }, { edgeKeyHash: '', forwarded: true }, { edgeKeyHash: 5, forwarded: true }, { edgeKeyHash }].every(bad) && !bad({ edgeKeyHash, forwarded: true }) && !bad({}));
 }
 
 async function files() {

@@ -1,9 +1,7 @@
 // =============================================================================
 // Aglitica: earth/plots.js — whole lands that another folder shapes and brings along: a box of the map with its own ground, shore, gate and
 // places. Browser and server read this, so it is plain data and pure functions. How to make one: WORLD.md, "Plots".
-// A land joins the world with two lines here: its import, and its name in the list. Until then the fog stands over its box.
 // =============================================================================
-import { QUILLRISE } from './quillrise/plot.js';
 // The central courts and approaches are flat so the shared solver, boss fights
 // and vehicles agree. Only the outlying ridge and the coast vary by realm.
 const specs = [
@@ -20,7 +18,7 @@ const specs = [
   ['galaxy','Galaxy Mecha World',-3400,1080,'The Last Hangar','A court of sleeping machines at the far end of the galaxy.',
     ['#494265','#221b46'],['#83ffeb','#2088ad'],['#645388','#27244c']],
 ];
-// The five gates double as market squares. Keep all of this on the
+// The gates double as market squares. Keep all of this on the
 // shared terrain side so riders and remote players stand at the same height.
 const villages = {
   volcano: ['Glassworks', 'emberroot', 'comb', 'forge'],
@@ -64,9 +62,7 @@ function realm([id,name,x,z,arena,line,ground,path,cliff]) {
     load:async()=> (await import('./realms.js')).createRealm(),
   };
 }
-const LIST = [QUILLRISE,...specs.map(realm)];
-
-export const PLOTS = LIST;
+export const PLOTS = specs.map(realm);
 const PAD = 60, CALM = 70;                         // clear sea round the box; wild ground sinks away this far outside it
 /** Clear sea round a plot, and the strait that joins it to the rest, if it has one. */
 export const boxesOf = (p) => [{ x0: p.x + p.u0 - PAD, z0: p.z + p.v0 - PAD, x1: p.x + p.u1 + PAD, z1: p.z + p.v1 + PAD }, ...(p.strait ? [p.strait] : [])];

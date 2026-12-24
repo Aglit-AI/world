@@ -2287,7 +2287,7 @@ function altitude(b, dt) {
 // -----------------------------------------------------------------------------
 const live = new Set();
 let scene = null;
-export function init(ctx) { if (ctx && ctx.scene) scene = ctx.scene; wake0(); }
+export function init(ctx) { if (ctx && ctx.scene) scene = ctx.scene; }
 const stageOf = () => scene || (G.three && G.three.scene) || G.scene || null;
 /** Build the geometry of one beast ahead of time. */
 export function prewarm(beastId) { if (BEASTS[beastId]) modelOf(beastId, false); }
@@ -2476,25 +2476,27 @@ function stepBeam(b, dt) {
 }
 
 // -----------------------------------------------------------------------------
-// 11. VOICES: a small synth of its own. Without an AudioContext every call is a no-op.
-// -----------------------------------------------------------------------------
-const AC = typeof window !== 'undefined' ? window.AudioContext || window.webkitAudioContext : null;
-let ac = null, bus = null, noise = null, playing = 0, woke = false;
-function wake0() {
-  if (woke || !AC || typeof window.addEventListener !== 'function') return; woke = true;
-  const up = () => { try { if (!ac) { ac = new AC(); const c = ac.createDynamicsCompressor(); c.threshold.value = -16; c.ratio.value = 5; bus = ac.createGain(); bus.connect(c); c.connect(ac.destination); noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noise.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = l * 0.6 + (Math.random() * 2 - 1) * 0.4; d[i] = l * 1.6; } } if (ac.state === 'suspended') ac.resume().catch(() => {}); } catch (err) { ac = null; } };
-  window.addEventListener('pointerdown', up, { passive: true }); window.addEventListener('keydown', up, { passive: true });
+// 11. VOICES: share the main output, limiter and suspension clock.
+let ac = null, bus = null, noise = null, playing = 0;
+function attachVoiceBus() {
+  const mixer = G.sys.audio?.sfxOut?.();
+  if (!mixer) return;
+  ac = mixer.ac;
+  const c = ac.createDynamicsCompressor();
+  c.threshold.value = -16; c.ratio.value = 5;
+  bus = ac.createGain(); bus.connect(c); c.connect(mixer.out);
+  noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noise.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = l * 0.6 + (Math.random() * 2 - 1) * 0.4; d[i] = l * 1.6; }
 }
 const _voices = new Map();                                       // beast -> gain nodes still sounding
 /** A gain node with attack / decay at the right loudness for a spot in the world, or null when nobody would hear it. */
 function strip(b, x, z, vol, at, hold, rel) {
   if (!ac || !bus || ac.state !== 'running' || playing > 26) return null;
   const s = G.settings || EMPTY, v = (s.master === undefined ? 1 : s.master) * (s.sfx === undefined ? 1 : s.sfx), p = G.player.pos, d = hypot(p.x - x, p.z - z), k = clamp01(1 - d / 90); if (!(v > 0) || k <= 0) return null;
-  const g = ac.createGain(), t = ac.currentTime, a = max(0.0002, vol * v * k * k); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(a, t + at); g.gain.setValueAtTime(a, t + at + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + at + hold + rel);
+  const g = ac.createGain(), t = ac.currentTime, a = max(0.0002, vol * k * k); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(a, t + at); g.gain.setValueAtTime(a, t + at + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + at + hold + rel);
   if (ac.createStereoPanner) { const q = ac.createStereoPanner(), c = G.cam ? G.cam.yaw || 0 : 0; q.pan.value = clamp(sin(angleDelta(c, atan2(x - p.x, z - p.z))) * -0.6 * clamp01(d / 6), -0.7, 0.7); g.connect(q); q.connect(bus); } else g.connect(bus);
   playing++; let l = _voices.get(b); if (!l) _voices.set(b, l = new Set()); l.add(g); g._end = at + hold + rel; return g;
 }
-function closes(b, g, node) { node.onended = () => { playing--; const l = _voices.get(b); if (l) l.delete(g); try { g.disconnect(); } catch (e) { /* gone */ } }; }
+function closes(b, g, node) { node.onended = () => { playing--; const l = _voices.get(b); if (l) { l.delete(g); if (!l.size) _voices.delete(b); } try { g.disconnect(); } catch (e) { /* gone */ } }; }
 function hush(b) { const l = _voices.get(b); if (l && ac) for (const g of l) { try { g.gain.cancelScheduledValues(ac.currentTime); g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.05); } catch (e) { /* gone */ } } _voices.delete(b); }
 function filt(type, f, q) { const n = ac.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q || 0.7; return n; }
 function hiss(b, g, f0, f1, dur, q, type = 'bandpass') { const s = ac.createBufferSource(), f = filt(type, f0, q), t = ac.currentTime; s.buffer = noise; s.loop = true; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(max(20, f1), t + dur); s.connect(f); f.connect(g); s.start(t, Math.random()); s.stop(t + g._end + 0.05); closes(b, g, s); return s; }
@@ -2518,7 +2520,9 @@ function call(b, x, z, vol, len, k = 1) {
 }
 const last = {};
 function sound(b, kind, x, z, vol = 1, dur = 0) {
-  if (!ac) return; const now = ac.currentTime, big = clamp(b.data.radius / 2.2, 0.7, 1.5); if (last[kind] && now - last[kind] < 0.045) return; last[kind] = now;
+  if (!ac) attachVoiceBus();
+  if (!ac || ac.state !== 'running') return;
+  const now = ac.currentTime, big = clamp(b.data.radius / 2.2, 0.7, 1.5); if (last[kind] && now - last[kind] < 0.045) return; last[kind] = now;
   const V = b.data.voice, glassy = V.shape === 'glass' || V.shape === 'shimmer'; let g;
   switch (kind) {
     case 'roar': call(b, x, z, 1.15, V.len); break;
