@@ -255,6 +255,51 @@ MONSTERS.creatorlucas = {
   weak:{part:'blue armor',when:'low',text:'Three hammer blows or one perfect parry bring him to his knees.'},
   mats:['mon_watchbat','mon_royal','mon_clock_spring'].map(id=>({...LOOT_ITEMS[id],n:2})),
 };
+// The second and third signatures unlock at 65% and 30%. One shared set of
+// attack shapes keeps parry windows and danger markers consistent across lands.
+const blows = {
+  sweep:['melee','arc',9,1,.24,1,1.08,'a wide fan opens in front'],
+  rush:['lunge','line',21,1.3,.68,1.55,1.26,'a lane lights up along its charge'],
+  quake:['ring','ring',14,1.55,.3,1.45,1.25,'jump as the circle fills'],
+  wheel:['spin','circle',10,1.32,.6,1.2,1.11,'step outside its reach'],
+  blast:['beam','line',31,1.46,.34,1.3,1.33,'step sideways across the beam'],
+  storm:['rain','rain',26,1.72,.25,1.4,1.19,'run clear of the marked impacts'],
+  dive:['swoop','target',23,1.18,1.16,1.8,1.42,'leave the landing mark and shoot with a bow in flight'],
+  orb:['lob','target',24,1.06,.23,1.2,1,'the target glows underfoot'],
+};
+function giant(id,name,title,x,z,level,hp,speed,element,loot,pattern,signatures,look,habit) {
+  const moves={};
+  for (const key of pattern) {
+    const [kind,shape,range,windup,active,recover,dmg,tell]=blows[key];
+    moves[key]={kind,shape,range,windup,active,recover,dmg,tell};
+  }
+  const part=id==='mammoth'?'brow jewel':'chest gem';
+  MONSTERS[id]={
+    id,name,title,element,home:{x,z,r:34},region:'peak',big:true,boss:true,count:1,night:false,rival:null,danger:level,
+    stats:{hp,atk:level*3+39,def:level*2+17,poise:level*17,radius:2.55,height:id==='megalodon'?5:9,speed},
+    habits:{day:habit,dusk:'patrols its arena',night:'sleeps beside its nest'},warn:'its '+part+' pulses',
+    look:look+(moves.dive?' Use a bow in flight or strike after it lands.':''),
+    moves,signatures:signatures.map((label,i)=>[pattern[i+2],label]),
+    weak:{part,when:'low',text:'the '+part+' as it recovers or staggers'},
+    mats:MONSTERS[loot].mats.map(m=>({...m,n:m.rarity>=4?1:3})),
+  };
+}
+giant('basaltgolem','Basalt Golem','Heart of Rustwater',4960,140,30,12800,3.7,'ember','kilnhorn',
+  ['sweep','orb','quake','rush'],['Fault Line','Landslide'],'Jump the tremor, then step sideways as its fists fall.','piles up stones');
+giant('mammoth','Mammoth','Windlea’s Last Herd',-4580,-2400,29,11200,4.7,'none','haybellow',
+  ['sweep','rush','wheel','quake'],['Ivory Carousel','Thunderstep'],'Stay clear of the tusks. A long charge leaves its brow exposed.','combs the grass with its tusks');
+giant('reaper','Grim Reaper','Harvester of Cinders',1580,1960,34,12500,6,'none','gloomlily',
+  ['rush','sweep','wheel','storm'],['Black Harvest','Graveyard Shift'],'Step beyond the scythe, then weave through falling tombstones.','counts the lost');
+giant('lich','Lich','Crown of Cloverholm',5120,-2350,32,10900,4.3,'rime','christcrane',
+  ['orb','wheel','storm','blast'],['Burial Rites','Winter Edict'],'Keep moving between spells. The final beam leaves a narrow path to the chest.','reads the names on its crown');
+giant('pyredrake','Pyredrake','Caldera Sovereign',-4300,-700,33,13000,5.3,'ember','kilnhorn',
+  ['sweep','dive','blast','storm'],['Furnace Breath','Molten Sky'],'Evade the flame lane and watch for falling lava.','warms its wings over the vents');
+giant('megalodon','Megalodon','Terror of the Reef',-3400,-290,33,12300,6.4,'none','mossmantle',
+  ['rush','sweep','quake','wheel'],['Breaker','Maelstrom'],'The shark swims through the air pocket. Jump the breaker and avoid its tail.','circles the pearl');
+giant('stormcoil','Stormcoil','Thunder in the Void',-4200,300,35,13200,5.8,'volt','dondolo',
+  ['blast','sweep','storm','dive'],['Starfall','Lightning Rod'],'Dodge the lightning lane and leave the marked ground.','chases sparks between craters');
+giant('rimewing','Rimewing','The Frozen Updraft',-5000,1300,36,14100,5.5,'rime','cragwhistle',
+  ['dive','wheel','quake','blast'],['Glacial Wake','Whiteout'],'Jump the ice wave, then sidestep the frost beam.','listens to the cloud harp');
 export const MONSTER_IDS = Object.keys(MONSTERS);
 
 /** Every material any monster leaves, by id: { ...mat, monster }. */

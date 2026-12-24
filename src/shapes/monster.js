@@ -14,6 +14,7 @@ export function make(kind, choice, scene) {
       r.creatorPose({dt,time:clock+=dt,phase:flying?2:0,armored:flying,down:st.state==='dead',windup:0});
       if (!flying) for (const arm of r.arms) arm.rotation.x-=st.act?1.4*Math.sin(Math.PI*st.act.u):0;
     }
+    if (r.dragonPose) r.dragonPose({dt,time:clock+=dt,phase:st.fight?1:0,down:st.state==='dead',windup:st.act ? Math.sin(Math.PI*st.act.u) : 0});
     if (r.bat) {
       const a = st.act, lift = a ? Math.sin(Math.PI * Math.min(1, a.u)) : 0;
       r.arms[0].rotation.x = -0.12 - 1.6 * lift;

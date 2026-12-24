@@ -67,7 +67,7 @@ export const HUNT_FORMS = Object.freeze({
 });
 
 export const SHAPE_IDS = Object.freeze([
-  'brianton', 'sahur', 'christcrane', 'creatorlucas', 'nightflute', 'ashhorn', 'gloomlily', 'dondolo', 'bongobun', 'teapotato', 'flapjacktopus',
+  'brianton', 'sahur', 'christcrane', 'creatorlucas', 'basaltgolem', 'pyredrake', 'rimewing', 'stormcoil', 'mammoth', 'megalodon', 'reaper', 'lich', 'nightflute', 'ashhorn', 'gloomlily', 'dondolo', 'bongobun', 'teapotato', 'flapjacktopus',
   'bramblemaw', 'noctyra', 'wyndlass', 'umbral_warden', 'sebowl', 'bellmother', 'choirhen', 'treelliot',
   'veyrhowl', 'slime', 'kevin', 'tong', 'shivmel', 'kellers', 'somfong', 'shijade', 'angus', 'kaya', 'toro', 'ellie', 'mudgulp', 'kilnwallow',
   'haybellow', 'kilnhorn', 'cragwhistle', 'mossmantle', 'thistlehop', 'conebrisk', 'wickfrog', 'cinderpip',

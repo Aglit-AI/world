@@ -53,6 +53,18 @@ export const KINDS = [
   monster('creatorlucas','Lucas · Creator Mecha','A Challenge from the Creator · Galaxy Mecha World',
     { boss:true, scale:0.19, tall:1.92, r:0.48, cam:0.72, gait:'heavy', accent:'#5ccfff' },
     ['butt','stamp','spin','kick'],'stamp','charge','bellow',0.7),
+  ...[
+    ['basaltgolem','Basalt Golem','Molten stone','#ffad57','heavy'],
+    ['pyredrake','Pyredrake','Fire dragon','#ff6941','trot'],
+    ['rimewing','Rimewing','Ice dragon','#74eeff','trot'],
+    ['stormcoil','Stormcoil','Lightning dragon','#ffe862','trot'],
+    ['mammoth','Mammoth','Tusked colossus','#bf8d6e','heavy'],
+    ['megalodon','Megalodon','Ancient shark','#86c3e1','slide'],
+    ['reaper','Grim Reaper','Spectral harvester','#7dffc7','slide'],
+    ['lich','Lich','Crowned sorcerer','#75e5ff','slide'],
+  ].map(([id,name,line,accent,gait])=>monster(id,name,line,
+    {boss:true,scale:id==='megalodon' ? .23 : .21,tall:id==='megalodon'?1.54:1.92,r:.62,cam:.81,gait,accent},
+    gait==='trot'?['chomp','tail','flap','stamp']:['butt','spin','kick','stamp'],'spin','charge','bellow',.68)),
   ...[['nightflute','Nightfall Piper','cragwhistle',0.32],['ashhorn','Ashhorn','kilnhorn',0.44],['gloomlily','Gloomlily','mossmantle',0.44]]
     .map(([id,name,base,scale]) => monster(id,name,id==='nightflute'?'Giant of Northhem':'Giant of Southhem',
       {base,boss:true,scale,tall:1.96,r:0.77,cam:0.75,gait:'heavy'},['stamp','butt','spin','kick'],'charge','spin','bellow',0.7)),
