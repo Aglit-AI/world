@@ -51,7 +51,13 @@ export function addCraft(SAY) {
     const cost = costOf(m.w, id, design);
     if (!cost) return answer({ no: 'none' });
     if (m.k === 'made') { if (m.w === 'weapon') b.wear.delete(id); return answer({ k: 'made', l: cost }); }
-    if (m.k === 'broke') { if (m.w === 'weapon') b.wear.delete(id); return answer({ k: 'broke', l: refundOf(cost) }); }
+    if (m.k === 'broke') {
+      if (m.w === 'weapon') {
+        b.wear.delete(id);
+        if (!isStarter(id) && p.prof?.heroes[p.hero]?.made?.[0] === id) p.brokenWeapon = { id, until: now + 1500 };
+      }
+      return answer({ k: 'broke', l: refundOf(cost) });
+    }
     if (now - b.hitAt < QUIET) return answer({ no: 'fight' });
     if (!nearFire(p.x, p.z)) return answer({ no: 'far' });
     const l = repairOf(cost, Math.max((m.v || 0) / 1000, m.w === 'weapon' ? b.wear.get(id) || 0 : 0, 0.01));

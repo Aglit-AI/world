@@ -1,3 +1,4 @@
+import { atWaypoint } from '../src/loadout.js';
 import { installEdits, editsWelcome } from './edits.mjs';
 // Aglit World server — rooms.mjs
 // Rooms, seats, monsters and every rule about who may say what. Transport-free: it talks to Peer objects (ws.mjs) and
@@ -665,6 +666,7 @@ SAY.back = (link, _p, _r, m, now) => {
   p.name = link.hub.publicName(link, m.name || p.name.split('#')[0], p);
   if (m.open !== undefined) p.open = readOpen(m.open);
   if (m.need !== undefined) p.need = readNeed(m.need, p);
+  p.awaitingLoadout = false; p.brokenWeapon = null;
   p.stateAt = -1e9;
   for (const b of [p.run, p.up, p.down]) b.credit(now - p.movedAt - MOVE.hold * 1000);     // the hero went on walking while the line was down
   p.movedAt = now;
@@ -678,11 +680,30 @@ function confirm(p, r) { if (p.owed.length && isInt(r, 1, 2 ** 31)) p.owed = p.o
 function slowDown(link, text) { link.trouble(5, 'rate'); if (link.peer.open) link.no('rate', text); }
 SAY.leave = (link) => link.peer.close(1000, 'Goodbye');
 
+// A profile also carries normal progression and quest state. Only a new hero
+// or weapon needs a waypoint. A worn weapon can fall back to the starter.
+function requiresWaypoint(p, prof, now) {
+  return prof.heroes.some((next, i) => {
+    const old = p.prof.heroes[i];
+    if (!old || !next) return old !== next;
+    if (old.made?.[0] === next.made?.[0] && old.equippedType === next.equippedType) return false;
+    const broke = p.brokenWeapon;
+    return !(broke && now <= broke.until && old.made?.[0] === broke.id && next.weapon === data.HEROES[HEROES_NET[i]].startWeapon);
+  });
+}
 SAY.prof = (link, p, room, m, now) => {
   if (!p.profB.take(1, now)) return link.trouble(1, 'prof rate');
   const prof = readProfile(m.prof);
   if (!prof) return bad(link, 'profile');
+  // Small allowance for the wire's position quantization. The client sends its
+  // current position immediately before changing, on this same ordered socket.
+  if (requiresWaypoint(p, prof, now) && (p.dead || (p.flags & PF.COMBAT) || !atWaypoint(p, 5.1))) {
+    p.awaitingLoadout = true;
+    return link.no('loadout', 'Visit a waypoint out of combat to sync your weapon and character.');
+  }
+  p.awaitingLoadout = false; p.brokenWeapon = null;
   p.prof = prof;
+  if (!prof.heroes[p.hero]) p.hero = prof.heroes.findIndex(Boolean);
   if (m.open !== undefined) p.open = readOpen(m.open);
   if (m.need !== undefined) p.need = readNeed(m.need, p);
   return room.cast({ t: 'prof', p: p.slot, l: p.look() }, p);
@@ -1057,6 +1078,9 @@ function onState(link, p, room, u8, now) {
   if (!s) return bad(link, 'state');
   const silent = now - p.stateAt > SIM_SILENT;
   p.stateAt = now; p.seq = s.seq;
+  // A rejected profile must not freeze movement. Keep the last approved hero
+  // until the player has walked back to a waypoint and the profile syncs.
+  if (!p.prof.heroes[s.hero] && p.awaitingLoadout) s.hero = p.hero;
   if (!p.prof.heroes[s.hero]) return link.trouble(1, 'state hero');
   p.yaw = s.yaw; p.speed = s.speed; p.state = s.state; p.hero = s.hero; p.hp = s.hp; p.flags = s.flags & 127;
   if (p.dead || !(p.flags & PF.LIFT)) p.liftAt = 0; else if (!p.liftAt) p.liftAt = now;

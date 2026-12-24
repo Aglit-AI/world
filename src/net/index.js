@@ -1,3 +1,5 @@
+import { loadoutLock } from '../loadout.js';
+let retryLoadout = false;
 import { receive as editRules } from './editors.js';
 // =============================================================================
 // Aglit World — net/index.js
@@ -74,7 +76,14 @@ export function init(c) {
   on('player:teleport', teleported);
   on('game:start', started);
   on('mode:changed', () => { if (waitPlay && playing()) started(); });
-  on('party:changed', () => { if (joined) tellGear(); profT = 0; }); on('equip:changed', () => { profT = 0; });
+  // Send the last position under the old hero, then the new profile before
+  // any movement away from the waypoint. Both use the same ordered socket.
+  on('party:changing', () => { if (joined) sendState(false); });
+  on('party:changed', () => { if (joined) tellGear(); profT = 0; });
+  on('equip:changed', e => {
+    if (joined && e?.weapon && e.heroId === G.player.heroId) { sendState(false); tellGear(); }
+    profT = 0;
+  });
   document.addEventListener('visibilitychange', () => { if (joined && document.hidden) sendState(true); });
   setInterval(() => { if (joined && performance.now() - lastSent > 600) sendState(document.hidden); }, 500);   // frames stop in a hidden tab, the seat must not
   // the game may already be running when this file arrives
@@ -193,7 +202,7 @@ function welcome(m) {
   joined = true; returning = ''; auto = false; told = false; lostSaid = false; autoWait = FIRST_WAIT; clearTimeout(autoT);
   if (m.channel !== undefined) keepChoice('world',m.channel);
   world = m.world === 1 || m.world === true; ticket = typeof m.ticket === 'string' ? m.ticket.slice(0, 32) : '';
-  host = m.host === undefined ? -1 : m.host; sandbox = !!m.sandbox; profSig = ''; profT = 0.2;
+  host = m.host === undefined ? -1 : m.host; sandbox = !!m.sandbox; retryLoadout = false; profSig = ''; profT = 0.2;
   heroes.clear(); mates.clear(); if (!again) hides.clear();
   for (const c of m.players) if (c.p !== m.you) { const f = heroes.add(c); if (c.f) mates.add(c.p); f.hidden = hidden(c.p); } else myName = c.n;
   if (myName.endsWith('#TRAV')) {
@@ -260,7 +269,12 @@ const HEAR = {
   play(m) { emit('net:play', m); },                    // Merry Mead games: src/play/
   visit(m) { emit('net:visit', m); },                  // guests at home: src/visit/
   bldmap: toBuild, bldset: toBuild, bldwho: toBuild, bldno: toBuild, bldsteps: toBuild,
-  no(m) { if (m.code === 'call') emit('toast', { text: m.m, kind: 'warn' }); else if (m.code === 'chat') panel.chatFailed(m.m); else if (m.code === 'phrase') panel.line(m.m); else panel.said(m.m, m.code); },
+  no(m) {
+    if (m.code === 'loadout') {
+      retryLoadout = true; profSig = ''; profT = 1;
+      emit('toast', { text: m.m, kind: 'warn' }); return;
+    }
+    if (m.code === 'call') emit('toast', { text: m.m, kind: 'warn' }); else if (m.code === 'chat') panel.chatFailed(m.m); else if (m.code === 'phrase') panel.line(m.m); else panel.said(m.m, m.code); },
 };
 function message(m) {
   const fn = Object.hasOwn(HEAR, m.t) ? HEAR[m.t] : null;
@@ -346,10 +360,11 @@ function sendState(away) {
     flags, hp: rec ? Math.max(0, Math.min(1, rec.hp / Math.max(1, heroStats(p.heroId).maxHp))) : 1, enemies: away || home ? [] : mobs.rows(now) }));
 }
 function tellGear() {
+  if (retryLoadout && loadoutLock()) return;
   const l = prof(), o = open(), n = need(), sig = JSON.stringify([l, o, n]);
   if (sig === profSig) return;
   if (profSig === '' && link.status !== 'on') return;
-  if (link.send({ t: 'prof', prof: l, open: o, need: n })) profSig = sig;
+  if (link.send({ t: 'prof', prof: l, open: o, need: n })) { profSig = sig; retryLoadout = false; }
 }
 
 // ---- every frame (main.js) ---------------------------------------------------------------------------------------------------------
