@@ -30,6 +30,26 @@ const area=r=>r.reduce((s,[x,z],i)=>s+x*r[(i+1)%r.length][1]-z*r[(i+1)%r.length]
 function* footprints(cells){
   for(const part of cells.values())yield* part.houses;
 }
+// Late outlines only need these indexes. Do not keep the full tile decoder,
+// road network and temporary vegetation and drawing lists in their closure.
+function parcelMatcher(parcels,courts,inside,x0,z0,span){
+  return function applyParcels(groups){
+    for(const [k,{houses}] of groups)for(const {paths,info} of parcels.get(k)||[]){
+      for(const h of houses){
+        if(h.size<160||h.kind&&h.kind!=='school'||h.x<x0||h.z<z0||h.x>=x0+span||h.z>=z0+span)continue;
+        let within=false;
+        for(const ring of paths)if(inside(h.x,h.z,ring))within=!within;
+        if(!within)continue;
+        if(!h.kind)Object.assign(h,{kind:info.kind,style:info.style});
+        if(h.kind!=='school')continue;
+        if(h.rim.length>1||courts.some(([,x,z])=>Math.hypot(h.x-x,h.z-z)<225))h.quad=true;
+        if(h.unknown&&h.height===5&&h.size>=440&&!h.levels){
+          h.height=h.size>1400?12:8.4;h.levels=h.size>1400?3:2;
+        }
+      }
+    }
+  };
+}
 function parse(buf,x0,z0,span,inside){
   const cover=coverBuilder(x0,z0,span),network=streetNetwork();
   const cells=new Map(),hidden=[],names=[],features=[],landmarks=[],stations=[],tracks=[];
@@ -298,22 +318,7 @@ function parse(buf,x0,z0,span,inside){
       parcels.get(k).push({paths,info});
     }
   }
-  function applyParcels(groups){
-    for(const [k,{houses}] of groups)for(const {paths,info} of parcels.get(k)||[]){
-      for(const h of houses){
-        if(h.size<160||h.kind&&h.kind!=='school'||!owns(h.x,h.z))continue;
-        let within=false;
-        for(const ring of paths)if(inside(h.x,h.z,ring))within=!within;
-        if(!within)continue;
-        if(!h.kind)Object.assign(h,{kind:info.kind,style:info.style});
-        if(h.kind!=='school')continue;
-        if(h.rim.length>1||courts.some(([,x,z])=>Math.hypot(h.x-x,h.z-z)<225))h.quad=true;
-        if(h.unknown&&h.height===5&&h.size>=440&&!h.levels){
-          h.height=h.size>1400?12:8.4;h.levels=h.size>1400?3:2;
-        }
-      }
-    }
-  }
+  const applyParcels=parcelMatcher(parcels,courts,inside,x0,z0,span);
   applyParcels(cells);
   structuralParts(cells,inside);
   infill({cells,places,names,at,owns,campus,x0,z0,span,clearings,routes,vegetation});

@@ -236,16 +236,16 @@ async function dressFolk(sk) {
 // =============================================================================
 const CELL = [[/costume/, 0, 0, 2048, 1024], [/Body/, 0, 1024, 1024, 1024], [/Tops|Bottoms/, 1024, 1024, 512, 512], [/HAIR_01/, 1536, 1024, 512, 512], [/HairBack/, 1024, 1536, 512, 512], [/Shoes/, 1536, 1536, 256, 256], [/HAIR_02/, 1792, 1536, 256, 256], [/HAIR|CLOTH/, 1536, 1792, 256, 256]];
 function bake(sk, near = 0.021, cells = CELL) {
-  // Keep the same UV layout and full-size cell metadata used for stand colours.
-  // A pair of 1024/512 canvases takes 5 MiB instead of 20 MiB per villager.
-  const factor = compactGraphics ? 0.5 : 1;
+  // The two campus costume sheets use 5 MiB per student. Keep the face,
+  // playable outfits, UV layout and stand-in colour coordinates unchanged.
+  const factor = compactGraphics || (sk.h.model?.campus && !sk.h.playable) ? 0.5 : 1;
   const A = 2048 * factor, cv = document.createElement('canvas'), sv = document.createElement('canvas'), tmp = document.createElement('canvas'); cv.width = cv.height = A; sv.width = sv.height = A / 2; const c = cv.getContext('2d'), s = sv.getContext('2d'), t = tmp.getContext('2d');
   c.fillStyle = s.fillStyle = '#8a7f98'; c.fillRect(0, 0, A, A); s.fillRect(0, 0, A, A); c.clearRect(0, A / 2, A, A / 2);
   const parts = [], used = new Set(); sk.group.updateMatrixWorld(true);
   for (const k in sk.materials) { const e = sk.materials[k]; if (!e.mats[0].visible || /Face|Eye/.test(k) || !e.mesh.isSkinnedMesh || (e.mesh.geometry.morphAttributes.position || []).length) continue; const cell = cells.find(([q], i) => !used.has(i) && q.test(k) && used.add(i)); if (!cell) throw new Error('no cell for ' + k); parts.push({ k, e, cell }); } sk.cells = parts.map(({ k, cell }) => ({ k, cell }));
   const bones = [], inv = [], index = new Map(), PT = [], P = [], N = [], U = [], SI = [], SW = [], lined = [], plain = [], v = V(0, 0, 0), M = new THREE.Matrix4(), nm = new THREE.Matrix3();
   for (const { e, cell: original } of parts) {
-    const cell = compactGraphics ? original.map((v, i) => i ? v * factor : v) : original;
+    const cell = factor < 1 ? original.map((v, i) => i ? v * factor : v) : original;
     const g = e.mesh.geometry, main = e.mats.find((q) => !q.isOutline), uv = g.attributes.uv, [, cx, cy, cw, ch] = cell, I = g.index.array, n0 = g.groups.length ? g.groups[0].count : I.length, n1 = g.groups.length > 1 ? g.groups[1].count : 0; let um = 1, vm = 1;
     for (let i = 0; i < n0; i++) { um = Math.max(um, uv.getX(I[i])); vm = Math.max(vm, uv.getY(I[i])); }
     const im = main.map.image, w = Math.max(1, Math.round(cw / um)), h = Math.max(1, Math.round(ch / vm)); tmp.width = cw; tmp.height = ch; for (let x = 0; x < cw; x += w) for (let y = 0; y < ch; y += h) t.drawImage(im, x, y, w, h);
@@ -310,18 +310,16 @@ const _f = new THREE.Frustum(), _m = new THREE.Matrix4(), _s = new THREE.Sphere(
 function inView(h) { const c = G.three.camera, p = h.root.position; if (!c) return true; _s.center.set(p.x, p.y + 1, p.z); _s.radius = 2.6; return _f.setFromProjectionMatrix(_m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)).intersectsSphere(_s); }
 /** Everybody near who has no body yet gets in line, also while the title is up. */
 function callIn() {
-  if (G.mode === 'boot' || document.hidden) return;
+  if (G.mode === 'boot' || document.hidden || (G.sys.real && G.mode === 'menu' && G.menu === 'map')) return;
   const picking = compactGraphics && G.mode === 'title' && !document.body.classList.contains('op-on');
   if (!picking) prepareStands();
   if (!picking && (compactGraphics || G.sys.real)) {
     // Cap ordinary detailed NPCs. Prefer existing outfits near the cutoff
     // so walking past a crowd doesn't keep rebuilding the same two people.
-    // Campus students move across the district. Bound the number of full
-    // atlases on desktop too, without affecting the usual story characters.
+    // Students and residents share the same limit in the real world.
     const ranked = [], enter = compactGraphics ? 19 : 32, leave = enter + 12;
     for (const h of people) {
       if (!h.root.parent || h.playable || h.must || (G.dialogue?.active && h.who === G.dialogue.npcId)) continue;
-      if (!compactGraphics && !h.model.campus) continue;
       const d = h.distance();
       h.detailed = false;
       if (d < (h.skin ? leave : enter)) ranked.push({ h, score: d - (h.skin ? 5 : 0) });
@@ -330,7 +328,7 @@ function callIn() {
     for (const { h } of ranked.slice(0, compactGraphics ? 5 : 9)) h.detailed = true;
     for (const h of people) {
       if (!h.root.parent || h.playable || h.must || (G.dialogue?.active && h.who === G.dialogue.npcId) || h.detailed || !h.skin?.releaseBaked) continue;
-      if (compactGraphics || h.model.campus) h.retire();
+      h.retire();
     }
   }
   for (const h of people) if (!h.root.parent) { people.delete(h); drop(h); } else if (!h.skin && (!picking || h.playable)) h.wants();
@@ -367,7 +365,7 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
     giveStand(h, h.standLook);
   };
   const range = () => {
-    if (h.playable || priority() || (!compactGraphics && !model.campus)) return 70;
+    if (h.playable || priority() || (!compactGraphics && !G.sys.real && !model.campus)) return 70;
     return h.detailed ? (compactGraphics ? 19 : 32) : 0;
   };
   h.releaseVillager = () => {
@@ -377,7 +375,7 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
     h.skin?.releaseBaked?.();
   };
   h.order = () => {
-    if (h.skin || !h.root.parent) return null;
+    if (h.skin || !h.root.parent || (G.sys.real && G.mode === 'menu' && G.menu === 'map' && !h.playable)) return null;
     const d = away();
     if (d >= range()) return null;
     return priority() + d * (inView(h) ? 1 : 1.8) + (h.root.visible ? 0 : 60);

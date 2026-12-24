@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {wallDetail} from './wallDetail.js';
+import {windowRows} from './facades.js';
 // One texture per tile, shared across block meshes. Let the surveyed wall
 // imagery drive the glazing pattern, with a small palette of lit/shaded tones.
 const sheets=new WeakMap();
@@ -48,7 +49,7 @@ export function paintWalls(parent,batches){
 export function measuredShell(b,{coat,tile,frame,tri,box,quad,batches}){
   const {triangles:t,height,levels}=b.model;
   const base=b.base,roofs=[],edges=new Set();
-  const floors=levels>0&&levels<80?levels:Math.max(1,Math.round(height/3.25));
+  const floors=windowRows(height,levels||b.levels||height/3.25);
   function vertex(i){return [t[i],base+t[i+1],t[i+2]]}
   for(let i=0;i<t.length;i+=9){
     const a=vertex(i),c=vertex(i+3),d=vertex(i+6);
@@ -82,8 +83,8 @@ export function measuredShell(b,{coat,tile,frame,tri,box,quad,batches}){
     edges.add(key);
     quad(p,q,[q[0],base-5,q[2]],[p[0],base-5,p[2]],coat);
     if(mapped||len<2.4)continue;
-    const yaw=-Math.atan2(dz,dx),cols=Math.min(18,Math.max(1,Math.floor(len/3)));
-    const step=Math.min(4.1,Math.max(2.6,height/floors));
+    const yaw=-Math.atan2(dz,dx),cols=Math.min(18,Math.max(1,Math.round(len/3)));
+    const step=Math.min(4.1,height/floors);
     const bay=(u,y,w,h,depth,color)=>box(p[0]+u*dx,y,p[2]+u*dz,w,h,depth,yaw,color);
     bay(.5,base+.21,len,.42,.24,frame);
     for(let row=0;row<Math.min(18,floors);row++){

@@ -32,15 +32,22 @@ export function buildingStyle(b,row,metadata={}){
   return {type,coat,tile,frame,library,mode:wing||b.residential?'flat':!row&&(arcade||type==='clay'||collegiate)&&b.height<19?'simple':undefined,floors:Math.max(1,Math.min(24,floors))};
 }
 
-export function facade(style,{at,l,wall,base,door,primary,shops,groundAt,plate,arch}){
+// A roof allowance or uneven terrain can leave slightly less than 2.65 m
+// per mapped storey. Reject implausibly short floors, including basements.
+export function windowRows(rise,floors){
+  return Math.max(1,Math.min(Math.round(floors),Math.floor(rise/2.4)));
+}
+
+export function facade(style,{at,l,wall,wallTop,base,door,primary,shops,groundAt,plate,arch}){
   const {type,coat,frame,library}=style;
   const classic=type==='classical',brick=type==='victorian',ribbon=['concrete','modern','terrace','drum'].includes(type);
   const stone=type==='arcade'?'#ffe3b5':brick?'#f3cf9f':classic?'#f6ead4':type==='terrace'?'#8bb4a4':'#d3c6b0';
   const dark='#343544',glass=type==='terrace'?'#345969':type==='concrete'?'#44484a':'#49617a';
   const rise=wall-base;
   if(rise<1||l<.3)return;
-  const levels=Math.max(1,Math.min(style.floors,Math.floor(rise/2.65)));
-  const step=rise/levels;
+  // Align the storeys across the footprint. Stop at each wing's own roof.
+  const full=Math.max(rise,wallTop-base),levels=windowRows(full,style.floors);
+  const step=full/levels;
   at(l/2,wall-.23,l+.2,.44,stone,.86);
   at(l/2,wall-.56,l+.1,.18,frame,.69);
   if(classic||brick){
@@ -48,11 +55,14 @@ export function facade(style,{at,l,wall,base,door,primary,shops,groundAt,plate,a
     at(l/2,base+.56,l,1.15,frame,.53);
   }
   if(l<1.25)return;
-  const cols=Math.max(1,Math.round(l/(classic?4.9:ribbon?4.1:3.45))),bay=l/cols;
+  const pitch=classic?4.65:type==='apartments'?3.45:brick?2.85:ribbon?3.6:3.45;
+  const cols=Math.max(1,Math.round(l/pitch)),bay=l/cols;
+  const grade=Array.from({length:cols},(_,k)=>groundAt((k+.5)*bay));
   const doorY=groundAt(l/2);
   const entry=door&&wall-doorY>3.7;
   for(let j=0;j<levels;j++){
     const y=base+j*step;
+    if(y+1.55>wall)break;
     const double=classic&&library&&j===levels-2&&levels>2;
     if(classic&&library&&levels>2&&j===levels-1)continue;
     const h=double?step*2:step;
@@ -63,7 +73,7 @@ export function facade(style,{at,l,wall,base,door,primary,shops,groundAt,plate,a
       if(shops.some(s=>Math.abs(s.d-d)<s.w+bay*.38&&y<s.y+3.45))continue;
       const balcony=type==='apartments'&&j>0&&k%4===1&&bay>2.6;
       const w=bay*(balcony?.79:ribbon?.88:classic?.57:.49),wh=Math.min(h*.63,wall-y-h*.22-.84);
-      if(wh<.48||y+h*.2+wh<groundAt(d))continue;
+      if(wh<.48||y+h*.2+wh<grade[k]+.3)continue;
       const cy=y+h*.2+wh/2;
       at(d,cy,w+.18,wh+.22,dark,.24);
       at(d,cy,w,wh,glass,.34);

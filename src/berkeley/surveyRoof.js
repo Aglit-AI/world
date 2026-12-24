@@ -116,7 +116,7 @@ export function surveyRoof(b){
     }
     return result;
   }
-  const roof={point:i=>vertices[i],height,edge:(ringIndex,edgeIndex)=>edges[ringIndex][edgeIndex]};
+  const roof={point:i=>vertices[i],height,wallTop:Math.max(...edges[0]),edge:(ringIndex,edgeIndex)=>edges[ringIndex][edgeIndex]};
   cache.set(b,roof);
   return roof;
 }

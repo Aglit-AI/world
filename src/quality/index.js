@@ -81,6 +81,7 @@ function judge() {
  */
 function pace(t) {
   const away = t - awayAt, net = G.sys.net, live = !!(net && net.live), op = G.sys.opening;
+  if (G.sys.real && G.mode === 'menu' && G.menu === 'map' && !live) return [12, 1000];
   if (away > AWAY_MS) return [live && G.mode !== 'title' ? 24 : 10, away > LONG_AWAY ? 250 : 66];        // 24: under 20 the shared world would run slow here (C.MAX_DT)
   if (G.mode === 'menu' && G.menu) return [24, live ? 250 : 1000];                       // alone the world stands still behind the menu
   if (G.mode === 'title') return op && op.active && op.active() ? [0, 0] : [30, 0];

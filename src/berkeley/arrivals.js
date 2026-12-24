@@ -208,6 +208,7 @@ export function arrivals(frame,roads,list,points,show){
     serial++;request?.abort();request=null;waiting=false;
     pending=current=active=last=cached=null;
     cooldown=streetAfter=next=refreshAfter=0;recent.clear();
+    bins.clear();lines.clear();areas.length=0;version=-1;
   }
   return {follow,announce,nearbyName,reset};
 }

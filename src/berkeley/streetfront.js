@@ -1,6 +1,6 @@
 import * as T from 'three';
+import {windowRows} from './facades.js';
 
-const clamp=T.MathUtils.clamp;
 const shade=(hex,n)=>'#'+new T.Color(hex).multiplyScalar(n).getHexString();
 const mix=(a,b,t)=>'#'+new T.Color(a).lerp(new T.Color(b),t).getHexString();
 // Material hints never override explicit OSM colours. All dimensions
@@ -26,19 +26,23 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,li
   const panel=modern?['#e2b567','#bf8667','#98c0bc','#7e9cb5'][seed%4]:null;
   const dark=b.colour||mix(slate,surface,.16);
   const paper=b.colour||['#efe7d7','#ccd9d9','#e1c6aa','#dbdbd9'][seed%4];
-  const rows=clamp(Math.round(levels),1,Math.max(1,Math.floor(height/2.65)));
+  const rows=windowRows(height,levels);
   const floor=height/rows;
-  const pitch=modern?3.2:brick?2.45:timber?3:warehouse?5.2:2.85+seed%7*.24;
+  // Estimate bay spacing from use and construction. A colour seed should
+  // never decide how many openings a wall has.
+  const pitch=warehouse?5.2:b.kind==='hotel'?3.65:b.residential||b.kind==='residential'?3.45:
+    raw==='glass'||brick?2.65:timber&&raw?3:b.stepped||year>1995||b.size>370&&height>9?3.2:3.45;
   const cols=Math.max(1,Math.round(l/pitch)),step=l/cols;
   const put=(t,y,w,h,d,o,color)=>box(x+dx*t+nx*o,y,z+dz*t+nz*o,w,h,d,yaw,color);
   // Batch all finishes into one vertex-coloured atlas mesh per block.
+  const col=new T.Color();
   function finish(id,t,y,w,h,d,tint,portion=1){
     const a=x+dx*t+nx*d,c=z+dz*t+nz*d,p=dx*w*.5,q=dz*w*.5;
     const A=[a-p,y-h/2,c-q],B=[a+p,y-h/2,c+q],C=[a+p,y+h/2,c+q],D=[a-p,y+h/2,c-q];
     sheet.v.push(...A,...B,...C,...A,...C,...D);
     const s=(id%4)/4,r=1-(id>>2)/4,i=4/1024,j=.25-i,bottom=r-i-(j-i)*portion;
     sheet.uv.push(s+i,bottom,s+j,bottom,s+j,r-i,s+i,bottom,s+j,r-i,s+i,r-i);
-    const col=new T.Color(tint);
+    col.set(tint);
     for(let k=0;k<6;k++)sheet.c.push(col.r,col.g,col.b);
   }
   const hasEntry=l>4.5&&lobby;

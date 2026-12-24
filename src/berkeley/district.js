@@ -15,7 +15,7 @@ import {streetfront} from './streetfront.js';
 import {outcrop} from './cover.js';
 import {measuredShell,paintWalls} from './measured.js';
 import {monument} from './monument.js';
-import {buildingStyle,facade} from './facades.js';
+import {buildingStyle,facade,windowRows} from './facades.js';
 import {surveyRoof} from './surveyRoof.js';
 import {recipe,tenant,fitShops,winding} from './shops.js';
 import {shopSigns} from './signs.js';
@@ -208,7 +208,7 @@ for(const b of source){
     b.eave-=b.roofBudget;
   }
   const eave=b.eave;
-  const rise=eave-base, tall=rise>30, levels=b.levels||(!b.tagged&&b.estimate)||Math.max(1,Math.round(rise/(home||b.residential?3.15:3.55)));
+  const rise=eave-base, tall=rise>30, levels=windowRows(rise,b.levels||(!b.tagged&&b.estimate)||rise/(home||b.residential?3.15:3.55));
   const guild=rise>14 && b.pitched,style=Math.floor(rand()*4);
   const coat=b.colour||look.coat||(home?['#e6ddc9','#c6d3cf','#dad3c7','#ebd4b7'][style]:temple?'#f3d195':civic?'#d7c9ae':shrine?'#f8e9cf':b.profile?PAPER:tall?'#b5c4d5':guild?'#ffdfa5':[VILLAGE.plaster[0],'#ffd1a4','#f3e5cf','#eaa881'][style]);
   const tile=pref.tiles||b.tile||(b.part?coat:null)||b.heritage?.tile||look.tile||(home?['#58616b','#785c54','#6a6762','#a75a43'][style]:temple?'#326569':shrine?'#535577':pref.tiles||(b.profile?'#337b96':tall?'#515785':frames[style])),trim=PAPER;
@@ -372,7 +372,7 @@ for(const b of source){
             quad(p(a,0),p(a,.32),p(b,.32),p(b,0),n===4||n===5?'#fff0cb':color);
           }
         };
-        facade(academic,{at,arch,l,wall,base,door,primary:b.front?.i===i,shops,groundAt,plate});
+        facade(academic,{at,arch,l,wall,wallTop:measured?.wallTop??wall,base,door,primary:b.front?.i===i,shops,groundAt,plate});
         return;
       }
       // Eaves, recessed shadow line and painted molding follow the measured ring.
@@ -414,7 +414,7 @@ for(const b of source){
         }
         return;
       }
-      const cols=Math.max(1,Math.floor(l/(tall?2.7:3.55))),step=l/cols;
+      const cols=Math.max(1,Math.round(l/(tall?2.7:3.55))),step=l/cols;
       // Broad fronts get a covered entrance. A repeatable bay module chooses
       // between buttresses, timber framing, ribbon windows and hanging flags.
       if((civic||shrine)&&l>9&&height>4){
@@ -453,7 +453,7 @@ for(const b of source){
         for(let n=0;n<3;n++)at(d,y+.09*n,6.3-n*.4,.14,'#c1abc1',4.9-n*.79);
       }
       if((b.design==='glass'||b.design==='masonry')&&height>9){
-        const sheet=g[b.design],nx=(v-z)/l,nz=(x-u)/l;
+        const sheet=g[b.design],nx=sign*(v-z)/l,nz=sign*(x-u)/l;
         const pt=(t,y)=>[x+(u-x)*t+nx*.11,y,z+(v-z)*t+nz*.11];
         const bottom=base+3.95,top=wall-.82;
         const a=pt(.01,bottom),b0=pt(.99,bottom),c=pt(.99,top),d=pt(.01,top);
@@ -491,9 +491,10 @@ for(const b of source){
         }
       }
       if(!home&&!tall && l>5)for(let k=1;k<cols;k+=guild?1:2)at(step*k,base+height/2,.18,height,frame,.43);
+      const halfPane=Math.min(1.09,rise/levels*.32);
       for(let j=0;j<levels;j++){
         const y=base+(j+.53)*rise/levels;
-        if(y>wall-1.25)break;
+        if(y+halfPane+.16>wall)break;
 
         if(j>0){
           at(l/2,y-1.72,l+.12,tall?.53:.24,tall?frame:wood,.43);
@@ -505,10 +506,10 @@ for(const b of source){
           if((entry||porch) && !j && Math.abs(pos-l/2)<(porch?1+w/2:3))continue;
           const lit=rand()<.18;
           if(!lit)rand(); // Keep the original seeded sequence across block reloads.
-          (lit?g.warm:g.cool).push([x+(u-x)*pos/l,y,z+(v-z)*pos/l,w+.24,2.18,.34,yaw]);
+          (lit?g.warm:g.cool).push([x+(u-x)*pos/l,y,z+(v-z)*pos/l,w+.24,halfPane*2,.34,yaw]);
           if(!tall){
-            at(pos,y-1.08,w+.48,.21,trim,.67);
-            at(pos,y+1.12,w+.53,.24,tile,.81);
+            at(pos,y-halfPane+.01,w+.48,.21,trim,.67);
+            at(pos,y+halfPane+.03,w+.53,.24,tile,.81);
             if(!home&&j===1 && k%4===1 && l>8){
               at(pos,y-1.19,w+.36,.46,wood,.92);
               at(pos,y-.91,w+.32,.32,'#6a983f',.85);
@@ -520,6 +521,7 @@ for(const b of source){
   }
 }
 paintWalls(parent,batches);
+batches.clear();
 shopSigns(parent,signs,ground);
 roofs.flush(parent);
 }
@@ -590,21 +592,22 @@ const paint=trimPaint(lighting);
 const panels={glass:towerPaint(false),masonry:towerPaint(true)};
 const cube=new T.BoxGeometry(),dummy=new T.Object3D();
 function bake(parent){
-function add(mesh){mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh)}
+// Flat window sheets sit on solid, shadow-casting walls.
+function add(mesh,cast=true){mesh.castShadow=cast;mesh.receiveShadow=true;parent.add(mesh)}
 for(const batch of bins.values()){
   if(batch.frontage.v.length){
     const geo=new T.BufferGeometry(),{v,uv,c}=batch.frontage;
     geo.setAttribute('position',new T.Float32BufferAttribute(v,3));
     geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.computeVertexNormals();
-    add(new T.Mesh(geo,frontagePaint(lighting)));
+    add(new T.Mesh(geo,frontagePaint(lighting)),false);
   }
   for(const key of ['glass','masonry']){
     const {v,uv}=batch[key];if(!v.length)continue;
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(v,3));
     geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
-    add(new T.Mesh(geo,panels[key]));
+    add(new T.Mesh(geo,panels[key]),false);
   }
   if(batch.v.length){
     const geo=new T.BufferGeometry();
@@ -627,7 +630,7 @@ for(const batch of bins.values()){
     add(mesh);
   }
 }
-bins.clear();
+bins.clear();g=null;
 }
 bake(city);
 function rebuild(){

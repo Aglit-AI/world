@@ -263,6 +263,8 @@ async function build(coordinates){
   let scanTrees=0;
   const eye={position:new T.Vector3()};
   function update(){
+    // The full-page atlas is independent of the paused 3D scene.
+    if(G.mode==='menu'&&G.menu==='map')return;
     const [x,z]=toLocal();
     root.visible=local(G.player.pos.x,G.player.pos.z);
     if(!root.visible)return;
