@@ -141,6 +141,9 @@ function blueGum(){
   geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geo.setIndex(idx);geo.computeVertexNormals();
+  let reach=0;
+  for(let i=0;i<pos.length;i+=3)reach=Math.max(reach,pos[i]*pos[i]+pos[i+2]*pos[i+2]);
+  geo.userData.crown=Math.sqrt(reach);
   return geo;
 }
 
@@ -163,7 +166,15 @@ export function eucalyptusGrove(parent,key,cell,trees,houses,segments,sites,kit,
       return (x-a-t*u)**2+(z-b-t*v)**2<(w*.5+1.85)**2;
     }))return;
     if(!roads.clearSite(x,z,1.75)||['hard','court','stone'].includes(roads.surface(x,z)))return;
-    forest.push([x,z]);
+    // The grove also fills gaps between mapped trees. Check each new
+    // crown against neighboring blocks before reserving its patch of grass.
+    shape??=blueGum();
+    const variation=random(Math.round(x*10391+z*7723));
+    const h=.69+variation()*.49,r=h*(.83+variation()*.4);
+    const radius=shape.userData.crown*r;
+    const width=[1,.8,.62].find(k=>roads.treeFits(x,z,radius*k+.75));
+    if(!width)return;
+    forest.push([x,z,h,r*width,variation()*tau,.87+variation()*.24,.86+variation()*.21,.85+variation()*.21]);
   }
   for(const tree of trees){
     const [x,z]=tree;
@@ -177,17 +188,16 @@ export function eucalyptusGrove(parent,key,cell,trees,houses,segments,sites,kit,
     if(contains(x,z)&&x>left+2.8&&x<left+cell-2.8)candidate(x,z,8.4);
   }
   if(forest.length){
-    const batch=new T.InstancedMesh(shape??=blueGum(),paint??=gumPaint(),forest.length);
+    const batch=new T.InstancedMesh(shape,paint??=gumPaint(),forest.length);
     const obj=new T.Object3D();
-    forest.forEach(([x,z],i)=>{
-      const y=kit.ground(x,z),variation=random(Math.round(x*10391+z*7723));
-      const h=.69+variation()*.49,r=h*(.83+variation()*.4);
-      obj.position.set(x,y,z);obj.rotation.y=variation()*tau;obj.scale.set(r,h,r);obj.updateMatrix();
+    forest.forEach(([x,z,h,r,yaw,red,green,blue],i)=>{
+      const y=kit.ground(x,z);
+      obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.set(r,h,r);obj.updateMatrix();
       batch.setMatrixAt(i,obj.matrix);
-      batch.setColorAt(i,new T.Color(.87+variation()*.24,.86+variation()*.21,.85+variation()*.21));
+      batch.setColorAt(i,new T.Color(red,green,blue));
       kit.trunk(x,y,z,.83*r,47*h,'Blue gum eucalyptus');
     });
     batch.castShadow=batch.receiveShadow=true;parent.add(batch);
   }
-  return {other,shade:other.concat(forest)};
+  return {other,shade:other.concat(forest.map(([x,z])=>[x,z]))};
 }

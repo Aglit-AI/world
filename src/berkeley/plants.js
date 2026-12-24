@@ -1,5 +1,41 @@
+import {crownRadius} from './crown.js';
+
 // The caller supplies the species groups observed near this tile. Only
 // mapped habitat and those groups affect the mix. No per-frame objects.
+function plantKind(x,z,n,habitat,flora,mapped,burialGround){
+  const has=k=>flora?.has(k),roll=n*29.79%1,accent=n*91.21%1;
+  const grove=habitat==='wood'||habitat==='forest',low=habitat==='scrub',garden=habitat==='garden'||habitat==='orchard';
+  if(mapped)return mapped==='palm'?(accent>.63?'fanPalm':'featherPalm'):mapped;
+  if(has('desert')&&(low||roll<.24))return 'desert';
+  if(has('fern')&&roll<(low?.52:grove?.32:.12))return 'fern';
+  if(low||roll<(has('shrub')?.22:.09))return 'shrub';
+  if(has('banana')&&accent<(garden?.64:.29))return 'banana';
+  // An observation in this area doesn't confirm an individual cemetery palm.
+  if((has('palm')||has('fanPalm')||has('featherPalm'))&&roll>(grove?.76:.50)&&!burialGround?.(x,z)){
+    const fan=has('fanPalm')?(!has('featherPalm')||n<.5):!has('featherPalm')&&accent>.63;
+    return fan?'fanPalm':'featherPalm';
+  }
+  if(has('bamboo')&&roll<.53)return 'bamboo';
+  if(has('conifer')&&roll>(grove?.25:.61))return accent<.33?'pine_a':accent<.68?'pine_b':'pine_c';
+  if(grove&&roll>.81)return n<.5?'tree_twisted_a':'tree_twisted_b';
+  return n>.65?'tree_round_b':n<.33?'tree_round_c':'tree_round_a';
+}
+
+// Maximum horizontal reach of the kit meshes across detail levels and of the
+// procedural fronds. Keep a small additional margin for walls and wind.
+const reach={...crownRadius,fanPalm:2.85,featherPalm:4,desert:1.07,fern:1.1,banana:2.5,bamboo:1.61,shrub:crownRadius.bush};
+export function plantRadius([x,z,habitat,mapped],flora,burialGround){
+  const n=Math.abs(Math.sin(x*3.1+z*1.6)),size=.76+.57*n;
+  const kind=plantKind(x,z,n,habitat,flora,mapped,burialGround);
+  let width=size;
+  if(kind.startsWith('tree_')){
+    const grove=habitat==='wood'||habitat==='forest',garden=habitat==='garden'||habitat==='orchard';
+    width*=(garden?.71:grove?1.16:1)*(habitat==='street'?.76:.89+.21*(n*91.21%1))*Math.max(1,.86+.21*(n*29.79%1));
+  }else if(kind.startsWith('pine_'))width*=.78+.3*n;
+  else if(kind==='shrub')width*=habitat==='scrub'?1.3:.95;
+  return reach[kind]*width+.45;
+}
+
 export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,palm,burialGround},mapped){
   const y=ground(x,z)-.085;
   if(y<=-96)return;
@@ -33,13 +69,14 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,palm,bu
     trunk?.(x,y,z,.21*size,h*size,fan?'Fan palm':'Feather palm');
     palm(x,y,z,yaw,size,h,fan,accent);
   }
-  if(mapped)return addPalm(mapped);
-  if(has('desert')&&(low||roll<.24)){
+  const kind=plantKind(x,z,n,habitat,flora,mapped,burialGround);
+  if(kind==='fanPalm'||kind==='featherPalm')return addPalm(kind);
+  if(kind==='desert'){
     crown(.12,1.06,.17,10);
     if(accent>.6){stem(0,0,1.7,.053,'#b18e50');stem(0,0,1.84,.025,'#fcac51')}
     return;
   }
-  if(has('fern')&&roll<(low?.52:grove?.32:.12)){
+  if(kind==='fern'){
     for(let i=0;i<6;i++){
       const a=yaw+i*2.4,h=.56+.24*Math.sin(i),u=point(a,0,0),v=point(a,.91,h);
       tri(u,point(a,.44,h*.44,.045),v,'#80b847');
@@ -50,8 +87,8 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,palm,bu
     }
     return;
   }
-  if(low||roll<(has('shrub')?.22:.09)){shrub(size*(low?1.3:.95));return}
-  if(has('banana')&&accent<(garden?.64:.29)){
+  if(kind==='shrub'){shrub(size*(low?1.3:.95));return}
+  if(kind==='banana'){
     trunk?.(x,y,z,.22*size,2.65*size,'Banana plant');
     stem(0,0,2.65,.29,'#7b9b42');stem(.1,.08,2.47,.17,'#b0bd5c');
     crown(2.5,2.5,.47,8);
@@ -61,13 +98,7 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,palm,bu
     }
     shrub(size*.72);return;
   }
-  // Area-wide species observations do not confirm a specific tree.
-  // Check all candidate sources here, including photographic canopy infill.
-  if((has('palm')||has('fanPalm')||has('featherPalm'))&&roll>(grove?.76:.50)&&!burialGround?.(x,z)){
-    const fan=has('fanPalm')?(!has('featherPalm')||n<.5):!has('featherPalm')&&accent>.63;
-    return addPalm(fan?'fanPalm':'featherPalm');
-  }
-  if(has('bamboo')&&roll<.53){
+  if(kind==='bamboo'){
     // Treat the tightly packed canes as one grip to avoid conflicting pushes.
     trunk?.(x,y,z,.43*size,5.05*size,'Bamboo');
     for(let i=0;i<3;i++){
@@ -82,17 +113,14 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,palm,bu
     }
     return;
   }
-  if(has('conifer')&&roll>(grove?.25:.61)){
-    const key=accent<.33?'pine_a':accent<.68?'pine_b':'pine_c';
+  if(kind.startsWith('pine_')){
     const width=size*(.78+.3*n);
-    put(key,x,y,z,yaw,width,size*(1+.26*accent),width,accent<.5?'#43846c':'#6eaa74');
+    put(kind,x,y,z,yaw,width,size*(1+.26*accent),width,accent<.5?'#43846c':'#6eaa74');
     return;
   }
   const scale=size*(garden?.71:grove?1.16:1);
   const tint=garden&&accent<.13?'#f6b4bc':accent<.36?'#64af62':accent<.7?'#87bf49':'#a5ca59';
-  const mature=grove&&roll>.81;
-  const tree=mature?(n<.5?'tree_twisted_a':'tree_twisted_b'):n>.65?'tree_round_b':n<.33?'tree_round_c':'tree_round_a';
   const width=scale*(habitat==='street'?.76:.89+.21*accent);
-  put(tree,x,y,z,yaw,width,scale,width*(.86+.21*roll),tint);
+  put(kind,x,y,z,yaw,width,scale,width*(.86+.21*roll),tint);
   if(roll>.68)shrub(size*.83);
 }

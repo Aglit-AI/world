@@ -1,3 +1,4 @@
+import {campusTrees} from './campusTrees.js';
 import {factoryGround} from './gladeSite.js';
 import {channel,streams} from './creeks.js';
 import {pave as drape} from './pavement.js';
@@ -133,6 +134,7 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
     return i<0||i>=W||j<0||j>=H||stones&&surface[j*W+i]>=2?-3:lanes[j*W+i];
   };
   const flagstones=(x,z)=>inside(x,z,true);
+  const occluders=campusTrees(data,kit,rand,heightAt,inside);
   const res=offset?768:1024,ground=bakeGround({center:[-85,-45],size:[850,800],res,heightAt,
     colorAt:(x,z)=>{
       const d=inside(x,z),kind=surface[Math.round((z+445)*2)*W+Math.round((x+510)*2)];
@@ -144,7 +146,7 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
       if(slope>1.05)return {rock:Math.min(1,slope*.53),grass:0};
       return null;
     },
-    occluders:data.trees.map(([x,z,h])=>({x,z,r:Math.min(6,h*.38),s:.65}))});
+    occluders});
   // A literal terrain swatch keeps the meadow's grass tint at distance. Clear
   // just that alpha on the same samples used by bakeGround for paved ground.
   const alpha=ground.shade.image.data;
@@ -243,23 +245,6 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
   }
   if(!offset)paving.add(pavingMesh({matte:true,ground,heightAt,inside:flagstones,box:[-510,-445,340,355]}));
   city.add(paving);
-  for(const [x,z,h] of data.trees){
-    const y=heightAt(x,z),n=rand();
-    const key=h>13?(n<.5?'tree_twisted_a':'tree_twisted_b'):n<.33?'tree_round_c':n<.68?'tree_round_a':'tree_round_b';
-    if(data.entries?.some(({a,c,nx,nz})=>{
-      const dx=x-a,dz=z-c,d=dx*nx+dz*nz;
-      return d>0&&d<24&&Math.abs(dx*nz-dz*nx)<Math.min(4,1.5+h*.12);
-    }))continue;
-    const scale=Math.min(1.85,h/({tree_twisted_a:16.52,tree_twisted_b:15.46,tree_round_a:7.02,tree_round_b:9.18,tree_round_c:6.76})[key]);
-    const tone=rand()<.04?'#ffa0c0':['#68bb53','#abce4d','#47ae79','#97c53e'][Math.floor(rand()*4)];
-    kit.put(key,x,y-.18,z,rand()*6.28,scale*(.82+.26*n),scale,scale*(1.07-.23*n),tone);
-    for(let j=0;j<3;j++){
-      const a=rand()*6.28,r=rand()*3+1,u=x+Math.cos(a)*r,v=z+Math.sin(a)*r;
-      if(inside(u,v)>-1.25)continue;
-      const size=.55+rand()*.68;
-      kit.put(j===0?'bush_flowers':'bush',u,heightAt(u,v)-.13,v,a,size,size,size,'#85c34d');
-    }
-  }
   kit.flush(city);
   return (cam,walking)=>{
     kit.follow(cam.position);

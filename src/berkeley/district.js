@@ -1,3 +1,4 @@
+import {treeClearance} from './treeSpace.js';
 import {campusWildlife} from './campusWildlife.js';
 import {streams} from './creeks.js';
 import {campanile} from './campanile.js';
@@ -524,7 +525,7 @@ roofs.flush(parent);
 }
 const entries=list.filter(b=>b.name&&b.front).map(b=>b.front);
 // Furnish the sides of wide landings. Leave the central approach open.
-function forecourts(fronts,neighbors,roads){
+function forecourts(fronts,neighbors,roads,fits){
 for(const {a,c,nx,nz,l,yaw} of fronts){
   if(l<14)continue;
   g=group(a,c);
@@ -553,13 +554,15 @@ for(const {a,c,nx,nz,l,yaw} of fronts){
     if(Math.abs(y-ground(a,c))>.95||neighbors.some(b=>inside(x,z,b.rim[0])))continue;
     roofs.put('bench',x,y+.04,z,yaw,1,1,1,'#88523e');
     const u=x+nx*2.3,v=z+nz*2.3,h=ground(u,v);
+    if(!fits(u,v,1.64))continue;
     box(u,h+.24,v,1.36,.52,1.36,yaw,'#af9278');
     box(u,h+.51,v,1.53,.15,1.53,yaw,'#d5bc93');
     roofs.put('bush_flowers',u,h+.47,v,yaw,.95,.88,.95,'#78984b');
   }
 }
 }
-forecourts(entries,list,null);
+const treeFits=treeClearance(list,inside);
+forecourts(entries,list,null,treeFits);
 for(const [width,path] of data.paths)if(!width){
   for(let i=1;i<path.length;i++){
     const [a,c]=path[i-1],[u,v]=path[i],l=Math.hypot(u-a,v-c);
@@ -572,7 +575,7 @@ for(const [width,path] of data.paths)if(!width){
     }
   }
 }
-const garden={...data,entries,surveyTrees:survey.trees};
+const garden={...data,entries,treeFits,surveyTrees:survey.trees};
 const slacklines=esplanade(city,garden,surface,offset);
 const m=pavementMaterial(T);
 const walkingGround=campanileSteps(city,ground,offset,garden,m);
@@ -721,7 +724,7 @@ function block(parent,houses,segments,trees,sites,rails,key,cell){
    }
    b.outlets=fitShops(b,segments);
  }
- forecourts(shells.filter(b=>b.styleInfo&&b.front&&!b.outlets.length).map(b=>b.front),shells,segments);
+ forecourts(shells.filter(b=>b.styleInfo&&b.front&&!b.outlets.length).map(b=>b.front),shells,segments,roads.treeFits);
  drawStreets(parent,segments,sites);
  streams(parent,sites,ground);
  const support=offset?(x,z,hx,hz,yaw,lo,top,tilt)=>{
@@ -757,6 +760,7 @@ function block(parent,houses,segments,trees,sites,rails,key,cell){
 }
 const roads=streets(city,ground,inside,block,redraw,frame);
 outer.connect(roads);
+roads.campusTreeFits=treeFits;
 roads.campusPosts=frontagePosts(list);
 roads.campusPaths=data.paths;
 const surveyBlocks=new Map();

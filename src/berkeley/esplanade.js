@@ -8,7 +8,7 @@ import {miniature} from './miniatures.js';
 // Retain the individual surveyed trunks instead of the coarser canopy points.
 const inRows=([x,z])=>x>=-31&&x<=9&&z>=-45&&z<=-14;
 export function esplanade(city,data,ground,offset){
-  const trees=data.surveyTrees.filter(inRows);
+  const trees=data.surveyTrees.filter(p=>inRows(p)&&data.treeFits(p[0],p[1],4.2));
   data.pollards=trees.map(([x,z])=>[x,z,3.5]);
   if(!trees.length)return [];
   data.trees=data.trees.filter(p=>!inRows(p)&&!trees.some(([x,z])=>Math.hypot(x-p[0],z-p[1])<4.8));
