@@ -76,20 +76,21 @@ healthy() {
 }
 # The local macOS installer restarts one game process. Defer while its listener
 # serves connections, including upgraded WebSockets. No addresses enter receipts.
+maintenance=0
 require_idle_game() {
   local endpoint='http://127[.]0[.]0[.]1:([0-9]{1,5})/health([[:space:]]|$)' port sample
   [[ $HEALTH =~ $endpoint ]] || fail "Cannot identify the game listener from HEALTH. Players are unchanged."
   port=${BASH_REMATCH[1]}
   for sample in 1 2 3 4 5 6; do
-    if ! ssh_ "/usr/sbin/netstat -an -p tcp" | awk -v listener="127.0.0.1.$port" '
+    if ! ssh_ "/usr/sbin/netstat -an -p tcp" | awk -v maintenance="$maintenance" -v listener="127.0.0.1.$port" '
       $4 == listener {
         if ($6 == "LISTEN") ready = 1
         else if ($6 != "FIN_WAIT_2" && $6 != "TIME_WAIT" && $6 != "CLOSED") busy = 1
       }
       END {
         if (!ready) print "Game listener unavailable."
-        else if (busy) print "Game connections still open. Retry Public when quiet."
-        exit (!ready || busy)
+        else if (busy && !maintenance) print "Game connections still open. Retry Public when quiet."
+        exit (!ready || (busy && !maintenance))
       }'; then
       fail "Could not confirm an idle game. Players are unchanged."
     fi
@@ -214,6 +215,14 @@ public)
   # Re-select this package even when another run prepared a candidate in the meantime.
   out=$(host_cmd "$PREPARE" 2>&1) || fail "Could not prepare $version again. Players are unchanged."
   grep -Fq "$version" <<< "$out" || fail "The candidate is not $version. Players are unchanged."
+  # One approved interruption for the guest-chat rollout only. All later
+  # commits retain the idle requirement, even if this release rolls back.
+  if [ "$(git rev-parse "$commit^1")" = d534c83d0b3a62f2e83541ac8c4bae5e09d540f3 ] &&
+     [ "$(git diff --name-only "$commit^1" "$commit")" = tools/ship/ship.sh ] &&
+     [ ! -e "$work/maintenance-used" ] && ( version=da26fede0fb2; healthy ); then
+    maintenance=1
+    echo "Approved one-time maintenance. Active players may reconnect."
+  fi
   require_idle_game
   echo "Backing up saves"
   nonce=$(node -e 'console.log(require("node:crypto").randomUUID())')
@@ -222,6 +231,10 @@ public)
     fail "No verified save backup for $version. Players are unchanged."
   printf '%s\n' "$proof" > "$work/backup"
   require_idle_game
+  if [ "$maintenance" = 1 ]; then
+    ( version=da26fede0fb2; healthy ) || fail "Live version changed. Stopping maintenance."
+    mkdir "$work/maintenance-used" || fail "Maintenance already used."
+  fi
   echo "Switching players to $version"
   if host_cmd "$ACTIVATE" && healthy; then
     echo "$commit $version public $(date -u +%FT%TZ)" > "$work/public"
