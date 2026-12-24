@@ -322,7 +322,8 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .hud-prompt.on { opacity: 1; visibility: visible; transition: opacity .12s ease; }
 .hud-prompt.down { transform: translate(3.5em, -50%) scale(.95); }
 .pr-verb { font-weight: 700; color: #ffd98a; }
-.hud-hints { position: absolute; left: 50%; bottom: .7em; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 30em); display: flex; flex-wrap: wrap; justify-content: center; gap: .3em 1.4em; font-size: .92em; font-weight: 600; color: var(--paper); text-shadow: var(--outline); opacity: .9; }
+.hud-hints { position: absolute; left: 235px; right: 50em; bottom: .7em; display: flex; flex-wrap: wrap; justify-content: center; gap: .3em 1.4em; font-size: .92em; font-weight: 600; color: var(--paper); text-shadow: var(--outline); opacity: .9; }
+@media (max-width: 1190px) { .hud-hints { display: none; } }
 .hud-hints span { display: inline-flex; align-items: center; gap: .32em; white-space: nowrap; }
 .in-combat .hud-hints { opacity: .55; }
 .hud-fps { position: absolute; left: .7em; bottom: .4em; font: 600 .7em var(--f-display); color: var(--paper); text-shadow: var(--outline); }
@@ -331,6 +332,10 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 
 /* ---------------------------------------------------------------- HUD: skills (bottom right) + touch buttons */
 .hud-br { position: absolute; right: 1.3em; bottom: 1.5em; display: flex; align-items: flex-end; gap: .8em; --ec: var(--gold); }
+.pet-keys { position: absolute; left: 0; bottom: calc(100% + 1.7em); display: flex; gap: .45em; }
+.pet-keys[hidden], .touch-on .pet-keys, html.tc-on .pet-keys, .hud-br:has(.sk-deny.on) .pet-keys { display: none; }
+#ui-root .pet-keys button { display: inline-flex; align-items: center; gap: .4em; padding: .28em .75em .28em .4em; background: rgba(18,14,30,.72); color: var(--paper); font: 600 .85em var(--f-body); white-space: nowrap; border-radius: 1.5em; pointer-events: auto; }
+#ui-root .pet-keys button:hover { color: var(--gold); }
 .sk { position: relative; width: 4em; height: 4em; border-radius: 50% !important; background: var(--paper) !important; display: grid; place-items: center; box-shadow: var(--line), 0 .2em 0 2px var(--ink), 0 .45em 1em rgba(30, 26, 58, .3); transition: transform .1s ease, box-shadow .15s ease; }
 .sk-ult { width: 4.7em; height: 4.7em; }
 .sk.down { transform: scale(.93); }

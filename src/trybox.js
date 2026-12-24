@@ -95,7 +95,7 @@ export function init() {
     if (open) { G.sys.input.exitPointerLock(); fill(); box.scrollTop = 0; }
     else document.activeElement?.blur();
   }
-  const farm = node('button','Farm (0)');
+  const farm = node('button','Pets & farm');
   farm.id = 'farm-open'; farm.hidden = true;
   farm.onclick = () => { farm.blur(); if (!box.hidden) show(false); if (!G.uiHold) G.sys.wildlife?.journal.toggle(true); };
   btn.after(farm);
