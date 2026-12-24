@@ -1,4 +1,4 @@
-import {box,createStore} from '../climb/solids.js';
+import {box as climbBox,createStore} from '../climb/solids.js';
 import {projection} from './projection.js';
 import { streets, footprint } from './streets.js';
 import { landscape } from './landscape.js';
@@ -78,10 +78,10 @@ for(const b of source){
     for(const ring of rim)for(let n=0;n<ring.length;n++){
       const [x,z]=ring[n],[u,v]=ring[(n+1)%ring.length];
       const length=Math.hypot(u-x,v-z);
-      if(length>.01)store.add(box(offset.x+(x+u)/2,offset.z+(z+v)/2,length/2,.18,-Math.atan2(v-z,u-x),-Infinity,top));
+      if(length>.01)store.add(climbBox(offset.x+(x+u)/2,offset.z+(z+v)/2,length/2,.18,-Math.atan2(v-z,u-x),-Infinity,top));
     }
     for(const r of b.ridges||[]){
-      store.add(box(offset.x+r.x,offset.z+r.z,r.width/2,r.length/2,r.yaw,top-.22,top,'roof',{ridge:'z',rise:r.rise}));
+      store.add(climbBox(offset.x+r.x,offset.z+r.z,r.width/2,r.length/2,r.yaw,top-.22,top,'roof',{ridge:'z',rise:r.rise}));
     }
     // Rasterize flat roof support into horizontal runs. The pitch above
     // these slabs is sampled by the same climbing code used on the island.
@@ -98,7 +98,7 @@ for(const b of source){
         const x=cross[k-1],u=cross[k],pieces=Math.ceil((u-x)/16);
         for(let j=0;j<pieces;j++){
           const w=(u-x)/pieces;
-          store.add(box(offset.x+x+(j+.5)*w,offset.z+z,w/2,depth/2,0,top-.22,top,'roof'));
+          store.add(climbBox(offset.x+x+(j+.5)*w,offset.z+z,w/2,depth/2,0,top-.22,top,'roof'));
         }
       }
     }
