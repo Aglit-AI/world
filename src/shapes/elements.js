@@ -6,8 +6,8 @@ for (const [element,ids] of Object.entries({
   none:'sahur basaltgolem cragwhistle mudgulp cluckhorn brianton npc_liz',
   bloom:'gloomlily shijade teapotato haybellow mossmantle npc_timilian npc_iris npc_zean',
   tide:'alexjen slime megalodon axolay hushfin domewaddle wickfrog somfong',
-  rime:'rimewing lich mammoth',
-  volt:'stormcoil creatorlucas npc_mikelex shivmel',
+  rime:'alx rimewing lich mammoth',
+  volt:'elon2x stormcoil creatorlucas npc_mikelex shivmel',
   lumen:'christcrane reaper nightflute bellmother choirhen kellers npc_rachel npc_dave npc_julie',
   ember:'pyredrake ashhorn kilnscale kilnhorn kilnwallow sebowl npc_jo npc_jon'
 })) for (const id of ids.split(' ')) forms.set(id,element);

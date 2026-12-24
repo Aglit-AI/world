@@ -16,6 +16,7 @@
 //   mats [sure, sure, rare] rare comes from breaking the weak point (or, for big ones, three perfect parries).
 // =============================================================================
 
+import { registerTwins } from './twins.js';
 import { LOOT_ITEMS } from '../loot/table.js';
 
 export const MONSTERS = {
@@ -300,6 +301,7 @@ giant('stormcoil','Stormcoil','Thunder in the Void',-4200,300,35,13200,5.8,'volt
   ['blast','sweep','storm','dive'],['Starfall','Lightning Rod'],'Dodge the lightning lane and leave the marked ground.','chases sparks between craters');
 giant('rimewing','Rimewing','The Frozen Updraft',-5000,1300,36,14100,5.5,'rime','cragwhistle',
   ['dive','wheel','quake','blast'],['Glacial Wake','Whiteout'],'Jump the ice wave, then sidestep the frost beam.','listens to the cloud harp');
+registerTwins(giant);
 export const MONSTER_IDS = Object.keys(MONSTERS);
 
 /** Every material any monster leaves, by id: { ...mat, monster }. */

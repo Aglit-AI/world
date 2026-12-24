@@ -7,6 +7,7 @@
 // Low segment counts on purpose: these are seen often and from afar.
 // =============================================================================
 import * as THREE from 'three';
+import { twinRig, twinNests } from './twins-art.js';
 import { toonMat, glowMat, addOutline, part, mergeGeometries } from '../toon.js';
 
 // Round things are round: the bigger the ball, the finer it is. Cones and stalks keep a soft, blunt end instead of a needle.
@@ -175,6 +176,7 @@ function giant(root,id) {
 }
 
 const BUILD = {
+  ...Object.fromEntries(Object.keys(twinNests).map(id=>[id,root=>twinRig(root,id,{kit,group,glow,drop,eyes})])),
   ...Object.fromEntries(Object.keys(giants).map(id=>[id,root=>giant(root,id)])),
   creatorlucas(root) {
     // The Creator's mechanical avatar. Keep his white hood, trainer soles,
@@ -677,6 +679,7 @@ export function build(kindId) {
 
 // ---------------------------------------------------------------- nests --------------------------------------------------
 const NEST = {
+  ...twinNests,
   ...Object.fromEntries(Object.entries(giants).map(([id,[ring,,egg]])=>[id,{ring,egg,glow:true,r:3.8,stones:true}])),
   creatorlucas: { ring:'#29409c', egg:'#56edff', glow:true, r:4.3, stones:true },
   sahur: { ring:'#91481e', egg:'#edab64', glow:true, r:2.4 },

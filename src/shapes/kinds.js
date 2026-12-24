@@ -55,6 +55,8 @@ export const KINDS = [
     { boss:true, scale:0.19, tall:1.92, r:0.48, cam:0.72, gait:'heavy', accent:'#5ccfff' },
     ['butt','stamp','spin','kick'],'stamp','charge','bellow',0.7),
   ...[
+    ['alx','Alx','Shaggy snow yeti · Northwest of Nightwatch','#bbefff','heavy'],
+    ['elon2x','El-On-2x','Giant robot · East of Shellbridge','#ffd37a','heavy'],
     ['basaltgolem','Basalt Golem','Molten stone','#ffad57','heavy'],
     ['pyredrake','Pyredrake','Fire dragon','#ff6941','trot'],
     ['rimewing','Rimewing','Ice dragon · Q stops time for 2.5s','#74eeff','trot'],
