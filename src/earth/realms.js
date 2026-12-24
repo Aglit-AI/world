@@ -4,7 +4,8 @@ import * as T from 'three';
 import { G } from '../core.js';
 
 const palettes = {
-  skyisland: ['#f5e1d1','#265fce','#fff2bb','#bc7952'],
+  skyisland: ['#fbdcd5','#3668d4','#fff2bb','#bc7952'],
+  hell: ['#e64d29','#1b0c33','#ffae39','#31112a'],
   volcano: ['#ff9245','#501638','#ffc655','#492638'],
   underwater: ['#53e8d4','#052863','#9cfff7','#fa6785'],
   space: ['#4a387f','#070c28','#bbebff','#8a86ad'],
@@ -15,7 +16,7 @@ function skyOf(id,edge,zenith) {
   const uniforms={ edge:{ value:new T.Color(edge) }, zenith:{ value:new T.Color(zenith) }, time:{ value:0 }, blend:{ value:0 } };
   const material=new T.ShaderMaterial({
     uniforms, transparent:true, depthWrite:false, side:T.BackSide,
-    defines:{ SKYLAND:id==='skyisland'?1:0, REEF:id==='underwater'?1:0, SPACE:id==='space'||id==='galaxy'?1:0 },
+    defines:{ INFERNO:id==='hell'?1:0, SKYLAND:id==='skyisland'?1:0, REEF:id==='underwater'?1:0, SPACE:id==='space'||id==='galaxy'?1:0 },
     vertexShader:`varying vec3 dir;
       void main(){ dir=position; gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.); gl_Position.z=gl_Position.w*.999998; }`,
     fragmentShader:`varying vec3 dir; uniform vec3 edge,zenith; uniform float time,blend;
@@ -26,6 +27,12 @@ function skyOf(id,edge,zenith) {
           vec2 p=d.xz/(.18+abs(d.y))*3.2;
           float veil=sin(p.x+.06*time)+.8*cos(p.y*1.3)+.38*sin(p.y*4.+p.x*.65+.2*time);
           col=mix(col,vec3(1.,.96,.92),smoothstep(.66,1.84,veil)*(.6-.38*d.y));
+        #elif INFERNO
+          float disc=length(d-normalize(vec3(.18,.34,-1.)));
+          col+=vec3(1.,.31,.04)*exp(-6.*disc);
+          col+=vec3(1.,.54,.11)*exp(-120.*abs(disc-.151));
+          col=mix(vec3(.018,.005,.028),col,smoothstep(.14,.151,disc));
+          col+=vec3(.43,.055,.01)*exp(-10.*abs(d.y));
         #elif REEF
           vec2 p=d.xz*18.;
           float ripple=sin(p.x+time+cos(p.y*.6))+cos(p.y-time*.65+sin(p.x*.7));
@@ -56,10 +63,78 @@ function skyOf(id,edge,zenith) {
   return sky;
 }
 
+// One opaque, depth-tested batch. Keep the playable surface on the shared
+// height field. The soft banks roll over the rim and drift below the court.
+function cloudSea(group,q) {
+  const cells=[], matrix=new T.Matrix4();
+  let seed=4321;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  function puff(x,y,z,w,h,d) {
+    cells.push(matrix.makeScale(w,h,d).setPosition(x,y,z).clone());
+  }
+  function bank(x,y,z,w,h) {
+    puff(x,y,z,w,h,w*.78);
+    for(let i=0;i<6;i++) {
+      const a=tau*i/6, r=.53+rand()*.25, size=.34+rand()*.32;
+      puff(x+Math.sin(a)*r*w,y+h*(rand()-.28),z+Math.cos(a)*r*w*.82,
+        w*size,h*(size+.13),w*size*.89);
+    }
+  }
+  for (let i=0;i<46;i++) {
+    const a=i*tau/46, r=169+8*Math.sin(a*6);
+    bank(Math.cos(a)*r,124+rand()*3,Math.sin(a)*r,17+rand()*12,10+rand()*4);
+  }
+  for (let i=0;i<54;i++) {
+    const a=i*2.4, r=202+rand()*174;
+    bank(Math.sin(a)*r,64+rand()*40,Math.cos(a)*r,40+rand()*40,18+rand()*17);
+  }
+  // Frame the ascent from the town without covering the path or combat tells.
+  for(const side of [-1,1]) for(let i=0;i<6;i++) {
+    const x=side*(13+rand()*6), z=68+i*5;
+    bank(x,q.height(x,z)-2.6,z,6+rand()*5,3+rand()*2);
+  }
+  for(let i=0;i<19;i++) {
+    const a=tau*i/19, r=94+rand()*45;
+    const x=Math.sin(a)*r,z=Math.cos(a)*r;
+    if(Math.abs(x)>38) bank(x,q.height(x,z)-7,z,13+rand()*8,7+rand()*3);
+  }
+  const mat=new T.ShaderMaterial({
+    uniforms:{time:{value:0}},
+    vertexShader:`uniform float time;
+      varying vec3 tint;
+      void main(){
+        vec3 c=instanceMatrix[3].xyz;
+        vec3 p=(instanceMatrix*vec4(position,1.)).xyz;
+        float distant=smoothstep(152.,215.,length(c.xz));
+        float t=time*.15+c.z*.037+c.x*.018;
+        p.x+=distant*5.*sin(t);
+        p.y+=distant*1.5*cos(t*.8);
+        vec3 n=normalize(normal/vec3(instanceMatrix[0].x,instanceMatrix[1].y,instanceMatrix[2].z));
+        float light=smoothstep(-.55,.82,dot(n,normalize(vec3(-.45,1.,.32))));
+        vec3 view=normalize(cameraPosition-(modelMatrix*vec4(p,1.)).xyz);
+        float rim=pow(1.-max(0.,dot(n,view)),3.);
+        tint=mix(vec3(.37,.47,.83),vec3(1.,.953,.91),light);
+        tint=mix(tint,vec3(1.,.82,.67),rim*.54*light);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+        tint=mix(tint,vec3(.83,.81,1.),smoothstep(65.,370.,gl_Position.w)*.77);
+      }`,
+    fragmentShader:`varying vec3 tint;
+      void main(){
+        gl_FragColor=vec4(tint,1.);
+        #include <colorspace_fragment>
+      }`
+  });
+  const mesh=new T.InstancedMesh(new T.SphereGeometry(1,10,7),mat,cells.length);
+  cells.forEach((m,i)=>mesh.setMatrixAt(i,m));
+  group.add(mesh);
+  return mat.uniforms.time;
+}
+
 function build(ctx,q) {
   const root=new T.Group(), group=new T.Group(), blockers=[];
   const [edge,zenith,glow,base]=palettes[q.id], sky=skyOf(q.id,edge,zenith);
   root.add(sky,group); group.position.set(q.x,0,q.z);
+  const breeze=q.id==='skyisland' ? cloudSea(group,q) : null;
   // Batch repeated details into a few draw calls per land.
   const batches=new Map(), obj=new T.Object3D();
   function part(kind,c,x,y,z,w,h,d,rx=0,ry=0,rz=0) {
@@ -89,7 +164,25 @@ function build(ctx,q) {
       const ox=214*Math.sin(a), oz=214*Math.cos(a), level=106+10*(i%6);
       part('spire','#9587be',ox,level,oz,12,29,12,Math.PI,0);
       part('orb','#89d8a6',ox,level+14,oz,13,3,13);
-      for(let j=-1;j<=1;j++) part('orb','#fff5ef',ox+9*j,level-12+j*3,oz,16,7,11);
+
+    } else if(q.id==='hell') {
+      // A broken colonnade, suspended bronze chains and lamps along the crossing.
+      const height=18+h;
+      part('spire',base,x,y+height*.5-2,z,4,height+4,4,0,a);
+      part('spire',glow,x,y+height-3,z,3.3,.8,3.3);
+      for(const s of [-1,1]) part('spire',base,x+3*s,y+height,z,1.4,9,1.4,0,a,-s*.35);
+      part('orb',glow,x,y+height+2,z,1.5,3,1.5);
+      block(x,z,4);
+      if(i%3===0) for(let j=0;j<17;j++) {
+        const t=j/16, u=a+t*.44;
+        part('link','#a05540',Math.sin(u)*r,y+height-6-14*Math.sin(t*Math.PI),Math.cos(u)*r,2.45,1.23,1.23,j%2?1.35:0,u);
+      }
+      if(i<=5) for(const side of [-1,1]) {
+        const u=side*8,v=36+i*11,b=q.height(u,v);
+        part('box',base,u,b+1,v,1,2,1);
+        part('orb',glow,u,b+2.55,v,.5,.92,.5);
+        block(u,v,.55);
+      }
     } else if(q.id==='volcano') {
       part('spire',base,x,y+h/2-4,z,8,h+8,8,0,a,0.07);
       part('spire',glow,x,y+h-1,z,4,4,4);
@@ -127,14 +220,14 @@ function build(ctx,q) {
   }
   for(const {kind,lit,rows} of batches.values()){
     const geo=kind==='orb'?new T.SphereGeometry(1,10,7):kind==='spire'?new T.CylinderGeometry(.55,1,1,7):
-      kind==='rock'?new T.DodecahedronGeometry(1):kind==='ring'?new T.TorusGeometry(1,.014,4,32):new T.BoxGeometry();
+      kind==='link'?new T.TorusGeometry(1,.16,5,12):kind==='rock'?new T.DodecahedronGeometry(1):kind==='ring'?new T.TorusGeometry(1,.014,4,32):new T.BoxGeometry();
     const mat=lit ? new T.MeshBasicMaterial({fog:false}) : new T.MeshLambertMaterial({emissive:new T.Color(zenith).multiplyScalar(.42)});
     const mesh=new T.InstancedMesh(geo,mat,rows.length);
     rows.forEach(([m,c],i)=>{ mesh.setMatrixAt(i,m); mesh.setColorAt(i,c); });
     group.add(mesh);
   }
   ctx.scene.add(root);
-  return { sky, free() {
+  return { sky, breeze, free() {
     blockers.forEach(h=>G.sys.world.removeObstacle(h));
     root.removeFromParent();
     root.traverse(o=>{ if(o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); o.material?.dispose(); });
@@ -150,6 +243,7 @@ export function createRealm() {
       if (!ground || d>460) { scene?.free(); scene=null; return; }
       if (!scene && d<390) scene=build(ctx,plot);
       if (!scene) return;
+      if(scene.breeze) scene.breeze.value+=dt;
       const u=scene.sky.material.uniforms;
       u.time.value+=dt; u.blend.value=Math.max(0,Math.min(1,(260-d)/65));
       scene.sky.visible=u.blend.value>0;

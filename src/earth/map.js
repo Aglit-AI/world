@@ -54,6 +54,10 @@ function paint(s, ms) {
 // ---- the view -------------------------------------------------------------------------------------------------------------------------
 const CSS = `.earth-map{position:absolute;inset:0;z-index:6;border-radius:inherit;overflow:hidden;background:#e2d8e2;touch-action:none;cursor:grab}.earth-map[hidden]{display:none}.earth-map canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .earth-tabs{position:absolute;left:50%;top:.7em;transform:translateX(-50%);z-index:7;display:flex;gap:.4em}.earth-map~.earth-tabs .btn.on{background:var(--gold);box-shadow:0 0 0 2px var(--ink)}
+.earth-tabs{width:max-content;max-width:97%;align-items:center}
+.earth-tabs select{font:inherit;font-weight:700;color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:1.4em;min-width:0;padding:.32em .5em}
+.earth-tabs .btn{white-space:nowrap;flex:none}
+@media(max-width:520px){.earth-tabs{font-size:12px}.earth-tabs .btn{padding:.5em .6em}.earth-tabs select{max-width:30vw}}
 .earth-go{position:absolute;left:50%;top:3.5em;transform:translateX(-50%);z-index:7;display:flex;align-items:center;gap:.4em;max-width:calc(100% - 1.5em);width:max-content;padding:.25em .45em;border-radius:1.4em;background:var(--paper);box-shadow:0 0 0 2px var(--ink);color:var(--ink);font-weight:600}
 .earth-go select{min-width:0;max-width:17em;font:inherit;color:inherit;background:var(--paper);border:none;padding:.4em;cursor:pointer}
 .earth-go button{flex:none}
@@ -76,25 +80,57 @@ export function mount(body, close) {
   const el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
   const view = el('div', 'earth-map'), cv = document.createElement('canvas'), tabs = el('div', 'earth-tabs'), zoom = el('div', 'earth-zoom'), card = el('div', 'earth-card'); card.hidden = true;
   const bIsle = el('button', 'btn sm', 'Lumenreach'), bWorld = el('button', 'btn sm', 'Whole world'), bIn = el('button', 'btn sm', '+'), bOut = el('button', 'btn sm', '−'); bIn.title = 'Zoom in'; bOut.title = 'Zoom out';
-  tabs.append(bIsle, bWorld); zoom.append(bIn, bOut); view.append(cv, zoom, card); host.append(view, tabs);
+  const segment=el('select','');
+  segment.setAttribute('aria-label','Map region');
+  segment.append(new Option('Regions',''));
+  const regions = {skyisland:'Sky World',hell:'Hell World',galaxy:'Galaxy',space:'Space',underwater:'Underwater',volcano:'Volcano'};
+  for(const [id,name] of Object.entries(regions)) segment.append(new Option(name,id));
+  const continents=el('optgroup',''); continents.label='Continents';
+  for(const gate of GATES) if(gate.land!=='lumenreach' && !regions[gate.land]) continents.append(new Option(landName(gate),gate.land));
+  segment.append(continents);
+  tabs.append(bWorld,bIsle,segment); zoom.append(bIn, bOut); view.append(cv, zoom, card); host.append(view, tabs);
   const strip = el('div', 'earth-go'), select = el('select', ''), go = el('button', 'btn sm gold', 'Travel');
   const leave = (q) => { if (travel(q) === 'go') close(); };
   const goBtn = (q, text) => { const b = el('button', 'btn sm gold', text); b.onclick = () => leave(q); return b; };
   select.setAttribute('aria-label', 'Travel destination');
   select.append(el('option', '', 'Choose destination'));
-  for (const q of GATES) select.append(el('option', '', landName(q) + (q.name === landName(q) ? '' : ' · ' + q.name)));
+  const groups=new Map();
+  for(const q of GATES) {
+    const section=regions[q.land] || 'Surface';
+    if(!groups.has(section)) {
+      const group=el('optgroup',''); group.label=section;
+      groups.set(section,group); select.append(group);
+    }
+    groups.get(section).append(new Option(landName(q)+(q.name===landName(q)?'':' · '+q.name),q.id));
+  }
   go.disabled = true;
-  select.onchange = () => { go.disabled = select.selectedIndex < 1; };
-  go.onclick = () => { if (select.selectedIndex > 0) leave(GATES[select.selectedIndex - 1]); };
+  select.options[0].value='';
+  const destination=()=>GATES.find(q=>q.id===select.value);
+  function focusGate(q) {
+    show(true);
+    if(!q) return;
+    segment.value=q.land==='lumenreach'?'':q.land;
+    select.value=q.id; go.disabled=false;
+    // Only rasterize the selected region at close range. Discard it on tab change.
+    if (regions[q.land]) detail=sheet({x0:q.x-260,x1:q.x+260,z0:q.z-376,z1:q.z+144},2);
+    V.x=q.x; V.z=q.z-(regions[q.land]?72:0);
+    V.s=Math.min(.86,Math.min(w,h)/(regions[q.land]?480:850));
+    hold();
+    if(segment.value) { bWorld.classList.remove('on'); bWorld.setAttribute('aria-pressed','false'); }
+  }
+  segment.onchange=()=>focusGate(GATES.find(q=>q.land===segment.value));
+  select.onchange=()=>focusGate(destination());
+  go.onclick=()=>{const q=destination();if(q) leave(q);};
   strip.append(select, go); host.append(strip);
   // Tabs and destination buttons share the island viewport. Never treat them as a trip to the ground behind them.
   for (const bar of [tabs, strip]) for (const event of ['pointerdown', 'click', 'dblclick', 'wheel']) {
     bar.addEventListener(event, (e) => e.stopPropagation());
   }
   const V = { x: 0, z: 0, s: 0.1 }, p = G.player.pos, g = cv.getContext('2d'), ptrs = new Map(); let w = 1, h = 1, moved = 0, pinch = 0, last = 0;
-  let pending = 0;
+  let pending = 0, detail = null;
   function show(on) {
     cancelAnimationFrame(pending);
+    segment.value=select.value=''; go.disabled=true; detail=null;
     view.hidden = !on; card.hidden = true;
     bIsle.classList.toggle('on', !on); bWorld.classList.toggle('on', on);
     bIsle.setAttribute('aria-pressed', String(!on)); bWorld.setAttribute('aria-pressed', String(on));
@@ -104,19 +140,27 @@ export function mount(body, close) {
     }
   }
   const fit = () => Math.min(w / (W.x1 - W.x0), h / (W.z1 - W.z0));
-  const hold = () => { V.s = Math.min(0.6, Math.max(fit(), V.s)); V.x = Math.min(W.x1, Math.max(W.x0, V.x)); V.z = Math.min(W.z1, Math.max(W.z0, V.z)); };
+  const hold = () => { V.s = Math.min(.86, Math.max(fit(), V.s)); V.x = Math.min(W.x1, Math.max(W.x0, V.x)); V.z = Math.min(W.z1, Math.max(W.z0, V.z)); };
   function size() { const r = view.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1); w = r.width || 1; h = r.height || 1; if (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); } g.setTransform(k, 0, 0, k, 0, 0); hold(); }
   const sx = (x) => w / 2 + (x - V.x) * V.s, sz = (z) => h / 2 + (z - V.z) * V.s;
   const zoomAt = (px, py, k) => { const x = V.x + (px - w / 2) / V.s, z = V.z + (py - h / 2) / V.s; V.s *= k; hold(); V.x = x - (px - w / 2) / V.s; V.z = z - (py - h / 2) / V.s; hold(); };
   function draw() {
     size(); g.fillStyle = '#e2d8e2'; g.fillRect(0, 0, w, h); g.imageSmoothingEnabled = true;
-    for (const s of [wide, near]) if (s.row) g.drawImage(s.c, 0, 0, s.c.width, s.row, sx(s.box.x0), sz(s.box.z0), s.c.width * s.m * V.s, s.row * s.m * V.s);
+    for (const s of [wide, near, detail]) if (s?.row) g.drawImage(s.c, 0, 0, s.c.width, s.row, sx(s.box.x0), sz(s.box.z0), s.c.width * s.m * V.s, s.row * s.m * V.s);
     g.setLineDash([9, 7]); g.lineWidth = 2.5; g.strokeStyle = '#8f7fb8';
     g.strokeRect(sx(W.x0), sz(W.z0), (W.x1 - W.x0) * V.s, (W.z1 - W.z0) * V.s);
     g.setLineDash([]);
     // the Mend, from ice to ice
     g.lineCap = 'round'; const skip = Math.max(1, Math.round(9 / (MEND.step * V.s)));
     for (let i = Math.ceil(W.z0 / MEND.step / skip) * skip; i * MEND.step < W.z1; i += skip) { const s = stitch(i), k = Math.max(1, 5 / (MEND.half * V.s)), X = sx(s.x), Z = sz(s.z), dx = (s.bx - s.ax) / 2 * V.s * k, dz = (s.bz - s.az) / 2 * V.s * k; for (const [lw, col] of [[5, INK], [2.6, '#f3f1ff']]) { g.lineWidth = lw; g.strokeStyle = col; g.beginPath(); g.moveTo(X - dx, Z - dz); g.lineTo(X + dx, Z + dz); g.stroke(); } }
+    if (detail) {
+      const q=destination(), court=PLACES.find(site=>site.id===q.land+'_arena');
+      if (court) {
+        g.beginPath(); g.moveTo(sx(q.x),sz(q.z)); g.lineTo(sx(court.x),sz(court.z));
+        g.strokeStyle=INK; g.lineWidth=4; g.stroke();
+        g.strokeStyle='#ffdb86'; g.lineWidth=2; g.setLineDash([4,5]); g.stroke(); g.setLineDash([]);
+      }
+    }
     const big = V.s > 0.11;
     if (big) for (const q of PLACES) {
       if (GATES.some(v => Math.hypot(v.x - q.x, v.z - q.z) < 90)) continue;
@@ -140,7 +184,7 @@ export function mount(body, close) {
     const net = G.sys.net; if (net && net.live && net.heroes && net.heroes.all) for (const f of net.heroes.all()) if ((f.seen || f.far) && !f.hidden && f.pos) { g.beginPath(); g.arc(sx(f.pos.x), sz(f.pos.z), 5, 0, 7); g.fillStyle = f.color || '#3fd0c0'; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke(); if (big) label(g, f.name || '', sx(f.pos.x), sz(f.pos.z) - 10, 11); }
     g.save(); g.translate(sx(p.x), sz(p.z)); g.rotate(Math.PI - G.player.yaw); g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fillStyle = '#fff8ea'; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke(); g.restore();
   }
-  function frame(t) { if (!view.isConnected || view.hidden) return; const busy = paint(wide, 4) || paint(near, 4); if (busy || t - last > 60) { last = t; draw(); } pending = requestAnimationFrame(frame); }
+  function frame(t) { if (!view.isConnected || view.hidden) return; const busy = (detail && paint(detail, 4)) || paint(wide, 4) || paint(near, 4); if (busy || t - last > 60) { last = t; draw(); } pending = requestAnimationFrame(frame); }
   function pick(px, py) {
     let best = null, gate = null, bd = 22;
     for (const q of GATES) {

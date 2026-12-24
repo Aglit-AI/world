@@ -394,6 +394,7 @@ function accepts(M,weapon,kind,element) {
 // Each pair uses the ordinary networked windups. The first move creates a
 // positioning choice, the second leaves the weak point open to the party.
 const finishers = {
+  ferryman: ['quake','blast'],
   basaltgolem: ['orb', 'rush'], mammoth: ['rush', 'quake'],
   reaper: ['storm', 'rush'], lich: ['storm', 'blast'],
   pyredrake: ['storm', 'dive'], megalodon: ['rush', 'wheel'],
@@ -476,19 +477,7 @@ function begin(M, name, tgt, told) {
   else if (m.shape === 'rain') {
     if (M.k.id === 'christcrane') {
       if (tgt) for (const [dx,dz] of [[0,0],[6,0],[-6,0],[0,6],[0,-6]]) M.spots.push({x:M.tx+dx,z:M.tz+dz});
-      // Five points fit the existing wire format. Leave walkable gaps between
-    // impacts. Only the lead chooses positions, including the aimed centre.
-    if (M.k.signatures) {
-      if (tgt) for (let i=0;i<5;i++) {
-        const turn = M.k.id==='reaper' ? Math.PI/4 : M.k.id==='pyredrake' ? Math.PI/8 : 0;
-        const a = yaw + turn + i*Math.PI/2;
-        const r = i===0 ? 0 : M.k.id==='lich' ? 8 : 6.5;
-        M.spots.push({x:M.tx+Math.sin(a)*r,z:M.tz+Math.cos(a)*r});
-      }
-      for (const q of M.spots) spawn('telegraph',{x:q.x,z:q.z,shape:'circle',radius:2.5,dur});
-      return;
-    }
-    for (const q of M.spots) spawn('telegraph',{x:q.x,z:q.z-2.5,shape:'line',yaw:0,length:5,width:5,dur});
+      for (const q of M.spots) spawn('telegraph',{x:q.x,z:q.z-2.5,shape:'line',yaw:0,length:5,width:5,dur});
       return;
     }
     // Five points fit the existing wire format. Leave walkable gaps between

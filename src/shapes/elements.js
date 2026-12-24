@@ -9,7 +9,7 @@ for (const [element,ids] of Object.entries({
   rime:'alx rimewing lich mammoth',
   volt:'elon2x stormcoil creatorlucas npc_mikelex shivmel',
   lumen:'rileyna christcrane reaper nightflute bellmother choirhen kellers npc_rachel npc_dave npc_julie',
-  ember:'pyredrake ashhorn kilnscale kilnhorn kilnwallow sebowl npc_jo npc_jon'
+  ember:'ferryman pyredrake ashhorn kilnscale kilnhorn kilnwallow sebowl npc_jo npc_jon'
 })) for (const id of ids.split(' ')) forms.set(id,element);
 
 export function affinity(id) {
