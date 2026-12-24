@@ -141,9 +141,12 @@ const VERT_GRASS = `
   root.y = lkTri(root.xz) - .03;
   float clumped = g.dens > .5 ? 0. : smoothstep(.45, .75, lkNoise(root.xz*.35))*.8 - .35;   // dry regions: clumps, not lawn
   if (rnd > g.dens + clumped*step(.02, g.dens) || g.gr < .35) { gl_Position = vec4(2., 2., 2., 1.); return; }
-  float H = uBlade.y*(1. + (fract(rnd*31.7) - .5)*2.*${F(GRASS.heightVar)})*sink*smoothstep(.30, .85, g.gr)*(.78 + .5*lkNoise(root.xz*.21));
+  // Reuse the existing height noise and near blade rows for flowering spikes.
+  float patchTone = lkNoise(root.xz*.21);
+  float spike = step(.79, rnd)*smoothstep(.45,.61,patchTone)*(1. - smoothstep(8.,13.,dist));
+  float H = uBlade.y*(1. + (fract(rnd*31.7) - .5)*2.*${F(GRASS.heightVar)})*sink*smoothstep(.30, .85, g.gr)*(.78 + .5*patchTone + .56*spike);
   vec2 dir = vec2(cos(aBlade.w), sin(aBlade.w)), side = normalize(vec2(-dir.y, dir.x)*sign(dot(vec2(-dir.y, dir.x), rt) + 1e-4) + rt*.9);
-  vec3 off3 = vec3(0.); off3.xz = side*position.x*uBlade.x; off3.y = bh*H; off3.xz += dir*bh*bh*H*(.16 + .42*fract(rnd*17.3));
+  vec3 off3 = vec3(0.); off3.xz = side*position.x*uBlade.x*mix(1.,bh > .6 ? 1.85 : .34,spike); off3.y = bh*H; off3.xz += dir*bh*bh*H*(.16 + .42*fract(rnd*17.3));
   lkW = vec4(root + off3, 1.);
 #else
   lkW = lkM*vec4(transformed, 1.); float H = max(lkW.y - root.y, .05)/max(bh, .2);
@@ -158,6 +161,16 @@ const VERT_GRASS = `
   // Keep roots the colour of the turf. Let wind carry bands of light across the tips.
   float sweep = clamp(.5 + .45*gust + .35*(rnd - .5), 0., 1.);
   vGS *= mix(vec3(1.), vec3(.68, .95, 1.14), bh);
+#ifdef LK_WRAP
+  float gold = smoothstep(.34,.72,patchTone);
+  vGL *= mix(vec3(.43,.86,1.10),vec3(1.27,1.04,.68),gold);
+  vGS *= mix(vec3(.48,.79,1.06),vec3(1.14,1.03,.85),gold);
+  vec3 flower = mix(vec3(.51,.27,.98),vec3(1.,.53,.055),smoothstep(.61,.69,patchTone));
+  flower = mix(flower,vec3(1.,.95,.78),step(.935,rnd));
+  float petals = spike*step(.6,bh);
+  vGL = mix(vGL,flower*(.82+.42*bh),petals);
+  vGS = mix(vGS,flower*vec3(.68,.63,.86),petals);
+#endif
   vec3 viewRay = (root - cameraPosition)/max(dist, .01);
   float backlit = smoothstep(.12, .94, dot(viewRay, uLK[4].xyz));
   vGH = bh*bh*sweep*(.08 + .72*backlit)*(1. - smoothstep(12., 36., dist));
@@ -803,16 +816,20 @@ export function bridgeHero(vrmRoot) {
     vec3 nw = normalize(normal*mat3(viewMatrix));
     float fr = 1. - saturate(dot(normalize(vViewPosition), normal));
     float toward = dot(nw, uLK[4].xyz);
+    // Broad cel planes stay readable when the character is small on screen.
+    ${hair || cloth ? `float key = smoothstep(.04,.18,toward + .16*nw.y);
+    col *= mix(vec3(.68,.72,.93),vec3(1.22,1.12,1.02),key);
+    col += diffuseColor.rgb*vec3(.045,.055,.105)*(1. - key);` : ''}
     // A thin light-facing edge stays visible even on dark cloth and hair.
-    vec3 edgeColor = mix(diffuseColor.rgb, vec3(1.), ${hair ? '.34' : '.18'});
-    float edge = smoothstep(.47, .78, fr) * smoothstep(-.16, .50, toward);
+    vec3 edgeColor = mix(diffuseColor.rgb, vec3(1.), ${hair ? '.49' : cloth ? '.31' : '.18'});
+    float edge = smoothstep(.32, .66, fr) * smoothstep(-.16, .50, toward);
     col += edgeColor*uLK[9].rgb*(${faceSkin ? '.27*' : ''}uLK[9].w*edge);
     ${faceSkin ? 'col += diffuseColor.rgb*vec3(.125,.087,.072)*(1. - smoothstep(-.5,.65,toward))*(1. - fr);' : ''}
   }${hair ? `
   { vec3 nw = normalize(normal*mat3(viewMatrix)); float ny = normal.y, band = smoothstep(.28, .40, ny)*(1. - smoothstep(.48, .62, ny)); col += mix(diffuseColor.rgb, vec3(1.), .35)*(band*${P.HERO_LOOK.hairBand.toFixed(3)}*(.6 + .4*uLK[0].w)*(.55 + .45*saturate(dot(nw, uLK[4].xyz) + .5))); }` : ''}
   #endif
   col *= uDim;`); };
-      m.customProgramCacheKey = () => keep.key.call(m) + (hair ? '|lkhero|lkhair' : faceSkin ? '|lkhero|lkface' : '|lkhero'); m.needsUpdate = true;
+      m.customProgramCacheKey = () => keep.key.call(m) + (hair ? '|lkhero|lkhair' : faceSkin ? '|lkhero|lkface' : cloth ? '|lkhero|lkcloth' : '|lkhero'); m.needsUpdate = true;
       const face = /face|eye|mouth|brow|skin/i.test(m.name); if (line) { m.outlineWidthMode = 'screenCoordinates'; m.outlineColorFactor.setRGB(...P.mix3(P.lin(P.INK), P.mix3([0, 0, 0], L3(keep.base), LINE_RULE.shadeDark), HL.lineInk)); m.outlineLightingMixFactor = 0.6; }
       mats.push({ m, keep, face: /face/i.test(m.name) || face && !/body/i.test(m.name), line });
     } });

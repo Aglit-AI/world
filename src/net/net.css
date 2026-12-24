@@ -60,3 +60,9 @@ html.tc-on #net .net-talk button { min-height: 44px; min-width: 44px; }
 #net .net-moderate { display:none; }
 #net.chatting .net-moderate { display:inline-flex; gap:4px; margin-left:6px; }
 #net.chatting .net-moderate button { padding:6px 9px; color:#fff; background:#312947; border:1px solid #ffffff52; border-radius:8px; }
+#net .net-chat-hint {
+  position:absolute; top:calc(100% + .65em); left:0; width:100%; box-sizing:border-box;
+  color:#fff4db; background:rgba(26,23,48,.94); font-size:.84em; line-height:1.3;
+  border-radius:.65em; padding:.4em .8em; text-align:center; pointer-events:none;
+}
+html.tc-on #net.chatting .net-chat-hint { top:auto; bottom:calc(100% + .5em); font-size:12px; }

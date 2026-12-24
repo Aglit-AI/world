@@ -1,3 +1,4 @@
+import { cleanMessage } from '../cleanMessage.js';
 import { loadoutLock } from '../loadout.js';
 let retryLoadout = false;
 import { receive as editRules } from './editors.js';
@@ -402,6 +403,7 @@ function muted(slot) { const f = heroes.get(slot); return !!f && mutes.get(slot)
 function mute(slot) { const f = heroes.get(slot); if (!f) return; if (muted(slot)) mutes.delete(slot); else { mutes.set(slot, f.name); pins = pins.filter((p) => p.slot !== slot); panel.hush(slot); } if (joined) link.send({ t: 'hush', p: slot, on: muted(slot) ? 1 : 0 }); panel.refresh(); }
 function receiveChat(m, text, where) {
   if (!net.canTalk || !ears || !text) return;
+  text = cleanMessage(text);
   if (m.author) {
     if (globalChat && m.w === 'global') panel.remoteChat(m.author, m.n, text);
   } else if (!muted(m.p)) panel.chat(m.p, text, where);

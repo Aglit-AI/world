@@ -1,3 +1,5 @@
+import { passport } from './passport.js';
+import { survey } from './survey.js';
 import { loadoutLock } from './loadout.js';
 import { signatures } from './epic/signature.js';
 import { mount as mountAtlas } from './earth/map.js';
@@ -99,10 +101,6 @@ function statLine(stats, mul = 1) {
 function fmtTime(sec) {
   sec = Math.max(0, Math.ceil(sec));
   return sec >= 60 ? Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') : sec + 's';
-}
-function fmtPlay(sec) {
-  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
-  return (h ? h + 'h ' : '') + m + 'm';
 }
 const elemColor = (id) => (ELEMENTS[id] ? ELEMENTS[id].color : PHYSICAL.color);
 const rarityColor = (r) => (RARITY[r] || RARITY[1]).color;
@@ -1591,7 +1589,7 @@ const menu = {
   sel: { hero: null, pick: null, inv: null, useHero: null, quest: null, shop: 0, recipe: null, forge: null, mark: null },
 };
 const MENU_META = {
-  explore: ['Explore', 'map'], roster: ['Your character', 'hero'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Character', 'hero'], inventory: ['Inventory', 'bag'],
+  passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], roster: ['Your character', 'hero'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Character', 'hero'], inventory: ['Inventory', 'bag'],
   quests: ['Journal', 'quest'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
@@ -1612,7 +1610,7 @@ export function openMenu(id, arg) {
     G.menu = id;
     setMode('menu');
   } else if (G.mode === 'menu') {
-    menu.returnTo = (id === 'settings' || id === 'roster' || id === 'explore') && menu.id === 'pause' ? 'pause' : null;
+    menu.returnTo = (id === 'passport' || id === 'survey' || id === 'settings' || id === 'roster' || id === 'explore') && menu.id === 'pause' ? 'pause' : null;
     G.menu = id;
   } else { menu.pending = { id, arg }; return; }       // dialogue is still closing: open on the next play frame
   if (id === 'character') {
@@ -1785,9 +1783,9 @@ function partyHeroes() { return G.party.members.slice(); }
 
 // ---- pause ----
 const SLIME_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="a" style="--ic:#6db7f2" d="M6 9Q12 4 18 9L22 4Q23 8 20 11L23 10Q23 14 19 15Q20 21 15 19Q12 20 9 19Q4 21 5 15Q1 14 1 10L4 11Q1 8 2 4Z"/><path fill="#ebfff7" d="M12 11C6 7 4 17 12 18C20 17 18 7 12 11"/><path class="k" d="M8 13a1.4 1.8 0 1 0 2.8 0a1.4 1.8 0 1 0-2.8 0M13.2 13a1.4 1.8 0 1 0 2.8 0a1.4 1.8 0 1 0-2.8 0"/><path stroke="#ffbc43" stroke-width="1.5" fill="none" d="M20 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0"/></svg>';
+SCREENS.passport = { custom:true, build:passport };
+SCREENS.survey = { custom:true, build(host) { survey(host,G); } };
 SCREENS.pause = { render() {
-  const s = G.stats, w = G.world;
-  const count = (o) => { let n = 0; for (const k in o) n++; return n; };
   const action = (id, label, symbol, arg = '', style = '') =>
     '<button type="button" class="btn ' + style + '" data-act="' + id + '"' + (arg ? ' data-arg="' + arg + '"' : '') + '>' +
     (symbol === 'pet' ? SLIME_IC : icon(symbol, 'var(--gold)')) + '<span>' + label + '</span></button>';
@@ -1802,20 +1800,11 @@ SCREENS.pause = { render() {
     (G.sys.net ? action('together', 'Play together', 'hero') : '') + '</div>' +
     group('Character', page('roster', 'Switch character'), page('character', 'Gear &amp; stats'),
       G.sys.wildlife && action('pets', 'Your pets', 'pet'), G.sys.wardrobe && action('wardrobe', 'Wardrobe', 'hero')) +
-    group('Adventure', page('map'), page('quests', 'Quests'), action('questTravel', 'Quest travel', 'map'), page('inventory'), page('explore', 'Explore &amp; build'),
+    group('Adventure', page('map'), page('passport'), page('quests', 'Quests'), action('questTravel', 'Quest travel', 'map'), page('inventory'), page('explore', 'Explore &amp; build'),
       G.sys.village && action('villages', 'Villages', 'lamp'), G.sys.fishing && action('fishbook', 'Fish journal', 'fish'),
       G.sys.homemade?.inside && action('myworld', 'Back to the island', 'back')) +
-    group('Game', page('settings'), action('save', 'Save journey', 'save'), action('quit', 'Quit to title', 'back', '', 'ghost')) +
-    '</div><aside class="pause-side"><h4>The journey so far</h4><div class="facts">' +
-    '<div><b>Day ' + G.time.day + '</b><span>' + fmtClock(G.time.hours) + ' · ' + fmtPlay(G.time.playSec) + ' played</span></div>' +
-    '<div><b>' + count(w.waypoints) + ' / ' + WAYPOINTS.length + '</b><span>Waydwamps lit</span></div>' +
-    '<div><b>' + (w.shardsTotal || 0) + ' / ' + SHARDS.length + '</b><span>Hollow Shards</span></div>' +
-    '<div><b>' + count(w.chests) + ' / ' + CHESTS.length + '</b><span>Chests opened</span></div>' +
-    '<div><b>' + count(w.shrines) + ' / ' + SHRINES.length + '</b><span>Shrines solved</span></div>' +
-    '<div><b>' + fmtInt(s.kills) + '</b><span>Foes defeated</span></div>' +
-    '<div><b>' + fmtInt(s.reactions) + '</b><span>Reactions</span></div>' +
-    '<div><b>' + fmtInt(s.bossKills) + '</b><span>Bosses felled</span></div></div>' +
-    '<details><summary>Keyboard &amp; mouse</summary><div class="keys">' + kh + '</div></details></aside></div>';
+    group('Game', page('settings'), page('survey'), action('save', 'Save journey', 'save'), action('quit', 'Quit to title', 'back', '', 'ghost')) +
+    '<details class="pause-help"><summary>Keyboard &amp; mouse</summary><div class="keys">' + kh + '</div></details></div></div>';
 } };
 ACT.close = () => closeMenu();
 ACT.together = () => { closeMenu(); emit('net:open', {}); };   // src/net/panel.js
@@ -3050,7 +3039,7 @@ export function init(ctx) {
     if (modal.open || menu.id) { e.preventDefault(); onCancel(); }
   });
   // keep the page from scrolling or selecting while playing; scrollers inside menus opt back in through CSS
-  root.addEventListener('contextmenu', (e) => { if (!e.target.closest('input')) e.preventDefault(); });
+  root.addEventListener('contextmenu', (e) => { if (!e.target.closest('input,textarea')) e.preventDefault(); });
   bindLook((ctx && ctx.canvas) || document.getElementById('game-canvas'));
   bindEvents();
   signatures(root,rosterPortrait);

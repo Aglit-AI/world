@@ -7,6 +7,7 @@
 //   POST /voice/end     { talk }
 //   POST /voice/look    { hero, text, look } -> { look, end }       a wish about clothes, read into the wardrobe's own fields and colours (wish.mjs)
 // A reply is only ever text to show: nothing here can reach quests, items, prices or saves. Nothing a player writes is logged or kept.
+import { cleanMessage } from '../../src/cleanMessage.js';
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { WHO, heroName, isChild, nameOf, persona, personOf, said, scene } from './personas.mjs';
@@ -143,7 +144,7 @@ export function attach(target, opts = {}) {
   }
 
   async function say(req, res, b, talk, key) {
-    const text = b.text.trim(), at = scene(b.now), name = talk.name, to = heroName(at), gone = new AbortController();
+    const text = cleanMessage(b.text.trim()), at = scene(b.now), name = talk.name, to = heroName(at), gone = new AbortController();
     talk.busy = talk.asked = true; talk.at = Date.now();
     res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Accel-Buffering': 'no' });
     const put = (o) => { if (!res.writableEnded && !res.destroyed) res.write(JSON.stringify(o) + '\n'); };
@@ -151,7 +152,7 @@ export function attach(target, opts = {}) {
     const child = isChild(talk.who);
     let end = 'busy', shown = '', mine = false;
     try {
-      if (child && !mayHear(text)) { end = 'refused'; return; }
+      if (child && !mayHear(b.text.trim())) { end = 'refused'; return; }
       put({ wait: 0 });
       mine = await turn(key, gone.signal, (n) => put({ wait: n }));
       if (mine && down) end = 'error';

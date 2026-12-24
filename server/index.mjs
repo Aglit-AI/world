@@ -3,6 +3,7 @@
 // A packed release (tools/pack-release.mjs) carries server/hosted.json and then runs as a hosted server: see server/hosted.mjs.
 // serves the game and the co-op socket (/ws) on one port, for this computer only. --lan opens it to the local network.
 // Another node:http server can host the same rooms: import { attach } from './server/index.mjs'; attach(httpServer).
+import { surveys } from './survey.mjs';
 import http from 'node:http';
 import { addrKey } from './addr.mjs';
 import { networkInterfaces, hostname } from 'node:os';
@@ -84,7 +85,9 @@ export function attach(server, opts = {}) {
 export async function serve({ port = 8781, lan = false, root = GAME, hosts = [], data = null, voice = false, ...opts } = {}) {
   const files = staticHandler(root);
   // no sign-in here: the page may open the save kept in this browser, on whichever device it runs (src/account.js)
+  const receiveSurvey=surveys({data:data||path.join(root,'tools','_local'),hosts:()=>names()});
   const answer = (req, res) => {
+    if (req.url === '/survey') return receiveSurvey(req,res);
     if (req.method !== 'GET' || String(req.url).split('?', 1)[0] !== '/auth/status') return files(req, res);
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     return res.end('{"available":false,"signedIn":false,"preview":true}');

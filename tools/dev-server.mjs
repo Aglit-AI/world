@@ -10,6 +10,7 @@
 // http://localhost:<port>: a Dev server that others reach never runs it. /health says under "voice" whether they work, and if not why.
 // Never make this public: it shows work nobody has reviewed. It listens on this computer only (127.0.0.1) and refuses requests that
 // arrive through Tailscale Funnel. Plain Node without packages, the same on Windows and Mac.
+import { surveys } from '../server/survey.mjs';
 import http from 'node:http';
 import { execFile } from 'node:child_process';
 import path from 'node:path';
@@ -75,7 +76,9 @@ const maps=new Map([
   ['/dev/transit',mapSource('transit.py',r=>Array.isArray(r?.stops),24000)]
 ]);
 let coop = null, voice = null, changed = 0, serverHeld = null;
+const receiveSurvey=surveys({data:data||path.join(root,'tools','_local'),origin:own?null:origin,ipOf:req=>last(req)});
 const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, keepAliveTimeout: 5000 }, (req, res) => {
+  if (req.url === '/survey') return receiveSurvey(req,res);
   const at = String(req.url).split('?', 1)[0], get = req.method === 'GET';
   if (get && own && maps.has(at)) {
     const q=new URLSearchParams(req.url.slice(at.length+1)),lat=Number(q.get('lat')),lon=Number(q.get('lon'));
