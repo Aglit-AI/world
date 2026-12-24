@@ -62,7 +62,10 @@ export function prepareActivity(h,role,delay){
     }
     pose();
     if(kit.talking)return;
-    if(role==='dance'){
+    if(role==='piano'){
+      q[chest].setFromEuler(lean.set(.16+.035*Math.cos(now()*2.9),0,.025*Math.sin(now()*3)));
+      q[head].setFromEuler(lean.set(.32,0,0));
+    }else if(role==='dance'){
       q[2].copy(h.torso.quaternion);q[head].copy(h.head.quaternion);
       q[14].copy(h.legL.quaternion);q[15].copy(h.shinL.quaternion);
       q[18].copy(h.legR.quaternion);q[19].copy(h.shinR.quaternion);
@@ -90,6 +93,14 @@ export function prepareActivity(h,role,delay){
       if(pass)point.set(.28-.22*hit,y,z);
       else point.set(.28+.12*hit,ready+.25*hit-.18*swing,.32+.085*hit);
       placeHand(sk,p,true,left,point);
+      return;
+    }
+    if(role==='piano'){
+      if(kit.talking)return;
+      for(const l of [true,false]){
+        const beat=t*(l?8.1:11.8);
+        placeHand(sk,p,l,l?left:right,point.set((l?.17:-.17)+.071*Math.sin(beat*.34),.838+.037*Math.abs(Math.sin(beat)),.38));
+      }
       return;
     }
     const fit=sk.bandFit;

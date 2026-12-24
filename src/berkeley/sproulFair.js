@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {G} from '../core.js';
 import {box,createStore} from '../climb/solids.js';
+import {sproulLandmarks} from './sproulLandmarks.js';
 import {miniature} from './miniatures.js';
 
 // East edge of the surveyed walk from Sather Gate to Ludwig's Fountain.
@@ -16,9 +17,17 @@ const clubs=[
   ['Sketch Club','CAMPUS SKETCH WALK','#15687c','#adeadc','Eli','messy','M',
     'Want to borrow a pencil?','Try drawing Sproul Hall without looking at the page. My last attempt had nine doors and no stairs.'],
   ['Outdoor Club','WEEKEND HIKES','#276445','#ffcc7c','Wren','braid','G',
-    'Walk with us this weekend!','We gather by Ludwig’s Fountain before we head uphill. It’s a good place to fill up your sketchbook, too.']
+    'Walk with us this weekend!','We gather by Ludwig’s Fountain before we head uphill. It’s a good place to fill up your sketchbook, too.'],
+  ['Astronomy Club','TELESCOPE NIGHT','#192d69','#ffd468','Rey','curly','M',
+    'Want to see the craters?','We’re taking the scopes up the hill tonight. You can practice spotting the Moon from here by the gate.'],
+  ['Film Club','SHORT FILMS WANTED','#253b46','#f9986b','Farah','ponytail','F',
+    'We need extras!','I promised our director an empty shot of Sather Gate. I’ve been standing here since eight.'],
+  ['Cal Cycling','SUNDAY RIDE','#007875','#d2eb8c','Tess','braid','G',
+    'Bring your helmet!','We walk the bikes across Sproul when the tables are out like this. Too many people to dodge.'],
+  ['Chess Club','FIVE MINUTE BLITZ','#842c56','#ffdda6','Arun','short','M',
+    'Care for a blitz game?','I lost a queen to a distraction. Somebody by the gate shouted free pizza.']
 ];
-const table=i=>(i-1.5)*3.6;
+const table=i=>i<4?(i-1.5)*3.6:-26+(i-4)*3.8;
 const cream='#fff2cf',ink='#1c2b46';
 
 // One atlas for the cloth signs, front panels and paper handouts. All of the
@@ -45,6 +54,16 @@ function printShop(){
     }else if(i===2){
       ctx.translate(134,128);ctx.rotate(.68);ctx.fillRect(-19,-62,38,89);
       line(-14,44,0,66,14,44);ctx.resetTransform();ctx.translate(0,i*256);
+     }else if(i===4){
+      line(134,64,149,113,201,129,149,142,134,193,119,142,67,129,119,113,134,64);
+    }else if(i===5){
+      ctx.fillRect(65,95,98,78);line(163,130,198,104,198,160,163,130);
+    }else if(i===6){
+      for(const x of [91,180]){ctx.beginPath();ctx.arc(x,144,31,0,Math.PI*2);ctx.stroke()}
+      line(91,144,113,98,137,144,171,96,181,144);
+    }else if(i===7){
+      ctx.fillRect(91,83,88,42);ctx.fillRect(104,121,62,54);ctx.fillRect(85,167,99,17);
+      ctx.fillStyle=accent;for(const u of [110,143])ctx.fillRect(u,82,15,19);
     }else{
       line(67,166,113,95,158,166,67,166);line(143,139,169,103,201,166,155,166);dot(155,76,15);
     }
@@ -121,6 +140,28 @@ function build(root,ground,origin,store){
       props.box(ink,u,y+1.01,.037,.084,.29,.01);
       props.bead(trim,u,y+1.187,.048,.062,.076,.015);
       for(const j of [-1,1])props.bead(color,u+j*.13,y+.94,.04,.11,.08,.015);
+    }else if(i===4){
+      for(let j=-1;j<=1;j++)props.rod(trim,[u+.17*j,y+.8,j?.08:-.15],[u,y+1.07,0],.015);
+      props.rod(ink,[u-.21,y+.99,0],[u+.24,y+1.25,0],.075);
+      props.rod(trim,[u+.19,y+1.22,0],[u+.24,y+1.25,0],.082);
+    }else if(i===5){
+      props.box(ink,u,y+.98,0,.52,.32,.07);
+      for(let j=-2;j<=2;j++){
+        props.box(cream,u+.096*j,y+1.18,0,.056,.08,.072,0,0,-.33);
+        props.box(cream,u,y+1.04-.072*j,.04,.42,.008,.008);
+      }
+    }else if(i===6){
+      for(const j of [-1,1])props.hoop(ink,u+j*.19,y+.93,0,.119);
+      for(const j of [-1,1])props.rod(color,[u+j*.19,y+.93,0],[u+j*.12,y+1.16,0],.019);
+      props.rod(trim,[u-.14,y+1.11,0],[u+.17,y+1.11,0],.021);
+    }else if(i===7){
+      props.box(ink,u,y+.81,0,.47,.04,.47);
+      for(let m=0;m<8;m++)for(let n=m%2;n<8;n+=2)props.box(cream,u+(m-3.5)*.056,y+.835,(n-3.5)*.056,.056,.014,.056);
+      for(const j of [-1,1])for(let m=-3;m<4;m++){
+        const a=u+.056*m,t=j<0?color:trim;
+        props.rod(t,[a,y+.841,j*.16],[a,y+.92,j*.16],.022,true);
+        props.bead(t,a,y+.925,j*.16,.023);
+      }
     }else{
       for(const j of [-1,1]){
         const a=u+j*.13;
@@ -167,10 +208,29 @@ export function sproulFair(root,ground,origin,student,stops,searchable){
     student(who,'Club fair visitor','walk',...site(table(i),1.4),yaw+Math.PI,['#397f72','#db793b','#3a5090'][i],style,
       [i===1?'satchel':'backpack'],[line],-i*11-3,{route,base,key:'sproul'});
   }
-  let group;
+  const landmarks=[
+    ['Sather Gate',-145.3,216,-147.6,202],
+    ['Golden Bear Café',-146.5,245,-157.1,244.06],
+    ["Ludwig's Fountain",-137,267,-145.5,276.7],
+    ['Sproul Piano · MLK Student Union',-132.8,300.6,-137.2,304],
+    ['Sproul Plaza',-142.3,229,-147.6,202]
+  ];
+  stops.push(...landmarks,['Golden Bear Cafe',...landmarks[1].slice(1)]);
+  for(const [title,,,x,z] of landmarks)searchable.push([title,x,z,true]);
+  student('Margot','Sproul pianist','piano',-136.49,303.88,-1.4,'#294481','bun',[],
+    ['Do you have a request?','There’s always someone waiting to play outside the student union. I practice here on my way to class.'],0,{base:'F',height:1.66,key:'sproul'});
+  student('Rory','Golden Bear Café','meet',-153.9,242.75,1.91,'#25517f','curly',['satchel'],
+    ['The line starts here!','Meet me outside Golden Bear Café after lecture. Look for the white canopy across from the club tables.'],0,{base:'M',key:'sproul',host:true});
+  let group,plaza;
   return {
     follow(x,z){
-      const near=(x-X)**2+(z-Z)**2<82**2;
+      const near=(x-X)**2+(z-Z)**2<125**2;
+      if(near&&!plaza){
+        plaza=new T.Group();plaza.name='Upper Sproul Plaza';root.add(plaza);
+        sproulLandmarks(plaza,ground,origin,store);
+        piano(plaza,ground,origin,store);
+      }
+      if(plaza)plaza.visible=near;
       if(near&&!group)group=build(root,ground,origin,store);
       if(group)group.visible=near;
     },
@@ -180,4 +240,34 @@ export function sproulFair(root,ground,origin,student,stops,searchable){
       if(i>=0)sources.splice(i,1);
     }
   };
+}
+
+// The painted upright by the student union faces out onto Upper Sproul.
+function piano(root,ground,origin,store){
+  const stand=new T.Group(),m=miniature(true),x=-137.2,z=304,a=1.74159;
+  const y=ground(x,z),blue='#183351',gold='#ebb94a',rim='#538e9b';
+  stand.position.set(x,y,z);stand.rotation.y=a;root.add(stand);
+  m.box(blue,0,.63,-.08,1.54,1.35,.47);
+  m.box(rim,0,1.04,.156,1.43,.375,.026);
+  for(const h of [.18,.67,.85,1.23,1.295])m.box(gold,0,h,-.024,1.57,.023,.574);
+  m.box(blue,0,.735,.27,1.57,.1,.35);
+  // Two alternating groups of accidentals on the full-length keyboard.
+  for(let i=0;i<52;i++){
+    const u=(i-25.5)*.0265;
+    m.box(cream,u,.8,.323,.025,.032,.215);
+    if(i!==51&&![1,4].includes(i%7))m.box('#171720',u+.013,.826,.277,.015,.029,.13);
+  }
+  for(const j of [-1,1]){
+    m.box(blue,j*.74,.371,.34,.073,.83,.092);
+    m.box(gold,j*.74,.665,.34,.086,.09,.11);
+    m.box(blue,j*.74,.78,.3,.1,.144,.33);
+    for(let i=0;i<3;i++){
+      const u=j*(.34+.13*i),h=1.04+.036*Math.cos(i*3);
+      for(let k=0;k<6;k++)m.bead(cream,u+.042*Math.sin(k*1.047),h+.042*Math.cos(k*1.047),.177,.025,.025,.008);
+      m.bead(gold,u,h,.185,.026,.026,.012);
+    }
+  }
+  m.hoop(gold,0,1.04,.182,.112);
+  for(let j=-1;j<=1;j++)m.box(gold,j*.061,.08,.244,.031,.03,.15);
+  m.mesh(stand);store.add(box(origin.x+x,origin.z+z,.77,.402,a,origin.y+y-.12,origin.y+y+1.31,'thing'));
 }
