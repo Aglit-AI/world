@@ -934,6 +934,13 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .title-actions .title-btns [data-act="local"], .title-actions .title-btns [data-act="enter"] { flex:1; }
 .title-actions [data-act="settings"] { font-size:0!important; width:44px!important; height:44px; padding:0!important; min-width:44px; }
 .title-actions [data-act="settings"] .ic { width:22px; height:22px; }
+.world-notices { flex-basis:100%; text-align:center; font-size:13px; }
+.world-notices a { color:inherit; text-decoration:underline; text-underline-offset:.18em; }
+.title-actions .world-notices { order:4; color:#a3ede6; }
+.world-registration { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; line-height:1.4; }
+.world-registration label { flex:1 1 260px; font-size:14px; cursor:pointer; text-align:left; }
+.world-registration input { width:18px; height:18px; margin:0 4px 0 0; vertical-align:middle; accent-color:#ffda87; }
+.title-actions .world-registration { order:3; flex-basis:100%; max-height:34dvh; overflow:auto; touch-action:pan-y; }
 .title-actions .title-local { order:3; flex-basis:100%; font-size:13px; text-shadow:none; }
 .title-actions .sso,.title-actions [data-act="signin"] { order:2; font-size:14px; }
 .tp { flex-flow:row wrap; align-items:center; justify-content:center; gap:6px 10px; font: 14px var(--f-body); }

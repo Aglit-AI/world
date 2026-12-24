@@ -10,7 +10,7 @@ const PROVIDERS = {
   apple: '<svg viewBox="0 0 24 24" width="1.15em" height="1.15em" aria-hidden="true"><path fill="#fff" d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>',
 };
 /** 'checking' until the server answers; then 'ready' (sign-in works), 'in' (signed in), or 'off' (no sign-in here). */
-export const account = { state: 'checking', name: '', preview: false, who: '', journey: false, canLink: false, again: false, none: false, closed: false, email: false, waiting: false };   // none: this server has no sign-in at all   // preview: a test server without sign-in; progress stays in this browser
+export const account = { state: 'checking', registration: '', name: '', preview: false, who: '', journey: false, canLink: false, again: false, none: false, closed: false, email: false, waiting: false };   // none: this server has no sign-in at all   // preview: a test server without sign-in; progress stays in this browser
 export const isLocal = () => account.preview || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
 
 const PENDING = 'world.pendingName';
@@ -41,6 +41,7 @@ async function readStatus(tries) {
     const r = await fetch('/auth/status', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(6000) });
     account.none = r.status === 403;
     const s = r.ok && /json/.test(r.headers.get('content-type') || '') ? await r.json() : null;
+    account.registration = s?.registration || '';
     account.preview = !!s && !s.available && s.preview === true;
     account.state = !s || !s.available ? 'off' : s.signedIn ? 'in' : 'ready';
     const inside = account.state === 'in';
@@ -81,7 +82,7 @@ const agree = () => { try { window.localStorage.setItem(AGREED, account.who); } 
 export const agreed = () => !!account.who && read(AGREED) === account.who;
 async function post(at, body) {
   try {
-    const r = await fetch(at, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-Journey-Owner': account.who }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) });
+    const r = await fetch(at, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-Journey-Owner': account.who || 'guest' }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) });
     return r.ok;
   } catch { return false; }
 }
@@ -100,6 +101,19 @@ function setAside() {
   for (const k of [S, S + '.bak', WORLD, WORLD_BAK, KEEP]) ls.removeItem(k);
 }
 async function press(b) {
+  if (b.dataset.account === 'register') {
+    const box = b.parentElement.querySelector('input[name=eligible]');
+    if (!box?.reportValidity()) return;
+    b.disabled = true;
+    try {
+      const r = await fetch('/auth/register', { method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ eligible: account.registration }),
+        redirect: 'manual', signal: AbortSignal.timeout(8000) });
+      if (r.type === 'opaqueredirect' || r.status === 409) { location.reload(); return; }
+    } catch { /* Let the player retry without losing the title selection. */ }
+    b.disabled = false; b.textContent = 'Could not create account. Try again';
+    return;
+  }
   b.disabled = true;
   const own = b.dataset.account === 'own', move = own || b.dataset.account === 'move';
   const link = !own && account.canLink;
@@ -123,6 +137,10 @@ if (typeof document !== 'undefined') document.addEventListener('click', (e) => {
 
 function providers(action) {
   if (account.state !== 'ready') return '';
+  if (account.registration) return '<div class="world-registration">' +
+    '<label><input type="checkbox" required name="eligible" value="yes"> I’m 13 or older, meet my local age requirement, have guardian permission if required and agree to the Terms.</label>' +
+    '<button class="btn" data-account="register">Create World account</button> ' +
+    '<button class="btn" data-account="out">Cancel</button></div>';
   // Production presents all supported methods on the same account page.
   if (account.email) return '<button class="btn" data-act="' + action + '" data-provider="email">Sign in with Google, Apple or email</button>';
   const one = (id, name) => '<button class="btn sso ' + id + '" data-act="' + action + '" data-provider="' + id + '">' + PROVIDERS[id] + 'Sign in with ' + name + '</button>';

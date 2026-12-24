@@ -96,6 +96,7 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, enviro
   const goodCode = dev ? /^[\w-]{43}$/ : /^[A-Za-z0-9_-]{60,1400}$/;
   // signIns: unfinished ones, by the hash of their state. sessions: signed in, by the hash of their cookie. Separate, so that
   // no number of unfinished sign-ins can push out somebody who is playing.
+  const registrations = new Map();
   const sessions = new Map(), signIns = new Map(), limits = new Map(), asks = new Map();
   // browsers whose account was closed while they were signed in, by the hash of their cookie, until that session would have ended
   const barred = new Map();
@@ -211,7 +212,7 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, enviro
   }
   const sweep = setInterval(() => {
     const now = Date.now();
-    for (const map of [signIns, limits]) for (const [k, v] of map) if (v.until <= now) map.delete(k);
+    for (const map of [signIns, registrations, limits]) for (const [k, v] of map) if (v.until <= now) map.delete(k);
     for (const [k, r] of asleep) if (r.until <= now) { asleep.delete(k); keep('drop', k); }
     for (const map of [asks, barred]) for (const [k, until] of map) if (until <= now) map.delete(k);
   }, 30000).unref();
@@ -219,12 +220,13 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, enviro
     // stopping ends nobody's session: the stored ones wait for the next start
     clearInterval(sweep); clearTimeout(pause); queue.length = 0;
     for (const s of sessions.values()) { clearTimeout(s.timer); s.check = ''; for (const socket of s.sockets) socket.destroy(); }
-    sessions.clear(); signIns.clear(); asleep.clear();
+    sessions.clear(); signIns.clear(); registrations.clear(); asleep.clear();
   });
 
   const status = (req, playerId) => {
     // email: the login service's own page offers it beside Google and Apple; outside Dev every button leads to that page
-    if (!playerId) return { available: true, signedIn: false, ...(dev ? {} : { email: true }), ...(sessions.get(keyOf(req))?.waiting ? { waiting: true } : {}), ...(barredFor(req) ? { closed: true } : {}), ...(asks.get(keyOf(req)) > Date.now() ? { again: true } : {}) };
+    const pending = registrations.get(keyOf(req));
+    if (!playerId) return { available: true, signedIn: false, ...(pending?.until > Date.now() ? { registration: pending.id } : {}), ...(dev ? {} : { email: true }), ...(sessions.get(keyOf(req))?.waiting ? { waiting: true } : {}), ...(barredFor(req) ? { closed: true } : {}), ...(asks.get(keyOf(req)) > Date.now() ? { again: true } : {}) };
     const { main, tag, journey } = store.profile(playerId);
     // who: the same for this account whatever it is called, so a browser can tell whose journey it holds; it opens nothing
     return { available: true, signedIn: true, main, tag, newProfile: current(req)?.newProfile === true, name: main + '#' + tag, who: hash('journey:' + playerId).slice(0, 24),
@@ -289,7 +291,15 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, enviro
       if (url.search) return deny(400, 'query');
       const owner = req.headers['x-journey-owner'];
       if (owner !== undefined && owner !== (playerId ? hash('journey:' + playerId).slice(0, 24) : 'guest')) return deny(409, 'account_changed');
+      if (path === '/auth/register') {
+        const key = keyOf(req), pending = registrations.get(key);
+        if (!pending || pending.until <= Date.now() || playerId) return deny(409, 'registration_expired');
+        if (payload(req, text, path)?.eligible !== pending.id) return deny(400, 'confirmation_required');
+        registrations.delete(key);
+        return complete(res, redirect, pending.data, pending.asked, key);
+      }
       if (path === '/auth/logout') {
+        registrations.delete(keyOf(req));
         if (sessions.has(keyOf(req))) end(sessions.get(keyOf(req)), false);
         asks.delete(keyOf(req)); if (!barredFor(req)) setCookie(res, '', 0);        // signing out does not open the door again
         return send(200, status(req, null));
@@ -326,6 +336,7 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, enviro
 
   /** Starts a sign-in for this browser and returns where to go. Two tabs may both start one; the first to finish wins. */
   function begin(req, res, visitor, provider) {
+    registrations.delete(keyOf(req));
     const old = sessions.get(keyOf(req)); if (old) end(old, false);
     asks.delete(keyOf(req));
     const now = Date.now(), mine = [], had = keyOf(req);
@@ -367,9 +378,23 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, enviro
         !/^p_[a-f0-9]{64}$/.test(data.playerId) || typeof data.displayName !== 'string' ||
         !/^Player [A-F0-9]{6}$/.test(data.displayName) || (!dev && (typeof data.check !== 'string' || !CHECK.test(data.check)))) return deny(503, 'identity');
     if (going.browser.done) return deny(400, 'state');                              // the other tab was faster
-    const newProfile = store.profile(data.playerId).created === true;
-    going.browser.done = true; if (barred.delete(had)) keep('unbar', had);                                  // an account in good order opens the door again
+    going.browser.done = true;
     for (const [k, v] of signIns) if (v.browser === going.browser) signIns.delete(k);
+    if (!store.hasProfile(data.playerId)) {
+      // No profile, session, or chat access until the player chooses Create account.
+      const raw = barredFor(req) ? rawCookie(req) : token();
+      const ttl = Math.min(LIMITS.signInMs, life, every);
+      trim(registrations, LIMITS.signIns);
+      registrations.set(hash(raw), { id: randomUUID(), data, asked, until: asked + ttl });
+      setCookie(res, raw, Math.max(1000, barredFor(req), ttl));
+      return redirect('/');
+    }
+    return complete(res, redirect, data, asked, had);
+  }
+
+  function complete(res, redirect, data, asked, had) {
+    const newProfile = store.profile(data.playerId).created === true;
+    if (barred.delete(had)) keep('unbar', had);
     // one account cannot fill the memory either: its own oldest session makes room
     const same = [...sessions.values(), ...[...asleep.values()].filter(r => r.player === data.playerId)].filter(s => (s.playerId || s.player) === data.playerId).sort((x, y) => x.until - y.until);
     while (same.length >= LIMITS.perAccount) { const s = same.shift(); if (s.key) end(s, true); else { asleep.delete(s.hash); keep('drop', s.hash); } }

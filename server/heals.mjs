@@ -49,7 +49,8 @@ function circle(room, x, y, z, radius, share, now, owner = null) {
   for (const q of room.present()) {
     if (!can(q) || flat(q, x, z) > radius || Math.abs(q.y - y) > UP) continue;
     const f = give(q, share, now);
-    if (q === owner) { q.prof.heroes.forEach((s, h) => { if (s && h !== q.hero) boutHeal(q, h, share, now); }); l.push([q.slot, f, share]); } else if (f) l.push([q.slot, f]);
+    // Skill pulses also cleanse allies at full HP. A thrown flask only reports actual healing.
+    if (q === owner) { q.prof.heroes.forEach((s, h) => { if (s && h !== q.hero) boutHeal(q, h, share, now); }); l.push([q.slot, f, share]); } else if (owner || f) l.push([q.slot, f]);
   }
   return l;
 }

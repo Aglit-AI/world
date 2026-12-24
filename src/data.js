@@ -104,7 +104,10 @@ export const STATUSES = {
   defDown: { id: 'defDown', name: 'Brittle',  kind: 'stat', stat: 'def', color: '#c18bff', icon: 'volt' },
   atkDown: { id: 'atkDown', name: 'Scalded',  kind: 'stat', stat: 'atk', color: '#ffb08a', icon: 'ember' },
   taunted: { id: 'taunted', name: 'Distracted', kind: 'taunt', color: '#e9fbff', icon: 'rime', bossImmune: true, bossAs: null },
-  // hero-side debuffs (from ELEMENTS[*].heroStatus)
+  // Hero debuffs from monster signatures and elemental hits
+  sleep: { id: 'sleep', name: 'Asleep', kind: 'stun', color: '#d5c4ff', icon: 'bloom', hero: true },
+  paralysis: { id: 'paralysis', name: 'Paralysis', kind: 'stun', color: '#ffe782', icon: 'volt', hero: true },
+  curse: { id: 'curse', name: 'Death curse', kind: 'curse', color: '#ff78ae', icon: 'boss', hero: true },
   chill:   { id: 'chill',   name: 'Chilled',  kind: 'slow', color: '#7fd8ff', icon: 'rime', hero: true },
   jolt:    { id: 'jolt',    name: 'Jolted',   kind: 'drain', color: '#fff27a', icon: 'volt', hero: true },   // on apply: lose `power` stamina
   snare:   { id: 'snare',   name: 'Snared',   kind: 'slow', color: '#7be06a', icon: 'bloom', hero: true, noDash: true },
@@ -817,7 +820,7 @@ export const HEROES = {
       effects: [{ kind: 'shield', hpFrac: 0.16, atkScale: 1.2, dur: 12, element: 'bloom' }, WARD_MEND],
       desc: 'Plants the glaive: a ring of briars lashes out (120% ATK as Bloom) and a petal ward shields the ' +
             'active hero for 16% of Maren\'s max HP + 120% of her ATK. The ward lasts 12 s and follows a switch. ' +
-            'The petals also heal the whole party and every friend within 9 m for 12% max HP.',
+            'The petals also heal the whole party and every friend within 9 m for 12% max HP and clear sleep, paralysis and burn.',
     },
     ult: {
       id: 'garden_of_returning', name: 'Garden of Returning', cost: 80, cd: 20, element: 'bloom',
@@ -826,7 +829,7 @@ export const HEROES = {
       effects: [{ kind: 'field', at: 'self', radius: 9, dur: 10, tick: 1.0, mult: 0.6, element: 'bloom', healFrac: 0.04,
                   statuses: [{ id: 'rooted', dur: 2.0, once: true }], delay: 0.9 }],
       desc: 'A whole garden comes up at once: 240% ATK as Bloom and roots on everything nearby. For 10 s the ' +
-            'garden heals the whole party and every friend standing in it for 4% max HP per second, and its thorns keep cutting (60% ATK).',
+            'garden heals the whole party and every friend standing in it for 4% max HP per second, clears sleep, paralysis, burn and death curses, and deals 60% ATK.',
     },
   },
 };
