@@ -5,7 +5,7 @@ const forms = new Map();
 for (const [element,ids] of Object.entries({
   none:'sahur basaltgolem cragwhistle mudgulp cluckhorn brianton npc_liz',
   bloom:'gloomlily shijade teapotato haybellow mossmantle npc_timilian npc_iris npc_zean',
-  tide:'slime megalodon axolay hushfin domewaddle wickfrog somfong',
+  tide:'alexjen slime megalodon axolay hushfin domewaddle wickfrog somfong',
   rime:'rimewing lich mammoth',
   volt:'stormcoil creatorlucas npc_mikelex shivmel',
   lumen:'christcrane reaper nightflute bellmother choirhen kellers npc_rachel npc_dave npc_julie',

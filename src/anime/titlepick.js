@@ -16,7 +16,7 @@ const featured = new Set([
   'christcrane',
   'enemy_zean', 'treelliot', 'npc_brindle', 'brianton', 'sebowl', 'shivmel', 'npc_felele',
   'npc_brannoc', 'npc_elder_wick', 'npc_sabina_crook', 'npc_dave', 'npc_julie', 'npc_rachel', 'npc_cindy', 'npc_ash', 'npc_quill_haverby', 'npc_magda_thole',
-  'npc_rook_dannick', 'npc_cobb_merriday', 'ellie', 'shijade', 'kellers', 'somfong',
+  'npc_rook_dannick', 'npc_cobb_merriday', 'ellie', 'shijade', 'kellers', 'somfong', 'alexjen',
   'npc_lucas_npc', 'npc_jichen', 'npc_carshiv', 'npc_mikelex', 'npc_vik', 'npc_matt_ryan',
   'kevin', 'tong', 'angus', 'kaya', 'toro', 'enemy_twirlsam',
 ]);
