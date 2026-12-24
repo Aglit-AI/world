@@ -968,7 +968,7 @@ export const ITEMS = {
   // --- gathered ingredients
   sunberry:        it('sunberry', 'Sunberry', 'gather', 1, 'berry', 'Sweet, warm and slightly fizzy. Restores a sliver of health raw.', { price: 14, use: { heal: { frac: 0.04, flat: 20 }, target: 'hero' } }),
   meadow_wheat:    it('meadow_wheat', 'Meadow Wheat', 'gather', 1, 'wheat', 'Grows wild on every sunny slope of the Vale.', { price: 10 }),
-  wild_egg:        it('wild_egg', 'Speckled Egg', 'gather', 1, 'egg', 'Left in unattended nests by the hill-quail. The quail are very forgetful.', { price: 16 }),
+  wild_egg:        it('wild_egg', 'Speckled Egg', 'gather', 1, 'egg', 'Look for pairs in meadow nests. Hill-quail return every 7 minutes. Resting adult hens lay eggs too.', { price: 16 }),
   pine_nut:        it('pine_nut', 'Bluepine Nut', 'gather', 1, 'nut', 'Resinous and rich. The squirrels of Pinecrown consider this theft.', { price: 16 }),
   honeycomb:       it('honeycomb', 'Ridge Honeycomb', 'gather', 2, 'honey', 'Highland bees make it from pine blossom. Dark and smoky.', { price: 34 }),
   glowcap:         it('glowcap', 'Glowcap', 'gather', 2, 'mushroom', 'A marsh mushroom that glows teal. Safe to eat; alarming to digest.', { price: 30 }),
@@ -2156,7 +2156,7 @@ export const CHEST_TIERS = {
 export const GATHER = [
   { item: 'sunberry',     biome: 'meadow',    count: 34, minH: 2,  maxH: 60,  maxSlope: 0.45, respawn: 300, model: 'berryBush', yield: [1, 2] },
   { item: 'meadow_wheat', biome: 'meadow',    count: 26, minH: 2,  maxH: 60,  maxSlope: 0.35, respawn: 300, model: 'wheat',     yield: [1, 2] },
-  { item: 'wild_egg',     biome: 'meadow',    count: 12, minH: 3,  maxH: 60,  maxSlope: 0.4,  respawn: 420, model: 'nest',      yield: [1, 2] },
+  { item: 'wild_egg',     biome: 'meadow',    count: 12, minH: 3,  maxH: 60,  maxSlope: 0.4,  respawn: 420, model: 'nest',      yield: [2, 2] },
   { item: 'pine_nut',     biome: 'highlands', count: 24, minH: 10, maxH: 140, maxSlope: 0.5,  respawn: 300, model: 'pineCone',  yield: [1, 2] },
   { item: 'honeycomb',    biome: 'highlands', count: 12, minH: 10, maxH: 140, maxSlope: 0.5,  respawn: 480, model: 'hive',      yield: [1, 1] },
   { item: 'glowcap',      biome: 'marsh',     count: 26, minH: 0.3, maxH: 30, maxSlope: 0.5,  respawn: 300, model: 'glowcap',   yield: [1, 2] },
