@@ -5,15 +5,18 @@
 //   ask({ key, files, order(), work(late), done(), failed(err) })     order() -> number, small first; null = nobody needs it now
 // =============================================================================
 import { G } from '../../core.js';
+import { compactGraphics } from '../../quality/index.js';
 import { file } from './files.js';
 
-const MOST = 4, places = () => (G.mode === 'boot' || G.mode === 'title' ? 2 : 1), SLOW = 7, HANGS = 45;            // seconds a page is looked at: then the place is free for others / then the try is given up
+const MOST = 4, places = () => !compactGraphics && (G.mode === 'boot' || G.mode === 'title') ? 2 : 1, SLOW = 7, HANGS = 45;            // seconds a page is looked at: then the place is free for others / then the try is given up
 const jobs = new Map(); let running = 0, holding = 0, lost = false, soon = 0;
 export const line = { done: 0, failed: 0, paused: false, log: [] };        // for the self-check and for tests
 const now = () => performance.now();
 
 export function ask(job) {
-  if (jobs.has(job.key)) return jobs.get(job.key); const j = { tries: 0, from: now(), at: 0, state: 'files', ...job }; jobs.set(j.key, j); fetchFor(j); return j;
+  if (jobs.has(job.key)) return jobs.get(job.key); const j = { tries: 0, from: now(), at: 0, state: 'files', ...job }; jobs.set(j.key, j);
+  if (compactGraphics) { j.state = 'pending'; pump(); } else fetchFor(j);
+  return j;
 }
 export const asked = (key) => jobs.get(key) || null;
 export function drop(key) { const j = jobs.get(key); if (j) { j.cancelled = true; jobs.delete(key); } }
@@ -27,8 +30,23 @@ function put(j, err) {                                       // aside, and again
 }
 function pump() {
   if (soon) return; soon = setTimeout(() => {
-    soon = 0; if (lost || line.paused) return; const t = now();
-    for (const j of jobs.values()) if (j.state === 'rest' && t >= j.at) fetchFor(j);
+    soon = 0; if (lost || line.paused || document.hidden) return; const t = now();
+    for (const j of jobs.values()) if (j.state === 'rest' && t >= j.at) {
+      if (compactGraphics) j.state = 'pending'; else fetchFor(j);
+    }
+    if (compactGraphics) {
+      // Avoid downloading the entire cast when only one portrait is selected.
+      let slots = 2;
+      const pending = [];
+      for (const j of jobs.values()) {
+        if (j.state === 'files') slots--;
+        if (j.state !== 'pending') continue;
+        const rank = j.order ? j.order() : 0;
+        if (rank !== null) pending.push({ j, rank });
+      }
+      pending.sort((a, b) => a.rank - b.rank);
+      for (let i = 0; i < slots && i < pending.length; i++) fetchFor(pending[i].j);
+    }
     while (holding < places() && running < MOST) {
       let best = null, b = Infinity; for (const j of jobs.values()) if (j.state === 'ready') { const o = j.order ? j.order() : 0; if (o !== null && o < b) { b = o; best = j; } }
       if (!best) return; run(best);

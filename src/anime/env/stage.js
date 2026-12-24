@@ -33,7 +33,7 @@ export let ground = null;
 
 // ---------- main.js ----------
 export function attach(r, s, c, quality = 'high') {
-  renderer = r; scene = s; camera = c; tier = quality; look = createLook(r, s, c, { quality: TIER[quality] || 'auto', wind }); setFoliageAA(look.stats.msaa > 0);
+  renderer = r; scene = s; camera = c; tier = quality; look = createLook(r, s, c, { quality: saver.compactGraphics ? 'low' : TIER[quality] || 'auto', wind }); setFoliageAA(look.stats.msaa > 0);
   look.adaptive = false; try { saver.attach({ renderer, scene, look, tune, gpuMs: () => look.stats.gpuMs, freeTargets: () => look.freeTargets(), buildTargets: () => resize(size.w, size.h, size.ratio) }); } catch (err) { console.error('[quality] steps are off:', err); look.adaptive = true; }
 }
 const size = { w: 1, h: 1, ratio: 2, most: 3 }; let plants = 1;
@@ -44,15 +44,23 @@ function tune(s) {
   look.tune(s); setFoliageAA(look.stats.msaa > 0); if (s.plants !== plants) { plants = s.plants; setFloraDensity(grassQ * plants); }
 }
 /** Shaders up front, for the target the scene is really drawn into: the first frame does it. */
-export function compile() { timed('compile', () => look.render(0)); }
+export function compile() {
+  // A rotation while assets loaded may have happened before resize listeners were installed.
+  if (window.innerWidth && window.innerHeight && (size.w !== window.innerWidth || size.h !== window.innerHeight)) {
+    resize(window.innerWidth, window.innerHeight, size.ratio);
+  }
+  // Draw the first visible scene directly on WebKit and phones. The preflight
+  // render otherwise compiles an extra view at the unpositioned camera.
+  if (!saver.compactGraphics) timed('compile', () => look.render(0));
+}
 export function render(dt) { const d = saver.before(dt); if (d < 0) return; camera.updateMatrixWorld(); updateFlora(camera, focus); look.render(d); }
 export function setQuality(q) {
-  tier = q; if (!look) return; look.quality(TIER[q] || 'auto'); setFoliageAA(look.stats.msaa > 0); look.sun.castShadow = q !== 'low'; grassQ = q === 'high' ? 1 : q === 'medium' ? 0.8 : 0.5; grassR = -1; if (sky) sky.quality(q); setFloraDensity(grassQ * plants); saver.refresh();
+  tier = q; if (!look) return; look.quality(saver.compactGraphics ? 'low' : TIER[q] || 'auto'); setFoliageAA(look.stats.msaa > 0); look.sun.castShadow = q !== 'low'; grassQ = q === 'high' ? 1 : q === 'medium' ? 0.8 : 0.5; grassR = -1; if (sky) sky.quality(q); setFloraDensity(grassQ * plants); saver.refresh();
 }
 
 // ---------- world.js ----------
 /** Ground first: everything else reads it. o: see ground.js. */
-export function makeGround(o) { timed('ground', () => { ground = createGround(o, tier === 'low' ? 1024 : 2048); ground.bake(renderer); }); onRestored(renderer, () => ground.again(renderer)); return ground; }
+export function makeGround(o) { timed('ground', () => { ground = createGround(o, saver.compactGraphics || tier === 'low' ? 1024 : 2048); ground.bake(renderer); }); onRestored(renderer, () => ground.again(renderer)); return ground; }
 export function terrainMaterial() { const t = texture('ground_grass'); return terrainMat(ground, t ? { detailMap: t, detailMean: 0.55 } : {}); }
 /** Kit trees, plants and rocks instead of the simple ones, at the same spots. Buckets that were taken over are removed. */
 export function plant(buckets, helpers) { if (kitReady()) timed('flora', () => plantFlora(scene, buckets, helpers, ground, addOccluder)); }

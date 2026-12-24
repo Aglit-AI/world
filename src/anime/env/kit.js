@@ -10,20 +10,41 @@ export const KITDATA = { ready: false, failed: null };
 const textures = new Map(), srcMats = new Map(), geos = new Map();
 let index = null, bin = null, job = null;
 
-const loadImage = (url) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('texture ' + url)); i.src = url; });
+function loadImage(url, signal) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const abort = () => { clear(); img.removeAttribute('src'); reject(new Error('Cancelled ' + url)); };
+    const clear = () => {
+      signal.removeEventListener('abort', abort);
+      img.onload = img.onerror = null;
+    };
+    if (signal.aborted) return abort();
+    signal.addEventListener('abort', abort);
+    img.onload = () => { clear(); resolve(img); };
+    img.onerror = () => { clear(); reject(new Error('texture ' + url)); };
+    img.src = url;
+  });
+}
 function addTexture(name, img, aniso) {
   const t = new THREE.Texture(img); t.name = name; t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; t.needsUpdate = true; textures.set(name, t); return t;
 }
 /** Fetch everything once. Resolves true, or false when a file is missing (the caller then keeps the old scenery). */
 export function preloadKit() {
   return job ||= (async () => {
+    const controller = new AbortController(), { signal } = controller;
+    const deadline = setTimeout(() => controller.abort(), 20000);
     try {
-      const get = async (f) => { const r = await fetch(BASE + f); if (!r.ok) throw new Error(f + ' ' + r.status); return r; };
+      const get = async (f) => { const r = await fetch(BASE + f, { signal }); if (!r.ok) throw new Error(f + ' ' + r.status); return r; };
       const [j, b] = await Promise.all([get('world.json').then((r) => r.json()), get('world.bin').then((r) => r.arrayBuffer())]);
       const names = Object.entries(j.textures).concat([['ground_grass', 'tex/ground_grass.jpg'], ['ground_rock', 'tex/ground_rock.jpg']]);
-      await Promise.all(names.map(async ([n, f]) => addTexture(n, await loadImage(BASE + f), 4)));
+      const images = [];
+      for (let i = 0; i < names.length; i += 4) {
+        images.push(...await Promise.all(names.slice(i, i + 4).map(([, f]) => loadImage(BASE + f, signal))));
+      }
+      names.forEach(([n], i) => addTexture(n, images[i], 4));
       index = j; bin = b; KITDATA.ready = true; return true;
-    } catch (err) { KITDATA.failed = err; console.warn('[anime world] the scenery kit did not load, keeping the simple scenery:', err); return false; }
+    } catch (err) { controller.abort(); KITDATA.failed = err; console.warn('[anime world] the scenery kit did not load, keeping the simple scenery:', err); return false; }
+    finally { clearTimeout(deadline); }
   })();
 }
 export const texture = (n) => textures.get(n) || null;

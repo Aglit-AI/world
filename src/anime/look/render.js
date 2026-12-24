@@ -102,8 +102,12 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
   const M = { bright: pass(FRAG.bright, { t: T(), px: V2() }), down: pass(FRAG.down, { t: T(), px: V2() }), up: pass(FRAG.up, { t: T(), tLow: T(), px: V2(), w: V2() }),
     composite: pass(FRAG.composite, { t: T(), tBloom: T(), uG: { value: new THREE.Vector4() }, uB: { value: new THREE.Vector3() } }), fxaa: pass(FRAG.fxaa, { t: T(), px: V2() }) };
   let sceneRT = null, ldrRT = null, downs = [], ups = [], css = renderer.getSize(new THREE.Vector2()), scale = 1, msaa = 0, fxaa = false, canvasW = 1, canvasH = 1;
-  const target = (w, h, o = {}) => { const t = new THREE.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), { type: THREE.HalfFloatType, depthBuffer: false, ...o }); return t; };
-  const small = (w, h) => { const t = target(w, h, { format: 'RGB' }); t.texture.internalFormat = 'R11F_G11F_B10F'; return t; };   // half the bandwidth of RGBA16F. r160 has no RGBFormat, but passes GL names through
+  // WebGL 2 does not guarantee renderable floating-point attachments.
+  // Fall back to ordinary RGBA targets instead of rendering a black scene.
+  const packedBloom = !!gl.getExtension('EXT_color_buffer_float');
+  const hdr = packedBloom || !!gl.getExtension('EXT_color_buffer_half_float');
+  const target = (w, h, o = {}) => { const t = new THREE.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), { type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: false, ...o }); return t; };
+  const small = (w, h) => { if (!packedBloom) return target(w, h); const t = target(w, h, { format: 'RGB' }); t.texture.internalFormat = 'R11F_G11F_B10F'; return t; };   // half the bandwidth of RGBA16F. r160 has no RGBFormat, but passes GL names through
   const free = () => { [sceneRT, ldrRT, ...downs, ...ups].forEach((t) => t && t.dispose()); sceneRT = ldrRT = null; downs = []; ups = []; };
   function build() {
     free();
@@ -218,7 +222,9 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
     },
     /** CSS pixels. The canvas keeps its CSS size; its buffer is capped at the tier's pixel count. */
     setSize(w, h) {
-      css.set(w, h); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, look.maxRatio, Math.sqrt(Q.pixels / Math.max(1, w * h)))); renderer.setSize(w, h, false);
+      const ratio = Math.min(window.devicePixelRatio || 1, look.maxRatio, Math.sqrt(Q.pixels / Math.max(1, w * h)));
+      if (css.x !== w || css.y !== h || renderer.getPixelRatio() !== ratio) renderer.setDrawingBufferSize(w, h, ratio);
+      css.set(w, h);
       renderer.getDrawingBufferSize(ax); canvasW = ax.x; canvasH = ax.y; if (camera.isPerspectiveCamera && h) { camera.aspect = w / h; camera.updateProjectionMatrix(); } build();
     },
     setTimeOfDay(h) { h = ((h % 24) + 24) % 24; if (h !== clock) { clock = h; refreshTime(); } },

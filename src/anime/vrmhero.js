@@ -14,6 +14,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G, C } from '../core.js';
+import { compactGraphics } from '../quality/index.js';
 import { kitOf } from '../arms.js';
 import { lentClips, ownType } from '../armposes.js';
 import { lightFigure } from './look/herolight.js';
@@ -656,7 +657,12 @@ export function createVrmHero(heroId, model, humanoid, opts) {
   h.skin = null; h.who = h.who || heroId;
   giveStand(h, { file: set.file, head: set.head });                            // shown until the body is ready
   // the line (line/line.js) decides when: nearest and in view first for townsfolk, the hero being played before everybody
-  ask({ key: h, name: heroId, files: [set.file, 'moves.bin'], order: (opts && opts.order) || (() => (G.player && G.player.heroId === heroId ? -10000 : npc ? 10 : 45)), work: async (late) => {
+  ask({ key: h, name: heroId, files: [set.file, 'moves.bin'], order: (opts && opts.order) || (() => {
+    if (compactGraphics && !npc && G.mode === 'title' && !document.body.classList.contains('op-on') && h.titleSelected !== undefined) {
+      return h.titleSelected ? -10000 : null;
+    }
+    return G.player && G.player.heroId === heroId ? -10000 : npc ? 10 : 45;
+  }), work: async (late) => {
     if (h.skin || late()) return; const sk = await buildSkin(heroId, h, set); if (late()) { sk.releaseBaked?.(); return; }
     if (sk.undressed) throw new Error('costume failed: ' + (sk.undressed.message || sk.undressed));   // never shown without the outfit
     try { await ready(sk); } catch (err) { sk.releaseBaked?.(); throw err; }
@@ -676,4 +682,4 @@ useMaker({ buildSkin, ready });
 /** For src/net/figure.js: other players' heroes are copies of these bodies, moved by the same code. */
 export { updateSkin, wear, takeOff, gripFor };
 export const bodyOf = (heroId) => ({ file: SETUP[heroId].file, head: SETUP[heroId].head });
-setTimeout(() => { preload('sorrel'); fetchAll(); }, 0);
+if (!compactGraphics) setTimeout(() => { preload('sorrel'); fetchAll(); }, 0);
