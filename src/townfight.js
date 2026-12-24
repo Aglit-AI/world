@@ -26,8 +26,8 @@
 //
 // Hooks: enemies.update() calls update(dt, shared); enemies.strikeHero() calls struck(e, shape, dmg, heavy).
 
-import { G, C, emit, angleDelta, yawTo, heightAt, inArc, inLine, activeHeroId, heroStats } from './core.js';
-import { VILLAGE } from './data.js';
+import { G, C, emit, on, rand, enemyStats, angleDelta, yawTo, heightAt, inArc, inLine, activeHeroId, heroStats } from './core.js';
+import { VILLAGE, ENEMIES, BOSSES } from './data.js';
 import * as barks from './barks.js';
 import { companion } from './pet/index.js';
 import * as life from './townlife/index.js';
@@ -354,6 +354,7 @@ export function update(dt, sharedRoom) {
   if (together !== wasShared) { wasShared = together; blows.length = 0; standDownAll(); }
   now += dt;
   life.update(dt);
+  if (creatorCall || guards.size) stepGuards();
   stepDowns(dt);
   if (blows.length) landBlows(dt);
   if (marks.length || cool.size) stepSaw(dt);
@@ -599,10 +600,69 @@ function runOff(r, yaw) {
 }
 /** A child was hit: unharmed, and gone. */
 function onRun(npc, yaw, mine) {
+  // In a shared room the referee broadcasts this to everybody. Only the attacker gets the encounter.
+  if (mine && npc.id === 'lucas_npc' && !guards.size && !creatorCall && G.mode === 'play') {
+    creatorCall = { x: npc.x, z: npc.z, hero: activeHeroId(), shared: live() };
+  }
   if (!npc.humanoid) return;
   const r = rec(npc);
   if (mine) say(npc, pick(CHILD_RUN), 'sad');
   face(npc, 'hurt'); runOff(r, yaw);
+}
+
+// Lucas is unharmed. His ten bodyguards use ordinary enemy rigs and the first boss's stats,
+// leaving story boss arenas, rewards and their shared health bar alone. Only allow attacks
+// that end with their owner: no extra summons, lingering ground hazards or stray projectiles.
+const guards = new Set();
+const guardMoves = new Set(['melee', 'lunge', 'slam', 'spin', 'beam', 'burrow', 'shieldUp']);
+let creatorCall = null;
+
+function dismissGuards() {
+  creatorCall = null;
+  for (const e of guards) {
+    if (G.player.targetId === e.id) { G.player.targetId = 0; G.player.lockOn = false; }
+    if (!e.removed) G.sys.enemies.despawn(e);
+  }
+  guards.clear();
+}
+
+function stepGuards() {
+  const call = creatorCall, p = G.player.pos;
+  if (!call || call.shared !== live() || !(G.party.heroes[call.hero]?.hp > 0) ||
+      Math.hypot(p.x - VILLAGE.x, p.z - VILLAGE.z) > VILLAGE.radius + 12) {
+    dismissGuards();
+    return;
+  }
+  if (guards.size) return;
+  // Spawn after the attack has finished scanning targets so this hit cannot also hit the guards.
+  const boss = BOSSES.bramblemaw, stats = enemyStats(boss, boss.level);
+  // Ranged enemies would keep their distance without a projectile to throw.
+  const choices = Object.values(ENEMIES).filter((d) => !d.boss && !d.hover && d.ai !== 'ranged' &&
+    d.attacks?.some((a) => a.kind === 'melee'));
+  if (choices.length < 10) { dismissGuards(); return; }
+  const start = rand() * Math.PI * 2;
+  try {
+    for (let i = 0; i < 10; i++) {
+      const d = choices.splice(rand.int(0, choices.length - 1), 1)[0];
+      const a = start + i * Math.PI / 5, r = i % 2 ? 9 : 6;
+      const e = G.sys.enemies.spawnAt(d.id, call.x + Math.cos(a) * r, call.z + Math.sin(a) * r, boss.level, { group: 'summon', aggro: true });
+      if (!e) return;
+      guards.add(e);
+      e.name = 'Creator’s Guard · ' + e.name;
+      e.elite = true;
+      e.hp = e.maxHp = stats.maxHp;
+      e.atk = stats.atk; e.defense = stats.def;
+      e.poise = e.maxPoise = boss.poise;
+      if (e.shield) e.shield.hp = e.shield.maxHp = Math.round(e.maxHp * d.shield.hpFrac);
+      e._allowed = d.attacks.filter((move) => guardMoves.has(move.kind) && !move.ring && !move.last).map((move) => move.id);
+      e._gcd += i * 0.13;
+      if (i % 2 === 0) puff(e.x, e.y, e.z);
+    }
+  } finally {
+    if (guards.size !== 10) dismissGuards();
+  }
+  villT = scanT = 0;
+  emit('toast', { text: 'Lucas has summoned ten boss-strength bodyguards!', kind: 'warn' });
 }
 
 /** What they say and do to the player of this window. */
@@ -879,6 +939,10 @@ export const debug = {
 export function init() {
   if (on_) return;
   on_ = true;
+  on('enemy:despawn', ({ enemy }) => { if (guards.delete(enemy) && !guards.size) creatorCall = null; });
+  on('hero:down', ({ heroId }) => { if (creatorCall?.hero === heroId) dismissGuards(); });
+  for (const event of ['party:wiped', 'player:teleport', 'game:start']) on(event, dismissGuards);
+  on('mode:changed', ({ mode }) => { if (mode === 'title' || mode === 'dead') dismissGuards(); });
   life.start({ hurt: onHurt, run: onRun, fell: onFell, saw: onSaw, calm: onCalm });
   if (G.sys) G.sys.townfight = debug;
 }
