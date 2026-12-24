@@ -224,6 +224,7 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
     setSize(w, h) {
       const ratio = Math.min(window.devicePixelRatio || 1, look.maxRatio, Math.sqrt(Q.pixels / Math.max(1, w * h)));
       if (css.x !== w || css.y !== h || renderer.getPixelRatio() !== ratio) renderer.setDrawingBufferSize(w, h, ratio);
+      else if (sceneRT && canvasW === renderer.domElement.width && canvasH === renderer.domElement.height) return;
       css.set(w, h);
       renderer.getDrawingBufferSize(ax); canvasW = ax.x; canvasH = ax.y; if (camera.isPerspectiveCamera && h) { camera.aspect = w / h; camera.updateProjectionMatrix(); } build();
     },
@@ -232,7 +233,7 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
     followTarget(v) { focus.copy(v); },
     quality(q) {
       if (q === undefined) return tier; tier = QUALITY[q] ? q : autoTier(); Q = QUALITY[tier]; stats.tier = tier; stats.steps = rung = slow = 0; stats.grassRadius = GRASS.rings[2].to; stats.gpuMs = stats.postMs = null; sceneMs = 0;
-      scale = 1; msaa = Math.min(Q.msaa, gl.getParameter(gl.MAX_SAMPLES)); fxaa = !msaa; look.setSize(css.x, css.y); return tier;
+      scale = 1; msaa = Math.min(Q.msaa, gl.getParameter(gl.MAX_SAMPLES)); fxaa = !msaa; free(); look.setSize(css.x, css.y); return tier;
     },
     /** The game's own quality steps (src/quality/): scale of the 3D picture, most samples, share of the lawn's radius. Turn `adaptive` off first. Rebuilds the targets only on a change. */
     tune({ scale: k = 1, msaa: most = 4, grass = 1 }) {

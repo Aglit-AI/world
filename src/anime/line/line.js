@@ -36,18 +36,22 @@ function pump() {
     }
     if (compactGraphics) {
       // Avoid downloading the entire cast when only one portrait is selected.
-      let slots = 2;
+      // Do not fetch the whole queue during a single expensive model decode.
+      let slots = 1;
+      let ready = 0;
       const pending = [];
       for (const j of jobs.values()) {
         if (j.state === 'files') slots--;
+        if (j.state === 'ready' && (!j.order || j.order() !== null)) ready++;
         if (j.state !== 'pending') continue;
         const rank = j.order ? j.order() : 0;
         if (rank !== null) pending.push({ j, rank });
       }
+      if (ready >= 2) slots = 0;
       pending.sort((a, b) => a.rank - b.rank);
       for (let i = 0; i < slots && i < pending.length; i++) fetchFor(pending[i].j);
     }
-    while (holding < places() && running < MOST) {
+    while (holding < places() && running < (compactGraphics ? 1 : MOST)) {
       let best = null, b = Infinity; for (const j of jobs.values()) if (j.state === 'ready') { const o = j.order ? j.order() : 0; if (o !== null && o < b) { b = o; best = j; } }
       if (!best) return; run(best);
     }

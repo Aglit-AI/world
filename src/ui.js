@@ -507,7 +507,7 @@ function buildHud() {
     '</div>' +
     '<div class="hud-tc">' +
       '<div class="boss"><div class="boss-head"><span class="boss-name"></span><span class="boss-title"></span></div>' +
-        '<div class="boss-bar"><i class="boss-hp"></i><i class="boss-sh"></i></div><div class="boss-pips"></div></div>' +
+        '<div class="boss-bar"><i class="boss-hp"></i><i class="boss-sh"></i></div><div class="boss-pips"></div><div class="boss-hint" role="status"></div></div>' +
       '<div class="shrine-chip"></div>' +
     '</div>' +
     '<div class="hud-area"></div><div class="hud-fanfare"></div><div class="hud-feed"></div>' +
@@ -537,7 +537,7 @@ function buildHud() {
   hud.mini = q('.mini'); hud.miniMap = q('.mini-map'); hud.miniFx = q('.mini-fx'); hud.miniN = q('.mini-n');
   hud.skyIc = q('.sky-ic'); hud.skyTime = q('.sky-time'); hud.skyWx = q('.sky-wx');
   hud.pGlint = q('.p-glint'); hud.pSeeds = q('.p-seeds'); hud.pShards = q('.p-shards');
-  hud.boss = q('.boss'); hud.bossName = q('.boss-name'); hud.bossTitle = q('.boss-title');
+  hud.boss = q('.boss'); hud.bossHint = q('.boss-hint'); hud.bossName = q('.boss-name'); hud.bossTitle = q('.boss-title');
   hud.bossHp = q('.boss-hp'); hud.bossSh = q('.boss-sh'); hud.bossPips = q('.boss-pips');
   hud.shrine = q('.shrine-chip');
   areaBox = q('.hud-area'); fanBox = q('.hud-fanfare'); feedBox = q('.hud-feed'); narrBox = q('.hud-narr');
@@ -770,6 +770,7 @@ function updateHud(dt) {
     setTx(hud.bossHp, 'scaleX(' + q200(e.hp / (e.maxHp || 1)) + ')');
     if (e.shield && e.shield.hp > 0) { setOp(hud.bossSh, 1); setTx(hud.bossSh, 'scaleX(' + q200(e.shield.hp / (e.shield.maxHp || 1)) + ')'); setBg(hud.bossSh, elemColor(e.shield.element)); }
     else setOp(hud.bossSh, 0);
+    setTxt(hud.bossHint, e.ringHint || '');
     if (hud.bossPhase !== b.phase) setBossPhase(b.phase);
   } else if (hud.bossOn) { hud.bossOn = false; setShow(hud.boss, false); }
 

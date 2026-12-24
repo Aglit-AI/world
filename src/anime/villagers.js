@@ -13,7 +13,7 @@ import { specialBody, roadFigure } from './roadfriends.js';
 import { softBrows } from './look/faces.js';
 import { G } from '../core.js';
 import { compactGraphics } from '../quality/index.js';
-import { createVrmHero, registerCostume } from './vrmhero.js';
+import { createVrmHero, registerCostume, takeOff } from './vrmhero.js';
 import { giveStand, useMaker, prepareStands } from './line/stand.js';
 import { drop } from './line/line.js';
 import { lookAround } from './line/check.js';
@@ -276,6 +276,7 @@ function bake(sk, near = 0.021, cells = CELL) {
   sk.releaseBaked = () => {
     for (const geometry of sk.lods) geometry.dispose();
     T0.dispose(); T1.dispose(); mesh.skeleton.dispose();
+    cv.width = cv.height = sv.width = sv.height = 0;
     main.dispose(); out.dispose();
     sk.releaseBaked = null;
   };
@@ -303,6 +304,23 @@ function callIn() {
   if (G.mode === 'boot' || document.hidden) return;
   const picking = compactGraphics && G.mode === 'title' && !document.body.classList.contains('op-on');
   if (!picking) prepareStands();
+  if (compactGraphics && !picking) {
+    // Cap ordinary detailed NPCs. Prefer existing outfits near the cutoff
+    // so walking past a crowd doesn't keep rebuilding the same two people.
+    const ranked = [];
+    for (const h of people) {
+      if (!h.root.parent || h.playable || h.must || h.who === G.dialogue?.npcId) continue;
+      const d = h.distance();
+      h.detailed = false;
+      if (d < (h.skin ? 27 : 19)) ranked.push({ h, score: d - (h.skin ? 5 : 0) });
+    }
+    ranked.sort((a, b) => a.score - b.score);
+    for (const { h } of ranked.slice(0, 5)) h.detailed = true;
+    for (const h of people) {
+      if (!h.root.parent || h.playable || h.must || h.who === G.dialogue?.npcId || h.detailed || !h.skin?.releaseBaked) continue;
+      h.retire();
+    }
+  }
   for (const h of people) if (!h.root.parent) { people.delete(h); drop(h); } else if (!h.skin && (!picking || h.playable)) h.wants();
 }
 if (typeof document !== 'undefined') { setInterval(callIn, 400); setInterval(() => lookAround(people), 3000); }
@@ -328,11 +346,19 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
   // Keep a lightweight moving stand-in at distance. Check again when the
   // queue is ready so a teleport cannot start a village full of stale jobs.
   const priority = () => G.dialogue?.npcId === id ? -1000 : must ? -20 : 0;
-  const range = () => compactGraphics && !h.playable && !priority() && h.stand ? 26 : 70;
+  h.distance = away;
+  h.retire = () => {
+    const sk = h.skin;
+    takeOff(h, sk);
+    sk.releaseBaked();
+    fitted = null; seen = true;
+    giveStand(h, h.standLook);
+  };
+  const range = () => compactGraphics && !h.playable && !priority() ? (h.detailed ? 19 : 0) : 70;
   h.order = () => {
     if (h.skin || !h.root.parent) return null;
     const d = away();
-    if (d > range()) return null;
+    if (d >= range()) return null;
     return priority() + d * (inView(h) ? 1 : 1.8) + (h.root.visible ? 0 : 60);
   };
   h.wants = () => {
@@ -342,7 +368,7 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
   h.update = (dt, move) => {
     const p = h.root.position, cam = G.three.camera, d = h.playable ? 0 : cam ? Math.hypot(p.x - cam.position.x, p.z - cam.position.z) : 0; people.add(h);
     if (h.skin && h.skin !== fitted) { fitted = h.skin; fitSprings(h.skin, k); }
-    if (!h.skin) { h.rig.visible = !!h.playable && !h.stand; return step(dt, move); }
+    if (!h.skin) { h.rig.visible = !h.stand && (h.playable || (compactGraphics && d < 48)); return step(dt, move); }
     if (cam && _fAt !== G.time.frame) { _fAt = G.time.frame; _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); }
     _s.center.set(p.x, p.y + 1, p.z); _s.radius = 2.6; const vis = h.playable || _f.intersectsSphere(_s); if (vis !== seen) { seen = vis; h.skin.group.visible = vis; }
     const L = h.skin.lods; if (L) { const lv = d < (must ? 9 : 7) ? 0 : d < 26 ? 1 : 2, m = h.skin.materials.costume.mesh; if (m.geometry !== L[lv]) m.geometry = L[lv]; }

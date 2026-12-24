@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { G } from '../../core.js';
 import { ask } from './line.js';
+import { compactGraphics } from '../../quality/index.js';
 import { BASES } from './files.js';
 import { copySkin } from './copy.js';
 
@@ -18,7 +19,10 @@ export function useMaker(m) { make = { ...make, ...m }; }
 
 /** The bases, one job each: read, painted grey, melted into one mesh, compiled. */
 export function prepareStands() {
-  BASES.forEach((name, i) => { if (bases.has(name)) return; bases.set(name, null); ask({ key: 'stand:' + name, files: [name, 'moves.bin'], order: () => -5000 + i, work: async (late) => {
+  // A stand-in can already wear any base. On constrained devices make one
+  // shared rig, then spend the remaining budget on the closest real outfits.
+  const files = compactGraphics ? BASES.slice(0, 1) : BASES;
+  files.forEach((name, i) => { if (bases.has(name)) return; bases.set(name, null); ask({ key: 'stand:' + name, files: [name, 'moves.bin'], order: () => -5000 + i, work: async (late) => {
     const h = { height: TALL[name], k: 1, wtype: 'none', weapon: null, model: {}, lights: [] }, sk = await make.buildSkin('stand:' + name, h, { file: name, head: 1, walk: 'walk', idleAlt: null, bare: grey }); if (late()) return;
     await make.ready(sk); if (!late()) bases.set(name, sk);
   } }); });
@@ -84,7 +88,7 @@ export function giveStand(h, look) { h.standLook ||= look; crowd.add(h); }
 function round() {
   if (document.hidden || ![...bases.values()].some(Boolean)) return; const c = (G.player && G.player.pos) || { x: 0, z: 0 }, t0 = performance.now(), L = [];
   const far = (h) => Math.hypot(h.root.position.x - c.x, h.root.position.z - c.z);
-  for (const h of crowd) { if (h.root.parent) h.lone = 0; else if ((h.lone ||= t0) < t0 - 60000) crowd.delete(h); else continue; if (!h.skin && !h.stand && h.root.parent && !(h.standErr > 2) && far(h) <= 110) L.push(h); }
+  for (const h of crowd) { if (h.root.parent) h.lone = 0; else if ((h.lone ||= t0) < t0 - 60000) crowd.delete(h); else continue; if (!h.skin && !h.stand && h.root.parent && !(h.standErr > 2) && far(h) <= (compactGraphics ? 48 : 110)) L.push(h); }
   L.sort((a, b) => far(a) - far(b));
   for (const h of L) {
     if (!bases.get(h.standLook.file) && G.mode === 'title') continue;       // while there is time the own base, else any that is there

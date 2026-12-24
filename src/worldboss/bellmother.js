@@ -400,7 +400,7 @@ function warn(name, yaw, spots, side, from, flock = false, elapsed = 0) {
   if (name === 'final') {
     signature('Final Chorus');
     drama.last.begin(e, { focus: FOCUS, by: 'Break her last toll, or parry it', from });
-    emit('toast', { text: 'The whole flock is diving!', kind: 'warn', icon: 'boss' }); epic.kick(0.5);
+    emit('toast', { text: 'Final Chorus! Deal 5% of her max HP or parry the last beat.', kind: 'warn', icon: 'boss' }); epic.kick(0.5);
   }
   if (!flock) cue(m.cue, { move: name });
   phrase(0);
@@ -497,7 +497,7 @@ function stageFx() {
   bell(B.stage === 2 ? 98 : 65.4, 0.8, 6, true);
   cue(SONG[B.stage]);
   song(B.stage);
-  emit('toast', { text: B.stage === 2 ? 'Mother Hen\'s song rises into a storm. Her whole flock joins in!' : 'Her song turns to a lament. Stay close and interrupt her final chorus.', kind: 'warn', icon: 'boss' });
+  emit('toast', { text: B.stage === 2 ? 'Mother Hen\'s song rises into a storm. Her whole flock joins in!' : 'Stay inside the purple ring. Outside, each beat deals damage.', kind: 'warn', icon: 'boss' });
 }
 
 // ---- hits, the heart, parries ------------------------------------------------------------------------------------------
@@ -862,6 +862,15 @@ export function update(dt) {
       break;
   }
   if (S.live && B.phase !== 'silence') { if (S.lead) tellAll(); else follow(); }
+  if (e) {
+    e.ringHint = '';
+    if (B.stage === 3 && fighting()) {
+      const outside = Math.hypot(G.player.pos.x - fight.x, G.player.pos.z - fight.z) > B.wall + 0.5;
+      e.ringHint = outside ? 'Get inside the purple ring! Each beat hurts.'
+        : B.pending?.name === 'final' ? 'Stay inside · Interrupt or parry Final Chorus!'
+        : 'Stay inside the purple ring to avoid beat damage.';
+    }
+  }
   if (e) bossBar(e, DEF, fighting() && Math.hypot(G.player.pos.x - fight.x, G.player.pos.z - fight.z) < GIVE_UP, B.stage - 1);
   keepSong();
   G.crownTaken = fighting() || (B.phase === 'silence' && B.t < 16);
