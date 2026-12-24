@@ -74,7 +74,7 @@ const inBelt = (id) => { const t = G.sys.trapping; if (t && t.holdPotion) t.hold
 /** From the satchel (quests.useItem): the same rules, and it becomes the chosen one. */
 export function drink(itemId) {
   const d = BY_ITEM[itemId]; if (!d) return no('That cannot be used.');
-  if (d.kind === 'throw') { choose(d.id); inBelt(d.id); return no('Close the satchel and press 3 or tap Team to throw.'); }
+  if (d.kind === 'throw') { choose(d.id); inBelt(d.id); return no('Select Throw flask in Inventory, or press 3 to throw.'); }
   const r = use(d.id);
   if (r.ok) { choose(d.id); inBelt(d.id); } else if (r.reason === 'rest') return no('Not yet: ' + Math.ceil(restLeft(d.id)) + ' s until the next one.');
   return r;
@@ -170,7 +170,7 @@ function hear(m) {
 
 // ---- every frame ----------------------------------------------------------------------------------------------------------
 export function init(ctx) {
-  look.init(ctx); bar.init({ remedy, healing, view: buttonView, incoming });
+  look.init(ctx); bar.init({ incoming });
   on('net:heal', hear);
   on('mode:changed', () => { if (G.mode === 'dead' || G.mode === 'title') { sip = null; later.length = 0; coming.clear(); asked = null; } });
   // alone, Maren's garden: the bar shows what it will still give (combat.js does the healing)

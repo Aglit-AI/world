@@ -28,6 +28,8 @@ import {
   TIPS, WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, AREAS, WAYPOINT_MAP, CAMP_MAP, SHRINE_MAP,
   QUEST_OBJECT_MAP,
 } from './data.js';
+import { trapIcon } from './trapping/icons.js';
+import { TRAPS, HUSH } from './trapping/rules.js';
 import { faceOf, onFace } from './anime/portraits.js';
 import { canParry, equippedType, kitOf, weaponTypeOf, weaponTypes } from './arms.js';
 import * as login from './account.js';
@@ -194,7 +196,7 @@ const GLYPHS = {
   float: 'l:M12 4.5V2M12 17.5V22|a:M12 4.5a5 5 0 0 1 5 5c0 3-2.5 5.5-5 8-2.5-2.5-5-5-5-8a5 5 0 0 1 5-5z|b:M7.2 8.2h9.6a5 5 0 0 0-9.6 0z',
   // interface
   map: 'b:M3.5 6l5.5-2 6 2 5.5-2v14l-5.5 2-6-2-5.5 2z|l:M9 4v14M15 6v14',
-  pause: 'a:M7 5h3.4v14H7zM13.6 5H17v14h-3.4z',
+  menu: 'l:M4 6h16M4 12h16M4 18h16',
   bag: 'a:M5 9.5h14l1 9.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z|l:M8.5 9.5V7a3.5 3.5 0 0 1 7 0v2.5',
   saw: 'l:M12 3.5v11M12 19.3v.4',
   quest: 'b:M6 3.5h12v17l-6-3.5-6 3.5z|l:M9.5 8h5M9.5 11.5h5',
@@ -268,7 +270,7 @@ export const refreshMenu = () => { if (menu.id) renderMenuBody(false); };
 function refIcon(ref, info) {
   info = info || core.refInfo(ref);
   const col = ELEMENTS[info.icon] ? ELEMENTS[info.icon].color : info.color;
-  return icon(info.icon, col, info.name);
+  return trapIcon(ref) || icon(info.icon, col, info.name);
 }
 
 const _portraitCache = {};
@@ -479,8 +481,8 @@ const hud = {
   beacon: { has: false, x: 0, y: 0, z: 0, label: '' },
 };
 const RING_SK = 2 * Math.PI * 17, RING_ST = 2 * Math.PI * 15;
-const HUD_BTNS = [['map', 'map', 'M', 'Map'], ['character', 'hero', 'C', 'Heroes'], ['inventory', 'bag', 'B', 'Satchel'],
-  ['quests', 'quest', 'J', 'Journal'], ['pause', 'pause', 'P', 'Pause']];
+const HUD_BTNS = [['map', 'map', 'M', 'Map'], ['character', 'hero', 'C', 'Character'], ['inventory', 'bag', 'B', 'Inventory'],
+  ['quests', 'quest', 'J', 'Journal'], ['pause', 'menu', 'Esc', 'Menu']];
 
 // Light enamel silhouettes for navigation; use the dark ink set inside menus.
 const HUD_ART = {
@@ -488,16 +490,21 @@ const HUD_ART = {
   hero: '<path d="M6 13C2 9 6 1 13 2c3 0 6 2 6 6l1.5 2-1.7 1-.4 3-3.6.6V16l5.5 3.4L21 21H3l1-3 5-2v-2l-2 1-2 1z" fill="#fff8e8"/><path d="M4 5l1.4 2.6L8 9l-2.6 1.4L4 13l-1.4-2.6L0 9l2.6-1.4Z" fill="#ffd370" stroke="#81613c"/><path d="M9 16l3 3 3-3" fill="none" stroke="#b79353" stroke-width="1.5"/>',
   bag: '<path d="M9 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="#ffdf99" stroke-width="2"/><path fill="#ffedc9" d="M4 8q0-3 3-3h10q3 0 3 3l1 10q0 3-3 3H6q-3 0-3-3z"/><path d="M4 10q8 6 16 0M7 14v4h10v-4" fill="none" stroke="#9e7551" stroke-width="1.3"/><path d="M12 9l2.5 3-2.5 3-2.5-3Z" stroke="#9b6933" fill="#ffc653"/>',
   quest: '<path fill="#fff5de" d="M4 3h14q2 0 2 2v15H6q-3 0-3-3V5Q3 3 4 3"/><path d="M20 17H6q-2 0-2 1.5T6 20" fill="none" stroke="#9b825d" stroke-width="1.3"/><path d="M12 2h5v12l-2.5-2-2.5 2Z" fill="#e6aa45"/><path d="M6 5v10" stroke="#b4905b"/>',
-  pause: '<path fill="#fff4d8" d="M6 5h4v14H6zM14 5h4v14h-4z"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="#fff5de" stroke-linecap="round" stroke-width="2.6"/>',
 };
 const hudIcon = key => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + HUD_ART[key] + '</svg>';
 
 const HOME_ICON = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M6 10v9.5h12V10"/><path d="M10.2 19.5v-5h3.6v5"/></svg>';
 
+export function itemDenied() {
+  ui.L.hud?.querySelector('[data-menu="inventory"]')?.animate?.(
+    [{transform:'translateX(-3px)'},{transform:'translateX(3px)'},{transform:'none'}], {duration:120, iterations:2});
+}
+
 function buildHud() {
   const L = ui.L.hud;
   let btns = '';
-  for (const b of HUD_BTNS) btns += '<button class="hbtn" data-menu="' + b[0] + '" aria-label="' + b[3] + ' (' + b[2] + ')" aria-keyshortcuts="' + b[2] + '" title="' + b[3] + ' (' + b[2] + ')">' + hudIcon(b[1]) + '<kbd>' + b[2] + '</kbd></button>';
+  for (const b of HUD_BTNS) btns += '<button class="hbtn" data-menu="' + b[0] + '" aria-label="' + b[3] + ' (' + b[2] + ')" aria-keyshortcuts="' + (b[2] === 'Esc' ? 'Escape' : b[2]) + '" title="' + b[3] + ' (' + b[2] + ')">' + hudIcon(b[1]) + '<kbd>' + b[2] + '</kbd></button>';
   btns = '<button class="hbtn hbtn-home" data-home="1" title="Go to your house">' + HOME_ICON + '</button>' + btns;
   L.innerHTML =
     '<div class="hud-tl">' +
@@ -508,7 +515,7 @@ function buildHud() {
       '<div class="tracker"></div>' +
     '</div>' +
     '<div class="hud-tr">' +
-      '<div class="hud-btns"><div class="hud-items" role="group" aria-label="Quick items"></div>' + btns + '</div>' +
+      '<div class="hud-btns">' + btns + '</div>' +
       '<div class="mini" title="Map (M)"><div class="mini-clip"><div class="mini-map"></div><canvas class="mini-fx"></canvas></div>' +
         '<div class="mini-ring"></div><div class="mini-n"><b>N</b></div></div>' +
       '<div class="sky-chip"><span class="sky-ic"></span><span class="sky-time"></span><span class="sky-wx"></span></div>' +
@@ -1580,11 +1587,11 @@ function bindModal() {
 const menu = {
   id: null, arg: null, hadLock: false, overlay: false, returnTo: null, dirty: false, pending: null, saveAsked: false,
   body: null, purse: null,
-  tab: { inv: 'weapons', shop: 'buy', forge: 'weapons', star: 'rates' },
+  tab: { inv: 'food', shop: 'buy', forge: 'weapons', star: 'rates' },
   sel: { hero: null, pick: null, inv: null, useHero: null, quest: null, shop: 0, recipe: null, forge: null, mark: null },
 };
 const MENU_META = {
-  explore: ['Explore', 'map'], roster: ['Your character', 'hero'], pause: ['Paused', 'pause'], map: ['Map', 'map'], character: ['Character', 'hero'], inventory: ['Satchel', 'bag'],
+  explore: ['Explore', 'map'], roster: ['Your character', 'hero'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Character', 'hero'], inventory: ['Inventory', 'bag'],
   quests: ['Journal', 'quest'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
@@ -1786,8 +1793,8 @@ SCREENS.pause = { render() {
     (symbol === 'pet' ? SLIME_IC : icon(symbol, 'var(--gold)')) + '<span>' + label + '</span></button>';
   const page = (id, label) => action('goto', label || MENU_META[id][0], MENU_META[id][1], id);
   const group = (title, ...buttons) => '<section><h4>' + title + '</h4><div class="pause-actions">' + buttons.filter(Boolean).join('') + '</div></section>';
-  const keys = [['WASD', 'Move'], ['WASD / arrows', 'Browse menus · Enter to choose'], ['Arrows / mouse', 'Look'], ['P', 'Open or close menu'], ['Enter', 'Chat'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['K / click', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
-    ['E', 'Skill'], ['Q', 'Ultimate'], ['1', 'Next weapon at a waypoint · Shift for previous'], ['2', 'Heal'], ['3', 'Team heal'], ['4', 'Trap or feed'], ['5', 'Next item'], ['F9', 'Quest travel'], ['Tab', 'Use item · hold to choose'], ['X', 'Change weapon at a waypoint · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe'], ['Z', 'Summon mount · ride or dismount'], ['0', 'Your pets · choose Summon to call a pet']];
+  const keys = [['WASD', 'Move'], ['WASD / arrows', 'Browse menus · Enter to choose'], ['Arrows / mouse', 'Look'], ['Esc', 'Open or close menu'], ['Enter', 'Chat'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['K / click', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
+    ['E', 'Skill'], ['Q', 'Ultimate'], ['1', 'Next weapon at a waypoint · Shift for previous'], ['2', 'Heal'], ['3', 'Team heal'], ['4', 'Trap or feed'], ['5', 'Next item'], ['F9', 'Quest travel'], ['Tab', 'Use item · hold to choose'], ['X', 'Change weapon at a waypoint · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Character · Inventory · Journal'], ['7', 'Wardrobe'], ['Z', 'Summon mount · ride or dismount'], ['0', 'Your pets · choose Summon to call a pet']];
   let kh = '';
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
   return '<div class="pause-layout scroll" data-scroll="pause"><div>' +
@@ -2085,8 +2092,9 @@ ACT.equip = (arg) => {
 };
 
 // ---- inventory ----
-const INV_TABS = [['weapons', 'Weapons', 'sword'], ['relics', 'Relics', 'charm'], ['food', 'Provisions', 'stew'], ['materials', 'Materials', 'ore'], ['key', 'Keepsakes', 'kite']];
-function itemTab(it) { return it.type === 'key' ? 'key' : it.type === 'food' || it.type === 'xp' || it.use ? 'food' : 'materials'; }
+const trapIds = new Set(Object.values(TRAPS).map(t => t.item));
+const INV_TABS = [['food', 'Provisions', 'stew'], ['weapons', 'Weapons', 'sword'], ['relics', 'Relics', 'charm'], ['materials', 'Materials', 'ore'], ['key', 'Keepsakes', 'kite']];
+function itemTab(it) { return it.type === 'key' ? 'key' : it.type === 'food' || it.type === 'xp' || it.use || trapIds.has(it.id) || it.id === HUSH.item ? 'food' : 'materials'; }
 /** Entries of one satchel tab: { key, kind, id, inst, n, d (def), rarity }. */
 function invEntries(tab) {
   const out = [];
@@ -2117,8 +2125,9 @@ function invDetail(e) {
     h += '<div class="det-st">' + cap(d.slot) + '<br>' + statLine(d.stats, core.relicMul(e.inst)) + '</div><p class="flavour">' + esc(d.desc) + '</p>' +
       (owner ? '<div class="det-own">' + heroPortrait(owner) + 'Worn by ' + HEROES[owner].name + '</div>' : '<div class="det-btns"><button class="btn sm" data-act="isell" data-arg="one">Sell · ' + icon('glint', 'var(--gold)') + fmtInt(sellValue('relic', e.id)) + '</button></div>');
   } else {
-    h += '<div class="det-st">In the satchel: ' + fmtInt(e.n) + '</div><p class="flavour">' + esc(d.desc) + '</p>';
-    const usable = !!d.use;
+    h += '<div class="det-st">In inventory · ' + fmtInt(e.n) + '</div><p class="flavour">' + esc(d.desc) + '</p>';
+    const trap = trapIds.has(e.id);
+    const usable = !!d.use || trap;
     if (d.use) h += '<p>' + esc(useText(d.use)) + '</p>';
     if (usable) {
       const needsHero = d.use && d.use.target === 'hero';
@@ -2138,7 +2147,8 @@ function invDetail(e) {
         }
         h += '</div>';
       }
-      h += '<div class="det-btns"><button class="btn sm gold" data-act="iuse">Use</button>';
+      const verb = trap ? 'Set trap' : e.id === 'potion_petalflask' ? 'Throw flask' : 'Use';
+      h += '<div class="det-btns"><button class="btn sm gold" data-act="iuse">' + verb + '</button>';
     } else h += '<div class="det-btns">';
     const val = sellValue('item', e.id);
     if (val > 0) h += '<button class="btn sm" data-act="isell" data-arg="one">Sell 1 · ' + icon('glint', 'var(--gold)') + fmtInt(val) + '</button>' + (e.n > 1 ? '<button class="btn sm" data-act="isell" data-arg="all">Sell all · ' + icon('glint', 'var(--gold)') + fmtInt(val * e.n) + '</button>' : '');
@@ -2148,7 +2158,7 @@ function invDetail(e) {
 }
 function tileHtml(e, on, act) {
   const ref = e.kind === 'item' ? e.id : e.kind + ':' + e.id, owner = e.inst ? core.equippedBy(e.inst.uid) : null;
-  return '<button class="tile' + (on ? ' on' : '') + '" data-act="' + act + '" data-arg="' + esc(e.key) + '" style="--rc:' + rarityColor(e.rarity) + '" title="' + esc(e.d.name) + '">' + refIcon(ref) +
+  return '<button class="tile' + (on ? ' on' : '') + '" data-act="' + act + '" data-arg="' + esc(e.key) + '" style="--rc:' + rarityColor(e.rarity) + '" title="' + esc(e.d.name) + '" aria-label="' + esc(e.d.name) + (e.inst ? '' : ', ' + fmtInt(e.n)) + '">' + refIcon(ref) +
     (e.inst ? (G.sys.craft ? G.sys.craft.tileBar(e) : '') : '<b>×' + fmtInt(e.n) + '</b>') + (owner ? '<i class="tile-own">' + heroPortrait(owner) + '</i>' : '') + '</button>';
 }
 SCREENS.inventory = { render() {
@@ -2168,6 +2178,15 @@ ACT.itarget = (arg) => { menu.sel.useHero = arg; renderMenuBody(false); };
 ACT.iuse = () => {
   const e = invSelected();
   if (!e || e.kind !== 'item') return;
+  if (trapIds.has(e.id) || e.id === 'potion_petalflask') {
+    const trap = trapIds.has(e.id);
+    if (trap ? !G.sys.trapping?.placeFromInventory : !G.sys.potions?.remedy) return toast('Still loading. Try again in a moment.', 'info');
+    menu.returnTo = null;
+    closeMenu();
+    if (trap) G.sys.trapping.placeFromInventory(e.id);
+    else G.sys.potions.remedy(true);
+    return;
+  }
   const party = e.d.use && e.d.use.target === 'party';
   result(call('quests', 'useItem', e.id, party ? core.activeHeroId() : menu.sel.useHero || core.activeHeroId()));
   renderMenuBody(false);
@@ -2436,7 +2455,7 @@ function refDetail(ref, info) {
   let extra = '';
   if (info.kind === 'weapon') { const d = WEAPONS[info.id]; extra = '<div class="det-st">' + cap(d.type) + ' · ATK ' + d.atk + (d.sub ? ' · ' + statLine(d.sub) : '') + '</div>' + (d.passive ? '<p><b>' + esc(d.passive.name) + '.</b> ' + esc(d.passive.text) + '</p>' : ''); }
   else if (info.kind === 'relic') { const d = RELICS[info.id]; extra = '<div class="det-st">' + cap(d.slot) + ' · ' + statLine(d.stats) + '</div>'; }
-  else if (info.kind === 'item' && ITEMS[info.id]) { const d = ITEMS[info.id]; extra = (d.use ? '<p>' + esc(useText(d.use)) + '</p>' : '') + '<div class="det-st">In the satchel: ' + core.itemCount(info.id) + '</div>'; }
+  else if (info.kind === 'item' && ITEMS[info.id]) { const d = ITEMS[info.id]; extra = (d.use ? '<p>' + esc(useText(d.use)) + '</p>' : '') + '<div class="det-st">In inventory · ' + core.itemCount(info.id) + '</div>'; }
   else if (info.kind === 'recipe') extra = '<div class="det-st">' + (core.recipeKnown(info.id) ? 'Already learned.' : 'Not yet learned.') + '</div>';
   return '<div class="det-head" style="--rc:' + info.color + '"><div class="det-ic">' + refIcon(ref, info) + '</div><div><div class="det-nm">' + esc(info.name) + '</div>' + rarityTag(info.rarity) + pips(info.rarity) + '</div></div>' +
     extra + '<p class="flavour">' + esc(info.desc) + '</p>';
@@ -2517,7 +2536,7 @@ SCREENS.cooking = { render() {
       ings += '<span class="chip' + (have >= ing[1] ? '' : ' short') + '">' + refIcon(ing[0], info) + esc(info.name) + ' ' + have + '/' + ing[1] + '</span>';
     }
     det = '<div class="det-head" style="--rc:' + rarityColor(it.rarity) + '"><div class="det-ic">' + icon(it.icon, rarityColor(it.rarity), it.name) + '</div><div><div class="det-nm">' + esc(it.name) + '</div>' + rarityTag(it.rarity) + pips(it.rarity) + '</div></div>' +
-      '<p>' + esc(useText(it.use)) + '</p><p class="flavour">' + esc(it.desc) + '</p><h4>Ingredients</h4><div class="cost">' + ings + '</div><div class="det-st">In the satchel: ' + core.itemCount(it.id) + '</div>' +
+      '<p>' + esc(useText(it.use)) + '</p><p class="flavour">' + esc(it.desc) + '</p><h4>Ingredients</h4><div class="cost">' + ings + '</div><div class="det-st">In inventory · ' + core.itemCount(it.id) + '</div>' +
       '<div class="det-btns"><button class="btn gold' + (can >= 1 ? '' : ' dim') + '" data-act="cook" data-arg="1">' + icon('pot', '#fff8ea') + (it.type === 'potion' ? 'Brew' : 'Cook') + '</button>' +
       (can >= 2 ? '<button class="btn" data-act="cook" data-arg="' + Math.min(can, 5) + '">' + (it.type === 'potion' ? 'Brew' : 'Cook') + ' ×' + Math.min(can, 5) + '</button>' : '') + '</div>';
   }
@@ -3066,7 +3085,8 @@ function frame(dt) {
       else if (JOURNAL.indexOf(menu.id) >= 0 || menu.id === 'pause') { click(); openMenu(want); }
     }
   }
-  if (!forging && it.cancel && (mode === 'menu' || modal.open || menu.id)) onCancel();
+  // An Escape that just opened the menu must not cancel it in the same frame.
+  if (!forging && it.cancel && (mode === 'menu' || modal.open || (menu.id && !want))) onCancel();
   if (menu.pending && G.mode === 'play') { const p = menu.pending; menu.pending = null; openMenu(p.id, p.arg); }
   if (menu.pending && (G.mode === 'title' || G.mode === 'dead')) menu.pending = null;
 

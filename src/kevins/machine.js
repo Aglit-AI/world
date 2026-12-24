@@ -1,7 +1,7 @@
 // =============================================================================
 // kevins/machine.js: the slime factory. A round enamelled pot on four stubby feet that drinks from its pond with a bucket wheel, pumps itself
 // up with a pair of bellows, wobbles, holds its breath and pushes a slime out of its mouth. Two gauges are its eyes.
-//   makeMachine(scene) -> { root, update(dt, work, near), pull(), gulp(), puff(n) }   work: 0..1 through the making of one, or -1; past: seconds since the last pop
+//   makeMachine(scene, site?, ground?) -> { root, update(dt, work, past, hero), pull(), gulp(), puff(n), ripple(), spot(right, forward), reseat(), dispose() }
 // Local space: front +z. Still parts are one mesh; each moving part is one more.
 // =============================================================================
 import * as THREE from 'three';
@@ -22,7 +22,7 @@ function sign() {
   return new THREE.Mesh(new THREE.PlaneGeometry(2.36, 0.56), toonMat('#ffffff', { map, rim: 0 }));
 }
 
-export function makeMachine(scene) {
+export function makeMachine(scene, site = SITE, ground = heightAt) {
   const root = new THREE.Group(), paint = toonMat('#ffffff', { vertexColors: true, side: THREE.DoubleSide }); root.name = 'Slime factory';
   const mesh = (list, ink = 0.022, parent = root) => { const m = new THREE.Mesh(mergeGeometries(list), paint); if (ink) addOutline(m, ink); m.castShadow = true; parent.add(m); return m; };
   const at = (x, y, z, parent = root) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
@@ -63,11 +63,37 @@ export function makeMachine(scene) {
 
   // ---- soft round clouds from the pipe
   const cloud = toonMat('#fff6fb', { emissive: '#ffd9e8', emissiveIntensity: 0.35 }), fluff = new THREE.SphereGeometry(1, 12, 8), puffs = Array.from({ length: 9 }, () => { const m = new THREE.Mesh(fluff, cloud); m.visible = false; root.add(m); return { m, t: 9, x: 0, z: 0, s: 1 }; }); let nextPuff = 0;
-  root.position.set(SITE.x, heightAt(SITE.x, SITE.z), SITE.z); root.rotation.y = SITE.yaw; scene.add(root);
+  // All coordinates are local to the supplied scene, including the ground sampler.
+  const { x, z, yaw = 0 } = site, c = Math.cos(yaw), s = Math.sin(yaw);
+  const spot = (right, forward) => ({ x: x + right*c + forward*s, z: z - right*s + forward*c });
+  function reseat() {
+    root.position.set(x, ground(x, z), z);
+    if (site === SITE) { root.rotation.y = yaw; return; }
+    // Fit the existing stone footing and pond rim to the slope along both axes.
+    // Keep the water and its ripples horizontal even when the wheel is downhill.
+    const sample = (u, v) => ground(x + u*c + v*s, z - u*s + v*c);
+    const roll = Math.atan2(sample(2, 0) - sample(-6, 0), 8);
+    const pitch = Math.atan2(sample(0, -2) - sample(0, 2), 4);
+    root.rotation.set(pitch, yaw, roll, 'YXZ');
+    water.rotation.set(-Math.PI / 2 - pitch, 0, -roll, 'ZXY');
+    for (const r of rings) r.m.quaternion.copy(water.quaternion);
+  }
+  reseat();
+  scene.add(root);
 
   const S = { t: 0, spin: 0, pump: 0, pull: 9, gulp: 9, open: 0, sq: 1, v: 0, puffT: 0, wasPump: 0, lookX: 0, lookY: 0, want: [0, 0], wantT: 0 };
   const me = {
-    root, onChug: null,
+    root, spot, reseat, onChug: null,
+    dispose() {
+      root.removeFromParent();
+      // The goo sphere and cached toon/outline materials also serve Dream Land.
+      const owned = new Set();
+      root.traverse(o => { if (o.geometry && o.geometry !== ball) owned.add(o.geometry); });
+      for (const geometry of owned) geometry.dispose();
+      for (const r of rings) r.m.material.dispose();
+      face.material.map.dispose();
+      face.material.dispose();
+    },
     pull() { S.pull = 0; }, gulp() { S.gulp = 0; },
     puff(n = 1) { for (let i = 0; i < n; i++) { const p = puffs[nextPuff = (nextPuff + 1) % puffs.length]; p.t = -i * 0.07; p.x = (Math.random() - 0.5) * 0.7; p.z = (Math.random() - 0.5) * 0.7; p.s = 0.2 + Math.random() * 0.16; } },
     ripple() { for (const [i, r] of rings.entries()) r.t = -i * 0.22; },

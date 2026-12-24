@@ -587,7 +587,10 @@ export function init(c) {
   journal.init(c);
   bond.init();
   pets.init({ scene, figure: (id, baby) => { const q = KIND[id], k = q.pet ? { ...q, size: q.pet } : q, h = herdOf(k, 0, 0, [{ x: 0, z: 0 }], 1); return makeAnimal(memberOf(k, h, rng((Math.random() * 1e9) | 0), baby, null)); },
-    show: showFig, lod: setLod, animate, hearts, collide: (x, z, r, out) => { const o = resolveCircle(x, z, r, RES); out.x = o ? o.x : x; out.z = o ? o.z : z; } });
+    show: showFig, lod: setLod, animate, hearts, collide: (x, z, r, out) => {
+      const o = G.sys.real ? G.sys.world.resolveCircle(x, z, r, RES) : resolveCircle(x, z, r, RES);
+      out.x = o ? o.x : x; out.z = o ? o.z : z;
+    } });
   const start = () => { for (const k of KINDS) k.met = journal.seen(k.id); build(); };
   on('game:start', start);
   on('mode:changed', e => { const m = e && typeof e === 'object' ? (e.mode || e.to) : e; if (m === 'title' || m === 'boot') clear(); });

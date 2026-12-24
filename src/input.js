@@ -30,7 +30,7 @@ const KEY_BUTTON = {
   KeyF: 'interact', KeyX: 'drop', KeyT: 'lockOn', Enter: 'confirm', NumpadEnter: 'confirm',
 };
 // Keyboard codes -> menu id (edge only).
-const KEY_MENU = { KeyM: 'map', KeyC: 'character', KeyB: 'inventory', KeyJ: 'quests', KeyP: 'pause' };
+const KEY_MENU = { KeyM: 'map', KeyC: 'character', KeyB: 'inventory', KeyJ: 'quests' };
 const KEY_SWITCH = { Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Numpad1: 1, Numpad2: 2, Numpad3: 3, Numpad4: 4 };
 // Keys whose browser default (scrolling, focus change, quick find) would fight the game.
 const PREVENT = { Space: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Tab: 1, Slash: 1, Quote: 1 };

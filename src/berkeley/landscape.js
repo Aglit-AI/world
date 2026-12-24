@@ -1,3 +1,4 @@
+import {factoryGround} from './gladeSite.js';
 import {channel,streams} from './creeks.js';
 import {pave as drape} from './pavement.js';
 import * as T from 'three';
@@ -215,7 +216,7 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
       const streamBed=i>=0&&j>=0&&i<W&&j<H&&surface[j*W+i];
 
       const h=Math.floor(k/128*40/128)*41+Math.floor(k%128*40/128);
-      if(streamBed||heights[h]<=(offset?.y||0)-95.9||inside(u,v)>-.3||cover?.[k*4+3]){
+      if(streamBed||factoryGround(u,v)||heights[h]<=(offset?.y||0)-95.9||inside(u,v)>-.3||cover?.[k*4+3]){
         rgba[k*4+3]=0;continue;
       }
       const slope=Math.hypot(heights[h]-heights[h+1],heights[h]-heights[h+41])/2.5;

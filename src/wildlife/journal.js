@@ -138,20 +138,25 @@ function refreshEggs() {
 /** Your pets: name, call, send home, set free (asked twice). */
 function petRow() {
   const box = document.createElement('section'), L = pets.list(), el = (t, text, cls) => { const e = document.createElement(t); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
-  const live = !!G.sys.net?.live;
-  box.className = 'wl-mine'; box.append(el('h3', live ? 'Shared barns · Lamp Lane' : 'Barns · Lamp Lane'));
-  if (!live) box.append(el('p', 'Your first four resting pets roam here.'));
-  const visit = el('button','Visit farm');
-  visit.onclick = () => {
-    if (!G.sys.travel || G.sys.net?.inHouse()) return emit('toast', { text:'Return to the island first.',kind:'warn' });
-    toggle(false); G.sys.travel.pick('at:-12,350');
-  };
-  box.append(visit);
-  if (live) sharedPens(box, el, L);
+  const real = !!G.sys.real, live = !!G.sys.net?.live;
+  box.className = 'wl-mine';
+  if (!real) {
+    box.append(el('h3', live ? 'Shared barns · Lamp Lane' : 'Barns · Lamp Lane'));
+    if (!live) box.append(el('p', 'Your first four resting pets roam here.'));
+    const visit = el('button','Visit farm');
+    visit.onclick = () => {
+      if (!G.sys.travel || G.sys.net?.inHouse()) return emit('toast', { text:'Return to the island first.',kind:'warn' });
+      toggle(false); G.sys.travel.pick('at:-12,350');
+    };
+    box.append(visit);
+    if (live) sharedPens(box, el, L);
+  }
   box.append(el('h3', 'Your pets · ' + L.length + ' / ' + pets.MOST));
-  box.append(el('p', 'Your catches follow and fight together. Only the leader gives a bonus. Friends and enemies can hit them. At zero hearts a pet is lost permanently. Send it home for safety. Resting adult hens produce an egg every 3 minutes.'));
+  box.append(el('p', real
+    ? 'Approach an animal on foot and choose Feed. You can also set a trap from Inventory, then choose Tame before it escapes. Only the leader gives a bonus.'
+    : 'Your catches follow and fight together. Only the leader gives a bonus. Friends and enemies can hit them. At zero hearts a pet is lost permanently. Send it home for safety. Resting adult hens produce an egg every 3 minutes.'));
   let resting = 0;
-  if (!L.length) box.append(el('p', 'None yet. Walk up slowly to a wild animal with food it likes, and feed it until it trusts you.'));
+  if (!L.length && !real) box.append(el('p', 'None yet. Walk up slowly to a wild animal with food it likes, and feed it until it trusts you.'));
   L.forEach((q, i) => {
     const on = !q.rest, lead = pets.outNow() === i, card = el('div', '', 'wl-pet' + (on ? ' on' : '')), name = el('input'), row = el('div');
     name.value = q.n; name.maxLength = 16; name.setAttribute('aria-label', 'Name of your ' + pets.species(q.k).name);
@@ -164,8 +169,8 @@ function petRow() {
       const choose = el('button','Make leader');
       choose.onclick = () => { pets.call(i); fill(); }; row.append(choose);
     }
-    const grazing = !live && !on && resting++ < 4;
-    if (!live && !on && !grazing) {
+    const grazing = !real && !live && !on && resting++ < 4;
+    if (!real && !live && !on && !grazing) {
       const pen = el('button','Move to barn');
       pen.onclick = () => { pets.pasture(i); fill(); }; row.append(pen);
     }
@@ -181,6 +186,12 @@ function petRow() {
 }
 const likes = (k) => (k.food || []).map((f) => (ITEMS[f] ? ITEMS[f].name : f)).join(', ');
 function fill() {
+  if (G.sys.real) {
+    head.textContent = '';
+    grid.replaceChildren(petRow());
+    clearInterval(eggTimer);
+    return;
+  }
   head.textContent = count() + ' / ' + KINDS.length + ' met';
   grid.innerHTML = KINDS.map(k => {
     const where = k.where || (BIOMES[k.biome] && BIOMES[k.biome].name) || k.biome;

@@ -341,7 +341,10 @@ export function pavementMaterial(T){
           (position.y-.19*position.z+.08*position.x)/1.7,8.);
       }else if(roofFace>1.5){
         vec2 tangent=vec2(normal.z,-normal.x);
-        pavingDetail=vec3(dot(position.xz,tangent)/3.4,position.y/3.4,4.+roofFace);
+        // A flat stone tread has no horizontal wall tangent. Lay the
+        // same courses across the step, in the staircase's local axes.
+        vec2 stoneUV=abs(normal.y)>.99?position.zx:vec2(dot(position.xz,tangent),position.y);
+        pavingDetail=vec3(stoneUV/3.4,4.+roofFace);
       }else if(roofFace>.5){
         vec3 n=normal*sign(normal.y);
         if(n.y<.992 && n.y>.01){

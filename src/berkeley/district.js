@@ -574,7 +574,8 @@ for(const [width,path] of data.paths)if(!width){
 }
 const garden={...data,entries,surveyTrees:survey.trees};
 const slacklines=esplanade(city,garden,surface,offset);
-const walkingGround=campanileSteps(city,ground,offset,garden);
+const m=pavementMaterial(T);
+const walkingGround=campanileSteps(city,ground,offset,garden,m);
 const palms=palmBuilder();
 const drawGround=landscape(city,garden,surface,roofs,rand,offset,()=>({roads,outer}));
 function showGround(camera,walking){
@@ -582,7 +583,7 @@ function showGround(camera,walking){
   palms.follow(camera.position);
 }
 const wildlife=campusWildlife(city,garden.trees.concat(garden.pollards),data.paths,surface);
-const m=pavementMaterial(T),paint=trimPaint(lighting);
+const paint=trimPaint(lighting);
 const panels={glass:towerPaint(false),masonry:towerPaint(true)};
 const cube=new T.BoxGeometry(),dummy=new T.Object3D();
 function bake(parent){

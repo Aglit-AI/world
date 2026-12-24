@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {hash2,makeRng} from '../core.js';
+import {G,hash2,makeRng} from '../core.js';
 import {compactGraphics} from '../quality/index.js';
 import {batch} from './campusWildlife.js';
 import {wildlifeModel,wildlifeMotion,wildlifeSpecies} from './wildlifeModels.js';
@@ -9,8 +9,8 @@ function smooth(k){
   k=Math.min(1,Math.max(0,k));return k*k*(3-2*k);
 }
 
-// The parent is already positioned at the district origin. These are
-// local ambient animals, separate from the combat and summon registries.
+// The parent is already positioned at the district origin. Contacts share
+// each instance's actual pose, including the offset from its home range.
 export function fauna(roads,ground,origin,blocked,root){
   const pose=new T.Object3D(),pools=new Map(),limit=compactGraphics?2:3;
   let now=0,nearest=null,best=0;
@@ -51,6 +51,15 @@ export function fauna(roads,ground,origin,blocked,root){
   }
   function update(x,z,animals){
     if(!root)return;
+    // Two known home ranges on the campus lawns remain available even
+    // before local sightings arrive. The rest still follow regional data.
+    if(!pools.has('campus')&&Math.abs(x)<600&&Math.abs(z)<500){
+      const taxon='Corvus brachyrhynchos',name='American crow',def=wildlifeSpecies('Aves',{name:taxon});
+      const rows=[[15.9,14.1,2.1],[-141,-98,.7]].map(([x,z,yaw])=>({
+        x,z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),reach:.74,start:now,time:yaw*4,rate:1,scale:def.size,name
+      }));
+      pools.set('campus',{taxon,name,def,rows,batch:batch(root,name,()=>wildlifeModel(def),rows.length,wildlifeMotion)});
+    }
     for(const group of ['Aves','Insecta','Mammalia']){
       // The query supplies nearby native sightings in observation order.
       // Use the most frequently observed taxon for which a model exists.
@@ -105,6 +114,8 @@ export function fauna(roads,ground,origin,blocked,root){
           run=rabbit?.16*Math.sin(t*3.7)-.19*step:step;
         }
         pose.position.set(a,y,b);pose.rotation.set(0,yaw,roll,'YXZ');pose.scale.setScalar(s);
+        if(G.sys.real?.wildlife?.observe(q,p.def.id,p.name,pose))continue;
+        if(q.contact?.trapped){a=pose.position.x;b=pose.position.z;y=pose.position.y}
         p.batch.show(pose,swish,beat,dip,run);
         const r=(a-x)**2+(b-z)**2;
         if(r<best){

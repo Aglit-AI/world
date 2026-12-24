@@ -1,6 +1,8 @@
 import * as T from 'three';
 import {box as solid,round} from '../climb/solids.js';
 
+export const campanileStone={granite:'#d6d2c9',light:'#e7e2d8'};
+
 // The real bronze numerals sit on the granite itself. Only the figures and
 // hands need a texture, shared across all four 17-foot dials. No timer runs
 // while the tower isn't being drawn.
@@ -71,7 +73,7 @@ function footprint(rim){
 
 export function campanile(b,{parent,ground,offset,store,stoneFace,box,quad}){
   const {x,z,w,d,yaw,c,s}=footprint(b.rim[0]),y=b.base;
-  const granite='#d6d2c9',light='#e7e2d8',grey='#c4c0bb',shade='#9c9999';
+  const {granite,light}=campanileStone,grey='#c4c0bb',shade='#9c9999';
   const marble='#ecece5',patina='#426463',bronze='#776247',iron='#34383d';
   const deck=61,spire=75,tip=307*.3048;
   const point=(u,h,v)=>[x+u*c+v*s,y+h,z+v*c-u*s];

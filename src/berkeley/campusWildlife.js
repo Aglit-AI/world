@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {makeRng} from '../core.js';
+import {G,makeRng} from '../core.js';
 import {compactGraphics} from '../quality/index.js';
 import {channel} from './creeks.js';
 
@@ -275,14 +275,15 @@ export function campusWildlife(city,trees,paths,ground){
     const dip=up*.7+(1-up)*(.52+.46*Math.sin(phase*2.79))*(1-walk)+walk*.79*(1-up);
     const lift=.24*up+q.rise*rise+.057*Math.abs(beat);
     pose.position.set(a,ground(a,b)+lift,b);
-    const d=(x-a)**2+(z-b)**2;
-    if(d<range){
-      range=d;nearest=q;
-      q.labelX=a;q.labelZ=b;q.labelY=pose.position.y+.77*scale;
-    }
     pose.rotation.set(-up*Math.PI*.5,q.yaw+face*Math.PI+.16*(1-up)*Math.sin(phase*2.2),0,'YXZ');
     pose.rotateY(flip*Math.PI);
     pose.scale.setScalar(scale);
+    if(G.sys.real?.wildlife?.observe(q,'native_sciurus_niger','Fox squirrel',pose,lift>.42))return;
+    const d=(x-pose.position.x)**2+(z-pose.position.z)**2;
+    if(d<range){
+      range=d;nearest=q;
+      q.labelX=pose.position.x;q.labelZ=pose.position.z;q.labelY=pose.position.y+.77*scale;
+    }
     fox.show(pose,.18*Math.sin(phase*3.2)+.08*Math.sin(phase*9.8),beat,dip,Math.max(walk,up));
   }
   function swim(q,t,x,z){

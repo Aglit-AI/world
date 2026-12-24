@@ -1,12 +1,11 @@
 import * as T from 'three';
 import {box,createStore} from '../climb/solids.js';
-import {wallDetail} from './wallDetail.js';
-import {miniature} from './miniatures.js';
+import {campanileStone} from './campanile.js';
 
 // The surveyed west walk links the lower crosswalk to the tower loop.
 // Fit three flights to that grade. Keep the survey underneath the steps
 // unchanged so its coarse triangles and path paint cannot cut across them.
-export function campanileSteps(city,ground,offset,garden){
+export function campanileSteps(city,ground,offset,garden,material){
   const x=-22.4,z=6.3,dx=11,dz=-3.4,len=Math.hypot(dx,dz);
   const c=dx/len,s=-dz/len,yaw=Math.atan2(s,c),half=2.64;
   const X=(u,v)=>x+c*u+s*v,Z=(u,v)=>z-s*u+c*v;
@@ -14,16 +13,30 @@ export function campanileSteps(city,ground,offset,garden){
   // original survey line still guides the map and pedestrians.
   garden.paths=[...garden.paths,[4.9,[[x,z],[x+dx,z+dz]]]];
   const store=offset&&(city.userData.climb??=createStore());
-  const stone=miniature(),verts=[],uv=[],colors=[],index=[],steps=[];
-  // One ribbon of running-bond brick. Use the same mipmapped brick grain
-  // as the surrounding buildings, wrapped around each rounded tread lip.
-  function face(u,y,end,top,tint){
+  const {granite,light}=campanileStone;
+  const verts=[],colors=[],index=[],steps=[];
+  // Keep the stone courses aligned with the steps in local space. All
+  // faces use the same ashlar finish as the shaft, including both cheeks.
+  function panel(points,tint){
     const i=verts.length/3,colour=new T.Color(tint);
-    for(const [a,h,v] of [[u,y,-half],[u,y,half],[end,top,half],[end,top,-half]]){
-      verts.push(X(a,v),h,Z(a,v));uv.push(v/1.92,(a+h)/1.92);
-      colors.push(colour.r,colour.g,colour.b);
+    for(const p of points){
+      verts.push(...p);colors.push(colour.r,colour.g,colour.b);
     }
     index.push(i,i+1,i+2,i,i+2,i+3);
+  }
+  function face(u,y,end,top,tint){
+    panel([[u,y,-half],[u,y,half],[end,top,half],[end,top,-half]],tint);
+  }
+  function slab(a,y,v,w,h,d,tint){
+    const l=a-w/2,r=a+w/2,lo=v-d/2,hi=v+d/2;
+    const rim=t=>[[l,t,lo],[l,t,hi],[r,t,hi],[r,t,lo]];
+    const top=rim(y+h/2),bottom=rim(y-h/2);
+    panel(top,tint);
+    for(let k=0;k<4;k++){
+      const n=(k+1)%4;
+      panel([top[k],bottom[k],bottom[n],top[n]],tint);
+    }
+    panel(bottom.reverse(),tint);
   }
   const run=(len-.65)/3;
   const high=u=>Math.max(ground(X(u,-half),Z(u,-half)),ground(X(u,half),Z(u,half)),ground(X(u,0),Z(u,0)))+.065;
@@ -33,17 +46,17 @@ export function campanileSteps(city,ground,offset,garden){
     for(let j=0;j<4;j++){
       const u=start+j*.62,b=j===3?end:u+.62,h=prev+rise;
       steps.push({u,lo:prev,h});
-      face(u,steps.length===1?prev-.26:prev,u,h-.027,'#a5503b');
-      face(u,h-.027,u+.022,h,'#f2a476');
-      face(u+.022,h,u+.105,h,'#d47850');
-      face(u+.105,h,b,h,(i+j)%2?'#c26849':'#bc6145');
+      face(u,steps.length===1?prev-.26:prev,u,h-.027,granite);
+      face(u,h-.027,u+.022,h,light);
+      face(u+.022,h,u+.105,h,light);
+      face(u+.105,h,b,h,granite);
       // The low granite cheeks follow the same landings and leave the
       // center clear. Capstones close the exposed sides above the lawn.
       for(const side of [-1,1]){
         const v=side*(half+.135),a=(u+b)/2,w=b-u;
         const px=X(a,v),pz=Z(a,v);
-        stone.box('#a09286',px,h-.32,pz,w,.94,.28,0,yaw);
-        stone.box('#ded4bf',px,h+.188,pz,w-.008,.093,.34,0,yaw);
+        slab(a,h-.32,v,w,.94,.28,granite);
+        slab(a,h+.188,v,w-.008,.093,.34,light);
         if(store)store.add(box(offset.x+px,offset.z+pz,w/2,.17,yaw,-Infinity,offset.y+h+.235));
       }
       prev=h;
@@ -52,16 +65,12 @@ export function campanileSteps(city,ground,offset,garden){
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setAttribute('roofFace',new T.BufferAttribute(new Uint8Array(verts.length/3).fill(3),1));
   geo.setIndex(index);geo.computeVertexNormals();
-  const mat=new T.MeshLambertMaterial({map:wallDetail(),vertexColors:true});
-  mat.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
-      'diffuseColor.rgb *= 1. + (texture2D(map,vMapUv).g - .5) * 2.23;');
-  };
-  const mesh=new T.Mesh(geo,mat);
+  const mesh=new T.Mesh(geo,material);
+  mesh.position.set(x,0,z);mesh.rotation.y=yaw;
   mesh.name='Campanile west steps';mesh.receiveShadow=true;
-  city.add(mesh);stone.mesh(city);
+  city.add(mesh);
   // Player, camera and walkers share this contact surface. Ease the rise
   // over a shoe length so even tiny uphill steps stay below the slide limit.
   return (px,pz)=>{

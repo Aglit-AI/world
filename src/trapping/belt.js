@@ -1,7 +1,8 @@
-// Tap the quick slot to set a trap. Hold it or Tab to choose traps and potions.
+// Hold Tab to choose traps and potions. Feeding remains a contextual action.
 import { G } from '../core.js';
 import { ITEMS } from '../data.js';
 import { POTIONS } from '../potions/list.js';
+import { pic } from './icons.js';
 import { TRAPS, TRAP_ITEMS } from './rules.js';
 
 const CSS = `
@@ -15,48 +16,22 @@ const CSS = `
 .trp.tc-b{position:absolute;width:var(--w);height:var(--w);font-size:14px;overflow:visible}.trp.tc-b>kbd{display:none}
 @media (orientation:portrait){.trp.tc-b{--cx:var(--px);--cy:var(--py)}}
 .trp{pointer-events:auto}
-.trp:not(.spr) .p svg,.trp-in .p svg{inset:3% 22% auto;width:56%;height:56%}
 .trp-row[hidden]{display:none}
 .trp-row{max-height:58vh;overflow-y:auto;overscroll-behavior:contain;padding:5px}
 .trp-help{flex-basis:100%;padding:6px 10px;border-radius:10px;background:#201b35ef;font:600 14px/1.3 var(--f-body);color:#fff6df;text-align:center}
 .trp-catch{position:absolute;left:50%;bottom:30%;transform:translateX(-50%);z-index:25;pointer-events:auto;background:#281e35ed;border:2px solid #ffd680;border-radius:25px;padding:11px 18px;color:#fff6d0;font:700 16px/1.25 var(--f-body);touch-action:manipulation}
 .trp-catch[hidden]{display:none}
 @media(orientation:portrait){.trp-catch{bottom:auto;top:34%}}
-.trp-in .p svg{position:absolute}.trp-in .a{fill:var(--tc)}.trp-in.now{box-shadow:0 0 0 3px var(--tc),0 0 16px var(--tc)}.trp-in.none{opacity:.55}
 .trp-row{position:absolute;left:50%;bottom:27%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;width:max-content;max-width:min(94vw,760px);gap:9px;z-index:30;pointer-events:none;opacity:0;transition:opacity .12s}.trp-row.on{opacity:1;pointer-events:auto}
 .trp-o{position:relative;width:min(142px,30vw);padding:12px 8px 11px;border:0;border-radius:14px 5px 14px 5px;background:rgba(24,18,44,.86);color:#fff8ea;text-align:center;font:600 16px/1.2 var(--f-body);cursor:pointer;touch-action:manipulation}
 .trp-o svg{width:54px;height:54px;display:block;margin:0 auto 5px}.trp-o .a{fill:var(--tc)}.trp-o b{display:block;font:700 17px/1.15 var(--f-display)}.trp-o small{display:block;margin-top:3px;font:500 14px/1.25 var(--f-body);opacity:.86}
 .trp-o i{position:absolute;left:9px;top:7px;font:700 17px var(--f-display)}.trp-o kbd{position:absolute;right:5px;bottom:5px}html:not(.tc-on) .trp-o{padding-bottom:29px}.trp-o.at{box-shadow:0 0 0 3px var(--tc)}.trp-o.none{opacity:.5}
 html.tc-on .trp-o kbd{display:none}@media (max-width:560px){.trp-row{bottom:44%;gap:6px;max-height:50vh}.trp-o{padding:10px 4px;font-size:14px}.trp-o b{font-size:15px}.trp-o small{font-size:13px}}
 @media (max-height:480px){.trp-row{bottom:auto;top:17%}}@media (prefers-reduced-motion:reduce){.trp.now{animation:none}}`;
-const L = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
-const PIC = {
-  snare: '<path class="a" d="M17.6 6.2c1.7-2.4 3.6-2.6 4.4-2.4 0 2-1 3.8-3.3 4.1z"/><g ' + L + '><ellipse cx="11" cy="14" rx="8" ry="4.8"/><path d="M4.8 11.2c2 1.8 3.6 6.5 6.2 7.6M9 9.4c2 1.6 5 6 7.2 8M17.2 10.8c.7-1.6 1-3 .8-4.6"/></g>',
-  pit: '<ellipse class="a" cx="12" cy="13" rx="9.2" ry="4.6"/><ellipse cx="12" cy="14" rx="6.4" ry="2.9" fill="#1c1420"/><g ' + L + '><path d="M5 13.4 15 9.6M8.6 16.8l10.6-3.2M9 4.2l3 3 3-3M12 2v5"/></g>',
-  bun: '<path class="a" d="M3.500 14c0-4.600 3.700-7.500 8.500-7.500s8.500 2.900 8.500 7.500c0 2.800-3.500 4.500-8.500 4.500S3.500 16.800 3.500 14z"/><g ' + L + '><path d="M3.500 14c0-4.600 3.700-7.500 8.500-7.500s8.500 2.900 8.500 7.500c0 2.800-3.500 4.500-8.500 4.500S3.500 16.800 3.500 14zM12 6.500c0-1.800 1-3 2.600-3.300"/></g><circle cx="9" cy="10.500" r="1.200" fill="#e0526e"/><circle cx="13" cy="9.600" r="1.200" fill="#e0526e"/><circle cx="15.800" cy="12" r="1.200" fill="#e0526e"/>',
-  net: '<path class="a" d="M4 18C4 9.5 7.6 5 12 5s8 4.5 8 13z" opacity=".55"/><g ' + L + '><path d="M4 18C4 9.5 7.6 5 12 5s8 4.5 8 13zM9 5.8C7.6 9 7.6 14 8.6 18M15 5.8c1.4 3.2 1.4 8.2.4 12.2M5.4 10.6h13.2M4.2 14.6h15.6"/></g>',
-};
-PIC.potion = '<path class="a" d="M7 14.500h10a5.200 5.200 0 1 1-10 0Z"/><g ' + L + '><path d="M10 3.200h4M10.600 3.200v5.200a6 6 0 1 0 2.800 0V3.200"/></g>';
-const pic = (k) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + PIC[k] + '</svg>';
 let capture = null, api = null, openedAt = 0, slow = 0, row = null, open = false;
-const btns = [];
-
-function make() {
-  const b = document.createElement('button');
-  b.type = 'button'; b.className = 'trp'; b.setAttribute('aria-keyshortcuts', '4');
-  b.innerHTML = '<span class="p"></span><span class="trp-n"></span><kbd>4</kbd><span class="item-tip"></span>';
-  b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (e.button) return; try { b.setPointerCapture(e.pointerId); } catch { /* old browser */ } api.press(true); });
-  b.addEventListener('pointerup', (e) => { e.preventDefault(); if (!e.button) api.release(true); b.blur(); });
-  b.addEventListener('pointercancel', () => api.release(true, true)); b.addEventListener('contextmenu', (e) => e.preventDefault());
-  b.addEventListener('click', e => { if (e.detail === 0) api.use(true); });
-  btns.push({ b, p: b.querySelector('.p'), n: b.querySelector('.trp-n'), tip: b.querySelector('.item-tip'), sig: '' }); return b;
-}
 export function init(a) { api = a; const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); }
 function place() {
-  for (let i = btns.length - 1; i >= 0; i--) if (!btns[i].b.isConnected) btns.splice(i, 1);
   const hud = document.querySelector('.L-hud'); if (!hud) return;
-  const items = hud.querySelector('.hud-items');
-  if (items && !items.querySelector('.trp')) items.append(make());
   if (!row || !row.isConnected) {
     row = document.createElement('div'); row.className = 'trp-row'; row.hidden = true; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Traps and potions');
     capture = document.createElement('button'); capture.type = 'button'; capture.className = 'trp-catch'; capture.hidden = true;
@@ -86,26 +61,16 @@ let flashT = 0;
 export function flash() { show(true); flashT = 1.1; }
 export const isOpen = () => open && flashT <= 0;
 export function show(on) { flashT = 0; if (on && row) fill(); if (on && !open) openedAt = performance.now(); open = !!on; if (row) { row.hidden = !open; row.classList.toggle('on', open); } }
-export function shake() { for (const r of btns) { r.b.classList.remove('no'); void r.b.offsetWidth; r.b.classList.add('no'); } }
+export function shake() { G.sys.ui?.itemDenied(); }
 export function update(dt) {
   if ((slow -= dt) <= 0) { slow = 1; place(); }
   if (open && G.mode !== 'play') show(false);
-  const v = api.view(), k = v.bun ? 'bun' : v.k, n = v.bun ? v.buns : v.n, tint = v.bun ? '#ffc66e' : TRAPS[v.k].color, sig = [k, n, v.now, v.hide, v.laying, v.hunting].join();
+  const v = api.view();
   if (capture) {
     const hide = !v.bun || v.hide || open || G.uiHold;
     if (capture.hidden !== !!hide) capture.hidden = !!hide;
     const text = v.buns ? 'Give bun · ' + v.left + 's' : 'No buns · craft more';
     if (!hide && capture.textContent !== text) capture.textContent = text;
-  }
-  for (const r of btns) {
-    if (r.sig === sig) continue; r.sig = sig;
-    r.b.style.display = v.hide ? 'none' : ''; r.b.style.setProperty('--tc', tint); r.b.classList.toggle('none', !n); r.b.classList.toggle('bun', !!v.bun); r.b.classList.toggle('now', !!(v.now || v.bun));
-    r.p.innerHTML = pic(k); r.n.textContent = n; const name = v.bun ? 'Hush Bun' : TRAP_ITEMS[TRAPS[v.k].item].name;
-    const help = v.bun ? 'Feed the trapped creature' : v.laying ? 'Setting trap…' : 'Tap to set · Hold to choose';
-    r.b.classList.toggle('setting', !!v.laying);
-    r.tip.textContent = name;
-    const note = document.createElement('small'); note.textContent = help; r.tip.append(note);
-    r.b.setAttribute('aria-label', name + ', ' + help + ', ' + n + ' left');
   }
   if (open && row) fill();
   if (flashT > 0 && (flashT -= dt) <= 0) show(false);

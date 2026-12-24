@@ -3,8 +3,14 @@ import {sculpt,foxSquirrel} from './campusWildlife.js';
 // Restrict each model to an explicit taxon and silhouette. Common names
 // and translations are for the label only. An unknown observation is skipped.
 const species=new Map();
+export const nativeSpecies=new Map();
 function register(group,names,kind,size,paint){
-  for(const taxon of names.split('|'))species.set(taxon,{group,kind,size,paint});
+  for(const taxon of names.split('|')){
+    // Stable across changes to the observation order or the player's language.
+    const id='native_'+taxon.toLowerCase().replaceAll(' ','_');
+    const def={id,taxon,group,kind,size,paint};
+    species.set(taxon,def);nativeSpecies.set(id,def);
+  }
 }
 // Head, back, breast, primaries, bill, face, wing bar.
 const bird=(names,size,...paint)=>register('Aves',names,'bird',size,paint);

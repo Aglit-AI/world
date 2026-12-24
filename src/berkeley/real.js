@@ -1,6 +1,6 @@
 import {parks} from './parks.js';
+import {realWildlife} from './wildContacts.js';
 import {students} from './students.js';
-import {encounters} from './encounters.js';
 import {residents} from './residents.js';
 import {starlight} from './starlight.js';
 import {landforms} from './landforms.js';
@@ -111,8 +111,8 @@ async function build(coordinates){
   const transport=transit(frame,roads,origin,ground,blocked);
   const locals=neighborhood(frame,roads,ground,origin,blocked,false,list,root);
   const campusCast=students(ground,origin,district.slacklines,root);
+  const wildlife=realWildlife(root,origin);
   const parkLife=parks(root,frame,roads,ground,origin,blocked);
-  const camps=encounters(root,frame,roads,ground,origin,blocked);
   const residentsHere=residents(frame,roads,ground,origin,blocked,locals);
   let landing,saveKey,returnPoint,nextSave=0,lastPosition='';
   function remember(){
@@ -161,7 +161,7 @@ async function build(coordinates){
   }
   function reset(){
     if(G.sys.real===api)G.env.wetness=0;
-    visits.reset();parkLife.reset();camps.reset();residentsHere.reset();scenery.reset();transport.reset();locals.reset();roads.reset();outer.reset();api.climate.reset();landing=null;
+    visits.reset();parkLife.reset();wildlife.reset();residentsHere.reset();scenery.reset();transport.reset();locals.reset();roads.reset();outer.reset();api.climate.reset();landing=null;
   }
   function home(){frame.reset();reset();travel(...spawn);visits.announce('UC Berkeley',...toLocal());remember()}
   function go(lat,lon,name,exact=false,yaw,region){
@@ -174,7 +174,7 @@ async function build(coordinates){
     const [u,v]=frame.position(lat,lon);
     if(exact&&!blocked(u,v))G.sys.player.teleport(origin.x+u,origin.z+v,yaw);
     else if(name==='Slime cannon')G.sys.player.teleport(origin.x+u,origin.z+v-1.8,0);
-    else if(frame.home&&campusCast.arrive(name)){} // face the activity from its sideline
+    else if(frame.home&&(parkLife.visit(name)||campusCast.arrive(name))){} // face the activity from its sideline
     else if(frame.home&&name==='Eucalyptus Grove')G.sys.player.teleport(origin.x-543,origin.z+65,-1.14);
     else travel(u,v);
     remember();
@@ -212,6 +212,7 @@ async function build(coordinates){
       window.removeEventListener('pagehide',remember);
       document.removeEventListener('visibilitychange',onHidden);
       campusCast.deactivate();
+      wildlife.stop();
       G.sys.real=null;G.sys.world=base;TERRAIN.far=far;G.env.wetness=adventureWetness;
       const sources=G.sys.climb.solids.sources,i=sources.indexOf(district.climb);
       if(i>=0)sources.splice(i,1);
@@ -255,6 +256,7 @@ async function build(coordinates){
     if(!restore(destination)){
       visits.announce('UC Berkeley',...toLocal());
     }
+    wildlife.start(saveKey);
     update();
   }
   const animalTag={name:"Fox squirrel"},treeTag={};
@@ -271,8 +273,10 @@ async function build(coordinates){
     outer.follow(x,z);roads.follow(x,z,outer.revision);
     district.lighting.follow(district.city,x,z,roads.generation,G.env.night);
     scenery.follow(x,z,outer.revision);
+    wildlife.begin();
     locals.follow(x,z);
     const squirrel=district.wildlife(x,z,G.time.now)||locals.animal;
+    wildlife.end();
     api.animal=squirrel?animalTag:null;
     if(squirrel) {
       animalTag.name=squirrel.name||'Fox squirrel';
@@ -295,7 +299,6 @@ async function build(coordinates){
     if(transport.riding||G.player.seat?.bench)landing=null;
     residentsHere.follow(x,z);
     parkLife.follow(x,z);
-    camps.follow(x,z);
     campusCast.follow(x,z);
     if(G.mode==='play')visits.follow(x,z);
     if(landing){
@@ -367,9 +370,9 @@ async function build(coordinates){
     const names=roads.names().concat(transport.names());
     if(frame.home)names.push(...mapped.map(([n,x,z])=>[n,x,z,/library|museum|hall|stadium|tower|grove|plaza|theat|park|center/i.test(n)]));
     if(frame.home)names.push(...campusCast.names,['Rachel · Doe Memorial Library',-156,-60,true],['Lucas · Campanile wall',-5.2,11.7,true],['Fox squirrels · Campanile lawn',14.2,19,true]);
-    names.push(...camps.names(),...parkLife.names());
+    names.push(...parkLife.names());
     return atlas(body,close,frame,toLocal(),names,go,()=>roads.coverage(...toLocal(),frame.home?list:[]),null,previous);
   }
-  const api={locals,catchCar:transport.catchCar,climate:climate(frame),respawn:home,activate,deactivate,enter,remember,update,mini,map,get returnPoint(){return returnPoint}};
+  const api={locals,wildlife,catchCar:transport.catchCar,climate:climate(frame),respawn:home,activate,deactivate,enter,remember,update,mini,map,get returnPoint(){return returnPoint}};
   return api;
 }

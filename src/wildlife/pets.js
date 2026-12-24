@@ -16,8 +16,9 @@ const S = { x: 0, z: 0, hit: false }, B = { rest: 0, i: 0, sleep: false, walk: 0
 let H = null, playing = false, inside = false, insideT = 0, told = '', tellT = 0;
 let sequence = 0, revision = 0, frame = 0, lastHit = -Infinity, lastAction = -Infinity;
 const toast = (text, kind = 'info') => emit('toast', { text, kind });
-const known = k => typeof k === 'string' && (Object.hasOwn(KIND,k) || (Object.hasOwn(FORMS,k) && !FORMS[k].npc && !FORMS[k].boss));
-export const species = k => KIND[k] || FORMS[k];
+const native = k => G.sys.real?.wildlife?.species(k);
+const known = k => typeof k === 'string' && (Object.hasOwn(KIND,k) || (Object.hasOwn(FORMS,k) && !FORMS[k].npc && !FORMS[k].boss) || !!native(k));
+export const species = k => KIND[k] || FORMS[k] || native(k);
 function token(q) {
   if (!lives.has(q)) lives.set(q, ++sequence);
   return lives.get(q);
@@ -30,7 +31,7 @@ export function clean(raw) {
   return { list, out };
 }
 const mine = () => G.world.pets || (G.world.pets = { list: [], out: -1 });
-function save() { revision++; emit('save:request', {}); emit('pets:changed', {}); }
+function save() { revision++; G.sys.real?.wildlife?.save(); emit('save:request', {}); emit('pets:changed', {}); }
 export const list = () => mine().list;
 export const outNow = () => mine().out;
 export const full = () => mine().list.length >= MOST;
@@ -143,6 +144,7 @@ function walk(a, p, yaw, dt, t, rank) {
   a.still = v < 0.25 ? a.still + dt : 0;
   B.i = Math.floor(t / 7); B.rest = a.still > 1 ? t % 7 : 0; B.walk = v > 0.25 ? 1 : 0;
   a.root.position.set(x, a.y, z); a.root.rotation.set(0, a.yaw, 0);
+  if (a.native) return;
   if (a.model) {
     if (a.hop > 0) { a.root.position.y += .3*Math.sin(Math.PI*a.hop/.55); a.hop -= dt; }
     a.model.tick(dt,{ riding:false, speed:v, vy:0, air:false, swim:a.swim });
@@ -159,7 +161,9 @@ function one(key, q, p, yaw, dt, t, rank, owner) {
   let a = walkers.get(key);
   if (a && (a.k.id !== q.k || a.baby !== !!q.b)) { fresh(key); a = null; }
   if (!a) {
-    if (Object.hasOwn(KIND,q.k)) a = H.figure(q.k,!!q.b);
+    const k = local && native(q.k);
+    if (k) a = G.sys.real.wildlife.follower(k);
+    else if (Object.hasOwn(KIND,q.k)) a = H.figure(q.k,!!q.b);
     else {
       const model = buildMount({ form:q.k });
       H.scene.add(model.root);
@@ -178,7 +182,7 @@ function one(key, q, p, yaw, dt, t, rank, owner) {
   a.host = owner ? owner.hero : HERO_IDS.indexOf(G.player.heroId);
   a.dist = distance;
   if (a.model) a.model.setDetail(low ? 1 : 0);
-  else { H.show(a); H.lod(a,low ? 1 : 0); }
+  else if (!a.native) { H.show(a); H.lod(a,low ? 1 : 0); }
   a.root.visible = true;
   walk(a,p,yaw,Math.min(.12,a.elapsed),t,rank);
   a.elapsed = 0;
@@ -216,7 +220,7 @@ export function update(dt,t) {
   if (!playing || !G.world) return;
   if ((insideT -= dt) <= 0) { insideT = .5; inside = !!G.sys.temples?.info?.().inside; }
   const m = mine(), lead = m.list[m.out], P = G.player, off = inside || G.env?.indoors;
-  const net = G.sys.net, live = !!(net?.live && net.heroes);
+  const net = G.sys.net, live = !G.sys.real && !!(net?.live && net.heroes);
   frame++;
   if (!off) {
     let rank = 0;
@@ -239,7 +243,11 @@ export function update(dt,t) {
     }
     graze(m,dt,t,off);
   }
-  for (const [key,a] of walkers) if (a.frame !== frame) fresh(key);
+  for (const [key,a] of walkers) {
+    if (a.frame !== frame) fresh(key);
+    else if (a.native) G.sys.real?.wildlife?.drawPet(a);
+  }
+  G.sys.real?.wildlife?.flushPets();
   tellT -= dt;
   if (!live) { told=''; return; }
   const now = net.room+':'+net.you+':'+revision;

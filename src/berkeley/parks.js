@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {G,grant,makeRng,emit} from '../core.js';
+import {gladeFactory} from './gladeFactory.js';
 import {makeCrowd} from '../kevins/crowd.js';
 import {miniature} from './miniatures.js';
 import {compactGraphics} from '../quality/index.js';
@@ -67,7 +68,7 @@ export function parks(root,frame,roads,ground,origin,blocked){
     return mesh;
   }
   const yellow=batch(flower(false),20),white=batch(flower(true),20),bees=batch(bee(),8),guns=batch(cannon(),3);
-  const flock=makeCrowd(root);
+  const flock=makeCrowd(root),factory=gladeFactory(root,frame,ground,origin,flock);
   function show(mesh,x,y,z,yaw,size=1){
     pose.position.set(x,y,z);pose.rotation.y=yaw;pose.scale.setScalar(size);
     pose.updateMatrix();mesh.setMatrixAt(mesh.count++,pose.matrix);
@@ -162,6 +163,7 @@ export function parks(root,frame,roads,ground,origin,blocked){
     for(const q of launchers.values())show(guns,q.x,q.y,q.z,q.yaw);
     for(const m of batches){m.visible=m.count>0;if(m.visible)m.instanceMatrix.needsUpdate=true}
     flock.begin();
+    factory.follow(x,z,roads.generation);
     for(const q of kevins.values()){
       const t=now*(.44+.022*q.phase)+q.phase,u=q.x+Math.sin(t)*1.19,v=q.z+Math.cos(t)*1.19;
       const y=ground(u,v),hop=Math.max(0,Math.sin(8*t));
@@ -170,11 +172,16 @@ export function parks(root,frame,roads,ground,origin,blocked){
     flock.end(G.env.night);
   }
   function reset(){
+    factory.reset();
     for(const map of [launchers,patches,kevins])for(const q of map.values())remove(map,q);
     pulse=0;lastX=Infinity;version=-1;
     for(const m of batches)m.visible=false;
     flock.begin();flock.end(0);
   }
-  function names(){return [...launchers.values()].map(q=>['Slime cannon',q.x,q.z,true])}
-  return {follow,reset,names};
+  function names(){
+    const pins=[...launchers.values()].map(q=>['Slime cannon',q.x,q.z,true]);
+    if(frame.home)pins.push(factory.place);
+    return pins;
+  }
+  return {follow,reset,names,visit:factory.visit};
 }
