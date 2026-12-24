@@ -1,3 +1,4 @@
+import { signatures } from './epic/signature.js';
 import { navigate } from './menu-keys.js';
 // =============================================================================
 // Lumenreach — ui.js
@@ -2924,6 +2925,7 @@ export function init(ctx) {
   root.addEventListener('contextmenu', (e) => { if (!e.target.closest('input')) e.preventDefault(); });
   bindLook((ctx && ctx.canvas) || document.getElementById('game-canvas'));
   bindEvents();
+  signatures(root,rosterPortrait);
 
   try { ui.hasSave = !!core.getBootSave(); } catch (err) { ui.hasSave = false; }
   ui.touchOn = false;

@@ -490,6 +490,14 @@ function shoveHero(knock, heavy, guard, dirX, dirZ, arena) {
 function strikeHero(dmg, element, heavy, knock, dirX, dirZ, arena) {
   const p = G.player, heroId = activeHeroId(), h = heroRec(heroId);
   if (!h || h.hp <= 0) return;
+  const ward=G.partyFx.shield;
+  if (ward?.oneHitUntil>G.time.now) {
+    ward.oneHitUntil=0;
+    fxSpawn('ring',{x:p.pos.x,y:p.pos.y,z:p.pos.z,element:'lumen',radius:4,dur:.4});
+    emit('toast',{text:'Guardian ward · strike blocked',kind:'good'});
+    p.iframeT=Math.max(p.iframeT,.22);
+    return;
+  }
   const hadWard = !!(G.partyFx.shield && G.partyFx.shield.hp >= dmg);
   const el = element && ELEMENTS[element] ? element : 'none';
   if (hadWard) {
@@ -776,6 +784,7 @@ export function damageEnemy(enemy, spec) {
     return res;
   }
 
+  if (enemy.acceptsHit && !enemy.acceptsHit(weaponTypeOf(heroId),kind,element)) return res;
   const def = enemy.def || enemyDef(enemy.defId) || EMPTY_DEF;
   const st = heroStats(heroId);
   const level = st.level;

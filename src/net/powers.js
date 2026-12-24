@@ -16,7 +16,10 @@ export function power({ x, z, p, role, big, ally = true }) {
   G.sys.fx?.spawn('ring', { x, z, element, radius, dur: big ? .85 : .55 });
   if (support && ally) {
     const dur = big ? 10 : 5;
-    if (role === 'ward') combat.addShield({ hp:heroStats(G.player.heroId).maxHp * (big ? .55 : .23), dur, element });
+    if (role === 'ward') {
+      const ward=combat.addShield({ hp:heroStats(G.player.heroId).maxHp * (big ? .55 : .23), dur, element });
+      if (big && ward) ward.oneHitUntil=G.time.now+dur;
+    }
     else addBuff({ id:'partySong', name:roleNames.rally, stats:{ atkPct:big ? .25 : .12, moveSpd:big ? .18 : .1 }, dur });
     G.sys.fx?.spawn('aura', { follow:G.player, element, dur:1.2, count:8 });
   } else if (!support && caster) {
@@ -29,5 +32,5 @@ export function power({ x, z, p, role, big, ally = true }) {
       if (!--remaining) break;
     }
   }
-  if (caster || (support && ally)) emit('toast', { text:(caster ? '' : G.sys.net.nameOf(p) + ' · ') + roleNames[role] + (big ? ' ✦' : ''), kind:'good' });
+  if (caster || (support && ally)) emit('toast', { text:(caster ? '' : G.sys.net.nameOf(p) + ' · ') + roleNames[role] + (big && role==='ward' ? ' · next hit blocked' : '') + (big ? ' ✦' : ''), kind:'good' });
 }

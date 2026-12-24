@@ -153,6 +153,7 @@ function adopt(M) {
     hitFlash: 0, taunt: null, invuln: false, hidden: false, state: 'idle', stateT: 0, aggro: false, alive: true, removed: false,
     campId: null, group: 'monsters', spawnX: M.x, spawnZ: M.z, mesh: null, _monster: M.k.id,
   };
+  if (M.k.boss) M.e.acceptsHit=(weapon,kind,element)=>accepts(M,weapon,kind,element);
   M.weakMax = M.weakHp = Math.round(es.maxHp * (M.k.big ? 0.14 : 0.22));
   if (M.S) guardHp(M.e, M.S);
   G.sys.enemies.adopt(M.e);
@@ -307,7 +308,37 @@ function wake(M) {
   if (M.k.big) shake(0.2, 0.4);
 }
 function goHome(M) { M.phase = 'home'; M.t = 0; M.move = null; if (M.e) { M.e.aggro = false; M.e.state = 'idle'; M.e._atk = null; } }
+// The lead chooses attacks. Peers play the same windup and impact from the shared sequence.
+// Each threshold opens with a signature, then a shorter chase. Never shorten the dodge cue.
+const chains = {
+  sahur: [['wake','Midnight Roll'],['rush','Last Patrol']],
+  dondolo: [['noon','Thirteen Strikes'],['alarm','Final Alarm']],
+  christcrane: [['check','Cross the Board'],['mate','Checkmate']],
+  nightflute: [['pebbles','Shattered Sky'],['whistle','Midnight Whistle']],
+  ashhorn: [['cinders','Cinder Storm'],['ram','Furnace Charge']],
+  gloomlily: [['wave','Midnight Bloom'],['spores','Last Blossom']],
+};
+const stage = M => !M.k.boss ? 0 : M.e.hp <= M.e.maxHp*.3 ? 2 : M.e.hp <= M.e.maxHp*.65 ? 1 : 0;
+const shells = {
+  ashhorn: ['hammer','Heavy armor · equip a hammer and use normal or charged strikes'],
+  gloomlily: ['ember','Briar shell · use Sorrel’s Ember skill or ultimate'],
+  christcrane: ['volt','Conductive crown · use Tock’s Volt skill or ultimate'],
+};
+function accepts(M,weapon,kind,element) {
+  const lock=shells[M.k.id], direct=kind==='normal'||kind==='charged'||kind==='plunge';
+  let hint='';
+  if (lock && !M.broke && !(lock[0]==='hammer' ? direct && weapon==='hammer' : element===lock[0])) hint=lock[1];
+  if (M.k.id==='nightflute' && M.move==='hop' && M.phase==='active' && weapon!=='bow') hint='Airborne · shoot with a bow or wait for the landing';
+  if (!hint) return true;
+  if (!(M.hintUntil>G.time.now)) {
+    M.hintUntil=G.time.now+2.8;
+    emit('toast',{text:'No effect · '+hint,kind:'warn',icon:'boss'});
+  }
+  return false;
+}
 function pick(M, d) {
+  const phase=stage(M);
+  if (phase && phase>(M.stage||0) && chains[M.k.id]) return chains[M.k.id][phase-1][0];
   const names = Object.keys(M.k.moves);
   let pool = names.filter((n) => M.k.moves[n].range >= d * 0.9 && n !== M.move);
   if (!pool.length) pool = names.filter((n) => M.k.moves[n].range >= d * 0.9);
@@ -317,6 +348,14 @@ function pick(M, d) {
 const laneW = (M) => M.k.big ? M.k.stats.radius * 2 : 1.4;
 function begin(M, name, tgt, told) {
   const m = M.k.moves[name], e = M.e;
+  const phase=stage(M), signature=chains[M.k.id]?.[phase-1];
+  if (signature && name===signature[0] && phase>(M.stage||0)) {
+    M.stage=phase;
+    if (Math.hypot(M.x-G.player.pos.x,M.z-G.player.pos.z)<60) {
+      emit('boss:signature',{name:M.k.name,move:signature[1]});
+      spawn('ring',{x:M.x,y:e.y,z:M.z,radius:8,dur:.7,element:phase===1?'volt':'ember'});
+    }
+  }
   if (M.rig.bells || M.rig.bat) M.chime = -1;
   M.move = name; M.phase = 'windup'; M.t = 0; M.sx = M.x; M.sz = M.z;
   let d = 0;
@@ -394,7 +433,7 @@ function onHit(p) {
   const fx = Math.sin(M.yaw), fz = Math.cos(M.yaw), dx = hx - M.x, dz = hz - M.z, l = Math.hypot(dx, dz) || 1;
   const dot = (dx * fx + dz * fz) / l, high = G.player.pos.y > M.e.y + M.k.stats.height * 0.75;
   const when = M.k.weak.when;
-  const open = when === 'behind' ? (dot < -0.35 || high)
+  const open = shells[M.k.id] ? !M.broke : when === 'behind' ? (dot < -0.35 || high)
     : when === 'above' ? high
     : when === 'low' ? (M.phase === 'recover' || M.phase === 'stagger')
     : when === 'front' ? (M.phase === 'stagger' && dot > 0.3) : false;
@@ -404,7 +443,7 @@ function onHit(p) {
 }
 /** Only the lead's game says when it breaks; the others hear it. */
 function hurtWeak(M, d) { if (M.broke) return; M.weakHp -= d; if (M.weakHp <= 0 && leads(M)) breakWeak(M); }
-function mend(M) { M.broke = false; M.weakHp = M.weakMax; M.perfect = 0; M.helped = false; M.rig.weak.scale.setScalar(1); if (M.e) M.e.defense = enemyStats(M.def, M.def.level).def; }
+function mend(M) { M.stage=0; M.hintUntil=0; M.broke = false; M.weakHp = M.weakMax; M.perfect = 0; M.helped = false; M.rig.weak.scale.setScalar(1); if (M.e) M.e.defense = enemyStats(M.def, M.def.level).def; }
 function breakWeak(M) {
   M.broke = true; M.weakHp = 0;
   M.rig.weak.scale.setScalar(0.55);
@@ -466,8 +505,8 @@ function fight(M, dt, pd) {
   if (M.phase === 'chase') {
     M.yaw = turnTo(M.yaw, Math.atan2(t.q.x - M.x, t.q.z - M.z), 3 * dt);
     const reach = k.big ? 7 : 3;
-    if (M.t > (k.big ? 0.9 : 0.7) && (t.d < reach || M.t > 2.4)) { begin(M, pick(M, t.d), t.q); return; }
-    if (t.d > reach - 1) moveTo(M, t.q.x, t.q.z, k.stats.speed, dt, leash);
+    if (M.t > (k.big ? 0.9 - (M.stage||0)*.17 : 0.7) && (t.d < reach || M.t > 2.4 || stage(M)>(M.stage||0))) { begin(M, pick(M, t.d), t.q); return; }
+    if (t.d > reach - 1) moveTo(M, t.q.x, t.q.z, k.stats.speed*(1+.14*(M.stage||0)), dt, leash);
   } else swing(M, m, dt);
 }
 /** A blow from its warning to its end. It never turns once the warning lies on the ground: what is marked is what is hit. */
@@ -649,7 +688,7 @@ function tick(M, dt) {
   } else fight(M, dt, pd);
   if (M.e && !M.gone && !M.k.big) shoved(M, dt);
   if (live(M) && !M.gone && M.e) { if (leads(M)) tellAll(M); }
-  if (M.S && M.e && !M.gone) bossBar(M.e, M.def, M.phase !== 'calm' && M.phase !== 'home' && pd < 60);
+  if (M.S && M.e && !M.gone) bossBar(M.e, M.def, M.phase !== 'calm' && M.phase !== 'home' && pd < 60, M.stage||0);
   const e = M.e;
   if (e && !e.removed) { e.x = M.x; e.z = M.z; e.y = ground(M.x, M.z) + (e._airY || 0); e.yaw = M.yaw; e.stateT += dt; if (M.phase === 'calm') e.state = M.act === 'sleep' ? 'sleep' : 'idle'; }
   pose(M, dt, pd);

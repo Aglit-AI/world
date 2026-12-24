@@ -4,7 +4,7 @@
 // Nothing here can hurt anybody: damage arrives through net/mobs.js.
 // =============================================================================
 import * as THREE from 'three';
-import { G, C, clamp, clamp01, damp, angleDelta, heightAt, slopeAt } from '../core.js';
+import { G, emit, C, clamp, clamp01, damp, angleDelta, heightAt, slopeAt } from '../core.js';
 import { HEROES, HERO_IDS, WEAPONS, RARITY, ELEMENTS } from '../data.js';
 import { kitOf, knownType } from '../arms.js';
 import { stowWeapon, rearm } from '../player.js';
@@ -208,6 +208,7 @@ function begin(f, h, m) {
   if (id !== h.heroId) return;
   const def = defOf(f, id, m.k, m.i), el0 = HEROES[id].element, near = f.dist < 90;
   if (!def) return;
+  if (m.k==='ult' && f.dist<32) emit('ally:ultimate',{heroId:id,kind:m.k,friend:f});
   f.shows.length = 0; f.yaw = m.y; f.did = m;
   if (m.k === 'plunge') { if (near) show('ring', { x: f.pos.x, y: ground(f.pos), z: f.pos.z, radius: def.radius, dur: 0.4, element: 'none' }); return; }
   if (m.k === 'charged' && G.sys.spears) G.sys.spears.others(f, m);
