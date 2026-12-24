@@ -19,7 +19,7 @@ const FOLK = Object.fromEntries(Object.entries(PEOPLE).filter(([, p]) => p && p.
 // Use the same stories and directions as the characters in the world.
 // Only plain data belongs here. The renderer never runs on the reply server.
 function resident(id, name, title, place, know, age) {
-  FOLK[id] = { name, title, place, age, persona: { home: 'near ' + place, pet: '', family: '', know } };
+  FOLK[id] = { name, title, place, age, regional: true, persona: { home: 'near ' + place, pet: '', family: '', know } };
 }
 for (const person of CAMPUS) {
   resident(person.id, person.name, person.title, 'UC Berkeley',
@@ -222,7 +222,7 @@ const about = (words, re) => words.toLowerCase().split(/[^a-z]+/).some((w) => re
  *  "A visitor", because "somebody you know" made it guess who that is. */
 export function persona(who, at, text = '') {
   const to = HEROES[at.as].name, more = [], own_ = fact(who, text), f = factsOf(who);
-  if (FOLK[who]?.place) {
+  if (FOLK[who]?.regional) {
     // A campus guide should use their own directions instead of the island's quest tracker.
     at = { ...at, place: '', step: null };
     if (ASKS.test(text) || HERE.test(text)) more.push(FOLK[who].persona?.know || '');
@@ -236,7 +236,7 @@ export function persona(who, at, text = '') {
   if (at.step && ASKS.test(text)) more.push('The visitor\'s next step is exactly this: ' + at.step + '.');
   if (GIFTS.test(text)) more.push((at.step && ASKS.test(text) ? '' : 'You need no help today. ') + 'You own nothing that you could give away.');      // a fact, not an order: "say that …" was repeated word for word
   const name = nameOf(who), me = first(partOf(who).me), named = /\b(my name|who am i|(know|remember|recogni[sz]e) me)\b/i.test(text);
-  return 'You are ' + (me.startsWith(name.split(' ')[0]) ? me : name + ', ' + me) + ' You live ' + (f.home ? f.home + ', ' : '') + (FOLK[who]?.place ? 'in the wider world.' : 'on the island of Lumenreach.') + (f.pet ? ' ' + f.pet : '') + (f.family ? ' ' + f.family : '')
+  return 'You are ' + (me.startsWith(name.split(' ')[0]) ? me : name + ', ' + me) + ' You live ' + (f.home ? f.home + ', ' : '') + (FOLK[who]?.regional ? 'in the wider world.' : 'on the island of Lumenreach.') + (f.pet ? ' ' + f.pet : '') + (f.family ? ' ' + f.family : '')
     + (isChild(who) ? ' You are a child; everything you say is innocent.' : '') + (more.length ? ' ' + more.join(' ') : '')
     + ' You talk with ' + (named ? to + ', the ' + HEROES[at.as].title + ', whom you know' : 'a welcome visitor') + '. Answer exactly what was said, in one or two short spoken sentences.';
 }

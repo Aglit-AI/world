@@ -1,5 +1,5 @@
 // Travel to the approach, never into a sealed room or through a story gate.
-import { G, checkCond, heightAt, inWorld, slopeAt } from '../core.js';
+import { G, emit, checkCond, heightAt, inWorld, slopeAt } from '../core.js';
 import { BOSSES } from '../data.js';
 import { FOES } from '../worldboss/foes.js';
 import { preparation } from '../monsters/requirements.js';
@@ -78,7 +78,12 @@ export function bossTravel(host, close) {
     const row = entries.get(select.value);
     if (!row) return;
     const [x,z] = approach(row);
-    if (G.sys.travel?.pick('at:' + x + ',' + z) === 'go') close();
+    if (G.sys.travel?.pick('at:' + x + ',' + z) === 'go') {
+      // Only preview outdoor bosses. Doors and writs reveal their boss inside the fight.
+      const [group, id] = row.id.split(':');
+      if (row.radius && group !== 'hunt') emit('boss:travel', { defId: group === 'hi' ? 'hi_' + id : id, x, z });
+      close();
+    }
   };
   return id => {
     if (entries.has(id)) {

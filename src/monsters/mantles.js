@@ -64,8 +64,9 @@ function plumage(r,night) {
   // feathers behind the flute when the bird drops its head to strike.
   const bib=[];
   for(let i=-4;i<=4;i++) {
-    const x=i*.206, offset=Math.abs(i)*.125;
-    bib.push(blade([[x,.74-offset*.5,.82-offset],[x,.32,1.34-offset],[x*.78,-.12,1.5-offset],[x*.62,-.85+offset,1.16-offset]],.176,.095,i%2?tones:night?gold:snow));
+    const x=i*.206, lift=Math.abs(i)*.085;
+    const breast=(u,y)=>[u,y,.08+1.475*Math.sqrt(Math.max(0,1-(u/1.225)**2-(y/1.15)**2))];
+    bib.push(blade([breast(x,.68-lift),breast(x,.28),breast(x*.88,-.14),breast(x*.65,-.84+lift)],.152,.07,i%2?tones:night?gold:snow));
   }
   mount(r.body,bib);
   mount(r.head,plume);

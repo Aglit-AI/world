@@ -18,12 +18,16 @@ export function back(key, m) { K.back.set(key, { m, t: K.t }); }
  *  a blow, a hurt or an attack ends it. */
 const reduced = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 function steering(i) {
-  return i && (i.attack || i.attackHeld || i.dash || i.jump || i.skill || i.ult || i.lockOn || i.cancel ||
-    i.zoom || Math.abs(i.lookX) + Math.abs(i.lookY) > 0.001 || Math.abs(i.moveX) + Math.abs(i.moveZ) > 0.16);
+  return i && (i.attack || i.attackHeld || i.dash || i.jump || i.skill || i.ult || i.interact || i.lockOn || i.cancel ||
+    i.zoom || Math.abs(i.lookX) + Math.abs(i.lookY) > 0.001);
 }
 export function shot({ from, to, look, lookTo, dur = 3.4, ease = 0.7, phase = false }) {
   if (!shakes() || reduced?.matches || G.mode !== 'play' || steering(G.intent) || G.player.lockOn) return false;
-  K.shot = { from, to: to || from, look, lookTo: lookTo || look, dur, ease, t: 0, out: null };
+  // Walking into the trigger is normal. A fresh movement, a turn or combat input gives the view back.
+  const { moveX, moveZ } = G.intent;
+  if (live()) { dur = Math.min(dur, 1.05); ease = Math.min(ease, 0.26); }
+  else if (Math.hypot(moveX, moveZ) > 0.16) ease = Math.min(ease, 0.32);
+  K.shot = { moveX, moveZ, from, to: to || from, look, lookTo: lookTo || look, dur, ease, t: 0, out: null };
   // Keep the live controls and combat warnings visible through multiplayer and phase changes.
   document.body.classList.toggle('epic-shot', !phase && !live());
   return true;
@@ -67,12 +71,61 @@ export function card(name, title = '', { color = '#ffe9c0', dur = 3.6 } = {}) {
   d.box.classList.remove('on'); void d.box.offsetWidth; d.box.classList.add('on');
 }
 
+// The local boss bar also covers shared fights already underway when we join.
+// Hunts have their own HUD, and a map arrival can be outside the aggro radius.
+let observed = null, trip = null;
+const seen = new Map();
+function available(e) {
+  return e?.alive && !e.hidden && !e.removed && (!e._dying || e.hunt) && e.hp > 0 &&
+    Math.hypot(e.x - G.player.pos.x, e.z - G.player.pos.z) < 82;
+}
+function reveal(e, framing = e) {
+  if (!available(e) || G.mode !== 'play' || K.t < seen.get(e.defId)) return;
+  seen.set(e.defId, K.t + 20);
+  // A hand-directed wake sequence wins. Never obscure an incoming attack.
+  if (K.shot || e._atk || e.state === 'windup' || e.state === 'active') return;
+  const h = Math.max(2, framing.height || 0), y = framing.y + (framing.hover || 0);
+  const long = e.defId === 'mon_megalodon' || e.defId === 'mon_mammoth';
+  const distance = Math.max(long ? 11 : 4, 1.14 * h, 2.9 * (e.radius || 0));
+  const { x, z, yaw = 0 } = framing;
+  function eye(angle, lift, scale) {
+    return { x: x + Math.sin(yaw + angle) * distance * scale, y: y + lift * h,
+      z: z + Math.cos(yaw + angle) * distance * scale };
+  }
+  if (e.defId?.startsWith('mon_')) card(e.name, e.def?.title, { dur: 2 });
+  if (shot({ from: eye(0.58, 0.26, 1.18), to: eye(0.19, 0.57, 1),
+    look: { x, y: y + h * 0.53, z }, lookTo: { x, y: y + h * 0.69, z },
+    dur: 1.44, ease: 0.32, phase: true })) K.shot.focus = e;
+}
+function entrances() {
+  if (trip && K.t > trip.until) trip = null;
+  if (G.mode !== 'play') return;
+  if (trip?.ready) {
+    const target = G.enemies.find(e => e.defId === trip.defId && available(e));
+    if (target) { trip = null; reveal(target); }
+  }
+  const enemy = G.boss.active && G.boss.enemy;
+  if (!enemy) observed = null;
+  else if (enemy !== observed && available(enemy)) { observed = enemy; reveal(enemy); }
+}
 export function build() {
-  on('hero:hurt', () => endShot()); on('mode:changed', () => { if (G.mode !== 'play') endShot(); }); on('player:teleport', () => { K.shot = null; document.body.classList.remove('epic-shot'); });
+  on('hero:hurt', () => endShot());
+  on('mode:changed', () => { if (G.mode !== 'play') endShot(); });
+  on('hunt:start', ({ enemy, framing }) => reveal(enemy, framing));
+  on('boss:travel', target => { trip = { ...target, until: K.t + 2 }; });
+  on('travel:arrived', () => {
+    if (trip && Math.hypot(trip.x - G.player.pos.x, trip.z - G.player.pos.z) < 24) trip.ready = true;
+    else trip = null;
+  });
+  on('player:teleport', () => {
+    if (trip?.ready) trip = null;
+    observed = null; K.shot = null; document.body.classList.remove('epic-shot');
+  });
 }
 /** After the game's own camera. */
 export function step(dt, camera) {
   K.t += dt;
+  entrances();
   if (K.slow > 0) { K.slow += dt; const k = smooth((K.slow - 0.12) / 0.4); if (k >= 1 || live() || G.mode !== 'play') { K.slow = 0; G.time.scale = 1; } else G.time.scale = K.from + (1 - K.from) * k; }
   let want = 0; for (const [n, q] of K.back) { if (K.t - q.t > 0.3) K.back.delete(n); else want = Math.max(want, q.m); }
   K.room += (want - K.room) * (1 - Math.exp(-1.8 * dt)); if (K.room < 0.01 && !want) K.room = 0;
@@ -83,7 +136,10 @@ export function step(dt, camera) {
   if (K.room > 0) { camera.getWorldDirection(dir); at.copy(camera.position).addScaledVector(dir, -K.room); const g = Math.max(heightAt(at.x, at.z), 0) + 0.5; if (at.y > g) { camera.position.copy(at); moved = true; } }
   if (K.y) { camera.position.y += K.y; moved = true; }
   if (s) {
-    if (steering(i) || G.player.lockOn || G.mode !== 'play' || !shakes() || reduced?.matches) endShot();
+    const moving = Math.hypot(i.moveX, i.moveZ) > 0.16;
+    const redirect = moving && (s.t > 0.95 || Math.hypot(i.moveX - s.moveX, i.moveZ - s.moveZ) > 0.32);
+    if (!moving) s.moveX = s.moveZ = 0;
+    if (redirect || (s.focus && (!available(s.focus) || s.focus._atk)) || steering(i) || G.player.lockOn || G.mode !== 'play' || !shakes() || reduced?.matches) endShot();
     s.t += dt;
     if (s.t >= s.dur) endShot(false);
     const k = s.out !== null ? s.weight * (1 - smooth((s.t - s.out) / s.returnTime)) : smooth(s.t / s.ease);
@@ -97,4 +153,4 @@ export function step(dt, camera) {
   if (K.fov) { camera.fov = G.cam.fov + K.fov; camera.updateProjectionMatrix(); }
   if (moved) camera.updateMatrixWorld();
 }
-export function reset() { K.shot = null; K.back.clear(); K.room = K.y = K.v = K.fov = 0; if (K.slow) { K.slow = 0; G.time.scale = 1; } document.body.classList.remove('epic-shot'); }
+export function reset() { seen.clear(); observed = trip = null; K.shot = null; K.back.clear(); K.room = K.y = K.v = K.fov = 0; if (K.slow) { K.slow = 0; G.time.scale = 1; } document.body.classList.remove('epic-shot'); }

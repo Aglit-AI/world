@@ -2518,7 +2518,9 @@ function engage(run) {
   if (run.phase === 'track') run.phase = 'fight';
   reveal(); camPull();
   emit('hunt:engage', { beastId: run.beastId });
-  emit('hunt:start', { enemy: R.core });
+  // The damage proxy follows individual parts and may be underground between hits.
+  emit('hunt:start', { enemy: R.core, framing: { x: R.b.x, y: groundY(R.b.x, R.b.z), z: R.b.z,
+    yaw: R.b.yaw, height: R.data.height * run.beast.scale } });
   saveSoon();
 }
 function lose() {
