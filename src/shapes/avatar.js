@@ -47,15 +47,17 @@ export function makeAvatar(choice, scene, options) {
         ac.t = at === undefined ? ac.t + dt : at; ac.u = clamp01(ac.t / ac.hit); ac.v = clamp01((ac.t - ac.hit) / (ac.dur - ac.hit)); ac.p = clamp01(ac.t / ac.dur);
         if (ac.t >= ac.dur || st.state === 'dead' || st.state === 'hitstun' || st.state === 'dash') st.act = null;
       }
+      const airborne = st.state === 'glide' && st.y > st.ground + 0.04;
+      if (!airborne) flap?.(0,'ground');
       fig.update(dt, st);
-      if (!options?.portrait && !fig.nativeWings && (flap || st.state === 'glide')) {
+      if (!options?.portrait && !fig.nativeWings && airborne) {
         const broad = kind.boss || kind.species === 'hushfin' || kind.id === 'hushfin';
         flap ??= wings(fig.wingMount || fig.root, fig.tall || kind.tall, kind.accent,
           kind.species ? 0.43 : kind.npc ? 0.72 : 0.59, broad ? 2.05 : kind.npc ? 1.1 : 1.42);
         flap(dt, st.state);
       }
     },
-    show(v) { if (fig) fig.root.visible = v; },
+    show(v) { if (!v) flap?.(0,'ground'); if (fig) fig.root.visible = v; },
     dispose() { gone = true; if (fig) fig.dispose(); fig = null; },
   };
   kind.load().then((m) => { if (gone) return; fig = m.make(kind, choice, scene, options); fig.root.visible = false; }).catch((err) => { a.failed = true; console.warn('[shapes] ' + kind.id + ' is not available', err); });
