@@ -1,9 +1,12 @@
+import { animalPerk } from '../mount/perks.js';
+import { navigate } from '../menu-keys.js';
 // Wildlife journal (Wildlife team): one card per native hybrid, filled in the first time you meet it.
 // Saved as quest flags 'wildlife.seen.<id>' so it rides along with the normal save. Open with
 // 0, with the paw button on a touch screen, or G.sys.wildlife.journal.toggle(). The same page looks after your pets (pets.js).
-import { G, emit } from '../core.js';
+import { G, emit, on } from '../core.js';
 import { BIOMES, ITEMS } from '../data.js';
 import { KINDS, KIND } from './kinds.js';
+import { nearFarm, herd } from './pasture.js';
 import * as pets from './pets.js';
 import { DEFS } from './rules.js';
 
@@ -22,12 +25,20 @@ export function meet(k) {
   f[FLAG + k.id] = 1;
   emit('toast', { text: 'New animal: ' + k.name + '! (' + count() + '/' + KINDS.length + ' in your wildlife journal)', kind: 'info' });
   emit('wildlife:met', { id: k.id, count: count() });
-  if (open) fill();
+  if (open) { fill(); grid.scrollTop=0; }
   return true;
 }
 
 export function init(ctx) {
   uiRoot = ctx.uiRoot || document.body;
+  on('pet:fallen',()=>{ if (open) fill(); });
+  on('farm:changed', ({ farm }) => {
+    if (!open) return;
+    // Do not interrupt a player renaming a pet or editing another pen.
+    const controls = grid.querySelectorAll('[data-pen]');
+    if (!controls.length) { fill(); return; }
+    controls.forEach((select, i) => setPen(select, farm[i]));
+  });
   addEventListener('keydown', (e) => {
     if (e.code !== 'Digit0' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || !(open || (G.mode === 'play' && !G.uiHold))) return;
     const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
@@ -37,7 +48,7 @@ export function init(ctx) {
   paw = document.createElement('button'); paw.type = 'button'; paw.className = 'wl-paw'; paw.setAttribute('aria-label', 'Your pets and the wildlife journal');
   paw.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><ellipse cx="12" cy="16" rx="5" ry="4.2"/><ellipse cx="5" cy="11" rx="2" ry="2.6"/><ellipse cx="19" cy="11" rx="2" ry="2.6"/><ellipse cx="9" cy="6.500" rx="2" ry="2.800"/><ellipse cx="15" cy="6.500" rx="2" ry="2.800"/></svg>';
   paw.onclick = () => toggle(); document.body.append(paw);
-  setInterval(() => { paw.hidden = !(G.mode === 'play' && !G.uiHold && (count() || pets.list().length)); }, 500);
+  setInterval(() => { paw.hidden = !(G.mode === 'play' && !G.uiHold); }, 500);
 }
 
 const CSS = `
@@ -57,9 +68,10 @@ const CSS = `
 .wl-mine{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;align-items:stretch}
 .wl-mine h3{flex:1 0 100%;margin:0;font-size:18px}.wl-mine>p{margin:0;font-size:14px}
 .wl-pet{background:#fff;border:3px solid #241f3d;border-radius:14px;padding:10px 12px;width:250px;max-width:100%;box-sizing:border-box}
+.wl-pet select{display:block;width:100%;font:inherit;color:inherit;background:#fffaf0;border:2px solid #241f3d;border-radius:10px;padding:8px;margin-top:5px}
 .wl-pet.on{background:#fff0c4}
 .wl-pet input{font:inherit;font-size:17px;font-weight:700;color:inherit;width:100%;box-sizing:border-box;border:0;border-bottom:2px dashed #241f3d55;background:none;padding:2px 0}
-.wl-pet i{font-size:12px;opacity:.75;display:block;margin:4px 0 8px}.wl-pet div{display:flex;gap:8px;flex-wrap:wrap}
+.wl-pet small{display:block;margin-bottom:8px;color:#2d6255;font-weight:700}.wl-pet i{font-size:12px;opacity:.75;display:block;margin:4px 0 8px}.wl-pet div{display:flex;gap:8px;flex-wrap:wrap}
 .wl-journal .wl-pet button{font-size:14px;min-height:36px}.wl-journal .wl-pet .free{background:none;border-color:transparent;text-decoration:underline}
 .wl-paw{display:none;position:fixed;z-index:12;right:calc(336px + env(safe-area-inset-right,0px));bottom:calc(222px + env(safe-area-inset-bottom,0px));width:48px;height:48px;padding:11px;border:1px solid #ffffff55;border-radius:50%;background:#241f3dcc;color:#fff8ea}
 html.tc-on .wl-paw:not([hidden]){display:block}html.tc-on.tc-left .wl-paw{right:auto;left:calc(336px + env(safe-area-inset-left,0px))}
@@ -70,27 +82,84 @@ function style() { const st = document.createElement('style'); st.textContent = 
 function make() {
   if (root) return;
   root = document.createElement('div'); root.className = 'wl-journal'; root.style.display = 'none';
-  root.innerHTML = '<header><h2>Wildlife Journal</h2><span class="wl-n"></span><button type="button">Close</button></header><div class="wl-grid"></div>';
+  root.innerHTML = '<header><h2>Your pets</h2><span class="wl-n"></span><button type="button">Close</button></header><div class="wl-grid"></div>';
   head = root.querySelector('.wl-n'); grid = root.querySelector('.wl-grid');
   root.querySelector('button').onclick = () => toggle(false);
   root.addEventListener('keydown', e => { if (e.key === 'Escape') toggle(false); });
-  window.addEventListener('keydown', e => { if (open && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); toggle(false); } }, true);
+  window.addEventListener('keydown', e => { if (open) navigate(root,e); if (open && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); toggle(false); } }, true);
   uiRoot.appendChild(root);
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function setPen(select, q) {
+  const id = q.k + ':' + q.b;
+  if (![...select.options].some(o => o.value === id)) {
+    select.add(new Option((q.b ? 'Baby ' : '') + KIND[q.k].name, id));
+  }
+  select.value = id;
+}
+function sharedPens(box, el, list) {
+  const build = G.sys.build, farm = build?.pasture?.(), near = nearFarm(G.player.pos);
+  if (!farm) { box.append(el('p', 'Waiting for the shared pasture…')); return; }
+  box.append(el('p', 'Everyone here can choose the four animals on display. Your pets and their eggs stay with you.'));
+  if (!near) box.append(el('p', 'Visit the farm to change the pens or shape the land.'));
+  else if (build.farmOpen()) {
+    const shape = el('button', 'Shape farm land');
+    shape.onclick = () => { toggle(false); build.openBuild(); };
+    box.append(shape);
+  } else box.append(el('p', 'Building is off in this world.'));
+  farm.forEach((q, i) => {
+    const label = el('label', 'Barn ' + (i + 1), 'wl-pet'), select = el('select');
+    select.dataset.pen = i; select.disabled = !near || !build.farmOpen();
+    for (const candidate of [...herd(), ...list]) setPen(select, candidate);
+    setPen(select, q);
+    select.onkeydown = e => e.stopPropagation();
+    select.onchange = () => {
+      const [k, b] = select.value.split(':');
+      G.sys.net?.bld({ pen: i, animal: { k, b: Number(b) } });
+      setPen(select, build.pasture()?.[i] || q);
+    };
+    label.append(select); box.append(label);
+  });
+}
 /** Your pets: name, call, send home, set free (asked twice). */
 function petRow() {
   const box = document.createElement('section'), L = pets.list(), el = (t, text, cls) => { const e = document.createElement(t); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
-  box.className = 'wl-mine'; box.append(el('h3', 'Your pets'));
+  const live = !!G.sys.net?.live;
+  box.className = 'wl-mine'; box.append(el('h3', live ? 'Shared barns · Lamp Lane' : 'Barns · Lamp Lane'));
+  if (!live) box.append(el('p', 'Your first four resting pets roam here.'));
+  const visit = el('button','Visit farm');
+  visit.onclick = () => {
+    if (!G.sys.travel || G.sys.net?.inHouse()) return emit('toast', { text:'Return to the island first.',kind:'warn' });
+    toggle(false); G.sys.travel.pick('at:-12,350');
+  };
+  box.append(visit);
+  if (live) sharedPens(box, el, L);
+  box.append(el('h3', 'Your pets · ' + L.length + ' / ' + pets.MOST));
+  box.append(el('p', 'Summon one pet to replace your starting companion’s bonus. Send it home to restore that bonus. Feed a trapped animal a Hush Bun. Summoned pets disappear permanently after three direct hits from players. Resting adult hens produce an egg every 3 minutes.'));
+  let resting = 0;
   if (!L.length) box.append(el('p', 'None yet. Walk up slowly to a wild animal with food it likes, and feed it until it trusts you.'));
   L.forEach((q, i) => {
     const on = pets.outNow() === i, card = el('div', '', 'wl-pet' + (on ? ' on' : '')), name = el('input'), row = el('div');
     name.value = q.n; name.maxLength = 16; name.setAttribute('aria-label', 'Name of your ' + KIND[q.k].name);
     name.onchange = () => { name.value = pets.rename(i, name.value); }; name.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') name.blur(); };
-    const go = el('button', on ? 'Send home' : 'Call'), free = el('button', 'Set free', 'free'); go.type = free.type = 'button';
+    const go = el('button', on ? 'Send home' : 'Summon'), free = el('button', 'Release', 'free'); go.type = free.type = 'button';
     go.onclick = () => { if (on) pets.home(); else pets.call(i); fill(); };
-    free.onclick = () => { if (free.dataset.sure) { pets.release(i); fill(); } else { free.dataset.sure = 1; free.textContent = 'Really set free?'; } };
-    row.append(go, free); card.append(name, el('i', (q.b ? 'Baby ' : '') + KIND[q.k].name + (on ? ', with you' : ', at home')), row); box.append(card);
+    free.onclick = () => { if (free.dataset.sure) { pets.release(i); fill(); } else { free.dataset.sure = 1; free.textContent = 'Confirm release?'; } };
+    row.append(go);
+    const grazing = !live && !on && resting++ < 4;
+    if (!live && !on && !grazing) {
+      const pen = el('button','Move to barn');
+      pen.onclick = () => { pets.pasture(i); fill(); }; row.append(pen);
+    }
+    if (!on && KIND[q.k].lays && !q.b) {
+      const egg = el('button','Collect egg');
+      egg.onclick = () => {
+        if (q.nextEgg > Date.now()) egg.textContent = 'Ready in ' + Math.ceil((q.nextEgg-Date.now())/1000) + 's';
+        else { pets.harvest(i); egg.textContent = 'Egg collected'; }
+      };
+      row.append(egg);
+    }
+    row.append(free); card.append(name, el('i', (q.b ? 'Baby ' : '') + KIND[q.k].name + (on ? ', with you' : grazing ? ', in barn' : ', resting')), el('small',animalPerk(q.k).label), row); box.append(card);
   });
   return box;
 }
@@ -105,7 +174,14 @@ function fill() {
       `<small>Likes: ${esc(likes(k))} · Meals until it is yours: ${DEFS[k.id].feeds}${k.drop ? ' · Gives: ' + esc(k.drop.name) : ''}</small></div>`;
   }).join('');
   const hushed = G.sys.trapping && G.sys.trapping.page(); if (hushed) grid.prepend(hushed);      // trapping/: what you have hushed
-  grid.prepend(petRow());
+  const section=petRow(), title=section.querySelectorAll('h3')[1];
+  const barn=document.createElement('section'); barn.className='wl-mine';
+  while (section.firstChild && section.firstChild!==title) barn.append(section.firstChild);
+  if (G.sys.pet && !G.world.companion) {
+    const style=document.createElement('button'); style.textContent='Style slime';
+    style.onclick=()=>{ toggle(false); G.sys.pet.openStyler(); }; section.append(style);
+  }
+  grid.prepend(section,barn);
 }
 
 /** Show or hide the journal page. */
@@ -113,7 +189,7 @@ export function toggle(want) {
   make();
   open = want == null ? !open : !!want;
   root.style.display = open ? 'flex' : 'none';
-  if (open) fill();
+  if (open) { fill(); grid.scrollTop=0; }
   G.uiHold = open; if (open && G.sys.input) G.sys.input.exitPointerLock();
   emit('wildlife:journal', { open });
   return open;

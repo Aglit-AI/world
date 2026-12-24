@@ -19,3 +19,19 @@ export function perk(id) {
   for (let i = 0; i < id.length; i++) h = (31 * h + id.charCodeAt(i)) | 0;
   return defaults[h & 3];
 }
+
+// A caught animal takes the one helper slot until sent home. Only animals
+// with a flying rig can lift their owner. Other species keep a stable role.
+const sky = { label: 'Sky guide · Fly higher, glide farther', lift: true };
+const runner = { label: 'Runner · Speed +15%', stats: swift.stats };
+const striker = { label: 'Striker · Attack +12%', stats: might.stats };
+const guardian = { label: 'Guardian · Defense +18%', stats: ward.stats };
+const animalRoles = new Map();
+for (const k of ['mothkit','ringstilt','kitemarten','flaptoad']) animalRoles.set(k,sky);
+for (const k of ['kilnscale','shagtusk','cluckhorn','marmopard','plumebuck','jackadune','angus','curlbeak','fisheph','loopfin','quillbrock','ibeleon','squirrelhen']) animalRoles.set(k,striker);
+for (const k of ['domewaddle','glimmerfrill','quaglet','camadillo','tapanda','huskibou','lanternwhelk','lilyloaf','puddlepuff','grandmurmur','chicken','axolay']) animalRoles.set(k,guardian);
+export const animalPerk = id => animalRoles.get(id) || runner;
+export function activePerk(world) {
+  const pets = world?.pets, pet = pets?.list?.[pets.out];
+  return pet ? animalPerk(pet.k) : perk(world?.companion);
+}

@@ -7,10 +7,11 @@ import { G, on } from '../core.js';
 import * as bits from './bits.js';
 import * as marks from './marks.js';
 import * as mood_ from './mood.js';
+import { rich, calm } from './set.js';
 import * as view from './view.js';
 export { rich, shakes, calm } from './set.js';
 export { mood, flash } from './mood.js';
-export { kick, hold, back, shot, showing, card } from './view.js';
+export { kick, hold, back, shot, phaseShot, showing, card } from './view.js';
 
 let camera = null, ready = false;
 const far = (x, z) => Math.hypot(x - G.player.pos.x, z - G.player.pos.z);
@@ -22,6 +23,19 @@ export const sparks = guard(third((x, y, z, o) => bits.sparks(x, y, z, o)));
 export function trail(...q) { if (ready) marks.trail(...q); }
 /** A glow that builds, with light streaming in. k 0..1 */
 export function glow(key, x, y, z, k, o = {}) { if (!ready || far(x, z) > 130) return; marks.glow(key, x, y, z, k, o); if (k > 0.1 && Math.random() < k * 0.6) bits.gather(x, y, z, { r: (o.r || 2.5) * 1.8, n: 2, color: o.color }); }
+// A single cosmetic bolt at the growth beat. Reuse the pooled combat ribbons, never
+// create a projectile or send an attack. Low quality skips the two outward arcs.
+export function surge(x, y, z, color, reach = 5) {
+  if (!ready || G.mode !== 'play' || far(x, z) > 70 || calm()) return;
+  const fx = G.sys.fx;
+  if (!fx) return;
+  fx.spawn('chain', { x: x + 4, y: y + 32, z: z - 4, tx:x, ty:y, tz:z, element:'volt', color, scale:2.8, dur:0.42 });
+  if (rich() < 0.65) return;
+  for (const side of [-1,1]) fx.spawn('chain', {
+    x, y, z, tx:x + side * reach, ty:y - reach * 0.45, tz:z + reach * 0.3,
+    element:'volt', color, scale:1.1, dur:0.28,
+  });
+}
 /** A heavy blow on the ground, everything at once: ring, cracks, dust, stones, sparks and the camera. power 0.3 (a stamp) .. 1.5 (the end of
  *  the world). color: the foe's light. stone: the ground it breaks. The camera feels it less from far away. */
 export function impact(x, z, { power = 0.7, color = '#ffe0a0', stone = '#8d88a0', dusty = '#cfc6dc', r = 4 + 7 * power, crack = power >= 0.5, still = false } = {}) {

@@ -189,8 +189,11 @@ function frame(rawDt) {
   if (G.sys.invent && (G.mode !== 'menu' || live)) guard('invent', G.sys.invent.input, dt);   // invent/: inventions run, riders sit (INVENT.md)
   if (G.sys.hours) guard('hours input', G.sys.hours.input, dt);   // hours/: the hour bell takes click and Q, E while it is out (HOURS.md)
   if (G.mode === 'play' || G.mode === 'dialogue' || G.mode === 'dead' || (live && G.mode === 'menu')) guard('player', player.update, sdt);
-  if (G.mode === 'play' || live) guard('enemies', enemies.update, live ? dt : sdt);
-  if (G.mode === 'play' || live) guard('veyrhowl', veyrhowl.update, live ? dt : sdt);
+  // A time stop holds hostile simulations only. Heroes, camera, input, networking
+  // and the combat resolver keep running, so strikes can still land.
+  const stopped = T.frozenUntil > T.now;
+  if (!stopped && (G.mode === 'play' || live)) guard('enemies', enemies.update, live ? dt : sdt);
+  if (!stopped && (G.mode === 'play' || live)) guard('veyrhowl', veyrhowl.update, live ? dt : sdt);
   if (G.mode === 'play' || G.mode === 'dialogue') guard('slimes', slimes.update, dt);
   guard('pet', pet.update, dt);
   guard('mount', mount.update, dt);
@@ -202,12 +205,12 @@ function frame(rawDt) {
   if (G.sys.potions) guard('potions', G.sys.potions.update, dt);
   if (G.sys.craft) guard('craft', G.sys.craft.update, dt);
   if (G.sys.duel) G.sys.duel.update();                                       // friendly fire
-  guard('hunts', updateHunts, sdt);
+  if (!stopped) guard('hunts', updateHunts, sdt);
   if (G.mode === 'play' || live) guard('combat', combat.update, sdt);
   if (G.sys.timing) guard('timing', G.sys.timing.update, dt);
-  if (G.sys.worldboss) guard('worldboss', G.sys.worldboss.update, sdt);
-  if (G.sys.monsters) guard('monsters', G.sys.monsters.update, sdt);
-  if (G.sys.heights) guard('heights', G.sys.heights.update, sdt);
+  if (!stopped && G.sys.worldboss) guard('worldboss', G.sys.worldboss.update, sdt);
+  if (!stopped && G.sys.monsters) guard('monsters', G.sys.monsters.update, sdt);
+  if (!stopped && G.sys.heights) guard('heights', G.sys.heights.update, sdt);
   if (G.sys.temples) guard('temples', G.sys.temples.update, sdt);
   if (G.sys.talk) guard('talk', G.sys.talk.update, dt);
   if (G.mode === 'play' || G.mode === 'dialogue') guard('quests', quests.update, dt);
@@ -260,9 +263,17 @@ function frameLimit(t) {
   if (t - drivenT < 120000 && !document.hasFocus()) return 2;          // a test tab in the background: it draws its own frames
   return G.sys.quality ? G.sys.quality.frames(cap, t) : cap;            // fewer in menus, on the title and behind another window (src/quality/)
 }
+let nextFrame = 0, lastLimit = 0;
+document.addEventListener('visibilitychange', () => { nextFrame = 0; });
 function loop(t) {
   requestAnimationFrame(loop);
-  if (t > lastT && t - lastT < 1000 / frameLimit(t) - 2) return;     // 2 ms of slack, so a 60 Hz screen never misses a turn
+  if (t <= lastT) return;
+  const limit = frameLimit(t), interval = 1000 / limit;
+  // Retain the fractional remainder on displays whose refresh rate isn't a multiple of the cap.
+  if (lastLimit !== limit || t - nextFrame >= interval) nextFrame = t;
+  lastLimit = limit;
+  if (t + Math.min(2, interval * 0.15) < nextFrame) return;
+  nextFrame += interval;
   const raw = (t - lastT) / 1000;
   lastT = t;
   if (document.hidden || !(raw > 0)) return;   // the clock stands still while the tab is hidden
@@ -385,20 +396,7 @@ async function boot(hot) {
   guard('mount init', mount.init, ctx);
   guard('gear init', gear.init, ctx);
   guard('hunts init', initHunts, ctx);
-  guard('try box', trybox.init, {
-    slime: () => { if (!pet.call()) throw new Error('no open ground'); },
-    beast: () => { if (!window.__dbg.beast()) throw new Error('no open ground'); },
-    foe: (id) => { if (!window.__dbg.foe(id)) throw new Error('no room, or three already here'); },
-    hunt: (id) => { const h = G.sys.hunt; const r = h && h.debug.start(id); if (!r || !r.ok) throw new Error((r && r.reason) || 'the hunt could not start'); setTimeout(() => h.debug.reveal(), 900); },
-    heal: () => combat.reviveAll(1), unlock: () => { for (const id of data.HERO_IDS) core.unlockHero(id); },
-    home: (build) => { if (!G.sys.home || !G.sys.home.visit(build)) throw new Error('the homestead is not available'); },
-    own: (what, id) => { const w = G.sys.homemade; if (!w) throw new Error('the own world is not available'); if (what === 'go') w.enter(); else if (what === 'back') w.leave(); else if (what === 'hold') w.hold(id); else w.openBring(what); },
-    fly: () => {
-      const f = G.quests.flags; f.flight = !f.flight;
-      core.emit('toast', { text: f.flight ? 'You can fly. Jump, then press Space again in the air.' : 'Flying is off.', kind: 'info' });
-    },
-    level: (n) => window.__dbg.level(n), tp: (x, z) => player.teleport(x, z), time: (h) => world.setTime(h),
-  });
+  guard('quest travel', trybox.init);
   core.newGame();
   await progress('Counting the stars…', 0.9);
   // the homestead is an extra too: a broken file costs the lot and never the game, and a slow one joins when it is ready

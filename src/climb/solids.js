@@ -7,7 +7,7 @@
 //             ridge, rise a pitched roof: ridge runs along local 'x' or 'z', top is the height at the eaves, rise what the ridge adds
 //             dome        a round roof: what the middle adds
 //             tilt, thick a ramp: top is its height along local -z, the surface climbs by tilt to local +z, its underside lies thick below it
-//             kind        'wall' | 'rock' | 'thing' | 'roof' | 'smooth' (no hold for hands) | 'plant' | 'folk'
+//             kind        'wall' | 'rock' | 'thing' | 'roof' | 'smooth' | 'plant' | 'folk'
 //
 // A solid stands in the way of feet at height y only where lo <= y < its surface. Above that it is a floor, below lo it is a ceiling.
 // =============================================================================
@@ -95,7 +95,7 @@ export function survey(S, x, z, y, ux, uz, far, step, ground) {
   near(q, x, z); const nd = Math.hypot(x - _l.x, z - _l.z) || 1, nx = (x - _l.x) / nd, nz = (z - _l.z) / nd;
   const w = {}, top = S.column(x + ux * (d + 0.06), z + uz * (d + 0.06), y + step, w), out = { d, into: -(nx * ux + nz * uz), nx, nz, kind: q.kind, q, top, lip: null, land: null, deep: 0, over: null };
   if (!w.q) return null;                             // only a corner is grazed
-  if (top === Infinity || w.q.kind === 'plant' || w.q.kind === 'folk') { out.kind = w.q.kind === 'smooth' ? 'smooth' : w.q.kind; return out; }
+  if (!Number.isFinite(top)) return out;
   // outwards to the edge: over the hero's head a roof may stick out
   let e = d + 0.06; for (let n = 0; ; n++) { const t = S.at(x + ux * (e - 0.08), z + uz * (e - 0.08), top - 0.06) || overhang(S, x + ux * (e - 0.08), z + uz * (e - 0.08), top); if (!t) break; e -= 0.08; if (n > 20) return out; }
   const ex = x + ux * e, ez = z + uz * e; let ey = S.column(ex, ez, y + step); if (S.at(ex, ez, y + step) === null) ey = edgeTop(S, ex, ez, top); out.lip = { x: ex, z: ez, y: ey, e };

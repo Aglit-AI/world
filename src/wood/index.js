@@ -19,7 +19,7 @@ import * as look from './look.js';
 const { sin, cos, atan2, hypot, min, max, PI } = Math, SEE = 120, NEAR = 3.1;
 const rows = new Trees(TREES, null, null);          // only to look trees up by place
 const cut = new Map(), hurt = new Map(), saps = new Map(), logs = new Map(), early = [];
-let judge = null, clock = 1000, live = null, slow = 0, aim = null, seen = false, armT = 0, ready = false;
+let judge = null, clock = 1000, live = null, slow = 0, aim = null, seen = false, armT = 0, retry = 0, ready = false;
 const net = () => { const n = G.sys.net; return n && n.live && n.link && !atHome() ? n : null; };
 const ms = () => { const n = net(); return n ? n.link.now() : clock; };
 const you = () => { const n = net(); return n ? n.you : 0; };
@@ -47,7 +47,7 @@ function tell(o) { const n = net(); if (n) n.link.send({ t: 'wd', ...o }); else 
 
 // ---- the hero's blows ----------------------------------------------------------------------------------------------------------------------
 const post = { x: 0, y: undefined, z: 0, r: 0.4, onStrike: () => strike() };
-const free = () => G.mode === 'play' && !G.uiHold && !atHome() && !G.player.shape && !(G.sys.home && G.sys.home.tending) && !(G.sys.carry && G.sys.carry.state());
+const free = () => G.mode === 'play' && !G.uiHold && !atHome() && !(G.sys.home && G.sys.home.tending) && !(G.sys.carry && G.sys.carry.state());
 /** The tree in front of the hero, or -1. Never in the middle of a fight. */
 function pick() {
   if (!free() || G.combat.inCombat) return -1;
@@ -170,7 +170,13 @@ function growing(i, s, now) {
 }
 function reset() { clear(); aim = null; judge = net() ? null : new Trees(TREES, out, own); }
 export function update(dt) {
-  if (!ready || G.mode === 'title' || G.mode === 'boot') return;
+  if (G.mode === 'title' || G.mode === 'boot') return;
+  if (!ready) {
+    if ((retry -= dt) > 0) return;
+    retry = 1;
+    ready = TREES.length > 0 && flora.treeList().length > 0;
+    if (!ready) return;
+  }
   clock += dt * 1000; const n = net(), room = n ? n.room + ':' + n.you : ''; if (room !== live) { live = room; reset(); for (const m of early.splice(0)) if (n) hear(m); }
   const now = ms(), P = G.player.pos; me.x = P.x; me.z = P.z; me.dead = G.mode === 'dead'; if (judge) judge.tick(clock, [me]);
   target(); const lv = aim !== null && !G.combat.inCombat ? axe() : 0; if (lv && performance.now() - struck < 1500) armT = performance.now() + 900; look.arm(G.player.hum, performance.now() < armT && !G.combat.inCombat ? max(1, axe()) : 0);
@@ -201,7 +207,7 @@ function house(m) {
 }
 let root = null;
 export function init(ctx) {
-  root = ctx.scene; look.init(ctx); ready = TREES.length > 0 && flora.treeList().length > 0; if (!ready) { console.warn('[wood] the scenery kit is missing: trees cannot be felled'); return; }
+  root = ctx.scene; look.init(ctx);
   on('net:wd', (m) => { const n = net(); if (n && n.room + ':' + n.you !== live) early.push(m); else hear(m); });
   on('net:vil', house);
   on('mode:changed', () => { if (G.mode === 'title') { clear(); live = null; } });

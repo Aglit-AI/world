@@ -14,7 +14,7 @@
 //   6. camera
 //   7. init / events / public API
 // =============================================================================
-import { perk } from './mount/perks.js';
+import { activePerk } from './mount/perks.js';
 import * as THREE from 'three';
 import { wings } from './shapes/flight.js';
 import {
@@ -1825,7 +1825,7 @@ function stepFly(dt, act) {
   const look = G.cam.fy, tilt = look > 0.05 ? look - 0.05 : look < -0.42 ? look + 0.42 : 0;
   let up = act.jumpHeld && S.baseT > 0.15 ? FLY.rise : go ? Math.min(FLY.climb, tilt * sp * 1.5) : 0;
   if (up > 0) {
-    const lift = perk(G.world.companion)?.lift;
+    const lift = activePerk(G.world)?.lift;
     up = Math.min(FLY.climb, up * (lift ? 1.3 : 1)) * clamp((FLY.ceiling + (lift ? 25 : 0) - p.y) / 12, 0, 1);
   }
   v.y = damp(v.y, up, 4.5, dt);
@@ -2087,7 +2087,7 @@ function stepGlide(dt, act) {
     v.z = damp(v.z, Math.cos(P.yaw) * sp, 4, dt);
   }
   // sink slowly, or ride the updraft up to its ceiling
-  let vyT = -C.GLIDE_FALL * (perk(G.world.companion)?.lift ? 0.7 : 1);
+  let vyT = -C.GLIDE_FALL * (activePerk(G.world)?.lift ? 0.7 : 1);
   if (up) {
     const top = Math.max(gh0, 0) + up.h;
     vyT = p.y < top - 3 ? up.strength : p.y < top ? up.strength * (top - p.y) / 3 : -C.GLIDE_FALL * 0.4;
@@ -2560,7 +2560,9 @@ export function updateCamera(dt) {
     if (!e || dist2(p.x, p.z, e.x, e.z) > 48) P.lockOn = false;
     else if (mode === 'play') {
       const d = angleDelta(cam.yaw, yawTo(p.x, p.z, e.x, e.z));
-      cam.yaw = wrapAngle(cam.yaw + d * (1 - Math.exp(-(Math.abs(d) > 0.35 ? 5.5 : 1.6) * dt)));
+      const turn = clamp((Math.abs(d) - 0.15) / 0.4, 0, 1);
+      const rate = 1.6 + 3.9 * turn * turn * (3 - 2 * turn);
+      cam.yaw = wrapAngle(cam.yaw + d * (1 - Math.exp(-rate * dt)));
       const want = clamp(0.2 + (p.y - e.y) * 0.04, 0.02, 0.7);
       cam.pitch = damp(cam.pitch, clamp(cam.pitch, want - 0.25, want + 0.3), 3, dt);
     }

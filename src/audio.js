@@ -1062,6 +1062,18 @@ def('coin', 0.8, 0.05, '', (t) => { FM(t, 1760, 2.5, 1.2, 0.12, 0.2); FM(t + 0.0
 def('sparkle', 0.9, 0.08, 'w', (t) => { sparkle(t, 5, 0.1); });
 def('chime', 0.9, 0.08, 'w', (t) => { FM(t, C6, 3.5, 1.5, 0.9, 0.22); FM(t + 0.12, 1568, 3.5, 1.2, 1.1, 0.16); });
 
+// Dondolo counts in with three short wooden taps. The fourth beat lands with the attack.
+def('clock:tap', 0.95, 0.08, 'p', (t) => {
+  T(t, 'sine', 265, 141, 0.16, 0.48);
+  N(t, 'bandpass', 1800, 680, 2, 0.045, 0.14);
+  FM(t, 570, 2.7, 0.8, 0.18, 0.1);
+});
+def('clock:slam', 0.9, 0.15, 'wp', (t) => {
+  T(t, 'sine', 180, 60, 0.42, 0.55);
+  N(t, 'bandpass', 1100, 340, 1, 0.13, 0.2);
+  FM(t, 370, 2.4, 1.6, 0.7, 0.16);
+});
+
 // ---- traversal ----
 def('step', 0.55, 0.07, '', (t, surface, sprint) => {
   PITCH *= 0.92 + rnd() * 0.16;

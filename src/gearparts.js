@@ -128,8 +128,8 @@ const LATE = {
   wyndlass_lung:     M('Stormlung Reed', 5, HG, 'volt', { shape: 'fine', wrap: 'bound' }, '#8fb8e0', 'Stormlung', 'Wyndlass, the world foe', { special: 'gust' }),
   bounce_jelly:      M('Bounce Jelly', 1, ['grip', 'finish'], 'tide', W('wrapped'), '#ff9cc4', 'Bouncy', 'loose slimes'),                      // kevins/items.js
   green_giggle:      M('Green Giggle', 3, ['core', 'finish'], 'bloom', {}, '#8df06a', 'Giggling', 'Tongs, now and then'),                     // kevins/items.js
-  bellmother_bronze: M('Drowned Bell-bronze', 4, HG, 'tide', { shape: 'broad', wrap: 'scaled' }, '#5f9a82', 'Bellbronze', 'the Bell Mother on the Hollow Crown', { special: 'toll' }),
-  bellmother_clapper: M('Mended Clapper', 5, HG, 'tide', { shape: 'heavy', wrap: 'bound' }, '#7fc0a0', 'Clapper', 'the Bell Mother on the Hollow Crown', { special: 'toll' }),
+  bellmother_bronze: M('Bronze Feather', 4, HG, 'tide', { shape: 'broad', wrap: 'scaled' }, '#5f9a82', 'Feather', 'Mother Hen on the Hollow Crown', { special: 'toll' }),
+  bellmother_clapper: M('Heart Egg', 5, HG, 'tide', { shape: 'heavy', wrap: 'bound' }, '#7fc0a0', 'Heart Egg', 'Mother Hen on the Hollow Crown', { special: 'toll' }),
   treelliot_longgrain: M('Longgrain Splint', 4, ['head', 'grip'], 'bloom', { shape: 'fine', wrap: 'bound' }, '#dcc08a', 'Longgrain', 'Treelliot, the world foe', { special: 'toll' }),
   treelliot_heartknot: M('Heartknot', 5, ['grip', 'core'], 'bloom', W('corded'), '#c98a5a', 'Heartknot', 'Treelliot, the world foe', { special: 'toll' }),
   sebowl_gloss:      M('Gloss Shard', 4, ['head', 'finish'], null, H('fine'), '#8a3fa8', 'Gloss', 'Sebowl, the world foe', { special: 'gust' }),

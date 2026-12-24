@@ -211,7 +211,7 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
       if (camera.parent === null) camera.updateMatrixWorld(); light();
       const clear = renderer.autoClear, exp = renderer.getRenderTarget(); renderer.autoClear = true; renderer.info.reset();
       renderer.setRenderTarget(sceneRT); renderer.setClearColor(sky.setRGB(PACK[8], PACK[9], PACK[10]), 1);   // no sky mesh yet? then the empty part is haze, not black
-      renderer.shadowMap.needsUpdate = true;                       // in every picture: only the movers are drawn anew (daylight/shadows.js)
+      if (kept.dirty) renderer.shadowMap.needsUpdate = true; // otherwise respect the moving-shadow cadence
       begin('scene'); renderer.render(scene, camera); end(); stats.calls = renderer.info.render.calls; stats.triangles = renderer.info.render.triangles;
       begin('post'); post(); end();
       renderer.setRenderTarget(exp); renderer.autoClear = clear;

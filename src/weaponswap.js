@@ -1,3 +1,4 @@
+import { direction } from './menu-keys.js';
 // =============================================================================
 // Aglitica - weaponswap.js
 // Changing the weapon while playing: X for the next one (with Shift the one before; X lets go while climbing, gliding or flying), Shift + wheel, or the weapon button (press: the next one, hold: choose).
@@ -21,7 +22,7 @@ const PIC = {
 const pic = (type) => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (PIC[type] || PIC.sword) + '</svg>';
 const CSS = `
 .arm-b{position:relative;width:3.7em;height:3.7em;flex:none;padding:0;border:0;border-radius:.9em .3em .9em .3em;background:rgba(30,24,52,.72);box-shadow:0 0 0 1.5px rgba(255,248,234,.34);color:#fff8ea;cursor:pointer;pointer-events:auto;touch-action:none}
-.arm-b>svg{position:absolute;inset:18%;width:64%;height:64%}.arm-b kbd{position:absolute;left:50%;top:-.75em;transform:translateX(-50%)}
+.arm-b>svg{position:absolute;inset:18%;width:64%;height:64%}
 .arm-b.lone{opacity:.5}.arm-b.no{animation:lr-shake .3s ease}
 .touch-on .hud-br>.arm-b,html.tc-on .hud-br>.arm-b{display:none}
 .arm-b.tc-b{position:absolute;width:var(--w);height:var(--w);font-size:14px;overflow:visible}.arm-b.tc-b kbd{display:none}
@@ -32,7 +33,7 @@ html.tc-on .arm-s button{min-height:44px}.arm-s svg{width:1.500em;height:1.500em
 .arm-s button[aria-current=true]{background:#fff8ea;color:#1e1834}`;
 
 const last = {};                                           // hero -> { type: uid } carried in this session
-const btns = []; let strip = null, wish = null, nextT = 0, hideT = 0, sig = '', stripSig = '';
+const btns = []; let selecting = false, strip = null, wish = null, nextT = 0, hideT = 0, sig = '', stripSig = '';
 const now = () => performance.now();
 const mayUse = () => G.mode === 'play' && !G.uiHold && !(G.sys.home && G.sys.home.tending) && !(G.sys.carry && G.sys.carry.state && G.sys.carry.state());
 const holdsOn = () => { const p = G.player; return p.state === 'climb' || p.state === 'glide' || !!(p.climb && p.climb.on); };      // there X lets go (player.js)
@@ -71,7 +72,7 @@ export function step(by = 1) {
 function button(cls, vars) {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'arm-b ' + cls; b.style.cssText = vars || '';
   let t = 0, held = false;
-  b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (e.button) return; held = false; clearTimeout(t); t = setTimeout(() => { held = true; if (mayUse()) { hideT = now() + 5000; draw(); } }, 380); });
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (e.button) return; held = false; clearTimeout(t); t = setTimeout(() => { held = true; if (mayUse()) { selecting = true; hideT = now() + 5000; draw(); } }, 380); });
   b.addEventListener('pointerup', (e) => { e.preventDefault(); if (e.button) return; clearTimeout(t); if (!held) step(1); b.blur(); });
   b.addEventListener('pointercancel', () => clearTimeout(t)); b.addEventListener('contextmenu', (e) => e.preventDefault());
   btns.push(b); sig = ''; return b;
@@ -91,7 +92,7 @@ function draw() {
     for (const b of btns) { b.innerHTML = pic(type) + '<kbd>X</kbd>'; b.classList.toggle('lone', list.length < 2); b.title = WEAPONS[w.id].name + ' (X or Shift + wheel for the next, hold to choose)'; b.setAttribute('aria-label', 'Change weapon, now ' + WEAPONS[w.id].name); }
   }
   if (!strip) return;
-  strip.classList.toggle('on', show); if (!show) return;
+  strip.classList.toggle('on', show); if (!show) { selecting = false; return; }
   const t = list.map((x) => x.uid).join() + ':' + w.uid; if (t === stripSig) return; stripSig = t;
   strip.replaceChildren(...list.map((x) => {
     const d = WEAPONS[x.id], b = document.createElement('button'), n = document.createElement('span'), a = document.createElement('small');
@@ -108,10 +109,26 @@ function tick() {
 export function init() {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   on('equip:changed', remember); on('game:start', () => { for (const k in last) delete last[k]; wish = null; remember(); });
+  // A tap cycles as before. Hold X for directional picking. The brief
+  // after-swap preview must never steal movement keys from the player.
+  let timer;
+  const finish = () => { clearTimeout(timer); if (selecting) { selecting=false; hideT=0; } };
+  window.addEventListener('keyup',e=>{ if (e.code==='KeyX') finish(); });
+  window.addEventListener('blur',finish);
+  window.addEventListener('keydown',e=>{
+    if (!selecting || !mayUse() || now()>=hideT || document.querySelector('.trp-row.on')) return;
+    const d=direction(e);
+    if (!d && e.key!=='Escape') return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (!d) { finish(); return; }
+    step(d[0]+d[1]); hideT=now()+5000;
+  },true);
   window.addEventListener('keydown', (e) => {
     if (e.code !== 'KeyX' || e.repeat || e.defaultPrevented || holdsOn() || e.metaKey || e.ctrlKey || e.altKey || !mayUse()) return;
     const t = e.target; if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
     e.preventDefault(); step(e.shiftKey ? -1 : 1);
+    clearTimeout(timer);
+    timer=setTimeout(()=>{ if (mayUse() && choices().length>1) { selecting=true; hideT=now()+5000; draw(); } },380);
   });
   // Shift + wheel; plain wheel stays the camera's (input.js). Some systems turn it sideways while Shift is down.
   let turnT = 0;

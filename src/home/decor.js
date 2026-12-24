@@ -1,3 +1,4 @@
+import { learned, craft, finder, matches } from '../build/recipes.js';
 // =============================================================================
 // Aglit World — home/decor.js
 // Furnishings on Lamplea: draws what the plot records, blocks what is solid, lights lamps at dusk, lets the hero sit and lie down,
@@ -6,7 +7,7 @@
 import * as THREE from 'three';
 import { mergeStatic } from '../anime/look/cohesion.js';
 import { PACK, PACK_SIZE, writePack, timeAt, lin } from '../anime/look/palette.js';
-import { G, heightAt, itemCount, hasItems, removeItem, spend, checkCond, emit } from '../core.js';
+import { G, heightAt, itemCount, hasItems, checkCond, emit } from '../core.js';
 import { ITEMS } from '../data.js';
 import { ITEMS_HOME, GROUPS_HOME, GLOWS, itemByType } from './catalog.js';
 import { WALL_IN, WALL_OUT, houseIn, houseOut, eachBay, bayAt, sideLen, isDoor, solidsOf, scaleOf, under, houseRule, topOf } from './rules.js';
@@ -103,11 +104,16 @@ function sit() {
 export function stand(free = true) { const s = G.player.seat; if (!s) return; G.player.seat = null; if (!free || !home || !home.shown) return; if (home.freeAt(s.back.x, s.back.z)) G.sys.player.teleport(s.back.x, s.back.z); else home.keepHeroFree(); }
 
 // ---------- patterns ----------
-export function knows(e) { return !!(home.plot.free || (!e.cost && !e.cond) || home.plot.known[e.id]); }
+export function knows(e) { return !!((e.cost && learned(e)) || home.plot.free || (!e.cost && !e.cond) || home.plot.known[e.id]); }
 function meets(c) { const w = G.world || {}; if (c.shards) return (w.shardsTotal | 0) >= c.shards; if (c.chests) return Object.keys(w.chests || {}).length >= c.chests; if (c.lamps) return Object.keys(w.waypoints || {}).length >= c.lamps; const { text, ...rest } = c; return checkCond(rest); }
 /** Learn a pattern with what is carried. { ok, reason } */
 export function learnPattern(e) {
-  if (knows(e)) return { ok: true }; if (e.cond) { if (!meets(e.cond)) return { ok: false, reason: e.cond.text + ' to learn this.' }; } else { const c = e.cost; if (G.inv.glint < c.glint || !hasItems(c.items)) return { ok: false, reason: 'You do not carry enough for this pattern yet.' }; if (!spend('glint', c.glint)) return { ok: false, reason: 'Not enough Glint.' }; for (const [id, n] of c.items) removeItem(id, n); }
+  if (knows(e)) return { ok: true };
+  if (e.cost) {
+    if (!craft(e)) return {ok:false,reason:'Gather the listed materials first.'};
+    home.learn(e.id); snd('chest_open'); return {ok:true};
+  }
+  if (e.cond) { if (!meets(e.cond)) return { ok: false, reason: e.cond.text + ' to learn this.' }; }
   home.learn(e.id); snd('chest_open'); emit('home:learned', { id: e.id }); return { ok: true };
 }
 const snd = (n) => { const a = G.sys.audio; if (a && a.play) a.play(n); };
@@ -149,10 +155,18 @@ function tool() {
   });
 }
 const face = (e, img) => { if (!photo || !photo.face) return null; return photo.face({ id: 'item:' + e.id, kind: 'item', type: e.type }, (u) => { img.src = u; img.hidden = false; }); };
+let filterText = '';
 function list(host) {
-  const box = side(host, 'Furnish'), tabs = el('div', 'tabs'); for (const [id, name] of GROUPS_HOME) tabs.append(btn(name, () => { group = id; const f = ITEMS_HOME.find((e) => e.group === id); if (cur.group !== id) cur = f; own = false; tend.refresh(); tend.say(hintFor(), false); }, { on: id === group })); box.append(tabs);
-  if (!knows(cur)) { const c = el('div', 'lea-learn', el('b', '', cur.name)); if (cur.cond) c.append(el('p', '', cur.cond.text + '.')); else { const p = el('p', ''), bit = (t, ok) => el('span', ok ? '' : 'short', t); p.append(bit(cur.cost.glint + ' Glint', G.inv.glint >= cur.cost.glint)); for (const [id, n] of cur.cost.items) p.append(', ', bit(n + ' ' + ITEMS[id].name + ' (you have ' + itemCount(id) + ')', itemCount(id) >= n)); c.append(p); } c.append(btn('Learn the pattern', () => { const r = learnPattern(cur); tend.say(r.ok ? cur.name + ': yours to make as often as you like.' : r.reason, !r.ok); tend.refresh(); }, { off: cur.cond ? !meets(cur.cond) : G.inv.glint < cur.cost.glint || !hasItems(cur.cost.items) })); box.append(c); }
-  const cards = el('div', 'lea-cards'); for (const e of ITEMS_HOME) { if (e.group !== group) continue; const img = el('img'); img.alt = ''; img.draggable = false; img.width = img.height = 72; const u = face(e, img); if (u) img.src = u; else img.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg"/%3E'; const known = knows(e), b = btn([img, el('span', '', e.name)], () => { cur = e; own = false; done = null; tend.refresh(); tend.say(hintFor(), false); }, { on: e === cur, title: e.name + (known ? '' : ' (not known yet)'), cls: known ? '' : 'locked' }); if (!known) b.insertAdjacentHTML('beforeend', '<svg class="lk" viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg>'); cards.append(b); } box.append(cards);
+  const box = side(host, 'Furnish'), tabs = el('div', 'tabs'); for (const [id, name] of GROUPS_HOME) tabs.append(btn(name, () => { filterText = ''; group = id; const f = ITEMS_HOME.find((e) => e.group === id); if (cur.group !== id) cur = f; own = false; tend.refresh(); tend.say(hintFor(), false); }, { on: id === group })); box.append(tabs);
+  if (!knows(cur)) { const c = el('div', 'lea-learn', el('b', '', cur.name)); if (cur.cond) c.append(el('p', '', cur.cond.text + '.')); else { const p = el('p', ''), bit = (t, ok) => el('span', ok ? '' : 'short', t); p.append(bit(cur.cost.glint + ' Glint', G.inv.glint >= cur.cost.glint)); for (const [id, n] of cur.cost.items) p.append(', ', bit(n + ' ' + ITEMS[id].name + ' (you have ' + itemCount(id) + ')', itemCount(id) >= n)); c.append(p); } c.append(btn(cur.cost ? 'Craft pattern' : 'Learn the pattern', () => { const r = learnPattern(cur); tend.say(r.ok ? cur.name + ': yours to make as often as you like.' : r.reason, !r.ok); tend.refresh(); }, { off: cur.cond ? !meets(cur.cond) : G.inv.glint < cur.cost.glint || !hasItems(cur.cost.items) })); box.append(c); }
+  const cards = el('div', 'lea-cards');
+  box.append(finder(filterText, text => { filterText = text; drawCards(); }));
+  function drawCards() {
+    cards.replaceChildren();
+    for (const e of ITEMS_HOME) { if (filterText.trim() ? !matches(e,filterText) : e.group !== group) continue; const img = el('img'); img.alt = ''; img.draggable = false; img.width = img.height = 72; const u = face(e, img); if (u) img.src = u; else img.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg"/%3E'; const known = knows(e), b = btn([img, el('span', '', e.name)], () => { cur = e; own = false; done = null; tend.refresh(); tend.say(hintFor(), false); }, { on: e === cur, title: e.name + (known ? '' : ' (not known yet)'), cls: known ? '' : 'locked' }); if (!known) b.insertAdjacentHTML('beforeend', '<svg class="lk" viewBox="0 0 24 24"><path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg>'); cards.append(b); }
+    if (!cards.childElementCount) cards.textContent = 'No matches';
+  }
+  drawCards(); box.append(cards);
   box.append(row('Placing', [btn('Turn', () => { turn = (turn + 1) % 16; own = true; }), btn('Step ' + GRID[grid] + ' m', () => { grid = (grid + 1) % GRID.length; tend.refresh(); }), btn('Against walls', () => { snap = !snap; tend.refresh(); }, { on: snap })]), el('p', 'dim', home.plot.items.length + ' of 400 things stand here. The Hand moves, recolours and puts away.'));
 }
 let kept = null;

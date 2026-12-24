@@ -4,7 +4,7 @@
 // Nothing here can hurt anybody: damage arrives through net/mobs.js.
 // =============================================================================
 import * as THREE from 'three';
-import { G, C, clamp, clamp01, damp, angleDelta, heightAt, slopeAt } from '../core.js';
+import { G, emit, C, clamp, clamp01, damp, angleDelta, heightAt, slopeAt } from '../core.js';
 import { HEROES, HERO_IDS, WEAPONS, RARITY, ELEMENTS } from '../data.js';
 import { kitOf, knownType } from '../arms.js';
 import { stowWeapon, rearm } from '../player.js';
@@ -94,7 +94,7 @@ export function gesture(h, id) {
 
 // ---- every frame ----------------------------------------------------------------------------------------------------------
 export function update(dt) {
-  const t = link.view();
+  const t = link.frameTime;
   camera.updateMatrixWorld();
   frustum.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   for (const f of friends.values()) { f.rank = 0; if (f.seen) for (const o of friends.values()) if (o !== f && o.seen && (o.dist < f.dist || (o.dist === f.dist && o.slot < f.slot))) f.rank++; }
@@ -113,7 +113,7 @@ export function update(dt) {
 function place(f, t, dt) {
   const b = f.buf;
   if (!b.length) return;
-  const m = playback(f.track, b, t, SNAP, 0, performance.now()), a = m.a, c = m.c, k = m.k, x = m.x, y = m.y, z = m.z;
+  const m = playback(f.track, b, t, SNAP, 0, link.localTime), a = m.a, c = m.c, k = m.k, x = m.x, y = m.y, z = m.z;
   const s = k > 0.5 ? c : a, y0 = f.pos.y, yaw0 = f.yaw;
   f.pos.x = x; f.pos.y = y; f.pos.z = z;
   f.yaw = a.yaw + angleDelta(a.yaw, c.yaw) * k;
@@ -208,6 +208,7 @@ function begin(f, h, m) {
   if (id !== h.heroId) return;
   const def = defOf(f, id, m.k, m.i), el0 = HEROES[id].element, near = f.dist < 90;
   if (!def) return;
+  if (m.k==='ult' && f.dist<32) emit('ally:ultimate',{heroId:id,kind:m.k,friend:f});
   f.shows.length = 0; f.yaw = m.y; f.did = m;
   if (m.k === 'plunge') { if (near) show('ring', { x: f.pos.x, y: ground(f.pos), z: f.pos.z, radius: def.radius, dur: 0.4, element: 'none' }); return; }
   if (m.k === 'charged' && G.sys.spears) G.sys.spears.others(f, m);

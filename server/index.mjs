@@ -72,6 +72,7 @@ export function attach(server, opts = {}) {
       const link = hub.add(new Peer(socket, accept, head, { maxMessage: NET.MAX_MESSAGE }), ip);
       link.who = whoOf(req);
       link.account = opts.accountOf?.(req) || null;
+      link.challenge();
     }
   };
   server.on('upgrade', onUpgrade);
@@ -95,7 +96,12 @@ export async function serve({ port = 8781, lan = false, root = GAME, hosts = [],
   // live replies from Apple's model on this Mac, only when asked for and only for this computer; the released package has no _mac folder
   if (voice) attachVoice(server, { engine: (await import('./voice/_mac/apple.mjs')).apple({ log: opts.log || undefined }), hosts: names, log: opts.log || undefined });
   attachDesign(server, { hosts: names });                                        // answers that Lucas has no designer here
-  if (data) { const store = await import('./store.mjs'); store.attach(server, { store: store.open(path.resolve(data), { log: opts.log || undefined }), hosts: names, log: opts.log || undefined }); }
+  if (data) {
+    const storage = await import('./store.mjs');
+    const store = storage.open(path.resolve(data), { log: opts.log || undefined });
+    coop.hub.opts.channelStore = store.villages;
+    storage.attach(server, { store, hosts: names, log: opts.log || undefined });
+  }
   const link = attachLink(server, { hosts: names, log: opts.log || null });     // The Creator without an account: a player's own AI app works on their own world through their tab (LINK.md)
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, lan ? '0.0.0.0' : '127.0.0.1', ok); }).catch((err) => { coop.close(); throw err; });
   const p = server.address().port;

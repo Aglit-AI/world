@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import * as P from '../anime/look/palette.js';
 import { pairMat, LOOK } from '../anime/look/cohesion.js';
 import { heightAt, biomeAt, hash2 } from '../core.js';
-import { CHUNK, CELL, CV, chunkAt, landId, isOpen, stitch } from './shape.js';
+import { CHUNK, horizonHeight, landAt, isOpen, stitch } from './shape.js';
 import { OPEN, MEND } from './lands.js';
 import { lookOf, SKYSTONE } from './looks.js';
 
@@ -29,8 +29,12 @@ export function makeShapes() {
     group: new THREE.Group(), ready: false,
     work(ms) {
       if (S.ready) return true; const t0 = performance.now();
-      while (todo.length && performance.now() - t0 < ms) { const [i, j] = todo.pop(), c = chunkAt(i, j), look = lookOf(landId((i + 0.5) * CHUNK, (j + 0.5) * CHUNK) || [[1, 1], [M - 1, 1], [1, M - 1], [M - 1, M - 1], [M >> 1, 0], [0, M >> 1]].map(([a, b]) => landId(i * CHUNK + a * STEP, j * CHUNK + b * STEP)).find(Boolean) || ''); if (c.max < 1) continue;
-        add(i * CHUNK, j * CHUNK, M, (x, z, a, b) => c.h[b * (STEP / CELL) * CV + a * (STEP / CELL)] + (c.h[b * (STEP / CELL) * CV + a * (STEP / CELL)] > 4 ? 4 : 0), (x, z, h) => T(h < 2.2 ? look.sand[0] : h > 26 ? look.cliff[0] : look.far[0])); }
+      while (todo.length && performance.now() - t0 < ms) { const [i, j] = todo.pop();
+        const look = lookOf(landAt((i + 0.5) * CHUNK, (j + 0.5) * CHUNK).id);
+        add(i * CHUNK, j * CHUNK, M, (x, z) => {
+          const h = horizonHeight(x,z); return h > 4 ? h + 4 : h;
+        }, (x, z, h) => T(h < 2.2 ? look.sand[0] : h > 26 ? look.cliff[0] : look.far[0]));
+      }
       if (todo.length) return false;
       if (!home) { home = true; add(-HOME, -HOME, HOME * 2 / STEP, (x, z) => heightAt(Math.max(-599, Math.min(599, x)), Math.max(-599, Math.min(599, z))), (x, z, h) => T(h < 2 ? '#ecdcb4' : h > 125 ? ISLE.peak : ISLE[biomeAt(Math.max(-599, Math.min(599, x)), Math.max(-599, Math.min(599, z)))] || ISLE.meadow)); return false; }
       geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(new THREE.BufferAttribute(new Uint32Array(quads.length * 6), 1));

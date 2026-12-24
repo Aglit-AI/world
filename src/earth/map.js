@@ -1,25 +1,23 @@
 // =============================================================================
 // Aglitica: earth/map.js — the map of the whole world, laid over the island map in the map screen, and the small map outside the island.
-// Drawn as a piece of sewn cloth: lands you have set foot on are filled in, open lands you have only heard of are pale, and the lands
-// behind the Hem Fog are chalk lines, not sewn yet. The Mend is a row of stitches. Everything is painted here from earth/shape.js.
+// Drawn as a piece of sewn cloth: all playable lands are filled in from the start. The Mend is a row of stitches. Everything is painted here from earth/shape.js.
 //   mount(body, close)  from ui.js when the map screen is built       mini(ctx, S, ppm, yaw)  from updateMinimap
 // =============================================================================
 import { G, emit, heightAt } from '../core.js';
-import { LANDS, PLACES, WORLD_BOX as W, OPEN, MEND } from './lands.js';
+import { LANDS, PLACES, WORLD_BOX as W, MEND } from './lands.js';
 import { landAt, stitch, isOpen, landId } from './shape.js';
 import { lookOf } from './looks.js';
-import { PLOTS, boxesOf } from './plots.js';
-import { GATES, travel, gateAt } from './gates.js';
+import { GATES, travel } from './gates.js';
 
 const INK = '#2a2440', SEA = [126, 200, 214], DEEP = [120, 194, 211], LINEN = [226, 216, 226], CHALK = [250, 246, 250];
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const known = (id) => !!G.world.areas['land_' + id], found = (p) => !!G.world.areas[p.id];
-const O = OPEN.reduce((o, b) => ({ x0: Math.min(o.x0, b.x0), z0: Math.min(o.z0, b.z0), x1: Math.max(o.x1, b.x1), z1: Math.max(o.z1, b.z1) }));
+// Keep the denser overlay local to the island and the original two towns.
+const O = { x0: -2330, z0: -1010, x1: 2160, z1: 900 };
 
 // ---- the cloth: two pictures painted a little each frame ------------------------------------------------------------------------------
 function sheet(box, m) {
   const c = document.createElement('canvas'); c.width = Math.ceil((box.x1 - box.x0) / m); c.height = Math.ceil((box.z1 - box.z0) / m);
-  const g = c.getContext('2d'); return { box, m, c, g, img: g.createImageData(c.width, 1), row: 0, sig: '' };
+  const g = c.getContext('2d'); return { box, m, c, g, img: g.createImageData(c.width, 1), row: 0 };
 }
 let wide = null, near = null, isle = null;
 function islePixels() {
@@ -34,7 +32,7 @@ function pixel(x, z, m, out) {
     const L = landAt(x, z), land = LANDS[L.id];
     if (land && L.d > 0) {
       if (!land.open || !open) c = L.d < m * 1.1 && ((x + z) / 70 & 1) ? CHALK : [236, 228, 236];
-      else { const q = lookOf(L.id), on = known(L.id), a = rgb(q.ground[0]), b = rgb(q.leaf[0]), t = L.d > 46 ? 0.45 : 0; c = a.map((v, i) => v + (b[i] - v) * t); if (!on) c = c.map((v, i) => v * 0.4 + LINEN[i] * 0.6); if (L.d < m) c = rgb(INK).map((v, i) => (v + c[i]) / 2); }
+      else { const q = lookOf(L.id), a = rgb(q.ground[0]), b = rgb(q.leaf[0]), t = L.d > 46 ? 0.45 : 0; c = a.map((v, i) => v + (b[i] - v) * t); if (L.d < m) c = rgb(INK).map((v, i) => (v + c[i]) / 2); }
     } else if (land && open && L.d > -26) k = 1.1;
   }
   k *= ((x / m | 0) + (z / m | 0)) & 1 ? 1 : 0.985;                              // the weave
@@ -43,7 +41,7 @@ function pixel(x, z, m, out) {
 const _p = [0, 0, 0];
 /** Paint for at most ms. True when something changed. */
 function paint(s, ms) {
-  const t = performance.now(), sig = Object.keys(LANDS).filter(known).join(); if (sig !== s.sig) { s.sig = sig; s.row = 0; }
+  const t = performance.now();
   if (s.row >= s.c.height) return false; isle ||= islePixels();
   while (s.row < s.c.height && performance.now() - t < ms) {
     const d = s.img.data, z = s.box.z0 + (s.row + 0.5) * s.m;
@@ -56,22 +54,21 @@ function paint(s, ms) {
 // ---- the view -------------------------------------------------------------------------------------------------------------------------
 const CSS = `.earth-map{position:absolute;inset:0;z-index:6;border-radius:inherit;overflow:hidden;background:#e2d8e2;touch-action:none;cursor:grab}.earth-map[hidden]{display:none}.earth-map canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .earth-tabs{position:absolute;left:50%;top:.7em;transform:translateX(-50%);z-index:7;display:flex;gap:.4em}.earth-map~.earth-tabs .btn.on{background:var(--gold);box-shadow:0 0 0 2px var(--ink)}
-.earth-go{position:absolute;left:50%;top:3.5em;transform:translateX(-50%);z-index:7;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.4em;width:max-content;max-width:calc(100% - 1.5em);padding:.4em .6em;border-radius:1.4em;background:var(--paper);box-shadow:0 0 0 2px var(--ink);color:var(--ink);font-weight:600}
+.earth-go{position:absolute;left:50%;top:3.5em;transform:translateX(-50%);z-index:7;display:flex;align-items:center;gap:.4em;max-width:calc(100% - 1.5em);width:max-content;padding:.25em .45em;border-radius:1.4em;background:var(--paper);box-shadow:0 0 0 2px var(--ink);color:var(--ink);font-weight:600}
+.earth-go select{min-width:0;max-width:17em;font:inherit;color:inherit;background:var(--paper);border:none;padding:.4em;cursor:pointer}
+.earth-go button{flex:none}
 .earth-card{position:absolute;left:.8em;bottom:.8em;z-index:6;max-width:min(20em,calc(100% - 5em));padding:.7em .9em;border-radius:.9em;background:var(--paper);box-shadow:0 0 0 2px var(--ink);color:var(--ink)}.earth-card[hidden]{display:none}.earth-card b{display:block;font:600 1.1em var(--f-display)}.earth-card p{margin:.3em 0 .5em}
 .earth-zoom{position:absolute;right:.7em;bottom:.7em;z-index:6;display:flex;flex-direction:column;gap:.45em}.earth-zoom .btn{width:2.3em;height:2.3em;padding:0!important}`;
-const V = { x: 0, z: 0, s: 0.1, sel: null };
 const mark = (g, x, y, kind, on) => {
   g.lineWidth = 2; g.strokeStyle = INK; g.fillStyle = on ? (kind === 'town' ? '#ffc83a' : kind === 'wild' ? '#ff8a6b' : '#b9a6ff') : '#d9d2e2'; g.beginPath();
   if (kind === 'town') { g.moveTo(x - 7, y + 6); g.lineTo(x - 7, y - 1); g.lineTo(x, y - 8); g.lineTo(x + 7, y - 1); g.lineTo(x + 7, y + 6); g.closePath(); } else if (kind === 'wild') g.arc(x, y, 6, 0, 7); else { g.moveTo(x, y - 8); g.lineTo(x + 7, y); g.lineTo(x, y + 8); g.lineTo(x - 7, y); g.closePath(); }
   g.fill(); g.stroke();
 };
 function label(g, text, x, y, size, col = INK) { g.font = '600 ' + size + 'px ' + (getComputedStyle(document.documentElement).getPropertyValue('--f-display') || 'sans-serif'); g.textAlign = 'center'; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeStyle = 'rgba(255,250,240,.92)'; g.strokeText(text, x, y); g.fillStyle = col; g.fillText(text, x, y); }
-const CENTRE = { honeystone: [1720, -420], rainmantle: [-1790, 120] };
-for (const p of PLOTS) CENTRE[p.id] = [p.x + (p.u0 + p.u1) / 2, p.z + p.v1 + 40];
+const landName = (gate) => LANDS[gate.land]?.name || 'Lumenreach';
 
-let wanted = false;
 /** The map screen, straight on the whole world: what a Threadgate opens. */
-export function openWorld() { wanted = true; emit('menu:open', { menu: 'map' }); }
+export function openWorld() { emit('menu:open', { menu: 'map' }); }
 export function mount(body, close) {
   const host = body.querySelector('.map-view'); if (!host) return;
   if (!document.getElementById('earth-map-css')) { const st = document.createElement('style'); st.id = 'earth-map-css'; st.textContent = CSS; document.head.append(st); }
@@ -80,10 +77,32 @@ export function mount(body, close) {
   const view = el('div', 'earth-map'), cv = document.createElement('canvas'), tabs = el('div', 'earth-tabs'), zoom = el('div', 'earth-zoom'), card = el('div', 'earth-card'); card.hidden = true;
   const bIsle = el('button', 'btn sm', 'Lumenreach'), bWorld = el('button', 'btn sm', 'Whole world'), bIn = el('button', 'btn sm', '+'), bOut = el('button', 'btn sm', '−'); bIn.title = 'Zoom in'; bOut.title = 'Zoom out';
   tabs.append(bIsle, bWorld); zoom.append(bIn, bOut); view.append(cv, zoom, card); host.append(view, tabs);
-  const strip = el('div', 'earth-go'), at = gateAt(G.player.pos), leave = (q) => { if (travel(q) === 'go') close(); }, goBtn = (q, text) => { const b = el('button', 'btn sm gold', text); b.onclick = () => leave(q); return b; };
-  strip.append(el('span', '', 'Travel to')); for (const q of GATES) if (q !== at) { const b = goBtn(q, q.name); b.title = q.land === 'lumenreach' ? 'Lumenreach' : LANDS[q.land].name; strip.append(b); } host.append(strip); strip.addEventListener('pointerdown', (e) => e.stopPropagation());
-  const p = G.player.pos, out = Math.max(Math.abs(p.x), Math.abs(p.z)) > 600, g = cv.getContext('2d'), ptrs = new Map(); let w = 1, h = 1, moved = 0, pinch = 0, last = 0;
-  const show = (on) => { view.hidden = !on; bIsle.classList.toggle('on', !on); bWorld.classList.toggle('on', on); if (on) { size(); requestAnimationFrame(frame); } };
+  const strip = el('div', 'earth-go'), select = el('select', ''), go = el('button', 'btn sm gold', 'Travel');
+  const leave = (q) => { if (travel(q) === 'go') close(); };
+  const goBtn = (q, text) => { const b = el('button', 'btn sm gold', text); b.onclick = () => leave(q); return b; };
+  select.setAttribute('aria-label', 'Travel destination');
+  select.append(el('option', '', 'Choose destination'));
+  for (const q of GATES) select.append(el('option', '', landName(q) + (q.name === landName(q) ? '' : ' · ' + q.name)));
+  go.disabled = true;
+  select.onchange = () => { go.disabled = select.selectedIndex < 1; };
+  go.onclick = () => { if (select.selectedIndex > 0) leave(GATES[select.selectedIndex - 1]); };
+  strip.append(select, go); host.append(strip);
+  // Tabs and destination buttons share the island viewport. Never treat them as a trip to the ground behind them.
+  for (const bar of [tabs, strip]) for (const event of ['pointerdown', 'click', 'dblclick', 'wheel']) {
+    bar.addEventListener(event, (e) => e.stopPropagation());
+  }
+  const V = { x: 0, z: 0, s: 0.1 }, p = G.player.pos, g = cv.getContext('2d'), ptrs = new Map(); let w = 1, h = 1, moved = 0, pinch = 0, last = 0;
+  let pending = 0;
+  function show(on) {
+    cancelAnimationFrame(pending);
+    view.hidden = !on; card.hidden = true;
+    bIsle.classList.toggle('on', !on); bWorld.classList.toggle('on', on);
+    bIsle.setAttribute('aria-pressed', String(!on)); bWorld.setAttribute('aria-pressed', String(on));
+    if (on) {
+      size(); V.x = (W.x0 + W.x1) / 2; V.z = (W.z0 + W.z1) / 2; V.s = fit();
+      pending = requestAnimationFrame(frame);
+    }
+  }
   const fit = () => Math.min(w / (W.x1 - W.x0), h / (W.z1 - W.z0));
   const hold = () => { V.s = Math.min(0.6, Math.max(fit(), V.s)); V.x = Math.min(W.x1, Math.max(W.x0, V.x)); V.z = Math.min(W.z1, Math.max(W.z0, V.z)); };
   function size() { const r = view.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1); w = r.width || 1; h = r.height || 1; if (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); } g.setTransform(k, 0, 0, k, 0, 0); hold(); }
@@ -92,30 +111,59 @@ export function mount(body, close) {
   function draw() {
     size(); g.fillStyle = '#e2d8e2'; g.fillRect(0, 0, w, h); g.imageSmoothingEnabled = true;
     for (const s of [wide, near]) if (s.row) g.drawImage(s.c, 0, 0, s.c.width, s.row, sx(s.box.x0), sz(s.box.z0), s.c.width * s.m * V.s, s.row * s.m * V.s);
-    // the hem: running stitches round the sea that is open
-    g.setLineDash([9, 7]); g.lineWidth = 2.5; g.strokeStyle = '#8f7fb8'; g.beginPath(); const [a, b] = OPEN, pts = [[a.x0, a.z0], [a.x1, a.z0], [a.x1, b.z0], [b.x1, b.z0], [b.x1, b.z1], [a.x0, a.z1]]; pts.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](sx(x), sz(z))); g.closePath(); g.stroke(); g.setLineDash([]);
-    for (const b of PLOTS.flatMap(boxesOf)) { g.setLineDash([9, 7]); g.lineWidth = 2.5; g.strokeStyle = '#8f7fb8'; g.strokeRect(sx(b.x0), sz(b.z0), (b.x1 - b.x0) * V.s, (b.z1 - b.z0) * V.s); g.setLineDash([]); }
+    g.setLineDash([9, 7]); g.lineWidth = 2.5; g.strokeStyle = '#8f7fb8';
+    g.strokeRect(sx(W.x0), sz(W.z0), (W.x1 - W.x0) * V.s, (W.z1 - W.z0) * V.s);
+    g.setLineDash([]);
     // the Mend, from ice to ice
     g.lineCap = 'round'; const skip = Math.max(1, Math.round(9 / (MEND.step * V.s)));
     for (let i = Math.ceil(W.z0 / MEND.step / skip) * skip; i * MEND.step < W.z1; i += skip) { const s = stitch(i), k = Math.max(1, 5 / (MEND.half * V.s)), X = sx(s.x), Z = sz(s.z), dx = (s.bx - s.ax) / 2 * V.s * k, dz = (s.bz - s.az) / 2 * V.s * k; for (const [lw, col] of [[5, INK], [2.6, '#f3f1ff']]) { g.lineWidth = lw; g.strokeStyle = col; g.beginPath(); g.moveTo(X - dx, Z - dz); g.lineTo(X + dx, Z + dz); g.stroke(); } }
-    const big = V.s > 0.11; label(g, 'Lumenreach', sx(0), sz(big ? 560 : 0) + (big ? 0 : 22), 14);
-    for (const id in CENTRE) label(g, known(id) ? LANDS[id].name : 'A far shore', sx(CENTRE[id][0]), sz(CENTRE[id][1]), 15, known(id) ? INK : '#7a7090');
-    for (const q of PLACES) if (found(q)) { mark(g, sx(q.x), sz(q.z), q.kind, true); if (big) label(g, q.name, sx(q.x), sz(q.z) + (q.kind === 'mark' ? -13 : 22), 12); }
-    for (const q of GATES) if (q !== GATES[0] && !PLACES.some((v) => found(v) && Math.hypot(v.x - q.x, v.z - q.z) < 90)) { mark(g, sx(q.x), sz(q.z), 'mark', true); label(g, 'Threadgate', sx(q.x), sz(q.z) + 22, 12); }
-    label(g, 'The Hem Fog', sx(3900), sz(-1300), 13, '#8f7fb8');
+    const big = V.s > 0.11;
+    if (big) for (const q of PLACES) {
+      if (GATES.some(v => Math.hypot(v.x - q.x, v.z - q.z) < 90)) continue;
+      mark(g, sx(q.x), sz(q.z), q.kind, true);
+      label(g, q.name, sx(q.x), sz(q.z) + (q.kind === 'mark' ? -13 : 22), 12);
+    }
+    // Place the caption on the clearer side of each town, keeping names apart on small screens.
+    const captions = [];
+    for (const q of GATES) {
+      const x = sx(q.x), z = sz(q.z);
+      if (x < -12 || x > w + 12 || z < -12 || z > h + 12) continue;
+      mark(g, x, z, 'town', true);
+      const name = big ? q.name : landName(q), size = w < 590 ? 11 : 14;
+      const half = name.length * size * 0.3 + 5, left = Math.max(half, Math.min(w - half, x));
+      for (const offset of [23, -14, 40, -31]) {
+        const y = z + offset;
+        if (y < size || y > h - 3 || captions.some(c => Math.abs(c.x - left) < c.half + half && Math.abs(c.y - y) < size + 3)) continue;
+        label(g, name, left, y, size); captions.push({ x: left, y, half }); break;
+      }
+    }
     const net = G.sys.net; if (net && net.live && net.heroes && net.heroes.all) for (const f of net.heroes.all()) if ((f.seen || f.far) && !f.hidden && f.pos) { g.beginPath(); g.arc(sx(f.pos.x), sz(f.pos.z), 5, 0, 7); g.fillStyle = f.color || '#3fd0c0'; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke(); if (big) label(g, f.name || '', sx(f.pos.x), sz(f.pos.z) - 10, 11); }
     g.save(); g.translate(sx(p.x), sz(p.z)); g.rotate(Math.PI - G.player.yaw); g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fillStyle = '#fff8ea'; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke(); g.restore();
   }
-  function frame(t) { if (!view.isConnected || view.hidden) return; const busy = paint(near, 7) || paint(wide, 7); if (busy || t - last > 60) { last = t; draw(); } requestAnimationFrame(frame); }
+  function frame(t) { if (!view.isConnected || view.hidden) return; const busy = paint(wide, 4) || paint(near, 4); if (busy || t - last > 60) { last = t; draw(); } pending = requestAnimationFrame(frame); }
   function pick(px, py) {
-    let best = null, bd = 24; for (const q of PLACES) if (found(q)) { const d = Math.hypot(sx(q.x) - px, sz(q.z) - py); if (d < bd) { bd = d; best = q; } }
+    let best = null, gate = null, bd = 22;
+    for (const q of GATES) {
+      const d = Math.hypot(sx(q.x) - px, sz(q.z) - py);
+      if (d < bd) { bd = d; gate = q; }
+    }
+    if (V.s > 0.11) for (const q of PLACES) {
+      if (GATES.some(v => Math.hypot(v.x - q.x, v.z - q.z) < 90)) continue;
+      const d = Math.hypot(sx(q.x) - px, sz(q.z) - py);
+      if (d < bd) { bd = d; best = q; gate = null; }
+    }
     card.replaceChildren(); card.hidden = false; const say = (name, text) => { const b = document.createElement('b'), t = document.createElement('p'); b.textContent = name; t.textContent = text; card.append(b, t); };
+    // Gate markers remain selectable at overview scale, even before a first visit.
+    if (gate) { say(gate.name, landName(gate)); card.append(goBtn(gate, 'Travel')); return; }
     if (best) { say(best.name, best.subtitle); const go = el('button', 'btn sm gold', 'Go there'); go.onclick = () => { if (G.sys.travel && G.sys.travel.pick('at:' + best.x + ',' + (best.id === 'e_mend' ? best.z : best.z + 6)) === 'go') close(); }; if (best.id !== 'e_mend') card.append(go); return; }
     const x = V.x + (px - w / 2) / V.s, z = V.z + (py - h / 2) / V.s;
     if (Math.abs(x) < 600 && Math.abs(z) < 600) { say('Lumenreach', 'The small green island in the middle of the sea.'); const go = el('button', 'btn sm', 'Open the island map'); go.onclick = () => show(false); card.append(go); return; }
     const L = landAt(x, z), land = L.d > 0 ? LANDS[L.id] : null;
-    if (!isOpen(x, z)) say('The Hem Fog', land ? 'Chalk lines on bare cloth. That land is not sewn on yet.' : 'White from the water to the sky. Every bow comes back out the way it went in.');
-    else if (land) { const q = GATES.find((v) => v.land === L.id); say(known(L.id) ? land.name : 'A far shore', known(L.id) ? land.line : 'You have not set foot there yet. A Threadgate stands on it.'); if (q) card.append(goBtn(q, 'Travel')); } else card.hidden = true;
+    if (land && isOpen(x, z)) {
+      const q = GATES.find((v) => v.land === L.id);
+      say(land.name, land.line || q?.name || '');
+      if (q) card.append(goBtn(q, 'Travel'));
+    } else card.hidden = true;
   }
   view.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.target !== cv) return; ptrs.set(e.pointerId, [e.clientX, e.clientY]); try { view.setPointerCapture(e.pointerId); } catch { /* already up */ } if (ptrs.size === 1) moved = 0; pinch = 0; });
   view.addEventListener('pointermove', (e) => {
@@ -127,7 +175,7 @@ export function mount(body, close) {
   for (const n of ['click', 'dblclick']) view.addEventListener(n, (e) => e.stopPropagation());
   view.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); const r = view.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.18 : 1 / 1.18); }, { passive: false });
   bIn.onclick = () => zoomAt(w / 2, h / 2, 1.4); bOut.onclick = () => zoomAt(w / 2, h / 2, 1 / 1.4); bIsle.onclick = () => show(false); bWorld.onclick = () => show(true);
-  size(); V.x = p.x; V.z = p.z; V.s = out ? 0.2 : Math.max(fit(), w / 4700); if (!out) V.x = -80; show(out || wanted); wanted = false;
+  show(true);
 }
 
 // ---- the small map ---------------------------------------------------------------------------------------------------------------------

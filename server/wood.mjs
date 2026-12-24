@@ -15,7 +15,7 @@ const chance = () => randomInt(0, 1e6) / 1e6;
 export const plantable = (x, z) => heightAt(x, z) > 0.8 && slopeAt(x, z) < 0.5 && !isReserved(x, z, 2);
 
 /** Does a village building stand here, or wait to be built? */
-function built(room, x, z) { const v = room.woodHub && villageAt(room.woodHub, x, z); return !!v && v.b.some((b) => !PROJECTS[b.k].auto && Math.hypot(b.x - x, b.z - z) < PROJECTS[b.k].r); }
+function built(room, x, z) { const v = room.woodHub && villageAt(room.woodHub, x, z, room); return !!v && v.b.some((b) => !PROJECTS[b.k].auto && Math.hypot(b.x - x, b.z - z) < PROJECTS[b.k].r); }
 /** Do walls or floors that players raised stand here (server/raise.mjs)? A stump waits until they are gone. */
 function raised(room, x, z) { let any = false; if (room.raise) room.raise.grid.near(x, z, 1, (q) => { if (Math.abs(x - q.x) <= q.hx + 1 && Math.abs(z - q.z) <= q.hz + 1) any = true; }); return any; }
 /** A trunk comes down on monsters: a small knock, and never the last of their health. */

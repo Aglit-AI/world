@@ -1,60 +1,110 @@
-// "Try things": one panel (F9, or the button at the bottom left) that starts anything worth testing, in the running game.
-import { G, emit, on } from './core.js';
+// Quick quest travel. Rebuild only on open, from current objective progress.
+import { G, emit, on, questState, questStep, objectiveMarker, objectiveTarget } from './core.js';
+import { QUESTS, NPCS, SHARDS, CHESTS, CAMPS } from './data.js';
+import { HUNT_SLATE } from './huntdata.js';
 
 const CSS = `
-#trybox-b{position:fixed;left:14px;bottom:44px;z-index:60;font:600 13px/1 system-ui,sans-serif;padding:9px 13px;border-radius:3px;border:1px solid rgba(255,226,160,.35);background:rgba(30,24,52,.8);color:#fff8ea;cursor:pointer;box-shadow:0 3px 0 #2a2440}
-#trybox{position:fixed;left:14px;bottom:88px;z-index:61;width:min(320px,calc(100vw - 28px));max-height:min(70vh,560px);overflow:auto;box-sizing:border-box;padding:14px;border-radius:18px;border:2px solid #2a2440;background:#fff8ea;color:#2a2440;font:500 13px/1.35 system-ui,sans-serif;box-shadow:0 5px 0 rgba(42,36,64,.9)}
-#trybox h3{margin:12px 0 6px;font-size:12px;opacity:.7}#trybox h3:first-child{margin-top:0}
-#trybox .r{display:flex;flex-wrap:wrap;gap:6px}#trybox .r button{font:600 13px/1 system-ui,sans-serif;padding:9px 11px;border-radius:11px;border:1.5px solid #2a2440;background:#ffe9b8;color:#2a2440;cursor:pointer}
-#trybox .r button:hover,#trybox-b:hover{background:#57457c}#trybox-b:focus-visible,#trybox button:focus-visible{outline:3px solid #5fb8f0;outline-offset:2px}
-#trybox p{margin:6px 0 0;opacity:.8}#trybox[hidden],#trybox-b[hidden]{display:none}`;
-let box = null, btn = null, acts = null;
-
-function row(title, items, note) {
-  const h = document.createElement('h3'); h.textContent = title; box.appendChild(h);
-  const r = document.createElement('div'); r.className = 'r'; box.appendChild(r);
-  for (const [label, fn, stay] of items) {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
-    b.addEventListener('click', () => { b.blur(); if (!stay) show(false); try { fn(); } catch (err) { console.warn('[trybox]', label, err); emit('toast', { text: 'That did not work here. Try a flatter, drier spot.', kind: 'warn' }); } });
-    r.appendChild(b);
+#trybox-b,#farm-open,#trybox button{font:700 14px/1.2 var(--f-display);cursor:pointer;color:var(--ink);border:2px solid var(--ink);border-radius:14px;background:var(--gold);padding:10px 13px;box-shadow:0 2px var(--ink)}
+#farm-open{position:fixed;left:136px;bottom:44px;z-index:59;background:var(--paper)}
+html.tc-on #farm-open,#trybox-b:is([hidden])+#farm-open{display:none}
+#trybox-b{position:fixed;left:14px;bottom:44px;z-index:60}
+#trybox{position:fixed;left:14px;bottom:98px;z-index:61;width:min(390px,calc(100vw - 28px));max-height:min(70dvh,600px);overflow:auto;overscroll-behavior:contain;box-sizing:border-box;border-radius:18px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);font:500 14px/1.35 var(--f-body);box-shadow:0 6px var(--ink)}
+#trybox header,#trybox article{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px}
+#trybox header{position:sticky;top:0;background:var(--ink);color:var(--paper);font:700 19px var(--f-display)}
+#trybox article{border-bottom:1px solid #34294225}
+#trybox h3{margin:16px 16px 0;color:#644f81;font:700 13px var(--f-display);letter-spacing:.06em;text-transform:uppercase}
+#trybox p{margin:4px 0 0;opacity:.82}
+#trybox button:hover,#trybox-b:hover{filter:brightness(1.08)}
+#trybox button:focus-visible,#trybox-b:focus-visible{outline:3px solid #208caa;outline-offset:3px}
+#trybox[hidden],#trybox-b[hidden]{display:none}`;
+function node(tag, text) {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  return e;
+}
+function nearest(points, usable) {
+  const p = G.player.pos;
+  let best, distance = Infinity;
+  for (const q of points) {
+    if (!usable(q)) continue;
+    const d = Math.hypot(q.x - p.x, q.z - p.z);
+    if (d < distance) { distance = d; best = q; }
   }
-  if (note) { const p = document.createElement('p'); p.textContent = note; box.appendChild(p); }
+  return best;
 }
-function show(v) {
-  if (!box) return;
-  if (v && G.mode !== 'play') return;
-  box.hidden = !v; G.uiHold = v;                      // uiHold: the mouse points at the panel instead of turning the camera
-  if (v && G.sys.input) G.sys.input.exitPointerLock();
+function target(o) {
+  if (o.type === 'collect') return nearest(G.interactables, i => i.kind === 'gather' && i.enabled && i.ref.item === o.item);
+  if (o.type === 'shards') return nearest(SHARDS, s => !G.world.shards[s.id]);
+  if (o.type === 'chests') return nearest(CHESTS, c => !G.world.chests[c.id]);
+  if (o.type === 'clearCamps') return nearest(CAMPS, c => !G.world.campsEver[c.id]);
+  const point = objectiveMarker(o);
+  return point && { ...point };
 }
-
-/** a: { beast(), foe(id), heal(), unlock(), level(n), tp(x, z), time(h) } */
-export function init(a) {
-  acts = a;
-  const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-  btn = document.createElement('button'); btn.id = 'trybox-b'; btn.type = 'button'; btn.textContent = 'Try things (F9)'; btn.hidden = true;
-  btn.addEventListener('click', () => { btn.blur(); show(box.hidden); });
-  box = document.createElement('div'); box.id = 'trybox'; box.hidden = true;
+export function init() {
+  const style = node('style', CSS); document.head.append(style);
+  const btn = node('button', 'Quests (F9)'), box = node('section');
+  btn.id = 'trybox-b'; box.id = 'trybox';
+  btn.setAttribute('aria-controls', box.id); box.setAttribute('aria-label', 'Quest destinations');
+  btn.hidden = box.hidden = true;
   document.body.append(btn, box);
-  row('Fight', [['Veyrhowl, giant wolf', () => acts.beast()], ['Hammer brute', () => acts.foe('gloomkin_lampbreaker')], ['Frost stalker', () => acts.foe('rimefang_stalker')], ['Glass sentinel', () => acts.foe('glasswright_sentinel')]]);
-  row('Marsh', [['Three Lillops', () => { for (let i = 0; i < 3; i++) acts.foe('lillop'); }], ['Tottereed', () => acts.foe('tottereed')], ['Mirebellow', () => acts.foe('mirebellow')], ['Ferrygrudge', () => acts.foe('ferrygrudge')]]);
-  row('Badlands', [['Quernling', () => acts.foe('quernling')], ['Three Ashkites', () => { for (let i = 0; i < 3; i++) acts.foe('ashkite'); }], ['Three Flintpecks', () => { for (let i = 0; i < 3; i++) acts.foe('flintpeck'); }], ['Whorlbore', () => acts.foe('whorlbore')], ['Lintelgrim', () => acts.foe('lintelgrim')]]);
-  row('Hunts', [['Thatchback, field hauler', () => acts.hunt('w_furrow')], ['Cairn ram', () => acts.hunt('w_masonry')], ['Kilnback', () => acts.hunt('w_crockery')], ['The Hart, Unlit', () => acts.hunt('w_unlit')]], 'Takes you to the hunting ground with the beast already found. Hunts add gear and materials to your saved game.');
-  row('Inventions', [['Workshop (8)', () => { show(false); G.sys.invent.openShop(); }], ['Slime cart', () => G.sys.invent.sample('cart')], ['Cask raft', () => G.sys.invent.sample('raft')], ['Lantern flyer', () => G.sys.invent.sample('flyer')]], 'Puts one in front of you, on land or water. Press F at its seat to drive.');
-  row('Potions', [['Five of each', () => G.sys.potions.sample(), true], ['Hurt my party', () => G.sys.potions.hurt(), true]], 'Tab uses the chosen potion, 5 picks the next.');
-  row('Friends', [['Call your slime', () => acts.slime()], ['Slime meadow', () => acts.tp(-28, 384)]]);
-  row('Kevins', [['Go to Kevin Works', () => { G.sys.kevins.visit(); show(false); }]], 'Pull the lever, or give the funnel something to eat. Now and then a green one comes out.');
-  row('Graceful Kaya and Toro', [['Go to Graceful Kaya', () => { G.sys.strays.visit(0); show(false); }], ['Go to Toro', () => { G.sys.strays.visit(1); show(false); }], ['Let them meet', () => { if (!G.sys.strays.together()) throw new Error('only when you play alone'); show(false); }]], 'F strokes them.');
-  row('Animals', [['Call my Cat Horse (Z)', () => G.sys.mount.call()], ['Change its look (hold Z)', () => G.sys.mount.openStyler()], ['Visit wild animals', () => { if (!G.sys.wildlife.visit()) throw new Error('no herd here'); }], ['Wildlife journal', () => G.sys.wildlife.journal.toggle(true)]], 'Visit goes to a different kind each time. Walk up slowly with food it likes and press F to feed it until it is your pet (0 shows your pets), or fight it. Run and they flee, each in its own way.');
-  row('Sea', [['Go to the shore', () => G.sys.sea.visit()], ['Call my boat (9)', () => G.sys.sea.callBoat()], ['Freeze the water (-)', () => G.sys.sea.freeze()]], 'Stand at the shore and face the sea. 9 calls your Petalskiff, steps aboard and steps off again. Friends can come along.');
-  row('Flying', [['Fly on / off', () => acts.fly()]], 'Jump, then press Space again in the air. Hold Space to climb, look up or down to steer, Shift for speed, X to let go.');
-  row('My world', [['Go there', () => acts.own('go')], ['Bring anything', () => acts.own('things')], ['Bring company', () => acts.own('company')], ['Pink slime in hand', () => acts.own('hold', 'creature:slime')], ['Hour and weather', () => acts.own('sky')], ['Back to the island', () => acts.own('back')]], 'Your own meadow: place, move, size, copy and remove what you like. Z undoes. The story island is never changed.');
-  row('Homestead', [['Visit the homestead', () => acts.home(false)], ['Free build', () => acts.home(true)]], 'Shape the land, dig ponds and brooks. Free build opens every pattern. It changes your saved homestead.');
-  row('Character', [['Heal', () => acts.heal(), true]]);
-  row('Go to', [['Village', () => acts.tp(-18.6, 323)], ['Marsh boss', () => acts.tp(372, 340)], ['First camp', () => acts.tp(118, 180)]]);
-  row('Time of day', [['Morning', () => acts.time(9), true], ['Sunset', () => acts.time(18.5), true], ['Night', () => acts.time(23), true]]);
-  window.addEventListener('keydown', (e) => {
-    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.code === 'F9') show(box.hidden);
-  });
-  on('mode:changed', () => { btn.hidden = G.mode !== 'play'; if (G.mode !== 'play') show(false); });
+  function entry(name, hint, point, id) {
+    const row = node('article'), info = node('div'), go = node('button', 'Teleport');
+    info.append(node('strong', name), node('p', hint));
+    go.setAttribute('aria-label', 'Teleport · ' + name);
+    go.onclick = () => {
+      if (!G.sys.travel) return emit('toast', { text: 'Travel is still loading.', kind: 'info' });
+      if (G.sys.net?.inHouse()) return emit('toast', { text: 'Return to the island first.', kind: 'warn' });
+      if (G.sys.travel.pick('at:' + point.x + ',' + point.z) !== 'go') return;
+      if (id) G.sys.quests.trackQuest(id);
+      show(false);
+    };
+    row.append(info, go); box.append(row);
+  }
+  function fill() {
+    const head = node('header', 'Quest log'), close = node('button', 'Close');
+    close.onclick = () => show(false); head.append(close); box.replaceChildren(head);
+    for (const state of ['active', 'available']) {
+      const list = Object.values(QUESTS).filter(q => questState(q.id) === state);
+      if (!list.length) continue;
+      box.append(node('h3', state === 'active' ? 'In progress' : 'New quests'));
+      for (const q of list) {
+        const step = questStep(q.id), giver = NPCS[q.giver], progress = G.quests.active[q.id]?.prog;
+        const pending = step?.objectives.find((o, i) => (progress?.[i] || 0) < objectiveTarget(o));
+        const point = pending && target(pending);
+        if (point || giver) entry(q.name, point ? step.text : step ? step.text + ' · Visit ' + giver.name : 'Speak to ' + giver.name, point || giver, step && q.id);
+      }
+    }
+    box.append(node('h3', 'Field trips'));
+    entry('Village doctor & brewing', 'Ask Dr. Lin for free healing or potions. Brew beside the inn.', { x: -25.5, z: 304.6 });
+    entry('Tung Tung Tung Sahur', 'Count the knocks. Dodge the bat or jump the ring.', {x:-66,z:367});
+    entry('Christ Crane', 'Northhem · Evade the chess king’s cross, then strike the belt.', {x:-886,z:-2860});
+    entry('Nightfall Piper', 'Northhem · Dodge the giant bird’s falling stones.', {x:-794,z:-2860});
+    entry('Ashhorn', 'Southhem · Sidestep the giant ram.', {x:1474,z:1820});
+    entry('Gloomlily', 'Southhem · Strike the flower from behind.', {x:1566,z:1820});
+    entry('The Thirteenth Hour', 'Face Don Din Dondolo west of Dwampville. Dodge on the fourth beat.', { x: -119, z: 300 });
+    entry('The Beastwrit Slate', 'Choose a hunt after completing the first story quest.', HUNT_SLATE);
+    entry('East Road Ambush', 'Look for Zean and the knitting needles.', { x: 126, z: 290 });
+    entry('Meet Mikelex', 'Find the lantern robot at the end of Lamp Lane.', { x: -3, z: 347 });
+    entry('Lamp Lane chickens', 'Collect speckled eggs in the grass beside Angus.', { x: -6, z: 346 });
+    entry('Slime meadow', 'Find a companion south of the village.', { x: -28, z: 384 });
+  }
+  function show(open) {
+    if (open && (G.mode !== 'play' || G.uiHold)) return;
+    if (box.hidden === !open) return;
+    box.hidden = !open; G.uiHold = open; btn.setAttribute('aria-expanded', String(open));
+    if (open) { G.sys.input.exitPointerLock(); fill(); box.scrollTop = 0; }
+    else document.activeElement?.blur();
+  }
+  const farm = node('button','Farm (0)');
+  farm.id = 'farm-open'; farm.hidden = true;
+  farm.onclick = () => { farm.blur(); if (!box.hidden) show(false); if (!G.uiHold) G.sys.wildlife?.journal.toggle(true); };
+  btn.after(farm);
+  btn.onclick = () => { btn.blur(); show(box.hidden); };
+  window.addEventListener('keydown', e => {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+    if (e.code === 'F9' || (!box.hidden && e.code === 'Escape')) {
+      e.preventDefault(); e.stopImmediatePropagation(); show(box.hidden);
+    }
+  }, true);
+  on('mode:changed', () => { farm.hidden = btn.hidden = G.mode !== 'play'; if (btn.hidden) show(false); });
 }

@@ -1762,8 +1762,8 @@ function canSetOut() {
   if (G.combat.inCombat) return no(HUNT_TEXT.cannot.combat);
   const c = HUNT_CAMPS[run.campId];
   if (slice().camps[c.id]) return ok({ reason: '', camp: true });
-  if (G.world.waypoints[c.waypoint]) return ok({ reason: '', camp: false });
-  return no((WAYPOINT_MAP[c.waypoint] ? WAYPOINT_MAP[c.waypoint].name + ': ' : '') + 'that Waydwamp is not lit yet.');
+  if (WAYPOINT_MAP[c.waypoint]) return ok({ reason: '', camp: false });
+  return no('That hunt has no travel destination.');
 }
 function setOut() {
   const can = canSetOut();

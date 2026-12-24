@@ -1,12 +1,11 @@
-// Sebowl's body: one heavy ball of polished glaze, with a band of pale agate all the way round, half-shut eyes set in the band, a
-// mouth as straight as his lanes, three whistling holes in his crown and a gold cap at each end of his axle. Pattern and face turn
-// with the ball; the caps point along his axle, and the shine stays where the light is, as on real glaze.
+// Sebowl rolls with his entire ramen order. The ceramic foot and toppings share
+// the same pivot as the playable miniature, so the broth stays in the bowl.
 // Under the glaze he is molten. Every stage breaks more of the shell, and another gold ring comes loose and flies round him.
 import { spawn } from '../../fx.js';
 import * as epic from '../../epic/index.js';
 import { shell, sap, along, plenty, calm } from '../grown.js';
-import { THREE, part, oval, turned, paint, group, solid, eyes, mouth, shade } from '../clay.js';
-import { ease, clamp01, ground, turnTo } from '../arena.js';
+import { THREE, part, oval, turned, paint, group, solid, eyes, shade } from '../clay.js';
+import { ease, clamp01, ground } from '../arena.js';
 
 export const R0 = 2.5;                                  // metres from his middle to his skin
 const { sin, cos, min, max, abs, PI, hypot, atan2 } = Math;
@@ -15,19 +14,60 @@ const NIGHT = '#33206e', PLUM = '#7a2f9a', ROSE = '#e04f86', CREAM = '#ffe9c4', 
 export const HEAT = [null, ['#ff6fa8', '#ffe6f2'], ['#d25cff', '#ffe9ff'], ['#ffa02e', '#fffbe0']];
 const RINGS = [3.5, 4.35, 5.3], BANG = 3;
 
-/** The glaze: slow swirls of plum and rose in midnight blue, with a gold seam. */
-function glaze() {
-  const g = new THREE.SphereGeometry(R0, 72, 48), p = g.attributes.position, c = new Float32Array(p.count * 3), a = new THREE.Color(NIGHT), b = new THREE.Color(PLUM), d = new THREE.Color(ROSE), q = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i) / R0, y = p.getY(i) / R0, z = p.getZ(i) / R0, w = sin(x * 3.1 + sin(y * 4.2 + z * 2.3) * 1.5 + z * 1.7), v = sin(y * 5 + sin(x * 3.7 - z * 2.9) * 1.4);
-    q.copy(a).lerp(b, clamp01(0.5 + w * 0.7)).lerp(d, clamp01((v * w - 0.35) * 1.9)).toArray(c, i * 3);
+const ceramic = [[0, -2.42], [0.85, -2.42], [1, -2.33], [1.03, -2.12], [1.53, -1.76], [1.98, -1.2], [2.28, -0.25], [2.41, 0.58], [2.37, 0.76], [2.17, 0.72], [2.09, 0.5], [0, 0.46]];
+
+/** Bake all ingredients into a single mesh, including the curls of noodles. */
+function ramen() {
+  const food = [
+    oval('#c3491f', 0, 0.66, 0, 2.23, 0.19, 2.23),
+    oval('#ec8a24', 0, 0.81, 0, 1.74, 0.34, 1.52),
+    // Half an egg standing upright, yolk facing the diner.
+    oval('#fff9da', -0.94, 1.29, 0.03, 0.68, 0.89, 0.33, { rz: 0.41 }),
+    oval('#ff9415', -0.88, 1.2, 0.32, 0.43, 0.44, 0.15),
+    oval('#ffdb67', -1.04, 1.38, 0.45, 0.12, 0.08, 0.04),
+  ];
+  for (let i = 0; i < 3; i++) {
+    food.push(part(new THREE.BoxGeometry(0.83, 1.46, 0.11), i === 1 ? '#215747' : '#123638',
+      { x: -1.18 + i * 0.67, y: 1.17, z: -1.04, rz: 0.44 - i * 0.27, rx: -0.28 }));
   }
-  g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
+  for (const side of [-1, 1]) {
+    const angle = -0.53 + side * 0.11;
+    food.push(part(new THREE.CylinderGeometry(0.096, 0.05, 2.24, 10), '#912322', { x: 1 + side * 0.19, y: 1.46, z: -0.45, rz: angle }),
+      part(new THREE.CylinderGeometry(0.1, 0.1, 0.13, 10), GOLD, { x: 1 + side * 0.19 - sin(angle) * 0.89, y: 1.46 + cos(angle) * 0.89, z: -0.45, rz: angle }));
+  }
+  for (let i = 0; i < 8; i++) {
+    const points = [];
+    for (let j = 0; j <= 18; j++) {
+      const a = j * PI / 9, r = 1.82 - i * 0.17 + 0.1 * sin(a * 5 + i);
+      points.push(new THREE.Vector3(cos(a) * r, 0.87 + i * 0.087 + 0.12 * sin(6 * a + i), sin(a) * r * 0.82 + 0.19));
+    }
+    food.push(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 54, 0.105, 6), i % 2 ? '#ffce53' : '#ffed93'));
+  }
+  for (let i = 0; i < 11; i++) {
+    const a = i * 2.4, r = 0.76 + i % 4 * 0.31;
+    food.push(part(new THREE.TorusGeometry(0.135, 0.055, 5, 10), i % 2 ? '#73c733' : '#bcf668',
+      { x: cos(a) * r, y: 1.79 - 0.42 * r, z: sin(a) * r * 0.82 + 0.19, rx: 1.1 + 0.45 * cos(a), ry: a * 0.19 }));
+  }
+  return food;
 }
 export function build(scene) {
   const root = new THREE.Group(), body = group(root), spin = group(body), skin = paint('#ff9ad0'), face = paint(); root.name = 'Sebowl';
-  solid(spin, skin, [glaze()], 0); solid(spin, skin, [part(new THREE.SphereGeometry(R0 * 0.985, 32, 20), NIGHT)], 0.1);      // the ink line needs fewer corners than the pattern
-  const molten = shell(54, (x, y, z) => z > 0.35 && y < 0.65 && y > -0.75, {}), core = new THREE.Mesh(new THREE.SphereGeometry(R0 + 0.035, 48, 32), molten); core.renderOrder = 1; spin.add(core);
+  const stripe = (r, y, w, color) => part(new THREE.TorusGeometry(r, w, 8, 48), color, { y, rx: PI / 2 });
+  const bowl = part(turned(ceramic, 48), NIGHT);
+  const { position, color } = bowl.attributes, band = new THREE.Color(CREAM);
+  for (let i = 0; i < position.count; i++) {
+    const y = position.getY(i);
+    if (y >= -0.83 && y <= 0.42) color.setXYZ(i, band.r, band.g, band.b);
+  }
+  solid(spin, skin, [
+    bowl, stripe(2.33, 0.68, 0.135, ROSE),
+    stripe(2.4, 0.5, 0.048, GOLD), stripe(1.78, -1.49, 0.075, TEAL), stripe(1, -2.36, 0.065, GOLD),
+  ], 0.06);
+  solid(spin, face, ramen(), 0);
+  // Lathe U starts at the face. Protect that seam when the ceramic cracks.
+  const molten = shell(54, (x, y) => x < -0.35 && y < 0.65 && y > -0.75, {});
+  const core = new THREE.Mesh(turned(ceramic, 48).scale(1.012, 1.012, 1.012), molten);
+  core.visible = false; core.renderOrder = 1; spin.add(core);
   // his rings: gold, with a groove of light and eight studs, so that one sees them turn
   const hoop = group(root), rings = RINGS.map((r, i) => {
     const g = group(hoop), stud = turned([[0.2, 0], [0.24, 0.12], [0.1, 0.34], [0, 0.62]], 8), n = 6 + i * 2, l = [part(new THREE.TorusGeometry(r, 0.15, 6, 72), GOLD)], light = sap({ dim: '#7a3b2a', waves: 3 });
@@ -36,27 +76,18 @@ export function build(scene) {
   });
   // pieces of his shell: they float round him at the last, and fly when he bursts
   const flake = part(new THREE.IcosahedronGeometry(0.42, 0), '#ffffff', { sx: 1.1, sy: 0.32, sz: 0.8 }), bits = new THREE.InstancedMesh(flake, paint(), 40), tone = new THREE.Color(); for (let i = 0; i < 40; i++) bits.setColorAt(i, tone.set([NIGHT, PLUM, ROSE, CREAM][i % 4])); bits.frustumCulled = false; bits.visible = false; scene.add(bits);
-  const holes = []; for (let i = 0; i < 3; i++) { const a = i * PI * 2 / 3 + PI, t = 0.3, x = sin(a) * sin(t), z = cos(a) * sin(t), y = cos(t), turn = { rx: t * cos(a), rz: -t * sin(a) }; holes.push(oval(GOLD, x * R0 * 0.985, y * R0 * 0.985, z * R0 * 0.985, 0.42, 0.1, 0.42, turn), oval('#160d33', x * R0, y * R0, z * R0, 0.31, 0.1, 0.31, turn)); }
-  solid(spin, face, holes, 0);
-  const belt = (t0, t1, c, out) => part(new THREE.SphereGeometry(R0 + out, 64, 6, 0, PI * 2, t0, t1 - t0), c), line = (t, c, w) => part(new THREE.TorusGeometry(sin(t) * R0, w, 6, 64), c, { rx: PI / 2, y: cos(t) * R0 });
-  solid(spin, face, [belt(1.02, 1.74, CREAM, 0.02), belt(1.86, 1.95, TEAL, 0.015), belt(0.82, 0.9, TEAL, 0.015), line(1.02, GOLD, 0.06), line(1.74, GOLD, 0.06)], 0);
-  const front = group(spin), on = (x, y) => Math.sqrt(R0 * R0 - x * x - y * y) - 0.02;
-  const look = eyes(front, face, { x: 0.72, y: 0.36, z: on(0.72, 0.36), r: 0.4, tall: 1.25, turn: 0.3, brow: PLUM, deep: 0.4, heavy: 0.55 });
-  const lips = group(front, 0, -1.12, on(0, 1.12)), shut = group(lips), wide = group(lips); lips.rotation.x = 0.46;
+  const front = group(spin);
+  const look = eyes(front, face, { x: 0.72, y: -0.23, z: 2.195, r: 0.37, tall: 1.23, turn: 0.32, brow: PLUM, deep: 0.46, heavy: 0.55 });
+  const lips = group(front, 0, -1.11, 2.065), shut = group(lips), wide = group(lips); lips.rotation.x = 0.49;
   solid(shut, face, [oval(CREAM, 0, 0, -0.06, 0.95, 0.07, 0.12), oval(CREAM, -0.93, 0.0, -0.17, 0.09, 0.17, 0.1), oval(CREAM, 0.93, 0.0, -0.17, 0.09, 0.17, 0.1)], 0);
   solid(wide, face, [oval(CREAM, 0, 0, -0.08, 0.66, 0.4, 0.12), oval('#1a1038', 0, 0, 0, 0.56, 0.31, 0.12)], 0);
   const say = (open, up) => { wide.visible = open > 0.08; shut.visible = !wide.visible; wide.scale.setScalar(max(0.2, open)); shut.rotation.z = up < 0.6 ? 0.06 : 0; };
-  const caps = group(body); for (const s of [-1, 1]) { const g = group(caps, s * (R0 - 0.16), 0, 0); g.rotation.z = -s * PI / 2; solid(g, skin, [part(turned([[0.92, 0], [0.9, 0.16], [0.6, 0.3], [0.5, 0.46], [0.36, 0.72], [0, 0.8]], 26), GOLD), part(new THREE.TorusGeometry(0.62, 0.07, 6, 28), NIGHT, { rx: PI / 2, y: 0.3 })], 0.05); }
-  // the shine does not turn with him
-  const shineMat = new THREE.MeshBasicMaterial({ color: '#fff6ff', transparent: true, opacity: 0.8, depthWrite: false }), shine = group(body);
-  solid(shine, shineMat, [oval('#ffffff', -1.0, 1.72, 1.45, 0.56, 0.3, 0.1, { rx: -0.8, ry: -0.5, rz: 0.4 }), oval('#ffffff', -1.68, 1.12, 1.4, 0.17, 0.2, 0.07, { rx: -0.45, ry: -0.8 })], 0);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(R0 * 0.86, 0.07, 6, 30, PI * 0.62), new THREE.MeshBasicMaterial({ color: '#ffb8e4', transparent: true, opacity: 0.45, depthWrite: false })); rim.position.set(0.15, -0.25, 1.02); rim.rotation.z = -PI * 0.72; shine.add(rim);
-  // three stars that go round when he is dizzy
+  // four stars that go round when he is dizzy
   const stars = group(root), sm = new THREE.MeshBasicMaterial({ color: '#ffe26a' }); for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), sm); m.position.set(cos(i * PI / 2) * 1.9, 0, sin(i * PI / 2) * 1.9); stars.add(m); }
   // the small balls he sends out
   const small = new THREE.SphereGeometry(0.62, 18, 12), marbles = [ROSE, GOLD, '#46b9c9'].map((c) => { const g = new THREE.Group(); solid(g, skin, [part(small, c), oval(CREAM, 0, 0.36, 0.42, 0.2, 0.14, 0.1, { rx: -0.7 }), oval(NIGHT, 0, -0.4, 0.35, 0.3, 0.2, 0.2)], 0.04); g.visible = false; scene.add(g); return g; });
   scene.add(root);
-  return { molten, rings, hoop, bits, core, ringT: 0, fast: 0, heat: 0.3, wide: 0, gone: 0, root, body, spin, skin, look, say, shine, caps, stars, marbles, shadow: shade(root, R0 * 0.86), hop: 0, sq: 1, sv: 0, capYaw: 0, hf: 0, open: 1, cross: 0, px: 0, pz: 0, has: false, up: 1, puffT: 0, crack: 0 };
+  return { molten, rings, hoop, bits, core, ringT: 0, fast: 0, heat: 0.3, wide: 0, gone: 0, root, body, spin, skin, look, say, stars, marbles, shadow: shade(root, R0 * 0.86), hop: 0, sq: 1, sv: 0, hf: 0, open: 1, cross: 0, px: 0, pz: 0, has: false, up: 1, puffT: 0, crack: 0 };
 }
 
 const _c = new THREE.Color(), _z = new THREE.Vector3(0, 0, 1), _o = new THREE.Object3D(), _ax = new THREE.Vector3(), _q = new THREE.Quaternion(), _level = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -89,7 +120,7 @@ export function pose(R, B, e, dt) {
     if (t > 3.5) { nod = -0.12; want = 1 - 0.16 * max(0, 1 - (t - 3.5) * 4); }
   } else if (ph === 'grow') { cross = 1; talk = t > 0.8 ? 1 : 0; want = t < 0.8 ? 1 - 0.2 * ease(t / 0.7) + 0.03 * sin(t * 60) : 1.06 + 0.05 * sin(t * 26); nod = t < 0.8 ? 0.25 : -0.35; hop = t > 0.8 ? 2.2 * sin(clamp01((t - 0.8) / 1.7) * PI) : 0; }
   else if (ph === 'dead') {
-    // he rocks, he shakes, the light comes through everywhere; and then he bursts, and a small and very clean ball is left
+    // he rocks, he shakes, the light comes through everywhere; and then he bursts, and a tiny bowl of ramen is left
     const small = t > BANG; cross = 0; worry = small ? 0 : 1; dizzy = !small ? 1 : 0; open = small ? 1.15 : 1.2; talk = small ? (t < 4.6 ? 0.6 : 0) : 0.7; up = small ? 1.4 : 0.4; want = small ? 1 + 0.12 * sin(t * 9) : 1 + 0.02 * t * sin(t * 47); if (small) hop = abs(sin((t - BANG) * 3.4)) * 1.3 * max(0.25, 1 - (t - BANG) * 0.16);
   }
   else if (idle) {
@@ -114,7 +145,6 @@ export function pose(R, B, e, dt) {
   // before he goes he draws back, like an arm before a throw
   const back = m && t < H + 0.12 && (m === 'roll' || m === 'curve' || m === 'rush' || m === 'final') ? 1.1 * ease(t / (H * 0.7)) * (1 - ease((t - H + 0.06) / 0.18)) : 0; R.draw = damp(R.draw || 0, back, 30, dt);
   R.root.position.set(B.x - sin(B.yaw) * R.draw, e.y, B.z - cos(B.yaw) * R.draw); R.body.position.y = R0 * R.sq + hop; R.body.scale.set(w, R.sq, w); R.hop = hop;
-  R.capYaw = turnTo(R.capYaw, idle && B.look && hypot(B.look.x - B.x, B.look.z - B.z) < 36 ? atan2(B.look.x - B.x, B.look.z - B.z) : m === 'twirl' && t > H ? B.yaw + (t - H) * 24 : B.yaw, m === 'twirl' ? 9 : 9 * dt); R.caps.rotation.set(0, R.capYaw, tilt, 'YXZ');
   R.shadow.position.y = 0.05; R.shadow.scale.setScalar(R0 * 0.86 * (1 - min(0.5, hop * 0.07)));
   R.stars.visible = dizzy > 0; R.stars.position.y = R0 * 2 + 0.9; R.stars.rotation.y = c * 3.4;
   R.open = damp(R.open, open, 14, dt); R.cross = damp(R.cross, cross, 10, dt); R.look(R.open * (c % 3.7 < 0.12 ? 0.1 : 1), R.cross, worry); R.say(talk, up);

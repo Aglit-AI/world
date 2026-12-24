@@ -17,22 +17,14 @@ export function addressKey(ip) {
 }
 const seatsFrom = (room, key) => { let n = 0; for (const p of room.seated()) if (addressKey(p.ip) === key) n++; return n; };
 
-/**
- * The shared world this address should come into: the fullest one that still has a seat, so people meet,
- * never one that has turned it away or already holds PER_WORLD of its seats. null when every world is full for it.
- */
-export function pickWorld(rooms, ip, now) {
-  const key = addressKey(ip), local = loop(ip);
-  let best = null, bestN = -1;
-  for (const room of rooms.values()) {
-    if (!room.world || room.shut || room.barredNow(ip, now)) continue;
-    const n = room.players.filter(Boolean).length;
-    if (n >= room.players.length) continue;                // freeSlot would push out a long-hidden tab: only a join by code does that
-    if (!local && seatsFrom(room, key) >= PER_WORLD) continue;
-    if (n > bestN || (n === bestN && room.t0 < best.t0)) { best = room; bestN = n; }
-  }
-  return best;
+// Numbers identify the public channels. A string, even "1", is an exact, case-sensitive invitation.
+export const PUBLIC_CHANNELS = 50;
+export function readChannel(value = 1) {
+  if (Number.isInteger(value)) return value >= 1 && value <= PUBLIC_CHANNELS ? value : null;
+  if (typeof value !== 'string' || value.length > 64) return null;
+  return /^(?:[A-Za-z0-9]{1,64}|[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})$/.test(value) ? value : null;
 }
+export const atWorldLimit = (room, ip) => !loop(ip) && seatsFrom(room, addressKey(ip)) >= PER_WORLD;
 
 /** Names are shown to strangers: letters, digits, spaces and a few marks, nothing that reads as a way to reach somebody. */
 // Keep #TRAV fixed. Leave space for the counter even for a full-length guest name.
@@ -54,7 +46,7 @@ export function safeName(name) {
 /**
  * Enough distinct people in the world asked for this player to go: half of the others who are here, and never fewer than two.
  * People are counted by address, not by seat: one address may hold PER_WORLD seats, and four tabs are still one voter.
- * Seats on the player's own address never count. Loopback seats each count alone, as in pickWorld (a local proxy hides who is behind it).
+ * Seats on the player's own address never count. Loopback seats each count alone, as in atWorldLimit (a local proxy hides who is behind it).
  * IPv6 voters count by their wider network (addr.mjs netKey), since one visitor can hold many /64s, and a vote counts only from
  * somebody who has been seated for seatedMs: a row of connections opened to vote somebody out is not a row of people.
  */

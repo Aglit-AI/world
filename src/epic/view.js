@@ -16,9 +16,32 @@ export function back(key, m) { K.back.set(key, { m, t: K.t }); }
 
 /** Shows a place once: from {x,y,z}, look at {x,y,z}, for dur seconds; to and lookTo: where it glides meanwhile. The hero keeps his freedom:
  *  a blow, a hurt or an attack ends it. */
-export function shot({ from, to, look, lookTo, dur = 3.4, ease = 0.7 }) { if (shakes() === 0 || G.mode !== 'play') return false; K.shot = { from, to: to || from, look, lookTo: lookTo || look, dur, ease, t: 0, out: 0 }; document.body.classList.add('epic-shot'); return true; }
+const reduced = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+function steering(i) {
+  return i && (i.attack || i.attackHeld || i.dash || i.jump || i.skill || i.ult || i.lockOn || i.cancel ||
+    i.zoom || Math.abs(i.lookX) + Math.abs(i.lookY) > 0.001 || Math.abs(i.moveX) + Math.abs(i.moveZ) > 0.16);
+}
+export function shot({ from, to, look, lookTo, dur = 3.4, ease = 0.7, phase = false }) {
+  if (!shakes() || reduced?.matches || G.mode !== 'play' || steering(G.intent) || G.player.lockOn) return false;
+  K.shot = { from, to: to || from, look, lookTo: lookTo || look, dur, ease, t: 0, out: null };
+  // Keep the live controls and combat warnings visible through multiplayer and phase changes.
+  document.body.classList.toggle('epic-shot', !phase && !live());
+  return true;
+}
+export function phaseShot(options) {
+  const dur = Math.min(options.dur, live() ? 1.05 : 1.48);
+  return shot({ ...options, dur, ease: Math.min(0.34, dur * 0.4), phase: true });
+}
 export const showing = () => !!K.shot;
-function endShot() { if (K.shot && !K.shot.out) { K.shot.out = K.shot.t; document.body.classList.remove('epic-shot'); } }
+function endShot(interrupt = true) {
+  const s = K.shot;
+  if (!s || s.out !== null) return;
+  // Return from the actual blend reached, even when the player turns during the first frame.
+  s.out = s.t;
+  s.weight = smooth(s.t / s.ease);
+  s.returnTime = interrupt ? 0.14 : s.ease;
+  document.body.classList.remove('epic-shot');
+}
 
 function dom() {
   if (K.dom) return K.dom; const root = document.getElementById('ui-root'); if (!root) return null;
@@ -45,7 +68,7 @@ export function card(name, title = '', { color = '#ffe9c0', dur = 3.6 } = {}) {
 }
 
 export function build() {
-  on('hero:hurt', endShot); on('mode:changed', () => { if (G.mode !== 'play') endShot(); }); on('player:teleport', () => { K.shot = null; document.body.classList.remove('epic-shot'); });
+  on('hero:hurt', () => endShot()); on('mode:changed', () => { if (G.mode !== 'play') endShot(); }); on('player:teleport', () => { K.shot = null; document.body.classList.remove('epic-shot'); });
 }
 /** After the game's own camera. */
 export function step(dt, camera) {
@@ -60,10 +83,13 @@ export function step(dt, camera) {
   if (K.room > 0) { camera.getWorldDirection(dir); at.copy(camera.position).addScaledVector(dir, -K.room); const g = Math.max(heightAt(at.x, at.z), 0) + 0.5; if (at.y > g) { camera.position.copy(at); moved = true; } }
   if (K.y) { camera.position.y += K.y; moved = true; }
   if (s) {
-    s.t += dt; if (i && s.t > 0.6 && (i.attack || i.dash || i.jump || i.skill)) endShot(); if (!s.out && s.t >= s.dur) endShot();
-    const k = s.out ? 1 - smooth((s.t - s.out) / s.ease) : smooth(s.t / s.ease); if (s.out && k <= 0) K.shot = null;
+    if (steering(i) || G.player.lockOn || G.mode !== 'play' || !shakes() || reduced?.matches) endShot();
+    s.t += dt;
+    if (s.t >= s.dur) endShot(false);
+    const k = s.out !== null ? s.weight * (1 - smooth((s.t - s.out) / s.returnTime)) : smooth(s.t / s.ease);
+    if (s.out !== null && k <= 0) K.shot = null;
     else {
-      const q = smooth(s.t / s.dur); camera.getWorldDirection(dir); b.copy(camera.position).addScaledVector(dir, 12);
+      const q = smooth((s.out ?? s.t) / s.dur); camera.getWorldDirection(dir); b.copy(camera.position).addScaledVector(dir, 12);
       a.set(s.from.x + (s.to.x - s.from.x) * q, s.from.y + (s.to.y - s.from.y) * q, s.from.z + (s.to.z - s.from.z) * q); a.y = Math.max(a.y, heightAt(a.x, a.z) + 0.6); camera.position.lerp(a, k); if (K.y) camera.position.y += K.y;
       at.set(s.look.x + (s.lookTo.x - s.look.x) * q, s.look.y + (s.lookTo.y - s.look.y) * q, s.look.z + (s.lookTo.z - s.look.z) * q); camera.lookAt(b.lerp(at, k)); moved = true;
     }

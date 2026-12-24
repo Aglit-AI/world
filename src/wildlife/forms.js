@@ -139,6 +139,23 @@ export function eyes(o) {
   for (const side of [1, -1]) {
     const line = (x) => lidY - (x * x) / (r * r) * tall * 0.34 + x * side * (o.slant || 0), put = (l) => move(l, { x: side * o.x, y: o.y, z: o.z, ry: side * (o.yaw || 0), rx: -(o.pitch || 0) });
     const L = (rx, ry, s, k, c, f) => lens(rx, ry, s, k * e, B, R, c, f), ix = -side * r * (o.cross === undefined ? 0.1 : o.cross);
+    shut.push(...put([...L(r * 1.2, tall * 1.17, [0, 0], 10, o.lid), ...keep(L(r * 1.22, tall * 1.2, [0, 0], 12, dark), (x, y) => tall * 0.09 - Math.abs(y + tall * 0.42 - (x * x) / (r * r) * tall * 0.38))]));
+    // Reuse the pet slime's bead, wide and star expressions on round-eyed animals.
+    // Keep sleepy lids and slit pupils on the animals whose look depends on them.
+    if (!o.slit && o.open >= 0.86) {
+      const wide = o.open >= 0.94, w = r * (wide ? 1.12 : 1), h = Math.min(tall * 1.05, w * (wide ? 1.1 : 1.17));
+      const bead = L(w, h, [0, 0], 1, '#30182b');
+      if (o.open >= 0.97) {
+        // A tiny gold four-point star for the most excitable faces.
+        bead.push(...L(w * 0.49, h * 0.18, [0, 0], 4, '#ffe28a'),
+          ...L(w * 0.18, h * 0.55, [0, 0], 5, '#ffe28a'));
+      } else {
+        bead.push(...L(w * 0.31, h * 0.28, [-w * 0.25, h * 0.31], 4, '#fff7f0'));
+        if (wide) bead.push(...L(w * 0.15, h * 0.14, [w * 0.33, -h * 0.39], 4, '#fff7f0'));
+      }
+      open.push(...put(bead));
+      continue;
+    }
     const under = (l) => keep(l, (x, y) => line(x) - y);
     let iris = L(r * 0.7, tall * 0.76, [ix, -tall * 0.04], 3, o.iris);
     iris = mark(iris, (x, y) => -y - tall * 0.12 - ((x - ix) ** 2) / r * 0.35, o.glow || o.iris);
@@ -149,7 +166,6 @@ export function eyes(o) {
       ...keep(L(r * 1.2, tall * 1.17, [0, 0], 7, o.lid), (x, y) => y - line(x) - tall * 0.05),
       ...keep(L(r * 1.24, tall * 1.2, [0, 0], 8, dark), (x, y) => Math.min(y - line(x) + tall * 0.07, line(x) + tall * (0.13 + 0.1 * Math.abs(x) / r) - y)),
     ]));
-    shut.push(...put([...L(r * 1.2, tall * 1.17, [0, 0], 10, o.lid), ...keep(L(r * 1.22, tall * 1.2, [0, 0], 12, dark), (x, y) => tall * 0.09 - Math.abs(y + tall * 0.42 - (x * x) / (r * r) * tall * 0.38))]));
   }
   return { open, shut };
 }

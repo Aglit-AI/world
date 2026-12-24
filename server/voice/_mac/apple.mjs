@@ -50,7 +50,7 @@ export function apple({ helper = null, cache = CACHE, log = () => {} } = {}) {
       let buf = '';
       const gone = (reason) => { if (child !== c) return; child = null; clearTimeout(slow); clearTimeout(stuck); ending = 0; if (state !== 'off') { diedAt.push(Date.now()); set('off', reason); } finish('error', reason); ready(); };
       const slow = setTimeout(() => { set('off', 'the helper did not answer'); c.kill(); }, 60000);
-      c.on('error', (err) => gone(err.code === 'ENOENT' ? 'the helper is missing' : 'the helper could not start')); c.on('exit', () => gone('the helper stopped')); c.stdin.on('error', () => {});
+      c.on('error', (err) => gone(err.code === 'ENOENT' ? 'the helper is missing' : 'the helper could not start')); c.on('exit', (code) => gone('the helper stopped' + (code ? ' (exit ' + code + ')' : ''))); c.stdin.on('error', () => {});
       c.stdout.setEncoding('utf8');
       c.stdout.on('data', (d) => {
         buf += d; if (buf.length > 65536) { c.kill(); return; }
@@ -64,7 +64,14 @@ export function apple({ helper = null, cache = CACHE, log = () => {} } = {}) {
       });
     });
   }
-  const wake = () => { if (state === 'off' && !closed && !starting && !child && Date.now() > againAt) starting = start().finally(() => { starting = null; }); return starting; };
+  function wake() {
+    if (state !== 'off' || closed || starting || child || Date.now() <= againAt) return starting;
+    starting = start().catch((err) => {
+      againAt = Date.now() + 60000;
+      set('off', err.code === 'ERR_ACCESS_DENIED' ? 'this server cannot run the helper' : 'the helper could not start');
+    }).finally(() => { starting = null; });
+    return starting;
+  }
 
   return {
     status() { wake(); return { live: state === 'ready', why: state === 'ready' ? '' : state === 'starting' ? 'starting' : why }; },

@@ -88,6 +88,7 @@ function canPress() {
 export function press() {
   if (!canPress()) return false;
   const t = now(), d = S.debt;
+  if (t < S.restUntil) return false;
   if (d && t - d.t <= windows().late + far(d.enemy) && d.id === activeHeroId()) {      // a breath too late: it still counts, as a good one
     const h = G.party.heroes[d.id];
     S.debt = null;
@@ -99,7 +100,6 @@ export function press() {
     }
   }
   if (t - S.hitT < 0.3) stats.late++;
-  if (t < S.restUntil) return false;                   // resting after a press that met nothing: short, never long
   if (!S.spent) return false;                          // the last press is still up
   stats.press++;
   S.pressT = t; S.spent = false;
@@ -151,6 +151,7 @@ export function defend(enemy, kind, shape, proj) {
   if (armedForParry() && !S.spent && t <= S.readyUntil + far(enemy) - windows().parry * trait().window * (1 - tight(enemy))) {
     if (ans === 'parry') {
       S.spent = true;
+      if (proj) proj._parried = true;
       parried(enemy, k, t - S.pressT <= windows().perfect * trait().window + 1 / 60, proj);
       // the rest of the same swing passes harmlessly, and so does the rest of a whole spin
       const a = enemy && enemy._atk, rest = k === 'spin' && a && enemy.state === 'active' ? Math.min(1.6, Math.max(0, (enemy._actDur || a.active || 0) - (enemy.stateT || 0))) : 0;
@@ -159,6 +160,7 @@ export function defend(enemy, kind, shape, proj) {
       return true;
     }
     stats.wrongKind++;
+    missGuard(t);
     look.wrongKind(enemy, ans); hud.wrong(ans);
   }
   if (combo.safe()) return true;                         // while the hero answers, nobody else's blow lands
@@ -339,18 +341,25 @@ export const state = () => ({ canParry: armedForParry(), ready: armedForParry() 
   parry: windows().parry * trait().window, tight, resting: now() < S.restUntil, answering: combo.safe(), again: again() });
 
 // ---- frame --------------------------------------------------------------------------------------------------------------------------
+function missGuard(t) {
+  if (S.spent) return;
+  S.spent = true; S.missT = t; S.debt = null; stats.miss++;
+  S.restUntil = t + windows().miss;
+  if (G.combat.inCombat) {
+    S.restUntil += 1.25;
+    S.openUntil = -1e9; S.owed = null; S.row = stats.row = 0;
+    G.player.stamina = Math.max(0, G.player.stamina - TUNE.missStamina);
+    emit('toast', {text:'Guard broken · +50% monster damage for 1.25s',kind:'warn'});
+  }
+  look.miss();
+}
+// Monsters can punish an exposed player. Keep player duels and environmental damage unchanged.
+const exposed = () => now() < S.restUntil && now() - S.missT < 1.25 && S.restUntil - S.missT >= 1.25;
 export function update(dt) {
   const t = now();
   if (!armedForParry() && (!S.spent || S.debt)) lowerGuard();
   pollPad();
-  // a press that ran out without meeting a blow: a short rest and a sip of stamina
-  if (!S.spent && t > S.readyUntil + 0.05) {
-    S.spent = true; S.missT = t; stats.miss++;
-    S.restUntil = t + windows().miss;
-    const p = G.player;
-    if (p && p.stamina !== undefined && G.combat.inCombat) p.stamina = Math.max(0, p.stamina - TUNE.missStamina);
-    look.miss();
-  }
+  if (!S.spent && t > S.readyUntil + 0.05) missGuard(t);
   if (S.debt && t - S.debt.t > 0.3) S.debt = null;
   if (S.owed && t >= S.owed.at) { const q = S.owed; S.owed = null; if (up(q.foe)) open(q.foe, q.perfect); }
   const press = !!(G.intent && G.intent.attack);
@@ -377,7 +386,7 @@ export function init(ctx) {
   if (st.flashes === undefined) st.flashes = 'full';
   G.sys.defence = api;
   look.init(ctx); tally.init(ctx && ctx.uiRoot); lesson.init(ctx, api);
-  on('game:start', lowerGuard); on('party:switch', lowerGuard);
+  on('game:start', () => { lowerGuard(); S.restUntil = S.missT = -1e9; }); on('party:switch', lowerGuard);
   on('equip:changed', (e) => { if (!e?.heroId || e.heroId === activeHeroId()) lowerGuard(); });
   on('game:start', combo.reset); on('player:teleport', combo.reset);
   window.addEventListener('keydown', onKey);
@@ -387,4 +396,15 @@ export function init(ctx) {
   on('enemy:despawn', (e) => { if (e && e.enemy) guards.delete(e.enemy); });
   on('net:parry', heard);
 }
-const api = { armedForParry, press, defend, cue, cancelCue, lift, setTrait, state, stats, threats, windows, update, guarding, lesson, answer: combo.info };
+// Only deliberate, fresh inputs count for the Creator's marked finishers.
+function lastStand(enemy) {
+  const t=now();
+  if (armedForParry() && !S.spent && t<=S.readyUntil && t-S.pressT<=.115) {
+    S.spent=true; parried(enemy,'melee',true); return true;
+  }
+  if (!S.dashUsed && G.player.iframeT>0 && t-S.dashT<=.14) {
+    S.dashUsed=true; perfectDodge(enemy,'melee'); return true;
+  }
+  return false;
+}
+const api = { lastStand, exposed, armedForParry, press, defend, cue, cancelCue, lift, setTrait, state, stats, threats, windows, update, guarding, lesson, answer: combo.info };

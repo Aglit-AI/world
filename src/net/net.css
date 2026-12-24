@@ -63,3 +63,4 @@ html:not(.tc-on) #net.chatting .net-log { left: 50%; transform: translateX(-50%)
   html.tc-on #net.chatting .net-log { top: calc(var(--tc-st) + 168px); }
   html:not(.tc-on) #net.chatting .net-log { bottom: calc(8.5em + 100px); }
 }
+.net-card.net-party { top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 20; text-align: center; width: min(24em, calc(100vw - 24px)); overflow-wrap: anywhere; }

@@ -35,7 +35,7 @@ export const WINDOWS = {
 export const BEATS = [0.6, 0.3];
 
 export const TUNE = {
-  missStamina: 4,        // a press that met nothing costs a sip of stamina
+  missStamina: 22,       // combat misses leave enough room for a retreat
   leap: 0.62,            // seconds after a take-off in which a wave along the ground passes below the hero
   opening: 2.0,          // seconds the counter stays open after a parry or a perfect dodge
   chainFade: 9,          // seconds without a parry or perfect dodge before the run of them is forgotten

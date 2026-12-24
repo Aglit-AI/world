@@ -127,8 +127,11 @@ export function addFoes(SAY) {
       const one = base[F.id], R = limits[F.id];
       const d = Math.floor(spend(p, 'hit:' + F.id, Math.min(m.d, Math.ceil(one * R.BLOW)), one * R.RATE, one * R.STORE, now));
       helped(F, p, now); resize(F, now);
-      F.hp -= Math.min(d, F.hp);
-      tellAll(room, F, { t: 'wb', k: 'hp', f: F.id, hp: F.hp, max: F.max, by: p.slot, d, w: m.w ? 1 : 0 });
+      // Several clients can hit before the lead publishes the transformation.
+      const floor = F.id === 'mon_creatorlucas' && !F.act?.[6] ? Math.floor(F.max * 0.65) : 0;
+      const dealt = Math.min(d, Math.max(0, F.hp - floor));
+      F.hp -= dealt;
+      tellAll(room, F, { t: 'wb', k: 'hp', f: F.id, hp: F.hp, max: F.max, by: p.slot, d: dealt, w: m.w ? 1 : 0 });
       if (F.hp <= F.max * FOES[F.id].floor) fall(room, F, now);
       return undefined;
     }

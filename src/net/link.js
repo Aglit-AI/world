@@ -2,6 +2,7 @@
 // Aglit World — net/link.js
 // One seat in one room: the socket, the greeting, reconnecting to the same seat, the room clock. No game code in here.
 // =============================================================================
+import { guestProof } from './guest.js';
 import { PROTOCOL, NET, decodeSnapshot } from './protocol.js';
 import { createPace } from './play.js';
 
@@ -27,7 +28,11 @@ export function createLink(on) {
     /** Room clock, in ms, as the snapshots count it. */
     now() { return performance.now() + offset; },
     /** The moment on the room clock that is on screen: a little in the past, so that there is always something to show. */
-    view() { return pace.view(link.now(), performance.now()); },
+    frameTime: 0, localTime: 0,
+    beginFrame() {
+      link.localTime = performance.now();
+      link.frameTime = pace.view(link.localTime + offset, link.localTime);
+    },
     get delay() { return pace.delay; },
     /** How long a message has been under way, about. */
     get trip() { return trips.length ? Math.min(...trips) / 2 : 0; },
@@ -59,7 +64,13 @@ export function createLink(on) {
     try { w = new WebSocket(socketUrl()); } catch { over('This page cannot reach a game server.'); return; }
     ws = w; w.binaryType = 'arraybuffer';
     const slow = setTimeout(() => { if (ws === w && link.status !== 'on') { shut(3002); ended(1006); } }, 9000);
-    w.onopen = () => { quiet = false; w.send(JSON.stringify({ v: PROTOCOL, ...hello, ...(hello.t === 'back' ? { r: paid } : {}) })); };
+    let sent = false, fallback;
+    const greet = proof => {
+      if (sent || ws !== w || w.readyState !== 1) return;
+      sent = true; clearTimeout(fallback);
+      w.send(JSON.stringify({ v:PROTOCOL, ...hello, proof, ...(hello.t === 'back' ? { r: paid } : {}) }));
+    };
+    w.onopen = () => { quiet = false; fallback = setTimeout(greet, 1800); };
     w.onerror = () => {};
     w.onclose = (e) => { clearTimeout(slow); if (ws === w) { ws = null; ended(e.code); } };
     w.onmessage = (e) => {
@@ -67,10 +78,11 @@ export function createLink(on) {
       heardAt = performance.now();
       if (typeof e.data !== 'string') { const s = decodeSnapshot(e.data); if (s) { clock(s.time, 0); pace.note(link.now() - s.time, heardAt); on.snapshot(s); } return; }
       let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.t === 'challenge') { if (!sent) guestProof(m.nonce).then(greet); return; }
       if (m.t === 'welcome') {
         clearTimeout(slow);
         if (hello.t !== 'back') paid = 0;
-        seat = { room: m.room, seat: m.seat }; writeSeat({ ...seat, paid });
+        seat = { room: m.room, seat: m.seat, channel: m.channel }; writeSeat({ ...seat, paid });
         hello = { t: 'back', room: m.room, seat: m.seat };
         link.room = m.room; link.you = m.you; link.lock = !!m.lock; link.shut = !!m.shut; tries = 0; lostAt = 0;
         haveOffset = exact = false; trips = []; pace.reset(); clock(m.now, 0);

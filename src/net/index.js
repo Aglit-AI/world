@@ -3,6 +3,7 @@
 // Playing together: ties the connection (link.js), the other heroes (heroes.js), the shared monsters (mobs.js) and the panel (panel.js)
 // to the running game. main.js loads this file on its own and wraps every call: if anything here fails, the game goes on alone.
 // =============================================================================
+import { power, soloPower } from './powers.js';
 import { G, C, on, emit, setMode, heroStats, heightAt, checkCond, weaponByUid, relicByUid, inWorld, questStep } from '../core.js';
 import { HERO_IDS, BOSSES, WAYPOINTS, WORLD, CAMP_MAP } from '../data.js';
 import { isRanged, weaponTypeOf } from '../arms.js';
@@ -15,7 +16,7 @@ import * as daylight from '../daylight/index.js';
 import { advance } from '../daylight/clock.js';
 import * as mobs from './mobs.js';
 import * as panel from './panel.js';
-import { choice, choose as keepChoice, FIRST_WAIT, nextWait } from './choice.js';
+import { channel, label, choice, choose as keepChoice, FIRST_WAIT, nextWait } from './choice.js';
 import { words } from './phrases.js';
 
 const STEP = 1 / NET.TICK_HZ, LIFT_RANGE = 3.6, RISE = 0.95;
@@ -38,6 +39,8 @@ const net = {
   // for the panel
   get you() { return link.you; }, get room() { return link.room; }, get status() { return link.status; }, get sandbox() { return sandbox; }, get name() { return myName; }, get pins() { return pins; }, get lift() { return lift; }, get lock() { return link.lock; }, get hosting() { return host === link.you; },
   muted, mute, remove: (slot) => link.send({ t: 'remove', p: slot }), door: (o) => link.send({ t: 'door', ...o }), get shut() { return !!link.shut; },
+  inHouse: atHome,
+  party: (op, data) => joined && link.send({ t: 'party', op, ...data }),
   make, join, chat, emote, point, goTo, holdLift, helper,
   get world() { return world; }, get ticket() { return ticket; }, get choice() { return choice(); }, get seeking() { return auto && !joined; },
   /** Free words: in a private room to everybody, in a shared world to who stands near or to friends who came by invite. */
@@ -69,7 +72,7 @@ export function init(c) {
   on('player:teleport', teleported);
   on('game:start', started);
   on('mode:changed', () => { if (waitPlay && playing()) started(); });
-  on('party:changed', () => { profT = 0; }); on('equip:changed', () => { profT = 0; });
+  on('party:changed', () => { if (joined) tellGear(); profT = 0; }); on('equip:changed', () => { profT = 0; });
   document.addEventListener('visibilitychange', () => { if (joined && document.hidden) sendState(true); });
   setInterval(() => { if (joined && performance.now() - lastSent > 600) sendState(document.hidden); }, 500);   // frames stop in a hidden tab, the seat must not
   // the game may already be running when this file arrives
@@ -99,47 +102,47 @@ const kit = () => ({ prof: prof(), open: open(), need: need() });
 const me = () => ({ ...kit(), hero: G.player.heroId, ...place() });
 const playing = () => G.mode !== 'boot' && G.mode !== 'title';
 
-function make(name, pass) { if (!playing()) return; myName = cleanText(name, NET.NAME_MAX) || 'Warden'; link.open({ t: 'make', name: myName, pass: pass || undefined, clock: { h: Math.min(23.99, Math.max(0, G.time.hours)), d: Math.max(1, G.time.day | 0) }, ...me() }); }
+function make(name, pass) { if (!playing()) return; myName = cleanText(panel.nameToUse(), NET.NAME_MAX) || 'Warden'; link.open({ t: 'make', name: myName, pass: pass || undefined, clock: { h: Math.min(23.99, Math.max(0, G.time.hours)), d: Math.max(1, G.time.day | 0) }, ...me() }); }
 function join(code, name, pass, mate) {
   const room = cleanCode(code);
   if (!room) { closed('A room code has ' + NET.CODE_LEN + ' letters. Please check it.', 'code'); return; }
   if (!playing()) return;
-  myName = cleanText(name, NET.NAME_MAX) || 'Warden';
-  link.open({ t: 'join', room, name: myName, pass: pass || undefined, with: mate || undefined, ...me() });
+  myName = cleanText(panel.nameToUse(), NET.NAME_MAX) || 'Warden';
+  link.open({ t: 'join', room, channel:channel(), name: myName, pass: pass || undefined, with: mate || undefined, ...me() });
 }
 /** A journey was opened: go back to the seat this window had, or answer an invitation. */
 function started() {
   if (!playing()) { waitPlay = true; return; }             // 'game:start' can come just before the mode turns to play
   waitPlay = false;
   if (joined) leave();
+  if (choice() === 'alone') { held = true; link.leave(); return; }
   const kept = link.kept(), asked = cleanCode(new URLSearchParams(location.search).get('room') || '');
-  if (kept && (!asked || asked === kept.room)) { returning = kept.room; link.back(kept, { ...kit(), name: panel.nameToUse() }); return; }
+  if (kept && kept.channel === channel() && (!asked || asked === kept.room)) { returning = kept.room; link.back(kept, { ...kit(), name: panel.nameToUse() }); return; }
   const mate = String(new URLSearchParams(location.search).get('with') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
   held = false; told = false; autoWait = FIRST_WAIT;
-  if (asked && mate) { auto = false; join(asked, panel.nameToUse(), '', mate); return; }     // a friend's invite: straight into their world
-  if (asked) { setTimeout(() => panel.open(asked), 600); return; }
+  if (asked && mate && !location.hash.startsWith('#secret=')) { auto = false; join(asked, panel.nameToUse(), '', mate); return; }     // a friend's invite: straight into their world
+  if (asked && !location.hash.startsWith('#secret=')) { setTimeout(() => panel.open(asked), 600); return; }
   const c = choice();
   if (c === 'world') autoJoin(); else if (c === 'private') make(panel.nameToUse());
 }
-function leave() { clearTimeout(autoT); auto = false; if (link.status !== 'off') link.leave(); solo(); }
+function leave() { clearTimeout(autoT); auto = false; link.leave(); solo(); }
 /** Into a shared world, no code, no button: the server picks one with room, or opens a new one. Never holds up the game. */
 function autoJoin() {
   clearTimeout(autoT); autoT = 0;
   if (!playing() || joined || held || choice() !== 'world' || link.status === 'connecting' || link.status === 'lost') return;
   auto = true;
   myName = cleanText(panel.nameToUse(), NET.NAME_MAX) || 'Warden';
-  link.open({ t: 'any', name: myName, clock: { h: Math.min(23.99, Math.max(0, G.time.hours)), d: Math.max(1, G.time.day | 0) }, ...me() });
+  link.open({ t: 'any', channel:channel(), name: myName, clock: { h: Math.min(23.99, Math.max(0, G.time.hours)), d: Math.max(1, G.time.day | 0) }, ...me() });
   panel.refresh();
 }
 function later(ms) { clearTimeout(autoT); autoT = setTimeout(autoJoin, ms); }
-/** How to play, picked in the panel and remembered: a shared world, a private room, or alone. */
-function choose(c, name) {
-  if (!keepChoice(c)) return;
-  if (name !== undefined) panel.keepName(name);
-  held = false; told = false; autoWait = FIRST_WAIT;
-  if (c === 'alone') { held = true; leave(); return; }
-  if (c === 'world' && joined && world) return;
-  if (joined) leave();
+function choose(c, to = channel()) {
+  const same = channel() === to;
+  if (!keepChoice(c, to)) return;
+  held = c === 'alone'; told = false; autoWait = FIRST_WAIT;
+  if (held) { leave(); return; }
+  if (c === 'world' && joined && world && same) return;
+  if (joined || link.status !== 'off') leave();
   if (c === 'world') autoJoin(); else make(panel.nameToUse());
 }
 function solo() {
@@ -160,6 +163,10 @@ function state(status) {
   else if (joined && !lostSaid && !lostT) lostT = setTimeout(() => { lostT = 0; if (joined && link.status === 'lost') { lostSaid = true; panel.line('Reconnecting…'); } }, 5000);
 }
 function closed(text, code, room) { const was = joined, seeking = auto && !was, back = !!returning; solo(); returning = ''; auto = false;
+  if (code === 'full') {
+    panel.said(label() + ' is full. Choose another channel.', code);
+    panel.open(); return;
+  }
   if (seeking) {                                                            // no shared world now: play alone at once, say so once, try again quietly
     if (!told) { told = true; emit('toast', { text: code === 'busy' ? 'Every shared world is full. You play alone and join one later.' : 'No shared world answers right now. You play alone and join it later.', kind: 'warn' }); }
     later(autoWait); autoWait = nextWait(autoWait); panel.refresh(); return;
@@ -171,15 +178,20 @@ function closed(text, code, room) { const was = joined, seeking = auto && !was, 
   if (choice() === 'world' && !held && code !== 'other' && code !== 'removed') later(was || back ? 1500 : autoWait);
   panel.refresh(); }
 function welcome(m) {
+  panel.resetParty();
   const again = joined;
   if (!again && atHome()) goHome();                          // still in the own world here, so the house closes and lets go as always
   if (!again) { own = { hours: G.time.hours, day: G.time.day }; mobs.start(); } else mobs.reset();
   const said = lostSaid;
   joined = true; returning = ''; auto = false; told = false; lostSaid = false; autoWait = FIRST_WAIT; clearTimeout(autoT);
+  if (m.channel !== undefined) keepChoice('world',m.channel);
   world = m.world === 1 || m.world === true; ticket = typeof m.ticket === 'string' ? m.ticket.slice(0, 32) : '';
   host = m.host === undefined ? -1 : m.host; sandbox = !!m.sandbox; profSig = ''; profT = 0.2;
   heroes.clear(); mates.clear(); if (!again) hides.clear();
   for (const c of m.players) if (c.p !== m.you) { const f = heroes.add(c); if (c.f) mates.add(c.p); f.hidden = hidden(c.p); } else myName = c.n;
+  if (myName.endsWith('#TRAV')) {
+    try { localStorage.setItem('world.guest-name', myName.split('#')[0]); } catch { /* private browsing */ }
+  }
   if (world && !ears) link.send({ t: 'ears', on: 0 });
   setEnv(m.env);
   if (!again && Math.hypot(m.at[0] - G.player.pos.x, m.at[2] - G.player.pos.z) > 6) moveHero(m.at[0], m.at[2]);
@@ -192,6 +204,8 @@ function welcome(m) {
 function snapshot(s) { if (!joined) return; heroes.sample(s.time, s.players); mobs.sample(s.time, s.enemies); }
 
 const HEAR = {
+  party: panel.partyMessage,
+  power,
   in(m) { const f = heroes.add(m); if (m.f) mates.add(m.p); else mates.delete(m.p); f.hidden = hidden(m.p); panel.line(m.n + (m.f ? ' has come to play with you.' : ' has arrived.')); panel.refresh(); },
   out(m) { mates.delete(m.p); const f = heroes.get(m.p); if (f) panel.line(f.name + (m.why === 'lost' ? ' lost the way.' : m.why === 'removed' ? ' was sent away.' : ' has left.')); heroes.drop(m.p); panel.refresh(); },
   idle(m) { const f = heroes.get(m.p); if (!f) return; f.idle = !!m.on; panel.refresh(); },     // shown on their name tag and in the list, not as a line each time
@@ -226,7 +240,8 @@ const HEAR = {
   st(m) { emit('net:st', m); },                        // Kaya and Toro: src/strays/
   sea(m) { emit('net:sea', m); },                      // skiffs and frozen water: src/sea/
   wb(m) { emit('net:wb', m); },                        // great foes together: src/worldboss/share.js
-  wild(m) { emit('net:wild', m); }, wpet(m) { const f = heroes.get(m.p); if (f) f.pt = m.k ? { k: m.k, b: m.b } : null; },     // wild animals and pets: src/wildlife/
+  pethealth(m) { G.sys.wildlife?.pets.hurt(m.life,m.left); },
+  wild(m) { emit('net:wild', m); }, wpet(m) { const f = heroes.get(m.p); if (f) f.pt = m.k ? { k: m.k, b: m.b, life:m.life } : null; },     // wild animals and pets: src/wildlife/
   vil(m) { emit('net:vil', m); },                      // player villages: src/village/
   gear(m) { emit('net:gear', m); },                    // making and mending: src/craft/
   inv(m) { emit('net:inv', m); },                      // inventions: src/invent/
@@ -295,6 +310,7 @@ function followSky(dt) {
 
 // ---- my hero --------------------------------------------------------------------------------------------------------------------
 function acted(ev) {
+  if (!joined) return soloPower(ev);
   if (!joined || !ACTION_KINDS.includes(ev.kind)) return;
   const h = HERO_IDS.indexOf(ev.heroId), p = G.player, m = { t: 'act', k: ev.kind, i: ev.kind === 'normal' || ev.kind === 'charged' ? ev.index : 0, h, y: Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw)) };
   const t = p.targetId ? ctx.enemies.byId(p.targetId) : null;
@@ -331,6 +347,7 @@ function tellGear() {
 // ---- every frame (main.js) ---------------------------------------------------------------------------------------------------------
 function begin(dt) {
   if (!joined) return;
+  link.beginFrame();
   followSky(dt);
   if (poseT > 0) { poseT -= dt; if (G.player.speed > 0.6 || G.player.state !== 'ground') poseT = 0; }
 }

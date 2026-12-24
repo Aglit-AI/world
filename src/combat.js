@@ -490,6 +490,14 @@ function shoveHero(knock, heavy, guard, dirX, dirZ, arena) {
 function strikeHero(dmg, element, heavy, knock, dirX, dirZ, arena) {
   const p = G.player, heroId = activeHeroId(), h = heroRec(heroId);
   if (!h || h.hp <= 0) return;
+  const ward=G.partyFx.shield;
+  if (ward?.oneHitUntil>G.time.now) {
+    ward.oneHitUntil=0;
+    fxSpawn('ring',{x:p.pos.x,y:p.pos.y,z:p.pos.z,element:'lumen',radius:4,dur:.4});
+    emit('toast',{text:'Guardian ward · strike blocked',kind:'good'});
+    p.iframeT=Math.max(p.iframeT,.22);
+    return;
+  }
   const hadWard = !!(G.partyFx.shield && G.partyFx.shield.hp >= dmg);
   const el = element && ELEMENTS[element] ? element : 'none';
   if (hadWard) {
@@ -539,6 +547,11 @@ export function enemyAttack(enemy, shape, opts) {
     default: inside = false;
   }
   if (!inside) return false;
+  if (o.lethal && enemy?._monster==='creatorlucas') {
+    if (G.sys.defence?.lastStand(enemy)) { emitDodged(); return false; }
+    emitHit('hero',null,heroId,pos.x,pos.y+1.2,pos.z,h.hp,false,'volt','enemy',true,false,true,false);
+    heroDown(heroId); return true;
+  }
   if (G.sys.raise && G.sys.raise.shields(sx, sz, pos)) return false;      // a raised wall takes it (src/raise)
   if (o.grounded) {
     if (pos.y - heightAt(pos.x, pos.z) >= 0.5) return false;       // jumped over it
@@ -555,7 +568,7 @@ export function enemyAttack(enemy, shape, opts) {
   // push away from the attacker (or from the shape's centre when it is not on top of the hero)
   let dx = pos.x - sx, dz = pos.z - sz;
   if (dx * dx + dz * dz < 0.25 && enemy) { dx = pos.x - enemy.x; dz = pos.z - enemy.z; }
-  strikeHero(dmg, o.element, !!o.heavy, o.knock === undefined ? 4 : o.knock, dx, dz, enemy && enemy._arena);
+  strikeHero(G.sys.defence?.exposed?.() ? dmg * 1.5 : dmg, o.element, !!o.heavy, o.knock === undefined ? 4 : o.knock, dx, dz, enemy && enemy._arena);
   return true;
 }
 
@@ -776,6 +789,7 @@ export function damageEnemy(enemy, spec) {
     return res;
   }
 
+  if (enemy.acceptsHit && !enemy.acceptsHit(weaponTypeOf(heroId),kind,element)) return res;
   const def = enemy.def || enemyDef(enemy.defId) || EMPTY_DEF;
   const st = heroStats(heroId);
   const level = st.level;
@@ -997,7 +1011,7 @@ function newProjectile() {
 export function spawnProjectile(spec) {
   const s = spec || EMPTY;
   const pr = _projFree.length ? _projFree.pop() : newProjectile();
-  pr.id = _projId++;
+  pr.id = _projId++; pr._parried = false;
   pr.owner = s.owner === 'enemy' ? 'enemy' : 'hero';
   pr.heroId = pr.owner === 'hero' ? validHero(s.heroId) : null;
   pr.src = s.src || null;
@@ -1085,6 +1099,21 @@ function heroProjSplash(pr) {
 }
 
 /** Enemy projectile reaches the hero (direct) or bursts on the ground (splash radius). True if it connected. */
+// Turn the existing shot around. It stays in the pool until its next impact.
+function turnShot(pr, heroId) {
+  const e = pr.src;
+  const aim = e && e.alive && Number.isFinite(e.x);
+  const dx = aim ? e.x - pr.x : -pr.vx, dz = aim ? e.z - pr.z : -pr.vz;
+  const dy = aim ? e.y + (e.height || 1.6) * 0.55 - pr.y : -pr.vy;
+  const speed = Math.max(24, Math.hypot(pr.vx,pr.vy,pr.vz));
+  const scale = speed / (Math.hypot(dx,dy,dz) || 1);
+  pr.vx = dx * scale; pr.vy = dy * scale; pr.vz = dz * scale;
+  pr.owner = 'hero'; pr.heroId = heroId; pr.kind = 'normal'; pr.src = null; pr._parried = true;
+  pr._amount = Math.max(1, pr._atk * pr._dmg); pr._poise = 18;
+  pr._lob = false; pr._arm = pr.age = pr.gravity = pr.homing = pr.targetId = 0;
+  pr._hit.length = 0; pr._blow = null; pr.life = 3;
+  projImpactEvent(pr);
+}
 function enemyProjStrike(pr, radius) {
   const p = G.player, pos = p.pos, heroId = activeHeroId(), h = heroRec(heroId);
   if (!h || h.hp <= 0 || G.mode !== 'play') return false;
@@ -1092,14 +1121,18 @@ function enemyProjStrike(pr, radius) {
     const r = radius + C.HERO_RADIUS;
     if (distSq2(pr.x, pr.z, pos.x, pos.z) > r * r || Math.abs(pos.y + 0.8 - pr.y) > radius + 1.6) return false;
   }
-  if (G.sys.defence && G.sys.defence.defend(pr.src, radius > 0 ? 'lob' : 'shoot', null, pr)) { killProjectile(pr); return false; }   // parried shot
+  if (G.sys.defence && G.sys.defence.defend(pr.src, radius > 0 ? 'lob' : 'shoot', null, pr)) {
+    if (pr._parried && !radius) turnShot(pr, heroId);
+    else killProjectile(pr);
+    return false;
+  }
   if (p.iframeT > 0) { emitDodged(); return false; }
   const src = pr.src;
   const down = src && src.alive && src.statuses && src.statuses.atkDown ? src.statuses.atkDown.power : 0;
   const dmg = pr._atk * pr._dmg * (1 - down) * defFactor(heroStats(heroId).def, pr._lvl) * rand.range(0.95, 1.05);
   let dx = pr.vx, dz = pr.vz;
   if (radius > 0) { dx = pos.x - pr.x; dz = pos.z - pr.z; }
-  strikeHero(dmg, pr.element, pr._heavy, pr._knock, dx, dz);
+  strikeHero(G.sys.defence?.exposed?.() ? dmg * 1.5 : dmg, pr.element, pr._heavy, pr._knock, dx, dz);
   return true;
 }
 
@@ -1112,6 +1145,7 @@ function tickProjectiles(dt) {
     const pr = list[i];
     if (!pr) continue;               // the list shrank under us (a listener cleared the projectiles)
     if (!pr.alive) { const last = list.pop(); if (last !== pr && i < list.length) list[i] = last; continue; }
+    if (pr.owner === 'enemy' && G.time.frozenUntil > G.time.now) continue;
     pr.age += dt;
     if (pr.age >= pr.life) { killProjectile(pr); continue; }
 
@@ -1198,6 +1232,22 @@ function tickProjectiles(dt) {
           if (t < bt) { bt = t; best = null; strike = s; }
         }
       }
+      // A ranged attack can intercept a missile before striking a body.
+      let intercepted = null;
+      if (!pr._parried) for (const shot of list) {
+        if (!shot.alive || shot.owner !== 'enemy') continue;
+        const len = seg2 + sy * sy;
+        const t = len ? clamp(((shot.x-x0)*sx + (shot.y-y0)*sy + (shot.z-z0)*sz)/len,0,1) : 0;
+        if (t >= bt) continue;
+        const r = pr.radius + shot.radius + 0.1;
+        if (distSq2(shot.x,shot.z,x0+sx*t,z0+sz*t) + (shot.y-y0-sy*t)**2 > r*r) continue;
+        intercepted = shot; bt = t;
+      }
+      if (intercepted) {
+        turnShot(intercepted, pr.heroId);
+        killProjectile(pr);
+        continue;
+      }
       if (strike) {
         pr.x = x0 + sx * bt; pr.y = y0 + sy * bt; pr.z = z0 + sz * bt;
         projImpactEvent(pr);
@@ -1232,6 +1282,7 @@ function tickProjectiles(dt) {
             if (pr.alive) killProjectile(pr);
             continue;
           }
+          if (pr.owner === 'hero') continue;
           // dodged: it flies on and cannot hit again
           pr._hit.push(-1);
           if (!pr.alive) continue;
@@ -1348,10 +1399,10 @@ function deny(kind, reason) {
 
 /** Element a hero's physical hit carries right now (Kindle Rush style infusion). */
 function infusedElement(heroId, kind, element) {
-  if (element !== 'none') return element;
   if (kind !== 'normal' && kind !== 'charged' && kind !== 'plunge') return element;
   const inf = G.partyFx.infuse[heroId];
-  return inf && inf.t > 0 ? inf.element : element;
+  if (inf?.weapon) return inf.t>0 && heroRec(heroId).weapon===inf.weapon ? inf.element : element;
+  return element==='none' && inf && inf.t > 0 ? inf.element : element;
 }
 
 /** Unit aim vector from the hero's chest: at the target, a strike target, or along `yaw` following the slope. */
@@ -1414,6 +1465,12 @@ function resolveHit(act, hit, hitIndex) {
   sw.yaw = yaw; sw.shape = sh; sw.element = element;
   emit('action:swing', sw);
   if (!sh) return;
+  if (sh.type !== 'proj') {
+    for (const shot of G.projectiles) {
+      if (!shot.alive || shot.owner !== 'enemy' || Math.abs(shot.y-pos.y-1) > 1.6 + shot.radius) continue;
+      if (inShape(sh, pos.x, pos.z, yaw, shot.x, shot.z, shot.radius)) turnShot(shot, heroId);
+    }
+  }
   if (sh.type === 'proj') { fireHeroProjectiles(act, hit, hitIndex, element); return; }
   const duel = G.sys.duel;                                                                     // friendly fire
 
@@ -1430,7 +1487,7 @@ function resolveHit(act, hit, hitIndex) {
     const e = all[i];
     if (!targetable(e)) continue;
     const dy = e.y - pos.y;
-    if (dy < HIT_DY_MIN || dy > HIT_DY_MAX) continue;
+    if (dy + (e.height || 0) < HIT_DY_MIN || dy > HIT_DY_MAX) continue;
     const pad = e.radius || 0.5;
     const inside = lineExtra > 0 ? inLine(ox, oz, yaw, sh.length + lineExtra, sh.width, e.x, e.z, pad) : inShape(sh, ox, oz, yaw, e.x, e.z, pad);
     if (inside) list.push(e);
@@ -1504,7 +1561,7 @@ function startEffects(def, heroId, kind, yaw, tgt) {
     switch (e.kind) {
       case 'infuse': {
         const cur = G.partyFx.infuse[heroId];
-        if (cur) { cur.element = e.element; cur.t = e.dur; } else G.partyFx.infuse[heroId] = { element: e.element, t: e.dur };
+        if (cur) { delete cur.weapon; cur.element = e.element; cur.t = e.dur; } else G.partyFx.infuse[heroId] = { element: e.element, t: e.dur };
         fxKill(_infuseFx); _infuseFx = 0; _infuseFxHero = null;    // re-lit: tickParty spawns a fresh glow
         break;
       }

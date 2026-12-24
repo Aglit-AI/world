@@ -193,7 +193,7 @@ export function attach(target, opts = {}) {
     (async () => {
       const get = req.method === 'GET' && at === '/voice/status';
       if (!ours(req, !get)) { req.resume(); return json(res, 403, { error: 'Open the game from this server.' }); }
-      if (get) { const s = status(); if (s.live && String(req.url).endsWith('?near')) engine.warm(); return json(res, 200, { ...s, who: WHO, max: LIMITS.chars }); }
+      if (get) { await engine.refresh?.(); const s = status(); if (s.live && String(req.url).endsWith('?near')) engine.warm(); return json(res, 200, { ...s, who: WHO, max: LIMITS.chars }); }
       if (req.method !== 'POST' || !['/voice/open', '/voice/say', '/voice/end', '/voice/look'].includes(at)) { req.resume(); return json(res, 404, { error: 'Not found.' }); }
       const b = await read(req);
       if (!b) { res.setHeader('Connection', 'close'); return json(res, 400, { error: 'Not a message.' }); }

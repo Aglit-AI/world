@@ -13,6 +13,7 @@ export const VILLAGERS = Object.freeze({
   lucas_npc: 'Lucas',
   brindle: 'Gen',
   elder_wick: 'Apu',
+  doctor: 'Dr. Lin',
   pella: 'Pella Marrowby',
   brannoc: 'Jo',
   orrin: 'Orrin Dabble',
@@ -20,7 +21,7 @@ export const VILLAGERS = Object.freeze({
   ilse: 'Captain Ilse Verrow',
   fenwick: 'Fenwick',
   hesper: 'Old Hesper',
-  rachel: 'Rachel the Librarian',
+  rachel: 'Rachel',
   jichen: 'Jichen',
   carshiv: 'Carshiv',
   mikelex: 'Mikelex',
@@ -66,11 +67,11 @@ export const HUNT_FORMS = Object.freeze({
 });
 
 export const SHAPE_IDS = Object.freeze([
-  'brianton', 'bongobun', 'teapotato', 'flapjacktopus',
-  'bramblemaw', 'noctyra', 'wyndlass', 'umbral_warden', 'sebowl', 'bellmother', 'treelliot',
+  'brianton', 'sahur', 'christcrane', 'creatorlucas', 'basaltgolem', 'pyredrake', 'rimewing', 'stormcoil', 'mammoth', 'megalodon', 'reaper', 'lich', 'nightflute', 'ashhorn', 'gloomlily', 'dondolo', 'bongobun', 'teapotato', 'flapjacktopus',
+  'bramblemaw', 'noctyra', 'wyndlass', 'umbral_warden', 'sebowl', 'bellmother', 'choirhen', 'treelliot',
   'veyrhowl', 'slime', 'kevin', 'tong', 'shivmel', 'kellers', 'somfong', 'shijade', 'angus', 'kaya', 'toro', 'ellie', 'mudgulp', 'kilnwallow',
   'haybellow', 'kilnhorn', 'cragwhistle', 'mossmantle', 'thistlehop', 'conebrisk', 'wickfrog', 'cinderpip',
-  'cluckhorn', 'plumebuck', 'kilnscale', 'domewaddle', 'curlbeak', 'ringstilt', 'hushfin', 'fleecoil', 'jackadune', 'mothkit', 'glimmerfrill',
+  'chicken', 'bunhen', 'axolay', 'squirrelhen', 'cluckhorn', 'plumebuck', 'kilnscale', 'domewaddle', 'curlbeak', 'ringstilt', 'hushfin', 'fleecoil', 'jackadune', 'mothkit', 'glimmerfrill',
   'quillbrock', 'kitemarten', 'quaglet', 'shagtusk', 'meermole', 'flaptoad', 'camadillo', 'marmopard', 'tapanda', 'ibeleon', 'huskibou', 'puffermine',
   ...Object.keys(VILLAGERS).map((id) => 'npc_' + id),
   ...Object.keys(ENEMIES).map((id) => 'enemy_' + id),

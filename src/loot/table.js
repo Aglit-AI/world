@@ -19,6 +19,14 @@ export const AMOUNTS = {
 const item = (id, name, rarity, icon, desc, part) => ({ id, name, type: 'material', rarity, icon, desc, sell: [0, 12, 30, 80, 260, 500][rarity], part });
 /** Materials that exist only here: each kind's own common or rarer piece. part: how the forge uses it (gearparts.js). */
 const OWN = [
+  item('zean_stitch', 'Neverending Stitch', 3, 'filament', 'Pull on one end and a glove grows on the other.', { slots: ['grip', 'finish'], elem: 'bloom', wrap: 'corded', tint: '#bc66b4', word: 'Knitted' }),
+  item('dawn_mane', 'Dawn Mane', 4, 'filament', 'One warm streak of sunrise from Veyrhowl’s mane.', { slots: ['grip', 'finish'], elem: 'lumen', wrap: 'bound', tint: '#ffb969', word: 'Dawn' }),
+  item('mon_watchwood', 'Watchwood', 3, 'shard', 'Knock twice and it knocks back.', { slots:['grip','head'], elem:null, tint:'#bd652b', word:'Knocking' }),
+  item('mon_watchbat', 'Midnight Bat', 5, 'core', 'The whole village is awake now.', { slots:['core'], elem:'volt', tint:'#ebad50', word:'Midnight' }),
+  item('mon_royal', 'Royal Gambit', 5, 'core', 'One move ahead of the other pieces.', { slots:['core'], elem:'rime', tint:'#83dfee', word:'Royal' }),
+  item('mon_chiming_tile', 'Chiming Tile', 3, 'shard', 'A red roof tile that hums on the hour.', { slots: ['head', 'finish'], elem: null, shape: 'broad', tint: '#c94737', word: 'Chiming' }),
+  item('mon_clock_spring', 'Supper Spring', 4, 'filament', 'Uncoils whenever dinner is served.', { slots: ['grip', 'finish'], elem: 'volt', wrap: 'corded', tint: '#238878', word: 'Clockwork' }),
+  item('mon_late_key', 'Key of the Thirteenth Hour', 5, 'core', 'One extra hour, beautifully wrapped. Always arrives late.', { slots: ['core'], elem: 'volt', tint: '#ffc248', word: 'Thirteenth' }),
   item('gloom_wick', 'Stolen Wick', 3, 'filament', 'A dwamp wick a Gloomkin carried like a treasure. It lights by itself when nobody is looking.', { slots: ['core', 'finish'], elem: 'ember', tint: '#e8b04a', word: 'Wick' }),
   item('sling_pebble', 'Lucky Pebble', 3, 'shard', 'The one pebble a slinger never throws. Worn smooth by worry.', { slots: ['core'], elem: null, tint: '#a9a39a', word: 'Lucky' }),
   item('breaker_crest', 'Lampbreaker Crest', 4, 'crown', 'Bent brass from forty broken dwamps, hammered into something proud.', { slots: ['head', 'core'], elem: 'ember', shape: 'heavy', tint: '#c98f3c', word: 'Breaker' }),
@@ -51,6 +59,8 @@ export const LOOT_PARTS = Object.fromEntries(OWN.map((it) => [it.id, it.part]));
 
 const row = (size, common, second, rare, more) => ({ size, common, second, rare, more: more || [] });
 export const LOOT = {
+  zean: row('small', 'wisp_filament', 'dew_filament', 'zean_stitch'),
+  veyrhowl: row('boss', 'stalker_fang', 'howl_crystal', 'dawn_mane'),
   gloomkin_scrapper: row('small', 'cracked_mask', 'lamp_oil', 'gloom_wick'),
   gloomkin_slinger: row('small', 'cracked_mask', 'lamp_oil', 'sling_pebble'),
   gloomkin_lampbreaker: row('strong', 'cracked_mask', 'skyiron_ore', 'breaker_crest', [['gleam_dust', 1, 2]]),

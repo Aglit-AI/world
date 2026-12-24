@@ -25,11 +25,9 @@ const GLYPH = {
   dash: '<path d="M4 8h9M3 12h12M4 16h9"/><path d="M15 6l5 6-5 6"/>',
   use: '<path d="M8 11V5.5a1.6 1.6 0 0 1 3.2 0V10"/><path d="M11.2 9.5a1.6 1.6 0 0 1 3.2 0v1"/><path d="M14.4 10.2a1.6 1.6 0 0 1 3.1.3V15a5.5 5.5 0 0 1-5.5 5.5h-.6a5 5 0 0 1-4-2L5 15.6a1.6 1.6 0 0 1 2.5-2L8 14"/>',
   lock: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/>',
-  hero: '<path d="M4 9h13l-3.5-3.5"/><path d="M20 15H7l3.5 3.5"/>',
   drop: '<path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M6 20h12"/>',
   fly: '<path d="M12 19c0-5 1-8 9-12-1 6-4 9-9 9"/><path d="M12 19c0-5-1-8-9-12 1 6 4 9 9 9"/>',
   chat: '<path d="M4 5h16v11h-9l-4 4v-4H4Z"/><path d="M8 9h8M8 12h5"/>',
-  mood: '<path d="M5 20c0-4 3-6 7-6s7 2 7 6"/><path d="M8 8.5h.01M16 8.5h.01M9 11c2 1.6 4 1.6 6 0"/><circle cx="12" cy="8.5" r="6"/>',
   menu: '<path d="M5 7h14M5 12h14M5 17h14"/>',
   emoji: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9.6v.6M15 9.6v.6M8.2 14c1.8 2.8 5.8 2.8 7.6 0"/>',
   trap: '<circle cx="12" cy="14" r="6"/><path d="M12 8V3M12 3l4 2"/><path d="M8.5 12l1.6 1.4M15.5 12l-1.6 1.4M12 17.6v-1.8"/>',
@@ -49,10 +47,8 @@ const PAD = [
   ['fly', '_fly', 122, 164, 40, 184, 48, 'Fly'],
   ['parry', '_parry', 178, 152, 100, 166, 48, 'Parry'],
   ['lock', 'lockOn', 230, 38, 156, 154, 44, 'Lock on'],
-  ['hero', '_hero', 228, 94, 98, 222, 44, 'Next hero'],
   ['drop', 'drop', 232, 150, 156, 208, 44, 'Let go'],
   ['trap', '_trap', 284, 94, 156, 262, 46, 'Trap'],                     // G.sys.trapping: tap sets one, hold chooses
-  ['emoji', '_emoji', 284, 150, 100, 278, 44, 'Emoji'],                 // G.sys.gestures: one row of faces, play goes on
 ];
 const VB = {}; for (const b of PAD) VB[b[0]] = b[1];
 
@@ -124,10 +120,8 @@ function bindButton(n) {
     n.classList.add('down');
     if (e.pointerType !== 'mouse') markTouch();
     if (id === 'menu') { inp('setVirtualButton', 'pause', true); return; }
-    if (id === 'hero') { nextHero(); return; }
     if (id === 'fly') { fly(true); return; }
     if (id === 'trap') { trap('press'); return; }
-    if (id === 'emoji') { if (G.sys.gestures && G.sys.gestures.toggle) G.sys.gestures.toggle(); return; }
     if (id === 'parry') { const tm = G.sys && G.sys.timing; if (tm && tm.press) tm.press(); return; }
     inp('setVirtualButton', vb, true);
   });
@@ -135,7 +129,7 @@ function bindButton(n) {
     if (T.downs.get(e.pointerId) !== n) return;
     T.downs.delete(e.pointerId);
     n.classList.remove('down');
-    if (id === 'trap') trap('release');
+    if (id === 'trap') trap('release', e.type !== 'pointerup');
     else if (id === 'fly') fly(false);                                      // a quick tap still finishes the take-off
     else if (vb && vb[0] !== '_') inp('setVirtualButton', vb, false);
   };
@@ -145,15 +139,7 @@ function bindButton(n) {
   n.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
-const trap = (what) => { const t = G.sys && G.sys.trapping; if (t && t[what]) t[what](); };
-
-function nextHero() {
-  const p = G.party;
-  if (!p || !p.members || p.members.length < 2) return;
-  const n = ((p.active || 0) + 1) % p.members.length;
-  inp('setVirtualButton', 'switch' + (n + 1), true);
-  inp('setVirtualButton', 'switch' + (n + 1), false);
-}
+const trap = (what, cancelled = false) => G.sys.trapping?.[what]?.(true, cancelled);
 
 /** Fly: one press lifts off from the ground, holding it climbs. Steer with the stick, look up or down to rise or sink, Let go to drop.
     Counted in frames, not in time, so it also works on a phone that draws slowly. phase: 0 nothing, 1 jumping, 2 between, 3 wings open. */
@@ -182,10 +168,14 @@ function addTopButtons() {
   const row = T.hud.querySelector('.hud-btns');
   if (!row) return;
   const before = row.querySelector('[data-menu="map"]');
-  for (const [id, n, label] of [['mood', 1, 'Gestures'], ['chat', 0, 'Talk']]) {
+  for (const [id, n, label] of [['emoji', 1, 'Gestures'], ['chat', 0, 'Talk']]) {
     const b = document.createElement('button');
     b.className = 'hbtn tc-top tc-' + id; b.setAttribute('aria-label', label); b.innerHTML = svg(GLYPH[id]);
-    b.addEventListener('click', () => { const k = document.querySelectorAll('#net .net-keys button')[n]; if (k) k.click(); });   // inside the tap, so a phone opens its keyboard
+    b.addEventListener('click', () => {
+      if (id === 'emoji' && G.sys.gestures?.toggle) { G.sys.gestures.toggle(); return; }
+      // Forward chat inside the tap so the phone opens its keyboard.
+      document.querySelectorAll('#net .net-keys button')[n]?.click();
+    });
     if (before) before.after(b); else row.appendChild(b);
     T.top[id] = b;
   }
@@ -270,7 +260,7 @@ function releaseAll() {
   for (const [, n] of T.downs) {
     n.classList.remove('down');
     const vb = VB[n.dataset.tc];
-    if (vb === '_trap') trap('release');
+    if (vb === '_trap') trap('release', true);
     if (vb && vb[0] !== '_') inp('setVirtualButton', vb, false);
   }
   T.downs.clear();
@@ -323,11 +313,16 @@ function frame() {
   T.btn.drop.classList.toggle('show', !!(old && old.classList.contains('show')));
   T.btn.fly.classList.toggle('off', !canFly());
   T.btn.trap.classList.toggle('off', !(G.sys.trapping && G.sys.trapping.press));
-  T.btn.emoji.classList.toggle('off', !(G.sys.gestures && G.sys.gestures.toggle));
-  const talk = !!(G.sys.net && G.sys.net.live);
-  for (const k in T.top) T.top[k].classList.toggle('off', !talk || (k === 'mood' && !!(G.sys.gestures && G.sys.gestures.toggle)));   // the thumb button opens gestures
-  const p = G.party;
-  T.btn.hero.classList.toggle('off', !p || !p.members || p.members.length < 2);
+  // Keep the thumb action whenever there is something to use, even if the prompt is obscured.
+  // Do not hide a captured button until pointerup releases its virtual input.
+  const use = T.btn.use, lock = T.btn.lock, p = G.player;
+  use.classList.toggle('off', !G.focus && !use.classList.contains('down'));
+  const label = G.focus?.prompt || 'Use';
+  if (use.getAttribute('aria-label') !== label) use.setAttribute('aria-label', label);
+  lock.classList.toggle('off', !!G.settings.autoTarget && !p.lockOn && !p.targetId && !G.combat.inCombat && !lock.classList.contains('down'));
+  const talk = !!G.sys.net?.live;
+  T.top.chat?.classList.toggle('off', !talk);
+  T.top.emoji?.classList.toggle('off', !talk && !G.sys.gestures?.toggle);
 }
 
 function updateCooldowns() {
@@ -403,7 +398,11 @@ function exposeShellHooks() {
       On the plain pause menu it returns false, so the app steps back to the phone with the world still paused. */
   window.__agliticaBack = () => {
     const modal = T.root && T.root.querySelector('.L-modal.on');
-    if (!modal && G.mode === 'menu' && G.menu === 'pause') return false;
+    if (!modal) {
+      const closeChat = document.querySelector('#net.chatting .net-close');
+      if (closeChat) { closeChat.click(); return true; }
+      if (G.mode === 'menu' && G.menu === 'pause') return false;
+    }
     const open = modal || (T.root && T.root.classList.contains('menu-open'));
     if (open || G.mode === 'menu' || G.mode === 'dialogue') {
       pulse('cancel');

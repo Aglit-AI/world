@@ -1,4 +1,6 @@
+import { channelPicker } from '../net/choice.js';
 // Preview one character and choose a public name before entering the world.
+import { roleNames, roleOf } from '../net/roles.js';
 import { perk } from '../mount/perks.js';
 import { randomName } from '../wardrobe/random.js';
 import { G, on, emit, getBootSave, heightAt } from '../core.js';
@@ -11,6 +13,7 @@ import { cleanName, nameProblem, NAME_MAX } from '../wardrobe/name.js';
 
 // Picker order only. Persisted forms and multiplayer use the original stable IDs.
 const featured = new Set([
+  'christcrane',
   'enemy_zean', 'treelliot', 'npc_brindle', 'brianton', 'sebowl', 'shivmel', 'npc_felele',
   'npc_brannoc', 'npc_elder_wick', 'npc_sabina_crook', 'npc_dave', 'npc_julie', 'npc_rachel', 'npc_cindy', 'npc_ash', 'npc_quill_haverby', 'npc_magda_thole',
   'npc_rook_dannick', 'npc_cobb_merriday', 'ellie', 'shijade', 'kellers', 'somfong',
@@ -22,7 +25,7 @@ export const ORDER = [
   ...[...featured].filter(id => KIND[id]),
   ...KINDS.map(k => k.id).filter(id => !featured.has(id)),
 ];
-const aliases = { treelliot: 'Trelliot', brianton: 'Mr Brian Mr. Brian' };
+const aliases = { sahur:'Tung Tung Sahur Tung Tung Sahar Tung Tung Tung Sahar wooden bat', christcrane:'Chris Crane chess king', npc_mikelex: 'Mike Lex robot robotic lantern', sebowl: 'Sebbowl ramen noodle bowl', treelliot: 'Trelliot', brianton: 'Mr Brian Mr. Brian' };
 const entry = id => HEROES[id] || KIND[id];
 const form = id => KIND[id] ? cleanShape(S.saved?.s === id ? S.saved : { s: id }) : null;
 let preview, photo, shoot;
@@ -63,7 +66,7 @@ function showCreature(id, dt) {
   preview.show(true); preview.update(dt);
 }
 
-const LINE = { npc_elder_wick: 'Village elder · Grandma Apu', npc_sabina_crook: 'Lamplighter · Grandma Yi', npc_dave: 'Bard · Church choir', npc_julie: 'Church choir · Julie', npc_brannoc: 'Smith · Baker on the side', shivmel: 'Winged desert camel', npc_felele: 'Sniper · Hold attack for a piercing shot', shijade: 'Jade moth fox', kellers: 'Peach cloud bunny', somfong: 'Sunset owl seal', npc_magda_thole: 'Lighthouse bear', npc_rook_dannick: 'Carved wooden guard', npc_quill_haverby: 'Scholar of ruins', npc_cobb_merriday: 'Traveling coffee maker', enemy_zean: 'Knitting monster · Cross Stitch', npc_rachel: 'Keeper of maps and old stones', npc_ash: 'Post rider · Bramble', npc_cindy: 'Bike builder · Shop bike', npc_brindle: 'Merchant · With Mr. Brianton', brianton: 'Pack snail · Sorrel’s moves', sorrel: 'Fire sword · Close combat', maren: 'Briar glaive · Healing', niv: 'Frost bow · Long range', tock: 'Storm orbs · Area attacks' };
+const LINE = { npc_mikelex:'Lamp Lane robot', sebowl:'Rolling ramen boss', npc_elder_wick: 'Village elder · Grandma Apu', npc_sabina_crook: 'Lamplighter · Grandma Yi', npc_dave: 'Bard · Church choir', npc_julie: 'Church choir · Julie', npc_brannoc: 'Smith · Baker on the side', shivmel: 'Winged desert camel', npc_felele: 'Sniper · Hold attack for a piercing shot', shijade: 'Jade moth fox', kellers: 'Peach cloud bunny', somfong: 'Sunset owl seal', npc_magda_thole: 'Lighthouse bear', npc_rook_dannick: 'Carved wooden guard', npc_quill_haverby: 'Scholar of ruins', npc_cobb_merriday: 'Traveling coffee maker', enemy_zean: 'Knitting monster · Cross Stitch', npc_rachel: 'Keeper of maps and old stones', npc_ash: 'Post rider · Bramble', npc_cindy: 'Bike builder · Shop bike', npc_brindle: 'Merchant · With Mr. Brianton', brianton: 'Pack snail · Sorrel’s moves', sorrel: 'Fire sword · Close combat', maren: 'Briar glaive · Healing', niv: 'Frost bow · Long range', tock: 'Storm orbs · Area attacks' };
 let matches = ORDER.map((_, i) => i);
 
 const S = { sel: 1, companion: '', edited: false, fresh: true, last: null, names: {}, checked: false, shown: false, pad: {}, down: null, t: 0, cast: null, lineT: 0 };
@@ -72,7 +75,7 @@ let box = null, tagInput = null, jump = null, row = null, line = null, input = n
 function matchesCast(id, q) {
   if (q === 'friends' || q === 'friend') return featured.has(id);
   const d = entry(id);
-  return [d.name, d.meme && 'brain rot brainrot memes', aliases[id], LINE[id], d.line,
+  return [d.name, d.meme && 'italian brain rot italian brainrot italian memes', aliases[id], LINE[id], d.line,
     d.boss && 'boss', d.enemy && 'enemy', d.npc && 'npc', HEROES[id] && 'hero']
     .filter(Boolean).join(' ').toLowerCase().includes(q);
 }
@@ -143,7 +146,7 @@ function build() {
   const actions = document.querySelector('.title-actions'); if (!actions || !G.sys.ui) return;
   box = document.createElement('div'); box.className = 'tp';
   box.innerHTML = '<button class="tp-prev" aria-label="Previous character">‹</button><div class="tp-row" role="radiogroup" aria-label="Character"></div><button class="tp-next" aria-label="Next character">›</button><div class="tp-line" aria-live="polite"></div>' +
-    '<div class="tp-name"><label for="tp-in">Name</label><input id="tp-in" maxlength="' + NAME_MAX + '" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Your name"><span class="tp-suffix">#</span><input id="tp-tag-input" aria-label="Player tag" value="TRAV" readonly maxlength="12" autocomplete="off" spellcheck="false"></div><div class="tp-msg"></div>';
+    '<div class="tp-name"><label for="tp-in">Name</label><input id="tp-in" maxlength="' + NAME_MAX + '" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Your name"><span class="tp-suffix">#</span><input id="tp-tag-input" aria-label="Player tag" aria-describedby="tp-reservation" value="TRAV" readonly maxlength="12" autocomplete="off" spellcheck="false"></div><small id="tp-reservation">Guests use #TRAV. Sign in to choose and reserve your name + tag.</small><div class="tp-msg"></div>';
   actions.prepend(box);
   row = box.querySelector('.tp-row'); line = box.querySelector('.tp-line'); input = box.querySelector('input'); msg = box.querySelector('.tp-msg');
   for (let i = 0; i < ORDER.length; i++) {
@@ -194,7 +197,7 @@ function build() {
     const label = type ? type[0].toUpperCase() + type.slice(1) : 'Weapon · Auto';
     weaponChoice.add(new Option(label + (['sword', 'hammer'].includes(type) ? ' · Parry' : ''), type));
   }
-  box.querySelector('.tp-name').after(jump, petButton, weaponChoice);
+  box.querySelector('.tp-name').after(jump, petButton, weaponChoice, channelPicker());
   const rescan = () => { scanPortraits = true; };
   row.addEventListener('scroll', rescan, { passive: true });
   new ResizeObserver(rescan).observe(row);
@@ -240,7 +243,11 @@ function visible() {
   return !modal && !!S.cast;
 }
 
+function guestName() {
+  try { return localStorage.getItem('world.guest-name') || ''; } catch { return ''; }
+}
 function publicProblem() {
+  if (box?.querySelector('.channel-pick input[aria-invalid="true"]')) return 'Enter a valid secret code or choose a numbered channel.';
   if (!matches.length) return 'Clear the search to choose a character.';
   if (!tagInput.readOnly && (!/^[a-zA-Z0-9_-]{1,12}$/.test(tagInput.value) || /^trav$/i.test(tagInput.value))) return 'Choose a tag with 1–12 letters, numbers, underscores or dashes. TRAV is for guests.';
   const value = input.value.trim().normalize('NFKC');
@@ -278,13 +285,14 @@ function checkFigure() {
   if (!line || !line.lastChild) return;
   const id = ORDER[S.sel];
   if (KIND[id]) {
-    line.lastChild.textContent = preview?.failed ? 'Model unavailable' : LINE[id] || (KIND[id].meme ? KIND[id].line : KIND[id].boss ? 'Mini boss' : KIND[id].npc ? 'NPC' : KIND[id].enemy ? 'Enemy' : 'Creature') + ' · Sorrel’s moves';
+    const hint = preview?.failed ? 'Model unavailable' : (LINE[id] || (KIND[id].meme ? KIND[id].line : KIND[id].boss ? 'Mini boss' : KIND[id].npc ? 'NPC' : KIND[id].enemy ? 'Enemy' : 'Creature')) + ' · ' + roleNames[roleOf(id)];
+    if (line.lastChild.textContent !== hint) line.lastChild.textContent = hint;
     return;
   }
   const miss = missing(id);
   if (S.miss === miss) return;
   S.miss = miss; line.classList.toggle('miss', miss);
-  line.lastChild.textContent = miss ? 'Their figure did not load here. You can still choose them.' : LINE[id];
+  line.lastChild.textContent = miss ? 'Their figure did not load here. You can still choose them.' : LINE[id] + ' · ' + roleNames[roleOf(id)];
 }
 
 /** Enter, A on a pad: take the first way in the title offers. */
@@ -297,7 +305,7 @@ function go() {
 }
 
 function onKey(e) {
-  if (petDialog?.open || !visible()) return;
+  if (petDialog?.open || !visible() || e.target?.closest?.('.channel-pick')) return;
   const k = e.code, inField = document.activeElement === input;
   if (inField || document.activeElement === weaponChoice || document.activeElement === tagInput || document.activeElement === jump) return;          // typing a name: keys are letters
   if (k === 'Home') select(matches[0]);
@@ -379,7 +387,7 @@ export function update(dt, cast) {
   if (!S.checked || S.stale) readSave();
   if (!S.shown) {                                                    // the save may have been read early by chosen(); the screen follows here
     box.style.display = 'flex'; scanPortraits = true; S.shown = true; S.edited = false;
-    input.value = account.name.split('#')[0] || S.last?.name || (S.suggestion ??= randomName()); box.classList.toggle('saved', !S.fresh);
+    input.value = account.name.split('#')[0] || guestName() || S.last?.name || (S.suggestion ??= randomName()); box.classList.toggle('saved', !S.fresh);
     box.querySelector('.tp-row').setAttribute('aria-label', S.fresh ? 'First hero' : 'Continue as'); select(S.sel);
   }
   const show = visible(), fresh = S.fresh;
@@ -408,7 +416,10 @@ export function update(dt, cast) {
     S.identity = account.name;
     tagInput.readOnly = account.state !== 'in';
     tagInput.value = account.name.split('#')[1] || 'TRAV';
-    tagInput.title = tagInput.readOnly ? 'Guest tag' : 'Choose your tag';
+    tagInput.title = tagInput.readOnly ? 'Guest tag locked' : 'Choose your tag';
+    box.querySelector('#tp-reservation').textContent = tagInput.readOnly
+      ? 'Guest tag locked · Sign in to reserve a custom name + tag.'
+      : 'Choose your tag. Entering the world reserves this name + tag.';
   }
   const suffix = '#' + tagInput.value;
   const lm = castOf(forward);
@@ -440,7 +451,7 @@ export function hide() {
 export function chosen() {
   if (!S.checked) readSave();
   const id = ORDER[S.sel];
-  const name = cleanName(input?.value) || S.last?.name || (S.suggestion ??= randomName());
+  const name = cleanName(input?.value) || guestName() || S.last?.name || (S.suggestion ??= randomName());
   return { id: id === 'npc_felele' ? 'niv' : KIND[id] ? 'sorrel' : id, name, tag: tagInput?.value, shape: form(id), companion: S.companion, weapon: weaponChoice?.value || '', fresh: S.fresh, last: S.last?.id };
 }
 

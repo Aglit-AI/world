@@ -28,7 +28,7 @@ const boss = (id, name, scale, tall, gait = 'heavy') => ({
   boss: true,
 });
 const villager = (id, name, moves) => ({
-  id, name, line: name, npc: true, load: () => import('./villager.js'),
+  id, name, line: id === 'npc_mikelex' ? 'Q · Time stop for 2.5s' : name, npc: true, load: () => import('./villager.js'),
   tall: 1.65, scale: 1, r: 0.4, cam: 0, feel: { turn: 1 },
   moves: moves || { normal: ['n1', 'n2', 'n3', 'n4'], charged: 'charged', skill: 'skill', ult: 'ult', plunge: 'land' },
   voice: { ...BLOWS, pitch: 1, step: 'pad', jump: 'whoosh' },
@@ -44,6 +44,33 @@ function enemy(id, def) {
 }
 const oddity = limbed(() => import('./oddities.js'));
 export const KINDS = [
+  monster('sahur','Tung Tung Tung Sahur','Wooden night watch · South of Dwampville',
+    { boss:true, meme:true, scale:0.3, tall:1.82, r:0.42, cam:0.65, gait:'strut', accent:'#ed9950' },
+    ['butt','stamp','spin','kick'],'stamp','charge','honk',0.72),
+  monster('christcrane','Christ Crane','Chess king · Northhem',
+    { boss:true, scale:0.208, tall:1.93, r:0.52, cam:0.73, gait:'slide', accent:'#87f6ff' },
+    ['butt','spin','charge','stamp'],'spin','charge','bellow',0.7),
+  monster('creatorlucas','Lucas · Creator Mecha','A Challenge from the Creator · Galaxy Mecha World',
+    { boss:true, scale:0.19, tall:1.92, r:0.48, cam:0.72, gait:'heavy', accent:'#5ccfff' },
+    ['butt','stamp','spin','kick'],'stamp','charge','bellow',0.7),
+  ...[
+    ['basaltgolem','Basalt Golem','Molten stone','#ffad57','heavy'],
+    ['pyredrake','Pyredrake','Fire dragon','#ff6941','trot'],
+    ['rimewing','Rimewing','Ice dragon · Q stops time for 2.5s','#74eeff','trot'],
+    ['stormcoil','Stormcoil','Lightning dragon','#ffe862','trot'],
+    ['mammoth','Mammoth','Tusked colossus','#bf8d6e','heavy'],
+    ['megalodon','Megalodon','Ancient shark','#86c3e1','slide'],
+    ['reaper','Grim Reaper','Spectral harvester','#7dffc7','slide'],
+    ['lich','Lich','Crowned sorcerer · Q stops time for 2.5s','#75e5ff','slide'],
+  ].map(([id,name,line,accent,gait])=>monster(id,name,line,
+    {boss:true,scale:id==='megalodon' ? .23 : .21,tall:id==='megalodon'?1.54:1.92,r:.62,cam:.81,gait,accent},
+    gait==='trot'?['chomp','tail','flap','stamp']:['butt','spin','kick','stamp'],'spin','charge','bellow',.68)),
+  ...[['nightflute','Nightfall Piper','cragwhistle',0.32],['ashhorn','Ashhorn','kilnhorn',0.44],['gloomlily','Gloomlily','mossmantle',0.44]]
+    .map(([id,name,base,scale]) => monster(id,name,id==='nightflute'?'Giant of Northhem':'Giant of Southhem',
+      {base,boss:true,scale,tall:1.96,r:0.77,cam:0.75,gait:'heavy'},['stamp','butt','spin','kick'],'charge','spin','bellow',0.7)),
+  monster('dondolo', 'Don Din Dondolo', 'Clocktower drummer · West of Dwampville',
+    { boss: true, meme: true, scale: 0.29, tall: 1.8, r: 0.54, cam: 0.65, gait: 'heavy', accent: '#ffb339' },
+    ['butt', 'spin', 'kick', 'stamp'], 'spin', 'charge', 'honk', 0.7),
   ...[
     ['bongobun', 'Bongo Bun', 'A bread roll with a marching drum', '#ff9277'],
     ['teapotato', 'Teapotato', 'A teapot growing a potato', '#5ed9cc'],
@@ -57,7 +84,9 @@ export const KINDS = [
   boss('noctyra', 'Noctyra', 0.155, 1.85, 'flit'),
   boss('umbral_warden', 'Umbral Warden', 0.36, 1.65, 'flit'),
   boss('sebowl', 'Sebowl', 0.29, 1.45, 'hop'),
-  boss('bellmother', 'The Bell Mother', 0.09, 1.7, 'flit'),
+  boss('bellmother', 'Mother Hen', 0.09, 1.7, 'flit'),
+  mini('choirhen', 'Choir Hen', 'Mother Hen’s little singer', { scale: 1.15, tall: 1.23, r: 0.42, gait: 'hop', feel: { turn: 1, hop: true } },
+    ['peck', 'kick', 'flap', 'stamp'], 'spin', 'charge', 'chirp', 1.25),
   boss('treelliot', 'Treelliot', 0.085, 1.75),
   {
     id: 'veyrhowl', name: 'Veyrhowl', line: 'The dawn-maned wolf, at a size that fits through a gate.', load: () => import('./wolf.js'),
@@ -107,6 +136,12 @@ export const KINDS = [
   monster('wickfrog', 'Wickfrog', 'A teal frog carrying its own lantern.', { scale: 1.05, tall: 1.45, r: 0.5, gait: 'hop' }, ['chomp', 'butt', 'stamp'], 'stamp', 'charge', 'croak', 1),
   monster('cinderpip', 'Cinderpip', 'A small red lizard with a kettle for a belly.', { scale: 1.2, tall: 1.2, r: 0.5, gait: 'trot' }, ['chomp', 'tail', 'butt'], 'tail', 'charge', 'whistle', 1.4),
   // ---- wild animals (wildlife/)
+  ...[
+    ['chicken','Chicken','The egg layer of Lamp Lane.'],
+    ['bunhen','Hopscotch Hen','Rabbit × chicken'],
+    ['axolay','Axolay','Axolotl × chicken'],
+    ['squirrelhen','Acorn Clucker','Squirrel × chicken'],
+  ].map(([id,name,line]) => animal(id,name,line,1.45,id === 'bunhen' ? 1.78 : 1.4,{r:0.38},['peck','kick','spin'],'stamp','charge','chirp',1.4)),
   animal('cluckhorn', 'Cluckhorn', 'Buffalo in front, hen behind.', 1.1, 1.85, { r: 0.55, cam: 0.6 }, ['peck', 'butt', 'kick'], 'stamp', 'charge', 'bellow', 0.95),
   animal('plumebuck', 'Plumebuck', 'Long-legged, russet, and vain about its tail.', 1.35, 1.9, { r: 0.5, cam: 0.6 }, ['butt', 'kick', 'butt'], 'spin', 'charge', 'whistle', 0.9),
   animal('kilnscale', 'Kilnscale', 'A roof of fired clay on four feet.', 1.9, 1.15, { r: 0.55 }, ['butt', 'tail', 'stamp'], 'tail', 'charge', 'grunt', 1),

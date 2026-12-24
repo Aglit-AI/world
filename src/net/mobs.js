@@ -192,7 +192,7 @@ const _f = { x: 0, y: 0, z: 0, yaw: 0, state: 'idle', aggro: false, hidden: fals
 function follow(e) {
   const b = e._net.buf;
   if (!b.length) return null;
-  const m = playback(e._net.track, b, link.view(), 9, newest, performance.now()), a = m.a, c = m.c, k = m.k, s = k > 0.5 ? c : a;
+  const m = playback(e._net.track, b, link.frameTime, 9, newest, link.localTime), a = m.a, c = m.c, k = m.k, s = k > 0.5 ? c : a;
   _f.x = m.x; _f.y = m.y; _f.z = m.z; _f.yaw = a.yaw + angleDelta(a.yaw, c.yaw) * k;
   _f.state = s.state; _f.aggro = s.aggro; _f.hidden = s.hidden; _f.stun = s.stun;
   return _f;

@@ -61,6 +61,27 @@ function candles(part) {
 
 // ---- kinds -------------------------------------------------------------------------------------------------------------------
 /** far: gone at this distance; lod: detail steps; r: how much way it blocks; occ: contact shade [radius, strength]; parts(lod) -> [[geometry, material, shadow?]…] */
+// Polar growths share two instanced parts per species. Their light comes from
+// the existing night tint, so a whole field needs no extra light sources.
+function polarGrowth(L, ice, small) {
+  const stalks = [], tips = [];
+  const count = small ? 3 : 5;
+  for (let i = 0; i < count; i++) {
+    const a = i * 2.4, x = Math.cos(a), z = Math.sin(a);
+    const spread = !i ? 0 : small ? 0.3 : 1.15, h = (small ? 0.74 : 5.1) * (i ? 0.45 + 0.12 * i : 1);
+    const r = small ? 0.065 : 0.38, u = x * spread, v = z * spread;
+    stalks.push(limb([[0,-r,0,r], [u * 0.38,h * 0.48,v * 0.38,r * 0.86],
+      [u,h,v,r * 0.48]], 5));
+    const tip = ice ? new THREE.OctahedronGeometry(1) : new THREE.IcosahedronGeometry(1);
+    const w = small ? 0.14 : 0.37;
+    tips.push(tip.scale(w, w * (ice ? 2.8 : 1.3), w).translate(u, h, v));
+  }
+  const core = pairMat('prop', L.tip, { emissive: [0.04, 0.04, 0.04] });
+  glow.push([core.userData.look.u.uEmis.value, lin(L.tip[0])]);
+  const parts = [[join(stalks), pairMat('rock', L.stone, { tip: L.stoneTop, vary: true }), !small], [join(tips), core, false]];
+  return { steps: 1, far: small ? 115 : 430, lod: [115, 430], r: small ? 0 : 0.42, occ: small ? null : [1.8, 0.5], parts: () => parts };
+}
+
 let KINDS = null;
 export const glow = [];
 function kinds(ground) {
@@ -71,6 +92,10 @@ function kinds(ground) {
   KINDS.amber1 = { ...own(amberbough, H, 1), far: 560, lod: [34, 130], r: 0.42, occ: [3.2, 0.42] };
   KINDS.leaf0 = { ...own(umbrella, R, 0), far: 560, lod: [30, 110], r: 0.34, occ: [3.0, 0.5] };
   KINDS.leaf1 = { ...own(umbrella, R, 1), far: 560, lod: [30, 110], r: 0.34, occ: [3.3, 0.5] };
+  for (const id of ['northhem', 'southhem']) {
+    KINDS[id + 'Spire'] = polarGrowth(LOOKS[id], id === 'northhem', false);
+    KINDS[id + 'Bud'] = polarGrowth(LOOKS[id], id === 'northhem', true);
+  }
   const col = column();
   KINDS.column = { steps: 1, far: 480, lod: [480, 480], r: 0, occ: null, ink: true, parts: () => [[col, pairMat('rock', H.stone, { tip: H.stoneTop, vary: true }), true]] };
   const wax = pairMat('prop', ['#fff1cf', '#cfa78e']), bud = pairMat('prop', ['#ffc05a', '#e0784a'], { emissive: [0.0201, 0.0101, 0.0041] }); glow.push([bud.userData.look.u.uEmis.value, lin('#ff9c3a')]);
@@ -103,9 +128,20 @@ function heart(C, lod) { return join(C.centers.map((c, j) => { const [rx, ry] = 
 // ---- where things stand ------------------------------------------------------------------------------------------------------
 // [kind, per hectare, noise size, noise cut 0..1, scale, spread of scale, highest slope]
 const GROW = {
+  windlea: [['amber1', 4, 0.015, 0.54, 0.78, 0.65, 0.45], ['hgrass', 94, 0.033, 0.42, 0.46, 0.5, 0.55],
+    ['hflower2', 58, 0.035, 0.54, 0.38, 0.22, 0.5], ['hrock', 5, 0.018, 0.48, 0.52, 0.93, 0.7]],
+  cloverholm: [['leaf0', 12, 0.014, 0.52, 0.72, 0.64, 0.5], ['rbush', 22, 0.026, 0.5, 0.64, 0.5, 0.55],
+    ['rflower', 85, 0.039, 0.49, 0.4, 0.26, 0.5], ['rrock', 9, 0.017, 0.52, 0.6, 1.1, 0.78]],
+  farsteps: [['leaf1', 9, 0.017, 0.42, 0.67, 0.78, 0.48], ['fern', 78, 0.037, 0.45, 0.56, 0.38, 0.57],
+    ['broad', 58, 0.03, 0.53, 0.38, 0.43, 0.55], ['rrock', 5, 0.02, 0.45, 0.53, 0.98, 0.78]],
+  rustwater: [['amber0', 5, 0.014, 0.47, 0.8, 0.5, 0.48], ['hbush', 19, 0.03, 0.48, 0.61, 0.54, 0.51],
+    ['candle', 31, 0.04, 0.53, 0.95, 0.83, 0.49], ['hrock', 11, 0.018, 0.43, 0.68, 1.21, 0.8]],
   honeystone: [['amber0', 7, 0.012, 0.50, 0.95, 0.5, 0.4], ['amber1', 6, 0.012, 0.47, 0.95, 0.5, 0.4], ['hbush', 16, 0.03, 0.5, 0.6, 0.5, 0.5], ['hrock', 5, 0.02, 0.45, 0.5, 1.1, 0.7], ['hgrass', 210, 0.035, 0.50, 0.45, 0.35, 0.5], ['hflower', 90, 0.03, 0.60, 0.34, 0.2, 0.5], ['hflower2', 50, 0.027, 0.63, 0.30, 0.2, 0.5], ['candle', 26, 0.04, 0.58, 0.9, 0.8, 0.5]],
   rainmantle: [['leaf0', 17, 0.014, 0.42, 0.7, 0.75, 0.55], ['leaf1', 15, 0.014, 0.46, 0.7, 0.8, 0.55], ['twist0', 1.6, 0.01, 0.45, 0.62, 0.3, 0.4], ['twist1', 4, 0.012, 0.45, 0.55, 0.3, 0.45], ['leaf0', 60, 0.03, 0.55, 0.16, 0.18, 0.6], ['rbush', 26, 0.03, 0.46, 0.7, 0.6, 0.6], ['rrock', 5, 0.02, 0.5, 0.5, 1.2, 0.7], ['fern', 150, 0.04, 0.45, 0.55, 0.4, 0.6], ['broad', 110, 0.045, 0.50, 0.34, 0.3, 0.6], ['rflower', 80, 0.03, 0.58, 0.32, 0.2, 0.5], ['rflower2', 60, 0.028, 0.62, 0.36, 0.2, 0.5]],
 };
+for (const id of ['northhem', 'southhem']) {
+  GROW[id] = [[id + 'Spire', 11, 0.016, 0.43, 0.73, 1.15, 0.64], [id + 'Bud', 75, 0.042, 0.53, 0.5, 0.73, 0.61]];
+}
 const seeds = new Map(); let blocks = [];
 /** Places that keep clear: level ground of settlements and landmarks, and what towns.js adds: [x, z, r]. */
 export function keepClear(list) { blocks = list; }
@@ -113,7 +149,7 @@ export function keepClear(list) { blocks = list; }
 function seed(i, j) {
   const k = i + ',' + j; let s = seeds.get(k); if (s) return s; s = {}; seeds.set(k, s); const c = chunkAt(i, j); if (c.max < 0.8) return s;
   const count = {}; let most = -1; for (const l of c.land) if (l >= 0) { count[l] = (count[l] || 0) + 1; if (most < 0 || count[l] > count[most]) most = l; } if (most < 0) return s;
-  const land = LAND_IDS[most], G = GROW[land]; if (!G) return s; const out = {}, near = PADS.filter((p) => p.x > (i - 1) * CHUNK && p.x < (i + 2) * CHUNK && p.z > (j - 1) * CHUNK && p.z < (j + 2) * CHUNK).map((p) => [p.x, p.z, p.r]).concat(blocks);
+  const land = LAND_IDS[most], G = GROW[land]; if (!G) return s; const out = {}, near = PADS.filter((p) => p.x > (i - 1) * CHUNK && p.x < (i + 2) * CHUNK && p.z > (j - 1) * CHUNK && p.z < (j + 2) * CHUNK).map((p) => [p.x, p.z, p.r + 3]).concat(blocks);
   G.forEach(([kind, dens, fq, cut, size, more, steep], g) => {
     const step = Math.sqrt(10000 / dens), n = Math.ceil(CHUNK / step), big = dens < 20 && size > 0.4, a = out[kind] ||= [];
     for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) {

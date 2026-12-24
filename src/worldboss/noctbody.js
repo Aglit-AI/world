@@ -214,10 +214,11 @@ function enter(e, rig, dt, ph, L) {
   const was = L.intro || 0, now = (L.intro = was + dt), D = e._introDur, on_ = (s) => was < s && now >= s, x = e.x, z = e.z, y = ground(x, z), side = (f, r) => ({ x: x + sin(e.yaw) * f + cos(e.yaw) * r, z: z + cos(e.yaw) * f - sin(e.yaw) * r }), color = LIGHT[ph];
   if (was === 0) {
     if (ph === 0 && G.time.now - seen > 20) { seen = G.time.now; const f = side(9, -4), g = side(17, 3); epic.shot({ from: { ...f, y: y + 1.1 }, to: { ...g, y: y + 2.4 }, look: { x, y: y + 5, z }, lookTo: { x, y: y + 9, z }, dur: D + 0.2 }); }
-    else if (ph) { const f = side(15, ph === 1 ? 9 : -9), g = side(17, ph === 1 ? 2 : -2); epic.shot({ from: { ...f, y: y + 2.2 }, to: { ...g, y: y + 3 }, look: { x, y: y + 8, z }, dur: D * 0.86, ease: 0.45 }); }
+    else if (ph) { const f = side(15, ph === 1 ? 9 : -9), g = side(17, ph === 1 ? 2 : -2); epic.phaseShot({ from: { ...f, y: y + 2.2 }, to: { ...g, y: y + 3 }, look: { x, y: y + 8, z }, dur: D * 0.86, ease: 0.45 }); }
   }
   if (on_(D * 0.12) && !ph) { epic.ring(x, z, { r: 26, dur: 1.6, color }); epic.kick(0.3); }
   if (on_(D * 0.4)) {                                                                            // she opens her wings: light runs out over the whole floor
+    if (ph) epic.surge(x, y + 8, z, color, 7);
     crown.pulse(); L.blow = 1.4; for (let i = 0; i < 3; i++) epic.ring(x, z, { r: 14 + 7 * i, dur: 1, color, wait: 0.16 * i }); epic.kick(0.7); epic.flash(color, ph === 2 ? 0.7 : 0.45);
     put(rig.p.sink, 0, 2.6, 0); epic.sparks(at.x, at.y, at.z, { n: 44, power: 1.8, color }); if (ph) { epic.impact(x, z, { ...STONE, color, power: 1, r: 12 }); epic.hold(0.6); }
     if (!ph) epic.card(e.name, e.def.title, { color: '#dcecff', dur: D * 0.62 });

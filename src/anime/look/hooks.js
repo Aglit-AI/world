@@ -37,7 +37,12 @@ export function installLook() {
   const B = BANDS.beast;
   swap('lights_toon_pars_fragment', 'vec3 irradiance = getGradientIrradiance( geometryNormal, directLight.direction ) * directLight.color;', `if ( lkSun > 0.5 ) {
     float t = lkBand( dot( geometryNormal, directLight.direction ), lkFirm( lkCast ), ${F(B.T)}, ${F(B.W)}, 0.0 );
-    reflectedLight.directDiffuse += lkShade( material.diffuseColor, lkAutoShade( material.diffuseColor ), t );
+    // Soft sky bounce in shade and a narrow sunward rim. No additional light or texture lookup.
+    vec3 base = material.diffuseColor;
+    float edge = 1.0 - clamp(dot(geometryNormal, geometryViewDir), 0.0, 1.0);
+    float rim = edge * edge * edge * t * uLK[0].w;
+    vec3 shade = lkAutoShade(base) + lkLum(base) * vec3(0.018, 0.014, 0.032);
+    reflectedLight.directDiffuse += lkShade(base, shade, t) + rim * vec3(0.15, 0.085, 0.032) * (base + 0.12);
     return;
   }
   vec3 irradiance = getGradientIrradiance( geometryNormal, directLight.direction ) * directLight.color;`);

@@ -82,10 +82,23 @@ export function addWilds(SAY) {
     if (l.length) for (const q of room.present()) if (q !== p && Math.hypot(q.x - p.x, q.z - p.z) < EAR) room.tell(q, { t: 'wild', a: 'at', l });
     return undefined;
   };
+  SAY.petstrike = (link,p,room,m,now) => {
+    if (!fit(p) || p.petStrikeAct===p.lastAct || !isInt(m.life,0,2147483647) || !Number.isFinite(p.lastAct) || now-p.lastAct>2500) return;
+    const target=[...room.present()].find(q=>q.slot===m.p);
+    if (!target?.pet || target.pet.life!==m.life || !fit(target)) return;
+    if (Math.hypot(target.x-p.x,target.z-p.z)>(m.shot===true?32:12) || Math.abs(target.y-p.y)>10) return;
+    if (!pays(p,'petstrike',2.5,1,now) || target.petHit>now-400) return;
+    p.petStrikeAct=p.lastAct; target.petHit=now;
+    const left=--target.petHp;
+    room.tell(target,{t:'pethealth',life:m.life,left});
+    if (left<=0) { target.pet=null; room.cast({t:'wpet',p:target.slot}); }
+  };
   SAY.wpet = (link, p, room, m, now) => {
     if (m.k !== undefined && (typeof m.k !== 'string' || !Object.hasOwn(KIND, m.k))) return link.trouble(10, 'pet');
     if (!pays(p, 'pet', 0.5, 4, now)) return link.trouble(1, 'pet rate');
-    p.pet = m.k === undefined ? null : { k: m.k, b: m.b === 1 ? 1 : 0 };
+    const life=isInt(m.life,0,2147483647) ? m.life : 0;
+    if (p.pet?.life!==life) p.petHp=3;
+    p.pet = m.k === undefined ? null : { k: m.k, b: m.b === 1 ? 1 : 0, life };
     return room.cast({ t: 'wpet', p: p.slot, ...(p.pet || {}) }, p);
   };
 }

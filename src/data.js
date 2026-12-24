@@ -1055,7 +1055,8 @@ export const SHOPS = {
   ] },
 };
 
-Object.assign(ITEMS, POTION_ITEMS); Object.assign(RECIPES, POTION_RECIPES); SHOPS.brindle.stock.push(...POTION_STOCK);   // potions/list.js
+Object.assign(ITEMS, POTION_ITEMS); Object.assign(RECIPES, POTION_RECIPES); SHOPS.brindle.stock.push(...POTION_STOCK);
+SHOPS.doctor = { id: 'doctor', keeper: 'doctor', name: 'Village Dispensary', stock: POTION_STOCK.filter(q => ['potion_dewpetal','potion_slowbell','potion_petalflask'].includes(q.item)) };   // potions/list.js
 Object.assign(ITEMS, VIK_DISHES);   // vik/menu.js
 Object.assign(ITEMS, CAFE_ITEMS);   // cafe/menu.js
 
@@ -1085,6 +1086,7 @@ Object.assign(ITEMS, CAFE_ITEMS);   // cafe/menu.js
 //   'beam'    length, width, sweep?                  line telegraph then beam; sweep = radians rotated over `active`
 //   'swoop'   dist, width                            flyer dives through the hero along a line
 //   'summon'  adds:[{def,count}], max                spawns adds around self (level = own level - 2)
+//   Boss summon casts with a call line are one-shot phase openers, never picked at random.
 //   'rain'    count, radius, spreadR, interval       `count` telegraphed circles around the hero, `interval` apart
 //   'nova'    rings, interval, speed, maxR, width    expanding ground rings from self; hits heroes standing on the ground
 //   'pull'    radius, strength, then:{radius}        drags the hero inward for `active`, then slams
@@ -1335,18 +1337,19 @@ export const BOSSES = {
       atk('bellyflop', 'slam', { range: [0, 9], windup: 1.2, recover: 1.5, cd: 7, weight: 2, dmg: 1.45, element: 'tide', radius: 7.5, ring: { speed: 11, maxR: 18, width: 1.5 } }),
       atk('sporeLob', 'rain', { range: [6, 30], windup: 0.9, active: 2.4, recover: 0.9, cd: 9, weight: 2, dmg: 1.1, element: 'bloom', count: 6, radius: 3.2, spreadR: 9, interval: 0.4 }),
       atk('tongue', 'beam', { range: [6, 20], windup: 0.9, active: 0.3, recover: 1.1, cd: 6, weight: 2, dmg: 1.4, element: 'tide', length: 20, width: 2.4, chain: 'chomp' }),
-      atk('hatch', 'summon', { range: [0, 40], windup: 1.4, recover: 1.0, cd: 26, weight: 1, dmg: 0, adds: [{ def: 'puffcap_popper', count: 3 }], max: 4 }),
+      atk('hatch', 'summon', { range: [0, 40], windup: 1.4, recover: 1.0, cd: 26, dmg: 0, element: 'bloom', call: 'Bramblemaw cracks the seed pods. Watch for puffcaps!', adds: [{ def: 'puffcap_popper', count: 2 }], max: 4 }),
       atk('thrash', 'spin', { range: [0, 9], windup: 1.0, active: 2.6, recover: 1.8, cd: 14, weight: 1, dmg: 0.6, element: 'bloom', radius: 7, ticks: 4, moveSpeed: 4 }),
       atk('rootwall', 'nova', { range: [0, 40], windup: 1.2, recover: 1.2, cd: 16, weight: 1, dmg: 1.0, element: 'bloom', rings: 2, interval: 0.9, speed: 10, maxR: 24, width: 1.5 }),
       // the last resort (worldboss/drama.js): one great breath, then one bite. Hurting it enough or parrying the bite tips it over
       atk('lastgulp', 'melee', { range: [0, 24], windup: 3.2, active: 0.2, recover: 2.2, cd: 24, weight: 5, dmg: 2.6, element: 'tide', arc: 2.4, reach: 8.5, last: { focus: 0.018, draw: 3.4, open: 3.6, by: 'Break its breath' } }),
+      atk('fenchorus', 'summon', { range: [0, 55], windup: 1.35, recover: 0.85, cd: 30, dmg: 0, element: 'tide', call: 'A chorus answers from the fen!', adds: [{ def: 'tidewisp', count: 1 }, { def: 'sporekin_slinger', count: 1 }], max: 4 }),
     ],
     phases: [
       { at: 1.0, name: 'Lord of the Wallow', attacks: ['chomp', 'bellyflop', 'sporeLob', 'tongue'], speedMul: 1.0, intro: 4.2,
         line: 'The pond stands up. It turns out most of the pond was Bramblemaw.' },
       { at: 0.5, name: 'In Full Thorn', attacks: ['chomp', 'bellyflop', 'sporeLob', 'tongue', 'hatch', 'thrash', 'rootwall'], speedMul: 1.25, intro: 2.8,
         line: 'Thorns burst along its back. It looks, if anything, pleased.', shield: { element: 'bloom', hpFrac: 0.04 } },
-      { at: 0.33, name: 'Nothing Left but Teeth', attacks: ['chomp', 'bellyflop', 'tongue', 'thrash', 'rootwall', 'lastgulp'], speedMul: 1.45, intro: 2.6,
+      { at: 0.33, name: 'Nothing Left but Teeth', attacks: ['chomp', 'bellyflop', 'tongue', 'thrash', 'rootwall', 'lastgulp', 'fenchorus'], speedMul: 1.45, intro: 2.6,
         line: 'Two petals fall. Bramblemaw is breathing hard, and it has stopped playing.' },
     ],
     drops: [{ id: 'bramble_heart', chance: 1, min: 1, max: 1 }, { id: 'starsteel_ingot', chance: 1, min: 2, max: 3 }, { id: 'starsteel_ingot', chance: 1, min: 1, max: 2 },
@@ -1371,20 +1374,21 @@ export const BOSSES = {
       atk('sunwheel', 'beam', { range: [0, 30], windup: 1.3, active: 3.0, recover: 1.4, cd: 13, weight: 2, dmg: 1.5, element: 'ember', length: 30, width: 2.4, sweep: 4.2 }),
       atk('cinderRings', 'nova', { range: [0, 40], windup: 1.0, recover: 1.2, cd: 11, weight: 2, dmg: 1.2, element: 'ember', rings: 3, interval: 0.8, speed: 11, maxR: 30, width: 1.4 }),
       atk('meteor', 'lob', { range: [0, 40], windup: 1.0, recover: 1.0, cd: 8, weight: 2, dmg: 2.0, element: 'ember', flight: 1.4, aoe: 5.5, visual: 'meteor' }),
-      atk('attendants', 'summon', { range: [0, 40], windup: 1.4, recover: 1.0, cd: 30, weight: 1, dmg: 0, adds: [{ def: 'driftwisp', count: 2 }, { def: 'cinderkin_scrapper', count: 2 }], max: 4 }),
+      atk('attendants', 'summon', { range: [0, 40], windup: 1.4, recover: 1.0, cd: 30, dmg: 0, element: 'ember', call: 'Noctyra calls her ember guard!', adds: [{ def: 'cinderkin_scrapper', count: 1 }, { def: 'cinderkin_slinger', count: 1 }], max: 4 }),
       // phase 3 - "The Unlit Star" (Lumen)
       atk('starfall', 'volley', { range: [0, 40], windup: 1.0, active: 2.4, recover: 1.2, cd: 9, weight: 3, dmg: 0.9, element: 'lumen', waves: 4, perWave: 14, speed: 9, radius: 0.5, life: 3.6, spin: 0.22, interval: 0.6, visual: 'starBolt' }),
       atk('hollowing', 'pull', { range: [0, 40], windup: 0.9, active: 2.2, recover: 1.6, cd: 16, weight: 2, dmg: 2.4, element: 'lumen', radius: 22, strength: 7, then: { radius: 8 } }),
       atk('crownbeam', 'beam', { range: [4, 34], windup: 0.9, active: 0.5, recover: 0.9, cd: 6, weight: 2, dmg: 1.9, element: 'lumen', length: 34, width: 3.0 }),
       // the last resort (worldboss/drama.js): she gathers what light she has left over her head and brings it down once
       atk('lastlight', 'melee', { range: [0, 26], windup: 3.4, active: 0.2, recover: 2.2, cd: 26, weight: 5, dmg: 2.4, element: 'lumen', arc: 2.2, reach: 8.5, last: { focus: 0.015, draw: 3, open: 3.6, by: 'Put out the star' } }),
+      atk('starcourt', 'summon', { range: [0, 44], windup: 1.5, recover: 1, cd: 30, dmg: 0, element: 'lumen', call: 'The star court descends to defend Noctyra!', adds: [{ def: 'shellback_volt', count: 1 }, { def: 'driftwisp', count: 1 }], max: 4 }),
     ],
     phases: [
       { at: 1.0, name: 'Eclipse', element: 'rime', attacks: ['glaive', 'blink', 'shards', 'thunderfall'], speedMul: 1.0, intro: 5.0,
         line: 'NOCTYRA: Another lamplighter. You hold up a sky that is already gone.' },
       { at: 0.66, name: 'Ember of the Fallen', element: 'ember', attacks: ['glaive', 'blink', 'sunwheel', 'cinderRings', 'meteor', 'attendants'], speedMul: 1.15, intro: 3.2,
         line: 'NOCTYRA: I was the dawn here once. Let me show you what is left of it.', shield: { element: 'ember', hpFrac: 0.045 } },
-      { at: 0.33, name: 'The Unlit Star', element: 'lumen', attacks: ['glaive', 'blink', 'thunderfall', 'cinderRings', 'starfall', 'hollowing', 'crownbeam', 'lastlight'], speedMul: 1.3, intro: 3.4,
+      { at: 0.33, name: 'The Unlit Star', element: 'lumen', attacks: ['glaive', 'blink', 'thunderfall', 'cinderRings', 'starfall', 'hollowing', 'crownbeam', 'lastlight', 'starcourt'], speedMul: 1.3, intro: 3.4,
         line: 'NOCTYRA: Then come. See the Hollow from the inside.', shield: { element: 'lumen', hpFrac: 0.055 } },
     ],
     drops: [{ id: 'crown_fragment', chance: 1, min: 1, max: 2 }, { id: 'hollow_core', chance: 1, min: 2, max: 3 }, { id: 'hollow_core', chance: 1, min: 1, max: 1 },
@@ -1423,6 +1427,15 @@ export const NPCS = {
     ],
     services: ['loom'],
     barks: ['My best friend Yi brings me purple irises. I save the prettiest one for her.', 'The sky looks a touch steadier today.', 'Have you eaten? You look like you have not eaten.'],
+  },
+  doctor: {
+    id: 'doctor', name: 'Dr. Lin', title: 'Village Doctor', x: -25.5, z: 302.4, yaw: 0.65, showWhen: null, shop: 'doctor',
+    model: { height: 1.64, headScale: 1.04, build: 'slim', skin: '#cc926c',
+      hair: { color: '#43364a', shade: '#271d32', style: 'bun', length: 0.38 }, eyes: { color: '#386e66', style: 'round', brow: 'arched' }, mouth: 'smile',
+      outfit: { style: 'coat', top: '#fcf7eb', trim: '#11857e', bottom: '#364560', boots: '#59403a', gloves: '#e6f9f3', accent: '#dd5667' },
+      extras: ['glasses'], weapon: null },
+    talk: [{ when: null, dialogue: 'doctor_idle' }], services: ['cook'],
+    barks: ['Free checkups, even for monsters!', 'Three sunberries and one puff spore make two draughts.'],
   },
   pella: {
     id: 'pella', name: 'Pella Marrowby', title: 'Cook, The Simmering Kettle', x: -28.6, z: 302.4, yaw: 1.3, showWhen: null, shop: 'pella',
@@ -1562,6 +1575,14 @@ D.wick_idle_epilogue = { lines: [
 ], choices: [
   { text: 'Offer Hollow Shards', actions: [['openMenu', 'loom']] },
   { text: 'Just checking on you.' },
+] };
+D.doctor_idle = { lines: [
+  ['doctor', 'Healing here is free. For the road, buy a bottle or bring three sunberries and a puff spore to the pot. That makes two Dewpetal Draughts.'],
+], choices: [
+  { text: 'Heal me for free', actions: [['healParty']] },
+  { text: 'Buy healing potions', actions: [['openShop', 'doctor']] },
+  { text: 'Brew at the village cookpot', actions: [['openMenu', 'cooking']] },
+  { text: 'See you later.' },
 ] };
 D.pella_idle = { lines: [
   ['pella', "Sit, sit! Or stand, if you are in a hurry, but stand near the pot. What will it be?"],
@@ -2183,7 +2204,7 @@ export const TIPS = [
   'Offer Hollow Shards at the Skyloom in Dwampville to weave more stamina.',
   'Cooked food heals far more than raw ingredients. Pella\'s cookpot is always free to use.',
   'Starseeds are found in chests, quests and Warden rounds. They cannot be bought, only earned.',
-  'Lit Waydwamps can be travelled between from the map (M).',
+  'Open the map (M) to travel to any Waydwamp or distant shore, even on your first day.',
   'Captain Verrow posts three new rounds on the Warden Board every morning.',
   'Attack while falling from a height to plunge. It hits everything around the landing.',
   'A tap of Sprint is a dash with a moment of invulnerability. Holding it runs.',

@@ -8,7 +8,7 @@
 // See CONTRACT.md for the full API description.
 // =============================================================================
 import { titles } from './title-data.js';
-import { perk } from './mount/perks.js';
+import { activePerk } from './mount/perks.js';
 import {
   GAME, WORLD, BIOMES, BIOME_IDS, TERRAIN_ZONES, VILLAGE, TEMPLE, UPDRAFTS,
   ELEMENTS, ELEMENT_IDS, REACTIONS, REACTION_BY_PAIR, pairKey,
@@ -829,7 +829,7 @@ export function heroStats(heroId) {
   if (charm) accAdd(RELICS[charm.id].stats, relicMul(charm));
   if (sigil) accAdd(RELICS[sigil.id].stats, relicMul(sigil));
   if (G.world?.title && G.world.earnedTitles?.[G.world.title] === true) accAdd(titles.get(G.world.title)?.stats, 1);
-  if (G.world?.companion) accAdd(perk(G.world.companion)?.stats, 1);
+  accAdd(activePerk(G.world)?.stats, 1);
   const buffs = G.partyFx.buffs;
   for (let i = 0; i < buffs.length; i++) if (!buffs[i].heroId || buffs[i].heroId === heroId) accAdd(buffs[i].stats, 1);
   const baseHp = def.base.hp * (1 + g.hp * kb), baseAtk = def.base.atk * (1 + g.atk * k), baseDef = def.base.def * (1 + g.def * kb);

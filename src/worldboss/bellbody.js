@@ -1,6 +1,5 @@
-// worldboss/bellbody.js: the body of the Bell Mother. bellmother.js decides what she does; here is what she looks like.
-// A hooded figure of dusk-blue glass and porcelain, twenty metres tall. Her gown is a bell with a light inside it. Behind her turns a wheel
-// of hanging bells. Long cloths trail from her shoulders and sleeves, and six chains hold her to the posts beside and behind her.
+// Mother Hen and her choir on the Hollow Crown. The same merged hen plays a singer,
+// the summon prompt, a falling attacker and a small player avatar.
 //   build(scene) -> R        R.pose(q, s, dt) once a frame. q: the channels of her movement, s: what is happening (see bellmother.js)
 //   R.stage(n)               2: half her chains snap and a second wheel opens. 3: the rest snap, her gown breaks and the wheel loses a piece
 //   R.dropBell(x, z, t, o)   one of her bells comes down there in t seconds and sticks in the floor
@@ -15,7 +14,24 @@ const DUSK = '#3a3473', DEEP = '#262150', GOLD = '#e8b655', DARK = '#a4743a', CL
 export const K = 1.25, WAIST = 8.6;                                      // her size, and where her upper body bends
 const ground = (x, z) => Math.max(heightAt(x, z), 0), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const lathe = (pts, seg = 28, from = 0, len = TAU) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg, from, len);
-export const bellGeo = (s, seg = 14) => lathe([[0.02, 1], [0.3, 0.98], [0.4, 0.86], [0.44, 0.58], [0.52, 0.28], [0.7, 0.06], [0.74, 0], [0.66, 0.02], [0.45, 0.3], [0.36, 0.8]].map(([x, y]) => [x * s, y * s]), seg);
+const COMB = '#df3a42', DOWN = '#fff2cf', BEAK = '#ffa22d';
+export function henGeo(size = 1) {
+  const ball = new THREE.SphereGeometry(1, 10, 7);
+  const oval = (c,x,y,z,sx,sy,sz,rx=0) => part(ball, c, { x,y,z,sx,sy,sz,rx });
+  const parts = [
+    oval(DOWN, 0,0.36,0, 0.47,0.33,0.47),
+    oval(DOWN, 0,0.63,0.22, 0.33,0.31,0.31),
+    oval(COMB, 0,0.48,0.52, 0.06,0.09,0.05),
+    part(new THREE.ConeGeometry(0.11,0.23,6), BEAK, { y:0.59,z:0.61,rx:Math.PI/2 }),
+    oval('#d98c42', 0,0.55,-0.44, 0.19,0.29,0.14,-0.7),
+  ];
+  for (const i of [-1,0,1]) parts.push(oval(COMB, 0,0.91,0.2+i*0.12, 0.075,i ? 0.11 : 0.15,0.1));
+  for (const side of [-1,1]) parts.push(
+    oval(DEEP, side*0.15,0.68,0.49, 0.048,0.063,0.04),
+    oval('#f2c074', side*0.41,0.38,-0.04, 0.11,0.18,0.29,0.4),
+    oval(BEAK, side*0.17,0.055,0.12, 0.1,0.055,0.16));
+  return mergeGeometries(parts).scale(size,size,size);
+}
 const torus = (R, r, seg = 40, arc = TAU) => new THREE.TorusGeometry(R, r, 7, seg, arc), hoop = (R, r, y, c = GOLD, seg = 40) => part(torus(R, r, seg), c, { y, rx: Math.PI / 2 });
 const tube = (pts, r, seg = 14) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => V(...p))), seg, r, 5);
 const GOWN = [[4.3, 0.35], [3.75, 0.8], [3.0, 2.2], [2.45, 4.2], [2.0, 6.3], [1.45, 7.9], [1.0, 8.8]];
@@ -28,14 +44,20 @@ export function build(scene) {
 
   // the gown, whole and broken
   const ribs = (n, r, c = GOLD) => { const l = []; for (let i = 0; i < n; i++) l.push(part(tube(GOWN.map(([x, y]) => [0, y, x + 0.04]), r, 16), c, { ry: i / n * TAU })); return l; };
-  const hem = []; for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; hem.push(part(bellGeo(0.62, 10), i % 2 ? GOLD : BRONZE, { x: Math.sin(a) * 4.25, z: Math.cos(a) * 4.25, y: -0.3 })); }
+  const hem = [];
+  for (let i = 0; i < 14; i++) {
+    const a = i / 14 * TAU;
+    hem.push(part(new THREE.SphereGeometry(0.55,10,7), i % 2 ? GOLD : DOWN,
+      { x: Math.sin(a)*4, y:0.72, z:Math.cos(a)*4, ry:a, sy:1.6, sx:1.45, rx:-0.4 }));
+  }
   const bands = [hoop(4.3, 0.2, 0.4), hoop(3.35, 0.08, 1.5), hoop(3.0, 0.12, 2.2), hoop(2.04, 0.09, 6.2), hoop(1.1, 0.2, 8.75)];
   const whole = mesh([part(lathe(GOWN), DUSK), part(lathe(GOWN.slice(0, 4).map(([x, y]) => [x * 0.9, y])), DEEP), ...ribs(12, 0.07), ...bands, ...hem], body);
   const torn = []; for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + (i % 3) * 0.11, top = 3 + (i * 37 % 5), cut = GOWN.filter(([, y], k) => k > 2 - i % 3 || y > top); torn.push(part(lathe(cut, 5, a, 0.42 + (i % 3) * 0.12), i % 2 ? DUSK : '#4a4390')); }
   const broken = mesh([...torn, ...ribs(12, 0.1), ...bands, ...hem.filter((_, i) => i % 3)], body); broken.visible = false;
   const soulMat = light('#c9a8ff', 0), soul = new THREE.Mesh(lathe(GOWN.map(([x, y]) => [x * 0.62, y]), 20), soulMat); soul.renderOrder = 3; body.add(soul);
   const seamMat = light('#7fe0c0', 0.5), seams = new THREE.Mesh(mergeGeometries([...Array(12)].map((_, i) => part(tube(GOWN.map(([x, y]) => [0, y, x + 0.05]), 0.035, 12), null, { ry: (i + 0.5) / 12 * TAU }))), seamMat); body.add(seams);
-  const clapper = mesh([part(new THREE.SphereGeometry(1.0, 16, 12), BRONZE, { y: 0.4 }), part(new THREE.CylinderGeometry(0.12, 0.2, 7.5, 8), DARK, { y: 4.4 })], body);
+  const clapper = mesh([-1,1].map(s => part(new THREE.SphereGeometry(1.2,12,8), BEAK,
+    { x:s*1.55, y:0.25, z:3.1, sy:0.35, sz:1.65 })), body);
 
   // the upper body
   const upper = new THREE.Group(); upper.position.y = WAIST; body.add(upper);
@@ -44,26 +66,29 @@ export function build(scene) {
     part(lathe([[2.5, 3.0], [2.3, 3.5], [1.4, 4.05], [0.6, 4.35]], 24), DEEP), hoop(2.5, 0.1, 3.0), ...cage,
     ...[-1, 1].flatMap((s) => [part(new THREE.SphereGeometry(0.72, 14, 10), GOLD, { x: s * 2.1, y: 3.35 }), part(new THREE.ConeGeometry(0.3, 1.9, 7), GOLD, { x: s * 2.6, y: 4.35, rz: -s * 0.4 })])], upper);
   const heart = new THREE.Group(); heart.position.set(0, 1.15, 1.2); upper.add(heart);
-  const heartMat = toonMat('#8fc4d8', { unique: true, emissive: '#7fe0c0', emissiveIntensity: 0.6, side: THREE.DoubleSide }), hb = new THREE.Mesh(bellGeo(1.7, 20), heartMat); addOutline(hb, 0.04); heart.add(hb);
+  const heartMat = toonMat('#8fc4d8', { unique: true, emissive: '#7fe0c0', emissiveIntensity: 0.6, side: THREE.DoubleSide }), hb = new THREE.Mesh(new THREE.SphereGeometry(0.88, 20, 14), heartMat); hb.position.y = 0.8; hb.scale.y = 1.2; addOutline(hb, 0.04); heart.add(hb);
   const crack = new THREE.Mesh(tube([[0.1, 1.5, 0.62], [0.34, 1.1, 0.72], [0.1, 0.8, 0.78], [0.3, 0.45, 0.86], [0.12, 0.1, 1.14]], 0.045, 10), light('#fff2c8', 0.9)); heart.add(crack);
   const core = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 10), light('#fff2c8', 0.9)); core.position.y = 0.2; heart.add(core);
 
-  // the head: a porcelain mask inside a dark hood, under a crown of spires
+  // The comb and beak stay readable even at pocket size.
   const head = new THREE.Group(); head.position.set(0, 4.9, 0.15); upper.add(head);
-  const spires = []; for (let i = -3; i <= 3; i++) { const a = i * 0.42, h = 2.7 - Math.abs(i) * 0.45; spires.push(part(new THREE.ConeGeometry(0.17, h, 6), GOLD, { x: Math.sin(a) * 1.7, y: 3.0 + h / 2 - Math.abs(i) * 0.36, z: -0.25, rz: -a * 0.75 })); }
-  const O = 0.86, hood = lathe([[1.75, -0.7], [1.62, 0.4], [1.72, 1.4], [1.5, 2.4], [0.95, 3.15], [0.1, 3.5]], 26, O, TAU - 2 * O), rimPts = (s) => [[1.75, -0.7], [1.62, 0.4], [1.72, 1.4], [1.5, 2.4], [0.95, 3.15], [0.1, 3.5]].map(([r, y]) => [Math.sin(O) * r * s, y, Math.cos(O) * r]);
-  mesh([part(hood, DUSK), part(tube(rimPts(1), 0.1, 18), GOLD), part(tube(rimPts(-1), 0.1, 18), GOLD), ...spires, part(new THREE.OctahedronGeometry(0.36), GOLD, { y: 3.05, z: 1.0, sy: 1.6 })], head);
-  const mask = mesh([part(new THREE.SphereGeometry(1.12, 28, 22), CLAY, { y: 1.05, z: 0.32, sx: 0.9, sy: 1.22, sz: 0.82 }), part(new THREE.ConeGeometry(0.13, 0.62, 5), CLAY, { y: 0.98, z: 1.24, rx: -0.16 }),
-    part(tube([[0.42, 2.12, 0.83], [0.58, 1.78, 0.98], [0.44, 1.5, 1.14], [0.6, 1.0, 1.1], [0.5, 0.55, 1.03]], 0.028, 12), GOLD), part(new THREE.SphereGeometry(0.17, 10, 8), '#a3486e', { y: 0.36, z: 1.05, sx: 1.25, sy: 0.4, sz: 0.4 })], head, false, 0.03);
+  mesh([
+    part(new THREE.SphereGeometry(2.22,26,20), DOWN, { y:1.1, sy:0.98 }),
+    part(new THREE.ConeGeometry(0.85,1.65,8), BEAK, { y:0.88,z:2.65,rx:Math.PI/2,sz:0.63 }),
+    ...[-1,0,1].map(i => part(new THREE.SphereGeometry(0.85,14,10), COMB,
+      { y:3.35,z:i*0.96,sy:i ? 1.1 : 1.65,sx:0.56,rx:i*0.35 })),
+    ...[-1,1].map(i => part(new THREE.SphereGeometry(0.44,12,10), COMB,
+      { x:i*0.33,y:0,z:2.1,sy:1.6 })),
+  ],head);
   const eyeMat = light('#ffe6a0', 1), lids = [], trails = light('#bfe9ff', 0.55);
   for (const s of [-1, 1]) {
-    const eye = new THREE.Group(); eye.position.set(s * 0.42, 1.24, 1.09); eye.rotation.set(0, s * 0.42, -s * 0.24); head.add(eye);
-    const dark = new THREE.Mesh(new THREE.SphereGeometry(0.33, 14, 10), toonMat('#1a1438')); dark.scale.set(1.1, 0.62, 0.22); eye.add(dark);
-    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 10), eyeMat); iris.scale.set(0.95, 0.52, 0.3); iris.position.z = 0.04; eye.add(iris); lids.push(eye);
-    const tear = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 1.15), trails); tear.position.set(s * 0.46, 0.55, 1.13); tear.rotation.set(-0.12, s * 0.42, 0); head.add(tear);
+    const eye = new THREE.Group(); eye.position.set(s * 0.97, 1.43, 1.97); eye.rotation.set(0, s * 0.42, -s * 0.24); head.add(eye);
+    const dark = new THREE.Mesh(new THREE.SphereGeometry(0.33, 14, 10), toonMat('#1a1438')); dark.scale.set(1.23, 1.48, 0.48); eye.add(dark);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 10), eyeMat); iris.scale.set(0.48, 0.5, 0.28); iris.position.set(-0.08,0.12,0.14); eye.add(iris); lids.push(eye);
+    const tear = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 1.15), trails); tear.position.set(s * 0.97, 0.8, 1.99); tear.rotation.set(-0.12, s * 0.42, 0); head.add(tear);
   }
 
-  // the wheel behind her: bells that hang straight however it turns. A quarter of its rim is a piece of its own
+  // the wheel behind her: hens that stay upright however it turns. A quarter of its rim is a piece of its own
   const wheel = new THREE.Group(), WR = 5.6; wheel.position.set(0, 3.9, -1.7); upper.add(wheel);
   const spoke = (a, r0, r1, w, c) => part(new THREE.BoxGeometry(w, r1 - r0, w), c, { x: Math.sin(a) * (r0 + r1) / 2, y: Math.cos(a) * (r0 + r1) / 2, rz: -a }), thorn = (a, r, h) => part(new THREE.ConeGeometry(0.16, h, 5), GOLD, { x: Math.sin(a) * (r + h / 2), y: Math.cos(a) * (r + h / 2), rz: -a });
   const rim = [part(torus(WR, 0.2, 48, TAU * 0.75), GOLD), part(torus(WR - 0.75, 0.08, 48, TAU * 0.75), DARK)], bit = [part(torus(WR, 0.2, 16, TAU * 0.25), GOLD, { rz: -TAU * 0.25 }), part(torus(WR - 0.75, 0.08, 16, TAU * 0.25), DARK, { rz: -TAU * 0.25 })];
@@ -75,18 +100,19 @@ export function build(scene) {
   mesh(far, outer); outer.visible = false;
   const discMat = light('#7fe0c0', 0.1), disc = new THREE.Mesh(new THREE.RingGeometry(WR - 1.8, WR - 0.1, 48), discMat); disc.position.z = -0.05; wheel.add(disc);
   const many = (geo, n, p, line = 0.05, mat = solid) => { const m = new THREE.InstancedMesh(geo, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; const o = instancedOutline(m, line); p.add(m, o); m.line = o; return m; };
-  const oneBell = mergeGeometries([part(bellGeo(1.25, 14), GOLD, { y: -1.45 }), part(new THREE.SphereGeometry(0.2, 8, 6), DARK, { y: -1.45 }), part(new THREE.CylinderGeometry(0.035, 0.035, 0.4, 5), DARK, { y: -0.05 })]);
+  const oneBell = henGeo(1.55).translate(0,-1.52,0);
   const hung = many(oneBell, 12, upper), off = new Array(12).fill(0);                    // off: this bell has fallen
 
-  // arms with wide sleeves, long hands
+  // folded wings with five long flight feathers
   const arms = [];
   for (const s of [-1, 1]) {
     const arm = new THREE.Group(); arm.position.set(s * 2.1, 3.3, 0); upper.add(arm);
     mesh([part(new THREE.CylinderGeometry(0.34, 0.3, 3.3, 12), DUSK, { y: -1.7 }), part(new THREE.SphereGeometry(0.42, 12, 10), GOLD, { y: -3.4 }), hoop(0.4, 0.07, -1.2, GOLD, 18)], arm);
     const fore = new THREE.Group(); fore.position.y = -3.4; arm.add(fore); const f = [];
-    f.push(part(lathe([[1.5, -3.3], [1.3, -3.0], [0.8, -1.8], [0.46, -0.4], [0.3, 0.05]], 20), DUSK), part(lathe([[1.3, -3.1], [0.6, -1.5]], 20), DEEP), hoop(1.5, 0.12, -3.3, GOLD, 26), hoop(0.82, 0.06, -1.8, GOLD, 20), part(new THREE.CylinderGeometry(0.24, 0.2, 2.2, 10), CLAY, { y: -3.0 }), part(new THREE.SphereGeometry(0.5, 14, 10), CLAY, { y: -4.2, sy: 1.15, sz: 0.55 }));
-    for (let k = 0; k < 4; k++) { const x = (k - 1.5) * 0.25, L = 1.5 - Math.abs(k - 1.4) * 0.16; f.push(part(tube([[x, -4.5, 0], [x * 1.4, -4.5 - L * 0.5, 0.12], [x * 1.6, -4.5 - L, 0.4]], 0.1, 7), CLAY), part(new THREE.ConeGeometry(0.11, 0.42, 6), GOLD, { x: x * 1.62, y: -4.62 - L, z: 0.5, rx: Math.PI - 0.75 })); }
-    f.push(part(tube([[-s * 0.4, -4.0, 0], [-s * 0.72, -4.4, 0.16], [-s * 0.74, -4.9, 0.36]], 0.11, 6), CLAY));
+    for (let i = -2; i <= 2; i++) {
+      f.push(part(new THREE.SphereGeometry(0.66,14,10), i % 2 ? '#f1be72' : DOWN,
+        { x:i*0.48, y:-2.46, sy:4.1-Math.abs(i)*0.48, sz:0.7, rz:i*0.18 }));
+    }
     mesh(f, fore); const palm = new THREE.Object3D(); palm.position.set(0, -4.6, 0.2); fore.add(palm); const wrist = new THREE.Object3D(); wrist.position.set(0, -1.6, 0); fore.add(wrist);
     arms.push({ arm, fore, palm, wrist, s, at: V(), was: V(), in: V(), fast: 0 });
   }
@@ -135,7 +161,7 @@ export function build(scene) {
   function snap(l) { if (l.t >= 0) return; l.t = 0; l.hit = false; l.dir.subVectors(l.post, l.a).setY(0).normalize(); l.v.copy(l.dir).multiplyScalar(9 + l.i % 3 * 3); l.v.y = 5; epic.sparks(l.a.x, l.a.y, l.a.z, { n: 14, power: 1.4, color: '#ffd98a' }); }
 
   // bells that come down, stick in the floor and sink away
-  const FALL = 18, bigBell = mergeGeometries([part(bellGeo(2.9, 16), GOLD), part(torus(0.4, 0.11, 14), DARK, { y: 3.15 }), part(torus(2.05, 0.09, 26), DARK, { rx: Math.PI / 2, y: 0.12 })]), drops = many(bigBell, FALL, scene, 0.05); drops.castShadow = true; drops.visible = drops.line.visible = false;
+  const FALL = 48, bigBell = henGeo(3.25), drops = many(bigBell, FALL, scene, 0.05); drops.castShadow = true; drops.visible = drops.line.visible = false;
   const down = [...Array(FALL)].map(() => ({ on: false })), zero = new THREE.Matrix4().makeScale(0, 0, 0), eu = new THREE.Euler(); let nextDrop = 0; for (let i = 0; i < FALL; i++) drops.setMatrixAt(i, zero);
   function rain(dt) {
     let any = false;
@@ -143,7 +169,7 @@ export function build(scene) {
       const o = down[i]; if (!o.on) continue; any = true; o.t += dt; const k = o.t / o.fall; let y, s = o.size, tilt = o.tilt;
       if (k < 0) { drops.setMatrixAt(i, zero); continue; }
       if (k < 1) { y = o.g + o.from * (1 - k * k); tilt = o.tilt * k; s *= Math.min(1, k * 5 + 0.2); }
-      else { if (!o.hit) { o.hit = true; o.land && o.land(); } const u = o.t - o.fall, sink = Math.max(0, u - o.stay); y = o.g - 0.45 * o.size - sink * 1.6; tilt += Math.sin(u * 26) * 0.1 * Math.exp(-u * 5); if (sink > 2.4) { o.on = false; drops.setMatrixAt(i, zero); continue; } }
+      else { if (!o.hit) { o.hit = true; o.land && o.land(); } const u = o.t - o.fall, sink = Math.max(0, u - o.stay); y = o.g + Math.abs(Math.sin(u * 9)) * 0.55 * Math.exp(-u * 2.4) - sink * 1.6; tilt += Math.sin(u * 26) * 0.1 * Math.exp(-u * 5); if (o.swarm) s *= 1 - smooth(sink / 0.55); if (sink > (o.swarm ? 0.55 : 2.4)) { o.on = false; drops.setMatrixAt(i, zero); continue; } }
       drops.setMatrixAt(i, m4.compose(pa.set(o.x, y, o.z), q4.setFromEuler(eu.set(tilt, o.turn, tilt * 0.6)), tmp.setScalar(s)));
     }
     drops.visible = drops.line.visible = any; if (any || rain.was) drops.instanceMatrix.needsUpdate = true; rain.was = any;
@@ -151,7 +177,7 @@ export function build(scene) {
 
   const R = { root, body, upper, head, heart, arms, wheel, chains: lines, at: { heart: V(), head: V(), wheel: V() }, level: 1, turn: 0, open: 0,
     posts(list) { list.forEach((p, i) => { lines[i].post = V(p.x, p.y, p.z); }); },
-    dropBell(x, z, t, { size = 0.75, from = 30, stay = 4, land = null, wait = 0 } = {}) { const o = down[nextDrop]; nextDrop = (nextDrop + 1) % FALL; const fall = Math.min(t, 0.75); Object.assign(o, { on: true, x, z, g: ground(x, z), t: fall - t - wait, fall, from, size, stay, land, hit: false, tilt: (Math.random() - 0.5) * 0.7, turn: Math.random() * 6 }); },
+    dropBell(x, z, t, { size = 0.75, from = 30, stay = 4, land = null, wait = 0, swarm = false } = {}) { const o = down[nextDrop]; nextDrop = (nextDrop + 1) % FALL; const fall = Math.min(t, 0.75); Object.assign(o, { on: true, x, z, g: ground(x, z), t: fall - t - wait, fall, from, size, stay, land, swarm, hit: false, tilt: (Math.random() - 0.5) * 0.7, turn: Math.random() * 6 }); },
     /** One of the bells of her wheel comes loose. */
     shed(i, land) { if (off[i] || !root.visible || (R.level === 3 && i > 3 && i < 6)) return false; off[i] = 1; hung.getMatrixAt(i, m4); pa.setFromMatrixPosition(m4); upper.localToWorld(pa); R.dropBell(pa.x, pa.z, 0.75, { size: 0.55, from: Math.max(3, pa.y - ground(pa.x, pa.z)), stay: 9, land }); return true; },
     stage(n, quiet) {
@@ -161,7 +187,10 @@ export function build(scene) {
         if (!quiet) { const p = root.position; epic.debris(p.x, p.z, { r: 5, n: 16, power: 1.5, color: '#6a62b8' }); epic.sparks(p.x, p.y + 6, p.z, { n: 40, power: 1.8, color: '#c9a8ff' }); } }
     },
     /** A phrase was broken off: bells that have not begun to fall stay up. */
-    hush() { for (const o of down) if (o.on && o.t < 0) o.on = false; },
+    hush() {
+      down.forEach((o,i) => { if (o.on && (o.swarm || o.t < 0)) { o.on=false; drops.setMatrixAt(i,zero); } });
+      drops.instanceMatrix.needsUpdate=true;
+    },
     letGo() { for (const l of lines) snap(l); },
     reset() { R.level = 1; whole.visible = true; broken.visible = false; off.fill(0); R.open = 0; R.lost = 0; piece.visible = true; piece.position.set(0, 0, 0); piece.rotation.set(0, 0, 0); for (const l of lines) { l.t = -1; l.v.set(0, 0, 0); } for (const s of strips) s.ready = false; },
     blow(x, y, z) { gust.set(x, y, z); },
@@ -175,7 +204,7 @@ export function build(scene) {
       for (const l of lids) l.scale.y = 1 - s.blink * 0.93;
       clapper.rotation.set(s.swing * 0.12, 0, Math.sin(s.t * 1.9) * 0.06);
       for (const a of arms) {
-        const n = a.s > 0 ? '1' : '2', r = q['r' + n]; a.arm.rotation.set(-q['p' + n], -a.s * q['h' + n], a.s * (0.2 + 0.05 * Math.sin(s.t + a.s) + r)); a.fore.rotation.x = -0.35 - 0.25 * Math.min(1, r) - 0.3 * q['p' + n];
+        const n = a.s > 0 ? '1' : '2', r = q['r' + n] + (s.flap || 0); a.arm.rotation.set(-q['p' + n], -a.s * q['h' + n], a.s * (0.2 + 0.05 * Math.sin(s.t + a.s) + r)); a.fore.rotation.x = -0.35 - 0.25 * Math.min(1, r) - 0.3 * q['p' + n];
       }
       R.turn += dt * s.spin; wheel.rotation.set(s.tip * 0.25 + s.droop * 0.5, 0, R.turn + s.droop * 0.4); const e = R.level >= 2 ? 1 : 0; R.open += (e - R.open) * Math.min(1, dt * 1.6); outer.visible = R.open > 0.02; outer.scale.setScalar(0.65 + 0.35 * smooth(R.open)); outer.rotation.set(s.tip * 0.4 + s.droop, Math.sin(s.t * 0.6) * 0.16 * R.open, -R.turn * 1.4);
       discMat.color.set(s.color); discMat.opacity = (0.05 + 0.16 * s.pulse + 0.2 * Math.max(0, q.heart)) * s.quiet;

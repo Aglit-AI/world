@@ -1,3 +1,5 @@
+import { signatures } from './epic/signature.js';
+import { navigate } from './menu-keys.js';
 // =============================================================================
 // Lumenreach — ui.js
 // Every pixel of interface: boot/title, HUD, world-space labels, dialogue,
@@ -311,7 +313,8 @@ function portrait(model, bg, key) {
   return svg;
 }
 /** The hero's picture taken from its real model; the drawn head stands in until there is one. */
-import { rosterPortrait, chosen as titleChoice, nameError } from './anime/titlepick.js';
+import { cleanShape } from "./shapes/ids.js";
+import { ORDER as rosterOrder, rosterPortrait, chosen as titleChoice, nameError } from './anime/titlepick.js';
 export const heroPortrait = (id) => { const f = (G.mode !== 'title' && id === G.player.heroId && rosterPortrait(G.world.shape?.s)) || faceOf(id); return f ? '<img class="portrait" src="' + f + '" alt="" draggable="false">' : portrait(HEROES[id].model, HEROES[id].colors.primary, 'h_' + id).replace('<svg ', '<svg data-face="' + id + '" '); };
 onFace((id) => { for (const n of document.querySelectorAll('svg[data-face="' + id + '"]')) n.outerHTML = heroPortrait(id); });
 
@@ -879,7 +882,7 @@ function refreshTracker() {
 
 const HINTS = {
   kbm: {
-    ground: [['WASD', 'Move']],   // attack, parry, dodge, jump and the skills show their keys on their own buttons
+    ground: [['WASD', 'Move'], ['WASD / arrows', 'Browse menus · Enter to choose']],   // attack, parry, dodge, jump and the skills show their keys on their own buttons
     climb: [['WASD', 'Climb'], ['Space', 'Leap'], ['X', 'Let go']],
     glide: [['WASD', 'Steer'], ['X', 'Fold the Windkite']],
     swim: [['WASD', 'Swim'], ['Shift', 'Swim fast']],
@@ -954,7 +957,7 @@ function mLamp(ctx, x, y, s, lit) {
   ctx.beginPath();
   ctx.moveTo(x - s * 0.6, y - s); ctx.lineTo(x + s * 0.6, y - s); ctx.lineTo(x + s * 0.85, y + s * 0.3); ctx.lineTo(x + s * 0.5, y + s);
   ctx.lineTo(x - s * 0.5, y + s); ctx.lineTo(x - s * 0.85, y + s * 0.3); ctx.closePath();
-  ctx.fillStyle = lit ? '#ffc83a' : '#b9b4c8'; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.fillStyle = lit ? '#ffc83a' : '#4edbd0'; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = INK; ctx.stroke();
   if (lit) mDot(ctx, x, y, s * 0.3, '#fff8ea', null);
 }
 let _mx = 0, _my = 0, _min = false;
@@ -1444,7 +1447,7 @@ async function enterWorld() {
     const { name, tag } = titleChoice();
     const ok = await login.saveName(name, tag);
     title.saving = false;
-    if (!ok) return nameError(login.account.nameTaken ? 'That name is taken. Choose another name.' : 'Could not reserve that name. Check your connection or try another name.');
+    if (!ok) return nameError(login.account.nameTaken ? 'That name and tag are taken. Try a different tag.' : 'Could not reserve that name. Check your connection or try another name.');
     if (G.mode !== 'title' || titleChoice().name !== name || titleChoice().tag !== tag) return;
   }
   try { if (!ui.hasSave && call('opening', 'begin', false)) return; startGame(ui.hasSave ? 'ui:continue' : 'ui:newGame'); } catch (err) { console.error('[ui] entering failed', err); }
@@ -1541,7 +1544,7 @@ const menu = {
   sel: { hero: null, pick: null, inv: null, useHero: null, quest: null, shop: 0, recipe: null, forge: null, mark: null },
 };
 const MENU_META = {
-  pause: ['Paused', 'pause'], map: ['Map', 'map'], character: ['Character', 'hero'], inventory: ['Satchel', 'bag'],
+  explore: ['Explore', 'map'], roster: ['Your character', 'hero'], pause: ['Paused', 'pause'], map: ['Map', 'map'], character: ['Character', 'hero'], inventory: ['Satchel', 'bag'],
   quests: ['Journal', 'quest'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
@@ -1562,7 +1565,7 @@ export function openMenu(id, arg) {
     G.menu = id;
     setMode('menu');
   } else if (G.mode === 'menu') {
-    menu.returnTo = id === 'settings' && menu.id === 'pause' ? 'pause' : null;
+    menu.returnTo = (id === 'settings' || id === 'roster' || id === 'explore') && menu.id === 'pause' ? 'pause' : null;
     G.menu = id;
   } else { menu.pending = { id, arg }; return; }       // dialogue is still closing: open on the next play frame
   if (id === 'character') {
@@ -1649,6 +1652,14 @@ function renderMenuBody(fresh) {
 }
 function bindMenu() {
   const L = ui.L.menu;
+  window.addEventListener('keydown', e => {
+    if ((!modal.open && !menu.id) || document.querySelector('#craftui,#forgeui') || e.defaultPrevented) return;
+    const panel = modal.open ? ui.L.modal : L;
+    if (e.key==='Enter' && !e.repeat && panel.contains(e.target) && e.target.matches('[data-act]:not(button):not(input)')) {
+      e.preventDefault(); e.stopImmediatePropagation(); e.target.click(); return;
+    }
+    navigate(panel,e);
+  },true);
   L.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (!b || b.disabled) return;
@@ -1725,18 +1736,20 @@ SCREENS.pause = { render() {
   const count = (o) => { let n = 0; for (const k in o) n++; return n; };
   let links = '';
   for (const j of JOURNAL) links += '<button class="btn" data-act="goto" data-arg="' + j + '">' + icon(MENU_META[j][1], 'var(--gold)') + MENU_META[j][0] + '</button>';
-  const keys = [['WASD', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['LMB', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
-    ['E', 'Skill'], ['Q', 'Ultimate'], ['Tab', 'Potion · 5 for the next'], ['X', 'Change weapon (Shift + wheel) · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe']];
+  const keys = [['WASD', 'Move'], ['WASD / arrows', 'Browse menus · Enter to choose'], ['Mouse', 'Look'], ['Space', 'Jump · Windkite · Leap'], ['Shift', 'Dash · hold to sprint'], ['LMB', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
+    ['E', 'Skill'], ['Q', 'Ultimate'], ['Tab', 'Potion · 5 for the next'], ['X', 'Change weapon · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Heroes · Satchel · Journal'], ['7', 'Wardrobe']];
   let kh = '';
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
-  return '<div class="pause"><div class="pause-col">' +
+  return '<div class="pause"><div class="pause-col scroll">' +
     '<button class="btn big gold" data-act="close">' + icon('lamp', '#fff8ea') + 'Resume</button>' +
     (G.sys.net ? '<button class="btn big" data-act="together">' + icon('hero', 'var(--gold)') + 'Play together</button>' : '') +
-    (G.sys.pet ? '<button class="btn big" data-act="pet">' + SLIME_IC + 'Your slime</button>' : '') +
+    '<button class="btn big" data-act="goto" data-arg="roster">' + icon('hero','var(--gold)') + 'Your character</button>' +
+    (G.sys.wildlife ? '<button class="btn big" data-act="pets">' + SLIME_IC + 'Your pets</button>' : '') +
     (G.sys.wardrobe ? '<button class="btn big" data-act="wardrobe">' + icon('hero', 'var(--gold)') + 'Wardrobe</button>' : '') +
+    '<button class="btn big" data-act="goto" data-arg="explore">' + icon('map','var(--gold)') + 'Explore</button>' +
     (G.sys.village ? '<button class="btn big" data-act="villages">' + icon('lamp', 'var(--gold)') + 'Villages</button>' : '') +
     (G.sys.fishing ? '<button class="btn big" data-act="fishbook">' + icon('fish', 'var(--gold)') + 'Fish journal</button>' : '') +
-    myWorldButton() +
+    (G.sys.homemade?.inside ? '<button class="btn big" data-act="myworld">Back to the island</button>' : '') +
     '<button class="btn big" data-act="goto" data-arg="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>' +
     '<button class="btn big" data-act="save">' + icon('save', 'var(--gold)') + 'Save journey</button>' +
     '<button class="btn big ghost" data-act="quit">' + icon('back') + 'Quit to title</button>' +
@@ -1754,9 +1767,87 @@ SCREENS.pause = { render() {
 } };
 ACT.close = () => closeMenu();
 ACT.together = () => { closeMenu(); emit('net:open', {}); };   // src/net/panel.js
-/** The player's own world (src/creator/): the way in, or the way back while standing in it; a closed way says why. */
-function myWorldButton() { const w = G.sys.homemade; if (!w) return ''; const c = w.inside ? { ok: true } : w.canEnter(); return '<button class="btn big" data-act="myworld"' + (c.ok ? '' : ' disabled') + '>' + icon('lamp', 'var(--gold)') + (w.inside ? 'Back to the island' : 'My world') + (c.ok ? '' : '<small style="display:block;font-size:.72em;font-weight:500">' + esc(c.reason) + '</small>') + '</button>'; }
-ACT.myworld = () => { const w = G.sys.homemade; closeMenu(); if (w) { if (w.inside) w.leave(); else w.enter(); } };
+ACT.myworld = () => { closeMenu(); if (G.sys.homemade?.inside) G.sys.homemade.leave(); };
+ACT.pets = () => { closeMenu(); G.sys.wildlife.journal.toggle(true); };
+SCREENS.roster = { custom:true, build(host) {
+  const active=G.world.shape?.s || G.player.heroId;
+  host.innerHTML='<div class="swap-page"><input type="search" aria-label="Search characters" placeholder="Search heroes, animals, villagers and bosses"><div class="swap-grid scroll"></div></div>';
+  const search=host.querySelector('input'), grid=host.querySelector('.swap-grid');
+  for (const id of rosterOrder) {
+    const human=HEROES[id], entry=human || G.sys.shapes?.KIND[id];
+    if (!entry) continue;
+    const button=document.createElement('button'), picture=human ? faceOf(id) : rosterPortrait(id);
+    button.className='btn'; button.dataset.act='become'; button.dataset.arg=id;
+    button.setAttribute('aria-current',String(id===active));
+    if (picture) { const img=document.createElement('img'); img.src=picture; img.alt=''; button.append(img); }
+    else { const initials=document.createElement('strong'); initials.textContent=entry.name.slice(0,1); button.append(initials); }
+    button.append(document.createTextNode(entry.name)); grid.append(button);
+  }
+  search.oninput=()=>{ const q=search.value.trim().toLowerCase(); for(const b of grid.children) b.hidden=!(b.lastChild.textContent+' '+b.dataset.arg).toLowerCase().includes(q); };
+  search.onkeydown=e=>{ if(e.key==='ArrowDown'||e.key==='Enter') { e.preventDefault(); grid.querySelector('button:not([hidden])')?.focus(); } };
+  grid.querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'});
+} };
+ACT.become = id => {
+  if (!rosterOrder.includes(id)) return;
+  const p=G.player, prev=p.heroId, shape=HEROES[id] ? null : cleanShape({s:id});
+  if (!HEROES[id] && (!shape || !G.sys.shapes)) return;
+  const target=shape ? (id==='npc_felele' ? 'niv' : 'sorrel') : id;
+  const party=G.party, old=party.heroes[prev], next=party.heroes[target];
+  if (!(old.hp>0) || p.ride || p.seat || p.action) { toast('Finish your action and dismount before switching.', 'warn'); return; }
+  if (prev!==target) {
+    const ratio=old.hp / Math.max(1,core.heroStats(prev).maxHp);
+    const prior={ hp:next.hp, unlocked:next.unlocked };
+    next.hp=Math.max(1,Math.round(core.heroStats(target).maxHp*Math.min(1,ratio)));
+    next.unlocked=true; party.members[0]=target;
+    if (!G.sys.player.switchTo(0,true)) { party.members[0]=prev; Object.assign(next,prior); return; }
+    if (old.name) next.name=old.name; else delete next.name;
+  }
+  if (prev!==target) emit('party:changed',{});
+  G.world.shape=shape;
+  G.sys.shapes?.wear(shape);
+  G.sys.names?.shareName();
+  hud.dirty=true; menu.returnTo=null; closeMenu(); emit('save:request',{});
+};
+const fusions={ashpepper:'ember',frostmint:'rime',glowcap:'volt',purple_iris:'bloom',fen_lotus:'tide',skyiron_ore:'ward'};
+SCREENS.explore={ render() {
+  const actions=[
+    ['vehicle','Vehicle workshop','Grab, rotate and join parts. Choose a plan or build your own.'],
+    ['reverse','Rewind motion','Reverse four seconds of movement on your own nearby machine or loose part.'],
+    ['rise','Rise through a ceiling','Stand under a roof or raised floor within 14 metres. Land on the clear surface above.'],
+    ['build','Build a platform','Place walls, ramps, floors and roofs. Climb a wall and jump in the air to glide.'],
+    ['temple','Visit Dawnwell','Turn mirrors, push screens and split light through a crystal in four puzzle rooms.'],
+    ['creator','A Challenge from the Creator','Travel to the galaxy gate. Bring a hammer and time your dodge or parry against Lucas.'],
+  ];
+  const row=(key,title,detail,off=false)=>'<button class="row" data-act="explore" data-arg="'+key+'" '+(off?'disabled':'')+'><span class="row-main"><b>'+esc(title)+'</b><small>'+esc(detail)+'</small></span></button>';
+  let body=actions.map(a=>row(...a)).join('');
+  body+='<h4>Material fusion</h4><p>Spend one ingredient. Weapon coatings replace each other and last 60 seconds on the equipped weapon. A shield lasts 20 seconds or until it breaks.</p>';
+  for (const [id,el] of Object.entries(fusions)) {
+    const n=core.itemCount(id);
+    body+=row(id,ITEMS[id].name+' ×'+n,el==='ward'?'Forge a one-hit ward':'Coat weapon with '+ELEMENTS[el].name,!n);
+  }
+  return '<div class="scroll explore-list">'+body+'</div>';
+} };
+ACT.explore=key=>{
+  const el=fusions[key];
+  if (el) {
+    const id=G.player.heroId, weapon=G.party.heroes[id].weapon;
+    if (!weapon && el!=='ward') { toast('Equip a weapon first.','warn'); return; }
+    if (!core.removeItem(key)) return;
+    if (el==='ward') {
+      const ward=G.sys.combat.addShield({hp:1,element:'lumen',dur:20});
+      if (ward) ward.oneHitUntil=G.time.now+20;
+    } else G.partyFx.infuse[id]={element:el,t:60,weapon};
+    emit('save:request',{}); renderMenuBody(false);
+    toast(el==='ward'?'Ward ready · blocks one strike':ELEMENTS[el].name+' coating · 60 seconds','good'); return;
+  }
+  menu.returnTo=null; closeMenu();
+  if (key==='vehicle') G.sys.invent?.openVehicles();
+  if (key==='reverse') G.sys.invent?.rewind();
+  if (key==='rise') G.sys.climb.rise();
+  if (key==='build') G.sys.raise?.toggle(true);
+  if (key==='temple') G.sys.travel?.pick('at:-240.5,130');
+  if (key==='creator') G.sys.travel?.pick('at:-3400,1193');
+};
 ACT.goto = (arg) => openMenu(arg);
 ACT.villages = () => { closeMenu(); setTimeout(() => G.sys.village && G.sys.village.open(), 60); };      // src/village/
 ACT.pet = () => { closeMenu(); if (G.sys.pet) G.sys.pet.openStyler(); };              // src/pet/styler.js
@@ -2090,7 +2181,7 @@ function mk(x, z, cls, inner, arg, titleText) {
 function mapMarkersHtml() {
   const w = G.world, p = G.player;
   let h = '';
-  for (const a of AREAS) if (w.areas[a.id]) h += '<div class="mk-area" style="left:' + mapPct(a.x) + '%;top:' + mapPct(a.z) + '%"><span>' + esc(a.name) + '</span></div>';
+  for (const a of AREAS) h += '<div class="mk-area" style="left:' + mapPct(a.x) + '%;top:' + mapPct(a.z) + '%"><span>' + esc(a.name) + '</span></div>';
   for (const c of CAMPS) {
     if (!w.campsEver[c.id] && core.dist2(p.pos.x, p.pos.z, c.x, c.z) > 160) continue;      // unknown until seen or cleared
     h += mk(c.x, c.z, 'mk-camp' + (w.camps[c.id] ? ' done' : ''), icon('camp', w.camps[c.id] ? '#b9b4c8' : '#e8432e'), 'camp:' + c.id, c.name);
@@ -2101,7 +2192,7 @@ function mapMarkersHtml() {
     if (!core.checkCond(b.requires) && !(w.bosses[id] && w.bosses[id].kills)) continue;
     h += mk(b.arena.x, b.arena.z, 'mk-boss', icon('boss', '#e8432e'), 'boss:' + id, b.name);
   }
-  for (const wp of WAYPOINTS) h += mk(wp.x, wp.z, 'mk-lamp' + (w.waypoints[wp.id] ? ' lit go' : ' go'), icon('lamp', w.waypoints[wp.id] ? '#ffc83a' : '#b9b4c8'), 'wp:' + wp.id, wp.name + (w.waypoints[wp.id] ? ' · click to go there' : ' · dark · click to go there'));
+  for (const wp of WAYPOINTS) h += mk(wp.x, wp.z, 'mk-lamp' + (w.waypoints[wp.id] ? ' lit go' : ' go'), icon('lamp', w.waypoints[wp.id] ? '#ffc83a' : '#4edbd0'), 'wp:' + wp.id, wp.name + (w.waypoints[wp.id] ? ' · click to go there' : ' · travel here to light it'));
   for (const n of G.npcs) {
     if (n.visible === false) continue;
     const def = n.def || NPCS[n.id] || {};
@@ -2123,12 +2214,12 @@ function mapSideHtml() {
   const w = G.world, sel = menu.sel.mark || '';
   const count = (o) => { let n = 0; for (const k in o) n++; return n; };
   const i = sel.indexOf(':'), kind = i > 0 ? sel.slice(0, i) : sel, id = i > 0 ? sel.slice(i + 1) : '';
-  let card = '<div class="empty">Click anywhere to go there at once. Drag to pan, scroll or pinch to zoom.</div>';
+  let card = '<div class="empty">Choose a town to travel, or open Lumenreach for island waypoints. Drag to pan, scroll or pinch to zoom.</div>';
   if (kind === 'wp' && WAYPOINT_MAP[id]) {
     const wp = WAYPOINT_MAP[id], lit = !!w.waypoints[id];
     card = '<div class="q-type">Waydwamp · ' + esc(BIOMES[wp.biome] ? BIOMES[wp.biome].name : '') + '</div><div class="q-name">' + esc(wp.name) + '</div>' +
-      (lit ? '<p>Its flame is steady. A Warden can step from one lit dwamp to another.</p><div class="det-btns"><button class="btn gold" data-act="travel" data-arg="' + esc(id) + '">' + icon('lamp', '#fff8ea') + 'Travel</button></div>'
-        : '<p>Dark for now. Find it and light it to travel here.</p>');
+      (lit ? '<p>Lit. Rest here to restore your party.</p>' : '<p>Travel here and light the dwamp to earn Starseeds.</p>') +
+      '<div class="det-btns"><button class="btn gold" data-act="travel" data-arg="' + esc(id) + '">' + icon('lamp', '#fff8ea') + 'Travel</button></div>';
   } else if (kind === 'sh' && SHRINE_MAP[id]) {
     const s = SHRINE_MAP[id];
     card = '<div class="q-type">Resonance Shrine</div><div class="q-name">' + esc(s.name) + '</div><p>' + (w.shrines[id] ? 'Solved. It hums contentedly.' : esc(s.hint)) + '</p>';
@@ -2154,7 +2245,7 @@ function mapSideHtml() {
   }
   const lg = (ic, col, label, n) => '<div>' + icon(ic, col) + '<span>' + label + '</span>' + (n !== undefined ? '<b>' + n + '</b>' : '') + '</div>';
   return '<div class="card map-card">' + card + '</div><h4>Legend</h4><div class="legend">' +
-    lg('lamp', '#ffc83a', 'Waydwamps lit', count(w.waypoints) + ' / ' + WAYPOINTS.length) + lg('shrine', '#c08cff', 'Shrines solved', count(w.shrines) + ' / ' + SHRINES.length) +
+    lg('lamp', '#4edbd0', 'Available for travel') + lg('lamp', '#ffc83a', 'Waydwamps lit', count(w.waypoints) + ' / ' + WAYPOINTS.length) + lg('shrine', '#c08cff', 'Shrines solved', count(w.shrines) + ' / ' + SHRINES.length) +
     lg('camp', '#e8432e', 'Enemy camps cleared', count(w.campsEver) + ' / ' + CAMPS.length) + lg('chest', '#ffcf5a', 'Chests opened', count(w.chests) + ' / ' + CHESTS.length) +
     lg('shard', '#7f8fff', 'Hollow Shards found', (w.shardsTotal || 0) + ' / ' + SHARDS.length) + lg('boss', '#e8432e', 'Great foes') + lg('lumen', '#ffe95e', 'Tracked objective') + '</div>';
 }
@@ -2206,7 +2297,7 @@ SCREENS.map = {
     mapCenterOn(G.player.pos.x, G.player.pos.z);
     // pan with one pointer, pinch with two, zoom with the wheel
     v.el.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.map-zoom')) return;
+      if (!v.layer.contains(e.target)) return;
       v.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
       v.moved = false; v.downX = e.clientX; v.downY = e.clientY; v.pinch = 0;
     });
@@ -2228,7 +2319,7 @@ SCREENS.map = {
     v.el.addEventListener('pointerup', up);
     // a click on open land: go there. Marks and buttons have their own clicks.
     v.el.addEventListener('click', (e) => {
-      if (v.moved || !G.sys.travel || e.target.closest('[data-act], .map-zoom')) return;
+      if (v.moved || !G.sys.travel || !v.layer.contains(e.target) || e.target.closest('[data-act]')) return;
       const r = v.layer.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width - 0.5) * C.WORLD_SIZE, z = ((e.clientY - r.top) / r.height - 0.5) * C.WORLD_SIZE;
       if (G.sys.travel.pick('at:' + x.toFixed(1) + ',' + z.toFixed(1)) === 'go') closeMenu();
     });
@@ -2875,6 +2966,7 @@ export function init(ctx) {
   root.addEventListener('contextmenu', (e) => { if (!e.target.closest('input')) e.preventDefault(); });
   bindLook((ctx && ctx.canvas) || document.getElementById('game-canvas'));
   bindEvents();
+  signatures(root,rosterPortrait);
 
   try { ui.hasSave = !!core.getBootSave(); } catch (err) { ui.hasSave = false; }
   ui.touchOn = false;
