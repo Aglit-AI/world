@@ -54,12 +54,15 @@ export function waterLife(){
     });
     if(!painted)return;
     const rgba=ctx.getImageData(0,0,size,size).data;
+    let open=true;
     for(let k=0;k<bytes.length;k++){
       const a=rgba[4*k+3];
       bytes[k]=a===0?0:a===255?255:124+Math.round(a*8/255);
+      if(a<255)open=false;
       if(a>=128)visible.value=1;
     }
     if(!visible.value)return;
+    if(open){mask.needsUpdate=true;return}
     // Sweep in both directions with unit and diagonal costs. A neighbour
     // across the bank is at least half a texel away. Keep partial coverage
     // on the original edge, even for a thin inlet.
@@ -81,7 +84,9 @@ export function waterLife(){
   }
   function follow(x,z,a,b,streets){
     if(!streets)return;
-    const left=Math.round(x/32)*32-size/2,top=Math.round(z/32)*32-size/2;
+    // Keep the 110 m water radius inside the 256 m texture, but stagger
+    // bank-distance sweeps halfway between the 160 m terrain grid shifts.
+    const left=Math.floor(x/32)*32+16-size/2,top=Math.floor(z/32)*32+16-size/2;
     const changed=left!==ox||top!==oz||version!==streets.waterVersion;
     if(changed){
       version=streets.waterVersion;ox=left;oz=top;

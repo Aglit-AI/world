@@ -567,7 +567,10 @@ function updateNpcs(dt) {
     if (!npc.visible) continue;
     const routine = npc.def.routine;
     routine?.move(npc);
-    const d2 = distSq2(p.x, p.z, npc.x, npc.z);
+    // An overflight should not build, animate or trigger greetings from
+    // people several storeys below the rider.
+    const dy = camera && npc !== talking ? p.y - npc.y : 0;
+    const d2 = distSq2(p.x, p.z, npc.x, npc.z) + dy * dy;
     const campus=!!(G.sys.real && routine && npc!==talking);
     let h = npc.humanoid;
     if(campus && camera && d2>12*12){

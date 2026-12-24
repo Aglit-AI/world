@@ -394,23 +394,40 @@ async function build(coordinates){
       for(const b of list)line(b.rim[0],0,c);
     }
     if(onCampus)ctx.drawImage(campus,-510,-445,850,800);
-    // Reuse the streamed street layer between block changes.
-    if(!streetMap||streetMap.generation!==roads.generation||Math.abs(streetMap.x-x)>220||Math.abs(streetMap.z-z)>220){
-      const layer=streetMap?.layer||document.createElement('canvas');
-      if(!streetMap)layer.width=layer.height=800;
-      const c=layer.getContext('2d');
-      c.resetTransform();c.clearRect(0,0,800,800);c.translate(400-x,400-z);
-      c.strokeStyle=ctx.strokeStyle;c.fillStyle=ctx.fillStyle;
-      roads.draw((r,width,rail,plaza,creek)=>{
-        if(plaza||creek)return;
-        if(!rail){line(r,width,c);return}
-        c.strokeStyle='#423e4f';line(r,width,c);
-        c.strokeStyle='#e8dcd1';line(r,1,c);
-        c.strokeStyle=ctx.strokeStyle;
-      });
-      streetMap={layer,x,z,generation:roads.generation};
+    const half=Math.ceil(radius)+72,side=2*half;
+    const move=!streetMap||streetMap.layer.width!==side||Math.abs(streetMap.x-x)>64||Math.abs(streetMap.z-z)>64;
+    if(move||streetMap.generation!==roads.generation||streetMap.mask!==roads.maskVersion){
+      let parts=roads.mapParts(move?x:streetMap.x,move?z:streetMap.z,half+32);
+      if(move||parts.length!==streetMap.parts.length||parts.some((p,i)=>p!==streetMap.parts[i])){
+        if(!move)parts=roads.mapParts(x,z,half+32);
+        const layer=streetMap?.layer||document.createElement('canvas');
+        if(layer.width!==side||layer.height!==side)layer.width=layer.height=side;
+        const c=layer.getContext('2d');
+        c.resetTransform();c.clearRect(0,0,side,side);c.translate(half-x,half-z);
+        const widths=new Map(),tracks=new Path2D();
+        function segment(path,[a,b,dx,dz]){
+          path.moveTo(a-dx/2,b-dz/2);path.lineTo(a+dx/2,b+dz/2);
+        }
+        for(const p of parts){
+          for(const s of p.roads){
+            if(!widths.has(s[4]))widths.set(s[4],new Path2D());
+            segment(widths.get(s[4]),s);
+          }
+          for(const s of p.rails)segment(tracks,s);
+        }
+        c.strokeStyle=ctx.strokeStyle;c.fillStyle=ctx.fillStyle;
+        for(const [width,path] of widths){c.lineWidth=width;c.stroke(path)}
+        c.strokeStyle='#423e4f';c.lineWidth=3;c.stroke(tracks);
+        c.strokeStyle='#e8dcd1';c.lineWidth=1;c.stroke(tracks);
+        for(const p of parts){
+          for(const b of p.houses)line(b.rim[0],0,c);
+          for(const site of p.sites)if(site.ring)line(site.ring,0,c);
+        }
+        streetMap={layer,x,z,parts};
+      }
+      streetMap.generation=roads.generation;streetMap.mask=roads.maskVersion;
     }
-    ctx.drawImage(streetMap.layer,streetMap.x-400,streetMap.z-400);
+    ctx.drawImage(streetMap.layer,streetMap.x-half,streetMap.z-half);
     ctx.restore();
   }
   function mini(ctx,S,ppm,yaw){draw(ctx,S,S,ppm,yaw+Math.PI)}

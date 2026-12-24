@@ -36,7 +36,7 @@ export function paintWalls(parent,batches){
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
     geo.setAttribute('uv',new T.Float32BufferAttribute(coords,2));
-    geo.computeVertexNormals();sheet.refs++;
+    geo.computeVertexNormals();geo.userData.blockOwned=true;sheet.refs++;
     geo.addEventListener('dispose',()=>{
       if(!--sheet.refs){sheet.material.dispose();sheet.map.dispose();sheets.delete(bitmap)}
     });

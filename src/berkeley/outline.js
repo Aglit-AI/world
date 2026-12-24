@@ -5,6 +5,7 @@ const bounds=new WeakMap();
 // A polygon already present in the base map wins, including courtyards.
 export function fillOutlines(tiles,ways,inside,campus){
   const extra=new Map(),index=new Map(),seen=new Set();
+  if(!ways.length)return extra;
   const key=(x,z)=>Math.floor(x/128)+','+Math.floor(z/128);
   function add(h){
     const k=key(h.x,h.z);

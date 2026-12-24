@@ -351,7 +351,7 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
   h.root.scale.setScalar(k); h.rig.visible = false;
   const step = h.update; let fitted = null, acc = 0, seen = true; h.who = id; h.must = must;
   const set = { file: B.file, head: B.head || 1, shape: B.shape, walk: 'walk', idleAlt: FOLK[id]?.idleAlt || null };
-  const away = () => { if (h.playable) return 0; const p = h.root.position, c = G.mode === 'title' || G.mode === 'boot' ? G.player.pos : G.three.camera ? G.three.camera.position : G.player.pos; return Math.hypot(p.x - c.x, p.z - c.z); };
+  const away = () => { if (h.playable) return 0; const p = h.root.position, c = G.mode === 'title' || G.mode === 'boot' ? G.player.pos : G.three.camera ? G.three.camera.position : G.player.pos; return Math.hypot(p.x - c.x, p.z - c.z, G.sys.real ? p.y - c.y : 0); };
   // the line asks this each time it has a free place: whom the player talks to, then the story's people, then near and in view
   // Keep a lightweight moving stand-in at distance. Check again when the
   // queue is ready so a teleport cannot start a village full of stale jobs.
@@ -385,7 +385,7 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
   };
   people.add(h);
   h.update = (dt, move) => {
-    const p = h.root.position, cam = G.three.camera, d = h.playable ? 0 : cam ? Math.hypot(p.x - cam.position.x, p.z - cam.position.z) : 0; people.add(h);
+    const p = h.root.position, cam = G.three.camera, d = away(); people.add(h);
     if (h.skin && h.skin !== fitted) { fitted = h.skin; fitSprings(h.skin, k); }
     if (!h.skin) { h.rig.visible = !h.stand && (h.playable || (compactGraphics && d < 48)); return step(dt, move); }
     if (cam && _fAt !== G.time.frame) { _fAt = G.time.frame; _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); }
