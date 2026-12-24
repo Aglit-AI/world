@@ -62,6 +62,17 @@ function dress(h, look) {
   const sk = copySkin(base, h), m = h.model, o = m.outfit || {}, cols = [byte(m.skin, 0.12), byte(m.hair && m.hair.color), byte(o.top), byte(o.bottom), byte(o.boots), byte(o.trim), byte(m.eyes && m.eyes.color), [255, 255, 255]], made = [];
   const own = (g) => { const z = base.zones.get(g); if (!z) return g; const q = dye(g, z, cols); made.push(q); return q; };
   sk.group.traverse((q) => { if (!q.isMesh) return; if (q.name === 'villager') { sk.main = q; } q.geometry = own(q.geometry); });
+  // The baked levels share vertex order, so one dye buffer fits every distance.
+  // Keep each base's triangle indices and outline groups intact.
+  const levels=sk.main && base.lods?.map((g,i)=>{
+    if(!i)return sk.main.geometry;
+    const lod=new THREE.BufferGeometry();
+    for(const k in sk.main.geometry.attributes)lod.setAttribute(k,sk.main.geometry.attributes[k]);
+    lod.setIndex(g.index);
+    for(const part of g.groups)lod.addGroup(part.start,part.count,part.materialIndex);
+    made.push(lod);
+    return lod;
+  });
   if (sk.bones.head && look.head) sk.bones.head.scale.setScalar(look.head);
   let acc = 0, seen = null; h.rig.visible = false; h.root.add(sk.group); copyIn(sk);
   h.stand = {
@@ -70,6 +81,7 @@ function dress(h, look) {
       h.rig.visible = false;
       const cam = G.three.camera, p = h.root.position, d = cam ? Math.hypot(p.x - cam.position.x, p.z - cam.position.z) : 0; if (cam && at !== G.time.frame) { at = G.time.frame; frustum.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); light(cam); }
       ball.center.set(p.x, p.y + 1, p.z); const vis = h.playable || frustum.intersectsSphere(ball); if (vis !== seen) sk.group.visible = seen = vis;
+      if (levels && vis) sk.main.geometry=levels[h.playable||d<9?0:d<22?1:2];
       acc += dt; if (acc < (!vis ? 0.4 : d < 13 ? 0 : d < 28 ? 0.032 : 0.09)) return; sk.update(Math.min(acc, 0.12), move); acc = 0;
     },
     /** The real body is on: it goes on from the pose this one had. */

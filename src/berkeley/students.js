@@ -119,6 +119,7 @@ export function students(ground,origin,slacklines,root){
     if(look.search){
       searchable.push([look.search,x,z,false]);
       if(route)movingStops.set(look.search,track);
+      else if(game)stops.push([look.search,COURTS[role].x-6,COURTS[role].z-2,x,z]);
       else stops.push([look.search,x,z+3.7,x,z]);
     }
     if(name==='Zuri')movingStops.set('Doe running club · Zuri and Pax',track);
@@ -127,6 +128,7 @@ export function students(ground,origin,slacklines,root){
       movingStops.set('Campus marching band · Campanile',track);
     }
     const routine={
+      rally:!!game,
       move(n){
         if(n.down)return;
         if(game&&(G.player.pos.x-origin.x-x)**2+(G.player.pos.z-origin.z-z)**2>115**2)return;

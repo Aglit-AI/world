@@ -45,6 +45,7 @@ export function realWildlife(root,origin){
     if(active>=0)p.out=p.list.length+active;
     if(take.length){
       p.list.push(...take);
+      pets.limitFollowers(p);
       G.world.nativeImported=(G.world.nativeImported|0)+take.length;
       emit('pets:changed',{});emit('save:request',{});
     }

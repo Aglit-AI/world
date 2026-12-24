@@ -49,7 +49,7 @@ function tune() {
 function apply(step, why) {
   Q.step = Math.max(0, Math.min(LAST, step));
   tune();
-  Q.late = Q.good = 0; Q.quietTo = now() + SETTLE; gaps.length = span = 0; Q.why = why;
+  Q.late = Q.good = 0; Q.quietTo = now() + (G.sys.real && why==='late frames' ? 1500 : SETTLE); gaps.length = span = 0; Q.why = why;
   try { localStorage.setItem(KEY, String(Q.step)); } catch { /* private window */ }
 }
 
@@ -60,10 +60,10 @@ function judge() {
   const skip = STEPS[Q.step].skip, cap = G.settings.fps === '30' ? 30 : 60 / skip, want = 1000 / cap, gpu = stage.gpuMs();
   const late = mid > want * 1.28 || (gpu != null && gpu > 15 * skip), easy = mid < want * 1.1 && (gpu == null || gpu < 7);
   if (late) {
-    Q.good = 0; if (++Q.late < 2) return;
+    Q.good = 0; if (++Q.late < 2 && !(G.sys.real && mid > want*1.8)) return;
     if (now() - Q.raisedAt < 20000) { Q.ceiling = Q.step + 1; Q.upWait = Math.min(600000, Q.upWait * 4); }        // the step up was too much: stay below it for a good while
     // Two steps that changed nothing: the picture is not what is slow (a 30 Hz screen, a busy computer). Give the better picture back.
-    const p = Q.was; if (p.length >= 2 && Q.step < LAST && mid > p[p.length - 2].mid * 0.94 && (gpu == null || gpu < 9)) { const back = p[p.length - 2].step; Q.was = []; apply(back, 'steps did not help'); Q.quietTo = now() + Q.retry; Q.retry = Math.min(3600000, Q.retry * 3); return; }
+    const p = Q.was; if (p.length >= 2 && mid < want * 1.8 && Q.step < LAST && mid > p[p.length - 2].mid * 0.94 && (gpu == null || gpu < 9)) { const back = p[p.length - 2].step; Q.was = []; apply(back, 'steps did not help'); Q.quietTo = now() + Q.retry; Q.retry = Math.min(3600000, Q.retry * 3); return; }
     if (Q.step >= LAST) { Q.late = 0; return; }
     p.push({ step: Q.step, mid }); if (p.length > 4) p.shift();
     apply(Q.step + (mid > want * 2.2 && Q.step < LAST - 1 ? 2 : 1), 'late frames');
@@ -118,7 +118,7 @@ export function attach(s) {
   release.init({ renderer, scene, small: compactGraphics || G.settings.quality === 'low', freeTargets: s.freeTargets, buildTargets: s.buildTargets });
   if (from) apply(from, 'last time');
   on('mode:changed', ({mode, prev}) => { if (mode === 'title' || prev === 'title') tune(); redraw(); Q.quietTo = Math.max(Q.quietTo, now() + SETTLE); gaps.length = span = 0; });
-  on('settings:changed', (e) => { if (e && e.key === 'quality') { Q.ceiling = compactGraphics ? 2 : 0; Q.upWait = 20000; Q.was = []; release.small(compactGraphics || e.value === 'low'); } });
+  on('settings:changed', (e) => { if (e && e.key === 'quality') { Q.ceiling = compactGraphics ? 2 : 0; Q.upWait = 20000; Q.was = []; if (!Q.held) apply(Q.ceiling, 'setting'); release.small(compactGraphics || e.value === 'low'); } });
   G.sys.quality = {
     get pace() { return pace(now()); }, frames,
     get info() { return { step: Q.step, of: LAST, why: Q.why, fps: Q.fps, gpuMs: stage.gpuMs(), handheld, compactGraphics, ...release.stats }; },
@@ -129,4 +129,4 @@ export function attach(s) {
   };
 }
 /** The player chose another Graphics quality: stage.js has just reset the look to it. */
-export function refresh() { if (stage) apply(compactGraphics ? Math.max(2, Q.step) : 0, 'setting'); }
+export function refresh() { if (stage) apply(compactGraphics ? Math.max(2, Q.step) : Q.step, 'setting'); }
