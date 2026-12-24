@@ -692,11 +692,12 @@ SAY.chat = (link, p, room, m, now) => {
   const seen = screen(text), mark = print(text);
   if (seen.refused) { link.hub.count('chat refused'); return no(seen.refused); }
   if (rec.talk.print === mark && now - rec.talk.at < SAME_MS) return no('You just said that.');
-  const to = (friends ? [...room.present()].filter((q) => q !== p && q.band === p.band) : (housemates(room, p) || nearby(room, p, flat)).filter((q) => q.ears))
+  const secret = typeof room.channel === 'string';
+  const to = (friends ? [...room.present()].filter((q) => q !== p && q.band === p.band) : secret ? [...room.present()].filter(q => q !== p) : (housemates(room, p) || nearby(room, p, flat)).filter((q) => q.ears))
     .filter((q) => !q.shush.has(p.slot) && (q.ip === p.ip || !link.hub.mutes.has(q.ip, p.ip, now)));
-  if (!to.length) return no(friends ? 'None of your friends are here. Send them the invite link.' : 'Nobody is near enough to hear you.');
+  if (!to.length && (!secret || friends)) return no(friends ? 'None of your friends are here. Send them the invite link.' : 'Nobody is near enough to hear you.');
   rec.talk.print = mark; rec.talk.at = now;
-  const s = JSON.stringify({ t: 'chat', p: p.slot, m: seen.text, w: friends ? 'friends' : 'near' });
+  const s = JSON.stringify({ t: 'chat', p: p.slot, m: seen.text, w: friends ? 'friends' : secret ? 'channel' : 'near' });
   for (const q of to) q.link.raw(s);
   return link.raw(s);
 };

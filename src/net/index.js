@@ -41,7 +41,7 @@ const net = {
   muted, mute, remove: (slot) => link.send({ t: 'remove', p: slot }), door: (o) => link.send({ t: 'door', ...o }), get shut() { return !!link.shut; },
   inHouse: atHome,
   party: (op, data) => joined && link.send({ t: 'party', op, ...data }),
-  make, join, chat, emote, point, goTo, holdLift, helper,
+  reconnect: autoJoin, make, join, chat, emote, point, goTo, holdLift, helper,
   get world() { return world; }, get ticket() { return ticket; }, get choice() { return choice(); }, get seeking() { return auto && !joined; },
   /** Free words: in a private room to everybody, in a shared world to who stands near or to friends who came by invite. */
   get canTalk() { return joined; }, get hasMates() { return [...mates].some((s) => heroes.get(s)); }, get ears() { return ears; }, setEars,
@@ -116,6 +116,7 @@ function started() {
   waitPlay = false;
   if (joined) leave();
   if (choice() === 'alone') { held = true; link.leave(); return; }
+  held = false;
   const kept = link.kept(), asked = cleanCode(new URLSearchParams(location.search).get('room') || '');
   if (kept && kept.channel === channel() && (!asked || asked === kept.room)) { returning = kept.room; link.back(kept, { ...kit(), name: panel.nameToUse() }); return; }
   const mate = String(new URLSearchParams(location.search).get('with') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32);
@@ -165,7 +166,10 @@ function state(status) {
 function closed(text, code, room) { const was = joined, seeking = auto && !was, back = !!returning; solo(); returning = ''; auto = false;
   if (code === 'full') {
     panel.said(label() + ' is full. Choose another channel.', code);
-    panel.open(); return;
+    if (choice() === 'world' && !held) {
+      later(autoWait); autoWait = nextWait(autoWait);
+    }
+    return;
   }
   if (seeking) {                                                            // no shared world now: play alone at once, say so once, try again quietly
     if (!told) { told = true; emit('toast', { text: code === 'busy' ? 'Every shared world is full. You play alone and join one later.' : 'No shared world answers right now. You play alone and join it later.', kind: 'warn' }); }

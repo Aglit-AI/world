@@ -109,7 +109,7 @@ function keyDown(e) {
   if (!net.live) {
     if (chatKey && !e.repeat && !G.uiHold && !e.target?.closest?.('button,a,[role=button]')) {
       e.preventDefault(); e.stopImmediatePropagation();
-      open(); said_('Join the shared world or a private room to chat.');
+      openTalk();
     }
     return;
   }
@@ -125,21 +125,31 @@ function keyDown(e) {
 }
 const free = () => { if (G.sys.input) G.sys.input.exitPointerLock(); };
 const hold = () => { G.uiHold = shown || !talk.hidden || !moods.hidden || !phr.hidden; };
-function openTalk() { if (!net.live || G.mode !== 'play') return; toggleMoods(false); if (!net.canTalk) { toggleWords(); return; } toggleWords(false); aim(); talk.hidden = false; root.classList.add('chatting'); log.scrollTop = log.scrollHeight; free(); hold(); talk.firstChild.focus(); }
+function openTalk() {
+  if (G.mode !== 'play') return;
+  if (!net.live && net.choice !== 'world') {
+    emit('toast',{text:'Chat is off while playing alone.',kind:'info'}); return;
+  }
+  if (!net.live) net.reconnect();
+  toggleMoods(false); toggleWords(false); aim(); talk.hidden = false; root.classList.add('chatting'); log.scrollTop = log.scrollHeight; free(); hold(); talk.firstChild.focus(); }
 function toggleWords(v) { const want = typeof v === 'boolean' ? v : phr.hidden; if (want === !phr.hidden) return; phr.hidden = !want || !net.live; if (!phr.hidden) { toggleMoods(false); free(); } hold(); }
 /** Say who will hear: people nearby, or friends anywhere. A private room has no choice to make. */
 function aim() {
   // Do not quietly redirect a private draft to nearby strangers when a friend leaves.
-  if (!net.world || (!net.hasMates && !talk.firstChild.value)) to = 'near';
-  toB.hidden = !net.world; toB.disabled = !net.hasMates && to !== 'friends'; toB.textContent = to === 'friends' ? 'Invite group' : 'Nearby';
+  if (net.live && (!net.world || (!net.hasMates && !talk.firstChild.value))) to = 'near';
+  const secret = net.world && typeof channel() === 'string';
+  toB.hidden = !net.world || secret; toB.disabled = !net.hasMates && to !== 'friends'; toB.textContent = to === 'friends' ? 'Invite group' : 'Nearby';
   toB.title = to === 'friends' ? 'Only friends who came by your invite hear this, anywhere' : 'Players within 40 m with nearby chat enabled can hear this';
-  talk.firstChild.placeholder = !net.world ? 'Message the room' : to === 'friends' ? 'Message your invite group' : 'Message nearby players';
+  talk.firstChild.placeholder = !net.live || net.status !== 'on' ? 'Reconnecting… keep typing' : secret ? 'Message the private channel' : !net.world ? 'Message the room' : to === 'friends' ? 'Message your invite group' : 'Message nearby players';
   talk.firstChild.setAttribute('aria-label', talk.firstChild.placeholder);
 }
 let to = 'near', toB = null, pending = null;
 function sendText() {
   const input = talk.firstChild;
   if (!input.value.trim()) { input.focus(); return; }
+  if (!net.live || net.status !== 'on') {
+    net.reconnect(); line('Reconnecting… press Enter again when connected.'); return;
+  }
   if (pending) { line('Waiting for your last message to be confirmed.'); return; }
   if (net.world && to === 'friends' && !net.hasMates) {
     line('Not sent. Nobody from your invite group is here.'); return;
@@ -192,16 +202,24 @@ async function copy() {
   try { await navigator.clipboard.writeText(link()); ok = true; } catch { const t = el('input', '', null, null, { value: link() }); card.append(t); t.select(); try { ok = document.execCommand('copy'); } catch { ok = false; } t.remove(); }
   copied = ok ? 3 : 0; said_(ok ? 'Link copied. Send it to a friend.' : link(), ok);
 }
+let conversation = '';
 export function refresh() {
   if (!root) return;
   hud.hidden = !net.live;
-  if (!net.live) {
-    resetParty(); clearPending(); talk.firstChild.value = ''; to = 'near';
+  const scope = net.choice === 'world' ? channelHash() : net.live ? net.room : net.choice;
+  if (scope !== conversation) {
+    conversation = scope;
+    clearPending(); talk.firstChild.value = ''; to = 'near'; closeTalk();
     for (const entry of lines.splice(0)) entry.node.remove();
   }
+  if (!net.live) {
+    resetParty();
+    if (pending) chatFailed('Disconnected before delivery was confirmed.');
+  }
+  if (!talk.hidden) aim();
   const st = net.status, n = net.live ? [...heroes.all()].length + 1 : 0;
   pill.replaceChildren(el('span', 'net-dot', null, null, { style: 'background:' + (st === 'on' ? '#4fbf6b' : '#e8432e') }), el('span', '', st === 'on' ? n + (n === 1 ? ' player' : ' players') : 'Reconnecting…'));
-  if (!net.live) { if (G.mode !== 'title') note.hidden = true; for (const t of tagOf.values()) t.el.remove(); tagOf.clear(); for (const p of pinEls.values()) p.remove(); pinEls.clear(); closeTalk(); toggleMoods(false); toggleWords(false); help.hidden = true; }
+  if (!net.live) { if (G.mode !== 'title') note.hidden = true; for (const t of tagOf.values()) t.el.remove(); tagOf.clear(); for (const p of pinEls.values()) p.remove(); pinEls.clear(); if (net.choice !== 'world') closeTalk(); toggleMoods(false); toggleWords(false); help.hidden = true; }
   if (!shown) return;
   const keep = {}; for (const i of card.querySelectorAll('input')) keep[i.name] = [i.value, i === document.activeElement];
   const x = button('✕', 'net-x quiet', close, 'Close'), msg = el('p', 'net-said' + (saidOk ? ' ok' : ''), said); msg.setAttribute('role', 'status');
