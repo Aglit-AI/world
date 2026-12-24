@@ -9,6 +9,16 @@ import { createPace } from './play.js';
 const KEY = 'aglit-world.seat', RETRY = [200, 600, 1200, 2500, 4000, 6000];
 const BEAT = 2000, DEAD = 9000;             // ms between pings; a seated player hears something every second, so this much silence is a dead line
 const FULL = 2048;                          // bytes still waiting to leave: positions are skipped, they would only arrive stale
+// Mirror server/rooms.mjs. Once seated, Dream Land systems still run locally
+// but their packets would consume the socket's frame budget before being ignored.
+const globeMessages = new Set(['leave','ping','prof','chat','ears','hush','globalMute','emote','report','ride','wpet','shape']);
+const GLOBE_REFRESH = 750;
+function sameState(a, b) {
+  // encodeState puts the sequence in bytes 1 and 2. Compare every other field.
+  if (!a || a.length !== b.length || a[0] !== b[0]) return false;
+  for (let i = 3; i < b.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
 const store = () => { try { return window.sessionStorage; } catch { return null; } };
 /** { room, seat, paid (number of the last reward this game has had) } or null. */
 export const readSeat = () => { try { const v = JSON.parse(store().getItem(KEY)); return v && v.room && v.seat ? v : null; } catch { return null; } };
@@ -18,6 +28,7 @@ export const socketUrl = () => (location.protocol === 'https:' ? 'wss://' : 'ws:
 /** on: { state(status, text), welcome(m), message(m), snapshot(s), closed(text, code, room) } */
 export function createLink(on) {
   let ws = null, hello = null, lostAt = 0, tries = 0, retryT = 0, pingT = 0, seat = null, quiet = false;
+  let lastState = null, stateAt = 0;
   let offset = 0, haveOffset = false, exact = false, rtt = 0, trips = [], heardAt = 0, beatAt = 0, beats = 0, paid = 0;
   const pace = createPace();
   const link = {
@@ -39,8 +50,23 @@ export function createLink(on) {
     kept: readSeat,
     open(message) { shut(); hello = message; tries = 0; lostAt = 0; dial(); },
     back(kept, me) { shut(); seat = kept; paid = kept.paid || 0; hello = { t: 'back', room: kept.room, seat: kept.seat, ...me }; lostAt = performance.now(); tries = 0; dial(); },
-    send(m) { if (link.status === 'on' && ws && ws.readyState === 1) { ws.send(JSON.stringify(m)); return true; } return false; },
-    raw(buf) { if (link.status === 'on' && ws && ws.readyState === 1 && ws.bufferedAmount < FULL) { ws.send(buf); return true; } return false; },
+    send(m) {
+      if (link.status !== 'on' || !ws || ws.readyState !== 1 || (seat?.globe && !globeMessages.has(m.t))) return false;
+      ws.send(JSON.stringify(m));
+      return true;
+    },
+    raw(buf) {
+      if (link.status !== 'on' || !ws || ws.readyState !== 1 || ws.bufferedAmount >= FULL) return false;
+      if (seat?.globe) {
+        // The server retains the last position for nearby arrivals. Refresh it
+        // while idle, and send every movement, pose or visibility change at once.
+        const now = performance.now(), next = new Uint8Array(buf);
+        if (now - stateAt < GLOBE_REFRESH && sameState(lastState, next)) return true;
+        lastState = next; stateAt = now;
+      }
+      ws.send(buf);
+      return true;
+    },
     /** Rewards are numbered and repeated until they are confirmed: true for one this game has not had yet. */
     fresh(m) {
       if (!m.pay || !(m.r > 0)) return true;             // other messages have an r of their own (a ride, a turn, a row)
@@ -81,6 +107,7 @@ export function createLink(on) {
       if (m.t === 'challenge') { if (!sent) guestProof(m.nonce).then(greet); return; }
       if (m.t === 'welcome') {
         clearTimeout(slow);
+        lastState = null;
         if (hello.t !== 'back') paid = 0;
         seat = { room: m.room, seat: m.seat, globe: !!m.globe, channel: m.channel }; writeSeat({ ...seat, paid });
         hello = { t: 'back', room: m.room, seat: m.seat, globe: !!m.globe };
