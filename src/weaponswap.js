@@ -1,15 +1,16 @@
+import { loadoutLock } from './loadout.js';
 import { direction } from './menu-keys.js';
 // =============================================================================
 // Aglitica - weaponswap.js
 // Changing the weapon while playing: X for the next one (with Shift the one before; X lets go while climbing, gliding or flying), Shift + wheel, or the weapon button (press: the next one, hold: choose).
-// Offered are the weapon in hand and, of every type, the spare one this hero carried last, else the strongest spare. In a single-character journey the other heroes can lend their gear. A change asked for during a swing happens right after it.
+// Offered are the weapon in hand and, of every type, the spare one this hero carried last, else the strongest spare. In a single-character journey the other heroes can lend their gear. Changes require a waypoint and a break from combat.
 // quests.js equipWeapon does the change, arms.js and player.js the rest.
 // =============================================================================
 import { G, on, activeHeroId, weaponByUid, weaponAtk, equippedBy, emit } from './core.js';
 import { WEAPONS, RARITY } from './data.js';
 import { weaponTypes, knownType } from './arms.js';
 
-const GAP = 450, WAIT = 900, SHOW = 1900;                  // ms: between two changes, a wish during a swing is kept, the names stay up
+const GAP = 450, WAIT = 900, SHOW = 1900;                  // ms: between two changes, rapid presses are buffered, the names stay up
 const PIC = {
   broom: '<path d="M20 3L10 13M7 12l5 5-5 5-5-5z"/>',
   hammer: '<path d="M4 7l5-5 12 12-5 5zM2 19l9-9 3 3-9 9z"/>',
@@ -55,16 +56,19 @@ export function choices(id = activeHeroId()) {
 }
 function change(uid) {
   const id = activeHeroId(), h = G.party.heroes[id]; if (!h || h.weapon === uid) return true;
-  if (G.player.action || now() < nextT) { wish = { uid, id, until: now() + WAIT }; return true; }
+  const lock = loadoutLock();
+  if (lock) { wish = null; refuse(lock); return false; }
+  if (now() < nextT) { wish = { uid, id, until: now() + WAIT }; return true; }
   wish = null; nextT = now() + GAP;
   const r = G.sys.quests.equipWeapon(id, uid);
   if (r && r.ok) { hideT = now() + SHOW; draw(); return true; }
   refuse(r && r.reason); return false;
 }
 function refuse(text) { for (const b of btns) { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); } if (text) emit('toast', { text, kind: 'warn' }); }
-/** The next (1) or the one before (-1). Presses during a swing count on from the weapon already asked for. */
+/** The next (1) or the one before (-1). Rapid presses count on from the weapon already asked for. */
 export function step(by = 1) {
   if (!mayUse()) return;
+  const lock = loadoutLock(); if (lock) return refuse(lock);
   const list = choices(); if (list.length < 2) return refuse('No spare weapon in the satchel. Heroes can trade theirs in the hero screen.');
   const at = list.findIndex((w) => w.uid === (wish && wish.id === activeHeroId() ? wish.uid : G.party.heroes[activeHeroId()].weapon));
   change(list[(at + by + list.length) % list.length].uid);
@@ -72,7 +76,7 @@ export function step(by = 1) {
 function button(cls, vars) {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'arm-b ' + cls; b.style.cssText = vars || '';
   let t = 0, held = false;
-  b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (e.button) return; held = false; clearTimeout(t); t = setTimeout(() => { held = true; if (mayUse()) { selecting = true; hideT = now() + 5000; draw(); } }, 380); });
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (e.button) return; held = false; clearTimeout(t); t = setTimeout(() => { if (mayUse() && !loadoutLock()) { held = true; selecting = true; hideT = now() + 5000; draw(); } }, 380); });
   b.addEventListener('pointerup', (e) => { e.preventDefault(); if (e.button) return; clearTimeout(t); if (!held) step(1); b.blur(); });
   b.addEventListener('pointercancel', () => clearTimeout(t)); b.addEventListener('contextmenu', (e) => e.preventDefault());
   btns.push(b); sig = ''; return b;
@@ -86,10 +90,10 @@ function place() {
 }
 function draw() {
   const id = activeHeroId(), h = G.party.heroes[id], w = h && weaponByUid(h.weapon); if (!w || !WEAPONS[w.id]) return;
-  const list = choices(id), show = mayUse() && now() < hideT, type = typeOf(w), s = [id, w.uid, list.length].join();
+  const lock = loadoutLock(), list = lock ? [] : choices(id), show = !lock && mayUse() && now() < hideT, type = typeOf(w), s = [id, w.uid, list.length, lock].join();
   if (s !== sig) {
     sig = s;
-    for (const b of btns) { b.innerHTML = pic(type) + '<kbd>1</kbd>'; b.classList.toggle('lone', list.length < 2); b.title = WEAPONS[w.id].name + ' (1 to cycle, hold to choose)'; b.setAttribute('aria-label', 'Change weapon, now ' + WEAPONS[w.id].name); }
+    for (const b of btns) { b.innerHTML = pic(type) + '<kbd>1</kbd>'; b.classList.toggle('lone', list.length < 2); b.title = lock || WEAPONS[w.id].name + ' (1 to cycle, hold to choose)'; b.setAttribute('aria-label', WEAPONS[w.id].name + '. ' + (lock || 'Change weapon')); }
   }
   if (!strip) return;
   strip.classList.toggle('on', show); if (!show) { selecting = false; return; }
@@ -103,7 +107,7 @@ function draw() {
 function remember() { for (const id in G.party.heroes) { const w = weaponByUid(G.party.heroes[id].weapon), t = w && typeOf(w); if (knownType(t)) (last[id] || (last[id] = {}))[t] = w.uid; } }
 function tick() {
   if (!G.party || !G.party.heroes) return;
-  if (wish) { if (wish.id !== activeHeroId() || now() > wish.until || !mayUse()) wish = null; else if (!G.player.action && now() >= nextT) change(wish.uid); }
+  if (wish) { if (wish.id !== activeHeroId() || now() > wish.until || !mayUse() || loadoutLock()) wish = null; else if (now() >= nextT) change(wish.uid); }
   if (G.mode === 'play') { place(); draw(); }
 }
 export function init() {
@@ -128,7 +132,7 @@ export function init() {
     const t = e.target; if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
     e.preventDefault(); step(e.shiftKey ? -1 : 1);
     clearTimeout(timer);
-    timer=setTimeout(()=>{ if (mayUse() && choices().length>1) { selecting=true; hideT=now()+5000; draw(); } },380);
+    timer=setTimeout(()=>{ if (mayUse() && !loadoutLock() && choices().length>1) { selecting=true; hideT=now()+5000; draw(); } },380);
   });
   // Shift + wheel; plain wheel stays the camera's (input.js). Some systems turn it sideways while Shift is down.
   let turnT = 0;

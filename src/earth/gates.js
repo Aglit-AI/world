@@ -8,18 +8,9 @@ import * as THREE from 'three';
 import { pairMat, mergeStatic } from '../anime/look/cohesion.js';
 import { lin } from '../anime/look/palette.js';
 import { G, emit, heightAt } from '../core.js';
-import { VILLAGE } from '../data.js';
-import { PLACE, SHORES, PORTS } from './lands.js';
-import { PLOTS } from './plots.js';
 import { limb } from './plants.js';
-
-const town = (id, x, z, yaw) => ({ id, name: PLACE[id].name, land: PLACE[id].land, x: PLACE[id].x + x, z: PLACE[id].z + z, yaw });
-export const GATES = [
-  { id: 'lanternrest', name: VILLAGE.name, land: 'lumenreach', x: -14.6, z: 301.2, yaw: -0.9 },
-  town('e_waxwick', 12.5, 6, -1.9), town('e_drumleaf', 13, 3, -1.75),
-  ...SHORES.map(({ land, x, z }) => ({ id: land, name: PORTS[land][0], land, x, z, yaw: 0 })),
-  ...PLOTS.map((p) => ({ id: p.id, name: p.gate.name || p.name, land: p.id, x: p.x + p.gate.u, z: p.z + p.gate.v, yaw: p.gate.yaw })),
-];
+import { GATES } from '../loadout.js';
+export { GATES };
 /** Where one steps out: in front of the thread. */
 export const front = (g, d = 2.6) => [g.x + Math.sin(g.yaw) * d, g.z + Math.cos(g.yaw) * d];
 /** Travel to a gate from anywhere. 'go' when the journey has begun. */

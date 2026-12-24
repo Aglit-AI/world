@@ -1,3 +1,4 @@
+import { loadoutLock } from './loadout.js';
 // =============================================================================
 // Lumenreach: Shards of the Hollow Sky — quests.js
 // Quest state machine, NPC entities, dialogue runner, landmark interactions
@@ -1191,7 +1192,7 @@ function useWaypoint(m) {
   const combat = G.sys.combat;
   if (combat && typeof combat.reviveAll === 'function') { try { combat.reviveAll(1); } catch (err) { logErr('reviveAll', err); } }
   world.lastWaypoint = w.id;
-  toast('Rested at the ' + w.name + '. The party is restored.', 'info');
+  toast('Rested at the ' + w.name + '. Party restored. You can change weapons and elements here.', 'info');
   emit('save:request', EMPTY);
   return true;
 }
@@ -1953,7 +1954,11 @@ export function equipWeapon(heroId, uid) {
   if (!h || !HEROES[heroId]) return fail('Unknown hero.');
   if (!inst) return fail('That weapon is not in your pack.');
   if (h.weapon === uid) return ok();
-  if (G.mode === 'play' && G.player.action && (heroId === activeHeroId() || equippedBy(uid) === activeHeroId())) return fail('Finish the move first.');
+  // The opening picker equips the initial choice before play starts.
+  if (G.mode !== 'title' && G.mode !== 'boot') {
+    const lock = loadoutLock();
+    if (lock) return fail(lock);
+  }
   const prevOwner = equippedBy(uid), old = h.weapon;
   if (prevOwner && prevOwner !== heroId) {
     if (!weaponByUid(old)) return fail(heroName(prevOwner) + ' needs that weapon.');

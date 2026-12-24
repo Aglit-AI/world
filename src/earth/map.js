@@ -1,9 +1,10 @@
 // =============================================================================
-// Aglitica: earth/map.js — the map of the whole world, laid over the island map in the map screen, and the small map outside the island.
+// Aglitica: earth/map.js — one continuous atlas with zoom-dependent markers, and the small map outside the island.
 // Drawn as a piece of sewn cloth: all playable lands are filled in from the start. The Mend is a row of stitches. Everything is painted here from earth/shape.js.
 //   mount(body, close)  from ui.js when the map screen is built       mini(ctx, S, ppm, yaw)  from updateMinimap
 // =============================================================================
-import { G, emit, heightAt } from '../core.js';
+import { WAYPOINTS } from '../data.js';
+import { G, C, emit, heightAt } from '../core.js';
 import { LANDS, PLACES, WORLD_BOX as W, MEND } from './lands.js';
 import { landAt, stitch, isOpen, landId } from './shape.js';
 import { lookOf } from './looks.js';
@@ -67,7 +68,14 @@ function paint(s, ms) {
 }
 
 // ---- the view -------------------------------------------------------------------------------------------------------------------------
-const CSS = `.earth-map{position:absolute;inset:0;z-index:6;border-radius:inherit;overflow:hidden;background:#e2d8e2;touch-action:none;cursor:grab}.earth-map[hidden]{display:none}.earth-map canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+const CSS = `.earth-map .map-marks{pointer-events:none;bottom:auto;right:auto;overflow:visible}
+.earth-map .map-marks .mk{pointer-events:auto}
+.earth-map .mk-hero,.earth-map .map-marks[hidden]{display:none}
+.earth-map .map-marks:not(.close) > :not(.mk-lamp):not(.mk-boss):not(.mk-obj){display:none}
+.earth-map .map-marks .mk-lamp{z-index:4}
+.earth-map .map-marks .mk-lamp > span::after{animation:none}
+.earth-map .map-marks .mk-lamp:hover::before{content:attr(title);position:absolute;top:1.3em;left:0;transform:translateX(-50%);background:var(--paper);color:var(--ink);padding:.3em .5em;white-space:nowrap;border-radius:.5em}
+.earth-map{position:absolute;inset:0;z-index:6;border-radius:inherit;overflow:hidden;background:#e2d8e2;touch-action:none;cursor:grab}.earth-map[hidden]{display:none}.earth-map canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .earth-tabs{position:absolute;left:50%;top:.7em;transform:translateX(-50%);z-index:7;display:flex;gap:.4em}.earth-map~.earth-tabs .btn.on{background:var(--gold);box-shadow:0 0 0 2px var(--ink)}
 .earth-tabs{width:max-content;max-width:97%;align-items:center}
 .earth-tabs select{font:inherit;font-weight:700;color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:1.4em;min-width:0;padding:.32em .5em}
@@ -94,18 +102,22 @@ export function mount(body, close) {
   wide ||= sheet(W, 18); near ||= sheet(O, 7);
   const el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
   const view = el('div', 'earth-map'), cv = document.createElement('canvas'), tabs = el('div', 'earth-tabs'), zoom = el('div', 'earth-zoom'), card = el('div', 'earth-card'); card.hidden = true;
-  const bIsle = el('button', 'btn sm', 'Lumenreach'), bWorld = el('button', 'btn sm', 'Whole world'), bIn = el('button', 'btn sm', '+'), bOut = el('button', 'btn sm', '−'); bIn.title = 'Zoom in'; bOut.title = 'Zoom out';
+  const marks=host.querySelector('.map-marks');
+  const center=el('button','btn sm','◎'); center.setAttribute('aria-label','Center on player');
+  const bWorld = el('button', 'btn sm', 'Whole world'), bIn = el('button', 'btn sm', '+'), bOut = el('button', 'btn sm', '−'); bIn.title = 'Zoom in'; bOut.title = 'Zoom out';
   const segment=el('select','');
   segment.setAttribute('aria-label','Map region');
   segment.append(new Option('Regions',''));
   const regions = {skyisland:'Sky World',hell:'Hell World',galaxy:'Galaxy',space:'Space',underwater:'Underwater',volcano:'Volcano'};
   for(const [id,name] of Object.entries(regions)) segment.append(new Option(name,id));
+  segment.append(new Option('Lumenreach','lumenreach'));
   const continents=el('optgroup',''); continents.label='Continents';
   for(const gate of GATES) if(gate.land!=='lumenreach' && !regions[gate.land]) continents.append(new Option(landName(gate),gate.land));
   segment.append(continents);
-  tabs.append(bWorld,bIsle,segment); zoom.append(bIn, bOut); view.append(cv, zoom, card); host.append(view, tabs);
+  tabs.append(bWorld,segment); zoom.append(bIn,bOut,center); view.append(cv,marks,zoom,card); host.append(view, tabs);
   const strip = el('div', 'earth-go'), select = el('select', ''), go = el('button', 'btn sm gold', 'Travel');
-  const leave = (q) => { if (travel(q) === 'go') close(); };
+  const lamps=WAYPOINTS.map(w=>({...w,id:'wp:'+w.id,land:'lumenreach',lamp:true}));
+  const leave = q => { if ((q.lamp ? G.sys.travel?.pick(q.id) : travel(q))==='go') close(); };
   const goBtn = (q, text) => { const b = el('button', 'btn sm gold', text); b.onclick = () => leave(q); return b; };
   select.setAttribute('aria-label', 'Travel destination');
   select.append(el('option', '', 'Choose destination'));
@@ -118,13 +130,16 @@ export function mount(body, close) {
     }
     groups.get(section).append(new Option(landName(q)+(q.name===landName(q)?'':' · '+q.name),q.id));
   }
+  const island=el('optgroup',''); island.label='Lumenreach waypoints';
+  for(const q of lamps) island.append(new Option(q.name,q.id));
+  select.insertBefore(island,select.children[1]);
   go.disabled = true;
   select.options[0].value='';
-  const destination=()=>GATES.find(q=>q.id===select.value);
+  const destination=()=>[...GATES,...lamps].find(q=>q.id===select.value);
   function focusGate(q) {
-    show(true);
+    overview();
     if(!q) return;
-    segment.value=q.land==='lumenreach'?'':q.land;
+    segment.value=q.land;
     select.value=q.id; go.disabled=false;
     // Only rasterize the selected region at close range. Discard it on tab change.
     if (regions[q.land]) detail=sheet({x0:q.x-260,x1:q.x+260,z0:q.z-376,z1:q.z+144},2);
@@ -134,8 +149,12 @@ export function mount(body, close) {
     }
     V.x=q.x; V.z=q.z-(regions[q.land]?72:0);
     V.s=Math.min(.86,Math.min(w,h)/(regions[q.land]?480:850));
+    if(q.land==='lumenreach') {
+      if(q.lamp) V.s=1.45;
+      else { V.x=0; V.z=0; V.s=Math.max(.32,Math.min(w,h)/1080); }
+    }
     hold();
-    if(segment.value) { bWorld.classList.remove('on'); bWorld.setAttribute('aria-pressed','false'); }
+
   }
   segment.onchange=()=>focusGate(GATES.find(q=>q.land===segment.value));
   select.onchange=()=>focusGate(destination());
@@ -147,24 +166,30 @@ export function mount(body, close) {
   }
   const V = { x: 0, z: 0, s: 0.1 }, p = G.player.pos, g = cv.getContext('2d'), ptrs = new Map(); let w = 1, h = 1, moved = 0, pinch = 0, last = 0;
   let pending = 0, detail = null;
-  function show(on) {
+  function overview() {
     cancelAnimationFrame(pending);
     segment.value=select.value=''; go.disabled=true; detail=null;
-    view.hidden = !on; card.hidden = true;
-    bIsle.classList.toggle('on', !on); bWorld.classList.toggle('on', on);
-    bIsle.setAttribute('aria-pressed', String(!on)); bWorld.setAttribute('aria-pressed', String(on));
-    if (on) {
-      size(); V.x = (W.x0 + W.x1) / 2; V.z = (W.z0 + W.z1) / 2; V.s = fit();
-      pending = requestAnimationFrame(frame);
-    }
+    card.hidden=true;
+    size(); V.x=(W.x0+W.x1)/2; V.z=(W.z0+W.z1)/2; V.s=fit();
+    pending=requestAnimationFrame(frame);
   }
   const fit = () => Math.min(w / (W.x1 - W.x0), h / (W.z1 - W.z0));
-  const hold = () => { V.s = Math.min(.86, Math.max(fit(), V.s)); V.x = Math.min(W.x1, Math.max(W.x0, V.x)); V.z = Math.min(W.z1, Math.max(W.z0, V.z)); };
+  const hold = () => { V.s = Math.min(2.6, Math.max(fit(), V.s)); V.x = Math.min(W.x1, Math.max(W.x0, V.x)); V.z = Math.min(W.z1, Math.max(W.z0, V.z)); };
   function size() { const r = view.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1); w = r.width || 1; h = r.height || 1; if (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); } g.setTransform(k, 0, 0, k, 0, 0); hold(); }
   const sx = (x) => w / 2 + (x - V.x) * V.s, sz = (z) => h / 2 + (z - V.z) * V.s;
-  const zoomAt = (px, py, k) => { const x = V.x + (px - w / 2) / V.s, z = V.z + (py - h / 2) / V.s; V.s *= k; hold(); V.x = x - (px - w / 2) / V.s; V.z = z - (py - h / 2) / V.s; hold(); };
+  const zoomAt = (px, py, k) => { const x = V.x + (px - w / 2) / V.s, z = V.z + (py - h / 2) / V.s; V.s *= k; if(V.s<=fit()){overview();return;} hold(); V.x = x - (px - w / 2) / V.s; V.z = z - (py - h / 2) / V.s; hold(); };
   function draw() {
-    size(); g.fillStyle = '#e2d8e2'; g.fillRect(0, 0, w, h); g.imageSmoothingEnabled = true;
+    size();
+    marks.hidden=V.s<.23;
+    if(!marks.hidden){
+      marks.classList.toggle('close',V.s>.78);
+      marks.style.width=marks.style.height=C.WORLD_SIZE*V.s+'px';
+      marks.style.transform='translate('+sx(-C.WORLD_HALF)+'px,'+sz(-C.WORLD_HALF)+'px)';
+    }
+    const full=Math.abs(V.s-fit())<.0001 && Math.abs(V.x-(W.x0+W.x1)/2)<1 && Math.abs(V.z-(W.z0+W.z1)/2)<1;
+    bWorld.classList.toggle('on',full);
+    bWorld.setAttribute('aria-pressed',String(full));
+    g.fillStyle = '#e2d8e2'; g.fillRect(0, 0, w, h); g.imageSmoothingEnabled = true;
     for (const s of [wide, near, detail]) if (s?.row) g.drawImage(s.c, 0, 0, s.c.width, s.row, sx(s.box.x0), sz(s.box.z0), s.c.width * s.m * V.s, s.row * s.m * V.s);
     g.setLineDash([9, 7]); g.lineWidth = 2.5; g.strokeStyle = '#8f7fb8';
     g.strokeRect(sx(W.x0), sz(W.z0), (W.x1 - W.x0) * V.s, (W.z1 - W.z0) * V.s);
@@ -220,7 +245,7 @@ export function mount(body, close) {
     if (gate) { say(gate.name, landName(gate)); card.append(goBtn(gate, 'Travel')); return; }
     if (best) { say(best.name, best.subtitle); const go = el('button', 'btn sm gold', 'Go there'); go.onclick = () => { if (G.sys.travel && G.sys.travel.pick('at:' + best.x + ',' + (best.id === 'e_mend' ? best.z : best.z + 6)) === 'go') close(); }; if (best.id !== 'e_mend') card.append(go); return; }
     const x = V.x + (px - w / 2) / V.s, z = V.z + (py - h / 2) / V.s;
-    if (Math.abs(x) < 600 && Math.abs(z) < 600) { say('Lumenreach', 'The small green island in the middle of the sea.'); const go = el('button', 'btn sm', 'Open the island map'); go.onclick = () => show(false); card.append(go); return; }
+    if (V.s < .23 && Math.abs(x) < 600 && Math.abs(z) < 600) { focusGate(GATES[0]); return; }
     const L = landAt(x, z), land = L.d > 0 ? LANDS[L.id] : null;
     if (land && isOpen(x, z)) {
       const q = GATES.find((v) => v.land === L.id);
@@ -235,10 +260,11 @@ export function mount(body, close) {
   });
   const up = (e) => { if (!ptrs.delete(e.pointerId)) return; pinch = 0; if (e.type === 'pointerup' && moved <= 8 && !ptrs.size) { const r = view.getBoundingClientRect(); pick(e.clientX - r.left, e.clientY - r.top); } };
   view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
-  for (const n of ['click', 'dblclick']) view.addEventListener(n, (e) => e.stopPropagation());
+  for (const n of ['click', 'dblclick']) view.addEventListener(n, (e) => { if (!marks.contains(e.target)) e.stopPropagation(); });
   view.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); const r = view.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.18 : 1 / 1.18); }, { passive: false });
-  bIn.onclick = () => zoomAt(w / 2, h / 2, 1.4); bOut.onclick = () => zoomAt(w / 2, h / 2, 1 / 1.4); bIsle.onclick = () => show(false); bWorld.onclick = () => show(true);
-  show(true);
+  bIn.onclick = () => zoomAt(w / 2, h / 2, 1.4); bOut.onclick = () => zoomAt(w / 2, h / 2, 1 / 1.4); bWorld.onclick=overview;
+  center.onclick=()=>{overview(); V.x=p.x; V.z=p.z; V.s=1.2; hold();};
+  overview();
 }
 
 // ---- the small map ---------------------------------------------------------------------------------------------------------------------
