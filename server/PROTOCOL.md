@@ -52,7 +52,7 @@ open `roomsPerIp` rooms; more answer `no busy`.
 
 **Shared worlds (`any`).** The server picks the fullest open world where this address holds fewer than 4 seats, and opens a new one when
 none has space (within `maxRooms` and `roomsPerIp`). A shared world has nobody who looks after it: no `remove`, no `door`, `host` is -1.
-`chat` there reaches people near the speaker (40 m, kept until 46 m; the server decides, from the positions it holds) or, with `to: friends`, players who came by the same invite (`join` with `with`).
+Numeric public worlds advertise `globalChat` in welcome. Opt in with `ears {on:1, global:true}`. Global chat and phrases reach opted-in accounts across public worlds on this server. Other worlds receive a public name `n` and opaque `author` instead of a room slot. Use `globalMute {author, report?:true}` for a recent remote sender. Older clients retain their original nearby and invite scopes. Private rooms never participate.
 Free text is never stored or logged. Web addresses, emails and phone numbers are hidden, and common slurs and plain threats are refused. That filter reads single words only: it misses other languages,
 new spellings, meaning, and words spread over several lines. Mute, hide and report are the real defence. A mute is kept by address for 6 hours, so it also covers others at that address.
 Names are cleaned of markup and contact details. Guests use the fixed #TRAV tag. Name collisions add a number before the tag, starting at 2. Signed-in players can reserve a name and choose a custom tag. Hosted limits: 16 connections in all, 8 per world, 4 per address (IPv6 per /64), 3 worlds opened per address.
@@ -98,9 +98,9 @@ Everything known before a `welcome` (monsters, players) is to be thrown away: it
 |---|---|---|---|
 | `prof` | `prof`, `open?` | `p`, `l` | 1/s, burst 5 |
 | `act` | `k` normal·charged·skill·ult·plunge, `i` chain index, `h` heroIndex, `y` yaw, `a? [x,y,z]` aim | same + `p`, to players within 180 m | 5/s, burst 10; skill and ult at least half their cooldown apart |
-| `chat` | `m` ≤ 140 characters, `to?` near·friends | `p`, `m`, `w` near·friends in a shared world (to the sender too; `no chat` when nobody hears it) | 1 per 2 s, burst 5; per address 1/s, burst 8; per world 3/s, burst 15; the same line once in 30 s |
+| `chat` | `m` ≤ 140 characters, `to?` global·near·friends | `p`, `m`, `w` global·near·friends in a shared world (to the sender too; `no chat` when nobody hears it) | 1 per 2 s, burst 5; per address 1/s, burst 8; per world 3/s, burst 15; the same line once in 30 s |
 | `hush` | `p` slot, `on` 0·1 | nothing; that player's words are no longer sent to you | shared with `report` |
-| `ears` | `on` 0·1 | nothing; 0 = no words from strangers nearby | shared with `report` |
+| `ears` | `on` 0·1 | nothing; 0 = chat off | shared with `report` |
 | `say` | `id` from `PHRASES` | `p`, `id` (the client shows its own words) | shared with `emote` |
 | `report` | `p` slot | nothing; enough reports from different players in a shared world remove that player (4002) and bar the address | 1/s, shared with `revive` |
 | `emote` | `id` from `EMOTES` | `p`, `id` | burst 3 |

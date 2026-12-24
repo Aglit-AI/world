@@ -91,6 +91,7 @@ const inside = (x, z) => isNum(x, -1e5, 1e5) && isNum(z, -1e5, 1e5) && ((Math.ab
 // =============================================================================
 class Player {
   constructor(slot, name, now) {
+    this.chatId = randomBytes(12).toString('base64url');
     this.slot = slot; this.name = name; this.seat = randomBytes(16).toString('base64url');
     this.ticket = randomBytes(12).toString('base64url'); this.band = this.ticket;   // an invite carries the ticket; whoever comes with it shares the band
     this.reports = new Set();                              // seats of the people in a shared world who asked for this player to go
@@ -190,7 +191,7 @@ class Room {
   }
   welcome(p, now) {
     p.known.clear(); p.sent.clear(); p.fix.clear();
-    this.tell(p, { t: 'welcome', canTalk: canChat(p.link), v: PROTOCOL, room: this.code, lock: this.pass ? 1 : 0, shut: this.shut ? 1 : 0, you: p.slot, seat: p.seat, hold: NET.SEAT_HOLD_MS, now: this.time(now), sandbox: this.sandbox ? 1 : 0,
+    this.tell(p, { t: 'welcome', globalChat: publicWorld(this), canTalk: canChat(p.link), v: PROTOCOL, room: this.code, lock: this.pass ? 1 : 0, shut: this.shut ? 1 : 0, you: p.slot, seat: p.seat, hold: NET.SEAT_HOLD_MS, now: this.time(now), sandbox: this.sandbox ? 1 : 0,
       at: [round(p.x), round(p.y), round(p.z)], players: [...this.seated()].map((q) => this.cardFor(q, p)), env: this.env(now), owed: p.owed, host: this.world ? -1 : this.host ? this.host.slot : -1,
       world: this.world ? 1 : 0, channel: this.channel, ticket: p.ticket });
     if (p.link) buildWelcome(this, p, p.link.hub);                  // the shared start-area map, once: server/build.mjs
@@ -662,6 +663,9 @@ SAY.back = (link, _p, _r, m, now) => {
     p.prof = prof;
     if (!prof.heroes[p.hero]) p.hero = prof.heroes.findIndex(Boolean);
   }
+  // A resumed seat is not proof of chat consent. The client opts back in
+  // after receiving its welcome and the current account permissions.
+  p.ears = false; p.globalChat = false; p.heard?.clear();
   // Never trust a held seat to establish ownership of an account name.
   p.name = link.hub.publicName(link, m.name || p.name.split('#')[0], p);
   if (m.open !== undefined) p.open = readOpen(m.open);
@@ -732,6 +736,42 @@ SAY.door = (link, p, room, m, now) => {
 SAY.ping = (link, p, room, m, now) => { confirm(p, m.r); if (p.pingB.take(1, now)) link.send({ t: 'pong', c: isNum(m.c, -1e15, 1e15) ? m.c : 0, now: room.time(now) }); };
 const canChat = link => !!link?.account && link.chatCheck?.() === true;
 const denyChat = link => link.send({t:'no',code:'chat',m:'Sign in to Aglit to chat.'});
+// Global is opt-in, and only numeric public worlds participate. Never expose
+// room slots, invitation tickets, or account IDs outside their own room.
+const publicWorld = room => !!room?.world && Number.isInteger(room.channel);
+function broadcastGlobal(link, p, room, message, now) {
+  const hub = link.hub;
+  hub.globalTalk ||= new Bucket(...ROOM_TALK, now);
+  if (!hub.globalTalk.take(1, now)) return link.send({ t: 'no', code: 'chat', m: 'Global chat is busy. Try again shortly.' });
+  const local = JSON.stringify({ ...message, p: p.slot, w: 'global' });
+  const remote = JSON.stringify({ ...message, n: p.name, author: p.chatId, w: 'global' });
+  for (const other of hub.channels.values()) {
+    if (!publicWorld(other)) continue;
+    for (const q of other.present()) {
+      if (q === p || !q.globalChat || !q.ears || !canChat(q.link)) continue;
+      if (room === other && q.shush.has(p.slot)) continue;
+      if (hub.mutes.has(q.link.account, p.link.account, now) ||
+          (q.ip !== p.ip && hub.mutes.has(q.ip, p.ip, now))) continue;
+      if (room !== other) {
+        q.heard ||= new Map();
+        q.heard.delete(p.chatId);
+        q.heard.set(p.chatId, p.link.account);
+        if (q.heard.size > 128) q.heard.delete(q.heard.keys().next().value);
+      }
+      q.link.raw(room === other ? local : remote);
+    }
+  }
+  return link.raw(local);
+}
+SAY.globalMute = (link, p, room, m, now) => {
+  if (!publicWorld(room) || !canChat(link) || !p.helpB.take(1, now)) return;
+  const sender = p.heard?.get(m.author);
+  if (!sender || sender === link.account) return;
+  link.hub.mutes.set(link.account, sender, true, now);
+  p.heard.delete(m.author);
+  if (m.report === true) link.hub.count('global chat report');
+  link.send({ t: 'no', code: 'call', m: m.report === true ? 'Report counted and player muted.' : 'Player muted.' });
+};
 SAY.chat = (link, p, room, m, now) => {
   if (!canChat(link)) return denyChat(link);
   if (!p.ears) return link.send({t:'no',code:'chat',m:'Turn on chat before sending.'});
@@ -740,13 +780,18 @@ SAY.chat = (link, p, room, m, now) => {
   if (!p.chatB.take(1, now)) { link.trouble(1, 'chat rate'); return link.send({ t: 'no', code: 'chat', m: 'You are sending messages too fast.' }); }
   if (!text) return undefined;
 
-  // A shared world: friends (the same invite) hear each other anywhere, everybody else only who stands near. Nothing is kept: server/talk.mjs
+  // Only an explicit global destination expands the audience of a public message.
   const no = (t) => link.send({ t: 'no', code: 'chat', m: t }), rec = link.hub.ip(link.ip, now), friends = m.to === 'friends';
   rec.talk ||= { b: new Bucket(...ADDR_TALK, now), print: '', at: -1e9 }; room.talkB ||= new Bucket(...ROOM_TALK, now);
   if (!rec.talk.b.take(1, now) || !room.talkB.take(1, now)) return no('Too many messages at once. Wait a moment.');
   const seen = screen(text), mark = print(text);
   if (seen.refused) { link.hub.count('chat refused'); return no(seen.refused); }
   if (rec.talk.print === mark && now - rec.talk.at < SAME_MS) return no('You just said that.');
+  if (m.to === 'global') {
+    if (!publicWorld(room) || !p.globalChat) return no('Global chat is unavailable here.');
+    rec.talk.print = mark; rec.talk.at = now;
+    return broadcastGlobal(link, p, room, { t: 'chat', m: seen.text }, now);
+  }
   const secret = !room.world || typeof room.channel === 'string';
   const to = (friends ? [...room.present()].filter((q) => q !== p && q.band === p.band) : secret ? [...room.present()].filter(q => q !== p) : (housemates(room, p) || nearby(room, p, flat)).filter((q) => q.ears))
     .filter((q) => q.ears && canChat(q.link) && !q.shush.has(p.slot) && (q.ip === p.ip || !link.hub.mutes.has(q.ip, p.ip, now)));
@@ -767,13 +812,18 @@ SAY.hush = (link, p, room, m, now) => {
 };
 /** Nearby chat on or off for this player: when off, strangers' words are not sent here at all. */
 SAY.ears = (link, p, room, m, now) => { if (!m.on) p.ears = false;
-  else if (canChat(link) && p.helpB.take(0.25, now)) p.ears = true; };
+  else if (canChat(link) && p.helpB.take(0.25, now)) {
+    p.ears = true;
+    p.globalChat = publicWorld(room) && m.global === true;
+  } };
 /** A ready-made phrase: everybody in the room may read these, the client puts the words to the id. */
 SAY.say = (link, p, room, m, now) => {
   if (!canChat(link)) return denyChat(link);
   if (!p.ears) return link.send({t:'no',code:'chat',m:'Turn on chat before sending.'});
   if (!PHRASES.includes(m.id)) return bad(link, 'phrase');
-  if (p.emoteB.take(1, now)) for (const q of room.present()) {
+  if (!p.emoteB.take(1, now)) return;
+  if (publicWorld(room) && p.globalChat) return broadcastGlobal(link, p, room, { t: 'say', id: m.id }, now);
+  for (const q of room.present()) {
     if (q.ears && canChat(q.link) && !q.shush.has(p.slot) && (q.ip === p.ip || !link.hub.mutes.has(q.ip,p.ip,now)))
       room.tell(q,{t:'say',p:p.slot,id:m.id});
   }
