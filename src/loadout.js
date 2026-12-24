@@ -10,6 +10,7 @@ export const GATES = [
   town('e_waxwick', 12.5, 6, -1.9), town('e_drumleaf', 13, 3, -1.75),
   ...SHORES.map(({ land, x, z }) => ({ id: land, name: PORTS[land][0], land, x, z, yaw: 0 })),
   ...PLOTS.map((p) => ({ id: p.id, name: p.gate.name || p.name, land: p.id, x: p.x + p.gate.u, z: p.z + p.gate.v, yaw: p.gate.yaw })),
+  town('q_landing', 22, -5.5, Math.PI / 2), // Keep the old pier as a second campus waypoint.
 ];
 
 export function atWaypoint(p, radius = 5) {

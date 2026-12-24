@@ -112,7 +112,9 @@ export function mount(body, close) {
   for(const [id,name] of Object.entries(regions)) segment.append(new Option(name,id));
   segment.append(new Option('Lumenreach','lumenreach'));
   const continents=el('optgroup',''); continents.label='Continents';
-  for(const gate of GATES) if(gate.land!=='lumenreach' && !regions[gate.land]) continents.append(new Option(landName(gate),gate.land));
+  for (const land of new Set(GATES.map(gate => gate.land))) {
+    if (land !== 'lumenreach' && !regions[land]) continents.append(new Option(LANDS[land].name, land));
+  }
   segment.append(continents);
   tabs.append(bWorld,segment); zoom.append(bIn,bOut,center); view.append(cv,marks,zoom,card); host.append(view, tabs);
   const strip = el('div', 'earth-go'), select = el('select', ''), go = el('button', 'btn sm gold', 'Travel');
@@ -176,6 +178,7 @@ export function mount(body, close) {
   const fit = () => Math.min(w / (W.x1 - W.x0), h / (W.z1 - W.z0));
   const hold = () => { V.s = Math.min(2.6, Math.max(fit(), V.s)); V.x = Math.min(W.x1, Math.max(W.x0, V.x)); V.z = Math.min(W.z1, Math.max(W.z0, V.z)); };
   function size() { const r = view.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1); w = r.width || 1; h = r.height || 1; if (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); } g.setTransform(k, 0, 0, k, 0, 0); hold(); }
+  const captions = [];
   const sx = (x) => w / 2 + (x - V.x) * V.s, sz = (z) => h / 2 + (z - V.z) * V.s;
   const zoomAt = (px, py, k) => { const x = V.x + (px - w / 2) / V.s, z = V.z + (py - h / 2) / V.s; V.s *= k; if(V.s<=fit()){overview();return;} hold(); V.x = x - (px - w / 2) / V.s; V.z = z - (py - h / 2) / V.s; hold(); };
   function draw() {
@@ -205,26 +208,30 @@ export function mount(body, close) {
         g.strokeStyle='#ffdb86'; g.lineWidth=2; g.setLineDash([4,5]); g.stroke(); g.setLineDash([]);
       }
     }
+    captions.length=0;
     const big = V.s > 0.11;
     if (big) for (const q of PLACES) {
-      if (GATES.some(v => Math.hypot(v.x - q.x, v.z - q.z) < 90)) continue;
+      if (GATES.some(v => Math.hypot(v.x - q.x, v.z - q.z) < Math.max(24, 28 / V.s))) continue;
       mark(g, sx(q.x), sz(q.z), q.kind, true);
-      label(g, q.name, sx(q.x), sz(q.z) + (q.kind === 'mark' ? -13 : 22), 12);
+      const y = sz(q.z) + (q.kind === 'mark' ? -13 : 22);
+      label(g, q.name, sx(q.x), y, 12);
+      captions.push({ x:sx(q.x), y, half:q.name.length * 3.6 + 5, place:q });
     }
     // Place the caption on the clearer side of each town, keeping names apart on small screens.
-    const captions = [];
+    const townLabels = [];
     for (const q of GATES) {
       const x = sx(q.x), z = sz(q.z);
       if (x < -12 || x > w + 12 || z < -12 || z > h + 12) continue;
       mark(g, x, z, 'town', true);
-      const name = big ? q.name : landName(q), size = w < 590 ? 11 : 14;
+      const name = big || q.id === 'q_landing' ? q.name : landName(q), size = w < 590 ? 11 : 14;
       const half = name.length * size * 0.3 + 5, left = Math.max(half, Math.min(w - half, x));
       for (const offset of [23, -14, 40, -31]) {
         const y = z + offset;
-        if (y < size || y > h - 3 || captions.some(c => Math.abs(c.x - left) < c.half + half && Math.abs(c.y - y) < size + 3)) continue;
-        label(g, name, left, y, size); captions.push({ x: left, y, half }); break;
+        if (y < size || y > h - 3 || townLabels.some(c => Math.abs(c.x - left) < c.half + half && Math.abs(c.y - y) < size + 3)) continue;
+        label(g, name, left, y, size); townLabels.push({ x: left, y, half, gate:q }); break;
       }
     }
+    captions.push(...townLabels);
     const net = G.sys.net; if (net && net.live && net.heroes && net.heroes.all) for (const f of net.heroes.all()) if ((f.seen || f.far) && !f.hidden && f.pos) { g.beginPath(); g.arc(sx(f.pos.x), sz(f.pos.z), 5, 0, 7); g.fillStyle = f.color || '#3fd0c0'; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke(); if (big) label(g, f.name || '', sx(f.pos.x), sz(f.pos.z) - 10, 11); }
     g.save(); g.translate(sx(p.x), sz(p.z)); g.rotate(Math.PI - G.player.yaw); g.beginPath(); g.moveTo(0, -10); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fillStyle = '#fff8ea'; g.fill(); g.lineWidth = 2; g.strokeStyle = INK; g.stroke(); g.restore();
   }
@@ -236,14 +243,48 @@ export function mount(body, close) {
       if (d < bd) { bd = d; gate = q; }
     }
     if (V.s > 0.11) for (const q of PLACES) {
-      if (GATES.some(v => Math.hypot(v.x - q.x, v.z - q.z) < 90)) continue;
+      if (GATES.some(v => Math.hypot(v.x - q.x, v.z - q.z) < Math.max(24, 28 / V.s))) continue;
       const d = Math.hypot(sx(q.x) - px, sz(q.z) - py);
       if (d < bd) { bd = d; best = q; gate = null; }
     }
+    let player = null;
+    const net = G.sys.net;
+    if (net?.live && net.heroes?.all) for (const f of net.heroes.all()) {
+      if ((!f.seen && !f.far) || f.hidden || !f.pos) continue;
+      const d = Math.hypot(sx(f.pos.x)-px, sz(f.pos.z)-py);
+      if (d < 14 && d < bd) { player = f; bd = d; }
+    }
+    // Match the painted caption too, including labels shifted away from crowded pins.
+    if (!player && bd > 9) {
+      for (let i = captions.length - 1; i >= 0; i--) {
+        const c = captions[i];
+        if (Math.abs(px-c.x) > c.half || Math.abs(py-c.y) > 9) continue;
+        gate = c.gate; best = c.place; break;
+      }
+    }
     card.replaceChildren(); card.hidden = false; const say = (name, text) => { const b = document.createElement('b'), t = document.createElement('p'); b.textContent = name; t.textContent = text; card.append(b, t); };
+    if (player) {
+      say(player.name, 'Travel to a nearby landing spot.');
+      const go = el('button', 'btn sm gold', 'Join player');
+      go.onclick = () => {
+        if (net.heroes.get(player.slot) !== player || player.hidden) { card.hidden=true; return; }
+        if (G.sys.travel?.pick('friend:' + player.slot) === 'go') close();
+      };
+      card.append(go);
+      return;
+    }
     // Gate markers remain selectable at overview scale, even before a first visit.
     if (gate) { say(gate.name, landName(gate)); card.append(goBtn(gate, 'Travel')); return; }
-    if (best) { say(best.name, best.subtitle); const go = el('button', 'btn sm gold', 'Go there'); go.onclick = () => { if (G.sys.travel && G.sys.travel.pick('at:' + best.x + ',' + (best.id === 'e_mend' ? best.z : best.z + 6)) === 'go') close(); }; if (best.id !== 'e_mend') card.append(go); return; }
+    if (best) {
+      say(best.name, best.subtitle);
+      const go = el('button', 'btn sm gold', 'Travel here');
+      // The Mend's pin is over open water. Land beside the closest arch instead.
+      const arch = best.id === 'e_mend' ? stitch(Math.round(best.z / MEND.step)) : null;
+      const x = arch ? arch.ax - 6 : best.x, z = arch ? arch.az : best.z + 6;
+      go.onclick = () => { if (G.sys.travel?.pick('at:' + x + ',' + z) === 'go') close(); };
+      card.append(go);
+      return;
+    }
     const x = V.x + (px - w / 2) / V.s, z = V.z + (py - h / 2) / V.s;
     if (V.s < .23 && Math.abs(x) < 600 && Math.abs(z) < 600) { focusGate(GATES[0]); return; }
     const L = landAt(x, z), land = L.d > 0 ? LANDS[L.id] : null;
