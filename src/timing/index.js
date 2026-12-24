@@ -151,6 +151,7 @@ export function defend(enemy, kind, shape, proj) {
   if (armedForParry() && !S.spent && t <= S.readyUntil + far(enemy) - windows().parry * trait().window * (1 - tight(enemy))) {
     if (ans === 'parry') {
       S.spent = true;
+      if (proj) proj._parried = true;
       parried(enemy, k, t - S.pressT <= windows().perfect * trait().window + 1 / 60, proj);
       // the rest of the same swing passes harmlessly, and so does the rest of a whole spin
       const a = enemy && enemy._atk, rest = k === 'spin' && a && enemy.state === 'active' ? Math.min(1.6, Math.max(0, (enemy._actDur || a.active || 0) - (enemy.stateT || 0))) : 0;

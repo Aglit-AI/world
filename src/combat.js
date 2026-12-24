@@ -1011,7 +1011,7 @@ function newProjectile() {
 export function spawnProjectile(spec) {
   const s = spec || EMPTY;
   const pr = _projFree.length ? _projFree.pop() : newProjectile();
-  pr.id = _projId++;
+  pr.id = _projId++; pr._parried = false;
   pr.owner = s.owner === 'enemy' ? 'enemy' : 'hero';
   pr.heroId = pr.owner === 'hero' ? validHero(s.heroId) : null;
   pr.src = s.src || null;
@@ -1099,6 +1099,21 @@ function heroProjSplash(pr) {
 }
 
 /** Enemy projectile reaches the hero (direct) or bursts on the ground (splash radius). True if it connected. */
+// Turn the existing shot around. It stays in the pool until its next impact.
+function turnShot(pr, heroId) {
+  const e = pr.src;
+  const aim = e && e.alive && Number.isFinite(e.x);
+  const dx = aim ? e.x - pr.x : -pr.vx, dz = aim ? e.z - pr.z : -pr.vz;
+  const dy = aim ? e.y + (e.height || 1.6) * 0.55 - pr.y : -pr.vy;
+  const speed = Math.max(24, Math.hypot(pr.vx,pr.vy,pr.vz));
+  const scale = speed / (Math.hypot(dx,dy,dz) || 1);
+  pr.vx = dx * scale; pr.vy = dy * scale; pr.vz = dz * scale;
+  pr.owner = 'hero'; pr.heroId = heroId; pr.kind = 'normal'; pr.src = null; pr._parried = true;
+  pr._amount = Math.max(1, pr._atk * pr._dmg); pr._poise = 18;
+  pr._lob = false; pr._arm = pr.age = pr.gravity = pr.homing = pr.targetId = 0;
+  pr._hit.length = 0; pr._blow = null; pr.life = 3;
+  projImpactEvent(pr);
+}
 function enemyProjStrike(pr, radius) {
   const p = G.player, pos = p.pos, heroId = activeHeroId(), h = heroRec(heroId);
   if (!h || h.hp <= 0 || G.mode !== 'play') return false;
@@ -1106,7 +1121,11 @@ function enemyProjStrike(pr, radius) {
     const r = radius + C.HERO_RADIUS;
     if (distSq2(pr.x, pr.z, pos.x, pos.z) > r * r || Math.abs(pos.y + 0.8 - pr.y) > radius + 1.6) return false;
   }
-  if (G.sys.defence && G.sys.defence.defend(pr.src, radius > 0 ? 'lob' : 'shoot', null, pr)) { killProjectile(pr); return false; }   // parried shot
+  if (G.sys.defence && G.sys.defence.defend(pr.src, radius > 0 ? 'lob' : 'shoot', null, pr)) {
+    if (pr._parried && !radius) turnShot(pr, heroId);
+    else killProjectile(pr);
+    return false;
+  }
   if (p.iframeT > 0) { emitDodged(); return false; }
   const src = pr.src;
   const down = src && src.alive && src.statuses && src.statuses.atkDown ? src.statuses.atkDown.power : 0;
@@ -1126,6 +1145,7 @@ function tickProjectiles(dt) {
     const pr = list[i];
     if (!pr) continue;               // the list shrank under us (a listener cleared the projectiles)
     if (!pr.alive) { const last = list.pop(); if (last !== pr && i < list.length) list[i] = last; continue; }
+    if (pr.owner === 'enemy' && G.time.frozenUntil > G.time.now) continue;
     pr.age += dt;
     if (pr.age >= pr.life) { killProjectile(pr); continue; }
 
@@ -1212,6 +1232,22 @@ function tickProjectiles(dt) {
           if (t < bt) { bt = t; best = null; strike = s; }
         }
       }
+      // A ranged attack can intercept a missile before striking a body.
+      let intercepted = null;
+      if (!pr._parried) for (const shot of list) {
+        if (!shot.alive || shot.owner !== 'enemy') continue;
+        const len = seg2 + sy * sy;
+        const t = len ? clamp(((shot.x-x0)*sx + (shot.y-y0)*sy + (shot.z-z0)*sz)/len,0,1) : 0;
+        if (t >= bt) continue;
+        const r = pr.radius + shot.radius + 0.1;
+        if (distSq2(shot.x,shot.z,x0+sx*t,z0+sz*t) + (shot.y-y0-sy*t)**2 > r*r) continue;
+        intercepted = shot; bt = t;
+      }
+      if (intercepted) {
+        turnShot(intercepted, pr.heroId);
+        killProjectile(pr);
+        continue;
+      }
       if (strike) {
         pr.x = x0 + sx * bt; pr.y = y0 + sy * bt; pr.z = z0 + sz * bt;
         projImpactEvent(pr);
@@ -1246,6 +1282,7 @@ function tickProjectiles(dt) {
             if (pr.alive) killProjectile(pr);
             continue;
           }
+          if (pr.owner === 'hero') continue;
           // dodged: it flies on and cannot hit again
           pr._hit.push(-1);
           if (!pr.alive) continue;
@@ -1428,6 +1465,12 @@ function resolveHit(act, hit, hitIndex) {
   sw.yaw = yaw; sw.shape = sh; sw.element = element;
   emit('action:swing', sw);
   if (!sh) return;
+  if (sh.type !== 'proj') {
+    for (const shot of G.projectiles) {
+      if (!shot.alive || shot.owner !== 'enemy' || Math.abs(shot.y-pos.y-1) > 1.6 + shot.radius) continue;
+      if (inShape(sh, pos.x, pos.z, yaw, shot.x, shot.z, shot.radius)) turnShot(shot, heroId);
+    }
+  }
   if (sh.type === 'proj') { fireHeroProjectiles(act, hit, hitIndex, element); return; }
   const duel = G.sys.duel;                                                                     // friendly fire
 
@@ -1444,7 +1487,7 @@ function resolveHit(act, hit, hitIndex) {
     const e = all[i];
     if (!targetable(e)) continue;
     const dy = e.y - pos.y;
-    if (dy < HIT_DY_MIN || dy > HIT_DY_MAX) continue;
+    if (dy + (e.height || 0) < HIT_DY_MIN || dy > HIT_DY_MAX) continue;
     const pad = e.radius || 0.5;
     const inside = lineExtra > 0 ? inLine(ox, oz, yaw, sh.length + lineExtra, sh.width, e.x, e.z, pad) : inShape(sh, ox, oz, yaw, e.x, e.z, pad);
     if (inside) list.push(e);
