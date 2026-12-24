@@ -17,7 +17,6 @@ import { WOOD_ITEMS } from './wood/rules.js';
 import { applyLoot } from './loot/table.js';
 import { LOWLAND_FOES, LOWLAND_CAMPS, LOWLAND_CHESTS, LOWLAND_ITEMS } from './monsters/lowlands/data.js';
 import { EARTH_CAMPS, EARTH_CHESTS } from './earth/camps.js';
-import { QUILL_CAMPS, QUILL_CHESTS } from './earth/quillrise/life.js';
 import { RACHEL, RACHEL_TALK } from './rachel/who.js';
 export const GAME = {
   title: 'Dwamptopia',
@@ -1434,7 +1433,7 @@ export const NPCS = {
     barks: ['My best friend Yi brings me purple irises. I save the prettiest one for her.', 'The sky looks a touch steadier today.', 'Have you eaten? You look like you have not eaten.'],
   },
   doctor: {
-    id: 'doctor', name: 'Dr. Lin', title: 'Village Doctor', x: -25.5, z: 302.4, yaw: 0.65, showWhen: null, shop: 'doctor',
+    id: 'doctor', name: 'Dr. Jichen', title: 'Village Doctor', x: -25.5, z: 302.4, yaw: 0.65, showWhen: null, shop: 'doctor',
     model: { height: 1.64, headScale: 1.04, build: 'slim', skin: '#cc926c',
       hair: { color: '#43364a', shade: '#271d32', style: 'bun', length: 0.38 }, eyes: { color: '#386e66', style: 'round', brow: 'arched' }, mouth: 'smile',
       outfit: { style: 'coat', top: '#fcf7eb', trim: '#11857e', bottom: '#364560', boots: '#59403a', gloves: '#e6f9f3', accent: '#dd5667' },
@@ -2444,7 +2443,6 @@ Object.assign(ITEMS, SLIME_ITEMS);     // what a beaten slime leaves: kevins/ite
 Object.assign(ITEMS, WOOD_ITEMS);      // wood, sticks and tree seeds: wood/rules.js
 CAMPS.push(...LOWLAND_CAMPS); CHESTS.push(...LOWLAND_CHESTS); Object.assign(ENEMIES, LOWLAND_FOES); Object.assign(ITEMS, LOWLAND_ITEMS);   // monsters/lowlands
 CAMPS.push(...EARTH_CAMPS); CHESTS.push(...EARTH_CHESTS);   // the far shores (src/earth)
-CAMPS.push(...QUILL_CAMPS); CHESTS.push(...QUILL_CHESTS);   // Quillrise (src/earth/quillrise)
 applyLoot(ITEMS, ENEMIES, BOSSES);      // what every foe leaves: loot/table.js
 function indexById(list) { const m = {}; for (const e of list) m[e.id] = e; return m; }
 export const WAYPOINT_MAP = indexById(WAYPOINTS);

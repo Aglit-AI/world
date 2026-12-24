@@ -33,7 +33,7 @@ export function prepareActivity(h,role,delay){
   h.root.add(hat,gear);
   const band=['snare','trumpet','clarinet','tuba'].includes(role);
   const clarinet=role==='clarinet';
-  const now=()=>G.time.playSec;
+  const now=()=>kit.elapsed??G.time.playSec;
   function pose(){
     if(role==='disc'){
       const phase=(now()/2.65-delay+30)%3;
@@ -47,6 +47,7 @@ export function prepareActivity(h,role,delay){
   h.carryBody=(sk,p)=>{
     const q=p.q;
     pose();
+    if(kit.talking)return;
     if(role==='dance'){
       q[2].copy(h.torso.quaternion);q[head].copy(h.head.quaternion);
       q[14].copy(h.legL.quaternion);q[15].copy(h.shinL.quaternion);
@@ -71,6 +72,7 @@ export function prepareActivity(h,role,delay){
     if(clarinet){
       const ob=kit.reed;
       anchor(gear,sk,head,0,fit?.mouth??.065,fit?.front??.112);
+      if(kit.talking)gear.position.add(off.set(.08,-.18,.12).applyQuaternion(gear.quaternion));
       axis.set(0,0,1).applyQuaternion(ob.quaternion);
       off.copy(axis).applyQuaternion(gear.quaternion);
       grip(sk,p,true,.026,axis.y*.253,axis.z*.253,off);

@@ -31,9 +31,25 @@ export function cemeteryPlots(paths,x0,z0,span,cell,pixels,side,at){
     for(let m=0;m<h;m++)for(let n=0;n<w;n++){
       if(pixels[4*((v+m)*side+u+n)]>=64){open[m*w+n]=1;count++}
     }
-    if(count)at(i*cell,j*cell).sites.push({kind:'cemetery',x,z,a,b,c,s,axis,paths,open,w,
+    // Keep the boundary even where the vegetation mask is empty. Aerial
+    // greenery and street trees can be added independently of this mask.
+    at(i*cell,j*cell).sites.push({kind:'cemetery',x,z,a,b,c,s,axis,paths,open:count?open:null,w,
       ox:x0+2*u,oz:z0+2*v});
   }
+}
+
+function contains(paths,inside,x,z){
+  let on=false;
+  for(const ring of paths)if(inside(x,z,ring))on=!on;
+  return on;
+}
+
+export function cemeteryAt(sites,inside,x,z){
+  for(const p of sites){
+    if(p.kind!=='cemetery'||x<p.x||z<p.z||x>=p.a||z>=p.b)continue;
+    if(contains(p.paths,inside,x,z))return true;
+  }
+  return false;
 }
 
 function rows(site,inside,groups){
@@ -55,9 +71,7 @@ function rows(site,inside,groups){
         // Even-odd rings retain courtyards, holes and nested islands.
         let valid=true;
         for(const [u,v] of [[0,0],[-.52,-.36],[-.52,.36],[.52,-.36],[.52,.36]]){
-          let on=false;
-          for(const ring of paths)if(inside(px+c*u-s*v,pz+s*u+c*v,ring))on=!on;
-          if(!on){valid=false;break}
+          if(!contains(paths,inside,px+c*u-s*v,pz+s*u+c*v)){valid=false;break}
         }
         if(valid)group.push([px,pz,axis,(seed+Math.imul(k,2654435761))>>>0]);
       }
@@ -70,7 +84,7 @@ function rows(site,inside,groups){
 // material, label, interaction, collision query or frame callback.
 export function cemeteryMarkers(sites,trees,houses,roads,inside,ground,box){
   const groups=[],placed=[];
-  for(const site of sites)if(site.kind==='cemetery')rows(site,inside,groups);
+  for(const site of sites)if(site.kind==='cemetery'&&site.open)rows(site,inside,groups);
   groups.sort((a,b)=>a.seed-b.seed);
   const limit=matchMedia('(pointer:coarse)').matches?48:84;
   for(const {group} of groups)for(const [x,z,yaw,seed] of group){

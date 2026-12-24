@@ -1153,6 +1153,12 @@ export function applySave(data) {
     const p = G.player, sp = data.player || {};
     p.heroId = activeHeroId();
     p.pos.x = Number.isFinite(sp.x) ? sp.x : WORLD.spawn.x; p.pos.z = Number.isFinite(sp.z) ? sp.z : WORLD.spawn.z;
+    // Restoring the western shoreline submerged some old island checkpoints.
+    // Keep dry ones in place, but never set a drowning respawn below sea level.
+    if (TERRAIN.ready && p.pos.x >= -4090 && p.pos.x <= -2440 && p.pos.z >= -2320 && p.pos.z <= -1280 &&
+        heightAt(p.pos.x, p.pos.z) <= WORLD.seaLevel) {
+      p.pos.x = WORLD.spawn.x; p.pos.z = WORLD.spawn.z;
+    }
     p.pos.y = TERRAIN.ready ? Math.max(heightAt(p.pos.x, p.pos.z), 0) : VILLAGE.groundY;
     p.yaw = Number.isFinite(sp.yaw) ? sp.yaw : WORLD.spawn.yaw;
     p.vel.x = p.vel.y = p.vel.z = 0; p.state = 'ground';

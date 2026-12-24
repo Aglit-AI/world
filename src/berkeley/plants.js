@@ -1,6 +1,6 @@
 // The caller supplies the species groups observed near this tile. Only
 // mapped habitat and those groups affect the mix. No per-frame objects.
-export function plant(x,z,n,size,habitat,flora,{ground,box,tri,quad,put,trunk}){
+export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,palm,burialGround},mapped){
   const y=ground(x,z)-.085;
   if(y<=-96)return;
   const has=k=>flora?.has(k),yaw=n*19.42;
@@ -27,6 +27,13 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,quad,put,trunk}){
       }
     }
   }
+  function addPalm(kind){
+    const fan=kind==='fanPalm'||(kind==='palm'&&accent>.63);
+    const h=4.8+accent*3+(fan?1.6:0);
+    trunk?.(x,y,z,.21*size,h*size,fan?'Fan palm':'Feather palm');
+    palm(x,y,z,yaw,size,h,fan,accent);
+  }
+  if(mapped)return addPalm(mapped);
   if(has('desert')&&(low||roll<.24)){
     crown(.12,1.06,.17,10);
     if(accent>.6){stem(0,0,1.7,.053,'#b18e50');stem(0,0,1.84,.025,'#fcac51')}
@@ -54,56 +61,11 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,quad,put,trunk}){
     }
     shrub(size*.72);return;
   }
-  if((has('palm')||has('fanPalm')||has('featherPalm'))&&roll>(grove?.76:.50)){
+  // Area-wide species observations do not confirm a specific tree.
+  // Check all candidate sources here, including photographic canopy infill.
+  if((has('palm')||has('fanPalm')||has('featherPalm'))&&roll>(grove?.76:.50)&&!burialGround?.(x,z)){
     const fan=has('fanPalm')?(!has('featherPalm')||n<.5):!has('featherPalm')&&accent>.63;
-    const h=4.8+accent*3+(fan?1.6:0);
-    trunk?.(x,y,z,.21*size,h*size,fan?'Fan palm':'Feather palm');
-    // Flared roots, taper and a collar of old leaf bases. Keep the trunk
-    // centered over its climb cylinder even where the crown leans outward.
-    let ring;
-    for(const [level,radius,tint] of [[0,.36],[.42,.22,'#856044'],[h*.46,.19,'#b38861'],[h*.48,.2,'#8c6345'],
-      [h-.68,.16,'#c29a72'],[h-.31,.36,'#845333'],[h,.21,'#a88b40']]){
-      const next=Array.from({length:7},(_,i)=>point(yaw+i*2*Math.PI/7,radius,level));
-      if(ring)for(let i=0;i<7;i++){
-        const j=(i+1)%7;
-        quad(ring[i],next[i],next[j],ring[j],tint);
-      }
-      ring=next;
-    }
-    const base=point(yaw,0,h-.14);
-    for(let i=0;i<7;i++)tri(ring[i],point(yaw,0,h+.12),ring[(i+1)%7],"#768337");
-    // Old fronds drape below the crown, young ones stand almost upright.
-    for(let i=0;i<12;i++){
-      const a=yaw+i*2.4,t=i/11,reach=(fan?2.55:3.48)*(1-.6*t*t+.09*Math.sin(i*4+yaw));
-      const lift=3.45*t-1.18;
-      const dark=i<3?'#467144':i<8?'#298361':'#55953b';
-      const light=i<3?'#84a748':i<8?'#78b946':'#b0d956';
-      if(fan){
-        const hub=point(a,reach*.51,h+lift*.54+.43);
-        tri(base,point(a,.26,h-.08,.11),hub,'#a9b555');
-        // Pleated fans with alternating ridge and valley tips.
-        let prev;
-        for(let k=-4;k<=4;k++){
-          const f=k/4;
-          const tip=point(a,reach*(1-.24*f*f),h+lift+.28-.46*f*f+(k%2?.19:0),f*.94);
-          if(prev)tri(hub,prev,tip,k%2?dark:light);
-          prev=tip;
-        }
-      }else{
-        // Sweep paired, tapered leaflets down a continuous arched spine.
-        let root=base;
-        for(let k=1;k<=6;k++){
-          const u=k/6,arch=h-.14+lift*u+3.6*u*(1-u);
-          const end=point(a,reach*u,arch),width=.18+.47*Math.sin(Math.PI*(u-.065));
-          for(const side of [-1,1]){
-            const tip=point(a,reach*u+.21,arch-.42*width,side*width);
-            tri(root,end,tip,side===1?light:dark);
-          }
-          root=end;
-        }
-      }
-    }
-    return;
+    return addPalm(fan?'fanPalm':'featherPalm');
   }
   if(has('bamboo')&&roll<.53){
     // Treat the tightly packed canes as one grip to avoid conflicting pushes.

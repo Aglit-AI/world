@@ -19,8 +19,9 @@ import {surveyRoof} from './surveyRoof.js';
 import {recipe,tenant,fitShops,winding} from './shops.js';
 import {shopSigns} from './signs.js';
 import {plant} from './plants.js';
+import {palmBuilder} from './palms.js';
 import {eucalyptusGrove} from './eucalyptus.js';
-import {cemeteryMarkers} from './cemetery.js';
+import {cemeteryMarkers,cemeteryAt} from './cemetery.js';
 import {palette,towerPaint} from './architecture.js';
 import {decorate} from './details.js';
 import {pave,pavementMaterial,roadSurface} from './pavement.js';
@@ -574,7 +575,12 @@ for(const [width,path] of data.paths)if(!width){
 const garden={...data,entries,surveyTrees:survey.trees};
 const slacklines=esplanade(city,garden,surface,offset);
 const walkingGround=campanileSteps(city,ground,offset,garden);
-const showGround=landscape(city,garden,surface,roofs,rand,offset,()=>({roads,outer}));
+const palms=palmBuilder();
+const drawGround=landscape(city,garden,surface,roofs,rand,offset,()=>({roads,outer}));
+function showGround(camera,walking){
+  drawGround(camera,walking);
+  palms.follow(camera.position);
+}
 const wildlife=campusWildlife(city,garden.trees.concat(garden.pollards),data.paths,surface);
 const m=pavementMaterial(T),paint=trimPaint(lighting);
 const panels={glass:towerPaint(false),masonry:towerPaint(true)};
@@ -726,17 +732,19 @@ function block(parent,houses,segments,trees,sites,rails,key,cell){
    g=group(s[0],s[1]);
    renderDeck(s,ground,quad,box,support);
  }
- const kit={ground,box,tri,quad,put:roofs.put,trunk:roofs.trunk};
+ const kit={ground,box,tri,quad,put:roofs.put,trunk:roofs.trunk,palm:palms.add,
+   burialGround:cemetery?(x,z)=>cemeteryAt(sites,inside,x,z):null};
  for(const r of rails){g=group(r[0],r[1]);track(r,kit)}
  const grove=frame.home&&eucalyptusGrove(parent,key,cell,trees,shells,segments,sites,kit,roads,inside);
  if(cemetery)cemeteryMarkers(sites,grove?.shade||trees,shells,roads,inside,ground,(x,y,z,...rest)=>{
    g=group(x,z);box(x,y,z,...rest);
  });
- for(const [x,z,habitat] of grove?.other||trees){
+ for(const [x,z,habitat,mapped] of grove?.other||trees){
    g=group(x,z);
    const n=Math.abs(Math.sin(x*3.1+z*1.6));
-   plant(x,z,n,.76+.57*n,habitat,roads.flora,kit);
+   plant(x,z,n,.76+.57*n,habitat,roads.flora,kit,mapped);
  }
+ palms.flush(parent);
  parent.userData.venues=shells.flatMap(b=>b.outlets.filter(o=>o.name).map(o=>[o.name,o.front.a,o.front.c,false,'shop']));
  buildings(shells,parent);bake(parent);
  lighting.block(parent,shells,grove?.shade||trees,segments);

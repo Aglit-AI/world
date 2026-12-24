@@ -161,7 +161,7 @@ export function mount(body, close, returnToDream) {
   const destinations = new Map();
   for (const q of [...GATES, ...landmarks]) {
     destinations.set(q.id, q);
-    const section = q.land === 'quillrise' ? 'UC Berkeley' : regions[q.land] || (q.landmark ? 'Landmarks' : 'Surface');
+    const section = regions[q.land] || (q.landmark ? 'Landmarks' : 'Surface');
     if(!groups.has(section)) {
       const group=el('optgroup',''); group.label=section;
       groups.set(section,group); select.append(group);
@@ -262,11 +262,10 @@ export function mount(body, close, returnToDream) {
     // Place the caption on the clearer side of each town, keeping names apart on small screens.
     const townLabels = [];
     for (const q of GATES) {
-      if (q.campus && !big) continue;
       const x = sx(q.x), z = sz(q.z);
       if (x < -12 || x > w + 12 || z < -12 || z > h + 12) continue;
       mark(g, x, z, 'town', true);
-      const name = big || q.id === 'q_landing' ? q.name : landName(q), size = w < 590 ? 11 : 14;
+      const name = big ? q.name : landName(q), size = w < 590 ? 11 : 14;
       const half = name.length * size * 0.3 + 5, left = Math.max(half, Math.min(w - half, x));
       for (const offset of [23, -14, 40, -31]) {
         const y = z + offset;
@@ -288,7 +287,6 @@ export function mount(body, close, returnToDream) {
   function pick(px, py) {
     let best = null, gate = null, bd = 22;
     for (const q of GATES) {
-      if (q.campus && V.s <= .11) continue;
       const d = Math.hypot(sx(q.x) - px, sz(q.z) - py);
       if (d < bd) { bd = d; gate = q; }
     }

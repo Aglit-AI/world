@@ -262,8 +262,17 @@ function bake(sk, near = 0.021, cells = CELL) {
   const g = new THREE.BufferGeometry(), idx = lined.concat(plain); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW, 4)); g.setIndex(idx); g.addGroup(0, idx.length, 0); g.addGroup(0, lined.length, 1);
   // coarser versions for distance: the same vertices, joined where they share a cell of the grid and a patch of the atlas.
   // Never left with right: both boots use the same patch and nearly touch, and one joined point stretches a strip from foot to foot
+  // Rest positions near x=0 can cross the midline, even on opposite
+  // boots. Merging these would stretch a strip between a runner's feet.
+  const lowerBone = new Uint16Array(PT.length);
+  for (let i = 0; i < PT.length; i++) {
+    if (P[i * 3 + 1] > .65) continue;
+    let best = i * 4;
+    for (let j = best + 1; j < i * 4 + 4; j++) if (SW[j] > SW[best]) best = j;
+    lowerBone[i] = SI[best] + 1;
+  }
   const coarse = (cell, ink) => {
-    const rep = new Map(), to = new Uint32Array(PT.length); for (let i = 0; i < PT.length; i++) { const q = [PT[i], Math.round(P[i * 3] / cell), Math.round(P[i * 3 + 1] / cell), Math.round(P[i * 3 + 2] / cell), Math.floor(U[i * 2] * 10), Math.floor(U[i * 2 + 1] * 10), N[i * 3 + 2] > 0 ? 1 : 0, P[i * 3] > 0 ? 1 : 0].join(); let r = rep.get(q); if (r === undefined) rep.set(q, r = i); to[i] = r; }
+    const rep = new Map(), to = new Uint32Array(PT.length); for (let i = 0; i < PT.length; i++) { const q = [PT[i], lowerBone[i], Math.round(P[i * 3] / cell), Math.round(P[i * 3 + 1] / cell), Math.round(P[i * 3 + 2] / cell), Math.floor(U[i * 2] * 10), Math.floor(U[i * 2 + 1] * 10), N[i * 3 + 2] > 0 ? 1 : 0, P[i * 3] > 0 ? 1 : 0].join(); let r = rep.get(q); if (r === undefined) rep.set(q, r = i); to[i] = r; }
     const cut = (L) => { const o = []; for (let i = 0; i < L.length; i += 3) { const a = to[L[i]], b = to[L[i + 1]], d = to[L[i + 2]]; if (a !== b && b !== d && a !== d) o.push(a, b, d); } return o; }, a = cut(lined), b = cut(plain), h = new THREE.BufferGeometry(); for (const n in g.attributes) h.setAttribute(n, g.attributes[n]); h.setIndex(a.concat(b)); h.addGroup(0, a.length + b.length, 0); if (ink) h.addGroup(0, a.length, 1); return h;
   };
   sk.lods = [g, coarse(near, true), coarse(0.04, false)];
@@ -311,7 +320,7 @@ function callIn() {
     // atlases on desktop too, without affecting the usual story characters.
     const ranked = [], enter = compactGraphics ? 19 : 32, leave = enter + 12;
     for (const h of people) {
-      if (!h.root.parent || h.playable || h.must || h.who === G.dialogue?.npcId) continue;
+      if (!h.root.parent || h.playable || h.must || (G.dialogue?.active && h.who === G.dialogue.npcId)) continue;
       if (!compactGraphics && !h.model.campus) continue;
       const d = h.distance();
       h.detailed = false;
@@ -320,7 +329,7 @@ function callIn() {
     ranked.sort((a, b) => a.score - b.score);
     for (const { h } of ranked.slice(0, compactGraphics ? 5 : 9)) h.detailed = true;
     for (const h of people) {
-      if (!h.root.parent || h.playable || h.must || h.who === G.dialogue?.npcId || h.detailed || !h.skin?.releaseBaked) continue;
+      if (!h.root.parent || h.playable || h.must || (G.dialogue?.active && h.who === G.dialogue.npcId) || h.detailed || !h.skin?.releaseBaked) continue;
       if (compactGraphics || h.model.campus) h.retire();
     }
   }
@@ -348,7 +357,7 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
   // the line asks this each time it has a free place: whom the player talks to, then the story's people, then near and in view
   // Keep a lightweight moving stand-in at distance. Check again when the
   // queue is ready so a teleport cannot start a village full of stale jobs.
-  const priority = () => G.dialogue?.npcId === id ? -1000 : must ? -20 : 0;
+  const priority = () => G.dialogue?.active && G.dialogue.npcId === id ? -1000 : must ? -20 : 0;
   h.distance = away;
   h.retire = () => {
     const sk = h.skin;

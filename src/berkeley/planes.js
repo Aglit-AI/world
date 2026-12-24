@@ -1,0 +1,166 @@
+import * as T from 'three';
+import {makeRng} from '../core.js';
+import {round} from '../climb/solids.js';
+
+const tau=Math.PI*2;
+const v=(x,y,z)=>new T.Vector3(x,y,z);
+const radius=.37;
+
+// A shared, wrapping bark tile. Vary the outlines of the flaking plates
+// at several scales, with a pale fresh edge against the older olive bark.
+function paint(month,flush){
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+  canvas.width=256;canvas.height=512;
+  const rng=makeRng('London plane'),bark=ctx.createImageData(256,256);
+  function noise(n){
+    const grid=Float32Array.from({length:n*n},()=>rng()-.5);
+    const at=(x,y)=>grid[(x%n)+(y%n)*n];
+    return (x,y)=>{
+      const u=x*n/256,w=y*n/256,i=u|0,j=w|0;
+      const a=T.MathUtils.smoothstep(u-i,0,1),b=T.MathUtils.smoothstep(w-j,0,1);
+      return (at(i,j)*(1-a)+at(i+1,j)*a)*(1-b)+(at(i,j+1)*(1-a)+at(i+1,j+1)*a)*b;
+    };
+  }
+  const patches=noise(7),chips=noise(16),wear=noise(31),lines=noise(71);
+  const tones=[[104,98,81],[139,137,108],[162,159,137],[190,183,157],[222,211,178],[239,227,197]];
+  for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+    const i=4*(y*256+x),w=wear(x,y),f=lines(x,y);
+    const a=patches(x,y)+chips(x,y)*.48+w*.23+f*.11;
+    const band=Math.min(5,Math.max(0,Math.floor(3+a*4.8)));
+    const edge=3+a*4.8-band;
+    const fleck=12*w+19*f+17*(rng()-.5)+(edge<.055?12:edge>.95?-12:0);
+    for(let k=0;k<3;k++)bark.data[i+k]=tones[band][k]+fleck;
+    bark.data[i+3]=255;
+  }
+  ctx.putImageData(bark,0,0);
+  if(flush){
+    // A dark interior under sprays of palmately lobed leaves.
+    const colors=month>=10?['#795535','#b47438','#d8923f','#e6af57','#f8cf74']:
+      ['#34623f','#477944','#6e9f4d','#9ebb54','#c1d971'];
+    ctx.translate(128,384);ctx.fillStyle=colors[0];
+    ctx.beginPath();ctx.ellipse(0,0,74,61,0,0,tau);ctx.fill();
+    for(let j=0;j<152;j++){
+      const a=j*2.4,r=Math.sqrt(rng()),x=Math.cos(a)*r*91,y=Math.sin(a)*r*76;
+      ctx.save();ctx.translate(x,y);ctx.rotate(a*.48);
+      ctx.fillStyle=colors[Math.min(4,Math.floor(rng()*2.6+(80-y)/62))];
+      const size=13+rng()*15;
+      ctx.beginPath();ctx.moveTo(0,size*.8);
+      for(let i=-4;i<=4;i++){
+        const d=i*.49,l=size*(i%2?.39:1-.08*Math.abs(i));
+        ctx.lineTo(Math.sin(d)*l,-Math.cos(d)*l);
+      }
+      ctx.closePath();ctx.fill();ctx.restore();
+    }
+  }
+  const map=new T.CanvasTexture(canvas);
+  map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.anisotropy=4;
+  return new T.MeshLambertMaterial({map,vertexColors:true,side:flush?T.DoubleSide:T.FrontSide,alphaTest:flush?.4:0});
+}
+
+// Sweep connected rings around each bent limb. Radius changes are in the
+// profile itself, from flared roots to the swollen ends of the cut stems.
+function plane(seed,flush){
+  const rng=makeRng(seed),pos=[],uv=[],col=[],idx=[],joins=[];
+  function vertex(p,u,t,tone){
+    pos.push(p.x,p.y,p.z);uv.push(u,t);col.push(tone,tone,tone);
+  }
+  function tube(path,n){
+    const axis=v(0,0,0),side=v(1,0,0),normal=v(0,0,0),p=v(0,0,0);
+    let t=rng(),u=rng();
+    for(let i=0;i<path.length;i++){
+      const [origin,r,shade,lobe=.06]=path[i],base=pos.length/3;
+      axis.subVectors(path[Math.min(path.length-1,i+1)][0],path[Math.max(0,i-1)][0]).normalize();
+      if(Math.abs(axis.dot(side))>.99)side.set(0,0,1);
+      normal.crossVectors(axis,side).normalize();side.crossVectors(normal,axis);
+      if(i)t+=origin.distanceTo(path[i-1][0])/2.28;
+      const tv=.514+.47*Math.abs(1-t%2);
+      for(let j=0;j<=n;j++){
+        const a=tau*j/n,f=Math.cos(5*a+t*.9)*.63+Math.sin(3*a+t)*.37;
+        const rad=r*(1+lobe*f);
+        p.copy(origin).addScaledVector(side,Math.cos(a)*rad).addScaledVector(normal,Math.sin(a)*rad);
+        vertex(p,u+j/n,tv,shade*(1+.12*f));
+        if(i&&j){
+          const k=base+j,b=k-n-1;
+          idx.push(b-1,b,k-1,b,k,k-1);
+        }
+      }
+      joins.push(base,base+n);
+    }
+  }
+  function leaves(p,yaw,w,tilt){
+    const start=pos.length/3,c=Math.cos(yaw),s=Math.sin(yaw);
+    const ex=v(c,0,s),ey=v(-s*Math.sin(tilt),Math.cos(tilt),c*Math.sin(tilt));
+    for(const y of [-1,1])for(const x of [-1,1]){
+      vertex(p.clone().addScaledVector(ex,x*w).addScaledVector(ey,y*w*.91),.5+.494*x,.25+.243*y,1+y*.17);
+    }
+    idx.push(start,start+1,start+2,start+1,start+3,start+2);
+  }
+  const bend=rng.range(-.118,.118),fork=v(bend,2,.07);
+  tube([[v(0,-.58,0),.64,.39,.32],[v(0,.02,0),.535,.58,.29],[v(0,.2,0),.425,.71,.21],
+    [v(0,.52,0),.388,.83,.09],[v(0,.68,0),radius,.92,.02],[v(0,1.22,0),radius,.98,.02],
+    [v(bend*.67,1.49,.036),.345,1.05],[v(bend,1.76,.065),.39,.95,.09],
+    [fork,.423,.84,.11],[v(bend,2.17,.07),.345,.92],[v(bend,2.29,.07),.222,1.02],[v(bend,2.34,.07),0,.92]],20);
+  const arms=seed%2?4:5;
+  for(let i=0;i<arms;i++){
+    const a=i*tau/arms+rng.range(-.18,.18),c=Math.cos(a),s=Math.sin(a);
+    const length=rng.range(.96,1.51),lean=rng.range(-.34,.34),h=rng.range(.94,1.46);
+    const at=(reach,dy,twist=0)=>v(fork.x+c*reach-s*twist,2+dy,fork.z+s*reach+c*twist);
+    const head=at(length,h,lean),r=rng.range(.206,.276);
+    tube([[at(.08,-.23),.29,.56],[at(length*.31,.02),.265,.78],
+      [at(length*.56,h*.21,-lean*.3),.208,.97],[at(length*.77,h*.42,lean*.18),.155,1.02],
+      [at(length*.91,h*.61,lean*.75),.142,1.09],[at(length*.99,h-.18,lean),r*.83,.85,.1],
+      [head,r,.75,.13],[head.clone().add(v(0,r*.54,0)),r*.94,.76,.13],
+      [head.clone().add(v(0,r*.93,0)),r*.61,.72,.13],[head.clone().add(v(0,r*1.1,0)),0,.62]],12);
+    // Rounded pruning scars and thin, divided new growth. In winter only
+    // the last few untrimmed tips break the knuckle silhouette.
+    for(let j=0;j<4;j++){
+      const dir=a+j*2.4,up=v(Math.cos(dir),j===3?2.3:.83,Math.sin(dir)).normalize();
+      const point=d=>head.clone().addScaledVector(up,d);
+      const bud=point(r+.095);
+      tube([[point(r*.55),.074,.71],[point(r),.094,.57,.16],[bud,.06,.51],[point(r+.11),0,.96]],7);
+      if(!flush&&j>=2)continue;
+      const tip=bud.clone().addScaledVector(up,.18+flush*.48);tip.y+=.13+flush*.72;
+      const elbow=bud.clone().lerp(tip,.46);elbow.x+=.078*c;elbow.z+=.062*s;
+      tube([[bud,.03,.51],[elbow,.021,.43],[tip,.003,.53]],4);
+      const extra=tip.clone().add(v(.25*Math.sin(dir),-.07,.25*Math.cos(dir)));
+      tube([[elbow,.016,.42],[extra,.002,.51]],3);
+      if(flush)leaves(tip,dir,.37+flush*.62,j===3?1.1:rng.range(-.7,.6));
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
+  geo.setIndex(idx);geo.computeVertexNormals();
+  // UVs wrap around each tube. Average the duplicated seam normals.
+  const N=geo.attributes.normal,p=v(0,0,0),q=v(0,0,0);
+  for(let k=0;k<joins.length;k+=2){
+    const i=joins[k],j=joins[k+1];
+    p.fromBufferAttribute(N,i).add(q.fromBufferAttribute(N,j)).normalize();
+    N.setXYZ(i,p.x,p.y,p.z);N.setXYZ(j,p.x,p.y,p.z);
+  }
+  return geo;
+}
+
+export function planeRows(city,trees,ground,store,offset){
+  const month=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',month:'numeric'}).format(new Date()));
+  const flush=[0,0,0,.24,.62,.86,1,1,1,.9,.76,.46,0][month];
+  const paintwork=paint(month,flush),rows=[[],[],[]],radii=new Map();
+  const obj=new T.Object3D();
+  for(const [x,z] of trees){
+    const rng=makeRng(x+','+z),r=rng.range(.315,.43),h=rng.range(1.86,2.24),y=ground(x,z);
+    obj.position.set(x,y,z);obj.rotation.y=rng()*tau;
+    obj.scale.set(r/radius,h/2,r/radius);obj.updateMatrix();
+    rows[rng.int(0,2)].push(obj.matrix.clone());
+    radii.set(x+','+z,r);
+    store?.add(round(offset.x+x,offset.z+z,r,-Infinity,offset.y+y+h+.8,'wall',{tree:'London plane',base:offset.y+y}));
+  }
+  rows.forEach((parts,k)=>{
+    if(!parts.length)return;
+    const mesh=new T.InstancedMesh(plane(452+k,flush),paintwork,parts.length);
+    mesh.name='London planes · Campanile Esplanade';
+    parts.forEach((m,i)=>mesh.setMatrixAt(i,m));
+    mesh.receiveShadow=true;city.add(mesh);
+  });
+  return radii;
+}

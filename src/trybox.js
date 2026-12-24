@@ -76,7 +76,7 @@ export function init() {
       }
     }
     box.append(node('h3', 'Field trips'));
-    entry('Village doctor & brewing', 'Ask Dr. Lin for free healing or potions. Brew beside the inn.', { x: -25.5, z: 304.6 });
+    entry('Village doctor & brewing', 'Ask Dr. Jichen for free healing or potions. Brew beside the inn.', { x: -25.5, z: 304.6 });
     entry('Tung Tung Tung Sahur', 'Count the knocks. Dodge the bat or jump the ring.', {x:-66,z:367});
     entry('Christ Crane', 'Northhem · Evade the chess king’s cross, then strike the belt.', {x:-886,z:-2860});
     entry('Nightfall Piper', 'Northhem · Dodge the giant bird’s falling stones.', {x:-794,z:-2860});

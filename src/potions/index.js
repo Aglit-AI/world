@@ -43,7 +43,7 @@ const healing = () => countOf('dewpetal') || !countOf('slowbell') ? 'dewpetal' :
 export function remedy(team) {
   if (!mayUse() || G.sys.build?.isOpen?.()) return;
   const id = team ? 'petalflask' : healing();
-  if (!countOf(id)) { say('Out of ' + (team ? 'team flasks' : 'healing potions') + '. Brew by the inn or visit Dr. Lin for free healing.'); return; }
+  if (!countOf(id)) { say('Out of ' + (team ? 'team flasks' : 'healing potions') + '. Brew by the inn or visit Dr. Jichen for free healing.'); return; }
   const r = use(id);
   if (!r.ok && r.reason) say(r.reason === 'rest' ? 'Healing ready in ' + Math.ceil(restLeft(id)) + ' s.' : r.reason);
 }

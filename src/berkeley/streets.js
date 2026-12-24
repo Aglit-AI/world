@@ -1,5 +1,6 @@
 import {channel} from './creeks.js';
 import {cemeteryPlots} from './cemetery.js';
+import {mappedPalm} from './palms.js';
 import {streetNetwork} from './markings.js';
 import {minFootprint,structuralParts,towerParts} from './parts.js';
 import {supplement,coverage} from './coverage.js';
@@ -39,6 +40,11 @@ function parse(buf,x0,z0,span,inside){
   function owns(x,z){return x>=x0&&z>=z0&&x<x0+span&&z<z0+span}
   decodeTile(buf,x0,z0,span,(layer,type,tags,paths)=>{
     if(!paths[0]?.length)return;
+    // Only an individual, typed tree point can confirm a palm here.
+    if(type===1&&(tags.natural==='tree'||tags.class==='tree'||tags.subclass==='tree')){
+      const kind=mappedPalm(tags);
+      if(kind)for(const [[x,z]] of paths)if(owns(x,z)&&!campus(x,z))at(x,z).trees.push([x,z,'mapped',kind]);
+    }
     if(!tags.name)tags.name=tags['name:en']||tags['name:fr']||tags.name_int||tags.brand;
     if(layer==='mountain_peak'&&tags.class==='volcano'){
       const [x,z]=paths[0][0];
@@ -115,7 +121,8 @@ function parse(buf,x0,z0,span,inside){
         }
       }
       const dense=layer==='landcover'&&['wood','forest','scrub'].includes(group);
-      const cemetery=layer==='landuse'&&['cemetery','grave_yard'].includes(group);
+      const cemetery=[group,tags.subclass,tags.landuse,tags.amenity].some(key=>
+        key==='cemetery'||key==='grave_yard'||key==='graveyard');
       if(cemetery)cemeteries.push(paths);
       if(cemetery||dense||layer==='park'||(layer==='landuse'&&['park','forest','recreation_ground','garden','orchard'].includes(group))){
         vegetation.push({paths,shade:group==='scrub'?'#ddd':dense?'#fff':group==='garden'?'#bbb':group==='orchard'?'#aaa':'#999'});
