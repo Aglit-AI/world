@@ -156,7 +156,6 @@ html.tc-on #trybox-b { left: calc(var(--tc-sl) + 10px); bottom: calc(var(--tc-sb
    A phone is: portrait up to 760px wide, or landscape up to 480px high. Text is never under 12px, targets never under 44px. */
 html.tc-on .btn.sm { min-width: 56px; border-radius: 14px; }
 html.tc-on .map-zoom .btn { width: 44px; height: 44px; min-width: 44px; }
-html.tc-on #net .net-to { min-height: 44px; }
 html.tc-on #net .net-pill { position: relative; }
 html.tc-on #net .net-pill::after { content: ''; position: absolute; inset: -9px -4px; }                            /* small to look at, 44px to tap */
 html.tc-on .title-local { padding: 0 14px; }

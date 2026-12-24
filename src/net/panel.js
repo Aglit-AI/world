@@ -8,8 +8,7 @@ import { channelPicker, channel, channelHash, label as channelLabel } from './ch
 import { titles as earnedLabels } from '../title-data.js';
 import { G, on, emit, heightAt } from '../core.js';
 import { HEROES, HERO_IDS, WAYPOINTS } from '../data.js';
-import { NET, EMOTES, PHRASES, cleanCode } from './protocol.js';
-import { words } from './phrases.js';
+import { NET, EMOTES, cleanCode } from './protocol.js';
 import * as heroes from './heroes.js';
 
 const KEYS = { mood: 'KeyV', point: 'KeyH' };
@@ -25,7 +24,7 @@ const PIC = {
   puzzled: ['Not sure', svg('<path fill="none" stroke-width="4" d="M10 11c0-8 13-7 12 1-1 5-6 4-6 9"/><circle cx="16" cy="27" r="1.6"/>')],
   spark: ['Ready', svg('<path d="M16 3l3 9 10 4-10 4-3 9-3-9-10-4 10-4z"/>')],
 };
-let net = null, root = null, card = null, tags = null, log = null, hud = null, talk = null, moods = null, phr = null, help = null, note = null, pill = null;
+let net = null, root = null, card = null, tags = null, log = null, hud = null, talk = null, moods = null, help = null, note = null, pill = null;
 let placeT = 0, shown = false, asked = '', said = '', saidOk = false, marksT = 0, copied = 0, listT = 0, sure = -1, sureT = 0, wasTalk = false;
 const tagOf = new Map(), pinEls = new Map(), lines = [];
 
@@ -62,8 +61,7 @@ export function init(n) {
   const keep = (b) => { b.addEventListener('pointerdown', (e) => e.preventDefault()); return b; };
   input.enterKeyHint = 'send';
   const send = keep(button('Send', 'gold net-send', sendText));
-  const phrases = keep(button('Phrases', 'net-to', () => { closeTalk(); toggleWords(true); }, 'Ready-made phrases'));
-  talk = el('div', 'net-talk', null, [input, send, phrases, keep(button('✕', 'net-close', closeTalk, 'Close chat'))], { hidden: true });
+  talk = el('div', 'net-talk', null, [input, send, keep(button('✕', 'net-close', closeTalk, 'Close chat'))], { hidden: true });
   talk.addEventListener('keydown', (e) => {
     e.stopPropagation();
     if (e.isComposing || e.keyCode === 229) return;
@@ -76,17 +74,15 @@ export function init(n) {
   // Scrolling the backlog should not kick the player out of chat.
   log.addEventListener('mousedown', e => e.preventDefault());
   moods = el('div', 'net-moods', null, EMOTES.map((id, i) => { const b = button('', '', () => { toggleMoods(false); net.emote(id); }); const s = el('span'); s.innerHTML = PIC[id][1]; b.append(s, el('span', '', (i + 1) + ' ' + PIC[id][0])); return b; }), { hidden: true });
-  // ready phrases: quick words everybody in the world may read
-  phr = el('div', 'net-moods net-words', null, PHRASES.map((id, i) => button(((i + 1) % 10) + ' ' + words(id), '', () => { toggleWords(false); net.say(id); })), { hidden: true });
   help = el('div', 'net-help', null, [el('span'), el('i', '', null, [el('u')])], { hidden: true });
   help.addEventListener('pointerdown', () => net.holdLift(true)); for (const t of ['pointerup', 'pointerleave', 'pointercancel']) help.addEventListener(t, () => net.holdLift(false));
   note = el('div', 'net-note', '', null, { hidden: true });
   card = el('section', 'net-card', null, null, { hidden: true }); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Play together');
   card.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') close(); });
-  root.append(tags, hud, log, talk, moods, phr, help, note, card);
+  root.append(tags, hud, log, talk, moods, help, note, card);
   document.body.append(root);
   on('net:open', () => open());
-  on('mode:changed', () => { if (G.mode !== 'play') { close(); closeTalk(); toggleMoods(false); toggleWords(false); } net.holdLift(false); invite(); });
+  on('mode:changed', () => { if (G.mode !== 'play') { close(); closeTalk(); toggleMoods(false); } net.holdLift(false); invite(); });
   window.addEventListener('keydown', keyDown, true);
   document.addEventListener('keyup', (e) => { if (e.code === KEYS.point) net.holdLift(false); }, true);
   window.addEventListener('blur', () => net.holdLift(false));
@@ -95,16 +91,18 @@ export function init(n) {
 }
 const typing = () => { const a = document.activeElement; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); };
 function keyDown(e) {
-  if (e.key === 'Escape' && !e.isComposing && (!talk.hidden || !phr.hidden || !moods.hidden || shown)) {
+  if (e.key === 'Escape' && !e.isComposing && (!talk.hidden || !moods.hidden || shown)) {
     e.preventDefault(); e.stopImmediatePropagation();
     if (!talk.hidden) closeTalk();
-    else if (!phr.hidden) toggleWords(false);
     else if (!moods.hidden) toggleMoods(false);
     else close();
     return;
   }
   if (!talk.hidden || typing() || e.isComposing || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || G.mode !== 'play') return;
   const chatKey = e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter';
+  if (chatKey && !e.repeat && !G.uiHold && !e.target?.closest?.('button,a,[role=button]') && G.sys.talk?.openNearby?.()) {
+    e.preventDefault(); e.stopImmediatePropagation(); return;
+  }
   if (!net.live) {
     if (chatKey && !e.repeat && !G.uiHold && !e.target?.closest?.('button,a,[role=button]')) {
       e.preventDefault(); e.stopImmediatePropagation();
@@ -112,7 +110,6 @@ function keyDown(e) {
     }
     return;
   }
-  if (!phr.hidden && /^Digit[0-9]$/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); toggleWords(false); net.say(PHRASES[(Number(e.code[5]) + 9) % 10]); return; }
   if (!moods.hidden && /^Digit[1-8]$/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); toggleMoods(false); net.emote(EMOTES[Number(e.code[5]) - 1]); return; }
   if (e.repeat) return;
   if (chatKey) {
@@ -123,7 +120,7 @@ function keyDown(e) {
   else if (e.code === KEYS.point) { if (net.lift) net.holdLift(true); else net.point(); }
 }
 const free = () => { if (G.sys.input) G.sys.input.exitPointerLock(); };
-const hold = () => { G.uiHold = shown || !talk.hidden || !moods.hidden || !phr.hidden; };
+const hold = () => { G.uiHold = shown || !talk.hidden || !moods.hidden; };
 function chatLocked() {
   emit('toast',{text:'Chat is unavailable on this connection. Reconnect to try again.',kind:'info'});
 }
@@ -138,8 +135,8 @@ function openTalk() {
     if (!window.confirm('Turn on chat? Global reaches players in all public worlds, including guests. Private rooms stay separate. Never share contact details or your location. You can mute or report players in the multiplayer menu.')) return;
     net.setEars(true);
   }
-  toggleMoods(false); toggleWords(false); aim(); talk.hidden = false; root.classList.add('chatting'); log.scrollTop = log.scrollHeight; free(); hold(); talk.firstChild.focus(); }
-function toggleWords(v) { const want = typeof v === 'boolean' ? v : phr.hidden; if (want === !phr.hidden) return; phr.hidden = !want || !net.canTalk || !net.ears; if (!phr.hidden) { toggleMoods(false); free(); } hold(); }
+  toggleMoods(false); aim(); talk.hidden = false; root.classList.add('chatting'); log.scrollTop = log.scrollHeight; free(); hold(); talk.firstChild.focus();
+}
 function chatScope() {
   if (net.globalChat) return 'Global';
   return !net.world || typeof channel() === 'string' ? 'Private room' : 'Nearby';
@@ -221,11 +218,11 @@ export function refresh() {
   }
   if (net.live && !net.canTalk) {
     if (!talk.hidden) closeTalk();
-    clearPending(); talk.firstChild.value = ''; toggleWords(false);
+    clearPending(); talk.firstChild.value = '';
   } else if (!talk.hidden) aim();
   const st = net.status, n = net.live ? [...heroes.all()].length + 1 : 0;
   pill.replaceChildren(el('span', 'net-dot', null, null, { style: 'background:' + (st === 'on' ? '#4fbf6b' : '#e8432e') }), el('span', '', st === 'on' ? n + (n === 1 ? ' player' : ' players') : 'Reconnecting…'));
-  if (!net.live) { if (G.mode !== 'title') note.hidden = true; for (const t of tagOf.values()) t.el.remove(); tagOf.clear(); for (const p of pinEls.values()) p.remove(); pinEls.clear(); if (net.choice !== 'world') closeTalk(); toggleMoods(false); toggleWords(false); help.hidden = true; }
+  if (!net.live) { if (G.mode !== 'title') note.hidden = true; for (const t of tagOf.values()) t.el.remove(); tagOf.clear(); for (const p of pinEls.values()) p.remove(); pinEls.clear(); if (net.choice !== 'world') closeTalk(); toggleMoods(false); help.hidden = true; }
   if (!shown) return;
   const keep = {}; for (const i of card.querySelectorAll('input')) keep[i.name] = [i.value, i === document.activeElement];
   const x = button('✕', 'net-x quiet', close, 'Close'), msg = el('p', 'net-said' + (saidOk ? ' ok' : ''), said); msg.setAttribute('role', 'status');
@@ -348,7 +345,7 @@ function roomCard(st) {
   return [el('h2', '', net.world ? channelLabel() : 'Your room'), channels(), el('div', 'net-code', null, [el('b', '', net.world ? count + ' of ' + NET.MAX_PLAYERS + ' here' : net.room), el('span', '', (net.world ? (net.ears ? chatScope() + ' chat is on' : 'Chat is off') : (net.lock ? 'Password set' : 'No password') + (net.shut ? ' · Closed to newcomers' : '')) + ' · ' + (st === 'on' ? Math.round(net.link.rtt) + ' ms' : 'Reconnecting…'))]),
     local ? el('p', '', 'This page runs only on this computer. For friends on your network, start the server with --lan.') : null,
     G.sys.visit ? el('div', 'net-row', null, [button('Invite guests to my home', 'gold', () => { close(); G.sys.visit.open(); }, 'Players near you, by name or with a code, and people of the town')]) : null,
-    channelControls(net, heroes), partyControls(), list, net.canTalk ? el('div', 'net-row', null, [button(net.ears ? 'Turn chat off' : 'Turn on ' + chatScope() + ' chat', 'quiet', () => net.setEars(!net.ears), 'Player chat, including private channels and quick phrases')]) : door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy)])].filter(Boolean);
+    channelControls(net, heroes), partyControls(), list, net.canTalk ? el('div', 'net-row', null, [button(net.ears ? 'Turn chat off' : 'Turn on ' + chatScope() + ' chat', 'quiet', () => net.setEars(!net.ears), 'Player chat, including private channels')]) : door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy)])].filter(Boolean);
 }
 
 // ---- talk, notes, gestures -------------------------------------------------------------------------------------------------------------

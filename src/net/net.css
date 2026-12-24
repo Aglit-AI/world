@@ -38,12 +38,10 @@
 #net.talking .net-log { bottom: 34vh; } #net.talking .net-log div:not(:nth-last-child(-n + 2)) { display: none; }
 .net-log .old { display: none; } .net-log div:not(:nth-last-child(-n + 7)) { display: none; } .net-log b { font-weight: 800; }
 #net.chatting .net-log { max-height: 15em; overflow-y: auto; pointer-events: auto; padding: .5em; border-radius: .8em; background: rgba(30, 26, 58, .5); } #net.chatting .net-log div { display: block; opacity: 1; background: none; }
-.net-talk { position: absolute; left: 50%; bottom: 8.5em; transform: translateX(-50%); width: min(30em, calc(100vw - 32px)); pointer-events: auto; } .net-talk:not([hidden]) { display: flex; gap: .4em; align-items: center; } .net-to { flex: none; order: 1; } .net-to[hidden] { display: none; } .net-where { opacity: .75; font-style: normal; font-size: .85em; } 
+.net-talk { position: absolute; left: 50%; bottom: 8.5em; transform: translateX(-50%); width: min(30em, calc(100vw - 32px)); pointer-events: auto; } .net-talk:not([hidden]) { display: flex; gap: .4em; align-items: center; } .net-where { opacity: .75; font-style: normal; font-size: .85em; }
 .net-talk input { flex: 1; min-width: 0; width: 100%; font: 700 1.05em var(--f-body); color: var(--ink); background: var(--paper); border: 0; border-radius: 99px; padding: .6em 1.1em; box-shadow: 0 0 0 2px var(--ink), 0 .3em 1em rgba(30, 26, 58, .4); user-select: text; -webkit-user-select: text; }
 .net-moods { position: absolute; left: 50%; bottom: 8.5em; transform: translateX(-50%); display: grid; grid-template-columns: repeat(4, 5.4em); gap: .5em; padding: .7em; border-radius: var(--r-panel); background: var(--paper); box-shadow: 0 0 0 2px var(--ink), 0 .4em 1.2em rgba(30, 26, 58, .4); pointer-events: auto; }
 #net .net-moods button { display: grid; justify-items: center; gap: .25em; padding: .45em .2em; font-size: .84em; } .net-moods svg { width: 2em; height: 2em; }
-.net-words { grid-template-columns: repeat(2, 11em); }
-#net .net-words button { display: block; text-align: left; padding: .45em .7em; }
 .net-help { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); text-align: center; color: var(--paper); text-shadow: var(--outline); font: 700 1.1em var(--f-display); pointer-events: auto; } .net-help i { display: block; width: 12em; height: .6em; margin: .4em auto 0; border-radius: 1em; background: rgba(30, 26, 58, .7); box-shadow: 0 0 0 2px var(--paper); overflow: hidden; } .net-help u { display: block; height: 100%; background: var(--gold); transform-origin: left; }
 .net-note { position: absolute; left: 50%; top: 1.2em; transform: translateX(-50%); background: var(--night); color: var(--paper); border-radius: 99px; padding: .5em 1.2em; box-shadow: 0 0 0 2px var(--gold); max-width: calc(100vw - 24px); text-align: center; }
 .net-marks { position: absolute; inset: 0; pointer-events: none; } .net-mk { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; font: 700 .85em var(--f-body); color: var(--paper); text-shadow: var(--outline); white-space: nowrap; } .net-mk .net-dot { width: 1em; height: 1em; } .net-mk.star .net-dot { border-radius: .15em; transform: rotate(45deg); }
@@ -56,15 +54,7 @@
 html:not(.tc-on) #net.chatting .net-log { left: 50%; transform: translateX(-50%); width: min(35em, calc(100vw - 32px)); bottom: 12.5em; max-height: min(15em, calc(100vh - 14em)); }
 #net .net-talk { width: min(35em, calc(100vw - 32px)); }
 #net .net-talk button { flex: none; padding: .6em .72em; }
-#net .net-close { order: 2; }
-@media (max-width: 570px) {
-  #net .net-talk { flex-wrap: wrap; justify-content: center; gap: 8px; }
-  #net .net-talk input { flex: 1 1 calc(100% - 7em); }
-  #net .net-talk button { min-height: 40px; }
-  #net .net-talk .net-to, #net .net-talk .net-close { order: 1; }
-  html.tc-on #net.chatting .net-log { top: calc(var(--tc-st) + 168px); }
-  html:not(.tc-on) #net.chatting .net-log { bottom: calc(8.5em + 100px); }
-}
+html.tc-on #net .net-talk button { min-height: 44px; min-width: 44px; }
 .net-card.net-party { top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 20; text-align: center; width: min(24em, calc(100vw - 24px)); overflow-wrap: anywhere; }
 
 #net .net-moderate { display:none; }
