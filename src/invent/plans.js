@@ -12,7 +12,7 @@ export function build(first, steps) {
 }
 const T = 0.28, S = 1;           // on top of a deck, out at its side
 export const PLANS = [
-  { id: 'cart', name: 'Slime cart', d: () => build('deck', [['wheel', 0, [S, 0, 0.9]], ['wheel', 0, [-S, 0, 0.9]], ['slimewheel', 0, [S, 0, -0.9]], ['slimewheel', 0, [-S, 0, -0.9]], ['helm', 0, [0, T, 0.45]], ['bench', 0, [0, T, -0.45]]]) },
-  { id: 'raft', name: 'Cask raft', d: () => build('deck', [['cask', 0, [S, 0, 0.9]], ['cask', 0, [-S, 0, 0.9]], ['cask', 0, [S, 0, -0.9]], ['cask', 0, [-S, 0, -0.9]], ['helm', 0, [0, T, 0.45]], ['bellows', 0, [0, T, -0.9]], ['bench', 0, [0, T, -0.45]]].map((s) => (s[0] === 'cask' ? [...s, 2] : s))) },
-  { id: 'flyer', name: 'Lantern flyer', d: () => build('deck', [['lantern', 0, [0.55, T, 0.9]], ['lantern', 0, [-0.55, T, 0.9]], ['lantern', 0, [0.55, T, -0.9]], ['lantern', 0, [-0.55, T, -0.9]], ['helm', 0, [0, T, 0]], ['bellows', 0, [0, -T, -0.45], 1], ['vane', 0, [0, 0, -1.4], 2]]) },
+  { id: 'cart', name: 'Slime cart', use: 'Drive roads with one passenger. Rear slime wheels soften bumps.', d: () => build('deck', [['wheel', 0, [S, 0, 0.9]], ['wheel', 0, [-S, 0, 0.9]], ['slimewheel', 0, [S, 0, -0.9]], ['slimewheel', 0, [-S, 0, -0.9]], ['helm', 0, [0, T, 0.45]], ['bench', 0, [0, T, -0.45]]]) },
+  { id: 'raft', name: 'Cask raft', use: 'Build at the water’s edge. Four casks float a passenger and a bellows motor.', d: () => build('deck', [['cask', 0, [S, 0, 0.9]], ['cask', 0, [-S, 0, 0.9]], ['cask', 0, [S, 0, -0.9]], ['cask', 0, [-S, 0, -0.9]], ['helm', 0, [0, T, 0.45]], ['bellows', 0, [0, T, -0.9]], ['bench', 0, [0, T, -0.45]]].map((s) => (s[0] === 'cask' ? [...s, 2] : s))) },
+  { id: 'flyer', name: 'Lantern flyer', use: 'Lift above hills. Hold Space to climb or Shift to descend.', d: () => build('deck', [['lantern', 0, [0.55, T, 0.9]], ['lantern', 0, [-0.55, T, 0.9]], ['lantern', 0, [0.55, T, -0.9]], ['lantern', 0, [-0.55, T, -0.9]], ['helm', 0, [0, T, 0]], ['bellows', 0, [0, -T, -0.45], 1], ['vane', 0, [0, 0, -1.4], 2]]) },
 ];

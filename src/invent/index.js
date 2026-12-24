@@ -9,6 +9,7 @@ import { PARTS, PART, LIMIT, reach as sizeOf } from './parts.js';
 import { cleanRow, posOf, rotOf, single, bodiesOf, posesOf, pegRow, bestTurn, holeTaken, lowest } from './design.js';
 import { Machine } from './machine.js';
 import { Referee } from './referee.js';
+import * as replay from './replay.js';
 import { PLANS } from './plans.js';
 import { Figure, Chalk, figureOf } from './look.js';
 import { sound, running } from './sound.js';
@@ -48,6 +49,7 @@ const lampNear = (x, z) => WAYPOINTS.some((w) => Math.abs(w.x - x) < 14 && Math.
 // ---------------------------------------------------------------- what is out there
 const isMine = (it) => it.m === mySlot();
 function raise(it, poses, at = null) {
+  replay.cancel(it);
   const old = it.M, oil = old && old.store ? old.oil / old.store : it.oil / 100, ctl = old && old.ctl;
   if (it.fig) { it.fig.free(); it.fig = null; } if (old) old.free();
   const M = it.M = new Machine(W, it.d, { at, poses, still: !isMine(it), oil }); if (ctl) Object.assign(M.ctl, ctl, { hop: false });
@@ -126,9 +128,9 @@ const HEAR = {
   sit(m) { const it = things.get(m.i); if (!it) return; it.seats.set(m.n, m.p); it.M.riders.set(m.n, true); if (m.p === mySlot()) { if (seatedElsewhere()) send({ a: 'up' }); else sitDown(it, m.n); } },
   up(m) { for (const it of things.values()) for (const [n, p] of it.seats) if (p === m.p) { it.seats.delete(n); it.M.riders.delete(n); } if (m.p === mySlot()) unseat(); else { const f = friend(m.p); if (f && f.deck === SEAT_H) f.deck = null; } },
   mover(m) { const it = things.get(m.i); if (!it || it.m === m.p) return; const was = isMine(it); it.m = m.p; if (was === isMine(it)) return; const l = it.M.poses(), V = it.M.bodies.map((b) => [b.v.slice(), b.w.slice()]); it.buf.length = 0; raise(it, l); if (!was) speedUp(it.M, it.vel || V); },
-  hold(m) { const it = things.get(m.i); if (!it) return; it.h = m.on ? 1 : 0; if (isMine(it)) { if (it.h) lift(it); else letGoOf(it); } const p = it.view[0].p; sound(it.h ? 'turn' : 'off', p[0], p[2], 0.5); if (!it.h) puff('dust', p, '#f3e2c0'); },
+  hold(m) { const it = things.get(m.i); if (!it) return; replay.cancel(it); it.h = m.on ? 1 : 0; if (isMine(it)) { if (it.h) lift(it); else letGoOf(it); } const p = it.view[0].p; sound(it.h ? 'turn' : 'off', p[0], p[2], 0.5); if (!it.h) puff('dust', p, '#f3e2c0'); },
   open(m) { const it = things.get(m.i); if (it) it.on = !!m.on; },
-  back(m) { const it = things.get(m.i); if (!it || it.v !== m.v || !isMine(it)) return; it.M.setPoses(m.b); for (const b of it.M.all) { b.v = [0, 0, 0]; b.w = [0, 0, 0]; } },
+  back(m) { const it = things.get(m.i); if (!it || it.v !== m.v || !isMine(it)) return; replay.cancel(it); it.M.setPoses(m.b); for (const b of it.M.all) { b.v = [0, 0, 0]; b.w = [0, 0, 0]; } },
   no(m) { if (m.of === 'cut' && hand && hand.from === m.i) { hand.obj.userData.free(); hand = null; G.sys.carry.letGo('invent'); } waiting = waiting.filter((w) => w.a !== m.of); if (WHY[m.why]) { toast(WHY[m.why], 'warn'); sound('dry', G.player.pos.x, G.player.pos.z, 0.25); } },
 };
 const gone = new Map();
@@ -177,9 +179,9 @@ const KIND = {
   hold(ref, s) {
     if (s.q) return;                                         // carry has put it in the hands already
     const o = ref.obj, P = G.player, k = PARTS[ref.k], wide = k.box && (k.box[2] > k.box[0] * 1.4), f = k.mass >= 20 ? 0 : Math.max(0, (k.cyl ? k.cyl[0] : k.ball || Math.min(k.box[0], k.box[2])) - 0.2); o.position.set(s.x + Math.sin(P.yaw) * f, s.y + (k.ball ? 0.35 : 0), s.z + Math.cos(P.yaw) * f);
-    o.rotation.set(0, P.yaw + (wide ? Math.PI / 2 : 0), 0); if (k.joint === 'wheel') { o.rotation.order = 'YXZ'; o.rotation.x = Math.PI / 2; }
+    o.rotation.set(0, P.yaw + ref.turn*Math.PI/4 + (wide ? Math.PI / 2 : 0), 0); if (k.joint === 'wheel') { o.rotation.order = 'YXZ'; o.rotation.x = Math.PI / 2; }
   },
-  put(ref, at) { empty(); if (at) letDown(ref.k, at, null); },
+  put(ref, at) { empty(); if (at) letDown(ref.k, { ...at, yaw:at.yaw+ref.turn*Math.PI/4 }, null); },
   toss(ref, a) { empty(); letDown(ref.k, a, [a.vx, a.vy, a.vz]); },
 };
 function letDown(k, at, v) {
@@ -252,12 +254,37 @@ function buildAll(d) {
   for (const [k, n] of need.list) for (let i = 0; i < n; i++) if (!bag.make(k)) return false; wait('new', d.map((r) => r[0])); send({ a: 'new', d, at }); building = true; idleT = 0; return true;
 }
 const short = (d) => { const n = bag.missing(d, free); return n.list.length ? 'Needs ' + panel.priceOf(n.cost) : ''; };
+// Only rewind parts we own and simulate. Do not drag other riders or hooked bodies.
+function eligible(it) {
+  if (!isMine(it) || it.o!==mySlot() || it.h || it.M.hooks.some(h=>h.held)) return false;
+  for (const slot of it.seats.values()) if (slot!==mySlot()) return false;
+  for (const other of things.values()) if (other.M.hooks.some(h=>it.M.all.includes(h.held))) return false;
+  return true;
+}
+export function rewind() {
+  if (!playing || G.mode!=='play' || hand || G.player.state==='dead') return false;
+  const p=G.player.pos;
+  let distance=30, choice=null;
+  for (const it of things.values()) {
+    if ((riding && riding.it!==it) || !eligible(it) || !it.trail || it.trail.n<3) continue;
+    const [x,y,z]=it.view[0].p, d=Math.hypot(p.x-x,p.y-y,p.z-z);
+    if (d<distance) { choice=it; distance=d; }
+  }
+  if (choice && replay.begin(choice)) {
+    ringT=-1;
+    toast('Rewinding '+bag.nameOf(choice.d)+'…');
+    return true;
+  }
+  toast('Move your own invention first. Stay within 30 m, without passengers or tow lines.');
+  return false;
+}
 const api = {
+  rewind,
   renderer: () => G.three.renderer, free, take: takePart, make(k) { if (bag.make(k)) sound('peg', G.player.pos.x, G.player.pos.z, 0.5); }, canMake: (k) => bag.canMake(k), undo: takeBack, canUndo: () => undo.some((u) => u.a !== 'void'),
   finish() { building = false; if (hand) { empty(); G.sys.carry.letGo('invent'); } },
   mine: () => [...things.values()].filter((it) => it.o === mySlot()).map((it) => ({ i: it.i, on: it.on, name: bag.nameOf(it.d), note: it.d.length === 1 ? 'Loose part' : it.d.length + ' parts, ' + Math.round(Math.hypot(it.view[0].p[0] - G.player.pos.x, it.view[0].p[2] - G.player.pos.z)) + ' m away', canSave: it.d.length > 1 && !bag.kept(it.d) })),
   saved: () => { const b = bag.get(); return [...b.favs.map((d) => ({ d })), ...b.away.map((d) => ({ d, away: true }))].map((s) => ({ ...s, name: bag.nameOf(s.d) + ', ' + s.d.length + ' parts', short: short(s.d), can: bag.missing(s.d, free).can })); },
-  plans: () => PLANS.map((p) => { const d = p.d(); return { d, name: p.name, short: short(d), can: bag.missing(d, free).can }; }),
+  plans: () => PLANS.map((p) => { const d = p.d(); return { d, name: p.name, use: p.use, short: short(d), can: bag.missing(d, free).can }; }),
   build: (s) => buildAll(s.d), forget: (s) => { bag.forget(s.d); emit('save:request'); },
   save(i) { const it = things.get(i); if (!it) return; const why = bag.keep(it.d); toast(why === 'full' ? 'Your book of inventions is full. Forget one first.' : 'Saved. You can build it again anywhere.', why === 'full' ? 'warn' : 'info'); emit('save:request'); },
   home: (i) => send({ a: 'home', i }), share: (i, v) => send({ a: 'open', i, on: v ? 1 : 0 }), bring(i) { const it = things.get(i), at = it && placeFor(it.d); if (at) send({ a: 'call', i, at }); else toast('There is no room for it here.', 'warn'); },
@@ -285,15 +312,16 @@ function unseat() {
   P.pos.x = o.x; P.pos.z = o.z; P.pos.y = Math.max(s.y + 0.15, heightAt(o.x, o.z)); P.fallStart = P.pos.y;
 }
 function drive(dt) {
-  const i = G.intent, M = riding.it.M, c = M.ctl, menu = G.mode !== 'play' || G.uiHold;
+  const i = G.intent, M = riding.it.M, c = M.ctl, menu = G.mode !== 'play' || G.uiHold || !!riding.it.replaying;
   if (riding.drive) {
-    c.on = true; c.go = menu ? 0 : clampv(i.moveZ, -1, 1); c.turn = menu ? 0 : clampv(i.moveX, -1, 1); c.up = menu ? 0 : i.jumpHeld || down.up ? 1 : i.sprint || down.low ? -1 : 0; c.swing = !menu && (i.attackHeld || down.table); if (i.jump && !menu) { c.hop = true; if (riding.it.d.some((r) => r[0] === PART.pad.n)) sound('hop', seat.x, seat.z, 0.4); }
-    if (i.skill && !menu) bell();
+    c.on = !riding.it.replaying; c.go = menu ? 0 : clampv(i.moveZ, -1, 1); c.turn = menu ? 0 : clampv(i.moveX, -1, 1); c.up = menu ? 0 : i.jumpHeld || down.up ? 1 : i.sprint || down.low ? -1 : 0; c.swing = !menu && (i.attackHeld || down.table); if (i.jump && !menu) { c.hop = true; if (riding.it.d.some((r) => r[0] === PART.pad.n)) sound('hop', seat.x, seat.z, 0.4); }
+    if (i.skill && !menu && !riding.it.replaying) bell();
     if (Math.abs(i.lookX) > 0.002) lookT = 1.4; else if ((lookT -= dt) < 0 && M.speed > 2 && c.go > 0) { const d = ((M.yaw - G.cam.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; G.cam.yaw += d * (1 - Math.exp(-1.7 * dt)); }
   }
   const away = i.drop && !menu; i.moveX = i.moveZ = 0; i.jump = i.jumpHeld = i.dash = i.sprint = i.attack = i.attackHeld = i.attackReleased = i.skill = i.ult = i.drop = false; i.attackHeldT = 0; if (away) send({ a: 'up' });
 }
 function bell() {
+  if (riding?.it.replaying) return;
   const it = riding && riding.it; if (!it || !it.M.hooks.length) { if (seat) sound('bell', seat.x, seat.z, 0.4); return; }
   for (const h of it.M.hooks) for (const o of things.values()) if (o !== it && !isMine(o) && !o.seats.size) { const x = h.body.x, p = o.view[0].p; if (Math.hypot(p[0] - x[0], p[1] - x[1], p[2] - x[2]) < o.size + 1) send({ a: 'take', i: o.i }); }
   ringT = net() ? 0.3 : 0.01;
@@ -362,13 +390,19 @@ export function input(dt) {
   if (riding) { if (P.deck !== seat || P.state === 'dead') { const s = riding; send({ a: 'up' }); if (riding === s) unseat(); } else drive(dt); }
   stepBack(dt);
   if (ringT > 0 && (ringT -= dt) <= 0 && riding) { const M = riding.it.M; const had = M.hooks.some((h) => h.held); M.ring(); const p = M.hooks[0].body.x; sound(had ? 'turn' : 'bell', p[0], p[2], 0.6); }
-  const all_ = [...things.values()].filter(isMine), run = all_.filter((it) => !it.h); let busy = false; pieces(dt, all_);
+  const all_ = [...things.values()].filter(isMine), run = all_.filter((it) => !it.h && !it.replaying); let busy = false; pieces(dt, all_);
   // the ground can be shaped under something that sleeps
   if ((groundT -= dt) < 0) { groundT = 0.7; for (const it of all_) { if (!it.M.asleep) { it.gy = undefined; continue; } const p = it.view[0].p, g = heightAt(p[0], p[2]); if (it.gy !== undefined && Math.abs(g - it.gy) > 0.03) { if (it.h) lift(it); else it.M.wake(); } it.gy = g; } }
   for (const it of things.values()) { if (!isMine(it)) play(it); else if (!it.h && (!it.M.asleep || it.M.ctl.on)) busy = true; }
   for (const it of all_) if (it.h && it.M.all.some((b) => !b.sleep || b.wake)) { it.M.rest(); for (const b of it.M.all) b.wake = false; }      // nothing knocks it off its stand
   for (const it of run) { const p = it.M.mid; it.lamp = lampNear(p[0], p[2]); }
   W.run(dt, (h) => { for (const it of run) { it.M.all.forEach((b, i) => { const o = it.old[i] || (it.old[i] = { x: [0, 0, 0], q: [0, 0, 0, 1] }); for (let k = 0; k < 3; k++) o.x[k] = b.x[k]; for (let k = 0; k < 4; k++) o.q[k] = b.q[k]; }); if (stand && stand.it === it) { const b = it.M.bodies[stand.b]; if (!b.sleep) b.push([0, -HERO * GRAV, 0], [P.pos.x, P.pos.y, P.pos.z]); } it.M.drive(h, { ground: heightAt, lamp: it.lamp }); } if (busy) knocks(); });
+  for (const it of all_) {
+    if (it.replaying) {
+      if (!eligible(it) || P.state==='dead') replay.cancel(it);
+      else replay.reverse(it,dt);
+    } else if (it.o===mySlot() && !it.h) replay.remember(it,t);
+  }
   for (const it of things.values()) look(it, isMine(it) ? W.acc / STEP : 1);
   if (riding) { Object.assign(seat, seatSpot(riding.it, riding.n)); const w = env.water(seat.x, seat.z); if (w > -1e6 && seat.y < w - 1) send({ a: 'up' }); } else if (stand) carried();
   for (const it of things.values()) for (const [, p] of it.seats) { const f = friend(p); if (f) f.deck = SEAT_H; }
@@ -381,7 +415,7 @@ export function update(dt) {
   for (const it of things.values()) {
     const p = it.view[0].p, d = Math.hypot(p[0] - P.pos.x, p[2] - P.pos.z), mine = isMine(it), M = it.M, c = M.ctl, live = mine && c.on && !M.dry && M.oil > 0, s = mine ? { go: live ? c.go : 0, up: live ? c.up : 0, heat: M.heat } : { go: it.c[0], up: it.c[2], heat: it.c[2] > 0 || (it.n.lanterns && p[1] - Math.max(0, heightAt(p[0], p[2])) > 1.5) ? 0.9 : 0.1 };
     it.fig.root.visible = d < FAR; if (d < FAR) it.fig.draw(dt, it.view, { ...s, night, far: d > 70 }); if (d < 32 && (s.go || s.up)) running(it, dt, { x: p[0], z: p[2], ...s, ...it.n });
-    if (mine) { if (M.dry && !it.wasDry && riding && riding.it === it) { sound('dry', p[0], p[2], 0.5); toast('The dwamp oil has run out. It fills again by itself, faster by a Waydwamp.'); } it.wasDry = M.dry; const rest = M.asleep; it.sendT -= dt; if ((!rest && it.sendT <= 0) || (rest && !it.asleep)) { it.sendT = net() ? SEND : 0.25; const l = M.poses(); if (l.every((r) => r.every(Number.isFinite))) send({ a: 'at', i: it.i, v: it.v, b: l, o: M.store ? Math.round(M.oil / M.store * 100) : 100, c: [Math.sign(Math.round(s.go * 4)), Math.sign(Math.round(c.turn * 4)), s.up, c.swing ? 1 : 0] }); } it.asleep = rest; }
+    if (mine) { if (M.dry && !it.wasDry && riding && riding.it === it) { sound('dry', p[0], p[2], 0.5); toast('The dwamp oil has run out. It fills again by itself, faster by a Waydwamp.'); } it.wasDry = M.dry; const rest = M.asleep && !it.replaying; it.sendT -= dt; if ((!rest && it.sendT <= 0) || (rest && !it.asleep)) { it.sendT = net() ? SEND : 0.25; const l = M.poses(); if (l.every((r) => r.every(Number.isFinite))) send({ a: 'at', i: it.i, v: it.v, b: l, o: M.store ? Math.round(M.oil / M.store * 100) : 100, c: [Math.sign(Math.round(s.go * 4)), Math.sign(Math.round(c.turn * 4)), s.up, c.swing ? 1 : 0] }); } it.asleep = rest; }
     for (const [n, slot] of it.seats) { if (slot === mySlot()) continue; const f = friend(slot); if (!f || !f.shown) continue; const q = seatSpot(it, n); f.shown.root.position.set(q.x, q.y, q.z); f.shown.root.rotation.y = q.yaw; }
   }
   if (hand) {
@@ -410,11 +444,11 @@ const hold = (k) => (v) => { down[k] = v; }, tap = (f) => (v) => { if (v) f(); }
 function words() {
   const M = riding && riding.it.M, page = panel.isOpen() || G.mode !== 'play'; panel.fuel(riding && riding.drive && M.store ? M.oil / M.store : -1, !!M && M.dry);
   if (page) { panel.hint(null); panel.thumbs('', []); return; }
-  if (hand) { const g = hand.goal; panel.hint(PARTS[hand.k].name + (g ? '' : ': bring it close to another part'), [...(g ? [['F', 'Peg it on'],  ['E', 'Turn'], ['Q', 'Other side'], ['Shift', 'Next hole']] : [['F', 'Set down']]), ['X', 'Drop']]); panel.thumbs('hand' + !!g, [[g ? 'Peg on' : 'Set down', tap(() => { if (!peg()) G.sys.carry.setDown(); })], ...(g ? [['Turn', tap(() => twist(1))], ['Side', tap(other)], ['Next', tap(next)]] : []), ['Drop', tap(() => G.sys.carry.setDown())]]); return; }
+  if (hand) { const g = hand.goal; panel.hint(PARTS[hand.k].name + (g ? '' : ': bring it close to another part'), [...(g ? [['F', 'Peg it on'],  ['E', 'Turn'], ['Q', 'Other side'], ['Shift', 'Next hole']] : [['F', 'Set down'], ['E','Turn']]), ['X', 'Drop']]); panel.thumbs('hand' + !!g, [[g ? 'Peg on' : 'Set down', tap(() => { if (!peg()) G.sys.carry.setDown(); })], ['Turn', tap(() => twist(1))], ...(g ? [['Side', tap(other)], ['Next', tap(next)]] : []), ['Drop', tap(() => G.sys.carry.setDown())]]); return; }
   if (riding) {
     if (!riding.drive) { panel.hint(null); panel.thumbs('ride', [['Get up', tap(() => send({ a: 'up' }))]]); return; } const n = riding.it.n, lift = n.lanterns || n.winches, table = riding.it.d.some((r) => r[0] === PART.turner.n), pads = riding.it.d.some((r) => r[0] === PART.pad.n);
-    if (t - (riding.t0 || (riding.t0 = t)) < 9) panel.hint(bag.nameOf(riding.it.d), [['W S', 'Go'], ['A D', 'Steer'], ...(lift ? [['Space', 'Up'], ['Shift', 'Down']] : pads ? [['Space', 'Hop']] : []), ...(table ? [['Mouse', 'Hold to turn the table']] : []), ['E', n.winches ? 'Bell: hold on, let go' : 'Bell'], ['F', 'Get up']]); else panel.hint(null);
-    panel.thumbs('drive' + lift + table, [...(lift ? [['Up', hold('up')], ['Down', hold('low')]] : []), ...(table ? [['Table', hold('table')]] : []), ['Bell', tap(bell)], ['Get up', tap(() => send({ a: 'up' }))]]); return;
+    if (t - (riding.t0 || (riding.t0 = t)) < 9) panel.hint(bag.nameOf(riding.it.d), [['W S', 'Go'], ['A D', 'Steer'], ...(lift ? [['Space', 'Up'], ['Shift', 'Down']] : pads ? [['Space', 'Hop']] : []), ...(table ? [['Mouse', 'Hold to turn the table']] : []), ['E', n.winches ? 'Bell: hold on, let go' : 'Bell'], ['Backspace', 'Rewind'], ['F', 'Get up']]); else panel.hint(null);
+    panel.thumbs('drive' + lift + table, [...(lift ? [['Up', hold('up')], ['Down', hold('low')]] : []), ...(table ? [['Table', hold('table')]] : []), ['Rewind', tap(rewind)], ['Bell', tap(bell)], ['Get up', tap(() => send({ a: 'up' }))]]); return;
   }
   const at = atHand();
   if (at && at.h) { panel.hint('On the stand', [['X', 'Let go'], ['F', 'Take a part off'], ['8', 'More parts'], ['Z', 'Undo']]); panel.thumbs('stand', [['Let go', tap(flip)], ['Parts', tap(openShop)], ['Undo', tap(takeBack)]]); return; }
@@ -423,12 +457,16 @@ function words() {
   panel.hint(null); panel.thumbs('', []);
 }
 function key(e) {
-  if (!playing || e.repeat || e.metaKey || e.ctrlKey || e.altKey || G.mode !== 'play' || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return;
+  if (!playing || e.defaultPrevented || e.isComposing || e.target?.isContentEditable || e.repeat || e.metaKey || e.ctrlKey || e.altKey || G.mode !== 'play' || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) return;
+  if (e.code==='Backspace' && !G.uiHold && !hand && !G.sys.home?.tending && !G.sys.build?.isOpen?.() && (riding || building || [...things.values()].some(it=>it.o===mySlot()))) {
+    e.preventDefault(); e.stopImmediatePropagation(); rewind(); return;
+  }
   if (e.code === 'Digit8') { if (panel.isOpen()) { e.stopImmediatePropagation(); panel.close(); } else if (!G.uiHold && !(G.sys.home && G.sys.home.tending) && !(G.sys.build && G.sys.build.isOpen && G.sys.build.isOpen())) { e.stopImmediatePropagation(); openShop(); } }
-  else if (e.code === 'KeyX' && takesX()) { e.stopImmediatePropagation(); e.preventDefault(); flip(); }   // before X means anything else (a snare, letting go of a cliff)
-  else if (e.code === 'KeyZ' && (building || panel.isOpen())) { e.stopImmediatePropagation(); e.preventDefault(); takeBack(); }
+  else if (e.code === 'KeyX' && !['climb','fly','glide'].includes(G.player.state) && takesX()) { e.stopImmediatePropagation(); e.preventDefault(); flip(); }   // before X means anything else (a snare, letting go of a cliff)
+  else if (e.code === 'KeyZ' && ((!G.uiHold && building) || panel.isOpen())) { e.stopImmediatePropagation(); e.preventDefault(); takeBack(); }
 }
-export function openShop() { if (riding) { toast('Get up first.'); return; } if (hand) { empty(); G.sys.carry.letGo('invent'); } building = true; idleT = 0; panel.open(); }
+export function openVehicles() { openShop('own'); }
+export function openShop(tab) { if (riding) { toast('Get up first.'); return; } if (hand) { empty(); G.sys.carry.letGo('invent'); } building = true; idleT = 0; panel.open(tab === 'own' ? 'own' : 'parts'); }
 /** The Invent button in the top row, and one hint, once, beside the loose parts. */
 let button = null, nearT = 0;
 function topRow(dt) {
