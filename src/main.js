@@ -443,12 +443,12 @@ async function boot(hot) {
   const homeReady = import('./home/index.js').then(async (home) => { if (await home.init(ctx)) { G.sys.home = home; home.join(); } }).catch((err) => console.error('[home] not available:', err));
   homeReady.then(() => G.sys.home && import('./build/index.js')).then(async (m) => { if (m && await m.init(ctx)) G.sys.build = m; }).catch((err) => console.error('[build] not available:', err));   // BUILD.md
   homeReady.then(() => G.sys.home && import('./visit/index.js')).then((m) => { if (m) { m.init(ctx); G.sys.visit = m; } }).catch((err) => console.error('[visit] not available:', err));   // guests at home
-  await Promise.race([homeReady, new Promise((ok) => setTimeout(ok, 5000))]);
-  // the player's own world on that land (src/creator/): company, own designs, mood. Another extra: without it the homestead works as before
+  // Keep the dependency between the two editors, not between the editors
+  // and Play. Both join() methods catch up when a game has already started.
   const ownReady = homeReady.then(() => import('./creator/index.js')).then(async (m) => { if (await m.init(ctx)) { G.sys.homemade = m; m.join(); } }).catch((err) => console.error('[own world] not available:', err));
   ownReady.then(() => G.sys.homemade && import('./link/index.js').then((m) => m.init(ctx))).catch((err) => console.error('[link] not available:', err));   // The Creator link (LINK.md)
   ownReady.then(() => import('./carry/index.js')).then((m) => { m.init(ctx); G.sys.carry = m; }).catch((err) => console.error('[carry] not available:', err));   // Picking things up (TEAMS.md, Carry)
-  await Promise.race([ownReady, new Promise((ok) => setTimeout(ok, 5000))]);
+  if (hotData) await Promise.race([ownReady, new Promise((ok) => setTimeout(ok, 5000))]);
   guard('compile', stage.compile);   // shaders up front, so the first steps do not hitch
 
   on('ui:newGame', () => { memSave = null; hotData = null; startGame(null); });
@@ -510,6 +510,11 @@ async function boot(hot) {
   emit('boot:ready', { hasSave: !!(core.getBootSave() || hotData) });
   lastT = performance.now();
   requestAnimationFrame(loop);
+  // Play always opens The World. Warm its module graph and survey cache
+  // during character selection without building another scene on the title.
+  if (!hotData && !navigator.connection?.saveData) {
+    import('./berkeley/real.js').then(m => m.preload()).catch(() => { /* Play retries the survey. */ });
+  }
   if (core.staleSaveText()) emit('toast', { text: 'A journey from another version of the game was found. A copy is kept, but it cannot be continued here.', kind: 'warn' });
   if (hotData) startGame(hotData);   // the host reloaded the page mid-game: carry straight on
 }

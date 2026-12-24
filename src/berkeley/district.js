@@ -31,7 +31,7 @@ import {decorate} from './details.js';
 import {pave,pavementMaterial,roadSurface} from './pavement.js';
 import {recreation,frontage,storefront} from './amenities.js';
 import {box as climbBox,createStore} from '../climb/solids.js';
-import {projection} from './projection.js';
+import {projection,gladeStart} from './projection.js';
 import { streets, footprint } from './streets.js';
 import {esplanade} from './esplanade.js';
 import { landscape } from './landscape.js';
@@ -48,12 +48,19 @@ function surveyed(x,z){
   const a=Math.floor(u),b=Math.floor(v),i=b*171+a;
   return .1*((1-v+b)*((1-u+a)*DEM[i]+(u-a)*DEM[i+1])+(v-b)*((1-u+a)*DEM[i+171]+(u-a)*DEM[i+172]));
 }
+// Each survey corner is used by the mesh, its texture, several million
+// slope probes, then feet and vegetation. Interpolate the DEM once per corner.
+const corners=new Float64Array(341*321);
+for(let j=0;j<=320;j++)for(let i=0;i<=340;i++)corners[j*341+i]=surveyed(i*2.5-510,j*2.5-445);
+function corner(x,z){
+  return x< -510||x>340||z< -445||z>355?surveyed(x,z):corners[((z+445)*341+x+510)/2.5];
+}
 // Match the diagonal of the rendered 2.5 m survey triangles at all contacts.
 function surface(x,z){
   const i=Math.floor(x/2.5)*2.5,j=Math.floor(z/2.5)*2.5;
   const u=(x-i)/2.5,v=(z-j)/2.5;
-  const ends=u+v<=1?surveyed(i,j)*(1-u-v):surveyed(i+2.5,j+2.5)*(u+v-1);
-  return ends+surveyed(i+2.5,j)*Math.min(u,1-v)+surveyed(i,j+2.5)*Math.min(v,1-u);
+  const ends=u+v<=1?corner(i,j)*(1-u-v):corner(i+2.5,j+2.5)*(u+v-1);
+  return ends+corner(i+2.5,j)*Math.min(u,1-v)+corner(i,j+2.5)*Math.min(v,1-u);
 }
 const frame=projection();
 const lighting=streetLight(offset);
@@ -590,13 +597,15 @@ const m=pavementMaterial(T);
 const towerGround=campanileSteps(city,ground,offset,garden,m);
 const walkingGround=(x,z,treads=false)=>eastAsianSurface(x,z,entranceGround(x,z,towerGround(x,z,treads),treads),treads);
 const palms=palmBuilder();
-const drawGround=landscape(city,garden,surface,roofs,rand,offset,()=>({roads,outer}));
+const drawGround=await landscape(city,garden,surface,roofs,rand,offset,()=>({roads,outer}));
 // The textured walls, roofs and large architectural shapes stay in the skyline.
 // Cull fine trim as a block once even its nearest edge is distant.
 const fineTrim=new Set();
 let trimX=Infinity,trimZ=Infinity;
+let viewX=gladeStart.x,viewZ=gladeStart.z;
 function showGround(camera,walking){
   const {x,z}=camera.position;
+  if(walking){viewX=x;viewZ=z}
   if(walking&&((x-trimX)**2+(z-trimZ)**2>16)){
     trimX=x;trimZ=z;
     for(const mesh of fineTrim){
@@ -674,14 +683,29 @@ if(offset){
     if(!zones.has(key))zones.set(key,[]);
     zones.get(key).push(b);
   }
-  const distance=zone=>Math.min(...zone.map(b=>Math.hypot(b.x,b.z)));
-  const pending=[...zones.values()].sort((a,b)=>distance(a)-distance(b));
-  function batch(){
-    buildings(pending.shift(),architecture);bake(architecture);
-    gl.shadowMap.needsUpdate=true;
-    if(pending.length)requestAnimationFrame(batch);
+  // Load the Glade and its skyline first. Reprioritize if a direct link
+  // places the player elsewhere while the first districts are still loading.
+  const pending=[...zones.values()];
+  let sortedX=Infinity,sortedZ=Infinity;
+  function distance(zone){
+    let d=Infinity;
+    for(const b of zone)d=Math.min(d,(b.x-viewX)**2+(b.z-viewZ)**2);
+    return d;
   }
-  batch();
+  function batch(){
+    if((viewX-sortedX)**2+(viewZ-sortedZ)**2>48**2){
+      pending.sort((a,b)=>distance(a)-distance(b));
+      sortedX=viewX;sortedZ=viewZ;
+    }
+    const near=distance(pending[0])<180**2;
+    buildings(pending.shift(),architecture);bake(architecture);
+    if(near)gl.shadowMap.needsUpdate=true;
+    if(pending.length)requestAnimationFrame(()=>{
+      if(distance(pending[0])>225**2&&globalThis.requestIdleCallback)requestIdleCallback(batch,{timeout:60});
+      else batch();
+    });
+  }
+  if(pending.length)batch();
 }else rebuild();
 function platform({ring,seg}){
   if(seg){
