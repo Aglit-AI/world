@@ -190,6 +190,8 @@ for(const el of document.querySelectorAll('[data-key]')){
  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);keys.add(el.dataset.key)};
  el.onlostpointercapture=()=>keys.delete(el.dataset.key);
 }
+$('menu').setAttribute('aria-keyshortcuts','I');
+$('menu').title='Menu (I)';
 $('menu').onclick=()=>{
  const open=document.body.classList.toggle('menu');
  $('menu').setAttribute('aria-expanded',String(open));
@@ -197,8 +199,12 @@ $('menu').onclick=()=>{
  $('menu').blur();
 };
 window.onkeydown=e=>{
- if(playing&&e.key==='Escape'){if(!e.repeat)$('menu').click();return}
+ if(playing&&e.key==='Escape'){if(!e.repeat&&document.body.classList.contains('menu'))$('menu').click();return}
  if(e.metaKey||e.ctrlKey||e.altKey)return;
+ if(playing&&e.code==='KeyI'&&!e.shiftKey&&!e.target.closest('input,textarea,select,[contenteditable=true]')){
+   if(!e.repeat)$('menu').click();
+   return;
+ }
  if(e.target.tagName==='SELECT'||e.target.tagName==='INPUT'||document.body.classList.contains('menu'))return;
  if(playing&&e.shiftKey)keys.add('shift');
  if(playing&&['ArrowUp','ArrowLeft','ArrowRight','ArrowDown','Shift',' '].includes(e.key))e.preventDefault();

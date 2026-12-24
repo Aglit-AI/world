@@ -4,7 +4,7 @@ import {miniature} from './miniatures.js';
 import {goldenBear} from './goldenBear.js';
 
 const pi=Math.PI,tau=2*pi;
-const patina='#5f9c88',green='#397765',edge='#96c5a7',recess='#24504a';
+const patina='#54a58e',green='#327966',edge='#92c9a9',recess='#1d5148';
 const stone='#c9b9a8',light='#e0d5bf',granite='#a9988b',shadow='#85796d';
 const arch=x=>5.23-.048*x*x;
 
@@ -12,23 +12,39 @@ const arch=x=>5.23-.048*x*x;
 // serifs keeps the name readable through the railings across the plaza.
 function inscription(group){
   const canvas=document.createElement('canvas');
-  canvas.width=1024;canvas.height=128;
+  canvas.width=1024;canvas.height=256;
   const ctx=canvas.getContext('2d');
   ctx.font='bold 95px Georgia, serif';ctx.textAlign='center';ctx.textBaseline='middle';
   [...'SATHER GATE'].forEach((ch,i)=>{
     const x=512+(i-5)*90;
     ctx.fillStyle=recess;ctx.fillText(ch,x+3,72,86);
-    ctx.fillStyle='#cee3b9';ctx.fillText(ch,x,68,86);
+    ctx.fillStyle='#b7daba';ctx.fillText(ch,x,68,86);
   });
+  // The dedications face Sproul. Use the same small atlas as the cast letters.
+  ctx.font='bold 34px Georgia, serif';
+  for(const [i,lines] of [['ERECTED BY','JANE K. SATHER'],['IN MEMORY OF','PEDER SATHER']].entries()){
+    lines.forEach((line,j)=>{
+      ctx.fillStyle='#eee2c9';ctx.fillText(line,i*512+256,179+38*j,472);
+      ctx.fillStyle='#635a52';ctx.fillText(line,i*512+256,177+38*j,472);
+    });
+  }
   const map=new T.CanvasTexture(canvas),pos=[],uv=[],index=[];
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
   for(const side of [-1,1])for(let i=0;i<=24;i++){
     const u=i/24,x=side*(u-.5)*4.79,k=pos.length/3;
     for(const v of [0,1]){
       pos.push(x,arch(x)+.027+.536*v,side*.185);
-      uv.push(u,v);
+      uv.push(u,.5+.5*v);
     }
     if(i)index.push(k-2,k,k-1,k-1,k,k+1);
+  }
+  for(const side of [-1,1]){
+    const k=pos.length/3;
+    for(const u of [0,1])for(const v of [0,1]){
+      pos.push(side*5.25+(u-.5)*1.29,3.36+.367*v,.716);
+      uv.push((side+1)*.25+.5*u,v*.5);
+    }
+    index.push(k,k+2,k+1,k+1,k+2,k+3);
   }
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
@@ -43,13 +59,14 @@ function satherGate(root,ground,origin,store){
   const X=-147.6,Z=202,Y=ground(X,Z),yaw=Math.atan2(2.1,12.3);
   const c=Math.cos(yaw),s=Math.sin(yaw),group=new T.Group(),kit=miniature(true);
   group.position.set(X,Y,Z);group.rotation.y=yaw;group.name='Sather Gate';root.add(group);
-  function solid(x,hw,hd,lo,hi,kind='wall'){
-    store.add(box(origin.x+X+x*c,origin.z+Z-x*s,hw,hd,yaw,origin.y+Y+lo,origin.y+Y+hi,kind));
+  function solid(x,hw,hd,lo,hi,kind='wall',z=0){
+    store.add(box(origin.x+X+x*c+z*s,origin.z+Z-x*s+z*c,hw,hd,yaw,origin.y+Y+lo,origin.y+Y+hi,kind));
   }
+  const floor=(x,z)=>ground(X+x*c+z*s,Z-x*s+z*c)-Y;
   // Main pylons and two smaller lantern piers, with level capstones even
   // where the bank falls away. Clear passages on either side of the arch.
   for(const sign of [-1,1])for(const main of [true,false]){
-    const x=sign*(main?5.25:8.97),top=main?4.51:3.12,w=main?1.32:1.04;
+    const x=sign*(main?5.25:8.97),top=main?4.51:3.72,w=main?1.32:1.04;
     const b=ground(X+c*x,Z-s*x)-Y-.19;
     kit.box(shadow,x,(b+top)/2,0,w-.06,top-b,w-.06);
     for(let i=0;i<6;i++){
@@ -61,7 +78,11 @@ function satherGate(root,ground,origin,store){
       [top+.035,.102,.245,stone]])kit.box(col,x,y,0,w+p,h,w+p);
     solid(x,w/2+.083,w/2+.083,b,top+.086);
     for(const front of [-1,1]){
-      const z=front*(w/2+.026),half=w*.302,h=top-.98;
+      const z=front*(w/2+.026),half=w*.302,h=main?2.38:top-1.3;
+      if(main){
+        kit.box(stone,x,3.54,front*.68,1.361,.595,.061);
+        for(const y of [3.226,3.854])kit.box(light,x,y,front*.674,1.423,.05,.095);
+      }
       kit.box(shadow,x,h,z,half*2+.068,.969,.061);
       kit.box(granite,x,h,z+front*.03,half*2,.888,.055);
       // Raised palmettes in a framed stone panel.
@@ -77,6 +98,56 @@ function satherGate(root,ground,origin,store){
     kit.hoop(green,x,lamp,0,.329,pi/2);
     kit.rod(green,[x,lamp+.33,0],[x,lamp+.44,0],.171,true);
     kit.bead(edge,x,lamp+.486,0,.088);
+  }
+  // Smaller arched transoms between the four piers. Double ribs frame
+  // the radial fan and curled brackets without crossing either footpath.
+  for(const sign of [-1,1]){
+    const mid=7.055*sign,r=1.315,base=3.24;
+    kit.box(recess,mid,base,0,r*2,.101,.255);
+    kit.box(patina,mid,base+.085,0,r*2,.065,.292);
+    const arc=(i,k)=>[mid+k*r*Math.cos(i*pi/20),base+.12+k*.95*Math.sin(i*pi/20),0];
+    for(let i=0;i<20;i++){
+      for(const k of [.72,1])kit.rod(k===1?green:patina,arc(i,k),arc(i+1,k),k===1?.066:.036);
+      if(i%2===0)kit.rod(green,[mid,base+.12,0],arc(i,1),.029);
+      kit.bead(edge,...arc(i+.5,.86),.059);
+    }
+    kit.hoop(green,mid,base+.316,0,.186);
+    for(const side of [-1,1]){
+      const flank=mid+side*1.123;
+      kit.rod(green,[flank,base-.43,0],[mid+side*.585,base,0],.046);
+      kit.hoop(patina,flank,base-.152,0,.107);
+    }
+    solid(mid,r,.15,base-.05,base+1.14,'roof');
+    // Open iron leaves rest along the inside of the pier, parallel to
+    // the crossing rather than across it. Folded bars follow local grade.
+    const hinge=4.44*sign;
+    for(const y of [.24,.51,1.95,2.34]){
+      kit.box(y<1?recess:green,hinge,y,-2.27,.128,.075,4.49);
+    }
+    for(let i=0;i<=20;i++){
+      const z=-.05-i*.222,h=2.405+.19*Math.cos(pi*i/10);
+      kit.box(i%5?green:recess,hinge,(h+.2)/2,z,.062,h-.2,i%5?.038:.076);
+      kit.bead(patina,hinge,h,z,.066,.137,.066);
+      if(i%2)kit.hoop(patina,hinge,2.144,z,.162,0,pi/2);
+    }
+    solid(hinge,.08,2.26,.1,2.62,'wall',-2.27);
+    // Continue the stone coping and bronze handrails down the outside
+    // edges of the bridge. Sample the survey every bay across the bank.
+    const x=sign*8.97;
+    for(let i=0;i<6;i++){
+      const z=-.48-i*3,a=floor(x,z),b=floor(x,z-3),m=(a+b)*.5;
+      const tilt=Math.atan2(b-a,3),length=Math.hypot(3,b-a);
+      for(const [y,w,h,col] of [[.012,.415,.5,granite],[.269,.478,.097,light],[.393,.104,.076,recess],[1.04,.147,.089,green]]){
+        kit.box(col,x,m+y,z-1.5,w,h,length+.009,tilt);
+      }
+      for(let j=1;j<12;j++){
+        const y=a+(b-a)*j/12;
+        kit.box(patina,x,y+.694,z-j*.25,.052,.65,.049);
+      }
+      kit.box(stone,x,b+.417,z-3,.48,1.38,.48);
+      kit.box(light,x,b+1.133,z-3,.568,.105,.568);
+      solid(x,.226,1.51,Math.min(a,b)-.26,m+1.09,'wall',z-1.5);
+    }
   }
   // The metalwork is built from short tangent sections on a shared curve.
   // Both the centre of the bridge and the two side walks stay unobstructed.
@@ -125,11 +196,17 @@ function satherGate(root,ground,origin,store){
   }
   const sun=6.933;
   kit.hoop(green,0,sun,0,.683);kit.hoop(edge,0,sun,0,.548);
-  for(let i=0;i<24;i++){
-    const a=tau*i/24;
-    kit.rod(i%2?patina:edge,[0,sun,0],[.542*Math.cos(a),sun+.542*Math.sin(a),0],i%2?.032:.047,true);
+  for(let i=0;i<32;i++){
+    const a=tau*i/32,u=Math.cos(a),v=Math.sin(a);
+    kit.rod(i%2?patina:edge,[0,sun,0],[.542*u,sun+.542*v,0],i%2?.019:.031,true);
+    kit.box(i%2?green:patina,.705*u,sun+.705*v,0,.148,.206,.177,0,0,a+.59);
   }
-  kit.bead('#b3bf85',0,sun,0,.19,.19,.13);
+  // Raised five-pointed star on both faces of the sunburst.
+  for(const side of [-1,1])for(let i=0;i<5;i++){
+    const a=i*tau/5;
+    kit.rod('#c2d8ad',[0,sun,.133*side],[.348*Math.sin(a),sun+.348*Math.cos(a),.133*side],.081,true);
+  }
+  kit.bead(edge,0,sun,0,.127,.127,.176);
   solid(0,.61,.122,sun-.78,sun+.78,'roof');
   kit.mesh(group);inscription(group);
 }

@@ -9,12 +9,28 @@ import {miniature} from './miniatures.js';
 const inRows=([x,z])=>x>=-31&&x<=9&&z>=-45&&z<=-14;
 export function esplanade(city,data,ground,offset){
   const trees=data.surveyTrees.filter(p=>inRows(p)&&data.treeFits(p[0],p[1],4.2));
+  // Two runs of measured planes on the approach from Bancroft. Leave the
+  // broad crossing between Ludwig's Fountain and Sproul Hall unobstructed.
+  const angle=Math.atan2(2.1,12.3),c=Math.cos(angle),s=Math.sin(angle);
+  const sproul=data.surveyTrees.filter(([x,z])=>{
+    const u=c*(x+147.6)-s*(z-202),v=s*(x+147.6)+c*(z-202);
+    return u>=-11&&u<=12.5&&(v>19&&v<63||v>97&&v<143)&&data.treeFits(x,z,2.2);
+  });
+  trees.push(...sproul);
   data.pollards=trees.map(([x,z])=>[x,z,3.5]);
   if(!trees.length)return [];
   data.trees=data.trees.filter(p=>!inRows(p)&&!trees.some(([x,z])=>Math.hypot(x-p[0],z-p[1])<4.8));
   const art=miniature(true);
   const store=offset&&(city.userData.climb??=createStore());
   const radii=planeRows(city,trees,ground,store,offset);
+  for(const [x,z] of sproul){
+    const y=ground(x,z);
+    art.box('#5c5041',x,y+.042,z,1.38,.036,1.38,0,angle);
+    for(const side of [-1,1]){
+      art.box('#c4bcab',x+side*c*.724,y+.072,z-side*s*.724,.087,.082,1.535,0,angle);
+      art.box('#b4ada0',x+side*s*.724,y+.072,z+side*c*.724,1.38,.082,.087,0,angle);
+    }
+  }
   // Keep the tree protection flush with each trunk, including the narrow ones.
   const bands=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,24,1,true),new T.MeshLambertMaterial(),8);
   const band=(x,y,z,r,h,colour)=>{

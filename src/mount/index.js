@@ -8,7 +8,7 @@
 //   openStyler()                "Your Cat Horse" (styler.js); hold Z for it too
 //   restyle(words)              the Creator: plain words -> the same checked fields (restyle.js)
 //   riding()                    what other players see: { k: look, r: 0 at home | 1 riding | 2 out } (relay.js, friends.js)
-// player.js reads three hooks while riding: P.ride = { h } (seat height), P.rideMul, P.rideJump.
+// player.js reads three hooks while riding: P.ride = { h, flight } (seat height and powered flight), P.rideMul, P.rideJump.
 // =============================================================================
 import { G, C, on, emit, heightAt, slopeAt, inWorld } from '../core.js';
 import { cleanLook, sameLook, starterLook, DEFAULT_LOOK } from './look.js';
@@ -154,7 +154,7 @@ function show(v) { s.shown = v; if (m) m.root.visible = v; }
 function mount() {
   const p = G.player;
   s.riding = true; s.coming = false; s.offer = 0;
-  p.ride = { h: m.seatY }; p.rideMul = RIDE_MUL; p.rideJump = RIDE_JUMP;
+  p.ride = { h: m.seatY, flight: m.look.form === buffalo, gallop: !m.look.form }; p.rideMul = RIDE_MUL; p.rideJump = RIDE_JUMP;
   s.x = p.pos.x; s.z = p.pos.z; s.yaw = p.yaw;
   if (voices()) sfx.trill(s.x, s.z, { pitch: pitch() });
   emit('mount:ride', { on: true }); post.enabled = false;

@@ -11,6 +11,7 @@ import {arrivals} from './arrivals.js';
 import {neighborhood} from './neighborhood.js';
 import {atlas,locationKey,savedPosition} from './atlas.js';
 import {gladeStart} from './projection.js';
+import {horizon} from './skyline.js';
 // A separate region on the existing World scene. Reuse the current character,
 // camera, combat, NPCs and input. The campaign keeps its own coordinates.
 import {transit} from './transit.js';
@@ -139,20 +140,27 @@ async function build(coordinates){
   const parkLife=parks(root,frame,roads,ground,origin,blocked);
   const residentsHere=residents(frame,roads,ground,origin,blocked,locals);
   let landing,saveKey,returnPoint,nextSave=0,lastPosition='';
+  let lastSafe;
   function remember(){
-    if(!saveKey||G.sys.real!==api||!local(G.player.pos.x,G.player.pos.z))return;
+    const player=G.player;
+    if(!saveKey||G.sys.real!==api||!local(player.pos.x,player.pos.z)||G.mode==='dead')return;
     const [x,y]=toLocal(),[lat,lon]=frame.coords(x,y);
-    if(!Number.isFinite(lat+lon)||Math.abs(lat)>85)return;
-    const name=visits.nearbyName(x,y);
-    const key=lat.toFixed(6)+','+lon.toFixed(6)+','+G.player.yaw.toFixed(2)+','+name;
+    if(!Number.isFinite(lat+lon+player.yaw)||Math.abs(lat)>85||Math.abs(lon)>180)return;
+    const name=visits.nearbyName(x,y)||'';
+    const key=[lat.toFixed(6),lon.toFixed(6),player.yaw.toFixed(2),name].join(',');
+    const pos={x,y,lat,lon,name,yaw:player.yaw,at:Date.now()};
+    if(player.grounded&&!player.seat&&!player.deck)lastSafe=pos;
     if(key===lastPosition)return true;
+    G.world.lastVisit=pos;
     try{
-      const pos={x,y,lat,lon,name,yaw:G.player.yaw};
-      G.world.lastVisit=pos;
       localStorage.setItem(saveKey,JSON.stringify(pos));
       lastPosition=key;
       return true;
-    }catch{return false} // Storage can be unavailable in private browsing.
+    }catch{return false}
+  }
+  function restoreSpot(pos){
+    if(pos)go(pos.lat,pos.lon,pos.name||'',true,Number.isFinite(pos.yaw)?pos.yaw:undefined);
+    else home();
   }
   function onHidden(){if(document.hidden)remember()}
   function restore(destination){
@@ -161,12 +169,12 @@ async function build(coordinates){
     if(previous){
       if(!Number.isFinite(previous.yaw))previous.yaw=undefined;
       if(typeof previous.name!=='string')previous.name='';
-      if(distance(frame.position(previous.lat,previous.lon),spawn)<25)previous=null;
+      if(distance(frame.position(previous.lat,previous.lon),spawn)<.25)previous=null;
     }
     window.addEventListener('pagehide',remember);
     document.addEventListener('visibilitychange',onHidden);
     if(destination){
-      if(destination.home)return false;
+      if(destination.home){if(!previous)return false;restoreSpot(previous);return true}
       go(...destination.loc,destination.title||destination.name,!!destination.resume,destination.yaw,destination.region);
       return true;
     }
@@ -189,8 +197,9 @@ async function build(coordinates){
     if(G.sys.real===api)G.env.wetness=0;
     visits.reset();parkLife.reset();wildlife.reset();residentsHere.reset();scenery.reset();transport.reset();locals.reset();roads.reset();outer.reset();api.climate.reset();landing=null;
   }
-  function home(){frame.reset();reset();faceCampus();visits.announce('Memorial Glade',...toLocal());remember()}
+  function home(){lastSafe=null;frame.reset();reset();faceCampus();visits.announce('Memorial Glade',...toLocal());remember()}
   function go(lat,lon,name,exact=false,yaw,region){
+    lastSafe=null;
     const [x,z]=frame.position(lat,lon);
     if(Math.hypot(x-toLocal()[0],z-toLocal()[1])>=1500){
       frame.reset();
@@ -234,6 +243,7 @@ async function build(coordinates){
   function deactivate(){
     if(G.sys.real!==api)return;
     try{remember()}finally{
+      lastSafe=null;api.altitude=0;
       window.removeEventListener('pagehide',remember);
       document.removeEventListener('visibilitychange',onHidden);
       campusCast.deactivate();
@@ -297,42 +307,46 @@ async function build(coordinates){
     const [x,z]=toLocal();
     root.visible=local(G.player.pos.x,G.player.pos.z);
     if(!root.visible)return;
-    if(performance.now()>=nextSave){remember();nextSave=performance.now()+4000}
+    if(performance.now()>=nextSave){remember();nextSave=performance.now()+2000}
+    const altitude=Math.max(0,G.player.pos.y-origin.y-ground(x,z,true));
+    api.altitude=altitude;
     api.climate.follow(x,z);
     api.sky=sky(x,z);
     roads.traffic.paused=G.mode!=='play';
-    outer.follow(x,z);roads.follow(x,z,outer.revision);
+    outer.follow(x,z);roads.follow(x,z,outer.revision,altitude);
     district.lighting.follow(district.city,x,z,roads.generation,G.env.night);
-    scenery.follow(x,z,outer.revision);
-    wildlife.begin();
-    locals.follow(x,z);
-    const nearbyWildlife=district.wildlife(x,z,G.time.now)||locals.animal;
-    wildlife.end();
-    const animal=pets(x,z,G.time.now,frame.home)||nearbyWildlife;
-    api.animal=animal?animalTag:null;
-    if(animal) {
-      animalTag.name=animal.name||'Fox squirrel';
-      animalTag.x=animal.labelX+origin.x;animalTag.y=animal.labelY+origin.y;animalTag.z=animal.labelZ+origin.z;
-    }
-    if(G.time.now>=scanTrees){
-      scanTrees=G.time.now+.19;
-      let best=6.5**2;
-      api.tree=null;
-      const p=G.player.pos;
-      district.climb.near(p.x,p.z,6.5,q=>{
-        if(!q.tree||p.y>q.top+2)return;
-        const d=(q.x-p.x)**2+(q.z-p.z)**2;
-        if(d>=best)return;
-        best=d;api.tree=treeTag;
-        treeTag.x=q.x;treeTag.y=Math.max(q.base+1.53,p.y+.48);treeTag.z=q.z;treeTag.name=q.tree;
-      });
-    }
+    if(altitude<55){
+      scenery.follow(x,z,outer.revision);
+      wildlife.begin();
+      locals.follow(x,z);
+      const nearbyWildlife=district.wildlife(x,z,G.time.now)||locals.animal;
+      wildlife.end();
+      const animal=pets(x,z,G.time.now,frame.home)||nearbyWildlife;
+      api.animal=animal?animalTag:null;
+      if(animal) {
+        animalTag.name=animal.name||'Fox squirrel';
+        animalTag.x=animal.labelX+origin.x;animalTag.y=animal.labelY+origin.y;animalTag.z=animal.labelZ+origin.z;
+      }
+      if(G.time.now>=scanTrees){
+        scanTrees=G.time.now+.19;
+        let best=6.5**2;
+        api.tree=null;
+        const p=G.player.pos;
+        district.climb.near(p.x,p.z,6.5,q=>{
+          if(!q.tree||p.y>q.top+2)return;
+          const d=(q.x-p.x)**2+(q.z-p.z)**2;
+          if(d>=best)return;
+          best=d;api.tree=treeTag;
+          treeTag.x=q.x;treeTag.y=Math.max(q.base+1.53,p.y+.48);treeTag.z=q.z;treeTag.name=q.tree;
+        });
+      }
+    }else{api.animal=api.tree=null}
     transport.follow(x,z);
     if(transport.riding||G.player.seat?.bench)landing=null;
-    residentsHere.follow(x,z);
-    parkLife.follow(x,z);
-    campusCast.follow(x,z);
-    if(G.mode==='play')visits.follow(x,z);
+    if(altitude<75){
+      residentsHere.follow(x,z);parkLife.follow(x,z);campusCast.follow(x,z);
+      if(G.mode==='play')visits.follow(x,z);
+    }
     if(landing){
       if(performance.now()>landing.until||Math.hypot(x-landing.x,z-landing.z)>4)landing=null;
       else if(landing.rev!==outer.revision||landing.gen!==roads.generation){
@@ -355,7 +369,7 @@ async function build(coordinates){
     }
     eye.position.copy(G.three.camera.position).sub(origin);
     eye.grassRadius=getLook()?.stats.grassRadius;
-    showGround(eye,true);
+    showGround(eye,true,altitude);
   }
   let campus,streetMap;
   function draw(ctx,w,h,ppm,yaw){
@@ -431,6 +445,6 @@ async function build(coordinates){
     if(Math.hypot(row.x-G.player.pos.x,row.z-G.player.pos.z)<500)row.y+=origin.y+ground(x,z,true);
   }
   const api={surveyPoint,visitorPosition,placeVisitor,arriveTogether,fishingWater,footHeight:(x,z)=>local(x,z)?ground(x-origin.x,z-origin.z,true)+origin.y:undefined,
-    locals,wildlife,catchCar:transport.catchCar,climate:climate(frame),respawn:home,activate,deactivate,enter,remember,update,mini,map,get returnPoint(){return returnPoint}};
+    locals,wildlife,catchCar:transport.catchCar,climate:climate(frame),altitude:0,horizon,respawn:()=>restoreSpot(lastSafe||savedPosition(G.world.lastVisit)),activate,deactivate,enter,remember,update,mini,map,get returnPoint(){return returnPoint}};
   return api;
 }

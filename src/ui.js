@@ -480,7 +480,7 @@ const hud = {
 };
 const RING_SK = 2 * Math.PI * 17, RING_ST = 2 * Math.PI * 15;
 const HUD_BTNS = [['map', 'map', 'M', 'Map'], ['character', 'hero', 'C', 'Character'], ['inventory', 'bag', 'B', 'Inventory'],
-  ['pets', 'paw', 'P', 'Your pets'], ['questTravel', 'questPin', 'F9', 'Quests'], ['quests', 'quest', 'J', 'Journal'], ['pause', 'menu', 'Esc', 'Menu']];
+  ['pets', 'paw', 'P', 'Your pets'], ['questTravel', 'questPin', 'F9', 'Quests'], ['quests', 'quest', 'J', 'Journal'], ['pause', 'menu', 'I', 'Menu']];
 
 // Light enamel silhouettes for navigation; use the dark ink set inside menus.
 const HUD_ART = {
@@ -504,7 +504,7 @@ export function itemDenied() {
 function buildHud() {
   const L = ui.L.hud;
   let btns = '';
-  for (const b of HUD_BTNS) btns += '<button class="hbtn" data-menu="' + b[0] + '" aria-label="' + b[3] + ' (' + b[2] + ')" aria-keyshortcuts="' + (b[2] === 'Esc' ? 'Escape' : b[2]) + '" title="' + b[3] + ' (' + b[2] + ')">' + hudIcon(b[1]) + '<kbd>' + b[2] + '</kbd></button>';
+  for (const b of HUD_BTNS) btns += '<button class="hbtn" data-menu="' + b[0] + '" aria-label="' + b[3] + ' (' + b[2] + ')" aria-keyshortcuts="' + b[2] + '" title="' + b[3] + ' (' + b[2] + ')">' + hudIcon(b[1]) + '<kbd>' + b[2] + '</kbd></button>';
   btns = '<button class="hbtn hbtn-home" data-home="1" title="Go to your house">' + HOME_ICON + '</button>' + btns;
   L.innerHTML =
     '<div class="hud-tl">' +
@@ -939,15 +939,17 @@ function refreshTracker() {
 
 const HINTS = {
   kbm: {
-    ground: [['WASD', 'Move'], ['WASD / arrows', 'Browse menus · Enter to choose']],   // attack, parry, dodge, jump and the skills show their keys on their own buttons
+    ground: [['WASD / arrows', 'Move'], ['Enter', 'Choose in menus']],   // attack, parry, dodge, jump and the skills show their keys on their own buttons
     climb: [['WASD', 'Climb'], ['Space', 'Leap'], ['X', 'Let go']],
-    glide: [['WASD', 'Steer'], ['X', 'Fold the Windkite']],
+    flight: [['W / ↑', 'Follow view'], ['Hold Space', 'Rise'], ['Tap Space', 'Land']],
+    glide: [['WASD', 'Steer'], ['Space', 'Fold the Windkite']],
     swim: [['WASD', 'Swim'], ['Shift', 'Swim fast']],
     air: [['Space', 'Windkite'], ['K / click', 'Plunge']],
   },
   gamepad: {
     ground: [['L', 'Move']],
     climb: [['L', 'Climb'], ['A', 'Leap'], ['L3', 'Let go']],
+    flight: [['L', 'Steer'], ['R stick', 'Aim flight'], ['Hold A', 'Rise'], ['Tap A', 'Land']],
     glide: [['L', 'Steer'], ['L3', 'Fold the Windkite']],
     swim: [['L', 'Swim'], ['B', 'Swim fast']],
     air: [['A', 'Windkite'], ['X', 'Plunge']],
@@ -958,6 +960,7 @@ function refreshHints() {
   ui.device = dev;
   let st = G.player.state;
   if (st !== 'climb' && st !== 'glide' && st !== 'swim' && st !== 'air') st = 'ground';
+  if (st === 'glide' && (G.player.ride?.flight || G.quests?.flags?.flight)) st = 'flight';
   const free = dev === 'kbm' && !G.intent.pointerLocked;
   const sig = dev + st + (free ? 'f' : '');
   if (sig === hud.hintSig) return;
@@ -1636,8 +1639,8 @@ export function openMenu(id, arg) {
     menu.overlay = true; menu.returnTo = null;
   } else if (G.mode === 'play') {
     menu.overlay = false; menu.returnTo = null;
-    // Esc has already dropped the capture by the time the pause menu opens, so ask whether it was in use at all
-    menu.hadLock = !!G.intent.pointerLocked || !!call('input', 'wasCaptured');
+    // Respect an explicit Esc release when opening and closing a HUD panel.
+    menu.hadLock = !!document.pointerLockElement;
     G.menu = id;
     setMode('menu');
   } else if (G.mode === 'menu') {
@@ -1822,7 +1825,7 @@ SCREENS.pause = { render() {
     (symbol === 'pet' ? SLIME_IC : icon(symbol, 'var(--gold)')) + '<span>' + label + '</span></button>';
   const page = (id, label) => action('goto', label || MENU_META[id][0], MENU_META[id][1], id);
   const group = (title, ...buttons) => '<section><h4>' + title + '</h4><div class="pause-actions">' + buttons.filter(Boolean).join('') + '</div></section>';
-  const keys = [['WASD', 'Move'], ['WASD / arrows', 'Browse menus · Enter to choose'], ['Arrows / mouse', 'Look'], ['Esc', 'Open or close menu'], ['Enter', 'Chat'], ['Space', 'Jump · Windkite · Leap · Reel in a bite'], ['Shift', 'Dash · hold to sprint'], ['K / click', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
+  const keys = [['WASD / arrows', 'Move'], ['Enter', 'Choose in menus'], ['Mouse / right stick', 'Look'], ['I', 'Menu'], ['Esc', 'Back · Close · Free cursor'], ['Shift + I', 'Edit home plot'], ['Enter', 'Chat'], ['Space', 'Jump · Hold to rise · Tap again to land · Leap · Reel in a bite'], ['Shift', 'Dash · hold to sprint'], ['K / click', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
     ['E', 'Skill'], ['Q', 'Ultimate'], ['1', 'Next weapon at a waypoint · Shift for previous'], ['2', 'Heal'], ['3', 'Team heal'], ['4', 'Trap or feed'], ['5', 'Next item'], ['F8', 'Hunt book'], ['F9', 'Quests · travel'], ['Tab', 'Use item · hold to choose'], ['X', 'Change weapon at a waypoint · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Character · Inventory · Journal'], ['7', 'Wardrobe'], ['Z', 'Summon mount · ride or dismount'], ['P', 'Your pets · choose Summon to call a pet']];
   let kh = '';
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
@@ -3102,7 +3105,7 @@ function frame(dt) {
   const it = G.intent, mode = G.mode;
   floatBudget = 10;
 
-  // --- menu keys (M, C, B, J, G, Esc / Start) and cancel
+  // --- menu keys (M, C, B, J, I / Start) and cancel
   const forging = !!(G.sys.forgeUi && G.sys.forgeUi.isOpen()) || !!(G.sys.craft && G.sys.craft.isOpen()), want = forging ? null : it.menu;
   if (want && MENU_META[want] && !modal.open) {
     if (mode === 'play') openMenu(want);
@@ -3111,7 +3114,6 @@ function frame(dt) {
       else if (JOURNAL.indexOf(menu.id) >= 0 || menu.id === 'pause') { click(); openMenu(want); }
     }
   }
-  // An Escape that just opened the menu must not cancel it in the same frame.
   if (!forging && it.cancel && (mode === 'menu' || modal.open || (menu.id && !want))) onCancel();
   if (menu.pending && G.mode === 'play') { const p = menu.pending; menu.pending = null; openMenu(p.id, p.arg); }
   if (menu.pending && (G.mode === 'title' || G.mode === 'dead')) menu.pending = null;

@@ -235,7 +235,7 @@ export const PACK_SIZE = 11;
 export const PACK = new Float32Array(PACK_SIZE * 4);
 // 0 K.rgb, key | 1 S.rgb, airMix | 2 haze.rgb, beta | 3 hazeSun.rgb, start | 4 sunDir.xyz, night
 // 5 zenith.rgb, airMax | 6 skyMid.rgb, windowLevel | 7 windDir.x, windDir.z, seconds, gust 0..1 | 8 pxPerMetreAt1m, width px, height px, inkScale | 9 rim.rgb, rimK
-// 10 xy = where the middle of the view lies in the shadow map, from its middle (render.js), z = direct moonlight
+// 10 xy = centre of the view in the shadow map, z = direct moonlight, w = inverse streamed horizon
 const put = (i, c, w) => { PACK[i * 4] = c[0]; PACK[i * 4 + 1] = c[1]; PACK[i * 4 + 2] = c[2]; if (w !== undefined) PACK[i * 4 + 3] = w; };
 /** Write time + region + weather into PACK. time = timeAt(h) (fields may be overridden); region = REGIONS[id] or blendRegions(...). */
 export function writePack(time, region = REGIONS.meadow, weather = WEATHER_LOOK.clear) {
@@ -298,7 +298,10 @@ vec3 lkHaze(vec3 dir){ return mix(uLK[2].rgb, uLK[3].rgb, ${f(AIR.sunMix)}*pow(m
 // ray = world position - camera position. Returns 0..max per channel.
 vec3 lkAirAmount(vec3 ray, float worldY){
   float d = max(0., length(ray) - uLK[3].w);
-  return uLK[5].w*(1. - exp(-d*uLK[2].w*${v3(AIR.channel)}))*mix(1., ${f(AIR.highKeep)}, smoothstep(${f(AIR.highFrom)}, ${f(AIR.highTo)}, worldY));
+  vec3 air = uLK[5].w*(1. - exp(-d*uLK[2].w*${v3(AIR.channel)}))*mix(1., ${f(AIR.highKeep)}, smoothstep(${f(AIR.highFrom)}, ${f(AIR.highTo)}, worldY));
+  // Fade the last blocks toward the horizon with horizontal distance. Looking
+  // straight down must not hide the ground just because the rider is high.
+  return mix(air,vec3(1.),smoothstep(.68,1.04,length(ray.xz)*uLK[10].w));
 }
 vec3 lkAir(vec3 c, vec3 ray, float worldY){              // middle distance goes sky-blue first, then dissolves into the horizon
   float d = length(ray); vec3 h = lkHaze(ray/d);

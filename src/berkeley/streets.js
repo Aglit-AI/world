@@ -11,6 +11,7 @@ import {fillOutlines} from './outline.js';
 import {trains} from './railway.js';
 import {cars} from './cars.js';
 import {fitDecks} from './viaduct.js';
+import {horizon,skyline} from './skyline.js';
 import {ortho} from './ortho.js';
 import {attributes,architecturalTags} from './attributes.js';
 import {coverBuilder,coverAt} from './cover.js';
@@ -50,7 +51,7 @@ function parcelMatcher(parcels,courts,inside,x0,z0,span){
     }
   };
 }
-function parse(buf,x0,z0,span,inside){
+function parse(buf,x0,z0,span,inside,preview=false){
   const cover=coverBuilder(x0,z0,span),network=streetNetwork();
   const cells=new Map(),hidden=[],names=[],features=[],landmarks=[],stations=[],tracks=[];
   // Rasterize the area once. Roads, water, sports fields and homes always
@@ -65,6 +66,12 @@ function parse(buf,x0,z0,span,inside){
   function owns(x,z){return x>=x0&&z>=z0&&x<x0+span&&z<z0+span}
   decodeTile(buf,x0,z0,span,(layer,type,tags,paths)=>{
     if(!paths[0]?.length)return;
+    // A horizon tile needs the land mask, silhouettes and ribbons only.
+    // Keep its original bytes so arrival never requires another download.
+    if(preview&&layer!=='building'&&!(layer==='transportation'&&type===2)){
+      if(type===3)cover.add(layer,tags,paths);
+      return;
+    }
     // Only an individual, typed tree point can confirm a palm here.
     if(type===1&&(tags.natural==='tree'||tags.class==='tree'||tags.subclass==='tree')){
       const kind=mappedPalm(tags);
@@ -107,7 +114,7 @@ function parse(buf,x0,z0,span,inside){
       const skip=layer==='transportation_name'||['bus','entrance','information','parking','bicycle_rental','toilets','bench','waste_basket'].includes(tags.class);
       if(owns(x,z))names.push([tags.name,x,z,layer==='place'||/^(station|railway|hospital|university|college|airport|museum|park|stadium|library|town_hall|attraction|castle|school)$/.test(tags.class)||/^(station|hospital|university|museum|park|stadium|library|town_hall|attraction|castle)$/.test(tags.subclass),skip?'skip':layer==='poi'&&(/(_store|_shop)$/.test(tags.class)||/^(shop|bakery|restaurant|cafe|fast_food|bar|pub|supermarket|pharmacy|clothing|hairdresser|convenience|hotel|bank|ice_cream|dentist|books|florist|grocery|laundry|bicycle|optician|beauty)$/.test(tags.class)||['market','restaurant','cafe','clinic','bank','hotel'].includes(identity(tags)?.kind))?'shop':layer]);
     }
-    if(type===3){
+    if(type===3&&!preview){
       cover.add(layer,tags,paths);
       const group=tags.class;
       if(layer==='landcover'&&['grass','grassland','meadow'].includes(group))
@@ -169,15 +176,17 @@ function parse(buf,x0,z0,span,inside){
         const floors=levels>0?Math.min(90,Math.round(levels)):size<105?1:size<330?2:Math.min(6,Math.round(Math.sqrt(size)/10));
         const unknown=!Number(tags.height)&&(!mapped||mapped===5);
         const height=Math.min(850,Math.max(3,unknown&&levels>0?levels*3.2+1:mapped>0?mapped:3.15*floors+1.25));
+        if(preview&&(tags.hide_3d||size<10&&height<9))continue;
         const paint=(colour,material)=>/^#[a-f0-9]{6}$/i.test(colour)?colour:
           ({brick:'#ac6951',wood:'#b38b6c',concrete:'#bebcb6',stone:'#b9af9e',slate:'#555e69',tiles:'#aa5e44',metal:'#88939b'})[material]||null;
-        house={x,z,rim:[r],size,category:identity(tags),height,unknown,pitched:height<16,
+        house={x,z,rim:[r],size,height,
           lift:Math.max(0,Math.min(height-.1,Number(tags.render_min_height)||0)),
-          metadata:architecturalTags(tags),
-          levels:levels>0?floors:null,shape:tags['roof:shape'],roofHeight:Number(tags['roof:height']),
-          glass:paint(tags['window:colour']||tags['glass:colour']),
           colour:paint(tags['building:colour']||tags.colour,tags['building:material']),
           tile:paint(tags['roof:colour'],tags['roof:material'])};
+        if(!preview)Object.assign(house,{category:identity(tags),unknown,pitched:height<16,
+          metadata:architecturalTags(tags),levels:levels>0?floors:null,
+          shape:tags['roof:shape'],roofHeight:Number(tags['roof:height']),
+          glass:paint(tags['window:colour']||tags['glass:colour'])});
         if(tags.hide_3d)hidden.push(house);
         else at(x,z).houses.push(house);
       }
@@ -224,12 +233,13 @@ function parse(buf,x0,z0,span,inside){
       const roadWidth=({motorway:14,trunk:13,primary:12,secondary:10,tertiary:9,minor:7,service:5,track:3,path:2.3,raceway:9,busway:7})[tags.class];
       if(!rail&&!roadWidth&&kind!=='platform')return;
       const width=rail?(kind==='tram'?2.55:3.65):kind==='platform'?3:roadWidth;
-      routes.push({paths,width:width+4});
+      if(preview&&(kind==='platform'||width<3&&!rail))return;
+      if(!preview)routes.push({paths,width:width+4});
       for(const path of paths){
         const bridge=tags.brunnel==='bridge'||(!!tags.bridge&&tags.bridge!=='no')||(!rail&&+tags.layer>0);
-        const route=rail||bridge?{kind,service:tags.service,bridge,layer:Math.min(4,Math.max(1,+tags.layer||1)),path,length:0,points:[0],stops:[]}:null;
+        const route=!preview&&(rail||bridge)?{kind,service:tags.service,bridge,layer:Math.min(4,Math.max(1,+tags.layer||1)),path,length:0,points:[0],stops:[]}:null;
         if(rail&&!route.service)tracks.push(route);
-        const street=roadWidth&&!rail&&kind!=='platform'?network.add(path,width,kind,tags,bridge):null;
+        const street=!preview&&roadWidth&&!rail&&kind!=='platform'?network.add(path,width,kind,tags,bridge):null;
         for(let i=1;i<path.length;i++){
           const [x,z]=path[i-1],[a,b]=path[i],dx=a-x,dz=b-z,l=Math.hypot(dx,dz);
           if(route){route.length+=l;route.points.push(route.length)}
@@ -242,12 +252,13 @@ function parse(buf,x0,z0,span,inside){
             start=Math.max(start,Math.min(lo,hi));end=Math.min(end,Math.max(lo,hi));
           }
           if((end-start)*l<.01)continue;
-          const n=Math.ceil((end-start)*l/3),dt=(end-start)/n;
+          const n=Math.ceil((end-start)*l/(preview?8:3)),dt=(end-start)/n;
           for(let j=0;j<n;j++){
             const t=start+(j+.5)*dt,u=x+dx*t,v=z+dz*t;
             if(!owns(u,v)||campus(u,v)&&!(roadWidth>=5&&!rail))continue;
             const seg=[u,v,dx*dt,dz*dt,width,j===0,j===n-1],part=at(u,v);
-            if(rail)part.rails.push([...seg,route,route.points[i-1]+l*t]);
+            if(preview)(rail?part.rails:part.roads).push(seg);
+            else if(rail)part.rails.push([...seg,route,route.points[i-1]+l*t]);
             else if(kind==='platform')part.sites.push({kind:'platform',x:u,z:v,seg});
             else {
               if(bridge)seg.push(route,route.points[i-1]+l*t);
@@ -259,6 +270,16 @@ function parse(buf,x0,z0,span,inside){
       }
     }
   });
+  if(preview){
+    const mask=cover.finish([]);
+    for(let j=1;j<mask.size;j+=3)for(let i=1;i<mask.size;i+=3){
+      const u=(i+.5)/mask.size,v=(j+.5)/mask.size;
+      if(coverAt(mask,u,v)!=='woods')continue;
+      const x=x0+u*span+4*Math.sin(i+j*19),z=z0+v*span+4*Math.sin(i*31-j);
+      if(owns(x,z)&&!campus(x,z))at(x,z).trees.push([x,z,'wood']);
+    }
+    return {cells,mask};
+  }
   network.finish();
   towerParts(cells,hidden,inside,at);
   for(const route of tracks)for(const station of stations){
@@ -415,6 +436,7 @@ function parse(buf,x0,z0,span,inside){
 }
 export function streets(scene,ground,inside,build,refresh,frame){
   const tiles=new Map(),blocks=new Map(),traffic=trains(scene,ground),autos=cars(scene,ground);
+  const distant=skyline(scene,ground,cell,blocks);
   // Terrain and grass sample this map for each vertex. Avoid creating a
   // string per lookup. Keep the continuous column across the date line.
   const tileKey=(i,j)=>i*N+j;
@@ -463,7 +485,8 @@ export function streets(scene,ground,inside,build,refresh,frame){
   }
   function surface(x,z,slope=0){
     const u=frame.ox+x/frame.span,v=frame.oz+z/frame.span,i=Math.floor(u),j=Math.floor(v);
-    const mask=j>=0&&j<N&&tiles.get(tileKey(i,j))?.data?.mask;
+    const t=j>=0&&j<N&&tiles.get(tileKey(i,j));
+    const mask=(t?.data||t?.preview)?.mask;
     if(!mask)return '';
     const kind=coverAt(mask,u-i,v-j);
     if((kind==='grounds'||kind==='urban'||!kind)&&photo.greenery(x,z))return 'grass';
@@ -530,26 +553,37 @@ export function streets(scene,ground,inside,build,refresh,frame){
   }
   const survey=plateau(frame,()=>{dirty=true;refresh()});
   async function fetchTile(i,j,t){
+    t.busy=true;
     try{
-      template??=fetch('https://tiles.openfreemap.org/planet').then(r=>r.json()).then(d=>{
-        const url=d.tiles[0];
-        if(!url.startsWith('https://tiles.openfreemap.org/planet/'))throw Error('Tile source');
-        return url;
-      });
-      const url=(await template).replace('{z}','14').replace('{x}',(i%N+N)%N).replace('{y}',j);
-      const res=await fetch(url,{signal:t.controller.signal});
-      if(!res.ok)throw Error('Map unavailable');
-      const buffer=await res.arrayBuffer();
+      let buffer=t.raw;
+      if(!buffer){
+        template??=fetch('https://tiles.openfreemap.org/planet').then(r=>r.json()).then(d=>{
+          const url=d.tiles[0];
+          if(!url.startsWith('https://tiles.openfreemap.org/planet/'))throw Error('Tile source');
+          return url;
+        });
+        const url=(await template).replace('{z}','14').replace('{x}',(i%N+N)%N).replace('{y}',j);
+        const res=await fetch(url,{signal:t.controller.signal});
+        if(!res.ok)throw Error('Map unavailable');
+        buffer=await res.arrayBuffer();
+      }else await new Promise(resolve=>requestAnimationFrame(resolve));
       if(t.controller.signal.aborted)return;
       const {span,ox,oz}=frame;
+      if(t.distant){
+        t.preview=parse(buffer,(i-ox)*span,(j-oz)*span,span,inside,true);
+        t.raw=buffer;maskVersion++;dirty=true;refresh();return;
+      }
       t.data=parse(buffer,(i-ox)*span,(j-oz)*span,span,inside);
+      t.raw=t.preview=null;
       if(t.data.mask.water.length)waterVersion++;
       coverVersion++;maskVersion++;treeVersion++;
       dirty=true;refresh();
     }catch(e){
       if(t.controller.signal.aborted)return;
-      template=null;retry=performance.now()+20000;t.failed=true;t.problem=e.message;refresh();
-    }
+      template=null;retry=performance.now()+20000;t.failed=true;t.problem=e.message;
+      if(panorama)dirty=true; // let the next queued tile start even on failure
+      refresh();
+    }finally{t.busy=false}
   }
   function remove(k,b){
     b.group.removeFromParent();
@@ -557,40 +591,98 @@ export function streets(scene,ground,inside,build,refresh,frame){
     blocks.delete(k);generation++;
   }
   let extra=new Map(),outlinesVersion=-1;
-  let initialAt=0,deckKey='';
-  function follow(x,z,rev){
-    traffic.update(x,z,blocks);
-    autos.update(x,z,blocks,generation,traffic.paused,frame.home&&campus(x,z));
-    if(!initialAt)initialAt=performance.now();
+  let initialAt=0,deckKey='',airborne=false,panorama=false,nextTraffic=0,nextBlock=0;
+  function follow(x,z,rev,altitude=0){
+    const now=performance.now(),high=altitude>(airborne?60:80);
+    const wide=altitude>(panorama?15:28);
+    if(wide!==panorama){
+      panorama=wide;dirty=true;
+      if(!wide)distant.reset();
+    }
+    if(high!==airborne){
+      airborne=high;dirty=true;nextBlock=nextTraffic=0;
+    }
+    if(!airborne||now>=nextTraffic){
+      traffic.update(x,z,blocks);
+      autos.update(x,z,blocks,generation,traffic.paused,frame.home&&campus(x,z));
+      nextTraffic=now+80;
+    }
+    if(!initialAt)initialAt=now;
     const {span,ox,oz}=frame;
     const a=Math.floor(x/cell),b=Math.floor(z/cell);
-    other.follow(x,z);photo.follow(x,z);survey.follow(x,z);details.follow(x,z);
-    const force=retry&&performance.now()>=retry;
-    if(!dirty&&last===key(x,z)&&version===rev&&!force)return;
+    // Retain completed imagery and surveys for descent. The base vector
+    // tiles still provide the roads, skyline, trees and location names.
+    if(!airborne){
+      other.follow(x,z);photo.follow(x,z);survey.follow(x,z);details.follow(x,z);
+    }
+    const force=retry&&now>=retry;
+    if(last===key(x,z)&&version===rev&&!force&&(!dirty||airborne&&now<nextBlock)){
+      if(panorama)distant.update(generation);
+      return;
+    }
     if(force)retry=0;
     dirty=false;last=key(x,z);
     const keep=new Set(),wanted=new Set();
+    let nearest,nearestDistance=Infinity;
     for(let i=a-2;i<=a+2;i++)for(let j=b-2;j<=b+2;j++){
       wanted.add(i+','+j);
       for(const u of [i,i+1])for(const v of [j,j+1]){
         const tx=Math.floor(ox+u*cell/span),tz=Math.floor(oz+v*cell/span);
         if(tz<0||tz>=N)continue;
-        const k=tileKey(tx,tz);keep.add(k);
-        if(!tiles.has(k)||(force&&tiles.get(k).failed)){
+        const k=tileKey(tx,tz);
+        if(keep.has(k))continue;
+        keep.add(k);
+        if(force&&tiles.get(k)?.failed)tiles.delete(k);
+        const tile=tiles.get(k);
+        if(tile){
+          tile.distant=false;
+          if(tile.preview&&!tile.busy&&!tile.failed)fetchTile(tx,tz,tile);
+          continue;
+        }
+        if(airborne){
+          const distance=(tx+.5-ox-x/span)**2+(tz+.5-oz-z/span)**2;
+          if(distance<nearestDistance){nearestDistance=distance;nearest={k,tx,tz}}
+        }else{
           const t={controller:new AbortController()};tiles.set(k,t);fetchTile(tx,tz,t);
         }
+      }
+    }
+    // Take only tiles intersecting the sightline, after the player's own
+    // streets. Bound work near the poles where a z14 tile spans fewer metres.
+    if(panorama){
+      const cx=ox+(a+.5)*cell/span,cz=oz+(b+.5)*cell/span,r=(horizon+cell)/span;
+      const around=[];
+      for(let tx=Math.floor(cx-r);tx<=cx+r;tx++)for(let tz=Math.max(0,Math.floor(cz-r));tz<=cz+r&&tz<N;tz++){
+        const k=tileKey(tx,tz);
+        if(keep.has(k))continue;
+        const dx=Math.max(0,Math.abs(tx+.5-cx)-.5),dz=Math.max(0,Math.abs(tz+.5-cz)-.5);
+        if(dx*dx+dz*dz<=r*r)around.push({k,tx,tz,d:dx*dx+dz*dz});
+      }
+      around.sort((a,b)=>a.d-b.d);
+      for(const q of around){
+        if(keep.size>=(horizon<1000?4:6))break;
+        keep.add(q.k);
+        if(force&&tiles.get(q.k)?.failed)tiles.delete(q.k);
+        if(!nearest&&!tiles.has(q.k))nearest={...q,distant:true};
       }
     }
     for(const [k,t] of tiles)if(!keep.has(k)){
       t.controller.abort();tiles.delete(k);coverVersion++;
       if(t.data?.mask.water.length)waterVersion++;
+      if(t.preview)maskVersion++;
       if(t.data){maskVersion++;treeVersion++}
+    }
+    // Only one new vector request at a time in flight. Successful decodes
+    // mark the stream dirty and recalculate priority at the current position.
+    if(nearest&&![...tiles.values()].some(t=>t.busy)){
+      const {k,tx,tz}=nearest,t={controller:new AbortController(),distant:nearest.distant};
+      tiles.set(k,t);fetchTile(tx,tz,t);
     }
     for(const [k,block] of blocks)if(!wanted.has(k))remove(k,block);
     // Lock geometry for the lifetime of each streamed block. Later image
     // patches may add detail to incoming blocks, never replace a visible wall.
     const elapsed=performance.now()-initialAt;
-    if(!blocks.size&&!frame.home&&((photo.busy&&elapsed<4550)||
+    if(!airborne&&!blocks.size&&!frame.home&&((photo.busy&&elapsed<4550)||
        (details.busy&&elapsed<1850)||(survey.state.message==='Checking 3D coverage'&&elapsed<3400))){
       dirty=true;return;
     }
@@ -643,9 +735,11 @@ export function streets(scene,ground,inside,build,refresh,frame){
         // Lock a block permanently on approach. Only refine unvisited, distant
         // buildings. Replanting and changes to terrain reuse their geometry.
         const [i,j]=k.split(',').map(Number);
-        if(Math.hypot((i+.5)*cell-x,(j+.5)*cell-z)<225)old.locked=true;
+        // Give newly resumed surveys a chance to refine blocks seen only
+        // from above. Freeze the footprint before the player reaches it.
+        if(altitude<28&&Math.hypot((i+.5)*cell-x,(j+.5)*cell-z)<225)old.locked=true;
         const same=old.parts.length===parts.length&&parts.every((p,i)=>p===old.parts[i]);
-        const refine=!old.locked&&(old.photo!==photo.revision||old.detail!==details.revision||old.scan!==survey.state.revision);
+        const refine=!airborne&&!old.locked&&(old.photo!==photo.revision||old.detail!==details.revision||old.scan!==survey.state.revision);
         // A late tile or survey can put a new wall in a different cell
         // without changing this block's source parts. Check its existing
         // candidates once, rebuilding only if a placement actually changes.
@@ -694,9 +788,14 @@ export function streets(scene,ground,inside,build,refresh,frame){
       blocks.set(k,{trees,candidates,sites,queries:checks,treeVersion,rails,locked:!!previous?.locked,photo:photo.revision,
         detail:details.revision,scan:survey.state.revision,rev,group,houses,parts,deckVersions:parts.map(p=>p.deckVersion),flora});
       generation++;scene.add(group);
+      if(airborne)nextBlock=performance.now()+72;
       dirty=pending.length>1;
       if(dirty)refresh();
 
+    }
+    if(panorama){
+      distant.plan(a,b,rev,tiles,maskVersion);
+      distant.update(generation);
     }
   }
   function blocked(x,z){
@@ -759,6 +858,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
   }
   function reset(){
+    distant.reset();panorama=airborne=false;nextTraffic=nextBlock=0;
     traffic.reset();autos.reset();other.reset();extra.clear();initialAt=0;photo.reset();survey.reset();details.reset();
     extraFits=null;treeVersion++;
     for(const t of tiles.values())t.controller.abort();

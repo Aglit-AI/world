@@ -180,7 +180,7 @@ export async function init(c) {
   on('mode:changed', () => { if (G.mode === 'title' || G.mode === 'boot') { closeTending(); live = false; setShown(false); } else if (G.mode !== 'play') closeTending(); });
   on('area:entered', (e) => { if (e && e.id === 'lanternrest' && live && !newer && !note(1)) emit('toast', { text: 'The old dwamp meadow south of the village has no keeper.', kind: 'quest' }); });
   on('player:hurt', () => closeTending());
-  window.addEventListener('keydown', (e) => { if (e.code !== 'KeyI' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || tending || G.mode !== 'play' || G.uiHold || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName)) return; const p = G.player.pos; if (live && owns(p.x, p.z)) openTending(); });
+  window.addEventListener('keydown', (e) => { if (e.code !== 'KeyI' || !e.shiftKey || e.repeat || e.metaKey || e.ctrlKey || e.altKey || tending || G.mode !== 'play' || G.uiHold || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target && e.target.tagName)) return; const p = G.player.pos; if (live && owns(p.x, p.z)) openTending(); });
   ready = true; return true;
 }
 /** main.js calls this once G.sys.home is set: when the files arrived after the game had started, begin now. */
