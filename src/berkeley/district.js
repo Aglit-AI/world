@@ -438,7 +438,7 @@ function block(parent,houses,segments,trees,sites){
  }
  for(const [x,z,dx,dz,w,joint,endJoint] of segments){
    g=group(x,z);
-   const l=Math.hypot(dx,dz),h=w*.5,road=w>=9?'#807a89':w>=5?'#9f9399':'#e1be8c';
+   const l=Math.hypot(dx,dz),h=w*.5,road=w>=9?'#656574':w>=5?'#797682':'#ad977c';
    const grade=.065+w*.003;
    function edge(t,d){
      const a=x+dx*t+dz*d/l,b=z+dz*t-dx*d/l;
@@ -456,12 +456,12 @@ function block(parent,houses,segments,trees,sites){
    }
    if(w>=7){
      for(const sign of [-1,1]){
-       band(sign*(h-.18),sign*(h-.08),-.51,.51,'#f6edd6',.018);
-       band(sign*h,sign*(h+.22),-.51,.51,'#bfb4af',-.01);
-       band(sign*(h+.22),sign*(h+1.22),-.51,.51,'#e4d0af',-.02);
+       band(sign*(h-.18),sign*(h-.08),-.51,.51,'#b8b5a9',.018);
+       band(sign*h,sign*(h+.22),-.51,.51,'#968e8b',-.01);
+       band(sign*(h+.22),sign*(h+1.22),-.51,.51,'#b29f8e',-.02);
      }
-     if(w>=9&&!joint&&!endJoint)band(-.085,.085,-.35,.35,'#ffdf95',.032);
-   }else for(const sign of [-1,1])band(sign*h,sign*(h+.26),-.51,.51,'#ceb28a',-.01);
+     if(w>=9&&!joint&&!endJoint)band(-.085,.085,-.35,.35,'#c69f63',.032);
+   }else for(const sign of [-1,1])band(sign*h,sign*(h+.26),-.51,.51,'#9c896f',-.01);
    for(const t of [-.5,.5]){
      if(t<0?!joint:!endJoint)continue;
      const rim=i=>edge(t+Math.cos(i*Math.PI/6)*h/l,Math.sin(i*Math.PI/6)*h);

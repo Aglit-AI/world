@@ -100,11 +100,11 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
     for(const di of [0,-1,1])for(const dj of [0,-1,1]){
       const i=a+di,j=b+dj,u=i*70-35,v=j*70-35,key=i+','+j;
       if(u>340||u+70< -510||v>355||v+70< -445||patches.has(key))continue;
-      const mesh=pavingMesh({ground,heightAt,inside,box:[u,v,u+70,v+70]});
+      const mesh=pavingMesh({matte:true,ground,heightAt,inside,box:[u,v,u+70,v+70]});
       paving.add(mesh);patches.set(key,{i,j,mesh});return;
     }
   }
-  if(!offset)paving.add(pavingMesh({ground,heightAt,inside,box:[-510,-445,340,355]}));
+  if(!offset)paving.add(pavingMesh({matte:true,ground,heightAt,inside,box:[-510,-445,340,355]}));
   city.add(paving);
   for(const [x,z,h] of data.trees){
     const y=heightAt(x,z),wide=rand()<.22;

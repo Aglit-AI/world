@@ -34,21 +34,21 @@ export function pavingMesh(o) {
   const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', P, 3], ['normal', N, 3], ['uv', UV, 2], ['aLaid', A, 1]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); g.setIndex(I); g.computeBoundingSphere();
   const m = pairMat('building', null, { map: stoneMap ??= stones(), detail: 0, pavingGround: o.ground });
   if (!m.userData.paving) {
-    configurePaving(m, o.ground.uniforms);
+    configurePaving(m, o.ground.uniforms, o.matte);
     m.userData.paving = true;
   }
   return pavingPatch(g, m);
 }
-function configurePaving(m, U) {
+function configurePaving(m, U, matte) {
   const base = m.onBeforeCompile, key = m.customProgramCacheKey;
-  m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; m.customProgramCacheKey = () => key() + 'paving';
+  m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; m.customProgramCacheKey = () => key() + (matte ? 'matte-paving' : 'paving');
   m.onBeforeCompile = (s, r) => {
     base(s, r); Object.assign(s.uniforms, { uGL: U.uGL, uGN: U.uGN, uGR: U.uGR });
     const put = (src, a, b) => { if (!src.includes(a)) throw new Error('paving: shader changed at ' + a); return src.replace(a, () => b); };
     s.vertexShader = put('attribute float aLaid; varying float vLaid;\n' + s.vertexShader, '#include <uv_vertex>', '#include <uv_vertex>\n vLaid = aLaid;');
     let f = put('uniform sampler2D uGL, uGN; uniform vec4 uGR; varying float vLaid;\n' + s.fragmentShader, 'diffuseColor.a = tx.a;', 'diffuseColor.a = smoothstep(-.05, .05, vLaid - tx.a); if (diffuseColor.a < .01) discard;');
     f = put(f, 'float ndl = dot(Nw, uLK[4].xyz);', 'float ndl = dot(Nw, uLK[4].xyz); vec2 gu = (vWP.xz - uGR.xy)/uGR.zw; con = texture2D(uGL, gu).a;');
-    s.fragmentShader = put(f, 'vec3 outgoing = lkShade(lit, shd, t);', 'vec3 outgoing = lkGlow(lkShade(lit, shd, t), lit, max(texture2D(uGN, gu).b, 0.));');
+    s.fragmentShader = put(f, 'vec3 outgoing = lkShade(lit, shd, t);', matte ? 'vec3 outgoing = lkShade(lit, shd, t) * vec3(.64, .67, .71);' : 'vec3 outgoing = lkGlow(lkShade(lit, shd, t), lit, max(texture2D(uGN, gu).b, 0.));');
   };
 }
 function pavingPatch(g, m) {
