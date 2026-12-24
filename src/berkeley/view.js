@@ -322,7 +322,25 @@ if(query.has('lat')&&query.has('lon')&&Math.abs(lat)<=85&&Math.abs(lon)<=180&&Ma
   const destination=named&&list.find(b=>b.name===named);
   if(destination){visit(destination);visits.announce(destination.name,destination.x,destination.z)}
   $('coverage').textContent=list.length+' surveyed campus buildings · ';
-  $('play').click();
+  // Optional facade study links use the same scene, with a wider view than play.
+  const door=destination?.doors?.find(d=>d.primary);
+  if(['front','entry'].includes(query.get('view'))&&door){
+    const tower=destination.name==='The Campanile (Sather Tower)';
+    const grade=ground(door.x,door.z);
+    const height=tower?destination.height:destination.eave-grade;
+    target.set(door.x,grade+height*(tower?.84:.52),door.z);
+    yaw=door.normal+(tower?.40:.13);
+    pitch=tower?.12:.045;
+    distance=tower?46:Math.max(19,height*1.46,destination.name==='Doe Memorial Library'?40:26);
+    if(destination.name==='C V Starr East Asian Library'){
+      if(query.get('view')==='entry'){
+        target.set(-191.25,-1.9,-167.4);yaw=1.855;pitch=.16;distance=21;
+      }else{
+        target.set(-210,1.2,-159);yaw=.84;pitch=.055;distance=42;
+      }
+    }
+    dirty=true;
+  }else $('play').click();
 }
 tick(0);
 }

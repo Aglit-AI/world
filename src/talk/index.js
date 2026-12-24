@@ -5,6 +5,7 @@
 // is untouched. Without live replies the player can still type. Matching questions have written replies (written.js).
 // The page sends only the player's words and ids. Whoever writes that they want to die or hurt themselves gets help instead (care.js), and nothing is sent.
 // =============================================================================
+import { cleanMessage } from '../cleanMessage.js';
 import { G, emit, speakerInfo, phaseForHour, activeHeroId, biomeAt } from '../core.js';
 import { NPCS, DIALOGUES } from '../data.js';
 import { linesOf, answerTo } from './written.js';
@@ -99,8 +100,11 @@ function nearby() {
 // The multiplayer listener runs in capture phase, before the game reads
 // confirm. Give the visible NPC prompt priority over broadcasting a message.
 export function openNearby() {
-  if (G.mode !== 'play' || !near?.classList.contains('on')) return false;
-  if (G.time.now - playAt > 0.6) approach();
+  const f=G.focus;
+  if (G.mode !== 'play' || G.combat.inCombat || !f?.enabled || f.ref?.down ||
+      (f.kind!=='npc' && typeof f.talk!=='function')) return false;
+  // This is a fresh keydown. The frame-based repeat guard belongs only to nearby().
+  approach();
   return true;
 }
 function approach() {
@@ -226,7 +230,7 @@ async function say(raw) {
   if (needsCare(text)) return care();
   const mine = ++turnNo, ctl = stop = new AbortController(), here = () => mine === turnNo && npc;
   el.input.value = ''; count(); busy(true);
-  el.you.textContent = 'You: ' + text; mark('');
+  el.you.textContent = 'You: ' + cleanMessage(text); mark('');
   full = ''; n = 0; saying = false; more = true; askedAt = G.time.now; pose('idle');
   el.text.replaceChildren((() => { const d = h('span', 'talk-dots', '', { role: 'img', 'aria-label': 'Thinking' }); d.append(h('i'), h('i'), h('i')); return d; })());
   let end = 'none';
@@ -257,7 +261,7 @@ async function say(raw) {
   if (end !== 'ok') {
     if (end === 'error') { live.at = -1e9; live.ok = live.starting = false; }
     saying = false;
-    written(scripted ? 'scripted' : end === 'refused' ? 'off' : end === 'busy' ? 'busy' : 'lost', text);
+    written(scripted ? 'scripted' : end === 'refused' ? 'off' : end === 'busy' ? 'busy' : 'lost', cleanMessage(text));
   }
   else mark('live reply', true);
   if (end === 'refused') mark('Try a different question about the game.');

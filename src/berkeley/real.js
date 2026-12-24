@@ -1,3 +1,4 @@
+import {stamp} from '../passport.js';
 import {parks} from './parks.js';
 import {getLook} from '../anime/env/stage.js';
 import {realWildlife} from './wildContacts.js';
@@ -59,7 +60,10 @@ async function build(coordinates){
   points.push(['Eucalyptus Grove',-547,68],['Memorial Glade',-148,-110]);
   const mapped=list.filter(b=>b.name).map(b=>[b.name,b.x,b.z]).concat(points);
   const toLocal=()=>[G.player.pos.x-origin.x,G.player.pos.z-origin.z];
-  const visits=arrivals(frame,roads,list,points,(name,subtitle,update)=>emit(update?'area:subtitle':'area:entered',{id:'real_destination',name,subtitle,first:true}));
+  const visits=arrivals(frame,roads,list,points,(name,subtitle,update)=>{
+    stamp(saveKey,name,subtitle,update);
+    emit(update?'area:subtitle':'area:entered',{id:'real_destination',name,subtitle,first:true});
+  });
   const lanes=[];
   for(const [width,path] of paths)if(width>=2)for(const [x,z] of path){
     if(x< -490||x>330||z< -430||z>340)continue;
@@ -378,7 +382,11 @@ async function build(coordinates){
     names.push(...parkLife.names());
     return atlas(body,close,frame,toLocal(),names,go,()=>roads.coverage(...toLocal(),frame.home?list:[]),null,previous);
   }
-  const api={footHeight:(x,z)=>local(x,z)?ground(x-origin.x,z-origin.z,true)+origin.y:undefined,
+  function surveyPoint(){
+    const [lat,lon]=frame.coords(...toLocal());
+    return {world:'World',lat:+lat.toFixed(6),lon:+lon.toFixed(6)};
+  }
+  const api={surveyPoint,footHeight:(x,z)=>local(x,z)?ground(x-origin.x,z-origin.z,true)+origin.y:undefined,
     locals,wildlife,catchCar:transport.catchCar,climate:climate(frame),respawn:home,activate,deactivate,enter,remember,update,mini,map,get returnPoint(){return returnPoint}};
   return api;
 }

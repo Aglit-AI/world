@@ -1,3 +1,4 @@
+import { cleanMessage } from '../cleanMessage.js';
 import { controls as channelControls } from './editors.js';
 import { channelPicker, channel, channelHash, label as channelLabel } from './choice.js';
 // =============================================================================
@@ -62,10 +63,16 @@ export function init(n) {
   input.enterKeyHint = 'send';
   const send = keep(button('Send', 'gold net-send', sendText));
   talk = el('div', 'net-talk', null, [input, send, keep(button('✕', 'net-close', closeTalk, 'Close chat'))], { hidden: true });
+  const hint = el('small', 'net-chat-hint', '', null, { id: 'chat-hint' });
+  input.setAttribute('aria-describedby', hint.id);
+  talk.append(hint);
   talk.addEventListener('keydown', (e) => {
     e.stopPropagation();
     if (e.isComposing || e.keyCode === 229) return;
-    if (e.key === 'Enter' && e.target === input) { e.preventDefault(); if (!e.repeat) sendText(); }
+    if ((e.key === 'Enter' || e.code === 'NumpadEnter') && e.target === input) {
+      e.preventDefault();
+      if (!e.repeat) input.value.trim() ? sendText() : closeTalk();
+    }
     else if (e.key === 'Escape') { e.preventDefault(); closeTalk(); }
   });
   talk.addEventListener('focusout', (e) => {
@@ -126,15 +133,15 @@ function chatLocked() {
 }
 function openTalk() {
   if (G.mode !== 'play') return;
+  if (G.sys.real && !net.live) {
+    emit('toast',{text:'Walk up to someone to talk. Player chat is available in multiplayer.',kind:'info'});
+    return;
+  }
   if (!net.live && net.choice !== 'world') {
     emit('toast',{text:'Chat is off while playing alone.',kind:'info'}); return;
   }
   if (!net.live) net.reconnect();
   if (net.live && !net.canTalk) return chatLocked();
-  if (!net.ears) {
-    if (!window.confirm('Turn on chat? Global reaches players in all public worlds, including guests. Private rooms stay separate. Never share contact details or your location. You can mute or report players in the multiplayer menu.')) return;
-    net.setEars(true);
-  }
   toggleMoods(false); aim(); talk.hidden = false; root.classList.add('chatting'); log.scrollTop = log.scrollHeight; free(); hold(); talk.firstChild.focus();
 }
 function chatScope() {
@@ -145,6 +152,12 @@ function aim() {
   const input = talk.firstChild;
   input.placeholder = !net.live || net.status !== 'on' ? 'Reconnecting… keep typing' : 'Message ' + chatScope();
   input.setAttribute('aria-label', input.placeholder);
+  const hint = talk.lastChild;
+  if (!net.live || net.status !== 'on') hint.textContent = 'Waiting for a connection. Your draft stays here.';
+  else if (!net.ears) hint.textContent = (net.globalChat
+    ? 'Sending enables Global chat with guests and players in all public worlds.'
+    : 'Sending enables ' + chatScope() + ' chat.') + ' Keep personal details private.';
+  else hint.textContent = chatScope() + ' · Enter to send · Esc to play';
 }
 let pending = null;
 function sendText() {
@@ -154,13 +167,16 @@ function sendText() {
     net.reconnect(); line('Reconnecting… press Enter again when connected.'); return;
   }
   if (pending) { line('Waiting for your last message to be confirmed.'); return; }
+  // First send opts in, after seeing the audience. Keep the original only
+  // for server moderation so masking cannot hide a threat or contact detail.
+  if (!net.ears) net.setEars(true);
   if (!net.chat(input.value)) {
     line(net.status === 'on' ? 'Not sent. Enter a message with visible text.' : 'Not sent. Wait for the connection to return.');
     return;
   }
   // Keep a single draft in memory until the server echoes it or returns a refusal.
-  pending = { text: input.value, timer: setTimeout(() => chatFailed('Delivery could not be confirmed.'), 8000) };
-  input.value = ''; closeTalk();
+  pending = { text: cleanMessage(input.value), timer: setTimeout(() => chatFailed('Delivery could not be confirmed.'), 8000) };
+  input.value = ''; input.focus({ preventScroll: true });
 }
 function clearPending() {
   if (pending) clearTimeout(pending.timer);

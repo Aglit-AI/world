@@ -19,7 +19,7 @@ function clocks(parent,faces){
     stamp=minute;
     const [hr,min]=clock.format(now).split(':').map(Number);
     ctx.setTransform(1,0,0,1,128,128);ctx.clearRect(-128,-128,256,256);
-    ctx.fillStyle='#393a32';ctx.font='bold 22px Georgia, serif';
+    ctx.fillStyle='#343227';ctx.font='bold 24px Georgia, serif';
     ctx.textAlign='center';ctx.textBaseline='middle';
     for(const numeral of ['XII','I','II','III','IIII','V','VI','VII','VIII','IX','X','XI']){
       ctx.fillText(numeral,0,-113,46);
@@ -27,7 +27,7 @@ function clocks(parent,faces){
     }
     function hand(angle,length,width){
       ctx.save();ctx.rotate(angle*2*Math.PI);
-      ctx.fillStyle='#203f40';ctx.beginPath();
+      ctx.fillStyle='#12413d';ctx.beginPath();
       ctx.moveTo(-width*.68,26);ctx.lineTo(-width,-length*.79);
       ctx.lineTo(-width*1.39,-length*.86);ctx.lineTo(0,-length);
       ctx.lineTo(width*1.39,-length*.86);ctx.lineTo(width,-length*.79);
@@ -105,7 +105,7 @@ export function campanile(b,{parent,ground,offset,store,stoneFace,box,quad}){
       at(sign*3.24,30.05,.065,.095,58.32,.14,light);
     }
     for(let level=0;level<6;level++){
-      const h=9.55+7.38*level;
+      const h=10.6+7.93*level;
       at(0,h,.014,.39,1.94,.055,shade);
       at(0,h,.048,.25,1.82,.042,iron);
       at(0,h-.05,.075,.13,1.63,.034,'#637376');
@@ -136,7 +136,16 @@ export function campanile(b,{parent,ground,offset,store,stoneFace,box,quad}){
       at(0,3.4,.02,.34,1.86,.08,iron);
       at(0,2.43,.07,.61,.13,.18,light);
     }
-    for(let k=-6;k<=6;k++)at(k*.745,59.83,.11,.49,.34,.11,light);
+    // The belt over the clock is a row of carved roundels. Bake the
+    // shadow under each lip into the same static batch as the arches.
+    const relief=(u,h,depth,r,inner)=>{
+      const rim=(j,radius)=>p(u+radius*Math.cos(j*Math.PI/4),h+radius*Math.sin(j*Math.PI/4),depth);
+      for(let j=0;j<8;j++){
+        quad(rim(j,r),rim(j+1,r),rim(j+1,inner),rim(j,inner),j<4?light:'#817976');
+      }
+    };
+    wall(-half,half,59.49,60.1,grey,.12);
+    for(let k=-7;k<=7;k++)relief(k*half/7.5,59.8,.145,.302,.212);
 
     // Three deep round-headed arcades on each elevation. The dark part
     // inside the arch is its intrados, with daylight behind the bells.
@@ -168,9 +177,25 @@ export function campanile(b,{parent,ground,offset,store,stoneFace,box,quad}){
         quad(arc(a,r,.05),arc(b,r,.05),arc(b,r,-.7),arc(a,r,-.7),shade);
         quad(arc(a,pitch*.5,0),arc(b,pitch*.5,0),p(right,69.18),p(left,69.18),granite);
       }
+      // Thin bronze grille, cut to the curve of each arch.
+      for(let j=-4;j<=4;j++){
+        const u=j*.18,h=spring+Math.sqrt(r*r-u*u);
+        quad(p(center+u-.018,62.08,-.16),p(center+u+.018,62.08,-.16),
+             p(center+u+.018,h,-.16),p(center+u-.018,h,-.16),'#364444');
+      }
+      for(const h of [63.9,65.5,67.1]){
+        quad(p(center-r,h,-.18),p(center+r,h,-.18),p(center+r,h+.045,-.18),p(center-r,h+.045,-.18),iron);
+      }
       at(center,62.02,-.26,pitch,.15,.63,light);
       for(let j=-2;j<=2;j++)at(center+j*.31,61.51,-.26,.15,.94,.24,grey);
     }
+    // Paired openings and pierced stonework in the crown below the pyramid.
+    for(const u of [-2.24,0,2.24]){
+      wall(u-.98,u+.98,71.3,72.36,'#716f6c',-.12);
+      for(const sign of [-1,1])relief(u+sign*.39,71.75,-.075,.43,.25);
+      relief(u,72.07,-.05,.255,.145);
+    }
+    for(let j=-3;j<=3;j+=2)at(j*1.12,71.8,-.05,.26,1.18,.3,light);
     for(let j=-10;j<=10;j++)at(j*.46,70.22,.15,.22,.26,.26,light);
   }
   clocks(parent,faces);
@@ -194,7 +219,12 @@ export function campanile(b,{parent,ground,offset,store,stoneFace,box,quad}){
       const p=k*Math.PI*.5,q=p+Math.PI*.5;
       stoneFace(tip(p,75.4,.27),tip(q,75.4,.27),tip(q,72.76,.65),tip(p,72.76,.65),granite);
     }
-    box(...point(a,75.56,r),.43,.39,.43,yaw,patina);
+    box(...point(a,75.56,r),.46,.36,.46,yaw,patina);
+    for(let k=0;k<4;k++){
+      const t=k*Math.PI*.5;
+      quad(tip(t,75.73,.24),tip(t+Math.PI*.5,75.73,.24),
+           tip(t+Math.PI*.5,76.24,.045),tip(t,76.24,.045),'#527971');
+    }
     collision(a,r,.6,.6,72.43,75.75);
   }
   // Bronze carillon hung from crossbeams. Shared static faces, no point
@@ -226,7 +256,12 @@ export function campanile(b,{parent,ground,offset,store,stoneFace,box,quad}){
         i%2?marble:'#b7bdb7');
     }
   }
-  for(const [h,edge,t,col] of [[90,.81,.29,marble],[90.36,.68,.43,light],[91.15,.53,1.18,patina],
+  // Dark recesses between the green ribs of the small bronze lantern.
+  for(const i of [-1,1])for(const j of [-1,1]){
+    box(...point(i*.49,91.27,j*.49),.13,1.48,.13,yaw,'#618577');
+    box(...point(i*.49,92.19,j*.49),.075,.61,.075,yaw,patina);
+  }
+  for(const [h,edge,t,col] of [[90,.81,.29,marble],[90.36,.68,.43,light],[91.15,.42,1.18,'#293d40'],
     [91.88,.69,.28,'#617e73'],[92.12,.44,.26,patina],[(tip+92.25)/2,.059,tip-92.25,bronze]]){
     box(...point(0,h,0),edge*2,t,edge*2,yaw,col);
   }

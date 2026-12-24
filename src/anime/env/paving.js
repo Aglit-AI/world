@@ -11,7 +11,7 @@ const S = 512, TILE = 3.6;                         // one tile of the pattern is
 function stones() {
   let s = 4242; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
   const N = 15, P = []; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) P.push({ x: (i + 0.5 + (r() - 0.5) * 0.78 + (j % 2) * 0.35) / N, y: (j + 0.5 + (r() - 0.5) * 0.7) / N, t: r(), k: r(), a: r() });
-  const COL = [[216, 190, 162], [222, 205, 181], [195, 184, 183], [230, 211, 175], [214, 183, 165], [174, 174, 185], [211, 199, 187]], J = [151, 135, 139], d = new Uint8Array(S * S * 4);
+  const COL = [[219, 151, 108], [241, 209, 161], [154, 161, 183], [235, 189, 120], [200, 131, 105], [112, 140, 159], [226, 197, 170]], J = [119, 102, 113], d = new Uint8Array(S * S * 4);
   const wrap = (v) => v - Math.round(v);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const wob = Math.sin(y * 0.11 + Math.sin(x * 0.05) * 2) * 0.0016, u = x / S + wob, v = y / S + Math.sin(x * 0.0981747704 * 1) * 0.0014, ci = Math.floor(u * N), cj = Math.floor(v * N); let d1 = 9, d2 = 9, q = null, qx = 0, qy = 0, q2x = 0, q2y = 0;

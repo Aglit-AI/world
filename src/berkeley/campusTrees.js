@@ -35,7 +35,7 @@ export function campusTrees(data,kit,rand,ground,inside){
       const dx=x-a,dz=z-c,d=dx*nx+dz*nz;
       return d>0&&d<24&&Math.abs(dx*nz-dz*nx)<Math.min(4,1.5+h*.12);
     }))continue;
-    const tree=fitTree(x,z,h,n,fits);
+    const tree=!data.onSteps?.(x,z)&&fitTree(x,z,h,n,fits);
     const tone=rand()<.04?'#ffa0c0':['#68bb53','#abce4d','#47ae79','#97c53e'][Math.floor(rand()*4)];
     const yaw=rand()*6.28;
     if(tree){
@@ -45,7 +45,7 @@ export function campusTrees(data,kit,rand,ground,inside){
     }
     for(let j=0;j<3;j++){
       const a=rand()*6.28,r=rand()*3+1,u=x+Math.cos(a)*r,v=z+Math.sin(a)*r;
-      if(inside(u,v)>-1.25)continue;
+      if(inside(u,v)>-1.25||data.onSteps?.(u,v))continue;
       const size=.55+rand()*.68;
       if(!tree||!fits(u,v,crownRadius.bush*size+.6))continue;
       kit.put(j===0?'bush_flowers':'bush',u,ground(u,v)-.13,v,a,size,size,size,'#85c34d');
