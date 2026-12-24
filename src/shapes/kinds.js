@@ -9,6 +9,7 @@
 //   voice                 the sound of each motion, of its steps and of its jump (sound.js), pitch
 // Speed, stamina, reach and damage are never in here: they stay the active hero's, so no creature is stronger than another.
 // =============================================================================
+import { affinity } from './elements.js';
 import { ENEMIES } from '../data.js';
 import { KINDS as HEIGHTS, KIND_IDS } from '../monsters/heights/kinds.js';
 import { VILLAGERS, HUNT_FORMS } from './ids.js';
@@ -44,6 +45,8 @@ function enemy(id, def) {
 }
 const oddity = limbed(() => import('./oddities.js'));
 export const KINDS = [
+  { ...villager('rileyna', 'Rileyna'), line: 'Moonblade · Human hero', tall: 1.71,
+    accent: '#ffdc81', load: () => import('./rileyna.js') },
   monster('sahur','Tung Tung Tung Sahur','Wooden night watch · South of Dwampville',
     { boss:true, meme:true, scale:0.3, tall:1.82, r:0.42, cam:0.65, gait:'strut', accent:'#ed9950' },
     ['butt','stamp','spin','kick'],'stamp','charge','honk',0.72),
@@ -54,6 +57,8 @@ export const KINDS = [
     { boss:true, scale:0.19, tall:1.92, r:0.48, cam:0.72, gait:'heavy', accent:'#5ccfff' },
     ['butt','stamp','spin','kick'],'stamp','charge','bellow',0.7),
   ...[
+    ['alx','Alx','Shaggy snow yeti · Northwest of Nightwatch','#bbefff','heavy'],
+    ['elon2x','El-On-2x','Giant robot · East of Shellbridge','#ffd37a','heavy'],
     ['basaltgolem','Basalt Golem','Molten stone','#ffad57','heavy'],
     ['pyredrake','Pyredrake','Fire dragon','#ff6941','trot'],
     ['rimewing','Rimewing','Ice dragon · Q stops time for 2.5s','#74eeff','trot'],
@@ -103,6 +108,9 @@ export const KINDS = [
   animal('shivmel', 'Shivmel', 'Winged desert camel', 1.05, 1.8, { species: 'camadillo', r: 0.55, cam: 0.6, accent: '#cea0ff' },
     ['butt', 'kick', 'stamp'], 'stamp', 'charge', 'grunt', 0.9),
   animal('kellers', 'Kellers', 'Peach cloud bunny', 2, 1.3, { species: 'jackadune', r: 0.42, accent: '#ffa6af' }, ['kick', 'tail', 'butt'], 'tail', 'charge', 'chirp', 1.5),
+  limbed(() => import('./nutshrimp.js'))('alexjen', 'Alexjen', 'Nut Shrimp · Acorn cap and a snapping fan tail',
+    { scale: 1, tall: 1.5, r: 0.45, cam: 0.32, accent: '#ff9079', feel: { turn: 1, hop: true } },
+    ['butt', 'peck', 'tail', 'spin'], 'tail', 'charge', 'chirp', 1.22),
   animal('somfong', 'Somfong', 'Sunset owl seal', 1.7, 1.2, { species: 'hushfin', r: 0.5, accent: '#ffb075' }, ['flap', 'butt', 'spin'], 'spin', 'charge', 'croak', 1.1),
   animal('shijade', 'Shijade', 'Jade moth fox', 1.65, 1.3, { species: 'mothkit', r: 0.42, accent: '#70e5b4' }, ['flap', 'chomp', 'spin'], 'spin', 'flap', 'chirp', 1.7),
   animal('angus', 'Angus the Apple Cow', 'The apple cow of Dwampville.', 1.32, 1.62, { r: 0.54, cam: 0.35 },
@@ -172,5 +180,5 @@ export const KINDS = [
     ...boss('enemy_' + id, name, scale, tall), enemy: true, ref: id, load: () => import('./hunt.js'),
     moves: { normal: ['snap', 'swipe', 'kick', 'slam'], charged: 'spin', skill: 'charge', ult: 'roar', plunge: 'stomp' },
   })),
-];
+].map(k => ({ ...k, line: affinity(k.id).name + ' · ' + k.line }));
 export const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k]));

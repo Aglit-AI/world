@@ -1,10 +1,11 @@
 // The village window: what is being built and what it still needs, what stands and who helped, what could come next, and for the founder who may
 // change things. Without a village it lists all of them and founds a new one. All names go in as text, never as markup.
 import { G, itemCount, on } from '../core.js';
+import { mayBuild, mayDestroy } from '../net/editors.js';
 import { ITEMS } from '../data.js';
 import { sourceOf } from '../gearsource.js';
 import { dress, el, button, shield } from '../creator/look.js';
-import { FOUND, KINDS, MAY, PROJECTS, TOTAL, VIL, done, mendCost, missing, share } from './rules.js';
+import { FOUND, KINDS, PROJECTS, TOTAL, VIL, done, mendCost, missing, share } from './rules.js';
 import * as place from './place.js';
 
 const CSS = `
@@ -26,6 +27,7 @@ const CSS = `
 let root = null, head = null, sub = null, body = null, api = null, at = null, focus = 0, page = 'all', spot = null, sure = false, due = false;
 
 export function init(c, a) {
+  on('channel:permissions', refresh);
   api = a; dress(); const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   root = el('div', 'ow ow-panel'); root.id = 'vil-panel'; root.hidden = true; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Village');
   const top = el('header'); head = el('h2'); const x = button('', close, { cls: 'plain', ic: 'close', title: 'Close' }); top.append(head, x); sub = el('div', 'sub'); body = el('div', 'body'); root.append(top, sub, body); shield(root); root.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); }); document.body.append(root);
@@ -55,7 +57,7 @@ function draw() {
 }
 function drawAll() {
   const l = api.all(), why = api.closed(), own = l.find((v) => v.me); head.textContent = 'Villages'; sub.textContent = why || (l.length ? l.length + (l.length > 1 ? ' villages' : ' village') + ' in this world' : 'Nobody has founded one yet.'); if (why) return;
-  if (!own) { const s = el('section'), t = el('div', 'top'), a = el('span'); a.append(el('b', '', 'Found a village')); a.append(el('p', '', 'A banner takes ' + words(FOUND) + '.')); t.append(a, off(button('Choose a place', () => api.found(), { cls: 'gold' }), !api.canFound())); s.append(t, el('p', '', 'Any free land, away from Dwampville, monster camps and other villages.')); body.append(s); }
+  if (!own && mayBuild()) { const s = el('section'), t = el('div', 'top'), a = el('span'); a.append(el('b', '', 'Found a village')); a.append(el('p', '', 'A banner takes ' + words(FOUND) + '.')); t.append(a, off(button('Choose a place', () => api.found(), { cls: 'gold' }), !api.canFound())); s.append(t, el('p', '', 'Any free land, away from Dwampville, monster camps and other villages.')); body.append(s); }
   const p = G.player.pos; for (const v of l.map((q) => [Math.hypot(q.x - p.x, q.z - p.z), q]).sort((a, b) => (b[1].me - a[1].me) || a[0] - b[0]).map((q) => q[1])) { const s = el('section'), t = el('div', 'top'), a = el('span'); a.append(el('b', '', v.n), el('p', '', (v.me ? 'Yours' : v.by ? 'Founded by ' + v.by : 'Open to everyone') + ' · ' + done(v).length + ' of ' + TOTAL + ' finished')); t.append(a, button('Look', () => open(v.i)), button('Go', () => api.visit(v))); s.append(t); body.append(s); }
 }
 function drawOne(v) {
@@ -65,26 +67,24 @@ function drawOne(v) {
   if (todo.length) body.append(el('h3', '', 'Being built'));
   for (const b of todo) {
     const p = PROJECTS[b.k], s = el('section', b.n === focus ? 'on' : ''), t = el('div', 'top'), a = el('span'); a.append(el('b', '', p.name), el('p', '', p.use)); t.append(a);
-    if (v.me || (v.ok && !b.by.length)) t.append(button('Remove', () => api.ask({ a: 'drop', i: v.i, n: b.n }), { cls: 'plain', title: 'Remove this project' })); s.append(t);
+    if (mayDestroy()) t.append(off(button(sure === b.n ? 'Really?' : 'Remove', () => {
+      if (sure !== b.n) { sure = b.n; due = true; return; }
+      sure = false; api.ask({ a:'drop',i:v.i,n:b.n });
+    }, { cls:'plain',title:'Remove this project' }), !(near || by(b)))); s.append(t);
     const bar = el('div', 'bar'), fill = el('i'); fill.style.width = Math.round(share(b) * 100) + '%'; bar.append(fill); s.append(bar);
-    for (const [id, left] of missing(b)) { const have = itemCount(id), n = p.need.find((q) => q[0] === id)[1], r = el('div', 'need'), w = el('span', '', ITEMS[id].name); w.append(el('small', '', have ? 'You have ' + have : sourceOf(id) || 'You have none')); r.append(w, el('em', '', n - left + ' / ' + n), off(button('Give', () => api.give(v, b, id, left)), !have || !(near || by(b)))); s.append(r); }
+    for (const [id, left] of missing(b)) { const have = itemCount(id), n = p.need.find((q) => q[0] === id)[1], r = el('div', 'need'), w = el('span', '', ITEMS[id].name); w.append(el('small', '', have ? 'You have ' + have : sourceOf(id) || 'You have none')); r.append(w, el('em', '', n - left + ' / ' + n), off(button('Give', () => api.give(v, b, id, left)), !mayBuild() || !have || !(near || by(b)))); s.append(r); }
     const h = helpers(b); if (h) s.append(el('p', '', h)); body.append(s);
   }
   const next = KINDS.filter((k) => v.b.filter((b) => b.k === k).length < PROJECTS[k].max);
-  if (v.ok && next.length) {
+  if (mayBuild() && next.length) {
     body.append(el('h3', '', 'Build next')); const full = todo.length >= VIL.OPEN; if (full) body.append(el('p', '', 'Finish a project first: ' + VIL.OPEN + ' wait for materials.'));
     for (const k of next) { const p = PROJECTS[k], s = el('section'), t = el('div', 'top'), a = el('span'); a.append(el('b', '', p.name), el('p', '', p.use), el('p', '', words(p.need))); t.append(a, off(button(p.auto ? 'Start' : 'Place', () => api.build(v, k)), full || !(near || (p.shore && Math.hypot(G.player.pos.x - v.x, G.player.pos.z - v.z) <= VIL.SHORE + 10)))); s.append(t); body.append(s); }
-  } else if (next.length) body.append(el('p', '', 'The founder decides what is built next. Everyone may give materials.'));
+  } else if (next.length) body.append(el('p', '', 'Only channel editors can change this village.'));
   if (stand.length) body.append(el('h3', '', 'Finished'));
-  for (const b of stand) { const p = PROJECTS[b.k], s = el('section'), t = el('div', 'top'), a = el('span'); a.append(el('b', '', p.name), el('p', b.hurt ? 'hurt' : '', b.hurt ? 'Damaged. Mending takes ' + words([mendCost(b.k)]) + '.' : p.use)); const h = helpers(b); if (h) a.append(el('p', '', h)); t.append(a); if (b.hurt) t.append(off(button('Mend', () => api.mend(v, b)), !(near || by(b)))); if (v.me) t.append(button(sure === b.n ? 'Really?' : 'Remove', () => { if (sure !== b.n) { sure = b.n; due = true; return; } sure = false; api.ask({ a: 'drop', i: v.i, n: b.n }); }, { cls: 'plain' })); s.append(t); body.append(s); }
-  if (v.me) drawFounder(v);
+  for (const b of stand) { const p = PROJECTS[b.k], s = el('section'), t = el('div', 'top'), a = el('span'); a.append(el('b', '', p.name), el('p', b.hurt ? 'hurt' : '', b.hurt ? 'Damaged. Mending takes ' + words([mendCost(b.k)]) + '.' : p.use)); const h = helpers(b); if (h) a.append(el('p', '', h)); t.append(a); if (b.hurt && mayBuild()) t.append(off(button('Mend', () => api.mend(v, b)), !(near || by(b)))); if (mayDestroy() && (near || by(b))) t.append(button(sure === b.n ? 'Really?' : 'Remove', () => { if (sure !== b.n) { sure = b.n; due = true; return; } sure = false; api.ask({ a: 'drop', i: v.i, n: b.n }); }, { cls: 'plain' })); s.append(t); body.append(s); }
+  if (v.me && mayBuild()) drawFounder(v);
 }
 function drawFounder(v) {
-  body.append(el('h3', '', 'Who may build here')); const r = el('div', 'row'); for (const k in MAY) { const b = button(MAY[k], () => api.ask({ a: 'rule', i: v.i, v: k })); b.setAttribute('aria-pressed', String(v.may === k)); r.append(b); } body.append(r);
-  if (v.may === 'chosen') {
-    const l = v.trust || []; l.forEach((n, j) => { const s = el('div', 'top'); s.append(el('span', '', n), button('Remove', () => api.ask({ a: 'trust', i: v.i, j }), { cls: 'plain' })); body.append(s); });
-    const n = G.sys.net, others = n && n.live ? [...n.heroes.all()].filter((f) => !f.idle && !l.includes(f.name)) : []; if (l.length < VIL.CHOSEN && others.length) { const q = el('div', 'row'); for (const f of others.slice(0, 12)) q.append(button('Add ' + f.name, () => api.ask({ a: 'trust', i: v.i, p: f.slot }))); body.append(q); } else if (!l.length) body.append(el('p', '', 'People who play here now appear here, to be chosen.'));
-  }
   body.append(el('h3', '', 'Name'), field(v.n, 'Rename', (t) => { if (t !== v.n) api.ask({ a: 'name', i: v.i, n: t }); }));
-  body.append(el('h3', '', 'Step down'), el('p', '', 'What others helped to build stays and passes to somebody you chose, or to everyone.'), button(sure === 'leave' ? 'Yes, step down' : 'Step down', () => { if (sure !== 'leave') { sure = 'leave'; due = true; return; } sure = false; api.ask({ a: 'leave', i: v.i }); }));
+  if (mayDestroy()) body.append(el('h3', '', 'Step down'), el('p', '', 'Projects with contributions stay open to the channel.'), button(sure === 'leave' ? 'Yes, step down' : 'Step down', () => { if (sure !== 'leave') { sure = 'leave'; due = true; return; } sure = false; api.ask({ a: 'leave', i: v.i }); }));
 }

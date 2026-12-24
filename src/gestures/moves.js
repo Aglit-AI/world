@@ -136,7 +136,12 @@ const sitLow = 0.155;
 const GESTURES = {
   wave: { name: 'Wave', in: 0.28, out: 0.32, dur: 2.5, walk: true,
     body(c) { c.bend('head', -0.02, 0.05, 0.09); c.bend('chest', 0, 0, -0.03); c.F.happy = 0.8; },
-    hands(c) { const s = sin(c.t * 9.5) * 0.34; c.hand('R', c.at('chest', -0.27 + 0.05 * sin(s), 0.21, 0.13), [sin(s) - 0.12, cos(s), 0.06], [0.1, 0, 1], 0.06); } },
+    hands(c) {
+      const swing = sin(c.t * 7.4) * 0.28;
+      const wrist = sin(c.t * 7.4 - 0.38) * 0.37;
+      c.hand('R', c.at('chest', -0.34 + 0.16 * sin(swing), 0.22 - 0.16 * (1-cos(swing)), 0.18),
+        [sin(wrist), cos(wrist), 0.02], [0.04, 0, 1], 0.04);
+    } },
   bow: { name: 'Bow', in: 0.3, out: 0.3, dur: 2.3,
     body(c) { const k = hump(c.t, 0.2, 0.75, 1.45, 2.1); c.bend('hips', 0.3 * k, 0, 0); c.bend('spine', 0.3 * k, 0, 0); c.bend('neck', 0.12 * k, 0, 0); c.bend('head', 0.12 * k, 0, 0); c.bendLegs(-0.3 * k); c.F.blink = 0.9 * k; c.F.relaxed = 0.5; },
     hands(c) { c.hand('R', c.at('chest', 0.025, -0.1, 0.145), [0.88, 0.45, -0.05], [0, 0, -1], 0.12); c.hand('L', c.at('chest', 0.21, -0.36, -0.03), [-0.05, -1, -0.1], [-1, 0, 0], 0.2); } },

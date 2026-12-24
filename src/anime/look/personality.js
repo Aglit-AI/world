@@ -188,7 +188,7 @@ const FALLBACK = HEROES.sorrel;
 // emotes: shared shapes, each hero's tempo
 const TEMPO = { sorrel: 1.25, niv: 0.8, tock: 1.1, maren: 0.7 };
 const EMO = {
-  wave: { dur: 2.4, fn: (O, t, w, sk, f) => { arm(O, false, 0.55 + Math.sin(t * 9 * sk.pp.tempo) * 0.25, 0.9, 0.25, 35, w); add(O, HEAD, 0, -0.08 * w, 0.06 * w); f.happy = 0.8; } },
+  wave: { dur: 2.4, fn: (O, t, w, sk, f) => { arm(O, false, 0.72 + Math.sin(t * 7.4 * sk.pp.tempo) * 0.12, 0.85, 0.18, 45, w); add(O, HEAD, 0, -0.08 * w, 0.06 * w); f.happy = 0.8; } },
   laugh: { dur: 2.4, fn: (O, t, w, sk, f) => { const sh = Math.sin(t * 26) * 0.035; add(O, SPINE, -0.08 * w, 0, 0); add(O, CHEST, sh * w, 0, 0); add(O, HEAD, (-0.22 + sh * 2) * w, 0, 0); arm(O, true, 0.1, -0.5, 0.7, 95, w * 0.8); arm(O, false, 0.1, -0.5, 0.7, 95, w * 0.8); f.happy = 1; f.aa = 0.35 + Math.abs(Math.sin(t * 13)) * 0.3; } },
   dance: { dur: 1e9, fn: (O, t, w, sk, f) => { const k = sk.pp.tempo, a = Math.sin(t * 5.5 * k), b = Math.sin(t * 11 * k); add(O, HIPS, 0, a * 0.2 * w, b * 0.06 * w); add(O, SPINE, 0, -a * 0.12 * w, -b * 0.05 * w); add(O, HEAD, 0, 0, b * 0.12 * w); arm(O, true, 0.5, 0.5 + 0.5 * a, 0.3, 50, w); arm(O, false, 0.5, 0.5 - 0.5 * a, 0.3, 50, w); f.happy = 0.9; } },
   sit: { dur: 1e9, fn: (O, t, w, sk, f) => {

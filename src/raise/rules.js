@@ -12,7 +12,8 @@
 // =============================================================================
 import { heightAt, inWorld, reservedZones, HOME_LOT } from '../core.js';
 import { box } from '../climb/solids.js';
-import { inArea, keptBy } from '../build/area.js';
+import { WORLD_BOX } from '../earth/lands.js';
+import { inArea, keptBy, inTown } from '../build/area.js';
 import { YARDS, inYard } from '../hours/yards.js';
 import { YARD_AT } from '../invent/yard.js';
 import { SITE } from '../kevins/rules.js';
@@ -42,7 +43,7 @@ export const DIR = [[0, 1], [1, 0], [0, -1], [-1, 0]];  // the way r points, as 
 const whole = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 /** A piece from outside, or null: only known numbers. */
 export function cleanPiece(m) {
-  if (!m || !whole(m.k, 0, 3) || !whole(m.i, -1024, 1024) || !whole(m.j, -1024, 1024) || !whole(m.y, -80, 1600) || !whole(m.r, 0, 3) || !whole(m.m, 0, MATS.length - 1)) return null;
+  if (!m || !whole(m.k, 0, 3) || !whole(m.i, Math.floor(WORLD_BOX.x0/S), Math.floor(WORLD_BOX.x1/S)) || !whole(m.j, Math.floor(WORLD_BOX.z0/S), Math.floor(WORLD_BOX.z1/S)) || !whole(m.y, -80, 1600) || !whole(m.r, 0, 3) || !whole(m.m, 0, MATS.length - 1)) return null;
   const r = m.k === FLOOR ? 0 : m.k === RAMP ? m.r : m.r & 1;
   return { id: 0, k: m.k, i: m.i, j: m.j, y: m.y, r, m: m.m, o: -1, cut: 0, fl: 0, hurt: 0, at: 0 };
 }
@@ -118,7 +119,7 @@ export const atLot = (x, z, pad = 0) => x > HOME_LOT.x0 - pad && x < HOME_LOT.x1
 const shut = new Map(), DOOR = [-244, 130];
 /** May nobody build at this spot? Squares, lanes, houses, quest places, camps, yards. The homestead is asked for elsewhere. */
 export function keptAt(x, z) {
-  if (!inWorld(x, z, 6)) return true;
+  if (!inWorld(x, z, 6) || inTown(x,z)) return true;
   if (inArea(x, z) && keptBy(x, z)) return true;
   for (const q of reservedZones()) if (q.id !== 'village' && Math.hypot(x - q.x, z - q.z) <= q.r) return true;
   return YARDS.some((Y) => inYard(Y, x, z)) || Math.hypot(x - YARD_AT.x, z - YARD_AT.z) < 7 || Math.hypot(x - SITE.x, z - SITE.z) < 9 || Math.hypot(x - DOOR[0], z - DOOR[1]) < 16;

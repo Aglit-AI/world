@@ -67,10 +67,20 @@ export const emptySlice = () => ({ v: VERSION, rev: 0, h: '', c: '', wild: '', h
 
 // =============================================================================
 /** natural(x, z) in lot metres (0..60, 0..72) gives the untouched ground. itemOf(type) answers for the player's own designs (type >= OWN): { r, wet, fixed } or null = a small crate. */
-export function createPlot(natural, { itemOf = null, wild: grow = true, keep = null } = {}) {   // keep(i, j, edge) -> 0 free, 1 edge, 3 kept: the start area (BUILD.md) decides its own edges and fixed ground; it replaces the gate
+export function createPlot(natural, { itemOf = null, wild: grow = true, keep = null, elevated = false } = {}) {   // keep(i, j, edge) -> 0 free, 1 edge, 3 kept: the start area (BUILD.md) decides its own edges and fixed ground; it replaces the gate
   const CRATE = { r: 0.4, wet: false }, entryOf = (n) => (Number.isInteger(n) && n >= OWN ? (itemOf && itemOf(n)) || CRATE : itemByType(n));
   const base = new Float64Array(NV), lo = new Uint8Array(NV), hi = new Uint8Array(NV);
-  for (let j = 0; j < VZ; j++) for (let i = 0; i < VX; i++) { const k = j * VX + i, h = natural(i, j); base[k] = h; lo[k] = clamp(Math.ceil((h - DIG) * 4 - 1e-6), 0, 254); hi[k] = clamp(Math.floor((h + RAISE) * 4 + 1e-6), 0, 254); }
+  // One byte per vertex on disk and on the wire. Distant high terrain
+  // stores a quarter-metre offset from a deterministic local datum. Equal
+  // world coordinates use the same datum across adjacent plot boundaries.
+  const datum = new Int16Array(NV);
+  for (let j = 0; j < VZ; j++) for (let i = 0; i < VX; i++) {
+    const k = j * VX + i, h = natural(i,j);
+    base[k] = h;
+    if (elevated && h + RAISE > 63.5) datum[k] = Math.floor(h * 4) - 64;
+    lo[k] = clamp(Math.ceil((h-DIG)*4-1e-6)-datum[k],0,254);
+    hi[k] = clamp(Math.floor((h+RAISE)*4+1e-6)-datum[k],0,254);
+  }
 
   // stored
   const mod = new Uint8Array(NV).fill(UNTOUCHED), cell = new Uint8Array(NC), wildBits = new Uint8Array(WILD_MAX / 8);
@@ -93,7 +103,7 @@ export function createPlot(natural, { itemOf = null, wild: grow = true, keep = n
     for (let j = 0; j < VZ; j++) for (let i = 0; i < VX; i++) { const e = i === 0 || j === 0 || i === W || j === D; lock[vert(i, j)] = keep ? keep(i, j, e) : e ? 1 : Math.hypot(i - GATE.x, j - GATE.z) <= GATE.r ? 3 : 0; }
     for (const h of houses) { const e = houseHalf(h); for (let j = Math.max(0, h.z - e.hz - 1); j <= Math.min(D, h.z + e.hz + 1); j++) for (let i = Math.max(0, h.x - e.hx - 1); i <= Math.min(W, h.x + e.hx + 1); i++) lock[vert(i, j)] ||= 2; }
   }
-  const heights = () => { for (let k = 0; k < NV; k++) H[k] = mod[k] === UNTOUCHED ? base[k] : mod[k] * STEP; };
+  const heights = () => { for (let k = 0; k < NV; k++) H[k] = mod[k] === UNTOUCHED ? base[k] : (mod[k] + datum[k]) * STEP; };
   function solve() {
     heights(); relock(); E.set(H); wet.fill(0); let n = 0;
     const isW = (i, j) => i >= 0 && j >= 0 && i < W && j < D && (cell[j * W + i] & WATER) !== 0;
@@ -137,8 +147,8 @@ export function createPlot(natural, { itemOf = null, wild: grow = true, keep = n
   /** Set one vertex to height h (metres). */
   function put(k, h) {
     if (lock[k]) { why ||= lock[k] === 1 ? 'edge' : lock[k] === 2 ? 'house' : 'gate'; return false; }
-    let v = Math.round(h * 4); if (v < lo[k]) { why ||= 'deep'; v = lo[k]; } else if (v > hi[k]) { why ||= 'high'; v = hi[k]; }
-    if (v === mod[k]) return false; mod[k] = v; H[k] = v * STEP; return true;
+    let v = Math.round(h * 4) - datum[k]; if (v < lo[k]) { why ||= 'deep'; v = lo[k]; } else if (v > hi[k]) { why ||= 'high'; v = hi[k]; }
+    if (v === mod[k]) return false; mod[k] = v; H[k] = (v + datum[k]) * STEP; return true;
   }
   function verts(x, z, r, fn) { for (let j = Math.max(0, Math.ceil(z - r)); j <= Math.min(D, Math.floor(z + r)); j++) for (let i = Math.max(0, Math.ceil(x - r)); i <= Math.min(W, Math.floor(x + r)); i++) { const d = Math.hypot(i - x, j - z); if (d <= r) fn(vert(i, j), d, i, j); } }
   function cells(x, z, r, fn) { for (let j = Math.max(0, Math.floor(z - r)); j <= Math.min(D - 1, Math.floor(z + r)); j++) for (let i = Math.max(0, Math.floor(x - r)); i <= Math.min(W - 1, Math.floor(x + r)); i++) if (Math.hypot(i + 0.5 - x, j + 0.5 - z) <= r) fn(j * W + i, i, j); }
@@ -167,7 +177,7 @@ export function createPlot(natural, { itemOf = null, wild: grow = true, keep = n
     /** h = level of the whole pond, fixed by the first press of a stroke; missing: the lowest ground under the brush. */
     pool(o) {
       const list = []; cells(o.x, o.z, R(o.r), (c, i, j) => { if (canWet(i, j)) list.push([c, vert(i, j)]); }); let h = +o.h; if (!fin(h)) { h = 1e9; for (const [, k] of list) h = Math.min(h, H[k], H[k + 1], H[k + VX], H[k + VX + 1]); } h = Math.floor(h * 2 + 1e-6) / 2;
-      for (const [c, k] of list) { const v = [k, k + 1, k + VX, k + VX + 1]; if (v.some((q) => !deepOk(q, h) || h * 4 > hi[q] || lock[q])) { why ||= 'rises'; continue; } for (const q of v) put(q, h); cell[c] = WATER; }
+      for (const [c, k] of list) { const v = [k, k + 1, k + VX, k + VX + 1]; if (v.some((q) => !deepOk(q, h) || h * 4 > hi[q] + datum[q] || lock[q])) { why ||= 'rises'; continue; } for (const q of v) put(q, h); cell[c] = WATER; }
     },
     brook(o) {
       let p = cleanPts(o.pts); if (p.length < 2) return 'short'; p = resample(p); if (p.length < 6) return 'short'; if (tri(H, ...p[p.length - 1]) > tri(H, ...p[0]) + 1e-6) p.reverse();

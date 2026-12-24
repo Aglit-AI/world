@@ -186,7 +186,7 @@ function swing(M, dt) {
   const m = M.k.moves[M.mv]; if (!m) { phase(M, 'chase'); return; }
   if (M.ph === 'windup') {
     if (m.over) { const q = min(1, M.t / (m.windup * 0.75)), s = q * q * (3 - 2 * q); M.x = M.sx + (M.tx - M.sx) * s; M.z = M.sz + (M.tz - M.sz) * s; }
-    if (M.t >= m.windup) { const st = M.e.stateT, at = M.e._atk; phase(M, 'active'); if (late(m)) { M.e.state = 'windup'; M.e.stateT = st; M.e._atk = at; } else if (!m.rush) strike(M); M.struck = false; if (m.rush && m.shape === 'line') cry(M.k.id, 'blow', M.x, M.z); }
+    if (M.t >= m.windup) { const st = M.e.stateT, at = M.e._atk; phase(M, 'active'); G.player.climb?.strike?.(M.e); if (late(m)) { M.e.state = 'windup'; M.e.stateT = st; M.e._atk = at; } else if (!m.rush) strike(M); M.struck = false; if (m.rush && m.shape === 'line') cry(M.k.id, 'blow', M.x, M.z); }
   } else if (M.ph === 'active') {
     const q = min(1, M.t / m.active);
     if (m.rush) {

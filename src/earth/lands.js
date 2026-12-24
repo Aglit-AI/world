@@ -80,7 +80,7 @@ PLACES.push(...TRAILS.map(t => t.end));
 export const PLACE = Object.fromEntries(PLACES.map((p) => [p.id, p]));
 export const PADS = [
   // Giant courts beyond the port roads. Blend into the sampled local elevation.
-  ...[[-4580,-2400,15],[5120,-2350,11],[4960,140,5],[1580,1960,19]]
+  ...[[-936,-2944,15],[4588,-472,10],[-4580,-2400,15],[5120,-2350,11],[4960,140,5],[1580,1960,19]]
     .map(([x,z,h])=>({x,z,h,r:36,fall:20})),
   ...TRAILS.map(({end,h}) => ({ x:end.x, z:end.z, r:15, fall:13, h })),
   ...SHORES.map(({ x, z }) => ({ x, z, r: 23, fall: 15, h: 11 })),

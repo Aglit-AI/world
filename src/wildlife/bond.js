@@ -108,6 +108,7 @@ export function charge(a, dt, t) {
   else if (m.ph === 'wind') {
     _go.yaw = m.yaw;
     if (m.t >= WIND) {
+      G.player.climb?.strike?.(a.e);
       m.ph = 'rest'; m.t = 0; a.lunge = 1;
       if (m.slot === me() && G.sys.combat) G.sys.combat.enemyAttack(a.e, { type: 'arc', x: a.x, z: a.z, yaw: m.yaw, range: near + 1, arc: 1.5 }, { dmg: 1, element: 'none', knock: 4, heavy: false, kind: 'melee' });
     }

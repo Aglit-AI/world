@@ -39,7 +39,7 @@ export function limbed(kind, scene, rig) {
         case 'air': T.pit = clamp(-st.vy * 0.035, -0.4, 0.4); T.front = st.vy > 0 ? -0.8 : 0.5; T.back = st.vy > 0 ? 0.9 : -0.3; T.tail = clamp(-st.vy * 0.04, -0.4, 0.5); T.sq = clamp(Math.abs(st.vy) * 0.012, 0, 0.14); flap = 1; break;
         case 'plunge': T.pit = 0.55; T.sq = 0.16; T.front = -1; T.back = 0.8; T.head = 0.4; T.jaw = 0.4; flap = 0.2; break;
         case 'glide': T.pit = 0.1; T.front = -1.25; T.back = 1.25; T.sq = -0.16; T.tail = 0.3; T.roll = Math.sin(t * 2.2) * 0.08; flap = 0.8; break;
-        case 'climb': wantLean = -1.15; T.head = -0.15; break;
+        case 'climb': wantLean = -0.52; T.head = -0.15; T.front = -0.72; T.back = 0.44; break;
         case 'swim': T.head = -0.22; T.y = Math.sin(t * 2.1) * 0.04; T.pit = -0.06; break;
         case 'dash': T.pit = 0.14; T.front = -1; T.back = 1; T.head = 0.2; T.crouch = 1; T.ear = 1; q = 20; break;
         case 'hitstun': T.roll = Math.sin(t * 26) * 0.12; T.pit = -0.15; T.head = -0.3; T.jaw = 0.5; T.ear = 1; q = 18; break;
@@ -114,6 +114,7 @@ export function limbed(kind, scene, rig) {
       if (rig.head) { const h = rig.head; h.rotation.x += P.head - pit * 0.7 - lean * 0.35; h.rotation.y += P.look - P.twist * 0.55; h.rotation.z += P.tilt - roll * 0.6; h.position.z += P.reach + (gait === 'strut' ? Math.sin(stride * 2) * 0.06 * g : 0); }
       if (rig.neck) rig.neck.rotation.x += P.head * 0.6; if (rig.jaw) rig.jaw.rotation.x += Math.max(0, P.jaw) * 0.62 + (0.5 * smooth(9, 9.4, idle) * smooth(0.94, 1, Math.sin(t * 0.5)));
       if (rig.tail) { rig.tail.rotation.y += P.wag - P.look * 0.36; rig.tail.rotation.x -= P.tail + pit * 0.65; } for (const e of rig.ears || []) e.rotation.x -= P.ear * 0.6;
+      for (const wing of wings) wing.visible = st.state === 'glide' && st.y > st.ground + 0.04;
       bump += dt * lerp(3, 24, clamp(flap, 0, 1)); for (let i = 0; i < wings.length; i++) wings[i].rotation.z += (i ? -1 : 1) * (Math.sin(bump) * 0.75 * clamp(flap, 0, 1.2) + (flap > 0.5 ? 0.25 : 0));
 
       const deep = st.state === 'swim' ? 0.95 - kind.tall * (kind.float || 0.5) : 0, high = up ? st.y - st.ground : 0;

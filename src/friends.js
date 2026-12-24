@@ -22,7 +22,7 @@ export function friendsPanel(host) {
   const title = add(host, 'div');
   add(title, 'h4', 'Friends');
   button(title, 'Refresh', () => run('list'));
-  add(host, 'p', signed ? 'Find a saved player by name or full tag. Guest names last one session.' :
+  add(host, 'p', signed ? 'Find a saved player by name or full tag. Guest names are held for 24 hours and can renew.' :
     'Find players in this world. Your list lasts until refresh. Sign in to send requests and keep friends.');
   const bar = add(host, 'form');
   const input = add(bar, 'input');

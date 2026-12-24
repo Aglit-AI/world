@@ -1163,7 +1163,9 @@ function posePlunge(h, t, p) {
 function poseWave(h, t, p) {
   poseIdle(h, h.time, p);
   const e = smoothstep(0, 0.15, t) * (1 - smoothstep(0.85, 1, t));
-  p[ARX] = 0; p[ARZ] = lerp(0.13, 2.45 + Math.sin(t * TAU * 3) * 0.28, e); p[ER] = lerp(0.2, 0.45, e);
+  p[ARX] = lerp(p[ARX], 0.18, e);
+  p[ARZ] = lerp(p[ARZ], 2.22 + Math.sin(t * TAU * 2) * 0.13, e);
+  p[ER] = lerp(p[ER], 0.74 + Math.sin(t * TAU * 2 - 0.35) * 0.12, e);
   p[HRZ] = -0.08 * e; p[TRZ] = -0.04 * e;
 }
 
@@ -1450,9 +1452,11 @@ function brace(h, p, pose) {
 }
 
 function updateHumanoid(h, dt, move01) {
-  if (h.kite && (h.flap || h.anim === 'glide')) {
+  // A one-shot animation can outlive the movement state (especially a fall).
+  const flying = h === G.player.hum ? S.base === 'glide' && !P.grounded && !S.dead && !S.stunned && !P.ride : h.anim === 'glide';
+  if (h.flap || (h.kite && flying)) {
     h.flap ??= wings(h.root, 1.65, undefined, 0.73);
-    h.flap(dt, h.anim);
+    h.flap(dt, flying ? 'glide' : 'ground');
   }
   if (h === G.player.hum && h.parryPose) {
     const pose = h.parryPose, t = (performance.now() - pose.start) / 1000;
@@ -1594,7 +1598,11 @@ function questFlag(name) { return !!(G.quests && G.quests.flags && G.quests.flag
 function statusPower(id) { const s = G.partyFx.statuses[id]; return s && !(s.t <= 0) ? (s.power || 0) : 0; }
 function hasStatus(id) { const s = G.partyFx.statuses[id]; return !!s && !(s.t <= 0); }
 
-function setBase(b) { if (S.base !== b) { S.base = b; S.baseT = 0; } }
+function setBase(b) {
+  if (S.base === b) return;
+  if (S.base === 'glide') S.active?.flap?.(0, 'ground');
+  S.base = b; S.baseT = 0;
+}
 function refreshLabel() {
   const label = S.dead ? 'dead' : S.stunned ? 'hitstun' : S.base;
   if (label === P.state) return;
@@ -1867,7 +1875,7 @@ function stepFly(dt, act) {
   let ny = p.y + v.y * dt;
   p.x = nx; p.z = nz;
   if (ny <= floor) {
-    if (gh >= FLOAT_Y && v.y < -0.4 && slopeAt(nx, nz) <= C.MAX_WALK_SLOPE + STEEP_PAD) { land(gh, 0, false); return; }
+    if (gh >= FLOAT_Y && v.y <= 0 && !act.jumpHeld && slopeAt(nx, nz) <= C.MAX_WALK_SLOPE + STEEP_PAD) { land(gh, 0, false); return; }
     ny = floor; if (v.y < 0) v.y = 0;                                            // skim over water and up steep ground
   }
   p.y = ny;

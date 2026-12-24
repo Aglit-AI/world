@@ -195,6 +195,8 @@ export function attach(target, opts = {}) {
       if (!ours(req, !get)) { req.resume(); return json(res, 403, { error: 'Open the game from this server.' }); }
       if (get) { await engine.refresh?.(); const s = status(); if (s.live && String(req.url).endsWith('?near')) engine.warm(); return json(res, 200, { ...s, who: WHO, max: LIMITS.chars }); }
       if (req.method !== 'POST' || !['/voice/open', '/voice/say', '/voice/end', '/voice/look'].includes(at)) { req.resume(); return json(res, 404, { error: 'Not found.' }); }
+      const owner = opts.accountOf?.(req);
+      if (!owner) { req.resume(); return json(res,403,{error:'Sign in to Aglit for custom conversations.'}); }
       const b = await read(req);
       if (!b) { res.setHeader('Connection', 'close'); return json(res, 400, { error: 'Not a message.' }); }
       const who = playerOf(req), talk = typeof b.talk === 'string' ? talks.get(b.talk) : null, key = addrKey(who) || who;   // IPv6 counts per /64
@@ -206,7 +208,7 @@ export function attach(target, opts = {}) {
         const own = [...talks].filter(([, t]) => t.key === key && !t.busy); if (own.length >= LIMITS.talksEach) talks.delete(own[0][0]);      // its own oldest, before anybody else's
         sweep(); if (talks.size >= LIMITS.talks) return json(res, 503, { error: 'Too many conversations.' });
         const talkId = randomUUID();
-        talks.set(talkId, { who: id, name: nameOf(id), by: who, key, turns: [], at: Date.now(), busy: false, asked: false }); engine.warm();
+        talks.set(talkId, { owner, who: id, name: nameOf(id), by: who, key, turns: [], at: Date.now(), busy: false, asked: false }); engine.warm();
         return json(res, 200, { talk: talkId });
       }
       if (at === '/voice/look') {
@@ -218,7 +220,7 @@ export function attach(target, opts = {}) {
         if (tooMuch(key, !outright(b.hero, b.text).whole)) return json(res, 429, { error: 'Too much talk for now.' });      // a wish the wardrobe reads by itself asks the model for nothing
         return look(res, b, key);
       }
-      if (!talk || talk.by !== who) return json(res, 404, { error: 'That conversation is over.' });
+      if (!talk || talk.owner !== owner || talk.by !== who) return json(res, 404, { error: 'That conversation is over.' });
       if (at === '/voice/end') { talks.delete(b.talk); return json(res, 200, {}); }
       if (typeof b.text !== 'string' || !b.text.trim() || b.text.length > LIMITS.chars) return json(res, 413, { error: 'Between 1 and ' + LIMITS.chars + ' characters.' });
       if (HIDDEN.test(b.text)) return json(res, 400, { error: 'Plain text only.' });

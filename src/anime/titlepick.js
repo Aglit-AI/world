@@ -13,10 +13,10 @@ import { cleanName, nameProblem, NAME_MAX } from '../wardrobe/name.js';
 
 // Picker order only. Persisted forms and multiplayer use the original stable IDs.
 const featured = new Set([
-  'christcrane',
+  'rileyna', 'christcrane',
   'enemy_zean', 'treelliot', 'npc_brindle', 'brianton', 'sebowl', 'shivmel', 'npc_felele',
   'npc_brannoc', 'npc_elder_wick', 'npc_sabina_crook', 'npc_dave', 'npc_julie', 'npc_rachel', 'npc_cindy', 'npc_ash', 'npc_quill_haverby', 'npc_magda_thole',
-  'npc_rook_dannick', 'npc_cobb_merriday', 'ellie', 'shijade', 'kellers', 'somfong',
+  'npc_rook_dannick', 'npc_cobb_merriday', 'ellie', 'shijade', 'kellers', 'somfong', 'alexjen', 'alx', 'elon2x',
   'npc_lucas_npc', 'npc_jichen', 'npc_carshiv', 'npc_mikelex', 'npc_vik', 'npc_matt_ryan',
   'kevin', 'tong', 'angus', 'kaya', 'toro', 'enemy_twirlsam',
 ]);
@@ -25,7 +25,7 @@ export const ORDER = [
   ...[...featured].filter(id => KIND[id]),
   ...KINDS.map(k => k.id).filter(id => !featured.has(id)),
 ];
-const aliases = { sahur:'Tung Tung Sahur Tung Tung Sahar Tung Tung Tung Sahar wooden bat', christcrane:'Chris Crane chess king', npc_mikelex: 'Mike Lex robot robotic lantern', sebowl: 'Sebbowl ramen noodle bowl', treelliot: 'Trelliot', brianton: 'Mr Brian Mr. Brian' };
+const aliases = { rileyna:'Riley human hero moonblade lumen', sahur:'Tung Tung Sahur Tung Tung Sahar Tung Tung Tung Sahar wooden bat', christcrane:'Chris Crane chess king', npc_mikelex: 'Mike Lex robot robotic lantern', sebowl: 'Sebbowl ramen noodle bowl', treelliot: 'Trelliot', brianton: 'Mr Brian Mr. Brian' };
 const entry = id => HEROES[id] || KIND[id];
 const form = id => KIND[id] ? cleanShape(S.saved?.s === id ? S.saved : { s: id }) : null;
 let preview, photo, shoot;

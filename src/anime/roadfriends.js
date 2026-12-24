@@ -104,7 +104,8 @@ export function roadFigure(id) {
         const sign=i?1:-1;
         legs[i].rotation.x=sign*stride*0.8;
         arms[i].rotation.x=-sign*stride*0.55+hit*(i?1.9:0.67);
-        arms[i].rotation.z=sign*(0.18+(h.anim==='wave'&&i?1.92+0.28*Math.sin(t*8):0));
+        const wave = h.anim === 'wave' && i ? 2.04 + 0.19*Math.sin(age*7.4) : 0;
+        arms[i].rotation.z += (sign*(0.18 + wave) - arms[i].rotation.z)*k;
         eyes[i].scale.y=1-0.93*Math.max(0,1-Math.abs(t%4.2-3.1)*11);
       }
     },

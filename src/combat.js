@@ -1398,7 +1398,12 @@ function deny(kind, reason) {
 }
 
 /** Element a hero's physical hit carries right now (Kindle Rush style infusion). */
+import { affinity } from './shapes/elements.js';
+function formElement(element) {
+  return element && element !== 'none' ? affinity(G.world.shape?.s)?.id ?? element : element;
+}
 function infusedElement(heroId, kind, element) {
+  element = formElement(element);
   if (kind !== 'normal' && kind !== 'charged' && kind !== 'plunge') return element;
   const inf = G.partyFx.infuse[heroId];
   if (inf?.weapon) return inf.t>0 && heroRec(heroId).weapon===inf.weapon ? inf.element : element;
@@ -1557,7 +1562,8 @@ function startEffects(def, heroId, kind, yaw, tgt) {
   const scale = skillScale(kind === 'ult' ? (hrec.ultLv || 1) : (hrec.skillLv || 1));
   const firstHitT = def.hits && def.hits.length ? def.hits[0].t : Math.min(0.25, def.cancel || 0.25);
   for (let i = 0; i < effects.length; i++) {
-    const e = effects[i];
+    const spec = effects[i];
+    const e = spec.element && G.world.shape ? { ...spec, element:formElement(spec.element) } : spec;
     switch (e.kind) {
       case 'infuse': {
         const cur = G.partyFx.infuse[heroId];
@@ -1738,7 +1744,7 @@ export function tryAction(kind) {
   act.active = true; act.def = def; act.kind = kind; act.heroId = heroId; act.index = index; act.t = 0; act.hitIdx = 0;
   act.tgtId = tgt ? tgt.id : 0; act.strike = strike; act.sx = pos.x; act.sz = pos.z;
 
-  const element = def.element || infusedElement(heroId, kind, def.hits && def.hits.length ? def.hits[0].element : 'none');
+  const element = formElement(def.element) || infusedElement(heroId, kind, def.hits && def.hits.length ? def.hits[0].element : 'none');
   const ev = _startEv;
   ev.heroId = heroId; ev.kind = kind; ev.index = index; ev.anim = def.anim; ev.dur = def.dur; ev.element = element;
   emit('action:start', ev);

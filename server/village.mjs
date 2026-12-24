@@ -83,12 +83,10 @@ function founded(r, ip, count) {
 }
 const tagOf = (r, p) => { const id = p.link && p.link.who ? p.link.who() : null; return id === null ? null : r.db.tag(id); };
 const joinAs = (r, p) => { const id = p.link && p.link.who ? p.link.who() : null; if (id === null) return null; const t = r.db.join(id, p.name); r.names = null; return t; };
-const mayPlace = (v, tag) => v.may === 'all' || (!!tag && (v.owner === tag || (v.may === 'chosen' && v.trust.includes(tag))));
-
 /** One village as one player sees it. People are names here, never tags. */
 function view(r, v, tag) {
   const known = names(r), mine = !!tag && v.owner === tag, day = today();
-  const o = { i: v.id, n: v.name, x: v.x, z: v.z, at: v.at, by: known.get(v.owner) || '', may: v.may, me: mine ? 1 : 0, ok: mayPlace(v, tag) ? 1 : 0, b: v.b.map((b) => {
+  const o = { i: v.id, n: v.name, x: v.x, z: v.z, at: v.at, by: known.get(v.owner) || '', may: 'all', me: mine ? 1 : 0, ok: 1, b: v.b.map((b) => {
     const e = { n: b.n, k: b.k, x: b.x, z: b.z, w: b.w, got: b.got, by: Object.entries(b.by).map(([t, n]) => [known.get(t) || '', n]).sort((a, c) => c[1] - a[1]).slice(0, 6) };
     if (b.done) e.done = 1; if (b.hurt) e.hurt = 1; if (tag && b.took && b.took[tag] === day) e.took = 1;
     return e;
@@ -159,7 +157,7 @@ const DO = {
     share(hub, r, v); room.pay(p, { t: 'vil', a: 'new', i: v.id, l: FOUND });
   },
   site({ r, p, m, hub }) {
-    const { v } = at(r, p, m, { building: false, near: PROJECTS[m.k].shore ? VIL.SHORE + 10 : VIL.HELP }); if (!mayPlace(v, tagOf(r, p))) no('may');
+    const { v } = at(r, p, m, { building: false, near: PROJECTS[m.k].shore ? VIL.SHORE + 10 : VIL.HELP });
     if (v.b.filter((b) => !b.done).length >= VIL.OPEN) no('busy');
     const q = PROJECTS[m.k], x = q.auto ? v.x : round(m.x), z = q.auto ? v.z : round(m.z), w = q.auto ? 0 : round(m.w);
     const why = siteProblem(v, m.k, x, z, w); if (why) no(why);
@@ -167,9 +165,8 @@ const DO = {
     v.b.push({ n: v.next++, k: m.k, x, z, w, got: {}, by: {}, done: 0, hurt: 0 }); share(hub, r, v);
   },
   drop({ r, p, m, hub }) {
-    const { v, b } = at(r, p, m), tag = tagOf(r, p), mine = !!tag && v.owner === tag;
-    if (!mine && (b.done || !mayPlace(v, tag))) no(b.done ? 'founder' : 'may');
-    if (!mine && Object.keys(b.by).some((t) => t !== tag)) no('given');
+    // Channel permissions are checked before dispatch, including for founders.
+    const { v, b } = at(r, p, m);
     v.b.splice(v.b.indexOf(b), 1); share(hub, r, v);
   },
   give({ r, p, m, hub, room }) {
@@ -219,6 +216,7 @@ export function addVillages(SAY) {
     const say = (text) => link.send({ t: 'vil', a: 'no', of: m.a, m: text, ...(text === WHY.who ? { who: 1 } : {}) });
     if (!bucket(p, now)) { link.trouble(1, 'village rate'); return say(WHY.slow); }
     if (!room.world) return say(WHY.world);
+    if (m.a === 'rule' || m.a === 'trust') return say('Building permissions are managed by the channel.');
     const r = realm(link.hub, room); if (!r) return say(WHY.store);
     try { DO[m.a]({ r, p, m, room, hub: link.hub }); } catch (err) { if (!(err instanceof Refused)) throw err; say(err.message); }
     return undefined;
@@ -282,7 +280,7 @@ export function villageTick(room, now) {
 /** The village whose land (x, z) is on, or null. */
 export function villageAt(hub, x, z, room) { const r = realm(hub, room); if (r) for (const v of r.list.values()) if (flat(x, z, v.x, v.z) <= VIL.R) return v; return null; }
 /** May player p change things in village v? */
-export function mayBuildIn(hub, v, p, room) { const r = realm(hub, room); return !!r && r.list.get(v.id) === v && mayPlace(v, tagOf(r, p)); }
+export function mayBuildIn(hub, v, p, room) { const r = realm(hub, room); return !!r && r.list.get(v.id) === v; }
 export const RAISED = 400;
 /** The pieces kept with village v, as short rows of plain numbers. With rows: keeps those instead and answers whether they were taken. */
 export function villageRaised(hub, v, rows, room) {

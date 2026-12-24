@@ -129,7 +129,9 @@ function providers(action) {
   return one('google', 'Google') + one('apple', 'Apple');
 }
 
-export function buttons(esc, saved) {
+const policies = '<small class="world-notices"><a href="/src/legal/terms.html" target="_blank" rel="noopener">Terms</a> · <a href="/src/legal/privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="mailto:legal@aglit.ai">Report a concern</a></small>';
+export function buttons(esc, saved) { return playButtons(esc,saved) + policies; }
+function playButtons(esc, saved) {
   if (account.state === 'in') return '<button class="btn big gold" data-act="enter">' + (saved ? 'Continue journey' : 'Play') + '</button>' + offer();
   const note = account.waiting ? 'Checking your account…' : account.closed ? 'Account unavailable.' : account.again ? 'Sign in again to use your account.' : '';
   return '<button class="btn big gold" data-act="local">' + (saved ? 'Continue journey' : 'Play as guest') + '</button>' +
@@ -151,7 +153,7 @@ export function savePanel(esc) {
   const detail = signed ? 'Signed in' + (account.name ? ' as ' + esc(account.name) : '') + (account.journey ? '. Check Settings for sync status.' : '. Return to the title to link your journey.')
     : account.state === 'ready' ? 'Sign in to keep this journey across devices.' : account.state === 'checking' ? 'Checking account options…' : 'Account sign-in is unavailable here.';
   return '<section class="journey"><h4>My journey</h4><p>' + detail + '</p>' +
-    '<button class="btn" data-act="save">Save now</button>' + providers('saveAccount') +
+    '<button class="btn" data-act="save">Save now</button>' + providers('saveAccount') + policies +
     '<button class="btn" data-act="goto" data-arg="settings">Storage settings</button></section><div id="' + id + '"></div>';
 }
 /** Press on a provider button. Returns 'leaving' (off to the login page), 'in' (already signed in) or 'unavailable'. */

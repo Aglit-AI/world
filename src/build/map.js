@@ -2,7 +2,7 @@
 // home tools' operations. Open tiles are made on their first change; untouched land costs nothing.
 // Pure: no three.js, no DOM. The game and the server (server/build.mjs) run the same code, so a change means the same everywhere.
 import { createPlot, pack, unpack, W, D, VX, VZ, NV, NC, WHY } from '../home/plot.js';
-import { TILES, tileNo, tilesNear, beside, naturalAt, keepFor } from './area.js';
+import { TILES, FAR_START, tileNo, tilesNear, beside, naturalAt, keepFor } from './area.js';
 import { itemByType, ITEMS_HOME } from '../home/catalog.js';
 
 export const KIND = 'aglit-start-map', MAP_VERSION = 2;
@@ -14,7 +14,7 @@ export const PLANTS = Object.freeze(field.filter(plant).map(e=>e.type));
 export const THINGS = Object.freeze(field.filter(e=>!plant(e)).map(e=>e.type));
 const SHARED = new Set([...PLANTS,...THINGS]);
 export const mayPlace = (n) => SHARED.has(n);
-const SAY = { gate: 'Lanes, houses, shores, chests and quest places stay as they are.', edge: 'The shared land ends here.', off: 'The shared land ends here.', full: 'No more stretches of open land can be shaped in this world. Restore one first.', items: 'This stretch of land holds no more things.', none: 'Nothing to change here.', seam: 'Slopes and streams stay inside one stretch of land (the lines on the map); try a shorter one.', unknown: 'That tool is not part of shaping the start area.' };
+const SAY = { gate: 'Town centres, shores and quest sites stay clear.', edge: 'The shared land ends here.', off: 'The shared land ends here.', full: 'No more stretches of open land can be shaped in this world. Restore one first.', items: 'This stretch of land holds no more things.', none: 'Nothing to change here.', seam: 'Slopes and streams stay inside one stretch of land (the lines on the map); try a shorter one.', unknown: 'That tool is not part of shaping the start area.' };
 export const reasonOf = (code) => SAY[code] || WHY[code] || null;
 
 // ---------- a change is only data from a fixed list ----------
@@ -43,7 +43,7 @@ export function cleanOp(op) {
 
 /** The map: tiles[n].plot is a home-lot plot. who = a player key (a slot number online, 'me' offline). */
 export function createMap() {
-  const make = (t) => ({ ...t, plot: createPlot((i, j) => naturalAt(t.x0 + i, t.z0 + j), { wild: false, keep: keepFor(t) }) });
+  const make = (t) => ({ ...t, plot: createPlot((i, j) => naturalAt(t.x0 + i, t.z0 + j), { wild: false, elevated: t.n >= FAR_START, keep: keepFor(t) }) });
   const tiles = TILES.map(make), open = new Map();          // open: tile number -> tile, at most BUILD_LIMIT.open of them
   const every = () => [...tiles, ...open.values()], at = (n) => tiles[n] || open.get(n) || null;
   const plain = (t) => !t.plot.items.length && !t.plot.mod.some((v) => v !== 255) && !t.plot.cell.some((v) => v);
