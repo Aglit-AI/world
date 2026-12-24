@@ -335,6 +335,7 @@ function healOne(heroId, spec) {
 /** Heal a living hero ('active', an id, or 'all'). spec { frac?, flat?, source? } → total HP restored. */
 export function heal(target, spec) {
   if (!spec) return 0;
+  if (spec.source === 'skill' || spec.source === 'field' || spec.source === 'reaction') cleanse(false);
   if (target === 'all') {
     let total = 0;
     const m = G.party.members;
@@ -396,6 +397,44 @@ function setHeroStatus(id, dur, power) {
   const ev = _statusEv;
   ev.target = 'hero'; ev.enemy = null; ev.id = id; ev.dur = dur;
   emit('status:applied', ev);
+}
+
+function cleanse(garden) {
+  const s = G.partyFx.statuses;
+  if (!s.burn && !s.sleep && !s.paralysis && !(garden && s.curse)) return;
+  delete s.burn; delete s.sleep; delete s.paralysis;
+  _heroBurnT = 0;
+  if (garden && s.curse) liftCurse();
+  else emit('toast', { text: 'Ailments cleared', kind: 'good' });
+}
+
+function liftCurse() {
+  delete G.partyFx.statuses.curse;
+  emit('toast', { text: 'Death curse broken', kind: 'good' });
+}
+
+// Called only for damaging strikes, after wards, evasion and parries.
+function monsterAilment(enemy, kind) {
+  const id = enemy?._monster, s = G.partyFx.statuses;
+  const asleep = !!s.sleep;
+  delete s.sleep; // the next direct hit wakes you, even another sleep attack
+  if (!id) return;
+  if ((id === 'lich' || id === 'reaper') && kind === 'rain' && !s.curse) {
+    setHeroStatus('curse', 45);
+    s.curse.source = enemy;
+    emit('toast', { text: 'Death in 45s · defeat ' + enemy.name + ' or enter Maren’s Garden of Returning', kind: 'warn' });
+    return;
+  }
+  const sleepy = (id === 'nightflute' && kind === 'beam') || (id === 'gloomlily' && kind === 'explode');
+  const electric = (id === 'stormcoil' || id === 'elon2x') && kind === 'beam';
+  const hot = id === 'ashhorn' || id === 'cinderpip' || id === 'kilnhorn';
+  if (sleepy && !asleep) setHeroStatus('sleep', 2.5);
+  else if (electric && !s.paralysis) setHeroStatus('paralysis', 4);
+  else if (hot && !s.burn) {
+    const burn = ELEMENTS.ember.heroStatus;
+    setHeroStatus('burn', burn.dur, burn.power);
+  } else return;
+  emit('toast', { text: 'Water, Tide attacks or a healing spell clear ' + (sleepy ? 'sleep' : electric ? 'paralysis' : 'burn'), kind: 'warn' });
 }
 
 function nextAliveIndex() {
@@ -487,7 +526,7 @@ function shoveHero(knock, heavy, guard, dirX, dirZ, arena) {
 }
 
 /** A connected enemy attack: ward, HP, knockback, hit-stun, elemental debuff. dirX/dirZ = push direction. */
-function strikeHero(dmg, element, heavy, knock, dirX, dirZ, arena) {
+function strikeHero(dmg, element, heavy, knock, dirX, dirZ, arena, enemy, move) {
   const p = G.player, heroId = activeHeroId(), h = heroRec(heroId);
   if (!h || h.hp <= 0) return;
   const ward=G.partyFx.shield;
@@ -519,6 +558,9 @@ function strikeHero(dmg, element, heavy, knock, dirX, dirZ, arena) {
   if (h.hp <= 0) return;            // went down: heroDown() already handled the switch / wipe
   p.iframeT = C.HIT_IFRAME;
   p.hitstunT = heavy ? 0.5 : 0.22;
+  monsterAilment(enemy, move);
+  if (el === 'tide') cleanse(false);
+  if (el === 'ember' && !G.partyFx.statuses.burn) emit('toast', { text: 'Burning · use water, a Tide attack or a healing spell', kind: 'warn' });
   if (el !== 'none') { const hs = ELEMENTS[el].heroStatus; if (hs) setHeroStatus(hs.id, hs.dur, hs.power); }
 }
 
@@ -568,7 +610,7 @@ export function enemyAttack(enemy, shape, opts) {
   // push away from the attacker (or from the shape's centre when it is not on top of the hero)
   let dx = pos.x - sx, dz = pos.z - sz;
   if (dx * dx + dz * dz < 0.25 && enemy) { dx = pos.x - enemy.x; dz = pos.z - enemy.z; }
-  strikeHero(G.sys.defence?.exposed?.() ? dmg * 1.5 : dmg, o.element, !!o.heavy, o.knock === undefined ? 4 : o.knock, dx, dz, enemy && enemy._arena);
+  strikeHero(G.sys.defence?.exposed?.() ? dmg * 1.5 : dmg, o.element, !!o.heavy, o.knock === undefined ? 4 : o.knock, dx, dz, enemy && enemy._arena, enemy, o.kind);
   return true;
 }
 
@@ -1465,6 +1507,7 @@ function fireHeroProjectiles(act, hit, hitIndex, element) {
 function resolveHit(act, hit, hitIndex) {
   const p = G.player, pos = p.pos, heroId = act.heroId, sh = hit.shape, yaw = p.yaw;
   const element = infusedElement(heroId, act.kind, hit.element || 'none');
+  if (element === 'tide') cleanse(false);
   const sw = _swingEv;
   sw.heroId = heroId; sw.kind = act.kind; sw.index = act.index; sw.hit = hitIndex; sw.x = pos.x; sw.y = pos.y; sw.z = pos.z;
   sw.yaw = yaw; sw.shape = sh; sw.element = element;
@@ -1816,7 +1859,10 @@ function zoneTick(zn) {
   if (zn.healFrac > 0) {
     const pos = G.player.pos;
     const shared = zn.kind === 'ult' && G.sys.potions && G.sys.potions.shared();                  // in a shared world the server heals (server/heals.mjs)
-    if (!shared && distSq2(zn.x, zn.z, pos.x, pos.z) <= zn.radius * zn.radius) heal(zn.kind === 'ult' ? 'all' : 'active', { frac: zn.healFrac * zn.tick, source: 'field' });
+    if (!shared && distSq2(zn.x, zn.z, pos.x, pos.z) <= zn.radius * zn.radius) {
+      if (zn.kind === 'ult' && zn.heroId === 'maren') cleanse(true);
+      heal(zn.kind === 'ult' ? 'all' : 'active', { frac: zn.healFrac * zn.tick, source: 'field' });
+    }
   }
 }
 
@@ -2043,6 +2089,24 @@ function tickParty(dt) {
   // hero debuffs
   if (p.state === 'swim') setHeroStatus('soaked', ELEMENTS.tide.heroStatus.dur, ELEMENTS.tide.heroStatus.power);
   const sts = fxs.statuses;
+  if ((sts.sleep || sts.paralysis || sts.burn) &&
+      (p.state === 'swim' || (p.pos.y <= 0.1 && heightAt(p.pos.x, p.pos.z) < -0.1))) cleanse(false);
+  const curse = sts.curse;
+  if (curse) {
+    if (!curse.source.alive || curse.source.hp <= 0) liftCurse();
+    else if (curse.t <= dt) {
+      const h = heroRec(activeId);
+      if (h && h.hp > 0) {
+        emitHit('hero', null, activeId, p.pos.x, p.pos.y + 1.2, p.pos.z, h.hp, false, 'none', 'dot', true, false, true, false);
+        heroDown(activeId);
+      }
+      return;
+    } else if (curse.t > 10 && curse.t - dt <= 10) {
+      emit('toast', { text: 'Curse · 10s left! Defeat ' + curse.source.name + ' or find Maren’s garden', kind: 'warn' });
+    }
+  }
+  // Brief pulses leave room to dodge or cast between shocks.
+  if (sts.sleep || (sts.paralysis && sts.paralysis.t % 1 > 0.68)) p.hitstunT = Math.max(p.hitstunT, 0.09);
   let burn = null;
   for (const id in sts) {
     const s = sts[id];
@@ -2191,6 +2255,13 @@ export function init(ctx) {
   if (_inited) return;
   _inited = true;
   on('game:start', resetRuntime);
+  // Each curse caster is a unique boss. Returning after a despawn can replace its enemy record.
+  on('monster:fallen', m => {
+    if (G.partyFx.statuses.curse?.source._monster === m.id) liftCurse();
+  });
+  on('net:heal', m => {
+    if (m.t === 'heal' && (m.id === 'skill' || m.id === 'ult') && m.l.some(([slot]) => slot === G.sys.net?.you)) cleanse(m.id === 'ult');
+  });
   on('party:switch', onPartySwitch);
   on('env:weather', () => { _wetT = WET_INTERVAL - 1; });          // the first drops land a second after the rain starts
   on('equip:changed', (e) => { clampPartyHp(); if (e && e.weapon && e.heroId === activeHeroId()) { cancelAction(); G.player.combo = 0; } });      // another weapon starts its own chain
