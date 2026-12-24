@@ -11,7 +11,7 @@ const campus=(x,z)=>x>=-495&&x<=335&&z>=-435&&z<=345;
 const center=ring=>ring.reduce(([a,b],[x,z])=>[a+x/ring.length,b+z/ring.length],[0,0]);
 const area=r=>r.reduce((s,[x,z],i)=>s+x*r[(i+1)%r.length][1]-z*r[(i+1)%r.length][0],0)/2;
 function parse(buf,x0,z0,span,inside){
-  const cells=new Map(),names=[];
+  const cells=new Map(),names=[],landmarks=[];
   // Rasterize the area once. Roads, water, sports fields and homes always
   // take priority over a park boundary, regardless of layer order.
   const vegetation=[],clearings=[],routes=[],places=[],districts=[];
@@ -25,6 +25,11 @@ function parse(buf,x0,z0,span,inside){
   decodeTile(buf,x0,z0,span,(layer,type,tags,paths)=>{
     if(layer==='poi'&&paths[0]?.length){
       const [x,z]=paths[0][0],info=identity(tags);
+      // Use the actual landmark feature. Transit stops and offices often share its name.
+      const type=tags.class==='monument'&&/^tour eiffel$/i.test(tags.name)?'lattice':
+        tags.class==='monument'&&/^arc de triomphe(?: de l.étoile)?$/i.test(tags.name)?'arch':
+        tags.class==='attraction'&&/^(東京タワー|tokyo tower)$/i.test(tags.name)?'broadcast':null;
+      if(type)landmarks.push({kind:'monument',type,x,z,name:tags.name});
       if(info)places.push({x,z,...info});
     }
     if(tags.name&&['poi','place','transportation_name'].includes(layer)){
@@ -72,6 +77,7 @@ function parse(buf,x0,z0,span,inside){
         const paint=(colour,material)=>/^#[a-f0-9]{6}$/i.test(colour)?colour:
           ({brick:'#ac6951',wood:'#b38b6c',concrete:'#bebcb6',stone:'#b9af9e',slate:'#555e69',tiles:'#aa5e44',metal:'#88939b'})[material]||null;
         house={x,z,rim:[r],size,category:identity(tags),height,pitched:height<16,
+          lift:Math.max(0,Math.min(height-.1,Number(tags.render_min_height)||0)),
           levels:levels>0?floors:null,shape:tags['roof:shape'],roofHeight:Number(tags['roof:height']),
           colour:paint(tags['building:colour']||tags.colour,tags['building:material']),
           tile:paint(tags['roof:colour'],tags['roof:material'])};
@@ -100,6 +106,17 @@ function parse(buf,x0,z0,span,inside){
       }
     }
   });
+  for(const site of landmarks){
+    const {x,z,name,type}=site;
+    for(let k=names.length-1;k>=0;k--)if(names[k][0].toLowerCase()===name.toLowerCase())names.splice(k,1);
+    if(owns(x,z)){names.push([name,x,z,true]);at(x,z).sites.push(site)}
+    for(const data of cells.values())data.houses=data.houses.filter(h=>{
+      const d=Math.hypot(x-h.x,z-h.z);
+      if(type==='arch')return d>25;
+      if(type==='broadcast')return !(d<24&&h.height>=40||d<80&&h.colour==='#ff0000');
+      return !(d<68&&(h.lift>=4||h.colour==='#706550'));
+    });
+  }
   for(const place of places){
     const {x,z,kind,style:sub,name}=place;
     const i=Math.floor(x/cell),j=Math.floor(z/cell);
@@ -110,7 +127,7 @@ function parse(buf,x0,z0,span,inside){
         continue;
       }
       for(const h of data.houses){
-        if(!inside(x,z,h.rim[0])||h.rim.slice(1).some(r=>inside(x,z,r)))continue;
+        if(h.lift||!inside(x,z,h.rim[0])||h.rim.slice(1).some(r=>inside(x,z,r)))continue;
         tenant(h,place);
         if(!h.kind){h.kind=kind;h.style=sub;h.name=name}
       }
@@ -256,7 +273,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   function blocked(x,z){
     if(campus(x,z))return false;
     for(const b of blocks.values())for(const h of b.houses){
-      if(Math.abs(x-h.x)>h.radius||Math.abs(z-h.z)>h.radius)continue;
+      if(h.lift>2||Math.abs(x-h.x)>h.radius||Math.abs(z-h.z)>h.radius)continue;
       if(inside(x,z,h.rim[0])&&!h.rim.slice(1).some(r=>inside(x,z,r)))return true;
     }
     return false;
@@ -302,7 +319,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
 }
 
 export function footprint(h,ground){
-  const base=ground(h.x,h.z),eave=base+h.height;
+  const base=ground(h.x,h.z)+(h.lift||0),eave=base+h.height-(h.lift||0);
   const rings=h.rim.map(r=>r.map(([x,z])=>new T.Vector2(x,z)));
   const faces=T.ShapeUtils.triangulateShape(rings[0],rings.slice(1)).flat();
   h.radius=Math.max(...h.rim[0].map(([x,z])=>Math.hypot(x-h.x,z-h.z)));

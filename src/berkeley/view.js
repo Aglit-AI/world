@@ -24,14 +24,14 @@ const sky=createSky(world,gl);
 const survey=new T.Scene();survey.background=new T.Color('#071823');
 
 
-const {ground,blocked,city,outer,roads,showGround,list,points,styles,defaults,history,rebuild,lightWindows}=await createDistrict(world,gl,fetchAsset,()=>{dirty=true});
+const {frame,ground,blocked,city,outer,roads,showGround,list,points,styles,defaults,history,rebuild,lightWindows}=await createDistrict(world,gl,fetchAsset,()=>{dirty=true});
 let hour=16.6,playing=false,hero,jump=0,vy=0;
 const query=new URLSearchParams(location.search);
 if(['sorrel','niv','maren','tock'].includes(query.get('hero')))$('hero').value=query.get('hero');
 const locations=list.filter(b=>b.name).map(b=>[b.name,b.x,b.z]);
 function destinations(){
  const q=$('find').value.toLowerCase().trim(),seen=new Set();
- const choices=[...locations,...points,...roads.names()].filter(([name])=>name.toLowerCase().includes(q));
+ const choices=(frame.home?[...locations,...points,...roads.names()]:roads.names()).filter(([name])=>name.toLowerCase().includes(q));
  const view=$('destinations');view.replaceChildren();
  choices.sort((a,b)=>Math.hypot(a[1]-target.x,a[2]-target.z)-Math.hypot(b[1]-target.x,b[2]-target.z));
  for(const [name,x,z] of choices){
@@ -39,7 +39,7 @@ function destinations(){
    seen.add(name);
    const btn=document.createElement('button');btn.textContent=name;
    btn.onclick=()=>{
-     const building=list.find(b=>b.name===name);
+     const building=frame.home&&list.find(b=>b.name===name);
      if(building){visit(building);$('play').click();return}
      for(let d=0;d<=120;d+=3)for(let j=0;j<12;j++){
        const a=x+Math.cos(j*Math.PI/6)*d,b=z+Math.sin(j*Math.PI/6)*d;
@@ -81,6 +81,7 @@ function stats(){
  dirty=true;
 }
 function visit(b){
+ if(!frame.home){frame.reset();roads.reset();outer.reset()}
  stopPlay();focus=b;sync();walking=false;select.value=String(list.indexOf(b));yaw=.62;pitch=b.profile?.29:.47;
  target.set(b.x,b.base+b.height*.44,b.z);
  const radius=Math.max(...b.rim[0].map(([x,z])=>Math.hypot(x-b.x,z-b.z)));
@@ -124,6 +125,9 @@ $('hero').onchange=()=>{if(playing)choose();$('hero').blur()};
 $('play').onclick=()=>{
  if(playing){visit(focus);return}
  setScan(false);if(!walking)walk();if(!walking)return;
+ beginPlay();
+};
+function beginPlay(){
  choose();playing=true;
 
  ;pitch=.2;document.body.classList.add('playing');$('menu').setAttribute('aria-expanded','false');
@@ -210,7 +214,7 @@ function tick(ms){
    outer.follow(target.x,target.z);
    roads.follow(target.x,target.z,outer.revision);
  }
- if(walking||moved)target.y=ground(target.x,target.z)+(walking?1.75:focus.height*.44);
+ if(walking||moved||!frame.home)target.y=ground(target.x,target.z)+(walking?1.75:frame.home?focus.height*.44:aimHeight);
  if(playing){
    if(keys.has(' ')&&jump===0)vy=7;
    vy-=dt*19;jump=Math.max(0,jump+vy*dt);if(!jump)vy=0;
@@ -248,6 +252,26 @@ function tick(ms){
  }
  requestAnimationFrame(tick);
 }
-$('status').hidden=true;$('play').click();tick(0);
+$('status').hidden=true;
+const lat=Number(query.get('lat')),lon=Number(query.get('lon'));
+const aimHeight=clamp(Number(query.get('height'))||16,3,200);
+if(query.has('lat')&&query.has('lon')&&Math.abs(lat)<=85&&Math.abs(lon)<=180&&Math.hypot(...frame.position(lat,lon))>2500){
+  frame.center(lat,lon,6000,6000);
+  look.mood=pack=>{pack[11]*=.24};
+  target.set(6000,aimHeight,6000);distance=clamp(Number(query.get('distance'))||130,30,680);
+  pitch=.28;dirty=true;
+  for(const el of [select,document.querySelector('details'),$('raw'),$('walk'),$('home')])el.style.display='none';
+  document.querySelector('h1').textContent=query.get('place')?.slice(0,60)||'Real World';
+  const overview=()=>{stopPlay();walking=false;target.set(6000,aimHeight,6000);pitch=.28;yaw=.62;dirty=true};
+  $('play').onclick=()=>{
+    if(playing){overview();return}
+    if(walking){beginPlay();$('play').textContent='Overview';return}
+    const [x,z]=roads.nearestRoad(target.x,target.z,120)||[target.x,target.z];
+    yaw=Math.atan2(x-target.x,z-target.z);
+    target.set(x,ground(x,z)+1.75,z);walking=true;
+    beginPlay();$('play').textContent='Overview';
+  };
+}else $('play').click();
+tick(0);
 }
 start().catch(e=>{$('status').hidden=false;$('status').textContent=e.message||'Asset failed: '+(e.target?.src||'unknown').slice(0,120);console.error(e)});

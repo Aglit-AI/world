@@ -3,15 +3,18 @@ import * as T from 'three';
 // Work from local patterns, never a list of cities. Nearby street names
 // describe historic lanes even where individual buildings are unmapped.
 export function characterize(cells,names){
-  let han=0,kana=0;
+  let han=0,kana=0,french=0;
   const old=[],grid=[];
   for(const [name,x,z] of names){
     if(/[\u3400-\u9fff]/u.test(name))han++;
     if(/[\u3040-\u30ff]/u.test(name))kana++;
+    if(/^(Rue|Quai|Allée|Chemin|Impasse|Place|Boulevard) (de |des |du |la |aux |[A-ZÉ])/u.test(name))french++;
     if(/胡同|四合院|牌楼|宮殿|宫殿|故宫|王府|古街|古城|寺庙|古迹|古蹟|hutong/i.test(name))old.push([x,z]);
     if(/\b(?:avenue|broadway|\d+(?:th|st|nd|rd) street)\b/i.test(name))grid.push([x,z]);
   }
   const localScript=han>8&&han>names.length*.32;
+  const japanese=kana>=8&&kana>han*.13;
+  const stoneBlocks=french>=16;
   for(const [key,data] of cells){
     const [i,j]=key.split(',').map(Number);
     let high=0,total=0;
@@ -29,9 +32,11 @@ export function characterize(cells,names){
       if(historic&&!h.kind){h.kind='place_of_worship';h.style='traditional'}
       const low=h.height<15&&!['industry','clinic','station'].includes(h.kind);
       const hall=historic||localScript&&h.kind==='place_of_worship'&&['buddhist','taoist','shinto','traditional'].includes(h.style);
-      const lane=low&&localScript&&(lanes||h.rim.length>1||h.size<255&&!dense);
+      const lane=low&&localScript&&(lanes||h.rim.length>1&&h.size>240);
       const row=!localScript&&avenue&&h.height<29&&h.size<750;
-      if(hall||lane)h.design=hall?'hall':kana>han*.12?'timber':'court';
+      if(hall||lane)h.design=hall?'hall':japanese?'timber':'court';
+      else if(japanese&&low&&!h.kind&&h.size<300)h.design='compact';
+      else if(stoneBlocks&&!h.kind&&h.height>=11&&h.height<30&&h.size>85)h.design='limestone';
       else if(row)h.design='brick';
       else if(h.height>28||dense&&h.height>16)h.design=avenue&&h.height<70?'masonry':'glass';
       else if(dense||localScript)h.design='urban';
@@ -40,6 +45,8 @@ export function characterize(cells,names){
 }
 
 const schemes={
+  compact:[['#eee7d9','#d3d2c9','#c3b6a6'],'#465160','#62594f'],
+  limestone:[['#e9dcc3','#e7d5b7','#e8dfce'],'#586477','#968574'],
   court:[['#a69e90','#c1b7a6','#938e88'],'#465267','#903e30'],
   timber:[['#dfd0b7','#f0debf','#c69770'],'#394663','#5c3a32'],
   hall:[['#bc4336','#aa4234','#c65539'],'#df9e39','#762e2e'],
@@ -51,7 +58,7 @@ const schemes={
 export function palette(b,style){
   const s=schemes[b.design];if(!s)return {};
   return {coat:b.colour||s[0][style%3],tile:s[1],frame:s[2],
-    mode:b.design==='hall'?'temple':['court','timber'].includes(b.design)?'simple':'flat'};
+    mode:b.design==='hall'?'temple':['court','timber','compact'].includes(b.design)?'simple':'flat'};
 }
 
 // A tiled sheet per facade keeps skyscrapers affordable. Pane lighting is

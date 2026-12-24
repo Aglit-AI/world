@@ -1,3 +1,4 @@
+import {monument} from './monument.js';
 import {buildingStyle,facade} from './facades.js';
 import {surveyRoof} from './surveyRoof.js';
 import {recipe,tenant,fitShops,winding} from './shops.js';
@@ -115,7 +116,7 @@ for(const b of source){
   const index=source===list?i++:list.indexOf(b);
   const pref=index<0?defaults:styles[index];
   seed=103+(index>=0?index+1:Math.round(b.x*5+b.z))*7919;
-  const home=index<0&&!b.kind&&!b.design&&b.height<=13&&b.size<450&&!b.outlets?.length;
+  const home=index<0&&!b.lift&&!b.kind&&(!b.design||b.design==='compact')&&b.height<=13&&b.size<450&&!b.outlets?.length;
   const automatic=index<0?(home?'simple':b.height>17||b.size>650?'flat':'guild'):b.profile?'guild':'scan';
   const academic=pref.design==='auto'&&!b.profile?b.styleInfo:null;
   const look=academic||palette(b,Math.floor(Math.abs(Math.sin(b.x*1.3+b.z))*4));
@@ -123,7 +124,7 @@ for(const b of source){
   const temple=shrine&&['buddhist','shinto','taoist'].includes(b.style);
   const civic=['library','museum','school'].includes(b.kind);
   const outlets=b.outlets||[];
-  const mode=b.shape==='flat'?'flat':b.shape==='gabled'?'simple':look.mode|| (temple?'temple':shrine&&b.style==='christian'?'spire':civic?'flat':pref.design==='auto'?automatic:pref.design);
+  const mode=b.lift||b.shape==='flat'?'flat':b.shape==='gabled'?'simple':look.mode|| (temple?'temple':shrine&&b.style==='christian'?'spire':civic?'flat':pref.design==='auto'?automatic:pref.design);
   g=group(b.x,b.z);
   const {points:q,faces:f,rim,base}=b;
   // A mapped height includes the roof. Reserve its rise before placing walls.
@@ -151,7 +152,7 @@ for(const b of source){
     for(const ring of rim)for(let n=0;n<ring.length;n++){
       const [x,z]=ring[n],[u,v]=ring[(n+1)%ring.length];
       const length=Math.hypot(u-x,v-z);
-      if(length>.01)store.add(climbBox(offset.x+(x+u)/2,offset.z+(z+v)/2,length/2,.18,-Math.atan2(v-z,u-x),-Infinity,top,'wall',sample));
+      if(length>.01)store.add(climbBox(offset.x+(x+u)/2,offset.z+(z+v)/2,length/2,.18,-Math.atan2(v-z,u-x),b.lift?offset.y+base:-Infinity,top,'wall',sample));
     }
     for(const r of b.ridges||[]){
       store.add(climbBox(offset.x+r.x,offset.z+r.z,r.width/2,r.length/2,r.yaw,top-.22,top,'roof',{ridge:'z',rise:r.rise}));
@@ -189,11 +190,13 @@ for(const b of source){
       let wall=Infinity;
       for(let j=0;j<count[i];j++,vertexIndex++){
         const a=point(vertexIndex),c=point(vertexIndex+1===end?start:vertexIndex+1);
-        quad(a,c,[c[0],base-9,c[2]],[a[0],base-9,a[2]],coat);
+        const bottom=b.lift?base:base-9;
+        quad(a,c,[c[0],bottom,c[2]],[a[0],bottom,a[2]],coat);
         wall=Math.min(wall,a[1],c[1]);
       }
       const height=Math.min(eave,wall)-base;
       const at=(d,y,w,h,t,depth=.26)=>box(x+(u-x)*d/l,y,z+(v-z)*d/l,w,h,depth,yaw,t);
+      if(b.lift&&height<2.7)return;
       if(academic){
         const groundAt=d=>ground(x+(u-x)*d/l,z+(v-z)*d/l);
         const shops=ring===rim[0]?outlets.filter(o=>o.front.i===i).map(({front:p})=>({
@@ -272,7 +275,7 @@ for(const b of source){
         at(d,y+2.29,2.2,.17,tile,1.85);
         at(d,y+.08,2.3,.16,trim,2.2);
       }
-      const entry=!home&&!storeSide&&height>5.2 && l>13 && l>=Math.max(...lengths)*.78 && ring===rim[0];
+      const entry=!b.lift&&!home&&!storeSide&&height>5.2 && l>13 && l>=Math.max(...lengths)*.78 && ring===rim[0];
       if(entry){
         (b.doors??=[]).push({x:(x+u)/2,z:(z+v)/2,normal:Math.atan2(v-z,x-u),length:l});
         const d=l*.5, y=ground((x+u)/2,(z+v)/2);
@@ -308,6 +311,15 @@ for(const b of source){
           at(l*side,wall-.87,.65,.4,b.design==='hall'?gold:frame,.88);
         }
       }
+      if(b.design==='limestone'&&l>4){
+        at(l/2,wall-1.11,l+.36,1.85,tile,.56);
+        for(const floor of new Set([1,levels-1])){
+          const y=base+rise*floor/levels;
+          at(l/2,y,l+.18,.16,trim,1.16);
+          at(l/2,y+.78,l,.075,dark,1.09);
+          for(let d=.4;d<l;d+=.88)at(d,y+.4,.05,.8,dark,1.08);
+        }
+      }
       if(b.design==='brick'&&l>5){
         at(l/2,wall-.23,l+.55,.32,'#e1bb94',1.25);
         for(let level=1;level<levels;level++){
@@ -317,7 +329,7 @@ for(const b of source){
           for(let k=0;k<7;k++)at(l*.42-1.5+k*.5,h+.44,.065,.9,dark,1.84);
         }
       }
-      if(!tall && l>5)for(let k=1;k<cols;k+=guild?1:2)at(step*k,base+height/2,.18,height,frame,.43);
+      if(!home&&!tall && l>5)for(let k=1;k<cols;k+=guild?1:2)at(step*k,base+height/2,.18,height,frame,.43);
       for(let j=0;j<levels;j++){
         const y=base+(j+.53)*rise/levels;
         if(y>wall-1.25)break;
@@ -336,7 +348,7 @@ for(const b of source){
           if(!tall){
             at(pos,y-1.08,w+.48,.21,trim,.67);
             at(pos,y+1.12,w+.53,.24,tile,.81);
-            if(j===1 && k%4===1 && l>8){
+            if(!home&&j===1 && k%4===1 && l>8){
               at(pos,y-1.19,w+.36,.46,wood,.92);
               at(pos,y-.91,w+.32,.32,'#6a983f',.85);
             }
@@ -406,7 +418,13 @@ if(offset){
 function block(parent,houses,segments,trees,sites){
  for(const site of sites){
    g=group(site.x,site.z);
-   recreation(site,{box,quad,put:roofs.put,ground,inside});
+   if(site.kind==='monument'){
+     const decks=monument(site.type,site.x,site.z,ground,{box,quad,tri});
+     if(offset)for(const {x,z,width,depth,top} of decks){
+       const store=parent.userData.climb??=createStore();
+       store.add(climbBox(offset.x+x,offset.z+z,width/2,depth/2,0,offset.y+top-.3,offset.y+top,'roof'));
+     }
+   }else recreation(site,{box,quad,put:roofs.put,ground,inside});
  }
  const shells=houses.map(h=>footprint(h,ground));
  for(const b of shells){
