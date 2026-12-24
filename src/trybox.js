@@ -42,7 +42,8 @@ function target(o) {
 }
 export function init() {
   const style = node('style', CSS); document.head.append(style);
-  const btn = node('button', 'Quests (F9)'), box = node('section');
+  const btn = node('button', 'Quests'), box = node('section');
+  const key = node('span', ' (F9)'); key.className = 'quest-key'; btn.append(key);
   btn.id = 'trybox-b'; box.id = 'trybox';
   btn.setAttribute('aria-controls', box.id); box.setAttribute('aria-label', 'Quest destinations');
   btn.hidden = box.hidden = true;

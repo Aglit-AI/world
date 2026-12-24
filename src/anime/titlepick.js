@@ -1,4 +1,3 @@
-import { channelPicker } from '../net/choice.js';
 // Preview one character and choose a public name before entering the world.
 import { roleNames, roleOf } from '../net/roles.js';
 import { perk } from '../mount/perks.js';
@@ -156,7 +155,7 @@ function build() {
   }
   // Filter the existing row so portraits keep their place and loaded images.
   jump = document.createElement('input');
-  jump.type = 'search'; jump.className = 'tp-find'; jump.placeholder = 'Search cast';
+  jump.type = 'search'; jump.className = 'tp-find'; jump.placeholder = 'Search characters'; jump.id = 'tp-search-input'; jump.hidden = true;
   jump.setAttribute('aria-label', 'Search characters'); jump.autocomplete = 'off';
   jump.oninput = () => {
     const q = jump.value.trim().toLowerCase();
@@ -175,10 +174,25 @@ function build() {
       ?? matches.find(i => nameAt(i).includes(q))
       ?? matches[0]);
   };
+  const identity = document.createElement('div'), nameField = box.querySelector('.tp-name');
+  identity.className = 'tp-identity';
+  const search = document.createElement('button');
+  search.type = 'button'; search.className = 'tp-search';
+  search.setAttribute('aria-controls', jump.id);
+  search.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true"><g><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></g><path d="M5 5l14 14M19 5 5 19"/></svg>';
+  function showSearch(open) {
+    nameField.hidden = open; jump.hidden = !open;
+    search.setAttribute('aria-expanded', String(open));
+    search.setAttribute('aria-label', open ? 'Close search' : 'Search characters');
+    if (open) jump.focus();
+    else if (jump.value) { jump.value = ''; jump.oninput(); }
+  }
+  showSearch(false);
+  search.onclick = () => showSearch(jump.hidden);
   jump.onkeydown = e => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') return;
-    if (e.key === 'Escape') { jump.value = ''; jump.oninput(); }
-    else if (e.key === 'Enter' && matches.length) select(S.sel, true);
+    if (e.key === 'Escape') { showSearch(false); search.focus(); }
+    else if (e.key === 'Enter' && matches.length) { showSearch(false); select(S.sel, true); }
     else if (e.key === 'ArrowDown') select(S.sel + 1);
     else if (e.key === 'ArrowUp') select(S.sel - 1);
     else return;
@@ -197,11 +211,12 @@ function build() {
     const label = type ? type[0].toUpperCase() + type.slice(1) : 'Weapon · Auto';
     weaponChoice.add(new Option(label + (['sword', 'hammer'].includes(type) ? ' · Parry' : ''), type));
   }
-  box.querySelector('.tp-name').after(jump, petButton, weaponChoice, channelPicker());
+  nameField.before(identity); identity.append(nameField, jump, search);
+  identity.after(petButton, weaponChoice);
   const rescan = () => { scanPortraits = true; };
   row.addEventListener('scroll', rescan, { passive: true });
   new ResizeObserver(rescan).observe(row);
-  row.addEventListener('click', (e) => { const b = e.target.closest('.tp-h'); if (b) select(+b.dataset.i, true); });
+  row.addEventListener('click', (e) => { const b = e.target.closest('.tp-h'); if (b) { showSearch(false); select(+b.dataset.i, true); } });
   import('../creator/photo.js').then(m => { shoot = m.photographFigure; });
   box.querySelector('.tp-prev').onclick = () => select(S.sel - 1, true);
   box.querySelector('.tp-next').onclick = () => select(S.sel + 1, true);
@@ -404,7 +419,8 @@ export function update(dt, cast) {
   for (const m of cast) {
     if (!m.h || m.mine) continue;
     const r = m.h.root;
-    r.visible = !!m.h.skin && m.id === forward;
+    m.h.titleSelected = m.id === forward;
+    r.visible = !!m.h.skin && m.h.titleSelected;
     if (!r.visible) { r.position.set(c.x + m.x, heightAt(c.x + m.x, c.z + m.z), c.z + m.z); r.rotation.y = m.yaw; continue; }
     const x = c.x + 0.42, z = c.z + 0.2;
     r.position.set(x, heightAt(x, z), z);
