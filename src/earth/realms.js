@@ -4,6 +4,7 @@ import * as T from 'three';
 import { G } from '../core.js';
 
 const palettes = {
+  skyisland: ['#f5e1d1','#265fce','#fff2bb','#bc7952'],
   volcano: ['#ff9245','#501638','#ffc655','#492638'],
   underwater: ['#53e8d4','#052863','#9cfff7','#fa6785'],
   space: ['#4a387f','#070c28','#bbebff','#8a86ad'],
@@ -14,14 +15,18 @@ function skyOf(id,edge,zenith) {
   const uniforms={ edge:{ value:new T.Color(edge) }, zenith:{ value:new T.Color(zenith) }, time:{ value:0 }, blend:{ value:0 } };
   const material=new T.ShaderMaterial({
     uniforms, transparent:true, depthWrite:false, side:T.BackSide,
-    defines:{ REEF:id==='underwater'?1:0, SPACE:id==='space'||id==='galaxy'?1:0 },
+    defines:{ SKYLAND:id==='skyisland'?1:0, REEF:id==='underwater'?1:0, SPACE:id==='space'||id==='galaxy'?1:0 },
     vertexShader:`varying vec3 dir;
       void main(){ dir=position; gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.); gl_Position.z=gl_Position.w*.999998; }`,
     fragmentShader:`varying vec3 dir; uniform vec3 edge,zenith; uniform float time,blend;
       void main(){
         vec3 d=normalize(dir);
         vec3 col=mix(edge,zenith,smoothstep(-.25,.65,d.y));
-        #if REEF
+        #if SKYLAND
+          vec2 p=d.xz/(.18+abs(d.y))*3.2;
+          float veil=sin(p.x+.06*time)+.8*cos(p.y*1.3)+.38*sin(p.y*4.+p.x*.65+.2*time);
+          col=mix(col,vec3(1.,.96,.92),smoothstep(.66,1.84,veil)*(.6-.38*d.y));
+        #elif REEF
           vec2 p=d.xz*18.;
           float ripple=sin(p.x+time+cos(p.y*.6))+cos(p.y-time*.65+sin(p.x*.7));
           col=mix(zenith,edge,smoothstep(-.45,1.,d.y));
@@ -67,7 +72,23 @@ function build(ctx,q) {
   for(let i=1;i<24;i++) {
     const a=i*tau/24, r=88+15*(i%4), x=Math.sin(a)*r,z=Math.cos(a)*r,y=q.height(x,z);
     const h=10+(i*11%19);
-    if(q.id==='volcano') {
+    if(q.id==='skyisland') {
+      if (i%4===0) {
+        const hoop=9+i*0.18;
+        part('ring',base,x,y+18,z,hoop,hoop,hoop,0,a);
+        part('ring',glow,x,y+18,z,hoop-1,hoop-1,hoop-1,0,a);
+        for (let j=-2;j<=2;j++) {
+          const dx=j*2.7, span=Math.sqrt(hoop*hoop-dx*dx);
+          part('box',glow,x+dx*Math.cos(a),y+18,z-dx*Math.sin(a),0.09,span*2,0.09);
+        }
+        part('spire',base,x,y+3,z,1.6,12,1.6);
+        block(x,z,1.6);
+      }
+      const ox=214*Math.sin(a), oz=214*Math.cos(a), level=106+10*(i%6);
+      part('spire','#9587be',ox,level,oz,12,29,12,Math.PI,0);
+      part('orb','#89d8a6',ox,level+14,oz,13,3,13);
+      for(let j=-1;j<=1;j++) part('orb','#fff5ef',ox+9*j,level-12+j*3,oz,16,7,11);
+    } else if(q.id==='volcano') {
       part('spire',base,x,y+h/2-4,z,8,h+8,8,0,a,0.07);
       part('spire',glow,x,y+h-1,z,4,4,4);
       for(let j=0;j<4;j++) part('orb',glow,x+Math.sin(j+i)*3,y+h+7*j+3,z,1,1,1);

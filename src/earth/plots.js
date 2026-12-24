@@ -13,12 +13,20 @@ const specs = [
     ['#51b9b7','#194d79'],['#f8e29d','#568e98'],['#427e96','#222e59']],
   ['space','Space World',-4200,300,'Moonfall Basin','Walk between craters under the rings of a giant planet.',
     ['#b1abc7','#514c84'],['#abfffa','#598acf'],['#766e9f','#343564']],
+  ['skyisland','Sky Island',-5000,1300,'Cloud Harp','Five brass hoops hang above the high meadow. Watch the wind for wings.',
+    ['#80d69a','#4d8098'],['#fff1a7','#c68868'],['#9f94ba','#514874']],
   ['galaxy','Galaxy Mecha World',-3400,1080,'The Last Hangar','A court of sleeping machines at the far end of the galaxy.',
     ['#494265','#221b46'],['#83ffeb','#2088ad'],['#645388','#27244c']],
 ];
 function realm([id,name,x,z,arena,line,ground,path,cliff]) {
   function height(u,v) {
     const r=Math.hypot(u,v);
+    if (id==='skyisland') {
+      if (r<68) return 138;
+      const edge = 166+8*Math.sin(Math.atan2(v,u)*6);
+      const spurs = Math.max(0,Math.min(1,(r-68)/34,(edge-r)/35,(Math.abs(u)-16)/17));
+      return Math.max(-16,138+spurs*(12+9*Math.cos(u*0.09+v*0.05))-Math.max(0,r-edge)*4);
+    }
     if (r<68) return 12;
     if (r>228) return -16;
     const a=Math.atan2(v,u), shore=196+10*Math.sin(a*5)+6*Math.cos(a*9);
