@@ -13,8 +13,8 @@ const CSS = `
 .pot .liq{fill:var(--pc)}
 .pot-cd{position:absolute;inset:0;border-radius:inherit;background:rgba(10,8,22,.74);transform-origin:top;transform:scaleY(0)}
 .pot-t{position:absolute;inset:0;display:grid;place-items:center;font:700 1.15em var(--f-display);text-shadow:0 1px 3px #000}
-.pot-n{position:absolute;right:-.3em;bottom:-.35em;min-width:1.35em;padding:.05em .25em;border-radius:3px;background:#1e1834;box-shadow:0 0 0 1px rgba(255,248,234,.4);font:700 .86em/1.25 var(--f-body);text-align:center}
-.pot kbd{position:absolute;left:50%;top:-.75em;transform:translateX(-50%)}
+.pot-n{position:absolute;left:-.3em;top:-.35em;min-width:1.35em;padding:.05em .25em;border-radius:3px;background:#1e1834;box-shadow:0 0 0 1px rgba(255,248,234,.4);font:700 .86em/1.25 var(--f-body);text-align:center}
+
 .pot.none{opacity:.5}.pot.no{animation:lr-shake .3s ease}
 .pot-nm{position:absolute;right:0;bottom:calc(100% + 1.2em);white-space:nowrap;text-align:right;font:700 .95em/1.2 var(--f-display);color:#fff8ea;text-shadow:0 1px 3px #000,0 0 6px rgba(20,16,40,.8);opacity:0;transition:opacity .2s;pointer-events:none}
 .pot-nm small{display:block;font:500 .84em var(--f-body)}

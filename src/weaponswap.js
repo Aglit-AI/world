@@ -21,7 +21,7 @@ const PIC = {
 const pic = (type) => '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + (PIC[type] || PIC.sword) + '</svg>';
 const CSS = `
 .arm-b{position:relative;width:3.7em;height:3.7em;flex:none;padding:0;border:0;border-radius:.9em .3em .9em .3em;background:rgba(30,24,52,.72);box-shadow:0 0 0 1.5px rgba(255,248,234,.34);color:#fff8ea;cursor:pointer;pointer-events:auto;touch-action:none}
-.arm-b>svg{position:absolute;inset:18%;width:64%;height:64%}.arm-b kbd{position:absolute;left:50%;top:-.75em;transform:translateX(-50%)}
+.arm-b>svg{position:absolute;inset:18%;width:64%;height:64%}
 .arm-b.lone{opacity:.5}.arm-b.no{animation:lr-shake .3s ease}
 .touch-on .hud-br>.arm-b,html.tc-on .hud-br>.arm-b{display:none}
 .arm-b.tc-b{position:absolute;width:var(--w);height:var(--w);font-size:14px;overflow:visible}.arm-b.tc-b kbd{display:none}

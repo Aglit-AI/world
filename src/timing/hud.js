@@ -24,7 +24,7 @@ const CSS = `
 .tm-key{position:relative;width:3.1em;height:3.1em;padding:0!important;display:grid;place-items:center;color:#fff6df!important;background:rgba(18,14,30,.62)!important;border:1px solid rgba(255,238,205,.32)!important;border-radius:0!important;box-shadow:none!important;font-size:1em;cursor:pointer}
 .tm-key svg{width:1.6em;height:1.6em}
 .tm-key b{color:#fff6df;position:absolute;left:50%;bottom:calc(100% + .3em);transform:translateX(-50%);font:600 .8em/1 var(--f-body,sans-serif);white-space:nowrap;text-shadow:0 1px 3px #000,0 0 6px rgba(0,0,0,.7)}
-.tm-key kbd{position:absolute;left:50%;bottom:-.75em;transform:translateX(-50%);white-space:nowrap}
+
 .tm-key u,.tc-b .tm-u{position:absolute;inset:0;border:2px solid var(--tc,#ffd98a);transform:scale(var(--s,2));opacity:0;pointer-events:none;text-decoration:none}
 .tm-parry[hidden],.tc-pad .tc-parry[hidden]{display:none!important}
 .tm-parry{width:3.7em;height:3.7em;border-color:rgba(255,217,138,.7)!important}

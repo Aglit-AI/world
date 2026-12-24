@@ -162,7 +162,7 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .pchip-cd { position: absolute; inset: 0; background: rgba(42, 36, 64, .62); transform-origin: center bottom; transform: scaleY(0); }
 .pchip-el { position: absolute; right: -.4em; top: -.4em; width: 1.35em; height: 1.35em; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 1.5px var(--ink); display: grid; place-items: center; }
 .pchip-el .ic { width: 1em; height: 1em; vertical-align: 0; }
-.pchip kbd { position: absolute; left: -.45em; top: -.45em; font-size: .62em !important; }
+.pchip kbd { position: absolute; right: -.45em; bottom: .1em; font-size: .62em !important; }
 .pchip-hp { position: absolute; left: 4%; right: 4%; bottom: -.5em; height: .24em; border-radius: 2px; background: rgba(30, 24, 52, .7); overflow: hidden; }
 .pchip-hp i { display: block; height: 100%; background: var(--ok); transform-origin: left center; }
 .pchip-en { position: absolute; right: -.42em; bottom: .1em; width: .26em; height: 1.4em; border-radius: 2px; background: rgba(30, 24, 52, .7); overflow: hidden; }
@@ -348,7 +348,13 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .sk.cooling .sk-ring .cd { opacity: 1; }
 .sk.cooling .sk-ic { opacity: .3; }
 .sk-cd { position: absolute; inset: 0; display: grid; place-items: center; font: 700 1.25em var(--f-display); text-shadow: 0 0 4px var(--paper), 0 0 4px var(--paper); }
-.sk kbd { position: absolute; left: 50%; bottom: -.7em; transform: translateX(-50%); }
+
+/* Action keys are square and low on the right. Stock is high on the left. */
+:is(.sk,.hk-cur,.trp,.arm-b,.pot,.tm-key) > kbd {
+  position: absolute; bottom: -.64em; right: -.36em; pointer-events: none;
+  box-shadow: 0 0 0 1px var(--paper);
+}
+:is(.trp-n,.pot-n,.hk-cur > b,.hh-touch b):not(:empty)::before { content: '×'; }
 .sk-ult.ready { box-shadow: var(--line), 0 0 0 .3em var(--ec), 0 0 0 calc(.3em + 2px) var(--ink), 0 0 1.3em .2em var(--ec); }
 .sk.burst { animation: lr-burst .45s ease; }
 .sk.shake { animation: lr-shake .3s ease; }
@@ -634,7 +640,7 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 .tile:hover { transform: translateY(-2px); }
 .tile.on { background: #fff1c9 !important; box-shadow: inset 0 0 0 2.5px var(--ink), inset 0 -.32em 0 var(--rc, var(--gold)); }
 .tile .ic { width: 2.4em; height: 2.4em; vertical-align: 0; }
-.tile b { position: absolute; right: .3em; bottom: .45em; font: 600 .7em var(--f-display); background: var(--paper); border-radius: 99px; padding: 0 .38em; box-shadow: 0 0 0 1px rgba(42, 36, 64, .2); }
+.tile b { position: absolute; left: .3em; top: .35em; font: 600 .7em var(--f-display); background: var(--paper); border-radius: 99px; padding: 0 .38em; box-shadow: 0 0 0 1px rgba(42, 36, 64, .2); }
 .tile-own { position: absolute; left: .22em; top: .22em; width: 1.45em; height: 1.45em; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--ink); }
 .targets { display: flex; gap: .5em; margin-top: .7em; }
 .tgt { width: 3.3em; display: flex; flex-direction: column; align-items: center; gap: .3em; padding: .3em !important; border-radius: .9em !important; transition: background-color .12s ease, box-shadow .12s ease; }

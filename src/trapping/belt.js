@@ -8,8 +8,8 @@ import { TRAPS, TRAP_ITEMS } from './rules.js';
 const CSS = `
 .trp{position:relative;width:3.7em;height:3.7em;flex:none;padding:0;border:0;border-radius:.9em .3em .9em .3em;background:rgba(30,24,52,.72);box-shadow:0 0 0 1.5px rgba(255,248,234,.34);color:#fff8ea;cursor:pointer;touch-action:none}
 .trp svg{position:absolute;inset:11%;width:78%;height:78%}.trp .a{fill:var(--tc)}
-.trp-n{position:absolute;right:-.3em;bottom:-.35em;min-width:1.35em;padding:.05em .25em;border-radius:3px;background:#1e1834;box-shadow:0 0 0 1px rgba(255,248,234,.4);font:700 .86em/1.25 var(--f-body);text-align:center}
-.trp>kbd{position:absolute;left:50%;top:-.75em;transform:translateX(-50%)}
+.trp-n{position:absolute;left:-.3em;top:-.35em;min-width:1.35em;padding:.05em .25em;border-radius:3px;background:#1e1834;box-shadow:0 0 0 1px rgba(255,248,234,.4);font:700 .86em/1.25 var(--f-body);text-align:center}
+
 .trp.none{opacity:.5}.trp.no{animation:lr-shake .3s ease}.trp.now{box-shadow:0 0 0 2.5px var(--tc),0 0 18px var(--tc);animation:trp-now 1s ease-in-out infinite}
 @keyframes trp-now{50%{box-shadow:0 0 0 2.5px var(--tc),0 0 4px var(--tc)}}
 .touch-on .hud-br>.trp,html.tc-on .hud-br>.trp{display:none}
@@ -26,7 +26,7 @@ const CSS = `
 .trp-row{position:absolute;left:50%;bottom:27%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;width:max-content;max-width:min(94vw,760px);gap:9px;z-index:30;pointer-events:none;opacity:0;transition:opacity .12s}.trp-row.on{opacity:1;pointer-events:auto}
 .trp-o{position:relative;width:min(142px,30vw);padding:12px 8px 11px;border:0;border-radius:14px 5px 14px 5px;background:rgba(24,18,44,.86);color:#fff8ea;text-align:center;font:600 16px/1.2 var(--f-body);cursor:pointer;touch-action:manipulation}
 .trp-o svg{width:54px;height:54px;display:block;margin:0 auto 5px}.trp-o .a{fill:var(--tc)}.trp-o b{display:block;font:700 17px/1.15 var(--f-display)}.trp-o small{display:block;margin-top:3px;font:500 14px/1.25 var(--f-body);opacity:.86}
-.trp-o i{position:absolute;right:9px;top:7px;font:700 17px var(--f-display)}.trp-o kbd{position:absolute;left:8px;top:8px}.trp-o.at{box-shadow:0 0 0 3px var(--tc)}.trp-o.none{opacity:.5}
+.trp-o i{position:absolute;left:9px;top:7px;font:700 17px var(--f-display)}.trp-o kbd{position:absolute;right:5px;bottom:5px}html:not(.tc-on) .trp-o{padding-bottom:29px}.trp-o.at{box-shadow:0 0 0 3px var(--tc)}.trp-o.none{opacity:.5}
 html.tc-on .trp-o kbd{display:none}@media (max-width:560px){.trp-row{bottom:44%;gap:6px;max-height:50vh}.trp-o{padding:10px 4px;font-size:14px}.trp-o b{font-size:15px}.trp-o small{font-size:13px}}
 @media (max-height:480px){.trp-row{bottom:auto;top:17%}}@media (prefers-reduced-motion:reduce){.trp.now{animation:none}}`;
 const L = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
