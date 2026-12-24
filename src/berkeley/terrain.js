@@ -1,5 +1,6 @@
 import {tones} from './cover.js';
 import {waterLife} from './waterLife.js';
+import {groundChunks} from './groundChunks.js';
 import * as T from 'three';
 
 import {N} from './projection.js';
@@ -79,12 +80,12 @@ export function terrain(world,survey,invalidate,frame,lighting){
   geo.setAttribute('color',rgb);
   const mix=new T.BufferAttribute(new Float32Array(pos.count*3),3);
   geo.setAttribute('surfaceMix',mix);
-  const land=new T.Mesh(geo,surfaceMaterial(lighting,world.position));
-  land.renderOrder=-2;
+  const surface=surfaceMaterial(lighting,world.position);
+  // The vertex shader lowers the underlay by up to 3.18 m at the survey.
+  const land=groundChunks(geo,surface,-2,3.2);
   const water=waterLife();
-  water.attach(land.material);
-  land.receiveShadow=true;
-  world.add(land);
+  water.attach(surface);
+  world.add(land.root);
   let settle,revision=0,cx=Infinity,cz=Infinity,changed=true,retry=0;
   function sample(x,z){
     const edge=Math.max(-510-x,x-340,-445-z,z-355);
@@ -211,7 +212,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
       if(t.data&&intersects(t.i,t.j,reach))slide=false;
       t.abort.abort();tiles.delete(k);
     }
-    land.position.set(a,0,b);
+    land.root.position.set(a,0,b);
     const left=Math.max(0,-dx),right=Math.min(segments,segments-dx);
     const top=Math.max(0,-dz),bottom=Math.min(segments,segments-dz);
     if(slide){
@@ -247,7 +248,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
       }
     }
     rgb.needsUpdate=mix.needsUpdate=true;
-    if(regrade){pos.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere()}
+    if(regrade){pos.needsUpdate=true;geo.computeVertexNormals();land.updateBounds()}
   }
   function reset(){
     water.reset();

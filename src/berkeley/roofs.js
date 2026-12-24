@@ -57,6 +57,37 @@ export async function roofBuilder(fetchAsset,inside,offset){
   const [index,bin]=KITDATA.ready?[null,null]:await Promise.all(['world.json','world.bin'].map(f=>fetchAsset(root+f)));
   const parts=new Map(),maps=new Map(),loader=new T.TextureLoader();
   const foliage=canopy();
+  // Small furniture repeats over whole districts. Submit just the nearby
+  // instances, retaining their exact seats and collision data at all ranges.
+  const props=new Set();
+  let eyeX=Infinity,eyeY=Infinity,eyeZ=Infinity;
+  function updateProps(batch){
+    const {rows,meshes,shown,range}=batch;
+    let changed=false;
+    for(let i=0;i<rows.length;i++){
+      const e=rows[i][0].elements,far=range+(shown[i]?10:0);
+      const draw=Number((e[12]-eyeX)**2+(e[13]-eyeY)**2+(e[14]-eyeZ)**2<far*far);
+      if(draw!==shown[i]){changed=true;shown[i]=draw}
+    }
+    if(!changed)return;
+    const tint=new T.Color();
+    for(const {mesh,slot} of meshes){
+      let n=0;
+      for(let i=0;i<rows.length;i++)if(shown[i]){
+        const [matrix,color]=rows[i];
+        mesh.setMatrixAt(n,matrix);
+        mesh.setColorAt(n++,tint.set(paint[slot]||color).multiplyScalar(1.45));
+      }
+      mesh.visible=!!n;mesh.count=n;
+      if(n){mesh.instanceColor.needsUpdate=mesh.instanceMatrix.needsUpdate=true;mesh.boundingSphere=null}
+    }
+  }
+  function follow(p){
+    foliage.follow(p);
+    if((p.x-eyeX)**2+(p.y-eyeY)**2+(p.z-eyeZ)**2<16)return;
+    eyeX=p.x;eyeY=p.y;eyeZ=p.z;
+    for(const batch of props)updateProps(batch);
+  }
   function geometry(p){
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.BufferAttribute(new Float32Array(bin,p.p,p.n*3),3));
@@ -183,6 +214,17 @@ export async function roofBuilder(fetchAsset,inside,offset){
         }
       }
       if(pieces[0].lods){foliage.add(parent,name,rows,pieces,paint);continue}
+      if(offset&&['bench','lantern','coffeeCounter','table','barrel','vase_tall'].includes(name)){
+        const meshes=pieces.map(({geo,material,slot})=>{
+          const mesh=new T.InstancedMesh(geo,material,rows.length);
+          mesh.name=name;mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh);
+          return {mesh,slot};
+        });
+        const batch={rows,meshes,shown:new Uint8Array(rows.length).fill(255),range:name==='lantern'?55:84};
+        props.add(batch);updateProps(batch);
+        meshes[0].mesh.addEventListener('dispose',()=>props.delete(batch));
+        continue;
+      }
       for(const {geo,material,slot,leaves} of pieces){
       const mesh=new T.InstancedMesh(geo,material,rows.length);
       rows.forEach(([matrix,tint],i)=>{
@@ -191,10 +233,11 @@ export async function roofBuilder(fetchAsset,inside,offset){
         if(leaves)color.lerp(new T.Color(0xffffff),.68);
         mesh.setColorAt(i,color.multiplyScalar(leaves?1.12:1.45));
       });
+      mesh.name=name;
       mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh);
     }
     }
     batches.clear();
   }
-  return {fit,flush,put,trunk,follow:foliage.follow};
+  return {fit,flush,put,trunk,follow};
 }

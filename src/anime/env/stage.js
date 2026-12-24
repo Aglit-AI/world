@@ -53,12 +53,27 @@ export function compile() {
   // render otherwise compiles an extra view at the unpositioned camera.
   if (!saver.compactGraphics) timed('compile', () => look.render(0));
 }
+// The two worlds share a scene. Three normally recalculates transforms for
+// both of them and every hidden actor on each draw. Walk visible containers
+// only. Preserve Three's own full updates for rigs, bones, LODs and meshes
+// with custom transforms. Refresh parents first, including on reappearance.
+function updateVisible(node) {
+  if (!node.visible) return;
+  if (!node.children.length || node.updateMatrixWorld !== THREE.Object3D.prototype.updateMatrixWorld ||
+      node.isBone || node.isLOD || node.isMesh) {
+    node.updateMatrixWorld(true);
+    return;
+  }
+  node.updateWorldMatrix(false, false);
+  node.matrixWorldNeedsUpdate = false;
+  for (let i = 0; i < node.children.length; i++) updateVisible(node.children[i]);
+}
 let earth = false, waterVisible = true;
 export function render(dt) {
   const d = saver.before(dt);
   if (d < 0) return;
   if (!earth) { camera.updateMatrixWorld(); updateFlora(camera, focus); }
-  look.render(d);
+  look.render(d, earth ? updateVisible : null);
 }
 export function setQuality(q) {
   tier = q; if (!look) return; look.quality(saver.compactGraphics ? 'low' : TIER[q] || 'auto'); setFoliageAA(look.stats.msaa > 0); look.sun.castShadow = q !== 'low'; grassQ = q === 'high' ? 1 : q === 'medium' ? 0.8 : 0.5; grassR = -1; if (sky) sky.quality(q); setFloraDensity(grassQ * plants); saver.refresh();

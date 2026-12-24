@@ -23,6 +23,7 @@ export function esplanade(city,data,ground,offset){
   const art=miniature(true);
   const store=offset&&(city.userData.climb??=createStore());
   const radii=planeRows(city,trees,ground,store,offset);
+  data.followPlanes=radii.follow;
   for(const [x,z] of sproul){
     const y=ground(x,z);
     art.box('#5c5041',x,y+.042,z,1.38,.036,1.38,0,angle);

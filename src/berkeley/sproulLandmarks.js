@@ -211,6 +211,39 @@ function satherGate(root,ground,origin,store){
   kit.mesh(group);inscription(group);
 }
 
+// The Bancroft Strip marked a separate campus entrance after the end of
+// Telegraph moved south. The archive describes low posts 26 ft inside the
+// plaque line. Space the posts to fit today's walk, keeping the centre open.
+// https://digicoll.lib.berkeley.edu/record/286509/files/brk00039654a.pdf#page=3
+function bancroftEntrance(root,ground,origin,store){
+  const yaw=Math.atan2(2.1,12.3),c=Math.cos(yaw),s=Math.sin(yaw);
+  const plaques=151.42,posts=plaques-26*.3048;
+  const x=-147.6+s*posts,z=202+c*posts,kit=miniature();
+  // The MLK arcade projects over the western edge. Stop short of its
+  // columns and keep clear of the last two pairs of pollarded street trees.
+  for(const u of [-7.44,-4.96,-2.48,2.48,4.96,7.44,9.92,12.4]){
+    const a=x+c*u,b=z-s*u,y=ground(a,b)+.041;
+    const at=h=>[u,y+h,0];
+    kit.rod('#71685e',at(-.12),at(.046),.32);
+    kit.rod(granite,at(.046),at(.127),.288);
+    kit.rod(stone,at(.127),at(.818),.273);
+    kit.rod('#958a79',at(.818),at(.845),.263);
+    kit.rod('#d5cbb8',at(.845),at(.909),.274);
+    kit.rod(light,at(.909),at(.949),.274,true);
+    store.add(round(origin.x+a,origin.z+b,.276,origin.y+y-.12,origin.y+y+.949,'thing'));
+  }
+  // Inlaid copper boundary plates. No barriers or collision across the paving.
+  const v=plaques-posts;
+  for(const u of [-6,-2,2,6,10]){
+    const y=ground(x+c*u+s*v,z-s*u+c*v)+.041;
+    kit.box('#534237',u,y+.004,v,.353,.022,.212);
+    kit.box('#ad7551',u,y+.016,v,.325,.008,.186);
+    for(const d of [-.042,0,.042])kit.box('#674832',u,y+.021,v+d,d?.22:.267,.004,.012);
+  }
+  const mesh=kit.mesh(root);
+  mesh.position.set(x,0,z);mesh.rotation.y=yaw;mesh.name='Bancroft & Telegraph • south entrance';
+}
+
 function ludwigsFountain(root,ground,origin,store){
   const X=-145.5,Z=276.7,Y=ground(X,Z),group=new T.Group(),kit=miniature();
   group.name="Ludwig's Fountain";group.position.set(X,Y,Z);root.add(group);
@@ -284,6 +317,7 @@ function ludwigsFountain(root,ground,origin,store){
 
 export function sproulLandmarks(root,ground,origin,store){
   satherGate(root,ground,origin,store);
+  bancroftEntrance(root,ground,origin,store);
   goldenBear(root,ground,origin,store);
   ludwigsFountain(root,ground,origin,store);
 }

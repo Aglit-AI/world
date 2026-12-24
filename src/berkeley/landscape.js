@@ -1,5 +1,7 @@
 import {campusTrees} from './campusTrees.js';
+import {groundChunks} from './groundChunks.js';
 import {factoryGround} from './gladeSite.js';
+import {unionX,unionZ,unionYaw} from './sproulFootprints.js';
 import {channel,streams} from './creeks.js';
 import * as T from 'three';
 import { bakeGround, bakeGroundAsync, grassField, terrainMat } from '../anime/look/cohesion.js';
@@ -12,6 +14,52 @@ const plaza=[[-21,0,-8.93,8.93],[0,12,-10,10],[12,21,-13.5,13.6],
   [21,62,-19,16],[62,68,-22,24],[68,89,-22,30],[89,95,-17,24],
   [95,131,-14,15],[131,146,-13.5,13.5],[146,151.8,-13.5,13.5]];
 const gateAngle=Math.atan2(2.1,12.3),ca=Math.cos(gateAngle),sa=Math.sin(gateAngle);
+// The lower court reaches from Zellerbach to the MLK arcade, then travels
+// east between Chávez and MLK. Meet the brick walk exactly at its west edge.
+const westWalk=(u,v)=>[-147.6+ca*u+sa*v,202-sa*u+ca*v];
+const lowerPlaza=[[-245,281],[-241,303.5],[-233.9,302.3],[-225.6,355],
+  [-182,355],[-193.2,297.3],[-172,295],[-172,296.5],
+  westWalk(-17,95),westWalk(-17,89),westWalk(-22,89),westWalk(-22,62),westWalk(-19,62),
+  westWalk(-19,58),[-181,265.5],[-223,272.9],[-224,278.2]];
+
+function lowerSproulPaving(city,heightAt){
+  // One mipmapped swatch of lightly exposed aggregate. The fine joints fade
+  // with distance and the whole court uses a single UV grid parallel to MLK.
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#90877b';ctx.fillRect(0,0,256,256);
+  const slab=['#d9d0c1','#d2cabb','#d8cfbf','#d4caba','#d6cec0'];
+  for(let j=0;j<8;j++)for(let i=0;i<8;i++){
+    const x=i*32,y=j*32;
+    ctx.fillStyle=slab[(i*3+j*7+i*j)%slab.length];ctx.fillRect(x+1,y+1,31,31);
+    ctx.fillStyle='#fff8e96b';ctx.fillRect(x+1,y+1,31,1);ctx.fillRect(x+1,y+2,1,30);
+    ctx.fillStyle='#74695a2b';ctx.fillRect(x+1,y+31,31,1);
+  }
+  let seed=73;
+  for(let i=0;i<3200;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    ctx.fillStyle=i%2?'#fffbe440':'#655d492b';ctx.fillRect(seed>>>24,seed>>>16&255,1,1);
+  }
+  const map=new T.CanvasTexture(canvas);
+  map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const pos=[],uv=[],lift=.041,c=Math.cos(unionYaw),s=Math.sin(unionYaw);
+  const points=lowerPlaza.map(([x,z])=>[x,heightAt(x,z)+lift,z]);
+  function face(a,b,d){
+    for(const [x,y,z] of [a,b,d]){
+      pos.push(x,y,z);
+      uv.push((c*(x-unionX)-s*(z-unionZ))/6.4,(s*(x-unionX)+c*(z-unionZ))/6.4);
+    }
+  }
+  const rim=lowerPlaza.map(([x,z])=>new T.Vector2(x,z));
+  for(const [a,b,d] of T.ShapeUtils.triangulateShape(rim,[])){
+    drape([points[a],points[d],points[b]],lift,null,heightAt,face,0,2.5);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
+  const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({map}));
+  mesh.name='Lower Sproul • concrete square';mesh.receiveShadow=true;city.add(mesh);
+}
 function onBridge(x,z){
   const u=ca*(x+147.6)-sa*(z-202),v=sa*(x+147.6)+ca*(z-202);
   return Math.abs(u)<8.93&&v>=-21&&v<=0;
@@ -176,7 +224,7 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
   // Reuse the creek mask for the static road fallback. The detailed paint
   // arrives with the streamed road network, never as a second set of stripes.
   const creeks=[],surface=new Uint8Array(W*H);
-  const colors=['','#71967d','#397b80','#d1bea6','#928e96','#606c7e','#4f5b70','#bc846a'];
+  const colors=['','#71967d','#397b80','#d1bea6','#928e96','#606c7e','#4f5b70','#bc846a','#d6cdbf'];
   for(const [width,raw] of data.paths){
     const path=width?raw:channel(raw,3.7,q=>creeks.push(q));
     for(let k=1;k<path.length;k++){
@@ -199,6 +247,20 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
   }
   // Share the footprint between grass, low-detail colour and the ordinary
   // flagstone cutout. Leave the bridge and the road at Bancroft intact.
+  // Fill runs between edge crossings rather than querying the polygon at
+  // every terrain sample during startup.
+  for(let z=261;z<=355;z+=.5){
+    const cuts=[],base=(z+445)*2*W+1020;
+    for(let i=0,j=lowerPlaza.length-1;i<lowerPlaza.length;j=i++){
+      const [x,a]=lowerPlaza[j],[u,b]=lowerPlaza[i];
+      if((a<z)!==(b<z))cuts.push(x+(u-x)*(z-a)/(b-a));
+    }
+    cuts.sort((a,b)=>a-b);
+    for(let i=0;i<cuts.length;i+=2){
+      const start=base+Math.floor(cuts[i]*2),end=base+Math.ceil(cuts[i+1]*2)+1;
+      surface.fill(8,start,end);lanes.fill(1,start,end);
+    }
+  }
   for(let z=178;z<=355;z+=.5)for(let x=-170;x<=-90;x+=.5){
     const u=ca*(x+147.6)-sa*(z-202),v=sa*(x+147.6)+ca*(z-202);
     for(const [a,b,l,r] of plaza)if(v>=a-.45&&v<=b+.45&&u>=l-.45&&u<=r+.45){
@@ -258,12 +320,11 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
   for(let i=0;i<p.count;i++)p.setY(i,heightAt(p.getX(i),p.getZ(i)));
   if(offset){ground.rect.x+=offset.x;ground.rect.y+=offset.z}
   geo.computeVertexNormals();
-  const turf=new T.Mesh(geo,terrainMat(ground));turf.receiveShadow=true;city.add(turf);
+  const turf=terrainMat(ground);
   if(offset){
     // Composite just the survey margin over the mapped land. Stay in the
     // opaque pass so paths, players, water and glass still use the turf depth.
-    const m=turf.material,compile=m.onBeforeCompile,key=m.customProgramCacheKey();
-    turf.renderOrder=-1;
+    const m=turf,compile=m.onBeforeCompile,key=m.customProgramCacheKey();
     m.blending=T.CustomBlending;m.blendSrc=T.SrcAlphaFactor;m.blendDst=T.OneMinusSrcAlphaFactor;
     m.customProgramCacheKey=()=>key+'-survey-margin';
     m.onBeforeCompile=shader=>{
@@ -276,6 +337,7 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
       `);
     };
   }
+  city.add(groundChunks(geo,turf,offset?-1:0).root);
   // One rolling 100 m grass patch covers both surveyed and live tile terrain.
   // Keep the height grid aligned with both the 2.5 m and the 10 m triangles.
   const lawn=bakeGround({size:100,res:128});
@@ -360,11 +422,14 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
   if(!offset)paving.add(pavingMesh({matte:true,ground,heightAt,inside:flagstones,box:[-510,-445,340,355]}));
   city.add(paving);
   kit.flush(city);
-  let blades=true,stones=true,bricks=false;
+  let blades=true,stones=true,bricks=false,concrete=false;
   return (cam,walking,altitude=0)=>{
     kit.follow(cam.position);
     if(!bricks&&(cam.position.x+137)**2+(cam.position.z-264)**2<195**2){
       sproulBricks(city,heightAt);bricks=true;
+    }
+    if(!concrete&&(cam.position.x+202)**2+(cam.position.z-306)**2<155**2){
+      lowerSproulPaving(city,heightAt);concrete=true;
     }
     // Terrain already carries the path and vegetation colours. Above the
     // canopy, skip rebuilding thousands of grass cells and individual slabs.

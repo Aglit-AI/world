@@ -51,22 +51,57 @@ function paint(month,flush){
       }
       ctx.closePath();ctx.fill();ctx.restore();
     }
+  }else{
+    // Keep the winter knuckles open to the sky. Three young London plane
+    // leaves share one stem at (128,491) on the unused half of the bark map.
+    ctx.lineCap='round';ctx.lineJoin='round';
+    for(const [x,y,turn,size,dark,bright] of [
+      [101,419,-1.02,.84,'#43803f','#8dba4c'],
+      [156,425,1.11,.76,'#5b943a','#abd85a'],
+      [131,379,.09,1.05,'#589537','#b6dc58']
+    ]){
+      ctx.beginPath();ctx.moveTo(128,491);ctx.quadraticCurveTo(124,452,x,y);
+      ctx.strokeStyle='#71963e';ctx.lineWidth=5;ctx.stroke();
+      ctx.save();ctx.translate(x,y);ctx.rotate(turn);ctx.scale(size,size);
+      const tint=ctx.createLinearGradient(-39,3,24,-62);
+      tint.addColorStop(0,dark);tint.addColorStop(1,bright);
+      ctx.fillStyle=tint;ctx.strokeStyle=dark;ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(0,0);
+      const lobes=[[16,4],[40,0],[32,-8],[54,-22],[39,-23],[49,-49],
+        [29,-39],[28,-51],[13,-37],[17,-65],[10,-62],[0,-88]];
+      for(const [a,b] of lobes)ctx.lineTo(-a,b);
+      for(let i=lobes.length-2;i>=0;i--)ctx.lineTo(...lobes[i]);
+      ctx.closePath();ctx.fill();ctx.stroke();
+      ctx.strokeStyle='#dbed88';ctx.lineWidth=2.3;
+      for(const [a,b] of [[0,-77],[-41,-40],[41,-40],[-41,-17],[41,-17]]){
+        ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(a,b);ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
   const map=new T.CanvasTexture(canvas);
   map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.anisotropy=4;
-  return new T.MeshLambertMaterial({map,vertexColors:true,side:flush?T.DoubleSide:T.FrontSide,alphaTest:flush?.4:0});
+  return new T.MeshLambertMaterial({map,vertexColors:true,alphaTest:flush?.4:.29});
 }
 
 // Sweep connected rings around each bent limb. Radius changes are in the
 // profile itself, from flared roots to the swollen ends of the cut stems.
-function plane(seed,flush){
+function plane(seed,flush,distant=false){
   const rng=makeRng(seed),pos=[],uv=[],col=[],idx=[],joins=[];
   function vertex(p,u,t,tone){
     pos.push(p.x,p.y,p.z);uv.push(u,t);col.push(tone,tone,tone);
   }
   function tube(path,n){
-    const axis=v(0,0,0),side=v(1,0,0),normal=v(0,0,0),p=v(0,0,0);
     let t=rng(),u=rng();
+    // Preserve both RNG draws per tube so the silhouettes, branch tips and
+    // leaf angles stay aligned across resolutions. Pruning scars are subpixel.
+    if(distant){
+      if(n===20){path=[path[0],path[1],path[3],path[7],path[8],path[10],path[11]];n=7}
+      else if(n===12){path=[path[0],path[2],path[4],path[5],path[6],path[8],path[9]];n=5}
+      else if(n===4){path=[path[0],path[2]];n=3}
+      else return;
+    }
+    const axis=v(0,0,0),side=v(1,0,0),normal=v(0,0,0),p=v(0,0,0);
     for(let i=0;i<path.length;i++){
       const [origin,r,shade,lobe=.06]=path[i],base=pos.length/3;
       axis.subVectors(path[Math.min(path.length-1,i+1)][0],path[Math.max(0,i-1)][0]).normalize();
@@ -90,10 +125,14 @@ function plane(seed,flush){
   function leaves(p,yaw,w,tilt){
     const start=pos.length/3,c=Math.cos(yaw),s=Math.sin(yaw);
     const ex=v(c,0,s),ey=v(-s*Math.sin(tilt),Math.cos(tilt),c*Math.sin(tilt));
-    for(const y of [-1,1])for(const x of [-1,1]){
-      vertex(p.clone().addScaledVector(ex,x*w).addScaledVector(ey,y*w*.91),.5+.494*x,.25+.243*y,1+y*.17);
+    // Reverse just the leaf card. The closed trunk and branches stay
+    // single-sided. The sprout's petioles meet the tip of the actual twig.
+    for(const face of [1,-1])for(const y of [-1,1])for(const x of [-1,1]){
+      vertex(p.clone().addScaledVector(ex,x*w).addScaledVector(ey,(y+(flush?0:.86))*w*.91),
+        .5+.494*x,.25+.243*y,1+y*.17);
     }
     idx.push(start,start+1,start+2,start+1,start+3,start+2);
+    idx.push(start+4,start+6,start+5,start+5,start+6,start+7);
   }
   const bend=rng.range(-.118,.118),fork=v(bend,2,.07);
   tube([[v(0,-.58,0),.64,.39,.32],[v(0,.02,0),.535,.58,.29],[v(0,.2,0),.425,.71,.21],
@@ -121,10 +160,11 @@ function plane(seed,flush){
       if(!flush&&j>=2)continue;
       const tip=bud.clone().addScaledVector(up,.18+flush*.48);tip.y+=.13+flush*.72;
       const elbow=bud.clone().lerp(tip,.46);elbow.x+=.078*c;elbow.z+=.062*s;
-      tube([[bud,.03,.51],[elbow,.021,.43],[tip,.003,.53]],4);
+      tube([[distant?head:bud,.03,.51],[elbow,.021,.43],[tip,.003,.53]],4);
       const extra=tip.clone().add(v(.25*Math.sin(dir),-.07,.25*Math.cos(dir)));
       tube([[elbow,.016,.42],[extra,.002,.51]],3);
       if(flush)leaves(tip,dir,.37+flush*.62,j===3?1.1:rng.range(-.7,.6));
+      else leaves(tip,dir-Math.PI*.5+.28*Math.sin(a+j),.239+.036*Math.cos(a*3+j),.62+.35*Math.cos(dir));
     }
   }
   const geo=new T.BufferGeometry();
@@ -145,22 +185,53 @@ function plane(seed,flush){
 export function planeRows(city,trees,ground,store,offset){
   const month=Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',month:'numeric'}).format(new Date()));
   const flush=[0,0,0,.24,.62,.86,1,1,1,.9,.76,.46,0][month];
-  const paintwork=paint(month,flush),rows=[[],[],[]],radii=new Map();
+  const paintwork=paint(month,flush),rows=new Map(),radii=new Map();
   const obj=new T.Object3D();
   for(const [x,z] of trees){
     const rng=makeRng(x+','+z),r=rng.range(.315,.43),h=rng.range(1.86,2.24)*(z>200?1.34:1),y=ground(x,z);
     obj.position.set(x,y,z);obj.rotation.y=rng()*tau;
     obj.scale.set(r/radius,h/2,r/radius);obj.updateMatrix();
-    rows[rng.int(0,2)].push(obj.matrix.clone());
+    // Separate the Campanile and the two Sproul walks for frustum culling.
+    const variant=rng.int(0,2),key=variant+(z<200?0:z<280?3:6);
+    if(!rows.has(key))rows.set(key,[]);
+    rows.get(key).push({matrix:obj.matrix.clone(),x,y,z,switchAt:48+rng()*12,level:-1});
     radii.set(x+','+z,r);
     store?.add(round(offset.x+x,offset.z+z,r,-Infinity,offset.y+y+h+.8,'wall',{tree:'London plane',base:offset.y+y}));
   }
-  rows.forEach((parts,k)=>{
-    if(!parts.length)return;
-    const mesh=new T.InstancedMesh(plane(452+k,flush),paintwork,parts.length);
-    mesh.name='London planes · Campanile and Sproul';
-    parts.forEach((m,i)=>mesh.setMatrixAt(i,m));
-    mesh.receiveShadow=true;city.add(mesh);
-  });
+  const geometry=[],batches=[];
+  for(const [key,parts] of rows){
+    const meshes=[0,1].map(level=>{
+      const k=key%3,shape=geometry[k+level*3]??=plane(452+k,flush,level===1);
+      const mesh=new T.InstancedMesh(shape,paintwork,parts.length);
+      mesh.name='London planes · '+['Campanile','Upper Sproul','Bancroft'][Math.floor(key/3)];
+      mesh.receiveShadow=level===0;mesh.visible=false;mesh.count=0;
+      city.add(mesh);return mesh;
+    });
+    batches.push({parts,meshes});
+  }
+  let px=Infinity,py=Infinity,pz=Infinity;
+  radii.follow=({x,y,z})=>{
+    if((px-x)**2+(py-y)**2+(pz-z)**2<9)return;
+    px=x;py=y;pz=z;
+    for(const {parts,meshes} of batches){
+      let changed=false;
+      for(const p of parts){
+        const d=(x-p.x)**2+(z-p.z)**2+(y-p.y-2)**2;
+        const level=d>(p.switchAt+(p.level===0?8:0))**2?1:0;
+        if(level!==p.level){p.level=level;changed=true}
+      }
+      if(!changed)continue;
+      for(const mesh of meshes)mesh.count=0;
+      for(const p of parts){
+        const mesh=meshes[p.level];
+        mesh.setMatrixAt(mesh.count++,p.matrix);
+      }
+      for(const mesh of meshes){
+        mesh.visible=mesh.count>0;
+        if(mesh.visible){mesh.instanceMatrix.needsUpdate=true;mesh.boundingSphere=null}
+      }
+    }
+  };
+  radii.follow({x:0,y:0,z:0});
   return radii;
 }
