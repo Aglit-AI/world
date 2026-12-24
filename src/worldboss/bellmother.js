@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { G, on, emit, heightAt, enemyStats } from '../core.js';
 import { burst, anySeed } from '../loot/table.js';
+import { weaponTypeOf } from '../arms.js';
 import { ITEMS } from '../data.js';
 import { spawn, kill } from '../fx.js';
 import { toonMat, glowMat, addOutline } from '../toon.js';
@@ -87,6 +88,10 @@ function findHome() { home = { ...HOME }; fight = { ...FIGHT }; B.yaw = 0; }
 
 // ---- together (share.js; the server's half is referee.js) ----------------------------------------------------------
 // The lead's game picks the blows. The others hear each one the bar before it lands, start her song on that bar and play the blow.
+// A swarm is a bells phrase with doubled side and one extra elapsed-time word.
+// All clients derive the same circles without transmitting 120 pairs of coordinates.
+const FLOCK = [3, 5, 7, 9, 11, 13], DOWN = 4;
+const signature = move => { if (near(60)) emit('boss:signature', { name: 'Mother Hen', move }); };
 const PH = ['under', 'risen', 'roar', 'fight', 'stagger', 'home'], MV = Object.keys(MOVES);
 let farWord = null;
 const S = share(DEF.id, {
@@ -95,6 +100,7 @@ const S = share(DEF.id, {
   poke(c, v) {
     if (c === POKE.WAKE && S.lead && !fighting()) { ring(); return; }
     if (!e || !S.lead) return;
+    if (c === DOWN && B.pending?.flock && v === B.seq % 1000) { land(true); return; }
     if (c === POKE.WAKE) wake(); else if (c === POKE.STAGGER) e.staggerT = Math.max(e.staggerT, 1);
     else if (c === POKE.PARRY) {
       drama.last.turned(e);                                // word travels: a friend's parry may come just after the toll has landed here
@@ -102,14 +108,20 @@ const S = share(DEF.id, {
       else if (B.pending || B.activeT > 0) { answered(); bell(587.3, 0.4, 3, true); }
     }
   },
-  take() { B.seq = Math.max(B.seq, B.seenSeq); B.bar0 = null; B.nextBar = B.bar + 1; B.pending = null; e && drama.last.end(e); B.roarUntil = Math.min(B.roarUntil, B.bar + 2); B.stagUntil = Math.min(B.stagUntil, B.bar + 2); },
+  take() { if (B.pending?.flock) { unmark(); rig.hush(); } B.flightAt = B.bar + 7; B.seq = Math.max(B.seq, B.seenSeq); B.bar0 = null; B.nextBar = B.bar + 1; B.pending = null; e && drama.last.end(e); B.roarUntil = Math.min(B.roarUntil, B.bar + 2); B.stagUntil = Math.min(B.stagUntil, B.bar + 2); },
   fall(n) { B.helpers = n - 1; beginSilence(true); },
   fell() { beginSilence(false); },
 });
 function tellAll() {
   const ph = PH.indexOf(B.phase); if (ph < 0) return;
   const a = [home.x, home.z, B.yaw, ph, B.seq, B.stage, B.pending ? MV.indexOf(B.pending.name) : -1, B.broke ? 1 : 0, e ? drama.last.from(e) : 0, B.pending ? B.pending.side : 0];
-  if (B.pending) for (const q of B.pending.spots) a.push(q.x, q.z);
+  if (B.pending?.flock) {
+    a[9] *= 2;
+    // Keep a valid three-impact rain pattern for a teammate on an older build.
+    for (const w of B.pending.waves.slice(0,3)) a.push(w[7].x,w[7].z);
+    a.push(B.pending.t);
+  }
+  else if (B.pending) for (const q of B.pending.spots) a.push(q.x, q.z);
   const sig = B.phase + B.seq + B.stage + B.broke + !!B.pending, soon = sig !== B.told; B.told = sig;
   S.tell(a, soon);
 }
@@ -120,13 +132,18 @@ function follow() {
   if (broke && !B.broke) breakHeart();
   if (stage > B.stage && phase === 'roar') { B.stage = stage; stageFx(); return; }
   B.stage = stage || 1;
+  if (B.pending?.flock && mv < 0 && phase === 'fight') { unmark(); rig.hush(); B.pending = null; e._atk = null; }
   if (phase === 'roar' && !fighting()) { rise(); return; }
   if (mv >= 0 && seq !== B.seenSeq) {
     B.seenSeq = B.seq = seq; if (B.phase !== 'fight') { B.phase = 'fight'; e.invuln = false; e.aggro = true; }
     const spots = []; for (let i = 10; i + 1 < farWord.length; i += 2) spots.push({ x: farWord[i], z: farWord[i + 1] });
-    B.yaw = yaw; warn(MV[mv], yaw, spots, side < 0 ? -1 : 1, from); return;
+    const swarm = MV[mv] === 'bells' && Math.abs(side) === 2;
+    B.yaw = yaw; warn(MV[mv], yaw, spots, side < 0 ? -1 : 1, from, swarm, swarm ? farWord.at(-1) : 0); return;
   }
-  if (phase === 'stagger' && B.phase !== 'stagger') { reel(99); }
+  if (phase === 'stagger' && B.phase !== 'stagger') {
+    if (B.pending?.flock && near()) emit('toast', { text: 'She’s down! Strike the heart egg.', kind:'good', icon:'boss' });
+    reel(99);
+  }
   else if (phase === 'fight' && (B.phase === 'stagger' || B.phase === 'roar')) { B.phase = 'fight'; e.invuln = false; e.aggro = true; e.state = 'chase'; guard(); }
   else if ((phase === 'home' || phase === 'risen') && fighting()) { goHome(); B.phase = phase; }
   if (phase === 'risen') { B.broke = false; B.heartHp = B.heartMax; B.perfect = 0; }
@@ -296,7 +313,7 @@ function entrance() {
   epic.card(DEF.name, 'She rings for a village no one remembers', { color: '#ffe2a0', dur: 4.6 });
 }
 function goHome() {
-  B.phase = 'home'; B.t = 0; B.pending = null; B.wall = WIDE; unmark();
+  rig.hush(); B.phase = 'home'; B.t = 0; B.pending = null; B.wall = WIDE; unmark();
   song(0);
   if (e) { drama.last.end(e); guard(); e.aggro = false; e.state = 'idle'; e._atk = null; e.invuln = false; }
 }
@@ -311,8 +328,10 @@ function reel(bars) {
 }
 function toll() {
   const t = nearest(); if (!t || t.d > 46) return;
+  const flock = !B.next && B.stage >= 2 && B.bar >= B.flightAt;
   let name = B.next;
   if (name) B.next = null;
+  else if (flock) { name = 'bells'; B.flightAt = B.bar + 13; }
   else if (B.stage === 3 && B.phrases >= (B.finals ? 7 : 2)) { name = 'final'; B.phrases = 0; B.finals++; }
   else {
     const fit = STAGE_MOVES[B.stage].filter((m) => MOVES[m].range + DEF.radius >= t.d), fresh = fit.filter((m) => m !== B.lastMove), pick = fresh.length ? fresh : fit;
@@ -320,19 +339,20 @@ function toll() {
   }
   const near = _f.filter((q) => Math.hypot(q.x - home.x, q.z - home.z) < 46), q0 = near.length > 1 && Math.random() < 0.4 ? near[(Math.random() * near.length) | 0] : t.q;      // nobody only watches
   const yaw = Math.atan2(q0.x - home.x, q0.z - home.z), side = Math.random() < 0.5 ? -1 : 1, spots = [];
-  if (name === 'bells') {
+  if (name === 'bells' && !flock) {
     const waves = MOVES.bells.hits[B.stage].length;
     for (const q of near.slice(0, 2)) for (let w = 0; w < waves; w++) { const a = Math.random() * Math.PI * 2, r = w * (1.5 + Math.random() * 2); spots.push({ x: q.x + Math.cos(a) * r, z: q.z + Math.sin(a) * r }); }
     for (let i = 0; i < waves * 2; i++) { const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 7; spots.push({ x: t.q.x + Math.cos(a) * r, z: t.q.z + Math.sin(a) * r }); }
   }
   B.seq++; B.yaw = yaw;
-  warn(name, yaw, spots, side, 0);
+  warn(name, yaw, spots, side, 0, flock);
 }
 const marks = [];
 /** A phrase that is broken off takes its marks from the ground. */
 function unmark() { for (const h of marks) kill(h); marks.length = 0; }
 /** The shapes of blow i on the ground. */
 function shapesOf(q, i) {
+  if (q.flock) return q.waves[i];
   const m = MOVES[q.name], at = { x: e.x, z: e.z };
   if (q.name === 'bells') return q.spots.filter((s, k) => k % q.hits.length === i).map((s) => ({ type: 'circle', x: s.x, z: s.z, radius: 3 }));      // wave after wave
   if (q.name === 'veil') return [{ type: 'line', ...at, yaw: q.yaw + (i === 1 ? q.side * 0.42 : 0), length: m.range, width: m.width }];
@@ -346,27 +366,56 @@ const inside = (s, p) => {
   const f = dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw), r = Math.abs(dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw)); return f > -1 && f < s.length + 1 && r < s.width / 2 + 1;
 };
 /** One bar before a blow: its bell, and its place on the ground. from: her health when another game began the last toll. */
-function warn(name, yaw, spots, side, from) {
+// Alternating gaps between rows let melee players survive without a bow.
+// Rotate the carpet each wave so the safe spaces walk across the arena.
+function wave(i, side) {
+  const angle = i * side * Math.PI / 7, c = Math.cos(angle), s = Math.sin(angle), out = [];
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 5; col++) {
+    const x = (col - 2) * 8 + ((row + i) % 2 ? 2 : -2), z = (row - 1.5) * 8;
+    out.push({ type:'circle', x:fight.x + x*c - z*s, z:fight.z + x*s + z*c, radius:2.45 });
+  }
+  return out;
+}
+function land(shot) {
+  if (!B.pending?.flock) return;
+  reel(shot ? 3 : 2);
+  if (near()) emit('toast', { text: shot ? 'Shot down! Strike the exposed heart egg.' : 'She’s landed. Close in!', kind:'good', icon:'boss' });
+}
+function warn(name, yaw, spots, side, from, flock = false, elapsed = 0) {
   const m = MOVES[name];
   marks.length = 0;
   B.pending = { name, yaw, spots, side, hits: m.hits[B.stage] || m.hits[1], i: 0, told: 0, rung: 0, t: 0, at: B.clock, bar: B.bar }; B.lastMove = name;
+  if (flock) {
+    const q = B.pending;
+    q.flock = true; q.hits = FLOCK; q.waves = FLOCK.map((_,i) => wave(i,side));
+    q.t = Math.max(0,Math.min(elapsed || 0, FLOCK.at(-1)*BEAT));
+    // A late arrival never receives a hit before seeing its warning.
+    while (q.i < FLOCK.length && FLOCK[q.i]*BEAT < q.t + 0.65) q.i++;
+    q.told = q.i;
+    rig.letGo();
+    signature('Skyfall Roost');
+    if (near()) emit('toast', {text:'Dodge the circles! Hit her with a bow or wait for her to land.',kind:'warn',icon:'boss'});
+  }
   e.yaw = yaw; e._atk = null; e.state = 'windup'; e.stateT = 0;
   if (name === 'final') {
+    signature('Final Chorus');
     drama.last.begin(e, { focus: FOCUS, by: 'Break her last toll, or parry it', from });
     emit('toast', { text: 'The whole flock is diving!', kind: 'warn', icon: 'boss' }); epic.kick(0.5);
   }
-  cue(m.cue, { move: name });
+  if (!flock) cue(m.cue, { move: name });
   phrase(0);
 }
 /** Runs the blows of one phrase: the bells that call them, their marks on the ground, the sign, and the blows. */
 function phrase(dt) {
   const q = B.pending, m = MOVES[q.name], n = q.hits.length; q.t = S.lead ? Math.max(q.t, B.clock - q.at) : q.t + dt;
   const beat = q.t / BEAT;
-  while (q.rung < n && beat >= q.hits[q.rung] - (q.name === 'final' ? 12 : 3) - 0.01) { for (const f of m.tones) bell(f * (1 + q.rung * 0.1225), q.name === 'chord' ? 0.45 : 0.7, 4, true); q.rung++; }
+  if (q.i >= n) { land(false); return; }
+  while (!q.flock && q.rung < n && beat >= q.hits[q.rung] - (q.name === 'final' ? 12 : 3) - 0.01) { for (const f of m.tones) bell(f * (1 + q.rung * 0.1225), q.name === 'chord' ? 0.45 : 0.7, 4, true); q.rung++; }
   while (q.told < n && beat >= q.hits[q.told] - (q.told ? 2 : 99)) {
     const dur = q.hits[q.told] * BEAT - q.t;
     for (const s of shapesOf(q, q.told)) marks.push(spawn('telegraph', s.type === 'arc' ? { x: s.x, z: s.z, shape: 'cone', yaw: s.yaw, radius: s.range, arc: s.arc, dur } : s.type === 'line' ? { x: s.x, z: s.z, shape: 'line', yaw: s.yaw, length: s.length, width: s.width, dur } : { x: s.x, z: s.z, shape: 'circle', radius: s.radius, dur }));
-    if (q.name === 'bells') shapesOf(q, q.told).forEach((c, k) => rig.dropBell(c.x, c.z, dur, { size: 0.8, stay: 3.5, land: () => epic.impact(c.x, c.z, { power: k < 2 ? 0.55 : 0.4, r: 4, crack: k < 3, color: STAGE_LOOK[B.stage].heart }) }));
+    if (q.flock) for (const c of q.waves[q.told]) rig.dropBell(c.x,c.z,Math.max(0.01,dur),{ size:0.68, stay:0.2, swarm:true });
+    else if (q.name === 'bells') shapesOf(q, q.told).forEach((c, k) => rig.dropBell(c.x, c.z, dur, { size: 0.8, stay: 3.5, land: () => epic.impact(c.x, c.z, { power: k < 2 ? 0.55 : 0.4, r: 4, crack: k < 3, color: STAGE_LOOK[B.stage].heart }) }));
     q.told++;
   }
   if (q.name === 'final') {
@@ -378,6 +427,7 @@ function phrase(dt) {
   if (shapesOf(q, q.i).some((s) => inside(s, G.player.pos))) { e._atk = { kind: m.kind, windup: lands, active: 0.2, lands, reach: 99, radius: 99, arc: 9 }; e._atkI = B.seq * 8 + q.i; e.state = 'windup'; e.stateT = q.t; } else e._atk = null;
   if (q.t < lands) return;
   strike(q, q.i++);
+  if (B.pending === q && q.flock && q.i >= n) { land(false); return; }
   if (B.pending === q && q.i >= n) { if (q.name === 'final') drama.last.end(e, drama.last.broken(e)); B.pending = null; B.openT = 1.8; B.nextBar = B.bar + (B.stage === 1 ? 2 : q.name === 'final' ? 2 : 1); }
 }
 function strike(q, i) {
@@ -385,6 +435,11 @@ function strike(q, i) {
   const shapes = shapesOf(q, i), hit = shapes.find((s) => inside(s, G.player.pos)), s = shapes[0];
   e.state = 'active'; B.activeT = 0.3; q.last = i;
   const color = STAGE_LOOK[B.stage].heart, sx = Math.sin(s.yaw || 0), sz = Math.cos(s.yaw || 0);
+  if (q.flock) {
+    if (near()) epic.kick(0.25);
+    if (hit) cb.enemyAttack(e,hit,{...o,dmg:0.62,knock:3,heavy:false});
+    return;
+  }
   if (q.name === 'bells') { bell(1174.7, 0.18, 1.2, true); bell(880, 0.14, 1.2, true); }
   else if (q.name === 'veil') {                      // a wall of sound rolls down the floor, and her cloth is thrown after it
     spawn('beam', { x: e.x, y: e.y + 5, z: e.z, yaw: s.yaw, length: m.range, radius: 2, dur: 0.45 }); rig.blow(sx * 120, 10, sz * 120);
@@ -437,6 +492,7 @@ function turnPage() {
 }
 function stageFx() {
   drama.last.end(e); unmark(); B.pending = null; e._atk = null; B.phase = 'roar'; B.phrases = 0; guard(); B.nextBar = B.bar + 2; B.roarUntil = B.bar + 2; e.invuln = true; e.state = 'roar';
+  B.flightAt = B.nextBar;
   turnPage();
   bell(B.stage === 2 ? 98 : 65.4, 0.8, 6, true);
   cue(SONG[B.stage]);
@@ -452,6 +508,10 @@ function onHit(p) {
   flinch.kick(Math.min(1.2, 40 * p.amount / e.maxHp));
   const open = B.openT > 0 || B.phase === 'stagger';       // her heart is open for a moment after each blow
   S.hit(p.amount, open);
+  if (B.pending?.flock && lift > 1 && weaponTypeOf(p.heroId) === 'bow' && ['normal','charged'].includes(p.kind)) {
+    if (S.lead) land(true);
+    else S.poke(DOWN, B.seq % 1000);
+  }
   if (open) hurtHeart(p.amount);
 }
 /** Only the lead's game says when the crack rings clear; the others hear it. */
@@ -542,7 +602,7 @@ function turnTo(a, b, k) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; 
 let room = 0, face = null;
 function view(dt) {
   const p = G.player.pos, near = Math.hypot(p.x - fight.x, p.z - fight.z) < GIVE_UP, on = near && (fighting() || (B.phase === 'silence' && B.t < 13));
-  if (on) { face = face || { x: home.x, z: home.z, r: DEF.radius + 0.8 }; face.y = ground(home.x, home.z); face.h = 22 + Math.max(-2, M.p.up) * 0.8 - (B.phase === 'silence' ? 2 : 0); G.boss.tall = face; }
+  if (on) { face = face || { x: home.x, z: home.z, r: DEF.radius + 0.8 }; face.x = e?.x ?? home.x; face.z = e?.z ?? home.z; face.y = e?.y ?? ground(home.x, home.z); face.h = 22 + Math.max(-2, M.p.up) * 0.8 - (B.phase === 'silence' ? 2 : 0); G.boss.tall = face; }
   else if (face) { if (G.boss.tall === face) G.boss.tall = null; face = null; }
   if (!on && !room) return;
   room += ((on ? 13.5 : 0) - room) * (1 - Math.exp(-1.6 * dt)); if (!on && room < 0.01) room = 0;
@@ -579,6 +639,7 @@ let act = null, yawV = null, yawD = 0;
 /** Which clip her body plays: the blow that is coming, and after the last one its follow-through. */
 function clipNow(dt) {
   const q = B.pending;
+  if (q?.flock) { act = null; M.hold('soar', ROAR, 0.65); return; }
   if (q) { act = { q, i: q.i, t: q.t }; } else if (act) act.t += dt;
   if (B.phase === 'silence') { act = null; M.hold('hush', B.t > 2 ? HUSH : { lean: 0.05 }, B.t > 2 ? 3 : 1.5); if (B.t > 2 && M.key === 'hush') M.hold('hush2', HUSH, 3.5); return; }
   if (B.phase === 'stagger') { act = null; M.hold('reel', REEL, 0.45); return; }
@@ -592,6 +653,20 @@ function clipNow(dt) {
   M.play(act.q.name + act.q.at + '.' + i, act.q.side < 0 && (act.q.name === 'sweep' || act.q.name === 'chain') && i < 2 ? c[1 - i % 2] : c[i % c.length], t, W, len);
 }
 function rest() { if (fighting() && B.stage === 3) M.hold('tired', TIRED, 0.5); else M.rest(0.5); }
+// The model, aim target and collision cylinder share one moving origin.
+let lift = 0;
+function fly(dt) {
+  if (!e || !fighting()) { lift=0; if (e) { e.x=home.x; e.z=home.z; e.y=ground(e.x,e.z); } return; }
+  const q=B.pending, t=q?.flock ? q.t : 0, arc=t*0.65;
+  const k = t ? smooth(t/1.25) * smooth((FLOCK.at(-1)*BEAT-t)/1.25) : 0;
+  const ease = t ? 1 : 1-Math.exp(-8*dt);
+  const falling = !t && lift>0.05;
+  lift += (k*(7+0.55*Math.sin(t*5))-lift)*ease;
+  e.x += (home.x + k*6*Math.sin(arc)*(q?.side || 1) - e.x)*ease;
+  e.z += (home.z + k*(7+5*Math.cos(arc)) - e.z)*ease;
+  e.y = ground(e.x,e.z)+lift;
+  if (falling && lift<=0.05 && near()) epic.impact(e.x,e.z,{power:0.9,r:8,color:'#ffd27a'});
+}
 function pose(dt) {
   if (!rig) return;
   view(dt);
@@ -608,7 +683,7 @@ function pose(dt) {
   if (yawV === null) yawV = B.yaw;
   const off = wrap(B.yaw - yawV); yawD += (off * 9 - yawD * 6) * Math.min(dt, 0.05); yawV = wrap(yawV + yawD * dt);
   const r = B.rise, ease = r * r * (3 - 2 * r), sink = sil && B.rang ? 20 * smooth((B.t - B.rangAt - 1.2) / 7) : 0, breath = Math.sin(s * (1.1 + hurt * 1.3));
-  rig.root.position.set(home.x, ground(home.x, home.z) + (sil ? 0 : 0.18 * breath) + Math.max(-1, q.up) - 34 * (1 - ease) - sink * 1.4, home.z);
+  rig.root.position.set(e?.x ?? home.x, (e?.y ?? ground(home.x, home.z)) + (sil ? 0 : 0.18 * breath) + Math.max(-1, q.up) - 34 * (1 - ease) - sink * 1.4, e?.z ?? home.z);
   rig.root.rotation.y = yawV;
   const sq = q.sq + Math.min(0, q.up + 0.35) * 0.06 + (0.014 + hurt * 0.012) * breath - 0.03 * fl;
   if (!on || B.phase !== 'roar') charge = 0;
@@ -638,6 +713,7 @@ function pose(dt) {
   B.flash = Math.max(0, B.flash - dt * 0.8);
   const quiet = sil ? (B.rang ? 0.5 : Math.max(0.08, 1 - B.t / 5)) : 1, open = B.phase === 'stagger' || B.openT > 0, pulse = on ? Math.exp(-((B.clock / BEAT) % 1) * 3) * (B.beat % 3 === 0 ? 1 : 0.5) : 0.3 + 0.3 * Math.sin(s * 1.3), last = B.pending && B.pending.name === 'final';
   B.droop = (B.droop || 0) + ((sil ? 0.45 : L.droop) - (B.droop || 0)) * Math.min(1, dt);
+  LOOK.flap = B.pending?.flock ? 0.55*Math.sin(5*B.pending.t) : 0;
   LOOK.t = s; LOOK.stage = sil && !B.rang ? 3 : on ? B.stage : 1; LOOK.color = open ? '#ffd27a' : sil && B.rang ? '#ffe9b0' : L.heart; LOOK.heartK = (L.glow + 0.5 * pulse + q.heart * (0.8 + 0.3 * Math.sin(s * 5))) * quiet + B.flash * 1.8;
   LOOK.quiet = quiet; LOOK.pulse = pulse; LOOK.blink = blink; LOOK.swing = swing.v; LOOK.tip = q.flare - swing.v * 0.25; LOOK.flash = B.flash; LOOK.droop = B.droop; LOOK.jig = ((on ? 0.14 : 0.07) + q.jig * 0.4 + Math.abs(fl) * 0.4) * B.speed;
   LOOK.spin = (on ? L.spin * (last ? 4 : 1) : 0.05) * B.speed; LOOK.wind = last ? 16 : sil ? 1 : on ? L.wind : 2; LOOK.tight = B.phase === 'roar' ? 1 : last ? 0.9 : on ? 0.55 : 0.2;
@@ -698,12 +774,12 @@ export function mapCard(id) {
   const s = save(), w = word();
   return '<div class="q-type">Final boss · ' + dangerWord(DEF.level) + '</div><div class="q-name">' + DEF.name + '</div>' +
     '<p class="flavour">' + DEF.title + '. A giant hen on the Hollow Crown conducts a choir of twelve flying hens.</p>' +
-    '<p>Greet the hen under the arch to begin. Listen for the chimes a bar before each attack. High notes mean diving hens. Parry on the beat to answer the choir.</p>' +
+    '<p>Greet the hen under the arch to begin. Listen for the chimes a bar before each attack. When her chains break, dodge six waves of hens. A bow hit brings her down early. Otherwise strike after she lands. Parry on the beat to answer the choir.</p>' +
     '<p>She is ' + w + '.' + (w === 'silent for now' ? ' She returns after a few minutes.' : ' Friends nearby make her song longer, and every helper gets Bronze Feathers.') + '</p>' +
     (s.kills ? '<p>Her song finished ' + s.kills + (s.kills === 1 ? ' time.' : ' times.') + '</p>' : '');
 }
 export const info = () => ({ id: DEF.id, name: DEF.name, x: HOME.x, z: HOME.z, word: word(), phase: B.phase, stage: B.stage, bar: B.bar,
-  pending: B.pending ? B.pending.name : null, broke: B.broke, perfect: B.perfect, hp: e ? e.hp : 0, maxHp: e ? e.maxHp : 0, rise: B.rise });
+  pending: B.pending?.flock ? 'flock' : B.pending ? B.pending.name : null, broke: B.broke, perfect: B.perfect, hp: e ? e.hp : 0, maxHp: e ? e.maxHp : 0, rise: B.rise });
 /** Testing: rise now whatever the hour, wake, set her health, run the ending. */
 export const debug = {
   rise() { B.forced = true; const s = save(); s.kills = 0; s.day = 0; s.at = 0; if (B.phase === 'under' || B.phase === 'sinking') B.phase = 'rising'; },
@@ -736,7 +812,7 @@ export function init(ctx) {
     if (!e || !p || p.enemy !== e) return;
     if (fighting() && (e.hp <= 0 || !e.alive)) beginSilence(); else e = null;
   });
-  on('game:start', () => { quiet = 0; if (fighting()) song(0); removeEnemy(); if (face) { G.boss.tall = face = null; } B.phase = 'under'; B.rise = 0; B.forced = false; G.crownTaken = false; hinted = false; });
+  on('game:start', () => { lift = 0; unmark(); rig.hush(); quiet = 0; if (fighting()) song(0); removeEnemy(); if (face) { G.boss.tall = face = null; } B.phase = 'under'; B.rise = 0; B.forced = false; G.crownTaken = false; hinted = false; });
 }
 
 export function update(dt) {
@@ -790,5 +866,5 @@ export function update(dt) {
   keepSong();
   G.crownTaken = fighting() || (B.phase === 'silence' && B.t < 16);
   if (G.interactables && !G.interactables.includes(starter)) G.interactables.push(starter);
-  pose(dt); poseBeacon(); poseProps(dt); jingle(dt);
+  fly(dt); pose(dt); poseBeacon(); poseProps(dt); jingle(dt);
 }

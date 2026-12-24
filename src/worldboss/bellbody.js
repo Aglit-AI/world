@@ -161,7 +161,7 @@ export function build(scene) {
   function snap(l) { if (l.t >= 0) return; l.t = 0; l.hit = false; l.dir.subVectors(l.post, l.a).setY(0).normalize(); l.v.copy(l.dir).multiplyScalar(9 + l.i % 3 * 3); l.v.y = 5; epic.sparks(l.a.x, l.a.y, l.a.z, { n: 14, power: 1.4, color: '#ffd98a' }); }
 
   // bells that come down, stick in the floor and sink away
-  const FALL = 18, bigBell = henGeo(3.25), drops = many(bigBell, FALL, scene, 0.05); drops.castShadow = true; drops.visible = drops.line.visible = false;
+  const FALL = 48, bigBell = henGeo(3.25), drops = many(bigBell, FALL, scene, 0.05); drops.castShadow = true; drops.visible = drops.line.visible = false;
   const down = [...Array(FALL)].map(() => ({ on: false })), zero = new THREE.Matrix4().makeScale(0, 0, 0), eu = new THREE.Euler(); let nextDrop = 0; for (let i = 0; i < FALL; i++) drops.setMatrixAt(i, zero);
   function rain(dt) {
     let any = false;
@@ -169,7 +169,7 @@ export function build(scene) {
       const o = down[i]; if (!o.on) continue; any = true; o.t += dt; const k = o.t / o.fall; let y, s = o.size, tilt = o.tilt;
       if (k < 0) { drops.setMatrixAt(i, zero); continue; }
       if (k < 1) { y = o.g + o.from * (1 - k * k); tilt = o.tilt * k; s *= Math.min(1, k * 5 + 0.2); }
-      else { if (!o.hit) { o.hit = true; o.land && o.land(); } const u = o.t - o.fall, sink = Math.max(0, u - o.stay); y = o.g + Math.abs(Math.sin(u * 9)) * 0.55 * Math.exp(-u * 2.4) - sink * 1.6; tilt += Math.sin(u * 26) * 0.1 * Math.exp(-u * 5); if (sink > 2.4) { o.on = false; drops.setMatrixAt(i, zero); continue; } }
+      else { if (!o.hit) { o.hit = true; o.land && o.land(); } const u = o.t - o.fall, sink = Math.max(0, u - o.stay); y = o.g + Math.abs(Math.sin(u * 9)) * 0.55 * Math.exp(-u * 2.4) - sink * 1.6; tilt += Math.sin(u * 26) * 0.1 * Math.exp(-u * 5); if (o.swarm) s *= 1 - smooth(sink / 0.55); if (sink > (o.swarm ? 0.55 : 2.4)) { o.on = false; drops.setMatrixAt(i, zero); continue; } }
       drops.setMatrixAt(i, m4.compose(pa.set(o.x, y, o.z), q4.setFromEuler(eu.set(tilt, o.turn, tilt * 0.6)), tmp.setScalar(s)));
     }
     drops.visible = drops.line.visible = any; if (any || rain.was) drops.instanceMatrix.needsUpdate = true; rain.was = any;
@@ -177,7 +177,7 @@ export function build(scene) {
 
   const R = { root, body, upper, head, heart, arms, wheel, chains: lines, at: { heart: V(), head: V(), wheel: V() }, level: 1, turn: 0, open: 0,
     posts(list) { list.forEach((p, i) => { lines[i].post = V(p.x, p.y, p.z); }); },
-    dropBell(x, z, t, { size = 0.75, from = 30, stay = 4, land = null, wait = 0 } = {}) { const o = down[nextDrop]; nextDrop = (nextDrop + 1) % FALL; const fall = Math.min(t, 0.75); Object.assign(o, { on: true, x, z, g: ground(x, z), t: fall - t - wait, fall, from, size, stay, land, hit: false, tilt: (Math.random() - 0.5) * 0.7, turn: Math.random() * 6 }); },
+    dropBell(x, z, t, { size = 0.75, from = 30, stay = 4, land = null, wait = 0, swarm = false } = {}) { const o = down[nextDrop]; nextDrop = (nextDrop + 1) % FALL; const fall = Math.min(t, 0.75); Object.assign(o, { on: true, x, z, g: ground(x, z), t: fall - t - wait, fall, from, size, stay, land, swarm, hit: false, tilt: (Math.random() - 0.5) * 0.7, turn: Math.random() * 6 }); },
     /** One of the bells of her wheel comes loose. */
     shed(i, land) { if (off[i] || !root.visible || (R.level === 3 && i > 3 && i < 6)) return false; off[i] = 1; hung.getMatrixAt(i, m4); pa.setFromMatrixPosition(m4); upper.localToWorld(pa); R.dropBell(pa.x, pa.z, 0.75, { size: 0.55, from: Math.max(3, pa.y - ground(pa.x, pa.z)), stay: 9, land }); return true; },
     stage(n, quiet) {
@@ -187,7 +187,10 @@ export function build(scene) {
         if (!quiet) { const p = root.position; epic.debris(p.x, p.z, { r: 5, n: 16, power: 1.5, color: '#6a62b8' }); epic.sparks(p.x, p.y + 6, p.z, { n: 40, power: 1.8, color: '#c9a8ff' }); } }
     },
     /** A phrase was broken off: bells that have not begun to fall stay up. */
-    hush() { for (const o of down) if (o.on && o.t < 0) o.on = false; },
+    hush() {
+      down.forEach((o,i) => { if (o.on && (o.swarm || o.t < 0)) { o.on=false; drops.setMatrixAt(i,zero); } });
+      drops.instanceMatrix.needsUpdate=true;
+    },
     letGo() { for (const l of lines) snap(l); },
     reset() { R.level = 1; whole.visible = true; broken.visible = false; off.fill(0); R.open = 0; R.lost = 0; piece.visible = true; piece.position.set(0, 0, 0); piece.rotation.set(0, 0, 0); for (const l of lines) { l.t = -1; l.v.set(0, 0, 0); } for (const s of strips) s.ready = false; },
     blow(x, y, z) { gust.set(x, y, z); },
@@ -201,7 +204,7 @@ export function build(scene) {
       for (const l of lids) l.scale.y = 1 - s.blink * 0.93;
       clapper.rotation.set(s.swing * 0.12, 0, Math.sin(s.t * 1.9) * 0.06);
       for (const a of arms) {
-        const n = a.s > 0 ? '1' : '2', r = q['r' + n]; a.arm.rotation.set(-q['p' + n], -a.s * q['h' + n], a.s * (0.2 + 0.05 * Math.sin(s.t + a.s) + r)); a.fore.rotation.x = -0.35 - 0.25 * Math.min(1, r) - 0.3 * q['p' + n];
+        const n = a.s > 0 ? '1' : '2', r = q['r' + n] + (s.flap || 0); a.arm.rotation.set(-q['p' + n], -a.s * q['h' + n], a.s * (0.2 + 0.05 * Math.sin(s.t + a.s) + r)); a.fore.rotation.x = -0.35 - 0.25 * Math.min(1, r) - 0.3 * q['p' + n];
       }
       R.turn += dt * s.spin; wheel.rotation.set(s.tip * 0.25 + s.droop * 0.5, 0, R.turn + s.droop * 0.4); const e = R.level >= 2 ? 1 : 0; R.open += (e - R.open) * Math.min(1, dt * 1.6); outer.visible = R.open > 0.02; outer.scale.setScalar(0.65 + 0.35 * smooth(R.open)); outer.rotation.set(s.tip * 0.4 + s.droop, Math.sin(s.t * 0.6) * 0.16 * R.open, -R.turn * 1.4);
       discMat.color.set(s.color); discMat.opacity = (0.05 + 0.16 * s.pulse + 0.2 * Math.max(0, q.heart)) * s.quiet;
