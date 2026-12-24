@@ -34,7 +34,7 @@ export function policy(root, frame = [], campus = false) {
     "media-src 'self' data: blob:",
     "worker-src 'self' blob:",
     // blob: the model loader fetches the textures packed inside a figure from memory; without it every hero is drawn bare
-    "connect-src 'self' blob:" + " https://photon.komoot.io/api/ https://api.weather.gov/points/ https://api.weather.gov/gridpoints/ https://s3.amazonaws.com/elevation-tiles-prod/terrarium/ https://tiles.openfreemap.org/planet https://tiles.openfreemap.org/planet/",
+    "connect-src 'self' blob:" + " https://en.wikipedia.org/w/api.php https://api.inaturalist.org/v1/observations/species_counts https://photon.komoot.io/api/ https://api.weather.gov/points/ https://api.weather.gov/gridpoints/ https://s3.amazonaws.com/elevation-tiles-prod/terrarium/ https://tiles.openfreemap.org/planet https://tiles.openfreemap.org/planet/",
     "frame-ancestors 'self'" + frame.map((f) => ' ' + f).join(''),
   ].join('; ');
 }

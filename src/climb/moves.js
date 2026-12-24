@@ -41,9 +41,18 @@ export function createMover(S, ground, say = () => {}) {
     if (i.wm < 0.4) { push = 0; return; }
     const onFeet = i.base === 'ground' || i.base === 'dash', pace = Math.hypot(i.vx, i.vz), u = [i.wx, i.wz];
     if (!onFeet && i.base !== 'air') return;
-    const v = survey(S, b.x, b.z, b.y, u[0], u[1], onFeet ? 0.5 + Math.min(pace, 10) * 0.1 : 0.66, onFeet ? CLIMB.step : CLIMB.air, ground);
+    const reach = Math.max(onFeet ? 0.5 + Math.min(pace, 10) * 0.1 : 0.66, (i.walkUp || 0) + .28);
+    const v = survey(S, b.x, b.z, b.y, u[0], u[1], reach, onFeet ? CLIMB.step : CLIMB.air, ground);
     if (!v || v.into < 0.5) { push = 0; return; }
-    if (v.d < 0.62) push += dt;
+    if (v.d < Math.max(.62,(i.walkUp || 0)+.18)) push += dt;
+    else push = 0;
+    // Real World buildings accept a sustained push, including touch movement.
+    if (onFeet && i.walkUp && i.hands && i.breath > 0 && i.mz > .3 && !i.drop &&
+        push >= .22 && v.kind === 'wall' && Number.isFinite(v.top) && v.top - b.y > CLIMB.vault) {
+      m = { k: 'wall', limit: Infinity, t: 0, ux: -v.nx, uz: -v.nz, leap: 0, lx: 0, lz: 1 };
+      push = 0;
+      return;
+    }
     if (onFeet) {
       const rise = v.top - b.y; if (!AUTO[v.kind] || !v.lip || rise > CLIMB.vault || !i.hands || (pace < 3.2 && push < 0.3)) return;
       if (v.deep <= CLIMB.thin && clearOver(v)) over(b, v, u, clamp(pace, 4.2, 9)); else if (v.land) onto(b, v, u, 0.34, Math.min(pace, 5)); return;

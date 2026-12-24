@@ -255,9 +255,9 @@ if(offset){
   batch();
 }else rebuild();
 function block(parent,houses,roads,trees){
- for(const [x,z,dx,dz,w,joint] of roads){
+ for(const [x,z,dx,dz,w,joint,endJoint] of roads){
    g=group(x,z);
-   const l=Math.hypot(dx,dz),h=w*.5,road=w>=5?'#ad9292':'#dfb97f';
+   const l=Math.hypot(dx,dz),h=w*.5,road=w>=9?'#807a89':w>=5?'#9f9399':'#e1be8c';
    function edge(t,d){
      const a=x+dx*t+dz*d/l,b=z+dz*t-dx*d/l;
      return [a,ground(a,b)+.055+w*.002,b];
@@ -268,17 +268,29 @@ function block(parent,houses,roads,trees){
      const a=i*w/count-h,b=(i+1)*w/count-h;
      quad(edge(-.51,a),edge(-.51,b),edge(.51,b),edge(.51,a),road);
    }
-   for(const sign of [-1,1])quad(edge(-.51,sign*h),edge(-.51,sign*(h+.28)),edge(.51,sign*(h+.28)),edge(.51,sign*h),'#ecd2aa');
-   if(joint){
-     const rim=i=>edge(-.5+Math.cos(i*Math.PI/6)*h/l,Math.sin(i*Math.PI/6)*h);
-     const middle=edge(-.5,0);
+   function band(a,b,from,to,color,lift){
+     const pt=(s,t)=>{const p=edge(s,t);p[1]+=lift;return p};
+     quad(pt(from,a),pt(from,b),pt(to,b),pt(to,a),color);
+   }
+   if(w>=7){
+     for(const sign of [-1,1]){
+       band(sign*(h-.18),sign*(h-.08),-.51,.51,'#f6edd6',.018);
+       band(sign*h,sign*(h+.22),-.51,.51,'#bfb4af',-.01);
+       band(sign*(h+.22),sign*(h+1.22),-.51,.51,'#e4d0af',-.02);
+     }
+     if(w>=9&&!joint&&!endJoint)band(-.085,.085,-.35,.35,'#ffdf95',.032);
+   }else for(const sign of [-1,1])band(sign*h,sign*(h+.26),-.51,.51,'#ceb28a',-.01);
+   for(const t of [-.5,.5]){
+     if(t<0?!joint:!endJoint)continue;
+     const rim=i=>edge(t+Math.cos(i*Math.PI/6)*h/l,Math.sin(i*Math.PI/6)*h);
+     const middle=edge(t,0);
      for(let i=0;i<12;i++)tri(middle,rim(i),rim(i+1),road);
    }
  }
  for(const [x,z] of trees){
    const n=Math.abs(Math.sin(x*3.1+z*1.6)),size=.76+.57*n;
    roofs.put(n>.65?'tree_round_b':'tree_round_a',x,ground(x,z)-.15,z,x,size,size,size,n<.12?'#fba6ba':n<.5?'#63b567':'#a8ca55');
-   roofs.put(n>.7?'bush_flowers':'bush',x+1,ground(x+1,z),z,z,.85,.85,.85,'#7db449');
+   if(n>.64)roofs.put(n>.7?'bush_flowers':'bush',x+1,ground(x+1,z),z,z,.85,.85,.85,'#7db449');
  }
  buildings(houses.map(h=>footprint(h,ground)),parent);bake(parent);
 }

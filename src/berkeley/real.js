@@ -1,3 +1,4 @@
+import {neighborhood} from './neighborhood.js';
 import { account } from '../account.js';
 import {atlas} from './atlas.js';
 // A separate region on the existing World scene. Reuse the current character,
@@ -49,9 +50,27 @@ export async function prepare(){
   }
   const spawn=nearby(12,16),far=TERRAIN.far,base=G.sys.world;
   function travel(x,z){
+    // Approach mapped landmarks from the outside and face the wall.
+    const target=list.find(b=>Math.hypot(x-b.x,z-b.z)<1);
+    if(target){
+      const rim=target.rim[0],sides=[];
+      for(let i=0;i<rim.length;i++){
+        const [a,b]=rim[i],[c,d]=rim[(i+1)%rim.length],length=Math.hypot(a-c,b-d);
+        if(length<4)continue;
+        for(const sign of [-1,1]){
+          const dx=sign*(b-d)/length,dz=sign*(c-a)/length;
+          const u=(a+c)/2,v=(b+d)/2;
+          if(!blocked(u-dx*.4,v-dz*.4)||blocked(u+dx,v+dz)||blocked(u+dx*3,v+dz*3))continue;
+          sides.push({length,x:u+dx*3,z:v+dz*3,yaw:Math.atan2(-dx,-dz)});
+        }
+      }
+      const front=sides.sort((a,b)=>b.length-a.length)[0];
+      if(front){G.sys.player.teleport(origin.x+front.x,origin.z+front.z,front.yaw);return}
+    }
     const [a,b]=nearby(x,z);
-    G.sys.player.teleport(origin.x+a,origin.z+b,Math.atan2(-a,-b));
+    G.sys.player.teleport(origin.x+a,origin.z+b,Math.atan2(x-a,z-b));
   }
+  const locals=neighborhood(frame,roads,ground,origin,blocked);
   let landing,saveKey,nextSave=0,lastPosition='';
   function remember(){
     if(!saveKey||G.sys.real!==api||!local(G.player.pos.x,G.player.pos.z))return;
@@ -75,7 +94,7 @@ export async function prepare(){
     return true;
   }
   function reset(){
-    roads.reset();outer.reset();api.climate.reset();landing=null;
+    locals.reset();roads.reset();outer.reset();api.climate.reset();landing=null;
   }
   function home(){frame.reset();reset();travel(...spawn);remember()}
   function go(lat,lon,name,exact=false,yaw){
@@ -139,6 +158,7 @@ export async function prepare(){
     if(performance.now()>=nextSave){remember();nextSave=performance.now()+4000}
     api.climate.follow(x,z);
     outer.follow(x,z);roads.follow(x,z,outer.revision);
+    locals.follow(x,z);
     if(landing){
       if(performance.now()>landing.until||Math.hypot(x-landing.x,z-landing.z)>4)landing=null;
       else if(landing.rev!==outer.revision||landing.gen!==roads.generation){
@@ -196,6 +216,6 @@ export async function prepare(){
     if(frame.home)names.push(...mapped.map(([n,x,z])=>[n,x,z,/library|museum|hall|stadium|tower|plaza|theat|park|center/i.test(n)]));
     atlas(body,close,frame,toLocal(),names,go,home);
   }
-  const api={climate:climate(frame),respawn:home,activate,enter,update,mini,map};
+  const api={locals,climate:climate(frame),respawn:home,activate,enter,update,mini,map};
   return api;
 }

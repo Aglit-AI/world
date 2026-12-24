@@ -8,6 +8,10 @@ const center=ring=>ring.reduce(([a,b],[x,z])=>[a+x/ring.length,b+z/ring.length],
 const area=r=>r.reduce((s,[x,z],i)=>s+x*r[(i+1)%r.length][1]-z*r[(i+1)%r.length][0],0)/2;
 function parse(buf,x0,z0,span){
   const cells=new Map(),names=[];
+  // Rasterize the area once. Roads, water, sports fields and homes always
+  // take priority over a park boundary, regardless of layer order.
+  const vegetation=[],clearings=[],routes=[];
+  function paint(paths,shade,width=0){clearings.push({paths,shade,width})}
   function at(x,z){
     const k=key(x,z);
     if(!cells.has(k))cells.set(k,{houses:[],roads:[],trees:[]});
@@ -18,6 +22,14 @@ function parse(buf,x0,z0,span){
     if(tags.name&&['poi','place','transportation_name'].includes(layer)){
       const [x,z]=paths[0][Math.floor(paths[0].length/2)];
       if(owns(x,z))names.push([tags.name,x,z,layer==='place'||/^(station|railway|hospital|university|college|airport|museum|park|stadium|library|town_hall|attraction|castle|school)$/.test(tags.class)||/^(station|hospital|university|museum|park|stadium|library|town_hall|attraction|castle)$/.test(tags.subclass)]);
+    }
+    if(type===3){
+      const group=tags.class;
+      const dense=layer==='landcover'&&['wood','forest','scrub'].includes(group);
+      if(dense||layer==='park'||(layer==='landuse'&&['park','forest','recreation_ground','cemetery','garden'].includes(group))){
+        vegetation.push({paths,shade:dense?'#fff':'#999'});
+      }
+      if(['water','building'].includes(layer)||['pitch','stadium','playground','track','parking','sand','ice','rock','sports_centre','grassland'].includes(group))paint(paths,'#000',2);
     }
     if(layer==='building'&&type===3){
       let house;
@@ -38,22 +50,48 @@ function parse(buf,x0,z0,span){
     }
     if(layer==='transportation'&&type===2&&tags.brunnel!=='tunnel'&&!['ferry','aerialway','rail','transit'].includes(tags.class)){
       const width=({motorway:14,trunk:13,primary:12,secondary:10,tertiary:9,minor:7,service:5,path:2.3})[tags.class]||3;
+      routes.push({paths,width:width+4});
       for(const path of paths)for(let i=1;i<path.length;i++){
         const [x,z]=path[i-1],[a,b]=path[i],dx=a-x,dz=b-z,l=Math.hypot(dx,dz);
         if(l<.1)continue;
         const n=Math.ceil(l/3);
         for(let j=0;j<n;j++){
           const u=x+dx*(j+.5)/n,v=z+dz*(j+.5)/n;
-          if(!campus(u,v)&&owns(u,v))at(u,v).roads.push([u,v,dx/n,dz/n,width,j===0]);
+          if(!campus(u,v)&&owns(u,v))at(u,v).roads.push([u,v,dx/n,dz/n,width,j===0,j===n-1]);
         }
       }
     }
-    if(layer==='landcover'&&tags.class==='wood'){
-      for(const r of paths)if(area(r)>0)for(let j=0;j<r.length;j+=3){
-        const [x,z]=r[j];if(!campus(x,z)&&owns(x,z))at(x,z).trees.push([x,z]);
-      }
-    }
   });
+  if(vegetation.length){
+    const mask=document.createElement('canvas'),side=Math.ceil(span/2);
+    mask.width=mask.height=side;
+    const ctx=mask.getContext('2d',{willReadFrequently:true});
+    ctx.scale(.5,.5);ctx.translate(-x0,-z0);ctx.lineCap=ctx.lineJoin='round';
+    function shape({paths,shade,width}){
+      ctx.beginPath();
+      for(const path of paths){
+        ctx.moveTo(...path[0]);
+        for(let n=1;n<path.length;n++)ctx.lineTo(...path[n]);
+        if(shade)ctx.closePath();
+      }
+      if(shade){ctx.fillStyle=shade;ctx.fill('evenodd')}
+      if(width){ctx.strokeStyle='#000';ctx.lineWidth=width;ctx.stroke()}
+    }
+    vegetation.sort((a,b)=>a.shade.localeCompare(b.shade)).forEach(shape);
+    clearings.forEach(shape);routes.forEach(shape);
+    const pixels=ctx.getImageData(0,0,side,side).data;
+    const random=n=>{const v=Math.sin(n)*43758.5453;return v-Math.floor(v)};
+    for(let i=0;i<side;i+=6)for(let j=0;j<side;j+=6){
+      const seed=(i+x0)*.72+(j+z0)*41.37;
+      const a=i+random(seed)*4+1,b=j+random(seed+17)*4+1;
+      const x=x0+2*a,z=z0+2*b;
+      if(!owns(x,z)||campus(x,z))continue;
+      const coverage=pixels[4*(Math.floor(b)*side+Math.floor(a))];
+      if(!coverage)continue;
+      const chance=coverage>200?.87:.28+.21*Math.sin(x/38)*Math.cos(z/33);
+      if(random(seed+8)<chance)at(x,z).trees.push([x,z]);
+    }
+  }
   return {cells,names};
 }
 export function streets(scene,ground,inside,build,refresh,frame){

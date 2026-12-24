@@ -1400,6 +1400,17 @@ function updateDialogue(dt) {
     const narrator = !d.name;
     dlg.box.classList.toggle('narr', narrator);
     dlg.plate.textContent = d.name || '';
+    dlg.box.querySelector('.local-source')?.remove();
+    const source = d.id === 'real_nearby' && G.sys.real?.locals.source;
+    if (source) {
+      const link = document.createElement('a');
+      link.className = 'local-source'; link.href = source.url;
+      link.textContent = source.url.includes('wikipedia.org') ? 'Wikipedia · ' + source.title + ' · CC BY-SA 4.0' : source.title;
+      link.target = '_blank'; link.rel = 'noopener noreferrer';
+      link.style.cssText = 'display:block;color:#ffdb86;font-size:.83em;margin-top:.6em;pointer-events:auto';
+      link.onclick = e => e.stopPropagation();
+      dlg.box.append(link);
+    }
     dlg.box.style.setProperty('--sc', d.color || '#ffc83a');
     let h = '';
     if (d.choices && d.choices.length) {

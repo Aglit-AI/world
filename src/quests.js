@@ -596,6 +596,11 @@ function updateNpcs(dt) {
 /** Which conversation an NPC offers right now (CONTRACT: quest talk > quest offer > idle talk). */
 function talkTo(npc) {
   if (!npc || !npc.visible) return false;
+  const fact = G.sys.real?.locals.fact(npc);
+  if (fact) {
+    DIALOGUES.real_nearby = {lines:[[npc.id, fact]]};
+    return startDialogue('real_nearby', npc.id);
+  }
   if (paused && paused.npcId === npc.id && !dlg.active && G.mode === 'play') { const p = paused; paused = null; if (DIALOGUES[p.id]) { beginDialogue(p.rootId, npc.id, p); return true; } }
   const active = G.quests.active;
   for (let qi = 0; qi < QUEST_ORDER.length; qi++) {

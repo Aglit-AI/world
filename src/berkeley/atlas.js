@@ -62,16 +62,17 @@ export function atlas(body,close,frame,[px,pz],names,go,home){
   function draw(){
     const w=view.clientWidth,h=view.clientHeight;
     if(!w||!h)return;
-    const count=2**zoom,ox=cx*size()-w/2,oy=cy*size()-h/2,wanted=new Set();
-    for(let i=Math.floor(ox/256);i*256<ox+w;i++)for(let j=Math.max(0,Math.floor(oy/256));j<count&&j*256<oy+h;j++){
-      const k=zoom+'/'+i+'/'+j;wanted.add(k);
+    const level=Math.round(zoom),count=2**level,tile=size()/count,ox=cx*size()-w/2,oy=cy*size()-h/2,wanted=new Set();
+    for(let i=Math.floor(ox/tile);i*tile<ox+w;i++)for(let j=Math.max(0,Math.floor(oy/tile));j<count&&j*tile<oy+h;j++){
+      const k=level+'/'+i+'/'+j;wanted.add(k);
       let img=images.get(k);
       if(!img){
         img=new Image();img.alt='';img.draggable=false;img.referrerPolicy='origin';
-        img.src='https://tile.openstreetmap.org/'+zoom+'/'+((i%count+count)%count)+'/'+j+'.png';
+        img.src='https://tile.openstreetmap.org/'+level+'/'+((i%count+count)%count)+'/'+j+'.png';
         images.set(k,img);tiles.append(img);
       }
-      img.style.transform='translate('+Math.round(i*256-ox)+'px,'+Math.round(j*256-oy)+'px)';
+      img.style.width=img.style.height=(tile+.5)+'px';
+      img.style.transform='translate('+(i*tile-ox)+'px,'+(j*tile-oy)+'px)';
     }
     for(const [k,img] of images)if(!wanted.has(k)){img.remove();images.delete(k)}
     pins.replaceChildren();
@@ -91,21 +92,51 @@ export function atlas(body,close,frame,[px,pz],names,go,home){
     for(const item of waypoints)pin(project(...item.loc),item.name,'waypoint',item);
   }
   const nav=body.querySelectorAll('.atlas-nav button');
-  function scale(d){zoom=Math.max(2,Math.min(19,zoom+d));draw()}
+  let queued=false;
+  function redraw(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;if(view.isConnected)draw()})}}
+  function scale(d,x=0,y=0){
+    const before=size();
+    zoom=Math.max(2,Math.min(19,zoom+d));
+    cx+=x*(1/before-1/size());cy=Math.max(0,Math.min(1,cy+y*(1/before-1/size())));
+    redraw();
+  }
+  function relative(e){
+    const r=view.getBoundingClientRect();return [e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2];
+  }
   nav[0].onclick=()=>scale(1);nav[1].onclick=()=>scale(-1);
   nav[2].onclick=()=>{[cx,cy]=me;zoom=16;results(waypoints,'Nearby waypoints')};
   $('.atlas-home').onclick=()=>{close();home()};
-  view.onwheel=e=>{e.preventDefault();e.stopPropagation();scale(e.deltaY<0?1:-1)};
+  view.onwheel=e=>{
+    e.preventDefault();e.stopPropagation();
+    const pixels=e.deltaY*(e.deltaMode?16:1);
+    scale(Math.max(-1,Math.min(1,-pixels/(e.ctrlKey?55:300))),...relative(e));
+  };
+  const pointers=new Map();
+  let pinch=null;
+  function pair(){
+    const [[x,y],[u,v]]=pointers.values();
+    return {x:(x+u)/2,y:(y+v)/2,d:Math.max(1,Math.hypot(u-x,v-y))};
+  }
   view.onpointerdown=e=>{
-    if(e.target.closest('button,a')||!e.isPrimary)return;
-    view.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,cx,cy};
+    if(e.target.closest('button,a'))return;
+    view.setPointerCapture(e.pointerId);pointers.set(e.pointerId,relative(e));
+    if(pointers.size===2){pinch=pair();drag=null;return}
+    drag={x:e.clientX,y:e.clientY,cx,cy};
   };
   view.onpointermove=e=>{
-    if(!drag||!e.isPrimary)return;
-    cx=drag.cx-(e.clientX-drag.x)/size();cy=Math.max(0,Math.min(1,drag.cy-(e.clientY-drag.y)/size()));draw();
+    if(!pointers.has(e.pointerId))return;
+    pointers.set(e.pointerId,relative(e));
+    if(pinch&&pointers.size===2){
+      const next=pair();cx-=(next.x-pinch.x)/size();cy-=(next.y-pinch.y)/size();
+      scale(Math.log2(next.d/pinch.d),next.x,next.y);pinch=next;return;
+    }
+    if(!drag)return;
+    cx=drag.cx-(e.clientX-drag.x)/size();cy=Math.max(0,Math.min(1,drag.cy-(e.clientY-drag.y)/size()));redraw();
   };
-  view.onpointercancel=()=>{drag=null};
+  view.onpointercancel=e=>{pointers.delete(e.pointerId);drag=pinch=null};
   view.onpointerup=e=>{
+    pointers.delete(e.pointerId);
+    if(pinch){pinch=drag=null;return}
     if(!drag||!e.isPrimary)return;
     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6){
       const rect=view.getBoundingClientRect();

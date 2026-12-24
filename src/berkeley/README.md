@@ -10,6 +10,10 @@ Elevation uses a rolling window of [Mapzen Terrain Tiles](https://registry.opend
 
 The clock uses the map location's NWS time zone, initially Pacific time. [NWS](https://www.weather.gov/documentation/services-web-api) receives the simulated map coordinates and supplies an hourly forecast at most every 15 minutes while stationary, with retries after failures. Conditions map to the closest existing game effects. Outside coverage or offline, weather falls back to game simulation and the clock estimates the time offset from longitude.
 
+For Real World only, holding forward into a tall wall starts a climb. Look for the climbing cue. Map navigation supports drag, wheel, two-finger pinch, coordinate entry and named waypoints.
+
+Nearby characters can quote an introductory sentence from [Wikipedia](https://en.wikipedia.org/) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), linked in dialogue, or mention a species from aggregated [iNaturalist](https://www.inaturalist.org/) research-grade observations within 6 km for the current month across years. Queries use rounded game coordinates. The short ambient bird and insect effects are generated interpretations, not recordings of the named species. Plant and animal models remain stylized.
+
 The separate building editor lives at /src/berkeley/index.html. With esbuild on PATH, run `python3 tools/berkeley-offline.py Berkeley-Builder.html` to package the local sample. Streaming requires internet access.
 
 ## Data and credits
