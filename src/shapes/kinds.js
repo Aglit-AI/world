@@ -28,7 +28,7 @@ const boss = (id, name, scale, tall, gait = 'heavy') => ({
   boss: true,
 });
 const villager = (id, name, moves) => ({
-  id, name, line: name, npc: true, load: () => import('./villager.js'),
+  id, name, line: id === 'npc_mikelex' ? 'Q · Time stop for 2.5s' : name, npc: true, load: () => import('./villager.js'),
   tall: 1.65, scale: 1, r: 0.4, cam: 0, feel: { turn: 1 },
   moves: moves || { normal: ['n1', 'n2', 'n3', 'n4'], charged: 'charged', skill: 'skill', ult: 'ult', plunge: 'land' },
   voice: { ...BLOWS, pitch: 1, step: 'pad', jump: 'whoosh' },
@@ -56,12 +56,12 @@ export const KINDS = [
   ...[
     ['basaltgolem','Basalt Golem','Molten stone','#ffad57','heavy'],
     ['pyredrake','Pyredrake','Fire dragon','#ff6941','trot'],
-    ['rimewing','Rimewing','Ice dragon','#74eeff','trot'],
+    ['rimewing','Rimewing','Ice dragon · Q stops time for 2.5s','#74eeff','trot'],
     ['stormcoil','Stormcoil','Lightning dragon','#ffe862','trot'],
     ['mammoth','Mammoth','Tusked colossus','#bf8d6e','heavy'],
     ['megalodon','Megalodon','Ancient shark','#86c3e1','slide'],
     ['reaper','Grim Reaper','Spectral harvester','#7dffc7','slide'],
-    ['lich','Lich','Crowned sorcerer','#75e5ff','slide'],
+    ['lich','Lich','Crowned sorcerer · Q stops time for 2.5s','#75e5ff','slide'],
   ].map(([id,name,line,accent,gait])=>monster(id,name,line,
     {boss:true,scale:id==='megalodon' ? .23 : .21,tall:id==='megalodon'?1.54:1.92,r:.62,cam:.81,gait,accent},
     gait==='trot'?['chomp','tail','flap','stamp']:['butt','spin','kick','stamp'],'spin','charge','bellow',.68)),

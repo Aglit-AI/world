@@ -189,8 +189,11 @@ function frame(rawDt) {
   if (G.sys.invent && (G.mode !== 'menu' || live)) guard('invent', G.sys.invent.input, dt);   // invent/: inventions run, riders sit (INVENT.md)
   if (G.sys.hours) guard('hours input', G.sys.hours.input, dt);   // hours/: the hour bell takes click and Q, E while it is out (HOURS.md)
   if (G.mode === 'play' || G.mode === 'dialogue' || G.mode === 'dead' || (live && G.mode === 'menu')) guard('player', player.update, sdt);
-  if (G.mode === 'play' || live) guard('enemies', enemies.update, live ? dt : sdt);
-  if (G.mode === 'play' || live) guard('veyrhowl', veyrhowl.update, live ? dt : sdt);
+  // A time stop holds hostile simulations only. Heroes, camera, input, networking
+  // and the combat resolver keep running, so strikes can still land.
+  const stopped = T.frozenUntil > T.now;
+  if (!stopped && (G.mode === 'play' || live)) guard('enemies', enemies.update, live ? dt : sdt);
+  if (!stopped && (G.mode === 'play' || live)) guard('veyrhowl', veyrhowl.update, live ? dt : sdt);
   if (G.mode === 'play' || G.mode === 'dialogue') guard('slimes', slimes.update, dt);
   guard('pet', pet.update, dt);
   guard('mount', mount.update, dt);
@@ -202,12 +205,12 @@ function frame(rawDt) {
   if (G.sys.potions) guard('potions', G.sys.potions.update, dt);
   if (G.sys.craft) guard('craft', G.sys.craft.update, dt);
   if (G.sys.duel) G.sys.duel.update();                                       // friendly fire
-  guard('hunts', updateHunts, sdt);
+  if (!stopped) guard('hunts', updateHunts, sdt);
   if (G.mode === 'play' || live) guard('combat', combat.update, sdt);
   if (G.sys.timing) guard('timing', G.sys.timing.update, dt);
-  if (G.sys.worldboss) guard('worldboss', G.sys.worldboss.update, sdt);
-  if (G.sys.monsters) guard('monsters', G.sys.monsters.update, sdt);
-  if (G.sys.heights) guard('heights', G.sys.heights.update, sdt);
+  if (!stopped && G.sys.worldboss) guard('worldboss', G.sys.worldboss.update, sdt);
+  if (!stopped && G.sys.monsters) guard('monsters', G.sys.monsters.update, sdt);
+  if (!stopped && G.sys.heights) guard('heights', G.sys.heights.update, sdt);
   if (G.sys.temples) guard('temples', G.sys.temples.update, sdt);
   if (G.sys.talk) guard('talk', G.sys.talk.update, dt);
   if (G.mode === 'play' || G.mode === 'dialogue') guard('quests', quests.update, dt);

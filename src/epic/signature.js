@@ -27,14 +27,46 @@ export function signatures(root, portrait) {
     clearTimeout(lane.timer);
     lane.timer=setTimeout(()=>{box.hidden=true;},1450);
   }
+  const clockMoves = new Map([['lich','Last Midnight'],['rimewing','Winter Stillness'],['npc_mikelex','Clock Override']]);
+  const clock = document.createElement('div');
+  clock.style.cssText = 'position:absolute;top:18%;left:50%;transform:translateX(-50%);pointer-events:none;color:#e4fbff;background:#0a2147e6;border:1px solid #75e5ff;border-radius:16px;padding:6px 15px;letter-spacing:1px;font-weight:700;font-size:12px';
+  clock.hidden = true;
+  root.append(clock);
+  let readyAt = 0, clockFrame;
+  on('game:start', () => {
+    readyAt = G.time.frozenUntil = 0;
+    clock.hidden = true;
+    cancelAnimationFrame(clockFrame);
+  });
+  function countdown() {
+    const remaining = G.time.frozenUntil - G.time.now;
+    clock.hidden = remaining <= 0 || G.mode === 'title';
+    if (clock.hidden) return;
+    const label = 'TIME STOP  ·  ' + remaining.toFixed(1) + ' s';
+    if (clock.textContent !== label) clock.textContent = label;
+    clockFrame = requestAnimationFrame(countdown);
+  }
   function ultimate({heroId,kind,friend}) {
     if (kind!=='ult' || G.mode!=='play') return;
     const hero=HEROES[heroId], lane=lanes[0];
-    if (!hero || (friend && performance.now()<lane.until)) return;
-    lane.until=performance.now()+1250;
+    if (!hero) return;
     const shape=friend ? friend.shape?.s : G.world.shape?.s;
+    const stop = clockMoves.get(shape);
+    let move = hero.ult.name;
+    // Nearby allies share a lockout, preventing an endless chain of time stops.
+    if (stop && G.time.now >= readyAt) {
+      G.time.frozenUntil = G.time.now + 2.5;
+      readyAt = G.time.now + 18;
+      move = stop + ' · Time Stop';
+      cancelAnimationFrame(clockFrame);
+      countdown();
+    } else {
+      if (friend && performance.now()<lane.until) return;
+      if (stop) move += ' · Time stop in ' + Math.ceil(readyAt-G.time.now) + 's';
+    }
+    lane.until=performance.now()+1250;
     const who=friend ? friend.name : G.sys.names?.playerName() || hero.name;
-    show(lane,who+'  /  '+ELEMENTS[hero.element].name,hero.ult.name,ELEMENTS[hero.element].color,shape ? portrait(shape) : faceOf(heroId));
+    show(lane,who+'  /  '+ELEMENTS[hero.element].name,move,ELEMENTS[hero.element].color,shape ? portrait(shape) : faceOf(heroId));
     if (!friend && !reduced.matches && G.settings.flashes!=='reduced') {
       const {x,y,z}=G.player.pos;
       G.sys.fx?.spawn('ring',{x,y:y+0.1,z,radius:5.5,dur:0.56,element:hero.element});
