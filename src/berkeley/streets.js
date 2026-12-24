@@ -1,3 +1,5 @@
+import {coverBuilder,coverAt} from './cover.js';
+import {plateau} from './plateau.js';
 import {tenant} from './shops.js';
 import {characterize} from './architecture.js';
 import {infill} from './infill.js';
@@ -11,6 +13,7 @@ const campus=(x,z)=>x>=-495&&x<=335&&z>=-435&&z<=345;
 const center=ring=>ring.reduce(([a,b],[x,z])=>[a+x/ring.length,b+z/ring.length],[0,0]);
 const area=r=>r.reduce((s,[x,z],i)=>s+x*r[(i+1)%r.length][1]-z*r[(i+1)%r.length][0],0)/2;
 function parse(buf,x0,z0,span,inside){
+  const cover=coverBuilder(x0,z0,span);
   const cells=new Map(),names=[],landmarks=[];
   // Rasterize the area once. Roads, water, sports fields and homes always
   // take priority over a park boundary, regardless of layer order.
@@ -37,6 +40,7 @@ function parse(buf,x0,z0,span,inside){
       if(owns(x,z))names.push([tags.name,x,z,layer==='place'||/^(station|railway|hospital|university|college|airport|museum|park|stadium|library|town_hall|attraction|castle|school)$/.test(tags.class)||/^(station|hospital|university|museum|park|stadium|library|town_hall|attraction|castle)$/.test(tags.subclass)]);
     }
     if(type===3){
+      cover.add(layer,tags,paths);
       const group=tags.class;
       if(layer==='landuse'&&['school','university','college','industrial','hospital','retail'].includes(group)){
         const info=identity(tags);
@@ -198,11 +202,41 @@ function parse(buf,x0,z0,span,inside){
       if(random(seed+8)<chance)at(x,z).trees.push([x,z,coverage>240?'wood':coverage>201?'scrub':coverage>180?'garden':coverage>160?'orchard':'park']);
     }
   }
-  return {cells,names};
+  const surface=cover.finish(names);
+  // Unlabelled gaps on built-up blocks are usually hardscape. Keep explicit
+  // lawns, street gardens and fields intact.
+  for(const data of cells.values())for(const h of data.houses){
+    const i=Math.floor((h.x-x0)/span*surface.size),j=Math.floor((h.z-z0)/span*surface.size);
+    const reach=Math.min(11,Math.ceil(Math.sqrt(h.size)/10)+2);
+    for(let u=Math.max(0,i-reach);u<=Math.min(surface.size-1,i+reach);u++)
+      for(let v=Math.max(0,j-reach);v<=Math.min(surface.size-1,j+reach);v++)
+        if((i-u)**2+(j-v)**2<=reach**2)surface.grid[v*surface.size+u]||=1;
+  }
+  for(let i=1;i<surface.size;i+=3)for(let j=1;j<surface.size;j+=3){
+    const seed=Math.abs(Math.sin((x0+i*5)*3.11+(z0+j*5)*1.79));
+    if(seed<.72)continue;
+    const u=(i+.5)/surface.size,v=(j+.5)/surface.size;
+    const kind=coverAt(surface,u,v);
+    if(kind!=='stone'&&kind!=='rust'&&!(surface.red&&['scrub','sand',''].includes(kind)))continue;
+    const x=x0+u*span,z=z0+v*span,data=at(x,z);
+    if(campus(x,z)||data.houses.some(h=>inside(x,z,h.rim[0]))||data.roads.some(([a,b,,,w])=>Math.hypot(x-a,z-b)<w*.5+3))continue;
+    data.sites.push({kind:'outcrop',x,z,red:surface.red,slopeOnly:kind!=='stone'&&kind!=='rust',seed});
+  }
+  return {cells,names,mask:surface};
 }
 export function streets(scene,ground,inside,build,refresh,frame){
   const tiles=new Map(),blocks=new Map();
+  let coverVersion=0;
+  function surface(x,z,slope=0){
+    const u=frame.ox+x/frame.span,v=frame.oz+z/frame.span,i=Math.floor(u),j=Math.floor(v);
+    const mask=tiles.get(i+','+j)?.data?.mask;
+    if(!mask)return '';
+    const kind=coverAt(mask,u-i,v-j);
+    if(mask.red&&slope>.23&&(!kind||kind==='scrub'||kind==='sand'))return 'rust';
+    return kind;
+  }
   let flora=new Set(),generation=0,template,last='',version=0,dirty=true,retry=0;
+  const survey=plateau(frame,()=>{dirty=true;refresh()});
   async function fetchTile(i,j,t){
     try{
       template??=fetch('https://tiles.openfreemap.org/planet').then(r=>r.json()).then(d=>{
@@ -216,6 +250,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       const buffer=await res.arrayBuffer();
       if(t.controller.signal.aborted)return;
       const {span,ox,oz}=frame;
+      coverVersion++;
       t.data=parse(buffer,(i-ox)*span,(j-oz)*span,span,inside);
       dirty=true;refresh();
     }catch(e){
@@ -231,6 +266,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   function follow(x,z,rev){
     const {span,ox,oz}=frame;
     const a=Math.floor(x/cell),b=Math.floor(z/cell);
+    survey.follow(x,z);
     const force=retry&&performance.now()>=retry;
     if(!dirty&&last===key(x,z)&&version===rev&&!force)return;
     if(force)retry=0;
@@ -254,7 +290,12 @@ export function streets(scene,ground,inside,build,refresh,frame){
     for(const k of wanted){
       const parts=[...tiles.values()].map(t=>t.data?.cells.get(k)).filter(Boolean);
       const old=blocks.get(k);
-      if(old&&old.rev===rev&&(!old.planted||old.flora===flora)&&old.parts.length===parts.length&&parts.every((p,i)=>p===old.parts[i]))continue;
+      if(old&&old.rev===rev&&(!old.planted||old.flora===flora)&&old.parts.length===parts.length&&parts.every((p,i)=>p===old.parts[i])){
+        if(old.scan===survey.state.revision)continue;
+        if(!old.houses.some(h=>survey.match(h,inside)!==h.model)){
+          old.scan=survey.state.revision;continue;
+        }
+      }
       if(old&&!parts.length)remove(k,old);
       if(parts.length)pending.push({k,parts});
     }
@@ -262,10 +303,13 @@ export function streets(scene,ground,inside,build,refresh,frame){
     function dist(k){const [i,j]=k.split(',').map(Number);return Math.hypot(a-i,b-j)}
     // Build at most one block per frame, starting at the player's feet.
     if(pending.length){
-      const {k,parts}=pending[0],group=new T.Group(),houses=parts.flatMap(p=>p.houses);
+      const {k,parts}=pending[0],group=new T.Group(),houses=parts.flatMap(p=>p.houses).map(h=>{
+        const model=survey.match(h,inside);
+        return model?{...h,model,height:model.height,levels:model.levels||h.levels}:h;
+      });
       build(group,houses,parts.flatMap(p=>p.roads),parts.flatMap(p=>p.trees),parts.flatMap(p=>p.sites));
       if(blocks.has(k))remove(k,blocks.get(k));
-      blocks.set(k,{rev,group,houses,parts,flora,planted:parts.some(p=>p.trees.length)});generation++;scene.add(group);
+      blocks.set(k,{scan:survey.state.revision,rev,group,houses,parts,flora,planted:parts.some(p=>p.trees.length)});generation++;scene.add(group);
       dirty=pending.length>1;
       if(dirty)refresh();
     }
@@ -283,13 +327,14 @@ export function streets(scene,ground,inside,build,refresh,frame){
     for(const block of blocks.values())for(const part of block.parts){
       for(const [x,z,dx,dz,w] of part.roads)line([[x-dx/2,z-dz/2],[x+dx/2,z+dz/2]],w);
       for(const b of part.houses)line(b.rim[0],0);
-      for(const site of part.sites)line(site.ring,0);
+      for(const site of part.sites)if(site.ring)line(site.ring,0);
     }
   }
   function reset(){
+    survey.reset();
     for(const t of tiles.values())t.controller.abort();
     for(const [k,b] of blocks)remove(k,b);
-    tiles.clear();dirty=true;last='';retry=0;
+    coverVersion++;tiles.clear();dirty=true;last='';retry=0;
   }
   function nearestRoad(x,z,limit=50,approach=false){
     let best=null;
@@ -311,7 +356,11 @@ export function streets(scene,ground,inside,build,refresh,frame){
   function near(x,z,r,visit){
     for(const b of blocks.values())b.group.userData.climb?.near(x,z,r,visit);
   }
-  const api={get flora(){return flora},planting(next){
+  const api={surface,get coverVersion(){return coverVersion},get survey(){
+    let matched=0;
+    for(const b of blocks.values())for(const h of b.houses)if(h.model)matched++;
+    return {...survey.state,matched};
+  },get flora(){return flora},planting(next){
     if(next.size===flora.size&&[...next].every(v=>flora.has(v)))return;
     flora=next;dirty=true;
   },near,follow,blocked,reset,nearestRoad,names,draw,get generation(){return generation},get pending(){return dirty}};

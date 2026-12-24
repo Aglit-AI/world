@@ -1,3 +1,4 @@
+import {tones} from './cover.js';
 import * as T from 'three';
 
 import {N} from './projection.js';
@@ -55,9 +56,21 @@ export function terrain(world,survey,invalidate,frame){
       revision++;changed=true;invalidate();
     },180);
   }
+  let streets,coverVersion=-1;
+  function material(x,z,slope){
+    const mapped=streets?.surface(x,z,slope);
+    if(slope>.58&&(!mapped||mapped==='scrub'||mapped==='woods'||mapped==='grass'))return 'stone';
+    if(mapped)return mapped;
+    if(slope>.46)return 'stone';
+    if(slope>.28)return 'scrub';
+    return 'grass';
+  }
   function follow(x,z){
+    const recolor=streets&&coverVersion!==streets.coverVersion;
+    if(streets)coverVersion=streets.coverVersion;
     const a=Math.round(x/160)*160,b=Math.round(z/160)*160;
-    if(!changed&&cx===a&&cz===b&&(!retry||performance.now()<retry))return;
+    if(!recolor&&!changed&&cx===a&&cz===b&&(!retry||performance.now()<retry))return;
+    const regrade=changed||cx!==a||cz!==b;
     cx=a;cz=b;changed=false;
     const {span,ox,oz}=frame;
     const i=Math.floor(ox+x/span),j=Math.floor(oz+z/span);
@@ -69,21 +82,29 @@ export function terrain(world,survey,invalidate,frame){
     }
     for(const [k,t] of tiles)if(!keep.has(k)){t.abort.abort();tiles.delete(k)}
     land.position.set(a,0,b);
-    for(let k=0;k<pos.count;k++){
+    if(regrade)for(let k=0;k<pos.count;k++){
       const u=a+pos.getX(k),v=b+pos.getZ(k);
       const y=sample(u,v);
       pos.setY(k,y-(u> -510&&u<340&&v> -440&&v<350?18:0));
-      const d=.03*Math.sin(u/57)*Math.cos(v/76);
-      if(y<=-95.98)rgb.setXYZ(k,.075,.39,.59);
-      else rgb.setXYZ(k,.22+d,.48+d,.115+d);
     }
-    pos.needsUpdate=rgb.needsUpdate=true;
-    geo.computeVertexNormals();geo.computeBoundingSphere();
+    const stride=321;
+    for(let k=0;k<pos.count;k++){
+      const u=a+pos.getX(k),v=b+pos.getZ(k),y=pos.getY(k);
+      const slope=Math.hypot(k%stride?y-pos.getY(k-1):0,k>=stride?y-pos.getY(k-stride):0)/10;
+      const d=.025*Math.sin(u/57)*Math.cos(v/76)+.015*Math.sin(u*.42+v*.32);
+      if(y<=-95.98)rgb.setXYZ(k,.075,.39,.59);
+      else{
+        const [r,g,b]=tones[material(u,v,slope)];
+        rgb.setXYZ(k,r+d,g+d,b+d);
+      }
+    }
+    rgb.needsUpdate=true;
+    if(regrade){pos.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere()}
   }
   function reset(){
     clearTimeout(settle);
     for(const t of tiles.values())t.abort.abort();
     tiles.clear();changed=true;revision++;retry=0;
   }
-  return {height,follow,reset,get revision(){return revision}};
+  return {connect(source){streets=source},material,height,follow,reset,get revision(){return revision}};
 }

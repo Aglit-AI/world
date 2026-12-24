@@ -12,6 +12,10 @@ const fetchAsset=async name=>{
   if(!res.ok)throw Error('Could not load '+name);
   return name.endsWith('.bin') ? res.arrayBuffer():res.json();
 };
+window.addEventListener('error',e=>{
+  $('status').hidden=false;
+  $('status').textContent=e.message+' · '+e.filename?.split('/').pop()+' '+e.lineno;
+});
 async function start(){
 const gl=new T.WebGLRenderer({antialias:true,powerPreference:'low-power'}),world=new T.Scene(),cam=new T.PerspectiveCamera(52,1,.17,1550);
 gl.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.append(gl.domElement);
@@ -213,6 +217,12 @@ function tick(ms){
  if(!raw&&(dirty||playing)){
    outer.follow(target.x,target.z);
    roads.follow(target.x,target.z,outer.revision);
+   const survey=roads.survey;
+   const surface=outer.material(target.x,target.z,Math.hypot(ground(target.x+4,target.z)-ground(target.x,target.z),ground(target.x,target.z+4)-ground(target.x,target.z))/4);
+   if(!frame.home){
+     const label=(survey.matched?survey.matched+' surveyed buildings':survey.message==='Checking 3D coverage'?survey.message:'Map outlines')+' · '+surface+' · ';
+     if($('coverage').textContent!==label)$('coverage').textContent=label;
+   }
  }
  if(walking||moved||!frame.home)target.y=ground(target.x,target.z)+(walking?1.75:frame.home?focus.height*.44:aimHeight);
  if(playing){

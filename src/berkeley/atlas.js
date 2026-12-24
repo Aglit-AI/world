@@ -20,7 +20,7 @@ export function atlas(body,close,frame,[px,pz],names,go,home){
       <button class="btn atlas-home">Return to start</button>
       <div class="atlas-status" role="status"></div>
       <div class="atlas-list scroll"></div>
-      <small>Photon · OpenFreeMap · OpenMapTiles · USGS · Mapzen · NWS</small>
+      <small>MLIT PLATEAU (modified) · Photon · OpenFreeMap · OpenMapTiles · USGS · Mapzen · NWS</small>
     </div>
   </section>`;
   const $=s=>body.querySelector(s),view=$('.map-view'),tiles=$('.atlas-tiles'),pins=$('.atlas-pins'),status=$('.atlas-status'),list=$('.atlas-list'),input=$('input');

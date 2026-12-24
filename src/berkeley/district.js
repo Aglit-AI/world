@@ -1,3 +1,5 @@
+import {outcrop} from './cover.js';
+import {measuredShell} from './measured.js';
 import {monument} from './monument.js';
 import {buildingStyle,facade} from './facades.js';
 import {surveyRoof} from './surveyRoof.js';
@@ -124,7 +126,7 @@ for(const b of source){
   const temple=shrine&&['buddhist','shinto','taoist'].includes(b.style);
   const civic=['library','museum','school'].includes(b.kind);
   const outlets=b.outlets||[];
-  const mode=b.lift||b.shape==='flat'?'flat':b.shape==='gabled'?'simple':look.mode|| (temple?'temple':shrine&&b.style==='christian'?'spire':civic?'flat':pref.design==='auto'?automatic:pref.design);
+  const mode=b.model||b.lift||b.shape==='flat'?'flat':b.shape==='gabled'?'simple':look.mode|| (temple?'temple':shrine&&b.style==='christian'?'spire':civic?'flat':pref.design==='auto'?automatic:pref.design);
   g=group(b.x,b.z);
   const {points:q,faces:f,rim,base}=b;
   // A mapped height includes the roof. Reserve its rise before placing walls.
@@ -139,11 +141,11 @@ for(const b of source){
   const tile=pref.tiles||b.tile||look.tile||(home?['#58616b','#785c54','#6a6762','#a75a43'][style]:temple?'#326569':shrine?'#535577':pref.tiles||(b.profile?'#337b96':tall?'#515785':frames[style])),trim=PAPER;
   const frame=look.frame||(tall?'#494569':guild?wood:'#795369');
   const cap=b.profile?Math.max(b.profile[3]+3,Math.min(...q.filter((_,i)=>i%3===1))):eave;
-  const measured=mode==='scan'?surveyRoof(b):null;
+  const measured=b.model?measuredShell(b,{coat,tile,frame,tri,box,quad}):mode==='scan'?surveyRoof(b):null;
   const point=measured?measured.point:i=>[q[3*i],cap,q[3*i+2]];
   if(measured)b.ridges=[];
   if(mode!=='scan')roofs.fit(b,cap,tile,mode,pref.pitch/100*(mode==='simple'?.62:1));
-  for(let i=0;i<f.length;i+=3)tri(point(f[i]),point(f[i+1]),point(f[i+2]),tile);
+  if(!b.model)for(let i=0;i<f.length;i+=3)tri(point(f[i]),point(f[i+1]),point(f[i+2]),tile);
   if(offset){
     const store=parent.userData.climb??=createStore();
     const top=offset.y+cap;
@@ -173,6 +175,7 @@ for(const b of source){
     signs.push(outlet);
   }
   if(!outlets.length&&b.front)signs.push(b);
+  if(b.model)continue;
   if(!academic&&b.kind&&b.front)decorate(b,{ground,box,quad});
   if(temple)for(const r of b.ridges||[]){
     if(r.width>6)box(r.x,cap+r.rise*.29,r.z,r.width*.53,r.rise*.54,r.length*.72,r.yaw,'#b94936');
@@ -417,6 +420,13 @@ if(offset){
 }else rebuild();
 function block(parent,houses,segments,trees,sites){
  for(const site of sites){
+   if(site.kind==='outcrop'){
+     g=group(site.x,site.z);
+     const {x,z}=site,y=ground(x,z);
+     if(!site.slopeOnly||Math.hypot(ground(x+4,z)-y,ground(x,z+4)-y)>.92)
+       outcrop(x,z,y,site.red,site.seed,tri);
+     continue;
+   }
    g=group(site.x,site.z);
    if(site.kind==='monument'){
      const decks=monument(site.type,site.x,site.z,ground,{box,quad,tri});
@@ -478,6 +488,7 @@ function block(parent,houses,segments,trees,sites){
  buildings(shells,parent);bake(parent);
 }
 const roads=streets(city,ground,inside,block,redraw,frame);
+outer.connect(roads);
 
 function inside(x,z,r){
  let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){

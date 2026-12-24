@@ -60,7 +60,7 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
     const a=Math.round(x/20)*20-50,b=Math.round(z/20)*20-50;
     const {roads,outer}=stream();
     const outside=a< -510||b< -445||a+100>340||b+100>355;
-    const rev=outside?roads.generation+outer.revision:0;
+    const rev=outside?roads.generation+roads.coverVersion+outer.revision:0;
     if(a===lastX&&b===lastZ&&rev===lastRev)return;
     lastX=a;lastZ=b;lastRev=rev;
     lawn.rect.set(a+(offset?.x||0),b+(offset?.z||0),100,100);
@@ -85,7 +85,10 @@ export function landscape(city,data,heightAt,kit,rand,offset,stream){
       const i=Math.round((u+510)*2),j=Math.round((v+445)*2);
       const streamBed=i>=0&&j>=0&&i<W&&j<H&&creek[j*W+i];
       const wet=heights[Math.floor(k/128*40/128)*41+Math.floor(k%128*40/128)]<=(offset?.y||0)-95.9;
-      rgba[k*4+3]=wet||streamBed||inside(u,v)>-.3||cover?.[k*4+3]?0:255;
+      const h=Math.floor(k/128*40/128)*41+Math.floor(k%128*40/128);
+      const slope=Math.hypot(heights[h]-heights[h+1],heights[h]-heights[h+41])/2.5;
+      const hard=outside&&!['grass','woods','scrub','field'].includes(outer.material(u,v,slope));
+      rgba[k*4+3]=hard||wet||streamBed||inside(u,v)>-.3||cover?.[k*4+3]?0:255;
     }
     lawn.shade.needsUpdate=true;
   }
