@@ -2,6 +2,7 @@
 // Aglitica: earth/folk.js — the people of Waxwick and Drumleaf: who they are, how they look, what they tell. All our own.
 // They join NPCS once the land is built (like folk/index.js), so the first island keeps its shape. Bodies: anime/folk/parts.js.
 // =============================================================================
+import { SHORES, PORTS } from './lands.js';
 import { G, reservedZones, gatherNodes } from '../core.js';
 import { NPCS, DIALOGUES } from '../data.js';
 import { registerFolk } from '../anime/villagers.js';
@@ -43,6 +44,29 @@ export const PEOPLE = [
     asks: [['How do you mend a leaf?', ['Small stitches, along the rib, never across. My teacher learned it by looking at the arches in the sea.', 'Whoever sewed the world did it quickly. But they did it along the rib.']], ['Where can I walk safely?', ['The path up the hill is dry. Mosswade, south over the water, is not. Something with a frill lives there and it is only shy until it is not.']]],
     barks: ['Along the rib, never across.', 'Hold still, little roof.', 'Four stitches, one song.'] },
 ];
+
+// Local guides and their neighbours share the existing village rigs and dialogue system.
+const locals = {
+  windlea: ['May','Miller','Leo','Kite Maker','#378a93','We used to fly kites by the mill. Then one got wound around the axle. Best flour we ever made.','Follow the lamps south for a clear run. Keep your string away from the sails!'],
+  cloverholm: ['Rose','Clock Keeper','Finn','Gardener','#448253','I set the clock by the first clover to open. We run a little late in winter.','The clock is north of the gate. Meet your friends under its face.'],
+  farsteps: ['Pearl','Beacon Keeper','Kai','Boatwright','#3886bd','When the fog gets thick we light the beacon and bang on the pots. The gulls join in.','Look for a flame above the leaf roofs on your way back across the straits.'],
+  rustwater: ['Kit','Potter','June','Glaze Maker','#ba622c','Iron in the clay gives our cups the colour of sunset. Even the chipped ones look good.','The kiln is north of the stalls. Follow the copper roofs back to the gate.'],
+  northhem: ['Robin','Night Guard','Vera','Lookout','#664594','We keep one eye on the spire and one on the road. Last night something huge moved on both sides.','The Nightfall Piper waits east. Another giant guards the west. Regroup at the gate before heading out.'],
+  southhem: ['Dawn','Fire Keeper','Cole','Scout','#ac3451','We carry a coal from the village fire in every lantern. If the fire goes out, any one of us can restart it.','Ashhorn is west. Gloomlily is east. If you take a hit, get back to the gate to heal.'],
+};
+for (const {land,x,z} of SHORES) {
+  const village = PORTS[land][0], [a,job,b,trade,top,story,route] = locals[land];
+  for (const [i,name,title,side] of [[0,a,job,-1],[1,b,trade,1]]) {
+    const template = PEOPLE[i ? 2 : 3];
+    PEOPLE.push({ ...template, id: land+'_'+name.toLowerCase(), name, title, top,
+      x:x+side*5, z:z-3, yaw:-side*0.95,
+      first:['Welcome to '+village+'! I’m '+name+'.', i ? route : story],
+      hello:[i ? route : story, 'Good to see you back in '+village+'.'],
+      asks: i ? [['Where should I go?', [route]], ['Where can I rest?', ['Stand by the gate at the crossroads. It heals you for free.']]]
+        : [['Tell me about '+village+'.', [story]], ['Who knows the roads?', ['Talk to '+b+' across the market.',route]]],
+      barks:[i ? 'Need directions?' : 'Welcome to '+village+'!'] });
+  }
+}
 
 function body(p) {
   registerFolk(p.id, { hair: 'own', ...p.F, more: (c) => p.more(kit(c)) });

@@ -34,6 +34,14 @@ export const SHORES = [
   ['northhem', -840, -2860, 'A dark polar continent of violet cliffs. Two giants guard the midnight court.'],
   ['southhem', 1520, 1820, 'A dark continent of black sand and glowing embers. Two giants walk the ash.'],
 ].map(([land, x, z, line]) => ({ land, x, z, line }));
+export const PORTS = {
+  windlea: ['Kite Hollow', 'teal', 'mill'],
+  cloverholm: ['Clovercross', 'leafA', 'clock'],
+  farsteps: ['Shellbridge', 'paint2', 'beacon'],
+  rustwater: ['Copper Kilns', 'comb', 'forge'],
+  northhem: ['Nightwatch', 'bark', 'spire'],
+  southhem: ['Cinderpost', 'paint', 'brazier'],
+};
 for (const q of SHORES) Object.assign(LANDS[q.land], { open: true, line: q.line });
 /** The Mend: the line of arches down the middle of the world, from the north ice to the south ice. x at a given z. */
 export const MEND = { step: 118, half: 46, height: 62, x: (z) => -905 + 74 * Math.sin(z / 610 + 0.6) + 26 * Math.sin(z / 233) };
@@ -47,10 +55,12 @@ export const PLACES = [
   { id: 'e_mend', kind: 'mark', land: '', name: 'The Mend', subtitle: 'Where the two halves of the world were stitched', x: -930, z: -40, r: 150 },
 ];
 
-PLACES.push(...plotPlaces());
+PLACES.push(...plotPlaces(), ...SHORES.map(({land,x,z}) => ({
+  id: 'port_' + land, land, x, z, kind: 'town', name: PORTS[land][0], subtitle: LANDS[land].name, r: 29,
+})));
 export const PLACE = Object.fromEntries(PLACES.map((p) => [p.id, p]));
 export const PADS = [
-  ...SHORES.map(({ x, z }) => ({ x, z, r: 9, fall: 15, h: 11 })),
+  ...SHORES.map(({ x, z }) => ({ x, z, r: 23, fall: 15, h: 11 })),
   ...SHORES.filter(q => q.land.endsWith('hem')).flatMap(q => [-64,64].map(dx => ({ x:q.x+dx, z:q.z, r:32, fall:17, h:14 }))),
   { x: 1535, z: -152, r: 34, fall: 22, h: 4.2 },
   { x: 1500, z: -342, r: 17, fall: 20, h: 38 },
@@ -61,6 +71,7 @@ export const PADS = [
   { x: -1497, z: -163, r: 4, fall: 5, h: 1.5 }, { x: -1493, z: -157, r: 4, fall: 5, h: 1.5 }, { x: -1489, z: -151, r: 4.5, fall: 6, h: 1.5 },
 ];
 export const PATHS = [
+  ...SHORES.flatMap(({x,z}) => [[[x-17,z],[x+17,z]],[[x,z-16],[x,z+18]]]),
   [[1530, -112], [1534, -132], [1535, -152], [1548, -196], [1560, -250], [1548, -300], [1518, -332]],
   [[1535, -152], [1508, -150], [1476, -146]],
   [[-1498, -166], [-1510, -184], [-1528, -204], [-1552, -232], [-1570, -262]],

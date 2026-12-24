@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { pairMat, mergeStatic } from '../anime/look/cohesion.js';
 import { lin } from '../anime/look/palette.js';
 import { G, heightAt, hash2 } from '../core.js';
-import { PLACE } from './lands.js';
+import { PLACE, PORTS, SHORES } from './lands.js';
 import { limb } from './plants.js';
 
 const TAU = Math.PI * 2, NEAR = 620, FAR = 780;
@@ -120,7 +120,61 @@ function rainbowl(P, S) {
 }
 
 // ---- keeping them --------------------------------------------------------------------------------------------------------------
-const SITES = [['e_waxwick', waxwick, HOUSES.map(([x, z]) => [x, z, 6])], ['e_comb', comb, []], ['e_drumleaf', drumleaf, DRUMS.map(([x, z]) => [x, z, 5.2])], ['e_rainbowl', rainbowl, [[0, 0, 13]]]].map(([id, make, shade]) => ({ id, make, shade, at: PLACE[id], group: null, solids: [], handles: [] }));
+// Gate at the crossing. Keep both lanes open for riders and the two polar boss routes.
+const cottages = [[-15,-9],[14,-10],[-16,8],[16,8],[-7,16],[7,16]];
+function port(P, S, land) {
+  const g = new THREE.Group(), [,roof, landmark] = PORTS[land];
+  const polar = land.endsWith('hem'), wall = polar ? 'stone' : 'wax';
+  const solid = (x,z,r) => S.solid(P.x+x,P.z+z,r);
+  cottages.forEach(([x,z],i) => {
+    const c = child(g,x,0,z,Math.atan2(-x,-z)), h = i%3===0 ? 4.9 : 3.3;
+    if (land === 'farsteps') drumHouse(c,0,0,0,0,2.5,2.6,i,{lift:0.35});
+    else {
+      put(c,wall,cyl(2.8,2.95,h,8,true));
+      put(c,'timber',cyl(3,3,0.4,8,true));
+      door(c,0,0,2.8,0,roof,'bark');
+      for (const a of [-1,1]) hexWindow(c,a*2,1.8,2,a*Math.PI/4,0.65);
+      put(c,roof,cyl(0.2,3.6,polar ? 4 : 2.2,8,true),0,h,0);
+      put(c,'band',cyl(3.55,3.6,0.22,8,true),0,h-0.2,0);
+      if (h>4) hexWindow(c,0,3.55,2.83,0,0.72);
+    }
+    solid(x,z,3.1);
+  });
+  const tower = child(g,0,0,-16);
+  const high = landmark === 'forge' || landmark === 'brazier' ? 3 : 9;
+  put(tower,wall,cyl(1.65,2.6,high,10,true));
+  put(tower,roof,cyl(2.35,1.8,0.65,10,true),0,high,0);
+  solid(0,-16,2.6);
+  if (landmark === 'mill') {
+    for (let j=0;j<4;j++) {
+      const arm = child(tower,0,7,2.65); arm.rotation.z = (j+0.25)*TAU/4;
+      box(arm,'timber',0.2,5,0.2,0,2.5,0);
+      box(arm,'band',1.1,3.7,0.1,0.56,3.1,0);
+    }
+  } else if (landmark === 'clock') {
+    const face = child(tower,0,6,2.1);
+    put(face,'amber',cyl(1.6,1.6,0.15,16)).rotation.x = Math.PI/2;
+    box(face,'bark',0.15,1.3,0.15,0,0.65,0.2);
+    box(face,'bark',1,0.15,0.15,0.5,0,0.2);
+  } else if (landmark === 'spire') {
+    put(tower,'seed',cyl(0.04,1.85,7,6,true),0,high+0.65,0);
+  } else flame(tower,0,high+2,0,3);
+  for (const side of [-1,1]) {
+    const stall = child(g,side*7,0,-6,-side*0.55);
+    for (const x of [-1.8,1.8]) box(stall,'timber',0.16,2.8,0.16,x,1.4,0);
+    for (let i=-2;i<=2;i++) box(stall,i%2 ? 'wax' : roof,0.86,0.18,2.6,i*0.86,2.8,0).rotation.x=0.18;
+    box(stall,'timber',4,0.94,1.4,0,0.47,0);
+    for(let i=-4;i<=4;i++) put(stall,i%2?'honey':'paint',ball(6),i*0.4,1.1,0,0,0.2);
+    solid(side*7,-6,2);
+    for (const z of [4,12]) {
+      put(g,'bark',cyl(0.09,0.16,2.6,6),side*3,0,z);
+      put(g,'amber',ball(8),side*3,2.7,z,0,0.38);
+    }
+  }
+  return g;
+}
+const ports = SHORES.map(({land}) => ['port_'+land,(P,S)=>port(P,S,land),cottages.map(([x,z])=>[x,z,4])]);
+const SITES = [...ports,['e_waxwick', waxwick, HOUSES.map(([x, z]) => [x, z, 6])], ['e_comb', comb, []], ['e_drumleaf', drumleaf, DRUMS.map(([x, z]) => [x, z, 5.2])], ['e_rainbowl', rainbowl, [[0, 0, 13]]]].map(([id, make, shade]) => ({ id, make, shade, at: PLACE[id], group: null, solids: [], handles: [] }));
 let ctx = null, tick = 0;
 export function init(c) { ctx = c; }
 /** Contact shade and places without lawn, for the ground window. */
