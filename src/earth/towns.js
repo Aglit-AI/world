@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { pairMat, mergeStatic } from '../anime/look/cohesion.js';
 import { lin } from '../anime/look/palette.js';
 import { G, heightAt, hash2 } from '../core.js';
-import { PLACE, PORTS, SHORES } from './lands.js';
+import { PLACE, PORTS, SHORES, TRAILS } from './lands.js';
 import { limb } from './plants.js';
 
 const TAU = Math.PI * 2, NEAR = 620, FAR = 780;
@@ -174,7 +174,84 @@ function port(P, S, land) {
   return g;
 }
 const ports = SHORES.map(({land}) => ['port_'+land,(P,S)=>port(P,S,land),cottages.map(([x,z])=>[x,z,4])]);
-const SITES = [...ports,['e_waxwick', waxwick, HOUSES.map(([x, z]) => [x, z, 6])], ['e_comb', comb, []], ['e_drumleaf', drumleaf, DRUMS.map(([x, z]) => [x, z, 5.2])], ['e_rainbowl', rainbowl, [[0, 0, 13]]]].map(([id, make, shade]) => ({ id, make, shade, at: PLACE[id], group: null, solids: [], handles: [] }));
+// Static, merged scenery. The same distance limits, obstacle handles and
+// material cache apply to both the villages and the ends of their trails.
+function trailEnd(P, S, land) {
+  const g = new THREE.Group();
+  const solid = (x,z,r) => S.solid(P.x+x, P.z+z, r);
+  const hoop = cached('orbit', () => bare(new THREE.TorusGeometry(1,0.035,5,32)));
+  if (land === 'windlea') {
+    const sail = cached('kite', () => bare(new THREE.OctahedronGeometry(1)));
+    for (const [i,x] of [-9,0,9].entries()) {
+      const mast = child(g,x,0,-5,0.17*(1-i)), h = i === 1 ? 24 : 16;
+      put(mast,'timber',cyl(0.09,0.32,h,6),0,-0.2);
+      put(mast,['paint','teal','honey'][i],sail,0,h,0,0,[4,6,0.6]);
+      box(mast,'band',7.9,0.24,0.24,0,h,0.55);
+      for (let j=0;j<5;j++) {
+        const tail = put(mast,j%2?'amber':'paint',sail,Math.sin(j*1.4)*0.6,h-6-j*1.45,0.4,0,[0.42,1,0.23]);
+        tail.rotation.z = 0.45*Math.cos(j*1.4);
+      }
+      solid(x,-5,0.4);
+    }
+  } else if (land === 'cloverholm') {
+    const sky = child(g,0,11,-4);
+    put(g,'stone',cyl(1.1,3,11,8,true),0,-0.2,-4);
+    put(sky,'amber',ball(14),0,0,0,0,2.5);
+    solid(0,-4,3);
+    for (let i=0;i<3;i++) {
+      const orbit = child(sky,0,0,0,i*1.05), r = 5+i*2;
+      orbit.rotation.x = 0.9+i*0.36;
+      put(orbit,'honey',hoop,0,0,0,0,r);
+      put(orbit,['teal','seed','drip'][i],ball(),i===1?-r:r,0,0,0,0.9+i*0.35);
+    }
+  } else if (land === 'farsteps') {
+    const fan = child(g,0,1,-6);
+    for (let j=-5;j<=5;j++) {
+      const rib = child(fan,0,0,0);
+      rib.rotation.z = j*0.245;
+      put(rib,j%2?'paint':'wax',ball(),0,6,-Math.abs(j)*0.48,0,[1.8,7.6,1.35]);
+      put(rib,'seed',ball(7),0,13.3,-Math.abs(j)*0.48,0,0.55);
+    }
+    put(g,'waxDeep',ball(),0,0.2,-3,0,[5,1,5]);
+    put(g,'drip',ball(18),0,4.7,-3,0,3.65);
+    solid(0,-3,4.2);
+    for (const side of [-1,1]) solid(side*7,-8,3.6);
+  } else if (land === 'rustwater') {
+    for (let j=-4;j<=4;j++) {
+      const x = j*2.85, z = -8+Math.abs(j)*1.5, h = 8+(4-Math.abs(j))*3.5;
+      put(g,'comb',cyl(1.1,1.4,h,9,true),x,-0.25,z);
+      for (const y of [1,h-1.5]) put(g,'band',cyl(1.34,1.34,0.65,9,true),x,y,z);
+      put(g,'bark',cyl(0.87,0.87,0.18,9),x,h-0.26,z);
+      box(g,'amber',0.7,2,0.24,x,h-3, z+1.06);
+      solid(x,z,1.42);
+    }
+  } else if (land === 'northhem') {
+    for (const side of [-1,1]) {
+      put(g,'stone',cyl(1,2.5,10,6,true),side*8,-0.2,-4);
+      put(g,'drip',cyl(0,1.6,9,6,true),side*8,9,-4);
+      solid(side*8,-4,2.5);
+    }
+    const arch = cached('frostArch',()=>bare(new THREE.TorusGeometry(8,0.55,6,24,Math.PI)));
+    put(g,'drip',arch,0,9,-4);
+    for (let j=-6;j<=6;j++) {
+      const y = 9+Math.sqrt(64-j*j), h = 2+1.5*Math.cos(j*1.8);
+      put(g,j%2?'seed':'drip',cyl(0.45,0,h,5,true),j,y-h,-4);
+    }
+  } else {
+    for (let j=-3;j<=3;j++) {
+      const a = j*0.7, x = Math.sin(a)*10, z = -Math.cos(a)*10;
+      const h = j%2 ? 8 : 14;
+      put(g,'bark',cyl(0.95,2,h,6,true),x,-0.3,z,a);
+      put(g,'comb',cyl(1.7,1.15,1,6,true),x,h-1,z,a);
+      flame(g,x,h,z,2.7);
+      solid(x,z,2);
+    }
+    for (let i=0;i<14;i++) put(g,'flame',ball(6),Math.sin(i*2)*3,4+i*0.85,-3+Math.cos(i*2)*3,0,[0.15,0.46,0.15]);
+  }
+  return g;
+}
+const landmarks = TRAILS.map(({end}) => [end.id,(P,S)=>trailEnd(P,S,end.land),[[0,-4,11]]]);
+const SITES = [...ports,...landmarks,['e_waxwick', waxwick, HOUSES.map(([x, z]) => [x, z, 6])], ['e_comb', comb, []], ['e_drumleaf', drumleaf, DRUMS.map(([x, z]) => [x, z, 5.2])], ['e_rainbowl', rainbowl, [[0, 0, 13]]]].map(([id, make, shade]) => ({ id, make, shade, at: PLACE[id], group: null, solids: [], handles: [] }));
 let ctx = null, tick = 0;
 export function init(c) { ctx = c; }
 /** Contact shade and places without lawn, for the ground window. */

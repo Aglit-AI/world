@@ -58,8 +58,28 @@ export const PLACES = [
 PLACES.push(...plotPlaces(), ...SHORES.map(({land,x,z}) => ({
   id: 'port_' + land, land, x, z, kind: 'town', name: PORTS[land][0], subtitle: LANDS[land].name, r: 29,
 })));
+// A route starts in an open lane of the port, skirts the polar boss arenas and
+// ends on its own flat ground. Keep six metres south of the centre clear for travel.
+const excursions = {
+  windlea: ['Kite Parade', -220, -80, 19, 'west', 'fleecoil', 'meadow_wheat', 'The huge kites mark the hill where Fleecoils graze.'],
+  cloverholm: ['The Clover Orrery', 220, -140, 14, 'east', 'plumebuck', 'purple_iris', 'Look for the Plumebucks under the little brass planets.'],
+  farsteps: ['Pearl Fan', 80, -100, 15, 'east', 'glimmerfrill', 'fen_lotus', 'A colony of Glimmerfrills guards a pearl taller than a boat.'],
+  rustwater: ['Redstone Organ', -140, 100, 18, 'west', 'kilnscale', 'skyiron_ore', 'The Kilnscales bask between the sun-warmed pipes.'],
+  northhem: ['Aurora Arch', -100, 100, 16, 'south', 'hushfin', 'frostmint', 'Hushfins nest beneath a frozen ribbon of light.'],
+  southhem: ['Crown of Cinders', -160, 160, 13, 'south', 'ringstilt', 'emberroot', 'Ringstilts watch the embers rise from a broken crown.'],
+};
+export const TRAILS = SHORES.map(({land,x,z}) => {
+  const [name, dx, dz, h, exit, animal, gift, subtitle] = excursions[land];
+  const south = exit === 'south', sign = exit === 'west' ? -1 : 1;
+  const lane = d => south ? [x,z+d] : [x+sign*d,z];
+  const path = [lane(south ? 18 : 17), lane(south ? 34 : 32), [x+dx,z+dz]];
+  const end = { id: 'trail_'+land, kind: 'mark', land, name, subtitle, x:x+dx, z:z+dz, r:20, gift };
+  return { end, h, path, animal, exit };
+});
+PLACES.push(...TRAILS.map(t => t.end));
 export const PLACE = Object.fromEntries(PLACES.map((p) => [p.id, p]));
 export const PADS = [
+  ...TRAILS.map(({end,h}) => ({ x:end.x, z:end.z, r:15, fall:13, h })),
   ...SHORES.map(({ x, z }) => ({ x, z, r: 23, fall: 15, h: 11 })),
   ...SHORES.filter(q => q.land.endsWith('hem')).flatMap(q => [-64,64].map(dx => ({ x:q.x+dx, z:q.z, r:32, fall:17, h:14 }))),
   { x: 1535, z: -152, r: 34, fall: 22, h: 4.2 },
@@ -71,6 +91,7 @@ export const PADS = [
   { x: -1497, z: -163, r: 4, fall: 5, h: 1.5 }, { x: -1493, z: -157, r: 4, fall: 5, h: 1.5 }, { x: -1489, z: -151, r: 4.5, fall: 6, h: 1.5 },
 ];
 export const PATHS = [
+  ...TRAILS.map(t => t.path),
   ...SHORES.flatMap(({x,z}) => [[[x-17,z],[x+17,z]],[[x,z-16],[x,z+18]]]),
   [[1530, -112], [1534, -132], [1535, -152], [1548, -196], [1560, -250], [1548, -300], [1518, -332]],
   [[1535, -152], [1508, -150], [1476, -146]],

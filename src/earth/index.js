@@ -4,7 +4,7 @@
 // ground window, plants and places of the lands are made, and given back some time after the player has come home.
 // =============================================================================
 import * as THREE from 'three';
-import { G, emit, on } from '../core.js';
+import { G, emit, on, grant } from '../core.js';
 import * as stage from '../anime/env/stage.js';
 import { grassField } from '../anime/look/cohesion.js';
 import { QUALITY } from '../anime/look/palette.js';
@@ -54,6 +54,10 @@ function places(p) {
   const land = landId(p.x, p.z); if (land && LANDS[land] && !G.world.areas['land_' + land]) G.world.areas['land_' + land] = true;      // set foot there: the map fills it in
   let now = ''; for (const a of PLACES) if (Math.hypot(p.x - a.x, p.z - a.z) < a.r) { now = a.id; break; }
   if (now === here) return; here = now; if (!now) return; const a = PLACES.find((q) => q.id === now), first = !G.world.areas[now]; G.world.areas[now] = true;
+  if (first && a.gift) {
+    grant(a.gift, 3, 'exploration');
+    emit('save:request', {});
+  }
   emit('area:entered', { id: a.id, name: a.name, subtitle: a.subtitle, first });
 }
 

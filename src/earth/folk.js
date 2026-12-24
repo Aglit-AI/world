@@ -2,7 +2,7 @@
 // Aglitica: earth/folk.js — the people of Waxwick and Drumleaf: who they are, how they look, what they tell. All our own.
 // They join NPCS once the land is built (like folk/index.js), so the first island keeps its shape. Bodies: anime/folk/parts.js.
 // =============================================================================
-import { SHORES, PORTS } from './lands.js';
+import { SHORES, PORTS, TRAILS } from './lands.js';
 import { G, reservedZones, gatherNodes } from '../core.js';
 import { NPCS, DIALOGUES } from '../data.js';
 import { registerFolk } from '../anime/villagers.js';
@@ -55,6 +55,8 @@ const locals = {
   southhem: ['Dawn','Fire Keeper','Cole','Scout','#ac3451','We carry a coal from the village fire in every lantern. If the fire goes out, any one of us can restart it.','Ashhorn is west. Gloomlily is east. If you take a hit, get back to the gate to heal.'],
 };
 for (const {land,x,z} of SHORES) {
+  const {end,exit} = TRAILS.find(t=>t.end.land===land);
+  const outing = ['Where can I find wildlife?', ['Leave by the '+exit+' road. Follow the trail to '+end.name+'.', end.subtitle]];
   const village = PORTS[land][0], [a,job,b,trade,top,story,route] = locals[land];
   for (const [i,name,title,side] of [[0,a,job,-1],[1,b,trade,1]]) {
     const template = PEOPLE[i ? 2 : 3];
@@ -62,7 +64,7 @@ for (const {land,x,z} of SHORES) {
       x:x+side*5, z:z-3, yaw:-side*0.95,
       first:['Welcome to '+village+'! I’m '+name+'.', i ? route : story],
       hello:[i ? route : story, 'Good to see you back in '+village+'.'],
-      asks: i ? [['Where should I go?', [route]], ['Where can I rest?', ['Stand by the gate at the crossroads. It heals you for free.']]]
+      asks: i ? [['Where should I go?', [route]], outing, ['Where can I rest?', ['Stand by the gate at the crossroads. It heals you for free.']]]
         : [['Tell me about '+village+'.', [story]], ['Who knows the roads?', ['Talk to '+b+' across the market.',route]]],
       barks:[i ? 'Need directions?' : 'Welcome to '+village+'!'] });
   }

@@ -2,9 +2,13 @@
 // Aglitica: earth/herds.js — the animals of the far shores. They come when a player is near and leave when nobody looks (wildlife.bring).
 // =============================================================================
 import { G, on } from '../core.js';
+import { TRAILS } from './lands.js';
 
 const NEAR = 260, GONE = 380;
 export const HERDS = [
+  ...TRAILS.map(({end,animal}) => ({
+    x:end.x, z:end.z + 9, r:8, who:[animal,animal,animal + '+'],
+  })),
   { x: 1566, z: -172, r: 12, who: ['jackadune', 'jackadune', 'jackadune', 'jackadune+'] },          // Waxwick's edge
   { x: 1600, z: -262, r: 16, who: ['kilnscale', 'kilnscale', 'kilnscale+'] },                         // Goldstep
   { x: 1530, z: -290, r: 16, who: ['fleecoil', 'fleecoil', 'fleecoil+'] },                            // under the Comb

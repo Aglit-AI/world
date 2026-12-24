@@ -125,7 +125,12 @@ export function horizonHeight(x, z) {
   return lay(x, z, pads(x, z, ground(x, z, _l)));
 }
 function pads(x, z, h) {
-  for (const p of PADS) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + p.fall) h = lerp(h, p.h, smoothstep(p.r + p.fall, p.r, d)); }
+  for (const p of PADS) {
+    const dx = x-p.x, dz = z-p.z, limit = p.r+p.fall;
+    if (Math.abs(dx) >= limit || Math.abs(dz) >= limit) continue;
+    const d = Math.hypot(dx,dz);
+    if (d < limit) h = lerp(h, p.h, smoothstep(limit, p.r, d));
+  }
   return h;
 }
 
@@ -168,9 +173,23 @@ export function landId(x, z) {
 export const isOpen = (x, z, pad = 0) => OPEN.some((b) => x > b.x0 + pad && x < b.x1 - pad && z > b.z0 + pad && z < b.z1 - pad);
 /** Metres to the fog's edge, negative inside the fog. */
 export function openDist(x, z) { let m = -1e9; for (const b of OPEN) m = Math.max(m, Math.min(x - b.x0, b.x1 - x, z - b.z0, b.z1 - z)); return m; }
+// Discard paths on other continents before walking their segments for each grass sample.
+const paths = PATHS.map(points => {
+  const xs = points.map(p => p[0]), zs = points.map(p => p[1]);
+  return {points,x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)};
+});
 /** Metres to the nearest trodden path of the lands. */
 export function pathDist(x, z) {
-  let m = 99; for (const p of PATHS) for (let i = 1; i < p.length; i++) { const [ax, az] = p[i - 1], [bx, bz] = p[i], ex = bx - ax, ez = bz - az, t = clamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez), 0, 1); m = Math.min(m, Math.hypot(x - ax - ex * t, z - az - ez * t)); }
+  let m = 99;
+  for (const road of paths) {
+    if (x < road.x0-m || x > road.x1+m || z < road.z0-m || z > road.z1+m) continue;
+    const p = road.points;
+    for (let i=1;i<p.length;i++) {
+      const [ax,az] = p[i-1], [bx,bz] = p[i], ex = bx-ax, ez = bz-az;
+      const t = clamp(((x-ax)*ex+(z-az)*ez)/(ex*ex+ez*ez),0,1);
+      m = Math.min(m, Math.hypot(x-ax-ex*t,z-az-ez*t));
+    }
+  }
   return m;
 }
 /** Which of the first island's six regions a land borrows for footsteps, weather, haze and water. */
