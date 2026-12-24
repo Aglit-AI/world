@@ -115,7 +115,6 @@ export function make(kind, choice, scene, { portrait = false } = {}) {
   group.add(root); scene.add(group);
   const rider = !portrait && RIDER_FOLK.find(r => r.id === id);
   const cycle = rider ? bicycle(h, group, rider.ride.bike) : null;
-  const companion = !portrait && id === 'brindle' ? snail({ tall: 1, scale: 0.49 }, group) : null;
   if (!lantern) { h.setAnim('idle'); h.blendT = h.blendDur; }
   if (h.wants) {
     h.playable = true;
@@ -137,12 +136,6 @@ export function make(kind, choice, scene, { portrait = false } = {}) {
       root.rotation.set(0, st.yaw, 0, 'YXZ');
       const riding = cycle && cycle.update(dt, st);
       const name = riding || (st.state === 'ride' && !seated) ? 'idle' : motion(st);
-      if (companion) {
-        const x = st.x - Math.cos(st.yaw) * 1.02 - Math.sin(st.yaw) * 0.48;
-        const z = st.z + Math.sin(st.yaw) * 1.02 - Math.cos(st.yaw) * 0.48;
-        companion.root.visible = st.state !== 'swim' && st.state !== 'climb';
-        companion.update(dt, { ...st, x, z, y: heightAt(x,z), act: null });
-      }
       if (lantern) {
         h.speed = st.speed;
         if (a) {
@@ -164,7 +157,7 @@ export function make(kind, choice, scene, { portrait = false } = {}) {
     },
     dispose() {
       root.removeFromParent();
-      group.removeFromParent(); cycle?.dispose(); companion?.dispose();
+      group.removeFromParent(); cycle?.dispose();
       drop(h);
       releaseStand(h);
       h.releaseAppearance?.();
