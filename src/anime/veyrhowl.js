@@ -152,6 +152,7 @@ function lay(b) { b.setState('topple'); b.s.long = 1; emit('toast', { text: BEAS
 const word = { kind: 'melee', answer: undefined, windup: 0, active: 0.2, lands: 0, reach: 99, radius: 99, arc: 9 };
 function tell(b, e) {
   const n = b.s.name, m = n === 'dawn' ? FINAL : BEAST_MOVES[n], left = b.lands - b.s.t;
+  if (e.alive && m && b.lands >= 0 && left <= 0 && e._atk === word && e.stateT < word.lands) G.player.climb?.strike?.(e);
   if (e.alive && m && b.lands >= 0 && left > -0.3 && left < 1.6) { word.kind = m.kind; word.answer = m.answer; word.windup = word.lands = b.lands; e._atk = word; e._atkI = b.blow; e.state = 'windup'; e.stateT = b.s.t; }
   else { e._atk = null; if (e.alive && !e._made) e.state = n === 'stagger' || n === 'topple' ? 'stagger' : 'chase'; else if (e.state === 'windup') e.state = 'chase'; }
 }
