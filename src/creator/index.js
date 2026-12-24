@@ -134,7 +134,7 @@ let made = null, madeFor = null;
 export function entries() {
   if (made && madeFor === doc.designs && made.parts === (home ? home.parts().length : 0)) return made; const l = [], decor = home && home.part('decor');
   if (decor && decor.rebuild) for (const e of ITEMS_HOME) l.push({ tab: 'things', id: 'item:' + e.id, name: e.name, group: CATS.get(e.cat || e.group) || 'Things', words: (Array.isArray(e.words) ? e.words.join(' ') : e.words || '') + ' ' + (e.cat || e.group || ''), kind: 'item', ref: e.id, type: e.type, cost: null });
-  if (home && home.part('house') && home.part('house').rebuild) for (const h of catalog.HOMES || []) l.push({ tab: 'homes', id: 'home:' + h.id, name: h.name, group: 'Homes', words: 'house home hut build', kind: 'home', ref: h.id, cost: null });
+  if (home && home.part('house') && home.part('house').rebuild) for (const h of catalog.HOMES || []) l.push({ tab: 'homes', id: 'home:' + h.id, name: h.name + ' · 16 wood', group: 'Homes', words: 'house home hut build', kind: 'home', ref: h.id, cost: null });
   for (const s of STARTERS) l.push({ tab: 'things', id: 'design:' + s.id, name: s.name, group: s.group, words: s.words, kind: 'design', ref: s.id, cost: { draws: 2, tris: facts(s.object).tris } });
   for (const k of KINDS) l.push({ tab: 'company', id: 'creature:' + k.id, name: k.name, group: k.group, words: k.words, kind: 'creature', ref: k.id, cost: { draws: k.draws, tris: k.tris } });
   for (const s of SCENES) l.push({ tab: 'scenes', id: 'scene:' + s.id, name: s.name, group: 'Scenes', words: s.words, kind: 'scene', ref: s.id, cost: null });

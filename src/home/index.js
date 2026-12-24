@@ -3,7 +3,7 @@
 // Lamplea, the homestead south of the village (HOME.md). The one door between the game and src/home/: reachable as G.sys.home.
 // The plot (plot.js) is the truth, land.js draws it, tend.js is the shaping view, and the files named in catalog.js add houses, things and life.
 // =============================================================================
-import { G, C, HOME_LOT, TERRAIN, heightAt, slopeAt, on, emit } from '../core.js';
+import { itemCount, removeItem, G, C, HOME_LOT, TERRAIN, heightAt, slopeAt, on, emit } from '../core.js';
 import * as world from '../world.js';
 import * as climb from '../climb/index.js';
 import * as stage from '../anime/env/stage.js';
@@ -88,13 +88,26 @@ function underRaised(op) {
   }
   return on ? 'raised' : null;
 }
+// A new building consumes lumber even with all patterns unlocked. Undo and redo
+// replay the paid edit without creating another copy or returning lumber.
+const roofs = items => (items || []).filter(q => q[0] >= 118 && q[0] <= 120).length;
+function lumber(op) {
+  if (op.t === 'many') return op.ops.reduce((sum, part) => sum + lumber(part), 0);
+  if (op.t === 'items') return 4 * roofs(op.put);
+  return op.t === 'house' && op.a !== 'set' && op.a !== 'del' ? 16 : 0;
+}
+const needWood = cost => ({ok:false, code:'wood', reason:'Gather '+cost+' wood to build this. You have '+itemCount('wood')+'.'});
 export function apply(op) {
-  if (!canEdit()) return { ok: false, reason: newer ? 'This homestead was kept by a newer version of the game.' : WHY.closed }; const r = plot.apply(op); if (r.ok) { follow(r.change); if (r.lost) emit('toast', { text: (r.dry ? 'Put away to make room: ' : 'The water carried off ') + (r.lost === 1 ? 'one thing' : r.lost + ' things') + '. Undo brings it back.', kind: 'info' }); if (!plot.inStroke) { keep(); emit('home:edit', { label: op.t }); } } return r;
+  if (!canEdit()) return { ok: false, reason: newer ? 'This homestead was kept by a newer version of the game.' : WHY.closed }; const cost = lumber(op);
+  if (cost > itemCount('wood')) return needWood(cost);
+  const r = plot.apply(op); if (r.ok) { if (cost) removeItem('wood', cost); follow(r.change); if (r.lost) emit('toast', { text: (r.dry ? 'Put away to make room: ' : 'The water carried off ') + (r.lost === 1 ? 'one thing' : r.lost + ' things') + '. Undo brings it back.', kind: 'info' }); if (!plot.inStroke) { keep(); emit('home:edit', { label: op.t }); } } return r;
 }
 /** Take over a whole slice while playing, as one undo step (MCP.md P8, CREATOR.md). stage: only show it, neither saved nor an undo step. */
 export function take(slice, { stage = false, label = '' } = {}) {
   if (!canEdit() || plot.inStroke) return { ok: false, code: 'closed', reason: WHY.closed }; const v = plot.validate(slice); if (v.newer || v.dropped.length) return { ok: false, code: 'invalid', reason: 'That does not fit this meadow.', dropped: v.dropped };
-  const r = plot.take(v.data, { step: !stage }); if (!r.change) return { ok: false, code: 'levels', reason: WHY.levels }; follow(r.change); if (!stage) { keep(); emit('home:edit', { label }); } return { ok: true, change: r.change };
+  const cost = stage ? 0 : 16 * Math.max(0, v.data.houses.length - plot.houses.length) + 4 * Math.max(0, roofs(v.data.items) - roofs(plot.items));
+  if (cost > itemCount('wood')) return needWood(cost);
+  const r = plot.take(v.data, { step: !stage }); if (!r.change) return { ok: false, code: 'levels', reason: WHY.levels }; if (cost) removeItem('wood',cost); follow(r.change); if (!stage) { keep(); emit('home:edit', { label }); } return { ok: true, change: r.change };
 }
 export function beginStroke() { if (canEdit()) plot.begin(); }
 export function endStroke() { if (plot.inStroke) { const any = plot.end(); if (any) { keep(); emit('home:edit', { label: 'stroke' }); } return any; } return false; }
@@ -132,14 +145,8 @@ export function stepOut() { closeTending(); G.sys.player.teleport(GATE.x, GATE.z
 export function openTending(at) { if (tending || !live || G.mode !== 'play') return false; if (visiting) { emit('toast', { text: 'This is the home of ' + visiting + '. Only they can change it.', kind: 'info' }); return false; } if (newer) { emit('toast', { text: 'This homestead was kept by a newer version of the game. It is safe, and waits for that version.', kind: 'warn' }); return false; } const p = at || G.player.pos; focus.x = p.x; focus.z = p.z; if (!owns(focus.x, focus.z)) { focus.x = -10; focus.z = 396; } tending = true; if (post) post.enabled = false; try { tend.open(); } catch (err) { console.error('[home] tending failed to open:', err); closeTending(); return false; } each('tending', true); return true; }
 export function closeTending() { if (!tending) return; tending = false; if (post) post.enabled = true; try { tend.close(); } catch (err) { console.error('[home] tending failed to close:', err); G.uiHold = false; } endStroke(); each('tending', false); keepHeroFree(); if (G.mode === 'play') G.sys.player.teleport(G.player.pos.x, G.player.pos.z); }
 export const registerTool = tend.registerTool;
-/** The first time a player comes home to an untouched lot, a small finished cottage already stands there, so the way home leads
- *  somewhere. Once only (met bit 4): a cottage taken down, or an empty start chosen on the welcome card, stays that way. */
-function firstHouse() {
-  if (!canEdit() || shownPlot || (plot.met & 6) || plot.houses.length || plot.items.length) return; const h = part('house'); if (!h || !h.starter) return;
-  plot.met |= 4; const r = apply(h.starter()); if (!r.ok) console.warn('[home] the first cottage could not be placed:', r.reason); keep();
-}
 /** From the Try things panel: go to the gate, and with build also open every pattern and the tending view. */
-export function visit(build) { if (!live) return false; closeTending(); firstHouse(); G.sys.player.teleport(GATE.x, GATE.z, GATE.yaw); if (build) { if (!plot.free) setFree(true); return openTending({ x: -14, z: 402 }); } return true; }
+export function visit(build) { if (!live) return false; closeTending();  G.sys.player.teleport(GATE.x, GATE.z, GATE.yaw); if (build) { if (!plot.free) setFree(true); return openTending({ x: -14, z: 402 }); } return true; }
 
 // ---------- showing the land, and giving the lot back ----------
 const patch = { x0: X0, z0: Z0, x1: X1, z1: Z1, at: (x, z) => plot.heightAt(x - X0, z - Z0), waterAt: (x, z) => plot.waterAt(x - X0, z - Z0) };
