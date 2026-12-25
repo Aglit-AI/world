@@ -23,15 +23,23 @@ export function prepareStands() {
   // shared rig, then spend the remaining budget on the closest real outfits.
   const files = compactGraphics ? BASES.slice(0, 1) : BASES;
   files.forEach((name, i) => { if (bases.has(name)) return; bases.set(name, null); ask({ key: 'stand:' + name, files: [name, 'moves.bin'], order: () => i && (!requested(name) || G.sys.real?.altitude > 45) ? null : -5000 + i, work: async (late) => {
-    const h = { height: TALL[name], k: 1, wtype: 'none', weapon: null, model: {}, lights: [] }, sk = await make.buildSkin('stand:' + name, h, { file: name, head: 1, walk: 'walk', idleAlt: null, bare: grey }); if (late()) return;
-    await make.ready(sk); if (!late()) bases.set(name, sk);
+    const h = { height: TALL[name], k: 1, wtype: 'none', weapon: null, model: {}, lights: [] }, sk = await make.buildSkin('stand:' + name, h, { file: name, head: 1, walk: 'walk', idleAlt: null, bare: grey });
+    try {
+      if (late()) return;
+      await make.ready(sk, late);
+      if (!late()) bases.set(name, sk);
+    } finally {
+      if (bases.get(name) !== sk) sk.releaseBaked?.();
+    }
   } }); });
 }
-function grey(sk) {
+async function grey(sk) {
   sk.tint(/HairBack|_HAIR_0|Tops|Bottoms|AccessoryNeck|Shoes|EyeIris|FaceBrow/, GREY);
   for (const k in sk.materials) for (const m of sk.materials[k].mats) { if (m.color) m.color.set('#ffffff'); if (/HAIR|CLOTH/.test(k) && m.shadeColorFactor) m.shadeColorFactor.set('#b4a9cc'); }
   const top = sk.materials[Object.keys(sk.materials).find((k) => /Tops/.test(k))], own = top.mats.map((m) => m.clone()); own.sort((a, b) => (a.isOutline ? 1 : 0) - (b.isOutline ? 1 : 0)); own[0].visible = false; if (!own[1]) own[1] = own[0].clone();
-  sk.materials.costume = { mats: own, mesh: top.mesh }; make.bake(sk, 0.021, [[/Bottoms/, 0, 0, 512, 512], ...make.CELL]); own[0].visible = true;
+  sk.materials.costume = { mats: own, mesh: top.mesh };
+  await make.bake(sk, 0.021, [[/Bottoms/, 0, 0, 512, 512], ...make.CELL]);
+  own[0].visible = true;
   sk.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) { m.vertexColors = true; if (m.isMToonMaterial) m.ignoreVertexColor = false; m.needsUpdate = true; } }); zones(sk);
 }
 const SKIN = 0, HAIR = 1, TOP = 2, LOW = 3, BOOT = 4, TRIM = 5, EYE = 6, WHITE = 7;

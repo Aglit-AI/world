@@ -27,7 +27,7 @@ import { dangerWord, dangerFor } from './gear.js';
 import { G, C, on, emit, setMode, clamp, clamp01, fmtInt, fmtClock } from './core.js';
 import {
   GAME, ELEMENTS, PHYSICAL, STATUSES, BIOMES, WEATHER, VILLAGE, LEVELS, LOOM, RARITY, CURRENCIES,
-  HERO_IDS, HEROES, WEAPONS, RELICS, ITEMS, RECIPES, SHOPS, BOSSES, NPCS, QUEST_ORDER, QUESTS, COMMISSIONS,
+  HERO_IDS, HEROES, WEAPONS, RELICS, ITEMS, RECIPES, SHOPS, BOSSES, NPCS, QUESTS, COMMISSIONS,
   TIPS, WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, AREAS, WAYPOINT_MAP, CAMP_MAP, SHRINE_MAP,
   QUEST_OBJECT_MAP,
 } from './data.js';
@@ -36,6 +36,7 @@ import { TRAPS, HUSH } from './trapping/rules.js';
 import { faceOf, onFace } from './anime/portraits.js';
 import { canParry, equippedType, kitOf, weaponTypeOf, weaponTypes } from './arms.js';
 import * as login from './account.js';
+import { buildQuestList } from './trybox.js';
 import { titles as earnedLabels } from './title-data.js';
 import { titleOptions, equipTitle } from './titles.js';
 
@@ -473,15 +474,15 @@ function rewardChips(rw) {
 // 4. HUD: BUILD
 // -----------------------------------------------------------------------------
 const hud = {
-  chips: [], members: [], maxHp: {}, dirty: true,
+  maxHp: 1, dirty: true,
   slowT: 0, trackSig: '', buffSig: '', hintSig: '', purseSig: '', skySig: '',
   flash: { t: 0, dur: 0, alpha: 0 }, comboShown: 0, focusRef: null, focusSig: '',
   bossPhases: 0, fpsT: 0, fpsN: 0, lowHp: 0, denyT: 0, shrineT: 0, saveT: 0,
   beacon: { has: false, x: 0, y: 0, z: 0, label: '' },
 };
 const RING_SK = 2 * Math.PI * 17, RING_ST = 2 * Math.PI * 15;
-const HUD_BTNS = [['map', 'map', 'M', 'Map'], ['character', 'hero', 'C', 'Character'], ['inventory', 'bag', 'B', 'Inventory'],
-  ['pets', 'paw', 'P', 'Your pets'], ['questTravel', 'questPin', 'L', 'Quests'], ['quests', 'quest', 'J', 'Journal'], ['pause', 'menu', 'I', 'Menu']];
+const HUD_BTNS = [['map', 'map', 'M', 'Map'], ['inventory', 'bag', 'B', 'Inventory'],
+  ['pets', 'paw', 'P', 'Your pets'], ['quests', 'questPin', 'L', 'Quests'], ['pause', 'menu', 'I', 'Menu']];
 
 // Light enamel silhouettes for navigation; use the dark ink set inside menus.
 const HUD_ART = {
@@ -510,7 +511,6 @@ function buildHud() {
   L.innerHTML =
     '<div class="hud-tl">' +
       '<div class="hero-vitals">' +
-        '<div class="party"><div class="party-chips"></div></div>' +
         '<div class="vital"><div class="vital-top"><span class="vital-el"></span><span class="vital-id"><span class="vital-name"></span><span class="vital-tag"></span></span>' +
           '<span class="vital-health">' + icon('heart', '#ff897d') + '<span class="vital-num"></span></span></div>' +
           '<div class="vital-bar"><i class="vital-hp"></i><i class="vital-ward"></i></div>' +
@@ -551,7 +551,6 @@ function buildHud() {
     '<div class="hud-fps"></div><div class="hud-save">' + icon('save', 'var(--gold)') + '<span>Saved</span></div>';
 
   const q = (s) => L.querySelector(s);
-  hud.chipBox = q('.party-chips');
   hud.vName = q('.vital-name'); hud.vTag = q('.vital-tag'); hud.vEl = q('.vital-el');
   hud.vHp = q('.vital-hp'); hud.vWard = q('.vital-ward'); hud.vNum = q('.vital-num'); hud.vEn = q('.vital-en i');
   hud.buffs = q('.buffs'); hud.tracker = q('.tracker');
@@ -579,7 +578,6 @@ function buildHud() {
     if (b && G.mode === 'play' && !justArrived()) {
       click();
       if (b.dataset.menu === 'pets') G.sys.wildlife?.journal?.toggle(true);
-      else if (b.dataset.menu === 'questTravel') emit('quest:travel', {});
       else openMenu(b.dataset.menu);
     }
   });
@@ -603,12 +601,6 @@ function buildHud() {
   hud.refreshPets();
   q('[data-call="mount"]').onclick = () => G.sys.mount?.call();
   hud.br.querySelectorAll('[data-vb]').forEach((b) => bindVirtual(b, b.dataset.vb));
-  hud.chipBox.addEventListener('pointerdown', (e) => {
-    const c = e.target.closest('.pchip');
-    if (!c || G.mode !== 'play') return;
-    e.preventDefault();
-    openMenu('character');
-  });
   buildWorldLayer();
   bindStick();
 }
@@ -637,34 +629,6 @@ function bindVirtual(node, name) {
   node.addEventListener('pointercancel', up);
   node.addEventListener('lostpointercapture', up);
   node.addEventListener('contextmenu', (e) => e.preventDefault());
-}
-
-/** (Re)build the party chips when the member list changed. */
-function rebuildParty() {
-  const m = G.party.members;
-  hud.members.length = 0; hud.chips.length = 0;
-  let h = '';
-  for (let i = 0; i < m.length; i++) {
-    const def = HEROES[m[i]];
-    hud.members.push(m[i]);
-    h += '<button class="pchip" aria-label="Character and saves" title="Character and saves (C)" style="--hc:' + def.colors.ui + '"><span class="pchip-port">' + heroPortrait(m[i]) +
-      '<i class="pchip-cd"></i></span><span class="pchip-el">' + icon(def.element, elemColor(def.element)) + '</span>' +
-      '<kbd>C</kbd><span class="pchip-hp"><i></i></span><span class="pchip-en"><i></i></span></button>';
-  }
-  hud.chipBox.innerHTML = h;
-  const nodes = hud.chipBox.children;
-  for (let i = 0; i < nodes.length; i++) {
-    const n = nodes[i];
-    hud.chips.push({ el: n, hp: n.querySelector('.pchip-hp i'), en: n.querySelector('.pchip-en i'), cd: n.querySelector('.pchip-cd') });
-  }
-  hud.skill.hero = null; hud.ult.hero = null; hud.vHero = null;
-  hud.dirty = true;
-}
-function partyChanged() {
-  const m = G.party.members;
-  if (m.length !== hud.members.length) return true;
-  for (let i = 0; i < m.length; i++) if (m[i] !== hud.members[i]) return true;
-  return false;
 }
 
 // -----------------------------------------------------------------------------
@@ -733,7 +697,6 @@ function playerHandle() {
 
 function updateHud(dt) {
   const p = G.player;
-  if (partyChanged()) rebuildParty();
   const heroId = core.activeHeroId(), hero = G.party.heroes[heroId], def = HEROES[heroId];
   if (!hero || !def) return;
 
@@ -755,21 +718,8 @@ function updateHud(dt) {
   hud.slowT -= dt;
   if (hud.slowT <= 0 || hud.dirty) { hud.slowT = 0.2; hud.dirty = false; refreshSlow(heroId, hero, def); }
 
-  // --- party chips
-  for (let i = 0; i < hud.chips.length; i++) {
-    const id = hud.members[i], h = G.party.heroes[id], c = hud.chips[i];
-    if (!h) continue;
-    const cost = HEROES[id].ult.cost, active = i === G.party.active;
-    setTx(c.hp, 'scaleX(' + q200(h.hp / (hud.maxHp[id] || 1)) + ')');
-    setTx(c.en, 'scaleY(' + q200(h.energy / cost) + ')');
-    setCls(c.el, 'full', h.energy >= cost);
-    setCls(c.el, 'active', active);
-    setCls(c.el, 'down', h.hp <= 0);
-    setTx(c.cd, 'scaleY(' + (active ? 0 : q200(p.switchCdT / C.SWITCH_CD)) + ')');
-  }
-
   // --- active hero vitals
-  const mh = hud.maxHp[heroId] || 1, hpFrac = clamp01(hero.hp / mh);
+  const mh = hud.maxHp || 1, hpFrac = clamp01(hero.hp / mh);
   setTx(hud.vHp, 'scaleX(' + q200(hpFrac) + ')');
   setCls(hud.vHp, 'low', hpFrac < 0.3);
   const hpInt = Math.max(0, Math.ceil(hero.hp));
@@ -849,7 +799,7 @@ function setBossPhase(phase) {
 
 /** 5 Hz refresh of everything that changes slowly or is costly to compute. */
 function refreshSlow(heroId, hero, def) {
-  for (let i = 0; i < hud.members.length; i++) hud.maxHp[hud.members[i]] = core.heroStats(hud.members[i]).maxHp;
+  hud.maxHp = core.heroStats(heroId).maxHp;
 
   // purse
   const inv = G.inv;
@@ -1634,15 +1584,15 @@ const menu = {
   id: null, arg: null, hadLock: false, overlay: false, returnTo: null, dirty: false, pending: null, saveAsked: false,
   body: null, purse: null,
   tab: { inv: 'food', shop: 'buy', forge: 'weapons', star: 'rates' },
-  sel: { hero: null, pick: null, inv: null, useHero: null, quest: null, shop: 0, recipe: null, forge: null, mark: null },
+  sel: { hero: null, pick: null, inv: null, useHero: null, shop: 0, recipe: null, forge: null, mark: null },
 };
 const MENU_META = {
   friends: ['Friends', 'heart'],
-  passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], roster: ['Your character', 'hero'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Character', 'hero'], inventory: ['Inventory', 'bag'],
-  quests: ['Journal', 'quest'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
+  passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], roster: ['Your character', 'hero'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Gear & stats', 'hero'], inventory: ['Inventory', 'bag'],
+  quests: ['Quests', 'quest'], journey: ['Account', 'save'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
-const JOURNAL = ['character', 'inventory', 'quests', 'map'];
+const QUICK_MENUS = ['character', 'inventory', 'quests', 'map'];
 const SCREENS = {};              // id -> { render() } or { custom:true, build(body), refresh() }
 const ACT = {};                  // action name -> fn(arg, element)
 
@@ -1659,7 +1609,10 @@ export function openMenu(id, arg) {
     G.menu = id;
     setMode('menu');
   } else if (G.mode === 'menu') {
-    menu.returnTo = (id === 'friends' || id === 'passport' || id === 'survey' || id === 'settings' || id === 'roster' || id === 'explore') && menu.id === 'pause' ? 'pause' : null;
+    const child = menu.id === 'pause' && ['friends', 'passport', 'survey', 'settings', 'explore', 'journey', 'quests'].includes(id)
+      || menu.id === 'settings' && (id === 'roster' || id === 'character')
+      || menu.id === 'journey' && (id === 'settings' || id === 'friends');
+    menu.returnTo = child ? { id: menu.id, parent: menu.returnTo } : null;
     G.menu = id;
   } else { menu.pending = { id, arg }; return; }       // dialogue is still closing: open on the next play frame
   if (id === 'character') {
@@ -1681,7 +1634,7 @@ export function closeMenu() {
   if (!menu.id) return;
   const id = menu.id;
   if (menu.returnTo && G.mode === 'menu') {
-    menu.id = menu.returnTo; menu.returnTo = null; G.menu = menu.id;
+    menu.id = menu.returnTo.id; menu.returnTo = menu.returnTo.parent; G.menu = menu.id;
     renderMenuFrame();
     emit('ui:close', { menu: id });
     return;
@@ -1716,14 +1669,13 @@ function renderMenuFrame() {
     for (const [key,label] of [['world','World Map'],['dream','Dream Land']]) {
       tabs += '<button class="mtab" data-act="mapPage" data-arg="' + key + '" aria-pressed="' + (mapView.page === key) + '">' + label + '</button>';
     }
-  } else if (JOURNAL.indexOf(id) >= 0) {
-    for (const j of JOURNAL) tabs += '<button class="mtab' + (j === id ? ' on' : '') + '" data-act="goto" data-arg="' + j + '">' + icon(MENU_META[j][1], 'var(--gold)') + '<span>' + MENU_META[j][0] + '</span></button>';
   }
+  const purse = ['inventory', 'shop', 'forge', 'loom'].includes(id) ? '<div class="menu-purse"></div>' : '';
   ui.L.menu.innerHTML = '<div class="menu-shade"></div><div class="panel menu-panel mp-' + id + '"><header class="menu-head">' +
-    (menu.returnTo ? '<button class="menu-x" data-act="close" title="Back">' + icon('back') + '</button>' : '') +
+    (menu.returnTo ? '<button class="menu-x" data-act="close" aria-label="Back" title="Back">' + icon('back') + '</button>' : '') +
     (id === 'map' ? '<nav class="map-tabs" aria-label="Maps">' + tabs + '</nav>' :
-      '<div class="menu-title">' + icon(meta[1], 'var(--gold)') + '<span>' + esc(name) + '</span></div><nav class="menu-tabs">' + tabs + '</nav><div class="menu-purse"></div>') +
-    '<button class="menu-x" data-act="close" aria-label="Close" title="' + (id === 'map' ? 'Close (M)' : 'Close (Esc)') + '">' + icon('close') + '</button></header>' +
+      '<div class="menu-title">' + icon(meta[1], 'var(--gold)') + '<span>' + esc(name) + '</span></div>' + purse) +
+    '<button class="menu-x" data-act="dismiss" aria-label="Close" title="' + (menu.returnTo ? 'Close' : id === 'map' ? 'Close (M)' : 'Close (Esc)') + '">' + icon('close') + '</button></header>' +
     '<div class="menu-body"></div></div>';
   menu.body = ui.L.menu.querySelector('.menu-body');
   menu.purse = ui.L.menu.querySelector('.menu-purse');
@@ -1842,22 +1794,23 @@ SCREENS.pause = { render() {
   const page = (id, label) => action('goto', label || MENU_META[id][0], MENU_META[id][1], id);
   const group = (title, ...buttons) => '<section><h4>' + title + '</h4><div class="pause-actions">' + buttons.filter(Boolean).join('') + '</div></section>';
   const keys = [['WASD / arrows', 'Move'], ['Enter', 'Choose in menus'], ['Mouse / right stick', 'Look'], ['I', 'Menu'], ['Esc', 'Back · Close · Free cursor'], ['Shift + I', 'Edit home plot'], ['Enter', 'Chat'], ['Space', 'Jump · Hold to rise · Tap again to land · Leap · Reel in a bite'], ['Shift', 'Dash · hold to sprint'], ['K / click', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
-    ['E', 'Skill'], ['Q', 'Ultimate'], ['1', 'Next weapon at a waypoint · Shift for previous'], ['2', 'Heal'], ['3', 'Team heal'], ['4', 'Trap or feed'], ['5', 'Next item'], ['G', 'Hunt book'], ['L', 'Quests · travel'], ['Tab', 'Use item · hold to choose'], ['X', 'Change weapon at a waypoint · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Character · Inventory · Journal'], ['7', 'Wardrobe'], ['Z', 'Summon mount · ride or dismount'], ['P', 'Your pets · choose Summon to call a pet']];
+    ['E', 'Skill'], ['Q', 'Ultimate'], ['1', 'Next weapon at a waypoint · Shift for previous'], ['2', 'Heal'], ['3', 'Team heal'], ['4', 'Trap or feed'], ['5', 'Next item'], ['G', 'Hunt book'], ['L / J', 'Quests'], ['Tab', 'Use item · hold to choose'], ['X', 'Change weapon at a waypoint · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B', 'Map · Gear & stats · Inventory'], ['7', 'Wardrobe'], ['Z', 'Summon mount · ride or dismount'], ['P', 'Your pets · choose Summon to call a pet']];
   let kh = '';
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
   return '<div class="pause-layout scroll" data-scroll="pause"><div>' +
-    '<div class="pause-actions">' + action('close', 'Resume', 'lamp', '', 'gold') +
-    (login.account.state === 'in' ? action('journey', 'My journey', 'save') : action('journey', 'Sign in', 'save')) +
-    page('friends') + (G.sys.net ? action('together', 'Play together', 'hero') : '') + '</div>' +
-    group('Character', page('roster', 'Switch character'), page('character', 'Gear &amp; stats'),
-      G.sys.wildlife && action('pets', 'Your pets', 'pet'), G.sys.wardrobe && action('wardrobe', 'Wardrobe', 'hero')) +
-    group('Adventure', page('map'), page('passport'), page('quests', 'Journal'), action('questTravel', 'Quests', 'map'), page('inventory'), page('explore', 'Explore &amp; build'),
+    '<div class="pause-actions">' + action('close', 'Resume', 'lamp', '', 'gold') + page('settings') +
+    action('journey', login.account.state === 'in' ? 'My journey' : 'Sign in &amp; save', 'save') + page('friends') + '</div>' +
+    group('Adventure', page('map'), page('quests'), page('inventory'), G.sys.wildlife && action('pets', 'Your pets', 'pet'),
+      page('passport'), page('explore', 'Explore &amp; build'), G.sys.net && action('together', 'Play together', 'hero'),
       G.sys.village && action('villages', 'Villages', 'lamp'), G.sys.fishing && action('fishbook', 'Fish journal', 'fish'),
       G.sys.homemade?.inside && action('myworld', 'Back to the island', 'back')) +
-    group('Game', page('settings'), page('survey'), action('save', 'Save journey', 'save'), action('quit', 'Quit to title', 'back', '', 'ghost')) +
+    group('Game', page('survey'), action('quit', 'Quit to title', 'back', '', 'ghost')) +
     '<details class="pause-help"><summary>Keyboard &amp; mouse</summary><div class="keys">' + kh + '</div></details></div></div>';
 } };
 ACT.close = () => closeMenu();
+// An action that enters play should leave the entire panel stack.
+function resumeGame() { menu.returnTo = null; closeMenu(); }
+ACT.dismiss = resumeGame;
 ACT.together = () => { closeMenu(); emit('net:open', {}); };   // src/net/panel.js
 ACT.myworld = () => { closeMenu(); if (G.sys.homemade?.inside) G.sys.homemade.leave(); };
 ACT.pets = () => { closeMenu(); G.sys.wildlife.journal.toggle(true); };
@@ -1955,25 +1908,27 @@ ACT.explore=key=>{
   if (key==='temple') G.sys.travel?.pick('at:-240.5,130');
   if (key==='creator') G.sys.travel?.pick('at:-3400,1193');
 };
-ACT.questTravel = () => { closeMenu(); emit('quest:travel', {}); };
 ACT.goto = (arg) => openMenu(arg);
 ACT.villages = () => { closeMenu(); setTimeout(() => G.sys.village && G.sys.village.open(), 60); };      // src/village/
-ACT.pet = () => { closeMenu(); if (G.sys.pet) G.sys.pet.openStyler(); };              // src/pet/styler.js
+ACT.pet = () => { resumeGame(); if (G.sys.pet) G.sys.pet.openStyler(); };              // src/pet/styler.js
 ACT.fishbook = () => { closeMenu(); setTimeout(() => G.sys.fishing && G.sys.fishing.openBook(true), 60); };      // src/fishing/
-ACT.wardrobe = () => { closeMenu(); setTimeout(() => G.sys.wardrobe && G.sys.wardrobe.open(), 60); };      // src/wardrobe/panel.js, also on 7
+ACT.wardrobe = () => { resumeGame(); setTimeout(() => G.sys.wardrobe && G.sys.wardrobe.open(), 60); };      // src/wardrobe/panel.js, also on 7
 ACT.save = () => {
   G.sys.real?.remember();
   menu.saveAsked = true; emit('save:request', {manual:true});
 };
 ACT.quit = () => confirmBox('Return to the title?', 'Your journey is saved before you leave.', 'Quit to title', () => emit('ui:quitToTitle', {}));
-ACT.opening = () => { closeMenu(); call('opening', 'replay'); };   // your journey is saved and kept as it is
+ACT.opening = () => { resumeGame(); call('opening', 'replay'); };   // your journey is saved and kept as it is
 
 // ---- settings ----
 import * as cityStats from './analytics/cities.js';
 const SETTINGS = [
   ['master', 'Master volume', 'range', 0, 1], ['music', 'Music', 'range', 0, 1], ['sfx', 'Sound effects', 'range', 0, 1],
   ['voices', 'Character voices', 'bool'],
-  ...(cityStats.available ? [['shareCities', 'Share in-game cities with Google Analytics on this browser', 'bool']] : []),
+  ...(cityStats.available ? [
+    ['shareCities', 'Share in-game cities with Google Analytics', 'bool'],
+    ['shareErrors', 'Share crash and error reports with Google Analytics', 'bool']
+  ] : []),
   ['sens', 'Look sensitivity', 'range', 0.3, 2.5], ['invertY', 'Invert vertical look', 'bool'],
   ['quality', 'Graphics quality', 'choice', ['low', 'medium', 'high']],
   ['rainEffects', 'Rain effects', 'choice', ['auto', 'full', 'off']], ['fps', 'Frame rate limit', 'choice', ['30', '60', 'max']], ['shake', 'Camera shake', 'range', 0, 1.5],
@@ -1985,6 +1940,7 @@ const SETTINGS = [
 ];
 function setSetting(key, value) {
   if (key === 'shareCities') return cityStats.consent(value);
+  if (key === 'shareErrors') return cityStats.errorConsent(value);
   G.settings[key] = value;
   emit('settings:changed', { key, value });
   core.saveSettings();
@@ -1998,6 +1954,7 @@ function showLocalAvatar() {
   if (!form) return;
   const { ready, busy, canReset, name, message, error } = localAvatar;
   form.setAttribute('aria-busy', String(busy));
+  form.parentElement.querySelector('summary span').textContent = busy ? 'Loading avatar…' : error ? 'Check avatar' : name ? 'Custom avatar active' : 'Custom avatar';
   form.querySelector('.avatar-current').textContent = name || 'Original character';
   const status = form.querySelector('[role=status]');
   status.textContent = ready ? message : 'Waiting for your character…';
@@ -2033,7 +1990,7 @@ function avatarSettings(host) {
     e.preventDefault();
     select(url.value);
   };
-  host.prepend(form);
+  host.append(form);
   showLocalAvatar();
 }
 
@@ -2041,7 +1998,7 @@ function settingRows() {
   const st = G.settings;
   let h = '';
   for (const s of SETTINGS) {
-    const key = s[0], v = key === 'shareCities' ? cityStats.sharing() : st[key];
+    const key = s[0], v = key === 'shareCities' ? cityStats.sharing() : key === 'shareErrors' ? cityStats.sharingErrors() : st[key];
     h += '<div class="set-row"><label>' + s[1] + '</label><div class="set-ctl">';
     if (s[2] === 'range') h += '<input type="range" data-set="' + key + '" min="' + s[3] + '" max="' + s[4] + '" step="0.05" value="' + v + '"><span class="set-val">' + Math.round(v * 100) + '%</span>';
     else if (s[2] === 'bool') h += '<button class="seg' + (v ? ' on' : '') + '" data-act="set" data-arg="' + key + '=1">On</button><button class="seg' + (v ? '' : ' on') + '" data-act="set" data-arg="' + key + '=0">Off</button>';
@@ -2050,7 +2007,7 @@ function settingRows() {
   }
   h += '<div class="set-row"><label>Display</label><div class="set-ctl"><button class="seg" data-act="fullscreen">Toggle fullscreen</button></div></div>';
   if (G.sys.opening) h += '<div class="set-row"><label>Opening</label><div class="set-ctl"><button class="seg" data-act="opening">See the opening again</button></div></div>';
-  return h + '<p class="fine">Settings are kept on this device. Starseeds and every other reward are only ever earned by playing.</p>';
+  return h + '<p class="fine">Settings are kept on this device.</p>';
 }
 // Preserve the file picker and any unfinished link while game events refresh
 // the other settings. The title overlay has no live hero to dress.
@@ -2059,7 +2016,16 @@ SCREENS.settings = {
   build(host) {
     const list = el('div', 'settings scroll', '<div class="set-options">' + settingRows() + '</div>');
     host.append(list);
-    if (!menu.overlay) avatarSettings(list);
+    if (!menu.overlay) {
+      const links = el('div', 'set-player pause-actions',
+        '<button class="btn" data-act="goto" data-arg="roster">' + icon('hero') + 'Switch character</button>' +
+        '<button class="btn" data-act="goto" data-arg="character">' + icon('sword') + 'Gear &amp; stats</button>' +
+        (G.sys.wardrobe ? '<button class="btn" data-act="wardrobe">' + icon('charm') + 'Wardrobe</button>' : '') +
+        (G.sys.pet ? '<button class="btn" data-act="pet">' + SLIME_IC + 'Style your slime</button>' : ''));
+      const mods = el('details', 'set-mods', '<summary>Mods <span>Custom avatar</span></summary>');
+      list.prepend(links, mods);
+      avatarSettings(mods);
+    } else list.prepend(el('p', 'fine', 'After you press Play, open Settings to switch characters or load an avatar mod.'));
     if (document.documentElement.dataset.offlineReady)
       list.append(el('p','fine','Ready for offline play on this browser. New areas and multiplayer need a connection.'));
   },
@@ -2080,11 +2046,6 @@ ACT.fullscreen = () => {
 };
 
 // ---- character ----
-function heroTabs(sel) {
-  let h = '<div class="ctabs">';
-  if (G.sys.pet) h += '<button class="ctab" data-act="pet" title="Change how your slime looks"><span class="ctab-slime">' + SLIME_IC + '</span><span>' + esc(G.sys.pet.getLook().name) + '</span></button>';
-  return h + '</div>';
-}
 function gearCard(heroId, slot) {
   const hero = G.party.heroes[heroId];
   if (slot === 'weapon') {
@@ -2162,20 +2123,15 @@ SCREENS.character = { render() {
   const side = menu.sel.pick ? gearPicker(id, menu.sel.pick)
     : '<h4>Gear</h4>' + gearCard(id, 'weapon') + gearCard(id, 'charm') + gearCard(id, 'sigil') + '<h4>Techniques</h4>' + techCard(id, 'skill') + techCard(id, 'ult') +
       '<div class="card tech"><div class="tech-nm">' + esc(kit.charged.name) + '</div><div class="tech-meta">Charged attack · hold Attack · ' + kit.charged.stamina + ' stamina</div><p>' + esc(kit.charged.desc) + '</p></div>';
-  return '<div class="char">' + heroTabs(id) + '<div class="char-main scroll" data-scroll="cm" style="--hc:' + d.colors.ui + '">' +
+  return '<div class="char"><div class="char-main scroll" data-scroll="cm" style="--hc:' + d.colors.ui + '">' +
     '<div class="char-head"><div class="char-port">' + heroPortrait(id) + '</div><div><div class="char-name">' + esc(creature?.name || d.fullName) + '</div><div class="char-title">' + esc(creature ? d.name + ' · ' + d.title : d.title) + '</div>' +
-    (G.sys.wardrobe ? '<button class="btn" data-act="wardrobe">Wardrobe</button>' : '') +
     '<div class="char-tags"><span class="chip">' + icon(d.element, el0.color) + el0.name + '</span><span class="chip">' + icon(armed, 'var(--gold)') + cap(armed) + '</span><span class="chip">' + (canParry(equippedType(id)) ? 'Parry or dodge' : 'Dodge') + '</span></div></div></div>' +
-    characterTitles() + login.savePanel(esc) +
+    characterTitles() +
     '<div class="stats">' + sr + '</div><blockquote>“' + esc(d.quote) + '”</blockquote><p class="bio">' + esc(d.bio) + '</p></div>' +
     '<div class="char-side scroll" data-scroll="cs">' + side + '</div></div>';
 } };
-ACT.journey = () => {
-  // Keep separate provider choices, registration and account status in one place.
-  openMenu('character');
-  const panel = document.querySelector('.char .journey');
-  panel?.scrollIntoView({ block: 'nearest' });
-};
+ACT.journey = () => openMenu('journey');
+SCREENS.journey = { render: () => '<div class="scroll">' + login.savePanel(esc) + '</div>' };
 ACT.saveAccount = async (_, button) => {
   G.sys.real?.remember();
   if (!core.saveToStorage()) { toast('Could not save in this browser. Free some space before signing in.', 'warn'); return; }
@@ -2308,13 +2264,12 @@ function doSell(e, all) {
 }
 ACT.isell = (arg) => doSell(invSelected(), arg === 'all');
 
-// ---- journal (quests) ----
-const Q_STATE_ICON = { active: ['quest', 'var(--gold)'], available: ['quest', 'var(--teal)'], done: ['check', 'var(--ok)'] };
+// ---- quests ----
 function questDetail(id) {
   const q = QUESTS[id];
   if (!q) return '<div class="empty">No quest selected.</div>';
   const st = core.questState(id), a = G.quests.active[id], giver = NPCS[q.giver];
-  let h = '<div class="q-type">' + (q.type === 'main' ? 'Main Quest' + (q.chapter ? ' · Chapter ' + q.chapter : '') : 'Side Quest') + '</div><div class="q-name">' + esc(q.name) + '</div><p class="flavour">' + esc(q.summary) + '</p>';
+  let h = '<div class="q-type">' + (q.type === 'main' ? 'Main Quest' + (q.chapter ? ' · Chapter ' + q.chapter : '') : 'Side Quest') + '</div><p class="flavour">' + esc(q.summary) + '</p>';
   if (st === 'available') h += '<div class="q-note">' + icon('lamp', 'var(--teal)') + 'Speak with ' + esc(giver ? giver.name : 'the quest giver') + ' to begin.</div>';
   else {
     h += '<div class="steps">';
@@ -2332,24 +2287,10 @@ function questDetail(id) {
     h += '</div>';
   }
   h += '<h4>Rewards</h4><div class="q-rw">' + rewardChips(q.rewards) + '</div>';
-  if (st === 'active') h += '<div class="det-btns">' + (G.quests.tracked === id ? '<span class="chip">' + icon('lumen', '#ffe95e') + 'Tracking</span>' : '<button class="btn sm gold" data-act="qtrack" data-arg="' + esc(id) + '">Track this quest</button>') + '</div>';
   if (st === 'done') h += '<div class="q-note">' + icon('check', 'var(--ok)') + 'Completed.</div>';
   return h;
 }
-SCREENS.quests = { render() {
-  const groups = { main: '', side: '' };
-  let first = null;
-  for (const id of QUEST_ORDER) {
-    const q = QUESTS[id], st = q ? core.questState(id) : 'locked';
-    if (st === 'locked') continue;
-    if (!first || (st === 'active' && core.questState(first) !== 'active')) first = first && core.questState(first) === 'active' ? first : id;
-    const ic = Q_STATE_ICON[st];
-    groups[q.type === 'main' ? 'main' : 'side'] += '<button class="row q-row s-' + st + (id === menu.sel.quest ? ' on' : '') + '" data-act="qsel" data-arg="' + esc(id) + '"><span class="row-ic">' + icon(ic[0], ic[1]) + '</span>' +
-      '<span class="row-main"><b>' + esc(q.name) + '</b><small>' + (st === 'active' ? esc(q.steps[G.quests.active[id].step] ? q.steps[G.quests.active[id].step].text : '') : st === 'done' ? 'Completed' : 'Waiting to be taken up') + '</small></span>' +
-      (G.quests.tracked === id ? '<span class="row-own">' + icon('lumen', '#ffe95e') + '</span>' : '') + '</button>';
-  }
-  let sel = menu.sel.quest;
-  if (!sel || !QUESTS[sel] || core.questState(sel) === 'locked') sel = menu.sel.quest = (G.quests.tracked && QUESTS[G.quests.tracked] ? G.quests.tracked : first);
+SCREENS.quests = { custom: true, build(host) {
   let cm = '';
   const cl = G.commissions.list || [];
   for (const c of cl) {
@@ -2358,13 +2299,8 @@ SCREENS.quests = { render() {
     const max = core.objectiveTarget(def.objective), cur = c.done ? max : Math.min(c.prog | 0, max);
     cm += '<div class="row flat"><span class="row-ic">' + icon(c.claimed ? 'check' : 'board', c.claimed ? 'var(--ok)' : 'var(--gold)') + '</span><span class="row-main"><b>' + esc(def.name) + '</b><small>' + esc(def.text) + ' ' + cur + ' / ' + max + '</small></span></div>';
   }
-  return '<div class="split"><div class="list scroll" data-scroll="ql"><h4>Main story</h4><div class="rows">' + (groups.main || '<div class="empty">—</div>') + '</div>' +
-    '<h4>Side stories</h4><div class="rows">' + (groups.side || '<div class="empty">Folk around the island will have errands for a Warden.</div>') + '</div>' +
-    (cm ? '<h4>Today’s rounds</h4><div class="rows">' + cm + '</div><p class="fine">Collect your pay for finished rounds at the Warden Board in Dwamptopia.</p>' : '') + '</div>' +
-    '<div class="detail scroll" data-scroll="qd">' + (sel ? questDetail(sel) : '<div class="empty">No quests yet.</div>') + '</div></div>';
+  buildQuestList(host, resumeGame, questDetail, cm);
 } };
-ACT.qsel = (arg) => { menu.sel.quest = arg; renderMenuBody(false); };
-ACT.qtrack = (arg) => { call('quests', 'trackQuest', arg); hud.dirty = true; renderMenuBody(false); };
 
 // ---- map (custom screen: keeps pan / zoom between refreshes) ----
 const mapView = { page:'world', release:null, landings:new Map(), el:null, marks:null, side:null, chooseBoss:null };
@@ -2500,7 +2436,17 @@ async function prepareDistrict(start) {
 export function prepareOpeningWorld() {
   return prepareDistrict(openingSpot());
 }
-async function fullWorld(button, start, destination) {
+export function canRecover() {
+  return !title.saving && !G.sys.enteringWorld && G.mode === 'title' && !menu.overlay;
+}
+export async function recoverWorld(commit) {
+  if (!canRecover()) return;
+  title.saving = true;
+  try {
+    await fullWorld(title.btns.querySelector('[data-act="local"],[data-act="enter"]'), null, { home: true }, commit);
+  } finally { title.saving = false; }
+}
+async function fullWorld(button, start, destination, recover = false) {
   if (!button || button.disabled) return;
   const label = button.textContent, fromTitle = G.mode === 'title';
   button.disabled = true; button.textContent = 'Loading…';
@@ -2534,7 +2480,8 @@ async function fullWorld(button, start, destination) {
     // Closing this map (including opening another one) cancels the trip.
     if (fromTitle ? G.mode !== 'title' : !button.isConnected || G.mode !== 'menu' || menu.id !== 'map') return;
     if (!fromTitle) closeMenu();
-    emit('ui:fullWorld', { real, destination });
+    if (recover && (menu.overlay || !recover())) return;
+    emit('ui:fullWorld', { real, destination, recover:!!recover });
   } catch (err) {
     console.error('[Full World]', err);
     if (fromTitle) nameError('The World could not load. Please try again.');
@@ -3013,12 +2960,12 @@ function bindEvents() {
     ui.hasSave = true;
     hideBoot();        // applyMode('title') has cleared old messages; toasts queued by this very start must survive
     ui.root.classList.remove('in-combat');
-    hud.members.length = 0; hud.vHero = null;          // forces the party chips and the active hero block to rebuild
+    hud.vHero = null;
     hud.trackSig = ''; hud.tracker.innerHTML = ''; hud.trackDist = null;
     hud.buffSig = '\u0000'; hud.hintSig = ''; hud.skySig = ''; hud.focusRef = null; hud.shrineSig = '';
     hud.mapReady = false; hud.miniS = 0; hud.dirty = true;
     hud.beacon.has = false;
-    menu.sel.hero = null; menu.sel.pick = null; menu.sel.inv = null; menu.sel.quest = null; menu.sel.mark = null; menu.sel.forge = null; menu.sel.recipe = null;
+    menu.sel.hero = null; menu.sel.pick = null; menu.sel.inv = null; menu.sel.mark = null; menu.sel.forge = null; menu.sel.recipe = null;
     menu.pending = null;
     dlg.full = null; dlg.force = true;
   });
@@ -3036,11 +2983,16 @@ function bindEvents() {
     if (ok) ui.hasSave = true;
   });
   on('settings:changed', (e) => { if (e && e.key === 'touch') applyTouchMode(); if (e && e.key === 'showFps' && hud.fps) setShow(hud.fps, !!e.value); });
+  on('quest:travel', () => {
+    if (modal.open || G.uiHold) return;
+    if (G.mode === 'menu' && menu.id === 'quests') closeMenu();
+    else if (G.mode === 'play' || (G.mode === 'menu' && menu.id === 'pause')) openMenu('quests');
+  });
   on('menu:open', (e) => { if (e && e.menu) openMenu(e.menu, e.arg); });
 
   // --- player / party
   on('player:state', () => { hud.hintSig = ''; hud.dirty = true; });
-  on('party:switch', (e) => { hud.dirty = true; if (e && hud.chips[e.index]) retrigger(hud.chips[e.index].el, 'swap'); });
+  on('party:switch', () => { hud.dirty = true; });
   on('stamina:empty', () => { if (wl.stam) retrigger(wl.stam, 'empty'); if (G.mode === 'play') floatAtHero('Out of breath', 'lbl', '#ffd84a', 1, 1); });
   on('action:denied', (e) => { if (e) showDeny(e.kind, e.reason); });
 
@@ -3066,8 +3018,6 @@ function bindEvents() {
   on('party:wiped', () => { if (ui.built) refreshDeath(); });
   on('energy:full', (e) => {
     if (!e) return;
-    const i = hud.members.indexOf(e.heroId);
-    if (i >= 0 && hud.chips[i]) retrigger(hud.chips[i].el, 'burst');
     if (e.heroId === core.activeHeroId() && hud.ult) retrigger(hud.ult.el, 'burst');
   });
   on('skill:ready', (e) => { if (e && e.heroId === core.activeHeroId() && hud.skill) retrigger((e.which === 'ult' ? hud.ult : hud.skill).el, 'burst'); });
@@ -3239,7 +3189,7 @@ function frame(dt) {
     if (mode === 'play') openMenu(want);
     else if (mode === 'menu' && menu.id) {
       if (want === menu.id || want === 'pause') closeMenu();
-      else if (JOURNAL.indexOf(menu.id) >= 0 || menu.id === 'pause') { click(); openMenu(want); }
+      else if (QUICK_MENUS.includes(menu.id) || menu.id === 'pause') { click(); openMenu(want); }
     }
   }
   if (!forging && it.cancel && (mode === 'menu' || modal.open || (menu.id && !want))) onCancel();

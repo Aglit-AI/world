@@ -2,4 +2,7 @@
 <resources>
     <string name="offline">The game could not be reached. Check that the phone is online, then try again.</string>
     <string name="try_again">Try again</string>
+    <string name="browser_sign_in">Choose sign-in again in your browser. App saves stay on this device.</string>
+    <string name="no_browser">No app could open that link.</string>
+    <string name="renderer_stopped">The game stopped. Close other apps and try again.</string>
 </resources>

@@ -3,7 +3,7 @@
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { clientAssets } from './client-assets.mjs';
-import { policy, avatarPolicy } from '../server/csp.mjs';
+import { policy, avatarPolicy, metricsPolicy } from '../server/csp.mjs';
 import { hintStartup } from '../server/static.mjs';
 
 const [out, ...packages] = process.argv.slice(2);
@@ -25,6 +25,12 @@ for (const root of packages) {
 }
 const root = packages[0], [current] = versions.keys();
 const pages = ['src/legal/terms.html', 'src/legal/privacy.html', 'src/legal/policy.css'];
+// The optional analytics frame must use this client even when a busy
+// multiplayer server still serves an older build.
+const framePage = 'src/analytics/visits.html';
+const frameHtml = (await readFile(path.join(root, framePage), 'utf8'))
+  .replace('src="./visits.js"', 'src="' + current + '/src/analytics/visits.js"');
+if (!frameHtml.includes('src="' + current + '/src/analytics/visits.js"')) throw Error('Unversioned analytics frame');
 const page = { body: await readFile(path.join(root, 'index.html')), tag: '"page"' };
 if (!page.body.includes('src="' + current + '/src/main.js"')) throw Error('Page and client do not match');
 const modules = new Map([['index.html', page]]);
@@ -39,10 +45,12 @@ const frames = (cfg.frame || []).filter(f => f !== cfg.origin && /^https:\/\/(?:
 const csp = policy(root, frames, false, true);
 if (csp.length > 1950) throw Error('Review the CSP before exporting the CDN header');
 const worker = modules.get('src/offline.js').body;
-count += 2 + pages.length; bytes += page.body.length + worker.length;
+count += 3 + pages.length; bytes += page.body.length + worker.length + Buffer.byteLength(frameHtml);
 if (count > 20000) throw Error('Client export would exceed the free static file limit');
 await mkdir(out);
 await writeFile(path.join(out, 'index.html'), page.body);
+await mkdir(path.join(out, 'src/analytics'), { recursive: true });
+await writeFile(path.join(out, framePage), frameHtml);
 await mkdir(path.join(out, 'src/legal'), { recursive: true });
 for (const name of pages) {
   const content = await readFile(path.join(root, name));
@@ -64,6 +72,13 @@ await writeFile(path.join(out, '_headers'), [
   '  X-Content-Type-Options: nosniff',
   '  Cross-Origin-Resource-Policy: same-origin',
   '  Referrer-Policy: same-origin',
+  // Static hosts may canonicalize .html requests to an extensionless URL.
+  ...['/src/analytics/visits', '/src/analytics/visits.html'].flatMap(route => [
+    route,
+    '  ! Content-Security-Policy',
+    '  Content-Security-Policy: ' + metricsPolicy,
+    '  Cache-Control: no-cache, must-revalidate'
+  ]),
   '/offline.js',
   '  Cache-Control: no-cache, must-revalidate',
   '/r/*',

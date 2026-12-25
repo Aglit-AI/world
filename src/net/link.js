@@ -75,7 +75,8 @@ export function createLink(on) {
       paid = m.r; if (seat) writeSeat({ ...seat, paid });
       return true;
     },
-    leave() { writeSeat(null); if (ws && ws.readyState === 1 && link.status === 'on') { try { ws.send('{"t":"leave"}'); } catch { /* closing anyway */ } } shut(); set('off'); },
+    leave() { writeSeat(null); if (ws && ws.readyState === 1 && link.status === 'on') { try { ws.send('{"t":"leave"}'); } catch { /* closing anyway */ } } shut(); hello = seat = null; set('off'); },
+    retrySeat() { if (link.status === 'lost' && !ws && hello?.t === 'back') dial(); },
     /** Test hook: cut the line the way a bad network does. */
     drop() { if (ws) ws.close(3999, 'test'); },
   };
@@ -89,10 +90,11 @@ export function createLink(on) {
     if (ws) { const w = ws; ws = null; w.onopen = w.onmessage = w.onclose = w.onerror = null; try { w.close(code); } catch { /* never opened */ } }
   }
   function dial() {
+    if (ws || !hello) return;
     clearTimeout(retryT);
-    if (link.status !== 'lost') set(lostAt ? 'lost' : 'connecting');
+    if (!lostAt || link.status !== 'lost') set(lostAt ? 'lost' : 'connecting');
     let w;
-    try { w = new WebSocket(socketUrl()); } catch { over('This page cannot reach a game server.', 'unreachable'); return; }
+    try { w = new WebSocket(socketUrl()); } catch { ended(1006); return; }
     ws = w; w.binaryType = 'arraybuffer';
     // The browser can queue the upgrade behind the initial game downloads.
     // Give the challenge its own window once the socket actually opens.
@@ -105,6 +107,7 @@ export function createLink(on) {
       w.send(JSON.stringify({ v:PROTOCOL, ...hello, proof, ...(hello.t === 'back' ? { r: paid } : {}) }));
     };
     w.onopen = () => {
+      if (ws !== w) return;
       clearTimeout(deadline);
       deadline = setTimeout(expire, 12000);
       fallback = setTimeout(greet, 1800);
@@ -118,6 +121,7 @@ export function createLink(on) {
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m.t === 'challenge') { if (!sent) guestProof(m.nonce).then(greet, () => greet()); return; }
       if (m.t === 'welcome') {
+        if (link.status === 'on') return;
         clearTimeout(deadline);
         lastState = null;
         if (hello.t !== 'back') paid = 0;
@@ -126,6 +130,7 @@ export function createLink(on) {
         link.room = m.room; link.you = m.you; link.lock = !!m.lock; link.shut = !!m.shut; tries = 0; lostAt = 0;
         haveOffset = exact = false; trips = []; pace.reset(); clock(m.now, 0);
         set('on'); on.welcome(m);
+        if (ws !== w || link.status !== 'on') return; // switched worlds while processing welcome
         beats = 0; beatAt = performance.now(); beat();
       } else if (m.t === 'pong') pong(m);
       else if (m.t === 'door') {
@@ -135,7 +140,7 @@ export function createLink(on) {
         on.message({ ...m, was: before });
       } else if (m.t === 'no' && link.status !== 'on') {
         if (lostAt && (m.code === 'rate' || m.code === 'busy')) { shut(3002); ended(1013); return; }     // the seat is still ours: try again a little later
-        shut(); if (m.code === 'seat' || m.code === 'room') writeSeat(null); refused(m);
+        shut(); if (['seat', 'room', 'taken', 'barred'].includes(m.code)) writeSeat(null); refused(m);
       } else on.message(m);
     };
   }
@@ -159,25 +164,26 @@ export function createLink(on) {
   function clock(t) { const o = t - performance.now(); if (!haveOffset || o > offset) { offset = o; haveOffset = true; } }
   function refused(m) {
     const was = lostAt > 0, room = hello && hello.room || '';
+    hello = seat = null;
     set('off');
     on.closed(!was ? m.m || 'The server said no.' : m.code === 'seat' ? 'Your place in room ' + room + ' was given up, but the room is still open. Join it again.'
       : m.code === 'room' ? 'The room has closed. You are back in your own world.' : m.m || 'The server said no.', m.code, room);
   }
-  function over(text, code) { writeSeat(null); shut(); set('off'); on.closed(text, code); }
+  function over(text, code) { writeSeat(null); shut(); hello = seat = null; set('off'); on.closed(text, code); }
   function ended(code) {
     // shut() has already detached previous sockets. A refusal on an old
     // connection must never suppress close handling on a new one.
     clearTimers();
-    if (code === 1000) { over('You left the room.'); return; }
+    if (code === 1000) { over('You left the room.', 'left'); return; }
     if (code === 4001) { over('This seat was opened in another window.', 'other'); return; }
     if (code === 4002) { over('You were sent out of this room. You are back in your own world.', 'removed'); return; }
-    if (code === 4003) { over('The room closed your connection. You are back in your own world.'); return; }
+    if (code === 4003) { over('The room closed your connection. You are back in your own world.', 'removed'); return; }
     if (code === 4004) { over('Nobody played in the room for a long time, so it closed. You are back in your own world.'); return; }
     if (!hello || hello.t !== 'back') { over('No game server answers here. You can keep playing on your own.', 'unreachable'); return; }
     if (!lostAt) lostAt = performance.now();
     if (performance.now() - lostAt > NET.SEAT_HOLD_MS) { over('The connection did not come back. You are back in your own world.', 'lost'); return; }
-    set('lost');
     retryT = setTimeout(dial, RETRY[Math.min(tries++, RETRY.length - 1)] * (0.8 + Math.random() * 0.5));   // not everybody at the same moment
+    if (link.status !== 'lost') set('lost');
   }
   // Mobile Safari can resume with an OPEN socket whose network disappeared
   // while the page was suspended. Probe the current connection before
@@ -195,6 +201,13 @@ export function createLink(on) {
       shut(3002); ended(1006);
     }, 4000);
   };
+  window.addEventListener('offline', () => {
+    // A WebSocket can look OPEN for many seconds after the network drops.
+    // Let an already-closing socket deliver its actual close code instead.
+    if (!ws || ws.readyState > 1) return;
+    shut(3002);
+    ended(1006);
+  });
   window.addEventListener('online', wake);
   window.addEventListener('pageshow', wake);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });

@@ -589,8 +589,9 @@ function takeOff(h, sk) {
 // Only for independently parsed villagers. Record the meshes left after
 // baking, before wear() can attach props or equipment from other owners.
 function ownVillagerBody(sk) {
-  const owned = new Set();
-  for (const [name, { mesh, mats }] of Object.entries(sk.materials)) {
+  const owned = new Set(), canvases = new Set();
+  for (const [name, { mesh, mats, canvas }] of Object.entries(sk.materials)) {
+    if (canvas?.canvas) canvases.add(canvas.canvas);
     if (name === 'costume' && sk.releaseBaked) continue; // separate atlas and LOD lifetime
     owned.add(mesh.geometry);
     if (mesh.skeleton) owned.add(mesh.skeleton);
@@ -606,7 +607,8 @@ function ownVillagerBody(sk) {
   sk.dispose = () => {
     sk.releaseBaked?.();
     for (const resource of owned) resource.dispose();
-    owned.clear();
+    for (const image of canvases) image.width = image.height = 0;
+    owned.clear(); canvases.clear();
   };
 }
 

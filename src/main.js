@@ -6,6 +6,9 @@
 import * as THREE from 'three';
 import * as core from './core.js';
 import { registerOffline } from './offline-client.js';
+import * as stability from './analytics/stability.js';
+import { account, check as checkAccount } from './account.js';
+import { choice, choose, channel } from './net/choice.js';
 import { compactGraphics, recordCost } from './quality/index.js';
 import './gestures/first.js';   // the open row of faces gets its number keys first
 import './earth/shape.js';   // the wide world (WORLD.md): the ground outside the first island
@@ -51,7 +54,7 @@ const failed = Object.create(null);
 /** Run one module step. The first error of each module is logged; the loop always survives. */
 function guard(name, fn, arg) {
   try { fn(arg); } catch (err) {
-    if (!failed[name]) { failed[name] = true; console.error('[main] ' + name + ' failed:', err); }
+    if (!failed[name]) { failed[name] = true; stability.exception(err); console.error('[main] ' + name + ' failed:', err); }
   }
 }
 /** Let the browser paint. A timer, not requestAnimationFrame, so boot also finishes in a background tab. */
@@ -81,6 +84,7 @@ function createRenderer() {
     e.preventDefault();
     graphicsLost = true;
     if (started) save(true);
+    stability.graphicsLost();
     const notice = document.createElement('div');
     notice.id = 'graphics-recovery';
     notice.setAttribute('role', 'status');
@@ -145,7 +149,7 @@ function startGame(saveData, returning = false) {
   emit('game:start', { isNew: !loaded, returning });
   setMode('play');
 }
-function visitEarth({ real, destination }) {
+function visitEarth({ real, destination, recover = false }) {
   if (G.sys.real || (G.mode !== 'play' && G.mode !== 'title')) return;
   const direct = G.mode === 'title';
   if (!direct) {
@@ -162,9 +166,11 @@ function visitEarth({ real, destination }) {
     // a multiplayer room for one frame or replacing the stored adventure.
     real.activate();
     document.documentElement.classList.add('exploring-earth');
-    if (direct) { startGame(continueSave()); adventure = core.serialize(); }
+    if (direct) { startGame(continueSave(), recover); adventure = core.serialize(); }
     real.enter(destination, adventure.player, {hours:adventure.time.hours,day:adventure.time.day,env:adventure.env});
+    save(true);
   } catch (err) {
+    stability.exception(err, 'world');
     console.error('[Full World] entering failed', err);
     if (G.sys.real) G.sys.prepareDream().then(ready => { if (ready) returnToAdventure(); });
     emit('toast', { text: 'Full World could not load. Please try again.', kind: 'warn' });
@@ -184,10 +190,11 @@ function returnToAdventure() {
   if (checkpoint) startGame(checkpoint, true);
 }
 function quitToTitle() {
-  if(G.sys.real){save(true);location.reload();return}
+  if(G.sys.real){save(true);stability.clearCheckpoint();location.reload();return}
   if (G.sys.net) guard('net leave', G.sys.net.leave);
   save(true);
   enemies.clearAll();
+  stability.clearCheckpoint();
   setMode('title');
   emit('boot:ready', { hasSave: !!continueSave() });
   if (memSave) emit('toast', { text: 'This browser blocks saving. Your journey is kept until you close the page.', kind: 'warn' });
@@ -435,6 +442,17 @@ function installDebug() {
 // 7. BOOT
 // -----------------------------------------------------------------------------
 async function boot(hot) {
+  stability.startDiagnostics();
+  const recovery = new AbortController();
+  if (stability.pending()) {
+    // The player always wins if they use the picker during boot.
+    for (const type of ['pointerdown', 'keydown', 'input']) {
+      window.addEventListener(type, () => recovery.abort(), { capture:true, signal:recovery.signal });
+    }
+  }
+  on('save:done', ({ok,savedAt}) => {
+    if (ok && canSave()) stability.saved(savedAt, account.who, !!G.sys.real, choice() !== 'world' || typeof channel() === 'string');
+  });
   try { registerOffline(); } catch { /* Optional on restricted browsers. */ }
   hotData = core.isUsableSave(hot) ? hot : null;
   import('./net/hold.js').then((m) => m.hold()).catch(() => { /* playing together is an extra */ });     // a seat in a room survives a slow reload
@@ -458,6 +476,7 @@ async function boot(hot) {
   G.sys.playReady = new Promise(resolve => { finishBoot = resolve; });
   guard('ui init', ui.init, ctx);
   if (!hotData) {
+    stability.titleReady();
     document.body.classList.add('preparing-world');
     setMode('title');
     emit('boot:ready', { hasSave: !!core.getBootSave() });
@@ -556,6 +575,7 @@ async function boot(hot) {
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
   window.addEventListener('pagehide', () => save(true));
+  window.addEventListener('pageshow', e => { if (e.persisted) save(true); });
 
   // talking freely with the characters is an extra too: without live replies on this server the choice never appears
   import('./healer/index.js').then((m) => { m.init(ctx); G.sys.healer = m; }).catch((err) => console.warn('[main] the healer is not available', err));   // JICHEN.md
@@ -593,6 +613,27 @@ async function boot(hot) {
   lastT = performance.now();
   requestAnimationFrame(loop);
   if (core.staleSaveText()) emit('toast', { text: 'A journey from another version of the game was found. A copy is kept, but it cannot be continued here.', kind: 'warn' });
+  if (!hotData && stability.pending()) {
+    // Never reselect a character, claim a tag, dismiss a dialog or load a
+    // different account's save automatically. Normal refresh still shows Play.
+    if (account.state === 'checking') await checkAccount();
+    const saveData = continueSave();
+    const owner = account.who;
+    const restore = stability.takeRecovery(saveData?.savedAt, owner);
+    const eligible = () => !recovery.signal.aborted && !account.waiting && account.who === owner &&
+      !started && G.mode === 'title' && !G.menu;
+    const commit = () => {
+      if (!eligible() || continueSave()?.savedAt !== saveData.savedAt) return false;
+      if (restore.solo) choose('alone');
+      return true;
+    };
+    if (restore && eligible() && ui.canRecover()) {
+      if (restore.real) await ui.recoverWorld(commit);
+      else if (await prepareDream() && ui.canRecover() && commit()) startGame(saveData, true);
+      if (started && !recovery.signal.aborted) emit('toast', {text:'Resumed from your last local save.',kind:'info'});
+    }
+  }
+  recovery.abort();
   if (hotData) startGame(hotData);   // the host reloaded the page mid-game: carry straight on
 }
 

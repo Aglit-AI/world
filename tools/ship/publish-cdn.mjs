@@ -21,7 +21,7 @@ function check(ok, message) {
 }
 
 async function validate(root) {
-  const expected = new Set(['index.html', 'offline.js', '_headers', 'src/legal/terms.html', 'src/legal/privacy.html', 'src/legal/policy.css']);
+  const expected = new Set(['index.html', 'offline.js', '_headers', 'src/analytics/visits.html', 'src/legal/terms.html', 'src/legal/privacy.html', 'src/legal/policy.css']);
   const actual = new Set(), releases = new Set();
   async function walk(rel) {
     const file = path.join(root, rel);
@@ -59,6 +59,8 @@ async function validate(root) {
     'Offline worker does not match the current client');
   check(actual.size === expected.size && actual.size <= 20001 && [...expected].every(f => actual.has(f)),
     'Incomplete export or unexpected files');
+  check((await readFile(path.join(root, 'src/analytics/visits.html'), 'utf8'))
+    .includes('src="' + prefix + '/src/analytics/visits.js"'), 'Analytics page has wrong release');
   check(actual.has(entry.slice(1)) && (await readFile(path.join(root, 'index.html'), 'utf8')).includes(marker),
     'Export has wrong entry point');
 }

@@ -225,8 +225,7 @@ function sendText() {
   if (net.choice === 'alone') return;
   if (net.live && !net.ears && !input.value.trim()) { net.setEars(true); aim(); input.focus(); return; }
   if (!direct && net.live && !net.canBroadcast) {
-    closeTalk(); emit('menu:open', { menu: 'character' });
-    document.querySelector('.char .journey')?.scrollIntoView({ block: 'nearest' });
+    closeTalk(); emit('menu:open', { menu: 'journey' });
     return;
   }
   if (!input.value.trim()) { input.focus(); return; }
@@ -299,7 +298,7 @@ let conversation = '';
 export function refresh() {
   if (!root) return;
   actions.hidden = !net.live;
-  hud.hidden = !net.live && !net.retrying && net.status !== 'connecting' && net.status !== 'lost';
+  hud.hidden = !net.live && !net.recovering && net.status !== 'connecting';
   const scope = net.choice === 'world' ? channelHash() : net.live ? net.room : net.choice;
   if (scope !== conversation) {
     conversation = scope;
@@ -315,9 +314,9 @@ export function refresh() {
     clearPending(); talk.firstChild.value = '';
   } else if (!talk.hidden) aim();
   const st = net.status, n = net.live ? [...heroes.all()].length + 1 : 0;
-  const label = net.retrying ? 'Local play · Retry' : st === 'connecting' ? 'Connecting…' :
+  const label = net.retrying ? 'Local play · Retry' : net.recovering ? 'Local play' : st === 'connecting' ? 'Connecting…' :
     st === 'on' ? n + (n === 1 ? ' player' : ' players') : 'Reconnecting…';
-  pill.title = net.retrying ? 'Retry multiplayer connection' : 'Playing together';
+  pill.title = net.retrying ? 'Retry multiplayer connection' : net.recovering ? 'Playing locally while multiplayer reconnects' : 'Playing together';
   pill.replaceChildren(el('span', 'net-dot', null, null, { style: 'background:' + (st === 'on' ? '#4fbf6b' : net.retrying ? '#e8432e' : '#ffc83a') }), el('span', '', label));
   if (!net.live) { if (G.mode !== 'title') note.hidden = true; for (const t of tagOf.values()) t.el.remove(); tagOf.clear(); for (const p of pinEls.values()) p.remove(); pinEls.clear(); if (net.choice !== 'world' && heldDraft === null) closeTalk(); toggleMoods(false); help.hidden = true; }
   if (!shown) return;
@@ -333,7 +332,8 @@ function channels() {
 function doorCard(st) {
   const kids = [el('h2','','Play mode'), channels()];
   if (net.choice === 'alone') return kids;
-  kids.push(el('p','',st === 'connecting' || net.seeking ? 'Connecting to ' + channelLabel() + '…' : 'Join a numbered channel or share a secret code with friends.'));
+  kids.push(el('p','',net.recovering ? 'Playing locally. We’ll reconnect in the background.' :
+    st === 'connecting' || net.seeking ? 'Connecting to ' + channelLabel() + '…' : 'Join a numbered channel or share a secret code with friends.'));
   if (asked) {
     const [pl, pass] = field('pass', 'Room password, if needed', { type:'password', autocomplete:'new-password', maxLength:NET.PASS_MAX });
     kids.push(pl,button('Join invited room','gold',()=> net.join(asked,nameToUse(),pass.value)));
