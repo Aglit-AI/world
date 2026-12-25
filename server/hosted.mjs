@@ -20,7 +20,7 @@ import { attach as attachVoice } from './voice/voice.mjs';
 import { attach as attachLink } from './link/index.mjs';
 import { remote } from './voice/remote.mjs';
 import { attach as attachDesign, fromEnv as designerFrom } from './design/door.mjs';
-import { policy } from './csp.mjs';
+import { policy, avatarPolicy, avatarWorker } from './csp.mjs';
 import { addrKey } from './addr.mjs';
 import { attachAuth, DEV_LOGIN } from './auth.mjs';
 
@@ -140,7 +140,7 @@ export async function start(root, attach) {
       const page=req.url.split('?')[0];
       // The game itself keeps its existing script and connection policy.
       const metrics = "default-src 'none'; script-src 'self' https://www.googletagmanager.com; connect-src https://*.google-analytics.com https://*.analytics.google.com https://www.google-analytics.com; img-src https://*.google-analytics.com; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
-      out.setHeader('Content-Security-Policy', page === '/src/analytics/visits.html' ? metrics : page === '/src/berkeley/index.html' ? campusCsp : csp);
+      out.setHeader('Content-Security-Policy', avatarWorker(page) ? avatarPolicy : page === '/src/analytics/visits.html' ? metrics : page === '/src/berkeley/index.html' ? campusCsp : csp);
       if (refused(req)) { out.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' }); out.end('Not public.\n'); return true; }
       // only /health itself is an answer for everybody; whatever is ever added below it stays inside
       if (String(req.url).startsWith('/health/')) { out.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' }); out.end('Not found.\n'); return true; }

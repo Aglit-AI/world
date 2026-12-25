@@ -626,7 +626,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
         t.preview=result;t.raw=buffer;maskVersion++;dirty=true;refresh();return;
       }
       // Import artwork only on the relevant full-resolution z14 tile.
-      const detail=i===2631&&j===6352?import('./stanford.js').then(m=>m.stanford):
+      const detail=(i===2635||i===2636)&&(j===6352||j===6353)?import('./googleOffice.js').then(m=>(data,frame,key)=>m.googleOffice(data,frame,key,i===2636&&j===6353)):
+        i===2621&&(j===6331||j===6333)?import('./anthropicOffice.js').then(m=>(data,frame)=>m.anthropicOffice(data,frame,j===6333)):
+        i===2631&&j===6352?import('./stanford.js').then(m=>m.stanford):
         i===2651&&j===6288?import('./davis.js').then(m=>m.davis):
         i===2808&&j===6543?import('./losAngeles.js').then(m=>m.bovard):
         i===2801&&j===6540?import('./losAngeles.js').then(m=>m.royce):null;

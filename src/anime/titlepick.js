@@ -75,6 +75,7 @@ const LINE = { npc_mikelex:'Lamp Lane robot', sebowl:'Rolling ramen boss', npc_e
 let matches = ORDER.map((_, i) => i);
 
 const S = { sel: 1, companion: '', edited: false, fresh: true, last: null, names: {}, checked: false, shown: false, pad: {}, down: null, t: 0, cast: null, lineT: 0 };
+let reveal;
 let box = null, tagInput = null, jump = null, row = null, line = null, input = null, msg = null;
 
 function matchesCast(id, q) {
@@ -153,6 +154,11 @@ function build() {
   box.innerHTML = '<button class="tp-prev" aria-label="Previous character">‹</button><div class="tp-row" role="radiogroup" aria-label="Character"></div><button class="tp-next" aria-label="Next character">›</button><div class="tp-line" aria-live="polite"></div>' +
     '<div class="tp-name"><label for="tp-in">Name</label><input id="tp-in" maxlength="' + NAME_MAX + '" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Your name"><span class="tp-suffix">#</span><input id="tp-tag-input" aria-label="Player tag" aria-describedby="tp-reservation" value="TRAV" readonly maxlength="12" autocomplete="off" spellcheck="false"></div><small id="tp-reservation">Guests use #TRAV. Sign in to choose and reserve your name + tag.</small><div class="tp-msg"></div>';
   actions.prepend(box);
+  reveal = document.createElement('div');
+  reveal.className = 'character-reveal';
+  reveal.setAttribute('aria-hidden','true');
+  reveal.innerHTML = '<span></span><strong></strong>';
+  document.body.append(reveal);
   row = box.querySelector('.tp-row'); line = box.querySelector('.tp-line'); input = box.querySelector('input'); msg = box.querySelector('.tp-msg');
   for (let i = 0; i < ORDER.length; i++) {
     const d = entry(ORDER[i]), b = document.createElement('button');
@@ -443,13 +449,22 @@ export function update(dt, cast) {
     if (!m.h || m.mine) continue;
     const r = m.h.root;
     m.h.titleSelected = m.id === forward;
-    r.visible = m.h.titleSelected; // Keep the built hero in frame while the VRM streams in.
+    r.visible = m.h.titleSelected && !!m.h.skin;
     if (!r.visible) continue;
     if (m.smile > 0 && (m.smile -= dt) <= 0) m.h.setFace('neutral');
     const x = c.x + 0.42, z = c.z + 0.2;
     r.position.set(x, heightAt(x, z), z);
     r.rotation.y = c.yaw - .24;
   }
+  const ready = KIND[forward] ? preview?.kind.id === forward && preview.ready : castOf(forward)?.h?.skin;
+  const pending = show && !ready && !petDialog?.open;
+  if (pending && reveal.dataset.hero !== forward) {
+    reveal.dataset.hero = forward;
+    reveal.lastChild.textContent = entry(forward).name;
+    const face = row.children[S.sel].firstChild;
+    reveal.firstChild.replaceChildren(face.cloneNode(true));
+  }
+  reveal.hidden = !pending;
   const owner = account.name.split('#')[0];
   if (owner && !S.edited && input.value !== owner) input.value = owner;
   if (S.identity !== account.name) {
@@ -466,6 +481,7 @@ export function update(dt, cast) {
 }
 
 export function hide() {
+  if (reveal) reveal.hidden = true;
   if (petDialog?.open) petDialog.close();
   if (preview) { preview.dispose(); preview = null; }
   if (photo) { photo.dispose(); photo = null; }

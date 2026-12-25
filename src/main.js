@@ -5,6 +5,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import * as core from './core.js';
+import { registerOffline } from './offline-client.js';
 import { compactGraphics } from './quality/index.js';
 import './gestures/first.js';   // the open row of faces gets its number keys first
 import './earth/shape.js';   // the wide world (WORLD.md): the ground outside the first island
@@ -431,6 +432,7 @@ function installDebug() {
 // 7. BOOT
 // -----------------------------------------------------------------------------
 async function boot(hot) {
+  try { registerOffline(); } catch { /* Optional on restricted browsers. */ }
   hotData = core.isUsableSave(hot) ? hot : null;
   import('./net/hold.js').then((m) => m.hold()).catch(() => { /* playing together is an extra */ });     // a seat in a room survives a slow reload
   if (hotData && hotData.settings) Object.assign(G.settings, hotData.settings);

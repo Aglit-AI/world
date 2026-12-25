@@ -1,6 +1,7 @@
 import AuthenticationServices
 import CryptoKit
 import UIKit
+import UserNotifications
 import WebKit
 
 /// One full-screen web view showing the hosted game, and nothing else.
@@ -38,6 +39,11 @@ final class GameViewController: UIViewController {
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
         config.userContentController.add(MessageProxy(self), name: "aglitica")
 
+        if let game, game.scheme == "https" {
+            let alerts = PartyAlerts(game)
+            config.userContentController.addScriptMessageHandler(alerts, contentWorld: .page, name: "partyAlerts")
+            UNUserNotificationCenter.current().delegate = alerts
+        }
         let web = WKWebView(frame: .zero, configuration: config)
         web.isOpaque = false                   // the launch art stays behind the page until it draws
         web.backgroundColor = .clear
@@ -275,5 +281,51 @@ private extension Data {
     var base64URL: String {
         base64EncodedString().replacingOccurrences(of: "+", with: "-")
             .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+    }
+}
+
+private final class PartyAlerts: NSObject, WKScriptMessageHandlerWithReply, UNUserNotificationCenterDelegate {
+    private let game: URL
+    private let key = "party-invite"
+    private var enabled = false
+    private var last = -Double.infinity
+
+    init(_ game: URL) { self.game = game }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        let origin = message.frameInfo.securityOrigin
+        guard message.frameInfo.isMainFrame, origin.protocol == "https",
+              origin.host.lowercased() == game.host?.lowercased(),
+              (origin.port == 0 ? 443 : origin.port) == (game.port ?? 443),
+              let action = message.body as? String else { return replyHandler(false, nil) }
+        let center = UNUserNotificationCenter.current()
+        switch action {
+        case "enable":
+            center.requestAuthorization(options: [.alert]) { granted, _ in
+                DispatchQueue.main.async {
+                    self.enabled = granted
+                    replyHandler(granted, nil)
+                }
+            }
+            return
+        case "clear", "disable":
+            if action == "disable" { enabled = false }
+            center.removePendingNotificationRequests(withIdentifiers: [key])
+            center.removeDeliveredNotifications(withIdentifiers: [key])
+        case "invite" where enabled && ProcessInfo.processInfo.systemUptime - last >= 20:
+            last = ProcessInfo.processInfo.systemUptime
+            let content = UNMutableNotificationContent()
+            content.title = "Party invitation"
+            content.body = "Return to the game to respond."
+            center.add(UNNotificationRequest(identifier: key, content: content, trigger: nil))
+        default: break
+        }
+        replyHandler(enabled, nil)
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler(notification.request.identifier == key ? [.banner] : [])
     }
 }

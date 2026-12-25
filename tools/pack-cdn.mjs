@@ -3,7 +3,7 @@
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { clientAssets } from './client-assets.mjs';
-import { policy } from '../server/csp.mjs';
+import { policy, avatarPolicy } from '../server/csp.mjs';
 import { hintStartup } from '../server/static.mjs';
 
 const [out, ...packages] = process.argv.slice(2);
@@ -38,7 +38,8 @@ const cfg = JSON.parse(await readFile(path.join(root, 'server/hosted.json'), 'ut
 const frames = (cfg.frame || []).filter(f => f !== cfg.origin && /^https:\/\/(?:[a-z0-9-]+\.)*aglit\.ai$/.test(f));
 const csp = policy(root, frames, false, true);
 if (csp.length > 1950) throw Error('Review the CSP before exporting the CDN header');
-count += 1 + pages.length; bytes += page.body.length;
+const worker = modules.get('src/offline.js').body;
+count += 2 + pages.length; bytes += page.body.length + worker.length;
 if (count > 20000) throw Error('Client export would exceed the free static file limit');
 await mkdir(out);
 await writeFile(path.join(out, 'index.html'), page.body);
@@ -55,6 +56,7 @@ for (const [prefix, files] of versions) {
     await copyFile(file, to);
   }
 }
+await writeFile(path.join(out, 'offline.js'), worker);
 await writeFile(path.join(out, '_headers'), [
   '/*',
   '  X-World-Client: ' + current,
@@ -62,8 +64,13 @@ await writeFile(path.join(out, '_headers'), [
   '  X-Content-Type-Options: nosniff',
   '  Cross-Origin-Resource-Policy: same-origin',
   '  Referrer-Policy: same-origin',
+  '/offline.js',
+  '  Cache-Control: no-cache, must-revalidate',
   '/r/*',
   '  Cache-Control: public, max-age=31536000, immutable',
+  '/r/:release/src/wardrobe/avatar-download.js',
+  '  ! Content-Security-Policy',
+  '  Content-Security-Policy: ' + avatarPolicy,
   ''
 ].join('\n'));
 console.log(count + ' public assets, ' + (bytes / 1048576).toFixed(1) + ' MiB. ' + [...versions.keys()].join(' '));

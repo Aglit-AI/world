@@ -111,7 +111,8 @@ export const HEROES = {
 };
 
 // A weapon type that is held like another one. It may still have its own entry in S, MOVES, WEIGHT or HEROES, which then goes first.
-export const LIKE = { spear: 'glaive' };
+// Match the combat styles in arms.js and the two back mounts in player.js.
+export const LIKE = { spear: 'glaive', broom: 'glaive', hammer: 'sword' };
 export const kind = (type) => LIKE[type] || type;
 
 /** The stance of a hero with a weapon, all fields filled in. Made once and kept. */

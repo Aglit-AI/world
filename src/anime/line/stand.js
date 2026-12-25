@@ -74,7 +74,17 @@ function dress(h, look) {
     return lod;
   });
   if (sk.bones.head && look.head) sk.bones.head.scale.setScalar(look.head);
-  let acc = 0, seen = null; h.rig.visible = false; h.root.add(sk.group); copyIn(sk);
+  let acc = 0, seen = null; h.rig.visible = false; h.root.add(sk.group);
+  // Both the first pose and later frames can fail. Retire just this copy so
+  // round() cannot rebuild it every 50 ms. The full outfit can still arrive.
+  function pose(dt, move) {
+    try { sk.update(dt, move); }
+    catch (err) {
+      h.rig.visible = true;
+      releaseStand(h);
+      console.warn('[stand] Using the built-in figure', err);
+    }
+  }
   h.stand = {
     skin: sk, since: performance.now(),
     update(dt, move) {
@@ -82,14 +92,14 @@ function dress(h, look) {
       const cam = G.three.camera, p = h.root.position, d = cam ? Math.hypot(p.x - cam.position.x, p.z - cam.position.z) : 0; if (cam && at !== G.time.frame) { at = G.time.frame; frustum.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); light(cam); }
       ball.center.set(p.x, p.y + 1, p.z); const vis = h.playable || frustum.intersectsSphere(ball); if (vis !== seen) sk.group.visible = seen = vis;
       if (levels && vis) sk.main.geometry=levels[h.playable||d<9?0:d<22?1:2];
-      acc += dt; if (acc < (!vis ? 0.4 : d < 13 ? 0 : d < 28 ? 0.032 : 0.09)) return; sk.update(Math.min(acc, 0.12), move); acc = 0;
+      acc += dt; if (acc < (!vis ? 0.4 : d < 13 ? 0 : d < 28 ? 0.032 : 0.09)) return; pose(Math.min(acc, 0.12), move); acc = 0;
     },
     /** The real body is on: it goes on from the pose this one had. */
     leave(to) { h.stand = null; sk.group.removeFromParent(); if (sk.dispose) sk.dispose(); for (const g of made) { g.deleteAttribute('color'); g.dispose(); } if (to) { to.t = sk.t; to.plant = sk.plant; Object.assign(to.face, sk.face); } },
   };
-  return true;
+  pose(1 / 60, 0);
+  return !!h.stand;
 }
-function copyIn(sk) { try { sk.update(1 / 60, 0); } catch (err) { console.warn('[stand]', err); } }
 const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 2.6); let at = -1;
 function light(cam) { const p = G.player && G.player.pos ? G.player.pos : cam.position; for (const b of bases.values()) if (b && b.light) b.light.update(p.x, p.y, p.z, 1 / 60); }
 

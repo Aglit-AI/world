@@ -25,11 +25,11 @@ export { buildCatHorse, cleanLook };
 const RIDE_MUL = 1.55, RIDE_JUMP = 1.15, DEEP = 1.35;      // a Cat Horse wades up to about its chest
 const damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const voices = () => m?.look.form!==buffalo && !(G.settings && G.settings.voices === false);
+const voices = () => m?.look.form!==buffalo && m?.look.form!==bike && !(G.settings && G.settings.voices === false);
 const say = (t) => { const u = G.sys.ui; if (u && u.toast) u.toast(t, 'info'); };
 
 let scene = null, playing = false, m = null, styler = null, restyler = null;
-const cat='cat_horse', buffalo='winged_buffalo';
+const cat='cat_horse', buffalo='winged_buffalo', bike='bike';
 // the Cat Horse in the world: where it is, where it is heading, and what it is doing
 const s = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, vy: 0, speed: 0, shown: false, coming: false, riding: false, air: false,
   swim: false, stillT: 0, stepT: 0, purrT: 12, stuck: 0, noRideT: 0, offer: 0, detailT: 0, odd: false, holdT: -1, hint: false };
@@ -52,7 +52,7 @@ function rebuild(look) {
 // Retain the player's original title choice and their custom Cat Horse look.
 function setupStable(){
   const w=G.world,old=w.stable,choice=mountLook(w.mount,w.companion).form||'';
-  const valid=id=>id===cat||id===buffalo||!!choice&&id===choice;
+  const valid=id=>id===cat||id===buffalo||id===bike||!!choice&&id===choice;
   const resume=old?.choice===choice&&valid(old.active);
   const active=resume?old.active:choice||cat;
   const shown=resume?old.shown===true:!!choice;
@@ -64,6 +64,7 @@ function stableInfo(){
   const entries=[{id:cat,name:G.world.mount.name,type:'Cat Horse'},{id:buffalo,name:'Winged Buffalo',type:'Winged Buffalo'}];
   if(choice)entries.push({id:choice,name:KIND[choice]?.name||HEROES[choice]?.name||'Companion',type:'Companion'});
   else if(G.sys.pet)entries.push({id:'pet_slime',name:G.sys.pet.getLook().name,type:'Slime'});
+  entries.push({id:bike,name:'Bicycle',type:'Bicycle'});
   for(const p of entries){
     p.shown=p.id==='pet_slime'?!G.sys.pet.getLook().stay:p.id===active&&shown;
     p.farm=!p.shown&&farm.includes(p.id);
@@ -79,6 +80,7 @@ function manage(id,action){
   if(!['summon','ride','dismiss','farm'].includes(action))return false;
   const stable=G.world.stable,bring=action==='summon'||action==='ride';
   if(bring&&(noRideHere()||G.player.deck)){say('Call your companion outside on dry land.');return false}
+  if(bring&&id===bike&&!canCycle()){say('Call your bicycle on dry ground.');return false}
   if(action==='ride'&&(G.combat.inCombat||G.player.seat||G.player.action||G.player.carryMul&&G.player.carryMul!==1)){
     say('Finish your current action before riding.');return false;
   }
@@ -113,6 +115,7 @@ export function setLook(look, { save = true } = {}) {
 }
 
 /** Where the rules say no Cat Horse: inside a house or a temple. */
+function canCycle() { return G.player.grounded && !G.player.deck && G.player.state !== 'swim'; }
 function noRideHere() { return !!(G.env && G.env.indoors) || insideTemple; }
 // A dismounted companion must use the same solid roof as the rider.
 function support(x,z,y) {
@@ -131,6 +134,7 @@ export function call() {
   if (!playing || !m || G.mode !== 'play' || G.uiHold || isOpen()) return false;
   if (s.riding) { dismount(); return true; }
   const p = G.player;
+  if (m.look.form === bike && !canCycle()) return false;
   if (p.deck) { say('Your companion would rather stay on land.'); return false; }                  // aboard a skiff (sea/)
   if (noRideHere()) { say('Your companion waits outside.'); return false; }
   if (G.player.carryMul && G.player.carryMul !== 1) { say('Put it down first.'); return false; }
@@ -157,8 +161,11 @@ function arrive(nearby = false) {
 function show(v) { s.shown = v; if (m) m.root.visible = v; }
 function mount() {
   const p = G.player;
+  if (m.look.form === bike && !canCycle()) { s.coming = false; return; }
+  m.rider?.(p.hum);
   s.riding = true; s.coming = false; s.offer = 0;
   p.ride = { h: m.seatY, flight: m.look.form === buffalo, gallop: !m.look.form }; p.rideMul = RIDE_MUL; p.rideJump = RIDE_JUMP;
+  if (m.look.form === bike) { p.ride.bike = true; p.rideJump = 1; }
   s.x = p.pos.x; s.z = p.pos.z; s.yaw = p.yaw;
   if (voices()) sfx.trill(s.x, s.z, { pitch: pitch() });
   emit('mount:ride', { on: true }); post.enabled = false;
@@ -166,6 +173,7 @@ function mount() {
 /** Down again. knocked: thrown off by a hit (the hero tumbles; the Cat Horse shies away). */
 export function dismount(knocked = false) {
   if (!s.riding) return;
+  m.rider?.(null);
   const p = G.player; s.riding = false; p.ride = null; p.rideMul = 1; p.rideJump = 1;
   // the Cat Horse steps forward and to the side so the hero is standing free
   const side = s.yaw + Math.PI / 2 * (knocked ? -1 : 1);
@@ -180,6 +188,9 @@ function rideFrame(dt) {
   const p = G.player, ps = p.state;
   // things you cannot do on a Cat Horse: you get down first
   if (noRideHere() || ps === 'climb' || (ps === 'glide' && m.look.form!==buffalo) || ps === 'plunge' || ps === 'dead' || p.seat || p.action || (p.carryMul && p.carryMul !== 1)) { dismount(); return; }
+  // Jumping or going over an edge leaves the bike on the ground.
+  if (p.ride.bike && !canCycle()) { dismount(); return; }
+  m.rider?.(p.hum);
   const was = s.air;
   s.vx = p.vel.x; s.vz = p.vel.z; s.vy = p.vel.y; s.x = p.pos.x; s.z = p.pos.z; s.yaw = p.yaw;
   s.swim = ps === 'swim'; s.air = !p.grounded && !s.swim;
@@ -209,7 +220,7 @@ function walkFrame(dt) {
   s.vx = damp(s.vx, fx, 3, dt); s.vz = damp(s.vz, fz, 3, dt);
   let nx = s.x + s.vx * dt, nz = s.z + s.vz * dt;
   const deep = support(nx,nz,s.y) < -DEEP;
-  if (!free(nx, nz) || (deep && !s.coming && depth(p.pos.x, p.pos.z) < DEEP)) {     // blocked, or would swim for no reason
+  if (!free(nx, nz) || (m.look.form === bike && support(nx,nz,s.y) < -0.4) || (deep && !s.coming && depth(p.pos.x, p.pos.z) < DEEP)) {     // blocked, or would swim for no reason
     s.vx *= 0.5; s.vz *= 0.5; nx = s.x; nz = s.z; if (want) s.stuck += dt;
   } else s.stuck = Math.max(0, s.stuck - dt);
   s.x = nx; s.z = nz; s.speed = Math.hypot(s.vx, s.vz);
@@ -217,9 +228,12 @@ function walkFrame(dt) {
   const surface=support(s.x,s.z,s.y);
   s.swim = surface < -DEEP;
   const gy = s.swim ? -1.05 * m.look.size : Math.max(surface, -0.4);
-  s.vy -= 30 * dt; s.y += s.vy * dt; if (s.y <= gy) { if (s.air && s.vy < -4) sfx.step(s.x, s.z, { hard: 0.8 }); s.y = gy; s.vy = 0; s.air = false; } else s.air = s.y > gy + 0.3;
+  if (m.look.form === bike) { s.y = surface; s.vy = 0; s.air = false; }
+  else {
+    s.vy -= 30 * dt; s.y += s.vy * dt; if (s.y <= gy) { if (s.air && s.vy < -4) sfx.step(s.x, s.z, { hard: 0.8 }); s.y = gy; s.vy = 0; s.air = false; } else s.air = s.y > gy + 0.3;
+  }
   if (s.speed > 0.3) s.yaw = s.yaw + wrap(Math.atan2(s.vx, s.vz) - s.yaw) * (1 - Math.exp(-dt * 6));
-  else if (d < 6) s.yaw = s.yaw + wrap(Math.atan2(dx, dz) - s.yaw) * (1 - Math.exp(-dt * 1.2));   // keeps an eye on you
+  else if (d < 6 && m.look.form !== bike) s.yaw = s.yaw + wrap(Math.atan2(dx, dz) - s.yaw) * (1 - Math.exp(-dt * 1.2));   // keeps an eye on you
   if (s.coming && d < 1.8 && !G.combat.inCombat && !s.swim && !noRideHere()) mount();
 }
 function place() {
@@ -249,6 +263,7 @@ export function update(dt) {
   if (!s.riding && s.shown) walkFrame(dt);
   if (!s.shown) { post.enabled = false; return; }
   place();
+  m.ground?.(support);
   // how it moves
   const p = G.player;
   s.stillT = s.speed < 0.3 ? s.stillT + dt : 0;
@@ -259,7 +274,7 @@ export function update(dt) {
   if (lvl < 2 || s.odd) m.tick(lvl < 2 ? dt : dt * 2, st);
   m.root.visible = dc < 140;
   // sounds: paws, a purr now and then when you stand with it
-  if (s.speed > 0.6 && !s.air && !s.swim) {
+  if (m.look.form !== bike && s.speed > 0.6 && !s.air && !s.swim) {
     s.stepT -= dt * (s.speed > 7 ? 3.4 : 1.6 + s.speed * 0.45);
     if (s.stepT <= 0) { s.stepT = 1; sfx.step(s.x, s.z, { hard: s.speed > 7 ? 0.7 : 0.2, vol: s.riding ? 0.3 : 0.25 }); }
   }

@@ -18,7 +18,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { staticHandler } from '../server/static.mjs';
 import { exactOrigin } from '../server/hosted.mjs';
-import { policy, inlineHashes } from '../server/csp.mjs';
+import { policy, inlineHashes, avatarPolicy, avatarWorker } from '../server/csp.mjs';
 import { attach } from '../server/index.mjs';
 import { attach as attachLink } from '../server/link/index.mjs';
 import { createVersions } from './check/versions.mjs';
@@ -99,7 +99,7 @@ const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, r
 const emit = server.emit.bind(server);
 server.emit = (ev, req, out, ...rest) => {
   if (ev === 'request' || ev === 'checkContinue' || ev === 'checkExpectation') {
-    out.setHeader('Content-Security-Policy', req.url.split('?')[0] === '/src/berkeley/index.html' ? campusCsp : csp);
+    out.setHeader('Content-Security-Policy', avatarWorker(req.url.split('?')[0]) ? avatarPolicy : req.url.split('?')[0] === '/src/berkeley/index.html' ? campusCsp : csp);
     if (funnel(req)) { out.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' }); out.end('Not public.\n'); return true; }
   } else if ((ev === 'upgrade' || ev === 'connect') && funnel(req)) { out.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); out.destroy(); return true; }
   return emit(ev, req, out, ...rest);

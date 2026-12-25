@@ -1,6 +1,10 @@
 // Global discovery of built landmarks should work even without a geocoder.
 // These are pedestrian viewpoints. Keep the actual coordinates out of labels.
 const routes=[
+  ['Googleplex · Gradient Canopy','Google Visitor Experience',37.421690,-122.081055,37.4217445,-122.0807166,'google mountain view charleston east googleplex visitor experience'],
+  ['Anthropic · San Francisco','500 Howard Street',37.78857,-122.39625,37.78849,-122.39674,'anthropic claude foundry square iv soma san francisco'],
+  ['OpenAI · San Francisco','1515 Third Street',37.768722,-122.389464,37.7691,-122.389,'openai mission bay san francisco'],
+  ['Zea & Elliot · Berkeley','Durant & Telegraph',37.867874,-122.258594,37.867835,-122.258592,'bagel street cafe asian ghetto durant food court southside'],
   ['Stanford University · Main Quad','Memorial Church',37.42749,-122.17025,37.427163,-122.17036,'stanford main quadrangle memorial church'],
   ['UCLA · Royce Hall','Royce Hall',34.072160,-118.442180,34.072483,-118.442182,'university of california los angeles dickson court'],
   ['USC · Bovard','Bovard',34.020735,-118.285000,34.020895,-118.285361,'university of southern california hahn plaza'],
@@ -8,6 +12,8 @@ const routes=[
   ['UC Berkeley · Memorial Glade','Memorial Glade',37.873015,-122.259835,37.872060,-122.257832,'university of california berkeley doe library campanile']
 ].map(([name,title,a,b,c,d,tags])=>({name,title,loc:[a,b],resume:true,view:true,
   yaw:Math.atan2((d-b)*Math.cos(a*Math.PI/180),a-c),key:fold(name+' '+tags)}));
+export {routes as authored};
+export const officePlaces=routes.slice(0,3).map(({loc,name})=>[...loc,name,'Offices']);
 export function fold(s){
   return s.normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 }

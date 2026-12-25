@@ -124,7 +124,25 @@ export function createSolids(sources) {
 export function survey(S, x, z, y, ux, uz, far, step, ground) {
   let d = 0, q = null; for (d = 0.2; d <= far; d += 0.08) { q = S.at(x + ux * d, z + uz * d, y + step); if (q) break; }
   if (!q || ((q.ridge || q.dome || q.tilt) && near(q, x, z) <= (q.tilt ? far + 0.4 : 0.35) && Math.abs(surface(q) - y) < 0.5)) return null;     // the roof one is standing on is a slope, not a wall
-  near(q, x, z); const nd = Math.hypot(x - _l.x, z - _l.z) || 1, nx = (x - _l.x) / nd, nz = (z - _l.z) / nd;
+  // Polygon footprints reject outside points without writing the scratch
+  // projection. Use the actual facade, including courtyard and passage edges.
+  const distance = near(q, x, z);
+  let nx, nz;
+  if (!Number.isFinite(distance) || distance < 1e-6) {
+    const edge = q.boundary?.(x, z);
+    if (!edge) return null;
+    const gap = Math.hypot(x - edge.x, z - edge.z);
+    if (distance > 0 && gap > 1e-6) {
+      nx = (x - edge.x) / gap; nz = (z - edge.z) / gap;
+    } else if (gap < 1e-4) {
+      nx = edge.nx; nz = edge.nz;
+    } else {
+      // A terrace riser inside the footprint has no exterior edge here.
+      nx = -ux; nz = -uz;
+    }
+  } else {
+    nx = (x - _l.x) / distance; nz = (z - _l.z) / distance;
+  }
   const w = {}, top = S.column(x + ux * (d + 0.06), z + uz * (d + 0.06), y + step, w), out = { d, into: -(nx * ux + nz * uz), nx, nz, kind: q.kind, q, top, lip: null, land: null, deep: 0, over: null };
   if (!w.q) return null;                             // only a corner is grazed
   if (!Number.isFinite(top)) return out;
@@ -134,7 +152,7 @@ export function survey(S, x, z, y, ux, uz, far, step, ground) {
   for (; out.deep < 1.6; out.deep += 0.08) if (S.floor(ex + ux * out.deep, ez + uz * out.deep, top + 0.7, 0.01) < top - 0.5) break;
   out.over = { x: ex + ux * (out.deep + 0.42), z: ez + uz * (out.deep + 0.42) };
   const lx = ex + ux * Math.min(0.34, out.deep * 0.5), lz = ez + uz * Math.min(0.34, out.deep * 0.5), ly = Math.max(S.floor(lx, lz, top + 0.9, 0.01), ground(lx, lz));
-  if (ly > -1e8 && fits(S, lx, lz, ly, ground)) out.land = { x: lx, z: lz, y: ly };
+  if (ly >= top - 0.5 && fits(S, lx, lz, ly, ground)) out.land = { x: lx, z: lz, y: ly };
   return out;
 }
 /** Part of a roof that ends a little lower than its wall touches it. */
