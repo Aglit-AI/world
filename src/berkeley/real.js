@@ -145,7 +145,7 @@ async function build(coordinates){
   const transport=transit(frame,roads,origin,ground,blocked);
   const locals=neighborhood(frame,roads,ground,origin,blocked,false,list,root);
   const tower=list.find(b=>b.name==='The Campanile (Sather Tower)');
-  const campusCast=students(ground,origin,district.slacklines,root,tower);
+  const campusCast=students(ground,origin,district.slacklines,root,tower,roads.autos);
   const wildlife=realWildlife(root,origin);
   const falcons=towerPeregrines(district.city,tower,origin);
   const parkLife=parks(root,frame,roads,ground,origin,blocked);
@@ -207,7 +207,20 @@ async function build(coordinates){
     }
     return false;
   }
+  // A missing optional detail should not block movement, networking or
+  // the first World frame. Retry a failed renderer on the next district.
+  const unavailable=new Set();
+  function detail(name,fn){
+    if(unavailable.has(name))return;
+    try{return fn()}
+    catch(err){
+      if(!unavailable.size)emit('toast',{text:'Some scenery could not load. You can keep exploring.',kind:'warn'});
+      unavailable.add(name);
+      console.warn('[World] Optional renderer paused',name,err);
+    }
+  }
   function reset(){
+    unavailable.clear();
     if(G.sys.real===api)G.env.wetness=0;
     visits.reset();parkLife.reset();wildlife.reset();residentsHere.reset();scenery.reset();transport.reset();locals.reset();roads.reset();outer.reset();api.climate.reset();landing=null;
   }
@@ -227,7 +240,11 @@ async function build(coordinates){
     else if(frame.home&&(parkLife.visit(name)||campusCast.arrive(name))){} // face the activity from its sideline
     else if(frame.home&&name==='Eucalyptus Grove')G.sys.player.teleport(origin.x-543,origin.z+65,-1.14);
     else travel(u,v,entry);
-    if(view)G.cam.pitch=-.18;
+    if(view){
+      const glade=frame.home&&Math.hypot(u-gladeStart.x,v-gladeStart.z)<2;
+      G.cam.pitch=glade?gladeStart.pitch:-.18;
+      if(glade)G.cam.yaw=G.player.yaw=gladeStart.yaw;
+    }
     remember();
     const [a,b]=toLocal();
     landing={x:a,z:b,street:!exact&&!entry&&!frame.home,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
@@ -332,7 +349,7 @@ async function build(coordinates){
     if(performance.now()>=nextSave){remember();nextSave=performance.now()+2000}
     const altitude=Math.max(0,G.player.pos.y-origin.y-ground(x,z,true));
     api.altitude=altitude;
-    api.climate.follow(x,z);
+    detail("weather",()=>api.climate.follow(x,z));
     api.sky=sky(x,z);
     roads.traffic.paused=G.mode!=='play';
     outer.follow(x,z);roads.follow(x,z,outer.revision,altitude);
@@ -345,12 +362,12 @@ async function build(coordinates){
         emit('world:viewpoint',{id:'tower_watch'});
     }
     if(altitude<55){
-      scenery.follow(x,z,outer.revision);
+      detail("scenery",()=>scenery.follow(x,z,outer.revision));
       wildlife.begin();
-      locals.follow(x,z);
-      const nearbyWildlife=district.wildlife(x,z,G.time.now)||locals.animal;
+      detail("local wildlife",()=>locals.follow(x,z));
+      const nearbyWildlife=detail("campus wildlife",()=>district.wildlife(x,z,G.time.now))||locals.animal;
       wildlife.end();
-      const animal=pets(x,z,G.time.now,frame.home)||nearbyWildlife;
+      const animal=detail("companions",()=>pets(x,z,G.time.now,frame.home))||nearbyWildlife;
       api.animal=animal?animalTag:null;
       if(animal) {
         animalTag.name=animal.name||'Fox squirrel';
@@ -371,11 +388,13 @@ async function build(coordinates){
       }
     }else{api.animal=api.tree=null}
     // Flying wildlife remains active above the ground fauna cutoff, including on the observation deck.
-    api.animal=falcons(x,G.player.pos.y-origin.y,z,G.time.now,frame.home?api.sky.night:1)||api.animal;
+    api.animal=detail("peregrines",()=>falcons(x,G.player.pos.y-origin.y,z,G.time.now,frame.home?api.sky.night:1))||api.animal;
     transport.follow(x,z);
     if(transport.riding||G.player.seat?.bench)landing=null;
     if(altitude<75){
-      residentsHere.follow(x,z);parkLife.follow(x,z);campusCast.follow(x,z);
+      detail("residents",()=>residentsHere.follow(x,z));
+      detail("parks",()=>parkLife.follow(x,z));
+      detail("students",()=>campusCast.follow(x,z));
       if(G.mode==='play')visits.follow(x,z);
     }
     if(landing){

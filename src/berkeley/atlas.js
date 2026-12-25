@@ -1,10 +1,23 @@
-import {fold,landmarks,worldwide} from './search.js';
+import {fold,landmarks,worldwide,authored} from './search.js';
 import {coveragePanel} from './coverage.js';
 import {region as localityRegion} from '../analytics/cities.js';
 import {detailedAreas} from './detailedAreas.js';
+import {popularAreas,officePlaces,popularSights} from './popularAreas.js';
 import {projection,gladeStart} from './projection.js';
 import {account} from '../account.js';
 // Only visible map tiles are requested. Address lookup is explicit, never per keystroke.
+// Lead with playable campus entrances. Search, Popular and the camera
+// all use the same authored position, even on a cold offline map.
+const highlights=['UC Berkeley · Memorial Glade','Stanford · Main Quad','UCLA · Royce Hall','USC · Bovard','UC Davis · Water Tower',
+  'New York · Times Square',...popularSights.slice(0,2).map(p=>p[2]),...officePlaces.map(p=>p[2]),
+  ...popularSights.slice(2,7).map(p=>p[2]),'Tokyo','Paris','San Francisco · Golden Gate Park',
+  'London','Sydney Opera House','Rio de Janeiro · Corcovado','Cairo · Pyramids of Giza'];
+const destinations=popularAreas.map(([lat,lon,name,category])=>{
+  const entrance=authored.find(p=>Math.abs(p.loc[0]-lat)+Math.abs(p.loc[1]-lon)<.0001);
+  category ||= /UC Berkeley|Stanford|University|UCLA|UC Davis|USC/.test(name)?'Campuses':'Cities';
+  const key=fold(name),rank=highlights.indexOf(name);
+  return {...entrance,name,loc:[lat,lon],category,key,rank:rank<0?Infinity:rank};
+}).sort((a,b)=>a.rank-b.rank||a.key.localeCompare(b.key));
 const rad=Math.PI/180;
 function project(lat,lon){
   const a=Math.max(-85,Math.min(85,lat));
@@ -24,6 +37,11 @@ function detailLayer(svg){
     svg.append(path);
     return {rings,path,x:(left+right)/2,y:(top+bottom)/2,rx:(right-left)/2,ry:(bottom-top)/2};
   });
+  // All suggested destinations share one noninteractive SVG path under
+  // the pins. Project once and drop overlapping circles as the map zooms out.
+  const suggestions=popularAreas.map(([lat,lon])=>project(lat,lon));
+  const hints=document.createElementNS(svg.namespaceURI,'path');
+  svg.append(hints);
   return (cx,cy,scale,w,h)=>{
     const dots=[];
     for(const {rings,path,x,y,rx,ry} of areas){
@@ -43,6 +61,22 @@ function detailLayer(svg){
           (u+(a-x)*scale)+','+(v+(b-y)*scale)).join(' ')+'Z').join(''));
       }
     }
+    // At street level only the actual district outlines should remain.
+    const radius=Math.min(16,Math.round(7+Math.log2(scale/1024)*1.3));
+    let circles='';
+    if(scale<256*2**18){
+      const gap=radius*2+5;
+      const clusters=[];
+      for(const [x,y] of suggestions){
+        const u=w/2+(x-cx-Math.round(x-cx))*scale,v=h/2+(y-cy)*scale;
+        if(u < -radius || u>w+radius || v < -radius || v>h+radius)continue;
+        if(dots.some(([a,b])=>(u-a)**2+(v-b)**2<(radius+21)**2))continue;
+        if(clusters.some(([a,b])=>(u-a)**2+(v-b)**2<gap*gap))continue;
+        clusters.push([u,v]);
+        circles+='M'+Math.round(u-radius)+' '+Math.round(v)+'a'+radius+' '+radius+' 0 1 0 '+2*radius+' 0a'+radius+' '+radius+' 0 1 0 '+(-2*radius)+' 0z';
+      }
+    }
+    if(hints.getAttribute('d')!==circles)hints.setAttribute('d',circles);
   };
 }
 function coordinatePair(text){
@@ -90,10 +124,23 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     </div>
     <div class="map-side">
       <form><input type="search" aria-label="Address or place" placeholder="Search worldwide" maxlength="180"><button type="submit" class="btn gold">Search</button></form>
+      <div class="atlas-browse" role="group" aria-label="Browse destinations">
+        <button type="button" class="atlas-nearby" aria-pressed="true">Nearby</button>
+        <button type="button" class="atlas-popular" aria-label="Popular places" aria-pressed="false">Popular</button>
+        <select class="atlas-filter" aria-label="Popular place category" hidden>
+          <option value="">All places</option><option>Trails</option><option>Gardens</option>
+          <option>Sights</option><option>Cities</option><option>Campuses</option><option>Offices</option>
+        </select>
+        <div class="atlas-pages" hidden>
+          <button type="button" aria-label="Previous page">‹</button>
+          <span role="status" aria-live="polite" aria-atomic="true"></span>
+          <button type="button" aria-label="Next page">›</button>
+        </div>
+      </div>
       <div class="atlas-status" role="status"></div>
       <div class="atlas-list scroll"></div>
       <details class="atlas-coverage"><summary>Map coverage · 180 m around you</summary><div></div></details>
-      <small><a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">© Overture Maps Foundation</a> · MLIT PLATEAU (modified) · Photon · OpenFreeMap · OpenMapTiles · USGS 3DEP / The National Map · IGN France BD ORTHO · GSI Japan seamless aerial imagery (modified) · Mapzen · Weather adapted from <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) · NWS · GTFS via MobilityData</small>
+      <small><a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">© Overture Maps Foundation</a> · MLIT PLATEAU (modified) · Photon · <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0) · OpenFreeMap · OpenMapTiles · USGS 3DEP / The National Map · IGN France BD ORTHO · GSI Japan seamless aerial imagery (modified) · Mapzen · Weather adapted from <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) · NWS · GTFS via MobilityData</small>
     </div>
   </section>`;
   const $=s=>body.querySelector(s),view=$('.map-view'),tiles=$('.atlas-tiles'),pins=$('.atlas-pins'),status=$('.atlas-status'),list=$('.atlas-list'),input=$('input');
@@ -137,7 +184,10 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       label.textContent=item.d>999?(item.d/1000).toFixed(1)+' km':Math.round(item.d)+' m';
       button.append(label);
     }
-    button.onclick=()=>select(item);
+    button.onclick=e=>{
+      select(item);
+      if(!e.detail)travel.focus({preventScroll:true});
+    };
     return button;
   }
   // Map controls need a label. Leave unnamed destinations blank for the
@@ -163,12 +213,45 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     if(preview){preview.launch(travel,item);return}
     close();go(...item.loc,item.title||item.name,!!item.resume,item.yaw,item.region,item.entry,item.view);
   };
-  const resultLimit=30;
-  function results(items,title){
+  const resultLimit=30,pageSize=8;
+  const nearby=$('.atlas-nearby'),popular=$('.atlas-popular'),pages=$('.atlas-pages');
+  const [prev,next]=pages.querySelectorAll('button'),number=pages.querySelector('span');
+  const filter=$('.atlas-filter');
+  let popularOpen=true,page=0,collection=destinations,lastPage=Math.ceil(collection.length/pageSize)-1;
+  filter.onchange=()=>{
+    collection=destinations.filter(p=>!filter.value||p.category===filter.value);
+    page=0;lastPage=Math.max(0,Math.ceil(collection.length/pageSize)-1);browse(true);
+  };
+  function results(items,title,paged=false){
     selected=null;trip.hidden=true;status.textContent=title;
-    list.replaceChildren(...items.slice(0,resultLimit).map(item=>option(item)));list.scrollTop=0;
+    nearby.setAttribute('aria-pressed',String(!paged&&!input.value.trim()));
+    popular.setAttribute('aria-pressed',String(paged));
+    filter.hidden=!paged;pages.hidden=!paged;
+    if(paged){
+      prev.disabled=page===0;next.disabled=page===lastPage;
+      number.textContent=(page+1)+' / '+(lastPage+1);
+    }
+    list.replaceChildren(...items.slice(0,resultLimit).map(item=>option(item)));
+    list.scrollTop=0;$('.map-side').scrollTop=0;
     draw();
   }
+  function browse(showPopular){
+    input.value='';popularOpen=showPopular;local();
+  }
+  nearby.onclick=()=>browse(false);
+  popular.onclick=()=>browse(true);
+  function turn(delta){
+    const target=page+delta;
+    if(target<0||target>lastPage)return;
+    page=target;local();
+  }
+  prev.onclick=()=>turn(-1);next.onclick=()=>turn(1);
+  $('.map-side').addEventListener('keydown',e=>{
+    if(pages.hidden||e.target===input||!['PageUp','PageDown'].includes(e.key))return;
+    e.preventDefault();e.stopPropagation();
+    turn(e.key==='PageUp'?-1:1);
+    list.querySelector('button')?.focus({preventScroll:true});
+  });
   function draw(){
     const w=view.clientWidth,h=view.clientHeight;
     if(!w||!h)return;
@@ -229,7 +312,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     const r=view.getBoundingClientRect();return [e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2];
   }
   nav[0].onclick=()=>scale(1);nav[1].onclick=()=>scale(-1);
-  nav[2].onclick=()=>{[cx,cy]=me;zoom=16;input.value='';local()};
+  nav[2].onclick=()=>{[cx,cy]=me;zoom=16;browse(false)};
   view.onwheel=e=>{
     e.preventDefault();e.stopPropagation();
     const pixels=e.deltaY*(e.deltaMode?16:1);
@@ -281,12 +364,21 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       if(matches.length>=resultLimit)break;
       if(item.key!==key&&words.every(w=>item.key.includes(w)))matches.push(item);
     }
-    // A modeled entrance is a better arrival than the centroid of a large building.
-    return [...featured,...matches.filter(i=>i.entry),...matches.filter(i=>!i.entry)];
+    const terms=key.replace(/\bnyc\b/g,'new york').split(' ');
+    const suggestions=destinations.filter(p=>terms.every(t=>p.key.includes(t))&&
+      !featured.some(q=>Math.abs(q.loc[0]-p.loc[0])+Math.abs(q.loc[1]-p.loc[1])<.0005));
+    // Keep authored entrances and exact matches before the general suggestions.
+    return [...featured,...matches.filter(i=>i.entry||i.key===key),...suggestions,
+      ...matches.filter(i=>!i.entry&&i.key!==key)];
   }
   function local(){
     cancelSearch();
     const text=input.value.trim();
+    if(popularOpen&&!text){
+      const start=page*pageSize;
+      results(collection.slice(start,start+pageSize),'',true);
+      return;
+    }
     if(preview&&!text){
       const pos=preview.pos;
       results([near[0]],pos?.name?'Last visit':'');
@@ -295,7 +387,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       list.append(hint);
       return;
     }
-    results(text?nearbyMatches(text):waypoints,text?'Select a place or search worldwide':'Nearby waypoints');
+    results(text?nearbyMatches(text):waypoints,text?'Select a place or search worldwide':'');
     if(!text&&previous){
       const {lat,lon,yaw,name}=previous;
       const entry=option({loc:[lat,lon],name,resume:true,yaw});

@@ -13,6 +13,36 @@ import { cleanShape, sameShape } from './ids.js';
 import { KIND, KINDS } from './kinds.js';
 import { makeAvatar } from './avatar.js';
 import * as picker from './picker.js';
+import { bindLocalAvatar,localAvatar } from '../wardrobe/local.js';
+
+let localBody, bound;
+function bindPlayer(){
+  if(bound)return;
+  bound=bindLocalAvatar(async(source,signal)=>{
+    const next=source===null?null:await (await import('../wardrobe/avatar.js')).importAvatar(source,signal);
+    if(signal.aborted){next?.dispose();return}
+    if(next)scene.add(next.root);
+    const old=localBody;localBody=next;
+    old?.dispose();
+    const file=next?.localFile;
+    if(next)next.localFile=null;
+    return {file};
+  });
+}
+function personal(dt,title){
+  if(!localBody)return;
+  if(title||picker.isOpen()){localBody.root.visible=false;return}
+  try{localBody.draw(G.player,dt,veiled,mine?.root)}
+  catch(err){
+    const broken=localBody;localBody=null;
+    console.warn('[World] Local avatar animation unavailable',err);
+    localAvatar.error=true;
+    localAvatar.message='Could not animate this avatar. Using your selected character.';
+    localAvatar.dispatchEvent(new Event('change'));
+    emit('toast',{text:localAvatar.message,kind:'warn'});
+    broken.dispose();
+  }
+}
 
 const FAR = 110, FLAG_COMBAT = 4;
 let scene = null, mine = null, wish = null, waiting, playing = false, told = 'null', where = '', wait = 0, odd = 0;      // waiting: chosen on the title, undefined when not
@@ -124,13 +154,15 @@ function tell() {
 export function update(dt) {
   veiled.length = 0; const title = G.mode === 'title' || G.mode === 'boot';
   if (title && !picker.isOpen()) { if (mine) wear(null); G.player.shape = null; } else me(dt);
-  others(dt); picker.frame(dt); tell();
+  personal(dt,title);others(dt); picker.frame(dt); tell();
 }
 const kept = [];
 /** Being a creature is offered to players. While false, nothing of it is loaded into the game (main.js). */
 export const ON = true;
 export function init(ctx) {
   scene = ctx.scene; picker.init(api);
+  on('game:start',bindPlayer);
+  if(G.mode==='play'||G.mode==='dialogue')bindPlayer();
   // the hero's own `visible` still says what the game means by it; they are only left out while a picture is drawn
   scene.onBeforeRender = () => { for (const o of veiled) { kept.push(o, o.visible); o.visible = false; } flushContacts(scene); };
   scene.onAfterRender = () => { while (kept.length) { const v = kept.pop(); kept.pop().visible = v; } };

@@ -136,7 +136,7 @@ export function transit(frame,roads,origin,ground,blocked){
   let stopped=false,nextBump=0;
   function checkBumper(x,z){
     if(G.mode!=='play'||p.state!=='ground'||!p.grounded||p.deck||p.seat||p.climb?.on||G.uiHold||G.intent.jump)return;
-    if(p.ride){
+    if(p.ride&&!p.ride.bike){
       roads.autos.smack(x,p.pos.y-origin.y,z);
       return;
     }
@@ -144,6 +144,7 @@ export function transit(frame,roads,origin,ground,blocked){
     if(now<quiet||now<nextBump)return;
     const car=roads.autos.bumper(x,p.pos.y-origin.y,z);
     if(!car)return;
+    if(p.ride?.bike)G.sys.mount.dismount(true);
     // Deflect toward the closer edge, away from the oncoming wheels.
     const side=(x-car.x)*car.uz-(z-car.z)*car.ux<0?-1:1;
     if(G.sys.player.trafficBump(side*car.uz+.22*car.ux,-side*car.ux+.22*car.uz,side))nextBump=now+3400;

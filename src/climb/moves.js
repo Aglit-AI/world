@@ -47,19 +47,21 @@ export function createMover(S, ground, say = () => {}) {
     if (!v || v.into < (i.walkUp ? .37 : .5)) { push = 0; return; }
     if (i.walkUp ? v.d*v.into < i.walkUp+.2 : v.d < .62) push += dt;
     else push = 0;
-    // Real World buildings accept a sustained push, including touch movement.
+    // Streamed shells can expose their roof solid directly at a facade.
+    // Include static props in Real World, but leave moving actors alone.
+    const auto = AUTO[v.kind] || (i.walkUp && v.kind === 'thing' && Number.isFinite(v.q.lo) && Number.isFinite(v.q.top));
     if (onFeet && i.walkUp && i.hands && i.breath > 0 && !i.drop &&
-        push >= .22 && (v.kind === 'wall' || v.kind === 'rock') && Number.isFinite(v.top) && v.top - b.y > CLIMB.vault) {
+        push >= .22 && auto && Number.isFinite(v.top) && v.top - b.y > CLIMB.vault) {
       m = { k: 'wall', approach: true, limit: Infinity, t: 0, ux: -v.nx, uz: -v.nz, leap: 0, lx: 0, lz: 1 };
       push = 0;
       return;
     }
     if (onFeet) {
-      const rise = v.top - b.y; if (!AUTO[v.kind] || !v.lip || rise > CLIMB.vault || !i.hands || (pace < 3.2 && push < 0.3)) return;
+      const rise = v.top - b.y; if (!auto || !v.lip || rise > CLIMB.vault || !i.hands || (pace < 3.2 && push < 0.3)) return;
       if (v.deep <= CLIMB.thin && clearOver(v)) over(b, v, u, clamp(pace, 4.2, 9)); else if (v.land) onto(b, v, u, 0.34, Math.min(pace, 5)); return;
     }
     if (!i.hands || (!flying && (i.vy > 5 || i.vy < -17 || i.t < 0.08))) return;
-    if (flying && (!AUTO[v.kind] && v.kind !== 'plant' || i.drop || i.breath <= 0)) return;
+    if (flying && (!auto && v.kind !== 'plant' || i.drop || i.breath <= 0)) return;
     const rise = v.lip ? v.lip.y - b.y : Infinity;
     if (v.land && rise <= CLIMB.mantle) { onto(b, v, u, 0.3, Math.min(pace, v.deep < 0.7 ? 2 : 4)); return; }     // a jump lands on top, only a run goes over
     if (i.breath <= 0) return;
@@ -67,7 +69,7 @@ export function createMover(S, ground, say = () => {}) {
     // Legacy trunks have infinite collision columns. Allow a grip up to
     // branch height but never mantle onto an imaginary flat canopy.
     const trunk = v.kind === 'plant' && v.top === Infinity;
-    const faceGrab = flying && Number.isFinite(v.top) && v.top - b.y > CLIMB.air;
+    const faceGrab = (flying || (i.walkUp && auto && !i.drop)) && Number.isFinite(v.top) && v.top - b.y > CLIMB.air;
     if ((!v.lip && !trunk && !faceGrab) || (!flying && i.vy < -12)) return;
     m = { k: 'wall', limit: trunk ? ground(v.q.x, v.q.z) + Math.min(8, v.q.r * 12 || 4) : Infinity, t: 0, ux: -v.nx, uz: -v.nz, leap: 0, lx: 0, lz: 1 };
   }

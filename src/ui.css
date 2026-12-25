@@ -660,6 +660,24 @@ body.preparing-world { background: radial-gradient(ellipse at 70% 30%,#65649d,#3
 
 /* settings */
 .settings { padding-right: .5em; }
+.set-avatar { margin: .2em .2em .65em; padding: .7em .85em; background: var(--card); border: 1px solid #2a244030; border-radius: .85em; }
+.set-avatar p { margin: .35em 0 0; line-height: 1.4; }
+.avatar-heading, .avatar-controls, .avatar-link { display: flex; align-items: center; gap: .7em; }
+.avatar-heading strong { font: 700 1.04em var(--f-display); }
+.avatar-current { flex: 1; min-width: 0; color: var(--ink-soft); font-size: .9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar-controls { margin: .65em 0; flex-wrap: wrap; }
+.avatar-link { flex: 1 1 19em; min-width: 0; }
+.avatar-link input { flex: 1; min-width: 0; height: 44px; border: 1px solid #2a24405c; border-radius: .55em; padding: 0 .65em; font: 16px var(--f-body); color: var(--ink); background: white; pointer-events: auto; user-select: text; -webkit-user-select: text; }
+.set-avatar .btn { min-height: 44px; padding: .42em .85em !important; border-radius: .6em; font-size: .94em !important; }
+.set-avatar :disabled { opacity: .55; cursor: default; }
+.set-avatar [role=status] { font-size: .9em; overflow-wrap: anywhere; }
+.set-avatar [role=status]:empty { margin: 0; }
+.set-avatar .error { color: #a4392c; }
+@media (max-width: 480px) {
+  .avatar-heading { flex-wrap: wrap; gap: .2em; justify-content: space-between; }
+  .avatar-current { flex-basis: 100%; order: 1; }
+  .avatar-controls > .btn { flex: 1 1 100%; }
+}
 .set-row { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: .48em 0; border-bottom: 1.5px dotted rgba(42, 36, 64, .2); }
 .set-row label { font-weight: 700; }
 .set-ctl { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .35em; }
@@ -1339,6 +1357,16 @@ html { overscroll-behavior: none; }
 .atlas form {display:flex;gap:.3em}
 .atlas input {min-width:0;flex:1;font:16px system-ui;color:#282744;background:#fffaf0;border:1px solid #8c8166;border-radius:.7em;padding:.55em}
 .atlas-status {font-weight:700;font-size:.92em}
+.atlas-status:empty,.atlas-pages[hidden] {display:none}
+.atlas-browse {display:flex;flex-wrap:wrap;align-items:center;gap:2px;flex:none;border-bottom:1px solid #a3906c55}
+.atlas-browse button {background:none;border:0;min-height:44px;min-width:44px;color:var(--ink-soft);font:700 14px var(--f-body);cursor:pointer;touch-action:manipulation;padding:0 .45em}
+.atlas-browse button[aria-pressed=true] {color:#116c73;box-shadow:inset 0 -3px #107c88}
+.atlas-browse button:hover:not(:disabled) {background:#107c8811}
+.atlas-browse button:focus-visible,.atlas-option:focus-visible {outline:2px solid #107c88;outline-offset:-2px}
+.atlas-filter {font:600 13px var(--f-body);color:var(--ink);min-height:36px;background:transparent;border:1px solid #997f532f;border-radius:8px;cursor:pointer;max-width:100%;padding:0 4px}
+.atlas-pages {display:flex;align-items:center;margin-left:auto;color:var(--ink);font:600 12px system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
+.atlas-pages button {font:500 25px system-ui;line-height:1;color:#116c73;padding:0}
+.atlas-pages button:disabled {opacity:.32;cursor:default}
 /* Destination controls stay on the map, independent of the scrolling results. */
 .atlas-trip {position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:5;
   width:min(31em,calc(100% - 20px));display:flex;align-items:center;gap:12px;
@@ -1387,7 +1415,7 @@ html { overscroll-behavior: none; }
 }
 @media(max-width:760px) and (min-height:521px) {
   .mp-map .menu-body>.map {grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
-  .mp-map .map-side {max-height:27vh;max-height:27dvh}
+  .mp-map .map-side {max-height:40vh;max-height:min(245px,42dvh)}
   .mp-map .dream-resume {padding:4px 6px 8px}
   .mp-map .dream-resume p {display:none}
 }
@@ -1536,3 +1564,20 @@ html.tc-on #ui-root .hud-btns [data-menu="questTravel"]::after { top:calc(100% -
 @media(max-width:530px) {
   html:not(.tc-on) #ui-root .hud-btns [data-menu="questTravel"]::after { font-size:10px; padding:2px 3px; }
 }
+
+/* A portrait medallion holds the frame until the dressed figure is ready. */
+.character-reveal,.world-departure {pointer-events:none;position:fixed;display:grid;justify-items:center;align-content:center;color:#fff5d5;text-shadow:0 2px 5px #25193492;font-family:var(--f-body)}
+.character-reveal {z-index:12;left:69.5%;top:48%;transform:translate(-50%,-50%);gap:1.25rem;font-size:1.15rem;letter-spacing:.075em}
+.character-reveal[hidden]{display:none}
+.character-reveal .tp-face {width:clamp(92px,16vmin,160px);background:#19374c;display:grid;place-items:center;font-size:2.5em;box-shadow:0 0 0 4px #fff0b488,0 0 54px #fff2bbcf}
+.character-reveal>span,.world-departure>span {position:relative}
+.character-reveal>span::after {content:'';position:absolute;inset:-11px;border:1px solid #ffe8b677;border-top:2px solid #fff9dd;border-radius:50%;animation:avatar-orbit 2s linear infinite}
+@keyframes avatar-orbit {to{transform:rotate(360deg)}}
+@media (max-aspect-ratio:11/10),(max-width:849px) and (min-height:601px){.character-reveal{display:none}}
+.world-departure {inset:0;z-index:2000;background:radial-gradient(ellipse at 50% 39%,#22475c,#111b33 71%);gap:22px;transition:opacity .35s;letter-spacing:.12em}
+.world-departure img {border-radius:24%;width:clamp(72px,15vmin,134px);box-shadow:0 10px 48px #78d8ef29}
+.world-departure span{width:min(55vw,240px);height:2px;background:#b3eafa30;overflow:hidden}
+.world-departure span::after {content:'';display:block;height:100%;width:60%;background:linear-gradient(90deg,transparent,#ffeabe,transparent);animation:departure 1.6s ease-in-out infinite}
+.world-departure.arrived {opacity:0}
+@keyframes departure{from{transform:translateX(-110%)}to{transform:translateX(170%)}}
+@media(prefers-reduced-motion:reduce){.character-reveal>span::after,.world-departure span::after{animation:none}.world-departure.arrived{transition:none}}

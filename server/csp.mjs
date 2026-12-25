@@ -39,3 +39,8 @@ export function policy(root, frame = [], campus = false, publicWorld = false) {
     "frame-ancestors 'self'" + frame.map((f) => ' ' + f).join(''),
   ].join('; ');
 }
+
+// Only this isolated data worker needs arbitrary user-selected HTTPS hosts.
+// Keep the document's restricted connect-src intact.
+export const avatarPolicy = "default-src 'none'; connect-src https: http://localhost:* http://127.0.0.1:* http://[::1]:*";
+export const avatarWorker = path => /^(?:\/r\/[0-9a-f]{24})?\/src\/wardrobe\/avatar-download\.js$/.test(path);

@@ -1,6 +1,12 @@
 package ai.aglit.aglitica;
 
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.webkit.WebMessage;
+import android.webkit.WebMessagePort;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -201,6 +207,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        disconnectAlerts();
         if (Build.VERSION.SDK_INT >= 33 && backCallback != null) {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backCallback);
         }
@@ -265,11 +272,13 @@ public final class MainActivity extends Activity {
 
         @Override
         public void onPageStarted(WebView view, String url, Bitmap favicon) {
+            disconnectAlerts();
             offline.setVisibility(View.GONE);
         }
 
         @Override
         public void onPageFinished(WebView view, String url) {
+            connectAlerts(view, Uri.parse(url));
             if (!firstPageDrawn) {
                 firstPageDrawn = true;
                 getWindow().setBackgroundDrawableResource(R.color.ink);
@@ -373,6 +382,79 @@ public final class MainActivity extends Activity {
             return Base64.encodeToString(d, Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
         } catch (Exception e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    // A dedicated port goes only to the HTTPS main frame. JavascriptInterface
+    // is visible to every iframe, so it must never handle notification requests.
+    private static final int ALERT_ID = 42;
+    private static final String CHANNEL = "party-invites";
+    private WebMessagePort alerts, requesting;
+    private boolean enabled;
+    private long lastInvite = -20000;
+
+    private void disconnectAlerts() {
+        if (alerts != null) alerts.close();
+        alerts = null;
+        enabled = false;
+        getSystemService(NotificationManager.class).cancel(ALERT_ID);
+    }
+
+    private void connectAlerts(WebView view, Uri page) {
+        if (alerts != null || !isGame(page) || !"https".equals(game.getScheme())) return;
+        WebMessagePort[] ports = view.createWebMessageChannel();
+        alerts = ports[0];
+        alerts.setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
+            @Override public void onMessage(WebMessagePort port, WebMessage message) {
+                if (port != alerts) return;
+                NotificationManager manager = getSystemService(NotificationManager.class);
+                String action = message.getData();
+                if ("enable".equals(action)) {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                            != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        if (requesting != null) { port.postMessage(new WebMessage("off")); return; }
+                        requesting = port;
+                        requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, ALERT_ID);
+                    } else finishEnable();
+                } else if ("disable".equals(action) || "clear".equals(action)) {
+                    if ("disable".equals(action)) enabled = false;
+                    manager.cancel(ALERT_ID);
+                } else if ("invite".equals(action) && enabled && manager.areNotificationsEnabled()) {
+                    long now = android.os.SystemClock.elapsedRealtime();
+                    if (now - lastInvite < 20000) return;
+                    lastInvite = now;
+                    Intent open = new Intent(MainActivity.this, MainActivity.class)
+                            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    Notification invite = new Notification.Builder(MainActivity.this, CHANNEL)
+                            .setSmallIcon(android.R.drawable.ic_dialog_info)
+                            .setContentTitle("Party invitation")
+                            .setContentText("Return to the game to respond.")
+                            .setContentIntent(PendingIntent.getActivity(MainActivity.this, 0, open, PendingIntent.FLAG_IMMUTABLE))
+                            .setTimeoutAfter(20000).setAutoCancel(true).build();
+                    try { manager.notify(ALERT_ID, invite); }
+                    catch (SecurityException revoked) { enabled = false; }
+                }
+            }
+        });
+        Uri origin = new Uri.Builder().scheme("https").encodedAuthority(game.getEncodedAuthority()).build();
+        view.postWebMessage(new WebMessage("partyAlerts", new WebMessagePort[]{ports[1]}), origin);
+    }
+
+    private void finishEnable() {
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        NotificationChannel channel = new NotificationChannel(CHANNEL, "Party invitations", NotificationManager.IMPORTANCE_HIGH);
+        channel.setSound(null, null);
+        manager.createNotificationChannel(channel);
+        enabled = manager.areNotificationsEnabled()
+                && manager.getNotificationChannel(CHANNEL).getImportance() != NotificationManager.IMPORTANCE_NONE;
+        alerts.postMessage(new WebMessage(enabled ? "on" : "off"));
+    }
+
+    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        if (request == ALERT_ID) {
+            if (alerts != null && requesting == alerts) finishEnable();
+            requesting = null;
         }
     }
 }

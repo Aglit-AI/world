@@ -7,7 +7,7 @@ const ward = { label: 'Defense +18%', stats: { defPct: 0.18 } };
 const song = { label: 'Bard · Music & speed +15%', stats: swift.stats };
 const defaults = [swift, wind, might, ward];
 const perks = new Map([
-  ['winged_buffalo', wind],
+  ['winged_buffalo', wind], ['bike', swift],
   ['npc_dave', song], ['npc_cindy', swift], ['npc_ash', swift], ['ellie', swift],
   ['somfong', wind], ['shijade', wind], ['niv', wind], ['sorrel', might],
   ['enemy_zean', might], ['npc_brannoc', might], ['tock', swift], ['maren', ward],

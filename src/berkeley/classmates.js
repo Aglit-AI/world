@@ -34,17 +34,29 @@ export function classmates(student,circuit,routes){
     ['Toby',glade,143,'M',1.72,'#efb685','#783b2c','#533632','#1c529a','messy','backpack','I’m taking a breather after that last set.'],
     ['Mina',sproul,41,'F',1.78,'#d8946e','#34293c','#663b2b','#23807a','ponytail','satchel','We’re taking the long way to dance practice.'],
     ['Sebasina',south,84,'S',1.64,'#f1be9c','#322133','#744623','#ad426b','long','backpack','I’m hunting for a spot to read in the sun.'],
-    ['Sebastin',library,118,'M',1.81,'#e4aa78','#232033','#643c32','#206467','spiky','glasses','My spare pair of glasses is in a book somewhere.'],
-    ['Cynthia',gate,114,'F',1.7,'#efc5aa','#3c2530','#543323','#505a9c','bun','satchel','There’s a funny echo if you clap under the gate.'],
+    ['Sebastian',glade,56.3,'M',1.81,'#e4aa78','#232033','#643c32','#206467','spiky','glasses','Cynthia says it’s a casual ride. She’s already lapped the running club.',null,-1],
+    ['Cynthia',glade,55,'F',1.7,'#efc5aa','#3c2530','#543323','#505a9c','bun','satchel','One more lap of the Glade, then Sebastian owes me a doughnut.',null,1],
     ['Carmel',glade,10,'F',1.68,'#96583d','#27182a','#503323','#af5447','curly','satchel','I’ve got next throw if they need a fourth.'],
     ['Shiv',green,4,'M',1.83,'#83472e','#241a2c','#523022','#4c5879','messy','backpack','One lap before class. Two if the band’s out.'],
     ['Alex',sproul,130,'M',1.77,'#bd784f','#39232a','#61362a','#953f43','curly','satchel','I’m the Alex with the sketchbook. The other Alex takes photos.','sketchbook'],
     ['Alex',south,68,'M',1.72,'#e9ad82','#1c1b2b','#5a382a','#2d638b','short','backpack','I’m trying to get a photo of the band as it turns the corner.','photography']
   ];
-  for(const [name,route,delay,base,height,skin,color,eye,top,style,extra,line,key] of roster){
+  for(const [name,route,delay,base,height,skin,color,eye,top,style,extra,line,key,bike] of roster){
+    if(bike){
+      student(name,'Glade cycling club','cycle',0,0,0,top,style,[extra],[line],delay,
+        {route,base,height,skin,color,eye,bike,search:name+' · Cycling at Memorial Glade',place:'Memorial Glade, UC Berkeley'});
+      continue;
+    }
     student(name,'Berkeley student','walk',0,0,0,top,style,[extra],[line],delay,
       {route,base,height,skin,color,eye,key,search:key?name+' · '+key:name});
   }
+  // Pair on the Durant sidewalk, facing one another near Telegraph.
+  student('Zea','Southside','meet',-67.6,470.45,1.73,'#983e5d','bun',['satchel'],
+    ['Elliot says we can split one bagel. He means two halves each.'],0,
+    {base:'F',search:'Zea · Bagel Street Cafe',place:'Durant & Telegraph'});
+  student('Elliot','Southside','meet',-66,470.2,-1.41,'#285f72','messy',['backpack'],
+    ['Bagel Street Café first. Then a lap of the food court on Durant, just in case.'],0,
+    {base:'M',search:'Elliot · Bagel Street Cafe',place:'Durant & Telegraph'});
   const soda=[
     ['Mike',-82.2,-365.8,1.18,'#355188','#f0bb90','messy','We fixed the bug. Now we’re trying to figure out why.'],
     ['Fliex',-80.1,-365.3,-1.42,'#486a51','#dca277','short','Mike owes me a coffee for every missing bracket.'],

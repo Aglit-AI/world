@@ -6,6 +6,7 @@ import {sproulFair} from './sproulFair.js';
 import {NPCS,DIALOGUES} from '../data.js';
 import {dressStudent} from './studentLooks.js';
 import {prepareActivity} from './studentMotion.js';
+import {campusCyclist} from './campusCyclist.js';
 
 // The routes follow surveyed walks. Round the turns and cache arc-length
 // samples so a wide corner takes longer to run than a narrow one.
@@ -19,7 +20,7 @@ function circuit(path){
     out.yaw=Math.atan2(next.x-prev.x,next.z-prev.z);
   };
 }
-export function students(ground,origin,slacklines,root,tower){
+export function students(ground,origin,slacklines,root,tower,autos){
   const band=circuit([[6.4,8.2],[12.6,6.4],[9.8,-2.7],[6.9,-12.3],[-2.8,-9.4],[-12,-6.7],[-9.2,2.4],[-6.3,12],[-.4,10.3]]);
   const doe=circuit([[-112,-63],[-128,-65.5],[-159,-56.6],[-190.8,-47.2],[-203,-43],[-205.7,-13],[-209.6,-.2],[-200,29],[-188,36],[-183,56],[-113,35.8],[-91,29],[-101,10],[-112,-46]]);
   const south=circuit([[-44,14],[-22,10],[-15,32],[-7,38],[10,48],[7,37],[3,23],[0,10],[7,8],[10,20],[15,41],[11,49],[-14,75],[-21,73],[-34,35]]);
@@ -31,9 +32,15 @@ export function students(ground,origin,slacklines,root,tower){
   // A shared clock keeps the band in formation when a musician pauses.
   function clock(){
     const ids=new Set();
-    let pausedAt=null,elapsed=0;
-    return {ids,get stopped(){return pausedAt!==null},read(){
-      const now=G.time.playSec;
+    let pausedAt=null,elapsed=0,resumeAt=0;
+    return {ids,get stopped(){return pausedAt!==null||G.time.playSec<resumeAt},
+      hold(seconds){
+        // Deduct a planned pause once, even when the actors are out of view.
+        const now=G.time.playSec,end=Math.max(resumeAt,now+seconds);
+        elapsed+=end-Math.max(resumeAt,now);
+        resumeAt=end;
+      },read(){
+      const now=Math.max(G.time.playSec,resumeAt);
       if(G.dialogue.active&&ids.has(G.dialogue.npcId)){
         pausedAt??=now;
         return pausedAt-elapsed;
@@ -42,7 +49,7 @@ export function students(ground,origin,slacklines,root,tower){
       return now-elapsed;
     }};
   }
-  const bandClock=clock(),discClock=clock();
+  const bandClock=clock(),discClock=clock(),bikeClock=clock();
   const games=new Map();
   for(const role of Object.keys(COURTS))games.set(role,gladeGame(root,ground,role,clock()));
   const disc=new T.Mesh(new T.CylinderGeometry(.18,.19,.04,24),new T.MeshToonMaterial({color:'#ff712b'}));
@@ -111,12 +118,13 @@ export function students(ground,origin,slacklines,root,tower){
     if(look.height)model.height=look.height;
     if(look.skin)model.skin=look.skin;
     dressStudent(id,name,role,model,k,look);
-    const route=role==='walk'?(look.route||(delay<0?west:south)):role==='run'?(delay<0?glade:delay>=400?green:doe):['snare','trumpet','tuba','clarinet'].includes(role)?band:null;
+    const rider=look.bike&&campusCyclist(look,ground,autos,bikeClock);
+    const route=rider?rider.route:role==='walk'?(look.route||(delay<0?west:south)):role==='run'?(delay<0?glade:delay>=400?green:doe):['snare','trumpet','tuba','clarinet'].includes(role)?band:null;
     const lineRig=role==='balance'?slacklines[delay]:null;
-    const speed=look.deck&&delay?.64:role==='walk'?1.21+.09*(k%4):role==='run'?3.56+.13*(k%5):role==='disc'?1.19:route===band?1.52:lineRig?0.52:0;
+    const speed=rider?3.85:look.deck&&delay?.64:role==='walk'?1.21+.09*(k%4):role==='run'?3.56+.13*(k%5):role==='disc'?1.19:route===band?1.52:lineRig?0.52:0;
     const pos={x,z,yaw};
     const game=games.get(role);
-    const timeline=game?game.clock:route===band?bandClock:role==='disc'?discClock:clock();
+    const timeline=rider?bikeClock:game?game.clock:route===band?bandClock:role==='disc'?discClock:clock();
     timeline.ids.add(id);
     const track={route,speed,delay,clock:timeline};
     if(look.search){
@@ -167,18 +175,23 @@ export function students(ground,origin,slacklines,root,tower){
         if(dx*dx+dz*dz>115**2){n._it.x=n.x;n._it.z=n.z;return}
         n.y=(height??ground(pos.x,pos.z))+origin.y+(pos.lift||0);
         const talking=G.dialogue.active&&G.dialogue.npcId===id;
-        const face=talking&&!lineRig?Math.atan2(dx,dz):pos.yaw;
+        if(rider){
+          pos.floor=n.y;
+          rider.contact(n,dx,dz,pos,n.y-origin.y);
+        }
+        const face=talking&&!lineRig&&!rider?Math.atan2(dx,dz):pos.yaw;
         const turn=face-n.yaw;
         n.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,G.time.dt*14);
         n._it.x=n.x;n._it.y=n.y;n._it.z=n.z;
         if(n.humanoid){
-          n.humanoid.root.position.set(n.x,n.y,n.z);
+          n.humanoid.root.position.set(n.x,n.y+(n.humanoid.cycleLift||0),n.z);
           n.humanoid.root.rotation.y=n.yaw;
         }
       },
       animate(h,dt){
         const t=timeline.read();
         const talking=G.dialogue.active&&G.dialogue.npcId===id;
+        if(rider){rider.animate(h,dt,pos,speed*t-delay,talking);return}
         const welcome=look.host&&(t+delay)%8<1.45;
         const anim=talking?'talk':timeline.stopped||pos.browsing?'idle':welcome?'wave':role==='run'?'run':speed?'walk':'idle';
         if(h.anim!==anim)h.setAnim(anim);

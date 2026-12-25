@@ -752,7 +752,9 @@ function rebuild(){
     if(mesh.isInstancedMesh)mesh.dispose();
     else mesh.geometry.dispose();
   }
-  architecture.clear();buildings();bake(architecture);
+  architecture.clear();
+  architecture.userData.climb?.clear();
+  buildings();bake(architecture);
   gl.shadowMap.needsUpdate=true;
 }
 if(offset){
@@ -841,10 +843,12 @@ function block(parent,houses,segments,trees,sites,rails,key,cell){
        site.draw(site,ground,{box,quad,tri},store,offset);
        continue;
      }
-     const decks=monument(site.type,site.x,site.z,ground,{box,quad,tri});
-     if(offset)for(const {x,z,width,depth,top} of decks){
+     const surfaces=monument(site.type,site.x,site.z,ground,{box,quad,tri});
+     if(offset){
        const store=parent.userData.climb??=createStore();
-       store.add(climbBox(offset.x+x,offset.z+z,width/2,depth/2,0,offset.y+top-.3,offset.y+top,'roof'));
+       for(const {x,z,width,depth,lo,top,kind,material} of surfaces){
+         store.add(climbBox(offset.x+x,offset.z+z,width/2,depth/2,0,offset.y+lo,offset.y+top,kind,{material}));
+       }
      }
    }else recreation(site,{box,quad,tri,put:roofs.put,ground,inside});
  }

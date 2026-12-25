@@ -1,7 +1,7 @@
 // Warm the three campus files without evaluating the district renderer.
 const cache=new Map();
 const fetchData=async name=>{
-  const r=await fetch(new URL(name,import.meta.url));
+  const r=await fetch(new URL(name,import.meta.url),{signal:AbortSignal.timeout(30000)});
   if(!r.ok)throw Error('Could not load '+name);
   return name.endsWith('.bin')?r.arrayBuffer():r.json();
 };

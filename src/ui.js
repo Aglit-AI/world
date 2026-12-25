@@ -1983,9 +1983,55 @@ function setSetting(key, value) {
   if (key === 'touch') applyTouchMode();
   if (key === 'showFps') setShow(hud.fps, !!value);
 }
-SCREENS.settings = { render() {
+import { localAvatar, chooseLocalAvatar } from './wardrobe/local.js';
+
+function showLocalAvatar() {
+  const form = menu.body?.querySelector('.set-avatar');
+  if (!form) return;
+  const { ready, busy, canReset, name, message, error } = localAvatar;
+  form.setAttribute('aria-busy', String(busy));
+  form.querySelector('.avatar-current').textContent = name || 'Original character';
+  const status = form.querySelector('[role=status]');
+  status.textContent = ready ? message : 'Waiting for your character…';
+  status.classList.toggle('error', error);
+  for (const field of form.elements) field.disabled = !ready || busy;
+  form.querySelector('[data-avatar-reset]').disabled = !ready || busy || !canReset;
+}
+localAvatar.addEventListener('change', showLocalAvatar);
+
+function avatarSettings(host) {
+  const form = el('form', 'set-avatar',
+    '<div class="avatar-heading"><strong>' + icon('hero') + ' Custom avatar</strong>' +
+    '<span class="avatar-current" dir="auto"></span><button class="btn ghost" type="button" data-avatar-reset>Reset</button></div>' +
+    '<p>Self-contained VRM 0.x or 1.0, up to 24 MB. Only you see it.</p>' +
+    '<div class="avatar-controls"><input type="file" accept=".vrm,model/gltf-binary,application/octet-stream" hidden>' +
+    '<button type="button" class="btn gold" data-avatar-file>Choose file</button>' +
+    '<div class="avatar-link"><input type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" ' +
+    'aria-label="VRM file URL" placeholder="https://…/avatar.vrm" required><button class="btn" type="submit">Use URL</button></div></div>' +
+    '<p class="fine">Saved in this browser. Links must allow cross-origin access.</p><p role="status" aria-live="polite"></p>');
+  form.setAttribute('aria-label', 'Custom avatar');
+  const file = form.querySelector('[type=file]'), url = form.querySelector('[type=url]');
+  async function select(source) {
+    if (form.isConnected && await chooseLocalAvatar(source)) url.value = '';
+  }
+  form.querySelector('[data-avatar-file]').onclick = () => file.click();
+  form.querySelector('[data-avatar-reset]').onclick = () => select(null);
+  file.onchange = () => {
+    const source = file.files[0];
+    file.value = '';
+    if (source) select(source);
+  };
+  form.onsubmit = e => {
+    e.preventDefault();
+    select(url.value);
+  };
+  host.prepend(form);
+  showLocalAvatar();
+}
+
+function settingRows() {
   const st = G.settings;
-  let h = '<div class="settings scroll" data-scroll="set">';
+  let h = '';
   for (const s of SETTINGS) {
     const key = s[0], v = key === 'shareCities' ? cityStats.sharing() : st[key];
     h += '<div class="set-row"><label>' + s[1] + '</label><div class="set-ctl">';
@@ -1996,8 +2042,21 @@ SCREENS.settings = { render() {
   }
   h += '<div class="set-row"><label>Display</label><div class="set-ctl"><button class="seg" data-act="fullscreen">Toggle fullscreen</button></div></div>';
   if (G.sys.opening) h += '<div class="set-row"><label>Opening</label><div class="set-ctl"><button class="seg" data-act="opening">See the opening again</button></div></div>';
-  return h + '<p class="fine">Settings are kept on this device. Starseeds and every other reward are only ever earned by playing.</p></div>';
-} };
+  return h + '<p class="fine">Settings are kept on this device. Starseeds and every other reward are only ever earned by playing.</p>';
+}
+// Preserve the file picker and any unfinished link while game events refresh
+// the other settings. The title overlay has no live hero to dress.
+SCREENS.settings = {
+  custom: true,
+  build(host) {
+    const list = el('div', 'settings scroll', '<div class="set-options">' + settingRows() + '</div>');
+    host.append(list);
+    if (!menu.overlay) avatarSettings(list);
+    if (document.documentElement.dataset.offlineReady)
+      list.append(el('p','fine','Ready for offline play on this browser. New areas and multiplayer need a connection.'));
+  },
+  refresh() { menu.body.querySelector('.set-options').innerHTML = settingRows(); },
+};
 ACT.set = (arg) => {
   const i = arg.indexOf('='), key = arg.slice(0, i), raw = arg.slice(i + 1);
   const def = SETTINGS.find((s) => s[0] === key);
@@ -2438,8 +2497,33 @@ async function fullWorld(button, start, destination) {
   const label = button.textContent, fromTitle = G.mode === 'title';
   button.disabled = true; button.textContent = 'Loading…';
   try {
-    if (fromTitle) G.sys.enteringWorld = true;
-    const [real] = await Promise.all([prepareDistrict(start), G.sys.playReady]);
+    let real;
+    if (fromTitle) {
+      G.sys.enteringWorld = true;
+      const cover = document.createElement('div');
+      cover.className = 'world-departure';
+      cover.setAttribute('role','status');
+      cover.innerHTML = '<img alt=""><div>Entering the World</div><span></span>';
+      cover.firstChild.src = new URL('../assets/aglitica.png',import.meta.url).href;
+      document.body.append(cover);
+      let timeout;
+      try {
+        // Let the transition paint before building the district.
+        await new Promise(resolve => setTimeout(resolve, 36));
+        [real] = await Promise.race([
+          Promise.all([prepareDistrict(start), G.sys.playReady]),
+          new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('World entry timed out')),45000)})
+        ]);
+        const until = performance.now()+3200;
+        while (G.mode==='title' && document.querySelector('.character-reveal:not([hidden])') && performance.now()<until)
+          await new Promise(resolve => setTimeout(resolve,80));
+      } finally {
+        clearTimeout(timeout);
+        cover.classList.add('arrived');
+        setTimeout(()=>cover.remove(),400);
+      }
+    }
+    if (!fromTitle) [real] = await Promise.all([prepareDistrict(start), G.sys.playReady]);
     // Closing this map (including opening another one) cancels the trip.
     if (fromTitle ? G.mode !== 'title' : !button.isConnected || G.mode !== 'menu' || menu.id !== 'map') return;
     if (!fromTitle) closeMenu();

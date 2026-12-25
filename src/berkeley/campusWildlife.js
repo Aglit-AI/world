@@ -190,10 +190,21 @@ function movement(shader){
 }
 
 export function batch(city,name,make,limit,animate=movement){
-  let mesh,count=0;
+  let mesh,count=0,failed=false;
   function show(pose,x,y,z,w){
+    if(failed)return;
     if(!mesh){
-      const geo=make();
+      // A broken cosmetic model must never unwind entering or updating
+      // the whole district. Quarantine only this batch until disposal.
+      let geo;
+      try{
+        geo=make();
+        if(!geo?.isBufferGeometry)throw Error('Missing wildlife geometry');
+      }catch(err){
+        failed=true;
+        console.warn('[World] Skipping wildlife model',name,err);
+        return;
+      }
       geo.setAttribute('motion',new T.InstancedBufferAttribute(new Float32Array(limit*4),4).setUsage(T.DynamicDrawUsage));
       const mat=new T.MeshToonMaterial({vertexColors:true});
       mat.onBeforeCompile=animate;

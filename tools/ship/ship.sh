@@ -142,7 +142,7 @@ cdn_command() (
     local request proof digest
     request=$(node -p 'require("node:crypto").randomUUID()')
     if [ ! -e "$scratch/public.tar" ]; then
-      (cd "$scratch/cdn" && COPYFILE_DISABLE=1 tar -cf "$scratch/public.tar" index.html _headers src r)
+      (cd "$scratch/cdn" && COPYFILE_DISABLE=1 tar -cf "$scratch/public.tar" index.html _headers offline.js src r)
     fi
     digest=$(shasum -a 256 "$scratch/public.tar" | cut -d' ' -f1)
     proof="$request $1 $commit $prefix $digest"

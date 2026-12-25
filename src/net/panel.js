@@ -1,3 +1,4 @@
+import { alertControl, clearAlert, incomingInvite, resetAlerts } from './inviteAlerts.js';
 import { cleanMessage } from '../cleanMessage.js';
 import { mention } from './mention.js';
 import { controls as channelControls } from './editors.js';
@@ -343,11 +344,13 @@ function doorCard(st) {
 let members = [], offer = null, expiry, approved = null;
 const leader = () => members[0] === net.you;
 function dismissOffer() {
+  clearAlert();
   clearTimeout(expiry);
   offer?.remove();
   offer = null;
 }
 export function resetParty() {
+  resetAlerts();
   emit('world:party',{size:0});
   members = [];
   approved = null;
@@ -403,6 +406,7 @@ export function partyMessage(m) {
   root.append(offer);
   free();
   expiry = setTimeout(dismissOffer, m.ttl);
+  if (m.trip === null && m.from !== net.you) incomingInvite(m.id);
 }
 function partyControls() {
   if (!members.length) return el('p', '', 'Invite a player to start a travel party.');
@@ -444,7 +448,7 @@ function roomCard(st) {
   return [el('h2', '', net.world ? channelLabel() : 'Your room'), channels(), el('div', 'net-code', null, [el('b', '', net.world ? count + ' of ' + net.capacity + ' here' : net.room), el('span', '', (net.world ? (net.ears ? chatScope() + ' chat is on' : 'Chat is off') : (net.lock ? 'Password set' : 'No password') + (net.shut ? ' · Closed to newcomers' : '')) + ' · ' + (st === 'on' ? Math.round(net.link.rtt) + ' ms' : 'Reconnecting…'))]),
     local ? el('p', '', 'This page runs only on this computer. For friends on your network, start the server with --lan.') : null,
     G.sys.visit ? el('div', 'net-row', null, [button('Invite guests to my home', 'gold', () => { close(); G.sys.visit.open(); }, 'Players near you, by name or with a code, and people of the town')]) : null,
-    channelControls(net, heroes), partyControls(), list, net.canTalk ? el('div', 'net-row', null, [button(net.ears ? 'Turn chat off' : 'Turn on ' + chatScope() + ' chat', 'quiet', () => net.setEars(!net.ears), 'Player chat, including private channels')]) : door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy)])].filter(Boolean);
+    channelControls(net, heroes), partyControls(), alertControl(button), list, net.canTalk ? el('div', 'net-row', null, [button(net.ears ? 'Turn chat off' : 'Turn on ' + chatScope() + ' chat', 'quiet', () => net.setEars(!net.ears), 'Player chat, including private channels')]) : door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy)])].filter(Boolean);
 }
 
 // ---- talk, notes, gestures -------------------------------------------------------------------------------------------------------------
