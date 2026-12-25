@@ -70,4 +70,11 @@ export function campusRoster(student,circuit,routes){
     ['Mira','bun','F','The trick is getting low before it hits the net.'],
     ['Benji','spiky','M','We got a twenty-hit rally going before a squirrel stole the ball.']
   ]);
+  // https://visit.berkeley.edu/campus-attractions/campanile
+  add('Mina','Falcon watcher','meet',-3.25,.7,-1.6,'#286277','braid',['satchel'],
+    ['There! Follow the curve of that wing.', 'Peregrines nest on the Campanile. I watch from here and give them space.'],0,
+    {base:'F',key:'deck',deck:true,place:'Campanile observation deck, UC Berkeley'});
+  add('Rafi','Carillon enthusiast','meet',2.7,-2.35,.86,'#e0a142','curly',['glasses'],
+    ['I took the elevator and still had 38 stairs to climb.', 'On a clear day the Bay fills the view. I like to be down on the lawn for the noon bells.'],3,
+    {base:'M',key:'deck',deck:true,place:'Campanile observation deck, UC Berkeley'});
 }

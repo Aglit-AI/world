@@ -18,6 +18,9 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,li
     b.size>370&&height>9&&b.design!=='masonry'&&seed%5!==1);
   const lobby=b.entryEdge===b.edgeIndex;
   const nearLobby=modern&&lobby;
+  const house=lobby&&!b.lift&&!b.kind&&!modern&&!warehouse&&b.size>=55&&b.size<=350&&
+    b.height<=13&&height>2.95&&!b.outlets?.length&&l>5&&l<18&&(!b.design||b.design==='rowhouse');
+  const narrow=house&&b.design==='rowhouse';
   const stucco=!modern&&!brick&&!timber&&!warehouse&&b.size<450;
   const slate=['#364554','#394452','#433e42','#45535d'][seed%4];
   const surface=b.colour||(brick?['#aa5844','#99513f','#b3795c','#ad6550'][seed%4]:timber?['#bb855f','#877065','#b7a085'][seed%3]:
@@ -90,7 +93,16 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,li
       const cy=(high+low)/2;
       const w=entry?Math.min(step-.16,shop?1.78:1.02):shop?step-.15:
         Math.min(step-.25,step*(terrace?.89:brick?.51:warehouse?.83:stucco?.57:.69));
-      const offset=plane+.058;
+      // One street-facing bay per narrow home. Use the same pane sheet
+      // and batch as flat windows, with shallow returns, sill and mullions.
+      const bay=narrow&&cols>=2&&step>2.25&&j===(doorIndex===0?1:0)&&!entry;
+      const offset=plane+(bay?.40:.058);
+      if(bay){
+        put(t,cy,w+.31,h+.35,.40,plane+.19,trim);
+        put(t,high+.175,w+.44,.11,.55,plane+.22,slate);
+        put(t,low-.17,w+.43,.11,.55,plane+.22,trim);
+        for(const s of [-1,1])put(t+s*w*.287,cy,.064,h+.10,.085,offset+.085,trim);
+      }
       if(darkStrip&&!terrace&&!shop&&!entry){
         finish(14,t,cy,step-.03,h+.15,plane+.026,dark);
         if(panel&&j%3===0)finish(15,t+(w+step)/4,cy,(step-w)*.46,h,plane+.038,panel);
@@ -108,6 +120,19 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,li
         put(t,grade+.06,w+.56,.12,.78,.44,'#c6bcb1');
         put(t,Math.min(high+.08,grade+2.85),w+.65,.14,1.2,.62,slate);
         put(t,Math.min(high-.01,grade+2.76),w+.45,.034,.12,1.1,light);
+        // Detached homes get a small timber portico if the entrance
+        // has room. Keep posts off the walking line and out of the road.
+        if(house&&!narrow&&step>2.52&&available>=3.05&&(seed%4)!==0){
+          const cap=Math.min(high+.14,grade+2.86);
+          put(t,cap,2.32,.16,1.1,.63,trim);
+          put(t,cap+.10,2.46,.09,1.18,.65,b.tile||slate);
+          for(const side of [-1,1]){
+            const a=t+.92*side,bottom=ground(x+dx*a+nx*.98,z+dz*a+nz*.98);
+            if(cap-bottom<1.7||cap-bottom>3.6)continue;
+            put(a,(bottom+cap)/2,.125,cap-bottom,.125,.98,trim);
+            put(a,bottom+.25,.24,.55,.24,.98,slate);
+          }
+        }
         b.doors.push({x:x+dx*t,z:z+dz*t,normal:Math.atan2(nx,nz),length:w});
       }else if(terrace){
         put(t,y+.11,step,.19,1.04,.52,paper);

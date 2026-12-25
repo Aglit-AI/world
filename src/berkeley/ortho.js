@@ -177,7 +177,21 @@ export function ortho(frame,inside,changed){
         const t=Math.min(.5,Math.max(-.5,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1)));
         return Math.hypot(x-u-t*dx,z-v-t*dz)<w/2+1;
       }))continue;
-      out.push([x,z,'park']);
+      // The same ortho patch can distinguish a broad tree crown from a
+      // narrow green strip by a house. Keep the canopy in the greenest
+      // part of its cell instead of planting straight rows on an 8 m grid.
+      let green=0,dx=0,dz=0;
+      for(const [u,v] of [[-2,-2],[2,-2],[2,2],[-2,2]]){
+        const q=sample(x+u,z+v);
+        if(!q||q.l<23||q.l>148||q.g<q.r*1.045||q.g<q.b*1.09)continue;
+        green++;dx+=u;dz+=v;
+      }
+      const a=x+dx/(green+1),b=z+dz/(green+1);
+      const small=green<2;
+      // The block's normal acceptance pass also rechecks road, rail,
+      // building and burial-ground clearance at the adjusted position.
+      if(!open(a,b)||out.some(([u,v])=>(a-u)**2+(b-v)**2<16))continue;
+      out.push(small?[a,b,'garden','shrub']:[a,b,'park']);
     }
     return out;
   }

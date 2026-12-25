@@ -12,7 +12,7 @@ function plantKind(x,z,n,habitat,flora,mapped,burialGround){
   if(low||roll<(has('shrub')?.22:.09))return 'shrub';
   if(has('banana')&&accent<(garden?.64:.29))return 'banana';
   // An observation in this area doesn't confirm an individual cemetery palm.
-  if((has('palm')||has('fanPalm')||has('featherPalm'))&&roll>(grove?.76:.50)&&!burialGround?.(x,z)){
+  if(!(grove&&has('coastOak'))&&(has('palm')||has('fanPalm')||has('featherPalm'))&&roll>(grove?.76:.50)&&!burialGround?.(x,z)){
     const fan=has('fanPalm')?(!has('featherPalm')||n<.5):!has('featherPalm')&&accent>.63;
     return fan?'fanPalm':'featherPalm';
   }

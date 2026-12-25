@@ -80,9 +80,4 @@ html.tc-on #net .net-talk button { min-height: 44px; min-width: 44px; }
 html.tc-on #net.chatting .net-chat-hint { top:auto; bottom:calc(100% + .5em); font-size:12px; }
 
 #net .net-talk [hidden] { display:none; }
-#net .net-preview { display:flex; align-items:center; position:absolute; bottom:calc(100% + .6em); left:0; padding:.3em; background:#19152f; border-radius:.8em; }
-#net .net-preview img { max-width:8em; max-height:6em; border-radius:.5em; }
 #net .net-private b { color:#cdbaff; }
-#net .net-private img { display:none; }
-#net.chatting .net-private img { display:block; max-width:100%; max-height:11em; border-radius:.45em; }
-html.tc-on #net .net-preview { bottom:auto; top:calc(100% + .5em); z-index:1; }

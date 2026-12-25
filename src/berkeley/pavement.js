@@ -92,12 +92,17 @@ export function roadSurface(T,city,ground,lighting){
   function build(tile){
     const {x,z,sources}=tile;
     const strokes=new Map(),squares=new Set(),plazas=new Map();
-    let left=size,right=0,near=size,far=0;
+    let promenade,left=size,right=0,near=size,far=0;
     for(const rows of sources.values())for(const s of rows){
       let [a,b,dx,dz,w]=s.plaza?[(s.x0+s.x1)/2,(s.z0+s.z1)/2,s.x1-s.x0,s.z1-s.z0,0]:s;
       if(s.plaza){
         if(!plazas.has(s.plaza))plazas.set(s.plaza,[]);
         plazas.get(s.plaza).push(s);
+      }else if(w===2.3&&s.road?.kind==='pedestrian'&&s.road.surface==='paved'&&!s[7]&&!s.road.ramp){
+        // Some pedestrian streets have only a centreline. Reuse the full
+        // grass clearance (2.3 m + 1.3 m) without widening ordinary footways.
+        promenade??=new Path2D();
+        promenade.moveTo(a-dx/2,b-dz/2);promenade.lineTo(a+dx/2,b+dz/2);
       }else{
         if(!strokes.has(w))strokes.set(w,[]);
         strokes.get(w).push(s);
@@ -122,6 +127,12 @@ export function roadSurface(T,city,ground,lighting){
     const widths=[...strokes.keys()].sort((a,b)=>a-b);
     // Stroke each class together so adjacent three-metre samples form a
     // single ribbon. Pave the entire junction before painting the lines.
+    const paving='#d4c3ab';
+    // Give mapped plaza surfaces and outlines priority over a centreline,
+    // then let intersecting streets carry their own asphalt and markings.
+    if(promenade){
+      ctx.lineCap='round';ctx.lineWidth=3.6;ctx.strokeStyle=paving;ctx.stroke(promenade);
+    }
     for(const [plaza,areas] of plazas){
       ctx.save();ctx.beginPath();
       for(const p of areas)ctx.rect(p.x0,p.z0,p.x1-p.x0,p.z1-p.z0);
@@ -131,7 +142,7 @@ export function roadSurface(T,city,ground,lighting){
         for(let i=1;i<ring.length;i++)ctx.lineTo(...ring[i]);
         ctx.closePath();
       }
-      ctx.fillStyle=plaza.surface==='unpaved'?'#be9468':'#d4c3ab';
+      ctx.fillStyle=plaza.surface==='unpaved'?'#be9468':paving;
       ctx.fill('evenodd');ctx.lineWidth=.36;ctx.strokeStyle='#958c89';ctx.stroke();ctx.restore();
     }
     function stroke(w,d,color,walk=false){

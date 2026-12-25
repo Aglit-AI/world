@@ -86,8 +86,9 @@ function palmShape(fan,level){
   for(let j=0;j<22;j++){
     if(level===2&&j%2||level===1&&j%4===3)continue;
     const a=2.4*j,c=Math.cos(a),s=Math.sin(a),t=j/21;
-    const reach=(fan?2.56:3.64)*(1-.76*t*t+.09*Math.sin(j*3.4));
-    const lift=3.9*t-1.59;
+    const ripple=Math.sin(j*3.4);
+    const reach=fan?2.56*(1-.76*t*t+.09*ripple):3.56*(1-.75*t*t-.42*(1-t)**5+.045*ripple);
+    const lift=fan?3.9*t-1.59:4.95*t-2.05;
     const color=j<2?'#b39252':j<7?'#658d53':j<15?'#79a95e':'#abd97b';
     const point=(d,y,w,u,v,tone)=>vertex(d*c-s*w,h+y,d*s+c*w,u,v,color,tone);
     if(fan){
@@ -105,13 +106,13 @@ function palmShape(fan,level){
         if(i&&n)quad(k-folds-2,k-folds-1,k,k-1);
       }
     }else{
-      const count=[12,7,4][level];
+      const count=[12,7,4][level],twist=.19*Math.sin(j*2.13);
       for(let i=0;i<=count;i++){
-        const u=i/count,d=reach*u,arch=-.19+lift*u+4.36*u*(1-u);
-        const width=.047+.58*Math.sin(Math.PI*u)**.71;
+        const u=i/count,d=reach*u,arch=-.19+lift*u+(5.9-3.2*t)*u*(1-u);
+        const width=.035+.66*Math.sin(Math.PI*u)**.71;
         for(let k=-1;k<=1;k++){
           const side=Math.abs(k);
-          const q=point(d+.21*side*width,arch-.42*side*width,k*width,7+496*u,400+k*106,
+          const q=point(d+.21*side*width,arch+width*(k*twist*u-.42*side),k*width,7+496*u,400+k*106,
             (.74+.36*u)*(1-.12*side));
           if(i&&k>=0)quad(q-4,q-3,q,q-1);
         }

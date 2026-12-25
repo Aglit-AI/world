@@ -17,10 +17,14 @@ export function characterize(cells,names){
   const stoneBlocks=french>=16;
   for(const [key,data] of cells){
     const [i,j]=key.split(',').map(Number);
-    let high=0,total=0;
+    let high=0,total=0,homes=0;
     for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++){
       const group=cells.get(u+','+v);
-      if(group)for(const b of group.houses){total++;if(b.height>=24)high++}
+      if(group)for(const b of group.houses){
+        total++;
+        if(b.height>=24)high++;
+        if(!b.kind&&!b.part&&!b.lift&&b.height<=13&&b.size>=55&&b.size<=350)homes++;
+      }
     }
     const dense=high>=6&&high>=total*.23;
     const near=(dots,r)=>dots.some(([x,z])=>(x-i*128-64)**2+(z-j*128-64)**2<r*r);
@@ -34,6 +38,20 @@ export function characterize(cells,names){
       const hall=historic||localScript&&h.kind==='place_of_worship'&&['buddhist','taoist','shinto','traditional'].includes(h.style);
       const lane=low&&localScript&&(lanes||h.rim.length>1&&h.size>240);
       const row=!localScript&&avenue&&h.height<29&&h.size<750;
+      // Avoid turning every small avenue home into a mid-rise brick facade.
+      if(row&&!japanese&&!stoneBlocks&&!dense&&homes>=12&&homes>=total*.45&&
+         !h.kind&&!h.name&&!h.part&&!h.lift&&!h.model&&!h.profile&&!h.campusArt&&
+         !h.styleInfo&&!h.design&&!h.outlets?.length&&!h.metadata?.historic&&
+         !h.metadata?.architecture&&h.rim.length===1&&h.height<=13&&h.size>=55&&h.size<=350){
+        const ring=h.rim[0];
+        let longest=0;
+        for(let n=0;n<ring.length;n++){
+          const a=ring[n],b=ring[(n+1)%ring.length];
+          longest=Math.max(longest,Math.hypot(b[0]-a[0],b[1]-a[1]));
+        }
+        if(longest>=12&&h.size/longest<=9&&!h.shape)h.design='rowhouse';
+        continue;
+      }
       if(hall||lane)h.design=hall?'hall':japanese?'timber':'court';
       else if(japanese&&low&&!h.kind&&h.size<300)h.design='compact';
       else if(stoneBlocks&&!h.kind&&h.height>=11&&h.height<30&&h.size>85)h.design='limestone';
@@ -45,6 +63,7 @@ export function characterize(cells,names){
 }
 
 const schemes={
+  rowhouse:[['#e5daca','#c2d1cd','#d9c5b9'],'#625b58','#61574f'],
   compact:[['#eee7d9','#d3d2c9','#c3b6a6'],'#465160','#62594f'],
   limestone:[['#e9dcc3','#e7d5b7','#e8dfce'],'#586477','#968574'],
   court:[['#a69e90','#c1b7a6','#938e88'],'#465267','#903e30'],

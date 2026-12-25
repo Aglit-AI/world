@@ -33,7 +33,7 @@ let world = false, ticket = '', auto = false, autoT = 0, autoWait = FIRST_WAIT, 
 const mates = new Set(), hides = new Map();
 
 let seatAt = null, sentAt = null;                              // the spot the room keeps while we are at home, and the last one we told it
-let chatAllowed = false, globalChat = false, directChat = false, canBroadcast = false, canAttach = false;
+let chatAllowed = false, globalChat = false, directChat = false, canBroadcast = false;
 const net = {
   get live() { return joined; },
   homeSeat: true,                                              // one may go home from a room: the seat waits, away, where we left (creator/index.js)
@@ -52,7 +52,6 @@ const net = {
   get globalChat() { return globalChat; },
   get capacity() { return capacity; },
   get canBroadcast() { return joined && canBroadcast; },
-  get canAttach() { return joined && directChat && canAttach; },
   get canTalk() { return joined && chatAllowed; }, get hasMates() { return [...mates].some((s) => heroes.get(s)); }, get ears() { return ears; }, setEars,
   /** The hour, for everybody in the room. */
   setTime: (h) => joined && link.send({ t: 'time', h }),
@@ -211,7 +210,6 @@ function welcome(m) {
   globalChat = m.globalChat === true;
   directChat = m.directChat === true;
   canBroadcast = m.canBroadcast === true;
-  canAttach = m.canAttach === true;
   const again = joined;
   if (!again && atHome()) goHome();                          // still in the own world here, so the house closes and lets go as always
   if (!G.sys.real && !again) { own = { hours: G.time.hours, day: G.time.day }; mobs.start(); } else if (!G.sys.real) mobs.reset();
@@ -434,7 +432,7 @@ function call(d, x, z) { return link.send({ t: 'call', d, x, z }) ? d : null; }
 function muted(slot) { const f = heroes.get(slot); return !!f && mutes.get(slot) === f.name; }
 function mute(slot) { const f = heroes.get(slot); if (!f) return; if (muted(slot)) mutes.delete(slot); else { mutes.set(slot, f.name); pins = pins.filter((p) => p.slot !== slot); panel.hush(slot); } if (joined) link.send({ t: 'hush', p: slot, on: muted(slot) ? 1 : 0 }); panel.refresh(); }
 function receiveChat(m, text, where) {
-  if (!net.canTalk || !ears || !(text || m.photo)) return;
+  if (!net.canTalk || !ears || !text) return;
   text = cleanMessage(text);
   if (where === 'direct') {
     if (directChat && (m.author ? globalChat : !muted(m.p))) panel.direct(m, text);
@@ -444,11 +442,10 @@ function receiveChat(m, text, where) {
     if (globalChat && m.w === 'global') panel.remoteChat(m.author, m.n, text);
   } else if (!muted(m.p)) panel.chat(m.p, text, where);
 }
-function chat(text, photo) {
+function chat(text) {
   const m = cleanText(text, NET.CHAT_MAX), direct = mention(m);
-  if (!m || !net.canTalk || !ears || (direct ? !directChat || direct.error : !canBroadcast)) return false;
-  if (photo && (!direct || !net.canAttach)) return false;
-  return link.send({ t: 'chat', m, to: direct ? 'direct' : globalChat ? 'global' : 'near', photo });
+  if (!m || !net.canTalk || !ears || (direct ? !directChat || direct.error || direct.guide : !canBroadcast)) return false;
+  return link.send({ t: 'chat', m, to: direct ? 'direct' : globalChat ? 'global' : 'near' });
 }
 let ears = false; // Chat is an explicit choice each session, including for private invitations.
 function syncEars() { link.send({ t: 'ears', on: ears ? 1 : 0, global: globalChat, direct: directChat }); }

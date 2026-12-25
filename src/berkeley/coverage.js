@@ -1,6 +1,55 @@
 import {buildingWays} from './footprints.js';
 import {N} from './projection.js';
 
+// Both tile decoders emit clockwise exterior rings, without a closing point.
+// Require every corner to agree after rotating the starting index. This
+// bounds the entire outline, including recesses in attached houses. Skip
+// simplified, multipart and courtyard buildings rather than guessing.
+function sameOutline(h,q){
+  const a=h.rim[0],b=q.rim[0];
+  if(a.length!==b.length||Math.abs(q.size-h.size)>h.size*.12||
+     (h.x-q.x)**2+(h.z-q.z)**2>1)return false;
+  const tolerance=Math.min(1,h.size*.0064);
+  outer: for(let start=0;start<b.length;start++){
+    for(let i=0;i<a.length;i++){
+      const p=a[i],v=b[(start+i)%b.length];
+      if((p[0]-v[0])**2+(p[1]-v[1])**2>tolerance)continue outer;
+    }
+    return true;
+  }
+  return false;
+}
+
+const finishes=[['colour','building:material'],['tile','roofMaterial']];
+function fillGaps(h,q){
+  const changes={};
+  const levels=h.levels||q.levels;
+  const missingHeight=h.unknown&&!h.measured;
+  // Even a perfect outline can represent two different years of a building.
+  // Keep its existing vertical dimensions if either record contradicts them.
+  if((!h.levels||!q.levels||h.levels===q.levels)&&
+     (!levels||(missingHeight?q.height:h.height)>=levels*2.1)){
+    if(missingHeight&&(!q.unknown||!h.levels&&q.levels)){
+      changes.height=q.height;changes.unknown=q.unknown;changes.estimate=null;
+    }
+    if(!h.levels&&q.levels){changes.levels=q.levels;changes.estimate=null}
+  }
+  if(!h.shape&&q.shape&&!(q.shape==='flat'&&h.roofHeight>0))changes.shape=q.shape;
+  const shape=h.shape||changes.shape,rise=changes.height??h.height;
+  if(changes.shape||changes.height)changes.pitched=shape?shape!=='flat':rise<16;
+  if(!Number.isFinite(h.roofHeight)&&q.roofHeight>0&&q.roofHeight<=rise-2.5&&
+     shape!=='flat'&&(!q.shape||shape===q.shape))changes.roofHeight=q.roofHeight;
+  for(const [field,key] of finishes){
+    if(h.metadata?.[key])continue;
+    if(!h[field]&&q[field])changes[field]=q[field];
+    if(q.metadata?.[key]){
+      changes.metadata??={...h.metadata};
+      changes.metadata[key]=q.metadata[key];
+    }
+  }
+  return Object.keys(changes).length?{...h,...changes,overtureDetail:true}:h;
+}
+
 // Keep only the tiles touching the player's neighbourhood. Load the closest
 // one first, independently of the world renderer and of the Overpass query.
 export function supplement(frame,refresh){
@@ -38,7 +87,18 @@ export function supplement(frame,refresh){
           // No reference coverage, or an unavailable archive. Back off on
           // repeated empty results so open water never polls continuously.
           if(!prev)row.retry=performance.now()+60000;
-        }else row.ways=data;
+        }else{
+          row.ways=data;
+          // Index once per downloaded tile. Dropping the tile also frees its index.
+          row.index=new Map();
+          for(const h of data){
+            if(h.rim.length!==1||h.rim[0].length>64||h.size<12||
+               h.unknown&&!h.levels&&!h.shape&&!h.roofHeight&&!h.colour&&!h.tile&&!h.metadata)continue;
+            const k=Math.floor(h.x/32)+','+Math.floor(h.z/32);
+            if(!row.index.has(k))row.index.set(k,[]);
+            row.index.get(k).push(h);
+          }
+        }
         rev++;refresh();
       });
       break;
@@ -51,7 +111,26 @@ export function supplement(frame,refresh){
     }
     return ways;
   }
-  return {reset,follow,around,get busy(){return !!job},get revision(){return rev}};
+  function enrich(h){
+    if(h.source==='Overture'||h.inferred||h.lift||h.part||h.tiered||h.campusArt||h.model||
+       h.surveyHeight||h.size<12||h.rim.length!==1||h.rim[0].length>64)return h;
+    let match;
+    for(let i=Math.floor((h.x-1)/32);i<=Math.floor((h.x+1)/32);i++)
+    for(let j=Math.floor((h.z-1)/32);j<=Math.floor((h.z+1)/32);j++){
+      const k=i+','+j;
+      for(const row of tiles.values()){
+        const candidates=row.index?.get(k);
+        if(!candidates)continue;
+        for(const q of candidates){
+          if(!sameOutline(h,q))continue;
+          if(match)return h;
+          match=q;
+        }
+      }
+    }
+    return match?fillGaps(h,match):h;
+  }
+  return {reset,follow,around,enrich,get busy(){return !!job},get revision(){return rev}};
 }
 
 // A reproducible local comparison, not a percentage of the physical city.
@@ -88,6 +167,7 @@ export function coverage(x,z,blocks,details,other,inside,campus,loading){
   compare('OpenStreetMap outlines',details.ways);
   compare('Overture outlines',other.around(x,z,180));
   count('Mapped footprints',mapped.length,visible.length);
+  count('Overture details on existing footprints',mapped.filter(h=>h.overtureDetail).length,mapped.length);
   count('Mapped or surveyed heights',mapped.filter(h=>h.surveyHeight||h.measured||h.model||h.unknown===false||h.faces).length,mapped.length);
   count('Mapped architecture or roof shape',mapped.filter(h=>h.metadata?.architecture||h.shape&&!h.surveyHeight).length,mapped.length);
   count('Roof colour or material',mapped.filter(h=>h.tile&&!h.paletteTile).length,mapped.length);

@@ -2,29 +2,26 @@
 // in storage. Inspect surveys.sqlite in the server data directory locally.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleanMessage } from '../src/cleanMessage.js';
+import { screen } from './talk.mjs';
+import { needsCare } from '../src/talk/care.js';
 
-const topics = new Set(['World inaccuracy','Bug','Performance','Suggestion','Other']);
+const topics = new Set(['World inaccuracy','Lucas question','Bug','Performance','Suggestion','Other']);
 const loopback = ['127.0.0.1','localhost','[::1]'];
-const maxBody = 3100000;
+const maxBody = 32000;
 function validate(input) {
   const { place, topic, landmark, details, images } = input || {};
   if (!topics.has(topic) || typeof landmark !== 'string' || landmark.length>160 ||
       typeof details !== 'string' || !details.trim() || details.length>4000 ||
-      !Array.isArray(images) || images.length>3 || !place) return;
+      !Array.isArray(images) || images.length!==0 || !place) return;
   const { world,lat,lon,x,z } = place;
   const coords = world==='World' ? [lat,lon] : [x,z];
   if(!coords.every(Number.isFinite))return;
   if(world==='World' ? Math.abs(lat)>90 || Math.abs(lon)>180 :
     !['Home','Dream Land'].includes(world) || Math.max(Math.abs(x),Math.abs(z))>1e7)return;
-  const photos=[];
-  for(const src of images){
-    if(typeof src!=='string'||src.length>1000000||!src.startsWith('data:image/jpeg;base64,'))return;
-    const bytes=Buffer.from(src.slice(23),'base64');
-    if(bytes.length<32||bytes.readUInt16BE(0)!==0xffd8||bytes.readUInt16BE(bytes.length-2)!==0xffd9)return;
-    photos.push(bytes);
-  }
-  return [world,...coords,topic,cleanMessage(landmark.trim()),cleanMessage(details.trim()),...photos,null,null,null].slice(0,9);
+  if(needsCare(details))return;
+  const description=screen(details.trim()).text;
+  if(!description)return;
+  return [world,...coords,topic,screen(landmark.trim()).text || '',description];
 }
 
 export function surveys({data,origin,hosts=()=>[],ipOf=req=>req.socket.remoteAddress}){
@@ -82,7 +79,7 @@ export function surveys({data,origin,hosts=()=>[],ipOf=req=>req.socket.remoteAdd
       const row=validate(input);
       if(!row)return reply(400);
       if(!db)await (opening??=open().finally(()=>{opening=null;}));
-      db.prepare('INSERT INTO reports(world,lat_or_x,lon_or_z,topic,landmark,details,image1,image2,image3) VALUES(?,?,?,?,?,?,?,?,?)').run(...row);
+      db.prepare('INSERT INTO reports(world,lat_or_x,lon_or_z,topic,landmark,details) VALUES(?,?,?,?,?,?)').run(...row);
       reply(201);
     }catch{reply(503);}
     finally{active--;}

@@ -19,7 +19,7 @@ function circuit(path){
     out.yaw=Math.atan2(next.x-prev.x,next.z-prev.z);
   };
 }
-export function students(ground,origin,slacklines,root){
+export function students(ground,origin,slacklines,root,tower){
   const band=circuit([[6.4,8.2],[12.6,6.4],[9.8,-2.7],[6.9,-12.3],[-2.8,-9.4],[-12,-6.7],[-9.2,2.4],[-6.3,12],[-.4,10.3]]);
   const doe=circuit([[-112,-63],[-128,-65.5],[-159,-56.6],[-190.8,-47.2],[-203,-43],[-205.7,-13],[-209.6,-.2],[-200,29],[-188,36],[-183,56],[-113,35.8],[-91,29],[-101,10],[-112,-46]]);
   const south=circuit([[-44,14],[-22,10],[-15,32],[-7,38],[10,48],[7,37],[3,23],[0,10],[7,8],[10,20],[15,41],[11,49],[-14,75],[-21,73],[-34,35]]);
@@ -102,6 +102,7 @@ export function students(ground,origin,slacklines,root){
     searchable.push([name,x,z,true]);
   }
   function student(name,title,role,x,z,yaw,top,style,extras,line,delay=0,look={}){
+    if(look.deck&&!tower)return;
     const k=cast.length,id=studentId(name,look.key);
     const model={height:[1.69,1.76,1.64,1.8][k%4],skin:['#b1714e','#ffdebd','#815039','#efb685','#d8946e'][k%5],
       hair:{style,color:['#34293c','#783b2c','#211f2e','#d78b36'][k%4]},extras,
@@ -112,7 +113,7 @@ export function students(ground,origin,slacklines,root){
     dressStudent(id,name,role,model,k,look);
     const route=role==='walk'?(look.route||(delay<0?west:south)):role==='run'?(delay<0?glade:delay>=400?green:doe):['snare','trumpet','tuba','clarinet'].includes(role)?band:null;
     const lineRig=role==='balance'?slacklines[delay]:null;
-    const speed=role==='walk'?1.21+.09*(k%4):role==='run'?3.56+.13*(k%5):role==='disc'?1.19:route===band?1.52:lineRig?0.52:0;
+    const speed=look.deck&&delay?.64:role==='walk'?1.21+.09*(k%4):role==='run'?3.56+.13*(k%5):role==='disc'?1.19:route===band?1.52:lineRig?0.52:0;
     const pos={x,z,yaw};
     const game=games.get(role);
     const timeline=game?game.clock:route===band?bandClock:role==='disc'?discClock:clock();
@@ -143,6 +144,16 @@ export function students(ground,origin,slacklines,root){
           pos.yaw=yaw+Math.sin(t*2.7)*.39+Math.PI*2*T.MathUtils.smoothstep(t%9,7.6,8.65);
         }
         let height;
+        if(look.deck){
+          height=tower.base+61;
+          pos.yaw=yaw+.84*Math.sin((t+delay)*.43);
+          if(delay){
+            const walk=(Math.sin(t*.31)+1)*.5;
+            pos.z=z+walk*4.2;
+            pos.browsing=walk<.15||walk>.85;
+            if(!pos.browsing)pos.yaw=Math.cos(t*.31)>0?0:Math.PI;
+          }
+        }
         if(lineRig){
           const phase=t*.27+delay*2,walk=Math.sin(phase);
           const v=lineRig.bend(.5+.34*walk,.25-.09*walk*walk+.018*Math.sin(6*t));

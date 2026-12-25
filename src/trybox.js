@@ -75,7 +75,7 @@ export function init() {
     const id=key();
     if(!local.has(id)){
       let done=0;
-      try{done=Number(localStorage.getItem(id))&3}catch{}
+      try{done=Number(localStorage.getItem(id))&7}catch{}
       local.set(id,done);
     }
     return local.get(id);
@@ -90,6 +90,9 @@ export function init() {
   on('world:party',({size})=>{
     partySize=size;
     if(size>=2)finish(1,'Form a party');
+  });
+  on('dialogue:open',({npcId})=>{
+    if(npcId==='lucas_npc')finish(4,'Visit Lucas, the Creator');
   });
   on('world:discovery',()=>{
     if(partySize>=2)finish(2,'Find a new place together');
@@ -109,6 +112,21 @@ export function init() {
     const head = node('header', 'Quests'), close = node('button', 'Close');
     close.onclick = () => show(false); head.append(close); box.replaceChildren(head);
     const done=completed(), signed=account.state==='in';
+    box.append(node('h3','Your local guide'));
+    const info=node('div'), card=node('article'), controls=node('div');
+    info.append(node('strong',(done&4?'✓ ':'')+'Visit Lucas, the Creator'),
+      node('p','Talk to Lucas '+(G.sys.real?'at the Campanile in Berkeley':'on Dwamp Lane')+'. From anywhere, open chat and type @Lucas followed by your question.'),
+      node('p','Ask what to explore nearby, or say what needs fixing. The team saves the message and your in-game location.'));
+    const visit=node('button',done&4?'Visit again':'Visit Lucas'), ask=node('button','Ask here');
+    visit.onclick=()=>{
+      show(false);
+      if(G.sys.real)G.sys.real.visitLucas();
+      else if(G.sys.travel&&!G.sys.net?.inHouse())G.sys.travel.pick('at:-16.2,319');
+      else emit('toast',{text:'Return to the village to visit Lucas.',kind:'info'});
+    };
+    ask.onclick=()=>{show(false);emit('lucas:ask',{})};
+    controls.style.cssText='display:flex;gap:10px;margin-top:12px;flex-wrap:wrap';
+    controls.append(visit,ask);info.append(controls);card.append(info);box.append(card);
     box.append(node('h3','Explore together · '+(Number(signed)+Number(!!(done&1))+Number(!!(done&2)))+'/3'));
     goal('Make an account','Sign in with Google or Apple to keep your name and progress.',signed,'Sign in',()=>{
       emit('menu:open',{menu:'character'});

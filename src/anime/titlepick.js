@@ -250,7 +250,11 @@ function build() {
     const b = e.target.closest && e.target.closest('.title-btns [data-act]');
     if (!b || !visible() || !['enter','local','signin'].includes(b.dataset.act)) return;
     const p = publicProblem();
-    if (p) { e.preventDefault(); e.stopPropagation(); msg.textContent = p; input.focus({ preventScroll: true }); }
+    if (p) {
+      e.preventDefault(); e.stopPropagation(); msg.textContent = p;
+      const field = !tagInput.readOnly && tagInput.value && (/^trav$/i.test(tagInput.value) || !/^[a-zA-Z0-9_-]{1,12}$/.test(tagInput.value)) ? tagInput : input;
+      field.focus({ preventScroll: true });
+    }
   }, true);
 }
 
@@ -269,7 +273,8 @@ function guestName() {
 function publicProblem() {
   if (box?.querySelector('.channel-pick input[aria-invalid="true"]')) return 'Enter a valid secret code or choose a numbered channel.';
   if (!matches.length) return 'Clear the search to choose a character.';
-  if (!tagInput.readOnly && (!/^[a-zA-Z0-9_-]{1,12}$/.test(tagInput.value) || /^trav$/i.test(tagInput.value))) return 'Choose a tag with 1–12 letters, numbers, underscores or dashes. TRAV is for guests.';
+  if (!tagInput.readOnly && /^trav$/i.test(tagInput.value)) return '#TRAV is reserved for guests. Choose another tag.';
+  if (!tagInput.readOnly && tagInput.value && !/^[a-zA-Z0-9_-]{1,12}$/.test(tagInput.value)) return 'Use up to 12 letters, numbers, underscores or dashes for your tag.';
   const value = input.value.trim().normalize('NFKC');
   return nameProblem(value) || (/^\p{L}[\p{L}\p{M}\p{N} _.'-]{0,15}$/u.test(value) ? '' : 'Start with a letter and use up to 16 characters.');
 }
@@ -450,11 +455,13 @@ export function update(dt, cast) {
   if (S.identity !== account.name) {
     S.identity = account.name;
     tagInput.readOnly = account.state !== 'in';
-    tagInput.value = account.name.split('#')[1] || 'TRAV';
+    const savedTag = account.name.split('#')[1] || '';
+    tagInput.value = tagInput.readOnly ? 'TRAV' : /^trav$/i.test(savedTag) ? '' : savedTag;
+    tagInput.placeholder = tagInput.value;
     tagInput.title = tagInput.readOnly ? 'Guest tag locked' : 'Choose your tag';
     box.querySelector('#tp-reservation').textContent = tagInput.readOnly
       ? 'Guest tag locked · Sign in to reserve a custom name + tag.'
-      : 'Choose your tag. Entering the world reserves this name + tag.';
+      : 'Play reserves your name and tag. #TRAV is for guests only.';
   }
 }
 
@@ -471,7 +478,7 @@ export function chosen() {
   if (!S.checked) readSave();
   const id = ORDER[S.sel];
   const name = cleanName(input?.value) || guestName() || S.last?.name || (S.suggestion ??= randomName());
-  return { id: id === 'npc_felele' ? 'niv' : KIND[id] ? 'sorrel' : id, name, tag: tagInput?.value, shape: form(id), companion: S.companion, weapon: weaponChoice?.value || '', fresh: S.fresh, last: S.last?.id };
+  return { id: id === 'npc_felele' ? 'niv' : KIND[id] ? 'sorrel' : id, name, tag: tagInput?.value || account.name.split('#')[1], shape: form(id), companion: S.companion, weapon: weaponChoice?.value || '', fresh: S.fresh, last: S.last?.id };
 }
 
 G.sys.titlepick = { update, hide, chosen };

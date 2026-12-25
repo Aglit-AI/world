@@ -1,7 +1,9 @@
 // Only the regular market extras take street posts. Their usual
 // animation budget, dialogue, hit reactions and near/far limits still apply.
 import {G,hashStr} from '../core.js';
-import {DIALOGUES} from '../data.js';
+import {NPCS,DIALOGUES} from '../data.js';
+import {disposeTree} from '../toon.js';
+import {dressStudent} from './studentLooks.js';
 import {MARKET_NAMES} from '../earth/residents.js';
 import {compactGraphics} from '../quality/index.js';
 
@@ -24,7 +26,8 @@ function address(frame,site){
 export function residents(frame,roads,ground,origin,blocked,locals){
   const occupied=new Map();
   let lastX=Infinity,lastZ=Infinity,next=0,generation=-1,castSize=-1;
-  const scratch={};
+  const scratch={},hosts=campusHosts(frame,roads,ground,origin,blocked,scratch);
+  let visitors;
   function position(n,x,y,z,yaw){
     Object.assign(n,{x,y,z,yaw});
     Object.assign(n._it,{x,y,z});
@@ -87,6 +90,13 @@ export function residents(frame,roads,ground,origin,blocked,locals){
     next=now+500;
     if(generation===roads.generation&&castSize===G.npcs.length&&Math.hypot(x-lastX,z-lastZ)<14)return;
     generation=roads.generation;castSize=G.npcs.length;lastX=x;lastZ=z;
+    if(!frame.home){
+      if(visitors===undefined){
+        visitors=[];
+        import('./visitors.js').then(m=>{visitors=m.visitorGroups;generation=-1}).catch(()=>{visitors=null});
+      }
+      if(visitors)hosts.follow(visitors,x,z);
+    }
     const used=new Set();
     for(const post of occupied.values()){
       // Enter before the ordinary 90 m visibility band, retire well after
@@ -98,7 +108,9 @@ export function residents(frame,roads,ground,origin,blocked,locals){
         if(Math.abs(y-post.npc.y)>.01)position(post.npc,post.npc.x,y,post.npc.z,post.npc.yaw);
       }
     }
-    if(occupied.size>=limit)return;
+    // Reserve spots for the fixed guides within the existing resident budget.
+    const availablePosts=limit-hosts.count;
+    if(occupied.size>=availablePosts)return;
     const cells=new Map();
     roads.posts(x,z,116,site=>{
       const post=address(frame,site);
@@ -117,7 +129,7 @@ export function residents(frame,roads,ground,origin,blocked,locals){
     const options=[...cells.values()];
     for(const cell of options)cell.sort((a,b)=>b.score-a.score);
     for(const cell of options.sort((a,b)=>distance(a[0])-distance(b[0]))){
-      if(occupied.size>=limit)break;
+      if(occupied.size>=availablePosts)break;
       // A conflicting resident keeps their first post. Never substitute
       // another face for the same address when the camera turns.
       const id=roster[hashStr(cell[0].key)%roster.length];
@@ -127,9 +139,99 @@ export function residents(frame,roads,ground,origin,blocked,locals){
     }
   }
   function reset(){
+    hosts.reset();
+    if(visitors===null)visitors=undefined;
     for(const post of occupied.values())release(post);
     lastX=lastZ=Infinity;generation=-1;next=0;
     delete DIALOGUES.real_resident;
   }
   return {follow,reset};
+}
+
+// Each destination owns a small, fixed cast. The normal quest system builds
+// the figures as they enter view and handles their dialogue and speech bubbles.
+function campusHosts(frame,roads,ground,origin,blocked,scratch){
+  const cast=new Map();
+  let school;
+  function reset(){
+    if(!school)return;
+    for(const [id,def] of cast){
+      if(NPCS[id]===def)delete NPCS[id];
+      delete DIALOGUES[id];
+      const i=G.npcs.findIndex(n=>n.def===def);
+      if(i<0)continue;
+      const [n]=G.npcs.splice(i,1),it=n._it;
+      it.enabled=false;
+      if(G.focus===it)G.focus=null;
+      const j=G.interactables.indexOf(it);
+      if(j>=0)G.interactables.splice(j,1);
+      if(n.humanoid){
+        n.humanoid.releaseVillager?.();
+        n.humanoid.root.removeFromParent();
+        disposeTree(n.humanoid.root);
+      }
+    }
+    cast.clear();
+    school=null;
+  }
+  function add(p,index,cx,cz){
+    const {id,name,title,east,south,height,skin,style,color,top,extras,line,base}=p;
+    if(cast.has(id)||NPCS[id])return;
+    // Keep these posts independent of player position and random market extras.
+    // Only step aside for a wall, tree, road or creek at the exact post.
+    let x,z;
+    for(const [dx,dz] of [[0,0],[1.7,0],[-1.7,0],[0,1.7],[0,-1.7]]){
+      const a=cx+east+dx,b=cz+south+dz;
+      if(!roads.clearSite(a,b,.48)||blocked(a,b))continue;
+      if(G.sys.climb.solids.resolve(origin.x+a,origin.z+b,.48,origin.y+ground(a,b)+.25,scratch).hit)continue;
+      x=a;z=b;break;
+    }
+    if(x===undefined)return;
+    const model={height,skin,hair:{style,color},extras,outfit:{style:'jacket',top}};
+    dressStudent(id,name,'meet',model,index,{base,color});
+    const yaw=Math.atan2(cx-x,cz-z);
+    let waveUntil=0,near=false;
+    const routine={
+      move(n){
+        if(n.down)return;
+        const dx=G.player.pos.x-n.x,dz=G.player.pos.z-n.z,d2=dx*dx+dz*dz;
+        if(d2>70*70)return;
+        n._it.y=n.y=origin.y+ground(x,z);
+        if(!n.humanoid)return;
+        if(!near&&d2<49){near=true;waveUntil=G.time.playSec+1.35}
+        if(d2>144)near=false;
+        const turn=(near?Math.atan2(dx,dz):yaw)-n.yaw;
+        n.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,G.time.dt*8);
+        n.humanoid.root.position.y=n.y;
+        n.humanoid.root.rotation.y=n.yaw;
+      },
+      animate(h,dt){
+        const talking=G.dialogue.active&&G.dialogue.npcId===id;
+        const pose=talking?'talk':G.time.playSec<waveUntil?'wave':'idle';
+        if(h.anim!==pose)h.setAnim(pose);
+        h.update(dt,0);
+      }
+    };
+    const def={id,name,title,x:origin.x+x,z:origin.z+z,yaw,model,routine,services:[],
+      talk:[{when:null,dialogue:id}],barks:[line[0]],line};
+    NPCS[id]=def;
+    DIALOGUES[id]={lines:line.map(text=>[id,text])};
+    cast.set(id,def);
+  }
+  function follow(groups,x,z){
+    if(school){
+      const [cx,cz]=frame.position(school.lat,school.lon);
+      if(Math.hypot(cx-x,cz-z)>195)reset();
+      else if(cast.size===school.people.length)return;
+    }
+    if(!roads.ready)return;
+    for(const group of groups){
+      const [cx,cz]=frame.position(group.lat,group.lon);
+      if(Math.hypot(cx-x,cz-z)>128)continue;
+      school=group;
+      group.people.forEach((p,i)=>add(p,i,cx,cz));
+      break;
+    }
+  }
+  return {follow,reset,get count(){return cast.size}};
 }

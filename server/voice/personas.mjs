@@ -1,6 +1,7 @@
 // Aglit World server — personas.mjs
 // Who the characters are when a player talks to them in their own words. Everything here comes from the game's story (data.js); the
 // page never sends any of it. It sends ids (who, the step of the main story, the hero in front, the time of day) and they are looked up here.
+import { visitorGroups } from '../../src/berkeley/visitors.js';
 import { campusRoster, studentId } from '../../src/berkeley/campusRoster.js';
 import { locals } from '../../src/earth/trades.js';
 import { MARKETS, residents, FOUNDERS } from '../../src/earth/residents.js';
@@ -22,9 +23,12 @@ function resident(id, name, title, place, know, age) {
   FOLK[id] = { name, title, place, age, regional: true, persona: { home: 'near ' + place, pet: '', family: '', know } };
 }
 campusRoster((name, title, role, x, z, yaw, top, style, extras, lines, delay, look) => {
-  const place = role === 'meet' || role === 'study' ? 'Soda Hall, UC Berkeley' : 'UC Berkeley';
+  const place = look?.place || (role === 'meet' || role === 'study' ? 'Soda Hall, UC Berkeley' : 'UC Berkeley');
   resident(studentId(name, look?.key), name, title, place, lines.join(' '), 'grown');
 }, () => null, {});
+for (const {place,people} of visitorGroups) {
+  for (const {id,name,title,line} of people) resident(id,name,title,place,line.join(' '),'grown');
+}
 for (const land of Object.keys(MARKETS)) {
   const [job, trade, , story, route] = locals[land];
   for (const [i,p] of residents(land, PLACE).entries()) {
