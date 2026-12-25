@@ -8,6 +8,8 @@ import { KINDS, KIND } from '../shapes/kinds.js';
 import { cleanShape } from '../shapes/ids.js';
 import { makeAvatar } from '../shapes/avatar.js';
 import { HEROES, WORLD } from '../data.js';
+import { bodyOf } from './vrmhero.js';
+import { file } from './line/files.js';
 import { cleanName, nameProblem, NAME_MAX } from '../wardrobe/name.js';
 
 // Picker order only. Persisted forms and multiplayer use the original stable IDs.
@@ -286,6 +288,22 @@ function publicProblem() {
 }
 export function nameError(text) { msg.textContent = text; input.focus({ preventScroll: true }); }
 
+// The first picker is interactive before player.init and the title cast.
+// Warm the selected files in the same cache the rig queue uses. Leave
+// decoding and all scene changes to the queue once the renderer is ready.
+let primeTimer, primed = false;
+function primeSelection(id) {
+  clearTimeout(primeTimer);
+  if (S.cast?.length || !HEROES[id] || navigator.connection?.saveData) return;
+  function prime() {
+    if (G.mode !== 'title' || ORDER[S.sel] !== id || S.cast?.length) return;
+    primed = true;
+    Promise.all([file(bodyOf(id).file), file('moves.bin')]).catch(() => {});
+  }
+  if (!primed) prime();
+  else primeTimer = setTimeout(prime, 150); // skip intermediate choices during a scroll
+}
+
 function select(i, byPointer) {
   if (!matches.length) return;
   if (!matches.includes(i)) {
@@ -300,6 +318,7 @@ function select(i, byPointer) {
 
   if (msg) msg.textContent = '';
   const m = castOf(id);
+  primeSelection(id);
   // Only the selected hero needs a live rig. The opening loads its full cast separately.
   if (m) {
     m.h ||= G.sys.player.loadHero(id);
@@ -481,6 +500,7 @@ export function update(dt, cast) {
 }
 
 export function hide() {
+  if (primeTimer) { clearTimeout(primeTimer); primeTimer = null; }
   if (reveal) reveal.hidden = true;
   if (petDialog?.open) petDialog.close();
   if (preview) { preview.dispose(); preview = null; }

@@ -11,13 +11,62 @@ const ASSETS = new URL('../../../assets/anime/', import.meta.url).href, QUIET = 
 export const BASES = ['tock.vrm', 'maren.vrm', 'niv.vrm', 'sorrel.vrm'];
 const kept = new Map(), shared = new Map(), rest = (ms) => new Promise((q) => setTimeout(q, ms));
 
+// Only the production packer advertises compressed versions. Stream into
+// one buffer of the original length instead of retaining all chunks and
+// then allocating a second copy on phones. No external avatar URLs here.
+const sizes = JSON.parse(globalThis.document?.documentElement?.dataset?.modelBytes || '{}');
+export async function modelBytes(url, signal, progress) {
+  const size = sizes[url.slice(url.lastIndexOf('/') + 1)];
+  if (Number.isSafeInteger(size) && size > 0 && size <= 12 * 1024 * 1024 && globalThis.DecompressionStream) {
+    try {
+      const unzip = new DecompressionStream('gzip');
+      const response = await fetch(url + '.gz.bin', { signal });
+      if (!response.ok || !response.body) throw Error('Compressed model unavailable');
+      const reader = response.body.pipeThrough(unzip).getReader();
+      const bytes = new Uint8Array(size);
+      let offset = 0;
+      for (;;) {
+        progress?.();
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (value.length > size - offset) {
+          await reader.cancel();
+          throw Error('Model larger than expected');
+        }
+        bytes.set(value, offset);
+        offset += value.length;
+      }
+      if (offset !== size) throw Error('Incomplete model');
+      return bytes.buffer;
+    } catch (error) {
+      if (signal.aborted) throw error;
+      // A missing sidecar or unsupported decoder must never block Play.
+    }
+  }
+  progress?.();
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw Error('HTTP ' + response.status);
+  if (!progress || !response.body?.getReader) return response.arrayBuffer();
+  const reader = response.body.getReader(), parts = [];
+  let length = 0;
+  for (;;) {
+    progress();
+    const { value, done } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    length += value.length;
+  }
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const part of parts) { bytes.set(part, offset); offset += part.length; }
+  return bytes.buffer;
+}
+
 async function once(name) {
   const stop = new AbortController(); let t = 0; const alive = () => { clearTimeout(t); t = setTimeout(() => stop.abort(new Error('nothing arrived for ' + QUIET / 1000 + ' s')), QUIET); };
   try {
-    alive(); const r = await fetch(ASSETS + name, { signal: stop.signal }); if (!r.ok) throw new Error('HTTP ' + r.status);
-    if (!r.body || !r.body.getReader) return await r.arrayBuffer();
-    const from = r.body.getReader(), parts = []; let n = 0; for (;;) { alive(); const { done, value } = await from.read(); if (done) break; parts.push(value); n += value.length; }
-    const all = new Uint8Array(n); let at = 0; for (const p of parts) { all.set(p, at); at += p.length; } return all.buffer;
+    alive();
+    return await modelBytes(ASSETS + name, stop.signal, alive);
   } finally { clearTimeout(t); }
 }
 async function download(name) {
