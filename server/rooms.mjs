@@ -1366,7 +1366,10 @@ export class Hub {
     const profile = link.account && this.opts.profileOf?.(link.account);
     const main = profile?.main || safeName(cleanText(raw, NET.NAME_MAX)) || 'Warden';
     const taken = this.occupied(except);
-    if (link.account) {
+    // Standalone rooms may have a transport identity for chat without
+    // a saved World profile. Only a profile provider can issue reserved
+    // handles. Hosted rooms always supply one and fail closed on bad data.
+    if (link.account && this.opts.profileOf) {
       if (!profile?.tag || /^trav$/i.test(profile.tag)) return null;
       const name = main + '#' + profile.tag;
       return taken.has(foldName(name)) ? null : name;
