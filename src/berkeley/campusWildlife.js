@@ -11,6 +11,7 @@ export function sculpt(palette){
   const tangent=new T.Vector3(),across=new T.Vector3(),up=new T.Vector3();
   const rng=makeRng(177);
   function tube(bone,color,rows,n=6,vertical=false){
+    let prev,prevPole;
     for(let i=0;i<rows.length;i++){
       const [x,y,z,r,h=r]=rows[i],a=rows[Math.max(i-1,0)],b=rows[Math.min(i+1,rows.length-1)];
       tangent.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize();
@@ -19,26 +20,31 @@ export function sculpt(palette){
         across.set(upright?0:1,upright?1:0,0);
       }
       up.crossVectors(tangent,across).normalize();across.crossVectors(up,tangent);
-      const first=v.length/3;
-      for(let j=0;j<n;j++){
+      // A single tip vertex lets neighbouring faces share a smooth normal.
+      // Skip zero-area triangles at both ends of each oval and tapered tuft.
+      const first=v.length/3,pole=r===0&&h===0;
+      for(let j=0;j<(pole?1:n);j++){
         const co=Math.cos(tau*j/n),si=Math.sin(tau*j/n),w=co*r,d=si*h;
         v.push(x+across.x*w+up.x*d,y+across.y*w+up.y*d,z+across.z*w+up.z*d);
         const hex=typeof color==='function'?color(co,si,i,j):color;
         tint.set(palette?.[hex]||hex);
         tint.multiplyScalar(rng.range(.91,1.08));
         c.push(tint.r,tint.g,tint.b);joints.push(bone);
-        if(i){
-          const k=first+j,l=first+(j+1)%n;
-          index.push(k-n,l-n,k,l-n,l,k);
-        }
       }
+      if(i)for(let j=0;j<n;j++){
+        const next=(j+1)%n;
+        if(!prevPole)index.push(prev+j,prev+next,pole?first:first+j);
+        if(!pole)index.push(prevPole?prev:prev+next,first+next,first+j);
+      }
+      prev=first;prevPole=pole;
     }
   }
   function oval(bone,color,x,y,z,w,h=w,d=w,n=7){
     const rows=[];
     for(let i=0;i<=5;i++){
       const a=Math.PI*(i/5-.5);
-      rows.push([x,y,z+d*Math.sin(a),w*Math.cos(a),h*Math.cos(a)]);
+      const width=i===0||i===5?0:Math.cos(a);
+      rows.push([x,y,z+d*Math.sin(a),w*width,h*width]);
     }
     tube(bone,color,rows,n);
   }
@@ -71,14 +77,22 @@ export function foxSquirrel(palette){
   oval(0,coat,0,.141,-.039,.107,.132,.155,12);
   oval(0,coat,0,.193,.058,.091,.145,.108,10);
   oval(0,cream,0,.18,.13,.064,.095,.039);
-  oval(2,coat,0,.286,.141,.10,.099,.108,12);
+  // A single curved brow flows into a narrow muzzle. Keep the fur colours
+  // in the squirrel palette so the grey species inherit the same markings.
+  tube(2,coat,[[0,.287,.033,0],[0,.294,.064,.074,.075],
+    [0,.296,.119,.105,.098],[0,.289,.168,.104,.091],
+    [0,.277,.209,.077,.062],[0,.269,.241,.044,.033],[0,.269,.255,0]],14);
   for(const k of [-1,1]){
-    oval(2,umber,k*.057,.377,.10,.035,.068,.027);
-    oval(2,'#ebad85',k*.058,.377,.117,.021,.047,.014);
-    oval(2,cream,k*.038,.261,.221,.042,.031,.036);
-    oval(2,cream,k*.068,.304,.204,.032,.034,.023);
-    oval(10,ink,k*.072,.309,.212,.025,.029,.025,9);
-    oval(10,'#fffdf0',k*.079,.319,.232,.009);
+    tube(2,(_,y)=>y<-.4?honey:umber,[[k*.052,.338,.111,.024],
+      [k*.062,.376,.101,.036,.026],[k*.07,.415,.091,.029,.018],[k*.073,.432,.089,0]],9);
+    tube(2,'#ebad85',[[k*.058,.353,.129,.009],[k*.064,.379,.123,.024,.009],
+      [k*.07,.406,.111,.015,.007],[k*.072,.419,.105,0]],8);
+    oval(2,cream,k*.036,.257,.222,.045,.033,.037,9);
+    oval(2,cream,k*.068,.305,.204,.034,.038,.026,10);
+    oval(10,(_,h)=>h<-.45?'#7e4834':ink,k*.071,.309,.213,.027,.032,.026,11);
+    oval(10,'#fffdf0',k*.071-.005,.32,.235,.009);
+    oval(10,'#ffd898',k*.08,.297,.234,.004,.004,.004,5);
+    tube(2,umber,[[0,.26,.256,.0024],[k*.01,.249,.254,.0022],[k*.022,.25,.257,0]],5);
     for(let j=-1;j<=1;j++)tube(2,'#684737',[[k*.053,.26,.238,.0023],[k*.10,.26+j*.013,.249,.0015],[k*.152,.264+j*.025,.229,0]],4);
     oval(4,rust,k*.078,.09,-.079,.061,.079,.098,8);
     oval(4,'#844326',k*.085,.026,-.019,.039,.025,.083);
@@ -88,7 +102,8 @@ export function foxSquirrel(palette){
   }
   oval(2,ink,0,.272,.252,.023,.016,.013);
   oval(3,'#995126',0,.184,.207,.035,.037,.033);
-  oval(3,'#543826',0,.203,.208,.039,.016,.037);
+  oval(3,(_,h,i,j)=>(i+j)%2?'#543826':'#774528',0,.203,.208,.039,.016,.037,10);
+  tube(3,'#543826',[[0,.209,.21,.007],[.003,.222,.211,.005],[.011,.229,.211,0]],5);
   return finish();
 }
 
@@ -140,13 +155,19 @@ function movement(shader){
       transformed.y-=dip*.067*smoothstep(-.13,.12,position.z);
     }else if(joint==1.){
       float reach=max(position.y-.115,0.);
-      transformed.x+=swish*reach;
-      transformed.y-=reach*run*.62;
+      float curl=smoothstep(.16,.52,position.y);
+      transformed.x+=swish*reach*(.52+curl)+.026*beat*curl;
+      transformed.y-=reach*run*.62-.022*beat*curl;
       transformed.z-=reach*run*.55;
     }else if(joint==2. || joint==10.){
-      if(joint==10.) transformed.y=mix(position.y,.309,smoothstep(.218,.25,abs(swish)));
-      transformed.y-=dip*(.085+.54*(position.z-.08));
-      transformed.z+=dip*.076;
+      // Pitch around the neck as the animal bends, keeping the eyes and
+      // cheek tufts rigid. A brief blink replaces the long squint at rest.
+      if(joint==10.) transformed.y=mix(position.y,.309,.91*smoothstep(.239,.25,swish));
+      float nod=.54*dip;
+      float rise=transformed.y-.203,forward=position.z-.083;
+      float cosine=sqrt(1.-nod*nod);
+      transformed.y=.203+rise*cosine-forward*nod-.071*dip;
+      transformed.z=.083+rise*nod+forward*cosine+.041*dip;
     }else if(joint==3.){
       float paw=smoothstep(.064,.177,position.z);
       transformed.y-=dip*mix(.054,.142,paw)-max(0.,beat)*paw*.056;

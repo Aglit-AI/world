@@ -1,4 +1,5 @@
 import { cleanMessage } from '../cleanMessage.js';
+import { mention } from './mention.js';
 import { controls as channelControls } from './editors.js';
 import { channelPicker, channel, channelHash, label as channelLabel } from './choice.js';
 // =============================================================================
@@ -25,7 +26,7 @@ const PIC = {
   puzzled: ['Not sure', svg('<path fill="none" stroke-width="4" d="M10 11c0-8 13-7 12 1-1 5-6 4-6 9"/><circle cx="16" cy="27" r="1.6"/>')],
   spark: ['Ready', svg('<path d="M16 3l3 9 10 4-10 4-3 9-3-9-10-4 10-4z"/>')],
 };
-let net = null, root = null, card = null, tags = null, log = null, hud = null, talk = null, moods = null, help = null, note = null, pill = null;
+let net = null, root = null, card = null, tags = null, log = null, hud = null, actions = null, talk = null, moods = null, help = null, note = null, pill = null;
 let placeT = 0, shown = false, asked = '', said = '', saidOk = false, marksT = 0, copied = 0, listT = 0, sure = -1, sureT = 0, wasTalk = false;
 const tagOf = new Map(), pinEls = new Map(), lines = [];
 
@@ -56,22 +57,47 @@ export function init(n) {
   root = el('div'); root.id = 'net';
   tags = el('div'); log = el('div', 'net-log'); log.setAttribute('aria-live', 'polite');
   pill = button('', 'net-pill', () => open(), 'Playing together');
-  hud = el('div', 'net-hud', null, [pill, el('div', 'net-keys', null, [button('Chat (Enter)', '', openTalk, 'Text chat · Enter'), button('Emoji (V)', '', () => toggleMoods()), button('Point (H)', '', () => net.point())])]);
+  hud = el('div', 'net-hud', null, [pill]);
+  // The control legend belongs to the player's health card. Only messages
+  // and the actual world marker belong in the 3D view.
+  const shortcut = (label, key, fn) => {
+    const b = button(label, '', fn, label + ' (' + key + ')');
+    b.setAttribute('aria-keyshortcuts', key);
+    b.append(el('kbd', '', key));
+    return b;
+  };
+  actions = el('div', 'net-keys', null, [
+    shortcut('Chat', 'Enter', openTalk),
+    shortcut('Emoji', 'V', () => toggleMoods()),
+    shortcut('Point', 'H', () => net.point()),
+  ]);
+  document.querySelector('.hud-tl .hero-vitals')?.after(actions);
   const input = el('input', '', null, null, { type: 'text', maxLength: NET.CHAT_MAX, placeholder: 'Say something, Enter to send', autocomplete: 'off' }); input.setAttribute('aria-label', 'Message to the room');
   // Preserve input focus while using the chat buttons.
   const keep = (b) => { b.addEventListener('pointerdown', (e) => e.preventDefault()); return b; };
   input.enterKeyHint = 'send';
+  input.addEventListener('input', aim);
   const send = keep(button('Send', 'gold net-send', sendText));
   talk = el('div', 'net-talk', null, [input, send, keep(button('✕', 'net-close', closeTalk, 'Close chat'))], { hidden: true });
   const hint = el('small', 'net-chat-hint', '', null, { id: 'chat-hint' });
   input.setAttribute('aria-describedby', hint.id);
-  talk.append(hint);
+  const picker = el('input', '', null, null, { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true });
+  const attach = keep(button('+', 'net-photo', () => picker.click(), 'Attach an image to a private message'));
+  attach.setAttribute('aria-label', attach.title);
+  picker.addEventListener('change', () => { stagePhoto(picker.files?.[0]); picker.value = ''; });
+  talk.insertBefore(attach, send);
+  talk.append(picker, el('div', 'net-preview', null, null, { hidden: true }), hint);
+  for (const type of ['dragover', 'drop']) talk.addEventListener(type, e => {
+    if (!e.dataTransfer?.types.includes('Files')) return;
+    e.preventDefault(); e.stopPropagation();
+    if (type === 'drop') stagePhoto(e.dataTransfer.files[0]);
+  });
   talk.addEventListener('keydown', (e) => {
     e.stopPropagation();
     if (e.isComposing || e.keyCode === 229) return;
     if ((e.key === 'Enter' || e.code === 'NumpadEnter') && e.target === input) {
       e.preventDefault();
-      if (!e.repeat) input.value.trim() ? sendText() : closeTalk();
+      if (!e.repeat) input.value.trim() || photo || preparing || (net.live && !net.ears) ? sendText() : closeTalk();
     }
     else if (e.key === 'Escape') { e.preventDefault(); closeTalk(); }
   });
@@ -144,21 +170,68 @@ function chatScope() {
   if (net.globalChat) return 'Global';
   return !net.world || typeof channel() === 'string' ? 'Private room' : 'Nearby';
 }
+let photo, generation = 0, preparing = false;
+function clearPhoto() {
+  generation++; photo = undefined; preparing = false;
+  const tray = talk.querySelector('.net-preview');
+  tray.replaceChildren(); tray.hidden = true;
+}
+function previewPhoto(data) {
+  photo = data;
+  const tray = talk.querySelector('.net-preview');
+  const remove = button('×', '', () => { clearPhoto(); aim(); talk.firstChild.focus(); }, 'Remove image');
+  remove.addEventListener('pointerdown', e => e.preventDefault());
+  tray.replaceChildren(el('img', '', null, null, { alt: 'Pending image', src: 'data:image/jpeg;base64,' + data }), remove);
+  tray.hidden = false;
+}
+async function stagePhoto(file) {
+  if (!file || preparing || pending || talk.hidden) return;
+  if (!net.canAttach) return line('Sign in to send images in private messages.');
+  clearPhoto(); preparing = true; aim();
+  const id = generation;
+  try {
+    const { chatImage } = await import('./chatImage.js');
+    const data = await chatImage(file);
+    if (generation === id && net.canAttach) previewPhoto(data);
+  } catch (e) {
+    if (generation === id) line(e instanceof DOMException ? 'Could not open that image.' : e.message);
+  } finally {
+    if (generation === id) { preparing = false; aim(); talk.firstChild.focus(); }
+  }
+}
 function aim() {
   const input = talk.firstChild;
-  input.placeholder = !net.live || net.status !== 'on' ? 'Reconnecting… keep typing' : 'Message ' + chatScope();
+  const direct = mention(input.value.trim().replace(/\s+/g, ' '));
+  const live = net.live && net.status === 'on';
+  const guest = live && !net.canBroadcast;
+  input.placeholder = !live ? 'Reconnecting… keep typing' : guest || photo ? '@name message' : 'Message ' + chatScope();
   input.setAttribute('aria-label', input.placeholder);
+  talk.querySelector('.net-photo').hidden = !net.canAttach;
+  const send = talk.querySelector('.net-send');
+  send.textContent = photo || direct ? 'Private' : !net.ears && !input.value.trim() ? 'Listen' : guest ? 'Sign in' : 'Send';
   const hint = talk.lastChild;
-  if (!net.live || net.status !== 'on') hint.textContent = 'Waiting for a connection. Your draft stays here.';
-  else if (!net.ears) hint.textContent = (net.globalChat
-    ? 'Sending enables Global chat with guests and players in all public worlds.'
-    : 'Sending enables ' + chatScope() + ' chat.') + ' Keep personal details private.';
-  else hint.textContent = chatScope() + ' · Enter to send · Esc to play';
+  hint.textContent = !live ? 'Waiting for a connection. Your draft stays here.'
+    : preparing ? 'Preparing image…'
+    : direct ? direct.error || 'Private to ' + direct.name + (net.ears ? '' : ' · Sending also turns on ' + chatScope() + ' chat')
+    : photo ? 'Enter @name to send this image privately.'
+    : guest ? 'Sign in to post publicly · @name for private messages'
+    : (net.ears ? chatScope() : 'Sending enables ' + chatScope() + ' chat') + ' · @name for private messages';
 }
 let pending = null;
 function sendText() {
   const input = talk.firstChild;
+  if (preparing) return;
+  const direct = mention(input.value.trim().replace(/\s+/g, ' '));
+  if (direct?.error) return line(direct.error);
+  if (!direct && photo) return line('Enter one @name before sending an image.');
+  if (net.live && !net.ears && !input.value.trim()) { net.setEars(true); aim(); input.focus(); return; }
+  if (!direct && net.live && !net.canBroadcast) {
+    closeTalk(); emit('menu:open', { menu: 'character' });
+    document.querySelector('.char .journey')?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
   if (!input.value.trim()) { input.focus(); return; }
+  if (direct && !direct.body && !photo) return line('Add a message after their name.');
   if (!net.live || net.status !== 'on') {
     net.reconnect(); line('Reconnecting… press Enter again when connected.'); return;
   }
@@ -166,13 +239,13 @@ function sendText() {
   // First send opts in, after seeing the audience. Keep the original only
   // for server moderation so masking cannot hide a threat or contact detail.
   if (!net.ears) net.setEars(true);
-  if (!net.chat(input.value)) {
-    line(net.status === 'on' ? 'Not sent. Enter a message with visible text.' : 'Not sent. Wait for the connection to return.');
+  if (!net.chat(input.value, photo)) {
+    line(direct ? 'Private chat is unavailable. Message not sent.' : 'Not sent. Check your connection and message.');
     return;
   }
   // Keep a single draft in memory until the server echoes it or returns a refusal.
-  pending = { text: cleanMessage(input.value), timer: setTimeout(() => chatFailed('Delivery could not be confirmed.'), 8000) };
-  input.value = ''; input.focus({ preventScroll: true });
+  pending = { text: direct ? input.value : cleanMessage(input.value), photo, timer: setTimeout(() => chatFailed('Delivery could not be confirmed.'), 8000) };
+  input.value = ''; clearPhoto(); aim(); input.focus({ preventScroll: true });
 }
 function clearPending() {
   if (pending) clearTimeout(pending.timer);
@@ -182,13 +255,14 @@ export function chatFailed(reason) {
   const input = talk.firstChild;
   if (pending && !input.value) {
     input.value = pending.text;
+    if (pending.photo && net.canAttach && !talk.hidden) previewPhoto(pending.photo);
     if (!talk.hidden) aim();
     reason += ' Your draft is in chat.';
   }
   clearPending();
   line(reason);
 }
-function closeTalk() { if (talk.hidden) return; talk.hidden = true; root.classList.remove('chatting'); talk.firstChild.blur(); hold(); }
+function closeTalk() { if (talk.hidden) return; clearPhoto(); talk.hidden = true; root.classList.remove('chatting'); talk.firstChild.blur(); hold(); }
 function toggleMoods(v) { if (v === undefined && G.sys.gestures) { G.sys.gestures.toggle(); return; } const want = typeof v === 'boolean' ? v : moods.hidden; if (want === !moods.hidden) return; moods.hidden = !want || !net.live; if (!moods.hidden) free(); hold(); }
 
 // ---- the room card -----------------------------------------------------------------------------------------------------------------
@@ -217,7 +291,7 @@ async function copy() {
 let conversation = '';
 export function refresh() {
   if (!root) return;
-  hud.hidden = !net.live;
+  actions.hidden = hud.hidden = !net.live;
   const scope = net.choice === 'world' ? channelHash() : net.live ? net.room : net.choice;
   if (scope !== conversation) {
     conversation = scope;
@@ -225,6 +299,7 @@ export function refresh() {
     for (const entry of lines.splice(0)) entry.node.remove();
   }
   if (!net.live) {
+    if (photo || preparing) clearPhoto();
     resetParty();
     if (pending) chatFailed('Disconnected before delivery was confirmed.');
   }
@@ -264,6 +339,7 @@ function dismissOffer() {
   offer = null;
 }
 export function resetParty() {
+  emit('world:party',{size:0});
   members = [];
   approved = null;
   dismissOffer();
@@ -271,6 +347,7 @@ export function resetParty() {
 export function partyMessage(m) {
   if (m.members) {
     members = m.members;
+    emit('world:party',{size:members.length});
     if (!members.length) resetParty();
     refresh();
     return;
@@ -282,7 +359,8 @@ export function partyMessage(m) {
     approved = null;
     if (G.mode !== 'play' || !G.sys.travel || net.inHouse()) return line('Cannot travel right now.');
     close();
-    G.sys.travel.pick('at:' + m.go.x + ',' + m.go.z);
+    if (G.sys.real && Number.isFinite(m.go.lat+m.go.lon)) G.sys.real.partyTrip(m.go.lat,m.go.lon);
+    else if (!G.sys.real) G.sys.travel.pick('at:' + m.go.x + ',' + m.go.z);
     return;
   }
   const f = heroes.get(m.from);
@@ -292,7 +370,7 @@ export function partyMessage(m) {
   if (m.trip) {
     const { x, z } = m.trip;
     const wp = WAYPOINTS.find(w => Math.hypot(w.x - x, w.z - z) < 10);
-    const where = wp?.name || ('map point (' + Math.round(x) + ', ' + Math.round(z) + ')');
+    const where = G.sys.real ? 'the party leader’s location' : wp?.name || 'the marked spot';
     question = 'Teleport to ' + where + ' with ' + f.name + '?';
   }
   function answer(yes) {
@@ -354,7 +432,7 @@ function roomCard(st) {
     button(net.shut ? 'Let people in' : 'Let nobody in', 'quiet', () => net.door({ shut: !net.shut }), net.shut ? 'Anyone with the code may join again' : 'Players already here stay; nobody new can join'),
     button('New code', 'quiet', () => net.door({ fresh: 1 }), 'The old code stops working. Give the new one only to the people you want')]) : null;
   const count = [...heroes.all()].length + 1;
-  return [el('h2', '', net.world ? channelLabel() : 'Your room'), channels(), el('div', 'net-code', null, [el('b', '', net.world ? count + ' of ' + NET.MAX_PLAYERS + ' here' : net.room), el('span', '', (net.world ? (net.ears ? chatScope() + ' chat is on' : 'Chat is off') : (net.lock ? 'Password set' : 'No password') + (net.shut ? ' · Closed to newcomers' : '')) + ' · ' + (st === 'on' ? Math.round(net.link.rtt) + ' ms' : 'Reconnecting…'))]),
+  return [el('h2', '', net.world ? channelLabel() : 'Your room'), channels(), el('div', 'net-code', null, [el('b', '', net.world ? count + ' of ' + net.capacity + ' here' : net.room), el('span', '', (net.world ? (net.ears ? chatScope() + ' chat is on' : 'Chat is off') : (net.lock ? 'Password set' : 'No password') + (net.shut ? ' · Closed to newcomers' : '')) + ' · ' + (st === 'on' ? Math.round(net.link.rtt) + ' ms' : 'Reconnecting…'))]),
     local ? el('p', '', 'This page runs only on this computer. For friends on your network, start the server with --lan.') : null,
     G.sys.visit ? el('div', 'net-row', null, [button('Invite guests to my home', 'gold', () => { close(); G.sys.visit.open(); }, 'Players near you, by name or with a code, and people of the town')]) : null,
     channelControls(net, heroes), partyControls(), list, net.canTalk ? el('div', 'net-row', null, [button(net.ears ? 'Turn chat off' : 'Turn on ' + chatScope() + ' chat', 'quiet', () => net.setEars(!net.ears), 'Player chat, including private channels')]) : door, el('div', 'net-row', null, [button(copied > 0 ? 'Copied' : 'Copy invite link', 'gold', copy)])].filter(Boolean);
@@ -368,7 +446,7 @@ export function announceJoin(name) {
   push(row, 6);
 }
 export function line(text) { const l = lines[lines.length - 1]; if (l && l.node.textContent === text && l.t > 0) { l.t = 16; l.node.classList.remove('old'); return; } push(el('div', 'net-line', text)); }
-export function remoteChat(author, name, text) {
+function moderation(author) {
   const actions = el('span', 'net-moderate');
   const handle = report => {
     if (!net.globalChat || !net.link.send({ t: 'globalMute', author, report })) return;
@@ -379,7 +457,38 @@ export function remoteChat(author, name, text) {
     b.addEventListener('pointerdown', e => e.preventDefault());
     actions.append(b);
   }
-  push(el('div', '', null, [el('b', '', name + ': '), document.createTextNode(text), actions]));
+  return actions;
+}
+export function remoteChat(author, name, text) {
+  push(el('div', '', null, [el('b', '', name + ': '), document.createTextNode(text), moderation(author)]));
+}
+export function direct(m, text) {
+  const sent = m.p === net.you, input = talk.firstChild;
+  if (sent) clearPending();
+  const row = el('div', 'net-private', null, [
+    el('b', '', (sent ? 'Private to ' : 'Private from ') + m.n + ' · '),
+    document.createTextNode(text),
+  ]);
+  const acts = m.author ? moderation(m.author) : el('span', 'net-moderate');
+  const add = (label, fn) => {
+    const b = button(label, '', () => { fn(b); input.focus({ preventScroll: true }); });
+    b.addEventListener('pointerdown', e => e.preventDefault()); acts.prepend(b);
+  };
+  if (m.photo) {
+    row.append(' Image');
+    add('View', b => {
+      const img = row.querySelector('img');
+      if (img) { img.remove(); b.textContent = 'View'; return; }
+      row.append(el('img', '', null, null, { alt: 'Private image', src: 'data:image/jpeg;base64,' + m.photo }));
+      b.textContent = 'Hide'; row.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  add('Reply', () => {
+    if (input.value.trim() || photo) return line('Finish your current draft first.');
+    input.value = '@' + m.n + ' '; aim();
+  });
+  row.append(acts);
+  push(row);
 }
 export function chat(slot, text, where) {
   if (slot === net.you && where !== 'phrase') clearPending();
@@ -444,14 +553,14 @@ export function update(dt) {
   }
   for (const [slot, t] of tagOf) if (heroes.get(slot) !== t.f) { t.el.remove(); tagOf.delete(slot); }
   // my own gesture, over my own head
-  if (ownT > 0) { if (!own.parentNode) { own.className = 'net-tag'; tags.append(own); } const p = G.player.pos; v.x = p.x; v.y = p.y + 2.1; v.z = p.z; put(own, v, 1); if (own.firstChild) own.firstChild.style.marginLeft = own.firstChild.classList.contains('net-say') ? '0' : '-1.4em'; if ((ownT -= dt) <= 0) own.replaceChildren(); }
+  if (ownT > 0) { if (!own.parentNode) { own.className = 'net-tag'; tags.append(own); } const p = G.player.pos; v.x = p.x; v.y = p.y + (G.player.ride?.h || 0) + Math.max(2.25,G.player.shape?.h||0); v.z = p.z; put(own, v, 1); if (own.firstChild) own.firstChild.style.marginLeft = own.firstChild.classList.contains('net-say') ? '0' : '-1.4em'; if ((ownT -= dt) <= 0) own.replaceChildren(); }
   // pointers in the world
   for (const p of net.pins) {
     let e = pinEls.get(p.slot);
     if (!e) { e = el('div', 'net-tag', null, [el('div', '', null, [el('span'), el('span', 'net-dot')])]); tags.append(e); pinEls.set(p.slot, e); }
     e.firstChild.firstChild.textContent = Math.round(Math.hypot(p.x - G.player.pos.x, p.z - G.player.pos.z)) + ' m';
     e.firstChild.lastChild.style.background = heroes.colorOf(p.slot);
-    v.x = p.x; v.y = Math.max(heightAt(p.x, p.z), 0) + 2.2; v.z = p.z; put(e, v, 1);
+    v.x = p.x; v.y = (p.y ?? Math.max(heightAt(p.x, p.z), 0)) + 2.2; v.z = p.z; put(e, v, 1);
   }
   for (const [slot, e] of pinEls) if (!net.pins.some((p) => p.slot === slot)) { e.remove(); pinEls.delete(slot); }
   // a fallen friend within reach

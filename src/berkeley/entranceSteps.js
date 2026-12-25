@@ -21,6 +21,10 @@ export function entranceSteps(list,ground,city,offset,group,box,quad,brass){
     const grade=(u,v)=>ground(X(u,v),Z(u,v));
     const landing=grade(0,0)+lift;
     b.landing=landing;
+    // Retain the threshold even before this facade streams in. These are
+    // modeled portal centers, not measurements of real accessible entrances.
+    b.entry={id:'cal-'+kind+'-main',x:mx,z:mz,normal:angle,approach:Math.max(7,apron+count*depth+2),
+      side:'Entrance',evidence:'modeled facade',primary:true};
     group(mx,mz);
     const pale='#ede1c9',stone=kind==='south'?'#c39772':'#c2b8aa',metal='#364449';
     function slab(u,v,y,w,h,d,color,solid=false){

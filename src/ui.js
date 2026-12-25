@@ -480,7 +480,7 @@ const hud = {
 };
 const RING_SK = 2 * Math.PI * 17, RING_ST = 2 * Math.PI * 15;
 const HUD_BTNS = [['map', 'map', 'M', 'Map'], ['character', 'hero', 'C', 'Character'], ['inventory', 'bag', 'B', 'Inventory'],
-  ['pets', 'paw', 'P', 'Your pets'], ['questTravel', 'questPin', 'F9', 'Quests'], ['quests', 'quest', 'J', 'Journal'], ['pause', 'menu', 'I', 'Menu']];
+  ['pets', 'paw', 'P', 'Your pets'], ['questTravel', 'questPin', 'L', 'Quests'], ['quests', 'quest', 'J', 'Journal'], ['pause', 'menu', 'I', 'Menu']];
 
 // Light enamel silhouettes for navigation; use the dark ink set inside menus.
 const HUD_ART = {
@@ -514,7 +514,7 @@ function buildHud() {
           '<span class="vital-health">' + icon('heart', '#ff897d') + '<span class="vital-num"></span></span></div>' +
           '<div class="vital-bar"><i class="vital-hp"></i><i class="vital-ward"></i></div>' +
           '<div class="vital-en"><i></i></div></div>' +
-      '</div><div class="buffs"></div>' +
+      '</div><span class="cursor-release" hidden><kbd>Esc</kbd> Free cursor</span><div class="buffs"></div>' +
       '<div class="tracker"></div>' +
     '</div>' +
     '<div class="hud-tr">' +
@@ -563,6 +563,7 @@ function buildHud() {
   areaBox = q('.hud-area'); fanBox = q('.hud-fanfare'); feedBox = q('.hud-feed'); narrBox = q('.hud-narr');
   hud.combo = q('.hud-combo'); hud.comboN = q('.hud-combo b');
   hud.prompt = q('.hud-prompt'); hud.prKey = q('.hud-prompt kbd'); hud.prVerb = q('.pr-verb'); hud.prLabel = q('.pr-label');
+  hud.cursorRelease = q('.cursor-release');
   hud.hints = q('.hud-hints'); hud.br = q('.hud-br'); hud.deny = q('.sk-deny');
   hud.skill = skillRefs(q('.sk-skill')); hud.ult = skillRefs(q('.sk-ult'));
   hud.tbDrop = q('.tb-drop');
@@ -965,6 +966,7 @@ function refreshHints() {
   const sig = dev + st + (free ? 'f' : '');
   if (sig === hud.hintSig) return;
   hud.hintSig = sig;
+  hud.cursorRelease.hidden = dev !== 'kbm' || free;
   hud.refreshPets();
   hud.petKeys.hidden = dev !== 'kbm' || st !== 'ground';
   const pad = dev === 'gamepad';           // key caps on the buttons follow the device in use
@@ -1538,20 +1540,19 @@ async function enterWorld() {
     if (!ok) return nameError(login.account.nameTaken ? 'That name and tag are taken. Try a different tag.' : 'Could not reserve that name. Check your connection or try another name.');
     if (G.mode !== 'title' || titleChoice().name !== name || titleChoice().tag !== tag) return;
   }
-  // A shared coordinate link uses the same Play action and identity checks.
-  const start = new URLSearchParams(location.search).get('start')?.split(',').map(s => s.trim() ? Number(s) : NaN);
-  const linked = start?.length === 2 && Math.abs(start[0]) <= 85 && Math.abs(start[1]) <= 180;
+  const start = openingSpot();
   title.saving = true;
   call('audio', 'unlock');
   try {
     await fullWorld(title.btns.querySelector('[data-act="local"],[data-act="enter"]'),
-      linked ? start : null, linked ? undefined : { home: true });
+      start, start ? undefined : { home: true });
   } finally { title.saving = false; }
 }
 function refreshTitle() {
   if (!title.btns) return;
   try { ui.hasSave = ui.hasSave || !!core.getBootSave(); } catch (err) { /* storage unavailable */ }
   if (login.account.state === 'checking' && !title.asked) { title.asked = true; login.check().then(refreshTitle); }
+  if (title.saving) return;
   title.btns.innerHTML = login.buttons(esc, ui.hasSave) +
     '<button class="btn big" data-act="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>';
   title.tipI = Math.floor(Math.random() * TIPS.length);
@@ -1826,7 +1827,7 @@ SCREENS.pause = { render() {
   const page = (id, label) => action('goto', label || MENU_META[id][0], MENU_META[id][1], id);
   const group = (title, ...buttons) => '<section><h4>' + title + '</h4><div class="pause-actions">' + buttons.filter(Boolean).join('') + '</div></section>';
   const keys = [['WASD / arrows', 'Move'], ['Enter', 'Choose in menus'], ['Mouse / right stick', 'Look'], ['I', 'Menu'], ['Esc', 'Back · Close · Free cursor'], ['Shift + I', 'Edit home plot'], ['Enter', 'Chat'], ['Space', 'Jump · Hold to rise · Tap again to land · Leap · Reel in a bite'], ['Shift', 'Dash · hold to sprint'], ['K / click', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
-    ['E', 'Skill'], ['Q', 'Ultimate'], ['1', 'Next weapon at a waypoint · Shift for previous'], ['2', 'Heal'], ['3', 'Team heal'], ['4', 'Trap or feed'], ['5', 'Next item'], ['F8', 'Hunt book'], ['F9', 'Quests · travel'], ['Tab', 'Use item · hold to choose'], ['X', 'Change weapon at a waypoint · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Character · Inventory · Journal'], ['7', 'Wardrobe'], ['Z', 'Summon mount · ride or dismount'], ['P', 'Your pets · choose Summon to call a pet']];
+    ['E', 'Skill'], ['Q', 'Ultimate'], ['1', 'Next weapon at a waypoint · Shift for previous'], ['2', 'Heal'], ['3', 'Team heal'], ['4', 'Trap or feed'], ['5', 'Next item'], ['G', 'Hunt book'], ['L', 'Quests · travel'], ['Tab', 'Use item · hold to choose'], ['X', 'Change weapon at a waypoint · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B J', 'Map · Character · Inventory · Journal'], ['7', 'Wardrobe'], ['Z', 'Summon mount · ride or dismount'], ['P', 'Your pets · choose Summon to call a pet']];
   let kh = '';
   for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
   return '<div class="pause-layout scroll" data-scroll="pause"><div>' +
@@ -1835,7 +1836,7 @@ SCREENS.pause = { render() {
     (G.sys.net ? action('together', 'Play together', 'hero') : '') + '</div>' +
     group('Character', page('roster', 'Switch character'), page('character', 'Gear &amp; stats'),
       G.sys.wildlife && action('pets', 'Your pets', 'pet'), G.sys.wardrobe && action('wardrobe', 'Wardrobe', 'hero')) +
-    group('Adventure', page('map'), page('passport'), page('quests', 'Quests'), action('questTravel', 'Quest travel', 'map'), page('inventory'), page('explore', 'Explore &amp; build'),
+    group('Adventure', page('map'), page('passport'), page('quests', 'Journal'), action('questTravel', 'Quests', 'map'), page('inventory'), page('explore', 'Explore &amp; build'),
       G.sys.village && action('villages', 'Villages', 'lamp'), G.sys.fishing && action('fishbook', 'Fish journal', 'fish'),
       G.sys.homemade?.inside && action('myworld', 'Back to the island', 'back')) +
     group('Game', page('settings'), page('survey'), action('save', 'Save journey', 'save'), action('quit', 'Quit to title', 'back', '', 'ghost')) +
@@ -1947,15 +1948,17 @@ ACT.fishbook = () => { closeMenu(); setTimeout(() => G.sys.fishing && G.sys.fish
 ACT.wardrobe = () => { closeMenu(); setTimeout(() => G.sys.wardrobe && G.sys.wardrobe.open(), 60); };      // src/wardrobe/panel.js, also on 7
 ACT.save = () => {
   G.sys.real?.remember();
-  menu.saveAsked = true; emit('save:request', {});
+  menu.saveAsked = true; emit('save:request', {manual:true});
 };
 ACT.quit = () => confirmBox('Return to the title?', 'Your journey is saved before you leave.', 'Quit to title', () => emit('ui:quitToTitle', {}));
 ACT.opening = () => { closeMenu(); call('opening', 'replay'); };   // your journey is saved and kept as it is
 
 // ---- settings ----
+import * as cityStats from './analytics/cities.js';
 const SETTINGS = [
   ['master', 'Master volume', 'range', 0, 1], ['music', 'Music', 'range', 0, 1], ['sfx', 'Sound effects', 'range', 0, 1],
   ['voices', 'Character voices', 'bool'],
+  ...(cityStats.available ? [['shareCities', 'Share in-game cities with Google Analytics on this browser', 'bool']] : []),
   ['sens', 'Look sensitivity', 'range', 0.3, 2.5], ['invertY', 'Invert vertical look', 'bool'],
   ['quality', 'Graphics quality', 'choice', ['low', 'medium', 'high']], ['fps', 'Frame rate limit', 'choice', ['30', '60', 'max']], ['shake', 'Camera shake', 'range', 0, 1.5],
   ['dmgNumbers', 'Damage numbers', 'bool'], ['touch', 'Touch controls', 'choice', ['auto', 'on', 'off']],
@@ -1965,6 +1968,7 @@ const SETTINGS = [
   ['friendlyFire', 'Friendly fire', 'bool'],               // src/duel/: players who both have it on can hurt each other in a shared world
 ];
 function setSetting(key, value) {
+  if (key === 'shareCities') return cityStats.consent(value);
   G.settings[key] = value;
   emit('settings:changed', { key, value });
   core.saveSettings();
@@ -1975,7 +1979,7 @@ SCREENS.settings = { render() {
   const st = G.settings;
   let h = '<div class="settings scroll" data-scroll="set">';
   for (const s of SETTINGS) {
-    const key = s[0], v = st[key];
+    const key = s[0], v = key === 'shareCities' ? cityStats.sharing() : st[key];
     h += '<div class="set-row"><label>' + s[1] + '</label><div class="set-ctl">';
     if (s[2] === 'range') h += '<input type="range" data-set="' + key + '" min="' + s[3] + '" max="' + s[4] + '" step="0.05" value="' + v + '"><span class="set-val">' + Math.round(v * 100) + '%</span>';
     else if (s[2] === 'bool') h += '<button class="seg' + (v ? ' on' : '') + '" data-act="set" data-arg="' + key + '=1">On</button><button class="seg' + (v ? '' : ' on') + '" data-act="set" data-arg="' + key + '=0">Off</button>';
@@ -2091,10 +2095,7 @@ SCREENS.character = { render() {
     '<div class="stats">' + sr + '</div><blockquote>“' + esc(d.quote) + '”</blockquote><p class="bio">' + esc(d.bio) + '</p></div>' +
     '<div class="char-side scroll" data-scroll="cs">' + side + '</div></div>';
 } };
-ACT.journey = async (_, button) => {
-  if (login.account.state === 'ready' && login.account.email && !login.account.registration) {
-    return ACT.saveAccount(null, button);
-  }
+ACT.journey = () => {
   // Keep separate provider choices, registration and account status in one place.
   openMenu('character');
   const panel = document.querySelector('.char .journey');
@@ -2105,7 +2106,7 @@ ACT.saveAccount = async (_, button) => {
   if (!core.saveToStorage()) { toast('Could not save in this browser. Free some space before signing in.', 'warn'); return; }
   button.disabled = true;
   login.rememberSignInName(G.sys.names.playerName());
-  const result = await login.signIn(button.dataset.provider || 'email');
+  const result = await login.signIn(button.dataset.provider);
   button.disabled = false;
   if (result === 'in') { renderMenuBody(false); return; }
   if (result !== 'leaving') toast('Sign-in unavailable. Your journey is saved in this browser.', 'warn');
@@ -2397,12 +2398,24 @@ function mapSideHtml() {
     lg('camp', '#e8432e', 'Enemy camps cleared', count(w.campsEver) + ' / ' + CAMPS.length) + lg('chest', '#ffcf5a', 'Chests opened', count(w.chests) + ' / ' + CHESTS.length) +
     lg('shard', '#7f8fff', 'Hollow Shards found', (w.shardsTotal || 0) + ' / ' + SHARDS.length) + lg('boss', '#e8432e', 'Great foes') + lg('lumen', '#ffe95e', 'Tracked objective') + '</div>';
 }
+function openingSpot() {
+  const start = new URLSearchParams(location.search).get('start')?.split(',').map(s => s.trim() ? Number(s) : NaN);
+  return start?.length === 2 && Math.abs(start[0]) <= 85 && Math.abs(start[1]) <= 180 ? start : null;
+}
+async function prepareDistrict(start) {
+  const [district] = await Promise.all([import('./berkeley/real.js'), G.sys.sceneryReady]);
+  return district.prepare(start);
+}
+export function prepareOpeningWorld() {
+  return prepareDistrict(openingSpot());
+}
 async function fullWorld(button, start, destination) {
   if (!button || button.disabled) return;
   const label = button.textContent, fromTitle = G.mode === 'title';
   button.disabled = true; button.textContent = 'Loading…';
   try {
-    const real = await import('./berkeley/real.js').then(m => m.prepare(start));
+    if (fromTitle) G.sys.enteringWorld = true;
+    const [real] = await Promise.all([prepareDistrict(start), G.sys.playReady]);
     // Closing this map (including opening another one) cancels the trip.
     if (fromTitle ? G.mode !== 'title' : !button.isConnected || G.mode !== 'menu' || menu.id !== 'map') return;
     if (!fromTitle) closeMenu();
@@ -2411,7 +2424,7 @@ async function fullWorld(button, start, destination) {
     console.error('[Full World]', err);
     if (fromTitle) nameError('The World could not load. Please try again.');
     else toast('Full World could not load. Please try again.', 'warn');
-  } finally { button.disabled = false; button.textContent = label; }
+  } finally { if (fromTitle) G.sys.enteringWorld = false; button.disabled = false; button.textContent = label; }
 }
 SCREENS.map = {
   custom: true,

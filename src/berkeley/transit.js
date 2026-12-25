@@ -133,9 +133,20 @@ export function transit(frame,roads,origin,ground,blocked){
     say('All aboard! Use the ride prompt to request a stop.');
     return true;
   }
-  let stopped=false;
+  let stopped=false,nextBump=0;
+  function checkBumper(x,z){
+    if(G.mode!=='play'||p.state!=='ground'||!p.grounded||p.deck||p.ride||p.seat||p.climb?.on||G.uiHold||G.intent.jump)return;
+    const now=performance.now();
+    if(now<quiet||now<nextBump)return;
+    const car=roads.autos.bumper(x,p.pos.y-origin.y,z);
+    if(!car)return;
+    // Deflect toward the closer edge, away from the oncoming wheels.
+    const side=(x-car.x)*car.uz-(z-car.z)*car.ux<0?-1:1;
+    if(G.sys.player.trafficBump(side*car.uz+.22*car.ux,-side*car.ux+.22*car.uz,side))nextBump=now+3400;
+  }
   function follow(x,z){
     if(carSeat)pinCar();
+    else if(!seat)checkBumper(x,z);
     feed(x,z);
     const train=rail.train;
     if(seat&&(!train||p.deck!==seat||p.state==='dead'))release();

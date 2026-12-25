@@ -36,7 +36,7 @@ export function climate(frame){
       const hours=Math.round(lon/15);
       zone(frame.home?'America/Los_Angeles':'Etc/GMT'+(hours>0?'-':'+')+Math.abs(hours));
     }
-    if(lat<17||lat>73||lon> -60||lon< -180){clear('No local forecast');return}
+    const northAmerica=lat>=17&&lat<=73&&lon<=-60&&lon>=-180;
     const request=controller;
     const timer=setTimeout(()=>request.abort(),12000);
     async function get(url){
@@ -51,7 +51,22 @@ export function climate(frame){
       }
       return (await r.json()).properties;
     }
-    (async()=>{
+    async function globalForecast(){
+      const response=await fetch('/weather?lat='+lat.toFixed(2)+'&lon='+lon.toFixed(2),
+        {signal:request.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+      if(!response.ok)throw Error('Forecast unavailable');
+      const {code,end,ttl}=await response.json();
+      if(controller!==request||request.signal.aborted)return;
+      const time=Date.now();
+      if(!code||!(time<end&&end<=time+3600000)||!Number.isFinite(ttl))throw Error('Outdated forecast');
+      local.weather=code.includes('thunder')?'storm':/snow|sleet/.test(code)?'snow':
+        code.includes('rain')?'rain':/^(fog|cloudy)$/.test(code)?'mist':'clear';
+      local.rainScale=code.includes('light')?.38:code.includes('heavy')?1:.68;
+      local.label='MET Norway · '+code.replace(/(light|heavy|partly|and|clear|fair|rain|snow|sleet|showers)(?=[a-z])/g,'$1 ');
+      expiry=end;
+      retry=Math.min(end,time+Math.max(60000,ttl*1000)+Math.random()*12000);
+    }
+    async function nws(){
       const point=await get('https://api.weather.gov/points/'+lat.toFixed(4)+','+lon.toFixed(4));
       if(request.signal.aborted)return;
       if(point.timeZone&&point.timeZone!==local.zone)zone(point.timeZone);
@@ -61,12 +76,29 @@ export function climate(frame){
       const time=Date.now(),period=forecast.periods.find(p=>Date.parse(p.startTime)<=time&&time<Date.parse(p.endTime));
       if(!period?.shortForecast)throw Error('No current forecast');
       const s=period.shortForecast;
-      const possible=/chance|isolated|possible/i.test(s);
+      const possible=/chance|isolated|possible|slight/i.test(s);
       local.weather=!possible&&/thunder/i.test(s)?'storm':!possible&&/snow|sleet|flurr|ice pellets/i.test(s)?'snow':
-        /rain|shower|drizzle/i.test(s)?'rain':/fog|haze|smoke|overcast|mostly cloudy/i.test(s)?'mist':'clear';
+        !possible&&/rain|shower|drizzle/i.test(s)?'rain':/fog|haze|smoke|overcast|mostly cloudy/i.test(s)?'mist':'clear';
       local.rainScale=/drizzle|slight chance/i.test(s)?.35:/light|chance/i.test(s)?.62:1;
       local.label='NWS · '+s;
       expiry=Date.parse(period.endTime);retry=Math.min(retry,expiry);
+    }
+    // Use MET's current hour globally. Keep the US time zone and fallback
+    // forecast when MET is unavailable, including on an older dev server.
+    (async()=>{
+      try { await globalForecast(); }
+      catch(err){
+        if(!northAmerica||request.signal.aborted)throw err;
+        return nws();
+      }
+      if(northAmerica&&moved&&!frame.home){
+        try{
+          const r=await fetch('https://api.weather.gov/points/'+lat.toFixed(4)+','+lon.toFixed(4),
+            {signal:request.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+          const id=r.ok&&(await r.json()).properties?.timeZone;
+          if(controller===request&&id)zone(id);
+        }catch{}
+      }
     })().catch(()=>{
       if(controller===request&&local.label!=='Weather rate limited'){
         if(!expiry)clear();

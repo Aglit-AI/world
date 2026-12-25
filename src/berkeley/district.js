@@ -4,6 +4,7 @@ import {entranceSteps} from './entranceSteps.js';
 import {treeClearance} from './treeSpace.js';
 import {campusWildlife} from './campusWildlife.js';
 import {streams} from './creeks.js';
+import {alumniHouse} from './alumniHouse.js';
 import {campusFront,campusStyle} from './campusFronts.js';
 import {campanile} from './campanile.js';
 import {campanileSteps} from './campanileSteps.js';
@@ -219,6 +220,7 @@ for(const h of list){
   if(h.tenants.length)h.outlets=fitShops(h,close);
   h.front=frontage(h,close);
   h.styleInfo=campusStyle(h,buildingStyle(h,records.get(h.x+','+h.z),survey.attributes?.[h.name]));
+  if(h.name==='Alumni House')alumniHouse(h,ground,roofs);
 }
 function buildings(source=list,parent=architecture){
 const signs=[],batches=new Map();
@@ -243,7 +245,7 @@ for(const b of source){
   const civic=['library','museum','school'].includes(b.kind);
   const outlets=b.outlets||[];
   const simplePart=b.part||index<0&&!b.model&&b.size<10&&!b.outlets?.length;
-  b.heritage=index<0&&!simplePart&&!b.east?heritage(b):null;
+  b.heritage=index<0&&!simplePart&&!b.east&&!b.campusArt?heritage(b):null;
   const mode=simplePart?'flat':b.heritage?.roof?'heritage':b.east?'timberHall':b.model||b.lift||b.shape==='flat'?'flat':b.shape==='gabled'?'simple':look.mode|| (temple?'temple':shrine&&b.style==='christian'?'spire':civic?'flat':pref.design==='auto'?automatic:pref.design);
   g=group(b.x,b.z);
   const {points:q,faces:f,rim,base}=b;
@@ -266,7 +268,8 @@ for(const b of source){
   if(b.model)g.walls.push(startShell,g.v.length/3,finish);
   const point=measured?measured.point:i=>[q[3*i],cap,q[3*i+2]];
   if(measured)b.ridges=[];
-  const fitted=b.heritage?.roof?heritageRoof(b,cap,b.roofBudget,tile,{tri,quad,box}):
+  const fitted=b.campusArt?.roof?b.campusArt.roof(b,cap,{tri,quad,box}):
+    b.heritage?.roof?heritageRoof(b,cap,b.roofBudget,tile,{tri,quad,box}):
     b.east&&hallRoof(b,cap,b.roofBudget,tile,{tri,quad,box});
   if(fitted)b.ridges=[];
   else if(mode!=='scan')roofs.fit(b,cap,tile,mode,pref.pitch/100*(mode==='simple'?.62:1));
@@ -380,6 +383,10 @@ for(const b of source){
       if(!stone)g.walls.push(startFace,g.v.length/3,finish);
       const height=Math.min(eave,wall)-base;
       const at=(d,y,w,h,t,depth=.26)=>box(x+(u-x)*d/l,y,z+(v-z)*d/l,w,h,depth,yaw,t);
+      if(b.campusArt){
+        b.campusArt.wall(b,{i,x,z,u,v,l,base,wall,box,tri,quad,signs,courtyard:ring!==rim[0]});
+        return;
+      }
       if(simplePart){
         if(b.part)structuralWall(b,{x,z,u,v,l,sign:sign*(ring===rim[0]?1:-1),wall,base,box,coat,signs,entry:i===b.entryEdge});
         return;
@@ -797,6 +804,11 @@ function block(parent,houses,segments,trees,sites,rails,key,cell){
    g=group(site.x,site.z);
    if(site.kind==='platform'){platform(site);continue}
    if(site.kind==='monument'){
+     if(site.draw){
+       const store=offset?(parent.userData.climb??=createStore()):null;
+       site.draw(site,ground,{box,quad,tri},store,offset);
+       continue;
+     }
      const decks=monument(site.type,site.x,site.z,ground,{box,quad,tri});
      if(offset)for(const {x,z,width,depth,top} of decks){
        const store=parent.userData.climb??=createStore();
@@ -806,7 +818,7 @@ function block(parent,houses,segments,trees,sites,rails,key,cell){
  }
  const shells=houses.map(h=>footprint(h,ground));
  for(const b of shells){
-   if(b.part){b.outlets=[];continue}
+   if(b.part||b.campusArt){b.outlets=[];continue}
    if(!b.lift&&(b.kind||b.height<=32))b.front=frontage(b,segments);
    if(!b.lift&&!b.model&&!['court','hall','timber'].includes(b.design)&&
       (b.residential||['school','museum','library','station'].includes(b.kind)||b.kind==='bank'&&b.size>300)){
@@ -858,9 +870,10 @@ function block(parent,houses,segments,trees,sites,rails,key,cell){
  buildings(shells,parent);bake(parent);
  lighting.block(parent,shells,grove?.shade||trees,segments);
  parent.userData.posts=frontagePosts(shells);
- parent.userData.entrances=shells.filter(b=>!b.lift&&(b.name||b.steps&&b.colonnade?.name)).map(b=>{
+ parent.userData.entrances=shells.filter(b=>(!b.lift||b.campusArt?.entryId)&&(b.name||b.steps&&b.colonnade?.name)).map(b=>{
    const d=b.doors?.find(p=>p.primary)||b.doors?.[0];
-   return [b.name||b.colonnade?.name,d?.x??b.front?.a??b.x,d?.z??b.front?.c??b.z];
+   const entry=d?.primary&&b.campusArt?{...d,id:b.campusArt.entryId,approach:10,evidence:'modeled facade'}:null;
+   return [b.name||b.colonnade?.name,d?.x??b.front?.a??b.x,d?.z??b.front?.c??b.z,entry];
  });
 }
 const roads=streets(city,ground,inside,block,redraw,frame);

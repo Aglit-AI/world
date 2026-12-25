@@ -27,7 +27,7 @@ export function survey(host,G) {
   const {x,z} = G.player.pos;
   const place = real || {world:G.sys.homemade?.inside?'Home':'Dream Land',x:Math.round(x),z:Math.round(z)};
   host.innerHTML = `<form class="world-survey scroll">
-    <h3>Help improve the world</h3>
+    <h3>Help Lucas improve the world</h3>
     <div class="survey-location"><b>In-game location</b><span></span></div>
     <label>What are you reporting?
       <select name="topic"><option>World inaccuracy</option><option>Bug</option><option>Performance</option><option>Suggestion</option><option>Other</option></select>
@@ -37,8 +37,8 @@ export function survey(host,G) {
     <div class="survey-images"></div>
     <div class="survey-tools"><button type="button" class="btn" name="add">Add images</button>
       <input type="file" multiple hidden accept="image/png,image/jpeg,image/webp">
-      <span>Or paste here · Up to 3 images</span></div>
-    <small>Includes the game location above. Only the game team receives your report. Leave out personal information.</small>
+      <span>Drop or paste here · Up to 3 images</span></div>
+    <small>World inaccuracies go into Lucas’s repair queue. We review them a place at a time. Includes the game location above. Only the game team receives your report. Leave out personal information.</small>
     <div class="survey-tools survey-submit"><button class="btn gold" type="submit">Send feedback</button><span role="status"></span></div>
   </form>`;
   const form = host.querySelector('form'), fields = form.elements, images = [];
@@ -80,6 +80,8 @@ export function survey(host,G) {
   }
   fields.add.onclick=()=>picker.click();
   picker.onchange=()=>{const files=Array.from(picker.files);picker.value='';add(files);};
+  form.ondragover=e=>{if(e.dataTransfer?.types.includes('Files'))e.preventDefault()};
+  form.ondrop=e=>{e.preventDefault();add(Array.from(e.dataTransfer?.files||[]))};
   host.parentElement.onpaste=e=>{
     const files=Array.from(e.clipboardData?.files||[]).filter(f=>f.type.startsWith('image/'));
     if(!files.length)return;
@@ -105,7 +107,8 @@ export function survey(host,G) {
       if(res.status===413)throw Error('Please remove an image and try again.');
       if(!res.ok || !(await res.json()).saved)throw Error('Couldn’t send. Please try again.');
       host.parentElement && (host.parentElement.onpaste=null);
-      form.innerHTML='<h3 role="status">Thank you. Your feedback was saved.</h3><button type="button" class="btn gold" data-act="close">Back to menu</button>';
+      const confirmation=fields.topic.value==='World inaccuracy'?'Added to Lucas’s repair queue.':'Thank you. Your feedback was saved.';
+      form.innerHTML='<h3 role="status">'+confirmation+'</h3><button type="button" class="btn gold" data-act="close">Back to menu</button>';
       form.querySelector('button').focus();
     } catch(e) {
       lock(false);draw();note.textContent=e.name==='Error'?e.message:'Connection interrupted. Please try again.';

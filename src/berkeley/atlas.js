@@ -1,4 +1,6 @@
 import {coveragePanel} from './coverage.js';
+import {region as localityRegion} from '../analytics/cities.js';
+import {detailedAreas} from './detailedAreas.js';
 import {projection,gladeStart} from './projection.js';
 import {account} from '../account.js';
 // Only visible map tiles are requested. Address lookup is explicit, never per keystroke.
@@ -9,6 +11,41 @@ function project(lat,lon){
 }
 function coords(x,y){
   return [Math.atan(Math.sinh(Math.PI*(1-2*y)))/rad,((x%1+1)%1)*360-180];
+}
+// Project once when opening the atlas. The overlay shares the tile redraw
+// schedule and stays below the interactive pins, even at regional zoom.
+function detailLayer(svg,key){
+  const areas=detailedAreas.map(({name,polygons})=>{
+    const rings=polygons.map(ring=>ring.map(([lon,lat])=>project(lat,lon)));
+    const points=rings.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+    const left=Math.min(...xs),top=Math.min(...ys),right=Math.max(...xs),bottom=Math.max(...ys);
+    const path=document.createElementNS(svg.namespaceURI,'path');
+    svg.append(path);
+    return {name,rings,path,x:(left+right)/2,y:(top+bottom)/2,rx:(right-left)/2,ry:(bottom-top)/2};
+  });
+  return (cx,cy,scale,w,h)=>{
+    const dots=[],visible=[];
+    for(const {name,rings,path,x,y,rx,ry} of areas){
+      const u=w/2+(x-cx-Math.round(x-cx))*scale,v=h/2+(y-cy)*scale;
+      const marker=Math.max(rx,ry)*scale<13;
+      const dx=marker?19:rx*scale,dy=marker?19:ry*scale;
+      if(u+dx<0||u-dx>w||v+dy<0||v-dy>h){
+        path.removeAttribute('d');continue;
+      }
+      visible.push(name);
+      if(marker){
+        if(dots.some(([a,b])=>Math.hypot(a-u,b-v)<38)){path.removeAttribute('d');continue}
+        dots.push([u,v]);
+        // Leave a gold rim visible around overlapping player and travel pins.
+        path.setAttribute('d','M'+u+' '+v+'m-17 0a17 17 0 1 0 34 0a17 17 0 1 0 -34 0z');
+      }else{
+        path.setAttribute('d',rings.map(ring=>'M'+ring.map(([a,b])=>
+          (u+(a-x)*scale)+','+(v+(b-y)*scale)).join(' ')+'Z').join(''));
+      }
+    }
+    key.hidden=!visible.length;
+    key.setAttribute('aria-label','AI-crafted detail: '+visible.join(', '));
+  };
 }
 function coordinatePair(text){
   const parts=text.split(',');
@@ -43,7 +80,10 @@ let lastRequest=0;
 export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,previous){
   body.innerHTML=`<section class="map atlas">
     <div class="map-view">
-      <div class="atlas-tiles"></div><div class="atlas-pins"></div>
+      <div class="atlas-tiles"></div>
+      <svg class="atlas-detail" aria-hidden="true" width="100%" height="100%"></svg>
+      <div class="atlas-pins"></div>
+      <span class="atlas-detail-key" role="img" hidden>AI-crafted detail</span>
       <div class="atlas-nav"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button aria-label="Center on player">◎</button></div>
       <div class="atlas-trip" hidden>
         <div class="atlas-destination" role="status"></div>
@@ -57,7 +97,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       <div class="atlas-status" role="status"></div>
       <div class="atlas-list scroll"></div>
       <details class="atlas-coverage"><summary>Map coverage · 180 m around you</summary><div></div></details>
-      <small><a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">© Overture Maps Foundation</a> · MLIT PLATEAU (modified) · Photon · OpenFreeMap · OpenMapTiles · USGS 3DEP / The National Map · IGN France BD ORTHO · GSI Japan seamless aerial imagery (modified) · Mapzen · NWS · GTFS via MobilityData</small>
+      <small><a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">© Overture Maps Foundation</a> · MLIT PLATEAU (modified) · Photon · OpenFreeMap · OpenMapTiles · USGS 3DEP / The National Map · IGN France BD ORTHO · GSI Japan seamless aerial imagery (modified) · Mapzen · Weather adapted from <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) · NWS · GTFS via MobilityData</small>
     </div>
   </section>`;
   const $=s=>body.querySelector(s),view=$('.map-view'),tiles=$('.atlas-tiles'),pins=$('.atlas-pins'),status=$('.atlas-status'),list=$('.atlas-list'),input=$('input');
@@ -67,15 +107,17 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     $('.atlas-nav button:last-child').setAttribute('aria-label','Center on starting point');
   }else coveragePanel($('.atlas-coverage'),readCoverage);
   const me=project(...frame.coords(px,pz)),images=new Map();
+  const drawDetail=detailLayer($('.atlas-detail'),$('.atlas-detail-key'));
   // A street can have dozens of labelled segments, and a campus site may
   // be present in both layers. Keep a single nearby result per named place.
   const locations=new Map();
-  const near=names.map(([name,x,z,major,type,title])=>({name,major,type,title,d:Math.hypot(x-px,z-pz),loc:frame.coords(x,z)})).sort((a,b)=>a.d-b.d).filter(p=>{
+  const near=names.map(([name,x,z,major,type,title,entry])=>({name,major,type,title,entry:type==='entrance'?entry:null,d:Math.hypot(x-px,z-pz),loc:frame.coords(x,z)})).sort((a,b)=>a.d-b.d).filter(p=>{
     const key=p.name.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     const matches=locations.get(key)||[];
     if(matches.some(q=>Math.hypot(q.loc[0]-p.loc[0],q.loc[1]-p.loc[1])<.0015))return false;
     matches.push(p);locations.set(key,matches);return true;
   });
+  const doors=near.filter(p=>p.entry);
   const waypoints=[],seen=new Set();
   for(const item of near){
     if(!item.major||seen.has(item.name))continue;
@@ -123,7 +165,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     const item=selected;
     if(!item||travel.disabled)return;
     if(preview){preview.launch(travel,item);return}
-    close();go(...item.loc,item.title||item.name,!!item.resume,item.yaw,item.region);
+    close();go(...item.loc,item.title||item.name,!!item.resume,item.yaw,item.region,item.entry);
   };
   const resultLimit=30;
   function results(items,title){
@@ -147,6 +189,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       img.style.transform='translate('+(i*tile-ox)+'px,'+(j*tile-oy)+'px)';
     }
     for(const [k,img] of images)if(!wanted.has(k)){img.remove();images.delete(k)}
+    drawDetail(cx,cy,size(),w,h);
     const placed=[],active=new Set();
     function pin(pos,label,kind,item){
       const x=w/2+(pos[0]-cx-Math.round(pos[0]-cx))*size(),y=h/2+(pos[1]-cy)*size();
@@ -166,6 +209,11 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     }
     if(selected)pin(project(...selected.loc),pinLabel(selected),'chosen',selected);
     if(!preview)pin(me,'You','player');
+    if(zoom>=18)for(const item of doors){
+      if(!positions.has(item))positions.set(item,project(...item.loc));
+      pin(positions.get(item),item.name,'waypoint',item);
+      markers.get(item)?.classList.add('entrance');
+    }
     for(const item of waypoints){
       if(!positions.has(item))positions.set(item,project(...item.loc));
       pin(positions.get(item),item.name,'waypoint',item);
@@ -278,7 +326,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       const hits=data.features.map(f=>{
         const p=f.properties,[lon,lat]=f.geometry.coordinates;
         const name=[...new Set([p.name,[p.housenumber,p.street].filter(Boolean).join(' '),p.city,p.state,p.country].filter(Boolean))].join(', ');
-        const region=[p.city||p.town||p.village||p.county,p.state||p.province,p.country].filter(Boolean);
+        const region=localityRegion(p);
         return {name,loc:[lat,lon],title:p.name||[p.housenumber,p.street].filter(Boolean).join(' ')||region[0],region:region.length?region:undefined};
       }).filter(i=>i.name&&Math.abs(i.loc[0])<=85&&Math.abs(i.loc[1])<=180);
       if(nearby.length||hits.length)results([...nearby.slice(0,resultLimit-hits.length),...hits],'Select a destination');

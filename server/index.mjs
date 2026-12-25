@@ -13,6 +13,7 @@ import { Peer, handshake, refuse } from './ws.mjs';
 import { Hub } from './rooms.mjs';
 import { prepare } from './rules.mjs';
 import { whoOf } from './village-store.mjs';
+import { weather } from './weather.mjs';
 import { staticHandler } from './static.mjs';
 import { attach as attachVoice } from './voice/voice.mjs';
 import { attach as attachDesign } from './design/door.mjs';
@@ -82,11 +83,12 @@ export function attach(server, opts = {}) {
 }
 
 /** The standalone server. Resolves to { server, coop, port, urls, close() } once it listens. */
-export async function serve({ port = 8781, lan = false, root = GAME, hosts = [], data = null, voice = false, ...opts } = {}) {
-  const files = staticHandler(root);
+export async function serve({ port = 8781, lan = false, root = GAME, memory = false, hosts = [], data = null, voice = false, ...opts } = {}) {
+  const files = staticHandler(root, { memory });
   // no sign-in here: the page may open the save kept in this browser, on whichever device it runs (src/account.js)
   const receiveSurvey=surveys({data:data||path.join(root,'tools','_local'),hosts:()=>names()});
   const answer = (req, res) => {
+    if (req.url.startsWith('/weather?')) return weather(req,res);
     if (req.url === '/survey') return receiveSurvey(req,res);
     if (req.method !== 'GET' || String(req.url).split('?', 1)[0] !== '/auth/status') return files(req, res);
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });

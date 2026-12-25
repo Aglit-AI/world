@@ -48,7 +48,14 @@ function saddle(a, height) {
   st.riderTop = st.rideH + (seated ? 0.64 : 1) * a.tall;
   return st.riderTop;
 }
+let tiltedRoot = null, beforeTilt;
 function me(dt) {
+  // A few creatures animate only one rotation axis. Restore their own
+  // transform before the next pose, including on dismount or teleport.
+  if (tiltedRoot) {
+    tiltedRoot.rotation.copy(beforeTilt);
+    tiltedRoot = null;
+  }
   const P = G.player, h = P.model, posing = picker.isOpen();
   if (!mine || !mine.ready || (!h && !posing)) { P.shape = null; return; }
   const k = mine.kind, st = mine.st; FEEL.r = k.r; FEEL.up = mine.tall * 0.68; FEEL.back = k.cam; FEEL.turn = k.feel.turn; P.shape = FEEL;
@@ -65,6 +72,16 @@ function me(dt) {
   const act = P.action; if (st.act && !act && st.act.t > st.act.hit && st.speed > 1) mine.stop();
   const near = Math.hypot(G.cam.x - st.x, G.cam.y - (P.pos.y + top - mine.tall * 0.4), G.cam.z - st.z) < k.r + 0.6;
   veiled.push(h); mine.show(h.visible && !near); mine.update(G.mode === 'menu' && !(G.sys.net && G.sys.net.live) ? 0 : dt, act && st.act ? act.t : undefined);
+  const tumble = G.sys.player?.trafficPose?.();
+  if (tumble) {
+    // A shape replaces the hero's body entirely. Keep its own size and
+    // apply the same fall after the shape sets its pose for this frame.
+    tiltedRoot = mine.root;
+    beforeTilt ??= tiltedRoot.rotation.clone();
+    beforeTilt.copy(tiltedRoot.rotation);
+    tiltedRoot.rotation.set(tumble.pitch, st.yaw, tumble.roll, 'YXZ');
+    mine.root.position.y = st.y + tumble.lift * Math.max(1, Math.min(3, (k.r || .3) / .3));
+  }
 }
 
 // ---------- the others ----------

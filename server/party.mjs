@@ -60,7 +60,8 @@ export function partyMessage(link, p, room, m, now) {
   if (m.op === 'rally' && group?.size > 1) {
     if (now < p.nextRally) return tell(p, 'Give your party a moment to respond.');
     p.nextRally = now + TTL;
-    const trip = { x: p.x, z: p.z };
+    if (room.globe && !p.geo) return tell(p,'Waiting for your location.');
+    const trip = room.globe ? { lat:p.geo.lat, lon:p.geo.lon } : { x:p.x, z:p.z };
     for (const q of group) if (canAsk(q)) ask(q, trip);
     tell(p, 'Asked your party to teleport here.');
   }

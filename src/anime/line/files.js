@@ -22,8 +22,8 @@ async function download(name) {
 }
 /** One file. A failure is not kept: whoever asks next starts it again. */
 export function file(name) { let p = kept.get(name); if (!p) { p = download(name); kept.set(name, p); p.catch(() => kept.delete(name)); } return p; }
-/** Everything the people need, one file after the other so that the first arrives first. */
-export async function fetchAll() { for (const n of BASES) { try { await file(n); } catch (err) { /* asked for again by the first body that needs it */ } } }
+/** Additional stand-in rigs reuse files requested by an actual visible character. */
+export const requested = name => kept.has(name);
 
 /** Decoding the pictures is most of the work of reading a body: the second body on a file takes those of the first. */
 export function pictures(loader, name) {

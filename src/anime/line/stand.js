@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { G } from '../../core.js';
 import { ask } from './line.js';
 import { compactGraphics } from '../../quality/index.js';
-import { BASES } from './files.js';
+import { BASES, requested } from './files.js';
 import { copySkin } from './copy.js';
 
 const TALL = { 'maren.vrm': 1.74, 'tock.vrm': 1.66, 'niv.vrm': 1.6, 'sorrel.vrm': 1.58 }, GREY = ['#8f8f8f', '#dadada', '#ffffff'];
@@ -22,7 +22,7 @@ export function prepareStands() {
   // A stand-in can already wear any base. On constrained devices make one
   // shared rig, then spend the remaining budget on the closest real outfits.
   const files = compactGraphics ? BASES.slice(0, 1) : BASES;
-  files.forEach((name, i) => { if (bases.has(name)) return; bases.set(name, null); ask({ key: 'stand:' + name, files: [name, 'moves.bin'], order: () => i && G.sys.real?.altitude > 45 ? null : -5000 + i, work: async (late) => {
+  files.forEach((name, i) => { if (bases.has(name)) return; bases.set(name, null); ask({ key: 'stand:' + name, files: [name, 'moves.bin'], order: () => i && (!requested(name) || G.sys.real?.altitude > 45) ? null : -5000 + i, work: async (late) => {
     const h = { height: TALL[name], k: 1, wtype: 'none', weapon: null, model: {}, lights: [] }, sk = await make.buildSkin('stand:' + name, h, { file: name, head: 1, walk: 'walk', idleAlt: null, bare: grey }); if (late()) return;
     await make.ready(sk); if (!late()) bases.set(name, sk);
   } }); });

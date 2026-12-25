@@ -14,8 +14,8 @@ export const line = { done: 0, failed: 0, paused: false, log: [] };        // fo
 const now = () => performance.now();
 
 export function ask(job) {
-  if (jobs.has(job.key)) return jobs.get(job.key); const j = { tries: 0, from: now(), at: 0, state: 'files', ...job }; jobs.set(j.key, j);
-  if (compactGraphics) { j.state = 'pending'; pump(); } else fetchFor(j);
+  if (jobs.has(job.key)) return jobs.get(job.key); const j = { tries: 0, from: now(), at: 0, state: 'pending', ...job }; jobs.set(j.key, j);
+  pump();
   return j;
 }
 export const asked = (key) => jobs.get(key) || null;
@@ -30,29 +30,28 @@ function put(j, err) {                                       // aside, and again
 }
 function pump() {
   if (soon) return; soon = setTimeout(() => {
-    soon = 0; if (lost || line.paused || document.hidden) return; const t = now();
-    for (const j of jobs.values()) if (j.state === 'rest' && t >= j.at) {
-      if (compactGraphics) j.state = 'pending'; else fetchFor(j);
+    soon = 0; if (lost || line.paused || document.hidden || (G.mode === 'boot' && G.sys.player)) return; const t = now();
+    // A title can create all four heroes before the first visible selection.
+    // Rank jobs before fetching. A previous selection still downloading must
+    // not hold the only slot when the player picks somebody else.
+    const picking = G.mode === 'title' && !document.body.classList.contains('op-on');
+    const rank = j => {
+      if (picking && !j.key?.playable && !j.key?.peerRequested && !j.key?.titleSelected) return null;
+      return j.order ? j.order() : 0;
+    };
+    let slots = 1, ready = 0, next = null, bestRank = Infinity;
+    for (const j of jobs.values()) {
+      if (j.state === 'rest' && t >= j.at) j.state = 'pending';
+      if (j.state === 'work' || j.state === 'rest') continue;
+      const value = rank(j);
+      if (value === null) continue;
+      if (j.state === 'files') slots--;
+      else if (j.state === 'ready') ready++;
+      else if (j.state === 'pending' && value < bestRank) { next = j; bestRank = value; }
     }
-    if (compactGraphics) {
-      // Avoid downloading the entire cast when only one portrait is selected.
-      // Do not fetch the whole queue during a single expensive model decode.
-      let slots = 1;
-      let ready = 0;
-      const pending = [];
-      for (const j of jobs.values()) {
-        if (j.state === 'files') slots--;
-        if (j.state === 'ready' && (!j.order || j.order() !== null)) ready++;
-        if (j.state !== 'pending') continue;
-        const rank = j.order ? j.order() : 0;
-        if (rank !== null) pending.push({ j, rank });
-      }
-      if (ready >= 2) slots = 0;
-      pending.sort((a, b) => a.rank - b.rank);
-      for (let i = 0; i < slots && i < pending.length; i++) fetchFor(pending[i].j);
-    }
+    if (slots > 0 && ready < 2 && next) fetchFor(next);
     while (holding < places() && running < (compactGraphics ? 1 : MOST)) {
-      let best = null, b = Infinity; for (const j of jobs.values()) if (j.state === 'ready') { const o = j.order ? j.order() : 0; if (o !== null && o < b) { b = o; best = j; } }
+      let best = null, b = Infinity; for (const j of jobs.values()) if (j.state === 'ready') { const o = rank(j); if (o !== null && o < b) { b = o; best = j; } }
       if (!best) return; run(best);
     }
   }, 0);

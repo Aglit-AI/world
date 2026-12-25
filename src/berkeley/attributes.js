@@ -3,6 +3,7 @@ import {outline} from './outline.js';
 // Fetch one bounded window of attributes, without persisting city profiles.
 import {Color} from 'three';
 import {identity} from './details.js';
+import {tenant} from './shops.js';
 
 export function architecturalTags(t,prior){
   const architecture=t['building:architecture']||t.architectural_style||t.architecture||prior?.architecture;
@@ -66,7 +67,11 @@ function metres(value){
 export function attributes(frame,refresh){
   let last,request,next=0,revision=0,limited=false,failures=0;
   const cells=new Map(),names=[],features=[],ways=[];
+  // Keep only a nearby, bounded trail of mapped shop points in this coordinate frame.
+  let shops=new Map();
+  const shopCells=new Map();
   function reset(){
+    shops.clear();shopCells.clear();
     request?.abort();request=null;last=null;failures=0;limited=false;next=0;ways.length=0;cells.clear();names.length=features.length=0;revision++;
   }
   function follow(x,z){
@@ -95,7 +100,7 @@ export function attributes(frame,refresh){
         if(!Array.isArray(result.elements))throw Error('Missing building attributes');
         cells.clear();names.length=features.length=0;
         failures=0;limited=!!result.remark;
-        const incoming=[];
+        const incoming=[],fresh=new Map();
         for(const row of result.elements){
           if(row.geometry?.length&&!row.center){
             const pts=row.geometry.filter(p=>p&&Number.isFinite(p.lat+p.lon));
@@ -116,7 +121,13 @@ export function attributes(frame,refresh){
           if(name&&(t.shop||t.craft||t.amenity||t.tourism||t.leisure||t.historic||t.office)&&
              !/^(bench|toilets|parking|waste_basket|bicycle_parking|vending_machine|recycling)$/.test(t.amenity)){
             const shop=t.shop||t.craft||/^(cafe|restaurant|bar|fast_food|bank|pharmacy|pub|ice_cream|clinic|dentist)$/.test(t.amenity);
-            names.push([name,a,b,!!(t.historic||t.tourism||t.leisure==='park'),shop?'shop':'poi']);
+            if(shop){
+              const id=row.type+':'+row.id,style=t.shop||t.craft||t.amenity;
+              const info=identity({class:style,name});
+              const kind=t.shop||t.craft?'market':info?.kind;
+              const groundFloor=t.level==null||String(t.level).split(';').includes('0');
+              if(Math.hypot(a-x,b-z)<560)fresh.set(id,{x:a,z:b,name,kind,style,groundFloor});
+            }else names.push([name,a,b,!!(t.historic||t.tourism||t.leisure==='park'),'poi']);
           }
           if(!t.building||row.type!=='way')continue;
           const way=outline(row,frame);if(way)incoming.push(way);
@@ -124,6 +135,19 @@ export function attributes(frame,refresh){
           const k=Math.floor(a/32)+','+Math.floor(b/32);
           if(!cells.has(k))cells.set(k,[]);
           cells.get(k).push({a,b,t,name});
+        }
+        // Two query windows at most. A new point for the same OSM object wins.
+        for(const [id,p] of shops){
+          if(fresh.size>=720)break;
+          if(!fresh.has(id)&&Math.hypot(p.x-x,p.z-z)<560)fresh.set(id,p);
+        }
+        shops=fresh;shopCells.clear();
+        for(const p of shops.values()){
+          names.push([p.name,p.x,p.z,false,'shop']);
+          if(!p.groundFloor||!p.kind)continue;
+          const k=Math.floor(p.x/32)+','+Math.floor(p.z/32);
+          if(!shopCells.has(k))shopCells.set(k,[]);
+          shopCells.get(k).push(p);
         }
         limited ||= incoming.length>=600;
         const previous=ways.filter(h=>Math.hypot(x-h.x,z-h.z)<560);
@@ -137,6 +161,34 @@ export function attributes(frame,refresh){
         request=null;
         refresh();
       });
+  }
+  // Join on the actual footprint, including holes, never the closest street.
+  // Only clone changed shells. A locked block keeps its exact shape and heights.
+  function withShops(houses,inside){
+    if(!shopCells.size||!houses.length)return houses;
+    const hits=new Map();
+    for(const h of houses){
+      if(h.part||h.lift||h.model||h.campusArt||h.inferred)continue;
+      const rim=h.rim[0];
+      let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
+      for(const [x,z] of rim){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);b=Math.max(b,z)}
+      if(r-l>320||b-t>320)continue;
+      for(let i=Math.floor(l/32);i<=Math.floor(r/32);i++)for(let j=Math.floor(t/32);j<=Math.floor(b/32);j++){
+        for(const p of shopCells.get(i+','+j)||[]){
+          if(p.x<l||p.x>r||p.z<t||p.z>b||!inside(p.x,p.z,rim)||h.rim.slice(1).some(hole=>inside(p.x,p.z,hole)))continue;
+          if(!hits.has(p)||hits.get(p).size>h.size)hits.set(p,h);
+        }
+      }
+    }
+    if(!hits.size)return houses;
+    const edits=new Map();
+    for(const [p,h] of hits){
+      const target=edits.get(h)||{...h,tenants:[...(h.tenants||[])]};
+      const count=target.tenants.length;
+      tenant(target,p);
+      if(target.tenants.length>count)edits.set(h,target);
+    }
+    return edits.size?houses.map(h=>edits.get(h)||h):houses;
   }
   function match(h,inside){
     if(h.lift||h.inferred||!cells.size)return h;
@@ -187,5 +239,5 @@ export function attributes(frame,refresh){
     if(glass)b.glass=glass;
     return b;
   }
-  return {follow,match,reset,names,features,ways,get limited(){return limited},get busy(){return !!request},get revision(){return revision}};
+  return {follow,match,withShops,reset,names,features,ways,get limited(){return limited},get busy(){return !!request},get revision(){return revision}};
 }

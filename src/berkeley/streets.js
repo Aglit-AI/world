@@ -216,7 +216,10 @@ async function parse(buf,x0,z0,span,inside,preview,signal){
         });
       }
     }
-    if(layer!=='transportation'||tags.brunnel==='tunnel'||Number(tags.layer)<0)return;
+    if(layer!=='transportation'||tags.brunnel==='tunnel'||tags.tunnel==='yes'||tags.location==='underground')return;
+    // Open cuttings and ramps can be below another road without being tunnels.
+    const roadClass=String(tags.class||'').replace(/_link$/,'');
+    if(Number(tags.layer)<0&&!/^(motorway|trunk|primary|secondary|tertiary)$/.test(roadClass))return;
     const kind=tags.subclass||tags.class;
     if(type===3&&kind==='pedestrian'){
       paint(paths,'#000',1);
@@ -246,16 +249,17 @@ async function parse(buf,x0,z0,span,inside,preview,signal){
     if(type===2){
       const rail=tags.class==='rail'||/^(rail|narrow_gauge|tram|light_rail|subway|funicular|preserved|monorail)$/.test(kind);
       if(['abandoned','disused','construction','proposed','razed','miniature'].includes(kind))return;
-      const roadWidth=({motorway:14,trunk:13,primary:12,secondary:10,tertiary:9,minor:7,service:5,track:3,path:2.3,raceway:9,busway:7})[tags.class];
+      const roadWidth=({motorway:14,trunk:13,primary:12,secondary:10,tertiary:9,minor:7,service:5,track:3,path:2.3,raceway:9,busway:7})[roadClass];
+      const ramp=!!roadWidth&&(+tags.ramp===1||/_link$/.test(kind)||roadClass!==tags.class);
       if(!rail&&!roadWidth&&kind!=='platform')return;
-      const width=rail?(kind==='tram'?2.55:3.65):kind==='platform'?3:roadWidth;
+      const width=rail?(kind==='tram'?2.55:3.65):kind==='platform'?3:ramp?Math.min(roadWidth,Number(tags.lanes)>1?7:5.5):roadWidth;
       if(preview&&(kind==='platform'||width<3&&!rail))return;
       if(!preview)routes.push({paths,width:width+4});
       for(const path of paths){
         const bridge=tags.brunnel==='bridge'||(!!tags.bridge&&tags.bridge!=='no')||(!rail&&+tags.layer>0);
         const route=!preview&&(rail||bridge)?{kind,service:tags.service,bridge,layer:Math.min(4,Math.max(1,+tags.layer||1)),path,length:0,points:[0],stops:[]}:null;
-        if(rail&&!route.service)tracks.push(route);
-        const street=!preview&&roadWidth&&!rail&&kind!=='platform'?network.add(path,width,kind,tags,bridge):null;
+        if(rail&&route&&!route.service)tracks.push(route);
+        const street=!preview&&roadWidth&&!rail&&kind!=='platform'?network.add(path,width,kind,ramp?{...tags,class:roadClass,ramp:1}:tags,bridge):null;
         for(let i=1;i<path.length;i++){
           const [x,z]=path[i-1],[a,b]=path[i],dx=a-x,dz=b-z,l=Math.hypot(dx,dz);
           if(route){route.length+=l;route.points.push(route.length)}
@@ -601,6 +605,16 @@ export function streets(scene,ground,inside,build,refresh,frame){
       if(preview){
         t.preview=result;t.raw=buffer;maskVersion++;dirty=true;refresh();return;
       }
+      // Import artwork only on the relevant full-resolution z14 tile.
+      const detail=i===2631&&j===6352?import('./stanford.js').then(m=>m.stanford):
+        i===2651&&j===6288?import('./davis.js').then(m=>m.davis):
+        i===2808&&j===6543?import('./losAngeles.js').then(m=>m.bovard):
+        i===2801&&j===6540?import('./losAngeles.js').then(m=>m.royce):null;
+      if(detail){
+        const apply=await detail.catch(()=>null);
+        if(t.controller.signal.aborted)return;
+        apply?.(result,frame,key);
+      }
       t.data=result;
       t.raw=t.preview=null;
       if(t.data.mask.water.length)waterVersion++;
@@ -809,6 +823,13 @@ export function streets(scene,ground,inside,build,refresh,frame){
         if(altitude<28&&Math.hypot((i+.5)*cell-x,(j+.5)*cell-z)<225)old.locked=true;
         const same=old.parts.length===parts.length&&parts.every((p,i)=>p===old.parts[i]);
         const refine=!airborne&&!old.locked&&(old.photo!==photo.revision||old.detail!==details.revision||old.scan!==survey.state.revision);
+        // A shop response can arrive after approach has frozen the geometry.
+        // Allow a single sign pass per revision, keeping the existing block queue.
+        if(same&&!refine&&!airborne&&old.shops!==details.revision){
+          const houses=details.withShops(old.houses,inside);
+          if(houses!==old.houses){pending.push({k,parts,reuse:true,houses});continue}
+          old.shops=details.revision;
+        }
         // A late tile or survey can put a new wall in a different cell
         // without changing this block's source parts. Check its existing
         // candidates once, rebuilding only if a placement actually changes.
@@ -831,9 +852,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
     if(pending.length){
       const {k,parts,reuse}=pending[0],group=new T.Group(),previous=blocks.get(k);
       const added=extra.get(k)?.houses;
-      const houses=reuse?previous.houses:parts.flatMap(p=>p.houses).filter(h=>!added||!h.inferred||
+      const houses=reuse?(pending[0].houses||previous.houses):details.withShops(parts.flatMap(p=>p.houses).filter(h=>!added||!h.inferred||
         !added.some(q=>inside(h.x,h.z,q.rim[0])||inside(q.x,q.z,h.rim[0]))).map(h=>{
-        if(h.part)return h;
+        if(h.part||h.campusArt)return h;
         // A survey or a whole-building tag can name and tint the podium,
         // but its total height must not replace one level of a stack.
         if(h.tiered){
@@ -846,7 +867,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
         const [lat,lon]=frame.coords(h.x,h.z);
         const seed=(Math.imul(Math.round(lat*1e5),73856093)^Math.imul(Math.round(lon*1e5),19349663))>>>0;
         return h.tiered?{...h,seed}:tradition({...h,seed},details.names);
-      }).flatMap(h=>h.part||h.tiered?[h]:photo.split(h)).map(h=>h.part?h:photo.roof(h));
+      }).flatMap(h=>h.part||h.tiered?[h]:photo.split(h)).map(h=>h.part||h.campusArt?h:photo.roof(h)),inside);
       const paths=parts.flatMap(p=>p.roads),rails=parts.flatMap(p=>p.rails);
       const sites=parts.flatMap(p=>p.sites);
       const candidates=reuse?previous.candidates:photo.plant(k,cell,parts.flatMap(p=>p.trees),houses,rails.length?paths.concat(rails):paths,plantable);
@@ -855,7 +876,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       try{build(group,houses,paths,trees,sites,rails,k,cell)}finally{queries=null}
       if(blocks.has(k))remove(k,blocks.get(k));
       blocks.set(k,{trees,candidates,sites,queries:checks,treeVersion,rails,locked:!!previous?.locked,photo:photo.revision,
-        detail:details.revision,scan:survey.state.revision,rev,group,houses,parts,deckVersions:parts.map(p=>p.deckVersion),flora});
+        shops:reuse&&!pending[0].houses?previous.shops:details.revision,detail:details.revision,scan:survey.state.revision,rev,group,houses,parts,deckVersions:parts.map(p=>p.deckVersion),flora});
       generation++;scene.add(group);
       if(panorama)nextBlock=performance.now()+(airborne?72:42);
       dirty=pending.length>1;

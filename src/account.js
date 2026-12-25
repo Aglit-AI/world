@@ -10,7 +10,7 @@ const PROVIDERS = {
   apple: '<svg viewBox="0 0 24 24" width="1.15em" height="1.15em" aria-hidden="true"><path fill="#fff" d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>',
 };
 /** 'checking' until the server answers; then 'ready' (sign-in works), 'in' (signed in), or 'off' (no sign-in here). */
-export const account = { state: 'checking', registration: '', name: '', preview: false, who: '', journey: false, canLink: false, again: false, none: false, closed: false, email: false, waiting: false };   // none: this server has no sign-in at all   // preview: a test server without sign-in; progress stays in this browser
+export const account = { state: 'checking', registration: '', name: '', preview: false, who: '', journey: false, canLink: false, again: false, none: false, closed: false, waiting: false };   // none: this server has no sign-in at all   // preview: a test server without sign-in; progress stays in this browser
 export const isLocal = () => account.preview || /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/.test(location.hostname);
 
 const PENDING = 'world.pendingName';
@@ -55,7 +55,7 @@ async function readStatus(tries) {
       } catch { /* the name can also be entered on the title */ }
     }
     account.journey = inside && s.journey === true; account.canLink = inside && s.canLink === true;
-    account.again = !!s && s.again === true; account.closed = !!s && s.closed === true; account.email = !!s && s.email === true;
+    account.again = !!s && s.again === true; account.closed = !!s && s.closed === true;
     // after a restart of the server: it asks the login service first, and the title follows as soon as the answer is there
     const waited = account.waiting; account.waiting = !!s && s.waiting === true;
     if (account.waiting) { clearTimeout(poll); poll = setTimeout(() => check(1), 5000); }
@@ -141,8 +141,6 @@ function providers(action) {
     '<label><input type="checkbox" required name="eligible" value="yes"> I’m 13 or older, meet my local age requirement, have guardian permission if required and agree to the Terms.</label>' +
     '<button class="btn" data-account="register">Create World account</button> ' +
     '<button class="btn" data-account="out">Cancel</button></div>';
-  // Production presents all supported methods on the same account page.
-  if (account.email) return '<button class="btn" data-act="' + action + '" data-provider="email">Sign in with Google, Apple or email</button>';
   const one = (id, name) => '<button class="btn sso ' + id + '" data-act="' + action + '" data-provider="' + id + '">' + PROVIDERS[id] + 'Sign in with ' + name + '</button>';
   return one('google', 'Google') + one('apple', 'Apple');
 }
@@ -176,13 +174,14 @@ export function savePanel(esc) {
 }
 /** Press on a provider button. Returns 'leaving' (off to the login page), 'in' (already signed in) or 'unavailable'. */
 export async function signIn(provider) {
+  if (provider !== 'google' && provider !== 'apple') return 'unavailable';
   if (account.state !== 'ready' && account.state !== 'in') await check();
   if (account.state === 'in') return 'in';
   if (account.state !== 'ready') return 'unavailable';
   // login pages do not open inside another page, and cookies may not work there: the game opens in a tab of its own
   if (window.top !== window) { window.open(location.origin + '/', '_blank', 'noopener'); return 'leaving'; }
   try {
-    const r = await fetch('/auth/login?provider=' + (provider === 'email' && account.email ? 'email' : provider === 'apple' ? 'apple' : 'google'), { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+    const r = await fetch('/auth/login?provider=' + provider, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
     const go = r.ok ? (await r.json()).go : '';
     if (typeof go !== 'string' || !go.startsWith('https://')) return 'unavailable';
     location.assign(go); return 'leaving';

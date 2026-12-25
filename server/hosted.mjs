@@ -137,7 +137,10 @@ export async function start(root, attach) {
   const emit = server.emit.bind(server);
   server.emit = (ev, req, out, ...rest) => {
     if (ev === 'request' || ev === 'checkContinue' || ev === 'checkExpectation') {
-      out.setHeader('Content-Security-Policy', req.url.split('?')[0] === '/src/berkeley/index.html' ? campusCsp : csp);
+      const page=req.url.split('?')[0];
+      // The game itself keeps its existing script and connection policy.
+      const metrics = "default-src 'none'; script-src 'self' https://www.googletagmanager.com; connect-src https://*.google-analytics.com https://*.analytics.google.com https://www.google-analytics.com; img-src https://*.google-analytics.com; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
+      out.setHeader('Content-Security-Policy', page === '/src/analytics/visits.html' ? metrics : page === '/src/berkeley/index.html' ? campusCsp : csp);
       if (refused(req)) { out.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' }); out.end('Not public.\n'); return true; }
       // only /health itself is an answer for everybody; whatever is ever added below it stays inside
       if (String(req.url).startsWith('/health/')) { out.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' }); out.end('Not found.\n'); return true; }
@@ -150,7 +153,7 @@ export async function start(root, attach) {
   // Allow 50 occupied public channels plus headroom while preserving the per-world and per-address limits.
   // joinRate: new connections per address, one every two seconds after the first twelve, so that reconnecting does not renew what one connection may do
   let accountOf, store;
-  const { hub } = attach(server, { origin, chatCheck: req => accountOf?.chatCheck(req), accountOf: req => accountOf?.(req),
+  const { hub } = attach(server, { origin, version: String(cfg.version || ''), chatCheck: req => accountOf?.chatCheck(req), accountOf: req => accountOf?.(req),
     profileOf: id => store.profile(id), guestName: (...args) => store?.guestName(...args),
     maxLinks: 64, maxPerIp: 4, roomsPerIp: 3, maxRooms: 64, privateRooms: 6, joinRate: [0.5, 12], ipOf: cfg.forwarded === true ? last : () => '' });
   attachLink(server, cfg.forwarded === true ? { origin, ipOf: last } : { origin });     // The Creator link (LINK.md 6 lists the paths a proxy must pass)

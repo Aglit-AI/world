@@ -1,4 +1,5 @@
 import { cleanMessage } from '../cleanMessage.js';
+import { mention } from './mention.js';
 import { loadoutLock } from '../loadout.js';
 let retryLoadout = false;
 import { receive as editRules } from './editors.js';
@@ -32,7 +33,7 @@ let world = false, ticket = '', auto = false, autoT = 0, autoWait = FIRST_WAIT, 
 const mates = new Set(), hides = new Map();
 
 let seatAt = null, sentAt = null;                              // the spot the room keeps while we are at home, and the last one we told it
-let chatAllowed = false, globalChat = false;
+let chatAllowed = false, globalChat = false, directChat = false, canBroadcast = false, canAttach = false;
 const net = {
   get live() { return joined; },
   homeSeat: true,                                              // one may go home from a room: the seat waits, away, where we left (creator/index.js)
@@ -49,6 +50,9 @@ const net = {
   enterMap: started, reconnect: autoJoin, make, join, chat, emote, point, goTo, holdLift, helper,
   get world() { return world; }, get ticket() { return ticket; }, get choice() { return choice(); }, get seeking() { return auto && !joined; },
   get globalChat() { return globalChat; },
+  get capacity() { return capacity; },
+  get canBroadcast() { return joined && canBroadcast; },
+  get canAttach() { return joined && directChat && canAttach; },
   get canTalk() { return joined && chatAllowed; }, get hasMates() { return [...mates].some((s) => heroes.get(s)); }, get ears() { return ears; }, setEars,
   /** The hour, for everybody in the room. */
   setTime: (h) => joined && link.send({ t: 'time', h }),
@@ -194,11 +198,20 @@ function closed(text, code, room) { const was = joined, seeking = auto && !was, 
   else if (was) emit('toast', { text, kind: 'warn' });
   if (choice() === 'world' && !held && code !== 'other' && code !== 'removed') later(was || back ? 1500 : autoWait);
   panel.refresh(); }
+let connectedVersion, capacity=NET.ROOM_SEATS;
 function welcome(m) {
+  capacity=m.capacity||NET.ROOM_SEATS;
+  if (m.version) {
+    if (connectedVersion && connectedVersion !== m.version) emit('world:update');
+    connectedVersion = m.version;
+  }
   if (!!m.globe !== !!G.sys.real) { leave(); later(4000); return; }
   panel.resetParty();
   chatAllowed = m.canTalk === true;
   globalChat = m.globalChat === true;
+  directChat = m.directChat === true;
+  canBroadcast = m.canBroadcast === true;
+  canAttach = m.canAttach === true;
   const again = joined;
   if (!again && atHome()) goHome();                          // still in the own world here, so the house closes and lets go as always
   if (!G.sys.real && !again) { own = { hours: G.time.hours, day: G.time.day }; mobs.start(); } else if (!G.sys.real) mobs.reset();
@@ -212,7 +225,7 @@ function welcome(m) {
   if (myName.endsWith('#TRAV')) {
     try { localStorage.setItem('world.guest-name', myName.split('#')[0]); } catch { /* private browsing */ }
   }
-  if (chatAllowed) link.send({ t: 'ears', on: ears ? 1 : 0, global: globalChat });
+  if (chatAllowed) syncEars();
   if (!G.sys.real) setEnv(m.env);
   else if (!again) G.sys.real.arriveTogether(m.you);
   if (!G.sys.real && !again && Math.hypot(m.at[0] - G.player.pos.x, m.at[2] - G.player.pos.z) > 6) moveHero(m.at[0], m.at[2]);
@@ -260,7 +273,17 @@ const HEAR = {
   env(m) { setEnv(m); },
   fix(m) { if (m.tp && Math.hypot(m.x - G.player.pos.x, m.z - G.player.pos.z) > 12) emit('toast', { text: 'One moment, then try again.', kind: 'warn' }); moveHero(m.x, m.z, m.y); },
   mob: mobs.group, gone: mobs.gone, sim: mobs.sim, h: mobs.struck, hp: mobs.health, sts: mobs.statuses, foe: mobs.foe, kill: mobs.kill, camp(m) { mobs.campCleared(m); if (CAMP_MAP[m.id] && !(m.who || []).includes(link.you) && need().includes(m.id)) panel.line('Others cleared ' + CAMP_MAP[m.id].name + '. It fills up again for your story once nobody stands near it.'); }, boss: mobs.boss, lure: mobs.lured,
-  mark(m) { if (muted(m.p)) return; pins = pins.filter((p) => p.slot !== m.p); pins.push({ slot: m.p, x: m.x, z: m.z, t: 14 }); const y = Math.max(heightAt(m.x, m.z), 0), o = { x: m.x, y, z: m.z, color: heroes.colorOf(m.p), radius: 0.8 }; spawnFx('pillar', { ...o, dur: 1.4 }); spawnFx('ring', { ...o, radius: 2.4, dur: 0.6 }); panel.pinned(m.p); },
+  mark(m) {
+    // The originator already placed their pin on input. A late echo must
+    // neither replay the effects nor replace their newer mark.
+    if (m.p === link.you || muted(m.p)) return;
+    if (G.sys.real) {
+      if (!Number.isFinite(m.lat + m.lon)) return;
+      G.sys.real.placeVisitor(m);
+      if (Math.hypot(m.x - G.player.pos.x, m.z - G.player.pos.z) >= 500) return;
+    } else if (!Number.isFinite(m.x + m.z)) return;
+    pin(m.p, m.x, m.z, m.y);
+  },
   revive(m) { revived(m); },
   parry(m) { emit('net:parry', m); },                  // somebody turned a blow: src/timing/
   carshiv(m) { emit('net:carshiv', m); },              // somebody holds up Carshiv: src/carshiv/
@@ -411,19 +434,26 @@ function call(d, x, z) { return link.send({ t: 'call', d, x, z }) ? d : null; }
 function muted(slot) { const f = heroes.get(slot); return !!f && mutes.get(slot) === f.name; }
 function mute(slot) { const f = heroes.get(slot); if (!f) return; if (muted(slot)) mutes.delete(slot); else { mutes.set(slot, f.name); pins = pins.filter((p) => p.slot !== slot); panel.hush(slot); } if (joined) link.send({ t: 'hush', p: slot, on: muted(slot) ? 1 : 0 }); panel.refresh(); }
 function receiveChat(m, text, where) {
-  if (!net.canTalk || !ears || !text) return;
+  if (!net.canTalk || !ears || !(text || m.photo)) return;
   text = cleanMessage(text);
+  if (where === 'direct') {
+    if (directChat && (m.author ? globalChat : !muted(m.p))) panel.direct(m, text);
+    return;
+  }
   if (m.author) {
     if (globalChat && m.w === 'global') panel.remoteChat(m.author, m.n, text);
   } else if (!muted(m.p)) panel.chat(m.p, text, where);
 }
-function chat(text) {
-  const m = cleanText(text, NET.CHAT_MAX);
-  return !!m && net.canTalk && ears && link.send({ t: 'chat', m, to: globalChat ? 'global' : 'near' });
+function chat(text, photo) {
+  const m = cleanText(text, NET.CHAT_MAX), direct = mention(m);
+  if (!m || !net.canTalk || !ears || (direct ? !directChat || direct.error : !canBroadcast)) return false;
+  if (photo && (!direct || !net.canAttach)) return false;
+  return link.send({ t: 'chat', m, to: direct ? 'direct' : globalChat ? 'global' : 'near', photo });
 }
 let ears = false; // Chat is an explicit choice each session, including for private invitations.
-function setEars(on) { ears = !!on;  if (joined) link.send({ t: 'ears', on: ears ? 1 : 0, global: globalChat }); panel.refresh(); }
-function say(id) { return net.canTalk && ears && !!words(id) && link.send({ t: 'say', id }); }
+function syncEars() { link.send({ t: 'ears', on: ears ? 1 : 0, global: globalChat, direct: directChat }); }
+function setEars(on) { ears = !!on; if (joined) syncEars(); panel.refresh(); }
+function say(id) { return net.canTalk && canBroadcast && ears && !!words(id) && link.send({ t: 'say', id }); }
 /** Report a player; enough reports from different players send them out of a shared world. The reporter stops seeing and hearing them at once. */
 function report(slot) {
   const f = heroes.get(slot);
@@ -441,17 +471,32 @@ function emote(id) {
   panel.emoted(link.you, id);
   if (G.mode === 'play' && G.player.state === 'ground' && G.player.speed < 0.5) { poseT = 1.8; heroes.gesture(loadHero(G.player.heroId), id); }
 }
+function pin(slot, x, z, y = Math.max(heightAt(x, z), 0)) {
+  pins = pins.filter(p => p.slot !== slot);
+  pins.push({ slot, x, y, z, t: 14 });
+  const o = { x, y, z, color: heroes.colorOf(slot) };
+  spawnFx('pillar', { ...o, radius: 0.8, dur: 1.4 });
+  spawnFx('ring', { ...o, radius: 2.4, dur: 0.6 });
+  panel.pinned(slot);
+}
 /** Point at what the middle of the screen looks at, or at (x, z) from the map. */
 function point(x, z) {
   if (!joined) return;
+  let top;
   if (x === undefined) {
     const o = ctx.camera.position, d = ctx.camera.getWorldDirection(o.clone());
     let hit = null;
-    for (let s = 4; s < 260 && !hit; s += s < 60 ? 1.5 : 4) { const px = o.x + d.x * s, py = o.y + d.y * s, pz = o.z + d.z * s; if (!inWorld(px, pz)) break; if (py <= Math.max(heightAt(px, pz), 0)) hit = [px, pz]; }
+    for (let s = 4; s < 260 && !hit; s += s < 60 ? 1.5 : 4) { const px = o.x + d.x * s, py = o.y + d.y * s, pz = o.z + d.z * s; if (!inWorld(px, pz)) break; const floor = Math.max(heightAt(px,pz), 0, G.sys.climb?.solids.floor(px,pz,py+3)??-Infinity);
+      if (py <= floor) { hit = [px, pz]; top=floor; } }
     if (!hit) { const p = G.player.pos; hit = [p.x + d.x * 30, p.z + d.z * 30]; }
     [x, z] = hit;
   }
-  if (inWorld(x, z)) link.send({ t: 'mark', x, z });
+  if (!inWorld(x, z)) return;
+  const marker = G.sys.real ? G.sys.real.marker(x, z, top ?? heightAt(x, z)) : { x, z };
+  // Give immediate feedback even during reconnect. Peers still receive
+  // only marks accepted by the server's range, mute and rate checks.
+  pin(link.you, x, z, top);
+  if (!link.send({ t: 'mark', ...marker })) panel.line('Reconnecting. Only you can see this point.');
 }
 let holding = false;
 function holdLift(v) { holding = v; }

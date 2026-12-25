@@ -2,7 +2,7 @@ import {canopy} from './canopy.js';
 import {createStore,round,box} from '../climb/solids.js';
 import {addBench} from '../benches.js';
 import {coffeePart} from './coffee.js';
-import { KITDATA,model } from '../anime/env/kit.js';
+import { KITDATA,model,scenerySource } from '../anime/env/kit.js';
 import { foliageMat } from '../anime/look/cohesion.js';
 import * as T from 'three';
 
@@ -24,7 +24,13 @@ function wings(rings, inside) {
   const X=axis(0),Z=axis(1);
   const rows=Array.from({length:Z.n},(_,j)=>Array.from({length:X.n},(_,i)=>{
     const x=X.lo+(i+.5)*X.step,z=Z.lo+(j+.5)*Z.step;
-    return inside(x,z,local[0])&&!local.slice(1).some(r=>inside(x,z,r));
+    // A center-only sample lets gables bridge narrow courtyards or extend
+    // past a clipped corner. Sample inside the cell corners as well.
+    const within=(a,b)=>inside(a,b,local[0])&&!local.some((r,k)=>k&&inside(a,b,r));
+    if(!within(x,z))return false;
+    if(local.length===1&&local[0].length===4)return true;
+    const w=.36*X.step,h=.36*Z.step;
+    return within(x-w,z-h)&&within(x+w,z-h)&&within(x+w,z+h)&&within(x-w,z+h);
   }));
   const result=[];
   for(let j=0;j<Z.n;j++)for(let i=0;i<X.n;i++){
@@ -54,7 +60,7 @@ const paint={Bark_NormalTree:'#977358',Bark_TwistedTree:'#906249',Flowers:'#ffb7
 const barkRadius={tree_round_a:.41,tree_round_b:.41,tree_round_c:.38,
   tree_twisted_a:1.04,tree_twisted_b:.91,pine_a:.21,pine_b:.33,pine_c:.31};
 export async function roofBuilder(fetchAsset,inside,offset){
-  const [index,bin]=KITDATA.ready?[null,null]:await Promise.all(['world.json','world.bin'].map(f=>fetchAsset(root+f)));
+  const [index,bin]=KITDATA.ready?[null,null]:await Promise.all(['world.json','world.bin'].map(f=>offset?scenerySource(f):fetchAsset(root+f)));
   const parts=new Map(),maps=new Map(),loader=new T.TextureLoader();
   const foliage=canopy();
   // Small furniture repeats over whole districts. Submit just the nearby
@@ -141,8 +147,8 @@ export async function roofBuilder(fetchAsset,inside,offset){
     trunks.push(round(offset.x+x,offset.z+z,Math.max(.2,radius),
       -Infinity,offset.y+y+height,'wall',{tree,base:y+offset.y}));
   }
-  function put(name,x,y,z,yaw,w,h,d,tint){
-    if(offset&&barkRadius[name])trunk(x,y,z,barkRadius[name]*Math.sqrt(w*d),parts.get(name).stemHeight*h,name.startsWith('pine')?'Pine':'Broadleaf tree');
+  function put(name,x,y,z,yaw,w,h,d,tint,species){
+    if(offset&&barkRadius[name])trunk(x,y,z,barkRadius[name]*Math.sqrt(w*d),parts.get(name).stemHeight*h,species||(name.startsWith('pine')?'Pine':'Broadleaf tree'));
     if(name==='coffeeCounter'&&!parts.has(name))parts.set(name,[coffeePart()]);
     obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.set(w,h,d);obj.updateMatrix();
     if(!batches.has(name))batches.set(name,[]);

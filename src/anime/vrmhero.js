@@ -19,7 +19,7 @@ import { compactGraphics } from '../quality/index.js';
 import { kitOf } from '../arms.js';
 import { lentClips, ownType } from '../armposes.js';
 import { lightFigure } from './look/herolight.js';
-import { file, fetchAll, pictures } from './line/files.js';
+import { file, pictures } from './line/files.js';
 import { ask } from './line/line.js';
 import { giveStand, useMaker } from './line/stand.js';
 import { personaPose, personaFace } from './look/personality.js';
@@ -663,8 +663,10 @@ export function createVrmHero(heroId, model, humanoid, opts) {
   h.skin = null; h.who = h.who || heroId;
   giveStand(h, { file: set.file, head: set.head });                            // shown until the body is ready
   // the line (line/line.js) decides when: nearest and in view first for townsfolk, the hero being played before everybody
+  // Import the decoder alongside the selected file, without prefetching the cast.
+  if (!npc) libs().catch(() => {});
   ask({ key: h, name: heroId, files: [set.file, 'moves.bin'], order: (opts && opts.order) || (() => {
-    if (!npc && !h.peerRequested && G.mode === 'title' && !document.body.classList.contains('op-on') && h.titleSelected !== undefined) {
+    if (!npc && !h.peerRequested && G.mode === 'title' && !document.body.classList.contains('op-on') && G.sys.titlepick) {
       return h.titleSelected ? -10000 : null;
     }
     // Hidden party members stay queued until selected or needed by a peer.
@@ -691,4 +693,3 @@ useMaker({ buildSkin, ready });
 /** For src/net/figure.js: other players' heroes are copies of these bodies, moved by the same code. */
 export { updateSkin, wear, takeOff, gripFor };
 export const bodyOf = (heroId) => ({ file: SETUP[heroId].file, head: SETUP[heroId].head });
-if (!compactGraphics) setTimeout(() => { preload('sorrel'); fetchAll(); }, 0);

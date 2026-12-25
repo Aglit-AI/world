@@ -1,5 +1,6 @@
 // Spatially index only the active map window. A busy plaza should produce
 // one arrival, not a sequence of names as the player turns in place.
+import {visit,region} from '../analytics/cities.js';
 export function arrivals(frame,roads,list,points,show){
   const bins=new Map(),recent=new Map(),areas=[],lines=new Map();
   let version=-1,active,last,next=0,cooldown=0;
@@ -49,7 +50,8 @@ export function arrivals(frame,roads,list,points,show){
     version=roads.coverVersion;bins.clear();areas.length=0;lines.clear();
     if(frame.home){
       for(const b of list)if(b.name){
-        if(b.front)add(b.name,b.front.a,b.front.c,22);
+        if(b.entry)add(b.name,b.entry.x,b.entry.z,22);
+        else if(b.front)add(b.name,b.front.a,b.front.c,22);
         else add(b.name,b.x,b.z,Math.min(40,b.radius+10));
       }
       for(const [name,x,z] of points)add(name,x,z,12);
@@ -62,7 +64,7 @@ export function arrivals(frame,roads,list,points,show){
     }
   }
   let cached,request,serial=0,pending,current,streetAfter=0,waiting=false;
-  const campus=['Berkeley','California','United States'];
+  const campus=region({city:'Berkeley',state:'California',country:'United States'});
   let refreshAfter=0;
   function regionAt(x,z,known){
     const [lat,lon]=frame.coords(x,z);
@@ -91,7 +93,7 @@ export function arrivals(frame,roads,list,points,show){
       if(!r.ok)return [];
       const p=(await r.json()).features?.[0]?.properties;
       if(!p||signal.aborted)return [];
-      const parts=[p.city||p.town||p.village||p.county,p.state||p.province,p.country].filter(Boolean);
+      const parts=region(p);
       if(parts.length)cached={lat,lon,parts};
       return parts;
     }catch{return []}finally{clearTimeout(timer);if(request?.signal===signal)request=null}
@@ -121,6 +123,9 @@ export function arrivals(frame,roads,list,points,show){
   function storefront(x,z){
     if(frontVersion!==roads.generation){
       frontVersion=roads.generation;fronts=roads.venues();doors=roads.entrances();
+      if(frame.home)for(const b of list)for(const shop of b.outlets||[]){
+        if(shop.name)fronts.push([shop.name,shop.front.a,shop.front.c]);
+      }
     }
     let score=32,shop;
     function consider(name,a,b){
@@ -141,6 +146,7 @@ export function arrivals(frame,roads,list,points,show){
     next=now+260;
     if(version!==roads.coverVersion)rebuild();
     if(waiting)return;
+    visit(regionAt(x,z),now);
     // Refresh as the player walks out of a locality. Update a visible
     // subtitle in place so the entrance animation and sound fire once.
     if(!request&&now>=refreshAfter&&!regionAt(x,z).length&&location.protocol!=='file:'){

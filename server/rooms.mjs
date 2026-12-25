@@ -12,6 +12,7 @@ import { C, data, enemyDef, enemyStats, CHAIN_MAX, MOVE, HIT_RATE, POISE_MAX, ow
 import { PUBLIC_CHANNELS, readChannel, atWorldLimit, safeName, reportsEnough, foldName, freeBase } from './worlds.mjs';
 import { netKey } from './addr.mjs';
 import { PHRASES } from '../src/net/protocol.js';
+import { mention } from '../src/net/mention.js';
 import { advance } from '../src/daylight/clock.js';
 import { STRETCH, TURN } from '../src/daylight/blend.js';
 import { addHunts, huntTick, huntUnseat, huntWelcome } from './hunts.mjs';
@@ -122,10 +123,10 @@ class Player {
 // Rooms
 // =============================================================================
 class Room {
-  constructor(code, pass, now, clock, sandbox) {
+  constructor(code, pass, now, clock, sandbox, seats) {
     this.code = code; this.t0 = now; this.sandbox = sandbox;
     this.salt = randomBytes(16); this.pass = pass ? this.hash(pass) : null;
-    this.players = new Array(NET.MAX_PLAYERS).fill(null);
+    this.players = new Array(seats).fill(null);
     this.groups = new Map(); this.byId = new Map(); this.nextId = 1; this.nextCall = 1;
     this.camps = new Map();            // camp id -> { clearedAt, dead: [slot index], lastKill }
     this.bossDay = new Map();          // boss id -> room day of its last defeat
@@ -191,7 +192,7 @@ class Room {
   }
   welcome(p, now) {
     p.known.clear(); p.sent.clear(); p.fix.clear();
-    this.tell(p, { t: 'welcome', globalChat: publicWorld(this), canTalk: canChat(p.link), v: PROTOCOL, room: this.code, lock: this.pass ? 1 : 0, shut: this.shut ? 1 : 0, you: p.slot, seat: p.seat, hold: NET.SEAT_HOLD_MS, now: this.time(now), sandbox: this.sandbox ? 1 : 0,
+    this.tell(p, { t: 'welcome', capacity:this.players.length, version: p.link.hub.opts.version, globalChat: publicWorld(this), canTalk: canChat(p.link), directChat: true, canAttach: !!p.link.account && canChat(p.link), canBroadcast: canBroadcast(p.link, this), v: PROTOCOL, room: this.code, lock: this.pass ? 1 : 0, shut: this.shut ? 1 : 0, you: p.slot, seat: p.seat, hold: NET.SEAT_HOLD_MS, now: this.time(now), sandbox: this.sandbox ? 1 : 0,
       at: [round(p.x), round(p.y), round(p.z)], players: [...this.seated()].map((q) => this.cardFor(q, p)), env: this.env(now), owed: p.owed, host: this.world ? -1 : this.host ? this.host.slot : -1,
       globe: !!this.globe, world: this.world ? 1 : 0, channel: this.channel, ticket: p.ticket });
     if (this.globe) return;
@@ -581,7 +582,7 @@ function inSight(a, b, radius = NET.SEE_PLAYER) {
   const east = Math.min(dl, 360 - dl) * 111320 * Math.cos((a.lat + b.lat) * Math.PI / 360);
   return north * north + east * east <= radius * radius;
 }
-const globeMessages = new Set(['leave','ping','prof','chat','ears','hush','globalMute','emote','report','ride','wpet','shape']);
+const globeMessages = new Set(['leave','ping','prof','chat','ears','hush','globalMute','emote','report','ride','wpet','shape','mark','party']);
 const channelKey = (channel, globe) => globe ? 'earth:' + channel : channel;
 SAY.party = partyMessage;
 
@@ -593,7 +594,7 @@ function sitDown(link, room, m, now, mate = null) {
   const prof = readProfile(m.prof);                        // the dearest check comes last
   if (!prof) { link.hub.tidy(room); return bad(link, 'profile'); }
   const p = room.seatFor(link.hub.publicName(link, m.name), now);
-  if (!p) return link.no('full', 'That room already has ' + NET.MAX_PLAYERS + ' players.');
+  if (!p) return link.no('full', 'That room already has ' + room.players.length + ' players.');
   p.ears = m.chatOn === true && canChat(link);
   if (mate && !mate.gone) p.band = mate.band;
   p.prof = prof; p.open = readOpen(m.open); p.need = readNeed(m.need, p);
@@ -631,7 +632,7 @@ SAY.any = (link, _p, _r, m, now) => {
     if (hub.rooms.size >= hub.opts.maxRooms || hub.roomsFull(link.ip)) return link.no('busy', 'Every shared world is full.');
     if (!hub.makes(link.ip, now)) return slowDown(link, 'Too many new worlds from here. Wait a minute.');
     const c = m.clock && typeof m.clock === 'object' ? m.clock : {};
-    room = new Room(hub.freeCode(), '', now, { h: isNum(c.h, 0, 23.9999) ? c.h : 8, d: isInt(c.d, 1, 99999) ? c.d : 1 }, hub.opts.sandbox);
+    room = new Room(hub.freeCode(), '', now, { h: isNum(c.h, 0, 23.9999) ? c.h : 8, d: isInt(c.d, 1, 99999) ? c.d : 1 }, hub.opts.sandbox, globe ? NET.MAX_PLAYERS : NET.ROOM_SEATS);
     room.world = true; room.globe = globe; room.opener = link.ip;
     room.channel = channel;
     room.scope = typeof channel === 'number' ? 'public:' + channel : 'invite:' + createHash('sha256').update(channel).digest('hex');
@@ -650,7 +651,7 @@ SAY.make = (link, _p, _r, m, now) => {
   if (hub.roomsFull(link.ip)) return link.no('busy', 'Rooms opened from here are already open. Join one of them, or wait until one closes.');
   const c = m.clock && typeof m.clock === 'object' ? m.clock : {};
   const clock = { h: isNum(c.h, 0, 23.9999) ? c.h : 8, d: isInt(c.d, 1, 99999) ? c.d : 1 };
-  const room = new Room(hub.freeCode(), pass, now, clock, hub.opts.sandbox);
+  const room = new Room(hub.freeCode(), pass, now, clock, hub.opts.sandbox, NET.ROOM_SEATS);
   room.opener = link.ip; room.globe = m.globe === true;
   hub.rooms.set(room.code, room);
   hub.note('room opened');
@@ -666,7 +667,7 @@ SAY.join = (link, _p, _r, m, now) => {
   hub.tryOk(link.ip);
   if (room.barredNow(link.ip, now)) return link.no('barred', 'You cannot come into this room right now.');
   if (room.shut) return link.no('shut', 'This room is not letting anybody new in right now.');
-  if (room.freeSlot(now) < 0) return link.no('full', 'That room already has ' + NET.MAX_PLAYERS + ' players.');
+  if (room.freeSlot(now) < 0) return link.no('full', 'That room already has ' + room.players.length + ' players.');
   const ticket = typeof m.with === 'string' ? Buffer.from(m.with.slice(0, 32)) : null;
   let mate = null;
   if (ticket) for (const q of room.seated()) { const t = Buffer.from(q.ticket); if (t.length === ticket.length && timingSafeEqual(t, ticket)) mate = q; }
@@ -692,7 +693,7 @@ SAY.back = (link, _p, _r, m, now) => {
   }
   // A resumed seat is not proof of chat consent. The client opts back in
   // after receiving its welcome and the current account permissions.
-  p.ears = false; p.globalChat = false; p.heard?.clear();
+  p.ears = false; p.globalChat = false; p.directChat = false; p.heard?.clear();
   // Never trust a held seat to establish ownership of an account name.
   p.name = link.hub.publicName(link, m.name || p.name.split('#')[0], p);
   if (m.open !== undefined) p.open = readOpen(m.open);
@@ -768,6 +769,45 @@ const denyChat = link => link.send({t:'no',code:'chat',m:'Chat session expired. 
 // Global is opt-in, and only numeric public worlds participate. Never expose
 // room slots, invitation tickets, or account IDs outside their own room.
 const publicWorld = room => !!room?.world && Number.isInteger(room.channel);
+const canBroadcast = (link, room) => canChat(link) && (!publicWorld(room) || !!link.account);
+const signInForChat = 'Sign in with Google or Apple to post in public chat.';
+function hearsSender(p, q, sameRoom, now) {
+  const hub = p.link.hub;
+  return q !== p && q.ears && canChat(q.link) && !(sameRoom && q.shush.has(p.slot)) &&
+    !hub.mutes.has(chatKey(q.link), chatKey(p.link), now) &&
+    (q.ip === p.ip || !hub.mutes.has(q.ip, p.ip, now));
+}
+function rememberRemote(p, q) {
+  q.heard ||= new Map();
+  q.heard.delete(p.chatId);
+  q.heard.set(p.chatId, chatKey(p.link));
+  if (q.heard.size > 128) q.heard.delete(q.heard.keys().next().value);
+}
+function whisper(link, p, room, name, text, now, photo) {
+  const no = m => link.send({ t: 'no', code: 'chat', m });
+  const target = foldName(name), full = target.includes('#');
+  // Resolve before checking opt-in or mute. Those flags should never redirect
+  // an ambiguous message to another player with the same first name.
+  const global = publicWorld(room) && p.globalChat;
+  const rooms = global ? link.hub.channels.values() : [room];
+  let recipient;
+  for (const other of rooms) {
+    if (other !== room && !publicWorld(other)) continue;
+    for (const q of other.present()) {
+      const candidate = foldName(q.name);
+      if (full ? candidate !== target : candidate.split(/[ #]/, 1)[0] !== target) continue;
+      if (recipient || (!full && candidate.includes(' '))) return no('Use the full @name#tag to choose one player.');
+      recipient = q;
+    }
+  }
+  const q = recipient, same = q?.link?.room === room;
+  if (!q?.directChat || (!same && !q.globalChat) || !hearsSender(p, q, same, now))
+    return no('Private message not sent. Check their name and that chat is on.');
+  const direct = { t: 'chat', w: 'direct', m: text, ...(photo ? { photo } : {}) };
+  if (!same) rememberRemote(p, q);
+  q.link.send({ ...direct, n: p.name, ...(same ? { p: p.slot } : { author: p.chatId }) });
+  link.send({ ...direct, p: p.slot, n: q.name });
+}
 function broadcastGlobal(link, p, room, message, now) {
   const hub = link.hub;
   hub.globalTalk ||= new Bucket(...ROOM_TALK, now);
@@ -777,16 +817,8 @@ function broadcastGlobal(link, p, room, message, now) {
   for (const other of hub.channels.values()) {
     if (!publicWorld(other)) continue;
     for (const q of other.present()) {
-      if (q === p || !q.globalChat || !q.ears || !canChat(q.link)) continue;
-      if (room === other && q.shush.has(p.slot)) continue;
-      if (hub.mutes.has(chatKey(q.link), chatKey(p.link), now) ||
-          (q.ip !== p.ip && hub.mutes.has(q.ip, p.ip, now))) continue;
-      if (room !== other) {
-        q.heard ||= new Map();
-        q.heard.delete(p.chatId);
-        q.heard.set(p.chatId, chatKey(p.link));
-        if (q.heard.size > 128) q.heard.delete(q.heard.keys().next().value);
-      }
+      if (!q.globalChat || !hearsSender(p, q, room === other, now)) continue;
+      if (room !== other) rememberRemote(p, q);
       q.link.raw(room === other ? local : remote);
     }
   }
@@ -801,6 +833,31 @@ SAY.globalMute = (link, p, room, m, now) => {
   if (m.report === true) link.hub.count('global chat report');
   link.send({ t: 'no', code: 'call', m: m.report === true ? 'Report counted and player muted.' : 'Player muted.' });
 };
+// One small, baseline JPEG in a single existing chat frame. Refuse large
+// dimensions, metadata and extra streams. There is no attachment URL or store.
+function chatPhoto(data) {
+  if (typeof data !== 'string' || data.length > 6800 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return false;
+  const b = Buffer.from(data, 'base64');
+  if (b.length < 64 || b.readUInt16BE(0) !== 0xffd8 || b.readUInt16BE(b.length - 2) !== 0xffd9) return false;
+  let frame = false;
+  for (let at = 2; at + 4 < b.length;) {
+    const marker = b.readUInt16BE(at), size = b.readUInt16BE(at + 2);
+    if (size < 2 || at + 2 + size >= b.length - 2) return false;
+    if (marker === 0xffc0) {
+      if (frame || size < 11 || b[at + 4] !== 8 ||
+          !isInt(b.readUInt16BE(at + 5), 1, 320) || !isInt(b.readUInt16BE(at + 7), 1, 320)) return false;
+      frame = true;
+    } else if (marker === 0xffda) {
+      if (!frame) return false;
+      for (let i = at + 2 + size; i < b.length - 2; i++)
+        if (b[i] === 0xff && b[i+1] !== 0 && !(b[i+1] >= 0xd0 && b[i+1] <= 0xd7)) return false;
+      return true;
+    } else if (![0xffdb, 0xffc4, 0xffdd].includes(marker) &&
+               !(marker === 0xffe0 && size === 16 && b.toString('ascii', at + 4, at + 9) === 'JFIF\0')) return false;
+    at += 2 + size;
+  }
+  return false;
+}
 SAY.chat = (link, p, room, m, now) => {
   if (!canChat(link)) return denyChat(link);
   if (!p.ears) return link.send({t:'no',code:'chat',m:'Turn on chat before sending.'});
@@ -813,9 +870,19 @@ SAY.chat = (link, p, room, m, now) => {
   const no = (t) => link.send({ t: 'no', code: 'chat', m: t }), rec = link.hub.ip(link.ip, now), friends = m.to === 'friends';
   rec.talk ||= { b: new Bucket(...ADDR_TALK, now), print: '', at: -1e9 }; room.talkB ||= new Bucket(...ROOM_TALK, now);
   if (!rec.talk.b.take(1, now) || !room.talkB.take(1, now)) return no('Too many messages at once. Wait a moment.');
-  const seen = screen(text), mark = print(text);
+  const direct = mention(text);
+  if (direct?.error) return no(direct.error);
+  if (m.photo !== undefined && (!link.account || !direct || !chatPhoto(m.photo)))
+    return no('Sign in to send a small image privately to @name.');
+  if (direct ? !p.directChat || (!direct.body && !m.photo) : m.to === 'direct') return no('Enter @name and a private message.');
+  if (!direct && !canBroadcast(link, room)) return no(signInForChat);
+  const seen = direct && !direct.body ? { text: '' } : screen(direct ? direct.body : text), mark = print(text + (m.photo || ''));
   if (seen.refused) { link.hub.count('chat refused'); return no(seen.refused); }
   if (rec.talk.print === mark && now - rec.talk.at < SAME_MS) return no('You just said that.');
+  if (direct) {
+    rec.talk.print = mark; rec.talk.at = now;
+    return whisper(link, p, room, direct.name, seen.text, now, m.photo);
+  }
   if (m.to === 'global') {
     if (!publicWorld(room) || !p.globalChat) return no('Global chat is unavailable here.');
     rec.talk.print = mark; rec.talk.at = now;
@@ -844,11 +911,13 @@ SAY.ears = (link, p, room, m, now) => { if (!m.on) p.ears = false;
   else if (canChat(link) && p.helpB.take(0.25, now)) {
     p.ears = true;
     p.globalChat = publicWorld(room) && m.global === true;
+    p.directChat = m.direct === true;
   } };
 /** A ready-made phrase: everybody in the room may read these, the client puts the words to the id. */
 SAY.say = (link, p, room, m, now) => {
   if (!canChat(link)) return denyChat(link);
   if (!p.ears) return link.send({t:'no',code:'chat',m:'Turn on chat before sending.'});
+  if (!canBroadcast(link, room)) return link.send({ t: 'no', code: 'phrase', m: signInForChat });
   if (!PHRASES.includes(m.id)) return bad(link, 'phrase');
   if (!p.emoteB.take(1, now)) return;
   if (publicWorld(room) && p.globalChat) return broadcastGlobal(link, p, room, { t: 'say', id: m.id }, now);
@@ -909,6 +978,13 @@ SAY.revive = (link, p, room, m, now) => {
   return undefined;
 };
 SAY.mark = (link, p, room, m, now) => {
+  if (room.globe) {
+    if (!isNum(m.lat,-85,85) || !isNum(m.lon,-180,180) || !inSight(p.geo,m,310) || !p.helpB.take(1,now)) return;
+    const mark = { t:'mark', p:p.slot, lat:m.lat, lon:m.lon, y:isNum(m.y,0,500)?m.y:0 };
+    for (const q of room.present()) if (inSight(q.geo,m,480) && !q.shush.has(p.slot) &&
+        (p.ip===q.ip || !link.hub.mutes.has(q.ip,p.ip,now))) room.tell(q,mark);
+    return;
+  }
   if (!inside(m.x, m.z)) return bad(link, 'mark');
   if (p.helpB.take(1, now)) room.cast({ t: 'mark', p: p.slot, x: round(m.x), z: round(m.z) });
   return undefined;

@@ -24,10 +24,12 @@ Then open http://127.0.0.1:8080/ in a browser. The page loads three.js and three
 | Jump, glide | `Space`, `Space` again in the air |
 | Lock on, switch hero | `T`, `1` to `4` |
 | Map, character, bag, quests | `M`, `C`, `B`, `J` |
-| Try things (fights, travel, time of day) | `F9` |
+| Quest travel, hunt book | `L`, `G` |
 | Quick building (walls, floors, ramps, roofs) | `U` |
 
 ## Where things are
+
+[District tasks and the place design workflow](DISTRICTS.md)
 
 | Path | What |
 | --- | --- |
