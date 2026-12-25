@@ -1,2 +1,2 @@
-# Copy to game.properties (ignored by Git) and set the address of the hosted game.
-gameUrl=https://game.example
+# Optional local HTTPS origin for a development server. Defaults to the live game.
+gameUrl=https://world.aglit.ai/

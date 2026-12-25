@@ -10,8 +10,6 @@ import { G, C, on, clearIntentEdges, clamp } from './core.js';
 
 // ---- tuning -----------------------------------------------------------------
 const MOUSE_SENS = 0.0024;        // rad per pixel of mouse travel at sens 1
-const KEY_LOOK_YAW = 2.4;         // rad/s with the arrow keys
-const KEY_LOOK_PITCH = 1.5;
 const PAD_LOOK_YAW = 3.1;         // rad/s at full right-stick deflection
 const PAD_LOOK_PITCH = 2.0;
 const PAD_DEADZONE = 0.18;
@@ -26,11 +24,11 @@ for (const b of BUTTONS) { kbm[b] = false; virt[b] = false; pad[b] = false; padP
 
 // Keyboard codes -> held logical button.
 const KEY_BUTTON = {
-  KeyE: 'skill', KeyQ: 'ult', Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint',
+  KeyK: 'attack', KeyE: 'skill', KeyQ: 'ult', Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint',
   KeyF: 'interact', KeyX: 'drop', KeyT: 'lockOn', Enter: 'confirm', NumpadEnter: 'confirm',
 };
 // Keyboard codes -> menu id (edge only).
-const KEY_MENU = { KeyM: 'map', KeyC: 'character', KeyB: 'inventory', KeyJ: 'quests', KeyP: 'pause' };
+const KEY_MENU = { KeyM: 'map', KeyC: 'character', KeyB: 'inventory', KeyJ: 'quests', KeyI: 'pause' };
 const KEY_SWITCH = { Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Numpad1: 1, Numpad2: 2, Numpad3: 3, Numpad4: 4 };
 // Keys whose browser default (scrolling, focus change, quick find) would fight the game.
 const PREVENT = { Space: 1, ArrowUp: 1, ArrowDown: 1, ArrowLeft: 1, ArrowRight: 1, Tab: 1, Slash: 1, Quote: 1 };
@@ -46,12 +44,10 @@ let virtLookX = 0, virtLookY = 0;   // radians since the last update
 let stickX = 0, stickY = 0;         // virtual stick
 
 // mouse / pointer-lock state
-let rmbDrag = false;
+let dragButtons = 0, dragX = 0, dragY = 0;
 let locked = false;
 let lockEverWorked = false, lockFails = 0, lockUnavailable = false;   // lockFails: refusals since the last success
 let lockPending = false;            // a request is out; one refusal may arrive as an event AND a rejected promise
-let expectUnlock = false;           // true when WE asked to leave pointer lock (no pause then)
-let lastLockLossAt = -1e9;          // ms timestamps
 let lastTouchAt = -1e9;
 // Free look: where the browser will not capture the mouse, the camera follows plain mouse movement, and keeps
 // turning while the pointer rests near the left or right edge (it cannot travel any further there).
@@ -73,16 +69,29 @@ function press(name) { pressed[name] = true; }
 function releaseAll() {
   for (const k in keys) delete keys[k];
   for (const b of BUTTONS) { kbm[b] = false; }
-  rmbDrag = false; edgeLook = 0;
+  dragButtons = 0; edgeLook = 0;
   mouseDX = 0; mouseDY = 0;
 }
-function onCanvas(e) { return !!canvas && (e.target === canvas || (locked && document.pointerLockElement === canvas)); }
+function onCanvas(e) {
+  if (!canvas) return false;
+  if (e.target === canvas || (locked && document.pointerLockElement === canvas)) return true;
+  // The thumb zones cover the canvas but ignore mice. Route clicks, drags
+  // and wheel zoom through those bare zones only, never through HUD buttons.
+  return G.mode === 'play' && !G.uiHold && !!e.target?.matches?.('.tc-look, .tc-stickzone, .stick-zone');
+}
 function fromTouch() { return nowMs() - lastTouchAt < TOUCH_MOUSE_GUARD; }
 
 // ---- keyboard -----------------------------------------------------------------
 function onKeyDown(e) {
-  if (typingInField()) return;
   const code = e.code;
+  if (typingInField() && !(code === 'Escape' && G.mode === 'menu' && !e.isComposing && !e.defaultPrevented)) return;
+  // Some browsers swallow Esc before dispatching the key. Both paths
+  // release mouse look without changing the current screen.
+  if ((code === 'AltLeft' || code === 'Escape') && locked && G.mode === 'play' && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault();
+    exitPointerLock();
+    return;
+  }
   // Only while the world has the keyboard: in menus / on the title Space, Tab and arrows keep their normal DOM meaning.
   const worldHasKeys = G.mode === 'play' || G.mode === 'dialogue' || G.mode === 'dead';
   if (worldHasKeys && PREVENT[code] && !e.ctrlKey && !e.metaKey) e.preventDefault();
@@ -98,14 +107,17 @@ function onKeyDown(e) {
     if (b === 'interact') press('confirm');                         // F both interacts and confirms
     if (b === 'jump' && G.mode === 'dialogue') press('confirm');    // Space advances dialogue lines
   }
-  if (KEY_MENU[code]) pendMenu = KEY_MENU[code];
-  if (KEY_SWITCH[code]) pendSwitch = KEY_SWITCH[code];
-  if (code === 'Escape') {
-    // Some browsers deliver Esc *and* drop pointer lock: count that as one press, not two.
-    if (nowMs() - lastLockLossAt < 250) return;
-    press('cancel');
-    if (G.mode !== 'menu') pendMenu = 'pause';   // inside a menu Esc only closes it (never close-then-reopen)
-  }
+  if (KEY_MENU[code] && !(code === 'KeyI' && (e.shiftKey || e.defaultPrevented || e.isComposing || G.uiHold))) pendMenu = KEY_MENU[code];
+  const slot = KEY_SWITCH[code];
+  if (slot && G.mode === 'play' && !G.uiHold && !G.sys.home?.tending && !G.sys.build?.isOpen?.() &&
+      !e.defaultPrevented && !e.isComposing && !e.target?.closest?.('input,textarea,select,[contenteditable=true]')) {
+    // Only live play owns the quick bar. Dialogue choices and editors keep their numbers.
+    e.preventDefault();
+    if (slot === 1) G.sys.weaponswap?.step(e.shiftKey ? -1 : 1);
+    else if (slot === 4) G.sys.trapping?.quickTrap();
+    else G.sys.potions?.remedy(slot === 3);
+  } else if (slot) pendSwitch = slot;
+  if (code === 'Escape') press('cancel');
 }
 function onKeyUp(e) {
   const code = e.code;
@@ -124,6 +136,12 @@ function onMouseDown(e) {
   if (fromTouch()) return;
   lastDevice = 'kbm';
   if (!onCanvas(e)) return;
+  // Make drag work from the first click, even when the browser denies
+  // capture (including immediately after Escape). Dream Land keeps left attack.
+  if (!locked && G.mode === 'play' && !G.uiHold && (e.button === 2 || (e.button === 0 && G.sys.real))) {
+    dragButtons |= e.button === 0 ? 1 : 2;
+    dragX = e.clientX; dragY = e.clientY;
+  }
   if (e.button === 0) {
     if (G.mode === 'play' && !locked && !lockUnavailable) {
       requestPointerLock();
@@ -135,26 +153,28 @@ function onMouseDown(e) {
   } else if (e.button === 1) {
     e.preventDefault();               // no auto-scroll cursor
     press('lockOn');
-  } else if (e.button === 2) {
-    if (!locked) rmbDrag = true;      // fallback look: hold right button and drag
   }
 }
 function onMouseUp(e) {
-  if (e.button === 0) kbm.attack = false;
-  else if (e.button === 2) rmbDrag = false;
+  if (e.button === 0) { kbm.attack = false; dragButtons &= ~1; }
+  else if (e.button === 2) dragButtons &= ~2;
 }
 function onMouseMove(e) {
   if (fromTouch()) return;
-  const free = !locked && lockUnavailable && G.mode === 'play' && !G.uiHold;
+  dragButtons &= e.buttons;
+  const free = !locked && !dragButtons && lockUnavailable && G.mode === 'play' && !G.uiHold && onCanvas(e);
   edgeLook = 0;
   if (free) {
     const u = e.clientX / Math.max(1, window.innerWidth);
     if (u < EDGE_ZONE) edgeLook = -clamp((EDGE_ZONE - u) / EDGE_ZONE, 0, 1);
     else if (u > 1 - EDGE_ZONE) edgeLook = clamp((u - 1 + EDGE_ZONE) / EDGE_ZONE, 0, 1);
   }
-  if (locked || rmbDrag || free) {
-    // a few browsers report one huge delta right after the lock is taken: drop outliers
-    const dx = e.movementX || 0, dy = e.movementY || 0;
+  if (locked || dragButtons || free) {
+    // Uncaptured drags have reliable CSS coordinates on both mouse and trackpad.
+    const dx = dragButtons ? e.clientX - dragX : e.movementX || 0;
+    const dy = dragButtons ? e.clientY - dragY : e.movementY || 0;
+    dragX = e.clientX; dragY = e.clientY;
+    // A few browsers report one huge delta right after the lock is taken.
     if (Math.abs(dx) < 400 && Math.abs(dy) < 400) { mouseDX += dx; mouseDY += dy; }
     lastDevice = 'kbm';
   }
@@ -162,7 +182,11 @@ function onMouseMove(e) {
 function onWheel(e) {
   if (!onCanvas(e)) return;
   e.preventDefault();
-  pendZoom += Math.sign(e.deltaY) * WHEEL_STEP;
+  // Trackpads send many tiny pixel deltas for one scroll. Counting each
+  // as a whole notch drove the camera from its starting distance to minimum
+  // in five events. Mouse wheels can report lines or pages instead.
+  const units = e.deltaMode === 1 ? 3 : e.deltaMode === 2 ? 1 : 100;
+  pendZoom += clamp(e.deltaY / units, -1, 1) * WHEEL_STEP;
   lastDevice = 'kbm';
 }
 function onContextMenu(e) { if (onCanvas(e)) e.preventDefault(); }
@@ -172,14 +196,9 @@ function onLockChange() {
   const was = locked;
   lockPending = false;
   locked = !!canvas && document.pointerLockElement === canvas;
-  if (locked) { lockEverWorked = true; lockFails = 0; lockUnavailable = false; expectUnlock = false; rmbDrag = false; return; }
-  if (was) {
-    kbm.attack = false;
-    lastLockLossAt = nowMs();
-    // The browser swallows Esc to release the mouse: treat an unrequested loss during play as "pause".
-    if (!expectUnlock && G.mode === 'play') pendMenu = 'pause';
-    expectUnlock = false;
-  }
+  document.documentElement.classList.toggle('game-captured', locked);
+  if (locked) { lockEverWorked = true; lockFails = 0; lockUnavailable = false; dragButtons = 0; return; }
+  if (was) kbm.attack = false;
 }
 function onLockError() {
   if (!lockPending) return;
@@ -207,7 +226,6 @@ export function wasCaptured() { return lockEverWorked && !lockUnavailable && las
 export function exitPointerLock() {
   try {
     if (typeof document !== 'undefined' && document.pointerLockElement) {
-      expectUnlock = true;
       document.exitPointerLock();
     }
   } catch (err) { /* ignore */ }
@@ -319,7 +337,7 @@ export function init(ctx) {
   document.addEventListener('pointerlockchange', onLockChange, passive);
   document.addEventListener('pointerlockerror', onLockError, passive);
   // Leaving play (menu, dialogue, death, title) must never leave a button stuck down.
-  on('mode:changed', () => { kbm.attack = false; G.intent.attackHeldT = 0; rmbDrag = false; edgeLook = 0; });
+  on('mode:changed', () => { kbm.attack = false; G.intent.attackHeldT = 0; dragButtons = 0; edgeLook = 0; });
 }
 
 /** Fill G.intent from every device. Called first thing each frame in every mode. */
@@ -328,19 +346,17 @@ export function update(dt) {
   pollGamepad();
 
   // --- movement: keyboard + touch stick + left stick, clamped to the unit circle
-  let mx = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
-  let mz = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+  let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  let mz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
   mx += stickX + padState.lx;
   mz += stickY - padState.ly;
   const len = Math.hypot(mx, mz);
   if (len > 1) { mx /= len; mz /= len; }
   it.moveX = mx; it.moveZ = mz;
 
-  // --- look: mouse + arrow keys + right stick + touch drag (all get sensitivity and invert-Y)
+  // --- look: mouse + right stick + touch drag (all get sensitivity and invert-Y)
   const sens = G.settings.sens > 0 ? G.settings.sens : 1;
   let lx = mouseDX * MOUSE_SENS, ly = mouseDY * MOUSE_SENS;
-  lx += ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * KEY_LOOK_YAW * dt;
-  ly += ((keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0)) * KEY_LOOK_PITCH * dt;
   lx += padState.rx * Math.abs(padState.rx) * PAD_LOOK_YAW * dt;      // squared response: fine aim near the centre
   ly += padState.ry * Math.abs(padState.ry) * PAD_LOOK_PITCH * dt;
   if (lockUnavailable && G.mode === 'play' && !G.uiHold) lx += edgeLook * EDGE_LOOK * dt;

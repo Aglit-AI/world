@@ -8,7 +8,7 @@
 // See CONTRACT.md for the full API description.
 // =============================================================================
 import { titles } from './title-data.js';
-import { perk } from './mount/perks.js';
+import { activePerk } from './mount/perks.js';
 import {
   GAME, WORLD, BIOMES, BIOME_IDS, TERRAIN_ZONES, VILLAGE, TEMPLE, UPDRAFTS,
   ELEMENTS, ELEMENT_IDS, REACTIONS, REACTION_BY_PAIR, pairKey,
@@ -308,8 +308,7 @@ function terrace(t, step, flat) {
 }
 
 /** Height from the biome blend + island mask only (no zones). */
-function blendHeight(x, z) {
-  const w = biomeWeights(x, z, _w);
+function blendHeight(x, z, w = biomeWeights(x, z, _w)) {
   const n1 = fbm2(x * 0.004, z * 0.004, 4, 1);
   const n2 = fbm2(x * 0.013, z * 0.013, 3, 2);
   const n3 = fbm2(x * 0.05, z * 0.05, 2, 3);
@@ -403,20 +402,37 @@ export function buildTerrain(onProgress) {
   if (!_zones) _zones = buildZones();
   const heights = new Float32Array(NV * NV);
   const biome = new Uint8Array(NV * NV);
+  // Cull zones once per row. Preserve the source index and order for
+  // overlapping pads and ramps whose bases depend on earlier zones.
+  const spans = _zones.map((zone, i) => {
+    const ramp = zone.type === 'ramp';
+    const r = (ramp ? zone.w : zone.r) + zone.fall;
+    return { i, zone,
+      x0: (ramp ? Math.min(zone.x0, zone.x1) : zone.x) - r,
+      x1: (ramp ? Math.max(zone.x0, zone.x1) : zone.x) + r,
+      z0: (ramp ? Math.min(zone.z0, zone.z1) : zone.z) - r,
+      z1: (ramp ? Math.max(zone.z0, zone.z1) : zone.z) + r };
+  });
   let minH = Infinity, maxH = -Infinity;
   for (let iz = 0; iz < NV; iz++) {
     const z = -HALF + iz * CELL;
+    const row = spans.filter(b => z >= b.z0 && z <= b.z1);
     for (let ix = 0; ix < NV; ix++) {
       const x = -HALF + ix * CELL;
-      const h = Math.max(-30, rawHeightUpTo(x, z, _zones.length));
-      heights[iz * NV + ix] = h;
-      if (h < minH) minH = h;
-      if (h > maxH) maxH = h;
-      // rawHeightUpTo may have re-entered biomeWeights for lazy pads, so recompute weights for the label
+      // Read the biome label before applying pads can reuse the scratch weights.
       const w = biomeWeights(x, z, _w);
       let bi = 0, bw = -1;
       for (let i = 0; i < BIOME_COUNT; i++) if (w[i] > bw) { bw = w[i]; bi = i; }
       biome[iz * NV + ix] = bi;
+      let h = blendHeight(x, z, w);
+      for (let j = 0; j < row.length; j++) {
+        const b = row[j];
+        if (x >= b.x0 && x <= b.x1) h = applyZone(b.zone, x, z, h, b.i);
+      }
+      h = Math.max(-30, h);
+      heights[iz * NV + ix] = h;
+      if (h < minH) minH = h;
+      if (h > maxH) maxH = h;
     }
     if (onProgress && iz % 20 === 0) onProgress(iz / NV);
   }
@@ -641,7 +657,7 @@ export function clearIntentEdges(i) {
 }
 
 function defaultSettings() {
-  return { master: 0.8, music: 0.6, sfx: 0.85, sens: 1.0, invertY: false, quality: 'high', shake: 1.0,
+  return { master: 0.8, music: 0.6, sfx: 0.85, sens: 1.0, invertY: false, quality: 'high', rainEffects: 'auto', shake: 1.0,
            friendlyFire: true, dmgNumbers: true, touch: 'auto', autoTarget: true, showFps: false, fps: '60' };
 }
 function freshHero(id) {
@@ -829,7 +845,7 @@ export function heroStats(heroId) {
   if (charm) accAdd(RELICS[charm.id].stats, relicMul(charm));
   if (sigil) accAdd(RELICS[sigil.id].stats, relicMul(sigil));
   if (G.world?.title && G.world.earnedTitles?.[G.world.title] === true) accAdd(titles.get(G.world.title)?.stats, 1);
-  if (G.world?.companion) accAdd(perk(G.world.companion)?.stats, 1);
+  accAdd(activePerk(G.world)?.stats, 1);
   const buffs = G.partyFx.buffs;
   for (let i = 0; i < buffs.length; i++) if (!buffs[i].heroId || buffs[i].heroId === heroId) accAdd(buffs[i].stats, 1);
   const baseHp = def.base.hp * (1 + g.hp * kb), baseAtk = def.base.atk * (1 + g.atk * k), baseDef = def.base.def * (1 + g.def * kb);
@@ -1098,13 +1114,15 @@ export function serialize() {
   // Loot still lying on the ground belongs to the party: quests.js hands it over when the save is loaded.
   const q = G.sys.quests, loot = q && typeof q.pendingLoot === 'function' ? q.pendingLoot() : [];
   const clock = (G.sys.net && G.sys.net.ownTime) || G.time;       // in a shared room the hour is the room's: the save keeps the player's own
+  const savedQuest=G.sys.real?.returnQuest;
+  const tracked=savedQuest && G.quests.active[savedQuest] ? savedQuest : G.quests.tracked;
   return JSON.parse(JSON.stringify({
     v: GAME.saveVersion, savedAt: Date.now(),
-    party: G.party, inv: G.inv, quests: Object.assign({}, G.quests, { pendingLoot: loot }), world: G.world, starcall: G.starcall, commissions: G.commissions, stats: G.stats,
+    party: G.party, inv: G.inv, quests: Object.assign({}, G.quests, { pendingLoot: loot, tracked }), world: G.world, starcall: G.starcall, commissions: G.commissions, stats: G.stats,
     settings: G.settings,
-    time: { hours: clock.hours, day: clock.day, playSec: G.time.playSec },
-    env: { weather: G.env.weather, weatherT: G.env.weatherT },
-    player: { x: G.player.safeX, z: G.player.safeZ, yaw: G.player.yaw, stamina: G.player.stamina, camYaw: G.cam.yaw, camPitch: G.cam.pitch },
+    time: { hours: G.sys.real?.returnSky?.hours ?? clock.hours, day: G.sys.real?.returnSky?.day ?? clock.day, playSec: G.time.playSec },
+    env: G.sys.real?.returnSky?.env || { weather: G.env.weather, weatherT: G.env.weatherT },
+    player: G.sys.real?.returnPoint || { x: G.player.safeX, z: G.player.safeZ, yaw: G.player.yaw, stamina: G.player.stamina, camYaw: G.cam.yaw, camPitch: G.cam.pitch },
   }));
 }
 /** True when a snapshot has the shape and the version this build can load. */
@@ -1153,6 +1171,12 @@ export function applySave(data) {
     const p = G.player, sp = data.player || {};
     p.heroId = activeHeroId();
     p.pos.x = Number.isFinite(sp.x) ? sp.x : WORLD.spawn.x; p.pos.z = Number.isFinite(sp.z) ? sp.z : WORLD.spawn.z;
+    // Restoring the western shoreline submerged some old island checkpoints.
+    // Keep dry ones in place, but never set a drowning respawn below sea level.
+    if (TERRAIN.ready && p.pos.x >= -4090 && p.pos.x <= -2440 && p.pos.z >= -2320 && p.pos.z <= -1280 &&
+        heightAt(p.pos.x, p.pos.z) <= WORLD.seaLevel) {
+      p.pos.x = WORLD.spawn.x; p.pos.z = WORLD.spawn.z;
+    }
     p.pos.y = TERRAIN.ready ? Math.max(heightAt(p.pos.x, p.pos.z), 0) : VILLAGE.groundY;
     p.yaw = Number.isFinite(sp.yaw) ? sp.yaw : WORLD.spawn.yaw;
     p.vel.x = p.vel.y = p.vel.z = 0; p.state = 'ground';
@@ -1188,10 +1212,17 @@ function keepStaleSave() {
 }
 /** Write the save to localStorage (never throws). Emits 'save:done' { ok }. */
 export function saveToStorage() {
-  let ok = false;
+  if (G.sys.real && !G.sys.real.returnPoint) return false;
+  let ok = false, savedAt;
   keepStaleSave();
-  try { if (hasWindow && window.localStorage) { window.localStorage.setItem(GAME.saveKey, JSON.stringify(serialize())); ok = true; } } catch (err) { ok = false; }
-  emit('save:done', { ok });
+  try {
+    if (hasWindow && window.localStorage) {
+      const snapshot = serialize();
+      window.localStorage.setItem(GAME.saveKey, JSON.stringify(snapshot));
+      savedAt = snapshot.savedAt; ok = true;
+    }
+  } catch (err) { ok = false; }
+  emit('save:done', { ok, savedAt });
   return ok;
 }
 /** Save object from localStorage, or null when there is none this build can load. Never throws. */
@@ -1210,8 +1241,8 @@ export function getBootSave() {
   return loadFromStorage();
 }
 /** Register the hot-reload snapshot provider (host keeps the latest save object across reloads). Safe if absent. */
-export function installHotSnapshot() {
-  try { if (hasWindow && window.claude && window.claude.hot && typeof window.claude.hot.snapshot === 'function') window.claude.hot.snapshot(() => serialize()); } catch (err) { /* ignore */ }
+export function installHotSnapshot(snapshot = serialize) {
+  try { if (hasWindow && window.claude && window.claude.hot && typeof window.claude.hot.snapshot === 'function') window.claude.hot.snapshot(snapshot); } catch (err) { /* ignore */ }
 }
 /** Persist only the settings into an existing save (or a tiny settings-only record) so they survive on the title screen. */
 export function saveSettings() {

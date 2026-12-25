@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { toonMat, glowMat, addOutline, part, mergeGeometries, softDotTexture } from '../toon.js';
 
-const BRASS = '#d9a441', BRASS_D = '#a8742f', WOOD = '#a8683f', WOOD_D = '#7c4a30', TEAL = '#3aa7a3', TEAL_D = '#237f82', CREAM = '#fff0cf', CORAL = '#f0705a', DARK = '#3a2740', APRICOT = '#ffbe6b', FOLD = '#d9772f';
+const BRASS = '#d9a441', BRASS_D = '#a8742f', WOOD = '#657da0', WOOD_D = '#24314a', TEAL = '#3aa7a3', TEAL_D = '#237f82', CREAM = '#fff0cf', CORAL = '#f0705a', DARK = '#80ffef', APRICOT = '#4c8eae', FOLD = '#1a314a';
 const TAU = Math.PI * 2, V = (x, y) => new THREE.Vector2(x, y), clamp = (v) => Math.max(0, Math.min(1, v));
 const ball = (r = 1, a = 18, b = 12) => new THREE.SphereGeometry(r, a, b), rod = (r, l, n = 10) => new THREE.CylinderGeometry(r, r, l, n), hoop = (r, t, n = 36) => new THREE.TorusGeometry(r, t, 8, n);
 /** Turn a profile [[radius, height], …] round, coloured by fn(radius, height, angle). */
@@ -23,7 +23,7 @@ export function buildBody() {
   const root = new THREE.Group(), rig = new THREE.Group(); root.name = 'mikelex'; root.add(rig);
   const solid = toonMat('#ffffff', { vertexColors: true, rim: 0.3 }), own = [];
   const lamp = (glow) => { const m = toonMat('#ffffff', { vertexColors: true, rim: 0.2, emissive: glow, emissiveIntensity: 0.2, unique: true }); own.push(m); return m; };
-  const cloth = lamp('#ff9a3c'), glass = lamp('#ffb25a');
+  const cloth = lamp('#0584ac'), glass = lamp('#02182e');
   const group = (at, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); at.add(g); return g; };
   const mesh = (at, parts, mat = solid, line = 0.012) => { const m = new THREE.Mesh(Array.isArray(parts) ? mergeGeometries(parts) : parts, mat); m.castShadow = true; at.add(m); if (line) addOutline(m, line); return m; };
 
@@ -40,7 +40,7 @@ export function buildBody() {
   mesh(hip, [part(turned([[0.001, -0.05], [0.2, -0.05], [0.262, -0.02], [0.268, 0.02], [0.235, 0.05], [0.001, 0.05]], 30, () => WOOD), null), part(hoop(0.268, 0.016), BRASS, { rx: Math.PI / 2 })]);
   const belly = group(hip, 0, 0.04, 0), N = 11, steps = 4, DEEP = 0.034, P = [], wide = (t) => 0.225 + 0.155 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.1 + t * 0.86)), 0.8);
   for (let i = 0; i <= N * steps; i++) { const t = i / (N * steps), u = (t * N) % 1, q = 1 - Math.abs(u * 2 - 1); P.push([wide(t) - DEEP * (1 - q), t * SIZE.belly]); }
-  mesh(belly, turned(P, 40, (r, y) => { const t = y / SIZE.belly, in_ = (wide(t) - r) / DEEP; return t < 0.075 || t > 0.925 ? mix(CORAL, '#b9483f', in_) : mix(mix('#ffe2a4', APRICOT, Math.abs(t - 0.45) * 2.4), FOLD, in_ * 0.85); }), cloth, 0.011);
+  mesh(belly, turned(P, 40, (r, y) => { const t = y / SIZE.belly, in_ = (wide(t) - r) / DEEP; return t < 0.075 || t > 0.925 ? mix(CORAL, '#b9483f', in_) : mix(mix('#bddcf4', APRICOT, Math.abs(t - 0.45) * 2.4), FOLD, in_ * 0.85); }), cloth, 0.011);
   // the cords that hold the cloth together run down the outside, each with a knot in the middle
   const cords = []; for (let i = 0; i < 6; i++) { const a = (i + 0.5) / 6 * TAU, Q = []; for (let j = 0; j <= 10; j++) { const t = j / 10, r = wide(t) + 0.004; Q.push(new THREE.Vector3(Math.sin(a) * r, t * SIZE.belly, Math.cos(a) * r)); } cords.push(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Q), 20, 0.0085, 6), TEAL), part(ball(0.021, 10, 8), TEAL, { x: Math.sin(a) * (wide(0.5) + 0.008), y: SIZE.belly * 0.5, z: Math.cos(a) * (wide(0.5) + 0.008) })); }
   mesh(belly, cords, solid, 0.005);
@@ -49,7 +49,7 @@ export function buildBody() {
   const top = group(hip, 0, 0.04 + SIZE.belly, 0);
   mesh(top, [part(turned([[0.001, -0.02], [0.225, -0.02], [0.262, 0.012], [0.255, 0.05], [0.2, 0.062], [0.001, 0.062]], 30, () => BRASS), null), part(rod(0.03, 0.62), BRASS_D, { y: 0.02, rz: Math.PI / 2 }), part(ball(0.05), BRASS, { x: 0.31, y: 0.02 }), part(ball(0.05), BRASS, { x: -0.31, y: 0.02 })]);
   const head = group(top, 0, 0.055, 0), G = SIZE.glass, H = SIZE.face;
-  mesh(head, turned([[G * 0.86, 0], [G * 0.97, 0.035], [G * 1.03, H * 0.35], [G * 1.03, H * 0.65], [G * 0.97, H - 0.035], [G * 0.86, H]], 40, (r, y) => mix('#fffaf0', '#ffe3ae', Math.abs(y / H - 0.5) * 1.5)), glass, 0.013);
+  mesh(head, turned([[G * 0.86, 0], [G * 0.97, 0.035], [G * 1.03, H * 0.35], [G * 1.03, H * 0.65], [G * 0.97, H - 0.035], [G * 0.86, H]], 40, (r, y) => mix('#07122c', '#174265', Math.abs(y / H - 0.5) * 1.5)), glass, 0.013);
   mesh(head, [part(hoop(G * 0.92, 0.02), BRASS, { y: 0.008, rx: Math.PI / 2 }), part(hoop(G * 0.92, 0.02), BRASS, { y: H - 0.004, rx: Math.PI / 2 })]);
 
   // ---- the face. Everything lies on the glass: at(angle) turns a piece to its place
@@ -59,7 +59,7 @@ export function buildBody() {
   const arc = (r, t, from, len, col) => part(new THREE.TorusGeometry(r, t, 7, 18, len), col, { rz: from });
   for (const s of [1, -1]) {
     const e = at(s * 0.4, H * 0.53); mesh(e, [part(hoop(0.066, 0.0095, 28), BRASS)], solid, 0.006);
-    const eye = group(e); eye.add(flat([part(ball(), DARK, { sx: 0.054, sy: 0.057, sz: 0.018 }), part(ball(1, 12, 8), '#ffffff', { x: -0.016, y: 0.021, z: 0.015, sx: 0.0165, sy: 0.018, sz: 0.007 }), part(ball(1, 10, 8), '#ffd9a0', { x: 0.017, y: -0.022, z: 0.0145, sx: 0.0095, sy: 0.0095, sz: 0.006 })])); eyes.push(eye);
+    const eye = group(e); eye.add(flat([part(new THREE.BoxGeometry(1.5,1.7,1), DARK, { sx: 0.043, sy: 0.057, sz: 0.018 }), part(ball(1, 12, 8), '#ffffff', { x: -0.016, y: 0.021, z: 0.015, sx: 0.0165, sy: 0.018, sz: 0.007 }), part(ball(1, 10, 8), '#ffd9a0', { x: 0.017, y: -0.022, z: 0.0145, sx: 0.0095, sy: 0.0095, sz: 0.006 })])); eyes.push(eye);
     const a = group(e, 0, -0.016, 0.006); a.add(flat([arc(0.036, 0.0105, 0.3, Math.PI - 0.6, DARK)])); a.visible = false; arcs.push(a);
     const b = at(s * 0.42, H * 0.53 + 0.092, 0.004); mesh(b, [part(ball(1, 12, 8), WOOD_D, { sx: 0.036, sy: 0.0095, sz: 0.011 })], solid, 0.004); brows.push(b);
     at(s * 0.76, H * 0.31, -0.002).add(flat([part(ball(1, 14, 8), '#ff9a80', { sx: 0.034, sy: 0.022, sz: 0.004 })]));
@@ -76,6 +76,10 @@ export function buildBody() {
   for (let i = 1; i <= 12; i++) prof.push([R * i / 12, curve(i / 12)]); prof.push([R + 0.008, 0.008], [R - 0.012, -0.006], [R * 0.6, 0.012], [0.12, 0.05], [0.001, 0.05]);
   const list = [part(turned(prof.reverse(), 48, (r, y) => (y > curve(r / R) - 0.012 && r < R + 0.002 ? mix(TEAL, '#5cc4b8', r / R) : WOOD)), null), part(hoop(R, 0.0125, 56), BRASS, { y: 0.018, rx: Math.PI / 2 }), part(ball(1, 14, 10), BRASS, { y: 0.205, sx: 0.06, sy: 0.035, sz: 0.06 }), part(hoop(0.05, 0.0125, 22), BRASS, { y: 0.275 })];
   for (let i = 0; i < 8; i++) { const Q = []; for (let j = 1; j <= 9; j++) { const u = j / 9 * 0.98; Q.push(new THREE.Vector3(Math.sin(i / 8 * TAU) * R * u, curve(u) + 0.004, Math.cos(i / 8 * TAU) * R * u)); } list.push(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Q), 12, 0.007, 5), TEAL_D)); }
+  for (const s of [-1,1]) {
+    list.push(part(rod(.013,.23),WOOD_D,{x:s*.215,y:.2,rz:-s*.26}),part(ball(.043,12,8),DARK,{x:s*.245,y:.315}));
+    list.push(part(rod(.083,.071),WOOD,{x:s*.268,y:-.13,rz:Math.PI/2}),part(rod(.046,.077),DARK,{x:s*.274,y:-.13,rz:Math.PI/2}));
+  }
   mesh(lid, list, solid, 0.013);
   const edge = []; for (let i = 0; i < 18; i++) { const a = (i + 0.5) / 18 * TAU; edge.push(part(ball(1, 12, 8), i % 2 ? CREAM : '#f7d9a4', { x: Math.sin(a) * (R - 0.006), z: Math.cos(a) * (R - 0.006), y: -0.012, ry: a, sx: 0.079, sy: 0.052, sz: 0.009 })); }
   mesh(lid, edge, solid, 0.007);

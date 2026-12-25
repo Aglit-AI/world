@@ -1,3 +1,4 @@
+import { mayDestroy } from '../net/editors.js';
 // =============================================================================
 // wood/index.js - felling trees for wood (WOOD.md): the hero's blows on a trunk, what everybody sees of it, logs, seeds and the hints.
 // It asks the referee: the server's in a shared world, one of its own when alone. Both say the same words back.
@@ -11,7 +12,7 @@ import { damageEnemy } from '../combat.js';
 import { startQuest } from '../quests.js';
 import { wood as sound } from '../sounds/wood.js';
 import { toolOf, used } from '../craft/wear.js';
-import { WOOD, TREE, KINDS, lengthOf } from './rules.js';
+import { WOOD, TREE, KINDS, lengthOf, hpOf } from './rules.js';
 import { Trees, PLANTED, kindFor } from './referee.js';
 import { TREES } from './trees.js';
 import * as look from './look.js';
@@ -19,7 +20,7 @@ import * as look from './look.js';
 const { sin, cos, atan2, hypot, min, max, PI } = Math, SEE = 120, NEAR = 3.1;
 const rows = new Trees(TREES, null, null);          // only to look trees up by place
 const cut = new Map(), hurt = new Map(), saps = new Map(), logs = new Map(), early = [];
-let judge = null, clock = 1000, live = null, slow = 0, aim = null, seen = false, armT = 0, ready = false;
+let judge = null, clock = 1000, live = null, slow = 0, aim = null, seen = false, armT = 0, retry = 0, ready = false;
 const net = () => { const n = G.sys.net; return n && n.live && n.link && !atHome() ? n : null; };
 const ms = () => { const n = net(); return n ? n.link.now() : clock; };
 const you = () => { const n = net(); return n ? n.you : 0; };
@@ -47,27 +48,55 @@ function tell(o) { const n = net(); if (n) n.link.send({ t: 'wd', ...o }); else 
 
 // ---- the hero's blows ----------------------------------------------------------------------------------------------------------------------
 const post = { x: 0, y: undefined, z: 0, r: 0.4, onStrike: () => strike() };
-const free = () => G.mode === 'play' && !G.uiHold && !atHome() && !G.player.shape && !(G.sys.home && G.sys.home.tending) && !(G.sys.carry && G.sys.carry.state());
-/** The tree in front of the hero, or -1. Never in the middle of a fight. */
+const free = () => G.mode === 'play' && !G.uiHold && !atHome() && !(G.sys.home && G.sys.home.tending) && !(G.sys.carry && G.sys.carry.state());
+/** The tree in front of the hero, or -1. Combat can stay active long after a nearby enemy leaves. */
 function pick() {
-  if (!free() || G.combat.inCombat) return -1;
+  if (!free()) return -1;
   const P = G.player, x = P.pos.x, z = P.pos.z, now = ms(); let best = -1, bs = 1e9;
   const look1 = (i, t) => { const dx = t[0] - x, dz = t[1] - z, d = hypot(dx, dz) - look.girth(t[2], t[3]), turn = Math.abs(atan2(sin(atan2(dx, dz) - P.yaw), cos(atan2(dx, dz) - P.yaw))); if (d > NEAR || turn > 1.25 || Math.abs(heightAt(t[0], t[1]) - P.pos.y) > 2) return; const s = d + turn * 1.4 - (i === aim ? 0.4 : 0); if (s < bs) { bs = s; best = i; } };
-  rows.near(x, z, NEAR + 1, (i) => { if (!cut.has(i) && flora.standing(TREES[i][0], TREES[i][1])) look1(i, TREES[i]); });
+  rows.near(x, z, NEAR + 1, (i) => { if (!cut.has(i) && (hurt.get(i)?.fig || flora.standing(TREES[i][0], TREES[i][1]))) look1(i, TREES[i]); });
   for (const [i, s] of saps) if (!cut.has(i) && now > s.ready) look1(i, s.t);
   return best;
 }
+// Share one contextual action across nearby trunks. This also works with a bow or touch controls.
+const trunk = { id: 'wood:trunk', kind: 'wood', prompt: 'Chop', label: 'Tree', auto: false, enabled: false,
+  use() {
+    if (!trunk.enabled || aim === null || pick() !== aim) return false;
+    strike();
+    return true;
+  }
+};
 function target() {
   const i = pick(), L = G.strikeTargets, n = L.indexOf(post);
-  if (i < 0) { aim = null; if (n >= 0) L.splice(n, 1); return; }
+  if (i < 0) { trunk.enabled = false; if (G.focus === trunk) G.focus = null; aim = null; if (n >= 0) L.splice(n, 1); return; }
   aim = i; const t = treeOf(i); post.x = t[0]; post.z = t[1]; post.r = max(0.3, look.girth(t[2], t[3])); if (n < 0) L.push(post);
-  if (!seen && G.quests.flags.woodfirst !== true) { seen = true; say(axe() ? 'Hit the tree to fell it. Your axe comes out by itself.' : 'Hit the tree to fell it. An axe is much faster: press ; to make one.'); }
+  const wasEnabled = trunk.enabled;
+  trunk.enabled = !t[4] && mayDestroy();
+  if (trunk.enabled) {
+    trunk.x = post.x; trunk.z = post.z; trunk.y = heightAt(post.x, post.z); trunk.radius = post.r;
+    const left = hurt.get(i)?.left;
+    trunk.label = left == null ? 'Tree' : 'Tree · ' + Math.ceil(left * 100) + '%';
+    if ((!wasEnabled || slow <= 0) && !G.interactables.includes(trunk)) G.interactables.push(trunk);
+    if (!seen && G.quests.flags.woodfirst !== true) {
+      seen = true;
+      say('Use Chop or attack repeatedly to fell the tree. An axe makes it faster.');
+    }
+  } else if (G.focus === trunk) G.focus = null;
 }
-let struck = 0;
+let struck = -Infinity, blockedAt = -Infinity;
 function strike() {
   if (aim === null || cut.has(aim) || performance.now() - struck < WOOD.GAP) return; struck = performance.now();
   const t = treeOf(aim), P = G.player.pos; if (!t) return;
-  chop(aim, t, atan2(P.x - t[0], P.z - t[1]), axe()); tell({ a: 'hit', i: aim, k: axe() });
+  if (!mayDestroy() || t[4]) {
+    if (struck - blockedAt > 2800) {
+      blockedAt = struck;
+      say(!mayDestroy() ? 'Tree cutting is disabled for you in this channel.' : NO.kept, 'warn');
+    }
+    return;
+  }
+  const k = axe();
+  chop(aim, t, atan2(P.x - t[0], P.z - t[1]), k);
+  tell({ a: 'hit', i: aim, k });
 }
 /** Seen and heard at once; how deep the cut is comes from the referee. */
 function chop(i, t, yaw, k) {
@@ -80,7 +109,7 @@ function close(i) { const h = hurt.get(i); if (!h) return; h.cut.done(); if (h.f
 
 // ---- the referee's word ---------------------------------------------------------------------------------------------------------------------
 const NO = {
-  kept: 'This one belongs to Dwampville. Everybody sits under it.', young: 'Still growing. Give it a few minutes.', grove: 'This grove is thin already. Let it grow back and try another.',
+  kept: 'Village trees are protected. Chop a tree outside Dwamptopia for wood.', young: 'Still growing. Give it a few minutes.', grove: 'This grove is thin already. Let it grow back and try another.',
   theirs: 'Whoever felled the tree picks up first. A moment.', far: 'Too far away.', ground: 'Nothing would grow here.', close: 'Too close to another tree.', many: 'Five of your trees are growing already.', full: 'Enough trees are planted for now.',
 };
 let noT = 0;
@@ -90,10 +119,21 @@ export function hear(m) {
   if (m.a === 'chip') {
     const t = treeOf(m.i); if (!t) return; const f = m.p === you() ? null : friend(m.p), yaw = f ? atan2(f.pos.x - t[0], f.pos.z - t[1]) : 0; let h = hurt.get(m.i);
     if (f && hypot(G.player.pos.x - t[0], G.player.pos.z - t[1]) < 60) { chop(m.i, t, yaw, m.k); if (m.k && f.shown) { look.arm(f.shown, m.k); f.axeT = performance.now() + 1600; armed.add(f); } h = hurt.get(m.i); }
-    h ||= open(m.i, t, yaw, m.left); h.left = m.left; h.at = ms(); h.cut.set(m.left); return;
+    if (m.p === you() && (!h?.reported || (h.left > 0.5 && m.left <= 0.5))) {
+      say('Tree · ' + Math.round(hpOf(t[3]) * m.left) + ' / ' + hpOf(t[3]) + ' strength left');
+    }
+    h ||= open(m.i, t, yaw, m.left); h.reported = true; h.left = m.left; h.at = ms(); h.cut.set(m.left); return;
   }
-  if (m.a === 'fall') { if (m.p === you()) { if (axe()) used('axe'); if (!G.quests.flags.woodfirst) { G.quests.flags.woodfirst = true; startQuest('sq_roof'); } } fell(m.i, m.at, m.back, m.yaw, m.p); emit('wood:fall', { mine: m.p === you() }); return; }
-  if (m.a === 'logs') { const c = cut.get(m.i), t = treeOf(m.i); m.l.forEach((l, k) => lay(l, t ? t[2] : 0, false)); if (c) c.split = true; return; }
+  if (m.a === 'fall') { if (m.p === you()) { if (axe()) used('axe'); if (!G.quests.flags.woodfirst) { G.quests.flags.woodfirst = true; startQuest('sq_roof'); } } fell(m.i, m.at, m.back, m.yaw, m.p); if (m.p === you() && cut.has(m.i)) cut.get(m.i).mine = true; emit('wood:fall', { mine: m.p === you() }); return; }
+  if (m.a === 'logs') { const c = cut.get(m.i), t = treeOf(m.i); m.l.forEach((l, k) => lay(l, t ? t[2] : 0, false)); if (c) c.split = true;
+    if (c?.mine && m.l.length) {
+      // Only request a nearby log. The referee checks ownership and distance before paying.
+      const p = G.player.pos, first = m.l.find(([, x, z]) => hypot(p.x - x, p.z - z) <= WOOD.TAKE);
+      if (first) tell({ a: 'take', n: first[0] });
+      say(first ? 'Pick up the remaining logs for more wood.' : 'Walk up to the fallen logs and take them for wood.');
+    }
+    return;
+  }
   if (m.a === 'gone') { const l = logs.get(m.n); if (!l) return; if (m.p >= 0) { fx('pickup', { x: l.x, y: l.y + 0.4, z: l.z, color: '#f2cf94' }); sound('wood_log', { x: l.x, z: l.z, vol: 0.7 }); } unlay(m.n, l); return; }
   if (m.a === 'back') { stand(m.i); return; }
   if (m.a === 'sap') { const s = sap(m.s); if (m.s[7] === you()) { removeItem('tree_seed', 1); say('Planted. It will be a tree in about ' + Math.round(WOOD.GROW / 60000) + ' minutes.'); } if (s) { fx('dust', { x: s.t[0], y: heightAt(s.t[0], s.t[1]) + 0.1, z: s.t[1], count: 5, scale: 0.7 }); sound('wood_log', { x: s.t[0], z: s.t[1], vol: 0.4, pitch: 1.4 }); } return; }
@@ -168,12 +208,18 @@ function growing(i, s, now) {
   if (far || v <= 0.3) { if (s.fig) { s.fig.free(); s.fig = null; } } else { s.fig ||= look.figure(s.t); if (s.fig && s.drawn !== v) { s.drawn = v; look.pose(s.fig, s.t, 0, 0, { size: 0.16 + 0.84 * look.soft((v - 0.3) / 0.7) }); } if (!s.fig) s.drawn = -1; }
   if (v >= 1 && !s.wall) solid(i, true);
 }
-function reset() { clear(); aim = null; judge = net() ? null : new Trees(TREES, out, own); }
+function reset() { clear(); trunk.enabled = false; aim = null; judge = net() ? null : new Trees(TREES, out, own); }
 export function update(dt) {
-  if (!ready || G.mode === 'title' || G.mode === 'boot') return;
+  if (G.mode === 'title' || G.mode === 'boot') return;
+  if (!ready) {
+    if ((retry -= dt) > 0) return;
+    retry = 1;
+    ready = TREES.length > 0 && flora.treeList().length > 0;
+    if (!ready) return;
+  }
   clock += dt * 1000; const n = net(), room = n ? n.room + ':' + n.you : ''; if (room !== live) { live = room; reset(); for (const m of early.splice(0)) if (n) hear(m); }
   const now = ms(), P = G.player.pos; me.x = P.x; me.z = P.z; me.dead = G.mode === 'dead'; if (judge) judge.tick(clock, [me]);
-  target(); const lv = aim !== null && !G.combat.inCombat ? axe() : 0; if (lv && performance.now() - struck < 1500) armT = performance.now() + 900; look.arm(G.player.hum, performance.now() < armT && !G.combat.inCombat ? max(1, axe()) : 0);
+  target(); const lv = aim !== null && !treeOf(aim)?.[4] && mayDestroy() && !G.combat.inCombat ? axe() : 0; if (lv && performance.now() - struck < 1500) armT = performance.now() + 900; look.arm(G.player.hum, performance.now() < armT && !G.combat.inCombat ? max(1, axe()) : 0);
   for (const f of armed) if (performance.now() > f.axeT) { armed.delete(f); if (f.shown) look.arm(f.shown, 0); }
   for (const [i, h] of hurt) shaking(i, h, dt, now);
   for (const [i, c] of cut) falling(i, c, now, dt);
@@ -201,7 +247,7 @@ function house(m) {
 }
 let root = null;
 export function init(ctx) {
-  root = ctx.scene; look.init(ctx); ready = TREES.length > 0 && flora.treeList().length > 0; if (!ready) { console.warn('[wood] the scenery kit is missing: trees cannot be felled'); return; }
+  root = ctx.scene; look.init(ctx);
   on('net:wd', (m) => { const n = net(); if (n && n.room + ':' + n.you !== live) early.push(m); else hear(m); });
   on('net:vil', house);
   on('mode:changed', () => { if (G.mode === 'title') { clear(); live = null; } });

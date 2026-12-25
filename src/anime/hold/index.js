@@ -28,6 +28,9 @@ const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new TH
 const _frame = Q(), _v = V(), _w = V(), _p = V(), _pole = V(), _dir = V(), _grip = V(), _pole2 = V(), _t = V(), _yaw = Q(), _q = Q(), _q2 = Q(), _q3 = Q(), _e = new THREE.Euler(), _m = new THREE.Matrix4(), _box = new THREE.Box3(), _b = new THREE.Box3();
 const STANCE_OF = { idle: 'alert', talk: 'relax', land: 'relax', walk: 'walk', run: 'run', sprint: 'sprint', jump: 'jump', fall: 'fall', dash: 'dash', roll: 'dash', hit: 'hit' };
 const HOLD_OF = { sword: 'grip', glaive: 'shaft', bow: 'bow', focus: 'orb' };
+// A new weapon without a stance already uses the sword pose. Keep its arm,
+// fingers and idle movements on that same safe default for every rig.
+const weaponHold = (type) => HOLD_OF[kind(type)] || 'grip';
 
 // ---- what a feature asks for: kept with the hero, whichever body it wears ---------------------------------------------------
 const asked = new WeakMap();                                  // humanoid -> { left, right }: { name, obj, o, hid }
@@ -37,7 +40,7 @@ const human = (hero) => (hero && hero.nodes ? hero.h : hero);
  * reach (an Object3D: the hand goes to it; axis: true = and grips along its +Y), pos / turn (Vector3 / Quaternion of the object in the hand).
  */
 export function hold(hero, side, name, object = null, opts = {}) {
-  const h = human(hero); if (!h || !HOLDS[name]) return false; const left = side === 'left', key = left ? 'left' : 'right';
+  const h = human(hero); if (!h || !Object.hasOwn(HOLDS, name)) return false; const left = side === 'left', key = left ? 'left' : 'right';
   let a = asked.get(h); if (!a) asked.set(h, (a = { left: null, right: null }));
   const was = a[key]; if (was && was.obj && was.obj !== object) was.obj.removeFromParent();
   const hid = (was && was.hid) || !!(h.weapon && h.weapon.type !== 'focus' && left === (h.wtype === 'bow') && h.weaponShown && !h.stowed);
@@ -212,7 +215,7 @@ export function arms(sk, p, dt, act = false) {
       const L = d.size, slide = (d.slide = damp(d.slide, T.slide * h.k, 7, dt)) * u, floor = -sk.footLift * u + 0.02 * u;   // neither point goes into the ground
       const tip = (L.hi * u + slide), butt = (L.lo * u - slide), y = _p.y - floor;
       if (T.plant < 0.5) { if (_dir.y * tip < -y) _dir.y = -y / tip; if (-_dir.y * butt < -y) _dir.y = y / butt; _dir.normalize(); }
-      O1.axis = _dir; O1.tilt = HOLDS[HOLD_OF[kind(type)]].tilt; reach(sk, p, left, _p, O1); if (O1.w < 1) { _v.copy(got.axis); }
+      O1.axis = _dir; O1.tilt = HOLDS[weaponHold(type)].tilt; reach(sk, p, left, _p, O1); if (O1.w < 1) { _v.copy(got.axis); }
       seatWeapon(sk, p, left, left ? -d.roll : d.roll, null, O1.w);
       if (T.plant > 0.01) { gripAt(sk, p, left); d.planted = damp(d.planted || 0, clamp((L.lo * u - (_grip.y - floor)) * sk.scale, -0.34 * h.k, 0.34 * h.k), 14, dt); } else d.planted = damp(d.planted || 0, 0, 8, dt);
     }
@@ -242,7 +245,7 @@ function orb(sk, h, u) { const b = sk.bodyMount, f = sk.mounts.focusMount; b.pos
 
 /** A flourish when a fight is over, now and then a small move while standing, fingers that drum and a grip that settles. */
 function littleMoves(d, type, name, dt, cheap) {
-  const M = MOVES[type] || MOVES[kind(type)], quiet = name === 'relax' || name === 'rest';
+  const M = MOVES[type] || MOVES[kind(type)] || MOVES.sword, quiet = name === 'relax' || name === 'rest';
   if (d.move) { d.moveT += dt; if (d.moveT >= d.move.dur || (!quiet && name !== 'walk')) d.move = null; }
   if (d.calm) { d.calm = false; if (quiet || name === 'walk') { d.move = M.after; d.moveT = 0; d.next = d.H.busy; } }
   if (cheap) return;
@@ -331,7 +334,7 @@ function things(sk, p, d, left, dt) {
     if (a.obj.parent !== g) { g.clear(); g.add(a.obj); if (a.o.pos) a.obj.position.copy(a.o.pos); if (a.o.turn) a.obj.quaternion.copy(a.o.turn); }
     g.position.copy(left ? sk.palmL : sk.palmR).multiplyScalar(sk.scale); if (!a.lean) a.lean = Q(); g.quaternion.copy(g.userData.base).multiply(a.lean);
   }
-  const R = a.o.reach, A = a.arm; if (!R && !A) return; const WC = sk.wq[UCHEST]; O2.palm = left ? sk.palmL : sk.palmR; O2.axis = O2.turn = null; O2.roll = 0; O2.flex = 0; O2.tilt = HOLDS[a.name].tilt || 0; O2.w = smooth(0, 1, d.asked[s]) * (a.o.w === undefined ? 1 : a.o.w);
+  const R = a.o.reach, A = a.arm; if (!R && !A) return; const WC = sk.wq[UCHEST]; O2.palm = left ? sk.palmL : sk.palmR; O2.axis = O2.turn = null; O2.roll = 0; O2.flex = 0; O2.tilt = HOLDS[a.name]?.tilt || 0; O2.w = smooth(0, 1, d.asked[s]) * (a.o.w === undefined ? 1 : a.o.w);
   frame(sk, _frame); arr(_pole2, (A && A.e) || [0.6, -1, -0.4], m).applyQuaternion(_frame);
   if (R) {                                                                                 // a point that lives somewhere else in the world
     R.updateWorldMatrix(true, false); sk.group.updateWorldMatrix(true, false); _m.copy(sk.group.matrixWorld).invert().multiply(R.matrixWorld); _p.setFromMatrixPosition(_m); _p.y -= sk.footLift; _p.multiplyScalar(1 / sk.scale);
@@ -351,15 +354,17 @@ export function hands(sk, p, dt) {
   const armed = w && w.type !== 'focus' && h.weaponShown && (!h.stowed || !!d.swap), bar = h.anim === 'glide', rock = h.anim === 'climb';
   for (let s = 0; s < 2; s++) {
     const left = s === 0, M = d.M[s], a = d.asking && (left ? d.asking.left : d.asking.right), main = left === bow; let name = 'rest', r = 0, lean = 0.22;
-    if (a) { name = a.name; r = (a.o.r || HOLDS[name].r0 || 0) * h.k; lean = d.lean[s]; }
+    if (a) { name = a.name; r = (a.o.r || HOLDS[name]?.r0 || 0) * h.k; lean = d.lean[s]; }
     else if (bar) { name = 'shaft'; r = 0.018 * h.k; lean = 0; } else if (rock) name = 'ready';
-    else if (armed && main) { name = HOLD_OF[kind(w.type)]; r = d.size ? d.size.r : 0.02; _v.copy(Y).applyQuaternion(p.wr).applyQuaternion(sk.gripQ); lean = Math.atan2((left ? 1 : -1) * _v.x, _v.z); }
+    else if (armed && main) { name = weaponHold(w.type); r = d.size ? d.size.r : 0.02; _v.copy(Y).applyQuaternion(p.wr).applyQuaternion(sk.gripQ); lean = Math.atan2((left ? 1 : -1) * _v.x, _v.z); }
     else if (armed && kind(w.type) === 'glaive' && sk.leftOn > 0.4) { name = 'guide'; r = d.size ? d.size.r : 0.02; lean = d.lean[s]; }
     else if (armed && bow && (d.onString || 0) > 0.4) name = 'string';
     else if (w && w.type === 'focus' && !h.stowed && (h.atk ? true : d.w > 0.4 && !main ? d.off > 0.4 : d.w > 0.4)) name = h.atk ? 'open' : 'orb';
     else if (d.off > 0.4 && T.ohold && !main) name = T.ohold; else if (h.atk) name = 'ready';
-    if (HOLDS[name].wrap === 0) lean = 0; else lean = clamp(lean, -0.3, 1.05); r = clamp(r, 0, 0.09) * u;
-    const S = shape(M, name, r, lean), H = HOLDS[name], C = d.cur[s], J = d.joints[s], g = cheap ? 1 : 1 - Math.exp(-(H.stiff || 12) * (h.atk ? 1.6 : 1) * dt);
+    if (!Object.hasOwn(HOLDS, name)) name = 'rest';
+    const H = HOLDS[name];
+    if (H.wrap === 0) lean = 0; else lean = clamp(lean, -0.3, 1.05); r = clamp(r, 0, 0.09) * u;
+    const S = shape(M, name, r, lean), C = d.cur[s], J = d.joints[s], g = cheap ? 1 : 1 - Math.exp(-(H.stiff || 12) * (h.atk ? 1.6 : 1) * dt);
     if (cheap && d.shown === undefined) d.shown = {}; if (cheap && d.shown[s] === S) continue; if (d.shown) d.shown[s] = cheap ? S : null;     // far away: only when something changed
     // where the thing lies in this hand
     const P = left ? sk.palmL : sk.palmR; if (H.wrap || name === 'string') { if (H.wrap) seat(M, r, _v); else _v.set(H.at[0] * M.size, -H.at[1] * M.size, H.at[2] * M.size); } else { const q = H.at || [0.06, 0.02, 0]; _v.set(q[0] * M.size, -q[1] * M.size * (name === 'orb' ? 0.2 : 1), q[2] * M.size); }

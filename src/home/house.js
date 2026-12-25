@@ -56,12 +56,19 @@ function innerWall(parts, b, c, paper) {      // plain painted boards behind the
   const floorGap = hole && hole[2] === 0; for (const [a, z] of floorGap ? [[-1, hole[0] - 0.09], [hole[1] + 0.09, 1]] : [[-1, 1]]) { put(a, z, 0, 0.17, wood, 0.09, 0.012); }
   put(-1, 1, 2.80, 2.98, wood, 0.12, 0.03);
 }
+// Each board, stone or woven mat holds its hue across rebuilds and room expansions.
+const floorAccents = [['#d69e6d', '#e7c28e'], ['#7b4840', '#a66647'], ['#909ab2', '#b4b7b3'], ['#babc76', '#dfcc90']];
 function floorParts(h) {
+  const accents = floorAccents[h.floor];
   const parts = [], X = h.w - 0.05, Z = h.d - 0.05, rnd = (a, b) => { const v = Math.sin(a * 12.9 + b * 78.2) * 43758.5; return v - Math.floor(v); }, flat = (x0, x1, z0, z1, col, y = 0.045) => parts.push(part(BOX, col, { x: (x0 + x1) / 2, y: y / 2 - 0.05, z: (z0 + z1) / 2, sx: x1 - x0, sy: y + 0.1, sz: z1 - z0 }));
   const base = HOUSE_WORDS.floors[h.floor][1]; flat(-X, X, -Z, Z, shade(base, 0.52), 0.03);
-  if (h.floor < 2) { const n = Math.round(2 * Z / 0.36), t = 2 * Z / n; for (let i = 0; i < n; i++) { let x = -X; for (let k = 0; x < X - 0.01; k++) { const l = k ? 2.2 : 0.8 + rnd(i, 1) * 1.6, e = X - x - l < 0.5 ? X : x + l; flat(x + 0.012, e - 0.012, -Z + i * t + 0.012, -Z + (i + 1) * t - 0.012, shade(base, 0.90 + 0.17 * rnd(i, k + 3))); x = e; } } }
-  else if (h.floor === 2) { const n = Math.round(2 * Z / 0.8), t = 2 * Z / n; for (let i = 0; i < n; i++) { let x = -X; for (let k = 0; x < X - 0.01; k++) { const l = k ? 0.7 + rnd(i, k) * 0.5 : 0.35 + rnd(i, 9) * 0.6, e = X - x - l < 0.35 ? X : x + l; flat(x + 0.02, e - 0.02, -Z + i * t + 0.02, -Z + (i + 1) * t - 0.02, shade(base, 0.90 + 0.18 * rnd(i, k + 5))); x = e; } } }
-  else { const nx = h.w, nz = h.d; for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const x0 = -X + i * 2 * X / nx, z0 = -Z + k * 2 * Z / nz, x1 = x0 + 2 * X / nx, z1 = z0 + 2 * Z / nz, along = (i + k) % 2; flat(x0 + 0.01, x1 - 0.01, z0 + 0.01, z1 - 0.01, '#7c8a62', 0.042); for (let q = 0; q < 8; q++) { const a = 0.09 + q * 0.228, c = shade(base, 0.93 + 0.1 * rnd(i * 9 + k, q)); if (along) flat(x0 + a, x0 + a + 0.216, z0 + 0.08, z1 - 0.08, c, 0.05); else flat(x0 + 0.08, x1 - 0.08, z0 + a, z0 + a + 0.216, c, 0.05); } } }
+  const tint = (i, k) => {
+    const pick = rnd(i + 37, k + 19);
+    return pick < 0.22 ? accents[0] : pick > 0.78 ? accents[1] : base;
+  };
+  if (h.floor < 2) { const n = Math.round(2 * Z / 0.36), t = 2 * Z / n; for (let i = 0; i < n; i++) { let x = -X; for (let k = 0; x < X - 0.01; k++) { const l = k ? 2.2 : 0.8 + rnd(i, 1) * 1.6, e = X - x - l < 0.5 ? X : x + l; flat(x + 0.012, e - 0.012, -Z + i * t + 0.012, -Z + (i + 1) * t - 0.012, shade(tint(i, k), 0.90 + 0.17 * rnd(i, k + 3))); x = e; } } }
+  else if (h.floor === 2) { const n = Math.round(2 * Z / 0.8), t = 2 * Z / n; for (let i = 0; i < n; i++) { let x = -X; for (let k = 0; x < X - 0.01; k++) { const l = k ? 0.7 + rnd(i, k) * 0.5 : 0.35 + rnd(i, 9) * 0.6, e = X - x - l < 0.35 ? X : x + l; flat(x + 0.02, e - 0.02, -Z + i * t + 0.02, -Z + (i + 1) * t - 0.02, shade(tint(i, k), 0.90 + 0.18 * rnd(i, k + 5))); x = e; } } }
+  else { const nx = h.w, nz = h.d; for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const x0 = -X + i * 2 * X / nx, z0 = -Z + k * 2 * Z / nz, x1 = x0 + 2 * X / nx, z1 = z0 + 2 * Z / nz, along = (i + k) % 2; flat(x0 + 0.01, x1 - 0.01, z0 + 0.01, z1 - 0.01, '#487367', 0.042); const straw = tint(i, k); for (let q = 0; q < 8; q++) { const a = 0.09 + q * 0.228, c = shade(straw, 0.93 + 0.1 * rnd(i * 9 + k, q)); if (along) flat(x0 + a, x0 + a + 0.216, z0 + 0.08, z1 - 0.08, c, 0.05); else flat(x0 + 0.08, x1 - 0.08, z0 + a, z0 + a + 0.216, c, 0.05); } } }
   return parts;
 }
 function flowerBox(g, x, y, z, rot, acc) { const q = new THREE.Group(); q.position.set(x, y, z); q.rotation.y = rot * Math.PI / 180; g.add(q); box(q, 'timber', 1.25, 0.2, 0.28, 0, 0, 0.22); if (kit) for (let i = -1; i <= 1; i++) piece(q, 'bush_flowers', i * 0.38, 0.06, 0.24, i * 70 + 20, [0.26, 0.24, 0.2], { kind: 'bush', lod: 1, accent: (acc + 3) % 3 }); }
@@ -229,7 +236,7 @@ function showMark(b, h, whole) { if (!mark) makeMark(); if (!h) { mark.visible =
 function tools() {
   const spin = (d) => { rot = (rot + (d > 0 ? 1 : 3)) % 4; turned = true; }, leave = () => { hideSpare(); showMark(null, null); lookInside(0); dropSide(); }, near = (e) => [Math.round(e.x), Math.round(e.z)];
   const reasonAt = (op) => { const v = home.plot.preview(op); return v.ok ? null : v.reason; };
-  tend.registerTool({ id: 'raise', group: 'house', key: 'Digit1', label: 'New house', icon: '<path d="M3 12 12 4l9 8" /><path d="M5 11v9h14v-9L12 5z" fill="#e6b95a"/><path d="M10 20v-6h4v6" fill="#8a5a48"/>', hint: 'Pick a house, then press where it should stand. R turns it.', options: HOMES.map((q) => ({ label: q.name, swatch: HOUSE_WORDS.roofs[q.v.roof][1] })), enter() { raised = false; turned = false; }, leave,
+  tend.registerTool({ id: 'raise', group: 'house', key: 'Digit1', label: 'New house', icon: '<path d="M3 12 12 4l9 8" /><path d="M5 11v9h14v-9L12 5z" fill="#e6b95a"/><path d="M10 20v-6h4v6" fill="#8a5a48"/>', hint: '16 wood per house. Pick a house and place it. R turns it.', options: HOMES.map((q) => ({ label: q.name, swatch: HOUSE_WORDS.roofs[q.v.roof][1] })), enter() { raised = false; turned = false; }, leave,
     preview(e) { const v = HOMES[e.opt].v, [x, z] = near(e); return showSpare(v, x, z, facing(x, z)); }, turn: spin, update(e) { if (!e.hit) hideSpare(); },
     down(e) { const v = HOMES[e.opt].v, [x, z] = near(e), r = home.apply({ t: 'house', a: 'put', v: { ...v, x, z, q: facing(x, z) } }); if (!r.ok) { tend.say(r.reason, true); snd('ui_error'); return; } snd('chest_open'); sel = Math.max(...home.plot.houses.map((h) => h.i)); const last = home.plot.houses.find((h) => h.x === x && h.z === z); if (last) sel = last.i; hideSpare(); raised = true; },
     cancel() { raised = false; }, up() { if (!raised) return; raised = false; setTimeout(() => { if (home.tending) { tend.use('refit'); tend.say('Your house stands. Change it in the panel, or furnish it under Things.', false); } }, 0); } });      // on release: changing tools during a press takes the press back

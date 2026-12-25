@@ -12,9 +12,23 @@ const EVERY = 3000, HOLD = 30000, NEAR = 60, BIG = 200000;         // ms between
 const ASLEEP = 30000;                                             // ms in a hidden tab before nearly everything is freed
 let renderer = null, scene = null, opts = {}, shrinkOn = false, lastAt = 0, sleeping = 0, isAsleep = false;
 const tex = new Map(), geo = new Map();                            // thing -> { t: last wanted, freed, keep }
-const queue = [], shrunk = new WeakMap();
+const queue = [], shrunk = new WeakMap(), thumbnails = new WeakMap();
 export const stats = { freedTextures: 0, freedShapes: 0, returned: 0, shrunk: 0, tracked: 0 };
 
+// When the owner destroys a streamed block or retires a character, drop
+// the strong reference straight away. Our own GPU-only releases are temporary.
+let cooling = null;
+function forget(resource) {
+  resource.removeEventListener('dispose', onDispose);
+  (resource.isTexture ? tex : geo).delete(resource);
+}
+function onDispose({ target }) {
+  if (target !== cooling) forget(target);
+}
+function cool(resource) {
+  cooling = resource;
+  try { resource.dispose(); } finally { cooling = null; }
+}
 const live = (t) => !!renderer.properties.get(t).__webglInit;
 /** The picture is still in the page, so it can be uploaded again. */
 function safe(t) {
@@ -23,7 +37,9 @@ function safe(t) {
 }
 /** Static, not instanced, and not sharing its data with another shape (freeing would pull it away under the other one). */
 function plain(g, users) {
-  let b = 0; if (g.isInstancedBufferGeometry) return false;
+  // A surveyed facade releases its share of a texture on final disposal.
+  // Its block owns the geometry for that entire lifetime.
+  let b = 0; if (g.isInstancedBufferGeometry || g.userData?.blockOwned || g.userData?.standOwned) return false;
   for (const k in g.attributes) { const a = g.attributes[k]; if (!a.isBufferAttribute || a.isInstancedBufferAttribute || a.usage !== THREE.StaticDrawUsage || !a.array || !a.array.length || users.get(a) > 1) return false; b += a.array.byteLength; }
   if (g.index && users.get(g.index) > 1) return false;
   for (const k in g.morphAttributes) if (g.morphAttributes[k].length) return false;
@@ -33,13 +49,22 @@ function plain(g, users) {
 /** Phones: pictures of 1024 and more at half size, a quarter of the memory. A picture that is painted again gets its own size back first. */
 function shrink(t) {
   const rec = shrunk.get(t);
-  if (rec) { if (t.version === rec.v) return; t.source = rec.source; shrunk.delete(t); t.dispose(); t.needsUpdate = true; return; }
+  if (rec) { if (t.version === rec.v) return; t.source = rec.source; shrunk.delete(t); cool(t); t.needsUpdate = true; return; }
   const im = t.image, w = im.width, h = im.height;
   if (w < 1024 || h < 1024 || im.data || typeof im.getContext === 'undefined' && !(im instanceof HTMLImageElement) && !(typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap)) return;
-  if (w === 1024 && /face|eye/i.test(t.name || '')) return;
+  if (w === 1024 && /face|eye| atlas$/i.test(t.name || '')) return;
   try {
-    const c = document.createElement('canvas'); c.width = w >> 1; c.height = h >> 1; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
-    const source = t.source; t.dispose(); t.source = new THREE.Source(c); t.needsUpdate = true; shrunk.set(t, { source, v: t.version }); stats.shrunk++;
+    // Villagers clone textures from the same decoded image. Reuse its small
+    // source too, but never share a snapshot of a repaintable canvas.
+    const immutable = typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap;
+    let small = immutable && thumbnails.get(im);
+    if (!small) {
+      const c = document.createElement('canvas'); c.width = w >> 1; c.height = h >> 1;
+      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
+      small = new THREE.Source(c);
+      if (immutable) thumbnails.set(im, small);
+    }
+    const source = t.source; cool(t); t.source = small; t.needsUpdate = true; shrunk.set(t, { source, v: t.version }); stats.shrunk++;
   } catch { /* a picture from elsewhere: leave it */ }
 }
 
@@ -60,28 +85,52 @@ function walk(fn) {
 export function sweep(atOnce = false) {
   const t = performance.now(), users = new Map(), done = new Set();
   const touch = (map, thing, wanted) => {
-    let r = map.get(thing); if (!r) map.set(thing, r = { t, freed: false, keep: false, back: 0 });
+    let r = map.get(thing); if (!r) {
+      map.set(thing, r = { t, freed: false, keep: false, back: 0 });
+      thing.addEventListener('dispose', onDispose);
+    }
     if (wanted) { r.t = t; if (r.freed) { r.freed = false; if (map === tex) queue.push(thing); } }
   };
-  const seenTex = (x, wanted) => { if (x && x.isTexture && safe(x)) { touch(tex, x, wanted); if (shrinkOn && !done.has(x)) { done.add(x); shrink(x); } } };
+  // Many thousands of meshes share a handful of materials. Collect visibility
+  // first, then inspect each material once, including shader uniforms.
+  const materials = new Map();
+  const collect = (m, wanted) => {
+    if (m && (wanted || !materials.has(m))) materials.set(m, wanted);
+  };
+  const seenTex = (x, wanted) => {
+    if (!x?.isTexture || !safe(x)) return;
+    touch(tex, x, wanted);
+    if (done.has(x)) return;
+    done.add(x);
+    if (shrinkOn) shrink(x);
+  };
   walk((o, wanted) => {
     const g = o.geometry;
     if (!done.has(g)) { done.add(g); for (const k in g.attributes) users.set(g.attributes[k], (users.get(g.attributes[k]) || 0) + 1); if (g.index) users.set(g.index, (users.get(g.index) || 0) + 1); }
     touch(geo, g, wanted);
-    const mats = Array.isArray(o.material) ? o.material : [o.material];
-    for (const m of mats) { if (!m) continue; for (const k in m) { const v = m[k]; if (v && v.isTexture) seenTex(v, wanted); } if (m.uniforms) for (const k in m.uniforms) { const u = m.uniforms[k]; if (u && u.value && u.value.isTexture) seenTex(u.value, wanted); } }
+    if (Array.isArray(o.material)) {
+      for (const m of o.material) collect(m, wanted);
+    } else collect(o.material, wanted);
   });
+  for (const [m, wanted] of materials) {
+    for (const k in m) if (m[k]?.isTexture) seenTex(m[k], wanted);
+    if (m.uniforms) for (const k in m.uniforms) seenTex(m.uniforms[k]?.value, wanted);
+  }
   const wait = atOnce ? 0 : HOLD;
   for (const [x, r] of tex) {
     if (r.t === t) continue;                                          // wanted now
-    if (r.freed) { if (live(x)) { r.freed = false; r.keep = ++r.back > 2; stats.returned++; } else if (!done.has(x) && t - r.t > 600000) tex.delete(x); continue; }   // drawn by something this walk cannot see: leave it alone from now on
+    // A discarded model may never have been uploaded, or may have disposed
+    // its own texture. Neither goes through our r.freed path.
+    if (!done.has(x) && t - r.t >= HOLD && !live(x)) { forget(x); continue; }
+    if (r.freed) { if (live(x)) { r.freed = false; r.keep = ++r.back > 2; stats.returned++; } continue; }   // drawn by something this walk cannot see: leave it alone from now on
     if (r.keep || t - r.t < wait || !live(x) || !safe(x)) continue;
-    x.dispose(); r.freed = true; stats.freedTextures++;
+    cool(x); r.freed = true; stats.freedTextures++;
   }
   for (const [g, r] of geo) {
     if (r.t === t) { r.freed = false; continue; }
-    if (!r.freed && t - r.t >= wait && plain(g, users)) { g.dispose(); r.freed = true; stats.freedShapes++; }
-    else if (!done.has(g) && t - r.t > 600000) geo.delete(g);
+    if (!r.freed && t - r.t >= wait && plain(g, users)) { cool(g); r.freed = true; stats.freedShapes++; }
+    // Detached effects and figures used to retain their arrays for ten minutes.
+    if (!done.has(g) && t - r.t >= HOLD) forget(g);
   }
   stats.tracked = tex.size;
 }
@@ -89,16 +138,40 @@ export function sweep(atOnce = false) {
 /** The tab has been hidden for a while: free all that can be uploaded again, and the picture buffers. */
 export function asleep() {
   if (isAsleep) return; isAsleep = true; sweep();
-  for (const [x, r] of tex) if (!r.freed && live(x) && safe(x)) { x.dispose(); stats.freedTextures++; }
+  for (const [x, r] of tex) if (!r.freed && live(x) && safe(x)) { cool(x); stats.freedTextures++; }
   if (opts.freeTargets) opts.freeTargets();
 }
 export function awake() { clearTimeout(sleeping); sleeping = 0; if (!isAsleep) return; isAsleep = false; if (opts.buildTargets) opts.buildTargets(); }
 
+// The scene walk must see a consistent set of shared attributes. Run it
+// between frames where possible. Bound the delay even on a busy device.
+let scheduled = false;
+function scheduleSweep(t) {
+  if (scheduled) return;
+  scheduled = true;
+  const until = t + 1200;
+  const run = deadline => {
+    const start = performance.now();
+    if (isAsleep || document.hidden) { scheduled = false; return; }
+    if (deadline && start < until && deadline.timeRemaining() < 12) {
+      requestIdleCallback(run, { timeout: Math.ceil(until - start) });
+      return;
+    }
+    scheduled = false;
+    lastAt = start;
+    sweep();
+    opts.onSweep?.(start);
+  };
+  if (globalThis.requestIdleCallback) requestIdleCallback(run, { timeout: 1200 });
+  else setTimeout(run, 0);
+}
 /** Once per picture. */
 export function tick(t) {
   if (isAsleep) awake();
-  if (queue.length) { const x = queue.shift(); if (safe(x) && !live(x)) { renderer.initTexture(x); stats.returned++; } }
-  if (t - lastAt < EVERY || G.mode === 'boot') return; lastAt = t; sweep();
+  if (queue.length) { const x = queue.shift(); if (tex.has(x) && safe(x) && !live(x)) { renderer.initTexture(x); stats.returned++; } }
+  if (t - lastAt < EVERY || G.mode === 'boot') return;
+  if (G.sys.real) scheduleSweep(t);
+  else if (!scheduled) { lastAt = t; sweep(); }
 }
 export function small(v) { shrinkOn = !!v; }                       // turning it off takes effect for pictures made from then on
 export function init(o) {

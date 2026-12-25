@@ -5,7 +5,8 @@ import { takeFigure, poseFigure, putFigure } from '../enemies.js';
 import { wyndlass, warden } from '../worldboss/figures.js';
 import { build as sebowl } from '../worldboss/sebowl/body.js';
 import * as tree from '../worldboss/treelliot/body.js';
-import { build as bell } from '../worldboss/bellbody.js';
+import { toonMat, addOutline } from '../toon.js';
+import { build as bell, henGeo } from '../worldboss/bellbody.js';
 import { ground } from '../worldboss/arena.js';
 import { limbed } from './limbs.js';
 
@@ -50,6 +51,17 @@ export function make(kind, choice, scene) {
       };
       pose(0.24, {});
       model = { root: r.root };
+      break;
+    }
+    case 'choirhen': {
+      const bird = new THREE.Mesh(henGeo(), toonMat('#ffffff', { vertexColors: true }));
+      addOutline(bird, 0.017);
+      bird.castShadow = true;
+      model = { root: bird };
+      pose = (dt, st) => {
+        bird.rotation.x = 0.055 * Math.sin(time * 4) + 0.45 * strength(st.act);
+        bird.rotation.z = run * 0.16 * Math.sin(time * 13);
+      };
       break;
     }
     case 'bellmother': {

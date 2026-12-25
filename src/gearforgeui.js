@@ -1,3 +1,4 @@
+import { navigate } from './menu-keys.js';
 // =============================================================================
 // gearforgeui.js - the forge screen: design a weapon and see it before it is made
 // =============================================================================
@@ -315,6 +316,7 @@ function onClick(e) {
 // ---- open / close ------------------------------------------------------------------
 function onKey(e) {
   if (!openFlag) return;
+  navigate(root,e);
   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
   if (e.target && e.target.classList && e.target.classList.contains('fu-name')) e.stopPropagation(); // typing a name is not a game key
 }

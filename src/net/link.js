@@ -2,12 +2,24 @@
 // Aglit World — net/link.js
 // One seat in one room: the socket, the greeting, reconnecting to the same seat, the room clock. No game code in here.
 // =============================================================================
+import { guestProof } from './guest.js';
 import { PROTOCOL, NET, decodeSnapshot } from './protocol.js';
 import { createPace } from './play.js';
+import { exception } from '../analytics/stability.js';
 
 const KEY = 'aglit-world.seat', RETRY = [200, 600, 1200, 2500, 4000, 6000];
 const BEAT = 2000, DEAD = 9000;             // ms between pings; a seated player hears something every second, so this much silence is a dead line
 const FULL = 2048;                          // bytes still waiting to leave: positions are skipped, they would only arrive stale
+// Mirror server/rooms.mjs. Once seated, Dream Land systems still run locally
+// but their packets would consume the socket's frame budget before being ignored.
+const globeMessages = new Set(['leave','ping','prof','chat','ears','hush','globalMute','emote','report','ride','wpet','shape','mark','party']);
+const GLOBE_REFRESH = 750;
+function sameState(a, b) {
+  // encodeState puts the sequence in bytes 1 and 2. Compare every other field.
+  if (!a || a.length !== b.length || a[0] !== b[0]) return false;
+  for (let i = 3; i < b.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
 const store = () => { try { return window.sessionStorage; } catch { return null; } };
 /** { room, seat, paid (number of the last reward this game has had) } or null. */
 export const readSeat = () => { try { const v = JSON.parse(store().getItem(KEY)); return v && v.room && v.seat ? v : null; } catch { return null; } };
@@ -16,26 +28,48 @@ export const socketUrl = () => (location.protocol === 'https:' ? 'wss://' : 'ws:
 
 /** on: { state(status, text), welcome(m), message(m), snapshot(s), closed(text, code, room) } */
 export function createLink(on) {
-  let ws = null, hello = null, lostAt = 0, tries = 0, retryT = 0, pingT = 0, seat = null, quiet = false;
+  let ws = null, hello = null, lostAt = 0, tries = 0, retryT = 0, pingT = 0, seat = null;
+  let deadline = 0, fallback = 0, probe = 0, received = 0;
+  let lastState = null, stateAt = 0;
   let offset = 0, haveOffset = false, exact = false, rtt = 0, trips = [], heardAt = 0, beatAt = 0, beats = 0, paid = 0;
   const pace = createPace();
   const link = {
     status: 'off',            // off | connecting | on | lost
     room: '', you: -1, lock: false,
+    get globe() { return !!seat?.globe; },
     get rtt() { return rtt; },
     get buffered() { return ws ? ws.bufferedAmount : 0; },
     /** Room clock, in ms, as the snapshots count it. */
     now() { return performance.now() + offset; },
     /** The moment on the room clock that is on screen: a little in the past, so that there is always something to show. */
-    view() { return pace.view(link.now(), performance.now()); },
+    frameTime: 0, localTime: 0,
+    beginFrame() {
+      link.localTime = performance.now();
+      link.frameTime = pace.view(link.localTime + offset, link.localTime);
+    },
     get delay() { return pace.delay; },
     /** How long a message has been under way, about. */
     get trip() { return trips.length ? Math.min(...trips) / 2 : 0; },
     kept: readSeat,
     open(message) { shut(); hello = message; tries = 0; lostAt = 0; dial(); },
     back(kept, me) { shut(); seat = kept; paid = kept.paid || 0; hello = { t: 'back', room: kept.room, seat: kept.seat, ...me }; lostAt = performance.now(); tries = 0; dial(); },
-    send(m) { if (link.status === 'on' && ws && ws.readyState === 1) { ws.send(JSON.stringify(m)); return true; } return false; },
-    raw(buf) { if (link.status === 'on' && ws && ws.readyState === 1 && ws.bufferedAmount < FULL) { ws.send(buf); return true; } return false; },
+    send(m) {
+      if (link.status !== 'on' || !ws || ws.readyState !== 1 || (seat?.globe && !globeMessages.has(m.t))) return false;
+      ws.send(JSON.stringify(m));
+      return true;
+    },
+    raw(buf) {
+      if (link.status !== 'on' || !ws || ws.readyState !== 1 || ws.bufferedAmount >= FULL) return false;
+      if (seat?.globe) {
+        // The server retains the last position for nearby arrivals. Refresh it
+        // while idle, and send every movement, pose or visibility change at once.
+        const now = performance.now(), next = new Uint8Array(buf);
+        if (now - stateAt < GLOBE_REFRESH && sameState(lastState, next)) return true;
+        lastState = next; stateAt = now;
+      }
+      ws.send(buf);
+      return true;
+    },
     /** Rewards are numbered and repeated until they are confirmed: true for one this game has not had yet. */
     fresh(m) {
       if (!m.pay || !(m.r > 0)) return true;             // other messages have an r of their own (a ride, a turn, a row)
@@ -43,38 +77,74 @@ export function createLink(on) {
       paid = m.r; if (seat) writeSeat({ ...seat, paid });
       return true;
     },
-    leave() { writeSeat(null); if (ws && ws.readyState === 1 && link.status === 'on') { try { ws.send('{"t":"leave"}'); } catch { /* closing anyway */ } } shut(); set('off'); },
+    leave() { writeSeat(null); if (ws && ws.readyState === 1 && link.status === 'on') { try { ws.send('{"t":"leave"}'); } catch { /* closing anyway */ } } shut(); hello = seat = null; set('off'); },
+    retrySeat() { if (link.status === 'lost' && !ws && hello?.t === 'back') dial(); },
     /** Test hook: cut the line the way a bad network does. */
     drop() { if (ws) ws.close(3999, 'test'); },
   };
   function set(status, text) { link.status = status; on.state(status, text || ''); }
+  function clearTimers() {
+    clearTimeout(retryT); clearTimeout(pingT); clearTimeout(deadline);
+    clearTimeout(fallback); clearTimeout(probe);
+  }
   function shut(code = 1000) {
-    clearTimeout(retryT); clearTimeout(pingT);
+    clearTimers();
     if (ws) { const w = ws; ws = null; w.onopen = w.onmessage = w.onclose = w.onerror = null; try { w.close(code); } catch { /* never opened */ } }
   }
   function dial() {
+    if (ws || !hello) return;
     clearTimeout(retryT);
-    if (link.status !== 'lost') set(lostAt ? 'lost' : 'connecting');
+    if (!lostAt || link.status !== 'lost') set(lostAt ? 'lost' : 'connecting');
     let w;
-    try { w = new WebSocket(socketUrl()); } catch { over('This page cannot reach a game server.'); return; }
+    try { w = new WebSocket(socketUrl()); } catch { ended(1006); return; }
     ws = w; w.binaryType = 'arraybuffer';
-    const slow = setTimeout(() => { if (ws === w && link.status !== 'on') { shut(3002); ended(1006); } }, 9000);
-    w.onopen = () => { quiet = false; w.send(JSON.stringify({ v: PROTOCOL, ...hello, ...(hello.t === 'back' ? { r: paid } : {}) })); };
+    // The browser can queue the upgrade behind the initial game downloads.
+    // Give the challenge its own window once the socket actually opens.
+    const expire = () => { if (ws === w && link.status !== 'on') { shut(3002); ended(1006); } };
+    deadline = setTimeout(expire, 15000);
+    let sent = false;
+    const greet = proof => {
+      if (sent || ws !== w || w.readyState !== 1) return;
+      sent = true; clearTimeout(fallback);
+      w.send(JSON.stringify({ v:PROTOCOL, ...hello, proof, ...(hello.t === 'back' ? { r: paid } : {}) }));
+    };
+    w.onopen = () => {
+      if (ws !== w) return;
+      clearTimeout(deadline);
+      deadline = setTimeout(expire, 12000);
+      fallback = setTimeout(greet, 1800);
+    };
     w.onerror = () => {};
-    w.onclose = (e) => { clearTimeout(slow); if (ws === w) { ws = null; ended(e.code); } };
+    w.onclose = (e) => { if (ws === w) { ws = null; ended(e.code, e.reason); } };
     w.onmessage = (e) => {
       if (ws !== w) return;
-      heardAt = performance.now();
+      received++; heardAt = performance.now();
       if (typeof e.data !== 'string') { const s = decodeSnapshot(e.data); if (s) { clock(s.time, 0); pace.note(link.now() - s.time, heardAt); on.snapshot(s); } return; }
       let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.t === 'challenge') { if (!sent) guestProof(m.nonce).then(greet, () => greet()); return; }
       if (m.t === 'welcome') {
-        clearTimeout(slow);
+        if (link.status === 'on') return;
+        clearTimeout(deadline);
+        lastState = null;
         if (hello.t !== 'back') paid = 0;
-        seat = { room: m.room, seat: m.seat }; writeSeat({ ...seat, paid });
-        hello = { t: 'back', room: m.room, seat: m.seat };
-        link.room = m.room; link.you = m.you; link.lock = !!m.lock; link.shut = !!m.shut; tries = 0; lostAt = 0;
+        seat = { room: m.room, seat: m.seat, globe: !!m.globe, channel: m.channel }; writeSeat({ ...seat, paid });
+        hello = { t: 'back', room: m.room, seat: m.seat, globe: !!m.globe };
+        link.room = m.room; link.you = m.you; link.lock = !!m.lock; link.shut = !!m.shut;
         haveOffset = exact = false; trips = []; pace.reset(); clock(m.now, 0);
-        set('on'); on.welcome(m);
+        try {
+          set('on');
+          if (ws !== w || link.status !== 'on') return;
+          on.welcome(m);
+        } catch (error) {
+          // The join deadline is gone and no heartbeat is running yet. Give
+          // back control locally and retry this seat with the existing backoff.
+          exception(error, 'welcome');
+          console.error('[net] Could not finish joining the room', error);
+          if (ws === w) { shut(3002); ended(1006); }
+          return;
+        }
+        if (ws !== w || link.status !== 'on') return; // switched worlds while processing welcome
+        tries = 0; lostAt = 0;
         beats = 0; beatAt = performance.now(); beat();
       } else if (m.t === 'pong') pong(m);
       else if (m.t === 'door') {
@@ -83,9 +153,8 @@ export function createLink(on) {
         if (typeof m.room === 'string' && m.room !== link.room) { link.room = m.room; if (seat) { seat = { ...seat, room: m.room }; writeSeat({ ...seat, paid }); } if (hello) hello = { ...hello, room: m.room }; }
         on.message({ ...m, was: before });
       } else if (m.t === 'no' && link.status !== 'on') {
-        clearTimeout(slow);
         if (lostAt && (m.code === 'rate' || m.code === 'busy')) { shut(3002); ended(1013); return; }     // the seat is still ours: try again a little later
-        quiet = true; shut(); if (m.code === 'seat' || m.code === 'room') writeSeat(null); refused(m);
+        shut(); if (['seat', 'room', 'taken', 'barred'].includes(m.code)) writeSeat(null); refused(m);
       } else on.message(m);
     };
   }
@@ -109,28 +178,54 @@ export function createLink(on) {
   function clock(t) { const o = t - performance.now(); if (!haveOffset || o > offset) { offset = o; haveOffset = true; } }
   function refused(m) {
     const was = lostAt > 0, room = hello && hello.room || '';
+    hello = seat = null;
     set('off');
     on.closed(!was ? m.m || 'The server said no.' : m.code === 'seat' ? 'Your place in room ' + room + ' was given up, but the room is still open. Join it again.'
       : m.code === 'room' ? 'The room has closed. You are back in your own world.' : m.m || 'The server said no.', m.code, room);
   }
-  function over(text, code) { writeSeat(null); shut(); set('off'); on.closed(text, code); }
-  function ended(code) {
-    clearTimeout(pingT);
-    if (quiet) return;
-    if (code === 1000) { over('You left the room.'); return; }
+  function over(text, code) { writeSeat(null); shut(); hello = seat = null; set('off'); on.closed(text, code); }
+  function ended(code, reason) {
+    // shut() has already detached previous sockets. A refusal on an old
+    // connection must never suppress close handling on a new one.
+    clearTimers();
+    // leave() detaches its own socket. Only the server's explicit farewell
+    // means leave here. A proxy can close normally while the seat is still ours.
+    if (code === 1000 && reason === 'Goodbye') { over('You left the room.', 'left'); return; }
     if (code === 4001) { over('This seat was opened in another window.', 'other'); return; }
     if (code === 4002) { over('You were sent out of this room. You are back in your own world.', 'removed'); return; }
-    if (code === 4003) { over('The room closed your connection. You are back in your own world.'); return; }
+    if (code === 4003) { over('The room closed your connection. You are back in your own world.', 'removed'); return; }
     if (code === 4004) { over('Nobody played in the room for a long time, so it closed. You are back in your own world.'); return; }
-    if (!hello || hello.t !== 'back') { over('No game server answers here. You can keep playing on your own.'); return; }
+    if (!hello || hello.t !== 'back') { over('No game server answers here. You can keep playing on your own.', 'unreachable'); return; }
     if (!lostAt) lostAt = performance.now();
     if (performance.now() - lostAt > NET.SEAT_HOLD_MS) { over('The connection did not come back. You are back in your own world.', 'lost'); return; }
-    set('lost');
     retryT = setTimeout(dial, RETRY[Math.min(tries++, RETRY.length - 1)] * (0.8 + Math.random() * 0.5));   // not everybody at the same moment
+    if (link.status !== 'lost') set('lost');
   }
-  // the network or the page woke up: do not sit out the wait
-  const wake = () => { if (link.status === 'lost' && !ws) { tries = 0; dial(); } };
+  // Mobile Safari can resume with an OPEN socket whose network disappeared
+  // while the page was suspended. Probe the current connection before
+  // reclaiming the seat, and leave a healthy or superseded socket alone.
+  const wake = () => {
+    if (document.hidden) return;
+    if (link.status === 'lost' && !ws) { tries = 0; dial(); return; }
+    if (link.status !== 'on' || !ws) return;
+    // beat() adjusts its clock on resume. Only a received frame proves life.
+    const current = ws, before = received;
+    clearTimeout(probe);
+    link.send({ t: 'ping', c: performance.now(), r: paid });
+    probe = setTimeout(() => {
+      if (ws !== current || document.hidden || link.status !== 'on' || received !== before) return;
+      shut(3002); ended(1006);
+    }, 4000);
+  };
+  window.addEventListener('offline', () => {
+    // A WebSocket can look OPEN for many seconds after the network drops.
+    // Let an already-closing socket deliver its actual close code instead.
+    if (!ws || ws.readyState > 1) return;
+    shut(3002);
+    ended(1006);
+  });
   window.addEventListener('online', wake);
+  window.addEventListener('pageshow', wake);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
   return link;
 }

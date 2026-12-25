@@ -30,22 +30,34 @@
 @keyframes net-pop { from { transform: scale(.4); } to { transform: none; } }
 .net-hud { position: absolute; right: 1em; top: 17em; display: flex; flex-direction: column; align-items: flex-end; gap: .35em; }
 #net .net-pill { display: flex; align-items: center; gap: .45em; padding: .35em .75em; border-radius: 99px; font-size: .88em; box-shadow: 0 0 0 2px var(--ink); } .net-pill .net-dot { width: .7em; height: .7em; box-shadow: none; }
-.net-keys { display: flex; gap: .35em; } #net .net-keys button { padding: .35em .7em; font-size: .82em; border-radius: 99px; box-shadow: 0 0 0 2px var(--ink); }
+.hud-tl .net-keys { display:flex; align-items:center; gap:.22em; width:100%; }
+.hud-tl .net-keys[hidden], html.tc-on .hud-tl .net-keys { display:none; }
+#ui-root .net-keys button {
+  display:flex; flex:auto; align-items:center; justify-content:center; gap:.35em;
+  padding:.34em .25em; min-height:24px; border-radius:.45em;
+  font:700 max(11px,.8em)/1.2 var(--f-body); background:#17213bc9; color:#fffaf0;
+}
+#ui-root .net-keys kbd { background:#ffedc9; color:#222842; border-radius:.3em; padding:0 .32em; font:700 max(10px,.88em)/1.4 system-ui; }
+#ui-root .net-keys button:is(:hover,:focus-visible) { background:#354763; }
+@media (max-width:530px) {
+  .hud-tl .net-keys { width:min(100%, 100vw - 172px); }
+  #ui-root .net-keys button { flex-direction:column; gap:.15em; }
+}
 .net-log { position: absolute; left: 1em; bottom: 6.6em; width: min(23em, 46vw); display: flex; flex-direction: column; gap: .25em; align-items: flex-start; color: var(--paper); text-shadow: var(--outline); }
 .net-log div { max-width: 100%; overflow-wrap: anywhere; transition: opacity .6s; padding: .1em .5em; border-radius: .6em; background: rgba(30, 26, 58, .38); } .net-log .net-line { opacity: .92; } .net-log .old { opacity: 0; }
+.net-log .net-join { border-inline-start: 2px solid #82e5d6; background: rgba(21, 34, 52, .82); padding: .32em .75em; }
+.net-log .net-join b { color: #a1f5e5; }
 #net.talking .net-log { bottom: 34vh; } #net.talking .net-log div:not(:nth-last-child(-n + 2)) { display: none; }
 .net-log .old { display: none; } .net-log div:not(:nth-last-child(-n + 7)) { display: none; } .net-log b { font-weight: 800; }
 #net.chatting .net-log { max-height: 15em; overflow-y: auto; pointer-events: auto; padding: .5em; border-radius: .8em; background: rgba(30, 26, 58, .5); } #net.chatting .net-log div { display: block; opacity: 1; background: none; }
-.net-talk { position: absolute; left: 50%; bottom: 8.5em; transform: translateX(-50%); width: min(30em, calc(100vw - 32px)); pointer-events: auto; } .net-talk:not([hidden]) { display: flex; gap: .4em; align-items: center; } .net-to { flex: none; order: 1; } .net-to[hidden] { display: none; } .net-where { opacity: .75; font-style: normal; font-size: .85em; } 
+.net-talk { position: absolute; left: 50%; bottom: 8.5em; transform: translateX(-50%); width: min(30em, calc(100vw - 32px)); pointer-events: auto; } .net-talk:not([hidden]) { display: flex; gap: .4em; align-items: center; } .net-where { opacity: .75; font-style: normal; font-size: .85em; }
 .net-talk input { flex: 1; min-width: 0; width: 100%; font: 700 1.05em var(--f-body); color: var(--ink); background: var(--paper); border: 0; border-radius: 99px; padding: .6em 1.1em; box-shadow: 0 0 0 2px var(--ink), 0 .3em 1em rgba(30, 26, 58, .4); user-select: text; -webkit-user-select: text; }
 .net-moods { position: absolute; left: 50%; bottom: 8.5em; transform: translateX(-50%); display: grid; grid-template-columns: repeat(4, 5.4em); gap: .5em; padding: .7em; border-radius: var(--r-panel); background: var(--paper); box-shadow: 0 0 0 2px var(--ink), 0 .4em 1.2em rgba(30, 26, 58, .4); pointer-events: auto; }
 #net .net-moods button { display: grid; justify-items: center; gap: .25em; padding: .45em .2em; font-size: .84em; } .net-moods svg { width: 2em; height: 2em; }
-.net-words { grid-template-columns: repeat(2, 11em); }
-#net .net-words button { display: block; text-align: left; padding: .45em .7em; }
 .net-help { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); text-align: center; color: var(--paper); text-shadow: var(--outline); font: 700 1.1em var(--f-display); pointer-events: auto; } .net-help i { display: block; width: 12em; height: .6em; margin: .4em auto 0; border-radius: 1em; background: rgba(30, 26, 58, .7); box-shadow: 0 0 0 2px var(--paper); overflow: hidden; } .net-help u { display: block; height: 100%; background: var(--gold); transform-origin: left; }
 .net-note { position: absolute; left: 50%; top: 1.2em; transform: translateX(-50%); background: var(--night); color: var(--paper); border-radius: 99px; padding: .5em 1.2em; box-shadow: 0 0 0 2px var(--gold); max-width: calc(100vw - 24px); text-align: center; }
 .net-marks { position: absolute; inset: 0; pointer-events: none; } .net-mk { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; font: 700 .85em var(--f-body); color: var(--paper); text-shadow: var(--outline); white-space: nowrap; } .net-mk .net-dot { width: 1em; height: 1em; } .net-mk.star .net-dot { border-radius: .15em; transform: rotate(45deg); }
-@media (max-width: 760px) { .net-hud { top: 12em; } .net-keys button span { display: none; } }
+@media (max-width: 760px) { .net-hud { top: 12em; } }
 @media (prefers-reduced-motion: reduce) { .net-pic { animation: none; } }
 
 /* Keep chat history above the compose row and keep the keyboard clear on phones. */
@@ -54,12 +66,18 @@
 html:not(.tc-on) #net.chatting .net-log { left: 50%; transform: translateX(-50%); width: min(35em, calc(100vw - 32px)); bottom: 12.5em; max-height: min(15em, calc(100vh - 14em)); }
 #net .net-talk { width: min(35em, calc(100vw - 32px)); }
 #net .net-talk button { flex: none; padding: .6em .72em; }
-#net .net-close { order: 2; }
-@media (max-width: 570px) {
-  #net .net-talk { flex-wrap: wrap; justify-content: center; gap: 8px; }
-  #net .net-talk input { flex: 1 1 calc(100% - 7em); }
-  #net .net-talk button { min-height: 40px; }
-  #net .net-talk .net-to, #net .net-talk .net-close { order: 1; }
-  html.tc-on #net.chatting .net-log { top: calc(var(--tc-st) + 168px); }
-  html:not(.tc-on) #net.chatting .net-log { bottom: calc(8.5em + 100px); }
+html.tc-on #net .net-talk button { min-height: 44px; min-width: 44px; }
+.net-card.net-party { top: max(14px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 20; text-align: center; width: min(24em, calc(100vw - 24px)); overflow-wrap: anywhere; }
+
+#net .net-moderate { display:none; }
+#net.chatting .net-moderate { display:inline-flex; gap:4px; margin-left:6px; }
+#net.chatting .net-moderate button { padding:6px 9px; color:#fff; background:#312947; border:1px solid #ffffff52; border-radius:8px; }
+#net .net-chat-hint {
+  position:absolute; top:calc(100% + .65em); left:0; width:100%; box-sizing:border-box;
+  color:#fff4db; background:rgba(26,23,48,.94); font-size:.84em; line-height:1.3;
+  border-radius:.65em; padding:.4em .8em; text-align:center; pointer-events:none;
 }
+html.tc-on #net.chatting .net-chat-hint { top:auto; bottom:calc(100% + .5em); font-size:12px; }
+
+#net .net-talk [hidden] { display:none; }
+#net .net-private b { color:#cdbaff; }

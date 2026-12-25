@@ -108,6 +108,7 @@ export function charge(a, dt, t) {
   else if (m.ph === 'wind') {
     _go.yaw = m.yaw;
     if (m.t >= WIND) {
+      G.player.climb?.strike?.(a.e);
       m.ph = 'rest'; m.t = 0; a.lunge = 1;
       if (m.slot === me() && G.sys.combat) G.sys.combat.enemyAttack(a.e, { type: 'arc', x: a.x, z: a.z, yaw: m.yaw, range: near + 1, arc: 1.5 }, { dmg: 1, element: 'none', knock: 4, heavy: false, kind: 'melee' });
     }
@@ -152,7 +153,7 @@ export const foodFor = (a) => (a.k.food || []).find((id) => itemCount(id) > 0) |
 export function offer(a) { const s = seen.get(a.i); return s && Date.now() - s.ate < HUNGRY_AGAIN ? null : foodFor(a); }
 export function feed(a, food) {
   if (asked) return false;
-  if (H.full()) { toast('You have as many pets as you can look after. Set one free first (0).', 'warn'); return false; }
+  if (H.full()) { toast('You have as many pets as you can look after. Open Your pets (P) to release one.', 'warn'); return false; }
   asked = { i: a.i, f: food, at: Date.now() }; tell('wfeed', { i: a.i, f: food }); return true;
 }
 /** Alone: my trapped animal becomes my pet, in a shared world trapping/animals.js does it. */

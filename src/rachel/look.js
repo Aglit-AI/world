@@ -125,7 +125,7 @@ registerCostume(async (sk) => {
     blush(g, W, H, '#d9604a', 0.63, 0.185, 0.42);
   });
   sk.tint(/Shoes/, [shade(BOOT, 0.5), BOOT, light(BOOT, 0.3)], 1); mood(sk, 'relaxed', 0.3); celLook(sk); hairLine(sk, mix(M.hair.shade, INK, 0.5)); await tl.rest();
-  try { bake(sk); } catch (err) { console.warn('[rachel] her body stays in separate parts:', err); }
+  try { await bake(sk); } catch (err) { console.warn('[rachel] her body stays in separate parts:', err); }
 });
 
 // =============================================================================

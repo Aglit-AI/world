@@ -8,8 +8,10 @@
 //   --edge-key-hash: the SHA-256 (64 hex digits) of the key our own public proxy sends; with it the server believes the visitor address
 //     that proxy passes on (server/hosted.mjs visitorOf). Only the hash is packed, never the key
 //   --from: pack the game files in FOLDER (such as a git archive of one commit) instead of this checkout
-import { cp, mkdir, readdir, writeFile, lstat } from 'node:fs/promises';
+import { clientAssets, stampPage } from './client-assets.mjs';
+import { cp, mkdir, readdir, readFile, writeFile, lstat } from 'node:fs/promises';
 import path from 'node:path';
+import { gzipSync, gunzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { exactOrigin, loginOf, visitorOf } from '../server/hosted.mjs';
 
@@ -25,8 +27,29 @@ const settings = { origin, frame, preview: args.includes('--preview'), forwarded
 try { visitorOf(settings); } catch { console.error('--edge-key-hash needs --forwarded and the SHA-256 of the key: 64 hex digits in lower case.'); process.exit(1); }
 loginOf(settings, 'given when it runs');                        // the same test as at the start: settings that do not fit are not packed
 await mkdir(out);                                              // refuses a folder that already exists
-const keep = (src) => { const b = path.basename(src); return !b.startsWith('.') && !b.startsWith('_') && b !== 'tools' && !/\.(md|log|map)$/.test(b) && b !== 'check.mjs'; };
+const keep = (src) => { const b = path.basename(src); return !b.startsWith('.') && !b.startsWith('_') && !/\.env(?:\.|$)/i.test(b) && b !== 'tools' && !/\.(md|log|map)$/.test(b) && b !== 'check.mjs'; };
 for (const part of ['index.html', 'src', 'assets', 'server']) await cp(path.join(root, part), path.join(out, part), { recursive: true, filter: keep });
+if (settings.public && settings.environment === 'production' && !settings.preview) {
+  // The static CDN leaves binary files uncompressed. Keep the originals for
+  // older browsers and fingerprint the smaller representations with the rest.
+  const sizes = {};
+  for (const name of ['world/world.bin', 'moves.bin', 'tock.vrm', 'maren.vrm', 'niv.vrm', 'sorrel.vrm']) {
+    const file = path.join(out, 'assets/anime', name);
+    if (!(await lstat(file)).isFile()) throw Error('Unexpected model path: ' + name);
+    const model = await readFile(file);
+    const packed = gzipSync(model, { level: 6 });
+    if (!gunzipSync(packed).equals(model)) throw Error('Model compression failed: ' + name);
+    await writeFile(file + '.gz.bin', packed, { flag: 'wx' });
+    sizes[path.basename(name)] = model.length;
+  }
+  settings.clientPrefix = (await clientAssets(out)).prefix;
+  const page = path.join(out, 'index.html');
+  const html = (await readFile(page, 'utf8'))
+    .replace('<html lang="en">', '<html lang="en" data-model-bytes=\'' + JSON.stringify(sizes) + '\'>')
+    .replace('href="assets/anime/world/world.bin"', 'href="assets/anime/world/world.bin.gz.bin"');
+  if (!html.includes('data-model-bytes=') || !html.includes('world.bin.gz.bin')) throw Error('Missing packed scenery preload');
+  await writeFile(page, stampPage(html, settings.clientPrefix));
+}
 await writeFile(path.join(out, 'server', 'hosted.json'), JSON.stringify(settings));
 let files = 0, bytes = 0;
 for (const e of await readdir(out, { recursive: true })) {

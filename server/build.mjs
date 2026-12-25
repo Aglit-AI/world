@@ -6,8 +6,9 @@
 import { createMap, BUILD_LIMIT, reasonOf } from '../src/build/map.js';
 import { tileNo, numUnder } from '../src/build/area.js';
 import { TERRAIN } from '../src/core.js';
+import { animal, herd, nearFarm } from '../src/wildlife/pasture.js';
 import { defaultMap } from './landdefault.mjs';
-import { takeLand, putLand } from './landbook.mjs';
+import { takeLand, putLand, flushLand } from './landbook.mjs';
 
 /** reach: metres from a change its builder may stand · versions/versionMs: earlier states each room keeps, at most one per quiet spell
  *  farMs: a player who tries to build too far away is sent the true land at most this often
@@ -42,7 +43,7 @@ export function buildScope(room) { here = room || null; }
 /** This room's land, made on its first change; until then the default. */
 const landOf = (room) => (room.bld ? room.bld.map : buildBase());
 function own(room) {
-  if (!room.bld) { const map = createMap(); map.load(buildBase().save()); room.bld = { map, versions: [], verAt: -1e15, rate: null, kept: map.rev }; }
+  if (!room.bld) { const map = createMap(); map.load(buildBase().save()); room.bld = { map, farm: herd(), farmDirty: false, versions: [], verAt: -1e15, rate: null, kept: map.rev }; }
   return room.bld;
 }
 /** Before a change after a quiet spell: keep how the land looked, to go back to. */
@@ -73,12 +74,12 @@ const who = (room) => [...room.present()].filter((q) => q.bldOn).map((q) => q.sl
 const packed = new WeakMap();
 const setsOf = (m) => { let c = packed.get(m); if (!c || c.rev !== m.rev) packed.set(m, (c = { rev: m.rev, sets: m.all() })); return c.sets; };
 /** This room's whole land, whether building is open here, and who is building. */
-const whole = (room, hub) => { const m = landOf(room); return { t: 'bldmap', rev: m.rev, on: buildOpen(room, hub) ? 1 : 0, who: who(room), sets: setsOf(m) }; };
+const whole = (room, hub) => { const m = landOf(room); return { t: 'bldmap', farm: room.bld?.farm || herd(), rev: m.rev, on: buildOpen(room, hub) ? 1 : 0, who: who(room), sets: setsOf(m) }; };
 /** Right after 'welcome': the room's land once. */
 export function buildWelcome(room, p, hub) {
   if (room.bld && p.bldKey) room.bld.map.forget(p.bldKey);
   p.bldKey = null; p.bldOn = false;
-  if (room.world && !room.bld && !room.landAsked) { room.landAsked = true; const was = takeLand(hub, room); if (was) { const b = own(room); b.map.load(was); b.kept = b.map.rev; } }
+  if (room.world && !room.bld && !room.landAsked) { room.landAsked = true; const was = takeLand(hub, room); if (was) { const b = own(room); b.map.load(was); b.farm = herd(was.farm); b.kept = b.map.rev; } }
   room.tell(p, whole(room, hub));
 }
 export function buildUnseat(room, p) {
@@ -88,8 +89,15 @@ export function buildUnseat(room, p) {
 }
 /** From the hub: a shared world's land is written down now and then and when the world closes. Private rooms never are. */
 export function buildKeep(room, hub, closing = false) {
-  const b = room.bld; if (!room.world) return; if (closing) { putLand(hub, room, b ? b.map.save() : null, true); return; }
-  if (b && b.map.rev !== b.kept) { b.kept = b.map.rev; putLand(hub, room, b.map.save(), false); }
+  if (!room.world) return;
+  const b = room.bld;
+  if (!b || (b.map.rev === b.kept && !b.farmDirty)) {
+    if (closing) flushLand(hub);
+    return;
+  }
+  if (putLand(hub, room, { ...b.map.save(), farm: b.farm }, closing)) {
+    b.kept = b.map.rev; b.farmDirty = false;
+  }
 }
 const no = (link, code) => link.send({ t: 'bldno', code, m: reasonOf(code) || (code === 'off' ? 'Building is off in this world.' : code === 'far' ? 'Come closer to build there.' : code === 'slow' ? 'Slow down a little.' : code === 'busy' ? 'Many people are building right now. Try again in a moment.' : 'Not possible.') });
 /** Ground that changed, to everyone in this room (the builder too: the server's word is final). */
@@ -142,6 +150,17 @@ export function addBuild(SAY) {
       return undefined;
     }
     if (!buildOpen(room, hub)) return no(link, 'off');
+    if (m.pen !== undefined) {
+      const q = animal(m.animal);
+      if (!q || !Number.isInteger(m.pen) || m.pen < 0 || m.pen >= 4) return link.trouble(2, 'pasture');
+      if (p.dead || !nearFarm(p)) return no(link, 'far');
+      return limited(link, p, room, now, 8, (b) => {
+        const prev = b.farm[m.pen];
+        if (prev.k === q.k && prev.b === q.b) return;
+        b.farm = b.farm.slice(); b.farm[m.pen] = q; b.farmDirty = true;
+        room.cast({ t: 'bldset', by: p.slot, farm: b.farm });
+      });
+    }
     if (m.s === 1) { own(room).map.begin(keyOf(p)); return undefined; }
     if (m.s === 0) { if (room.bld) room.bld.map.end(keyOf(p)); return undefined; }
     const t = tileNo(m.n);

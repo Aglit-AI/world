@@ -2,13 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Dwamptopia: Brain rot, slop, anime, memes</title>
-<meta name="claude:search" content="Dwamptopia: Brain rot, slop, anime, memes is an original open-world action RPG that runs in the browser. You explore a hand-built island as a party of four switchable heroes, climbing, gliding and swimming, combining six elements into reactions, lighting Waydwamps, solving shrines and fighting bosses. It is drawn in a bright cel-shaded anime style with ink outlines and a paper-lantern interface. Genres: open-world, action RPG, elemental combat, exploration.">
+<title>Aglitica</title>
+<link rel="icon" type="image/png" href="assets/aglitica.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/aglitica.png">
+<meta name="claude:search" content="Aglitica is an original open-world action RPG that runs in the browser. You explore a hand-built island as a party of four switchable heroes, climbing, gliding and swimming, combining six elements into reactions, lighting Waydwamps, solving shrines and fighting bosses. It is drawn in a bright cel-shaded anime style with ink outlines and a paper-lantern interface. Genres: open-world, action RPG, elemental combat, exploration.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1e1a3a">
 <link rel="stylesheet" href="assets/fonts/fonts.css">
 <link rel="stylesheet" href="src/ui.css">
 <link rel="stylesheet" href="src/huntui.css">
+<!-- Begin the shared scenery while the browser discovers the module graph. -->
+<link rel="preload" as="fetch" href="assets/anime/world/world.json" crossorigin>
+<link rel="preload" as="fetch" href="assets/anime/world/world.bin" crossorigin fetchpriority="low">
 <script type="importmap">
 { "imports": {
   "three": "./assets/vendor/three/build/three.module.js",
@@ -32,8 +37,8 @@
   </svg>
   <div class="boot-card">
     <div class="boot-lantern" aria-hidden="true"><i></i></div>
-    <div class="boot-title">Dwamptopia</div>
-    <div class="boot-sub">Brain rot, slop, anime, memes</div>
+    <div class="boot-title">Aglitica</div>
+
     <div class="boot-bar"><div id="boot-bar-fill" class="boot-bar-fill"></div></div>
     <div id="boot-label" class="boot-label">Trimming the wicks…</div>
   </div>

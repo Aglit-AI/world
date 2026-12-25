@@ -75,8 +75,8 @@ export function live(e, B, m, dt) {
     if (first && see) { epic.shot({ from: S(-8, 1.5, 13), to: S(-12, 2.6, 21), look: S(0, 3, 0), lookTo: S(0, 7.2, 0), dur: 4 }); }
     if (at(0.35)) { land(e, B, e.x, e.z, 0.7, 9); W.gust = 6; } if (at(1.5)) { land(e, B, e.x, e.z, 1.3, 26); epic.flash('#dff4ff', 0.5); epic.embers(e.x, e.z, { r: 12, n: 34, color: L[0], h: 5 }); W.gust = 20; if (see) epic.card('Wyndlass', 'the Ridge Bellows', { color: '#dff4ff', dur: 3 }); }
   } else if (ph === 'roar') {
-    if (first && see) epic.shot({ from: S(9, 1.5, 12), to: S(13, 2.4, 17), look: S(0, 4, 0), lookTo: S(0, 7.5, 0), dur: 2.3 });
-    if (at(0.45)) { land(e, B, e.x, e.z, 1.2, 26); epic.flash(L[0], 0.6); epic.embers(e.x, e.z, { r: 12, n: 34, color: L[0], h: 5 }); W.gust = 20; }
+    if (first && see) epic.phaseShot({ from: S(9, 1.5, 12), to: S(13, 2.4, 17), look: S(0, 4, 0), lookTo: S(0, 7.5, 0), dur: 2.3 });
+    if (at(0.45)) { epic.surge(e.x, e.y + 7, e.z, L[0]); land(e, B, e.x, e.z, 1.2, 26); epic.flash(L[0], 0.6); epic.embers(e.x, e.z, { r: 12, n: 34, color: L[0], h: 5 }); W.gust = 20; }
   } else if (ph === 'dead') {
     if (first && see) epic.shot({ from: S(15, 2, 11), to: S(19, 5, 15), look: S(0, 4, 0), lookTo: S(0, 6, 0), dur: 5.6 });
     if (at(0.98)) land(e, B, e.x + sin(e.yaw) * 2, e.z + cos(e.yaw) * 2, 0.8, 9); if (at(2.7)) { land(e, B, e.x, e.z, 1.4, 22); epic.flash('#eaf8ff', 0.6); if (see) epic.hold(0.9); W.gust = 12; }

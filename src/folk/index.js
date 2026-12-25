@@ -204,5 +204,5 @@ export function init(ctx) {
   if (G.npcs.length && G.mode !== 'title') console.warn('[folk] the game began before the townsfolk were ready: they appear the next time it starts');
 }
 /** For checks and the console: where everybody is now. */
-export const riders = report, rideAhead = (id, sec) => ahead(recs.get(id), sec);
 export const list = () => all.map((r) => ({ id: r.p.id, x: +r.npc.x.toFixed(1), z: +r.npc.z.toFixed(1), doing: r.doing, inside: r.inside }));
+export const riders = report, rideAhead = (id, sec) => ahead(recs.get(id), sec);

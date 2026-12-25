@@ -41,8 +41,9 @@ DIALOGUES.mq0_lucas = Object.assign(lines(() => {
   ];
 }), { actions: [['starseeds', LOOK_PRICE], ['flag', 'met_creator']], next: 'mq0_offer' });   // actions run only without choices
 DIALOGUES.mq0_offer = {
-  lines: [['lucas_npc', 'Want to see the wardrobe now? Trying a look on costs nothing.']],
+  lines: [['lucas_npc', 'I’m Lucas, the Creator. In chat, type @Lucas and ask what to see nearby. If the map looks wrong, say what needs fixing. We review reports one place at a time.']],
   choices: [
+    { text: 'Report a place that looks wrong.', reportPlace:true },
     { text: 'Show me the wardrobe.', actions: [['flag', 'wardrobe_now']], goto: 'mq0_bye' },
     { text: 'Later.', goto: 'mq0_bye' },
   ],
@@ -51,9 +52,10 @@ DIALOGUES.mq0_bye = lines(() => [
   ['lucas_npc', 'Elder Apu is waiting at the Warden Hall, straight up the lane. Come back whenever you want to change something, ' + playerName() + '.'],
 ]);
 DIALOGUES.lucas_idle = Object.assign(lines(() => [
-  ['lucas_npc', 'Back again, ' + playerName() + '? A look costs ' + LOOK_PRICE + ' Starseeds. Trying one on is free.'],
+  ['lucas_npc', 'Hi, ' + playerName() + '! I’m Lucas, the Creator. Open chat and type @Lucas to ask what’s nearby or tell me what needs fixing. Your message and game location go to the team.'],
 ]), {
   choices: [
+    { text: 'Ask Lucas for a world fix.', reportPlace:true },
     { text: 'Change my look.', actions: [['flag', 'wardrobe_now']] },
     { text: 'Just saying hello.' },
   ],

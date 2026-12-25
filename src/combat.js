@@ -335,6 +335,7 @@ function healOne(heroId, spec) {
 /** Heal a living hero ('active', an id, or 'all'). spec { frac?, flat?, source? } → total HP restored. */
 export function heal(target, spec) {
   if (!spec) return 0;
+  if (spec.source === 'skill' || spec.source === 'field' || spec.source === 'reaction') cleanse(false);
   if (target === 'all') {
     let total = 0;
     const m = G.party.members;
@@ -396,6 +397,44 @@ function setHeroStatus(id, dur, power) {
   const ev = _statusEv;
   ev.target = 'hero'; ev.enemy = null; ev.id = id; ev.dur = dur;
   emit('status:applied', ev);
+}
+
+function cleanse(garden) {
+  const s = G.partyFx.statuses;
+  if (!s.burn && !s.sleep && !s.paralysis && !(garden && s.curse)) return;
+  delete s.burn; delete s.sleep; delete s.paralysis;
+  _heroBurnT = 0;
+  if (garden && s.curse) liftCurse();
+  else emit('toast', { text: 'Ailments cleared', kind: 'good' });
+}
+
+function liftCurse() {
+  delete G.partyFx.statuses.curse;
+  emit('toast', { text: 'Death curse broken', kind: 'good' });
+}
+
+// Called only for damaging strikes, after wards, evasion and parries.
+function monsterAilment(enemy, kind) {
+  const id = enemy?._monster, s = G.partyFx.statuses;
+  const asleep = !!s.sleep;
+  delete s.sleep; // the next direct hit wakes you, even another sleep attack
+  if (!id) return;
+  if ((id === 'lich' || id === 'reaper') && kind === 'rain' && !s.curse) {
+    setHeroStatus('curse', 45);
+    s.curse.source = enemy;
+    emit('toast', { text: 'Death in 45s · defeat ' + enemy.name + ' or enter Maren’s Garden of Returning', kind: 'warn' });
+    return;
+  }
+  const sleepy = (id === 'nightflute' && kind === 'beam') || (id === 'gloomlily' && kind === 'explode');
+  const electric = (id === 'stormcoil' || id === 'elon2x') && kind === 'beam';
+  const hot = id === 'ashhorn' || id === 'cinderpip' || id === 'kilnhorn';
+  if (sleepy && !asleep) setHeroStatus('sleep', 2.5);
+  else if (electric && !s.paralysis) setHeroStatus('paralysis', 4);
+  else if (hot && !s.burn) {
+    const burn = ELEMENTS.ember.heroStatus;
+    setHeroStatus('burn', burn.dur, burn.power);
+  } else return;
+  emit('toast', { text: 'Water, Tide attacks or a healing spell clear ' + (sleepy ? 'sleep' : electric ? 'paralysis' : 'burn'), kind: 'warn' });
 }
 
 function nextAliveIndex() {
@@ -487,9 +526,17 @@ function shoveHero(knock, heavy, guard, dirX, dirZ, arena) {
 }
 
 /** A connected enemy attack: ward, HP, knockback, hit-stun, elemental debuff. dirX/dirZ = push direction. */
-function strikeHero(dmg, element, heavy, knock, dirX, dirZ, arena) {
+function strikeHero(dmg, element, heavy, knock, dirX, dirZ, arena, enemy, move) {
   const p = G.player, heroId = activeHeroId(), h = heroRec(heroId);
   if (!h || h.hp <= 0) return;
+  const ward=G.partyFx.shield;
+  if (ward?.oneHitUntil>G.time.now) {
+    ward.oneHitUntil=0;
+    fxSpawn('ring',{x:p.pos.x,y:p.pos.y,z:p.pos.z,element:'lumen',radius:4,dur:.4});
+    emit('toast',{text:'Guardian ward · strike blocked',kind:'good'});
+    p.iframeT=Math.max(p.iframeT,.22);
+    return;
+  }
   const hadWard = !!(G.partyFx.shield && G.partyFx.shield.hp >= dmg);
   const el = element && ELEMENTS[element] ? element : 'none';
   if (hadWard) {
@@ -511,6 +558,9 @@ function strikeHero(dmg, element, heavy, knock, dirX, dirZ, arena) {
   if (h.hp <= 0) return;            // went down: heroDown() already handled the switch / wipe
   p.iframeT = C.HIT_IFRAME;
   p.hitstunT = heavy ? 0.5 : 0.22;
+  monsterAilment(enemy, move);
+  if (el === 'tide') cleanse(false);
+  if (el === 'ember' && !G.partyFx.statuses.burn) emit('toast', { text: 'Burning · use water, a Tide attack or a healing spell', kind: 'warn' });
   if (el !== 'none') { const hs = ELEMENTS[el].heroStatus; if (hs) setHeroStatus(hs.id, hs.dur, hs.power); }
 }
 
@@ -526,19 +576,32 @@ export function enemyAttack(enemy, shape, opts) {
   const HR = C.HERO_RADIUS;
   const sx = shape.x !== undefined ? shape.x : (enemy ? enemy.x : pos.x);
   const sz = shape.z !== undefined ? shape.z : (enemy ? enemy.z : pos.z);
-  let inside = false;
-  switch (shape.type) {
-    case 'circle': { const r = (shape.radius || 0) + HR; inside = distSq2(sx, sz, pos.x, pos.z) <= r * r; break; }
-    case 'arc': inside = inArc(sx, sz, shape.yaw || 0, shape.range || 0, shape.arc || 0, pos.x, pos.z, HR); break;
-    case 'line': inside = inLine(sx, sz, shape.yaw || 0, shape.length || 0, shape.width || 0, pos.x, pos.z, HR); break;
-    case 'ring': {
-      const d = Math.sqrt(distSq2(sx, sz, pos.x, pos.z));
-      inside = Math.abs(d - (shape.radius || 0)) <= (shape.width || 0) * 0.5 + HR;
-      break;
+  const covers = (pos) => {
+    let inside = false;
+    switch (shape.type) {
+      case 'circle': { const r = (shape.radius || 0) + HR; inside = distSq2(sx, sz, pos.x, pos.z) <= r * r; break; }
+      case 'arc': inside = inArc(sx, sz, shape.yaw || 0, shape.range || 0, shape.arc || 0, pos.x, pos.z, HR); break;
+      case 'line': inside = inLine(sx, sz, shape.yaw || 0, shape.length || 0, shape.width || 0, pos.x, pos.z, HR); break;
+      case 'ring': {
+        const d = Math.sqrt(distSq2(sx, sz, pos.x, pos.z));
+        inside = Math.abs(d - (shape.radius || 0)) <= (shape.width || 0) * 0.5 + HR;
+        break;
+      }
+      default: inside = false;
     }
-    default: inside = false;
+    return inside;
+  };
+  if (o.dmg !== 0) G.sys.wildlife?.pets.enemyHit(a => {
+    if (!covers(a) || G.sys.raise?.shields(sx,sz,a)) return false;
+    if (o.grounded) return a.y-heightAt(a.x,a.z) < .5;
+    return shape.type === 'ring' || Math.abs(a.y-(shape.y ?? heightAt(sx,sz))) < 3 || (enemy && Math.abs(a.y-enemy.y)<3);
+  });
+  if (!covers(pos)) return false;
+  if (o.lethal && enemy?._monster==='creatorlucas') {
+    if (G.sys.defence?.lastStand(enemy)) { emitDodged(); return false; }
+    emitHit('hero',null,heroId,pos.x,pos.y+1.2,pos.z,h.hp,false,'volt','enemy',true,false,true,false);
+    heroDown(heroId); return true;
   }
-  if (!inside) return false;
   if (G.sys.raise && G.sys.raise.shields(sx, sz, pos)) return false;      // a raised wall takes it (src/raise)
   if (o.grounded) {
     if (pos.y - heightAt(pos.x, pos.z) >= 0.5) return false;       // jumped over it
@@ -555,7 +618,7 @@ export function enemyAttack(enemy, shape, opts) {
   // push away from the attacker (or from the shape's centre when it is not on top of the hero)
   let dx = pos.x - sx, dz = pos.z - sz;
   if (dx * dx + dz * dz < 0.25 && enemy) { dx = pos.x - enemy.x; dz = pos.z - enemy.z; }
-  strikeHero(dmg, o.element, !!o.heavy, o.knock === undefined ? 4 : o.knock, dx, dz, enemy && enemy._arena);
+  strikeHero(G.sys.defence?.exposed?.() ? dmg * 1.5 : dmg, o.element, !!o.heavy, o.knock === undefined ? 4 : o.knock, dx, dz, enemy && enemy._arena, enemy, o.kind);
   return true;
 }
 
@@ -776,6 +839,7 @@ export function damageEnemy(enemy, spec) {
     return res;
   }
 
+  if (enemy.acceptsHit && !enemy.acceptsHit(weaponTypeOf(heroId),kind,element)) return res;
   const def = enemy.def || enemyDef(enemy.defId) || EMPTY_DEF;
   const st = heroStats(heroId);
   const level = st.level;
@@ -997,7 +1061,7 @@ function newProjectile() {
 export function spawnProjectile(spec) {
   const s = spec || EMPTY;
   const pr = _projFree.length ? _projFree.pop() : newProjectile();
-  pr.id = _projId++;
+  pr.id = _projId++; pr._parried = false;
   pr.owner = s.owner === 'enemy' ? 'enemy' : 'hero';
   pr.heroId = pr.owner === 'hero' ? validHero(s.heroId) : null;
   pr.src = s.src || null;
@@ -1085,21 +1149,41 @@ function heroProjSplash(pr) {
 }
 
 /** Enemy projectile reaches the hero (direct) or bursts on the ground (splash radius). True if it connected. */
+// Turn the existing shot around. It stays in the pool until its next impact.
+function turnShot(pr, heroId) {
+  const e = pr.src;
+  const aim = e && e.alive && Number.isFinite(e.x);
+  const dx = aim ? e.x - pr.x : -pr.vx, dz = aim ? e.z - pr.z : -pr.vz;
+  const dy = aim ? e.y + (e.height || 1.6) * 0.55 - pr.y : -pr.vy;
+  const speed = Math.max(24, Math.hypot(pr.vx,pr.vy,pr.vz));
+  const scale = speed / (Math.hypot(dx,dy,dz) || 1);
+  pr.vx = dx * scale; pr.vy = dy * scale; pr.vz = dz * scale;
+  pr.owner = 'hero'; pr.heroId = heroId; pr.kind = 'normal'; pr.src = null; pr._parried = true;
+  pr._amount = Math.max(1, pr._atk * pr._dmg); pr._poise = 18;
+  pr._lob = false; pr._arm = pr.age = pr.gravity = pr.homing = pr.targetId = 0;
+  pr._hit.length = 0; pr._blow = null; pr.life = 3;
+  projImpactEvent(pr);
+}
 function enemyProjStrike(pr, radius) {
   const p = G.player, pos = p.pos, heroId = activeHeroId(), h = heroRec(heroId);
   if (!h || h.hp <= 0 || G.mode !== 'play') return false;
   if (radius > 0) {
     const r = radius + C.HERO_RADIUS;
+    G.sys.wildlife?.pets.enemyHit(a => distSq2(pr.x,pr.z,a.x,a.z) <= r*r && Math.abs(a.y+.6-pr.y)<radius+1.4);
     if (distSq2(pr.x, pr.z, pos.x, pos.z) > r * r || Math.abs(pos.y + 0.8 - pr.y) > radius + 1.6) return false;
   }
-  if (G.sys.defence && G.sys.defence.defend(pr.src, radius > 0 ? 'lob' : 'shoot', null, pr)) { killProjectile(pr); return false; }   // parried shot
+  if (G.sys.defence && G.sys.defence.defend(pr.src, radius > 0 ? 'lob' : 'shoot', null, pr)) {
+    if (pr._parried && !radius) turnShot(pr, heroId);
+    else killProjectile(pr);
+    return false;
+  }
   if (p.iframeT > 0) { emitDodged(); return false; }
   const src = pr.src;
   const down = src && src.alive && src.statuses && src.statuses.atkDown ? src.statuses.atkDown.power : 0;
   const dmg = pr._atk * pr._dmg * (1 - down) * defFactor(heroStats(heroId).def, pr._lvl) * rand.range(0.95, 1.05);
   let dx = pr.vx, dz = pr.vz;
   if (radius > 0) { dx = pos.x - pr.x; dz = pos.z - pr.z; }
-  strikeHero(dmg, pr.element, pr._heavy, pr._knock, dx, dz);
+  strikeHero(G.sys.defence?.exposed?.() ? dmg * 1.5 : dmg, pr.element, pr._heavy, pr._knock, dx, dz);
   return true;
 }
 
@@ -1112,6 +1196,7 @@ function tickProjectiles(dt) {
     const pr = list[i];
     if (!pr) continue;               // the list shrank under us (a listener cleared the projectiles)
     if (!pr.alive) { const last = list.pop(); if (last !== pr && i < list.length) list[i] = last; continue; }
+    if (pr.owner === 'enemy' && G.time.frozenUntil > G.time.now) continue;
     pr.age += dt;
     if (pr.age >= pr.life) { killProjectile(pr); continue; }
 
@@ -1198,6 +1283,22 @@ function tickProjectiles(dt) {
           if (t < bt) { bt = t; best = null; strike = s; }
         }
       }
+      // A ranged attack can intercept a missile before striking a body.
+      let intercepted = null;
+      if (!pr._parried) for (const shot of list) {
+        if (!shot.alive || shot.owner !== 'enemy') continue;
+        const len = seg2 + sy * sy;
+        const t = len ? clamp(((shot.x-x0)*sx + (shot.y-y0)*sy + (shot.z-z0)*sz)/len,0,1) : 0;
+        if (t >= bt) continue;
+        const r = pr.radius + shot.radius + 0.1;
+        if (distSq2(shot.x,shot.z,x0+sx*t,z0+sz*t) + (shot.y-y0-sy*t)**2 > r*r) continue;
+        intercepted = shot; bt = t;
+      }
+      if (intercepted) {
+        turnShot(intercepted, pr.heroId);
+        killProjectile(pr);
+        continue;
+      }
       if (strike) {
         pr.x = x0 + sx * bt; pr.y = y0 + sy * bt; pr.z = z0 + sz * bt;
         projImpactEvent(pr);
@@ -1219,6 +1320,11 @@ function tickProjectiles(dt) {
         } else { killProjectile(pr); continue; }
       }
     } else if (!pr._lob) {
+      if (G.sys.wildlife?.pets.enemyHit(a => {
+        const u = seg2 ? clamp(((a.x-x0)*sx + (a.z-z0)*sz)/seg2,0,1) : 1;
+        const y = y0+sy*u;
+        return y>=a.y-pr.radius && y<=a.y+1.2+pr.radius && distSq2(x0+sx*u,z0+sz*u,a.x,a.z)<=(pr.radius+.4)**2;
+      },true)) { projImpactEvent(pr); killProjectile(pr); continue; }
       // ---- enemy shot against the hero's body (capsule: feet .. head)
       const t = seg2 > 0 ? clamp(((pos.x - x0) * sx + (pos.z - z0) * sz) / seg2, 0, 1) : 1;
       const cx = x0 + sx * t, cz = z0 + sz * t, cy = y0 + sy * t;
@@ -1232,6 +1338,7 @@ function tickProjectiles(dt) {
             if (pr.alive) killProjectile(pr);
             continue;
           }
+          if (pr.owner === 'hero') continue;
           // dodged: it flies on and cannot hit again
           pr._hit.push(-1);
           if (!pr.alive) continue;
@@ -1347,11 +1454,16 @@ function deny(kind, reason) {
 }
 
 /** Element a hero's physical hit carries right now (Kindle Rush style infusion). */
+import { affinity } from './shapes/elements.js';
+function formElement(element) {
+  return element && element !== 'none' ? affinity(G.world.shape?.s)?.id ?? element : element;
+}
 function infusedElement(heroId, kind, element) {
-  if (element !== 'none') return element;
+  element = formElement(element);
   if (kind !== 'normal' && kind !== 'charged' && kind !== 'plunge') return element;
   const inf = G.partyFx.infuse[heroId];
-  return inf && inf.t > 0 ? inf.element : element;
+  if (inf?.weapon) return inf.t>0 && heroRec(heroId).weapon===inf.weapon ? inf.element : element;
+  return element==='none' && inf && inf.t > 0 ? inf.element : element;
 }
 
 /** Unit aim vector from the hero's chest: at the target, a strike target, or along `yaw` following the slope. */
@@ -1409,11 +1521,18 @@ function fireHeroProjectiles(act, hit, hitIndex, element) {
 function resolveHit(act, hit, hitIndex) {
   const p = G.player, pos = p.pos, heroId = act.heroId, sh = hit.shape, yaw = p.yaw;
   const element = infusedElement(heroId, act.kind, hit.element || 'none');
+  if (element === 'tide') cleanse(false);
   const sw = _swingEv;
   sw.heroId = heroId; sw.kind = act.kind; sw.index = act.index; sw.hit = hitIndex; sw.x = pos.x; sw.y = pos.y; sw.z = pos.z;
   sw.yaw = yaw; sw.shape = sh; sw.element = element;
   emit('action:swing', sw);
   if (!sh) return;
+  if (sh.type !== 'proj') {
+    for (const shot of G.projectiles) {
+      if (!shot.alive || shot.owner !== 'enemy' || Math.abs(shot.y-pos.y-1) > 1.6 + shot.radius) continue;
+      if (inShape(sh, pos.x, pos.z, yaw, shot.x, shot.z, shot.radius)) turnShot(shot, heroId);
+    }
+  }
   if (sh.type === 'proj') { fireHeroProjectiles(act, hit, hitIndex, element); return; }
   const duel = G.sys.duel;                                                                     // friendly fire
 
@@ -1430,7 +1549,7 @@ function resolveHit(act, hit, hitIndex) {
     const e = all[i];
     if (!targetable(e)) continue;
     const dy = e.y - pos.y;
-    if (dy < HIT_DY_MIN || dy > HIT_DY_MAX) continue;
+    if (dy + (e.height || 0) < HIT_DY_MIN || dy > HIT_DY_MAX) continue;
     const pad = e.radius || 0.5;
     const inside = lineExtra > 0 ? inLine(ox, oz, yaw, sh.length + lineExtra, sh.width, e.x, e.z, pad) : inShape(sh, ox, oz, yaw, e.x, e.z, pad);
     if (inside) list.push(e);
@@ -1500,11 +1619,12 @@ function startEffects(def, heroId, kind, yaw, tgt) {
   const scale = skillScale(kind === 'ult' ? (hrec.ultLv || 1) : (hrec.skillLv || 1));
   const firstHitT = def.hits && def.hits.length ? def.hits[0].t : Math.min(0.25, def.cancel || 0.25);
   for (let i = 0; i < effects.length; i++) {
-    const e = effects[i];
+    const spec = effects[i];
+    const e = spec.element && G.world.shape ? { ...spec, element:formElement(spec.element) } : spec;
     switch (e.kind) {
       case 'infuse': {
         const cur = G.partyFx.infuse[heroId];
-        if (cur) { cur.element = e.element; cur.t = e.dur; } else G.partyFx.infuse[heroId] = { element: e.element, t: e.dur };
+        if (cur) { delete cur.weapon; cur.element = e.element; cur.t = e.dur; } else G.partyFx.infuse[heroId] = { element: e.element, t: e.dur };
         fxKill(_infuseFx); _infuseFx = 0; _infuseFxHero = null;    // re-lit: tickParty spawns a fresh glow
         break;
       }
@@ -1598,7 +1718,7 @@ function doPlunge(heroId, hd) {
  * Returns the (reused) ActionInfo, or null after emitting 'action:denied'.
  */
 export function tryAction(kind) {
-  if (G.mode !== 'play') return null;
+  if (G.sys.real || G.mode !== 'play') return null;
   const p = G.player, pos = p.pos;
   const heroId = activeHeroId(), hd = kitOf(heroId), hs = heroRec(heroId);
   if (!hd || !hs || hs.hp <= 0) return null;
@@ -1681,7 +1801,7 @@ export function tryAction(kind) {
   act.active = true; act.def = def; act.kind = kind; act.heroId = heroId; act.index = index; act.t = 0; act.hitIdx = 0;
   act.tgtId = tgt ? tgt.id : 0; act.strike = strike; act.sx = pos.x; act.sz = pos.z;
 
-  const element = def.element || infusedElement(heroId, kind, def.hits && def.hits.length ? def.hits[0].element : 'none');
+  const element = formElement(def.element) || infusedElement(heroId, kind, def.hits && def.hits.length ? def.hits[0].element : 'none');
   const ev = _startEv;
   ev.heroId = heroId; ev.kind = kind; ev.index = index; ev.anim = def.anim; ev.dur = def.dur; ev.element = element;
   emit('action:start', ev);
@@ -1753,7 +1873,10 @@ function zoneTick(zn) {
   if (zn.healFrac > 0) {
     const pos = G.player.pos;
     const shared = zn.kind === 'ult' && G.sys.potions && G.sys.potions.shared();                  // in a shared world the server heals (server/heals.mjs)
-    if (!shared && distSq2(zn.x, zn.z, pos.x, pos.z) <= zn.radius * zn.radius) heal(zn.kind === 'ult' ? 'all' : 'active', { frac: zn.healFrac * zn.tick, source: 'field' });
+    if (!shared && distSq2(zn.x, zn.z, pos.x, pos.z) <= zn.radius * zn.radius) {
+      if (zn.kind === 'ult' && zn.heroId === 'maren') cleanse(true);
+      heal(zn.kind === 'ult' ? 'all' : 'active', { frac: zn.healFrac * zn.tick, source: 'field' });
+    }
   }
 }
 
@@ -1980,6 +2103,24 @@ function tickParty(dt) {
   // hero debuffs
   if (p.state === 'swim') setHeroStatus('soaked', ELEMENTS.tide.heroStatus.dur, ELEMENTS.tide.heroStatus.power);
   const sts = fxs.statuses;
+  if ((sts.sleep || sts.paralysis || sts.burn) &&
+      (p.state === 'swim' || (p.pos.y <= 0.1 && heightAt(p.pos.x, p.pos.z) < -0.1))) cleanse(false);
+  const curse = sts.curse;
+  if (curse) {
+    if (!curse.source.alive || curse.source.hp <= 0) liftCurse();
+    else if (curse.t <= dt) {
+      const h = heroRec(activeId);
+      if (h && h.hp > 0) {
+        emitHit('hero', null, activeId, p.pos.x, p.pos.y + 1.2, p.pos.z, h.hp, false, 'none', 'dot', true, false, true, false);
+        heroDown(activeId);
+      }
+      return;
+    } else if (curse.t > 10 && curse.t - dt <= 10) {
+      emit('toast', { text: 'Curse · 10s left! Defeat ' + curse.source.name + ' or find Maren’s garden', kind: 'warn' });
+    }
+  }
+  // Brief pulses leave room to dodge or cast between shocks.
+  if (sts.sleep || (sts.paralysis && sts.paralysis.t % 1 > 0.68)) p.hitstunT = Math.max(p.hitstunT, 0.09);
   let burn = null;
   for (const id in sts) {
     const s = sts[id];
@@ -2128,10 +2269,23 @@ export function init(ctx) {
   if (_inited) return;
   _inited = true;
   on('game:start', resetRuntime);
+  on('player:teleport', () => {
+    clearProjectiles(false); cancelAction();
+    if (G.sys.real && G.combat.inCombat) {
+      G.combat.inCombat = false; G.combat.lastT = -99; G.combat.hits = 0;
+      emit('combat:exit', {});
+    }
+  });
+  // Each curse caster is a unique boss. Returning after a despawn can replace its enemy record.
+  on('monster:fallen', m => {
+    if (G.partyFx.statuses.curse?.source._monster === m.id) liftCurse();
+  });
+  on('net:heal', m => {
+    if (m.t === 'heal' && (m.id === 'skill' || m.id === 'ult') && m.l.some(([slot]) => slot === G.sys.net?.you)) cleanse(m.id === 'ult');
+  });
   on('party:switch', onPartySwitch);
   on('env:weather', () => { _wetT = WET_INTERVAL - 1; });          // the first drops land a second after the rain starts
   on('equip:changed', (e) => { clampPartyHp(); if (e && e.weapon && e.heroId === activeHeroId()) { cancelAction(); G.player.combo = 0; } });      // another weapon starts its own chain
-  on('player:teleport', () => { clearProjectiles(false); cancelAction(); });
   on('boss:reset', () => clearProjectiles(true));
   on('boss:defeated', () => clearProjectiles(true));
   on('mode:changed', (ev) => { if (ev && ev.mode === 'title') cancelAction(); });
@@ -2144,18 +2298,23 @@ export function update(dt) {
   if ((G.mode !== 'play' && !(G.sys.net && G.sys.net.live)) || !(dt > 0)) return;   // in a shared room the fight goes on behind a menu
   _listDepth = 0;
   tickHeroTimers(dt);
-  tickAction(dt);
-  tickProjectiles(dt);
-  tickEnemies(dt);
-  tickZones(dt);
-  tickDecoy(dt);
-  tickDrone(dt);
-  tickOrbit(dt);
-  tickCrystals(dt);
-  tickParty(dt);
+  // Keep movement, recovery and death timers, without simulating battles on Earth.
+  if (!G.sys.real) {
+    tickAction(dt);
+    tickProjectiles(dt);
+    tickEnemies(dt);
+    tickZones(dt);
+    tickDecoy(dt);
+    tickDrone(dt);
+    tickOrbit(dt);
+    tickCrystals(dt);
+    tickParty(dt);
+  }
   tickCooldowns(dt);
-  tickEnvironment(dt);
-  tickCombatState(dt);
+  if (!G.sys.real) {
+    tickEnvironment(dt);
+    tickCombatState(dt);
+  }
   // a fallen hero still on the field (the forced switch has not happened yet): keep asking
   const h = heroRec(activeHeroId());
   if (h && h.hp <= 0 && G.mode === 'play') {

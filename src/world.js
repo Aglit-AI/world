@@ -16,7 +16,6 @@ import {
   WAYPOINTS, SHRINES, CAMPS, CHESTS, SHARDS, QUEST_OBJECTS, STRUCTURES,
 } from './data.js';
 import * as stage from './anime/env/stage.js';
-import { raise as raiseCafe } from './cafe/raise.js';
 import * as daylight from './daylight/index.js';      // the hour and weather to show: always on the way, never jumping
 import * as feet from './daylight/feet.js';
 import { advance } from './daylight/clock.js';
@@ -24,7 +23,9 @@ import { advance } from './daylight/clock.js';
 export const builtAt = (x, z, y) => { const q = CLIMB.solids.at(x, z, y); return q !== null && q.kind !== 'plant' && q.kind !== 'folk'; };
 import * as CLIMB from './climb/index.js';
 import { YARDS, HALF as YARD, inYard } from './hours/yards.js';
+import { LIBRARY, LIBRARY_ROWS } from './rachel/who.js';
 import { raise as raiseChapel } from './chapel/raise.js';
+import { raise as raiseCafe } from './cafe/raise.js';
 import { WALLS, FENCES, HEDGES, TREES, BEDS, POSTS, STRINGS, GATES, THINGS } from './lanternrest.js';
 import { SITE as VIK, SOLIDS as VIK_SOLIDS, at as vikAt } from './vik/who.js';
 import {
@@ -39,6 +40,11 @@ const HALF = WORLD.half, SIZE = WORLD.size;
 const N = TERRAIN.N, NV = TERRAIN.NV, CELL = TERRAIN.CELL;
 
 let scene = null, camera = null, renderer = null;
+// The two maps share the sky, weather and contact shadows. Keep island-only
+// meshes under a single visibility switch, including lamps and updrafts
+// that opt out of frustum culling.
+const islandScenery = new THREE.Group();
+islandScenery.name = 'island-scenery';
 let quality = 'high';
 let ready = false;
 let warned = false;
@@ -197,6 +203,8 @@ const ROADS = [
   [[-9.5, 352], [-5.6, 364], [-6, 381]],                                    // from the foot of Lamp Lane to the homestead gate (HOME.md)
 ];
 let roadSeg = null; // Float32Array [x0,z0,x1,z1, minx,minz,maxx,maxz] per segment
+const ROAD_CELL = 32, ROAD_WOBBLE = 9;
+const roadRows = new Map(); // cell z -> cell x -> offsets in roadSeg, in original order
 function buildRoads() {
   const list = [];
   for (const r of ROADS) for (let i = 0; i < r.length - 1; i++) {
@@ -204,15 +212,38 @@ function buildRoads() {
     list.push(a[0], a[1], b[0], b[1], Math.min(a[0], b[0]) - 14, Math.min(a[1], b[1]) - 14, Math.max(a[0], b[0]) + 14, Math.max(a[1], b[1]) + 14);
   }
   roadSeg = new Float32Array(list);
+  // The ground bake asks for more than 640,000 distances. Index the actual
+  // float32 bounds, already padded by 14 m. Noise moves each coordinate by
+  // at most half ROAD_WOBBLE, so empty cells can skip even the noise lookup.
+  roadRows.clear();
+  const margin = Math.ceil(ROAD_WOBBLE / 2);
+  for (let i = 0; i < roadSeg.length; i += 8) {
+    const x0 = Math.floor((roadSeg[i + 4] - margin) / ROAD_CELL);
+    const z0 = Math.floor((roadSeg[i + 5] - margin) / ROAD_CELL);
+    const x1 = Math.floor((roadSeg[i + 6] + margin) / ROAD_CELL);
+    const z1 = Math.floor((roadSeg[i + 7] + margin) / ROAD_CELL);
+    for (let iz = z0; iz <= z1; iz++) {
+      let row = roadRows.get(iz);
+      if (!row) roadRows.set(iz, row = new Map());
+      for (let ix = x0; ix <= x1; ix++) {
+        let offsets = row.get(ix);
+        if (!offsets) row.set(ix, offsets = []);
+        offsets.push(i);
+      }
+    }
+  }
 }
 /** Distance to the nearest (slightly wobbly) trail, capped at 99. */
 function roadDist(x, z) {
-  const wob = 9 * smoothstep(54, 84, Math.hypot(x - VILLAGE.x, z - VILLAGE.z));      // straight between the houses, wandering outside
+  const offsets = roadRows.get(Math.floor(z / ROAD_CELL))?.get(Math.floor(x / ROAD_CELL));
+  if (!offsets) return 99;
+  const wob = ROAD_WOBBLE * smoothstep(54, 84, Math.hypot(x - VILLAGE.x, z - VILLAGE.z));      // straight between the houses, wandering outside
   const wx = x + (valueNoise2(x * 0.021, z * 0.021, 71) - 0.5) * wob;
   const wz = z + (valueNoise2(x * 0.021 + 40, z * 0.021 - 17, 72) - 0.5) * wob;
   let best = 9801;
   const s = roadSeg;
-  for (let i = 0; i < s.length; i += 8) {
+  for (let k = 0; k < offsets.length; k++) {
+    const i = offsets[k];
     if (wx < s[i + 4] || wz < s[i + 5] || wx > s[i + 6] || wz > s[i + 7]) continue;
     const ax = s[i + 2] - s[i], az = s[i + 3] - s[i + 1];
     let t = ((wx - s[i]) * ax + (wz - s[i + 1]) * az) / (ax * ax + az * az);
@@ -386,7 +417,7 @@ function buildTerrainMeshes() {
     group.add(mesh);
     terrainChunks.push(mesh);
   }
-  scene.add(group);
+  islandScenery.add(group);
 }
 
 /**
@@ -600,6 +631,7 @@ export function removeObstacle(handle) {
 const keepList = [];
 function buildKeepList() {
   const add = (x, z, r) => keepList.push(x, z, r);
+  add(LIBRARY.x, LIBRARY.z, 3.8);
   for (const id in NPCS) add(NPCS[id].x, NPCS[id].z, 2.2);
   for (const k in VILLAGE.props) add(VILLAGE.props[k].x, VILLAGE.props[k].z, 3.2);
   for (const w of WAYPOINTS) add(w.x, w.z, 3);
@@ -945,13 +977,19 @@ const evBiome = { biome: 'meadow', prev: 'meadow' }, evLightning = { x: 0, z: 0 
 let lastPhase = null, biomeT = 0, lightningT = 10, windAng = 0.4, windMag = 0.75;
 let wxPoints = null, wxU = null, wxType = null, wxK = 0, wxRoof = false;      // wxRoof: the hero stood in a house last frame, so nothing falls round the camera
 const WX = {
-  rain:  { vx: 0, vy: -34, size: 1.0, color: '#cfe6ff', color2: '#ffffff', opacity: 0.5, sway: 0.0, shape: 0, box: [34, 26, 34], wind: 7, additive: false },
+  rain:  { vx: 0, vy: -25, size: 0.78, color: '#cfe6ff', color2: '#ffffff', opacity: 0.34, sway: 0.0, shape: 0, box: [34, 26, 34], wind: 4, additive: false },
   snow:  { vx: 0, vy: -2.4, size: 0.16, color: '#ffffff', color2: '#dff3ff', opacity: 0.92, sway: 0.7, shape: 1, box: [40, 24, 40], wind: 2.5, additive: false },
   ash:   { vx: 0, vy: -1.3, size: 0.13, color: '#6a5a5c', color2: '#ff9a4a', opacity: 0.85, sway: 0.9, shape: 2, box: [40, 24, 40], wind: 2, additive: false },
   motes: { vx: 0, vy: 0.4, size: 0.24, color: '#7af7e0', color2: '#c9a0ff', opacity: 0.8, sway: 1.3, shape: 3, box: [44, 18, 44], wind: 0.6, additive: true },
 };
 const WX_COUNT = { high: 2600, medium: 1500, low: 700 };
 
+let weatherBudget = WX_COUNT.high, rainDensity = 1;
+function setParticleBudget() {
+  const strength = wxType === 'rain' ? 0.62 * rainDensity * (G.sys.real?.climate?.rainScale ?? 1) : 1;
+  const count = Math.ceil(weatherBudget * strength);
+  if (wxPoints && wxPoints.geometry.drawRange.count !== count) wxPoints.geometry.setDrawRange(0, count);
+}
 function buildWeatherParticles() {
   const MAXN = WX_COUNT.high;
   const pos = new Float32Array(MAXN * 3), rnd = new Float32Array(MAXN);
@@ -963,7 +1001,7 @@ function buildWeatherParticles() {
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
   wxU = {
     uCam: { value: new THREE.Vector3() }, uBox: { value: new THREE.Vector3(40, 24, 40) }, uOffset: { value: new THREE.Vector3() },
-    uTime: U.time, uSize: { value: 0.2 }, uViewH: { value: 720 }, uSway: { value: 0 }, uShape: { value: 0 }, uOpacity: { value: 0 },
+    uTime: U.time, uSize: { value: 0.2 }, uLimit: { value: 90 }, uViewH: { value: 720 }, uSway: { value: 0 }, uShape: { value: 0 }, uOpacity: { value: 0 },
     uColor: { value: col('#ffffff') }, uColor2: { value: col('#ffffff') },
   };
   const mat = new THREE.ShaderMaterial({
@@ -971,7 +1009,7 @@ function buildWeatherParticles() {
     vertexShader: /* glsl */`
       attribute float aRnd;
       uniform vec3 uCam, uBox, uOffset;
-      uniform float uTime, uSize, uViewH, uSway;
+      uniform float uTime, uSize, uViewH, uSway, uLimit;
       varying float vFade; varying float vRnd;
       void main() {
         vec3 p = position * uBox + uOffset * vec3(1.0, 0.8 + 0.4 * aRnd, 1.0);
@@ -983,7 +1021,7 @@ function buildWeatherParticles() {
         vRnd = aRnd;
         vec4 mv = viewMatrix * vec4(p + uCam, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(uSize * (0.7 + 0.6 * aRnd) * projectionMatrix[1][1] * uViewH * 0.5 / max(-mv.z, 0.5), 1.0, 90.0);
+        gl_PointSize = clamp(uSize * (0.7 + 0.6 * aRnd) * projectionMatrix[1][1] * uViewH * 0.5 / max(-mv.z, 0.5), 1.0, uLimit);
       }`,
     fragmentShader: /* glsl */`
       uniform vec3 uColor, uColor2;
@@ -1029,7 +1067,10 @@ function setWeather(id) {
 function updateWeather(dt, playing) {
   const env = G.env;
   if (!WEATHER[env.weather]) env.weather = 'clear';
-  if (playing) {
+  const local = G.sys.real?.climate.weather;
+  if (local) {
+    if (env.weather !== local) setWeather(local);
+  } else if (playing) {
     env.weatherT -= dt;
     const odds = (BIOMES[env.biome] || BIOMES.meadow).weather;
     if (odds[env.weather] === undefined && env.weatherT > 8) env.weatherT = 8; // this weather does not belong here: move on soon
@@ -1047,6 +1088,7 @@ function updateWeather(dt, playing) {
 
   // particles: fade the old kind out, swap, fade the new one in
   let want = null, much = 0.004; for (const k in FALLS) if (m[k] > much) { much = m[k]; want = FALLS[k]; }
+  if (local && wxType !== want) wxK = 0;
   if (wxType !== want) {
     wxK = Math.max(0, wxK - dt * 0.25);
     if (wxK <= 0) {
@@ -1059,19 +1101,32 @@ function updateWeather(dt, playing) {
       }
     }
   } else if (want) wxK += clamp(much - wxK, -dt * 0.25, dt * 0.25);
-  const vis = wxType !== null && wxK > 0.001;
-  wxPoints.visible = vis;
-  if (vis) {
-    const d = WX[wxType];
-    wxU.uOpacity.value = d.opacity * wxK * (wxType === 'motes' ? 0.55 + 0.45 * U.night.value : 1) * (wxRoof ? 0 : 1);
+  wxPoints.visible = false;
+  if (wxType !== null && wxK > 0.001) {
+    const d = WX[wxType], rain = wxType === 'rain';
+    // Keep the forecast and game rules intact. A hidden batch still moves
+    // with the wind, but never reaches the GPU at zero opacity.
+    const alpha = wxType === 'motes' ? (G.sys.real ? 0 : 0.55 + 0.45 * U.night.value) : 1;
+    wxU.uOpacity.value = d.opacity * wxK * alpha;
+    wxPoints.visible = !wxRoof && !(rain && G.settings.rainEffects === 'off') && wxU.uOpacity.value >= 0.01;
+    if (wxPoints.visible) {
+      if (rain) {
+        const target = G.settings.rainEffects === 'full' ? 1 : G.sys.quality?.rainBudget ?? 1;
+        rainDensity = G.settings.rainEffects === 'full' ? 1 : damp(rainDensity, target, target < rainDensity ? 4 : 0.7, dt);
+      }
+      setParticleBudget();
+    }
     wxU.uOffset.value.x += (d.vx + env.windX * d.wind) * dt;
     wxU.uOffset.value.y += d.vy * dt;
     wxU.uOffset.value.z += env.windZ * d.wind * dt;
     wxU.uCam.value.copy(camera.position);
-    wxU.uViewH.value = renderer.domElement.height;
+    // Match the 3D target instead of oversizing each streak on reduced-resolution frames.
+    wxU.uLimit.value = rain ? 36 + 54 * rainDensity : 90;
+    wxU.uViewH.value = renderer.domElement.height * (rain ? stage.getLook()?.stats.scale ?? 1 : 1);
   }
 
   // lightning
+  if (local && local !== 'storm') { flashT = 9; lightningT = 6; }
   flashT += dt;
   if (m.storm > 0.6 && playing) {
     lightningT -= dt;
@@ -1100,7 +1155,7 @@ function updateClock(dt) {
   const t = G.time, mode = G.mode;
   const rate = mode === 'play' || mode === 'dialogue' || mode === 'dead' ? 1 : mode === 'title' ? 0.2 : 0;
   if (!Number.isFinite(t.hours)) t.hours = 8;
-  const a = advance(t.hours, dt * rate * (t.scale || 1)); t.hours = a.h;
+  const a = G.sys.real ? G.sys.real.climate.time() : advance(t.hours, dt * rate * (t.scale || 1)); t.hours = a.h;
   if (a.days > 0) {
     if (rate === 1) { t.day = (t.day | 0) + a.days; evDay.day = t.day; emit('env:newDay', evDay); }
   }
@@ -1132,7 +1187,7 @@ function updateBiome(dt, force) {
   }
   const dx = p.x - VILLAGE.x, dz = p.z - VILLAGE.z;
   env.inVillage = dx * dx + dz * dz < VILLAGE.radius * VILLAGE.radius;
-  wxRoof = env.indoors; env.indoors = false;
+  wxRoof = env.sheltered = !!env.indoors; env.indoors = false;
 }
 
 // ---- sky, light, fog, shadow: everything that follows the clock and the weather ----
@@ -1158,21 +1213,36 @@ function paintedWorld(dt, hours) {
   const title = G.mode === 'title' || G.mode === 'boot', home = G.sys.home, p = title ? PAINT_TITLE : home && home.tending ? home.focus : G.player.pos;   // while tending, light and shadows follow the view
   paintT -= dt;
   if (paintT <= 0) { paintT = 0.25; biomeWeights(p.x, p.z, PAINT.weights); }
-  PAINT.hours = hours; PAINT.flash = flash; PAINT.windX = G.env.windX; PAINT.windZ = G.env.windZ; PAINT.focus = p;
+  PAINT.astronomy = title ? null : G.sys.real?.sky;
+  PAINT.hours = title ? 6.15 : hours; PAINT.flash = flash; PAINT.windX = G.env.windX; PAINT.windZ = G.env.windZ; PAINT.focus = p;
   PAINT.relit = G.quests && G.quests.flags && G.quests.flags.star_relit ? 1 : 0;
   // soft contact shade under whoever stands on the ground nearby
   feet.near(p, PAINT.near, title ? null : G.player.pos, quality !== 'low');
+  // Base visibility on height even while hovering, falling or looking at the
+  // city from a rooftop. Match the streamed skyline rather than the saddle.
+  const altitude=G.sys.real?.altitude||0;
+  PAINT.flight = damp(PAINT.flight || 0, G.sys.real ? smoothstep(12,90,altitude) :
+    G.player.state === 'glide' ? 1 : 0, 2.6, dt);
+  PAINT.horizon=G.sys.real?.horizon||0;
+  const camera=G.three.camera;
+  const clip=1500+Math.max(0,Math.ceil((altitude-600)/250))*250;
+  if(camera.far!==clip){camera.far=clip;camera.updateProjectionMatrix()}
   stage.update(dt, PAINT);
 }
 const shownHours = () => (G.env.show && G.env.show.hours !== null && G.env.show.hours !== undefined ? G.env.show.hours : G.time.hours);
-const PAINT_TITLE = { x: WORLD.titleCam.x, y: VILLAGE.groundY, z: WORLD.titleCam.z };
+const PAINT_TITLE = { ...WORLD.overlook, y: 63 };
 
 function updateSky(dt) {
-  const env = G.env, hours = daylight.hour(shownHours(), dt);      // glides when somebody turned the clock
-  sampleSky(hours);
+  const env = G.env, hours = G.sys.real ? G.time.hours : daylight.hour(shownHours(), dt);      // glides when somebody turned the clock
+  const localSky = G.sys.real?.sky;
+  sampleSky(localSky?.paintHour ?? hours);
   celestial(hours);
+  if (localSky) {
+    sunDir.fromArray(localSky.sun);
+    moonDir.fromArray(localSky.moon);
+  }
   const overcast = clamp01((1 - lightMul) / 0.42);
-  const night = sky.stars;
+  const night = localSky?.night ?? sky.stars;
   env.night = night; U.night.value = night;
   env.light = sky.light * lightMul;
   paintedWorld(dt, hours);
@@ -1198,9 +1268,10 @@ function updateSky(dt) {
   bgColor.r += flash * 0.25; bgColor.g += flash * 0.27; bgColor.b += flash * 0.32;
   fog.color.copy(bgColor);
   skyU.uBottom.value.copy(bgColor);
-  const far = (FOG_FAR[quality] || 640) / Math.pow(fogMul, 0.85);
+  const baseFog = FOG_FAR[quality] || 640;
+  const far = lerp(baseFog,PAINT.horizon||baseFog, PAINT.flight||0) / Math.pow(fogMul, 0.85);
   fog.far = damp(fog.far, far, 2, dt);
-  fog.near = fog.far * (0.2 - 0.12 * clamp01(fogMul - 1));
+  fog.near = fog.far * (0.2 + .17 * (PAINT.flight || 0) - 0.12 * clamp01(fogMul - 1));
   setRimColor(sky.rim);
 
   // the two lights (sun 2.2 + hemisphere 1.0 = pi at light 1, see CONTRACT §4)
@@ -1590,9 +1661,23 @@ function villagePlants(buckets) {
   }
 }
 
-function buildVegetation() {
-  const buckets = scatterVegetation();
-  stage.plant(buckets, { biomeAt, heightAt, slopeAt, isReserved, roadDist, half: HALF, village: VILLAGE });   // kit scenery at the same spots; what it leaves is drawn below
+// Keep the deterministic collision layout at boot, but do not allocate the
+// island's tree, grass and flower meshes until the player enters Dream Land.
+let islandPlants = null;
+export function prepareDream() {
+  if (!islandPlants) return;
+  const buckets = islandPlants;
+  islandPlants = null;
+  step('vegetation', () => buildVegetation(buckets));
+  applyVegQuality();
+  cullT = 0;
+}
+function buildVegetation(buckets) {
+  // The base ground pass has already run. Apply just the new tree shadows,
+  // including on WebGL restoration, without constructing another grass field.
+  const shade = [];
+  stage.plant(buckets, { biomeAt, heightAt, slopeAt, isReserved, roadDist, half: HALF, village: VILLAGE }, q => shade.push(q));
+  if (shade.length) stage.ground.splat(renderer, shade, []);
   const geoSets = new Map();
   const glowMats = new Map();
   const group = new THREE.Group();
@@ -1654,7 +1739,7 @@ function buildVegetation() {
     const bs = mesh.boundingSphere;
     vegMeshes.push({ mesh, extras, decor: !!def.decor, full: n, x: bs.center.x, y: bs.center.y, z: bs.center.z, r: bs.radius });
   }
-  scene.add(group);
+  islandScenery.add(group);
 }
 
 function applyVegQuality() {
@@ -1712,7 +1797,7 @@ function buildNearGrass() {
   NG.mesh = mesh;
   NG.slotX = new Int32Array(NG.w * NG.w).fill(1 << 30);
   NG.slotZ = new Int32Array(NG.w * NG.w).fill(1 << 30);
-  scene.add(mesh);
+  islandScenery.add(mesh);
 }
 
 function fillGrassCell(slot, wx, wz) {
@@ -1824,7 +1909,7 @@ function finishSite(site, th = 0.05) {
     const m = new THREE.Mesh(geo, mat);
     m.matrixAutoUpdate = false; m.castShadow = shadow; m.receiveShadow = true; m.userData.noOutline = true;
     if (outline) addOutline(m, th);
-    scene.add(m);
+    islandScenery.add(m);
     const bs = geo.boundingSphere;
     siteMeshes.push({ mesh: m, x: bs.center.x, z: bs.center.z, r: bs.radius });
   };
@@ -1992,7 +2077,7 @@ function signTexture(text, w, h) {
   });
 }
 /** Where each kind of house carries its name: [lx, y, lz out of the front wall, width, 'arm' (sticks out over the lane) | 'flat'] */
-const SIGN_AT = { vik: [0, 4.3, 0.35, 3.1, 'flat'], cafe: [0, 3.52, 0.5, 2.7, 'flat'], hall: [0, 4.35, 0.86, 4.4, 'flat'], inn: [1.75, 3.25, 0.1, 2.0, 'arm'], smithy: [0, 2.36, 3.05, 3.0, 'flat'], tower: [0, 3.62, 0.34, 3.4, 'flat'], watchpost: [-1.45, 2.5, 0.42, 1.7, 'flat'] };
+const SIGN_AT = { library: [0, 2.82, 0.63, 2.5, 'flat'], cafe: [0, 3.52, 0.5, 2.7, 'flat'], vik: [0, 4.3, 0.35, 3.1, 'flat'], hall: [0, 4.35, 0.86, 4.4, 'flat'], inn: [1.75, 3.25, 0.1, 2.0, 'arm'], smithy: [0, 2.36, 3.05, 3.0, 'flat'], tower: [0, 3.62, 0.34, 3.4, 'flat'], watchpost: [-1.45, 2.5, 0.42, 1.7, 'flat'] };
 function addSign(site, b, y) {
   const at = SIGN_AT[b.kind]; if (!at) return;
   const [lx, ly, out, wide, how] = at, front = b.kind === 'tower' ? b.w / 2 - 0.55 : b.kind === 'watchpost' ? (b.w - 1.4) / 2 : (b.d - 0.9) / 2, arm = how === 'arm', h = arm ? 0.5 : 0.5;
@@ -2002,7 +2087,7 @@ function addSign(site, b, y) {
   for (const s of arm ? [1, -1] : [1]) {
     const m = new THREE.Mesh(geo, mat), yaw = arm ? b.yaw + s * Math.PI / 2 : b.yaw, q = arm ? wide / 2 + 0.16 : 0;
     m.position.set(x + Math.sin(b.yaw) * q + Math.sin(yaw) * 0.045, y + ly, z + Math.cos(b.yaw) * q + Math.cos(yaw) * 0.045); m.rotation.y = yaw;
-    m.userData.noOutline = true; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m);
+    m.userData.noOutline = true; m.matrixAutoUpdate = false; m.updateMatrix(); islandScenery.add(m);
   }
 }
 
@@ -2021,6 +2106,47 @@ function lampPostKit(tint = '#ffd27a', h = 3.3) {
 const SOLID = { bench: [2.0, 0.6], planter: 0.78, flowerbed: 1.36, trough: [2.1, 0.9], pots: 0.4, wood: [2.5, 0.95], barrels: 0.62, garden: [4.0, 4.6], wagon: [2.0, 3.9], cart: [3.0, 1.1], baskets: 0.45 };
 /** And how high it is where one can stand on it. */
 const TOPS = { bench: 0.5, planter: 0.5, flowerbed: 0.24, trough: 0.6, pots: 0.5, wood: 1.0, barrels: 0.95, garden: 0.25, wagon: 1.0, cart: 0.9, baskets: 0.5 };
+function buildLibrary(site) {
+  const { x, y, z, yaw, w, d, h, rise, eave } = LIBRARY;
+  const k = newKit(), front = d / 2, teal = '#23737a', cream = '#f4e4bc', gold = '#edbc59';
+  const bindings = [teal, '#bd5145', '#5967a4', '#d79b46', '#77904c', '#843f58'];
+  k.main.push(bx(cream, w, h + 0.5, d - 0.24, 0, h / 2 - 0.25, -0.12),
+    bx(STONE_D, w, 0.75, d, 0, -0.19), bx(WOOD_D, w, 0.18, d, 0, 3.18),
+    bx(WOOD_D, 1.48, 2.54, 0.22, 0, 1.21, front - 0.12));
+  roofPart(k, teal, cream, WOOD_D, w / 2, d / 2, h, rise, eave);
+  for (const side of [-1, 1]) {
+    k.main.push(bx(teal, 0.62, 2.28, 0.09, side * 0.32, 1.15, front),
+      sp(gold, 0.068, side * 0.12, 1.02, front + 0.09),
+      bx(WOOD_D, 0.16, h, d, side * 2.62, h / 2),
+      bx(WOOD_D, 1.56, 2.12, 0.12, side * 1.67, 1.43, front - 0.18));
+    // Open book above each display window, with a gold cover and cream pages.
+    for (const page of [-1, 1]) {
+      const px = side * 1.67 + page * 0.17;
+      k.main.push(bx(gold, 0.38, 0.27, 0.07, px, 2.78, front, 0, 0, page * 0.24),
+        bx(cream, 0.33, 0.23, 0.07, px, 2.82, front + 0.04, 0, 0, page * 0.24));
+    }
+    for (let row = 0; row <= 4; row++) {
+      const shelf = 0.42 + row * 0.51;
+      k.main.push(bx(WOOD, 1.62, 0.075, 0.32, side * 1.67, shelf, front - 0.06));
+      if (row === 4) break;
+      for (let i = 0; i < 9; i++) {
+        const n = i * 5 + row * 7 + side + 1, bh = 0.3 + (n % 4) * 0.04;
+        k.main.push(bx(bindings[n % bindings.length], 0.147, bh, 0.19,
+          side * 1.67 + (i - 4) * 0.16, shelf + 0.038 + bh / 2, front - 0.035));
+      }
+    }
+  }
+  place(site, k, x, y, z, yaw);
+  addSign(site, { ...LIBRARY, kind: 'library', sign: 'Library' }, y);
+  for (const [, , , hw, hd, , lo, top, kind, ridge, slope] of LIBRARY_ROWS) {
+    if (kind === 'wall') addStaticBox(x, z, hw * 2, hd * 2, yaw, { y, h: top - y });
+    else addTop(x, z, hw * 2, hd * 2, yaw, { y, lo: lo - y, h: top - y, ridge, rise: slope });
+  }
+  const plot = { x, z, hx: w / 2, hz: d / 2, ry: yaw };
+  stage.addClearing({ ...plot, r: 0.45 });
+  stage.addOccluder({ ...plot, r: 0.8, s: 0.6 });
+}
+
 function buildVillage() {
   const site = newKit(), V = VILLAGE, gy = heightAt(V.x, V.z), byId = {};
   for (const b of V.buildings) {
@@ -2072,6 +2198,7 @@ function buildVillage() {
   dress(site, 'vik', VIK.x, heightAt(VIK.x, VIK.z), VIK.z, VIK.yaw, {}); addSign(site, { ...VIK, kind: 'vik', sign: VIK.name }, heightAt(VIK.x, VIK.z));
   for (const [lx, lz, w, d, h, kind] of VIK_SOLIDS) { const [x, z] = vikAt(lx, lz); if (d === null) addStaticCircle(x, z, w, h, kind); else addStaticBox(x, z, w, d, VIK.yaw, h, kind); }
   stage.addClearing({ x: VIK.x, z: VIK.z, hx: VIK.w / 2 - 0.3, hz: VIK.d / 2 - 0.3, ry: VIK.yaw, r: 0.8 }); stage.addOccluder({ x: VIK.x, z: VIK.z, hx: VIK.w / 2 - 0.4, hz: VIK.d / 2 - 0.4, ry: VIK.yaw, r: 1.2, s: 0.35 });
+  buildLibrary(site);
   raiseChapel({ put: (...a) => dress(site, ...a), wall: addStaticBox, top: addTop, stage });   // chapel/: the church outside the north gate
   finishSite(site);
   stage.finishVillage(V.x, V.z, V.radius);
@@ -2220,7 +2347,7 @@ function buildTemple() {
   floor.position.set(T.x, ty + 0.04, T.z);
   floor.receiveShadow = true; floor.userData.noOutline = true;
   floor.matrixAutoUpdate = false; floor.updateMatrix();
-  scene.add(floor);
+  islandScenery.add(floor);
 
   // floating ruins: the broken crown ring turning slowly overhead, and two belts of drifting rubble
   const ring = new THREE.Group(), R = 21;
@@ -2237,7 +2364,7 @@ function buildTemple() {
   ring.add(ringMesh, new THREE.Mesh(mergeGeometries(rg), glowVC));
   ring.position.set(T.x, ty + 27, T.z);
   ring.rotation.set(0.16, 0, 0.1);
-  scene.add(ring);
+  islandScenery.add(ring);
   animated.push({ kind: 'spin', obj: ring, a: 0.035, b: ty + 27 });
   for (let b = 0; b < 2; b++) {
     const belt = new THREE.Group(), parts = [];
@@ -2251,7 +2378,7 @@ function buildTemple() {
     addOutline(m, 0.07);
     belt.add(m);
     belt.position.set(T.x, ty + 4 + b * 9, T.z);
-    scene.add(belt);
+    islandScenery.add(belt);
     animated.push({ kind: 'spin', obj: belt, a: b ? -0.012 : 0.017, b: ty + 4 + b * 9 });
   }
 }
@@ -2282,7 +2409,7 @@ function buildWindmill(s) {
   const p = toWorld(s.x, s.z, s.yaw, 0, 3.85);
   hub.position.set(p.x, y + 8.7, p.z);
   hub.rotation.set(0, s.yaw, 0);
-  scene.add(hub);
+  islandScenery.add(hub);
   animated.push({ kind: 'sails', obj: hub, a: 0.45, b: 0 });
 }
 
@@ -2412,7 +2539,7 @@ function buildLighthouse(s) {
   b2.rotation.y = Math.PI;
   beam.add(b1, b2);
   beam.position.set(s.x, y + 21.4, s.z);
-  scene.add(beam);
+  islandScenery.add(beam);
   animated.push({ kind: 'beam', obj: beam, a: 0.35, b: beamMat });
 }
 
@@ -2590,13 +2717,13 @@ function buildUpdrafts() {
       m.rotation.y = i * 2.1;
       m.renderOrder = 4; m.userData.noOutline = true;
       m.matrixAutoUpdate = false; m.updateMatrix();
-      scene.add(m);
+      islandScenery.add(m);
     }
     const ring = new THREE.Mesh(ringGeo, glowMat('#dffaff', { opacity: 0.3 }));
     ring.position.set(up.x, y + 0.12, up.z);
     ring.scale.setScalar(up.r);
     ring.userData.noOutline = true;
-    scene.add(ring);
+    islandScenery.add(ring);
     animated.push({ kind: 'ring', obj: ring, a: 0.5, b: up.r });
   }
 }
@@ -2613,7 +2740,7 @@ function buildGlows() {
     const m = new THREE.PointsMaterial({ map: softDotTexture(), size: 1.8, sizeAttenuation: true, vertexColors: true, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     lampPoints = new THREE.Points(g, m);
     lampPoints.frustumCulled = false; lampPoints.renderOrder = 3;
-    scene.add(lampPoints);
+    islandScenery.add(lampPoints);
   }
   if (flames.length) {
     const n = flames.length / 7;
@@ -2656,7 +2783,7 @@ function buildGlows() {
       mesh.setColorAt(i, _c1.setRGB(flames[i * 7 + 4], flames[i * 7 + 5], flames[i * 7 + 6]));
     }
     mesh.frustumCulled = false; mesh.renderOrder = 3; mesh.userData.noOutline = true;
-    scene.add(mesh);
+    islandScenery.add(mesh);
   }
 }
 
@@ -3129,9 +3256,30 @@ const GATHER_MODELS = {
   wheat: () => ({ r: 0, h: 1.1,
     base: () => { const p = []; for (let i = 0; i < 7; i++) p.push(bx('#c9a85a', 0.03, 0.22, 0.03, Math.sin(i * 2.4) * 0.25, 0.1, Math.cos(i * 2.4) * 0.25, 0.1 * Math.sin(i), 0, 0.1 * Math.cos(i))); return p; },
     fruit: () => { const p = []; for (let i = 0; i < 10; i++) { const a = i * 2.4, r = 0.08 + (i % 4) * 0.08, x = Math.sin(a) * r, z = Math.cos(a) * r, h = 0.75 + (i % 3) * 0.12; p.push(bx('#e8c860', 0.028, h, 0.028, x, h / 2, z, Math.cos(a) * 0.08, 0, -Math.sin(a) * 0.08), sp('#f4dc80', 0.06, x + Math.sin(a) * 0.05, h + 0.08, z + Math.cos(a) * 0.05, 1, 2.2, 1, 0)); } return p; } }),
-  nest: () => ({ r: 0, h: 0.4,
-    base: () => [tor('#8a6a4a', 0.3, 0.11, 0, 0.11, 0, Math.PI / 2, 0, 0, 5, 9), tor('#a8845a', 0.27, 0.07, 0, 0.19, 0, Math.PI / 2, 0, 0.5, 4, 8), cy('#6b4a3a', 0.26, 0.26, 0.06, 8, 0, 0.06, 0), sp('#8fdc5a', 0.14, 0.42, 0.06, 0.1, 1, 0.5, 1, 0)],
-    fruit: () => [sp('#f6f0e0', 0.1, -0.08, 0.2, 0.02, 1, 1.3, 1), sp('#f0e6d0', 0.1, 0.1, 0.2, -0.06, 1, 1.3, 1), sp('#f6f0e0', 0.09, 0.02, 0.2, 0.13, 1, 1.3, 1), sp('#8a6a4a', 0.02, -0.1, 0.27, 0.08, 1, 1, 1, 0), sp('#8a6a4a', 0.02, 0.13, 0.28, -0.02, 1, 1, 1, 0)] }),
+  nest: () => ({ r: 0, h: 0.69,
+    base: () => {
+      const bed = [cy('#674232', .43, .29, .26, 12, 0, .1, 0),
+        tor('#996038', .386, .097, 0, .18, 0, Math.PI / 2),
+        tor('#e7b964', .365, .058, 0, .27, 0, Math.PI / 2)];
+      for (let i = 0; i < 14; i++) {
+        const a = i * TAU / 14, x = Math.sin(a), z = Math.cos(a);
+        bed.push(bx(i % 2 ? '#f2cd80' : '#b97c3c', .36, .042, .047, x * .41, .22, z * .41, 0, a, .36));
+        if (i % 3 === 0) bed.push(co('#95be53', .1, .42, 5, x * .47, .14, z * .47, 1.06, a, 0));
+      }
+      return bed;
+    },
+    fruit: () => {
+      const eggs = [];
+      for (const side of [-1, 1]) {
+        const x = side * .155, z = side * .043;
+        eggs.push(sp(side < 0 ? '#fff4d5' : '#bbefea', .151, x, .405, z, 1, 1.32, 1, 2));
+        for (let i = 0; i < 7; i++) {
+          const a = side + i * 2.4, y = .15 + .11 * i, r = .149 * Math.cos(y);
+          eggs.push(sp('#9c633f', i % 2 ? .018 : .024, x + r * Math.sin(a), .405 + .197 * Math.sin(y), z + r * Math.cos(a), 1, 1, 1, 0));
+        }
+      }
+      return eggs;
+    } }),
   pineCone: () => ({ r: 0, h: 1.2,
     base: () => [cy(WOOD_D, 0.07, 0.1, 0.5, 5, 0, 0.25, 0), co('#2f8f7a', 0.42, 0.6, 6, 0, 0.62, 0), co('#3fa58a', 0.3, 0.5, 6, 0, 0.98, 0)],
     fruit: () => [sp('#7a6a8a', 0.12, 0.34, 0.14, 0.1, 1, 1.5, 1, 0), sp('#8a7a6a', 0.11, -0.26, 0.13, 0.26, 1, 1.5, 1, 0), sp('#7a6a8a', 0.1, -0.05, 0.12, -0.38, 1, 1.5, 1, 0)] }),
@@ -3190,6 +3338,9 @@ function propGather(o) {
       const u = (t * 0.45 + ph) % 1, j = u < 0.3 ? Math.sin(u / 0.3 * Math.PI) : 0;
       fg.position.set(Math.sin(ph) * 0.15, -0.12 + j * 0.5, Math.cos(ph) * 0.15);
       fg.rotation.set(-Math.cos(u / 0.3 * Math.PI) * (u < 0.3 ? 0.9 : 0), ph, 0);
+    } else if (name === 'nest') {
+      const beat = (t + ph) % 5;
+      fg.rotation.z = beat < .55 ? .055 * Math.sin(beat * TAU * 2 / .55) : 0;
     } else if (def.glow) fg.scale.setScalar(1 + 0.05 * Math.sin(t * 2.5 + ph));
     const tk = Math.max(0, Math.sin(t * 1.6 + ph));
     tw.scale.setScalar(0.12 + 0.55 * tk * tk * tk);
@@ -3395,6 +3546,7 @@ function step(label, fn) {
 export function init(ctx) {
   if (ready) return;
   scene = ctx.scene; camera = ctx.camera; renderer = ctx.renderer;
+  scene.add(islandScenery);
   const q = G.settings && G.settings.quality;
   quality = QUALITIES[q] ? q : 'high';
 
@@ -3408,7 +3560,7 @@ export function init(ctx) {
   step('roads', buildRoads);
   step('terrain colours', buildTerrainColors);
   step('terrain meshes', buildTerrainMeshes);
-  step('map canvas', buildMapCanvas);
+  // getMapCanvas paints Dream Land the first time its map is shown.
   step('keep list', buildKeepList);
   step('sky', buildSky);
   step('water', () => stage.makeWater(C.SEA_LEVEL));
@@ -3419,7 +3571,7 @@ export function init(ctx) {
   step('camps', buildCamps);
   step('updrafts', buildUpdrafts);
   step('glows', buildGlows);
-  step('vegetation', buildVegetation);
+  step('vegetation layout', () => { islandPlants = scatterVegetation(); });
   step('ground contact and lawn', () => {
     for (const s of SHRINES) stage.addClearing({ x: s.x, z: s.z, r: 3.3 });
     for (const y of YARDS) stage.addClearing({ x: y.x, z: y.z, hx: YARD[0], hz: YARD[1], ry: y.yaw, r: 0.8 });
@@ -3451,13 +3603,25 @@ export function init(ctx) {
   step('first update', () => { tick(0); });
 }
 
+let earthSky = false;
 function tick(dt) {
+  // A weather fade belongs to one world only. Clear the last visible
+  // particle batch and flash on both entry and exit, including fast travel.
+  if (earthSky !== !!G.sys.real) {
+    earthSky = !!G.sys.real;
+    islandScenery.visible = !earthSky;
+    cullT = 0;
+    daylight.snap(); paintT = 0;
+    wxK = flash = 0; wxType = null;
+    flashT = 9; lightningT = 6;
+  }
   const mode = G.mode, playing = mode === 'play' || mode === 'dialogue' || mode === 'dead';
   U.time.value += dt;
   updateClock(dt);
   updateBiome(dt, false);
   updateWeather(dt, playing);
   updateSky(dt);
+  if (earthSky) return;
   updateCulling(dt);
   updateAnimated(dt);
 }
@@ -3488,7 +3652,7 @@ export function setQuality(q) {
   step('quality', () => {
     stage.setQuality(q);
     applyVegQuality();
-    if (wxPoints) wxPoints.geometry.setDrawRange(0, WX_COUNT[q] || WX_COUNT.high);
+    weatherBudget = WX_COUNT[q] || WX_COUNT.high; setParticleBudget();
     cullT = 0;
   });
 }

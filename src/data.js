@@ -17,11 +17,10 @@ import { WOOD_ITEMS } from './wood/rules.js';
 import { applyLoot } from './loot/table.js';
 import { LOWLAND_FOES, LOWLAND_CAMPS, LOWLAND_CHESTS, LOWLAND_ITEMS } from './monsters/lowlands/data.js';
 import { EARTH_CAMPS, EARTH_CHESTS } from './earth/camps.js';
-import { QUILL_CAMPS, QUILL_CHESTS } from './earth/quillrise/life.js';
 import { RACHEL, RACHEL_TALK } from './rachel/who.js';
 export const GAME = {
-  title: 'Dwamptopia',
-  subtitle: 'Brain rot, slop, anime, memes',
+  title: 'Aglitica',
+  subtitle: '',
   version: '1.0.0',
   saveVersion: 1,
   saveKey: 'lumenreach.save.v1',
@@ -104,7 +103,10 @@ export const STATUSES = {
   defDown: { id: 'defDown', name: 'Brittle',  kind: 'stat', stat: 'def', color: '#c18bff', icon: 'volt' },
   atkDown: { id: 'atkDown', name: 'Scalded',  kind: 'stat', stat: 'atk', color: '#ffb08a', icon: 'ember' },
   taunted: { id: 'taunted', name: 'Distracted', kind: 'taunt', color: '#e9fbff', icon: 'rime', bossImmune: true, bossAs: null },
-  // hero-side debuffs (from ELEMENTS[*].heroStatus)
+  // Hero debuffs from monster signatures and elemental hits
+  sleep: { id: 'sleep', name: 'Asleep', kind: 'stun', color: '#d5c4ff', icon: 'bloom', hero: true },
+  paralysis: { id: 'paralysis', name: 'Paralysis', kind: 'stun', color: '#ffe782', icon: 'volt', hero: true },
+  curse: { id: 'curse', name: 'Death curse', kind: 'curse', color: '#ff78ae', icon: 'boss', hero: true },
   chill:   { id: 'chill',   name: 'Chilled',  kind: 'slow', color: '#7fd8ff', icon: 'rime', hero: true },
   jolt:    { id: 'jolt',    name: 'Jolted',   kind: 'drain', color: '#fff27a', icon: 'volt', hero: true },   // on apply: lose `power` stamina
   snare:   { id: 'snare',   name: 'Snared',   kind: 'slow', color: '#7be06a', icon: 'bloom', hero: true, noDash: true },
@@ -238,7 +240,7 @@ export const BIOME_IDS = ['meadow', 'highlands', 'marsh', 'badlands', 'peak', 'c
 
 export const BIOMES = {
   meadow: {
-    id: 'meadow', name: 'Sunmeadow Vale', blurb: 'Rolling gold-green hills around Dwampville.',
+    id: 'meadow', name: 'Sunmeadow Vale', blurb: 'Rolling gold-green hills around Dwamptopia.',
     anchors: [{ x: 0, z: 250, r: 300 }, { x: -150, z: 330, r: 220 }, { x: 110, z: 60, r: 150 }],
     surface: 'grass', levels: [1, 5],
     palette: {
@@ -419,13 +421,14 @@ export const WORLD = {
   islandInner: 455, islandOuter: 580,     // coast falloff band (distance from centre, after warp)
   peak: { x: -40, z: -360, height: 204 }, // summit of Mount Halcyon
   spawn: { x: -18.6, z: 323, yaw: 3.2 }, // new-game start: on Lamp Lane, looking up it to the Warden Hall
+  overlook: { x: -228, z: 150, yaw: -2.12 }, // dawn above the valley, separate from the opening cast
   titleCam: { x: -28, z: 372, radius: 80, height: 30, speed: 0.045 }, // where the title cast stands (anime/titlecast.js); a slow orbit until it is ready
 };
 
 // Village of Dwampville. Building coords are ABSOLUTE world x,z. w = width (x), d = depth (z), h = wall height.
 // world.js builds meshes + colliders from this list (kind decides the look), free to add fences/lamps/props.
 export const VILLAGE = {
-  id: 'lanternrest', name: 'Dwampville', x: -20, z: 300, radius: 62, groundY: 10,
+  id: 'lanternrest', name: 'Dwamptopia', x: -20, z: 300, radius: 62, groundY: 10,
   // Where people walk: [x, z] points and half the paved width. Lamp Lane runs from the south field up to the Warden Hall; the rest leave it.
   // world.js paves these, core.js reads them for footsteps, and the trails outside (world.js ROADS) join their ends.
   lanes: [
@@ -508,7 +511,7 @@ export const UPDRAFTS = [
 
 // Named places: quests.js emits 'area:entered' (banner + jingle) the first time each visit.
 export const AREAS = [
-  { id: 'lanternrest',  name: 'Dwampville',            subtitle: 'Village of the Lantern Wardens', x: -20,  z: 300,  r: 70, music: 'village' },
+  { id: 'lanternrest',  name: 'Dwamptopia',            subtitle: 'Village of the Lantern Wardens', x: -20,  z: 300,  r: 70, music: 'village' },
   { id: 'windmill',     name: 'Windmill Rise',          subtitle: 'Sunmeadow Vale',                 x: 92,   z: 186,  r: 45 },
   { id: 'mirror_lake',  name: 'Mirror Lake',            subtitle: 'Sunmeadow Vale',                 x: -165, z: 205,  r: 70 },
   { id: 'pine_gate',    name: 'Pinecrown Gate',         subtitle: 'Pinecrown Highlands',            x: -232, z: 118,  r: 50 },
@@ -580,7 +583,7 @@ export const RARITY = {
 };
 
 export const CURRENCIES = {
-  glint:     { id: 'glint',     name: 'Glint',     icon: 'glint',     desc: 'Chips of skyglass polished by many pockets. Lumenreach runs on them.' },
+  glint:     { id: 'glint',     name: 'Glint',     icon: 'glint',     desc: 'Chips of skyglass polished by many pockets. Dwamptopia runs on them.' },
   starseeds: { id: 'starseeds', name: 'Starseeds', icon: 'starseed',  desc: 'Warm little lights that fall through the Hollow. The Creator takes them for a new look, a weapon shape or a flourish, never for strength. Found only by adventuring.' },
   shards:    { id: 'shards',    name: 'Hollow Shards', icon: 'shard', desc: 'Splinters of the missing sky. Offer them at the Skyloom.' },
 };
@@ -634,7 +637,7 @@ export const HEROES = {
     id: 'sorrel', name: 'Sorrel', fullName: 'Sorrel Embergale', title: 'Junior Lantern Warden',
     element: 'ember', weaponType: 'sword', startWeapon: 'wardens_brand',
     base: { hp: 980, atk: 24, def: 48 },
-    bio: 'Newest of the Lantern Wardens and the fastest courier Dwampville ever had, mostly because he never ' +
+    bio: 'Newest of the Lantern Wardens and the fastest courier Dwamptopia ever had, mostly because he never ' +
          'remembers to stop. Carries a blade that smoulders when he gets excited, which is always.',
     quote: 'If a dwamp has gone out, somebody has to go and light it. Might as well be somebody quick!',
     colors: { primary: '#e8432e', secondary: '#fff1d6', accent: '#ffc83a', ui: '#ff6a3d' },
@@ -817,7 +820,7 @@ export const HEROES = {
       effects: [{ kind: 'shield', hpFrac: 0.16, atkScale: 1.2, dur: 12, element: 'bloom' }, WARD_MEND],
       desc: 'Plants the glaive: a ring of briars lashes out (120% ATK as Bloom) and a petal ward shields the ' +
             'active hero for 16% of Maren\'s max HP + 120% of her ATK. The ward lasts 12 s and follows a switch. ' +
-            'The petals also heal the whole party and every friend within 9 m for 12% max HP.',
+            'The petals also heal the whole party and every friend within 9 m for 12% max HP and clear sleep, paralysis and burn.',
     },
     ult: {
       id: 'garden_of_returning', name: 'Garden of Returning', cost: 80, cd: 20, element: 'bloom',
@@ -826,7 +829,7 @@ export const HEROES = {
       effects: [{ kind: 'field', at: 'self', radius: 9, dur: 10, tick: 1.0, mult: 0.6, element: 'bloom', healFrac: 0.04,
                   statuses: [{ id: 'rooted', dur: 2.0, once: true }], delay: 0.9 }],
       desc: 'A whole garden comes up at once: 240% ATK as Bloom and roots on everything nearby. For 10 s the ' +
-            'garden heals the whole party and every friend standing in it for 4% max HP per second, and its thorns keep cutting (60% ATK).',
+            'garden heals the whole party and every friend standing in it for 4% max HP per second, clears sleep, paralysis, burn and death curses, and deals 60% ATK.',
     },
   },
 };
@@ -965,10 +968,12 @@ export const ITEMS = {
   // --- gathered ingredients
   sunberry:        it('sunberry', 'Sunberry', 'gather', 1, 'berry', 'Sweet, warm and slightly fizzy. Restores a sliver of health raw.', { price: 14, use: { heal: { frac: 0.04, flat: 20 }, target: 'hero' } }),
   meadow_wheat:    it('meadow_wheat', 'Meadow Wheat', 'gather', 1, 'wheat', 'Grows wild on every sunny slope of the Vale.', { price: 10 }),
-  wild_egg:        it('wild_egg', 'Speckled Egg', 'gather', 1, 'egg', 'Left in unattended nests by the hill-quail. The quail are very forgetful.', { price: 16 }),
+  wild_egg:        it('wild_egg', 'Speckled Egg', 'gather', 1, 'egg', 'Look for pairs in meadow nests. Hill-quail return every 7 minutes. Resting adult hens lay eggs too.', { price: 16 }),
   pine_nut:        it('pine_nut', 'Bluepine Nut', 'gather', 1, 'nut', 'Resinous and rich. The squirrels of Pinecrown consider this theft.', { price: 16 }),
   honeycomb:       it('honeycomb', 'Ridge Honeycomb', 'gather', 2, 'honey', 'Highland bees make it from pine blossom. Dark and smoky.', { price: 34 }),
   glowcap:         it('glowcap', 'Glowcap', 'gather', 2, 'mushroom', 'A marsh mushroom that glows teal. Safe to eat; alarming to digest.', { price: 30 }),
+  wild_daisy:      it('wild_daisy', 'Wild Daisy', 'gather', 1, 'lotus', 'A little white daisy with a golden centre.', { price: 3 }),
+  dandelion:       it('dandelion', 'Dandelion', 'gather', 1, 'lotus', 'A bright yellow flower from an open lawn. A few seeds still cling to your sleeve.', { price: 3 }),
   purple_iris:     it('purple_iris', 'Purple Iris', 'gather', 2, 'lotus', 'Three violet petals held high and three hanging low. Apu and Yi trade the first flowers of spring.', { price: 22 }),
   fen_lotus:       it('fen_lotus', 'Fen Lotus', 'gather', 2, 'lotus', 'Opens only in rain. Brews into a tea that sharpens the mind.', { price: 36 }),
   silverfin:       it('silverfin', 'Silverfin', 'gather', 2, 'fish', 'A quick little fish found at reedy shorelines.', { price: 32 }),
@@ -986,7 +991,7 @@ export const ITEMS = {
   emberroot_curry: it('emberroot_curry', 'Emberroot Curry', 'food', 3, 'curry', 'Brings a tear to the eye. Crit rate +10% and crit damage +20% for 3 minutes.', { price: 280, use: { buff: { id: 'food_crit', name: 'Fired Up', dur: 180, stats: { crit: 0.10, critDmg: 0.20 } }, target: 'party' } }),
   frostmint_sorbet: it('frostmint_sorbet', 'Frostmint Sorbet', 'food', 3, 'sorbet', 'Numbs the tongue and, apparently, the rest of you. DEF +30% for 3 minutes.', { price: 240, use: { buff: { id: 'food_def', name: 'Cool-Headed', dur: 180, stats: { defPct: 0.30 } }, target: 'party' } }),
   lantern_cake:    it('lantern_cake', 'Lantern Cake', 'food', 3, 'cake', 'A festival cake with a sugar flame. Revives a fallen hero with 35% HP.', { price: 300, use: { revive: 0.35, target: 'hero' } }),
-  lanternrest_feast: it('lanternrest_feast', 'Dwampville Feast', 'food', 4, 'feast', 'Everything good on one table. Heals the party for 45% HP and grants ATK +10%, DEF +10% for 5 minutes.', { price: 700, use: { heal: { frac: 0.45, flat: 300 }, buff: { id: 'food_feast', name: 'Well Fed', dur: 300, stats: { atkPct: 0.10, defPct: 0.10 } }, target: 'party' } }),
+  lanternrest_feast: it('lanternrest_feast', 'Dwamptopia Feast', 'food', 4, 'feast', 'Everything good on one table. Heals the party for 45% HP and grants ATK +10%, DEF +10% for 5 minutes.', { price: 700, use: { heal: { frac: 0.45, flat: 300 }, buff: { id: 'food_feast', name: 'Well Fed', dur: 300, stats: { atkPct: 0.10, defPct: 0.10 } }, target: 'party' } }),
   phial_of_dawn:   it('phial_of_dawn', 'Phial of Dawn', 'food', 4, 'phial', 'Bottled first light. Revives a fallen hero with 60% HP.', { price: 520, use: { revive: 0.60, target: 'hero' } }),
   // --- experience
   lore_leaf:       it('lore_leaf', 'Lore Leaf', 'xp', 2, 'leaf', 'A pressed page of field notes. Grants 250 XP to a hero.', { price: 120, xp: 250 }),
@@ -1055,7 +1060,8 @@ export const SHOPS = {
   ] },
 };
 
-Object.assign(ITEMS, POTION_ITEMS); Object.assign(RECIPES, POTION_RECIPES); SHOPS.brindle.stock.push(...POTION_STOCK);   // potions/list.js
+Object.assign(ITEMS, POTION_ITEMS); Object.assign(RECIPES, POTION_RECIPES); SHOPS.brindle.stock.push(...POTION_STOCK);
+SHOPS.doctor = { id: 'doctor', keeper: 'doctor', name: 'Village Dispensary', stock: POTION_STOCK.filter(q => ['potion_dewpetal','potion_slowbell','potion_petalflask'].includes(q.item)) };   // potions/list.js
 Object.assign(ITEMS, VIK_DISHES);   // vik/menu.js
 Object.assign(ITEMS, CAFE_ITEMS);   // cafe/menu.js
 
@@ -1085,6 +1091,7 @@ Object.assign(ITEMS, CAFE_ITEMS);   // cafe/menu.js
 //   'beam'    length, width, sweep?                  line telegraph then beam; sweep = radians rotated over `active`
 //   'swoop'   dist, width                            flyer dives through the hero along a line
 //   'summon'  adds:[{def,count}], max                spawns adds around self (level = own level - 2)
+//   Boss summon casts with a call line are one-shot phase openers, never picked at random.
 //   'rain'    count, radius, spreadR, interval       `count` telegraphed circles around the hero, `interval` apart
 //   'nova'    rings, interval, speed, maxR, width    expanding ground rings from self; hits heroes standing on the ground
 //   'pull'    radius, strength, then:{radius}        drags the hero inward for `active`, then slams
@@ -1335,18 +1342,19 @@ export const BOSSES = {
       atk('bellyflop', 'slam', { range: [0, 9], windup: 1.2, recover: 1.5, cd: 7, weight: 2, dmg: 1.45, element: 'tide', radius: 7.5, ring: { speed: 11, maxR: 18, width: 1.5 } }),
       atk('sporeLob', 'rain', { range: [6, 30], windup: 0.9, active: 2.4, recover: 0.9, cd: 9, weight: 2, dmg: 1.1, element: 'bloom', count: 6, radius: 3.2, spreadR: 9, interval: 0.4 }),
       atk('tongue', 'beam', { range: [6, 20], windup: 0.9, active: 0.3, recover: 1.1, cd: 6, weight: 2, dmg: 1.4, element: 'tide', length: 20, width: 2.4, chain: 'chomp' }),
-      atk('hatch', 'summon', { range: [0, 40], windup: 1.4, recover: 1.0, cd: 26, weight: 1, dmg: 0, adds: [{ def: 'puffcap_popper', count: 3 }], max: 4 }),
+      atk('hatch', 'summon', { range: [0, 40], windup: 1.4, recover: 1.0, cd: 26, dmg: 0, element: 'bloom', call: 'Bramblemaw cracks the seed pods. Watch for puffcaps!', adds: [{ def: 'puffcap_popper', count: 2 }], max: 4 }),
       atk('thrash', 'spin', { range: [0, 9], windup: 1.0, active: 2.6, recover: 1.8, cd: 14, weight: 1, dmg: 0.6, element: 'bloom', radius: 7, ticks: 4, moveSpeed: 4 }),
       atk('rootwall', 'nova', { range: [0, 40], windup: 1.2, recover: 1.2, cd: 16, weight: 1, dmg: 1.0, element: 'bloom', rings: 2, interval: 0.9, speed: 10, maxR: 24, width: 1.5 }),
       // the last resort (worldboss/drama.js): one great breath, then one bite. Hurting it enough or parrying the bite tips it over
       atk('lastgulp', 'melee', { range: [0, 24], windup: 3.2, active: 0.2, recover: 2.2, cd: 24, weight: 5, dmg: 2.6, element: 'tide', arc: 2.4, reach: 8.5, last: { focus: 0.018, draw: 3.4, open: 3.6, by: 'Break its breath' } }),
+      atk('fenchorus', 'summon', { range: [0, 55], windup: 1.35, recover: 0.85, cd: 30, dmg: 0, element: 'tide', call: 'A chorus answers from the fen!', adds: [{ def: 'tidewisp', count: 1 }, { def: 'sporekin_slinger', count: 1 }], max: 4 }),
     ],
     phases: [
       { at: 1.0, name: 'Lord of the Wallow', attacks: ['chomp', 'bellyflop', 'sporeLob', 'tongue'], speedMul: 1.0, intro: 4.2,
         line: 'The pond stands up. It turns out most of the pond was Bramblemaw.' },
       { at: 0.5, name: 'In Full Thorn', attacks: ['chomp', 'bellyflop', 'sporeLob', 'tongue', 'hatch', 'thrash', 'rootwall'], speedMul: 1.25, intro: 2.8,
         line: 'Thorns burst along its back. It looks, if anything, pleased.', shield: { element: 'bloom', hpFrac: 0.04 } },
-      { at: 0.33, name: 'Nothing Left but Teeth', attacks: ['chomp', 'bellyflop', 'tongue', 'thrash', 'rootwall', 'lastgulp'], speedMul: 1.45, intro: 2.6,
+      { at: 0.33, name: 'Nothing Left but Teeth', attacks: ['chomp', 'bellyflop', 'tongue', 'thrash', 'rootwall', 'lastgulp', 'fenchorus'], speedMul: 1.45, intro: 2.6,
         line: 'Two petals fall. Bramblemaw is breathing hard, and it has stopped playing.' },
     ],
     drops: [{ id: 'bramble_heart', chance: 1, min: 1, max: 1 }, { id: 'starsteel_ingot', chance: 1, min: 2, max: 3 }, { id: 'starsteel_ingot', chance: 1, min: 1, max: 2 },
@@ -1371,20 +1379,21 @@ export const BOSSES = {
       atk('sunwheel', 'beam', { range: [0, 30], windup: 1.3, active: 3.0, recover: 1.4, cd: 13, weight: 2, dmg: 1.5, element: 'ember', length: 30, width: 2.4, sweep: 4.2 }),
       atk('cinderRings', 'nova', { range: [0, 40], windup: 1.0, recover: 1.2, cd: 11, weight: 2, dmg: 1.2, element: 'ember', rings: 3, interval: 0.8, speed: 11, maxR: 30, width: 1.4 }),
       atk('meteor', 'lob', { range: [0, 40], windup: 1.0, recover: 1.0, cd: 8, weight: 2, dmg: 2.0, element: 'ember', flight: 1.4, aoe: 5.5, visual: 'meteor' }),
-      atk('attendants', 'summon', { range: [0, 40], windup: 1.4, recover: 1.0, cd: 30, weight: 1, dmg: 0, adds: [{ def: 'driftwisp', count: 2 }, { def: 'cinderkin_scrapper', count: 2 }], max: 4 }),
+      atk('attendants', 'summon', { range: [0, 40], windup: 1.4, recover: 1.0, cd: 30, dmg: 0, element: 'ember', call: 'Noctyra calls her ember guard!', adds: [{ def: 'cinderkin_scrapper', count: 1 }, { def: 'cinderkin_slinger', count: 1 }], max: 4 }),
       // phase 3 - "The Unlit Star" (Lumen)
       atk('starfall', 'volley', { range: [0, 40], windup: 1.0, active: 2.4, recover: 1.2, cd: 9, weight: 3, dmg: 0.9, element: 'lumen', waves: 4, perWave: 14, speed: 9, radius: 0.5, life: 3.6, spin: 0.22, interval: 0.6, visual: 'starBolt' }),
       atk('hollowing', 'pull', { range: [0, 40], windup: 0.9, active: 2.2, recover: 1.6, cd: 16, weight: 2, dmg: 2.4, element: 'lumen', radius: 22, strength: 7, then: { radius: 8 } }),
       atk('crownbeam', 'beam', { range: [4, 34], windup: 0.9, active: 0.5, recover: 0.9, cd: 6, weight: 2, dmg: 1.9, element: 'lumen', length: 34, width: 3.0 }),
       // the last resort (worldboss/drama.js): she gathers what light she has left over her head and brings it down once
       atk('lastlight', 'melee', { range: [0, 26], windup: 3.4, active: 0.2, recover: 2.2, cd: 26, weight: 5, dmg: 2.4, element: 'lumen', arc: 2.2, reach: 8.5, last: { focus: 0.015, draw: 3, open: 3.6, by: 'Put out the star' } }),
+      atk('starcourt', 'summon', { range: [0, 44], windup: 1.5, recover: 1, cd: 30, dmg: 0, element: 'lumen', call: 'The star court descends to defend Noctyra!', adds: [{ def: 'shellback_volt', count: 1 }, { def: 'driftwisp', count: 1 }], max: 4 }),
     ],
     phases: [
       { at: 1.0, name: 'Eclipse', element: 'rime', attacks: ['glaive', 'blink', 'shards', 'thunderfall'], speedMul: 1.0, intro: 5.0,
         line: 'NOCTYRA: Another lamplighter. You hold up a sky that is already gone.' },
       { at: 0.66, name: 'Ember of the Fallen', element: 'ember', attacks: ['glaive', 'blink', 'sunwheel', 'cinderRings', 'meteor', 'attendants'], speedMul: 1.15, intro: 3.2,
         line: 'NOCTYRA: I was the dawn here once. Let me show you what is left of it.', shield: { element: 'ember', hpFrac: 0.045 } },
-      { at: 0.33, name: 'The Unlit Star', element: 'lumen', attacks: ['glaive', 'blink', 'thunderfall', 'cinderRings', 'starfall', 'hollowing', 'crownbeam', 'lastlight'], speedMul: 1.3, intro: 3.4,
+      { at: 0.33, name: 'The Unlit Star', element: 'lumen', attacks: ['glaive', 'blink', 'thunderfall', 'cinderRings', 'starfall', 'hollowing', 'crownbeam', 'lastlight', 'starcourt'], speedMul: 1.3, intro: 3.4,
         line: 'NOCTYRA: Then come. See the Hollow from the inside.', shield: { element: 'lumen', hpFrac: 0.055 } },
     ],
     drops: [{ id: 'crown_fragment', chance: 1, min: 1, max: 2 }, { id: 'hollow_core', chance: 1, min: 2, max: 3 }, { id: 'hollow_core', chance: 1, min: 1, max: 1 },
@@ -1423,6 +1432,15 @@ export const NPCS = {
     ],
     services: ['loom'],
     barks: ['My best friend Yi brings me purple irises. I save the prettiest one for her.', 'The sky looks a touch steadier today.', 'Have you eaten? You look like you have not eaten.'],
+  },
+  doctor: {
+    id: 'doctor', name: 'Dr. Jichen', title: 'Village Doctor', x: -25.5, z: 302.4, yaw: 0.65, showWhen: null, shop: 'doctor',
+    model: { height: 1.64, headScale: 1.04, build: 'slim', skin: '#cc926c',
+      hair: { color: '#43364a', shade: '#271d32', style: 'bun', length: 0.38 }, eyes: { color: '#386e66', style: 'round', brow: 'arched' }, mouth: 'smile',
+      outfit: { style: 'coat', top: '#fcf7eb', trim: '#11857e', bottom: '#364560', boots: '#59403a', gloves: '#e6f9f3', accent: '#dd5667' },
+      extras: ['glasses'], weapon: null },
+    talk: [{ when: null, dialogue: 'doctor_idle' }], services: ['cook'],
+    barks: ['Free checkups, even for monsters!', 'Three sunberries and one puff spore make two draughts.'],
   },
   pella: {
     id: 'pella', name: 'Pella Marrowby', title: 'Cook, The Simmering Kettle', x: -28.6, z: 302.4, yaw: 1.3, showWhen: null, shop: 'pella',
@@ -1554,7 +1572,7 @@ D.wick_idle = { lines: [
 ] };
 D.wick_lore = { lines: [
   ['elder_wick', "Look up. See the patch with no stars, like a pane knocked out of a window? That is the Hollow."],
-  ['elder_wick', "Long ago the sky over Lumenreach cracked and a piece of it fell, temple and all. The Waydwamps were raised to prop up what was left."],
+  ['elder_wick', "Long ago the sky over Dwamptopia cracked and a piece of it fell, temple and all. The Waydwamps were raised to prop up what was left."],
   ['elder_wick', "So we keep them lit. It is not a glamorous job. It is only the one keeping the roof on."],
 ] };
 D.wick_idle_epilogue = { lines: [
@@ -1562,6 +1580,14 @@ D.wick_idle_epilogue = { lines: [
 ], choices: [
   { text: 'Offer Hollow Shards', actions: [['openMenu', 'loom']] },
   { text: 'Just checking on you.' },
+] };
+D.doctor_idle = { lines: [
+  ['doctor', 'Healing here is free. For the road, buy a bottle or bring three sunberries and a puff spore to the pot. That makes two Dewpetal Draughts.'],
+], choices: [
+  { text: 'Heal me for free', actions: [['healParty']] },
+  { text: 'Buy healing potions', actions: [['openShop', 'doctor']] },
+  { text: 'Brew at the village cookpot', actions: [['openMenu', 'cooking']] },
+  { text: 'See you later.' },
 ] };
 D.pella_idle = { lines: [
   ['pella', "Sit, sit! Or stand, if you are in a hurry, but stand near the pot. What will it be?"],
@@ -1994,9 +2020,9 @@ export const QUESTS = {
   },
   sq_moths: {
     id: 'sq_moths', type: 'side', name: 'Biscuit and the Runaway Lampmoths', giver: 'juno', requires: { flag: 'windkite' }, offer: 'sq_moths_offer',
-    summary: "Three baby lampmoths have escaped. They will be sitting on something that glows, somewhere around Dwampville.",
+    summary: "Three baby lampmoths have escaped. They will be sitting on something that glows, somewhere around Dwamptopia.",
     steps: [
-      { text: 'Find the three lampmoths around Dwampville', objectives: [{ type: 'interact', target: 'moth_crumb' }, { type: 'interact', target: 'moth_dumpling' }, { type: 'interact', target: 'moth_flaps' }] },
+      { text: 'Find the three lampmoths around Dwamptopia', objectives: [{ type: 'interact', target: 'moth_crumb' }, { type: 'interact', target: 'moth_dumpling' }, { type: 'interact', target: 'moth_flaps' }] },
       { text: 'Return the lampmoths to Juno', objectives: [{ type: 'talk', npc: 'juno', dialogue: 'sq_moths_end' }] },
     ],
     rewards: { glint: 200, starseeds: 30, items: [['relic:lampwick_charm', 1]] },
@@ -2132,7 +2158,7 @@ export const CHEST_TIERS = {
 export const GATHER = [
   { item: 'sunberry',     biome: 'meadow',    count: 34, minH: 2,  maxH: 60,  maxSlope: 0.45, respawn: 300, model: 'berryBush', yield: [1, 2] },
   { item: 'meadow_wheat', biome: 'meadow',    count: 26, minH: 2,  maxH: 60,  maxSlope: 0.35, respawn: 300, model: 'wheat',     yield: [1, 2] },
-  { item: 'wild_egg',     biome: 'meadow',    count: 12, minH: 3,  maxH: 60,  maxSlope: 0.4,  respawn: 420, model: 'nest',      yield: [1, 2] },
+  { item: 'wild_egg',     biome: 'meadow',    count: 12, minH: 3,  maxH: 60,  maxSlope: 0.4,  respawn: 420, model: 'nest',      yield: [2, 2] },
   { item: 'pine_nut',     biome: 'highlands', count: 24, minH: 10, maxH: 140, maxSlope: 0.5,  respawn: 300, model: 'pineCone',  yield: [1, 2] },
   { item: 'honeycomb',    biome: 'highlands', count: 12, minH: 10, maxH: 140, maxSlope: 0.5,  respawn: 480, model: 'hive',      yield: [1, 1] },
   { item: 'glowcap',      biome: 'marsh',     count: 26, minH: 0.3, maxH: 30, maxSlope: 0.5,  respawn: 300, model: 'glowcap',   yield: [1, 2] },
@@ -2180,10 +2206,10 @@ export const TIPS = [
   'Frozen foes shatter under heavy hits: a charged attack, a plunge or an ultimate.',
   'Rain soaks everything, friend and foe. Rime freezes soaked enemies solid.',
   'Hollow Shards hum. If you can hear one, look up.',
-  'Offer Hollow Shards at the Skyloom in Dwampville to weave more stamina.',
+  'Offer Hollow Shards at the Skyloom in Dwamptopia to weave more stamina.',
   'Cooked food heals far more than raw ingredients. Pella\'s cookpot is always free to use.',
   'Starseeds are found in chests, quests and Warden rounds. They cannot be bought, only earned.',
-  'Lit Waydwamps can be travelled between from the map (M).',
+  'Open the map (M) to travel to any Waydwamp or distant shore, even on your first day.',
   'Captain Verrow posts three new rounds on the Warden Board every morning.',
   'Attack while falling from a height to plunge. It hits everything around the landing.',
   'A tap of Sprint is a dash with a moment of invulnerability. Holding it runs.',
@@ -2194,7 +2220,7 @@ export const TIPS = [
 // -----------------------------------------------------------------------------
 // Waylamps (teleport waypoints). start:true = lit in a new game.
 export const WAYPOINTS = [
-  {id: "wl_village", name: "Dwampville Waydwamp", x: -10, z: 248, biome: "meadow", start: true},
+  {id: "wl_village", name: "Dwamptopia Waydwamp", x: -10, z: 248, biome: "meadow", start: true},
   {id: "wl_meadow", name: "Windmill Rise Waydwamp", x: 90.4, z: 187, biome: "meadow"},
   {id: "wl_lake", name: "Mirror Lake Waydwamp", x: -211.6, z: 268.2, biome: "meadow"},
   {id: "wl_ridge", name: "Pinecrown Gate Waydwamp", x: -232, z: 122, biome: "highlands"},
@@ -2418,7 +2444,6 @@ Object.assign(ITEMS, SLIME_ITEMS);     // what a beaten slime leaves: kevins/ite
 Object.assign(ITEMS, WOOD_ITEMS);      // wood, sticks and tree seeds: wood/rules.js
 CAMPS.push(...LOWLAND_CAMPS); CHESTS.push(...LOWLAND_CHESTS); Object.assign(ENEMIES, LOWLAND_FOES); Object.assign(ITEMS, LOWLAND_ITEMS);   // monsters/lowlands
 CAMPS.push(...EARTH_CAMPS); CHESTS.push(...EARTH_CHESTS);   // the far shores (src/earth)
-CAMPS.push(...QUILL_CAMPS); CHESTS.push(...QUILL_CHESTS);   // Quillrise (src/earth/quillrise)
 applyLoot(ITEMS, ENEMIES, BOSSES);      // what every foe leaves: loot/table.js
 function indexById(list) { const m = {}; for (const e of list) m[e.id] = e; return m; }
 export const WAYPOINT_MAP = indexById(WAYPOINTS);

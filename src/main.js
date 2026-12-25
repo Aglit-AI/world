@@ -5,6 +5,11 @@
 // =============================================================================
 import * as THREE from 'three';
 import * as core from './core.js';
+import { registerOffline } from './offline-client.js';
+import * as stability from './analytics/stability.js';
+import { account, check as checkAccount } from './account.js';
+import { choice, choose, channel } from './net/choice.js';
+import { compactGraphics, recordCost } from './quality/index.js';
 import './gestures/first.js';   // the open row of faces gets its number keys first
 import './earth/shape.js';   // the wide world (WORLD.md): the ground outside the first island
 import * as data from './data.js';
@@ -14,6 +19,7 @@ import * as slimes from './anime/slimes.js';
 import * as pet from './pet/index.js';           // the player's own slime
 import * as mount from './mount/index.js';       // everybody's own Cat Horse (MOUNT.md)
 import * as gear from './gear.js';               // strength from built gear instead of levels (GEAR.md)
+import * as titlepick from './anime/titlepick.js';
 import * as titlecast from './anime/titlecast.js';
 import * as trybox from './trybox.js';
 import * as stage from './anime/env/stage.js';   // light, post chain and the painted world
@@ -39,6 +45,7 @@ const SAVE_THROTTLE_MS = 2000;
 let renderer = null, scene = null, camera = null, canvas = null;
 let started = false;               // a game has been started or continued this session
 let hotData = null;                // state handed over by the host when it reloads the page
+let adventure = null;              // immutable return point while exploring Full World
 
 // -----------------------------------------------------------------------------
 // 1. SMALL HELPERS
@@ -47,7 +54,7 @@ const failed = Object.create(null);
 /** Run one module step. The first error of each module is logged; the loop always survives. */
 function guard(name, fn, arg) {
   try { fn(arg); } catch (err) {
-    if (!failed[name]) { failed[name] = true; console.error('[main] ' + name + ' failed:', err); }
+    if (!failed[name]) { failed[name] = true; stability.exception(err); console.error('[main] ' + name + ' failed:', err); }
   }
 }
 /** Let the browser paint. A timer, not requestAnimationFrame, so boot also finishes in a background tab. */
@@ -64,6 +71,7 @@ function bootFailure(text) {
 // -----------------------------------------------------------------------------
 // 2. RENDERER
 // -----------------------------------------------------------------------------
+let graphicsLost = false;
 function createRenderer() {
   canvas = document.getElementById('game-canvas');
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -72,13 +80,34 @@ function createRenderer() {
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(C.CAM_FOV, 1, 0.25, 1500);
   G.three.renderer = renderer; G.three.scene = scene; G.three.camera = camera; G.three.canvas = canvas;
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (started) save(true); });
+  canvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault();
+    graphicsLost = true;
+    if (started) save(true);
+    stability.graphicsLost();
+    const notice = document.createElement('div');
+    notice.id = 'graphics-recovery';
+    notice.setAttribute('role', 'status');
+    notice.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#1e1a3a;color:white';
+    notice.textContent = 'Restoring graphics…';
+    document.body.appendChild(notice);
+  });
+  // three.js restores its own context first. Other listeners repaint the
+  // procedural textures before the next frame. Never reload the journey.
+  canvas.addEventListener('webglcontextrestored', () => {
+    graphicsLost = false;
+    lastT = performance.now(); nextFrame = 0;
+    document.getElementById('graphics-recovery')?.remove();
+    resize();
+  });
   stage.attach(renderer, scene, camera, G.settings.quality);
   resize();
 }
 function resize() {
-  if (!renderer) return;
-  const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
+  if (!renderer || graphicsLost) return;
+  // The canvas tracks the visible viewport as Safari shows its browser bars.
+  const w = Math.max(1, canvas.clientWidth || window.innerWidth);
+  const h = Math.max(1, canvas.clientHeight || window.innerHeight);
   stage.resize(w, h, PIXEL_RATIO[G.settings.quality] || 2);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
@@ -90,7 +119,7 @@ function resize() {
 let lastSaveAt = -1e9, saveQueued = false, autosaveT = 0;
 let memSave = null;                // the latest save, held here only while the browser refuses to store it
 const continueSave = () => memSave || core.loadFromStorage() || hotData;
-const canSave = () => started && G.mode !== 'boot' && G.mode !== 'title';
+const canSave = () => (!G.sys.real || !!G.sys.real.returnPoint) && started && G.mode !== 'boot' && G.mode !== 'title';
 
 /** Write the save now, or (unless `now`) at most once per SAVE_THROTTLE_MS with a trailing write. */
 function save(now) {
@@ -98,29 +127,74 @@ function save(now) {
   if (!now && performance.now() - lastSaveAt < SAVE_THROTTLE_MS) { saveQueued = true; return; }
   saveQueued = false; autosaveT = 0;
   lastSaveAt = performance.now();
+  G.sys.real?.remember();
   memSave = core.saveToStorage() ? null : core.serialize();
 }
 
 // -----------------------------------------------------------------------------
 // 4. TITLE -> GAME -> TITLE
 // -----------------------------------------------------------------------------
-function startGame(saveData) {
+function startGame(saveData, returning = false) {
   // Settings changed on the title screen are newer than the copy inside the save.
   const settings = Object.assign({}, G.settings);
   const loaded = !!saveData && core.applySave(saveData);
   if (!loaded) core.newGame();
   Object.assign(G.settings, settings);
+  // Older journeys may already own drops registered by the adventure modules.
+  if (loaded && Object.keys(G.inv.items).some(id => !data.ITEMS[id])) G.sys.prepareDream?.();
+  if (!started) core.installHotSnapshot(core.serialize);
   started = true;
   autosaveT = 0; saveQueued = false;
   G.time.hitstop = 0;
-  core.installHotSnapshot();
-  emit('game:start', { isNew: !loaded });
+  emit('game:start', { isNew: !loaded, returning });
   setMode('play');
 }
+function visitEarth({ real, destination, recover = false }) {
+  if (G.sys.real || (G.mode !== 'play' && G.mode !== 'title')) return;
+  const direct = G.mode === 'title';
+  if (!direct) {
+    const checkpoint = core.serialize();
+    if (!core.isUsableSave(checkpoint)) {
+      emit('toast', { text: 'Cannot save your return point yet. Try again in Dwamptopia.', kind: 'warn' });
+      return;
+    }
+    save(true);
+    adventure = checkpoint;
+  }
+  try {
+    // Coordinate links start with the same character selection, without joining
+    // a multiplayer room for one frame or replacing the stored adventure.
+    real.activate();
+    document.documentElement.classList.add('exploring-earth');
+    if (direct) { startGame(continueSave(), recover); adventure = core.serialize(); }
+    real.enter(destination, adventure.player, {hours:adventure.time.hours,day:adventure.time.day,env:adventure.env});
+    save(true);
+  } catch (err) {
+    stability.exception(err, 'world');
+    console.error('[Full World] entering failed', err);
+    if (G.sys.real) G.sys.prepareDream().then(ready => { if (ready) returnToAdventure(); });
+    emit('toast', { text: 'Full World could not load. Please try again.', kind: 'warn' });
+  }
+}
+function returnToAdventure() {
+  if (!G.sys.real) return;
+  // Keep new gear, catches and progress. Serialization uses Dream Land's
+  // return point and sky rather than the streamed terrain's local coordinates.
+  G.sys.real.remember();
+  const latest = G.sys.real.returnPoint && core.serialize();
+  const checkpoint = core.isUsableSave(latest) ? latest : adventure;
+  guard('leave Full World', G.sys.real.deactivate);
+  document.documentElement.classList.remove('exploring-earth');
+  adventure = null;
+  // game:start rebuilds the adventure NPCs and gear, and resumes the chosen channel.
+  if (checkpoint) startGame(checkpoint, true);
+}
 function quitToTitle() {
+  if(G.sys.real){save(true);stability.clearCheckpoint();location.reload();return}
   if (G.sys.net) guard('net leave', G.sys.net.leave);
   save(true);
   enemies.clearAll();
+  stability.clearCheckpoint();
   setMode('title');
   emit('boot:ready', { hasSave: !!continueSave() });
   if (memSave) emit('toast', { text: 'This browser blocks saving. Your journey is kept until you close the page.', kind: 'warn' });
@@ -143,7 +217,8 @@ function respawn() {
   if (G.mode !== 'dead') return;
   const lamp = data.WAYPOINT_MAP[G.world.lastWaypoint], spawn = data.WORLD.spawn;
   combat.reviveAll(0.5);
-  if (lamp) {
+  if (G.sys.real) G.sys.real.respawn();
+  else if (lamp) {
     const s = besideOf(lamp.x, lamp.z, { x: 0, z: 0 });
     player.teleport(s.x, s.z, core.yawTo(lamp.x, lamp.z, s.x, s.z));
   } else player.teleport(spawn.x, spawn.z, spawn.yaw);
@@ -179,8 +254,18 @@ function frame(rawDt) {
   if (home) guard('home input', home.input, dt);
   if (G.sys.build) guard('build input', G.sys.build.input, dt);   // build/: shared building in the start area (BUILD.md)
   if (net) guard('net begin', net.begin, dt);
+  const exploring = !!G.sys.real;
+  // Fishing and placement can use a tap. No combat action should follow it
+  // on Earth, whether it came from touch, keyboard, mouse or controller.
+  if (exploring) {
+    const it = G.intent;
+    it.attack = it.attackHeld = it.attackReleased = it.skill = it.ult = it.lockOn = false;
+    it.attackHeldT = 0;
+  }
+  const environmentStart = performance.now();
   if (G.mode !== 'menu' || live) guard('world', world.update, dt);
   if (G.sys.weather && (G.mode !== 'menu' || live)) guard('weather', G.sys.weather.update, dt);   // weather/: the forecast, puddles, petals (WEATHER.md)
+  recordCost('sky & weather', environmentStart);
   if (home && (G.mode !== 'menu' || live)) guard('home', home.update, dt);
   if (G.sys.build && (G.mode !== 'menu' || live)) guard('build', G.sys.build.update, dt);
   if (G.sys.visit) guard('visits', G.sys.visit.update, dt);      // visit/: guests at home (HOME.md)
@@ -189,8 +274,11 @@ function frame(rawDt) {
   if (G.sys.invent && (G.mode !== 'menu' || live)) guard('invent', G.sys.invent.input, dt);   // invent/: inventions run, riders sit (INVENT.md)
   if (G.sys.hours) guard('hours input', G.sys.hours.input, dt);   // hours/: the hour bell takes click and Q, E while it is out (HOURS.md)
   if (G.mode === 'play' || G.mode === 'dialogue' || G.mode === 'dead' || (live && G.mode === 'menu')) guard('player', player.update, sdt);
-  if (G.mode === 'play' || live) guard('enemies', enemies.update, live ? dt : sdt);
-  if (G.mode === 'play' || live) guard('veyrhowl', veyrhowl.update, live ? dt : sdt);
+  // A time stop holds hostile simulations only. Heroes, camera, input, networking
+  // and the combat resolver keep running, so strikes can still land.
+  const stopped = exploring || T.frozenUntil > T.now;
+  if (!stopped && (G.mode === 'play' || live)) guard('enemies', enemies.update, live ? dt : sdt);
+  if (!stopped && (G.mode === 'play' || live)) guard('veyrhowl', veyrhowl.update, live ? dt : sdt);
   if (G.mode === 'play' || G.mode === 'dialogue') guard('slimes', slimes.update, dt);
   guard('pet', pet.update, dt);
   guard('mount', mount.update, dt);
@@ -201,46 +289,47 @@ function frame(rawDt) {
   if (G.sys.carry) guard('carry', G.sys.carry.update, dt);
   if (G.sys.potions) guard('potions', G.sys.potions.update, dt);
   if (G.sys.craft) guard('craft', G.sys.craft.update, dt);
-  if (G.sys.duel) G.sys.duel.update();                                       // friendly fire
-  guard('hunts', updateHunts, sdt);
+  if (!exploring && G.sys.duel) G.sys.duel.update();                                       // friendly fire
+  if (!stopped) guard('hunts', updateHunts, sdt);
   if (G.mode === 'play' || live) guard('combat', combat.update, sdt);
-  if (G.sys.timing) guard('timing', G.sys.timing.update, dt);
-  if (G.sys.worldboss) guard('worldboss', G.sys.worldboss.update, sdt);
-  if (G.sys.monsters) guard('monsters', G.sys.monsters.update, sdt);
-  if (G.sys.heights) guard('heights', G.sys.heights.update, sdt);
-  if (G.sys.temples) guard('temples', G.sys.temples.update, sdt);
+  if (!exploring && G.sys.timing) guard('timing', G.sys.timing.update, dt);
+  if (!stopped && G.sys.worldboss) guard('worldboss', G.sys.worldboss.update, sdt);
+  if (!stopped && G.sys.monsters) guard('monsters', G.sys.monsters.update, sdt);
+  if (!stopped && G.sys.heights) guard('heights', G.sys.heights.update, sdt);
+  if (!exploring && G.sys.temples) guard('temples', G.sys.temples.update, sdt);
   if (G.sys.talk) guard('talk', G.sys.talk.update, dt);
   if (G.mode === 'play' || G.mode === 'dialogue') guard('quests', quests.update, dt);
   else if (live && G.mode === 'menu') guard('people', quests.people, dt);        // a shop is open in a shared room: whoever sells keeps moving
   if (G.sys.healer) guard('healer', G.sys.healer.update, dt);   // healer/: Jichen (JICHEN.md)
   if (G.sys.cafe) guard('cafe', G.sys.cafe.update, dt);   // cafe/: steam, chairs and the counter of Seb's Cafe
   if (G.sys.vik) guard('vik', G.sys.vik.update, dt);   // vik/: steam and a welcome at The Open Secret
-  if (G.sys.folk) guard('folk', G.sys.folk.update, dt);   // after quests, which turns and animates people in place
-  if (G.sys.carshiv) guard('carshiv', G.sys.carshiv.update, dt);   // carshiv/: runs through the village, late for something
+  if (!exploring && G.sys.folk) guard('folk', G.sys.folk.update, dt);   // after quests, which turns and animates people in place
+  if (!exploring && G.sys.carshiv) guard('carshiv', G.sys.carshiv.update, dt);   // carshiv/: runs through the village, late for something
   if (G.sys.chapel) guard('chapel', G.sys.chapel.update, dt);   // chapel/: window light, bell, a word for whoever comes in
   if (net) guard('net end', net.end, dt);
+  if (G.sys.invent && (G.mode !== 'menu' || live)) guard('invent late', G.sys.invent.update, dt);
   if (G.sys.hours) guard('hours', G.sys.hours.update, dt);
   if (G.sys.raise) guard('raise', G.sys.raise.update, dt);
   if (G.sys.gestures) guard('gestures', G.sys.gestures.update, dt);   // gestures/: holding and using things, gestures, the wheel (GESTURES.md)
-  if (G.sys.invent && (G.mode !== 'menu' || live)) guard('invent late', G.sys.invent.update, dt);
   if (G.sys.trapping) guard('trapping', G.sys.trapping.update, dt);   // trapping/: traps and what they hold (TRAPPING.md)
-  if (G.sys.spears) guard('spears', G.sys.spears.update, dt);
+  if (!exploring && G.sys.spears) guard('spears', G.sys.spears.update, dt);
   if (G.sys.carry) guard('carry late', G.sys.carry.late, dt);   // carry/: what friends hold, after they moved
   if (G.sys.sea) guard('sea late', G.sys.sea.late, dt);     // everybody aboard sits where the skiff is drawn
   if (G.sys.wood) guard('wood', G.sys.wood.update, dt);   // wood/: felling trees (WOOD.md)
   if (G.mode !== 'menu' || live) {
     guard('fx', fx.update, dt);
     if (!(home && home.tending && homeCamera(dt)) && !(G.sys.build && G.sys.build.camera(dt))) guard('camera', player.updateCamera, dt);
-    if (G.sys.temples) guard('temple camera', G.sys.temples.frame, dt);     // its walls, after the camera has moved
+    if (!exploring && G.sys.temples) guard('temple camera', G.sys.temples.frame, dt);     // its walls, after the camera has moved
     guard('title cast', titlecast.update, dt);
   }
   guard('pet page', pet.frame, dt);                         // changing its look: its own camera, after the game's
   guard('mount page', mount.frame, dt);
   if (G.sys.shapes) guard('shapes', G.sys.shapes.update, dt);   // shapes/: players who are a creature (SHAPES.md)
-  guard('hunts late', updateHunts.late, dt);
-  if (G.sys.earth) guard('earth', G.sys.earth.update, dt);  // earth/: the lands and sea outside the first island (WORLD.md)
+  if (!exploring) guard('hunts late', updateHunts.late, dt);
+  if (G.sys.earth) guard('earth', G.sys.earth.update, dt);  // also hides the far islands during geographic travel
+  else if (G.sys.real) guard('real world', G.sys.real.update);
   guard('epic', epic.update, dt);                           // epic/: the spectacle of great fights, after the camera (src/epic/EPIC.md)
-  if (G.sys.timing) guard('answer view', G.sys.timing.view, dt);   // timing/: in on the hero and the foe after a parry
+  if (!exploring && G.sys.timing) guard('answer view', G.sys.timing.view, dt);   // timing/: in on the hero and the foe after a parry
   guard('audio', audio.update, dt);
   guard('ui', ui.update, dt);
   guard('render', draw, dt);
@@ -260,9 +349,17 @@ function frameLimit(t) {
   if (t - drivenT < 120000 && !document.hasFocus()) return 2;          // a test tab in the background: it draws its own frames
   return G.sys.quality ? G.sys.quality.frames(cap, t) : cap;            // fewer in menus, on the title and behind another window (src/quality/)
 }
+let nextFrame = 0, lastLimit = 0;
+document.addEventListener('visibilitychange', () => { nextFrame = 0; });
 function loop(t) {
   requestAnimationFrame(loop);
-  if (t > lastT && t - lastT < 1000 / frameLimit(t) - 2) return;     // 2 ms of slack, so a 60 Hz screen never misses a turn
+  if (graphicsLost || t <= lastT) return;
+  const limit = frameLimit(t), interval = 1000 / limit;
+  // Retain the fractional remainder on displays whose refresh rate isn't a multiple of the cap.
+  if (lastLimit !== limit || t - nextFrame >= interval) nextFrame = t;
+  lastLimit = limit;
+  if (t + Math.min(2, interval * 0.15) < nextFrame) return;
+  nextFrame += interval;
   const raw = (t - lastT) / 1000;
   lastT = t;
   if (document.hidden || !(raw > 0)) return;   // the clock stands still while the tab is hidden
@@ -275,9 +372,6 @@ function loop(t) {
 const PRACTICE = ['gloomkin_lampbreaker', 'rimefang_stalker', 'glasswright_sentinel'];
 let practiceI = 0;
 function installDebug() {
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyL' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && G.mode === 'play') window.__dbg.foe();
-  });
   window.__game = G;
   window.__core = core;
   window.__data = data;
@@ -348,6 +442,18 @@ function installDebug() {
 // 7. BOOT
 // -----------------------------------------------------------------------------
 async function boot(hot) {
+  stability.startDiagnostics();
+  const recovery = new AbortController();
+  if (stability.pending()) {
+    // The player always wins if they use the picker during boot.
+    for (const type of ['pointerdown', 'keydown', 'input']) {
+      window.addEventListener(type, () => recovery.abort(), { capture:true, signal:recovery.signal });
+    }
+  }
+  on('save:done', ({ok,savedAt}) => {
+    if (ok && canSave()) stability.saved(savedAt, account.who, !!G.sys.real, choice() !== 'world' || typeof channel() === 'string');
+  });
+  try { registerOffline(); } catch { /* Optional on restricted browsers. */ }
   hotData = core.isUsableSave(hot) ? hot : null;
   import('./net/hold.js').then((m) => m.hold()).catch(() => { /* playing together is an extra */ });     // a seat in a room survives a slow reload
   if (hotData && hotData.settings) Object.assign(G.settings, hotData.settings);
@@ -362,10 +468,34 @@ async function boot(hot) {
 
   const progress = async (label, frac) => { emit('boot:progress', { label, frac }); await breathe(); };
   const ctx = { G, scene, camera, renderer, canvas, uiRoot: document.getElementById('ui-root') };
+  // Fetch the environment kit while terrain is being calculated.
+  const kitReady = G.sys.sceneryReady = stage.preload();
+  // The actual picker, sign-in and name editor work while scenery streams.
+  // Keep one selection and one Play action across the transition to 3D.
+  let finishBoot;
+  G.sys.playReady = new Promise(resolve => { finishBoot = resolve; });
+  guard('ui init', ui.init, ctx);
+  if (!hotData) {
+    stability.titleReady();
+    document.body.classList.add('preparing-world');
+    setMode('title');
+    emit('boot:ready', { hasSave: !!core.getBootSave() });
+    guard('picker', () => titlepick.update(0, []));
+  }
+  const warmWorld = !hotData && !navigator.connection?.saveData;
+  if (warmWorld) {
+    import('./berkeley/surveyAssets.js').then(m => m.preload()).catch(() => {});
+    // Start the same cached district job used by Play. Wait only for the shared
+    // model kit so the roofs reuse its decoded textures. Activation still waits
+    // for the player, handlers and collision system, even on a very fast click.
+    // On compact devices only warm the data. Building the city here competes
+    // with the first character, terrain bake and scenery decodes for memory.
+    if (!compactGraphics) ui.prepareOpeningWorld().catch(() => {});
+  }
   await progress('Raising the island…', 0.08);
   core.buildTerrain();
   await progress('Planting the meadows…', 0.3);
-  await stage.preload();
+  await kitReady;
   guard('world init', world.init, ctx);
   await progress('Lighting the dwamps…', 0.66);
   guard('fx init', fx.init, ctx);
@@ -380,48 +510,72 @@ async function boot(hot) {
   guard('slimes init', slimes.init, ctx);
   guard('quests init', quests.init, ctx);
   guard('audio init', audio.init, ctx);
-  guard('ui init', ui.init, ctx);
   guard('pet init', pet.init, ctx);
   guard('mount init', mount.init, ctx);
   guard('gear init', gear.init, ctx);
   guard('hunts init', initHunts, ctx);
-  guard('try box', trybox.init, {
-    slime: () => { if (!pet.call()) throw new Error('no open ground'); },
-    beast: () => { if (!window.__dbg.beast()) throw new Error('no open ground'); },
-    foe: (id) => { if (!window.__dbg.foe(id)) throw new Error('no room, or three already here'); },
-    hunt: (id) => { const h = G.sys.hunt; const r = h && h.debug.start(id); if (!r || !r.ok) throw new Error((r && r.reason) || 'the hunt could not start'); setTimeout(() => h.debug.reveal(), 900); },
-    heal: () => combat.reviveAll(1), unlock: () => { for (const id of data.HERO_IDS) core.unlockHero(id); },
-    home: (build) => { if (!G.sys.home || !G.sys.home.visit(build)) throw new Error('the homestead is not available'); },
-    own: (what, id) => { const w = G.sys.homemade; if (!w) throw new Error('the own world is not available'); if (what === 'go') w.enter(); else if (what === 'back') w.leave(); else if (what === 'hold') w.hold(id); else w.openBring(what); },
-    fly: () => {
-      const f = G.quests.flags; f.flight = !f.flight;
-      core.emit('toast', { text: f.flight ? 'You can fly. Jump, then press Space again in the air.' : 'Flying is off.', kind: 'info' });
-    },
-    level: (n) => window.__dbg.level(n), tp: (x, z) => player.teleport(x, z), time: (h) => world.setTime(h),
-  });
+  guard('quest travel', trybox.init);
   core.newGame();
   await progress('Counting the stars…', 0.9);
+  // Start controls, the selected form and networking before the optional editors and towns.
+  import('./touch.js').then((m) => { m.init(); G.sys.touch = m; }).catch((err) => console.warn('[main] thumb controls are not available', err));
+  import('./shapes/index.js').then((m) => { if (m.ON) { m.init(ctx); G.sys.shapes = m; } }).catch((err) => console.warn('[main] being a creature is not available', err));
+  // playing together is an extra: if it cannot load, the game is simply a single-player game
+  import('./net/index.js').then((m) => m.init({ scene, camera, enemies, combat, veyrhowl, player, fx })).then((n) => { if (n) G.sys.net = n; })
+    .catch((err) => console.warn('[main] playing together is not available', err));
+
   // the homestead is an extra too: a broken file costs the lot and never the game, and a slow one joins when it is ready
   const homeReady = import('./home/index.js').then(async (home) => { if (await home.init(ctx)) { G.sys.home = home; home.join(); } }).catch((err) => console.error('[home] not available:', err));
   homeReady.then(() => G.sys.home && import('./build/index.js')).then(async (m) => { if (m && await m.init(ctx)) G.sys.build = m; }).catch((err) => console.error('[build] not available:', err));   // BUILD.md
   homeReady.then(() => G.sys.home && import('./visit/index.js')).then((m) => { if (m) { m.init(ctx); G.sys.visit = m; } }).catch((err) => console.error('[visit] not available:', err));   // guests at home
-  await Promise.race([homeReady, new Promise((ok) => setTimeout(ok, 5000))]);
-  // the player's own world on that land (src/creator/): company, own designs, mood. Another extra: without it the homestead works as before
+  // Keep the dependency between the two editors, not between the editors
+  // and Play. Both join() methods catch up when a game has already started.
   const ownReady = homeReady.then(() => import('./creator/index.js')).then(async (m) => { if (await m.init(ctx)) { G.sys.homemade = m; m.join(); } }).catch((err) => console.error('[own world] not available:', err));
   ownReady.then(() => G.sys.homemade && import('./link/index.js').then((m) => m.init(ctx))).catch((err) => console.error('[link] not available:', err));   // The Creator link (LINK.md)
   ownReady.then(() => import('./carry/index.js')).then((m) => { m.init(ctx); G.sys.carry = m; }).catch((err) => console.error('[carry] not available:', err));   // Picking things up (TEAMS.md, Carry)
-  await Promise.race([ownReady, new Promise((ok) => setTimeout(ok, 5000))]);
-  guard('compile', stage.compile);   // shaders up front, so the first steps do not hitch
+  if (hotData) await Promise.race([ownReady, new Promise((ok) => setTimeout(ok, 5000))]);
+  if (hotData || !G.sys.enteringWorld) guard('compile', stage.compile);
 
-  on('ui:newGame', () => { memSave = null; hotData = null; startGame(null); });
-  on('ui:continue', () => startGame(continueSave()));
+  // Share a single load across map previews, travel and saved adventures.
+  // A failed download leaves the current world playable and can be retried.
+  let dreamJob;
+  const prepareDream = G.sys.prepareDream = () => dreamJob ??= import('./dream-runtime.js')
+    .then(async m => { await world.prepareDream(); await m.install(ctx); }).then(() => { G.sys.dreamReady = true; return true; })
+    .catch(err => { dreamJob = null; console.warn('[Dream Land] loading failed', err); return false; });
+  if (hotData) await prepareDream();
+  on('ui:newGame', async () => { memSave = null; hotData = null; if (await prepareDream()) startGame(null); });
+  on('ui:continue', async () => { if (await prepareDream()) startGame(continueSave()); });
+  on('ui:fullWorld', visitEarth);
+  on('ui:dwamptopia', returnToAdventure);
   on('ui:quitToTitle', quitToTitle);
   on('ui:respawn', respawn);
   on('save:request', () => save(false));
+  on('world:update', () => {
+    if (document.getElementById('world-update')) return;
+    const notice=document.createElement('aside');
+    notice.id='world-update'; notice.setAttribute('role','status');
+    const refresh=document.createElement('button'), later=document.createElement('button');
+    refresh.textContent='Refresh'; later.textContent='Later';
+    refresh.onclick=()=>{ save(true); location.reload(); };
+    later.onclick=()=>notice.remove();
+    notice.append('World updated. Refresh when you’re ready.',refresh,later);
+    document.body.append(notice);
+  });
   on('settings:changed', (e) => { if (e && e.key === 'quality') resize(); });
-  window.addEventListener('resize', resize);
+  // Safari's address bar animates through many intermediate heights. Avoid
+  // replacing the full post-processing chain at every intermediate size.
+  let pendingResize;
+  const viewportChanged = compactGraphics ? () => {
+    clearTimeout(pendingResize);
+    pendingResize = setTimeout(resize, 120);
+  } : resize;
+  window.addEventListener('resize', viewportChanged);
+  if (compactGraphics && typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(viewportChanged).observe(canvas);
+  }
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
   window.addEventListener('pagehide', () => save(true));
+  window.addEventListener('pageshow', e => { if (e.persisted) save(true); });
 
   // talking freely with the characters is an extra too: without live replies on this server the choice never appears
   import('./healer/index.js').then((m) => { m.init(ctx); G.sys.healer = m; }).catch((err) => console.warn('[main] the healer is not available', err));   // JICHEN.md
@@ -430,47 +584,56 @@ async function boot(hot) {
   import('./mikelex/index.js').then((m) => m.init()).catch((err) => console.warn('[main] Mikelex is not available', err));   // the walking lantern
   import('./chapel/index.js').then((m) => { m.init(ctx); G.sys.chapel = m; }).catch((err) => console.warn('[main] the bell of the church is not available', err));   // CHAPEL.md
   import('./talk/index.js').then((m) => { m.init(); G.sys.talk = m; }).catch((err) => console.warn('[main] open conversations are not available', err));
-  import('./touch.js').then((m) => { m.init(); G.sys.touch = m; }).catch((err) => console.warn('[main] thumb controls are not available', err));
-  import('./timing/index.js').then((m) => { m.init(ctx); G.sys.timing = m; }).catch((err) => console.warn('[main] parry and timed dodge are not available', err));
-  import('./worldboss/index.js').then((m) => { m.init(ctx); G.sys.worldboss = m; }).catch((err) => console.warn('[main] world foes are not available', err));
-  import('./monsters/index.js').then((m) => { m.init(ctx); G.sys.monsters = m; }).catch((err) => console.warn('[main] wild monsters are not available', err));
-  import('./monsters/heights/index.js').then((m) => { m.init(ctx); G.sys.heights = m; }).catch((err) => console.warn('[main] the monsters of the heights are not available', err));
-  import('./temples/index.js').then((m) => { m.init(ctx); G.sys.temples = m; }).catch((err) => console.warn('[main] temples are not available', err));
   import('./move/teleport.js').then((m) => m.init(ctx)).catch((err) => console.warn('[main] one-click travel is not available', err));   // MOVE.md
   import('./gestures/index.js').then((m) => { m.init(ctx); G.sys.gestures = m; }).catch((err) => console.warn('[main] gestures are not available', err));   // GESTURES.md
   import('./fishing/index.js').then((m) => { m.init(ctx); G.sys.fishing = m; }).catch((err) => console.warn('[main] fishing is not available', err));
   import('./craft/index.js').then((m) => { m.init(ctx); G.sys.craft = m; }).catch((err) => console.warn('[main] making and mending are not available', err));   // GEAR.md
-  import('./village/index.js').then((m) => { m.init(ctx); G.sys.village = m; }).catch((err) => console.warn('[main] villages are not available', err));
-  import('./cafe/index.js').then((m) => { m.init(ctx); G.sys.cafe = m; }).catch((err) => console.warn('[main] the counter at Seb\'s Cafe is not available', err));   // CAFE.md
-  import('./sea/index.js').then((m) => { m.init(ctx); G.sys.sea = m; }).catch((err) => console.warn('[main] sailing is not available', err));
   import('./wood/index.js').then((m) => { m.init(ctx); G.sys.wood = m; }).catch((err) => console.warn('[main] trees cannot be felled', err));   // WOOD.md
+  import('./village/index.js').then((m) => { m.init(ctx); G.sys.village = m; }).catch((err) => console.warn('[main] villages are not available', err));
   import('./wildlife/index.js').then((m) => { m.init(ctx); G.sys.wildlife = m; }).catch((err) => console.warn('[main] wild animals are not available', err));
+  import('./cafe/index.js').then((m) => { m.init(ctx); G.sys.cafe = m; }).catch((err) => console.warn('[main] the counter at Seb\'s Cafe is not available', err));   // CAFE.md
   import('./vik/index.js').then((m) => { m.init(ctx); G.sys.vik = m; }).catch((err) => console.warn('[main] the steam at The Open Secret is not available', err));
   import('./kevins/index.js').then((m) => { m.init(ctx); G.sys.kevins = m; }).catch((err) => console.warn('[main] the slime factory is not available', err));   // KEVINS.md
   import('./strays/index.js').then((m) => { m.init(ctx); G.sys.strays = m; }).catch((err) => console.warn('[main] Kaya and Toro are not available', err));   // src/strays/STRAYS.md
   import('./trapping/index.js').then((m) => { m.init(ctx); G.sys.trapping = m; }).catch((err) => console.warn('[main] traps are not available', err));   // TRAPPING.md
-  import('./spears/index.js').then((m) => { m.init(ctx); G.sys.spears = m; }).catch((err) => console.warn('[main] throwing spears is not available', err));   // SPEARS.md
   import('./potions/index.js').then((m) => { m.init(ctx); G.sys.potions = m; }).catch((err) => console.warn('[main] potions are not available', err));   // POTIONS.md
   import('./weaponswap.js').then((m) => { m.init(); G.sys.weaponswap = m; }).catch((err) => console.warn('[main] changing weapons in play is not available', err));
-  import('./duel/index.js').then((m) => { m.init(); G.sys.duel = m; }).catch((err) => console.warn('[main] friendly fire is not available', err));   // FRIENDLYFIRE.md
-  import('./earth/index.js').then((m) => { m.init(ctx); G.sys.earth = m; }).catch((err) => console.warn('[main] the wide world is not available', err));   // WORLD.md
   import('./invent/index.js').then((m) => { m.init(ctx); G.sys.invent = m; }).catch((err) => console.warn('[main] inventions are not available', err));   // INVENT.md
   import('./raise/index.js').then((m) => { m.init(ctx); G.sys.raise = m; }).catch((err) => console.warn('[main] quick building is not available', err));   // src/raise/RAISE.md
   import('./hours/index.js').then((m) => { m.init(ctx); G.sys.hours = m; }).catch((err) => console.warn('[main] time powers are not available', err));   // src/hours/HOURS.md
   import('./weather/index.js').then((m) => { m.init(ctx); G.sys.weather = m; }).catch((err) => console.warn('[main] living weather is not available', err));
 
-  import('./shapes/index.js').then((m) => { if (m.ON) { m.init(ctx); G.sys.shapes = m; } }).catch((err) => console.warn('[main] being a creature is not available', err));
-
-  // playing together is an extra: if it cannot load, the game is simply a single-player game
-  import('./net/index.js').then((m) => m.init({ scene, camera, enemies, combat, veyrhowl, player, fx })).then((n) => { if (n) G.sys.net = n; })
-    .catch((err) => console.warn('[main] playing together is not available', err));
-
-  setMode('title');
+  if (hotData || G.mode === 'boot') {
+    setMode('title');
+    emit('boot:ready', { hasSave: !!(core.getBootSave() || hotData) });
+  }
+  document.body.classList.remove('preparing-world');
   emit('boot:progress', { label: 'Ready', frac: 1 });
-  emit('boot:ready', { hasSave: !!(core.getBootSave() || hotData) });
+  finishBoot();
   lastT = performance.now();
   requestAnimationFrame(loop);
   if (core.staleSaveText()) emit('toast', { text: 'A journey from another version of the game was found. A copy is kept, but it cannot be continued here.', kind: 'warn' });
+  if (!hotData && stability.pending()) {
+    // Never reselect a character, claim a tag, dismiss a dialog or load a
+    // different account's save automatically. Normal refresh still shows Play.
+    if (account.state === 'checking') await checkAccount();
+    const saveData = continueSave();
+    const owner = account.who;
+    const restore = stability.takeRecovery(saveData?.savedAt, owner);
+    const eligible = () => !recovery.signal.aborted && !account.waiting && account.who === owner &&
+      !started && G.mode === 'title' && !G.menu;
+    const commit = () => {
+      if (!eligible() || continueSave()?.savedAt !== saveData.savedAt) return false;
+      if (restore.solo) choose('alone');
+      return true;
+    };
+    if (restore && eligible() && ui.canRecover()) {
+      if (restore.real) await ui.recoverWorld(commit);
+      else if (await prepareDream() && ui.canRecover() && commit()) startGame(saveData, true);
+      if (started && !recovery.signal.aborted) emit('toast', {text:'Resumed from your last local save.',kind:'info'});
+    }
+  }
+  recovery.abort();
   if (hotData) startGame(hotData);   // the host reloaded the page mid-game: carry straight on
 }
 

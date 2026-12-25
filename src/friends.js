@@ -1,12 +1,15 @@
-// Only public handles enter the panel. Guests can keep a temporary list of players they meet.
+// Only public handles enter the panel. Account IDs stay on the server.
 import { account } from './account.js';
 import { all } from './net/heroes.js';
 
-const bookmarks = new Set();
+const saved = name => typeof name === 'string' && /#[a-zA-Z0-9_-]{1,12}$/.test(name) && !/#trav$/i.test(name);
 const nearby = () => [...all()].filter(f => (f.seen || f.far) && !f.hidden).map(f => f.name);
 export function friendsPanel(host) {
-  const signed = account.state === 'in', owner = account.who;
-  host.className = 'journey player-friends';
+  const owner = account.who;
+  const current = () => !!owner && account.state === 'in' && owner === account.who;
+  host.replaceChildren();
+  if (!current()) { host.textContent = 'Sign in to manage friends.'; return; }
+  host.className = 'journey player-friends scroll';
   function add(parent, tag, text) {
     const el = document.createElement(tag);
     if (text) el.textContent = text;
@@ -20,34 +23,34 @@ export function friendsPanel(host) {
     return b;
   }
   const title = add(host, 'div');
-  add(title, 'h4', 'Friends');
-  button(title, 'Refresh', () => run('list'));
-  add(host, 'p', signed ? 'Find a saved player by name or full tag. Guest names last one session.' :
-    'Find players in this world. Your list lasts until refresh. Sign in to send requests and keep friends.');
+  add(title, 'h4', account.name);
+  button(title, 'Refresh list', () => run('list'));
+  add(host, 'p', 'Search by exact name or Name#Tag, even if your friend is offline. Guests with #TRAV can’t receive requests.');
   const bar = add(host, 'form');
   const input = add(bar, 'input');
-  input.placeholder = signed ? 'Name or Name#Tag' : 'Search this world';
+  input.placeholder = 'Name or Name#Tag';
+  input.enterKeyHint = 'search'; input.spellcheck = false;
   input.setAttribute('aria-label', 'Find a player');
-  input.maxLength = 32; input.autocomplete = 'off';
+  input.maxLength = 64; input.autocomplete = 'off';
   input.addEventListener('keydown', e => e.stopPropagation());
   const find = () => run(input.value.trim() ? 'find' : 'list', input.value.trim());
-  button(bar, 'Find', find);
+  const submit = add(bar, 'button', 'Find'); submit.type = 'submit'; submit.className = 'btn';
   bar.onsubmit = e => { e.preventDefault(); find(); };
   const msg = add(host, 'p'); msg.setAttribute('role','status');
   const results = add(host, 'section');
   let pending = false;
   function show(rows) {
     results.replaceChildren();
-    const sections = { received:'Requests', friends:'Friends', sent:'Sent requests', temporary:'This session', new:'Players' };
+    const sections = { received:'Requests', friends:'Friends', sent:'Sent requests', new:'Players' };
     for (const [state,label] of Object.entries(sections)) {
-      const group = rows.filter(p => p.state === state);
+      const group = rows.filter(p => p.state === state && saved(p.name));
       if (!group.length) continue;
       add(results, 'h5', label);
       for (const { name } of group) {
         const line = add(results, 'div');
         add(line, 'span', name);
         if (state === 'received') button(line, 'Accept', () => run('accept', name));
-        if (state === 'new') button(line, signed && !/#TRAV$/i.test(name) ? 'Add friend' : 'Add for now', () => run('add',name));
+        if (state === 'new') button(line, 'Add friend', () => run('add',name));
         else button(line, state === 'sent' ? 'Cancel' : state === 'received' ? 'Decline' : 'Remove', () => run('remove',name));
       }
     }
@@ -55,32 +58,40 @@ export function friendsPanel(host) {
   async function run(action, name = '') {
     if (pending || !host.isConnected) return;
     pending = true;
+    const query = input.value;
+    submit.disabled = true;
     msg.textContent = 'Looking…';
     try {
-      const local = !signed || /#TRAV$/i.test(name);
-      if (local && action === 'add') bookmarks.add(name);
-      if (local && action === 'remove') bookmarks.delete(name);
-      let data = { people: [] };
-      if (signed) {
-        const response = await fetch('/auth/friends', { method: 'POST', credentials:'same-origin', cache:'no-store',
-          headers:{'Content-Type':'application/json','X-Journey-Owner':owner}, signal:AbortSignal.timeout(8000),
-          body: JSON.stringify(local ? {action:'list'} : {action,name}) });
-        if (!response.ok || owner !== account.who) throw Error();
-        data = await response.json();
+      const expired = () => { host.textContent = 'Your account changed. Sign in again and reopen Friends.'; };
+      if (!current()) return expired();
+      if (/#trav$/i.test(name)) { show([]); msg.textContent = 'Guests can’t receive requests.'; return; }
+      const response = await fetch('/auth/friends', { method: 'POST', credentials:'same-origin', cache:'no-store',
+        headers:{'Content-Type':'application/json','X-Journey-Owner':owner}, signal:AbortSignal.timeout(8000),
+        body: JSON.stringify({action,name}) });
+      if (response.status === 401 || response.status === 409) return expired();
+      if (response.status === 429) { msg.textContent = 'Please wait a minute before trying again.'; return; }
+      if (!response.ok) throw Error();
+      const data = await response.json();
+      if (!host.isConnected) return;
+      if (!current()) return expired();
+      if (data.error) {
+        if (action === 'find') show([]);
+        msg.textContent = data.error;
+        return;
       }
       const rows = data.match ? [data.match] : data.people || [];
-      const filter = action === 'find' ? name.toLowerCase() : '';
-      const present = new Set(rows.map(p => p.name));
-      for (const other of new Set([...bookmarks, ...nearby()])) {
-        if (present.has(other) || !other.toLowerCase().includes(filter)) continue;
-        rows.push({ name:other, state:bookmarks.has(other) ? 'temporary' : 'new' });
+      if (action !== 'find') {
+        const present = new Set(rows.map(p => p.name));
+        for (const other of new Set(nearby())) {
+          if (saved(other) && other !== account.name && !present.has(other)) rows.push({ name:other, state:'new' });
+        }
+        if (input.value === query) input.value = '';
       }
-      msg.textContent = rows.length ? '' : data.error || (filter ? 'No players found.' : 'Nobody else is here yet.');
-      if (data.error && action !== 'find') msg.textContent = data.error;
-      if (action !== 'find') input.value = '';
+      msg.textContent = action === 'add' ? 'Request sent.' : action === 'accept' ? 'Friend added.' :
+        action === 'remove' ? 'List updated.' : rows.length ? '' : 'Your list is empty. Search for a friend above.';
       show(rows);
     } catch { msg.textContent = 'Could not load friends. Refresh to try again.'; }
-    finally { pending = false; }
+    finally { pending = false; submit.disabled = false; }
   }
   run('list');
 }

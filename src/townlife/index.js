@@ -80,6 +80,7 @@ export function ahead(yaw, ranged = false) {
 /** One hit of a move with a shape: inside(x, z, pad) is combat.js's own test. */
 export function swing(act, hit, element, y, inside) {
   if (G.mode !== 'play' || !(hit.mult > 0)) return;
+  G.sys.wildlife?.pets.hitPet(y,inside);
   for (const n of G.npcs) if (open(n) && Math.abs(n.y - y) < 3.5 && inside(n.x, n.z, BODY)) blow(n, act.heroId, act.kind, hit.mult, undefined, element, G.player.pos.x, G.player.pos.z);
 }
 /** A shot of mine moved from (x, y, z) by (sx, sy, sz). Returns how far along (0..1) it met somebody before `before`, or -1. */
@@ -92,6 +93,11 @@ export function shot(pr, x, y, z, sx, sy, sz, before) {
     if (t >= bt || Math.hypot(x + sx * t - n.x, z + sz * t - n.z) > r || cy < n.y - pr.radius - 0.2 || cy > top(n) + pr.radius) continue;
     bt = t; best = n;
   }
+  if (!best && !(pr.aoe>0) && G.sys.wildlife?.pets.hitPet(y,(px,pz,pad)=>{
+    const t=l2>0 ? Math.max(0,Math.min(1,((px-x)*sx+(pz-z)*sz)/l2)) : 1;
+    if (t>=bt || Math.hypot(x+sx*t-px,z+sz*t-pz)>pad+pr.radius) return false;
+    bt=t; return true;
+  },true)) return bt;
   if (!best) return -1;
   if (!(pr.aoe > 0)) blow(best, pr.heroId, pr.kind, pr._mult, pr._amount, pr.element, x, z);      // a bursting shot hurts through area() alone
   return bt;

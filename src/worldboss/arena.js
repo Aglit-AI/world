@@ -206,6 +206,7 @@ export function arenaBoss(spec) {
     if (m.lands) lands = m.lands(B, own); else if (next !== undefined && [].concat(m.shape(B, B.hit)).some((s) => within(s, own.x, own.z, 1))) lands = next;
     if (lands >= 0 && B.t <= lands + 0.02 && !(m.final && lands - B.t > 1.5)) { e._atk = { kind: m.kind, windup: lands, active: 0.2, lands, reach: 99, radius: 99, arc: 9 }; e._atkI = B.seq * 8 + B.hit; e.state = 'windup'; e.stateT = B.t; } else e._atk = null;
     if (next !== undefined && B.t >= next) {
+      G.player.climb?.strike?.(e);
       const i = B.hit++, shapes = [].concat(m.shape(B, i));
       if (m.strike) m.strike(B, i, api);
       blow(shapes);

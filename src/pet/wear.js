@@ -177,10 +177,6 @@ export function wearShape(hat, neck) {
   const geo = mergeGeometries(g); if (made.size > 40) { const [k, old] = made.entries().next().value; made.delete(k); old.geo.dispose(); }      // a slime still wearing it simply uploads it again
   made.set(key, { geo }); return geo;
 }
-const CURL = { none: 1, wreath: 1, kite: 1 }, WIDE = { straw: 1, wanderer: 1 }, OPEN = { ...CURL, lamp: 1, snail: 1, pot: 1 };
-/** Does the curled tip of the body stay free under this hat? */
-export const keepsCurl = (hat) => !!CURL[hat];
-/** Where the loose droplet hangs. */
-export const dropPlace = (hat) => (CURL[hat] ? [-0.45, 0.76, 0] : WIDE[hat] ? [-0.72, 0.44, -0.05] : [-0.6, 0.48, -0.05]);
-/** Is the wet highlight on the forehead still in the open? */
+const OPEN = { none: 1, wreath: 1, kite: 1, lamp: 1, snail: 1, pot: 1 };
+/** Is the painted shine still in the open? */
 export const showsShine = (hat) => !!OPEN[hat];

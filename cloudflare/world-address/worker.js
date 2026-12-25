@@ -1,5 +1,6 @@
-// world.aglit.ai is the game's public address. This Worker passes every request through to the hosted game and
-// hands the answer back, so visitors only ever see world.aglit.ai. It keeps nothing and logs nothing.
+import { forecast } from '../../server/weather.mjs';
+// world.aglit.ai is the game's public address. This Worker passes gameplay requests through to the hosted game and
+// hands the answer back, so visitors only ever see world.aglit.ai. Only public weather responses use the shared cache.
 // GAME_ORIGIN is a secret of this Worker: the one exact https origin of the game. It is not written in the repository
 // and must never reach a visitor: not in a redirect, a header or an error text.
 const exact = (value) => {
@@ -12,12 +13,42 @@ const exact = (value) => {
 const plain = { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 const away = () => new Response('The game is not available right now.\n', { status: 503, headers: plain });
 
+// Only the public game's guest save and login belong here. Preserve duplicate
+// login cookies so the server can reject ambiguous sessions.
+const worldCookie = pair => /^__Host-aglitica(?:-login)?=/.test(pair);
+const forwarded = [
+  'Accept', 'Accept-Encoding', 'Accept-Language', 'Content-Type', 'Content-Encoding',
+  'Cache-Control', 'If-None-Match', 'If-Modified-Since', 'Range', 'If-Range',
+  'Origin', 'Referer', 'Sec-Fetch-Site', 'Sec-Fetch-Dest', 'Sec-Fetch-Mode', 'X-Journey-Owner',
+  'Upgrade', 'Sec-WebSocket-Key', 'Sec-WebSocket-Version', 'Sec-WebSocket-Extensions', 'Sec-WebSocket-Protocol',
+];
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const game = exact(env.GAME_ORIGIN);
     if (!game) return away();
     const url = new URL(request.url), here = url.origin;
-    const headers = new Headers(request.headers);
+    // Public forecasts only. Auth, saves, WebSockets and private data
+    // never enter the shared cache. The game host stays offline.
+    if (url.pathname === '/weather') {
+      if (request.method !== 'GET' || request.headers.get('Sec-Fetch-Site') === 'cross-site') return new Response(null,{status:403});
+      const key = new Request(url.href);
+      const hit = await caches.default.match(key).catch(()=>null);
+      if (hit) return hit;
+      const [status,data={}] = await forecast(url.pathname+url.search);
+      const response = Response.json(data,{status,headers:{'Cache-Control':status===200?'public, max-age='+data.ttl:'no-store',
+        'X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'}});
+      if(status===200 && data.ttl>0)ctx.waitUntil(caches.default.put(key,response.clone()).catch(()=>{}));
+      return response;
+    }
+    // Start empty so bearer tokens and private Console headers stay at the edge.
+    const headers = new Headers();
+    for (const name of forwarded) {
+      const value = request.headers.get(name);
+      if (value !== null) headers.set(name, value);
+    }
+    const cookies = (request.headers.get('Cookie') || '').split(';').map(pair => pair.trim()).filter(worldCookie);
+    if (cookies.length) headers.set('Cookie', cookies.join('; '));
     // The game accepts its own origin only. A page of ours becomes the game's own page; any other site stays a stranger.
     const from = headers.get('Origin');
     if (from !== null) headers.set('Origin', from === here ? game : 'null');
@@ -33,13 +64,23 @@ export default {
         body: request.method === 'GET' || request.method === 'HEAD' ? undefined : request.body,
       });
     } catch { return away(); }
-    if (answer.status === 101) return answer;                       // a live connection: handed over as it is
+    // Keep live upgrades intact unless the handshake needs cookie filtering.
+    if (answer.status === 101 && !answer.headers.has('Set-Cookie')) return answer;
     const out = new Headers(answer.headers);
+    if (out.has('Set-Cookie')) {
+      // Read each field separately, since Expires dates can contain commas.
+      const fields = out.getSetCookie ? out.getSetCookie() : out.getAll('Set-Cookie');
+      out.delete('Set-Cookie');
+      for (const field of fields) {
+        if (worldCookie(field) && !/;\s*domain\s*=/i.test(field)) out.append('Set-Cookie', field);
+      }
+    }
     for (const name of ['Location', 'Content-Location', 'Refresh', 'Link']) {
       const v = out.get(name);
       if (v !== null && v.includes(game)) out.set(name, v.split(game).join(here));
     }
     for (const [name, v] of [...out]) if (v.includes(new URL(game).hostname)) out.delete(name);   // never a header that names the game's host
+    if (answer.status === 101) return new Response(null, { status: 101, headers: out, webSocket: answer.webSocket });
     return new Response(answer.body, { status: answer.status, statusText: answer.statusText, headers: out });
   },
 };

@@ -1,6 +1,7 @@
 // Aglitica server: raise.mjs
 // Walls, floors, ramps and roofs in a room (src/raise/RAISE.md): one referee for each room decides everything. In a player village only
 // who may build there may change them, and there they are kept with the village (village.mjs) and are the same in every shared world.
+import { canBuild, canDestroy } from './edits.mjs';
 import { heightAt } from '../src/core.js';
 import { isRanged } from '../src/arms.js';
 import { atLot, centre, rowOf, safeRow } from '../src/raise/rules.js';
@@ -10,7 +11,7 @@ import { RAISED, mayBuildIn, villageAt, villageRaised } from './village.mjs';
 
 const WRITE = 4000;
 /** The village a piece stands in, or null. Only shared worlds have villages. */
-const villageOf = (room, hub, q) => { if (!room.world) return null; const [x, , z] = centre(q); return villageAt(hub, x, z); };
+const villageOf = (room, hub, q) => { if (!room.world) return null; const [x, , z] = centre(q); return villageAt(hub, x, z, room); };
 const inVillage = (room, hub, v) => [...room.raise.grid.all.values()].filter((q) => villageOf(room, hub, q) === v);
 
 function refOf(room, hub) {
@@ -19,29 +20,31 @@ function refOf(room, hub) {
     ground: heightAt,
     land(p, q) {
       const [x, , z] = centre(q); if (atLot(x, z, 3)) return 'home'; const v = villageOf(room, hub, q); if (!v) return '';
-      if (!mayBuildIn(hub, v, p)) return 'village'; const d = Math.hypot(x - v.x, z - v.z);
+      if (!mayBuildIn(hub, v, p, room)) return 'village'; const d = Math.hypot(x - v.x, z - v.z);
       if (d < 5 || Math.abs(d - VIL.WALL) < 3 || v.b.some((b) => Math.hypot(b.x - x, b.z - z) < PROJECTS[b.k].r + 2)) return 'kept'; return '';
     },
     keeps: (q) => villageOf(room, hub, q) !== null,
     changed(q) { const v = villageOf(room, hub, q); if (v) (r.dirty ||= new Map()).set(v.id, v); },
   });
+  // Shared placement and removal still pass the ordinary distance, material
+  // and collision checks. A refund always goes only to the original builder.
+  if (room.world) r.owns = p => canBuild(room,p);
   r.players = () => room.present(); r.hub = hub; r.loaded = new Set(); return (room.raise = r);
 }
 /** The pieces of a village come into this world when somebody is there. */
 function load(room, r, now) {
   if (!room.world) return;
   for (const p of room.present()) {
-    const v = villageAt(r.hub, p.x, p.z); if (!v || r.loaded.has(v.id)) continue; r.loaded.add(v.id);
+    const v = villageAt(r.hub, p.x, p.z, room); if (!v || r.loaded.has(v.id)) continue; r.loaded.add(v.id);
     const l = r.restore(villageRaised(r.hub, v).map((q) => safeRow(q, now)).filter(Boolean)); if (l.length) room.cast({ t: 'rs', a: 'is', l: l.map((q) => rowOf(q, now)) });
   }
 }
-/** Write changed villages down and show them in the other shared worlds. */
+/** Save construction in this channel only. */
 function keep(room, r, now, all) {
   if (!r.dirty || !r.dirty.size || (!all && now - (r.keptAt || 0) < WRITE)) return; r.keptAt = now;
   for (const [id, v] of r.dirty) {
     const rows = inVillage(room, r.hub, v).slice(0, RAISED).map((q) => { const o = rowOf(q, now); o[7] = -1; return o; });
-    if (!villageRaised(r.hub, v, rows)) continue;
-    for (const o of r.hub.rooms.values()) if (o !== room && o.raise && o.raise.loaded.has(id)) { const R = o.raise, old = inVillage(o, r.hub, v); for (const q of old) { R.grid.remove(q.id); R.mine(q.o, -1); } if (old.length) o.cast({ t: 'rs', a: 'gone', l: old.map((q) => [q.id, 0]), why: 'swap', p: -1 }); R.loaded.delete(id); }
+    if (!villageRaised(r.hub, v, rows, room)) continue;
   }
   r.dirty.clear();
 }
@@ -50,6 +53,6 @@ export const raiseWelcome = (room, p, now) => { if (p.link) refOf(room, p.link.h
 export function raiseUnseat(room, p, now) { const r = room.raise; if (!r) return; r.leave(p.slot); if (!room.players.some(Boolean)) keep(room, r, now, true); }
 export function raiseTick(room, now) { const r = room.raise; if (!r) return; if (now - (r.lookAt || 0) > 1000) { r.lookAt = now; load(room, r, now); } r.tick(now); keep(room, r, now, false); }
 /** A move the fight has accepted (rooms.mjs SAY.act) may meet a piece. */
-export function raiseAct(room, p, k, h, m, now) { const r = room.raise; if (r && r.size) r.strike(p, k, m.y, isRanged(p.prof.heroes[h] && p.prof.heroes[h].type), now); }
+export function raiseAct(room, p, k, h, m, now) { const r = room.raise; if (r && r.size && canDestroy(room,p)) r.strike(p, k, m.y, isRanged(p.prof.heroes[h] && p.prof.heroes[h].type), now); }
 /** A monster begins an attack that the room has accepted (rooms.mjs relayFoe): pieces in its way take it. */
 export function raiseFoe(room, e, a, m, now) { const r = room.raise; if (r && r.size && a) r.foe(e.x, e.z, m.y, Math.hypot(m.x - e.x, m.z - e.z), a, e.def.boss ? 4 : e.def.elite ? 2 : 1, now); }

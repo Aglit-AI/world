@@ -1,6 +1,4 @@
-// Fishing (FISHING team, TEAMS.md): face water, press F to cast. When the float goes under,
-// strike (attack or F). Then the fight is a rhythm: hold to reel while the fish rests, let go
-// while it pulls, or the line snaps. Let it run too far and it is gone.
+// Face water and cast with F. One tap when the float dips brings the fish in.
 // The catch goes to the bag and the fish journal (J). Each player fishes alone; nothing is shared.
 import * as THREE from 'three';
 import { G, on, emit, C, heightAt, biomeAt, patchAt, grant } from '../core.js';
@@ -10,12 +8,13 @@ import { makeSet, rodPose, showPose, LOOK, hold, letGo, elsewhere, handFish } fr
 import * as friends from './friends.js';
 import * as share from '../wardrobe/share.js';
 
-const CAST = 7, BITE_WIN = 1.0;
+const CAST = 7, BITE_WIN = 5, REEL_TIME = .48;
+const NORMAL_CASTS = [CAST, CAST - 2, CAST + 2, CAST - 3.5];
+const RIVER_CASTS = [...NORMAL_CASTS, 6, 8, 4, 3, 2.5, 2, 1.5, 5.5, 6.5, 7.5, 8.5, 9.5, 10, 12, 14, 16];
 let scene = null, post = null, playing = false;
 let set = null, bob = null;
-let hud = null, hudName, hudBar, hudFill, hudHint, hudDist, book = null;
-const S = { on: false, phase: '', t: 0, wait: 0, nib: 0, x: 0, y: 0, z: 0, water: '', fish: null, dist: 0, start: 0, tension: 0,
-  pull: '', pullT: 0, fromX: 0, fromY: 0, fromZ: 0, size: 0, fHeld: false, atkWas: false };
+let hud = null, hudName, hudHint, book = null;
+const S = { on: false, phase: '', t: 0, wait: 0, nib: 0, x: 0, y: 0, z: 0, water: '', fish: null, fromX: 0, fromY: 0, fromZ: 0, size: 0, fHeld: false, atkWas: false };
 const sound = (name, x, z, vol = 0.5) => { const a = G.sys.audio; if (a && a.play) a.play(name, { x, z, vol }); };
 const toast = (text, icon) => emit('toast', { text, kind: 'info', icon });
 const _fx = { x: 0, y: 0, z: 0, count: 8, color: '#e8f6ff', scale: 1 };
@@ -25,6 +24,7 @@ const log = () => { const w = G.world; if (!w) return {}; if (!w.fishing || type
 // ---------------------------------------------------------------- where the water is
 /** Water surface height at (x,z), or null on dry land. Sea and lake water sits at sea level; shaped ponds at their own level. */
 function waterAt(x, z) {
+  if (G.sys.real) return G.sys.real.fishingWater(x, z);
   const h = heightAt(x, z);
   if (h < C.SEA_LEVEL - 0.25) return { y: C.SEA_LEVEL, depth: C.SEA_LEVEL - h };
   const sp = patchAt(x, z); if (sp !== null) { const d = sp.waterAt(x, z); if (d > 0.2) return { y: h + d, depth: d }; }
@@ -32,6 +32,7 @@ function waterAt(x, z) {
 }
 /** What kind of water: decides which fish live there (fish.js). */
 function waterKind(x, z, depth) {
+  if (G.sys.real) return G.sys.real.fishingWater(x, z)?.kind || 'stream';
   if (Math.hypot(x + 165, z - 205) < 70) return 'lake';            // Mirror Lake
   if (depth > 4) return 'sea';
   const b = biomeAt(x, z);
@@ -42,8 +43,10 @@ const _spot = { x: 0, y: 0, z: 0, depth: 0 };
 function castSpot() {
   const P = G.player, s = Math.sin(P.yaw), c = Math.cos(P.yaw);
   if (P.state === 'swim' || P.state === 'climb' || P.state === 'glide' || P.state === 'dead') return null;
-  if (waterAt(P.pos.x, P.pos.z) && waterAt(P.pos.x, P.pos.z).depth > 0.9) return null;   // standing in deep water
-  for (const d of [CAST, CAST - 2, CAST + 2, CAST - 3.5]) {
+  const under = waterAt(P.pos.x, P.pos.z);
+  if (under && under.depth > 0.9 && P.pos.y <= under.y + .15) return null;
+  // A narrow creek can fall entirely between the usual four cast distances.
+  for (const d of G.sys.real ? RIVER_CASTS : NORMAL_CASTS) {
     const x = P.pos.x + s * d, z = P.pos.z + c * d, w = waterAt(x, z);
     if (w && w.depth > 0.5) { _spot.x = x; _spot.z = z; _spot.y = w.y; _spot.depth = w.depth; return _spot; }
   }
@@ -55,13 +58,13 @@ function makeGear() { set = makeSet(scene); bob = set.bob; }
 const _tip = new THREE.Vector3();
 const THROW = 0.56;
 function placeRod() {
-  const bend = S.phase === 'fight' ? (S.pull === 'pull' ? 0.55 : 0.25) + Math.sin(S.t * 30) * (S.pull === 'pull' ? 0.04 : 0) : S.phase === 'cast' ? 0.2 + Math.max(0, 0.5 - S.t) * 2 : 0.55;
+  const bend = S.phase === 'reel' ? 0.3 + 0.22 * Math.sin(Math.PI * S.t / REEL_TIME) : S.phase === 'cast' ? 0.2 + Math.max(0, 0.5 - S.t) * 2 : 0.55;
   _tip.copy(set.rod(G.player.pos, G.player.yaw, bend, G.player.hum));
 }
-const placeLine = () => set.line(S.phase === 'fight' ? 0.05 + (1 - S.tension) * 0.25 : S.phase === 'cast' ? 0.1 : 0.6);
+const placeLine = () => set.line(S.phase === 'reel' ? 0.08 : S.phase === 'cast' ? 0.1 : 0.6);
 /** Tell the others where the float is, or what came out of the water (wardrobe/share.js). */
 function tell() {
-  const n = S.on ? { cast: 1, wait: 1, bite: 2, fight: 3 }[S.phase] : held ? 4 : 0, r = (v) => Math.round(v * 5) / 5, P = G.player.pos;
+  const n = S.on ? { cast: 1, wait: 1, bite: 2, reel: 3 }[S.phase] : held ? 4 : 0, r = (v) => Math.round(v * 5) / 5, P = G.player.pos;
   if (!n) share.put('f', 0); else if (n === 4) share.put('f', [4, r(P.x), r(P.y), r(P.z), held.id]);
   else share.put('f', n === 3 ? [3, r(bob.position.x), r(bob.position.y), r(bob.position.z), ''] : [n, r(S.x), Math.round(S.y * 100) / 100, r(S.z), '']);
 }
@@ -80,10 +83,10 @@ function showGear(want) {
 }
 /** Hands on the rod for what is going on; the plain pose where the body cannot. */
 function grip() {
-  const h = S.hum; if (!h) return; const real = hold(h, S.phase === 'cast' ? 'cast' : S.phase === 'fight' ? 'reel' : 'fish', { rate: S.phase === 'fight' && !S.reeling ? 0.3 : 1, quiet: S.phase !== 'fight' });
+  const h = S.hum; if (!h) return; const real = hold(h, S.phase === 'cast' ? 'cast' : S.phase === 'reel' ? 'reel' : 'fish', { quiet: S.phase !== 'reel' });
   if (real) { if (h.heldArms === rodArms) delete h.heldArms; } else if (!h.heldArms) h.heldArms = rodArms;
 }
-function rodArms(p) { rodPose(p, S.phase === 'fight' && S.pull !== 'pull' && S.reeling ? Math.sin(S.t * 16) * 0.12 : 0); }
+function rodArms(p) { rodPose(p, S.phase === 'reel' ? Math.sin(S.t * 16) * 0.12 : 0); }
 
 // ---------------------------------------------------------------- the screen
 function makeHud() {
@@ -91,11 +94,7 @@ function makeHud() {
   css.textContent = `
 #fishHud{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);width:min(340px,80vw);box-sizing:border-box;padding:10px 18px;background:rgba(15,13,26,.78);border-top:2px solid #ffc83a;pointer-events:none;z-index:30;color:#f4efe4;text-shadow:0 1px 3px #000c;font-family:var(--f-body);text-align:center;display:none}
 #fishHud .fn{font-family:var(--f-display);font-size:20px;letter-spacing:.02em}
-#fishHud .fb{height:4px;background:#0007;margin:8px 0 6px;position:relative}
-#fishHud .ff{position:absolute;left:0;top:0;bottom:0;width:0;background:#e9e2cf}
-#fishHud .fb.hot .ff{background:#e0563c}
 #fishHud .fh{font-size:15px;opacity:.92}
-#fishHud .fd{font-size:13px;opacity:.7}
 #fishHud.bite .fn{color:#ffd77a;font-size:28px}
 #fishBook{position:fixed;inset:7vh 0 auto 0;margin:0 auto;box-sizing:border-box;width:min(720px,94vw);max-height:84vh;overflow:auto;background:rgba(15,13,26,.95);border-top:2px solid #ffc83a;z-index:60;color:#f1e9d8;font-family:var(--f-body);padding:20px 24px;display:none}
 #fishBook h2{font-family:var(--f-display);font-weight:600;margin:0 0 4px;font-size:24px;color:#ffe2a0}
@@ -110,19 +109,20 @@ function makeHud() {
 #fishBook .fj-x:focus-visible{outline:2px solid #ffc83a}`;
   document.head.appendChild(css);
   hud = document.createElement('div'); hud.id = 'fishHud';
-  hud.innerHTML = '<div class="fn"></div><div class="fb"><div class="ff"></div></div><div class="fh"></div><div class="fd"></div>';
+  hud.innerHTML = '<div class="fn"></div><div class="fh"></div>';
   document.body.appendChild(hud);
-  [hudName, hudBar, hudHint, hudDist] = [hud.children[0], hud.children[1], hud.children[2], hud.children[3]]; hudFill = hudBar.firstChild;
+  [hudName, hudHint] = hud.children;
   book = document.createElement('div'); book.id = 'fishBook'; document.body.appendChild(book);
   book.addEventListener('click', (e) => { if (e.target.classList.contains('fj-x')) openBook(false); });
 }
-const keyName = () => { const d = G.intent && G.intent.device; return d === 'touch' ? 'the attack button' : d === 'gamepad' ? 'X' : 'the mouse or F'; };
-function hudShow(name, hint, bar, dist) {
+function reelHint() {
+  return G.intent.device === 'touch' ? 'Tap Reel in' : G.intent.device === 'gamepad' ? 'Press A to reel in' : 'Press Space to reel in';
+}
+function hudShow(name, hint) {
   if (!hud) return;
   hud.style.display = 'block';
-  hudName.textContent = name; hudHint.textContent = hint; hudDist.textContent = dist || '';
-  hudBar.style.display = bar === null ? 'none' : 'block';
-  if (bar !== null) { hudFill.style.width = Math.round(Math.min(1, bar) * 100) + '%'; hudBar.classList.toggle('hot', bar > 0.72); }
+  if (hudName.textContent !== name) hudName.textContent = name;
+  if (hudHint.textContent !== hint) hudHint.textContent = hint;
 }
 const hudHide = () => { if (hud) { hud.style.display = 'none'; hud.classList.remove('bite'); } };
 
@@ -135,7 +135,7 @@ function hint(f) {
 function renderBook() {
   const L = log(), got = FISH.filter((f) => L[f.id]).length;
   const pic = (f) => { const c = L[f.id] ? LOOK[f.id] || LOOK.fish_combray : ['#3a3550', '#3a3550', '#3a3550'], w = Math.min(17, 11 * Math.sqrt((LOOK[f.id] || [0, 0, 0, 1])[3]) + 4), h = 90 / w; return `<svg viewBox="0 0 52 30" aria-hidden="true"><path d="M${28 - w} 15l-9-8 3 8-3 8z" fill="${c[2]}"/><path d="M28 ${15 - h}l-7-4-3 6z" fill="${c[2]}"/><ellipse cx="28" cy="15" rx="${w}" ry="${h}" fill="${c[0]}"/><path d="M${28 - w} 15a${w} ${h} 0 0 0 ${2 * w} 0q-${w} ${h * 0.7}-${2 * w} 0z" fill="${c[1]}"/>${L[f.id] ? `<circle cx="${28 + w * 0.62}" cy="13" r="1.7" fill="#241f3d"/>` : ''}</svg>`; };
-  let html = `<button class="fj-x">Close · Esc</button><h2>Fish journal</h2><div class="fj-sub">${got} of ${FISH.length} caught. Stand at any water, face it and press F to cast.</div><div class="fj-all">`;
+  let html = `<button class="fj-x">Close · Esc</button><h2>Fish journal</h2><div class="fj-sub">${got} of ${FISH.length} caught. Stand at any water, face it and press F to cast. When a fish bites, press Space once.</div><div class="fj-all">`;
   for (const f of [...FISH].sort((a, b) => !!L[b.id] - !!L[a.id])) {
     const e = L[f.id];
     html += e ? `<div class="fj">${pic(f)}<div><b>${f.name}</b><small>${e.n} caught · biggest ${e.best} cm</small><small>${f.note}</small></div></div>`
@@ -157,7 +157,7 @@ function start() {
   if (G.sys.craft && !G.sys.craft.canFish()) return false;      // a rod is made, wears and breaks (src/craft/)
   const P = G.player;
   S.on = true; S.phase = 'cast'; S.t = 0; S.x = sp.x; S.y = sp.y; S.z = sp.z; S.water = waterKind(sp.x, sp.z, sp.depth);
-  S.fish = null; S.tension = 0; S.reeling = false; S.atkWas = true;
+  S.fish = null; S.atkWas = true;
   showGear(true); placeRod(); S.fromX = _tip.x; S.fromY = _tip.y; S.fromZ = _tip.z;
   bob.position.set(_tip.x, _tip.y, _tip.z);
   post.enabled = false;
@@ -169,20 +169,20 @@ function stop(text) {
   S.on = false; S.phase = ''; showGear(false); hudHide(); if (post) post.enabled = false;
   if (text) toast(text, 'fish');
 }
-function newWait() { S.phase = 'wait'; S.t = 0; S.wait = 2.5 + Math.random() * 5.5; S.nib = 0.8 + Math.random() * 1.5; }
+function newWait() { S.phase = 'wait'; S.t = 0; S.wait = 1.5 + Math.random() * 2.5; S.nib = 0.8 + Math.random() * 1.5; }
 function bite() {
   S.fish = pickFish(S.water, (G.time && G.time.hours) || 12, (G.env && G.env.weather) || 'clear');
   if (!S.fish) { stop('Nothing lives in this water.'); return; }
-  S.phase = 'bite'; S.t = 0;
+  S.phase = 'bite'; S.t = 0; post.prompt = 'Reel in';
+  hudShow('A bite!', reelHint());
   puff('splash', S.x, S.y, S.z, 10, 0.8); sound('splash', S.x, S.z, 0.5);
   if (hud) hud.classList.add('bite');
 }
 function hook() {
   const f = S.fish;
-  S.phase = 'fight'; S.t = 0; S.start = S.dist = 7 + f.pull * 2.2; S.tension = 0.15;
+  S.phase = 'reel'; S.t = 0; post.enabled = false;
   S.size = Math.round(f.size[0] + (f.size[1] - f.size[0]) * Math.pow(Math.random(), 1.6));
-  S.pull = 'rest'; S.pullT = 0.6 + Math.random() * 0.8;
-  if (hud) hud.classList.remove('bite');
+  hudHide();
   sound('strike', S.x, S.z, 0.3);
 }
 function caught() {
@@ -205,13 +205,16 @@ function step(dt) {
   S.t += dt;
   const down = !!(it.attackHeld || S.fHeld), press = !!(it.attack || it.interact) || (down && !S.atkWas);
   S.atkWas = down;
-  if (P.state === 'swim' || P.state === 'dead' || G.mode !== 'play') { stop(S.phase === 'fight' ? 'The fish got away.' : null); return; }
-  if (it.jump || it.cancel || it.drop || ((Math.abs(it.moveX || 0) + Math.abs(it.moveZ || 0)) > 0.5 && S.phase !== 'fight')) { stop(S.phase === 'fight' ? 'You let it go.' : null); return; }
+  if (P.state === 'swim' || P.state === 'dead' || G.mode !== 'play') { stop(S.phase === 'reel' ? 'The fish got away.' : null); return; }
+  // Consume the jump edge only with a line out. An early tap never jumps or loses the cast.
+  const reel = it.jump || press, pullBack = it.interact;
+  it.jump = it.jumpHeld = false;
+  if (it.cancel || it.drop || ((Math.abs(it.moveX || 0) + Math.abs(it.moveZ || 0)) > 0.5 && S.phase !== 'reel')) { stop(S.phase === 'reel' ? 'You let it go.' : null); return; }
   it.moveX = 0; it.moveZ = 0; it.attack = false; it.attackHeld = false; it.attackReleased = false; it.attackHeldT = 0;
   it.skill = false; it.ult = false; it.dash = false; it.interact = false; it.confirm = false; it.jump = false;
   // with a line out, F is for the line and nothing else that happens to be near
-  post.enabled = true; post.x = P.pos.x; post.y = P.pos.y; post.z = P.pos.z; post.label = ''; post.prompt = S.phase === 'fight' ? 'Reel in' : S.phase === 'bite' ? 'Strike' : 'Pull in the line';
-  if (elsewhere(S.hum)) { stop(S.phase === 'fight' ? 'You let it go.' : null); return; }         // a wave or a dance: the rod goes away
+  post.enabled = S.phase !== 'reel'; post.x = P.pos.x; post.y = P.pos.y; post.z = P.pos.z; post.label = ''; post.prompt = S.phase === 'bite' ? 'Reel in' : 'Pull in the line';
+  if (elsewhere(S.hum)) { stop(S.phase === 'reel' ? 'You let it go.' : null); return; }         // a wave or a dance: the rod goes away
   grip(); placeRod();
   if (S.phase === 'cast') {
     const k = Math.min(1, Math.max(0, S.t - THROW) / 0.6);                                        // the float leaves when the rod comes forward
@@ -224,45 +227,22 @@ function step(dt) {
     if (S.t > S.nib && S.t < S.nib + 0.25) dip = Math.sin((S.t - S.nib) / 0.25 * Math.PI) * 0.06;   // a nibble, not a bite
     else if (S.t > S.nib + 0.25) S.nib = S.t + 0.9 + Math.random() * 2;
     bob.position.set(S.x, S.y + Math.sin(S.t * 2.2) * 0.02 - dip, S.z);
-    hudShow('', 'Wait for the float to go under.', null, G.intent.device === 'keyboard' || !G.intent.device ? 'J opens your fish journal' : '');
-    if (press) { stop('Too soon. Nothing was biting yet.'); return; }
+    hudShow('Waiting for a bite…', reelHint() + ' when the float dips.');
     if (S.t >= S.wait) bite();
+    else if (pullBack) { stop(null); return; }
   } else if (S.phase === 'bite') {
     bob.position.set(S.x + Math.sin(S.t * 40) * 0.03, S.y - 0.14, S.z);
-    hudShow('Now!', `Strike with ${keyName()}.`, null, '');
-    if (press) hook();
+    hudShow('A bite!', reelHint());
+    if (reel) hook();
     else if (S.t > BITE_WIN) { stop('It took the bait and swam off.'); return; }
-  } else if (S.phase === 'fight') fight(dt, down);
+  } else if (S.phase === 'reel') {
+    // Sweep the float back to the rod tip, including when standing on a high bridge.
+    const t = Math.min(1, S.t / REEL_TIME);
+    bob.position.set(S.x, S.y, S.z).lerp(_tip, t);
+    bob.position.y += Math.sin(t * Math.PI) * 0.65;
+    if (t === 1) { caught(); return; }
+  }
   placeLine();
-}
-function fight(dt, down) {
-  const f = S.fish, p = f.pull;
-  S.pullT -= dt;
-  if (S.pullT <= 0) {
-    if (S.pull === 'rest') { S.pull = 'warn'; S.pullT = 0.4; }
-    else if (S.pull === 'warn') { S.pull = 'pull'; S.pullT = 0.6 + Math.random() * (0.5 + p * 0.25); puff('splash', bob.position.x, S.y, bob.position.z, 6, 0.6); sound('splash', bob.position.x, bob.position.z, 0.3); }
-    else { S.pull = 'rest'; S.pullT = Math.max(0.6, 1.5 + Math.random() * 1.1 - p * 0.15); }
-  }
-  S.reeling = down;
-  if (down) {
-    S.dist -= (3.4 - p * 0.2) * dt;
-    S.tension += (S.pull === 'pull' ? 1.0 + p * 0.28 : S.pull === 'warn' ? 0.35 : 0.1) * dt;
-  } else {
-    S.tension -= 0.85 * dt;
-    S.dist += (S.pull === 'pull' ? 1.1 + p * 0.35 : 0.2) * dt;
-  }
-  S.tension = Math.max(0, S.tension);
-  if (S.tension >= 1) { sound('shield:break', bob.position.x, bob.position.z, 0.3); stop('Snap. The line broke. Let go when it pulls.'); return; }
-  if (S.dist > S.start + 5) { stop('It swam away. Reel in while it rests.'); return; }
-  if (S.dist <= 0.6) { caught(); return; }
-  // the float follows the fish in towards the hero
-  const P = G.player, k = Math.max(0, S.dist) / S.start, sx = P.pos.x + (S.x - P.pos.x) * Math.min(1.4, k), sz = P.pos.z + (S.z - P.pos.z) * Math.min(1.4, k);
-  const side = S.pull === 'pull' ? Math.sin(S.t * 3) * 0.8 : Math.sin(S.t * 1.3) * 0.25, s = Math.sin(P.yaw), c = Math.cos(P.yaw);
-  const wx = sx + c * side, wz = sz - s * side, w = waterAt(wx, wz);
-  bob.position.set(wx, (w ? w.y : S.y) - (S.pull === 'pull' ? 0.12 : 0.04), wz);
-  const L = log(), name = L[f.id] ? f.name : 'Something on the line';
-  const hint = S.pull === 'pull' ? 'It pulls. Let go!' : S.pull === 'warn' ? 'It is about to pull…' : `Hold ${keyName()} to reel in.`;
-  hudShow(name, hint, S.tension, `${Math.max(0, S.dist).toFixed(1)} m`);
 }
 
 // ---------------------------------------------------------------- the frame (main.js calls this after carry input)
@@ -285,7 +265,7 @@ export function input(dt) {
 }
 
 /** For checks from the console. */
-export function debug() { return { on: S.on, phase: S.phase, held: held && held.id, water: S.water, fish: S.fish && S.fish.id, dist: +S.dist.toFixed(2), tension: +S.tension.toFixed(2), pull: S.pull, caught: Object.keys(log()).length }; }
+export function debug() { return { on: S.on, phase: S.phase, held: held && held.id, water: S.water, fish: S.fish && S.fish.id, caught: Object.keys(log()).length }; }
 export { FISH, FISH_BY_ID };
 
 function onKey(e) {
@@ -306,6 +286,6 @@ export function init(ctx) {
   on('game:start', () => { playing = true; stop(null); });
   on('mode:changed', ({ mode }) => { if (mode === 'title' || mode === 'boot') { playing = false; stop(null); openBook(false); } });
   on('player:teleport', () => { stop(null); dropCatch(); });
-  on('hit', (ev) => { if (S.on && ev && ev.target === 'hero' && ev.amount > 0) stop(S.phase === 'fight' ? 'The fish got away.' : null); });
+  on('hit', (ev) => { if (S.on && ev && ev.target === 'hero' && ev.amount > 0) stop(S.phase === 'reel' ? 'The fish got away.' : null); });
   if (G.mode === 'play' || G.mode === 'dialogue') playing = true;
 }

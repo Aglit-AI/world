@@ -101,6 +101,9 @@ export function open(dir, opts = {}) {
   const db = new DatabaseSync(path.join(root, 'journeys.sqlite'));
   db.exec('PRAGMA auto_vacuum = INCREMENTAL; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA trusted_schema = OFF; PRAGMA journal_size_limit = 16777216;');
   db.exec(`
+    CREATE TABLE IF NOT EXISTS guest_names (device TEXT PRIMARY KEY, main TEXT NOT NULL,
+      folded TEXT NOT NULL UNIQUE, requested TEXT NOT NULL, expires INTEGER NOT NULL) STRICT;
+    CREATE INDEX IF NOT EXISTS guest_expiry ON guest_names(expires);
     CREATE TABLE IF NOT EXISTS player_names (player TEXT PRIMARY KEY, main TEXT NOT NULL,
       folded TEXT NOT NULL, tag TEXT NOT NULL, UNIQUE(folded,tag)) STRICT;
     CREATE TABLE IF NOT EXISTS friendships (
@@ -119,10 +122,11 @@ export function open(dir, opts = {}) {
     CREATE TABLE IF NOT EXISTS signins (hash TEXT PRIMARY KEY, player TEXT NOT NULL, until INTEGER NOT NULL, sealed BLOB NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS barred (hash TEXT PRIMARY KEY, until INTEGER NOT NULL) STRICT;`);
   const q = Object.fromEntries(Object.entries({
-    findPlayer: 'SELECT player,main,tag FROM player_names WHERE folded=? AND (? IS NULL OR tag=? COLLATE NOCASE) LIMIT 2',
+    findPlayer: `SELECT player,main,tag FROM player_names WHERE folded=? AND tag<>'TRAV' COLLATE NOCASE
+      AND (? IS NULL OR tag=? COLLATE NOCASE) LIMIT 2`,
     connections: `SELECT n.main,n.tag,f.accepted,f.sender FROM friendships f
       JOIN player_names n ON n.player=CASE WHEN f.sender=? THEN f.recipient ELSE f.sender END
-      WHERE f.sender=? OR f.recipient=? ORDER BY n.folded`,
+      WHERE (f.sender=? OR f.recipient=?) AND n.tag<>'TRAV' COLLATE NOCASE ORDER BY n.folded, n.tag`,
     linked: 'SELECT sender,accepted FROM friendships WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)',
     requestFriend: 'INSERT INTO friendships(sender,recipient) VALUES (?,?)',
     acceptFriend: 'UPDATE friendships SET accepted=1 WHERE recipient=? AND sender=?',
@@ -131,7 +135,12 @@ export function open(dir, opts = {}) {
     profile: 'SELECT main,tag FROM player_names WHERE player = ?',
     name: 'INSERT INTO player_names VALUES (?,?,?,?) ON CONFLICT(player) DO UPDATE SET main=excluded.main, folded=excluded.folded, tag=excluded.tag',
     taken: 'SELECT 1 FROM player_names WHERE folded=? LIMIT 1',
-    other: 'SELECT 1 FROM player_names WHERE folded=? AND player<>? LIMIT 1',
+    other: 'SELECT 1 FROM player_names WHERE folded=? AND tag=? COLLATE NOCASE AND player<>? LIMIT 1',
+    expired: 'DELETE FROM guest_names WHERE expires<=?',
+    guest: 'SELECT main, requested FROM guest_names WHERE device=?',
+    busy: 'SELECT 1 FROM guest_names WHERE folded=? AND device<>?',
+    keep: 'INSERT INTO guest_names VALUES (?,?,?,?,?) ON CONFLICT(device) DO UPDATE SET main=excluded.main,folded=excluded.folded,requested=excluded.requested,expires=excluded.expires',
+    countGuests: 'SELECT COUNT(*) AS n FROM guest_names',
     byAccount: 'SELECT id,rev FROM guests WHERE account=?',
     clearGuest: 'DELETE FROM keys WHERE guest=?',
     byKey: 'SELECT g.id AS id, g.rev AS rev, g.seen AS seen, g.made AS made, g.recovery IS NOT NULL AS rec FROM keys k JOIN guests g ON g.id = k.guest WHERE g.account IS NULL AND k.hash = ?',
@@ -252,21 +261,32 @@ export function open(dir, opts = {}) {
     forget(id) { q.forget.run(id); try { db.exec('PRAGMA incremental_vacuum'); } catch { /* space comes back later */ } },
     account(player) { return q.byAccount.get(player); },
     reserved(folded) { return !!q.taken.get(folded); },
+    guestName(device, main, active) {
+      return tx(() => {
+        const now = Date.now(), requested = foldName(main);
+        q.expired.run(now);
+        const prev = device && q.guest.get(device);
+        const wanted = prev && prev.requested === requested ? prev.main : main;
+        const name = freeBase(wanted, key => active.has(key) || !!q.busy.get(key,device || ''));
+        if (device && (!prev || !active.has(foldName(prev.main))) && (prev || q.countGuests.get().n < 20000))
+          q.keep.run(device,name,foldName(name),requested,now+DAY);
+        return name;
+      });
+    },
+    hasProfile(player) { return !!q.profile.get(player); },
     profile(player, requested, customTag) {
+      if (customTag !== undefined && (typeof customTag !== 'string' || !/^[a-zA-Z0-9_-]{1,12}$/.test(customTag) || /^trav$/i.test(customTag))) return null;
       return tx(() => {
         const old = q.profile.get(player);
         let main = requested || old?.main || 'Player';
-        let tag = customTag || old?.tag;
+        // Repair legacy guest tags when the account next opens. Keep its ID and friendships.
+        let tag = customTag || (/^trav$/i.test(old?.tag) ? undefined : old?.tag);
         if (!old || old.main !== main || old.tag !== tag) {
-          // Old profiles may already share a base. Preserve their existing handles.
-          if (!old || foldName(old.main) !== foldName(main)) {
-            const taken = folded => !!q.other.get(folded, player) || !!opts.activeGuest?.(folded);
-            if (customTag && taken(foldName(main))) return null;
-            main = freeBase(main, taken);
-          }
-          const folded = foldName(main);
           if (!tag) tag = String(randomInt(1000000)).padStart(6, '0');
-          if (old && old.tag !== tag && q.other.get(folded, player)) return null;
+          const taken = folded => !!q.other.get(folded, tag, player);
+          if (customTag && taken(foldName(main))) return null;
+          main = freeBase(main, taken);
+          const folded = foldName(main);
           q.name.run(player, main, folded, tag);
         }
         return { main, tag, journey: !!q.byAccount.get(player), created: !old };
@@ -279,7 +299,9 @@ export function open(dir, opts = {}) {
         const state = edge => edge.accepted ? 'friends' : edge.sender === player ? 'sent' : 'received';
         const handle = row => row.main + '#' + row.tag;
         if (action !== 'list') {
-          const [base, tag = null, extra] = name.trim().split('#');
+          const [base, tag = null, extra] = name.normalize('NFKC').trim().split('#');
+          if (/^trav$/i.test(tag)) return { error: 'Guests can’t receive friend requests.' };
+          if (action !== 'find' && !tag) return { error: 'Enter their full name including the tag.' };
           const found = q.findPlayer.all(foldName(base), tag, tag);
           if (extra !== undefined || !found.length) return { error: 'No saved player found. Check their name and tag.' };
           if (found.length > 1) return { error: 'Enter their full name including the tag.' };
@@ -287,11 +309,15 @@ export function open(dir, opts = {}) {
           if (other === player) return { error: 'That is your own name.' };
           const edge = q.linked.get(player, other, other, player);
           if (action === 'find') return { match: { name: handle(found[0]), state: edge ? state(edge) : 'new' } };
-          if (action === 'add' && !edge) {
+          if (action === 'add' && edge) return { error: 'You’re already connected or have a pending request. Refresh your list.' };
+          if (action === 'add') {
             if ([player, other].some(id => q.friendCount.get(id,id).n >= 150)) return { error: 'Friend list full.' };
             q.requestFriend.run(player, other);
           }
-          if (action === 'accept') q.acceptFriend.run(player, other);
+          if (action === 'accept') {
+            if (!edge || edge.accepted || edge.sender !== other) return { error: 'No pending invitation. Refresh your list.' };
+            q.acceptFriend.run(player, other);
+          }
           if (action === 'remove') q.removeFriend.run(player, other, other, player);
         }
         return { people: q.connections.all(player, player, player).map(row => ({ name: handle(row), state: state(row) })) };

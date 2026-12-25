@@ -61,12 +61,19 @@ export function buildCatHorse(lookIn) {
       const tuck = i < 2 ? -0.95 : 0.85;
       a += (tuck - a) * A.air;
       if (A.crouch > 0.01) a += (i < 2 ? 0.6 : -0.6) * A.crouch;
+      // The planted paw should carry the body through the stance half of a
+      // stride. Shorten the leg on its return instead of swinging a rigid peg.
+      const swing = Math.max(0,Math.cos(A.ph + off)) * A.amp * (1-A.air) * (1-A.swim);
       legs[i].rotation.x = a;
+      legs[i].rotation.z = (i%2 ? -1 : 1) * (.065*swing + .14*A.air);
+      legs[i].scale.y = 1 - .19*swing - .14*A.air - .7*A.crouch;
+      legs[i].position.z = P.legs[i][2] - BODY_P[2] + .066*swing;
     }
     // body: bob, gallop rocking, landing crouch, breathing
     const bob = Math.abs(Math.sin(A.ph * (A.gal > 0.5 ? 1 : 2))) * A.amp * (0.035 + 0.05 * A.gal);
     body.position.y = BODY_P[1] + bob - A.crouch * 0.8;
     body.rotation.x = A.gal * Math.sin(A.ph) * 0.08 - A.air * Math.max(-0.25, Math.min(0.25, (st.vy || 0) * 0.025)) - A.swim * 0.12;
+    body.rotation.z = .044*A.amp*Math.sin(A.ph)*(1-A.air);
     body.scale.y = 1 + Math.sin(A.t * 1.8) * 0.01 * (moving ? 0.3 : 1);
     // head: steady while running, looks about when idle, up out of water
     if (st.still) A.look += (Math.sin(A.t * 0.37) * 0.35 + Math.sin(A.t * 0.13) * 0.2 - A.look) * dt;
@@ -93,7 +100,10 @@ export function buildCatHorse(lookIn) {
     // blink
     A.blink -= dt;
     if (A.blink <= 0) A.blink = 2.5 + Math.random() * 4;
-    lids.visible = A.blink < 0.13; face.visible = !lids.visible;
+    const open = Math.min(1,Math.abs(A.blink-.08)/.08);
+    lids.visible = open < .28; face.visible = !lids.visible;
+    face.scale.y = .25+.75*open;
+    face.position.y = .158*(1-face.scale.y);
   }
   /** 0 full, 1 drop whiskers, 2 also drop outlines and halve the tail's work. */
   function setDetail(level) {

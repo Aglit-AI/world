@@ -12,8 +12,9 @@ import * as THREE from 'three';
 import { specialBody, roadFigure } from './roadfriends.js';
 import { softBrows } from './look/faces.js';
 import { G } from '../core.js';
-import { createVrmHero, registerCostume } from './vrmhero.js';
-import { giveStand, useMaker, prepareStands } from './line/stand.js';
+import { compactGraphics, busyFrames } from '../quality/index.js';
+import { createVrmHero, registerCostume, takeOff } from './vrmhero.js';
+import { giveStand, releaseStand, useMaker, prepareStands } from './line/stand.js';
 import { drop } from './line/line.js';
 import { lookAround } from './line/check.js';
 import { Tailor, V, INK, TORSO, NECK, HEAD, ARM, HAND, LEG, FOOT, mix, shade, light, lerp, clamp, smooth, tube, paintByPlace, cutHair } from './garments.js';
@@ -26,6 +27,7 @@ const BASE = { F: { file: 'maren.vrm', tall: 1.74 }, M: { file: 'tock.vrm', tall
 // ---- wardrobe ----------------------------------------------------------------------------------------------------------
 // top / sleeve / low: garment colours. lower: robe | skirt | coat | none (trousers show). len: hem height, 0 floor .. 1 waist.
 const FOLK = {
+  doctor: { base: 'F', head: 1.04, hair: 'bun', lower: 'coat', len: 0.32, sleeve: 'cuffed', front: 'buttons', glasses: '#364560', collar: 1 },
   elder_wick: { base: 'F', head: 1.2, hair: 'bun', lower: 'robe', len: 0.07, sleeve: 'wide', cape: 0.34, front: 'sash', motif: 'star', glasses: '#4a3a5a', old: 1, eye: 0.8, collar: 1 },
   pella: { base: 'F', head: 1.12, hair: 'lowbun', lower: 'skirt', len: 0.22, sleeve: 'rolled', apron: CREAM, kerchief: '#fff6e6', front: 'buttons', motif: 'berry', round: 0.014, cheeks: 0.8 },
   brannoc: { base: 'M', head: 1.03, hair: 'short', lower: 'none', sleeve: 'rolled', shirt: '#d8cdbb', apron: '#7a4e38', bigArms: 1.16, beard: 'full', front: 'open', brows: 1 },
@@ -226,41 +228,122 @@ async function dressFolk(sk) {
   drawEyes(sk, m.eyes.color, light(m.eyes.color, 0.6), { pupil: 0.29, grow: [1.18, 1.22 * (F.eye || 1)] }); await tl.rest(); lashes(sk, mix(H.shade, '#2a1a2a', 0.6), F.old ? H.color : mix(H.shade, '#2a1a2a', 0.35));
   face(sk, (g, W, Hh) => { blush(g, W, Hh, '#f0897a', 0.63, 0.185, 0.3 + 0.35 * (F.cheeks || 0)); if (F.beard) drawBeard(g, W, Hh, F.beard === 'full' ? H.color : light(H.color, 0.2), H.shade, F.beard === 'moustache'); if (F.old) { g.save(); g.strokeStyle = 'rgba(150,84,70,.42)'; g.lineWidth = W * 0.0034; g.lineCap = 'round'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(W * (0.5 + s * 0.085), Hh * 0.645); g.quadraticCurveTo(W * (0.5 + s * 0.125), Hh * 0.675, W * (0.5 + s * 0.12), Hh * 0.71); g.stroke(); for (let i = 0; i < 2; i++) { g.beginPath(); g.moveTo(W * (0.5 + s * 0.27), Hh * (0.545 + i * 0.018)); g.lineTo(W * (0.5 + s * 0.3), Hh * (0.538 + i * 0.026)); g.stroke(); } } g.restore(); } });
   sk.tint(/Shoes/, [shade(BOOT, 0.5), BOOT, light(BOOT, 0.3)], 1); mood(sk, 'relaxed', F.old ? 0.6 : 0.3); celLook(sk); hairLine(sk, mix(H.shade, INK, 0.5)); await tl.rest();
-  try { bake(sk); } catch (err) { console.warn('[anime] ' + sk.id + ' stays in separate parts:', err); }
+  try { await bake(sk); } catch (err) { console.warn('[anime] ' + sk.id + ' stays in separate parts:', err); }
 }
 
 // =============================================================================
 // BAKE: every still part (body, cloth, hair, costume) becomes one mesh with one colour and one shade atlas; the moving face stays apart
 // =============================================================================
 const CELL = [[/costume/, 0, 0, 2048, 1024], [/Body/, 0, 1024, 1024, 1024], [/Tops|Bottoms/, 1024, 1024, 512, 512], [/HAIR_01/, 1536, 1024, 512, 512], [/HairBack/, 1024, 1536, 512, 512], [/Shoes/, 1536, 1536, 256, 256], [/HAIR_02/, 1792, 1536, 256, 256], [/HAIR|CLOTH/, 1536, 1792, 256, 256]];
-function bake(sk, near = 0.021, cells = CELL) {
-  const A = 2048, cv = document.createElement('canvas'), sv = document.createElement('canvas'), tmp = document.createElement('canvas'); cv.width = cv.height = A; sv.width = sv.height = A / 2; const c = cv.getContext('2d'), s = sv.getContext('2d'), t = tmp.getContext('2d');
+// Yield to an actual paint opportunity. A hidden tab can suspend animation
+// callbacks while a costume is holding the queue's only loading slot.
+function nextBakeFrame() {
+  return new Promise(resolve => {
+    const frame = requestAnimationFrame(() => { clearTimeout(timer); resolve(); });
+    const timer = setTimeout(() => { cancelAnimationFrame(frame); resolve(); }, 100);
+  });
+}
+
+async function bake(sk, near = 0.021, cells = CELL) {
+  // Everything built before the final swap belongs to this detached skin.
+  // Leave room for drawing, including on the first pass through a crowd.
+  const budget = 4;
+  let deadline = performance.now() + budget;
+  async function pause() {
+    await nextBakeFrame();
+    deadline = performance.now() + budget;
+  }
+  // The two campus costume sheets use 5 MiB per student. Keep the face,
+  // playable outfits, UV layout and stand-in colour coordinates unchanged.
+  const factor = compactGraphics || (sk.h.model?.campus && !sk.h.playable) ? 0.5 : 1;
+  const A = 2048 * factor, cv = document.createElement('canvas'), sv = document.createElement('canvas'), tmp = document.createElement('canvas'); cv.width = cv.height = A; sv.width = sv.height = A / 2; const c = cv.getContext('2d'), s = sv.getContext('2d'), t = tmp.getContext('2d');
   c.fillStyle = s.fillStyle = '#8a7f98'; c.fillRect(0, 0, A, A); s.fillRect(0, 0, A, A); c.clearRect(0, A / 2, A, A / 2);
   const parts = [], used = new Set(); sk.group.updateMatrixWorld(true);
-  for (const k in sk.materials) { const e = sk.materials[k]; if (!e.mats[0].visible || /Face|Eye/.test(k) || !e.mesh.isSkinnedMesh || (e.mesh.geometry.morphAttributes.position || []).length) continue; const cell = cells.find(([q], i) => !used.has(i) && q.test(k) && used.add(i)); if (!cell) throw new Error('no cell for ' + k); parts.push({ k, e, cell }); } sk.cells = parts.map(({ k, cell }) => ({ k, cell }));
+  for (const k in sk.materials) { const e = sk.materials[k]; if (!e.mats[0].visible || /Face|Eye/.test(k) || !e.mesh.isSkinnedMesh || (e.mesh.geometry.morphAttributes.position || []).length) continue; const cell = cells.find(([q], i) => !used.has(i) && q.test(k) && used.add(i)); if (!cell) throw new Error('no cell for ' + k); parts.push({ k, e, cell }); }
   const bones = [], inv = [], index = new Map(), PT = [], P = [], N = [], U = [], SI = [], SW = [], lined = [], plain = [], v = V(0, 0, 0), M = new THREE.Matrix4(), nm = new THREE.Matrix3();
-  for (const { e, cell } of parts) {
+  for (const { e, cell: original } of parts) {
+    if (performance.now() >= deadline) await pause();
+    const cell = factor < 1 ? original.map((v, i) => i ? v * factor : v) : original;
     const g = e.mesh.geometry, main = e.mats.find((q) => !q.isOutline), uv = g.attributes.uv, [, cx, cy, cw, ch] = cell, I = g.index.array, n0 = g.groups.length ? g.groups[0].count : I.length, n1 = g.groups.length > 1 ? g.groups[1].count : 0; let um = 1, vm = 1;
     for (let i = 0; i < n0; i++) { um = Math.max(um, uv.getX(I[i])); vm = Math.max(vm, uv.getY(I[i])); }
-    const im = main.map.image, w = Math.round(cw / um), h = Math.round(ch / vm); tmp.width = cw; tmp.height = ch; for (let x = 0; x < cw; x += w) for (let y = 0; y < ch; y += h) t.drawImage(im, x, y, w, h);
+    const im = main.map.image, w = Math.max(1, Math.round(cw / um)), h = Math.max(1, Math.round(ch / vm)); tmp.width = cw; tmp.height = ch; for (let x = 0; x < cw; x += w) for (let y = 0; y < ch; y += h) t.drawImage(im, x, y, w, h);
     const tone = (ctx, col, f) => { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#' + col.getHexString(); ctx.fillRect(cx * f, cy * f, cw * f, ch * f); ctx.restore(); };
     const hair = /HAIR/.test(main.name); if (hair) { c.fillStyle = '#' + main.color.getHexString(); }
     c.save(); c.beginPath(); c.rect(cx, cy, cw, ch); c.clip(); c.drawImage(tmp, cx, cy); if (main.color.getHexString() !== 'ffffff') { t.globalCompositeOperation = 'source-in'; t.fillStyle = '#' + main.color.getHexString(); t.fillRect(0, 0, cw, ch); t.globalCompositeOperation = 'source-over'; c.globalCompositeOperation = 'multiply'; c.drawImage(tmp, cx, cy); } c.restore();
     s.drawImage(cv, cx, cy, cw, ch, cx / 2, cy / 2, cw / 2, ch / 2); tone(s, main.shadeColorFactor, 0.5);
     const S = e.mesh.skeleton, mapB = S.bones.map((b, i) => { const B = S.boneInverses[i], key = b.uuid + B.elements.map((x) => x.toFixed(4)).join(); let j = index.get(key); if (j === undefined) { j = bones.length; bones.push(b); inv.push(B.clone()); index.set(key, j); } return j; });
-    M.copy(e.mesh.bindMatrix); nm.getNormalMatrix(M); const p = g.attributes.position, n = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, re = new Map();
-    const put = (i) => { let j = re.get(i); if (j !== undefined) return j; j = P.length / 3; re.set(i, j); PT.push(cx * 7 + cy); v.fromBufferAttribute(p, i).applyMatrix4(M); P.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z); U.push((cx + clamp(uv.getX(i) / um, 0.002, 0.998) * cw) / A, (cy + clamp(uv.getY(i) / vm, 0.002, 0.998) * ch) / A); for (let q = 0; q < 4; q++) { SI.push(mapB[si.getComponent(i, q)] || 0); SW.push(sw.getComponent(i, q)); } return j; };
-    for (let i = 0; i < n0; i++) (i < n1 ? lined : plain).push(put(I[i]));
+    M.copy(e.mesh.bindMatrix); nm.getNormalMatrix(M); const p = g.attributes.position, n = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, re = new Uint32Array(p.count);
+    const put = (i) => { if (re[i]) return re[i] - 1; const j = P.length / 3; re[i] = j + 1; PT.push(cx * 7 + cy); v.fromBufferAttribute(p, i).applyMatrix4(M); P.push(v.x, v.y, v.z); v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z); U.push((cx + clamp(uv.getX(i) / um, 0.002, 0.998) * cw) / A, (cy + clamp(uv.getY(i) / vm, 0.002, 0.998) * ch) / A); for (let q = 0; q < 4; q++) { SI.push(mapB[si.getComponent(i, q)] || 0); SW.push(sw.getComponent(i, q)); } return j; };
+    for (let i = 0; i < n0; i++) {
+      if ((i & 2047) === 0 && performance.now() >= deadline) await pause();
+      (i < n1 ? lined : plain).push(put(I[i]));
+    }
   }
+  tmp.width = tmp.height = 0;
+  if (performance.now() >= deadline) await pause();
   const g = new THREE.BufferGeometry(), idx = lined.concat(plain); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW, 4)); g.setIndex(idx); g.addGroup(0, idx.length, 0); g.addGroup(0, lined.length, 1);
   // coarser versions for distance: the same vertices, joined where they share a cell of the grid and a patch of the atlas.
   // Never left with right: both boots use the same patch and nearly touch, and one joined point stretches a strip from foot to foot
-  const coarse = (cell, ink) => {
-    const rep = new Map(), to = new Uint32Array(PT.length); for (let i = 0; i < PT.length; i++) { const q = [PT[i], Math.round(P[i * 3] / cell), Math.round(P[i * 3 + 1] / cell), Math.round(P[i * 3 + 2] / cell), Math.floor(U[i * 2] * 10), Math.floor(U[i * 2 + 1] * 10), N[i * 3 + 2] > 0 ? 1 : 0, P[i * 3] > 0 ? 1 : 0].join(); let r = rep.get(q); if (r === undefined) rep.set(q, r = i); to[i] = r; }
-    const cut = (L) => { const o = []; for (let i = 0; i < L.length; i += 3) { const a = to[L[i]], b = to[L[i + 1]], d = to[L[i + 2]]; if (a !== b && b !== d && a !== d) o.push(a, b, d); } return o; }, a = cut(lined), b = cut(plain), h = new THREE.BufferGeometry(); for (const n in g.attributes) h.setAttribute(n, g.attributes[n]); h.setIndex(a.concat(b)); h.addGroup(0, a.length + b.length, 0); if (ink) h.addGroup(0, a.length, 1); return h;
-  };
-  sk.lods = [g, coarse(near, true), coarse(0.04, false)];
+  // Rest positions near x=0 can cross the midline, even on opposite
+  // boots. Merging these would stretch a strip between a runner's feet.
+  const lowerBone = new Uint16Array(PT.length);
+  for (let i = 0; i < PT.length; i++) {
+    if (P[i * 3 + 1] > .65) continue;
+    let best = i * 4;
+    for (let j = best + 1; j < i * 4 + 4; j++) if (SW[j] > SW[best]) best = j;
+    lowerBone[i] = SI[best] + 1;
+  }
+  async function coarse(cell, ink) {
+    const patches = new Map(), to = new Uint32Array(PT.length);
+    for (let i = 0; i < PT.length; i++) {
+      if ((i & 1023) === 0 && performance.now() >= deadline) await pause();
+      // Avoid allocating two arrays and two strings per vertex. Keep each
+      // atlas region and 16-bit lower-body joint in a separate grid.
+      const patch = PT[i] * 65536 + lowerBone[i];
+      let rep = patches.get(patch);
+      if (!rep) patches.set(patch, rep = new Map());
+      const x = Math.round(P[i * 3] / cell), y = Math.round(P[i * 3 + 1] / cell), z = Math.round(P[i * 3 + 2] / cell);
+      const u = Math.floor(U[i * 2] * 10), v = Math.floor(U[i * 2 + 1] * 10);
+      const side = (N[i * 3 + 2] > 0 ? 2 : 0) + (P[i * 3] > 0 ? 1 : 0);
+      // 3 signed 12-bit coordinates, 2 atlas bins in [0,10] and 2 flags
+      // fit exactly in 45 bits. Preserve unusual values without truncation.
+      const q = Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) < 2048 && u >= 0 && u <= 10 && v >= 0 && v <= 10
+        ? ((x * 4096 + y) * 4096 + z) * 512 + (u * 11 + v) * 4 + side
+        : [x, y, z, u, v, side].join();
+      let r = rep.get(q);
+      if (r === undefined) rep.set(q, r = i);
+      to[i] = r;
+    }
+    const indices = [];
+    async function cut(source) {
+      for (let i = 0; i < source.length; i += 3) {
+        if ((i & 4095) === 0 && performance.now() >= deadline) await pause();
+        const a = to[source[i]], b = to[source[i + 1]], d = to[source[i + 2]];
+        if (a !== b && b !== d && a !== d) indices.push(a, b, d);
+      }
+    }
+    await cut(lined);
+    const outlines = indices.length;
+    await cut(plain);
+    const h = new THREE.BufferGeometry();
+    for (const n in g.attributes) h.setAttribute(n, g.attributes[n]);
+    h.setIndex(indices);
+    h.addGroup(0, indices.length, 0);
+    if (ink) h.addGroup(0, outlines, 1);
+    return h;
+  }
+  const medium = await coarse(near, true), distant = await coarse(0.04, false);
+  if (performance.now() >= deadline) await pause();
+
+  // No yielding below this point. Commit all levels and their shared
+  // materials before releasing any source meshes.
+  sk.cells = parts.map(({ k, cell }) => ({ k, cell }));
+  sk.lods = [g, medium, distant];
   const tex = (q, n) => { const x = new THREE.CanvasTexture(q); x.flipY = false; x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; x.name = sk.id + n; return x; }, T0 = tex(cv, ' atlas'), T1 = tex(sv, ' shade'), old = sk.materials.costume, main = old.mats[0], out = old.mats[1];
+  // Tailor owns a temporary full-resolution canvas. The shared stand-in
+  // clones the source material instead, so never resize its map.
+  const cloth = parts.some(p => p.k === 'costume') && main.map?.isCanvasTexture &&
+    main.map.name === sk.id + ' costume' ? main.map : null;
   for (const q of [main, out]) { q.map = T0; q.shadeMultiplyTexture = T1; q.shadeColorFactor.set('#ffffff'); q.alphaTest = 0.4; q.needsUpdate = true; } out.shadeColorFactor.set('#6a5a86'); main.side = THREE.DoubleSide;      // look/cohesion.js makes the line colour from this: white gave pale grey lines
  
   const mesh = new THREE.SkinnedMesh(g, [main, out]); mesh.name = 'villager'; mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = false; sk.group.add(mesh); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones, inv), new THREE.Matrix4());
@@ -269,10 +352,27 @@ function bake(sk, near = 0.021, cells = CELL) {
   sk.releaseBaked = () => {
     for (const geometry of sk.lods) geometry.dispose();
     T0.dispose(); T1.dispose(); mesh.skeleton.dispose();
+    cv.width = cv.height = sv.width = sv.height = 0;
     main.dispose(); out.dispose();
     sk.releaseBaked = null;
   };
-  for (const { k, e } of parts) { e.mesh.removeFromParent(); e.mesh.geometry.dispose(); for (const q of e.mats) if (k !== 'costume') { for (const x of ['map', 'shadeMultiplyTexture', 'normalMap', 'matcapTexture', 'emissiveMap']) if (q[x]) q[x].dispose(); } if (k !== 'costume') delete sk.materials[k]; }
+  if (cloth) {
+    cloth.dispose();
+    cloth.image.width = cloth.image.height = 0;
+  }
+  for (const { k, e } of parts) {
+    e.mesh.removeFromParent();
+    e.mesh.geometry.dispose();
+    if (k === 'costume') continue;
+    // Disposing a Three texture only releases GPU storage. These per-body
+    // paint canvases can otherwise stay attached to the VRM's materials.
+    if (e.canvas?.canvas) e.canvas.canvas.width = e.canvas.canvas.height = 0;
+    for (const q of e.mats) {
+      for (const x of ['map', 'shadeMultiplyTexture', 'normalMap', 'matcapTexture', 'emissiveMap']) q[x]?.dispose();
+      q.dispose();
+    }
+    delete sk.materials[k];
+  }
   sk.group.traverse((o) => { if (o.isMesh && o !== mesh) for (const q of [].concat(o.material)) if (!q.visible) o.visible = false; }); sk.materials.costume = { mats: [main, out], mesh }; sk.mtoon = sk.mtoon.filter((x) => x.mat === main || sk.vrm.scene.getObjectByProperty('material', x.mat)); return mesh;
 }
 registerCostume(dressFolk); useMaker({ bake, CELL });
@@ -292,7 +392,46 @@ export function hasAnimeBody(id) { return !!(FOLK[id] || OWN[id]); }
 const _f = new THREE.Frustum(), _m = new THREE.Matrix4(), _s = new THREE.Sphere(); let _fAt = -1; const people = new Set();
 function inView(h) { const c = G.three.camera, p = h.root.position; if (!c) return true; _s.center.set(p.x, p.y + 1, p.z); _s.radius = 2.6; return _f.setFromProjectionMatrix(_m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)).intersectsSphere(_s); }
 /** Everybody near who has no body yet gets in line, also while the title is up. */
-function callIn() { if (G.mode === 'boot') return; prepareStands(); for (const h of people) if (!h.root.parent) { people.delete(h); drop(h); } else if (!h.skin) h.wants(); }
+function callIn() {
+  if (G.mode === 'boot' || document.hidden || (G.sys.real && G.mode === 'menu' && G.menu === 'map')) return;
+  const picking = G.mode === 'title' && !document.body.classList.contains('op-on');
+  if (!picking) prepareStands();
+  if (!picking && (compactGraphics || G.sys.real)) {
+    // Cap ordinary detailed NPCs. Prefer existing outfits near the cutoff
+    // so walking past a crowd doesn't keep rebuilding the same two people.
+    // Students and residents share the same limit in the real world.
+    const ranked = [], enter = compactGraphics ? 19 : 32, leave = enter + 12;
+    const real = !!G.sys.real, busy = real && busyFrames(), now = performance.now();
+    for (const h of people) {
+      if (!h.root.parent || h.playable || h.must || (G.dialogue?.active && h.who === G.dialogue.npcId)) continue;
+      const d = h.distance();
+      h.detailed = false;
+      if (d >= (h.skin ? leave : enter)) { h.inSightSince = 0; continue; }
+      if (real && !h.skin) {
+        // A runner briefly crossing the camera shouldn't evict a resident
+        // and trigger two atlas bakes. Keep the moving stand-in meanwhile.
+        if (!h.root.visible || !inView(h)) { h.inSightSince = 0; continue; }
+        h.inSightSince ||= now;
+        if (d > 6 && now - h.inSightSince < (busy ? 2000 : 800)) continue;
+      } else h.inSightSince = 0;
+      ranked.push({ h, score: d - (h.skin ? (real ? 8 : 5) : 0) });
+    }
+    ranked.sort((a, b) => a.score - b.score);
+    const limit = compactGraphics ? 5 : 9;
+    let available = limit, promotions = busy ? 1 : limit;
+    for (const { h } of ranked) {
+      if (!h.skin && promotions <= 0) continue;
+      if (!h.skin) promotions--;
+      h.detailed = true;
+      if (--available === 0) break;
+    }
+    for (const h of people) {
+      if (!h.root.parent || h.playable || h.must || (G.dialogue?.active && h.who === G.dialogue.npcId) || h.detailed || !h.skin?.dispose) continue;
+      h.retire();
+    }
+  }
+  for (const h of people) if (!h.root.parent) { people.delete(h); drop(h); } else if (!h.skin && (!picking || h.playable)) h.wants();
+}
 if (typeof document !== 'undefined') { setInterval(callIn, 400); setInterval(() => lookAround(people), 3000); }
 export function buildVillager(id, model, builder = build) {
   if (specialBody(id)) return roadFigure(id);
@@ -310,16 +449,45 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
   const h = builder(Object.assign({}, model, { height: B.tall, extras: (model.extras || []).filter((x) => x === 'lantern') }), { npc: true }), k = model.height / B.tall;
   h.root.scale.setScalar(k); h.rig.visible = false;
   const step = h.update; let fitted = null, acc = 0, seen = true; h.who = id; h.must = must;
-  const set = { file: B.file, head: B.head || 1, shape: B.shape, walk: 'walk', idleAlt: null };
-  const away = () => { if (h.playable) return 0; const p = h.root.position, c = G.mode === 'title' || G.mode === 'boot' ? G.player.pos : G.three.camera ? G.three.camera.position : G.player.pos; return Math.hypot(p.x - c.x, p.z - c.z); };
+  const set = { file: B.file, head: B.head || 1, shape: B.shape, walk: 'walk', idleAlt: FOLK[id]?.idleAlt || null };
+  const away = () => { if (h.playable) return 0; const p = h.root.position, c = G.mode === 'title' || G.mode === 'boot' ? G.player.pos : G.three.camera ? G.three.camera.position : G.player.pos; return Math.hypot(p.x - c.x, p.z - c.z, G.sys.real ? p.y - c.y : 0); };
   // the line asks this each time it has a free place: whom the player talks to, then the story's people, then near and in view
-  h.order = () => { if (h.skin || !h.root.parent) return null; const d = away(); if (d > 70) return null; const w = G.dialogue && G.dialogue.npcId === id ? -1000 : must ? -20 : 0; return w + d * (inView(h) ? 1 : 1.8) + (h.root.visible ? 0 : 60); };
-  h.wants = () => { if (!h.skin && away() < 70) createVrmHero('npc:' + id, h.model, h, { npc: true, set, order: h.order }); };
+  // Keep a lightweight moving stand-in at distance. Check again when the
+  // queue is ready so a teleport cannot start a village full of stale jobs.
+  const priority = () => G.dialogue?.active && G.dialogue.npcId === id ? -1000 : must ? -20 : 0;
+  h.distance = away;
+  h.retire = () => {
+    if (h.skin) takeOff(h, h.skin);
+    fitted = null; seen = true;
+    giveStand(h, h.standLook);
+  };
+  const range = () => {
+    if (h.playable || priority() || (!compactGraphics && !G.sys.real && !model.campus)) return 70;
+    return h.detailed ? (compactGraphics ? 19 : 32) : 0;
+  };
+  h.releaseVillager = () => {
+    people.delete(h);
+    drop(h);
+    releaseStand(h);
+    if (h.skin) takeOff(h, h.skin);
+    fitted = null;
+  };
+  h.order = () => {
+    if (h.skin || !h.root.parent || (G.sys.real && G.mode === 'menu' && G.menu === 'map' && !h.playable)) return null;
+    const d = away();
+    if (d >= range()) return null;
+    const visible = inView(h);
+    if (G.sys.real && !h.playable && !priority() && (!h.root.visible || !visible)) return null;
+    return priority() + d * (visible ? 1 : 1.8) + (h.root.visible ? 0 : 60);
+  };
+  h.wants = () => {
+    if (!h.skin && away() < range()) createVrmHero('npc:' + id, h.model, h, { npc: true, set, order: h.order });
+  };
   people.add(h);
   h.update = (dt, move) => {
-    const p = h.root.position, cam = G.three.camera, d = h.playable ? 0 : cam ? Math.hypot(p.x - cam.position.x, p.z - cam.position.z) : 0; people.add(h);
+    const p = h.root.position, cam = G.three.camera, d = away(); people.add(h);
     if (h.skin && h.skin !== fitted) { fitted = h.skin; fitSprings(h.skin, k); }
-    if (!h.skin) { h.rig.visible = !!h.playable && !h.stand; return step(dt, move); }
+    if (!h.skin) { fitted = null; h.rig.visible = !h.stand && (h.playable || d < 48); return step(dt, move); }
     if (cam && _fAt !== G.time.frame) { _fAt = G.time.frame; _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); }
     _s.center.set(p.x, p.y + 1, p.z); _s.radius = 2.6; const vis = h.playable || _f.intersectsSphere(_s); if (vis !== seen) { seen = vis; h.skin.group.visible = vis; }
     const L = h.skin.lods; if (L) { const lv = d < (must ? 9 : 7) ? 0 : d < 26 ? 1 : 2, m = h.skin.materials.costume.mesh; if (m.geometry !== L[lv]) m.geometry = L[lv]; }

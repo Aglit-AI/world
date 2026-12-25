@@ -34,6 +34,20 @@ export function live(e, b, dt, peaceful) {
   const last = n === 'dawn' && s.t < b.DAWN ? ease(s.t / b.DAWN) : 0;
   if (!b.dead && d < 80) epic.mood(last ? { ...SKY[3], dark: 0.42 + 0.2 * last } : SKY[stage]); else if (b.dead && d < 120) epic.mood(s.t < 2 ? SKY[3] : DAWN);
 
+  // The violet current moves with the shoulders. Use the shared trail pool
+  // for the afterimage, and discharge only at a roar or a landing.
+  if (see && !b.dead && !epic.calm()) {
+    if ((n === 'roar' && at(.75 + (s.back || 0))) || (n === 'pounce' && s.g && !W.done))
+      epic.surge(e.x,e.y+3.6,e.z,'#b28aff',5);
+    if (b.speed > 9 && epic.rich() >= .65) {
+      const side = cos(e.yaw), front = sin(e.yaw), h = e.y + b.air + 2.9;
+      for (let sign = -1; sign <= 1; sign += 2) {
+        const x = e.x + side*sign, z = e.z - front*sign;
+        epic.trail('veyr-mane'+sign,x,h,z,x-.22*sign*side,h+.52,z+.22*sign*front,
+          {color:stage===1 ? '#b998ff' : tone[0], life:.16, k:.6});
+      }
+    }
+  }
   // ---- it arrives, it changes, it falls
   if (n === 'roar') {
     const go = 0.75 + (s.back || 0);

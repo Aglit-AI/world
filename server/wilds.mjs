@@ -13,12 +13,15 @@
 //               wild {a: 'at', l}           the same from another player's game; one game at a time decides for an animal
 //               wild {a: 'no', i, why}      only to who asked: gone, food, wary, full, far
 //               wpet {p, k?, b?}            and pt {k, b} on the player's card. A pet's name is never sent on.
-// Pets and Cat Horses have no id here, so nothing can hurt them.
+// The leading pet stays at the top level for older clients. Additional pets
+// are public species and lifetime tokens only. Pet names never leave the owner.
+import { SHAPE_IDS } from '../src/shapes/ids.js';
 import { ELEMENTS_NET, HIT_KINDS } from '../src/net/protocol.js';
 import { HERO_IDS } from '../src/data.js';
 import { layout, placeAt, STRAY } from '../src/wildlife/herds.js';
 import { KIND } from '../src/wildlife/kinds.js';
-import { DEFS, FEED_REACH, statsOf, Wilds } from '../src/wildlife/rules.js';
+import { nativeSpecies } from '../src/wildlife/nativeSpecies.js';
+import { MAX_FOLLOWERS, DEFS, FEED_REACH, statsOf, Wilds } from '../src/wildlife/rules.js';
 import { copy } from '../src/wildlife/sea/guise.js';
 import { HIT_RATE, hitCap, isInt } from './rules.mjs';
 
@@ -82,10 +85,42 @@ export function addWilds(SAY) {
     if (l.length) for (const q of room.present()) if (q !== p && Math.hypot(q.x - p.x, q.z - p.z) < EAR) room.tell(q, { t: 'wild', a: 'at', l });
     return undefined;
   };
+  SAY.petstrike = (link,p,room,m,now) => {
+    if (!fit(p) || p.petStrikeAct===p.lastAct || !isInt(m.life,0,2147483647) || !Number.isFinite(p.lastAct) || now-p.lastAct>2500) return;
+    const target=[...room.present()].find(q=>q.slot===m.p);
+    if (!target?.pet || !fit(target)) return;
+    const all = [target.pet,...target.pet.pack], pet = all.find(q=>q.life===m.life);
+    if (!pet) return;
+    if (Math.hypot(target.x-p.x,target.z-p.z)>(m.shot===true?32:12) || Math.abs(target.y-p.y)>10) return;
+    if (!pays(p,'petstrike',2.5,1,now) || target.petHit>now-400) return;
+    p.petStrikeAct=p.lastAct; target.petHit=now;
+    const left=--pet.hp;
+    room.tell(target,{t:'pethealth',life:m.life,left});
+    if (left<=0) {
+      const [head,...pack] = all.filter(q=>q!==pet);
+      target.pet = head ? { ...head,pack } : null;
+      room.cast({ t:'wpet',p:target.slot,...target.pet });
+    }
+  };
   SAY.wpet = (link, p, room, m, now) => {
-    if (m.k !== undefined && (typeof m.k !== 'string' || !Object.hasOwn(KIND, m.k))) return link.trouble(10, 'pet');
     if (!pays(p, 'pet', 0.5, 4, now)) return link.trouble(1, 'pet rate');
-    p.pet = m.k === undefined ? null : { k: m.k, b: m.b === 1 ? 1 : 0 };
+    if (m.k === undefined) p.pet = null;
+    else {
+      if (m.pack !== undefined && (!Array.isArray(m.pack) || m.pack.length>47)) return link.trouble(10,'pet pack');
+      const prior = new Map(p.pet ? [p.pet,...p.pet.pack].map(q=>[q.life,q.hp]) : []);
+      const ids = new Set(), cards = [];
+      for (const q of [m,...(m.pack || [])]) {
+        if (!q || typeof q.k !== 'string' || !(Object.hasOwn(KIND,q.k) || nativeSpecies.has(q.k) || (SHAPE_IDS.includes(q.k) && !q.k.startsWith('npc_')))) return link.trouble(10,'pet');
+        const life = q.life === undefined ? 0 : q.life;
+        if (!isInt(life,0,2147483647) || ids.has(life)) return link.trouble(10,'pet id');
+        ids.add(life);
+        const hp = Math.min(prior.get(life) ?? 3,isInt(q.hp,1,3) ? q.hp : 3);
+        cards.push({ k:q.k, b:q.b === 1 ? 1 : 0, life, hp });
+      }
+      // Accept the old wire shape while limiting what enters the room.
+      const [head,...pack] = cards.slice(0,MAX_FOLLOWERS);
+      p.pet = { ...head,pack };
+    }
     return room.cast({ t: 'wpet', p: p.slot, ...(p.pet || {}) }, p);
   };
 }

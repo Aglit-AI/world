@@ -7,6 +7,8 @@
 import { enemyStats } from '../core.js';
 import { KINDS } from './kinds.js';
 
+export const MAX_FOLLOWERS = 3;
+
 // level, health, armour; feeds: meals until it is yours; butt: it turns on whoever hurts it with this strength (others run or hide)
 const T = {
   domewaddle: { level: 2, hp: 190, def: 40, feeds: 2 },

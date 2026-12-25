@@ -85,7 +85,7 @@ try {
   a.put(A.x, A.z);
   check('a bad name founds nothing', (await a.ask({ a: 'found', ...A, n: 'www.home.com' })).a === 'no');
   check('nobody founds from far away', (await b.ask({ a: 'found', ...A, n: 'Farfield' })).a === 'no');
-  a.put(-20, 300); check('not in the start village', /Dwampville/.test((await a.ask({ a: 'found', x: -20, z: 300, n: 'Amberfold' })).m)); a.put(A.x, A.z);
+  a.put(-20, 300); check('not in the start village', /Dwamptopia/.test((await a.ask({ a: 'found', x: -20, z: 300, n: 'Amberfold' })).m)); a.put(A.x, A.z);
   d.put(A.x, A.z); check('without a journey on the server: a reason, and the game may try again', (await d.ask({ a: 'found', ...A, n: 'Amberfold' })).who === 1);
   const made = await a.ask({ a: 'found', ...A, n: 'Amberfold' }), i = made.v && made.v.i;
   check('a banner stands', made.a === 'one' && made.v.n === 'Amberfold' && made.v.me === 1);

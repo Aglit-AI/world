@@ -118,8 +118,19 @@ function ground(x, z, L) {
   const d = L.d + (fbm2(x * 0.019, z * 0.019, 3, 801) - 0.5) * 26, id = LAND_IDS[L.li];
   return Math.max(mendAt(x, z), shore(d, d > 0 ? (RELIEF[id] || RELIEF.other)(x, z, d) : 0));
 }
+// Sample distant silhouettes without creating a full collision chunk for every coast.
+export function horizonHeight(x, z) {
+  if (Math.abs(x) < HOME && Math.abs(z) < HOME) return FLOOR;
+  landRaw(x, z, _l);
+  return lay(x, z, pads(x, z, ground(x, z, _l)));
+}
 function pads(x, z, h) {
-  for (const p of PADS) { const d = Math.hypot(x - p.x, z - p.z); if (d < p.r + p.fall) h = lerp(h, p.h, smoothstep(p.r + p.fall, p.r, d)); }
+  for (const p of PADS) {
+    const dx = x-p.x, dz = z-p.z, limit = p.r+p.fall;
+    if (Math.abs(dx) >= limit || Math.abs(dz) >= limit) continue;
+    const d = Math.hypot(dx,dz);
+    if (d < limit) h = lerp(h, p.h, smoothstep(limit, p.r, d));
+  }
   return h;
 }
 
@@ -162,13 +173,38 @@ export function landId(x, z) {
 export const isOpen = (x, z, pad = 0) => OPEN.some((b) => x > b.x0 + pad && x < b.x1 - pad && z > b.z0 + pad && z < b.z1 - pad);
 /** Metres to the fog's edge, negative inside the fog. */
 export function openDist(x, z) { let m = -1e9; for (const b of OPEN) m = Math.max(m, Math.min(x - b.x0, b.x1 - x, z - b.z0, b.z1 - z)); return m; }
+// Discard paths on other continents before walking their segments for each grass sample.
+const paths = PATHS.map(points => {
+  const xs = points.map(p => p[0]), zs = points.map(p => p[1]);
+  return {points,x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)};
+});
 /** Metres to the nearest trodden path of the lands. */
 export function pathDist(x, z) {
-  let m = 99; for (const p of PATHS) for (let i = 1; i < p.length; i++) { const [ax, az] = p[i - 1], [bx, bz] = p[i], ex = bx - ax, ez = bz - az, t = clamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez), 0, 1); m = Math.min(m, Math.hypot(x - ax - ex * t, z - az - ez * t)); }
+  let m = 99;
+  for (const road of paths) {
+    if (x < road.x0-m || x > road.x1+m || z < road.z0-m || z > road.z1+m) continue;
+    const p = road.points;
+    for (let i=1;i<p.length;i++) {
+      const [ax,az] = p[i-1], [bx,bz] = p[i], ex = bx-ax, ez = bz-az;
+      const t = clamp(((x-ax)*ex+(z-az)*ez)/(ex*ex+ez*ez),0,1);
+      m = Math.min(m, Math.hypot(x-ax-ex*t,z-az-ez*t));
+    }
+  }
   return m;
 }
 /** Which of the first island's six regions a land borrows for footsteps, weather, haze and water. */
-const LIKE = { honeystone: 'badlands', rainmantle: 'marsh', '': 'meadow' }, MIX = { honeystone: [0.55, 0, 0, 0.45, 0, 0], rainmantle: [0.15, 0.25, 0.6, 0, 0, 0], '': [0.8, 0.2, 0, 0, 0, 0] };
+const LIKE = {
+  honeystone: 'badlands', rainmantle: 'marsh', windlea: 'meadow', cloverholm: 'highlands',
+  farsteps: 'marsh', rustwater: 'badlands', northhem: 'peak', southhem: 'crown', '': 'meadow',
+};
+// meadow, highlands, marsh, badlands, peak, crown
+const MIX = {
+  honeystone: [0.55, 0, 0, 0.45, 0, 0], rainmantle: [0.15, 0.25, 0.6, 0, 0, 0],
+  windlea: [0.85, 0.15, 0, 0, 0, 0], cloverholm: [0.22, 0.78, 0, 0, 0, 0],
+  farsteps: [0.25, 0, 0.75, 0, 0, 0], rustwater: [0.1, 0.1, 0, 0.8, 0, 0],
+  northhem: [0, 0, 0, 0, 0.73, 0.27], southhem: [0, 0, 0, 0.3, 0, 0.7],
+  '': [0.8, 0.2, 0, 0, 0, 0],
+};
 export const far = {
   heightAt: farHeight, open: isOpen,
   biomeAt: (x, z) => LIKE[landId(x, z)] || 'meadow',

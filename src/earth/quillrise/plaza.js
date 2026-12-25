@@ -1,7 +1,8 @@
 // =============================================================================
-// Aglitica: earth/quillrise/plaza.js — Echo Court: a round floor of old flags with three brass horns that listen to each other, a long hall whose
-// lost end is a pergola, a row of workshops under cloth, a low house with a tree through its roof, and a gate two trees grew. Walls: blocks.js.
+// Aglitica: earth/quillrise/plaza.js — Sproul Plaza: a round floor of old flags with three brass horns that listen to each other, a long hall whose
+// lost end is a pergola, a row of workshops under cloth, a low house with a tree through its roof, and Sather Gate. Walls: blocks.js.
 // =============================================================================
+import { satherGate } from './berkeley.js';
 import { kit, rnd, TAU } from './parts.js';
 
 export function plaza(g) {
@@ -25,9 +26,6 @@ export function plaza(g) {
   // the low house in the south with its tree: z 29.5..38.5, x -17..17, 6 high
   { const Z = 34; box('stone', 34, 9, 9, 0, 1.5, Z); box('trim', 34.6, 0.4, 9.6, 0, 6.1, Z); for (let i = 0; i < 7; i++) { const x = -13.8 + i * 4.6; if (i === 3) { box('dark', 2.4, 3.6, 0.14, x, 1.9, Z - 4.55); ring('trim', 1.3, 0.2, x, 3.7, Z - 4.6, 0, 0, Math.PI); lamp(x, 5.3, Z - 5, 0.8); continue; } box('dark', 2.0, 2.3, 0.14, x, 3.0, Z - 4.55); box('lamp', 0.75, 1.9, 0.16, x - 0.45, 3.0, Z - 4.58, 0, 0, 0, false); box('lamp', 0.75, 1.9, 0.16, x + 0.45, 3.0, Z - 4.58, 0, 0, 0, false); box('wood', 2.4, 0.2, 0.5, x, 1.7, Z - 4.7); leaves(x, 1.95, Z - 4.9, 0.55, 0.35, i % 2 ? 'bloom' : 'leaf2'); }
     bough('bark', [[7, 4, Z, 1.3], [7.4, 8, Z - 0.4, 0.95], [6.6, 11.5, Z, 0.7], [6.9, 14.5, Z, 0.45]], 8); for (const [x, y, z, r] of [[7, 16, 0, 4.4], [2.6, 13.4, 1, 3.3], [11.4, 13.8, -0.6, 3.5], [6.6, 13, 3.6, 3], [7.4, 12.8, -3.6, 2.9]]) { bough('bark', [[6.9, 10.6, Z, 0.4], [(x + 6.9) / 2, (y + 10) / 2, Z + z / 2, 0.28], [x, y - 0.5, Z + z, 0.14]], 6); leaves(x, y, Z + z, r, r * 0.55, y > 14 ? 'leaf2' : 'leaf'); } }
-  // the gate in the north: two trees on old footings that grew towards each other, with one lamp where they meet
-  { const Z = -33; for (const s of [-1, 1]) { box('old', 1.8, 2.6, 1.8, s * 4.2, 0.3, Z); box('trim', 2.2, 0.3, 2.2, s * 4.2, 1.7, Z); bough('bark', [[s * 4.3, 1.4, Z, 0.75], [s * 4.5, 3.6, Z + 0.1, 0.5], [s * 4.0, 5.6, Z, 0.44], [s * 2.2, 7.2, Z - s * 0.2, 0.38], [-s * 0.8, 8.1, Z + s * 0.25, 0.26], [-s * 3.2, 7.6, Z + s * 0.3, 0.12]], 8); bough('brass', [[s * 4.7, 1.8, Z, 0.07], [s * 4.05, 3.4, Z + 0.5, 0.07], [s * 4.8, 4.8, Z, 0.07], [s * 3.6, 6.1, Z - 0.45, 0.07], [s * 2.3, 7.4, Z + 0.3, 0.05]], 5);
-      box('old', 7.4, 3.4, 0.9, s * 9, 0.5, Z); box('trim', 7.7, 0.24, 1.2, s * 9, 2.28, Z); for (let i = 0; i < 5; i++) leaves(s * (6 + i * 1.6), 2.4, Z + (rnd(i) - 0.5), 0.75, 0.5, i % 2 ? 'leaf' : 'bloom'); for (const [x, y, r] of [[4.6, 6.3, 1.5], [2.4, 8.1, 1.7], [5.6, 7.4, 1.2]]) leaves(s * x, y, Z + (rnd(x) - 0.5) * 1.4, r, r * 0.6, 'leaf2'); }
-    rod('wood', 0.03, 0.03, 1.1, 0, 7.3, Z, 5); lamp(0, 6.2, Z, 1.3); }
+  satherGate(g);
   for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + 0.3; post(Math.sin(a) * 15.6, Math.cos(a) * 15.6, a + Math.PI, 3.3, 0.3); }
 }

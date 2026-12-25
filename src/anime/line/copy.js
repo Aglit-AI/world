@@ -5,6 +5,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { updateSkin, gripFor } from '../vrmhero.js';
+import { springSettings } from '../look/fabric.js';
 
 const warned = {};
 const newPose = (p) => ({ ...p, q: p.q.map(() => new THREE.Quaternion()), wr: new THREE.Quaternion() });
@@ -69,7 +70,9 @@ export function copySkin(src, h) {
         const bone = at(j.bone), child = at(j.child);
         if (!bone) continue;
         const cg = (j.colliderGroups || []).map((g) => { if (!groups.has(g)) groups.set(g, { ...g, colliders: g.colliders.map(at).filter(Boolean) }); return groups.get(g); });
-        const nj = new L.VRMSpringBoneJoint(bone, child, { ...j.settings }, cg);
+        const settings = { ...springSettings(j) };
+        if (settings.gravityDir) settings.gravityDir = settings.gravityDir.clone();
+        const nj = new L.VRMSpringBoneJoint(bone, child, settings, cg);
         cloth.addJoint(nj); joints.push(nj);
       }
     }
@@ -86,6 +89,10 @@ export function copySkin(src, h) {
 
   const body = {
     near: true, first: true,
+    // The links below read normalized bones before writing to this copy's raw
+    // eyes. Use the same inputs as a full humanoid without retaining its map.
+    leftEye: at(hum.getNormalizedBoneNode('leftEye')),
+    rightEye: at(hum.getNormalizedBoneNode('rightEye')),
     update(dt) {
       for (let i = 0; i < links.length; i++) { const l = links[i]; l.raw.quaternion.copy(l.pre).multiply(l.norm.quaternion).multiply(l.post); }
       if (hipsRaw) { hipsRig.getWorldPosition(v); hipsRaw.parent.updateWorldMatrix(true, false); hipsRaw.position.copy(v.applyMatrix4(m.copy(hipsRaw.parent.matrixWorld).invert())); }
@@ -102,7 +109,7 @@ export function copySkin(src, h) {
     wq: src.wq.map(() => new THREE.Quaternion()), wp: src.wp.map(() => new THREE.Vector3()), from: newPose(src.from), target: newPose(src.target), out: newPose(src.out), ...(src.plain ? { plain: newPose(src.plain) } : {}), steps: null, turnS: null,
     face: { happy: 0, sad: 0, angry: 0, aa: 0, blink: 0 }, dirQ: new THREE.Quaternion(), lastPos: new THREE.Vector3(1e6, 0, 0), shown: false,
     seq: -1, anim: '', wasAtk: false, t: 0, bt: 1, bd: 0, flash: 0, flashOn: false, mtoon: [], light: null, string: null, arrow: null, old: null, _still: null,
-    copy: true,
+    copy: true, pp: null,
     update(dt, move01) { updateSkin(sk, dt, move01); },
     dispose() { for (const s of skeletons.values()) s.dispose(); },
   };

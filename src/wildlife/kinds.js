@@ -10,6 +10,7 @@
 // (these kinds: materials.js; the ones in wild/ and sea/ bring their own).
 import { WILD } from './wild/index.js';
 import { SEA } from './sea/index.js';
+import { YARD } from './yard.js';
 import { ORCHARD } from './orchard.js';
 import { LEAVES } from './materials.js';
 
@@ -108,6 +109,6 @@ export const KINDS = [
   },
 ];
 
-KINDS.push(...WILD, ...SEA, ...ORCHARD);       // always last: an animal's number follows from its place in this list
+KINDS.push(...WILD, ...SEA, ...ORCHARD, ...YARD);       // always last: an animal's number follows from its place in this list
 export const KIND = {};
 for (const k of KINDS) { KIND[k.id] = k; Object.assign(k, LEAVES[k.id]); }

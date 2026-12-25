@@ -1,6 +1,11 @@
 // Aglit World server — personas.mjs
 // Who the characters are when a player talks to them in their own words. Everything here comes from the game's story (data.js); the
 // page never sends any of it. It sends ids (who, the step of the main story, the hero in front, the time of day) and they are looked up here.
+import { visitorGroups } from '../../src/berkeley/visitors.js';
+import { campusRoster, studentId } from '../../src/berkeley/campusRoster.js';
+import { locals } from '../../src/earth/trades.js';
+import { MARKETS, residents, FOUNDERS } from '../../src/earth/residents.js';
+import { PLACE } from '../../src/earth/lands.js';
 import { MIKELEX } from '../../src/mikelex/who.js';
 import { CARSHIV } from '../../src/carshiv/who.js';
 import { ageOf } from './children.mjs';
@@ -12,8 +17,33 @@ import { BIOMES, BOSSES, CAMPS, DIALOGUES, HEROES, NPCS, QUESTS, RECIPES, SHRINE
 const PEOPLE = await import('../../src/folk/cast.js').then((m) => m.CAST_FOLK || {}, (err) => { console.log('voice: the new townsfolk cannot be read: ' + err.message); return {}; });
 const FOLK = Object.fromEntries(Object.entries(PEOPLE).filter(([, p]) => p && p.name));
 
-const WORLD = 'The world: the island of Lumenreach, ringed by sea. Long ago the sky cracked and a piece fell out; the starless gap is called the Hollow. Lantern Wardens keep dwamps called Waydwamps lit to hold up the rest. '
-  + 'Places: Dwampville, the village in Sunmeadow Vale; the Pinecrown Highlands in the west; the Glimmerfen, a glowing marsh south-east; the Cinderscar, burnt land in the east; Mount Halcyon, the frozen peak in the north; the Hollow Crown, a fallen sky-temple in the middle. Small thieves called Gloomkin bother travellers.';
+// Use the same stories and directions as the characters in the world.
+// Only plain data belongs here. The renderer never runs on the reply server.
+function resident(id, name, title, place, know, age) {
+  FOLK[id] = { name, title, place, age, regional: true, persona: { home: 'near ' + place, pet: '', family: '', know } };
+}
+campusRoster((name, title, role, x, z, yaw, top, style, extras, lines, delay, look) => {
+  const place = look?.place || (role === 'meet' || role === 'study' ? 'Soda Hall, UC Berkeley' : 'UC Berkeley');
+  resident(studentId(name, look?.key), name, title, place, lines.join(' '), 'grown');
+}, () => null, {});
+for (const {place,people} of visitorGroups) {
+  for (const {id,name,title,line} of people) resident(id,name,title,place,line.join(' '),'grown');
+}
+for (const land of Object.keys(MARKETS)) {
+  const [job, trade, , story, route] = locals[land];
+  for (const [i,p] of residents(land, PLACE).entries()) {
+    resident(p.id,p.name,i ? trade : job,PLACE['port_' + land].name,story + ' ' + route, 'grown');
+  }
+}
+for (const [id,p] of Object.entries(FOUNDERS)) {
+  if (FOLK[id]) continue;
+  const town = p.x > 0 ? 'Waxwick' : 'Drumleaf';
+  const roles = { oda_tallow:'Keeper of the Long Candle', pim_sootwick:'Lamplighter, nearly', baro_thum:'Drum Maker', ysa_mirl:'Leaf Mender' };
+  if (roles[id]) resident(id,p.name,roles[id],town,'You know the roads around ' + town + '.',p.child ? 'child' : 'grown');
+}
+
+const WORLD = 'The world: the island of Dwamptopia, ringed by sea. Long ago the sky cracked and a piece fell out; the starless gap is called the Hollow. Lantern Wardens keep dwamps called Waydwamps lit to hold up the rest. '
+  + 'Places: Dwamptopia, the village in Sunmeadow Vale; the Pinecrown Highlands in the west; the Glimmerfen, a glowing marsh south-east; the Cinderscar, burnt land in the east; Mount Halcyon, the frozen peak in the north; the Hollow Crown, a fallen sky-temple in the middle. Small thieves called Gloomkin bother travellers.';
 
 /** What everybody has heard, by the step of the main story. A character never knows more than this and their own part. */
 const NEWS = {
@@ -107,13 +137,13 @@ CAST.lucas_npc = { age: 'child',
 };
 CAST.mikelex = MIKELEX;       // the walking lantern: me, know, not and off stand in src/mikelex/who.js
 CAST.jichen = {
-  me: 'Jichen, the healer of Dwampville, in your forties, with calm hands and very dry humour. You take the pulse of everything, kettles and benches too, and report it. You never fuss.',
+  me: 'Jichen, the healer of Dwamptopia, in your forties, with calm hands and very dry humour. You take the pulse of everything, kettles and benches too, and report it. You never fuss.',
   know: 'You sit on the grass just outside the west gate, with a bench, a kettle and drying herbs. You carry your round drying tray on your back. You mend hurt, fallen and poisoned people for nothing, once they ask you to with "Heal us". You can cure everybody except your houseplant.',
   not: 'weapons, stars, and what your patients told you in private', off: 'by taking their pulse, finding it interesting and offering tea',
 };
 /** People with a name and a job but no part written above: from data.js, the wardrobe's quest and the new townsfolk. */
 CAST.carshiv = CARSHIV;       // who runs through the village: me, know, not and off stand in src/carshiv/who.js
-const EXTRA = { carshiv: CARSHIV, jichen: { name: 'Jichen', title: 'Healer of Dwampville' }, lucas_npc: { name: 'Lucas', title: 'The Creator' }, mikelex: MIKELEX };
+const EXTRA = { carshiv: CARSHIV, jichen: { name: 'Jichen', title: 'Healer of Dwamptopia' }, lucas_npc: { name: 'Lucas', title: 'The Creator' }, mikelex: MIKELEX };
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), text = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
 const card = (id) => (own(HEROES, id) ? HEROES[id] : own(NPCS, id) ? NPCS[id] : own(FOLK, id) ? FOLK[id] : own(EXTRA, id) ? EXTRA[id] : null);
 /** A part made from what the game already says about somebody: name, job, place and the lines they speak. */
@@ -196,6 +226,11 @@ const about = (words, re) => words.toLowerCase().split(/[^a-z]+/).some((w) => re
  *  "A visitor", because "somebody you know" made it guess who that is. */
 export function persona(who, at, text = '') {
   const to = HEROES[at.as].name, more = [], own_ = fact(who, text), f = factsOf(who);
+  if (FOLK[who]?.regional) {
+    // A campus guide should use their own directions instead of the island's quest tracker.
+    at = { ...at, place: '', step: null };
+    if (ASKS.test(text) || HERE.test(text)) more.push(FOLK[who].persona?.know || '');
+  }
   if (own_) more.push(own_);
   if (!f.pet && about(text, PET)) more.push('You have no pet.');
   if (!f.family && about(text, FAMILY)) more.push('You have no family here.');
@@ -205,7 +240,7 @@ export function persona(who, at, text = '') {
   if (at.step && ASKS.test(text)) more.push('The visitor\'s next step is exactly this: ' + at.step + '.');
   if (GIFTS.test(text)) more.push((at.step && ASKS.test(text) ? '' : 'You need no help today. ') + 'You own nothing that you could give away.');      // a fact, not an order: "say that …" was repeated word for word
   const name = nameOf(who), me = first(partOf(who).me), named = /\b(my name|who am i|(know|remember|recogni[sz]e) me)\b/i.test(text);
-  return 'You are ' + (me.startsWith(name.split(' ')[0]) ? me : name + ', ' + me) + ' You live ' + (f.home ? f.home + ', ' : '') + 'on the island of Lumenreach.' + (f.pet ? ' ' + f.pet : '') + (f.family ? ' ' + f.family : '')
+  return 'You are ' + (me.startsWith(name.split(' ')[0]) ? me : name + ', ' + me) + ' You live ' + (f.home ? f.home + ', ' : '') + (FOLK[who]?.regional ? 'in the wider world.' : 'on the island of Dwamptopia.') + (f.pet ? ' ' + f.pet : '') + (f.family ? ' ' + f.family : '')
     + (isChild(who) ? ' You are a child; everything you say is innocent.' : '') + (more.length ? ' ' + more.join(' ') : '')
     + ' You talk with ' + (named ? to + ', the ' + HEROES[at.as].title + ', whom you know' : 'a welcome visitor') + '. Answer exactly what was said, in one or two short spoken sentences.';
 }

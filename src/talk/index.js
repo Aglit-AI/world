@@ -2,10 +2,10 @@
 // Aglit World — talk/index.js
 // Open conversations: every talk with somebody has a "Say something" button (mouse, E, the pad's top button, touch). It opens a text field, and
 // the answer comes from the game server (server/voice/), where the character's story lives. quests.js waits while active(); written dialogue
-// is untouched. Without live replies the button and the field stay, and the character has written answers to the prepared questions and says of anything
-// else that they did not catch it (written.js), with a note that live replies are resting.
+// is untouched. Without live replies the player can still type. Matching questions have written replies (written.js).
 // The page sends only the player's words and ids. Whoever writes that they want to die or hurt themselves gets help instead (care.js), and nothing is sent.
 // =============================================================================
+import { cleanMessage } from '../cleanMessage.js';
 import { G, emit, speakerInfo, phaseForHour, activeHeroId, biomeAt } from '../core.js';
 import { NPCS, DIALOGUES } from '../data.js';
 import { linesOf, answerTo } from './written.js';
@@ -15,11 +15,12 @@ import { needsCare } from './care.js';
 import * as careview from './careview.js';
 
 const TYPE = 46;                 // characters per second, as fast as the words arrive at most
+const REPLY_LIMIT = 150000;       // 60s in line + 80s to answer, with room for delivery (server/voice/HOSTING.md)
 const LEFT_FROM = 40;            // the counter appears when this few characters are left
-const live = { ok: false, who: [], max: 200, at: -1e9, asking: false, none: false, starting: false };
+const live = { ok: false, who: [], max: 200, at: -1e9, asking: null, none: false, starting: false, failed: false };
 let el = null, npc = null, who = '', talk = '', turnNo = 0, stop = null;
 let btn = null, guest = null, relock = false;   // the button · somebody who is not in G.npcs (meet) · the mouse goes back to the camera afterwards
-let full = '', n = 0, more = false, saying = false, openedAt = -1, wasAt = 0, askedAt = 0;
+let full = '', n = 0, more = false, saying = false, wasAt = 0, askedAt = 0;
 
 const h = (tag, cls, text, attrs) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
 const heroOf = (id) => (NPCS[id] && NPCS[id].hero) || id;
@@ -28,20 +29,24 @@ const defOf = (id) => (npc && npc.id === id && npc.def) || NPCS[id] || NPCS[id +
 const lines = () => linesOf(heroOf(who), defOf(who));
 
 /** Asks the game server whether live replies exist here. A server without them answers 404: then every answer is a written line. */
-async function check(near) {
-  if (live.none || live.asking || performance.now() - live.at < (live.ok ? 30000 : 8000)) return;
-  live.asking = true;
+function check(near, sending = false) {
+  if (live.asking) return live.asking;
+  const ttl = live.none ? 60000 : live.ok ? 30000 : sending ? 1000 : 8000;
+  if (performance.now() - live.at < ttl) return;
+  return live.asking = readStatus(near).finally(() => { live.at = performance.now(); live.asking = null; });
+}
+async function readStatus(near) {
   try {
     const r = await fetch('/voice/status' + (near ? '?near' : ''), { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(8000) });
-    live.none = r.status === 404;                 // this server has no characters to ask: do not ask it again
+    live.none = r.status === 404;                 // this server has no characters to ask: check again after a minute
     const s = r.ok && /json/.test(r.headers.get('content-type') || '') ? await r.json() : null;
+    live.failed = !s && !live.none && r.status !== 403;
     live.ok = !!s && s.live === true; live.who = s && Array.isArray(s.who) ? s.who : []; live.starting = !!s && s.why === 'starting'; if (s && s.max > 0) live.max = s.max;
     if (live.starting) setTimeout(() => { live.at = -1e9; check(); }, 6000);
-  } catch { live.ok = live.starting = false; }
-  live.at = performance.now(); live.asking = false;
+  } catch { live.failed = true; live.ok = live.starting = false; }
 }
 /** Is a live answer from them worth asking for? */
-const answers = (id) => heroOf(id) !== 'rachel' && (live.ok || live.starting) && live.who.includes(heroOf(id));
+const answers = (id) => (live.ok || live.starting) && live.who.includes(heroOf(id));
 /** Who the running dialogue is with: somebody of G.npcs, or a guest. Nobody for a voice from nowhere. */
 function person() {
   const d = G.dialogue; if (!d.active) return null;
@@ -94,6 +99,16 @@ function nearby() {
   near.firstChild.hidden = G.intent.device === 'touch';
   if (G.intent.confirm && !G.intent.interact && G.time.now - playAt > 0.6) approach();      // not the Enter that has just ended a talk
 }
+// The multiplayer listener runs in capture phase, before the game reads
+// confirm. Give the visible NPC prompt priority over broadcasting a message.
+export function openNearby() {
+  const f=G.focus;
+  if (G.mode !== 'play' || G.combat.inCombat || !f?.enabled || f.ref?.down ||
+      (f.kind!=='npc' && typeof f.talk!=='function')) return false;
+  // This is a fresh keydown. The frame-based repeat guard belongs only to nearby().
+  approach();
+  return true;
+}
 function approach() {
   const f = G.mode === 'play' ? G.focus : null; if (!f) return false;
   if (typeof f.talk === 'function') return meet(f.talk());
@@ -106,17 +121,16 @@ function build() {
   if (!layer) return false;
   el = { layer, root: h('div', 'talk'), box: h('div', 'dlg'), plate: h('div', 'dlg-plate'), you: h('div', 'talk-you'), text: h('div', 'dlg-text', '', { 'aria-live': 'polite' }), mark: h('div', 'talk-mark'),
     row: h('form', 'talk-row'), input: h('input', '', '', { type: 'text', autocomplete: 'off', autocapitalize: 'sentences', enterkeyhint: 'send', 'aria-label': 'What do you want to say?' }), left: h('span', 'talk-left'),
-    send: h('button', '', 'Say it', { type: 'submit' }), back: h('button', '', 'Back', { type: 'button' }), ask: h('div', 'talk-ask') };
+    send: h('button', '', 'Say it', { type: 'submit' }), back: h('button', '', 'Back', { type: 'button' }) };
   el.box.append(el.plate, el.you, el.text, el.mark);
   el.row.append(el.input, el.left, el.send, el.back);
-  el.root.append(el.box, el.row, el.ask);
+  el.root.append(el.box, el.row);
   layer.append(el.root);
   el.row.addEventListener('submit', (e) => { e.preventDefault(); say(el.input.value); });
   el.back.addEventListener('click', close);
   // while the field has the keyboard, nothing else in the game hears it (key releases still pass, so no key stays stuck)
-  el.root.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); close(); } });
-  el.input.addEventListener('input', () => { count(); el.root.classList.toggle('typed', !!el.input.value); });
-  el.ask.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) say(b.dataset.say); });
+  el.root.addEventListener('keydown', (e) => { e.stopPropagation(); });
+  el.input.addEventListener('input', count);
   if (window.visualViewport) {                      // a phone's on-screen keyboard must not cover the field
     const lift = () => { const v = window.visualViewport; el.root.style.marginBottom = npc ? Math.max(0, window.innerHeight - v.height - v.offsetTop) + 'px' : ''; };
     window.visualViewport.addEventListener('resize', lift); window.visualViewport.addEventListener('scroll', lift);
@@ -144,27 +158,32 @@ function address(id) {
   el.plate.textContent = s.name; el.box.style.setProperty('--sc', s.color);
   el.input.maxLength = live.max; el.input.placeholder = 'Say something to ' + s.name + '…';
   el.you.textContent = ''; full = ''; n = 0; mark(''); el.text.textContent = '';
-  el.ask.replaceChildren(...lines().ask.map((t, i) => { const b = h('button', '', '', { type: 'button' }); b.append(h('kbd', '', ['▲', '▶', '▼'][i]), t); b.dataset.say = t; return b; }));
   pose('idle'); count();
 }
 /** End the running reply and the server's memory of the conversation. */
 function hush() {
   turnNo++; saying = more = false;
   if (stop) { stop.abort(); stop = null; }
-  if (talk) { post('end', { talk }, { keepalive: true }).catch(() => {}); talk = ''; }
+  retire();
   if (el) busy(false);
 }
-function busy(v) { el.send.disabled = v; for (const b of el.ask.children) b.disabled = v; }
+function retire() {
+  const id = talk; talk = ''; opening = null;
+  if (id) post('end', { talk: id }, { keepalive: true }).catch(() => {});
+}
+function busy(v) { el.send.disabled = v; }
 
 /** Open the field with this NPC (an entry of G.npcs). Called by quests.js from the player's own press. */
 export function open(target) {
   if (npc || !target || !G.dialogue.active || (!el && !build())) return false;
   if (G.sys.input) G.sys.input.exitPointerLock();
-  npc = target; openedAt = G.time.frame;
-  el.layer.classList.add('talking'); el.root.classList.remove('typed'); el.input.value = '';
-  address(npc.id); begin();
+  npc = target;
+  el.layer.classList.add('talking'); el.input.value = '';
+  address(npc.id);
+  if (answers(who)) begin();
+  else Promise.resolve(check(true)).then(() => { if (npc === target) begin(); });
   show(G.dialogue.speaker === npc.id || G.dialogue.speaker === npc.hero || G.dialogue.speaker === heroOf(npc.id) ? G.dialogue.text : '');     // the line they have just said stays until the first answer
-  if (G.intent.device !== 'gamepad') try { el.input.focus({ preventScroll: true }); } catch { /* the player taps the field */ }
+  try { el.input.focus({ preventScroll: true }); } catch { /* the player taps the field */ }
   return true;
 }
 /** Back to the written choices. */
@@ -176,11 +195,11 @@ export function close() {
   el.root.style.marginBottom = ''; el.layer.classList.remove('talking');
 }
 
-/** No live reply: their own answer to a prepared question, or plainly that they did not catch it. The note says why, and the questions stay below. */
+/** Match the player's own words to a written answer if live replies are unavailable. */
 function written(kind, question) {
-  const l = lines(), a = kind === 'lost' ? answerTo(question, heroOf(who), defOf(who)) : '';
+  const l = lines(), a = kind === 'lost' || kind === 'scripted' ? answerTo(question, heroOf(who), defOf(who)) : '';
   full = a || l[kind]; n = 0; more = false;
-  mark(kind === 'busy' ? 'written line · many are asking just now' : kind === 'off' ? 'written line' : a ? 'written line · live replies are resting' : 'live replies are resting · these questions work'); start();
+  mark(kind === 'busy' ? 'written line · many are asking just now' : kind === 'off' || kind === 'scripted' ? 'written line' : a ? 'written line · live replies are resting' : 'live replies are resting'); start();
 }
 /** Help from real people instead of an answer. Afterwards the talk is over, and begins at the same line the next time: no joke waits behind the page. */
 function care() {
@@ -203,56 +222,120 @@ function begin() {
   if (talk || !answers(who)) return Promise.resolve();
   if (opening && opening.who === who) return opening.done;
   const me = opening = { who, done: null }, here = () => npc && who === me.who && opening === me;
-  me.done = post('open', { who }).then((o) => (o.ok ? o.json() : {})).catch(() => ({})).then((o) => {
+  me.done = post('open', { who: heroOf(who) }, { signal: AbortSignal.timeout(10000) }).then(o => o.ok ? o.json() : { status: o.status }).catch(() => ({ status: 0 })).then((o) => {
     if (o.talk) { if (here()) talk = o.talk; else post('end', { talk: o.talk }).catch(() => {}); }
     if (opening === me) opening = null;
+    return o.status;
   });
   return me.done;
 }
 
 async function say(raw) {
   const text = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, live.max);
-  if (!text || !npc || stop) return;
+  if (!text || !npc || stop || person() !== npc) return;
   if (needsCare(text)) return care();
-  const mine = ++turnNo, ctl = stop = new AbortController(), here = () => mine === turnNo && npc;
-  el.input.value = ''; count(); el.root.classList.remove('typed'); busy(true);
-  el.you.textContent = 'You: ' + text; mark('');
+  const mine = ++turnNo, target = npc, speaker = who, ctl = stop = new AbortController();
+  const here = () => mine === turnNo && npc === target && who === speaker;
+  el.input.value = ''; count(); busy(true);
+  el.you.textContent = 'You: ' + cleanMessage(text); mark('');
   full = ''; n = 0; saying = false; more = true; askedAt = G.time.now; pose('idle');
   el.text.replaceChildren((() => { const d = h('span', 'talk-dots', '', { role: 'img', 'aria-label': 'Thinking' }); d.append(h('i'), h('i'), h('i')); return d; })());
   let end = 'none';
-  if (!answers(who)) await new Promise((ok) => setTimeout(ok, 500));       // nobody to ask: a breath, then a written line
+  // A quick first question can arrive before the initial status request. Recheck a sleeping
+  // service on subsequent submissions even when the player never left the conversation.
+  const scripted = heroOf(who) === 'rachel' && lines().ask.includes(text);
+  if (!scripted && !answers(who)) await check(true, true);
+  if (!here()) return;
+  if (scripted || !answers(who)) {
+    if (!scripted && live.failed) end = 'error';
+    await new Promise((ok) => setTimeout(ok, 300));
+  }
   else try {
     end = 'error';
-    for (let again = 0; again < 2; again++) {
-      if (!talk) await begin(); if (!here()) return;
-      if (!talk) { if (again) break; await new Promise((ok) => setTimeout(ok, 400)); if (!here()) return; continue; }
-      let r; try { r = await post('say', { talk, text, now: now() }, { signal: ctl.signal }); } catch (err) { if (again || ctl.signal.aborted) throw err; await new Promise((ok) => setTimeout(ok, 400)); if (!here()) return; continue; }      // the line broke: once more
-      if (r.status === 404 && !again) { talk = ''; continue; }              // the server forgot us (a restart, or a long silence): start over once
-      if (r.status === 429) end = 'busy';
-      if (r.ok && r.body) end = await receive(r.body, here);
-      break;
+    let retriedOpen = false, reopened = false;
+    for (;;) {
+      const status = !talk && await begin();
+      if (!here()) return;
+      if (status === 403) { end = 'denied'; break; }
+      if (status === 429 || status === 503) { end = 'busy'; break; }
+      if (!talk) {
+        if (retriedOpen) break;
+        retriedOpen = true;
+        await new Promise((ok) => setTimeout(ok, 400));
+        if (!here()) return;
+        continue;
+      }
+      // Only a 404 confirms that the server never accepted the question.
+      // A broken connection may have lost just the answer. Let the player retry.
+      const timer = setTimeout(() => ctl.abort(), REPLY_LIMIT);
+      try {
+        const r = await post('say', { talk, text, now: now() }, { signal: ctl.signal });
+        if (!here()) return;
+        if (!r.ok) r.body?.cancel().catch(() => {});
+        if (r.status === 404) {
+          talk = '';
+          if (reopened) break;
+          reopened = true;
+          continue;
+        }
+        if (r.status === 409 || r.status === 429 || r.status === 503) end = 'busy';
+        if (r.status === 403) end = 'denied';
+        if (r.ok && r.body) end = await receive(r.body, here);
+        break;
+      } finally { clearTimeout(timer); }
     }
   } catch { end = 'error'; }
   if (!here()) return;
+  if (ctl.signal.aborted) end = 'timeout';
   stop = null; busy(false); more = false;
-  if (end !== 'ok') { live.at = -1e9; saying = false; written(end === 'refused' ? 'off' : end === 'busy' ? 'busy' : 'lost', text); }
+  const retry = end === 'error' || end === 'timeout' || end === 'busy';
+  const interrupted = !!full;
+  if (retry || end === 'denied') retire();
+  if (retry && !el.input.value && person() === target) {
+    el.input.value = raw;
+    count();
+  }
+  if (end !== 'ok') {
+    if (end === 'error' || end === 'timeout') { live.at = -1e9; live.ok = live.starting = false; }
+    saying = false;
+    written(scripted ? 'scripted' : end === 'refused' ? 'off' : end === 'busy' ? 'busy' : 'lost', cleanMessage(text));
+  }
   else mark('live reply', true);
+  if (end === 'refused') mark('Try a different question about the game.');
+  else if (end === 'denied') mark('This server blocked live replies. Try opening the game directly.');
+  else if (!scripted && end === 'none') {
+    if (live.starting) mark('The local model is starting. Try again shortly.');
+    else if (live.none) mark('This server has no live reply service.');
+    else if (live.ok && !answers(who)) mark('This character has written replies only.');
+    else mark('Live replies are unavailable. Try again shortly.');
+  } else if (end === 'busy') mark('Busy right now. Try again shortly.');
+  else if (end === 'timeout') mark('The reply timed out. Try again.');
+  else if (end === 'error') mark(interrupted ? 'The reply was interrupted. Try again.' : 'No reply arrived. Try again.');
   if (G.intent.device === 'kbm') el.input.focus({ preventScroll: true });
 }
 async function receive(body, here) {
-  const read = body.pipeThrough(new TextDecoderStream()).getReader(); let buf = '', end = 'error';
-  for (;;) {
-    const { value, done } = await read.read(); if (done || !here()) break;
-    buf += value;
-    for (let i; (i = buf.indexOf('\n')) >= 0;) {
-      const l = buf.slice(0, i); buf = buf.slice(i + 1); if (!l) continue;
-      const m = JSON.parse(l);
-      if (m.care) { care(); return 'care'; }                                 // the server noticed what this page did not
-      if (Number.isInteger(m.wait) && here()) mark(m.wait > 0 ? 'thinking… ' + m.wait + (m.wait === 1 ? ' question' : ' questions') + ' before yours' : 'thinking…');
-      if (typeof m.text === 'string') { full = m.text.slice(0, 600); n = Math.min(n, full.length); if (full) { if (saying) emit('dialogue:more', { speaker: heroOf(who), text: full }); else mark(''); start(); } } else if (m.end) end = m.end;
+  const read = body.pipeThrough(new TextDecoderStream()).getReader(); let buf = '';
+  try {
+    for (;;) {
+      const { value, done } = await read.read();
+      if (done || !here()) return 'error'; // EOF without an explicit final line
+      buf += value;
+      for (let i; (i = buf.indexOf('\n')) >= 0;) {
+        const l = buf.slice(0, i); buf = buf.slice(i + 1); if (!l) continue;
+        const m = JSON.parse(l);
+        if (m.care) { care(); return 'care'; }
+        if (Number.isInteger(m.wait) && here()) mark(m.wait > 0 ? 'thinking… ' + m.wait + (m.wait === 1 ? ' question' : ' questions') + ' before yours' : 'thinking…');
+        if (typeof m.text === 'string') { full = m.text.slice(0, 600); n = Math.min(n, full.length); if (full) { if (saying) emit('dialogue:more', { speaker: heroOf(who), text: full }); else mark(''); start(); } }
+        if (m.end) {
+          if (m.end === 'refused' || m.end === 'busy') return m.end;
+          return m.end === 'ok' && full ? 'ok' : 'error';
+        }
+      }
     }
+  } finally {
+    read.cancel().catch(() => {});
+    read.releaseLock();
   }
-  return end;
 }
 
 /** Every frame, before quests.update. */
@@ -261,6 +344,8 @@ export function update(dt) {
   if (guest && !G.dialogue.active) guest = null;
   if (relock && G.mode !== 'dialogue') { relock = false; if (G.mode === 'play' && !G.uiHold && G.sys.input) G.sys.input.requestPointerLock(); }
   offer(); nearby(); wish.offer(() => live.ok);
+  // Android Back and gamepad cancel also work before the free-text field is opened.
+  if (G.mode === 'dialogue' && G.intent.cancel && person()) { leaveConversation(); return; }
   if (!npc && btn && !btn.hidden && G.intent.skill) { open(person()); return; }
   if (!npc) { if (G.mode === 'play' && G.focus && (G.focus.kind === 'npc' || G.focus.talk)) check(true); return; }      // walking up to somebody: ask before the talk opens
   if (!G.dialogue.active || (G.mode !== 'dialogue' && G.mode !== 'menu')) { close(); return; }
@@ -271,14 +356,22 @@ export function update(dt) {
     if (n >= full.length && !more) { saying = false; pose('idle'); }
   }
   else if (stop && askedAt && G.time.now - askedAt > 8) { askedAt = 0; mark('still thinking…'); }
-  const it = G.intent;
-  el.root.classList.toggle('pad', it.device === 'gamepad');
-  if (G.time.frame <= openedAt + 1) return;                // the press that opened the field
-  if (it.cancel) { close(); return; }
-  if (it.device === 'gamepad' && it.switchTo >= 1 && it.switchTo <= 3 && !stop) say(lines().ask[it.switchTo - 1]);
+}
+
+// Back returns to the written choices. Escape leaves the conversation without completing a quest.
+function leaveConversation() {
+  const p = person();
+  if (!p) return;
+  if (guest) { close(); G.sys.quests.advance(); }
+  else G.sys.quests.pauseTalk(p.id);
 }
 
 export function init() {
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented || G.mode !== 'dialogue' || careview.isOpen() || !person()) return;
+    e.preventDefault(); e.stopPropagation();
+    leaveConversation();
+  }, true);
   deeds.init(); wish.init(() => live.ok, check);
   document.head.append(h('link', '', '', { rel: 'stylesheet', href: new URL('./talk.css', import.meta.url).href }));
   window.addEventListener('pagehide', () => { if (npc) hush(); });

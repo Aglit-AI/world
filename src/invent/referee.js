@@ -11,6 +11,7 @@
 //         inv { a:'at', i, v, b, o, c }  inv { a:'sit', i, n, p }  inv { a:'up', p }  inv { a:'mover', i, p }  inv { a:'open', i, on }  inv { a:'hold', i, on, p }  inv { a:'no', why, of }
 //   card  { i, o: owner, m: mover, d, b: poses, oil, by: [who pegged each part], s: [[part, player]], on: open, v, h: 1 while it stands on the stand }
 // v counts the changes to a design, so a pose for an older shape is dropped.
+import { OPEN } from '../earth/lands.js';
 import { PARTS, LIMIT } from './parts.js';
 import { cleanDesign, cleanRow, posesOf, takeOut, lowest } from './design.js';
 import { YARD, YARD_AT, YARD_NEAR, YARD_WAIT, YARD_FAR, NOBODY } from './yard.js';
@@ -18,13 +19,13 @@ import { rot, qMul, qNorm } from './physics.js';
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const whole = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
-const WIDE = 70000, SLACK = 6, LATE = 2500, REACH = LIMIT.near + 3;
+const WIDE = 700000, SLACK = 6, LATE = 2500, REACH = LIMIT.near + 3;
 const flat = (a, b) => Math.hypot(a.x - b[0] / 100, a.z - b[2] / 100);
 
 /** A pose from outside: seven whole numbers, a real rotation, inside the world. */
 export function cleanPose(b) {
   if (!Array.isArray(b) || b.length !== 7) return null;
-  for (let i = 0; i < 3; i++) if (!whole(b[i], -WIDE, WIDE)) return null;
+  for (let i = 0; i < 3; i++) if (!whole(b[i], i===1?-70000:-WIDE, i===1?70000:WIDE)) return null;
   for (let i = 3; i < 7; i++) if (!whole(b[i], -1000, 1000)) return null;
   return Math.abs(Math.hypot(b[3], b[4], b[5], b[6]) - 1000) > 6 ? null : b.slice();
 }
@@ -76,7 +77,13 @@ export class Referee {
     if (this.parts + more > L.worldParts || (fresh && this.count >= L.world)) return 'world';
     return '';
   }
-  okPose(b) { return Math.abs(b[0] / 100) < this.half && Math.abs(b[2] / 100) < this.half && b[1] / 100 < this.ground(b[0] / 100, b[2] / 100) + LIMIT.high + LIMIT.size && b[1] / 100 > this.ground(b[0] / 100, b[2] / 100) - LIMIT.size - 2; }
+  okPose(b) {
+    const x=b[0]/100, z=b[2]/100;
+    if (!(Math.abs(x)<this.half && Math.abs(z)<this.half) &&
+        !OPEN.some(w=>x>w.x0+2 && x<w.x1-2 && z>w.z0+2 && z<w.z1-2)) return false;
+    const floor=this.ground(x,z);
+    return b[1]/100 < floor+LIMIT.high+LIMIT.size && b[1]/100 > floor-LIMIT.size-2;
+  }
   hold(M, on, p) { M.h = on; this.out.cast({ t: 'inv', a: 'hold', i: M.i, on, p }); }
   setMover(M, slot) { if (M.m === slot) return; M.m = slot; M.bank = SLACK; M.ctl = [0, 0, 0, 0]; this.out.cast({ t: 'inv', a: 'mover', i: M.i, p: slot }); }
   driver(M) { for (const [n, s] of M.seats) if (PARTS[M.d[n][0]].helm) return s; return -1; }

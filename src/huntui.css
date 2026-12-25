@@ -121,9 +121,9 @@
 .hk-belt { position: relative; display: flex; align-items: center; gap: .35em; padding-bottom: 1.35em; }
 .hk-cur { position: relative; width: 3.5em; height: 3.5em; border-radius: 1.1em 1.1em .3em 1.1em; background: var(--paper); box-shadow: var(--line), var(--shadow); display: grid; place-items: center; }
 .hk-ic .ic { width: 2.2em; height: 2.2em; display: block; }
-.hk-cur > b { position: absolute; right: -.3em; bottom: -.3em; min-width: 1.5em; text-align: center; border-radius: 99px; background: var(--ink); color: var(--paper); font: 700 .85em/1.5 var(--f-display); padding: 0 .3em; }
+.hk-cur > b { position: absolute; left: -.3em; top: -.3em; min-width: 1.5em; text-align: center; border-radius: 99px; background: var(--ink); color: var(--paper); font: 700 .85em/1.5 var(--f-display); padding: 0 .3em; }
 .hk-cur > b:empty { display: none; }
-.hk-cur > kbd { position: absolute; left: -.5em; top: -.6em; }
+
 .hk-cur.none .hk-ic { opacity: .35; filter: grayscale(1); }
 .hk-cur.none > b { background: var(--danger); }
 .hk-cur.used { animation: lr-pop .25s ease; }
@@ -135,7 +135,7 @@
 .hk-side:empty { visibility: hidden; }
 .hk-side .ic { width: 1.35em; height: 1.35em; display: block; opacity: .85; }
 .hk-nm { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); font: 600 .8em var(--f-display); color: var(--paper); text-shadow: var(--outline); white-space: nowrap; }
-.hk-ck { position: absolute; right: -.4em; top: -.1em; }
+.hk-ck { position: absolute; right: -.4em; bottom: 2.05em; }
 .hh-kit.spark .hk-cur { animation: lr-pop .3s ease; }
 
 .hh-touch { display: none; }
@@ -143,7 +143,7 @@
 .hh-touch button.down { transform: scale(.92); background: var(--night-soft); }
 .hh-touch .ic { width: 1.8em; height: 1.8em; display: block; }
 .hh-touch .ic .l { stroke: var(--paper); }
-.hh-touch b { position: absolute; right: -.1em; bottom: -.1em; min-width: 1.5em; border-radius: 99px; background: var(--ink); color: var(--paper); font: 700 .8em/1.5 var(--f-display); text-align: center; }
+.hh-touch b { position: absolute; left: -.1em; top: -.1em; min-width: 1.5em; border-radius: 99px; background: var(--ink); color: var(--paper); font: 700 .8em/1.5 var(--f-display); text-align: center; }
 .touch-on .hh-touch { display: block; }
 .touch-on .hk-belt { display: none; }
 .touch-on .hh-kit { right: 17.6em; bottom: 7.6em; }

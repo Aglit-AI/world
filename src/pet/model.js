@@ -1,22 +1,24 @@
 // =============================================================================
 // Aglitica: pet/model.js
 // buildSlime(look): one slime that looks as asked. Shapes are shared by all slimes; colours and the painted pattern are its own.
-// Draws: body, its ink line, face, droplet, shadow, and two more when it wears something. figure.root stands at the ground, face to +z.
+// A single jelly silhouette, painted face and shadow. The optional outfit moves with the body.
 // =============================================================================
 import * as THREE from 'three';
-import { toonMat, addOutline, outlineMat, outlineGeometry, part, mergeGeometries } from '../toon.js';
+import { toonMat, outlineMat, outlineGeometry, part, mergeGeometries } from '../toon.js';
 import { cleanLook, hexToHsl, hslToHex, luminance } from './look.js';
-import { wearShape, keepsCurl, dropPlace, showsShine, sweep } from './wear.js';
+import { wearShape, showsShine, sweep } from './wear.js';
 
-export const SCALE = 1.02;                                   // a slime of size 1 is 0.96 m wide
-const INK = '#30182b', GLEAM = '#fff7f0', clock = { value: 0 };
-const radius = (v) => 0.45 * Math.sin(Math.PI * v) * (1.12 - 0.28 * v);
+export const SCALE = 1.02;
+const INK = '#17284c', GLEAM = '#fffdf1', clock = { value: 0 };
+// A low centre of mass and a rounded crown. Face and skin use the
+// same profile, including when the figure squashes into a landing.
+const radius = v => .45 * Math.sin(Math.PI*v) ** .92 * (1.16-.32*v);
 
-function bodyShape(curlK) {                                  // the jelly of anime/slimes.js, with places for a painted pattern
-  const around = 32, up = 26, p = [], uv = [], idx = [];
+function bodyShape() {
+  const around = 32, up = 22, p = [], uv = [], idx = [];
   for (let j = 0; j <= up; j++) for (let i = 0; i <= around; i++) {
-    const v = j / up, a = i / around * Math.PI * 2, r = radius(v), curl = Math.pow(v, 8) * curlK;
-    p.push(r * Math.sin(a) - 0.32 * curl, 0.32 * (1 - Math.cos(Math.PI * v)) + 0.09 * curl, r * Math.cos(a)); uv.push(i / around, v);
+    const v = j / up, a = i / around * Math.PI * 2, r = radius(v);
+    p.push(r * Math.sin(a), 0.32 * (1 - Math.cos(Math.PI * v)), r * Math.cos(a)); uv.push(i / around, v);
   }
   for (let j = 0; j < up; j++) for (let i = 0; i < around; i++) { const a = j * (around + 1) + i, b = a + around + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
@@ -26,22 +28,26 @@ function bodyShape(curlK) {                                  // the jelly of ani
 }
 
 // ---------- the face ----------
-const ball = new THREE.SphereGeometry(1, 14, 10);
+const ball = new THREE.SphereGeometry(1, 10, 7);
 /** How far the skin stands out in front at (x, y). */
 const front = (x, y) => { const v = Math.acos(1 - Math.min(0.62, Math.max(0.02, y)) / 0.32) / Math.PI, r = radius(v); return Math.sqrt(Math.max(0.0004, r * r - x * x)); };
 const dab = (c, x, y, sx, sy, out = 0, deep = 0.014) => { const z = front(x, y); return part(part(ball, c, { sx, sy, sz: deep }), null, { x: x * (1 + out), y, z: z * (1 + out), ry: Math.atan2(x, z), rx: -(y - 0.3) * 1.5 }); };
 const line = (pts, r = 0.011, c = INK) => sweep(pts.map(([x, y]) => { const z = front(x, y), k = 1.012; return [x * k, y, z * k, r]; }), c, { sides: 6, steps: 16 });
 const both = (fn) => [-1, 1].flatMap(fn);
-const EX = 0.192, EY = 0.373;
+const EX = 0.139, EY = 0.385;
 const EYES = {
-  bead: () => both((s) => [part(ball, INK, { x: s * EX, y: EY, z: 0.373, sx: 0.052, sy: 0.061, sz: 0.044 }), part(ball, GLEAM, { x: s * EX - 0.013, y: 0.392, z: 0.412, sx: 0.016, sy: 0.017, sz: 0.01 })]),
+  bead: () => both((s) => [
+    dab(INK,s*EX,EY,.047,.067,.008,.024),
+    dab('#12658c',s*EX,EY-.024,.034,.03,.053,.011),
+    dab(GLEAM,s*EX-.012,EY+.023,.013,.018,.067,.011),
+  ]),
   wide: () => both((s) => [dab(INK, s * 0.2, EY, 0.078, 0.086, 0, 0.034), dab(GLEAM, s * 0.2 - 0.024, EY + 0.032, 0.027, 0.029, 0.075), dab(GLEAM, s * 0.2 + 0.026, EY - 0.034, 0.013, 0.014, 0.075)]),
   star: () => both((s) => { const x = s * 0.196, g = [dab(INK, x, EY, 0.07, 0.077, 0, 0.034)]; for (const [a, b] of [[0.044, 0.0085], [0.0085, 0.05], [0.021, 0.022]]) g.push(dab('#ffe28a', x, EY + 0.004, a, b, 0.08, 0.008)); return g; }),
   sleepy: () => both((s) => [dab(INK, s * EX, EY - 0.014, 0.056, 0.036, 0, 0.034), dab(GLEAM, s * EX - 0.018, EY - 0.008, 0.013, 0.011, 0.075), line([[s * EX - 0.072, EY + 0.012], [s * EX, EY + 0.024], [s * EX + 0.072, EY + 0.012]], 0.0125)]),
   tall: () => both((s) => [dab(INK, s * 0.158, EY, 0.036, 0.084, 0, 0.034), dab(GLEAM, s * 0.158 - 0.007, EY + 0.037, 0.014, 0.021, 0.08)]),
-  dot: () => both((s) => [dab(INK, s * 0.176, EY - 0.008, 0.029, 0.031, 0, 0.026)]),
+  dot: () => shut(1),
 };
-const CURL = [[-0.118, 0.295], [-0.065, 0.259], [0, 0.284], [0.065, 0.259], [0.118, 0.295]];
+const CURL = [[-.068,.289],[-.04,.261],[.003,.259],[.057,.28],[.075,.306]];
 const grin = () => [dab('#7a2338', 0, 0.272, 0.074, 0.046, -0.004, 0.02), dab('#ff8a94', 0, 0.25, 0.043, 0.02, 0.022, 0.014), line([[-0.082, 0.297], [0, 0.306], [0.082, 0.297]])];
 const MOUTHS = {
   curl: () => [line(CURL, 0.01)], grin, line: () => [line([[-0.055, 0.276], [0, 0.274], [0.055, 0.276]], 0.011)],
@@ -64,7 +70,8 @@ const MOODS = {
 const faces = new Map();
 function faceShape(l, mood) {
   const key = (mood === 'happy' || mood === 'sleep' ? '' : l.mouth + (mood === 'blink' ? '' : l.eyes)) + mood + l.cheeks + (showsShine(l.hat) ? '+' : '-') + (l.finish === 'clear' ? 'o' : ''), hit = faces.get(key); if (hit) return hit;
-  const g = [...MOODS[mood](l), ...CHEEKS[l.cheeks]()]; if (showsShine(l.hat)) g.push(part(ball, GLEAM, { x: -0.193, y: 0.511, z: 0.279, sx: 0.041, sy: 0.032, sz: 0.03 }), part(ball, GLEAM, { x: -0.269, y: 0.456, z: 0.267, sx: 0.019, sy: 0.019, sz: 0.021 }));
+  const g = [...MOODS[mood](l), ...CHEEKS[l.cheeks]()];
+  if (showsShine(l.hat)) g.push(line([[-.232,.526],[-.195,.551],[-.149,.567],[-.11,.574]],.014,'#e3faff'));
   if (l.finish === 'clear') for (const [x, y, z, s] of [[0.13, 0.44, -0.05, 0.032], [0.2, 0.36, -0.12, 0.02], [-0.02, 0.5, 0.02, 0.024], [-0.21, 0.22, 0.05, 0.026], [0.06, 0.16, 0.12, 0.018], [-0.12, 0.33, -0.1, 0.016]]) g.push(part(ball, GLEAM, { x, y, z, s }));          // air caught in the jelly
   const geo = mergeGeometries(g); if (faces.size > 60) { const [k, old] = faces.entries().next().value; faces.delete(k); old.dispose(); } faces.set(key, geo); return geo;
 }
@@ -88,8 +95,13 @@ const HOOK = '#include <opaque_fragment>';
 /** toon.js material with one more step at the end of its own shader. The key keeps three.js from mixing the programs up. */
 function finishMat(finish, map) {
   const m = toonMat('#ffffff', { unique: true, emissive: '#ffffff', emissiveIntensity: 0.3, transparent: finish === 'clear' }), base = m.onBeforeCompile; if (map) m.map = map;
-  if (finish === 'solid') return m;
-  const code = finish === 'clear'
+  const code = finish === 'solid'
+    ? `float petF = 1.0 - saturate(dot(normalize(vViewPosition), normal));
+outgoingLight *= .89 + .13 * smoothstep(-.35, .35, normal.y);
+outgoingLight += vec3(.12, .19, .21) * smoothstep(.32, .93, petF);
+outgoingLight += vec3(.23, .31, .37) * smoothstep(.935, .995, dot(normal, vec3(-.36,.68,.638)));
+`
+    : finish === 'clear'
     ? `float petF = 1.0 - saturate( dot( normalize( vViewPosition ), normal ) );
 diffuseColor.a = 0.44 + 0.5 * smoothstep( 0.3, 0.85, petF );
 outgoingLight *= 1.08 - 0.42 * smoothstep( 0.62, 0.95, petF );
@@ -110,7 +122,7 @@ function shared() {
   if (kit) return kit;
   const shadow = new THREE.CircleGeometry(0.4, 20); shadow.rotateX(-Math.PI / 2);
   kit = {
-    curled: bodyShape(1), round: bodyShape(0), shadow, drop: part(ball, '#ffffff', { s: 0.079 }), gleam: part(ball, GLEAM, { x: -0.023, y: 0.029, z: 0.068, sx: 0.018, sy: 0.018, sz: 0.011 }),
+    body: bodyShape(), shadow,
     paint: toonMat('#ffffff', { vertexColors: true }), shade: new THREE.MeshBasicMaterial({ color: 0x3a2a4a, transparent: true, opacity: 0.22, depthWrite: false }), wearInk: outlineMat(0.0125, '#3a2436'),
   };
   return kit;
@@ -119,25 +131,24 @@ function shared() {
 /** One slime. figure: { root, body, look, setLook(look), setMood(mood), squash(k), lift, glow(k), dispose() } */
 export function buildSlime(look) {
   const K = shared(), root = new THREE.Group(), body = new THREE.Group(), blank = new THREE.BufferGeometry();
-  const skin = new THREE.Mesh(K.curled, null), hull = new THREE.Mesh(K.curled, outlineMat(0.016, INK)), face = new THREE.Mesh(blank, K.paint), drop = new THREE.Mesh(K.drop, null), wear = new THREE.Mesh(blank, K.paint), wearHull = new THREE.Mesh(blank, K.wearInk), shadow = new THREE.Mesh(K.shadow, K.shade);
-  root.name = 'Pet slime'; skin.castShadow = drop.castShadow = true; shadow.position.y = 0.02; hull.userData.isOutline = wearHull.userData.isOutline = true; hull.raycast = wearHull.raycast = () => {};
-  body.add(skin, hull, face, drop, wear, wearHull); root.add(body, shadow);
+  const skin = new THREE.Mesh(K.body, null), hull = new THREE.Mesh(outlineGeometry(K.body), outlineMat(0.016, INK)), face = new THREE.Mesh(blank, K.paint), wear = new THREE.Mesh(blank, K.paint), wearHull = new THREE.Mesh(blank, K.wearInk), shadow = new THREE.Mesh(K.shadow, K.shade);
+  root.name = 'Pet slime'; skin.castShadow = true; shadow.position.y = 0.02; hull.userData.isOutline = wearHull.userData.isOutline = true; hull.raycast = wearHull.raycast = () => {};
+  body.add(skin, hull, face, wear, wearHull); root.add(body, shadow);
   let mats = null, tex = null, canvas = null, painted = '', mood = 'calm', glow = 0;
   const fig = {
-    root, body, drop, shadow, look: null, dropAt: [-0.45, 0.76, 0],
+    root, body, shadow, look: null,
     /** Change the look. Cheap enough to call on every move of a slider. */
     setLook(next) {
       const l = cleanLook(next), was = fig.look; fig.look = l;
       if (!was || was.finish !== l.finish || (was.pattern === 'plain') !== (l.pattern === 'plain')) {
         if (mats) for (const m of mats) m.dispose(); if (l.pattern !== 'plain' && !tex) { canvas = Object.assign(document.createElement('canvas'), { width: PW, height: PH }); tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping; tex.anisotropy = 4; painted = ''; }
-        mats = [finishMat(l.finish, l.pattern === 'plain' ? null : tex), finishMat(l.finish, null)]; skin.material = mats[0]; drop.material = mats[1];
+        mats = [finishMat(l.finish, l.pattern === 'plain' ? null : tex)]; skin.material = mats[0];
       }
       if (l.pattern !== 'plain') { const sig = l.body + l.mark + l.pattern; if (sig !== painted) { painted = sig; const c = canvas.getContext('2d'); c.fillStyle = l.body; c.fillRect(0, 0, PW, PH); c.fillStyle = c.strokeStyle = l.mark; PAINT[l.pattern](c); tex.needsUpdate = true; } }
-      mats[0].color.set(l.pattern === 'plain' ? l.body : '#ffffff'); mats[1].color.set(l.pattern === 'dipped' ? l.mark : l.body);
+      mats[0].color.set(l.pattern === 'plain' ? l.body : '#ffffff');
       const [h, s, li] = hexToHsl(l.body); for (const m of mats) m.emissive.set(hslToHex(h, s, Math.max(0.2, li * 0.86)));          // light of its own, as the wild ones have
       fig.glow(glow);
-      const curl = keepsCurl(l.hat); skin.geometry = curl ? K.curled : K.round; hull.geometry = outlineGeometry(skin.geometry); hull.material = outlineMat(0.016, inkFor(l.body)); hull.visible = l.finish !== 'clear';
-      fig.dropAt = dropPlace(l.hat);
+      hull.material = outlineMat(0.016, inkFor(l.body)); hull.visible = l.finish !== 'clear';
       const w = wearShape(l.hat, l.neck); wear.visible = wearHull.visible = !!w; if (w) { wear.geometry = w; wearHull.geometry = outlineGeometry(w); }
       face.geometry = faceShape(l, mood); root.scale.setScalar(SCALE * l.size); return l;
     },
@@ -149,7 +160,6 @@ export function buildSlime(look) {
     glow(k) { glow = k; const pale = Math.min(1, luminance(fig.look.body) / 0.8); for (const m of mats) m.emissiveIntensity = (0.34 - 0.2 * pale) + k * 0.16; },
     dispose() { root.removeFromParent(); for (const m of mats) m.dispose(); if (tex) tex.dispose(); },
   };
-  const spark = new THREE.Mesh(K.gleam, K.paint); drop.add(spark);
   fig.setLook(look); return fig;
 }
 export const tick = (dt) => { clock.value = (clock.value + dt) % 1000; };

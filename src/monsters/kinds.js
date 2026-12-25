@@ -1,6 +1,6 @@
 // =============================================================================
 // monsters/kinds.js - the wild monsters of Aglitica, as plain data (Monsters team, MONSTERS.md).
-// Every name, shape, habit and material here is our own design. No three.js, no DOM.
+// Shared definitions, including the watchman adapted from the supplied reference. No three.js or DOM.
 //
 // A kind:
 //   id, name, region (BIOME id), big (made for friends) or small (made for one hero), danger (fixed strength, dangerWord),
@@ -16,8 +16,26 @@
 //   mats [sure, sure, rare] rare comes from breaking the weak point (or, for big ones, three perfect parries).
 // =============================================================================
 
+import { registerTwins } from './twins.js';
+import { LOOT_ITEMS } from '../loot/table.js';
+
 export const MONSTERS = {
   // ---------------------------------------------------------------- Sunmeadow Vale -----------------------------------------
+  dondolo: {
+    id: 'dondolo', name: 'Don Din Dondolo', title: 'The Thirteenth Hour', boss: true, region: 'meadow', big: true, danger: 18, count: 1, night: false, rival: null,
+    look: 'A clocktower drummer west of Dwamptopia. Three taps settle the argument between its bells. Dodge on the fourth beat.',
+    stats: { hp: 3100, atk: 104, def: 60, poise: 330, radius: 2, height: 6.2, speed: 4 },
+    home: { x: -135, z: 300, r: 26 },
+    habits: { day: 'marches in time', dusk: 'rings for supper', night: 'dreams of being a kitchen timer' },
+    warn: 'winds its clock',
+    moves: {
+      tick: { kind: 'melee', windup: 0.9, active: 0.2, recover: 0.7, range: 6, dmg: 1, shape: 'arc', tell: 'the hands tilt left' },
+      noon: { kind: 'ring', windup: 1.2, active: 0.3, recover: 1, range: 12, dmg: 1.2, shape: 'ring', tell: 'both hands point straight up' },
+      alarm: { kind: 'beam', windup: 1.5, active: 0.35, recover: 1.2, range: 21, dmg: 1.3, shape: 'line', tell: 'the hands tilt right' },
+    },
+    weak: { part: 'key', when: 'behind', text: 'the brass winding key on its back, from behind or above' },
+    mats: ['mon_chiming_tile', 'mon_clock_spring', 'mon_late_key'].map((id, i) => ({ ...LOOT_ITEMS[id], n: i ? 1 : 2 })),
+  },
   thistlehop: {
     id: 'thistlehop', name: 'Thistlehop', region: 'meadow', big: false, danger: 3, count: 3, night: false, rival: 'haybellow',
     look: 'A cream-furred hopper the size of a cat, with ears longer than its legs and a purple thistle crown it is very proud of.',
@@ -180,13 +198,117 @@ export const MONSTERS = {
       { id: 'mon_ember_horn', name: 'Ember Horn', rarity: 5, n: 1, icon: 'ember', desc: 'A horn tip from a Kilnhorn, still glowing. It keeps a forge hot by itself.' },
     ],
   },
+  sahur: {
+    id:'sahur', name:'Tung Tung Tung Sahur', title:'The Night Watch', boss:true, region:'meadow', big:true, danger:20, count:1, night:false, rival:null,
+    look:'A wooden watchman with a bat. Count three knocks and jump the shockwave or dodge the swing.',
+    stats:{ hp:4400, atk:109, def:63, poise:360, radius:1.23, height:6.05, speed:5.3 },
+    home:{ x:-82, z:367, r:27 },
+    habits:{day:'inspects the road',dusk:'calls the village',night:'checks every door'}, warn:'taps the ground three times',
+    moves:{
+      bonk:{kind:'melee', windup:1.05,active:0.28,recover:0.9,range:6,dmg:1.1,shape:'arc',tell:'the bat rises overhead'},
+      wake:{kind:'ring',windup:1.5,active:0.3,recover:1.35,range:13,dmg:1.24,shape:'ring',tell:'the watchman stamps three times'},
+      rush:{kind:'lunge',windup:1.2,active:0.55,recover:1.12,range:17,dmg:1.35,shape:'line',tell:'he leans into a long stride'},
+    },
+    weak:{part:'knot',when:'behind',text:'the knot in the wood on his back'},
+    mats:['mon_watchwood','mon_clock_spring','mon_watchbat'].map(id=>({...LOOT_ITEMS[id],n:1})),
+  },
+  christcrane: {
+    id:'christcrane',name:'Christ Crane',title:'King of the Midnight Court',boss:true,region:'peak',big:true,danger:30,count:1,night:false,rival:null,
+    look:'Northhem’s giant chess king. Step between the five marked squares and strike the diamond belt when he bows.',
+    stats:{hp:8600,atk:129,def:82,poise:470,radius:2.48,height:9.3,speed:4.6},
+    home:{x:-904,z:-2860,r:28},
+    habits:{day:'counts pawns',dusk:'practises castling',night:'plays both sides'},warn:'announces check',
+    moves:{
+      check:{kind:'rain',windup:1.7,active:0.25,recover:1.3,range:19,dmg:1.24,shape:'rain',tell:'five squares glow in a cross'},
+      castle:{kind:'lunge',windup:1.15,active:0.6,recover:1.45,range:18,dmg:1.18,shape:'line',tell:'the king slides along a file'},
+      mate:{kind:'spin',windup:1.22,active:0.55,recover:1.35,range:9,dmg:1.14,shape:'circle',tell:'the crown tilts'},
+    },
+    weak:{part:'diamond belt',when:'low',text:'his diamond belt during recovery'},
+    mats:['mon_chiming_tile','mon_watchwood','mon_royal'].map(id=>({...LOOT_ITEMS[id],n:1})),
+  },
 };
 
+// These three share the smaller beasts’ rigs, attack patterns and crafting drops.
+for (const [id, base, name, x, z, scale] of [
+  ['nightflute','cragwhistle','Nightfall Piper',-776,-2860,1.85],
+  ['ashhorn','kilnhorn','Ashhorn',1456,1820,2.35],
+  ['gloomlily','mossmantle','Gloomlily',1584,1820,2.45],
+]) {
+  const b = MONSTERS[base], t = b.stats;
+  MONSTERS[id] = { ...b, id, name, base, scale, title:z<0?'Giant of Northhem':'Giant of Southhem', boss:true, rival:null,
+    look:name + ' guards the ' + (z<0?'northern violet cliffs.':'southern black sands.'), home:{x,z,r:29}, danger:28,
+    stats:{...t, hp:t.hp*4, atk:t.atk+26, radius:t.radius*scale, height:t.height*scale, poise:t.poise*1.5},
+    moves:Object.fromEntries(Object.entries(b.moves).map(([n,m])=>[n,{...m,range:m.range<10?m.range*1.6:m.range,windup:m.windup+0.2}])) };
+}
+MONSTERS.creatorlucas = {
+  id:'creatorlucas', name:'Lucas', title:'A Challenge from the Creator', boss:true, region:'peak', big:true,
+  danger:38, count:1, night:false, rival:null, home:{x:-3400,z:1080,r:42},
+  look:'The Creator tests the party. Break blue armor with three hammer strikes or a perfect parry. Dodge or parry the red execution mark at impact.',
+  stats:{hp:18200,atk:148,def:95,poise:760,radius:2.6,height:10,speed:5.2},
+  habits:{day:'forges constellations',dusk:'inspects his sentries',night:'counts stars'},warn:'raises the orbital crown',
+  moves:{
+    sweep:{kind:'melee',windup:1.1,active:.25,recover:1.3,range:10,dmg:1.05,shape:'arc',tell:'the gauntlet pulls back'},
+    judgment:{kind:'melee',windup:2,active:.24,recover:1.7,range:38,dmg:1,shape:'circle',lethal:true,tell:'the red circle closes. Parry or roll at impact'},
+    decree:{kind:'melee',windup:1.35,active:.2,recover:1.25,range:39,dmg:1,shape:'circle',lethal:true,tell:'the shorter red circle closes. Parry or roll at impact'},
+    legion:{kind:'rain',windup:2.1,active:.25,recover:1.8,range:30,dmg:.92,shape:'rain',tell:'five stars fall and the guards awaken'},
+    zenith:{kind:'melee',windup:1.7,active:.22,recover:1.6,range:42,dmg:1,shape:'circle',lethal:true,tell:'his crown turns red. Parry or roll at impact'},
+  },
+  weak:{part:'blue armor',when:'low',text:'Three hammer blows or one perfect parry bring him to his knees.'},
+  mats:['mon_watchbat','mon_royal','mon_clock_spring'].map(id=>({...LOOT_ITEMS[id],n:2})),
+};
+// The second and third signatures unlock at 65% and 30%. One shared set of
+// attack shapes keeps parry windows and danger markers consistent across lands.
+const blows = {
+  sweep:['melee','arc',9,1,.24,1,1.08,'a wide fan opens in front'],
+  rush:['lunge','line',21,1.3,.68,1.55,1.26,'a lane lights up along its charge'],
+  quake:['ring','ring',14,1.55,.3,1.45,1.25,'jump as the circle fills'],
+  wheel:['spin','circle',10,1.32,.6,1.2,1.11,'step outside its reach'],
+  blast:['beam','line',31,1.46,.34,1.3,1.33,'step sideways across the beam'],
+  storm:['rain','rain',26,1.72,.25,1.4,1.19,'run clear of the marked impacts'],
+  dive:['swoop','target',23,1.18,1.16,1.8,1.42,'leave the landing mark and shoot with a bow in flight'],
+  orb:['lob','target',24,1.06,.23,1.2,1,'the target glows underfoot'],
+};
+function giant(id,name,title,x,z,level,hp,speed,element,loot,pattern,signatures,look,habit) {
+  const moves={};
+  for (const key of pattern) {
+    const [kind,shape,range,windup,active,recover,dmg,tell]=blows[key];
+    moves[key]={kind,shape,range,windup,active,recover,dmg,tell};
+  }
+  const part=id==='mammoth'?'brow jewel':'chest gem';
+  MONSTERS[id]={
+    id,name,title,element,home:{x,z,r:34},region:'peak',big:true,boss:true,count:1,night:false,rival:null,danger:level,
+    stats:{hp,atk:level*3+39,def:level*2+17,poise:level*17,radius:2.55,height:id==='megalodon'?5:9,speed},
+    habits:{day:habit,dusk:'patrols its arena',night:'sleeps beside its nest'},warn:'its '+part+' pulses',
+    look:look+(moves.dive?' Use a bow in flight or strike after it lands.':''),
+    moves,signatures:signatures.map((label,i)=>[pattern[i+2],label]),
+    weak:{part,when:'low',text:'the '+part+' as it recovers or staggers'},
+    mats:MONSTERS[loot].mats.map(m=>({...m,n:m.rarity>=4?1:3})),
+  };
+}
+giant('basaltgolem','Basalt Golem','Heart of Rustwater',4960,140,30,12800,3.7,'ember','kilnhorn',
+  ['sweep','orb','quake','rush'],['Fault Line','Landslide'],'Jump the tremor, then step sideways as its fists fall.','piles up stones');
+giant('mammoth','Mammoth','Windlea’s Last Herd',-4580,-2400,29,11200,4.7,'none','haybellow',
+  ['sweep','rush','wheel','quake'],['Ivory Carousel','Thunderstep'],'Stay clear of the tusks. A long charge leaves its brow exposed.','combs the grass with its tusks');
+giant('reaper','Grim Reaper','Harvester of Cinders',1580,1960,34,12500,6,'none','gloomlily',
+  ['rush','sweep','wheel','storm'],['Black Harvest','Graveyard Shift'],'Step beyond the scythe, then weave through falling tombstones.','counts the lost');
+giant('lich','Lich','Crown of Cloverholm',5120,-2350,32,10900,4.3,'rime','christcrane',
+  ['orb','wheel','storm','blast'],['Burial Rites','Winter Edict'],'Keep moving between spells. The final beam leaves a narrow path to the chest.','reads the names on its crown');
+giant('pyredrake','Pyredrake','Caldera Sovereign',-4300,-700,33,13000,5.3,'ember','kilnhorn',
+  ['sweep','dive','blast','storm'],['Furnace Breath','Molten Sky'],'Evade the flame lane and watch for falling lava.','warms its wings over the vents');
+giant('megalodon','Megalodon','Terror of the Reef',-3400,-290,33,12300,6.4,'none','mossmantle',
+  ['rush','sweep','quake','wheel'],['Breaker','Maelstrom'],'The shark swims through the air pocket. Jump the breaker and avoid its tail.','circles the pearl');
+giant('stormcoil','Stormcoil','Thunder in the Void',-4200,300,35,13200,5.8,'volt','dondolo',
+  ['blast','sweep','storm','dive'],['Starfall','Lightning Rod'],'Dodge the lightning lane and leave the marked ground.','chases sparks between craters');
+giant('ferryman','The Ferryman','Keeper of the Last Crossing',-5020,-1580,37,15300,5.2,'ember','kilnhorn',
+  ['sweep','orb','quake','blast'],['Toll of the Lost','River of Fire'],'Jump the toll wave, then dodge across the beam and strike the coal in his chest.','counts the lamps of the departed');
+giant('rimewing','Rimewing','The Frozen Updraft',-5000,1300,36,14100,5.5,'rime','cragwhistle',
+  ['dive','wheel','quake','blast'],['Glacial Wake','Whiteout'],'Jump the ice wave, then sidestep the frost beam.','listens to the cloud harp');
+registerTwins(giant);
 export const MONSTER_IDS = Object.keys(MONSTERS);
 
 /** Every material any monster leaves, by id: { ...mat, monster }. */
 export const MATS = {};
-for (const id of MONSTER_IDS) for (const m of MONSTERS[id].mats) MATS[m.id] = Object.assign({ monster: id }, m);
+for (const id of MONSTER_IDS) for (const m of MONSTERS[id].mats) MATS[m.id] ??= Object.assign({ monster: id }, m);
 
 /** Which part of the day a monster is in, from the shared clock (0..24 hours): 'awake' | 'dusk' | 'asleep'. */
 export function dayPart(kind, hours) {

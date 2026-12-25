@@ -97,6 +97,7 @@ function put(ruleId, region, x, y, z, sc, rot) {
  * h: { biomeAt, heightAt, slopeAt, isReserved, roadDist, half, village }
  */
 export function plantFlora(scene, buckets, h, G, occluder) {
+  spots = null; // A room snapshot may have queried trees before the kit loaded.
   ground = G; addOcc = occluder;
   for (const [key, a] of buckets) {
     const [, biome, kind] = key.split('|'), tuft = kind === 'grassTuft'; if (!RULES[kind] && !tuft) continue;
@@ -124,6 +125,12 @@ export function reseat(rect, at) {
 export function setFloraDensity(d) { density = d; last[0] = 1e9; }
 
 const last = new Float32Array(9).fill(1e9), planes = new Float32Array(20), fr = new THREE.Frustum(), pm = new THREE.Matrix4();
+// Earth streams its own trees. Restore the island's batches from the
+// current camera on the very first frame back, even at the old position.
+export function setFloraActive(active) {
+  group.visible = active;
+  if (active) last[0] = 1e9;
+}
 /** Every frame, after the camera moved. */
 export function updateFlora(camera, focus) {
   if (!batches.size) return; const e = camera.matrixWorld.elements, c = [e[12], e[13], e[14], e[8] * 30, e[9] * 30, e[10] * 30, focus.x, focus.z, camera.fov]; let moved = false; for (let i = 0; i < 9; i++) if (Math.abs(c[i] - last[i]) > 0.25) { moved = true; break; } if (!moved) return; last.set(c);

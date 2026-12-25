@@ -44,7 +44,7 @@ function labels() {
 }
 const onLot = () => { const p = G.player.pos; return !!home && (home.owns(p.x, p.z) || !!home.tending); };
 const kbm = () => device === 'kbm' && !(G.ui && G.ui.touchSeen);
-function unlock() { if (kbm() && document.pointerLockElement && G.sys.input && G.sys.input.exitPointerLock) G.sys.input.exitPointerLock(); }
+function unlock() { if (document.pointerLockElement && G.sys.input && G.sys.input.exitPointerLock) G.sys.input.exitPointerLock(); }
 function relock() { if (kbm() && G.mode === 'play' && !G.uiHold && G.sys.input && G.sys.input.requestPointerLock) G.sys.input.requestPointerLock(); }
 
 function safe(fn, ...a) { if (!fn) return undefined; try { return fn(...a); } catch (err) { console.error('[tutorial] ' + (step ? step.id : '') + ' failed:', err); return 'sorry'; } }
@@ -101,7 +101,7 @@ function act(a) {
   else if (a === 'finish') finish('done');
   else if (a === 'goon') start({});
   else if (a === 'stopback') { back = false; finish('ended', ENDED); lock = false; }
-  dirty = true; if (lock) relock();
+  dirty = true; if (lock && !step?.buttons) relock();
 }
 
 // ---------- the card ----------
@@ -124,6 +124,7 @@ function model() {
 function events() {
   for (const n of EVENTS) on(n, (e) => { if (!running || !step || okT > 0 || folded || !step.on) return; safe(step.on, n, e, s, env); });
   on('game:start', (e) => {
+    if (G.sys.real) { armed = ''; paint(null); return; }
     if (running) finish(rec() && rec().state === 'on' ? 'on' : 'ended'); paint(null); back = false; msgT = 0;
     const r = rec();
     if ((e && e.isNew) || fresh) { fresh = false; G.world.tutorial = blank(); armed = 'new'; armT = 1.5; }
@@ -151,12 +152,23 @@ function settingsRow() {
 export function init(api) {
   G = api.G; own = api.own; home = api.home; env = { G, own, home, d: {} };
   events(); mount(act);
+  // Enter stays available for chat. F2 chooses only a visible primary lesson action.
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'F2' || e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey ||
+        G.mode !== 'play' || G.uiHold || e.target?.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName)) return;
+    const primary = document.querySelector('#lesson:not([hidden]) .ls-b button.p');
+    if (!primary?.getClientRects().length) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    primary.click();
+  }, true);
   setInterval(() => { if (G && (G.mode === 'menu' || G.mode === 'title')) settingsRow(); }, 500);
   G.sys.tutorial = { start, end, skipStep, resume, wait: (v) => { held = !!v; }, status };
   return true;
 }
 
 export function update(dt) {
+  if (G?.sys.real) return;
   if (!G || G.mode === 'title' || G.mode === 'boot') return;
   if (armed && !held && G.mode === 'play') { armT -= dt; if (armT <= 0) { const a = armed; armed = ''; if (a === 'new') start({ fresh: true }); else { back = true; unlock(); dirty = true; } } }
   if ((placeT -= dt) <= 0) { placeT = 0.5; place(!!(home && home.tending)); if (running && ((G.intent && G.intent.device) || 'kbm') !== device) { labels(); dirty = true; } }

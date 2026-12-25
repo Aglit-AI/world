@@ -12,6 +12,8 @@
 // The limits are those for monsters (server/rules.mjs): the move was announced, reaches that far, and is not stronger than the gear allows.
 // Children cannot be hurt, whatever a page says. Nothing is paid for a villager.
 // =============================================================================
+import { PLACE as LANDMARKS } from '../earth/lands.js';
+import { FOUNDERS, MARKETS, residents } from '../earth/residents.js';
 import { HERO_IDS, NPCS } from '../data.js';
 import { ELEMENTS_NET, HIT_KINDS } from '../net/protocol.js';
 import { Town, isYoung } from './rules.js';
@@ -29,6 +31,11 @@ const LUCAS = { id: 'lucas_npc', x: -17.2, z: 316.4 };      // put into the vill
 /** id -> { child, x, z } or, for somebody who walks about, { child, plan }. */
 const PLACE = new Map();
 for (const d of [...Object.values(NPCS), LUCAS]) if (!PLACE.has(d.id)) PLACE.set(d.id, { id: d.id, child: isYoung(d), brave: isBrave(d), x: d.x, z: d.z, yaw: d.yaw || 0 });
+// Earth registers these after terrain creation in the browser. Keep the room
+// authoritative for their positions and age without loading any renderer.
+const shores = [...Object.entries(FOUNDERS).map(([id,p]) => ({ id,...p })),
+  ...Object.keys(MARKETS).flatMap(land => residents(land,LANDMARKS))];
+for (const p of shores) PLACE.set(p.id, { ...p, child:isYoung(p), brave:false });
 for (const p of FOLK) if (!PLACE.has(p.id)) PLACE.set(p.id, { id: p.id, child: isYoung(p), brave: isBrave(p), plan: day.planOf(p) });
 // People with a folder of their own, when this copy of the game has them. They stay within STRAY of their place.
 for (const [file, name] of [['mikelex', 'MIKELEX'], ['healer', 'JICHEN']]) {

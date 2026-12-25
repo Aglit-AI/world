@@ -28,6 +28,7 @@ function piece(g, key, x, y, z, deg = 0, s = 1, o = {}) {
   const building = /^(wall|corner|door|window|shutters|roof|gable|chimney|stone_)/.test(key), m = model(key, o.lod ?? 1);
   unifyModel(m, { kind: o.kind || (building ? 'building-piece' : 'prop'), region: 'meadow', ink: false, ground: stageGround(), slots: o.slots, accent: o.accent || 0 });
   m.position.set(x, y, z); m.rotation.y = deg * PI / 180; if (typeof s === 'number') m.scale.setScalar(s); else m.scale.set(...s);
+  if (key === 'bench') { m.updateMatrix(); g.userData.bench = m.matrix.clone(); }
   if (/^(wall_|window|door_|shutters|gable|vine|bush|plant)/.test(key)) m.traverse((c) => { c.userData.lkNoInk = true; });
   g.add(m); return m;
 }

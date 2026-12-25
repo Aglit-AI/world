@@ -73,7 +73,8 @@ To turn it off, set `AGLIT_VOICE=off` and restart; the two values above may stay
 
 ## Limits and safety
 
-- One reply at a time, eight more in line, three per address. 60 seconds in line, 60 seconds until the first words, 80 in all. 200 characters per message, 8 messages a minute and 90 an hour per address, 20 a minute and 500 an hour for the whole server (`LIMITS` in `voice.mjs`).
+- Guests can ask NPCs private questions without signing in. Player chat and AI wardrobe changes still require an account.
+- NPC questions and conversation starts have no per-minute or hourly quota. The local model handles one reply at a time with up to eight waiting, three per address. Messages allow 200 characters. Requests can wait 60 seconds in line, 60 seconds for the first words and 80 seconds total.
 - What a player writes is only text for the model. The helper has no tools, opens no files and uses no network. Nothing players write is logged or kept; a conversation lives in memory for ten minutes at most.
 - The page sends ids only (who, hour, weather, place, deeds); the words for them are on the server. An exact Origin check keeps other pages out.
 - A reply that falls out of its role is dropped. Remarks unfit for children never reach the model when the character is a child.

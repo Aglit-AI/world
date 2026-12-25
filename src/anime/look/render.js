@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { AIR, HERO, POST, QUALITY, REGIONS, REGION_IDS, SHADOW, WEATHER_LOOK, GRASS, GLSL, PACK, lin, luma, mix3, timeAt, writePack, writeView } from './palette.js';
 import { installLook } from './hooks.js';
 import { onRestored } from '../../daylight/restored.js';
+import { compactGraphics } from '../../quality/index.js';
 import { keepShadows, sort } from '../../daylight/shadows.js';   // still scenery and moving figures in one shadow map
 
 const ease = (from, to, rate, dt) => to + (from - to) * Math.exp(-rate * dt);
@@ -80,8 +81,22 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
   if (!scene.fog) scene.fog = new THREE.Fog('#ffffff', 1, 1000);
   const sun = new THREE.DirectionalLight('#ffffff', Math.PI), ambient = new THREE.AmbientLight('#ffffff', Math.PI);
   sun.name = 'look.sun'; ambient.name = 'look.ambient'; sun.castShadow = true;
-  const cam = sun.shadow.camera, half = SHADOW.box / 2, kept = keepShadows(renderer, scene, sun, SHADOW.box, SHADOW.map);
-  sun.shadow.mapSize.set(SHADOW.map, SHADOW.map); sun.shadow.bias = SHADOW.bias; sun.shadow.normalBias = SHADOW.normalBias;
+  // The stationary cache blits depth and colour to the live map. Size both
+  // together, preserving the camera bounds, light and filtering on mobile.
+  const shadowSize = compactGraphics ? Math.min(1280, SHADOW.map) : SHADOW.map;
+  // World scenery casts on layer 0. Include the cache's shadow-only layer
+  // in the same draw without exposing it to the eye camera.
+  let nativeShadow = renderer.shadowMap.render, worldPass = false;
+  const casters = { layers: new THREE.Layers() };
+  casters.layers.enable(6);
+  const lastSun = new THREE.Vector3(), lastTarget = new THREE.Vector3();
+  function drawWorldShadows(lights, sc, eye) {
+    if (sc !== scene || !lights.includes(sun)) return nativeShadow.call(this, lights, sc, eye);
+    if (this.enabled && (this.autoUpdate || this.needsUpdate)) kept.stats.pictures++;
+    return nativeShadow.call(this, [sun], sc, casters);
+  }
+  const cam = sun.shadow.camera, half = SHADOW.box / 2, kept = keepShadows(renderer, scene, sun, SHADOW.box, shadowSize);
+  sun.shadow.mapSize.set(shadowSize, shadowSize); sun.shadow.bias = SHADOW.bias; sun.shadow.normalBias = SHADOW.normalBias;
   Object.assign(cam, { left: -half, right: half, top: half, bottom: -half, near: SHADOW.near, far: SHADOW.far }); cam.updateProjectionMatrix();
   scene.add(sun, sun.target, ambient);
   /** Walks the scene now and once a second, for models that arrive late.
@@ -102,8 +117,12 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
   const M = { bright: pass(FRAG.bright, { t: T(), px: V2() }), down: pass(FRAG.down, { t: T(), px: V2() }), up: pass(FRAG.up, { t: T(), tLow: T(), px: V2(), w: V2() }),
     composite: pass(FRAG.composite, { t: T(), tBloom: T(), uG: { value: new THREE.Vector4() }, uB: { value: new THREE.Vector3() } }), fxaa: pass(FRAG.fxaa, { t: T(), px: V2() }) };
   let sceneRT = null, ldrRT = null, downs = [], ups = [], css = renderer.getSize(new THREE.Vector2()), scale = 1, msaa = 0, fxaa = false, canvasW = 1, canvasH = 1;
-  const target = (w, h, o = {}) => { const t = new THREE.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), { type: THREE.HalfFloatType, depthBuffer: false, ...o }); return t; };
-  const small = (w, h) => { const t = target(w, h, { format: 'RGB' }); t.texture.internalFormat = 'R11F_G11F_B10F'; return t; };   // half the bandwidth of RGBA16F. r160 has no RGBFormat, but passes GL names through
+  // WebGL 2 does not guarantee renderable floating-point attachments.
+  // Fall back to ordinary RGBA targets instead of rendering a black scene.
+  const packedBloom = !!gl.getExtension('EXT_color_buffer_float');
+  const hdr = packedBloom || !!gl.getExtension('EXT_color_buffer_half_float');
+  const target = (w, h, o = {}) => { const t = new THREE.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), { type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: false, ...o }); return t; };
+  const small = (w, h) => { if (!packedBloom) return target(w, h); const t = target(w, h, { format: 'RGB' }); t.texture.internalFormat = 'R11F_G11F_B10F'; return t; };   // half the bandwidth of RGBA16F. r160 has no RGBFormat, but passes GL names through
   const free = () => { [sceneRT, ldrRT, ...downs, ...ups].forEach((t) => t && t.dispose()); sceneRT = ldrRT = null; downs = []; ups = []; };
   function build() {
     free();
@@ -177,12 +196,13 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
 
   // ---------- post chain ----------
   function post() {
-    const n = downs.length, strength = view === 'nobloom' || view === 'plain' ? 0 : time.bloom;
+    const strength = view === 'nobloom' || view === 'plain' ? 0 : time.bloom;
+    const n = strength === 0 && view !== 'bloom' ? 0 : downs.length;
     let src = sceneRT;
     for (let i = 0; i < n; i++) { const m = i ? M.down : M.bright; m.uniforms.t.value = src.texture; m.uniforms.px.value.set(1 / src.width, 1 / src.height); draw(m, downs[i]); src = downs[i]; }
     const W = B.weights.slice(0, n), sum = W.reduce((a, b) => a + b, 0), wide = Math.min(1.6, Math.max(1, sceneRT.height / 900 * (n < 5 ? 1.25 : 1)));   // halo size follows the picture, not the pixel count
     for (let i = n - 2; i >= 0; i--) { const last = i === n - 2, low = last ? downs[n - 1] : ups[i + 1], u = M.up.uniforms; u.t.value = downs[i].texture; u.tLow.value = low.texture; u.px.value.set(wide / low.width, wide / low.height); u.w.value.set(W[i] / sum, last ? W[n - 1] / sum : 1); draw(M.up, ups[i]); }
-    const c = M.composite.uniforms, graded = view !== 'nograde' && view !== 'plain' && view !== 'bloom'; c.t.value = sceneRT.texture; c.tBloom.value = (ups[0] || downs[0]).texture;
+    const c = M.composite.uniforms, graded = view !== 'nograde' && view !== 'plain' && view !== 'bloom'; c.t.value = sceneRT.texture; c.tBloom.value = n ? (ups[0] || downs[0]).texture : sceneRT.texture;
     c.uG.value.set(time.exposure, time.sat, time.vig, graded ? 1 : 0); c.uB.value.set(view === 'bloom' ? 1 : strength, view === 'bloom' ? 0 : 1, fxaa ? 1 : 0);
     draw(M.composite, fxaa ? ldrRT : null);
     if (fxaa) { M.fxaa.uniforms.t.value = ldrRT.texture; M.fxaa.uniforms.px.value.set(1 / canvasW, 1 / canvasH); draw(M.fxaa, null); }
@@ -196,13 +216,18 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
     /** Debug view: 'final' | 'nograde' | 'nobloom' | 'plain' (neither) | 'bloom' (the bloom buffer alone). */
     set stage(v) { view = v; },
     adaptive, flash: 0, maxRatio: 3,
-    render(dt = 1 / 60) {
+    render(dt = 1 / 60, updateScene = null) {
       adaptive = look.adaptive; poll(); adapt(dt); const d = Math.min(Math.max(dt, 0), .1); seconds += d;
       for (let i = 0; i < R.length; i++) wNow[i] = ease(wNow[i], wTo[i], 2.3, d);               // 99% there after 2 s
       for (const k in skyNow) skyNow[k] = ease(skyNow[k], skyTo[k], .77, d);                      // 99% after 6 s
       air.hazeMix = air.density = air.start = air.haze[0] = air.haze[1] = air.haze[2] = 0; let s = 0; for (const v of wNow) s += v;
       R.forEach((r, i) => { const w = wNow[i] / s; if (!w) return; air.hazeMix += r.hazeMix * w; air.density += r.density * w; air.start += r.start * w; for (let k = 0; k < 3; k++) air.haze[k] += r.haze[k] * w; });
+      if (look.flight) {
+        air.density *= 1 - (look.horizon ? .72 : .66) * look.flight;
+        air.start += (look.horizon ? 78 : 48) * look.flight;
+      }
       writePack(time, air, skyNow);
+      PACK[43] = look.horizon ? 1 / look.horizon : 0;
       if (look.flash > 0) for (let i = 0; i < 12; i++) if (i % 4 < 3) PACK[i] = PACK[i] * (1 + look.flash * .5) + look.flash * .10;   // lightning lifts light, shade and haze together
       if (look.mood) look.mood(PACK);                              // a great foe turns the sky (src/epic/mood.js)
       const g = .5 + .3 * Math.sin(seconds * .37) + .2 * Math.sin(seconds * .83 + 1.7), wl = Math.hypot(wind.x, wind.z) || 1;
@@ -211,14 +236,34 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
       if (camera.parent === null) camera.updateMatrixWorld(); light();
       const clear = renderer.autoClear, exp = renderer.getRenderTarget(); renderer.autoClear = true; renderer.info.reset();
       renderer.setRenderTarget(sceneRT); renderer.setClearColor(sky.setRGB(PACK[8], PACK[9], PACK[10]), 1);   // no sky mesh yet? then the empty part is haze, not black
-      renderer.shadowMap.needsUpdate = true;                       // in every picture: only the movers are drawn anew (daylight/shadows.js)
-      begin('scene'); renderer.render(scene, camera); end(); stats.calls = renderer.info.render.calls; stats.triangles = renderer.info.render.triangles;
+      // stage.render supplies the visible-tree updater only in World. The
+      // cache stays dirty while bypassed, so track actual light moves here.
+      const world = !!updateScene, map = renderer.shadowMap, cachedShadow = map.render;
+      if (world !== worldPass) { worldPass = world; kept.again(); map.needsUpdate = true; }
+      if (world) {
+        if (!lastSun.equals(sun.position) || !lastTarget.equals(sun.target.position)) {
+          lastSun.copy(sun.position); lastTarget.copy(sun.target.position);
+          map.needsUpdate = true;
+        }
+      } else if (kept.dirty) map.needsUpdate = true;
+      // The shadow target has just moved. Refresh the active world before
+      // drawing and leave automatic updates intact for every other viewport.
+      const manual = updateScene && scene.matrixWorldAutoUpdate;
+      if (manual) { updateScene(scene); scene.matrixWorldAutoUpdate = false; }
+      begin('scene');
+      if (world) map.render = drawWorldShadows;
+      try { renderer.render(scene, camera); }
+      finally { if (world) map.render = cachedShadow; if (manual) scene.matrixWorldAutoUpdate = true; end(); }
+      stats.calls = renderer.info.render.calls; stats.triangles = renderer.info.render.triangles;
       begin('post'); post(); end();
       renderer.setRenderTarget(exp); renderer.autoClear = clear;
     },
     /** CSS pixels. The canvas keeps its CSS size; its buffer is capped at the tier's pixel count. */
     setSize(w, h) {
-      css.set(w, h); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, look.maxRatio, Math.sqrt(Q.pixels / Math.max(1, w * h)))); renderer.setSize(w, h, false);
+      const ratio = Math.min(window.devicePixelRatio || 1, look.maxRatio, Math.sqrt(Q.pixels / Math.max(1, w * h)));
+      if (css.x !== w || css.y !== h || renderer.getPixelRatio() !== ratio) renderer.setDrawingBufferSize(w, h, ratio);
+      else if (sceneRT && canvasW === renderer.domElement.width && canvasH === renderer.domElement.height) return;
+      css.set(w, h);
       renderer.getDrawingBufferSize(ax); canvasW = ax.x; canvasH = ax.y; if (camera.isPerspectiveCamera && h) { camera.aspect = w / h; camera.updateProjectionMatrix(); } build();
     },
     setTimeOfDay(h) { h = ((h % 24) + 24) % 24; if (h !== clock) { clock = h; refreshTime(); } },
@@ -226,7 +271,7 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
     followTarget(v) { focus.copy(v); },
     quality(q) {
       if (q === undefined) return tier; tier = QUALITY[q] ? q : autoTier(); Q = QUALITY[tier]; stats.tier = tier; stats.steps = rung = slow = 0; stats.grassRadius = GRASS.rings[2].to; stats.gpuMs = stats.postMs = null; sceneMs = 0;
-      scale = 1; msaa = Math.min(Q.msaa, gl.getParameter(gl.MAX_SAMPLES)); fxaa = !msaa; look.setSize(css.x, css.y); return tier;
+      scale = 1; msaa = Math.min(Q.msaa, gl.getParameter(gl.MAX_SAMPLES)); fxaa = !msaa; free(); look.setSize(css.x, css.y); return tier;
     },
     /** The game's own quality steps (src/quality/): scale of the 3D picture, most samples, share of the lawn's radius. Turn `adaptive` off first. Rebuilds the targets only on a change. */
     tune({ scale: k = 1, msaa: most = 4, grass = 1 }) {
@@ -252,7 +297,7 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
   };
   const hook = (h, r, w) => look.snap(h, r, w);
   
-  onRestored(renderer, () => { TQ = gl.getExtension('EXT_disjoint_timer_query_webgl2'); waiting.length = pool.length = 0; open = false; kept.restored(); build(); });
+  onRestored(renderer, () => { TQ = gl.getExtension('EXT_disjoint_timer_query_webgl2'); waiting.length = pool.length = 0; open = false; nativeShadow = renderer.shadowMap.render; worldPass = false; kept.restored(); build(); });
   setRegion(region, true); setWeather(weather, true); refreshTime(); look.quality(tier);
   writePack(time, { ...REGIONS.meadow, haze: lin(REGIONS.meadow.haze) }, skyNow); light();        // PACK is valid before the first compile
   return look;

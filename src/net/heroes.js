@@ -4,12 +4,13 @@
 // Nothing here can hurt anybody: damage arrives through net/mobs.js.
 // =============================================================================
 import * as THREE from 'three';
-import { G, C, clamp, clamp01, damp, angleDelta, heightAt, slopeAt } from '../core.js';
+import { G, emit, C, clamp, clamp01, damp, angleDelta, heightAt, slopeAt } from '../core.js';
 import { HEROES, HERO_IDS, WEAPONS, RARITY, ELEMENTS } from '../data.js';
 import { kitOf, knownType } from '../arms.js';
 import { stowWeapon, rearm } from '../player.js';
 import { PLAYER_STATES, PF } from './protocol.js';
 import { createTrack, playback } from './play.js';
+import { exception } from '../analytics/stability.js';
 import { makeFigure, dropFigure } from './figure.js';
 
 const FAR_HIDE = 150, CLOTH = 20, SHADOW = 32, LINES = 16, SNAP = 7;         // metres
@@ -26,7 +27,7 @@ export const colorOf = (slot) => COLORS[slot & 7];
 export function add(card) {
   drop(card.p);
   const f = {
-    slot: card.p, name: card.n, gs: card.gs ? { id: card.gs, fresh: true } : null, rd: card.rd || null, pt: card.pt || null, shape: card.sh || null, tall: 0, did: null, fit: card.ft || null, rideH: null, color: colorOf(card.p), look: new Map(), idle: !!card.idle, hero: card.h, figures: {}, shown: null,
+    slot: card.p, name: card.n, gs: card.gs ? { id: card.gs, fresh: true } : null, rd: card.rd || null, pt: card.pt || null, shape: card.sh || null, tall: 0, did: null, fit: card.ft || null, rideH: null, color: colorOf(card.p), look: new Map(), idle: !!card.idle, hero: card.h, figures: {}, shown: null, hiddenFor: 0, cold: false, retry: 0,
     pos: { x: card.x, y: card.y, z: card.z }, yaw: 0, speed: 0, state: 'ground', hp: 1, flags: 0, seen: false, dead: false, known: true,
     buf: [], track: createTrack(), far: null, vy: 0, turn: 0, bank: 0, tilt: 0, actT: 0, landT: 0, emoteT: 0, stowT: 0, queue: [], shows: [], fx: [], alive: true, removed: false, visible: false, lod: 0, acc: 0,
   };
@@ -46,7 +47,7 @@ export function drop(slot) {
   if (!f) return;
   f.alive = false; f.removed = true;
   for (const h of f.fx) kill(h);
-  for (const id in f.figures) dropFigure(f.figures[id]);
+  releaseBodies(f);
   friends.delete(slot);
 }
 export function clear() { for (const s of [...friends.keys()]) drop(s); }
@@ -93,27 +94,84 @@ export function gesture(h, id) {
 }
 
 // ---- every frame ----------------------------------------------------------------------------------------------------------
+const nearby = [];
+function releaseBodies(f) {
+  f.shown = null;
+  f.visible = false;
+  for (const id in f.figures) {
+    const h = f.figures[id];
+    delete f.figures[id];
+    dropFigure(h);
+  }
+}
+function hide(f, dt) {
+  if (f.shown) f.shown.root.visible = false;
+  f.shown = null;
+  f.visible = false;
+  // Keep bodies through short gaps in snapshots, not for every player
+  // we've ever met in this channel. Other followers use the same grace.
+  if (f.hiddenFor < 12 && (f.hiddenFor += dt) >= 12) {
+    f.cold = true;
+    releaseBodies(f);
+    f.queue.length = f.shows.length = 0;
+    f.actT = f.emoteT = 0;
+  }
+}
+function failed(f, error) {
+  if (!f.warned) {
+    f.warned = true;
+    exception(error, 'peer');
+    console.error('[net] Could not draw a nearby player', error);
+  }
+  f.retry = 5;
+  releaseBodies(f);
+}
+
 export function update(dt) {
-  const t = link.view();
+  const t = link.frameTime;
   camera.updateMatrixWorld();
   frustum.setFromProjectionMatrix(pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  for (const f of friends.values()) { f.rank = 0; if (f.seen) for (const o of friends.values()) if (o !== f && o.seen && (o.dist < f.dist || (o.dist === f.dist && o.slot < f.slot))) f.rank++; }
+  nearby.length = 0;
   for (const f of friends.values()) {
-    place(f, t, dt);
-    const d = Math.hypot(f.pos.x - G.player.pos.x, f.pos.z - G.player.pos.z);
-    f.dist = d;
-    const h = figure(f, d);
-    if (!h) continue;
-    while (f.queue.length && f.queue[0].at <= t) begin(f, h, f.queue.shift());
-    for (let i = f.shows.length - 1; i >= 0; i--) { const s = f.shows[i]; s.t -= dt; if (s.t <= 0) { f.shows.splice(i, 1); try { s.fn(); } catch (err) { /* a missing spark is no reason to stop */ } } }
-    animate(f, h, d, dt);
+    try {
+      place(f, t, dt);
+      f.dist = Math.hypot(f.pos.x - G.player.pos.x, f.pos.z - G.player.pos.z);
+      if (f.retry > 0) f.retry -= dt;
+      if (!f.seen || !(f.dist < FAR_HIDE) || f.hidden || (f.flags & PF.HOME) || f.retry > 0) {
+        hide(f, dt);
+        continue;
+      }
+      f.hiddenFor = 0;
+      f.cold = false;
+      nearby.push(f);
+    } catch (err) { failed(f, err); }
   }
+  // Rank current positions once. Only one new rig per frame, nearest
+  // first. Already visible players keep animating at the usual rate.
+  nearby.sort((a, b) => a.dist - b.dist || a.slot - b.slot);
+  let built = false;
+  for (let i = 0; i < nearby.length; i++) {
+    const f = nearby[i];
+    f.rank = i;
+    try {
+      const id = HERO_IDS[f.hero] || 'sorrel';
+      if (!f.figures[id]) {
+        if (built) { hide(f, 0); continue; }
+        built = true;
+      }
+      const h = figure(f, id);
+      while (f.queue.length && f.queue[0].at <= t) begin(f, h, f.queue.shift());
+      for (let j = f.shows.length - 1; j >= 0; j--) { const s = f.shows[j]; s.t -= dt; if (s.t <= 0) { f.shows.splice(j, 1); try { s.fn(); } catch (err) { /* a missing spark is no reason to stop */ } } }
+      animate(f, h, f.dist, dt);
+    } catch (err) { failed(f, err); }
+  }
+  nearby.length = 0;
 }
 
 function place(f, t, dt) {
   const b = f.buf;
   if (!b.length) return;
-  const m = playback(f.track, b, t, SNAP, 0, performance.now()), a = m.a, c = m.c, k = m.k, x = m.x, y = m.y, z = m.z;
+  const m = playback(f.track, b, t, SNAP, 0, link.localTime), a = m.a, c = m.c, k = m.k, x = m.x, y = m.y, z = m.z;
   const s = k > 0.5 ? c : a, y0 = f.pos.y, yaw0 = f.yaw;
   f.pos.x = x; f.pos.y = y; f.pos.z = z;
   f.yaw = a.yaw + angleDelta(a.yaw, c.yaw) * k;
@@ -126,16 +184,12 @@ function place(f, t, dt) {
   if (dt > 0) { f.vy = damp(f.vy, clamp((y - y0) / dt, -40, 20), 14, dt); f.turn = damp(f.turn, clamp(angleDelta(yaw0, f.yaw) / dt, -12, 12), 10, dt); }
 }
 
-/** The body to show right now (built on first need), or null when nothing is to be drawn. */
-function figure(f, d) {
-  const id = HERO_IDS[f.hero] || 'sorrel';
-  const want = f.seen && d < FAR_HIDE && !f.hidden && !(f.flags & PF.HOME);   // at their own house: only the seat waits here
-  if (f.shown && (!want || f.shown.heroId !== id)) { f.shown.root.visible = false; if (want) f.actT = 0; f.shown = null; }
-  f.visible = want;
-  if (!want) return null;
+function figure(f, id) {
+  if (f.shown && f.shown.heroId !== id) { f.shown.root.visible = false; f.actT = 0; f.shown = null; }
+  f.visible = true;
   let h = f.figures[id];
   if (!h) {
-    h = f.figures[id] = makeFigure(id, () => { h.shadows = h.lines = undefined; tint(f, f.hero); });
+    h = f.figures[id] = makeFigure(id, (ready) => { ready.shadows = ready.lines = undefined; tint(f, HERO_IDS.indexOf(id)); });
     h.heroId = id; h.root.name = 'friend:' + f.slot + ':' + id; h.root.visible = false;
     scene.add(h.root);
     tint(f, f.hero);
@@ -194,8 +248,8 @@ function animate(f, h, d, dt) {
   const adt = Math.min(f.acc, 0.25); f.acc = 0;
   h.rig.rotation.set(f.tilt, 0, f.bank);
   h.motion.fwd = f.speed; h.motion.up = f.vy; h.motion.turn = f.turn;
-  if (h.skin && h.skin.copy) h.skin.vrm.near = d < CLOTH && h.onScreen && (f.rank < 3 || d < 6);
-  const sh = d < SHADOW && f.rank < (h.shadows ? 4 : 3), line = d < (h.lines ? LINES + 2 : LINES) && (f.rank < (h.lines ? 4 : 3) || d < 6);     // a hero is drawn up to three times: itself, its ink line, its shadow
+  if (h.skin && h.skin.copy) h.skin.vrm.near = d < CLOTH && h.onScreen && f.rank < 3;
+  const sh = d < SHADOW && f.rank < (h.shadows ? 4 : 3), line = d < (h.lines ? LINES + 2 : LINES) && f.rank < (h.lines ? 4 : 3);     // a hero is drawn up to three times: itself, its ink line, its shadow
   if (h.lines !== line && h.skin && h.skin.copy) { h.lines = line; h.root.traverse((o) => { if (!o.isMesh || !(o.userData.both || (Array.isArray(o.material) && o.material.length === 2 && o.material[1].isOutline))) return; const b = o.userData.both || (o.userData.both = o.material); o.material = line ? b : b[0]; }); }
   if (h.shadows !== sh && (h.skin || h.shadows === undefined)) { h.shadows = sh; h.root.traverse((o) => { if (!o.isMesh) return; if (o.userData.cast === undefined) o.userData.cast = o.castShadow; o.castShadow = sh && o.userData.cast; }); }
   h.update(adt, sp);
@@ -208,6 +262,7 @@ function begin(f, h, m) {
   if (id !== h.heroId) return;
   const def = defOf(f, id, m.k, m.i), el0 = HEROES[id].element, near = f.dist < 90;
   if (!def) return;
+  if (m.k==='ult' && f.dist<32) emit('ally:ultimate',{heroId:id,kind:m.k,friend:f});
   f.shows.length = 0; f.yaw = m.y; f.did = m;
   if (m.k === 'plunge') { if (near) show('ring', { x: f.pos.x, y: ground(f.pos), z: f.pos.z, radius: def.radius, dur: 0.4, element: 'none' }); return; }
   if (m.k === 'charged' && G.sys.spears) G.sys.spears.others(f, m);

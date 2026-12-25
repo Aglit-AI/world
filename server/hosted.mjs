@@ -10,6 +10,7 @@
 // server writes only the public proxy's address into X-Forwarded-For. The key itself is in no file here, and neither header is ever logged or sent back.
 // login = the exact https origin of the Aglit login service: turns Production sign-in on (server/auth.mjs). It has no default, and a
 // server whose sign-in settings do not fit together does not start. devLogin = the Dev sign-in instead, never on a public server.
+import { surveys } from './survey.mjs';
 import http from 'node:http';
 import path from 'node:path';
 import { createHash, timingSafeEqual } from 'node:crypto';
@@ -19,7 +20,7 @@ import { attach as attachVoice } from './voice/voice.mjs';
 import { attach as attachLink } from './link/index.mjs';
 import { remote } from './voice/remote.mjs';
 import { attach as attachDesign, fromEnv as designerFrom } from './design/door.mjs';
-import { policy } from './csp.mjs';
+import { policy, avatarPolicy, avatarWorker, metricsPolicy } from './csp.mjs';
 import { addrKey } from './addr.mjs';
 import { attachAuth, DEV_LOGIN } from './auth.mjs';
 
@@ -119,9 +120,11 @@ export async function start(root, attach) {
   const last = visitorOf(cfg);
   const visitor = cfg.forwarded === true ? (req) => addrKey(last(req)) : () => '';      // '' = asked on this machine itself, such as a health check: not counted
   const limits = storeLimits(process.env), count = visitors(visitor);
-  const port = Number(process.env.PORT || 8080), files = staticHandler(root, { memory: true, ipOf: visitor }), csp = policy(root, frame);
+  const port = Number(process.env.PORT || 8080), files = staticHandler(root, { memory: true, ipOf: visitor, clientPrefix: cfg.clientPrefix }), csp = policy(root, frame, false, open && cfg.environment === 'production'), campusCsp = policy(root, frame, true);
   const json = (res, body) => { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)); };
+  const receiveSurvey=surveys({data:process.env.AGLIT_DATA_DIR,origin,ipOf:visitor});
   const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, connectionsCheckingInterval: ROOM.checkMs, keepAliveTimeout: 5000 }, (req, res) => {
+    if (req.url === '/survey') return receiveSurvey(req,res);
     const at = String(req.url).split('?', 1)[0], get = req.method === 'GET';
     // the public answer says only that it runs and which version; a hosted build has no counters page at all
     if (get && at === '/health') return json(res, { ok: true, version: String(cfg.version || '') });
@@ -134,7 +137,9 @@ export async function start(root, attach) {
   const emit = server.emit.bind(server);
   server.emit = (ev, req, out, ...rest) => {
     if (ev === 'request' || ev === 'checkContinue' || ev === 'checkExpectation') {
-      out.setHeader('Content-Security-Policy', csp);
+      const page=req.url.split('?')[0];
+      // The game itself keeps its existing script and connection policy.
+      out.setHeader('Content-Security-Policy', avatarWorker(page) ? avatarPolicy : page === '/src/analytics/visits.html' ? metricsPolicy : page === '/src/berkeley/index.html' ? campusCsp : csp);
       if (refused(req)) { out.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' }); out.end('Not public.\n'); return true; }
       // only /health itself is an answer for everybody; whatever is ever added below it stays inside
       if (String(req.url).startsWith('/health/')) { out.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', Connection: 'close' }); out.end('Not found.\n'); return true; }
@@ -144,25 +149,33 @@ export async function start(root, attach) {
   };
   server.on('clientError', (_e, socket) => { if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else socket.destroy(); });
   // without that header every player would share the proxy's address: then nobody may connect rather than everybody under one allowance
-  // limits agreed with Hosting for worlds filled by default: 16 players in all, 8 per world (NET.MAX_PLAYERS), 4 per address, 3 worlds opened per address
+  // Allow 50 occupied public channels plus headroom while preserving the per-world and per-address limits.
   // joinRate: new connections per address, one every two seconds after the first twelve, so that reconnecting does not renew what one connection may do
   let accountOf, store;
-  const { hub } = attach(server, { origin, accountOf: req => accountOf?.(req),
-    profileOf: id => store.profile(id), reserved: key => store?.reserved(key),
-    maxLinks: 16, maxPerIp: 4, roomsPerIp: 3, maxRooms: 8, joinRate: [0.5, 12], ipOf: cfg.forwarded === true ? last : () => '' });
+  const { hub } = attach(server, { origin, version: String(cfg.version || ''), chatCheck: req => accountOf?.chatCheck(req), accountOf: req => accountOf?.(req),
+    profileOf: id => store.profile(id), guestName: (...args) => store?.guestName(...args),
+    maxLinks: 64, maxPerIp: 4, roomsPerIp: 3, maxRooms: 64, privateRooms: 6, joinRate: [0.5, 12], ipOf: cfg.forwarded === true ? last : () => '' });
   attachLink(server, cfg.forwarded === true ? { origin, ipOf: last } : { origin });     // The Creator link (LINK.md 6 lists the paths a proxy must pass)
   // live replies come from the reply service on a Mac (server/voice/_mac/service.mjs); without these two settings the characters keep to their written lines
   const { AGLIT_VOICE_URL: url, AGLIT_VOICE_TOKEN: token } = process.env;
-  if (voiceOn(process.env)) attachVoice(server, { origin, engine: remote({ url, token }), playerOf: (req) => last(req) || req.socket.remoteAddress || '?' });
+  if (voiceOn(process.env)) attachVoice(server, { origin, accountOf: req => accountOf?.(req), engine: remote({ url, token }), playerOf: (req) => last(req) || req.socket.remoteAddress || '?' });
   // Lucas' drawings (server/design/): off unless AGLIT_DESIGN=team and a designer are given; never on the public game without the owner's decision
   attachDesign(server, { origin, engine: designerFrom(process.env), playerOf: (req) => last(req) || req.socket.remoteAddress || '?' });
   // players' journeys, kept in the one data folder the hosting gives (its own small disk); without it they stay in each browser
   if (process.env.AGLIT_DATA_DIR) {
     const { open: openStore, attach: attachStore } = await import('./store.mjs');
-    store = openStore(process.env.AGLIT_DATA_DIR, { ...limits, activeGuest: key => hub.occupied().has(key), log: t => console.log(t) });
+    store = openStore(process.env.AGLIT_DATA_DIR, { ...limits, log: t => console.log(t) });
+    hub.opts.channelStore = store.villages;
     const { guestOf } = attachStore(server, { store, origin, ipOf: last, needAddr: true,
       accountOf: req => accountOf?.(req) });
-    if (login) accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf, login, environment: String(cfg.environment || ''), open });
+    // Only the public World installation using the same-machine service.
+    // A remote voice engine (or a Dev preview) must never receive login grants.
+    // The public proxy rewrites Origin to the private installation address.
+    // Bind to the operator's production login, never to a browser hostname.
+    const localIdentity = open && cfg.environment === 'production' && login === 'https://console.aglit.ai' &&
+      /^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}\/?$/.test(url) && token?.length >= 24
+      ? { origin: new URL(url).origin, token } : undefined;
+    if (login) accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf, login, localIdentity, environment: String(cfg.environment || ''), open });
     else if (cfg.devLogin === true && !open && cfg.forwarded === true) accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf });
   }
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', ok); });

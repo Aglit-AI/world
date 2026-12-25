@@ -19,6 +19,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { G, on, emit, heroStats, activeHeroId } from '../../core.js';
+import { fabric } from './fabric.js';
 
 const DEG = Math.PI / 180;
 const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x), lerp = (a, b, t) => a + (b - a) * t;
@@ -188,7 +189,7 @@ const FALLBACK = HEROES.sorrel;
 // emotes: shared shapes, each hero's tempo
 const TEMPO = { sorrel: 1.25, niv: 0.8, tock: 1.1, maren: 0.7 };
 const EMO = {
-  wave: { dur: 2.4, fn: (O, t, w, sk, f) => { arm(O, false, 0.55 + Math.sin(t * 9 * sk.pp.tempo) * 0.25, 0.9, 0.25, 35, w); add(O, HEAD, 0, -0.08 * w, 0.06 * w); f.happy = 0.8; } },
+  wave: { dur: 2.4, fn: (O, t, w, sk, f) => { arm(O, false, 0.72 + Math.sin(t * 7.4 * sk.pp.tempo) * 0.12, 0.85, 0.18, 45, w); add(O, HEAD, 0, -0.08 * w, 0.06 * w); f.happy = 0.8; } },
   laugh: { dur: 2.4, fn: (O, t, w, sk, f) => { const sh = Math.sin(t * 26) * 0.035; add(O, SPINE, -0.08 * w, 0, 0); add(O, CHEST, sh * w, 0, 0); add(O, HEAD, (-0.22 + sh * 2) * w, 0, 0); arm(O, true, 0.1, -0.5, 0.7, 95, w * 0.8); arm(O, false, 0.1, -0.5, 0.7, 95, w * 0.8); f.happy = 1; f.aa = 0.35 + Math.abs(Math.sin(t * 13)) * 0.3; } },
   dance: { dur: 1e9, fn: (O, t, w, sk, f) => { const k = sk.pp.tempo, a = Math.sin(t * 5.5 * k), b = Math.sin(t * 11 * k); add(O, HIPS, 0, a * 0.2 * w, b * 0.06 * w); add(O, SPINE, 0, -a * 0.12 * w, -b * 0.05 * w); add(O, HEAD, 0, 0, b * 0.12 * w); arm(O, true, 0.5, 0.5 + 0.5 * a, 0.3, 50, w); arm(O, false, 0.5, 0.5 - 0.5 * a, 0.3, 50, w); f.happy = 0.9; } },
   sit: { dur: 1e9, fn: (O, t, w, sk, f) => {
@@ -206,10 +207,14 @@ const MOODS = { joy: { dur: 1.8 }, grin: { dur: 1.5 }, surprise: { dur: 1.0 } };
 // =============================================================================
 // 3. STATE, EVENTS AND THE LIVE BODIES
 // =============================================================================
-const live = new Set();
+// A streaming character may vanish without ever getting another update.
+// Keep only recent bodies here and hold peers by number, so a resting figure
+// cannot keep a whole chain of old outfits and skeletons alive.
+const live = new Map();
+let nextSweep = 0;
 function state(sk) {
   if (sk.pp) return sk.pp;
-  live.add(sk);
+  sk.group.addEventListener('removed', () => live.delete(sk.group.id));
   return (sk.pp = {
     id: sk.id, def: HEROES[sk.id] || FALLBACK, tempo: TEMPO[sk.id] || 1, clock: 0, idleT: 0, lastSeen: 0,
     moment: null, mt: 0, mw: 0, nextMoment: 7 + Math.random() * 6, lastMoment: '', lastMo: '',
@@ -218,7 +223,22 @@ function state(sk) {
     face: {}, fx: [], fxCd: {}, props: {}, prop: null,
   });
 }
-function localSkin() { const id = activeHeroId(); for (const s of live) if (!s.copy && s.id === id && s.group.parent) return s; return null; }
+function localSkin() { const id = activeHeroId(); for (const s of live.values()) if (!s.copy && s.id === id && s.group.parent) return s; return null; }
+function neighbor(sk, p) {
+  const current = live.get(p.peer);
+  if (p.clock < p.nextPeer && (!current || current.group.parent)) return current;
+  p.nextPeer = p.clock + 0.24;
+  p.peer = null;
+  let best = 25;
+  sk.group.getWorldPosition(_v);
+  for (const o of live.values()) {
+    if (o === sk || !o.group.parent || p.lastSeen - o.pp.lastSeen > 0.55 || !o.group.visible || !o.h.root.visible) continue;
+    o.group.getWorldPosition(_v2);
+    const d = _v.distanceToSquared(_v2);
+    if (d < best) { best = d; p.peer = o.group.id; }
+  }
+  return live.get(p.peer);
+}
 function say(kind, sk, what) { if (sk.copy) return; const P = sk.pp, t = now(); if ((P['say_' + what] || 0) > t) return; P['say_' + what] = t + 8; emit(kind, kind === 'hero:mood' ? { hero: sk.id, mood: what } : { hero: sk.id, moment: what }); }
 function mood(name, sk = localSkin()) {
   if (!sk) return; const P = state(sk);
@@ -262,6 +282,12 @@ export function personaPose(sk, O, dt, move01) {
   wire();
   const P = state(sk), h = sk.h, def = P.def, a = h.anim, F = P.face;
   P.clock += dt; P.lastSeen = now();
+  if (P.lastSeen >= nextSweep) {
+    nextSweep = P.lastSeen + 0.75;
+    for (const [id, o] of live) if (!o.group.parent || P.lastSeen - o.pp.lastSeen > 1.5) live.delete(id);
+  }
+  if (sk.group.parent && !live.has(sk.group.id)) live.set(sk.group.id, sk);
+  fabric(sk, P, dt, G.env, G.three?.camera);
   for (const k in F) F[k] = 0;
   // The lineup already directs the actors. Nearby cast members should not trigger greetings.
   if (G.mode === 'title' && a === 'idle') {
@@ -289,6 +315,19 @@ export function personaPose(sk, O, dt, move01) {
   // landing flourish
   P.lw = damp(P.lw, a === 'land' ? 1 : 0, a === 'land' ? 30 : 6, dt);
   if (P.lw > 0.01) def.land(O, a === 'land' ? sk.t : 0.6, P.lw);
+
+  // Brace over the lead knee. The weapon solver keeps the grip on the blade.
+  if (h.parryPose && !h.heldArms) {
+    const { weight: w, lift } = h.parryPose;
+    const high = lift * (h.wtype === 'hammer' ? 0.68 : 1);
+    add(O, SPINE, (0.16 - 0.24 * high) * w, (0.38 - 0.65 * high) * w, -0.08 * w);
+    add(O, HEAD, -0.08 * w, (-0.31 + 0.52 * high) * w, 0.06 * w);
+    add(O, LUL, -0.32 * w, 0, 0.16 * w); add(O, LLL, 0.46 * w, 0, 0);
+    add(O, RUL, -0.12 * w, 0, -0.18 * w); add(O, RLL, 0.19 * w, 0, 0);
+    arm(O, false, 0.2 + high * 0.55, -0.55 + high, 0.9, 68 - high * 40, w);
+    if (h.wtype !== 'hammer') arm(O, true, 0.8, -0.65, -0.35, 28, w);
+    F.happy = high * w * 0.6;
+  }
 
   // victory, emote and idle moment: one at a time, any movement or action ends them
   const busy = !still;
@@ -321,19 +360,15 @@ export function personaPose(sk, O, dt, move01) {
   else if (P.prop) hideProp(sk);
 
   // someone close by: glance at them, and wave the first time they come near
-  let near = null, nd = 25;
-  if (still || P.emote) {
-    sk.group.getWorldPosition(_v); const t = now();
-    for (const o of live) if (o !== sk && o.pp && t - o.pp.lastSeen < 0.5 && o.group.parent) { o.group.getWorldPosition(_v2); const d = _v.distanceToSquared(_v2); if (d < nd) { nd = d; near = o; } }
-  }
+  const near = still || P.emote ? neighbor(sk, P) : null;
   let yaw = 0;
   if (near) {
     near.nodes[HEAD].getWorldPosition(_v2); sk.group.worldToLocal(_v2); const ang = Math.atan2(_v2.x, _v2.z);
     yaw = Math.abs(ang) > 2.2 ? 0 : Math.max(-1, Math.min(1, ang));                       // right behind: do not crane round
     const t = now();
-    if (P.near !== near && (P.greetCd[near.id] || 0) < t && !P.moment && !P.emote && still && P.greet < 0 && P.ew < 0.02) { P.greetCd[near.id] = t + 40; P.greet = 0; say('hero:moment', sk, 'greet'); }
+    if (P.near !== near.group.id && (P.greetCd[near.id] || 0) < t && !P.moment && !P.emote && still && P.greet < 0 && P.ew < 0.02) { P.greetCd[near.id] = t + 40; P.greet = 0; say('hero:moment', sk, 'greet'); }
   }
-  P.near = near;
+  P.near = near?.group.id;
   if (h.lookYaw !== undefined && (still || a === 'talk')) yaw = Math.max(-0.9, Math.min(0.9, h.lookYaw));       // townsfolk look at the player before the body turns (quests.js)
   if (P.greet >= 0) { P.greet += dt; if (P.greet > 1.8 || busy) P.greet = -1; else EMO.wave.fn(O, P.greet, env(P.greet, 1.8, 0.2, 0.4), sk, F); }
   P.look = damp(P.look, P.moment ? 0 : yaw, 4, dt);
@@ -343,7 +378,7 @@ export function personaPose(sk, O, dt, move01) {
 // =============================================================================
 // 5. FACE
 // =============================================================================
-const FACE_KEYS = ['happy', 'sad', 'angry', 'relaxed', 'surprised', 'aa', 'blink', 'blinkLeft', 'blinkRight'];
+const FACE_KEYS = ['happy', 'sad', 'angry', 'relaxed', 'surprised', 'aa', 'ih', 'oh', 'blink', 'blinkLeft', 'blinkRight'];
 // blinking: seconds between blinks (min, spread), chance of a double blink, resting lid
 const BLINK = { sorrel: { gap: 2.0, spread: 2.6, dbl: 0.22, lid: 0 }, niv: { gap: 3.0, spread: 3.2, dbl: 0.08, lid: 0 }, tock: { gap: 1.6, spread: 2.4, dbl: 0.3, lid: 0.04 }, maren: { gap: 3.2, spread: 3.0, dbl: 0.1, lid: 0.1 } };
 const REST = { lid: 0.05 };
@@ -366,22 +401,44 @@ function blink(P, dt) {
  */
 const _g = new THREE.Vector3(), _ge = new THREE.Euler(0, 0, 0, 'YXZ');
 function gaze(sk, P, dt) {
-  const L = sk.bones.leftEye, R = sk.bones.rightEye; if (!L || !R) return;
-  if (!P.eyes) P.eyes = { l: L.quaternion.clone(), r: R.quaternion.clone(), x: 0, y: 0, in: 0, jx: 0, jy: 0, next: 0, who: null, find: 0 };
-  const E = P.eyes; let x = 0, y = 0, meet = 0;
-  if ((E.find -= dt) <= 0) {
-    E.find = 0.35; E.who = null; let best = 36; sk.group.getWorldPosition(_v); const t = now();
-    for (const o of live) if (o !== sk && o.pp && t - o.pp.lastSeen < 0.6 && o.group.parent) { o.group.getWorldPosition(_v2); const d = _v.distanceToSquared(_v2); if (d < best) { best = d; E.who = o; } }
+  // VRM humanoid.update transfers normalized joints to the raw skeleton after
+  // this step. Changes made directly to the raw eyes would get overwritten.
+  if (P.eyes === undefined) {
+    const hum = sk.vrm.humanoid;
+    const l = hum?.getNormalizedBoneNode('leftEye') || sk.vrm.leftEye;
+    const r = hum?.getNormalizedBoneNode('rightEye') || sk.vrm.rightEye;
+    P.eyes = l && r ? { l, r, x: 0, y: 0, in: 0, jx: 0, jy: 0, next: 0 } : null;
   }
-  if ((E.next -= dt) <= 0) { const w = E.who ? 0.022 : 0.1; E.jx = (Math.random() * 2 - 1) * w; E.jy = (Math.random() * 2 - 1) * w * 0.5; E.next = E.who ? 0.5 + Math.random() * 1.6 : 0.9 + Math.random() * 2.4; }
-  if (E.who && E.who.nodes) {
-    E.who.nodes[HEAD].getWorldPosition(_g); sk.nodes[HEAD].worldToLocal(_g); const s = sk.v0 ? -1 : 1, d = Math.hypot(_g.x, _g.z) || 1; x = Math.atan2(_g.x * s, _g.z * s); y = Math.atan2(_g.y - 0.06, d);
+  if (!P.eyes || sk.vrm.lookAt?.target) return;
+  const E = P.eyes; let x = 0, y = 0, meet = 0;
+  const h = sk.h, title = G.mode === 'title', s = sk.v0 ? -1 : 1;
+  const free = !h.atk && !h.gesture && !P.moment && (h.anim === 'idle' || h.anim === 'talk');
+  const directed = free && Number.isFinite(h.lookYaw);
+  const peer = free && !title && !directed && live.get(P.near);
+  const focus = title || directed || !!peer;
+  if ((E.next -= dt) <= 0 || focus !== E.focus) {
+    E.focus = focus;
+    const w = focus ? 0.021 : 0.075;
+    E.jx = (Math.random() * 2 - 1) * w; E.jy = (Math.random() - 0.55) * w;
+    E.next = focus ? 0.48 + Math.random() * 1.3 : 0.85 + Math.random() * 2;
+  }
+  if (directed) {
+    // An explicit target from the dialogue system wins over a nearby bystander.
+    x = h.lookYaw - P.look;
+    if (Math.abs(x) > 1.3) x = 0;
+    meet = 0.012;
+  } else if (peer || (free && title && G.three?.camera)) {
+    if (peer) peer.nodes[HEAD].getWorldPosition(_g);
+    else G.three.camera.getWorldPosition(_g);
+    sk.nodes[HEAD].worldToLocal(_g);
+    const d = Math.hypot(_g.x, _g.z) || 1; x = Math.atan2(_g.x * s, _g.z * s); y = Math.atan2(_g.y - (peer ? 0 : 0.06), d);
     if (Math.abs(x) > 1.3) x = y = 0; else meet = Math.min(0.05, 0.032 / d);
   }
-  x = clampTo(x, 0.17) + E.jx; y = Math.min(0.03, clampTo(y, 0.1)) + E.jy;            // hardly ever upwards: white under the iris makes a stare
+  x = clampTo(x + (free ? E.jx : 0), 0.155);
+  y = Math.min(0.035, clampTo(y + (free ? E.jy : 0) - 0.05 * P.sleepy, 0.09));
   const k = 1 - Math.exp(-26 * dt); E.x += (x - E.x) * k; E.y += (y - E.y) * k; E.in += (meet - E.in) * k;
-  const s = sk.v0 ? -1 : 1;
-  L.quaternion.copy(E.l).multiply(_q.setFromEuler(_ge.set(-E.y * s, E.x - E.in, 0))); R.quaternion.copy(E.r).multiply(_q.setFromEuler(_ge.set(-E.y * s, E.x + E.in, 0)));
+  E.l.quaternion.setFromEuler(_ge.set(-E.y * s, E.x - E.in, 0));
+  E.r.quaternion.setFromEuler(_ge.set(-E.y * s, E.x + E.in, 0));
 }
 const clampTo = (v, m) => Math.max(-m, Math.min(m, v));
 export function personaFace(sk, F, dt) {
@@ -402,17 +459,25 @@ export function personaFace(sk, F, dt) {
   P.sleepy = damp(P.sleepy, P.night && P.idleT > 3 && !P.moment && !P.emote ? 1 : 0, 1.5, dt);
 
   // talking: every opening of the mouth a little different, and the face warms and settles with the words
-  if (h.talkOpen && !P.wasOpen) { P.syl = 0.28 + Math.random() * 0.38; P.saidT = 0; } P.wasOpen = !!h.talkOpen; P.saidT = (P.saidT === undefined ? 9 : P.saidT) + dt; P.talkT = (P.talkT || 0) + dt;
+  if (h.talkOpen && !P.wasOpen) {
+    P.syl = 0.28 + Math.random() * 0.38; P.saidT = 0;
+    P.vowel = (P.vowel || 0) + 1 + (Math.random() < 0.38 ? 1 : 0);
+    P.vowel %= 3;
+  }
+  P.wasOpen = !!h.talkOpen; P.saidT = (P.saidT === undefined ? 9 : P.saidT) + dt; P.talkT = (P.talkT || 0) + dt;
   P.talk = damp(P.talk || 0, P.saidT < 0.6 ? 1 : 0, 5, dt);
   gaze(sk, P, dt);
   const mt = P.mood, u = P.moodT;
+  const speech = h.talkOpen ? P.syl : 0;
+  const ih = P.vowel === 1 ? speech * 0.68 : 0, oh = P.vowel === 2 ? speech * 0.72 : 0;
   const T = {
     happy: Math.max(m === 'happy' ? 0.85 : 0, mt === 'joy' ? 0.95 : 0, mt === 'grin' ? 0.55 : 0, hint.happy || 0),
     sad: Math.max(m === 'hurt' ? 0.8 : 0, 0.45 * P.worry, hint.sad || 0),
     angry: Math.max(h.atk ? 0.4 : 0, hint.angry || 0),
     relaxed: Math.max(0.6 * P.sleepy, P.talk * 0.28 * (0.5 + 0.5 * Math.sin(P.idleT * 1.3 + P.talkT * 1.7)), hint.relaxed || 0),
     surprised: Math.max(mt === 'surprise' ? 0.95 * clamp01((1 - u) * 3) : 0, hint.surprised || 0),
-    aa: Math.max(h.talkOpen ? P.syl || 0.5 : h.atk && (h.anim === 'ult' || h.anim === 'n4') ? 0.45 : 0, mt === 'surprise' ? 0.35 : 0, hint.aa || 0),
+    aa: Math.max(speech - ih - oh, h.atk && (h.anim === 'ult' || h.anim === 'n4') ? 0.45 : 0, mt === 'surprise' ? 0.35 : 0, hint.aa || 0),
+    ih, oh,
     blinkLeft: hint.blinkLeft || 0,
     blinkRight: Math.max(mt === 'grin' && u < 0.9 ? 1 : 0, hint.blinkRight || 0),
   };
@@ -426,7 +491,7 @@ export function personaFace(sk, F, dt) {
   if (T.blinkRight > 0.5 || T.blinkLeft > 0.5) bl = Math.min(bl, 0.1);
   T.blink = bl;
   const sm = 1 - Math.exp(-16 * dt), fast = 1 - Math.exp(-28 * dt), eye = 1 - Math.exp(-45 * dt);
-  for (const k of FACE_KEYS) F[k] = lerp(F[k], T[k], k === 'aa' ? fast : k.startsWith('blink') ? eye : sm);
+  for (const k of FACE_KEYS) F[k] = lerp(F[k], T[k], k === 'aa' || k === 'ih' || k === 'oh' ? fast : k.startsWith('blink') ? eye : sm);
   updateFx(sk, dt);
 }
 

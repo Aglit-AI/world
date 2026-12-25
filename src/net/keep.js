@@ -5,13 +5,13 @@
 // journey in the middle of a save. When the server and this browser hold different journeys, the one saved last is used, without asking.
 // The Settings screen gets a short note on what is stored, a recovery code and "Delete my stored data".
 // =============================================================================
-import { on, isUsableSave } from '../core.js';
+import { G, on, isUsableSave } from '../core.js';
 import { GAME } from '../data.js';
 import { account, agreed, check } from '../account.js';
 import { KEY as WORLD, BACKUP as WORLD_BAK } from '../creator/doc.js';
 
 const META = 'lumenreach.keep.v1', SAVE = GAME.saveKey, SETTINGS = GAME.saveKey + '.settings';
-const WAIT = 8000, AFTER = 9000, AGAIN = [30000, 120000, 600000];
+const WAIT = 8000, AFTER = 60000, AGAIN = [30000, 120000, 600000];
 let meta = readMeta(), server = null, busy = false, timer = 0, misses = 0, note = '', shown = null;
 
 const ls = {
@@ -108,10 +108,16 @@ async function sync() {
 const OTHER = SAVE + '.other';                                            // the journey that was not used, whole, in case it is ever wanted
 const savedAt = (body, at) => Number(body && body.save && body.save.savedAt) || at || 0;
 /** asked: the player typed a recovery code, so the server's journey is the one they want, whatever the times say. */
-async function settle(asked = false) {
+async function settle(asked = false, manualRecovery = false) {
   const got = await call('GET', '/save');
   if (got.status !== 200 || !got.body) { note = 'away'; return missed(); }
   const mine = local();
+  // A late server response after local Play must never reload a running
+  // game. Leave the remote revision untouched until the next title or sync.
+  const opening = G.sys.enteringWorld || (G.mode !== 'boot' && G.mode !== 'title');
+  if (!manualRecovery && opening && (!mine || asked || savedAt(got.body, got.at) > savedAt(mine.body))) {
+    server = null; note = 'deferred'; return;
+  }
   if (!mine) return take(got);                                          // this browser has nothing that could be lost
   if (JSON.stringify(got.body) === mine.text) { meta.rev = got.rev; meta.sum = sumOf(mine.text); meta.at = got.at; if (account.state === 'in') meta.who = account.who; keepMeta(); server.rev = got.rev; note = 'kept'; return; }
   if (asked || savedAt(got.body, got.at) > savedAt(mine.body)) return take(got, mine);
@@ -142,6 +148,7 @@ const STATE = {
   off: () => 'Cloud storage is turned off.',
   out: () => 'Sign in again to sync this journey.',
   ask: () => 'Return to the title to choose your account journey.',
+  deferred: () => 'Another save is available. Return to the title to sync.',
   'local-full': () => 'Free some space to open your stored journey.',
   '': () => 'Asking the server…',
 };
@@ -177,7 +184,7 @@ async function act(k, root) {
     const r = await call('POST', '/save/recover', { code: v });
     if (r.status !== 200) { shown = { ask: true, why: r.status === 404 ? 'That code does not open a journey.' : r.status === 429 ? 'Too many tries. Wait an hour and try again.' : 'The server did not answer. Try again later.' }; return paint(); }
     shown = null; server = r; meta.rev = -1; meta.off = false; keepMeta();
-    await settle(true); return paint();
+    await settle(true, true); return paint();
   }
   if (k === 'forget') {
     if (!(shown && shown.sure)) { shown = { sure: true }; return paint(); }
@@ -206,10 +213,15 @@ export function start() {
   if (started || typeof window === 'undefined' || !window.fetch) return; started = true;
   const st = document.createElement('style'); st.textContent = STYLE; document.head.appendChild(st);
   let manual = false;
-  on('save:request', () => { manual = true; });
+  on('save:request', e => { if (e?.manual) manual = true; });
   // Main can finish a save inside the request event before our request listener runs.
   on('save:done', (e) => queueMicrotask(() => {
-    if (e?.ok && !meta.off && note !== 'none') later(manual ? 0 : AFTER);
+    // Start one deadline on the first dirty save. Continual movement never
+    // pushes it back. Read only the newest browser snapshot when it fires.
+    if (e?.ok && !meta.off && note !== 'none') {
+      if (manual || document.hidden) later(0);
+      else if (!timer) later(AFTER + Math.random()*12000);
+    }
     manual = false;
   }));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer) { clearTimeout(timer); timer = 0; sync(); } });
@@ -218,6 +230,7 @@ export function start() {
     const b = e.target && e.target.closest && e.target.closest('.keep-set [data-k]'); if (!b) return;
     e.preventDefault(); e.stopPropagation(); act(b.getAttribute('data-k'), b.closest('.keep-set'));
   }, true);
+  on('mode:changed', ({mode}) => { if (mode === 'title' && note === 'deferred') later(0); });
   const go = () => setTimeout(sync, 1500);
   if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true });
 }

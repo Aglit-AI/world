@@ -3,6 +3,7 @@
 // A packed release (tools/pack-release.mjs) carries server/hosted.json and then runs as a hosted server: see server/hosted.mjs.
 // serves the game and the co-op socket (/ws) on one port, for this computer only. --lan opens it to the local network.
 // Another node:http server can host the same rooms: import { attach } from './server/index.mjs'; attach(httpServer).
+import { surveys } from './survey.mjs';
 import http from 'node:http';
 import { addrKey } from './addr.mjs';
 import { networkInterfaces, hostname } from 'node:os';
@@ -12,6 +13,7 @@ import { Peer, handshake, refuse } from './ws.mjs';
 import { Hub } from './rooms.mjs';
 import { prepare } from './rules.mjs';
 import { whoOf } from './village-store.mjs';
+import { weather } from './weather.mjs';
 import { staticHandler } from './static.mjs';
 import { attach as attachVoice } from './voice/voice.mjs';
 import { attach as attachDesign } from './design/door.mjs';
@@ -72,6 +74,8 @@ export function attach(server, opts = {}) {
       const link = hub.add(new Peer(socket, accept, head, { maxMessage: NET.MAX_MESSAGE }), ip);
       link.who = whoOf(req);
       link.account = opts.accountOf?.(req) || null;
+      link.chatCheck = link.account && opts.chatCheck?.(req);
+      link.challenge();
     }
   };
   server.on('upgrade', onUpgrade);
@@ -79,10 +83,13 @@ export function attach(server, opts = {}) {
 }
 
 /** The standalone server. Resolves to { server, coop, port, urls, close() } once it listens. */
-export async function serve({ port = 8781, lan = false, root = GAME, hosts = [], data = null, voice = false, ...opts } = {}) {
-  const files = staticHandler(root);
+export async function serve({ port = 8781, lan = false, root = GAME, memory = false, hosts = [], data = null, voice = false, ...opts } = {}) {
+  const files = staticHandler(root, { memory });
   // no sign-in here: the page may open the save kept in this browser, on whichever device it runs (src/account.js)
+  const receiveSurvey=surveys({data:data||path.join(root,'tools','_local'),hosts:()=>names()});
   const answer = (req, res) => {
+    if (req.url.startsWith('/weather?')) return weather(req,res);
+    if (req.url === '/survey') return receiveSurvey(req,res);
     if (req.method !== 'GET' || String(req.url).split('?', 1)[0] !== '/auth/status') return files(req, res);
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     return res.end('{"available":false,"signedIn":false,"preview":true}');
@@ -95,7 +102,12 @@ export async function serve({ port = 8781, lan = false, root = GAME, hosts = [],
   // live replies from Apple's model on this Mac, only when asked for and only for this computer; the released package has no _mac folder
   if (voice) attachVoice(server, { engine: (await import('./voice/_mac/apple.mjs')).apple({ log: opts.log || undefined }), hosts: names, log: opts.log || undefined });
   attachDesign(server, { hosts: names });                                        // answers that Lucas has no designer here
-  if (data) { const store = await import('./store.mjs'); store.attach(server, { store: store.open(path.resolve(data), { log: opts.log || undefined }), hosts: names, log: opts.log || undefined }); }
+  if (data) {
+    const storage = await import('./store.mjs');
+    const store = storage.open(path.resolve(data), { log: opts.log || undefined });
+    coop.hub.opts.channelStore = store.villages;
+    storage.attach(server, { store, hosts: names, log: opts.log || undefined });
+  }
   const link = attachLink(server, { hosts: names, log: opts.log || null });     // The Creator without an account: a player's own AI app works on their own world through their tab (LINK.md)
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, lan ? '0.0.0.0' : '127.0.0.1', ok); }).catch((err) => { coop.close(); throw err; });
   const p = server.address().port;

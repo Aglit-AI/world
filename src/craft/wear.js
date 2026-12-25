@@ -93,7 +93,7 @@ export function used(kind) { const t = thing('tool', kind); if (t) wearBy(t, 1 /
 export const toolOf = (kind) => { const t = slice().tools[kind]; return t ? TOOLS[t.id] : null; };
 
 // ---------------------------------------------------------------- asking the server, when there is one
-const net = () => (G.sys.net && G.sys.net.live && G.sys.net.gear ? G.sys.net : null);
+const net = () => (!G.sys.real && G.sys.net && G.sys.net.live && G.sys.net.gear ? G.sys.net : null);
 let asking = null, askN = 0;
 /** Alone, go(null) at once. In a shared world the server answers first: go(answer), or its reason. One question at a time. */
 function ask(msg, go) {

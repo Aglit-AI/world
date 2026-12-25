@@ -3,7 +3,7 @@
 #   bash tools/ship/ship.sh check     [COMMIT]   the commit is on main in our own repository; check its files and play it
 #   bash tools/ship/ship.sh package   [COMMIT]   pack it for Production once and play the package
 #   bash tools/ship/ship.sh candidate [COMMIT]   copy the package to the Production computer, play it there, make it the private candidate
-#   bash tools/ship/ship.sh public    [COMMIT]   (waits for the owner's approval) back up saves, switch players over, go back if unhealthy
+#   bash tools/ship/ship.sh public    [COMMIT]   back up saves, switch players over, go back if unhealthy
 #   bash tools/ship/ship.sh rollback             go back to the version before
 #   bash tools/ship/ship.sh status               what the Production computer is serving
 # COMMIT is an exact 40-character commit id; the pipeline leaves it out because it checks out the commit first.
@@ -20,6 +20,7 @@ settings=${AGLITICA_SHIP_ENV:-$root/.aglit/ship.env}
 # A clean Check checkout needs only a trusted source. Other steps require the private file.
 REPO= HOST= INCOMING= ORIGIN= LOGIN= FRAMES= PUBLIC=1 WORK="$HOME/.aglit-ai/aglitica-ship" SMOKE_PORT=8797 REMOTE_SMOKE_PORT=8798 REMOTE_NODE=node
 PREPARE= BACKUP= ACTIVATE= ROLLBACK= HEALTH= KEEP=3
+CDN_ENV=${AGLITICA_CDN_ENV:-} CDN_AUTH_HELPER=${AGLITICA_CDN_AUTH_HELPER:-} WRANGLER_BIN=${WRANGLER_BIN:-}
 check_port=
 if [ "$step" = check ] && [ -z "${AGLITICA_SHIP_ENV:-}" ] && [ ! -e "$settings" ] && [ ! -L "$settings" ]; then
   REPO=$(git remote get-url origin)
@@ -36,11 +37,11 @@ else
 fi
 while IFS= read -r line || [ -n "$line" ]; do
   [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
-  [[ $line =~ ^([A-Z_]+)=(.*)$ ]] || { echo "Not a setting line in $settings: ${line%%=*}"; exit 1; }
+  [[ $line =~ ^([A-Z_]+)=(.*)$ ]] || { echo "Malformed private setting."; exit 1; }
   k=${BASH_REMATCH[1]} v=${BASH_REMATCH[2]}
   [[ $v =~ ^\"(.*)\"$ || $v =~ ^\'(.*)\'$ ]] && v=${BASH_REMATCH[1]}
   case $k in
-    REPO|HOST|INCOMING|ORIGIN|LOGIN|FRAMES|PUBLIC|WORK|SMOKE_PORT|REMOTE_SMOKE_PORT|REMOTE_NODE|PREPARE|BACKUP|ACTIVATE|ROLLBACK|HEALTH|KEEP) printf -v "$k" '%s' "$v" ;;
+    REPO|HOST|INCOMING|ORIGIN|LOGIN|FRAMES|PUBLIC|WORK|SMOKE_PORT|REMOTE_SMOKE_PORT|REMOTE_NODE|PREPARE|BACKUP|ACTIVATE|ROLLBACK|HEALTH|KEEP|CDN_ENV|CDN_AUTH_HELPER|WRANGLER_BIN) printf -v "$k" '%s' "$v" ;;
     *) echo "Unknown setting $k in $settings"; exit 1 ;;
   esac
 done < "$settings"
@@ -67,8 +68,44 @@ remote_dir() {
   far="$INCOMING/$commit"
 }
 # fills {dir} and {version} in a host command from the settings; both are checked plain values
-host_cmd() { local c=$1; c=${c//\{dir\}/$far/out}; c=${c//\{version\}/$version}; ssh_ "$c"; }
-healthy() { local out; out=$(host_cmd "$HEALTH" 2>&1) || return 1; echo "$out"; grep -q "\"version\" *: *\"$version\"" <<< "$out" && grep -q '"ok" *: *true' <<< "$out"; }
+host_cmd() { local c=$1; c=${c//\{dir\}/$far/out}; c=${c//\{version\}/$version}; c=${c//\{nonce\}/${nonce:-}}; ssh_ "$c"; }
+healthy() {
+  local out
+  out=$(host_cmd "$HEALTH") || return 1
+  node -e 'const h = JSON.parse(require("node:fs").readFileSync(0,"utf8"));
+    if (h.ok !== true || h.version !== process.argv[1]) process.exit(1)' "$version" <<< "$out"
+}
+# The local macOS installer restarts one game process. Defer while its listener
+# serves connections, including upgraded WebSockets. No addresses enter receipts.
+maintenance=0
+require_idle_game() {
+  local endpoint='http://127[.]0[.]0[.]1:([0-9]{1,5})/health([[:space:]]|$)' port sample
+  [[ $HEALTH =~ $endpoint ]] || fail "Cannot identify the game listener from HEALTH. Players are unchanged."
+  port=${BASH_REMATCH[1]}
+  for sample in 1 2 3 4 5 6; do
+    if ! ssh_ "/usr/sbin/netstat -an -p tcp" | awk -v maintenance="$maintenance" -v listener="127.0.0.1.$port" '
+      $4 == listener {
+        if ($6 == "LISTEN") ready = 1
+        else if ($6 != "FIN_WAIT_2" && $6 != "TIME_WAIT" && $6 != "CLOSED") busy = 1
+      }
+      END {
+        if (!ready) print "Game listener unavailable."
+        else if (busy && !maintenance) print "Game connections still open. Retry Public when quiet."
+        exit (!ready || (busy && !maintenance))
+      }'; then
+      fail "Could not confirm an idle game. Players are unchanged."
+    fi
+    if [ "$sample" = 5 ]; then current_main; fi
+    if [ "$sample" != 6 ]; then sleep 1; fi
+  done
+}
+# A queued or retried job must never overwrite a newer release.
+current_main() {
+  local repo="$REPO" tip
+  [ "$repo" != git@github.com:Aglit-AI/aglit-demo.git ] || repo=git@github.com:Aglit-AI/world.git
+  tip=$(GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code "$repo" refs/heads/main) || fail "Cannot verify World main. Players are unchanged."
+  [ "${tip%%[[:space:]]*}" = "$commit" ] || fail "$short was superseded on main. Players are unchanged."
+}
 
 case $step in
   check|package|candidate|public)
@@ -77,6 +114,112 @@ case $step in
   rollback|status) need HOST HEALTH ;;
   *) sed -n '2,9p' "$0"; exit 1 ;;
 esac
+
+# Extract into step-owned scratch space. Only the package, logs and receipts survive.
+# Re-extracting the same Git object makes a package retry independent of a Check directory.
+extract_source() {
+  scratch=$(mktemp -d "$work/build.XXXXXXXX")
+  trap 'cd "$root"; rm -rf -- "$scratch"' EXIT
+  mkdir "$scratch/src"
+  git archive "$commit" | tar -x -C "$scratch/src"
+  if [ -n "$(find "$scratch/src" -type f \( -name '*.env' -o -name '*.env.*' -o -name '.dev.vars*' \) ! -path "$scratch/src/tools/ship/ship.env.example" -print -quit)" ]; then
+    fail "Private configuration in source archive. Refusing release."
+  fi
+}
+
+# CDN input comes from the same hash-checked tar used by the game candidate.
+# Credentials exist only in the uploader subprocess, never in the packer.
+cdn_command() (
+  set +x
+  local conf='' key value
+  if [ "$1" = verify ]; then
+    (cd "$scratch/src" && WORLD_SERVER_VERSION="$version" node tools/ship/publish-cdn.mjs verify "$scratch/cdn" "$prefix")
+    return
+  fi
+  if [ "${AGLITICA_CDN_PAIRED:-}" = 1 ]; then
+    # The credential-owning device pulls only the public artifact over
+    # the approved connection. Match one response to this exact operation.
+    local request proof digest
+    request=$(node -p 'require("node:crypto").randomUUID()')
+    if [ ! -e "$scratch/public.tar" ]; then
+      (cd "$scratch/cdn" && COPYFILE_DISABLE=1 tar -cf "$scratch/public.tar" index.html _headers offline.js src r)
+    fi
+    digest=$(shasum -a 256 "$scratch/public.tar" | cut -d' ' -f1)
+    proof="$request $1 $commit $prefix $digest"
+    echo "Waiting for the paired CDN $1 on the credential device."
+    echo "$proof" > "$scratch/request"
+    printf '%s\n' "${scratch##*/}" > "$scratch/location"
+    mv "$scratch/location" "$work/cdn-request"
+    for ((i=0; i<600; i++)); do
+      if [ -f "$scratch/$request.ok" ] && grep -Fxq "$proof" "$scratch/$request.ok"; then
+        rm -f "$work/cdn-request"
+        return 0
+      fi
+      sleep 1
+    done
+    fail "No verified paired CDN response. Retry Public."
+  fi
+  conf=$CDN_ENV
+  [ -z "$conf" ] || [ -z "$CDN_AUTH_HELPER" ] || fail "Choose one credential source."
+  if [ -n "$conf" ]; then
+    [[ -f $conf && ! -L $conf ]] || fail "Missing private CDN settings."
+    while IFS= read -r line || [ -n "$line" ]; do
+      [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
+      [[ $line =~ ^(CLOUDFLARE_ACCOUNT_ID|CLOUDFLARE_API_TOKEN)=(.*)$ ]] || continue
+      key=${BASH_REMATCH[1]} value=${BASH_REMATCH[2]}
+      [[ $value =~ ^\"(.*)\"$ || $value =~ ^\'(.*)\'$ ]] && value=${BASH_REMATCH[1]}
+      [[ $value =~ ^[a-zA-Z0-9_-]+$ ]] || fail "Invalid CDN credential format."
+      export "$key=$value"
+    done < "$conf"
+  fi
+  if [ -n "$WRANGLER_BIN" ]; then export WRANGLER_BIN; else unset WRANGLER_BIN; fi
+  cd "$scratch/src"
+  if [ -n "$CDN_AUTH_HELPER" ]; then
+    [[ $CDN_AUTH_HELPER = /* && -f $CDN_AUTH_HELPER ]] || fail "Missing deployment credential helper."
+    node "$CDN_AUTH_HELPER" -- node tools/ship/publish-cdn.mjs "$1" "$scratch/cdn" "$prefix"
+  else
+    node tools/ship/publish-cdn.mjs "$1" "$scratch/cdn" "$prefix"
+  fi
+)
+unpack_checked() {
+  local dir="$WORK/$1" hash sha release
+  [[ $1 =~ ^[a-f0-9]{40}$ ]] || fail "Invalid client revision."
+  read -r sha release hash < "$dir/package"
+  [[ "$sha" = "$1" && "$release" = "${1:0:12}" && "$hash" = "$(shasum -a 256 "$dir/package.tar" | cut -d' ' -f1)" ]] || fail "Client package changed."
+  mkdir "$2"
+  tar -xf "$dir/package.tar" -C "$2"
+}
+prepare_cdn() {
+  [ "$PUBLIC" = 1 ] || return 0
+  extract_source
+  unpack_checked "$commit" "$scratch/client"
+  local packages=("$scratch/client/out")
+  prev=
+  if [ -s "$WORK/cdn-live" ]; then
+    read -r prev _ < "$WORK/cdn-live"
+    if [ "$prev" = "$commit" ]; then read -r _ prev < "$WORK/cdn-live"; fi
+    if [ -n "$prev" ]; then
+      unpack_checked "$prev" "$scratch/previous"
+      packages+=("$scratch/previous/out")
+    fi
+  fi
+  node "$scratch/src/tools/pack-cdn.mjs" "$scratch/cdn" "${packages[@]}"
+  prefix=$(node -p "require(process.argv[1]).clientPrefix" "$scratch/client/out/server/hosted.json")
+  [[ $prefix =~ ^/r/[0-9a-f]{24}$ ]] || fail "Bad client fingerprint."
+  cdn_command preflight
+}
+publish_cdn() {
+  [ "$PUBLIC" = 1 ] || return 0
+  printf '%s\n' "$commit" > "$WORK/cdn-pending"
+  if [ ! -s "$work/cdn" ] || ! grep -Fxq "$commit $prefix" "$work/cdn" || ! cdn_command verify; then
+    cdn_command publish
+    cdn_command verify
+  fi
+  printf '%s %s\n' "$commit" "$prefix" > "$work/cdn"
+  printf '%s %s\n' "$commit" "$prev" > "$scratch/live"
+  mv "$scratch/live" "$WORK/cdn-live"
+  rm -f "$WORK/cdn-pending"
+}
 
 case $step in
 check)
@@ -87,17 +230,18 @@ check)
   if [ "$REPO" = git@github.com:Aglit-AI/aglit-demo.git ]; then REPO=git@github.com:Aglit-AI/world.git; fi
   git fetch --quiet --no-tags "$REPO" refs/heads/main
   git merge-base --is-ancestor "$commit" FETCH_HEAD || fail "$short is not on main in our repository. Nothing was run."
-  rm -rf "$work"; mkdir -p "$work/src"
-  git archive "$commit" | tar -x -C "$work/src"
-  cd "$work/src"
+  mkdir -p "$work"
+  rm -f "$work/check" "$work/package" "$work/candidate"
+  extract_source
+  cd "$scratch/src"
   echo "Checking $short"
-  git -C "$root" ls-tree -r --name-only "$commit" | grep -E '\.m?js$' | xargs -P 4 -n 1 node --check   # node checks one file per call
+  git -C "$root" ls-tree -r --name-only "$commit" | grep -E '\.m?js$' | xargs -P 1 -n 1 node --check   # node checks one file per call
   for v in validate validate-systems validate-hunt; do
     node "tools/$v.mjs" > "$work/$v.log" 2>&1 || { tail -n 40 "$work/$v.log"; fail "tools/$v.mjs failed."; }
     echo "  ok    tools/$v.mjs"
   done
   if [ -f tools/check/modules.mjs ]; then
-    node tools/check/modules.mjs "$work/src" > "$work/modules.log" 2>&1 || { tail -n 20 "$work/modules.log"; fail "The files of $short do not fit together."; }
+    node tools/check/modules.mjs "$scratch/src" > "$work/modules.log" 2>&1 || { tail -n 20 "$work/modules.log"; fail "The files of $short do not fit together."; }
     echo "  ok    tools/check/modules.mjs"
   fi
   # playing together, built from the same files: each check starts its own server on its own port
@@ -114,23 +258,29 @@ check)
 package)
   need ORIGIN
   receipt check
-  rm -rf "$work/out" "$work/package.tar"
+  rm -f "$work/package" "$work/candidate"
+  extract_source
   frames=(); for f in $FRAMES; do frames+=(--frame "$f"); done
   public=(); [ "$PUBLIC" = 1 ] && public=(--public)
   # sign-in only when the settings name the login service; without it players play without an account
   login=(); [ -n "$LOGIN" ] && login=(--login "$LOGIN")
   if [ -n "$LOGIN" ]; then echo "With sign-in."; else echo "Without sign-in: LOGIN is not set."; fi
   # a Production package: sign-in is not previewed, the gateway reports each player's address, one version id
-  node "$root/tools/pack-release.mjs" "$work/out" --from "$work/src" --origin "$ORIGIN" ${frames[@]+"${frames[@]}"} --forwarded --environment production ${public[@]+"${public[@]}"} ${login[@]+"${login[@]}"} --version "$version"
-  if grep -rlE "child_process|worker_threads|node:vm|node:cluster|[^.a-zA-Z]eval\(|new Function" "$work/out/server"; then fail "These packed server files could start code. Not packaged."; fi
-  node "$root/tools/ship/smoke.mjs" "$work/out" "$SMOKE_PORT"
-  ( cd "$work" && COPYFILE_DISABLE=1 tar -cf package.tar out )
+  node "$scratch/src/tools/pack-release.mjs" "$scratch/out" --from "$scratch/src" --origin "$ORIGIN" ${frames[@]+"${frames[@]}"} --forwarded --environment production ${public[@]+"${public[@]}"} ${login[@]+"${login[@]}"} --version "$version"
+  if grep -rlE "child_process|worker_threads|node:vm|node:cluster|[^.a-zA-Z]eval\(|new Function" "$scratch/out/server"; then fail "These packed server files could start code. Not packaged."; fi
+  node "$root/tools/ship/smoke.mjs" "$scratch/out" "$SMOKE_PORT"
+  if [ "$PUBLIC" = 1 ]; then
+    node "$scratch/src/tools/pack-cdn.mjs" "$scratch/cdn" "$scratch/out"
+  fi
+  ( cd "$scratch" && COPYFILE_DISABLE=1 tar -cf package.tar out )
+  mv "$scratch/package.tar" "$work/package.tar"
   sum=$(shasum -a 256 "$work/package.tar" | cut -d' ' -f1)
   echo "$commit $version $sum" > "$work/package"
   echo "Packaged $version ($sum)." ;;
 
 candidate)
   receipt package
+  rm -f "$work/candidate"
   read -r _ _ sum < "$work/package"
   [ "$(shasum -a 256 "$work/package.tar" | cut -d' ' -f1)" = "$sum" ] || fail "The package changed after it was checked."
   remote_dir
@@ -151,18 +301,49 @@ candidate)
   ssh_ "cd '$INCOMING' && ls -1t | grep -E '^[0-9a-f]{40}\$' | tail -n +$((KEEP + 1)) | while read -r d; do rm -rf \"./\$d\"; done" ;;
 
 public)
-  # Runs only after the owner approves this commit for the public stage.
-  need PREPARE BACKUP ACTIVATE ROLLBACK HEALTH
+  need REPO PREPARE BACKUP ACTIVATE ROLLBACK HEALTH
+  receipt check
+  receipt package
   receipt candidate
   grep -q ' prepared ' "$work/candidate" || fail "$version was only rehearsed; make it a real candidate first."
   remote_dir
-  # prepare again from this commit's own package, so approving an older commit never switches to a newer candidate
-  out=$(host_cmd "$PREPARE" 2>&1) || { echo "$out"; fail "Could not make $version the candidate again. Players are unchanged."; }
-  grep -q "$version" <<< "$out" || fail "The candidate is not $version. Players are unchanged."
+  current_main
+  prepare_cdn
+  current_main
+  if healthy 2>/dev/null; then
+    publish_cdn
+    echo "$commit $version already-live $(date -u +%FT%TZ)" > "$work/public"
+    echo "$version is already healthy. No second switch."
+    exit 0
+  fi
+  # Re-select this package even when another run prepared a candidate in the meantime.
+  out=$(host_cmd "$PREPARE" 2>&1) || fail "Could not prepare $version again. Players are unchanged."
+  grep -Fq "$version" <<< "$out" || fail "The candidate is not $version. Players are unchanged."
+  # One approved interruption for the guest-chat rollout only. All later
+  # commits retain the idle requirement, even if this release rolls back.
+  if [ "$(git rev-parse "$commit^1")" = d534c83d0b3a62f2e83541ac8c4bae5e09d540f3 ] &&
+     [ "$(git diff --name-only "$commit^1" "$commit")" = tools/ship/ship.sh ] &&
+     [ ! -e "$work/maintenance-used" ] && ( version=da26fede0fb2; healthy ); then
+    maintenance=1
+    echo "Approved one-time maintenance. Active players may reconnect."
+  fi
+  require_idle_game
   echo "Backing up saves"
-  host_cmd "$BACKUP" || fail "The save backup failed. Players are unchanged."
+  nonce=$(node -e 'console.log(require("node:crypto").randomUUID())')
+  proof=$(host_cmd "$BACKUP") || fail "The save backup failed. Players are unchanged."
+  [[ $proof =~ ^world-backup[[:space:]]$version[[:space:]]$nonce[[:space:]][0-9a-f]{64}$ ]] ||
+    fail "No verified save backup for $version. Players are unchanged."
+  printf '%s\n' "$proof" > "$work/backup"
+  require_idle_game
+  if [ "$maintenance" = 1 ]; then
+    ( version=da26fede0fb2; healthy ) || fail "Live version changed. Stopping maintenance."
+    mkdir "$work/maintenance-used" || fail "Maintenance already used."
+  fi
   echo "Switching players to $version"
   if host_cmd "$ACTIVATE" && healthy; then
+    # A CDN outage leaves the healthy server and previous edge release intact.
+    # Retry Public for this commit without restarting the game a second time.
+    publish_cdn
     echo "$commit $version public $(date -u +%FT%TZ)" > "$work/public"
     echo "Players now get $version."
   else
@@ -174,7 +355,26 @@ public)
 
 rollback)
   need ROLLBACK
-  ssh_ "$ROLLBACK"
+  if [ "$PUBLIC" = 1 ] && { [ -s "$WORK/cdn-live" ] || [ -s "$WORK/cdn-pending" ]; }; then
+    live= commit=
+    if [ -s "$WORK/cdn-live" ]; then read -r live commit < "$WORK/cdn-live"; fi
+    if [ -s "$WORK/cdn-pending" ]; then
+      read -r pending < "$WORK/cdn-pending"
+      if [ "$pending" != "$live" ]; then commit=$live; live=$pending; fi
+    fi
+    [[ $commit =~ ^[0-9a-f]{40}$ ]] || fail "First CDN release. Restore the previous Worker version with the approved rollback."
+    version=${commit:0:12}; work="$WORK/$commit"
+    remote_dir
+    prepare_cdn
+    if ! healthy; then
+      ( version=${live:0:12}; healthy ) || fail "Check the current game version before rollback."
+      ssh_ "$ROLLBACK"
+    fi
+    healthy || fail "Game rollback did not reach the previous release."
+    publish_cdn
+  else
+    ssh_ "$ROLLBACK"
+  fi
   ssh_ "$HEALTH" ;;
 
 status)

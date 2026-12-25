@@ -2,11 +2,19 @@ plugins {
     id "com.android.application"
 }
 
-// The game's address comes from ../game.properties, which Git ignores.
+// Optional local override. Only an HTTPS origin can be packaged into the app.
 def gameProps = new Properties()
 def gameFile = rootProject.file("game.properties")
 if (gameFile.exists()) gameFile.withInputStream { gameProps.load(it) }
-def gameUrl = (gameProps.getProperty("gameUrl") ?: "").trim()
+def gameUrl = gameProps.getProperty("gameUrl", "").trim() ?: "https://world.aglit.ai/"
+def address
+try { address = new URI(gameUrl) } catch (URISyntaxException ignored) {}
+if (address?.scheme != "https" || !address.host || address.rawUserInfo != null ||
+        address.rawQuery != null || address.rawFragment != null ||
+        !(address.rawPath in ["", "/"]) || address.port == 0 || address.port > 65535) {
+    throw new GradleException("gameUrl must be an HTTPS origin without credentials, query or fragment.")
+}
+gameUrl = address.resolve("/").toASCIIString()
 
 android {
     namespace "ai.aglit.aglitica"

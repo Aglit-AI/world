@@ -1370,6 +1370,7 @@ function countSummons(owner) {
   return n;
 }
 function usable(e, a, i, d, now) {
+  if (a.call && i !== e._phaseCall) return false;
   if (e._cd[i] > now) return false;
   if (e._allowed && e._allowed.indexOf(a.id) < 0) return false;
   if (d < a.range[0] || d > a.range[1]) return false;
@@ -1385,6 +1386,8 @@ function usable(e, a, i, d, now) {
 /** Weighted pick among the attacks that are off cooldown, allowed in this phase and in range. -1 = none. */
 function chooseAttack(e, d) {
   const atks = e.def.attacks, now = G.time.now;
+  const opening = e._phaseCall;
+  if (opening >= 0 && usable(e, atks[opening], opening, d, now)) return opening;
   let total = 0, last = -1;
   for (let i = 0; i < atks.length; i++) if (usable(e, atks[i], i, d, now)) { total += atks[i].weight || 1; last = i; }
   if (last < 0) return -1;
@@ -1414,6 +1417,23 @@ function startAttack(e, i, order) {
     // sweeping beams start beside the target and rake across it
     e._sweepDir = e._strafe;
     e._beamYaw = a.sweep ? e._aimYaw - e._sweepDir * Math.min(1.0, a.sweep * 0.25) : e._aimYaw;
+  }
+  if (a.call) {
+    // The lead sends the regular attack order. All screens play the warning, and
+    // consume the opener even if the cast is interrupted or the lead changes.
+    e._phaseCall = -1;
+    e._callYaw = e._aimYaw;
+    if (Math.hypot(e.x - G.player.pos.x, e.z - G.player.pos.z) < 65) {
+      emit('toast', { text: a.call, kind: 'warn', icon: 'boss' });
+      for (const side of [-1, 1]) {
+        const point = callPoint(e, side);
+        fx('ring', { ...point, radius: 2.2, width: 0.35, speed: 1.6, dur: a.windup, element: a.element });
+        if (G.settings?.flashes !== 'reduced') fx('chain', {
+          x: e.x, y: e.y + e.height * 0.72, z: e.z, tx: point.x, ty: point.y, tz: point.z,
+          element: a.element, dur: 0.45, scale: 1.3,
+        });
+      }
+    }
   }
   _evAtk.enemy = e; _evAtk.attack = a; _evAtk.phase = 'windup';
   emit('enemy:attack', _evAtk);
@@ -1500,16 +1520,33 @@ function fireRing(e, a, offset) {
       radius: a.radius || 0.5, life: a.life || 3, gravity: 0, homing: 0, element: a.element || 'none', visual: a.visual || 'starBolt', dmg: a.dmg, kind: 'enemy', heavy: false });
   }
 }
+// Put one gate on each flank. Turn inward near the rim so the helpers can join the fight.
+function callPoint(e, side) {
+  const ar = e._arena, radius = e.radius + 3.5;
+  const nearEdge = ar && Math.hypot(e.x - ar.x, e.z - ar.z) + radius > ar.r;
+  const yaw = nearEdge ? Math.atan2(ar.x - e.x, ar.z - e.z) : e._callYaw;
+  let x = e.x, z = e.z;
+  for (const offset of [1, 0.65, 0.32]) {
+    x = e.x + sin(yaw + side * offset) * radius;
+    z = e.z + cos(yaw + side * offset) * radius;
+    if (heightAt(x, z) >= -0.6 && slopeAt(x, z) <= 0.7) break;
+  }
+  return { x, y: groundAt(x, z) + 0.1, z };
+}
 function doSummon(e, a) {
   let have = countSummons(e);
   const max = a.max || 3, lvl = Math.max(1, e.level - 2), asked = [];
   if (e._net && !e._net.mine) return;            // co-op: the server sends them
-  for (let k = 0; k < a.adds.length; k++) {
-    for (let c = 0; c < a.adds[k].count; c++) {
-      if (have >= max) return;
-      const ang = rand() * TAU, r = e.radius + 2.2 + rand() * 2.5;
-      let x = e.x + sin(ang) * r, z = e.z + cos(ang) * r;
-      if (heightAt(x, z) < -0.6 || slopeAt(x, z) > 0.7) { x = e.x + sin(ang) * (e.radius + 1.2); z = e.z + cos(ang) * (e.radius + 1.2); }
+  let slot = 0;
+  for (let k = 0; k < a.adds.length && have < max; k++) {
+    for (let c = 0; c < a.adds[k].count && have < max; c++) {
+      let x, z;
+      if (a.call) ({ x, z } = callPoint(e, slot++ ? 1 : -1));
+      else {
+        const ang = rand() * TAU, r = e.radius + 2.2 + rand() * 2.5;
+        x = e.x + sin(ang) * r; z = e.z + cos(ang) * r;
+        if (heightAt(x, z) < -0.6 || slopeAt(x, z) > 0.7) { x = e.x + sin(ang) * (e.radius + 1.2); z = e.z + cos(ang) * (e.radius + 1.2); }
+      }
       if (e._net) { asked.push([k, x, z]); have++; continue; }
       const m = spawnAt(a.adds[k].def, x, z, lvl, { group: 'summon' });
       if (!m) continue;
@@ -2135,6 +2172,8 @@ function applyPhase(rt, i) {
   interruptAttack(e, true);
   e._phase = i; G.boss.phase = i;
   e._allowed = ph.attacks || null;
+  e._phaseCall = def.attacks.findIndex(a => a.kind === 'summon' && a.call && ph.attacks?.includes(a.id));
+  if (e._phaseCall >= 0) e._cd[e._phaseCall] = 0;
   e._speedMul = ph.speedMul || 1;
   e.invuln = true; e.staggerT = 0;
   e._introDur = ph.intro || 1.5;
@@ -2289,6 +2328,8 @@ export const coop = {
     if (!on) { resetBoss(rt); return; }
     if (!rt.fighting) startFight(rt);
     if (phase > e._phase) enterPhase(rt, phase);
+    // Joining a fight in progress must not replay its phase opener on handoff.
+    if (!(introSec > 0)) e._phaseCall = -1;
     if (introSec > 0) e._introDur = introSec; else if (e.state === 'intro') { e.invuln = false; e._an.intro = 0; setState(e, 'combat'); }
   },
   /** It died and this player gets nothing for it: only the show. */
@@ -2467,7 +2508,8 @@ export function update(dt) {
   heroUp = anyHeroAlive();
   scanT -= dt;
   if (scanT <= 0 && !coop.on) { scanT = 0.5; scanCamps(px, pz); scanBosses(px, pz); }
-  if (warm.length) warmOne();
+  // Defer the island rig pool until entering Dream Land. Live spawns still build on demand.
+  if (warm.length && !G.sys.real) warmOne();
   try { drama.update(dt); } catch (err) { warnOnce('drama.update', err); }        // near defeat, a foe's last resort, the last blow
   updating = true;
   try {

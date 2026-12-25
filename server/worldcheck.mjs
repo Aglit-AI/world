@@ -5,7 +5,7 @@
 import http from 'node:http';
 import { attach } from './index.mjs';
 import { HEROES } from '../src/data.js';
-import { PROTOCOL, NET, PHRASES } from '../src/net/protocol.js';
+import { PROTOCOL, NET, PHRASES, encodeState } from '../src/net/protocol.js';
 import { addrKey, netKey } from './addr.mjs';
 
 const PORT = Number(process.argv[2] || 8783), ORIGIN = 'http://127.0.0.1:' + PORT, T0 = performance.now();
@@ -15,7 +15,7 @@ const part = (name) => console.log('\n' + name + '  (' + ((performance.now() - T
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 async function until(fn, ms = 3000) { const end = performance.now() + ms; for (;;) { const v = fn(); if (v) return v; if (performance.now() > end) return null; await wait(15); } }
 
-const LIMITS = { maxLinks: 16, maxPerIp: 4, roomsPerIp: 3, maxRooms: 8 };
+const LIMITS = { accountOf: req => req.socket.remotePort, chatCheck: () => () => true, maxLinks: 16, maxPerIp: 4, roomsPerIp: 3, maxRooms: 8 };
 const server = http.createServer((_q, res) => { res.writeHead(404); res.end(); });
 await new Promise((ok) => server.listen(PORT, '127.0.0.1', ok));
 const last = (q) => String(q.headers['x-forwarded-for'] || '').split(',').pop().trim();
@@ -36,7 +36,7 @@ class Bot {
   async enter(msg = { t: 'any' }) {
     if (!(await this.dial())) return { t: 'refused' };
     this.log = [];
-    this.send({ v: PROTOCOL, name: this.name, prof: [hero('sorrel')], open: [], hero: 'sorrel', x: -18, z: 312, ...msg });
+    this.send({ v: PROTOCOL, chatOn: true, name: this.name, prof: [hero('sorrel')], open: [], hero: 'sorrel', x: -18, z: 312, ...msg });
     return (await until(() => this.got('welcome') || this.got('no'))) || { t: 'silent' };
   }
   bye() { this.send({ t: 'leave' }); try { this.ws.close(); } catch {} all.delete(this); }
@@ -100,8 +100,19 @@ try {
   const named = n.t === 'welcome' && n.players.find((p) => p && p.p === N.me);
   check('a name that looks like contact details becomes a plain default', named && !/@|mail/.test(named.n), named && named.n);
   const T = new Bot('Troll', addr(16)); await T.enter({ t: 'join', room: friendOf.room });
-  await until(() => [friendOf, B[1], B[2], F].every((b) => hub.now() - hub.rooms.get(b.room).players[b.me].sat >= hub.opts.voteAfterMs), 40000);      // a vote counts once its voter has been here a while
-  for (const b of [friendOf, B[1], B[2], F]) b.send({ t: 'report', p: T.me });
+  // D rejoined during the chat checks. The remaining vote wait can take
+  // the original seats past the 60s inactivity limit. Chat alone does not
+  // refresh a seat, so send an ordinary game state before waiting.
+  const voters = [friendOf, B[1], B[2], F];
+  const voterSeat = b => hub.rooms.get(b.room)?.players[b.me];
+  for (const b of voters) {
+    const p = voterSeat(b);
+    if (!p) throw new Error('Missing voter before report wait: ' + b.name);
+    b.ws.send(encodeState({ seq: 1, x: p.x, y: p.y, z: p.z, yaw: 0, speed: 0, state: 0, hero: p.hero, hp: p.hp, flags: p.flags }));
+  }
+  const eligible = await until(() => voters.every(b => voterSeat(b) && hub.now() - voterSeat(b).sat >= hub.opts.voteAfterMs), 40000);
+  if (!eligible) throw new Error('Report voters did not remain connected through the eligibility period');
+  for (const b of voters) b.send({ t: 'report', p: T.me });
   await until(() => T.code !== null);
   check('reports by enough players remove a stranger from the world', T.code === 4002, String(T.code));
   const T2 = new Bot('Troll', addr(16)); const t2 = await T2.enter({ t: 'join', room: friendOf.room });

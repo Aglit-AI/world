@@ -26,4 +26,10 @@ export const COATS = [
     earSize: 1, tail: { long: 1, bushy: 1.15, curl: 1, tip: '#14131c' },
     eyes: { iris: '#69ab54', glow: '#c4ef66' }, scarf: '', scarfEdge: '',
   },
+  { // Momo, a peach tabby with cream mittens and a curled tail
+    size: 1.18, coat: '#f7ae72', saddle: '#c65a37', pale: '#fff3d5', nose: '#d76769', tongue: '#ff8995', inner: '#ffb6a0',
+    stripes: 1, socks: [0.06, 0.06, 0.035, 0.035], blaze: 0.018, patch: '', ears: ['up', 'up'],
+    earSize: 1.06, tail: { long: 1.08, bushy: 1.22, curl: 1.24, tip: '#fff3d5' },
+    eyes: { iris: '#168f8e', glow: '#8effe2' }, scarf: '#167b80', scarfEdge: '#ffd37b',
+  },
 ];

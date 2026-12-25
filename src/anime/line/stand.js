@@ -8,7 +8,8 @@
 import * as THREE from 'three';
 import { G } from '../../core.js';
 import { ask } from './line.js';
-import { BASES } from './files.js';
+import { compactGraphics } from '../../quality/index.js';
+import { BASES, requested } from './files.js';
 import { copySkin } from './copy.js';
 
 const TALL = { 'maren.vrm': 1.74, 'tock.vrm': 1.66, 'niv.vrm': 1.6, 'sorrel.vrm': 1.58 }, GREY = ['#8f8f8f', '#dadada', '#ffffff'];
@@ -18,16 +19,27 @@ export function useMaker(m) { make = { ...make, ...m }; }
 
 /** The bases, one job each: read, painted grey, melted into one mesh, compiled. */
 export function prepareStands() {
-  BASES.forEach((name, i) => { if (bases.has(name)) return; bases.set(name, null); ask({ key: 'stand:' + name, files: [name, 'moves.bin'], order: () => -5000 + i, work: async (late) => {
-    const h = { height: TALL[name], k: 1, wtype: 'none', weapon: null, model: {}, lights: [] }, sk = await make.buildSkin('stand:' + name, h, { file: name, head: 1, walk: 'walk', idleAlt: null, bare: grey }); if (late()) return;
-    await make.ready(sk); if (!late()) bases.set(name, sk);
+  // A stand-in can already wear any base. On constrained devices make one
+  // shared rig, then spend the remaining budget on the closest real outfits.
+  const files = compactGraphics ? BASES.slice(0, 1) : BASES;
+  files.forEach((name, i) => { if (bases.has(name)) return; bases.set(name, null); ask({ key: 'stand:' + name, files: [name, 'moves.bin'], order: () => i && (!requested(name) || G.sys.real?.altitude > 45) ? null : -5000 + i, work: async (late) => {
+    const h = { height: TALL[name], k: 1, wtype: 'none', weapon: null, model: {}, lights: [] }, sk = await make.buildSkin('stand:' + name, h, { file: name, head: 1, walk: 'walk', idleAlt: null, bare: grey });
+    try {
+      if (late()) return;
+      await make.ready(sk, late);
+      if (!late()) bases.set(name, sk);
+    } finally {
+      if (bases.get(name) !== sk) sk.releaseBaked?.();
+    }
   } }); });
 }
-function grey(sk) {
+async function grey(sk) {
   sk.tint(/HairBack|_HAIR_0|Tops|Bottoms|AccessoryNeck|Shoes|EyeIris|FaceBrow/, GREY);
   for (const k in sk.materials) for (const m of sk.materials[k].mats) { if (m.color) m.color.set('#ffffff'); if (/HAIR|CLOTH/.test(k) && m.shadeColorFactor) m.shadeColorFactor.set('#b4a9cc'); }
   const top = sk.materials[Object.keys(sk.materials).find((k) => /Tops/.test(k))], own = top.mats.map((m) => m.clone()); own.sort((a, b) => (a.isOutline ? 1 : 0) - (b.isOutline ? 1 : 0)); own[0].visible = false; if (!own[1]) own[1] = own[0].clone();
-  sk.materials.costume = { mats: own, mesh: top.mesh }; make.bake(sk, 0.021, [[/Bottoms/, 0, 0, 512, 512], ...make.CELL]); own[0].visible = true;
+  sk.materials.costume = { mats: own, mesh: top.mesh };
+  await make.bake(sk, 0.021, [[/Bottoms/, 0, 0, 512, 512], ...make.CELL]);
+  own[0].visible = true;
   sk.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) { m.vertexColors = true; if (m.isMToonMaterial) m.ignoreVertexColor = false; m.needsUpdate = true; } }); zones(sk);
 }
 const SKIN = 0, HAIR = 1, TOP = 2, LOW = 3, BOOT = 4, TRIM = 5, EYE = 6, WHITE = 7;
@@ -58,22 +70,56 @@ function dress(h, look) {
   const sk = copySkin(base, h), m = h.model, o = m.outfit || {}, cols = [byte(m.skin, 0.12), byte(m.hair && m.hair.color), byte(o.top), byte(o.bottom), byte(o.boots), byte(o.trim), byte(m.eyes && m.eyes.color), [255, 255, 255]], made = [];
   const own = (g) => { const z = base.zones.get(g); if (!z) return g; const q = dye(g, z, cols); made.push(q); return q; };
   sk.group.traverse((q) => { if (!q.isMesh) return; if (q.name === 'villager') { sk.main = q; } q.geometry = own(q.geometry); });
+  // The baked levels share vertex order, so one dye buffer fits every distance.
+  // Keep each base's triangle indices and outline groups intact.
+  const levels=sk.main && base.lods?.map((g,i)=>{
+    if(!i)return sk.main.geometry;
+    const lod=new THREE.BufferGeometry();
+    for(const k in sk.main.geometry.attributes)lod.setAttribute(k,sk.main.geometry.attributes[k]);
+    lod.setIndex(g.index);
+    for(const part of g.groups)lod.addGroup(part.start,part.count,part.materialIndex);
+    made.push(lod);
+    return lod;
+  });
+  for (const geometry of made) geometry.userData.standOwned = true;
   if (sk.bones.head && look.head) sk.bones.head.scale.setScalar(look.head);
-  let acc = 0, seen = null; h.rig.visible = false; h.root.add(sk.group); copyIn(sk);
+  let acc = 0, seen = null; h.rig.visible = false; h.root.add(sk.group);
+  // Both the first pose and later frames can fail. Retire just this copy so
+  // round() cannot rebuild it every 50 ms. The full outfit can still arrive.
+  function pose(dt, move) {
+    try { sk.update(dt, move); }
+    catch (err) {
+      h.rig.visible = true;
+      releaseStand(h);
+      console.warn('[stand] Using the built-in figure', err);
+    }
+  }
   h.stand = {
     skin: sk, since: performance.now(),
     update(dt, move) {
       h.rig.visible = false;
       const cam = G.three.camera, p = h.root.position, d = cam ? Math.hypot(p.x - cam.position.x, p.z - cam.position.z) : 0; if (cam && at !== G.time.frame) { at = G.time.frame; frustum.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); light(cam); }
       ball.center.set(p.x, p.y + 1, p.z); const vis = h.playable || frustum.intersectsSphere(ball); if (vis !== seen) sk.group.visible = seen = vis;
-      acc += dt; if (acc < (!vis ? 0.4 : d < 13 ? 0 : d < 28 ? 0.032 : 0.09)) return; sk.update(Math.min(acc, 0.12), move); acc = 0;
+      if (levels && vis) sk.main.geometry=levels[h.playable||d<9?0:d<22?1:2];
+      acc += dt; if (acc < (!vis ? 0.4 : d < 13 ? 0 : d < 28 ? 0.032 : 0.09)) return; pose(Math.min(acc, 0.12), move); acc = 0;
     },
     /** The real body is on: it goes on from the pose this one had. */
-    leave(to) { h.stand = null; sk.group.removeFromParent(); if (sk.dispose) sk.dispose(); for (const g of made) { g.deleteAttribute('color'); g.dispose(); } if (to) { to.t = sk.t; to.plant = sk.plant; Object.assign(to.face, sk.face); } },
+    leave(to) {
+      h.stand = null; sk.group.removeFromParent(); sk.dispose?.();
+      for (const g of made) {
+        // Only the dye belongs to this actor. Detach the template arrays
+        // before disposal so the other students keep their GPU buffers.
+        g.setIndex(null);
+        for (const key in g.attributes) if (key !== 'color') g.deleteAttribute(key);
+        g.morphAttributes = {};
+        g.dispose();
+      }
+      if (to) { to.t = sk.t; to.plant = sk.plant; Object.assign(to.face, sk.face); }
+    },
   };
-  return true;
+  pose(1 / 60, 0);
+  return !!h.stand;
 }
-function copyIn(sk) { try { sk.update(1 / 60, 0); } catch (err) { console.warn('[stand]', err); } }
 const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 2.6); let at = -1;
 function light(cam) { const p = G.player && G.player.pos ? G.player.pos : cam.position; for (const b of bases.values()) if (b && b.light) b.light.update(p.x, p.y, p.z, 1 / 60); }
 
@@ -82,13 +128,14 @@ export function releaseStand(h) { crowd.delete(h); h.stand?.leave(); }
 export function giveStand(h, look) { h.standLook ||= look; crowd.add(h); }
 /** Hand out stand-ins, a few per frame, nearest first. */
 function round() {
-  if (![...bases.values()].some(Boolean)) return; const c = (G.player && G.player.pos) || { x: 0, z: 0 }, t0 = performance.now(), L = [];
-  const far = (h) => Math.hypot(h.root.position.x - c.x, h.root.position.z - c.z);
-  for (const h of crowd) { if (h.root.parent) h.lone = 0; else if ((h.lone ||= t0) < t0 - 60000) crowd.delete(h); else continue; if (!h.skin && !h.stand && h.root.parent && !(h.standErr > 2)) L.push(h); }
+  if (document.hidden || ![...bases.values()].some(Boolean)) return; const c = (G.player && G.player.pos) || { x: 0, z: 0 }, t0 = performance.now(), L = [];
+  const far = (h) => Math.hypot(h.root.position.x - c.x, h.root.position.z - c.z, G.sys.real ? h.root.position.y - c.y : 0);
+  for (const h of crowd) { if (h.root.parent) h.lone = 0; else if ((h.lone ||= t0) < t0 - 60000) crowd.delete(h); else continue; if (G.sys.real && !h.root.visible && !h.playable && !h.must) continue;
+    if (!h.skin && !h.stand && h.root.parent && !(h.standErr > 2) && far(h) <= (compactGraphics ? 48 : 110)) L.push(h); }
   L.sort((a, b) => far(a) - far(b));
   for (const h of L) {
-    if (far(h) > 110) break; if (!bases.get(h.standLook.file) && G.mode === 'title') continue;       // while there is time the own base, else any that is there
-    try { dress(h, h.standLook); } catch (err) { h.standErr = (h.standErr || 0) + 1; console.error('[stand] ' + (h.who || ''), err); } if (spent.length >= 128) spent.shift(); spent.push(Math.round(performance.now() - t0)); if (performance.now() - t0 > 4) break;
+    if (!bases.get(h.standLook.file) && G.mode === 'title') continue;       // while there is time the own base, else any that is there
+    try { dress(h, h.standLook); } catch (err) { h.standErr = (h.standErr || 0) + 1; console.error('[stand] ' + (h.who || ''), err); } if (spent.length >= 128) spent.shift(); spent.push(Math.round(performance.now() - t0)); if (G.sys.real || performance.now() - t0 > 4) break;
   }
 }
 export const spent = [];                                      // for tests: ms per hand-out

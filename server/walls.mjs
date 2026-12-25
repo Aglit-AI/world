@@ -12,8 +12,8 @@ function solidsAt(v) {
   made.set(v, (e = { sig, S: createSolids([store]) })); return e.S;
 }
 /** May somebody go straight from p to s, as far as a village there is concerned? */
-export function villageStep(hub, p, s) {
+export function villageStep(hub, p, s, room) {
   if (Math.hypot(s.x - p.x, s.z - p.z) < 0.02) return true;
-  const v = villageAt(hub, s.x, s.z) || villageAt(hub, p.x, p.z);
+  const v = villageAt(hub, s.x, s.z, room) || villageAt(hub, p.x, p.z, room);
   return !v || !v.b.length || !through(solidsAt(v), p, s);
 }

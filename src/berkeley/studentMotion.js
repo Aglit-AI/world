@@ -1,0 +1,158 @@
+// The villager and its shared distance model both call the same two pose
+// hooks. Keep the instruments on these moving bones while the outfit loads.
+import * as T from 'three';
+import {G} from '../core.js';
+import {reach} from '../anime/hold/arm.js';
+import {DISC_COURT,DISC_PASS} from './campusRoster.js';
+import {poseStudent} from './studentProps.js';
+
+const chest=3,head=5;
+const point=new T.Vector3(),off=new T.Vector3(),axis=new T.Vector3(),lean=new T.Euler();
+function anchor(group,sk,bone,x,y,z){
+  group.quaternion.copy(sk.wq[bone]);
+  group.position.copy(sk.wp[bone]).multiplyScalar(sk.scale);
+  group.position.y+=sk.footLift;
+  group.position.add(off.set(x,y,z).applyQuaternion(group.quaternion));
+}
+function palm(left){
+  return {pole:new T.Vector3(left ? .57 : -.57,-1,-.32),palm:new T.Vector3(),mem:{}};
+}
+function placeHand(sk,p,left,grip,target,along=null){
+  grip.palm.copy(left?sk.palmL:sk.palmR);
+  grip.palm.y=-.012/sk.scale;
+  grip.axis=along;
+  target.y-=sk.footLift;target.multiplyScalar(1/sk.scale);
+  reach(sk,p,left,target,grip);
+}
+
+export function prepareActivity(h,role,delay){
+  if(h.activity)return;
+  const hat=new T.Group(),gear=new T.Group();
+  const left=palm(true),right=palm(false);
+  const kit=h.activity={hat,gear};
+  // The hat and props are independent of the replaceable clothing atlas.
+  h.root.add(hat,gear);
+  const band=['snare','trumpet','clarinet','tuba'].includes(role);
+  const clarinet=role==='clarinet';
+  const now=()=>kit.elapsed??G.time.playSec;
+  function pose(){
+    if(role==='disc'){
+      const n=DISC_COURT.length,phase=(now()/DISC_PASS-delay+n)%n;
+      kit.raise=1-T.MathUtils.smoothstep(Math.min(phase,n-phase),.14,.44);
+    }else poseStudent(h,role,now());
+  }
+  function grip(sk,p,isLeft,x,y,z,along){
+    point.set(x,y,z).applyQuaternion(gear.quaternion).add(gear.position);
+    placeHand(sk,p,isLeft,isLeft?left:right,point,along);
+  }
+  h.carryBody=(sk,p)=>{
+    const q=p.q;
+    if(kit.rally){
+      if(kit.talking)return;
+      const {kind,hit,crouch,delta,lift}=kit.rally;
+      const pass=kind==='pass',swing=pass?0:hit*Math.sin(delta*9);
+      const bend=.17+.31*crouch+.09*Math.sin(now()*4+delay);
+      q[2].setFromEuler(lean.set(.12+(.22*crouch)-(pass?0:.23*hit),swing*.65,.04*Math.sin(now()*3+delay)));
+      q[head].setFromEuler(lean.set(-.31+.24*hit,0,0));
+      q[14].setFromEuler(lean.set(-bend-.1,0,.1));
+      q[15].setFromEuler(lean.set(2*bend,0,0));
+      q[18].setFromEuler(lean.set(-bend+.1,0,-.1));
+      q[19].setFromEuler(lean.set(2*bend+lift,0,0));
+      p.hy-=.45*bend*bend;
+      return;
+    }
+    pose();
+    if(kit.talking)return;
+    if(role==='piano'){
+      q[chest].setFromEuler(lean.set(.16+.035*Math.cos(now()*2.9),0,.025*Math.sin(now()*3)));
+      q[head].setFromEuler(lean.set(.32,0,0));
+    }else if(role==='dance'){
+      q[2].copy(h.torso.quaternion);q[head].copy(h.head.quaternion);
+      q[14].copy(h.legL.quaternion);q[15].copy(h.shinL.quaternion);
+      q[18].copy(h.legR.quaternion);q[19].copy(h.shinR.quaternion);
+      p.hy+=(h.body.position.y-h.hipY)/sk.hipH;
+    }else if(role==='balance'){
+      q[chest].copy(h.torso.quaternion);q[head].copy(h.head.quaternion);
+      q[14].copy(h.legL.quaternion);q[18].copy(h.legR.quaternion);
+    }else if(role==='disc'){
+      q[chest].setFromAxisAngle(up,-.23+kit.raise*.56);
+    }else if(role==='study'||role==='fishing'||clarinet){
+      q[head].copy(h.head.quaternion);
+    }
+  };
+  h.carryHands=(sk,p)=>{
+    const t=now();
+    if(kit.rally){
+      if(kit.talking)return;
+      const {kind,handY,reach:forward,hit,delta,crouch}=kit.rally;
+      const pass=kind==='pass',swing=hit*Math.sin(9*delta);
+      const ready=1.08-.21*crouch;
+      // Two forearms under a pass, one palm above the ball on a downward strike.
+      const y=ready+(handY-ready+(pass?-.075:.055))*hit+(pass ? .22 : -.4)*swing;
+      const z=.32+(forward-.32)*hit;
+      placeHand(sk,p,false,right,point.set(-.28+.22*hit,y,z));
+      if(pass)point.set(.28-.22*hit,y,z);
+      else point.set(.28+.12*hit,ready+.25*hit-.18*swing,.32+.085*hit);
+      placeHand(sk,p,true,left,point);
+      return;
+    }
+    if(role==='piano'){
+      if(kit.talking)return;
+      for(const l of [true,false]){
+        const beat=t*(l?8.1:11.8);
+        placeHand(sk,p,l,l?left:right,point.set((l?.17:-.17)+.071*Math.sin(beat*.34),.838+.037*Math.abs(Math.sin(beat)),.38));
+      }
+      return;
+    }
+    const fit=sk.bandFit;
+    if(band){
+      anchor(hat,sk,head,0,fit?.brim??.168,0);
+      hat.scale.setScalar(.69);
+    }
+    if(clarinet){
+      const ob=kit.reed;
+      anchor(gear,sk,head,0,fit?.mouth??.065,fit?.front??.112);
+      if(kit.talking)gear.position.add(off.set(.08,-.18,.12).applyQuaternion(gear.quaternion));
+      axis.set(0,0,1).applyQuaternion(ob.quaternion);
+      off.copy(axis).applyQuaternion(gear.quaternion);
+      grip(sk,p,true,.026,axis.y*.253,axis.z*.253,off);
+      grip(sk,p,false,-.026,axis.y*.416,axis.z*.416,off);
+    }else if(role==='trumpet'){
+      anchor(gear,sk,head,0,(fit?.mouth??.065)-.37,(fit?.front??.112)-.21);
+      grip(sk,p,true,.025,.316,.46);
+      grip(sk,p,false,-.027,.418,.472);
+    }else if(role==='snare'){
+      anchor(gear,sk,chest,0,-.336,0);
+      grip(sk,p,true,.23,.29,.163);
+      grip(sk,p,false,-.23,.29,.163);
+    }else if(role==='tuba'){
+      anchor(gear,sk,chest,0,-.254,0);
+      grip(sk,p,true,.25,.38,.185);
+      grip(sk,p,false,-.168,.18,.04);
+    }else if(role==='study'){
+      anchor(gear,sk,chest,0,-.326,0);
+      grip(sk,p,true,.077,.143+.009*Math.sin(13*t),.29);
+      grip(sk,p,false,-.077,.143-.009*Math.sin(13*t),.31);
+    }else if(role==='fishing'){
+      const angle=kit.rod.rotation.x;
+      for(const l of [true,false]){
+        const y=l ? .25 : .108,z=l ? .55 : .33;
+        point.set(-.18,.86+y*Math.cos(angle)-z*Math.sin(angle),y*Math.sin(angle)+z*Math.cos(angle));
+        placeHand(sk,p,l,l?left:right,point);
+      }
+    }else if(role==='balance'){
+      anchor(gear,sk,chest,0,0,0);
+      grip(sk,p,true,.71,.12+.07*Math.sin(t*2.7),.062);
+      grip(sk,p,false,-.73,.18-.07*Math.sin(t*2.7),.087);
+    }else if(role==='disc'){
+      anchor(gear,sk,chest,0,0,0);
+      grip(sk,p,false,-.32-.1*kit.raise,-.37+.54*kit.raise,.21+.19*kit.raise);
+    }else if(role==='dance'){
+      anchor(gear,sk,chest,0,0,0);
+      const beat=t*5.4;
+      grip(sk,p,true,.39+.16*Math.sin(beat),.08+.42*Math.cos(beat*.5),.25);
+      grip(sk,p,false,-.39+.16*Math.sin(beat),.08-.42*Math.cos(beat*.5),.25);
+    }
+  };
+}
+const up=new T.Vector3(0,1,0);

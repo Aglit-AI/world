@@ -4,7 +4,7 @@
 // ground window, plants and places of the lands are made, and given back some time after the player has come home.
 // =============================================================================
 import * as THREE from 'three';
-import { G, emit, on } from '../core.js';
+import { G, emit, on, grant } from '../core.js';
 import * as stage from '../anime/env/stage.js';
 import { grassField } from '../anime/look/cohesion.js';
 import { QUALITY } from '../anime/look/palette.js';
@@ -54,13 +54,23 @@ function places(p) {
   const land = landId(p.x, p.z); if (land && LANDS[land] && !G.world.areas['land_' + land]) G.world.areas['land_' + land] = true;      // set foot there: the map fills it in
   let now = ''; for (const a of PLACES) if (Math.hypot(p.x - a.x, p.z - a.z) < a.r) { now = a.id; break; }
   if (now === here) return; here = now; if (!now) return; const a = PLACES.find((q) => q.id === now), first = !G.world.areas[now]; G.world.areas[now] = true;
+  if (first && a.gift) {
+    grant(a.gift, 3, 'exploration');
+    emit('save:request', {});
+  }
   emit('area:entered', { id: a.id, name: a.name, subtitle: a.subtitle, first });
 }
 
 export function update(dt) {
+  // The far islands and fog explicitly disable frustum culling. Leaving
+  // their parent visible would still draw them under the geographic map.
+  root.visible = !G.sys.real;
+  if (G.sys.real) { G.sys.real.update(); return; }
   if (!ready || G.mode === 'boot') return;
   const title = G.mode === 'title', p = G.player.pos, cam = ctx.camera, d = title ? 0 : box(p);
-  if (!shapes.ready) { if (shapes.work(title ? 6 : 2)) hideT = ''; }
+  // The picker overlooks the first island. Defer the outer continents'
+  // geometry and index buffer until someone actually enters Dream Land.
+  if (!title && !G.sys.enteringWorld && !shapes.ready && shapes.work(2)) hideT = '';
   if (!away && d > AWAY) leave(); else if (away && d < BACK) arrive();
   if (away) {
     const first = !win.ready; if (win.follow(p.x, p.z, 3, extras)) { crowd.take(Math.round(win.ground.rect.x / CHUNK), Math.round(win.ground.rect.y / CHUNK), SPAN); hideT = ''; }

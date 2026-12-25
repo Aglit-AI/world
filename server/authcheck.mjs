@@ -38,7 +38,7 @@ const service = http.createServer(async (req, res) => {
     const known = svc.codes.get(b.code); svc.codes.delete(b.code);              // good once
     if (!known || known.challenge !== sha(String(b.verifier)) || b.target !== 'world') return end(400, {});
     if (svc.reply) return end(200, svc.reply);
-    const c = 'chk.' + randomBytes(24).toString('base64url'); svc.checks.set(c, known.player);
+    const c = randomBytes(64).toString('base64url'); svc.checks.set(c, known.player);
     return end(200, { playerId: known.player, displayName: 'Player ' + sha(known.player).slice(0, 6).toUpperCase(), ...(b.check === true ? { check: c } : {}) });
   }
   if (req.url === '/auth/game/check') {
@@ -99,9 +99,15 @@ class Browser {
   get(at, over) { return this.ask('GET', at, undefined, { Origin: undefined, ...over }); }
   async begin(provider = 'google') {
     const r = await this.post('/auth/login?provider=' + provider, undefined), u = r.to && new URL(r.to);
-    return { r, u, q: u && u.searchParams, state: u && u.searchParams.get('state'), challenge: u && u.searchParams.get('challenge') };
+    const resume = u && new URL(u.searchParams.get('redirectTo')), q = resume && resume.searchParams;
+    return { r, u, resume, q, state: q && q.get('state'), challenge: q && q.get('challenge') };
   }
-  back(state, code) { return this.get('/auth/callback?state=' + state + '&code=' + code); }
+  async back(state, code) {
+    const r = await this.get('/auth/callback?state=' + state + '&code=' + code);
+    const registration = r.code === 303 && (await this.status()).registration;
+    if (registration) return this.post('/auth/register', { eligible: registration });
+    return r;
+  }
   async signIn(player) { const b = await this.begin(); return this.back(b.state, approve(b.challenge, player)); }
   async status() { return (await this.get('/auth/status')).json; }
   /** An open game socket: { status } and, once it is gone, closed = true. */
@@ -119,11 +125,11 @@ async function contract() {
   part('Signing in as agreed');
   const g = await game(), a = new Browser(g.port, '203.0.113.1');
   const one = await a.begin('google');
-  const ways = []; for (const w of ['google', 'apple', 'email', 'other']) { const x = await new Browser(g.port, '203.0.113.3').begin(w); ways.push(x.u ? x.u.pathname : x.r.code); }
-  check('Google, Apple and email all lead to the page where the player chooses', ways.join() === '/auth/game/start,/auth/game/start,/auth/game/start,400', ways);
-  check('goes to the login service from the settings with target, state, challenge and v=2, nothing else', one.r.code === 303 && one.u.origin === LOGIN && one.u.pathname === '/auth/game/start' && [...one.q.keys()].sort().join() === 'challenge,state,target,v' && one.q.get('target') === 'world' && one.q.get('v') === '2', one.r.to);
+  const ways = []; for (const w of ['google', 'apple', 'email', 'other']) { const x = await new Browser(g.port, '203.0.113.3').begin(w); ways.push(x.u ? x.u.searchParams.get('provider') : x.r.code); }
+  check('Only Google and Apple lead to the requested provider', ways.join() === 'google,apple,400,400', ways);
+  check('goes to the login service from the settings with target, state, challenge and v=2, nothing else', one.r.code === 303 && one.u.origin === LOGIN && one.u.pathname === '/' && one.u.searchParams.get('login') === '1' && one.u.searchParams.get('reauth') === '1' && one.resume.origin === LOGIN && one.resume.pathname === '/auth/game/resume' && [...one.q.keys()].sort().join() === 'challenge,state,target,v' && one.q.get('target') === 'world' && one.q.get('v') === '2', one.r.to);
   const viaPage = await a.post('/auth/login?provider=apple', undefined, { Accept: 'application/json' });
-  check('tells the game\'s own page the address instead of redirecting it', viaPage.code === 200 && viaPage.json.go.startsWith(LOGIN + '/auth/game/start?'));
+  check('tells the game\'s own page the address instead of redirecting it', viaPage.code === 200 && viaPage.json.go.startsWith(LOGIN + '/?login=1&provider=apple&'));
   const forged = await new Browser(g.port, '203.0.113.2').ask('POST', '/auth/login?provider=google', undefined, { 'X-Forwarded-Host': 'evil.example', 'X-Forwarded-Proto': 'http', Forwarded: 'host=evil.example' });
   check('no header changes the address', forged.to.startsWith(LOGIN + '/') && !forged.to.includes('evil'));
   const before = a.jar.get(sessionCookie), done = await a.back(one.state, approve(one.challenge, person('a')));
@@ -139,7 +145,7 @@ async function contract() {
   }
   const odd = new Browser(g.port, '203.0.113.30'), so = await odd.begin();
   check('a code with other characters is refused', (await odd.back(so.state, 'x'.repeat(70) + '%2e')).code === 400);
-  const good = { playerId: person('c'), displayName: 'Player ABCDEF', check: 'chk.' + 'y'.repeat(30) }, bad = [{ ...good, more: 1 }, { playerId: good.playerId, displayName: good.displayName }, { ...good, check: 5 }, { ...good, check: 'a\nb'.repeat(10) }, { ...good, playerId: 'p_1' }, { ...good, displayName: '<b>' }, [good], 'x'.repeat(100), JSON.stringify({ ...good, displayName: 'P'.repeat(20000) })];
+  const good = { playerId: person('c'), displayName: 'Player ABCDEF', check: 'y'.repeat(86) }, bad = [{ ...good, check: 's1.' + 'a'.repeat(72) + '.signature' }, { ...good, more: 1 }, { playerId: good.playerId, displayName: good.displayName }, { ...good, check: 5 }, { ...good, check: 'a\nb'.repeat(10) }, { ...good, playerId: 'p_1' }, { ...good, displayName: '<b>' }, [good], 'x'.repeat(100), JSON.stringify({ ...good, displayName: 'P'.repeat(20000) })];
   let let_in = 0;
   for (const [i, v] of bad.entries()) { const b = new Browser(g.port, '203.0.114.' + (i + 1)), s = await b.begin(); svc.reply = v; const r = await b.back(s.state, approve(s.challenge, person('c'))); if (r.code !== 503 || (await b.status()).signedIn) let_in++; }
   svc.reply = null; check('any other reply than exactly playerId, displayName and check signs nobody in', !let_in, let_in);
@@ -147,7 +153,7 @@ async function contract() {
   part('Names, and the journey of this browser');
   const p = new Browser(g.port, '203.0.113.40'), start = await p.post('/save/start');
   check('without an account the game keeps working', start.code === 200 && (await p.socket()).status === 101);
-  const out = await p.status(); check('and shows no name with a hashtag', out.available && !out.signedIn && out.email === true && !('name' in out) && !('tag' in out));
+  const out = await p.status(); check('and shows no name with a hashtag', out.available && !out.signedIn && !('email' in out) && !('name' in out) && !('tag' in out));
   const guestKey = p.jar.get('__Host-aglitica');
   await p.signIn(person('d')); const st = await p.status();
   check('signed in, the unique name has a six-digit tag', /^Player(?:[2-9]|[1-9]\d+)?#\d{6}$/.test(st.name) && st.name === st.main + '#' + st.tag, st.name); check('the journey of this browser is offered, not taken', st.canLink && !st.journey);
@@ -362,7 +368,11 @@ async function hosted() {
 
   const p = await run({ ...base, login: LOGIN }), pub = (m, at, o) => p.ask(m, at, undefined, { ...from, ...o });
   const st = await pub('GET', '/auth/status'); check('public with Production sign-in: open from the internet', st.code === 200 && st.json.available === true && !st.json.signedIn);
-  const go = await pub('POST', '/auth/login?provider=google'), q = new URL(go.to).searchParams; const inn = await pub('GET', '/auth/callback?state=' + q.get('state') + '&code=' + approve(q.get('challenge'), person('a')), { Origin: undefined });
+  const go = await pub('POST', '/auth/login?provider=google'), q = new URL(new URL(go.to).searchParams.get('redirectTo')).searchParams; const inn = await pub('GET', '/auth/callback?state=' + q.get('state') + '&code=' + approve(q.get('challenge'), person('a')), { Origin: undefined });
+  const first = await pub('GET', '/auth/status');
+  check('a new profile waits for account creation without chat access', !!first.json.registration && !first.json.signedIn);
+  check('an unchecked registration cannot start a session', (await p.post('/auth/register', {}, from)).code === 400 && !(await pub('GET', '/auth/status')).json.signedIn);
+  await p.post('/auth/register', { eligible: first.json.registration }, from);
   check('and the whole sign-in works there', go.code === 303 && inn.code === 303 && (await pub('GET', '/auth/status')).json.signedIn);
   const below = []; for (const at of ['/health/', '/health/ready', '/health/x?y=1']) below.push((await pub('GET', at)).code, (await p.get(at)).code);
   check('/health answers, nothing below it does', (await pub('GET', '/health')).json.ok === true && below.every((c) => c === 404), below);

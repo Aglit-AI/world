@@ -22,7 +22,7 @@ html.tc-on .hud-br > .sk-deny { right: calc(var(--tc-edge) + 12px) !important; b
 html.tc-on.tc-left .hud-br > .sk-deny { right: auto !important; left: calc(var(--tc-sl) + var(--tc-edge) + 12px); }
 
 /* a building, inventing or dressing page is open: no fight buttons, stick or chat lines over its tools */
-html.tc-busy .tc-pad, html.tc-busy .tc-zones, html.tc-busy .net-log, html.tc-busy .net-hud, html.tc-busy #trybox-b, html.tc-busy #lesson { display: none !important; }
+html.tc-busy .tc-pad, html.tc-busy .tc-zones, html.tc-busy .net-log, html.tc-busy .net-hud, html.tc-busy #lesson { display: none !important; }
 
 /* ---------------------------------------------------------------- zones */
 .tc-zones { display: none; position: absolute; inset: 0; pointer-events: none; }
@@ -78,6 +78,15 @@ html.tc-left .tc-b { right: auto; left: calc(var(--tc-sl) + var(--tc-edge) + var
 .tc-g svg { width: 100%; height: 100%; }
 html.tc-left .tc-dash .tc-g, html.tc-left .tc-attack .tc-g { transform: scaleX(-1); } /* the arrow and blade face the middle */
 
+/* Keep the two skills anchored when opening the pad. Always finish held
+   input and show an immediate response to a timed blow, focus or grab. */
+html:not(.rs-on) .tc-pad:not(.tc-expanded) .tc-b:not(.tc-jump,.tc-dash,.tc-fly,.tc-skill,.tc-ult,.tc-more,.tc-use,.tc-drop,.tm-hot,.tm-open,.down) { display: none !important; }
+.tc-key { position: absolute; top: 2px; left: 4px; color: #ffe2a0; font: 700 12px/1 var(--f-body); }
+.tc-more { --d: 44px; align-content: center; gap: 1px; font: 700 12px/1 var(--f-body); }
+.tc-more svg { width: 19px; height: 17px; color: #ffe2a0; }
+.tc-more[aria-expanded=true] svg { transform: rotate(180deg); }
+.tc-more:active { background: var(--tc-bg-down) !important; }
+
 /* the main button: slightly brighter frame, a corner notch to tell it apart by feel of the eye */
 .tc-attack { border-color: rgba(255, 200, 58, .55) !important; }
 .tc-attack::after { content: ''; position: absolute; right: 4px; top: 4px; width: 7px; height: 7px; border-top: 1px solid rgba(255, 200, 58, .7); border-right: 1px solid rgba(255, 200, 58, .7); }
@@ -93,7 +102,7 @@ html.tc-left .tc-dash .tc-g, html.tc-left .tc-attack .tc-g { transform: scaleX(-
 .tc-ult.ready .tc-en i { background: #fff; }
 
 .tc-drop { display: none; }
-.tc-drop.show { display: grid; }
+.tc-drop.show, .tc-drop.down { display: grid; }
 .tc-b.off, .tc-top.off { display: none; }
 .tc-top { display: none; }
 html.tc-on .tc-top:not(.off) { display: grid; place-items: center; }
@@ -102,6 +111,7 @@ html.tc-on .tc-top:not(.off) { display: grid; place-items: center; }
 
 /* ---------------------------------------------------------------- the rest of the HUD, by thumb */
 html.tc-on .hbtn { width: max(44px, 2.9em) !important; height: max(44px, 2.9em) !important; }
+html.tc-on .hud-btns :is(.word-btn,.hbtn-home) { display: none !important; }
 html.tc-on .hud-tr { right: calc(var(--tc-sr) + 10px); top: calc(var(--tc-st) + 8px); }
 html.tc-on .hud-tl { margin-left: var(--tc-sl); margin-top: var(--tc-st); }
 html.tc-on .pchip { min-width: 44px; min-height: 44px; }
@@ -115,8 +125,11 @@ html.tc-on .L-menu, html.tc-on .L-modal, html.tc-on .L-dialogue, html.tc-on .L-t
 }
 html.tc-on .set-ctl input[type=range] { height: 44px; }
 
-/* playing together: the talk and gesture buttons are in the top row, and what people say keeps clear of both thumbs */
-html.tc-on #net .net-keys { display: none; }
+/* Keep direct actions next to the portrait with thumb-size targets. */
+.tc-social { display: none; }
+html.tc-on .tc-social { display: flex; gap: 3px; }
+html.tc-on .tc-social .tc-top { width:44px; height:44px; border-radius:12px !important; }
+.tending .tc-social { display:none !important; }
 html.tc-on .net-log { bottom: calc(var(--tc-sb) + 10px); left: 50%; transform: translateX(-50%); width: min(300px, 34vw); font-size: 12px; }
 html.tc-on #net:not(.chatting) .net-log div:not(:nth-last-child(-n + 3)) { display: none; }
 html.tc-on .net-talk { bottom: auto; top: calc(var(--tc-st) + 64px); }     /* above the phone's keyboard */
@@ -124,13 +137,11 @@ html.tc-on #net.chatting .net-log { bottom: auto; top: calc(var(--tc-st) + 118px
 html.tc-on .net-moods { bottom: auto; top: 50%; transform: translate(-50%, -50%); max-width: calc(100vw - 24px); }
 html.tc-on #net .net-moods button, html.tc-on .net-talk input { min-height: 44px; }
 html.tc-on .net-talk input { font-size: 16px; }                            /* smaller and a phone zooms the page in */
-html.tc-on #trybox-b { left: calc(var(--tc-sl) + 10px); bottom: calc(var(--tc-sb) + 8px); min-height: 40px; }
 
 @media (orientation: landscape) {
   html.tc-on .net-hud { top: calc(var(--tc-st) + 62px) !important; right: calc(var(--tc-sr) + 122px); }      /* left of the small map */
   html.tc-on #lesson { left: calc(var(--tc-sl) + 250px) !important; top: calc(var(--tc-st) + 62px) !important; width: 226px; }   /* the stick's half stays free */
 }
-@media (orientation: landscape) and (max-width: 720px) { html.tc-on .hbtn[data-menu="character"], html.tc-on .hbtn[data-menu="quests"] { display: none; } }
 
 /* portrait: a narrower pad that still leaves the middle of the screen open */
 @media (orientation: portrait) {
@@ -139,7 +150,6 @@ html.tc-on #trybox-b { left: calc(var(--tc-sl) + 10px); bottom: calc(var(--tc-sb
   .tc-stickzone { width: 46%; height: 46%; }
   .tc-stick { top: calc(100% - var(--tc-sb) - 150px); left: calc(var(--tc-sl) + 82px); }
   html.tc-left .tc-stick { left: calc(100% - var(--tc-sr) - 82px); }
-  html.tc-on .hbtn[data-menu="character"], html.tc-on .hbtn[data-menu="quests"] { display: none; }      /* both are one tap away in the pause menu */
   html.tc-on .net-log { left: 10px; transform: none; bottom: auto; top: 42%; width: 52vw; }
   html.tc-on #net.chatting .net-log { left: 50%; transform: translateX(-50%); }
 }
@@ -148,7 +158,6 @@ html.tc-on #trybox-b { left: calc(var(--tc-sl) + 10px); bottom: calc(var(--tc-sb
    A phone is: portrait up to 760px wide, or landscape up to 480px high. Text is never under 12px, targets never under 44px. */
 html.tc-on .btn.sm { min-width: 56px; border-radius: 14px; }
 html.tc-on .map-zoom .btn { width: 44px; height: 44px; min-width: 44px; }
-html.tc-on #net .net-to { min-height: 44px; }
 html.tc-on #net .net-pill { position: relative; }
 html.tc-on #net .net-pill::after { content: ''; position: absolute; inset: -9px -4px; }                            /* small to look at, 44px to tap */
 html.tc-on .title-local { padding: 0 14px; }
@@ -160,11 +169,10 @@ html.tc-on body:has(#net.chatting) .hud-tl, html.tc-on body:has(#net.chatting) .
 html.tc-on body:has(#net.chatting) .toasts { visibility: hidden; }
 html.tc-on body:has(#once-hint:not([hidden])) #lesson { display: none; }
 
-/* the change-weapon button (weaponswap.js brings its own place, where Trap and Emoji are now) */
-.tc-b.tc-arm { --lx: 338px !important; --ly: 150px !important; --px: 212px !important; --py: 208px !important; }
 html.tc-busy .hud-prompt, html.tc-busy .talk-near { visibility: hidden !important; }
 html.tc-on .menu-panel [data-craft] { margin: 4px 4px 10px; }
 /* building with pieces (src/raise/ sets rs-on): its own .rs-b buttons take the places of the ones not needed */
+html:not(.rs-on) .tc-pad .rs-b { display: none; }
 html.rs-on .tc-b:not(.tc-attack, .tc-jump, .tc-dash, .tc-fly, .tc-drop, .rs-b) { display: none !important; }
 @media (max-width: 760px) and (orientation: portrait), (max-height: 480px) and (orientation: landscape) {
   html.tc-on #ui-root, html.tc-on #net { font-size: 13px; }
@@ -175,15 +183,7 @@ html.rs-on .tc-b:not(.tc-attack, .tc-jump, .tc-dash, .tc-fly, .tc-drop, .rs-b) {
   html.tc-on .menu-panel :is(small, .set-val, .chip, .btn.sm, .btn, .seg) { font-size: max(12px, .86em) !important; }
 }
 @media (max-width: 760px) and (orientation: portrait) {
-  /* the top right: three across, words left out, then the small map with time and purse under it */
-  html.tc-on .hud-btns { display: grid; grid-template-columns: repeat(3, 44px); gap: 4px; max-width: none; justify-content: end; }
-  html.tc-on .hud-btns .hbtn { width: 44px !important; height: 44px !important; min-width: 0; }
-  html.tc-on .hud-btns .hbtn[data-menu="inventory"] { display: none; }  /* in the pause menu too, like heroes and journal */
-  html.tc-on .hud-btns .hbtn.word-btn:not([hidden]) { width: 44px !important; padding: 0 !important; justify-content: center; }
-  html.tc-on .hud-btns .hbtn.word-btn > :not(svg) { display: none; }
-  html.tc-on .hud-btns .hbtn.word-btn svg { width: 22px; height: 22px; }
   html.tc-on .purse { flex-direction: row; gap: .4em; }
-  html.tc-on .hud-btns .hbtn[data-menu="pause"] { grid-column: 3; }
   /* the left column under the quest: players, things found, what was said */
   html.tc-on .net-hud { top: calc(var(--tc-st) + 162px) !important; right: auto; left: 12px; align-items: flex-start; }
   html.tc-on .hud-feed { top: calc(var(--tc-st) + 206px); }
@@ -200,19 +200,13 @@ html.rs-on .tc-b:not(.tc-attack, .tc-jump, .tc-dash, .tc-fly, .tc-drop, .rs-b) {
   html.tc-on .op.inplay .op-cap { top: calc(var(--tc-st) + 420px); bottom: auto; }       /* what is told, between the small map and the thumbs */
 }
 @media (max-height: 480px) and (orientation: landscape) {
-  html.tc-on .hud-btns .hbtn.word-btn:not([hidden]) { width: 44px !important; padding: 0 !important; justify-content: center; }
-  html.tc-on .hud-btns .hbtn.word-btn > :not(svg) { display: none; }
-  html.tc-on .hud-btns .hbtn.word-btn svg { width: 22px; height: 22px; }
   html.tc-on .hud-feed { top: 156px; }                                                    /* above the stick */
   html.tc-on .op.inplay .op-cap { left: 345px; bottom: 44px; max-width: 290px; }         /* between the stick and the potion */
   html.tc-on.tc-left .op.inplay .op-cap { left: auto; right: 345px; transform: translateX(50%); }
-  /* pause: the list of buttons is longer than the screen, so it scrolls, two across */
-  html.tc-on .pause { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
-  html.tc-on .pause-col { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 10px; overflow-y: auto; touch-action: pan-y; pointer-events: auto; padding-bottom: 8px; }
-  html.tc-on .pause-col .btn.big { min-width: 0; width: 100%; min-height: 44px; padding: .3em .5em !important; }
-  html.tc-on .pause-links { grid-column: 1 / -1; margin-top: 0; }
-  html.tc-on .title-card { margin-bottom: 34px; }
-  html.tc-on .title-btns { margin-top: 16px; }
+  html.tc-on .pause-layout { touch-action: pan-y; overscroll-behavior: contain; }
+
+
+
   html.tc-on .m-play:not(.menu-open) .toasts { left: 345px; }                         /* clear of the mount buttons */
   html.tc-on .menu-open .toasts { left: 36%; }                                          /* clear of the map's buttons */
   html.tc-on .title-btns .title-local { flex-basis: 100%; max-width: none; }
@@ -223,3 +217,75 @@ html.tc-on .earth-go { top: 62px; }
 html.tc-on .earth-zoom .btn { width: 44px; height: 44px; min-width: 44px; }
 /* the round buttons of pets, mounts and boats belong to play only */
 body:has(#ui-root:not(.m-play)) :is(.wl-paw, .mt-call, .sea-b), html.tc-busy :is(.wl-paw, .mt-call, .sea-b) { display: none !important; }
+
+/* The same slots stay under the thumb across combat, focus and climbing.
+   Mirror via --cx above. Building keeps its own authored layout in raise/ui.js. */
+.tc-pad { --pitch: clamp(48px, calc(58px * var(--tc-s)), min(17vw, 68px)); }
+html:not(.rs-on) .tc-pad .tc-b {
+  --w: clamp(44px, calc(var(--d) * var(--tc-s)), calc(var(--pitch) - 4px));
+  --cx: calc((var(--col) + .5) * var(--pitch) / var(--tc-s));
+  --cy: calc((var(--row) + .5) * var(--pitch) / var(--tc-s));
+}
+.tc-skill  { --col: 0; --row: 0; }
+.tc-ult    { --col: 1; --row: 0; }
+.tc-more   { --col: 2; --row: 0; }
+.tc-attack { --col: 0; --row: 1; }
+.tc-use    { --col: 1; --row: 1; }
+.tc-drop   { --col: 2; --row: 1; }
+.tc-jump   { --col: 0; --row: 2; }
+.tc-b.tc-jump { align-content:center; gap:1px; border-radius:50% !important; }
+.tc-jump .tc-g { height:22px; width:22px; }
+.tc-jump::after { content:attr(aria-label); font:700 11px/1 var(--f-body); }
+/* On Earth the whole pad is reachable without expanding anything. Keep
+   Jump under the thumb, with dash beside it and movement actions above. */
+html.exploring-earth .tc-pad :is(.tc-attack,.tc-skill,.tc-ult,.tc-more,.tc-arm,.tc-lock,.tc-parry,.spr) { display:none !important; }
+html.exploring-earth .tc-jump { --col:0; --row:0; }
+html.exploring-earth .tc-dash { --col:1; --row:0; }
+html.exploring-earth .tc-fly  { --col:0; --row:1; }
+html.exploring-earth .tc-use  { --col:1; --row:1; }
+html.exploring-earth .tc-drop { --col:2; --row:0; }
+.tc-dash   { --col: 1; --row: 2; }
+/* Spears use their own throw action in place of sword/hammer parry. */
+.tc-parry, .tc-pad .spr { --col: 2; --row: 2; }
+.tc-fly    { --col: 0; --row: 3; }
+.tc-arm    { --col: 1; --row: 3; }
+.tc-lock   { --col: 2; --row: 3; }
+@media (orientation: landscape) {
+  .tc-fly  { --col: 3; --row: 0; }
+  .tc-arm  { --col: 3; --row: 1; }
+  .tc-lock { --col: 3; --row: 2; }
+}
+@media (orientation: portrait) and (max-width: 450px),
+       (orientation: landscape) and (max-height: 480px) {
+  html.tc-on .tc-pad { --tc-edge: 8px; }
+  .tc-stick { --r: clamp(40px, 11vmin, 56px); opacity: .75; }
+  .tc-stick.on { opacity: 1; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  html.tc-on .tc-pad {
+    --pitch: clamp(48px, calc(58px * var(--tc-s)), min(10vw, 14vh, 64px));
+  }
+  html.tc-on .mini { width: clamp(62px, 19vh, 90px); height: clamp(62px, 19vh, 90px); }
+  html.tc-on .purse { flex-direction: row; }
+}
+
+.wl-grid { touch-action: pan-y; overscroll-behavior: contain; }
+
+
+@media (orientation: portrait), (max-height: 480px) {
+  html.tc-on .mt-call, html.tc-on .wl-paw {
+    right: auto; left: calc(var(--tc-sl) + 88px); bottom: calc(var(--tc-sb) + 8px);
+    width: 44px; height: 44px;
+  }
+  html.tc-on.tc-left .mt-call, html.tc-on.tc-left .wl-paw { left: auto; right: calc(var(--tc-sr) + 88px); }
+
+}
+@media (orientation: portrait) {
+  html.tc-on .wl-paw:not([hidden]) { bottom: calc(var(--tc-sb) + 58px); left: calc(var(--tc-sl) + 10px); }
+  html.tc-on.tc-left .wl-paw:not([hidden]) { left: auto; right: calc(var(--tc-sr) + 10px); }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  html.tc-on #lesson { left: 50% !important; transform: translateX(-50%); max-width: 40vw; }
+  html.tc-on .wl-paw:not([hidden]) { left: calc(var(--tc-sl) + 140px); }
+  html.tc-on.tc-left .wl-paw:not([hidden]) { left: auto; right: calc(var(--tc-sr) + 140px); }
+}

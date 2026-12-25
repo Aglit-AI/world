@@ -6,16 +6,44 @@
 // The Mac engine (_mac/apple.mjs, which builds and runs a helper) stays out of the released package.
 
 /** A Mac that runs service.mjs. The token is this server's alone: it is never sent to a page. */
-export function remote({ url, token }) {
+export function remote({ url, token, log = console.warn }) {
   const at = (p) => new URL(p, url), head = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
-  let last = { live: false, why: 'starting' }, askedAt = 0, warmAt = 0;
+  let last = { live: false, why: 'starting' }, askedAt = 0, warmAt = 0, pending = null;
+  // Log a change of transport state only. Never include the address, token, request, or exception text.
+  let issue = '';
+  const report = (next) => {
+    if (next !== issue) log('voice: reply service ' + (next || 'reachable again'));
+    issue = next;
+  };
   const ask = async () => {
     askedAt = Date.now();
-    try { const r = await fetch(at('/status'), { headers: head, signal: AbortSignal.timeout(4000), redirect: 'error' }); const s = r.ok ? await r.json() : null; last = s ? { live: s.live === true, why: String(s.why || '').slice(0, 100) } : { live: false, why: 'the reply service refused this server' }; }
-    catch { last = { live: false, why: 'the reply service does not answer' }; }
+    try {
+      const r = await fetch(at('/status'), { headers: head, signal: AbortSignal.timeout(4000), redirect: 'error' });
+      if (!r.ok) {
+        r.body?.cancel().catch(() => {});
+        report('HTTP ' + r.status);
+        last = { live: false, why: 'the reply service refused this server' };
+        return;
+      }
+      const s = await r.json();
+      last = { live: s.live === true, why: String(s.why || '').slice(0, 100) };
+      report('');
+    } catch (err) {
+      const code = err.cause?.code || err.name;
+      report(/^[A-Za-z0-9_]{1,40}$/.test(code || '') ? code : 'unreachable');
+      last = { live: false, why: 'the reply service does not answer' };
+    }
+  };
+  // All players share one bounded probe. A returning player should see its result
+  // immediately, not the cached outage from the previous visit.
+  const refresh = () => {
+    if (pending) return pending;
+    if (Date.now() - askedAt < (last.live ? 15000 : 5000)) return;
+    return pending = ask().finally(() => { pending = null; });
   };
   return {
-    status() { if (Date.now() - askedAt > 15000) ask(); return last; },
+    refresh,
+    status() { refresh(); return last; },
     warm() { if (Date.now() - warmAt < 30000) return; warmAt = Date.now(); fetch(at('/warm'), { method: 'POST', headers: head, signal: AbortSignal.timeout(4000), redirect: 'error' }).then((r) => r.body?.cancel()).catch(() => {}); },
     async say(job, { signal, onText, onWhy = () => {} }) {
       try {

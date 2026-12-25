@@ -11,9 +11,9 @@ import { toonMat, outlineTree } from '../toon.js';
 const AT = { x: -66, z: 350 }, FOE = 'gloomkin_scrapper', GIFT = 'reedpoint', NEAR = 8, LEAVE = 60;
 const L = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
 const STEPS = [
-  { pic: '<g ' + L + '><ellipse cx="12" cy="15" rx="8.500" ry="4.500"/><path d="M12 3v6M9.300 6.600 12 9.400l2.700-2.800"/></g>', key: 'Tab', text: 'Lay a snare' },
+  { pic: '<g ' + L + '><ellipse cx="12" cy="15" rx="8.500" ry="4.500"/><path d="M12 3v6M9.300 6.600 12 9.400l2.700-2.800"/></g>', key: '4', text: 'Lay a snare' },
   { pic: '<g ' + L + '><ellipse cx="12" cy="17.500" rx="8" ry="3.500"/><circle cx="12" cy="9.500" r="5"/><path d="M9.800 8.800l1.200.9M14.200 8.800l-1.200.9M10.600 12h2.800M18.500 5c1 .8 1 2 .2 2.900"/></g>', key: '', text: 'Lead it in, wear it down' },
-  { pic: '<g ' + L + '><path d="M3.500 14c0-4.600 3.700-7.500 8.500-7.500s8.500 2.900 8.500 7.500c0 2.800-3.500 4.500-8.500 4.500S3.500 16.800 3.500 14zM8 10.500l1.500 2M12 9.500v2.200M16 10.500l-1.500 2"/></g>', key: 'Tab', text: 'Give it the bun' },
+  { pic: '<g ' + L + '><path d="M3.500 14c0-4.600 3.700-7.500 8.500-7.500s8.500 2.900 8.500 7.500c0 2.800-3.500 4.500-8.500 4.500S3.500 16.800 3.500 14zM8 10.500l1.500 2M12 9.500v2.200M16 10.500l-1.500 2"/></g>', key: '4', text: 'Give it the bun' },
 ];
 const CSS = `
 .trp-first{position:absolute;left:16px;top:212px;transform:translateX(-14px);display:flex;flex-direction:column;gap:6px;z-index:20;pointer-events:none;opacity:0;transition:opacity .3s,transform .3s}.trp-first.on{opacity:1;transform:none}

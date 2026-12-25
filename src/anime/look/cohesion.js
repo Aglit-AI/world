@@ -141,9 +141,12 @@ const VERT_GRASS = `
   root.y = lkTri(root.xz) - .03;
   float clumped = g.dens > .5 ? 0. : smoothstep(.45, .75, lkNoise(root.xz*.35))*.8 - .35;   // dry regions: clumps, not lawn
   if (rnd > g.dens + clumped*step(.02, g.dens) || g.gr < .35) { gl_Position = vec4(2., 2., 2., 1.); return; }
-  float H = uBlade.y*(1. + (fract(rnd*31.7) - .5)*2.*${F(GRASS.heightVar)})*sink*smoothstep(.30, .85, g.gr)*(.78 + .5*lkNoise(root.xz*.21));
+  // Reuse the existing height noise and near blade rows for flowering spikes.
+  float patchTone = lkNoise(root.xz*.21);
+  float spike = step(.79, rnd)*smoothstep(.45,.61,patchTone)*(1. - smoothstep(8.,13.,dist));
+  float H = uBlade.y*(1. + (fract(rnd*31.7) - .5)*2.*${F(GRASS.heightVar)})*sink*smoothstep(.30, .85, g.gr)*(.78 + .5*patchTone + .56*spike);
   vec2 dir = vec2(cos(aBlade.w), sin(aBlade.w)), side = normalize(vec2(-dir.y, dir.x)*sign(dot(vec2(-dir.y, dir.x), rt) + 1e-4) + rt*.9);
-  vec3 off3 = vec3(0.); off3.xz = side*position.x*uBlade.x; off3.y = bh*H; off3.xz += dir*bh*bh*H*(.16 + .42*fract(rnd*17.3));
+  vec3 off3 = vec3(0.); off3.xz = side*position.x*uBlade.x*mix(1.,bh > .6 ? 1.85 : .34,spike); off3.y = bh*H; off3.xz += dir*bh*bh*H*(.16 + .42*fract(rnd*17.3));
   lkW = vec4(root + off3, 1.);
 #else
   lkW = lkM*vec4(transformed, 1.); float H = max(lkW.y - root.y, .05)/max(bh, .2);
@@ -154,7 +157,23 @@ const VERT_GRASS = `
   for (int i = 0; i < ${CONTACT.max}; i++){ vec4 k = uCon[i]; if (k.w <= 0.) continue; vec2 d = root.xz - k.xy; float l = length(d) + 1e-3; bend += d/l*(1. - smoothstep(k.z*.5, k.z + .28, l))*bh*.34*k.w; }
   lkW.xz += bend; lkW.y -= dot(bend, bend)*1.1;
   float tp = ${F(GRASS.tip)}*pow(bh, ${F(GRASS.tipPow)});
-  vGL = mix(g.lit, g.tl, tp)*(1. + ${F(GRASS.gustLight)}*gust*bh); vGS = mix(g.shd, g.ts, tp); vGH = 0.;
+  vGL = mix(g.lit, g.tl, tp)*(1. + ${F(GRASS.gustLight)}*gust*bh); vGS = mix(g.shd, g.ts, tp);
+  // Keep roots the colour of the turf. Let wind carry bands of light across the tips.
+  float sweep = clamp(.5 + .45*gust + .35*(rnd - .5), 0., 1.);
+  vGS *= mix(vec3(1.), vec3(.68, .95, 1.14), bh);
+#ifdef LK_WRAP
+  float gold = smoothstep(.34,.72,patchTone);
+  vGL *= mix(vec3(.43,.86,1.10),vec3(1.27,1.04,.68),gold);
+  vGS *= mix(vec3(.48,.79,1.06),vec3(1.14,1.03,.85),gold);
+  vec3 flower = mix(vec3(.51,.27,.98),vec3(1.,.53,.055),smoothstep(.61,.69,patchTone));
+  flower = mix(flower,vec3(1.,.95,.78),step(.935,rnd));
+  float petals = spike*step(.6,bh);
+  vGL = mix(vGL,flower*(.82+.42*bh),petals);
+  vGS = mix(vGS,flower*vec3(.68,.63,.86),petals);
+#endif
+  vec3 viewRay = (root - cameraPosition)/max(dist, .01);
+  float backlit = smoothstep(.12, .94, dot(viewRay, uLK[4].xyz));
+  vGH = bh*bh*sweep*(.08 + .72*backlit)*(1. - smoothstep(12., 36., dist));
   vG = vec4(dot(g.n, uLK[4].xyz), (lkNoise(root.xz*1.1 + g.h*.7) - .5)*BRUSH, 1. - (1. - g.con)*(1. - lkContact(root.xz)), g.glow);
   vec3 lkRecv = mix(root + vec3(0., .05, 0.), lkW.xyz, .85);                     // a shadow lies across the blades; taken at the root it paints whole blades dark
   vec4 mvPosition = viewMatrix*lkW; gl_Position = projectionMatrix*mvPosition;
@@ -218,6 +237,7 @@ const FRAG_BODY = `
   float shK = lkFirm(getShadowMask()); lit = vGL; shd = vGS; con = clamp(vG.z, 0., 1.);
   float t = lkBand(vG.x, shK, BT, BW, vG.y)*(1. - con); shd *= 1. - ${F(CONTACT.shadeDark)}*con;
   vec3 outgoing = lkGlow(lkShade(lit, shd, t), lit, max(vG.w, 0.));
+  outgoing += uLK[9].rgb*(uLK[9].w*vGH*shK*(1. - con));
 #else
   float shK = lkFirm(getShadowMask()), ragged = (lkNoise(vWP.xz*1.1 + vWP.y*.7) - .5)*BRUSH;
  #ifdef LK_TERRAIN
@@ -333,7 +353,7 @@ export function pairMat(kind, pair, opts = {}) {
   const o = opts, b = BANDS[kind]; if (!b) throw new Error('cohesion: unknown kind ' + kind);
   const c3 = (c) => L3(c).map((v) => v.toFixed(5)).join(), mapId = o.map ? (o.map.name ? o.map.name + '@' + (o.map.image?.width || 0) + (o.map.flipY ? 'f' : '') : o.map.uuid) : '-';
   const key = [kind, pair ? c3(pair[0]) + '/' + c3(pair[1]) : 'auto', mapId, o.mean || '', o.keep || 0, o.tip ? c3(o.tip[0]) + '/' + c3(o.tip[1]) : '', o.side || 0, o.alphaTest || 0, o.vertexColors ? 1 : 0,
-    o.emissive ? c3(o.emissive) : '', o.detail ?? '', idOf(o.ground), o.wind ?? 1, o.plant ? 1 : 0, o.vary ? 1 : 0, o.eave ? 1 : 0, o.window ? 1 : 0, o.root || '', o.ring ? o.ring.join() + '/' + (o.blade || '') + '/' + (o.fadeTo || '') : '', o.kitGrass ? 1 : 0, o.detailMap ? idOf(o.detailMap) : '', o.geo ? 1 : 0].join('|');
+    o.emissive ? c3(o.emissive) : '', o.detail ?? '', idOf(o.ground || o.pavingGround), o.wind ?? 1, o.plant ? 1 : 0, o.vary ? 1 : 0, o.eave ? 1 : 0, o.window ? 1 : 0, o.root || '', o.ring ? o.ring.join() + '/' + (o.blade || '') + '/' + (o.fadeTo || '') : '', o.kitGrass ? 1 : 0, o.detailMap ? idOf(o.detailMap) : '', o.geo ? 1 : 0].join('|');
   const hit = cache.get(key); if (hit) return hit;
 
   const col = (c) => ({ value: new THREE.Vector3(...L3(c)) }), white = [1, 1, 1], [lit, shd] = pair || [white, white];
@@ -467,7 +487,28 @@ function applyPlantNormals(g) {
 
 // ---------- ground bake ----------
 const jHash = (x, y) => { let a = (Math.fround(x * 0.1031)) % 1, b = (y * 0.1031) % 1, c = a; if (a < 0) a++; if (b < 0) b++; c = a; const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; const v = (a + b) * c; return v - Math.floor(v); };
-const jNoise = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const a = jHash(i, j), b = jHash(i + 1, j), c = jHash(i, j + 1), d = jHash(i + 1, j + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+// A scanline reuses the same four noise corners for many neighbouring
+// pixels. Keep only the two active rows per octave, at the original precision.
+function noiseStrip(x0, width, scale) {
+  const start = Math.floor(x0 * scale), stride = Math.ceil(width * scale) + 2;
+  const rows = new Float64Array(2 * stride), tags = [null, null];
+  function row(j) {
+    const k = j & 1, base = k * stride;
+    if (tags[k] !== j) {
+      for (let i = 0; i < stride; i++) rows[base + i] = jHash(start + i, j);
+      tags[k] = j;
+    }
+    return base;
+  }
+  return (x, y) => {
+    x *= scale; y *= scale;
+    const i = Math.floor(x), j = Math.floor(y), p = row(j) + i - start, q = row(j + 1) + i - start;
+    let u = x - i, v = y - j;
+    u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+    const a = rows[p], b = rows[p + 1], c = rows[q], d = rows[q + 1];
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  };
+}
 const SRGB = (() => { const t = new Uint8Array(4097); for (let i = 0; i <= 4096; i++) t[i] = Math.round(P.toSRGB((i / 4096) ** 2) * 255); return (v) => t[(Math.sqrt(v < 0 ? 0 : v > 1 ? 1 : v) * 4096) | 0]; })();   // sqrt spacing keeps the darks exact
 const WK = ['path', 'sand', 'rock', 'grass'], FIELDS = ['ground', 'path', 'sand', 'rock', 'grassTip'];
 /** (+) How much of the lawn grows in each region (1 = full). */
@@ -480,8 +521,20 @@ export const GRASS_DENSITY = { meadow: 1, highlands: 1, marsh: 0.85, badlands: 0
  *  occluders [{ x, z, r, s }] or boxes [{ x, z, hx, hz, ry, r, s }].   glows [{ x, z, r, s }] (+) lamplight pools, lit by the clock's window level
  *  step (+) call the callbacks every n-th texel and interpolate, for slow height functions
  */
-export function bakeGround({ center = [0, 0], size = 512, res = 1024, colorAt = null, heightAt = () => 0, regionAt = 'meadow', occluders = [], glows = [], step = 1, slopeRock = true, anisotropy = 4 } = {}) {
+export function bakeGround(options) { return groundRows(options, false).next().value; }
+// The rolling lawn is tiny and synchronous. For a full campus, allow input
+// and rendering between batches without changing the finished textures.
+export async function bakeGroundAsync(options) {
+  const rows = groundRows(options, true);
+  for (;;) {
+    const next = rows.next();
+    if (next.done) return next.value;
+    await (globalThis.scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0)));
+  }
+}
+function* groundRows({ center = [0, 0], size = 512, res = 1024, colorAt = null, heightAt = () => 0, regionAt = 'meadow', occluders = [], glows = [], step = 1, slopeRock = true, anisotropy = 4 } = {}, sliced) {
   installLook(); const t0 = performance.now();
+  let deadline = t0 + 7;
   const cx = center.x ?? center[0], cz = center.z ?? center[center.length - 1], [sx, sz] = Array.isArray(size) ? size : [size, size], x0 = cx - sx / 2, z0 = cz - sz / 2, dx = sx / res, dz = sz / res, X = (i) => x0 + (i + 0.5) * dx, Z = (j) => z0 + (j + 0.5) * dz;
   // region palette on a coarse grid; hard ids are blurred over about 40 m
   const PG = 65, FN = FIELDS.length * 6 + 1, RI = P.REGION_IDS, wg = new Float32Array(PG * PG * RI.length); let hard = false;
@@ -490,22 +543,36 @@ export function bakeGround({ center = [0, 0], size = 512, res = 1024, colorAt = 
   const flat = RI.map((id) => { const a = []; for (const f of FIELDS) for (const c of P.slotPair(f, id)) a.push(...P.lin(c)); a.push(GRASS_DENSITY[id]); return a; }), pg = new Float32Array(PG * PG * FN);
   for (let q = 0; q < PG * PG; q++) { let sum = 0; for (let k = 0; k < RI.length; k++) sum += wg[q * RI.length + k]; for (let k = 0; k < RI.length; k++) { const w = wg[q * RI.length + k] / (sum || 1); if (w) for (let f = 0; f < FN; f++) pg[q * FN + f] += flat[k][f] * w; } }
   // heights
-  const st = Math.max(1, step | 0), hr = Math.ceil(res / st) + 3, hg = new Float32Array(hr * hr); for (let j = 0; j < hr; j++) for (let i = 0; i < hr; i++) hg[j * hr + i] = heightAt(X((i - 1) * st), Z((j - 1) * st));
+  const st = Math.max(1, step | 0), hr = Math.ceil(res / st) + 3, hg = new Float32Array(hr * hr);
+  for (let j = 0; j < hr; j++) {
+    if (sliced && !(j % 16) && performance.now() >= deadline) { yield; deadline = performance.now() + 7; }
+    const z = Z((j - 1) * st);
+    for (let i = 0; i < hr; i++) hg[j * hr + i] = heightAt(X((i - 1) * st), z);
+  }
   const hAt = st === 1 ? (i, j) => hg[(j + 1) * hr + i + 1] : (i, j) => { const u = i / st + 1, v = j / st + 1, a = Math.max(0, Math.floor(u)), b = Math.max(0, Math.floor(v)), s = u - a, t = v - b, o = b * hr + a; return (hg[o] * (1 - s) + hg[o + 1] * s) * (1 - t) + (hg[o + hr] * (1 - s) + hg[o + hr + 1] * s) * t; };
   const lit = new Uint8Array(res * res * 4), shd = new Uint8Array(res * res * 4), nor = new Uint16Array(res * res * 4), half = THREE.DataUtils.toHalfFloat, pal = new Float32Array(FN), rowC = new Array(Math.ceil(res / st) + 1), zero = half(0);
   const hexes = new Map(), toLin = (c) => { if (typeof c !== 'string') return L3(c); let v = hexes.get(c); if (!v) hexes.set(c, v = P.lin(c)); return v; };
-  for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) {
+  const broad = noiseStrip(x0, sx, .045), mottling = noiseStrip(x0, sx, .17), grain = noiseStrip(x0, sx, .9);
+  const constant = typeof regionAt === 'string';
+  if (constant) pal.set(pg.subarray(0, FN));
+  for (let j = 0; j < res; j++) {
+    if (sliced && !(j % 4) && performance.now() >= deadline) { yield; deadline = performance.now() + 7; }
+    paintRow(j);
+  }
+  function paintRow(j) {
+    for (let i = 0; i < res; i++) {
     const x = X(i), z = Z(j), o = (j * res + i) * 4, fu = (i + 0.5) / res * (PG - 1), fv = (j + 0.5) / res * (PG - 1), a = fu | 0, b = fv | 0, u = fu - a, v = fv - b, q0 = (b * PG + a) * FN, q1 = q0 + FN, q2 = q0 + PG * FN, q3 = q2 + FN;
-    for (let f = 0; f < FN; f++) pal[f] = (pg[q0 + f] * (1 - u) + pg[q1 + f] * u) * (1 - v) + (pg[q2 + f] * (1 - u) + pg[q3 + f] * u) * v;
+    if (!constant) for (let f = 0; f < FN; f++) pal[f] = (pg[q0 + f] * (1 - u) + pg[q1 + f] * u) * (1 - v) + (pg[q2 + f] * (1 - u) + pg[q3 + f] * u) * v;
     const nx = (hAt(i - 1, j) - hAt(i + 1, j)) / (2 * dx), nz = (hAt(i, j - 1) - hAt(i, j + 1)) / (2 * dz), nl = 1 / Math.hypot(nx, 1, nz);
     nor[o] = half(nx * nl); nor[o + 1] = half(nz * nl); nor[o + 2] = zero; nor[o + 3] = half(hAt(i, j));
-    const n = 0.65 * jNoise(x * 0.045, z * 0.045) + 0.35 * jNoise(x * 0.17, z * 0.17), k = 0.30 * sstep(0.50, 0.62, n), edge = jNoise(x * 0.9, z * 0.9) - 0.5; let c = null, gr = 1, A0, A1, A2, S0, S1, S2;
+    const n = 0.65 * broad(x,z) + 0.35 * mottling(x,z), k = 0.30 * sstep(0.50, 0.62, n), edge = grain(x,z) - 0.5; let c = null, gr = 1, A0, A1, A2, S0, S1, S2;
     A0 = pal[0] + (pal[24] - pal[0]) * k; A1 = pal[1] + (pal[25] - pal[1]) * k; A2 = pal[2] + (pal[26] - pal[2]) * k; S0 = pal[3] + (pal[27] - pal[3]) * k; S1 = pal[4] + (pal[28] - pal[4]) * k; S2 = pal[5] + (pal[29] - pal[5]) * k;
     if (colorAt) { const ci = (i / st) | 0; if (j % st === 0 && i % st === 0) { const r = colorAt(x, z); rowC[ci] = r && WK.some((k) => r[k] !== undefined) ? { path: r.path, sand: r.sand, rock: r.rock, grass: r.grass, w: 1 } : r; } c = rowC[ci]; }
     const over = (f, w) => { if (!(w > 0)) return; w = sstep(0.38, 0.62, w + edge * 0.3 * (w < 1 ? 1 : 0)); if (!w) return; A0 += (pal[f] - A0) * w; A1 += (pal[f + 1] - A1) * w; A2 += (pal[f + 2] - A2) * w; S0 += (pal[f + 3] - S0) * w; S1 += (pal[f + 4] - S1) * w; S2 += (pal[f + 5] - S2) * w; gr *= 1 - w; };
     if (c) { if (c.w) { over(12, c.sand); over(6, c.path); over(18, c.rock); if (c.grass !== undefined) gr *= c.grass; } else { const l = toLin(isPair(c) ? c[0] : c), s = isPair(c) ? toLin(c[1]) : P.autoShade(l); [A0, A1, A2] = l; [S0, S1, S2] = s; } }
     if (slopeRock) { const w = 1 - sstep(0.755, 0.82, nl + edge * 0.10); if (w > 0) over(18, w); }
     lit[o] = SRGB(A0); lit[o + 1] = SRGB(A1); lit[o + 2] = SRGB(A2); shd[o] = SRGB(S0); shd[o + 1] = SRGB(S1); shd[o + 2] = SRGB(S2); shd[o + 3] = gr * 255;
+    }
   }
   const splat = (q, put) => { const s = q.s ?? CONTACT.strength, r = q.r, ex = q.hx !== undefined ? Math.hypot(q.hx, q.hz) + r : r, cs = Math.cos(q.ry || 0), sn = Math.sin(q.ry || 0);
     const i0 = clamp(Math.floor((q.x - ex - x0) / dx), 0, res), i1 = clamp(Math.ceil((q.x + ex - x0) / dx), 0, res), j0 = clamp(Math.floor((q.z - ex - z0) / dz), 0, res), j1 = clamp(Math.ceil((q.z + ex - z0) / dz), 0, res);
@@ -541,7 +608,23 @@ export function grassField({ ground, density = 1, wind = 1, radius = GRASS.sinkT
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aBlade', new THREE.InstancedBufferAttribute(a, 4)); g.setIndex(idx); g.instanceCount = n;
     const m = new THREE.Mesh(g, grassMat({ ground, wind, root: 'wrap', ring: [from, r.to, last ? 1 : 0], blade: [r.width, r.height, 0] })); m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; m.raycast = () => {}; m.renderOrder = 1; group.add(m); rings.push({ m, from, to: r.to, n }); from = r.to;
   });
-  const F0 = { group, count: rings.reduce((s, r) => s + r.n, 0), setRadius(d) { rings.forEach((r) => { r.m.visible = r.from < d; const u = r.m.material.userData.look.u.uRing.value; u.y = Math.min(r.to, d); u.z = d <= r.to ? Math.max(r.from, d - 12) : 0; }); }, dispose() { rings.forEach((r) => r.m.geometry.dispose()); group.removeFromParent(); } };
+  const F0 = {
+    group, count: rings.reduce((s, r) => s + r.n, 0),
+    setRadius(d) {
+      for (const r of rings) {
+        r.m.visible = r.from < d;
+        if (!r.m.visible) continue;
+        const u = r.m.material.userData.look.u.uRing.value;
+        u.y = Math.min(r.to, d);
+        u.z = d <= r.to ? Math.max(r.from, d - 12) : 0;
+        // VERT_GRASS wraps seeds over a square of side 2*radius+4. Keep
+        // seeds per square metre stable as the quality ladder shrinks it.
+        const side = (2 * u.y + 4) / (2 * r.to + 4);
+        r.m.geometry.instanceCount = Math.round(r.n * side * side);
+      }
+    },
+    dispose() { rings.forEach((r) => r.m.geometry.dispose()); group.removeFromParent(); },
+  };
   F0.setRadius(radius); return F0;
 }
 
@@ -776,11 +859,24 @@ export function bridgeHero(vrmRoot) {
       m.onBeforeCompile = function (s, r) { keep.obc.call(m, s, r); const a = 'vec3 col = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;'; if (!s.fragmentShader.includes(a)) return; s.uniforms.uDim = dim; s.uniforms.uLK = LOOK;
         s.fragmentShader = GLSL.common + 'uniform float uDim;\n' + s.fragmentShader.replace(a, () => a + `
   #ifndef OUTLINE
-  { vec3 nw = normalize(normal*mat3(viewMatrix)); float fr = 1. - saturate(dot(normalize(vViewPosition), normal)); col += diffuseColor.rgb*uLK[9].rgb*(${faceSkin ? '.22*' : ''}uLK[9].w*uDim*smoothstep(.60, .74, fr)*smoothstep(.05, .45, dot(nw, uLK[4].xyz))); }${hair ? `
-  { vec3 nw = normalize(normal*mat3(viewMatrix)); float ny = normal.y, band = smoothstep(.28, .40, ny)*(1. - smoothstep(.48, .62, ny)); col += mix(diffuseColor.rgb, vec3(1.), .35)*(band*${P.HERO_LOOK.hairBand.toFixed(3)}*step(.95, uLK[8].w)*(.55 + .45*saturate(dot(nw, uLK[4].xyz) + .5))); }` : ''}
+  {
+    vec3 nw = normalize(normal*mat3(viewMatrix));
+    float fr = 1. - saturate(dot(normalize(vViewPosition), normal));
+    float toward = dot(nw, uLK[4].xyz);
+    // Broad cel planes stay readable when the character is small on screen.
+    ${hair || cloth ? `float key = smoothstep(.04,.18,toward + .16*nw.y);
+    col *= mix(vec3(.68,.72,.93),vec3(1.22,1.12,1.02),key);
+    col += diffuseColor.rgb*vec3(.045,.055,.105)*(1. - key);` : ''}
+    // A thin light-facing edge stays visible even on dark cloth and hair.
+    vec3 edgeColor = mix(diffuseColor.rgb, vec3(1.), ${hair ? '.49' : cloth ? '.31' : '.18'});
+    float edge = smoothstep(.32, .66, fr) * smoothstep(-.16, .50, toward);
+    col += edgeColor*uLK[9].rgb*(${faceSkin ? '.27*' : ''}uLK[9].w*edge);
+    ${faceSkin ? 'col += diffuseColor.rgb*vec3(.125,.087,.072)*(1. - smoothstep(-.5,.65,toward))*(1. - fr);' : ''}
+  }${hair ? `
+  { vec3 nw = normalize(normal*mat3(viewMatrix)); float ny = normal.y, band = smoothstep(.28, .40, ny)*(1. - smoothstep(.48, .62, ny)); col += mix(diffuseColor.rgb, vec3(1.), .35)*(band*${P.HERO_LOOK.hairBand.toFixed(3)}*(.6 + .4*uLK[0].w)*(.55 + .45*saturate(dot(nw, uLK[4].xyz) + .5))); }` : ''}
   #endif
   col *= uDim;`); };
-      m.customProgramCacheKey = () => keep.key.call(m) + (hair ? '|lkhero|lkhair' : faceSkin ? '|lkhero|lkface' : '|lkhero'); m.needsUpdate = true;
+      m.customProgramCacheKey = () => keep.key.call(m) + (hair ? '|lkhero|lkhair' : faceSkin ? '|lkhero|lkface' : cloth ? '|lkhero|lkcloth' : '|lkhero'); m.needsUpdate = true;
       const face = /face|eye|mouth|brow|skin/i.test(m.name); if (line) { m.outlineWidthMode = 'screenCoordinates'; m.outlineColorFactor.setRGB(...P.mix3(P.lin(P.INK), P.mix3([0, 0, 0], L3(keep.base), LINE_RULE.shadeDark), HL.lineInk)); m.outlineLightingMixFactor = 0.6; }
       mats.push({ m, keep, face: /face/i.test(m.name) || face && !/body/i.test(m.name), line });
     } });

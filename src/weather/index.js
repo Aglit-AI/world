@@ -28,8 +28,10 @@ const _rc = { x: 0, z: 0, hit: false };
 
 // ---- puddles ---------------------------------------------------------------------------------------------------------------------
 const CELL = 5, REACH = 6, MAX_PUDDLES = 120;
-let puddles = null, pudU = null, pudCell = '', pudCount = 0;
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+const CHECKS_PER_FRAME = 6, pending = [];
+let puddles = null, pudU = null, cells = new Map();
+let gridX = NaN, gridZ = NaN, gridWorld, gridRevision;
+const _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _flat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 function cellHash(ix, iz, k) {
   let h = Math.imul(ix ^ 0x27d4eb2f, 0x85ebca6b) ^ Math.imul(iz + 0x165667b1, 0xc2b2ae35) ^ Math.imul(k + 0x9e3779b9, 0x2c1b3c6d);
   h ^= h >>> 15; h = Math.imul(h, 0x297a2d39); h ^= h >>> 13;
@@ -69,24 +71,61 @@ function makePuddles() {
   puddles.name = 'weather-puddles'; puddles.count = 0; puddles.frustumCulled = false; puddles.visible = false; puddles.renderOrder = 2;
   scene.add(puddles);
 }
-/** Lay puddles on flat open ground around (x, z). The same spots every time: a cell's hash decides. */
+function clearPuddles() {
+  cells.clear(); pending.length = 0;
+  gridX = gridZ = NaN; gridWorld = gridRevision = undefined;
+  puddles.count = 0; puddles.visible = false;
+}
+function checkCell(cell, real) {
+  const { ix, iz } = cell;
+  const x = (ix + 0.15 + 0.7 * cellHash(ix, iz, 2)) * CELL, z = (iz + 0.15 + 0.7 * cellHash(ix, iz, 3)) * CELL;
+  const r = 0.55 + 1.1 * cellHash(ix, iz, 4) ** 2, y = heightAt(x, z);
+  if (y < 0.25 || slopeAt(x, z) > 0.09) return null;
+  if (real) G.sys.world.resolveCircle(x, z, r * 0.8, _rc, y + 0.2);
+  else resolveCircle(x, z, r * 0.8, _rc);
+  if (_rc.hit) return null;
+  _p.set(x, y + 0.03, z); _s.set(r * (1 + 0.5 * cellHash(ix, iz, 5)), r, 1);
+  _q.setFromAxisAngle(_up, cellHash(ix, iz, 6) * Math.PI * 2).multiply(_flat);
+  return (cell.matrix || new THREE.Matrix4()).compose(_p, _q, _s);
+}
 function placePuddles(x, z) {
-  const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), key = cx + ',' + cz;
-  if (key === pudCell) return; pudCell = key;
-  const seeds = puddles.geometry.attributes.aSeed; let n = 0;
-  for (let iz = cz - REACH; iz <= cz + REACH && n < MAX_PUDDLES; iz++) for (let ix = cx - REACH; ix <= cx + REACH && n < MAX_PUDDLES; ix++) {
-    if (cellHash(ix, iz, 1) > 0.34) continue;
-    const px = (ix + 0.15 + 0.7 * cellHash(ix, iz, 2)) * CELL, pz = (iz + 0.15 + 0.7 * cellHash(ix, iz, 3)) * CELL;
-    const r = 0.55 + 1.1 * cellHash(ix, iz, 4) ** 2;
-    const y = heightAt(px, pz);
-    if (y < 0.25 || slopeAt(px, pz) > 0.09) continue;                     // not in the sea, not on a slope
-    resolveCircle(px, pz, r * 0.8, _rc); if (_rc.hit) continue;           // not under a wall, a tree or a rock
-    _p.set(px, y + 0.03, pz); _s.set(r * (1 + 0.5 * cellHash(ix, iz, 5)), r, 1);
-    _q.setFromAxisAngle(_up, cellHash(ix, iz, 6) * Math.PI * 2).multiply(_flat);
-    puddles.setMatrixAt(n, _m.compose(_p, _q, _s)); seeds.setX(n, cellHash(ix, iz, 7)); n++;
+  const real = G.sys.real, revision = real?.terrainRevision ?? 0;
+  if (real !== gridWorld) { clearPuddles(); gridWorld = real; }
+  const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+  let dirty = cx !== gridX || cz !== gridZ;
+  if (dirty || revision !== gridRevision) {
+    // Only retain the overlapping part of the 13 × 13 window, including
+    // rejected cells. A one-cell step normally exposes just one new row.
+    const next = new Map();
+    pending.length = 0;
+    for (let iz = cz - REACH; iz <= cz + REACH; iz++) for (let ix = cx - REACH; ix <= cx + REACH; ix++) {
+      if (cellHash(ix, iz, 1) > 0.34) continue;
+      const key = ix + ',' + iz, cell = cells.get(key) || { ix, iz, matrix: null };
+      next.set(key, cell);
+      if (cell.revision !== revision) pending.push(cell);
+    }
+    cells = next; gridX = cx; gridZ = cz; gridRevision = revision;
+    const distance = c => (c.ix - cx) ** 2 + (c.iz - cz) ** 2;
+    pending.sort((a, b) => distance(b) - distance(a));
   }
-  pudCount = n; puddles.count = n;
-  puddles.instanceMatrix.needsUpdate = true; seeds.needsUpdate = true;
+  // Replace old elevations nearest first as tiles arrive. Avoid blanking
+  // the entire street while the new terrain is being checked.
+  for (let n = 0; n < CHECKS_PER_FRAME && pending.length; n++) {
+    const cell = pending.pop(), prior = cell.matrix;
+    cell.matrix = checkCell(cell, real);
+    cell.revision = revision;
+    if (prior || cell.matrix) dirty = true;
+  }
+  if (!dirty) return;
+  const seeds = puddles.geometry.attributes.aSeed;
+  let n = 0;
+  for (const cell of cells.values()) {
+    if (!cell.matrix) continue;
+    puddles.setMatrixAt(n, cell.matrix); seeds.setX(n, cellHash(cell.ix, cell.iz, 7));
+    if (++n === MAX_PUDDLES) break;
+  }
+  puddles.count = n;
+  if (n) { puddles.instanceMatrix.needsUpdate = true; seeds.needsUpdate = true; }
 }
 
 // ---- drifting petals and golden motes ----------------------------------------------------------------------------------------------
@@ -171,7 +210,7 @@ export function init(ctx) {
   if (ready) return;
   scene = ctx.scene; camera = ctx.camera; renderer = ctx.renderer;
   makePuddles(); makeDrift();
-  on('player:teleport', () => { pudCell = ''; });
+  on('player:teleport', clearPuddles);
   ready = true;
 }
 
@@ -179,14 +218,21 @@ export function update(dt) {
   if (!ready || !G.env) return;
   const env = G.env, h = G.time.hours, live = G.mode !== 'boot';
   if (!live) return;
-  if (env.biome) drive(env);
+  if (G.sys.real) leading = false;
+  else if (env.biome) drive(env);
   wx.leading = leading;
   const m = env.mix; if (!m) return;                                    // the picture's amounts (daylight/): never the name
-  const outdoors = !env.indoors;
+  const outdoors = !env.indoors && !env.sheltered;
   const rainNow = m.rain * (leading ? 0.55 + 0.45 * wx.intensity : 1) * (outdoors ? 1 : 0);
   wx.rain = damp(wx.rain, rainNow, 0.6, dt);
   wx.snow = damp(wx.snow, m.snow, 0.6, dt);
-  const clear = m.clear;
+  if (G.sys.real) {
+    // Dream Land petals and evening motes read as flakes in the Earth sky.
+    wx.golden = wx.petals = 0;
+    if (!m.snow) wx.snow = 0;
+    if (!m.rain) wx.rain = 0;
+  }
+  const clear = G.sys.real ? 0 : m.clear;
   const cloud = clamp01(1 - (env.wetness || 0) * 1.5);
   wx.golden = damp(wx.golden, clear * cloud * Math.max(hourNear(h, 18.2, 1.6), 0.6 * hourNear(h, 6.6, 1.0)), 0.5, dt);
   const day = clamp01((h - 6) / 0.6) * clamp01((19 - h) / 0.6);
@@ -198,13 +244,13 @@ export function update(dt) {
 
   // puddles: near the hero, filling with wetness, rings while it rains
   const p = G.player && G.player.pos;
-  const pudOn = outdoors && wx.puddles > 0.08 && m.snow < 0.95 && env.biome !== 'peak';
-  puddles.visible = pudOn;
+  const pudOn = G.settings.rainEffects !== 'off' && outdoors && wx.puddles > 0.08 && m.snow < 0.95 && env.biome !== 'peak';
   if (pudOn && p) {
     placePuddles(p.x, p.z);
+    puddles.visible = puddles.count > 0;
     pudU.uWet.value = Math.min(1, wx.puddles * 1.4) * (1 - m.snow); pudU.uRain.value = Math.min(1, wx.rain * 1.3);
     pudU.uTime.value += dt; pudU.uLight.value = 0.35 + 0.65 * clamp01(env.light === undefined ? 1 : env.light);
-  }
+  } else if (Number.isFinite(gridX)) clearPuddles();
 
   // petals and motes drift with the wind around the camera
   const vis = wx.petals > 0.01 || wx.golden > 0.01;

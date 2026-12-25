@@ -132,7 +132,7 @@ export function reset() { C = null; Z.k = Z.want = Z.until = Z.punch = 0; Z.foe 
 /** After a parry: in on the two of them for a moment. big: a foe worth the whole picture. */
 export function zoom(foe, perfect, big) {
   const hold = big ? (perfect ? 0.75 : 0.5) : perfect ? 0.32 : 0.2;
-  if (!C) { zoomOn(foe, (big ? 1 : COMBO.small.zoom) * (perfect ? 1 : 0.7), hold); Z.until = now() + hold; }
+  if (!C) { zoomOn(foe, 0.76 * (big ? 1 : COMBO.small.zoom) * (perfect ? 1 : 0.7), hold); Z.until = now() + hold; }
   sound.ring(perfect);
 }
 function zoomOn(foe, want, hold) {

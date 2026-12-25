@@ -5,15 +5,18 @@
 //   ask({ key, files, order(), work(late), done(), failed(err) })     order() -> number, small first; null = nobody needs it now
 // =============================================================================
 import { G } from '../../core.js';
+import { compactGraphics } from '../../quality/index.js';
 import { file } from './files.js';
 
-const MOST = 4, places = () => (G.mode === 'boot' || G.mode === 'title' ? 2 : 1), SLOW = 7, HANGS = 45;            // seconds a page is looked at: then the place is free for others / then the try is given up
+const MOST = 4, places = () => !compactGraphics && (G.mode === 'boot' || G.mode === 'title') ? 2 : 1, SLOW = 7, HANGS = 45;            // seconds a page is looked at: then the place is free for others / then the try is given up
 const jobs = new Map(); let running = 0, holding = 0, lost = false, soon = 0;
 export const line = { done: 0, failed: 0, paused: false, log: [] };        // for the self-check and for tests
 const now = () => performance.now();
 
 export function ask(job) {
-  if (jobs.has(job.key)) return jobs.get(job.key); const j = { tries: 0, from: now(), at: 0, state: 'files', ...job }; jobs.set(j.key, j); fetchFor(j); return j;
+  if (jobs.has(job.key)) return jobs.get(job.key); const j = { tries: 0, from: now(), at: 0, state: 'pending', ...job }; jobs.set(j.key, j);
+  pump();
+  return j;
 }
 export const asked = (key) => jobs.get(key) || null;
 export function drop(key) { const j = jobs.get(key); if (j) { j.cancelled = true; jobs.delete(key); } }
@@ -27,10 +30,28 @@ function put(j, err) {                                       // aside, and again
 }
 function pump() {
   if (soon) return; soon = setTimeout(() => {
-    soon = 0; if (lost || line.paused) return; const t = now();
-    for (const j of jobs.values()) if (j.state === 'rest' && t >= j.at) fetchFor(j);
-    while (holding < places() && running < MOST) {
-      let best = null, b = Infinity; for (const j of jobs.values()) if (j.state === 'ready') { const o = j.order ? j.order() : 0; if (o !== null && o < b) { b = o; best = j; } }
+    soon = 0; if (lost || line.paused || document.hidden || (G.mode === 'boot' && G.sys.player)) return; const t = now();
+    // A title can create all four heroes before the first visible selection.
+    // Rank jobs before fetching. A previous selection still downloading must
+    // not hold the only slot when the player picks somebody else.
+    const picking = G.mode === 'title' && !document.body.classList.contains('op-on');
+    const rank = j => {
+      if (picking && !j.key?.playable && !j.key?.peerRequested && !j.key?.titleSelected) return null;
+      return j.order ? j.order() : 0;
+    };
+    let slots = 1, ready = 0, next = null, bestRank = Infinity;
+    for (const j of jobs.values()) {
+      if (j.state === 'rest' && t >= j.at) j.state = 'pending';
+      if (j.state === 'work' || j.state === 'rest') continue;
+      const value = rank(j);
+      if (value === null) continue;
+      if (j.state === 'files') slots--;
+      else if (j.state === 'ready') ready++;
+      else if (j.state === 'pending' && value < bestRank) { next = j; bestRank = value; }
+    }
+    if (slots > 0 && ready < 2 && next) fetchFor(next);
+    while (holding < places() && running < (compactGraphics ? 1 : MOST)) {
+      let best = null, b = Infinity; for (const j of jobs.values()) if (j.state === 'ready') { const o = rank(j); if (o !== null && o < b) { b = o; best = j; } }
       if (!best) return; run(best);
     }
   }, 0);

@@ -29,7 +29,7 @@ export const HIGH_FOLK = [
     story: [
       ['My daughter. Imma. She lives with her mother by the coast, where the air is good for her chest.', 'Mine is the only trade I know, and it is the worst thing in the world for her to breathe.'],
       ['So once a week I climb up to where the wind is clean, and I open an envelope, and I close it again.', 'She wrote that she opens them in bed at night. She says it smells of high places.'],
-      ['Liz let me see the lighthouse lens. The big one has a crack. If I can make a new one, it is a coast job. Good air. The same town.', 'I made this on the first try that did not burst. You were lucky for me. Keep it.'],
+      ['Izzy let me see the lighthouse lens. The big one has a crack. If I can make a new one, it is a coast job. Good air. The same town.', 'I made this on the first try that did not burst. You were lucky for me. Keep it.'],
     ],
     gift: ['phial_of_dawn', 1],
     chats: [
@@ -139,7 +139,7 @@ export const HIGH_FOLK = [
     evening: 'At dusk the whole valley rings, if you let it. One dwamp after another. I think they are dwamps.',
     weather: { snow: 'Snow is the best thing that ever happened to sound.', storm: 'Thunder is a bell with no maker. It makes me jealous.', clear: 'On a day like this I can hear the mill.', mist: 'Everything is close today. Even what is not.' },
     barks: ['Flat. By a hair.', 'Mmmmm. No.', 'Sh.', '... and there it goes.'],
-    doing: { work: ['A little off the lip. A breath. No more.'], watch: ['Listen to that. Somebody is laughing in Dwampville.'], eat: ['I chew quietly.'] },
+    doing: { work: ['A little off the lip. A breath. No more.'], watch: ['Listen to that. Somebody is laughing in Dwamptopia.'], eat: ['I chew quietly.'] },
     gear: { any: 'Strike it once, not hard. ... Ah. A cracked D. But honest.', fine: 'Oh. That one was made by someone who sang while they worked.', focus: 'It hums, even when you do not. Did you know that?' },
     hears: ['peak', 'highlands'],
     gossip: ['There is a bell walking about on this island. I do not say that as a figure of speech. It is badly out of tune, and it is angry.', 'The five pillars by the shrine are a scale with one note missing. I believe you are meant to be the missing one.', 'I heard a crack from the Hollow Crown last night. Like ice. But it is not cold there.'],

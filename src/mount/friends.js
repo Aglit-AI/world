@@ -44,7 +44,7 @@ function beside(c, dt) {
 function under(c) {
   const f = c.f, p = f.pos;
   c.x = p.x; c.z = p.z; c.yaw = f.yaw; c.speed = f.speed; c.vx = c.vz = 0;
-  c.st.swim = f.state === 'swim'; c.st.air = f.state === 'air'; c.st.vy = f.vy;
+  c.st.swim = f.state === 'swim'; c.st.air = f.state === 'air' || f.state === 'glide'; c.st.vy = f.vy;
   c.y = c.st.swim ? -1.05 * c.m.look.size + Math.sin(G.time.now * 2.1 + f.slot) * 0.03 : p.y;
   f.rideH = c.y + c.m.seatY - p.y;
 }
@@ -58,21 +58,23 @@ export function update(dt) {
   for (const f of net.heroes.all()) {
     const rd = f.rd; let c = herd.get(f.slot);
     const want = !!(rd && rd.r) && f.visible && f.dist < HIDE && !f.dead;
-    if (!want && c && (!rd?.r || f.dist > HIDE + 25)) { drop(f.slot); continue; }
-    if (!want) { f.rideH = null; if (c && c.m) c.m.root.visible = false; if (c) c.x = NaN; continue; }
+    if (!want && c && (!rd?.r || f.cold || f.dist > HIDE + 25)) { drop(f.slot); continue; }
+    if (!want) { f.rideH = null; if (c && c.m) { c.m.rider?.(null); c.m.root.visible = false; } if (c) c.x = NaN; continue; }
     if (!c) herd.set(f.slot, c = { f, m: null, src: null, x: NaN, y: 0, z: NaN, yaw: f.yaw, vx: 0, vz: 0, speed: 0, stepT: 0, stillT: 0, cast: true, r: 0, st: { speed: 0, air: false, vy: 0, swim: false, still: true, fight: false } });
     dress(c, rd.k);
+    c.m.rider?.(rd.r === 1 ? f.shown : null);
     if (rd.r === 1) under(c); else { f.rideH = null; beside(c, dt); }
-    if (rd.r === 1 && c.r !== 1 && f.dist < 40 && !(G.settings && G.settings.voices === false)) sfx.trill(c.x, c.z, { pitch: 1.05 / c.m.look.size });
+    if (rd.r === 1 && c.r !== 1 && c.m.look.form!=='winged_buffalo' && c.m.look.form!=='bike' && f.dist < 40 && !(G.settings && G.settings.voices === false)) sfx.trill(c.x, c.z, { pitch: 1.05 / c.m.look.size });
     c.r = rd.r;
     c.stillT = c.speed < 0.3 ? c.stillT + dt : 0;
     c.st.riding = rd.r === 1; c.st.speed = c.speed; c.st.still = c.stillT > 1;
     c.m.root.position.set(c.x, c.y, c.z); c.m.root.rotation.y = c.yaw; c.m.root.visible = true;
     const lvl = f.dist < 24 ? 0 : f.dist < 45 ? 1 : 2, cast = f.dist < SHADOW;
+    c.m.ground?.(heightAt);
     c.m.setDetail(lvl);
     if (cast !== c.cast) { c.cast = cast; c.m.root.traverse((o) => { if (o.isMesh && !o.userData.isOutline) o.castShadow = cast; }); }
     if (lvl < 2 || odd) c.m.tick(lvl < 2 ? dt : dt * 2, c.st);
-    if (c.speed > 0.6 && !c.st.air && !c.st.swim && f.dist < 30) {
+    if (c.m.look.form !== 'bike' && c.speed > 0.6 && !c.st.air && !c.st.swim && f.dist < 30) {
       c.stepT -= dt * (c.speed > 7 ? 3.4 : 1.6 + c.speed * 0.45);
       if (c.stepT <= 0) { c.stepT = 1; sfx.step(c.x, c.z, { hard: c.speed > 7 ? 0.6 : 0.2, vol: 0.2 }); }
     }

@@ -7,7 +7,7 @@
 import { cleanLook } from './look.js';
 import { titles } from '../title-data.js';
 import { SHAPE_IDS } from '../shapes/ids.js';
-const forms = new Set([...SHAPE_IDS, 'tock', 'sorrel', 'maren', 'niv']);
+const forms = new Set([...SHAPE_IDS, 'tock', 'sorrel', 'maren', 'niv', 'winged_buffalo', 'bike']);
 export function mountLook(raw, form = raw?.form) {
   const k = cleanLook(raw);
   if (titles.has(raw?.rank)) k.rank = raw.rank;

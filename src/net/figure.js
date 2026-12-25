@@ -5,21 +5,65 @@
 // =============================================================================
 import { HEROES } from '../data.js';
 import { buildHumanoid, loadHero, dressHero } from '../player.js';
-import { whenSkinned, wear, bodyOf } from '../anime/vrmhero.js';
+import { exception } from '../analytics/stability.js';
+import { whenSkinned, wear, takeOff, bodyOf } from '../anime/vrmhero.js';
 import { copySkin } from '../anime/line/copy.js';
 import { drop } from '../anime/line/line.js';
 import { giveStand, releaseStand } from '../anime/line/stand.js';
 
 const warned = {};
+// One waiter per hero, even if the download never finishes. A departed
+// player must not stay reachable through that promise. Spread copies over
+// frames when a crowd is waiting on the same file.
+const waiting = new Map(), ready = new Map();
+let copying = false;
+function schedule() {
+  if (copying || !ready.size) return;
+  copying = true;
+  requestAnimationFrame(() => {
+    copying = false;
+    const h = ready.keys().next().value;
+    if (!h) return;
+    const upgrade = ready.get(h);
+    ready.delete(h);
+    try { upgrade(); }
+    catch (err) { exception(err, 'peer'); console.warn('[net] Player appearance unavailable', err); }
+    schedule();
+  });
+}
+function requestCopy(heroId, h, upgrade) {
+  const source = loadHero(heroId);
+  let jobs = waiting.get(heroId);
+  if (!jobs) {
+    jobs = new Map();
+    waiting.set(heroId, jobs);
+    whenSkinned(heroId).then((skin) => {
+      waiting.delete(heroId);
+      source.peerRequested = false;
+      for (const [target, apply] of jobs) ready.set(target, () => apply(skin));
+      jobs.clear();
+      schedule();
+    });
+  }
+  source.peerRequested = true;
+  jobs.set(h, upgrade);
+  h.cancelCopy = () => {
+    if (jobs.delete(h) && !jobs.size) source.peerRequested = false;
+    ready.delete(h);
+  };
+}
 /** A figure of `heroId` for another player: usable at once (the simple built figure), the real body follows when it has loaded. */
 export function makeFigure(heroId, onReady) {
   const def = HEROES[heroId], h = buildHumanoid(def.model);
   h.gone = false;
   giveStand(h, bodyOf(heroId));                                  // until the hero's own body has loaded
-  loadHero(heroId);
-  whenSkinned(heroId).then((src) => {
+  requestCopy(heroId, h, (src) => {
+    h.cancelCopy = null;
     if (h.gone) return;
-    try { const sk = copySkin(src, h); wear(h, sk); } catch (err) {
+    let sk;
+    try { sk = copySkin(src, h); wear(h, sk); } catch (err) {
+      if (sk && h.skin === sk) takeOff(h, sk);
+      else sk?.dispose?.();
       if (!warned[heroId]) { warned[heroId] = true; console.warn('[net] ' + heroId + ' is loaded again instead of copied:', err); }
       dressHero(heroId, h);
     }
@@ -29,7 +73,9 @@ export function makeFigure(heroId, onReady) {
 }
 /** Let go of a figure. Only what belongs to the copy is freed; shared geometry and materials stay with the game. */
 export function dropFigure(h) {
-  h.gone = true; drop(h); releaseStand(h); h.releaseAppearance?.();
+  if (h.gone) return;
+  h.gone = true; h.cancelCopy?.(); h.cancelCopy = null;
+  drop(h); releaseStand(h); h.releaseAppearance?.();
   if (h.root.parent) h.root.parent.remove(h.root);
   if (h.skin && h.skin.dispose) h.skin.dispose();
 }

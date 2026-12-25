@@ -1,12 +1,14 @@
 // =============================================================================
-// Aglitica: earth/quillrise/places.js — the Leafstack, the Listening Bowl, Thunderdish, the Far Window and the Long Landing. Each builder gets
+// Aglitica: earth/quillrise/places.js — the Leafstack, the Listening Bowl, California Memorial Stadium, the Far Window and the Long Landing. Each builder gets
 // the group of its place (x = u and z = v from the middle of the place, y from its level ground) and the solids that stand there (blocks.js).
 // =============================================================================
+import { doeWindows } from './berkeley.js';
 import { kit, rnd, TAU } from './parts.js';
 const PI = Math.PI;
 
-/** The Leafstack: pillars like piles of books, tall lit windows, and the tree that took over the upper reading room. */
+/** Doe Library: pillars like piles of books, tall lit windows, and the tree that took over the upper reading room. */
 export function library(g) {
+  doeWindows(g);
   const { box, rod, bough, ring, leaves, lamp, post, petal, ivy } = kit(g);
   box('stone', 46, 16, 17, 0, 5, -20); box('trim', 46.8, 0.5, 17.8, 0, 13.0, -20); box('old', 46.4, 1.4, 17.4, 0, 0.4, -20); box('stone', 30, 5, 12, 0, 15.5, -21); box('trim', 30.8, 0.5, 12.8, 0, 18.0, -21);
   box('stone', 11, 11, 22, -29, 2.5, -16); box('trim', 11.7, 0.5, 22.7, -29, 8.1, -16); box('old', 11, 8.5, 14, 29, 1.25, -20);
@@ -27,7 +29,7 @@ export function library(g) {
   for (const s of [-1, 1]) { post(s * 14.4, -2, -s * 0.8); post(s * 14.4, 10, -s * 1.2); for (let i = 0; i < 4; i++) { leaves(s * (17 + i * 2.2), 0.3, -8.4 - rnd(i) * 2, 1.2, 0.9, i % 2 ? 'bloom' : 'leaf'); } }
 }
 
-/** The Listening Bowl: seats of stone and boards up the hillside, and a fan of copper leaves that throws every word at them. */
+/** Greek Theatre: seats of stone and boards up the hillside, and a fan of copper leaves that throws every word at them. */
 export function theatre(g, list) {
   const { box, rod, bough, leaves, lamp, petal } = kit(g), put = (k, w, h, d, q, x, y) => box(k, w, h, d, q.x - g.position.x + q.c * x, y, q.z - g.position.z - q.s * x, Math.atan2(q.s, q.c), 0, 0, k !== 'trim');
   list.filter((q) => q.hx < 0.7 && q.hz > 1 && q.hz < 7).forEach((q, i) => { const top = q.top - g.position.y, base = q.base - g.position.y, r = rnd(i); put(r > 0.55 ? 'old' : 'stone', q.hx * 2, top - base - 0.1, q.hz * 2, q, 0, (top + base) / 2 - 0.05); if (r > 0.12) put(r > 0.7 ? 'wood' : r > 0.4 ? 'pale' : 'trim', q.hx * 2 + 0.16, 0.12, q.hz * 2 - 0.12, q, 0, top - 0.06); else leaves(q.x - g.position.x, top, q.z - g.position.z, 0.95, 0.35, r > 0.06 ? 'leaf2' : 'bloom'); if (i % 12 === 0 || i % 12 === 5 || i % 12 === 11) if (Math.floor(i / 12) % 2 === 0) { rod('wood', 0.07, 0.1, 2, q.x - g.position.x, top + 1, q.z - g.position.z, 6); lamp(q.x - g.position.x, top + 2.3, q.z - g.position.z, 0.6); } });
@@ -37,7 +39,7 @@ export function theatre(g, list) {
   for (const s of [-1, 1]) { leaves(-21, 0.6, s * 12.6, 1.8, 1.4); leaves(-18.6, 0.4, s * 13.4, 1.1, 0.8, 'bloom'); }
 }
 
-/** Thunderdish: a ring of arches, patched where it fell, with bent masts that hold lamps over the seats and a drum of brass in the middle. */
+/** California Memorial Stadium: a ring of arches, patched where it fell, with bent masts that hold lamps over the seats and a drum of brass in the middle. */
 export function stadium(g, list) {
   const { box, rod, turned, bough, ring, leaves, lamp } = kit(g), G = g.position;
   let i = 0; for (const q of list) if (Math.abs(q.hx - 1.2) < 0.01) {
@@ -50,7 +52,7 @@ export function stadium(g, list) {
   turned('brass', [[5, -0.4], [5.1, 0.2], [4.8, 0.4], [4.5, 0.32], [0, 0.4]], 26, 0, 0, 0); ring('wood', 5.05, 0.16, 0, 0.28, 0, 0, PI / 2); ring('trim', 2.2, 0.06, 0, 0.4, 0, 0, PI / 2);
 }
 
-/** The Far Window: a round floor out on the brow, and an empty frame that holds the whole slope and the water. */
+/** Charter Hill: a round floor out on the brow, and an empty frame that holds the whole slope and the water. */
 export function lookout(g) {
   const { box, rod, turned, bough, ring, leaves, lamp, post, petal } = kit(g), X = -14;
   rod('old', 7.5, 8.3, 7, X, -2.4, 0, 28); rod('trim', 7.62, 7.62, 0.16, X, 1.12, 0, 28); for (let r = 0; r < 3; r++) { const R = 1.4 + r * 2.3, n = Math.round(R * 3); for (let i = 0; i < n; i++) { const a = (i + r * 0.5) / n * TAU; box(rnd(r * 9 + i) > 0.7 ? 'trim' : 'slab', R / n * TAU * 0.93, 0.05, 2.14, X + Math.sin(a) * R, 1.2, Math.cos(a) * R, a, 0, 0, false); } }
@@ -63,7 +65,7 @@ export function lookout(g) {
   turned('wood', [[0.5, 0], [0.42, 0.2], [0.12, 0.4], [0.1, 1.2]], 8, X - 3.9, 1.2, -3.4); const t = rod('brass', 0.12, 0.2, 1.7, X - 4.1, 2.6, -3.4, 10, 0, 1.45); t.rotation.z = 1.45;
 }
 
-/** The Long Landing: two old piers with a string of cloth between them, and what the ferries left behind. */
+/** West Landing: two old piers with a string of cloth between them, and what the ferries left behind. */
 export function landing(g) {
   const { box, rod, bough, ring, leaves, lamp, post } = kit(g);
   for (const s of [-1, 1]) { box('old', 2, 8, 2, 10, 1, s * 7); box('trim', 2.6, 0.36, 2.6, 10, 5.1, s * 7); bough('bark', [[10, 5, s * 7, 0.3], [10, 6.6, s * 7.2, 0.2], [10, 7.6, s * 6.4, 0.12]], 6); lamp(10, 6.5, s * 6.3, 1.0); ring('brass', 0.5, 0.07, 8.9, 3.4, s * 7, PI / 2); leaves(10.6, 0.3, s * 8.4, 1.1, 0.8, 'bloom'); leaves(9.2, 5.4, s * 7.4, 0.9, 0.6); post(-4, s * 6, -s * 1.57); }

@@ -6,10 +6,15 @@ import { KIND } from '../shapes/kinds.js';
 import { makeAvatar } from '../shapes/avatar.js';
 import { makeFigure, dropFigure } from '../net/figure.js';
 import { buildCatHorse } from './model.js';
+import { BASE, makeBike } from '../riders/bike.js';
+import { seatFor, sitOn } from '../riders/pose.js';
+import { buildBuffalo } from './buffalo.js';
 
 export function buildMount(look) {
   const id = look.form;
+  if (id === 'bike') return bicycle(look);
   if (!id) return buildCatHorse(look);
+  if (id === 'winged_buffalo') return buildBuffalo(look);
   const root = new THREE.Group(), kind = KIND[id], def = kind || HEROES[id];
   const avatar = kind && makeAvatar({ s: id }, root);
   const hero = !kind && makeFigure(id);
@@ -37,5 +42,64 @@ export function buildMount(look) {
       }
     },
     dispose() { root.removeFromParent(); if (avatar) avatar.dispose(); else dropFigure(hero); },
+  };
+}
+
+function bicycle(look) {
+  const root = new THREE.Group();
+  let bike = makeBike(), body = null, pose = null, foot = 0;
+  root.add(bike.root);
+  // The pose works in hero space. Transform its targets with the frame on slopes.
+  const targets = {
+    at: Object.fromEntries(Object.keys(bike.at).map(key => [key, new THREE.Vector3()])),
+    get phase() { return bike.phase; },
+    pedal(side, out) { return bike.pedal(side, out).applyMatrix4(bike.root.matrix); },
+  };
+  function align(pitch, lift) {
+    bike.root.rotation.x = pitch;
+    bike.root.position.y = lift;
+    bike.root.updateMatrix();
+    for (const key in targets.at) {
+      const v = targets.at[key].copy(bike.at[key]);
+      if (key === 'inL' || key === 'inR') v.applyQuaternion(bike.root.quaternion);
+      else v.applyMatrix4(bike.root.matrix);
+    }
+  }
+  align(0, 0);
+  function rider(h) {
+    const next = h?.skin?.rest ? h : null;
+    if (next === body) return;
+    pose?.off();
+    pose = null;
+    body = next;
+    if (!body) return;
+    const seat = Math.max(0.62, Math.min(1.2, seatFor(body)));
+    if (Math.abs(seat - bike.at.seat.y) > 0.01) {
+      bike.dispose();
+      bike = makeBike({ seat });
+      root.add(bike.root);
+    }
+    align(0, 0);
+    pose = sitOn(body, targets);
+  }
+  return {
+    root, rider, look: { ...look, name: 'Bicycle', size: 1 },
+    get seatY() { return bike.at.seat.y; },
+    setDetail() {},
+    ground(support) {
+      const { x, y, z } = root.position, yaw = root.rotation.y;
+      const dx = Math.sin(yaw) * BASE / 2, dz = Math.cos(yaw) * BASE / 2;
+      const front = support(x + dx, z + dz, y), rear = support(x - dx, z - dz, y);
+      // Ignore cliffs and nearby ledges outside the wheelbase.
+      if (Math.max(Math.abs(front - y), Math.abs(rear - y)) > 0.48) return align(0, 0);
+      align(Math.atan2(rear - front, BASE), (front + rear) / 2 - y);
+    },
+    tick(dt, st) {
+      const moving = st.speed > 0.1;
+      foot += ((moving ? 0 : 1) - foot) * Math.min(1, dt * 8);
+      pose?.set({ foot, effort: Math.min(1, st.speed / 10) });
+      bike.tick(dt, { go: st.speed * dt, stand: !moving && !st.riding ? 1 : 0 });
+    },
+    dispose() { rider(null); bike.dispose(); root.removeFromParent(); },
   };
 }

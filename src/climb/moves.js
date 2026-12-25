@@ -40,22 +40,38 @@ export function createMover(S, ground, say = () => {}) {
   function start(dt, i, b) {
     if (i.wm < 0.4) { push = 0; return; }
     const onFeet = i.base === 'ground' || i.base === 'dash', pace = Math.hypot(i.vx, i.vz), u = [i.wx, i.wz];
-    if (!onFeet && i.base !== 'air') return;
-    const v = survey(S, b.x, b.z, b.y, u[0], u[1], onFeet ? 0.5 + Math.min(pace, 10) * 0.1 : 0.66, onFeet ? CLIMB.step : CLIMB.air, ground);
-    if (!v || v.into < 0.5) { push = 0; return; }
-    if (v.d < 0.62) push += dt;
+    const flying = i.base === 'glide';
+    if (!onFeet && i.base !== 'air' && !flying) return;
+    const reach = Math.max(onFeet ? 0.5 + Math.min(pace, 10) * 0.1 : 0.66, i.walkUp ? (i.walkUp + .24) * 1.65 : .28);
+    const v = survey(S, b.x, b.z, b.y, u[0], u[1], reach, onFeet ? CLIMB.step : CLIMB.air, ground);
+    if (!v || v.into < (i.walkUp ? .37 : .5)) { push = 0; return; }
+    if (i.walkUp ? v.d*v.into < i.walkUp+.2 : v.d < .62) push += dt;
+    else push = 0;
+    // Streamed shells can expose their roof solid directly at a facade.
+    // Include static props in Real World, but leave moving actors alone.
+    const auto = AUTO[v.kind] || (i.walkUp && v.kind === 'thing' && Number.isFinite(v.q.lo) && Number.isFinite(v.q.top));
+    if (onFeet && i.walkUp && i.hands && i.breath > 0 && !i.drop &&
+        push >= .22 && auto && Number.isFinite(v.top) && v.top - b.y > CLIMB.vault) {
+      m = { k: 'wall', approach: true, limit: Infinity, t: 0, ux: -v.nx, uz: -v.nz, leap: 0, lx: 0, lz: 1 };
+      push = 0;
+      return;
+    }
     if (onFeet) {
-      const rise = v.top - b.y; if (!AUTO[v.kind] || !v.lip || rise > CLIMB.vault || !i.hands || (pace < 3.2 && push < 0.3)) return;
+      const rise = v.top - b.y; if (!auto || !v.lip || rise > CLIMB.vault || !i.hands || (pace < 3.2 && push < 0.3)) return;
       if (v.deep <= CLIMB.thin && clearOver(v)) over(b, v, u, clamp(pace, 4.2, 9)); else if (v.land) onto(b, v, u, 0.34, Math.min(pace, 5)); return;
     }
-    if (!i.hands || i.vy > 5 || i.vy < -17 || v.kind === 'plant' || v.kind === 'folk' || i.t < 0.08) return;
+    if (!i.hands || (!flying && (i.vy > 5 || i.vy < -17 || i.t < 0.08))) return;
+    if (flying && (!auto && v.kind !== 'plant' || i.drop || i.breath <= 0)) return;
     const rise = v.lip ? v.lip.y - b.y : Infinity;
     if (v.land && rise <= CLIMB.mantle) { onto(b, v, u, 0.3, Math.min(pace, v.deep < 0.7 ? 2 : 4)); return; }     // a jump lands on top, only a run goes over
     if (i.breath <= 0) return;
     if (v.land && rise <= CLIMB.reach) { hang(b, v); return; }
-    if (v.kind === 'smooth') { say('Too smooth to climb.'); return; }
-    if (!v.lip || i.vy < -12) return;
-    m = { k: 'wall', t: 0, ux: -v.nx, uz: -v.nz, leap: 0, lx: 0, lz: 1 };
+    // Legacy trunks have infinite collision columns. Allow a grip up to
+    // branch height but never mantle onto an imaginary flat canopy.
+    const trunk = v.kind === 'plant' && v.top === Infinity;
+    const faceGrab = (flying || (i.walkUp && auto && !i.drop)) && Number.isFinite(v.top) && v.top - b.y > CLIMB.air;
+    if ((!v.lip && !trunk && !faceGrab) || (!flying && i.vy < -12)) return;
+    m = { k: 'wall', limit: trunk ? ground(v.q.x, v.q.z) + Math.min(8, v.q.r * 12 || 4) : Infinity, t: 0, ux: -v.nx, uz: -v.nz, leap: 0, lx: 0, lz: 1 };
   }
   function hang(b, v) { m = { k: 'hang', t: 0, ux: -v.nx, uz: -v.nz, x: v.lip.x + v.nx * CLIMB.body, z: v.lip.z + v.nz * CLIMB.body, y: Math.max(v.lip.y - CLIMB.hang, ground(b.x, b.z) + 0.02), v }; }
 
@@ -86,13 +102,19 @@ export function createMover(S, ground, say = () => {}) {
     }
     // ---- on a wall
     let mx = i.mx, mz = i.mz, sp = CLIMB.speed, cost = 0;
+    if (m.approach) {
+      const into = i.wx*m.ux+i.wz*m.uz;
+      if (i.wm < .3 || into < .35 || mz > .65) m.approach = false;
+      else { mx = 0; mz = i.wm; }
+    }
     if (i.jump && m.leap <= 0) {
-      if (mz < -0.3) { wait = 0.45; const r = end('air', -m.ux * 5.5, 7.5, -m.uz * 5.5); r.jumped = true; r.cost = CLIMB.leapCost / 2; return r; }
+      if (mz < -0.3 || b.y >= m.limit - 0.05) { wait = 0.45; const r = end('air', -m.ux * 5.5, 7.5, -m.uz * 5.5); r.jumped = true; r.cost = CLIMB.leapCost / 2; return r; }
       m.leap = CLIMB.leapTime; cost = CLIMB.leapCost; const l = Math.hypot(mx, mz); m.lx = l > 0.3 ? mx / l : 0; m.lz = l > 0.3 ? mz / l : 1;
     }
     if (m.leap > 0) { m.leap -= dt; mx = m.lx; mz = m.lz; sp = CLIMB.leap / CLIMB.leapTime; } else cost += CLIMB.cost * dt * Math.min(1, Math.hypot(mx, mz));
     let hold = false, low = false;                     // low: the eaves are just overhead
     let ny = b.y + mz * sp * dt; const x0 = b.x, y0 = b.y, z0 = b.z, sx = -m.uz * mx * sp * dt, sz = m.ux * mx * sp * dt, g = ground(b.x, b.z);
+    if (ny > m.limit) { ny = Math.max(b.y, m.limit); say('Jump to leap from the branches.'); }
     if (mz > 0) { const c = S.ceiling(b.x, b.z, b.y); if (ny > c - 1.7) { ny = Math.max(b.y, c - 1.7); low = true; } }
     for (const [ax, az] of [[sx, sz], [0, 0]]) { const tx = x0 + ax + m.ux * 0.14, tz = z0 + az + m.uz * 0.14; S.resolve(tx, tz, 0.38, ny + 0.1, _o); const l = Math.hypot(_o.x - tx, _o.z - tz); if (_o.hit && l > 1e-3 && l < 0.6) { b.x = _o.x; b.z = _o.z; const k = 1 - Math.exp(-14 * dt); m.ux = lerp(m.ux, -(_o.x - tx) / l, k); m.uz = lerp(m.uz, -(_o.z - tz) / l, k); const n = Math.hypot(m.ux, m.uz) || 1; m.ux /= n; m.uz /= n; hold = true; break; } }
     if (!hold && !(m.gap > 0.6)) { const q = Math.min(2.5 * dt, 0.2); m.gap = (m.gap || 0) + q; b.x += m.ux * q; b.z += m.uz * q; hold = true; ny = b.y; } else if (hold) m.gap = 0;      // caught from a little way off: in to the wall first

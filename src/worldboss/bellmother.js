@@ -1,20 +1,11 @@
-// Die Glockenmutter, the Bell Mother: the last great foe, on the Hollow Crown. A tall being of blown glass, porcelain and
-// gold: her gown is one great bell, a cracked bell is her heart, and a ring of small bells hangs around her head. She rings for
-// a village everyone else forgot. She is not evil: the fight is helping her finish her song, and it ends with her falling
-// silent and ringing once, never with a death. Anybody who reaches the Crown can start her, at any hour, by ringing the glass
-// bell before her or by striking her. Noctyra's story fight uses the same floor. While Noctyra sleeps there, ringing the bell calls
-// the Bell Mother and Noctyra waits; walking on past the bell starts Noctyra, and then the bell is silent (see taken()).
-//
-// The fight follows the music. 66 beats a minute in three: every blow lands on beat one, and the bar before it a
-// bell tone says which blow is coming (low: root sweep, middle: veil slam, high: falling hand-bells, chord: the
-// ring of her heart). Several bells mean several blows, in the same rhythm. A parry in time rings a bell back at her. Three phases
-// change with the song: Waking, Storm, Lament. In the lament silence closes in around the floor, and she gathers everything for one last
-// toll that must be parried or broken off (drama.js); whoever stops it finds her heart open. motion.js carries her weight.
+// Mother Hen and her choir at the Hollow Crown. Keep the original save, network
+// and audio keys. The first hen wakes the flock before Noctyra starts her fight.
 //  Until the real song exists every bell is made in code; the cue names below are agreed with the Music chat
 // and sent as 'music:cue' events { id, bar, beat, boss } so the song can follow her (or she it, later).
 import * as THREE from 'three';
 import { G, on, emit, heightAt, enemyStats } from '../core.js';
 import { burst, anySeed } from '../loot/table.js';
+import { weaponTypeOf } from '../arms.js';
 import { ITEMS } from '../data.js';
 import { spawn, kill } from '../fx.js';
 import { toonMat, glowMat, addOutline } from '../toon.js';
@@ -25,7 +16,7 @@ import * as drama from './drama.js';
 import { mover, spring, wrap, clamp01, smooth } from './motion.js';
 import { FOES } from './foes.js';
 import { share, guardHp, inReach, bossBar, POKE } from './share.js';
-import { build as buildBody, bellGeo } from './bellbody.js';
+import { build as buildBody, henGeo } from './bellbody.js';
 import * as epic from '../epic/index.js';
 
 /** The middle of the Hollow Crown. BELL and the map mark lie outside Noctyra's arena (24 m around 30, -34), so arriving never starts Noctyra. She stands at HOME; the bell that starts her stands at BELL; the fight is around FIGHT. */
@@ -33,15 +24,15 @@ const HOME = FOES.bellmother.home, BELL = { x: 30, z: -6 }, FIGHT = { x: 30, z: 
 const REST_MS = FOES.bellmother.back * 1000;
 
 const DEF = {
-  id: 'bellmother', name: 'The Bell Mother', title: 'Keeper of the Last Bells', tag: 'boss', ai: 'external', external: true, element: 'none',
+  id: 'bellmother', name: 'Mother Hen', title: 'Conductor of the Roost', tag: 'boss', ai: 'external', external: true, element: 'none',
   level: FOES.bellmother.level, hp: FOES.bellmother.hp, atk: 108, def: 70, poise: 1500, radius: 4.2, height: 15, xp: 0, glint: [300, 420], resist: {},
   shield: null, attacks: [], drops: [],
 };
 const MATS = {
-  bronze: { id: 'bellmother_bronze', name: 'Drowned Bell-bronze', rarity: 4, n: 3, icon: 'ore', trait: 'toll',
-    desc: 'Old green bronze from bells that once hung over a forgotten village. It suits any weapon and lends it Toll: a heavy blow rings out and staggers foes beside the one struck.' },
-  clapper: { id: 'bellmother_clapper', name: 'Mended Clapper', rarity: 5, n: 1, icon: 'core', trait: 'toll',
-    desc: 'The clapper of her cracked heart-bell, given when the crack rang clear or her bells were answered in time. A weapon forged with it rings a bell of its own on a perfect parry.' },
+  bronze: { id: 'bellmother_bronze', name: 'Bronze Feather', rarity: 4, n: 3, icon: 'ore', trait: 'toll',
+    desc: 'A feather from Mother Hen’s mantle. It lends any weapon Toll, a heavy blow that staggers nearby foes.' },
+  clapper: { id: 'bellmother_clapper', name: 'Heart Egg', rarity: 5, n: 1, icon: 'core', trait: 'toll',
+    desc: 'A warm egg from the Hollow Crown. A weapon forged with it sings on a perfect parry.' },
 };
 
 // ---- the song clock (agreed with Music) --------------------------------------------------------------------------
@@ -77,7 +68,7 @@ const ground = (x, z) => Math.max(heightAt(x, z), 0);
 
 function save() { const w = G.world; if (!w.worldboss) w.worldboss = {}; if (!w.worldboss[DEF.id]) w.worldboss[DEF.id] = { kills: 0, day: 0 }; return w.worldboss[DEF.id]; }
 function gone() { if (S.live) return S.gone; const s = save(), d = Date.now() - (s.at || 0); return s.kills > 0 && d >= 0 && d < REST_MS; }
-/** Noctyra waits here in the story: while she does, the Bell Mother stays away. While the Bell Mother fights, enemies.js and the server hold Noctyra back. */
+/** Noctyra waits here in the story: while she does, Mother Hen stays away. While Mother Hen fights, enemies.js and the server hold Noctyra back. */
 const falling = () => G.enemies.some((q) => q.defId === 'noctyra' && q._dying && !q.removed);
 let quiet = 0;                                             // seconds left of the hush after Noctyra's fall
 const taken = () => quiet > 0 || falling() || G.enemies.some((q) => q.defId === 'noctyra' && q.alive && !q.removed);
@@ -97,6 +88,10 @@ function findHome() { home = { ...HOME }; fight = { ...FIGHT }; B.yaw = 0; }
 
 // ---- together (share.js; the server's half is referee.js) ----------------------------------------------------------
 // The lead's game picks the blows. The others hear each one the bar before it lands, start her song on that bar and play the blow.
+// A swarm is a bells phrase with doubled side and one extra elapsed-time word.
+// All clients derive the same circles without transmitting 120 pairs of coordinates.
+const FLOCK = [3, 5, 7, 9, 11, 13], DOWN = 4;
+const signature = move => { if (near(60)) emit('boss:signature', { name: 'Mother Hen', move }); };
 const PH = ['under', 'risen', 'roar', 'fight', 'stagger', 'home'], MV = Object.keys(MOVES);
 let farWord = null;
 const S = share(DEF.id, {
@@ -105,6 +100,7 @@ const S = share(DEF.id, {
   poke(c, v) {
     if (c === POKE.WAKE && S.lead && !fighting()) { ring(); return; }
     if (!e || !S.lead) return;
+    if (c === DOWN && B.pending?.flock && v === B.seq % 1000) { land(true); return; }
     if (c === POKE.WAKE) wake(); else if (c === POKE.STAGGER) e.staggerT = Math.max(e.staggerT, 1);
     else if (c === POKE.PARRY) {
       drama.last.turned(e);                                // word travels: a friend's parry may come just after the toll has landed here
@@ -112,14 +108,20 @@ const S = share(DEF.id, {
       else if (B.pending || B.activeT > 0) { answered(); bell(587.3, 0.4, 3, true); }
     }
   },
-  take() { B.seq = Math.max(B.seq, B.seenSeq); B.bar0 = null; B.nextBar = B.bar + 1; B.pending = null; e && drama.last.end(e); B.roarUntil = Math.min(B.roarUntil, B.bar + 2); B.stagUntil = Math.min(B.stagUntil, B.bar + 2); },
+  take() { if (B.pending?.flock) { unmark(); rig.hush(); } B.flightAt = B.bar + 7; B.seq = Math.max(B.seq, B.seenSeq); B.bar0 = null; B.nextBar = B.bar + 1; B.pending = null; e && drama.last.end(e); B.roarUntil = Math.min(B.roarUntil, B.bar + 2); B.stagUntil = Math.min(B.stagUntil, B.bar + 2); },
   fall(n) { B.helpers = n - 1; beginSilence(true); },
   fell() { beginSilence(false); },
 });
 function tellAll() {
   const ph = PH.indexOf(B.phase); if (ph < 0) return;
   const a = [home.x, home.z, B.yaw, ph, B.seq, B.stage, B.pending ? MV.indexOf(B.pending.name) : -1, B.broke ? 1 : 0, e ? drama.last.from(e) : 0, B.pending ? B.pending.side : 0];
-  if (B.pending) for (const q of B.pending.spots) a.push(q.x, q.z);
+  if (B.pending?.flock) {
+    a[9] *= 2;
+    // Keep a valid three-impact rain pattern for a teammate on an older build.
+    for (const w of B.pending.waves.slice(0,3)) a.push(w[7].x,w[7].z);
+    a.push(B.pending.t);
+  }
+  else if (B.pending) for (const q of B.pending.spots) a.push(q.x, q.z);
   const sig = B.phase + B.seq + B.stage + B.broke + !!B.pending, soon = sig !== B.told; B.told = sig;
   S.tell(a, soon);
 }
@@ -130,13 +132,18 @@ function follow() {
   if (broke && !B.broke) breakHeart();
   if (stage > B.stage && phase === 'roar') { B.stage = stage; stageFx(); return; }
   B.stage = stage || 1;
+  if (B.pending?.flock && mv < 0 && phase === 'fight') { unmark(); rig.hush(); B.pending = null; e._atk = null; }
   if (phase === 'roar' && !fighting()) { rise(); return; }
   if (mv >= 0 && seq !== B.seenSeq) {
     B.seenSeq = B.seq = seq; if (B.phase !== 'fight') { B.phase = 'fight'; e.invuln = false; e.aggro = true; }
     const spots = []; for (let i = 10; i + 1 < farWord.length; i += 2) spots.push({ x: farWord[i], z: farWord[i + 1] });
-    B.yaw = yaw; warn(MV[mv], yaw, spots, side < 0 ? -1 : 1, from); return;
+    const swarm = MV[mv] === 'bells' && Math.abs(side) === 2;
+    B.yaw = yaw; warn(MV[mv], yaw, spots, side < 0 ? -1 : 1, from, swarm, swarm ? farWord.at(-1) : 0); return;
   }
-  if (phase === 'stagger' && B.phase !== 'stagger') { reel(99); }
+  if (phase === 'stagger' && B.phase !== 'stagger') {
+    if (B.pending?.flock && near()) emit('toast', { text: 'She’s down! Strike the heart egg.', kind:'good', icon:'boss' });
+    reel(99);
+  }
   else if (phase === 'fight' && (B.phase === 'stagger' || B.phase === 'roar')) { B.phase = 'fight'; e.invuln = false; e.aggro = true; e.state = 'chase'; guard(); }
   else if ((phase === 'home' || phase === 'risen') && fighting()) { goHome(); B.phase = phase; }
   if (phase === 'risen') { B.broke = false; B.heartHp = B.heartMax; B.perfect = 0; }
@@ -181,7 +188,7 @@ function onBar(p) {
 }
 
 // ---- look -----------------------------------------------------------------------------------------------------------
-const glass = (color, opacity, glow, light) => { const m = toonMat(color, { unique: true, transparent: true, opacity, emissive: glow, emissiveIntensity: light, side: THREE.DoubleSide, depthWrite: false, rim: 0.9 }); return m; };
+const henPaint = (glow, light) => toonMat('#ffffff', { unique: true, vertexColors: true, emissive: glow, emissiveIntensity: light, rim: 0.5 });
 function buildBeacon() {
   const g = new THREE.Group(), mat = glowMat('#ffe2a0', { opacity: 0.2, unique: true });
   const col = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 7, 160, 16, 1, true), mat); col.position.y = 80; g.add(col);
@@ -198,17 +205,18 @@ function buildProps() {
   for (const [a, b] of [[23.6, 24], [24.5, 24.62], [9.8, 10]]) { const m = new THREE.Mesh(new THREE.RingGeometry(a, b, 96), inlay); m.rotation.x = -Math.PI / 2; m.position.y = 0.06; g.add(m); }
   for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, m = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 2.2), inlay); m.rotation.set(-Math.PI / 2, 0, a); m.position.set(Math.sin(a) * 22, 0.06, -Math.cos(a) * 22); g.add(m); }
   const crook = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, 0], [0, 3.4, 0], [0, 4.9, 0.4], [0, 5.3, 1.3], [0, 4.7, 1.9]].map((v) => new THREE.Vector3(...v))), 20, 0.14, 7);
+  const singer = henGeo(1.35);
   for (let i = 0; i < 8; i++) {
     const a = (i + 0.5) / 8 * Math.PI * 2, post = new THREE.Group(); post.position.set(Math.sin(a) * 31, 0, Math.cos(a) * 31); post.rotation.y = a + Math.PI; g.add(post);
     add(new THREE.CylinderGeometry(0.55, 0.75, 0.6, 10), stone, 0, 0.3, 0, post); add(crook, gold, 0, 0, 0, post);
     const swing = new THREE.Group(); swing.position.set(0, 4.7, 1.9); post.add(swing);
-    const mat = glass('#bfe6f5', 0.6, '#7fc4e6', 0.3); add(bellGeo(1.35, 18), mat, 0, -1.35, 0, swing);
+    const mat = henPaint('#7fc4e6', 0.3); add(singer, mat, 0, -1.35, 0, swing);
     posts.push({ swing, mat, i });
   }
   const st = new THREE.Group(); st.position.set(BELL.x - MID.x, 0, BELL.z - MID.z); g.add(st);
   add(new THREE.CylinderGeometry(0.7, 0.95, 0.5, 12), stone, 0, 0.25, 0, st); add(new THREE.CylinderGeometry(0.3, 0.45, 0.7, 12), stone, 0, 0.8, 0, st);
-  const bellMat = glass('#fff0c4', 0.75, '#ffd98a', 0.7), hang = new THREE.Group(); hang.position.y = 2.75; st.add(hang);
-  add(bellGeo(1.3, 20), bellMat, 0, -1.3, 0, hang); add(new THREE.SphereGeometry(0.16, 10, 8), gold, 0, -1.3, 0, hang, false);
+  const bellMat = henPaint('#ffd98a', 0.7), hang = new THREE.Group(); hang.position.y = 2.75; st.add(hang);
+  add(singer, bellMat, 0, -1.5, 0, hang);
   const arch = add(new THREE.TorusGeometry(0.95, 0.1, 8, 20, Math.PI), gold, 0, 1.85, 0, st); arch.scale.y = 1.1;
   const halo = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.7, 40), glowMat('#ffe9b0', { opacity: 0.5, unique: true })); halo.rotation.x = -Math.PI / 2; halo.position.y = 0.08; st.add(halo);
   const hush = new THREE.Group(); hush.position.set(FIGHT.x - MID.x, 0, FIGHT.z - MID.z); g.add(hush);
@@ -233,13 +241,13 @@ function poseProps(dt) {
   if (near > 0.01) { props.hush.scale.set(B.wall, 1, B.wall); props.edge.opacity = near * (0.22 + 0.3 * beat); props.veilMat.opacity = near * 0.55; }
   props.rung = Math.max(0, props.rung - dt * 0.5);
   props.hang.rotation.x = Math.sin(G.time.now * 9) * props.rung * 0.7;
-  props.bellMat.emissiveIntensity = starter.enabled ? 0.7 + 0.35 * Math.sin(G.time.now * 3) + props.rung : 0.15 + props.rung;
+  props.bellMat.emissiveIntensity = starter.enabled ? 0.2 + 0.15 * Math.sin(G.time.now * 3) + props.rung : 0.15 + props.rung;
   B.sunk = (B.sunk || 0) + ((on || B.phase === 'silence' ? 1 : 0) - (B.sunk || 0)) * Math.min(1, dt * 1.5); props.st.position.y = -5 * B.sunk; props.st.visible = B.sunk < 0.97;     // the bell that called her makes room
   props.halo.visible = starter.enabled; props.halo.scale.setScalar(1 + 0.12 * Math.sin(G.time.now * 3));
 }
 /** The clear way to begin: the glass bell in front of her. */
 function buildStarter() {
-  starter = { id: 'bm_first_bell', kind: 'worldboss', x: BELL.x, y: ground(BELL.x, BELL.z), z: BELL.z, radius: 2.4, prompt: 'Ring the first bell', label: 'The Bell Mother', enabled: false, auto: false, obj: null, ref: null,
+  starter = { id: 'bm_first_bell', kind: 'worldboss', x: BELL.x, y: ground(BELL.x, BELL.z), z: BELL.z, radius: 2.4, prompt: 'Greet the choir hen', label: 'Mother Hen', enabled: false, auto: false, obj: null, ref: null,
     use: () => { if (!starter.enabled || !ring()) return false; props.rung = 1; bell(587.3, 0.6, 5, true); return true; } };
 }
 
@@ -305,7 +313,7 @@ function entrance() {
   epic.card(DEF.name, 'She rings for a village no one remembers', { color: '#ffe2a0', dur: 4.6 });
 }
 function goHome() {
-  B.phase = 'home'; B.t = 0; B.pending = null; B.wall = WIDE; unmark();
+  rig.hush(); B.phase = 'home'; B.t = 0; B.pending = null; B.wall = WIDE; unmark();
   song(0);
   if (e) { drama.last.end(e); guard(); e.aggro = false; e.state = 'idle'; e._atk = null; e.invuln = false; }
 }
@@ -320,8 +328,10 @@ function reel(bars) {
 }
 function toll() {
   const t = nearest(); if (!t || t.d > 46) return;
+  const flock = !B.next && B.stage >= 2 && B.bar >= B.flightAt;
   let name = B.next;
   if (name) B.next = null;
+  else if (flock) { name = 'bells'; B.flightAt = B.bar + 13; }
   else if (B.stage === 3 && B.phrases >= (B.finals ? 7 : 2)) { name = 'final'; B.phrases = 0; B.finals++; }
   else {
     const fit = STAGE_MOVES[B.stage].filter((m) => MOVES[m].range + DEF.radius >= t.d), fresh = fit.filter((m) => m !== B.lastMove), pick = fresh.length ? fresh : fit;
@@ -329,19 +339,20 @@ function toll() {
   }
   const near = _f.filter((q) => Math.hypot(q.x - home.x, q.z - home.z) < 46), q0 = near.length > 1 && Math.random() < 0.4 ? near[(Math.random() * near.length) | 0] : t.q;      // nobody only watches
   const yaw = Math.atan2(q0.x - home.x, q0.z - home.z), side = Math.random() < 0.5 ? -1 : 1, spots = [];
-  if (name === 'bells') {
+  if (name === 'bells' && !flock) {
     const waves = MOVES.bells.hits[B.stage].length;
     for (const q of near.slice(0, 2)) for (let w = 0; w < waves; w++) { const a = Math.random() * Math.PI * 2, r = w * (1.5 + Math.random() * 2); spots.push({ x: q.x + Math.cos(a) * r, z: q.z + Math.sin(a) * r }); }
     for (let i = 0; i < waves * 2; i++) { const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 7; spots.push({ x: t.q.x + Math.cos(a) * r, z: t.q.z + Math.sin(a) * r }); }
   }
   B.seq++; B.yaw = yaw;
-  warn(name, yaw, spots, side, 0);
+  warn(name, yaw, spots, side, 0, flock);
 }
 const marks = [];
 /** A phrase that is broken off takes its marks from the ground. */
 function unmark() { for (const h of marks) kill(h); marks.length = 0; }
 /** The shapes of blow i on the ground. */
 function shapesOf(q, i) {
+  if (q.flock) return q.waves[i];
   const m = MOVES[q.name], at = { x: e.x, z: e.z };
   if (q.name === 'bells') return q.spots.filter((s, k) => k % q.hits.length === i).map((s) => ({ type: 'circle', x: s.x, z: s.z, radius: 3 }));      // wave after wave
   if (q.name === 'veil') return [{ type: 'line', ...at, yaw: q.yaw + (i === 1 ? q.side * 0.42 : 0), length: m.range, width: m.width }];
@@ -355,27 +366,56 @@ const inside = (s, p) => {
   const f = dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw), r = Math.abs(dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw)); return f > -1 && f < s.length + 1 && r < s.width / 2 + 1;
 };
 /** One bar before a blow: its bell, and its place on the ground. from: her health when another game began the last toll. */
-function warn(name, yaw, spots, side, from) {
+// Alternating gaps between rows let melee players survive without a bow.
+// Rotate the carpet each wave so the safe spaces walk across the arena.
+function wave(i, side) {
+  const angle = i * side * Math.PI / 7, c = Math.cos(angle), s = Math.sin(angle), out = [];
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 5; col++) {
+    const x = (col - 2) * 8 + ((row + i) % 2 ? 2 : -2), z = (row - 1.5) * 8;
+    out.push({ type:'circle', x:fight.x + x*c - z*s, z:fight.z + x*s + z*c, radius:2.45 });
+  }
+  return out;
+}
+function land(shot) {
+  if (!B.pending?.flock) return;
+  reel(shot ? 3 : 2);
+  if (near()) emit('toast', { text: shot ? 'Shot down! Strike the exposed heart egg.' : 'She’s landed. Close in!', kind:'good', icon:'boss' });
+}
+function warn(name, yaw, spots, side, from, flock = false, elapsed = 0) {
   const m = MOVES[name];
   marks.length = 0;
   B.pending = { name, yaw, spots, side, hits: m.hits[B.stage] || m.hits[1], i: 0, told: 0, rung: 0, t: 0, at: B.clock, bar: B.bar }; B.lastMove = name;
+  if (flock) {
+    const q = B.pending;
+    q.flock = true; q.hits = FLOCK; q.waves = FLOCK.map((_,i) => wave(i,side));
+    q.t = Math.max(0,Math.min(elapsed || 0, FLOCK.at(-1)*BEAT));
+    // A late arrival never receives a hit before seeing its warning.
+    while (q.i < FLOCK.length && FLOCK[q.i]*BEAT < q.t + 0.65) q.i++;
+    q.told = q.i;
+    rig.letGo();
+    signature('Skyfall Roost');
+    if (near()) emit('toast', {text:'Dodge the circles! Hit her with a bow or wait for her to land.',kind:'warn',icon:'boss'});
+  }
   e.yaw = yaw; e._atk = null; e.state = 'windup'; e.stateT = 0;
   if (name === 'final') {
+    signature('Final Chorus');
     drama.last.begin(e, { focus: FOCUS, by: 'Break her last toll, or parry it', from });
-    emit('toast', { text: 'She gathers every bell for one last toll!', kind: 'warn', icon: 'boss' }); epic.kick(0.5);
+    emit('toast', { text: 'Final Chorus! Deal 5% of her max HP or parry the last beat.', kind: 'warn', icon: 'boss' }); epic.kick(0.5);
   }
-  cue(m.cue, { move: name });
+  if (!flock) cue(m.cue, { move: name });
   phrase(0);
 }
 /** Runs the blows of one phrase: the bells that call them, their marks on the ground, the sign, and the blows. */
 function phrase(dt) {
   const q = B.pending, m = MOVES[q.name], n = q.hits.length; q.t = S.lead ? Math.max(q.t, B.clock - q.at) : q.t + dt;
   const beat = q.t / BEAT;
-  while (q.rung < n && beat >= q.hits[q.rung] - (q.name === 'final' ? 12 : 3) - 0.01) { for (const f of m.tones) bell(f * (1 + q.rung * 0.1225), q.name === 'chord' ? 0.45 : 0.7, 4, true); q.rung++; }
+  if (q.i >= n) { land(false); return; }
+  while (!q.flock && q.rung < n && beat >= q.hits[q.rung] - (q.name === 'final' ? 12 : 3) - 0.01) { for (const f of m.tones) bell(f * (1 + q.rung * 0.1225), q.name === 'chord' ? 0.45 : 0.7, 4, true); q.rung++; }
   while (q.told < n && beat >= q.hits[q.told] - (q.told ? 2 : 99)) {
     const dur = q.hits[q.told] * BEAT - q.t;
     for (const s of shapesOf(q, q.told)) marks.push(spawn('telegraph', s.type === 'arc' ? { x: s.x, z: s.z, shape: 'cone', yaw: s.yaw, radius: s.range, arc: s.arc, dur } : s.type === 'line' ? { x: s.x, z: s.z, shape: 'line', yaw: s.yaw, length: s.length, width: s.width, dur } : { x: s.x, z: s.z, shape: 'circle', radius: s.radius, dur }));
-    if (q.name === 'bells') shapesOf(q, q.told).forEach((c, k) => rig.dropBell(c.x, c.z, dur, { size: 0.8, stay: 3.5, land: () => epic.impact(c.x, c.z, { power: k < 2 ? 0.55 : 0.4, r: 4, crack: k < 3, color: STAGE_LOOK[B.stage].heart }) }));
+    if (q.flock) for (const c of q.waves[q.told]) rig.dropBell(c.x,c.z,Math.max(0.01,dur),{ size:0.68, stay:0.2, swarm:true });
+    else if (q.name === 'bells') shapesOf(q, q.told).forEach((c, k) => rig.dropBell(c.x, c.z, dur, { size: 0.8, stay: 3.5, land: () => epic.impact(c.x, c.z, { power: k < 2 ? 0.55 : 0.4, r: 4, crack: k < 3, color: STAGE_LOOK[B.stage].heart }) }));
     q.told++;
   }
   if (q.name === 'final') {
@@ -387,6 +427,7 @@ function phrase(dt) {
   if (shapesOf(q, q.i).some((s) => inside(s, G.player.pos))) { e._atk = { kind: m.kind, windup: lands, active: 0.2, lands, reach: 99, radius: 99, arc: 9 }; e._atkI = B.seq * 8 + q.i; e.state = 'windup'; e.stateT = q.t; } else e._atk = null;
   if (q.t < lands) return;
   strike(q, q.i++);
+  if (B.pending === q && q.flock && q.i >= n) { land(false); return; }
   if (B.pending === q && q.i >= n) { if (q.name === 'final') drama.last.end(e, drama.last.broken(e)); B.pending = null; B.openT = 1.8; B.nextBar = B.bar + (B.stage === 1 ? 2 : q.name === 'final' ? 2 : 1); }
 }
 function strike(q, i) {
@@ -394,6 +435,11 @@ function strike(q, i) {
   const shapes = shapesOf(q, i), hit = shapes.find((s) => inside(s, G.player.pos)), s = shapes[0];
   e.state = 'active'; B.activeT = 0.3; q.last = i;
   const color = STAGE_LOOK[B.stage].heart, sx = Math.sin(s.yaw || 0), sz = Math.cos(s.yaw || 0);
+  if (q.flock) {
+    if (near()) epic.kick(0.25);
+    if (hit) cb.enemyAttack(e,hit,{...o,dmg:0.62,knock:3,heavy:false});
+    return;
+  }
   if (q.name === 'bells') { bell(1174.7, 0.18, 1.2, true); bell(880, 0.14, 1.2, true); }
   else if (q.name === 'veil') {                      // a wall of sound rolls down the floor, and her cloth is thrown after it
     spawn('beam', { x: e.x, y: e.y + 5, z: e.z, yaw: s.yaw, length: m.range, radius: 2, dur: 0.45 }); rig.blow(sx * 120, 10, sz * 120);
@@ -432,21 +478,26 @@ function wall(dt) {
 }
 
 /** From one part of her song to the next her body and the floor change: chains break, a second wheel opens, at last her gown bursts. */
+// Local animation only. The network phase, attack clock and hit volume stay authoritative.
+let charge = 0, mantle = 1;
 function turnPage() {
-  const L = STAGE_LOOK[B.stage]; rig.stage(B.stage); B.flash = 1.2;
+  const L = STAGE_LOOK[B.stage];
+  charge = near(70) ? 0.44 : 0;
+  B.flash = epic.calm() ? 0.25 : 1.2;
   epic.impact(e.x, e.z, { power: 1.4, r: 26, color: L.heart }); epic.flash(L.heart, 0.6); rig.blow(B.stage === 2 ? 110 : -110, 25, -70);
   epic.cracks(home.x, home.z, { r: B.stage === 2 ? 20 : 27, dur: 90, color: L.heart });      // the floor stays broken under her
-  if (!near()) return; epic.hold(0.9);
-  if (B.stage === 2) epic.shot({ from: spot(-13, 1.5, 22), to: spot(-9, 2, 26), look: spot(0, 11, 0), lookTo: spot(0, 15.5, 0), dur: 2.7 });
-  else epic.shot({ from: spot(5, 1.3, 15), to: spot(8, 2, 24), look: spot(0, 5, 0), lookTo: spot(0, 14, 0), dur: 2.7 });
+  if (!near()) return;
+  if (B.stage === 2) epic.phaseShot({ from: spot(-13, 1.5, 22), to: spot(-9, 2, 26), look: spot(0, 11, 0), lookTo: spot(0, 15.5, 0), dur: 2.7 });
+  else epic.phaseShot({ from: spot(5, 1.3, 15), to: spot(8, 2, 24), look: spot(0, 5, 0), lookTo: spot(0, 14, 0), dur: 2.7 });
 }
 function stageFx() {
   drama.last.end(e); unmark(); B.pending = null; e._atk = null; B.phase = 'roar'; B.phrases = 0; guard(); B.nextBar = B.bar + 2; B.roarUntil = B.bar + 2; e.invuln = true; e.state = 'roar';
+  B.flightAt = B.nextBar;
   turnPage();
   bell(B.stage === 2 ? 98 : 65.4, 0.8, 6, true);
   cue(SONG[B.stage]);
   song(B.stage);
-  emit('toast', { text: B.stage === 2 ? 'The Bell Mother\'s song rises into a storm: her veil pours and all her bells ring.' : 'Her song turns to a lament. Silence closes in: stay close, and do not let her last toll fall.', kind: 'warn', icon: 'boss' });
+  emit('toast', { text: B.stage === 2 ? 'Mother Hen\'s song rises into a storm. Her whole flock joins in!' : 'Stay inside the purple ring. Outside, each beat deals damage.', kind: 'warn', icon: 'boss' });
 }
 
 // ---- hits, the heart, parries ------------------------------------------------------------------------------------------
@@ -457,6 +508,10 @@ function onHit(p) {
   flinch.kick(Math.min(1.2, 40 * p.amount / e.maxHp));
   const open = B.openT > 0 || B.phase === 'stagger';       // her heart is open for a moment after each blow
   S.hit(p.amount, open);
+  if (B.pending?.flock && lift > 1 && weaponTypeOf(p.heroId) === 'bow' && ['normal','charged'].includes(p.kind)) {
+    if (S.lead) land(true);
+    else S.poke(DOWN, B.seq % 1000);
+  }
   if (open) hurtHeart(p.amount);
 }
 /** Only the lead's game says when the crack rings clear; the others hear it. */
@@ -465,7 +520,7 @@ function breakHeart() {
   B.broke = true; B.heartHp = 0;
   if (B.pending && B.pending.name === 'final') guard(); else reel(2);
   bell(293.7, 0.8, 5, true); bell(440, 0.5, 4, true);
-  emit('toast', { text: 'The crack in her heart-bell rings clear. She sways, listening.', kind: 'good', icon: 'boss' });
+  emit('toast', { text: 'Her heart egg cracks. She sways, listening.', kind: 'good', icon: 'boss' });
 }
 function onParry(p) {
   if (!e || !p || p.enemy !== e) return;
@@ -494,7 +549,7 @@ function beginSilence(paid) {
   if (B.endHelped) { const s = save(); s.kills = (s.kills || 0) + 1; s.day = G.time.day; s.at = Date.now(); }
   cue(CUES.silence);
   if (near) song(4);
-  emit('toast', { text: 'The bells fall quiet, one by one.', kind: 'info', icon: 'boss' });
+  emit('toast', { text: 'The hens settle on their perches, one by one.', kind: 'info', icon: 'boss' });
 }
 function lastRing() {
   B.rang = true; B.rangAt = B.t; B.flash = 1.5;
@@ -506,7 +561,7 @@ function lastRing() {
     emit('drop:spawn', { x: home.x, y: ground(home.x, home.z) + 1, z: home.z + 5, glint: 80, starseeds: 0, items: burst('bellmother', (S.live && S.seed) || anySeed(), B.endRare) });
     if (G.quests) { if (!G.quests.flags) G.quests.flags = {}; G.quests.flags.bellmother_sung = true; }
     save().lastRare = B.endRare;
-    emit('toast', { text: 'She rings once, for the village no one remembered, and sinks to rest. Her song is finished.' + (B.endRare ? '' : ' Ring her heart clear, or answer three bells perfectly, for more of her clapper.'), kind: 'good', icon: 'boss' });
+    emit('toast', { text: 'Mother Hen rounds up her choir and settles down to roost.' + (B.endRare ? '' : ' Crack her heart egg or parry three times perfectly for extra Heart Eggs.'), kind: 'good', icon: 'boss' });
   }
   emit('worldboss:fallen', { id: DEF.id, helpers: B.helpers, silent: true });
   emit('save:request', {});
@@ -547,7 +602,7 @@ function turnTo(a, b, k) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; 
 let room = 0, face = null;
 function view(dt) {
   const p = G.player.pos, near = Math.hypot(p.x - fight.x, p.z - fight.z) < GIVE_UP, on = near && (fighting() || (B.phase === 'silence' && B.t < 13));
-  if (on) { face = face || { x: home.x, z: home.z, r: DEF.radius + 0.8 }; face.y = ground(home.x, home.z); face.h = 22 + Math.max(-2, M.p.up) * 0.8 - (B.phase === 'silence' ? 2 : 0); G.boss.tall = face; }
+  if (on) { face = face || { x: home.x, z: home.z, r: DEF.radius + 0.8 }; face.x = e?.x ?? home.x; face.z = e?.z ?? home.z; face.y = e?.y ?? ground(home.x, home.z); face.h = 22 + Math.max(-2, M.p.up) * 0.8 - (B.phase === 'silence' ? 2 : 0); G.boss.tall = face; }
   else if (face) { if (G.boss.tall === face) G.boss.tall = null; face = null; }
   if (!on && !room) return;
   room += ((on ? 13.5 : 0) - room) * (1 - Math.exp(-1.6 * dt)); if (!on && room < 0.01) room = 0;
@@ -584,6 +639,7 @@ let act = null, yawV = null, yawD = 0;
 /** Which clip her body plays: the blow that is coming, and after the last one its follow-through. */
 function clipNow(dt) {
   const q = B.pending;
+  if (q?.flock) { act = null; M.hold('soar', ROAR, 0.65); return; }
   if (q) { act = { q, i: q.i, t: q.t }; } else if (act) act.t += dt;
   if (B.phase === 'silence') { act = null; M.hold('hush', B.t > 2 ? HUSH : { lean: 0.05 }, B.t > 2 ? 3 : 1.5); if (B.t > 2 && M.key === 'hush') M.hold('hush2', HUSH, 3.5); return; }
   if (B.phase === 'stagger') { act = null; M.hold('reel', REEL, 0.45); return; }
@@ -597,6 +653,20 @@ function clipNow(dt) {
   M.play(act.q.name + act.q.at + '.' + i, act.q.side < 0 && (act.q.name === 'sweep' || act.q.name === 'chain') && i < 2 ? c[1 - i % 2] : c[i % c.length], t, W, len);
 }
 function rest() { if (fighting() && B.stage === 3) M.hold('tired', TIRED, 0.5); else M.rest(0.5); }
+// The model, aim target and collision cylinder share one moving origin.
+let lift = 0;
+function fly(dt) {
+  if (!e || !fighting()) { lift=0; if (e) { e.x=home.x; e.z=home.z; e.y=ground(e.x,e.z); } return; }
+  const q=B.pending, t=q?.flock ? q.t : 0, arc=t*0.65;
+  const k = t ? smooth(t/1.25) * smooth((FLOCK.at(-1)*BEAT-t)/1.25) : 0;
+  const ease = t ? 1 : 1-Math.exp(-8*dt);
+  const falling = !t && lift>0.05;
+  lift += (k*(7+0.55*Math.sin(t*5))-lift)*ease;
+  e.x += (home.x + k*6*Math.sin(arc)*(q?.side || 1) - e.x)*ease;
+  e.z += (home.z + k*(7+5*Math.cos(arc)) - e.z)*ease;
+  e.y = ground(e.x,e.z)+lift;
+  if (falling && lift<=0.05 && near()) epic.impact(e.x,e.z,{power:0.9,r:8,color:'#ffd27a'});
+}
 function pose(dt) {
   if (!rig) return;
   view(dt);
@@ -613,10 +683,23 @@ function pose(dt) {
   if (yawV === null) yawV = B.yaw;
   const off = wrap(B.yaw - yawV); yawD += (off * 9 - yawD * 6) * Math.min(dt, 0.05); yawV = wrap(yawV + yawD * dt);
   const r = B.rise, ease = r * r * (3 - 2 * r), sink = sil && B.rang ? 20 * smooth((B.t - B.rangAt - 1.2) / 7) : 0, breath = Math.sin(s * (1.1 + hurt * 1.3));
-  rig.root.position.set(home.x, ground(home.x, home.z) + (sil ? 0 : 0.18 * breath) + Math.max(-1, q.up) - 34 * (1 - ease) - sink * 1.4, home.z);
+  rig.root.position.set(e?.x ?? home.x, (e?.y ?? ground(home.x, home.z)) + (sil ? 0 : 0.18 * breath) + Math.max(-1, q.up) - 34 * (1 - ease) - sink * 1.4, e?.z ?? home.z);
   rig.root.rotation.y = yawV;
   const sq = q.sq + Math.min(0, q.up + 0.35) * 0.06 + (0.014 + hurt * 0.012) * breath - 0.03 * fl;
-  rig.body.scale.set(1.25 * (1 - sq * 0.6), 1.25 * (1 + sq), 1.25 * (1 - sq * 0.6));
+  if (!on || B.phase !== 'roar') charge = 0;
+  if (charge > 0) {
+    charge = Math.max(0, charge - dt);
+    if (!charge) {
+      epic.surge(home.x, rig.root.position.y + 16, home.z, L.heart, 8);
+      rig.blow(B.stage === 2 ? 95 : -95, 40, -35);
+    }
+  }
+  // Pull the chains taut, then release into a taller silhouette. Late joiners catch up
+  // directly from the current stage without replaying the strike.
+  const target = on && !charge ? 1 + 0.065 * (B.stage - 1) : charge ? 0.96 : 1;
+  mantle += (target - mantle) * (1 - Math.exp(-6 * dt));
+  const scale = 1.25 * mantle;
+  rig.body.scale.set(scale * (1 - sq * 0.6), scale * (1 + sq), scale * (1 - sq * 0.6));
   sway.to(-yawD * 0.09 - q.twist * 0.1, dt); rig.body.rotation.set(0.03 * q.lean, 0, sway.v * 0.5 + 0.02 * Math.sin(s * 0.7));
   swing.to(q.lean * 1.1 + q.twist * 0.5, dt);
   rig.heart.rotation.set(0.1 - swing.v * 0.35, 0, 0.06 * Math.sin(s * 1.7) + 0.1 * fl);
@@ -630,10 +713,11 @@ function pose(dt) {
   B.flash = Math.max(0, B.flash - dt * 0.8);
   const quiet = sil ? (B.rang ? 0.5 : Math.max(0.08, 1 - B.t / 5)) : 1, open = B.phase === 'stagger' || B.openT > 0, pulse = on ? Math.exp(-((B.clock / BEAT) % 1) * 3) * (B.beat % 3 === 0 ? 1 : 0.5) : 0.3 + 0.3 * Math.sin(s * 1.3), last = B.pending && B.pending.name === 'final';
   B.droop = (B.droop || 0) + ((sil ? 0.45 : L.droop) - (B.droop || 0)) * Math.min(1, dt);
+  LOOK.flap = B.pending?.flock ? 0.55*Math.sin(5*B.pending.t) : 0;
   LOOK.t = s; LOOK.stage = sil && !B.rang ? 3 : on ? B.stage : 1; LOOK.color = open ? '#ffd27a' : sil && B.rang ? '#ffe9b0' : L.heart; LOOK.heartK = (L.glow + 0.5 * pulse + q.heart * (0.8 + 0.3 * Math.sin(s * 5))) * quiet + B.flash * 1.8;
   LOOK.quiet = quiet; LOOK.pulse = pulse; LOOK.blink = blink; LOOK.swing = swing.v; LOOK.tip = q.flare - swing.v * 0.25; LOOK.flash = B.flash; LOOK.droop = B.droop; LOOK.jig = ((on ? 0.14 : 0.07) + q.jig * 0.4 + Math.abs(fl) * 0.4) * B.speed;
   LOOK.spin = (on ? L.spin * (last ? 4 : 1) : 0.05) * B.speed; LOOK.wind = last ? 16 : sil ? 1 : on ? L.wind : 2; LOOK.tight = B.phase === 'roar' ? 1 : last ? 0.9 : on ? 0.55 : 0.2;
-  rig.stage(on ? B.stage : rig.level); rig.pose(q, LOOK, dt); spectacle(dt, sil, on, L);
+  if (on && !charge) rig.stage(B.stage); rig.pose(q, LOOK, dt); spectacle(dt, sil, on, L);
 }
 const LOOK = {};
 /** What the eyes and the ground say about her next blow, and the sky over the fight. Every player's game draws it for itself. */
@@ -689,13 +773,13 @@ export function mapCard(id) {
   if (id !== DEF.id) return '';
   const s = save(), w = word();
   return '<div class="q-type">Final boss · ' + dangerWord(DEF.level) + '</div><div class="q-name">' + DEF.name + '</div>' +
-    '<p class="flavour">' + DEF.title + '. A being of glass, porcelain and gold who stands on the Hollow Crown and rings for a village everyone else forgot.</p>' +
-    '<p>Travel here and ring the glass bell in front of her to begin. Her blows land on the beat, and each bell tells you, one bar ahead, which blow is coming. Parry in time to ring a bell back to her. Help her finish her song.</p>' +
-    '<p>She is ' + w + '.' + (w === 'silent for now' ? ' She returns after a few minutes.' : ' Friends nearby make her song longer, and every helper gets her bronze.') + '</p>' +
+    '<p class="flavour">' + DEF.title + '. A giant hen on the Hollow Crown conducts a choir of twelve flying hens.</p>' +
+    '<p>Greet the hen under the arch to begin. Listen for the chimes a bar before each attack. When her chains break, dodge six waves of hens. A bow hit brings her down early. Otherwise strike after she lands. Parry on the beat to answer the choir.</p>' +
+    '<p>She is ' + w + '.' + (w === 'silent for now' ? ' She returns after a few minutes.' : ' Friends nearby make her song longer, and every helper gets Bronze Feathers.') + '</p>' +
     (s.kills ? '<p>Her song finished ' + s.kills + (s.kills === 1 ? ' time.' : ' times.') + '</p>' : '');
 }
 export const info = () => ({ id: DEF.id, name: DEF.name, x: HOME.x, z: HOME.z, word: word(), phase: B.phase, stage: B.stage, bar: B.bar,
-  pending: B.pending ? B.pending.name : null, broke: B.broke, perfect: B.perfect, hp: e ? e.hp : 0, maxHp: e ? e.maxHp : 0, rise: B.rise });
+  pending: B.pending?.flock ? 'flock' : B.pending ? B.pending.name : null, broke: B.broke, perfect: B.perfect, hp: e ? e.hp : 0, maxHp: e ? e.maxHp : 0, rise: B.rise });
 /** Testing: rise now whatever the hour, wake, set her health, run the ending. */
 export const debug = {
   rise() { B.forced = true; const s = save(); s.kills = 0; s.day = 0; s.at = 0; if (B.phase === 'under' || B.phase === 'sinking') B.phase = 'rising'; },
@@ -728,7 +812,7 @@ export function init(ctx) {
     if (!e || !p || p.enemy !== e) return;
     if (fighting() && (e.hp <= 0 || !e.alive)) beginSilence(); else e = null;
   });
-  on('game:start', () => { quiet = 0; if (fighting()) song(0); removeEnemy(); if (face) { G.boss.tall = face = null; } B.phase = 'under'; B.rise = 0; B.forced = false; G.crownTaken = false; hinted = false; });
+  on('game:start', () => { lift = 0; unmark(); rig.hush(); quiet = 0; if (fighting()) song(0); removeEnemy(); if (face) { G.boss.tall = face = null; } B.phase = 'under'; B.rise = 0; B.forced = false; G.crownTaken = false; hinted = false; });
 }
 
 export function update(dt) {
@@ -754,7 +838,7 @@ export function update(dt) {
       if (!S.live) e.hp = e.maxHp;
       if (!free() || gone()) { removeEnemy(); B.phase = 'sinking'; break; }
       const p = G.player.pos;
-      if (!hinted && G.player.state !== 'dead' && Math.hypot(p.x - BELL.x, p.z - BELL.z) < HINT_NEAR) { hinted = true; emit('toast', { text: 'The Bell Mother waits. Ring the glass bell to begin.', kind: 'info', icon: 'boss' }); }
+      if (!hinted && G.player.state !== 'dead' && Math.hypot(p.x - BELL.x, p.z - BELL.z) < HINT_NEAR) { hinted = true; emit('toast', { text: 'Mother Hen waits. Greet the hen beneath the arch to begin.', kind: 'info', icon: 'boss' }); }
       break;
     }
     case 'sinking':
@@ -778,9 +862,18 @@ export function update(dt) {
       break;
   }
   if (S.live && B.phase !== 'silence') { if (S.lead) tellAll(); else follow(); }
+  if (e) {
+    e.ringHint = '';
+    if (B.stage === 3 && fighting()) {
+      const outside = Math.hypot(G.player.pos.x - fight.x, G.player.pos.z - fight.z) > B.wall + 0.5;
+      e.ringHint = outside ? 'Get inside the purple ring! Each beat hurts.'
+        : B.pending?.name === 'final' ? 'Stay inside · Interrupt or parry Final Chorus!'
+        : 'Stay inside the purple ring to avoid beat damage.';
+    }
+  }
   if (e) bossBar(e, DEF, fighting() && Math.hypot(G.player.pos.x - fight.x, G.player.pos.z - fight.z) < GIVE_UP, B.stage - 1);
   keepSong();
   G.crownTaken = fighting() || (B.phase === 'silence' && B.t < 16);
   if (G.interactables && !G.interactables.includes(starter)) G.interactables.push(starter);
-  pose(dt); poseBeacon(); poseProps(dt); jingle(dt);
+  fly(dt); pose(dt); poseBeacon(); poseProps(dt); jingle(dt);
 }

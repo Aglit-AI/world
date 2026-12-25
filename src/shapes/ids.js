@@ -5,6 +5,7 @@
 // =============================================================================
 import { ENEMIES } from '../data.js';
 import { KIND_IDS } from '../monsters/heights/kinds.js';
+import { FOUNDERS, MARKET_NAMES } from '../earth/residents.js';
 import { cleanLook } from '../pet/look.js';
 
 // Story characters and the people registered after terrain creation. The relay must know
@@ -13,6 +14,7 @@ export const VILLAGERS = Object.freeze({
   lucas_npc: 'Lucas',
   brindle: 'Gen',
   elder_wick: 'Apu',
+  doctor: 'Dr. Jichen',
   pella: 'Pella Marrowby',
   brannoc: 'Jo',
   orrin: 'Orrin Dabble',
@@ -20,7 +22,7 @@ export const VILLAGERS = Object.freeze({
   ilse: 'Captain Ilse Verrow',
   fenwick: 'Fenwick',
   hesper: 'Old Hesper',
-  rachel: 'Rachel the Librarian',
+  rachel: 'Rachel',
   jichen: 'Jichen',
   carshiv: 'Carshiv',
   mikelex: 'Mikelex',
@@ -42,7 +44,7 @@ export const VILLAGERS = Object.freeze({
   quill_haverby: 'Weimoment',
   nomi_larkwell: 'Nomi Larkwell',
   rook_dannick: 'Timilian',
-  magda_thole: 'Liz',
+  magda_thole: 'Izzy',
   cobb_merriday: 'Jon',
   vik: 'Vik',
   matt_ryan: 'Matt Ryan',
@@ -50,11 +52,9 @@ export const VILLAGERS = Object.freeze({
   julie: 'Julie',
   ash: 'Ash',
   cindy: 'Cindy',
-  oda_tallow: 'Oda Tallow',
-  pim_sootwick: 'Pim Sootwick',
-  baro_thum: 'Baro Thum',
-  ysa_mirl: 'Ysa Mirl',
+  ...Object.fromEntries(Object.entries(FOUNDERS).map(([id,p])=>[id,p.name])),
   felele: 'Felele',
+  ...MARKET_NAMES,
 });
 
 // Keep the server independent of huntdata.js, which installs game hooks.
@@ -66,11 +66,11 @@ export const HUNT_FORMS = Object.freeze({
 });
 
 export const SHAPE_IDS = Object.freeze([
-  'brianton', 'bongobun', 'teapotato', 'flapjacktopus',
-  'bramblemaw', 'noctyra', 'wyndlass', 'umbral_warden', 'sebowl', 'bellmother', 'treelliot',
-  'veyrhowl', 'slime', 'kevin', 'tong', 'shivmel', 'kellers', 'somfong', 'shijade', 'angus', 'kaya', 'toro', 'ellie', 'mudgulp', 'kilnwallow',
+  'ferryman', 'brianton', 'sahur', 'christcrane', 'creatorlucas', 'basaltgolem', 'pyredrake', 'rimewing', 'stormcoil', 'mammoth', 'megalodon', 'reaper', 'lich', 'nightflute', 'ashhorn', 'gloomlily', 'dondolo', 'bongobun', 'teapotato', 'flapjacktopus',
+  'bramblemaw', 'noctyra', 'wyndlass', 'umbral_warden', 'sebowl', 'bellmother', 'choirhen', 'treelliot',
+  'veyrhowl', 'slime', 'kevin', 'tong', 'shivmel', 'kellers', 'alx', 'elon2x', 'rileyna', 'alexjen', 'somfong', 'shijade', 'angus', 'kaya', 'toro', 'ellie', 'momo', 'mudgulp', 'kilnwallow',
   'haybellow', 'kilnhorn', 'cragwhistle', 'mossmantle', 'thistlehop', 'conebrisk', 'wickfrog', 'cinderpip',
-  'cluckhorn', 'plumebuck', 'kilnscale', 'domewaddle', 'curlbeak', 'ringstilt', 'hushfin', 'fleecoil', 'jackadune', 'mothkit', 'glimmerfrill',
+  'chicken', 'bunhen', 'axolay', 'squirrelhen', 'cluckhorn', 'plumebuck', 'kilnscale', 'domewaddle', 'curlbeak', 'ringstilt', 'hushfin', 'fleecoil', 'jackadune', 'mothkit', 'glimmerfrill',
   'quillbrock', 'kitemarten', 'quaglet', 'shagtusk', 'meermole', 'flaptoad', 'camadillo', 'marmopard', 'tapanda', 'ibeleon', 'huskibou', 'puffermine',
   ...Object.keys(VILLAGERS).map((id) => 'npc_' + id),
   ...Object.keys(ENEMIES).map((id) => 'enemy_' + id),

@@ -4,6 +4,7 @@
 // Nothing here keeps what was said. Text lives only for the moment it is checked and sent on; repeats are caught by a short
 // fingerprint, never by the words. Nothing is written to a file, a log, a metric or a model.
 // =============================================================================
+import { cleanMessage } from '../src/cleanMessage.js';
 import { createHash } from 'node:crypto';
 
 export const HEAR_IN = 40;           // metres: someone this close to the speaker hears them
@@ -60,7 +61,7 @@ export function screen(text) {
   let out = text.replace(EMAIL, '[email hidden]').replace(URL, '[link hidden]').replace(DOMAIN, '[link hidden]').replace(HANDLE, '[contact hidden]').replace(PHONE, (m) => ((m.match(/\d/g) || []).length >= 7 ? ' [number hidden] ' : m));
   out = out.replace(/\s+/gu, ' ').trim();
   if (!out) return { refused: 'That was not sent.' };
-  return { text: out };
+  return { text: cleanMessage(out) };
 }
 
 /** A short fingerprint of a line, so the same words twice can be noticed without keeping them. */

@@ -2,25 +2,18 @@
 // fades over distance, pans by camera, capped voice count). Every call is built from oscillators; no samples.
 import { G, clamp, clamp01, angleDelta } from '../core.js';
 
-const AC = typeof window !== 'undefined' ? window.AudioContext || window.webkitAudioContext : null;
-let ac = null, bus = null, noise = null, playing = 0, woke = false;
+let ac = null, bus = null, noise = null, playing = 0;
 const HEAR = 55, CAP = 10;
 
-export function wake() {
-  if (woke || !AC || typeof window.addEventListener !== 'function') return; woke = true;
-  const up = () => {
-    try {
-      if (!ac) {
-        ac = new AC();
-        const c = ac.createDynamicsCompressor(); c.threshold.value = -18; c.ratio.value = 4;
-        bus = ac.createGain(); bus.gain.value = 0.8; bus.connect(c); c.connect(ac.destination);
-        noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
-        const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      }
-      if (ac.state === 'suspended') ac.resume().catch(() => {});
-    } catch (e) { ac = null; }
-  };
-  window.addEventListener('pointerdown', up, { passive: true }); window.addEventListener('keydown', up, { passive: true });
+// Keep the animal calls on the game's audio clock, even after tab switches.
+function attachVoiceBus() {
+  const mixer = G.sys.audio?.sfxOut?.();
+  if (!mixer) return;
+  ac = mixer.ac;
+  const c = ac.createDynamicsCompressor(); c.threshold.value = -18; c.ratio.value = 4;
+  bus = ac.createGain(); bus.gain.value = 0.8; bus.connect(c); c.connect(mixer.out);
+  noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+  const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 }
 
 function strip(x, z, vol, at, hold, rel) {
@@ -28,7 +21,7 @@ function strip(x, z, vol, at, hold, rel) {
   const s = G.settings || {}, v = (s.master === undefined ? 1 : s.master) * (s.sfx === undefined ? 1 : s.sfx);
   const p = G.player.pos, d = Math.hypot(p.x - x, p.z - z), k = clamp01(1 - d / HEAR);
   if (!(v > 0) || k <= 0) return null;
-  const g = ac.createGain(), t = ac.currentTime, a = Math.max(0.0002, vol * v * k * k);
+  const g = ac.createGain(), t = ac.currentTime, a = Math.max(0.0002, vol * k * k);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(a, t + at);
   g.gain.setValueAtTime(a, t + at + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + at + hold + rel);
   let out = g;
@@ -77,6 +70,7 @@ const CALLS = {
 
 /** A kind's call at (x, z). k scales pitch, vol loudness. */
 export function call(kind, x, z, k = 1, vol = 1) {
+  if (!ac) attachVoiceBus();
   if (!ac) return;
   const V = kind.voice, f = V.f * k, L = V.len / Math.sqrt(k), g = strip(x, z, (V.vol || 0.5) * vol * 0.6, 0.005, L, 0.15);
   if (!g) return;
@@ -84,6 +78,7 @@ export function call(kind, x, z, k = 1, vol = 1) {
 }
 /** Little extra sounds: 'pet' (a happy chirp), 'munch', 'pop' (an item dropped), 'snore', 'splash'. */
 export function sfx(name, x, z, vol = 1) {
+  if (!ac) attachVoiceBus();
   if (!ac) return;
   let g;
   switch (name) {

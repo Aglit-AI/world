@@ -7,6 +7,7 @@
 // Pieces live in one grid here, named by where they come from: 's12' server, 'l3' alone, 'h5' at home, 'p7' not answered yet.
 // =============================================================================
 import { G, on, emit, heightAt, itemCount, removeItem, HOME_LOT } from '../core.js';
+import { mayBuild, mayDestroy } from '../net/editors.js';
 import { setRaisedColliders } from '../world.js';
 import { addSource } from '../climb/index.js';
 import { requestPointerLock } from '../input.js';
@@ -38,7 +39,7 @@ const judges = {
   h: local('h', { free: true, keeps: () => true, changed: () => { saveT = 0.5; }, land: (p, q) => { const [x, , z] = centre(q); return guest || !atLot(x, z, -1) ? 'home' : homeKept(q, x, z) ? 'kept' : ''; } }),
 };
 const srcOf = (q) => { const [x, , z] = centre(q); return atLot(x, z, 1) ? 'h' : net() ? 's' : 'l'; };
-const mine = (p) => p.o === (p.src === 's' ? (net() || {}).you : 0);
+const canRemove = p => p.src === 's' && net()?.world ? mayDestroy() : p.o === -1 || p.o === (p.src === 's' ? net()?.you : 0);
 /** What the bag has of material m that is not spoken for: pieces on their way, and accepted ones that are collected in a moment (due). */
 function inBag(m) { if (!MATS[m].item) return 0; let n = itemCount(MATS[m].item) - due; for (const q of pending.values()) if (q.m === m) n -= q.bag; return Math.max(0, n); }
 const has = (src, m) => Math.max(0, Math.floor(wood[src][m])) + inBag(m), short = (src, m, n) => (src === 'h' ? 0 : Math.max(0, n - Math.max(0, Math.floor(wood[src][m])))), pays = (src, m, n) => short(src, m, n) <= inBag(m);
@@ -110,6 +111,7 @@ function look() {
   return first;
 }
 function place(g) {
+  if (srcOf(g.q) === 's' && !mayBuild()) { if (coolT <= 0) toast('Only editors may build here.', 'warn'); coolT = 1; return; }
   const q = g.q, src = srcOf(q), n = ++nonce, p = { ...q, id: 'p' + n, src: 'p', o: -2, at: now() }, [x, y, z] = centre(q);
   const bag = short(src, mat, MATS[mat].cost), b = inBag(mat) > 0 ? { b: 1 } : {}; pending.set(n, { t: 4, bag, src, m: mat }); grid.add(p); stand.add(p.id, p, true); sound('up', x, z, 0.7); puff(x, y + 0.1, z, 5); if (src !== 'h') wood[src][mat] -= MATS[mat].cost - bag;
   send(src, { a: 'put', k: q.k, i: q.i, j: q.j, y: q.y, r: q.r, m: q.m, n, ...b }); coolT = 0.1;
@@ -129,10 +131,10 @@ function aimedCell() {
 }
 /** F: shows the cell while it is held, opens or closes it when it is let go. */
 export function cutStart() { if (active) hole = aimedCell() || (sound('no', P.pos.x, P.pos.z, 0.4), null); }
-export function cutEnd() { if (!active || !hole) return; const q = hole; hole = null; if (q.p.src === 'p') return; if (!mine(q.p) && q.p.o !== -1) { toast(WHY.yours, 'warn'); return; } send(q.p.src, { a: 'cut', i: q.p.num, c: q.c }); }
+export function cutEnd() { if (!active || !hole) return; const q = hole; hole = null; if (q.p.src === 'p') return; if (!canRemove(q.p)) { toast(mayDestroy() ? WHY.yours : 'Only editors may demolish here.', 'warn'); return; } send(q.p.src, { a: 'cut', i: q.p.num, c: q.c }); }
 export function mend() { if (!active) return; const p = aimed(); if (!p || p.src === 'p') { sound('no', P.pos.x, P.pos.z, 0.4); return; } send(p.src, { a: 'mend', i: p.num, ...(inBag(p.m) >= 1 ? { b: 1 } : {}) }); }
 export function material(n = (mat + 1) % MATS.length) { mat = n; sound('turn', P.pos.x, P.pos.z, 0.5); }
-export function takeDown() { if (!active) return; const p = aimed(); if (!p || p.src === 'p') { sound('no', P.pos.x, P.pos.z, 0.4); return; } if (!mine(p) && p.o !== -1) { toast(WHY.yours, 'warn'); return; } send(p.src, { a: 'off', i: p.num }); }
+export function takeDown() { if (!active) return; const p = aimed(); if (!p || p.src === 'p') { sound('no', P.pos.x, P.pos.z, 0.4); return; } if (!canRemove(p)) { toast(mayDestroy() ? WHY.yours : 'Only editors may demolish here.', 'warn'); return; } send(p.src, { a: 'off', i: p.num }); }
 
 // ---- the mode ---------------------------------------------------------------------------------------------------------------------------
 const may = () => playing && G.mode === 'play' && !G.uiHold && P.state !== 'dead' && !P.deck && !document.body.classList.contains('tending') && !(G.sys.carry && G.sys.carry.state && G.sys.carry.state());

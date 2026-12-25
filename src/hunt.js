@@ -1762,8 +1762,8 @@ function canSetOut() {
   if (G.combat.inCombat) return no(HUNT_TEXT.cannot.combat);
   const c = HUNT_CAMPS[run.campId];
   if (slice().camps[c.id]) return ok({ reason: '', camp: true });
-  if (G.world.waypoints[c.waypoint]) return ok({ reason: '', camp: false });
-  return no((WAYPOINT_MAP[c.waypoint] ? WAYPOINT_MAP[c.waypoint].name + ': ' : '') + 'that Waydwamp is not lit yet.');
+  if (WAYPOINT_MAP[c.waypoint]) return ok({ reason: '', camp: false });
+  return no('That hunt has no travel destination.');
 }
 function setOut() {
   const can = canSetOut();
@@ -2158,7 +2158,7 @@ function openPanel(tab, arg) { if (G.mode !== 'play') return false; uiCall('open
 const slateAt = { x: HUNT_SLATE.x, z: HUNT_SLATE.z }, benchAt = { x: HUNT_BENCH.x, z: HUNT_BENCH.z };
 const shows = [];                                      // { obj, x, z, r (0 = not solid), handle, inst? }
 const campProps = {};                                  // id → { fire, glow }
-const D = { root: null, mat: null, glow: {}, signs: null, glows: null, prints: null, printI: 0, traps: {}, bombs: {}, ready: false };
+const D = { root: null, trails: null, mat: null, glow: {}, signs: null, glows: null, prints: null, printI: 0, traps: {}, bombs: {}, ready: false };
 const _mx = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
 const ZERO = new THREE.Matrix4();
 
@@ -2299,8 +2299,8 @@ function instanced(geometry, mat, n, ink) {
   m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true;
   for (let i = 0; i < n; i++) m.setMatrixAt(i, ZERO);
   m.instanceMatrix.needsUpdate = true;
-  D.root.add(m);
-  if (ink) D.root.add(instancedOutline(m, ink));
+  D.trails.add(m);
+  if (ink) D.trails.add(instancedOutline(m, ink));
   return m;
 }
 const STONE_TINT = { meadow: '#9aa08c', highlands: '#8b93a4', marsh: '#7d9088', badlands: '#7a5a60', peak: '#c2d2e0', crown: '#c8c2d6' };
@@ -2413,6 +2413,9 @@ function nudge(at) {
 }
 function buildWorld(scene) {
   D.root = new THREE.Group(); D.root.name = 'hunt';
+  // Tracks, tracking signs and hunting-ground rocks bypass frustum culling.
+  // Keep portable traps and bombs outside this island-only group.
+  D.trails = new THREE.Group(); D.root.add(D.trails);
   D.mat = toonMat('#ffffff', { vertexColors: true });
   ZERO.makeScale(0, 0, 0);
   scene.add(D.root);
@@ -2469,7 +2472,7 @@ function onKeyDown(e) {
     case HUNT_KEYS.hone: if (slateOpen()) startHone(); break;
     case HUNT_KEYS.aim: if (run) cycleAim(e.shiftKey ? -1 : 1); break;
     case HUNT_KEYS.pulse: if (run) pulse(); break;
-    case HUNT_KEYS.book: if (slateOpen()) openPanel('book'); break;
+    case HUNT_KEYS.book: if (!G.uiHold && !e.defaultPrevented && slateOpen()) openPanel('book'); break;
     case HUNT_KEYS.brace: bracePress(); break;          // read passively: the key belongs to the timed defence
     default: break;
   }
@@ -2518,7 +2521,9 @@ function engage(run) {
   if (run.phase === 'track') run.phase = 'fight';
   reveal(); camPull();
   emit('hunt:engage', { beastId: run.beastId });
-  emit('hunt:start', { enemy: R.core });
+  // The damage proxy follows individual parts and may be underground between hits.
+  emit('hunt:start', { enemy: R.core, framing: { x: R.b.x, y: groundY(R.b.x, R.b.z), z: R.b.z,
+    yaw: R.b.yaw, height: R.data.height * run.beast.scale } });
   saveSoon();
 }
 function lose() {
@@ -2645,6 +2650,7 @@ updateHunts.late = function (dt) {
     H.recoil = false;
     if (heroUp()) { callOn(G.sys.combat, 'combat', 'cancelAction'); G.player.hitstunT = Math.max(G.player.hitstunT, TUNE.temper.recoilStun); }
   }
+  if (D.trails) D.trails.visible = !G.sys.real;
   if (G.mode !== 'menu') { animProps(); animSigns(); if (G.mode === 'play') stepCam(dt); }
   uiCall('update', dt);
 };

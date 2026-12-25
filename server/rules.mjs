@@ -56,6 +56,7 @@ export const POISE_MAX = Math.max(...HERO_IDS.flatMap((id) => { const h = HEROES
 const STATUS_CAP = {};
 {
   const note = (id, dur, power) => { const c = STATUS_CAP[id] || (STATUS_CAP[id] = { dur: 0, power: 0 }); c.dur = Math.max(c.dur, dur || 0); c.power = Math.max(c.power, power || 0); };
+  note('slow', 4, .5); note('stagger', 1.8, 0);
   const all = [...Object.values(REACTIONS).flatMap((r) => r.statuses), ...HERO_IDS.flatMap((id) => [HEROES[id].skill, HEROES[id].ult].flatMap((a) => (a.effects || []).flatMap((e) => e.statuses || [])))];
   for (const s of all) { note(s.id, s.dur, s.power); const as = STATUSES[s.id] && STATUSES[s.id].bossAs; if (as) note(as.id, s.dur * (as.durMul || 1), as.power); }
 }

@@ -20,7 +20,7 @@ let chosen = 'dewpetal', asked = null, sip = null;
 try { const c = localStorage.getItem(KEEP); if (POTIONS[c]) chosen = c; } catch { /* storage closed */ }
 
 /** In a shared world the server heals. In one's own house nobody else is there, so it works as when playing alone. */
-export const shared = () => !!(G.sys.net && G.sys.net.live) && !atHome();
+export const shared = () => !G.sys.real && !!(G.sys.net && G.sys.net.live) && !atHome();
 const live = shared;
 export const countOf = (id) => itemCount(POTIONS[id].item);
 const owned = () => POTION_IDS.filter((id) => countOf(id) > 0);
@@ -30,15 +30,28 @@ const no = (reason) => ({ ok: false, reason });
 export const restLeft = (id) => { const r = rest[POTIONS[id].group]; return r ? Math.max(0, r.until - now()) : 0; };
 
 /** What the button shows. */
+function buttonView(id) {
+  const d = POTIONS[id], r = rest[d.group];
+  return { id, name: ITEMS[d.item].name, note: d.key, color: d.color, kind: d.kind, n: countOf(id), left: restLeft(id), cd: r ? r.cd : d.cd };
+}
 export function view() {
-  const d = POTIONS[chosen], r = rest[d.group];
-  return { id: chosen, name: ITEMS[d.item].name, note: d.key, color: d.color, kind: d.kind, n: countOf(chosen), left: restLeft(chosen), cd: r ? r.cd : d.cd, any: owned().length > 0, more: owned().length > 1, hunting: hunting() };
+  const stock = owned().length;
+  return { ...buttonView(chosen), any: stock > 0, more: stock > 1, hunting: hunting() };
+}
+// These controls always do what their labels promise, even after a different belt selection.
+const healing = () => countOf('dewpetal') || !countOf('slowbell') ? 'dewpetal' : 'slowbell';
+export function remedy(team) {
+  if (!mayUse() || G.sys.build?.isOpen?.()) return;
+  const id = team ? 'petalflask' : healing();
+  if (!countOf(id)) { say('Out of ' + (team ? 'team flasks' : 'healing potions') + '. Brew by the inn or visit Dr. Jichen for free healing.'); return; }
+  const r = use(id);
+  if (!r.ok && r.reason) say(r.reason === 'rest' ? 'Healing ready in ' + Math.ceil(restLeft(id)) + ' s.' : r.reason);
 }
 export function choose(id) { if (!POTIONS[id]) return; chosen = id; try { localStorage.setItem(KEEP, id); } catch { /* this visit only */ } }
 export function next(step = 1) {
   const l = owned(); if (!l.length) return;
   const i = l.indexOf(chosen); choose(l[i < 0 ? 0 : (i + step + l.length) % l.length]);
-  look.tick(); bar.flash();
+  look.tick();
 }
 
 // ---- using one ------------------------------------------------------------------------------------------------------------
@@ -61,7 +74,7 @@ const inBelt = (id) => { const t = G.sys.trapping; if (t && t.holdPotion) t.hold
 /** From the satchel (quests.useItem): the same rules, and it becomes the chosen one. */
 export function drink(itemId) {
   const d = BY_ITEM[itemId]; if (!d) return no('That cannot be used.');
-  if (d.kind === 'throw') { choose(d.id); inBelt(d.id); return no('Chosen. Close the satchel and throw it with Tab.'); }
+  if (d.kind === 'throw') { choose(d.id); inBelt(d.id); return no('Select Throw flask in Inventory, or press 3 to throw.'); }
   const r = use(d.id);
   if (r.ok) { choose(d.id); inBelt(d.id); } else if (r.reason === 'rest') return no('Not yet: ' + Math.ceil(restLeft(d.id)) + ' s until the next one.');
   return r;
@@ -157,7 +170,7 @@ function hear(m) {
 
 // ---- every frame ----------------------------------------------------------------------------------------------------------
 export function init(ctx) {
-  look.init(ctx); bar.init({ quick, next, view, incoming });
+  look.init(ctx); bar.init({ incoming });
   on('net:heal', hear);
   on('mode:changed', () => { if (G.mode === 'dead' || G.mode === 'title') { sip = null; later.length = 0; coming.clear(); asked = null; } });
   // alone, Maren's garden: the bar shows what it will still give (combat.js does the healing)

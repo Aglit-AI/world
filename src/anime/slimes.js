@@ -1,9 +1,6 @@
-// The pink slimes from the first Aglit World (Canal Orchard), brought along: same jelly body with a curled tip, floating
-// droplet and small smile, same hop. They are neighbours, not enemies: they graze south of the
-// village. The slime that belongs to the player is another one, in src/pet/. Shapes and materials are shared; each slime is a few small meshes and a shadow.
-import * as THREE from 'three';
+// The orchard herd shares Kevin's mesh and paint. Each slime only owns its pose.
 import { G, heightAt, slopeAt, inWorld } from '../core.js';
-import { toonMat, addOutline, part, mergeGeometries } from '../toon.js';
+import { buildSlime } from '../pet/model.js';
 
 const SIZE = 1.25;                       // the orchard's slime was made for a smaller traveler
 const HERD = [[-34, 392], [-22, 404], [-46, 408], [-8, 396], [-30, 420]];
@@ -14,36 +11,6 @@ const out = { x: 0, z: 0, hit: false };
 const ease = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-function jellyGeometry(around, up) {
-  const p = [], idx = [];
-  for (let j = 0; j <= up; j++) for (let i = 0; i <= around; i++) {
-    const v = j / up, a = i / around * Math.PI * 2, r = 0.45 * Math.sin(Math.PI * v) * (1.12 - 0.28 * v), curl = Math.pow(v, 8);
-    p.push(r * Math.sin(a) - 0.32 * curl, 0.32 * (1 - Math.cos(Math.PI * v)) + 0.09 * curl, r * Math.cos(a));
-  }
-  for (let j = 0; j < up; j++) for (let i = 0; i < around; i++) { const a = j * (around + 1) + i, b = a + around + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals();
-  // close the seam: the first and last column share one normal
-  const n = g.attributes.normal;
-  for (let j = 0; j <= up; j++) { const a = j * (around + 1), b = a + around; const x = n.getX(a) + n.getX(b), y = n.getY(a) + n.getY(b), z = n.getZ(a) + n.getZ(b), l = Math.hypot(x, y, z) || 1; n.setXYZ(a, x / l, y / l, z / l); n.setXYZ(b, x / l, y / l, z / l); }
-  return g;
-}
-function makeKit() {
-  const ball = new THREE.SphereGeometry(1, 14, 10), ink = '#30182b', gleam = '#fff7f0', face = [];
-  const oval = (c, x, y, z, sx, sy, sz) => face.push(part(ball, c, { x, y, z, sx, sy, sz }));
-  for (const s of [-1, 1]) { oval(ink, s * 0.192, 0.373, 0.373, 0.052, 0.061, 0.044); oval(gleam, s * 0.192 - 0.013, 0.392, 0.412, 0.016, 0.017, 0.01); }
-  const smile = new THREE.CatmullRomCurve3([[-0.118, 0.295, 0.431], [-0.065, 0.259, 0.439], [0, 0.284, 0.448], [0.065, 0.259, 0.439], [0.118, 0.295, 0.431]].map((q) => new THREE.Vector3(...q)));
-  face.push(part(new THREE.TubeGeometry(smile, 18, 0.01, 6), ink));
-  oval(gleam, -0.193, 0.511, 0.279, 0.041, 0.032, 0.03); oval(gleam, -0.269, 0.456, 0.267, 0.019, 0.019, 0.021);
-  const shadow = new THREE.CircleGeometry(0.4, 20); shadow.rotateX(-Math.PI / 2);
-  return {
-    skin: jellyGeometry(28, 26), face: mergeGeometries(face), shadow,
-    drop: part(ball, null, { s: 0.079 }), gleam: part(ball, gleam, { x: -0.023, y: 0.029, z: 0.068, sx: 0.018, sy: 0.018, sz: 0.011 }),
-    pink: toonMat('#ff8db8', { emissive: '#f0588f', emissiveIntensity: 0.34 }), paint: toonMat('#ffffff', { vertexColors: true }),
-    shade: new THREE.MeshBasicMaterial({ color: 0x522442, transparent: true, opacity: 0.22, depthWrite: false }),
-  };
-}
-
 const flat = (x, z) => inWorld(x, z, 8) && heightAt(x, z) > 0.35 && slopeAt(x, z) < 0.6 && !(G.sys.home && G.sys.home.waterAt(x, z) > 0.2);
 function free(x, z) {
   if (!flat(x, z)) return false;
@@ -51,14 +18,9 @@ function free(x, z) {
   return !(r && r.hit);
 }
 function add(x, z) {
-  const root = new THREE.Group(), body = new THREE.Group(), skin = new THREE.Mesh(kit.skin, kit.pink), drop = new THREE.Mesh(kit.drop, kit.pink);
-  const shadow = new THREE.Mesh(kit.shadow, kit.shade);
-  root.name = 'Pink slime'; root.scale.setScalar(SIZE); skin.castShadow = drop.castShadow = true;
-  addOutline(skin, 0.016, '#5a1f42');
-  drop.add(new THREE.Mesh(kit.gleam, kit.paint));
-  drop.position.set(-0.45, 0.76, 0); shadow.position.y = 0.02;
-  body.add(skin, new THREE.Mesh(kit.face, kit.paint), drop); root.add(body, shadow); scene.add(root);
-  const s = { root, body, drop, shadow, x, z, hx: x, hz: z, sx: x, sz: z, ex: x, ez: z, t: 0, dur: 0, h: 0, yaw: Math.random() * 6, turn: 0, wind: 0, rest: Math.random() };
+  const root = kit.clone(), [body, shadow] = root.children;
+  root.name = 'Sky slime'; root.scale.setScalar(SIZE); scene.add(root);
+  const s = { root, body, shadow, x, z, hx: x, hz: z, sx: x, sz: z, ex: x, ez: z, t: 0, dur: 0, h: 0, yaw: Math.random() * 6, turn: 0, wind: 0, rest: Math.random() };
   root.position.set(x, heightAt(x, z), z);
   list.push(s);
   return s;
@@ -85,7 +47,7 @@ function hop(s) {
 }
 
 export function init(ctx) {
-  scene = ctx.scene; kit = makeKit();
+  scene = ctx.scene; kit = buildSlime().root;
   for (const [x, z] of HERD) if (flat(x, z)) add(x, z);
 }
 /** The own world (src/creator/creatures.js): one more slime at (x, z), and send it away again. */
@@ -129,7 +91,6 @@ export function update(dt) {
     const want = resting ? 0.97 + Math.sin(G.time.now * 3 + s.hx) * 0.03 : 0.74 + 0.32 * lift + 0.17 * wave;
     s.st = s.st === undefined ? want : s.st + (want - s.st) * Math.min(1, dt * 26);
     const w = 1 / Math.sqrt(s.st); s.body.scale.set(w, s.st, w);
-    s.drop.position.y = 0.76 - 0.09 * wave;
     s.shadow.scale.setScalar(1 - 0.34 * lift);
   }
 }

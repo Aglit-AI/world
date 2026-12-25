@@ -1,0 +1,260 @@
+import {canopy} from './canopy.js';
+import {createStore,round,box} from '../climb/solids.js';
+import {addBench} from '../benches.js';
+import {coffeePart} from './coffee.js';
+import { KITDATA,model,scenerySource } from '../anime/env/kit.js';
+import { foliageMat } from '../anime/look/cohesion.js';
+import * as T from 'three';
+
+// Cover each wing in the building's own street grid. Exclude courtyards.
+function wings(rings, inside) {
+  const rim=rings[0];
+  let yaw=0,longest=0;
+  rim.forEach(([x,z],i)=>{
+    const [u,v]=rim[(i+1)%rim.length],length=Math.hypot(u-x,v-z);
+    if(length>longest){longest=length;yaw=Math.atan2(u-x,v-z)}
+  });
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  const local=rings.map(r=>r.map(([x,z])=>[x*c-z*s,x*s+z*c]));
+  const axis=k=>{
+    const a=local[0].map(p=>p[k]),lo=Math.min(...a),span=Math.max(...a)-lo;
+    const n=Math.min(80,Math.max(1,Math.round(span/2)));
+    return {lo,n,step:span/n};
+  };
+  const X=axis(0),Z=axis(1);
+  const rows=Array.from({length:Z.n},(_,j)=>Array.from({length:X.n},(_,i)=>{
+    const x=X.lo+(i+.5)*X.step,z=Z.lo+(j+.5)*Z.step;
+    // A center-only sample lets gables bridge narrow courtyards or extend
+    // past a clipped corner. Sample inside the cell corners as well.
+    const within=(a,b)=>inside(a,b,local[0])&&!local.some((r,k)=>k&&inside(a,b,r));
+    if(!within(x,z))return false;
+    if(local.length===1&&local[0].length===4)return true;
+    const w=.36*X.step,h=.36*Z.step;
+    return within(x-w,z-h)&&within(x+w,z-h)&&within(x+w,z+h)&&within(x-w,z+h);
+  }));
+  const result=[];
+  for(let j=0;j<Z.n;j++)for(let i=0;i<X.n;i++){
+    if(!rows[j][i])continue;
+    let w=0,h=0,best=0,limit=X.n-i;
+    for(let k=j;k<Z.n&&rows[k][i];k++){
+      let run=1;
+      while(run<limit&&rows[k][i+run])run++;
+      limit=run;
+      if(run*(k-j+1)>best){w=run;h=k-j+1;best=w*h}
+    }
+    for(let k=j;k<j+h;k++)rows[k].fill(false,i,i+w);
+    const x=X.lo+(i+w/2)*X.step,z=Z.lo+(j+h/2)*Z.step;
+    const a=w*X.step,b=h*Z.step;
+    if(Math.min(a,b)<3||Math.max(a,b)<5)continue;
+    result.push({x:c*x+s*z,z:c*z-s*x,width:Math.min(a,b),length:Math.max(a,b),yaw:yaw+(a>b?Math.PI/2:0)});
+  }
+  return result.sort((a,b)=>b.width*b.length-a.width*a.length);
+}
+
+const root='../../assets/anime/world/';
+const files=['table','bench','lantern','barrel','vase_tall','tree_round_a','tree_round_b','tree_round_c','pine_a','pine_b','pine_c','tree_twisted_a','tree_twisted_b','bush','bush_flowers','roof_6x8','gable_6','roof_dormer','chimney','roof_tower','roof_porch'];
+const paint={Bark_NormalTree:'#977358',Bark_TwistedTree:'#906249',Flowers:'#ffb7c6',MI_WoodTrim:'#744359',MI_Plaster:'#ffdfab',MI_RockTrim:'#aa8b93',MI_Brick:'#bd6452',MI_WindowGlass:'#ffca67',MI_MetalOrnaments:'#ffbc44'};
+// Bark radius in kit metres at gripping height, above the root flare.
+// Use a finite round wall so walking into a trunk starts the same climb as
+// a facade. The crown is still permeable above the top of the woody stem.
+const barkRadius={tree_round_a:.41,tree_round_b:.41,tree_round_c:.38,
+  tree_twisted_a:1.04,tree_twisted_b:.91,pine_a:.21,pine_b:.33,pine_c:.31};
+export async function roofBuilder(fetchAsset,inside,offset){
+  const [index,bin]=KITDATA.ready?[null,null]:await Promise.all(['world.json','world.bin'].map(f=>offset?scenerySource(f):fetchAsset(root+f)));
+  const parts=new Map(),maps=new Map(),loader=new T.TextureLoader();
+  const foliage=canopy();
+  // Small furniture repeats over whole districts. Submit just the nearby
+  // instances, retaining their exact seats and collision data at all ranges.
+  const props=new Set();
+  let eyeX=Infinity,eyeY=Infinity,eyeZ=Infinity;
+  function updateProps(batch){
+    const {rows,meshes,shown,range}=batch;
+    let changed=false;
+    for(let i=0;i<rows.length;i++){
+      const e=rows[i][0].elements,far=range+(shown[i]?10:0);
+      const draw=Number((e[12]-eyeX)**2+(e[13]-eyeY)**2+(e[14]-eyeZ)**2<far*far);
+      if(draw!==shown[i]){changed=true;shown[i]=draw}
+    }
+    if(!changed)return;
+    const tint=new T.Color();
+    for(const {mesh,slot} of meshes){
+      let n=0;
+      for(let i=0;i<rows.length;i++)if(shown[i]){
+        const [matrix,color]=rows[i];
+        mesh.setMatrixAt(n,matrix);
+        mesh.setColorAt(n++,tint.set(paint[slot]||color).multiplyScalar(1.45));
+      }
+      mesh.visible=!!n;mesh.count=n;
+      if(n){mesh.instanceColor.needsUpdate=mesh.instanceMatrix.needsUpdate=true;mesh.boundingSphere=null}
+    }
+  }
+  function follow(p){
+    foliage.follow(p);
+    if((p.x-eyeX)**2+(p.y-eyeY)**2+(p.z-eyeZ)**2<16)return;
+    eyeX=p.x;eyeY=p.y;eyeZ=p.z;
+    for(const batch of props)updateProps(batch);
+  }
+  function geometry(p){
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.BufferAttribute(new Float32Array(bin,p.p,p.n*3),3));
+    geo.setIndex(new T.BufferAttribute(new (p.i32?Uint32Array:Uint16Array)(bin,p.i,p.ic),1));
+    if(p.u!==undefined)geo.setAttribute('uv',new T.BufferAttribute(new Float32Array(bin,p.u,p.n*2),2));
+    const normals=new Int8Array(bin,p.nr,p.n*4),xyz=new Int8Array(p.n*3);
+    for(let i=0;i<p.n;i++)for(let k=0;k<3;k++)xyz[3*i+k]=normals[4*i+k];
+    geo.setAttribute('normal',new T.BufferAttribute(xyz,3,true));
+    return geo;
+  }
+  for(const name of files){
+    const plant=/^(tree_|pine_|bush)/.test(name);
+    const pieces=[];
+    if(KITDATA.ready){
+      const levels=plant?[0,1,2].map(i=>model(name,i).children):null;
+      for(const mesh of (levels?.at(-1)||model(name,99).children)){
+        const slot=mesh.material.name,leaves=slot.startsWith('Leaves');
+        const opts={side:T.DoubleSide,alphaTest:mesh.material.alphaTest,map:mesh.material.map};
+        const material=leaves?foliageMat({...opts,detail:0,tip:'foliageTip'}):new T.MeshToonMaterial(opts);
+        pieces.push({geo:mesh.geometry,material,slot,leaves,lods:levels?.map(row=>row.find(m=>m.material.name===slot).geometry)});
+      }
+    }else for(const p of index.models[name].lods.at(-1)){
+      const lods=plant?index.models[name].lods.map(row=>geometry(row.find(item=>item.m===p.m))):null;
+      const geo=lods?.at(-1)||geometry(p);
+      const opts={side:T.DoubleSide,alphaTest:p.at||0};
+      if(p.t){
+        const path=root+index.textures[p.t];
+        if(!maps.has(path))maps.set(path,loader.loadAsync(typeof embeddedTextures==='undefined'?path:embeddedTextures[path.split('/').pop()]));
+        const map=await maps.get(path);
+        map.flipY=false;map.wrapS=map.wrapT=T.RepeatWrapping;
+        map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+        opts.map=map;
+      }
+      const leaves=p.m.startsWith('Leaves');
+      const material=leaves?foliageMat({...opts,detail:0,tip:'foliageTip'}):new T.MeshToonMaterial(opts);
+      pieces.push({geo,material,slot:p.m,leaves,lods});
+    }
+    if(offset&&barkRadius[name]){
+      const bark=pieces.find(piece=>piece.slot.startsWith('Bark_')).lods[0];
+      if(!bark.boundingBox)bark.computeBoundingBox();
+      pieces.stemHeight=bark.boundingBox.max.y;
+    }
+    parts.set(name,pieces);
+  }
+  const batches=new Map(),obj=new T.Object3D(),missing=new Set();
+  // Share each block's lifetime with its trunks. A distance-driven change
+  // of leaf or bark mesh never removes a surface from under the player.
+  const trunks=[];
+  function trunk(x,y,z,radius,height,tree){
+    if(!offset)return;
+    trunks.push(round(offset.x+x,offset.z+z,Math.max(.2,radius),
+      -Infinity,offset.y+y+height,'wall',{tree,base:y+offset.y}));
+  }
+  function put(name,x,y,z,yaw,w,h,d,tint,species){
+    if(name==='coffeeCounter'&&!parts.has(name))parts.set(name,[coffeePart()]);
+    const pieces=parts.get(name);
+    if(!pieces?.length){
+      if(location.hash==='#dev'&&missing.size<12&&!missing.has(name)){
+        missing.add(name);console.warn('[scenery] Missing kit part',name);
+      }
+      return;
+    }
+    if(offset&&barkRadius[name])trunk(x,y,z,barkRadius[name]*Math.sqrt(w*d),pieces.stemHeight*h,species||(name.startsWith('pine')?'Pine':'Broadleaf tree'));
+    obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.set(w,h,d);obj.updateMatrix();
+    if(!batches.has(name))batches.set(name,[]);
+    batches.get(name).push([obj.matrix.clone(),tint]);
+  }
+  function fit(b,y,tint,mode,pitch){
+    b.ridges=[];
+    if(mode==='flat'||b.roofBudget===0)return;
+    if(b.profile){
+      const width=Math.sqrt(Math.abs(b.rim[0].reduce((sum,[x,z],i,r)=>{
+        const [u,v]=r[(i+1)%r.length];return sum+x*v-z*u;
+      },0)/2));
+      put('roof_tower',b.x,y,b.z,0,width/4,(b.base+b.height-y)*pitch/6.79,width/4,tint);
+      return;
+    }
+    b.wings??=wings(b.rim,inside);
+    for(const [i,wing] of b.wings.entries()){
+      const {x,z,yaw,width,length}=wing,s=Math.sin(yaw),c=Math.cos(yaw);
+      const lanes=Math.ceil(width/26),w=width/lanes,k=w/6;
+      // The kit is 8.24 m wide with a 4.89 m peak. Limit overhang and
+      // let short houses keep a shallower roof than large public buildings.
+      const h=Math.min((b.roofBudget??Infinity)/4.89,Math.min(1.85,w*.073,Math.max(.48,b.height*.125))*pitch);
+      const count=Math.ceil(length/16),step=length/count;
+      for(let lane=0;lane<lanes;lane++){
+        const shift=(lane+.5-lanes/2)*w;
+        b.ridges.push({x:x+c*shift,z:z-s*shift,yaw,width:w,length,rise:Math.max(0,4.89*h-.09)});
+        function piece(name,u,v,l,r,a,b,d){
+          u+=(lane+.5-lanes/2)*w;
+          put(name,x+c*u+s*l,y+v,z-s*u+c*l,yaw+r,a,b,d,tint);
+        }
+        for(let j=0;j<count;j++){
+          const l=(j+.5-count/2)*step;
+          piece('roof_6x8',0,-.09,l,0,(w+.78)/8.24,h,(step+.65)/9.65);
+          if(step>8&&w>8&&h>.8&&mode!=='simple'){
+            for(const side of [-1,1])piece('roof_dormer',side*w*.17,h*2.22-.8,l,side<0?Math.PI:0,1.55,1.44,1.6);
+          }
+        }
+        for(const sign of [-1,1])piece('gable_6',0,0,sign*length/2,sign<0?Math.PI:0,w/6.7,h,1);
+        if(mode!=='simple'&&length>12)piece('chimney',w*.12,h*2.65-.6,-length*.3,0,1.55,1.9,1.55);
+        if(mode==='temple'&&i===0&&w>6){
+          // A smaller second eave over a solid central clerestory.
+          const rise=3.3*h;
+          for(let j=0;j<count;j++)piece('roof_6x8',0,rise,(j+.5-count/2)*step*.75,0,w*.092,h*.78,step*.084);
+          for(const sign of [-1,1])piece('gable_6',0,rise,sign*length*.375,sign<0?Math.PI:0,w*.1,h*.77,1);
+          b.ridges.at(-1).rise=rise+3.4*h;
+        }
+        if(mode==='spire'&&i===0&&w>7){
+          const t=Math.min(w*.135,1.25);
+          piece('roof_tower',0,h*2.6,0,0,t,t,t);
+        }
+      }
+    }
+  }
+  function discard(){batches.clear();trunks.length=0}
+  function flush(parent){
+    // The builder is shared across tiles. Never carry a failed batch into the next one.
+    try{draw(parent)}finally{discard()}
+  }
+  function draw(parent){
+    if(trunks.length){
+      const store=parent.userData.climb??=createStore();
+      for(const solid of trunks)store.add(solid);
+    }
+    for(const [name,rows] of batches){
+      const pieces=parts.get(name);
+      if(!pieces?.length)continue;
+      if(offset&&name==='bench'){
+        const store=parent.userData.climb??=createStore();
+        for(const [matrix] of rows){
+          addBench(parent,matrix,offset);
+          const e=matrix.elements;
+          store.add(box(offset.x+e[12],offset.z+e[14],1.39*Math.hypot(e[0],e[2]),.26*Math.hypot(e[8],e[10]),
+            Math.atan2(-e[2],e[0]),offset.y+e[13]-.12,offset.y+e[13]+.52*e[5],'thing'));
+        }
+      }
+      if(pieces[0].lods){foliage.add(parent,name,rows,pieces,paint);continue}
+      if(offset&&['bench','lantern','coffeeCounter','table','barrel','vase_tall'].includes(name)){
+        const meshes=pieces.map(({geo,material,slot})=>{
+          const mesh=new T.InstancedMesh(geo,material,rows.length);
+          mesh.name=name;mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh);
+          return {mesh,slot};
+        });
+        const batch={rows,meshes,shown:new Uint8Array(rows.length).fill(255),range:name==='lantern'?55:84};
+        props.add(batch);updateProps(batch);
+        meshes[0].mesh.addEventListener('dispose',()=>props.delete(batch));
+        continue;
+      }
+      for(const {geo,material,slot,leaves} of pieces){
+      const mesh=new T.InstancedMesh(geo,material,rows.length);
+      rows.forEach(([matrix,tint],i)=>{
+        mesh.setMatrixAt(i,matrix);
+        const color=new T.Color(paint[slot]||tint);
+        if(leaves)color.lerp(new T.Color(0xffffff),.68);
+        mesh.setColorAt(i,color.multiplyScalar(leaves?1.12:1.45));
+      });
+      mesh.name=name;
+      mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh);
+    }
+    }
+  }
+  return {fit,flush,put,trunk,follow,discard};
+}

@@ -1,4 +1,5 @@
 // Preview one character and choose a public name before entering the world.
+import { roleNames, roleOf } from '../net/roles.js';
 import { perk } from '../mount/perks.js';
 import { randomName } from '../wardrobe/random.js';
 import { G, on, emit, getBootSave, heightAt } from '../core.js';
@@ -7,13 +8,16 @@ import { KINDS, KIND } from '../shapes/kinds.js';
 import { cleanShape } from '../shapes/ids.js';
 import { makeAvatar } from '../shapes/avatar.js';
 import { HEROES, WORLD } from '../data.js';
+import { bodyOf } from './vrmhero.js';
+import { file } from './line/files.js';
 import { cleanName, nameProblem, NAME_MAX } from '../wardrobe/name.js';
 
 // Picker order only. Persisted forms and multiplayer use the original stable IDs.
 const featured = new Set([
+  'rileyna', 'christcrane',
   'enemy_zean', 'treelliot', 'npc_brindle', 'brianton', 'sebowl', 'shivmel', 'npc_felele',
   'npc_brannoc', 'npc_elder_wick', 'npc_sabina_crook', 'npc_dave', 'npc_julie', 'npc_rachel', 'npc_cindy', 'npc_ash', 'npc_quill_haverby', 'npc_magda_thole',
-  'npc_rook_dannick', 'npc_cobb_merriday', 'ellie', 'shijade', 'kellers', 'somfong',
+  'npc_rook_dannick', 'npc_cobb_merriday', 'ellie', 'momo', 'shijade', 'kellers', 'somfong', 'alexjen', 'alx', 'elon2x',
   'npc_lucas_npc', 'npc_jichen', 'npc_carshiv', 'npc_mikelex', 'npc_vik', 'npc_matt_ryan',
   'kevin', 'tong', 'angus', 'kaya', 'toro', 'enemy_twirlsam',
 ]);
@@ -22,10 +26,16 @@ export const ORDER = [
   ...[...featured].filter(id => KIND[id]),
   ...KINDS.map(k => k.id).filter(id => !featured.has(id)),
 ];
-const aliases = { treelliot: 'Trelliot', brianton: 'Mr Brian Mr. Brian' };
+const aliases = { momo:'cat kitten ginger orange peach tabby', rileyna:'Riley human hero moonblade lumen', sahur:'Tung Tung Sahur Tung Tung Sahar Tung Tung Tung Sahar wooden bat', christcrane:'Chris Crane chess king', npc_mikelex: 'Mike Lex robot robotic lantern', sebowl: 'Sebbowl ramen noodle bowl', treelliot: 'Trelliot', brianton: 'Mr Brian Mr. Brian' };
 const entry = id => HEROES[id] || KIND[id];
 const form = id => KIND[id] ? cleanShape(S.saved?.s === id ? S.saved : { s: id }) : null;
 let preview, photo, shoot;
+// Title-only framing. Keep short creatures above the portrait tray without
+// scaling up their models or touching the gameplay camera.
+export function previewHeight(){
+  const id=ORDER[S.sel];
+  return preview?.kind.id===id?preview.tall:KIND[id]?.tall;
+}
 const photos = new Map();
 export const rosterPortrait = id => photos.get(id);
 
@@ -48,8 +58,8 @@ function portraits() {
   for (const i of matches) {
     if (i < 4) continue;
     const tile = row.children[i];
-    if (tile.offsetLeft > row.scrollLeft + row.clientWidth) break;
-    if (tile.offsetLeft + tile.offsetWidth < row.scrollLeft) continue;
+    if (tile.offsetLeft >= row.scrollLeft + row.clientWidth) break;
+    if (tile.offsetLeft + tile.offsetWidth <= row.scrollLeft) continue;
     if (!photos.has(ORDER[i])) { scanPortraits = true; photo = makeAvatar(form(ORDER[i]), G.three.scene, { portrait: true }); break; }
   }
 }
@@ -58,21 +68,22 @@ function showCreature(id, dt) {
   if (!KIND[id]) return;
   if (!preview) preview = makeAvatar(form(id), G.three.scene);
   if (!preview.ready) return;
-  const c = WORLD.titleCam, x = c.x + 0.42, z = c.z + 0.2;
-  Object.assign(preview.st, { x, y: heightAt(x,z), z, yaw: (id === 'npc_ash' || id === 'npc_cindy' ? 0.85 : 0) + 0.23 * Math.sin(S.t * 0.85) });
+  const c = WORLD.overlook, x = c.x + 0.42, z = c.z + 0.2;
+  Object.assign(preview.st, { x, y: heightAt(x,z), z, yaw: c.yaw - .24 + (id === 'npc_ash' || id === 'npc_cindy' ? 0.85 : 0) + 0.23 * Math.sin(S.t * 0.85) });
   preview.show(true); preview.update(dt);
 }
 
-const LINE = { npc_elder_wick: 'Village elder · Grandma Apu', npc_sabina_crook: 'Lamplighter · Grandma Yi', npc_dave: 'Bard · Church choir', npc_julie: 'Church choir · Julie', npc_brannoc: 'Smith · Baker on the side', shivmel: 'Winged desert camel', npc_felele: 'Sniper · Hold attack for a piercing shot', shijade: 'Jade moth fox', kellers: 'Peach cloud bunny', somfong: 'Sunset owl seal', npc_magda_thole: 'Lighthouse bear', npc_rook_dannick: 'Carved wooden guard', npc_quill_haverby: 'Scholar of ruins', npc_cobb_merriday: 'Traveling coffee maker', enemy_zean: 'Knitting monster · Cross Stitch', npc_rachel: 'Keeper of maps and old stones', npc_ash: 'Post rider · Bramble', npc_cindy: 'Bike builder · Shop bike', npc_brindle: 'Merchant · With Mr. Brianton', brianton: 'Pack snail · Sorrel’s moves', sorrel: 'Fire sword · Close combat', maren: 'Briar glaive · Healing', niv: 'Frost bow · Long range', tock: 'Storm orbs · Area attacks' };
+const LINE = { npc_mikelex:'Lamp Lane robot', sebowl:'Rolling ramen boss', npc_elder_wick: 'Village elder · Grandma Apu', npc_sabina_crook: 'Lamplighter · Grandma Yi', npc_dave: 'Bard · Church choir', npc_julie: 'Church choir · Julie', npc_brannoc: 'Smith · Baker on the side', shivmel: 'Winged desert camel', npc_felele: 'Sniper · Hold attack for a piercing shot', shijade: 'Jade moth fox', kellers: 'Peach cloud bunny', somfong: 'Sunset owl seal', npc_magda_thole: 'Lighthouse bear', npc_rook_dannick: 'Carved wooden guard', npc_quill_haverby: 'Scholar of ruins', npc_cobb_merriday: 'Traveling coffee maker', enemy_zean: 'Knitting monster · Cross Stitch', npc_rachel: 'Keeper of maps and old stones', npc_ash: 'Post rider · Bramble', npc_cindy: 'Bike builder · Shop bike', npc_brindle: 'Travelling merchant', brianton: 'Pack snail · Sorrel’s moves', sorrel: 'Fire sword · Close combat', maren: 'Briar glaive · Healing', niv: 'Frost bow · Long range', tock: 'Storm orbs · Area attacks' };
 let matches = ORDER.map((_, i) => i);
 
 const S = { sel: 1, companion: '', edited: false, fresh: true, last: null, names: {}, checked: false, shown: false, pad: {}, down: null, t: 0, cast: null, lineT: 0 };
-let box = null, tagInput = null, jump = null, row = null, line = null, input = null, msg = null, tag = null;
+let reveal;
+let box = null, tagInput = null, jump = null, row = null, line = null, input = null, msg = null;
 
 function matchesCast(id, q) {
   if (q === 'friends' || q === 'friend') return featured.has(id);
   const d = entry(id);
-  return [d.name, d.meme && 'brain rot brainrot memes', aliases[id], LINE[id], d.line,
+  return [d.name, d.meme && 'italian brain rot italian brainrot italian memes', aliases[id], LINE[id], d.line,
     d.boss && 'boss', d.enemy && 'enemy', d.npc && 'npc', HEROES[id] && 'hero']
     .filter(Boolean).join(' ').toLowerCase().includes(q);
 }
@@ -143,8 +154,13 @@ function build() {
   const actions = document.querySelector('.title-actions'); if (!actions || !G.sys.ui) return;
   box = document.createElement('div'); box.className = 'tp';
   box.innerHTML = '<button class="tp-prev" aria-label="Previous character">‹</button><div class="tp-row" role="radiogroup" aria-label="Character"></div><button class="tp-next" aria-label="Next character">›</button><div class="tp-line" aria-live="polite"></div>' +
-    '<div class="tp-name"><label for="tp-in">Name</label><input id="tp-in" maxlength="' + NAME_MAX + '" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Your name"><span class="tp-suffix">#</span><input id="tp-tag-input" aria-label="Player tag" value="TRAV" readonly maxlength="12" autocomplete="off" spellcheck="false"></div><div class="tp-msg"></div>';
+    '<div class="tp-name"><label for="tp-in">Name</label><input id="tp-in" maxlength="' + NAME_MAX + '" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="Your name"><span class="tp-suffix">#</span><input id="tp-tag-input" aria-label="Player tag" aria-describedby="tp-reservation" value="TRAV" readonly maxlength="12" autocomplete="off" spellcheck="false"></div><small id="tp-reservation">Guests use #TRAV. Sign in to choose and reserve your name + tag.</small><div class="tp-msg"></div>';
   actions.prepend(box);
+  reveal = document.createElement('div');
+  reveal.className = 'character-reveal';
+  reveal.setAttribute('aria-hidden','true');
+  reveal.innerHTML = '<span></span><strong></strong>';
+  document.body.append(reveal);
   row = box.querySelector('.tp-row'); line = box.querySelector('.tp-line'); input = box.querySelector('input'); msg = box.querySelector('.tp-msg');
   for (let i = 0; i < ORDER.length; i++) {
     const d = entry(ORDER[i]), b = document.createElement('button');
@@ -153,7 +169,7 @@ function build() {
   }
   // Filter the existing row so portraits keep their place and loaded images.
   jump = document.createElement('input');
-  jump.type = 'search'; jump.className = 'tp-find'; jump.placeholder = 'Search cast';
+  jump.type = 'search'; jump.className = 'tp-find'; jump.placeholder = 'Search characters'; jump.id = 'tp-search-input'; jump.hidden = true;
   jump.setAttribute('aria-label', 'Search characters'); jump.autocomplete = 'off';
   jump.oninput = () => {
     const q = jump.value.trim().toLowerCase();
@@ -172,10 +188,25 @@ function build() {
       ?? matches.find(i => nameAt(i).includes(q))
       ?? matches[0]);
   };
+  const identity = document.createElement('div'), nameField = box.querySelector('.tp-name');
+  identity.className = 'tp-identity';
+  const search = document.createElement('button');
+  search.type = 'button'; search.className = 'tp-search';
+  search.setAttribute('aria-controls', jump.id);
+  search.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true"><g><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></g><path d="M5 5l14 14M19 5 5 19"/></svg>';
+  function showSearch(open) {
+    nameField.hidden = open; jump.hidden = !open;
+    search.setAttribute('aria-expanded', String(open));
+    search.setAttribute('aria-label', open ? 'Close search' : 'Search characters');
+    if (open) jump.focus();
+    else if (jump.value) { jump.value = ''; jump.oninput(); }
+  }
+  showSearch(false);
+  search.onclick = () => showSearch(jump.hidden);
   jump.onkeydown = e => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') return;
-    if (e.key === 'Escape') { jump.value = ''; jump.oninput(); }
-    else if (e.key === 'Enter' && matches.length) select(S.sel, true);
+    if (e.key === 'Escape') { showSearch(false); search.focus(); }
+    else if (e.key === 'Enter' && matches.length) { showSearch(false); select(S.sel, true); }
     else if (e.key === 'ArrowDown') select(S.sel + 1);
     else if (e.key === 'ArrowUp') select(S.sel - 1);
     else return;
@@ -194,11 +225,12 @@ function build() {
     const label = type ? type[0].toUpperCase() + type.slice(1) : 'Weapon · Auto';
     weaponChoice.add(new Option(label + (['sword', 'hammer'].includes(type) ? ' · Parry' : ''), type));
   }
-  box.querySelector('.tp-name').after(jump, petButton, weaponChoice);
+  nameField.before(identity); identity.append(nameField, jump, search);
+  identity.after(petButton, weaponChoice);
   const rescan = () => { scanPortraits = true; };
   row.addEventListener('scroll', rescan, { passive: true });
   new ResizeObserver(rescan).observe(row);
-  row.addEventListener('click', (e) => { const b = e.target.closest('.tp-h'); if (b) select(+b.dataset.i, true); });
+  row.addEventListener('click', (e) => { const b = e.target.closest('.tp-h'); if (b) { showSearch(false); select(+b.dataset.i, true); } });
   import('../creator/photo.js').then(m => { shoot = m.photographFigure; });
   box.querySelector('.tp-prev').onclick = () => select(S.sel - 1, true);
   box.querySelector('.tp-next').onclick = () => select(S.sel + 1, true);
@@ -218,7 +250,6 @@ function build() {
     if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); e.stopPropagation(); go(); }
     else if (e.code === 'Escape') { input.blur(); }
   });
-  tag = document.createElement('div'); tag.className = 'tp-tag'; document.body.appendChild(tag);
   window.addEventListener('keydown', onKey, true);
   window.addEventListener('pointerdown', (e) => { S.down = { x: e.clientX, y: e.clientY }; }, true);
   window.addEventListener('pointerup', onPointerUp, true);
@@ -227,7 +258,11 @@ function build() {
     const b = e.target.closest && e.target.closest('.title-btns [data-act]');
     if (!b || !visible() || !['enter','local','signin'].includes(b.dataset.act)) return;
     const p = publicProblem();
-    if (p) { e.preventDefault(); e.stopPropagation(); msg.textContent = p; input.focus({ preventScroll: true }); }
+    if (p) {
+      e.preventDefault(); e.stopPropagation(); msg.textContent = p;
+      const field = !tagInput.readOnly && tagInput.value && (/^trav$/i.test(tagInput.value) || !/^[a-zA-Z0-9_-]{1,12}$/.test(tagInput.value)) ? tagInput : input;
+      field.focus({ preventScroll: true });
+    }
   }, true);
 }
 
@@ -240,13 +275,34 @@ function visible() {
   return !modal && !!S.cast;
 }
 
+function guestName() {
+  try { return localStorage.getItem('world.guest-name') || ''; } catch { return ''; }
+}
 function publicProblem() {
+  if (box?.querySelector('.channel-pick input[aria-invalid="true"]')) return 'Enter a valid secret code or choose a numbered channel.';
   if (!matches.length) return 'Clear the search to choose a character.';
-  if (!tagInput.readOnly && (!/^[a-zA-Z0-9_-]{1,12}$/.test(tagInput.value) || /^trav$/i.test(tagInput.value))) return 'Choose a tag with 1–12 letters, numbers, underscores or dashes. TRAV is for guests.';
+  if (!tagInput.readOnly && /^trav$/i.test(tagInput.value)) return '#TRAV is reserved for guests. Choose another tag.';
+  if (!tagInput.readOnly && tagInput.value && !/^[a-zA-Z0-9_-]{1,12}$/.test(tagInput.value)) return 'Use up to 12 letters, numbers, underscores or dashes for your tag.';
   const value = input.value.trim().normalize('NFKC');
   return nameProblem(value) || (/^\p{L}[\p{L}\p{M}\p{N} _.'-]{0,15}$/u.test(value) ? '' : 'Start with a letter and use up to 16 characters.');
 }
 export function nameError(text) { msg.textContent = text; input.focus({ preventScroll: true }); }
+
+// The first picker is interactive before player.init and the title cast.
+// Warm the selected files in the same cache the rig queue uses. Leave
+// decoding and all scene changes to the queue once the renderer is ready.
+let primeTimer, primed = false;
+function primeSelection(id) {
+  clearTimeout(primeTimer);
+  if (S.cast?.length || !HEROES[id] || navigator.connection?.saveData) return;
+  function prime() {
+    if (G.mode !== 'title' || ORDER[S.sel] !== id || S.cast?.length) return;
+    primed = true;
+    Promise.all([file(bodyOf(id).file), file('moves.bin')]).catch(() => {});
+  }
+  if (!primed) prime();
+  else primeTimer = setTimeout(prime, 150); // skip intermediate choices during a scroll
+}
 
 function select(i, byPointer) {
   if (!matches.length) return;
@@ -258,12 +314,24 @@ function select(i, byPointer) {
   const id = ORDER[S.sel], d = entry(id);
   if (row) row.querySelectorAll('.tp-h').forEach((b, k) => { b.tabIndex = k === S.sel ? 0 : -1; b.classList.toggle('sel', k === S.sel); b.setAttribute('aria-checked', k === S.sel ? 'true' : 'false'); });
   if (line) { line.style.setProperty('--hc', d.colors?.ui || (d.boss ? "#844749" : "#397074")); line.innerHTML = '<b></b><span></span>'; line.firstChild.textContent = d.name; line.lastChild.textContent = LINE[id] || ''; S.miss = null; }
-  checkFigure();
   if (box) box.style.setProperty('--hc', d.colors?.ui || (d.boss ? "#844749" : "#397074"));
 
   if (msg) msg.textContent = '';
   const m = castOf(id);
-  for (const c of S.cast || []) if (c.h && !c.mine) c.h.setFace(c === m ? 'happy' : 'neutral');
+  primeSelection(id);
+  // Only the selected hero needs a live rig. The opening loads its full cast separately.
+  if (m) {
+    m.h ||= G.sys.player.loadHero(id);
+    m.offset = m.start;
+    m.requested = S.t;
+    G.sys.player.stowWeapon(m.h, true);
+    m.h.setAnim('idle', { restart: true });
+  }
+  checkFigure();
+  for (const c of S.cast || []) if (c.h && !c.mine) {
+    c.smile = c === m && byPointer ? .75 : 0;
+    c.h.setFace(c.smile ? 'happy' : 'neutral');
+  }
   emit('ui:hover', {});
   if (row && row.clientWidth) {
     const item = row.children[S.sel], x = item.offsetLeft - row.scrollLeft;
@@ -273,18 +341,19 @@ function select(i, byPointer) {
 }
 const castOf = (id) => (S.cast || []).find((c) => c.id === id) || null;
 // A figure that has not appeared after the cast's patience (allow extra time on slow devices) is treated as not loading.
-const missing = (id) => { const m = castOf(id); return S.t > 18 && (!m || !m.h || !m.h.skin); };
+const missing = (id) => { const m = castOf(id); return S.t - (m?.requested || 0) > 18 && !m?.h?.skin; };
 function checkFigure() {
   if (!line || !line.lastChild) return;
   const id = ORDER[S.sel];
   if (KIND[id]) {
-    line.lastChild.textContent = preview?.failed ? 'Model unavailable' : LINE[id] || (KIND[id].meme ? KIND[id].line : KIND[id].boss ? 'Mini boss' : KIND[id].npc ? 'NPC' : KIND[id].enemy ? 'Enemy' : 'Creature') + ' · Sorrel’s moves';
+    const hint = preview?.failed ? 'Model unavailable' : (LINE[id] || (KIND[id].meme ? KIND[id].line : KIND[id].boss ? 'Mini boss' : KIND[id].npc ? 'NPC' : KIND[id].enemy ? 'Enemy' : 'Creature')) + ' · ' + roleNames[roleOf(id)];
+    if (line.lastChild.textContent !== hint) line.lastChild.textContent = hint;
     return;
   }
   const miss = missing(id);
   if (S.miss === miss) return;
   S.miss = miss; line.classList.toggle('miss', miss);
-  line.lastChild.textContent = miss ? 'Their figure did not load here. You can still choose them.' : LINE[id];
+  line.lastChild.textContent = miss ? 'Their figure did not load here. You can still choose them.' : LINE[id] + ' · ' + roleNames[roleOf(id)];
 }
 
 /** Enter, A on a pad: take the first way in the title offers. */
@@ -297,7 +366,7 @@ function go() {
 }
 
 function onKey(e) {
-  if (petDialog?.open || !visible()) return;
+  if (petDialog?.open || !visible() || e.target?.closest?.('.channel-pick')) return;
   const k = e.code, inField = document.activeElement === input;
   if (inField || document.activeElement === weaponChoice || document.activeElement === tagInput || document.activeElement === jump) return;          // typing a name: keys are letters
   if (k === 'Home') select(matches[0]);
@@ -375,73 +444,77 @@ on('game:start', () => { S.stale = true; });                        // read agai
 /** Every title frame, from titlecast.update, while its line-up stands and the opening is not playing. */
 export function update(dt, cast) {
   build(); if (!box) return;
+  const gainedCast = S.cast?.length === 0 && cast.length > 0;
   S.cast = cast; S.t += dt;
   if (!S.checked || S.stale) readSave();
   if (!S.shown) {                                                    // the save may have been read early by chosen(); the screen follows here
     box.style.display = 'flex'; scanPortraits = true; S.shown = true; S.edited = false;
-    input.value = account.name.split('#')[0] || S.last?.name || (S.suggestion ??= randomName()); box.classList.toggle('saved', !S.fresh);
+    input.value = account.name.split('#')[0] || guestName() || S.last?.name || (S.suggestion ??= randomName()); box.classList.toggle('saved', !S.fresh);
     box.querySelector('.tp-row').setAttribute('aria-label', S.fresh ? 'First hero' : 'Continue as'); select(S.sel);
   }
+  if (gainedCast) select(S.sel);
   const show = visible(), fresh = S.fresh;
   box.style.display = show ? 'flex' : 'none';
   document.body.classList.toggle('tp-on', show);
   if (show && !petDialog?.open) pollPad(); else S.pad = {};
   const forward = ORDER[S.sel];
-  if (show) {
+  if (show && cast.length) {
     if (!petDialog?.open) portraits();
     showCreature(forward, dt);
   }
   if (show && (S.lineT -= dt) <= 0) { S.lineT = 0.5; checkFigure(); }
-  const c = WORLD.titleCam;
+  const c = WORLD.overlook;
   for (const m of cast) {
     if (!m.h || m.mine) continue;
     const r = m.h.root;
-    r.visible = !!m.h.skin && m.id === forward;
-    if (!r.visible) { r.position.set(c.x + m.x, heightAt(c.x + m.x, c.z + m.z), c.z + m.z); r.rotation.y = m.yaw; continue; }
+    m.h.titleSelected = m.id === forward;
+    r.visible = m.h.titleSelected && !!m.h.skin;
+    if (!r.visible) continue;
+    if (m.smile > 0 && (m.smile -= dt) <= 0) m.h.setFace('neutral');
     const x = c.x + 0.42, z = c.z + 0.2;
     r.position.set(x, heightAt(x, z), z);
-    r.rotation.y = 0;
+    r.rotation.y = c.yaw - .24;
   }
+  const ready = KIND[forward] ? preview?.kind.id === forward && preview.ready : castOf(forward)?.h?.skin;
+  const pending = show && !ready && !petDialog?.open;
+  if (pending && reveal.dataset.hero !== forward) {
+    reveal.dataset.hero = forward;
+    reveal.lastChild.textContent = entry(forward).name;
+    const face = row.children[S.sel].firstChild;
+    reveal.firstChild.replaceChildren(face.cloneNode(true));
+  }
+  reveal.hidden = !pending;
   const owner = account.name.split('#')[0];
   if (owner && !S.edited && input.value !== owner) input.value = owner;
   if (S.identity !== account.name) {
     S.identity = account.name;
     tagInput.readOnly = account.state !== 'in';
-    tagInput.value = account.name.split('#')[1] || 'TRAV';
-    tagInput.title = tagInput.readOnly ? 'Guest tag' : 'Choose your tag';
+    const savedTag = account.name.split('#')[1] || '';
+    tagInput.value = tagInput.readOnly ? 'TRAV' : /^trav$/i.test(savedTag) ? '' : savedTag;
+    tagInput.placeholder = tagInput.value;
+    tagInput.title = tagInput.readOnly ? 'Guest tag locked' : 'Choose your tag';
+    box.querySelector('#tp-reservation').textContent = tagInput.readOnly
+      ? 'Guest tag locked · Sign in to reserve a custom name + tag.'
+      : 'Play reserves your name and tag. #TRAV is for guests only.';
   }
-  const suffix = '#' + tagInput.value;
-  const lm = castOf(forward);
-  const anchor = lm?.h?.root.visible ? lm.h.root.position : preview?.ready ? { x: c.x + 0.42, z: c.z + 0.2 } : null;
-  if (show && anchor && G.three?.camera) {
-    const v = G.three.camera.position.clone().set(anchor.x, heightAt(anchor.x, anchor.z), anchor.z);
-    const point = toScreen(v, lm ? 1.82 : Math.max(1.2, preview.tall + 0.16), G.three.camera);
-    if (point) {
-      const text = (cleanName(input.value) || 'Traveler') + suffix;
-      if (tag.textContent !== text) tag.textContent = text;
-      tag.style.setProperty('--hc', HEROES[forward]?.colors.ui || '#ffd778');
-      tag.style.display = 'block';
-      const pad = tag.offsetWidth / 2 + 6;
-      tag.style.left = Math.max(pad, Math.min(innerWidth - pad, point.x)) + 'px';
-      tag.style.top = Math.max(point.y, innerHeight > 600 ? 128 : 36) + 'px';
-    }
-  } else tag.style.display = 'none';
 }
 
 export function hide() {
+  if (primeTimer) { clearTimeout(primeTimer); primeTimer = null; }
+  if (reveal) reveal.hidden = true;
   if (petDialog?.open) petDialog.close();
   if (preview) { preview.dispose(); preview = null; }
   if (photo) { photo.dispose(); photo = null; }
-  if (!box || box.style.display === 'none' && tag.style.display === 'none') return;
-  box.style.display = 'none'; tag.style.display = 'none'; document.body.classList.remove('tp-on'); S.pad = {};
+  if (!box || box.style.display === 'none') return;
+  box.style.display = 'none'; document.body.classList.remove('tp-on'); S.pad = {};
 }
 
 /** The opening asks: who walks first and under what name. `fresh` is false on a title with a saved journey. */
 export function chosen() {
   if (!S.checked) readSave();
   const id = ORDER[S.sel];
-  const name = cleanName(input?.value) || S.last?.name || (S.suggestion ??= randomName());
-  return { id: id === 'npc_felele' ? 'niv' : KIND[id] ? 'sorrel' : id, name, tag: tagInput?.value, shape: form(id), companion: S.companion, weapon: weaponChoice?.value || '', fresh: S.fresh, last: S.last?.id };
+  const name = cleanName(input?.value) || guestName() || S.last?.name || (S.suggestion ??= randomName());
+  return { id: id === 'npc_felele' ? 'niv' : KIND[id] ? 'sorrel' : id, name, tag: tagInput?.value || account.name.split('#')[1], shape: form(id), companion: S.companion, weapon: weaponChoice?.value || '', fresh: S.fresh, last: S.last?.id };
 }
 
 G.sys.titlepick = { update, hide, chosen };

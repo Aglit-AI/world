@@ -1,6 +1,6 @@
 // Aglit World server: village.mjs
-// Villages that players found and build together on unclaimed land (rules: src/village/rules.js, kept by: village-store.mjs). All shared
-// worlds of this server show the same villages; private rooms have none. Loaded by rooms.mjs.
+// Villages that players found and build together on unclaimed land (rules: src/village/rules.js, kept by: village-store.mjs). Each channel has its
+// own villages. Private rooms have none. Loaded by rooms.mjs.
 //
 // Client says:  vil {a, ...}
 //   found {x, z, n}         plant a banner here and name the village n        name {i, n}    rename (founder)
@@ -39,14 +39,21 @@ export function villageName(raw) {
 }
 
 // ---- the villages of one server --------------------------------------------------------------------------------------------------------
-const realms = new WeakMap();
-/** { db, list: id -> village, gives, raids } or null while there is nowhere to keep villages. */
-function realm(hub) {
-  const db = villages(); if (!db) return null;
-  let r = realms.get(hub);
+const realms = new WeakMap(), limits = new WeakMap();
+// Only live rooms retain a realm. Founding and donation limits span channels and reconnects.
+function realm(hub, room = hub.channels?.get(1)) {
+  if (!room?.world) return null;
+  const db = hub.opts.channelStore || villages(); if (!db) return null;
+  let r = realms.get(room);
   if (r && r.db === db) return r;
-  realms.set(hub, r = { db, list: new Map(), gives: new Map(), raids: new Map(), founds: new Map(), at: 0, names: null, namesAt: 0 });
-  for (const row of db.all()) { try { const v = JSON.parse(row.body); v.id = row.id; v.seen = row.seen; r.list.set(v.id, v); } catch { /* a row nobody can read is left alone */ } }
+  if (!limits.has(hub)) limits.set(hub, { gives: new Map(), founds: new Map() });
+  r = { room, db, list: new Map(), ...limits.get(hub), raids: new Map(), at: 0, names: null, namesAt: 0 };
+  realms.set(room, r);
+  for (const row of db.all(room.scope)) {
+    try {
+      const v = JSON.parse(row.body); v.id = row.id; v.seen = row.seen; r.list.set(v.id, v);
+    } catch { /* a row nobody can read is left alone */ }
+  }
   tidy(r);
   return r;
 }
@@ -76,12 +83,10 @@ function founded(r, ip, count) {
 }
 const tagOf = (r, p) => { const id = p.link && p.link.who ? p.link.who() : null; return id === null ? null : r.db.tag(id); };
 const joinAs = (r, p) => { const id = p.link && p.link.who ? p.link.who() : null; if (id === null) return null; const t = r.db.join(id, p.name); r.names = null; return t; };
-const mayPlace = (v, tag) => v.may === 'all' || (!!tag && (v.owner === tag || (v.may === 'chosen' && v.trust.includes(tag))));
-
 /** One village as one player sees it. People are names here, never tags. */
 function view(r, v, tag) {
   const known = names(r), mine = !!tag && v.owner === tag, day = today();
-  const o = { i: v.id, n: v.name, x: v.x, z: v.z, at: v.at, by: known.get(v.owner) || '', may: v.may, me: mine ? 1 : 0, ok: mayPlace(v, tag) ? 1 : 0, b: v.b.map((b) => {
+  const o = { i: v.id, n: v.name, x: v.x, z: v.z, at: v.at, by: known.get(v.owner) || '', may: 'all', me: mine ? 1 : 0, ok: 1, b: v.b.map((b) => {
     const e = { n: b.n, k: b.k, x: b.x, z: b.z, w: b.w, got: b.got, by: Object.entries(b.by).map(([t, n]) => [known.get(t) || '', n]).sort((a, c) => c[1] - a[1]).slice(0, 6) };
     if (b.done) e.done = 1; if (b.hurt) e.hurt = 1; if (tag && b.took && b.took[tag] === day) e.took = 1;
     return e;
@@ -89,11 +94,12 @@ function view(r, v, tag) {
   if (mine) o.trust = v.trust.map((t) => known.get(t) || '');
   return o;
 }
-const worlds = (hub) => [...hub.rooms.values()].filter((q) => q.world);
-/** Something changed: keep it and show it to everybody in every shared world. */
-function share(hub, r, v) { keep(r, v); for (const room of worlds(hub)) for (const p of room.present()) room.tell(p, { t: 'vil', a: 'one', v: view(r, v, tagOf(r, p)) }); }
-function castAll(hub, m) { for (const room of worlds(hub)) room.cast({ t: 'vil', ...m }); }
-function drop(hub, r, v) { r.db.drop(v.id); r.list.delete(v.id); r.raids.delete(v.id); castAll(hub, { a: 'gone', i: v.id }); }
+function share(hub, r, v) {
+  keep(r, v);
+  for (const p of r.room.present()) r.room.tell(p, { t: 'vil', a: 'one', v: view(r, v, tagOf(r, p)) });
+}
+function castAll(r, m) { r.room.cast({ t: 'vil', ...m }); }
+function drop(hub, r, v) { r.db.drop(v.id); r.list.delete(v.id); r.raids.delete(v.id); castAll(r, { a: 'gone', i: v.id }); }
 
 // ---- what players ask for ----------------------------------------------------------------------------------------------------------------
 const WHY = {
@@ -147,11 +153,11 @@ const DO = {
     const tag = joinAs(r, p); if (!tag) no('who');
     founded(r, p.ip, true);
     const v = { name, x, z, at: Date.now(), owner: tag, may: 'all', trust: [], next: 1, raid: 0, b: [] };
-    v.id = r.db.add(today(), JSON.stringify(v)); v.seen = today(); r.list.set(v.id, v);
+    v.id = r.db.add(today(), JSON.stringify(v), room.scope); v.seen = today(); r.list.set(v.id, v);
     share(hub, r, v); room.pay(p, { t: 'vil', a: 'new', i: v.id, l: FOUND });
   },
   site({ r, p, m, hub }) {
-    const { v } = at(r, p, m, { building: false, near: PROJECTS[m.k].shore ? VIL.SHORE + 10 : VIL.HELP }); if (!mayPlace(v, tagOf(r, p))) no('may');
+    const { v } = at(r, p, m, { building: false, near: PROJECTS[m.k].shore ? VIL.SHORE + 10 : VIL.HELP });
     if (v.b.filter((b) => !b.done).length >= VIL.OPEN) no('busy');
     const q = PROJECTS[m.k], x = q.auto ? v.x : round(m.x), z = q.auto ? v.z : round(m.z), w = q.auto ? 0 : round(m.w);
     const why = siteProblem(v, m.k, x, z, w); if (why) no(why);
@@ -159,9 +165,8 @@ const DO = {
     v.b.push({ n: v.next++, k: m.k, x, z, w, got: {}, by: {}, done: 0, hurt: 0 }); share(hub, r, v);
   },
   drop({ r, p, m, hub }) {
-    const { v, b } = at(r, p, m), tag = tagOf(r, p), mine = !!tag && v.owner === tag;
-    if (!mine && (b.done || !mayPlace(v, tag))) no(b.done ? 'founder' : 'may');
-    if (!mine && Object.keys(b.by).some((t) => t !== tag)) no('given');
+    // Channel permissions are checked before dispatch, including for founders.
+    const { v, b } = at(r, p, m);
     v.b.splice(v.b.indexOf(b), 1); share(hub, r, v);
   },
   give({ r, p, m, hub, room }) {
@@ -171,7 +176,7 @@ const DO = {
     const whole = !missing(b).length; if (whole) { b.done = Date.now(); if (done(v).length === VIL.RAID_AFTER) v.raid = Date.now(); }
     v.seen = today(); share(hub, r, v);
     room.pay(p, { t: 'vil', a: 'gave', i: v.id, n: b.n, m: m.m, q });
-    if (whole) castAll(hub, { a: 'built', i: v.id, n: b.n, p: p.slot, s: room.code });
+    if (whole) castAll(r, { a: 'built', i: v.id, n: b.n, p: p.slot, s: room.code });
   },
   mend({ r, p, m, hub, room }) {
     const { v, b } = at(r, p, m); if (!b.hurt) no('gone');
@@ -211,7 +216,8 @@ export function addVillages(SAY) {
     const say = (text) => link.send({ t: 'vil', a: 'no', of: m.a, m: text, ...(text === WHY.who ? { who: 1 } : {}) });
     if (!bucket(p, now)) { link.trouble(1, 'village rate'); return say(WHY.slow); }
     if (!room.world) return say(WHY.world);
-    const r = realm(link.hub); if (!r) return say(WHY.store);
+    if (m.a === 'rule' || m.a === 'trust') return say('Building permissions are managed by the channel.');
+    const r = realm(link.hub, room); if (!r) return say(WHY.store);
     try { DO[m.a]({ r, p, m, room, hub: link.hub }); } catch (err) { if (!(err instanceof Refused)) throw err; say(err.message); }
     return undefined;
   };
@@ -219,7 +225,7 @@ export function addVillages(SAY) {
 /** Right after 'welcome': every village, and the raid that is going on. */
 export function villageWelcome(room, p) {
   if (!room.world || !p.link) return;
-  const r = realm(p.link.hub); if (!r) return;
+  const r = realm(p.link.hub, room); if (!r) return;
   if (!room.vilDeck) { room.vilDeck = true; (room.decks ||= []).push((x, z) => { for (const v of r.list.values()) for (const b of v.b) if (b.k === 'landing' && b.done && onDeck(b, x, z, 0.6)) return true; return false; }); }   // planks carry (src/sea/referee.js)
   const tag = tagOf(r, p);
   room.tell(p, { t: 'vil', a: 'all', l: [...r.list.values()].map((v) => view(r, v, tag)) });
@@ -256,9 +262,9 @@ export function villageTick(room, now) {
   if (now - (room.vilAt || 0) < 1500) return;
   room.vilAt = now;
   const [first] = room.present(), hub = first && first.link.hub; if (!hub) return;      // nobody is here: nothing happens
-  const r = realm(hub); if (!r) return;
+  const r = realm(hub, room); if (!r) return;
   const wall = Date.now();
-  if (wall - r.at > HOUR) { r.at = wall; for (const i of tidy(r)) castAll(hub, { a: 'gone', i }); }
+  if (wall - r.at > HOUR) { r.at = wall; for (const i of tidy(r)) castAll(r, { a: 'gone', i }); }
   for (const v of r.list.values()) {
     const q = r.raids.get(v.id);
     if (q) { if (q.room === room && (room.groups.get(q.g.id) !== q.g || wall > q.until)) endRaid(hub, r, v, q); else if (hub.rooms.get(q.room.code) !== q.room) r.raids.delete(v.id); continue; }
@@ -272,14 +278,14 @@ export function villageTick(room, now) {
 }
 // ---- for building with pieces inside a village (server/raise.mjs) ------------------------------------------------------------------------
 /** The village whose land (x, z) is on, or null. */
-export function villageAt(hub, x, z) { const r = realm(hub); if (r) for (const v of r.list.values()) if (flat(x, z, v.x, v.z) <= VIL.R) return v; return null; }
+export function villageAt(hub, x, z, room) { const r = realm(hub, room); if (r) for (const v of r.list.values()) if (flat(x, z, v.x, v.z) <= VIL.R) return v; return null; }
 /** May player p change things in village v? */
-export function mayBuildIn(hub, v, p) { const r = realm(hub); return !!r && r.list.get(v.id) === v && mayPlace(v, tagOf(r, p)); }
+export function mayBuildIn(hub, v, p, room) { const r = realm(hub, room); return !!r && r.list.get(v.id) === v; }
 export const RAISED = 400;
 /** The pieces kept with village v, as short rows of plain numbers. With rows: keeps those instead and answers whether they were taken. */
-export function villageRaised(hub, v, rows) {
+export function villageRaised(hub, v, rows, room) {
   if (rows === undefined) return v.rs || [];
-  const r = realm(hub); if (!r || r.list.get(v.id) !== v || r.db.full()) return false;
+  const r = realm(hub, room); if (!r || r.list.get(v.id) !== v || r.db.full()) return false;
   if (!Array.isArray(rows) || rows.length > RAISED || !rows.every((q) => Array.isArray(q) && q.length <= 12 && q.every((n) => Number.isFinite(n)))) return false;
   if (rows.length) v.rs = rows; else delete v.rs;
   keep(r, v); return true;

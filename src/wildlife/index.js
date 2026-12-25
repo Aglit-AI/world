@@ -11,6 +11,7 @@
 //   pose(list) / unpose()     line animals up for a photo: list of { id, x, z, yaw }
 //   journal                   the wildlife journal page (journal.js)
 import * as THREE from 'three';
+import { closeEnough, pawContacts } from '../move/contacts.js';
 import { G, on, emit, C, heightAt, slopeAt, waterDepthAt, inWorld, itemCount, removeItem, grant } from '../core.js';
 import { resolveCircle } from '../world.js';
 import { ITEMS } from '../data.js';
@@ -18,7 +19,7 @@ import { asItem } from './materials.js';
 import { toonMat, addOutline, mergeGeometries } from '../toon.js';
 import { KINDS, KIND } from './kinds.js';
 import { makeKit, assemble, detail, sketch, paintMat } from './body.js';
-import { wake, call, sfx } from './voice.js';
+import { call, sfx } from './voice.js';
 import { SEED, asleepAt, herdOf, hi, hs, layout, memberOf, okSpot, placeAt, rng } from './herds.js';
 import { lend } from './wild/ways.js';
 import * as bond from './bond.js';
@@ -96,6 +97,7 @@ function showFig(a) {
   f.headBase = f.head ? f.head.position.clone() : null;
   f.headS = a.baby ? 1.3 : 1;
   f.small = [];
+  f.shifts = new Float32Array(f.legs.length);
   for (const p of [...f.legs, ...f.wings, f.tail]) if (p) p.traverse(o => { if (o.userData && o.userData.isOutline) f.small.push(o); });
   f.root.traverse(o => { if (o.isMesh && !(o.userData && o.userData.isOutline)) o.castShadow = quality === 'high'; });
   a.fig = f; a.root = f.root; a.body = f.body; a.lod = -1;
@@ -209,6 +211,9 @@ function animate(a, dt, v, b, t) {
   if (head) { head.rotation.y += sw * 0.8; head.rotation.x -= nd; }
   if (f.tail) { f.tail.rotation.y += sw * 1.4; f.tail.rotation.x += nd * 0.8; }
   body.rotation.z += sw * 0.12;
+  if (f.legs.length && !swim && g !== 'flit' && a.fl <= .01 && a.hop <= 0 && closeEnough(a.x, a.y, a.z, 10)) {
+    pawContacts(f.root, f.legs, k.legsAt, sc, a.y, f.shifts, dt, f.shadow);
+  } else if (f.legs.length) f.shifts.fill(0);
   if (f.lids) { a.blink -= dt; if (a.blink < 0) a.blink = Math.random() < 0.2 ? 0.28 : 2 + Math.random() * 4; f.lids.visible = sl > 0.5 || a.blink < 0.12; }
 }
 
@@ -428,7 +433,10 @@ function think(a, dt, t, d, p) {
   }
   if (a.swim && v > 0.3 && Math.random() < dt * 0.3) sfx('splash', x, z, 0.6);
   // shed a little now and then without being touched
-  if (!b.sleep && !a.posed && d < 22 && t - a.dropAt > DROP_WAIT * 3 && Math.random() < dt / 300) { a.dropAt = t; dropAt(a); }
+  if (k.lays && !a.baby && !b.sleep && !a.posed && d < 22 && t - a.dropAt >= 90) {
+    if (a.dropAt < -1e6) a.dropAt = t - 70 + a.seed % 14;
+    else { a.dropAt = t; dropAt(a); }
+  } else if (!k.lays && !b.sleep && !a.posed && d < 22 && t - a.dropAt > DROP_WAIT * 3 && Math.random() < dt / 300) { a.dropAt = t; dropAt(a); }
 }
 const RES = { x: 0, z: 0, hit: false };
 
@@ -459,7 +467,6 @@ function aimPost(a, t) {
 const petName = () => { const q = pets.list()[pets.outNow()]; return q ? q.n : ''; };
 function usePost() {
   const a = post && post.ref; if (!a || !a.fig) return false;
-  wake();
   const t = clock(), k = a.k;
   if (a === pets.mineNow()) { a.joy = 1.6; hearts(a, 3); sfx('pet', a.x, a.z); call(k, a.x, a.z, a.baby ? 1.5 : 1.2, 0.6); journal.toggle(true); return true; }
   if (bond.isWild(a)) { const f = bond.offer(a); if (f) { meet(k); return bond.feed(a, f); } }
@@ -516,6 +523,7 @@ function tickHearts(dt) {
 
 // ------------------------------------------------------------------ materials on the grass: shed, or left by a beaten animal. Walk over them.
 const DROP_SHAPES = {
+  egg: (s,A,B) => s.hi(A,{y:.105,sx:.082,sy:.107,sz:.082}).ball(B,{x:.043,y:.14,z:.061,s:.014}).ball(B,{x:-.025,y:.09,z:.075,s:.011}),
   shell: (s, A, B) => s.dome(A, { sx: 0.12, sy: 0.05, sz: 0.1 }).ring(B, { rx: Math.PI / 2, sx: 0.12, sy: 0.1, sz: 0.08 }),
   wool: (s, A, B) => s.ball(A, { y: 0.06, s: 0.08 }).ball(A, { x: 0.06, y: 0.05, s: 0.06 }).ball(B, { x: -0.05, y: 0.05, s: 0.06 }),
   feather: (s, A, B) => s.ball(A, { y: 0.03, sx: 0.04, sy: 0.015, sz: 0.15 }).cyl(B, { y: 0.03, z: -0.05, rx: Math.PI / 2, sx: 0.006, sy: 0.18, sz: 0.006 }),
@@ -583,14 +591,14 @@ export function init(c) {
   registerItems(); lend((x, z, r, y) => resolveCircle(x, z, r, RES, y));
   journal.init(c);
   bond.init();
-  pets.init({ figure: (id, baby) => { const q = KIND[id], k = q.pet ? { ...q, size: q.pet } : q, h = herdOf(k, 0, 0, [{ x: 0, z: 0 }], 1); return makeAnimal(memberOf(k, h, rng((Math.random() * 1e9) | 0), baby, null)); },
-    show: showFig, lod: setLod, animate, hearts, collide: (x, z, r, out) => { const o = resolveCircle(x, z, r, RES); out.x = o ? o.x : x; out.z = o ? o.z : z; } });
+  pets.init({ scene, figure: (id, baby) => { const q = KIND[id], k = q.pet ? { ...q, size: q.pet } : q, h = herdOf(k, 0, 0, [{ x: 0, z: 0 }], 1); return makeAnimal(memberOf(k, h, rng((Math.random() * 1e9) | 0), baby, null)); },
+    show: showFig, lod: setLod, animate, hearts, collide: (x, z, r, out) => {
+      const o = G.sys.real ? G.sys.world.resolveCircle(x, z, r, RES) : resolveCircle(x, z, r, RES);
+      out.x = o ? o.x : x; out.z = o ? o.z : z;
+    } });
   const start = () => { for (const k of KINDS) k.met = journal.seen(k.id); build(); };
   on('game:start', start);
   on('mode:changed', e => { const m = e && typeof e === 'object' ? (e.mode || e.to) : e; if (m === 'title' || m === 'boot') clear(); });
-  const w = () => wake();
-  addEventListener('pointerdown', w, { passive: true });
-  addEventListener('keydown', w, { passive: true });
   if (G.mode && G.mode !== 'title' && G.mode !== 'boot' && G.player) start();
 }
 

@@ -26,7 +26,7 @@ const play = (fn) => { const b = bus(); if (b) try { fn(b, b.ac.currentTime + 0.
 /** The parry that opens the combo: a long clear bell over the short knock the parry always has. */
 export function ring(perfect) {
   play((b, t) => {
-    const v = perfect ? 1 : 0.6, d = perfect ? 1.5 : 0.8;
+    const v = perfect ? 0.72 : 0.44, d = perfect ? 1.05 : 0.6;
     tone(b, t, 'sine', 1568, 1566, d, 0.16 * v); tone(b, t, 'sine', 1573, 1571, d * 0.9, 0.09 * v);          // two close tones beat against each other
     tone(b, t, 'sine', 4322, 4318, d * 0.45, 0.05 * v); tone(b, t, 'sine', 8470, 8460, d * 0.2, 0.025 * v);
     hiss(b, t, 'highpass', 6000, 3500, 0.7, 0.05, 0.2 * v);

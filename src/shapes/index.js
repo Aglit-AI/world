@@ -6,12 +6,43 @@
 // their place, including in the saddle.
 // =============================================================================
 import { G, on, emit, getBootSave } from '../core.js';
+import { flushContacts } from '../move/contacts.js';
 import { HERO_IDS } from '../data.js';
 import { weaponTypeOf } from '../arms.js';
 import { cleanShape, sameShape } from './ids.js';
 import { KIND, KINDS } from './kinds.js';
 import { makeAvatar } from './avatar.js';
 import * as picker from './picker.js';
+import { bindLocalAvatar,localAvatar } from '../wardrobe/local.js';
+
+let localBody, bound;
+function bindPlayer(){
+  if(bound)return;
+  bound=bindLocalAvatar(async(source,signal)=>{
+    const next=source===null?null:await (await import('../wardrobe/avatar.js')).importAvatar(source,signal);
+    if(signal.aborted){next?.dispose();return}
+    if(next)scene.add(next.root);
+    const old=localBody;localBody=next;
+    old?.dispose();
+    const file=next?.localFile;
+    if(next)next.localFile=null;
+    return {file};
+  });
+}
+function personal(dt,title){
+  if(!localBody)return;
+  if(title||picker.isOpen()){localBody.root.visible=false;return}
+  try{localBody.draw(G.player,dt,veiled,mine?.root)}
+  catch(err){
+    const broken=localBody;localBody=null;
+    console.warn('[World] Local avatar animation unavailable',err);
+    localAvatar.error=true;
+    localAvatar.message='Could not animate this avatar. Using your selected character.';
+    localAvatar.dispatchEvent(new Event('change'));
+    emit('toast',{text:localAvatar.message,kind:'warn'});
+    broken.dispose();
+  }
+}
 
 const FAR = 110, FLAG_COMBAT = 4;
 let scene = null, mine = null, wish = null, waiting, playing = false, told = 'null', where = '', wait = 0, odd = 0;      // waiting: chosen on the title, undefined when not
@@ -47,14 +78,23 @@ function saddle(a, height) {
   st.riderTop = st.rideH + (seated ? 0.64 : 1) * a.tall;
   return st.riderTop;
 }
+let tiltedRoot = null, beforeTilt;
 function me(dt) {
+  // A few creatures animate only one rotation axis. Restore their own
+  // transform before the next pose, including on dismount or teleport.
+  if (tiltedRoot) {
+    tiltedRoot.rotation.copy(beforeTilt);
+    tiltedRoot = null;
+  }
   const P = G.player, h = P.model, posing = picker.isOpen();
   if (!mine || !mine.ready || (!h && !posing)) { P.shape = null; return; }
   const k = mine.kind, st = mine.st; FEEL.r = k.r; FEEL.up = mine.tall * 0.68; FEEL.back = k.cam; FEEL.turn = k.feel.turn; P.shape = FEEL;
   if (posing) { picker.stand(mine, dt); if (h) veiled.push(h); veiled.push(...picker.aside()); mine.show(true); mine.update(dt); return; }
+  st.parryPose = P.hum?.parryPose;
   if (k.npc) st.weapon = weaponTypeOf(P.heroId);
   st.x = P.pos.x; st.y = P.pos.y; st.z = P.pos.z; st.yaw = P.yaw; st.vy = P.vel.y; st.state = P.state; st.speed = Math.hypot(P.vel.x, P.vel.z); st.climb = Math.hypot(P.vel.x, P.vel.y, P.vel.z); st.fight = G.combat.inCombat; st.floor = undefined;
-  const top = saddle(mine, P.ride?.h);
+  st.bench = !!P.seat?.bench;
+  const top = saddle(mine, st.bench ? P.seat.h : P.ride?.h);
   if (P.ride) {
     FEEL.up = top - mine.tall * 0.32;
     FEEL.back += 0.55;
@@ -62,19 +102,30 @@ function me(dt) {
   const act = P.action; if (st.act && !act && st.act.t > st.act.hit && st.speed > 1) mine.stop();
   const near = Math.hypot(G.cam.x - st.x, G.cam.y - (P.pos.y + top - mine.tall * 0.4), G.cam.z - st.z) < k.r + 0.6;
   veiled.push(h); mine.show(h.visible && !near); mine.update(G.mode === 'menu' && !(G.sys.net && G.sys.net.live) ? 0 : dt, act && st.act ? act.t : undefined);
+  const tumble = G.sys.player?.trafficPose?.();
+  if (tumble) {
+    // A shape replaces the hero's body entirely. Keep its own size and
+    // apply the same fall after the shape sets its pose for this frame.
+    tiltedRoot = mine.root;
+    beforeTilt ??= tiltedRoot.rotation.clone();
+    beforeTilt.copy(tiltedRoot.rotation);
+    tiltedRoot.rotation.set(tumble.pitch, st.yaw, tumble.roll, 'YXZ');
+    mine.root.position.y = st.y + tumble.lift * Math.max(1, Math.min(3, (k.r || .3) / .3));
+  }
 }
 
 // ---------- the others ----------
 function drop(slot) { const c = pals.get(slot); if (!c) return; c.a.dispose(); c.f.tall = 0; pals.delete(slot); }
 function others(dt) {
   const net = G.sys.net, live = !!(net && net.live && net.heroes); if (!live) { for (const s of [...pals.keys()]) drop(s); return; }
-  for (const [slot, c] of pals) if (net.heroes.get(slot) !== c.f || !c.f.shape || c.f.dist > FAR + 30) drop(slot);
+  for (const [slot, c] of pals) if (net.heroes.get(slot) !== c.f || !c.f.shape || c.f.cold || c.f.dist > FAR + 30) drop(slot);
   odd++;
   for (const f of net.heroes.all()) {
     if (!f.shape) continue; let c = pals.get(f.slot);
+    if (!c && (!f.visible || f.dist > FAR)) continue;
     if (!c || c.src !== f.shape) {
       const s = cleanShape(f.shape); if (!s) { f.shape = null; continue; }
-      if (c && c.a.choice.s === s.s) c.a.setLook(s.k); else { if (f.dist > FAR && !c) continue; drop(f.slot); pals.set(f.slot, c = { f, a: makeAvatar(s, scene), src: null, act: null, acc: 0 }); }
+      if (c && c.a.choice.s === s.s) c.a.setLook(s.k); else { drop(f.slot); pals.set(f.slot, c = { f, a: makeAvatar(s, scene), src: null, act: null, acc: 0 }); }
       c.src = f.shape;
     }
     const a = c.a, st = a.st, riding = !!(f.rd && f.rd.r === 1), h = f.shown;
@@ -104,15 +155,17 @@ function tell() {
 export function update(dt) {
   veiled.length = 0; const title = G.mode === 'title' || G.mode === 'boot';
   if (title && !picker.isOpen()) { if (mine) wear(null); G.player.shape = null; } else me(dt);
-  others(dt); picker.frame(dt); tell();
+  personal(dt,title);others(dt); picker.frame(dt); tell();
 }
 const kept = [];
 /** Being a creature is offered to players. While false, nothing of it is loaded into the game (main.js). */
 export const ON = true;
 export function init(ctx) {
   scene = ctx.scene; picker.init(api);
+  on('game:start',bindPlayer);
+  if(G.mode==='play'||G.mode==='dialogue')bindPlayer();
   // the hero's own `visible` still says what the game means by it; they are only left out while a picture is drawn
-  scene.onBeforeRender = () => { for (const o of veiled) { kept.push(o, o.visible); o.visible = false; } };
+  scene.onBeforeRender = () => { for (const o of veiled) { kept.push(o, o.visible); o.visible = false; } flushContacts(scene); };
   scene.onAfterRender = () => { while (kept.length) { const v = kept.pop(); kept.pop().visible = v; } };
   on('game:start', () => { playing = true; if (waiting !== undefined) { G.world.shape = waiting; waiting = undefined; } wear(get()); });
   on('mode:changed', ({ mode }) => { if (mode === 'title') { playing = false; waiting = undefined; wear(null); } });

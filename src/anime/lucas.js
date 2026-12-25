@@ -143,6 +143,29 @@ const pr = [[0.056, -0.022 + 0.004 * b], [0.068 + 0.008 * B, 0.01 + 0.002 * b], 
   // ---- hair
   const E = es, yE = hm.eye.y, yHi = hm.top - 0.035, D = (a, t, e = 0) => { const top = hm.top + e; let y, q = 1; if (t <= 1) { y = yE + (top - yE) * Math.cos(t * PI / 2); if (y > yHi) q = Math.sqrt(Math.max(0, 1 - Math.pow((y - yHi) / (top - yHi), 2))); } else y = yE - (t - 1) * (yE - L.head + 0.01); const c = hf.c(Math.min(y, yHi)), r = (hf.r(Math.min(y, yHi), a) + e) * q; return V(c[0] + Math.sin(a) * r, y, c[1] + Math.cos(a) * r); };
   const rL = tl.swatch(mix(HAIR, VIOLET, 0.12)), rV = tl.swatch(mix(HAIR, VIOLET, 0.42));
+  // Round tortoiseshell frames, a soft blue cap and a small brass star.
+  // The whole kit uses the existing head bone, skin atlas and outline pass.
+  const f=hm, rim='#302b48', radius=Math.min(.028*E,f.eye.x*.82);
+  const nose=f.on(f.eye.x,f.eye.y-.003,.018);
+  for(const s of [-1,1]){
+    const x=f.eye.x*s;
+    tl.solid(new THREE.TorusGeometry(radius,.00255*E,7,28),'head',rim,
+      {x,y:nose.y,z:nose.z,ry:s*.12,sy:.92},false);
+    const side=x+s*radius;
+    tl.solid(new THREE.BoxGeometry(.0029*E,.004*E,.078*E),'head',rim,
+      {x:side+s*.008*E,y:nose.y+.002*E,z:nose.z-.041*E,ry:-s*.2},false);
+  }
+  tl.solid(new THREE.BoxGeometry(2*(f.eye.x-radius)+.004*E,.004*E,.004*E),'head',rim,
+    {y:nose.y+.003*E,z:nose.z+.002*E},false);
+  const hatY=lerp(yE,hm.top,.58), centre=hf.c(Math.min(hatY,yHi));
+  const cap=(geo,col,at)=>tl.solid(geo,'head',col,{y:hatY,z:centre[1],...at},false);
+  const wide=Math.max(.106*E, hf.r(Math.min(hatY,yHi),PI/2)+.01*E);
+  const crown=hm.top-hatY+.012*E;
+  cap(new THREE.SphereGeometry(1,28,12,0,TAU,0,PI*.52),NAVY,{sx:wide,sy:crown,sz:wide*1.1});
+  cap(new THREE.CylinderGeometry(wide,wide,.015*E,28),SKY,{sz:1.1});
+  cap(new THREE.SphereGeometry(1,24,8),NAVY,{z:centre[1]+wide*.92,sx:wide*.88,sy:.008*E,sz:wide*.64,rx:.08});
+  cap(new THREE.SphereGeometry(.008*E,10,6),SKY,{y:hatY+crown});
+  cap(new THREE.OctahedronGeometry(.014*E),'#ffcc61',{z:centre[1]+wide*1.05,y:hatY+.019*E,sz:.38});
   // the curl that never lies down
   { const c = D(PI, 0.06, 0.01 * E), Q = [[0, -0.014, 0], [-0.006, 0.02, -0.016], [0.004, 0.048, -0.026], [0.03, 0.06, -0.018], [0.046, 0.046, -0.004]].map(([x, y, z]) => c.clone().add(V(x * E * 0.72, (y * 0.72 - 0.024) * E, z * E * 0.72))), ch = tl.chain('head', [Q[0], Q[2], Q[4]], { stiff: 2.2, stiffEnd: 1.4, gravity: 0, drag: 0.35, hit: 0.005 }); lock(tl, rV, Q, 0.0095 * E, { up: V(0, 0, 1), flat: 0.55, nv: 14, root: 1, fat: 0.2, weights: (q, u, v) => Tailor.along(ch, v * 2) }); lock(tl, rL, [[0, -0.01, 0.004], [-0.014, 0.022, 0], [-0.03, 0.036, 0.008], [-0.046, 0.03, 0.016]].map(([x, y, z]) => c.clone().add(V(x * E * 0.72, (y * 0.72 - 0.024) * E, z * E * 0.72))), 0.0085 * E, { up: V(0, 0, 1), flat: 0.6, root: 0.8 }); }
   await tl.rest();
@@ -159,7 +182,7 @@ const pr = [[0.056, -0.022 + 0.004 * b], [0.068 + 0.008 * B, 0.01 + 0.002 * b], 
   }, { soft: 0.85, own: true });
   openSmile(sk);
   celLook(sk); hairLine(sk, '#12163a'); await tl.rest();
-  bake(sk, 0.016);
+  await bake(sk, 0.016);
 });
 
 // =============================================================================

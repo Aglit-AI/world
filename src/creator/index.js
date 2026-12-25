@@ -134,7 +134,7 @@ let made = null, madeFor = null;
 export function entries() {
   if (made && madeFor === doc.designs && made.parts === (home ? home.parts().length : 0)) return made; const l = [], decor = home && home.part('decor');
   if (decor && decor.rebuild) for (const e of ITEMS_HOME) l.push({ tab: 'things', id: 'item:' + e.id, name: e.name, group: CATS.get(e.cat || e.group) || 'Things', words: (Array.isArray(e.words) ? e.words.join(' ') : e.words || '') + ' ' + (e.cat || e.group || ''), kind: 'item', ref: e.id, type: e.type, cost: null });
-  if (home && home.part('house') && home.part('house').rebuild) for (const h of catalog.HOMES || []) l.push({ tab: 'homes', id: 'home:' + h.id, name: h.name, group: 'Homes', words: 'house home hut build', kind: 'home', ref: h.id, cost: null });
+  if (home && home.part('house') && home.part('house').rebuild) for (const h of catalog.HOMES || []) l.push({ tab: 'homes', id: 'home:' + h.id, name: h.name + ' · 16 wood', group: 'Homes', words: 'house home hut build', kind: 'home', ref: h.id, cost: null });
   for (const s of STARTERS) l.push({ tab: 'things', id: 'design:' + s.id, name: s.name, group: s.group, words: s.words, kind: 'design', ref: s.id, cost: { draws: 2, tris: facts(s.object).tris } });
   for (const k of KINDS) l.push({ tab: 'company', id: 'creature:' + k.id, name: k.name, group: k.group, words: k.words, kind: 'creature', ref: k.id, cost: { draws: k.draws, tris: k.tris } });
   for (const s of SCENES) l.push({ tab: 'scenes', id: 'scene:' + s.id, name: s.name, group: 'Scenes', words: s.words, kind: 'scene', ref: s.id, cost: null });
@@ -172,12 +172,27 @@ export const guest = (kind, x4, z4, opts) => safe('creatures', 'guest', kind, x4
 // ---------- life cycle ----------
 export async function init(c) {
   ctx = c; home = G.sys.home || null; load();
-  if (home) { const api = { ctx, home: home.api, own: self, G }; for (const name of ['draw', 'creatures', 'mood', 'bar', 'bring', 'hand']) await add('./' + name + '.js', name, api); home.setUndo({ undo, redo, canUndo, canRedo }); for (const path of MORE) await add(path, path.replace(/^.*\/|\.js$/g, ''), api); }
+  if (home) {
+    const api = { ctx, home: home.api, own: self, G };
+    const first = ['draw', 'creatures', 'mood', 'bar', 'bring', 'hand'].map(name => './' + name + '.js');
+    // Download together but register in order. The later modules need undo.
+    const paths = first.concat(MORE);
+    const parts = await Promise.allSettled(paths.map(path => import(path)));
+    for (const [i, path] of paths.entries()) {
+      if (i === first.length) home.setUndo({ undo, redo, canUndo, canRedo });
+      const part = parts[i];
+      if (part.status === 'rejected') { console.error('[own world] ' + path + ' not available:', part.reason); continue; }
+      try {
+        const m = part.value;
+        if (m.init) await m.init(api);
+        mods[path.split('/').pop().slice(0, -3)] = m;
+      } catch (err) { console.error('[own world] ' + path + ' not available:', err); }
+    }
+  }
   on('home:edit', (e) => { if (inRun) return; remember({ label: (e && e.label) || 'land', by: 'hand', home: true, before: null, after: null }); tell({ id: nextId - 1, label: (e && e.label) || 'land', by: 'hand', home: true, doc: false }, doc); });
   on('game:start', begin); on('save:request', () => { if (dirtyT > 0) flush(); }); window.addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); }); on('mode:changed', () => { if (G.mode === 'title' || G.mode === 'boot') { flush(); setInside(false); safe('creatures', 'clear'); safe('mood', 'off'); } });
   ready = true; return true;
 }
-async function add(path, name, api) { try { const m = await import(path); if (m.init) await m.init(api); mods[name] = m; } catch (err) { console.error('[own world] ' + path + ' not available:', err); } }
 /** main.js calls this once G.sys.homemade is set. The homestead may have started before us: bring its picture up to date. */
 export function join() { if (!home) return; if (mods.draw) home.attach('own', { rebuild: mods.draw.rebuild, colliders: mods.draw.colliders, update: mods.draw.update, setLive: mods.draw.setLive }); if (G.mode !== 'title' && G.mode !== 'boot' && G.world) begin({ isNew: false }); }
 export function update(dt) { if (dirtyT > 0) { dirtyT -= dt; if (dirtyT <= 0) { dirtyT = 1e-6; flush(); } } if (!home) return; watch(); bout = inside && !!safe('creatures', 'fighting'); for (const name in mods) if (name !== 'draw') safe(name, 'update', dt, inside); }

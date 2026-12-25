@@ -1,6 +1,5 @@
-// The title screen's cast: the four playable heroes stand together on the meadow south of the village, with the village and
-// the mountain behind them and two slimes at their feet. They are the same models the game plays with, so nothing is loaded
-// twice. Keep the same framing while skins arrive so choosing early never shows the aerial view.
+// The selected hero and slime share the overlook. The opening uses the
+// same models in their village line-up, without loading another scene.
 import { G, heightAt } from '../core.js';
 import { WORLD } from '../data.js';
 import * as slimes from './slimes.js';
@@ -14,11 +13,12 @@ const CAST = [
   { id: 'niv', x: 1.83, z: 0.0, yaw: -0.36, start: 2.6 },
   { id: 'sorrel', x: -0.05, z: 0.04, yaw: 0.04, start: 0 },
 ];
-const SLIMES = [{ x: -1.85, z: 0.5, yaw: 0.35, size: 0.78 }, { x: 2.66, z: 0.3, yaw: -0.15, size: 0.66 }];
+const SLIMES = [{ x: -.05, z: .97, yaw: -2.45, size: .86 }];
 const FILM_SLIMES = [{ x: -2.05, z: 0.95, yaw: 0.5, size: 0.78 }, { x: 2.35, z: 0.55, yaw: -0.45, size: 0.66 }];   // out of the heroes' way while choosing
+const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 let on = false, filmed = false;
 
-function place() {
+function placeOpening() {
   const c = WORLD.titleCam, P = G.sys.player;
   for (const m of CAST) {
     const h = P.loadHero(m.id), x = c.x + m.x, z = c.z + m.z;
@@ -26,7 +26,6 @@ function place() {
     h.root.visible = !!h.skin; m.h = h; m.offset = m.start; P.stowWeapon(h, true);
     h.setAnim('idle', { restart: true }); h.setFace('neutral');
   }
-  slimes.pose(SLIMES.map((s) => ({ x: c.x + s.x, z: c.z + s.z, yaw: s.yaw, size: s.size }))); filmed = false;
 }
 
 /** After the usual title camera: true while the cast is on screen. */
@@ -41,35 +40,42 @@ export function update(dt) {
   if (!P || !P.loadHero || !camera) return false;
 
   const film = opening.active();                                                                 // the new-journey opening owns the camera
-  if (!on) {
-    on = true; place();
+  if (!on || film !== filmed) {
+    on = true; filmed = film;
+    if (film) placeOpening();
+    const view = film ? WORLD.titleCam : WORLD.overlook;
+    slimes.pose((film ? FILM_SLIMES : SLIMES).map((s) => ({ ...s, x: view.x + s.x, z: view.z + s.z })));
   }
   for (const m of CAST) {
-    if (m.mine) continue;                                                                        // stepping forward in the opening
+    if (!m.h || m.mine) continue;                                                                        // stepping forward in the opening
     if (!film && !m.h.root.visible) continue;
     if (film && !m.h.root.visible && m.h.skin) m.h.root.visible = true;
     if (m.offset && m.h.skin) { m.h.update(m.offset, 0); m.offset = 0; }
 
     m.h.update(dt, 0);
   }
-  if (film !== filmed) { filmed = film; const c = WORLD.titleCam; slimes.pose((film ? FILM_SLIMES : SLIMES).map((s) => ({ x: c.x + s.x, z: c.z + s.z, yaw: s.yaw, size: s.size }))); }
   slimes.breathe(dt);
   if (film) titlepick.hide();
   if (film && opening.update(dt, CAST)) return true;
-  // Frame the selected figure between the logo and the controls. On short landscape
-  // displays the controls sit at the left, so reserve that part of the viewport.
-  const c = WORLD.titleCam, fov = 34, half = Math.tan(fov * Math.PI / 360);
-  const split = innerHeight <= 600 && camera.aspect > 1.1;
-  const width = split ? camera.aspect * 0.54 : camera.aspect;
-  const dist = Math.max(split ? 4.35 : 6.45, 2.6 / (2 * half * width));
-  const g = heightAt(c.x, c.z), side = split ? half * dist * camera.aspect * 0.45 : 0;
-  const cx = c.x + 0.42 - side, cz = c.z + dist, cy = Math.max(g + 1.3, heightAt(cx, cz) + 0.5);
-  const lx = cx, ly = g + (split ? 0.92 : 0.92 - half * dist * 0.13), lz = c.z;
+  // The camera looks over the valley. Frame the hero beside the controls on
+  // landscape displays, and above the picker on narrow screens.
+  const c = WORLD.overlook, fov = 42, half = Math.tan(fov * Math.PI / 360);
+  const split = camera.aspect > 1.1 && (innerWidth >= 850 || innerHeight <= 600);
+  const tall = Math.max(1.55, titlepick.previewHeight() || 1.8);
+  const dist = Math.max(tall / (2 * half * (split ? .57 : .38)), 2.2 / (2 * half * camera.aspect));
+  const yaw = c.yaw + (still?.matches ? 0 : .035 * Math.sin(G.time.now * .16));
+  const dx = Math.sin(yaw), dz = Math.cos(yaw);
+  const x = c.x + .42, z = c.z + .2, g = heightAt(x, z);
+  const side = split ? half * dist * camera.aspect * .39 : 0;
+  const lx = x - dz * side, lz = z + dx * side;
+  const ly = g + tall * .5 + half * dist * (split ? .13 : -.21);
+  const cx = lx + dx * dist, cz = lz + dz * dist;
+  const cy = Math.max(ly + dist * .065, heightAt(cx, cz) + .45);
   camera.position.set(cx, cy, cz); camera.lookAt(lx, ly, lz);
   if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const l = Math.hypot(lx - cx, ly - cy, lz - cz) || 1, k = G.cam;
   k.x = cx; k.y = cy; k.z = cz; k.fx = (lx - cx) / l; k.fy = (ly - cy) / l; k.fz = (lz - cz) / l; k.fov = fov;
-  if (!film) titlepick.update(dt, CAST);                        // choosing the first hero (or showing the last one), after the camera so its labels sit on the figures
+  if (!film) titlepick.update(dt, CAST);
   return true;
 }
 export const showing = () => on;

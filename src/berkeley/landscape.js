@@ -1,0 +1,464 @@
+import {campusTrees} from './campusTrees.js';
+import {groundChunks} from './groundChunks.js';
+import {factoryGround} from './gladeSite.js';
+import {unionX,unionZ,unionYaw} from './sproulFootprints.js';
+import {channel,streams} from './creeks.js';
+import * as T from 'three';
+import { bakeGround, bakeGroundAsync, grassField, terrainMat } from '../anime/look/cohesion.js';
+import { busyFrames } from '../quality/index.js';
+import { pavingMesh, pavingRows } from '../anime/env/paving.js';
+import {pave as drape} from './pavement.js';
+
+// Metres along the Sather Gate walk, west and east edges measured from
+// that axis. Widen at the café, student tables and Sproul Hall steps.
+const plaza=[[-21,0,-8.93,8.93],[0,12,-10,10],[12,21,-13.5,13.6],
+  [21,62,-19,16],[62,68,-22,24],[68,89,-22,30],[89,95,-17,24],
+  [95,131,-14,15],[131,146,-13.5,13.5],[146,151.8,-13.5,13.5]];
+const gateAngle=Math.atan2(2.1,12.3),ca=Math.cos(gateAngle),sa=Math.sin(gateAngle);
+// The lower court reaches from Zellerbach to the MLK arcade, then travels
+// east between Chávez and MLK. Meet the brick walk exactly at its west edge.
+const westWalk=(u,v)=>[-147.6+ca*u+sa*v,202-sa*u+ca*v];
+const lowerPlaza=[[-245,281],[-241,303.5],[-233.9,302.3],[-225.6,355],
+  [-182,355],[-193.2,297.3],[-172,295],[-172,296.5],
+  westWalk(-17,95),westWalk(-17,89),westWalk(-22,89),westWalk(-22,62),westWalk(-19,62),
+  westWalk(-19,58),[-181,265.5],[-223,272.9],[-224,278.2]];
+
+function lowerSproulPaving(city,heightAt){
+  // One mipmapped swatch of lightly exposed aggregate. The fine joints fade
+  // with distance and the whole court uses a single UV grid parallel to MLK.
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#90877b';ctx.fillRect(0,0,256,256);
+  const slab=['#d9d0c1','#d2cabb','#d8cfbf','#d4caba','#d6cec0'];
+  for(let j=0;j<8;j++)for(let i=0;i<8;i++){
+    const x=i*32,y=j*32;
+    ctx.fillStyle=slab[(i*3+j*7+i*j)%slab.length];ctx.fillRect(x+1,y+1,31,31);
+    ctx.fillStyle='#fff8e96b';ctx.fillRect(x+1,y+1,31,1);ctx.fillRect(x+1,y+2,1,30);
+    ctx.fillStyle='#74695a2b';ctx.fillRect(x+1,y+31,31,1);
+  }
+  let seed=73;
+  for(let i=0;i<3200;i++){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    ctx.fillStyle=i%2?'#fffbe440':'#655d492b';ctx.fillRect(seed>>>24,seed>>>16&255,1,1);
+  }
+  const map=new T.CanvasTexture(canvas);
+  map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const pos=[],uv=[],lift=.041,c=Math.cos(unionYaw),s=Math.sin(unionYaw);
+  const points=lowerPlaza.map(([x,z])=>[x,heightAt(x,z)+lift,z]);
+  function face(a,b,d){
+    for(const [x,y,z] of [a,b,d]){
+      pos.push(x,y,z);
+      uv.push((c*(x-unionX)-s*(z-unionZ))/6.4,(s*(x-unionX)+c*(z-unionZ))/6.4);
+    }
+  }
+  const rim=lowerPlaza.map(([x,z])=>new T.Vector2(x,z));
+  for(const [a,b,d] of T.ShapeUtils.triangulateShape(rim,[])){
+    drape([points[a],points[d],points[b]],lift,null,heightAt,face,0,2.5);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
+  const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({map}));
+  mesh.name='Lower Sproul • concrete square';mesh.receiveShadow=true;city.add(mesh);
+}
+function onBridge(x,z){
+  const u=ca*(x+147.6)-sa*(z-202),v=sa*(x+147.6)+ca*(z-202);
+  return Math.abs(u)<8.93&&v>=-21&&v<=0;
+}
+function sproulBricks(city,heightAt){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#775f56';ctx.fillRect(0,0,512,512);
+  const brick=['#975345','#ae6150','#a45b4e','#96584d','#ac6855','#914a3d','#b76b55'];
+  for(let j=0;j<32;j++)for(let i=-1;i<16;i++){
+    const x=i*32+j%2*16,y=j*16;
+    ctx.fillStyle=brick[(i*53+j*17+i*j+84)%brick.length];
+    ctx.fillRect(x+1,y+1,31,15);
+    ctx.fillStyle='#fff3d236';ctx.fillRect(x+1,y+1,31,1);ctx.fillRect(x+1,y+2,1,13);
+    ctx.fillStyle='#63291233';ctx.fillRect(x+2,y+15,30,1);
+  }
+  // Straight pale stone inlays run through the brick panels, independent
+  // of the staggered brick courses. Keep one UV origin through all sections.
+  for(let i=0;i<2;i++){
+    ctx.fillStyle='#736962';ctx.fillRect(0,0,36,512);
+    ctx.fillStyle='#b3aaa0';ctx.fillRect(2,0,32,512);
+    ctx.fillStyle='#c9beb0';ctx.fillRect(2,0,2,512);
+    ctx.transform(0,1,1,0,0,0);
+  }
+  const map=new T.CanvasTexture(canvas);
+  map.wrapS=map.wrapT=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const pos=[],uv=[],lift=.041;
+  function pt(u,v){
+    const x=-147.6+ca*u+sa*v,z=202-sa*u+ca*v;
+    return [x,heightAt(x,z)+lift,z,(u+1.42)/3.84,(v-12)/3.84];
+  }
+  function face(a,b,c){
+    for(const p of [a,b,c]){pos.push(p[0],p[1],p[2]);uv.push(p[3],p[4])}
+  }
+  for(const [a,b,l,r] of plaza){
+    drape([pt(l,a),pt(l,b),pt(r,b),pt(r,a)],lift,null,heightAt,face,0,2.5);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
+  const material=new T.MeshLambertMaterial({map});
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec2 plazaXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nplazaXZ=position.xz;');
+    shader.fragmentShader='varying vec2 plazaXZ;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec2 axis=plazaXZ-vec2(-147.6,202.);
+      float along=dot(axis,vec2(.16830,.98574));
+      if(along<12. || along>146.){
+        vec2 slab=vec2(dot(axis,vec2(.98574,-.16830)),along)/vec2(1.48,1.12);
+        vec2 joint=abs(fract(slab)-.5);
+        float h=fract(dot(floor(slab),vec2(.26,.41)));
+        float line=smoothstep(.477,.498,max(joint.x,joint.y));
+        diffuseColor.rgb=vec3(.325,.31,.283)*(.94+.12*h-.29*line);
+      }
+      float rim=length(plazaXZ-vec2(-145.5,276.7));
+      if(rim<5.64){
+        vec2 p=plazaXZ*6.7;
+        p.x+=.5*mod(floor(p.y),2.);
+        float shade=fract(dot(floor(p),vec2(.42,.27)));
+        vec2 q=fract(p)-.5;
+        diffuseColor.rgb=vec3(.38,.338,.28)*(.86+.38*shade-.5*smoothstep(.10,.27,dot(q,q)));
+        if(rim>5.44)diffuseColor.rgb=vec3(.175,.095,.065);
+      }
+    `);
+  };
+  const mesh=new T.Mesh(geo,material);
+  mesh.name='Upper Sproul • brick walk';mesh.receiveShadow=true;city.add(mesh);
+}
+
+// One repeating set of cedar boards. Recessed end bolts and joints stay
+// in the mipmapped colour, so they fade gently at grazing angles.
+function cedar(){
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+  const ctx=canvas.getContext('2d');
+  const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)};
+  rect(0,0,256,256,'#594239');
+  for(let k=0;k<8;k++){
+    const y=k*32;
+    rect(0,y+1,256,30,['#ae7957','#b9855d','#a87252','#b48055','#bb8a62'][k%5]);
+    rect(0,y+1,256,2,'#d4a773');rect(0,y+29,256,2,'#926047');
+    for(let i=0;i<6;i++){
+      const u=(k*47+i*13)%97,v=y+5+i*4;
+      ctx.strokeStyle='rgba(78,44,35,.23)';ctx.beginPath();ctx.moveTo(u,v);
+      ctx.bezierCurveTo(u+38,v+2,u+56,v-3,214+u*.35,v);ctx.stroke();
+    }
+    for(const x of [12,244]){
+      rect(x-2,y+15,4,4,'#d4a773');rect(x-2,y+14,4,4,'#5e4a41');
+    }
+  }
+  const texture=new T.CanvasTexture(canvas);
+  texture.wrapT=T.RepeatWrapping;texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
+  return texture;
+}
+
+function crossings(city,paths,creeks,ground,wet){
+  const pos=[],uv=[],centres=[];
+  function face(...points){
+    for(const p of points){pos.push(p[0],p[1],p[2]);uv.push(p[3],p[4])}
+  }
+  function deck(x,z,dx,dz,half,span){
+    if(onBridge(x,z))return; // the broad stone bridge at Sather Gate
+    // Survey polylines often meet at a shared vertex in the middle of the creek.
+    if(centres.some(([u,v])=>(u-x)**2+(v-z)**2<4))return;
+    centres.push([x,z,dx,dz,half,span]);
+    const repeats=Math.round(span*2/.27)/8;
+    const pt=(s,t)=>{
+      const a=x+dx*t*span+dz*s*half,b=z+dz*t*span-dx*s*half;
+      return [a,ground(a,b)+.07+.21*(1-t*t),b,(s+1)/2,(t+1)/2*repeats];
+    };
+    // A shallow arch with a continuous walkable top. Keep the two ends at
+    // path grade and extend the fascia down past the water on both sides.
+    const drop=p=>[p[0],p[1]-.34,p[2],p[3],p[4]-.16];
+    const strip=(a,b,c,d)=>{face(a,b,c);face(a,c,d)};
+    let a=pt(-1,-1),b=pt(1,-1);
+    for(let j=1,n=Math.ceil(span*3);j<=n;j++){
+      const t=2*j/n-1,c=pt(-1,t),d=pt(1,t);
+      strip(a,c,d,b);strip(a,drop(a),drop(c),c);strip(b,d,drop(d),drop(b));
+      a=c;b=d;
+    }
+  }
+  for(const [width,path] of paths)if(width>0&&width<5)for(let i=1;i<path.length;i++){
+    const [x,z]=path[i-1],[u,v]=path[i],dx=u-x,dz=v-z,len=Math.hypot(dx,dz);
+    if(len<.05||len>370)continue;
+    // Reject dry paths cheaply before looking for a centreline intersection.
+    let j=0,n=Math.ceil(len);
+    while(j<=n&&!wet(x+dx*j/n,z+dz*j/n))j++;
+    if(j>n)continue;
+    for(const q of creeks){
+      const [a,b]=q.a,ex=q.b[0]-a,ez=q.b[1]-b,det=dx*ez-dz*ex;
+      if(Math.abs(det)<.001)continue;
+      const t=((a-x)*ez-(b-z)*ex)/det,r=((a-x)*dz-(b-z)*dx)/det;
+      if(t<0||t>1||r<0||r>1)continue;
+      const sin=Math.abs(det)/(len*Math.hypot(ex,ez)),half=width*.5+.1;
+      if(sin<.5)continue;
+      const span=(q.width*.5+half*Math.sqrt(Math.max(0,1-sin*sin)))/sin+.65;
+      deck(x+dx*t,z+dz*t,dx/len,dz/len,half,span);
+    }
+  }
+  const stone=(x,z)=>onBridge(x,z)?.041:0;
+  if(!pos.length)return stone;
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
+  const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({map:cedar(),side:T.DoubleSide}));
+  mesh.receiveShadow=true;city.add(mesh);
+  return (x,z)=>{
+    if(onBridge(x,z))return .041;
+    for(const [a,b,dx,dz,half,span] of centres){
+      const u=x-a,v=z-b,t=(u*dx+v*dz)/span;
+      if(Math.abs(t)<=1&&Math.abs(u*dz-v*dx)<=half)return .07+.21*(1-t*t);
+    }
+    return 0;
+  };
+}
+
+// A single signed distance field lets flagstones, the dirt margin and the
+// grass cutoff share a boundary even where several survey paths intersect.
+export async function landscape(city,data,heightAt,kit,rand,offset,stream){
+  const W=1701,H=1601;
+  const lanes=new Float32Array(W*H).fill(-3);
+  // Reuse the creek mask for the static road fallback. The detailed paint
+  // arrives with the streamed road network, never as a second set of stripes.
+  const creeks=[],surface=new Uint8Array(W*H);
+  const colors=['','#71967d','#397b80','#d1bea6','#928e96','#606c7e','#4f5b70','#bc846a','#d6cdbf'];
+  for(const [width,raw] of data.paths){
+    const path=width?raw:channel(raw,3.7,q=>creeks.push(q));
+    for(let k=1;k<path.length;k++){
+      const [x,z]=path[k-1],[a,b]=path[k],dx=a-x,dz=b-z,len=dx*dx+dz*dz;
+      if(!len||len>370*370)continue;
+      const radius=width?width/2:1.85,pad=radius+2;
+      const i0=Math.max(0,Math.floor((Math.min(x,a)+510-pad)*2)),i1=Math.min(W-1,(Math.max(x,a)+510+pad)*2);
+      const j0=Math.max(0,Math.floor((Math.min(z,b)+445-pad)*2)),j1=Math.min(H-1,(Math.max(z,b)+445+pad)*2);
+      for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+        const u=i/2-510-x,v=j/2-445-z,t=Math.max(0,Math.min(1,(u*dx+v*dz)/len));
+        const depth=radius-Math.hypot(u-t*dx,v-t*dz);
+        const k=j*W+i;
+        if(width)lanes[k]=Math.max(lanes[k],depth);
+        if(width>=5&&depth>=-(width>=7?1.22:.45)){
+          const type=depth<-.25?3:depth<.28?4:width>=9?6:5;
+          surface[k]=Math.max(surface[k],type);
+        }else if(!width&&depth>-.8)surface[k]=Math.max(surface[k],depth>0?2:1);
+      }
+    }
+  }
+  // Share the footprint between grass, low-detail colour and the ordinary
+  // flagstone cutout. Leave the bridge and the road at Bancroft intact.
+  // Fill runs between edge crossings rather than querying the polygon at
+  // every terrain sample during startup.
+  for(let z=261;z<=355;z+=.5){
+    const cuts=[],base=(z+445)*2*W+1020;
+    for(let i=0,j=lowerPlaza.length-1;i<lowerPlaza.length;j=i++){
+      const [x,a]=lowerPlaza[j],[u,b]=lowerPlaza[i];
+      if((a<z)!==(b<z))cuts.push(x+(u-x)*(z-a)/(b-a));
+    }
+    cuts.sort((a,b)=>a-b);
+    for(let i=0;i<cuts.length;i+=2){
+      const start=base+Math.floor(cuts[i]*2),end=base+Math.ceil(cuts[i+1]*2)+1;
+      surface.fill(8,start,end);lanes.fill(1,start,end);
+    }
+  }
+  for(let z=178;z<=355;z+=.5)for(let x=-170;x<=-90;x+=.5){
+    const u=ca*(x+147.6)-sa*(z-202),v=sa*(x+147.6)+ca*(z-202);
+    for(const [a,b,l,r] of plaza)if(v>=a-.45&&v<=b+.45&&u>=l-.45&&u<=r+.45){
+      const k=(z+445)*2*W+(x+510)*2;
+      if(surface[k]<3){surface[k]=v>=12&&v<=146?7:4;lanes[k]=1}
+      break;
+    }
+  }
+  streams(city,creeks,heightAt,2.5);
+  const wet=(x,z)=>{
+    const i=Math.round((x+510)*2),j=Math.round((z+445)*2);
+    return i>=0&&i<W&&j>=0&&j<H&&surface[j*W+i]===2;
+  };
+  const lift=crossings(city,data.paths,creeks,heightAt,wet);
+  city.userData.creek={wet,lift};
+  // Adapt the landing to the width and heading of the actual entrance.
+  for(const {a,c,nx,nz,l} of data.entries){
+    const half=Math.min(10,l*.4),depth=Math.min(9,half+2);
+    for(let j=Math.max(0,Math.floor(2*(c+421)));j<Math.min(H,2*(c+469));j++)
+    for(let i=Math.max(0,Math.floor(2*(a+486)));i<Math.min(W,2*(a+534));i++){
+      const dx=i*.5-510-a,dz=j*.5-445-c,f=dx*nx+dz*nz;
+      const side=Math.abs(dx*nz-dz*nx);
+      const dist=Math.max(Math.min(half-side,depth-f,f+1),Math.min(2.35-side,22-f,f+1));
+      if(dist>-2&&!surface[j*W+i])lanes[j*W+i]=Math.max(lanes[j*W+i],dist);
+    }
+  }
+  const inside=(x,z,stones=false)=>{
+    const i=Math.round((x+510)*2),j=Math.round((z+445)*2);
+    return i<0||i>=W||j<0||j>=H||stones&&surface[j*W+i]>=2?-3:lanes[j*W+i];
+  };
+  const flagstones=(x,z)=>inside(x,z,true);
+  const occluders=campusTrees(data,kit,rand,heightAt,inside);
+  const res=offset?768:1024,ground=await bakeGroundAsync({center:[-85,-45],size:[850,800],res,heightAt,
+    colorAt:(x,z)=>{
+      const d=inside(x,z),kind=surface[Math.round((z+445)*2)*W+Math.round((x+510)*2)];
+      if(kind>=3||kind&&d<-.2)return colors[kind];
+      if(d>=0)return d<.3?colors[4]:colors[3];
+      if(d>=-.75)return {path:.48+d*.55,grass:d<-.38?1:0};
+      // Shade the creek banks and steep hillside cuts as exposed stone.
+      const slope=Math.abs(heightAt(x+1,z)-heightAt(x-1,z))+Math.abs(heightAt(x,z+1)-heightAt(x,z-1));
+      if(slope>1.05)return {rock:Math.min(1,slope*.53),grass:0};
+      return null;
+    },
+    occluders});
+  // A literal terrain swatch keeps the meadow's grass tint at distance. Clear
+  // just that alpha on the same samples used by bakeGround for paved ground.
+  const alpha=ground.shade.image.data;
+  for(let j=0;j<res;j++){
+    const base=Math.round((j+.5)*(H-1)/res)*W;
+    for(let i=0;i<res;i++){
+      const k=base+Math.round((i+.5)*(W-1)/res);
+      if(surface[k]||lanes[k]>=0)alpha[(j*res+i)*4+3]=0;
+    }
+  }
+  const geo=new T.PlaneGeometry(850,800,340,320);geo.rotateX(-Math.PI/2);geo.translate(-85,0,-45);
+  const p=geo.attributes.position;
+  for(let i=0;i<p.count;i++)p.setY(i,heightAt(p.getX(i),p.getZ(i)));
+  if(offset){ground.rect.x+=offset.x;ground.rect.y+=offset.z}
+  geo.computeVertexNormals();
+  const turf=terrainMat(ground);
+  if(offset){
+    // Composite just the survey margin over the mapped land. Stay in the
+    // opaque pass so paths, players, water and glass still use the turf depth.
+    const m=turf,compile=m.onBeforeCompile,key=m.customProgramCacheKey();
+    m.blending=T.CustomBlending;m.blendSrc=T.SrcAlphaFactor;m.blendDst=T.OneMinusSrcAlphaFactor;
+    m.customProgramCacheKey=()=>key+'-survey-margin';
+    m.onBeforeCompile=shader=>{
+      compile(shader);
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+        #include <opaque_fragment>
+        vec2 insideSurvey=vWP.xz-uGR.xy;
+        vec2 margin=min(insideSurvey,uGR.zw-insideSurvey);
+        gl_FragColor.a=smoothstep(0.,30.,min(margin.x,margin.y));
+      `);
+    };
+  }
+  city.add(groundChunks(geo,turf,offset?-1:0).root);
+  // One rolling 100 m grass patch covers both surveyed and live tile terrain.
+  // Keep the height grid aligned with both the 2.5 m and the 10 m triangles.
+  const lawn=bakeGround({size:100,res:128});
+  const heights=new Float32Array(41*41);
+  const grid=new T.DataTexture(heights,41,41,T.RedFormat,T.FloatType);
+  lawn.uniforms.uHT={value:grid};
+  lawn.uniforms.uHG={value:new T.Vector3(50,2.5,40)};
+  let grassRadius=38;
+  const grass=grassField({ground:lawn,density:.94,radius:grassRadius});
+  for(const ring of grass.group.children){
+    const blade=ring.material.userData.look.u.uBlade.value;
+    blade.x*=1.35;blade.y*=.73;
+  }
+  city.add(grass.group);
+  const mask=document.createElement('canvas');mask.width=mask.height=128;
+  const ctx=mask.getContext('2d',{willReadFrequently:true});
+  let lastX,lastZ,lastRev,lastHeight,nextMask=0,hasGrass=false;
+  function moveGrass(x,z){
+    const a=Math.round(x/20)*20-50,b=Math.round(z/20)*20-50;
+    const {roads,outer}=stream();
+    const outside=a< -510||b< -445||a+100>340||b+100>355;
+    const rev=outside?roads.generation+roads.coverVersion+outer.revision:0;
+    const moved=a!==lastX||b!==lastZ;
+    const regrade=moved||lastHeight!==outer.revision;
+    const now=performance.now();
+    if(!regrade&&(rev===lastRev||now<nextMask))return;
+    lastX=a;lastZ=b;lastRev=rev;nextMask=now+200;lastHeight=outer.revision;
+    lawn.rect.set(a+(offset?.x||0),b+(offset?.z||0),100,100);
+    if(regrade)for(let j=0;j<=40;j++)for(let i=0;i<=40;i++){
+      heights[j*41+i]=outer.height(a+i*2.5,b+j*2.5)+(offset?.y||0);
+    }
+    if(regrade)grid.needsUpdate=true;
+    let cover;
+    if(outside){
+      ctx.setTransform(1.28,0,0,1.28,-a*1.28,-b*1.28);ctx.clearRect(a,b,100,100);ctx.lineCap='round';
+      roads.draw((points,width,rail,plaza)=>{
+        if(plaza){
+          ctx.beginPath();
+          for(const ring of plaza){ctx.moveTo(...ring[0]);for(let i=1;i<ring.length;i++)ctx.lineTo(...ring[i]);ctx.closePath()}
+          ctx.fill('evenodd');return;
+        }
+        const [x,z]=points[0];
+        if(width&&(x<a-16||x>a+116||z<b-16||z>b+116))return;
+        ctx.beginPath();for(const [u,v] of points)ctx.lineTo(u,v);
+        if(width){ctx.lineWidth=width+(width>=7?3.4:1.3);ctx.stroke()}else ctx.fill();
+      },a-18,b-18,a+118,b+118);
+      cover=ctx.getImageData(0,0,128,128).data;
+    }
+    const rgba=lawn.shade.image.data;
+    hasGrass=false;
+    for(let k=0;k<16384;k++){
+      const u=a+((k%128)+.5)/1.28,v=b+(Math.floor(k/128)+.5)/1.28;
+      const i=Math.round((u+510)*2),j=Math.round((v+445)*2);
+      const streamBed=i>=0&&j>=0&&i<W&&j<H&&surface[j*W+i];
+
+      const h=Math.floor(k/128*40/128)*41+Math.floor(k%128*40/128);
+      if(streamBed||(!outside&&data.onSteps?.(u,v))||factoryGround(u,v)||heights[h]<=(offset?.y||0)-95.9||inside(u,v)>-.3||cover?.[k*4+3]){
+        rgba[k*4+3]=0;continue;
+      }
+      const slope=Math.hypot(heights[h]-heights[h+1],heights[h]-heights[h+41])/2.5;
+      const hard=outside?!['grass','woods','scrub','field'].includes(outer.material(u,v,slope)):slope>.47;
+      rgba[k*4+3]=hard?0:255;
+      if(!hard)hasGrass=true;
+    }
+    lawn.shade.needsUpdate=true;
+  }
+  const paving=new T.Group(), patches=new Map();
+  // 100 paving steps per patch. Keep the joints aligned across patch boundaries.
+  let laying, finished, skipped=0;
+  function pave(x,z,otherBuild){
+    const a=Math.round(x/70),b=Math.round(z/70);
+    if(finished && finished.a===a && finished.b===b)return;
+    finished=null;
+    // Keep the nearest patch progressing even on a long stream of blocks.
+    if(otherBuild && skipped++<3)return;
+    skipped=0;
+    const until=performance.now()+(otherBuild ? .6 : busyFrames() ? 1 : 2.5);
+    if(laying&&(Math.abs(laying.i-a)>1||Math.abs(laying.j-b)>1))laying=null;
+    for(const [key,p] of patches){
+      if(Math.abs(p.i-a)<=1&&Math.abs(p.j-b)<=1)continue;
+      paving.remove(p.mesh);p.mesh.geometry.dispose();patches.delete(key);
+    }
+    for(const di of [0,-1,1])for(const dj of [0,-1,1]){
+      const i=a+di,j=b+dj,u=i*70-35,v=j*70-35,key=i+','+j;
+      if(u>340||u+70< -510||v>355||v+70< -445||patches.has(key))continue;
+      if(!laying)laying={i,j,key,job:pavingRows({matte:true,ground,heightAt,inside:flagstones,box:[u,v,u+70,v+70]})};
+      let part;
+      do { part=laying.job.next(); } while(!part.done && performance.now()<until);
+      if(part.done){
+        const mesh=part.value;
+        paving.add(mesh);
+        patches.set(laying.key,{i:laying.i,j:laying.j,mesh});
+        laying=null;
+      }
+      return;
+    }
+    finished={a,b};
+  }
+  if(!offset)paving.add(pavingMesh({matte:true,ground,heightAt,inside:flagstones,box:[-510,-445,340,355]}));
+  city.add(paving);
+  kit.flush(city);
+  let blades=true,stones=true,bricks=false,concrete=false;
+  return (cam,walking,altitude=0,otherBuild=false)=>{
+    kit.follow(cam.position);
+    if(!otherBuild&&!bricks&&(cam.position.x+137)**2+(cam.position.z-264)**2<195**2){
+      sproulBricks(city,heightAt);bricks=true;otherBuild=true;
+    }
+    if(!otherBuild&&!concrete&&(cam.position.x+202)**2+(cam.position.z-306)**2<155**2){
+      lowerSproulPaving(city,heightAt);concrete=true;otherBuild=true;
+    }
+    // Terrain already carries the path and vegetation colours. Above the
+    // canopy, skip rebuilding thousands of grass cells and individual slabs.
+    // Keep the last patches so descending in place needs no extra bake.
+    blades=altitude<(blades?34:26);
+    stones=altitude<(stones?68:52);
+    const radius=Math.min(38,cam.grassRadius??38);
+    if(radius!==grassRadius){grassRadius=radius;grass.setRadius(radius)}
+    if(walking&&blades)moveGrass(cam.position.x,cam.position.z);
+    grass.group.visible=walking&&blades&&hasGrass;
+    if(offset&&walking&&stones)pave(cam.position.x,cam.position.z,otherBuild);
+    paving.visible=walking?stones:cam.position.y-heightAt(cam.position.x,cam.position.z)<100;
+  };
+}

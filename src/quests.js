@@ -1,3 +1,5 @@
+import { loadoutLock } from './loadout.js';
+import { nearbyBench, benchPrompt } from './benches.js';
 // =============================================================================
 // Lumenreach: Shards of the Hollow Sky — quests.js
 // Quest state machine, NPC entities, dialogue runner, landmark interactions
@@ -83,7 +85,7 @@ for (const g of GATHER) { const l = BIOME_GATHER[g.biome] || (BIOME_GATHER[g.bio
 
 const SERVICES = {
   loom:      { menu: 'loom',        prompt: 'Weave', label: 'The Skyloom',      radius: 1.6 },
-  cookpot:   { menu: 'cooking',     prompt: 'Cook',  label: 'Cookpot',          radius: 0.8 },
+  cookpot:   { menu: 'cooking',     prompt: 'Cook or brew', label: 'Cookpot & potion station',          radius: 0.8 },
   anvil:     { menu: 'forge',       prompt: 'Forge', label: 'Anvil',            radius: 0.8 },
   board:     { menu: 'commissions', prompt: 'Read',  label: 'Warden Board'    , radius: 0.7 },
 };
@@ -201,8 +203,17 @@ function buildMark(m) {
   if (m.state) { try { obj.userData.setState(m.state); } catch (err) { logErr('setState ' + m.kind, err); } }
   syncObstacle(m);
 }
+// Only loaded, visible veins take hits. A depleted vein must stop catching arrows immediately.
+function syncVein(m) {
+  if (!m.vein) return;
+  const targets = G.strikeTargets, i = targets.indexOf(m.vein);
+  if (m.shown && m.it.enabled) {
+    if (i < 0) targets.push(m.vein);
+  } else if (i >= 0) targets.splice(i, 1);
+}
 function hideMark(m) {
   m.shown = false;
+  if (m.vein) syncVein(m);
   if (m.obj && m.obj.parent) m.obj.parent.remove(m.obj);
   const i = visMarks.indexOf(m);
   if (i >= 0) { visMarks[i] = visMarks[visMarks.length - 1]; visMarks.pop(); }
@@ -229,7 +240,7 @@ function scanMarks(count, buildBudget) {
         buildBudget--;
         buildMark(m);
       }
-      if (!m.shown) { m.shown = true; root.add(m.obj); visMarks.push(m); }
+      if (!m.shown) { m.shown = true; root.add(m.obj); visMarks.push(m); if (m.vein) syncVein(m); }
     } else if (m.shown && (!m.want || d2 > r2 * 1.21)) hideMark(m);
   }
 }
@@ -320,6 +331,7 @@ function applyGather(m) {
   if (ready && until !== undefined) delete G.world.gather[m.data.id];
   setState(m, ready ? 'ready' : 'depleted');
   m.it.enabled = ready;
+  if (m.vein) syncVein(m);
   return ready;
 }
 function buildGather() {
@@ -331,6 +343,10 @@ function buildGather() {
     m.yaw = (hashStr(n.id) % 628) / 100;
     const item = ITEMS[n.item];
     addInteractable(m, n.id, 'gather', 0.5, GATHER_PROMPT[n.model] || 'Gather', item ? item.name : n.item, n, false);
+    if (n.model === 'oreVein') {
+      m.vein = { id: n.id, x: m.x, y: m.y + 0.6, z: m.z, r: 0.65,
+        onStrike: () => { if (G.mode === 'play' && m.shown) useGather(m, true); } };
+    }
     if (!applyGather(m)) depleted.push(m);
   }
 }
@@ -423,6 +439,12 @@ function buildHumanoidFor(npc) {
   if (!h || !h.root || !h.root.position) h = fallbackHumanoid(model);
   h.root.position.set(npc.x, npc.y, npc.z);
   h.root.rotation.y = npc.yaw;
+  // Three updates every bone of invisible NPCs unless we stop at their root.
+  // The root uses automatic matrices and recomputes the subtree when shown.
+  const updateMatrices=h.root.updateMatrixWorld;
+  h.root.updateMatrixWorld=function(force){
+    if(this.visible)updateMatrices.call(this,force);
+  };
   root.add(h.root);
   npc.humanoid = h;
   npc._full = true;
@@ -491,7 +513,7 @@ function applyNpcVisibility() {
     npc.visible = vis;
     npc._it.enabled = vis;
     if (npc.humanoid) npc.humanoid.root.visible = vis;
-    if (vis && !npc._obs) npc._obs = addObstacle(npc.x, npc.z, 0.4);
+    if (vis && !npc.def.routine && !npc._obs) npc._obs = addObstacle(npc.x, npc.z, 0.4);
     else if (!vis && npc._obs) { removeObstacle(npc._obs); npc._obs = 0; }
     if (!vis) npc.bark = null;
   }
@@ -517,7 +539,6 @@ function refreshMarkers() {
     }
   }
 }
-let lateCd = 1;
 /** They look first, then turn on the spot with real steps (anime/look/turnsteps.js): never faster than feet can follow, easing in and out. */
 function turnNpc(npc, want, looks, dt) {
   const h = npc.humanoid, d = angleDelta(npc.yaw, want), far = Math.abs(d);
@@ -528,7 +549,12 @@ function turnNpc(npc, want, looks, dt) {
   npc._turnV = v + Math.max(-9 * dt, Math.min(9 * dt, go - v));
   npc.yaw += npc._turnV * dt; h.root.rotation.y = npc.yaw;
 }
+let lateCd = 1;
+const studentView=new THREE.Frustum(),studentProjection=new THREE.Matrix4();
+const studentBounds=new THREE.Sphere(new THREE.Vector3(),3.5);
 function updateNpcs(dt) {
+  const camera=G.sys.real&&G.three.camera;
+  if(camera)studentView.setFromProjectionMatrix(studentProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   const p = G.player.pos, list = G.npcs;
   if (npcBuildCd > 0) npcBuildCd -= dt;
   // whoever joined after the game began (their file came late on a slow line) is added now, not at the next start
@@ -539,24 +565,43 @@ function updateNpcs(dt) {
     const npc = list[i];
     if (npc.bark) { npc.bark.t -= dt; if (npc.bark.t <= 0) npc.bark = null; }
     if (!npc.visible) continue;
-    const d2 = distSq2(p.x, p.z, npc.x, npc.z);
+    const routine = npc.def.routine;
+    routine?.move(npc);
+    // An overflight should not build, animate or trigger greetings from
+    // people several storeys below the rider.
+    const dy = camera && npc !== talking ? p.y - npc.y : 0;
+    const d2 = distSq2(p.x, p.z, npc.x, npc.z) + dy * dy;
+    const campus=!!(G.sys.real && routine && npc!==talking);
     let h = npc.humanoid;
+    // Routes and interaction points are current. Reject distant actors before
+    // frustum work or spending the shared build slot on an invisible figure.
+    if (campus && d2 >= (h && !h.root.visible ? 58*58 : 65*65)) {
+      if (h) h.root.visible = false;
+      continue;
+    }
+    if (!h && (npcBuildCd > 0 || d2 > 105 * 105)) continue;
+    if(campus && camera && d2>12*12){
+      studentBounds.center.set(npc.x,npc.y+1,npc.z);
+      if(!studentView.intersectsSphere(studentBounds)){
+        if(h)h.root.visible=false;
+        continue;
+      }
+    }
     if (!h) {
-      if (d2 > 105 * 105 || npcBuildCd > 0) continue;
       npcBuildCd = 0.05;                    // at most one humanoid build every few frames
       buildHumanoidFor(npc);
       h = npc.humanoid;
     }
-    const shown = h.root.visible, show = d2 < (shown ? 100 * 100 : 90 * 90);
+    const shown = h.root.visible, show = campus || d2 < (shown ? 100*100 : 90*90);
     if (shown !== show) h.root.visible = show;
     if (!show) continue;
     const full = d2 < (npc._full ? 25 * 25 : 21 * 21);
     if (npc._full !== full) npcDetail(npc, full);
-    if (d2 > 75 * 75) continue;
+    if (d2 > 75 * 75 && !routine) continue;
     // turn toward the hero when close, back to the post otherwise
     const nearHero = d2 < 49 || npc === talking;
     const want = nearHero ? yawTo(npc.x, npc.z, p.x, p.z) : (npc.def.yaw || 0);
-    turnNpc(npc, want, nearHero, dt);
+    if (!routine) turnNpc(npc, want, nearHero, dt);
     // a wave for the hero when this NPC has business with them
     if (npc._waveT > 0) { npc._waveT -= dt; if (npc._waveT <= 0 && npc !== talking) npcAnim(npc, 'idle'); }
     if (nearHero && !npc._greeted && npc !== talking && (npc.marker === 'quest' || npc.marker === 'turnin')) {
@@ -571,7 +616,18 @@ function updateNpcs(dt) {
       npc._barkCd = npc.id === 'rachel' || npc.id === 'vik' ? 8 : rand.range(24, 44);
       globalBarkCd = 7;
     }
-    try { if (typeof h.update === 'function') h.update(dt, 0); } catch (err) { logErr('humanoid.update', err); }
+    // Keep routes and interaction coordinates current, stagger distant poses.
+    let poseDt=dt;
+    if(campus && !routine.rally && d2>20*20 && !npc.down){
+      npc.poseTime=(npc.poseTime??0)+dt;
+      npc.poseDue=(npc.poseDue??(i%7)*.009)-dt;
+      const period=d2>36*36?1/12:1/24;
+      if(npc.poseDue>0)continue;
+      poseDt=Math.min(.1,npc.poseTime);
+      npc.poseTime=0;
+      npc.poseDue=period+npc.poseDue%period;
+    }else {npc.poseTime=0;npc.poseDue=undefined;}
+    try { if (routine && !npc.down) routine.animate(h, poseDt); else if (typeof h.update === 'function') h.update(dt, 0); } catch (err) { logErr('humanoid.update', err); }
   }
 }
 
@@ -581,6 +637,12 @@ function updateNpcs(dt) {
 /** Which conversation an NPC offers right now (CONTRACT: quest talk > quest offer > idle talk). */
 function talkTo(npc) {
   if (!npc || !npc.visible) return false;
+  const fact = G.sys.real?.locals.fact(npc);
+  if (fact) {
+    const lines = npc.def.line?.map(text=>[npc.id,text]) || [];
+    DIALOGUES.real_nearby = {lines:[[npc.id, fact], ...lines]};
+    return startDialogue('real_nearby', npc.id);
+  }
   if (paused && paused.npcId === npc.id && !dlg.active && G.mode === 'play') { const p = paused; paused = null; if (DIALOGUES[p.id]) { beginDialogue(p.rootId, npc.id, p); return true; } }
   const active = G.quests.active;
   for (let qi = 0; qi < QUEST_ORDER.length; qi++) {
@@ -681,6 +743,7 @@ export function choose(index) {
   if (!c) return false;
   dlg.lastAdvT = G.time.now;
   finishCurrent(c);
+  if(c.reportPlace)emit('menu:open',{menu:'survey'});
   return true;
 }
 function finishCurrent(choice) {
@@ -1166,6 +1229,7 @@ function useWaypoint(m) {
     world.waypoints[w.id] = true;
     world.lastWaypoint = w.id;
     applyWaypoint(m);
+    G.sys.combat?.reviveAll?.(1);
     emit('waypoint:activated', { id: w.id, x: m.x, y: m.y, z: m.z });
     grant('starseeds', 4, 'waypoint');
     questsDirty = markersDirty = true;
@@ -1176,7 +1240,7 @@ function useWaypoint(m) {
   const combat = G.sys.combat;
   if (combat && typeof combat.reviveAll === 'function') { try { combat.reviveAll(1); } catch (err) { logErr('reviveAll', err); } }
   world.lastWaypoint = w.id;
-  toast('Rested at the ' + w.name + '. The party is restored.', 'info');
+  toast('Rested at the ' + w.name + '. Party restored. You can change weapons and elements here.', 'info');
   emit('save:request', EMPTY);
   return true;
 }
@@ -1193,7 +1257,9 @@ export function teleport(waypointId) {
   const tx = _v.x, tz = _v.z;
   try { pl.teleport(tx, tz, yawTo(tx, tz, w.x, w.z)); } catch (err) { logErr('player.teleport', err); return fail('You cannot travel right now.'); }
   G.world.lastWaypoint = waypointId;
+  G.sys.combat?.reviveAll?.(1);
   emit('teleport', { id: waypointId, x: tx, z: tz });
+  emit('area:entered', { id: waypointId, name: w.name, subtitle: 'Dream Land' });
   burstScan = 4; tNear = 0; tArea = 0;
   emit('save:request', EMPTY);
   return ok();
@@ -1275,14 +1341,15 @@ export function offerShards() {
 }
 
 // ---- gather nodes ------------------------------------------------------------
-function useGather(m) {
+function useGather(m, struck = false) {
   const node = m.data;
   if (!m.it.enabled) return false;
   const n = rand.int(node.yield[0], node.yield[1]);
   G.world.gather[node.id] = G.time.playSec + node.respawn;
   applyGather(m);
   depleted.push(m);
-  grant(node.item, n, 'gather');
+  if (struck) emit('drop:spawn', { x: m.x, y: m.y, z: m.z, items: [{ ref: node.item, count: n }] });
+  else grant(node.item, n, 'gather');
   emit('gather:done', { item: node.item, x: m.x, y: m.y, z: m.z });
   return true;
 }
@@ -1734,6 +1801,7 @@ function updatePickups(dt) {
 function rebuildNear() {
   near.length = 0;
   autos.length = 0;
+  nearbyBench();
   const list = G.interactables, p = G.player.pos, r2 = NEAR_RADIUS * NEAR_RADIUS;
   for (let i = 0; i < list.length; i++) {
     const it = list[i];
@@ -1747,9 +1815,11 @@ function rebuildNear() {
 /** G.focus = nearest enabled interactable in reach, preferring what the hero faces. */
 function pickFocus() {
   const p = G.player.pos, yaw = G.player.yaw;
+  const bench = benchPrompt();
+  if (G.player.seat?.bench) { G.focus = bench; return; }
   let best = null, bs = 1e9;
-  for (let i = 0; i < near.length; i++) {
-    const it = near[i];
+  for (let i = 0; i < near.length + (bench ? 1 : 0); i++) {
+    const it = i === near.length ? bench : near[i];
     if (!it.enabled) continue;
     const dx = it.x - p.x, dz = it.z - p.z, d = Math.hypot(dx, dz);
     if (d > C.INTERACT_RANGE + it.radius || Math.abs(it.y - p.y) > 3.6) continue;
@@ -1936,7 +2006,11 @@ export function equipWeapon(heroId, uid) {
   if (!h || !HEROES[heroId]) return fail('Unknown hero.');
   if (!inst) return fail('That weapon is not in your pack.');
   if (h.weapon === uid) return ok();
-  if (G.mode === 'play' && G.player.action && (heroId === activeHeroId() || equippedBy(uid) === activeHeroId())) return fail('Finish the move first.');
+  // The opening picker equips the initial choice before play starts.
+  if (G.mode !== 'title' && G.mode !== 'boot') {
+    const lock = loadoutLock();
+    if (lock) return fail(lock);
+  }
   const prevOwner = equippedBy(uid), old = h.weapon;
   if (prevOwner && prevOwner !== heroId) {
     if (!weaponByUid(old)) return fail(heroName(prevOwner) + ' needs that weapon.');
@@ -2063,7 +2137,10 @@ function teardown() {
   for (const m of marks) if (m.obstacle) removeObstacle(m.obstacle);
   for (const h of gateObstacles) removeObstacle(h);
   gateObstacles.length = 0;
-  for (const npc of G.npcs) if (npc && npc._obs) removeObstacle(npc._obs);
+  for (const npc of G.npcs) {
+    if (npc?._obs) removeObstacle(npc._obs);
+    npc?.humanoid?.releaseVillager?.();
+  }
   for (const m of marks) if (m.obj && !m.obj.parent) { try { disposeTree(m.obj); } catch (err) { logErr('dispose mark', err); } }
   if (root) {
     try { disposeTree(root); } catch (err) { logErr('dispose', err); }
