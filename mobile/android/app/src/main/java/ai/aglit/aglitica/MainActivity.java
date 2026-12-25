@@ -1,12 +1,6 @@
 package ai.aglit.aglitica;
 
 import android.app.Activity;
-import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
-import android.webkit.WebMessage;
-import android.webkit.WebMessagePort;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -14,16 +8,12 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.VibrationEffect;
-import android.os.Vibrator;
-import android.util.Base64;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
-import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -32,26 +22,19 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.TextView;
-
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
+import android.widget.Toast;
 
 /** One full-screen web view showing the hosted game, and nothing else. */
 public final class MainActivity extends Activity {
-    private static final String CALLBACK_SCHEME = "ai.aglit.aglitica";
-    private static final String VERIFIER_KEY = "signin.verifier";
-
-    private Uri game;
+    private final Uri game = Uri.parse(BuildConfig.GAME_URL);
     private WebView web;
     private View offline;
     private TextView offlineText;
-    private Button offlineRetry;
     private Object backCallback;
     private boolean firstPageDrawn;
+    private boolean retriedRenderer;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -59,28 +42,22 @@ public final class MainActivity extends Activity {
         setTheme(R.style.Theme_Aglitica);
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);   // Chrome's inspector, debug builds only
 
-        Uri parsed = Uri.parse(BuildConfig.GAME_URL == null ? "" : BuildConfig.GAME_URL.trim());
-        String scheme = parsed.getScheme() == null ? "" : parsed.getScheme().toLowerCase();
-        game = (scheme.equals("https") || scheme.equals("http")) && parsed.getHost() != null ? parsed : null;
-
         setContentView(R.layout.activity_main);
         web = findViewById(R.id.web);
         offline = findViewById(R.id.offline);
         offlineText = findViewById(R.id.offline_text);
-        offlineRetry = findViewById(R.id.offline_retry);
-        offlineRetry.setOnClickListener(v -> tryAgain());
+        findViewById(R.id.offline_retry).setOnClickListener(v -> {
+            retriedRenderer = false;
+            offline.setVisibility(View.GONE);
+            web.loadUrl(game.toString());
+        });
 
         setUpWebView();
         goFullScreen();
         listenForBack();
-
-        if (game == null) {
-            showOffline("This build has no game address. Set it in game.properties and build again.", false);
-        } else if (state != null && web.restoreState(state) != null) {
-            // the page comes back as it was after the system recreated the activity
-        } else if (!handleSignInReturn(getIntent())) {
-            web.loadUrl(game.toString());
-        }
+        // Restore only this origin. Site storage survives app updates without copying cookies.
+        if (state == null || web.restoreState(state) == null || web.getUrl() == null
+                || !isGame(Uri.parse(web.getUrl()))) web.loadUrl(game.toString());
     }
 
     private void setUpWebView() {
@@ -97,7 +74,6 @@ public final class MainActivity extends Activity {
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setGeolocationEnabled(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setOffscreenPreRaster(true);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false);
 
@@ -105,10 +81,7 @@ public final class MainActivity extends Activity {
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.setVerticalScrollBarEnabled(false);
         web.setHorizontalScrollBarEnabled(false);
-        web.setLongClickable(false);
-        web.setOnLongClickListener(v -> true);
         web.setHapticFeedbackEnabled(false);
-        web.addJavascriptInterface(new Bridge(), "AgliticaAndroid");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new GameClient());
     }
@@ -168,7 +141,7 @@ public final class MainActivity extends Activity {
 
     /** The game closes an open menu or pauses; on the pause menu it says no and the app steps back to the phone. */
     private void askGameAboutBack() {
-        if (game == null || offline.getVisibility() == View.VISIBLE) {
+        if (offline.getVisibility() == View.VISIBLE) {
             moveTaskToBack(true);
             return;
         }
@@ -207,12 +180,11 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        disconnectAlerts();
         if (Build.VERSION.SDK_INT >= 33 && backCallback != null) {
             getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backCallback);
         }
         if (web != null) {
-            web.removeJavascriptInterface("AgliticaAndroid");
+            ((FrameLayout) web.getParent()).removeView(web);
             web.destroy();
         }
         super.onDestroy();
@@ -222,63 +194,71 @@ public final class MainActivity extends Activity {
         if (web != null) web.evaluateJavascript("window.__agliticaLife&&window.__agliticaLife('" + state + "')", null);
     }
 
-    // ---- lost connection --------------------------------------------------------------------------
-
-    private void showOffline(String text, boolean canRetry) {
-        offlineText.setText(text);
-        offlineRetry.setVisibility(canRetry ? View.VISIBLE : View.GONE);
+    private void showOffline(int message) {
+        offlineText.setText(message);
         offline.setVisibility(View.VISIBLE);
     }
 
-    private void tryAgain() {
-        if (game == null) return;
-        offline.setVisibility(View.GONE);
-        web.loadUrl(game.toString());
+    private boolean isGame(Uri uri) {
+        return "https".equalsIgnoreCase(uri.getScheme()) && uri.getUserInfo() == null
+                && game.getHost().equalsIgnoreCase(uri.getHost()) && port(game) == port(uri);
     }
 
-    private boolean isGame(Uri u) {
-        if (game == null || u == null || u.getHost() == null) return false;
-        return game.getScheme().equalsIgnoreCase(u.getScheme())
-                && game.getHost().equalsIgnoreCase(u.getHost())
-                && game.getPort() == u.getPort();
+    private static int port(Uri uri) {
+        return uri.getPort() == -1 ? 443 : uri.getPort();
     }
 
-    private void openOutside(Uri u) {
+    private void openOutside(Uri uri, boolean signIn) {
         try {
-            Intent i = new Intent(Intent.ACTION_VIEW, u);
-            i.addCategory(Intent.CATEGORY_BROWSABLE);
-            startActivity(i);
-        } catch (ActivityNotFoundException ignored) {
-            // no browser on the phone: the link simply does nothing
+            startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE));
+            if (signIn) Toast.makeText(this, R.string.browser_sign_in, Toast.LENGTH_LONG).show();
+        } catch (ActivityNotFoundException | SecurityException unavailable) {
+            Toast.makeText(this, R.string.no_browser, Toast.LENGTH_SHORT).show();
         }
     }
 
     private final class GameClient extends WebViewClient {
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
-            Uri u = req.getUrl();
-            if (isGame(u)) {
-                if (req.isForMainFrame() && "/auth/login".equals(u.getPath())) {
-                    signIn(u);
-                    return true;
+            Uri uri = req.getUrl();
+            if (!req.isForMainFrame()) return !isGame(uri);
+            if ("https".equalsIgnoreCase(uri.getScheme()) && uri.isHierarchical()
+                    && uri.getUserInfo() == null && uri.getHost() != null) {
+                // The hosted sign-in continuation is bound to this WebView’s cookie.
+                // Start fresh in the browser. Never forward state, a token or a cookie.
+                if ("1".equals(uri.getQueryParameter("login")) && uri.getQueryParameter("redirectTo") != null) {
+                    openOutside(game, true);
+                } else if (isGame(uri) && !uri.getPath().startsWith("/src/legal/")) {
+                    return false;
+                } else if (req.hasGesture()) {
+                    openOutside(uri, false);
                 }
-                return false;
+            } else if ("mailto".equalsIgnoreCase(uri.getScheme()) && req.hasGesture()) {
+                openOutside(uri, false);
             }
-            String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase();
-            // a page from elsewhere never loads in the app; a link the player follows opens in the browser
-            if (req.isForMainFrame() && (scheme.equals("https") || scheme.equals("http") || scheme.equals("mailto"))) openOutside(u);
             return true;
         }
 
         @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+            // shouldOverrideUrlLoading is not called for POSTs.
+            if (req.isForMainFrame() && !isGame(req.getUrl()))
+                return new WebResourceResponse("text/plain", "UTF-8", 403, "Forbidden", null, null);
+            return null;
+        }
+
+        @Override
         public void onPageStarted(WebView view, String url, Bitmap favicon) {
-            disconnectAlerts();
+            if (!isGame(Uri.parse(url))) {
+                view.stopLoading();
+                showOffline(R.string.offline);
+                return;
+            }
             offline.setVisibility(View.GONE);
         }
 
         @Override
         public void onPageFinished(WebView view, String url) {
-            connectAlerts(view, Uri.parse(url));
             if (!firstPageDrawn) {
                 firstPageDrawn = true;
                 getWindow().setBackgroundDrawableResource(R.color.ink);
@@ -287,12 +267,12 @@ public final class MainActivity extends Activity {
 
         @Override
         public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
-            if (req.isForMainFrame()) showOffline(getString(R.string.offline), true);
+            if (req.isForMainFrame()) showOffline(R.string.offline);
         }
 
         @Override
         public void onReceivedHttpError(WebView view, WebResourceRequest req, WebResourceResponse res) {
-            if (req.isForMainFrame() && res.getStatusCode() >= 500) showOffline(getString(R.string.offline), true);
+            if (req.isForMainFrame() && res.getStatusCode() >= 400) showOffline(R.string.offline);
         }
 
         @Override
@@ -306,155 +286,13 @@ public final class MainActivity extends Activity {
             web.setId(R.id.web);
             parent.addView(web, index, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             setUpWebView();
-            if (game != null) web.loadUrl(game.toString());
-            return true;
-        }
-    }
-
-    // ---- calls from the page ----------------------------------------------------------------------
-
-    final class Bridge {
-        @JavascriptInterface
-        public void vibrate(int ms) {
-            long len = Math.max(1, Math.min(80, ms));
-            Vibrator v = getSystemService(Vibrator.class);
-            if (v == null || !v.hasVibrator()) return;
-            v.vibrate(VibrationEffect.createOneShot(len, VibrationEffect.DEFAULT_AMPLITUDE));
-        }
-
-        @JavascriptInterface
-        public void awake(boolean on) {
-            runOnUiThread(() -> {
-                if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            });
-        }
-    }
-
-    // ---- signing in -------------------------------------------------------------------------------
-
-    /** Google refuses to sign in inside a web view, so /auth/login opens in the phone's browser
-        (a Custom Tab where one exists) and comes back to ai.aglit.aglitica://auth?code=...  See SIGN-IN.md. */
-    private void signIn(Uri login) {
-        String verifier = randomVerifier();
-        getPreferences(MODE_PRIVATE).edit().putString(VERIFIER_KEY, verifier).apply();
-        Uri url = login.buildUpon()
-                .appendQueryParameter("app", "android")
-                .appendQueryParameter("challenge", challengeFor(verifier))
-                .build();
-        Intent i = new Intent(Intent.ACTION_VIEW, url);
-        i.addCategory(Intent.CATEGORY_BROWSABLE);
-        Bundle extras = new Bundle();
-        extras.putBinder("android.support.customtabs.extra.SESSION", null);   // asks for a Custom Tab without a library
-        i.putExtras(extras);
-        try { startActivity(i); } catch (ActivityNotFoundException ignored) { /* Continue local still works */ }
-    }
-
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        handleSignInReturn(intent);
-    }
-
-    private boolean handleSignInReturn(Intent intent) {
-        Uri back = intent == null ? null : intent.getData();
-        if (back == null || !CALLBACK_SCHEME.equals(back.getScheme()) || !"auth".equals(back.getHost())) return false;
-        String code = back.getQueryParameter("code");
-        String verifier = getPreferences(MODE_PRIVATE).getString(VERIFIER_KEY, null);
-        getPreferences(MODE_PRIVATE).edit().remove(VERIFIER_KEY).apply();
-        if (game == null || code == null || verifier == null) return false;
-        String body = "code=" + Uri.encode(code) + "&verifier=" + Uri.encode(verifier);
-        Uri finish = game.buildUpon().path("/auth/app").clearQuery().build();
-        web.postUrl(finish.toString(), body.getBytes(StandardCharsets.UTF_8));
-        return true;
-    }
-
-    private static String randomVerifier() {
-        byte[] b = new byte[32];
-        new SecureRandom().nextBytes(b);
-        return Base64.encodeToString(b, Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
-    }
-
-    private static String challengeFor(String verifier) {
-        try {
-            byte[] d = MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII));
-            return Base64.encodeToString(d, Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    // A dedicated port goes only to the HTTPS main frame. JavascriptInterface
-    // is visible to every iframe, so it must never handle notification requests.
-    private static final int ALERT_ID = 42;
-    private static final String CHANNEL = "party-invites";
-    private WebMessagePort alerts, requesting;
-    private boolean enabled;
-    private long lastInvite = -20000;
-
-    private void disconnectAlerts() {
-        if (alerts != null) alerts.close();
-        alerts = null;
-        enabled = false;
-        getSystemService(NotificationManager.class).cancel(ALERT_ID);
-    }
-
-    private void connectAlerts(WebView view, Uri page) {
-        if (alerts != null || !isGame(page) || !"https".equals(game.getScheme())) return;
-        WebMessagePort[] ports = view.createWebMessageChannel();
-        alerts = ports[0];
-        alerts.setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
-            @Override public void onMessage(WebMessagePort port, WebMessage message) {
-                if (port != alerts) return;
-                NotificationManager manager = getSystemService(NotificationManager.class);
-                String action = message.getData();
-                if ("enable".equals(action)) {
-                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
-                            != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                        if (requesting != null) { port.postMessage(new WebMessage("off")); return; }
-                        requesting = port;
-                        requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, ALERT_ID);
-                    } else finishEnable();
-                } else if ("disable".equals(action) || "clear".equals(action)) {
-                    if ("disable".equals(action)) enabled = false;
-                    manager.cancel(ALERT_ID);
-                } else if ("invite".equals(action) && enabled && manager.areNotificationsEnabled()) {
-                    long now = android.os.SystemClock.elapsedRealtime();
-                    if (now - lastInvite < 20000) return;
-                    lastInvite = now;
-                    Intent open = new Intent(MainActivity.this, MainActivity.class)
-                            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-                    Notification invite = new Notification.Builder(MainActivity.this, CHANNEL)
-                            .setSmallIcon(android.R.drawable.ic_dialog_info)
-                            .setContentTitle("Party invitation")
-                            .setContentText("Return to the game to respond.")
-                            .setContentIntent(PendingIntent.getActivity(MainActivity.this, 0, open, PendingIntent.FLAG_IMMUTABLE))
-                            .setTimeoutAfter(20000).setAutoCancel(true).build();
-                    try { manager.notify(ALERT_ID, invite); }
-                    catch (SecurityException revoked) { enabled = false; }
-                }
+            // Never loop on a renderer crash or a low-memory device.
+            if (retriedRenderer) showOffline(R.string.renderer_stopped);
+            else {
+                retriedRenderer = true;
+                web.loadUrl(game.toString());
             }
-        });
-        Uri origin = new Uri.Builder().scheme("https").encodedAuthority(game.getEncodedAuthority()).build();
-        view.postWebMessage(new WebMessage("partyAlerts", new WebMessagePort[]{ports[1]}), origin);
-    }
-
-    private void finishEnable() {
-        NotificationManager manager = getSystemService(NotificationManager.class);
-        NotificationChannel channel = new NotificationChannel(CHANNEL, "Party invitations", NotificationManager.IMPORTANCE_HIGH);
-        channel.setSound(null, null);
-        manager.createNotificationChannel(channel);
-        enabled = manager.areNotificationsEnabled()
-                && manager.getNotificationChannel(CHANNEL).getImportance() != NotificationManager.IMPORTANCE_NONE;
-        alerts.postMessage(new WebMessage(enabled ? "on" : "off"));
-    }
-
-    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
-        super.onRequestPermissionsResult(request, permissions, results);
-        if (request == ALERT_ID) {
-            if (alerts != null && requesting == alerts) finishEnable();
-            requesting = null;
+            return true;
         }
     }
 }

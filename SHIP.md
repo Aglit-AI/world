@@ -113,3 +113,16 @@ bash tools/ship/ship.sh public COMMIT      # recovery only, after the exact cand
 bash tools/ship/ship.sh rollback           # go back to the version before
 bash tools/ship/ship.sh status             # what Production is serving
 ```
+
+## Optional error reports
+
+Settings offers separate switches for error reports and city counts. Both start off. Reports are limited to the public game origin. In the Aglitica GA4 property, use an Exploration with Event name and Event count. For breakdowns, register these event-scoped custom dimensions before collecting reports.
+
+| Event parameter | Meaning |
+| --- | --- |
+| game_release | First 12 characters of the client asset fingerprint |
+| game_client | Browser family, including iphone_chrome and iphone_safari |
+| game_phase | Stage of play or background state |
+| game_error | Error category and game source line or a fixed fallback |
+
+Filter for `exception`, `graphics_lost` and `play_interrupted`. Match the fingerprint to the deployed client before checking the source line. A tab that disappears can only report an interruption on a later load if its session marker survives. This event alone cannot identify a crash or prove a memory issue. Browser content blockers may prevent reports. The game omits raw error messages, stacks, links, player identifiers, coordinates and chat from error reports.

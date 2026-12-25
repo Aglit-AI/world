@@ -1213,10 +1213,16 @@ function keepStaleSave() {
 /** Write the save to localStorage (never throws). Emits 'save:done' { ok }. */
 export function saveToStorage() {
   if (G.sys.real && !G.sys.real.returnPoint) return false;
-  let ok = false;
+  let ok = false, savedAt;
   keepStaleSave();
-  try { if (hasWindow && window.localStorage) { window.localStorage.setItem(GAME.saveKey, JSON.stringify(serialize())); ok = true; } } catch (err) { ok = false; }
-  emit('save:done', { ok });
+  try {
+    if (hasWindow && window.localStorage) {
+      const snapshot = serialize();
+      window.localStorage.setItem(GAME.saveKey, JSON.stringify(snapshot));
+      savedAt = snapshot.savedAt; ok = true;
+    }
+  } catch (err) { ok = false; }
+  emit('save:done', { ok, savedAt });
   return ok;
 }
 /** Save object from localStorage, or null when there is none this build can load. Never throws. */
