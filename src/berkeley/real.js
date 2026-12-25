@@ -1,3 +1,5 @@
+import {recordCost} from '../quality/index.js';
+import {detailHistory} from './coverage.js';
 import {asset,preload} from './surveyAssets.js';
 export {preload};
 import {bigC} from './charterHill.js';
@@ -150,6 +152,19 @@ async function build(coordinates){
   const falcons=towerPeregrines(district.city,tower,origin);
   const parkLife=parks(root,frame,roads,ground,origin,blocked);
   const residentsHere=residents(frame,roads,ground,origin,blocked,locals);
+  const history=detailHistory();
+  function sample(brief=false){
+    const [x,z]=toLocal(),[lat,lon]=frame.coords(x,z);
+    const report=roads.coverage(x,z,frame.home?list:[],brief);
+    report.pacing=G.sys.quality?.recentFrames;
+    return {report,lat,lon};
+  }
+  function readCoverage(){
+    const {report,lat,lon}=sample();
+    history.open(saveKey);
+    history.save(report,lat,lon);
+    return {...report,history:history.rows()};
+  }
   let landing,saveKey,returnPoint,nextSave=0,lastPosition='';
   let lastSafe;
   function remember(){
@@ -157,6 +172,9 @@ async function build(coordinates){
     if(!saveKey||G.sys.real!==api||!local(player.pos.x,player.pos.z)||G.mode==='dead')return;
     const [x,y]=toLocal(),[lat,lon]=frame.coords(x,y);
     if(!Number.isFinite(lat+lon+player.yaw)||Math.abs(lat)>85||Math.abs(lon)>180)return;
+    // Reuse the existing location clock. Skip flight, streaming and menus.
+    if(G.mode==='play'&&player.grounded&&!roads.pending&&!document.hidden)
+      history.schedule(saveKey,()=>G.sys.real===api&&G.mode==='play'&&G.player.grounded&&!document.hidden?sample(true):null);
     const name=visits.nearbyName(x,y)||'';
     const key=[lat.toFixed(6),lon.toFixed(6),player.yaw.toFixed(2),name].join(',');
     const pos={x,y,lat,lon,name,yaw:player.yaw,at:Date.now()};
@@ -352,7 +370,13 @@ async function build(coordinates){
     detail("weather",()=>api.climate.follow(x,z));
     api.sky=sky(x,z);
     roads.traffic.paused=G.mode!=='play';
-    outer.follow(x,z);roads.follow(x,z,outer.revision,altitude);
+    const landStart=performance.now();
+    outer.follow(x,z);
+    recordCost('terrain',landStart);
+    const roadStart=performance.now();
+    roads.follow(x,z,outer.revision,altitude);
+    recordCost('streets',roadStart);
+    const lifeStart=performance.now();
     district.lighting.follow(district.city,x,z,roads.generation,G.env.night);
     hill.follow(x,z,outer.revision);
     if(frame.home&&G.mode==='play'&&G.player.grounded&&!G.player.ride&&!G.player.climb?.on){
@@ -397,6 +421,7 @@ async function build(coordinates){
       detail("students",()=>campusCast.follow(x,z));
       if(G.mode==='play')visits.follow(x,z);
     }
+    recordCost('local activity',lifeStart);
     if(landing){
       if(performance.now()>landing.until||Math.hypot(x-landing.x,z-landing.z)>4)landing=null;
       else if(landing.rev!==outer.revision||landing.gen!==roads.generation){
@@ -419,7 +444,9 @@ async function build(coordinates){
     }
     eye.position.copy(G.three.camera.position).sub(origin);
     eye.grassRadius=getLook()?.stats.grassRadius;
+    const groundStart=performance.now();
     showGround(eye,true,altitude);
+    recordCost('campus',groundStart);
   }
   let campus,streetMap;
   function draw(ctx,w,h,ppm,yaw){
@@ -496,7 +523,7 @@ async function build(coordinates){
     if(frame.home)for(const b of list)door(b.name,b.entry);
     for(const [name,,,d] of roads.entrances())door(name,d);
     names.push(...parkLife.names());
-    return atlas(body,close,frame,toLocal(),names,go,()=>roads.coverage(...toLocal(),frame.home?list:[]),null,previous);
+    return atlas(body,close,frame,toLocal(),names,go,readCoverage,null,previous);
   }
   // Only on explicit @Lucas requests. Reuse the streamed map without
   // sharing other players, a search history or precise coordinates with AI.
@@ -549,7 +576,7 @@ async function build(coordinates){
     if(!frame.home){frame.reset();reset()}
     go(...frame.coords(-5.2,11.7),'Lucas · Campanile wall');
   }
-  const api={marker,visitLucas,partyTrip:(lat,lon)=>go(lat,lon),surveyPoint,guidePlaces,visitorPosition,placeVisitor,arriveTogether,fishingWater,footHeight:(x,z)=>local(x,z)?ground(x-origin.x,z-origin.z,true)+origin.y:undefined,
+  const api={get terrainRevision(){return outer.revision},marker,visitLucas,partyTrip:(lat,lon)=>go(lat,lon),surveyPoint,guidePlaces,visitorPosition,placeVisitor,arriveTogether,fishingWater,footHeight:(x,z)=>local(x,z)?ground(x-origin.x,z-origin.z,true)+origin.y:undefined,
     locals,wildlife,catchCar:transport.catchCar,climate:climate(frame),altitude:0,horizon,respawn:()=>restoreSpot(lastSafe||savedPosition(G.world.lastVisit)),activate,deactivate,enter,remember,update,mini,map,get returnPoint(){return returnPoint}};
   return api;
 }

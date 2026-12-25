@@ -39,7 +39,7 @@ import {esplanade} from './esplanade.js';
 import { landscape } from './landscape.js';
 import { terrain } from './terrain.js';
 import { roofBuilder } from './roofs.js';
-import {compactGraphics} from '../quality/index.js';
+import {busyFrames,compactGraphics} from '../quality/index.js';
 import * as T from 'three';
 import { VILLAGE, PAPER, LANTERN } from '../anime/look/palette.js';
 const clamp=T.MathUtils.clamp;
@@ -234,7 +234,7 @@ for(const b of source){
   if(index>=0&&b.name==='The Campanile (Sather Tower)'&&pref.design==='auto'&&!pref.tiles&&pref.pitch===100){
     g=group(b.x,b.z);
     const store=offset&&(parent.userData.climb??=createStore());
-    campanile(b,{parent,ground,offset,store,stoneFace,box,quad});
+    campanile(b,{parent,ground,offset,store,stoneFace,box,quad,material:m,faceColors,compactGraphics});
     continue;
   }
   const home=index<0&&!b.lift&&!b.kind&&(!b.design||b.design==='compact')&&b.height<=13&&b.size<450&&!b.outlets?.length;
@@ -652,9 +652,12 @@ let trimX=Infinity,trimY=Infinity,trimZ=Infinity;
 let viewX=gladeStart.x,viewZ=gladeStart.z,viewHeight=0,resumeBuildings;
 function showGround(camera,walking,altitude=0){
   const {x,y,z}=camera.position;
+  let built=false;
   if(walking){
     viewX=x;viewZ=z;viewHeight=altitude;
-    if(resumeBuildings&&frame.home&&(!compactGraphics||!roads.builtThisFrame))resumeBuildings();
+    // Do not stack multiple scenery builds on the same frame.
+    built=roads.builtThisFrame;
+    if(!built&&resumeBuildings&&frame.home)built=resumeBuildings();
   }
   if(walking&&((x-trimX)**2+(y-trimY)**2+(z-trimZ)**2>16)){
     trimX=x;trimY=y;trimZ=z;
@@ -663,7 +666,7 @@ function showGround(camera,walking,altitude=0){
       mesh.visible=(center.x-x)**2+(center.y-y)**2+(center.z-z)**2<(radius+(mesh.visible?107:95))**2;
     }
   }
-  drawGround(camera,walking,altitude);
+  drawGround(camera,walking,altitude,built);
   palms.follow(camera.position);
   garden.followPlanes?.(camera.position);
 }
@@ -740,7 +743,8 @@ for(const batch of bins.values()){
       fineTrim.add(mesh);trimX=Infinity;
       mesh.addEventListener('dispose',()=>fineTrim.delete(mesh));
     }
-    add(mesh,rows!==batch.trim);
+    // Flat panes and trim share a solid wall's shadow.
+    add(mesh,rows===batch.boxes);
   }
 }
 bins.clear();g=null;
@@ -783,10 +787,12 @@ if(offset){
     sortedX=viewX;sortedZ=viewZ;gap=Math.sqrt(best);
     if(gap>reach)return;
     const zone=pending[nearest];
-    const source=compactGraphics&&zone.length>6?zone.splice(0,6):pending.splice(nearest,1)[0];
+    const batchSize=busyFrames()?3:compactGraphics?6:9;
+    const source=zone.length>batchSize?zone.splice(0,batchSize):pending.splice(nearest,1)[0];
     buildings(source,architecture);bake(architecture);
     if(gap<180)gl.shadowMap.needsUpdate=true;
     if(!pending.length)resumeBuildings=null;
+    return true;
   }
   if(pending.length){resumeBuildings=batch;batch()}
 }else rebuild();

@@ -15,8 +15,9 @@ import { needsCare } from './care.js';
 import * as careview from './careview.js';
 
 const TYPE = 46;                 // characters per second, as fast as the words arrive at most
+const REPLY_LIMIT = 150000;       // 60s in line + 80s to answer, with room for delivery (server/voice/HOSTING.md)
 const LEFT_FROM = 40;            // the counter appears when this few characters are left
-const live = { ok: false, who: [], max: 200, at: -1e9, asking: null, none: false, starting: false };
+const live = { ok: false, who: [], max: 200, at: -1e9, asking: null, none: false, starting: false, failed: false };
 let el = null, npc = null, who = '', talk = '', turnNo = 0, stop = null;
 let btn = null, guest = null, relock = false;   // the button · somebody who is not in G.npcs (meet) · the mouse goes back to the camera afterwards
 let full = '', n = 0, more = false, saying = false, wasAt = 0, askedAt = 0;
@@ -39,9 +40,10 @@ async function readStatus(near) {
     const r = await fetch('/voice/status' + (near ? '?near' : ''), { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(8000) });
     live.none = r.status === 404;                 // this server has no characters to ask: check again after a minute
     const s = r.ok && /json/.test(r.headers.get('content-type') || '') ? await r.json() : null;
+    live.failed = !s && !live.none && r.status !== 403;
     live.ok = !!s && s.live === true; live.who = s && Array.isArray(s.who) ? s.who : []; live.starting = !!s && s.why === 'starting'; if (s && s.max > 0) live.max = s.max;
     if (live.starting) setTimeout(() => { live.at = -1e9; check(); }, 6000);
-  } catch { live.ok = live.starting = false; }
+  } catch { live.failed = true; live.ok = live.starting = false; }
 }
 /** Is a live answer from them worth asking for? */
 const answers = (id) => (live.ok || live.starting) && live.who.includes(heroOf(id));
@@ -160,10 +162,14 @@ function address(id) {
 }
 /** End the running reply and the server's memory of the conversation. */
 function hush() {
-  turnNo++; saying = more = false; opening = null;
+  turnNo++; saying = more = false;
   if (stop) { stop.abort(); stop = null; }
-  if (talk) { post('end', { talk }, { keepalive: true }).catch(() => {}); talk = ''; }
+  retire();
   if (el) busy(false);
+}
+function retire() {
+  const id = talk; talk = ''; opening = null;
+  if (id) post('end', { talk: id }, { keepalive: true }).catch(() => {});
 }
 function busy(v) { el.send.disabled = v; }
 
@@ -226,9 +232,10 @@ function begin() {
 
 async function say(raw) {
   const text = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, live.max);
-  if (!text || !npc || stop) return;
+  if (!text || !npc || stop || person() !== npc) return;
   if (needsCare(text)) return care();
-  const mine = ++turnNo, ctl = stop = new AbortController(), here = () => mine === turnNo && npc;
+  const mine = ++turnNo, target = npc, speaker = who, ctl = stop = new AbortController();
+  const here = () => mine === turnNo && npc === target && who === speaker;
   el.input.value = ''; count(); busy(true);
   el.you.textContent = 'You: ' + cleanMessage(text); mark('');
   full = ''; n = 0; saying = false; more = true; askedAt = G.time.now; pose('idle');
@@ -239,27 +246,57 @@ async function say(raw) {
   const scripted = heroOf(who) === 'rachel' && lines().ask.includes(text);
   if (!scripted && !answers(who)) await check(true, true);
   if (!here()) return;
-  if (scripted || !answers(who)) await new Promise((ok) => setTimeout(ok, 300));
+  if (scripted || !answers(who)) {
+    if (!scripted && live.failed) end = 'error';
+    await new Promise((ok) => setTimeout(ok, 300));
+  }
   else try {
     end = 'error';
-    for (let again = 0; again < 2; again++) {
+    let retriedOpen = false, reopened = false;
+    for (;;) {
       const status = !talk && await begin();
       if (!here()) return;
       if (status === 403) { end = 'denied'; break; }
       if (status === 429 || status === 503) { end = 'busy'; break; }
-      if (!talk) { if (again) break; await new Promise((ok) => setTimeout(ok, 400)); if (!here()) return; continue; }
-      let r; try { r = await post('say', { talk, text, now: now() }, { signal: ctl.signal }); } catch (err) { if (again || ctl.signal.aborted) throw err; await new Promise((ok) => setTimeout(ok, 400)); if (!here()) return; continue; }      // the line broke: once more
-      if (r.status === 404 && !again) { talk = ''; continue; }              // the server forgot us (a restart, or a long silence): start over once
-      if (r.status === 429 || r.status === 503) end = 'busy';
-      if (r.status === 403) end = 'denied';
-      if (r.ok && r.body) end = await receive(r.body, here);
-      break;
+      if (!talk) {
+        if (retriedOpen) break;
+        retriedOpen = true;
+        await new Promise((ok) => setTimeout(ok, 400));
+        if (!here()) return;
+        continue;
+      }
+      // Only a 404 confirms that the server never accepted the question.
+      // A broken connection may have lost just the answer. Let the player retry.
+      const timer = setTimeout(() => ctl.abort(), REPLY_LIMIT);
+      try {
+        const r = await post('say', { talk, text, now: now() }, { signal: ctl.signal });
+        if (!here()) return;
+        if (!r.ok) r.body?.cancel().catch(() => {});
+        if (r.status === 404) {
+          talk = '';
+          if (reopened) break;
+          reopened = true;
+          continue;
+        }
+        if (r.status === 409 || r.status === 429 || r.status === 503) end = 'busy';
+        if (r.status === 403) end = 'denied';
+        if (r.ok && r.body) end = await receive(r.body, here);
+        break;
+      } finally { clearTimeout(timer); }
     }
   } catch { end = 'error'; }
   if (!here()) return;
+  if (ctl.signal.aborted) end = 'timeout';
   stop = null; busy(false); more = false;
+  const retry = end === 'error' || end === 'timeout' || end === 'busy';
+  const interrupted = !!full;
+  if (retry || end === 'denied') retire();
+  if (retry && !el.input.value && person() === target) {
+    el.input.value = raw;
+    count();
+  }
   if (end !== 'ok') {
-    if (end === 'error') { live.at = -1e9; live.ok = live.starting = false; }
+    if (end === 'error' || end === 'timeout') { live.at = -1e9; live.ok = live.starting = false; }
     saying = false;
     written(scripted ? 'scripted' : end === 'refused' ? 'off' : end === 'busy' ? 'busy' : 'lost', cleanMessage(text));
   }
@@ -271,23 +308,34 @@ async function say(raw) {
     else if (live.none) mark('This server has no live reply service.');
     else if (live.ok && !answers(who)) mark('This character has written replies only.');
     else mark('Live replies are unavailable. Try again shortly.');
-  } else if (end === 'error') mark('The reply didn’t arrive. Please try again.');
+  } else if (end === 'busy') mark('Busy right now. Try again shortly.');
+  else if (end === 'timeout') mark('The reply timed out. Try again.');
+  else if (end === 'error') mark(interrupted ? 'The reply was interrupted. Try again.' : 'No reply arrived. Try again.');
   if (G.intent.device === 'kbm') el.input.focus({ preventScroll: true });
 }
 async function receive(body, here) {
-  const read = body.pipeThrough(new TextDecoderStream()).getReader(); let buf = '', end = 'error';
-  for (;;) {
-    const { value, done } = await read.read(); if (done || !here()) break;
-    buf += value;
-    for (let i; (i = buf.indexOf('\n')) >= 0;) {
-      const l = buf.slice(0, i); buf = buf.slice(i + 1); if (!l) continue;
-      const m = JSON.parse(l);
-      if (m.care) { care(); return 'care'; }                                 // the server noticed what this page did not
-      if (Number.isInteger(m.wait) && here()) mark(m.wait > 0 ? 'thinking… ' + m.wait + (m.wait === 1 ? ' question' : ' questions') + ' before yours' : 'thinking…');
-      if (typeof m.text === 'string') { full = m.text.slice(0, 600); n = Math.min(n, full.length); if (full) { if (saying) emit('dialogue:more', { speaker: heroOf(who), text: full }); else mark(''); start(); } } else if (m.end) end = m.end;
+  const read = body.pipeThrough(new TextDecoderStream()).getReader(); let buf = '';
+  try {
+    for (;;) {
+      const { value, done } = await read.read();
+      if (done || !here()) return 'error'; // EOF without an explicit final line
+      buf += value;
+      for (let i; (i = buf.indexOf('\n')) >= 0;) {
+        const l = buf.slice(0, i); buf = buf.slice(i + 1); if (!l) continue;
+        const m = JSON.parse(l);
+        if (m.care) { care(); return 'care'; }
+        if (Number.isInteger(m.wait) && here()) mark(m.wait > 0 ? 'thinking… ' + m.wait + (m.wait === 1 ? ' question' : ' questions') + ' before yours' : 'thinking…');
+        if (typeof m.text === 'string') { full = m.text.slice(0, 600); n = Math.min(n, full.length); if (full) { if (saying) emit('dialogue:more', { speaker: heroOf(who), text: full }); else mark(''); start(); } }
+        if (m.end) {
+          if (m.end === 'refused' || m.end === 'busy') return m.end;
+          return m.end === 'ok' && full ? 'ok' : 'error';
+        }
+      }
     }
+  } finally {
+    read.cancel().catch(() => {});
+    read.releaseLock();
   }
-  return end;
 }
 
 /** Every frame, before quests.update. */

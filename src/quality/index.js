@@ -49,14 +49,40 @@ function tune() {
 function apply(step, why) {
   Q.step = Math.max(0, Math.min(LAST, step));
   tune();
-  Q.late = Q.good = 0; Q.quietTo = now() + (G.sys.real && why==='late frames' ? 1500 : SETTLE); gaps.length = span = 0; Q.why = why;
+  Q.late = Q.good = 0; Q.quietTo = now() + (G.sys.real && why==='late frames' ? 1500 : SETTLE); clearWindow(); Q.why = why;
   try { localStorage.setItem(KEY, String(Q.step)); } catch { /* private window */ }
 }
 
+// A median misses repeated hitches. Use the existing foreground frame
+// window to pace optional builders, without reducing texture or model detail.
+let pressureUntil = 0, lastWindow = null;
+const peaks = Object.create(null);
+function clearWindow() {
+  gaps.length = span = 0;
+  for (const k in peaks) peaks[k] = 0;
+}
+// Only coarse subsystem timings. No events, traces or network uploads.
+export function recordCost(section, started) {
+  if (!G.sys.real || G.mode !== 'play') return;
+  const elapsed = now() - started;
+  if (elapsed > (peaks[section] || 0)) peaks[section] = elapsed;
+}
+export function busyFrames() { return now() < pressureUntil; }
+
 /** The middle frame time of the last window against what the screen and the player's limit allow. */
 function judge() {
-  const sorted = gaps.slice().sort((a, b) => a - b), mid = sorted[sorted.length >> 1]; gaps.length = span = 0; Q.fps = Math.round(1000 / mid);
-  if (Q.held || now() < Q.quietTo) return;
+  const sorted = gaps.slice().sort((a, b) => a - b), mid = sorted[sorted.length >> 1]; Q.fps = Math.round(1000 / mid);
+  const p95 = sorted[Math.ceil(sorted.length * .95) - 1];
+  const stalls = sorted.filter(t => t >= 80).length;
+  const at = now();
+  const peakMs = {};
+  for (const k in peaks) peakMs[k] = Math.round(peaks[k] * 10) / 10;
+  lastWindow = { at, real: !!G.sys.real, frames: sorted.length, medianMs: Math.round(mid), p95Ms: Math.round(p95), stalls,
+    weather: G.env.weather, rainEffects: G.settings.rainEffects, step: Q.step, peakMs,
+    geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, draws: stage.look.stats.calls };
+  clearWindow();
+  if (mid > 39 || p95 > 55 || stalls >= 2) pressureUntil = at + 3500;
+  if (Q.held || at < Q.quietTo) return;
   const skip = STEPS[Q.step].skip, cap = G.settings.fps === '30' ? 30 : 60 / skip, want = 1000 / cap, gpu = stage.gpuMs();
   const late = mid > want * 1.28 || (gpu != null && gpu > 15 * skip), easy = mid < want * 1.1 && (gpu == null || gpu < 7);
   if (late) {
@@ -84,6 +110,9 @@ function pace(t) {
   if (G.sys.real && G.mode === 'menu' && G.menu === 'map' && !live) return [12, 1000];
   if (away > AWAY_MS) return [live && G.mode !== 'title' ? 24 : 10, away > LONG_AWAY ? 250 : 66];        // 24: under 20 the shared world would run slow here (C.MAX_DT)
   if (G.mode === 'menu' && G.menu) return [24, live ? 250 : 1000];                       // alone the world stands still behind the menu
+  // During a conversation we still need input and the multiplayer clock,
+  // but the close-up needs no more than 30 pictures a second.
+  if (G.mode === 'dialogue') return [30, 0];
   if (G.mode === 'title') return op && op.active && op.active() ? [0, 0] : [30, 0];
   return [0, 0];
 }
@@ -101,12 +130,15 @@ export function before(dt) {
   if (dt > 0 && gap > 4) {                                    // tests that step the game by hand draw every frame
     const wait = pace(t)[1]; if (wait && t - lastDraw < wait - 4) return -1;
   }
-  const shown = t - lastDraw; lastDraw = t; drawnN++;
+  const shown = lastDraw < 0 ? 0 : t - lastDraw; lastDraw = t; drawnN++;
   if (s.shadow > 1 && drawnN % s.shadow === 0) renderer.shadowMap.needsUpdate = true;
-  if (G.mode === 'play' && !away && shown > 4 && shown < 2000) {
+  if (G.mode === 'play' && !away && shown > 4 && document.hasFocus()) {
+    if (shown >= 80) pressureUntil = t + 3500;
     gaps.push(shown); span += shown; if (gaps.length >= WINDOW || (gaps.length >= 8 && span > 2500)) judge();      // the slowest computers must not wait longest
   }
+  const upkeep = now();
   release.tick(t);
+  recordCost('cleanup', upkeep);
   const d = owed; owed = 0; return d;
 }
 
@@ -115,12 +147,26 @@ export function attach(s) {
   stage = s; renderer = s.renderer; scene = s.scene; lastAt = awayAt = now();
   let from = compactGraphics ? 3 : 0; try { const k = Number(localStorage.getItem(KEY)); if (k > 0 && k <= LAST) from = compactGraphics ? Math.max(2, k) : k; } catch { /* private window */ }
   Q.ceiling = compactGraphics ? 2 : 0;
-  release.init({ renderer, scene, small: compactGraphics || G.settings.quality === 'low', freeTargets: s.freeTargets, buildTargets: s.buildTargets });
+  release.init({ renderer, scene, onSweep: started => recordCost('cleanup', started), small: compactGraphics || G.settings.quality === 'low', freeTargets: s.freeTargets, buildTargets: s.buildTargets });
   if (from) apply(from, 'last time');
-  on('mode:changed', ({mode, prev}) => { if (mode === 'title' || prev === 'title') tune(); redraw(); Q.quietTo = Math.max(Q.quietTo, now() + SETTLE); gaps.length = span = 0; });
+  on('mode:changed', ({mode, prev}) => { if (mode === 'title' || prev === 'title') tune(); redraw(); Q.quietTo = Math.max(Q.quietTo, now() + SETTLE); clearWindow(); });
+  const resetSample = () => { clearWindow(); lastWindow = null; redraw(); };
+  on('player:teleport', resetSample);
+  on('settings:changed', e => { if (e?.key === 'rainEffects') resetSample(); });
+  document.addEventListener('visibilitychange', resetSample);
+  window.addEventListener('focus', resetSample);
   on('settings:changed', (e) => { if (e && e.key === 'quality') { Q.ceiling = compactGraphics ? 2 : 0; Q.upWait = 20000; Q.was = []; if (!Q.held) apply(Q.ceiling, 'setting'); release.small(compactGraphics || e.value === 'low'); } });
   G.sys.quality = {
     get pace() { return pace(now()); }, frames,
+    get rainBudget() {
+      const ceiling = compactGraphics ? .72 : 1;
+      return Math.min(ceiling, busyFrames() ? .4 : Q.step >= 4 ? .6 : 1);
+    },
+    get recentFrames() {
+      if (!lastWindow || lastWindow.real !== !!G.sys.real || (G.mode !== 'menu' && now() - lastWindow.at > 8000)) return null;
+      const {at,real,...sample} = lastWindow;
+      return sample;
+    },
     get info() { return { step: Q.step, of: LAST, why: Q.why, fps: Q.fps, gpuMs: stage.gpuMs(), handheld, compactGraphics, ...release.stats }; },
     /** Hold one step (0 = full picture), or let it choose again with hold(). */
     hold(n) { Q.held = n != null; Q.was = []; if (Q.held) apply(n, 'held'); },

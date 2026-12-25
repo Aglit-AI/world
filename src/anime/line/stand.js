@@ -73,6 +73,7 @@ function dress(h, look) {
     made.push(lod);
     return lod;
   });
+  for (const geometry of made) geometry.userData.standOwned = true;
   if (sk.bones.head && look.head) sk.bones.head.scale.setScalar(look.head);
   let acc = 0, seen = null; h.rig.visible = false; h.root.add(sk.group);
   // Both the first pose and later frames can fail. Retire just this copy so
@@ -95,7 +96,18 @@ function dress(h, look) {
       acc += dt; if (acc < (!vis ? 0.4 : d < 13 ? 0 : d < 28 ? 0.032 : 0.09)) return; pose(Math.min(acc, 0.12), move); acc = 0;
     },
     /** The real body is on: it goes on from the pose this one had. */
-    leave(to) { h.stand = null; sk.group.removeFromParent(); if (sk.dispose) sk.dispose(); for (const g of made) { g.deleteAttribute('color'); g.dispose(); } if (to) { to.t = sk.t; to.plant = sk.plant; Object.assign(to.face, sk.face); } },
+    leave(to) {
+      h.stand = null; sk.group.removeFromParent(); sk.dispose?.();
+      for (const g of made) {
+        // Only the dye belongs to this actor. Detach the template arrays
+        // before disposal so the other students keep their GPU buffers.
+        g.setIndex(null);
+        for (const key in g.attributes) if (key !== 'color') g.deleteAttribute(key);
+        g.morphAttributes = {};
+        g.dispose();
+      }
+      if (to) { to.t = sk.t; to.plant = sk.plant; Object.assign(to.face, sk.face); }
+    },
   };
   pose(1 / 60, 0);
   return !!h.stand;
@@ -110,11 +122,12 @@ export function giveStand(h, look) { h.standLook ||= look; crowd.add(h); }
 function round() {
   if (document.hidden || ![...bases.values()].some(Boolean)) return; const c = (G.player && G.player.pos) || { x: 0, z: 0 }, t0 = performance.now(), L = [];
   const far = (h) => Math.hypot(h.root.position.x - c.x, h.root.position.z - c.z, G.sys.real ? h.root.position.y - c.y : 0);
-  for (const h of crowd) { if (h.root.parent) h.lone = 0; else if ((h.lone ||= t0) < t0 - 60000) crowd.delete(h); else continue; if (!h.skin && !h.stand && h.root.parent && !(h.standErr > 2) && far(h) <= (compactGraphics ? 48 : G.sys.real && !h.root.visible ? 68 : 110)) L.push(h); }
+  for (const h of crowd) { if (h.root.parent) h.lone = 0; else if ((h.lone ||= t0) < t0 - 60000) crowd.delete(h); else continue; if (G.sys.real && !h.root.visible && !h.playable && !h.must) continue;
+    if (!h.skin && !h.stand && h.root.parent && !(h.standErr > 2) && far(h) <= (compactGraphics ? 48 : 110)) L.push(h); }
   L.sort((a, b) => far(a) - far(b));
   for (const h of L) {
     if (!bases.get(h.standLook.file) && G.mode === 'title') continue;       // while there is time the own base, else any that is there
-    try { dress(h, h.standLook); } catch (err) { h.standErr = (h.standErr || 0) + 1; console.error('[stand] ' + (h.who || ''), err); } if (spent.length >= 128) spent.shift(); spent.push(Math.round(performance.now() - t0)); if (performance.now() - t0 > 4) break;
+    try { dress(h, h.standLook); } catch (err) { h.standErr = (h.standErr || 0) + 1; console.error('[stand] ' + (h.who || ''), err); } if (spent.length >= 128) spent.shift(); spent.push(Math.round(performance.now() - t0)); if (G.sys.real || performance.now() - t0 > 4) break;
   }
 }
 export const spent = [];                                      // for tests: ms per hand-out

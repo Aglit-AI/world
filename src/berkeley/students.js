@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {C,G} from '../core.js';
-import {campusRoster,studentId,DISC_COURT,COURTS} from './campusRoster.js';
+import {campusRoster,studentId,DISC_COURT,DISC_PASS,COURTS} from './campusRoster.js';
 import {gladeGame} from './gladeGames.js';
 import {sproulFair} from './sproulFair.js';
 import {NPCS,DIALOGUES} from '../data.js';
@@ -54,13 +54,18 @@ export function students(ground,origin,slacklines,root,tower,autos){
   for(const role of Object.keys(COURTS))games.set(role,gladeGame(root,ground,role,clock()));
   const disc=new T.Mesh(new T.CylinderGeometry(.18,.19,.04,24),new T.MeshToonMaterial({color:'#ff712b'}));
   disc.name='Memorial Glade flying disc';disc.visible=false;root.add(disc);
-  const throwTime=()=>discClock.read()/2.65;
+  const throwTime=()=>discClock.read()/DISC_PASS;
   function thrower(i,t,out){
     const [x,z]=DISC_COURT[i];
-    out.x=x+Math.sin(t*2.1+i*1.4)*1.4;
-    out.z=z+Math.sin(t*1.57-i)*1.26;
+    // Cut to meet the pass, plant for the catch and pivot toward the receiver.
+    const n=DISC_COURT.length,phase=(t-i+n)%n;
+    const cut=T.MathUtils.smoothstep(Math.min(phase,n-phase),.14,.92);
+    out.x=x+cut*Math.sin(t*2.1+i*1.4)*1.6;
+    out.z=z+cut*Math.sin(t*1.57-i)*1.4;
     out.y=ground(out.x,out.z)+1.28;
-    out.yaw=Math.atan2(-146-out.x,-111-out.z);
+    const next=DISC_COURT[(i+1)%n],prev=DISC_COURT[(i+n-1)%n];
+    const pivot=T.MathUtils.smoothstep(phase,0,.14)*(1-T.MathUtils.smoothstep(phase,.25,n-.8));
+    out.yaw=Math.atan2(prev[0]+(next[0]-prev[0])*pivot-out.x,prev[1]+(next[1]-prev[1])*pivot-out.z);
     return out;
   }
   const a={},b={};
@@ -70,7 +75,7 @@ export function students(ground,origin,slacklines,root,tower,autos){
     disc.visible=(x+146)**2+(z+111)**2<85**2;
     if(!disc.visible)return;
     const t=throwTime(),turn=Math.floor(t),u=T.MathUtils.smoothstep(t-turn,.14,1);
-    thrower(turn%3,t,a);thrower((turn+1)%3,t,b);
+    thrower(turn%DISC_COURT.length,t,a);thrower((turn+1)%DISC_COURT.length,t,b);
     const bow=u*(1-u);
     disc.position.set(a.x+(b.x-a.x)*u+bow*2,a.y+(b.y-a.y)*u+bow*6.6,a.z+(b.z-a.z)*u-bow*2);
     disc.rotation.z=.32*(u-.5);
@@ -142,16 +147,16 @@ export function students(ground,origin,slacklines,root,tower,autos){
       rally:!!game,
       move(n){
         if(n.down)return;
-        if((game||look.key==='sproul')&&(G.player.pos.x-origin.x-x)**2+(G.player.pos.z-origin.z-z)**2>115**2)return;
+        if((game||role==='disc'||look.key==='sproul')&&(G.player.pos.x-origin.x-x)**2+(G.player.pos.z-origin.z-z)**2>115**2)return;
         const t=timeline.read();
+        let height;
         if(game)game.move(delay,t,pos);
         if(route)route(pos,t*speed-delay);
-        if(role==='disc')thrower(delay,throwTime(),pos);
+        if(role==='disc'){thrower(delay,t/DISC_PASS,pos);height=pos.y-1.28}
         if(role==='dance'){
           pos.x=x+Math.sin(t*2.7)*.46;
           pos.yaw=yaw+Math.sin(t*2.7)*.39+Math.PI*2*T.MathUtils.smoothstep(t%9,7.6,8.65);
         }
-        let height;
         if(look.deck){
           height=tower.base+61;
           pos.yaw=yaw+.84*Math.sin((t+delay)*.43);

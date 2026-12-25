@@ -1,6 +1,6 @@
 // Local students join the same pedestrian and dialogue systems as the
 // clubs. The two Alexes have different IDs and answer to the same name.
-export function classmates(student,circuit,routes){
+export function classmates(student,circuit,routes,discCourt){
   // Follow a surveyed sidewalk in each direction with a half-turn at
   // the ends. The two lanes keep groups from walking through each other.
   function sidewalk(path){
@@ -29,7 +29,7 @@ export function classmates(student,circuit,routes){
     ['Olivia',glade,59,'G',1.61,'#f1c8a8','#402539','#69412c','#a74454','ponytail','backpack','My picnic blanket keeps becoming a goalpost.'],
     ['Lana',library,37,'F',1.72,'#dca078','#272238','#704331','#397d76','bun','satchel','I know a window seat where you can watch the whole lawn.'],
     ['Tiffany',gate,27,'S',1.65,'#f0be99','#402834','#693c36','#71579e','short','backpack','I’m saving the last doughnut for my lab partner.'],
-    ['Riley',green,42,'G',1.66,'#ebba97','#282038','#764b31','#388694','messy','satchel','Was that a drumroll or a skateboard?'],
+    ['Riley',discCourt,3,'G',1.66,'#ebba97','#282038','#764b31','#388694','messy',null,'Hannah always cuts toward Doe when I fake a forehand. Watch this!'],
     ['Joseph',west,8,'M',1.78,'#dca16d','#221f34','#6b3d2f','#2b5584','short','backpack','I’m rehearsing my presentation on the walk to class.'],
     ['Toby',glade,143,'M',1.72,'#efb685','#783b2c','#533632','#1c529a','messy','backpack','I’m taking a breather after that last set.'],
     ['Mina',sproul,41,'F',1.78,'#d8946e','#34293c','#663b2b','#23807a','ponytail','satchel','We’re taking the long way to dance practice.'],
@@ -42,6 +42,11 @@ export function classmates(student,circuit,routes){
     ['Alex',south,68,'M',1.72,'#e9ad82','#1c1b2b','#5a382a','#2d638b','short','backpack','I’m trying to get a photo of the band as it turns the corner.','photography']
   ];
   for(const [name,route,delay,base,height,skin,color,eye,top,style,extra,line,key,bike] of roster){
+    if(route===discCourt){
+      student(name,'Ultimate Frisbee · Memorial Glade','disc',...discCourt[delay],0,top,style,[],[line],delay,
+        {base,height,skin,color,eye,search:name+' · Ultimate Frisbee',place:'Memorial Glade, UC Berkeley'});
+      continue;
+    }
     if(bike){
       student(name,'Glade cycling club','cycle',0,0,0,top,style,[extra],[line],delay,
         {route,base,height,skin,color,eye,bike,search:name+' · Cycling at Memorial Glade',place:'Memorial Glade, UC Berkeley'});

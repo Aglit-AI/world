@@ -5,7 +5,8 @@ import {unionX,unionZ,unionYaw} from './sproulFootprints.js';
 import {channel,streams} from './creeks.js';
 import * as T from 'three';
 import { bakeGround, bakeGroundAsync, grassField, terrainMat } from '../anime/look/cohesion.js';
-import { pavingMesh } from '../anime/env/paving.js';
+import { busyFrames } from '../quality/index.js';
+import { pavingMesh, pavingRows } from '../anime/env/paving.js';
 import {pave as drape} from './pavement.js';
 
 // Metres along the Sather Gate walk, west and east edges measured from
@@ -406,8 +407,16 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
   }
   const paving=new T.Group(), patches=new Map();
   // 100 paving steps per patch. Keep the joints aligned across patch boundaries.
-  function pave(x,z){
+  let laying, finished, skipped=0;
+  function pave(x,z,otherBuild){
     const a=Math.round(x/70),b=Math.round(z/70);
+    if(finished && finished.a===a && finished.b===b)return;
+    finished=null;
+    // Keep the nearest patch progressing even on a long stream of blocks.
+    if(otherBuild && skipped++<3)return;
+    skipped=0;
+    const until=performance.now()+(otherBuild ? .6 : busyFrames() ? 1 : 2.5);
+    if(laying&&(Math.abs(laying.i-a)>1||Math.abs(laying.j-b)>1))laying=null;
     for(const [key,p] of patches){
       if(Math.abs(p.i-a)<=1&&Math.abs(p.j-b)<=1)continue;
       paving.remove(p.mesh);p.mesh.geometry.dispose();patches.delete(key);
@@ -415,21 +424,30 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
     for(const di of [0,-1,1])for(const dj of [0,-1,1]){
       const i=a+di,j=b+dj,u=i*70-35,v=j*70-35,key=i+','+j;
       if(u>340||u+70< -510||v>355||v+70< -445||patches.has(key))continue;
-      const mesh=pavingMesh({matte:true,ground,heightAt,inside:flagstones,box:[u,v,u+70,v+70]});
-      paving.add(mesh);patches.set(key,{i,j,mesh});return;
+      if(!laying)laying={i,j,key,job:pavingRows({matte:true,ground,heightAt,inside:flagstones,box:[u,v,u+70,v+70]})};
+      let part;
+      do { part=laying.job.next(); } while(!part.done && performance.now()<until);
+      if(part.done){
+        const mesh=part.value;
+        paving.add(mesh);
+        patches.set(laying.key,{i:laying.i,j:laying.j,mesh});
+        laying=null;
+      }
+      return;
     }
+    finished={a,b};
   }
   if(!offset)paving.add(pavingMesh({matte:true,ground,heightAt,inside:flagstones,box:[-510,-445,340,355]}));
   city.add(paving);
   kit.flush(city);
   let blades=true,stones=true,bricks=false,concrete=false;
-  return (cam,walking,altitude=0)=>{
+  return (cam,walking,altitude=0,otherBuild=false)=>{
     kit.follow(cam.position);
-    if(!bricks&&(cam.position.x+137)**2+(cam.position.z-264)**2<195**2){
-      sproulBricks(city,heightAt);bricks=true;
+    if(!otherBuild&&!bricks&&(cam.position.x+137)**2+(cam.position.z-264)**2<195**2){
+      sproulBricks(city,heightAt);bricks=true;otherBuild=true;
     }
-    if(!concrete&&(cam.position.x+202)**2+(cam.position.z-306)**2<155**2){
-      lowerSproulPaving(city,heightAt);concrete=true;
+    if(!otherBuild&&!concrete&&(cam.position.x+202)**2+(cam.position.z-306)**2<155**2){
+      lowerSproulPaving(city,heightAt);concrete=true;otherBuild=true;
     }
     // Terrain already carries the path and vegetation colours. Above the
     // canopy, skip rebuilding thousands of grass cells and individual slabs.
@@ -440,7 +458,7 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
     if(radius!==grassRadius){grassRadius=radius;grass.setRadius(radius)}
     if(walking&&blades)moveGrass(cam.position.x,cam.position.z);
     grass.group.visible=walking&&blades&&hasGrass;
-    if(offset&&walking&&stones)pave(cam.position.x,cam.position.z);
+    if(offset&&walking&&stones)pave(cam.position.x,cam.position.z,otherBuild);
     paving.visible=walking?stones:cam.position.y-heightAt(cam.position.x,cam.position.z)<100;
   };
 }

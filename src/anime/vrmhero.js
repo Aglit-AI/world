@@ -583,6 +583,31 @@ function takeOff(h, sk) {
   if (h.kite) { o.kiteParent.add(h.kite); h.kite.position.copy(o.kitePos); h.kite.quaternion.identity(); }
   if (sk.attach.lantern) { o.lampParent.add(sk.attach.lantern); sk.attach.lantern.position.copy(o.lampPos); }
   h.headPos = o.headPos; h.rig.visible = true; h.root.remove(sk.group);
+  sk.dispose?.();
+}
+
+// Only for independently parsed villagers. Record the meshes left after
+// baking, before wear() can attach props or equipment from other owners.
+function ownVillagerBody(sk) {
+  const owned = new Set();
+  for (const [name, { mesh, mats }] of Object.entries(sk.materials)) {
+    if (name === 'costume' && sk.releaseBaked) continue; // separate atlas and LOD lifetime
+    owned.add(mesh.geometry);
+    if (mesh.skeleton) owned.add(mesh.skeleton);
+    for (const m of mats) {
+      owned.add(m);
+      // pictures() shares the decoded source, but gives each parse its own
+      // texture objects. Never close or resize the source here.
+      for (const key of ['map', 'shadeMultiplyTexture', 'normalMap', 'matcapTexture', 'emissiveMap', 'rimMultiplyTexture', 'shadingShiftTexture', 'outlineWidthMultiplyTexture', 'uvAnimationMaskTexture']) {
+        if (m[key]?.isTexture) owned.add(m[key]);
+      }
+    }
+  }
+  sk.dispose = () => {
+    sk.releaseBaked?.();
+    for (const resource of owned) resource.dispose();
+    owned.clear();
+  };
 }
 
 // =============================================================================
@@ -674,19 +699,37 @@ export function createVrmHero(heroId, model, humanoid, opts) {
     if (npc && G.sys.real && !h.playable && !h.peerRequested && h.root.position.distanceToSquared(G.player.pos) > 70 ** 2) return null;
     return G.player && G.player.heroId === heroId ? -10000 : npc ? 10 : 45;
   }), work: async (late) => {
-    if (h.skin || late()) return; const sk = await buildSkin(heroId, h, set); if (late()) { sk.releaseBaked?.(); return; }
-    if (sk.undressed) throw new Error('costume failed: ' + (sk.undressed.message || sk.undressed));   // never shown without the outfit
-    try { await ready(sk); } catch (err) { sk.releaseBaked?.(); throw err; }
-    if (late() || h.skin) { sk.releaseBaked?.(); return; }
-    wear(h, sk);
+    if (h.skin || late()) return;
+    const sk = await buildSkin(heroId, h, set);
+    if (npc && heroId.startsWith('npc:')) ownVillagerBody(sk);
+    const stale = () => late() || !!h.skin;
+    let mounted = false;
+    try {
+      if (stale()) return;
+      if (sk.undressed) throw new Error('costume failed: ' + (sk.undressed.message || sk.undressed));
+      await ready(sk, stale);
+      if (stale()) return;
+      wear(h, sk);
+      mounted = true;
+    } finally {
+      if (!mounted) {
+        if (h.skin === sk) takeOff(h, sk); // first pose failed after attaching
+        else if (sk.dispose) sk.dispose();
+        else sk.releaseBaked?.();
+      }
+    }
     if (!npc) { _skins.set(heroId, sk); const l = _waiting.get(heroId); if (l) { _waiting.delete(heroId); l.forEach((f) => f(sk)); } }
   }, failed: (err, tries) => { console.warn('[anime] ' + heroId + ' could not get a body (try ' + tries + '), trying again:', err); if (opts && opts.failed) opts.failed(err); } });
   return h;
 }
 /** Shaders and textures up front, spread out, so that a new body does not make the picture hitch. */
-async function ready(sk) {
+async function ready(sk, stale) {
   await idle(); const r = G.three.renderer, cam = G.three.camera, scene = G.three.scene, seen = new Set(); if (!r || !cam || !scene) return;
-  for (const k in sk.materials) for (const m of sk.materials[k].mats) for (const t of [m.map, m.normalMap, m.shadeMultiplyTexture, m.matcapTexture]) if (t && t.image && !seen.has(t.source)) { seen.add(t.source); r.initTexture(t); await new Promise((q) => setTimeout(q, 0)); }
+  for (const k in sk.materials) for (const m of sk.materials[k].mats) for (const t of [m.map, m.normalMap, m.shadeMultiplyTexture, m.matcapTexture]) if (t && t.image && !seen.has(t.source)) {
+    if (stale?.()) return;
+    seen.add(t.source); r.initTexture(t); await new Promise((q) => setTimeout(q, 0));
+  }
+  if (stale?.()) return;
   if (r.compileAsync) { try { await Promise.race([r.compileAsync(sk.group, cam, scene), new Promise((q) => setTimeout(q, 3000))]); } catch (err) { /* it will compile on first use */ } }
 }
 useMaker({ buildSkin, ready });

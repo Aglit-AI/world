@@ -71,7 +71,42 @@ function footprint(rim){
   return {x:a*c+b*s,z:b*c-a*s,w,d,yaw,c,s};
 }
 
-export function campanile(b,{parent,ground,offset,store,stoneFace,box,quad}){
+// Keep the bells and carved details high above the street in a single
+// frustum-cullable batch. Share vertices within each planar quad only:
+// adjacent stone and bronze faces retain their sharp edges.
+function crownDetails(parent,material,faceColors,compactGraphics){
+  const positions=[],colors=[],indices=[],color=new T.Color();
+  function quad(a,b,c,d,tint){
+    const i=positions.length/3;
+    positions.push(...a,...b,...c,...d);
+    color.set(tint);
+    for(let j=0;j<4;j++)colors.push(color.r,color.g,color.b);
+    indices.push(i,i+1,i+2,i,i+2,i+3);
+  }
+  function finish(){
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    geo.setAttribute('color',faceColors(colors));
+    geo.setAttribute('roofFace',new T.BufferAttribute(new Uint8Array(positions.length/3),1));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    if(compactGraphics){
+      const normals=geo.attributes.normal.array,packed=new Int16Array(normals.length);
+      for(let i=0;i<packed.length;i++)packed[i]=Math.round(normals[i]*32767);
+      geo.setAttribute('normal',new T.BufferAttribute(packed,3,true));
+    }
+    geo.computeBoundingSphere();
+    const mesh=new T.Mesh(geo,material);
+    mesh.name='Sather Tower · belfry details';
+    mesh.castShadow=mesh.receiveShadow=true;
+    parent.add(mesh);
+  }
+  return {quad,finish};
+}
+
+export function campanile(b,{parent,ground,offset,store,stoneFace,box,quad:sharedQuad,material,faceColors,compactGraphics}){
+  const crown=material&&faceColors&&crownDetails(parent,material,faceColors,compactGraphics);
+  const quad=crown?.quad??sharedQuad;
   const {x,z,w,d,yaw,c,s}=footprint(b.rim[0]),y=b.base;
   const {granite,light}=campanileStone,grey='#c4c0bb',shade='#9c9999';
   const marble='#ecece5',patina='#426463',bronze='#776247',iron='#34383d';
@@ -265,6 +300,7 @@ export function campanile(b,{parent,ground,offset,store,stoneFace,box,quad}){
     [91.88,.69,.28,'#617e73'],[92.12,.44,.26,patina],[(tip+92.25)/2,.059,tip-92.25,bronze]]){
     box(...point(0,h,0),edge*2,t,edge*2,yaw,col);
   }
+  crown?.finish();
   collision(0,0,4.02,4.02,72.42,spire,'roof');
   collision(0,0,lower,lower,spire-.05,peak,'roof',{sampleTop:(u,v)=>{
     const a=u-offset.x-x,b=v-offset.z-z,r=Math.max(Math.abs(a*c-b*s),Math.abs(a*s+b*c));

@@ -984,9 +984,9 @@ const WX = {
 };
 const WX_COUNT = { high: 2600, medium: 1500, low: 700 };
 
-let weatherBudget = WX_COUNT.high;
+let weatherBudget = WX_COUNT.high, rainDensity = 1;
 function setParticleBudget() {
-  const strength = wxType === 'rain' ? 0.62 * (G.sys.real?.climate?.rainScale ?? 1) : 1;
+  const strength = wxType === 'rain' ? 0.62 * rainDensity * (G.sys.real?.climate?.rainScale ?? 1) : 1;
   const count = Math.ceil(weatherBudget * strength);
   if (wxPoints && wxPoints.geometry.drawRange.count !== count) wxPoints.geometry.setDrawRange(0, count);
 }
@@ -1001,7 +1001,7 @@ function buildWeatherParticles() {
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
   wxU = {
     uCam: { value: new THREE.Vector3() }, uBox: { value: new THREE.Vector3(40, 24, 40) }, uOffset: { value: new THREE.Vector3() },
-    uTime: U.time, uSize: { value: 0.2 }, uViewH: { value: 720 }, uSway: { value: 0 }, uShape: { value: 0 }, uOpacity: { value: 0 },
+    uTime: U.time, uSize: { value: 0.2 }, uLimit: { value: 90 }, uViewH: { value: 720 }, uSway: { value: 0 }, uShape: { value: 0 }, uOpacity: { value: 0 },
     uColor: { value: col('#ffffff') }, uColor2: { value: col('#ffffff') },
   };
   const mat = new THREE.ShaderMaterial({
@@ -1009,7 +1009,7 @@ function buildWeatherParticles() {
     vertexShader: /* glsl */`
       attribute float aRnd;
       uniform vec3 uCam, uBox, uOffset;
-      uniform float uTime, uSize, uViewH, uSway;
+      uniform float uTime, uSize, uViewH, uSway, uLimit;
       varying float vFade; varying float vRnd;
       void main() {
         vec3 p = position * uBox + uOffset * vec3(1.0, 0.8 + 0.4 * aRnd, 1.0);
@@ -1021,7 +1021,7 @@ function buildWeatherParticles() {
         vRnd = aRnd;
         vec4 mv = viewMatrix * vec4(p + uCam, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(uSize * (0.7 + 0.6 * aRnd) * projectionMatrix[1][1] * uViewH * 0.5 / max(-mv.z, 0.5), 1.0, 90.0);
+        gl_PointSize = clamp(uSize * (0.7 + 0.6 * aRnd) * projectionMatrix[1][1] * uViewH * 0.5 / max(-mv.z, 0.5), 1.0, uLimit);
       }`,
     fragmentShader: /* glsl */`
       uniform vec3 uColor, uColor2;
@@ -1101,17 +1101,28 @@ function updateWeather(dt, playing) {
       }
     }
   } else if (want) wxK += clamp(much - wxK, -dt * 0.25, dt * 0.25);
-  const vis = wxType !== null && wxK > 0.001;
-  wxPoints.visible = vis;
-  if (vis) {
-    const d = WX[wxType];
-    setParticleBudget();
-    wxU.uOpacity.value = d.opacity * wxK * (wxType === 'motes' ? (G.sys.real ? 0 : 0.55 + 0.45 * U.night.value) : 1) * (wxRoof ? 0 : 1);
+  wxPoints.visible = false;
+  if (wxType !== null && wxK > 0.001) {
+    const d = WX[wxType], rain = wxType === 'rain';
+    // Keep the forecast and game rules intact. A hidden batch still moves
+    // with the wind, but never reaches the GPU at zero opacity.
+    const alpha = wxType === 'motes' ? (G.sys.real ? 0 : 0.55 + 0.45 * U.night.value) : 1;
+    wxU.uOpacity.value = d.opacity * wxK * alpha;
+    wxPoints.visible = !wxRoof && !(rain && G.settings.rainEffects === 'off') && wxU.uOpacity.value >= 0.01;
+    if (wxPoints.visible) {
+      if (rain) {
+        const target = G.settings.rainEffects === 'full' ? 1 : G.sys.quality?.rainBudget ?? 1;
+        rainDensity = G.settings.rainEffects === 'full' ? 1 : damp(rainDensity, target, target < rainDensity ? 4 : 0.7, dt);
+      }
+      setParticleBudget();
+    }
     wxU.uOffset.value.x += (d.vx + env.windX * d.wind) * dt;
     wxU.uOffset.value.y += d.vy * dt;
     wxU.uOffset.value.z += env.windZ * d.wind * dt;
     wxU.uCam.value.copy(camera.position);
-    wxU.uViewH.value = renderer.domElement.height;
+    // Match the 3D target instead of oversizing each streak on reduced-resolution frames.
+    wxU.uLimit.value = rain ? 36 + 54 * rainDensity : 90;
+    wxU.uViewH.value = renderer.domElement.height * (rain ? stage.getLook()?.stats.scale ?? 1 : 1);
   }
 
   // lightning
@@ -1176,7 +1187,7 @@ function updateBiome(dt, force) {
   }
   const dx = p.x - VILLAGE.x, dz = p.z - VILLAGE.z;
   env.inVillage = dx * dx + dz * dz < VILLAGE.radius * VILLAGE.radius;
-  wxRoof = env.indoors; env.indoors = false;
+  wxRoof = env.sheltered = !!env.indoors; env.indoors = false;
 }
 
 // ---- sky, light, fog, shadow: everything that follows the clock and the weather ----

@@ -427,6 +427,13 @@ function makeSway(g, restX, restZ, gain, amp, stiff, phase) {
   return { g, rx: restX, rz: restZ, gain, amp, k: stiff, c: 2 * Math.sqrt(stiff) * 0.45, ph: phase, x: restX, vx: 0, z: restZ, vz: 0 };
 }
 
+// The dressed model is a sibling of this fallback skeleton. Keep the
+// fallback available for swaps without updating invisible joints each frame.
+// Explicit world-space queries and the active model still use Three normally.
+function updateFallbackRig(force) {
+  if (this.visible) THREE.Object3D.prototype.updateMatrixWorld.call(this, force);
+}
+
 /**
  * Build a Humanoid from a MODEL SPEC (data.js). opts.npc = lighter model (fewer segments, no weapon, no Windkite).
  * Returns { root, height, setAnim(name, { speed?, once? }), update(dt, moveSpeed01), setFace(mood),
@@ -460,6 +467,7 @@ export function buildHumanoid(model, opts) {
   // ---- skeleton
   const root = new THREE.Group(); root.name = 'humanoid';
   const rig = new THREE.Group(); root.add(rig);
+  rig.updateMatrixWorld = updateFallbackRig;
   const body = makeBone(rig, 0, hipY, 0); body.g.rotation.order = 'YXZ';
   const hips = makeBone(body.g);
   const torso = makeBone(body.g, 0, waistUp, 0);

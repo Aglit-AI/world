@@ -1,6 +1,7 @@
 // Plain descriptions shared with the NPC conversation service.
 import {classmates} from './classmates.js';
-export const DISC_COURT=[[-155,-109],[-146,-117],[-137,-109]];
+export const DISC_COURT=[[-155,-109],[-146,-117],[-137,-109],[-142,-102],[-151,-102]];
+export const DISC_PASS=2.65;
 // Opposite lawns beside the diagonal footpath. Offsets are relative to the net.
 export const COURTS={
   volleyball:{name:'Volleyball · Memorial Glade',x:-162.8,z:-100.4,spots:[[-3.25,-1.5],[-2.5,1.3],[3.2,1.55],[2.5,-1.35]]},
@@ -46,7 +47,7 @@ export function campusRoster(student,circuit,routes){
     ['Faye','ponytail',-57,'I found a four-leaf clover by the steps.']
   ])add(name,'Berkeley student','walk',-44,14,0,['#467d69','#b44757','#4657a1'][count%3],style,
     [delay%2?'backpack':'satchel'],[line],delay);
-  classmates(add,circuit,routes);
+  classmates(add,circuit,routes,DISC_COURT);
   function team(role,players){
     const court=COURTS[role];
     players.forEach(([name,style,base,line,look,extras=[]],i)=>{
@@ -77,4 +78,7 @@ export function campusRoster(student,circuit,routes){
   add('Rafi','Carillon enthusiast','meet',2.7,-2.35,.86,'#e0a142','curly',['glasses'],
     ['I took the elevator and still had 38 stairs to climb.', 'On a clear day the Bay fills the view. I like to be down on the lawn for the noon bells.'],3,
     {base:'M',key:'deck',deck:true,place:'Campanile observation deck, UC Berkeley'});
+  add('Hannah','Ultimate Frisbee · Memorial Glade','disc',...DISC_COURT[4],0,'#b34a59','ponytail',[],
+    ['Riley, hit me on the break side!', 'Catch, plant, pivot. Then I send it back up the lawn to Joss.'],4,
+    {base:'F',height:1.69,color:'#362335',search:'Hannah · Ultimate Frisbee',place:'Memorial Glade, UC Berkeley'});
 }

@@ -23,7 +23,7 @@ import {infill} from './infill.js';
 import * as T from 'three';
 import {identity} from './details.js';
 import {tileBatches} from './vector.js';
-import {compactGraphics} from '../quality/index.js';
+import {busyFrames,compactGraphics} from '../quality/index.js';
 
 import {N,projection} from './projection.js';
 const cell=128,key=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
@@ -683,7 +683,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   function follow(x,z,rev,altitude=0){
     // Leave a turn for campus facades even at low frame rates. Crossing
     // into a new cell or changing terrain bypasses this pause.
-    const yieldBlock=compactGraphics&&builtThisFrame;
+    const yieldBlock=builtThisFrame&&(compactGraphics||busyFrames());
     builtThisFrame=false;
     const now=performance.now(),high=altitude>(airborne?60:80);
     const wide=altitude>(panorama?15:28);
@@ -1057,7 +1057,8 @@ export function streets(scene,ground,inside,build,refresh,frame){
   }
   function features(){return details.features.concat(...[...tiles.values()].map(t=>t.data?.features||[]))}
   const api={get builtThisFrame(){return builtThisFrame},mapParts,fishingWater,features,posts,clearSite,treeFits,waterWindow,get waterVersion(){return waterVersion},
-    coverage:(x,z,list)=>coverage(x,z,blocks,details,other,inside,list,dirty),traffic,autos,facing,get ready(){return blocks.size>=4},surface,get maskVersion(){return maskVersion},get coverVersion(){return coverVersion},get survey(){
+    coverage:(x,z,list,brief=false)=>coverage(x,z,blocks,details,other,inside,list,
+      dirty||[...tiles.values()].some(t=>t.busy),brief),traffic,autos,facing,get ready(){return blocks.size>=4},surface,get maskVersion(){return maskVersion},get coverVersion(){return coverVersion},get survey(){
     let tagged=0,matched=0,facades=0;
     for(const b of blocks.values())for(const h of b.houses)if(h.tagged)tagged++;else if(h.model){matched++;if(h.model.mapped)facades++}
     const problem=[...tiles.values()].find(t=>t.failed)?.problem;
@@ -1069,10 +1070,25 @@ export function streets(scene,ground,inside,build,refresh,frame){
   return api;
 }
 
+// The neighbourhood pass chooses a tower sheet before local OSM and
+// Overture finishes arrive. Use a single unambiguous facade material when
+// building the street mesh. Both sheets share the same geometry and UVs.
+function towerDesign(h){
+  const fallback=h.design;
+  if((fallback!=='glass'&&fallback!=='masonry')||h.height<=32||h.model||h.profile||
+     h.part||h.lift||h.tiered||h.stepped||h.campusArt||h.surveyHeight||h.east)return fallback;
+  const material=h.metadata?.['building:material'];
+  if(typeof material!=='string')return fallback;
+  const finish=material.trim().toLowerCase().replace(/[ -]+/g,'_');
+  if(/^(glass|mirror_glass|mirrored_glass|glass_curtain_wall)$/.test(finish))return 'glass';
+  if(/^(masonry|brick|bricks|brickwork|red_brick|yellow_brick|buff_brick|clay_brick|stone|stonework|natural_stone|limestone|sandstone|granite)$/.test(finish))return 'masonry';
+  return fallback;
+}
+
 export function footprint(h,ground){
   const datum=h.anchor||h,base=ground(datum.x,datum.z)+(h.lift||0),eave=base+h.height-(h.lift||0);
   const rings=h.rim.map(r=>r.map(([x,z])=>new T.Vector2(x,z)));
   const faces=T.ShapeUtils.triangulateShape(rings[0],rings.slice(1)).flat();
   h.radius=Math.max(...h.rim[0].map(([x,z])=>Math.hypot(x-h.x,z-h.z)));
-  return {...h,base,eave,shape:h.tiered?'flat':h.shape,points:h.rim.flat().flatMap(([x,z])=>[x,eave,z]),faces,segments:h.rim.flat().map(()=>1)};
+  return {...h,base,eave,design:towerDesign(h),shape:h.tiered?'flat':h.shape,points:h.rim.flat().flatMap(([x,z])=>[x,eave,z]),faces,segments:h.rim.flat().map(()=>1)};
 }

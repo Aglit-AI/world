@@ -84,6 +84,17 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
   // The stationary cache blits depth and colour to the live map. Size both
   // together, preserving the camera bounds, light and filtering on mobile.
   const shadowSize = compactGraphics ? Math.min(1280, SHADOW.map) : SHADOW.map;
+  // World scenery casts on layer 0. Include the cache's shadow-only layer
+  // in the same draw without exposing it to the eye camera.
+  let nativeShadow = renderer.shadowMap.render, worldPass = false;
+  const casters = { layers: new THREE.Layers() };
+  casters.layers.enable(6);
+  const lastSun = new THREE.Vector3(), lastTarget = new THREE.Vector3();
+  function drawWorldShadows(lights, sc, eye) {
+    if (sc !== scene || !lights.includes(sun)) return nativeShadow.call(this, lights, sc, eye);
+    if (this.enabled && (this.autoUpdate || this.needsUpdate)) kept.stats.pictures++;
+    return nativeShadow.call(this, [sun], sc, casters);
+  }
   const cam = sun.shadow.camera, half = SHADOW.box / 2, kept = keepShadows(renderer, scene, sun, SHADOW.box, shadowSize);
   sun.shadow.mapSize.set(shadowSize, shadowSize); sun.shadow.bias = SHADOW.bias; sun.shadow.normalBias = SHADOW.normalBias;
   Object.assign(cam, { left: -half, right: half, top: half, bottom: -half, near: SHADOW.near, far: SHADOW.far }); cam.updateProjectionMatrix();
@@ -185,12 +196,13 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
 
   // ---------- post chain ----------
   function post() {
-    const n = downs.length, strength = view === 'nobloom' || view === 'plain' ? 0 : time.bloom;
+    const strength = view === 'nobloom' || view === 'plain' ? 0 : time.bloom;
+    const n = strength === 0 && view !== 'bloom' ? 0 : downs.length;
     let src = sceneRT;
     for (let i = 0; i < n; i++) { const m = i ? M.down : M.bright; m.uniforms.t.value = src.texture; m.uniforms.px.value.set(1 / src.width, 1 / src.height); draw(m, downs[i]); src = downs[i]; }
     const W = B.weights.slice(0, n), sum = W.reduce((a, b) => a + b, 0), wide = Math.min(1.6, Math.max(1, sceneRT.height / 900 * (n < 5 ? 1.25 : 1)));   // halo size follows the picture, not the pixel count
     for (let i = n - 2; i >= 0; i--) { const last = i === n - 2, low = last ? downs[n - 1] : ups[i + 1], u = M.up.uniforms; u.t.value = downs[i].texture; u.tLow.value = low.texture; u.px.value.set(wide / low.width, wide / low.height); u.w.value.set(W[i] / sum, last ? W[n - 1] / sum : 1); draw(M.up, ups[i]); }
-    const c = M.composite.uniforms, graded = view !== 'nograde' && view !== 'plain' && view !== 'bloom'; c.t.value = sceneRT.texture; c.tBloom.value = (ups[0] || downs[0]).texture;
+    const c = M.composite.uniforms, graded = view !== 'nograde' && view !== 'plain' && view !== 'bloom'; c.t.value = sceneRT.texture; c.tBloom.value = n ? (ups[0] || downs[0]).texture : sceneRT.texture;
     c.uG.value.set(time.exposure, time.sat, time.vig, graded ? 1 : 0); c.uB.value.set(view === 'bloom' ? 1 : strength, view === 'bloom' ? 0 : 1, fxaa ? 1 : 0);
     draw(M.composite, fxaa ? ldrRT : null);
     if (fxaa) { M.fxaa.uniforms.t.value = ldrRT.texture; M.fxaa.uniforms.px.value.set(1 / canvasW, 1 / canvasH); draw(M.fxaa, null); }
@@ -224,14 +236,24 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
       if (camera.parent === null) camera.updateMatrixWorld(); light();
       const clear = renderer.autoClear, exp = renderer.getRenderTarget(); renderer.autoClear = true; renderer.info.reset();
       renderer.setRenderTarget(sceneRT); renderer.setClearColor(sky.setRGB(PACK[8], PACK[9], PACK[10]), 1);   // no sky mesh yet? then the empty part is haze, not black
-      if (kept.dirty) renderer.shadowMap.needsUpdate = true; // otherwise respect the moving-shadow cadence
+      // stage.render supplies the visible-tree updater only in World. The
+      // cache stays dirty while bypassed, so track actual light moves here.
+      const world = !!updateScene, map = renderer.shadowMap, cachedShadow = map.render;
+      if (world !== worldPass) { worldPass = world; kept.again(); map.needsUpdate = true; }
+      if (world) {
+        if (!lastSun.equals(sun.position) || !lastTarget.equals(sun.target.position)) {
+          lastSun.copy(sun.position); lastTarget.copy(sun.target.position);
+          map.needsUpdate = true;
+        }
+      } else if (kept.dirty) map.needsUpdate = true;
       // The shadow target has just moved. Refresh the active world before
       // drawing and leave automatic updates intact for every other viewport.
       const manual = updateScene && scene.matrixWorldAutoUpdate;
       if (manual) { updateScene(scene); scene.matrixWorldAutoUpdate = false; }
       begin('scene');
+      if (world) map.render = drawWorldShadows;
       try { renderer.render(scene, camera); }
-      finally { if (manual) scene.matrixWorldAutoUpdate = true; end(); }
+      finally { if (world) map.render = cachedShadow; if (manual) scene.matrixWorldAutoUpdate = true; end(); }
       stats.calls = renderer.info.render.calls; stats.triangles = renderer.info.render.triangles;
       begin('post'); post(); end();
       renderer.setRenderTarget(exp); renderer.autoClear = clear;
@@ -275,7 +297,7 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
   };
   const hook = (h, r, w) => look.snap(h, r, w);
   
-  onRestored(renderer, () => { TQ = gl.getExtension('EXT_disjoint_timer_query_webgl2'); waiting.length = pool.length = 0; open = false; kept.restored(); build(); });
+  onRestored(renderer, () => { TQ = gl.getExtension('EXT_disjoint_timer_query_webgl2'); waiting.length = pool.length = 0; open = false; nativeShadow = renderer.shadowMap.render; worldPass = false; kept.restored(); build(); });
   setRegion(region, true); setWeather(weather, true); refreshTime(); look.quality(tier);
   writePack(time, { ...REGIONS.meadow, haze: lin(REGIONS.meadow.haze) }, skyNow); light();        // PACK is valid before the first compile
   return look;

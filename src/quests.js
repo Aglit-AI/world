@@ -573,6 +573,13 @@ function updateNpcs(dt) {
     const d2 = distSq2(p.x, p.z, npc.x, npc.z) + dy * dy;
     const campus=!!(G.sys.real && routine && npc!==talking);
     let h = npc.humanoid;
+    // Routes and interaction points are current. Reject distant actors before
+    // frustum work or spending the shared build slot on an invisible figure.
+    if (campus && d2 >= (h && !h.root.visible ? 58*58 : 65*65)) {
+      if (h) h.root.visible = false;
+      continue;
+    }
+    if (!h && (npcBuildCd > 0 || d2 > 105 * 105)) continue;
     if(campus && camera && d2>12*12){
       studentBounds.center.set(npc.x,npc.y+1,npc.z);
       if(!studentView.intersectsSphere(studentBounds)){
@@ -581,12 +588,11 @@ function updateNpcs(dt) {
       }
     }
     if (!h) {
-      if (d2 > (campus ? 68 * 68 : 105 * 105) || npcBuildCd > 0) continue;
       npcBuildCd = 0.05;                    // at most one humanoid build every few frames
       buildHumanoidFor(npc);
       h = npc.humanoid;
     }
-    const shown = h.root.visible, show = d2 < (campus ? (shown ? 65*65 : 58*58) : (shown ? 100*100 : 90*90));
+    const shown = h.root.visible, show = campus || d2 < (shown ? 100*100 : 90*90);
     if (shown !== show) h.root.visible = show;
     if (!show) continue;
     const full = d2 < (npc._full ? 25 * 25 : 21 * 21);
