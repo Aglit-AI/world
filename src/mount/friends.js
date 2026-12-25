@@ -58,7 +58,7 @@ export function update(dt) {
   for (const f of net.heroes.all()) {
     const rd = f.rd; let c = herd.get(f.slot);
     const want = !!(rd && rd.r) && f.visible && f.dist < HIDE && !f.dead;
-    if (!want && c && (!rd?.r || f.dist > HIDE + 25)) { drop(f.slot); continue; }
+    if (!want && c && (!rd?.r || f.cold || f.dist > HIDE + 25)) { drop(f.slot); continue; }
     if (!want) { f.rideH = null; if (c && c.m) { c.m.rider?.(null); c.m.root.visible = false; } if (c) c.x = NaN; continue; }
     if (!c) herd.set(f.slot, c = { f, m: null, src: null, x: NaN, y: 0, z: NaN, yaw: f.yaw, vx: 0, vz: 0, speed: 0, stepT: 0, stillT: 0, cast: true, r: 0, st: { speed: 0, air: false, vy: 0, swim: false, still: true, fight: false } });
     dress(c, rd.k);

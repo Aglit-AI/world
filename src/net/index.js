@@ -16,6 +16,7 @@ import { loadHero } from '../player.js';
 import { atHome, goHome } from '../home/travel.js';
 import { NET, PF, LIFT_TIME, PLAYER_STATES, ACTION_KINDS, encodeState, cleanCode, cleanText } from './protocol.js';
 import { createLink } from './link.js';
+import { exception } from '../analytics/stability.js';
 import { releaseHold } from './hold.js';
 import * as heroes from './heroes.js';
 import * as daylight from '../daylight/index.js';
@@ -36,7 +37,7 @@ let world = false, ticket = '', auto = false, autoT = 0, autoWait = FIRST_WAIT, 
 let transportWait = 0, inviteT = 0;
 // A reserved seat isn't an active multiplayer session. Play locally while
 // the socket tries that seat, then (if necessary) the same channel.
-let recovering = false;
+let recovering = false, traveledWhileJoining = false;
 const mates = new Set(), hides = new Map();
 
 let seatAt = null, sentAt = null;                              // the spot the room keeps while we are at home, and the last one we told it
@@ -158,6 +159,16 @@ function join(code, name, pass, mate) {
 }
 /** A journey was opened: go back to the seat this window had, or answer an invitation. */
 function started() {
+  // Joining is optional. A synchronous connection failure must never be
+  // mistaken for a terrain loading failure or change the selected world.
+  try { startSession(); }
+  catch (error) {
+    exception(error, 'network');
+    console.error('[net] Playing locally after a connection error', error);
+    emit('toast', { text: 'Multiplayer unavailable. Playing locally.', kind: 'warn' });
+  }
+}
+function startSession() {
   if (!playing()) { waitPlay = true; return; }             // 'game:start' can come just before the mode turns to play
   waitPlay = false;
   releaseHold();
@@ -225,6 +236,7 @@ function solo() {
 let lostT = 0;
 /** Let link.js keep the seat and retry, but immediately release remote simulation. */
 function state(status) {
+  if (status === 'connecting') traveledWhileJoining = false;
   if (status === 'lost' && joined) {
     recovering = true;
     solo();
@@ -301,9 +313,9 @@ function welcome(m) {
   if (!G.sys.real) setEnv(m.env);
   else if (!again) G.sys.real.arriveTogether(m.you);
   if (!G.sys.real && !atHome() && Math.hypot(m.at[0] - G.player.pos.x, m.at[2] - G.player.pos.z) > 6) {
-    // The player can travel during the outage. Tell Dream Land about the
-    // jump before sending movement, using its normal checked travel path.
-    if (again) teleported(); else moveHero(m.at[0], m.at[2]);
+    // A late first welcome can predate a map teleport just as a reconnect
+    // can. Send the destination through Dream Land's checked travel path.
+    if (again || traveledWhileJoining) teleported(); else moveHero(m.at[0], m.at[2]);
   }
   if (again) tellGear();
   if (G.mode === 'play' || G.mode === 'menu' || G.mode === 'dialogue') sendState(false);
@@ -412,7 +424,11 @@ function moveHero(x, z, y) {
 }
 /** Every jump is told to the room before the next position, with the reason that makes it a fair one. */
 function teleported() {
-  if (G.sys.real || !joined || noTell || atHome()) return;                 // at home the seat waits where we left (sendState)
+  if (G.sys.real || noTell || atHome()) return; // At home the seat waits where we left.
+  if (!joined) {
+    if (link.status === 'connecting') traveledWhileJoining = true;
+    return;
+  }
   const p = G.player.pos, at = (o, r) => Math.hypot(o.x - p.x, o.z - p.z) < r, m = { t: 'tp', why: 'safe', x: p.x, z: p.z };
   if (seatAt && at(seatAt, 2)) return;                        // back from home to the very spot the room still has
   if (WAYPOINTS.some((w) => at(w, 8.8))) m.why = 'lamp';
@@ -459,7 +475,8 @@ function acted(ev) {
   link.send(m);
 }
 function sendState(away) {
-  if (link.status !== 'on' || !joined) return;
+  // Never send the new map's coordinates to the old room during a switch.
+  if (link.status !== 'on' || !joined || link.globe !== !!G.sys.real) return;
   const p = G.player, rec = G.party.heroes[p.heroId], busy = G.mode === 'menu' || G.mode === 'dialogue', now = performance.now();
   const home = atHome();                                      // at home: the room keeps the seat, standing still where we left
   if (!home) seatAt = null; else if (!seatAt) seatAt = sentAt || { ...place(), y: p.pos.y };
