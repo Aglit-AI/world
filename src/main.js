@@ -14,6 +14,7 @@ import * as slimes from './anime/slimes.js';
 import * as pet from './pet/index.js';           // the player's own slime
 import * as mount from './mount/index.js';       // everybody's own Cat Horse (MOUNT.md)
 import * as gear from './gear.js';               // strength from built gear instead of levels (GEAR.md)
+import * as titlepick from './anime/titlepick.js';
 import * as titlecast from './anime/titlecast.js';
 import * as trybox from './trybox.js';
 import * as stage from './anime/env/stage.js';   // light, post chain and the painted world
@@ -326,9 +327,6 @@ function loop(t) {
 const PRACTICE = ['gloomkin_lampbreaker', 'rimefang_stalker', 'glasswright_sentinel'];
 let practiceI = 0;
 function installDebug() {
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyL' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && G.mode === 'play') window.__dbg.foe();
-  });
   window.__game = G;
   window.__core = core;
   window.__data = data;
@@ -414,7 +412,26 @@ async function boot(hot) {
   const progress = async (label, frac) => { emit('boot:progress', { label, frac }); await breathe(); };
   const ctx = { G, scene, camera, renderer, canvas, uiRoot: document.getElementById('ui-root') };
   // Fetch the environment kit while terrain is being calculated.
-  const kitReady = stage.preload();
+  const kitReady = G.sys.sceneryReady = stage.preload();
+  // The actual picker, sign-in and name editor work while scenery streams.
+  // Keep one selection and one Play action across the transition to 3D.
+  let finishBoot;
+  G.sys.playReady = new Promise(resolve => { finishBoot = resolve; });
+  guard('ui init', ui.init, ctx);
+  if (!hotData) {
+    document.body.classList.add('preparing-world');
+    setMode('title');
+    emit('boot:ready', { hasSave: !!core.getBootSave() });
+    guard('picker', () => titlepick.update(0, []));
+  }
+  const warmWorld = !hotData && !navigator.connection?.saveData;
+  if (warmWorld) {
+    import('./berkeley/surveyAssets.js').then(m => m.preload()).catch(() => {});
+    // Start the same cached district job used by Play. Wait only for the shared
+    // model kit so the roofs reuse its decoded textures. Activation still waits
+    // for the player, handlers and collision system, even on a very fast click.
+    ui.prepareOpeningWorld().catch(() => {});
+  }
   await progress('Raising the island…', 0.08);
   core.buildTerrain();
   await progress('Planting the meadows…', 0.3);
@@ -433,7 +450,6 @@ async function boot(hot) {
   guard('slimes init', slimes.init, ctx);
   guard('quests init', quests.init, ctx);
   guard('audio init', audio.init, ctx);
-  guard('ui init', ui.init, ctx);
   guard('pet init', pet.init, ctx);
   guard('mount init', mount.init, ctx);
   guard('gear init', gear.init, ctx);
@@ -451,7 +467,7 @@ async function boot(hot) {
   ownReady.then(() => G.sys.homemade && import('./link/index.js').then((m) => m.init(ctx))).catch((err) => console.error('[link] not available:', err));   // The Creator link (LINK.md)
   ownReady.then(() => import('./carry/index.js')).then((m) => { m.init(ctx); G.sys.carry = m; }).catch((err) => console.error('[carry] not available:', err));   // Picking things up (TEAMS.md, Carry)
   if (hotData) await Promise.race([ownReady, new Promise((ok) => setTimeout(ok, 5000))]);
-  guard('compile', stage.compile);   // shaders up front, so the first steps do not hitch
+  if (hotData || !G.sys.enteringWorld) guard('compile', stage.compile);
 
   on('ui:newGame', () => { memSave = null; hotData = null; startGame(null); });
   on('ui:continue', () => startGame(continueSave()));
@@ -460,6 +476,17 @@ async function boot(hot) {
   on('ui:quitToTitle', quitToTitle);
   on('ui:respawn', respawn);
   on('save:request', () => save(false));
+  on('world:update', () => {
+    if (document.getElementById('world-update')) return;
+    const notice=document.createElement('aside');
+    notice.id='world-update'; notice.setAttribute('role','status');
+    const refresh=document.createElement('button'), later=document.createElement('button');
+    refresh.textContent='Refresh'; later.textContent='Later';
+    refresh.onclick=()=>{ save(true); location.reload(); };
+    later.onclick=()=>notice.remove();
+    notice.append('World updated. Refresh when you’re ready.',refresh,later);
+    document.body.append(notice);
+  });
   on('settings:changed', (e) => { if (e && e.key === 'quality') resize(); });
   window.addEventListener('resize', resize);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
@@ -507,16 +534,15 @@ async function boot(hot) {
   import('./net/index.js').then((m) => m.init({ scene, camera, enemies, combat, veyrhowl, player, fx })).then((n) => { if (n) G.sys.net = n; })
     .catch((err) => console.warn('[main] playing together is not available', err));
 
-  setMode('title');
+  if (hotData || G.mode === 'boot') {
+    setMode('title');
+    emit('boot:ready', { hasSave: !!(core.getBootSave() || hotData) });
+  }
+  document.body.classList.remove('preparing-world');
   emit('boot:progress', { label: 'Ready', frac: 1 });
-  emit('boot:ready', { hasSave: !!(core.getBootSave() || hotData) });
+  finishBoot();
   lastT = performance.now();
   requestAnimationFrame(loop);
-  // Play always opens The World. Warm its module graph and survey cache
-  // during character selection without building another scene on the title.
-  if (!hotData && !navigator.connection?.saveData) {
-    import('./berkeley/real.js').then(m => m.preload()).catch(() => { /* Play retries the survey. */ });
-  }
   if (core.staleSaveText()) emit('toast', { text: 'A journey from another version of the game was found. A copy is kept, but it cannot be continued here.', kind: 'warn' });
   if (hotData) startGame(hotData);   // the host reloaded the page mid-game: carry straight on
 }

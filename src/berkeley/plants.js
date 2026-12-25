@@ -6,6 +6,7 @@ function plantKind(x,z,n,habitat,flora,mapped,burialGround){
   const has=k=>flora?.has(k),roll=n*29.79%1,accent=n*91.21%1;
   const grove=habitat==='wood'||habitat==='forest',low=habitat==='scrub',garden=habitat==='garden'||habitat==='orchard';
   if(mapped)return mapped==='palm'?(accent>.63?'fanPalm':'featherPalm'):mapped;
+  if(has('coastOak')&&(grove||habitat==='park')&&roll<(grove?.57:.34))return 'coastOak';
   if(has('desert')&&(low||roll<.24))return 'desert';
   if(has('fern')&&roll<(low?.52:grove?.32:.12))return 'fern';
   if(low||roll<(has('shrub')?.22:.09))return 'shrub';
@@ -23,7 +24,7 @@ function plantKind(x,z,n,habitat,flora,mapped,burialGround){
 
 // Maximum horizontal reach of the kit meshes across detail levels and of the
 // procedural fronds. Keep a small additional margin for walls and wind.
-const reach={...crownRadius,fanPalm:2.85,featherPalm:4,desert:1.07,fern:1.1,banana:2.5,bamboo:1.61,shrub:crownRadius.bush};
+const reach={...crownRadius,coastOak:crownRadius.tree_twisted_b,fanPalm:2.85,featherPalm:4,desert:1.07,fern:1.1,banana:2.5,bamboo:1.61,shrub:crownRadius.bush};
 export function plantRadius([x,z,habitat,mapped],flora,burialGround){
   const n=Math.abs(Math.sin(x*3.1+z*1.6)),size=.76+.57*n;
   const kind=plantKind(x,z,n,habitat,flora,mapped,burialGround);
@@ -31,7 +32,8 @@ export function plantRadius([x,z,habitat,mapped],flora,burialGround){
   if(kind.startsWith('tree_')){
     const grove=habitat==='wood'||habitat==='forest',garden=habitat==='garden'||habitat==='orchard';
     width*=(garden?.71:grove?1.16:1)*(habitat==='street'?.76:.89+.21*(n*91.21%1))*Math.max(1,.86+.21*(n*29.79%1));
-  }else if(kind.startsWith('pine_'))width*=.78+.3*n;
+  }else if(kind==='coastOak')width*=.77+.18*n;
+  else if(kind.startsWith('pine_'))width*=.78+.3*n;
   else if(kind==='shrub')width*=habitat==='scrub'?1.3:.95;
   return reach[kind]*width+.45;
 }
@@ -71,6 +73,14 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,palm,bu
   }
   const kind=plantKind(x,z,n,habitat,flora,mapped,burialGround);
   if(kind==='fanPalm'||kind==='featherPalm')return addPalm(kind);
+  if(kind==='coastOak'){
+    // Use a broad, lower, evergreen form on already accepted tree points.
+    // Keep the largest axis identical to the footprint clearance calculation.
+    const w=size*(.77+.18*n),h=size*(.45+.2*accent);
+    put('tree_twisted_b',x,y,z,yaw,w,h,w*(.8+.19*accent),
+      accent<.33?'#4b8952':accent<.67?'#739347':'#548b5e','Coast live oak');
+    return;
+  }
   if(kind==='desert'){
     crown(.12,1.06,.17,10);
     if(accent>.6){stem(0,0,1.7,.053,'#b18e50');stem(0,0,1.84,.025,'#fcac51')}

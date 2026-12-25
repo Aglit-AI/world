@@ -311,7 +311,7 @@ function inView(h) { const c = G.three.camera, p = h.root.position; if (!c) retu
 /** Everybody near who has no body yet gets in line, also while the title is up. */
 function callIn() {
   if (G.mode === 'boot' || document.hidden || (G.sys.real && G.mode === 'menu' && G.menu === 'map')) return;
-  const picking = compactGraphics && G.mode === 'title' && !document.body.classList.contains('op-on');
+  const picking = G.mode === 'title' && !document.body.classList.contains('op-on');
   if (!picking) prepareStands();
   if (!picking && (compactGraphics || G.sys.real)) {
     // Cap ordinary detailed NPCs. Prefer existing outfits near the cutoff
@@ -387,7 +387,7 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
   h.update = (dt, move) => {
     const p = h.root.position, cam = G.three.camera, d = away(); people.add(h);
     if (h.skin && h.skin !== fitted) { fitted = h.skin; fitSprings(h.skin, k); }
-    if (!h.skin) { h.rig.visible = !h.stand && (h.playable || (compactGraphics && d < 48)); return step(dt, move); }
+    if (!h.skin) { h.rig.visible = !h.stand && (h.playable || d < 48); return step(dt, move); }
     if (cam && _fAt !== G.time.frame) { _fAt = G.time.frame; _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); }
     _s.center.set(p.x, p.y + 1, p.z); _s.radius = 2.6; const vis = h.playable || _f.intersectsSphere(_s); if (vis !== seen) { seen = vis; h.skin.group.visible = vis; }
     const L = h.skin.lods; if (L) { const lv = d < (must ? 9 : 7) ? 0 : d < 26 ? 1 : 2, m = h.skin.materials.costume.mesh; if (m.geometry !== L[lv]) m.geometry = L[lv]; }

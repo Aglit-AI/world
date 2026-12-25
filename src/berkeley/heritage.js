@@ -13,7 +13,7 @@ export function heritage(b){
   let roof=/^(onion|onion_dome)$/.test(shape)?'onion':/^(dome|domed|hemispherical)$/.test(shape)?'dome':
     shape==='mansard'||!shape&&/second_empire|haussmann/.test(style)?'mansard':
     /stepped_gable|crow_step|stair_step/.test(shape+' '+style)&&shape!=='flat'?'stepped':
-    (clay||court)&&(!shape||/^(hipped|gabled|pyramidal)$/.test(shape))?'tile':null;
+    /^(hipped|pyramidal|gabled)$/.test(shape)?'pitch':(clay||court)&&!shape?'tile':null;
   if(!roof&&!wall)return;
   const tile=roof==='mansard'?'#475466':roof==='tile'?'#aa5441':roof==='dome'||roof==='onion'?'#427679':null;
   const r=b.rim[0];
@@ -38,10 +38,12 @@ export function heritage(b){
     w=d=radius;
     if(radius<1.1)roof=null;
   }
-  const pitch=round?(roof==='onion'?1.55:1.06):roof==='tile'?.36:.76;
+  // Explicit pitches can come from a street survey without a material tag.
+  // Follow the building's own colour and preserve the same ridge for climbing.
+  const pitch=round?(roof==='onion'?1.55:1.06):(roof==='tile'||roof==='pitch')?.36:.76;
   const budget=Math.min(b.height-2.65,Number.isFinite(b.roofHeight)?b.roofHeight:Math.min(b.height*(round?.52:.36),d*pitch));
   if(budget<.48)roof=null;
-  if(roof||wall)return {roof,wall,budget,tile,x,z,w,d,dx,dz,shape};
+  if(roof||wall)return {roof,wall,budget,tile:roof==='pitch'&&(clay||court)?'#aa5441':tile,x,z,w,d,dx,dz,shape};
 }
 
 export function heritageRoof(b,y,rise,tint,{tri,quad,box}){
@@ -98,7 +100,7 @@ export function heritageRoof(b,y,rise,tint,{tri,quad,box}){
         }
       }
     }
-    if(roof==='tile'&&w>hip+.2)box(...point(0,1-.06/rise,0),2*(w-hip),.12,.23,yaw,tint);
+    if((roof==='tile'||roof==='pitch')&&w>hip+.2)box(...point(0,1-.06/rise,0),2*(w-hip),.12,.23,yaw,tint);
     const stairs=Math.max(3,Math.min(8,Math.round(d/.58)));
     if(step)for(const side of [-1,1])for(let j=-stairs;j<stairs;j++){
       const h=1-(Math.abs(j+.5)-.5)/stairs,v=d*(j+.5)/stairs;

@@ -2,7 +2,10 @@
 // Serves the game and nothing else: index.html, src/ and assets/, known file types only. Anything that is not on that
 // list (dotfiles, server/, tools/, notes, links that lead out of the folder) is answered with 404.
 import { createReadStream, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { realpath, stat } from 'node:fs/promises';
+import { readFile, realpath, stat } from 'node:fs/promises';
+import { Readable } from 'node:stream';
+import { brotliCompress, constants } from 'node:zlib';
+import { promisify } from 'node:util';
 import path from 'node:path';
 
 const TYPES = {
@@ -10,6 +13,57 @@ const TYPES = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.vrm': 'model/gltf-binary',
   '.bin': 'application/octet-stream', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.wav': 'audio/wav',
 };
+// Prepare one lossless representation per large startup model on a packed
+// server. Limit the working set to one input at a time. Early requests can
+// always take the normal stream while the background job is running.
+const compress = promisify(brotliCompress);
+const startup = ['world/world.bin', 'tock.vrm', 'maren.vrm', 'niv.vrm', 'sorrel.vrm'];
+async function prepareModels(root, models, tagOf) {
+  for (const part of startup) {
+    const name = 'assets/anime/' + part, file = path.join(root, name);
+    try {
+      if (await realpath(file) !== file) continue;
+      const st = await stat(file);
+      if (!st.isFile() || st.size > 8 * 1024 * 1024) continue;
+      const body = await compress(await readFile(file), { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } });
+      if (body.length < st.size) models.set(name, { body, tag: tagOf(st) });
+    } catch { /* The original file path and errors stay available. */ }
+  }
+}
+function acceptsBrotli(value = '') {
+  return value.split(',').some(s => {
+    const [coding, quality] = s.trim().toLowerCase().split(/\s*;\s*/);
+    return coding === 'br' && (quality === undefined || Number(quality.replace(/^q\s*=\s*/, '')) > 0);
+  });
+}
+// Discover static dependencies once per packed revision. Skip dynamic
+// imports, so optional features and distant places stay off the first wave.
+function hintStartup(kept) {
+  const page = kept.get('index.html');
+  if (!page) return;
+  const pending = new Set(['src/main.js','assets/vendor/three/build/three.module.js']);
+  let links = '';
+  for (const name of pending) {
+    const mod = kept.get(name);
+    if (!mod) continue;
+    links += '<link rel="modulepreload" href="/' + name + '">\n';
+    for (const [,ref] of mod.body.toString().matchAll(/^\s*(?:import|export)\s+(?:(?:[^;'"]+?)\s+from\s+)?['"]([.][a-zA-Z0-9_./-]+\.js)['"]/gm)) {
+      const child = path.posix.join(path.posix.dirname(name),ref);
+      if (kept.has(child)) pending.add(child);
+    }
+  }
+  page.body = Buffer.from(page.body.toString().replace('</head>', links + '</head>'));
+  page.tag = page.tag.slice(0,-1) + '-links-' + page.body.length + '"';
+}
+async function prepareText(kept) {
+  for (const [name,file] of kept) {
+    if (file.body.length < 1400 || !/\.(js|json|css|html)$/.test(name)) continue;
+    try {
+      const body = await compress(file.body, { params:{ [constants.BROTLI_PARAM_QUALITY]:4 } });
+      if (body.length < file.body.length) file.br = body;
+    } catch { /* Original bytes remain available. */ }
+  }
+}
 const OPEN = new Set(['src', 'assets']);          // folders at the top of the game that may be read
 const CLOSED = new Set(['server', 'tools', 'node_modules']);   // never, at any depth
 const SEGMENT = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;     // no dotfiles, no '..', no separators, spaces or control characters
@@ -45,7 +99,8 @@ export function staticHandler(root, { maxSending = 48, perVisitor = 12, waitMs =
       if (st.size <= small) kept.set(name, { body: readFileSync(file), tag: tagOf(st) });
     }
   };
-  if (memory) keep('');
+  const models = new Map();
+  if (memory) { keep(''); hintStartup(kept); void prepareModels(root, models, tagOf); void prepareText(kept); }
   // turns for the files that are read from the disk: first come, first served, but nobody holds more than `perVisitor`
   let sending = 0; const held = new Map(), line = [];
   const free = (who) => sending < maxSending && (!who || (held.get(who) || 0) < perVisitor);
@@ -85,9 +140,13 @@ export function staticHandler(root, { maxSending = 48, perVisitor = 12, waitMs =
       if (!seg) { plain(req, res, 404, 'Not found.'); return; }
       const ready = kept.get(seg.join('/'));
       if (ready) {
-        const head = headOf(seg.at(-1), ready.tag);
-        if (req.headers['if-none-match'] === ready.tag) { res.writeHead(304, head); res.end(); return; }
-        res.writeHead(200, { ...head, 'Content-Length': ready.body.length }); res.end(req.method === 'HEAD' ? undefined : ready.body);
+        const br = ready.br && acceptsBrotli(req.headers['accept-encoding']);
+        const tag = br ? ready.tag.slice(0,-1) + '-br"' : ready.tag;
+        const head = headOf(seg.at(-1), tag), body = br ? ready.br : ready.body;
+        head.Vary = 'Accept-Encoding';
+        if (br) head['Content-Encoding'] = 'br';
+        if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); res.end(); return; }
+        res.writeHead(200, { ...head, 'Content-Length': body.length }); res.end(req.method === 'HEAD' ? undefined : body);
         if (res.socket?.writableLength) res.once('close', watching(res));
         return;
       }
@@ -95,16 +154,21 @@ export function staticHandler(root, { maxSending = 48, perVisitor = 12, waitMs =
       const want = path.join(root, ...seg), file = await realpath(want).catch(() => null);
       const st = file === want ? await stat(file) : null;
       if (!st || !st.isFile()) { plain(req, res, 404, 'Not found.'); return; }
-      const tag = tagOf(st), head = headOf(file, tag);
+      const rawTag = tagOf(st), model = models.get(seg.join('/'));
+      const variant = model?.tag === rawTag && acceptsBrotli(req.headers['accept-encoding']) ? model.body : null;
+      const tag = variant ? rawTag.slice(0, -1) + '-br"' : rawTag, head = headOf(file, tag);
+      if (model) head.Vary = 'Accept-Encoding';
+      if (variant) head['Content-Encoding'] = 'br';
+      const length = variant ? variant.length : st.size;
       if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); res.end(); return; }
-      if (req.method === 'HEAD') { res.writeHead(200, { ...head, 'Content-Length': st.size }); res.end(); return; }
+      if (req.method === 'HEAD') { res.writeHead(200, { ...head, 'Content-Length': length }); res.end(); return; }
       const who = ipOf ? ipOf(req) : '';
       if (!await turn(who, res)) { if (!res.destroyed) plain(req, res, 503, 'Busy. Try again in a moment.', { 'Retry-After': '2' }); return; }
       if (res.destroyed) { give(who); return; }
-      res.writeHead(200, { ...head, 'Content-Length': st.size });
+      res.writeHead(200, { ...head, 'Content-Length': length });
       let done = false;
       const sock = res.socket, cut = () => { res.destroy(); sock?.destroy(); }, unwatch = watching(res);
-      const s = createReadStream(file, { end: Math.max(0, st.size - 1) });
+      const s = variant ? Readable.from([variant]) : createReadStream(file, { end: Math.max(0, st.size - 1) });
       const gone = () => { finish(); s.destroy(); };
       const finish = () => { if (done) return; done = true; give(who); unwatch(); sock?.off('close', gone); };
       s.on('error', cut);

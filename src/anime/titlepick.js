@@ -414,6 +414,7 @@ on('game:start', () => { S.stale = true; });                        // read agai
 /** Every title frame, from titlecast.update, while its line-up stands and the opening is not playing. */
 export function update(dt, cast) {
   build(); if (!box) return;
+  const gainedCast = S.cast?.length === 0 && cast.length > 0;
   S.cast = cast; S.t += dt;
   if (!S.checked || S.stale) readSave();
   if (!S.shown) {                                                    // the save may have been read early by chosen(); the screen follows here
@@ -421,12 +422,13 @@ export function update(dt, cast) {
     input.value = account.name.split('#')[0] || guestName() || S.last?.name || (S.suggestion ??= randomName()); box.classList.toggle('saved', !S.fresh);
     box.querySelector('.tp-row').setAttribute('aria-label', S.fresh ? 'First hero' : 'Continue as'); select(S.sel);
   }
+  if (gainedCast) select(S.sel);
   const show = visible(), fresh = S.fresh;
   box.style.display = show ? 'flex' : 'none';
   document.body.classList.toggle('tp-on', show);
   if (show && !petDialog?.open) pollPad(); else S.pad = {};
   const forward = ORDER[S.sel];
-  if (show) {
+  if (show && cast.length) {
     if (!petDialog?.open) portraits();
     showCreature(forward, dt);
   }

@@ -29,6 +29,9 @@ function fitTree(x,z,h,n,fits){
 // baked shadows, collision and the squirrel routes.
 export function campusTrees(data,kit,rand,ground,inside){
   const fits=data.treeFits,trees=[],shade=[];
+  // Retain the surveyed tree count, heights and exclusion radii. Infer the
+  // dark evergreen canopy only beside the mapped branches of Strawberry Creek.
+  const creek=data.paths.filter(([width])=>!width).flatMap(([,path])=>path);
   for(const [x,z,h] of data.trees){
     const n=rand();
     if(data.entries?.some(({a,c,nx,nz})=>{
@@ -39,7 +42,9 @@ export function campusTrees(data,kit,rand,ground,inside){
     const tone=rand()<.04?'#ffa0c0':['#68bb53','#abce4d','#47ae79','#97c53e'][Math.floor(rand()*4)];
     const yaw=rand()*6.28;
     if(tree){
-      kit.put(tree.key,x,ground(x,z)-.18,z,yaw,tree.w,tree.h,tree.d,tone);
+      const oak=h>=7&&h<=21&&n<.52&&creek.some(([u,v])=>(x-u)**2+(z-v)**2<27*27);
+      kit.put(tree.key,x,ground(x,z)-.18,z,yaw,tree.w,tree.h,tree.d,
+        oak?(n<.25?'#588e54':'#719748'):tone,oak?'Coast live oak':undefined);
       trees.push([x,z,tree.h*heights[tree.key]]);
       shade.push({x,z,r:Math.min(6,h*.38,tree.r),s:.65});
     }

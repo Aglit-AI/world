@@ -235,9 +235,8 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, localI
   });
 
   const status = (req, playerId) => {
-    // email: the login service's own page offers it beside Google and Apple; outside Dev every button leads to that page
     const pending = registrations.get(keyOf(req));
-    if (!playerId) return { available: true, signedIn: false, ...(pending?.until > Date.now() ? { registration: pending.id } : {}), ...(dev ? {} : { email: true }), ...(sessions.get(keyOf(req))?.waiting ? { waiting: true } : {}), ...(barredFor(req) ? { closed: true } : {}), ...(asks.get(keyOf(req)) > Date.now() ? { again: true } : {}) };
+    if (!playerId) return { available: true, signedIn: false, ...(pending?.until > Date.now() ? { registration: pending.id } : {}), ...(sessions.get(keyOf(req))?.waiting ? { waiting: true } : {}), ...(barredFor(req) ? { closed: true } : {}), ...(asks.get(keyOf(req)) > Date.now() ? { again: true } : {}) };
     const { main, tag, journey } = store.profile(playerId);
     // who: the same for this account whatever it is called, so a browser can tell whose journey it holds; it opens nothing
     return { available: true, signedIn: true, main, tag, newProfile: current(req)?.newProfile === true, name: main + '#' + tag, who: hash('journey:' + playerId).slice(0, 24),
@@ -294,7 +293,7 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, localI
       const session = current(req), playerId = session?.playerId;
       if (path === '/auth/login') {
         const provider = q.get('provider');
-        if (![ 'google', 'apple', 'email' ].includes(provider) || [...q].length !== 1) return deny(400, 'method_choice');
+        if (!['google', 'apple'].includes(provider) || [...q].length !== 1) return deny(400, 'method_choice');
         const go = begin(req, res, visitor, provider);
         // the game's page asks for the address: its content policy lets no form lead to another site
         return req.headers.accept === 'application/json' ? send(200, { go }) : redirect(go);
@@ -364,9 +363,17 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, localI
     signIns.set(hash(state), { browser, visitor, verifier, until: now + LIMITS.signInMs });
     setCookie(res, id, Math.max(bar, LIMITS.signInMs));
     const query = new URLSearchParams({ target: 'world', state, challenge: hash(verifier), ...(dev ? {} : { v: '2' }) });
-    if (!dev || provider === 'email') return base + '/auth/game/start?' + query;
-    const dest = new URL('/auth/providers/' + provider + '/start', base);
-    dest.searchParams.set('return_to', '/auth/game/resume?' + query);
+    if (dev) {
+      const direct = new URL('/auth/providers/' + provider + '/start', base);
+      direct.searchParams.set('return_to','/auth/game/resume?' + query);
+      return direct.href;
+    }
+    // The same-origin resume route exchanges the selected provider's Console
+    // session for a one-time World grant. Keep the login choice explicit even
+    // when the browser already has a Console session for another account.
+    const resume = new URL('/auth/game/resume?' + query, base);
+    const dest = new URL('/', base);
+    dest.search = new URLSearchParams({ login: '1', provider, reauth: '1', redirectTo: resume.href });
     return dest.href;
   }
 

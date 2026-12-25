@@ -244,11 +244,49 @@ function bancroftEntrance(root,ground,origin,store){
   mesh.position.set(x,0,z);mesh.rotation.y=yaw;mesh.name='Bancroft & Telegraph • south entrance';
 }
 
+// Paving memorial in fig. 18 of Berkeley's Making History survey
+// https://rjcenter.berkeley.edu/sites/default/files/platt_makinghist_print_file_jan2022.pdf#page=11
+// https://readtheplaque.com/plaque/ludwig-s-fountain
+// Original lettering layout. Its precise angle in the stone inlay is estimated.
+function ludwigPlaque(group,ground,X,Y,Z){
+  const yaw=Math.atan2(2.1,12.3),s=Math.sin(yaw),c=Math.cos(yaw);
+  const x=s*4.93,z=c*4.93;
+  const floor=(u,v)=>ground(X+x+c*u+s*v,Z+z-s*u+c*v)-Y;
+  const canvas=document.createElement('canvas');
+  canvas.width=384;canvas.height=256;
+  const ctx=canvas.getContext('2d'),bronze=ctx.createLinearGradient(0,0,310,256);
+  bronze.addColorStop(0,'#495e52');bronze.addColorStop(.47,'#5f4c37');bronze.addColorStop(1,'#293937');
+  ctx.fillStyle=bronze;ctx.fillRect(0,0,384,256);
+  ctx.strokeStyle='#c6a873';ctx.lineWidth=5;ctx.strokeRect(5,5,374,246);
+  ctx.lineWidth=1.5;ctx.strokeRect(13,13,358,230);
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const [line,h,size] of [["LUDWIG’S FOUNTAIN",54,33],['Ludwig von Schwarenburg',112,24],
+    ['C A M P U S   C A N I N E',150,19],['1968',210,23]]){
+    ctx.font='bold '+size+'px Georgia, serif';
+    ctx.fillStyle='#241e18';ctx.fillText(line,193,h+2,337);
+    ctx.fillStyle='#f7dc9e';ctx.fillText(line,192,h,337);
+  }
+  for(const h of [84,181])ctx.fillRect(86,h,212,2);
+  const texture=new T.CanvasTexture(canvas);
+  texture.anisotropy=4;texture.colorSpace=T.SRGBColorSpace;
+  // Project onto the plaza's actual grade. It stays flush on the downhill edge.
+  const geo=new T.PlaneGeometry(.91,.607,2,2),pos=geo.attributes.position;
+  geo.rotateX(-pi/2);
+  for(let i=0;i<pos.count;i++)pos.setY(i,floor(pos.getX(i),pos.getZ(i))+.069);
+  geo.computeVertexNormals();
+  const mat=new T.MeshLambertMaterial({map:texture});
+  const plate=new T.Mesh(geo,mat);
+  plate.name='Ludwig • Campus Canine';plate.rotation.y=yaw;plate.position.set(x,0,z);
+  group.add(plate);
+  geo.addEventListener('dispose',()=>{mat.dispose();texture.dispose()});
+}
+
 function ludwigsFountain(root,ground,origin,store){
   const X=-145.5,Z=276.7,Y=ground(X,Z),group=new T.Group(),kit=miniature();
   group.name="Ludwig's Fountain";group.position.set(X,Y,Z);root.add(group);
   // The broad stone coping is a real low seat. The water stays lower than
   // the rim. Use a small number of colliders, independent of render detail.
+  ludwigPlaque(group,ground,X,Y,Z);
   const sectors=72;
   for(let i=0;i<sectors;i++){
     const a=i*tau/sectors,x=Math.sin(a),z=Math.cos(a);
@@ -266,9 +304,10 @@ function ludwigsFountain(root,ground,origin,store){
     }
   }
   store.add(round(origin.x+X,origin.z+Z,3.6,origin.y+Y-.15,origin.y+Y+.252,'thing'));
+  // Keep water and spray in the original batches.
   const surface=new T.CircleGeometry(3.695,72);
   surface.rotateX(-pi/2);
-  const pool=new T.MeshLambertMaterial({color:'#48a99f'}),clock={value:0};
+  const pool=new T.MeshLambertMaterial({color:'#479dbe'}),clock={value:0};
   pool.onBeforeCompile=shader=>{
     shader.uniforms.mistTime=clock;
     shader.vertexShader='varying vec2 poolXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',
@@ -278,8 +317,18 @@ function ludwigsFountain(root,ground,origin,store){
       float r=length(poolXZ);
       float wave=sin(17.0*r-6.0*mistTime+.52*sin(9.0*poolXZ.x+mistTime));
       float glint=sin(11.0*poolXZ.y-2.0*mistTime)*sin(6.0*poolXZ.x+3.0*mistTime);
-      diffuseColor.rgb*=.87+.1*wave+.22*glint;
+      // Fold into an eighth of a turn. A single distance field covers all
+      // eight satellite jets plus the taller central jet.
+      vec2 q=abs(poolXZ);
+      vec2 p=vec2(max(q.x,q.y),min(q.x,q.y));
+      float splash=min(r*.64,min(length(p-vec2(1.13,0.)),length(q-vec2(.79903))));
+      float swell=sin(31.*splash-8.*mistTime+.47*glint);
+      float froth=1.-smoothstep(.07,.43,splash+.055*wave);
+      float rim=smoothstep(3.19,3.61,r);
+      float ring=(1.-smoothstep(.21,.75,splash))*smoothstep(.62,.99,swell);
+      diffuseColor.rgb*=(.93+.09*wave+.19*glint)*(1.-.37*rim);
       diffuseColor.rgb+=vec3(.46,.65,.69)*smoothstep(1.21,1.98,wave+glint);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.96,1.),.71*froth+.19*ring);
     `);
   };
   const water=new T.Mesh(surface,pool);water.position.y=.252;
@@ -293,9 +342,11 @@ function ludwigsFountain(root,ground,origin,store){
   for(let i=0;i<9;i++){
     const a=i*pi/4,x=i?1.13*Math.sin(a):0,z=i?1.13*Math.cos(a):0,h=i?.8:1.54;
     kit.rod('#a2d9e3',[x,.253,z],[x,.26+h*.76,z],i?.068:.119,true);
-    kit.hoop('#e0fbff',x,.269,z,i?.196:.354,pi/2);
+    // Shader rings at the base replace static white toruses. A narrow
+    // sunlit edge keeps the central plume bright from across the square.
+    kit.rod('#edffff',[x-.04,.26,z+.022],[x-.017,.26+h*.72,z+.028],i?.028:.049,true);
     for(let j=0;j<15;j++){
-      const t=j*2.4+a,r=.18+(j%6)*.047;
+      const t=j*2.4+a,r=(.14+(j%6)*.046)*(i?1:1.48);
       jets.setMatrixAt(i*15+j,frame.makeTranslation(x,.263,z));
       flight.push(r*Math.cos(t),h*(.706+j%5*.062),r*Math.sin(t),(j*.38197+i*.137)%1);
     }
@@ -309,6 +360,8 @@ function ludwigsFountain(root,ground,origin,store){
     shader.vertexShader='attribute vec4 flight; uniform float mistTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       float t=fract(mistTime*sqrt(1.22625/flight.y)+flight.w);
+      // Offset from the core and stretch vertically with fall speed.
+      transformed.y*=.8+abs(t-.5)*2.9;
       transformed.xz+=flight.xz*t;
       transformed.y+=flight.y*4.0*t*(1.0-t);
     `);

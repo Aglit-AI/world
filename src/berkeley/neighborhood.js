@@ -6,6 +6,7 @@ import {fauna} from './fauna.js';
 import {sfxOut} from '../audio.js';
 const buffers=new Map();
 const floraPatterns={
+  coastOak:/^Quercus agrifolia\b/i,
   banana:/^Musa |\bbanana plant\b|\bplantain tree\b/i,
   fanPalm:/^(Washingtonia|Sabal|Livistona|Trachycarpus) |fan palm/i,
   featherPalm:/^(Phoenix|Cocos|Syagrus|Roystonea) |date palm/i,
@@ -35,7 +36,6 @@ async function call(kind){
     sound.start();
   }catch{buffers.delete(kind)}
 }
-const hash=text=>{let n=17;for(const char of text)n=Math.imul(n,31)+char.charCodeAt(0)|0;return n>>>0};
 export function neighborhood(frame,roads,ground,origin,blocked,preview=false,buildings=[],root){
   let next=0,queryAt=0,callAt=0,last='',source=null;
   const facts=[],animals=new Map(),wildlife=preview?null:fauna(roads,ground,origin,blocked,root);
@@ -44,6 +44,15 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
     const r=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'});
     if(!r.ok)throw Error();
     return r.json();
+  }
+  // Field guides document these birds in both campus landscapes. Use
+  // only mapped green habitat there, including while observations load.
+  // https://creeks.berkeley.edu/node/426
+  // https://news.berkeley.edu/2012/07/23/campus-still-a-great-place-for-birds-despite-century-of-changes/
+  // https://web.stanford.edu/group/stanfordbirds/text/umaps/maps_arboretum_birds_a.html
+  function campus(lat,lon){
+    return ((lat-37.8721)/.0043)**2+((lon+122.259)/.0063)**2<1 ||
+      ((lat-37.4339)/.0069)**2+((lon+122.169)/.0087)**2<1;
   }
   function load(lat,lon,now){
     const key=lat.toFixed(2)+','+lon.toFixed(2);
@@ -57,7 +66,10 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
     if(now<queryAt)return;
     last=key;queryAt=now+30000;
     request?.abort();request=new AbortController();
-    const {signal}=request;facts.length=0;animals.clear();roads.planting(new Set());
+    // https://trees.stanford.edu/ENCYC/QUEagr.htm
+    // https://creeks.berkeley.edu/coast-live-oak
+    const seed=campus(lat,lon)?['coastOak']:[];
+    const {signal}=request;facts.length=0;animals.clear();roads.planting(new Set(seed));
     const wiki=new URL('https://en.wikipedia.org/w/api.php');
     wiki.search=new URLSearchParams({origin:'*',action:'query',generator:'geosearch',ggscoord:key.replace(',','|'),ggsradius:2200,ggslimit:8,prop:'extracts|coordinates',exintro:1,explaintext:1,exsentences:1,exlimit:8,format:'json',formatversion:2});
     if(!preview)read(wiki,signal).then(data=>{
@@ -83,7 +95,7 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
           const species=data.results.map(r=>r.taxon).filter(t=>t.rank==='species'&&t.preferred_common_name&&!t.extinct);
           let subset=species;
           if(group==='Plantae'){
-            const flora=new Set();
+            const flora=new Set(seed);
             subset=species.filter(t=>{
               const key=Object.keys(floraPatterns).find(k=>floraPatterns[k].test(t.name+' '+t.preferred_common_name));
               if(key)flora.add(key);
@@ -104,7 +116,7 @@ export function neighborhood(frame,roads,ground,origin,blocked,preview=false,bui
     const [lat,lon]=frame.coords(x,z);
     load(lat,lon,now);
     if(preview)return;
-    wildlife.update(x,z,animals,hash(lat.toFixed(3)+','+lon.toFixed(3)));
+    wildlife.update(x,z,animals,campus(lat,lon));
     if(now>callAt&&G.env.weather!=='storm'){
       const daytime=G.time.hours>=5.5&&G.time.hours<19;
       if(daytime&&animals.has('Aves'))call('bird');

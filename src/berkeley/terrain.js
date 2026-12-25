@@ -163,8 +163,17 @@ export function terrain(world,survey,invalidate,frame,lighting){
       const c=document.createElement('canvas');c.width=c.height=256;
       const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,0,0);bitmap.close();
       const pixels=ctx.getImageData(0,0,256,256).data;
-      t.pending=new Float32Array(65536);
-      for(let k=0;k<65536;k++)t.pending[k]=Math.max(0,pixels[k*4]*256+pixels[k*4+1]+pixels[k*4+2]/256-32768)-96;
+      const raw=new Float32Array(65536);
+      for(let k=0;k<65536;k++)raw[k]=Math.max(0,pixels[k*4]*256+pixels[k*4+1]+pixels[k*4+2]/256-32768)-96;
+      // Reject small isolated peaks and pits in nearly level terrain once,
+      // before roads and collisions sample it. Leave shores and grades alone.
+      t.pending=raw.slice();
+      for(let y=1;y<255;y++)for(let k=y*256+1,end=k+254;k<end;k++){
+        const h=raw[k],a=raw[k-1],b=raw[k+1],c=raw[k-256],d=raw[k+256];
+        const lo=Math.min(a,b,c,d),hi=Math.max(a,b,c,d);
+        if(lo<=-96||h<=-96||hi-lo>2||h>=lo&&h<=hi)continue;
+        t.pending[k]+=Math.max(-.9,Math.min(.9,((a+b+c+d)*.25-h)*.65));
+      }
     }catch(e){
       if(t.abort.signal.aborted)return;
       t.failed=true;retry=performance.now()+30000;

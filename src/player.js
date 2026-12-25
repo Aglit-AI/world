@@ -1589,7 +1589,7 @@ const S = {
   ready: false, scene: null, camera: null,
   models: {}, active: null, prebuildT: 3,
   base: 'ground', baseT: 0,           // physics state; the public label G.player.state adds 'hitstun' / 'dead'
-  dead: false, stunned: false,
+  dead: false, stunned: false, tumble: null,
   moveMul: 1, costMul: 1, snared: false,
   coyoteT: 0, jumpBufT: 0, jumped: false, fallHoldT: 0, holdLatch: false, glideCdT: 0,
   chargeUsed: false, bufKind: null, bufT: 0, faceYaw: null,
@@ -2384,7 +2384,22 @@ export function update(dt) {
       setAnim(h, 'death', { restart: true }); setFace(h, 'hurt'); h.moodT = 0;
     } else { setFace(h, 'neutral'); setAnim(h, 'idle', { restart: true }); }
   }
-  const stunned = !dead && P.hitstunT > 0;
+  if (S.tumble) {
+    const pose = S.tumble, t = pose.time += dt;
+    if (dead || !P.grounded || P.deck || P.ride || P.seat || !G.sys.real || t >= .94) S.tumble = null;
+    else {
+      // Feet pop off the road, the back lands, then a much smaller second
+      // bounce before springing upright. Only the art leaves the ground.
+      const down = smoothstep(.025, .34, t) * (1 - smoothstep(.56, .86, t));
+      const arc = Math.sin(PI * clamp01(t / .34));
+      const bounce = Math.sin(PI * clamp01((t - .34) / .17));
+      const spring = Math.sin(PI * clamp01((t - .78) / .16));
+      pose.pitch = -1.48 * down + .14 * spring;
+      pose.roll = pose.side * (.32 * arc - .14 * bounce);
+      pose.lift = .24 * down + .52 * arc + .12 * bounce + .07 * spring;
+    }
+  }
+  const stunned = !dead && (P.hitstunT > 0 || !!S.tumble);
   if (stunned !== S.stunned) {
     S.stunned = stunned;
     if (stunned) {
@@ -2518,6 +2533,10 @@ export function update(dt) {
   h.root.position.set(p.x, p.y + S.hopVis + (S.base === 'swim' ? Math.sin(G.time.now * 2.1) * 0.035 : 0), p.z);
   h.root.rotation.y = P.yaw;
   h.rig.rotation.set(S.tilt, 0, S.bank);
+  if (S.tumble) {
+    h.rig.rotation.set(S.tumble.pitch, 0, S.tumble.roll);
+    h.root.position.y += S.tumble.lift;
+  }
   h.motion.fwd = v.x * Math.sin(P.yaw) + v.z * Math.cos(P.yaw);
   h.motion.up = v.y;
   h.motion.turn = S.yawRate;
@@ -2533,6 +2552,7 @@ export function update(dt) {
 // ---- public controller API ---------------------------------------------------------------------
 /** Put the hero on the ground at (x,z): zero velocity, camera snapped behind, emits 'player:teleport'. */
 export function teleport(x, z, yaw) {
+  S.tumble = null;
   P.seat = null;
   const lim = C.WORLD_HALF - 3;
   x = Number.isFinite(x) ? x : WORLD.spawn.x;
@@ -2594,6 +2614,20 @@ export function knockback(dirX, dirZ, speed) {
   const m = Math.hypot(S.knockX, S.knockZ);
   if (m > 16) { S.knockX *= 16 / m; S.knockZ *= 16 / m; }
 }
+
+// Traffic is a short slapstick interruption, independent of combat HP,
+// invulnerability and status timers. Ground movement resolves the shove.
+export function trafficBump(dx, dz, side) {
+  if (!S.ready || S.tumble || S.dead || S.stunned || P.hitstunT > 0 || P.iframeT > 0 ||
+      S.graceT > 0 || S.jumpBufT > 0 || S.base !== 'ground' || P.action || !heroAlive()) return false;
+  S.tumble = { time: 0, pitch: 0, roll: 0, lift: 0, side };
+  S.bufKind = null; S.bufT = S.jumpBufT = 0;
+  P.vel.x = P.vel.z = 0;
+  P.yaw = Math.atan2(-dx, -dz);
+  knockback(dx, dz, 12);
+  return true;
+}
+export function trafficPose() { return S.tumble; }
 
 /** World position of the active hero's weapon tip (or focus). Fills and returns `out`. */
 export function weaponTip(out) {
@@ -2785,6 +2819,7 @@ function tallView(cx, cy, cz, lx, oy, lz, dt) {
 // 7. INIT + EVENTS
 // =============================================================================
 function resetController() {
+  S.tumble = null;
   S.dead = false; S.stunned = false;
   S.coyoteT = 0; S.jumpBufT = 0; S.jumped = false; S.fallHoldT = 0; S.holdLatch = false; S.glideCdT = 0;
   S.chargeUsed = false; S.bufKind = null; S.bufT = 0; S.faceYaw = null;

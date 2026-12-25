@@ -1,0 +1,27 @@
+import {projection} from './projection.js';
+
+// Approximate extents of finished, custom-built scenery and activities.
+// Each polygon is an implicitly closed outer ring of [longitude, latitude].
+// Berkeley coordinates follow the same metre frame as the authored geometry.
+const campus=projection();
+const berkeley=points=>points.map(([x,z])=>{
+  const [lat,lon]=campus.coords(x,z);
+  return [lon,lat];
+});
+
+export const detailedAreas=[
+  {id:'berkeley-glade',name:'Memorial Glade and Doe Library entrance',polygons:[
+    berkeley([[-196,-110],[-178,-148],[-125,-151],[-98,-140],[-95,-97],
+      [-126,-87],[-179,-87],[-196,-93]]),
+    berkeley([[-193,-55],[-129,-71],[-111,-68],[-112,-57],[-189,-41]])
+  ]},
+  {id:'berkeley-campanile',name:'Sather Tower and Campanile steps',polygons:[
+    berkeley([[-33,5],[-17,0],[-13,-18],[-8,-27],[7,-27],[16,8],[8,16],
+      [-9,20],[-16,11],[-31,15]])
+  ]},
+  {id:'berkeley-sproul',name:'Sather Gate and Sproul Plaza',polygons:[
+    berkeley([[-160,183],[-142,180],[-137,213],[-128,220],[-121,260],
+      [-107,264],[-103,285],[-117,293],[-109,349],[-135,354],[-150,300],
+      [-159,267],[-164,232],[-154,215]])
+  ]}
+];

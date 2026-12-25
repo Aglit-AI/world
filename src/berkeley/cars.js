@@ -276,6 +276,7 @@ export function cars(scene,ground){
       const left=path.at(-1).at-car.at;
       sample(path,car.at-1.24,a);sample(path,car.at+1.24,b);
       pose.position.lerpVectors(a,b,.5);
+      car.prevX=car.x;car.prevZ=car.z;
       car.x=pose.position.x;car.y=pose.position.y;car.z=pose.position.z;
       const d=Math.hypot(car.x-x,car.z-z);
       car.fade=Math.min(1,car.age/1.3,(radius-d)/19,(left-1.3)/13);
@@ -314,5 +315,18 @@ export function cars(scene,ground){
     }
   }
   function height(car){return car.y+styles[car.type][3]+(car.type===2?.22:0)}
-  return {update,reset,roof,height};
+  // Only the moving nose can bump someone. Sweep the distance it travelled
+  // so a faster car cannot pass through the player on a slow frame.
+  function bumper(x,y,z){
+    for(const car of moving){
+      if(car.rider||car.fade<.65||car.pace<1.4||Math.abs(y-car.y)>.58)continue;
+      const dx=x-car.x,dz=z-car.z;
+      if(dx*dx+dz*dz>10)continue;
+      const [l,w]=styles[car.type],along=dx*car.ux+dz*car.uz;
+      const advance=(car.x-car.prevX)*car.ux+(car.z-car.prevZ)*car.uz;
+      if(advance<=0||along>l+.26||along<l-.18-advance)continue;
+      if(Math.abs(dx*car.uz-dz*car.ux)<=w+.16)return car;
+    }
+  }
+  return {update,reset,roof,height,bumper};
 }

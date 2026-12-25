@@ -27,6 +27,7 @@ const GLYPH = {
   lock: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/>',
   drop: '<path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M6 20h12"/>',
   fly: '<path d="M12 19c0-5 1-8 9-12-1 6-4 9-9 9"/><path d="M12 19c0-5-1-8-9-12 1 6 4 9 9 9"/>',
+  point: '<path d="M5 21V4m0 1c5-6 9 5 15 0v10c-6 5-10-6-15 0"/>',
   chat: '<path d="M4 5h16v11h-9l-4 4v-4H4Z"/><path d="M8 9h8M8 12h5"/>',
   menu: '<path d="M5 7h14M5 12h14M5 17h14"/>',
   emoji: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9.6v.6M15 9.6v.6M8.2 14c1.8 2.8 5.8 2.8 7.6 0"/>',
@@ -190,20 +191,22 @@ function flyFrame() {
 function flyStop() { wing.phase = 0; wing.up = 0; inp('setVirtualButton', 'jump', false); }
 const canFly = () => !!(G.quests && G.quests.flags);          // everybody has the Windkite from the start
 
-/** Talk and gestures sit in the top row beside the map. They press the buttons net/panel.js already has. */
+/** Touch actions sit directly under the character card. They press the buttons net/panel.js already has. */
 function addTopButtons() {
-  const row = T.hud.querySelector('.hud-btns');
-  if (!row) return;
-  const before = row.querySelector('[data-menu="map"]');
-  for (const [id, n, label] of [['emoji', 1, 'Gestures'], ['chat', 0, 'Talk']]) {
+  const card = T.hud.querySelector('.hud-tl .hero-vitals');
+  if (!card) return;
+  const row = document.createElement('div');
+  row.className = 'tc-social';
+  card.after(row);
+  for (const [id, n, label] of [['chat', 0, 'Chat'], ['emoji', 1, 'Gestures'], ['point', 2, 'Point']]) {
     const b = document.createElement('button');
     b.className = 'hbtn tc-top tc-' + id; b.setAttribute('aria-label', label); b.innerHTML = svg(GLYPH[id]);
     b.addEventListener('click', () => {
       if (id === 'emoji' && G.sys.gestures?.toggle) { G.sys.gestures.toggle(); return; }
       // Forward chat inside the tap so the phone opens its keyboard.
-      document.querySelectorAll('#net .net-keys button')[n]?.click();
+      document.querySelectorAll('.hud-tl .net-keys button')[n]?.click();
     });
-    if (before) before.after(b); else row.appendChild(b);
+    row.appendChild(b);
     T.top[id] = b;
   }
 }
@@ -348,6 +351,7 @@ function frame() {
   lock.classList.toggle('off', !!G.settings.autoTarget && !p.lockOn && !p.targetId && !G.combat.inCombat && !lock.classList.contains('down'));
   const talk = !!G.sys.net?.live;
   T.top.chat?.classList.toggle('off', !talk);
+  T.top.point?.classList.toggle('off', !talk);
   T.top.emoji?.classList.toggle('off', !talk && !G.sys.gestures?.toggle);
 }
 

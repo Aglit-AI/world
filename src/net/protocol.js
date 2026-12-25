@@ -12,7 +12,8 @@ export const NET = Object.freeze({
   PATH: '/ws',
   TICK_HZ: 15,              // server snapshots, and the rate a client sends its own state
   INTERP_MS: 140,           // the delay playback starts with; play.js then follows the line (100 to 400 ms)
-  MAX_PLAYERS: 8,
+  MAX_PLAYERS: 32,         // public and code-protected World channels
+  ROOM_SEATS: 8,           // Dream Land combat and standalone password rooms
   SEAT_HOLD_MS: 120000,      // a lost connection keeps its seat this long
   SEE_PLAYER: 180,          // metres: players nearer than this are in the snapshots
   SEE_GROUP: 125, FORGET_GROUP: 150,   // monster groups enter / leave a client at these distances

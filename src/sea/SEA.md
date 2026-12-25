@@ -23,4 +23,4 @@ A hero who tires in the water wakes on the last dry spot, as before (`drown()` i
 **Hooks for others.** `player.floors`: functions `(x, z, y) -> height` a hero can stand on. `player.deck`: `{ x, y, z, yaw }` pins the hero to a seat.
 On the server `room.decks`: functions `(x, z) -> boolean`, places over deep water where standing is allowed. Without one of these, ice or a seat, the server sends back anybody who stands on deep water.
 
-Check: `node server/seacheck.mjs 8791`. Try it: `F9`, then "Go to the shore".
+Check: `node server/seacheck.mjs 8791`. Try it: `L`, then "Go to the shore".

@@ -11,7 +11,7 @@ import { account, agreed, check } from '../account.js';
 import { KEY as WORLD, BACKUP as WORLD_BAK } from '../creator/doc.js';
 
 const META = 'lumenreach.keep.v1', SAVE = GAME.saveKey, SETTINGS = GAME.saveKey + '.settings';
-const WAIT = 8000, AFTER = 9000, AGAIN = [30000, 120000, 600000];
+const WAIT = 8000, AFTER = 60000, AGAIN = [30000, 120000, 600000];
 let meta = readMeta(), server = null, busy = false, timer = 0, misses = 0, note = '', shown = null;
 
 const ls = {
@@ -206,10 +206,15 @@ export function start() {
   if (started || typeof window === 'undefined' || !window.fetch) return; started = true;
   const st = document.createElement('style'); st.textContent = STYLE; document.head.appendChild(st);
   let manual = false;
-  on('save:request', () => { manual = true; });
+  on('save:request', e => { if (e?.manual) manual = true; });
   // Main can finish a save inside the request event before our request listener runs.
   on('save:done', (e) => queueMicrotask(() => {
-    if (e?.ok && !meta.off && note !== 'none') later(manual ? 0 : AFTER);
+    // Start one deadline on the first dirty save. Continual movement never
+    // pushes it back. Read only the newest browser snapshot when it fires.
+    if (e?.ok && !meta.off && note !== 'none') {
+      if (manual || document.hidden) later(0);
+      else if (!timer) later(AFTER + Math.random()*12000);
+    }
     manual = false;
   }));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer) { clearTimeout(timer); timer = 0; sync(); } });

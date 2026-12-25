@@ -114,10 +114,14 @@ export function setLook(look, { save = true } = {}) {
 
 /** Where the rules say no Cat Horse: inside a house or a temple. */
 function noRideHere() { return !!(G.env && G.env.indoors) || insideTemple; }
-function free(x, z, r = 0.6) {
+// A dismounted companion must use the same solid roof as the rider.
+function support(x,z,y) {
+  return Math.max(heightAt(x,z),G.sys.climb?.solids?.floor(x,z,y+.45)??-Infinity);
+}
+function free(x, z, r = 0.6, y=s.y) {
   if (!inWorld(x, z, 4) || slopeAt(x, z) > 0.9) return false;
   const w = G.sys.world; if (!w || !w.resolveCircle) return true;
-  _r.hit = false; w.resolveCircle(x, z, r, _r); return !_r.hit;
+  _r.hit = false; w.resolveCircle(x, z, r, _r, y+.45); return !_r.hit;
 }
 const depth = (x, z) => -heightAt(x, z);
 
@@ -146,7 +150,7 @@ function arrive(nearby = false) {
   const p = G.player, back = p.yaw + Math.PI;
   for (const [dist, turn] of nearby ? [[2.6, 1.35], [2.6, -1.35], [3, 2.2]] : [[14, 0], [14, 0.7], [14, -0.7], [9, 1.4], [9, -1.4], [5, 0], [3, 2.2]]) {
     const x = p.pos.x + Math.sin(back + turn) * dist, z = p.pos.z + Math.cos(back + turn) * dist;
-    if (free(x, z) && depth(x, z) < DEEP * 0.6) { s.x = x; s.z = z; s.y = Math.max(heightAt(x, z), 0); s.yaw = Math.atan2(p.pos.x - x, p.pos.z - z); show(true); return; }
+    if (free(x, z, .6, p.pos.y) && support(x,z,p.pos.y) > -DEEP * .6 && (!p.grounded || support(x,z,p.pos.y)>=p.pos.y-2)) { s.x = x; s.z = z; s.y = Math.max(support(x,z,p.pos.y), 0); s.yaw = Math.atan2(p.pos.x - x, p.pos.z - z); show(true); return; }
   }
   s.x = p.pos.x; s.z = p.pos.z; s.y = p.pos.y; s.yaw = p.yaw; show(true);
 }
@@ -204,14 +208,15 @@ function walkFrame(dt) {
   const fx = want ? (ax / al) * want : 0, fz = want ? (az / al) * want : 0;
   s.vx = damp(s.vx, fx, 3, dt); s.vz = damp(s.vz, fz, 3, dt);
   let nx = s.x + s.vx * dt, nz = s.z + s.vz * dt;
-  const deep = depth(nx, nz) > DEEP;
+  const deep = support(nx,nz,s.y) < -DEEP;
   if (!free(nx, nz) || (deep && !s.coming && depth(p.pos.x, p.pos.z) < DEEP)) {     // blocked, or would swim for no reason
     s.vx *= 0.5; s.vz *= 0.5; nx = s.x; nz = s.z; if (want) s.stuck += dt;
   } else s.stuck = Math.max(0, s.stuck - dt);
   s.x = nx; s.z = nz; s.speed = Math.hypot(s.vx, s.vz);
   if (s.stuck > 2.5 && d > 6) { s.stuck = 0; arrive(); }                       // find another way round
-  s.swim = depth(s.x, s.z) > DEEP;
-  const gy = s.swim ? -1.05 * m.look.size : Math.max(heightAt(s.x, s.z), -0.4);
+  const surface=support(s.x,s.z,s.y);
+  s.swim = surface < -DEEP;
+  const gy = s.swim ? -1.05 * m.look.size : Math.max(surface, -0.4);
   s.vy -= 30 * dt; s.y += s.vy * dt; if (s.y <= gy) { if (s.air && s.vy < -4) sfx.step(s.x, s.z, { hard: 0.8 }); s.y = gy; s.vy = 0; s.air = false; } else s.air = s.y > gy + 0.3;
   if (s.speed > 0.3) s.yaw = s.yaw + wrap(Math.atan2(s.vx, s.vz) - s.yaw) * (1 - Math.exp(-dt * 6));
   else if (d < 6) s.yaw = s.yaw + wrap(Math.atan2(dx, dz) - s.yaw) * (1 - Math.exp(-dt * 1.2));   // keeps an eye on you

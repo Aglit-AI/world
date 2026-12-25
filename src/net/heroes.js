@@ -194,8 +194,8 @@ function animate(f, h, d, dt) {
   const adt = Math.min(f.acc, 0.25); f.acc = 0;
   h.rig.rotation.set(f.tilt, 0, f.bank);
   h.motion.fwd = f.speed; h.motion.up = f.vy; h.motion.turn = f.turn;
-  if (h.skin && h.skin.copy) h.skin.vrm.near = d < CLOTH && h.onScreen && (f.rank < 3 || d < 6);
-  const sh = d < SHADOW && f.rank < (h.shadows ? 4 : 3), line = d < (h.lines ? LINES + 2 : LINES) && (f.rank < (h.lines ? 4 : 3) || d < 6);     // a hero is drawn up to three times: itself, its ink line, its shadow
+  if (h.skin && h.skin.copy) h.skin.vrm.near = d < CLOTH && h.onScreen && f.rank < 3;
+  const sh = d < SHADOW && f.rank < (h.shadows ? 4 : 3), line = d < (h.lines ? LINES + 2 : LINES) && f.rank < (h.lines ? 4 : 3);     // a hero is drawn up to three times: itself, its ink line, its shadow
   if (h.lines !== line && h.skin && h.skin.copy) { h.lines = line; h.root.traverse((o) => { if (!o.isMesh || !(o.userData.both || (Array.isArray(o.material) && o.material.length === 2 && o.material[1].isOutline))) return; const b = o.userData.both || (o.userData.both = o.material); o.material = line ? b : b[0]; }); }
   if (h.shadows !== sh && (h.skin || h.shadows === undefined)) { h.shadows = sh; h.root.traverse((o) => { if (!o.isMesh) return; if (o.userData.cast === undefined) o.userData.cast = o.castShadow; o.castShadow = sh && o.userData.cast; }); }
   h.update(adt, sp);

@@ -53,6 +53,8 @@ open `roomsPerIp` rooms; more answer `no busy`.
 **Shared worlds (`any`).** The server picks the fullest open world where this address holds fewer than 4 seats, and opens a new one when
 none has space (within `maxRooms` and `roomsPerIp`). A shared world has nobody who looks after it: no `remove`, no `door`, `host` is -1.
 Numeric public worlds advertise `globalChat` in welcome. Opt in with `ears {on:1, global:true}`. Global chat and phrases reach opted-in guests and accounts across public worlds on this server. Other worlds receive a public name `n` and opaque `author` instead of a room slot. Use `globalMute {author, report?:true}` for a recent remote sender. Older clients retain their original nearby and invite scopes. Private rooms never participate.
+Only a current signed-in account can post in a public world, including quick phrases. The welcome flags are `canBroadcast`, `directChat` and `canAttach`. Send `direct:true` with `ears` to support private chat. An @name or @Full Name#tag anywhere in a line selects one recipient in that room or across opted-in public worlds. An invalid, ambiguous, muted or unavailable destination fails closed. The sender sees the recipient name in the echo. Neither player's client shows a speech bubble. Signed-in senders may include one small base64 JPEG in a private message (up to 6800 encoded characters, longest side 320 px). A recipient must choose View to display it.
+
 Free text is never stored or logged. Web addresses, emails and phone numbers are hidden, and common slurs and plain threats are refused. That filter reads single words only: it misses other languages,
 new spellings, meaning, and words spread over several lines. Mute, hide and report are the real defence. A mute is kept by address for 6 hours, so it also covers others at that address.
 Names are cleaned of markup and contact details. Guests use the fixed #TRAV tag. Name collisions add a number before the tag, starting at 2. Signed-in players can reserve a name and choose a custom tag. Hosted limits: 16 connections in all, 8 per world, 4 per address (IPv6 per /64), 3 worlds opened per address.
@@ -98,7 +100,7 @@ Everything known before a `welcome` (monsters, players) is to be thrown away: it
 |---|---|---|---|
 | `prof` | `prof`, `open?` | `p`, `l` | 1/s, burst 5 |
 | `act` | `k` normal·charged·skill·ult·plunge, `i` chain index, `h` heroIndex, `y` yaw, `a? [x,y,z]` aim | same + `p`, to players within 180 m | 5/s, burst 10; skill and ult at least half their cooldown apart |
-| `chat` | `m` ≤ 140 characters, `to?` global·near·friends | `p`, `m`, `w` global·near·friends in a shared world (to the sender too; `no chat` when nobody hears it) | 1 per 2 s, burst 5; per address 1/s, burst 8; per world 3/s, burst 15; the same line once in 30 s |
+| `chat` | `m` ≤ 140 characters, `to?` global·near·friends·direct, `photo?` | `p`, `m`, `w` global·near·friends·direct, `n?`, `photo?` in a shared world (to the sender too; `no chat` when nobody hears it) | 1 per 2 s, burst 5; per address 1/s, burst 8; per world 3/s, burst 15; the same line once in 30 s |
 | `hush` | `p` slot, `on` 0·1 | nothing; that player's words are no longer sent to you | shared with `report` |
 | `ears` | `on` 0·1 | nothing; 0 = chat off | shared with `report` |
 | `say` | `id` from `PHRASES` | `p`, `id` (the client shows its own words) | shared with `emote` |

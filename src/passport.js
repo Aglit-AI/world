@@ -34,6 +34,7 @@ export function stamp(location,name,region,update){
   memory=[{name,region,first,last:now},...rows.filter(s=>s!==existing&&s!==provisional)].slice(0,limit);
   try{localStorage.setItem(key,JSON.stringify(memory));temporary=false;}
   catch{temporary=true;}
+  return !existing && !provisional;
 }
 
 export function passport(host){

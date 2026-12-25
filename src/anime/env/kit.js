@@ -28,23 +28,52 @@ function loadImage(url, signal) {
 function addTexture(name, img, aniso) {
   const t = new THREE.Texture(img); t.name = name; t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; t.needsUpdate = true; textures.set(name, t); return t;
 }
-/** Fetch everything once. Resolves true, or false when a file is missing (the caller then keeps the old scenery). */
+// The World also needs these two files. A slow title or a missing texture
+// must not discard completed geometry or restart an active download on Play.
+const sources = new Map();
+export function scenerySource(name) {
+  if (!sources.has(name)) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 60000);
+    const job = fetch(BASE + name, { signal: controller.signal }).then(r => {
+      if (!r.ok) throw new Error(name + ' ' + r.status);
+      return name === 'world.bin' ? r.arrayBuffer() : r.json();
+    }).catch(err => { sources.delete(name); throw err; }).finally(() => clearTimeout(timeout));
+    sources.set(name, job);
+  }
+  return sources.get(name);
+}
+async function loadTextures(index, signal) {
+  const names = Object.entries(index.textures).concat([['ground_grass', 'tex/ground_grass.jpg'], ['ground_rock', 'tex/ground_rock.jpg']]);
+  const images = new Array(names.length);
+  let next = 0;
+  async function worker() {
+    while (next < names.length) {
+      const i = next++;
+      images[i] = await loadImage(BASE + names[i][1], signal);
+    }
+  }
+  // Always keep up to four images in flight, even if one is unusually slow.
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  return names.map(([name], i) => [name, images[i]]);
+}
+/** Fetch everything once. On timeout Dream Land can use its simple scenery. */
 export function preloadKit() {
   return job ||= (async () => {
-    const controller = new AbortController(), { signal } = controller;
-    const deadline = setTimeout(() => controller.abort(), 20000);
+    const controller = new AbortController();
+    let timer;
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Scenery took longer than 20 seconds')), 20000);
+    });
     try {
-      const get = async (f) => { const r = await fetch(BASE + f, { signal }); if (!r.ok) throw new Error(f + ' ' + r.status); return r; };
-      const [j, b] = await Promise.all([get('world.json').then((r) => r.json()), get('world.bin').then((r) => r.arrayBuffer())]);
-      const names = Object.entries(j.textures).concat([['ground_grass', 'tex/ground_grass.jpg'], ['ground_rock', 'tex/ground_rock.jpg']]);
-      const images = [];
-      for (let i = 0; i < names.length; i += 4) {
-        images.push(...await Promise.all(names.slice(i, i + 4).map(([, f]) => loadImage(BASE + f, signal))));
-      }
-      names.forEach(([n], i) => addTexture(n, images[i], 4));
+      const metadata = scenerySource('world.json');
+      const [j, b, images] = await Promise.race([deadline, Promise.all([
+        metadata, scenerySource('world.bin'), metadata.then(j => loadTextures(j, controller.signal))
+      ])]);
+      for (const [name, img] of images) addTexture(name, img, 4);
       index = j; bin = b; KITDATA.ready = true; return true;
     } catch (err) { controller.abort(); KITDATA.failed = err; console.warn('[anime world] the scenery kit did not load, keeping the simple scenery:', err); return false; }
-    finally { clearTimeout(deadline); }
+    finally { clearTimeout(timer); }
   })();
 }
 export const texture = (n) => textures.get(n) || null;

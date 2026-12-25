@@ -1,3 +1,4 @@
+import {hasWalk} from './streetLight.js';
 import {markings,roadPaint} from './markings.js';
 import {wallDetail} from './wallDetail.js';
 import {G} from '../core.js';
@@ -75,6 +76,7 @@ function pavementMap(T){
 // to just one patch, even when roads arrive from several streamed map cells.
 // Geometry follows the terrain grid and only exists under painted squares.
 export function roadSurface(T,city,ground,lighting){
+  lighting?.connectSurface(ground);
   const patches=new Map(),dirty=new Set(),size=120,guard=2;
   const detail=pavementMap(T);
   function discard(mesh){
@@ -102,7 +104,7 @@ export function roadSurface(T,city,ground,lighting){
       }
       // Round the crop out to whole 10 m DEM cells. A small border of
       // neighbouring paint keeps bilinear samples seamless across crops.
-      const r=w/2+1.3+guard;
+      const r=w/2+(w>=7&&w<=12?2:1.3)+guard;
       const u=Math.abs(dx)*.5+r,v=Math.abs(dz)*.5+r;
       const x0=Math.max(0,10*Math.floor((a-u-x)/10)),x1=Math.min(size,10*Math.ceil((a+u-x)/10));
       const z0=Math.max(0,10*Math.floor((b-v-z)/10)),z1=Math.min(size,10*Math.ceil((b+v-z)/10));
@@ -132,9 +134,10 @@ export function roadSurface(T,city,ground,lighting){
       ctx.fillStyle=plaza.surface==='unpaved'?'#be9468':'#d4c3ab';
       ctx.fill('evenodd');ctx.lineWidth=.36;ctx.strokeStyle='#958c89';ctx.stroke();ctx.restore();
     }
-    function stroke(w,d,color){
+    function stroke(w,d,color,walk=false){
       const groups=new Map();
       for(const s of strokes.get(w)){
+        if(walk&&!hasWalk(s))continue;
         const [a,b,dx,dz]=s,tint=color||roadPaint(w,s.road);
         if(!groups.has(tint))groups.set(tint,new Path2D());
         const path=groups.get(tint);
@@ -143,7 +146,9 @@ export function roadSurface(T,city,ground,lighting){
       ctx.lineCap='round';ctx.lineWidth=d;
       for(const [tint,path] of groups){ctx.strokeStyle=tint;ctx.stroke(path)}
     }
-    for(const w of widths)if(w>=7)stroke(w,w+2.44,'#d1bea6');
+    // Ground-conforming slabs, broad enough to walk beside traffic.
+    // Paint the border into the same patch so no overlapping planes flicker.
+    for(const w of widths)if(w>=7&&w<=12)stroke(w,w+3.9,'#c9bdab',true);
     for(const w of widths)stroke(w,w+.5,w>=5?'#97999e':'#aaa69c');
     for(const w of widths)stroke(w,w);
 
@@ -306,7 +311,7 @@ export function roadSurface(T,city,ground,lighting){
   return (owner,segments,sites)=>{
     const used=new Set();
     function include(s,a,b,dx,dz,w){
-      const r=w/2+1.3+guard;
+      const r=w/2+(w>=7&&w<=12?2:1.3)+guard;
       const u=Math.abs(dx)*.5+r,v=Math.abs(dz)*.5+r;
       for(let i=Math.floor((a-u)/size);i<=Math.floor((a+u)/size);i++)
       for(let j=Math.floor((b-v)/size);j<=Math.floor((b+v)/size);j++){

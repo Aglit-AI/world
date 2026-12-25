@@ -13,6 +13,7 @@ function register(group,names,kind,size,paint){
 // Head, back, breast, primaries, bill, face, wing bar.
 const bird=(names,size,...paint)=>register('Aves',names,'bird',size,paint);
 bird('Corvus brachyrhynchos|Corvus corone|Corvus macrorhynchos|Corvus caurinus|Corvus orru',1.8,'#1d2031','#25283a','#252835','#393952','#171722');
+bird('Spinus psaltria',.55,'#242d37','#787f48','#ffdc46','#222839','#947858');
 bird('Turdus migratorius',1.22,'#413f44','#776f68','#d36939','#645858','#ffbc55','#ece6d5');
 bird('Turdus merula',1.15,'#2c2932','#343039','#332f32','#423944','#ffa939');
 bird('Erithacus rubecula',.86,'#a27852','#837454','#f48849','#695945','#322934','#ec813d');

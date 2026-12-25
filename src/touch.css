@@ -125,8 +125,11 @@ html.tc-on .L-menu, html.tc-on .L-modal, html.tc-on .L-dialogue, html.tc-on .L-t
 }
 html.tc-on .set-ctl input[type=range] { height: 44px; }
 
-/* playing together: the talk and gesture buttons are in the top row, and what people say keeps clear of both thumbs */
-html.tc-on #net .net-keys { display: none; }
+/* Keep direct actions next to the portrait with thumb-size targets. */
+.tc-social { display: none; }
+html.tc-on .tc-social { display: flex; gap: 3px; }
+html.tc-on .tc-social .tc-top { width:44px; height:44px; border-radius:12px !important; }
+.tending .tc-social { display:none !important; }
 html.tc-on .net-log { bottom: calc(var(--tc-sb) + 10px); left: 50%; transform: translateX(-50%); width: min(300px, 34vw); font-size: 12px; }
 html.tc-on #net:not(.chatting) .net-log div:not(:nth-last-child(-n + 3)) { display: none; }
 html.tc-on .net-talk { bottom: auto; top: calc(var(--tc-st) + 64px); }     /* above the phone's keyboard */

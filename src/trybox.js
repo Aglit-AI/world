@@ -1,6 +1,8 @@
 // Quick quest travel. Rebuild only on open, from current objective progress.
 import { G, emit, on, questState, questStep, objectiveMarker, objectiveTarget } from './core.js';
 import { QUESTS, NPCS, SHARDS, CHESTS, CAMPS } from './data.js';
+import { account } from './account.js';
+import { locationKey } from './berkeley/atlas.js';
 import { HUNT_SLATE } from './huntdata.js';
 
 const CSS = `
@@ -66,9 +68,56 @@ export function init() {
     };
     row.append(info, go); box.append(row);
   }
+  let partySize=0;
+  const key=()=>locationKey()+'.questProgress';
+  const local=new Map();
+  function completed(){
+    const id=key();
+    if(!local.has(id)){
+      let done=0;
+      try{done=Number(localStorage.getItem(id))&3}catch{}
+      local.set(id,done);
+    }
+    return local.get(id);
+  }
+  function finish(bit,text){
+    const done=completed();
+    if(done&bit)return;
+    local.set(key(),done|bit);
+    try{localStorage.setItem(key(),String(done|bit))}catch{}
+    emit('toast',{text:'Quest complete · '+text,kind:'info'});
+  }
+  on('world:party',({size})=>{
+    partySize=size;
+    if(size>=2)finish(1,'Form a party');
+  });
+  on('world:discovery',()=>{
+    if(partySize>=2)finish(2,'Find a new place together');
+  });
+  function goal(name,hint,done,label,run){
+    const row=node('article'),info=node('div');
+    info.append(node('strong',name),node('p',hint));row.append(info);
+    if(done)row.append(node('strong','✓ Done'));
+    else{
+      const button=node('button',label);
+      button.onclick=()=>{show(false);run()};
+      row.append(button);
+    }
+    box.append(row);
+  }
   function fill() {
-    const head = node('header', G.sys.real ? 'Dream Land quests' : 'Quest log'), close = node('button', 'Close');
+    const head = node('header', 'Quests'), close = node('button', 'Close');
     close.onclick = () => show(false); head.append(close); box.replaceChildren(head);
+    const done=completed(), signed=account.state==='in';
+    box.append(node('h3','Explore together · '+(Number(signed)+Number(!!(done&1))+Number(!!(done&2)))+'/3'));
+    goal('Make an account','Sign in with Google or Apple to keep your name and progress.',signed,'Sign in',()=>{
+      emit('menu:open',{menu:'character'});
+      document.querySelector('.char .journey')?.scrollIntoView({block:'nearest'});
+    });
+    const party=()=>emit('net:open',{});
+    goal('Form a party','Invite another player or accept their invitation.',done&1,'Players',party);
+    goal('Find a new place together','Add a new place to your World passport while in a party.',done&2,partySize>=2?'Map':'Players',partySize>=2?()=>emit('menu:open',{menu:'map'}):party);
+    if(G.sys.real)box.append(node('h3','Dream Land'));
     for (const state of ['active', 'available']) {
       const list = Object.values(QUESTS).filter(q => questState(q.id) === state);
       if (!list.length) continue;
@@ -104,7 +153,7 @@ export function init() {
   on('quest:travel', () => show(box.hidden));
   window.addEventListener('keydown', e => {
     if (e.defaultPrevented || e.target?.closest?.('input,textarea,select,[contenteditable=true]') || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
-    if (e.code === 'F9' || (!box.hidden && e.code === 'Escape')) {
+    if ((e.code === 'KeyL' && (!box.hidden || G.mode === 'play' && !G.uiHold)) || (!box.hidden && e.code === 'Escape')) {
       e.preventDefault(); e.stopImmediatePropagation(); show(box.hidden);
     }
   }, true);

@@ -5,6 +5,11 @@ import {batch} from './campusWildlife.js';
 import {wildlifeModel,wildlifeMotion,wildlifeSpecies} from './wildlifeModels.js';
 
 const turn=Math.PI*2;
+const oakEdge=[
+  {name:'Aphelocoma californica',preferred_common_name:'California Scrub-Jay'},
+  {name:'Spinus psaltria',preferred_common_name:'Lesser Goldfinch'}
+];
+const green=new Set(['woods','grass','scrub']);
 function smooth(k){
   k=Math.min(1,Math.max(0,k));return k*k*(3-2*k);
 }
@@ -39,6 +44,7 @@ export function fauna(roads,ground,origin,blocked,root){
       const u=(a+.13+.74*hash2(a,b,281))*17,v=(b+.13+.74*hash2(a,b,987))*17;
       const d=(x-u)**2+(z-v)**2;
       if(d<64||d>35*35||occupied(u,v))continue;
+      if(p.oakEdge&&!green.has(roads.surface(u,v)))continue;
       attempts++;
       const rng=makeRng(Math.floor(hash2(a,b,317)*4294967296));
       const yaw=rng()*turn,dx=Math.sin(yaw),dz=Math.cos(yaw);
@@ -49,35 +55,40 @@ export function fauna(roads,ground,origin,blocked,root){
     }
     p.cursor=(p.cursor+7)%25;
   }
-  function update(x,z,animals){
+  function update(x,z,animals,campus){
     if(!root)return;
     // Two known home ranges on the campus lawns remain available even
     // before local sightings arrive. The rest still follow regional data.
-    if(!pools.has('campus')&&Math.abs(x)<600&&Math.abs(z)<500){
+    if(campus&&!pools.has('campus')&&Math.abs(x)<600&&Math.abs(z)<500){
       const taxon='Corvus brachyrhynchos',name='American crow',def=wildlifeSpecies('Aves',{name:taxon});
       const rows=[[15.9,14.1,2.1],[-141,-98,.7]].map(([x,z,yaw])=>({
         x,z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),reach:.74,start:now,time:yaw*4,rate:1,scale:def.size,name
       }));
       pools.set('campus',{taxon,name,def,rows,batch:batch(root,name,()=>wildlifeModel(def),rows.length,wildlifeMotion)});
     }
-    for(const group of ['Aves','Insecta','Mammalia']){
-      // The query supplies nearby native sightings in observation order.
-      // Use the most frequently observed taxon for which a model exists.
-      const t=animals.get(group)?.find(t=>wildlifeSpecies(group,t));
+    for(const group of ['Aves','Finch','Insecta','Mammalia']){
+      // Preserve the live native list everywhere else. A second bird costs
+      // one instanced draw on these lawns and none in the wider world.
+      const local=Boolean(campus&&(group==='Aves'||group==='Finch'));
+      const t=local?oakEdge[group==='Aves'?0:1]:animals.get(group)?.find(t=>wildlifeSpecies(group,t));
       let p=pools.get(group);
-      if(p&&p.taxon!==t?.name){
+      if(p&&(p.taxon!==t?.name||p.oakEdge!==local)){
         p.batch.dispose();pools.delete(group);p=null;
       }
       if(!t)continue;
       if(!p){
-        const def=wildlifeSpecies(group,t);
-        p={def,taxon:t.name,name:t.preferred_common_name,cursor:group.length,rows:[],
+        const def=wildlifeSpecies(local?'Aves':group,t);
+        p={def,oakEdge:local,taxon:t.name,name:t.preferred_common_name,cursor:group.length,rows:[],
           batch:batch(root,t.preferred_common_name,()=>wildlifeModel(def),limit,
             def.kind==='squirrel'?undefined:wildlifeMotion)};
         pools.set(group,p);
       }
       const changed=p.generation!==roads.generation;
-      p.rows=p.rows.filter(q=>(q.x-x)**2+(q.z-z)**2<46*46&&(!changed||clear(q.x,q.z)));
+      p.rows=p.rows.filter(q=>{
+        if((q.x-x)**2+(q.z-z)**2>=46*46)return false;
+        if(!changed)return true;
+        return (!p.oakEdge||green.has(roads.surface(q.x,q.z)))&&clear(q.x,q.z);
+      });
       p.generation=roads.generation;
       if(p.rows.length<limit)settle(p,x,z);
     }

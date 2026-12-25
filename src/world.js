@@ -3504,7 +3504,7 @@ export function init(ctx) {
   step('roads', buildRoads);
   step('terrain colours', buildTerrainColors);
   step('terrain meshes', buildTerrainMeshes);
-  step('map canvas', buildMapCanvas);
+  // getMapCanvas paints Dream Land the first time its map is shown.
   step('keep list', buildKeepList);
   step('sky', buildSky);
   step('water', () => stage.makeWater(C.SEA_LEVEL));

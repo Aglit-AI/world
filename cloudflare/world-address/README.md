@@ -1,10 +1,10 @@
 # world.aglit.ai
 
-A small Cloudflare Worker that owns the address `world.aglit.ai`. It passes every request through to the hosted game
+A small Cloudflare Worker that owns the address `world.aglit.ai`. It caches public forecast cells at the edge and passes all gameplay requests through to the hosted game
 and hands the answer back, so players only ever see `world.aglit.ai`. It belongs to this repository and is not part
 of any other service.
 
-- `worker.js`: the whole Worker. No storage, no logging of visitors.
+- `worker.js`: the Worker entry point. Deploy from this tree with the shared forecast module in server/weather.mjs. No visitor logging or persistent storage.
 - `wrangler.toml`: its name and its one route.
 - `GAME_ORIGIN`: a secret of the Worker, the exact https origin of the game. It is not in Git and must never reach a
   visitor: the Worker never redirects to it and removes any answer header that names it.

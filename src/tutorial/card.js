@@ -25,7 +25,6 @@ const CSS = `
 #lesson button{touch-action:manipulation}
 #lesson .ls-cursor{display:none}
 html.game-captured #lesson .ls-cursor{display:block;color:#ffe2a0;margin-top:6px}
-html:not(.tc-on) #lesson button.p::after{content:' · F2';opacity:.8}
 #lesson .ls-b button:hover{border-color:#ffe2a0}
 #lesson .ls-f{display:flex;gap:14px;margin-top:8px}
 #lesson .ls-f button{background:none;border:0;border-radius:0;padding:3px 0;color:rgba(241,233,216,.5);font:500 12px/1 var(--f-body,system-ui,sans-serif);cursor:pointer}

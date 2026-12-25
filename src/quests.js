@@ -737,6 +737,7 @@ export function choose(index) {
   if (!c) return false;
   dlg.lastAdvT = G.time.now;
   finishCurrent(c);
+  if(c.reportPlace)emit('menu:open',{menu:'survey'});
   return true;
 }
 function finishCurrent(choice) {

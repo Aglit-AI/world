@@ -30,7 +30,19 @@
 @keyframes net-pop { from { transform: scale(.4); } to { transform: none; } }
 .net-hud { position: absolute; right: 1em; top: 17em; display: flex; flex-direction: column; align-items: flex-end; gap: .35em; }
 #net .net-pill { display: flex; align-items: center; gap: .45em; padding: .35em .75em; border-radius: 99px; font-size: .88em; box-shadow: 0 0 0 2px var(--ink); } .net-pill .net-dot { width: .7em; height: .7em; box-shadow: none; }
-.net-keys { display: flex; gap: .35em; } #net .net-keys button { padding: .35em .7em; font-size: .82em; border-radius: 99px; box-shadow: 0 0 0 2px var(--ink); }
+.hud-tl .net-keys { display:flex; align-items:center; gap:.22em; width:100%; }
+.hud-tl .net-keys[hidden], html.tc-on .hud-tl .net-keys { display:none; }
+#ui-root .net-keys button {
+  display:flex; flex:auto; align-items:center; justify-content:center; gap:.35em;
+  padding:.34em .25em; min-height:24px; border-radius:.45em;
+  font:700 max(11px,.8em)/1.2 var(--f-body); background:#17213bc9; color:#fffaf0;
+}
+#ui-root .net-keys kbd { background:#ffedc9; color:#222842; border-radius:.3em; padding:0 .32em; font:700 max(10px,.88em)/1.4 system-ui; }
+#ui-root .net-keys button:is(:hover,:focus-visible) { background:#354763; }
+@media (max-width:530px) {
+  .hud-tl .net-keys { width:min(100%, 100vw - 172px); }
+  #ui-root .net-keys button { flex-direction:column; gap:.15em; }
+}
 .net-log { position: absolute; left: 1em; bottom: 6.6em; width: min(23em, 46vw); display: flex; flex-direction: column; gap: .25em; align-items: flex-start; color: var(--paper); text-shadow: var(--outline); }
 .net-log div { max-width: 100%; overflow-wrap: anywhere; transition: opacity .6s; padding: .1em .5em; border-radius: .6em; background: rgba(30, 26, 58, .38); } .net-log .net-line { opacity: .92; } .net-log .old { opacity: 0; }
 .net-log .net-join { border-inline-start: 2px solid #82e5d6; background: rgba(21, 34, 52, .82); padding: .32em .75em; }
@@ -45,7 +57,7 @@
 .net-help { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); text-align: center; color: var(--paper); text-shadow: var(--outline); font: 700 1.1em var(--f-display); pointer-events: auto; } .net-help i { display: block; width: 12em; height: .6em; margin: .4em auto 0; border-radius: 1em; background: rgba(30, 26, 58, .7); box-shadow: 0 0 0 2px var(--paper); overflow: hidden; } .net-help u { display: block; height: 100%; background: var(--gold); transform-origin: left; }
 .net-note { position: absolute; left: 50%; top: 1.2em; transform: translateX(-50%); background: var(--night); color: var(--paper); border-radius: 99px; padding: .5em 1.2em; box-shadow: 0 0 0 2px var(--gold); max-width: calc(100vw - 24px); text-align: center; }
 .net-marks { position: absolute; inset: 0; pointer-events: none; } .net-mk { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; font: 700 .85em var(--f-body); color: var(--paper); text-shadow: var(--outline); white-space: nowrap; } .net-mk .net-dot { width: 1em; height: 1em; } .net-mk.star .net-dot { border-radius: .15em; transform: rotate(45deg); }
-@media (max-width: 760px) { .net-hud { top: 12em; } .net-keys button span { display: none; } }
+@media (max-width: 760px) { .net-hud { top: 12em; } }
 @media (prefers-reduced-motion: reduce) { .net-pic { animation: none; } }
 
 /* Keep chat history above the compose row and keep the keyboard clear on phones. */
@@ -66,3 +78,11 @@ html.tc-on #net .net-talk button { min-height: 44px; min-width: 44px; }
   border-radius:.65em; padding:.4em .8em; text-align:center; pointer-events:none;
 }
 html.tc-on #net.chatting .net-chat-hint { top:auto; bottom:calc(100% + .5em); font-size:12px; }
+
+#net .net-talk [hidden] { display:none; }
+#net .net-preview { display:flex; align-items:center; position:absolute; bottom:calc(100% + .6em); left:0; padding:.3em; background:#19152f; border-radius:.8em; }
+#net .net-preview img { max-width:8em; max-height:6em; border-radius:.5em; }
+#net .net-private b { color:#cdbaff; }
+#net .net-private img { display:none; }
+#net.chatting .net-private img { display:block; max-width:100%; max-height:11em; border-radius:.45em; }
+html.tc-on #net .net-preview { bottom:auto; top:calc(100% + .5em); z-index:1; }

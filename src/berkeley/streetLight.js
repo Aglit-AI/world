@@ -1,5 +1,33 @@
 import * as T from 'three';
 
+// Only infer a footway along paved, ordinary surface streets. Widths 13
+// and 14 are trunk and motorway, including streets with a named subtype.
+export function hasWalk(s){
+  return s[4]>=7&&s[4]<=12&&!s.deck&&!s[7]&&s.road?.drivable&&
+    !s.road.ramp&&s.road.surface!=='unpaved';
+}
+
+// A single shared silhouette with a bronze collar, frosted lantern and cap.
+// All lamps in a block use one instance batch and the existing night factor.
+function lantern(night){
+  const profile=[[.22,0],[.22,.16],[.16,.2],[.115,.61],[.08,.66],[.054,3.76],
+    [.14,3.79],[.2,3.92],[.195,3.93],[.265,4.39],[.32,4.4],[.32,4.45],[.09,4.61],[0,4.69]];
+  const geo=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),10);
+  const colors=[],body=new T.Color('#324150'),glass=new T.Color('#ffe4b2'),brass=new T.Color('#b18c56');
+  for(let i=0;i<geo.attributes.position.count;i++){
+    const j=i%profile.length;
+    colors.push(...(j===8||j===9?glass:j===4||j===7||j===10?brass:body).toArray());
+  }
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  const mat=new T.MeshLambertMaterial({vertexColors:true});
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.lampDusk=night;
+    shader.fragmentShader='uniform float lampDusk;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n totalEmissiveRadiance+=vec3(1.3,.86,.41)*lampDusk*smoothstep(.62,.98,diffuseColor.r);');
+  };
+  return [geo,mat];
+}
+
 // One camera-local light map in metres. Red is occlusion and green is
 // lamplight. Both ground meshes sample the same texture across tile seams.
 export function streetLight(origin){
@@ -17,6 +45,7 @@ export function streetLight(origin){
     brush.fillStyle=wash;brush.fillRect(0,0,64,64);return c;
   }
   const shade=stamp('#b00000'),pool=stamp('#00ed00');
+  let ground,fixture;
   function block(parent,houses,trees,segments){
     const walls=new Path2D(),bridges=new Map(),lights=[];
     for(const b of houses){
@@ -34,6 +63,33 @@ export function streetLight(origin){
       const [a,b,u,v,w]=s;
       if(!bridges.has(w))bridges.set(w,new Path2D());
       const path=bridges.get(w);path.moveTo(a-u/2,b-v/2);path.lineTo(a+u/2,b+v/2);
+    }
+    if(ground&&houses.length){
+      const lamps=[];
+      ctx.save();ctx.resetTransform();
+      for(const s of segments){
+        if(!hasWalk(s)||s.crossing||s.start||s.end!==undefined)continue;
+        const [a,b,u,v,w]=s,len=Math.hypot(u,v);
+        // One anchor per 34 metres along the source line, independent of
+        // tessellation. Alternate sides and leave crossroads unobstructed.
+        const n=Math.floor(s.distance/34),delta=n*34+17-s.distance;
+        if(!len||Math.abs(delta)>len*.5)continue;
+        const edge=(n%2?1:-1)*(w*.5+.65),x=a+(u*delta+v*edge)/len,z=b+(v*delta-u*edge)/len;
+        if(ctx.isPointInPath(walls,x,z,'evenodd')||
+          trees.some(([tx,tz])=>(tx-x)**2+(tz-z)**2<3)||
+          lights.some(([lx,lz,r])=>(lx-x)**2+(lz-z)**2<r*r))continue;
+        const y=ground(x,z);
+        if(!Number.isFinite(y)||Math.abs(y-ground(a,b))>.52)continue;
+        lamps.push([x,y+.03,z]);lights.push([x,z,5.8]);
+        if(lamps.length>=8)break;
+      }
+      ctx.restore();
+      if(lamps.length){
+        fixture??=lantern(night);
+        const mesh=new T.InstancedMesh(...fixture,lamps.length),m=new T.Matrix4();
+        lamps.forEach((p,i)=>mesh.setMatrixAt(i,m.makeTranslation(...p)));
+        mesh.name='Sidewalk lanterns';parent.add(mesh);
+      }
     }
     parent.userData.streetLight={lights,walls,bridges,trees};
   }
@@ -81,5 +137,5 @@ export function streetLight(origin){
         #include <opaque_fragment>
       `);
   }
-  return {block,follow,attach,night};
+  return {block,follow,attach,night,connectSurface(fn){ground=fn}};
 }
