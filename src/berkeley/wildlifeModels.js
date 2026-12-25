@@ -229,7 +229,9 @@ function butterfly([base,border,pattern]){
 export function wildlifeModel(def){
   if(def.kind==='squirrel')return foxSquirrel(def.paint);
   if(def.taxon==='Spinus psaltria'||def.taxon==='Aphelocoma californica')return oakBird(def);
-  if(def.kind==='bird'&&def.taxon.startsWith('Corvus '))return crow(def.paint);
+  // Named campus pets have a paint palette but no species metadata.
+  // Only identified Corvus birds get the crow rig. All others can hop.
+  if(def.kind==='bird'&&typeof def.taxon==='string'&&def.taxon.startsWith('Corvus '))return crow(def.paint);
   if(def.kind==='bird')return songbird(def.paint);
   if(def.kind==='rabbit')return rabbit(def.paint);
   return butterfly(def.paint);
