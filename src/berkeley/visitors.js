@@ -1,4 +1,4 @@
-// Fictional students near public approaches. Offsets are metres east/south
+// Fictional visitors near public approaches. Offsets are metres east/south
 // from each anchor, checked against the same OpenFreeMap tiles as the game.
 // The conversation service imports this plain data without loading Three.
 function guide(id,name,title,east,south,base,height,skin,style,color,top,extras,...line){
@@ -23,6 +23,28 @@ export const visitorGroups=[
       'Hold that pose! I’m practicing hands.',
       'The Rodin figures in Memorial Court have these wonderfully expressive hands. I tried copying one in clay. My roommate uses it to hold bananas.')
   ]},
+  // Stanford Shopping Center, on the west paving laid out in stanfordGarden.
+  // Each lap starts on the west side at the north bend. [straight length,
+  // turning radius, walking speed, initial distance] in metres and seconds.
+  {place:'Garden Walk at Stanford Shopping Center, Palo Alto',lat:37.441913,lon:-122.172294,
+    entrance:'stanford-shopping-apple',people:[
+      {...guide('garden_noelle','Noelle','Window shopper',-3.5,1.7,'F',1.68,'#e5ac80','ponytail','#4b3034','#387769',['satchel'],
+        'Does that roof look like it’s floating?',
+        'The glass fins hold it up. I keep going into Apple for a closer look and coming out with another cable.'),
+        walk:[20.3,.9,1.21,8]},
+      {...guide('garden_ezra','Ezra','Design student',2.05,1.1,'M',1.8,'#935d43','curly','#292131','#af6540',['glasses','backpack'],
+        'Tell me if you see a green notebook.',
+        'I stopped to draw the flower beds by the reflecting pool. Then I went past the Apple store to those lime umbrellas. My notebook made half the trip.'),
+        walk:[19.2,.86,1.36,28]},
+      {...guide('garden_mari','Mari','Garden walker',-11.65,-21.7,'S',1.61,'#f3bf97','bun','#35243c','#b84f66',['glasses'],
+        'One more lap before my coffee gets cold.',
+        'I take the long way around the pool. Come back in a different season and the flower beds here can look completely different.'),
+        walk:[14.5,1.03,.96,3]},
+      {...guide('garden_devi','Devi','Lunch regular',-1.36,26.9,'F',1.72,'#ab6e47','long','#302633','#3d6494',['satchel'],
+        'The table under the green umbrella, they said.',
+        'Turns out there’s more than one. Next time I’m meeting everyone by the reflecting pool. It’s just past the glass storefront.'),
+        walk:[10.1,1.3,1.07,6]}
+    ]},
   // https://alc.ucla.edu/undergraduate/contract-courses/attachment/royce-hall-vertical/
   // https://www.asucla.ucla.edu/ucla/ucla-map
   {place:'Dickson Court by Royce Hall, UCLA',lat:34.072160,lon:-118.442180,people:[

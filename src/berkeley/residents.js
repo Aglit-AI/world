@@ -1,6 +1,6 @@
 // Only the regular market extras take street posts. Their usual
 // animation budget, dialogue, hit reactions and near/far limits still apply.
-import {G,hashStr} from '../core.js';
+import {C,G,hashStr} from '../core.js';
 import {NPCS,DIALOGUES} from '../data.js';
 import {disposeTree} from '../toon.js';
 import {dressStudent} from './studentLooks.js';
@@ -95,7 +95,7 @@ export function residents(frame,roads,ground,origin,blocked,locals){
         visitors=[];
         import('./visitors.js').then(m=>{visitors=m.visitorGroups;generation=-1}).catch(()=>{visitors=null});
       }
-      if(visitors)hosts.follow(visitors,x,z);
+      if(visitors)hosts.follow(visitors,x,z,limit-occupied.size);
     }
     const used=new Set();
     for(const post of occupied.values()){
@@ -148,6 +148,48 @@ export function residents(frame,roads,ground,origin,blocked,locals){
   return {follow,reset};
 }
 
+// Two straight stretches and rounded ends keep the shoppers in mapped
+// pedestrian lanes without path searches, object creation or wall probes.
+function walkLap(id,x,z,[run,radius,speed,start],origin,ground){
+  const leg=run+Math.PI*radius;
+  let travelled=start;
+  const talking=()=>G.dialogue.active&&G.dialogue.npcId===id;
+  return {
+    move(n){
+      if(n.down)return;
+      const paused=talking();
+      if(!paused)travelled+=G.time.dt*speed;
+      const distance=travelled%(2*leg);
+      const back=distance>=leg,side=back?-1:1,d=distance%leg;
+      const angle=Math.max(0,d-run)/radius;
+      const a=x+radius*(1-side*Math.cos(angle));
+      const b=z+run/2+side*(Math.min(d,run)-run/2+radius*Math.sin(angle));
+      n._it.x=n.x=origin.x+a;
+      n._it.z=n.z=origin.z+b;
+      const dx=G.player.pos.x-n.x,dz=G.player.pos.z-n.z;
+      if(dx*dx+dz*dz>76*76&&!paused)return;
+      n._it.y=n.y=origin.y+ground(a,b)+.133;
+      const face=paused?Math.atan2(dx,dz):angle+(back?Math.PI:0);
+      const turn=face-n.yaw;
+      n.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,G.time.dt*14);
+      if(n.humanoid){
+        n.humanoid.root.position.set(n.x,n.y,n.z);
+        n.humanoid.root.rotation.y=n.yaw;
+      }
+    },
+    animate(h,dt){
+      const paused=talking(),pose=paused?'talk':'walk';
+      if(h.anim!==pose)h.setAnim(pose);
+      if(!paused){
+        h.cycleM=1.5*h.k;
+        h.phase=2*Math.PI*((travelled-speed*dt)%h.cycleM)/h.cycleM;
+        h.blendT=1;
+      }
+      h.update(dt,paused?0:speed/C.SPRINT_SPEED);
+    }
+  };
+}
+
 // Each destination owns a small, fixed cast. The normal quest system builds
 // the figures as they enter view and handles their dialogue and speech bubbles.
 function campusHosts(frame,roads,ground,origin,blocked,scratch){
@@ -180,18 +222,20 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     // Keep these posts independent of player position and random market extras.
     // Only step aside for a wall, tree, road or creek at the exact post.
     let x,z;
-    for(const [dx,dz] of [[0,0],[1.7,0],[-1.7,0],[0,1.7],[0,-1.7]]){
+    // Authored walking lanes use the plaza paving, including mapped
+    // pedestrian ways. Never offset a lane toward a bench or storefront.
+    for(const [dx,dz] of p.walk?[[0,0]]:[[0,0],[1.7,0],[-1.7,0],[0,1.7],[0,-1.7]]){
       const a=cx+east+dx,b=cz+south+dz;
-      if(!roads.clearSite(a,b,.48)||blocked(a,b))continue;
+      if((!p.walk&&!roads.clearSite(a,b,.48))||blocked(a,b))continue;
       if(G.sys.climb.solids.resolve(origin.x+a,origin.z+b,.48,origin.y+ground(a,b)+.25,scratch).hit)continue;
       x=a;z=b;break;
     }
     if(x===undefined)return;
     const model={height,skin,hair:{style,color},extras,outfit:{style:'jacket',top}};
-    dressStudent(id,name,'meet',model,index,{base,color});
+    dressStudent(id,name,p.walk?'walk':'meet',model,index,{base,color});
     const yaw=Math.atan2(cx-x,cz-z);
     let waveUntil=0,near=false;
-    const routine={
+    const routine=p.walk?walkLap(id,x,z,p.walk,origin,ground):{
       move(n){
         if(n.down)return;
         const dx=G.player.pos.x-n.x,dz=G.player.pos.z-n.z,d2=dx*dx+dz*dz;
@@ -218,7 +262,7 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     DIALOGUES[id]={lines:line.map(text=>[id,text])};
     cast.set(id,def);
   }
-  function follow(groups,x,z){
+  function follow(groups,x,z,capacity){
     if(school){
       const [cx,cz]=frame.position(school.lat,school.lon);
       if(Math.hypot(cx-x,cz-z)>195)reset();
@@ -228,8 +272,11 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     for(const group of groups){
       const [cx,cz]=frame.position(group.lat,group.lon);
       if(Math.hypot(cx-x,cz-z)>128)continue;
+      if(group.entrance&&!roads.entrances().some(row=>row[3]?.id===group.entrance))continue;
       school=group;
-      group.people.forEach((p,i)=>add(p,i,cx,cz));
+      group.people.forEach((p,i)=>{
+        if(!p.walk||cast.size<capacity)add(p,i,cx,cz);
+      });
       break;
     }
   }

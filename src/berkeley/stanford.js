@@ -288,3 +288,189 @@ function nave(b,top,{box,quad,tri}){
     return top+rise*Math.max(0,1-Math.abs((a-cx)*dx+(c-cz)*dz)/w);
   }};
 }
+
+// Hoover Tower. OpenFreeMap 14/2632/6352 supplies the setbacks, bearing and
+// centre. The outer 87 m polygon is the envelope, not a second 37 m shaft.
+// https://architectplanning.stanford.edu/hoover-tower (285 feet, Quad view)
+// https://www.argcs.com/project/hoover-tower/ (concrete and red clay tile)
+// https://www.hoover.org/press/court-rules-li-rui-collection-remain-hoover-institution-stanford-university
+// Window recesses, fluting and lantern proportions estimated from photos.
+const ivory='#efe2cb',reveal='#ccbaa4',stoneLight='#faedd9',dark='#344152';
+const tilt=.259,cos=Math.cos(tilt),sin=Math.sin(tilt);
+export function hoover(data,frame){
+  const [x,z]=frame.position(37.427617,-122.166987);
+  let cell=data.cells.get(Math.floor(x/128)+','+Math.floor(z/128));
+  const at=(a,d)=>[x+cos*a+sin*d,z+sin*a-cos*d];
+  // Parts can lie on either side of a 128 m cell boundary after a rebase.
+  // Re-home them together, with one ground sample and one streaming lifetime.
+  for(let i=Math.floor((x-12)/128);i<=Math.floor((x+12)/128);i++)
+  for(let j=Math.floor((z-24)/128);j<=Math.floor((z+8)/128);j++){
+    const c=data.cells.get(i+','+j);
+    if(!c)continue;
+    c.houses=c.houses.filter(h=>{
+      const a=(h.x-x)*cos+(h.z-z)*sin,d=(h.x-x)*sin-(h.z-z)*cos;
+      if(Math.abs(a)>5||d< -4||d>21||h.size>1800)return true;
+      cell??=c;
+      return false;
+    });
+  }
+  if(!cell)return;
+  const anchor={x,z};
+  function tier(w,d,north,lift,height,art,name){
+    const rim=[at(-w,north+d),at(w,north+d),at(w,north-d),at(-w,north-d)];
+    const [u,v]=at(0,north);
+    cell.houses.push({x:u,z:v,anchor,rim:[rim],size:4*w*d,height,lift,
+      tiered:true,shape:'flat',unknown:false,colour:ivory,tile:'#c8b8a5',
+      metadata:{'building:material':'concrete'},campusArt:{wall:hooverWall,...art},name});
+  }
+  tier(18.55,18.55,0,0,11);
+  tier(12.45,12.45,0,11,15);
+  tier(4.95,2.28,20.83,0,19,{entryId:'stanford-hoover-north',approach:44,pitch:-.55},'Hoover Tower');
+  tier(6.6,4.62,13.93,11,19);
+  tier(4.22,4,14.15,19,22);
+  tier(9.32,9.32,0,15,65,{roof:hooverCrown,skyline:hooverSky});
+}
+
+// Recessed windows stay in the wall batch when small trim is culled.
+function hooverWall(b,kit){
+  const {x,z,u,v,l,i,base,wall,quad}=kit,c=l/2;
+  const {p,band,arch}=surface(x,z,(u-x)/l,(v-z)/l,kit);
+  const face=(a,y,w,h,d,t)=>quad(p(a-w/2,y,d),p(a-w/2,y+h,d),p(a+w/2,y+h,d),p(a+w/2,y,d),t);
+  band(c,wall-.17,.04,l+.26,.3,.34,stoneLight);
+  if(b.height===65){
+    // Three tall blind arches per side. The wide middle pier steps up at the deck.
+    band(c,wall+.75,0,7.5,1.56,.5,ivory);
+    band(c,wall+1.58,0,7.68,.12,.65,stoneLight);
+    for(const s of [-1,1])face(c+s*.67,wall-2.85,.81,1.74,.05,dark);
+    const spring=wall-5.45;
+    for(const a of [c-5.36,c,c+5.36]){
+      const foot=base+.1;
+      face(a,foot,3.18,spring-foot,.045,'#d5c5b0');
+      for(const s of [-1,1]){
+        face(a+s*1.53,foot,.12,spring-foot,.095,reveal);
+        band(a+s*1.68,(foot+spring)/2,.13,.2,spring-foot,.35,stoneLight);
+      }
+      for(let k=0;k<12;k++){
+        const at=(j,r,d)=>p(a+r*Math.cos(j*Math.PI/12),spring+r*Math.sin(j*Math.PI/12),d);
+        kit.tri(p(a,spring,.045),at(k+1,1.59,.045),at(k,1.59,.045),'#d5c5b0');
+        quad(at(k,1.59,.045),at(k+1,1.59,.045),at(k+1,1.77,.31),at(k,1.77,.31),'#b69e82');
+      }
+      for(const s of [-1,1]){
+        const m=a+s*.83;
+        face(m,spring-2.45,1.08,2.45,.10,dark);
+        for(let k=0;k<6;k++){
+          const at=j=>p(m+.54*Math.cos(j*Math.PI/6),spring+.54*Math.sin(j*Math.PI/6),.10);
+          kit.tri(p(m,spring,.10),at(k+1),at(k),dark);
+        }
+        band(m,spring-1.03,.14,.055,2.65,.05,'#786e62');
+        band(m,spring-2.51,.18,1.28,.14,.39,stoneLight);
+      }
+    }
+    for(let k=0;k<(i%2?5:1);k++)face(c,spring-6.15-k*8.2,.95,1.92,.11,dark);
+    return;
+  }
+  if(b.campusArt.entryId&&!i){
+    b.doors.push({x:(x+u)/2,z:(z+v)/2,primary:true,normal:Math.atan2(v-z,x-u),length:l});
+    arch(c,base-.2,base+7.05,2.83,.64,.15,'#50433c',true);
+    for(const s of [-1,1]){
+      band(c+s*1.03,base+1.85,.23,1.96,3.92,.1,'#604439');
+      band(c+s*.22,base+1.6,.31,.09,.72,.1,gold);
+    }
+    for(let j=-2;j<=2;j++)band(c+j*.87,base+6.04,.24,.065,4.47,.13,'#ae865d');
+    return;
+  }
+  if(b.height!==11)return;
+  for(let j=-4;j<=4;j++){
+    if(!i&&Math.abs(j)<2)continue;
+    const a=c+j*3.87;
+    face(a,base+1.45,1.69,6.57,.06,dark);
+    band(a,base+4.67,.13,.088,6.48,.13,reveal);
+    for(const h of [1.4,4.93,8.05])band(a,base+h,.16,1.93,.16,.35,stoneLight);
+  }
+}
+
+function hooverCrown(b,cap,kit){
+  const {x,z}=b,{quad,tri,box}=kit;
+  const point=(t,r,h)=>[x+r*Math.cos(t),cap+h,z+r*Math.sin(t)];
+  const step=Math.PI/4;
+  // Octagonal carillon, fluted vertical piers and dark grilles.
+  for(let j=0;j<8;j++){
+    const t=tilt+j*step;
+    const [u,,v]=point(t-step/2,8.36,0);
+    const {p,band}=surface(u,v,-Math.sin(t),Math.cos(t),kit);
+    const c=8.36*Math.sin(step/2),r=1.55;
+    const face=(a,y,w,h,d,color)=>quad(p(a-w/2,cap+y,d),p(a-w/2,cap+y+h,d),p(a+w/2,cap+y+h,d),p(a+w/2,cap+y,d),color);
+    face(c,0,2*c,10,0,ivory);
+    face(c,1.02,2*r,4.87,.08,'#262939');
+    for(let k=0;k<10;k++){
+      const at=m=>p(c+r*Math.cos(m*Math.PI/10),cap+5.89+r*Math.sin(m*Math.PI/10),.08);
+      tri(p(c,cap+5.89,.08),at(k+1),at(k),'#262939');
+    }
+    band(c,cap+.86,.11,3.45,.32,.48,stoneLight);
+    band(c,cap+8.32,.22,.55,.57,.42,reveal);
+    band(c,cap+9.87,-.06,2*c+.09,.26,.36,stoneLight);
+    for(const s of [-1,0,1])band(c+s*.79,cap+4.06,.12,.05,5.82,.07,'#655e58');
+    const angle=t-step/2;
+    box(...point(angle,8.19,4.67),1.12,8.41,1.94,-angle,stoneLight);
+    // Cut the flutes across the outer face of the corner, not the arch plane.
+    const flute=(a,h)=>[x+Math.cos(angle)*8.78-Math.sin(angle)*a,cap+h,z+Math.sin(angle)*8.78+Math.cos(angle)*a];
+    for(let k=-2;k<=2;k++){
+      const a=k*.29;
+      quad(flute(a,1.2),flute(a,8.73),flute(a+.075,8.73),flute(a+.075,1.2),reveal);
+    }
+    for(let k=0;k<2;k++){
+      const m=t+(k-1)*step/2;
+      tri([x,cap+10,z],point(m+step/2,k?8.36:7.72,10),point(m,k?7.72:8.36,10),ivory);
+    }
+  }
+  for(let j=0;j<4;j++){
+    const [a,,d]=point(tilt+(2*j+1)*step,11.24,0);
+    box(a,cap+1.59,d,2.25,3.18,2.25,-tilt,ivory);
+    const corner=k=>[a+1.65*Math.cos(tilt+(2*k+1)*step),cap+3.18,d+1.65*Math.sin(tilt+(2*k+1)*step)];
+    for(let k=0;k<4;k++)tri(corner(k),[a,cap+6.44,d],corner(k+1),k%2?stoneLight:'#dcc5a3');
+  }
+  // Latitude bands on a red-tiled dome taper into a slotted stone lantern.
+  const layers=[[7.59,10,ivory],[7.48,10.3,ivory]];
+  for(let j=1;j<=10;j++){
+    const a=j*Math.PI/23;
+    layers.push([7.48*Math.cos(a),10.3+6.53*Math.sin(a),j%2?'#b04a36':'#bd543d']);
+  }
+  layers.push([1.96,16.77,reveal],[1.91,17,stoneLight],[1.57,17.27,ivory],
+    [1.47,20.19,ivory],[1.08,20.99,ivory],[.4,21.56,stoneLight],[.34,21.87,ivory]);
+  for(let i=1;i<layers.length;i++){
+    const [r,h]=layers[i-1],[s,y,t]=layers[i];
+    for(let j=0;j<32;j++){
+      const a=j*step/4,c=a+step/4;
+      const paint=y===20.19&&j%4===0?dark:t;
+      const q=point(a,r,h),u=point(a,s,y),v=point(c,s,y),w=point(c,r,h);
+      tri(q,u,v,paint,y<16.74);tri(q,v,w,paint,y<16.74);
+      if(i===layers.length-1)tri(u,[x,cap+y,z],v,ivory);
+    }
+  }
+  return {x,z,w:8.36,d:8.36,yaw:-tilt,top:cap+21.87,height(a,c){
+    const radius=Math.hypot(a-x,c-z);
+    if(radius<1.64)return cap+21.87;
+    if(radius>7.48)return cap+10;
+    return cap+10.3+6.53*Math.sqrt(1-(radius/7.48)**2);
+  }};
+}
+
+// Seen from the Main Quad, the crown rises well above the tiled arcades.
+// Eight-sided drum, paired dark openings and a low-poly red dome. All
+// vertices go into the ordinary horizon batch, with no per-frame work.
+function hooverSky({x,z},top,triangle){
+  const point=(i,r,h)=>[x+r*Math.cos(tilt+(i-.5)*Math.PI/4),top+h,z+r*Math.sin(tilt+(i-.5)*Math.PI/4)];
+  const rings=[[8.36,0],[8.36,10,ivory],[7.48,10.3,stoneLight],[6.37,13.7,'#ab4933'],
+    [4.1,15.72,'#be523a'],[1.68,16.77,'#ca6042'],[1.48,20.2,ivory],[0,21.87,stoneLight]];
+  for(let i=0;i<8;i++){
+    for(let j=1;j<rings.length;j++){
+      const [r,h]=rings[j-1],[s,y,col]=rings[j];
+      const a=point(i,r,h),b=point(i,s,y),d=point(i+1,r,h);
+      if(s)triangle(a,b,point(i+1,s,y),col);
+      triangle(a,point(i+1,s,y),d,col);
+    }
+    const u=point(i+.28,7.98,1.4),v=point(i+.72,7.98,1.4);
+    const a=point(i+.28,7.98,7.25),b=point(i+.72,7.98,7.25);
+    triangle(u,a,b,dark);triangle(u,b,v,dark);triangle(a,point(i+.5,7.95,8.44),b,dark);
+  }
+}

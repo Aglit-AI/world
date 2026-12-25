@@ -16,6 +16,7 @@ import {landforms} from './landforms.js';
 import {arrivals} from './arrivals.js';
 import {neighborhood} from './neighborhood.js';
 import {atlas,locationKey,savedPosition} from './atlas.js';
+import {authored} from './search.js';
 import {gladeStart} from './projection.js';
 import {horizon} from './skyline.js';
 // A separate region on the existing World scene. Reuse the current character,
@@ -219,10 +220,12 @@ async function build(coordinates){
       const [fx,fz]=frame.position(37.427163,-122.170360);
       const center=frame.position(37.427487,-122.170262);
       const front=Math.hypot(u-center[0],v-center[1])<14?{m:fx,n:fz,name:'Main Quad',pitch:-.18}:roads.facing(u,v),near=!!front;
-      const yaw=near?Math.atan2(front.m-u,front.n-v):G.player.yaw;
+      // Coordinate links at an authored lookout should face its subject.
+      const lookout=authored.find(p=>p.view.pitch!==undefined&&distance([u,v],frame.position(...p.loc))<5);
+      const yaw=lookout?.yaw??(near?Math.atan2(front.m-u,front.n-v):G.player.yaw);
       G.sys.player.teleport(origin.x+u,origin.z+v,yaw);
-      if(near)G.cam.pitch=front.pitch??(front.monumental?-.28:-.1);
-      visits.announce(near?front.name:null,u,v);
+      if(lookout||near)G.cam.pitch=lookout?.view.pitch??front.pitch??(front.monumental?-.28:-.1);
+      visits.announce(lookout?.title??front?.name??null,u,v);
       landing={x:u,z:v,street:false,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+15000};
       return true;
     }
@@ -263,7 +266,7 @@ async function build(coordinates){
     else travel(u,v,entry);
     if(view){
       const glade=frame.home&&Math.hypot(u-gladeStart.x,v-gladeStart.z)<2;
-      G.cam.pitch=glade?gladeStart.pitch:-.18;
+      G.cam.pitch=glade?gladeStart.pitch:(view.pitch??-.18);
       if(glade)G.cam.yaw=G.player.yaw=gladeStart.yaw;
     }
     remember();

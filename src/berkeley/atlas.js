@@ -9,7 +9,7 @@ import {account} from '../account.js';
 // Lead with playable campus entrances. Search, Popular and the camera
 // all use the same authored position, even on a cold offline map.
 const highlights=['UC Berkeley · Memorial Glade','Stanford · Main Quad','UCLA · Royce Hall','USC · Bovard','UC Davis · Water Tower',
-  'New York · Times Square',...popularSights.slice(0,2).map(p=>p[2]),...officePlaces.map(p=>p[2]),
+  'New York · Times Square','Stanford · Hoover Tower','Stanford Shopping Center · Garden Walk',...popularSights.slice(0,2).map(p=>p[2]),...officePlaces.map(p=>p[2]),
   ...popularSights.slice(2,7).map(p=>p[2]),'Tokyo','Paris','San Francisco · Golden Gate Park',
   'London','Sydney Opera House','Rio de Janeiro · Corcovado','Cairo · Pyramids of Giza'];
 const destinations=popularAreas.map(([lat,lon,name,category])=>{

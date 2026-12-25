@@ -622,12 +622,24 @@ export function streets(scene,ground,inside,build,refresh,frame){
         result=await parse(buffer,(i-ox)*span,(j-oz)*span,span,inside,preview,t.controller.signal);
       }finally{release?.()}
       if(t.controller.signal.aborted)return;
+      // Hoover Tower is on the tile east of Main Quad. Resolve its envelope
+      // before baking either skyline so the wide plinth never fills the shaft.
+      if(i===2632&&j===6352){
+        const art=await import('./stanford.js').catch(()=>null);
+        if(t.controller.signal.aborted)return;
+        if(art)art.hoover(result,Object.assign(projection(),{ox,oz,span}));
+      }
       if(preview){
         t.preview=result;t.raw=buffer;maskVersion++;dirty=true;refresh();return;
       }
       // Import artwork only on the relevant full-resolution z14 tile.
       const detail=(i===2635||i===2636)&&(j===6352||j===6353)?import('./googleOffice.js').then(m=>(data,frame,key)=>m.googleOffice(data,frame,key,i===2636&&j===6353)):
         i===2621&&(j===6331||j===6333)?import('./anthropicOffice.js').then(m=>(data,frame)=>m.anthropicOffice(data,frame,j===6333)):
+        i===2631&&j===6351?Promise.all([import('./stanfordShopping.js'),import('./stanfordGarden.js')])
+          .then(([shops,walk])=>(data,frame,key)=>{
+            shops.shoppingCenter(data,frame);
+            walk.gardenWalk(data,frame,key);
+          }):
         i===2631&&j===6352?import('./stanford.js').then(m=>m.stanford):
         i===2651&&j===6288?import('./davis.js').then(m=>m.davis):
         i===2808&&j===6543?import('./losAngeles.js').then(m=>m.bovard):

@@ -18,6 +18,10 @@ function* bake(cells,ground){
     rgb.push(tint.r*shade*255,tint.g*shade*255,tint.b*shade*255);
     return xyz.length/3-1;
   }
+  function triangle(a,b,c,colour){
+    tint.set(colour);
+    faces.push(point(...a),point(...b),point(...c));
+  }
   function house(h){
     if(h.size<10&&h.height<9)return;
     const style=(Math.floor(h.x*3)+Math.floor(h.z*7))&3,look=palette(h,style);
@@ -47,6 +51,8 @@ function* bake(cells,ground){
         faces.push(a,a+1,b+1,a,b+1,b);
       }
     }
+    // A landmark can supply its own distant roof in the same block draw.
+    h.campusArt?.skyline?.(h,top,triangle);
   }
   function ribbon(s,rail){
     const [x,z,dx,dz,w]=s,l=Math.hypot(dx,dz);
