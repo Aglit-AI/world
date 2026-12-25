@@ -6,11 +6,14 @@ const routes=[
   ['OpenAI · San Francisco','1515 Third Street',37.768722,-122.389464,37.7691,-122.389,'openai mission bay san francisco'],
   ['Zea & Elliot · Berkeley','Durant & Telegraph',37.867874,-122.258594,37.867835,-122.258592,'bagel street cafe asian ghetto durant food court southside'],
   ['Stanford University · Main Quad','Memorial Church',37.42749,-122.17025,37.427163,-122.17036,'stanford main quadrangle memorial church'],
+  ['Stanford · Hoover Tower','Hoover Tower',37.428395,-122.166726,37.427617,-122.166987,'stanford university hoover institution carillon observation deck',-.448],
+  ['Stanford Shopping Center · Garden Walk','Stanford Shopping Center',37.4416615,-122.1722715,37.4420747,-122.1723394,'stanford shopping mall palo alto garden walk outdoor plaza fountain',-.085],
+  ['Apple · Stanford Shopping Center','Apple Stanford Shopping Center',37.441779,-122.172285,37.4417757,-122.1723917,'apple store palo alto stanford shopping mall showroom',-.115],
   ['UCLA · Royce Hall','Royce Hall',34.072160,-118.442180,34.072483,-118.442182,'university of california los angeles dickson court'],
   ['USC · Bovard','Bovard',34.020735,-118.285000,34.020895,-118.285361,'university of southern california hahn plaza'],
   ['UC Davis · Water Tower','UC Davis Water Tower',38.534844,-121.751103,38.5350885,-121.750919,'university of california davis arboretum'],
   ['UC Berkeley · Memorial Glade','Memorial Glade',37.873015,-122.259835,37.872060,-122.257832,'university of california berkeley doe library campanile']
-].map(([name,title,a,b,c,d,tags])=>({name,title,loc:[a,b],resume:true,view:true,
+].map(([name,title,a,b,c,d,tags,pitch])=>({name,title,loc:[a,b],resume:true,view:pitch==null?true:{pitch},
   yaw:Math.atan2((d-b)*Math.cos(a*Math.PI/180),a-c),key:fold(name+' '+tags)}));
 export {routes as authored};
 export const officePlaces=routes.slice(0,3).map(({loc,name})=>[...loc,name,'Offices']);

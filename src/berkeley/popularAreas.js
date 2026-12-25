@@ -14,6 +14,8 @@ export const popularAreas=[
   ...popularSights,
   [37.873015,-122.259835,"UC Berkeley · Memorial Glade"],
   [37.42749,-122.17025,"Stanford · Main Quad"],
+  [37.428395,-122.166726,"Stanford · Hoover Tower"],
+  [37.4416615,-122.1722715,"Stanford Shopping Center · Garden Walk","Gardens"],
   [40.758,-73.9855,"New York · Times Square"],
   [40.7128,-74.006,"New York · City Hall"],
   [40.7812,-73.9665,"New York · Central Park"],

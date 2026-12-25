@@ -846,7 +846,7 @@ function block(parent,houses,segments,trees,sites,rails,key,cell){
    if(site.kind==='monument'){
      if(site.draw){
        const store=offset?(parent.userData.climb??=createStore()):null;
-       site.draw(site,ground,{box,quad,tri},store,offset);
+       site.draw(site,ground,{box,quad,tri,put:roofs.put},store,offset);
        continue;
      }
      const surfaces=monument(site.type,site.x,site.z,ground,{box,quad,tri});
