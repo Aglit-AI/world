@@ -139,16 +139,17 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       </div>
       <div class="atlas-status" role="status"></div>
       <div class="atlas-list scroll"></div>
-      <details class="atlas-coverage"><summary>Map coverage · 180 m around you</summary><div></div></details>
+      ${readCoverage&&!preview?'<details class="atlas-coverage"><summary>Map coverage · 180 m around you</summary><div></div></details>':''}
       <small><a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">© Overture Maps Foundation</a> · MLIT PLATEAU (modified) · Photon · <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0) · OpenFreeMap · OpenMapTiles · USGS 3DEP / The National Map · IGN France BD ORTHO · GSI Japan seamless aerial imagery (modified) · Mapzen · Weather adapted from <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) · NWS · GTFS via MobilityData</small>
     </div>
   </section>`;
   const $=s=>body.querySelector(s),view=$('.map-view'),tiles=$('.atlas-tiles'),pins=$('.atlas-pins'),status=$('.atlas-status'),list=$('.atlas-list'),input=$('input');
+  const coverage=$('.atlas-coverage');
+  const stopCoverage=coverage&&coveragePanel(coverage,readCoverage);
   if(preview){
-    $('.atlas-coverage').remove();
     $('.map-side>small').textContent='Address search by Photon';
     $('.atlas-nav button:last-child').setAttribute('aria-label','Center on starting point');
-  }else coveragePanel($('.atlas-coverage'),readCoverage);
+  }
   const me=project(...frame.coords(px,pz)),images=new Map();
   const drawDetail=detailLayer($('.atlas-detail'));
   // A street can have dozens of labelled segments, and a campus site may
@@ -426,7 +427,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     }catch{if(nearby.length&&request===current)results(nearby,'World destinations');else if(request===current&&input.value.trim()===q)status.textContent='Address search unavailable. Tap the map to drop a pin.'}
     finally{clearTimeout(timer)}
   };
-  const observer=new ResizeObserver(()=>{if(view.isConnected)draw();else {observer.disconnect();request?.abort()}});
+  const observer=new ResizeObserver(()=>{if(view.isConnected)draw();else {observer.disconnect();request?.abort();stopCoverage?.()}});
   observer.observe(view);local();
-  return ()=>{observer.disconnect();cancelSearch()};
+  return ()=>{observer.disconnect();cancelSearch();stopCoverage?.()};
 }

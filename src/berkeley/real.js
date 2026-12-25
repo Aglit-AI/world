@@ -1,4 +1,4 @@
-import {recordCost} from '../quality/index.js';
+import {developerMap,recordCost} from '../quality/index.js';
 import {detailHistory} from './coverage.js';
 import {asset,preload} from './surveyAssets.js';
 export {preload};
@@ -152,7 +152,7 @@ async function build(coordinates){
   const falcons=towerPeregrines(district.city,tower,origin);
   const parkLife=parks(root,frame,roads,ground,origin,blocked);
   const residentsHere=residents(frame,roads,ground,origin,blocked,locals);
-  const history=detailHistory();
+  let history;
   function sample(brief=false){
     const [x,z]=toLocal(),[lat,lon]=frame.coords(x,z);
     const report=roads.coverage(x,z,frame.home?list:[],brief);
@@ -161,6 +161,7 @@ async function build(coordinates){
   }
   function readCoverage(){
     const {report,lat,lon}=sample();
+    history??=detailHistory();
     history.open(saveKey);
     history.save(report,lat,lon);
     return {...report,history:history.rows()};
@@ -173,8 +174,10 @@ async function build(coordinates){
     const [x,y]=toLocal(),[lat,lon]=frame.coords(x,y);
     if(!Number.isFinite(lat+lon+player.yaw)||Math.abs(lat)>85||Math.abs(lon)>180)return;
     // Reuse the existing location clock. Skip flight, streaming and menus.
-    if(G.mode==='play'&&player.grounded&&!roads.pending&&!document.hidden)
-      history.schedule(saveKey,()=>G.sys.real===api&&G.mode==='play'&&G.player.grounded&&!document.hidden?sample(true):null);
+    if(developerMap&&G.mode==='play'&&player.grounded&&!roads.pending&&!document.hidden){
+      history??=detailHistory();
+      history.schedule(saveKey,()=>developerMap&&G.sys.real===api&&G.mode==='play'&&G.player.grounded&&!document.hidden?sample(true):null);
+    }
     const name=visits.nearbyName(x,y)||'';
     const key=[lat.toFixed(6),lon.toFixed(6),player.yaw.toFixed(2),name].join(',');
     const pos={x,y,lat,lon,name,yaw:player.yaw,at:Date.now()};
@@ -523,7 +526,7 @@ async function build(coordinates){
     if(frame.home)for(const b of list)door(b.name,b.entry);
     for(const [name,,,d] of roads.entrances())door(name,d);
     names.push(...parkLife.names());
-    return atlas(body,close,frame,toLocal(),names,go,readCoverage,null,previous);
+    return atlas(body,close,frame,toLocal(),names,go,developerMap?readCoverage:null,null,previous);
   }
   // Only on explicit @Lucas requests. Reuse the streamed map without
   // sharing other players, a search history or precise coordinates with AI.

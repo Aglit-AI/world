@@ -56,6 +56,8 @@ function apply(step, why) {
 // A median misses repeated hitches. Use the existing foreground frame
 // window to pace optional builders, without reducing texture or model detail.
 let pressureUntil = 0, lastWindow = null;
+// This fragment opts into local diagnostics only. It grants no privileges.
+export let developerMap = globalThis.location?.hash === '#dev';
 const peaks = Object.create(null);
 function clearWindow() {
   gaps.length = span = 0;
@@ -63,7 +65,7 @@ function clearWindow() {
 }
 // Only coarse subsystem timings. No events, traces or network uploads.
 export function recordCost(section, started) {
-  if (!G.sys.real || G.mode !== 'play') return;
+  if (!developerMap || !G.sys.real || G.mode !== 'play') return;
   const elapsed = now() - started;
   if (elapsed > (peaks[section] || 0)) peaks[section] = elapsed;
 }
@@ -75,11 +77,13 @@ function judge() {
   const p95 = sorted[Math.ceil(sorted.length * .95) - 1];
   const stalls = sorted.filter(t => t >= 80).length;
   const at = now();
-  const peakMs = {};
-  for (const k in peaks) peakMs[k] = Math.round(peaks[k] * 10) / 10;
-  lastWindow = { at, real: !!G.sys.real, frames: sorted.length, medianMs: Math.round(mid), p95Ms: Math.round(p95), stalls,
-    weather: G.env.weather, rainEffects: G.settings.rainEffects, step: Q.step, peakMs,
-    geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, draws: stage.look.stats.calls };
+  if (developerMap) {
+    const peakMs = {};
+    for (const k in peaks) peakMs[k] = Math.round(peaks[k] * 10) / 10;
+    lastWindow = { at, real: !!G.sys.real, frames: sorted.length, medianMs: Math.round(mid), p95Ms: Math.round(p95), stalls,
+      weather: G.env.weather, rainEffects: G.settings.rainEffects, step: Q.step, peakMs,
+      geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, draws: stage.look.stats.calls };
+  }
   clearWindow();
   if (mid > 39 || p95 > 55 || stalls >= 2) pressureUntil = at + 3500;
   if (Q.held || at < Q.quietTo) return;
@@ -151,6 +155,10 @@ export function attach(s) {
   if (from) apply(from, 'last time');
   on('mode:changed', ({mode, prev}) => { if (mode === 'title' || prev === 'title') tune(); redraw(); Q.quietTo = Math.max(Q.quietTo, now() + SETTLE); clearWindow(); });
   const resetSample = () => { clearWindow(); lastWindow = null; redraw(); };
+  window.addEventListener('hashchange', () => {
+    developerMap = location.hash === '#dev';
+    resetSample();
+  });
   on('player:teleport', resetSample);
   on('settings:changed', e => { if (e?.key === 'rainEffects') resetSample(); });
   document.addEventListener('visibilitychange', resetSample);

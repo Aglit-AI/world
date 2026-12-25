@@ -284,6 +284,7 @@ export function coveragePanel(el,read){
   let timer;
   function render(){
     if(!el.isConnected||!el.open)return;
+    if(location.hash!=='#dev'){stop();return}
     const {rows,supports,loading,limited,added,named,history,pacing}=read();
     const body=el.querySelector('div');body.replaceChildren();
     if(pacing){
@@ -339,6 +340,7 @@ export function coveragePanel(el,read){
         button.type='button';button.className='btn';
         button.textContent='Download detail report';
         button.onclick=()=>{
+          if(location.hash!=='#dev')return;
           const areas=read().history.map(({name,total,custom,source,inferred,defaults,estimatedWalls,estimatedRoofs,limited,revision,pacing})=>
             ({name,total,custom,source,inferred,defaults,estimatedWalls,estimatedRoofs,limited,revision,worstFrameWindow:pacing}));
           const url=URL.createObjectURL(new Blob([JSON.stringify({radiusMetres:180,areas},null,2)],{type:'application/json'}));
@@ -351,5 +353,13 @@ export function coveragePanel(el,read){
     }
     timer=setTimeout(render,loading?900:3500);
   }
+  function stop(){
+    clearTimeout(timer);
+    el.ontoggle=null;
+    window.removeEventListener('hashchange',stop);
+    el.remove();
+  }
   el.ontoggle=()=>{clearTimeout(timer);render()};
+  window.addEventListener('hashchange',stop);
+  return stop;
 }
