@@ -138,7 +138,7 @@ export async function roofBuilder(fetchAsset,inside,offset){
     }
     parts.set(name,pieces);
   }
-  const batches=new Map(),obj=new T.Object3D();
+  const batches=new Map(),obj=new T.Object3D(),missing=new Set();
   // Share each block's lifetime with its trunks. A distance-driven change
   // of leaf or bark mesh never removes a surface from under the player.
   const trunks=[];
@@ -148,8 +148,15 @@ export async function roofBuilder(fetchAsset,inside,offset){
       -Infinity,offset.y+y+height,'wall',{tree,base:y+offset.y}));
   }
   function put(name,x,y,z,yaw,w,h,d,tint,species){
-    if(offset&&barkRadius[name])trunk(x,y,z,barkRadius[name]*Math.sqrt(w*d),parts.get(name).stemHeight*h,species||(name.startsWith('pine')?'Pine':'Broadleaf tree'));
     if(name==='coffeeCounter'&&!parts.has(name))parts.set(name,[coffeePart()]);
+    const pieces=parts.get(name);
+    if(!pieces?.length){
+      if(location.hash==='#dev'&&missing.size<12&&!missing.has(name)){
+        missing.add(name);console.warn('[scenery] Missing kit part',name);
+      }
+      return;
+    }
+    if(offset&&barkRadius[name])trunk(x,y,z,barkRadius[name]*Math.sqrt(w*d),pieces.stemHeight*h,species||(name.startsWith('pine')?'Pine':'Broadleaf tree'));
     obj.position.set(x,y,z);obj.rotation.y=yaw;obj.scale.set(w,h,d);obj.updateMatrix();
     if(!batches.has(name))batches.set(name,[]);
     batches.get(name).push([obj.matrix.clone(),tint]);
@@ -202,14 +209,19 @@ export async function roofBuilder(fetchAsset,inside,offset){
       }
     }
   }
+  function discard(){batches.clear();trunks.length=0}
   function flush(parent){
+    // The builder is shared across tiles. Never carry a failed batch into the next one.
+    try{draw(parent)}finally{discard()}
+  }
+  function draw(parent){
     if(trunks.length){
       const store=parent.userData.climb??=createStore();
       for(const solid of trunks)store.add(solid);
-      trunks.length=0;
     }
     for(const [name,rows] of batches){
       const pieces=parts.get(name);
+      if(!pieces?.length)continue;
       if(offset&&name==='bench'){
         const store=parent.userData.climb??=createStore();
         for(const [matrix] of rows){
@@ -243,7 +255,6 @@ export async function roofBuilder(fetchAsset,inside,offset){
       mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh);
     }
     }
-    batches.clear();
   }
-  return {fit,flush,put,trunk,follow};
+  return {fit,flush,put,trunk,follow,discard};
 }

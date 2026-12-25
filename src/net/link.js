@@ -5,6 +5,7 @@
 import { guestProof } from './guest.js';
 import { PROTOCOL, NET, decodeSnapshot } from './protocol.js';
 import { createPace } from './play.js';
+import { exception } from '../analytics/stability.js';
 
 const KEY = 'aglit-world.seat', RETRY = [200, 600, 1200, 2500, 4000, 6000];
 const BEAT = 2000, DEAD = 9000;             // ms between pings; a seated player hears something every second, so this much silence is a dead line
@@ -35,6 +36,7 @@ export function createLink(on) {
   const link = {
     status: 'off',            // off | connecting | on | lost
     room: '', you: -1, lock: false,
+    get globe() { return !!seat?.globe; },
     get rtt() { return rtt; },
     get buffered() { return ws ? ws.bufferedAmount : 0; },
     /** Room clock, in ms, as the snapshots count it. */
@@ -113,7 +115,7 @@ export function createLink(on) {
       fallback = setTimeout(greet, 1800);
     };
     w.onerror = () => {};
-    w.onclose = (e) => { if (ws === w) { ws = null; ended(e.code); } };
+    w.onclose = (e) => { if (ws === w) { ws = null; ended(e.code, e.reason); } };
     w.onmessage = (e) => {
       if (ws !== w) return;
       received++; heardAt = performance.now();
@@ -127,10 +129,22 @@ export function createLink(on) {
         if (hello.t !== 'back') paid = 0;
         seat = { room: m.room, seat: m.seat, globe: !!m.globe, channel: m.channel }; writeSeat({ ...seat, paid });
         hello = { t: 'back', room: m.room, seat: m.seat, globe: !!m.globe };
-        link.room = m.room; link.you = m.you; link.lock = !!m.lock; link.shut = !!m.shut; tries = 0; lostAt = 0;
+        link.room = m.room; link.you = m.you; link.lock = !!m.lock; link.shut = !!m.shut;
         haveOffset = exact = false; trips = []; pace.reset(); clock(m.now, 0);
-        set('on'); on.welcome(m);
+        try {
+          set('on');
+          if (ws !== w || link.status !== 'on') return;
+          on.welcome(m);
+        } catch (error) {
+          // The join deadline is gone and no heartbeat is running yet. Give
+          // back control locally and retry this seat with the existing backoff.
+          exception(error, 'welcome');
+          console.error('[net] Could not finish joining the room', error);
+          if (ws === w) { shut(3002); ended(1006); }
+          return;
+        }
         if (ws !== w || link.status !== 'on') return; // switched worlds while processing welcome
+        tries = 0; lostAt = 0;
         beats = 0; beatAt = performance.now(); beat();
       } else if (m.t === 'pong') pong(m);
       else if (m.t === 'door') {
@@ -170,11 +184,13 @@ export function createLink(on) {
       : m.code === 'room' ? 'The room has closed. You are back in your own world.' : m.m || 'The server said no.', m.code, room);
   }
   function over(text, code) { writeSeat(null); shut(); hello = seat = null; set('off'); on.closed(text, code); }
-  function ended(code) {
+  function ended(code, reason) {
     // shut() has already detached previous sockets. A refusal on an old
     // connection must never suppress close handling on a new one.
     clearTimers();
-    if (code === 1000) { over('You left the room.', 'left'); return; }
+    // leave() detaches its own socket. Only the server's explicit farewell
+    // means leave here. A proxy can close normally while the seat is still ours.
+    if (code === 1000 && reason === 'Goodbye') { over('You left the room.', 'left'); return; }
     if (code === 4001) { over('This seat was opened in another window.', 'other'); return; }
     if (code === 4002) { over('You were sent out of this room. You are back in your own world.', 'removed'); return; }
     if (code === 4003) { over('The room closed your connection. You are back in your own world.', 'removed'); return; }

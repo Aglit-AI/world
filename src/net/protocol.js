@@ -163,7 +163,9 @@ const BAD_CHARS = /[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zl}\p{Zp}\u115f\u1160\u3164\uffa0
 /** Plain, single-line, length-limited text (counted in characters, at most two combining marks in a row). '' when nothing is left. */
 export function cleanText(v, max) {
   if (typeof v !== 'string') return '';
-  const s = v.slice(0, max * 8).toWellFormed().normalize('NFC').replace(BAD_CHARS, ' ').replace(/(\p{M}{2})\p{M}+/gu, '$1').replace(/\s+/gu, ' ').trim();
+  // The Unicode flag keeps valid pairs intact. Replace only lone surrogates
+  // (including a clipped pair) even on WebViews without toWellFormed().
+  const s = v.slice(0, max * 8).replace(/\p{Cs}/gu, '\uFFFD').normalize('NFC').replace(BAD_CHARS, ' ').replace(/(\p{M}{2})\p{M}+/gu, '$1').replace(/\s+/gu, ' ').trim();
   return Array.from(s).slice(0, max).join('').trim();
 }
 /** What someone typed as a room code -> the canonical code, or ''. */

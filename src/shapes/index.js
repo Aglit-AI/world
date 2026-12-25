@@ -118,13 +118,14 @@ function me(dt) {
 function drop(slot) { const c = pals.get(slot); if (!c) return; c.a.dispose(); c.f.tall = 0; pals.delete(slot); }
 function others(dt) {
   const net = G.sys.net, live = !!(net && net.live && net.heroes); if (!live) { for (const s of [...pals.keys()]) drop(s); return; }
-  for (const [slot, c] of pals) if (net.heroes.get(slot) !== c.f || !c.f.shape || c.f.dist > FAR + 30) drop(slot);
+  for (const [slot, c] of pals) if (net.heroes.get(slot) !== c.f || !c.f.shape || c.f.cold || c.f.dist > FAR + 30) drop(slot);
   odd++;
   for (const f of net.heroes.all()) {
     if (!f.shape) continue; let c = pals.get(f.slot);
+    if (!c && (!f.visible || f.dist > FAR)) continue;
     if (!c || c.src !== f.shape) {
       const s = cleanShape(f.shape); if (!s) { f.shape = null; continue; }
-      if (c && c.a.choice.s === s.s) c.a.setLook(s.k); else { if (f.dist > FAR && !c) continue; drop(f.slot); pals.set(f.slot, c = { f, a: makeAvatar(s, scene), src: null, act: null, acc: 0 }); }
+      if (c && c.a.choice.s === s.s) c.a.setLook(s.k); else { drop(f.slot); pals.set(f.slot, c = { f, a: makeAvatar(s, scene), src: null, act: null, acc: 0 }); }
       c.src = f.shape;
     }
     const a = c.a, st = a.st, riding = !!(f.rd && f.rd.r === 1), h = f.shown;
