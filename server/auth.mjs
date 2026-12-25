@@ -18,7 +18,9 @@ const MINUTE = 60000, HOUR = 60 * MINUTE;
 const LIMITS = { body: 512, reply: 8192, wait: 8000, signInMs: 10 * MINUTE, perVisitor: 5, signIns: 4096, perAccount: 10, visitors: 20000, asks: 2048, barred: 20000, logs: 60, wakers: 4, wakeGap: 50, patience: 2500 };
 const token = () => randomBytes(32).toString('base64url');
 const hash = value => createHash('sha256').update(value).digest('hex');
-const CHECK = /^[\x21-\x7e]{16,4096}$/;
+// Only a sealed game grant may be accepted or persisted, including on
+// restart. Console sessions and provider JWTs have a different wire format.
+const CHECK = /^[A-Za-z0-9_-]{60,1400}$/;
 
 // ---- a check at rest: AES-256-GCM, a fresh nonce for every write, bound to its session, player, end and server ------------------
 // The key comes from the cookie's 32 random bytes with its own label. The database knows only the SHA-256 of the cookie's text, which leads to neither.
@@ -93,7 +95,7 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, localI
   const dev = login === undefined, base = dev ? DEV_LOGIN : login, host = new URL(origin).host;
   if (dev) { life = 5 * MINUTE; open = false; }
   const cookie = dev ? '__Host-aglitica-dev-login' : '__Host-aglitica-login';
-  const goodCode = dev ? /^[\w-]{43}$/ : /^[A-Za-z0-9_-]{60,1400}$/;
+  const goodCode = dev ? /^[\w-]{43}$/ : CHECK;
   // signIns: unfinished ones, by the hash of their state. sessions: signed in, by the hash of their cookie. Separate, so that
   // no number of unfinished sign-ins can push out somebody who is playing.
   const registrations = new Map();

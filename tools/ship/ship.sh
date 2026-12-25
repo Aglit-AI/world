@@ -20,6 +20,7 @@ settings=${AGLITICA_SHIP_ENV:-$root/.aglit/ship.env}
 # A clean Check checkout needs only a trusted source. Other steps require the private file.
 REPO= HOST= INCOMING= ORIGIN= LOGIN= FRAMES= PUBLIC=1 WORK="$HOME/.aglit-ai/aglitica-ship" SMOKE_PORT=8797 REMOTE_SMOKE_PORT=8798 REMOTE_NODE=node
 PREPARE= BACKUP= ACTIVATE= ROLLBACK= HEALTH= KEEP=3
+CDN_ENV=${AGLITICA_CDN_ENV:-} CDN_AUTH_HELPER=${AGLITICA_CDN_AUTH_HELPER:-} WRANGLER_BIN=${WRANGLER_BIN:-}
 check_port=
 if [ "$step" = check ] && [ -z "${AGLITICA_SHIP_ENV:-}" ] && [ ! -e "$settings" ] && [ ! -L "$settings" ]; then
   REPO=$(git remote get-url origin)
@@ -36,11 +37,11 @@ else
 fi
 while IFS= read -r line || [ -n "$line" ]; do
   [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
-  [[ $line =~ ^([A-Z_]+)=(.*)$ ]] || { echo "Not a setting line in $settings: ${line%%=*}"; exit 1; }
+  [[ $line =~ ^([A-Z_]+)=(.*)$ ]] || { echo "Malformed private setting."; exit 1; }
   k=${BASH_REMATCH[1]} v=${BASH_REMATCH[2]}
   [[ $v =~ ^\"(.*)\"$ || $v =~ ^\'(.*)\'$ ]] && v=${BASH_REMATCH[1]}
   case $k in
-    REPO|HOST|INCOMING|ORIGIN|LOGIN|FRAMES|PUBLIC|WORK|SMOKE_PORT|REMOTE_SMOKE_PORT|REMOTE_NODE|PREPARE|BACKUP|ACTIVATE|ROLLBACK|HEALTH|KEEP) printf -v "$k" '%s' "$v" ;;
+    REPO|HOST|INCOMING|ORIGIN|LOGIN|FRAMES|PUBLIC|WORK|SMOKE_PORT|REMOTE_SMOKE_PORT|REMOTE_NODE|PREPARE|BACKUP|ACTIVATE|ROLLBACK|HEALTH|KEEP|CDN_ENV|CDN_AUTH_HELPER|WRANGLER_BIN) printf -v "$k" '%s' "$v" ;;
     *) echo "Unknown setting $k in $settings"; exit 1 ;;
   esac
 done < "$settings"
@@ -121,6 +122,80 @@ extract_source() {
   trap 'cd "$root"; rm -rf -- "$scratch"' EXIT
   mkdir "$scratch/src"
   git archive "$commit" | tar -x -C "$scratch/src"
+  if [ -n "$(find "$scratch/src" -type f \( -name '*.env' -o -name '*.env.*' -o -name '.dev.vars*' \) ! -path "$scratch/src/tools/ship/ship.env.example" -print -quit)" ]; then
+    fail "Private configuration in source archive. Refusing release."
+  fi
+}
+
+# CDN input comes from the same hash-checked tar used by the game candidate.
+# Credentials exist only in the uploader subprocess, never in the packer.
+cdn_command() (
+  set +x
+  local conf='' key value
+  if [ "$1" = verify ]; then
+    (cd "$scratch/src" && WORLD_SERVER_VERSION="$version" node tools/ship/publish-cdn.mjs verify "$scratch/cdn" "$prefix")
+    return
+  fi
+  conf=$CDN_ENV
+  [ -z "$conf" ] || [ -z "$CDN_AUTH_HELPER" ] || fail "Choose one credential source."
+  if [ -n "$conf" ]; then
+    [[ -f $conf && ! -L $conf ]] || fail "Missing private CDN settings."
+    while IFS= read -r line || [ -n "$line" ]; do
+      [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
+      [[ $line =~ ^(CLOUDFLARE_ACCOUNT_ID|CLOUDFLARE_API_TOKEN)=(.*)$ ]] || continue
+      key=${BASH_REMATCH[1]} value=${BASH_REMATCH[2]}
+      [[ $value =~ ^\"(.*)\"$ || $value =~ ^\'(.*)\'$ ]] && value=${BASH_REMATCH[1]}
+      [[ $value =~ ^[a-zA-Z0-9_-]+$ ]] || fail "Invalid CDN credential format."
+      export "$key=$value"
+    done < "$conf"
+  fi
+  if [ -n "$WRANGLER_BIN" ]; then export WRANGLER_BIN; else unset WRANGLER_BIN; fi
+  cd "$scratch/src"
+  if [ -n "$CDN_AUTH_HELPER" ]; then
+    [[ $CDN_AUTH_HELPER = /* && -f $CDN_AUTH_HELPER ]] || fail "Missing deployment credential helper."
+    node "$CDN_AUTH_HELPER" -- node tools/ship/publish-cdn.mjs "$1" "$scratch/cdn" "$prefix"
+  else
+    node tools/ship/publish-cdn.mjs "$1" "$scratch/cdn" "$prefix"
+  fi
+)
+unpack_checked() {
+  local dir="$WORK/$1" hash sha release
+  [[ $1 =~ ^[a-f0-9]{40}$ ]] || fail "Invalid client revision."
+  read -r sha release hash < "$dir/package"
+  [[ "$sha" = "$1" && "$release" = "${1:0:12}" && "$hash" = "$(shasum -a 256 "$dir/package.tar" | cut -d' ' -f1)" ]] || fail "Client package changed."
+  mkdir "$2"
+  tar -xf "$dir/package.tar" -C "$2"
+}
+prepare_cdn() {
+  [ "$PUBLIC" = 1 ] || return 0
+  extract_source
+  unpack_checked "$commit" "$scratch/client"
+  local packages=("$scratch/client/out")
+  prev=
+  if [ -s "$WORK/cdn-live" ]; then
+    read -r prev _ < "$WORK/cdn-live"
+    if [ "$prev" = "$commit" ]; then read -r _ prev < "$WORK/cdn-live"; fi
+    if [ -n "$prev" ]; then
+      unpack_checked "$prev" "$scratch/previous"
+      packages+=("$scratch/previous/out")
+    fi
+  fi
+  node "$scratch/src/tools/pack-cdn.mjs" "$scratch/cdn" "${packages[@]}"
+  prefix=$(node -p "require(process.argv[1]).clientPrefix" "$scratch/client/out/server/hosted.json")
+  [[ $prefix =~ ^/r/[0-9a-f]{24}$ ]] || fail "Bad client fingerprint."
+  cdn_command preflight
+}
+publish_cdn() {
+  [ "$PUBLIC" = 1 ] || return 0
+  printf '%s\n' "$commit" > "$WORK/cdn-pending"
+  if [ ! -s "$work/cdn" ] || ! grep -Fxq "$commit $prefix" "$work/cdn" || ! cdn_command verify; then
+    cdn_command publish
+    cdn_command verify
+  fi
+  printf '%s %s\n' "$commit" "$prefix" > "$work/cdn"
+  printf '%s %s\n' "$commit" "$prev" > "$scratch/live"
+  mv "$scratch/live" "$WORK/cdn-live"
+  rm -f "$WORK/cdn-pending"
 }
 
 case $step in
@@ -171,6 +246,9 @@ package)
   node "$root/tools/pack-release.mjs" "$scratch/out" --from "$scratch/src" --origin "$ORIGIN" ${frames[@]+"${frames[@]}"} --forwarded --environment production ${public[@]+"${public[@]}"} ${login[@]+"${login[@]}"} --version "$version"
   if grep -rlE "child_process|worker_threads|node:vm|node:cluster|[^.a-zA-Z]eval\(|new Function" "$scratch/out/server"; then fail "These packed server files could start code. Not packaged."; fi
   node "$root/tools/ship/smoke.mjs" "$scratch/out" "$SMOKE_PORT"
+  if [ "$PUBLIC" = 1 ]; then
+    node "$scratch/src/tools/pack-cdn.mjs" "$scratch/cdn" "$scratch/out"
+  fi
   ( cd "$scratch" && COPYFILE_DISABLE=1 tar -cf package.tar out )
   mv "$scratch/package.tar" "$work/package.tar"
   sum=$(shasum -a 256 "$work/package.tar" | cut -d' ' -f1)
@@ -207,7 +285,10 @@ public)
   grep -q ' prepared ' "$work/candidate" || fail "$version was only rehearsed; make it a real candidate first."
   remote_dir
   current_main
+  prepare_cdn
+  current_main
   if healthy 2>/dev/null; then
+    publish_cdn
     echo "$commit $version already-live $(date -u +%FT%TZ)" > "$work/public"
     echo "$version is already healthy. No second switch."
     exit 0
@@ -237,6 +318,9 @@ public)
   fi
   echo "Switching players to $version"
   if host_cmd "$ACTIVATE" && healthy; then
+    # A CDN outage leaves the healthy server and previous edge release intact.
+    # Retry Public for this commit without restarting the game a second time.
+    publish_cdn
     echo "$commit $version public $(date -u +%FT%TZ)" > "$work/public"
     echo "Players now get $version."
   else
@@ -248,7 +332,26 @@ public)
 
 rollback)
   need ROLLBACK
-  ssh_ "$ROLLBACK"
+  if [ "$PUBLIC" = 1 ] && { [ -s "$WORK/cdn-live" ] || [ -s "$WORK/cdn-pending" ]; }; then
+    live= commit=
+    if [ -s "$WORK/cdn-live" ]; then read -r live commit < "$WORK/cdn-live"; fi
+    if [ -s "$WORK/cdn-pending" ]; then
+      read -r pending < "$WORK/cdn-pending"
+      if [ "$pending" != "$live" ]; then commit=$live; live=$pending; fi
+    fi
+    [[ $commit =~ ^[0-9a-f]{40}$ ]] || fail "First CDN release. Restore the previous Worker version with the approved rollback."
+    version=${commit:0:12}; work="$WORK/$commit"
+    remote_dir
+    prepare_cdn
+    if ! healthy; then
+      ( version=${live:0:12}; healthy ) || fail "Check the current game version before rollback."
+      ssh_ "$ROLLBACK"
+    fi
+    healthy || fail "Game rollback did not reach the previous release."
+    publish_cdn
+  else
+    ssh_ "$ROLLBACK"
+  fi
   ssh_ "$HEALTH" ;;
 
 status)

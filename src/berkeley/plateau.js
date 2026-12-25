@@ -1,5 +1,6 @@
 // PLATEAU public municipal catalog. Keep one small working set per projection.
 import {decodeBuildings} from './plateauDecode.js';
+import {compactGraphics} from '../quality/index.js';
 const assets='https://assets.cms.plateau.reearth.io/assets/';
 const api='https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/';
 const rad=Math.PI/180;
@@ -10,13 +11,27 @@ async function read(url,signal,binary=false){
 }
 export function plateau(frame,changed){
   const cache=new Map(),bins=new Map();
+  // A compressed survey can expand to tens of MiB. Trim only history:
+  // all local candidates and any already built blocks keep their models.
+  const budget=compactGraphics?48*1024*1024:Infinity;
+  function trim(nearby){
+    let total=0;
+    for(const item of cache.values())total+=item.bytes;
+    for(const [href,item] of cache){
+      if(cache.size<=12&&total<=budget)break;
+      if(nearby.has(href))continue;
+      // A surviving block can still share this bitmap. Let its last
+      // reference expire naturally instead of closing it on eviction.
+      cache.delete(href);total-=item.bytes;
+    }
+  }
   const key=(x,z)=>Math.floor(x/32)*65536+Math.floor(z/32);
   let lastX=Infinity,lastZ=Infinity,center,controller,index,code;
   const state={message:'',count:0,revision:0};
   function notify(message){
     state.message=message;state.count=0;
     bins.clear();
-    for(const rows of cache.values())for(const b of rows){
+    for(const {rows} of cache.values())for(const b of rows){
       state.count++;
       const id=key(b.x,b.z);
       if(!bins.has(id))bins.set(id,[]);
@@ -61,8 +76,10 @@ export function plateau(frame,changed){
       if(d<185)candidates.push({href,d:d+Math.min(180,Math.max(r[2]-r[0],r[3]-r[1])*500000)});
     }
     candidates.sort((a,b)=>a.d-b.d);
+    const nearby=new Set(candidates.slice(0,7).map(t=>t.href));
+    trim(nearby);
     let bytes=0;
-    for(const {href} of candidates.slice(0,7)){
+    for(const href of nearby){
       if(signal.aborted)return;
       if(cache.has(href)){const old=cache.get(href);cache.delete(href);cache.set(href,old);continue}
       if(bytes>=6000000)break;
@@ -70,10 +87,20 @@ export function plateau(frame,changed){
         const buffer=await read(href,signal,true);
         bytes+=buffer.byteLength;
         if(buffer.byteLength>8000000||signal.aborted)continue;
-        const rows=await decodeBuildings(buffer,frame);
-        if(signal.aborted)return;
-        cache.set(href,rows.filter(b=>b.height>=2.5&&b.height<240&&b.triangles.length<90000));
-        while(cache.size>12)cache.delete(cache.keys().next().value);
+        const decoded=await decodeBuildings(buffer,frame);
+        const bitmap=decoded[0]?.bitmap;
+        if(signal.aborted){bitmap?.close();return}
+        const rows=decoded.filter(b=>b.height>=2.5&&b.height<240&&b.triangles.length<90000);
+        if(!rows.length)bitmap?.close();
+        // Each tile shares a single atlas. Without an image the measured
+        // renderer never samples UVs, so drop the placeholder arrays.
+        let size=bitmap&&rows.length?bitmap.width*bitmap.height*4:0;
+        for(const b of rows){
+          if(!bitmap)b.uv=null;
+          size+=b.triangles.byteLength+(b.uv?.byteLength||0);
+        }
+        cache.set(href,{rows,bytes:size});
+        trim(nearby);
         notify('PLATEAU');
       }catch(e){if(!signal.aborted)console.warn('PLATEAU tile:',e.message)}
     }

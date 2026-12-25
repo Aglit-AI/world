@@ -1,0 +1,134 @@
+// Only the dedicated output of tools/pack-cdn.mjs may be published.
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { lstat, readdir, readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { clientAssets } from '../client-assets.mjs';
+
+const [mode, dir, prefix] = process.argv.slice(2);
+const worker = 'aglitica-world-address';
+const cwd = fileURLToPath(new URL('../../cloudflare/world-address/', import.meta.url));
+const config = path.join(cwd, 'wrangler.toml');
+const version = /^\/r\/[a-f0-9]{24}$/;
+const entry = prefix + '/src/main.js';
+const marker = 'src="' + entry + '"';
+const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token, WRANGLER_BIN: bin } = process.env;
+
+function check(ok, message) {
+  if (!ok) throw Error(message);
+}
+
+async function validate(root) {
+  const expected = new Set(['index.html', '_headers', 'src/legal/terms.html', 'src/legal/privacy.html', 'src/legal/policy.css']);
+  const actual = new Set(), releases = new Set();
+  async function walk(rel) {
+    const file = path.join(root, rel);
+    const stat = await lstat(file);
+    if (stat.isFile()) {
+      check(stat.nlink === 1 && stat.size <= 25 * 1024 * 1024, 'Linked or oversized asset');
+      actual.add(rel);
+      return;
+    }
+    check(stat.isDirectory(), 'Only regular files and directories allowed');
+    if (/^r\/[^/]+$/.test(rel)) {
+      check(version.test('/' + rel), 'Invalid release directory');
+      releases.add('/' + rel);
+    }
+    for (const name of await readdir(file)) {
+      const child = rel ? rel + '/' + name : name;
+      // Public scenery and in-game locations have reserved directory names.
+      check(/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(name) &&
+        (!/(^|[._-])(env|private|secrets?|credentials?|hosted)([._-]|$)/i.test(name) ||
+          /^r\/[a-f0-9]{24}\/src\/(secrets|anime\/env)$/.test(child)), 'Unexpected private or hidden path');
+      await walk(child);
+    }
+  }
+  await walk('');
+  check(releases.has(prefix) && releases.size <= 2, 'Expected current and optional previous release');
+  for (const release of releases) {
+    const client = await clientAssets(path.join(root, release));
+    check(client.prefix === release, 'Client fingerprint mismatch');
+    for (const { name } of client.files) {
+      check(!name.startsWith('src/secrets/') || name === 'src/secrets/places.js', 'Unexpected secrets file');
+      expected.add(release.slice(1) + '/' + name);
+    }
+  }
+  check(actual.size === expected.size && actual.size <= 20001 && [...expected].every(f => actual.has(f)),
+    'Incomplete export or unexpected files');
+  check(actual.has(entry.slice(1)) && (await readFile(path.join(root, 'index.html'), 'utf8')).includes(marker),
+    'Export has wrong entry point');
+}
+
+async function confirmTarget() {
+  check(/^[a-f0-9]{32}$/.test(account || '') && token, 'Inherited Cloudflare credentials required');
+  // Pin the reviewed name, route, entry point and absence of resource provisioning.
+  const toml = (await readFile(config, 'utf8')).replaceAll('\r\n', '\n');
+  check(createHash('sha256').update(toml).digest('hex') ===
+    '5b8ce8206ea0f8d5b880d8e6fee7c41cdb836f9d30a559fe64bd836658507e71', 'Review changed Worker config');
+  const response = await fetch('https://api.cloudflare.com/client/v4/accounts/' + account +
+    '/workers/scripts/' + worker + '/settings', {
+    headers: { Authorization: 'Bearer ' + token }, redirect: 'error', signal: AbortSignal.timeout(15000)
+  });
+  check(response.ok, 'Existing Worker lookup failed, HTTP ' + response.status);
+  const data = await response.json();
+  check(data.success === true && ['GAME_ORIGIN', 'EDGE_KEY'].every(name =>
+    data.result?.bindings?.some(b => b.name === name && b.type === 'secret_text')),
+    'Existing world Worker bindings not confirmed');
+}
+
+function deploy(root) {
+  check(bin === undefined || path.isAbsolute(bin), 'WRANGLER_BIN must be absolute');
+  const args = ['deploy', '--config', config, '--name', worker, '--assets', root, '--keep-vars'];
+  if (mode === 'preflight') args.push('--dry-run');
+  const result = spawnSync(bin ?? 'wrangler', args, {
+    cwd, stdio: 'ignore', timeout: 600000,
+    env: {
+      PATH: process.env.PATH, HOME: process.env.HOME, CI: 'true',
+      WRANGLER_LOAD_DOT_ENV: 'false', CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false',
+      WRANGLER_SEND_METRICS: 'false', CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token
+    }
+  });
+  check(result.status === 0, 'Wrangler ' + mode + ' failed (' + (result.error?.code ?? result.signal ?? result.status) + ')');
+}
+
+async function verify(root) {
+  const version = process.env.WORLD_SERVER_VERSION;
+  check(/^[0-9a-f]{12}$/.test(version || ''), 'Expected a checked server revision');
+  const local = await readFile(path.join(root, entry));
+  for (let i = 0; i < 6; i++) {
+    const signal = AbortSignal.timeout(10000);
+    const get = url => fetch('https://world.aglit.ai' + url, { signal, redirect: 'error', cache: 'no-store' });
+    try {
+      const js = await get(entry);
+      check(js.status === 200 && js.headers.get('x-world-client') === prefix && /\bimmutable\b/i.test(js.headers.get('cache-control')) &&
+        local.equals(Buffer.from(await js.arrayBuffer())), 'Live immutable module mismatch');
+      const page = await get('/');
+      check(page.status === 200 && page.headers.get('x-world-client') === prefix && (await page.text()).includes(marker), 'Live page version mismatch');
+      const health = await get('/health');
+      const result = health.ok && await health.json();
+      check(result?.ok === true && result.version === version, 'Live server revision mismatch');
+      return;
+    } catch (error) {
+      if (i === 5) throw error;
+      await delay(3000);
+    }
+  }
+}
+
+try {
+  check(process.argv.length === 5 && ['preflight', 'publish', 'verify'].includes(mode) && dir && version.test(prefix),
+    'Usage: node tools/ship/publish-cdn.mjs preflight|publish|verify DIR /r/<24 lowercase hex>');
+  const root = path.resolve(dir);
+  await validate(root);
+  if (mode === 'verify') await verify(root);
+  else {
+    await confirmTarget();
+    deploy(root);
+  }
+  console.log('World CDN ' + mode + ' succeeded for ' + prefix);
+} catch (error) {
+  console.error(error.constructor === Error ? error.message : 'CDN operation failed, check export and connectivity');
+  process.exitCode = 1;
+}

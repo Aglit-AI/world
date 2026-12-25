@@ -40,6 +40,11 @@ const HALF = WORLD.half, SIZE = WORLD.size;
 const N = TERRAIN.N, NV = TERRAIN.NV, CELL = TERRAIN.CELL;
 
 let scene = null, camera = null, renderer = null;
+// The two maps share the sky, weather and contact shadows. Keep island-only
+// meshes under a single visibility switch, including lamps and updrafts
+// that opt out of frustum culling.
+const islandScenery = new THREE.Group();
+islandScenery.name = 'island-scenery';
 let quality = 'high';
 let ready = false;
 let warned = false;
@@ -387,7 +392,7 @@ function buildTerrainMeshes() {
     group.add(mesh);
     terrainChunks.push(mesh);
   }
-  scene.add(group);
+  islandScenery.add(group);
 }
 
 /**
@@ -1620,9 +1625,23 @@ function villagePlants(buckets) {
   }
 }
 
-function buildVegetation() {
-  const buckets = scatterVegetation();
-  stage.plant(buckets, { biomeAt, heightAt, slopeAt, isReserved, roadDist, half: HALF, village: VILLAGE });   // kit scenery at the same spots; what it leaves is drawn below
+// Keep the deterministic collision layout at boot, but do not allocate the
+// island's tree, grass and flower meshes until the player enters Dream Land.
+let islandPlants = null;
+export function prepareDream() {
+  if (!islandPlants) return;
+  const buckets = islandPlants;
+  islandPlants = null;
+  step('vegetation', () => buildVegetation(buckets));
+  applyVegQuality();
+  cullT = 0;
+}
+function buildVegetation(buckets) {
+  // The base ground pass has already run. Apply just the new tree shadows,
+  // including on WebGL restoration, without constructing another grass field.
+  const shade = [];
+  stage.plant(buckets, { biomeAt, heightAt, slopeAt, isReserved, roadDist, half: HALF, village: VILLAGE }, q => shade.push(q));
+  if (shade.length) stage.ground.splat(renderer, shade, []);
   const geoSets = new Map();
   const glowMats = new Map();
   const group = new THREE.Group();
@@ -1684,7 +1703,7 @@ function buildVegetation() {
     const bs = mesh.boundingSphere;
     vegMeshes.push({ mesh, extras, decor: !!def.decor, full: n, x: bs.center.x, y: bs.center.y, z: bs.center.z, r: bs.radius });
   }
-  scene.add(group);
+  islandScenery.add(group);
 }
 
 function applyVegQuality() {
@@ -1742,7 +1761,7 @@ function buildNearGrass() {
   NG.mesh = mesh;
   NG.slotX = new Int32Array(NG.w * NG.w).fill(1 << 30);
   NG.slotZ = new Int32Array(NG.w * NG.w).fill(1 << 30);
-  scene.add(mesh);
+  islandScenery.add(mesh);
 }
 
 function fillGrassCell(slot, wx, wz) {
@@ -1854,7 +1873,7 @@ function finishSite(site, th = 0.05) {
     const m = new THREE.Mesh(geo, mat);
     m.matrixAutoUpdate = false; m.castShadow = shadow; m.receiveShadow = true; m.userData.noOutline = true;
     if (outline) addOutline(m, th);
-    scene.add(m);
+    islandScenery.add(m);
     const bs = geo.boundingSphere;
     siteMeshes.push({ mesh: m, x: bs.center.x, z: bs.center.z, r: bs.radius });
   };
@@ -2032,7 +2051,7 @@ function addSign(site, b, y) {
   for (const s of arm ? [1, -1] : [1]) {
     const m = new THREE.Mesh(geo, mat), yaw = arm ? b.yaw + s * Math.PI / 2 : b.yaw, q = arm ? wide / 2 + 0.16 : 0;
     m.position.set(x + Math.sin(b.yaw) * q + Math.sin(yaw) * 0.045, y + ly, z + Math.cos(b.yaw) * q + Math.cos(yaw) * 0.045); m.rotation.y = yaw;
-    m.userData.noOutline = true; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m);
+    m.userData.noOutline = true; m.matrixAutoUpdate = false; m.updateMatrix(); islandScenery.add(m);
   }
 }
 
@@ -2292,7 +2311,7 @@ function buildTemple() {
   floor.position.set(T.x, ty + 0.04, T.z);
   floor.receiveShadow = true; floor.userData.noOutline = true;
   floor.matrixAutoUpdate = false; floor.updateMatrix();
-  scene.add(floor);
+  islandScenery.add(floor);
 
   // floating ruins: the broken crown ring turning slowly overhead, and two belts of drifting rubble
   const ring = new THREE.Group(), R = 21;
@@ -2309,7 +2328,7 @@ function buildTemple() {
   ring.add(ringMesh, new THREE.Mesh(mergeGeometries(rg), glowVC));
   ring.position.set(T.x, ty + 27, T.z);
   ring.rotation.set(0.16, 0, 0.1);
-  scene.add(ring);
+  islandScenery.add(ring);
   animated.push({ kind: 'spin', obj: ring, a: 0.035, b: ty + 27 });
   for (let b = 0; b < 2; b++) {
     const belt = new THREE.Group(), parts = [];
@@ -2323,7 +2342,7 @@ function buildTemple() {
     addOutline(m, 0.07);
     belt.add(m);
     belt.position.set(T.x, ty + 4 + b * 9, T.z);
-    scene.add(belt);
+    islandScenery.add(belt);
     animated.push({ kind: 'spin', obj: belt, a: b ? -0.012 : 0.017, b: ty + 4 + b * 9 });
   }
 }
@@ -2354,7 +2373,7 @@ function buildWindmill(s) {
   const p = toWorld(s.x, s.z, s.yaw, 0, 3.85);
   hub.position.set(p.x, y + 8.7, p.z);
   hub.rotation.set(0, s.yaw, 0);
-  scene.add(hub);
+  islandScenery.add(hub);
   animated.push({ kind: 'sails', obj: hub, a: 0.45, b: 0 });
 }
 
@@ -2484,7 +2503,7 @@ function buildLighthouse(s) {
   b2.rotation.y = Math.PI;
   beam.add(b1, b2);
   beam.position.set(s.x, y + 21.4, s.z);
-  scene.add(beam);
+  islandScenery.add(beam);
   animated.push({ kind: 'beam', obj: beam, a: 0.35, b: beamMat });
 }
 
@@ -2662,13 +2681,13 @@ function buildUpdrafts() {
       m.rotation.y = i * 2.1;
       m.renderOrder = 4; m.userData.noOutline = true;
       m.matrixAutoUpdate = false; m.updateMatrix();
-      scene.add(m);
+      islandScenery.add(m);
     }
     const ring = new THREE.Mesh(ringGeo, glowMat('#dffaff', { opacity: 0.3 }));
     ring.position.set(up.x, y + 0.12, up.z);
     ring.scale.setScalar(up.r);
     ring.userData.noOutline = true;
-    scene.add(ring);
+    islandScenery.add(ring);
     animated.push({ kind: 'ring', obj: ring, a: 0.5, b: up.r });
   }
 }
@@ -2685,7 +2704,7 @@ function buildGlows() {
     const m = new THREE.PointsMaterial({ map: softDotTexture(), size: 1.8, sizeAttenuation: true, vertexColors: true, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     lampPoints = new THREE.Points(g, m);
     lampPoints.frustumCulled = false; lampPoints.renderOrder = 3;
-    scene.add(lampPoints);
+    islandScenery.add(lampPoints);
   }
   if (flames.length) {
     const n = flames.length / 7;
@@ -2728,7 +2747,7 @@ function buildGlows() {
       mesh.setColorAt(i, _c1.setRGB(flames[i * 7 + 4], flames[i * 7 + 5], flames[i * 7 + 6]));
     }
     mesh.frustumCulled = false; mesh.renderOrder = 3; mesh.userData.noOutline = true;
-    scene.add(mesh);
+    islandScenery.add(mesh);
   }
 }
 
@@ -3491,6 +3510,7 @@ function step(label, fn) {
 export function init(ctx) {
   if (ready) return;
   scene = ctx.scene; camera = ctx.camera; renderer = ctx.renderer;
+  scene.add(islandScenery);
   const q = G.settings && G.settings.quality;
   quality = QUALITIES[q] ? q : 'high';
 
@@ -3515,7 +3535,7 @@ export function init(ctx) {
   step('camps', buildCamps);
   step('updrafts', buildUpdrafts);
   step('glows', buildGlows);
-  step('vegetation', buildVegetation);
+  step('vegetation layout', () => { islandPlants = scatterVegetation(); });
   step('ground contact and lawn', () => {
     for (const s of SHRINES) stage.addClearing({ x: s.x, z: s.z, r: 3.3 });
     for (const y of YARDS) stage.addClearing({ x: y.x, z: y.z, hx: YARD[0], hz: YARD[1], ry: y.yaw, r: 0.8 });
@@ -3553,6 +3573,8 @@ function tick(dt) {
   // particle batch and flash on both entry and exit, including fast travel.
   if (earthSky !== !!G.sys.real) {
     earthSky = !!G.sys.real;
+    islandScenery.visible = !earthSky;
+    cullT = 0;
     daylight.snap(); paintT = 0;
     wxK = flash = 0; wxType = null;
     flashT = 9; lightningT = 6;
@@ -3563,6 +3585,7 @@ function tick(dt) {
   updateBiome(dt, false);
   updateWeather(dt, playing);
   updateSky(dt);
+  if (earthSky) return;
   updateCulling(dt);
   updateAnimated(dt);
 }

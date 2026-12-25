@@ -284,6 +284,22 @@ export function cars(scene,ground){
       const dx=b.x-a.x,dz=b.z-a.z,wheelbase=Math.hypot(dx,dz)||1;
       car.ux=dx/wheelbase;car.uz=dz/wheelbase;
       pose.rotation.set(-Math.atan2(b.y-a.y,wheelbase),Math.atan2(dx,dz),0,'YXZ');
+      // Keep the route moving under the stunt. Roll around the cabin centre
+      // and ease back to the current road heading, even through a turn.
+      if(car.hit){
+        const {start,x:kx,z:kz,side}=car.hit,t=(clock-start)/1.1;
+        if(t>=1)car.hit=null;
+        else {
+          const kick=6.75*t*(1-t)**2,arc=4*t*(1-t);
+          const pivot=styles[car.type][3]*.5;
+          pose.position.x+=kx*kick;
+          pose.position.z+=kz*kick;
+          pose.position.y+=3*arc;
+          pose.translateY(pivot);
+          pose.rotation.z=-side*2*Math.PI*t*t*(3-2*t);
+          pose.translateY(-pivot);
+        }
+      }
       pose.updateMatrix();
       const mesh=batch(car.type),paint=car.paint;
       const fade=car.rider?1:car.fade;
@@ -306,7 +322,7 @@ export function cars(scene,ground){
   function roof(x,z,from,to){
     if(to>=from)return;
     for(const car of moving){
-      if(car.fade<.58||car.rider)continue;
+      if(car.hit||car.fade<.58||car.rider)continue;
       const [l,w,,h]=styles[car.type];
       const dx=x-car.x,dz=z-car.z,y=car.y+h;
       if(from<y-.46||to>y||Math.abs(dx*car.uz-dz*car.ux)>w+.12||Math.abs(dx*car.ux+dz*car.uz)>l-.1)continue;
@@ -319,7 +335,7 @@ export function cars(scene,ground){
   // so a faster car cannot pass through the player on a slow frame.
   function bumper(x,y,z){
     for(const car of moving){
-      if(car.rider||car.fade<.65||car.pace<1.4||Math.abs(y-car.y)>.58)continue;
+      if(car.hit||car.rider||car.fade<.65||car.pace<1.4||Math.abs(y-car.y)>.58)continue;
       const dx=x-car.x,dz=z-car.z;
       if(dx*dx+dz*dz>10)continue;
       const [l,w]=styles[car.type],along=dx*car.ux+dz*car.uz;
@@ -328,5 +344,21 @@ export function cars(scene,ground){
       if(Math.abs(dx*car.uz-dz*car.ux)<=w+.16)return car;
     }
   }
-  return {update,reset,roof,height,bumper};
+  // Mounts can also run into the flank or rear of a stopped vehicle.
+  function smack(x,y,z){
+    for(const car of moving){
+      if(car.hit||car.rider||car.fade<.65||Math.abs(y-car.y)>.85)continue;
+      const dx=x-car.x,dz=z-car.z,[l,w]=styles[car.type];
+      const across=dx*car.uz-dz*car.ux,along=dx*car.ux+dz*car.uz;
+      if(Math.abs(across)>w+.62||Math.abs(along)>l+.62){
+        car.struck=false;
+        continue;
+      }
+      if(car.struck)continue;
+      car.struck=true;
+      const side=across>0?-1:1,back=-2*along/(l+.62);
+      car.hit={start:clock,side,x:side*3.6*car.uz+back*car.ux,z:-side*3.6*car.ux+back*car.uz};
+    }
+  }
+  return {update,reset,roof,height,bumper,smack};
 }

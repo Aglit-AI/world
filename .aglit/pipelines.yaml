@@ -6,12 +6,13 @@ stages:
     name: Check
     command: nice -n 10 bash tools/ship/ship.sh check
   - id: package
-    name: Package
+    name: Package game and CDN files
     command: nice -n 10 bash tools/ship/ship.sh package
   - id: candidate
     name: Private candidate
     command: nice -n 10 bash tools/ship/ship.sh candidate
   - id: public
     name: Public
+    # The same manual promotion covers the server and the checked client bundle.
     manualApproval: true
     command: bash tools/ship/ship.sh public

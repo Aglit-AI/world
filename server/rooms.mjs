@@ -495,14 +495,23 @@ class Room {
     // Earth clients own their local sky, terrain and wildlife. Don't run Dream Land here.
     if (this.globe) {
       const heartbeat = this.ticks % NET.TICK_HZ === 0;
-      for (const p of this.present()) {
-        if (p.link.slow() || (p.away && !heartbeat)) continue;
+      const present = [...this.present()];
+      for (const p of present) {
+        const link = p.link;
+        if (link.slow() || (p.away && !heartbeat)) continue;
         const near = [];
-        if (p.geo) for (const q of this.present()) {
+        if (p.geo) for (const q of present) {
           if (q !== p && inSight(p.geo, q.geo)) near.push(q.geo);
         }
-        if (heartbeat || near.length || p.sawSomeone) p.link.raw(encodeSnapshot(this.time(now), p.seq, near, [], true));
-        p.sawSomeone = near.length > 0;
+        // The client interprets missing rows as departures. Always send a
+        // complete set when it changes, including the final empty set.
+        const before = link.lastNearby;
+        const changed = !before || before.length !== near.length || near.some((row, i) => before[i] !== row);
+        if (!heartbeat && !changed && !link.settleNearby) continue;
+        link.raw(encodeSnapshot(this.time(now), p.seq, near, [], true));
+        // One identical tick stops the remote avatar's motion extrapolation.
+        link.settleNearby = changed && near.length > 0;
+        link.lastNearby = near;
       }
       return;
     }
@@ -1222,7 +1231,13 @@ function onState(link, p, room, u8, now) {
   if (!p.away) p.awayAt = 0; else if (!p.awayAt) p.awayAt = now;
   if (room.globe) {
     s.slot = p.slot; s.flags = p.flags;
-    if (!inSight(p.geo, s, .1)) room.busyAt = now;
+    // Preserve row identity across idle refreshes. The sequence number and
+    // last contact above still advance. Compare every field sent to peers.
+    const prev = p.geo;
+    if (prev && prev.lat === s.lat && prev.lon === s.lon && prev.y === s.y &&
+        prev.yaw === s.yaw && prev.speed === s.speed && prev.state === s.state &&
+        prev.hero === s.hero && prev.hp === s.hp && prev.flags === s.flags) return;
+    if (!inSight(prev, s, .1)) room.busyAt = now;
     p.geo = s;
     return;
   }

@@ -33,7 +33,7 @@ export function move(kind) {
 }
 /** The button: throws, or calls back. */
 export function toss() {
-  const P = G.player; if (G.mode !== 'play' || !armed() || P.ride || P.seat || P.shape) return false;
+  const P = G.player; if (G.sys.real || G.mode !== 'play' || !armed() || P.ride || P.seat || P.shape) return false;
   if (P.action || P.state === 'hitstun' || P.state === 'dash') { wantT = 0.8; return true; }       // in the middle of something: right after it
   wantT = 0; if (P.state !== 'ground') return false;
   if (!away()) ask = 'throw';

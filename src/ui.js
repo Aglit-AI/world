@@ -1,4 +1,5 @@
 import { passport } from './passport.js';
+import { compactGraphics } from './quality/index.js';
 import { survey } from './survey.js';
 import { loadoutLock } from './loadout.js';
 import { signatures } from './epic/signature.js';
@@ -1520,6 +1521,11 @@ function buildTitle() {
     if (act === 'settings') { openMenu('settings'); return; }
     if (act === 'reload') { location.reload(); return; }
     if (act === 'enter' || act === 'local') { enterWorld(); return; }
+    if (act === 'retryAccount') {
+      b.disabled = true; b.textContent = 'Checking sign-in…';
+      login.check().then(refreshTitle);
+      return;
+    }
     if (act !== 'signin') return;
     login.rememberSignInName(titleChoice().name);
     login.signIn(b.dataset.provider).then((r) => {
@@ -2306,10 +2312,24 @@ ACT.mapPage = page => {
   for (const b of ui.L.menu.querySelectorAll('.map-tabs button')) b.setAttribute('aria-pressed', String(page === b.dataset.arg));
   renderMenuBody(true);
 };
-function returnToDream() {
-  if (!G.sys.real || menu.id !== 'map' || mapView.page !== 'dream') return;
+async function returnToDream() {
+  const button = menu.body?.querySelector('.dream-resume button');
+  if (!G.sys.real || menu.id !== 'map' || mapView.page !== 'dream' || !button || button.disabled) return false;
+  button.disabled = true;
+  button.textContent = 'Loading Dream Land…';
+  const ready = await G.sys.prepareDream();
+  // Switching tabs or closing the map during download cancels the trip.
+  if (!button.isConnected || !G.sys.real || menu.id !== 'map' || mapView.page !== 'dream') return false;
+  if (!ready) {
+    button.disabled = false;
+    button.textContent = 'Retry Dream Land';
+    emit('toast', { text: 'Dream Land could not load. Please retry.', kind: 'warn' });
+    return false;
+  }
+  menu.returnTo = null;
   closeMenu();
   emit('ui:dwamptopia');
+  return !G.sys.real;
 }
 const mapPct = (v) => (((v + C.WORLD_HALF) / C.WORLD_SIZE) * 100).toFixed(2);
 function mk(x, z, cls, inner, arg, titleText) {
@@ -2406,6 +2426,8 @@ function openingSpot() {
 }
 async function prepareDistrict(start) {
   const [district] = await Promise.all([import('./berkeley/real.js'), G.sys.sceneryReady]);
+  // Imports can overlap boot, but an early Play tap should not build two scenes at once.
+  if (compactGraphics) await G.sys.playReady;
   return district.prepare(start);
 }
 export function prepareOpeningWorld() {

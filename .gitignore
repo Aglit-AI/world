@@ -1,5 +1,6 @@
 .DS_Store
 node_modules/
+cloudflare/world-address/.wrangler/
 *.log
 tools/_*/
 dist/
@@ -8,3 +9,12 @@ dist/
 .aglit/surface.*.json
 .aglit/dev.env
 .aglit/ship.env
+# Private controller settings, Wrangler credentials and local overrides
+.env
+.env.*
+*.env
+*.env.*
+.dev.vars
+.dev.vars.*
+.wrangler/
+!tools/ship/ship.env.example

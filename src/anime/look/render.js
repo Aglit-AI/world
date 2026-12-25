@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { AIR, HERO, POST, QUALITY, REGIONS, REGION_IDS, SHADOW, WEATHER_LOOK, GRASS, GLSL, PACK, lin, luma, mix3, timeAt, writePack, writeView } from './palette.js';
 import { installLook } from './hooks.js';
 import { onRestored } from '../../daylight/restored.js';
+import { compactGraphics } from '../../quality/index.js';
 import { keepShadows, sort } from '../../daylight/shadows.js';   // still scenery and moving figures in one shadow map
 
 const ease = (from, to, rate, dt) => to + (from - to) * Math.exp(-rate * dt);
@@ -80,8 +81,11 @@ export function createLook(renderer, scene, camera, { quality = 'auto', hour = 1
   if (!scene.fog) scene.fog = new THREE.Fog('#ffffff', 1, 1000);
   const sun = new THREE.DirectionalLight('#ffffff', Math.PI), ambient = new THREE.AmbientLight('#ffffff', Math.PI);
   sun.name = 'look.sun'; ambient.name = 'look.ambient'; sun.castShadow = true;
-  const cam = sun.shadow.camera, half = SHADOW.box / 2, kept = keepShadows(renderer, scene, sun, SHADOW.box, SHADOW.map);
-  sun.shadow.mapSize.set(SHADOW.map, SHADOW.map); sun.shadow.bias = SHADOW.bias; sun.shadow.normalBias = SHADOW.normalBias;
+  // The stationary cache blits depth and colour to the live map. Size both
+  // together, preserving the camera bounds, light and filtering on mobile.
+  const shadowSize = compactGraphics ? Math.min(1280, SHADOW.map) : SHADOW.map;
+  const cam = sun.shadow.camera, half = SHADOW.box / 2, kept = keepShadows(renderer, scene, sun, SHADOW.box, shadowSize);
+  sun.shadow.mapSize.set(shadowSize, shadowSize); sun.shadow.bias = SHADOW.bias; sun.shadow.normalBias = SHADOW.normalBias;
   Object.assign(cam, { left: -half, right: half, top: half, bottom: -half, near: SHADOW.near, far: SHADOW.far }); cam.updateProjectionMatrix();
   scene.add(sun, sun.target, ambient);
   /** Walks the scene now and once a second, for models that arrive late.

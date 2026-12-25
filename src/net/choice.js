@@ -6,6 +6,12 @@ const secret = invite.get('secret'), number = Number(invite.get('channel'));
 let target = validCode(secret) ? secret : Number.isInteger(number) && number >= 1 && number <= 50 ? number : 1;
 let held = 'world', selected = invite.has('channel') || validCode(secret);
 export const arrival = () => selected ? target : undefined;
+// An automatically allocated public seat is a display label, not an explicit
+// choice. Keep automatic overflow available after a long mobile suspension.
+export function assigned(to) {
+  if (!selected && held === 'world' && Number.isInteger(to) && to >= 1 && to <= 50) target = to;
+  else choose('world', to);
+}
 export const choice = () => held;
 export const channel = () => target;
 export function choose(mode, to = target) {

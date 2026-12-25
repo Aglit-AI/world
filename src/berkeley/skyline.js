@@ -104,7 +104,9 @@ function* bake(cells,ground){
   g.setAttribute('color',new T.Uint8BufferAttribute(rgb,3,true));
   g.setIndex(faces);
   g.computeBoundingSphere();
-  return {mesh:new T.Mesh(g,paint),cells};
+  // Only the slot needs the live tile parts. A mesh still on screen while
+  // its replacement bakes needs just the draw ranges of the old cells.
+  return {mesh:new T.Mesh(g,paint),cells:cells.map(({k,start,end})=>({k,start,end}))};
 }
 
 export function skyline(scene,ground,cell,blocks){
@@ -117,7 +119,7 @@ export function skyline(scene,ground,cell,blocks){
   }
   function reset(){
     for(const s of slots.values())dispose(s.live);
-    slots.clear();covered.clear();dirty.clear();queue=[];sources=[];stamp='';version=-1;
+    slots.clear();byCell.clear();covered.clear();dirty.clear();queue=[];sources=[];stamp='';version=-1;
   }
   function changed(c){
     return c.parts.some((p,i)=>p.deckVersion!==c.decks[i]);
@@ -188,13 +190,15 @@ export function skyline(scene,ground,cell,blocks){
     mesh.visible=true;
     // Most batches never overlap the full-detail neighbourhood. Only
     // duplicate indices for a genuinely disjoint selection of cells.
-    if(!batch.indices){
-      const left=31-Math.clz32(mask&-mask),right=31-Math.clz32(mask);
-      if(mask===((2<<right)-(1<<left))){
-        g.setDrawRange(cells[left].start,cells[right].end-cells[left].start);return;
+    const left=31-Math.clz32(mask&-mask),right=31-Math.clz32(mask);
+    if(mask===((2<<right)-(1<<left))){
+      // When the full-detail boundary passes, keep only one index buffer.
+      if(batch.indices){
+        g.index.array.set(batch.indices);g.index.needsUpdate=true;batch.indices=null;
       }
-      batch.indices=g.index.array.slice();
+      g.setDrawRange(cells[left].start,cells[right].end-cells[left].start);return;
     }
+    batch.indices??=g.index.array.slice();
     let n=0;
     for(let i=0;i<cells.length;i++)if(mask&(1<<i)){
       const {start,end}=cells[i];

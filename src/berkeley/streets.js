@@ -23,6 +23,7 @@ import {infill} from './infill.js';
 import * as T from 'three';
 import {identity} from './details.js';
 import {tileBatches} from './vector.js';
+import {compactGraphics} from '../quality/index.js';
 
 import {N,projection} from './projection.js';
 const cell=128,key=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
@@ -411,7 +412,11 @@ async function parse(buf,x0,z0,span,inside,preview,signal){
     }
     vegetation.sort((a,b)=>a.shade.localeCompare(b.shade)).forEach(shape);
     clearings.forEach(shape);routes.forEach(shape);
-    const pixels=ctx.getImageData(0,0,side,side).data;
+    // getImageData owns its pixels. Free the equally large Safari canvas
+    // before building vegetation and the separate five-metre cover mask.
+    let pixels;
+    try{pixels=ctx.getImageData(0,0,side,side).data}
+    finally{mask.width=mask.height=0}
     for(const paths of cemeteries)cemeteryPlots(paths,x0,z0,span,cell,pixels,side,at);
     // Sample verges outside the street mask, never across a junction,
     // footprint, water boundary or mapped grove. Stagger both sides.
@@ -582,6 +587,10 @@ export function streets(scene,ground,inside,build,refresh,frame){
     });
   }
   const survey=plateau(frame,()=>{dirty=true;refresh()});
+  // Several complete neighbourhood tiles can arrive together near a corner.
+  // Download in parallel, but allow only one full decoder's temporary paths,
+  // road graph and vegetation masks at a time on compact devices.
+  let decoding=Promise.resolve();
   async function fetchTile(i,j,t){
     t.busy=true;
     // Use the request's metric frame across every await. The character
@@ -602,7 +611,16 @@ export function streets(scene,ground,inside,build,refresh,frame){
       }else await new Promise(resolve=>requestAnimationFrame(resolve));
       if(t.controller.signal.aborted)return;
       const preview=!!t.distant;
-      const result=await parse(buffer,(i-ox)*span,(j-oz)*span,span,inside,preview,t.controller.signal);
+      let release,result;
+      if(compactGraphics&&!preview){
+        const previous=decoding;
+        decoding=new Promise(resolve=>{release=resolve});
+        await previous;
+      }
+      try{
+        if(t.controller.signal.aborted)return;
+        result=await parse(buffer,(i-ox)*span,(j-oz)*span,span,inside,preview,t.controller.signal);
+      }finally{release?.()}
       if(t.controller.signal.aborted)return;
       if(preview){
         t.preview=result;t.raw=buffer;maskVersion++;dirty=true;refresh();return;
@@ -659,7 +677,12 @@ export function streets(scene,ground,inside,build,refresh,frame){
     return close;
   }
   let initialAt=0,deckKey='',airborne=false,panorama=false,nextTraffic=0,nextBlock=0;
+  let groundX=null,groundZ=0,builtThisFrame=false;
   function follow(x,z,rev,altitude=0){
+    // Leave a turn for campus facades even at low frame rates. Crossing
+    // into a new cell or changing terrain bypasses this pause.
+    const yieldBlock=compactGraphics&&builtThisFrame;
+    builtThisFrame=false;
     const now=performance.now(),high=altitude>(airborne?60:80);
     const wide=altitude>(panorama?15:28);
     const floor=high?Math.floor((ground(x,z)+altitude)/24)*24:Infinity;
@@ -679,13 +702,21 @@ export function streets(scene,ground,inside,build,refresh,frame){
     if(!initialAt)initialAt=now;
     const {span,ox,oz}=frame;
     const a=Math.floor(x/cell),b=Math.floor(z/cell);
-    // Retain completed imagery and surveys for descent. The base vector
-    // tiles still provide the roads, skyline, trees and location names.
+    // Retain imagery and surveys for local descents. On longer flights
+    // these caches otherwise pin the takeoff neighbourhood all the way
+    // to the next projection. Keep a full z14 span plus the buffer for
+    // nearby outlines and the landing blocks. Leave live geometry alone.
     if(!airborne){
+      groundX=x;groundZ=z;
       other.follow(x,z);photo.follow(x,z);survey.follow(x,z);details.follow(x,z);
+    }else if(compactGraphics&&groundX!==null&&
+        Math.max(Math.abs(x-groundX),Math.abs(z-groundZ))>Math.max(1500,span+640)){
+      groundX=null;
+      other.reset();photo.reset();survey.reset();
+      extra.clear();extraFits=null;outlinesVersion=-1;treeVersion++;
     }
     const force=retry&&now>=retry;
-    if(last===key(x,z)&&version===rev&&!force&&(!dirty||panorama&&now<nextBlock)){
+    if(last===key(x,z)&&version===rev&&!force&&(!dirty||yieldBlock||panorama&&now<nextBlock)){
       if(panorama)distant.update(generation);
       return;
     }
@@ -884,6 +915,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
       blocks.set(k,{trees,candidates,sites,queries:checks,treeVersion,rails,locked:!!previous?.locked,photo:photo.revision,
         shops:reuse&&!pending[0].houses?previous.shops:details.revision,detail:details.revision,scan:survey.state.revision,rev,group,houses,parts,deckVersions:parts.map(p=>p.deckVersion),flora});
       generation++;scene.add(group);
+      builtThisFrame=true;
       if(panorama)nextBlock=performance.now()+(airborne?72:42);
       dirty=pending.length>1;
       if(dirty)refresh();
@@ -970,7 +1002,8 @@ export function streets(scene,ground,inside,build,refresh,frame){
     }
   }
   function reset(){
-    distant.reset();panorama=airborne=false;clearance=Infinity;nextTraffic=nextBlock=0;
+    builtThisFrame=false;
+    distant.reset();panorama=airborne=false;clearance=Infinity;nextTraffic=nextBlock=0;groundX=null;
     traffic.reset();autos.reset();other.reset();extra.clear();initialAt=0;photo.reset();survey.reset();details.reset();
     extraFits=null;treeVersion++;
     for(const t of tiles.values())t.controller.abort();
@@ -1021,7 +1054,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     return best;
   }
   function features(){return details.features.concat(...[...tiles.values()].map(t=>t.data?.features||[]))}
-  const api={mapParts,fishingWater,features,posts,clearSite,treeFits,waterWindow,get waterVersion(){return waterVersion},
+  const api={get builtThisFrame(){return builtThisFrame},mapParts,fishingWater,features,posts,clearSite,treeFits,waterWindow,get waterVersion(){return waterVersion},
     coverage:(x,z,list)=>coverage(x,z,blocks,details,other,inside,list,dirty),traffic,autos,facing,get ready(){return blocks.size>=4},surface,get maskVersion(){return maskVersion},get coverVersion(){return coverVersion},get survey(){
     let tagged=0,matched=0,facades=0;
     for(const b of blocks.values())for(const h of b.houses)if(h.tagged)tagged++;else if(h.model){matched++;if(h.model.mapped)facades++}

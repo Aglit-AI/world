@@ -4,6 +4,9 @@
 // file and however slow the line is, and starts again by itself.
 //   file(name) -> Promise<ArrayBuffer>      pictures(gltfLoader, name): bodies on the same file share its decoded pictures
 // =============================================================================
+import { compactGraphics } from '../../quality/index.js';
+import { compactImage } from '../compactTextures.js';
+
 const ASSETS = new URL('../../../assets/anime/', import.meta.url).href, QUIET = 9000, TRIES = 4;
 export const BASES = ['tock.vrm', 'maren.vrm', 'niv.vrm', 'sorrel.vrm'];
 const kept = new Map(), shared = new Map(), rest = (ms) => new Promise((q) => setTimeout(q, ms));
@@ -31,6 +34,19 @@ export function pictures(loader, name) {
   loader.register((parser) => ({ name: 'shared-pictures', loadTexture(i) {
     const have = S.get(i); if (have) return have.then((t) => { const c = t.clone(); parser.associations.set(c, { textures: i }); return c; });
     const def = parser.json.textures[i], src = parser.json.images[def.source]; if (!src || (def.extensions && Object.keys(def.extensions).length)) return null;
-    const p = parser.loadTextureImage(i, def.source, parser.textureLoader); S.set(i, p.then((t) => { if (!t || !t.image) throw new Error('no picture'); return t; })); S.get(i).catch(() => S.delete(i)); return p;
+    let p = parser.loadTextureImage(i, def.source, parser.textureLoader);
+    if (compactGraphics && BASES.includes(name) && /_(?:Body|Tops|Bottoms)_\d+$/i.test(src.name || '')) {
+      p = p.then(async (t) => {
+        if (!t?.image || t.flipY || t.premultiplyAlpha) return t;
+        const small = await compactImage(t.image);
+        // Keep the parser's texture object, sampler, UVs and colour space.
+        // The first rig and all subsequent clones share this source.
+        if (small !== t.image) { t.image = small; t.needsUpdate = true; }
+        return t;
+      });
+    }
+    S.set(i, p.then((t) => { if (!t || !t.image) throw new Error('no picture'); return t; }));
+    S.get(i).catch(() => S.delete(i));
+    return p;
   } }));
 }

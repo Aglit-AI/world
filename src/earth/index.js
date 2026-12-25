@@ -62,10 +62,15 @@ function places(p) {
 }
 
 export function update(dt) {
-  if(G.sys.real){G.sys.real.update();return}
+  // The far islands and fog explicitly disable frustum culling. Leaving
+  // their parent visible would still draw them under the geographic map.
+  root.visible = !G.sys.real;
+  if (G.sys.real) { G.sys.real.update(); return; }
   if (!ready || G.mode === 'boot') return;
   const title = G.mode === 'title', p = G.player.pos, cam = ctx.camera, d = title ? 0 : box(p);
-  if (!shapes.ready) { if (shapes.work(title ? 1 : 2)) hideT = ''; }
+  // The picker overlooks the first island. Defer the outer continents'
+  // geometry and index buffer until someone actually enters Dream Land.
+  if (!title && !G.sys.enteringWorld && !shapes.ready && shapes.work(2)) hideT = '';
   if (!away && d > AWAY) leave(); else if (away && d < BACK) arrive();
   if (away) {
     const first = !win.ready; if (win.follow(p.x, p.z, 3, extras)) { crowd.take(Math.round(win.ground.rect.x / CHUNK), Math.round(win.ground.rect.y / CHUNK), SPAN); hideT = ''; }

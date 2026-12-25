@@ -78,7 +78,7 @@ function lowerGuard() {
   S.spent = true; S.debt = null; S.readyUntil = S.pressT = -1e9;
 }
 function canPress() {
-  if (!armedForParry()) return false;
+  if (G.sys.real || !armedForParry()) return false;
   const p = G.player;
   if (G.mode !== 'play' || !p || p.state === 'dead') return false;
   const home = G.sys.home;

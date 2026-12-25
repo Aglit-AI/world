@@ -135,7 +135,11 @@ export function transit(frame,roads,origin,ground,blocked){
   }
   let stopped=false,nextBump=0;
   function checkBumper(x,z){
-    if(G.mode!=='play'||p.state!=='ground'||!p.grounded||p.deck||p.ride||p.seat||p.climb?.on||G.uiHold||G.intent.jump)return;
+    if(G.mode!=='play'||p.state!=='ground'||!p.grounded||p.deck||p.seat||p.climb?.on||G.uiHold||G.intent.jump)return;
+    if(p.ride){
+      roads.autos.smack(x,p.pos.y-origin.y,z);
+      return;
+    }
     const now=performance.now();
     if(now<quiet||now<nextBump)return;
     const car=roads.autos.bumper(x,p.pos.y-origin.y,z);

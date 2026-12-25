@@ -40,6 +40,7 @@ export function check(tries = 3) {
 async function readStatus(tries) {
   try {
     const r = await fetch('/auth/status', { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(6000) });
+    if (r.status === 429 || r.status >= 500) throw Error('Account service busy');
     account.none = r.status === 403;
     const s = r.ok && /json/.test(r.headers.get('content-type') || '') ? await r.json() : null;
     account.registration = s?.registration || '';
@@ -143,16 +144,30 @@ function providers(action) {
     '<button class="btn" data-account="register">Create World account</button> ' +
     '<button class="btn" data-account="out">Cancel</button></div>';
   const one = (id, name) => '<button class="btn sso ' + id + '" data-act="' + action + '" data-provider="' + id + '">' + PROVIDERS[id] + 'Sign in with ' + name + '</button>';
+  if (action === 'signin') {
+    const option = (id, name) => '<button class="btn sso ' + id + '" data-act="signin" data-provider="' + id +
+      '" aria-label="Sign in with ' + name + '">' + PROVIDERS[id] + name + '</button>';
+    return '<div class="title-signin" role="group" aria-label="Sign in"><span>Sign in</span>' +
+      option('google', 'Google') + option('apple', 'Apple') + '</div>';
+  }
   return one('google', 'Google') + one('apple', 'Apple');
 }
 
 const policies = '<small class="world-notices"><a href="/src/legal/terms.html" target="_blank" rel="noopener">Terms</a> · <a href="/src/legal/privacy.html" target="_blank" rel="noopener">Privacy</a> · <a href="https://github.com/Aglit-AI/world" target="_blank" rel="noopener noreferrer">Source code</a> · <a href="mailto:legal@aglit.ai">Report a concern</a></small>';
 export function buttons(esc, saved) { return playButtons(esc,saved) + policies; }
 function playButtons(esc, saved) {
-  if (account.state === 'in') return '<button class="btn big gold" data-act="enter">Play</button>' + offer();
-  const note = account.waiting ? 'Checking your account…' : account.closed ? 'Account unavailable.' : account.again ? 'Sign in again to use your account.' : '';
+  if (account.state === 'in') {
+    const name = account.name.split('#')[0];
+    return '<div class="title-welcome" role="status">Welcome' + (name ? ', ' + esc(name) : ' back') +
+      '</div><button class="btn big gold" data-act="enter">Play</button>' + offer();
+  }
+  const note = account.waiting ? 'Checking your account…' : account.closed ? 'Account unavailable.' :
+    account.again ? 'Sign in again to use your account.' : account.state === 'off' && !account.preview && !account.none ?
+    'Sign-in unavailable. Play locally while we reconnect.' : '';
   return '<button class="btn big gold" data-act="local">Play</button>' +
-    (note ? '<small class="title-local">' + note + '</small>' : '') + providers('signin');
+    (note ? '<small class="title-local">' + note + '</small>' : '') + providers('signin') +
+    (account.state === 'off' && !account.preview && !account.none ?
+      '<button class="btn title-retry" data-act="retryAccount">Retry sign-in</button>' : '');
 }
 
 // Keep the search and scroll position stable across routine game menu refreshes.

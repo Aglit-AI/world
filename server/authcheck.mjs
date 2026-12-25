@@ -38,7 +38,7 @@ const service = http.createServer(async (req, res) => {
     const known = svc.codes.get(b.code); svc.codes.delete(b.code);              // good once
     if (!known || known.challenge !== sha(String(b.verifier)) || b.target !== 'world') return end(400, {});
     if (svc.reply) return end(200, svc.reply);
-    const c = 'chk.' + randomBytes(24).toString('base64url'); svc.checks.set(c, known.player);
+    const c = randomBytes(64).toString('base64url'); svc.checks.set(c, known.player);
     return end(200, { playerId: known.player, displayName: 'Player ' + sha(known.player).slice(0, 6).toUpperCase(), ...(b.check === true ? { check: c } : {}) });
   }
   if (req.url === '/auth/game/check') {
@@ -145,7 +145,7 @@ async function contract() {
   }
   const odd = new Browser(g.port, '203.0.113.30'), so = await odd.begin();
   check('a code with other characters is refused', (await odd.back(so.state, 'x'.repeat(70) + '%2e')).code === 400);
-  const good = { playerId: person('c'), displayName: 'Player ABCDEF', check: 'chk.' + 'y'.repeat(30) }, bad = [{ ...good, more: 1 }, { playerId: good.playerId, displayName: good.displayName }, { ...good, check: 5 }, { ...good, check: 'a\nb'.repeat(10) }, { ...good, playerId: 'p_1' }, { ...good, displayName: '<b>' }, [good], 'x'.repeat(100), JSON.stringify({ ...good, displayName: 'P'.repeat(20000) })];
+  const good = { playerId: person('c'), displayName: 'Player ABCDEF', check: 'y'.repeat(86) }, bad = [{ ...good, check: 's1.' + 'a'.repeat(72) + '.signature' }, { ...good, more: 1 }, { playerId: good.playerId, displayName: good.displayName }, { ...good, check: 5 }, { ...good, check: 'a\nb'.repeat(10) }, { ...good, playerId: 'p_1' }, { ...good, displayName: '<b>' }, [good], 'x'.repeat(100), JSON.stringify({ ...good, displayName: 'P'.repeat(20000) })];
   let let_in = 0;
   for (const [i, v] of bad.entries()) { const b = new Browser(g.port, '203.0.114.' + (i + 1)), s = await b.begin(); svc.reply = v; const r = await b.back(s.state, approve(s.challenge, person('c'))); if (r.code !== 503 || (await b.status()).signedIn) let_in++; }
   svc.reply = null; check('any other reply than exactly playerId, displayName and check signs nobody in', !let_in, let_in);

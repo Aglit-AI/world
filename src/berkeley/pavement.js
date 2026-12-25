@@ -342,7 +342,7 @@ export function roadSurface(T,city,ground,lighting){
   };
 }
 
-export function pavementMaterial(T){
+export function pavementMaterial(T,halfColors=false){
   const mat=new T.MeshToonMaterial({side:T.DoubleSide,vertexColors:true});
   // Pack stone and roof relief into one mipmapped texture. Keep the mapped hue.
   const pixels=new Uint8Array(256*256*4);
@@ -377,9 +377,11 @@ export function pavementMaterial(T){
   surface.anisotropy=4;surface.needsUpdate=true;
   const map=pavementMap(T);
   // district.js batches roads and walls together. Match only its reserved
-  // paving swatches in linear RGB at vertices. Other faces keep their paint.
+  // paving swatches in linear RGB at vertices. Match the actual buffer
+  // precision instead of broadening the tolerance to include other faces.
+  const channel=v=>(halfColors?T.DataUtils.fromHalfFloat(T.DataUtils.toHalfFloat(v)):v).toFixed(7);
   const matches=(...swatches)=>swatches.map(hex=>{
-    const rgb=new T.Color(hex).toArray().map(v=>v.toFixed(7)).join(',');
+    const rgb=new T.Color(hex).toArray().map(channel).join(',');
     return 'all(lessThan(abs(color.rgb-vec3('+rgb+')),vec3(0.000001)))';
   }).join(' || ');
   const varying='varying vec3 pavingDetail;\n';

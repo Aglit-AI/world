@@ -9,18 +9,32 @@ function provider(lat,lon){
   if(lat>24&&lat<46&&lon>123&&lon<146)return 'gsi';
 }
 async function imagery(source,lat,lon,signal){
+  // The sampler owns a copy of the pixels. Release the drawing surface on
+  // every exit, including a failed export before its tiled retry starts.
+  const canvas=document.createElement('canvas');
+  try{return await composite(source,lat,lon,signal,canvas)}
+  finally{canvas.width=canvas.height=0}
+}
+async function composite(source,lat,lon,signal,canvas){
   const rad=Math.PI/180,R=6378137,a=R*lon*rad,b=R*Math.asinh(Math.tan(lat*rad));
   const scale=Math.cos(lat*rad),d=520/scale,w=1024;
   const bbox=[a-d,b-d,a+d,b+d].map(v=>v.toFixed(2)).join(',');
-  const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=w;
-  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  let ctx;
   async function draw(url,x=0,y=0,n=w){
     const res=await fetch(url,{signal,credentials:'omit',referrerPolicy:'no-referrer'});
     if(!res.ok||!res.headers.get('content-type')?.startsWith('image/'))throw Error('No coverage');
-    const bmp=await createImageBitmap(await res.blob());
-    if(!signal.aborted)ctx.drawImage(bmp,x,y,n,n);
-    bmp.close();
+    const blob=await res.blob();
+    if(signal.aborted)throw signal.reason;
+    const bmp=await createImageBitmap(blob);
+    try{
+      if(signal.aborted)throw signal.reason;
+      if(!ctx){
+        canvas.width=canvas.height=w;
+        ctx=canvas.getContext('2d',{willReadFrequently:true});
+        if(!ctx)throw Error('Image canvas unavailable');
+      }
+      ctx.drawImage(bmp,x,y,n,n);
+    }finally{bmp.close()}
   }
   if(source==='usgs-tiles'){
     // The export endpoint sometimes stalls. The provider also publishes
