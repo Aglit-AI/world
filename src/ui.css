@@ -1326,11 +1326,7 @@ html { overscroll-behavior: none; }
 .atlas-tiles,.atlas-pins {position:absolute;inset:0;pointer-events:none}
 .atlas-tiles {filter:saturate(.84) sepia(.18)}
 .atlas-tiles img {position:absolute;top:0;left:0;width:256px;height:256px;max-width:none}
-.atlas-detail {position:absolute;inset:0;pointer-events:none;fill:#ffb518;fill-opacity:.38;stroke:#b36900;stroke-width:2;stroke-linejoin:round}
-.atlas-detail-key {position:absolute;top:12px;right:12px;z-index:3;pointer-events:none;
-  background:#fff9eaf5;color:#443212;padding:6px 9px;border-radius:8px;box-shadow:0 1px 4px #35200540;font:600 12px/1.2 system-ui}
-.atlas-detail-key::before {content:'';display:inline-block;vertical-align:-1px;margin-right:6px;width:10px;height:10px;
-  border:2px solid #b36900;border-radius:3px;background:#ffce65}
+.atlas-detail {position:absolute;inset:0;pointer-events:none;fill:#f8c865;fill-opacity:.085;stroke:#c5963e;stroke-opacity:.32;stroke-width:1;stroke-linejoin:round}
 .atlas-pin {position:absolute;width:21px;height:21px;transform:translate(-50%,-50%) rotate(45deg);border:3px solid #fff7da;border-radius:5px;background:#107c88;box-shadow:0 0 0 2px #243049,2px 3px 7px #24304955}
 .atlas button.atlas-pin {cursor:pointer;pointer-events:auto}
 .atlas-pin.player {background:#294bbc;border-radius:50%;z-index:2;width:16px;height:16px}

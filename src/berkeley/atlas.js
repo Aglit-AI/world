@@ -15,25 +15,24 @@ function coords(x,y){
 }
 // Project once when opening the atlas. The overlay shares the tile redraw
 // schedule and stays below the interactive pins, even at regional zoom.
-function detailLayer(svg,key){
-  const areas=detailedAreas.map(({name,polygons})=>{
+function detailLayer(svg){
+  const areas=detailedAreas.map(({polygons})=>{
     const rings=polygons.map(ring=>ring.map(([lon,lat])=>project(lat,lon)));
     const points=rings.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
     const left=Math.min(...xs),top=Math.min(...ys),right=Math.max(...xs),bottom=Math.max(...ys);
     const path=document.createElementNS(svg.namespaceURI,'path');
     svg.append(path);
-    return {name,rings,path,x:(left+right)/2,y:(top+bottom)/2,rx:(right-left)/2,ry:(bottom-top)/2};
+    return {rings,path,x:(left+right)/2,y:(top+bottom)/2,rx:(right-left)/2,ry:(bottom-top)/2};
   });
   return (cx,cy,scale,w,h)=>{
-    const dots=[],visible=[];
-    for(const {name,rings,path,x,y,rx,ry} of areas){
+    const dots=[];
+    for(const {rings,path,x,y,rx,ry} of areas){
       const u=w/2+(x-cx-Math.round(x-cx))*scale,v=h/2+(y-cy)*scale;
       const marker=Math.max(rx,ry)*scale<13;
       const dx=marker?19:rx*scale,dy=marker?19:ry*scale;
       if(u+dx<0||u-dx>w||v+dy<0||v-dy>h){
         path.removeAttribute('d');continue;
       }
-      visible.push(name);
       if(marker){
         if(dots.some(([a,b])=>Math.hypot(a-u,b-v)<38)){path.removeAttribute('d');continue}
         dots.push([u,v]);
@@ -44,8 +43,6 @@ function detailLayer(svg,key){
           (u+(a-x)*scale)+','+(v+(b-y)*scale)).join(' ')+'Z').join(''));
       }
     }
-    key.hidden=!visible.length;
-    key.setAttribute('aria-label','AI-crafted detail: '+visible.join(', '));
   };
 }
 function coordinatePair(text){
@@ -83,7 +80,6 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       <div class="atlas-tiles"></div>
       <svg class="atlas-detail" aria-hidden="true" width="100%" height="100%"></svg>
       <div class="atlas-pins"></div>
-      <span class="atlas-detail-key" role="img" hidden>AI-crafted detail</span>
       <div class="atlas-nav"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button><button aria-label="Center on player">◎</button></div>
       <div class="atlas-trip" hidden>
         <div class="atlas-destination" role="status"></div>
@@ -107,7 +103,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     $('.atlas-nav button:last-child').setAttribute('aria-label','Center on starting point');
   }else coveragePanel($('.atlas-coverage'),readCoverage);
   const me=project(...frame.coords(px,pz)),images=new Map();
-  const drawDetail=detailLayer($('.atlas-detail'),$('.atlas-detail-key'));
+  const drawDetail=detailLayer($('.atlas-detail'));
   // A street can have dozens of labelled segments, and a campus site may
   // be present in both layers. Keep a single nearby result per named place.
   const locations=new Map();
