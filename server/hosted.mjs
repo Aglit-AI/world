@@ -120,7 +120,7 @@ export async function start(root, attach) {
   const last = visitorOf(cfg);
   const visitor = cfg.forwarded === true ? (req) => addrKey(last(req)) : () => '';      // '' = asked on this machine itself, such as a health check: not counted
   const limits = storeLimits(process.env), count = visitors(visitor);
-  const port = Number(process.env.PORT || 8080), files = staticHandler(root, { memory: true, ipOf: visitor }), csp = policy(root, frame), campusCsp = policy(root, frame, true);
+  const port = Number(process.env.PORT || 8080), files = staticHandler(root, { memory: true, ipOf: visitor, clientPrefix: cfg.clientPrefix }), csp = policy(root, frame, false, open && cfg.environment === 'production'), campusCsp = policy(root, frame, true);
   const json = (res, body) => { res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(JSON.stringify(body)); };
   const receiveSurvey=surveys({data:process.env.AGLIT_DATA_DIR,origin,ipOf:visitor});
   const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, connectionsCheckingInterval: ROOM.checkMs, keepAliveTimeout: 5000 }, (req, res) => {

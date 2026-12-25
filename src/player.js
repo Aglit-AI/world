@@ -929,7 +929,7 @@ export function buildHumanoid(model, opts) {
     setAnim(name, op) { setAnim(h, name, op); },
     update(dt, moveSpeed01) { updateHumanoid(h, dt, moveSpeed01 || 0); },
     setFace(mood) { setFace(h, mood); },
-    setWeaponVisible(v) { h.weaponShown = !!v; if (h.weapon) h.weapon.obj.visible = h.weaponShown; },
+    setWeaponVisible(v) { h.weaponShown = !!v; if (h.weapon) h.weapon.obj.visible = h.weaponShown && !G.sys.real; },
     headPos(out) {
       h.head.updateWorldMatrix(true, false);
       const e = h.head.matrixWorld.elements;
@@ -980,7 +980,7 @@ export function rearm(h, type) {
     const list = []; n.obj.traverse((ob) => { if (ob.isMesh && !ob.userData.noOutline && !ob.userData.isOutline && !ob.material.transparent) list.push(ob); });
     for (const ob of list) addOutline(ob, Math.round((0.015 * clamp(h.k, 0.85, 1.1) / (ob.scale.x || 1)) * 2000) / 2000);
   }
-  h.weapon = n; h.wtype = type; n.obj.visible = h.weaponShown;
+  h.weapon = n; h.wtype = type; n.obj.visible = h.weaponShown && !G.sys.real;
   n.gemMat.color.copy(w.gemMat.color); n.gemMat.emissive.copy(w.gemMat.emissive);
   if (h.skin) gripFor(h.skin, h);
   h.stowed = !stowed; setStowed(h, stowed);
@@ -1469,6 +1469,9 @@ function brace(h, p, pose) {
 }
 
 function updateHumanoid(h, dt, move01) {
+  // Applies to the local hero, companions and remote rigs. Preserve the saved
+  // loadout and temporary visibility overrides for the return to Dream Land.
+  if (h.weapon) h.weapon.obj.visible = h.weaponShown && !G.sys.real;
   // A one-shot animation can outlive the movement state (especially a fall).
   const flying = h === G.player.hum ? S.base === 'glide' && !P.grounded && !S.dead && !S.stunned && !P.ride : h.anim === 'glide';
   if (h.flap || (h.kite && flying)) {

@@ -5,6 +5,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import * as core from './core.js';
+import { compactGraphics } from './quality/index.js';
 import './gestures/first.js';   // the open row of faces gets its number keys first
 import './earth/shape.js';   // the wide world (WORLD.md): the ground outside the first island
 import * as data from './data.js';
@@ -66,6 +67,7 @@ function bootFailure(text) {
 // -----------------------------------------------------------------------------
 // 2. RENDERER
 // -----------------------------------------------------------------------------
+let graphicsLost = false;
 function createRenderer() {
   canvas = document.getElementById('game-canvas');
   renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -74,13 +76,33 @@ function createRenderer() {
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(C.CAM_FOV, 1, 0.25, 1500);
   G.three.renderer = renderer; G.three.scene = scene; G.three.camera = camera; G.three.canvas = canvas;
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (started) save(true); });
+  canvas.addEventListener('webglcontextlost', e => {
+    e.preventDefault();
+    graphicsLost = true;
+    if (started) save(true);
+    const notice = document.createElement('div');
+    notice.id = 'graphics-recovery';
+    notice.setAttribute('role', 'status');
+    notice.style.cssText = 'position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#1e1a3a;color:white';
+    notice.textContent = 'Restoring graphics…';
+    document.body.appendChild(notice);
+  });
+  // three.js restores its own context first. Other listeners repaint the
+  // procedural textures before the next frame. Never reload the journey.
+  canvas.addEventListener('webglcontextrestored', () => {
+    graphicsLost = false;
+    lastT = performance.now(); nextFrame = 0;
+    document.getElementById('graphics-recovery')?.remove();
+    resize();
+  });
   stage.attach(renderer, scene, camera, G.settings.quality);
   resize();
 }
 function resize() {
-  if (!renderer) return;
-  const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
+  if (!renderer || graphicsLost) return;
+  // The canvas tracks the visible viewport as Safari shows its browser bars.
+  const w = Math.max(1, canvas.clientWidth || window.innerWidth);
+  const h = Math.max(1, canvas.clientHeight || window.innerHeight);
   stage.resize(w, h, PIXEL_RATIO[G.settings.quality] || 2);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
@@ -113,6 +135,8 @@ function startGame(saveData, returning = false) {
   const loaded = !!saveData && core.applySave(saveData);
   if (!loaded) core.newGame();
   Object.assign(G.settings, settings);
+  // Older journeys may already own drops registered by the adventure modules.
+  if (loaded && Object.keys(G.inv.items).some(id => !data.ITEMS[id])) G.sys.prepareDream?.();
   if (!started) core.installHotSnapshot(core.serialize);
   started = true;
   autosaveT = 0; saveQueued = false;
@@ -136,11 +160,12 @@ function visitEarth({ real, destination }) {
     // Coordinate links start with the same character selection, without joining
     // a multiplayer room for one frame or replacing the stored adventure.
     real.activate();
+    document.documentElement.classList.add('exploring-earth');
     if (direct) { startGame(continueSave()); adventure = core.serialize(); }
     real.enter(destination, adventure.player, {hours:adventure.time.hours,day:adventure.time.day,env:adventure.env});
   } catch (err) {
     console.error('[Full World] entering failed', err);
-    returnToAdventure();
+    if (G.sys.real) G.sys.prepareDream().then(ready => { if (ready) returnToAdventure(); });
     emit('toast', { text: 'Full World could not load. Please try again.', kind: 'warn' });
   }
 }
@@ -152,6 +177,7 @@ function returnToAdventure() {
   const latest = G.sys.real.returnPoint && core.serialize();
   const checkpoint = core.isUsableSave(latest) ? latest : adventure;
   guard('leave Full World', G.sys.real.deactivate);
+  document.documentElement.classList.remove('exploring-earth');
   adventure = null;
   // game:start rebuilds the adventure NPCs and gear, and resumes the chosen channel.
   if (checkpoint) startGame(checkpoint, true);
@@ -220,6 +246,14 @@ function frame(rawDt) {
   if (home) guard('home input', home.input, dt);
   if (G.sys.build) guard('build input', G.sys.build.input, dt);   // build/: shared building in the start area (BUILD.md)
   if (net) guard('net begin', net.begin, dt);
+  const exploring = !!G.sys.real;
+  // Fishing and placement can use a tap. No combat action should follow it
+  // on Earth, whether it came from touch, keyboard, mouse or controller.
+  if (exploring) {
+    const it = G.intent;
+    it.attack = it.attackHeld = it.attackReleased = it.skill = it.ult = it.lockOn = false;
+    it.attackHeldT = 0;
+  }
   if (G.mode !== 'menu' || live) guard('world', world.update, dt);
   if (G.sys.weather && (G.mode !== 'menu' || live)) guard('weather', G.sys.weather.update, dt);   // weather/: the forecast, puddles, petals (WEATHER.md)
   if (home && (G.mode !== 'menu' || live)) guard('home', home.update, dt);
@@ -232,7 +266,7 @@ function frame(rawDt) {
   if (G.mode === 'play' || G.mode === 'dialogue' || G.mode === 'dead' || (live && G.mode === 'menu')) guard('player', player.update, sdt);
   // A time stop holds hostile simulations only. Heroes, camera, input, networking
   // and the combat resolver keep running, so strikes can still land.
-  const stopped = T.frozenUntil > T.now;
+  const stopped = exploring || T.frozenUntil > T.now;
   if (!stopped && (G.mode === 'play' || live)) guard('enemies', enemies.update, live ? dt : sdt);
   if (!stopped && (G.mode === 'play' || live)) guard('veyrhowl', veyrhowl.update, live ? dt : sdt);
   if (G.mode === 'play' || G.mode === 'dialogue') guard('slimes', slimes.update, dt);
@@ -245,14 +279,14 @@ function frame(rawDt) {
   if (G.sys.carry) guard('carry', G.sys.carry.update, dt);
   if (G.sys.potions) guard('potions', G.sys.potions.update, dt);
   if (G.sys.craft) guard('craft', G.sys.craft.update, dt);
-  if (G.sys.duel) G.sys.duel.update();                                       // friendly fire
+  if (!exploring && G.sys.duel) G.sys.duel.update();                                       // friendly fire
   if (!stopped) guard('hunts', updateHunts, sdt);
   if (G.mode === 'play' || live) guard('combat', combat.update, sdt);
-  if (G.sys.timing) guard('timing', G.sys.timing.update, dt);
+  if (!exploring && G.sys.timing) guard('timing', G.sys.timing.update, dt);
   if (!stopped && G.sys.worldboss) guard('worldboss', G.sys.worldboss.update, sdt);
   if (!stopped && G.sys.monsters) guard('monsters', G.sys.monsters.update, sdt);
   if (!stopped && G.sys.heights) guard('heights', G.sys.heights.update, sdt);
-  if (G.sys.temples) guard('temples', G.sys.temples.update, sdt);
+  if (!exploring && G.sys.temples) guard('temples', G.sys.temples.update, sdt);
   if (G.sys.talk) guard('talk', G.sys.talk.update, dt);
   if (G.mode === 'play' || G.mode === 'dialogue') guard('quests', quests.update, dt);
   else if (live && G.mode === 'menu') guard('people', quests.people, dt);        // a shop is open in a shared room: whoever sells keeps moving
@@ -268,23 +302,23 @@ function frame(rawDt) {
   if (G.sys.raise) guard('raise', G.sys.raise.update, dt);
   if (G.sys.gestures) guard('gestures', G.sys.gestures.update, dt);   // gestures/: holding and using things, gestures, the wheel (GESTURES.md)
   if (G.sys.trapping) guard('trapping', G.sys.trapping.update, dt);   // trapping/: traps and what they hold (TRAPPING.md)
-  if (G.sys.spears) guard('spears', G.sys.spears.update, dt);
+  if (!exploring && G.sys.spears) guard('spears', G.sys.spears.update, dt);
   if (G.sys.carry) guard('carry late', G.sys.carry.late, dt);   // carry/: what friends hold, after they moved
   if (G.sys.sea) guard('sea late', G.sys.sea.late, dt);     // everybody aboard sits where the skiff is drawn
   if (G.sys.wood) guard('wood', G.sys.wood.update, dt);   // wood/: felling trees (WOOD.md)
   if (G.mode !== 'menu' || live) {
     guard('fx', fx.update, dt);
     if (!(home && home.tending && homeCamera(dt)) && !(G.sys.build && G.sys.build.camera(dt))) guard('camera', player.updateCamera, dt);
-    if (G.sys.temples) guard('temple camera', G.sys.temples.frame, dt);     // its walls, after the camera has moved
+    if (!exploring && G.sys.temples) guard('temple camera', G.sys.temples.frame, dt);     // its walls, after the camera has moved
     guard('title cast', titlecast.update, dt);
   }
   guard('pet page', pet.frame, dt);                         // changing its look: its own camera, after the game's
   guard('mount page', mount.frame, dt);
   if (G.sys.shapes) guard('shapes', G.sys.shapes.update, dt);   // shapes/: players who are a creature (SHAPES.md)
-  guard('hunts late', updateHunts.late, dt);
+  if (!exploring) guard('hunts late', updateHunts.late, dt);
   if (G.sys.earth) guard('earth', G.sys.earth.update, dt);  // earth/: the lands and sea outside the first island (WORLD.md)
   guard('epic', epic.update, dt);                           // epic/: the spectacle of great fights, after the camera (src/epic/EPIC.md)
-  if (G.sys.timing) guard('answer view', G.sys.timing.view, dt);   // timing/: in on the hero and the foe after a parry
+  if (!exploring && G.sys.timing) guard('answer view', G.sys.timing.view, dt);   // timing/: in on the hero and the foe after a parry
   guard('audio', audio.update, dt);
   guard('ui', ui.update, dt);
   guard('render', draw, dt);
@@ -308,7 +342,7 @@ let nextFrame = 0, lastLimit = 0;
 document.addEventListener('visibilitychange', () => { nextFrame = 0; });
 function loop(t) {
   requestAnimationFrame(loop);
-  if (t <= lastT) return;
+  if (graphicsLost || t <= lastT) return;
   const limit = frameLimit(t), interval = 1000 / limit;
   // Retain the fractional remainder on displays whose refresh rate isn't a multiple of the cap.
   if (lastLimit !== limit || t - nextFrame >= interval) nextFrame = t;
@@ -430,7 +464,9 @@ async function boot(hot) {
     // Start the same cached district job used by Play. Wait only for the shared
     // model kit so the roofs reuse its decoded textures. Activation still waits
     // for the player, handlers and collision system, even on a very fast click.
-    ui.prepareOpeningWorld().catch(() => {});
+    // On compact devices only warm the data. Building the city here competes
+    // with the first character, terrain bake and scenery decodes for memory.
+    if (!compactGraphics) ui.prepareOpeningWorld().catch(() => {});
   }
   await progress('Raising the island…', 0.08);
   core.buildTerrain();
@@ -469,8 +505,15 @@ async function boot(hot) {
   if (hotData) await Promise.race([ownReady, new Promise((ok) => setTimeout(ok, 5000))]);
   if (hotData || !G.sys.enteringWorld) guard('compile', stage.compile);
 
-  on('ui:newGame', () => { memSave = null; hotData = null; startGame(null); });
-  on('ui:continue', () => startGame(continueSave()));
+  // Share a single load across map previews, travel and saved adventures.
+  // A failed download leaves the current world playable and can be retried.
+  let dreamJob;
+  const prepareDream = G.sys.prepareDream = () => dreamJob ??= import('./dream-runtime.js')
+    .then(async m => { await world.prepareDream(); await m.install(ctx); }).then(() => { G.sys.dreamReady = true; return true; })
+    .catch(err => { dreamJob = null; console.warn('[Dream Land] loading failed', err); return false; });
+  if (hotData) await prepareDream();
+  on('ui:newGame', async () => { memSave = null; hotData = null; if (await prepareDream()) startGame(null); });
+  on('ui:continue', async () => { if (await prepareDream()) startGame(continueSave()); });
   on('ui:fullWorld', visitEarth);
   on('ui:dwamptopia', returnToAdventure);
   on('ui:quitToTitle', quitToTitle);
@@ -488,7 +531,17 @@ async function boot(hot) {
     document.body.append(notice);
   });
   on('settings:changed', (e) => { if (e && e.key === 'quality') resize(); });
-  window.addEventListener('resize', resize);
+  // Safari's address bar animates through many intermediate heights. Avoid
+  // replacing the full post-processing chain at every intermediate size.
+  let pendingResize;
+  const viewportChanged = compactGraphics ? () => {
+    clearTimeout(pendingResize);
+    pendingResize = setTimeout(resize, 120);
+  } : resize;
+  window.addEventListener('resize', viewportChanged);
+  if (compactGraphics && typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(viewportChanged).observe(canvas);
+  }
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
   window.addEventListener('pagehide', () => save(true));
 
@@ -500,11 +553,6 @@ async function boot(hot) {
   import('./chapel/index.js').then((m) => { m.init(ctx); G.sys.chapel = m; }).catch((err) => console.warn('[main] the bell of the church is not available', err));   // CHAPEL.md
   import('./talk/index.js').then((m) => { m.init(); G.sys.talk = m; }).catch((err) => console.warn('[main] open conversations are not available', err));
   import('./touch.js').then((m) => { m.init(); G.sys.touch = m; }).catch((err) => console.warn('[main] thumb controls are not available', err));
-  import('./timing/index.js').then((m) => { m.init(ctx); G.sys.timing = m; }).catch((err) => console.warn('[main] parry and timed dodge are not available', err));
-  import('./worldboss/index.js').then((m) => { m.init(ctx); G.sys.worldboss = m; }).catch((err) => console.warn('[main] world foes are not available', err));
-  import('./monsters/index.js').then((m) => { m.init(ctx); G.sys.monsters = m; }).catch((err) => console.warn('[main] wild monsters are not available', err));
-  import('./monsters/heights/index.js').then((m) => { m.init(ctx); G.sys.heights = m; }).catch((err) => console.warn('[main] the monsters of the heights are not available', err));
-  import('./temples/index.js').then((m) => { m.init(ctx); G.sys.temples = m; }).catch((err) => console.warn('[main] temples are not available', err));
   import('./move/teleport.js').then((m) => m.init(ctx)).catch((err) => console.warn('[main] one-click travel is not available', err));   // MOVE.md
   import('./gestures/index.js').then((m) => { m.init(ctx); G.sys.gestures = m; }).catch((err) => console.warn('[main] gestures are not available', err));   // GESTURES.md
   import('./fishing/index.js').then((m) => { m.init(ctx); G.sys.fishing = m; }).catch((err) => console.warn('[main] fishing is not available', err));
@@ -518,10 +566,8 @@ async function boot(hot) {
   import('./kevins/index.js').then((m) => { m.init(ctx); G.sys.kevins = m; }).catch((err) => console.warn('[main] the slime factory is not available', err));   // KEVINS.md
   import('./strays/index.js').then((m) => { m.init(ctx); G.sys.strays = m; }).catch((err) => console.warn('[main] Kaya and Toro are not available', err));   // src/strays/STRAYS.md
   import('./trapping/index.js').then((m) => { m.init(ctx); G.sys.trapping = m; }).catch((err) => console.warn('[main] traps are not available', err));   // TRAPPING.md
-  import('./spears/index.js').then((m) => { m.init(ctx); G.sys.spears = m; }).catch((err) => console.warn('[main] throwing spears is not available', err));   // SPEARS.md
   import('./potions/index.js').then((m) => { m.init(ctx); G.sys.potions = m; }).catch((err) => console.warn('[main] potions are not available', err));   // POTIONS.md
   import('./weaponswap.js').then((m) => { m.init(); G.sys.weaponswap = m; }).catch((err) => console.warn('[main] changing weapons in play is not available', err));
-  import('./duel/index.js').then((m) => { m.init(); G.sys.duel = m; }).catch((err) => console.warn('[main] friendly fire is not available', err));   // FRIENDLYFIRE.md
   import('./earth/index.js').then((m) => { m.init(ctx); G.sys.earth = m; }).catch((err) => console.warn('[main] the wide world is not available', err));   // WORLD.md
   import('./invent/index.js').then((m) => { m.init(ctx); G.sys.invent = m; }).catch((err) => console.warn('[main] inventions are not available', err));   // INVENT.md
   import('./raise/index.js').then((m) => { m.init(ctx); G.sys.raise = m; }).catch((err) => console.warn('[main] quick building is not available', err));   // src/raise/RAISE.md

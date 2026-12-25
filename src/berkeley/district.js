@@ -39,6 +39,7 @@ import {esplanade} from './esplanade.js';
 import { landscape } from './landscape.js';
 import { terrain } from './terrain.js';
 import { roofBuilder } from './roofs.js';
+import {compactGraphics} from '../quality/index.js';
 import * as T from 'three';
 import { VILLAGE, PAPER, LANTERN } from '../anime/look/palette.js';
 const clamp=T.MathUtils.clamp;
@@ -638,7 +639,8 @@ for(const [width,path] of data.paths)if(!width){
 const onSteps=(x,z)=>eastAsianSurface(x,z,entranceGround(x,z,-1000,false))>-999;
 const garden={...data,entries,treeFits,surveyTrees:survey.trees,onSteps};
 const slacklines=esplanade(city,garden,surface,offset);
-const m=pavementMaterial(T);
+const halfColors=compactGraphics&&gl.capabilities.isWebGL2;
+const m=pavementMaterial(T,halfColors);
 const towerGround=campanileSteps(city,ground,offset,garden,m);
 const walkingGround=(x,z,treads=false)=>eastAsianSurface(x,z,entranceGround(x,z,towerGround(x,z,treads),treads),treads);
 const palms=palmBuilder();
@@ -647,10 +649,13 @@ const drawGround=await landscape(city,garden,surface,roofs,rand,offset,()=>({roa
 // Cull fine trim as a block once even its nearest edge is distant.
 const fineTrim=new Set();
 let trimX=Infinity,trimY=Infinity,trimZ=Infinity;
-let viewX=gladeStart.x,viewZ=gladeStart.z;
+let viewX=gladeStart.x,viewZ=gladeStart.z,viewHeight=0,resumeBuildings;
 function showGround(camera,walking,altitude=0){
   const {x,y,z}=camera.position;
-  if(walking){viewX=x;viewZ=z}
+  if(walking){
+    viewX=x;viewZ=z;viewHeight=altitude;
+    if(resumeBuildings&&frame.home&&(!compactGraphics||!roads.builtThisFrame))resumeBuildings();
+  }
   if(walking&&((x-trimX)**2+(y-trimY)**2+(z-trimZ)**2>16)){
     trimX=x;trimY=y;trimZ=z;
     for(const mesh of fineTrim){
@@ -666,6 +671,30 @@ const wildlife=campusWildlife(city,garden.trees.concat(garden.pollards),data.pat
 const paint=trimPaint(lighting);
 const panels={glass:towerPaint(false),masonry:towerPaint(true)};
 const cube=new T.BoxGeometry(),dummy=new T.Object3D();
+// These static batches contain independent triangles. Write the shared face
+// normal directly to normalized shorts, avoiding temporary float normals.
+// Keep positions, UVs, instances and the collision model at full precision.
+const ab=new T.Vector3(),cb=new T.Vector3(),middle=new T.Vector3();
+function finishFaces(geo){
+  if(!compactGraphics){geo.computeVertexNormals();return}
+  const p=geo.attributes.position.array,n=new Int16Array(p.length);
+  for(let i=0;i<p.length;i+=9){
+    middle.fromArray(p,i+3);
+    ab.fromArray(p,i).sub(middle);
+    cb.fromArray(p,i+6).sub(middle).cross(ab).normalize();
+    n[i]=n[i+3]=n[i+6]=Math.round(cb.x*32767);
+    n[i+1]=n[i+4]=n[i+7]=Math.round(cb.y*32767);
+    n[i+2]=n[i+5]=n[i+8]=Math.round(cb.z*32767);
+  }
+  geo.setAttribute('normal',new T.BufferAttribute(n,3,true));
+}
+function faceColors(values){
+  if(!halfColors)return new T.Float32BufferAttribute(values,3);
+  // Linear colours include highlights above 1, so avoid clamping to bytes.
+  const color=new T.Float16BufferAttribute(values.length,3);
+  for(let i=0;i<values.length;i++)color.array[i]=T.DataUtils.toHalfFloat(values[i]);
+  return color;
+}
 function bake(parent){
 // Flat window sheets sit on solid, shadow-casting walls.
 function add(mesh,cast=true){mesh.castShadow=cast;mesh.receiveShadow=true;parent.add(mesh)}
@@ -674,14 +703,14 @@ for(const batch of bins.values()){
     const geo=new T.BufferGeometry(),{v,uv,c}=batch.frontage;
     geo.setAttribute('position',new T.Float32BufferAttribute(v,3));
     geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-    geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.computeVertexNormals();
+    geo.setAttribute('color',faceColors(c));finishFaces(geo);
     add(new T.Mesh(geo,frontagePaint(lighting)),false);
   }
   for(const key of ['glass','masonry']){
     const {v,uv}=batch[key];if(!v.length)continue;
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(v,3));
-    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));finishFaces(geo);
     add(new T.Mesh(geo,panels[key]),false);
   }
   if(batch.v.length){
@@ -696,7 +725,8 @@ for(const batch of bins.values()){
       flags.fill(face<0?3:2,i,i+6);
     }
     geo.setAttribute('roofFace',new T.BufferAttribute(flags,1));
-    geo.setAttribute('position',new T.Float32BufferAttribute(batch.v,3));geo.setAttribute('color',new T.Float32BufferAttribute(batch.c,3));geo.computeVertexNormals();add(new T.Mesh(geo,m));
+    geo.setAttribute('position',new T.Float32BufferAttribute(batch.v,3));
+    geo.setAttribute('color',faceColors(batch.c));finishFaces(geo);add(new T.Mesh(geo,m));
   }
   for(const [rows,material] of [[batch.boxes,paint],[batch.trim,paint],[batch.lights,lightWindows],[batch.warm,warm],[batch.cool,cool]]){
     if(!rows.length)continue;
@@ -717,6 +747,7 @@ bins.clear();g=null;
 }
 bake(city);
 function rebuild(){
+  resumeBuildings=null;
   for(const mesh of architecture.children){
     if(mesh.isInstancedMesh)mesh.dispose();
     else mesh.geometry.dispose();
@@ -735,26 +766,27 @@ if(offset){
   // Load the Glade and its skyline first. Reprioritize if a direct link
   // places the player elsewhere while the first districts are still loading.
   const pending=[...zones.values()];
-  let sortedX=Infinity,sortedZ=Infinity;
-  function distance(zone){
-    let d=Infinity;
-    for(const b of zone)d=Math.min(d,(b.x-viewX)**2+(b.z-viewZ)**2);
-    return d;
-  }
+  // Only advance on an active campus view. A hidden district has no
+  // outstanding timer to cancel on teleport or entry into Dream Land.
+  let sortedX=Infinity,sortedZ=Infinity,gap=0;
   function batch(){
-    if((viewX-sortedX)**2+(viewZ-sortedZ)**2>48**2){
-      pending.sort((a,b)=>distance(a)-distance(b));
-      sortedX=viewX;sortedZ=viewZ;
+    const reach=compactGraphics?360+Math.max(0,viewHeight)*2:Infinity;
+    // Distance can shrink by at most camera travel since the last scan.
+    if(gap>reach+Math.hypot(viewX-sortedX,viewZ-sortedZ))return;
+    let nearest=0,best=Infinity;
+    for(let i=0;i<pending.length;i++)for(const b of pending[i]){
+      const d=(b.x-viewX)**2+(b.z-viewZ)**2;
+      if(d<best){best=d;nearest=i}
     }
-    const near=distance(pending[0])<180**2;
-    buildings(pending.shift(),architecture);bake(architecture);
-    if(near)gl.shadowMap.needsUpdate=true;
-    if(pending.length)requestAnimationFrame(()=>{
-      if(distance(pending[0])>225**2&&globalThis.requestIdleCallback)requestIdleCallback(batch,{timeout:60});
-      else batch();
-    });
+    sortedX=viewX;sortedZ=viewZ;gap=Math.sqrt(best);
+    if(gap>reach)return;
+    const zone=pending[nearest];
+    const source=compactGraphics&&zone.length>6?zone.splice(0,6):pending.splice(nearest,1)[0];
+    buildings(source,architecture);bake(architecture);
+    if(gap<180)gl.shadowMap.needsUpdate=true;
+    if(!pending.length)resumeBuildings=null;
   }
-  if(pending.length)batch();
+  if(pending.length){resumeBuildings=batch;batch()}
 }else rebuild();
 function platform({ring,seg}){
   if(seg){

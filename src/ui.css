@@ -1029,6 +1029,16 @@ body.preparing-world { background: radial-gradient(ellipse at 70% 30%,#65649d,#3
 .world-notices { flex-basis:100%; text-align:center; font-size:13px; }
 .world-notices a { color:inherit; text-decoration:underline; text-underline-offset:.18em; }
 .title-actions .world-notices { order:4; color:#a3ede6; }
+html.exploring-earth #ui-root :is(.sk-skill,.sk-ult,.sk-deny,.tb-attack,.tb-lock,.hud-combo,.tm-keys,.tm-row,.spr) { display:none !important; }
+.title-welcome { flex-basis:100%; font:700 21px/1.2 var(--f-display); color:var(--gold); overflow-wrap:anywhere; text-align:center; }
+.title-signin { display:flex; order:2; flex-basis:100%; align-items:center; gap:6px; font-size:14px; }
+.title-signin span { white-space:nowrap; padding-inline:4px; }
+.title-actions .title-signin .btn.sso { flex:1; min-width:0; min-height:44px; padding:6px 3px; gap:5px; }
+.title-actions .title-retry { order:2; min-height:44px; flex-basis:100%; }
+@media (max-width:350px) { .title-signin span { padding:0; font-size:12px; } }
+@supports (height: 100dvh) {
+  #game-canvas, #ui-root { height:100dvh; }
+}
 .world-registration { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; line-height:1.4; }
 .world-registration label { flex:1 1 260px; font-size:14px; cursor:pointer; text-align:left; }
 .world-registration input { width:18px; height:18px; margin:0 4px 0 0; vertical-align:middle; accent-color:#ffda87; }

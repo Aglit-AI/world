@@ -41,6 +41,7 @@ export function infill({cells,places,names,at,owns,campus,x0,z0,span,clearings,r
   const canvas=document.createElement('canvas'),side=Math.ceil(span/2);
   canvas.width=canvas.height=side;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  if(!ctx){canvas.width=canvas.height=0;return}
   ctx.scale(.5,.5);ctx.translate(-x0,-z0);ctx.lineJoin=ctx.lineCap='round';
   function reserve({paths,shade,width}){
     ctx.beginPath();
@@ -52,8 +53,13 @@ export function infill({cells,places,names,at,owns,campus,x0,z0,span,clearings,r
     if(shade)ctx.fill('evenodd');
     if(width){ctx.lineWidth=width;ctx.stroke()}
   }
-  clearings.forEach(reserve);vegetation.forEach(reserve);routes.forEach(reserve);
-  const occupied=ctx.getImageData(0,0,side,side).data;
+  // This occupancy copy outlives the canvas. Free its backing before the
+  // same tile allocates another full-size mask for vegetation.
+  let occupied;
+  try{
+    clearings.forEach(reserve);vegetation.forEach(reserve);routes.forEach(reserve);
+    occupied=ctx.getImageData(0,0,side,side).data;
+  }finally{canvas.width=canvas.height=0}
   let count=0;
   for(const {p,i,j,fixed} of candidates.concat(housing)){
     if(count>=(fixed?640:128)){if(fixed)break;continue}

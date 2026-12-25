@@ -57,7 +57,7 @@ export function init(n) {
   document.head.append(el('link', '', null, null, { rel: 'stylesheet', href: new URL('./net.css', import.meta.url).href }));
   root = el('div'); root.id = 'net';
   tags = el('div'); log = el('div', 'net-log'); log.setAttribute('aria-live', 'polite');
-  pill = button('', 'net-pill', () => open(), 'Playing together');
+  pill = button('', 'net-pill', () => net.retrying ? net.reconnect() : open(), 'Playing together');
   hud = el('div', 'net-hud', null, [pill]);
   // The control legend belongs to the player's health card. Only messages
   // and the actual world marker belong in the 3D view.
@@ -297,7 +297,8 @@ async function copy() {
 let conversation = '';
 export function refresh() {
   if (!root) return;
-  actions.hidden = hud.hidden = !net.live;
+  actions.hidden = !net.live;
+  hud.hidden = !net.live && !net.retrying && net.status !== 'connecting' && net.status !== 'lost';
   const scope = net.choice === 'world' ? channelHash() : net.live ? net.room : net.choice;
   if (scope !== conversation) {
     conversation = scope;
@@ -313,7 +314,10 @@ export function refresh() {
     clearPending(); talk.firstChild.value = '';
   } else if (!talk.hidden) aim();
   const st = net.status, n = net.live ? [...heroes.all()].length + 1 : 0;
-  pill.replaceChildren(el('span', 'net-dot', null, null, { style: 'background:' + (st === 'on' ? '#4fbf6b' : '#e8432e') }), el('span', '', st === 'on' ? n + (n === 1 ? ' player' : ' players') : 'Reconnecting…'));
+  const label = net.retrying ? 'Local play · Retry' : st === 'connecting' ? 'Connecting…' :
+    st === 'on' ? n + (n === 1 ? ' player' : ' players') : 'Reconnecting…';
+  pill.title = net.retrying ? 'Retry multiplayer connection' : 'Playing together';
+  pill.replaceChildren(el('span', 'net-dot', null, null, { style: 'background:' + (st === 'on' ? '#4fbf6b' : net.retrying ? '#e8432e' : '#ffc83a') }), el('span', '', label));
   if (!net.live) { if (G.mode !== 'title') note.hidden = true; for (const t of tagOf.values()) t.el.remove(); tagOf.clear(); for (const p of pinEls.values()) p.remove(); pinEls.clear(); if (net.choice !== 'world' && heldDraft === null) closeTalk(); toggleMoods(false); help.hidden = true; }
   if (!shown) return;
   const keep = {}; for (const i of card.querySelectorAll('input')) keep[i.name] = [i.value, i === document.activeElement];
@@ -527,10 +531,11 @@ function put(node, o, scale) {
 }
 export function update(dt) {
   for (let i = lines.length - 1; i >= 0; i--) { const l = lines[i]; l.t -= dt; l.node.classList.toggle('old', l.t < 0.7); }     // faded lines stay readable while the talk box is open
-  log.style.display = G.mode === 'menu' ? 'none' : '';
-  if (!net.live) return;
   const busy = G.mode === 'menu';
-  tags.style.display = busy ? 'none' : ''; hud.style.display = busy || G.mode === 'dialogue' ? 'none' : '';
+  log.style.display = busy ? 'none' : '';
+  hud.style.display = busy || G.mode === 'dialogue' ? 'none' : '';
+  if (!net.live) return;
+  tags.style.display = busy ? 'none' : '';
   if (copied > 0 && (copied -= dt) <= 0) refresh();
   const talking = G.mode === 'dialogue';                                   // the log makes room for whoever is speaking
   if (talking !== wasTalk) { wasTalk = talking; root.classList.toggle('talking', talking); placeT = 0; }

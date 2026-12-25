@@ -38,7 +38,7 @@ function acceptsBrotli(value = '') {
 }
 // Discover static dependencies once per packed revision. Skip dynamic
 // imports, so optional features and distant places stay off the first wave.
-function hintStartup(kept) {
+export function hintStartup(kept, prefix) {
   const page = kept.get('index.html');
   if (!page) return;
   const pending = new Set(['src/main.js','assets/vendor/three/build/three.module.js']);
@@ -46,14 +46,14 @@ function hintStartup(kept) {
   for (const name of pending) {
     const mod = kept.get(name);
     if (!mod) continue;
-    links += '<link rel="modulepreload" href="/' + name + '">\n';
+    links += '<link rel="modulepreload" href="' + prefix + '/' + name + '">\n';
     for (const [,ref] of mod.body.toString().matchAll(/^\s*(?:import|export)\s+(?:(?:[^;'"]+?)\s+from\s+)?['"]([.][a-zA-Z0-9_./-]+\.js)['"]/gm)) {
       const child = path.posix.join(path.posix.dirname(name),ref);
       if (kept.has(child)) pending.add(child);
     }
   }
   page.body = Buffer.from(page.body.toString().replace('</head>', links + '</head>'));
-  page.tag = page.tag.slice(0,-1) + '-links-' + page.body.length + '"';
+  page.tag = page.tag.slice(0,-1) + '-links-' + prefix.slice(3) + '-' + page.body.length + '"';
 }
 async function prepareText(kept) {
   for (const [name,file] of kept) {
@@ -85,8 +85,10 @@ export function route(target) {
 // or `totalMs` in all, and at most `maxSending` files go out at the same time, `perVisitor` of them to one address (ipOf names it).
 // The rest wait their turn for up to `waitMs`, then hear 503. memory: true (a packed release, whose files never change) reads every
 // file up to `small` bytes once at the start: those take no turn, so the hundreds of small files of a page load go out at once.
-export function staticHandler(root, { maxSending = 48, perVisitor = 12, waitMs = 20000, stallMs = 15000, totalMs = 120000, ipOf = null, memory = false, small = 2 * 1024 * 1024 } = {}) {
+export function staticHandler(root, { maxSending = 48, perVisitor = 12, waitMs = 20000, stallMs = 15000, totalMs = 120000, ipOf = null, memory = false, clientPrefix = '', small = 2 * 1024 * 1024 } = {}) {
   root = realpathSync(root);
+  if (clientPrefix && (!memory || !/^\/r\/[a-f0-9]{24}$/.test(clientPrefix))) throw Error('Invalid packed client prefix');
+  const publicPath = clientPrefix && clientPrefix + '/';
   const tagOf = (st) => '"' + st.size.toString(36) + '-' + Math.round(st.mtimeMs).toString(36) + '"';
   const headOf = (name, tag) => ({ 'Content-Type': TYPES[path.extname(name).toLowerCase()], 'Cache-Control': 'no-cache', ETag: tag, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' });
   const kept = new Map();                             // 'src/main.js' -> { body, tag }
@@ -100,7 +102,7 @@ export function staticHandler(root, { maxSending = 48, perVisitor = 12, waitMs =
     }
   };
   const models = new Map();
-  if (memory) { keep(''); hintStartup(kept); void prepareModels(root, models, tagOf); void prepareText(kept); }
+  if (memory) { keep(''); hintStartup(kept, clientPrefix); void prepareModels(root, models, tagOf); void prepareText(kept); }
   // turns for the files that are read from the disk: first come, first served, but nobody holds more than `perVisitor`
   let sending = 0; const held = new Map(), line = [];
   const free = (who) => sending < maxSending && (!who || (held.get(who) || 0) < perVisitor);
@@ -136,13 +138,17 @@ export function staticHandler(root, { maxSending = 48, perVisitor = 12, waitMs =
     try {
       if (req.method !== 'GET' && req.method !== 'HEAD') { plain(req, res, 405, 'Read only.', { Allow: 'GET, HEAD' }); return; }
       if (req.url === '/favicon.ico') { res.writeHead(204); res.end(); return; }
-      const seg = route(req.url);
-      if (!seg) { plain(req, res, 404, 'Not found.'); return; }
+      // A missing CDN file can fall through to this exact release only. Never
+      // give a different revision's bytes a permanent cache lifetime.
+      const pinned = publicPath && req.url.startsWith(publicPath);
+      const seg = route(pinned ? req.url.slice(clientPrefix.length) : req.url);
+      if (!seg || (pinned && /\.html$/i.test(seg.at(-1)))) { plain(req, res, 404, 'Not found.'); return; }
       const ready = kept.get(seg.join('/'));
       if (ready) {
         const br = ready.br && acceptsBrotli(req.headers['accept-encoding']);
         const tag = br ? ready.tag.slice(0,-1) + '-br"' : ready.tag;
         const head = headOf(seg.at(-1), tag), body = br ? ready.br : ready.body;
+        if (pinned) head['Cache-Control'] = 'public, max-age=31536000, immutable';
         head.Vary = 'Accept-Encoding';
         if (br) head['Content-Encoding'] = 'br';
         if (req.headers['if-none-match'] === tag) { res.writeHead(304, head); res.end(); return; }
@@ -157,6 +163,7 @@ export function staticHandler(root, { maxSending = 48, perVisitor = 12, waitMs =
       const rawTag = tagOf(st), model = models.get(seg.join('/'));
       const variant = model?.tag === rawTag && acceptsBrotli(req.headers['accept-encoding']) ? model.body : null;
       const tag = variant ? rawTag.slice(0, -1) + '-br"' : rawTag, head = headOf(file, tag);
+      if (pinned) head['Cache-Control'] = 'public, max-age=31536000, immutable';
       if (model) head.Vary = 'Accept-Encoding';
       if (variant) head['Content-Encoding'] = 'br';
       const length = variant ? variant.length : st.size;

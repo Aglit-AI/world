@@ -11,6 +11,7 @@ export function shopSigns(parent,houses,ground){
   const c=document.createElement('canvas');
   c.width=512;c.height=64*signs.length;
   const ctx=c.getContext('2d'),v=[],uv=[];
+  if(!ctx){c.width=c.height=0;return}
   ctx.font='bold 39px system-ui, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
   signs.forEach((b,i)=>{
     const {a,c:z,nx,nz,l}=b.front,y=ground(a,z);
@@ -48,10 +49,13 @@ export function shopSigns(parent,houses,ground){
     const t=1-(64*i+1)/c.height,d=t-62/c.height;
     uv.push(0,d,1,d,1,t,0,d,1,t,0,t);
   });
-  if(!v.length)return;
+  if(!v.length){c.width=c.height=0;return}
   const geo=new T.BufferGeometry(),map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
   geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   const material=new T.MeshBasicMaterial({map});
-  geo.addEventListener('dispose',()=>{material.dispose();map.dispose()});
+  // This sheet belongs only to this block. Temporary GPU cooling must
+  // never erase its backing, but a retired block can release it at once.
+  geo.userData.blockOwned=true;
+  geo.addEventListener('dispose',()=>{material.dispose();map.dispose();c.width=c.height=0});
   parent.add(new T.Mesh(geo,material));
 }

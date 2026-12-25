@@ -43,7 +43,7 @@ function tune() {
 
   // Keep the interface at native resolution. Let the 3D scene shed pixels on
   // sustained slow frames instead of forcing the same canvas at the last two steps.
-  stage.tune(compactGraphics ? { ...s, ratio: handheld ? Math.min(1.5, s.ratio) : Math.max(1.25, s.ratio), msaa: 0 } : s);
+  stage.tune(compactGraphics ? { ...s, ratio: Math.min(handheld ? 1.85 : 1.5, s.ratio), msaa: 0 } : s);
   renderer.shadowMap.autoUpdate = s.shadow === 1; renderer.shadowMap.needsUpdate = true;
 }
 function apply(step, why) {

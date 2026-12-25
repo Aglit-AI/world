@@ -37,7 +37,14 @@ export function attach(r, s, c, quality = 'high') {
   look.adaptive = false; try { saver.attach({ renderer, scene, look, tune, gpuMs: () => look.stats.gpuMs, freeTargets: () => look.freeTargets(), buildTargets: () => resize(size.w, size.h, size.ratio) }); } catch (err) { console.error('[quality] steps are off:', err); look.adaptive = true; }
 }
 const size = { w: 1, h: 1, ratio: 2, most: 3 }; let plants = 1;
-export function resize(w, h, ratio = 2) { size.w = w; size.h = h; size.ratio = ratio; look.maxRatio = Math.min(ratio, size.most); look.setSize(w, h); saver.redraw(); }
+export function resize(w, h, ratio = 2) {
+  size.w = w; size.h = h; size.ratio = ratio;
+  // Give narrow phone screens extra detail without multiplying the number of
+  // render-target pixels on tablets. The DOM stays at native resolution.
+  const budget = saver.handheld ? Math.sqrt(1100000 / Math.max(1, w * h)) : Infinity;
+  look.maxRatio = Math.min(ratio, size.most, budget);
+  look.setSize(w, h); saver.redraw();
+}
 /** One of the steps in quality/index.js, below what the player's setting allows. */
 function tune(s) {
   if (s.ratio !== size.most) { size.most = s.ratio; if (size.w > 1) resize(size.w, size.h, size.ratio); }
@@ -46,9 +53,9 @@ function tune(s) {
 /** Shaders up front, for the target the scene is really drawn into: the first frame does it. */
 export function compile() {
   // A rotation while assets loaded may have happened before resize listeners were installed.
-  if (window.innerWidth && window.innerHeight && (size.w !== window.innerWidth || size.h !== window.innerHeight)) {
-    resize(window.innerWidth, window.innerHeight, size.ratio);
-  }
+  const w = renderer.domElement.clientWidth || window.innerWidth;
+  const h = renderer.domElement.clientHeight || window.innerHeight;
+  if (w && h && (size.w !== w || size.h !== h)) resize(w, h, size.ratio);
   // Draw the first visible scene directly on WebKit and phones. The preflight
   // render otherwise compiles an extra view at the unpositioned camera.
   if (!saver.compactGraphics) timed('compile', () => look.render(0));
@@ -84,7 +91,7 @@ export function setQuality(q) {
 export function makeGround(o) { timed('ground', () => { ground = createGround(o, saver.compactGraphics || tier === 'low' ? 1024 : 2048); ground.bake(renderer); }); onRestored(renderer, () => ground.again(renderer)); return ground; }
 export function terrainMaterial() { const t = texture('ground_grass'); return terrainMat(ground, t ? { detailMap: t, detailMean: 0.55 } : {}); }
 /** Kit trees, plants and rocks instead of the simple ones, at the same spots. Buckets that were taken over are removed. */
-export function plant(buckets, helpers) { if (kitReady()) timed('flora', () => plantFlora(scene, buckets, helpers, ground, addOccluder)); }
+export function plant(buckets, helpers, occlude = addOccluder) { if (kitReady()) timed('flora', () => plantFlora(scene, buckets, helpers, ground, occlude)); }
 /** One building or piece of village dressing from the kit. Returns its lights, or null: then draw the simple one. */
 export function piece(type, x, y, z, yaw, data) { if (!kitReady()) return null; if (!village) { village = {}; openVillage(ground); } try { return timed('village', () => villagePiece(type, x, y, z, yaw, data)); } catch (err) { console.error('[anime world] ' + type + ' failed:', err); return null; } }
 export function finishVillage(x, z, r) { if (village) village = Object.assign({ x, z, r }, timed('merge', () => closeVillage(scene))); makeSmoke(scene, chimneys); }

@@ -44,7 +44,7 @@ let virtLookX = 0, virtLookY = 0;   // radians since the last update
 let stickX = 0, stickY = 0;         // virtual stick
 
 // mouse / pointer-lock state
-let rmbDrag = false;
+let dragButtons = 0, dragX = 0, dragY = 0;
 let locked = false;
 let lockEverWorked = false, lockFails = 0, lockUnavailable = false;   // lockFails: refusals since the last success
 let lockPending = false;            // a request is out; one refusal may arrive as an event AND a rejected promise
@@ -69,10 +69,16 @@ function press(name) { pressed[name] = true; }
 function releaseAll() {
   for (const k in keys) delete keys[k];
   for (const b of BUTTONS) { kbm[b] = false; }
-  rmbDrag = false; edgeLook = 0;
+  dragButtons = 0; edgeLook = 0;
   mouseDX = 0; mouseDY = 0;
 }
-function onCanvas(e) { return !!canvas && (e.target === canvas || (locked && document.pointerLockElement === canvas)); }
+function onCanvas(e) {
+  if (!canvas) return false;
+  if (e.target === canvas || (locked && document.pointerLockElement === canvas)) return true;
+  // The thumb zones cover the canvas but ignore mice. Route clicks, drags
+  // and wheel zoom through those bare zones only, never through HUD buttons.
+  return G.mode === 'play' && !G.uiHold && !!e.target?.matches?.('.tc-look, .tc-stickzone, .stick-zone');
+}
 function fromTouch() { return nowMs() - lastTouchAt < TOUCH_MOUSE_GUARD; }
 
 // ---- keyboard -----------------------------------------------------------------
@@ -130,6 +136,12 @@ function onMouseDown(e) {
   if (fromTouch()) return;
   lastDevice = 'kbm';
   if (!onCanvas(e)) return;
+  // Make drag work from the first click, even when the browser denies
+  // capture (including immediately after Escape). Dream Land keeps left attack.
+  if (!locked && G.mode === 'play' && !G.uiHold && (e.button === 2 || (e.button === 0 && G.sys.real))) {
+    dragButtons |= e.button === 0 ? 1 : 2;
+    dragX = e.clientX; dragY = e.clientY;
+  }
   if (e.button === 0) {
     if (G.mode === 'play' && !locked && !lockUnavailable) {
       requestPointerLock();
@@ -141,26 +153,28 @@ function onMouseDown(e) {
   } else if (e.button === 1) {
     e.preventDefault();               // no auto-scroll cursor
     press('lockOn');
-  } else if (e.button === 2) {
-    if (!locked) rmbDrag = true;      // fallback look: hold right button and drag
   }
 }
 function onMouseUp(e) {
-  if (e.button === 0) kbm.attack = false;
-  else if (e.button === 2) rmbDrag = false;
+  if (e.button === 0) { kbm.attack = false; dragButtons &= ~1; }
+  else if (e.button === 2) dragButtons &= ~2;
 }
 function onMouseMove(e) {
   if (fromTouch()) return;
-  const free = !locked && lockUnavailable && G.mode === 'play' && !G.uiHold;
+  dragButtons &= e.buttons;
+  const free = !locked && !dragButtons && lockUnavailable && G.mode === 'play' && !G.uiHold && onCanvas(e);
   edgeLook = 0;
   if (free) {
     const u = e.clientX / Math.max(1, window.innerWidth);
     if (u < EDGE_ZONE) edgeLook = -clamp((EDGE_ZONE - u) / EDGE_ZONE, 0, 1);
     else if (u > 1 - EDGE_ZONE) edgeLook = clamp((u - 1 + EDGE_ZONE) / EDGE_ZONE, 0, 1);
   }
-  if (locked || rmbDrag || free) {
-    // a few browsers report one huge delta right after the lock is taken: drop outliers
-    const dx = e.movementX || 0, dy = e.movementY || 0;
+  if (locked || dragButtons || free) {
+    // Uncaptured drags have reliable CSS coordinates on both mouse and trackpad.
+    const dx = dragButtons ? e.clientX - dragX : e.movementX || 0;
+    const dy = dragButtons ? e.clientY - dragY : e.movementY || 0;
+    dragX = e.clientX; dragY = e.clientY;
+    // A few browsers report one huge delta right after the lock is taken.
     if (Math.abs(dx) < 400 && Math.abs(dy) < 400) { mouseDX += dx; mouseDY += dy; }
     lastDevice = 'kbm';
   }
@@ -168,7 +182,11 @@ function onMouseMove(e) {
 function onWheel(e) {
   if (!onCanvas(e)) return;
   e.preventDefault();
-  pendZoom += Math.sign(e.deltaY) * WHEEL_STEP;
+  // Trackpads send many tiny pixel deltas for one scroll. Counting each
+  // as a whole notch drove the camera from its starting distance to minimum
+  // in five events. Mouse wheels can report lines or pages instead.
+  const units = e.deltaMode === 1 ? 3 : e.deltaMode === 2 ? 1 : 100;
+  pendZoom += clamp(e.deltaY / units, -1, 1) * WHEEL_STEP;
   lastDevice = 'kbm';
 }
 function onContextMenu(e) { if (onCanvas(e)) e.preventDefault(); }
@@ -179,7 +197,7 @@ function onLockChange() {
   lockPending = false;
   locked = !!canvas && document.pointerLockElement === canvas;
   document.documentElement.classList.toggle('game-captured', locked);
-  if (locked) { lockEverWorked = true; lockFails = 0; lockUnavailable = false; rmbDrag = false; return; }
+  if (locked) { lockEverWorked = true; lockFails = 0; lockUnavailable = false; dragButtons = 0; return; }
   if (was) kbm.attack = false;
 }
 function onLockError() {
@@ -319,7 +337,7 @@ export function init(ctx) {
   document.addEventListener('pointerlockchange', onLockChange, passive);
   document.addEventListener('pointerlockerror', onLockError, passive);
   // Leaving play (menu, dialogue, death, title) must never leave a button stuck down.
-  on('mode:changed', () => { kbm.attack = false; G.intent.attackHeldT = 0; rmbDrag = false; edgeLook = 0; });
+  on('mode:changed', () => { kbm.attack = false; G.intent.attackHeldT = 0; dragButtons = 0; edgeLook = 0; });
 }
 
 /** Fill G.intent from every device. Called first thing each frame in every mode. */

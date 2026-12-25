@@ -1,6 +1,7 @@
 import {tones} from './cover.js';
 import {waterLife} from './waterLife.js';
 import {groundChunks} from './groundChunks.js';
+import {compactGraphics} from '../quality/index.js';
 import * as T from 'three';
 
 import {N} from './projection.js';
@@ -75,8 +76,14 @@ export function terrain(world,survey,invalidate,frame,lighting){
   const reach=1600,step=160,segments=320,stride=segments+1;
   const geo=new T.PlaneGeometry(2*reach,2*reach,segments,segments);
   geo.rotateX(-Math.PI/2);
+  // The ground and water shaders derive UVs from world positions. Positions
+  // stay at full precision for feet and roads, including at tile boundaries.
+  geo.deleteAttribute('uv');
+  if(compactGraphics)geo.setAttribute('normal',new T.BufferAttribute(new Int16Array(geo.attributes.position.count*3),3,true));
   const {position:pos,normal}=geo.attributes;
-  const rgb=new T.BufferAttribute(new Float32Array(pos.count*3),3);
+  const ColorArray=compactGraphics?Uint16Array:Float32Array;
+  const rgb=new T.BufferAttribute(new ColorArray(pos.count*3),3,compactGraphics);
+  const colorScale=compactGraphics?65535:1;
   geo.setAttribute('color',rgb);
   // Surface weights at a vertex are binary. Normalized bytes interpolate
   // exactly like floats and cut the streaming cost of this buffer by 75%.
@@ -160,9 +167,14 @@ export function terrain(world,survey,invalidate,frame,lighting){
       const res=await fetch(url,{signal:t.abort.signal});
       if(!res.ok)throw Error('Terrain '+res.status);
       const bitmap=await createImageBitmap(await res.blob());
-      const c=document.createElement('canvas');c.width=c.height=256;
-      const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,0,0);bitmap.close();
-      const pixels=ctx.getImageData(0,0,256,256).data;
+      const c=document.createElement('canvas');
+      let pixels;
+      try{
+        if(t.abort.signal.aborted)return;
+        c.width=c.height=256;
+        const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,0,0);
+        pixels=ctx.getImageData(0,0,256,256).data;
+      }finally{bitmap.close();c.width=c.height=0}
       const raw=new Float32Array(65536);
       for(let k=0;k<65536;k++)raw[k]=Math.max(0,pixels[k*4]*256+pixels[k*4+1]+pixels[k*4+2]/256-32768)-96;
       // Reject small isolated peaks and pits in nearly level terrain once,
@@ -215,14 +227,14 @@ export function terrain(world,survey,invalidate,frame,lighting){
     if(i<segments&&j>0){x+=north-ne+y-e;z+=north-y+ne-e;h+=20}
     if(i>0&&j<segments){x+=w-y+sw-s;z+=w-sw+y-s;h+=20}
     if(i<segments&&j<segments){x+=y-e;z+=y-s;h+=10}
-    const scale=1/Math.sqrt(x*x+h*h+z*z);
+    const scale=(compactGraphics?32767:1)/Math.sqrt(x*x+h*h+z*z);
     n[k]=x*scale;n[k+1]=h*scale;n[k+2]=z*scale;
   }
   function shade(k,colors,weights){
     const p=pos.array,u=cx+p[k],v=cz+p[k+2],y=p[k+1];
     const dx=k%(3*stride)?y-p[k-2]:0,dz=k>=3*stride?y-p[k-3*stride+1]:0;
     if(y<=-95.98){
-      colors[k]=.075;colors[k+1]=.39;colors[k+2]=.59;
+      colors[k]=.075*colorScale;colors[k+1]=.39*colorScale;colors[k+2]=.59*colorScale;
       weights[k]=weights[k+1]=weights[k+2]=0;
       return;
     }
@@ -231,7 +243,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
     weights[k]=kind==='urban'||kind==='hard'||kind==='grounds'?255:0;
     weights[k+1]=kind==='stone'||kind==='rust'?255:0;
     weights[k+2]=kind==='sand'?255:0;
-    colors[k]=tone[0]+1.6*d;colors[k+1]=tone[1]+d;colors[k+2]=tone[2]-.32*d;
+    colors[k]=(tone[0]+1.6*d)*colorScale;colors[k+1]=(tone[1]+d)*colorScale;colors[k+2]=(tone[2]-.32*d)*colorScale;
   }
   // New land cover doesn't change geometry. Paint a few rows per frame
   // into scratch buffers and publish the new palette in a single update.
@@ -240,7 +252,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
     if(!streets||streets.maskVersion===maskVersion||now<recolorAt)return;
     if(!row||target!==streets.maskVersion){
       target=streets.maskVersion;row=0;
-      colors??=new Float32Array(rgb.array.length);
+      colors??=new ColorArray(rgb.array.length);
       weights??=new Uint8Array(mix.array.length);
     }
     const until=now+1.4;

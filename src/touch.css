@@ -80,7 +80,7 @@ html.tc-left .tc-dash .tc-g, html.tc-left .tc-attack .tc-g { transform: scaleX(-
 
 /* Keep the two skills anchored when opening the pad. Always finish held
    input and show an immediate response to a timed blow, focus or grab. */
-html:not(.rs-on) .tc-pad:not(.tc-expanded) .tc-b:not(.tc-skill,.tc-ult,.tc-more,.tc-use,.tc-drop,.tm-hot,.tm-open,.down) { display: none !important; }
+html:not(.rs-on) .tc-pad:not(.tc-expanded) .tc-b:not(.tc-jump,.tc-dash,.tc-fly,.tc-skill,.tc-ult,.tc-more,.tc-use,.tc-drop,.tm-hot,.tm-open,.down) { display: none !important; }
 .tc-key { position: absolute; top: 2px; left: 4px; color: #ffe2a0; font: 700 12px/1 var(--f-body); }
 .tc-more { --d: 44px; align-content: center; gap: 1px; font: 700 12px/1 var(--f-body); }
 .tc-more svg { width: 19px; height: 17px; color: #ffe2a0; }
@@ -233,6 +233,17 @@ html:not(.rs-on) .tc-pad .tc-b {
 .tc-use    { --col: 1; --row: 1; }
 .tc-drop   { --col: 2; --row: 1; }
 .tc-jump   { --col: 0; --row: 2; }
+.tc-b.tc-jump { align-content:center; gap:1px; border-radius:50% !important; }
+.tc-jump .tc-g { height:22px; width:22px; }
+.tc-jump::after { content:attr(aria-label); font:700 11px/1 var(--f-body); }
+/* On Earth the whole pad is reachable without expanding anything. Keep
+   Jump under the thumb, with dash beside it and movement actions above. */
+html.exploring-earth .tc-pad :is(.tc-attack,.tc-skill,.tc-ult,.tc-more,.tc-arm,.tc-lock,.tc-parry,.spr) { display:none !important; }
+html.exploring-earth .tc-jump { --col:0; --row:0; }
+html.exploring-earth .tc-dash { --col:1; --row:0; }
+html.exploring-earth .tc-fly  { --col:0; --row:1; }
+html.exploring-earth .tc-use  { --col:1; --row:1; }
+html.exploring-earth .tc-drop { --col:2; --row:0; }
 .tc-dash   { --col: 1; --row: 2; }
 /* Spears use their own throw action in place of sword/hammer parry. */
 .tc-parry, .tc-pad .spr { --col: 2; --row: 2; }

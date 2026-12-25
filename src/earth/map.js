@@ -124,7 +124,7 @@ export function mount(body, close, returnToDream) {
     .map(q => ({ ...q, landmark: true })).sort((a,b) => a.name.localeCompare(b.name));
   async function leave(q) {
     if (G.sys.real) {
-      returnToDream?.();
+      if (!await returnToDream?.()) return;
       // The room welcome restores its own spawn. Let it finish before
       // starting the fold, even if game:start queued the join for next frame.
       const until=performance.now()+2500;

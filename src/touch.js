@@ -119,7 +119,7 @@ function addPadToggle() {
   const expand = visible => {
     T.pad.classList.toggle('tc-expanded', visible);
     more.setAttribute('aria-expanded', String(visible));
-    more.setAttribute('aria-label', visible ? 'Hide extra controls' : 'Show attack, jump and more controls');
+    more.setAttribute('aria-label', visible ? 'Hide extra controls' : 'Show extra controls');
     more.lastChild.textContent = visible ? 'Less' : 'More';
   };
   expand(false);
@@ -134,6 +134,14 @@ function addPadToggle() {
 function bindButton(n) {
   const id = n.dataset.tc;
   const vb = VB[id];
+  // VoiceOver and keyboard activation can produce a click without a pointer.
+  // Pointer taps already queued the press, even if a frame took a long time.
+  if (id === 'jump') n.addEventListener('click', e => {
+    if (e.detail !== 0 || n.classList.contains('down')) return;
+    if (wing.phase) flyStop();
+    inp('setVirtualButton', 'jump', true);
+    inp('setVirtualButton', 'jump', false);
+  });
   n.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault(); e.stopPropagation();
@@ -145,6 +153,8 @@ function bindButton(n) {
     if (e.pointerType !== 'mouse') markTouch();
     if (id === 'menu') { inp('setVirtualButton', 'pause', true); return; }
     if (id === 'fly') { fly(true); return; }
+    // A tap during the wing sequence needs a fresh edge, even at low fps.
+    if (id === 'jump' && wing.phase) flyStop();
     if (id === 'parry') { const tm = G.sys && G.sys.timing; if (tm && tm.press) tm.press(); return; }
     inp('setVirtualButton', vb, true);
   });
@@ -337,11 +347,15 @@ function frame() {
   if (busy !== T.busy) { T.busy = busy; document.documentElement.classList.toggle('tc-busy', busy); if (busy) releaseAll(); }
   if (busy || !T.visible || G.mode !== 'play' || document.hidden) return;
   flyFrame();
-  updateCooldowns();
+  if (!G.sys.real) updateCooldowns();
   // the "let go" button follows the HUD's own decision about when it is useful
   const old = T.hud.querySelector('.tb-drop');
   T.btn.drop.classList.toggle('show', !!(old && old.classList.contains('show')));
   T.btn.fly.classList.toggle('off', !canFly());
+  const jumpLabel = G.player.state === 'glide' ? 'Land' : G.player.grounded ? 'Jump' : 'Glide';
+  if (T.btn.jump.getAttribute('aria-label') !== jumpLabel) {
+    T.btn.jump.setAttribute('aria-label', jumpLabel);
+  }
   // Keep the thumb action whenever there is something to use, even if the prompt is obscured.
   // Do not hide a captured button until pointerup releases its virtual input.
   const use = T.btn.use, lock = T.btn.lock, p = G.player;
@@ -350,7 +364,8 @@ function frame() {
   if (use.getAttribute('aria-label') !== label) use.setAttribute('aria-label', label);
   lock.classList.toggle('off', !!G.settings.autoTarget && !p.lockOn && !p.targetId && !G.combat.inCombat && !lock.classList.contains('down'));
   const talk = !!G.sys.net?.live;
-  T.top.chat?.classList.toggle('off', !talk);
+  // Chat also opens the reconnect path and private guide while offline.
+  T.top.chat?.classList.toggle('off', !G.sys.net);
   T.top.point?.classList.toggle('off', !talk);
   T.top.emoji?.classList.toggle('off', !talk && !G.sys.gestures?.toggle);
 }

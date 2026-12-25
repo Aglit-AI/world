@@ -18,7 +18,7 @@ export function inlineHashes(html) {
 }
 
 /** The full policy string. frame: exact origins that may show the game in a frame, besides this one. */
-export function policy(root, frame = [], campus = false) {
+export function policy(root, frame = [], campus = false, publicWorld = false) {
   if (campus && !existsSync(path.join(root, 'src/berkeley/index.html'))) campus = false;
   const hashes = inlineHashes(readFileSync(path.join(root, campus ? 'src/berkeley/index.html' : 'index.html'), 'utf8'));
   return [
@@ -34,7 +34,8 @@ export function policy(root, frame = [], campus = false) {
     "media-src 'self' data: blob:",
     "worker-src 'self' blob:",
     // blob: the model loader fetches the textures packed inside a figure from memory; without it every hero is drawn bare
-    "connect-src 'self' blob:" + " https://overpass-api.de/api/interpreter https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com https://en.wikipedia.org/w/api.php https://api.inaturalist.org/v1/observations/species_counts https://photon.komoot.io/api/ https://photon.komoot.io/reverse https://api.weather.gov/points/ https://api.weather.gov/gridpoints/ https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/export https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/ https://data.geopf.fr/wms-r/wms https://s3.amazonaws.com/elevation-tiles-prod/terrarium/ https://tiles.openfreemap.org/planet https://tiles.openfreemap.org/planet/ https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/ https://assets.cms.plateau.reearth.io/assets/",
+    // Safari may match HTTPS 'self' without matching the corresponding WebSocket.
+    "connect-src 'self' blob:" + (publicWorld ? ' wss://world.aglit.ai/ws' : '') + " https://overpass-api.de/api/interpreter https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com https://en.wikipedia.org/w/api.php https://api.inaturalist.org/v1/observations/species_counts https://photon.komoot.io/api/ https://photon.komoot.io/reverse https://api.weather.gov/points/ https://api.weather.gov/gridpoints/ https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/export https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/ https://data.geopf.fr/wms-r/wms https://s3.amazonaws.com/elevation-tiles-prod/terrarium/ https://tiles.openfreemap.org/planet https://tiles.openfreemap.org/planet/ https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/ https://assets.cms.plateau.reearth.io/assets/",
     "frame-ancestors 'self'" + frame.map((f) => ' ' + f).join(''),
   ].join('; ');
 }

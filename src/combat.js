@@ -1718,7 +1718,7 @@ function doPlunge(heroId, hd) {
  * Returns the (reused) ActionInfo, or null after emitting 'action:denied'.
  */
 export function tryAction(kind) {
-  if (G.mode !== 'play') return null;
+  if (G.sys.real || G.mode !== 'play') return null;
   const p = G.player, pos = p.pos;
   const heroId = activeHeroId(), hd = kitOf(heroId), hs = heroRec(heroId);
   if (!hd || !hs || hs.hp <= 0) return null;
@@ -2269,6 +2269,13 @@ export function init(ctx) {
   if (_inited) return;
   _inited = true;
   on('game:start', resetRuntime);
+  on('player:teleport', () => {
+    clearProjectiles(false); cancelAction();
+    if (G.sys.real && G.combat.inCombat) {
+      G.combat.inCombat = false; G.combat.lastT = -99; G.combat.hits = 0;
+      emit('combat:exit', {});
+    }
+  });
   // Each curse caster is a unique boss. Returning after a despawn can replace its enemy record.
   on('monster:fallen', m => {
     if (G.partyFx.statuses.curse?.source._monster === m.id) liftCurse();
@@ -2279,7 +2286,6 @@ export function init(ctx) {
   on('party:switch', onPartySwitch);
   on('env:weather', () => { _wetT = WET_INTERVAL - 1; });          // the first drops land a second after the rain starts
   on('equip:changed', (e) => { clampPartyHp(); if (e && e.weapon && e.heroId === activeHeroId()) { cancelAction(); G.player.combo = 0; } });      // another weapon starts its own chain
-  on('player:teleport', () => { clearProjectiles(false); cancelAction(); });
   on('boss:reset', () => clearProjectiles(true));
   on('boss:defeated', () => clearProjectiles(true));
   on('mode:changed', (ev) => { if (ev && ev.mode === 'title') cancelAction(); });
@@ -2292,18 +2298,23 @@ export function update(dt) {
   if ((G.mode !== 'play' && !(G.sys.net && G.sys.net.live)) || !(dt > 0)) return;   // in a shared room the fight goes on behind a menu
   _listDepth = 0;
   tickHeroTimers(dt);
-  tickAction(dt);
-  tickProjectiles(dt);
-  tickEnemies(dt);
-  tickZones(dt);
-  tickDecoy(dt);
-  tickDrone(dt);
-  tickOrbit(dt);
-  tickCrystals(dt);
-  tickParty(dt);
+  // Keep movement, recovery and death timers, without simulating battles on Earth.
+  if (!G.sys.real) {
+    tickAction(dt);
+    tickProjectiles(dt);
+    tickEnemies(dt);
+    tickZones(dt);
+    tickDecoy(dt);
+    tickDrone(dt);
+    tickOrbit(dt);
+    tickCrystals(dt);
+    tickParty(dt);
+  }
   tickCooldowns(dt);
-  tickEnvironment(dt);
-  tickCombatState(dt);
+  if (!G.sys.real) {
+    tickEnvironment(dt);
+    tickCombatState(dt);
+  }
   // a fallen hero still on the field (the forced switch has not happened yet): keep asking
   const h = heroRec(activeHeroId());
   if (h && h.hp <= 0 && G.mode === 'play') {

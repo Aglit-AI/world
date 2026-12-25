@@ -16,7 +16,15 @@ A superseded run stops before switching players. A retry skips the switch if tha
 | Private candidate | Copies the package to the Production computer, plays it there and makes it the private candidate. |
 | Public | Checks for open game connections, verifies a fresh save snapshot, checks again and rolls back if the new version is unhealthy. |
 
-There are only two places the game runs: Dev and Production. Nothing goes to Staging. No outside services are used.
+Dev and Production run the game. The existing public address Worker serves versioned client files before proxying dynamic traffic.
+
+## Client delivery
+
+Package builds the static export offline. For a public release, Public reconstructs the export from the verified server package and includes the previous live client for active tabs. Before touching players it checks the existing Worker and required secret bindings and runs a Wrangler dry run. It retains the manual approval, idle checks, backup proof and server health check. Only then does Public send the Worker bundle and dedicated static directory to Cloudflare. A receipt requires matching public HTML, immutable module bytes and a healthy game. Retry the same release after an upload failure. The healthy game will stay running.
+
+On the controller use the existing managed credential launcher by setting `CDN_AUTH_HELPER` in the ignored `.aglit/ship.env` to the absolute path of the trusted Node helper. Alternatively supply `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` through the controller environment or point `CDN_ENV` at an existing private settings file outside the checkout. Only those two fields are read. Use `WRANGLER_BIN` for the installed executable if it is outside PATH. Keep all values private. Never copy a shared environment file into World. The checked-in example contains no credentials.
+
+A manually approved rollback after two releases repacks the preceding client and verifies the game revision before republishing. For the first migration there is no preceding static package. Restore the preceding Worker version under the same approved recovery procedure first. Retain the last two live packages on the controller.
 
 ## Settings
 

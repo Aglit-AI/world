@@ -270,6 +270,8 @@ async function build(coordinates){
       root.removeFromParent();
       if(lawn)lawn.visible=lawnVisible;
       api.returnSky=api.returnQuest=null;
+      if(campus)campus.width=campus.height=0;
+      if(streetMap)streetMap.layer.width=streetMap.layer.height=0;
       returnPoint=saveKey=coordinates=campus=streetMap=null;nextSave=0;lastPosition='';
       transport.deactivate();
       frame.reset();reset();
@@ -413,8 +415,13 @@ async function build(coordinates){
     };
     // Draw the fixed survey once. The minimap only rotates and crops it.
     const radius=Math.hypot(w,h)/(2*ppm);
-    const onCampus=frame.home&&x+radius>=-510&&x-radius<=340&&z+radius>=-445&&z-radius<=355;
-    if(!frame.home&&campus){campus.width=campus.height=0;campus=null}
+    const gap=Math.max(-510-x,x-340,-445-z,z-355)-radius;
+    const onCampus=frame.home&&gap<=0;
+    // Walking or flying away from campus keeps the same coordinate frame.
+    // Drop the 1700 x 1600 survey map too, with a block of hysteresis.
+    if(campus&&(!frame.home||gap>128)){
+      campus.width=campus.height=0;campus=null;
+    }
     if(onCampus&&!campus){
       campus=document.createElement('canvas');campus.width=1700;campus.height=1600;
       const c=campus.getContext('2d');c.scale(2,2);c.translate(510,445);
