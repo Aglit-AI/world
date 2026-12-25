@@ -53,11 +53,21 @@ export function init() {
     const row = node('article'), info = node('div'), go = node('button', G.sys.real ? 'To Dream Land' : 'Teleport');
     info.append(node('strong', name), node('p', hint));
     go.setAttribute('aria-label', go.textContent + ' · ' + name);
-    go.onclick = () => {
+    go.onclick = async () => {
       if (!G.sys.travel) return emit('toast', { text: 'Travel is still loading.', kind: 'info' });
       if (G.sys.net?.inHouse()) return emit('toast', { text: 'Return to the island first.', kind: 'warn' });
       // Quest coordinates belong to Dream Land. Leave the geographic frame first.
       if (G.sys.real) {
+        const origin = G.sys.real;
+        go.disabled = true;
+        go.textContent = 'Loading Dream Land…';
+        const ready = await G.sys.prepareDream();
+        // Closing or reopening the list cancels travel during the download.
+        if (box.hidden || !go.isConnected || G.sys.real !== origin) return;
+        go.disabled = false;
+        go.textContent = 'To Dream Land';
+        if (!ready) return emit('toast', { text: 'Could not load Dream Land. Try again.', kind: 'warn' });
+        if (G.sys.net?.inHouse()) return;
         show(false);
         emit('ui:dwamptopia');
         if (G.sys.real) return;

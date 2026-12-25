@@ -867,7 +867,7 @@ function refreshSlow(heroId, hero, def) {
   refreshTracker();
   refreshHints();
   setCls(hud.tbDrop, 'show', G.player.state === 'climb' || G.player.state === 'glide');
-  if (!hud.mapReady) ensureMiniMap();
+  if (!G.sys.real && !hud.mapReady) ensureMiniMap();
 }
 
 function refreshBuffs(heroId) {
@@ -1047,7 +1047,10 @@ function updateMinimap() {
   const S = hud.miniS;
   if (!S) { measureMini(); return; }
   const p = G.player.pos, yaw = G.cam.yaw, half = S / 2, ppm = half / MINI_RANGE;
-  if (hud.mapReady) {
+  // The geographic canvas owns its backdrop. Avoid painting or moving
+  // the offscreen island, including when returning from Dream Land.
+  setShow(hud.miniMap, !G.sys.real);
+  if (!G.sys.real && hud.mapReady) {
     const k = (C.WORLD_SIZE * ppm) / hud.mapPx;
     const hx = ((p.x + C.WORLD_HALF) / C.WORLD_SIZE) * hud.mapPx, hy = ((p.z + C.WORLD_HALF) / C.WORLD_SIZE) * hud.mapPx;
     setTx(hud.miniMap, 'translate(' + half + 'px,' + half + 'px) rotate(' + (yaw + Math.PI).toFixed(3) + 'rad) scale(' + k.toFixed(4) + ') translate(' + (-hx).toFixed(1) + 'px,' + (-hy).toFixed(1) + 'px)');
@@ -1059,25 +1062,9 @@ function updateMinimap() {
   ctx.clearRect(0, 0, S, S);
   if(G.sys.real) G.sys.real.mini(ctx,S,ppm,yaw);
   else if (G.sys.earth) G.sys.earth.mini(ctx, S, ppm, yaw);   // land and sea beyond the island
-  const cy = Math.cos(yaw), sy = Math.sin(yaw), w = G.world, R2 = (MINI_RANGE + 12) * (MINI_RANGE + 12);
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), R2 = (MINI_RANGE + 12) * (MINI_RANGE + 12);
+  if (!G.sys.real) drawIslandLocations(ctx, p, cy, sy, ppm, half, R2);
 
-  for (let i = 0; i < SHRINES.length; i++) {
-    const s = SHRINES[i], dx = s.x - p.x, dz = s.z - p.z;
-    if (dx * dx + dz * dz > R2 || !mPlace(dx, dz, cy, sy, ppm, half, false)) continue;
-    ctx.beginPath(); ctx.moveTo(_mx, _my - 5); ctx.lineTo(_mx + 4.5, _my + 3.5); ctx.lineTo(_mx - 4.5, _my + 3.5); ctx.closePath();
-    ctx.fillStyle = w.shrines[s.id] ? '#b9b4c8' : '#c08cff'; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = INK; ctx.stroke();
-  }
-  for (let i = 0; i < CHESTS.length; i++) {
-    const c = CHESTS[i], dx = c.x - p.x, dz = c.z - p.z;
-    if (dx * dx + dz * dz > 3600 || w.chests[c.id] || !chestVisible(c) || !mPlace(dx, dz, cy, sy, ppm, half, false)) continue;
-    ctx.fillStyle = '#ffcf5a'; ctx.strokeStyle = INK; ctx.lineWidth = 1.4;
-    ctx.fillRect(_mx - 3.5, _my - 2.5, 7, 5.5); ctx.strokeRect(_mx - 3.5, _my - 2.5, 7, 5.5);
-  }
-  for (let i = 0; i < WAYPOINTS.length; i++) {
-    const wp = WAYPOINTS[i], dx = wp.x - p.x, dz = wp.z - p.z;
-    if (dx * dx + dz * dz > R2 || !mPlace(dx, dz, cy, sy, ppm, half, false)) continue;
-    mLamp(ctx, _mx, _my, 5, !!w.waypoints[wp.id]);
-  }
   const npcs = G.npcs;
   for (let i = 0; i < npcs.length; i++) {
     const n = npcs[i];
@@ -1111,6 +1098,26 @@ function updateMinimap() {
   ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(6, 6.5); ctx.lineTo(0, 3); ctx.lineTo(-6, 6.5); ctx.closePath();
   ctx.fillStyle = '#fff8ea'; ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = INK; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.restore();
+}
+function drawIslandLocations(ctx, p, cy, sy, ppm, half, R2) {
+  const w = G.world;
+  for (let i = 0; i < SHRINES.length; i++) {
+    const s = SHRINES[i], dx = s.x - p.x, dz = s.z - p.z;
+    if (dx * dx + dz * dz > R2 || !mPlace(dx, dz, cy, sy, ppm, half, false)) continue;
+    ctx.beginPath(); ctx.moveTo(_mx, _my - 5); ctx.lineTo(_mx + 4.5, _my + 3.5); ctx.lineTo(_mx - 4.5, _my + 3.5); ctx.closePath();
+    ctx.fillStyle = w.shrines[s.id] ? '#b9b4c8' : '#c08cff'; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = INK; ctx.stroke();
+  }
+  for (let i = 0; i < CHESTS.length; i++) {
+    const c = CHESTS[i], dx = c.x - p.x, dz = c.z - p.z;
+    if (dx * dx + dz * dz > 3600 || w.chests[c.id] || !chestVisible(c) || !mPlace(dx, dz, cy, sy, ppm, half, false)) continue;
+    ctx.fillStyle = '#ffcf5a'; ctx.strokeStyle = INK; ctx.lineWidth = 1.4;
+    ctx.fillRect(_mx - 3.5, _my - 2.5, 7, 5.5); ctx.strokeRect(_mx - 3.5, _my - 2.5, 7, 5.5);
+  }
+  for (let i = 0; i < WAYPOINTS.length; i++) {
+    const wp = WAYPOINTS[i], dx = wp.x - p.x, dz = wp.z - p.z;
+    if (dx * dx + dz * dz > R2 || !mPlace(dx, dz, cy, sy, ppm, half, false)) continue;
+    mLamp(ctx, _mx, _my, 5, !!w.waypoints[wp.id]);
+  }
 }
 /** Is a chest's lock (camp / shrine / boss) already met, i.e. is the chest out in the open? */
 function chestVisible(c) {
@@ -2514,9 +2521,8 @@ async function fullWorld(button, start, destination) {
           Promise.all([prepareDistrict(start), G.sys.playReady]),
           new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('World entry timed out')),45000)})
         ]);
-        const until = performance.now()+3200;
-        while (G.mode==='title' && document.querySelector('.character-reveal:not([hidden])') && performance.now()<until)
-          await new Promise(resolve => setTimeout(resolve,80));
+        // The title portrait is cosmetic. Start play under the existing
+        // dissolve and let the rig queue finish dressing the moving hero.
       } finally {
         clearTimeout(timeout);
         cover.classList.add('arrived');

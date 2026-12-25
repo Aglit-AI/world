@@ -203,6 +203,8 @@ const ROADS = [
   [[-9.5, 352], [-5.6, 364], [-6, 381]],                                    // from the foot of Lamp Lane to the homestead gate (HOME.md)
 ];
 let roadSeg = null; // Float32Array [x0,z0,x1,z1, minx,minz,maxx,maxz] per segment
+const ROAD_CELL = 32, ROAD_WOBBLE = 9;
+const roadRows = new Map(); // cell z -> cell x -> offsets in roadSeg, in original order
 function buildRoads() {
   const list = [];
   for (const r of ROADS) for (let i = 0; i < r.length - 1; i++) {
@@ -210,15 +212,38 @@ function buildRoads() {
     list.push(a[0], a[1], b[0], b[1], Math.min(a[0], b[0]) - 14, Math.min(a[1], b[1]) - 14, Math.max(a[0], b[0]) + 14, Math.max(a[1], b[1]) + 14);
   }
   roadSeg = new Float32Array(list);
+  // The ground bake asks for more than 640,000 distances. Index the actual
+  // float32 bounds, already padded by 14 m. Noise moves each coordinate by
+  // at most half ROAD_WOBBLE, so empty cells can skip even the noise lookup.
+  roadRows.clear();
+  const margin = Math.ceil(ROAD_WOBBLE / 2);
+  for (let i = 0; i < roadSeg.length; i += 8) {
+    const x0 = Math.floor((roadSeg[i + 4] - margin) / ROAD_CELL);
+    const z0 = Math.floor((roadSeg[i + 5] - margin) / ROAD_CELL);
+    const x1 = Math.floor((roadSeg[i + 6] + margin) / ROAD_CELL);
+    const z1 = Math.floor((roadSeg[i + 7] + margin) / ROAD_CELL);
+    for (let iz = z0; iz <= z1; iz++) {
+      let row = roadRows.get(iz);
+      if (!row) roadRows.set(iz, row = new Map());
+      for (let ix = x0; ix <= x1; ix++) {
+        let offsets = row.get(ix);
+        if (!offsets) row.set(ix, offsets = []);
+        offsets.push(i);
+      }
+    }
+  }
 }
 /** Distance to the nearest (slightly wobbly) trail, capped at 99. */
 function roadDist(x, z) {
-  const wob = 9 * smoothstep(54, 84, Math.hypot(x - VILLAGE.x, z - VILLAGE.z));      // straight between the houses, wandering outside
+  const offsets = roadRows.get(Math.floor(z / ROAD_CELL))?.get(Math.floor(x / ROAD_CELL));
+  if (!offsets) return 99;
+  const wob = ROAD_WOBBLE * smoothstep(54, 84, Math.hypot(x - VILLAGE.x, z - VILLAGE.z));      // straight between the houses, wandering outside
   const wx = x + (valueNoise2(x * 0.021, z * 0.021, 71) - 0.5) * wob;
   const wz = z + (valueNoise2(x * 0.021 + 40, z * 0.021 - 17, 72) - 0.5) * wob;
   let best = 9801;
   const s = roadSeg;
-  for (let i = 0; i < s.length; i += 8) {
+  for (let k = 0; k < offsets.length; k++) {
+    const i = offsets[k];
     if (wx < s[i + 4] || wz < s[i + 5] || wx > s[i + 6] || wz > s[i + 7]) continue;
     const ax = s[i + 2] - s[i], az = s[i + 3] - s[i + 1];
     let t = ((wx - s[i]) * ax + (wz - s[i + 1]) * az) / (ax * ax + az * az);

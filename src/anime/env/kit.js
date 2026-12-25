@@ -5,6 +5,7 @@
 // =============================================================================
 import * as THREE from 'three';
 import { compactGraphics } from '../../quality/index.js';
+import { modelBytes } from '../line/files.js';
 import { compactImage } from '../compactTextures.js';
 
 const BASE = new URL('../../../assets/anime/world/', import.meta.url).href;
@@ -37,10 +38,12 @@ export function scenerySource(name) {
   if (!sources.has(name)) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 60000);
-    const job = fetch(BASE + name, { signal: controller.signal }).then(r => {
-      if (!r.ok) throw new Error(name + ' ' + r.status);
-      return name === 'world.bin' ? r.arrayBuffer() : r.json();
-    }).catch(err => { sources.delete(name); throw err; }).finally(() => clearTimeout(timeout));
+    const data = name === 'world.bin' ? modelBytes(BASE + name, controller.signal)
+      : fetch(BASE + name, { signal: controller.signal }).then(r => {
+        if (!r.ok) throw new Error(name + ' ' + r.status);
+        return r.json();
+      });
+    const job = data.catch(err => { sources.delete(name); throw err; }).finally(() => clearTimeout(timeout));
     sources.set(name, job);
   }
   return sources.get(name);

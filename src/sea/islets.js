@@ -84,7 +84,7 @@ export function init(ctx) {
 export function start() { playing = true; }
 export function update(dt, t) {
   if (!playing) return; const p = G.player.pos; let b = null, c = null;
-  if (p.z < 380 && !made.length) return;                                                    // built when somebody first comes south
+  if (!made.length && (G.sys.real || p.z < 380)) return;                                                    // built when somebody first comes south
   if (!made.length) for (const d of SPOTS) { const m = tidecup(d), g = furniture(d); scene.add(m.root, g); made.push({ d, m, g, yaw: 0, sq: 1, lid: 1, joy: 0, x: d.home[0], z: d.home[1], spat: false }); }
   for (const q of made) {
     const cam = Math.hypot(G.cam.x - q.d.x, G.cam.z - q.d.z); q.g.visible = cam < 260; q.m.root.visible = cam < 90; if (!q.m.root.visible) continue;
