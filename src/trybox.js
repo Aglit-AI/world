@@ -70,7 +70,14 @@ export function init() {
         if (G.sys.net?.inHouse()) return;
         show(false);
         emit('ui:dwamptopia');
-        if (G.sys.real) return;
+        // Give the room welcome a chance to restore its spawn before
+        // selecting the quest destination, as with travel from the map.
+        const until = performance.now() + 2500;
+        do {
+          await new Promise(requestAnimationFrame);
+          if (G.sys.real || G.mode !== 'play') return;
+        } while ((G.sys.net?.status === 'connecting' || !G.sys.travel) && performance.now() < until);
+        if (!G.sys.travel) return;
       }
       if (G.sys.travel.pick('at:' + point.x + ',' + point.z) !== 'go') return;
       if (id) G.sys.quests.trackQuest(id);

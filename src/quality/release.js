@@ -39,7 +39,7 @@ function safe(t) {
 function plain(g, users) {
   // A surveyed facade releases its share of a texture on final disposal.
   // Its block owns the geometry for that entire lifetime.
-  let b = 0; if (g.isInstancedBufferGeometry || g.userData?.blockOwned) return false;
+  let b = 0; if (g.isInstancedBufferGeometry || g.userData?.blockOwned || g.userData?.standOwned) return false;
   for (const k in g.attributes) { const a = g.attributes[k]; if (!a.isBufferAttribute || a.isInstancedBufferAttribute || a.usage !== THREE.StaticDrawUsage || !a.array || !a.array.length || users.get(a) > 1) return false; b += a.array.byteLength; }
   if (g.index && users.get(g.index) > 1) return false;
   for (const k in g.morphAttributes) if (g.morphAttributes[k].length) return false;
@@ -143,11 +143,35 @@ export function asleep() {
 }
 export function awake() { clearTimeout(sleeping); sleeping = 0; if (!isAsleep) return; isAsleep = false; if (opts.buildTargets) opts.buildTargets(); }
 
+// The scene walk must see a consistent set of shared attributes. Run it
+// between frames where possible. Bound the delay even on a busy device.
+let scheduled = false;
+function scheduleSweep(t) {
+  if (scheduled) return;
+  scheduled = true;
+  const until = t + 1200;
+  const run = deadline => {
+    const start = performance.now();
+    if (isAsleep || document.hidden) { scheduled = false; return; }
+    if (deadline && start < until && deadline.timeRemaining() < 12) {
+      requestIdleCallback(run, { timeout: Math.ceil(until - start) });
+      return;
+    }
+    scheduled = false;
+    lastAt = start;
+    sweep();
+    opts.onSweep?.(start);
+  };
+  if (globalThis.requestIdleCallback) requestIdleCallback(run, { timeout: 1200 });
+  else setTimeout(run, 0);
+}
 /** Once per picture. */
 export function tick(t) {
   if (isAsleep) awake();
   if (queue.length) { const x = queue.shift(); if (tex.has(x) && safe(x) && !live(x)) { renderer.initTexture(x); stats.returned++; } }
-  if (t - lastAt < EVERY || G.mode === 'boot') return; lastAt = t; sweep();
+  if (t - lastAt < EVERY || G.mode === 'boot') return;
+  if (G.sys.real) scheduleSweep(t);
+  else if (!scheduled) { lastAt = t; sweep(); }
 }
 export function small(v) { shrinkOn = !!v; }                       // turning it off takes effect for pictures made from then on
 export function init(o) {

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import * as core from './core.js';
 import { registerOffline } from './offline-client.js';
-import { compactGraphics } from './quality/index.js';
+import { compactGraphics, recordCost } from './quality/index.js';
 import './gestures/first.js';   // the open row of faces gets its number keys first
 import './earth/shape.js';   // the wide world (WORLD.md): the ground outside the first island
 import * as data from './data.js';
@@ -255,8 +255,10 @@ function frame(rawDt) {
     it.attack = it.attackHeld = it.attackReleased = it.skill = it.ult = it.lockOn = false;
     it.attackHeldT = 0;
   }
+  const environmentStart = performance.now();
   if (G.mode !== 'menu' || live) guard('world', world.update, dt);
   if (G.sys.weather && (G.mode !== 'menu' || live)) guard('weather', G.sys.weather.update, dt);   // weather/: the forecast, puddles, petals (WEATHER.md)
+  recordCost('sky & weather', environmentStart);
   if (home && (G.mode !== 'menu' || live)) guard('home', home.update, dt);
   if (G.sys.build && (G.mode !== 'menu' || live)) guard('build', G.sys.build.update, dt);
   if (G.sys.visit) guard('visits', G.sys.visit.update, dt);      // visit/: guests at home (HOME.md)

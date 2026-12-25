@@ -308,8 +308,7 @@ function terrace(t, step, flat) {
 }
 
 /** Height from the biome blend + island mask only (no zones). */
-function blendHeight(x, z) {
-  const w = biomeWeights(x, z, _w);
+function blendHeight(x, z, w = biomeWeights(x, z, _w)) {
   const n1 = fbm2(x * 0.004, z * 0.004, 4, 1);
   const n2 = fbm2(x * 0.013, z * 0.013, 3, 2);
   const n3 = fbm2(x * 0.05, z * 0.05, 2, 3);
@@ -403,20 +402,37 @@ export function buildTerrain(onProgress) {
   if (!_zones) _zones = buildZones();
   const heights = new Float32Array(NV * NV);
   const biome = new Uint8Array(NV * NV);
+  // Cull zones once per row. Preserve the source index and order for
+  // overlapping pads and ramps whose bases depend on earlier zones.
+  const spans = _zones.map((zone, i) => {
+    const ramp = zone.type === 'ramp';
+    const r = (ramp ? zone.w : zone.r) + zone.fall;
+    return { i, zone,
+      x0: (ramp ? Math.min(zone.x0, zone.x1) : zone.x) - r,
+      x1: (ramp ? Math.max(zone.x0, zone.x1) : zone.x) + r,
+      z0: (ramp ? Math.min(zone.z0, zone.z1) : zone.z) - r,
+      z1: (ramp ? Math.max(zone.z0, zone.z1) : zone.z) + r };
+  });
   let minH = Infinity, maxH = -Infinity;
   for (let iz = 0; iz < NV; iz++) {
     const z = -HALF + iz * CELL;
+    const row = spans.filter(b => z >= b.z0 && z <= b.z1);
     for (let ix = 0; ix < NV; ix++) {
       const x = -HALF + ix * CELL;
-      const h = Math.max(-30, rawHeightUpTo(x, z, _zones.length));
-      heights[iz * NV + ix] = h;
-      if (h < minH) minH = h;
-      if (h > maxH) maxH = h;
-      // rawHeightUpTo may have re-entered biomeWeights for lazy pads, so recompute weights for the label
+      // Read the biome label before applying pads can reuse the scratch weights.
       const w = biomeWeights(x, z, _w);
       let bi = 0, bw = -1;
       for (let i = 0; i < BIOME_COUNT; i++) if (w[i] > bw) { bw = w[i]; bi = i; }
       biome[iz * NV + ix] = bi;
+      let h = blendHeight(x, z, w);
+      for (let j = 0; j < row.length; j++) {
+        const b = row[j];
+        if (x >= b.x0 && x <= b.x1) h = applyZone(b.zone, x, z, h, b.i);
+      }
+      h = Math.max(-30, h);
+      heights[iz * NV + ix] = h;
+      if (h < minH) minH = h;
+      if (h > maxH) maxH = h;
     }
     if (onProgress && iz % 20 === 0) onProgress(iz / NV);
   }
@@ -641,7 +657,7 @@ export function clearIntentEdges(i) {
 }
 
 function defaultSettings() {
-  return { master: 0.8, music: 0.6, sfx: 0.85, sens: 1.0, invertY: false, quality: 'high', shake: 1.0,
+  return { master: 0.8, music: 0.6, sfx: 0.85, sens: 1.0, invertY: false, quality: 'high', rainEffects: 'auto', shake: 1.0,
            friendlyFire: true, dmgNumbers: true, touch: 'auto', autoTarget: true, showFps: false, fps: '60' };
 }
 function freshHero(id) {

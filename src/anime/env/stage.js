@@ -80,7 +80,9 @@ export function render(dt) {
   const d = saver.before(dt);
   if (d < 0) return;
   if (!earth) { camera.updateMatrixWorld(); updateFlora(camera, focus); }
+  const started = performance.now();
   look.render(d, earth ? updateVisible : null);
+  saver.recordCost('draw', started);
 }
 export function setQuality(q) {
   tier = q; if (!look) return; look.quality(saver.compactGraphics ? 'low' : TIER[q] || 'auto'); setFoliageAA(look.stats.msaa > 0); look.sun.castShadow = q !== 'low'; grassQ = q === 'high' ? 1 : q === 'medium' ? 0.8 : 0.5; grassR = -1; if (sky) sky.quality(q); setFloraDensity(grassQ * plants); saver.refresh();

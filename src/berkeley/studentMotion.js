@@ -3,6 +3,7 @@
 import * as T from 'three';
 import {G} from '../core.js';
 import {reach} from '../anime/hold/arm.js';
+import {DISC_COURT,DISC_PASS} from './campusRoster.js';
 import {poseStudent} from './studentProps.js';
 
 const chest=3,head=5;
@@ -36,8 +37,8 @@ export function prepareActivity(h,role,delay){
   const now=()=>kit.elapsed??G.time.playSec;
   function pose(){
     if(role==='disc'){
-      const phase=(now()/2.65-delay+30)%3;
-      kit.raise=1-T.MathUtils.smoothstep(Math.min(phase,3-phase),.14,.44);
+      const n=DISC_COURT.length,phase=(now()/DISC_PASS-delay+n)%n;
+      kit.raise=1-T.MathUtils.smoothstep(Math.min(phase,n-phase),.14,.44);
     }else poseStudent(h,role,now());
   }
   function grip(sk,p,isLeft,x,y,z,along){

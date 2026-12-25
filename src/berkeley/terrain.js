@@ -145,7 +145,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
     if(x>=-510&&x<=340&&z>=-445&&z<=355)return survey(x,z);
     const a=Math.floor(x/10)*10,b=Math.floor(z/10)*10,u=(x-a)/10,v=(z-b)/10;
     // Every nearby street, rooftop and tree shares these same corners.
-    // Use the active mesh until a new height tile invalidates it.
+    // Keep feet and streets on the published mesh during a DEM refresh.
     const i=(a-cx+reach)/10,j=(b-cz+reach)/10;
     if(!changed&&i>=0&&j>=0&&i<segments&&j<segments){
       const k=(j*stride+i)*3+1,y=pos.array;
@@ -193,7 +193,11 @@ export function terrain(world,survey,invalidate,frame,lighting){
     if(t.abort.signal.aborted||t.failed)return;
     // Prefetched tiles can wait for the next grid movement. They shouldn't
     // restart the debounce or rebuild the streets underneath the player.
-    if(!intersects(i,j,reach)){t.data=t.pending;t.pending=null;return}
+    if(!intersects(i,j,reach)){
+      t.data=t.pending;t.pending=null;
+      if(update)update.row=0; // Missing neighbours may interpolate this contour.
+      return;
+    }
     // Coalesce neighbouring tile completions before regrading every street.
     clearTimeout(settle);
     settle=setTimeout(()=>{
@@ -202,7 +206,7 @@ export function terrain(world,survey,invalidate,frame,lighting){
         t.data=t.pending;t.pending=null;
         if(intersects(t.i,t.j,reach))visible=true;
       }
-      if(visible){revision++;changed=true;invalidate()}
+      if(visible){update={row:0};invalidate()}
     },180);
   }
   let streets,maskVersion=-1,recolorAt=0;
@@ -214,11 +218,11 @@ export function terrain(world,survey,invalidate,frame,lighting){
     if(slope>.28)return 'scrub';
     return 'grass';
   }
-  function normalAt(i,j,k){
+  function normalAt(i,j,k,p=pos.array,n=normal.array){
     // PlaneGeometry splits each quad along its SW–NE diagonal. Sum the
     // adjacent face cross products (divided by ten) exactly as in Three,
     // without walking the full index buffer after each shift.
-    const p=pos.array,n=normal.array,row=stride*3;
+    const row=stride*3;
     const y=p[k+1],w=i>0?p[k-2]:y,e=i<segments?p[k+4]:y;
     const s=j<segments?p[k+row+1]:y,north=j>0?p[k-row+1]:y;
     const sw=j<segments&&i>0?p[k+row-2]:y,ne=j>0&&i<segments?p[k-row+4]:y;
@@ -230,8 +234,8 @@ export function terrain(world,survey,invalidate,frame,lighting){
     const scale=(compactGraphics?32767:1)/Math.sqrt(x*x+h*h+z*z);
     n[k]=x*scale;n[k+1]=h*scale;n[k+2]=z*scale;
   }
-  function shade(k,colors,weights){
-    const p=pos.array,u=cx+p[k],v=cz+p[k+2],y=p[k+1];
+  function shade(k,colors,weights,p=pos.array){
+    const u=cx+p[k],v=cz+p[k+2],y=p[k+1];
     const dx=k%(3*stride)?y-p[k-2]:0,dz=k>=3*stride?y-p[k-3*stride+1]:0;
     if(y<=-95.98){
       colors[k]=.075*colorScale;colors[k+1]=.39*colorScale;colors[k+2]=.59*colorScale;
@@ -267,10 +271,56 @@ export function terrain(world,survey,invalidate,frame,lighting){
       }
     }while(performance.now()<until);
   }
+  // A stationary grid can keep its previous mesh until both passes finish.
+  // Reuse repaint's scratch palette. A newer street mask gets a repaint
+  // after publication instead of repeatedly restarting the height pass.
+  let update=null,positions,normals;
+  function prepare(now){
+    row=0;
+    if(!update.row){
+      positions??=pos.array.slice(); // Local x/z never change.
+      normals??=new normal.array.constructor(normal.array.length);
+      colors??=new ColorArray(rgb.array.length);
+      weights??=new Uint8Array(mix.array.length);
+      update.mask=streets?.maskVersion??-1;
+      update.ox=frame.ox;update.oz=frame.oz;update.span=frame.span;
+    }
+    do{
+      const j=update.row%stride;
+      for(let i=0,k=j*stride*3;i<stride;i++,k+=3){
+        if(update.row<stride)positions[k+1]=sample(cx+positions[k],cz+positions[k+2]);
+        else{
+          normalAt(i,j,k,positions,normals);
+          shade(k,colors,weights,positions);
+        }
+      }
+      if(++update.row===2*stride){
+        pos.array.set(positions);normal.array.set(normals);
+        rgb.array.set(colors);mix.array.set(weights);
+        maskVersion=update.mask;recolorAt=now+200;
+        publish();
+        return;
+      }
+    }while(performance.now()<now+1.4);
+  }
+  function publish(){
+    pos.needsUpdate=normal.needsUpdate=rgb.needsUpdate=mix.needsUpdate=true;
+    land.updateBounds();
+    if(update){update=null;revision++;invalidate()}
+  }
   function follow(x,z){
     const a=Math.round(x/step)*step,b=Math.round(z/step)*step;
     water.follow(x,z,a,b,streets);
     const now=performance.now();
+    if(update){
+      if(!changed&&cx===a&&cz===b){
+        if(update.ox!==frame.ox||update.oz!==frame.oz||update.span!==frame.span)update.row=0;
+        prepare(now);
+        return;
+      }
+      // Movement during a refresh uses the existing synchronous full rebuild.
+      changed=true;
+    }
     const regrade=changed||cx!==a||cz!==b;
     if(!regrade&&(!retry||now<retry)){repaint(now);return}
     // Each 160 m shift exposes only 16 of the 321 rows or columns. Retain
@@ -333,14 +383,13 @@ export function terrain(world,survey,invalidate,frame,lighting){
         shade(k,rgb.array,mix.array);
       }
     });
-    pos.needsUpdate=normal.needsUpdate=rgb.needsUpdate=mix.needsUpdate=true;
-    land.updateBounds();
+    publish();
   }
   function reset(){
     water.reset();
     clearTimeout(settle);
     for(const t of tiles.values())t.abort.abort();
-    tiles.clear();changed=true;revision++;retry=0;row=0;
+    tiles.clear();changed=true;revision++;retry=0;row=0;update=null;
   }
   return {connect(source){streets=source},material,height,follow,reset,get revision(){return revision}};
 }

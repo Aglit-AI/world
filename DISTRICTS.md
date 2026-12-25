@@ -126,6 +126,8 @@ Use public paths and sidewalks. For homes, compare groups of facades from the st
 
 ## Assign one route
 
+Run `node tools/districts.mjs audit` to compare route states with map polygons and unique Popular pins. Untracked pins fall outside all polygons and more than 50 m from any recorded route start. Check nearby text-only routes before assigning them. The counts measure documentation only.
+
 Run `node tools/districts.mjs status` for available disk, counted states and the next routes. The source checkout is the single coordinator. Use `node tools/districts.mjs claim` or `claim <route>` for an explicit build or review. A local six-hour lease keeps two assignments from taking the same walk. It does not coordinate separate checkouts. Send only the public route and file scope to a remote worker after checking project sync. Keep the token private. Update the row when the work is integrated, then use `node tools/districts.mjs release <route> <token>`. Claims stop below 20 GiB free. If a crashed command left a coordinator lock, inspect the owning run before recovery.
 
 Alternate a review with a new route. Rotate new work between Berkeley, other universities and connecting districts. Insert additional public routes from recurring reports or popular cities. Keep each route small enough to verify in one walk. For a new city, establish a recognizable landmark and a busy commercial street before expanding outward.

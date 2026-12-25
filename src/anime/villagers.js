@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { specialBody, roadFigure } from './roadfriends.js';
 import { softBrows } from './look/faces.js';
 import { G } from '../core.js';
-import { compactGraphics } from '../quality/index.js';
+import { compactGraphics, busyFrames } from '../quality/index.js';
 import { createVrmHero, registerCostume, takeOff } from './vrmhero.js';
 import { giveStand, releaseStand, useMaker, prepareStands } from './line/stand.js';
 import { drop } from './line/line.js';
@@ -318,16 +318,32 @@ function callIn() {
     // so walking past a crowd doesn't keep rebuilding the same two people.
     // Students and residents share the same limit in the real world.
     const ranked = [], enter = compactGraphics ? 19 : 32, leave = enter + 12;
+    const real = !!G.sys.real, busy = real && busyFrames(), now = performance.now();
     for (const h of people) {
       if (!h.root.parent || h.playable || h.must || (G.dialogue?.active && h.who === G.dialogue.npcId)) continue;
       const d = h.distance();
       h.detailed = false;
-      if (d < (h.skin ? leave : enter)) ranked.push({ h, score: d - (h.skin ? 5 : 0) });
+      if (d >= (h.skin ? leave : enter)) { h.inSightSince = 0; continue; }
+      if (real && !h.skin) {
+        // A runner briefly crossing the camera shouldn't evict a resident
+        // and trigger two atlas bakes. Keep the moving stand-in meanwhile.
+        if (!h.root.visible || !inView(h)) { h.inSightSince = 0; continue; }
+        h.inSightSince ||= now;
+        if (d > 6 && now - h.inSightSince < (busy ? 2000 : 800)) continue;
+      } else h.inSightSince = 0;
+      ranked.push({ h, score: d - (h.skin ? (real ? 8 : 5) : 0) });
     }
     ranked.sort((a, b) => a.score - b.score);
-    for (const { h } of ranked.slice(0, compactGraphics ? 5 : 9)) h.detailed = true;
+    const limit = compactGraphics ? 5 : 9;
+    let available = limit, promotions = busy ? 1 : limit;
+    for (const { h } of ranked) {
+      if (!h.skin && promotions <= 0) continue;
+      if (!h.skin) promotions--;
+      h.detailed = true;
+      if (--available === 0) break;
+    }
     for (const h of people) {
-      if (!h.root.parent || h.playable || h.must || (G.dialogue?.active && h.who === G.dialogue.npcId) || h.detailed || !h.skin?.releaseBaked) continue;
+      if (!h.root.parent || h.playable || h.must || (G.dialogue?.active && h.who === G.dialogue.npcId) || h.detailed || !h.skin?.dispose) continue;
       h.retire();
     }
   }
@@ -358,9 +374,7 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
   const priority = () => G.dialogue?.active && G.dialogue.npcId === id ? -1000 : must ? -20 : 0;
   h.distance = away;
   h.retire = () => {
-    const sk = h.skin;
-    takeOff(h, sk);
-    sk.releaseBaked();
+    if (h.skin) takeOff(h, h.skin);
     fitted = null; seen = true;
     giveStand(h, h.standLook);
   };
@@ -372,13 +386,16 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
     people.delete(h);
     drop(h);
     releaseStand(h);
-    h.skin?.releaseBaked?.();
+    if (h.skin) takeOff(h, h.skin);
+    fitted = null;
   };
   h.order = () => {
     if (h.skin || !h.root.parent || (G.sys.real && G.mode === 'menu' && G.menu === 'map' && !h.playable)) return null;
     const d = away();
     if (d >= range()) return null;
-    return priority() + d * (inView(h) ? 1 : 1.8) + (h.root.visible ? 0 : 60);
+    const visible = inView(h);
+    if (G.sys.real && !h.playable && !priority() && (!h.root.visible || !visible)) return null;
+    return priority() + d * (visible ? 1 : 1.8) + (h.root.visible ? 0 : 60);
   };
   h.wants = () => {
     if (!h.skin && away() < range()) createVrmHero('npc:' + id, h.model, h, { npc: true, set, order: h.order });
@@ -387,7 +404,7 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
   h.update = (dt, move) => {
     const p = h.root.position, cam = G.three.camera, d = away(); people.add(h);
     if (h.skin && h.skin !== fitted) { fitted = h.skin; fitSprings(h.skin, k); }
-    if (!h.skin) { h.rig.visible = !h.stand && (h.playable || d < 48); return step(dt, move); }
+    if (!h.skin) { fitted = null; h.rig.visible = !h.stand && (h.playable || d < 48); return step(dt, move); }
     if (cam && _fAt !== G.time.frame) { _fAt = G.time.frame; _f.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); }
     _s.center.set(p.x, p.y + 1, p.z); _s.radius = 2.6; const vis = h.playable || _f.intersectsSphere(_s); if (vis !== seen) { seen = vis; h.skin.group.visible = vis; }
     const L = h.skin.lods; if (L) { const lv = d < (must ? 9 : 7) ? 0 : d < 26 ? 1 : 2, m = h.skin.materials.costume.mesh; if (m.geometry !== L[lv]) m.geometry = L[lv]; }
