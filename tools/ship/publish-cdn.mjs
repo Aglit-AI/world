@@ -73,9 +73,12 @@ async function confirmTarget() {
   });
   check(response.ok, 'Existing Worker lookup failed, HTTP ' + response.status);
   const data = await response.json();
-  check(data.success === true && ['GAME_ORIGIN', 'EDGE_KEY'].every(name =>
-    data.result?.bindings?.some(b => b.name === name && b.type === 'secret_text')),
-    'Existing world Worker bindings not confirmed');
+  // The visitor header is used only on installations with a shared
+  // edge key. Preserve that setting exactly as provisioned.
+  const bindings = data.result?.bindings || [];
+  check(data.success === true && bindings.some(b => b.name === 'GAME_ORIGIN' && b.type === 'secret_text')
+    && bindings.every(b => b.name !== 'EDGE_KEY' || b.type === 'secret_text'),
+    'Existing World Worker bindings not confirmed');
 }
 
 function deploy(root) {

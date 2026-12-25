@@ -136,6 +136,29 @@ cdn_command() (
     (cd "$scratch/src" && WORLD_SERVER_VERSION="$version" node tools/ship/publish-cdn.mjs verify "$scratch/cdn" "$prefix")
     return
   fi
+  if [ "${AGLITICA_CDN_PAIRED:-}" = 1 ]; then
+    # The credential-owning device pulls only the public artifact over
+    # the approved connection. Match one response to this exact operation.
+    local request proof digest
+    request=$(node -p 'require("node:crypto").randomUUID()')
+    if [ ! -e "$scratch/public.tar" ]; then
+      (cd "$scratch/cdn" && COPYFILE_DISABLE=1 tar -cf "$scratch/public.tar" index.html _headers src r)
+    fi
+    digest=$(shasum -a 256 "$scratch/public.tar" | cut -d' ' -f1)
+    proof="$request $1 $commit $prefix $digest"
+    echo "Waiting for the paired CDN $1 on the credential device."
+    echo "$proof" > "$scratch/request"
+    printf '%s\n' "${scratch##*/}" > "$scratch/location"
+    mv "$scratch/location" "$work/cdn-request"
+    for ((i=0; i<600; i++)); do
+      if [ -f "$scratch/$request.ok" ] && grep -Fxq "$proof" "$scratch/$request.ok"; then
+        rm -f "$work/cdn-request"
+        return 0
+      fi
+      sleep 1
+    done
+    fail "No verified paired CDN response. Retry Public."
+  fi
   conf=$CDN_ENV
   [ -z "$conf" ] || [ -z "$CDN_AUTH_HELPER" ] || fail "Choose one credential source."
   if [ -n "$conf" ]; then
@@ -243,7 +266,7 @@ package)
   login=(); [ -n "$LOGIN" ] && login=(--login "$LOGIN")
   if [ -n "$LOGIN" ]; then echo "With sign-in."; else echo "Without sign-in: LOGIN is not set."; fi
   # a Production package: sign-in is not previewed, the gateway reports each player's address, one version id
-  node "$root/tools/pack-release.mjs" "$scratch/out" --from "$scratch/src" --origin "$ORIGIN" ${frames[@]+"${frames[@]}"} --forwarded --environment production ${public[@]+"${public[@]}"} ${login[@]+"${login[@]}"} --version "$version"
+  node "$scratch/src/tools/pack-release.mjs" "$scratch/out" --from "$scratch/src" --origin "$ORIGIN" ${frames[@]+"${frames[@]}"} --forwarded --environment production ${public[@]+"${public[@]}"} ${login[@]+"${login[@]}"} --version "$version"
   if grep -rlE "child_process|worker_threads|node:vm|node:cluster|[^.a-zA-Z]eval\(|new Function" "$scratch/out/server"; then fail "These packed server files could start code. Not packaged."; fi
   node "$root/tools/ship/smoke.mjs" "$scratch/out" "$SMOKE_PORT"
   if [ "$PUBLIC" = 1 ]; then
