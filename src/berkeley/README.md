@@ -26,6 +26,8 @@ The separate building editor lives at /src/berkeley/index.html. With esbuild on 
 
 ## Map coverage
 
+Append `#dev` to the game URL and open the map with M. Map coverage shows the current 180 m area, renderer counts and short frame samples. Download detail report exports up to 64 local area summaries. Leaving out the fragment disables the panel and its background sampling. Reopen the map after changing the fragment. Normal play still adapts to slow frames.
+
 Map coverage in M compares nearby outlines from [OpenStreetMap](https://www.openstreetmap.org/copyright) and [Overture Maps Foundation](https://docs.overturemaps.org/attribution/) with the current scene within 180 metres. Sources overlap and can share the same underlying data. A high match rate means the available footprints are represented. It cannot establish that the source surveyed every structure or that the facades are accurate. The other rows separate available heights, architecture, roof shapes and material evidence. Map attributes arrive from bounded Overpass requests, with nearby Overture building tiles fetched by byte range where available. A failed request or a missing tag leaves a gap in this evidence.
 
 The generator retains mapped structures down to 1 m². It can keep even smaller supports where multiple posts meet a raised slab. It groups colonnades, steps and roof bands by footprint, height and use. A shared terrain height keeps those parts together. The same geometry supports climbing. Doors, steps, relief, grain and window positions are estimates unless a survey supplies them. Architectural forms follow per-building tags where available, then local context. Coverage differs even within a city.
