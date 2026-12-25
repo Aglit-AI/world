@@ -24,7 +24,7 @@ import * as T from 'three';
 import {identity} from './details.js';
 import {tileBatches} from './vector.js';
 
-import {N} from './projection.js';
+import {N,projection} from './projection.js';
 const cell=128,key=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
 const campus=(x,z)=>x>=-495&&x<=335&&z>=-435&&z<=345;
 const surveyedBuilding=(x,z)=>campus(x,z)||lowerSproulBuilding(x,z);
@@ -584,6 +584,9 @@ export function streets(scene,ground,inside,build,refresh,frame){
   const survey=plateau(frame,()=>{dirty=true;refresh()});
   async function fetchTile(i,j,t){
     t.busy=true;
+    // Use the request's metric frame across every await. The character
+    // picker temporarily restores the Berkeley origin after prewarming.
+    const {span,ox,oz}=frame;
     try{
       let buffer=t.raw;
       if(!buffer){
@@ -598,7 +601,6 @@ export function streets(scene,ground,inside,build,refresh,frame){
         buffer=await res.arrayBuffer();
       }else await new Promise(resolve=>requestAnimationFrame(resolve));
       if(t.controller.signal.aborted)return;
-      const {span,ox,oz}=frame;
       const preview=!!t.distant;
       const result=await parse(buffer,(i-ox)*span,(j-oz)*span,span,inside,preview,t.controller.signal);
       if(t.controller.signal.aborted)return;
@@ -613,7 +615,11 @@ export function streets(scene,ground,inside,build,refresh,frame){
       if(detail){
         const apply=await detail.catch(()=>null);
         if(t.controller.signal.aborted)return;
-        apply?.(result,frame,key);
+        if(apply){
+          const at=projection();
+          Object.assign(at,{ox,oz,span});
+          apply(result,at,key);
+        }
       }
       t.data=result;
       t.raw=t.preview=null;
@@ -867,7 +873,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
         const [lat,lon]=frame.coords(h.x,h.z);
         const seed=(Math.imul(Math.round(lat*1e5),73856093)^Math.imul(Math.round(lon*1e5),19349663))>>>0;
         return h.tiered?{...h,seed}:tradition({...h,seed},details.names);
-      }).flatMap(h=>h.part||h.tiered?[h]:photo.split(h)).map(h=>h.part||h.campusArt?h:photo.roof(h)),inside);
+      }).flatMap(h=>h.part||h.tiered?[h]:photo.split(h)).map(h=>h.part||h.campusArt?h:photo.roof(other.enrich(h))),inside);
       const paths=parts.flatMap(p=>p.roads),rails=parts.flatMap(p=>p.rails);
       const sites=parts.flatMap(p=>p.sites);
       const candidates=reuse?previous.candidates:photo.plant(k,cell,parts.flatMap(p=>p.trees),houses,rails.length?paths.concat(rails):paths,plantable);

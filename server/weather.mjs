@@ -9,10 +9,10 @@ async function refresh(key, cell, now) {
   if (cell.modified) headers['If-Modified-Since'] = cell.modified;
   try {
     const r = await fetch('https://api.met.no/weatherapi/locationforecast/2.0/compact?' + key,
-      { headers, signal: AbortSignal.timeout(6500), redirect: 'error' });
+      { headers, signal: AbortSignal.timeout(6500), redirect: 'manual' });
     if (r.status === 429) cooling = now + Math.max(60000, Number(r.headers.get('retry-after')) * 1000 || 300000);
     if (r.status !== 304) {
-      if (!r.ok) throw Error('Unavailable');
+      if (!r.ok) { cell.failure = 'upstream-' + r.status; throw Error('Unavailable'); }
       const data = await r.json();
       const periods = [];
       for (const row of data.properties.timeseries) {
@@ -26,13 +26,15 @@ async function refresh(key, cell, now) {
       cell.modified = r.headers.get('last-modified');
     }
     cell.until = Math.max(now + 600000, Date.parse(r.headers.get('expires')) || 0);
-  } catch {
+  } catch (error) {
+    cell.failure ||= error?.name === 'TypeError' ? 'fetch' : 'forecast';
     cell.until = now + 120000;
   }
 }
 
 // The existing World address can serve the same cache upstream of the
 // hosted game. Skip requests to the external service from the game host.
+/** @returns {Promise<[number, {code?:string, end?:number, ttl?:number}?]>} */
 export async function forecast(url) {
   const match = /^\/weather\?lat=(-?\d{1,2}\.\d\d)&lon=(-?\d{1,3}\.\d\d)$/.exec(url);
   if (!match || Math.abs(+match[1]) > 90 || Math.abs(+match[2]) > 180) return [400];
@@ -55,7 +57,7 @@ export async function forecast(url) {
   }
   await cell.pending;
   const time = Date.now(), p = cell.periods?.find(p => p.start <= time && time < p.start + hour);
-  if (!p) return [503];
+  if (!p) return [503,{code:cell.failure || 'missing'}];
   const end = p.start + hour;
   return [200,{code:p.code,end,ttl:Math.max(0,Math.floor((Math.min(end,cell.until)-time)/1000))}];
 }

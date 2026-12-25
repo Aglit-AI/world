@@ -19,6 +19,7 @@ export function rememberSignInName(main) {
 }
 export async function saveName(main, tag) {
   account.nameTaken = false;
+  if (account.state === 'in' && /^trav$/i.test(tag)) return false;
   if (account.state !== 'in' || main + '#' + (tag || account.name.split('#')[1]) === account.name) return true;
   try {
     const r = await fetch('/auth/name', { method: 'POST', credentials: 'same-origin', cache: 'no-store',
@@ -45,7 +46,7 @@ async function readStatus(tries) {
     account.preview = !!s && !s.available && s.preview === true;
     account.state = !s || !s.available ? 'off' : s.signedIn ? 'in' : 'ready';
     const inside = account.state === 'in';
-    account.name = inside && typeof s.name === 'string' ? s.name.slice(0, 40) : '';
+    account.name = inside && typeof s.name === 'string' ? s.name.slice(0, 45) : '';
     account.who = inside && typeof s.who === 'string' ? s.who : '';
     if (inside) {
       try {
@@ -154,23 +155,31 @@ function playButtons(esc, saved) {
     (note ? '<small class="title-local">' + note + '</small>' : '') + providers('signin');
 }
 
-let panelNumber = 0;
-export function savePanel(esc) {
-  // The character screen inserts this markup synchronously. Attach only to the current render.
-  const id = 'journey-friends-' + (++panelNumber);
+// Keep the search and scroll position stable across routine game menu refreshes.
+export function showFriends(body) {
+  const host = document.createElement('section');
+  host.className = 'journey scroll';
+  body.replaceChildren(host);
+  if (account.state !== 'in' || !account.who) {
+    host.innerHTML = '<p>Sign in to find friends, send requests and accept invitations. Guests use #TRAV and can’t add friends.</p>' +
+      (providers('saveAccount') || '<p>Sign-in is unavailable right now.</p>') + policies;
+    return;
+  }
+  host.textContent = 'Loading friends…';
   import('./friends.js').then(({ friendsPanel }) => {
-    const host = document.getElementById(id);
-    if (host) return friendsPanel(host);
+    if (host.isConnected) friendsPanel(host);
   }).catch(() => {
-    const host = document.getElementById(id);
-    if (host) host.textContent = 'Friends are unavailable right now.';
+    if (host.isConnected) host.textContent = 'Friends are unavailable right now.';
   });
+}
+export function savePanel(esc) {
   const signed = account.state === 'in';
   const detail = signed ? 'Signed in' + (account.name ? ' as ' + esc(account.name) : '') + (account.journey ? '. Check Settings for sync status.' : '. Return to the title to link your journey.')
     : account.state === 'ready' ? 'Sign in to keep this journey across devices.' : account.state === 'checking' ? 'Checking account options…' : 'Account sign-in is unavailable here.';
   return '<section class="journey"><h4>My journey</h4><p>' + detail + '</p>' +
     '<button class="btn" data-act="save">Save now</button>' + providers('saveAccount') + policies +
-    '<button class="btn" data-act="goto" data-arg="settings">Storage settings</button></section><div id="' + id + '"></div>';
+    '<button class="btn" data-act="goto" data-arg="friends">Friends</button>' +
+    '<button class="btn" data-act="goto" data-arg="settings">Storage settings</button></section>';
 }
 /** Press on a provider button. Returns 'leaving' (off to the login page), 'in' (already signed in) or 'unavailable'. */
 export async function signIn(provider) {

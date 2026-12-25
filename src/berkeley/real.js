@@ -1,10 +1,12 @@
 import {asset,preload} from './surveyAssets.js';
 export {preload};
+import {bigC} from './charterHill.js';
 import {campusPets} from './campusPets.js';
 import {stamp} from '../passport.js';
 import {parks} from './parks.js';
 import {getLook} from '../anime/env/stage.js';
 import {realWildlife} from './wildContacts.js';
+import {towerPeregrines} from './wildlifeModels.js';
 import {students} from './students.js';
 import {residents} from './residents.js';
 import {starlight} from './starlight.js';
@@ -66,7 +68,8 @@ async function build(coordinates){
     }while(performance.now()<until);
     frame.reset();
   }
-  points.push(['Eucalyptus Grove',-547,68],['Memorial Glade',-148,-110]);
+  const hill=bigC(root,frame,ground);
+  points.push(['The Big C · Charter Hill',hill.x,hill.z],['Eucalyptus Grove',-547,68],['Memorial Glade',-148,-110]);
   const mapped=list.filter(b=>b.name).map(b=>[b.name,b.x,b.z]).concat(points);
   const toLocal=()=>[G.player.pos.x-origin.x,G.player.pos.z-origin.z];
   const visits=arrivals(frame,roads,list,points,(name,subtitle,update)=>{
@@ -108,6 +111,7 @@ async function build(coordinates){
       const a=x+dx*d,c=z+dz*d;
       if(blocked(a,c)||blocked(a+dz*.5,c-dx*.5)||blocked(a-dz*.5,c+dx*.5))continue;
       G.sys.player.teleport(origin.x+a,origin.z+c,normal+Math.PI);
+      if(entry.pitch)G.cam.pitch=entry.pitch;
       return true;
     }
     return false;
@@ -140,8 +144,10 @@ async function build(coordinates){
   }
   const transport=transit(frame,roads,origin,ground,blocked);
   const locals=neighborhood(frame,roads,ground,origin,blocked,false,list,root);
-  const campusCast=students(ground,origin,district.slacklines,root);
+  const tower=list.find(b=>b.name==='The Campanile (Sather Tower)');
+  const campusCast=students(ground,origin,district.slacklines,root,tower);
   const wildlife=realWildlife(root,origin);
+  const falcons=towerPeregrines(district.city,tower,origin);
   const parkLife=parks(root,frame,roads,ground,origin,blocked);
   const residentsHere=residents(frame,roads,ground,origin,blocked,locals);
   let landing,saveKey,returnPoint,nextSave=0,lastPosition='';
@@ -180,7 +186,7 @@ async function build(coordinates){
     document.addEventListener('visibilitychange',onHidden);
     if(destination){
       if(destination.home){if(!previous)return false;restoreSpot(previous);return true}
-      go(...destination.loc,destination.title||destination.name,!!destination.resume,destination.yaw,destination.region);
+      go(...destination.loc,destination.title||destination.name,!!destination.resume,destination.yaw,destination.region,destination.entry,destination.view);
       return true;
     }
     if(coordinates){
@@ -188,10 +194,13 @@ async function build(coordinates){
       const [x,z]=frame.position(...coordinates);
       // Never spawn in a wall. Point at the nearest surveyed frontage when available.
       const [u,v]=blocked(x,z)?roads.nearestRoad(x,z,60)||nearby(x,z):[x,z];
-      const front=roads.facing(u,v),near=!!front;
+      // A raw start pin in the Quad should frame the landmark, not a side wall.
+      const [fx,fz]=frame.position(37.427163,-122.170360);
+      const center=frame.position(37.427487,-122.170262);
+      const front=Math.hypot(u-center[0],v-center[1])<14?{m:fx,n:fz,name:'Main Quad',pitch:-.18}:roads.facing(u,v),near=!!front;
       const yaw=near?Math.atan2(front.m-u,front.n-v):G.player.yaw;
       G.sys.player.teleport(origin.x+u,origin.z+v,yaw);
-      if(near)G.cam.pitch=front.monumental?-.28:-.1;
+      if(near)G.cam.pitch=front.pitch??(front.monumental?-.28:-.1);
       visits.announce(near?front.name:null,u,v);
       landing={x:u,z:v,street:false,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+15000};
       return true;
@@ -203,7 +212,7 @@ async function build(coordinates){
     visits.reset();parkLife.reset();wildlife.reset();residentsHere.reset();scenery.reset();transport.reset();locals.reset();roads.reset();outer.reset();api.climate.reset();landing=null;
   }
   function home(){lastSafe=null;frame.reset();reset();faceCampus();visits.announce('Memorial Glade',...toLocal());remember()}
-  function go(lat,lon,name,exact=false,yaw,region,entry){
+  function go(lat,lon,name,exact=false,yaw,region,entry,view=false){
     lastSafe=null;
     const [x,z]=frame.position(lat,lon);
     const from=local(G.player.pos.x,G.player.pos.z)?toLocal():spawn;
@@ -218,9 +227,10 @@ async function build(coordinates){
     else if(frame.home&&(parkLife.visit(name)||campusCast.arrive(name))){} // face the activity from its sideline
     else if(frame.home&&name==='Eucalyptus Grove')G.sys.player.teleport(origin.x-543,origin.z+65,-1.14);
     else travel(u,v,entry);
+    if(view)G.cam.pitch=-.18;
     remember();
     const [a,b]=toLocal();
-    landing={x:a,z:b,street:!exact&&!frame.home,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
+    landing={x:a,z:b,street:!exact&&!entry&&!frame.home,floor:G.player.pos.y,rev:outer.revision,gen:roads.generation,until:performance.now()+20000};
     visits.announce(name,a,b,region);
   }
   function activate(){
@@ -283,7 +293,7 @@ async function build(coordinates){
       const q=district.lucas,x=origin.x+q.x,y=origin.y+q.y,z=origin.z+q.z;
       Object.assign(lucas,{x,y,z,yaw:q.yaw,marker:null});
       Object.assign(lucas._it,{x,y,z});
-      lucas.def={...lucas.def,yaw:q.yaw,barks:['Something look wrong? Bring me a photo or tell me what needs fixing.','There goes the band again.','I think that squirrel has been watching us, too.'],
+      lucas.def={...lucas.def,yaw:q.yaw,barks:['Something look wrong? Type @Lucas in chat to tell me what needs fixing.','There goes the band again.','I think that squirrel has been watching us, too.'],
         routine:{move(){},animate(h,dt){
           h.root.position.set(x,y,z);h.root.rotation.y=q.yaw;
           h.seatH=.56/h.root.scale.y;
@@ -325,6 +335,13 @@ async function build(coordinates){
     roads.traffic.paused=G.mode!=='play';
     outer.follow(x,z);roads.follow(x,z,outer.revision,altitude);
     district.lighting.follow(district.city,x,z,roads.generation,G.env.night);
+    hill.follow(x,z,outer.revision);
+    if(frame.home&&G.mode==='play'&&G.player.grounded&&!G.player.ride&&!G.player.climb?.on){
+      if(!G.world.earnedTitles?.big_c&&(x-hill.x)**2+(z-hill.z)**2<=12**2&&altitude<1.1)
+        emit('world:viewpoint',{id:'big_c'});
+      if(tower&&!G.world.earnedTitles?.tower_watch&&x*x+z*z<6.4**2&&Math.abs(G.player.pos.y-origin.y-tower.base-61)<.6)
+        emit('world:viewpoint',{id:'tower_watch'});
+    }
     if(altitude<55){
       scenery.follow(x,z,outer.revision);
       wildlife.begin();
@@ -351,6 +368,8 @@ async function build(coordinates){
         });
       }
     }else{api.animal=api.tree=null}
+    // Flying wildlife remains active above the ground fauna cutoff, including on the observation deck.
+    api.animal=falcons(x,G.player.pos.y-origin.y,z,G.time.now,frame.home?api.sky.night:1)||api.animal;
     transport.follow(x,z);
     if(transport.riding||G.player.seat?.bench)landing=null;
     if(altitude<75){
@@ -453,6 +472,26 @@ async function build(coordinates){
     names.push(...parkLife.names());
     return atlas(body,close,frame,toLocal(),names,go,()=>roads.coverage(...toLocal(),frame.home?list:[]),null,previous);
   }
+  // Only on explicit @Lucas requests. Reuse the streamed map without
+  // sharing other players, a search history or precise coordinates with AI.
+  function guidePlaces(){
+    const [x,z]=toLocal(), best=new Map();
+    function consider(name,a,b,priority=0){
+      if(!name||name.length>56||!Number.isFinite(a+b))return;
+      const distance=Math.hypot(a-x,b-z);
+      if(distance>450)return;
+      const score=distance-priority, id=name.trim().toLowerCase();
+      if(!best.has(id)||best.get(id).score>score)best.set(id,{name,score});
+    }
+    if(frame.home)for(const [name,a,b] of mapped)consider(name,a,b,30);
+    for(const [name,a,b,door] of roads.entrances())consider(name,a,b,door?65:10);
+    for(const [name,a,b] of roads.venues())consider(name,a,b);
+    for(const [name,a,b,major,kind] of roads.names()){
+      if(kind==='skip'||kind==='street'||kind==='place')continue;
+      consider(name,a,b,major?25:0);
+    }
+    return [...best.values()].sort((a,b)=>a.score-b.score).slice(0,5).map(p=>p.name);
+  }
   function surveyPoint(){
     const [lat,lon]=frame.coords(...toLocal());
     return {world:'World',lat:+lat.toFixed(6),lon:+lon.toFixed(6)};
@@ -480,7 +519,11 @@ async function build(coordinates){
     const u=x-origin.x,v=z-origin.z,[lat,lon]=frame.coords(u,v);
     return {lat,lon,y:Math.max(0,y-origin.y-ground(u,v,true))};
   }
-  const api={marker,partyTrip:(lat,lon)=>go(lat,lon),surveyPoint,visitorPosition,placeVisitor,arriveTogether,fishingWater,footHeight:(x,z)=>local(x,z)?ground(x-origin.x,z-origin.z,true)+origin.y:undefined,
+  function visitLucas(){
+    if(!frame.home){frame.reset();reset()}
+    go(...frame.coords(-5.2,11.7),'Lucas · Campanile wall');
+  }
+  const api={marker,visitLucas,partyTrip:(lat,lon)=>go(lat,lon),surveyPoint,guidePlaces,visitorPosition,placeVisitor,arriveTogether,fishingWater,footHeight:(x,z)=>local(x,z)?ground(x-origin.x,z-origin.z,true)+origin.y:undefined,
     locals,wildlife,catchCar:transport.catchCar,climate:climate(frame),altitude:0,horizon,respawn:()=>restoreSpot(lastSafe||savedPosition(G.world.lastVisit)),activate,deactivate,enter,remember,update,mini,map,get returnPoint(){return returnPoint}};
   return api;
 }

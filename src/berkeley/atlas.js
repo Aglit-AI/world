@@ -1,3 +1,4 @@
+import {fold,landmarks,worldwide} from './search.js';
 import {coveragePanel} from './coverage.js';
 import {region as localityRegion} from '../analytics/cities.js';
 import {detailedAreas} from './detailedAreas.js';
@@ -76,7 +77,6 @@ export function preview(body,launch){
   if(pos)names.unshift([pos.name||'Last visit',...start,true]);
   return atlas(body,null,frame,start,names,null,null,{launch,pos});
 }
-let lastRequest=0;
 export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,previous){
   body.innerHTML=`<section class="map atlas">
     <div class="map-view">
@@ -112,7 +112,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   // be present in both layers. Keep a single nearby result per named place.
   const locations=new Map();
   const near=names.map(([name,x,z,major,type,title,entry])=>({name,major,type,title,entry:type==='entrance'?entry:null,d:Math.hypot(x-px,z-pz),loc:frame.coords(x,z)})).sort((a,b)=>a.d-b.d).filter(p=>{
-    const key=p.name.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    const key=p.key=fold(p.name);
     const matches=locations.get(key)||[];
     if(matches.some(q=>Math.hypot(q.loc[0]-p.loc[0],q.loc[1]-p.loc[1])<.0015))return false;
     matches.push(p);locations.set(key,matches);return true;
@@ -165,7 +165,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     const item=selected;
     if(!item||travel.disabled)return;
     if(preview){preview.launch(travel,item);return}
-    close();go(...item.loc,item.title||item.name,!!item.resume,item.yaw,item.region,item.entry);
+    close();go(...item.loc,item.title||item.name,!!item.resume,item.yaw,item.region,item.entry,item.view);
   };
   const resultLimit=30;
   function results(items,title){
@@ -277,13 +277,16 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   // Keep nearby club and place names visible when Search adds worldwide
   // results. A full name wins over a substring, then distance breaks ties.
   function nearbyMatches(query){
-    const key=query.toLowerCase(),matches=[...(locations.get(key)||[])];
+    const key=fold(query);
+    if(!key)return [];
+    const featured=landmarks(key),matches=[...(locations.get(key)||[])];
+    const words=key.split(' ');
     for(const item of near){
       if(matches.length>=resultLimit)break;
-      const name=item.name.trim().toLowerCase();
-      if(name!==key&&name.includes(key))matches.push(item);
+      if(item.key!==key&&words.every(w=>item.key.includes(w)))matches.push(item);
     }
-    return matches;
+    // A modeled entrance is a better arrival than the centroid of a large building.
+    return [...featured,...matches.filter(i=>i.entry),...matches.filter(i=>!i.entry)];
   }
   function local(){
     cancelSearch();
@@ -296,7 +299,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       list.append(hint);
       return;
     }
-    results(text?nearbyMatches(text):waypoints,text?'Press Search for worldwide results':'Nearby waypoints');
+    results(text?nearbyMatches(text):waypoints,text?'Select a place or search worldwide':'Nearby waypoints');
     if(!text&&previous){
       const {lat,lon,yaw,name}=previous;
       const entry=option({loc:[lat,lon],name,resume:true,yaw});
@@ -313,25 +316,26 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     const loc=coordinatePair(q);
     if(loc){input.value='';local();return select({loc})}
     const nearby=nearbyMatches(q);
-    if(nearby.length)results(nearby,'Nearby matches');
-    if(Date.now()-lastRequest<1200){status.textContent='Please wait a moment before searching again.';return}
-    lastRequest=Date.now();request?.abort();request=new AbortController();
+    if(nearby.length)results(nearby,'World destinations');
+    request=new AbortController();
     const current=request,timer=setTimeout(()=>current.abort(),12000);
     status.textContent='Looking up address…';
     try{
-      const response=await fetch('https://photon.komoot.io/api/?limit=12&q='+encodeURIComponent(q),{signal:current.signal,referrerPolicy:'no-referrer'});
-      if(!response.ok)throw Error();
-      const data=await response.json();
+      const {hits:rows,area}=await worldwide(q,current.signal);
       if(current.signal.aborted||!view.isConnected)return;
-      const hits=data.features.map(f=>{
+      const hits=rows.map(f=>{
         const p=f.properties,[lon,lat]=f.geometry.coordinates;
         const name=[...new Set([p.name,[p.housenumber,p.street].filter(Boolean).join(' '),p.city,p.state,p.country].filter(Boolean))].join(', ');
         const region=localityRegion(p);
         return {name,loc:[lat,lon],title:p.name||[p.housenumber,p.street].filter(Boolean).join(' ')||region[0],region:region.length?region:undefined};
       }).filter(i=>i.name&&Math.abs(i.loc[0])<=85&&Math.abs(i.loc[1])<=180);
-      if(nearby.length||hits.length)results([...nearby.slice(0,resultLimit-hits.length),...hits],'Select a destination');
+      if(nearby.length||hits.length){
+        const first=nearby.filter(p=>p.view||p.entry||p.key===fold(q)).slice(0,6);
+        const rest=nearby.filter(p=>!first.includes(p));
+        results([...first,...hits,...rest],area?'Near '+area+' · check the map pin':'Select a destination');
+      }
       else status.textContent='No address found. Tap the map to drop a pin.';
-    }catch{if(nearby.length&&request===current)results(nearby,'Nearby matches');else if(request===current&&input.value.trim()===q)status.textContent='Address search unavailable. Tap the map to drop a pin.'}
+    }catch{if(nearby.length&&request===current)results(nearby,'World destinations');else if(request===current&&input.value.trim()===q)status.textContent='Address search unavailable. Tap the map to drop a pin.'}
     finally{clearTimeout(timer)}
   };
   const observer=new ResizeObserver(()=>{if(view.isConnected)draw();else {observer.disconnect();request?.abort()}});

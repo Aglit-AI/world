@@ -1,4 +1,5 @@
-import {sculpt,foxSquirrel} from './campusWildlife.js';
+import * as T from 'three';
+import {batch,sculpt,foxSquirrel} from './campusWildlife.js';
 
 export {nativeSpecies,wildlifeSpecies} from '../wildlife/nativeSpecies.js';
 
@@ -80,6 +81,84 @@ function crow([head,back,breast,flight,bill]){
     tube(3,bill,[[k*.028,.009,.009,.004],[k*.028,.002,-.012,0]],4);
   }
   return finish();
+}
+
+// Adult peregrines around Sather Tower. The pair stays clear of the tower,
+// with no nest marker or trap target. https://visit.berkeley.edu/news/cal-falcons-berkeleys-unofficial-mascots
+// Joint 8 shares the mirrored wing stroke already used for butterflies.
+function peregrine(){
+  const {tube,oval,finish}=sculpt();
+  const slate='#546482',hood='#20283d',wing='#33425d',cream='#f7ebd1',gold='#ffc149';
+  tube(0,(_,h,i)=>h>0?slate:i===2||i===4||i===6?wing:cream,[
+    [0,0,-.153,0],[0,0,-.119,.034,.025],[0,0,-.087,.05,.038],
+    [0,0,-.068,.054,.045],[0,0,-.056,.058,.05],[0,0,-.037,.06,.055],
+    [0,0,-.026,.062,.058],[0,0,.045,.075,.075],[0,0,.097,.061,.067],[0,.011,.15,0]],12);
+  oval(0,(_,h)=>h>-.23?hood:cream,0,.016,.129,.05,.053,.061,10);
+  tube(0,(_,h,i)=>i<2?gold:hood,[
+    [0,.013,.166,.023,.017],[0,.012,.186,.018,.014],[0,.007,.199,.012,.012],[0,-.012,.205,0]],8);
+  for(const s of [-1,1]){
+    oval(0,cream,s*.047,.002,.117,.01,.025,.024);
+    oval(0,hood,s*.046,-.004,.144,.01,.032,.011);
+    oval(0,gold,s*.045,.025,.149,.009,.013,.013);
+    oval(0,ink,s*.048,.025,.15,.008,.01,.01);
+    oval(0,light,s*.054,.029,.154,.003);
+    // Swept tips with dark primary feathers and a pale, barred underside.
+    tube(8,(h,_,i)=>h>0?slate:i%2?wing:'#d2d1c5',[
+      [s*.014,0,.022,.024,.067],[s*.095,.008,.02,.031,.09],
+      [s*.157,.012,.025,.029,.093],[s*.215,.016,.031,.025,.092],
+      [s*.272,.019,.042,.02,.083],[s*.33,.016,.043,.017,.066],
+      [s*.387,.011,.02,.013,.051],[s*.445,-.003,-.022,.009,.039],
+      [s*.55,-.027,-.137,0]],10,true);
+    for(let i=0;i<5;i++){
+      const r=.14+.047*i;
+      tube(8,i%2?wing:hood,[[s*r,.006,.04,.009,.018],
+        [s*(r+.08),.004,-.012,.012,.048],[s*(r+.155),-.005,-.089-i*.011,0]],7,true);
+    }
+    for(let i=0;i<3;i++){
+      const x=s*(i+.5)*.02;
+      tube(0,(_,h,j)=>j===2?hood:j===3?cream:wing,[
+        [x*.3,0,-.09,.01,.008],[x*.8,.01,-.18,.014,.008],
+        [x,.012,-.239,.014,.005],[x,.012,-.254,.012,.004],[x,.012,-.264,0]],6);
+    }
+  }
+  return finish();
+}
+
+export function towerPeregrines(city,tower,origin){
+  if(!tower)return ()=>null;
+  const pair=batch(city,'Peregrine falcons',peregrine,2,wildlifeMotion);
+  const pose=new T.Object3D(),label={name:'Peregrine falcon'};
+  return (x,y,z,t,night)=>{
+    // Stay on the existing campus batch. The mesh is created only on the
+    // first daylight approach and never rebuilt on a change of destination.
+    const d2=(x-tower.x)**2+(z-tower.z)**2+(y-tower.base-70)**2;
+    let closest=12**2;
+    if(d2<245**2&&night<.8){
+      const fade=(1-T.MathUtils.smoothstep(d2,210**2,245**2))*(1-T.MathUtils.smoothstep(night,.5,.8));
+      for(let i=0;i<2;i++){
+        const speed=i?.33:.46,a=t*speed+i*2.3;
+        const w=i?42:29,d=i?31:20,s=Math.sin(a),c=Math.cos(a);
+        const climb=i?.21:.31,lift=t*climb+2*i,amplitude=i?12:8;
+        const u=tower.x+w*s,v=tower.z+d*c;
+        const h=tower.base+(i?79:63)+amplitude*Math.sin(lift);
+        const vx=w*speed*c,vz=-d*speed*s,vy=amplitude*climb*Math.cos(lift);
+        const horizontal=Math.hypot(vx,vz);
+        const bank=-Math.atan2(w*d*speed**3,9.81*horizontal);
+        pose.position.set(u,h,v);
+        pose.rotation.set(-Math.atan2(vy,horizontal),Math.atan2(vx,vz),bank,'YXZ');
+        pose.scale.setScalar((i?.87:1.04)*fade);
+        const beat=T.MathUtils.smoothstep(Math.cos(lift),.35,.88);
+        pair.show(pose,.07+beat*.51*Math.sin(26*t+i),0,0,0);
+        const distance=(x-u)**2+(z-v)**2+(y-h)**2;
+        if(distance<closest){
+          closest=distance;
+          label.x=origin.x+u;label.y=origin.y+h+.33;label.z=origin.z+v;
+        }
+      }
+    }
+    pair.flush();
+    return closest<12**2?label:null;
+  };
 }
 
 function songbird([head,back,breast,wing,beak,cheek,bar]){

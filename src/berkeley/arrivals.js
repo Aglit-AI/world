@@ -65,12 +65,15 @@ export function arrivals(frame,roads,list,points,show){
   }
   let cached,request,serial=0,pending,current,streetAfter=0,waiting=false;
   const campus=region({city:'Berkeley',state:'California',country:'United States'});
+  const stanford=region({city:'Stanford',state:'California',country:'United States'});
   let refreshAfter=0;
   function regionAt(x,z,known){
     const [lat,lon]=frame.coords(x,z);
     // Survey bounds are reliable even with no connection. Both the first
     // arrival and the next hall, path or shop must see the same locality.
     if(frame.home&&x>=-510&&x<=340&&z>=-445&&z<=355)known=campus;
+    // Reverse geocoding here often returns the county instead of the campus.
+    if(Math.abs(lat-37.42749)<.004 && Math.abs(lon+122.17026)<.006)return stanford;
     if(known?.length){
       if(cached?.parts!==known)cached={lat,lon,parts:known};
       return known;

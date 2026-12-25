@@ -32,6 +32,7 @@ export function equipTitle(id) {
   return true;
 }
 
+on('world:viewpoint', ({id}) => { if(id==='big_c'||id==='tower_watch')unlock(id); });
 on('player:washedAshore', () => unlock('tide'));
 on('gather:done', e => { if (e.item === 'purple_iris') unlock('iris'); });
 on('mount:ride', e => { if (e.on) unlock('ride'); });

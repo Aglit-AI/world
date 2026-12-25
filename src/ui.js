@@ -1624,6 +1624,7 @@ const menu = {
   sel: { hero: null, pick: null, inv: null, useHero: null, quest: null, shop: 0, recipe: null, forge: null, mark: null },
 };
 const MENU_META = {
+  friends: ['Friends', 'heart'],
   passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], roster: ['Your character', 'hero'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Character', 'hero'], inventory: ['Inventory', 'bag'],
   quests: ['Journal', 'quest'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
@@ -1645,7 +1646,7 @@ export function openMenu(id, arg) {
     G.menu = id;
     setMode('menu');
   } else if (G.mode === 'menu') {
-    menu.returnTo = (id === 'passport' || id === 'survey' || id === 'settings' || id === 'roster' || id === 'explore') && menu.id === 'pause' ? 'pause' : null;
+    menu.returnTo = (id === 'friends' || id === 'passport' || id === 'survey' || id === 'settings' || id === 'roster' || id === 'explore') && menu.id === 'pause' ? 'pause' : null;
     G.menu = id;
   } else { menu.pending = { id, arg }; return; }       // dialogue is still closing: open on the next play frame
   if (id === 'character') {
@@ -1818,6 +1819,7 @@ function partyHeroes() { return G.party.members.slice(); }
 
 // ---- pause ----
 const SLIME_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="a" style="--ic:#6db7f2" d="M6 9Q12 4 18 9L22 4Q23 8 20 11L23 10Q23 14 19 15Q20 21 15 19Q12 20 9 19Q4 21 5 15Q1 14 1 10L4 11Q1 8 2 4Z"/><path fill="#ebfff7" d="M12 11C6 7 4 17 12 18C20 17 18 7 12 11"/><path class="k" d="M8 13a1.4 1.8 0 1 0 2.8 0a1.4 1.8 0 1 0-2.8 0M13.2 13a1.4 1.8 0 1 0 2.8 0a1.4 1.8 0 1 0-2.8 0"/><path stroke="#ffbc43" stroke-width="1.5" fill="none" d="M20 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0"/></svg>';
+SCREENS.friends = { custom:true, build:login.showFriends };
 SCREENS.passport = { custom:true, build:passport };
 SCREENS.survey = { custom:true, build(host) { survey(host,G); } };
 SCREENS.pause = { render() {
@@ -1833,7 +1835,7 @@ SCREENS.pause = { render() {
   return '<div class="pause-layout scroll" data-scroll="pause"><div>' +
     '<div class="pause-actions">' + action('close', 'Resume', 'lamp', '', 'gold') +
     (login.account.state === 'in' ? action('journey', 'My journey', 'save') : action('journey', 'Sign in', 'save')) +
-    (G.sys.net ? action('together', 'Play together', 'hero') : '') + '</div>' +
+    page('friends') + (G.sys.net ? action('together', 'Play together', 'hero') : '') + '</div>' +
     group('Character', page('roster', 'Switch character'), page('character', 'Gear &amp; stats'),
       G.sys.wildlife && action('pets', 'Your pets', 'pet'), G.sys.wardrobe && action('wardrobe', 'Wardrobe', 'hero')) +
     group('Adventure', page('map'), page('passport'), page('quests', 'Journal'), action('questTravel', 'Quests', 'map'), page('inventory'), page('explore', 'Explore &amp; build'),
@@ -2108,7 +2110,7 @@ ACT.saveAccount = async (_, button) => {
   login.rememberSignInName(G.sys.names.playerName());
   const result = await login.signIn(button.dataset.provider);
   button.disabled = false;
-  if (result === 'in') { renderMenuBody(false); return; }
+  if (result === 'in') { renderMenuBody(menu.id === 'friends'); return; }
   if (result !== 'leaving') toast('Sign-in unavailable. Your journey is saved in this browser.', 'warn');
 };
 ACT.wtype = (arg) => { menu.sel.wtype = arg || ''; renderMenuBody(false); };

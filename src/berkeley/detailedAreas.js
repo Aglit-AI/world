@@ -10,6 +10,10 @@ const berkeley=points=>points.map(([x,z])=>{
 });
 
 export const detailedAreas=[
+  {id:'stanford-quad',name:'Stanford Main Quad and Memorial Church',polygons:[
+    [[-122.17147,37.42757],[-122.16957,37.42814],[-122.16904,37.42739],
+      [-122.16996,37.42711],[-122.17038,37.42672],[-122.17075,37.42684],[-122.171,37.42688]]
+  ]},
   {id:'berkeley-glade',name:'Memorial Glade and Doe Library entrance',polygons:[
     berkeley([[-196,-110],[-178,-148],[-125,-151],[-98,-140],[-95,-97],
       [-126,-87],[-179,-87],[-196,-93]]),

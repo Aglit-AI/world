@@ -3,6 +3,8 @@
 import { ENEMIES, BOSSES } from './data.js';
 
 export const titles = new Map([
+  ['big_c', { name: 'Hiked the Big C', hint: 'Stand by the gold C on Charter Hill in Berkeley.', effect: '+8% speed · +5 defense', stats: { moveSpd: 0.08, def: 5 } }],
+  ['tower_watch', { name: 'Above the Bells', hint: 'Stand on the Campanile observation deck in Berkeley.', effect: '+5% critical chance', stats: { crit: 0.05 } }],
   ['tide', { name: 'He Who Drowned and Was Reborn', hint: 'Run out of breath and return to shore.', effect: '+25% health · −10% attack', stats: { hpPct: 0.25, atkPct: -0.1 } }],
   ['iris', { name: 'The Relentless Florist', hint: 'Gather a purple iris.', effect: '+12 defense · +5% speed', stats: { def: 12, moveSpd: 0.05 } }],
   ['ride', { name: 'Questionable Transportation', hint: 'Ride a companion.', effect: '+12% speed · −10% defense', stats: { moveSpd: 0.12, defPct: -0.1 } }],

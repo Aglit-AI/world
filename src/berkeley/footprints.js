@@ -3,7 +3,7 @@ import {minFootprint} from './parts.js';
 // published release and fetch just the index and matching z14 MVT ranges.
 // https://docs.overturemaps.org/examples/overture-tiles/
 // https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md
-import {decodeTile} from './vector.js';
+import {tileBatches} from './vector.js';
 import {N} from './projection.js';
 
 const host='https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/';
@@ -172,7 +172,7 @@ export async function buildingWays(tx,tz,frame,signal){
   const x0=(tx-ox)*span,z0=(tz-oz)*span,result=[];
   let vertices=0;
   try{
-    decodeTile(data,x0,z0,span,(layer,type,tags,paths)=>{
+    const batches=tileBatches(data,x0,z0,span,(layer,type,tags,paths)=>{
       if(layer!=='building'||type!==3||tags.is_underground||!tags.id||+tags.min_height>=2)return;
       let owner;
       for(const ring of paths){
@@ -209,6 +209,17 @@ export async function buildingWays(tx,tz,frame,signal){
         result.push(owner);vertices+=ring.length;
       }
     });
+    // A dense city can carry thousands of outlines. Share the main thread
+    // with play and discard unfinished neighborhoods after a teleport.
+    let until=performance.now()+3;
+    for(const batch of batches){
+      batch();
+      if(performance.now()<until)continue;
+      if(globalThis.scheduler?.yield)await globalThis.scheduler.yield();
+      else await new Promise(resolve=>setTimeout(resolve,0));
+      if(signal?.aborted||ox!==frame.ox||oz!==frame.oz||span!==frame.span)return [];
+      until=performance.now()+3;
+    }
   }catch{return []}
   return result;
 }

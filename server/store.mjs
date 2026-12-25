@@ -122,10 +122,11 @@ export function open(dir, opts = {}) {
     CREATE TABLE IF NOT EXISTS signins (hash TEXT PRIMARY KEY, player TEXT NOT NULL, until INTEGER NOT NULL, sealed BLOB NOT NULL) STRICT;
     CREATE TABLE IF NOT EXISTS barred (hash TEXT PRIMARY KEY, until INTEGER NOT NULL) STRICT;`);
   const q = Object.fromEntries(Object.entries({
-    findPlayer: 'SELECT player,main,tag FROM player_names WHERE folded=? AND (? IS NULL OR tag=? COLLATE NOCASE) LIMIT 2',
+    findPlayer: `SELECT player,main,tag FROM player_names WHERE folded=? AND tag<>'TRAV' COLLATE NOCASE
+      AND (? IS NULL OR tag=? COLLATE NOCASE) LIMIT 2`,
     connections: `SELECT n.main,n.tag,f.accepted,f.sender FROM friendships f
       JOIN player_names n ON n.player=CASE WHEN f.sender=? THEN f.recipient ELSE f.sender END
-      WHERE f.sender=? OR f.recipient=? ORDER BY n.folded`,
+      WHERE (f.sender=? OR f.recipient=?) AND n.tag<>'TRAV' COLLATE NOCASE ORDER BY n.folded, n.tag`,
     linked: 'SELECT sender,accepted FROM friendships WHERE (sender=? AND recipient=?) OR (sender=? AND recipient=?)',
     requestFriend: 'INSERT INTO friendships(sender,recipient) VALUES (?,?)',
     acceptFriend: 'UPDATE friendships SET accepted=1 WHERE recipient=? AND sender=?',
@@ -274,10 +275,12 @@ export function open(dir, opts = {}) {
     },
     hasProfile(player) { return !!q.profile.get(player); },
     profile(player, requested, customTag) {
+      if (customTag !== undefined && (typeof customTag !== 'string' || !/^[a-zA-Z0-9_-]{1,12}$/.test(customTag) || /^trav$/i.test(customTag))) return null;
       return tx(() => {
         const old = q.profile.get(player);
         let main = requested || old?.main || 'Player';
-        let tag = customTag || old?.tag;
+        // Repair legacy guest tags when the account next opens. Keep its ID and friendships.
+        let tag = customTag || (/^trav$/i.test(old?.tag) ? undefined : old?.tag);
         if (!old || old.main !== main || old.tag !== tag) {
           if (!tag) tag = String(randomInt(1000000)).padStart(6, '0');
           const taken = folded => !!q.other.get(folded, tag, player);
@@ -296,7 +299,9 @@ export function open(dir, opts = {}) {
         const state = edge => edge.accepted ? 'friends' : edge.sender === player ? 'sent' : 'received';
         const handle = row => row.main + '#' + row.tag;
         if (action !== 'list') {
-          const [base, tag = null, extra] = name.trim().split('#');
+          const [base, tag = null, extra] = name.normalize('NFKC').trim().split('#');
+          if (/^trav$/i.test(tag)) return { error: 'Guests can’t receive friend requests.' };
+          if (action !== 'find' && !tag) return { error: 'Enter their full name including the tag.' };
           const found = q.findPlayer.all(foldName(base), tag, tag);
           if (extra !== undefined || !found.length) return { error: 'No saved player found. Check their name and tag.' };
           if (found.length > 1) return { error: 'Enter their full name including the tag.' };
@@ -304,11 +309,15 @@ export function open(dir, opts = {}) {
           if (other === player) return { error: 'That is your own name.' };
           const edge = q.linked.get(player, other, other, player);
           if (action === 'find') return { match: { name: handle(found[0]), state: edge ? state(edge) : 'new' } };
-          if (action === 'add' && !edge) {
+          if (action === 'add' && edge) return { error: 'You’re already connected or have a pending request. Refresh your list.' };
+          if (action === 'add') {
             if ([player, other].some(id => q.friendCount.get(id,id).n >= 150)) return { error: 'Friend list full.' };
             q.requestFriend.run(player, other);
           }
-          if (action === 'accept') q.acceptFriend.run(player, other);
+          if (action === 'accept') {
+            if (!edge || edge.accepted || edge.sender !== other) return { error: 'No pending invitation. Refresh your list.' };
+            q.acceptFriend.run(player, other);
+          }
           if (action === 'remove') q.removeFriend.run(player, other, other, player);
         }
         return { people: q.connections.all(player, player, player).map(row => ({ name: handle(row), state: state(row) })) };

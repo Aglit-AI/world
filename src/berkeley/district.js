@@ -872,7 +872,7 @@ function block(parent,houses,segments,trees,sites,rails,key,cell){
  parent.userData.posts=frontagePosts(shells);
  parent.userData.entrances=shells.filter(b=>(!b.lift||b.campusArt?.entryId)&&(b.name||b.steps&&b.colonnade?.name)).map(b=>{
    const d=b.doors?.find(p=>p.primary)||b.doors?.[0];
-   const entry=d?.primary&&b.campusArt?{...d,id:b.campusArt.entryId,approach:10,evidence:'modeled facade'}:null;
+   const entry=d?.primary&&b.campusArt?{...d,id:b.campusArt.entryId,approach:b.campusArt.approach||10,pitch:b.campusArt.pitch,evidence:'modeled facade'}:null;
    return [b.name||b.colonnade?.name,d?.x??b.front?.a??b.x,d?.z??b.front?.c??b.z,entry];
  });
 }

@@ -1518,3 +1518,15 @@ html.tc-on .cursor-release { display:none; }
 .atlas-pin.entrance { transform:translate(-50%,-50%); background:#613f2a; border:2px solid #fff0cd;
   width:19px; height:23px; border-radius:9px 9px 3px 3px; box-shadow:0 0 0 2px #3c2a1b; }
 .atlas-pin.entrance::after { content:''; position:absolute; right:2px; top:10px; border-radius:50%; background:#ffdb78; width:4px; height:4px; }
+
+/* Keep the destination list distinguishable from the story journal. */
+#ui-root .hud-btns [data-menu="questTravel"] { position:relative; overflow:visible; }
+#ui-root .hud-btns [data-menu="questTravel"]::after {
+  content:"Quests"; position:absolute; top:calc(100% - 2px); left:50%; transform:translateX(-50%);
+  padding:2px 5px; color:#fff2c8; background:#292338e8; border-radius:6px;
+  font:700 11px/1.1 var(--f-body); letter-spacing:0; text-shadow:none; pointer-events:none;
+}
+html.tc-on #ui-root .hud-btns [data-menu="questTravel"]::after { top:calc(100% - 10px); }
+@media(max-width:530px) {
+  html:not(.tc-on) #ui-root .hud-btns [data-menu="questTravel"]::after { font-size:10px; padding:2px 3px; }
+}
