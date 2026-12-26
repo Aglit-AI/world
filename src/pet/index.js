@@ -61,8 +61,19 @@ function offered() {
   for (const it of G.interactables) if (it !== post && it.enabled && !it.auto && Math.hypot(it.x - p.pos.x, it.z - p.pos.z) < 3.4 + (it.radius || 0)) return false; return true;
 }
 
-function start() {
-  playing = true; const l = G.world.pet ? getLook() : randomLook(); G.world.pet = l; pet.setLook(l); pet.s.born = false; still = 1; offer = 0; fightT = 0;
+function start(event) {
+  // A title edit belongs to this entry only. Restores keep the saved
+  // follower status, including a slime deliberately left at home.
+  const pending=G.sys.titlepick?.starterForGame?.(G.world.pet);
+  const saved=G.world.pet?getLook():null;
+  const l=pending&&!event?.returning
+    ? cleanLook({...pending,stay:saved?.stay??false})
+    : saved||randomLook();
+  playing=true;G.world.pet=l;pet.setLook(l);
+  if(pending&&!event?.returning&&(!saved||!sameLook(saved,l))){
+    emit('pet:changed',{look:l});emit('save:request',{});
+  }
+  pet.s.born = false; still = 1; offer = 0; fightT = 0;
   post = { id: 'pet', kind: 'pet', x: 0, y: 0, z: 0, radius: 0.1, prompt: 'Record', label: l.name, enabled: false, auto: false, obj: null, ref: null, _m: null, use }; G.interactables.push(post);
 }
 const near = (p, r) => !p || !Number.isFinite(p.x) || Math.hypot(p.x - pet.s.x, p.z - pet.s.z) < r;

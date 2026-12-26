@@ -59,7 +59,7 @@ function pullBack(dt) {
   camera.updateProjectionMatrix();
   if (t === 1) arrival = null;
 }
-let portraitPose, editBlend=0, faceBlend=0;
+let portraitPose, editBlend=0, faceBlend=0, slimeBlend=0;
 function blend(from,on,dt){
   if(still?.matches)return on?1:0;
   const value=from+((on?1:0)-from)*(1-Math.exp(-(on?10:8.8)*dt));
@@ -114,11 +114,16 @@ export function update(dt) {
   const glade = c === G.sys.loginView && c.glade;
   editBlend=blend(editBlend,editing,dt);
   faceBlend=blend(faceBlend,portrait,dt);
+  slimeBlend=blend(slimeBlend,titlepick.slimeEditing(),dt);
+  titlepick.slimeFocus(slimeBlend);
   const mix=(a,b,t=editBlend)=>a+(b-a)*t;
   const fov = mix(glade ? (split ? 54 : 64) : 42,32);
   const half = Math.tan(fov * Math.PI / 360);
   const fill = split ? mix(.66,.758) : mix(glade ? .42 : .39,.35);
-  const dist = Math.max(tall * mix(1,.34,faceBlend) / (2 * half * fill), mix(1.3,.65,faceBlend) / (2 * half * camera.aspect));
+  const avatarDistance = Math.max(tall * mix(1,.34,faceBlend) / (2 * half * fill), mix(1.3,.65,faceBlend) / (2 * half * camera.aspect));
+  const petSize=titlepick.slimeSize();
+  const petDistance=Math.max(petSize*1.23/(2*half*fill),petSize*1.72/(2*half*camera.aspect));
+  const dist=mix(avatarDistance,petDistance,slimeBlend);
   const startYaw=glade ? c.towerYaw - (split ? .12 : Math.atan(.66 * half * camera.aspect)) : c.yaw;
   const yaw=startYaw+Math.atan2(Math.sin(c.yaw-startYaw),Math.cos(c.yaw-startYaw))*editBlend;
   const dx = Math.sin(yaw), dz = Math.cos(yaw);
@@ -128,7 +133,8 @@ export function update(dt) {
   // Track the actual stature in close-up and leave headroom for hair.
   const side = split ? half * dist * camera.aspect * mix(.39,-stage) : 0;
   const lx = x - dz * side, lz = z + dx * side;
-  const ly = g + tall * mix(.525*mix(1,titlepick.previewScale()),.858*titlepick.previewScale(),faceBlend) + half * dist * (split ? 0 : mix(glade ? -.31 : -.50,-.495));
+  const focusHeight=tall * mix(.525*mix(1,titlepick.previewScale()),.858*titlepick.previewScale(),faceBlend);
+  const ly = g + mix(focusHeight,.45*petSize,slimeBlend) + half * dist * (split ? 0 : mix(glade ? -.31 : -.50,-.495));
   const cx = lx + dx * dist, cz = lz + dz * dist;
   const level=Math.max(ly + dist * .035, (c.y ?? heightAt(cx, cz)) + .45);
   const cy = glade ? mix(g + (split ? tall*.494 : .23),level) : level;

@@ -11,8 +11,12 @@ import { preload } from './vrmhero.js';
 import { cleanName, nameProblem, NAME_MAX } from '../wardrobe/name.js';
 
 const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-let studio;
-export const editing = () => studio?.editing;
+import { createStarter, starterForGame } from '../pet/starter.js';
+let studio,starter;
+export const slimeEditing=()=>!!starter?.editing;
+export const slimeSize=()=>starter?.scale||1;
+export function slimeFocus(amount){if(starter)starter.focus=amount;}
+export const editing = () => studio?.editing || slimeEditing();
 export const inspection = () => studio?.inspection;
 export const closeUp = () => studio?.closeUp;
 export const previewScale = () => (studio?.look?.stature || 100) / 100;
@@ -40,6 +44,7 @@ function build() {
     prepareHero();
     return true;
   },tryOn);
+  starter=createStarter(identity.closest('.L-title'));
   input.addEventListener('input', () => { msg.textContent = ''; });
   input.addEventListener('keydown', (e) => {
     if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); e.stopPropagation(); go(); }
@@ -102,7 +107,7 @@ function go() {
 }
 
 function onKey(e) {
-  if (studio?.editing || !visible() || e.target?.closest?.('.channel-pick,.make-look')) return;
+  if (editing() || !visible() || e.target?.closest?.('.channel-pick,.make-look')) return;
   if (!['Enter', 'NumpadEnter'].includes(e.code) || document.activeElement?.closest('button,a,input,select')) return;
   go();
   e.preventDefault(); e.stopPropagation();
@@ -123,6 +128,7 @@ function readSave() {
   let d = null; try { d = getBootSave(); } catch (err) { d = null; }
   const p = d && d.party;
   S.fresh = !d;
+  S.savedSlime = d?.world?.pet;
   const id = p?.members?.[p.active | 0] || p?.members?.[0];
   if (HERO_IDS.includes(id)) S.last = { id, name: cleanName(p.heroes?.[id]?.name || '') };
   // Rechecking the account or loading the renderer must not reroll a preview.
@@ -142,6 +148,7 @@ export function update(dt, cast) {
   if (!S.checked || S.stale) readSave();
   if (!S.shown) {                                                    // the save may have been read early by chosen(); the screen follows here
     S.shown = true;
+    starter.start(S.savedSlime);
     input.value = guestName() || S.last?.name || (S.suggestion ??= randomName()); box.classList.toggle('saved', !S.fresh);
     prepareHero();
   } else if (gainedCast) prepareHero();
@@ -149,7 +156,7 @@ export function update(dt, cast) {
   studio.setVisible(show);
   box.style.display = show ? 'flex' : 'none';
   document.body.classList.toggle('tp-on', show);
-  if (show && !studio.editing) pollPad(); else S.pad = {};
+  if (show && !editing()) pollPad(); else S.pad = {};
   const forward = S.id;
   const c = G.sys.loginView || WORLD.overlook;
   for (const m of cast) {
@@ -159,7 +166,7 @@ export function update(dt, cast) {
     if (m.h.titleSelected) m.h.lookPitch = 0;
     m.h.inspectPose=show&&m.h.titleSelected&&studio.inspection;
     m.wait = (m.wait || 0) + dt;
-    r.visible = m.h.titleSelected && (!!m.h.skin || !!m.h.stand || m.wait > 12);
+    r.visible = !slimeEditing() && m.h.titleSelected && (!!m.h.skin || !!m.h.stand);
     if (!r.visible) continue;
     if (show && m.h.skin && !m.greeted && !reducedMotion?.matches) {
       m.greeted = true;
@@ -173,6 +180,13 @@ export function update(dt, cast) {
     // Aim at the real lens, including the off-centre framing on desktops.
     r.rotation.y = Math.atan2(G.cam.x-x,G.cam.z-z) + studio.angle - (studio.editing ? 0 : .13);
   }
+  const camera=G.three?.camera;
+  if(camera&&starter){
+    const x=c.x+.42,z=c.z+.2;
+    const hero={x,y:c.y??heightAt(x,z),z};
+    const yaw=Math.atan2(G.cam.fx,G.cam.fz)+Math.PI;
+    starter.draw(dt,G.three.scene,camera,{yaw},hero,show&&!studio.editing&&cast.length>0);
+  }
   const hideName = account.state === 'in' || account.state === 'checking' || account.waiting;
   if (identity.hidden !== hideName) {
     identity.hidden = hideName;
@@ -182,6 +196,7 @@ export function update(dt, cast) {
 
 export function hide() {
   if (!box || box.style.display === 'none') return;
+  starter?.hide();
   studio?.setVisible(false);
   box.style.display = 'none'; document.body.classList.remove('tp-on'); S.pad = {};
 }
@@ -240,4 +255,4 @@ function portraitGroup(){
   const h=S.cast.find(m=>m.id===S.id)?.h;
   return h?.titleSelected&&h.root.visible&&h.skin?.nativeHuman?h.skin.group:null;
 }
-G.sys.titlepick = { update, hide, chosen, fittingView, editing, portraitGroup };
+G.sys.titlepick = { update, hide, chosen, fittingView, editing, portraitGroup, starterForGame };

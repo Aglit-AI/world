@@ -1734,3 +1734,22 @@ dialog.angler button:last-child {background:transparent;color:#254254}
   .L-title .look-studio {animation:none}
   .L-title .look-launch button,.L-title .look-back {transition:none}
 }
+/* The companion controls move with the projected foot of the preview. */
+.L-title.slime-focus > .make-look:not(.slime-preview) {display:none}
+.L-title .slime-launch.look-launch {inset:0 auto auto 0;display:flex;gap:6px;padding:4px;border-radius:32px;background:#0f23367a;box-shadow:0 3px 16px #10243925}
+.L-title .slime-launch.look-launch button {width:43px;height:43px}
+.L-title .slime-launch.look-launch svg {width:21px;height:21px}
+.L-title .slime-preview .slime-fields {display:flex;flex-direction:column;flex:1;min-height:0;gap:9px;overflow-y:auto;padding:12px 2px 16px;overscroll-behavior:contain}
+.L-title .slime-fields label {display:flex;align-items:center;gap:12px}
+.L-title .slime-fields label :is(select,input) {flex:1;min-width:0;min-height:40px;box-sizing:border-box;color:#fff3db;background-color:#132943;border:1px solid #b7ddfb35;border-radius:10px;font:500 16px var(--f-body,system-ui);padding:5px 8px;accent-color:#ffdb91}
+.L-title .slime-fields input[type=color] {padding:3px 5px;cursor:pointer}
+.L-title .slime-fields .slime-paints {display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+.L-title .slime-paints button {height:36px;border:2px solid transparent;border-radius:11px}
+.L-title .slime-paints [aria-pressed=true] {border-color:white;outline:1px solid #ffd781}
+.L-title .slime-deck .slime-done {padding:12px;border-radius:99px;flex:none;color:#173047;background:#ffde9c;font-weight:700}
+.L-title .slime-deck button:disabled {opacity:.4}
+@media (max-height:560px) {
+ .L-title .slime-launch.look-launch button {height:38px;width:38px}
+ .L-title .slime-preview .slime-fields {padding-block:6px;gap:5px}
+}
+.L-title .slime-preview [hidden] {display:none!important}
