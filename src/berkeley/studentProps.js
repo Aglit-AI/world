@@ -1,7 +1,63 @@
 import * as T from 'three';
+import {hold,holding,release} from '../anime/hold/index.js';
 import {miniature} from './miniatures.js';
 
 const blue='#183566',gold='#f7b538',cream='#fff3d2',ink='#29263b';
+const fabrics=[blue,'#c84350','#217e79',gold,'#7457a4','#3782bd'];
+const umbrellaShapes=[];
+let umbrellaMaterial;
+// The grip sits forward of the left shoulder. Tip the canopy back over the
+// head, leaving the shaft outside the cheek and the right hand free to wave.
+const umbrellaGrip={r:.018,arm:{h:[.18,-.31,.64],d:[-.12,1,-.15],e:[.58,-1,-.36]}};
+function umbrellaShape(variant){
+  const cloth=fabrics[variant],trim=variant===0?gold:cream;
+  const vertices=[],colors=[],indices=[],tint=new T.Color();
+  // One indexed mesh from the bottom of the handle to the cap. The eight
+  // fabric panels bow out between rib tips, with a narrow contrast hem.
+  function surface(steps,profile){
+    for(let i=0;i<steps;i++){
+      const angle=i*2*Math.PI/steps,s=Math.sin(angle),c=Math.cos(angle);
+      for(const [radius,y,color,scallop=0] of profile){
+        const r=radius+(i%2)*scallop;
+        vertices.push(s*r,y+(i%2)*scallop,c*r);
+        tint.set(color);
+        const light=color===cloth&&i%2 ? 1.18 : 1;
+        colors.push(tint.r*light,tint.g*light,tint.b*light);
+      }
+    }
+    const n=profile.length,base=vertices.length/3-steps*n;
+    for(let i=0;i<steps;i++)for(let j=0;j<n-1;j++){
+      const a=base+i*n+j,b=base+(i+1)%steps*n+j;
+      indices.push(a,b,a+1,b,b+1,a+1);
+    }
+  }
+  surface(6,[[0,-.115,ink],[.022,-.11,ink],[.02,.068,ink],[.02,.08,trim],
+    [.009,.08,ink],[.009,.885,ink],[0,.899,ink]]);
+  surface(16,[[.55,.59,trim,.021],[.54,.61,trim,.021],[.538,.614,cloth,.021],
+    [.43,.747,cloth,.014],[.265,.822,cloth,.008],[.008,.86,cloth]]);
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geometry.setIndex(indices);geometry.computeVertexNormals();
+  return geometry;
+}
+export function carryUmbrella(h,wet,index){
+  if(wet&&!h.gest){
+    if(holding(h,'left'))return;
+    if(!h.umbrella){
+      const variant=index%fabrics.length;
+      umbrellaShapes[variant]??=umbrellaShape(variant);
+      umbrellaMaterial??=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+      h.umbrella=new T.Mesh(umbrellaShapes[variant],umbrellaMaterial);
+    }
+    hold(h,'left','shaft',h.umbrella,umbrellaGrip);
+    h.umbrellaOpen=true;
+  }else if(h.umbrellaOpen){
+    if(holding(h,'left')==='shaft')release(h,'left');
+    h.umbrellaOpen=false;
+  }
+}
+
 function uniform(h){
   const hat=miniature(true),y=0;
   hat.rod(blue,[0,y,0],[0,y+.21,0],.204);

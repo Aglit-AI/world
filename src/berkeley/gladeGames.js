@@ -61,14 +61,14 @@ const roundShots=[
   [2,'pass',.81],[3,'smash',.25],[-1,'bounce',.69]
 ];
 const strokes={pass:[1.14,.56],jump:[1.94,.31],smash:[1.42,.56]};
-export function gladeGame(root,ground,role,clock){
+export function gladeGame(root,ground,role,clock,raining){
   const {name,x,z,spots}=COURTS[role],volley=role==='volleyball';
   const group=new T.Group();group.name=name;group.visible=false;root.add(group);
   net(group,volley,ground,x,z);
   const orb=ball(group,volley);
   const players=spots.map(([dx,dz])=>{
     const length=Math.hypot(dx,dz);
-    return {x:x+dx,z:z+dz,fx:-dx/length,fz:-dz/length,hits:[]};
+    return {x:x+dx,z:z+dz,fx:-dx/length,fz:-dz/length,yaw:Math.atan2(-dx,-dz),hits:[]};
   });
   const stride=volley ? .42 : .21;
   let cycle=0,lastTime=-1;
@@ -83,10 +83,36 @@ export function gladeGame(root,ground,role,clock){
     }
     return shot;
   });
+  // Each pair loops out across its own half of the lawn. Use the rally
+  // clock so a conversation pauses everyone, including the walk back.
+  const lap=17,rate=2*Math.PI/lap;
+  let wet=false,walk=0,previous=0,restart=0,leftAt=0;
+  function walking(time){
+    if(!volley)return false;
+    const rain=raining();
+    // The four players and ball sample this same instant in separate passes.
+    const wasWalking=wet||walk!==0;
+    if(previous===time&&rain===wet)return wasWalking;
+    const elapsed=time-previous;
+    if(rain&&!wasWalking)leftAt=time;
+    if(wet){
+      // Signed time to the starting point gives the shorter way home.
+      walk=(walk+elapsed+lap/2)%lap-lap/2;
+    }else if(walk){
+      walk=Math.sign(walk)*Math.max(0,Math.abs(walk)-elapsed);
+    }
+    // Resume between contacts, with both teams grounded.
+    if(wasWalking&&!rain&&!walk)restart=time-shots[0].flight/2;
+    previous=time;wet=rain;
+    return wet||walk!==0;
+  }
   function follow(px,pz){
     group.visible=(px-x)**2+(pz-z)**2<85**2;
     if(!group.visible)return;
-    const t=clock.read()%cycle;
+    const time=clock.read();
+    orb.visible=!walking(time);
+    if(!orb.visible)return;
+    const t=(time-restart)%cycle;
     if(t===lastTime)return;
     lastTime=t;
     let i=0;
@@ -96,7 +122,22 @@ export function gladeGame(root,ground,role,clock){
     orb.rotation.set(12*t,4*t,0);
   }
   function move(index,time,pos){
-    const p=players[index],t=time%cycle;
+    const p=players[index];
+    pos.walking=walking(time);
+    if(pos.walking){
+      const side=Math.sign(p.x-x),radius=side<0?3.7:3.35;
+      const angle=walk*rate;
+      // Ease out of the last lunge and land a jump already in progress.
+      const step=(pos.step||0)*(1-T.MathUtils.smoothstep(time-leftAt,0,.38));
+      pos.x=p.x+p.fx*step+side*radius*(1-Math.cos(angle));
+      pos.z=p.z+p.fz*step+radius*Math.sin(angle);
+      pos.yaw=side*angle+(!wet&&walk>0?Math.PI:0);
+      pos.speed=radius*rate;
+      pos.lift=Math.max(0,(pos.jump||0)-4.905*(time-leftAt)**2);
+      return;
+    }
+    const t=(time-restart)%cycle;
+    pos.yaw=p.yaw;
     let delta=cycle,kind;
     for(const hit of p.hits){
       const d=t-hit.time,wrapped=d-cycle*Math.round(d/cycle);
@@ -106,7 +147,8 @@ export function gladeGame(root,ground,role,clock){
     const distance=Math.abs(delta),s=T.MathUtils.smoothstep;
     const step=stride*(1-s(distance,.1,volley ? .82 : .54));
     pos.x=p.x+p.fx*step;pos.z=p.z+p.fz*step;
-    pos.lift=kind==='jump'?Math.max(0,.43-4.905*delta*delta):0;
+    pos.step=step;
+    pos.jump=pos.lift=kind==='jump'?Math.max(0,.43-4.905*delta*delta):0;
     pos.hit=1-s(distance,.025,.32);
     pos.crouch=1-s(Math.abs(delta+.32),0,.31);
     pos.kind=kind;pos.delta=delta;

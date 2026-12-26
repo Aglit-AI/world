@@ -269,6 +269,12 @@ attribute vec4 aLook;  // atlas cell, flip (+1/-1), drift speed, opacity
 varying vec2 vCell; varying vec2 vUv2; varying vec3 vDir; varying vec3 vL; varying vec4 vInfo;
 uniform float uWind, uLayer; ${GLSL.common}
 void main(){
+  // Thin out whole clouds in fair weather. Under overcast blend them into the deck.
+  float opacity = aLook.w;
+  if (uLayer >= 0.) opacity *= smoothstep(.04, .17, uLayer - .31*fract(aSky.x*7.3)) * (1. - .70*smoothstep(.66, .98, uLayer));
+  // Opacity is constant across the instance. Below the fragment cutoff
+  // the entire quad can be clipped before either texture is sampled.
+  if (opacity < .004) { gl_Position = vec4(2., 2., 2., 1.); return; }
   float az = aSky.x + uWind * aLook.z;
   float ce = cos(aSky.y), se = sin(aSky.y);
   vec3 c = vec3(cos(az) * ce, se, sin(az) * ce);
@@ -282,9 +288,6 @@ void main(){
   vCell = (vec2(col, row) + uv01) / vec2(${ATLAS_COLS}., ${ATLAS_ROWS}.);
   vUv2 = position.xy * vec2(aSky.z, aSky.w) + vec2(aSky.x, aLook.x * .37);
   vL = vec3(dot(uLK[4].xyz, right) * aLook.y, dot(uLK[4].xyz, upv), dot(uLK[4].xyz, -c));
-  // Thin out whole clouds in fair weather. Under overcast blend them into the deck.
-  float opacity = aLook.w;
-  if (uLayer >= 0.) opacity *= smoothstep(.04, .17, uLayer - .31*fract(aSky.x*7.3)) * (1. - .70*smoothstep(.66, .98, uLayer));
   vInfo = vec4(opacity, position.y, aSky.x * 7.3, aLook.y);
   gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * dir, 1.);
   gl_Position.z = gl_Position.w * .999998;
