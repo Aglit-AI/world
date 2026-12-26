@@ -1,5 +1,6 @@
 // Only the regular market extras take street posts. Their usual
 // animation budget, dialogue, hit reactions and near/far limits still apply.
+import * as THREE from 'three';
 import {C,G,hashStr} from '../core.js';
 import {t} from '../i18n.js';
 import {NPCS,DIALOGUES} from '../data.js';
@@ -107,7 +108,120 @@ function visitorRemark(site,id){
   return t("art.visitor."+(lines[site.id]?site.id:n),lines[site.id]||alternatives[n]);
 }
 
+// Decorative pairs use only live frontage posts. Keep them out of the quest,
+// multiplayer and save rosters. One instanced draw, no per-person assets.
+function streetPairs(frame,roads,ground,origin,blocked){
+  const publicPost=/^(coffee|cafe|restaurant|market|bakery|museum|station|cinema|theatre|library|stadium|mall|food_court|ice_cream)$/;
+  const coats=[0x437b83,0xb25346,0x406399,0xd69d46,0x825485,0x59956b];
+  const tones=[0x945937,0xce8963,0xeeb089,0x714435,0xf5caa1];
+  const live=[],scratch={},pose=new THREE.Object3D(),color=new THREE.Color();
+  let mesh,next=0,last=-1,budget=-1,px=Infinity,pz=Infinity;
+  const overlaps=(x,z)=>live.some(p=>Math.hypot(x-p.x,z-p.z)<1.65);
+  function free(x,z){
+    const u=x+origin.x,v=z+origin.z;
+    return Math.hypot(u-G.player.pos.x,v-G.player.pos.z)>1.6 &&
+      !G.npcs.some(n=>Math.hypot(n.x-u,n.z-v)<2);
+  }
+  function recruit(x,z,capacity){
+    live.length=0;
+    if(capacity<2||!roads.ready)return;
+    const cells=new Map();
+    roads.posts(x,z,68,site=>{
+      if(!site.name||!publicPost.test(site.kind)||!(site.width>=5))return;
+      if(frame.home&&site.x>-455&&site.x<285&&site.z>-435&&site.z<245)return;
+      const p=address(frame,site),old=cells.get(p.key);
+      if(!old&&cells.size>=48)return;
+      if(!old||p.score>old.score)cells.set(p.key,p);
+    });
+    const dist=p=>(x-p.site.x)**2+(z-p.site.z)**2;
+    let probes=0;
+    for(const {site:s,seed} of [...cells.values()].sort((a,b)=>dist(a)-dist(b)).slice(0,12)){
+      if(live.length+2>capacity)break;
+      const flank=seed%2?1:-1;
+      for(const side of [flank,-flank]){
+        if(++probes>16)return;
+        const start=live.length;
+        for(const i of [0,1]){
+          // Stand beside the entrance, facing one another, never on its axis.
+          const along=side*(1.55+i*1.42),depth=1.9+(seed%5)*.18;
+          const a=s.x+s.nx*depth+s.nz*along,b=s.z+s.nz*depth-s.nx*along;
+          const h=ground(a,b);
+          if(!Number.isFinite(h)||live.slice(0,start).some(q=>Math.hypot(a-q.x,b-q.z)<1.65)||!free(a,b)||
+            !roads.clearSite(a,b,.72)||blocked(a,b)||
+            G.sys.climb.solids.resolve(origin.x+a,origin.z+b,.6,origin.y+h+.25,scratch).hit)break;
+          if(i&&Math.abs(live[start].h-h)>.32)break;
+          live.push({x:a,z:b,h,yaw:Math.atan2(s.nx,s.nz)+side*(i?-1.24:1.24),seed:(seed+i*7919)>>>0});
+        }
+        if(live.length===start+2)break;
+        live.length=start;
+      }
+    }
+  }
+  function draw(x,z,now){
+    if(!mesh&&!live.length)return;
+    if(!mesh){
+      mesh=new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,6),new THREE.MeshLambertMaterial(),limit*12);
+      mesh.name='street-pairs';
+      mesh.frustumCulled=false;
+      G.three.scene.add(mesh);
+    }
+    mesh.count=0;
+    let visible=0;
+    for(const p of live){
+      const d=Math.hypot(p.x-x,p.z-z),near=d<28;
+      if(d>65||!free(p.x,p.z))continue;
+      visible++;
+      const n=p.seed,skin=tones[n%tones.length],coat=coats[(n>>>5)%coats.length];
+      const size=.93+(n%15)*.01,turn=p.yaw+(near ? .09*Math.sin(now*.0015+n):0);
+      const c=Math.cos(turn),s=Math.sin(turn);
+      function part(dx,y,dz,w,h,l,tint){
+        pose.position.set(origin.x+p.x+size*(c*dx+s*dz),origin.y+p.h+size*y,origin.z+p.z+size*(c*dz-s*dx));
+        pose.rotation.y=turn;
+        pose.scale.set(size*w,size*h,size*l);
+        pose.updateMatrix();
+        mesh.setMatrixAt(mesh.count,pose.matrix);
+        mesh.setColorAt(mesh.count++,color.setHex(tint));
+      }
+      for(const k of [-1,1]){
+        part(k*.105,.46,0,.095,.45,.11,0x33405a);
+        if(near){
+          part(k*.105,.07,.04,.1,.07,.16,0x292434);
+          part(k*.245,1.09,0,.078,.3,.095,coat);
+          part(k*.245,.82,.035,.065,.095,.07,skin);
+        }
+      }
+      part(0,1.09,0,.235,.4,.17,coat);
+      part(0,1.56,.02,.17,.205,.17,skin);
+      part(0,1.67,-.025,.18,.135,.185,n%3?0x322632:0x73472c);
+      if(near)part(0,1.19,-.17,.18,.23,.095,0x483a46);
+    }
+    mesh.visible=mesh.count>0;
+    mesh.userData.actors=visible;
+    mesh.userData.active=live.length;
+    mesh.instanceMatrix.needsUpdate=true;
+    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+  }
+  function follow(x,z,capacity){
+    const now=performance.now();
+    if(last!==roads.generation||budget!==capacity||Math.hypot(x-px,z-pz)>6){
+      live.length=0;
+      if(mesh){mesh.visible=false;mesh.count=mesh.userData.active=mesh.userData.actors=0}
+      if(now<next)return;
+      budget=capacity;last=roads.generation;px=x;pz=z;
+      recruit(x,z,capacity);
+    }
+    if(now<next)return;
+    next=now+125;
+    draw(x,z,now);
+  }
+  function reset(){
+    live.length=0;last=-1;next=0;px=pz=Infinity;
+    if(mesh){mesh.removeFromParent();mesh.dispose();mesh.geometry.dispose();mesh.material.dispose();mesh=null}
+  }
+  return {follow,reset,overlaps,get count(){return live.length}};
+}
 export function residents(frame,roads,ground,origin,blocked,locals){
+  const pairs=streetPairs(frame,roads,ground,origin,blocked);
   const occupied=new Map();
   let lastX=Infinity,lastZ=Infinity,next=0,generation=-1,castSize=-1;
   const scratch={},hosts=campusHosts(frame,roads,ground,origin,blocked,scratch);
@@ -163,7 +277,7 @@ export function residents(frame,roads,ground,origin,blocked,locals){
     const step=Math.min(2.5,.31*site.width);
     for(const depth of [2.25,1.6,3.4])for(const along of [side*step,-side*step]){
       const x=site.x+site.nx*depth+site.nz*along,z=site.z+site.nz*depth-site.nx*along;
-      if(!roads.clearSite(x,z)||blocked(x,z))continue;
+      if(pairs.overlaps(x,z)||!roads.clearSite(x,z)||blocked(x,z))continue;
       const wx=x+origin.x,wz=z+origin.z,y=ground(x,z)+origin.y;
       if(G.sys.climb.solids.resolve(wx,wz,.52,y+.28,scratch).hit)continue;
       if(G.npcs.some(other=>other!==npc&&other.visible&&Math.hypot(other.x-wx,other.z-wz)<6))continue;
@@ -253,7 +367,9 @@ export function residents(frame,roads,ground,origin,blocked,locals){
   }
   function follow(x,z,visitorSites){
     const now=performance.now();
-    if(G.mode!=='play'||now<next)return;
+    if(G.mode!=='play')return;
+    pairs.follow(x,z,limit-hosts.count-occupied.size);
+    if(now<next)return;
     next=now+500;
     if(generation===roads.generation&&castSize===G.npcs.length&&Math.hypot(x-lastX,z-lastZ)<14)return;
     generation=roads.generation;castSize=G.npcs.length;lastX=x;lastZ=z;
@@ -280,7 +396,7 @@ export function residents(frame,roads,ground,origin,blocked,locals){
     }
     // Reserve spots for the fixed guides within the existing resident budget.
     const availablePosts=limit-hosts.count;
-    if(occupied.size>=availablePosts)return;
+    if(occupied.size>=availablePosts){pairs.follow(x,z,0);return}
     const cells=new Map();
     roads.posts(x,z,116,site=>{
       const post=address(frame,site);
@@ -296,11 +412,12 @@ export function residents(frame,roads,ground,origin,blocked,locals){
     });
     const available=new Map(G.npcs.map(n=>[n.id,n]));
     admire(art,x,z,available,used,availablePosts);
+    if(occupied.size+pairs.count>availablePosts)pairs.follow(x,z,availablePosts-occupied.size);
     const distance=p=>(x-p.site.x)**2+(z-p.site.z)**2;
     const options=[...cells.values()];
     for(const cell of options)cell.sort((a,b)=>b.score-a.score);
     for(const cell of options.sort((a,b)=>distance(a[0])-distance(b[0]))){
-      if(occupied.size>=availablePosts)break;
+      if(occupied.size+pairs.count>=availablePosts)break;
       // A conflicting resident keeps their first post. Never substitute
       // another face for the same address when the camera turns.
       const id=roster[hashStr(cell[0].key)%roster.length];
@@ -310,6 +427,7 @@ export function residents(frame,roads,ground,origin,blocked,locals){
     }
   }
   function reset(){
+    pairs.reset();
     hosts.reset();
     if(visitors===null)visitors=undefined;
     for(const post of occupied.values())release(post);
