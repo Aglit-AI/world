@@ -8,6 +8,8 @@ const DIR = new URL('../assets/music/', import.meta.url), LEVEL = 0.5, FADE = 1.
 const nature = 'regions/where-the-ferns-open';
 const repeatAt = {
   [nature]: 208.96,
+  'regions/lake-in-amber': 168.43,
+  'regions/the-rehearsal-room': 172.03,
   'regions/last-train-in-peach': 178.78,
   'regions/copper-traces': 57.97,
   'regions/a-slice-at-midnight': 57.88,
