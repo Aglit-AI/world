@@ -4,6 +4,7 @@ export default {
   "map.me": "Centrar en el jugador",
   "map.street": "Abrir Google Street View cerca del centro del mapa en otra pestaña",
   "map.center": "Cerca del centro del mapa",
+  "map.location": "Se encuentra en {place}.",
   "map.travel": "Viajar",
   "map.clear": "Borrar destino",
   "map.address": "Dirección o lugar",

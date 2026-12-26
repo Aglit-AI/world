@@ -142,6 +142,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     </div>
     <div class="map-side">
       <form><input type="search" aria-label="${msg('map.address','Address or place')}" placeholder="${msg('map.searchWorld','Search worldwide')}" maxlength="180"><button type="submit" class="btn gold">${msg('map.search','Search')}</button></form>
+      <div class="atlas-guide" role="status" hidden></div>
       <div class="atlas-browse" role="group" aria-label="${msg('map.browse','Browse destinations')}">
         <button type="button" class="atlas-nearby" aria-pressed="true">${msg('map.nearby','Nearby')}</button>
         <button type="button" class="atlas-popular" aria-label="${msg('map.popularPlaces','Popular places')}" aria-pressed="false">${msg('map.popular','Popular')}</button>
@@ -211,7 +212,57 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   const markers=new Map(),positions=new WeakMap();
   const trip=$('.atlas-trip'),travel=$('.atlas-travel'),title=$('.atlas-destination');
   const picture=$('.atlas-preview'),caption=$('.atlas-context');
-  let tilePreview;
+  let tilePreview,guideRequest,guide;
+  const summary=$('.atlas-guide');
+  const guideReady=import('./placeGuide.js').then(module=>{
+    guide=module;
+    if(view.isConnected&&!selected&&input.value.trim()&&!request)addDistricts();
+    return module;
+  }).catch(()=>null);
+
+  function clearGuide(){
+    guideRequest?.abort();
+    summary.hidden=true;
+    summary.textContent='';
+  }
+  function showGuide(item){
+    const {signal}=guideRequest=new AbortController();
+    const timer=setTimeout(()=>guideRequest?.signal===signal&&guideRequest.abort(),6000);
+    guideReady.then(module=>module?.describe(item,signal,text=>{
+      if(signal.aborted||!view.isConnected||selected!==item||trip.hidden)return;
+      summary.textContent=text;
+      summary.hidden=false;
+      $('.map-side').scrollTop=0;
+    })).catch(()=>{}).finally(()=>clearTimeout(timer));
+  }
+  function addDistricts(){
+    if(!guide||!input.value.trim())return;
+    const buttons=guide.suggestions(input.value).map(match=>{
+      const button=document.createElement('button');
+      button.className='atlas-option atlas-district';
+      button.textContent=match.name;
+      button.onclick=async e=>{
+        cancelSearch();
+        tilePreview?.abort();selected=null;trip.hidden=true;draw();
+        const current=request=new AbortController();
+        status.textContent=t('map.looking','Looking up address…');
+        const timer=setTimeout(()=>current.abort(),12000);
+        let item;
+        try{item=await guide.resolveDistrict(match,current.signal)}catch{}
+        finally{clearTimeout(timer)}
+        if(request!==current||!view.isConnected)return;
+        if(!item||current.signal.aborted){
+          status.textContent=t('map.unavailable','Address search unavailable. Tap the map to drop a pin.');
+          return;
+        }
+        item.region=localityRegion(item.place);
+        select(item);
+        if(!e.detail)travel.focus({preventScroll:true});
+      };
+      return button;
+    });
+    list.prepend(...buttons);
+  }
   function showArea(item){
     picture.hidden=true;
     // Use local landmarks first. A remote destination can still have a nearby
@@ -265,6 +316,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   }
   let artRequest,artTimer;
   function cancelSearch(){
+    clearGuide();
     clearTimeout(artTimer);
     artRequest?.abort();artRequest=null;
     request?.abort();request=null;
@@ -362,9 +414,9 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     }
     title.textContent=label;title.title=label;
     travel.setAttribute('aria-label',t('map.to','Travel to {name}',{name:label}));
-    trip.hidden=false;draw();showArea(item);
+    trip.hidden=false;draw();showArea(item);showGuide(item);
   }
-  $('.atlas-cancel').onclick=()=>{tilePreview?.abort();selected=null;trip.hidden=true;draw()};
+  $('.atlas-cancel').onclick=()=>{clearGuide();tilePreview?.abort();selected=null;trip.hidden=true;draw()};
   travel.onclick=()=>{
     const item=artById.get(selected?.artId)||selected;
     if(!item||item.range||item.pinOnly||travel.disabled)return;
@@ -475,6 +527,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       number.textContent=formatNumber(page+1)+' / '+formatNumber(lastPage+1);
     }
     list.replaceChildren(...items.slice(0,resultLimit).map(item=>option(item)));
+    if(!paged)addDistricts();
     list.scrollTop=0;$('.map-side').scrollTop=0;
     draw();
   }
@@ -724,7 +777,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
         const p=f.properties,[lon,lat]=f.geometry.coordinates;
         const name=[...new Set([p.name,[p.housenumber,p.street].filter(Boolean).join(' '),p.city,p.state,p.country].filter(Boolean))].join(', ');
         const region=localityRegion(p);
-        return {name,loc:[lat,lon],title:p.name||[p.housenumber,p.street].filter(Boolean).join(' ')||region[0],region:region.length?region:undefined};
+        return {name,place:p,loc:[lat,lon],title:p.name||[p.housenumber,p.street].filter(Boolean).join(' ')||region[0],region:region.length?region:undefined};
       }).filter(i=>i.name&&Math.abs(i.loc[0])<=85&&Math.abs(i.loc[1])<=180&&!sameArtPin(i,regional));
       if(nearby.length||hits.length){
         const first=nearby.filter(p=>p.mall||p===station||p.view||p.entry||p.key===fold(q)).slice(0,6);
