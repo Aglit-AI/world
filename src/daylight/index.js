@@ -57,7 +57,18 @@ export function update(dt, x, z) {
   // Forecast changes are geographic cuts. Entering Earth can otherwise
   // leave Dream Land snow and lightning active under a clear forecast.
   if (G.sys.real) {
-    Object.assign(mix, PURE[G.sys.real.climate.weather] || PURE.clear);
+    const climate = G.sys.real.climate;
+    Object.assign(mix, PURE[climate.weather] || PURE.clear);
+    if (Number.isFinite(climate.cloudCover)) {
+      // Clouds soften the direct light without giving a dry overcast day fog or rain.
+      mix.cloud = clamp01(climate.cloudCover);
+      const shade = mix.cloud * mix.cloud, pale = mix.snow || mix.mist;
+      mix.clear *= 1 - mix.cloud;
+      mix.key = Math.min(mix.key, 1 - .82 * shade);
+      mix.grey = Math.max(mix.grey, (pale ? .34 : .49) * shade);
+      mix.light = Math.min(mix.light, 1 - (pale ? .05 : .13) * shade);
+      mix.lum = Math.min(mix.lum, 1 - (pale ? .09 : .17) * shade);
+    }
     e.mix = mix; called = null; cut = true;
     return mix;
   }

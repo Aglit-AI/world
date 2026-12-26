@@ -1,17 +1,34 @@
 // Coordinates are from the game map. Never request device location.
 import timeZoneAt from '../../assets/vendor/tz-lookup.js';
-// Both the scene and the HUD use this result. A low chance of showers
-// can produce light drizzle, but never an unqualified sun or lightning.
-export function conditions(description) {
+// Amount of sky covered, separate from visibility and precipitation.
+// Nearby US station reports describe each cloud layer by its coverage.
+const layerCover={ CLR:0, SKC:0, FEW:.18, SCT:.44, BKN:.78, OVC:1 };
+function estimatedCover(s) {
+  if(/overcast|cloudy skies/.test(s) && !/partly|mostly/.test(s))return 1;
+  if(/mostly cloudy|considerable cloud|broken clouds?|mostlycloudy/.test(s))return .82;
+  if(/partly|partially|scattered clouds?|increasing clouds|decreasing clouds/.test(s))return .48;
+  if(/mostly sunny|mostly clear|few clouds?|fair/.test(s))return .22;
+  if(/cloud/.test(s))return .98;
+  if(/clear|sunny/.test(s))return .04;
+}
+export function conditions(description, cover) {
   const s=String(description||'').toLowerCase();
   const possible=/chance|isolated|possible|slight|scattered/.test(s);
-  const rainScale=/slight|drizzle/.test(s) ? .32 : possible ? .44 : /light/.test(s) ? .5 : /heavy/.test(s) ? 1 : .72;
-  if(!possible && /thunder/.test(s))return {weather:'storm',indicator:'storm',rainScale};
-  if(/snow|sleet|flurr|ice pellets/.test(s))return {weather:'snow',indicator:'snow',rainScale};
-  if(/rain|shower|drizzle|thunder/.test(s))return {weather:'rain',indicator:possible?'showers':'rain',rainScale};
-  if(/fog|haze|smoke|mist/.test(s))return {weather:'mist',indicator:'mist',rainScale};
-  if(/cloud|overcast/.test(s))return {weather:/overcast|mostly cloudy|^cloudy$/.test(s)?'mist':'clear',indicator:'cloudy',rainScale};
-  if(/clear|fair|sunny/.test(s))return {weather:'clear',indicator:'clear',rainScale};
+  const thunder=/thunder|lightning|t-storm/.test(s);
+  const lightning=thunder&&!possible;
+  const snow=/snow|sleet|flurr|ice pellets|blizzard|wintry mix/.test(s);
+  const rain=/rain|shower|drizzle|hail/.test(s)||thunder;
+  const fog=/fog|haze|smoke|mist/.test(s);
+  const rainScale=/slight|drizzle/.test(s) ? .32 : possible ? .44 : /light(?!ning)/.test(s) ? .5 : /heavy|blizzard/.test(s) ? 1 : .72;
+  const weather=snow?'snow':lightning?'storm':rain?'rain':fog?'mist':'clear';
+  const measured=Number.isFinite(cover)&&cover>=0&&cover<=1 ? cover : undefined;
+  const clouds=measured??estimatedCover(s);
+  if(weather==='clear'&&clouds==null)return;
+  const cloudCover=lightning ? Math.max(.86,clouds??1) :
+    clouds??(fog ? .9 : possible || /shower/.test(s) ? .62 : .94);
+  const indicator=weather==='clear' ? (cloudCover>=.72?'cloudy':cloudCover>=.28?'partly':'clear') :
+    weather==='rain'&&possible?'showers':weather;
+  return {weather,indicator,rainScale,cloudCover,lightning};
 }
 
 // NWS stations can be many kilometres away or hours behind. Do not
@@ -19,13 +36,18 @@ export function conditions(description) {
 export function observed(report,km,now=Date.now()){
   const stamp=Date.parse(report?.timestamp), text=report?.textDescription?.trim();
   if(!text || !(stamp<=now && now-stamp<30*60000))return;
-  const sky=conditions(text);
+  let cover;
+  for(const layer of report.cloudLayers||[]){
+    const amount=layerCover[layer?.amount];
+    if(Number.isFinite(amount))cover=Math.max(cover??0,amount);
+  }
+  const sky=conditions(text,cover);
   if(!sky || !(km<=(['rain','snow','storm'].includes(sky.weather)?12:5)))return;
   return {sky,text,end:stamp+30*60000};
 }
 
 export function climate(frame){
-  const local={weather:'clear',rainScale:1,label:'Checking weather…',zone:'America/Los_Angeles'};
+  const local={weather:'clear',rainScale:1,cloudCover:null,lightning:false,label:'Checking weather…',zone:'America/Los_Angeles'};
   let clock,lastSecond=-1,reading,previousDate,previousHour;
   function zone(id){
     clock=new Intl.DateTimeFormat('en-GB',{timeZone:id,hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit',day:'2-digit'});
@@ -47,7 +69,7 @@ export function climate(frame){
   // No forecast is a dry, neutral sky. Never pull a fantasy biome's
   // thunderstorm or snow line into an Earth location.
   function clear(label='Weather unavailable'){
-    local.weather='clear';local.indicator=null;local.rainScale=1;local.label=label;expiry=0;
+    local.weather='clear';local.indicator=null;local.cloudCover=null;local.lightning=false;local.rainScale=1;local.label=label;expiry=0;
   }
   local.follow=(x,z)=>{
     const now=Date.now();
@@ -101,11 +123,11 @@ export function climate(frame){
       const response=await fetch('/weather?lat='+lat.toFixed(2)+'&lon='+lon.toFixed(2),
         {signal:request.signal,credentials:'omit',referrerPolicy:'no-referrer'});
       if(!response.ok)throw Error('Forecast unavailable');
-      const {code,end,ttl}=await response.json();
+      const {code,end,ttl,cloudCover}=await response.json();
       if(controller!==request||request.signal.aborted)return;
       const time=Date.now();
       if(!code||!(time<end&&end<=time+3600000)||!Number.isFinite(ttl))throw Error('Outdated forecast');
-      const sky=conditions(code);
+      const sky=conditions(code,cloudCover);
       if(!sky)throw Error('Unknown forecast');
       const text=code.replace(/(light|heavy|partly|and|clear|fair|rain|snow|sleet|showers)(?=[a-z])/g,'$1 ');
       apply(sky,'MET Norway · '+text,end,Math.max(60000,ttl*1000)+Math.random()*12000);

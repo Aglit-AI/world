@@ -25,6 +25,7 @@ export default {
   "title.validName": "Empieza con una letra y usa hasta 16 caracteres.",
   "hud.actions": "Acciones de World",
   "weather.showers": "Posibles chubascos",
+  "weather.partly": "Parcialmente nublado",
   "weather.cloudy": "Nublado",
   "weather.fog": "Niebla",
   "weather.clear": "Despejado",

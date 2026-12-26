@@ -229,6 +229,8 @@ const GLYPHS = {
   // sky
   clear: 'l:M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7|a@12,12,5',
   moon: 'a:M19 14.5A8 8 0 0 1 9.5 5a8 8 0 1 0 9.5 9.5z',
+  partly: 'l:M16 1v1.4M21 3l-1 1M22.5 8H21M11 3l1 1|a@16,8,3.8|b:M6 19a3.7 3.7 0 0 1 0-7.4 5 5 0 0 1 9.6 1.1A3.2 3.2 0 0 1 16 19z',
+  partlyMoon: 'a:M21.5 9A5.2 5.2 0 0 1 15 2.5a5.8 5.8 0 1 0 6.5 6.5z|b:M6 19a3.7 3.7 0 0 1 0-7.4 5 5 0 0 1 9.6 1.1A3.2 3.2 0 0 1 16 19z',
   cloudy: CLOUD,
   showers: CLOUD + '|s:M10 17.5l-1 3M16 17.5l-1 3',
   rain: CLOUD + '|o:M9 17.5l-1 3M13 17.5l-1 3M17 17.5l-1 3|s:M9 17.5l-1 3M13 17.5l-1 3M17 17.5l-1 3',
@@ -743,7 +745,7 @@ function refreshSlow(heroId) {
   const weather = WEATHER[climate?.weather || G.env.weather] || WEATHER.clear;
   const night = G.time.phase === 'night';
   const sky = climate?.indicator || weather.id;
-  const key = sky === 'clear' && night ? 'moon' : sky;
+  const key = !night ? sky : sky === 'clear' ? 'moon' : sky === 'partly' ? 'partlyMoon' : sky;
   const raw = climate?.label || '';
   const unavailable = climate && !climate.indicator;
   const glyph = unavailable ? 'cloud' : key;
@@ -755,6 +757,7 @@ function refreshSlow(heroId) {
   setTxt(hud.skyTime, climate?.clockText || core.fmtClock(G.time.hours));
   const condition = unavailable ? (raw.startsWith('Checking') ? t('weather.loading','Checking…') : t('weather.offline','Unavailable')) :
     key === 'showers' ? t('weather.showers','Possible showers') :
+    sky === 'partly' ? t('weather.partly','Partly cloudy') :
     key === 'cloudy' ? t('weather.cloudy','Cloudy') :
     key === 'mist' && climate ? t('weather.fog','Fog') :
     t('weather.' + key, key === 'moon' ? 'Starlit' : weather.name);

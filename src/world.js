@@ -984,9 +984,11 @@ const WX = {
 };
 const WX_COUNT = { high: 2600, medium: 1500, low: 700 };
 
+const reducedWeatherMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 let weatherBudget = WX_COUNT.high, rainDensity = 1;
 function setParticleBudget() {
-  const strength = wxType === 'rain' ? 0.62 * rainDensity * (G.sys.real?.climate?.rainScale ?? 1) : 1;
+  const falling = wxType === 'rain' || wxType === 'snow';
+  const strength = falling ? clamp01(G.sys.real?.climate?.rainScale ?? 1) * (wxType === 'rain' ? .62 * rainDensity : 1) : 1;
   const count = Math.ceil(weatherBudget * strength);
   if (wxPoints && wxPoints.geometry.drawRange.count !== count) wxPoints.geometry.setDrawRange(0, count);
 }
@@ -1122,23 +1124,28 @@ function updateWeather(dt, playing) {
     wxU.uCam.value.copy(camera.position);
     // Match the 3D target instead of oversizing each streak on reduced-resolution frames.
     wxU.uLimit.value = rain ? 36 + 54 * rainDensity : 90;
-    wxU.uViewH.value = renderer.domElement.height * (rain ? stage.getLook()?.stats.scale ?? 1 : 1);
+    wxU.uViewH.value = renderer.domElement.height * (rain || wxType === 'snow' ? stage.getLook()?.stats.scale ?? 1 : 1);
   }
 
-  // lightning
-  if (local && local !== 'storm') { flashT = 9; lightningT = 6; }
+  // Thunder can accompany snow. Keep thunder audible when flashes are disabled.
+  const lightning = local ? (G.sys.real.climate.lightning ?? local === 'storm') : m.storm > .6;
+  const visual = !wxRoof && !reducedWeatherMotion?.matches && G.settings.flashes !== 'reduced';
+  if (local && !lightning) { flashT = 9; lightningT = 6; }
   flashT += dt;
-  if (m.storm > 0.6 && playing) {
+  if (lightning && playing) {
     lightningT -= dt;
     if (lightningT <= 0) {
-      lightningT = rand.range(5, 14);
-      const a = rand() * TAU, r = rand.range(35, 150), p = G.player.pos;
+      lightningT = local ? rand.range(10, 24) : rand.range(5, 14);
+      const a = rand() * TAU, r = local ? rand.range(110, 210) : rand.range(35, 150), p = G.player.pos;
+      evLightning.visual = visual;
       evLightning.x = p.x + Math.sin(a) * r; evLightning.z = p.z + Math.cos(a) * r;
       flashT = 0;
       emit('env:lightning', evLightning);
     }
   }
-  flash = flashT < 0.07 ? 1 : flashT < 0.13 ? 0.2 : flashT < 0.2 ? 0.75 : Math.max(0, 0.75 - (flashT - 0.2) * 3);
+  if (!visual) flash = 0;
+  else if (local) flash = .24 * smoothstep(0, .12, flashT) * (1 - smoothstep(.12, .72, flashT));
+  else flash = flashT < 0.07 ? 1 : flashT < 0.13 ? 0.2 : flashT < 0.2 ? 0.75 : Math.max(0, 0.75 - (flashT - 0.2) * 3);
 }
 
 function checkPhase(force) {
