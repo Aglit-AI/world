@@ -21,8 +21,6 @@ const ENTRY = TRYING ? {} : { fight: 7.03, boss: 5.95 };   // seconds into the f
 const tracks = {};               // file name -> { state, el, gain, pauseAt }
 let cur = null, key = null, place = null, battle = null, battleUntil = 0, hunt = false, lastFight = 0, now0 = 0;
 
-let huntSoon = false;            // a hunt was taken on: fetch the beast's song before the beast is found
-on('hunt:accepted', () => { huntSoon = true; });
 on('hunt:start', () => { hunt = true; lastFight = now0; });
 on('hunt:end', () => { hunt = false; });
 on('hunt:failed', () => { hunt = false; });
@@ -121,6 +119,8 @@ function requestRegion(ac, out, name) {
 }
 
 function explorationFile(ac, out, k) {
+  // During a disputed crossing keep playback, never start or retry a load for the old area.
+  if (locateRegion.crossing && cur && !BATTLE[cur] && tracks[cur].state === 'ready') return cur;
   if (document.hidden && regional.has(cur) && tracks[cur].state === 'ready') return cur;
   const t = tracks[requested];
   if (t?.state === 'ready') {
@@ -194,7 +194,7 @@ function switchTo(name, now, fast) {
  */
 export function song(ac, out, want, now) {
   now0 = now;
-  key = typeof want === 'string' ? want : null;
+  key = typeof want === 'string' && G.settings?.master > 0 && G.settings.music > 0 ? want : null;
   if (key === 'fight') { lastFight = now; if (hunt || battle === 'boss') key = 'boss'; }          // the beast's song also sees out the fight after it
   if (hunt && now - lastFight > HUNT_QUIET) hunt = false;                                          // a hunt that ended without telling us
   if (key && !BATTLE[key]) place = key;
@@ -203,7 +203,7 @@ export function song(ac, out, want, now) {
   const point = key && key !== 'title' && !G.sys.enteringWorld ? G.sys.real?.surveyPoint?.() : null;
   const region = locateRegion(point, now);
   const eligible = !boss && !BATTLE[key] && !document.hidden && !(battle && now < battleUntil && cur === FILES[battle]);
-  requestRegion(ac, out, eligible && region ? 'regions/' + region : null);
+  requestRegion(ac, out, eligible && !locateRegion.crossing && region ? 'regions/' + region : null);
   let name = null, fast = false;
   if (key && BATTLE[key]) {
     battle = key; battleUntil = now + LINGER;
@@ -212,9 +212,7 @@ export function song(ac, out, want, now) {
   } else if (key) {
     if (battle && now < battleUntil && cur === FILES[battle]) name = cur;                           // the fight song stays a few seconds after the fight
     else { battle = null; name = key === 'title' || boss ? placeFile(ac, out, key) : explorationFile(ac, out, key); }
-    if (name && track('fight').state === 'none') ready(ac, out, 'fight');                           // be ready before the first fight
   }
-  if ((hunt || huntSoon) && track('boss').state === 'none') ready(ac, out, 'boss');
 
   if (boss) name = null;
   switchTo(name, now, fast);
@@ -224,6 +222,7 @@ export function song(ac, out, want, now) {
 }
 /** The page was hidden or shown: the elements do not stop by themselves with the audio context. */
 export function hush(hidden) {
+  if (hidden && tracks[requested]?.state === 'loading') releaseRegion(requested);
   for (const n in tracks) { const t = tracks[n]; if (t.state !== 'ready') continue; if (hidden || n !== cur) t.el.pause(); }
   if (!hidden && cur) { const p = tracks[cur].el.play(); if (p && p.catch) p.catch(() => {}); }
 }

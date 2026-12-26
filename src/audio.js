@@ -833,7 +833,7 @@ function updateMusic(adt, now) {
   const duck = (G.mode === 'dead' ? 0.35 : G.mode === 'dialogue' ? 0.78 : 1) * (now < stingUntil ? 0.35 : 1);
   if (duck !== duckNow) { duckNow = duck; const tc = duck < 1 ? 0.1 : 0.6; musicDuckA.gain.setTargetAtTime(duck, now, tc); musicDuckB.gain.setTargetAtTime(duck, now, tc); }
 
-  if (!(G.settings && G.settings.music > 0)) { song(ac, musicIn, false, now); return; }            // music off: compose nothing
+  if (still || !(G.settings?.master > 0 && G.settings.music > 0)) { song(ac, musicIn, false, now); return; }
   computeWant();
   travellingBard(now);
   if (song(ac, musicIn, want.song, now)) want.cue = 'silence';

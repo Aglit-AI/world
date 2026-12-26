@@ -76,7 +76,8 @@ assert.equal(tick('title',2),main);
 assert.equal(media.length,0);
 frame.reset();
 tick();
-await settle(); // existing fight preload after the main track becomes ready
+await settle();
+assert.equal(songState().tracks.fight, undefined);
 travel(0);
 assert.equal(tick(),main);
 const late = media[0].oncanplay;
@@ -128,6 +129,8 @@ assert.ok(media.every(m=>m.paused));
 document.hidden=false;
 hush(false);
 assert.equal(media.at(-1).paused,false);
+tick('fight');
+await settle();
 assert.equal(tick('fight'),'fight');
 assert.equal(tick(),'fight');
 assert.equal(tick('meadow',4),path(1));

@@ -1,4 +1,5 @@
 import {fold,landmarks,worldwide,authored} from './search.js';
+import {musicPlaces} from '../musicPlaces.js';
 import {coveragePanel} from './coverage.js';
 import {region as localityRegion} from '../analytics/cities.js';
 import {detailedAreas} from './detailedAreas.js';
@@ -6,6 +7,19 @@ import {popularAreas,officePlaces,popularSights} from './popularAreas.js';
 import {projection,gladeStart} from './projection.js';
 import {account} from '../account.js';
 import {station,stationMap} from './stationMap.js';
+
+// Search only metadata. A visit pin is not proof of walkable ground.
+// Reuse existing pedestrian viewpoints within rounding tolerance (~2 m).
+const songPins = musicPlaces.map(({title,place,visit}) => {
+  const route = authored.find(r => Math.hypot(r.loc[0]-visit[0], r.loc[1]-visit[1]) < .00002);
+  const name = title+' · '+place;
+  return {name, loc:visit, songRoute:route, pinOnly:!route, terms:fold(name)};
+});
+function songMatches(key) {
+  if (key.length < 3) return [];
+  const words = key.split(' ');
+  return songPins.filter(p => words.every(w => p.terms.includes(w)));
+}
 // Only visible map tiles are requested. Address lookup is explicit, never per keystroke.
 // Lead with playable campus entrances. Search, Popular and the camera
 // all use the same authored position, even on a cold offline map.
@@ -191,7 +205,8 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       button.append(label);
     }
     button.onclick=e=>{
-      select(item);
+      select(item.songRoute || item);
+      if(item.pinOnly)return;
       if(!e.detail)(item===station?list.querySelector('[aria-pressed="true"]'):travel)?.focus({preventScroll:true});
     };
     return button;
@@ -222,8 +237,14 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       list.scrollTop=0;$('.map-side').scrollTop=0;
     }
     selected=item;[cx,cy]=project(...item.loc);zoom=Math.max(16,zoom);
-    if(status.textContent==='Looking up address…')status.textContent='';
+    if(status.textContent==='Looking up address…'||status.textContent.startsWith('Map pin only'))status.textContent='';
     const label=pinLabel(item);
+    if(item.pinOnly){
+      trip.hidden=true;
+      status.textContent='Map pin only · no verified walking entrance';
+      draw();
+      return;
+    }
     title.textContent=label;title.title=label;
     travel.setAttribute('aria-label','Travel to '+label);
     trip.hidden=false;draw();
@@ -231,7 +252,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   $('.atlas-cancel').onclick=()=>{selected=null;trip.hidden=true;draw()};
   travel.onclick=()=>{
     const item=selected;
-    if(!item||travel.disabled)return;
+    if(!item||item.pinOnly||travel.disabled)return;
     if(preview){preview.launch(travel,item);return}
     close();
     if(item.mall)return go(...item.loc,item.mall.name,true,undefined,undefined,undefined,false,item.mall);
@@ -508,7 +529,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     // Keep authored entrances and exact matches before the general suggestions.
     const indoor=malls.filter(p=>terms.every(t=>p.key.includes(t)));
     return [...indoor,...featured,...matches.filter(i=>i.entry||i.key===key),...suggestions,
-      ...matches.filter(i=>!i.entry&&i.key!==key)];
+      ...matches.filter(i=>!i.entry&&i.key!==key),...songMatches(key)];
   }
   function local(){
     cancelSearch();

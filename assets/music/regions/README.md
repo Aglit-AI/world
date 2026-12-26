@@ -15,6 +15,14 @@ The six stereo 48 kHz AAC files were copied byte-for-byte from the supplied M4As
 | Central Tokyo including Shibuya | neon-fireflies.m4a |
 | Golden Gate Bridge | beyond-the-mist.m4a |
 
+## Adding circular places
+
+The 50 entries from World50.json are map metadata in `src/musicPlaces.js`. Each row contains a unique filename stem, title, place, latitude and longitude in degrees, radius in metres and a separate visit point. Search appends local matches without requesting audio. Only matching authored pedestrian viewpoints offer travel. Other results show a pin only.
+
+For each batch, verify the exact `<id>.m4a` filename, provenance and successful decode here before adding the ID to `installed` in that module. Keep incomplete pairs disabled. Playback uses the circle centre and radius, never the visit pin.
+
+The smallest matching circle wins, with manifest order breaking ties, then the original polygons. The mixer cancels pending requests on departure and keeps at most three regional entries. Combat music loads on demand. The title and default theme remain separate.
+
 The polygons in `src/musicRegions.js` are approximate. The player uses the character's Earth coordinates and waits 1.25 seconds at ordinary crossings. Jumps of roughly 500 metres or more switch the request immediately. Berkeley and unlisted places keep their existing routes.
 
 Run `node tools/check-music-regions.mjs` for simulated transitions. With the recordings present, travel in Dev and check one regional request at a time, crossfades, loop seams, battle return and tab hiding. A missing recording falls back to the existing place music and retries after 20 seconds of mixer time.

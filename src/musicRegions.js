@@ -1,4 +1,6 @@
-// Approximate pilot footprints in game [latitude, longitude]. First match wins.
+import { playablePlaces } from './musicPlaces.js';
+
+// Approximate pilot footprints in game [latitude, longitude].
 const regions = [
   ['beyond-the-mist', [[37.805,-122.48],[37.834,-122.481],[37.834,-122.475],[37.805,-122.474]]],
   ['painted-sunlight', [[37.769,-122.426],[37.769,-122.407],[37.764,-122.403],
@@ -25,26 +27,56 @@ function inside(lat, lon, polygon) {
   return hit;
 }
 
-export function regionAt(lat, lon) {
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-  return regions.find(([, polygon]) => inside(lat, lon, polygon))?.[0] ?? null;
+const rad = Math.PI / 180, earth = 6371000;
+const valid = (lat, lon) => Number.isFinite(lat) && Math.abs(lat) <= 90 &&
+  Number.isFinite(lon) && Math.abs(lon) <= 180;
+
+// Haversine term, also correct for a crossing of the date line.
+function separation(lat, lon, other) {
+  return Math.sin((lat - other.lat) * rad / 2) ** 2 +
+    Math.cos(lat * rad) * Math.cos(other.lat * rad) * Math.sin((lon - other.lon) * rad / 2) ** 2;
 }
+const threshold = metres => Math.sin(metres / (2 * earth)) ** 2;
+const jumpLimit = threshold(500);
+
+export function placeResolver(rows) {
+  const circles = rows.filter(p => p && valid(p.lat, p.lon) && typeof p.id === 'string' &&
+    /^[a-z0-9][a-z0-9_-]*$/.test(p.id) && Number.isFinite(p.radius) &&
+    p.radius > 0 && p.radius <= Math.PI * earth)
+    .sort((a,b) => a.radius - b.radius)
+    .map(p => ({...p, span: p.radius / (earth * rad), limit: threshold(p.radius)}));
+  return (lat, lon) => {
+    if (!valid(lat, lon)) return null;
+    for (const c of circles) {
+      if (Math.abs(lat - c.lat) <= c.span && separation(lat, lon, c) <= c.limit) return c.id;
+    }
+    return regions.find(([, polygon]) => inside(lat, lon, polygon))?.[0] ?? null;
+  };
+}
+export const regionAt = placeResolver(playablePlaces);
 
 // Require a stable crossing on foot. Travel can reset local x,z to the same
 // position, so detect jumps on the globe instead of in the local frame.
-export function regionTracker() {
+export function regionTracker(resolve = regionAt) {
   let last, active = null, pending = null, since = 0;
-  return (point, now) => {
-    if (!Number.isFinite(point?.lat) || !Number.isFinite(point?.lon)) {
+  function track(point, now) {
+    if (!valid(point?.lat, point?.lon)) {
       last = null;
+      track.crossing = false;
       return active = pending = null;
     }
     const { lat, lon } = point;
-    const jump = last && Math.hypot(lat - last.lat, (lon - last.lon) * Math.cos(lat * Math.PI / 180)) > .0045;
+    const jump = last && separation(lat, lon, last) > jumpLimit;
     last = { lat, lon };
-    const next = regionAt(lat, lon);
-    if (next !== pending) { pending = next; since = now; }
-    if (jump || now - since >= 1.25) active = next;
+    const next = resolve(lat, lon);
+    // After cancelling a load, require stable re-entry even if the old
+    // selection is still audible. Otherwise edge jitter can restart it every tick.
+    if (next !== pending) { pending = next; since = now; track.crossing = true; }
+    if (jump || now - since >= 1.25) {
+      active = next;
+      track.crossing = false;
+    }
     return active;
-  };
+  }
+  return track;
 }
