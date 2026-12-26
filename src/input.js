@@ -237,10 +237,13 @@ export function setVirtualStick(x, y) {
   stickX = clamp(+x || 0, -1, 1); stickY = clamp(+y || 0, -1, 1);
   if (stickX !== 0 || stickY !== 0) lastDevice = 'touch';
 }
-/** Touch button: 'attack','skill','ult','jump','sprint','interact','drop','lockOn','switch1'..'switch4','map','pause'. */
+/** Touch button: 'attack','skill','ult','jump','rise','sprint','interact','drop','lockOn','switch1'..'switch4','map','pause'. */
 export function setVirtualButton(name, down) {
   down = !!down;
   if (down) lastDevice = 'touch';
+  // Rise shares Jump's held state and release, but tapping it must never
+  // queue the jump edge that folds the wings. Fall owns that action.
+  if (name === 'rise') { virt.jump = down; return; }
   if (name === 'map' || name === 'pause') { if (down) pendMenu = name; return; }
   if (typeof name === 'string' && name.length === 7 && name.indexOf('switch') === 0) {
     const n = name.charCodeAt(6) - 48;
