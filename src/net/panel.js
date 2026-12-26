@@ -97,7 +97,7 @@ export function init(n) {
   talk.addEventListener('focusout', (e) => {
     if (!talk.contains(e.relatedTarget)) queueMicrotask(() => { if (!talk.contains(document.activeElement)) closeTalk(); });
   });
-  // Scrolling the backlog should not kick the player out of chat.
+  // Scrolling long messages should not kick the player out of chat.
   log.addEventListener('mousedown', e => e.preventDefault());
   moods = el('div', 'net-moods', null, EMOTES.map((id, i) => { const b = button('', '', () => { toggleMoods(false); net.emote(id); }); const s = el('span'); s.innerHTML = PIC[id][1]; b.append(s, el('span', '', (i + 1) + ' ' + PIC[id][0])); return b; }), { hidden: true });
   help = el('div', 'net-help', null, [el('span'), el('i', '', null, [el('u')])], { hidden: true });
@@ -106,13 +106,18 @@ export function init(n) {
   card = el('section', 'net-card', null, null, { hidden: true }); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Play together');
   card.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') close(); });
   // Keep screen-reader and visual order identical on every device.
-  const stack = el('div', 'net-stack', null, [talk, log]);
+  const stack = el('div', 'net-stack', null, [log, talk]);
   root.append(tags, hud, stack, moods, help, note, card);
   const viewport = window.visualViewport;
   function sizeChat() {
     const height = viewport ? viewport.height : innerHeight;
     stack.style.setProperty('--visible-chat-height', height + 'px');
     stack.style.setProperty('--visible-chat-offset', (viewport?.offsetTop || 0) + 'px');
+  }
+  // When a keyboard or private-recipient hint reduces the available height,
+  // keep the newest message directly above the field.
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => { log.scrollTop = log.scrollHeight; }).observe(log);
   }
   viewport?.addEventListener('resize', sizeChat);
   viewport?.addEventListener('scroll', sizeChat);
@@ -489,7 +494,15 @@ function roomCard(st) {
 }
 
 // ---- talk, notes, gestures -------------------------------------------------------------------------------------------------------------
-function push(node, duration = 16) { log.append(node); if (root.classList.contains('chatting') || root.classList.contains('docked')) log.scrollTop = log.scrollHeight; lines.push({ node, t: duration }); while (lines.length > 40) lines.shift().node.remove(); }
+// The HUD has one three-message window for every sender, even while typing.
+// Trim before inserting so focus and screen readers cannot reveal a fourth row.
+const CHAT_LIMIT = 3;
+function push(node, duration = 16) {
+  while (lines.length >= CHAT_LIMIT) lines.shift().node.remove();
+  lines.push({ node, t: duration });
+  log.append(node);
+  if (root.classList.contains('docked')) log.scrollTop = log.scrollHeight;
+}
 export function announceJoin(name) {
   const row = el('div', 'net-join');
   row.append(el('b', '', name), ' has joined the world.');

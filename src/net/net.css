@@ -35,7 +35,7 @@
 .net-log .net-join { border-inline-start: 2px solid #82e5d6; background: rgba(21, 34, 52, .82); padding: .32em .75em; }
 .net-log .net-join b { color: #a1f5e5; }
 #net.talking .net-log { bottom: 34vh; } #net.talking .net-log div:not(:nth-last-child(-n + 2)) { display: none; }
-.net-log .old { display: none; } .net-log div:not(:nth-last-child(-n + 7)) { display: none; } .net-log b { font-weight: 800; }
+.net-log .old { display: none; } .net-log b { font-weight: 800; }
 #net.chatting .net-log { max-height: 15em; overflow-y: auto; pointer-events: auto; padding: .5em; border-radius: .8em; background: rgba(30, 26, 58, .5); } #net.chatting .net-log div { display: block; opacity: 1; background: none; }
 .net-talk { position: absolute; left: 50%; bottom: 8.5em; transform: translateX(-50%); width: min(30em, calc(100vw - 32px)); pointer-events: auto; } .net-talk:not([hidden]) { display: flex; gap: .4em; align-items: center; } .net-where { opacity: .75; font-style: normal; font-size: .85em; }
 .net-talk input { flex: 1; min-width: 0; width: 100%; font: 700 1.05em var(--f-body); color: var(--ink); background: var(--paper); border: 0; border-radius: 99px; padding: .6em 1.1em; box-shadow: 0 0 0 2px var(--ink), 0 .3em 1em rgba(30, 26, 58, .4); user-select: text; -webkit-user-select: text; }
@@ -87,15 +87,15 @@ html body #net.docked .net-talk {
 }
 #net.docked .net-talk input:placeholder-shown ~ .net-send {visibility:hidden}
 
-/* One column, including when the native keyboard opens. The history takes
-   only the space left after the input and its private-recipient notice. */
+/* Keep the latest messages together above the composer. Only the log
+   shrinks when the keyboard opens or a recipient notice needs room. */
 .net-stack { display:contents }
 #net.docked .net-stack {
   --chat-width:min(18rem,calc(100vw - 28px));
   position:absolute;left:max(14px,env(safe-area-inset-left));
   bottom:calc(14px + env(safe-area-inset-bottom));
   width:var(--chat-width);height:min(156px,32dvh);
-  display:flex;flex-direction:column;align-items:flex-start;
+  display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;
   font:600 12px/1.3 var(--f-body);
 }
 html body #net.docked .net-stack :is(.net-talk,.net-log) {
@@ -135,7 +135,7 @@ html body #net.docked .net-stack .net-log {
   overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y;pointer-events:auto;
   gap:3px;line-height:1.3;
 }
-#net.docked.writing .net-stack .net-log {margin-top:3px}
+#net.docked.writing .net-stack .net-log {margin-bottom:4px}
 #net.docked .net-stack .net-log > div {
   flex:none;color:#fffaf1;background:rgb(13 32 51 / 78%);text-shadow:0 1px 2px #061625;
   padding:2px 6px;max-width:100%;border-radius:7px;overflow-wrap:anywhere;
@@ -148,17 +148,54 @@ html body #net.docked .net-stack .net-log {
 #net.docked .net-stack .net-moderate button {font:700 12px var(--f-body)}
 html body #net .net-hud {left:auto;right:14px;top:calc(var(--world-actions-bottom,78px) + env(safe-area-inset-top))!important}
 html.tc-on body #net.docked .net-stack {
-  --chat-width:min(256px,60vw);
-  --dock-y:calc(var(--world-chat-top,150px) + var(--tc-st));
-  --room:calc(100dvh - var(--dock-y) - var(--tc-sb) - var(--tc-clearance,0px) - 5px);
-  left:calc(12px + var(--tc-sl));top:var(--dock-y);bottom:auto;
-  height:max(44px,min(calc(30dvh + 44px),var(--room)));
+  /* Match the launcher row's right edge, including a landscape cutout. */
+  --chat-width:min(264px,46vw);
+  --dock-y:calc(max(14px,var(--tc-st)) + 51px);
+  --room:calc(100dvh - var(--dock-y) - var(--tc-sb) - var(--tc-clearance,0px));
+  left:auto;right:max(14px,var(--tc-sr));top:var(--dock-y);bottom:auto;
+  --dock-height:max(44px,min(128px,var(--room)));
+  height:var(--dock-height);align-items:flex-end;
+}
+@media (max-width:389px) {
+  /* Three launchers per row on narrow phones. */
+  html.tc-on body #net.docked .net-stack {--dock-y:calc(max(14px,var(--tc-st)) + 100px)}
+}
+@media (max-width:355px) {
+  html.tc-on body #net.docked .net-stack {right:max(6px,var(--tc-sr))}
+}
+html.tc-on body #net.docked .net-hud {
+  left:calc(15px + var(--tc-sl));right:auto;
+  top:calc(var(--world-chat-top,160px) + var(--tc-st))!important;
+}
+html.tc-on body #net.docked:not(.writing) .net-stack .net-talk:has(input:placeholder-shown) {
+  width:100%;
+}
+html.tc-on body #net.docked:not(.writing) .net-stack:not(:has(.net-log > div:not(.old))) .net-talk:has(input:placeholder-shown) {
+  width:min(116px,100%);
+}
+html.tc-on body #net.docked:not(.writing) .net-stack .net-talk input:placeholder-shown {
+  background-color:rgb(13 32 51 / 46%);box-shadow:inset 0 0 0 1px #fff8df52;
+  text-shadow:0 1px 3px #061625;
+}
+/* Shared left edge for handles and input. Empty or expired chat has no panel. */
+html.tc-on body #net.docked .net-stack .net-log {
+  align-items:stretch;gap:2px;border-radius:10px;
+}
+html.tc-on body #net.docked .net-stack .net-log:has(> div:not(.old)),
+html.tc-on body #net.docked.writing .net-stack .net-log:not(:empty) {
+  background:rgb(13 32 51 / 47%);padding:5px 10px;
+}
+html.tc-on body #net.docked:not(.writing) .net-stack .net-log {pointer-events:none}
+html.tc-on body #net.docked.writing .net-stack .net-log:not(:empty) {background:rgb(13 32 51 / 78%)}
+html.tc-on body #net.docked .net-stack .net-log > div {
+  padding:0;background:none;text-shadow:0 1px 2px #061625,0 0 3px #061625b3;
 }
 html.tc-on body #net.docked.writing .net-stack {
+  --chat-width:min(300px,calc(100vw - var(--tc-sl) - var(--tc-sr) - 28px));
   --chat-height:var(--visible-chat-height,100dvh);
-  --chat-y:max(4px,min(var(--dock-y),calc(var(--chat-height) - 134px)));
+  --chat-y:max(4px,min(var(--dock-y),calc(var(--chat-height) - var(--dock-height) - 4px)));
   top:calc(var(--visible-chat-offset,0px) + var(--chat-y));
-  height:max(44px,min(240px,calc(var(--chat-height) - var(--chat-y) - 4px)));
+  height:max(44px,min(var(--dock-height),calc(var(--chat-height) - var(--chat-y) - 4px)));
 }
 @media (orientation:landscape) and (max-height:480px) {
   html.tc-on.exploring-earth body #net.docked .net-stack .net-log {
