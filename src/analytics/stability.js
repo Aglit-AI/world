@@ -1,5 +1,6 @@
 // Only a code location from this release can leave the game. Never pass
 // messages, stacks, query strings, save contents or player identity to GA.
+import { deliver, retry, messageFor } from './diagnostics.js';
 import { sendFault, sharingErrors } from './cities.js';
 
 const key='world.activeGame.v1';
@@ -30,19 +31,22 @@ function category(error){
   const n=error?.name;
   return ['TypeError','ReferenceError','RangeError','SyntaxError','SecurityError','NetworkError','QuotaExceededError','InvalidStateError','AbortError','Error'].includes(n)?n:'Unknown';
 }
-function send(kind,reason,where,at=phase,release=build){
-  if(!release||sent.size>=8||!sharingErrors())return;
+function send(kind,reason,where,at=phase,release=build,message=reason){
+  if(!release||sent.size>=8)return;
   const signature=kind+reason+where;
   if(sent.has(signature))return;
   sent.add(signature);
-  sendFault({kind,reason,where,phase:at,release,client:client()});
+  const report={kind,reason,where,phase:at,release};
+  deliver({...report,message});
+  if(sharingErrors())sendFault({...report,client:client()});
 }
 export function exception(error,fallback='runtime',event){
   try{
-    if(!sharingErrors()||sent.size>=8)return;
+    if(sent.size>=8)return;
     const where=locationInGame(error,event);
-    if(event&&!where)return; // unrelated scripts and browser extensions
-    send('exception',category(error),where||fallback);
+    if(event&&!where&&event.filename&&!event.filename.startsWith(root))return;
+    const reason=category(error);
+    send('exception',reason,where||fallback,phase,build,messageFor(error?.message||event?.message,reason));
   }catch{} // reporting must never interrupt a frame
 }
 export function graphicsLost(){
@@ -52,6 +56,7 @@ export function graphicsLost(){
 }
 function mark(state){
   phase=state;
+  if(!closing)remember();
   if(checkpoint&&!closing){
     checkpoint.phase=document.hidden?'background':phase;
     checkpoint.at=Date.now();
@@ -67,7 +72,21 @@ export function saved(savedAt,owner,real,solo){
   checkpoint={savedAt,owner,real,solo,release:build,lastAttempt};
   mark(real?'earth':'dream');
 }
+// Safari may terminate the renderer before it can dispatch an error.
+const marker='world.foreground.v1';
+function remember(){
+  if(!build||closing||window.top!==window)return;
+  try{
+    if(document.hidden)sessionStorage.removeItem(marker);
+    else sessionStorage.setItem(marker,JSON.stringify({phase,release:build,at:Date.now()}));
+  }catch{}
+}
+let started=false;
 export function startDiagnostics(){
+  if(started)return;
+  started=true;
+  retry();
+  addEventListener('online',retry);
   const canvas=document.getElementById('game-canvas');
   canvas?.addEventListener('webglcontextcreationerror',()=>{
     // Three may successfully retry with another context in this same
@@ -79,10 +98,28 @@ export function startDiagnostics(){
   canvas?.addEventListener('webglcontextrestored',()=>{
     if(phase==='graphics')mark(beforeLoss);
   });
-  addEventListener('error',e=>exception(e.error,'runtime',e));
+  addEventListener('error',e=>{
+    if(e.target instanceof HTMLScriptElement && e.target.src.startsWith(root)){
+      send('exception','NetworkError','boot',phase,build,'Game module failed to load');
+    }else if(e instanceof ErrorEvent)exception(e.error,'runtime',e);
+  },true);
   addEventListener('unhandledrejection',e=>exception(e.reason,'promise'));
-  addEventListener('pagehide',()=>{closing=true;clearCheckpoint()});
-  addEventListener('pageshow',()=>{closing=false});
+  addEventListener('pagehide',()=>{
+    closing=true;clearCheckpoint();
+    try{sessionStorage.removeItem(marker)}catch{}
+  });
+  addEventListener('pageshow',()=>{closing=false;remember();retry()});
+  if(build&&window.top===window){
+    try{
+      const last=JSON.parse(sessionStorage.getItem(marker));
+      sessionStorage.removeItem(marker);
+      const age=Date.now()-last?.at;
+      if(!window.opener&&age>=0&&age<600000&&last?.release)
+        send('play_interrupted',document.wasDiscarded?'Discarded':'UncleanExit','page',last.phase,last.release);
+    }catch{}
+    remember();
+    setInterval(remember,60000);
+  }
   document.addEventListener('visibilitychange',()=>mark(phase));
   try{
     const row=JSON.parse(sessionStorage.getItem(key));
@@ -98,13 +135,13 @@ export function startDiagnostics(){
     if(Date.now()-lastAttempt>120000)previous=row;
   }catch{}
 }
-export function titleReady(){phase='title'}
+export function titleReady(){mark('title')}
 export function pending(){return !!previous}
 export function takeRecovery(savedAt,owner){
   const row=previous;
   previous=null;
   if(!row||!savedAt||savedAt!==row.savedAt||row.owner!==owner)return null;
   lastAttempt=Date.now();
-  phase='loading';
+  mark('loading');
   return {real:row.real===true,solo:row.solo===true};
 }
