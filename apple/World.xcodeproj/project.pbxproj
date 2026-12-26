@@ -1,0 +1,348 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		11EAD253BFCB6F5FC436B267 /* World.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 61A7174C982F46FBA3231676 /* World.xcassets */; };
+		517A9397569F4BB9F8476878 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = BC9D745EDD26CA5FD4532800 /* Localizable.strings */; };
+		A30DC23065252884773B4636 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = ED06BFD43C2A92A68B154C37 /* Assets.xcassets */; };
+		B7DAAE2788453DE39381EA81 /* OfflineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB7EE487A3F8C4D1D90CF753 /* OfflineView.swift */; };
+		C00DA19F87FB2637ADE6F5EB /* GameViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AEA8C57CAF6355C73512237 /* GameViewController.swift */; };
+		F586724BB2599C6D1694ADB9 /* World.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 61A7174C982F46FBA3231676 /* World.xcassets */; };
+		F591382457AEE53447208622 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 08B64EA62FC15F36A801D839 /* LaunchScreen.storyboard */; };
+		F8F474368F5531476461809F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60B2E0868A939B251964AA48 /* AppDelegate.swift */; };
+		FD9D8FE547F05565A5D11502 /* World.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FEC99ADE957A6688702486C /* World.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0840315EDDF1A647B325EFEB /* World.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = World.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		08B64EA62FC15F36A801D839 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		0FEC99ADE957A6688702486C /* World.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = World.swift; sourceTree = "<group>"; };
+		1AEA8C57CAF6355C73512237 /* GameViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GameViewController.swift; sourceTree = "<group>"; };
+		3DB2E356298B0F5185A60F63 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		40A850F515A05EAD0DFA1714 /* World.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = World.entitlements; sourceTree = "<group>"; };
+		4D3D0DBAC8297C5EADB59AE4 /* World.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = World.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5530772785B3E2A3254E06B2 /* es */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/Localizable.strings; sourceTree = "<group>"; };
+		60B2E0868A939B251964AA48 /* AppDelegate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		61A7174C982F46FBA3231676 /* World.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = World.xcassets; sourceTree = WORLD_RESOURCES; };
+		ED06BFD43C2A92A68B154C37 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		FB7EE487A3F8C4D1D90CF753 /* OfflineView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OfflineView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		EB039D46AC84C8B39185EF47 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F8A6F6B5C6470CBB72C264AB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		13B820DF2D382FF772BE979E = {
+			isa = PBXGroup;
+			children = (
+				C5F2AEB55D4943E348EF0B6F /* Products */,
+				61A7174C982F46FBA3231676 /* World.xcassets */,
+				78E79CF048A5BC0E7D4232C2 /* iOS */,
+				903AFDFD3865759FF29701BA /* macOS */,
+			);
+			sourceTree = "<group>";
+		};
+		78E79CF048A5BC0E7D4232C2 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				60B2E0868A939B251964AA48 /* AppDelegate.swift */,
+				1AEA8C57CAF6355C73512237 /* GameViewController.swift */,
+				FB7EE487A3F8C4D1D90CF753 /* OfflineView.swift */,
+				ED06BFD43C2A92A68B154C37 /* Assets.xcassets */,
+				08B64EA62FC15F36A801D839 /* LaunchScreen.storyboard */,
+				3DB2E356298B0F5185A60F63 /* Info.plist */,
+			);
+			name = iOS;
+			path = ../mobile/ios/Aglitica;
+			sourceTree = "<group>";
+		};
+		903AFDFD3865759FF29701BA /* macOS */ = {
+			isa = PBXGroup;
+			children = (
+				0FEC99ADE957A6688702486C /* World.swift */,
+				BC9D745EDD26CA5FD4532800 /* Localizable.strings */,
+				40A850F515A05EAD0DFA1714 /* World.entitlements */,
+			);
+			name = macOS;
+			path = ../desktop/macos;
+			sourceTree = "<group>";
+		};
+		C5F2AEB55D4943E348EF0B6F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				4D3D0DBAC8297C5EADB59AE4 /* World.app */,
+				0840315EDDF1A647B325EFEB /* World.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		4A66CEAF17568A7AD065B4D9 /* World-macOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 765469891CF0DF9331B08A07 /* Build configuration list for PBXNativeTarget "World-macOS" */;
+			buildPhases = (
+				5B9A81C2A264E219DD1921F5 /* Sources */,
+				F8A6F6B5C6470CBB72C264AB /* Frameworks */,
+				D175AF64E3E210DE962BD938 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "World-macOS";
+			productName = "World-macOS";
+			productReference = 0840315EDDF1A647B325EFEB /* World.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B45C89818F4F8F0C3BC0390E /* World-iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5B3943372D32BC11E2747B6A /* Build configuration list for PBXNativeTarget "World-iOS" */;
+			buildPhases = (
+				2FA9337EB2920528418DBF06 /* Sources */,
+				EB039D46AC84C8B39185EF47 /* Frameworks */,
+				F53934EC3E3CAAD30BB0E122 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "World-iOS";
+			productName = "World-iOS";
+			productReference = 4D3D0DBAC8297C5EADB59AE4 /* World.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		65C65A9536419869B432CC0B /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 911CABD4AFB9CCB002F62BC0 /* Build configuration list for PBXProject "World" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				es,
+				Base,
+			);
+			mainGroup = 13B820DF2D382FF772BE979E;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 100;
+			productRefGroup = C5F2AEB55D4943E348EF0B6F /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B45C89818F4F8F0C3BC0390E /* World-iOS */,
+				4A66CEAF17568A7AD065B4D9 /* World-macOS */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		D175AF64E3E210DE962BD938 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				11EAD253BFCB6F5FC436B267 /* World.xcassets in Resources */,
+				517A9397569F4BB9F8476878 /* Localizable.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F53934EC3E3CAAD30BB0E122 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F586724BB2599C6D1694ADB9 /* World.xcassets in Resources */,
+				A30DC23065252884773B4636 /* Assets.xcassets in Resources */,
+				F591382457AEE53447208622 /* LaunchScreen.storyboard in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		2FA9337EB2920528418DBF06 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F8F474368F5531476461809F /* AppDelegate.swift in Sources */,
+				C00DA19F87FB2637ADE6F5EB /* GameViewController.swift in Sources */,
+				B7DAAE2788453DE39381EA81 /* OfflineView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5B9A81C2A264E219DD1921F5 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FD9D8FE547F05565A5D11502 /* World.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		BC9D745EDD26CA5FD4532800 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				5530772785B3E2A3254E06B2 /* es */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		15DBD3999956F2D366911071 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = WorldIcon;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				MARKETING_VERSION = 1.0;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.aglit.aglitica;
+				PRODUCT_NAME = World;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		2A8D050832ED58AB3C1CE9A5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				AGLITICA_GAME_URL = "https://world.aglit.ai/";
+				INFOPLIST_FILE = ../mobile/ios/Aglitica/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		8DCDAC95E19115C5F1A7ABDA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ../desktop/macos/World.entitlements;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = World;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.role-playing-games";
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		AAC4897EB3EEB246C2488ACF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = WorldIcon;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.aglit.aglitica;
+				PRODUCT_NAME = World;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		C3CD0233763DD7D306575D35 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				AGLITICA_GAME_URL = "https://world.aglit.ai/";
+				INFOPLIST_FILE = ../mobile/ios/Aglitica/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D59D460800D8A0164C7D122A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ../desktop/macos/World.entitlements;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = World;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.role-playing-games";
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		5B3943372D32BC11E2747B6A /* Build configuration list for PBXNativeTarget "World-iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C3CD0233763DD7D306575D35 /* Release */,
+				2A8D050832ED58AB3C1CE9A5 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		765469891CF0DF9331B08A07 /* Build configuration list for PBXNativeTarget "World-macOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8DCDAC95E19115C5F1A7ABDA /* Release */,
+				D59D460800D8A0164C7D122A /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		911CABD4AFB9CCB002F62BC0 /* Build configuration list for PBXProject "World" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				15DBD3999956F2D366911071 /* Debug */,
+				AAC4897EB3EEB246C2488ACF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 65C65A9536419869B432CC0B /* Project object */;
+}

@@ -8,8 +8,8 @@ The shell requests no notification, location or microphone permission. It has no
 
 ## Build
 
-- [iOS and iPadOS](IOS-FIRST-RUN.md) use Xcode and XcodeGen.
-- Android uses JDK 17, Gradle 8.9 and Android SDK 36. Run `gradle :app:assembleRelease` from `mobile/android`. The release is unsigned.
-- Both default to the hosted game. For development only, an ignored iOS `Config/Local.xcconfig` or Android `game.properties` may select a different HTTPS origin. Never put credentials in these URLs.
+- [iOS and iPadOS](IOS-FIRST-RUN.md) use Xcode and XcodeGen for development. The release project in `apple/` builds with Xcode alone.
+- Android uses JDK 17, Gradle 8.14.3 and SDK 36. Run `bash tools/ship/android.sh unsigned OUTPUT_DIR` from the repository root with a fresh directory outside the checkout.
+- Development builds may use an ignored iOS `Config/Local.xcconfig` or Android `game.properties` to select a different HTTPS origin. Keep credentials out of these URLs.
 
-The bundle and application ID is `ai.aglit.aglitica`. Signing and store submission are separate from publishing the web game.
+Both apps use `ai.aglit.aglitica`. The [native release pipelines](../native/README.md) sign builds for the hosted game and upload them separately from web publication.

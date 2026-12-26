@@ -1,0 +1,16 @@
+# World native releases
+
+World iOS, World macOS and World Android each have a device pipeline. They share the hosted game at https://world.aglit.ai/ and the application identifier `ai.aglit.aglitica`. The Mac app runs on Apple silicon and Intel Macs.
+
+1. Set the marketing version and each platform's next build number in [version.json](version.json). Check the store first. Increase the number for each new upload. A change to this file queues checks for all three platforms.
+2. Review the source revision and the result of **Verify release inputs**. This stage checks the local tools and operator configuration. On Android it also reads the current internal track.
+3. Approve signing on the selected platform. The runner builds in a new private directory, verifies the signature and records the artifact digest, version and source revision. Android produces a Play bundle and a separate APK.
+4. Approve the matching upload on that runner. The uploader checks the digest again. Apple receives an IPA or a universal Mac installer for TestFlight. Google Play receives the bundle as an internal test draft. Resolve any pending draft in Play Console before attempting a new one.
+
+Review delivery receipts and the store's processing state before retrying an interrupted upload. Keep the previous receipt. After a definitive rejection, correct the cause and sign from a new revision. Tester assignment, store review, rollout and web publication are separate actions.
+
+## Runner setup
+
+The runner reads its owner-only `~/.config/aglit/world-release.json` with one entry per supported platform. Each entry has a `lease` helper path and an `environment` map of tool paths, signer references and store identifiers. Apple entries also supply `appleHelper` and `appleCredential` for the managed credential lookup, plus `profileFile` for iOS. See [Apple packaging](../tools/ship/apple.sh) and [Android packaging](../tools/ship/android.sh) for the environment keys. Keep private keys and passwords in the managed credential store.
+
+Signed artifacts and receipts stay under `~/.aglit-ai/builds/world/releases/<platform>/<revision>/` on the signing device. A fresh attempt directory lets a failed compilation retry without overwriting earlier output.
