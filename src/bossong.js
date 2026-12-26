@@ -1,11 +1,9 @@
 // =============================================================================
-// Aglitica: bossong.js
+// World: bossong.js
 // Music for a world boss whose fight follows her song. First (and so far only) user: the Bell Mother, "Die Glockenmutter".
 // The fight tells the music which phase it is in; the music changes section on the next bar line, so a blow timed to beat 1
 // of a bar always lands on the music's beat 1. Under voices the music drops so the words stay clear.
-// The recorded song (assets/music/bell-mother.m4a, sung in German, see assets/music/bell-mother.md) carries the fight. Until it has
-// loaded, and when it cannot be played, the music made in code plays the same plan.
-//
+// The fight uses only the in-game instruments.
 // Events in:   'music:boss'   { id: 'bellmother', phase }   phase 1, 2, 3 = the three sections, 4 = the ending, 0 = stop now
 //              'boss:voice'   { seconds }                   the boss (or anyone) speaks over the fight: duck for that long
 //              The fight repeats phases 1 to 3 about once a second. When it goes quiet for QUIET seconds the music stops by itself, so
@@ -18,28 +16,18 @@
 import { on, emit, G } from './core.js';
 import { sfxOut } from './audio.js';
 
-/** On this computer only, ?songs=new plays songs still being tried, from tools/_songs/ (never in Git or a release). */
-export const TRYING = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && new URLSearchParams(location.search).get('songs') === 'new';
-export const TRY_DIR = new URL('../tools/_songs/', import.meta.url);
-const DIR = TRYING ? TRY_DIR : new URL('../assets/music/', import.meta.url);
-
-/** The agreed plan, shared with the Temples fight code. Times in the recording are filled in once a take is chosen. */
 export const BELL_MOTHER = {
   id: 'bellmother', bpm: 66, beatsPerBar: 3, key: 'D minor',
   bar: 180 / 66,                                                   // 2.727 s
   sections: { bm_wake: { phase: 1, bars: 16 }, bm_storm: { phase: 2, bars: 16 }, bm_lament: { phase: 3, bars: 24 }, bm_silence: { phase: 4, bars: 3 } },
-  file: 'bell-mother',
-  // [start, end, bars] in the recording, in seconds. Each section is played a little slower, at the same pitch, so its bars are plan bars.
-  // Keep every sung phrase, including the bridges. Combat phases still change on the beat.
-  times: { bm_wake: [0.3, 200.27, 75], bm_silence: [200.27, 207, 3] },
 };
 const SECTION = [null, 'bm_wake', 'bm_storm', 'bm_lament', 'bm_silence'];
 const BOSSES = { bellmother: BELL_MOTHER };
 
-const LEVEL = 0.55, SUNG = 0.85, DUCK = 0.68, LOOKAHEAD = 0.3, QUIET = 4;
+const LEVEL = 0.55, DUCK = 0.68, LOOKAHEAD = 0.3, QUIET = 4;
 const HZ = { D2: 73.42, F2: 87.31, A2: 110, D3: 146.83, F3: 174.61, A3: 220, D4: 293.66, F4: 349.23, A4: 440, D5: 587.33 };
 
-let S = null;                    // { plan, section, next, t0, bar, scheduled, timer, bus, ac, rec, voiceUntil, endAt }
+let S = null;                    // { plan, section, next, t0, bar, scheduled, timer, bus, ac, voiceUntil, endAt }
 
 // --- bells made in code: a strike and a ring of out-of-tune partials, as a cast bell has --------------------------------------
 const PARTIALS = [[0.5, 0.9, 1.0], [1, 0.8, 0.7], [1.19, 0.45, 0.5], [1.5, 0.3, 0.42], [2, 0.5, 0.36], [2.51, 0.2, 0.24], [2.66, 0.16, 0.2], [3.01, 0.12, 0.16], [4.1, 0.07, 0.1]];
@@ -145,58 +133,17 @@ function playBar(ac, out, section, b, t) {
   }
 }
 
-// --- a recorded take, when one exists and its sections are measured --------------------------------------------------------
-async function loadTake(ac, bus, plan) {
-  const r = await fetch(new URL(plan.file + '.m4a', DIR)); if (!r.ok) throw new Error('HTTP ' + r.status);
-  const url = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'audio/mp4' })), els = [new Audio(url), new Audio(url)];
-  try { await Promise.all(els.map((el) => new Promise((ok, no) => { el.addEventListener('canplay', ok, { once: true }); el.addEventListener('error', () => no(new Error('cannot play')), { once: true }); el.load(); }))); } catch (error) { URL.revokeObjectURL(url); throw error; }
-  const gains = els.map((el) => { const g = ac.createGain(); g.gain.value = 0; ac.createMediaElementSource(el).connect(g); g.connect(bus); return g; });
-  // Two players of the same recording: while one sounds, the other waits at the start of the section that comes next. A section
-  // that comes round again, or a new one, then starts at once and the old one fades under it. One player alone had to jump, which
-  // cut the song for a moment every time.
-  return { els, gains, on: 0, begun: false, busy: 0, held: false,
-    get ended() { return els[this.on].ended; },
-    dispose() {
-      this.pause();
-      for (const el of els) { el.removeAttribute('src'); el.load(); }
-      for (const gain of gains) gain.disconnect();
-      URL.revokeObjectURL(url);
-    },
-    pause() { for (const el of els) el.pause(); } };
-}
-const take = section => section === 'bm_silence' ? section : 'bm_wake';
-const CROSS = 0.45;              // seconds one take fades under the next
-const rateOf = (section, span) => (section === 'bm_silence' ? 1 : (span[1] - span[0]) / span[2] / S.plan.bar);
-/** Put the waiting player at the start of a section, so that it starts without a pause. */
-function takeReady(section) {
-  const r = S && S.rec, span = r && S.plan.times && S.plan.times[take(section)]; if (!span || performance.now() < r.busy) return;
-  const el = r.els[r.on ^ 1]; el.pause(); el.preservesPitch = true; el.playbackRate = rateOf(section, span);
-  if (Math.abs(el.currentTime - span[0]) > 0.02) el.currentTime = span[0];
-}
-function takeTo(section) {
-  const r = S.rec, span = S.plan.times && S.plan.times[take(section)]; if (!r || !span) return;
-  const i = r.on ^ 1, el = r.els[i], old = r.els[r.on], now = S.ac.currentTime, me = S;
-  el.preservesPitch = true; el.playbackRate = rateOf(section, span);
-  if (Math.abs(el.currentTime - span[0]) > 0.05) el.currentTime = span[0];
-  if (!r.held) { const p = el.play(); if (p && p.catch) p.catch(() => {}); }
-  r.gains[i].gain.cancelScheduledValues(now); r.gains[i].gain.setTargetAtTime(1, now, r.begun ? CROSS / 3 : 0.02);
-  r.gains[r.on].gain.cancelScheduledValues(now); r.gains[r.on].gain.setTargetAtTime(0, now, CROSS / 3);
-  r.on = i; r.begun = true; r.busy = performance.now() + CROSS * 2000;
-  if (section !== 'bm_silence') setTimeout(() => { if (S === me && r.on === i) { old.pause(); r.busy = 0; takeReady(S.next || S.section); } }, CROSS * 2000 + 50);   // it most likely comes round again
-}
-
 // --- the clock ---------------------------------------------------------------------------------------------------------------
 function level() {
   const st = G.settings || {}, music = st.music == null ? 0.6 : st.music, sfx = Math.max(0.05, st.sfx == null ? 0.85 : st.sfx);
   const talk = G.mode === 'dialogue' || (S && S.ac && S.ac.currentTime < S.voiceUntil);
-  return Math.min(1.6, (S && S.rec ? SUNG : LEVEL) * music / sfx) * (talk ? DUCK : 1) * (G.mode === 'menu' ? 0.5 : 1);   // rides the effects bus, so undo its volume
+  return Math.min(1.6, LEVEL * music / sfx) * (talk ? DUCK : 1) * (G.mode === 'menu' ? 0.5 : 1);   // rides the effects bus, so undo its volume
 }
 function tick() {
   const o = sfxOut(); if (!S) return;
   // The game stands still while the page is hidden, and while a menu or a talk is open in a game of one's own: the fight cannot
   // say that it goes on, and that is no reason to end her song. It waits (hidden) or plays on, softer (level()).
   if (document.hidden || G.mode === 'menu' || G.mode === 'dialogue') S.heard = performance.now();
-  if (S.rec && S.rec.held !== document.hidden) { const r = S.rec; r.held = document.hidden; if (r.held) r.pause(); else if (r.begun) { const p = r.els[r.on].play(); if (p && p.catch) p.catch(() => {}); } }
   if (S.section !== 'bm_silence' && S.next !== 'bm_silence' && performance.now() - S.heard > QUIET * 1000) { stop(false); return; }
   if (!o) return;
   const { ac, out } = o, now = ac.currentTime;
@@ -204,37 +151,28 @@ function tick() {
     S.ac = ac; S.bus = ac.createGain(); S.bus.gain.value = 0; S.bus.connect(out);
     const wet = ac.createGain(); wet.gain.value = 0.32; S.hall = hall(ac); S.bus.connect(S.hall); S.hall.connect(wet); wet.connect(out); S.wet = wet;   // for the music made in code
     S.t0 = now + 0.1; S.bar = 0; S.secBar = 0;
-    if (S.plan.times && S.rec === undefined) { const owner = S; S.rec = null; loadTake(ac, S.bus, S.plan).then((el) => { if (S !== owner || S.ac !== ac) return el.dispose(); S.rec = el; S.fresh = true; S.dry = true; }).catch((e) => console.warn('[music] boss take not available, code-made bells play:', e.message)); }
   }
-  if (S.dry) { S.dry = false; S.wet.gain.setTargetAtTime(0, now, 0.4); const h = S.hall, b = S.bus; setTimeout(() => { try { b.disconnect(h); } catch (err) { /* already gone */ } }, 4000); }   // the recording brings its own hall: the made one fades away
   S.bus.gain.setTargetAtTime(level(), now, 0.15);
   while (S.t0 + S.bar * S.plan.bar < now + LOOKAHEAD) {
     const t = S.t0 + S.bar * S.plan.bar;
-    if (S.next && S.next !== S.section) { S.fresh ||= take(S.section) !== take(S.next); S.section = S.next; S.secBar = 0; }   // change on the bar line
+    if (S.next && S.next !== S.section) { S.section = S.next; S.secBar = 0; }   // change on the bar line
     S.next = null;
-    if (!S.rec) playBar(ac, S.bus, S.section, S.secBar, t);
-    else {                                                           // the take starts, or comes round again, exactly on this bar line
-      const from = take(S.section), span = S.plan.times[from], me = S;
-      if (S.fresh) S.takeBar = 0;
-      if (S.fresh || (span && from !== 'bm_silence' && S.takeBar % span[2] === 0)) setTimeout(() => { if (S === me && S.rec && take(S.section) === from) takeTo(from); }, Math.max(0, (t - now) * 1000));
-      S.takeBar++; S.fresh = false;
-    }
+    playBar(ac, S.bus, S.section, S.secBar, t);
     const bar = S.bar, section = S.section, owner = S;
     setTimeout(() => S === owner && emit('music:bar', { id: owner.plan.id, bar, section, t }), Math.max(0, (t - now) * 1000));
     S.bar++; S.secBar++;
   }
-  if (S.section === 'bm_silence' && ((S.endAt && now > S.endAt) || (S.rec && S.rec.ended))) stop(true);
+  if (S.section === 'bm_silence' && ((S.endAt && now > S.endAt))) stop(true);
 }
 
 function start(plan, phase) {
-  if (!S || S.plan !== plan) { stop(false); S = { plan, section: SECTION[phase], next: null, bus: null, ac: null, rec: plan.times ? undefined : null, voiceUntil: 0, endAt: 0, heard: performance.now(), timer: setInterval(tick, 100) }; tick(); return; }
+  if (!S || S.plan !== plan) { stop(false); S = { plan, section: SECTION[phase], next: null, bus: null, ac: null, voiceUntil: 0, endAt: 0, heard: performance.now(), timer: setInterval(tick, 100) }; tick(); return; }
   S.heard = performance.now();
   if (S.section !== SECTION[phase]) { if (S.next !== SECTION[phase]) { S.next = SECTION[phase]; takeReady(S.next); } }
 }
 function stop(ended) {
   if (!S) return;
   const s = S; S = null; clearInterval(s.timer);
-  if (s.rec) s.rec.dispose();
   if (s.bus) { s.bus.gain.setTargetAtTime(0, s.ac.currentTime, 0.4); setTimeout(() => { s.bus.disconnect(); if (s.hall) { s.hall.disconnect(); s.wet.disconnect(); } }, 5000); }
   if (ended) emit('music:boss:end', { id: s.plan.id });
 }
@@ -250,4 +188,4 @@ on('boss:voice', (p) => { if (S && S.ac) S.voiceUntil = Math.max(S.voiceUntil, S
 /** True while a boss song carries the music: the place and fight songs keep quiet. */
 export const bossSongActive = () => !!S;
 /** Where the boss song is: bar lines are t0 + n * bar in audio-clock seconds. Null when no boss song plays. */
-export const bossClock = () => (S && S.bus ? { id: S.plan.id, t0: S.t0, bar: S.plan.bar, beatsPerBar: 3, section: S.section, recorded: !!S.rec } : null);
+export const bossClock = () => (S && S.bus ? { id: S.plan.id, t0: S.t0, bar: S.plan.bar, beatsPerBar: 3, section: S.section, recorded: false } : null);
