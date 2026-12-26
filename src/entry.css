@@ -12,7 +12,7 @@ dialog.play-confirm {
 .play-confirm .play-copy {padding:12px 22px}
 .play-confirm p {margin:8px 0 14px;font-size:.9rem}
 .play-confirm nav,.play-confirm footer {display:flex;flex-wrap:wrap;gap:10px 18px}
-.play-confirm a {padding:10px 0;color:#175476;text-decoration:underline;font-weight:700}
+.play-confirm a {color:#175476;text-decoration:underline;font-weight:700}
 .play-confirm label {display:flex;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid #dfd8c7;cursor:pointer}
 .play-confirm input {appearance:auto;accent-color:#176859;flex:0 0 22px;width:22px;height:22px;margin:1px 0}
 .play-confirm footer {padding:0 22px 20px;gap:10px}
@@ -29,26 +29,12 @@ dialog.play-confirm {
 .play-confirm footer .btn:not(.gold),.world-channels .btn:not(.gold) {
   background:#24435c!important;color:#fff!important;text-shadow:none
 }
-.play-confirm label:has(input[role=switch]) {align-items:center;justify-content:space-between;flex-direction:row-reverse}
-.play-confirm input[role=switch] {appearance:none;flex-basis:46px;height:26px;border:2px solid #657383;background:#657383;border-radius:18px;cursor:pointer}
-.play-confirm input[role=switch]::before {content:'';display:block;width:20px;height:20px;border-radius:100%;margin:1px;background:white}
-.play-confirm input[role=switch]:checked {background:#176859;border-color:#176859}
-.play-confirm input[role=switch]:checked::before {transform:translateX(20px)}
-@media (forced-colors:active) {
-  .play-confirm input[role=switch] {appearance:auto}
-  .play-confirm input[role=switch]::before {display:none}
-}
-
 .play-confirm header {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 18px}
 .play-confirm header button {background:transparent;color:white;font:inherit;border:0;min-height:44px;cursor:pointer;text-decoration:underline}
-.play-confirm .play-policy {display:flex;align-items:center;gap:12px;border-top:1px solid #dfd8c7}
-.play-confirm .play-policy label {border:0;flex:1}
-.play-confirm .play-policy a {min-height:44px;box-sizing:border-box}
-.play-confirm h3 {margin:8px 0;padding-top:10px;border-top:2px solid #e1c489;font-size:1.05rem}
 .play-confirm .play-copy {padding:6px 20px}
 .play-confirm .play-copy label {padding:9px 0}
 .play-confirm .play-copy p {margin:5px 0 10px;font-size:.86rem}
-.play-confirm footer .btn[hidden] {display:none!important}
+.play-confirm .play-copy label:first-child {border:0}
 .play-confirm footer {padding:4px 18px 16px}
 @media(max-width:490px) {
   dialog.play-confirm {font-size:15px;max-height:94dvh;width:95vw}
