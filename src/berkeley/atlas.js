@@ -3,7 +3,7 @@ import {t, htmlText as msg, number as formatNumber} from '../i18n.js';
 import {artDirectory,browseArt,searchArt,asDestination} from './artLibrary.js';
 import {fold,landmarks,worldwide,authored,songMatches} from './search.js';
 import {coveragePanel} from './coverage.js';
-import {region as localityRegion} from '../analytics/cities.js';
+import {region as localityRegion} from '../locality.js';
 import {detailedAreas} from './detailedAreas.js';
 import {popularAreas,officePlaces,popularSights} from './popularAreas.js';
 import {projection,gladeStart} from './projection.js';

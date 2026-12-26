@@ -10,7 +10,7 @@ import { kitOf, knownType } from '../arms.js';
 import { stowWeapon, rearm } from '../player.js';
 import { PLAYER_STATES, PF } from './protocol.js';
 import { createTrack, playback } from './play.js';
-import { exception } from '../analytics/stability.js';
+import { exception } from '../session.js';
 import { makeFigure, dropFigure } from './figure.js';
 
 const FAR_HIDE = 150, CLOTH = 20, SHADOW = 32, LINES = 16, SNAP = 7;         // metres

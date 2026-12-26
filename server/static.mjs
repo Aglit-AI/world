@@ -42,10 +42,14 @@ export function hintStartup(kept, prefix) {
   const page = kept.get('index.html');
   if (!page) return;
   const pending = new Set(['src/main.js','assets/vendor/three/build/three.module.js']);
-  let links = '';
+  // Don't enqueue hundreds of speculative requests on a cold mobile connection.
+  // The browser will discover the rest via the normal module graph.
+  let links = '', hints = 0;
   for (const name of pending) {
+    if (hints >= 32) break;
     const mod = kept.get(name);
     if (!mod) continue;
+    hints++;
     links += '<link rel="modulepreload" href="' + prefix + '/' + name + '">\n';
     for (const [,ref] of mod.body.toString().matchAll(/(?:^|;)\s*(?:import|export)\b\s*(?:[^;'"]*?\bfrom\s*)?['"]([.][a-zA-Z0-9_./-]+\.js)['"]/gm)) {
       const child = path.posix.join(path.posix.dirname(name),ref);

@@ -99,6 +99,12 @@ function build() {
   T.pad.innerHTML = h;
   T.hud.appendChild(T.pad);
   for (const n of T.pad.querySelectorAll('.tc-b')) { T.btn[n.dataset.tc] = n; bindButton(n); }
+  // The HUD already localizes the subject (plant, animal, artwork or person).
+  T.promptSubject = T.hud.querySelector('.hud-prompt .pr-label');
+  T.subject = document.createElement('span');
+  T.subject.id = 'tc-subject';
+  T.btn.use.append(T.subject);
+  T.btn.use.setAttribute('aria-describedby', T.subject.id);
 
   addPadToggle();
   bindStick();
@@ -129,11 +135,23 @@ function addPadToggle() {
   T.pad.append(more);
 }
 
+function activateUse(button) {
+  if (G.mode !== 'play' || G.uiHold) return;
+  if (button.classList.contains('tc-dismount')) {
+    if (G.sys.mount?.isRiding() && !G.sys.mount.isOpen()) G.sys.mount.dismount();
+  } else if (G.focus?.enabled) inp('setVirtualButton', 'interact', true);
+}
+
 function bindButton(n) {
   const id = n.dataset.tc;
   const vb = VB[id];
   // VoiceOver and keyboard activation can produce a click without a pointer.
   // Pointer taps already queued the press, even if a frame took a long time.
+  if (id === 'use') n.addEventListener('click', e => {
+    if (e.detail !== 0 || n.classList.contains('down')) return;
+    activateUse(n);
+    inp('setVirtualButton', 'interact', false);
+  });
   if (id === 'jump') n.addEventListener('click', e => {
     if (e.detail !== 0 || n.classList.contains('down')) return;
     if (wing.phase) flyStop();
@@ -149,6 +167,7 @@ function bindButton(n) {
     if (held) return; // two fingers on one button share one press
     n.classList.add('down');
     if (e.pointerType !== 'mouse') markTouch();
+    if (id === 'use') { activateUse(n); return; }
     if (id === 'menu') { inp('setVirtualButton', 'pause', true); return; }
     if (id === 'fly') { fly(true); return; }
     // A tap during the wing sequence needs a fresh edge, even at low fps.
@@ -348,12 +367,19 @@ function frame() {
     T.btn.jump.setAttribute('aria-label', jumpLabel);
     T.btn.jump.querySelector('.tc-g').innerHTML = svg(landing ? GLYPH.drop : G.player.grounded ? GLYPH.jump : GLYPH.fly);
   }
-  // Keep the thumb action whenever there is something to use, even if the prompt is obscured.
-  // Do not hide a captured button until pointerup releases its virtual input.
+  // A nearby action gets first priority. Away from it, a rider can hop off.
+  // Keep the pressed button stable until the last finger lifts.
   const use = T.btn.use, lock = T.btn.lock, p = G.player;
-  use.classList.toggle('off', !G.focus && !use.classList.contains('down'));
-  const label = promptLabel(G.focus?.prompt || 'Use');
-  if (use.getAttribute('aria-label') !== label) use.setAttribute('aria-label', label);
+  if (!use.classList.contains('down')) {
+    const focus = G.focus?.enabled ? G.focus : null;
+    const dismount = !!(G.sys.real && !focus && !G.uiHold && G.sys.mount?.isRiding());
+    use.classList.toggle('off', !focus && !dismount);
+    use.classList.toggle('tc-dismount', dismount);
+    const label = dismount ? t('pets.dismount', 'Dismount') : promptLabel(focus?.prompt || 'Use');
+    if (use.getAttribute('aria-label') !== label) use.setAttribute('aria-label', label);
+    const subject = focus && G.sys.real ? T.promptSubject?.textContent || '' : '';
+    if (T.subject.textContent !== subject) T.subject.textContent = subject;
+  }
   lock.classList.toggle('off', !!G.settings.autoTarget && !p.lockOn && !p.targetId && !G.combat.inCombat && !lock.classList.contains('down'));
 }
 

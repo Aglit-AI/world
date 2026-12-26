@@ -1824,8 +1824,8 @@ ACT.quit = () => confirmBox(t('settings.return','Return to the title?'), t('sett
 ACT.opening = () => { resumeGame(); call('opening', 'replay'); };   // your journey is saved and kept as it is
 
 // ---- settings ----
-import * as cityStats from './analytics/cities.js';
-const SETTINGS = [
+import { cityStats } from './session.js';
+const settingsRows = () => [
   ['master', 'Master volume', 'range', 0, 1], ['music', 'Music', 'range', 0, 1], ['sfx', 'Sound effects', 'range', 0, 1],
   ['voices', 'Character voices', 'bool'],
   ...(cityStats.available ? [
@@ -1902,7 +1902,7 @@ function avatarSettings(host) {
 function settingRows() {
   const st = G.settings;
   let h = '';
-  for (const s of SETTINGS) {
+  for (const s of settingsRows()) {
     if (G.sys.real && ['dmgNumbers', 'autoTarget', 'friendlyFire', 'parryWindow'].includes(s[0])) continue;
     const key = s[0], v = key === 'shareVisits' ? cityStats.sharingVisits() : key === 'shareCities' ? cityStats.sharing() : key === 'shareErrors' ? cityStats.sharingErrors() : st[key];
     if (key === 'shareVisits') h += '<p class="fine"><strong>' + msg('settings.analytics','Optional Google Analytics') + '</strong><br>' + msg('settings.privacy','Each option allows analytics session cookies. Visit sharing counts this page now and each time you open it. Google receives your IP address. Ads stay off. City reports skip your starting city and require 10 seconds in a new city.') + '</p>';
@@ -1957,7 +1957,7 @@ SCREENS.settings = {
 };
 ACT.set = (arg) => {
   const i = arg.indexOf('='), key = arg.slice(0, i), raw = arg.slice(i + 1);
-  const def = SETTINGS.find((s) => s[0] === key);
+  const def = settingsRows().find((s) => s[0] === key);
   if (!def) return;
   setSetting(key, def[2] === 'bool' ? raw === '1' : raw);
   renderMenuBody(false);
