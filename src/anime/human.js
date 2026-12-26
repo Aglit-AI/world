@@ -170,14 +170,19 @@ export function humanRig(boneNames,tree,model,small){
 // Only inflate a cut when first worn. Reuse its immutable buffers in the crowd.
 const cache=new Map();
 function piece(name,reduced){
-  const key=name+Number(reduced);
-  if(cache.has(key))return cache.get(key);
   const [count,indices,short,encoded]=blocks[name],stride=name.endsWith('Face')?30:20;
-  const str=atob(encoded),bytes=new Uint8Array(str.length);
-  for(let i=0;i<str.length;i++)bytes[i]=str.charCodeAt(i);
-  const data=gunzipSync(bytes),low=reduced&&short>0;
-  const src=new DataView(data.buffer,data.byteOffset,data.byteLength);
-  let idx=new Uint16Array(data.buffer,data.byteOffset+stride*count+(low?indices*2:0),low?short:indices);
+  const low=!!(reduced&&short>0),key=name+Number(low);
+  if(cache.has(key))return cache.get(key);
+  // The two levels have separate index lists in the same packed block.
+  // Reuse its read-only vertices even when the crowd loads before the player.
+  let src=cache.get(name+Number(!low))?.src;
+  if(!src){
+    const str=atob(encoded),bytes=new Uint8Array(str.length);
+    for(let i=0;i<str.length;i++)bytes[i]=str.charCodeAt(i);
+    const data=gunzipSync(bytes);
+    src=new DataView(data.buffer,data.byteOffset,data.byteLength);
+  }
+  let idx=new Uint16Array(src.buffer,src.byteOffset+stride*count+(low?indices*2:0),low?short:indices);
   const offsets=[];
   if(low){
     const table=new Uint16Array(count);
@@ -193,6 +198,11 @@ function piece(name,reduced){
 const coatIds={cove:'Cove',grove:'Grove',coast:'Coast',bay:'Bay',dawn:'Dawn',fieldday:'FieldDay',studio:'Studio',club:'Bow',blazer:'Tie',field:'Track',varsity:'Track',sailor:'Knit',long:'Tie',puffer:'Hood',robe:'Knit'};
 const maleHair=new Set(['bramble','spikes','wispy','swept','part','sweep','shag','knot','ivy']);
 const rgb=c=>new T.Color(c);
+// Convert each source swatch once, not once per vertex of every new coat.
+const fabricSamples=Object.values(channels).map(([,r,g,b])=>{
+  const c=rgb((r<<16)|(g<<8)|b);
+  return c.setRGB(Math.max(.012,c.r),Math.max(.012,c.g),Math.max(.012,c.b));
+});
 function colourTable(model,look){
   const dye=coloursOf(look),outfit=model.outfit||{};
   const skin=look.skin==='peach'?'#f9d9c3':SKIN[look.skin]||model.skin;
@@ -261,15 +271,17 @@ export function cutHuman(model={},look={},crowd=false){
   const bone=i=>crowd&&i>=25?(i<40?9:13):i;
   const lining=rgb(dye.main||model.outfit?.top||'#252344');
   const white=rgb('#fff3de'),accent=rgb(dye.trim||'#d4a85a'),stocking=rgb(dye.legs||'#282138');
-  const covered=new Uint8Array(count);
+  const covered=new Uint8Array(count),overlay=new T.Color();
   let i=0,j=0;
   for(const {src,idx,offsets,name,stride} of items){
     const face=stride===30,isHair=name===hair,isCoat=name===id+jacket;
     const base=i;
     const scale=isHair?units[maleHair.has(hair)?'M':'F']:unit;
     const extent=scale/17400;
+    const isSkirt=name===id+'Skirt',isPants=name===id+'Pants',isBoot=name===id+'Boot';
+    const liftFringe=isHair&&['sweep','long','shag','wispy','swept','part','bramble','spikes','fringe','bob'].includes(hair);
     for(const o of offsets){
-      const {role,value,kind}=channelsById[src.getUint8(o+13)];
+      const slot=src.getUint8(o+13),{role,value,kind}=channelsById[slot];
       let x=src.getInt16(o,true)*extent,y=src.getInt16(o+2,true)*extent+.014*scale,z=src.getInt16(o+4,true)*extent;
       let colour=value,finish=kind;
       const side=Math.sign(x),r=Math.abs(x);
@@ -301,7 +313,7 @@ export function cutHuman(model={},look={},crowd=false){
         y=head.y+(y-hairOrigin.y)*(1+(y<hairOrigin.y?length*1.8:volume*.23));
         z=head.z+(z-hairOrigin.z)*(1+volume*.38);
         // Lift long front locks clear of the lashes, leaving the crown alone.
-        if(['sweep','long','shag','wispy','swept','part','bramble','spikes','fringe','bob'].includes(hair)&&z>.025){
+        if(liftFringe&&z>.025){
           const front=clamp((z-.025)/.036)*clamp((.116-r)/.043);
           y+=(hair==='swept'?.063:.036)*front*band(y,eyes,.105);
         }
@@ -322,7 +334,7 @@ export function cutHuman(model={},look={},crowd=false){
           if(!skirt&&y>.13&&y<1.16){colour=stocking;finish=-1;}
           if(skirt&&y>.817&&y<1.065){colour=stocking;finish=-1;}
         }
-        const shirt=isCoat&&['Tops-123.2','Tops-134.1'].includes(role);
+        const shirt=isCoat&&(role==='Tops-123.2'||role==='Tops-134.1');
         if(shirt){
           const inset=clamp((1.42-y)/.21);
           if(r>.102&&y>1.18){
@@ -336,9 +348,11 @@ export function cutHuman(model={},look={},crowd=false){
           if(y<1.25){finish=-1;colour=lining;}
           if(y<1.07)y+=.105*clamp((1.07-y)/.14);
         }
-        const fit=1+waist*.72*band(y,1.09,.19)+hip*.65*band(y,.93,.157);
-        x*=fit;z*=fit;
-        if(name===id+'Skirt'){
+        if(waist||hip){
+          const fit=1+waist*.72*band(y,1.09,.19)+hip*.65*band(y,.93,.157);
+          x*=fit;z*=fit;
+        }
+        if(isSkirt){
           const fall=clamp((1.08-y)/.26);
           // Tuck pleats beneath the outer panel, including wide skirts.
           const tuck=(jacket==='Knit'||coat==='robe'?0:1)*clamp((y-.837)/.133);
@@ -359,18 +373,18 @@ export function cutHuman(model={},look={},crowd=false){
         }
         // The source garments are cut for specific waistlines. Continue
         // the waistband under the top so movement can't open a daylight gap.
-        if(name===id+'Pants'&&y>.82){
+        if(isPants&&y>.82){
           const lift=clamp((y-.82)/.17);
           y+=lift*(F?.047:.109);
           x*=1-lift*.098;z*=1-lift*.095;
         }
-        if(name===id+'Pants'&&y<.68){
+        if(isPants&&y<.68){
           if(!tall)y-=.038*clamp((.33-y)/.19);
           const t=clamp((.68-y)/.27);
           const ease=1+t*(tall?-.29:lower==='wide'?.34:0);
           x=side*points[14].x+(x-side*points[14].x)*ease;z*=ease;
         }
-        if(name===id+'Boot'&&look.boot==='snow'){
+        if(isBoot&&look.boot==='snow'){
           x=side*points[14].x+(x-side*points[14].x)*1.18;z*=1.18;
         }
         if(isCoat){
@@ -391,7 +405,7 @@ export function cutHuman(model={},look={},crowd=false){
             z+=full*(z-points[7].z);y+=full*(y-level);
             if(coat==='varsity'&&r>.2){
               const mix=clamp((r-.20)/.067);
-              colour=lining.clone().lerp(r>wrist-.057?accent:white,mix);finish=-1;
+              colour=overlay.copy(lining).lerp(r>wrist-.057?accent:white,mix);finish=-1;
             }
           }
         }
@@ -400,9 +414,8 @@ export function cutHuman(model={},look={},crowd=false){
       // an edge. Rebase colour overrides on the source fabric instead
       // of interpolating between a texture multiplier and a solid RGB.
       if(isCoat&&finish===-1){
-        const [,cr,cg,cb]=channels[src.getUint8(o+13)];
-        const sample=rgb((cr<<16)|(cg<<8)|cb);
-        colour=new T.Color(colour.r/Math.max(.012,sample.r),colour.g/Math.max(.012,sample.g),colour.b/Math.max(.012,sample.b));
+        const sample=fabricSamples[slot];
+        colour=overlay.setRGB(colour.r/sample.r,colour.g/sample.g,colour.b/sample.b);
         finish=0;
       }
       P[3*i]=x;P[3*i+1]=y;P[3*i+2]=z;
@@ -415,14 +428,14 @@ export function cutHuman(model={},look={},crowd=false){
         B[4*i+k]=bone(src.getUint8(o+14+k));weight+=src.getUint8(o+17+k);
       }
       for(let k=0;k<3;k++)W[4*i+k]=src.getUint8(o+17+k)/weight;
-      if((isCoat||name===id+'Skirt')&&y<1.06&&y>.69){
+      if((isCoat||isSkirt)&&y<1.06&&y>.69){
         // The skirt and blazer share a waistband. The upper part still
         // flexes with the spine and the hem still follows the legs.
         const seam=clamp((1.06-y)/.07)*clamp((y-.86)/.112);
         for(let k=0;k<3;k++)W[4*i+k]*=1-seam;
         B[4*i+3]=0;W[4*i+3]=seam;
       }
-      if(skirt&&name===id+'Skirt'&&y<1.013){
+      if(skirt&&isSkirt&&y<1.013){
         // Pleats follow the nearer thigh. Fade to the hips at the waist
         // and across the back rather than pulling the whole skirt forward.
         const hem=clamp((1.013-y)/.178);

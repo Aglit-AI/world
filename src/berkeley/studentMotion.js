@@ -4,7 +4,7 @@ import * as T from 'three';
 import {G} from '../core.js';
 import {reach} from '../anime/hold/arm.js';
 import {DISC_COURT,DISC_PASS} from './campusRoster.js';
-import {poseStudent} from './studentProps.js';
+import {carryUmbrella,poseStudent} from './studentProps.js';
 
 const chest=3,head=5;
 const point=new T.Vector3(),off=new T.Vector3(),axis=new T.Vector3(),lean=new T.Euler();
@@ -160,6 +160,8 @@ const up=new T.Vector3(0,1,0);
 // Mirror the local hero's spring and landing on the root so the detailed
 // villager and its stand-in fall together, even during an outfit swap.
 export function poseBumpedStudent(n,h,pose,facing,dt){
+  // Free both arms to brace the fall. Walking restores the same umbrella.
+  if(h.umbrellaOpen)carryUmbrella(h,false);
   const t=pose.time;
   const turn=T.MathUtils.smoothstep(t,0,.22)*(1-T.MathUtils.smoothstep(t,.6,.94));
   const delta=facing-n.yaw;

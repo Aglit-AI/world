@@ -58,7 +58,14 @@ import {sproulFair} from './sproulFair.js';
 import {NPCS,DIALOGUES} from '../data.js';
 import {dressStudent} from './studentLooks.js';
 import {prepareActivity} from './studentMotion.js';
+import {carryUmbrella} from './studentProps.js';
 import {campusCyclist} from './campusCyclist.js';
+
+function raining(){
+  // Local drizzle and showers share the sky's rain state, even at low density.
+  const weather=G.sys.real?.climate?.weather;
+  return weather==='rain'||weather==='storm';
+}
 
 // The routes follow surveyed walks. Round the turns and cache arc-length
 // samples so a wide corner takes longer to run than a narrow one.
@@ -103,7 +110,7 @@ export function students(ground,origin,slacklines,root,tower,autos){
   }
   const bandClock=clock(),discClock=clock(),bikeClock=clock();
   const games=new Map();
-  for(const role of Object.keys(COURTS))games.set(role,gladeGame(root,ground,role,clock()));
+  for(const role of Object.keys(COURTS))games.set(role,gladeGame(root,ground,role,clock(),raining));
   const disc=new T.Mesh(new T.CylinderGeometry(.18,.19,.04,24),new T.MeshToonMaterial({color:'#ff712b'}));
   disc.name='Memorial Glade flying disc';disc.visible=false;root.add(disc);
   const throwTime=()=>discClock.read()/DISC_PASS;
@@ -198,7 +205,7 @@ export function students(ground,origin,slacklines,root,tower,autos){
     }
     const routine={
       pedestrian:!rider&&!lineRig&&!look.deck&&(role==='walk'||role==='run'||role==='meet')?timeline:null,
-      rally:!!game,
+      get rally(){return !!game&&!pos.walking},
       move(n){
         if(n.down)return;
         if((game||role==='disc'||look.key==='sproul')&&(G.player.pos.x-origin.x-x)**2+(G.player.pos.z-origin.z-z)**2>115**2)return;
@@ -300,23 +307,25 @@ export function students(ground,origin,slacklines,root,tower,autos){
           }
         }
         const welcome=look.host&&(t+delay)%8<1.45;
-        const anim=talking?'talk':timeline.stopped||pos.browsing?'idle':welcome?'talk':role==='run'?'run':speed?'walk':'idle';
+        const pace=pos.walking?pos.speed:speed;
+        const anim=talking?'talk':timeline.stopped||pos.browsing?'idle':welcome?'talk':role==='run'?'run':pace?'walk':'idle';
         if(h.anim!==anim)h.setAnim(anim);
+        if((role==='walk'&&!look.deck)||role==='volleyball')carryUmbrella(h,raining(),k);
         if(role!=='run'&&role!=='walk'&&role!=='meet'){
           prepareActivity(h,role,delay);
           h.activity.elapsed=t;
           h.activity.talking=talking;
-          if(game)h.activity.rally=pos;
+          if(game)h.activity.rally=pos.walking?null:pos;
         }
         // Advance from distance along the route. A character who was
         // culled can re-enter mid-stride even on a slow rendering frame.
-        if(route&&!timeline.stopped&&!pos.browsing){
+        if((route||pos.walking)&&!timeline.stopped&&!pos.browsing){
           h.cycleM=route===band?1.52:(role==='run'?2.7:1.5)*h.k;
-          const travelled=speed*(t-dt)-(route===band?0:delay);
+          const travelled=pace*(t-dt)-(route===band?0:delay);
           h.phase=2*Math.PI*(travelled%h.cycleM)/h.cycleM;
           h.blendT=1;
         }
-        h.update(dt,timeline.stopped||pos.browsing?0:speed/C.SPRINT_SPEED);
+        h.update(dt,timeline.stopped||pos.browsing?0:pace/C.SPRINT_SPEED);
       }
     };
     cast.push({id,name,title,model,x:x+origin.x,z:z+origin.z,yaw,services:[],routine,
