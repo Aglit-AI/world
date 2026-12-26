@@ -44,7 +44,7 @@ function hear(m) { if (playing) turnOver(); if (playing && typeof m.a === 'strin
 
 // ---------------------------------------------------------------- stroking, feeding
 const food = (i) => FOODS[i].find((f) => ITEMS[f] && itemCount(f) > 0) || null;
-const post = { id: 'strays', kind: 'strays', x: 0, y: -999, z: 0, radius: 0.35, prompt: 'Befriend', label: '', enabled: false, auto: false, obj: null, ref: null, _m: null, use() {
+const post = { id: 'strays', kind: 'strays', x: 0, y: -999, z: 0, radius: 0.35, prompt: 'Record', label: '', enabled: false, auto: false, obj: null, ref: null, _m: null, use() {
   const a=post.ref;if(!a)return false;
   const book=G.sys.wildlife?.journal;
   if(!book)return false;
@@ -55,7 +55,7 @@ const post = { id: 'strays', kind: 'strays', x: 0, y: -999, z: 0, radius: 0.35, 
 function aim() {
   if (!G.interactables.includes(post)) G.interactables.push(post); let best = null, bd = 2.7;
   if (G.mode === 'play' && !G.combat.inCombat && !G.uiHold) for (const a of pets) { if (!a.shown || a.P.v > 2.6 || a.P.act === 'air' || Math.abs(a.P.y - G.player.pos.y) > 1.7) continue; const d = far(a.P.x, a.P.z); if (d < bd) { bd = d; best = a; } }
-  post.ref = best; post.enabled = !!best; if (!best) return; post.x = best.P.x; post.z = best.P.z; post.y = G.player.pos.y; post.prompt='Befriend'; post.label=NAMES[best.i];
+  post.ref = best; post.enabled = !!best; if (!best) return; post.x = best.P.x; post.z = best.P.z; post.y = G.player.pos.y; post.prompt=G.sys.wildlife?.journal.seen('stray_'+best.i)?'Visit':'Record'; post.label=NAMES[best.i];
 }
 
 // ---------------------------------------------------------------- a blow goes their way: they are quicker

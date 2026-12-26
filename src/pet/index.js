@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: pet/index.js
+// World: pet/index.js
 // Everybody's own slime. It is there from the first minute, in old saves too, and is kept with the journey in G.world.pet (see look.js).
 //   getLook() / setLook(look)     the look of the player's slime; setLook cleans it, shows it and saves it
 //   openStyler({ onDone })        the page on which it is changed (styler.js); true when it opened
@@ -44,7 +44,7 @@ export function stroke() {
   pet.mood('happy',2.6); pet.jump(2.6); pet.wobble(.8); pet.burst(6);
   sound('chime',.35); return true;
 }
-const liftWord=()=>G.sys.wildlife?.journal.seen('pet_slime')?'Visit':'Befriend';
+const liftWord=()=>G.sys.wildlife?.journal.seen('pet_slime')?'Visit':'Record';
 function use() {
   const journal=G.sys.wildlife?.journal;
   if(!journal)return false;
@@ -63,7 +63,7 @@ function offered() {
 
 function start() {
   playing = true; const l = G.world.pet ? getLook() : randomLook(); G.world.pet = l; pet.setLook(l); pet.s.born = false; still = 1; offer = 0; fightT = 0;
-  post = { id: 'pet', kind: 'pet', x: 0, y: 0, z: 0, radius: 0.1, prompt: 'Befriend', label: l.name, enabled: false, auto: false, obj: null, ref: null, _m: null, use }; G.interactables.push(post);
+  post = { id: 'pet', kind: 'pet', x: 0, y: 0, z: 0, radius: 0.1, prompt: 'Record', label: l.name, enabled: false, auto: false, obj: null, ref: null, _m: null, use }; G.interactables.push(post);
 }
 const near = (p, r) => !p || !Number.isFinite(p.x) || Math.hypot(p.x - pet.s.x, p.z - pet.s.z) < r;
 const seen = () => playing && !!pet && pet.fig.root.visible;

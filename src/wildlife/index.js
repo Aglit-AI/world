@@ -1,4 +1,4 @@
-// Wildlife team (TEAMS.md): Aglitica's peaceful native hybrids. Every kind is our own design (kinds.js).
+// Wildlife team (TEAMS.md): World's peaceful native hybrids. Every kind is our own design (kinds.js).
 //
 // Where an animal is comes from a shared seed and the wall clock, not from messages: every player computes the same
 // herd spots and, for the same second, the same walk. Reactions (running off, coming closer) sit on top as an offset that
@@ -443,7 +443,7 @@ const RES = { x: 0, z: 0, hit: false };
 // ------------------------------------------------------------------ feed and pet: one roaming post that follows the nearest animal
 let post = null;
 function addPost() {
-  if (!post) post = { id: 'wildlife', kind: 'wildlife', x: 0, y: -999, z: 0, radius: 0.7, prompt: 'Befriend', label: '', enabled: false, auto: false, obj: null, ref: null, use: usePost };
+  if (!post) post = { id: 'wildlife', kind: 'wildlife', x: 0, y: -999, z: 0, radius: 0.7, prompt: 'Record', label: '', enabled: false, auto: false, obj: null, ref: null, use: usePost };
   if (G.interactables && G.interactables.indexOf(post) < 0) G.interactables.push(post);
 }
 function removePost() {
@@ -460,7 +460,7 @@ function aimPost(a, t) {
   post.x = a.x; post.z = a.z; post.y = a.y;
   post.radius = 0.5 + 0.4 * a.k.size;
   if (a === pets.mineNow()) { post.prompt = 'Visit'; post.label = petName(); return; }
-  post.prompt = 'Befriend';
+  post.prompt = journal.seen(a.k.id) ? 'Pet' : 'Record';
   post.label = a.name;
 }
 const petName = () => { const q = pets.list()[pets.outNow()]; return q ? q.n : ''; };
