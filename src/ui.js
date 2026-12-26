@@ -1400,6 +1400,8 @@ function updateDialogue(dt) {
   }
 }
 
+import { confirmEntry, confirmed } from './entry.js';
+import { channelSettings } from './net/channels.js';
 // ---- title ----
 const title = { tip: null, tipT: 0, tipI: 0, btns: null };
 function buildTitle() {
@@ -1413,7 +1415,7 @@ function buildTitle() {
     '<div class="title-ver">v' + esc(GAME.version) + ' · ' + msg('title.devices','keyboard & mouse, gamepad or touch') + '</div>';
   title.btns = L.querySelector('.title-btns');
   title.tip = L.querySelector('.title-tip span');
-  title.btns.addEventListener('click', (e) => {
+  title.btns.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-act]');
     if (!b || G.mode !== 'title') return;
     click();
@@ -1426,7 +1428,7 @@ function buildTitle() {
       login.check().then(refreshTitle);
       return;
     }
-    if (act !== 'signin') return;
+    if (act !== 'signin' || !await confirmEntry() || G.mode !== 'title') return;
     login.signIn(b.dataset.provider).then((r) => {
       if (G.mode !== 'title' || r === 'leaving') return;
       if (r === 'in') enterWorld();
@@ -1436,7 +1438,7 @@ function buildTitle() {
 }
 /** Open this player's journey: the saved one if there is one, otherwise a fresh start. */
 async function enterWorld() {
-  if (title.saving) return;
+  if (title.saving || !await confirmEntry() || G.mode !== 'title') return;
   const start = openingSpot();
   title.saving = true;
   call('audio', 'unlock');
@@ -1925,6 +1927,7 @@ SCREENS.settings = {
     const list = el('div', 'settings scroll', '<div class="set-options">' + settingRows() + '</div>');
     host.append(list);
     if (!menu.overlay) {
+      if (G.sys.net) list.prepend(channelSettings(G.sys.net, !!G.sys.real));
       const links = el('div', 'set-player pause-actions',
         '<button class="btn" data-act="goto" data-arg="character">' + menuIcon('Character') + msg('menu.character','Character') + '</button>' +
         (G.sys.real ? '' : [...extraPanels].map(([id,label]) =>
@@ -1987,6 +1990,7 @@ ACT.wearTitle = id => {
 ACT.journey = () => openMenu('journey');
 SCREENS.journey = { render: () => '<div class="scroll">' + login.savePanel(esc) + '</div>' };
 ACT.saveAccount = async (_, button) => {
+  if (!await confirmEntry() || !button.isConnected) return;
   G.sys.real?.remember();
   if (!core.saveToStorage()) { toast('Could not save in this browser. Free some space before signing in.', 'warn'); return; }
   button.disabled = true;
@@ -2275,7 +2279,7 @@ export function prepareOpeningWorld() {
   return prepareDistrict(worldResume ? [worldResume.lat,worldResume.lon] : openingSpot());
 }
 export function canRecover() {
-  return !title.saving && !G.sys.enteringWorld && G.mode === 'title' && !menu.overlay;
+  return confirmed() && !title.saving && !G.sys.enteringWorld && G.mode === 'title' && !menu.overlay;
 }
 export async function recoverWorld(commit) {
   if (!canRecover()) return;

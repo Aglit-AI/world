@@ -126,6 +126,8 @@ export async function start(root, attach) {
   const receiveDiagnostic=diagnostics(origin,root);
   const receiveSurvey=surveys({data:process.env.AGLIT_DATA_DIR,origin,ipOf:visitor});
   const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, connectionsCheckingInterval: ROOM.checkMs, keepAliveTimeout: 5000 }, (req, res) => {
+    if (req.method==='GET' && (req.url==='/channels/earth'||req.url==='/channels/dream'))
+      return hub.channelCounts(res,req.url==='/channels/earth');
     if (req.url === '/diagnostics') return receiveDiagnostic(req,res);
     if (req.url === '/survey') return receiveSurvey(req,res);
     const at = String(req.url).split('?', 1)[0], get = req.method === 'GET';

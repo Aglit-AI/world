@@ -93,6 +93,8 @@ export async function serve({ port = 8781, lan = false, root = GAME, memory = fa
   // no sign-in here: the page may open the save kept in this browser, on whichever device it runs (src/account.js)
   const receiveSurvey=surveys({data:data||path.join(root,'tools','_local'),hosts:()=>names()});
   const answer = (req, res) => {
+    if (req.method==='GET' && (req.url==='/channels/earth'||req.url==='/channels/dream'))
+      return coop.hub.channelCounts(res,req.url==='/channels/earth');
     if (req.url.startsWith('/weather?')) return weather(req,res);
     if(req.method==='GET'&&req.url==='/buses'&&req.headers['sec-fetch-site']==='same-origin'){
       return Promise.resolve(busFeed()).then(body=>{
