@@ -9,94 +9,66 @@ const spanish=new Intl.Locale(locale).language==='es';
 // Latitude, longitude, tolerance in metres, exact aliases, English, Spanish, source or artwork ID.
 const sites=[
   [37.87206,-122.25783,100,'The Campanile (Sather Tower)|Campanile|Sather Tower|The Campanile',
-    'UC Berkeley’s clock tower houses 61 bells. Its white marble spire rises above the granite shaft east of Doe Library.',
-    'Al este de la biblioteca Doe, la torre de Berkeley alberga 61 campanas bajo una aguja de mármol blanco.',
+    'UC Berkeley’s clock tower houses 61 bells beneath a white marble spire.',
+    'La torre del reloj de UC Berkeley alberga 61 campanas bajo una aguja de mármol.',
     'berkeley-campanile'],
   [37.87567,-122.25872,100,'Soda Hall',
-    'On the north edge of UC Berkeley, this computer science building has small alcoves designed for conversation between labs.',
-    'En el extremo norte del campus de Berkeley, este edificio de informática tiene rincones pensados para conversar entre prácticas.',
+    'The alcoves give students and faculty a place to talk between labs.',
+    'Los rincones del edificio invitan a alumnos y docentes a charlar entre prácticas.',
     'https://dac.berkeley.edu/node/2013'],
   [37.873015,-122.259835,135,'UC Berkeley · Memorial Glade|Memorial Glade',
-    'This lawn north of Doe Library honors members of the Berkeley community who served in World War II.',
-    'Al norte de la biblioteca Doe, este prado honra a los miembros de la comunidad de Berkeley que sirvieron en la Segunda Guerra Mundial.',
+    'This lawn honors Berkeley community members who served in World War II.',
+    'Este prado honra a veteranos de Berkeley de la Segunda Guerra Mundial.',
     'https://www.berkeley.edu/map/memorial-glade/'],
   [37.87485,-122.25954,80,'North Gate Hall',
-    'Berkeley’s journalism school occupies this building on Hearst Avenue, across from the Northside neighborhood.',
-    'La escuela de periodismo de Berkeley ocupa este edificio de la avenida Hearst, frente al barrio de Northside.',
+    'Berkeley’s journalism school occupies this building on Hearst Avenue.',
+    'Este edificio de Hearst Avenue alberga la escuela de periodismo de Berkeley.',
     'https://journalism.berkeley.edu/about/'],
+  [37.42169,-122.081055,90,'Googleplex · Gradient Canopy|Google Visitor Experience|Gradient Canopy',
+    'The Google Visitor Experience is part of the Mountain View campus.',
+    'El Google Visitor Experience forma parte del campus de Mountain View.',
+    'https://visit.withgoogle.com/'],
   [37.769799,-122.388983,90,'OpenAI · San Francisco|OpenAI|Open AI',
-    'OpenAI develops ChatGPT. This office on Third Street is in Mission Bay, near the public art of Pierpoint Lane.',
-    'OpenAI desarrolla ChatGPT. Esta oficina de Third Street está en Mission Bay, cerca de las obras de arte de Pierpoint Lane.',
+    'The Third Street office is near the public art of Pierpoint Lane in Mission Bay.',
+    'La oficina de Third Street está cerca del arte público de Pierpoint Lane.',
     'https://openai.com/chatgpt/overview/'],
   [37.78857,-122.39625,95,'Anthropic · San Francisco|Anthropic',
-    'Anthropic develops Claude. This Howard Street office is at Foundry Square in San Francisco’s South of Market district.',
-    'Anthropic desarrolla Claude. Esta oficina de Howard Street está en Foundry Square, en el distrito South of Market de San Francisco.',
+    'The Howard Street office is in Foundry Square, in South of Market.',
+    'La oficina de Howard Street está en Foundry Square, en el barrio de South of Market.',
     'https://www.anthropic.com/company'],
   [40.68925,-74.04454,130,'Statue of Liberty',
-    'On Liberty Island in New York Harbor, the statue’s thin copper skin turned green through exposure to the air.',
-    'En la isla de la Libertad, en el puerto de Nueva York, el aire volvió verde la fina capa de cobre de la estatua.',
+    'Exposure to air turned the statue’s thin copper skin green over time.',
+    'El contacto con el aire tiñó de verde la fina capa de cobre de la estatua.',
     'ny-liberty'],
   [40.44054,116.56012,350,'Great Wall of China · Mutianyu|The Great Wall at Mutianyu',
-    'At Mutianyu in Beijing’s Huairou district, guards could watch both slopes through openings on either side of the wall.',
-    'En Mutianyu, en el distrito de Huairou de Pekín, las aberturas a ambos lados de la muralla permitían vigilar las dos laderas.',
+    'Openings on both sides of the wall let guards watch both slopes.',
+    'Las aberturas a ambos lados de la muralla permitían vigilar las dos laderas.',
     'beijing-mutianyu-14'],
   [29.97924,31.1342,250,'Great Pyramid of Khufu|Great Pyramid of Giza',
-    'Builders brought limestone by boat from Tura to face Khufu’s pyramid on the Giza plateau.',
-    'Los constructores transportaron piedra caliza en barco desde Tura para revestir la pirámide de Keops en la meseta de Guiza.',
+    'Builders shipped limestone from Tura by boat to face the pyramid.',
+    'Los constructores trajeron caliza de Tura en barco para revestir la pirámide.',
     'giza-khufu'],
   [-33.857,151.215,180,'Sydney Opera House',
-    'Jørn Utzon’s sail-like roofs shelter performance halls on Bennelong Point in Sydney Harbour.',
-    'Los tejados de Jørn Utzon, semejantes a velas, cubren las salas de espectáculos de Bennelong Point, en el puerto de Sídney.',
+    'Jørn Utzon’s sail-like roofs shelter concert halls on Bennelong Point.',
+    'Los tejados en forma de vela de Jørn Utzon cubren las salas de Bennelong Point.',
     'https://www.sydneyoperahouse.com/our-story'],
   [37.759,-122.415,1580,'Mission District|Mission|The Mission|La Misión',
-    'In San Francisco’s Mission District, Balmy Alley’s walls tell stories of Latino life through murals.',
-    'En el barrio de La Misión de San Francisco, los murales de Balmy Alley cuentan historias de la comunidad latina.',
+    'Balmy Alley’s murals tell stories of Latino life in San Francisco.',
+    'Los murales de Balmy Alley cuentan historias de la comunidad latina de San Francisco.',
     'https://www.sftravel.com/neighborhoods/mission-district',true],
   [37.758,-122.388,1100,'Dogpatch|Dog Patch',
-    'In Dogpatch on San Francisco’s industrial waterfront, former warehouses now house the galleries of Minnesota Street Project.',
-    'En la costa industrial de San Francisco, antiguos almacenes de Dogpatch albergan las galerías de Minnesota Street Project.',
+    'Former warehouses now house the galleries of Minnesota Street Project.',
+    'Antiguos almacenes albergan las galerías de Minnesota Street Project.',
     'https://minnesotastreetproject.com/about',true]
 ];
 
-const kinds={
-  "building": "Building",
-  "poi": "Point of interest",
-  "shop": "Shop",
-  "street": "Street",
-  "entrance": "Entrance",
-  "library": "Library",
-  "hospital": "Hospital",
-  "museum": "Museum",
-  "station": "Station",
-  "university": "University",
-  "park": "Park",
-  "cafe": "Café",
-  "restaurant": "Restaurant",
-  "school": "School",
-  "hotel": "Hotel",
-  "stadium": "Stadium",
-  "artwork": "Public art",
-  "bakery": "Bakery",
-  "pharmacy": "Pharmacy",
-  "bank": "Bank",
-  "theatre": "Theater",
-  "college": "College",
-  "airport": "Airport",
-  "place": "Locality",
-  "neighbourhood": "Neighborhood",
-  "garden": "Garden",
-  "monument": "Monument",
-  "attraction": "Attraction",
-  "church": "Church",
-  "bus_stop": "Bus stop",
-  "activity": "Activity",
-  "office": "Office"
-};
-function kind(item){
-  for(const k of [item.poiClass,item.place?.osm_value,item.type]){
-    if(Object.hasOwn(kinds,k))return t('map.kind.'+k,kinds[k]);
-  }
-  return item.category?t('map.category.'+item.category,item.category):'';
+// Keep complete sentences, never a clipped name or a fragment of a longer fact.
+const sentences=Intl.Segmenter&&new Intl.Segmenter(locale,{granularity:'sentence'});
+export function shortFact(text,title){
+  const source=text.trim();
+  if(!source)return '';
+  const first=sentences?sentences.segment(source).containing(0).segment.trim():source.split(/(?<=[.!?])\s/)[0];
+  return first.length<=85&&/[.!?]$/.test(first)&&fold(first)!==fold(title||'')?first:'';
 }
 
 export function waypoint(item,isDistrict){
@@ -117,19 +89,22 @@ export function waypoint(item,isDistrict){
     const work=outdoorArt[item.artId];
     const fact=t('art.'+item.artId+'.fact',item.artFact||work?.fact||'');
     const place=t('art.'+item.artId+'.place',item.artPlace||work?.place||'');
-    return [fact||kind(item),place].filter(Boolean).join(' · ');
+    const title=t('art.'+item.artId+'.name',item.name);
+    const sentence=shortFact(fact,title);
+    if(sentence)return sentence;
+    if(place&&fold(place)!==fold(title||'')){
+      const location=t('map.artLocation','Find this artwork at {place}.',{place});
+      if(location.length<=85&&shortFact(location,title)===location)return location;
+    }
+    return t('map.artPin','This pin marks the viewing point for a work of public art.');
   }
-  if(item.songPlace)return t('map.songPlace','Music location · {place}',{place:item.songPlace});
+  if(item.songPlace)return t('map.songPlace','This location is featured in a song.');
   const intro=introductions.get(name==='Doe Library'?'Doe Memorial Library':name);
   if(intro&&Math.hypot(lat-37.872,(lon+122.26)*.79)<.009){
-    return t('map.campus.'+intro.title,intro.text);
+    const text=intro.title==='Sather Gate'?'A wooden footbridge once crossed Strawberry Creek here.':intro.text;
+    return shortFact(t('map.campus.'+intro.title,text),name)||t('map.byCampus','This landmark is near UC Berkeley.');
   }
-  const title=item.title&&fold(item.title)!==label&&!item.place?item.title:'';
-  // Older campus labels have no class. Only use explicit nouns in their names.
-  const noun=label.match(/\b(library|museum|park|stadium|school|cafe|theatre|garden|church|hotel|bakery|pharmacy|restaurant|station|hall)$/)?.[1];
-  const k=noun==='hall'?'building':noun;
-  const category=kind(item)||(k?t('map.kind.'+k,kinds[k]):'');
-  const campus=!item.place&&Math.hypot(lat-37.872,(lon+122.26)*.79)<.006;
-  const area=campus?t('map.byCampus','Near UC Berkeley'):item.mall?.city;
-  return [category,title,area].filter(Boolean).join(' · ');
+  if(!item.place&&Math.hypot(lat-37.872,(lon+122.26)*.79)<.006)
+    return t('map.byCampus','This landmark is near UC Berkeley.');
+  return item.mall?.city?t('map.location','Located in {place}.',{place:item.mall.city}):'';
 }

@@ -231,7 +231,6 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     guideReady.then(module=>module?.describe(item,signal,text=>{
       if(signal.aborted||!view.isConnected||selected!==item||trip.hidden)return;
       summary.textContent=text;
-      summary.scrollTop=0;
       summary.hidden=false;
     })).catch(()=>{}).finally(()=>clearTimeout(timer));
   }
@@ -273,17 +272,13 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       const d=metres(item.loc,p.loc);
       if(d>=10&&d<range){range=d;closest=p.name}
     }
-    const nearby=closest?t('map.distance','{distance} m from {name}',{distance:Math.round(range),name:closest}):'';
-    caption.textContent=nearby||item.region?.[0]||item.loc.map(v=>v.toFixed(4)).join(', ');
-    summary.textContent=nearby||caption.textContent;
+    const nearby=closest?t('map.distance','This spot is {distance} m from {name}.',{distance:Math.round(range),name:closest}):'';
+    const region=item.region?.[0];
+    const place=region&&region!==item.name&&region.length<=60?region:item.loc.map(v=>v.toFixed(4)).join(', ');
+    summary.textContent=nearby&&nearby.length<=85?nearby:t('map.location','Located in {place}.',{place});
     summary.hidden=false;
-    caption.title='';
-    if(item.pinOnly){
-      caption.textContent=t('map.pinOnly','Map pin only · no verified walking entrance');
-      picture.hidden=true;
-      return;
-    }
-    caption.title=caption.textContent;
+    caption.textContent=item.pinOnly?t('map.pinOnly','Map pin only · no verified walking entrance'):'';
+    if(item.pinOnly)return;
     const ctx=picture.getContext('2d');
     if(!ctx)return;
     const shot=!item.mall&&snapshots.find(p=>metres(item.loc,p.loc)<18);
@@ -292,7 +287,6 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       ctx.drawImage(shot.image,0,0);
       picture.setAttribute('aria-label',t('map.snapshot','View from a previous visit'));
       picture.hidden=false;
-      if(!nearby)caption.title=caption.textContent=t('map.previousVisit','Previous visit');
       return;
     }
 

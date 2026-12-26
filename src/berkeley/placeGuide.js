@@ -80,33 +80,28 @@ export function parseRows(data,city,lang){
   return rows;
 }
 
-export function geography(p){
+export function geography(p,title=''){
   const city=p.city||p.town||p.village||(cityType.test(p.osm_value)?p.name:'');
   const district=cityType.test(p.osm_value)?'':(districtType.test(p.osm_value)&&p.name)||p.neighbourhood||p.locality||p.district;
   const country=/^[A-Z]{2}$/.test(p.countrycode)?countries.of(p.countrycode):p.country;
   const parts=[district,city,p.state||p.province||p.county,country].filter(Boolean);
-  const location=parts.filter((v,i)=>parts.findIndex(n=>key(n)===key(v))===i).join(', ');
-  return {city,district,summary:location?t('map.location','Located in {place}.',{place:location}):''};
+  const unique=parts.filter((v,i)=>parts.findIndex(n=>key(n)===key(v))===i);
+  const names=unique.filter(n=>key(n)!==key(title)&&n.length<=60).slice(0,2);
+  const place=names.join(', ').length<=65?names.join(', '):names[0];
+  return {city,district,summary:place?t('map.location','Located in {place}.',{place}):''};
 }
 
 export async function describe(item,signal,show){
   let p=item.place;
   if(signal.aborted)return;
-  const {waypoint}=await import('./waypoint.js');
+  const {waypoint,shortFact}=await import('./waypoint.js');
   if(signal.aborted)return;
   const isDistrict=districtType.test(p?.osm_value||item.poiClass);
   const fact=waypoint(item,isDistrict);
-  const present=area=>show([fact,area].filter(Boolean).join(' '));
-  if(fact){
-    show(fact);
-    if(isDistrict)return;
-  }
+  if(fact)return show(fact);
   if(!p||!geography(p).summary){
     // A mapped route never depends on a reverse lookup. A dropped point
     // can borrow its surroundings, never the reverse result's identity.
-    if(fact)return;
-    const place=item.region?.length?item.region.join(', '):item.loc.map(v=>v.toFixed(4)).join(', ');
-    show(t('map.location','Located in {place}.',{place}));
     const [lat,lon]=item.loc;
     // Use the same rounded geographic lookup as arrivals. Never send saved labels.
     const url='https://photon.komoot.io/reverse?lat='+lat.toFixed(3)+'&lon='+lon.toFixed(3)+'&lang=en&limit=1';
@@ -115,8 +110,8 @@ export async function describe(item,signal,show){
     p=(await response.json()).features?.[0]?.properties;
   }
   if(!p||signal.aborted)return;
-  const {city,district,summary}=geography(p);
-  if(summary)present(summary);
+  const {city,district,summary}=geography(p,item.name);
+  if(summary)show(summary);
   const entry=cities.find(c=>matches([c.city,...c.aliases],city)&&guarded(c,item.loc));
   if(!entry?.language)return;
   const [id]=musicCities.get(entry.city.toLowerCase());
@@ -131,10 +126,8 @@ export async function describe(item,signal,show){
   }
   const area=entry.areas.find(names=>matches(names,district));
   const detail=area&&rows.get(key(area[0]));
-  const cityRow=rows.get('*');
-  const lines=[];
-  if(detail)lines.push((language===entry.language&&detail.local||area[0])+' · '+detail.description);
-  else if(district&&summary)lines.push(summary);
-  if(cityRow&&!detail)lines.push(cityRow.description);
-  if(lines.length&&!signal.aborted)present(lines.join(' '));
+  const districtFact=detail&&shortFact(detail.description,item.name);
+  const cityFact=shortFact(rows.get('*')?.description||'',item.name);
+  const best=districtFact||cityFact;
+  if(best&&!signal.aborted)show(best);
 }
