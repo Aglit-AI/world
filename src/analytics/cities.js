@@ -88,7 +88,7 @@ if(available)window.addEventListener('message',e=>{
   }
 });
 function send(){
-  if(!(waiting.size&&allowed(key))&&!(faults.length&&sharingErrors()))return;
+  if(!needsPage()&&!(waiting.size&&allowed(key))&&!(faults.length&&sharingErrors()))return;
   if(!frame){
     const target=frame=document.createElement('iframe');
     frame.hidden=true;frame.title='Optional game analytics';
