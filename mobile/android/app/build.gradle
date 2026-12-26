@@ -5,7 +5,7 @@ plugins {
 // Optional local override. Only an HTTPS origin can be packaged into the app.
 def gameProps = new Properties()
 def gameFile = rootProject.file("game.properties")
-if (gameFile.exists()) gameFile.withInputStream { gameProps.load(it) }
+if (!providers.gradleProperty("worldOutput").isPresent() && gameFile.exists()) gameFile.withInputStream { gameProps.load(it) }
 def gameUrl = gameProps.getProperty("gameUrl", "").trim() ?: "https://world.aglit.ai/"
 def address
 try { address = new URI(gameUrl) } catch (URISyntaxException ignored) {}
@@ -24,8 +24,8 @@ android {
         applicationId "ai.aglit.aglitica"
         minSdk 26
         targetSdk 36
-        versionCode 1
-        versionName "0.1"
+        versionCode providers.gradleProperty("worldBuild").getOrElse("1").toInteger()
+        versionName providers.gradleProperty("worldVersion").getOrElse("1.0")
         buildConfigField "String", "GAME_URL", "\"" + gameUrl.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
     }
 
@@ -36,7 +36,7 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
-            // No signing config here: release signing is decided later and kept out of Git.
+            // tools/ship/android.sh signs the outputs outside Gradle.
         }
     }
 
