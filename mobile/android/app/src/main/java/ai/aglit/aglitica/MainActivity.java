@@ -86,7 +86,7 @@ public final class MainActivity extends Activity {
         web.setWebViewClient(new GameClient());
     }
 
-    // ---- full screen, landscape, cut-outs -------------------------------------------------------
+    // ---- full screen, rotation, cut-outs -------------------------------------------------------
 
     @SuppressWarnings("deprecation")   // setDecorFitsSystemWindows: still needed on Android 11 to 14
     private void goFullScreen() {
