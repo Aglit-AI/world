@@ -2,15 +2,10 @@ import { t } from './i18n.js';
 import { brandHeader } from './worldMenu.js';
 
 const acceptedKey='world.playTerms.20261226.2';
-const decisionKey='world.analyticsChoice.v1';
 let accepted=false, pending=false;
 export function confirmed(){
   try{return accepted||sessionStorage.getItem(acceptedKey)==='yes'}catch{return accepted}
 }
-function remember(value){
-  try{localStorage.setItem(decisionKey,value)}catch{}
-}
-
 // Use a native modal to keep the title, keyboard shortcuts and game behind it inert.
 function promptPlayer(stats){
   return new Promise(resolve=>{
@@ -30,11 +25,6 @@ function promptPlayer(stats){
       const input=add(label,'input','');input.type='checkbox';
       add(label,'span',text);return input;
     }
-    function action(text,submit){
-      const button=add(footer,'button',text);
-      button.type=submit?'submit':'button';button.className='btn'+(submit?' gold':'');
-      return button;
-    }
     function finish(ok){
       dialog.close();dialog.remove();resolve(ok);
     }
@@ -43,50 +33,40 @@ function promptPlayer(stats){
     heading.textContent=t('entry.before','Before you play');
     const back=add(dialog.querySelector('header'),'button',t('entry.back','Go back'));
     back.type='button';back.onclick=()=>finish(false);
-    check(t('entry.age','I’m at least 13 and meet the minimum age where I live (16 where required). If I’m a minor, I have permission from a parent or guardian.')).required=true;
-    for(const [page,label] of [['terms',t('entry.terms','Terms of Service')],['privacy',t('entry.policy','Privacy Policy')]]){
-      const row=add(body,'div','');
-      row.className='play-policy';
-      const input=add(row,'input','');
-      input.type='checkbox';input.checked=true;input.required=true;
-      input.id='agree-'+page;
-      add(row,'label',t('entry.accept','I agree to the {policy}',{policy:label})).htmlFor=input.id;
-      const link=add(row,'a',t('entry.read','Read'));
-      link.setAttribute('aria-label',t('entry.readPolicy','Read {policy}',{policy:label}));
+    const terms=check('');
+    terms.required=true;
+    const copy=terms.nextElementSibling;
+    function policy(page,title){
+      const link=add(copy,'a',title);
       link.href='/src/legal/'+page+'.html';link.target='_blank';link.rel='noopener';
     }
-    add(body,'h3',t('entry.sharing','Google Analytics · optional'));
-    const visits=check(t('entry.visits','Share site visits'));
-    const cities=check(t('entry.cities','Share in-game cities'));
-    const preview=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+    copy.append(t('entry.acceptTerms','I agree to the')+' ');
+    policy('terms',t('entry.terms','Terms of Service'));
+    copy.append(' '+t('entry.notice','and acknowledge the')+' ');
+    policy('privacy',t('entry.policy','Privacy Policy'));
+
     const available=stats?.available&&window.top===window;
-    let fresh=false;
-    try{fresh=!localStorage.getItem(decisionKey)&&!stats?.sharingVisits()&&!stats?.sharing()}catch{}
-    for(const toggle of [visits,cities]){
-      toggle.setAttribute('role','switch');
-      toggle.disabled=!available&&!preview;
+    const analytics=check(t('entry.analytics','Allow Google Analytics cookies to measure site visits and in-game city visits (optional)'));
+    analytics.disabled=!available&&!['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+    if(available){
+      const visits=stats.sharingVisits(), cities=stats.sharing();
+      analytics.checked=visits&&cities;
+      // Keep a narrower choice made in Settings until the player changes it.
+      analytics.indeterminate=visits!==cities||(!visits&&stats.sharingErrors());
     }
-    visits.checked=!visits.disabled&&(fresh||!!stats?.sharingVisits());
-    cities.checked=!cities.disabled&&(fresh||!!stats?.sharing());
-    add(body,'p',t('entry.detail','Google uses session cookies and receives your IP address. City reports include the city, region and country after 10 seconds, excluding your starting city. No GPS or precise coordinates. Change your choices in Settings.'));
-    if(!available)add(body,'p',t('entry.unavailable','Analytics is unavailable here. No analytics will be sent.'));
-    add(body,'p',t('entry.separate','World receives technical errors without player IDs even when analytics is off.'));
-    const decline=action(t('entry.decline','Agree without analytics'),true);
-    const allow=action(t('entry.allow','Agree and allow selected analytics'),true);
-    const update=()=>{
-      allow.hidden=!visits.checked&&!cities.checked;
-      allow.disabled=allow.hidden;
-    };
-    visits.onchange=cities.onchange=update;update();
+    if(analytics.disabled)analytics.nextElementSibling.textContent=t('entry.unavailable','Google Analytics is unavailable');
+    add(body,'p',t('entry.age','By continuing, you confirm you’re 13 or older, meet your local age minimum (16 where required) and have a guardian’s permission if you’re a minor.'));
+    const submit=add(footer,'button',t('entry.continue','Continue'));
+    submit.type='submit';submit.className='btn gold';
     form.onsubmit=e=>{
       e.preventDefault();
       if(!form.reportValidity())return;
-      const share=e.submitter===allow&&!allow.disabled;
       if(available){
-        remember(share?'selected':'off');
-        if(!share)stats.errorConsent(false);
-        stats.consent(share&&cities.checked);
-        stats.visitConsent(share&&visits.checked);
+        if(!analytics.indeterminate){
+          if(!analytics.checked)stats.errorConsent(false);
+          stats.consent(analytics.checked);
+          stats.visitConsent(analytics.checked);
+        }
         stats.beginSharing();
       }
       accepted=true;
