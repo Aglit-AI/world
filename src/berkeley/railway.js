@@ -184,6 +184,9 @@ export function trains(scene,ground){
     // The middle coach becomes a cutaway while riding. The deck and seats
     // stay at the actual passenger floor, with the other cars still visible.
     const deck=heavy?2.66:.81,trim=paint.clone();
+    // poseSit puts the hip joint 9 cm above a 46 cm cushion. The player
+    // origin stays on the deck, slightly forward of the backrest.
+    const cushion=.46,seatZ=.84,seatX=.06;
     trim.onBeforeCompile=shader=>{
       shader.vertexShader='varying vec3 localPart;\n'+shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nlocalPart=position;');
@@ -198,9 +201,9 @@ export function trains(scene,ground){
       piece(0,deck+.22,k*1.4,pitch-.8,.44,.09,'#193558');
       piece(0,deck+.47,k*1.4,pitch-.8,.055,.13,'#e8b34b');
       for(let i=-Math.floor((pitch-2)/3);i<=Math.floor((pitch-2)/3);i++){
-        const a=i*1.44,b=k*.84;
-        piece(a,deck+.19,b,.23,.38,.6,'#283454');
-        piece(a,deck+.43,b,.55,.12,.92,'#287783');
+        const a=i*1.44,b=k*seatZ;
+        piece(a,deck+.17,b,.23,.34,.6,'#283454');
+        piece(a,deck+cushion-.06,b,.55,.12,.92,'#287783');
         piece(a-.27,deck+.76,b,.11,.68,.92,'#194762');
         piece(a-.27,deck+1.06,b,.12,.2,.62,'#e6d3ab');
       }
@@ -210,7 +213,7 @@ export function trains(scene,ground){
       dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.updateMatrix();
       seats.setMatrixAt(i,dummy.matrix);seats.setColorAt(i,new T.Color(color));
     });
-    seats.visible=false;train.add(seats);train.userData={paint,trim,seats,deck};
+    seats.visible=false;train.add(seats);train.userData={paint,trim,seats,deck,seatX,seatZ,cushion};
     scene.add(train);
   }
   function setRider(on){
@@ -218,11 +221,50 @@ export function trains(scene,ground){
     if(!train)return;
     const {paint,trim,seats}=train.userData;
     train.children[1].material=on?trim:paint;
+    // The shadow pass ignores the cutaway shader and would shadow the rider.
+    train.children[1].castShadow=!on;
     seats.visible=on;
-    if(on)depart=clock+1.35;
+    if(on){seats.position.copy(train.children[1].position);seats.quaternion.copy(train.children[1].quaternion)}
+    if(on){depart=clock+1.35;stop=nextStop()}
+  }
+  // Cars use YXZ: undo yaw, then intersect the vertical descent with
+  // the pitched roof. Keep the contact in carriage space through turns.
+  function roof(x,z,from,to){
+    if(!route||!train.visible||riding||to>=from)return;
+    for(let i=0;i<3;i++){
+      const car=train.children[i],dx=x-car.position.x,dz=z-car.position.z;
+      if(dx*dx+dz*dz>225)continue;
+      const {y:yaw,z:tilt}=car.rotation,c=Math.cos(yaw),s=Math.sin(yaw);
+      const across=dx*s+dz*c,w=Math.abs(across);
+      if(w>(heavy?1.3:1.21))continue;
+      const along=dx*c-dz*s,ct=Math.cos(tilt),st=Math.sin(tilt);
+      if(ct<.5)continue;
+      // Match the two walkable facets of carriage.js up to the eave.
+      let h=3.47;
+      if(heavy)h=w<=1.07?4.72-.04*w/1.07:4.68-.11*(w-1.07)/.23;
+      let u=(along+h*st)/ct;
+      if(u<(heavy?-12.58:-6.65)||u>(heavy?(i===1?12.58:10.95):(i===1?6.64:6.23)))continue;
+      // Cooling packs on either side of the centre of each carriage.
+      if(heavy?w<=.84&&Math.abs(Math.abs(u)-8.97)<=1.265:
+               w<=.785&&Math.abs(Math.abs(u)-2.346)<=1.34){
+        h=heavy?4.84:3.72;
+        u=(along+h*st)/ct;
+      }
+      const y=car.position.y+u*st+h*ct;
+      if(from<y-.15||to>y)continue;
+      riding=true; // retain this route without opening the passenger cutaway
+      return {car,local:new T.Vector3(u,h,across)};
+    }
   }
   function nextStop(){
     let s=direction>0?route.length-margin:margin,name='';
+    // Empty shuttles turn back within a short run of the waiting
+    // platform. A passenger always gets the full connected route.
+    const platform=route.platform;
+    if(platform&&!riding){
+      if(direction*(platform.s-position)>.001)return platform;
+      return {s:direction>0?Math.min(s,platform.s+85):Math.max(s,platform.s-85),turn:true,name:''};
+    }
     for(const p of route.stops){
       if((p.s-position)*direction<.5||(s-p.s)*direction<=0)continue;
       s=p.s;name=p.name;
@@ -243,39 +285,55 @@ export function trains(scene,ground){
           const candidate=lines.chain(anchor,old.sign);
           const p=candidate.byRun.get(anchor),at=p.at+p.sign*(s-p.start);
           if(at>=margin-.001&&at<=candidate.length-margin+.001){
+            if(route.platform){
+              const s=route.platform.s+at-position;
+              if(s>=margin-.001&&s<=candidate.length-margin+.001)candidate.platform={...route.platform,s};
+            }
             position=at;route=candidate;stop=nextStop();
           }
         }
       }
     }
     if(riding)return;
+    const platform=api.platformAt?.(x,z);
+    if(!platform&&route?.platform){
+      route.platform=null;
+      stop=nextStop();
+    }
     const ranked=[];
     for(const run of lines.runs){
-      const bias=route?.byRun.has(run)?50:0;
+      const nearby=platform&&run.source.kind==='rail';
+      const bias=!platform&&route?.byRun.has(run)?50:0;
       let distance=230,at;
       for(const seg of run.segments){
-        const d=Math.hypot(seg[0]-x,seg[1]-z)-bias;
+        const d=Math.hypot(seg[0]-(nearby?platform.x:x),seg[1]-(nearby?platform.z:z))-bias;
         if(d<distance){distance=d;at=seg[8]}
       }
-      if(at!==undefined)ranked.push({run,distance,at});
+      if(at!==undefined){
+        const local=nearby&&distance<12;
+        ranked.push({run,distance:local?distance-50:distance,at,local});
+      }
     }
     ranked.sort((a,b)=>a.distance-b.distance);
     const tried=new Set();
-    for(const {run,at} of ranked){
-      if(route?.byRun.has(run))return;
+    for(const {run,at,local} of ranked){
+      if(route?.byRun.has(run)&&(!local||route.platform?.name===platform.name))return;
       if(tried.has(run))continue;
       const candidate=lines.chain(run);
-      if(candidate.length<(candidate.kind==='rail'?92:60)){
+      if(candidate.length<(local?81:candidate.kind==='rail'?92:60)){
         for(const r of candidate.byRun.keys())tried.add(r);
         continue;
       }
       route=candidate;create(route.kind==='rail');
       const s=route.byRun.get(run).at+at-run.low;
-      station=route.stops.filter(p=>p.s>=margin&&p.s<=route.length-margin)
+      // A station POI can be on another tile, or at the far end of a
+      // long platform. Stop beside the viewpoint on the drawn rail.
+      if(local)route.platform={...platform,s:T.MathUtils.clamp(s,margin,route.length-margin)};
+      station=route.platform||route.stops.filter(p=>p.s>=margin&&p.s<=route.length-margin&&Math.abs(p.s-s)<55)
         .sort((a,b)=>Math.abs(a.s-s)-Math.abs(b.s-s))[0];
       position=station?.s??Math.max(margin,Math.min(route.length-margin,s));
       direction=position<route.length*.5?1:-1;
-      depart=clock+(station?18:7);stop=nextStop();
+      depart=clock+(local?30:station?18:7);stop=nextStop();
       train.visible=true;return;
     }
     route=null;if(train)train.visible=false;
@@ -310,8 +368,9 @@ export function trains(scene,ground){
       const travel=dt*Math.min(speed,1.75*(clock-depart),Math.sqrt(4*Math.max(0,left)));
       if(left<=travel+.002){
         position=stop.s;station=stop;
-        if(position<=margin+.01||position>=route.length-margin-.01)direction*=-1;
-        depart=clock+(station.name?12:5);
+        if(stop===route.platform)direction=position<route.length*.5?1:-1;
+        else if(stop.turn||position<=margin+.01||position>=route.length-margin-.01)direction*=-1;
+        depart=clock+(station===route.platform?25:station.turn?3:station.name?12:5);
         stop=nextStop();
       }else position+=direction*travel;
     }
@@ -323,10 +382,11 @@ export function trains(scene,ground){
       car.rotation.set(0,Math.atan2(-b*flip,a*flip),Math.atan2((front.y-back.y)*flip,Math.hypot(a,b)),'YXZ');
     }
     const seats=train.userData.seats,middle=train.children[1];
-    seats.position.copy(middle.position);seats.quaternion.copy(middle.quaternion);
+    if(seats.visible){seats.position.copy(middle.position);seats.quaternion.copy(middle.quaternion)}
   }
-  return {update,reset,setRider,get train(){return route?train:null},get heavy(){return heavy},
+  const api={update,reset,setRider,roof,get platform(){return route?.platform},get train(){return route?train:null},get heavy(){return heavy},
     get stopped(){return clock<depart},get station(){return station?.name||''},
     get next(){return stop?.name||''},get mode(){return route?.kind},
     get paused(){return paused},set paused(v){paused=v}};
+  return api;
 }

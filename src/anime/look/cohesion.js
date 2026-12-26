@@ -863,20 +863,31 @@ export function bridgeHero(vrmRoot) {
     vec3 nw = normalize(normal*mat3(viewMatrix));
     float fr = 1. - saturate(dot(normalize(vViewPosition), normal));
     float toward = dot(nw, uLK[4].xyz);
-    // Broad cel planes stay readable when the character is small on screen.
-    ${hair || cloth ? `float key = smoothstep(.04,.18,toward + .16*nw.y);
-    col *= mix(vec3(.68,.72,.93),vec3(1.22,1.12,1.02),key);
-    col += diffuseColor.rgb*vec3(.045,.055,.105)*(1. - key);` : ''}
-    // A thin light-facing edge stays visible even on dark cloth and hair.
-    vec3 edgeColor = mix(diffuseColor.rgb, vec3(1.), ${hair ? '.49' : cloth ? '.31' : '.18'});
-    float edge = smoothstep(.32, .66, fr) * smoothstep(-.16, .50, toward);
-    col += edgeColor*uLK[9].rgb*(${faceSkin ? '.27*' : ''}uLK[9].w*edge);
-    ${faceSkin ? 'col += diffuseColor.rgb*vec3(.125,.087,.072)*(1. - smoothstep(-.5,.65,toward))*(1. - fr);' : ''}
-  }${hair ? `
-  { vec3 nw = normalize(normal*mat3(viewMatrix)); float ny = normal.y, band = smoothstep(.28, .40, ny)*(1. - smoothstep(.48, .62, ny)); col += mix(diffuseColor.rgb, vec3(1.), .35)*(band*${P.HERO_LOOK.hairBand.toFixed(3)}*(.6 + .4*uLK[0].w)*(.55 + .45*saturate(dot(nw, uLK[4].xyz) + .5))); }` : ''}
+    // Keep the painted folds visible in shade. A narrow warm transition
+    // separates the key plane from the cool sky reflection.
+    float day = saturate(uLK[0].w);
+    float key = smoothstep(-.04, .24, toward + .16*nw.y);
+    float turn = 4.*key*(1.-key);
+    ${hair || cloth ? `col *= mix(vec3(.73,.78,.96),vec3(1.16,1.09,1.02),key);
+    col += diffuseColor.rgb*(vec3(.035,.05,.10)*(1.-key) + vec3(.08,.035,.012)*turn*day);` : ''}
+    ${faceSkin || bodySkin ? `// Peach bounce on the shadow cheek and the underside of the hands.
+    float bounce = (1.-key)*(.65 + .35*saturate(-nw.y))*(1.-fr);
+    col += diffuseColor.rgb*(vec3(.18,.105,.095)*bounce + vec3(.085,.024,.012)*turn)*(.38+.62*day);` : ''}
+    ${eye ? `// Preserve the dark pupil and the painted reflections under the brow.
+    col += diffuseColor.rgb*diffuseColor.rgb*(.06+.09*day);` : ''}
+    vec3 edgeColor = mix(diffuseColor.rgb, vec3(1.,.93,.86), ${hair ? '.55' : cloth ? '.34' : '.18'});
+    float edge = smoothstep(.38,.78,fr) * smoothstep(-.25,.46,toward);
+    col += edgeColor*uLK[9].rgb*(${faceSkin ? '.32*' : ''}uLK[9].w*edge);
+    ${hair ? `// Anchor the sheen to world up so looking down does not slide it across the bangs.
+    float arc = nw.y + .12*toward;
+    float silk = smoothstep(.16,.40,arc)*(1.-smoothstep(.41,.65,arc));
+    float glint = smoothstep(.32,.39,arc)*(1.-smoothstep(.40,.46,arc));
+    vec3 sheen = mix(diffuseColor.rgb,vec3(.96,.87,1.),.38);
+    col += sheen*((.68*silk+.58*glint)*${P.HERO_LOOK.hairBand.toFixed(3)}*(.38+.62*day)*(.5+.5*key));` : ''}
+  }
   #endif
   col *= uDim;`); };
-      m.customProgramCacheKey = () => keep.key.call(m) + (hair ? '|lkhero|lkhair' : faceSkin ? '|lkhero|lkface' : cloth ? '|lkhero|lkcloth' : '|lkhero'); m.needsUpdate = true;
+      m.customProgramCacheKey = () => keep.key.call(m) + (hair ? '|lkhero|lkhair' : faceSkin ? '|lkhero|lkface' : cloth ? '|lkhero|lkcloth' : bodySkin ? '|lkhero|lkskin' : eye ? '|lkhero|lkeye' : '|lkhero'); m.needsUpdate = true;
       const face = /face|eye|mouth|brow|skin/i.test(m.name); if (line) { m.outlineWidthMode = 'screenCoordinates'; m.outlineColorFactor.setRGB(...P.mix3(P.lin(P.INK), P.mix3([0, 0, 0], L3(keep.base), LINE_RULE.shadeDark), HL.lineInk)); m.outlineLightingMixFactor = 0.6; }
       mats.push({ m, keep, face: /face/i.test(m.name) || face && !/body/i.test(m.name), line });
     } });

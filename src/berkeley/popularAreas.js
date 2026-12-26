@@ -1,3 +1,4 @@
+import {artRoutes} from './outdoorArt.js';
 import {popularAsia} from './popularAsia.js';
 import {popularEurope} from './popularEurope.js';
 
@@ -12,6 +13,7 @@ export {officePlaces,popularSights};
 export const popularAreas=[
   ...officePlaces,
   ...popularSights,
+  ...artRoutes.map(([name,,lat,lon])=>[lat,lon,name,'Art']),
   [37.873015,-122.259835,"UC Berkeley · Memorial Glade"],
   [37.42749,-122.17025,"Stanford · Main Quad"],
   [37.428395,-122.166726,"Stanford · Hoover Tower"],
@@ -20,7 +22,7 @@ export const popularAreas=[
   [40.7128,-74.006,"New York · City Hall"],
   [40.7812,-73.9665,"New York · Central Park"],
   [40.7124,-74.0048,"New York · Brooklyn Bridge"],
-  [40.6892,-74.0445,"New York · Statue of Liberty"],
+  // Liberty Island uses the outdoor viewing route above.
   [40.7527,-73.9772,"New York · Grand Central"],
   [40.7308,-73.9973,"New York · Washington Square"],
   [40.7484,-73.9857,"New York · Empire State Building"],
@@ -132,7 +134,7 @@ export const popularAreas=[
   [-12.9714,-38.5014,"Salvador · Bahia"],
   [-3.119,-60.0217,"Manaus"],
   [-54.8019,-68.303,"Ushuaia"],
-  [29.9792,31.1342,"Cairo · Pyramids of Giza"],
+  // Each of the Giza pyramids has its own approach.
   [-33.9249,18.4241,"Cape Town"],
   [-1.2921,36.8219,"Nairobi"],
   [31.6258,-7.9891,"Marrakesh"],

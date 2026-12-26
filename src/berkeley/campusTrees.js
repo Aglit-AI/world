@@ -1,5 +1,31 @@
 import {crownRadius} from './crown.js';
 
+// Share the already baked survey mask with park interactables. The street
+// service and landscape share the footprint lookup even when the tower
+// steps extend only the landscape's copy of the paths.
+export const plantingMasks=new WeakMap();
+
+// Platanus × acerifolia north of the Campanile, keyed to the exact
+// campus.json trunk coordinates. Comments give OpenStreetMap node IDs.
+// © OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright
+const londonPlanes=new Set([
+  '-16.3,-68', // 2440326495
+  '-25.2,-52.9', // 2440326497
+  '-14.3,-61.8', // 2440326499
+  '-30.6,-51', // 2440326500
+  '-29.6,-64.2', // 2440326501
+  '-20.3,-54.8', // 2440326507
+  '-2.3,-59.4', // 2440326514
+  '-21.6,-60.3', // 2440326515
+  '-11.1,-70', // 2440326520
+  '-34.1,-62.3', // 2440326521
+  '-12.9,-56.2', // 2440326522
+  '-7.5,-57.7', // 2440326525
+  '-22.8,-67.2', // 2440326541
+  '-5.7,-71.3', // 2440326558
+  '-32.3,-56.6', // 2440326566
+]);
+
 // A survey point is a canopy observation. Try a narrower silhouette at the
 // same point before reducing its height. Leave room for eaves and leaf sway.
 const heights={tree_twisted_a:16.52,tree_twisted_b:15.46,tree_round_a:7.02,tree_round_b:9.18,tree_round_c:6.76};
@@ -8,11 +34,11 @@ function fitTree(x,z,h,n,fits){
   let key=h>13?(n<.5?'tree_twisted_a':'tree_twisted_b'):n<.33?'tree_round_c':n<.68?'tree_round_a':'tree_round_b';
   const u=.82+.26*n,v=1.07-.23*n;
   for(;;){
-    const scale=Math.min(1.85,h/heights[key]);
+    const scale=Math.min(key.startsWith('tree_twisted')?2.2:1.85,h/heights[key]);
     const reach=crownRadius[key]*Math.max(u,v);
     for(const k of [1,.81,.66]){
       const width=scale*k,r=reach*width;
-      if(fits(x,z,r+margin))return {key,w:width*u,h:scale*Math.sqrt(k),d:width*v,r};
+      if(fits(x,z,r+margin))return {key,w:width*u,h:scale,d:width*v,r};
     }
     if(key==='tree_twisted_a')key='tree_twisted_b';
     else if(key==='tree_twisted_b')key='tree_round_b';
@@ -27,18 +53,19 @@ function fitTree(x,z,h,n,fits){
 
 // Run once when assembling campus. Only accepted plantings contribute to
 // baked shadows, collision and the squirrel routes.
-export function campusTrees(data,kit,rand,ground,inside){
+export function campusTrees(data,kit,rand,ground,inside,soil){
   const fits=data.treeFits,trees=[],shade=[];
   // Retain the surveyed tree count, heights and exclusion radii. Infer the
   // dark evergreen canopy only beside the mapped branches of Strawberry Creek.
   const creek=data.paths.filter(([width])=>!width).flatMap(([,path])=>path);
-  for(const [x,z,h] of data.trees){
-    const n=rand();
-    if(data.entries?.some(({a,c,nx,nz})=>{
+  const approach=(x,z,h)=>data.entries?.some(({a,c,nx,nz})=>{
       const dx=x-a,dz=z-c,d=dx*nx+dz*nz;
       return d>0&&d<24&&Math.abs(dx*nz-dz*nx)<Math.min(4,1.5+h*.12);
-    }))continue;
-    const tree=!data.onSteps?.(x,z)&&fitTree(x,z,h,n,fits);
+  });
+  for(const [x,z,h] of data.trees){
+    const n=rand();
+    if(approach(x,z,h))continue;
+    const tree=soil(x,z,.32)&&fitTree(x,z,h,n,fits);
     const tone=rand()<.04?'#ffa0c0':['#68bb53','#abce4d','#47ae79','#97c53e'][Math.floor(rand()*4)];
     const yaw=rand()*6.28;
     if(tree){
@@ -50,11 +77,26 @@ export function campusTrees(data,kit,rand,ground,inside){
     }
     for(let j=0;j<3;j++){
       const a=rand()*6.28,r=rand()*3+1,u=x+Math.cos(a)*r,v=z+Math.sin(a)*r;
-      if(inside(u,v)>-1.25||data.onSteps?.(u,v))continue;
+      if(inside(u,v)>-1.25||!soil(u,v,1.25))continue;
       const size=.55+rand()*.68;
       if(!tree||!fits(u,v,crownRadius.bush*size+.6))continue;
       kit.put(j===0?'bush_flowers':'bush',u,ground(u,v)-.13,v,a,size,size,size,'#85c34d');
     }
+  }
+  // The separate trunk survey includes small trees missed by the canopy scan.
+  // Keep the existing fitted crowns. Only accepted survey trunks get
+  // species names, never a nearby canopy or a replacement planting.
+  const nearby=(rows,x,z,d)=>rows.some(([a,b])=>(a-x)**2+(b-z)**2<d*d);
+  for(const [x,z] of data.surveyTrees||[]){
+    if(!soil(x,z,.7)||approach(x,z,7)||nearby(data.pollards||[],x,z,4.8)||
+       nearby(data.trees,x,z,4)||nearby(trees,x,z,4))continue;
+    const seed=Math.abs(Math.sin(x*7.31+z*3.97));
+    const tree=fitTree(x,z,5.2+1.6*seed,seed,fits);
+    if(!tree)continue;
+    kit.put(tree.key,x,ground(x,z)-.18,z,seed*6.28,tree.w,tree.h,tree.d,
+      seed<.5?'#719748':'#68a54d',londonPlanes.has(x+','+z)?'London plane':undefined);
+    trees.push([x,z,tree.h*heights[tree.key]]);
+    shade.push({x,z,r:tree.r,s:.56});
   }
   data.trees=trees;
   return shade;

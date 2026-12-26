@@ -145,5 +145,5 @@ export function palmBuilder(){
     }
     pending.clear();
   }
-  return {follow:batches.follow,add,flush};
+  return {follow:batches.follow,add,flush,discard:()=>pending.clear()};
 }

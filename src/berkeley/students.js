@@ -136,7 +136,7 @@ export function students(ground,origin,slacklines,root,tower,autos){
       searchable.push([look.search,x,z,false]);
       if(route)movingStops.set(look.search,track);
       else if(game)stops.push([look.search,COURTS[role].x-6,COURTS[role].z-2,x,z]);
-      else stops.push([look.search,x,z+3.7,x,z]);
+      else stops.push([look.search,...(look.approach||[x,z+3.7]),x,z]);
     }
     if(name==='Zuri')movingStops.set('Doe running club · Zuri and Pax',track);
     if(name==='Brian'){
@@ -144,6 +144,7 @@ export function students(ground,origin,slacklines,root,tower,autos){
       movingStops.set('Campus marching band · Campanile',track);
     }
     const routine={
+      pedestrian:!rider&&!lineRig&&!look.deck&&(role==='walk'||role==='run'||role==='meet')?timeline:null,
       rally:!!game,
       move(n){
         if(n.down)return;

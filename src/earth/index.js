@@ -36,11 +36,15 @@ export function init(c) {
   on('settings:changed', () => { grassR = -1; }); onRestored(ctx.renderer, () => { if (win) win.again(extras); }); ready = true;
 }
 
+const plantGround = { uniforms: {} };
 function leave() {                       // the first island's own lawn and shore colours rest while the player is elsewhere
   if (!win) {
     const q = G.settings.quality; win = createWindow(ctx.renderer, q === 'high' ? 1536 : 1024); root.add(win.group);
-    crowd = createCrowd(win.ground); root.add(crowd.group); extras.more = () => towns.spots();
-    lawn = grassField({ ground: win.ground, density: QUALITY[stage.getLook().stats.tier].grassMul }); lawn.group.name = 'earth-grass'; root.add(lawn.group); grassR = -1;
+    // Kinds and their materials are cached across visits. Point their stable
+    // uniform slots at this window instead of sampling the first, retired one.
+    for (const [key, u] of Object.entries(win.ground.uniforms)) (plantGround.uniforms[key] ??= {}).value = u.value;
+    crowd = createCrowd(plantGround); root.add(crowd.group); extras.more = () => towns.spots();
+    lawn = grassField({ ground: plantGround, density: QUALITY[stage.getLook().stats.tier].grassMul }); lawn.group.name = 'earth-grass'; root.add(lawn.group); grassR = -1;
   }
   away = true;
 }
@@ -48,7 +52,36 @@ function useWater(mine) {
   if (!water) return; const u = water.material.uniforms, s = mine ? win.ground.uniforms : waterOwn; u.uGN = s.uGN; u.uGR = s.uGR;
 }
 function arrive() { away = false; homeT = 0; useWater(false); if (water) { water.position.x = water.position.z = 0; water.updateMatrix(); } if (isleLawn) isleLawn.visible = true; if (win) { win.group.visible = false; crowd.group.visible = false; lawn.group.visible = false; crowd.clear(G.sys.world.removeObstacle); } hideT = ''; }
-function giveBack() { win.dispose(); crowd.group.removeFromParent(); for (const s of crowd.sets.values()) for (const l of s.levels) for (const m of l.meshes) m.dispose(); lawn.dispose(); win = crowd = lawn = null; extras.more = () => ({ shade: [], clear: [] }); towns.giveBack(); }
+function giveBack() {
+  win.dispose();
+  // Cached materials keep the uniform slots alive, including the height texture.
+  for (const ground of [win.ground, plantGround]) for (const u of Object.values(ground.uniforms)) u.value = null;
+  if (crowd) {
+    crowd.group.removeFromParent();
+    for (const s of crowd.sets.values()) {
+      for (const l of s.levels) for (const m of l.meshes) m.dispose();
+      // Unlike the model kit, the merged shadow geometry belongs to this crowd.
+      if (s.sh) { s.sh.mesh.dispose(); s.sh.mesh.geometry.dispose(); }
+    }
+  }
+  lawn?.dispose();
+  win = crowd = lawn = null;
+  extras.more = () => ({ shade: [], clear: [] });
+  towns.giveBack();
+}
+
+// Called before geographic travel replaces the Dream Land obstacle store.
+// Its normal 40-second cleanup clock stops while the other world is active.
+export function suspend() {
+  if (!win || G.sys.real) return;
+  if (away) arrive();
+  // A null ground tells each plot to drop its scene, sky and blockers.
+  for (const m of guests) {
+    try { m.update(0, G.player.pos, 0, null); }
+    catch (err) { console.warn('[earth] Could not release a plot', err); }
+  }
+  giveBack();
+}
 
 function places(p) {
   const land = landId(p.x, p.z); if (land && LANDS[land] && !G.world.areas['land_' + land]) G.world.areas['land_' + land] = true;      // set foot there: the map fills it in

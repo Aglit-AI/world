@@ -1,11 +1,11 @@
 // Look-test driver for light, shadow and weather (from the console, in a local copy without an account):
-//   S = await import('/src/daylight/shots.js'); S.start(); await S.set('before', url)     url: a local receiver for the pictures; the same pictures each time
+//   S = await import('/src/daylight/tools/shots.js'); S.start(); await S.set('before', url)     url: a local receiver for the pictures; the same pictures each time
 //   S.dusk(); S.storm()                       brightness once a second over one evening, and over a storm coming and going
-import { getLook } from '../anime/env/stage.js';
+import { getLook } from '../../anime/env/stage.js';
 const G = window.__game, D = window.__dbg;
 export const errors = [];
 window.addEventListener('error', (e) => errors.push(String(e.message)));
-const { PLACES, start: begin } = await import('../anime/tools/shots.js');
+const { PLACES, start: begin } = await import('../../anime/tools/shots.js');
 export { PLACES };
 export function start() { const m = begin(); G.settings.fps = '60'; return m; }
 const cut = () => { const d = G.sys.daylight; if (d) d.snap(); };

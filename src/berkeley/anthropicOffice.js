@@ -21,7 +21,7 @@ function pierpoint(data,frame,key){
   const [,x,z]=poi,k=key(x,z);
   if(!data.cells.has(k))data.cells.set(k,{houses:[],roads:[],trees:[],rails:[],sites:[]});
   const ring=Array.from({length:20},(_,i)=>[x+4.1*Math.cos(i*Math.PI/10),z+4.1*Math.sin(i*Math.PI/10)]);
-  data.cells.get(k).sites.push({kind:'monument',x,z,ring,draw:orbital});
+  data.cells.get(k).sites.push({kind:'monument',x,z,ring,draw:orbital,art:{id:'sf-pierpoint-orbital',x,z,radius:3.6}});
   poi[3]=true;
   for(const cell of data.cells.values()){
     if(cell.trees.length)cell.trees=cell.trees.filter(([u,v,source])=>source==='mapped'||Math.hypot(u-x,v-z)>4.2);
@@ -89,7 +89,7 @@ function pierpointPaving(data,frame){
 }
 
 export function anthropicOffice(data,frame,missionBay=false,key){
-  if(missionBay){pierpoint(data,frame,key);gatehouse(data,frame);pierpointSpans(data,frame);terraceSteps(data,frame)}
+  if(missionBay){pierpoint(data,frame,key);gatehouse(data,frame);pierpointSpans(data,frame);terraceSteps(data,frame);pierpointTower(data,frame);hearstCanopies(data,frame,key)}
   const [cx,cz]=missionBay?frame.position(37.7693366,-122.3888862):frame.position(37.78849,-122.39674);
   const [px,pz]=missionBay?frame.position(37.7697988,-122.3889828):frame.position(37.78857,-122.39625);
   let best=Infinity,house,edge,anchor,reverse;
@@ -126,6 +126,7 @@ export function anthropicOffice(data,frame,missionBay=false,key){
       if(h===house||h.lift||h.part||h.model||h.campusArt||h.size<3000||
          Math.hypot(h.x-a,h.z-c)>20||h.height<16||h.height>25)continue;
       Object.assign(h,{levels:Math.round(h.height/4),tiered:true,shape:'flat',pitched:false,
+        metadata:{...h.metadata,'building:material':'glass'},
         colour:'#283747',tile:'#617382',campusArt:{wall:thirdWall,reverse:winding(h.rim[0])<0,edge:-1,missionBay:true}});
     }
   }
@@ -133,7 +134,12 @@ export function anthropicOffice(data,frame,missionBay=false,key){
     pitched:false,tiered:true,colour:missionBay?'#283747':'#6191a5',tile:'#617382',
     metadata:{...house.metadata,'building:material':'glass'},
     campusArt:{wall:missionBay?thirdWall:curtain,reverse,edge,missionBay,entryId:missionBay?'sf-third-1515':'sf-foundry-iv',approach:missionBay?10:17,pitch:missionBay?-.32:-.42}});
-  if(!data.names.some(([n])=>n===name))data.names.push([name,anchor.x,anchor.z,true]);
+  if(missionBay){
+    const outline=house.rim[0];
+    house.campusArt.materials=i=>frame.original?.materials?.(outline,i);
+    thirdVolumes(data,house);
+  }
+  if(!data.names.some(([n])=>n===name))data.names.push([name,house.anchor.x,house.anchor.z,true]);
 }
 
 const ink='#253e55',metal='#bcd1d5',light='#fff0cf';
@@ -224,41 +230,107 @@ function thirdWall(b,kit){
   if(b.campusArt.reverse){[x,u]=[u,x];[z,v]=[v,z]}
   const dx=(u-x)/l,dz=(v-z)/l,m=l/2,{p,band}=surface(x,z,dx,dz,kit);
   const west=dz<-.92,south=dx<-.92,front=i===b.campusArt.edge;
-  const bronze='#855942',brass='#d6a261',dark='#253342',cap='#dbc5ac';
+  // Both north elevations face the lane. Only the main one has a door.
+  const lane=dx>.92&&l>10;
+  // Height bands supply glass only. Keep authored mullions and lobby lighting.
+  const layers=b.campusArt.materials?.(i);
+  const pane=(height,prior,shine=0)=>{
+    if(!layers)return prior;
+    const row=layers.find(q=>q[0]>=height*10);
+    if(!row)return prior;
+    return '#'+row.slice(4).map(v=>Math.min(255,Math.max(0,v+shine)).toString(16).padStart(2,'0')).join('');
+  };
+  const main=b.campusArt.edge>=0;
+  const bronze=main?'#ac6842':'#855942',brass='#d6a261',dark='#253342',cap='#dbc5ac';
   const lobby=base+5.2,top=wall-.62,rows=b.levels-1,step=(top-lobby)/rows;
   const n=Math.max(1,Math.round(l/(west?1.6:2.15))),w=l/n;
   // One plane of adjacent, non-overlapping panes and rails. The gaps
   // reveal dark gasket lines in the original solid, including at night.
   const face=(a,c,y,h,t)=>quad(p(a,y,.19),p(a,y+h,.19),p(c,y+h,.19),p(c,y,.19),t);
-  const glass=['#496577','#678796','#96b7bd','#aecbd0','#628398'];
-  for(let k=0;k<rows;k++){
-    const y=lobby+k*step;
-    face(0,l,y,.14,bronze);
-    for(let j=0;j<n;j++){
-      const a=j*w,c=a+w;
-      const screen=south&&c<l-6;
-      const tone=screen?['#536179','#303d50','#a6b9cd','#414c60','#93abc5'][k%5]:
-        glass[(Math.floor((j+2*k)/5)+k+i)%5];
-      face(a+.055,c-.055,y+.14,step-.14,tone);
+  if(!b.campusArt.lobbyOnly){
+    const glass=['#496577','#678796','#96b7bd','#aecbd0','#628398'];
+    for(let k=0;k<rows;k++){
+      const y=lobby+k*step;
+      face(0,l,y,.14,bronze);
+      for(let j=0;j<n;j++){
+        const a=j*w,c=a+w;
+        const screen=south&&c<l-6;
+        const tone=screen?['#536179','#303d50','#a6b9cd','#414c60','#93abc5'][k%5]:
+          glass[(Math.floor((j+2*k)/5)+k+i)%5];
+        if(!lane){
+          face(a+.055,c-.055,y+.14,step-.14,screen?tone:pane(y-base+step*.5,tone));
+          continue;
+        }
+        // At the steep angle under the spans, the floor return and the
+        // vertical caps should still read separately from the sky glass.
+        // Subdivide each pane in place instead of stacking decal planes.
+        const left=a+.05,right=c-.05,rail=y+step*.29;
+        const reflection=pane(y-base+step*.65,['#65a1b7','#94cbd5','#789faf','#bbe0df','#80b4c7'][(j+3*k)%5]);
+        face(left,right,y+.14,rail-y-.14,pane(y-base+.5,j%3?'#46657a':'#354f61',-10));
+        const A=p(left,y+step,.19),B=p(right,y+step,.19);
+        const C=p(right,rail,.19),D=p(left,rail,.19);
+        if((j+k)%4===1){
+          kit.tri(A,B,D,pane(y-base+step*.65,'#d1e7df',18));
+          kit.tri(B,C,D,reflection);
+        }else quad(A,B,C,D,reflection);
+      }
+      // North elevation, SF Planning 2008.0850OFA-02 p.79. Group fine
+      // teak slats at game scale, leaving the upper bridge bays glazed.
+      if(front&&main){
+        const start=k===0?0:k===1?l*.24:k===2?l*.2:l*.68;
+        for(let r=0;r<12;r++){
+          const h=y+.27+r*step/12;
+          quad(p(start,h,.216),p(start,h+.085,.216),p(l,h+.085,.216),p(l,h,.216),
+            r%3?'#b4784f':'#e1a66d');
+        }
+      }
+      if(lane){
+        band(m,y+.07,.28,l,.14,.26,dark);
+        band(m,y+step*.29,.27,l,.082,.13,cap);
+        band(m,y+step-.17,.26,l,.08,.11,bronze);
+
+      }
     }
+    // Projecting bronze blades, deep champagne corner posts and cornice.
+    if(west||front||south||lane)for(let j=1;j<n;j++){
+      if(south&&j*w<l-6)continue;
+      if(main&&(west||front)){
+        const depth=j%3===0?.52:j%3===1?.35:.42;
+        band(j*w,(top+lobby)/2,.13+depth/2,.115,top-lobby,depth,j%2?bronze:'#ce8450');
+        band(j*w,(top+lobby)/2,.15+depth,.12,top-lobby,.04,'#f0b873');
+      }else band(j*w,(top+lobby)/2,.32,.1,top-lobby,.39,j%3?bronze:brass);
+      if(lane&&!front&&j%3===0)band(j*w,(top+lobby)/2,.55,.15,top-lobby,.1,cap);
+    }
+    band(m,wall-.31,.21,l,.62,.48,cap);
+    if(l>4)band(.15,(top+lobby)/2,.31,.3,top-lobby,.49,cap);
+    const depth=front?3.1:(west&&b.lift ? .24 : 1.05);
+    band(m,lobby-.4,depth/2,l,.8,depth,bronze);
+    band(m,lobby-.74,depth+.08,l,.12,.16,brass);
+    if(main&&(front||west)){
+      const bays=Math.round(l/2.8),pitch=l/bays;
+      for(let j=0;j<bays;j++)
+        band((j+.5)*pitch,lobby-.36,depth+.022,pitch-.035,.625,.044,
+          ['#cc8147','#db9452','#d58a48','#c77c46'][j%4]);
+      band(m,lobby-.665,depth+.062,l,.04,.055,'#ffcf79');
+    }
+    if(b.lift&&front){
+      band(-.022,lobby-.36,depth/2,.044,.625,depth,'#de9351');
+      band(-.04,lobby-.735,depth/2,.08,.13,depth,'#ffc873');
+    }
+    if(b.lift)return;
   }
-  // Projecting bronze blades, deep champagne corner posts and cornice.
-  if(west||front||south)for(let j=1;j<n;j++){
-    if(south&&j*w<l-6)continue;
-    band(j*w,(top+lobby)/2,.32,.1,top-lobby,.39,j%3?bronze:brass);
-  }
-  band(m,wall-.31,.21,l,.62,.48,cap);
-  if(l>4)band(.15,(top+lobby)/2,.31,.3,top-lobby,.49,cap);
-  const depth=front?3.1:1.05;
-  band(m,lobby-.4,depth/2,l,.8,depth,bronze);
-  band(m,lobby-.74,depth+.08,l,.12,.16,brass);
   const head=lobby-.8;
   const corner=b.campusArt.edge>=0&&(front||west);
-  if(corner)pierpointGlass({p,band},kit,l,front);
+  if(corner)pierpointGlass({p,band},b.campusArt.lobbyOnly?{...kit,wall:base+b.campusArt.roofLevel}:kit,l,front,pane);
   for(let j=0;j<n;j++){
     const a=j*w;
     if(corner&&(front||j>=n-15))continue;
-    face(a+.06,a+w-.06,base-.45,head-base+.45,j%4?'#213541':'#455560');
+    if(lane){
+      face(a+.06,a+w-.06,base-.45,3.65,j%2?'#557e90':'#7498a2');
+      face(a+.06,a+w-.06,base+3.2,head-base-3.2,'#94b9c1');
+      band(a+.05,base+2,.29,.11,4.8,.25,bronze);
+      band(a+w/2,base+3.2,.28,w,.1,.12,cap);
+    }else face(a+.06,a+w-.06,base-.45,head-base+.45,j%4?'#213541':'#455560');
   }
   if(south&&l>14){
     // Paired splayed supports behind the Warriors Way fascia.
@@ -268,7 +340,15 @@ function thirdWall(b,kit){
     }
   }
   if(!front)return;
-  for(let j=0;j<9;j++)band(m,head-.08,.35+j*.3,l,.15,.21,j%2?'#eaae55':'#ffda86');
+  // Continue the Pierpoint lining past the recessed storefront to the
+  // original Third Street corner. Only the upper shell owns the end cap.
+  const over=b.campusArt.walk||0;
+  const lining=(d,h,depth,t)=>band(m-over/2,head-h/2,d,l+over,h,depth,t);
+  // Bronze returns frame a reflective strip next to the outer slats.
+  lining(.84,.085,1.2,'#b8c4be');
+  for(const d of [.3,1.43])lining(d,.14,.19,'#f9b851');
+  for(let j=0;j<10;j++)lining(1.62+j*.145,.155,.112,j%3?'#edac5a':'#ffda86');
+  for(let j=1;j<16;j++)band(j*l/16,head-.14,1.66,.036,.029,2.76,'#664737');
   band(m,base+2,.15,6.2,4,.14,'#865c3c');
   for(let j=0;j<4;j++){
     const a=m+(j-1.5)*1.39;
@@ -284,7 +364,7 @@ function thirdWall(b,kit){
 // Bronze stairs on the north terrace are distinct from 1515's south-side lobby.
 // The glass is an open framework in front of a shallow, shaded reveal. No
 // transparent material sorting, private interiors or cuts in the collision rim.
-function pierpointGlass({band,p},kit,l,front){
+function pierpointGlass({band,p},kit,l,front,pane){
   const {base,wall,quad,tri}=kit;
   const width=front?l:l*Math.min(1,15/Math.round(l/1.6)),start=l-width;
   const n=front?24:14,w=width/n,mid=l/2;
@@ -294,14 +374,14 @@ function pierpointGlass({band,p},kit,l,front){
     const a=start+j*w,c=a+w;
     if(front&&j>=10&&j<14)continue;
     // Pale floor and overhead returns recede to the back of the glass.
-    panel(a,c,base-.6,3.88,.105,['#507581','#709497','#66838c','#415d67'][j%4]);
+    panel(a,c,base-.6,3.88,.105,pane(2,['#507581','#709497','#66838c','#415d67'][j%4]));
     panel(a,c,base+3.28,1.12,.105,j%3?'#a47b55':'#d4ab72');
     quad(p(a,base+.09,.13),p(c,base+.09,.13),p(c,base+.09,.74),p(a,base+.09,.74),'#bea886');
     band(a+w*.5,base+3.76,.24,w*.75,.085,.14,pale);
     if(j%3===1)band(a+w*.28,base+1.92,.33,.21,4.24,.22,'#dfc19b');
     // Short angled glints leave an unobstructed view between the posts.
     const y=base+2.45+(j%3)*.18;
-    tri(p(a+.06,y,.57),p(a+.06,base+3.26,.57),p(c-.08,base+3.26,.57),'#abc9cb');
+    tri(p(a+.06,y,.57),p(a+.06,base+3.26,.57),p(c-.08,base+3.26,.57),pane(3,'#abc9cb',24));
     band(a+.05,base+1.96,.66,.09,4.84,.14,dark);
     band(a+w/2,base+3.32,.66,w,.1,.14,bronze);
   }
@@ -321,9 +401,14 @@ function pierpointGlass({band,p},kit,l,front){
     // A narrow planted margin only, outside the door and the lane.
     const a=mid+s*10;
     band(a,base+.09,.48,7,.46,.85,'#a69a82');
-    band(a,base+.34,.48,6.88,.09,.74,'#445847');
+    // Cast seat ends stay inside the existing planted margin.
+    for(const end of [-1,1]){
+      band(a+end*2.7,base+.385,.48,1.6,.13,.85,'#e3d5bc');
+      band(a+end*2.7,base+.295,.9,1.54,.05,.025,'#675748');
+    }
+    band(a,base+.34,.48,3.78,.09,.74,'#445847');
     for(let j=0;j<24;j++){
-      const t=a-3.23+j*.28,y=base+.64+.27*Math.sin(j*2.1)**2;
+      const t=a-1.66+j*.144,y=base+.64+.27*Math.sin(j*2.1)**2;
       for(const d of [-1,1])tri(p(t-.19,base+.34,.8),p(t+d*.23,y,.58+d*.16),
         p(t+.2,base+.34,.71),d>0?'#94a959':'#587c57');
     }
@@ -366,6 +451,289 @@ function bronzeSteps({x,z,u,v},ground,kit,store,offset){
       run(-.38,1,s*1.1,'#76432f');
       run(1.04,1.12,s*1.15,'#e8c592');
       band(c+.475,h+.31,s*1.14,.95,1.38,.1,'#995631');
+    }
+  }
+}
+
+
+// Third St's covered walk widens from 12 ft to 21 ft 6 in.
+// https://sfplanning.s3.amazonaws.com/commissions/cpcpackets/2008.0850OFA-02%20UBER.pdf#page=5
+// Keep the four upper corners and landing positions. Only the street-level
+// west wall steps back. The lower roof surfaces are quantized approximations
+// of the surveyed relief, not an atrium extending to street level.
+function thirdVolumes(data,h){
+  const outer=h.rim[0],art=h.campusArt,i=art.edge;
+  if(h.rim.length!==1||outer.length!==4||art.reverse)return;
+  const [a,b,c,d]=outer.map((_,k)=>outer[(k+i)%4]);
+  const width=Math.hypot(b[0]-a[0],b[1]-a[1]),length=Math.hypot(d[0]-a[0],d[1]-a[1]);
+  if(b[0]-a[0]<43||width>47||d[1]-a[1]<80||length>86)return;
+  const cell=[...data.cells.values()].find(p=>p.houses.includes(h));
+  if(!cell)return;
+  const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+  const at=(u,v)=>mix(mix(a,b,u/width),mix(d,c,u/width),v/length);
+  const walk=9.5*.3048,soffit=4.4,roof=32.6;
+  const ground=outer.slice();
+  ground[i]=at(walk,0);
+  ground[(i+3)%4]=at(walk,length);
+  const [x,z]=at((walk+width)/2,0);
+  const anchor={x,z};
+  const cut=(u,v,r,s)=>[at(u,v),at(u,s),at(r,s),at(r,v)];
+  const common={x:h.x,z:h.z,anchor,shape:'flat',tiered:true,unknown:false,
+    pitched:false,part:'band',levels:1,colour:h.colour,metadata:h.metadata};
+  let lift=soffit;
+  const tier=(height,holes,tile)=>{
+    const first=lift===soffit;
+    const area=holes.reduce((s,[u,v,r,t])=>s+(r-u)*(t-v),0);
+    cell.houses.push({...common,height,lift,tile,size:h.size-area,
+      rim:[outer,...holes.map(rect=>cut(...rect))],
+      campusArt:{edge:i,materials:art.materials,wall:first?upper:reveal}});
+    lift=height;
+  };
+  tier(27.1,[],'#847f73');
+  tier(28.5,[[10,19,28,24]],'#999486');
+  tier(29.6,[[10,19,28,29]],'#919b92');
+  tier(30.7,[[10,19,28,33]],'#818b85');
+  tier(roof,[[10,19,28,37]],'#aaa9a4');
+  Object.assign(h,{anchor,rim:[ground],height:soffit,levels:1,size:h.size-walk*length,
+    campusArt:{...art,lobbyOnly:true,walk,roofLevel:roof}});
+  // Only the first upper part paints the continuous skin. Each higher part
+  // owns its collision ring, roof surface and the exposed inside of the cut.
+  function upper(part,kit){
+    const base=kit.base-soffit;
+    thirdWall({...part,levels:6},{...kit,base,wall:base+roof});
+    if(kit.i!==(i+3)%4)return;
+    // Third Street soffit, SHoP project photo 007. Approximate the
+    // mirrored recess with folded cheeks below the intact slab.
+    const pt=(u,v,h)=>{const [x,z]=at(u,v);return [x,kit.base-h,z]};
+    const strip=(u,r,h,t,paint,start=0,end=length)=>
+      kit.quad(pt(u,start,h),pt(r,start,t),pt(r,end,t),pt(u,end,h),paint);
+    strip(0,1.42,.025,.025,'#503729');
+    for(let j=0;j<10;j++){
+      const u=.025+j*.14;
+      strip(u,u+.106,.128,.128,j%3?'#e6a557':'#ffcb7d');
+      strip(u+.106,u+.106,.128,.025,'#92603a');
+    }
+    strip(1.42,1.76,.13,.035,'#f8b14b');
+    strip(walk-.44,walk,.035,.13,'#ffcf81');
+    const bays=Math.round(length/2.8),pitch=length/bays;
+    for(let j=0;j<bays;j++){
+      const v=j*pitch;
+      strip(1.76,walk-.44,.035,.035,j%3?'#b9c9c7':'#e1d5ba',v,v+pitch);
+      strip(0,walk,.14,.14,'#644535',v,v+.036);
+      strip(.61,.8,.134,.134,'#473627',v+1,v+1.21);
+      strip(.65,.76,.138,.138,'#fff2bb',v+1.04,v+1.17);
+    }
+  }
+  function reveal(part,kit){
+    if(!kit.courtyard)return;
+    const {x,z,u,v,l,wall,base}=kit;
+    const {band}=surface(x,z,(u-x)/l,(v-z)/l,kit);
+    band(l/2,wall-.1,.1,l,.18,.2,'#b4aa99');
+    for(let j=1;j<l-1;j+=2)band(j,(wall+base)/2,.11,.09,wall-base,.13,'#909896');
+  }
+}
+
+// Mission Bay Block 26, 1455 Third, north of Pierpoint. SF Planning
+// 2008.0850OFA-02, SHoP sheets 39-40 (west and south). OpenFreeMap
+// z14/2621/6333: bind only the visible 59.6 x 29.8 m tower. The wider
+// hide_3d envelope shares its two west corners but is not a second tower.
+function pierpointTower(data,frame){
+  const corners=[[37.77015076,-122.38921881],[37.77018893,-122.38854289],
+    [37.76992178,-122.38851607],[37.76988362,-122.38919199]]
+    .map(([lat,lon])=>frame.position(lat,lon));
+  for(const cell of data.cells.values())for(const h of cell.houses){
+    if(h.lift||h.model||h.part||h.campusArt||h.height!==54||h.rim.length!==1)continue;
+    const r=h.rim[0];
+    if(r.length!==4||!corners.every(([x,z])=>r.some(([u,v])=>Math.hypot(x-u,z-v)<1)))continue;
+    Object.assign(h,{levels:11,unknown:false,pitched:false,tiered:true,shape:'flat',
+      colour:'#263945',metadata:{...h.metadata,'building:material':'glass'},
+      campusArt:{wall:towerWall,reverse:winding(r)<0}});
+    const [[x,z],,,[u,v]]=corners;
+    const length=Math.hypot(x-u,z-v),dx=(x-u)/length,dz=(z-v)/length;
+    // Match the exact local axes of towerWalk. The grass patch samples on
+    // a coarser grid, so allow half a blade cell at the outer boundary.
+    data.mask.paving=(px,pz)=>{
+      const a=(px-u)*dx+(pz-v)*dz,d=(px-u)*dz-(pz-v)*dx;
+      return (a>=-.55&&a<=length+.55&&d>=-.55&&d<=3.8)||
+        (a>=-7.55&&a<=.55&&d>=-18.55&&d<=3.8);
+    };
+    cell.sites.push({kind:'monument',x:u,z:v,u:x,v:z,draw:towerWalk,
+      art:{id:'sf-pierpoint-ichiren',x:u+dx*artA+dz*artD,z:v+dz*artA-dx*artD,radius:1.5}});
+    return;
+  }
+}
+
+// Local +a runs north from the SW corner on Third and west on Pierpoint.
+// The mapped solid backs the reveals. Muted panes sit behind projecting
+// transoms, bronze pressure caps and the occasional folded vent frame.
+function towerWall(b,kit){
+  let {x,z,u,v}=kit;
+  const {wall,base,l,quad,courtyard}=kit;
+  if(courtyard)return;
+  if(b.campusArt.reverse){[x,u]=[u,x];[z,v]=[v,z]}
+  const dx=(u-x)/l,dz=(v-z)/l,{p,band}=surface(x,z,dx,dz,kit);
+  const west=dz<-.94,south=dx<-.94,commons=west||south;
+  const n=Math.round(l/1.49),w=l/n,m=l/2;
+  const bronze='#986748',rim='#d6ae7b',iron='#35434a';
+  const floor=base+5.08,top=wall-.54,step=(top-floor)/11;
+  const panel=(a,c,y,h,d,t)=>quad(p(a,y,d),p(a,y+h,d),p(c,y+h,d),p(c,y,d),t);
+  // Ten occupied levels above the storefront, then the mechanical screen.
+  for(let k=0;k<11;k++){
+    const y=floor+k*step;
+    band(m,y+.11,.22,l,.22,.38,iron);
+    band(m,y+.235,.406,l,.055,.07,rim);
+    for(let j=0;j<n;j++){
+      const a=j*w+.05,c=(j+1)*w-.05,f=1-(j+.5)/n;
+      // Staggered projecting glass boxes on the two Commons elevations.
+      const bay=west?((k<3&&f>.7)||(k>=7&&k<=9&&f>.12&&f<.37)||
+        (k>=6&&k<=8&&f>.52&&f<.69)):
+        south&&((k<2&&f<.23)||(k>=5&&k<7&&f>.21&&f<.34)||
+          (k>=6&&k<9&&f>.44&&f<.59)||(k>=8&&f>.82));
+      const d=bay?.365:.075;
+      panel(a,c,y+.24,step-.26,d,bay?'#8ba6ae':commons?'#577483':'#516d7e');
+      if(bay){
+        for(const edge of [a,c])quad(p(edge,y+.24,.08),p(edge,y+step,.08),
+          p(edge,y+step,d),p(edge,y+.24,d),'#42555e');
+      }
+    }
+    if(!commons)continue;
+    // Inner wood screens stop short of the two bridge arrivals.
+    const run=west?(k<3?[.32,.99]:k===3?[.63,1]:k>=7?[.34,.48]:[.63,.98]):
+      k===2?[0,.7]:k===3?[0,.49]:k===4?[0,.26]:k===9?[.58,.76]:null;
+    if(run)for(let t=1;t<14;t++)
+      panel(l*run[0],l*run[1],y+.19+t*(step-.25)/14,.09,.16,'#b88760');
+    if(south&&k>=3&&k<=6){
+      const a=l*(.86-(k-3)*.215),c=a-l*.17;
+      // Inclined cherry stringer, landing and guard inside the outer grid.
+      for(const h of [0,1.04]){
+        const size=h?.07:.27;
+        quad(p(a,y+h,.29),p(a,y+h+size,.29),p(c,y+step+h+size,.29),p(c,y+step+h,.29),'#cf8951');
+      }
+      band(c-l*.0225,y+step,.29,l*.045,.18,.16,bronze);
+    }
+    for(let j=west?1:3;j<n-2;j+=8){
+      if(k===2||k===4||k===10)continue;
+      const a=j*w,c=a+2*w,h=y+step-.18;
+      band(a+w,h,.47,w*2,.11,.3,bronze);
+      for(const s of [a,c])quad(p(s-.045,y+.34,.71),p(s+.045,y+.34,.71),p(s+.045,h,.45),p(s-.045,h,.45),rim);
+      band(a+w,y+.34,.71,w*2,.1,.1,rim);
+    }
+  }
+  for(let j=0;j<=n;j++){
+    const a=j*w;
+    band(a,(floor+top)/2,.29,.105,top-floor,.54,commons?bronze:iron);
+    if(commons)band(a,(floor+top)/2,.575,.085,top-floor,.045,rim);
+  }
+  band(m,wall-.27,.22,l,.54,.58,bronze);
+  if(commons)band(.06,(floor+top)/2,.34,.36,top-floor,.7,rim);
+
+  const head=floor-.68,reach=commons?1.9:.48;
+  band(m,head+.34,reach/2,l,.68,reach,bronze);
+  band(m,head+.08,reach,l,.16,.1,'#edb969');
+  if(commons)for(let j=0;j<11;j++)
+    band(m,head-.04,.25+j*.15,l,.08,.112,j%3?'#da9855':'#f9ce80');
+  if(west)band(-reach/2,head+.34,reach/2,reach,.68,reach,bronze);
+  for(let j=0;j<n;j++){
+    const a=j*w;
+    const door=west&&(j===1||j===2);
+    panel(a+.055,a+w-.055,base-.65,3.86,.08,door?'#56717b':'#375564');
+    panel(a+.055,a+w-.055,base+3.21,head-base-3.21,.09,'#748d90');
+    band(a,base+1.91,.21,.095,4.95,.28,door?rim:iron);
+    if(door){
+      band(a+w/2,base+.14,.23,w,.28,.15,bronze);
+      band(a+(j===1?w-.16:.16),base+1.35,.39,.055,1.25,.11,rim);
+    }
+    if(commons&&j%4===0)band(a+w*.5,head-.085,1.15,.65,.045,.13,'#ffedbd');
+    if(south&&j>n*.53&&j<n-3)for(let t=0;t<5;t++)
+      band(a+(t+.5)*w/5,base+1.98,.32,.086,4.72,.25,t%2?bronze:'#bd8658');
+  }
+  band(m,base+3.21,.21,l,.1,.26,bronze);
+  band(m,base+.055,.14,l,.11,.23,iron);
+}
+
+const artA=-4.55,artD=-6.45;
+// Join the Third St frontage to the Pierpoint approach in the same local
+// frame. Negative a goes south, negative d goes east. Keep the bend flush.
+function towerWalk({x,z,u,v},ground,kit,store,offset){
+  const l=Math.hypot(u-x,v-z),{p,band}=surface(x,z,(u-x)/l,(v-z)/l,kit);
+  const at=(a,d)=>{const [x,,z]=p(a,0,d);return [x,ground(x,z)+.065,z]};
+  const path=(a0,a1,d0,d1,rows,cols)=>{
+    for(let j=0;j<rows;j++)for(let k=0;k<cols;k++){
+      const a=a0+j*(a1-a0)/rows,c=a0+(j+1)*(a1-a0)/rows;
+      const d=d0+k*(d1-d0)/cols,e=d0+(k+1)*(d1-d0)/cols;
+      const corners=[at(a,d),at(c,d),at(c,e),at(a,e)];
+      if(corners.every(q=>Number.isFinite(q[1])))kit.quad(...corners,['#bcb6a9','#c9c3b7','#ccc7bc','#c6bfb3'][(j+2*k)%4]);
+    }
+  };
+  path(0,l,0,3.25,24,4);
+  path(-7,0,-18,3.25,7,20);
+  for(const a of [9,20]){
+    const y=at(a,.48)[1];
+    if(!Number.isFinite(y))continue;
+    for(const side of [-1,1])band(a+side*1.12,y+.17,.52,.24,.45,.56,'#968d7e');
+    for(let j=0;j<6;j++)band(a,y+.42,.26+j*.104,3,.095,.086,j%2?'#bb8354':'#946141');
+  }
+  // Masako Miki, Ichiren-Bozu (2020), Henrik Kam's view from the plaza.
+  // https://jessicasilvermangallery.com/wp-content/uploads/2024/07/2021-November_Miki_Art-Plugged.pdf#page=6
+  // Stylized estimate. Keep the west door and the centre of the lane free.
+  const [cx,grade,cz]=at(artA,artD);
+  if(!Number.isFinite(grade))return;
+  band(artA,grade+.03,artD,2.12,.33,2.65,'#aaa59f');
+  band(artA,grade+.21,artD,2.16,.12,2.69,'#dad6cc');
+  const profile=[[0,.39,0],[.16,.56,-.04],[.51,.8,-.11],[.89,.84,-.17],[1.24,.72,-.19],
+    [1.54,.46,-.11],[1.72,.44,.04],[2.13,.71,.17],[2.53,.77,.23],[2.89,.62,.21],
+    [3.16,.36,.12],[3.36,.4,-.02],[3.71,.61,-.13],[4.05,.65,-.16],[4.36,.52,-.13],
+    [4.62,.29,-.04],[4.81,.38,.07],[5.08,.44,.11],[5.3,.36,.12],[5.46,.21,.1],[5.52,0,.09]];
+  let last;
+  for(const [h,r,lean] of profile){
+    const ring=Array.from({length:16},(_,i)=>{
+      const t=i*Math.PI/8;
+      return p(artA+lean*.53+Math.cos(t)*r*.91,grade+.27+h,artD+lean+Math.sin(t)*r);
+    });
+    if(last)for(let j=0;j<16;j++){
+      const k=(j+1)%16;
+      // A narrow tonal range makes the lobes readable in night lighting.
+      const shade=['#166acf','#1977d8','#2482dd','#398ee2','#247bd2','#1768c2','#1056b2','#0a50aa'][j>>1];
+      kit.quad(last[j],last[k],ring[k],ring[j],shade);
+    }
+    last=ring;
+  }
+  if(store&&offset)store.add(round(offset.x+cx,offset.z+cz,.84,offset.y+grade-.12,offset.y+grade+5.79,'thing'));
+}
+
+
+// 1560 Third Street, UCSF Mission Bay Housing East. Hand-marked crowns in
+// metres east/south of the capture centre, estimated height and diameter.
+// The three broad crowns can each span several stems. Species unknown.
+function hearstCanopies(data,frame,key){
+  const [ox,oz]=frame.position(37.7690864,-122.38975525);
+  const scale=frame.span*16384/(40075016.686*Math.cos(37.7690864*Math.PI/180));
+  for(const [east,south,height,width] of [
+    [23.686,-4.314,12.6,3.1],[23.911,-11.433,8,6.3],
+    [22.704,-16.441,12.5,3.3],[22.578,-23.785,7.7,7.3],
+    [21.421,-30.385,12.1,3.6],[21.116,-37.883,7.6,5.8],
+    [20.778,-42.453,12.4,3.5]
+  ]){
+    const x=ox+east*scale,z=oz+south*scale,cell=data.cells.get(key(x,z));
+    if(!cell)continue;
+    let occupied=false;
+    for(const part of data.cells.values()){
+      if(part.trees.some(([u,v,,p])=>(p?.kind??p)!=='shrub'&&(x-u)**2+(z-v)**2<12.25)){
+        occupied=true;break;
+      }
+    }
+    if(occupied)continue;
+    // Match plants.js pivot heights and crown.js maximum radii. Keep the
+    // stem fixed, narrowing only for facade clearance. Street acceptance
+    // still checks the path, carriageway, rail, deck and adjacent walls.
+    const tall=height>10,radius=tall?3.27:3.37;
+    for(const fraction of [1,.8,.6]){
+      const spread=width*.5*fraction/radius;
+      if(!data.treeFits(x,z,radius*spread+.45))continue;
+      cell.trees.push([x,z,'mapped',{kind:tall?'tree_round_b':'tree_round_a',
+        spread,rise:(height+.085)/(tall?9.18:7.02),tint:tall?'#557c4e':'#466e4c',
+        footwayRadius:Math.max(.2,.75*spread)+.2}]);
+      break;
     }
   }
 }

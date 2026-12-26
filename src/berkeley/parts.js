@@ -8,7 +8,11 @@ export const minFootprint=1;
 // at its exact mapped roofline and the map omits the lower building part.
 export function towerParts(cells,hidden,inside,at){
   const tiers=[],byHeight=new Map();
-  for(const {houses} of cells.values())for(const h of houses)if(h.lift>=6)tiers.push(h);
+  // A single-storey podium can carry several setbacks. Require a visible
+  // supporting volume for low starts so open passages stay open.
+  for(const {houses} of cells.values())for(const h of houses){
+    if(h.lift>=6||h.lift>=3&&h.size>=45)tiers.push(h);
+  }
   if(!tiers.length)return;
   for(const h of hidden){
     if(!byHeight.has(h.height))byHeight.set(h.height,[]);
@@ -35,17 +39,20 @@ export function towerParts(cells,hidden,inside,at){
   const moved=[];
   for(const h of tiers.sort((a,b)=>a.lift-b.lift||b.size-a.size)){
     const i=Math.floor(h.x/128),j=Math.floor(h.z/128);
+    const candidates=h.lift>=6&&h.size>=45&&h.height-h.lift>=6?byHeight.get(h.lift):null;
     let base,occupied=false;
     for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++){
       for(const b of cells.get(u+','+v)?.houses||[]){
         if(b.lift>=h.lift||Math.abs(b.x-h.x)>115||Math.abs(b.z-h.z)>115)continue;
+        // Only outline recovery needs to check occupancy at other heights.
+        if(b.height!==h.lift&&(!candidates||occupied))continue;
         if(!covers(b,h.x,h.z))continue;
         occupied=true;
         if(b.height===h.lift&&b.size>=h.size*.5&&spans(b,h)&&(!base||b.size<base.size))base=b;
       }
     }
-    if(!occupied&&h.size>=45&&h.height-h.lift>=6){
-      for(const b of byHeight.get(h.lift)||[]){
+    if(!occupied&&candidates){
+      for(const b of candidates){
         if(Math.abs(b.x-h.x)>115||Math.abs(b.z-h.z)>115||b.size<h.size*.75||b.size>h.size*16)continue;
         if(spans(b,h)&&!crossesRoute(b)&&(!base||b.size<base.size))base=b;
       }
@@ -53,6 +60,9 @@ export function towerParts(cells,hidden,inside,at){
     }
     if(!base||base.lift&&!base.tiered)continue;
     const anchor=base.anchor??={x:base.x,z:base.z};
+    // The upper part independently confirms the supporting roof elevation,
+    // even when 5 m would otherwise be treated as a missing tile height.
+    base.unknown=false;
     base.tiered=h.tiered=true;base.pitched=false;
     h.anchor=anchor;
     const from=at(h.x,h.z),to=at(anchor.x,anchor.z);

@@ -1,7 +1,7 @@
 // A small metric frame near the current destination keeps GPU coordinates precise.
 export const N=16384;
 // Campus coordinates in metres. The survey origin stays at the Campanile.
-export const gladeStart={x:-176.13,z:-106.35,yaw:.92,pitch:-.102};
+export const gladeStart={x:-176.13,z:-106.35,yaw:.92,pitch:.05};
 const rad=Math.PI/180;
 export function projection(){
   const frame={};

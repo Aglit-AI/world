@@ -4,6 +4,12 @@ import * as T from 'three';
 // Bake the warped currents, crossed waves, light ribbons and bed stones once.
 // Hardware mipmaps merge their highlights before they become subpixel.
 let swatch;
+// A hot pool import owns a separate, versioned swatch. Never release the
+// initial module's texture, shared by the running streams and open water.
+export function releaseWaterDetail(){
+  swatch?.dispose();
+  swatch=undefined;
+}
 export function waterDetail(){
   if(swatch)return swatch;
   const n=128,bytes=new Uint8Array(n*n*4),tau=Math.PI*2;

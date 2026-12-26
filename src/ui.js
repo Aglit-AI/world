@@ -1,3 +1,5 @@
+import { artworks } from './berkeley/publicArt.js';
+import { artCollection } from './artCollection.js';
 import { passport } from './passport.js';
 import { compactGraphics } from './quality/index.js';
 import { survey } from './survey.js';
@@ -1127,7 +1129,7 @@ function buildWorldLayer() {
   wl.playerTag = document.createElement('div');
   wl.playerTag.className = 'traveler-tag';
   L.append(wl.playerTag);
-  for(const label of ['animal','tree']){
+  for(const label of ['animal','tree','transit','flight']){
     const tag=wl[label]=document.createElement('span');
     tag.className='ntag ntag-name on';
     tag.style.pointerEvents='none';tag.style.opacity='0';
@@ -1328,13 +1330,13 @@ function updateWorldLayer(dt) {
     setTx(wl.playerTag, 'translate3d(' + r2(_px) + 'px,' + r2(_py) + 'px,0) translate(-50%,-100%)');
   }
   if (G.mode === 'play') { updateEnemyBars(); updateNpcTags(); }
-  for(const label of ['animal','tree']){
+  for(const label of ['animal','tree','transit','flight']){
     const ob=G.mode==='play'&&G.sys.real?.[label],tag=wl[label];
     if(!ob||!project(ob.x,ob.y,ob.z)||_px<0||_px>ui.vw||_py<0||_py>ui.vh){setOp(tag,0);continue}
     const d=Math.hypot(G.player.pos.x-ob.x,G.player.pos.z-ob.z);
     setTxt(tag,ob.name);
     setTx(tag,'translate3d('+r2(_px)+'px,'+r2(_py)+'px,0) translate(-50%,-100%)');
-    setOp(tag,Math.max(0,Math.min(label==='tree'?.56:.79,((label==='tree'?6.5:12)-d)*.35)));
+    setOp(tag,label==='flight'?.82:Math.max(0,Math.min(label==='tree'?.56:.79,((label==='tree'?6.5:12)-d)*.35)));
   }
   updateBeacon();
   updateStamina(dt);
@@ -1588,7 +1590,7 @@ const menu = {
 };
 const MENU_META = {
   friends: ['Friends', 'heart'],
-  passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], roster: ['Your character', 'hero'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Gear & stats', 'hero'], inventory: ['Inventory', 'bag'],
+  art: ['Art', 'board'], passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], roster: ['Your character', 'hero'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Gear & stats', 'hero'], inventory: ['Inventory', 'bag'],
   quests: ['Quests', 'quest'], journey: ['Account', 'save'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
@@ -1609,7 +1611,7 @@ export function openMenu(id, arg) {
     G.menu = id;
     setMode('menu');
   } else if (G.mode === 'menu') {
-    const child = menu.id === 'pause' && ['friends', 'passport', 'survey', 'settings', 'explore', 'journey', 'quests'].includes(id)
+    const child = menu.id === 'pause' && ['friends', 'passport', 'art', 'survey', 'settings', 'explore', 'journey', 'quests'].includes(id)
       || menu.id === 'settings' && (id === 'roster' || id === 'character')
       || menu.id === 'journey' && (id === 'settings' || id === 'friends');
     menu.returnTo = child ? { id: menu.id, parent: menu.returnTo } : null;
@@ -1785,6 +1787,7 @@ function partyHeroes() { return G.party.members.slice(); }
 // ---- pause ----
 const SLIME_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="a" style="--ic:#6db7f2" d="M6 9Q12 4 18 9L22 4Q23 8 20 11L23 10Q23 14 19 15Q20 21 15 19Q12 20 9 19Q4 21 5 15Q1 14 1 10L4 11Q1 8 2 4Z"/><path fill="#ebfff7" d="M12 11C6 7 4 17 12 18C20 17 18 7 12 11"/><path class="k" d="M8 13a1.4 1.8 0 1 0 2.8 0a1.4 1.8 0 1 0-2.8 0M13.2 13a1.4 1.8 0 1 0 2.8 0a1.4 1.8 0 1 0-2.8 0"/><path stroke="#ffbc43" stroke-width="1.5" fill="none" d="M20 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0"/></svg>';
 SCREENS.friends = { custom:true, build:login.showFriends };
+SCREENS.art = { custom:true, build(host) { artCollection(host,artworks); } };
 SCREENS.passport = { custom:true, build:passport };
 SCREENS.survey = { custom:true, build(host) { survey(host,G); } };
 SCREENS.pause = { render() {
@@ -1800,10 +1803,12 @@ SCREENS.pause = { render() {
   return '<div class="pause-layout scroll" data-scroll="pause"><div>' +
     '<div class="pause-actions">' + action('close', 'Resume', 'lamp', '', 'gold') + page('settings') +
     action('journey', login.account.state === 'in' ? 'My journey' : 'Sign in &amp; save', 'save') + page('friends') + '</div>' +
-    group('Adventure', page('map'), page('quests'), page('inventory'), G.sys.wildlife && action('pets', 'Your pets', 'pet'),
-      page('passport'), page('explore', 'Explore &amp; build'), G.sys.net && action('together', 'Play together', 'hero'),
-      G.sys.village && action('villages', 'Villages', 'lamp'), G.sys.fishing && action('fishbook', 'Fish journal', 'fish'),
+    group('Adventure', page('map'), page('quests'), page('inventory'),
+      page('explore', 'Explore &amp; build'), G.sys.net && action('together', 'Play together', 'hero'),
+      G.sys.village && action('villages', 'Villages', 'lamp'),
       G.sys.homemade?.inside && action('myworld', 'Back to the island', 'back')) +
+    group('Collections', page('passport'), page('art'), G.sys.wildlife && action('pets', 'Your pets', 'pet'),
+      G.sys.fishing && action('fishbook', 'Fish journal', 'fish')) +
     group('Game', page('survey'), action('quit', 'Quit to title', 'back', '', 'ghost')) +
     '<details class="pause-help"><summary>Keyboard &amp; mouse</summary><div class="keys">' + kh + '</div></details></div></div>';
 } };
@@ -1926,8 +1931,9 @@ const SETTINGS = [
   ['master', 'Master volume', 'range', 0, 1], ['music', 'Music', 'range', 0, 1], ['sfx', 'Sound effects', 'range', 0, 1],
   ['voices', 'Character voices', 'bool'],
   ...(cityStats.available ? [
-    ['shareCities', 'Share in-game cities with Google Analytics', 'bool'],
-    ['shareErrors', 'Share crash and error reports with Google Analytics', 'bool']
+    ['shareVisits', 'Share visits to this site', 'bool'],
+    ['shareCities', 'Share cities visited in game', 'bool'],
+    ['shareErrors', 'Share crash and error reports', 'bool']
   ] : []),
   ['sens', 'Look sensitivity', 'range', 0.3, 2.5], ['invertY', 'Invert vertical look', 'bool'],
   ['quality', 'Graphics quality', 'choice', ['low', 'medium', 'high']],
@@ -1939,6 +1945,7 @@ const SETTINGS = [
   ['friendlyFire', 'Friendly fire', 'bool'],               // src/duel/: players who both have it on can hurt each other in a shared world
 ];
 function setSetting(key, value) {
+  if (key === 'shareVisits') return cityStats.visitConsent(value);
   if (key === 'shareCities') return cityStats.consent(value);
   if (key === 'shareErrors') return cityStats.errorConsent(value);
   G.settings[key] = value;
@@ -1998,12 +2005,14 @@ function settingRows() {
   const st = G.settings;
   let h = '';
   for (const s of SETTINGS) {
-    const key = s[0], v = key === 'shareCities' ? cityStats.sharing() : key === 'shareErrors' ? cityStats.sharingErrors() : st[key];
+    const key = s[0], v = key === 'shareVisits' ? cityStats.sharingVisits() : key === 'shareCities' ? cityStats.sharing() : key === 'shareErrors' ? cityStats.sharingErrors() : st[key];
+    if (key === 'shareVisits') h += '<p class="fine"><strong>Optional Google Analytics</strong><br>Each option allows analytics session cookies. Visit sharing counts this page now and each time you open it. Google receives your IP address. Ads stay off. City reports skip your starting city and require 10 seconds in a new city.</p>';
     h += '<div class="set-row"><label>' + s[1] + '</label><div class="set-ctl">';
     if (s[2] === 'range') h += '<input type="range" data-set="' + key + '" min="' + s[3] + '" max="' + s[4] + '" step="0.05" value="' + v + '"><span class="set-val">' + Math.round(v * 100) + '%</span>';
     else if (s[2] === 'bool') h += '<button class="seg' + (v ? ' on' : '') + '" data-act="set" data-arg="' + key + '=1">On</button><button class="seg' + (v ? '' : ' on') + '" data-act="set" data-arg="' + key + '=0">Off</button>';
     else for (const o of s[3]) h += '<button class="seg' + (v === o ? ' on' : '') + '" data-act="set" data-arg="' + key + '=' + o + '">' + cap(o) + '</button>';
     h += '</div></div>';
+    if (key === 'shareErrors') h += '<div class="fine" role="status" id="reporting-status">' + cityStats.reportingStatus() + '</div>';
   }
   h += '<div class="set-row"><label>Display</label><div class="set-ctl"><button class="seg" data-act="fullscreen">Toggle fullscreen</button></div></div>';
   if (G.sys.opening) h += '<div class="set-row"><label>Opening</label><div class="set-ctl"><button class="seg" data-act="opening">See the opening again</button></div></div>';
@@ -2423,6 +2432,43 @@ function mapSideHtml() {
     lg('camp', '#e8432e', 'Enemy camps cleared', count(w.campsEver) + ' / ' + CAMPS.length) + lg('chest', '#ffcf5a', 'Chests opened', count(w.chests) + ' / ' + CHESTS.length) +
     lg('shard', '#7f8fff', 'Hollow Shards found', (w.shardsTotal || 0) + ' / ' + SHARDS.length) + lg('boss', '#e8432e', 'Great foes') + lg('lumen', '#ffe95e', 'Tracked objective') + '</div>';
 }
+// The immutable loopback preview hands off one position to exactly one build.
+// Consume first so an invalid record or an interrupted boot cannot replay later.
+function takeWorldResume() {
+  if (!['localhost','127.0.0.1','[::1]'].includes(location.hostname)) return null;
+  try {
+    const key = 'world-hot-resume-v1', raw = sessionStorage.getItem(key);
+    if (!raw) return null;
+    sessionStorage.removeItem(key);
+    const id = new URL(import.meta.url).pathname.match(/^[/]v[/]([a-f0-9]{10})[/]/)?.[1];
+    if (!id || !document.getElementById('dev-version') ||
+        performance.getEntriesByType('navigation')[0]?.type !== 'reload') return null;
+    const h = JSON.parse(raw), now = Date.now();
+    if (h.id !== id || ![h.stamp,h.lat,h.lon,h.altitude,h.yaw,h.pitch,h.dist].every(Number.isFinite) ||
+        h.stamp > now || now-h.stamp > 60000 || Math.abs(h.lat)>85 || Math.abs(h.lon)>180 ||
+        Math.abs(h.yaw)>Math.PI*2 || h.pitch<C.CAM_PITCH_MIN || h.pitch>C.CAM_PITCH_MAX ||
+        h.dist<C.CAM_DIST_MIN || h.dist>C.CAM_DIST_MAX || typeof h.fly !== 'boolean' ||
+        h.altitude<0 || h.altitude>20000 || (!h.fly && h.altitude>0.6) ||
+        (h.mounted !== undefined && typeof h.mounted !== 'boolean')) return null;
+    return h;
+  } catch { return null; }
+}
+let worldResume = takeWorldResume();
+async function resumePreview() {
+  if (!worldResume || !canRecover()) return;
+  const hot = worldResume;
+  worldResume = null;
+  title.saving = true;
+  try {
+    if (login.account.state === 'checking') await login.check();
+    if (login.account.waiting || login.account.closed || G.mode !== 'title' || menu.overlay) return;
+    const button = title.btns.querySelector('[data-act="local"],[data-act="enter"]');
+    await fullWorld(button, [hot.lat,hot.lon], { hot }, () => !login.account.waiting);
+  } finally {
+    title.saving = false;
+    if (G.mode === 'title') refreshTitle();
+  }
+}
 function openingSpot() {
   const start = new URLSearchParams(location.search).get('start')?.split(',').map(s => s.trim() ? Number(s) : NaN);
   return start?.length === 2 && Math.abs(start[0]) <= 85 && Math.abs(start[1]) <= 180 ? start : null;
@@ -2434,7 +2480,7 @@ async function prepareDistrict(start) {
   return district.prepare(start);
 }
 export function prepareOpeningWorld() {
-  return prepareDistrict(openingSpot());
+  return prepareDistrict(worldResume ? [worldResume.lat,worldResume.lon] : openingSpot());
 }
 export function canRecover() {
   return !title.saving && !G.sys.enteringWorld && G.mode === 'title' && !menu.overlay;
@@ -2954,7 +3000,10 @@ function onHit(e) {
 
 function bindEvents() {
   on('account:ready', refreshTitle);
-  on('boot:ready', (e) => { ui.hasSave = !!(e && e.hasSave); refreshTitle(); hideBoot(); });
+  on('boot:ready', (e) => { ui.hasSave = !!(e && e.hasSave); refreshTitle(); hideBoot();
+    // Let boot start its shared district warmup with the same coordinates first.
+    if (worldResume) queueMicrotask(resumePreview);
+  });
   on('mode:changed', (e) => applyMode(e && e.mode ? e.mode : G.mode));
   on('game:start', () => {
     ui.hasSave = true;

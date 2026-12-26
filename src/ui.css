@@ -583,7 +583,7 @@ body.preparing-world { background: radial-gradient(ellipse at 70% 30%,#65649d,#3
 .pause-actions .btn:last-child:nth-child(odd) { grid-column: 1 / -1; justify-content: center; }
 .pause-actions .btn:hover { background: var(--paper-shade) !important; }
 .pause-layout :is(button, summary):focus-visible { outline: 3px solid var(--gold-deep); outline-offset: 1px; }
-.mp-passport { width:min(55em,96vw); height:min(40em,94vh); }
+.mp-art, .mp-passport { width:min(55em,96vw); height:min(40em,94vh); }
 .passport { display:flex; flex-direction:column; gap:1em; }
 .passport-head { display:flex; align-items:center; justify-content:space-between; gap:.65em; flex-wrap:wrap; }
 .passport-head strong { font:700 1.22em var(--f-display); }
@@ -1362,6 +1362,16 @@ html { overscroll-behavior: none; }
   min-height:48px;min-width:106px;font-size:18px!important;touch-action:manipulation}
 .atlas-cancel {background:transparent;color:var(--ink);min-width:44px;min-height:44px;font-size:22px;cursor:pointer}
 .atlas-nav {z-index:4}
+.atlas-google {position:absolute;z-index:4;top:10px;right:10px;max-width:calc(100% - 78px);
+  min-height:44px;padding:5px 8px;cursor:pointer;background:#116c73;color:white;
+  border:2px solid #34304d;border-radius:12px;font:700 14px/1.15 system-ui;text-align:left;touch-action:manipulation}
+.atlas-google span {display:block;margin-top:2px;font:500 12px/1.15 system-ui}
+.atlas-google:hover {filter:brightness(1.12)}
+.atlas-google:focus-visible {outline:3px solid #107c88;outline-offset:2px}
+@media(max-height:520px),(max-width:420px){
+  .atlas-google {top:6px;right:6px;padding:4px 6px;font-size:13px}
+  .atlas-google span {font-size:11px}
+}
 .atlas-nav button {min-width:44px;min-height:44px}
 .atlas-pin::before {content:'';position:absolute;inset:-13px;transform:rotate(-45deg)}
 .atlas input,.atlas form button {min-height:44px}
@@ -1377,6 +1387,12 @@ html { overscroll-behavior: none; }
 
 .atlas-list {min-height:0;overflow-y:auto;flex:1}
 .atlas-option {display:flex;align-items:center;gap:.5em;width:100%;font:inherit;text-align:left;color:inherit;background:transparent;min-height:44px;padding:.65em .4em;border:0;border-bottom:1px solid #a3906c55;cursor:pointer}
+.atlas .atlas-save {display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.atlas .atlas-save input {min-width:0;flex:1 1 9em}
+.atlas-saved {display:flex;align-items:center;border-bottom:1px solid #a3906c55}
+.atlas-saved .atlas-option {flex:1;min-width:0;overflow-wrap:anywhere;border:0}
+.atlas-saved .atlas-option::before {content:'★';color:#956116}
+.atlas-saved button:last-child {font:600 13px var(--f-body);color:#863626;background:transparent;border:0;min-height:44px;cursor:pointer}
 .atlas-option::before {content:'◆';color:#107c88}
 .atlas-option small {margin-left:auto;white-space:nowrap}
 .atlas-option:hover,.atlas-option:focus {background:#fff7db}

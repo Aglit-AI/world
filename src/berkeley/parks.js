@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {G,grant,makeRng,emit} from '../core.js';
+import {plantingMasks} from './campusTrees.js';
 import {gladeFactory} from './gladeFactory.js';
 import {COURTS} from './campusRoster.js';
 import {makeCrowd} from '../kevins/crowd.js';
@@ -77,7 +78,7 @@ export function parks(root,frame,roads,ground,origin,blocked){
     pose.position.set(x,y,z);pose.rotation.y=yaw;pose.scale.setScalar(size);
     pose.updateMatrix();mesh.setMatrixAt(mesh.count++,pose.matrix);
   }
-  let pulse=0,lastX=Infinity,lastZ=Infinity,version=-1;
+  let pulse=0,lastX=Infinity,lastZ=Infinity,version=-1,cover=-1;
   function clear(x,z,r){
     // Leave the players room to move. No cannons or flower patches under a net.
     if(frame.home){
@@ -120,9 +121,19 @@ export function parks(root,frame,roads,ground,origin,blocked){
       }};
     G.interactables.push(q.it);
   }
+  const soil=plantingMasks.get(roads.campusTreeFits);
+  function flowerSite(x,z,existing=false){
+    if(frame.home&&x>-480&&x<320&&z>-420&&z<340){
+      if(!soil?.(x,z,.9))return false;
+      // Survey paths do not change when a distant block streams in.
+      if(existing)return !blocked(x,z)&&roads.surface(x,z)!=='water';
+    }else if(!grass.has(roads.surface(x,z)))return false;
+    return clear(x,z,.7);
+  }
   function populate(map,x,z,stride,reach,cap){
     for(const q of map.values()){
-      if(Math.hypot(x-q.x,z-q.z)>reach+12||blocked(q.x,q.z)||roads.surface(q.x,q.z)==='water')remove(map,q);
+      if(Math.hypot(x-q.x,z-q.z)>reach+12||(map===patches?!flowerSite(q.x,q.z,true):
+        blocked(q.x,q.z)||roads.surface(q.x,q.z)==='water'))remove(map,q);
       else {q.y=ground(q.x,q.z);if(q.it)q.it.y=q.y+origin.y}
     }
     if(map.size>=cap)return;
@@ -134,13 +145,17 @@ export function parks(root,frame,roads,ground,origin,blocked){
         if(map.has(key)||used.get(key)>G.time.playSec)continue;
         const rng=makeRng(key);
         const gun=map===launchers,patch=map===patches;
-        if(!gun&&rng()<(patch?.35:.44))continue;
-        for(let k=0;k<(gun?12:2);k++){
+        if(!gun&&rng()<(patch?.18:.44))continue;
+        for(let k=0;k<(gun?12:patch?4:2);k++){
           const [u,v]=frame.position((i+rng.range(.12,.88))/s,(j+rng.range(.12,.88))/scale);
           if(Math.hypot(x-u,z-v)>reach)continue;
           const campus=frame.home&&u>-480&&u<320&&v>-420&&v<340;
-          if(!campus&&!grass.has(roads.surface(u,v))&&!(gun&&roads.ready))continue;
-          if(!clear(u,v,gun?1.28:patch?.62:1.5))continue;
+          if(patch){
+            if(!flowerSite(u,v))continue;
+          }else{
+            if(!campus&&!grass.has(roads.surface(u,v))&&!(gun&&roads.ready))continue;
+            if(!clear(u,v,gun?1.28:1.5))continue;
+          }
           if(gun){
             let count=0;roads.posts(u,v,105,()=>count++);
             if(!count||[...launchers.values()].some(p=>Math.hypot(p.x-u,p.z-v)<94))continue;
@@ -156,8 +171,8 @@ export function parks(root,frame,roads,ground,origin,blocked){
       pulse=now+.85;
       let regrow=false;
       for(const [k,t] of used)if(now>=t){used.delete(k);regrow=true}
-      if(version!==roads.generation||(x-lastX)**2+(z-lastZ)**2>36||regrow){
-        version=roads.generation;lastX=x;lastZ=z;
+      if(version!==roads.generation||cover!==roads.coverVersion||(x-lastX)**2+(z-lastZ)**2>36||regrow){
+        version=roads.generation;cover=roads.coverVersion;lastX=x;lastZ=z;
         populate(patches,x,z,13,33,compactGraphics?9:17);
         populate(kevins,x,z,38,66,compactGraphics?4:7);
         populate(launchers,x,z,134,118,compactGraphics?1:3);

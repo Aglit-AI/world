@@ -7,6 +7,7 @@ import {unionX,unionZ,unionYaw,unionSite,unionRim,eshlemanRim,within} from './sp
 // Upper Sproul level. The store also has a frontage facing Bancroft.
 export const lowerSproulStops=[
   ['MLK Student Union',...unionSite(12,37.7),...unionSite(0,37.7)],
+  ['MLK lobby · Illustrative',...unionSite(2,37.7),...unionSite(0,37.7)],
   ['Cal Student Store',...unionSite(10,54),...unionSite(0,54)],
   ['Eshleman Hall',...unionSite(-86,35),...unionSite(-86,50.2)],
   ['Lower Sproul Plaza',...unionSite(-66,14),...unionSite(-84,39)]

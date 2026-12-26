@@ -78,7 +78,7 @@ export function frontage(b,paths){
       distance=Math.min(distance,Math.hypot(dx,dz));
     }
     const score=Math.min(l,18)*.6-distance;
-    if(score>best){best=score;front={i,a,c,nx,nz,l,yaw:Math.atan2(nx,nz)}}
+    if(score>best){best=score;front={i,a,c,nx,nz,l,yaw:Math.atan2(nx,nz),nearPath:distance<45}}
   }
   return front;
 }

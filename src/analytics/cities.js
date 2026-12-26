@@ -1,7 +1,9 @@
 // Only locality fields from the game geocoder. The first location in a
 // session (spawn or resume) never counts. Previewing a pin does nothing.
-const key='world.shareGameCities.v1';
-const crashKey='world.shareErrors.v1';
+// Version 1 never asked for analytics cookies. A fresh choice is required.
+const key='world.shareGameCities.v2';
+const pageKey='world.sharePageViews.v1';
+const crashKey='world.shareErrors.v2';
 export const available=globalThis.location?.origin==='https://world.aglit.ai';
 function allowed(k){
   try{return available&&localStorage.getItem(k)==='yes'}catch{return false}
@@ -11,9 +13,42 @@ function save(k,on){
   try{if(on)localStorage.setItem(k,'yes');else localStorage.removeItem(k)}catch{}
 }
 let opted=allowed(key), first=true, current='', since=0, frame, ready=false;
+let timer, status='', loaded=false;
+export function reportingStatus(){
+  if(!opted&&!sharingErrors()&&!sharingVisits())return '';
+  if(status)return status;
+  if(sharingVisits()&&!opted&&!sharingErrors())return pageSent?'Visit sent to the analytics frame. Delivery is unconfirmed.':'Waiting to report this visit.';
+  const city='Waiting for 10 seconds in a new city outside your starting city.';
+  return opted?city+(sharingErrors()?' Errors are reported separately.':''):'Waiting for a crash or error.';
+}
+function updateStatus(message){
+  status=message;
+  const label=document.getElementById('reporting-status');
+  if(label)label.textContent=reportingStatus();
+}
+function forgetCookies(){
+  if(!available||sharingVisits()||allowed(key)||allowed(crashKey))return;
+  try{
+    for(const item of document.cookie.split(';')){
+      const name=item.trim().split('=')[0];
+      if(/^__Host-worldga_ga(?:_[A-Z0-9]+)?$/.test(name))
+        document.cookie=name+'=; Max-Age=0; Path=/; Secure; SameSite=Strict';
+    }
+  }catch{}
+}
 const seen=new Set(), waiting=new Set(), faults=[];
 export const sharing=()=>opted;
 export const sharingErrors=()=>allowed(crashKey);
+export const sharingVisits=()=>allowed(pageKey);
+let pageSent=false;
+function needsPage(){
+  return !pageSent&&sharingVisits()&&window.top===window;
+}
+export function visitConsent(on){
+  save(pageKey,on);
+  if(!sharingVisits())resetFrame();
+  else if(needsPage())send();
+}
 export function consent(on){
   save(key,on);opted=allowed(key);
   if(!opted){
@@ -26,21 +61,52 @@ export function errorConsent(on){
   if(!sharingErrors()){faults.length=0;resetFrame()}
 }
 function resetFrame(){
-  frame?.remove();frame=null;ready=false;
-  if(waiting.size||faults.length)send();
+  clearTimeout(timer);
+  frame?.remove();frame=null;ready=loaded=false;
+  forgetCookies();updateStatus('');
+  if(needsPage()||waiting.size||faults.length)send();
 }
+function unavailable(){
+  clearTimeout(timer);
+  frame?.remove();frame=null;ready=loaded=false;
+  updateStatus('Google Analytics could not load. Gameplay is unaffected.');
+}
+// A loaded iframe may contain a stale release or an error page. Wait for
+// the new frame's acknowledgment before handing it either report type.
+if(available)window.addEventListener('message',e=>{
+  if(!frame||e.origin!==location.origin||e.source!==frame.contentWindow)return;
+  switch(e.data?.worldReportsV2){
+    case 'ready':
+      if(!ready){ready=true;send()}
+      break;
+    case 'loaded':
+      clearTimeout(timer);
+      loaded=true;faults.length=0;waiting.clear();
+      updateStatus('Google Analytics loaded. Delivery is unconfirmed.');
+      break;
+    case 'unavailable':unavailable();break;
+  }
+});
 function send(){
+  if(!(waiting.size&&allowed(key))&&!(faults.length&&sharingErrors()))return;
   if(!frame){
     const target=frame=document.createElement('iframe');
     frame.hidden=true;frame.title='Optional game analytics';
     frame.referrerPolicy='no-referrer';
     frame.src='/src/analytics/visits.html';
-    frame.onload=()=>{if(frame===target){ready=true;send()}};
+    updateStatus('Loading Google Analytics…');
+    timer=setTimeout(()=>{if(frame===target)unavailable()},20000);
     document.body.append(frame);
   }else if(ready){
-    if(waiting.size&&allowed(key))frame.contentWindow.postMessage({cities:[...waiting]},location.origin);
-    if(faults.length&&sharingErrors())frame.contentWindow.postMessage({faults:[...faults]},location.origin);
-    faults.length=0;waiting.clear();
+    if(needsPage()){
+      frame.contentWindow.postMessage({worldReportsV2:{page:true}},location.origin);
+      pageSent=true;
+    }
+    if(waiting.size&&allowed(key))frame.contentWindow.postMessage({worldReportsV2:{cities:[...waiting]}},location.origin);
+    if(faults.length&&sharingErrors())frame.contentWindow.postMessage({worldReportsV2:{faults:[...faults]}},location.origin);
+    // If loading fails, the next eligible report retries this bounded
+    // queue. Repeated messages in one frame are deduplicated by visits.js.
+    if(loaded){faults.length=0;waiting.clear()}
   }
 }
 function schedule(city){waiting.add(city);send()}
@@ -48,14 +114,21 @@ export function sendFault(row){
   if(!sharingErrors()||faults.length>=8||!document.body)return;
   faults.push(row);send();
 }
+// Retire older cookieless choices, including in still-open v1 tabs.
+if(available)try{
+  localStorage.removeItem('world.shareGameCities.v1');
+  localStorage.removeItem('world.shareErrors.v1');
+}catch{}
 if(available)window.addEventListener('storage',e=>{
-  if(!e.key||e.key===key||e.key===crashKey){
+  if(!e.key||e.key===pageKey||e.key===key||e.key===crashKey){
     opted=allowed(key);
     if(!opted){waiting.clear();seen.clear();current='';first=true}
     if(!sharingErrors())faults.length=0;
     resetFrame();
   }
 });
+// Count returning visitors at startup, before entering the game.
+if(needsPage())send();
 export function visit(parts, now){
   if(!opted || document.hidden || seen.size>=128)return;
   const city=parts?.cityLabel||'';

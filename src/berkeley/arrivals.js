@@ -16,7 +16,7 @@ export function arrivals(frame,roads,list,points,show){
     if(!open){
       let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
       for(const ring of paths)for(const [x,z] of ring){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);b=Math.max(b,z)}
-      areas.push({name,id:name.toLowerCase().trim(),l,r,t,b,paths,area:(r-l)*(b-t)});
+      areas.push({name,id:name.toLowerCase().trim(),l,r,t,b,paths,type,area:(r-l)*(b-t)});
       return;
     }
     // Retain segments, not just the middle vertex of a long street or river.
@@ -33,9 +33,10 @@ export function arrivals(frame,roads,list,points,show){
       }
     }
   }
-  function districtAt(x,z){
+  function districtAt(x,z,overhead){
     let best;
     for(const a of areas){
+      if(overhead&&a.type==='building')continue;
       if(x<a.l||x>a.r||z<a.t||z>a.b||best&&a.area>=best.area)continue;
       let inside=false;
       for(const ring of a.paths)for(let i=0,j=ring.length-1;i<ring.length;j=i++){
@@ -47,7 +48,7 @@ export function arrivals(frame,roads,list,points,show){
     return best;
   }
   function rebuild(){
-    version=roads.coverVersion;bins.clear();areas.length=0;lines.clear();
+    version=roads.nameVersion;bins.clear();areas.length=0;lines.clear();
     if(frame.home){
       for(const b of list)if(b.name){
         if(b.entry)add(b.name,b.entry.x,b.entry.z,22);
@@ -143,11 +144,11 @@ export function arrivals(frame,roads,list,points,show){
       for(const p of bins.get(bin(x,z)+i*65536+j)||[])if(p.shop)consider(p.name,p.x,p.z);
     return shop;
   }
-  function follow(x,z){
+  function follow(x,z,overhead=false){
     const now=performance.now();
     if(now<next)return;
     next=now+260;
-    if(version!==roads.coverVersion)rebuild();
+    if(version!==roads.nameVersion)rebuild();
     if(waiting)return;
     visit(regionAt(x,z),now);
     // Refresh as the player walks out of a locality. Update a visible
@@ -173,7 +174,7 @@ export function arrivals(frame,roads,list,points,show){
     }
     // Passing a shop takes less time than the general landmark cooldown.
     // Use the same banner immediately without awaiting the road queue or reverse geocoding.
-    const shop=storefront(x,z);
+    const shop=overhead?null:storefront(x,z);
     if(shop&&now>=streetAfter&&(shop.id!==current?.name.toLowerCase().trim()||!active)&&
        (!last||Math.hypot(x-last.x,z-last.z)>1.5)&&now-(recent.get(shop.id)??-Infinity)>12000){
       current={name:shop.name,x,z,subtitle:subtitle(shop.name,regionAt(x,z))};
@@ -190,12 +191,13 @@ export function arrivals(frame,roads,list,points,show){
       if(d>r||id===current?.name.toLowerCase().trim()||now-(recent.get(id)??-Infinity)<60000)return;
       if(d+penalty<score){score=d+penalty;best={name,id,x,z,r}}
     }
-    for(const [name,a,b] of doors)consider(name,name.toLowerCase().trim(),Math.hypot(x-a,z-b),27);
+    if(!overhead)for(const [name,a,b] of doors)consider(name,name.toLowerCase().trim(),Math.hypot(x-a,z-b),27);
     for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
       const key=bin(x,z)+u*65536+v;
       for(const p of bins.get(key)||[]){
-        if(!p.shop)consider(p.name,p.id,Math.hypot(x-p.x,z-p.z),p.r,p.r===72?20:0);
+        if(!p.shop&&(!overhead||p.r>=50))consider(p.name,p.id,Math.hypot(x-p.x,z-p.z),p.r,p.r===72?20:0);
       }
+      if(overhead)continue;
       for(const p of lines.get(key)||[]){
         const {a,b,dx,dz}=p;
         const t=Math.min(1,Math.max(0,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
@@ -203,7 +205,7 @@ export function arrivals(frame,roads,list,points,show){
         consider(p.name,p.id,Math.hypot(x-a-t*dx,z-b-t*dz),street?12:40,street?110:45);
       }
     }
-    const area=districtAt(x,z);
+    const area=districtAt(x,z,overhead);
     if(area)consider(area.name,area.id,0,35,37);
     if(best){
       // A new arrival should not wait for a network round trip for the subtitle.
@@ -217,7 +219,7 @@ export function arrivals(frame,roads,list,points,show){
     serial++;request?.abort();request=null;waiting=false;
     pending=current=active=last=cached=null;
     cooldown=streetAfter=next=refreshAfter=0;recent.clear();
-    bins.clear();lines.clear();areas.length=0;version=-1;
+    bins.clear();lines.clear();areas.length=0;version=frontVersion=-1;fronts=[];doors=[];
   }
   return {follow,announce,nearbyName,reset};
 }

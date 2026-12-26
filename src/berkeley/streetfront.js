@@ -12,8 +12,9 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,li
   const seed=b.seed||0;
   const raw=b.metadata?.['building:material']?.trim().toLowerCase(),year=b.metadata?.year;
   const warehouse=b.kind==='industry'||!b.kind&&height<7&&b.size>420&&!b.stepped;
-  const brick=/^(brick|brickwork|bricks|clay_brick)$/.test(raw)||!raw&&(b.design==='brick'||year&&year<1945||warehouse&&seed%3!==1);
-  const timber=!brick&&(/^(wood|timber|wooden|wood_cladding|wood_panels)$/.test(raw)||!raw&&b.size<240&&seed%4===0);
+  const brick=/^(brick|brickwork|bricks|clay_brick)$/.test(raw)||!raw&&b.design==='brick';
+  // A footprint alone gives no evidence of exposed wood.
+  const timber=/^(wood|timber|wooden|wood_cladding|wood_panels)$/.test(raw);
   const modern=!warehouse&&!brick&&!timber&&(b.stepped||raw==='glass'||year>1995||
     b.size>370&&height>9&&b.design!=='masonry'&&seed%5!==1);
   const lobby=b.entryEdge===b.edgeIndex;
@@ -23,10 +24,8 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,li
   const narrow=house&&b.design==='rowhouse';
   const stucco=!modern&&!brick&&!timber&&!warehouse&&b.size<450;
   const slate=['#364554','#394452','#433e42','#45535d'][seed%4];
-  const surface=b.colour||(brick?['#aa5844','#99513f','#b3795c','#ad6550'][seed%4]:timber?['#bb855f','#877065','#b7a085'][seed%3]:
-    stucco?b.roofWarm?'#e8c2a2':['#f3ded2','#bcd3cd','#e5d8b6','#d3cedb','#ccdbed'][seed%5]:coat);
+  const surface=b.colour||coat;
   const glass=b.glass||['#82aabb','#749497','#89a9ce','#7c8e9b','#9dada8'][seed%5];
-  const panel=modern?['#e2b567','#bf8667','#98c0bc','#7e9cb5'][seed%4]:null;
   const dark=b.colour||mix(slate,surface,.16);
   const paper=b.colour||['#efe7d7','#ccd9d9','#e1c6aa','#dbdbd9'][seed%4];
   const rows=windowRows(height,levels);
@@ -105,7 +104,6 @@ export function streetfront(b,{x,z,u,v,l,sign,wall,base,levels,box,ground,yaw,li
       }
       if(darkStrip&&!terrace&&!shop&&!entry){
         finish(14,t,cy,step-.03,h+.15,plane+.026,dark);
-        if(panel&&j%3===0)finish(15,t+(w+step)/4,cy,(step-w)*.46,h,plane+.038,panel);
       }
       const lit=!shop&&!entry&&pattern<4;
       const style=lit?8+pattern:shop||entry?4+pattern%4:pattern%4;

@@ -93,8 +93,10 @@ function me(dt) {
   st.parryPose = P.hum?.parryPose;
   if (k.npc) st.weapon = weaponTypeOf(P.heroId);
   st.x = P.pos.x; st.y = P.pos.y; st.z = P.pos.z; st.yaw = P.yaw; st.vy = P.vel.y; st.state = P.state; st.speed = Math.hypot(P.vel.x, P.vel.z); st.climb = Math.hypot(P.vel.x, P.vel.y, P.vel.z); st.fight = G.combat.inCombat; st.floor = undefined;
-  st.bench = !!P.seat?.bench;
-  const top = saddle(mine, st.bench ? P.seat.h : P.ride?.h);
+  // Only passenger decks have a cushion. A roof rider stays on foot.
+  st.trainSeatH = k.npc ? P.deck?.trainSeatH : undefined;
+  st.bench = !!P.seat?.bench || st.trainSeatH != null;
+  const top = saddle(mine, st.trainSeatH ?? (st.bench ? P.seat.h : P.ride?.h));
   if (P.ride) {
     FEEL.up = top - mine.tall * 0.32;
     FEEL.back += 0.55;

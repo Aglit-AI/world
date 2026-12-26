@@ -132,6 +132,9 @@ export function make(kind, choice, scene, { portrait = false } = {}) {
       if (st.parryPose) h.guardT = 0.08;
       h.rideH = st.rideH ?? null;
       const seated = h.rideH !== null && !lantern && !specialBody(id);
+      // poseSit adds the hip offset in rig space. Convert only the cushion
+      // elevation so shorter villagers sit on the same world-space surface.
+      h.seatH = seated && st.trainSeatH != null ? st.trainSeatH / root.scale.y : null;
       root.position.set(st.x, seated ? st.y - h.rideH : st.y, st.z);
       root.rotation.set(0, st.yaw, 0, 'YXZ');
       const riding = cycle && cycle.update(dt, st);

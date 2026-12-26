@@ -161,6 +161,13 @@ export async function roofBuilder(fetchAsset,inside,offset){
     if(!batches.has(name))batches.set(name,[]);
     batches.get(name).push([obj.matrix.clone(),tint]);
   }
+  function coversHome(b){
+    // Small leftovers are discarded by wings(). A surviving central strip
+    // should not turn a flat deck into a narrow freestanding gable.
+    b.wings??=wings(b.rim,inside);
+    const covered=b.wings.reduce((sum,w)=>sum+w.width*w.length,0);
+    return covered>=.8*b.size;
+  }
   function fit(b,y,tint,mode,pitch){
     b.ridges=[];
     if(mode==='flat'||b.roofBudget===0)return;
@@ -256,5 +263,5 @@ export async function roofBuilder(fetchAsset,inside,offset){
     }
     }
   }
-  return {fit,flush,put,trunk,follow,discard};
+  return {fit,coversHome,flush,put,trunk,follow,discard};
 }

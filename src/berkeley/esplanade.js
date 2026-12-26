@@ -22,6 +22,35 @@ export function esplanade(city,data,ground,offset){
   data.trees=data.trees.filter(p=>!inRows(p)&&!trees.some(([x,z])=>Math.hypot(x-p[0],z-p[1])<4.8));
   const art=miniature(true);
   const store=offset&&(city.userData.climb??=createStore());
+  // Mitchell Monument (OSM 260556516) and the four inward-facing
+  // benches 9555501389–92. The historic fountain is out of service.
+  const mx=-12.83,mz=-43.88,my=ground(mx,mz);
+  for(const [y,w,h,color] of [[.075,.78,.21,'#aaa397'],[.23,.65,.1,'#d3cdc2'],
+    [.37,.53,.18,'#bbb6ac'],[.51,.6,.1,'#d6cec0'],[.84,.44,.56,'#c4beb1'],
+    [1.16,.52,.08,'#dcd6cb'],[1.24,.36,.08,'#bdb6ab']]){
+    art.box(color,mx,my+y,mz,w,h,w,0,.285);
+  }
+  art.bead('#d4cfc3',mx,my+1.48,mz,.22);
+  store?.add(round(offset.x+mx,offset.z+mz,.4,-Infinity,offset.y+my+1.7,'wall'));
+  for(const [x,z] of [[-15.48,-39.53],[-8.38,-41.71],[-11.03,-48.69],[-17.25,-46.99]]){
+    const yaw=Math.atan2(mx-x,mz-z),s=Math.sin(yaw),c=Math.cos(yaw),y=ground(x,z);
+    const plank=(u,v,d,w,h,l,color='#734335')=>
+      art.box(color,x+c*u+s*d,y+v,z-s*u+c*d,w,h,l,0,yaw);
+    for(const u of [-1.31,1.31]){
+      plank(u,.49,-.26,.13,1.2,.13);
+      plank(u,.29,.22,.13,.87,.13);
+      plank(u,.75,0,.155,.079,.67,'#90563c');
+    }
+    for(let i=-2;i<=2;i++)plank(0,.49,i*.11,2.52,.06,.103,i%2?'#a76a49':'#94583e');
+    for(let i=-11;i<=11;i++)plank(i*.106,.77,-.26,.083,.49,.06,i%2?'#84503b':'#90583e');
+    plank(0,1.02,-.26,2.57,.13,.11,'#97583c');
+    plank(0,.404,.2,2.56,.112,.07);
+    if(offset){
+      store.add(box(offset.x+x,offset.z+z,1.39,.29,yaw,-Infinity,offset.y+y+.52));
+      store.add(box(offset.x+x-s*.26,offset.z+z-c*.26,1.39,.06,yaw,offset.y+y+.52,offset.y+y+1.09));
+      addBench(city,new T.Matrix4().makeRotationY(yaw).setPosition(x+s*.1,y,z+c*.1),offset);
+    }
+  }
   const radii=planeRows(city,trees,ground,store,offset);
   data.followPlanes=radii.follow;
   for(const [x,z] of sproul){

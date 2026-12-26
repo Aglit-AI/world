@@ -11,7 +11,7 @@ export function paintWalls(parent,batches){
       const map=new T.Texture(bitmap);
       map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true;
       const material=new T.MeshToonMaterial({map,side:T.DoubleSide});
-      material.onBeforeCompile=shader=>{
+      if(!bitmap.wtwGrid)material.onBeforeCompile=shader=>{
         // Use only a fine neutral grain on mapped imagery. Keep its actual
         // windows, cladding and ornament in their measured positions.
         shader.uniforms.facadeGrain={value:wallDetail()};
@@ -165,7 +165,12 @@ function projectedRoof(roofs,fallback){
       if((t-s)*len<.001)return;
       const edge=[x+s*dx,z+s*dz,x+t*dx,z+t*dz];
       const id=edge.map(v=>Math.round(v*1000)).join(',');
-      if(!seen.has(id)){seen.add(id);edges.push(edge)}
+      if(!seen.has(id)){
+        // Sampling the highest coincident point at a tier junction would
+        // stretch the lower wall up to the neighbouring tower.
+        edge.y0=p[1]+s*(r[1]-p[1]);edge.y1=p[1]+t*(r[1]-p[1]);
+        seen.add(id);edges.push(edge);
+      }
     }
     let start=0;
     covered.sort((a,b)=>a[0]-b[0]);

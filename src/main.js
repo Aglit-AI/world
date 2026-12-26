@@ -4,6 +4,34 @@
 // and the title -> game -> title flow. Contains no gameplay (see CONTRACT §8).
 // =============================================================================
 import * as THREE from 'three';
+// Only the dedicated Chrome QA frame gets a disposable solo journey.
+// Never fall back to ordinary play if the frame lost its storage isolation.
+const guestQA=location.origin==='http://localhost:8801' && window!==window.top &&
+  (window.name==='world-guest-qa'||document.referrer===location.origin+'/src/guestQA.html');
+if(guestQA){
+  if(window.credentialless!==true||!document.getElementById('dev-version')||
+     !/^\/v\/[a-f0-9]{10}\/src\/main\.js$/.test(new URL(import.meta.url).pathname))
+    throw Error('QA requires a credentialless Dev frame');
+  // Defense in depth for optional tools. This realm only reads data and
+  // assets. Keep the real guest status check and never send a save or survey.
+  const read=window.fetch.bind(window);
+  window.fetch=async (input,options)=>{
+    const url=new URL(input instanceof Request?input.url:input,location.href);
+    const method=options?.method||(input instanceof Request?input.method:'GET');
+    if(!/^(GET|HEAD)$/i.test(method)||
+       (url.origin===location.origin&&(/^\/save(?:\/|$)/.test(url.pathname)||
+        (url.pathname.startsWith('/auth/')&&url.pathname!=='/auth/status'))))
+      throw Error('Read-only QA preview');
+    return read(input,{...options,credentials:'omit'});
+  };
+  window.WebSocket=class { constructor(){throw Error('QA is offline for multiplayer')} };
+  choose('alone');
+}
+// Only the loopback versioned Dev server provides this badge and preview.
+if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)&&document.getElementById('dev-version')){
+  globalThis.worldPreview=guestQA?{revision:0,guestQA:true}:{revision:0};
+  import('./worldPreview.js').then(m=>m.watch(globalThis.worldPreview,core.G)).catch(console.warn);
+}
 import * as core from './core.js';
 import { registerOffline } from './offline-client.js';
 import * as stability from './analytics/stability.js';
@@ -164,6 +192,7 @@ function visitEarth({ real, destination, recover = false }) {
   try {
     // Coordinate links start with the same character selection, without joining
     // a multiplayer room for one frame or replacing the stored adventure.
+    if (G.sys.earth?.suspend) guard('suspend Dream Land', G.sys.earth.suspend);
     real.activate();
     document.documentElement.classList.add('exploring-earth');
     if (direct) { startGame(continueSave(), recover); adventure = core.serialize(); }
@@ -180,7 +209,7 @@ function returnToAdventure() {
   if (!G.sys.real) return;
   // Keep new gear, catches and progress. Serialization uses Dream Land's
   // return point and sky rather than the streamed terrain's local coordinates.
-  G.sys.real.remember();
+  guard('remember Full World', G.sys.real.remember);
   const latest = G.sys.real.returnPoint && core.serialize();
   const checkpoint = core.isUsableSave(latest) ? latest : adventure;
   guard('leave Full World', G.sys.real.deactivate);
@@ -455,7 +484,7 @@ async function boot(hot) {
   });
   try { registerOffline(); } catch { /* Optional on restricted browsers. */ }
   hotData = core.isUsableSave(hot) ? hot : null;
-  import('./net/hold.js').then((m) => m.hold()).catch(() => { /* playing together is an extra */ });     // a seat in a room survives a slow reload
+  if(!guestQA) import('./net/hold.js').then((m) => m.hold()).catch(() => { /* playing together is an extra */ });     // a seat in a room survives a slow reload
   if (hotData && hotData.settings) Object.assign(G.settings, hotData.settings);
   core.loadSettings();
   try { createRenderer(); } catch (err) {
@@ -488,9 +517,10 @@ async function boot(hot) {
     // Start the same cached district job used by Play. Wait only for the shared
     // model kit so the roofs reuse its decoded textures. Activation still waits
     // for the player, handlers and collision system, even on a very fast click.
-    // On compact devices only warm the data. Building the city here competes
+    // On compact devices fetch the code and data only. Building the city competes
     // with the first character, terrain bake and scenery decodes for memory.
-    if (!compactGraphics) ui.prepareOpeningWorld().catch(() => {});
+    if (compactGraphics) import('./berkeley/real.js').catch(() => {});
+    else ui.prepareOpeningWorld().catch(() => {});
   }
   await progress('Raising the island…', 0.08);
   core.buildTerrain();
@@ -521,7 +551,7 @@ async function boot(hot) {
   import('./touch.js').then((m) => { m.init(); G.sys.touch = m; }).catch((err) => console.warn('[main] thumb controls are not available', err));
   import('./shapes/index.js').then((m) => { if (m.ON) { m.init(ctx); G.sys.shapes = m; } }).catch((err) => console.warn('[main] being a creature is not available', err));
   // playing together is an extra: if it cannot load, the game is simply a single-player game
-  import('./net/index.js').then((m) => m.init({ scene, camera, enemies, combat, veyrhowl, player, fx })).then((n) => { if (n) G.sys.net = n; })
+  if(!guestQA) import('./net/index.js').then((m) => m.init({ scene, camera, enemies, combat, veyrhowl, player, fx })).then((n) => { if (n) G.sys.net = n; })
     .catch((err) => console.warn('[main] playing together is not available', err));
 
   // the homestead is an extra too: a broken file costs the lot and never the game, and a slow one joins when it is ready
@@ -531,17 +561,33 @@ async function boot(hot) {
   // Keep the dependency between the two editors, not between the editors
   // and Play. Both join() methods catch up when a game has already started.
   const ownReady = homeReady.then(() => import('./creator/index.js')).then(async (m) => { if (await m.init(ctx)) { G.sys.homemade = m; m.join(); } }).catch((err) => console.error('[own world] not available:', err));
-  ownReady.then(() => G.sys.homemade && import('./link/index.js').then((m) => m.init(ctx))).catch((err) => console.error('[link] not available:', err));   // The Creator link (LINK.md)
+  if(!guestQA) ownReady.then(() => G.sys.homemade && import('./link/index.js').then((m) => m.init(ctx))).catch((err) => console.error('[link] not available:', err));   // The Creator link (LINK.md)
   ownReady.then(() => import('./carry/index.js')).then((m) => { m.init(ctx); G.sys.carry = m; }).catch((err) => console.error('[carry] not available:', err));   // Picking things up (TEAMS.md, Carry)
   if (hotData) await Promise.race([ownReady, new Promise((ok) => setTimeout(ok, 5000))]);
   if (hotData || !G.sys.enteringWorld) guard('compile', stage.compile);
 
   // Share a single load across map previews, travel and saved adventures.
   // A failed download leaves the current world playable and can be retried.
-  let dreamJob;
-  const prepareDream = G.sys.prepareDream = () => dreamJob ??= import('./dream-runtime.js')
-    .then(async m => { await world.prepareDream(); await m.install(ctx); }).then(() => { G.sys.dreamReady = true; return true; })
-    .catch(err => { dreamJob = null; console.warn('[Dream Land] loading failed', err); return false; });
+  let dreamJob, retryDownload = false;
+  // Browsers may cache a failed module fetch for the life of the page.
+  // Only change the URL on an explicit retry, and share the same installation.
+  const loadDream = () => (retryDownload ? import('./dream-runtime.js?retry=1') : import('./dream-runtime.js'))
+    .catch(err => { retryDownload = true; throw err; });
+  // The island villagers and shops need to register before Dream Land's
+  // game:start, including recovery. Globe rooms have their own residents.
+  let townJob;
+  const prepareTown = () => townJob ??= Promise.all([
+    import('./healer/index.js').then((m) => { m.init(ctx); G.sys.healer = m; }).catch((err) => console.warn('[main] the healer is not available', err)),   // JICHEN.md
+    import('./folk/index.js').then((m) => { m.init(ctx); G.sys.folk = m; }).catch((err) => console.warn('[main] the newer townsfolk are not available', err)),
+    import('./carshiv/index.js').then((m) => { m.init(); G.sys.carshiv = m; }).catch((err) => console.warn('[main] Carshiv is not available', err)),   // CARSHIV.md
+    import('./mikelex/index.js').then((m) => m.init()).catch((err) => console.warn('[main] Mikelex is not available', err)),   // the walking lantern
+    import('./chapel/index.js').then((m) => { m.init(ctx); G.sys.chapel = m; }).catch((err) => console.warn('[main] the bell of the church is not available', err)),   // CHAPEL.md
+    import('./cafe/index.js').then((m) => { m.init(ctx); G.sys.cafe = m; }).catch((err) => console.warn('[main] the counter at Seb\'s Cafe is not available', err)),   // CAFE.md
+    import('./vik/index.js').then((m) => { m.init(ctx); G.sys.vik = m; }).catch((err) => console.warn('[main] the steam at The Open Secret is not available', err)),
+  ]);
+  const prepareDream = G.sys.prepareDream = () => dreamJob ??= loadDream()
+    .then(async m => { await Promise.all([world.prepareDream(), prepareTown()]); await m.install(ctx); }).then(() => { G.sys.dreamReady = true; return true; })
+    .catch(err => { dreamJob = null; stability.exception(err, 'world'); console.warn('[Dream Land] loading failed', err); return false; });
   if (hotData) await prepareDream();
   on('ui:newGame', async () => { memSave = null; hotData = null; if (await prepareDream()) startGame(null); });
   on('ui:continue', async () => { if (await prepareDream()) startGame(continueSave()); });
@@ -578,11 +624,6 @@ async function boot(hot) {
   window.addEventListener('pageshow', e => { if (e.persisted) save(true); });
 
   // talking freely with the characters is an extra too: without live replies on this server the choice never appears
-  import('./healer/index.js').then((m) => { m.init(ctx); G.sys.healer = m; }).catch((err) => console.warn('[main] the healer is not available', err));   // JICHEN.md
-  import('./folk/index.js').then((m) => { m.init(ctx); G.sys.folk = m; }).catch((err) => console.warn('[main] the newer townsfolk are not available', err));
-  import('./carshiv/index.js').then((m) => { m.init(); G.sys.carshiv = m; }).catch((err) => console.warn('[main] Carshiv is not available', err));   // CARSHIV.md
-  import('./mikelex/index.js').then((m) => m.init()).catch((err) => console.warn('[main] Mikelex is not available', err));   // the walking lantern
-  import('./chapel/index.js').then((m) => { m.init(ctx); G.sys.chapel = m; }).catch((err) => console.warn('[main] the bell of the church is not available', err));   // CHAPEL.md
   import('./talk/index.js').then((m) => { m.init(); G.sys.talk = m; }).catch((err) => console.warn('[main] open conversations are not available', err));
   import('./move/teleport.js').then((m) => m.init(ctx)).catch((err) => console.warn('[main] one-click travel is not available', err));   // MOVE.md
   import('./gestures/index.js').then((m) => { m.init(ctx); G.sys.gestures = m; }).catch((err) => console.warn('[main] gestures are not available', err));   // GESTURES.md
@@ -591,8 +632,6 @@ async function boot(hot) {
   import('./wood/index.js').then((m) => { m.init(ctx); G.sys.wood = m; }).catch((err) => console.warn('[main] trees cannot be felled', err));   // WOOD.md
   import('./village/index.js').then((m) => { m.init(ctx); G.sys.village = m; }).catch((err) => console.warn('[main] villages are not available', err));
   import('./wildlife/index.js').then((m) => { m.init(ctx); G.sys.wildlife = m; }).catch((err) => console.warn('[main] wild animals are not available', err));
-  import('./cafe/index.js').then((m) => { m.init(ctx); G.sys.cafe = m; }).catch((err) => console.warn('[main] the counter at Seb\'s Cafe is not available', err));   // CAFE.md
-  import('./vik/index.js').then((m) => { m.init(ctx); G.sys.vik = m; }).catch((err) => console.warn('[main] the steam at The Open Secret is not available', err));
   import('./kevins/index.js').then((m) => { m.init(ctx); G.sys.kevins = m; }).catch((err) => console.warn('[main] the slime factory is not available', err));   // KEVINS.md
   import('./strays/index.js').then((m) => { m.init(ctx); G.sys.strays = m; }).catch((err) => console.warn('[main] Kaya and Toro are not available', err));   // src/strays/STRAYS.md
   import('./trapping/index.js').then((m) => { m.init(ctx); G.sys.trapping = m; }).catch((err) => console.warn('[main] traps are not available', err));   // TRAPPING.md

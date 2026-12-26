@@ -72,10 +72,78 @@ function pavementMap(T){
   return detailMap=map;
 }
 
+// OpenFreeMap's SF and NYC tiles carry distinct paved footway centrelines.
+// Unlike a cycleway, platform or stair, a parallel walk may form the back
+// half of the same sidewalk. Join narrow seams only, in the existing canvas.
+function citySlabs(frame,x,z){
+  if(!frame||frame.home)return false;
+  const [lat,lon]=frame.coords(x,z);
+  return lat>37.705&&lat<37.811&&lon>-122.515&&lon< -122.38||
+    lat>40.685&&lat<40.79&&lon> -74.014+Math.max(0,lat-40.71)*.57&&lon< -73.88||
+    lat>=40.79&&lat<40.87&&lon> -73.96&&lon< -73.85;
+}
+
+function joinSidewalks(ctx,strokes,roads){
+  const paths=strokes.get(2.3);
+  if(!paths)return;
+  const bins=new Map(),walks=new Set(),seams=new Path2D();
+  const key=(i,j)=>i*65536+j,bin=x=>Math.floor(x/12);
+  for(const [w,segments] of strokes)if(w>=7&&w<=12)for(const s of segments){
+    if(!hasWalk(s))continue;
+    const id=key(bin(s[0]),bin(s[1]));
+    if(!bins.has(id))bins.set(id,[]);
+    bins.get(id).push(s);
+  }
+  if(!bins.size)return;
+  let checks=0;
+  for(const foot of paths){
+    if(foot[7]||foot.road?.kind!=='footway'||foot.road.surface!=='paved')continue;
+    const [a,b,dx,dz]=foot,l=Math.hypot(dx,dz);
+    if(l<.25||l>3.01)continue;
+    let nearest=Infinity,nx,nz;
+    for(let i=bin(a)-1;i<=bin(a)+1;i++)for(let j=bin(b)-1;j<=bin(b)+1;j++){
+      const rows=bins.get(key(i,j));
+      if(!rows)continue;
+      for(const [x,z,u,v,w] of rows){
+        const t=Math.hypot(u,v);
+        // Reject transverse crossings and pairs with no longitudinal overlap.
+        if(t<.1||Math.abs(dx*u+dz*v)<.993*l*t||
+           Math.abs((a-x)*u+(b-z)*v)>t*(t/2+.4))continue;
+        const d=((a-x)*v-(b-z)*u)/t,offset=Math.abs(d)-w/2;
+        if(offset<1.2||offset>=nearest||offset>4.3)continue;
+        nearest=offset;nx=Math.sign(d)*v/t;nz=-Math.sign(d)*u/t;
+      }
+    }
+    if(!Number.isFinite(nearest))continue;
+    walks.add(foot);
+    // The roadside stroke extends 1.95 m beyond asphalt. The mapped
+    // footway extends 1.15 m either way. Never expand its outer edge.
+    const gap=nearest-3.1;
+    if(gap<-.16||checks>=64)continue;
+    checks++;
+    const inset=nearest-1.2;
+    let clear=true;
+    for(const f of [-1/3,0,1/3]){
+      const x=a+dx*f-nx*inset,z=b+dz*f-nz*inset;
+      const surface=roads.surface(x,z);
+      if(surface&&surface!=='urban'&&surface!=='hard'&&surface!=='grounds'||
+         !roads.treeFits(x,z,1.19+Math.max(0,gap))){clear=false;break}
+    }
+    if(!clear)continue;
+    const f=nx*dz-nz*dx>0 ? .51 : -.51;
+    const left=a-dx*f,top=b-dz*f,right=a+dx*f,bottom=b+dz*f;
+    seams.moveTo(left,top);seams.lineTo(right,bottom);
+    seams.lineTo(right-nx*inset,bottom-nz*inset);
+    seams.lineTo(left-nx*inset,top-nz*inset);seams.closePath();
+  }
+  if(checks){ctx.fillStyle='#d3cfc5';ctx.fill(seams)}
+  return walks;
+}
+
 // Composite the street network in plan view. Every square of ground belongs
 // to just one patch, even when roads arrive from several streamed map cells.
 // Geometry follows the terrain grid and only exists under painted squares.
-export function roadSurface(T,city,ground,lighting){
+export function roadSurface(T,city,ground,lighting,frameInfo,streetIndex){
   lighting?.connectSurface(ground);
   const patches=new Map(),dirty=new Set(),size=120,guard=2;
   const detail=pavementMap(T);
@@ -145,11 +213,17 @@ export function roadSurface(T,city,ground,lighting){
       ctx.fillStyle=plaza.surface==='unpaved'?'#be9468':paving;
       ctx.fill('evenodd');ctx.lineWidth=.36;ctx.strokeStyle='#958c89';ctx.stroke();ctx.restore();
     }
+    const slabs=citySlabs(frameInfo,x+size/2,z+size/2);
+    const parallel=slabs?joinSidewalks(ctx,strokes,streetIndex()):null;
     function stroke(w,d,color,walk=false){
       const groups=new Map();
       for(const s of strokes.get(w)){
         if(walk&&!hasWalk(s))continue;
-        const [a,b,dx,dz]=s,tint=color||roadPaint(w,s.road);
+        const [a,b,dx,dz]=s;
+        // Let the existing slab grain read across the joined surface.
+        // The final road pass still owns the entire asphalt and crossing.
+        const tint=w===2.3&&parallel?.has(s)?'#d3cfc5':
+          slabs&&color&&!walk&&hasWalk(s)?'#b5b5b2':color||roadPaint(w,s.road);
         if(!groups.has(tint))groups.set(tint,new Path2D());
         const path=groups.get(tint);
         path.moveTo(a-dx/2,b-dz/2);path.lineTo(a+dx/2,b+dz/2);
@@ -159,7 +233,7 @@ export function roadSurface(T,city,ground,lighting){
     }
     // Ground-conforming slabs, broad enough to walk beside traffic.
     // Paint the border into the same patch so no overlapping planes flicker.
-    for(const w of widths)if(w>=7&&w<=12)stroke(w,w+3.9,'#c9bdab',true);
+    for(const w of widths)if(w>=7&&w<=12)stroke(w,w+3.9,slabs?'#d3cfc5':'#c9bdab',true);
     for(const w of widths)stroke(w,w+.5,w>=5?'#97999e':'#aaa69c');
     for(const w of widths)stroke(w,w);
 
@@ -259,7 +333,12 @@ export function roadSurface(T,city,ground,lighting){
     const flat=()=>0;
     function edge(a,b,t){return [a,0,b,t]}
     markings(strokes,(a,b,c,d,u,v,r,t,tint)=>{
-      const step=a>=-515&&a<345&&b>=-455&&b<360?2.5:10;
+      // Neighbouring patches share asphalt samples for texture filtering.
+      // Reject paint outside this patch before allocating and splitting quads.
+      const left=Math.min(a-Math.abs(u),c-Math.abs(r)),right=Math.max(a+Math.abs(u),c+Math.abs(r));
+      const near=Math.min(b-Math.abs(v),d-Math.abs(t)),far=Math.max(b+Math.abs(v),d+Math.abs(t));
+      if(right<=x||left>=x+size||far<=z||near>=z+size)return;
+      const step=right>-510&&left<340&&far>-450&&near<360?2.5:10;
       pave([edge(a-u,b-v,-1),edge(c-r,d-t,-1),edge(c+r,d+t,1),edge(a+u,b+v,1)],
         0,tint,flat,face,0,step);
     });

@@ -10,11 +10,16 @@
 // http://localhost:<port>: a Dev server that others reach never runs it. /health says under "voice" whether they work, and if not why.
 // Never make this public: it shows work nobody has reviewed. It listens on this computer only (127.0.0.1) and refuses requests that
 // arrive through Tailscale Funnel. Plain Node without packages, the same on Windows and Mac.
+import { fieldInference } from './field-inference.mjs';
+import { busFeed } from '../server/bus-feed.mjs';
+import { aircraft } from '../server/aircraft.mjs';
 import { surveys } from '../server/survey.mjs';
 import http from 'node:http';
 import { execFile } from 'node:child_process';
 import path from 'node:path';
-import { readFileSync, statSync } from 'node:fs';
+import { constants, readFileSync, statSync } from 'node:fs';
+import { open, realpath } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { staticHandler } from '../server/static.mjs';
 import { exactOrigin } from '../server/hosted.mjs';
@@ -36,14 +41,16 @@ const json = (res, body) => { res.writeHead(200, { 'Content-Type': 'application/
 
 // The small label on the title and loading screen, Dev only: which version this page has, how old it is, and whether a newer one waits.
 const badge = `<div id="dev-version" hidden title="Dev version of this page. Click to load the newest good version." style="position:fixed;left:8px;bottom:6px;z-index:2147483000;font:11px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.5);padding:1px 8px;border-radius:9px;cursor:pointer;user-select:none"></div>
-<script>(()=>{const id='__ID__',at=__AT__,el=document.getElementById('dev-version');let note='';
+<script>(()=>{const id='__ID__',at=__AT__,el=document.getElementById('dev-version');let note='',expired=false;
 const age=()=>{const m=Math.round((Date.now()-at)/60000);return m<1?'just made':m<90?m+' min old':Math.round(m/60)+' h old'};
 const seen=(e)=>{if(!e||!e.getClientRects().length)return false;const s=getComputedStyle(e);return s.visibility!=='hidden'&&s.display!=='none'&&+s.opacity>0};
-const show=()=>{const on=seen(document.querySelector('.L-title'))||seen(document.getElementById('boot-screen'));el.hidden=!on;if(on)el.textContent='Dev '+id+' · '+age()+(note?' · '+note:'')};
-const ask=()=>fetch('/health',{cache:'no-store'}).then((r)=>r.json()).then((h)=>{const v=h.version||{};note=v.newest&&v.newest.state==='held back'?'newest files held back ('+String(v.newest.problems[0]||'').split(' ')[0]+')':v.id&&v.id!==id?'newer version, click to reload':''}).catch(()=>{});
+const show=()=>{const on=expired||seen(document.querySelector('.L-title'))||seen(document.getElementById('boot-screen'));el.hidden=!on;if(on)el.textContent='Dev '+id+' · '+age()+(note?' · '+note:'')};
+const ask=()=>fetch('/health',{cache:'no-store'}).then((r)=>r.json()).then((h)=>{const v=h.version||{};if(expired)return;note=v.newest&&v.newest.state==='held back'?'newest files held back ('+String(v.newest.problems[0]||'').split(' ')[0]+')':v.id&&v.id!==id?'newer version, click to reload':''}).catch(()=>{});
+window.addEventListener('world:missing-scenery',()=>{expired=true;note='Scenery unavailable · click to reload';show()});
 el.onclick=()=>location.reload();show();ask();setInterval(show,1500);setInterval(ask,30000)})();</script>
 `;
-const versions = createVersions({ root, log: (t) => console.log(t), badge, pagePolicy: pageCsp });
+const historyPath=own?path.join(root,'tools','_local','dev-versions-'+port):null;
+const versions = createVersions({ root, historyPath, log: (t) => console.log(t), badge, pagePolicy: pageCsp });
 setInterval(() => versions.tick(), 1000).unref();
 
 // Each optional local map source gets one bounded worker. Never pass any
@@ -52,6 +59,8 @@ function mapSource(script,valid,timeout){
   const recent=new Map();
   let working;
   return (lat,lon)=>{
+    // Restricted previews cannot spawn optional local survey helpers.
+    if(process.permission&&!process.permission.has('child'))return null;
     const key=lat.toFixed(5)+','+lon.toFixed(5),known=recent.get(key);
     if(known&&known.until>Date.now())return known.value;
     if(working)return working.key===key?working.value:null;
@@ -77,9 +86,108 @@ const maps=new Map([
 ]);
 let coop = null, voice = null, changed = 0, serverHeld = null;
 const receiveSurvey=surveys({data:data||path.join(root,'tools','_local'),origin:own?null:origin,ipOf:req=>last(req)});
+// Read the private export directly, outside the versioned game files.
+const fieldFile=path.join(root,'tools','_local','fieldFacades.json');
+const facadeLimit=4*1024*1024;
+let facadeRead,fieldCache;
+const facadeKeys=new Set(['rim','height','experimental','wall','glass','top','surfaceRGB','learned','openings','finish']);
+const tuple=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
+const rgb=a=>tuple(a,3)&&a.every(v=>v>=0&&v<=255);
+function prediction(row){
+  if(!Array.isArray(row)||row.length!==3)return false;
+  const [lat,lon,p]=row;
+  if(!Number.isFinite(lat)||Math.abs(lat)>90||!Number.isFinite(lon)||Math.abs(lon)>180||
+     !p||typeof p!=='object'||Array.isArray(p)||!Object.keys(p).every(k=>facadeKeys.has(k)))return false;
+  if(p.experimental!==1||!Number.isFinite(p.height)||p.height<=0||
+     !Array.isArray(p.rim)||!p.rim.length||!p.rim.every(ring=>
+       Array.isArray(ring)&&ring.length>=3&&ring.every(point=>tuple(point,2))))return false;
+  // Surface colours, windows and doors are indexed by ring and wall.
+  const edge=a=>Array.isArray(a)&&Number.isInteger(a[0])&&Number.isInteger(a[1])&&
+    a[0]>=0&&a[0]<p.rim.length&&a[1]>=0&&a[1]<p.rim[a[0]].length;
+  return rgb(p.wall)&&rgb(p.glass)&&rgb(p.top)&&
+    Array.isArray(p.finish)&&p.finish.every(Number.isFinite)&&
+    Array.isArray(p.surfaceRGB)&&p.surfaceRGB.every(a=>edge(a)&&a.length===3&&rgb(a[2]))&&
+    Array.isArray(p.learned)&&p.learned.every(a=>edge(a)&&a.length===3&&
+      Array.isArray(a[2])&&a[2].every(window=>tuple(window,4)))&&
+    Array.isArray(p.openings)&&p.openings.every(a=>edge(a)&&tuple(a,5));
+}
+// The experimental campus set lives outside the versioned public assets.
+const campusFile=path.join(root,'tools','_local','campusFacades.json');
+let campusRead,campusCache;
+function campusPrediction(row){
+  if(!Array.isArray(row)||row.length!==3||!row.slice(0,2).every(Number.isFinite))return false;
+  const p=row[2];
+  const numeric=(v,d)=>Number.isFinite(v)||(d>0&&Array.isArray(v)&&v.every(n=>numeric(n,d-1)));
+  return p&&rgb(p.wall)&&rgb(p.glass)&&rgb(p.top)&&Object.entries(p).every(([k,v])=>
+    k==='openings'?Array.isArray(v)&&v.every(o=>Array.isArray(o)&&tuple(o.slice(0,5),5)&&
+      o.length<=7&&(o.length<6||['map','inferred','predicted'].includes(o[5]))&&
+      (o.length<7||['porch','arch'].includes(o[6]))):facadeKeys.has(k)&&numeric(v,5));
+}
+async function readFacades(campus=false){
+  const facadeFile=campus?campusFile:fieldFile;
+  const facadeCache=campus?campusCache:fieldCache;
+  if(await realpath(facadeFile)!==facadeFile)return null;
+  const file=await open(facadeFile,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+  try{
+    const info=await file.stat({bigint:true});
+    if(!info.isFile()||info.size>facadeLimit)return null;
+    const key=[info.dev,info.ino,info.size,info.mtimeNs,info.ctimeNs].join('/');
+    if(facadeCache?.key===key)return facadeCache;
+    const bytes=Buffer.alloc(Number(info.size));
+    let offset=0;
+    while(offset<bytes.length){
+      const {bytesRead}=await file.read(bytes,offset,bytes.length-offset,offset);
+      if(!bytesRead)return null;
+      offset+=bytesRead;
+    }
+    if((await file.stat({bigint:true})).ctimeNs!==info.ctimeNs)return null;
+    const rows=JSON.parse(bytes.toString('utf8'));
+    if(!Array.isArray(rows)||!rows.every(campus?campusPrediction:prediction))return null;
+    // Only send validated values, including when the input had duplicate keys.
+    const body=Buffer.from(JSON.stringify(rows));
+    if(body.length>facadeLimit)return null;
+    const etag='"'+createHash('sha256').update(body).digest('hex')+'"';
+    const result={key,etag,bytes:body};
+    if(campus)campusCache=result;
+    else fieldCache=result;
+    return result;
+  }finally{await file.close()}
+}
+async function fieldFacades(req,res,infer=false){
+  const deny=status=>{res.writeHead(status,{'Cache-Control':'no-store'});res.end()};
+  const h=req.headers;
+  if(!own||req.method!==(infer?'POST':'GET')||req.socket.remoteAddress!=='127.0.0.1'||
+     h.forwarded!==undefined||h['x-forwarded-for']!==undefined||h.host!==new URL(origin).host)return deny(404);
+  if(h['sec-fetch-site']!=='same-origin'||h['x-world-map']!=='1'||(h.origin&&h.origin!==origin))return deny(403);
+  if(infer)return h.origin===origin?fieldInference(req,res,prediction):deny(403);
+  if(req.url==='/dev/campus-facades'){
+    campusRead??=readFacades(true).catch(()=>null).finally(()=>{campusRead=null});
+    return sendFacades(req,res,await campusRead,deny);
+  }
+  facadeRead??=readFacades().catch(()=>null).finally(()=>{facadeRead=null});
+  return sendFacades(req,res,await facadeRead,deny);
+}
+function sendFacades(req,res,data,deny){
+  const h=req.headers;
+  if(res.destroyed)return;
+  if(!data)return deny(404);
+  const headers={'Cache-Control':'private, no-cache','ETag':data.etag,'Content-Type':'application/json','X-Content-Type-Options':'nosniff'};
+  const match=h['if-none-match']?.split(',').some(t=>t.trim()==='*'||t.trim().replace(/^W\//,'')===data.etag);
+  res.writeHead(match?304:200,headers);
+  res.end(match?undefined:data.bytes);
+}
 const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 20000, keepAliveTimeout: 5000 }, (req, res) => {
+  if (req.url === '/dev/field-facades'||req.url === '/dev/campus-facades') return fieldFacades(req,res);
+  if (req.url === '/dev/field-inference') return fieldFacades(req,res,true);
+  if (req.url.startsWith('/aircraft?')) return aircraft(req,res);
   if (req.url === '/survey') return receiveSurvey(req,res);
   const at = String(req.url).split('?', 1)[0], get = req.method === 'GET';
+  if (get && (req.url === '/dev/buses' || req.url === '/buses')) {
+    if (req.headers['x-world-map'] !== '1' || req.headers['sec-fetch-site'] !== 'same-origin') {
+      res.writeHead(403);res.end();return;
+    }
+    return Promise.resolve(busFeed()).then(result=>{if(!res.destroyed)json(res,result)});
+  }
   if (get && own && maps.has(at)) {
     const q=new URLSearchParams(req.url.slice(at.length+1)),lat=Number(q.get('lat')),lon=Number(q.get('lon'));
     if(req.headers.host!==new URL(origin).host || req.headers['sec-fetch-site']!=='same-origin' ||
@@ -108,7 +216,7 @@ server.on('clientError', (_e, socket) => { if (socket.writable) socket.end('HTTP
 server.maxConnections = 200;
 // With --origin http://localhost:<port> only this computer plays: no proxy adds an address, and sign-in, which needs https, stays off.
 const last = own ? (req) => req.socket.remoteAddress : (req) => String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();      // Tailscale Serve adds the player's address
-coop = attach(server, { origin, maxLinks: 96, maxPerIp: 16, sandbox: true, ipOf: last, land: data ? path.join(data, 'shared-land.json') : null });
+coop = attach(server, { origin, data, localBuildingQueue: own ? path.join(root,'tools','_local') : null, maxLinks: 96, maxPerIp: 16, sandbox: true, ipOf: last, land: data ? path.join(data, 'shared-land.json') : null });
 attachLink(server, { origin, ipOf: last });
 if (own) {
   try {
@@ -136,7 +244,7 @@ server.listen(port, '127.0.0.1', () => console.log(stamp() + ' Aglitica (work in
 // The running server keeps the modules it started with: this file, server/ and the game files those import. After one of them changes
 // it stops, for dev.sh to start it again, once nobody is playing or talking to a character or after ten minutes at most, and only when the changed files fit
 // together; otherwise it keeps running and says why. Edits to other game files need no restart.
-const me = path.relative(root, self).split(path.sep).join('/'), starts = [me, 'tools/check/modules.mjs', 'tools/check/versions.mjs'];
+const me = path.relative(root, self).split(path.sep).join('/'), starts = [me, 'tools/check/modules.mjs', 'tools/check/versions.mjs','tools/check/revision-cache.mjs'];
 const sig = (rels) => rels.map((r) => { try { const s = statSync(path.join(root, ...r.split('/'))); return r + ':' + s.mtimeMs + ':' + s.size; } catch { return r + ':gone'; } }).join('\n');
 let watched = closure(root, starts), seenSig = sig([...watched.keys()]), quietSince = 0, checkedSig = '';
 const first = seenSig, before = new Set(checkFiles(watched, { scope: () => true }).map((p) => p.key));

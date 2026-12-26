@@ -155,6 +155,7 @@ function walkLap(id,x,z,[run,radius,speed,start],origin,ground){
   let travelled=start;
   const talking=()=>G.dialogue.active&&G.dialogue.npcId===id;
   return {
+    pedestrian:true,
     move(n){
       if(n.down)return;
       const paused=talking();
@@ -236,6 +237,7 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
     const yaw=Math.atan2(cx-x,cz-z);
     let waveUntil=0,near=false;
     const routine=p.walk?walkLap(id,x,z,p.walk,origin,ground):{
+      pedestrian:true,
       move(n){
         if(n.down)return;
         const dx=G.player.pos.x-n.x,dz=G.player.pos.z-n.z,d2=dx*dx+dz*dz;

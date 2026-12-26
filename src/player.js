@@ -1186,11 +1186,15 @@ function posePlunge(h, t, p) {
 }
 function poseWave(h, t, p) {
   poseIdle(h, h.time, p);
-  const e = smoothstep(0, 0.15, t) * (1 - smoothstep(0.85, 1, t));
-  p[ARX] = lerp(p[ARX], 0.18, e);
-  p[ARZ] = lerp(p[ARZ], 2.22 + Math.sin(t * TAU * 2) * 0.13, e);
-  p[ER] = lerp(p[ER], 0.74 + Math.sin(t * TAU * 2 - 0.35) * 0.12, e);
-  p[HRZ] = -0.08 * e; p[TRZ] = -0.04 * e;
+  const e = smoothstep(0, 0.23, t) * (1 - smoothstep(0.74, 0.99, t));
+  const phase = (t - 0.2) * TAU * 3.4;
+  const beat = e * (1 - 0.38 * smoothstep(0.42, 0.8, t));
+  p[ARX] = lerp(p[ARX], 0.1, e);
+  p[ARZ] = lerp(p[ARZ], 2.12 + 0.18 * beat * Math.sin(phase), e);
+  p[ER] = lerp(p[ER], 0.94 + 0.19 * beat * Math.sin(phase - 0.52), e);
+  p[HRX] += 0.09 * e * (1 - smoothstep(0.22, 0.42, t));
+  p[HRZ] += 0.12 * e;
+  p[TRZ] -= 0.055 * e;
 }
 
 // ---- keyframed attacks ----------------------------------------------------------
@@ -1794,6 +1798,8 @@ const onDeck = (x, z, y) => P.floors.length > 0 && deckAt(x, z, y) > heightAt(x,
 function groundMove(dt, vx, vz) {
   const p = P.pos, ox = p.x, oz = p.z;
   resolveXZ(ox + vx * dt, oz + vz * dt);
+  if(_res.hit && _res.tree && S.base==='ground' && wishMag>.2 && !S.tumble)
+    G.sys.real?.treeImpact(_res.tree);
   let nx = _mv.x, nz = _mv.z;
   const gh0 = floorOf(ox, oz, p.y);
   let gh1 = floorOf(nx, nz, p.y);
@@ -1832,7 +1838,8 @@ function doJump() {
 const reducedLaunchMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 /** A slime cannon gives a full arc even after releasing the interact button. */
 export function launch(yaw, barrel) {
-  if (G.mode !== 'play' || !P.grounded || P.deck || P.seat || P.ride || P.climb?.on || S.dead || S.stunned) return false;
+  if (G.mode !== 'play' || !P.grounded || P.deck || P.seat || P.climb?.on || S.dead || S.stunned) return false;
+  if (P.ride) G.sys.mount.dismount();
   dropAction(true);
   const ux = Math.sin(yaw), uz = Math.cos(yaw);
   P.pos.x = barrel.x + ux * .66;
@@ -1947,6 +1954,7 @@ function stepFly(dt, act) {
   flightMove(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
   const nx = _mv.x, nz = _mv.z, gh = floorOf(nx, nz, p.y), floor = Math.max(gh, FLOAT_Y + 0.6);
   let ny = p.y + v.y * dt;
+  if (!act.jumpHeld && v.y < 0 && G.sys.real?.catchCar(nx,nz,p.y,ny)) { land(p.y, 0, false); return; }
   p.x = nx; p.z = nz;
   if (ny <= floor) {
     if (gh >= FLOAT_Y && v.y <= 0 && !act.jumpHeld && (onDeck(nx, nz, p.y) || slopeAt(nx, nz) <= C.MAX_WALK_SLOPE + STEEP_PAD)) { land(gh, 0, false); return; }
@@ -2221,6 +2229,7 @@ function stepGlide(dt, act) {
   v.y = damp(v.y, vyT, up ? 3.5 : 7, dt);
   flightMove(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
   const nx = _mv.x, nz = _mv.z, ny = p.y + v.y * dt;
+  if (v.y < 0 && G.sys.real?.catchCar(nx,nz,p.y,ny)) { land(p.y, 0, false); return; }
   const gh = floorOf(nx, nz, p.y);
   if (gh < -C.SWIM_DEPTH && ny <= FLOAT_Y) { p.x = nx; p.z = nz; p.y = ny; enterSwim(true); return; }
   if (ny > gh) { p.x = nx; p.y = ny; p.z = nz; return; }
@@ -2529,7 +2538,7 @@ export function update(dt) {
     }
   }
   if (P.ride && name) name = 'ride';                                        // on a Cat Horse (mount/)
-  else if (P.deck && name && name !== 'death') name = 'sit';
+  else if (P.deck && name && name !== 'death') name = P.deck.local && P.deck.car ? 'idle' : 'sit';
   else if (P.seat && (name === 'idle' || name === 'walk' || name === 'run' || name === 'land')) name = P.seat.bed ? 'rest' : 'sit';
   if (name === 'idle' && G.sys.net && G.sys.net.posing) name = null;   // a gesture for friends (src/net/)
   if (P.climb) name = P.climb.late(S, name);
@@ -2584,6 +2593,26 @@ export function teleport(x, z, yaw) {
   refreshLabel();
   EV_TP.x = p.x; EV_TP.y = p.y; EV_TP.z = p.z;
   emit('player:teleport', EV_TP);
+}
+
+/** Resume powered World flight after teleport and any required remount. */
+export function resumeFlight(altitude) {
+  if (G.mode !== 'play' || !G.sys.real || !S.ready || !heroAlive() || S.dead || S.stunned ||
+      !P.grounded || P.deck || P.seat || P.climb?.on || P.action || !canFly() ||
+      !Number.isFinite(altitude) || altitude <= 0 || altitude > 20000) return false;
+  const p = P.pos, floor = G.sys.real.footHeight(p.x, p.z);
+  if (!Number.isFinite(floor)) return false;
+  // Enter the same controller state as takeoff before raising the hero.
+  // Clear velocity and fall history so the first frame is already hovering.
+  startGlide();
+  P.grounded = false;
+  P.vel.x = P.vel.y = P.vel.z = 0;
+  P.airTime = 0;
+  p.y = P.fallStart = floor + altitude;
+  if (S.active) placeModel(S.active);
+  CAM.snap = true;
+  refreshLabel();
+  return true;
 }
 
 /** Switch to party slot `index` (0..3). `forced` skips the cooldown / iframe checks (hero down). */

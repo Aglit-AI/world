@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {compactGraphics} from '../quality/index.js';
 import {palette} from './architecture.js';
+import {VILLAGE} from '../anime/look/palette.js';
 
 // Bake four neighbouring blocks into one draw. Each block owns a range of
 // indices so the full street can replace it atomically, even during a turn.
@@ -8,10 +9,12 @@ export const horizon=compactGraphics?760:1100;
 const paint=new T.MeshLambertMaterial({vertexColors:true,flatShading:true});
 const coats=['#e6ddc9','#c6d3cf','#dad3c7','#ebd4b7'];
 const roofs=['#58616b','#785c54','#6a6762','#a75a43'];
+const plaster=[VILLAGE.plaster[0],'#ffd1a4','#f3e5cf','#eaa881'];
+const frames=[VILLAGE.roof[0],VILLAGE.roof2[0],VILLAGE.roof3[0],'#bf6456'];
 const leaf=['#529358','#387864','#669b60','#609050'];
 const tint=new T.Color();
 const turn=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]);
-function* bake(cells,ground){
+function* bake(cells,ground,seedFor){
   const xyz=[],rgb=[],faces=[];
   function point(x,y,z,shade=1){
     xyz.push(x,y,z);
@@ -24,10 +27,20 @@ function* bake(cells,ground){
   }
   function house(h){
     if(h.size<10&&h.height<9)return;
-    const style=(Math.floor(h.x*3)+Math.floor(h.z*7))&3,look=palette(h,style);
+    // Use the street shell's geographic seed once per proxy bake. Named
+    // schemes use its low bits. Fallbacks use district's first random draw.
+    const seed=seedFor(h),look=palette(h,seed%4);
+    const style=(Math.imul(1664525,103+seed*7919)+1013904223)>>>30;
+    const home=!h.lift&&!h.kind&&(!h.design||h.design==='compact')&&h.height<=13&&h.size<450&&!h.outlets?.length;
+    const shrine=h.kind==='place_of_worship';
+    const temple=shrine&&(h.style==='buddhist'||h.style==='shinto'||h.style==='taoist');
+    const civic=h.kind==='library'||h.kind==='museum'||h.kind==='school';
+    const coat=h.colour||look.coat||(home?coats[style]:temple?'#f3d195':civic?'#d7c9ae':
+      shrine?'#f8e9cf':h.height>30?'#b5c4d5':h.height>14&&h.pitched?'#ffdfa5':plaster[style]);
     const datum=h.anchor||h,y=ground(datum.x,datum.z),top=y+h.height;
     const start=xyz.length/3;
-    tint.set(h.tile||look.tile||roofs[style]);
+    tint.set(h.tile||(h.part?coat:null)||look.tile||(home?roofs[style]:temple?'#326569':
+      shrine?'#535577':h.height>30?'#515785':frames[style]));
     // The common four-corner footprint has a valid diagonal when both
     // triangles face up. Avoid allocating polygon objects just to recover it.
     const r=h.rim[0];
@@ -40,7 +53,7 @@ function* bake(cells,ground){
       for(const ring of rings)for(const p of ring)point(p.x,top,p.y);
       for(const [a,b,c] of triangles)faces.push(start+a,start+c,start+b);
     }
-    tint.set(h.colour||look.coat||coats[style]);
+    tint.set(coat);
     for(const ring of h.rim){
       const first=xyz.length/3;
       for(const [x,z] of ring){
@@ -115,7 +128,7 @@ function* bake(cells,ground){
   return {mesh:new T.Mesh(g,paint),cells:cells.map(({k,start,end})=>({k,start,end}))};
 }
 
-export function skyline(scene,ground,cell,blocks){
+export function skyline(scene,ground,cell,blocks,seedFor){
   const slots=new Map(),byCell=new Map(),covered=new Set(),dirty=new Set();
   let queue=[],stamp='',version=-1,sources=[];
   function dispose(batch){
@@ -176,7 +189,7 @@ export function skyline(scene,ground,cell,blocks){
         const cells=collect(i,j);
         if(regrade||!matches(s.cells,cells)){
           s.cells=cells;s.rev=rev;
-          s.job=cells.length?bake(cells,ground):null;
+          s.job=cells.length?bake(cells,ground,seedFor):null;
           if(!s.job){dispose(s.live);s.live=null}
         }
       }

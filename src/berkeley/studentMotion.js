@@ -156,3 +156,18 @@ export function prepareActivity(h,role,delay){
   };
 }
 const up=new T.Vector3(0,1,0);
+
+// Mirror the local hero's spring and landing on the root so the detailed
+// villager and its stand-in fall together, even during an outfit swap.
+export function poseBumpedStudent(n,h,pose,facing,dt){
+  const t=pose.time;
+  const turn=T.MathUtils.smoothstep(t,0,.22)*(1-T.MathUtils.smoothstep(t,.6,.94));
+  const delta=facing-n.yaw;
+  const yaw=n.yaw+turn*Math.atan2(Math.sin(delta),Math.cos(delta));
+  const slide=.36*T.MathUtils.smoothstep(t,0,.34)*(1-T.MathUtils.smoothstep(t,.56,.94));
+  const root=h.root;
+  root.position.set(n.x-slide*Math.sin(facing),n.y+pose.lift,n.z-slide*Math.cos(facing));
+  root.rotation.set(pose.pitch,yaw,-pose.roll,'YXZ');
+  if(t>=.6 && h.anim==='hit')h.setAnim('idle');
+  h.update(dt,0);
+}

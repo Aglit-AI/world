@@ -1,3 +1,4 @@
+import {shibuyaGround} from './shibuyaGround.js';
 import {tones} from './cover.js';
 import {waterLife} from './waterLife.js';
 import {groundChunks} from './groundChunks.js';
@@ -138,6 +139,8 @@ export function terrain(world,survey,invalidate,frame,lighting){
       if(!weight)return frame.home?survey(x,z):0;
       y=sum/weight;
     }
+    // Apply at mesh corners so roads, feet and the rendered triangles agree.
+    if(i===14549&&j===6452&&tile)y=shibuyaGround(a,b,y);
     return edge>=75?y:T.MathUtils.lerp(survey(x,z),y,T.MathUtils.smoothstep(edge,5,75));
   }
   // Drape streamed streets and feet over the same triangle as the terrain.

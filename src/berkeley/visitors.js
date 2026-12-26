@@ -45,6 +45,11 @@ export const visitorGroups=[
         'Turns out there’s more than one. Next time I’m meeting everyone by the reflecting pool. It’s just past the glass storefront.'),
         walk:[10.1,1.3,1.07,6]}
     ]},
+  {place:'Pierpoint Lane by Orbital, Mission Bay',lat:37.7698412,lon:-122.3879796,people:[
+    guide('plaza_tibo','Tibo','Plaza guide',2.36,0,'M',1.74,'#b87451','messy','#3c3142','#18746f',['satchel'],
+      'Should I reset quota today?',
+      'I was going to flip a coin, but I’ve hit my daily limit.')
+  ]},
   // https://alc.ucla.edu/undergraduate/contract-courses/attachment/royce-hall-vertical/
   // https://www.asucla.ucla.edu/ucla/ucla-map
   {place:'Dickson Court by Royce Hall, UCLA',lat:34.072160,lon:-118.442180,people:[

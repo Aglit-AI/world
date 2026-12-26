@@ -10,7 +10,7 @@ const treats={
   butterfly:['wild_daisy','dandelion','hush_bun']
 };
 const toast=(text,kind='info')=>emit('toast',{text,kind});
-const onFoot=()=>G.player.state==='ground'&&!G.player.ride&&!G.player.seat;
+const canFeed=()=>G.player.state==='ground'&&!G.player.deck&&!G.player.seat;
 const inReach=(a,p)=>Math.abs(p.y-a.y)<1.65&&(p.x-a.x)**2+(p.z-a.z)**2<=(C.INTERACT_RANGE+.5)**2;
 
 // World observations become normal journey pets once captured.
@@ -102,7 +102,7 @@ export function realWildlife(root,origin){
     return false;
   }
   function end(){
-    if(!loaded||!onFoot())return clear();
+    if(!loaded||!canFeed())return clear();
     const p=G.player.pos;
     let nearest=null,best=Infinity;
     for(const a of animals){
@@ -120,7 +120,7 @@ export function realWildlife(root,origin){
   }
   function use(){
     const a=chosen,pets=G.sys.wildlife?.pets;
-    if(!a||a.held||!pets||G.mode!=='play'||G.uiHold||!onFoot()||!inReach(a,G.player.pos))return false;
+    if(!a||a.held||!pets||G.mode!=='play'||G.uiHold||!canFeed()||!inReach(a,G.player.pos))return false;
     if(pets.full()){toast('Your collection is full. Release a pet first.','warn');return true}
     if(!a.trapped&&(!a.food||!itemCount(a.food))){
       toast('Offer a dandelion or Hush Bun, or set a '+(a.airborne?'Springnet':'trap')+' from Inventory.');

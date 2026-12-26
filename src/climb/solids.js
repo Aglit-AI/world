@@ -62,13 +62,21 @@ export function createStore() {
 
 /** The questions, over several sources: each { near(x, z, r, visit) }. */
 export function createSolids(sources) {
-  const each = (x, z, r, visit) => { for (let n = 0; n < sources.length; n++) sources[n].near(x, z, r, visit); };
+  // A walk-in room can replace the solid shell for a bounded volume.
+  // Keep the live sources intact for street, roof and remote queries.
+  const each = (x, z, r, visit, y) => {
+    const local = api.localSource?.(x, z, y);
+    if (local) return local.near(x, z, r, visit);
+    for (let n = 0; n < sources.length; n++) sources[n].near(x, z, r, visit);
+  };
   /** Push a circle at foot height y out of what is in its way there. out: { x, z, hit }. */
   function resolve(x, z, r, y, out, from) {
+    out.tree=null;
     let px = x, pz = z, hit = false, moved = false;
     const push = (q) => {
       const d = near(q, px, pz); if (d >= r || q.lo > y || surface(q) <= y || ((q.tilt || q.sampleTop) && under(q) > y + HEAD)) return;
       const nx = _l.x, nz = _l.z, u = _l.u, v = _l.v; moved = hit = true;
+      if(q.tree)out.tree=q;
       if (d > 1e-4) { const k = r / d; px = nx + (px - nx) * k; pz = nz + (pz - nz) * k; return; }
       // A solid polygon may be concave or have courtyards. Exit across the
       // actual nearest face, never the axis-aligned bounds of the whole block.
@@ -95,22 +103,23 @@ export function createSolids(sources) {
       let a = u, b = v; if (q.hx - Math.abs(u) < q.hz - Math.abs(v)) a = (u < 0 ? -1 : 1) * (q.hx + r); else b = (v < 0 ? -1 : 1) * (q.hz + r);
       px = q.x + a * q.c + b * q.s; pz = q.z - a * q.s + b * q.c;
     };
-    for (let n = 0; n < 3; n++) { moved = false; each(px, pz, r, push); if (!moved) break; }
+    for (let n = 0; n < 3; n++) { moved = false; each(px, pz, r, push, y); if (!moved) break; }
     out.x = px; out.z = pz; out.hit = hit; return out;
   }
   /** The highest top at or below y that carries feet at (x, z), or -1e9. pad: how far over the edge a foot still holds. */
-  function floor(x, z, y, pad = 0.3) { let h = -1e9; each(x, z, pad, (q) => { if ((!q.sampleTop && q.top > y) || near(q, x, z) > pad) return; const t = surface(q); if (t <= y && t > h) h = t; }); return h; }
+  function floor(x, z, y, pad = 0.3) { let h = -1e9; each(x, z, pad, (q) => { if ((!q.sampleTop && q.top > y) || near(q, x, z) > pad) return; const t = surface(q); if (t <= y && t > h) h = t; }, y); return h; }
   /** The lowest underside above y over (x, z), or Infinity. */
-  function ceiling(x, z, y) { let h = Infinity; each(x, z, 0.1, (q) => { if ((q.tilt || q.sampleTop || (q.lo > y && q.lo < h)) && near(q, x, z) <= 0.1) { const u = under(q); if (u > y && u < h) h = u; } }); return h; }
+  function ceiling(x, z, y) { let h = Infinity; each(x, z, 0.1, (q) => { if ((q.tilt || q.sampleTop || (q.lo > y && q.lo < h)) && near(q, x, z) <= 0.1) { const u = under(q); if (u > y && u < h) h = u; } }, y); return h; }
   /** What fills the point (x, z) at height y, or null. */
-  function at(x, z, y) { let f = null; each(x, z, 0.01, (q) => { if (!f && near(q, x, z) <= 0.01 && under(q) <= y && surface(q) > y) f = q; }); return f; }
+  function at(x, z, y) { let f = null; each(x, z, 0.01, (q) => { if (!f && near(q, x, z) <= 0.01 && under(q) <= y && surface(q) > y) f = q; }, y); return f; }
   /** Going up from height y at (x, z) through everything that is stacked there: where it ends. what.q = the solid on top. */
   function column(x, z, y, what = {}) {
     let t = y, go = true; what.q = null;
-    for (let n = 0; go && n < 8; n++) { go = false; each(x, z, 0.01, (q) => { if (near(q, x, z) > 0.01 || under(q) > t + 0.6) return; const h = surface(q); if (h > t + 1e-4) { t = h; what.q = q; go = true; } }); }
+    for (let n = 0; go && n < 8; n++) { go = false; each(x, z, 0.01, (q) => { if (near(q, x, z) > 0.01 || under(q) > t + 0.6) return; const h = surface(q); if (h > t + 1e-4) { t = h; what.q = q; go = true; } }, t); }
     return t;
   }
-  return { sources, each, resolve, floor, ceiling, at, column };
+  const api = { sources, each, resolve, floor, ceiling, at, column, localSource: null };
+  return api;
 }
 
 /**

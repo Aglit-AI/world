@@ -9,6 +9,7 @@
 // Plain Node, no packages; works the same on Windows and Mac.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { revisionCache } from './revision-cache.mjs';
 import path from 'node:path';
 import { route } from '../../server/static.mjs';
 import { checkFiles } from './modules.mjs';
@@ -21,11 +22,12 @@ const TEXT = /\.(?:m?js|json|html)$/;
 const hash = (b) => createHash('sha256').update(b).digest('hex');
 const ID = /^[a-f0-9]{10}$/;
 
-export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 3600e3, log = (t) => console.log(t), badge = '', pagePolicy = null } = {}) {
+export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 3600e3, log = (t) => console.log(t), badge = '', pagePolicy = null, historyPath = null } = {}) {
   const versions = new Map();          // id -> { id, at, files: Map(rel -> { buf, hash, type }), problems, used }
   let current = null, seen = '', seenAt = 0, tried = '', held = null, waiting = false;
   const lines = [], say = (t) => { const line = new Date().toISOString() + ' [versions] ' + t; lines.push(line); if (lines.length > 300) lines.shift(); log(line); };
 
+  const archive = historyPath ? revisionCache(historyPath,hash,say) : null;
   const list = () => {                 // [rel, mtime, size] of every served file, sorted
     const out = [];
     const add = (rel) => { if (!route('/' + rel)) return; try { const s = statSync(path.join(root, ...rel.split('/'))); if (s.isFile()) out.push([rel, s.mtimeMs, s.size]); } catch { /* gone again */ } };
@@ -97,6 +99,10 @@ export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 
     let v = current && versions.get(current), rel = null;
     if (at === '/' || at === '/index.html') {   // the content policy allows exactly the inline scripts of the page sent, badge included
       if (!v) return false; v.used = Date.now(); const body = page(v);
+      if (archive && (!v.saved || v.used - v.saved > inUseMs/2)) {
+        v.saved=v.used;
+        setImmediate(()=>archive.remember(v));
+      }
       if (pagePolicy) res.setHeader('Content-Security-Policy', pagePolicy(body.toString('utf8')));
       send(req, res, 200, TYPES['.html'], body, 'no-store'); return true;
     }
@@ -104,6 +110,14 @@ export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 
     if (m) {
       if (m[2].startsWith('/assets/')) { req.url = m[2] + (String(req.url).includes('?') ? '?' + String(req.url).split('?').slice(1).join('?') : ''); live(req, res); return true; }
       v = ID.test(m[1]) ? versions.get(m[1]) : null; rel = m[2].slice(1);
+      if (!v && archive && ID.test(m[1]) && rel.startsWith('src/') && route('/'+rel)) {
+        const f=archive.read(m[1],rel,versions.get(current)?.files.get(rel));
+        if(f){
+          res.setHeader('ETag','"'+f.hash.slice(0,20)+'"');
+          send(req,res,200,TYPES[path.extname(rel).toLowerCase()] || 'application/octet-stream',f.buf,'public, max-age=86400, immutable');
+          return true;
+        }
+      }
       if (!v) { send(req, res, 404, TYPES['.txt'], Buffer.from('This version of the game is no longer kept on Dev. Please reload the page.\n'), 'no-store'); return true; }
     } else if (at.startsWith('/src/')) rel = at.slice(1);
     else return false;

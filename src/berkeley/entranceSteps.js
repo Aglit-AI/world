@@ -1,14 +1,17 @@
+import {doeNorth} from './doeNorth.js';
+import {corySteps,onCorySteps} from './corySteps.js';
+import {hallApproaches} from './fittedHall.js';
 import {winding} from './shops.js';
 import {box as obstacle,createStore} from '../climb/solids.js';
 
 // Width of the flight, upper apron, step count, tread depth, landing lift.
 // The survey includes terrain, but it doesn't resolve individual stone courses.
 const plan={
-  doe:[18,4.6,11,.48,1.48],wheeler:[30,2.75,9,.49,1.02],
+  doe:[13.4,4.6,9,.42,.98],wheeler:[30,2.75,9,.49,1.02],
   sproul:[18.5,3.25,12,.52,1.68],bancroft:[6,2.3,6,.42,.66],
   south:[5.1,3.9,12,.39,2.12]
 };
-export function entranceSteps(list,ground,city,offset,group,box,quad,brass){
+export function entranceSteps(list,ground,city,offset,group,box,quad,brass,signs,compact){
   const routes=[],store=offset&&(city.userData.climb??=createStore());
   for(const b of list){
     const spec=b.styleInfo?.spec;
@@ -72,6 +75,8 @@ export function entranceSteps(list,ground,city,offset,group,box,quad,brass){
       }
     }
     if(kind==='bancroft'){
+      for(const side of [-1,1])lantern(side*(half+.94),far+.7,grade(side*(half+.94),far+.7));
+      for(let j=0;j<count;j+=3)slab(0,apron+j*depth,landing+.42-rise*j,.077,1.06,.077,metal);
       for(const side of [-1,1]){
         const u=side*(half+.22);
         const corners=(v,h)=>[[-1,1],[1,1],[1,-1],[-1,-1]].map(([du,dy])=>
@@ -84,32 +89,39 @@ export function entranceSteps(list,ground,city,offset,group,box,quad,brass){
         slab(u,far,bottom+.54,.076,1.05,.076,metal);
       }
     }
+    if(kind==='bancroft'){
+      for(let j=0;j<count;j++){
+        const v=apron+j*depth,h=landing+.95-j*rise;
+        quad([X(-.047,v),h,Z(-.047,v)],[X(.047,v),h,Z(.047,v)],
+          [X(.047,v+depth),h-rise,Z(.047,v+depth)],[X(-.047,v+depth),h-rise,Z(-.047,v+depth)],metal);
+      }
+    }
     if(split){
       for(let j=-6;j<=6;j++)slab(j*.38,apron,landing+.46,.14,.92,.2,stone);
       slab(0,apron,landing+.96,width,.21,.44,pale,true);
+    }else if(kind==='doe'){
+      const wing=doeNorth({X,Z,grade,landing,half,apron,run,slab,quad,lantern});
+      routes.push({mx,mz,nx,nz,half,apron,run,depth,landing,rise,split,wing});
+      continue;
     }else for(const side of [-1,1]){
       const u=side*(half+.23);
       slab(u,apron/2,landing-1,.58,2.5,apron,stone,true);
       slab(u,apron/2,landing+.32,.7,.15,apron,pale);
-      if(kind==='doe'||kind==='bancroft'){
-        lantern(u,apron-.45,landing+.4);
-        if(kind==='doe'){
-          slab(u,far,bottom-.4,1.14,1.96,1.14,stone,true);
-          slab(u,far,bottom+.67,1.32,.18,1.32,pale);
-          lantern(u,far,bottom+.76);
-          for(let j=0;j<12;j++)slab(side*(half+.8+j*.43),apron,landing-.7,.18,3.05,.25,stone);
-          slab(side*(half+3.15),apron,landing+.88,5.75,.21,.55,pale,true);
-          slab(side*(half+3.15),apron,landing-1.51,5.75,3.09,.43,stone,true);
-        }
-      }
+      if(kind==='bancroft')lantern(u,apron-.45,landing+.4);
     }
     routes.push({mx,mz,nx,nz,half,apron,run,depth,landing,rise,split});
   }
+  const cory=list.some(b=>b.name==='Cory Hall')?corySteps(ground,group,box,quad):null;
+  const hall=list.some(b=>b.name==='Evans Hall')?hallApproaches(ground,group,box,quad,store,offset,signs,compact):null;
   return (x,z,y,treads)=>{
+    if(cory&&onCorySteps(x,z))return cory(x,z,treads);
+    if(hall)y=hall(x,z,y,treads);
     for(const s of routes){
       const dx=x-s.mx,dz=z-s.mz;
-      if(Math.abs(dx)>22||Math.abs(dz)>22)continue;
-      const u=Math.abs(dx*s.nz-dz*s.nx),v=dx*s.nx+dz*s.nz;
+      const extent=s.wing?33:22;
+      if(Math.abs(dx)>extent||Math.abs(dz)>extent)continue;
+      const across=dx*s.nz-dz*s.nx,u=Math.abs(across),v=dx*s.nx+dz*s.nz;
+      if(s.wing&&(u>s.half||v>s.apron+s.run))return s.wing(across,v,y);
       if(v<0||u>s.half+(s.split?s.run:0)||v>s.apron+(s.split?0:s.run))continue;
       const k=Math.max(0,(s.split?u-s.half:v-s.apron)/s.depth);
       return Math.max(y,s.landing-s.rise*(treads?Math.ceil(k):k));

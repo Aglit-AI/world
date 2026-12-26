@@ -1,4 +1,9 @@
+import {durantBuildings} from './durantBuildings.js';
 import {outline} from './outline.js';
+import {berkeleySignals} from './berkeleySignals.js';
+import {furnitureIndex,furnitureQuery} from './streetFurniture.js';
+import {plantingIndex,plantingQuery} from './planting.js';
+import {roadIndex,roadQuery} from './roadside.js';
 // The base tiles merge features by render height and discard original tags.
 // Fetch one bounded window of attributes, without persisting city profiles.
 import {Color} from 'three';
@@ -56,7 +61,11 @@ function taggedColour(t,...prefixes){
     if(color)return color;
   }
 }
-function metres(value){
+// Reuse the detailed tag parser on first paint, before any supplemental
+// data arrives. Most vector tiles provide bare numbers and no colours.
+export function metres(value){
+  if(typeof value==='number')return Number.isFinite(value)&&value>=0?value:undefined;
+  if(value==null)return;
   const s=String(value??'').trim().toLowerCase().replace(',','.');
   const metric=s.match(/^(\d+(?:\.\d+)?)\s*(?:m|metres?|meters?)?$/);
   if(metric)return +metric[1];
@@ -64,17 +73,48 @@ function metres(value){
   if(feet&&!(+feet[2]>=12))return +feet[1]*.3048+Number(feet[2]||0)*.0254;
 }
 
+export function applyFinishes(b,t){
+  b.colour=taggedColour(t,'building:','facade:','')||b.colour||paint(t['building:material'],t['facade:material']);
+  b.tile=taggedColour(t,'roof:','building:roof:')||b.tile||paint(t['roof:material'],t['building:roof:material']);
+  const glass=taggedColour(t,'window:','glass:','building:windows:','windows:','building:window:','building:glass:');
+  if(glass)b.glass=glass;
+}
+
 export function attributes(frame,refresh){
   let last,request,next=0,revision=0,limited=false,failures=0;
   const cells=new Map(),names=[],features=[],ways=[];
   // Keep only a nearby, bounded trail of mapped shop points in this coordinate frame.
   let shops=new Map();
-  const shopCells=new Map();
+  const shopCells=new Map(),roadside=roadIndex(),furniture=furnitureIndex(),planting=plantingIndex();
+  let seeded,durant;
+  function indexShops(){
+    shopCells.clear();
+    function add(p){
+      if(!p.groundFloor||!p.kind)return;
+      const k=Math.floor(p.x/32)+','+Math.floor(p.z/32);
+      if(!shopCells.has(k))shopCells.set(k,[]);
+      shopCells.get(k).push(p);
+    }
+    for(const p of shops.values())add(p);
+    if(durant&&!shops.has(durant.cafe.id))add(durant.cafe);
+  }
   function reset(){
-    shops.clear();shopCells.clear();
+    shops.clear();shopCells.clear();roadside.reset();furniture.reset();planting.reset();seeded=null;durant=null;
     request?.abort();request=null;last=null;failures=0;limited=false;next=0;ways.length=0;cells.clear();names.length=features.length=0;revision++;
   }
   function follow(x,z){
+    if(!seeded||Math.hypot(x-seeded.x,z-seeded.z)>175){
+      seeded={x,z};
+      // Seed before the first block is locked, even without network access.
+      const [dx,dz]=frame.position(37.867839,-122.258637);
+      const near=Math.hypot(dx-x,dz-z)<850;
+      if(near!==!!durant){
+        durant=near?durantBuildings(frame):null;
+        indexShops();revision++;refresh();
+      }
+      const rows=berkeleySignals(frame,x,z);
+      if(rows.length){roadside.replace(rows,frame,x,z);revision++;refresh()}
+    }
     if(frame.home&&Math.abs(x)<340&&Math.abs(z)<290)return;
     const now=performance.now();
     if(now<next||last&&Math.hypot(x-last.x,z-last.z)<175)return;
@@ -93,7 +133,7 @@ export function attributes(frame,refresh){
       '(node[waterway=waterfall];way[waterway=waterfall];node[natural=volcano];);out geom 24;'+
       '(node[name][~"^(shop|amenity|tourism|leisure|historic|office|craft)$"~"."];'+
       'way[name][~"^(shop|amenity|tourism|leisure|historic|office|craft)$"~"."];);out center 360;'+
-      'way[building];out geom 600;';
+      'way[building];out geom 600;'+roadQuery+furnitureQuery+plantingQuery;
     fetch('https://overpass-api.de/api/interpreter?'+new URLSearchParams({data}),{signal,headers:{Accept:'application/json'},credentials:'omit',referrerPolicy:'no-referrer'})
       .then(r=>{if(!r.ok)throw Error();return r.json()}).then(result=>{
         if(signal.aborted||!current())return;
@@ -136,19 +176,21 @@ export function attributes(frame,refresh){
           if(!cells.has(k))cells.set(k,[]);
           cells.get(k).push({a,b,t,name});
         }
+        // Street controls have their own limits, so a dense crossing never
+        // displaces a building. Keep the previous window on incomplete data.
+        if(!result.remark){
+          const seen=new Set(result.elements.filter(r=>r.type==='node').map(r=>r.id));
+          roadside.replace(result.elements.concat(berkeleySignals(frame,x,z).filter(r=>!seen.has(r.id))),frame,x,z);
+          furniture.replace(result.elements,frame,x,z);
+          planting.replace(result.elements,frame,x,z,reach);
+        }
         // Two query windows at most. A new point for the same OSM object wins.
         for(const [id,p] of shops){
           if(fresh.size>=720)break;
           if(!fresh.has(id)&&Math.hypot(p.x-x,p.z-z)<560)fresh.set(id,p);
         }
-        shops=fresh;shopCells.clear();
-        for(const p of shops.values()){
-          names.push([p.name,p.x,p.z,false,'shop']);
-          if(!p.groundFloor||!p.kind)continue;
-          const k=Math.floor(p.x/32)+','+Math.floor(p.z/32);
-          if(!shopCells.has(k))shopCells.set(k,[]);
-          shopCells.get(k).push(p);
-        }
+        shops=fresh;indexShops();
+        for(const p of shops.values())names.push([p.name,p.x,p.z,false,'shop']);
         limited ||= incoming.length>=600;
         const previous=ways.filter(h=>Math.hypot(x-h.x,z-h.z)<560);
         ways.length=0;ways.push(...incoming,...previous.slice(0,600));
@@ -191,7 +233,7 @@ export function attributes(frame,refresh){
     return edits.size?houses.map(h=>edits.get(h)||h):houses;
   }
   function match(h,inside){
-    if(h.lift||h.inferred||!cells.size)return h;
+    if(h.lift||h.inferred||(!cells.size&&!durant))return h;
     let best,limit=Math.min(36,Math.max(4,Math.sqrt(h.size)*.45));
     // OSM returns the centre of the bounds. It may lie outside an L-shaped
     // footprint or in an open courtyard, far from the vertex average.
@@ -203,6 +245,19 @@ export function attributes(frame,refresh){
         const d=Math.hypot(p.a-x,p.b-z);
         if(d>=limit||d>2&&(!inside(p.a,p.b,h.rim[0])||h.rim.slice(1).some(r=>inside(p.a,p.b,r))))continue;
         best=p;limit=d;
+      }
+    }
+    // Live tags take priority. Require close bounds and comparable area
+    // before transferring historical tags to a tile polygon.
+    const fallback=!best&&durant&&!h.model&&!h.campusArt&&!h.part&&!h.tiered&&!h.measured;
+    if(fallback){
+      limit=2;
+      for(let u=i-1;u<=i+1;u++)for(let v=j-1;v<=j+1;v++){
+        for(const p of durant.cells.get(u+','+v)||[]){
+          if(Math.abs(p.size-h.size)>.2*h.size)continue;
+          const d=Math.hypot(p.a-x,p.b-z);
+          if(d<limit){best=p;limit=d}
+        }
       }
     }
     if(!best)return h;
@@ -226,18 +281,18 @@ export function attributes(frame,refresh){
     }
     if(info?.kind==='residential'&&h.size>480&&b.height<45){
       b.residential=true;
-      if(!levels&&!measured&&(!h.levels&&(h.height===5||h.unknown)||h.quad&&h.levels)){
+      if(!fallback&&!levels&&!measured&&(!h.levels&&(h.height===5||h.unknown)||h.quad&&h.levels)){
         b.levels=Math.min(7,Math.max(3,Math.round(Math.sqrt(h.size)/16)));
         b.height=b.levels*3.25+1;
       }
     }
     b.pitched=b.height<16;
     b.shape=t['roof:shape']||b.shape;
-    b.colour=taggedColour(t,'building:','facade:','')||b.colour||paint(t['building:material'],t['facade:material']);
-    b.tile=taggedColour(t,'roof:','building:roof:')||b.tile||paint(t['roof:material'],t['building:roof:material']);
-    const glass=taggedColour(t,'window:','glass:','building:windows:','windows:','building:window:','building:glass:');
-    if(glass)b.glass=glass;
+    applyFinishes(b,t);
     return b;
   }
-  return {follow,match,withShops,reset,names,features,ways,get limited(){return limited},get busy(){return !!request},get revision(){return revision}};
+  return {follow,match,withShops,reset,names,features,
+    // fillOutlines takes the first occurrence of each direct way ID.
+    get ways(){return durant?ways.concat(durant.ways):ways},
+    roadside,furniture,planting,get limited(){return limited},get busy(){return !!request},get revision(){return revision}};
 }

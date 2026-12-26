@@ -55,15 +55,20 @@ export function classmates(student,circuit,routes,discCourt){
     student(name,'Berkeley student','walk',0,0,0,top,style,[extra],[line],delay,
       {route,base,height,skin,color,eye,key,search:key?name+' · '+key:name});
   }
-  // Pair on the Durant sidewalk, facing one another near Telegraph.
-  student('Zea','Southside','meet',-67.6,470.45,1.73,'#983e5d','bun',['satchel'],
+  // Bagel Street Cafe (OSM node 10969667019), east side of Telegraph.
+  // From Durant toward Channing the road runs (16.02,99.46). The painted
+  // walk spans 5.25–6.95 m from its centerline. Approach from the north.
+  const cafeApproach=[-88.418,525.615];
+  student('Zea','Southside','meet',-87.299,528.534,-.248,'#983e5d','bun',['satchel'],
     ['Elliot says we can split one bagel. He means two halves each.'],0,
-    {base:'F',search:'Zea · Bagel Street Cafe',place:'Durant & Telegraph'});
-  student('Elliot','Southside','meet',-66,470.2,-1.41,'#285f72','messy',['backpack'],
+    {base:'F',approach:cafeApproach,search:'Zea · Bagel Street Cafe',place:'Bagel Street Cafe · Telegraph Ave'});
+  student('Elliot','Southside','meet',-87.696,530.097,2.893,'#285f72','messy',['backpack'],
     ['Bagel Street Café first. Then a lap of the food court on Durant, just in case.'],0,
-    {base:'M',search:'Elliot · Bagel Street Cafe',place:'Durant & Telegraph'});
+    {base:'M',approach:cafeApproach,search:'Elliot · Bagel Street Cafe',place:'Bagel Street Cafe · Telegraph Ave'});
+  student('Mike',"La Val's Pizza",'meet',-238.2,-385.2,-2.84,'#355188','messy',['backpack'],
+    ["We fixed the bug. Now we’re trying to figure out who ordered pineapple.", "Save a slice for Fliex and Vikas. They’re still up at Soda."],0,
+    {base:'M',skin:'#f0bb90',color:'#281f30',eye:'#653722',search:"Mike · La Val's Pizza",place:"La Val's Pizza",approach:[-238.9,-389]});
   const soda=[
-    ['Mike',-82.2,-365.8,1.18,'#355188','#f0bb90','messy','We fixed the bug. Now we’re trying to figure out why.'],
     ['Fliex',-80.1,-365.3,-1.42,'#486a51','#dca277','short','Mike owes me a coffee for every missing bracket.'],
     ['Vikas',-81.2,-367.4,-.05,'#924632','#975535','curly','I found the missing bracket. It was on the whiteboard.']
   ];

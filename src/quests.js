@@ -553,6 +553,7 @@ let lateCd = 1;
 const studentView=new THREE.Frustum(),studentProjection=new THREE.Matrix4();
 const studentBounds=new THREE.Sphere(new THREE.Vector3(),3.5);
 function updateNpcs(dt) {
+  const bumps=G.sys.real?.bumps,bumped=bumps?.begin();
   const camera=G.sys.real&&G.three.camera;
   if(camera)studentView.setFromProjectionMatrix(studentProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   const p = G.player.pos, list = G.npcs;
@@ -566,7 +567,7 @@ function updateNpcs(dt) {
     if (npc.bark) { npc.bark.t -= dt; if (npc.bark.t <= 0) npc.bark = null; }
     if (!npc.visible) continue;
     const routine = npc.def.routine;
-    routine?.move(npc);
+    if(npc!==bumped)routine?.move(npc);
     // An overflight should not build, animate or trigger greetings from
     // people several storeys below the rider.
     const dy = camera && npc !== talking ? p.y - npc.y : 0;
@@ -627,7 +628,10 @@ function updateNpcs(dt) {
       npc.poseTime=0;
       npc.poseDue=period+npc.poseDue%period;
     }else {npc.poseTime=0;npc.poseDue=undefined;}
-    try { if (routine && !npc.down) routine.animate(h, poseDt); else if (typeof h.update === 'function') h.update(dt, 0); } catch (err) { logErr('humanoid.update', err); }
+    try {
+      // Keep animating the fall even after the player's recoil separates them.
+      if(campus && (npc===bumped||d2<2) && bumps?.animate(npc,h,dt))continue;
+      if (routine && !npc.down) routine.animate(h, poseDt); else if (typeof h.update === 'function') h.update(dt, 0); } catch (err) { logErr('humanoid.update', err); }
   }
 }
 
