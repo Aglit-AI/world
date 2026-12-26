@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — link/panel.js
+// World — link/panel.js
 // What the player sees of The Creator link (LINK.md 4): a small tab in the own world, a plain yes before any link exists, the link
 // shown once, then a strip that stays while connected with every change, Undo all and Disconnect. Everything is set as text.
 // =============================================================================
@@ -61,7 +61,7 @@ function drawStrip(s, live) {
 /** The link, once. It leaves the page when the player closes this. */
 export function showOnce(url) {
   if (!root) return; open = true; if (once) once.remove();
-  const cmd = 'claude mcp add --transport http aglitica ' + url;
+  const cmd = 'claude mcp add --transport http world ' + url;
   once = el('div', 'lk-box lk-once');
   const field = (label, value) => { const w = el('div', 'lk-field'), i = el('input', 'lk-in'); i.readOnly = true; i.value = value; i.spellcheck = false; i.addEventListener('focus', () => i.select());
     const c = btn('Copy', () => copy(value, i, c)); w.append(el('label', 'lk-lab', label), i, c); return w; };

@@ -67,7 +67,7 @@ export function foxSquirrel(palette){
   // buff fringe, two rows of guard hairs and a pale tuft at the tip.
   const plume=[[0,.119,-.088,.03],[0,.17,-.196,.046],[0,.226,-.278,.066],
     [0,.31,-.324,.093],[0,.405,-.318,.105],[0,.487,-.264,.11],
-    [0,.526,-.185,.092],[0,.518,-.106,.066],[0,.477,-.062,.039],[0,.442,-.048,0]];
+    [0,.55,-.185,.094],[0,.54,-.106,.068],[0,.477,-.062,.039],[0,.442,-.048,0]];
   tube(1,(x,y,i,j)=>i>7||y>.7?cream:y<-.65?umber:Math.abs(x)>.92?honey:(i+j)%2?rust:'#bd7950',plume,12);
   for(let i=2;i<8;i++)for(const k of [-1,1]){
     const [,y,z,r]=plume[i],next=plume[i+1];
@@ -87,10 +87,10 @@ export function foxSquirrel(palette){
       [k*.062,.376,.101,.036,.026],[k*.07,.415,.091,.029,.018],[k*.073,.432,.089,0]],9);
     tube(2,'#ebad85',[[k*.058,.353,.129,.009],[k*.064,.379,.123,.024,.009],
       [k*.07,.406,.111,.015,.007],[k*.072,.419,.105,0]],8);
-    oval(2,cream,k*.036,.257,.222,.045,.033,.037,9);
+    oval(2,cream,k*.038,.257,.222,.05,.038,.04,9);
     oval(2,cream,k*.068,.305,.204,.034,.038,.026,10);
-    oval(10,(_,h)=>h<-.45?'#7e4834':ink,k*.071,.309,.213,.027,.032,.026,11);
-    oval(10,'#fffdf0',k*.071-.005,.32,.235,.009);
+    oval(10,(_,h)=>h<-.45?'#7e4834':ink,k*.069,.309,.213,.031,.035,.029,11);
+    oval(10,'#fffdf0',k*.069-.006,.32,.239,.01);
     oval(10,'#ffd898',k*.08,.297,.234,.004,.004,.004,5);
     tube(2,umber,[[0,.26,.256,.0024],[k*.01,.249,.254,.0022],[k*.022,.25,.257,0]],5);
     for(let j=-1;j<=1;j++)tube(2,'#684737',[[k*.053,.26,.238,.0023],[k*.10,.26+j*.013,.249,.0015],[k*.152,.264+j*.025,.229,0]],4);
@@ -171,10 +171,11 @@ function movement(shader){
     }else if(joint==3.){
       float paw=smoothstep(.064,.177,position.z);
       transformed.y-=dip*mix(.054,.142,paw)-max(0.,beat)*paw*.056;
-      transformed.z+=paw*(dip*.034+beat*.056);
+      transformed.z+=paw*(dip*.034+beat*.061*sign(position.x));
+      transformed.y+=paw*.024*max(0.,beat*sign(position.x));
     }else if(joint==4.){
       transformed.y+=max(0.,-beat)*.058;
-      transformed.z-=beat*.068;
+      transformed.z-=beat*.068*sign(position.x);
     }else if(joint==5.){
       transformed.x+=swish*max(0.,-position.z-.016);
     }else if(joint==6.){
@@ -239,7 +240,7 @@ function territories(city,trees){
   for(const q of city.userData.climb?.all||[])if(q.r)trunk.set(key(q.x-base.x,q.z-base.z),q.r);
   for(const [x,z,h] of trees){
     const radius=trunk.get(key(x,z));
-    if(!radius&&trunk.size)continue;
+    if(!radius)continue;
     const small=h===3.5,size=small?13:27,cell=Math.floor(x/size)+','+Math.floor(z/size)+','+size;
     if(patches.has(cell))continue;
     patches.add(cell);
@@ -299,13 +300,15 @@ export function campusWildlife(city,trees,paths,ground){
     const rise=ease((u-7.44)*.65)-ease((u-13.05)*.65);
     const flip=ease((u-12.12)*1.5);
     const walk=Math.max(Math.sin(Math.PI*back),Math.sin(Math.PI*out),Math.sin(Math.PI*rise));
-    const beat=Math.sin(phase*19)*walk;
-    const radius=q.r+.22*(1-up)+q.run*(1-back+out);
+    // Phase is distance driven on bark, including the trip down.
+    const stride=rise*q.rise*24;
+    const beat=Math.sin(up>.8?stride:phase*19)*walk;
+    const radius=q.r+.22*(1-up)+q.run*(1-back+out)-up*.009*q.scale;
     const a=q.x+q.dx*radius,b=q.z+q.dz*radius;
     const scale=q.scale*.73*ease((36-Math.hypot(x-a,z-b))/8);
     if(scale<.03)return;
-    const dip=up*.7+(1-up)*(.52+.46*Math.sin(phase*2.79))*(1-walk)+walk*.79*(1-up);
-    const lift=.24*up+q.rise*rise+.057*Math.abs(beat);
+    const dip=up*.84+(1-up)*(.52+.46*Math.sin(phase*2.79))*(1-walk)+walk*.79*(1-up);
+    const lift=.24*up+q.rise*rise+(.057-.046*up)*Math.abs(beat);
     pose.position.set(a,ground(a,b)+lift,b);
     pose.rotation.set(-up*Math.PI*.5,q.yaw+face*Math.PI+.16*(1-up)*Math.sin(phase*2.2),0,'YXZ');
     pose.rotateY(flip*Math.PI);

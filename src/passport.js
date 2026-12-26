@@ -1,5 +1,6 @@
 // World play pauses the adventure save. Keep stamps alongside Last visit,
 // scoped to this browser and account. No coordinates or map search history.
+import {t,htmlText,locale} from './i18n.js';
 import {locationKey} from './berkeley/atlas.js';
 
 const limit=500;
@@ -41,17 +42,17 @@ export function passport(host){
   const rows=stamps(locationKey()+'.passport');
   host.innerHTML=`<section class="passport">
     <div class="passport-head"><div><strong></strong><small></small></div>
-      <input type="search" aria-label="Search passport" placeholder="Search places or cities"></div>
-    <div class="passport-pages scroll" tabindex="0" aria-label="Visited places">
+      <input type="search" aria-label="${htmlText('passport.search','Search passport')}" placeholder="${htmlText('passport.placeholder','Search places or cities')}"></div>
+    <div class="passport-pages scroll" tabindex="0" aria-label="${htmlText('passport.places','Visited places')}">
       <div class="passport-stamps"></div>
       <p role="status"></p>
     </div>
   </section>`;
   const find=s=>host.querySelector(s), input=find('input'),grid=find('.passport-stamps');
-  find('strong').textContent=rows.length+' '+(rows.length===1?'place':'places')+' visited';
-  find('small').textContent=temporary?'Stored for this session only.':
-    'Your 500 most recent World stamps stay in this browser.';
-  const date=new Intl.DateTimeFormat(undefined,{year:'numeric',month:'short',day:'numeric'});
+  find('strong').textContent=t('passport.visited',{one:'{count} place visited',other:'{count} places visited'},{count:rows.length});
+  find('small').textContent=temporary?t('passport.session','Stored for this session only.'):
+    t('passport.limit','Your {limit} most recent World stamps stay in this browser.',{limit});
+  const date=new Intl.DateTimeFormat(locale,{year:'numeric',month:'short',day:'numeric'});
   const items=rows.map(s=>{
     const card=document.createElement('article');
     card.className='passport-stamp';
@@ -65,7 +66,7 @@ export function passport(host){
     card.querySelector('h4').textContent=s.name;
     card.querySelector('p').textContent=s.region||'World';
     const first=date.format(s.first),last=date.format(s.last);
-    card.querySelector('small').textContent=first===last?first:'First '+first+' · Last '+last;
+    card.querySelector('small').textContent=first===last?first:t('passport.dates','First {first} · Last {last}',{first,last});
     return {card,search:fold(s.name+' '+s.region)};
   });
   function show(){
@@ -73,8 +74,8 @@ export function passport(host){
     const matches=items.filter(item=>item.search.includes(query));
     grid.replaceChildren(...matches.map(item=>item.card));
     find('.passport-pages').scrollTop=0;
-    find('[role=status]').textContent=!rows.length?'Explore the World to collect your first stamp.':
-      !matches.length?'No places match your search.':'';
+    find('[role=status]').textContent=!rows.length?t('passport.first','Explore the World to collect your first stamp.'):
+      !matches.length?t('passport.empty','No places match your search.'):'';
   }
   input.oninput=show;
   show();

@@ -1,4 +1,4 @@
-// Aglit World server — remote.mjs
+// World server — remote.mjs
 // Live replies from Apple's model on another Mac that runs _mac/service.mjs: for a game server inside a virtual machine or on Linux.
 // An engine is { status() -> { live, why }, warm(), say(job, { signal, onText, onWhy }) -> Promise<end>, close() }:
 //   job = { system, turns: [[said, answered]], text, max }, onText(everything so far), end = 'ok' | 'refused' | 'busy' | 'error' | 'cancelled'; onWhy(reason) comes before an error.

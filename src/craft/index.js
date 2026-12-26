@@ -20,7 +20,7 @@ const ui = () => G.sys.ui;
 
 /** Open the screen from play or from any open menu; from play the bag waits beneath it, so the hero stands still. */
 export function openPanel(o = {}) {
-  if (panel.isOpen() || !ui()) return;
+  if (G.sys.real || panel.isOpen() || !ui()) return;
   if (G.mode === 'play') { ui().openMenu('inventory'); if (G.mode !== 'menu') return; panel.open({ ...o, onClose: () => ui().closeMenu() }); }
   else if (G.mode === 'menu') panel.open({ ...o, onClose: () => { if (G.menu && ui().refreshMenu) ui().refreshMenu(); } });
 }
@@ -124,7 +124,7 @@ export function init(ctx = {}) {
   on('mode:changed', () => { if (G.mode === 'title') hideSlip(); });
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-craft]'); if (b) { e.preventDefault(); openPanel({ tab: b.dataset.craft || undefined, key: b.dataset.key }); } });
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'Semicolon' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || G.uiHold || (G.mode !== 'play' && G.mode !== 'menu')) return;
+    if (G.sys.real || e.code !== 'Semicolon' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || G.uiHold || (G.mode !== 'play' && G.mode !== 'menu')) return;
     const t = e.target; if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
     if (G.sys.forgeUi && G.sys.forgeUi.isOpen()) return;
     e.preventDefault(); if (press && G.mode === 'play') press(); else openPanel();

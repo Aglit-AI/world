@@ -1,6 +1,6 @@
 import { locals } from './trades.js';
 // =============================================================================
-// Aglitica: earth/folk.js — the people of Waxwick and Drumleaf: who they are, how they look, what they tell. All our own.
+// World: earth/folk.js — the people of Waxwick and Drumleaf: who they are, how they look, what they tell. All our own.
 // They join NPCS once the land is built (like folk/index.js), so the first island keeps its shape. Bodies: anime/folk/parts.js.
 // =============================================================================
 import { FOUNDERS, MARKETS, residents } from './residents.js';

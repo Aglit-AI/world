@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — home/kitset.js
+// World — home/kitset.js
 // Many copies of one kit model with two levels of detail, for things on the homestead that players can add and take away at any time
 // (the island's own flora in anime/env/flora.js is built once and never changes). Shared by land.js (wild growth, bank rocks) and decor.js.
 // =============================================================================

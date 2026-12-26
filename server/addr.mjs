@@ -1,4 +1,4 @@
-// Aglit World server — addr.mjs
+// World server — addr.mjs
 // One name per visitor for limits. An IPv4 address counts alone; an IPv6 address counts by its /64, since one home or phone gets a whole /64.
 // Inside a Tailscale network (fd7a:115c:a1e0::/48) every device has exactly one address and all share a /64: there the whole address counts.
 // netKey gives the /48 such a /64 lies in, for limits that one visitor with many /64s must not multiply.

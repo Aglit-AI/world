@@ -1454,9 +1454,8 @@ function deny(kind, reason) {
 }
 
 /** Element a hero's physical hit carries right now (Kindle Rush style infusion). */
-import { affinity } from './shapes/elements.js';
 function formElement(element) {
-  return element && element !== 'none' ? affinity(G.world.shape?.s)?.id ?? element : element;
+  return element && element !== 'none' ? (!G.sys.real ? G.sys.shapes?.affinity(G.world.shape?.s)?.id : null) ?? element : element;
 }
 function infusedElement(heroId, kind, element) {
   element = formElement(element);

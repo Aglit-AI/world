@@ -56,10 +56,5 @@ export function guardHp(e, s) {
   Object.defineProperty(e, 'hp', { enumerable: true, configurable: true, get: () => v, set: (n) => { v = s.live ? Math.max(1, n) : n; } });
 }
 export const inReach = (id, x, z) => Math.hypot(x - FOES[id].home.x, z - FOES[id].home.z) < 150;
-/** The bar at the top of the screen and the boss song: on while this hero is in the fight, off for everyone else. */
-export function bossBar(e, def, on, phase = 0) {
-  const b = G.boss;
-  if (on) { if (b.active && b.enemy && b.enemy !== e) return; b.active = true; b.enemy = e; b.id = def.id; b.name = def.name; b.title = def.title; b.phase = phase; }
-  else if (b.id === def.id) { b.active = false; b.enemy = null; b.id = null; b.name = ''; b.title = ''; b.phase = 0; }
-}
+export { bossBar } from './bar.js';
 export const POKE = { WAKE: 1, PARRY: 2, STAGGER: 3, MIRROR: 8 };    // what one player tells the others' game besides blows; MIRROR + n: the n-th mirror

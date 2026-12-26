@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: chapel/index.js
+// World: chapel/index.js
 // What lives in the Church of the Kept Light: the colours of the windows on the floor, the bell and its ringing, and Matt Ryan's word for whoever
 // comes in (CHAPEL.md). The house itself is chapel/model.js, he himself chapel/matt.js (his days) and anime/folk/looks-chapel.js (his body).
 //   init({ scene }) once · update(dt) every frame, after everybody moved

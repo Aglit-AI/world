@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: chapel/raise.js
+// World: chapel/raise.js
 // Puts the church on its ground while world.js builds the village. put = world.js' dress() for its site; wall, top = its colliders.
 // The server reads the same walls as ROWS in plan.js.
 // =============================================================================

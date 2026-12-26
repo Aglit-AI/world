@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World: village/index.js
+// World: village/index.js
 // Villages players found and build together on unclaimed land (VILLAGE.md). The server keeps them (server/village.mjs) and decides; this file
 // shows what it says: the banner and buildings near the hero, what each of them does, the mark on the map, and the raids at the gates.
 //   rules.js what is allowed and what it costs · models.js the shapes · place.js choosing a spot · panel.js the window · people.js who lives there

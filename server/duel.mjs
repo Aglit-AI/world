@@ -1,4 +1,4 @@
-// Aglitica server — duel.mjs
+// World server — duel.mjs
 // Friendly fire. Everything that matters is decided here: whether both players have it on, whether the place and the moment allow it,
 // whether the move was really made, reaches that far and has a blow left, and how much it takes. A client only names the move and the
 // player it met; there is no field for an amount. Loaded by rooms.mjs.

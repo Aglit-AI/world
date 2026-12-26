@@ -86,12 +86,11 @@ function create(k, i) {
   const a = (i / Math.max(1, k.count)) * Math.PI * 2, r = k.count > 1 ? 2.5 + i : 0;
   const M = {
     k, def: DEFS[k.id], idx: i, ox: Math.cos(a) * r, oz: Math.sin(a) * r, x: 0, z: 0, yaw: 0, wx: 0, wz: 0,
-    rig: dressBoss(build(k.base || k.id), k.id), e: null, phase: 'calm', act: 'graze', t: 0, actT: 0, move: null, tx: 0, tz: 0, spots: [],
+    rig: null, e: null, phase: 'calm', act: 'graze', t: 0, actT: 0, move: null, tx: 0, tz: 0, spots: [],
     weakHp: 0, weakMax: 0, broke: false, perfect: 0, helped: false, helpers: 0, gone: false, diedAt: 0, deadT: 0,
     breath: Math.random() * 10, moved: 0, foe: null, fx: 0, S: null, far: null, seq: 0, seenSeq: -1, told: '',
   };
   if (k.big) M.S = together(M);
-  scene.add(M.rig.root);
   placeAtHome(M);
   return M;
 }
@@ -803,6 +802,8 @@ function pose(M, dt, pd) {
 
 // ---------------------------------------------------------------- frame -------------------------------------------------
 function tick(M, dt) {
+  // Registering for room leadership also waits until this client can draw the encounter.
+  if (!M.rig) return;
   const p = G.player.pos, pd = Math.hypot(p.x - M.x, p.z - M.z);
   if (M.guards && (M.gone || M.phase==='home' || M.phase==='calm' || G.time.now>M.until || pd>74)) dismiss(M);
   if (M.phase==='calm') { M.stage=0; M.cracks=0; M.warnedDive=false; }
@@ -874,7 +875,7 @@ export const debug = {
     if (k.big && G.sys.net && G.sys.net.live) return 'in a shared world the big ones stay where everybody can find them';
     const p = G.player.pos, yaw = G.player.yaw || 0, d = k.big ? 22 : 14;
     const h = homes[id]; h.x = p.x + Math.sin(yaw) * d; h.z = p.z + Math.cos(yaw) * d; h.fixed = false;
-    for (const M of mons) if (M.k === k) { release(M); M.gone = false; M.phase = 'calm'; setAct(M, 'graze'); M.broke = false; M.rig.weak.scale.setScalar(1); M.rig.root.rotation.set(0, 0, 0); }
+    for (const M of mons) if (M.k === k) { release(M); M.gone = false; M.phase = 'calm'; setAct(M, 'graze'); M.broke = false; M.rig?.weak.scale.setScalar(1); M.rig?.root.rotation.set(0, 0, 0); }
     fixHome(k);
     return k.name + ' brought near you';
   },
@@ -889,9 +890,7 @@ export function init(ctx) {
   for (const id of MONSTER_IDS) {
     const k = MONSTERS[id];
     DEFS[id] = makeDef(k);
-    homes[id] = { x: k.home.x, z: k.home.z, r: k.home.r, fixed: false, nest: nest(k.base || id) };
-    homes[id].nest.visible = false;
-    scene.add(homes[id].nest);
+    homes[id] = { x: k.home.x, z: k.home.z, r: k.home.r, fixed: false, nest: null };
     if (k.big && k.rival) squabbleT[id] = 20 + Math.random() * 30;
     for (let i = 0; i < k.count; i++) mons.push(create(k, i));
   }
@@ -899,18 +898,68 @@ export function init(ctx) {
   on('hit', onHit);
   on('defence:parry', onParry);
   on('enemy:despawn', (p) => { const M = p && byEnemy(p.enemy); if (M) M.e = null; });
-  on('game:start', () => { for (const M of mons) { release(M); M.gone = false; M.phase = 'calm'; setAct(M, 'graze'); placeAtHome(M); } });
+  on('game:start', () => {
+    for (const M of mons) {
+      release(M);
+      M.artFailed = false;
+      M.gone = false;
+      M.phase = 'calm';
+      M.far = null;
+      if (M.rig) { M.rig.root.visible = false; mend(M); }
+      setAct(M, 'graze');
+      placeAtHome(M);
+    }
+    for (const h of Object.values(homes)) {
+      h.artFailed = false;
+      if (h.nest) h.nest.visible = false;
+    }
+  });
+}
+
+// Keep the full roster and room state available to the map. Build one nearby
+// model per frame, before adoption, so no invisible enemy can damage a player.
+// This also avoids building distant bosses while the geographic world is live.
+function prepareNearby(p, nestId) {
+  let next, distance = SIM_NEAR;
+  for (const M of mons) {
+    if (M.rig || M.artFailed) continue;
+    const d = Math.hypot(p.x - M.x, p.z - M.z);
+    if (d < distance) { next = M; distance = d; }
+  }
+  if (!next && !nestId) return;
+  const k = next?.k || MONSTERS[nestId];
+  const h = homes[k.id];
+  try {
+    if (next) {
+      const rig = dressBoss(build(k.base || k.id), k.id);
+      scene.add(rig.root);
+      next.rig = rig;
+    } else {
+      const model = nest(k.base || k.id);
+      model.position.set(h.x, ground(h.x, h.z), h.z);
+      scene.add(model);
+      h.nest = model;
+    }
+  } catch (error) {
+    // A broken model should not monopolize the queue or block world entry.
+    (next || h).artFailed = true;
+    console.error('[monsters] Could not build', k.id, next ? 'body' : 'nest', error);
+  }
 }
 
 export function update(dt) {
   if (!(dt > 0) || !scene || !G.player || !G.time) return;
   warnToastT -= dt;
   const p = G.player.pos;
+  let nearestNest, nestDistance = Infinity;
   for (const id of MONSTER_IDS) {
     const h = homes[id], d = Math.hypot(p.x - h.x, p.z - h.z);
     if (!h.fixed && d < SIM_NEAR + 40) fixHome(MONSTERS[id]);
-    h.nest.visible = h.fixed && d < (MONSTERS[id].big ? SEE_BIG : SEE_SMALL);
+    const visible = h.fixed && d < (MONSTERS[id].big ? SEE_BIG : SEE_SMALL);
+    if (h.nest) h.nest.visible = visible;
+    else if (visible && !h.artFailed && d < nestDistance) { nearestNest = id; nestDistance = d; }
   }
+  if (!G.sys.real && G.mode === 'play') prepareNearby(p, nearestNest);
   squabbles(dt);
   for (const M of mons) tick(M, dt);
 }

@@ -24,7 +24,7 @@ let nearest;
 const sit = { id: 'bench-sit', kind: 'seat', prompt: 'Sit', label: 'Bench', radius: .4, enabled: true, use };
 const up = { id: 'bench-up', kind: 'seat', prompt: 'Stand up', label: '', enabled: true, use: stand };
 function canSit(p) {
-  return p.state === 'ground' && p.grounded && !p.ride && !p.seat && !p.deck && !p.action && !p.climb?.on;
+  return p.state === 'ground' && p.grounded && !p.seat && !p.deck && !p.action && !p.climb?.on;
 }
 function along(b, p) { return clamp((p.x - b.x) * b.c - (p.z - b.z) * b.s, -b.half, b.half); }
 // Called at the same 5 Hz as pickup/NPC proximity. A streamed tile may
@@ -56,6 +56,7 @@ export function benchPrompt() {
 function use() {
   if (benchPrompt() !== sit) return false;
   const p = G.player, b = nearest, t = along(b, p.pos);
+  if (p.ride) G.sys.mount.dismount();
   p.seat = {
     x: b.x + b.c * t, z: b.z - b.s * t, y: b.y, yaw: b.yaw, h: b.h, t: 0,
     back: { x: p.pos.x, y: p.pos.y, z: p.pos.z }, bench: b,

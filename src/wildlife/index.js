@@ -1,4 +1,4 @@
-// Wildlife team (TEAMS.md): Aglitica's peaceful native hybrids. Every kind is our own design (kinds.js).
+// Wildlife team (TEAMS.md): World's peaceful native hybrids. Every kind is our own design (kinds.js).
 //
 // Where an animal is comes from a shared seed and the wall clock, not from messages: every player computes the same
 // herd spots and, for the same second, the same walk. Reactions (running off, coming closer) sit on top as an offset that
@@ -331,12 +331,12 @@ export function update(dt) {
     setLod(a, d < NEAR ? 0 : 1);
     think(a, step, t, d, p);
     if (d < bestD && a.quiet < t && !a.sleep) { bestD = d; best = a; }
-    if (d < 9 && !a.k.met) meet(a.k);
+
   }
   together.share(dt, animals);
   bond.update(dt);
   pets.update(dt, t);
-  { const m = pets.mineNow(); if (m && m.fig && m.root.visible) { const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < Math.min(bestD, 2.6) && G.player.speed < 1) best = m; } }
+  { const m = pets.mineNow(); if (m && m.fig && m.root.visible && !journal.seen(m.k.id)) { const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < Math.min(bestD, 2.6) && G.player.speed < 1) best = m; } }
   aimPost(best, t);
   tickHearts(dt);
   tickDrops(dt);
@@ -443,7 +443,7 @@ const RES = { x: 0, z: 0, hit: false };
 // ------------------------------------------------------------------ feed and pet: one roaming post that follows the nearest animal
 let post = null;
 function addPost() {
-  if (!post) post = { id: 'wildlife', kind: 'wildlife', x: 0, y: -999, z: 0, radius: 0.7, prompt: 'Pet', label: '', enabled: false, auto: false, obj: null, ref: null, use: usePost };
+  if (!post) post = { id: 'wildlife', kind: 'wildlife', x: 0, y: -999, z: 0, radius: 0.7, prompt: 'Record', label: '', enabled: false, auto: false, obj: null, ref: null, use: usePost };
   if (G.interactables && G.interactables.indexOf(post) < 0) G.interactables.push(post);
 }
 function removePost() {
@@ -459,32 +459,22 @@ function aimPost(a, t) {
   post.ref = a; post.enabled = true;
   post.x = a.x; post.z = a.z; post.y = a.y;
   post.radius = 0.5 + 0.4 * a.k.size;
-  if (a === pets.mineNow()) { post.prompt = 'Visit'; post.label = petName(); return; }
-  const wild = bond.isWild(a), food = wild ? bond.offer(a) : t - a.fedAt > HUNGRY ? foodFor(a) : null;
-  post.prompt = food ? 'Feed' : a.k.brush ? 'Brush' : 'Pet';
-  post.label = wild ? bond.hint(a) : a.name;
+  post.prompt = journal.seen(a.k.id) ? 'Pet' : 'Record';
+  post.label = a === pets.mineNow() ? petName() : a.name;
 }
 const petName = () => { const q = pets.list()[pets.outNow()]; return q ? q.n : ''; };
 function usePost() {
   const a = post && post.ref; if (!a || !a.fig) return false;
   const t = clock(), k = a.k;
-  if (a === pets.mineNow()) { a.joy = 1.6; hearts(a, 3); sfx('pet', a.x, a.z); call(k, a.x, a.z, a.baby ? 1.5 : 1.2, 0.6); journal.toggle(true); return true; }
-  if (bond.isWild(a)) { const f = bond.offer(a); if (f) { meet(k); return bond.feed(a, f); } }
-  const food = !bond.isWild(a) && t - a.fedAt > HUNGRY ? foodFor(a) : null;
-  if (food && removeItem(food, 1) !== false) {
-    a.fedAt = t; a.friend = t + 45; a.hop = 0.6;
-    sfx('munch', a.x, a.z); setTimeout(() => call(k, a.x, a.z, a.baby ? 1.5 : 1.1, 0.8), 450);
-    hearts(a, 3);
-    if (t - a.dropAt > DROP_WAIT && Math.random() < 0.75) { a.dropAt = t; dropAt(a); }
-    emit('wildlife:fed', { id: k.id, food });
-  } else {
-    a.friend = Math.max(a.friend, t + 20); a.hop = 0.6;
-    sfx('pet', a.x, a.z); call(k, a.x, a.z, a.baby ? 1.5 : 1.2, 0.6);
-    hearts(a, 2);
-    if (t - a.dropAt > DROP_WAIT && (k.brush || Math.random() < 0.25)) { a.dropAt = t; dropAt(a); }
-    emit('wildlife:petted', { id: k.id });
+  if (a === pets.mineNow()) {
+    if (journal.seen(k.id)) return false;
+    meet(k);
+    aimPost(null);
+    if (G.focus === post) G.focus = null;
+    return true;
   }
-  if (k.small) a.quiet = t + 6;   // step back so Carry's "Pick up" gets the button for a moment
+  a.friend=t+45; a.hop=.6; a.joy=1.6;
+  hearts(a,4); sfx('pet',a.x,a.z);
   meet(k);
   return true;
 }

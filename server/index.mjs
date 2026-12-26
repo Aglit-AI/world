@@ -1,8 +1,11 @@
-// Aglit World server — index.mjs
+// World server — index.mjs
 //   node server/index.mjs [--port 8781] [--lan] [--host <name>]... [--data <folder>] [--voice] [--sandbox] [--log]
 // A packed release (tools/pack-release.mjs) carries server/hosted.json and then runs as a hosted server: see server/hosted.mjs.
 // serves the game and the co-op socket (/ws) on one port, for this computer only. --lan opens it to the local network.
 // Another node:http server can host the same rooms: import { attach } from './server/index.mjs'; attach(httpServer).
+import { buildingDemand } from './building-demand.mjs';
+import { busFeed } from './bus-feed.mjs';
+import { aircraft } from './aircraft.mjs';
 import { surveys } from './survey.mjs';
 import http from 'node:http';
 import { addrKey } from './addr.mjs';
@@ -79,7 +82,9 @@ export function attach(server, opts = {}) {
     }
   };
   server.on('upgrade', onUpgrade);
-  return { hub, stats: () => hub.stats(), close: () => { server.off('upgrade', onUpgrade); hub.close(); } };
+  const localQueue = opts.sandbox && opts.localBuildingQueue;
+  const stopDemand = buildingDemand(server, hub, localQueue || opts.data || process.env.AGLIT_DATA_DIR, !!localQueue);
+  return { hub, stats: () => hub.stats(), close: () => { server.off('upgrade', onUpgrade); stopDemand(); hub.close(); } };
 }
 
 /** The standalone server. Resolves to { server, coop, port, urls, close() } once it listens. */
@@ -89,6 +94,14 @@ export async function serve({ port = 8781, lan = false, root = GAME, memory = fa
   const receiveSurvey=surveys({data:data||path.join(root,'tools','_local'),hosts:()=>names()});
   const answer = (req, res) => {
     if (req.url.startsWith('/weather?')) return weather(req,res);
+    if(req.method==='GET'&&req.url==='/buses'&&req.headers['sec-fetch-site']==='same-origin'){
+      return Promise.resolve(busFeed()).then(body=>{
+        if(res.destroyed)return;
+        res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
+        res.end(JSON.stringify(body));
+      });
+    }
+    if (req.url.startsWith('/aircraft?')) return aircraft(req,res);
     if (req.url === '/survey') return receiveSurvey(req,res);
     if (req.method !== 'GET' || String(req.url).split('?', 1)[0] !== '/auth/status') return files(req, res);
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
@@ -134,7 +147,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const lan = args.includes('--lan');
   if (!hosted) try {
     const s = await serve({ port, lan, hosts, data, voice: args.includes('--voice'), notice: (t) => console.log('  ' + t), sandbox: args.includes('--sandbox'), log: args.includes('--log') ? (t) => console.log(new Date().toISOString() + ' ' + t) : null });
-    console.log('Dwamptopia is running.\n  Play here:  ' + s.urls[0]);
+    console.log('World is running.\n  Play here:  ' + s.urls[0]);
     if (lan) console.log(s.urls.length > 1 ? s.urls.slice(1).map((u) => '  On this network:  ' + u).join('\n') + '\n  Anyone on this network who has a room code can join. Set a room password on a shared network.' : '  No network address was found.');
     else console.log('  Only this computer can connect. Add --lan to play with others on your network.');
     let stopping = false;

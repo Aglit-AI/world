@@ -6,7 +6,7 @@
 // =============================================================================
 
 export const GAME = {
-  title: 'Dwamptopia',
+  title: 'World',
   subtitle: 'Shards of the Hollow Sky',
   version: '1.0.0',
   saveVersion: 1,
@@ -224,7 +224,7 @@ export const BIOME_IDS = ['meadow', 'highlands', 'marsh', 'badlands', 'peak', 'c
 
 export const BIOMES = {
   meadow: {
-    id: 'meadow', name: 'Sunmeadow Vale', blurb: 'Rolling gold-green hills around Dwamptopia.',
+    id: 'meadow', name: 'Sunmeadow Vale', blurb: 'Rolling gold-green hills around World.',
     anchors: [{ x: 0, z: 250, r: 300 }, { x: -150, z: 330, r: 220 }, { x: 110, z: 60, r: 150 }],
     surface: 'grass', levels: [1, 5],
     palette: {
@@ -411,7 +411,7 @@ export const WORLD = {
 // Village of Dwampville. Building coords are ABSOLUTE world x,z. w = width (x), d = depth (z), h = wall height.
 // world.js builds meshes + colliders from this list (kind decides the look), free to add fences/lamps/props.
 export const VILLAGE = {
-  id: 'lanternrest', name: 'Dwamptopia', x: -20, z: 300, radius: 62, groundY: 10,
+  id: 'lanternrest', name: 'World', x: -20, z: 300, radius: 62, groundY: 10,
   // Where people walk: [x, z] points and half the paved width. Lamp Lane runs from the south field up to the Warden Hall; the rest leave it.
   // world.js paves these, core.js reads them for footsteps, and the trails outside (world.js ROADS) join their ends.
   lanes: [
@@ -488,7 +488,7 @@ export const UPDRAFTS = [
 
 // Named places: quests.js emits 'area:entered' (banner + jingle) the first time each visit.
 export const AREAS = [
-  { id: 'lanternrest',  name: 'Dwamptopia',            subtitle: 'Village of the Lantern Wardens', x: -20,  z: 300,  r: 70, music: 'village' },
+  { id: 'lanternrest',  name: 'World',            subtitle: 'Village of the Lantern Wardens', x: -20,  z: 300,  r: 70, music: 'village' },
   { id: 'windmill',     name: 'Windmill Rise',          subtitle: 'Sunmeadow Vale',                 x: 92,   z: 186,  r: 45 },
   { id: 'mirror_lake',  name: 'Mirror Lake',            subtitle: 'Sunmeadow Vale',                 x: -165, z: 205,  r: 70 },
   { id: 'pine_gate',    name: 'Pinecrown Gate',         subtitle: 'Pinecrown Highlands',            x: -232, z: 118,  r: 50 },
@@ -558,7 +558,7 @@ export const RARITY = {
 };
 
 export const CURRENCIES = {
-  glint:     { id: 'glint',     name: 'Glint',     icon: 'glint',     desc: 'Chips of skyglass polished by many pockets. Dwamptopia runs on them.' },
+  glint:     { id: 'glint',     name: 'Glint',     icon: 'glint',     desc: 'Chips of skyglass polished by many pockets. World runs on them.' },
   starseeds: { id: 'starseeds', name: 'Starseeds', icon: 'starseed',  desc: 'Warm little lights that fall through the Hollow. The Starwell hums when you carry enough of them. Found only by adventuring.' },
   shards:    { id: 'shards',    name: 'Hollow Shards', icon: 'shard', desc: 'Splinters of the missing sky. Offer them at the Skyloom.' },
 };

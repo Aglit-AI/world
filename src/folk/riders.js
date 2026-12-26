@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: folk/riders.js
+// World: folk/riders.js
 // Two people on bikes. Entries like in village.js, but instead of `day` they have `ride`: their round (riders/ways.js) and their bike.
 // =============================================================================
 import { WAYS } from '../riders/ways.js';

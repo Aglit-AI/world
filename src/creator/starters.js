@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — creator/starters.js
+// World — creator/starters.js
 // Things anybody can bring from the first minute, written in exactly the format an assistant uses (MCP.md 9.1). Bringing one first adds it to the
 // player's own designs, so it can be kept, copied, replaced and shared like any other. Pure data: no three.js, no DOM, no G.
 // =============================================================================
@@ -9,11 +9,11 @@ const make = (id, name, group, words, solid, parts, does) => ({ id, name, group,
 
 export const STARTERS = [
   // ---- light
-  make('moon_lantern', 'Moon Lantern', 'Light', 'dwamp light glow night moon post', 'round', [
+  make('moon_lantern', 'Moon Lantern', 'Light', 'lamp dwamp light glow night moon post', 'round', [
     p('cylinder', 'slate', [0, 0.05, 0], [0.5, 0.1, 0.5]), p('cylinder', 'walnut', [0, 0.85, 0], [0.09, 1.5, 0.09]), p('ring', 'gold', [0, 1.62, 0], [0.56, 0.56, 0.12], S), p('sphere', 'butter', [0.06, 1.62, 0], [0.3, 0.3, 0.3], G), p('box', 'walnut', [0, 1.3, 0], [0.3, 0.05, 0.05]), p('sphere', 'gold', [0, 1.93, 0], [0.08, 0.08, 0.08])], [night()]),
-  make('glowcaps', 'Glowcaps', 'Light', 'mushroom dwamp light glow night forest', 'none', [
+  make('glowcaps', 'Glowcaps', 'Light', 'mushroom lamp dwamp light glow night forest', 'none', [
     p('cylinder', 'cream', [0, 0.3, 0], [0.16, 0.6, 0.16]), p('dome', 'teal', [0, 0.7, 0], [0.78, 0.36, 0.78], G), p('cylinder', 'cream', [0.42, 0.18, 0.2], [0.11, 0.36, 0.11]), p('dome', 'mint', [0.42, 0.42, 0.2], [0.46, 0.22, 0.46], G), p('cylinder', 'cream', [-0.3, 0.12, 0.34], [0.09, 0.24, 0.09]), p('dome', 'teal', [-0.3, 0.29, 0.34], [0.32, 0.16, 0.32], G), p('sphere', 'leaf', [0, 0.02, 0.05], [0.9, 0.1, 0.8])], [night(1)]),
-  make('candle_stump', 'Candle Stump', 'Light', 'fire candle wax dwamp light tree', 'round', [
+  make('candle_stump', 'Candle Stump', 'Light', 'fire candle wax lamp dwamp light tree', 'round', [
     p('cylinder', 'oak', [0, 0.25, 0], [0.8, 0.5, 0.8]), p('cylinder', 'sand', [0, 0.51, 0], [0.7, 0.03, 0.7]), p('cylinder', 'cream', [0.12, 0.7, 0.05], [0.14, 0.38, 0.14]), p('cylinder', 'cream', [-0.14, 0.63, 0.1], [0.12, 0.24, 0.12]), p('cylinder', 'cream', [0.02, 0.6, -0.18], [0.16, 0.18, 0.16]),
     p('cone', 'amber', [0.12, 0.96, 0.05], [0.08, 0.14, 0.08], G), p('cone', 'amber', [-0.14, 0.82, 0.1], [0.08, 0.14, 0.08], G), p('cone', 'amber', [0.02, 0.76, -0.18], [0.08, 0.14, 0.08], G)], [night(0.7), { type: 'flicker', strength: 0.4 }]),
   make('lantern_string', 'Lantern String', 'Light', 'party lights festival garland bunting', 'none', [

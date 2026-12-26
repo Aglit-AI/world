@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — net/protocol.js
+// World — net/protocol.js
 // The wire format, shared by the browser and by server/ (Node): constants, id
 // tables and the two binary snapshot codecs. PURE JS: imports only data.js.
 // Everything that is not a snapshot is a JSON text message; server/PROTOCOL.md

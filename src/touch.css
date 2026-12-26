@@ -1,5 +1,5 @@
 /* =============================================================================
-   Aglitica — touch.css  ·  thumb controls (team Mobile), loaded by touch.js
+   World — touch.css  ·  thumb controls (team Mobile), loaded by touch.js
    Dark, square-cornered, thin lines. Sizes in CSS px so every target stays at
    least 44px whatever the root font size; --tc-s is the size from Settings.
    Every edge keeps clear of the notch and the home bar with env(safe-area-*).
@@ -103,16 +103,9 @@ html:not(.rs-on) .tc-pad:not(.tc-expanded) .tc-b:not(.tc-jump,.tc-dash,.tc-fly,.
 
 .tc-drop { display: none; }
 .tc-drop.show, .tc-drop.down { display: grid; }
-.tc-b.off, .tc-top.off { display: none; }
-.tc-top { display: none; }
-html.tc-on .tc-top:not(.off) { display: grid; place-items: center; }
-.tc-top { color: var(--tc-ink) !important; }
-.tc-top svg { width: 24px; height: 24px; }
+.tc-b.off { display: none; }
 
 /* ---------------------------------------------------------------- the rest of the HUD, by thumb */
-html.tc-on .hbtn { width: max(44px, 2.9em) !important; height: max(44px, 2.9em) !important; }
-html.tc-on .hud-btns :is(.word-btn,.hbtn-home) { display: none !important; }
-html.tc-on .hud-tr { right: calc(var(--tc-sr) + 10px); top: calc(var(--tc-st) + 8px); }
 html.tc-on .hud-tl { margin-left: var(--tc-sl); margin-top: var(--tc-st); }
 html.tc-on .pchip { min-width: 44px; min-height: 44px; }
 html.tc-on .hud-prompt { min-height: 44px; }
@@ -126,10 +119,6 @@ html.tc-on .L-menu, html.tc-on .L-modal, html.tc-on .L-dialogue, html.tc-on .L-t
 html.tc-on .set-ctl input[type=range] { height: 44px; }
 
 /* Keep direct actions next to the portrait with thumb-size targets. */
-.tc-social { display: none; }
-html.tc-on .tc-social { display: flex; gap: 3px; }
-html.tc-on .tc-social .tc-top { width:44px; height:44px; border-radius:12px !important; }
-.tending .tc-social { display:none !important; }
 html.tc-on .net-log { bottom: calc(var(--tc-sb) + 10px); left: 50%; transform: translateX(-50%); width: min(300px, 34vw); font-size: 12px; }
 html.tc-on #net:not(.chatting) .net-log div:not(:nth-last-child(-n + 3)) { display: none; }
 html.tc-on .net-talk { bottom: auto; top: calc(var(--tc-st) + 64px); }     /* above the phone's keyboard */

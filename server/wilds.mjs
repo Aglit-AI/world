@@ -1,4 +1,4 @@
-// Aglitica server — wilds.mjs
+// World server — wilds.mjs
 // Wild animals in a shared world: their health, who beats one and who tames one (rules: src/wildlife/rules.js, where they are:
 // src/wildlife/herds.js), and the pet each player has with them. Loaded by rooms.mjs.
 //

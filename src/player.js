@@ -440,7 +440,18 @@ function updateFallbackRig(force) {
  *           setWeaponVisible(bool), headPos(out) } plus fields player.js itself uses.
  */
 export function buildHumanoid(model, opts) {
-  const m = model || DEFAULT_MODEL, o = opts || {};
+  // Keep the same face and clothes on the procedural rig, shared stand-in
+  // and finished outfit, even when a crowd entry supplies only a few colours.
+  const skinTone = model?.skin || DEFAULT_MODEL.skin;
+  const m = {
+    ...DEFAULT_MODEL, ...model,
+    skin: skinTone,
+    height: model?.height > 0 ? model.height : DEFAULT_MODEL.height,
+    hair: { ...DEFAULT_MODEL.hair, ...model?.hair },
+    eyes: { ...DEFAULT_MODEL.eyes, ...model?.eyes },
+    outfit: { ...DEFAULT_MODEL.outfit, gloves: skinTone, ...model?.outfit },
+  }, o = opts || {};
+  if (model?.hair?.color && !model.hair.shade) m.hair.shade = mixHex(m.hair.color, INK, 0.3);
   const npc = !!o.npc;
   const seg = npc ? 8 : 12;
   const H = m.height || 1.6, hs = m.headScale || 1, k = H / 1.6;
@@ -937,7 +948,7 @@ export function buildHumanoid(model, opts) {
     setAnim(name, op) { setAnim(h, name, op); },
     update(dt, moveSpeed01) { updateHumanoid(h, dt, moveSpeed01 || 0); },
     setFace(mood) { setFace(h, mood); },
-    setWeaponVisible(v) { h.weaponShown = !!v; if (h.weapon) h.weapon.obj.visible = h.weaponShown && !G.sys.real; },
+    setWeaponVisible(v) { h.weaponShown = !!v; if (h.weapon) h.weapon.obj.visible = h.weaponShown && !G.sys.real && G.mode !== 'title'; },
     headPos(out) {
       h.head.updateWorldMatrix(true, false);
       const e = h.head.matrixWorld.elements;
@@ -988,7 +999,7 @@ export function rearm(h, type) {
     const list = []; n.obj.traverse((ob) => { if (ob.isMesh && !ob.userData.noOutline && !ob.userData.isOutline && !ob.material.transparent) list.push(ob); });
     for (const ob of list) addOutline(ob, Math.round((0.015 * clamp(h.k, 0.85, 1.1) / (ob.scale.x || 1)) * 2000) / 2000);
   }
-  h.weapon = n; h.wtype = type; n.obj.visible = h.weaponShown && !G.sys.real;
+  h.weapon = n; h.wtype = type; n.obj.visible = h.weaponShown && !G.sys.real && G.mode !== 'title';
   n.gemMat.color.copy(w.gemMat.color); n.gemMat.emissive.copy(w.gemMat.emissive);
   if (h.skin) gripFor(h.skin, h);
   h.stowed = !stowed; setStowed(h, stowed);
@@ -1186,11 +1197,15 @@ function posePlunge(h, t, p) {
 }
 function poseWave(h, t, p) {
   poseIdle(h, h.time, p);
-  const e = smoothstep(0, 0.15, t) * (1 - smoothstep(0.85, 1, t));
-  p[ARX] = lerp(p[ARX], 0.18, e);
-  p[ARZ] = lerp(p[ARZ], 2.22 + Math.sin(t * TAU * 2) * 0.13, e);
-  p[ER] = lerp(p[ER], 0.74 + Math.sin(t * TAU * 2 - 0.35) * 0.12, e);
-  p[HRZ] = -0.08 * e; p[TRZ] = -0.04 * e;
+  const e = smoothstep(0, 0.23, t) * (1 - smoothstep(0.74, 0.99, t));
+  const phase = (t - 0.2) * TAU * 3.4;
+  const beat = e * (1 - 0.38 * smoothstep(0.42, 0.8, t));
+  p[ARX] = lerp(p[ARX], 0.1, e);
+  p[ARZ] = lerp(p[ARZ], 2.12 + 0.18 * beat * Math.sin(phase), e);
+  p[ER] = lerp(p[ER], 0.94 + 0.19 * beat * Math.sin(phase - 0.52), e);
+  p[HRX] += 0.09 * e * (1 - smoothstep(0.22, 0.42, t));
+  p[HRZ] += 0.12 * e;
+  p[TRZ] -= 0.055 * e;
 }
 
 // ---- keyframed attacks ----------------------------------------------------------
@@ -1479,7 +1494,7 @@ function brace(h, p, pose) {
 function updateHumanoid(h, dt, move01) {
   // Applies to the local hero, companions and remote rigs. Preserve the saved
   // loadout and temporary visibility overrides for the return to Dream Land.
-  if (h.weapon) h.weapon.obj.visible = h.weaponShown && !G.sys.real;
+  if (h.weapon) h.weapon.obj.visible = h.weaponShown && !G.sys.real && G.mode !== 'title';
   // A one-shot animation can outlive the movement state (especially a fall).
   const flying = h === G.player.hum ? S.base === 'glide' && !P.grounded && !S.dead && !S.stunned && !P.ride : h.anim === 'glide';
   if (h.flap || (h.kite && flying)) {
@@ -1656,6 +1671,7 @@ function applyWeaponTint(id) {
     rearm(h, weaponTypeOf(id));
   }
   let rarity = 1;
+  h.setWeaponVisible(!!weaponByUid(G.party.heroes[id].weapon) && G.mode !== 'title');
   try {
     const inst = weaponByUid(G.party.heroes[id].weapon);
     if (inst && WEAPONS[inst.id]) rarity = WEAPONS[inst.id].rarity;
@@ -1821,6 +1837,7 @@ function groundMove(dt, vx, vz) {
 }
 
 function doJump() {
+  G.sys.real?.balance?.release();
   const v = P.vel;
   v.y = C.JUMP_SPEED * (P.rideJump || 1);                                 // a Cat Horse jumps higher (mount/)
   P.grounded = false; P.airTime = 0; P.fallStart = P.pos.y;
@@ -1832,7 +1849,8 @@ function doJump() {
 const reducedLaunchMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 /** A slime cannon gives a full arc even after releasing the interact button. */
 export function launch(yaw, barrel) {
-  if (G.mode !== 'play' || !P.grounded || P.deck || P.seat || P.ride || P.climb?.on || S.dead || S.stunned) return false;
+  if (G.mode !== 'play' || !P.grounded || P.deck || P.seat || P.climb?.on || S.dead || S.stunned) return false;
+  if (P.ride) G.sys.mount.dismount();
   dropAction(true);
   const ux = Math.sin(yaw), uz = Math.cos(yaw);
   P.pos.x = barrel.x + ux * .66;
@@ -1852,6 +1870,7 @@ export function launch(yaw, barrel) {
   return true;
 }
 function leaveGround() {
+  G.sys.real?.balance?.release();
   P.grounded = false; P.airTime = 0; P.fallStart = P.pos.y;
   S.coyoteT = COYOTE; S.jumped = false; S.holdLatch = false; S.fallHoldT = 0;
   setBase('air');
@@ -1947,6 +1966,7 @@ function stepFly(dt, act) {
   flightMove(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
   const nx = _mv.x, nz = _mv.z, gh = floorOf(nx, nz, p.y), floor = Math.max(gh, FLOAT_Y + 0.6);
   let ny = p.y + v.y * dt;
+  if (!act.jumpHeld && v.y < 0 && G.sys.real?.catchCar(nx,nz,p.y,ny)) { land(p.y, 0, false); return; }
   p.x = nx; p.z = nz;
   if (ny <= floor) {
     if (gh >= FLOAT_Y && v.y <= 0 && !act.jumpHeld && (onDeck(nx, nz, p.y) || slopeAt(nx, nz) <= C.MAX_WALK_SLOPE + STEEP_PAD)) { land(gh, 0, false); return; }
@@ -2058,7 +2078,9 @@ function stepGround(dt, act) {
   const sp0 = Math.hypot(v.x, v.z), dot0 = sp0 > 0.1 ? (v.x * wishX + v.z * wishZ) / sp0 : 1;   // src/move/feel.js
   steer(wishX * wishMag * maxSp, wishZ * wishMag * maxSp, groundAccel(sp0, wishMag * maxSp, dot0, wishMag > 0.01) * dt);
   if (wishMag > 0.05) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), turnRate(sp0, C.SPRINT_SPEED, C.WALK_SPEED) * (P.shape ? P.shape.turn : 1), dt);
-  const gh = Math.max(groundMove(dt, v.x + S.knockX, v.z + S.knockZ), deckAt(p.x, p.z, p.y));   // carry/: crate tops (TEAMS.md)
+  let gh = Math.max(groundMove(dt, v.x + S.knockX, v.z + S.knockZ), deckAt(p.x, p.z, p.y));
+  const line=G.sys.real?.balance;
+  if(line?.riding)gh=Math.max(gh,line.touch(P,p.x,p.z,p.y,G.time.playSec,true));   // carry/: crate tops (TEAMS.md)
   if (S.blocked) {
     // pushing into a climbable face grabs it after a brief moment
     const into = wishMag > 0.3 ? wishX * S.wallUX + wishZ * S.wallUZ : 0;
@@ -2151,7 +2173,13 @@ function stepAir(dt, act) {
   if (!plunge && v.y < 0 && G.sys.real?.catchCar(nx,nz,p.y,ny)) {
     setBase('ground'); P.fallStart = p.y; P.airTime = 0; return;
   }
-  const gh = floorOf(nx, nz, p.y);   // carry/: crate tops (TEAMS.md)
+  const gh = floorOf(nx, nz, p.y);
+  const line=G.sys.real?.balance;
+  if(line){
+    const surface=line.touch(P,nx,nz,ny,G.time.playSec,false);
+    if(surface>gh){land(surface,-v.y,plunge);return;}
+  }
+  // carry/: crate tops (TEAMS.md)
   if (gh < -C.SWIM_DEPTH && ny <= FLOAT_Y) {             // into deep water
     const sp = -v.y;
     p.x = nx; p.z = nz; p.y = ny;
@@ -2221,6 +2249,7 @@ function stepGlide(dt, act) {
   v.y = damp(v.y, vyT, up ? 3.5 : 7, dt);
   flightMove(p.x + (v.x + S.knockX) * dt, p.z + (v.z + S.knockZ) * dt);
   const nx = _mv.x, nz = _mv.z, ny = p.y + v.y * dt;
+  if (v.y < 0 && G.sys.real?.catchCar(nx,nz,p.y,ny)) { land(p.y, 0, false); return; }
   const gh = floorOf(nx, nz, p.y);
   if (gh < -C.SWIM_DEPTH && ny <= FLOAT_Y) { p.x = nx; p.z = nz; p.y = ny; enterSwim(true); return; }
   if (ny > gh) { p.x = nx; p.y = ny; p.z = nz; return; }
@@ -2529,9 +2558,11 @@ export function update(dt) {
     }
   }
   if (P.ride && name) name = 'ride';                                        // on a Cat Horse (mount/)
-  else if (P.deck && name && name !== 'death') name = 'sit';
+  else if (P.deck && name && name !== 'death') name = P.deck.local && P.deck.car ? 'idle' : 'sit';
   else if (P.seat && (name === 'idle' || name === 'walk' || name === 'run' || name === 'land')) name = P.seat.bed ? 'rest' : 'sit';
   if (name === 'idle' && G.sys.net && G.sys.net.posing) name = null;   // a gesture for friends (src/net/)
+  h.onStrap=!!(P.grounded&&G.sys.real?.balance?.riding);
+  if(h.onStrap&&name==='run')name='walk';
   if (P.climb) name = P.climb.late(S, name);
   if (name) setAnim(h, name);
   const yr = angleDelta(yaw0, P.yaw) / dt;
@@ -2584,6 +2615,26 @@ export function teleport(x, z, yaw) {
   refreshLabel();
   EV_TP.x = p.x; EV_TP.y = p.y; EV_TP.z = p.z;
   emit('player:teleport', EV_TP);
+}
+
+/** Resume powered World flight after teleport and any required remount. */
+export function resumeFlight(altitude) {
+  if (G.mode !== 'play' || !G.sys.real || !S.ready || !heroAlive() || S.dead || S.stunned ||
+      !P.grounded || P.deck || P.seat || P.climb?.on || P.action || !canFly() ||
+      !Number.isFinite(altitude) || altitude <= 0 || altitude > 20000) return false;
+  const p = P.pos, floor = G.sys.real.footHeight(p.x, p.z);
+  if (!Number.isFinite(floor)) return false;
+  // Enter the same controller state as takeoff before raising the hero.
+  // Clear velocity and fall history so the first frame is already hovering.
+  startGlide();
+  P.grounded = false;
+  P.vel.x = P.vel.y = P.vel.z = 0;
+  P.airTime = 0;
+  p.y = P.fallStart = floor + altitude;
+  if (S.active) placeModel(S.active);
+  CAM.snap = true;
+  refreshLabel();
+  return true;
 }
 
 /** Switch to party slot `index` (0..3). `forced` skips the cooldown / iframe checks (hero down). */
@@ -2697,6 +2748,39 @@ function writeCamera(cx, cy, cz, lx, ly, lz) {
   if (Math.abs(camera.fov - cam.fov) > 0.02) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
 }
 
+// Art inspection uses the real orbit camera as its moving start/end pose.
+// Track a bearing around the work instead of cutting through its middle.
+let artFrame = null, artTime = 0;
+function presentArt(shot, dt, cx, cy, cz, lx, ly, lz) {
+  const cam = G.cam, oldFov = cam.fov;
+  if (shot) artFrame = shot;
+  const [fov, x, y, z, a, b, c] = artFrame;
+  if (reducedLaunchMotion?.matches) artTime = shot ? 1 : 0;
+  else artTime = clamp01(artTime + dt / (shot ? .83 : -.56));
+  if (artTime === 0) {
+    artFrame = null;
+    writeCamera(cx, cy, cz, lx, ly, lz);
+    return;
+  }
+  // A wide artwork can put the inspection camera behind the player.
+  // Normal boom visibility is restored on the return to the walking camera.
+  if (S.active && artTime > .23) S.active.root.visible = false;
+  const t = artTime * artTime * (3 - 2 * artTime);
+  const r0 = Math.hypot(cx - a, cz - c), r1 = Math.hypot(x - a, z - c);
+  const start = Math.atan2(cx - a, cz - c), end = Math.atan2(x - a, z - c);
+  const angle = start + angleDelta(start, end) * t;
+  const r = lerp(r0, r1, t);
+  const u = a + r * Math.sin(angle), w = c + r * Math.cos(angle);
+  const v = lerp(cy, y, t) + Math.min(r0, r1, 14) * t * (1 - t) * .42;
+  // Keep the subject in frame when the player approaches from the far side.
+  const bearing = Math.atan2(lx - cx, lz - cz);
+  const yaw = angle + Math.PI + angleDelta(start + Math.PI, bearing) * (1 - t);
+  const pitch = lerp(Math.atan2(ly - cy, Math.hypot(lx - cx, lz - cz)), Math.atan2(b - y, r1), t);
+  cam.fov = lerp(oldFov, fov, t);
+  writeCamera(u, v, w, u + Math.sin(yaw), v + Math.tan(pitch), w + Math.cos(yaw));
+  cam.fov = oldFov;
+}
+
 /** Third-person orbit camera (title: slow orbit over the village). Runs after everything has moved. */
 export function updateCamera(dt) {
   const camera = S.camera, cam = G.cam;
@@ -2704,6 +2788,7 @@ export function updateCamera(dt) {
   const mode = G.mode;
   cam.shake = cam.shake > 0.0008 ? cam.shake * Math.exp(-6 * dt) : 0;
   if (mode === 'title' || mode === 'boot') {
+    artFrame = null; artTime = 0;
     const tc = WORLD.titleCam;
     CAM.titleA += tc.speed * dt;
     const cx = tc.x + Math.sin(CAM.titleA) * tc.radius, cz = tc.z + Math.cos(CAM.titleA) * tc.radius;
@@ -2713,6 +2798,11 @@ export function updateCamera(dt) {
     CAM.snap = true;
     writeCamera(cx, cy, cz, tc.x, base + 6, tc.z);
     return;
+  }
+  const shot = mode === 'dialogue' && G.dialogue.id === 'world_artwork'
+    ? G.sys.real?.artView?.(camera.aspect) : null;
+  if (CAM.snap || !G.sys.real || (!shot && mode !== 'play')) {
+    artFrame = null; artTime = 0;
   }
   const it = G.intent, p = P.pos;
   if (mode === 'play' || mode === 'dead') {
@@ -2760,7 +2850,7 @@ export function updateCamera(dt) {
 
   wantDist += CAM.buffalo * (P.grounded ? 1.45 : 2.4);
   // --- dialogue: over-the-shoulder two-shot of the hero and whoever G.cam.focus points at
-  const f = cam.focus;
+  const f = shot ? null : cam.focus;
   if (mode === 'dialogue' && f) {
     CAM.fx = f.x; CAM.fy = f.y; CAM.fz = f.z;
     const yawF = yawTo(p.x, p.z, f.x, f.z);
@@ -2804,7 +2894,9 @@ export function updateCamera(dt) {
   cam.fov = damp(cam.fov, baseFov() + (S.launched && !reducedLaunchMotion?.matches ? 8 * clamp01(P.vel.y / 30) : fast ? 6 : 0) - CAM.dlg * 6 + (CAM.tall > 0.01 ? 9 : 0), 5, dt);
   // squeezed against a wall: do not fill the screen with the back of the hero's head
   if (S.active) S.active.root.visible = Math.hypot(cx - lx, cy - oy, cz - lz) > 1.15;
-  writeCamera(cx, cy, cz, lx, oy + tallView(cx, cy, cz, lx, oy, lz, dt), lz);
+  const targetY = oy + tallView(cx, cy, cz, lx, oy, lz, dt);
+  if (shot || artFrame) presentArt(shot, dt, cx, cy, cz, lx, targetY, lz);
+  else writeCamera(cx, cy, cz, lx, targetY, lz);
 }
 /** With such a foe right behind the camera, the view comes closer to the hero instead of going into its body. */
 function outside(lx, lz, bx, bz, dist) {

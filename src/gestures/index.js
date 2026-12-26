@@ -124,6 +124,9 @@ function friends() {
 }
 
 // ---- townsfolk ----------------------------------------------------------------------------------------------------------------------
+// Art visitors take in the sculpture between walks. Their ordinary jobs
+// resume as soon as the resident is released from the installation.
+const admiring = {work:['think','point'],talk:['think','point','laugh']};
 const MOST = 5, REACH = 34; let folkT = 0, lineWas = '';
 function folk(dt) {
   if ((folkT -= dt) > 0) return; folkT = 0.4;
@@ -136,7 +139,7 @@ function folk(dt) {
   }
   near.sort((a, b) => a[0] - b[0]);
   near.forEach(([d, q, h], i) => {
-    const s = q._hands || (q._hands = { wait: 1 + Math.random() * 5, last: '', on: 0 }), J = jobOf(q.id, q.def && q.def.title), now = engine.playing(h), speaking = talks && (q._anim === 'talk' || G.dialogue.speaker === q.id);
+    const s = q._hands || (q._hands = { wait: 1 + Math.random() * 5, last: '', on: 0 }), J = q.def?.routine?.artVisitor ? admiring : jobOf(q.id, q.def && q.def.title), now = engine.playing(h), speaking = talks && (q._anim === 'talk' || G.dialogue.speaker === q.id);
     if (speaking || (d < 6 && q._anim === 'talk')) {                                        // a gesture with some lines, never the same twice running
       if (now && !s.talk) { engine.stop(h); return; }
       if (fresh && !h.gest && Math.random() < 0.55) { const l = J.talk.filter((x) => x !== s.last), id = l[Math.random() * l.length | 0]; if (id && engine.play(h, id, { dur: MOVES[id].dur || 3, quiet: true })) { s.last = id; s.talk = true; } }

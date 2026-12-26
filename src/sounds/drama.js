@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: sounds/drama.js
+// World: sounds/drama.js
 // Two sounds for the desperate part of a great fight, made in code:
 //   - a heartbeat while the hero is close to falling
 //   - a layer on top of the boss music while a great foe is on its last strength

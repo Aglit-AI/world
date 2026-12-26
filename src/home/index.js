@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — home/index.js
+// World — home/index.js
 // Lamplea, the homestead south of the village (HOME.md). The one door between the game and src/home/: reachable as G.sys.home.
 // The plot (plot.js) is the truth, land.js draws it, tend.js is the shaping view, and the files named in catalog.js add houses, things and life.
 // =============================================================================

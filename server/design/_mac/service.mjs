@@ -1,4 +1,4 @@
-// Aglit World server — design/_mac/service.mjs
+// World server — design/_mac/service.mjs
 // The designer behind Lucas, on a Mac, for a game server that must never hold a credential of the model:
 //   AGLIT_DESIGN_TOKEN=… AGLIT_DESIGN_KEY_FILE=<file> node server/design/_mac/service.mjs [--host 127.0.0.1] [--port 8791]
 // It answers two requests, both only with the token: GET /status, and POST /design { hero, wish, now }. The answer is { design: packed },

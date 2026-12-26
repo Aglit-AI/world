@@ -1,4 +1,4 @@
-// Aglitica server — healer.mjs
+// World server — healer.mjs
 // "Heal us" at Jichen's place in a shared world (src/healer/). A client only asks; whether anybody is healed is decided here, from
 // where the server saw them, how long ago they asked, and whether they are in a fight. Loaded by rooms.mjs.
 //

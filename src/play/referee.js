@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — play/referee.js
+// World — play/referee.js
 // The referee for the Merry Mead games (src/play/PLAY.md). The server runs it for a shared room and keeps every score; the
 // game runs the very same code against a small local room when there is no server. It reads only the positions the room has
 // already checked, plus four kinds of small whole-number messages, and never runs or opens anything a player sends.

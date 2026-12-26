@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica - armposes.js
+// World - armposes.js
 // A hero's own skill and burst while they carry somebody else's kind of weapon. The move stays theirs (Sorrel still rushes, Niv still
 // throws, Tock still calls the storm, Maren still plants her garden); only what the hands do with the weapon is different.
 // Keyed poses in the form of ATTACKS in player.js, under the name 'skill@<own type>' / 'ult@<own type>' of the type that is carried.

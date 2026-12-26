@@ -1,0 +1,206 @@
+{
+  "sakura-bicycloid": {
+    "hint": "Busca la bicicleta aparcada por encima de tu cabeza.",
+    "fact": "La cesta sigue en el manillar, pero ninguna de las ruedas llega al suelo. Robert Rauschenberg colocó tubos de neón en una bicicleta para indicar a los demás ciclistas dónde aparcar."
+  },
+  "sakura-bema": {
+    "hint": "Busca unos peldaños diminutos en la piedra.",
+    "fact": "Gonzalo Fonseca imaginó este poste como una lámpara. Con esos pequeños huecos, la columna parece lo bastante grande para vivir en ella."
+  },
+  "sakura-shona": {
+    "hint": "Busca la cara en la parte baja de la piedra.",
+    "fact": "Henry Munyaradzi talló un rostro en el extremo ancho de una piedra que se afina hacia arriba. Las estrías se abren sobre él como rayos de luz."
+  },
+  "sakura-crook": {
+    "hint": "Sigue el bronce por un costado.",
+    "fact": "Yasuhiro Takeda suele tallar madera. Aquí un gancho de bronce se curva sobre una piedra abombada como si ambos hubieran crecido juntos."
+  },
+  "sakura-spiral": {
+    "hint": "Sigue la línea fina que rodea los discos.",
+    "fact": "Tommaso Cascella usó tan poco bronce que se ve la calle a través de casi toda la estructura en espiral."
+  },
+  "sakura-pillar": {
+    "hint": "Fíjate en los bloques que se deslizan.",
+    "fact": "Hikaru Yumura captó en granito el instante de un derrumbe. Los bloques desplazados aún encajan por los bordes."
+  },
+  "sakura-nested": {
+    "hint": "Cuenta los cuadros de la torre amarilla.",
+    "fact": "Tomoko Ushioda creó una ciudad en miniatura con módulos de cinco centímetros. Sobre la torre se alza una versión más pequeña de sí misma."
+  },
+  "sakura-notch": {
+    "hint": "Busca la hendidura en la cima de granito.",
+    "fact": "Keiji Ujiie diseña plazas enteras y también talla piedra. Un pequeño valle en la cima interrumpe el perfil recto del poste."
+  },
+  "sakura-mirror": {
+    "hint": "Ponte delante del pequeño peatón.",
+    "fact": "Juro Kagesato le dio un espejo por rostro a un pequeño peatón. Quien se detiene a mirarlo aporta el retrato."
+  },
+  "sakura-fruit": {
+    "hint": "Busca el fruto sobre un tallo delgado.",
+    "fact": "Shigehito Matsuda pasó una talla de madera al bronce. Hasta las huellas del cincel sobrevivieron en este fruto destinado a florecer en el futuro."
+  },
+  "sakura-pleats": {
+    "hint": "Compara los dos bordes rojos.",
+    "fact": "Kimio Uemura combinó la línea limpia de un tubo rojo con una tira plegada. El mismo rojo cambia con cada doblez del acero."
+  },
+  "sakura-fissure": {
+    "hint": "Sigue la grieta de la piedra gris.",
+    "fact": "Lika Mutal planteó un acertijo en granito. ¿Puedes seguir la grieta hasta donde las dos mitades se vuelven una sola?"
+  },
+  "sakura-perspective": {
+    "hint": "Pasa del lado plano a las curvas.",
+    "fact": "Yasuhiko Kobayashi equilibró una silueta ancha sobre un punto. Los conductores ven una cara plana y los peatones, un juego de perspectiva."
+  },
+  "sakura-race": {
+    "hint": "Busca unas orejas largas en un costado.",
+    "fact": "Yoshiko Fujiwara fundió en bronce la vieja carrera. La liebre trepa por el costado mientras la tortuga va en lo alto de la curva."
+  },
+  "sakura-spindle": {
+    "hint": "Busca un destello sobre el violeta oscuro.",
+    "fact": "Haruo Kurotori dio a la fibra de vidrio forma de huso oscuro. El reflejo se estrecha a medida que se juntan los lados."
+  },
+  "sakura-car": {
+    "hint": "Busca el coche en el que te puedes sentar.",
+    "fact": "Vito Acconci hizo que la acera se levantara en forma de coche. Un banco ocupa el lugar donde esperarías encontrar las puertas."
+  },
+  "sakura-visitor": {
+    "hint": "Busca un eje sobre el cono.",
+    "fact": "Susumu Shingu deja que el viento mueva el metal sobre un respiradero. El ángulo de las aspas delata los cambios de brisa."
+  },
+  "sakura-quiver": {
+    "hint": "Busca una pila de aros verdes entre los arbustos.",
+    "fact": "Charles Worthen ocultó un grifo bajo una vasija de bronce. Pensaba en los tiempos en que había que llevar el agua del pozo hasta casa."
+  },
+  "sakura-ribs": {
+    "hint": "Sigue el cambio del morado al verde.",
+    "fact": "Kenjiro Okazaki trazó una onda sobre seis salidas de aire. En el taller, las costillas al descubierto recordaban a una ballena azul."
+  },
+  "sakura-crescent": {
+    "hint": "Busca la media luna sobre la figura roja.",
+    "fact": "Esther Albardané dejó sin explicar la forma que corona la figura. ¿Un pez o una luna? Cada transeúnte puede decidir."
+  },
+  "sakura-breeze": {
+    "hint": "Sigue el arco hasta la esfera más pequeña.",
+    "fact": "Shintaro Tanaka suspendió tres formas de bronce sobre finas líneas metálicas. Basta un leve temblor para que el bronce parezca volar."
+  },
+  "sakura-bells": {
+    "hint": "Busca un muro de campanas.",
+    "fact": "Montien Boonma apiló campanas para crear un lugar de oración. El artista tailandés inició el encargo cuando su esposa estaba gravemente enferma."
+  },
+  "sakura-watermark": {
+    "hint": "Busca una casa con una válvula por boca.",
+    "fact": "PH Studio puso tejado y dos aberturas desiguales a un armario de incendios. Las conexiones de agua le dan cara a la casita."
+  },
+  "sakura-horse": {
+    "hint": "Busca las uniones en el flanco del caballo.",
+    "fact": "Georgi Tchapkanov recorrió las chatarrerías de Tachikawa en busca de maquinaria agrícola. Su acero volvió a trabajar en forma de caballo."
+  },
+  "sakura-lipstick": {
+    "hint": "Sigue el trazo rojo hasta el tubo abierto.",
+    "fact": "Claes Oldenburg hizo que el metal pintado pareciera carmín blando. El trazo sale del tubo, se dobla y se extiende por el suelo."
+  },
+  "sakura-armchair": {
+    "hint": "Busca la sonrisa sobre los brazos del sillón.",
+    "fact": "Patrick Vilaire convirtió un cuerpo humano en trono de hierro. ¿Quién manda cuando una persona se sienta sobre otra?"
+  },
+  "sakura-dialogue": {
+    "hint": "Ponte a medio camino entre las dos piedras.",
+    "fact": "Nobuo Sekine alargó la parte baja de cada barrera de granito hacia su compañera. El hueco entre ambas forma parte del diálogo."
+  },
+  "sakura-mask": {
+    "hint": "Mira justo debajo de los pasos de rueda.",
+    "fact": "Stasys Eidrigevičius convirtió una señal de aparcamiento en máscara. Los huecos de las ruedas también sirven de cuencas de ojos."
+  },
+  "sakura-harvest": {
+    "hint": "Busca la cuchara que brota de los arbustos.",
+    "fact": "Pablo Reinoso imaginó patatas que caían de una cuchara al suelo. El mango crece de lado como un brote nuevo."
+  },
+  "sakura-centaur": {
+    "hint": "Busca una rana sobre los radios.",
+    "fact": "Ushio Shinohara montó una rana en su moto de bronce. La rueda, el piloto y la cadena parecen haber crecido hasta formar una sola criatura."
+  },
+  "sakura-reader": {
+    "hint": "Busca al lector sin cuerpo.",
+    "fact": "Hossein Valamanesh fundió en bronce su silla y su libro y dejó su sombra en la acera. Solo falta el lector."
+  },
+  "sakura-fold": {
+    "hint": "Cuenta las aberturas bajo el asiento.",
+    "fact": "Kunio Yoda a veces trabaja la arcilla tan fina que deja pasar la luz. Hasta este banco de cerámica ahorra material con huecos bajo el asiento."
+  },
+  "sakura-waiting": {
+    "hint": "Busca las manos cruzadas en un extremo del banco.",
+    "fact": "Masamichi Yamamoto dejó libre casi todo el banco de granito. Una figura de bronce se sienta en el borde, con los pies juntos y las manos en el regazo."
+  },
+  "sakura-thrones": {
+    "hint": "Fíjate en el remate irregular de los dos asientos.",
+    "fact": "Takashi Fukai suele tallar madera. Aquí una cresta irregular interrumpe el granito negro pulido de dos tronos que impiden el paso de coches."
+  },
+  "sakura-shelter": {
+    "hint": "Busca una estrella solitaria frente a todo un cielo.",
+    "fact": "Kazuo Katase talló una estrella en basalto de la India. Las tejas japonesas contiguas llevan las 27 estrellas de la bandera de Brasil."
+  },
+  "sakura-spheres": {
+    "hint": "Sigue la curva vacía entre las aletas blancas.",
+    "fact": "Shin Minohara usó fragmentos de una esfera invisible para marcar la zona peatonal. Las barreras se apartan para dejar pasar a los vehículos de emergencia."
+  },
+  "sakura-springs": {
+    "hint": "Busca los resortes comprimidos entre piedras.",
+    "fact": "Aleš Veselý reconsideró los detalles de este banco cien veces. Dos pilas de bolas de granito y resortes enmarcan el asiento de acero."
+  },
+  "sakura-mountain": {
+    "hint": "Busca los valles entre las cumbres oxidadas.",
+    "fact": "Anish Kapoor construyó una cordillera de hierro en miniatura. Si sigues el perfil, los huecos dibujan otra serie de picos en el aire."
+  },
+  "sakura-listening": {
+    "hint": "Alinea los oídos con los tubos abiertos.",
+    "fact": "Yukio Fujimoto convirtió una silla en instrumento de escucha. Dos tubos de apenas seis centímetros de diámetro te acercan el sonido de la calle."
+  },
+  "sakura-seam": {
+    "hint": "Busca la junta que cruza la losa clara.",
+    "fact": "Ulrich Rückriem suele confiar en la gravedad para unir las piedras cortadas. En Tachikawa una unión de hierro asegura el bloque superior de granito al inferior."
+  },
+  "sakura-worker": {
+    "hint": "Busca el maletín en la mano del trabajador.",
+    "fact": "Jonathan Borofsky se convirtió en un trabajador de ocho metros. El maletín de su autorretrato de acero lleva sus propios dibujos."
+  },
+  "sakura-shell": {
+    "hint": "Busca la rejilla en la envoltura negra.",
+    "fact": "Noe Aoki curvó acero alrededor de una torre de ventilación hasta darle la suavidad de un pulmón. Las perforaciones y la rejilla delatan su función."
+  },
+  "sakura-lamp": {
+    "hint": "Busca una farola con el brazo en alto.",
+    "fact": "Martin Kippenberger imaginó a un Papá Noel enfadado que le reñía por portarse mal. Puso esa broma personal a alumbrar la calle."
+  },
+  "sakura-conversation": {
+    "hint": "Busca las dos caras que se miran.",
+    "fact": "Niki de Saint Phalle dejó que dos criaturas pintadas ocuparan los brazos de un banco azul. Si te sientas en medio, entras en su conversación."
+  },
+  "sakura-vertical": {
+    "hint": "Busca la punta roja sobre la piedra.",
+    "fact": "Keiji Uematsu apuntó un cono rojo hacia una piedra redondeada. El pequeño intervalo entre ambos hace sentir el peso del acero en equilibrio."
+  },
+  "sakura-yellow": {
+    "hint": "Busca una punta metálica en la piedra.",
+    "fact": "Atsuo Okamoto extendió una sola forma por el espacio destinado a dos bolardos. Un destello de metal une la piedra rugosa con una fina placa vertical."
+  },
+  "sakura-grid": {
+    "hint": "Mira la parte superior de los cuatro postes.",
+    "fact": "Tadeusz Myslowski encontró un módulo repetido en el plano de Nueva York. Aquí su perfil en cruz remata cuatro postes de acero."
+  },
+  "sakura-log": {
+    "hint": "Busca las ramas cortadas del tronco caído.",
+    "fact": "Masaaki Nishi fundió un árbol caído en bronce. Las ramas conservan los cortes de la sierra mientras el metal cambia de color."
+  },
+  "sakura-opening": {
+    "hint": "Sigue el borde enrollado entre los pilares.",
+    "fact": "Shim Moon Seup usó hierro fundido para evocar un fragmento de arquitectura antigua. El centro se dobla como una hoja de papel."
+  },
+  "sakura-letters": {
+    "hint": "Sigue las letras en relieve alrededor del cilindro.",
+    "fact": "Jaume Plensa hizo las letras con el mismo hierro del poste. Cada línea se pierde de vista a medio camino y te invita a rodear el poema."
+  },
+  "sakura-island": {
+    "hint": "Mira a través de los huecos en forma de rombo.",
+    "fact": "Martin Puryear imaginó una isla transparente flotando sobre granito. Dos series de varillas de acero inclinadas tejen en el aire su respaldo curvo."
+  }
+}

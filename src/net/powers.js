@@ -1,11 +1,13 @@
 import { G, addBuff, emit, heroStats } from '../core.js';
-import { roleNames, roleOf } from './roles.js';
+import { roleNames, roleOf } from './playerRoles.js';
 const colors = { rally:'ember', frost:'rime', thunder:'volt', ward:'lumen' };
 
 export function soloPower(ev) {
   if (ev.kind !== 'skill' && ev.kind !== 'ult') return;
   const { x, z } = G.player.pos;
-  power({ x, z, role:roleOf(G.world.shape?.s || ev.heroId), big:ev.kind === 'ult' });
+  const form = !G.sys.real && G.sys.shapes?.get();
+  const role = form ? G.sys.shapes.roleOf(form.s) : roleOf(ev.heroId);
+  power({ x, z, role, big:ev.kind === 'ult' });
 }
 export function power({ x, z, p, role, big, ally = true }) {
   if (!G.player || G.mode === 'dead' || G.mode === 'title') return;

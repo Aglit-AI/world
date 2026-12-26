@@ -1,4 +1,4 @@
-// Aglitica server — trapcheck.mjs:  node server/trapcheck.mjs [port]
+// World server — trapcheck.mjs:  node server/trapcheck.mjs [port]
 // Snares, pits and nets in a shared world (src/trapping/referee.js), against a real server with two players. A few seconds.
 import http from 'node:http';
 import { attach } from './index.mjs';

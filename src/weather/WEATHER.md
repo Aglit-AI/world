@@ -34,7 +34,7 @@
 - `index.js`: mixes the regions by distance and writes `G.env.mix`, amounts from 0 to 1 (`cloud, rain, storm, snow, ash, mist`),
   `wind` and more. Anything seen or heard should follow `mix`, never the name. When the clock jumps, the light glides there.
 - `shadows.js`: still scenery is kept, figures are drawn into the shadow map in every picture. `feet.js`: round shade under figures.
-- Check: `node src/daylight/check.mjs`. Pictures and brightness series: `src/daylight/shots.js`.
+- Check: `node src/daylight/check.mjs`. Pictures and brightness series: `src/daylight/tools/shots.js`.
 
 ## For other teams
 

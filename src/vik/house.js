@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: vik/house.js
+// World: vik/house.js
 // The Open Secret: a floor of warm tiles without a door or a roof. Hearth and counter at the back, a small pantry with the only roof,
 // five round tables, lanterns on ropes. village.js hands over its small builders (like anime/env/lanternlife.js) and merges it all.
 // Where things stand comes from who.js, so walls, climbing and the server agree with the picture.

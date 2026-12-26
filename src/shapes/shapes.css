@@ -1,4 +1,4 @@
-/* Aglitica: the page on which a player chooses a creature (shapes/picker.js). Tokens come from ../ui.css. */
+/* World: the page on which a player chooses a creature (shapes/picker.js). Tokens come from ../ui.css. */
 #shapes { position: fixed; inset: 0; z-index: 40; color: #fbf3e2; font: 500 clamp(13px, calc(1.9vmin + 2px), 17px)/1.35 var(--f-body); user-select: none; -webkit-user-select: none; }
 #shapes[hidden], #shapes [hidden] { display: none; }
 #shapes * { box-sizing: border-box; }

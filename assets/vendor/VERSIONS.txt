@@ -2,3 +2,4 @@ three 0.160.0 (npm, sha512 checked against the registry)
 @pixiv/three-vrm 3.6.1 (npm, sha512 checked against the registry)
 Served from our own address; nothing is loaded from a CDN.
 Draco JavaScript decoder from three 0.182.0 examples/jsm/libs/draco (Apache-2.0, Google Draco authors). Loaded locally on demand.
+@photostructure/tz-lookup 11.8.0 (npm, sha512 checked against the registry, CC0-1.0). ES module export. Timezone Boundary Builder data from OpenStreetMap contributors (ODbL). https://github.com/evansiroky/timezone-boundary-builder

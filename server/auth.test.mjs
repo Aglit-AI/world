@@ -28,9 +28,9 @@ test('Dev login, consent, save recovery and sign-out', async t => {
     if (!player) throw Error('offline');
     return Response.json({ playerId: player, displayName: 'Player AAAAAA' });
   });
-  const call = (path, body, from = origin) => new Promise((resolve, reject) => {
+  const call = (path, body, from = origin, method, owner) => new Promise((resolve, reject) => {
     const req = http.request({ host: '127.0.0.1', port: server.address().port, path,
-      method: body ? 'POST' : 'GET', headers: { host: new URL(origin).host, cookie, origin: from,
+      method: method || (body ? 'POST' : 'GET'), headers: { ...(owner ? { 'X-Journey-Owner': owner } : {}), host: new URL(origin).host, cookie, origin: from,
         'content-type': 'application/json' } }, res => {
       let raw = '';
       res.on('data', x => raw += x);
@@ -71,13 +71,19 @@ test('Dev login, consent, save recovery and sign-out', async t => {
   assert.equal((await call('/auth/status')).data.canLink, true);
   assert.equal((await call('/save')).code, 404);
   assert.equal((await call('/auth/link', {confirm:false})).code, 400);
-  const named = (await call('/auth/name', {main:'Sorrel'})).data;
-  assert.match(named.name, /^Sorrel#\d{6}$/);
+  const named = (await call('/auth/status')).data;
+  assert.match(named.name, /^Player(?:[2-9]|[1-9]\d+)?#\d{6}$/);
+  assert.equal((await call('/auth/name', {main:'Sorrel'})).code, 404);
+  assert.equal((await call('/auth/status')).data.name, named.name);
   assert.equal((await call('/auth/link', {confirm:true})).data.journey, true);
   assert.equal(store.guest(guest.key), null);
+  const owner = (await call('/auth/status')).data.who;
+  assert.ok(owner && owner !== player);
+  assert.equal((await call('/save', {}, origin, 'PUT')).code, 409);
   const old = cookie;
   await call('/auth/logout', {});
   assert.equal((await call('/save')).code, 404);
+  assert.equal((await call('/save', {}, origin, 'PUT', owner)).code, 409);
   cookie = '';
   await login('email');
   assert.equal((await call('/auth/status')).data.name, named.name);
@@ -87,7 +93,8 @@ test('Dev login, consent, save recovery and sign-out', async t => {
   assert.equal((await call('/auth/status')).data.signedIn, false);
   player = 'p_' + 'b'.repeat(64);
   await login('apple');
-  assert.notEqual((await call('/auth/name', {main:'Sorrel'})).data.name, named.name);
+  assert.equal((await call('/save', {}, origin, 'PUT', owner)).code, 409);
+  assert.notEqual((await call('/auth/status')).data.name, named.name);
   assert.equal((await call('/auth/journey', {fresh:true})).data.journey, true);
   assert.equal((await call('/save')).code, 404);
   player = null;

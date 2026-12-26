@@ -1,4 +1,4 @@
-# Dwamptopia
+# World
 
 An original open-world action RPG that runs in the browser. Four heroes explore a hand-built island, combine elements, fight camps and giant beasts, and relight the dwamps that hold up a broken sky.
 

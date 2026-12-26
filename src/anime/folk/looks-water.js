@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: anime/folk/looks-water.js
+// World: anime/folk/looks-water.js
 // The folk of the marsh, the lake and the near highlands. How an entry works: folk/looks.js.
 // =============================================================================
 import * as THREE from 'three';

@@ -1,4 +1,4 @@
-// Aglit World server: village-store.mjs
+// World server: village-store.mjs
 // Where villages and channel land are kept: tables in the store's own database (server/store.mjs opens it and stays the only file that opens files).
 //   villages        one row per village: its record as JSON text, written and read only by server/village.mjs
 //   village_people  who founded, chose, gave or was given something: a random tag and the name they played under

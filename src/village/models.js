@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World: village/models.js
+// World: village/models.js
 // What a player village looks like: the banner, every project, and the same place while it is still being built. Small models made of
 // painted solids and pieces of the packed scenery kit; every finished model is merged into one mesh per material.
 // All builders return a group with its foot at y = 0 and its front towards +z.

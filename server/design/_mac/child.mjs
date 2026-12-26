@@ -1,4 +1,4 @@
-// Aglit World server — design/_mac/child.mjs
+// World server — design/_mac/child.mjs
 // The one process that holds a player's wish and the model's answer. A new one runs for every request, inside the closed box of box.mjs, and is
 // killed afterwards. It reads one job from its input, makes ONE request to the gate on this computer (its only reachable address), and
 // writes the model's text to its output. It has no key, no tools to offer the model, no files and no way to start a program.

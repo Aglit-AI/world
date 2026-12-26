@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — server/worlds.mjs
+// World — server/worlds.mjs
 // Shared worlds: where a player who asks for no room in particular is seated, and the rules that keep strangers kind
 // to each other. Standard library only, no state of its own: rooms.mjs owns the rooms and calls in here.
 // =============================================================================

@@ -1,37 +1,77 @@
 // The selected hero and slime share the overlook. The opening uses the
 // same models in their village line-up, without loading another scene.
-import { G, heightAt } from '../core.js';
-import { WORLD } from '../data.js';
-import * as slimes from './slimes.js';
-import * as opening from './opening.js';
+import { G, on as subscribe, heightAt, heroStats } from '../core.js';
+import { WORLD, HEROES, HERO_IDS } from '../data.js';
+import { tick as dressParty } from '../wardrobe/state.js';
+import { cleanName } from '../wardrobe/name.js';
 import * as titlepick from './titlepick.js';
 
-// place in the line-up: x to the right, z towards the camera, yaw offset from facing it
-const CAST = [
-  { id: 'tock', x: -0.99, z: -0.1, yaw: 0.1, start: 0.6 },
-  { id: 'maren', x: 0.89, z: -0.15, yaw: -0.12, start: 1.7 },
-  { id: 'niv', x: 1.83, z: 0.0, yaw: -0.36, start: 2.6 },
-  { id: 'sorrel', x: -0.05, z: 0.04, yaw: 0.04, start: 0 },
-];
-const SLIMES = [{ x: -.05, z: .97, yaw: -2.45, size: .86 }];
-const FILM_SLIMES = [{ x: -2.05, z: 0.95, yaw: 0.5, size: 0.78 }, { x: 2.35, z: 0.55, yaw: -0.45, size: 0.66 }];   // out of the heroes' way while choosing
+// Only the selected player model is requested at login.
+const CAST = HERO_IDS.map(id => ({id}));
 const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 let on = false, filmed = false;
 
-function placeOpening() {
-  const c = WORLD.titleCam, P = G.sys.player;
-  for (const m of CAST) {
-    const h = P.loadHero(m.id), x = c.x + m.x, z = c.z + m.z;
-    h.root.position.set(x, heightAt(x, z), z); h.root.rotation.set(0, m.yaw, 0);
-    h.root.visible = !!h.skin; m.h = h; m.offset = m.start; P.stowWeapon(h, true);
-    h.setAnim('idle', { restart: true }); h.setFace('neutral');
+// Commit the login editor's appearance without loading the adventure cast.
+subscribe('game:start', e => {
+  if (e?.returning) return;
+  const p = titlepick.chosen(), previous = G.player.heroId;
+  const choice = G.sys.opening?.takeChoice();
+  const id = e?.isNew ? (choice?.id || p.id) : previous;
+  const hero = G.party.heroes[id];
+  G.party.members = [id]; G.party.active = 0; G.player.heroId = id;
+  hero.unlocked = true;
+  if (previous !== id || G.world.shape?.s !== p.shape?.s) {
+    G.cam.yaw = G.player.yaw;
+    G.cam.pitch = 0.2;
   }
+  G.world.shape = p.shape;
+  if (p.look && id === p.id && (p.edited || !hero.look)) {
+    hero.look = { ...p.look };
+    dressParty();
+  }
+  const name = cleanName(choice?.name || p.name || '');
+  if (name) hero.name = name; else delete hero.name;
+  G.sys.names?.shareName();
+  if (!e?.isNew) return;
+  try { hero.hp = heroStats(id).maxHp; } catch (err) { /* keep stored health */ }
+  if (!(hero.hp > 0)) hero.hp = HEROES[id].base.hp;
+  if (G.quests?.flags) G.quests.flags.openedAs = id;
+});
+
+// Blend from the last portrait into the moving player camera. The player
+// controller still owns its orbit and collision targets throughout the pullback.
+let arrival;
+function pullBack(dt) {
+  const camera = G.three?.camera;
+  if (G.sys.loginView && G.sys.real?.loginView === G.sys.loginView && portraitPose && !still?.matches) {
+    arrival = { ...portraitPose, elapsed: 0 };
+  }
+  if (!arrival) return;
+  if (G.mode !== 'play' || !camera || !G.sys.real || camera.position.distanceTo(arrival.position) > 18) {
+    arrival = null;
+    return;
+  }
+  const t = Math.min(1, (arrival.elapsed += dt) / .85);
+  const remaining = 1 - t*t*(3-2*t);
+  camera.position.lerp(arrival.position, remaining);
+  camera.quaternion.slerp(arrival.rotation, remaining);
+  camera.fov += (arrival.fov - camera.fov) * remaining;
+  camera.updateProjectionMatrix();
+  if (t === 1) arrival = null;
+}
+let portraitPose, editBlend=0, faceBlend=0, slimeBlend=0;
+function blend(from,on,dt){
+  if(still?.matches)return on?1:0;
+  const value=from+((on?1:0)-from)*(1-Math.exp(-(on?10:8.8)*dt));
+  return value<.001?0:value>.999?1:value;
 }
 
 /** After the usual title camera: true while the cast is on screen. */
 export function update(dt) {
   if (G.mode !== 'title') {
-    opening.meet(dt);                                                                            // the slime and the Creator line, in the game
+    pullBack(dt);
+    if (G.sys.loginView) { G.sys.loginView.hide(); G.sys.loginView = null; }
+    G.sys.opening?.meet(dt);                                                                            // the slime and the Creator line, in the game
     titlepick.hide();
     if (on) { on = false; for (const m of CAST) if (m.h && G.player.model !== m.h.root) m.h.root.visible = false; }
     return false;
@@ -39,12 +79,19 @@ export function update(dt) {
   const P = G.sys.player, camera = G.three && G.three.camera;
   if (!P || !P.loadHero || !camera) return false;
 
-  const film = opening.active();                                                                 // the new-journey opening owns the camera
+  const film = !!G.sys.opening?.active();                                                                 // the new-journey opening owns the camera
+  const campus = G.sys.loginCampus;
+  if (film) { campus?.hide(); G.sys.loginView = null; }
+  else if (campus) {
+    try { G.sys.loginView = campus.show() ? campus : null; }
+    catch (err) {
+      campus.hide(); G.sys.loginCampus = G.sys.loginView = null;
+      console.warn('[title] Campus scenery unavailable', err);
+    }
+  }
   if (!on || film !== filmed) {
     on = true; filmed = film;
-    if (film) placeOpening();
-    const view = film ? WORLD.titleCam : WORLD.overlook;
-    slimes.pose((film ? FILM_SLIMES : SLIMES).map((s) => ({ ...s, x: view.x + s.x, z: view.z + s.z })));
+    if (film) G.sys.opening.placeOpening(CAST);
   }
   for (const m of CAST) {
     if (!m.h || m.mine) continue;                                                                        // stepping forward in the opening
@@ -54,27 +101,53 @@ export function update(dt) {
 
     m.h.update(dt, 0);
   }
-  slimes.breathe(dt);
   if (film) titlepick.hide();
-  if (film && opening.update(dt, CAST)) return true;
+  if (film && G.sys.opening.update(dt, CAST)) return true;
   // The camera looks over the valley. Frame the hero beside the controls on
-  // landscape displays, and above the picker on narrow screens.
-  const c = WORLD.overlook, fov = 42, half = Math.tan(fov * Math.PI / 360);
+  // landscape displays, and above the login controls on narrow screens.
+  const c = G.sys.loginView || WORLD.overlook;
   const split = camera.aspect > 1.1 && (innerWidth >= 850 || innerHeight <= 600);
   const tall = Math.max(1.55, titlepick.previewHeight() || 1.8);
-  const dist = Math.max(tall / (2 * half * (split ? .57 : .38)), 2.2 / (2 * half * camera.aspect));
-  const yaw = c.yaw + (still?.matches ? 0 : .035 * Math.sin(G.time.now * .16));
+  const portrait = titlepick.closeUp(), editing=titlepick.editing();
+  // The survey origin is Sather Tower. Aim just to its right on phones
+  // so the spire clears the traveler's silhouette, even at full height.
+  const glade = c === G.sys.loginView && c.glade;
+  editBlend=blend(editBlend,editing,dt);
+  faceBlend=blend(faceBlend,portrait,dt);
+  slimeBlend=blend(slimeBlend,titlepick.slimeEditing(),dt);
+  titlepick.slimeFocus(slimeBlend);
+  const mix=(a,b,t=editBlend)=>a+(b-a)*t;
+  const fov = mix(glade ? (split ? 54 : 64) : 42,32);
+  const half = Math.tan(fov * Math.PI / 360);
+  const fill = split ? mix(.66,.758) : mix(glade ? .42 : .39,.35);
+  const avatarDistance = Math.max(tall * mix(1,.34,faceBlend) / (2 * half * fill), mix(1.3,.65,faceBlend) / (2 * half * camera.aspect));
+  const petSize=titlepick.slimeSize();
+  const petDistance=Math.max(petSize*1.23/(2*half*fill),petSize*1.72/(2*half*camera.aspect));
+  const dist=mix(avatarDistance,petDistance,slimeBlend);
+  const startYaw=glade ? c.towerYaw - (split ? .12 : Math.atan(.66 * half * camera.aspect)) : c.yaw;
+  const yaw=startYaw+Math.atan2(Math.sin(c.yaw-startYaw),Math.cos(c.yaw-startYaw))*editBlend;
   const dx = Math.sin(yaw), dz = Math.cos(yaw);
-  const x = c.x + .42, z = c.z + .2, g = heightAt(x, z);
-  const side = split ? half * dist * camera.aspect * .39 : 0;
+  const x = c.x + .42, z = c.z + .2, g = c.y ?? heightAt(x, z);
+  const stage=Math.min(.48,Math.max(.33,380/innerWidth));
+  // Change the camera distance independently from the horizontal framing.
+  // Track the actual stature in close-up and leave headroom for hair.
+  const side = split ? half * dist * camera.aspect * mix(.39,-stage) : 0;
   const lx = x - dz * side, lz = z + dx * side;
-  const ly = g + tall * .5 + half * dist * (split ? .13 : -.21);
+  const focusHeight=tall * mix(.525*mix(1,titlepick.previewScale()),.858*titlepick.previewScale(),faceBlend);
+  const ly = g + mix(focusHeight,.45*petSize,slimeBlend) + half * dist * (split ? 0 : mix(glade ? -.31 : -.50,-.495));
   const cx = lx + dx * dist, cz = lz + dz * dist;
-  const cy = Math.max(ly + dist * .065, heightAt(cx, cz) + .45);
+  const level=Math.max(ly + dist * .035, (c.y ?? heightAt(cx, cz)) + .45);
+  const cy = glade ? mix(g + (split ? tall*.494 : .23),level) : level;
   camera.position.set(cx, cy, cz); camera.lookAt(lx, ly, lz);
   if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const l = Math.hypot(lx - cx, ly - cy, lz - cz) || 1, k = G.cam;
   k.x = cx; k.y = cy; k.z = cz; k.fx = (lx - cx) / l; k.fy = (ly - cy) / l; k.fz = (lz - cz) / l; k.fov = fov;
+  if (G.sys.loginView) {
+    portraitPose ??= {position:camera.position.clone(),rotation:camera.quaternion.clone()};
+    portraitPose.position.copy(camera.position);
+    portraitPose.rotation.copy(camera.quaternion);
+    portraitPose.fov = camera.fov;
+  }
   if (!film) titlepick.update(dt, CAST);
   return true;
 }

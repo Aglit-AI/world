@@ -15,7 +15,7 @@ export function stanford(data,frame){
   const [qx,qz]=frame.position(37.427487,-122.170262);
   const shells=[];
   for(const cell of data.cells.values())for(const h of cell.houses){
-    if(!h.lift&&!h.part&&h.size>600&&Math.hypot(h.x-cx,h.z-cz)<210)shells.push(h);
+    if(!h.lift&&!h.part&&!h.campusArt&&!h.authored&&!h.model&&h.size>600&&Math.hypot(h.x-cx,h.z-cz)<210)shells.push(h);
   }
   const church=shells.find(h=>h.size<4000&&Math.hypot(h.x-cx,h.z-cz)<22&&
     h.rim[0].length>=12); // A tenant or library can supply the POI label. Check the actual facade below.
@@ -52,7 +52,7 @@ export function stanford(data,frame){
     gardens(data.cells,qx,qz);
   }
   Object.assign(church,common,{name:'Memorial Church',height:16.6,lift:main?walkHeight:0,
-    levels:2,campusArt:{door,edge,entryId:"stanford-memorial-north",approach:36,pitch:-.23,roof:nave,wall:churchWall}});
+    levels:2,campusArt:{door,edge,art:{id:'stanford-memorial-mosaic',x:door.x+door.dz*6,z:door.z-door.dx*6,radius:2.4},entryId:"stanford-memorial-north",approach:36,pitch:-.23,roof:nave,skyline:naveSky,wall:churchWall}});
 }
 
 // The eight wood polygons on OpenFreeMap agree with Stanford's survey.
@@ -95,6 +95,8 @@ function gallery(houses,court,common,door){
       houses.push({...common,x,z,height,levels:1,size:(end-start)*(hi-lo),
         rim:[[at(start,hi),at(end,hi),at(end,lo),at(start,lo)]],...fields});
     }
+    // One folded tile roof above each corner post. Leave the passage open.
+    piece(0,run,0,run,6.39,{part:'band',lift:5.93,campusArt:{wall(){},roof:cornerRoof}});
     for(const [start,end] of spans){
       const n=Math.round((end-start)/6.25),step=(end-start)/n;
       for(let j=0;j<=n;j++){
@@ -107,13 +109,28 @@ function gallery(houses,court,common,door){
   }
 }
 
+function cornerRoof(b,top,kit){
+  const [[x,z],[u,v]]=b.rim[0],l=Math.hypot(u-x,v-z),dx=(u-x)/l,dz=(v-z)/l;
+  const {p,yaw}=surface(x,z,dx,dz,kit);
+  // The eaves project .42 m past the post on both adjoining runs.
+  const rise=walkHeight-6.39,slope=rise/(l+.42);
+  const valley=p(l,top+rise-l*slope,0),corner=p(0,top+rise,-l);
+  kit.tri(corner,p(0,top+rise,0),valley,clay,true);
+  kit.tri(corner,valley,p(l,top+rise,-l),'#cb6948',true);
+  return {x:b.x,z:b.z,w:l/2,d:l/2,yaw,top:top+rise,height(a,c){
+    const along=(a-x)*dx+(c-z)*dz,out=l+(a-x)*dz-(c-z)*dx;
+    return top+rise-slope*Math.max(0,Math.min(l,along,out));
+  }};
+}
+
 function tileWalk(b,top,kit){
   const [[x,z],[u,v],,[s,t]]=b.rim[0];
   const l=Math.hypot(u-x,v-z),d=Math.hypot(s-x,t-z),dx=(u-x)/l,dz=(v-z)/l;
   const {p,yaw}=surface(x,z,dx,dz,kit),rise=walkHeight-6.39;
   const n=Math.round(l/.49);
-  for(let i=0;i<n;i++){
-    const a=i*l/n,c=(i+1)*l/n;
+  // Combine each pair of adjacent clay strips without changing the pattern.
+  for(let i=0;i<n;i+=i%3?2:1){
+    const a=i*l/n,c=Math.min(n,i+(i%3?2:1))*l/n;
     const color=i%3?clay:'#d0714c';
     kit.tri(p(a,top+rise,-d),p(a,top,0),p(c,top,0),color,true);
     kit.tri(p(c,top,0),p(c,top+rise,-d),p(a,top+rise,-d),color,true);
@@ -124,6 +141,11 @@ function tileWalk(b,top,kit){
   }};
 }
 
+const archCurve=Array.from({length:8},(_,i)=>{
+  const angle=(i+1)*Math.PI/8;
+  return [Math.cos(angle),.8*Math.sin(angle)];
+});
+
 function archway(b,kit){
   if(kit.i)return;
   const {x,z,u,v,l,base,quad}=kit;
@@ -133,14 +155,16 @@ function archway(b,kit){
     const mid=(i+.5)*step;
     // A real opening. The intrados joins the shaded rear arch to the
     // sandstone face. Above it, cut the voussoirs around a light keystone.
-    const at=(j,radius,d)=>p(mid+radius*Math.cos(j*Math.PI/12),spring+.80*radius*Math.sin(j*Math.PI/12),d);
-    for(let j=0;j<12;j++){
-      const a=at(j,r,0),c=at(j+1,r,0),e=at(j+1,r+.4,0),f=at(j,r+.4,0);
-      quad(a,c,e,f,j===5||j===6?cream:j%3?stone:'#cc9565');
-      quad(a,c,at(j+1,r,-.81),at(j,r,-.81),shade);
+    let a=p(mid+r,spring,0),f=p(mid+r+.4,spring,0),g=p(mid+r,spring,-.81);
+    for(let j=1;j<=archCurve.length;j++){
+      const [cos,sin]=archCurve[j-1];
+      const c=p(mid+r*cos,spring+r*sin,0),e=p(mid+(r+.4)*cos,spring+(r+.4)*sin,0);
+      const h=p(mid+r*cos,spring+r*sin,-.81);
+      quad(a,c,e,f,j===4||j===5?cream:j%3?stone:'#cc9565');
+      quad(a,c,h,g,shade);
       quad(f,e,[e[0],base,e[2]],[f[0],base,f[2]],'#dca974');
-      const g=at(j,r,-.81),h=at(j+1,r,-.81);
       quad(g,h,[h[0],base,h[2]],[g[0],base,g[2]],'#b28057');
+      a=c;f=e;g=h;
     }
     band(mid,base+.11,.06,.52,.34,.19,cream);
     band(mid,base-.16,-1.88,.21,.31,2.96,'#775033');
@@ -175,7 +199,7 @@ function quadWall(b,{x,z,u,v,l,courtyard,base,wall,box,tri,quad}){
   if(!courtyard)quad(p(0,wall-.78,.9),p(l,wall-.78,.9),p(l,wall,0),p(0,wall,0),clay);
 }
 
-function churchWall(b,{x,z,u,v,l,i,wall,base,box,tri,quad}){
+export function churchWall(b,{x,z,u,v,l,i,wall,base,box,tri,quad}){
   if(l<2.9)return;
   const {p,band,arch}=surface(x,z,(u-x)/l,(v-z)/l,{box,tri,quad});
   if(i!==b.campusArt.edge){
@@ -255,10 +279,26 @@ function churchWall(b,{x,z,u,v,l,i,wall,base,box,tri,quad}){
   for(const j of [0,1,2])band(c,wall-.39+j*.17,.21,l+.4,.125,.5,j===1?shade:cream);
 }
 
+// Keep the same ridge over the streamed church in the distant block mesh.
+const naveDepth=32,naveRise=5.6;
+function naveSky(b,top,triangle){
+  const {x,z,dx,dz,length}=b.campusArt.door;
+  const {p}=surface(x,z,dx,dz,{});
+  const w=length/2,front=p(0,top+naveRise,0),back=p(0,top+naveRise,-naveDepth);
+  const left=p(-w,top,0),right=p(w,top,0);
+  const farLeft=p(-w,top,-naveDepth),farRight=p(w,top,-naveDepth);
+  triangle(left,farLeft,back,clay);
+  triangle(left,back,front,clay);
+  triangle(front,back,farRight,'#cb6948');
+  triangle(front,farRight,right,'#cb6948');
+  triangle(left,front,right,stone);
+  triangle(farRight,back,farLeft,stone);
+}
+
 function nave(b,top,{box,quad,tri}){
   const {x,z,dx,dz,length}=b.campusArt.door;
   const {p,band,yaw}=surface(x,z,dx,dz,{box,quad,tri});
-  const w=length*.5,d=16,rise=5.6;
+  const w=length*.5,d=naveDepth/2,rise=naveRise;
   band(0,top+rise+.03,-d,.39,.24,2*d+.68,clay);
   for(const s of [-1,1]){
     const edge=s*w;

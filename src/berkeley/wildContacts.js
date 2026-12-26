@@ -1,16 +1,12 @@
 import * as T from 'three';
-import {G,C,emit,itemCount,removeItem} from '../core.js';
-import {ITEMS} from '../data.js';
+import {G,C,emit} from '../core.js';
+import { t } from '../i18n.js';
+import { observeSpecies, speciesName } from '../fieldLabels.js';
+
 import {nativeSpecies} from './wildlifeModels.js';
 
-const treats={
-  bird:['meadow_wheat','pine_nut','sunberry','dandelion','hush_bun'],
-  squirrel:['pine_nut','sunberry','dandelion','hush_bun'],
-  rabbit:['dandelion','wild_daisy','sunberry','hush_bun'],
-  butterfly:['wild_daisy','dandelion','hush_bun']
-};
 const toast=(text,kind='info')=>emit('toast',{text,kind});
-const onFoot=()=>G.player.state==='ground'&&!G.player.ride&&!G.player.seat;
+const canApproach=()=>G.player.state==='ground'&&!G.player.deck&&!G.player.seat;
 const inReach=(a,p)=>Math.abs(p.y-a.y)<1.65&&(p.x-a.x)**2+(p.z-a.z)**2<=(C.INTERACT_RANGE+.5)**2;
 
 // World observations become normal journey pets once captured.
@@ -72,6 +68,7 @@ export function realWildlife(root,origin){
     catalog.clear();key='';loaded=false;
   }
   function begin(){
+    visitor=null;
     if(!loaded)restore();
     animals.length=0;
   }
@@ -84,6 +81,7 @@ export function realWildlife(root,origin){
     if(!a||a.visit!==visit){
       const k=species(id,name);
       if(!k)return false;
+      observeSpecies(id, name);
       a=q.contact={i:++serial,visit,native:true,k,root:new T.Object3D(),
         offx:0,offz:0,airborne:k.def.kind==='butterfly'};
     }
@@ -101,42 +99,52 @@ export function realWildlife(root,origin){
     animals.push(a);
     return false;
   }
-  function end(){
-    if(!loaded||!onFoot())return clear();
+  // Named campus companions and flying peregrines are visible, never trappable.
+  let visitor;
+  function sighting(tag,flying=false){
     const p=G.player.pos;
-    let nearest=null,best=Infinity;
+    if(!inReach(tag,p))return;
+    if(visitor&&(p.x-visitor.x)**2+(p.z-visitor.z)**2<=(p.x-tag.x)**2+(p.z-tag.z)**2)return;
+    const id='campus_'+tag.name.toLowerCase().replaceAll(' ','_');
+    if(G.sys.wildlife?.journal.seen(id))return;
+    visitor={x:tag.x,y:tag.y,z:tag.z,k:{id,name:tag.name},flying};
+  }
+  function end(){
+    if(!loaded||(!canApproach()&&!visitor?.flying))return clear();
+    const p=G.player.pos;
+    const {journal,pets}=G.sys.wildlife;
+    let nearest=visitor,best=visitor?(p.x-visitor.x)**2+(p.z-visitor.z)**2:Infinity;
     for(const a of animals){
       if(a.held||!inReach(a,p))continue;
-      const d=(p.x-a.x)**2+(p.z-a.z)**2-(a.trapped?16:0);
+      const recorded=journal.seen(a.k.id);
+      if(recorded&&(pets.full()||pets.list().some(p=>p.k===a.k.id)))continue;
+      const d=(p.x-a.x)**2+(p.z-a.z)**2-(a.trapped?16:0)+(recorded?12:0);
       if(d<best){nearest=a;best=d}
     }
     if(!nearest)return clear();
     const a=chosen=nearest;
     post.x=a.x;post.y=a.y;post.z=a.z;post.enabled=true;
-    post.prompt=a.trapped?'Tame':'Feed';
-    const food=!a.trapped&&treats[a.k.def.kind].find(itemCount);
-    post.label=a.k.name+(a.trapped?'':' · '+(food?ITEMS[food].name:'Needs food'));
-    a.food=food;
+    if(!journal.seen(a.k.id))post.prompt='Record';
+    else post.prompt=a.trapped?'Tame':'Befriend';
+    post.label=speciesName(a.k.id, a.k.name);
   }
   function use(){
     const a=chosen,pets=G.sys.wildlife?.pets;
-    if(!a||a.held||!pets||G.mode!=='play'||G.uiHold||!onFoot()||!inReach(a,G.player.pos))return false;
-    if(pets.full()){toast('Your collection is full. Release a pet first.','warn');return true}
-    if(!a.trapped&&(!a.food||!itemCount(a.food))){
-      toast('Offer a dandelion or Hush Bun, or set a '+(a.airborne?'Springnet':'trap')+' from Inventory.');
+    if(!a||a.held||!pets||G.mode!=='play'||G.uiHold||(!a.flying&&!canApproach())||!inReach(a,G.player.pos))return false;
+    // A sighting never captures, despawns, or consumes a pet slot.
+    if(post.prompt==='Record'){
+      G.sys.wildlife.journal.meet(a.k);
+      clear();
       return true;
     }
-    if(pets.add(a.k.id,false)<0)return false;
+    if(pets.list().some(p=>p.k===a.k.id)||pets.full())return false;
+    if(pets.add(a.k.id,false)<0)return true;
     a.held=true;a.until=G.time.playSec+240;
     clear();
-    if(!a.trapped){
-      removeItem(a.food,1);
-      emit('wildlife:fed',{id:a.k.id,food:a.food});
-    }
     emit('wildlife:tamed',{id:a.k.id});
-    toast(a.k.name+' joined Your pets.','good');
+    toast(t('pets.joined', '{name} joined your pets.', { name: speciesName(a.k.id, a.k.name) }), 'good');
     return true;
   }
 
-  return {start,reset,stop,begin,observe,end,animals,species};
+  return {start,reset,stop,begin,observe,sighting,end,animals,species};
 }

@@ -1,4 +1,4 @@
-// Aglitica server — wildcheck.mjs. Pretend players fight, feed and tame wild animals; no socket and no browser.
+// World server — wildcheck.mjs. Pretend players fight, feed and tame wild animals; no socket and no browser.
 // Run: node server/wildcheck.mjs
 import { HIT_KINDS } from '../src/net/protocol.js';
 import { HERO_IDS, ITEMS } from '../src/data.js';

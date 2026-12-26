@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — wardrobe/designcut.js
+// World — wardrobe/designcut.js
 // Sews a whole design (design.js: checked numbers and words, nothing else) for the body that wears it, with the tools of shapes.js:
 // hair, coat, sleeves, skirt or trousers, panels, cape, collar, belt, boots, hat and small things. All forms are our own code; a design
 // only sets their measures. Everything lies over the hero's complete outfit; a skirt always covers the knees.

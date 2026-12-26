@@ -1,10 +1,8 @@
 // =============================================================================
 // Lumenreach — anime/vrmhero.js
-// Gives a hero a modelled anime body. The code-built Humanoid (player.js) stays the LOGIC object: it owns the animation
-// clock, stride phase, weapon, Windkite, moods and blinking. When the hero's VRM has loaded, its visible body is swapped in
-// and this file poses it every frame, either from baked CC0 clips (assets/anime/moves.bin) or, where no clip exists, by
-// carrying the Humanoid's pose channels over to the VRM skeleton. If the file, a texture or the costume fails, the body is not used: the
-// dressed code-built figure stays and the console says whose body it was and why.
+// Native Aglit human, using the Humanoid action clock and the existing
+// library of baked motions. The skin joints are in pose space already.
+// Keep the public entry points compatible with saved characters and peers.
 //
 //   createVrmHero(heroId, model, humanoid, opts?) -> the same humanoid, upgraded in the background
 //   whenSkinned(heroId) -> Promise<skin>          getSkin(heroId) -> skin | null
@@ -12,6 +10,7 @@
 //
 // Pose space ("canonical"): the T-pose is the identity, the figure faces +Z, its left is +X, up is +Y.
 // =============================================================================
+import { greeting } from './greeting.js';
 import * as THREE from 'three';
 import { G, C } from '../core.js';
 import { balance, groundFeet } from './footing.js';
@@ -19,7 +18,8 @@ import { compactGraphics } from '../quality/index.js';
 import { kitOf } from '../arms.js';
 import { lentClips, ownType } from '../armposes.js';
 import { lightFigure } from './look/herolight.js';
-import { file, pictures } from './line/files.js';
+import { humanRig, BONES, PARENT } from './human.js';
+import { file } from './line/files.js';
 import { ask } from './line/line.js';
 import { giveStand, useMaker } from './line/stand.js';
 import { personaPose, personaFace } from './look/personality.js';
@@ -35,10 +35,10 @@ const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 // ---- per-hero set-up ----------------------------------------------------------------------------------------------
 // head: extra head scale. walk: walk clip. idleAlt: relaxed idle that takes over after a few seconds.
 const SETUP = {
-  sorrel: { file: 'tock.vrm',   head: 1.0,  walk: 'walk', idleAlt: null },   // a young man: the male base, dressed and shaped apart from Tock
-  niv:    { file: 'niv.vrm',    head: 1.02, walk: 'walkFormal', idleAlt: 'idleFold' },
-  tock:   { file: 'tock.vrm',   head: 1.16, walk: 'walk', idleAlt: null },
-  maren:  { file: 'maren.vrm',  head: 1.0,  walk: 'walkFormal', idleAlt: null },
+  sorrel: { file: 'human',   head: 1.0,  walk: 'walk', idleAlt: null },   // a young man: the male base, dressed and shaped apart from Tock
+  niv:    { file: 'human',    head: 1.0,  walk: 'walkFormal', idleAlt: null },
+  tock:   { file: 'human',   head: 1.0,  walk: 'walk', idleAlt: null },
+  maren:  { file: 'human',  head: 1.0,  walk: 'walkFormal', idleAlt: null },
 };
 // Attacks played from clips. Each segment: a clip and [action time, clip time] pairs; 'h0'/'h1' = the action's own hit times from
 // data.js, 'end' = its duration. So the swing always crosses the front exactly when the damage lands. Everything not listed
@@ -69,10 +69,6 @@ const BY = 0, BRX = 1, BRY = 2, BRZ = 3, TRX = 4, TRY = 5, TRZ = 6, HRX = 7, HRY
   ARZ = 16, ER = 17, LLX = 18, LLZ = 19, KL = 20, LRX = 21, LRZ = 22, KR = 23, WRX = 24, WRY = 25, WRZ = 26, BZ = 31;
 
 // ---- skeleton ----------------------------------------------------------------------------------------------------------
-const BONES = ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head', 'leftShoulder', 'leftUpperArm', 'leftLowerArm', 'leftHand',
-  'rightShoulder', 'rightUpperArm', 'rightLowerArm', 'rightHand', 'leftUpperLeg', 'leftLowerLeg', 'leftFoot', 'leftToes',
-  'rightUpperLeg', 'rightLowerLeg', 'rightFoot', 'rightToes'];
-const PARENT = [-1, 0, 1, 2, 3, 4, 3, 6, 7, 8, 3, 10, 11, 12, 0, 14, 15, 16, 0, 18, 19, 20];
 const NB = BONES.length, HIPS = 0, SPINE = 1, CHEST = 2, UCHEST = 3, NECK = 4, HEAD = 5, LSH = 6, LUA = 7, LLA = 8, LHA = 9, RSH = 10, RUA = 11, RLA = 12, RHA = 13,
   LUL = 14, LLL = 15, LFO = 16, LTO = 17, RUL = 18, RLL = 19, RFO = 20, RTO = 21;
 const LEGS = [LUL, LLL, LFO, LTO, RUL, RLL, RFO, RTO];
@@ -99,12 +95,8 @@ const HANG_LI = HANG_L.clone().invert(), HANG_RI = HANG_R.clone().invert();
 // =============================================================================
 // 1. FILES (each fetched once; bodies are parsed one after another so the game never stutters twice at once)
 // =============================================================================
-let _libs = null, _moves = null;
+let _moves = null;
 const _skins = new Map(), _waiting = new Map(), _costumes = [];
-function libs() {
-  if (!_libs) _libs = Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('@pixiv/three-vrm')]).then(([a, b]) => ({ GLTFLoader: a.GLTFLoader, VRMLoaderPlugin: b.VRMLoaderPlugin, VRMUtils: b.VRMUtils, VRM: b })).catch((err) => { _libs = null; throw err; });   // a failure is not kept: the next try starts afresh
-  return _libs;
-}
 function moves() {
   if (!_moves) _moves = file('moves.bin').then((buf) => {
     const n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), data = new Int16Array(buf, 4 + n);
@@ -114,10 +106,12 @@ function moves() {
   return _moves;
 }
 /** Start downloading a hero's files early (no parsing). */
-export function preload(heroId) { const s = SETUP[heroId]; if (s) Promise.all([libs(), moves(), file(s.file)]).catch(() => {}); }
+export function preload(heroId) { const s = SETUP[heroId]; if (s) moves().catch(() => {}); }
 export function getSkin(heroId) { return _skins.get(heroId) || null; }
 export function whenSkinned(heroId) { const s = _skins.get(heroId); if (s) return Promise.resolve(s); return new Promise((res) => { const l = _waiting.get(heroId) || []; l.push(res); _waiting.set(heroId, l); }); }
-export function registerCostume(fn) { _costumes.push(fn); for (const s of _skins.values()) runCostume(fn, s); }
+export function registerCostume(fn, native=false) {
+  if (!native) return; // legacy atlas painters do not run on a generated body
+  _costumes.push(fn); for (const s of _skins.values()) runCostume(fn, s); }
 async function runCostume(fn, skin) { try { await fn(skin); } catch (err) { console.error('[anime] costume failed for ' + skin.id, err); skin.undressed = err; } }
 
 // =============================================================================
@@ -184,7 +178,7 @@ function fk(sk, p) {
   for (let i = 1; i < NB; i++) { const k = PARENT[i]; W[i].copy(W[k]).multiply(p.q[i]); P[i].copy(R[i]).applyQuaternion(W[k]).add(P[k]); }
 }
 /** Two-bone IK of an arm or leg (ui = its upper bone) towards `target` (model units), keeping the elbow / knee on the side it already is. */
-function limbIK(sk, p, ui, target, w, ahead = null) {
+function limbIK(sk, p, ui, target, w, ahead = null, pole = null) {
   if (w <= 0.001) return;
   const li = ui + 1, hi = ui + 2, W = sk.wq, P = sk.wp, S = P[ui], E = P[li], H = P[hi];
   _v6.copy(H).lerp(target, w);
@@ -192,6 +186,10 @@ function limbIK(sk, p, ui, target, w, ahead = null) {
   d = clamp(d, Math.abs(a - b) + 0.01, (a + b) * 0.995); _v1.normalize();
   _v2.subVectors(E, S); _v3.copy(_v2).addScaledVector(_v1, -_v2.dot(_v1));      // elbow direction, perpendicular to the reach
   if (_v3.lengthSq() < 1e-6) { if (ui >= LUL) _v3.set(0, 0, 1).applyQuaternion(W[0]); else _v3.set(0, -1, -0.3); _v3.addScaledVector(_v1, -_v3.dot(_v1)); }
+  if(pole){
+    _v7.copy(pole).addScaledVector(_v1,-pole.dot(_v1));
+    if(_v7.lengthSq()>.0001)_v3.lerp(_v7.normalize().multiplyScalar(a),w);
+  }
   if (ahead) _v3.addScaledVector(_v7.copy(ahead).addScaledVector(_v1, -ahead.dot(_v1)), 0.12 * a);       // a leg that is almost straight has no knee to go by: it would jump from side to side
   _v3.normalize();
   const ca = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), sa = Math.sqrt(1 - ca * ca);
@@ -268,6 +266,18 @@ function strideLength(sk, run, sprint) {
   for (let s = 0; s < 2; s++) for (let i = 0; i < N; i++) if (y[s][i] < lo + 0.022 && y[s][i + 1] < lo + 0.022) v.push((z[s][i] - z[s][i + 1]) * N);
   v.sort((a, b) => a - b); return Math.max(0.5, v[v.length >> 1] || 1) * sk.scale;
 }
+// Measure each pair of native legs with the clip actually in use. Store
+// distances per unit scale so an NPC never needs to resample an entire walk.
+const strides = new Map();
+function refitGait(sk) {
+  const key = sk.humanMesh.geometry.userData.rig + '/' + sk.set.walk;
+  if (!strides.has(key)) {
+    const samples = [0, .25, .5, .75, 1].map(k => strideLength(sk, k, 0));
+    samples.push(strideLength(sk, 1, 1));
+    strides.set(key, samples.map(v => v / sk.scale));
+  }
+  sk.cycle = strides.get(key).map(v => v * sk.scale);
+}
 /** Fill sk.target with what the Humanoid is doing right now. */
 function evaluate(sk, dt, move01) {
   const h = sk.h, a = h.anim, m = sk.moves, T = sk.target, wt = h.wtype, ch = h.target;
@@ -287,14 +297,33 @@ function evaluate(sk, dt, move01) {
     sk.gRun = lerp(sk.gRun, smooth(1.7, 3.6, speed), k); sk.gSprint = lerp(sk.gSprint, a === 'sprint' ? 1 : 0, k); sk.gaitAge = 0;
     sampleGait(sk, h.phase / TAU - 0.25, sk.gRun, sk.gSprint, T);
     const g = sk.gRun * 4, gi = Math.min(3, Math.floor(g));
-    h.cycleM = lerp(lerp(sk.cycle[gi], sk.cycle[gi + 1], g - gi), sk.cycle[5], sk.gSprint);
+    h.cycleM = lerp(lerp(sk.cycle[gi], sk.cycle[gi + 1], g - gi), sk.cycle[5], sk.gSprint) * (sk.stature || 1);
     hold = armed ? 1 : 0;
-  } else if (a === 'idle') {
+  } else if (a === 'idle' || a === 'wave') {
     const ready = armed && (!sk.hands || sk.hands.alert); sample(m, ready && wt === 'sword' ? 'idleSword' : 'idle', t, T);
-    const alt = sk.set.idleAlt, want = alt && !armed && t > 5 ? 1 : 0; sk.altW = damp(sk.altW, want, 3, dt);
+    const alt = G.mode === 'title' ? null : sk.set.idleAlt, want = alt && !armed && t > 5 ? 1 : 0; sk.altW = damp(sk.altW, want, 3, dt);
     if (alt && sk.altW > 0.002) { sample(m, alt, t, _t2); mixPose(T, _t2, sk.altW); }
+    // Let the arms hang beside the ribs, with a slight offset and a
+    // soft bend at each elbow. Preserve the clip's breathing and weight shift.
+    if (!ready) {
+      const breath = Math.sin(t * 1.65);
+      if(G.mode==='title'&&h.titleSelected){
+        // The portrait should hold the gaze while the chest breathes.
+        for(const i of [HIPS,SPINE,CHEST,UCHEST,NECK,HEAD])T.q[i].slerp(QID,.84);
+      }
+      for (const side of [1,-1]) {
+        const left = side === 1, hang = left ? HANG_L : HANG_R;
+        T.q[left ? LSH : RSH].identity();
+        const spread=sk.humanMesh.geometry.userData.armSpread;
+        euler(_arm,.018,0,side*(spread + breath*.016));
+        T.q[left ? LUA : RUA].copy(_arm).multiply(hang);
+        _fore.setFromAxisAngle(X,left ? -.145 : -.205);
+        T.q[left ? LLA : RLA].copy(left ? HANG_LI : HANG_RI).multiply(_fore).multiply(hang);
+        T.q[left ? LHA : RHA].setFromAxisAngle(X,-.84);
+      }
+    }
     // the library idle is a broad guard stance: bring the feet together unless a blade is out
-    if (!ready) { for (const i of LEGS) T.q[i].slerp(QID, 0.55); T.stick = 1; }
+    if (!ready) { for (const i of LEGS) T.q[i].slerp(QID, G.mode==='title'?.94:.75); T.stick = 1; }
   } else if (LOOPS[a]) { sample(m, LOOPS[a], t, T); for (const i of LEGS) T.q[i].slerp(QID, 0.5); T.stick = 1; }
   else if (a === 'jump') { sample(m, 'jump', 0.05 + t * 1.5, T); air = true; }
   else if (a === 'fall') { sample(m, 'air', t, T); air = true; }
@@ -354,16 +383,80 @@ function updateSkin(sk, dt, move01) {
     groundFeet(sk, O, dt, support, limbIK);
   }
   arms(sk, O, dt, h.atk && h.anim !== 'skill' && !(h.anim === 'ult' && ownType(h) !== 'bow') ? actionData(sk.id, h.anim, h.wtype) : false);
+  if(h.anim==='climb'&&!h.carryHands){
+    // Keep a stable bend plane even at the end of a reach. The opposite
+    // foot unweights while a hand advances. Plant toes, not the ankle joint.
+    const k=smooth(0,.24,sk.t),phase=h.phase||0;
+    const wall=clamp(.38/(sk.scale*(sk.stature||1)*Math.sqrt(sk.build||1)),.29,.53);
+    O.hz=lerp(O.hz,-.041,k);
+    fk(sk,O);
+    for(const side of [1,-1]){
+      const step=side*Math.sin(phase),release=side*Math.cos(phase);
+      const arm=side>0?LUA:RUA,leg=side>0?LUL:RUL;
+      const hand=arm+2,foot=leg+2;
+      _v5.set(side*(.209-.022*step),sk.wp[arm].y+.16+.132*step,wall-.031-.085*Math.max(0,release));
+      limbIK(sk,O,arm,_v5,k,null,_ahead.set(side*.64,-.94,-.31));
+      // Fingers along the wall, palm facing it, with a small outward cant.
+      euler(_q1,-HALF_PI,0,side*1.415,'ZXY');
+      _q2.copy(sk.wq[arm+1]).invert().multiply(_q1);
+      O.q[hand].slerp(_q2,k);
+      _v5.set(side*(.137-.021*step),sk.wp[leg].y-.607-.11*step,wall-.172-.076*Math.max(0,-release));
+      limbIK(sk,O,leg,_v5,k,null,_ahead.set(side*.91,.18,.53));
+      euler(_q1,.24,-side*.14,0);
+      _q2.copy(sk.wq[leg+1]).invert().multiply(_q1);
+      O.q[foot].slerp(_q2,k);
+    }
+  }
+  if(h.onStrap&&!h.gest&&!h.atk){
+    const u=sk.t,rock=.088*Math.sin(3.45*u);
+    for(const side of [1,-1]){
+      const i=side>0?LUA:RUA;
+      O.q[i-1].identity();
+      euler(O.q[i],0,-side*.12,-side*.16+rock);
+      euler(O.q[i+1],0,-side*.136,side*.09+rock*.38);
+      O.q[i+2].identity();
+    }
+  }
   if (h.carryHands) h.carryHands(sk, O, dt);                                        // carry/hands.js: palms on what is carried
   if (h.gestureHands) h.gestureHands(sk, O, dt);                                    // gestures/: things in the hands, and gestures
   if (h.gest || (sk._settle && sk._settle.on)) settle(sk, O, dt, h.gest, !!h.atk);      // no arm turns faster than an arm can, also when it is broken off
 
+  // This view is strictly for fitting clothes. Never persist a preview pose.
+  if(G.mode==='title'&&h.inspectPose){
+    for(const q of O.q)q.identity();
+    sk.wp[0].set(0,sk.hipH,0);
+  }
   // --- write the skeleton
   const s = sk.v0 ? -1 : 1, N = sk.nodes;
   for (let i = 0; i < NB; i++) { const q = O.q[i]; N[i].quaternion.set(q.x * s, q.y, q.z * s, q.w); }
+  if (sk.slouch) {
+    // Pose data is written afresh above. Share the curve across the spine
+    // and lift the chin slightly so the eyes still meet the viewer.
+    N[1].rotateX(sk.slouch*.55); N[2].rotateX(sk.slouch*.45);
+    N[4].rotateX(-sk.slouch*.58);
+  }
   const p0 = sk.wp[0]; N[0].position.set(p0.x * s, p0.y, p0.z * s);
   hands(sk, O, dt);
-  sk.group.rotation.copy(h.rig.rotation); sk.group.scale.copy(h.rig.scale);
+  greeting(sk);
+  if(G.mode==='title'&&h.inspectPose){
+    for(const f of sk.fingers)f.node.quaternion.identity();
+    if(h.inspectPose==='hand')N[LHA].rotation.set(-Math.PI/2,0,0);
+  }
+  sk.group.rotation.copy(h.rig.rotation); sk.group.scale.copy(h.rig.scale).multiplyScalar(sk.stature || 1);
+  const build = sk.build || 1;
+  sk.group.scale.x *= build;
+  sk.group.scale.z *= Math.sqrt(build);
+  // Counter-scale at the neck to preserve facial proportions.
+  const chest = sk.bones.chest, neck = sk.bones.neck;
+  if (chest && neck) {
+    sk.restChest ??= chest.scale.clone();
+    sk.restNeck ??= neck.scale.clone();
+    const depth = sk.chestSize || 1, width = Math.sqrt(depth) * (sk.shoulderWidth || 1);
+    chest.scale.copy(sk.restChest);
+    chest.scale.x *= width; chest.scale.z *= depth;
+    neck.scale.copy(sk.restNeck).multiplyScalar(sk.headSize || 1);
+    neck.scale.x /= width * build; neck.scale.z /= depth * Math.sqrt(build);
+  }
   h.handR.quaternion.copy(h.wtype === 'bow' ? QID : O.wr); h.handL.quaternion.copy(h.wtype === 'bow' ? O.wr : QID);
   sk.mounts.backMount.visible = h.wtype === 'sword' || (h.anim !== 'glide' && h.anim !== 'swim');   // a long bow or glaive on the back would pierce the Windkite
   sk.bodyMount.position.copy(h.body.position); sk.bodyMount.quaternion.copy(h.body.quaternion);
@@ -375,6 +468,10 @@ function updateSkin(sk, dt, move01) {
     const F = sk.face;
     personaFace(sk, F, dt);                                                          // moods, winks, sleepy lids and comic touches
     for (const k in F) x.setValue(k, F[k] < 0.01 ? 0 : F[k]);
+    if(G.mode==='title'&&h.titleSelected&&(h.inspectPose||G.sys.titlepick?.editing())){
+      x.setValue('blink',0);
+      sk.bones.leftEye.quaternion.identity();sk.bones.rightEye.quaternion.identity();
+    }
   }
   // --- hit flash (rim light pushed over the whole figure for a moment)
   if (sk.flash > 0 || sk.flashOn) {
@@ -401,30 +498,14 @@ function placeKite(sk, h) {
   h.kite.position.copy(_v5); h.kite.quaternion.copy(QID).slerp(h.body.quaternion, 0.5);
 }
 
-/** The loader only notes a picture it could not read and goes on with a bare material. A body like that is refused here. */
-async function allTextures(gltf, name) {
-  const J = gltf.parser.json, used = new Set(), props = (J.extensions && J.extensions.VRM && J.extensions.VRM.materialProperties) || [];
-  for (const m of J.materials || []) { const t = m.pbrMetallicRoughness && m.pbrMetallicRoughness.baseColorTexture; if (t) used.add(t.index); }
-  for (const m of props) for (const k of ['_MainTex', '_ShadeTexture']) { const i = m.textureProperties && m.textureProperties[k]; if (i !== undefined) used.add(i); }
-  const bad = []; for (const i of used) { let t = null; try { t = await gltf.parser.getDependency('texture', i); } catch (err) { /* counted below */ } if (!t || !t.image) bad.push(i); }
-  if (bad.length) throw new Error(name + ': ' + bad.length + ' of ' + used.size + ' textures could not be loaded');
-}
-
-/** Load, prepare and bind a body. Returns the skin (public API for costume work is documented at its fields). */
+// Built-in human bodies are generated locally. Only motion clips are fetched.
 async function buildSkin(id, h, set) {
-  const [L, mv, buf] = await Promise.all([libs(), moves(), file(set.file)]);
-  const loader = new L.GLTFLoader(); loader.register((p) => new L.VRMLoaderPlugin(p)); pictures(loader, set.file);
-  const gltf = await loader.parseAsync(buf, ''), vrm = gltf.userData.vrm;
-  if (!vrm) throw new Error(set.file + ' holds no VRM');
-  await allTextures(gltf, set.file);
-  L.VRMUtils.removeUnnecessaryVertices(gltf.scene);
-  if (L.VRMUtils.combineSkeletons) L.VRMUtils.combineSkeletons(gltf.scene);
-  if (L.VRMUtils.combineMorphs) L.VRMUtils.combineMorphs(vrm);
-  L.VRMUtils.rotateVRM0(vrm);
-  const hum = vrm.humanoid, v0 = vrm.meta.metaVersion === '0', s = v0 ? -1 : 1;
-
+  const mv = await moves();
+  const model = { ...h.model, frame: h.model.frame || set.frame || (id === 'niv' || id === 'maren' ? 'female' : 'male') };
+  const vrm = humanRig(BONES, PARENT, model, !!set.small);
+  const hum = vrm.humanoid, v0 = false, s = 1;
   const sk = {
-    id, h, vrm, v0, set, moves: mv, lib: L.VRM,
+    id, h, vrm, v0, set, moves: mv, model, nativeHuman:true,
     group: new THREE.Group(), scale: 1,
     /** name -> { mats: [MToonMaterial…], mesh } for every material of the body */
     materials: {},
@@ -449,7 +530,7 @@ async function buildSkin(id, h, set) {
   for (const [n, right, f, j] of FINGERS) { const node = hum.getNormalizedBoneNode(n); if (node) sk.fingers.push({ node, right: !!right, f, j }); }
   for (const b in hum.humanBones) if (hum.humanBones[b]) sk.bones[b] = hum.getRawBoneNode(b);
 
-  if (set.shape) reshape(sk, set.shape);
+
 
   // --- size: soles on the floor, top of the hair at the hero's height
   const box = new THREE.Box3(), b1 = new THREE.Box3();
@@ -457,9 +538,9 @@ async function buildSkin(id, h, set) {
   const headUp = (set.head - 1) * (box.max.y - fkRestY(sk, HEAD)), tall = box.max.y - box.min.y + headUp;
   sk.scale = h.height / tall; sk.footLift = -box.min.y * sk.scale;
   sk.hipH = sk.rest[0].y; fk(sk, sk.out); sk.ankleY = sk.wp[LFO].y; sk.toeY = sk.wp[LTO].y; sk.armLen = sk.rest[LLA].length() + sk.rest[LHA].length();
-  sk.cycle = [0, 0.25, 0.5, 0.75, 1].map((r) => strideLength(sk, r, 0)); sk.cycle.push(strideLength(sk, 1, 1));   // so feet do not slide at any speed
+  sk.refitGait = refitGait;
   vrm.scene.scale.setScalar(sk.scale); vrm.scene.position.y = sk.footLift;
-  sk.group.name = 'vrm:' + id; sk.group.add(vrm.scene);
+  sk.group.name = 'human:' + id; sk.group.add(vrm.scene);
   if (sk.bones.head && set.head !== 1) sk.bones.head.scale.setScalar(set.head);
 
   // --- attach points, measured in the T-pose
@@ -478,8 +559,9 @@ async function buildSkin(id, h, set) {
     }
     if (!/Eye|Brow|Mouth/.test(o.material.name || '')) o.castShadow = true;
   });
-  if (set.bare) await set.bare(sk);                                                // a stand-in (line/stand.js)
-  else { baseColours(sk); for (const fn of _costumes) await runCostume(fn, sk); }
+  sk.humanMesh = sk.materials['Aglit cloth'].mesh;
+  refitGait(sk);
+  for (const fn of _costumes) await runCostume(fn, sk);
 
   // --- where the weapon, the Windkite and the lantern go
   const inv = 1 / sk.scale, u = h.height / 1.6;
@@ -565,7 +647,7 @@ function wear(h, sk) {
   sk.old = { headPos: h.headPos, kiteParent: h.kite && h.kite.parent, kitePos: h.kite && h.kite.position.clone(), mounts: {} };
   for (const k in M) { const old = h[k]; sk.old.mounts[k] = old; if (w && w.obj.parent === old) M[k].add(w.obj); if (k === 'focusMount') M[k].position.copy(old.position); h[k] = M[k]; }
   if (h.kite) sk.group.add(h.kite);
-  if (h.lights[0]) { const lamp = h.lights[0].parent; sk.old.lampParent = lamp.parent; sk.old.lampPos = lamp.position.clone(); lamp.position.set(0.15 * h.k, -0.04 * h.k, 0.06 * h.k); sk.attach.hips.add(lamp); sk.attach.lantern = lamp; }
+  // The native outfit has no lantern. Keep it on the hidden source rig.
   h.rig.visible = false;
   h.root.add(sk.group);
   h.headPos = (out) => { const b = sk.attach.head; b.updateWorldMatrix(true, false); _v1.set(0, 0.09 * h.k, 0).applyMatrix4(b.matrixWorld); out.x = _v1.x; out.y = _v1.y; out.z = _v1.z; return out; };
@@ -600,7 +682,7 @@ function ownVillagerBody(sk) {
       // pictures() shares the decoded source, but gives each parse its own
       // texture objects. Never close or resize the source here.
       for (const key of ['map', 'shadeMultiplyTexture', 'normalMap', 'matcapTexture', 'emissiveMap', 'rimMultiplyTexture', 'shadingShiftTexture', 'outlineWidthMultiplyTexture', 'uvAnimationMaskTexture']) {
-        if (m[key]?.isTexture) owned.add(m[key]);
+        if (m[key]?.isTexture && !sk.nativeHuman) owned.add(m[key]);
       }
     }
   }
@@ -690,9 +772,7 @@ export function createVrmHero(heroId, model, humanoid, opts) {
   h.skin = null; h.who = h.who || heroId;
   giveStand(h, { file: set.file, head: set.head });                            // shown until the body is ready
   // the line (line/line.js) decides when: nearest and in view first for townsfolk, the hero being played before everybody
-  // Import the decoder alongside the selected file, without prefetching the cast.
-  if (!npc) libs().catch(() => {});
-  ask({ key: h, name: heroId, files: [set.file, 'moves.bin'], order: (opts && opts.order) || (() => {
+  ask({ key: h, name: heroId, files: ['moves.bin'], order: (opts && opts.order) || (() => {
     if (!npc && !h.peerRequested && G.mode === 'title' && !document.body.classList.contains('op-on') && G.sys.titlepick) {
       return h.titleSelected ? -10000 : null;
     }
@@ -703,7 +783,7 @@ export function createVrmHero(heroId, model, humanoid, opts) {
   }), work: async (late) => {
     if (h.skin || late()) return;
     const sk = await buildSkin(heroId, h, set);
-    if (npc && heroId.startsWith('npc:')) ownVillagerBody(sk);
+    if (npc) ownVillagerBody(sk);
     const stale = () => late() || !!h.skin;
     let mounted = false;
     try {

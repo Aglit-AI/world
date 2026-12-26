@@ -33,7 +33,7 @@ export const SMASH = { rankFor: { small: 0, elite: 1, boss: 2 }, dropBack: 1, co
 const mat = (id, name, rarity, icon, desc, extra) => Object.assign({ id, name, type: 'material', rarity, icon, desc }, extra || {});
 export const SYS_ITEMS = {
   lampwood:      mat('lampwood', 'Lampwood', 1, 'board', 'Fallen boughs from the trees that lean toward Waydwamps. Light, straight, and faintly warm.', { price: 8, sell: 2 }),
-  ragstone:      mat('ragstone', 'Ragstone', 1, 'plate', 'Torn-edged grey stone. Half the walls of Dwamptopia are made of it. The other half are made of arguments.', { price: 8, sell: 2 }),
+  ragstone:      mat('ragstone', 'Ragstone', 1, 'plate', 'Torn-edged grey stone. Half the walls of World are made of it. The other half are made of arguments.', { price: 8, sell: 2 }),
   slip_clay:     mat('slip_clay', 'Slip Clay', 1, 'pot', 'Blue-grey bank clay. It remembers every thumb that ever touched it.', { price: 10, sell: 3 }),
   reed_tuft:     mat('reed_tuft', 'Reed Tuft', 1, 'wheat', 'Tough stems that split into good thread. Itchy in every season.', { price: 6, sell: 2 }),
   bellcopper:    mat('bellcopper', 'Bellcopper', 2, 'ingot', 'A pink ore that hums when lamplight runs through it. Every signal in the Reach travels on this.', { price: 26, sell: 8 }),

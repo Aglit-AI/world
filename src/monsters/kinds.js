@@ -1,5 +1,5 @@
 // =============================================================================
-// monsters/kinds.js - the wild monsters of Aglitica, as plain data (Monsters team, MONSTERS.md).
+// monsters/kinds.js - the wild monsters of World, as plain data (Monsters team, MONSTERS.md).
 // Shared definitions, including the watchman adapted from the supplied reference. No three.js or DOM.
 //
 // A kind:
@@ -23,7 +23,7 @@ export const MONSTERS = {
   // ---------------------------------------------------------------- Sunmeadow Vale -----------------------------------------
   dondolo: {
     id: 'dondolo', name: 'Don Din Dondolo', title: 'The Thirteenth Hour', boss: true, region: 'meadow', big: true, danger: 18, count: 1, night: false, rival: null,
-    look: 'A clocktower drummer west of Dwamptopia. Three taps settle the argument between its bells. Dodge on the fourth beat.',
+    look: 'A clocktower drummer west of World. Three taps settle the argument between its bells. Dodge on the fourth beat.',
     stats: { hp: 3100, atk: 104, def: 60, poise: 330, radius: 2, height: 6.2, speed: 4 },
     home: { x: -135, z: 300, r: 26 },
     habits: { day: 'marches in time', dusk: 'rings for supper', night: 'dreams of being a kitchen timer' },

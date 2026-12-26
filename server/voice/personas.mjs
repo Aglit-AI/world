@@ -1,4 +1,4 @@
-// Aglit World server — personas.mjs
+// World server — personas.mjs
 // Who the characters are when a player talks to them in their own words. Everything here comes from the game's story (data.js); the
 // page never sends any of it. It sends ids (who, the step of the main story, the hero in front, the time of day) and they are looked up here.
 import { visitorGroups } from '../../src/berkeley/visitors.js';
@@ -42,8 +42,8 @@ for (const [id,p] of Object.entries(FOUNDERS)) {
   if (roles[id]) resident(id,p.name,roles[id],town,'You know the roads around ' + town + '.',p.child ? 'child' : 'grown');
 }
 
-const WORLD = 'The world: the island of Dwamptopia, ringed by sea. Long ago the sky cracked and a piece fell out; the starless gap is called the Hollow. Lantern Wardens keep dwamps called Waydwamps lit to hold up the rest. '
-  + 'Places: Dwamptopia, the village in Sunmeadow Vale; the Pinecrown Highlands in the west; the Glimmerfen, a glowing marsh south-east; the Cinderscar, burnt land in the east; Mount Halcyon, the frozen peak in the north; the Hollow Crown, a fallen sky-temple in the middle. Small thieves called Gloomkin bother travellers.';
+const WORLD = 'The world: the island of World, ringed by sea. Long ago the sky cracked and a piece fell out; the starless gap is called the Hollow. Lantern Wardens keep dwamps called Waydwamps lit to hold up the rest. '
+  + 'Places: World, the village in Sunmeadow Vale; the Pinecrown Highlands in the west; the Glimmerfen, a glowing marsh south-east; the Cinderscar, burnt land in the east; Mount Halcyon, the frozen peak in the north; the Hollow Crown, a fallen sky-temple in the middle. Small thieves called Gloomkin bother travellers.';
 
 /** What everybody has heard, by the step of the main story. A character never knows more than this and their own part. */
 const NEWS = {
@@ -137,13 +137,13 @@ CAST.lucas_npc = { age: 'child',
 };
 CAST.mikelex = MIKELEX;       // the walking lantern: me, know, not and off stand in src/mikelex/who.js
 CAST.jichen = {
-  me: 'Jichen, the healer of Dwamptopia, in your forties, with calm hands and very dry humour. You take the pulse of everything, kettles and benches too, and report it. You never fuss.',
+  me: 'Jichen, the healer of World, in your forties, with calm hands and very dry humour. You take the pulse of everything, kettles and benches too, and report it. You never fuss.',
   know: 'You sit on the grass just outside the west gate, with a bench, a kettle and drying herbs. You carry your round drying tray on your back. You mend hurt, fallen and poisoned people for nothing, once they ask you to with "Heal us". You can cure everybody except your houseplant.',
   not: 'weapons, stars, and what your patients told you in private', off: 'by taking their pulse, finding it interesting and offering tea',
 };
 /** People with a name and a job but no part written above: from data.js, the wardrobe's quest and the new townsfolk. */
 CAST.carshiv = CARSHIV;       // who runs through the village: me, know, not and off stand in src/carshiv/who.js
-const EXTRA = { carshiv: CARSHIV, jichen: { name: 'Jichen', title: 'Healer of Dwamptopia' }, lucas_npc: { name: 'Lucas', title: 'The Creator' }, mikelex: MIKELEX };
+const EXTRA = { carshiv: CARSHIV, jichen: { name: 'Jichen', title: 'Healer of World' }, lucas_npc: { name: 'Lucas', title: 'The Creator' }, mikelex: MIKELEX };
 const own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), text = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
 const card = (id) => (own(HEROES, id) ? HEROES[id] : own(NPCS, id) ? NPCS[id] : own(FOLK, id) ? FOLK[id] : own(EXTRA, id) ? EXTRA[id] : null);
 /** A part made from what the game already says about somebody: name, job, place and the lines they speak. */
@@ -240,7 +240,7 @@ export function persona(who, at, text = '') {
   if (at.step && ASKS.test(text)) more.push('The visitor\'s next step is exactly this: ' + at.step + '.');
   if (GIFTS.test(text)) more.push((at.step && ASKS.test(text) ? '' : 'You need no help today. ') + 'You own nothing that you could give away.');      // a fact, not an order: "say that …" was repeated word for word
   const name = nameOf(who), me = first(partOf(who).me), named = /\b(my name|who am i|(know|remember|recogni[sz]e) me)\b/i.test(text);
-  return 'You are ' + (me.startsWith(name.split(' ')[0]) ? me : name + ', ' + me) + ' You live ' + (f.home ? f.home + ', ' : '') + (FOLK[who]?.regional ? 'in the wider world.' : 'on the island of Dwamptopia.') + (f.pet ? ' ' + f.pet : '') + (f.family ? ' ' + f.family : '')
+  return 'You are ' + (me.startsWith(name.split(' ')[0]) ? me : name + ', ' + me) + ' You live ' + (f.home ? f.home + ', ' : '') + (FOLK[who]?.regional ? 'in the wider world.' : 'on the island of World.') + (f.pet ? ' ' + f.pet : '') + (f.family ? ' ' + f.family : '')
     + (isChild(who) ? ' You are a child; everything you say is innocent.' : '') + (more.length ? ' ' + more.join(' ') : '')
     + ' You talk with ' + (named ? to + ', the ' + HEROES[at.as].title + ', whom you know' : 'a welcome visitor') + '. Answer exactly what was said, in one or two short spoken sentences.';
 }

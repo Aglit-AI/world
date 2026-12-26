@@ -89,11 +89,18 @@ function stride(shader){
   `);
 }
 const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+function petGeometry(kind,fur) {
+  return kind === 'bird' ? wildlifeModel({kind,paint:[fur,fur,'#f8f7ed',fur,'#ebb04a','#fffdfa',null]}) : companion(kind,fur);
+}
+export function campusPetGeometry(id) {
+  const pet = walks.find(([name]) => 'campus_' + name.toLowerCase().replaceAll(' ','_') === id);
+  return pet && petGeometry(pet[1],pet[2]);
+}
 export function campusPets(city,ground){
   const pose=new T.Object3D();
   const pets=walks.map(([name,kind,fur,size,x,z,yaw,reach],i)=>{
     const bird=kind==='bird';
-    const make=bird?()=>wildlifeModel({kind,paint:[fur,fur,'#f8f7ed',fur,'#ebb04a','#fffdfa',null]}):()=>companion(kind,fur);
+    const make=()=>petGeometry(kind,fur);
     return {name,bird,size,x,z,yaw,dx:Math.sin(yaw),dz:Math.cos(yaw),reach,offset:i*4.71,
       model:batch(city,name,make,1,bird?wildlifeMotion:stride)};
   });

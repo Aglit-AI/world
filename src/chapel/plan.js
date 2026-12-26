@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: chapel/plan.js
+// World: chapel/plan.js
 // The Church of the Kept Light outside the north gate of Dwampville: where it stands, how large it is, what blocks the way, and when its
 // bell rings. Pure numbers (no three.js, no DOM): world.js, climb/referee.js on the server and folk/village.js all read this one file.
 // Its custom is our own: a lamp is lit for everybody who is on the road, and nobody lets the great lamp go out (CHAPEL.md).

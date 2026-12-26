@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — creator/bar.js
+// World — creator/bar.js
 // The small column at the right, under the purse, while the hero stands in the own world: Tend, Bring, The Creator, Back to the island.
 // =============================================================================
 import { G, on } from '../core.js';

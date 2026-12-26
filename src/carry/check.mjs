@@ -1,4 +1,4 @@
-// Aglitica — carry/check.mjs. Pretend players lift, throw, catch, hand over and share; no socket and no browser. Also the choice of ways.
+// World — carry/check.mjs. Pretend players lift, throw, catch, hand over and share; no socket and no browser. Also the choice of ways.
 // Run: node src/carry/check.mjs
 import { addCarry, carryTick, carryWelcome } from './relay.js';
 import { heightAt } from '../core.js';

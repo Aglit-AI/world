@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: earth/sound.js — what the landmarks sound like, made in code. The Humming Comb holds a slow chord whose notes swell in
+// World: earth/sound.js — what the landmarks sound like, made in code. The Humming Comb holds a slow chord whose notes swell in
 // turn, as the wind finds one pipe after another; the Rain Bowl is falling water. Nothing plays, or exists, while they are far away.
 // =============================================================================
 import { G } from '../core.js';

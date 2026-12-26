@@ -39,7 +39,7 @@ def fetch(key, deadline):
         raise TimeoutError()
     connection = HTTPSConnection(HOST, timeout=min(3, remaining))
     try:
-        connection.request("GET", path, headers={"User-Agent": "Aglitica-Dev/1.0"})
+        connection.request("GET", path, headers={"User-Agent": "World-Dev/1.0"})
         with connection.getresponse() as res:
             if res.status != 200 or int(res.getheader("Content-Length", 0)) > limit:
                 raise ValueError("Unavailable snapshot")

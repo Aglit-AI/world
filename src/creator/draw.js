@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — creator/draw.js
+// World — creator/draw.js
 // Draws the player's own designs: one instanced set per design (all copies in one draw), listed behaviours, small pictures and ghosts.
 // Joins the homestead as a module (home.attach): rebuild, update, colliders. Reads objects.js data only; no text from a design reaches the page here.
 // =============================================================================

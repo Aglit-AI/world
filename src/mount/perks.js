@@ -8,11 +8,10 @@ const song = { label: 'Bard · Music & speed +15%', stats: swift.stats };
 const defaults = [swift, wind, might, ward];
 const perks = new Map([
   ['winged_buffalo', wind], ['bike', swift],
-  ['npc_dave', song], ['npc_cindy', swift], ['npc_ash', swift], ['ellie', swift],
-  ['somfong', wind], ['shijade', wind], ['niv', wind], ['sorrel', might],
-  ['enemy_zean', might], ['npc_brannoc', might], ['tock', swift], ['maren', ward],
-  ['brianton', ward], ['treelliot', ward], ['npc_magda_thole', ward],
 ]);
+export function registerCompanions(assign) {
+  for (const [id, value] of assign({ swift, wind, might, ward, song })) perks.set(id, value);
+}
 export function perk(id) {
   if (!id || typeof id !== 'string') return;
   if (perks.has(id)) return perks.get(id);

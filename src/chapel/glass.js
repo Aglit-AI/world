@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: chapel/glass.js
+// World: chapel/glass.js
 // The coloured windows of the Church of the Kept Light, and the colours they throw on its floor. Four tall windows and one round one, all our
 // own pictures: a road, a ferry, a mountain and a mill, each with a lamp somebody left burning. No picture files: they are worked out here.
 // The light on the floor needs no lamp: for every point of the floor the shader looks back along the sun and asks which pane it meets.

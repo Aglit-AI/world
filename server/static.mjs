@@ -1,4 +1,4 @@
-// Aglit World server — static.mjs
+// World server — static.mjs
 // Serves the game and nothing else: index.html, src/ and assets/, known file types only. Anything that is not on that
 // list (dotfiles, server/, tools/, notes, links that lead out of the folder) is answered with 404.
 import { createReadStream, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
@@ -95,6 +95,9 @@ export function staticHandler(root, { maxSending = 48, perVisitor = 12, waitMs =
   const keep = (rel) => {
     for (const e of readdirSync(path.join(root, rel), { withFileTypes: true })) {
       const name = rel ? rel + '/' + e.name : e.name;
+      // Optional paged content uses the normal bounded disk path. Never
+      // enumerate a worldwide collection to prepare a single player's start.
+      if (name === 'assets/art-index' || (!['src/berkeley/publicArt.js','src/berkeley/outdoorArt.js'].includes(name) && /^src\/berkeley\/[a-z][a-z0-9]*(Art|Models)\.js$/.test(name))) continue;
       if (e.isDirectory()) { if (rel || OPEN.has(e.name)) keep(name); continue; }
       if (!e.isFile() || !route('/' + name)) continue;      // a link is not a file here, so none is followed
       const file = path.join(root, name), st = statSync(file);

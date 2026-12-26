@@ -1,4 +1,4 @@
-// Aglit World server — csp.mjs
+// World server — csp.mjs
 // The content policy for the game page. Scripts only from this address; each inline <script> in index.html (the import map and
 // the boot watchdog) is allowed by its own sha256, worked out from the file when the server starts, so editing one never
 // silently switches the policy off: the changed script is simply blocked and the watchdog's absence shows at once.
@@ -29,13 +29,13 @@ export function policy(root, frame = [], campus = false, publicWorld = false) {
     "form-action 'self'",
     // the interface sets element styles from script (and three.js / the watchdog write style attributes)
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://tile.openstreetmap.org",
+    "img-src 'self' data: blob: https://tile.openstreetmap.org https://api.gbif.org/v2/map/occurrence/density/",
     "font-src 'self'",
     "media-src 'self' data: blob:",
     "worker-src 'self' blob:",
     // blob: the model loader fetches the textures packed inside a figure from memory; without it every hero is drawn bare
     // Safari may match HTTPS 'self' without matching the corresponding WebSocket.
-    "connect-src 'self' blob:" + (publicWorld ? ' wss://world.aglit.ai/ws' : '') + " https://overpass-api.de/api/interpreter https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com https://en.wikipedia.org/w/api.php https://api.inaturalist.org/v1/observations/species_counts https://photon.komoot.io/api/ https://photon.komoot.io/reverse https://api.weather.gov/points/ https://api.weather.gov/gridpoints/ https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/export https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/ https://data.geopf.fr/wms-r/wms https://s3.amazonaws.com/elevation-tiles-prod/terrarium/ https://tiles.openfreemap.org/planet https://tiles.openfreemap.org/planet/ https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/ https://assets.cms.plateau.reearth.io/assets/",
+    "connect-src 'self' blob:" + (publicWorld ? ' wss://world.aglit.ai/ws' : '') + " https://overpass-api.de/api/interpreter https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com https://en.wikipedia.org/w/api.php https://api.inaturalist.org/v1/observations/species_counts https://photon.komoot.io/api/ https://photon.komoot.io/reverse https://api.weather.gov/points/ https://api.weather.gov/gridpoints/ https://api.weather.gov/stations/ https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/export https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/ https://data.geopf.fr/wms-r/wms https://s3.amazonaws.com/elevation-tiles-prod/terrarium/ https://tiles.openfreemap.org/planet https://tiles.openfreemap.org/planet/ https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/ https://assets.cms.plateau.reearth.io/assets/",
     "frame-ancestors 'self'" + frame.map((f) => ' ' + f).join(''),
   ].join('; ');
 }
@@ -46,4 +46,4 @@ export const avatarPolicy = "default-src 'none'; connect-src https: http://local
 export const avatarWorker = path => /^(?:\/r\/[0-9a-f]{24})?\/src\/wardrobe\/avatar-download\.js$/.test(path);
 
 // Only the isolated, opt-in analytics page may load the tag.
-export const metricsPolicy = "default-src 'none'; script-src 'self' https://www.googletagmanager.com; connect-src https://*.google-analytics.com https://*.analytics.google.com https://www.google-analytics.com; img-src https://*.google-analytics.com; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";
+export const metricsPolicy = "default-src 'none'; script-src 'self' https://www.googletagmanager.com; connect-src https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src https://*.google-analytics.com https://www.googletagmanager.com; frame-ancestors 'self'; base-uri 'none'; form-action 'none'";

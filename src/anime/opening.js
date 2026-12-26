@@ -5,15 +5,14 @@
 // Once in the game the player's slime comes over, one quiet line mentions the Creator, and the village takes over.
 // Only shown when there is no saved journey, after signing in. Skippable at any point; Settings can show it again.
 // Works with mouse, keyboard, touch and gamepad. Heroes are the same models titlecast.js already loads.
-import { G, on, emit, heightAt, heroStats, grant, weaponAtk } from '../core.js';
+import { G, on, emit, heightAt } from '../core.js';
 import { speak } from '../barks.js';
-import { HEROES, WORLD, VILLAGE, WEAPONS } from '../data.js';
+import { HEROES, WORLD, VILLAGE } from '../data.js';
 import * as pet from '../pet/index.js';
 import { chosen as titleChoice } from './titlepick.js';
 import { hintsWait } from '../hints.js';
-import { cleanName } from '../wardrobe/name.js';
 import '../wardrobe/meet.js';                                          // the first quest, "Meet the Creator", before mq1
-import '../wardrobe/panel.js';                                         // Lucas's wardrobe: G.sys.wardrobe
+
 
 // left to right as the camera sees the title line-up
 const ORDER = ['tock', 'sorrel', 'maren', 'niv'];
@@ -24,7 +23,7 @@ const LINES = {
   tock: ['Excellent choice. Statistically.', 'My orbs find their own way to the target. Mostly.', 'Pocket Storm: a small cloud follows me and zaps things for twelve seconds.'],
 };
 const FLY = 9.5;                         // seconds of flight before the choice
-const INTRO = [[0.6, 4.4, 'Dwamptopia keeps a dwamp lit for anyone still on the road.'], [5.0, 9.0, 'This evening, four of them were waiting past the last fence.']];
+const INTRO = [[0.6, 4.4, 'World keeps a dwamp lit for anyone still on the road.'], [5.0, 9.0, 'This evening, four of them were waiting past the last fence.']];
 const LINE_T = 2.3, STEP_T = 1.3;
 
 const S = { phase: '', t: 0, sel: 1, replay: false, pending: null, pendingName: '', name: '', after: -1, cast: null, h: null, from: null, lineI: -1, pad: {} };
@@ -133,46 +132,31 @@ function afterFade() {
   setTimeout(() => { if (fade) fade.style.opacity = '0'; }, 120);
 }
 
-// A journey owns one playable character. Story companions keep their gear and quest flags.
-on('game:start', (e) => {
-  if (e?.returning) return; // The current adventure may have a different hero and pet than the title picker.
-  const p = titleChoice(), previous = G.player.heroId, id = S.pending || p.id;
-  const entering = G.party.heroes[id], was = G.party.heroes[previous];
-  const fraction = was.hp / Math.max(1, heroStats(previous).maxHp);
-  const given = S.pendingName || p.name;
-  S.pending = null; S.pendingName = '';
-  const hero = G.party.heroes[id];
-  G.party.members = [id]; G.party.active = 0; G.player.heroId = id;
-  hero.unlocked = true;
-  if (previous !== id || G.world.shape?.s !== p.shape?.s) {
-    G.cam.yaw = G.player.yaw;
-    G.cam.pitch = 0.2;
+// place in the line-up: x to the right, z towards the camera, yaw offset from facing it
+const CAST = [
+  { id: 'tock', x: -0.99, z: -0.1, yaw: 0.1, start: 0.6 },
+  { id: 'maren', x: 0.89, z: -0.15, yaw: -0.12, start: 1.7 },
+  { id: 'niv', x: 1.83, z: 0.0, yaw: -0.36, start: 2.6 },
+  { id: 'sorrel', x: -0.05, z: 0.04, yaw: 0.04, start: 0 },
+];
+function placeOpening(cast) {
+  const c = WORLD.titleCam, P = G.sys.player;
+  for (const entry of CAST) {
+    const m = cast.find(item => item.id === entry.id);
+    if (!m) continue;
+    Object.assign(m,entry);
+    const h = P.loadHero(m.id), x = c.x + m.x, z = c.z + m.z;
+    h.root.position.set(x, heightAt(x, z), z); h.root.rotation.set(0, m.yaw, 0);
+    h.root.visible = !!h.skin; m.h = h; m.offset = m.start; P.stowWeapon(h, true);
+    h.setAnim('idle', { restart: true }); h.setFace('neutral');
   }
-  G.world.shape = p.shape;
-  G.world.companion = p.companion;
-  // Supply weapon types without a starting hero once per journey.
-  if (G.world.starterArms !== 2) {
-    for (const starter of ['hearth_hammer', 'reedpoint', 'lane_broom']) {
-      if (!G.inv.weapons.some(w => WEAPONS[w.id]?.type === WEAPONS[starter].type)) grant('weapon:' + starter, 1, 'start', { silent: true });
-    }
-    G.world.starterArms = 2;
-  }
-  if (p.weapon) {
-    const options = G.inv.weapons.filter(w => WEAPONS[w.id]?.type === p.weapon);
-    const pick = options.find(w => w.uid === hero.weapon) || options.sort((a, b) => weaponAtk(b) - weaponAtk(a))[0];
-    if (pick) G.sys.quests.equipWeapon(id, pick.uid);
-  }
-  const n = cleanName(given || '');                                  // saved with the party; nameless heroes use their own name
-  if (n) hero.name = n; else delete hero.name;
-  G.sys.names?.shareName();
-  if (!e?.isNew) {
-    if (previous !== id) entering.hp = Math.max(1, Math.round(heroStats(id).maxHp * Math.min(1, fraction)));
-    return;
-  }
-  try { hero.hp = heroStats(id).maxHp; } catch (err) { /* keeps the stored value */ }
-  if (!(hero.hp > 0)) hero.hp = HEROES[id].base.hp;
-  if (G.quests && G.quests.flags) G.quests.flags.openedAs = id;
-});
+}
+
+function takeChoice() {
+  const choice = {id:S.pending, name:S.pendingName};
+  S.pending=null; S.pendingName='';
+  return choice;
+}
 on('mode:changed', (e) => { if (e && (e.mode === 'title' || e.mode === 'boot') && S.phase === 'meet') { S.phase = ''; meetT = 0; show(false); ov.classList.remove('inplay'); holdTutorial(false); } });
 /** Own world's tutorial hook: hold its first card while the opening still has the screen. */
 function holdTutorial(on) { try { const t = G.sys.tutorial; if (t && t.wait) t.wait(on); } catch (err) { /* no tutorial: nothing to hold */ } }
@@ -269,7 +253,7 @@ export function meet(dt) {
   if (hintsWait()) { meetT = meetT > 5.8 && meetT < 9.4 ? Math.min(meetT, 6.4) : meetT > 1 && meetT < 5.2 ? Math.min(meetT, 2.2) : meetT; return; }      // hints.js: a line that was covered gets time to be read again
   const t0 = meetT; meetT += dt;
   const at = (s) => t0 < s && meetT >= s;
-  if (at(1.0)) { let ok = false; try { ok = pet.call(); } catch (err) { /* no slime: carry on */ } say(ok !== false ? 'A small slime followed you from the meadow. It seems to have decided you are friends.' : 'Dwamptopia is just up the lane.'); }
+  if (at(1.0)) { let ok = false; try { ok = pet.call(); } catch (err) { /* no slime: carry on */ } say(ok !== false ? 'A small slime followed you from the meadow. It seems to have decided you are friends.' : 'World is just up the lane.'); }
   if (at(5.2)) say('');
   if (at(5.8)) say(G.sys.homemade ? 'The Creator can change how you look.' : 'Soon, the Creator will be able to change how you look.');
   if (at(9.4)) say('');
@@ -277,4 +261,4 @@ export function meet(dt) {
 }
 /** True while the slime and the Creator line are still playing in the game (the tutorial can wait for 'opening:done'). */
 export const meeting = () => S.phase === 'meet';
-G.sys.opening = { begin, replay, active, update, meeting };
+G.sys.opening = { begin, replay, active, update, meet, meeting, takeChoice, placeOpening };

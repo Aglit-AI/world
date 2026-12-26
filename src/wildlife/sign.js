@@ -1,4 +1,4 @@
-// Aglitica: wildlife/sign.js
+// World: wildlife/sign.js
 // The name over an animal that has one of its own (kind.named: from how many metres it can be read). It looks like the villagers' (ui.css .ntag-name).
 import { G } from '../core.js';
 

@@ -1,9 +1,9 @@
 // =============================================================================
 // Lumenreach — anime/villagers.js
-// Anime bodies for the townsfolk of data.js NPCS, cut and painted with the same tailor as the heroes (garments.js) from the same CC0
-// bases, then merged into one mesh with one atlas (bake), so a villager costs about a third of a hero.
+// FOLK and model data feed both the moving stand and the native wardrobe.
+// Authored palette, proportions, hair and clothing travel together.
 //
-//   buildVillager(npcId, model) -> Humanoid (same object API as player.buildHumanoid), or null when there is no wardrobe for that id
+//   buildVillager(npcId, model) -> Humanoid (same object API as player.buildHumanoid), or null before the builder is ready
 //
 // A villager wears the plain figure until the dressed body is ready: an empty village on a slow computer is worse than a simple one.
 // Everything is measured from the skeleton (marks), so a design fits any of the bases.
@@ -385,7 +385,7 @@ let build = null;
 export function useBuilder(fn) { build = fn; }
 // Important people (the first-quest Creator) have a costume of their own, like the heroes, instead of a FOLK entry. Their module
 // registers a maker here: maker(model, buildHumanoid) -> Humanoid. tools/validate.mjs reads these calls, so keep the id a literal.
-const OWN = {}, _told = new Set();
+const OWN = {};
 export function registerVillager(id, maker) { OWN[id] = maker; }
 /** True when this NPC id has an anime body (a FOLK entry or its own costume). */
 export function hasAnimeBody(id) { return !!(FOLK[id] || OWN[id]); }
@@ -407,18 +407,22 @@ function callIn() {
       const d = h.distance();
       h.detailed = false;
       if (d >= (h.skin ? leave : enter)) { h.inSightSince = 0; continue; }
+      if (real && h.skin && d > 7 && (!h.root.visible || !inView(h))) {
+        h.lastSeen ??= now;
+        if (now-h.lastSeen>1800) continue;
+      } else h.lastSeen = null;
       if (real && !h.skin) {
         // A runner briefly crossing the camera shouldn't evict a resident
         // and trigger two atlas bakes. Keep the moving stand-in meanwhile.
         if (!h.root.visible || !inView(h)) { h.inSightSince = 0; continue; }
         h.inSightSince ||= now;
-        if (d > 6 && now - h.inSightSince < (busy ? 2000 : 800)) continue;
+        if (d > 8 && now - h.inSightSince < (busy ? 950 : 400)) continue;
       } else h.inSightSince = 0;
-      ranked.push({ h, score: d - (h.skin ? (real ? 8 : 5) : 0) });
+      ranked.push({ h, score: d - (h.skin ? (real ? 3 : 5) : 0) });
     }
     ranked.sort((a, b) => a.score - b.score);
     const limit = compactGraphics ? 5 : 9;
-    let available = limit, promotions = busy ? 1 : limit;
+    let available = limit, promotions = busy ? 2 : limit;
     for (const { h } of ranked) {
       if (!h.skin && promotions <= 0) continue;
       if (!h.skin) promotions--;
@@ -436,9 +440,18 @@ if (typeof document !== 'undefined') { setInterval(callIn, 400); setInterval(() 
 export function buildVillager(id, model, builder = build) {
   if (specialBody(id)) return roadFigure(id);
   if (OWN[id] && builder) return OWN[id](model, builder);
-  const F = FOLK[id];
-  if (!F) { if (!_told.has(id)) { _told.add(id); console.error('[villagers] "' + id + '" has no anime body: add FOLK.' + id + ' in src/anime/villagers.js or registerVillager(\'' + id + '\', …). Showing the plain figure.'); } return null; }
   if (!builder) return null;
+  // New residents without a bespoke costume still use the regular face,
+  // wardrobe and distance budget. Keep their authored palette and proportions.
+  if (!FOLK[id]) {
+    const long = ['ponytail', 'long', 'braid', 'bun'].includes(model?.hair?.style);
+    registerFolk(id, {
+      base: long ? 'F' : 'M', head: 1.06, hair: long ? 'lowbun' : 'short',
+      lower: 'coat', len: 0.43, sleeve: 'cuffed', front: 'buttons', collar: 1,
+    });
+  }
+  const F = FOLK[id];
+  if (!(model?.height > 0)) model = { ...model, height: BASE[F.base].tall };
   return figure(id, model, F.shape ? { ...BASE[F.base], shape: F.shape } : BASE[F.base], { builder });
 }
 /**
@@ -446,7 +459,46 @@ export function buildVillager(id, model, builder = build) {
  * Until it is ready a stand-in is shown (line/stand.js). opts.must: somebody the story needs; their body is made before the others.
  */
 export function figure(id, model, B, { must = false, builder = build } = {}) {
-  const h = builder(Object.assign({}, model, { height: B.tall, extras: (model.extras || []).filter((x) => x === 'lantern') }), { npc: true }), k = model.height / B.tall;
+  // Translate existing authored villagers once for both detail levels.
+  const spec=FOLK[id]||{};
+  const pattern={...model.pattern};
+  if(spec.lower==='skirt')pattern.lower='pleats';
+  if(spec.glasses)pattern.face='rounds';
+  if(spec.collar)pattern.collar='high';
+  if(spec.old)pattern.detail='weathered';
+  if(spec.beard)pattern.beard=spec.beard;
+  if(spec.hood)pattern.cape='hood';
+  else if(spec.cape)pattern.cape=spec.cape>.4?'long':'short';
+  if(spec.lower==='robe')pattern.coat='robe';
+  if(spec.sleeve==='puff'||spec.sleeve==='wide')pattern.sleeve=spec.sleeve==='wide'?'bell':'puff';
+  const cut=({lowbun:'knot',bun:'knot',highpony:'tail',pony:'tail',short:'sweep',long:'long',bob:'bob'})[spec.hair];
+  if(cut&&!pattern.cut&&model.hair?.style!=='braid')pattern.cut=cut;
+  if(spec.eye)pattern.eyeSize=Math.round(100*spec.eye);
+  if(model.campus){
+    // Stable at either distance. Keep named characters' colours, props and
+    // job uniforms while varying the cut, jaw, brows and fringe together.
+    let variant=0;
+    for(const ch of id)variant=(variant*31+ch.charCodeAt(0))>>>0;
+    const female=spec.base==='F'||spec.base==='G';
+    const cuts=female?['bob','low','lob','braid','tail','twins','long','fringe','hime','pony','tails']:['sweep','curls','knot','bob','part','bramble','spikes','swept','wispy'];
+    if(!pattern.cut && ['base','short',undefined].includes(spec.hair)){
+      pattern.cut=model.hair?.style==='curly'?'curls':cuts[variant%cuts.length];
+    }
+    pattern.fringe??=pattern.cut==='curls'?'curl':['wisps','curtain','side','wisps'][(variant>>>5)%4];
+    pattern.jaw??=(female?['heart','soft','oval','round']:['angular','oval','soft','diamond'])[(variant>>>9)%4];
+    pattern.eyeTilt??=96+(variant>>>12)%10;
+    pattern.eyeSize??=98+(variant>>>16)%6;
+    if(!pattern.coat && spec.front==='open'){
+      pattern.coat=(pattern.lower==='pleats'?['club','blazer','varsity','sailor','grove','cove','fieldday']:['field','blazer','varsity','grove','studio','dawn','coast','cove'])[(variant>>>20)%4];
+    }
+    if(pattern.lower==='pleats') {
+      pattern.boot??='tall';pattern.legwear??='socks';
+    }
+  }
+  if(spec.front==='officer')pattern.hat='beret';
+  if(!pattern.coat)pattern.coat=spec.front==='officer'?'field':spec.front==='open'?'varsity':model.outfit?.style;
+  const h = builder(Object.assign({}, model, { pattern, frame:spec.base==='F'||spec.base==='G'?'female':'male', height: B.tall, extras: (model.extras || []).filter((x) => x === 'lantern') }), { npc: true }), k = model.height / B.tall;
+  h.model.extras=model.extras||[];
   h.root.scale.setScalar(k); h.rig.visible = false;
   const step = h.update; let fitted = null, acc = 0, seen = true; h.who = id; h.must = must;
   const set = { file: B.file, head: B.head || 1, shape: B.shape, walk: 'walk', idleAlt: FOLK[id]?.idleAlt || null };

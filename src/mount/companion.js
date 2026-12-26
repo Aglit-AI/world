@@ -2,21 +2,39 @@
 // controller so neither a local character nor a remote rider gets reparented.
 import * as THREE from 'three';
 import { HEROES } from '../data.js';
-import { KIND } from '../shapes/kinds.js';
-import { makeAvatar } from '../shapes/avatar.js';
+import { G } from '../core.js';
+import { titles } from '../title-data.js';
+import { cleanLook } from './look.js';
 import { makeFigure, dropFigure } from '../net/figure.js';
 import { buildCatHorse } from './model.js';
 import { BASE, makeBike } from '../riders/bike.js';
 import { seatFor, sitOn } from '../riders/pose.js';
 import { buildBuffalo } from './buffalo.js';
 
+// The server separately validates the full wire format in relay.js.
+// Only create a model when this destination has registered its definition.
+export function companion(id) {
+  if (G.sys.real || !G.sys.shapes || typeof id !== 'string') return;
+  const { KIND } = G.sys.shapes;
+  if (Object.hasOwn(KIND, id)) return KIND[id];
+  if (Object.hasOwn(HEROES, id)) return HEROES[id];
+}
+export function mountLook(raw, form = raw?.form) {
+  const look = cleanLook(raw);
+  if (titles.has(raw?.rank)) look.rank = raw.rank;
+  if (form === 'bike' || form === 'winged_buffalo' || companion(form)) look.form = form;
+  return look;
+}
+
 export function buildMount(look) {
   const id = look.form;
   if (id === 'bike') return bicycle(look);
   if (!id) return buildCatHorse(look);
   if (id === 'winged_buffalo') return buildBuffalo(look);
-  const root = new THREE.Group(), kind = KIND[id], def = kind || HEROES[id];
-  const avatar = kind && makeAvatar({ s: id }, root);
+  const def = companion(id);
+  if (!def) return buildCatHorse(cleanLook(look));
+  const root = new THREE.Group(), kind = G.sys.shapes.KIND[id];
+  const avatar = kind && G.sys.shapes.makeAvatar({ s: id }, root);
   const hero = !kind && makeFigure(id);
   if (hero) root.add(hero.root);
   else { avatar.st.floor = 0; avatar.st.step = () => {}; }

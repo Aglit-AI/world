@@ -1,4 +1,4 @@
-// Aglitica — play/check.mjs. Walks pretend friends through every Merry Mead game against the referee, with no server.
+// World — play/check.mjs. Walks pretend friends through every Merry Mead game against the referee, with no server.
 // Run: node src/play/check.mjs
 import { heightAt } from '../core.js';
 import { GAMES, barFrame, stoneAt } from './games.js';

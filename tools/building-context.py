@@ -17,7 +17,7 @@ for item in json.loads(source.read_text())['elements']:
     qid=info.get('wikidata','')
     if not re.fullmatch(r'Q[0-9]+',qid) or 'year' in info:continue
     try:
-        request=urllib.request.Request('https://www.wikidata.org/wiki/Special:EntityData/'+qid+'.json',headers={'User-Agent':'Aglitica map renderer/0.1 (https://github.com/Aglit-AI/world)'})
+        request=urllib.request.Request('https://www.wikidata.org/wiki/Special:EntityData/'+qid+'.json',headers={'User-Agent':'World map renderer/0.1 (https://github.com/Aglit-AI/world)'})
         with urllib.request.urlopen(request,timeout=5) as r:
             claims=json.load(r)['entities'][qid]['claims']
         for prop,key in [('P571','year'),('P1619','year'),('P149','architecture'),('P186','material')]:

@@ -1,3 +1,5 @@
+import { ledge } from '../pet/follow.js';
+import { t } from '../i18n.js';
 // Only the lead follower supplies a passive bonus. Each active pet has its own
 // lifetime on the wire, so reordering the journal cannot redirect an old hit.
 import { G, C, on, emit, grant, heightAt, waterDepthAt, activeHeroId } from '../core.js';
@@ -6,7 +8,6 @@ import { HERO_IDS } from '../data.js';
 import { FARM as pen, nearFarm } from './pasture.js';
 import { animalPerk } from '../mount/perks.js';
 import { buildMount } from '../mount/companion.js';
-import { KIND as FORMS } from '../shapes/kinds.js';
 import { KIND } from './kinds.js';
 import { nativeType, nativePets } from './nativePets.js';
 
@@ -30,17 +31,25 @@ let sequence = 0, revision = 0, frame = 0, lastHit = -Infinity, lastAction = -In
 const toast = (text, kind = 'info') => emit('toast', { text, kind });
 let nativeRigs;
 const native = k => G.sys.real?.wildlife?.species(k) || nativeType(k);
-const known = k => typeof k === 'string' && (Object.hasOwn(KIND,k) || (Object.hasOwn(FORMS,k) && !FORMS[k].npc && !FORMS[k].boss) || !!native(k));
-export const species = k => KIND[k] || FORMS[k] || native(k);
+function companionSpecies(k) {
+  const kinds = !G.sys.real && G.sys.shapes?.KIND;
+  const def = kinds && Object.hasOwn(kinds,k) && kinds[k];
+  if (def && !def.npc && !def.boss) return def;
+}
+const known = k => typeof k === 'string' && (Object.hasOwn(KIND,k) || !!native(k) || !!companionSpecies(k));
+export const species = k => KIND[k] || native(k) || companionSpecies(k);
 function token(q) {
   if (!lives.has(q)) lives.set(q, ++sequence);
   return lives.get(q);
 }
 export function clean(raw) {
-  const list = (Array.isArray(raw?.list) ? raw.list : []).filter(p => p && known(p.k)).slice(0,MOST)
+  // Preserve saved companions missing from this destination. Only known
+  // species can be summoned, animated or shared with other players.
+  const stored = k => known(k) || (G.sys.real && typeof k === 'string' && /^[a-z][a-z0-9_]{0,63}$/.test(k));
+  const list = (Array.isArray(raw?.list) ? raw.list : []).filter(p => p && stored(p.k)).slice(0,MOST)
     .map(p => ({ k:p.k, nextEgg:Number.isFinite(p.nextEgg) ? p.nextEgg : 0, b:p.b && !nativeType(p.k) ? 1 : 0,
       rest:!!p.rest, farm:!!p.rest && p.farm!==false, hp:p.hp === 1 || p.hp === 2 ? p.hp : 3,
-      n:cleanName(p.n,cleanName(species(p.k).name,'Pet')) }));
+      n:cleanName(p.n,cleanName(species(p.k)?.name || 'Pet','Pet')) }));
   const out = Number.isInteger(raw?.out) && list[raw.out] && !list[raw.out].rest ? raw.out : list.findIndex(q => !q.rest);
   limitFollowers({list,out});
   return { list, out };
@@ -53,16 +62,17 @@ export const full = () => mine().list.length >= MOST;
 export function add(kind, baby) {
   if (!known(kind) || full()) return -1;
   const p = mine();
-  const rest=partyFull();
+  const rest=partyFull() || G.world.stable?.shown || !G.sys.pet?.getLook().stay;
   p.list.push({ k:kind, nextEgg:Date.now()+90000, b:baby ? 1 : 0, n:cleanName(species(kind).name,'Pet'), rest, farm:false, hp:3 });
   const i=p.list.length-1;
   if (!rest) p.out=i;
-  else toast(p.list[i].n+' is in storage. All '+MAX_FOLLOWERS+' follower slots are full.');
+  else toast(t('pets.stored', '{name} is in storage. Summon it from Pets.', { name: p.list[i].n }));
   save(); return i;
 }
 export function call(i) {
-  const p = mine(), q = p.list[i]; if (!q) return false;
-  if (q.rest && partyFull()) { toast('Desummon a pet first. You can have '+MAX_FOLLOWERS+' followers.'); return false; }
+  const p = mine(), q = p.list[i]; if (!q || !known(q.k)) return false;
+  if (G.sys.pet?.companion()?.s.held) { toast(t('pets.slimeHeld', 'Set your slime down first.')); return false; }
+  emit('pet:select',{kind:'wild',index:i});
   q.rest = false; q.farm = false; p.out = i; save(); return true;
 }
 function chooseLead(p) { p.out = p.list.findIndex(q => !q.rest); }
@@ -72,7 +82,7 @@ export function home(i = mine().out) {
   if (p.out === i) chooseLead(p);
   save(); return true;
 }
-export function rename(i, name) { const q = mine().list[i]; if (!q) return ''; q.n = cleanName(name, species(q.k).name); save(); return q.n; }
+export function rename(i, name) { const q = mine().list[i]; if (!q) return ''; q.n = cleanName(name, species(q.k)?.name || 'Pet'); save(); return q.n; }
 export function release(i) {
   const p = mine(), q = p.list[i]; if (!q) return false;
   fresh(q); p.list.splice(i, 1);
@@ -86,6 +96,9 @@ export const mineNow = () => {
 };
 export function init(hooks) {
   H = hooks;
+  on('pet:select',({kind,index})=>{
+    list().forEach((q,i)=>{if(!q.rest && (kind!=='wild'||index!==i))home(i)});
+  });
   nativeRigs = nativePets(H.scene);
   on('player:teleport', () => { for (const a of walkers.values()) a.x = NaN; });
   on('action:start', () => { lastAction = performance.now(); });
@@ -97,9 +110,9 @@ export function hurt(id, left) {
   if (!q || left >= q.hp || !Number.isInteger(left)) return;
   if (left > 0) {
     q.hp = left; save();
-    toast(q.n+' · '+left+'/3 hearts left. Send home to protect this pet.', 'warn');
+    toast(t('pets.hurt', '{name} · {left}/3 hearts left. Send home to protect this pet.', { name: q.n, left }), 'warn');
   } else {
-    release(i); toast(q.n+' has fallen and left your collection.', 'warn');
+    release(i); toast(t('pets.lost', '{name} has fallen and left your collection.', { name: q.n }), 'warn');
   }
   emit('pet:fallen',{});
 }
@@ -130,7 +143,10 @@ export function enemyHit(inside, single=false) {
   }
   return hit;
 }
-export function start() { playing = true; G.world.pets = clean(G.world.pets); told = ''; tellT = 0; lastAction = -Infinity; }
+export function start() { playing = true; G.world.pets = clean(G.world.pets);
+  if(G.world.stable?.shown)list().forEach((q,i)=>{if(!q.rest)home(i)});
+  else if(partyFull())G.sys.pet?.setLook({stay:true});
+  told = ''; tellT = 0; lastAction = -Infinity; }
 export function stop() { playing = false; for (const k of [...walkers.keys()]) fresh(k); nativeRigs?.flushPets(); }
 function fresh(key) {
   const a = walkers.get(key);
@@ -144,16 +160,20 @@ function walk(a, p, yaw, dt, t, rank) {
   const row = Math.floor(rank/8), side = rank%2 ? -1 : 1;
   const angle = yaw + Math.PI + side*(.24+.42*Math.floor((rank%8)/2));
   const radius = 2.3 + row*1.15;
-  const tx = p.x + Math.sin(angle)*radius, tz = p.z + Math.cos(angle)*radius;
+  let tx = p.x + Math.sin(angle)*radius, tz = p.z + Math.cos(angle)*radius;
+  const roof=ledge(p.x,p.z,p)!==null;
+  if(roof&&ledge(tx,tz,p)===null){tx=p.x;tz=p.z;}
   if (!(Math.hypot(p.x - a.x, p.z - a.z) < 40)) { a.x = tx; a.z = tz; a.vx = a.vz = 0; a.yaw = yaw; a.still = 0; a.flightY = null; }
   const d = Math.hypot(p.x - a.x, p.z - a.z), ax = tx - a.x, az = tz - a.z, l = Math.hypot(ax, az) || 1;
   const flies = animalPerk(a.k.id).lift && Number.isFinite(p.y);
   const want = flies && d > 6 ? 28 : d > 16 ? 14 : d > 8 ? 9 : l > 1.3 ? 5 : a.moving && l > 0.7 ? 2 : 0; a.moving = want > 0;
   const go = Math.min(want, l * 2.5), k = 1 - Math.exp(-dt * 5); a.vx += (ax / l * go - a.vx) * k; a.vz += (az / l * go - a.vz) * k;
   let x = a.x + a.vx * dt, z = a.z + a.vz * dt;
-  if (a.dist < 30 && !(flies && a.y > heightAt(x,z)+2)) { S.hit = false; H.collide(x, z, 0.3 * a.k.size, S); x = S.x; z = S.z; }
+  if (!roof && a.dist < 30 && !(flies && a.y > heightAt(x,z)+2)) { S.hit = false; H.collide(x, z, 0.3 * a.k.size, S); x = S.x; z = S.z; }
+  if(roof&&ledge(x,z,p)===null){x=tx;z=tz;a.vx=a.vz=0;}
   const v = dt > 0 ? Math.hypot(x - a.x, z - a.z) / dt : 0; a.x = x; a.z = z;
   const deep = waterDepthAt(x, z); a.swim = deep > 0.3; a.y = a.swim ? C.SEA_LEVEL - 0.1 * a.k.size : heightAt(x, z);
+  if(roof){a.swim=false;a.y=ledge(x,z,p)??p.y;}
   if (flies) {
     const high = Math.max(a.y, p.y) + 0.9 + Math.sin(3*t + a.ph)*0.1;
     a.y = Math.max(a.y+0.35, (a.flightY ?? high) + (high-(a.flightY ?? high))*(1-Math.exp(-dt*9)));
@@ -240,13 +260,13 @@ function assist(dt) {
 export function update(dt,t) {
   if (!playing || !G.world) return;
   if ((insideT -= dt) <= 0) { insideT = .5; inside = !!G.sys.temples?.info?.().inside; }
-  const m = mine(), lead = m.list[m.out], P = G.player, off = inside || G.env?.indoors;
+  const m = mine(), selected = m.list[m.out], lead = selected && known(selected.k) ? selected : m.list.find(q => !q.rest && known(q.k)), P = G.player, off = inside || G.env?.indoors;
   const net = G.sys.net, live = !!(net?.live && net.heroes);
   frame++;
   if (!off) {
     let rank = 0;
     if (lead) one(lead,lead,P.pos,P.yaw,dt,t,rank++);
-    for (const q of m.list) if (q !== lead && !q.rest) one(q,q,P.pos,P.yaw,dt,t,rank++);
+    for (const q of m.list) if (q !== lead && !q.rest && known(q.k)) one(q,q,P.pos,P.yaw,dt,t,rank++);
     if (rank) assist(dt);
     // Keep every local follower and each nearby player's leader. Limit extra
     // remote rigs in crowded rooms, and avoid animating a whole pack at distance.
@@ -274,7 +294,7 @@ export function update(dt,t) {
   const now = net.room+':'+net.you+':'+revision;
   if (now === told || tellT > 0 || !net.wild) return;
   const card = q => ({k:q.k,b:q.b,life:token(q),hp:q.hp});
-  const msg = lead ? {...card(lead),pack:m.list.filter(q=>!q.rest && q!==lead).map(card)} : {};
+  const msg = lead ? {...card(lead),pack:m.list.filter(q=>!q.rest && q!==lead && known(q.k)).map(card)} : {};
   tellT = 2.1;
   if (net.wild('wpet',msg)) told = now;
 }

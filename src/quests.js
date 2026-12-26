@@ -1,3 +1,4 @@
+import { buildHumanoid } from './player.js';
 import { loadoutLock } from './loadout.js';
 import { nearbyBench, benchPrompt } from './benches.js';
 // =============================================================================
@@ -25,6 +26,8 @@ import {
   VILLAGE, TEMPLE, AREAS, WAYPOINTS, SHRINES, CHESTS, SHARDS, QUEST_OBJECTS, WAYPOINT_MAP, RARITY,
 } from './data.js';
 import { toonMat, addOutline, disposeTree } from './toon.js';
+import { offerPlant } from './fieldJournal.js';
+import { t as translate } from './i18n.js';
 
 // -----------------------------------------------------------------------------
 // Module state
@@ -91,6 +94,7 @@ const SERVICES = {
 };
 const QO_RADIUS = { crownGate: 3.6, brollyCrate: 0.6, reedPile: 0.8, lampmoth: 0.3 };
 const GATHER_PROMPT = { oreVein: 'Mine', fishRipple: 'Catch', nest: 'Collect' };
+const PLANT_MODELS = new Set(['berryBush', 'wheat', 'glowcap', 'lotus', 'emberroot', 'pepperBush', 'frostmint', 'pearTree', 'iris']);
 const PICKUP_COLORS = { glint: '#ffd84a', starseeds: '#c9b8ff' };
 const MAX_PICKUPS = 64, BURST_ORBS = 20;
 const NEAR_RADIUS = 14;
@@ -343,6 +347,7 @@ function buildGather() {
     m.yaw = (hashStr(n.id) % 628) / 100;
     const item = ITEMS[n.item];
     addInteractable(m, n.id, 'gather', 0.5, GATHER_PROMPT[n.model] || 'Gather', item ? item.name : n.item, n, false);
+    if (PLANT_MODELS.has(n.model)) offerPlant(m.it, () => useGather(m));
     if (n.model === 'oreVein') {
       m.vein = { id: n.id, x: m.x, y: m.y + 0.6, z: m.z, r: 0.65,
         onStrike: () => { if (G.mode === 'play' && m.shown) useGather(m, true); } };
@@ -410,33 +415,23 @@ function applyQuestObjects() {
 // -----------------------------------------------------------------------------
 // NPCs
 // -----------------------------------------------------------------------------
-let _fbBody = null, _fbHead = null;
-/** Stand-in figure used only if player.buildHumanoid is unavailable. */
-function fallbackHumanoid(model) {
-  const h = (model && model.height) || 1.6;
-  const grp = new THREE.Object3D();
-  if (!_fbBody) { _fbBody = new THREE.CylinderGeometry(0.2, 0.3, 1, 10); _fbBody.translate(0, 0.5, 0); _fbHead = new THREE.SphereGeometry(0.5, 14, 10); }
-  const body = new THREE.Mesh(_fbBody, toonMat((model && model.outfit && model.outfit.top) || '#8a7fc0'));
-  body.scale.set(1, h * 0.72, 1);
-  const head = new THREE.Mesh(_fbHead, toonMat((model && model.skin) || '#ffe0c4'));
-  const hs = h * 0.3 * ((model && model.headScale) || 1);
-  head.scale.set(hs, hs, hs);
-  head.position.y = h * 0.72 + hs * 0.4;
-  for (const mesh of [body, head]) { mesh.castShadow = true; mesh.userData.sharedGeometry = true; addOutline(mesh, 0.03); grp.add(mesh); }
-  return {
-    root: grp, height: h, setAnim: NOOP, update: NOOP, setFace: NOOP, setWeaponVisible: NOOP,
-    headPos(out) { out.x = grp.position.x; out.y = grp.position.y + h * 0.9; out.z = grp.position.z; return out; },
-  };
-}
 function buildHumanoidFor(npc) {
   const def = npc.def, model = def.hero ? HEROES[def.hero].model : def.model;
   let h = null;
   const p = G.sys.player;
-  if (p && typeof p.buildHumanoid === 'function') {
-    try { h = (!def.hero && typeof p.buildVillager === 'function' && p.buildVillager(npc.id, model)) || p.buildHumanoid(model, { npc: true }); } catch (err) { logErr('buildHumanoid ' + npc.id, err); h = null; }
-    if (h && def.hero && typeof p.dressHero === 'function') p.dressHero(def.hero, h);     // heroes met before they join wear their anime body too
+  // A failed costume should still leave a complete, animated person.
+  if (!def.hero && p?.buildVillager) {
+    try { h = p.buildVillager(npc.id, model); }
+    catch (err) { logErr('buildVillager ' + npc.id, err); }
   }
-  if (!h || !h.root || !h.root.position) h = fallbackHumanoid(model);
+  if (!h?.root?.position) {
+    try { h = buildHumanoid(model, { npc: true }); }
+    catch (err) {
+      logErr('buildHumanoid ' + npc.id, err);
+      h = buildHumanoid(HEROES.sorrel.model, { npc: true });
+    }
+  }
+  if (def.hero && p?.dressHero) p.dressHero(def.hero, h);
   h.root.position.set(npc.x, npc.y, npc.z);
   h.root.rotation.y = npc.yaw;
   // Three updates every bone of invisible NPCs unless we stop at their root.
@@ -553,6 +548,7 @@ let lateCd = 1;
 const studentView=new THREE.Frustum(),studentProjection=new THREE.Matrix4();
 const studentBounds=new THREE.Sphere(new THREE.Vector3(),3.5);
 function updateNpcs(dt) {
+  const bumps=G.sys.real?.bumps,bumped=bumps?.begin();
   const camera=G.sys.real&&G.three.camera;
   if(camera)studentView.setFromProjectionMatrix(studentProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   const p = G.player.pos, list = G.npcs;
@@ -566,7 +562,7 @@ function updateNpcs(dt) {
     if (npc.bark) { npc.bark.t -= dt; if (npc.bark.t <= 0) npc.bark = null; }
     if (!npc.visible) continue;
     const routine = npc.def.routine;
-    routine?.move(npc);
+    if(npc!==bumped)routine?.move(npc);
     // An overflight should not build, animate or trigger greetings from
     // people several storeys below the rider.
     const dy = camera && npc !== talking ? p.y - npc.y : 0;
@@ -627,7 +623,10 @@ function updateNpcs(dt) {
       npc.poseTime=0;
       npc.poseDue=period+npc.poseDue%period;
     }else {npc.poseTime=0;npc.poseDue=undefined;}
-    try { if (routine && !npc.down) routine.animate(h, poseDt); else if (typeof h.update === 'function') h.update(dt, 0); } catch (err) { logErr('humanoid.update', err); }
+    try {
+      // Keep animating the fall even after the player's recoil separates them.
+      if(campus && (npc===bumped||d2<36) && bumps?.animate(npc,h,dt))continue;
+      if (routine && !npc.down) routine.animate(h, poseDt); else if (typeof h.update === 'function') h.update(dt, 0); } catch (err) { logErr('humanoid.update', err); }
   }
 }
 
@@ -860,7 +859,7 @@ function runActions(list) {
         case 'setTime': {
           // waiting for an hour that has only just passed would skip a whole day (and restock every shop) for nothing
           const since = G.time.hours - a[1];
-          if (since >= 0 && since < 5) { toast('It is already that time of day.', 'info'); break; }
+          if (since >= 0 && since < 5) { toast(translate('story.sameTime', 'It is already that time of day.'), 'info'); break; }
           if (G.sys.world && typeof G.sys.world.setTime === 'function') G.sys.world.setTime(a[1]);
           break;
         }
@@ -997,7 +996,7 @@ export function startQuest(id) {
   const first = q.steps[0];
   qs.active[id] = { step: 0, prog: zeros(first ? first.objectives.length : 0), base: first ? makeBase(first) : null };
   emit('quest:started', { id });
-  toast('New quest: ' + q.name, 'quest');
+  toast(translate('story.started', 'New quest: {name}', {name:translate('quest.' + id + '.name', q.name)}), 'quest');
   // the newest main quest is tracked by default; a side quest only when nothing else is
   if (q.type === 'main' || !qs.tracked || !qs.active[qs.tracked]) { qs.tracked = id; emit('quest:tracked', { id }); }
   markersDirty = condDirty = true;
@@ -1107,7 +1106,7 @@ function rollCommissions(day) {
   if (!Array.isArray(cs.list)) cs.list = [];
   let late = 0;
   for (const c of cs.list) if (c.done && !c.claimed) { commissionReward(c); late++; }   // yesterday's finished work is still paid
-  if (late) toast('Captain Verrow sent on the pay for yesterday\'s rounds.', 'reward');
+  if (late) toast(translate('story.late', 'Captain Verrow sent on the pay for yesterday\'s rounds.'), 'reward');
   const rng = makeRng((day * 7919 + 104729) >>> 0);
   const pool = COMMISSIONS.pool.filter((c) => checkCond(c.requires) && roundPossible(c, 0));
   const list = [];
@@ -1132,7 +1131,7 @@ function evalCommissions() {
       c.prog = target;
       c.done = true;
       emit('commission:done', { id: c.id });
-      toast('Round complete: ' + def.name, 'quest');
+      toast(translate('story.roundDone', 'Round complete: {name}', {name:translate('commission.' + c.id + '.name', def.name)}), 'quest');
     }
   }
 }
@@ -1236,11 +1235,11 @@ function useWaypoint(m) {
     emit('save:request', EMPTY);
     return true;
   }
-  if (G.combat.inCombat) { toast('You cannot rest while foes are near.', 'warn'); return false; }
+  if (G.combat.inCombat) { toast(translate('story.danger', 'You cannot rest while foes are near.'), 'warn'); return false; }
   const combat = G.sys.combat;
   if (combat && typeof combat.reviveAll === 'function') { try { combat.reviveAll(1); } catch (err) { logErr('reviveAll', err); } }
   world.lastWaypoint = w.id;
-  toast('Rested at the ' + w.name + '. Party restored. You can change weapons and elements here.', 'info');
+  toast(translate('story.rested', 'Rested at the {name}. Party restored. You can change weapons and elements here.', {name:w.name}), 'info');
   emit('save:request', EMPTY);
   return true;
 }
@@ -1273,7 +1272,7 @@ function useChest(m) {
   if (G.world.chests[c.id]) return false;
   const st = chestStatus(c);
   if (st !== 'closed') {
-    toast(c.lock && c.lock.camp ? 'Sealed. Drive off the camp that guards it.' : 'Sealed.', 'warn');
+    toast(c.lock && c.lock.camp ? translate('story.guarded', 'Sealed. Drive off the camp that guards it.') : translate('story.sealed', 'Sealed.'), 'warn');
     return false;
   }
   const tier = CHEST_TIERS[c.tier] || CHEST_TIERS.wicker;
@@ -1363,7 +1362,7 @@ function updateRegrow() {
 function useQuestObject(m) {
   const q = m.data;
   if (G.world.questObjects[q.id]) return false;
-  if (!checkCond(q.requires)) { toast(q.lockedText || 'Nothing happens.', 'warn'); return false; }
+  if (!checkCond(q.requires)) { toast(q.lockedText || translate('story.nothing', 'Nothing happens.'), 'warn'); return false; }
   G.world.questObjects[q.id] = true;
   m.it.enabled = false;
   setState(m, 'used');
@@ -1441,13 +1440,13 @@ function strikePillar(s, i, part) {
     s.k = 0;
     s.lockT = 0.9;
     emit('shrine:failed', { id: s.id });
-    toast('A sour note. The pillars fall silent: listen again.', 'warn');
+    toast(translate('story.sour', 'A sour note. The pillars fall silent: listen again.'), 'warn');
   }
 }
 function strikeTotem(s, part, info, now) {
   if (part.lit) return;
   if (!info || info.element !== part.element) {
-    if (now > s.hintT || now < s.hintT - 10) { s.hintT = now + 6; toast('This totem answers only to ' + elementName(part.element) + '.', 'info'); }
+    if (now > s.hintT || now < s.hintT - 10) { s.hintT = now + 6; toast(translate('story.totem', 'This totem answers only to {element}.', {element:elementName(part.element)}), 'info'); }
     return;
   }
   part.lit = true;
@@ -1477,7 +1476,7 @@ function useShrine(s) {
   if (s.type === 'element') { toast(s.def.hint, 'info'); return true; }
   // timetrial / trial
   if (s.phase === 'run') return false;
-  if (activeShrine && activeShrine !== s) { toast('Another shrine is already stirring.', 'warn'); return false; }
+  if (activeShrine && activeShrine !== s) { toast(translate('story.activeShrine', 'Another shrine is already stirring.'), 'warn'); return false; }
   activeShrine = s;
   s.phase = 'run'; s.timeLeft = s.def.time || 60; s.tickT = 1; s.cur = 0;
   s.mark.it.enabled = false;
@@ -1516,7 +1515,7 @@ function solveShrine(s) {
   if (s.type === 'timetrial') hideMotes(s);
   if (s.type === 'trial') despawnTrial(s);
   emit('shrine:solved', { id: s.id, x: s.x, y: s.y, z: s.z });
-  toast(def.name + ' resonates. A chest answers!', 'quest');
+  toast(translate('story.resonates', '{name} resonates. A chest answers!', {name:def.name}), 'quest');
   const r = def.reward || EMPTY;
   if (r.starseeds) grant('starseeds', r.starseeds, 'shrine');
   if (r.items) for (const e of r.items) grant(e[0], e[1] || 1, 'shrine');
@@ -1719,7 +1718,7 @@ function grantPendingLoot() {
   delete G.quests.pendingLoot;
   if (!Array.isArray(list) || !list.length) return;
   for (const e of list) if (Array.isArray(e) && e[0] && e[1] > 0) grant(e[0], e[1], 'drop');
-  toast('The loot you left on the ground has been gathered for you.', 'reward');
+  toast(translate('story.gathered', 'The loot you left on the ground has been gathered for you.'), 'reward');
 }
 function onDrop(p) {
   if (!p) return;
@@ -1757,7 +1756,7 @@ function sayGathered() {
   if (!gathered.size || (G.time.now - gatheredAt < 0.8 && G.time.now >= gatheredAt)) return;
   const list = [...gathered].map(([ref, n]) => ({ n, info: refInfo(ref) })).filter((q) => q.info && !(q.info.kind === 'glint' && q.n < 5)).sort((a, b) => (b.info.rarity || 0) - (a.info.rarity || 0));
   gathered.clear(); if (!list.length) return;
-  toast(list.slice(0, 5).map((q) => (q.n > 1 ? q.n + ' ' : '') + q.info.name).join(', ') + (list.length > 5 ? ' and more' : ''), 'reward');
+  toast(list.slice(0, 5).map((q) => (q.n > 1 ? q.n + ' ' : '') + q.info.name).join(', ') + (list.length > 5 ? translate('story.more', ' and more') : ''), 'reward');
 }
 function updatePickups(dt) {
   sayGathered();
@@ -1825,6 +1824,11 @@ function pickFocus() {
     if (d > C.INTERACT_RANGE + it.radius || Math.abs(it.y - p.y) > 3.6) continue;
     let score = Math.max(0, d - it.radius);
     if (d > 0.5) score += Math.abs(angleDelta(yaw, Math.atan2(dx, dz))) * 0.9;
+    // The Campanile's broad recording zone follows the player at distance
+    // zero. Keep Lucas selectable while facing him, and let turning away
+    // immediately restore the landmark prompt.
+    if (it.kind === 'npc' && it.ref?.def.lucasSeat && d < 3 &&
+        (d < 0.5 || Math.abs(angleDelta(yaw, Math.atan2(dx, dz))) < 0.95)) score = -1;
     if (score < bs) { bs = score; best = it; }
   }
   G.focus = best;
@@ -2175,6 +2179,7 @@ function rebuild() {
   buildServices();
   buildQuestObjects();
   buildNpcs();
+  G.sys.real?.seatLucas?.();
 
   // persistent-state hygiene (old or partial saves)
   const qs = G.quests;
@@ -2210,7 +2215,7 @@ function onNewDay(p) {
   G.world.shopDay = day;
   rollCommissions(day);
   questsDirty = condDirty = true;
-  if (G.mode === 'play' || G.mode === 'dialogue') toast('A new day. Shops have restocked and fresh rounds are posted.', 'info');
+  if (G.mode === 'play' || G.mode === 'dialogue') toast(translate('story.newDay', 'A new day. Shops have restocked and fresh rounds are posted.'), 'info');
 }
 
 export function init(ctx) {

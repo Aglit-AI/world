@@ -1,4 +1,4 @@
-// Aglitica server — auth.mjs
+// World server — auth.mjs
 // The game's own side of signing in. The Aglit login service proves who somebody is; this file only ever holds a one-time
 // code, an opaque player id and, outside Dev, the check that lets the server ask again whether the account is still good.
 //
@@ -10,7 +10,6 @@
 // restart nobody counts as signed in until the login service has confirmed them again. Whoever controls the running server can still
 // read live sessions, because their checks are in its memory. Nothing secret goes to the log. Unfinished sign-ins are in memory only.
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, randomUUID } from 'node:crypto';
-import { safeName } from './worlds.mjs';
 import { addrKey } from './addr.mjs';
 
 export const DEV_LOGIN = 'https://dev.aglit.ai';
@@ -68,7 +67,6 @@ function payload(req, text, path) {
     const obj = JSON.parse(text);
     if (!obj || Object.getPrototypeOf(obj) !== Object.prototype) return null;
     const keys = Object.keys(obj);
-    if (path === '/auth/name') return keys.every(k => k === 'main' || k === 'tag') ? obj : null;
     if (path === '/auth/friends') return keys.every(k => k === 'action' || k === 'name') ? obj : null;
     return keys.length === 1 ? obj : null;
   } catch { return null; }
@@ -252,7 +250,7 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, localI
       // somebody coming back from the login page sees words and a way on, not data
       const page = callback && code >= 400 && /\btext\/html\b/.test(req.headers.accept || '');
       res.writeHead(code, { 'Content-Type': (page ? 'text/html' : 'application/json') + '; charset=utf-8' });
-      res.end(page ? '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Dwamptopia</title><h1>You are not signed in</h1><p>' +
+      res.end(page ? '<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>World</title><h1>You are not signed in</h1><p>' +
         (code === 503 ? 'Signing in is not working right now. Try again in a moment.' : code === 429 ? 'Too many tries. Wait a minute, then try again.' : 'This sign-in ran out, was already used or is not allowed. Please start again.') +
         '</p><p><a href="/">Back to the game</a></p></html>' : JSON.stringify(body));
     };
@@ -324,14 +322,7 @@ export function attachAuth(server, { origin, store, ipOf, guestOf, login, localI
             (body.action !== 'list' && !body.name?.trim())) return deny(400, 'invalid_friend_request');
         return send(200, store.friends(playerId, body));
       }
-      if (path === '/auth/name') {
-        const main = typeof body?.main === 'string' && body.main.normalize('NFKC').trim().replace(/\s+/g, ' ');
-        if (!main || safeName(main) !== main || !/^\p{L}[\p{L}\p{M}\p{N} '._-]{0,15}$/u.test(main)) return deny(400, 'invalid_name');
-        const tag = body.tag;
-        if (tag !== undefined && (typeof tag !== 'string' || !/^[a-zA-Z0-9_-]{1,12}$/.test(tag) || /^trav$/i.test(tag))) return deny(400, 'invalid_tag');
-        if (!store.profile(playerId, main, tag)) return deny(409, 'name_taken');
-        session.newProfile = false;
-      } else if (path === '/auth/journey') {
+      if (path === '/auth/journey') {
         if (body?.fresh !== true) return deny(400, 'choice_required');
         if (!store.startAccount(playerId)) return deny(409, 'journey_unavailable');
       } else if (path === '/auth/link') {

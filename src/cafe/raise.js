@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: cafe/raise.js
+// World: cafe/raise.js
 // Puts Seb's Cafe on its ground while world.js builds the village. put = world.js' dress() for its site; wall, round, top = its colliders.
 // The server reads the same walls as ROWS in plan.js.
 // =============================================================================

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: mount/styler.js — "Your Cat Horse", the one easy page where a player makes their Cat Horse theirs.
+// World: mount/styler.js — "Your Cat Horse", the one easy page where a player makes their Cat Horse theirs.
 // The real Cat Horse stands in the world with a panel beside it, like "Your slime" (pet/styler.js, whose page styles it
 // shares through mount.css). Every change shows at once and is free; closing keeps it, "Undo" goes back.
 // Mouse and touch: drag to turn, tap to pet it (it purrs). Keys: Q and E turn, Tab moves, Esc closes. Pad: B closes.

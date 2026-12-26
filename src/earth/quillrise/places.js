@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: earth/quillrise/places.js — the Leafstack, the Listening Bowl, California Memorial Stadium, the Far Window and the Long Landing. Each builder gets
+// World: earth/quillrise/places.js — the Leafstack, the Listening Bowl, California Memorial Stadium, the Far Window and the Long Landing. Each builder gets
 // the group of its place (x = u and z = v from the middle of the place, y from its level ground) and the solids that stand there (blocks.js).
 // =============================================================================
 import { doeWindows } from './berkeley.js';

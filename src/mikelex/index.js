@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: mikelex/index.js
+// World: mikelex/index.js
 // Mikelex in the game: joins the townsfolk at load (data.js stays as it is, so the land keeps its shape), walks the round of round.js, looks at
 // whoever comes near, folds flat for a greeting, and can be spoken to like everybody else. Being hit: townfight.js and townlife/.
 // Loaded by main.js; quests.js calls figure.update() once a frame, and that moves the person too.

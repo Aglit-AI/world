@@ -223,7 +223,7 @@ export function init() {
     if (e.target === 'enemy') landed(e.heroId, G.time.now);
     else if (e.target === 'hero' && e.kind === 'enemy') struck(e.heroId);
   });
-  on('fish:caught', () => used('rod'));
+  on('fish:caught', e => { if(e?.method!=='net')used('rod'); });
   on('gather:done', (e) => {
     const t = toolOf('pick'); if (!t || !e || e.item !== 'skyiron_ore') return;
     grant(e.item, t.bonus, 'gather'); used('pick');

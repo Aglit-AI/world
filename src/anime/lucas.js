@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — anime/lucas.js
+// World — anime/lucas.js
 // Lucas, The Creator: a small, bright boy who makes things out of what people tell him. One build, used wherever he stands (the first
 // quest on Lamp Lane: wardrobe/meet.js, and the player's home: creator/lucas.js), so he always looks the same.
 //
@@ -21,6 +21,9 @@ import { celLook, hairLine, drawEyes, lashes, face, blush, lock, torsoMap, colli
 
 const PI = Math.PI, TAU = PI * 2, WHITE = '#f6f8fd', FOLD = '#aebfe2', SKY = '#6fbcf7', NAVY = '#27305f', DARK = '#1b2044', HAIR = '#2b3372', VIOLET = '#8f7af2';
 export const LUCAS = {
+  // Keep Lucas recognizable on both the shared stand-in and the full Mazat rig.
+  pattern:{cut:'spikes',coat:'puffer',fringe:'side',lower:'tapered',jaw:'round',
+    eyeSize:108,shoes:'cream',main:'ice',legs:'indigo',trim:'sky',scarf:'sky'},
   height: 1.22, headScale: 1.16, build: 'small', skin: '#ffe3d2',
   hair: { color: HAIR, shade: '#1a1f4c', style: 'messy', length: 0.3 }, eyes: { color: '#2f8cf5', style: 'round', brow: 'soft' }, mouth: 'smile',
   outfit: { style: 'tunic', top: WHITE, trim: SKY, bottom: NAVY, boots: WHITE, gloves: null, accent: SKY },

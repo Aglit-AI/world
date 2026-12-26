@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: folk/water.js
+// World: folk/water.js
 // The marsh, the lake road and the near highlands. How an entry works: folk/village.js.
 // =============================================================================
 export const WATER_FOLK = [
@@ -141,7 +141,7 @@ export const WATER_FOLK = [
     doing: { work: ['Small stitches. The wind finds the big ones.'], watch: ['See the dust by the ridge? That is a gust with ideas.'], eat: ['I eat standing up. I may be needed.'] },
     gear: { bow: 'You know wind, then. We could talk for hours. Do not start me.', any: 'All that iron. You would never get off the ground.', fine: 'Now that has balance. I could fly that. I would not. I could.' },
     hears: ['highlands', 'peak'],
-    gossip: ['From my highest kite you can see right into the Hollow Crown. There is a floor in there with nothing under it.', 'The shelf west of here whistles before trouble. Three notes, and the last one flat.', 'There is a boy in Dwamptopia who writes me letters about a goose. I answer every one.'],
+    gossip: ['From my highest kite you can see right into the Hollow Crown. There is a floor in there with nothing under it.', 'The shelf west of here whistles before trouble. Three notes, and the last one flat.', 'There is a boy in World who writes me letters about a goose. I answer every one.'],
     asks: [
       { item: 'wisp_filament', n: 2, text: 'Two Wisp Filaments, and I can make a line that sings in the wind.', where: 'Driftwisps. They hover where the air is thin.', thanks: 'Listen. Ohh. It is a C. Nearly.' },
       { item: 'humming_reed', n: 1, pay: 320, text: 'There is a reed that hums on its own. I want one for the spine of a big kite. The big kite.', where: 'I have only heard it told: something out in the lowland marsh carries them.', thanks: 'It is warm! It is humming in my HANDS! I will name a wind after you.' },

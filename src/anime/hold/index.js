@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — anime/hold/index.js
+// World — anime/hold/index.js
 // Hands that hold things, for every hero and every other player. HOLD.md says how to use it.
 //
 //   hold(hero, side, name, object?, opts?)   'left' | 'right'; hero = a Humanoid (P.hum, a friend's f.shown) or its skin

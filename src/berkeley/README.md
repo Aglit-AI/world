@@ -2,7 +2,7 @@
 
 Play starts at UC Berkeley with the selected character and companion. A link with `?start=latitude,longitude` opens at those coordinates instead, for example [Strawberry Creek](http://localhost:8799/?start=37.8733284,-122.2614577). The World is a single-player preview. It stores its last game coordinates in this browser per signed-in account, or shared by guests. A previous location away from spawn appears as Last visit in the map.
 
-M opens World Map first. The separate Dream Land tab lets you resume the adventure or choose a destination there. Switching tabs leaves the player in place until travel is confirmed. Walk up to a bench and press F or tap Sit. Use F, Stand up, movement or jump to leave.
+M opens the map for the current world. To play Dwamptopia, open `/?world=dwamptopia` and use Play.
 
 Press M to see the [OpenStreetMap](https://www.openstreetmap.org/copyright) map and nearby major landmarks. Click a landmark or the map itself, or submit an address to [Photon](https://photon.komoot.io/). Choose the teleport button to confirm. A latitude, longitude pair works without transmitting the search text. Visible map tiles are fetched from OpenStreetMap while the map is open. The public address service is for moderate preview traffic. Coverage depends on mapped data. A qualified street search uses the named town as a search area when available. This includes roads assigned to a neighboring town by the provider. The map keeps the provider’s own label on each pin. Campus viewpoints are searchable offline, but visiting one still requires the map tiles.
 

@@ -64,6 +64,41 @@ export function campusFront(b,{i,ring,sign,ground,box,tri,quad,signs}){
   block(0,cornice,L+.36,.38,shade,.46,.86);
   block(0,cornice+.34,L+.7,.32,stone,.56,1.12);
   block(0,cornice-.39,L,.22,stone,.45,.8);
+  if(kind==='bancroft'){
+    // East entrance of Doe Annex, including the gallery behind the main lobby.
+    // https://dac.berkeley.edu/wayfinding/campus-buildings/bancroft-library
+    const pale=0xe3ded2,trim=0xc4bcae,iron=0x403934;
+    const band=L/13,stile=band*.43,head=grade+4.38;
+    for(let k=-6;k<=6;k++){
+      const d=k*band;
+      for(let row=0;row<3;row++){
+        if(row===0&&!k)continue;
+        const bottom=row===0?grade-.08:head+.85+(row-1)*(cornice-head-.72)*.5;
+        const h=row===0?3.88:(cornice-head-.72)*.5-.55;
+        if(h<=.2)continue;
+        block(d,bottom+h/2,stile*1.55+.21,h+.23,trim,.21,.31);
+        block(d,bottom+h/2,stile*1.55,h,glass,.41,.16);
+        for(const s of [-1,1])block(d+s*stile*.268,bottom+h/2,.06,h,pale,.52,.06);
+        for(let j=1;j<4;j++)block(d,bottom+h*j/4,stile*1.55,.061,pale,.52,.06);
+        block(d,bottom-.13,stile*1.75,.18,pale,.49,.45);
+      }
+    }
+    block(0,grade+2.04,2.73,4.15,iron,.25,.37);
+    block(0,grade+3.39,2.38,.9,glass,.49,.17);
+    for(const s of [-1,1]){
+      block(s*.61,grade+1.69,1.02,2.15,glass,.51,.16);
+      block(s*.21,grade+1.12,.068,.53,0xc29a64,.69,.14);
+      block(s*1.54,grade+2,.44,4.36,pale,.57,1.09);
+      block(s*1.6,grade+2,.14,4.31,trim,1.12,.16);
+      block(s*1.54,grade+4.07,.71,.26,pale,.68,1.31);
+    }
+    block(0,head,3.94,.67,pale,.64,1.17);
+    block(0,head+.41,4.19,.23,trim,.64,1.32);
+    block(0,head+.6,4.52,.24,pale,.7,1.46);
+    signs.push({name:'THE BANCROFT LIBRARY',engraved:true,theme:{tint:'#e3ded2'},front:{a:mx,c:mz,nx,nz,l:3.23},plaque:head,letterHeight:.38,projection:1.26});
+    b.doors.push({x:mx,z:mz,primary:true,normal:Math.atan2(nx,nz),length:2.64});
+    return true;
+  }
   if(doe){
     // North reading room, viewed from Memorial Glade. The opening above the
     // doors is twice a normal bay and divided by two slender stone shafts.

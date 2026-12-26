@@ -1,4 +1,4 @@
-// Aglit World server — store.mjs
+// World server — store.mjs
 // Keeps each player's journey on this server as well as in their browser, with or without an account. The only file here that writes.
 //   open(dir, opts) -> store       one data folder, given at start; nothing else on this machine is written, nothing is started, nothing is called
 //   attach(server, { store, origin | hosts, ipOf, needAddr, log })   adds these to a node:http server:
@@ -433,7 +433,8 @@ export function attach(target, opts) {
     const player = opts.accountOf?.(req);
     // A tab may still be saving while another tab switches accounts.
     const owner = req.headers['x-journey-owner'];
-    if (owner !== undefined && owner !== (player ? sha('journey:' + player).toString('hex').slice(0, 24) : 'guest')) {
+    // A signed-in save must identify its owner even when an older tab omits the header.
+    if ((owner !== undefined || (player && req.method === 'PUT' && at === '/save')) && owner !== (player ? sha('journey:' + player).toString('hex').slice(0, 24) : 'guest')) {
       req.resume(); return send(res, 409, { error: 'Journey changed. Open it again.' });
     }
     const key = keyOf(req), g = player ? store.account(player) : store.guest(key), refresh = g && g.refresh ? cookieOf(key) : undefined;

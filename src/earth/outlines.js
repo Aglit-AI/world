@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: earth/outlines.js — where the land was, ten thousand years before the game.
+// World: earth/outlines.js — where the land was, ten thousand years before the game.
 // The only outside source of the world map: real geography. These coastlines were written by hand for this game as rough
 // [longitude, latitude] points (about 3 to 8 degrees apart) from general knowledge of the globe; no map file or data set was copied.
 // Everything done to them afterwards (shape.js) is ours: they drift, shatter, and get our own names, land and history (WORLD.md).

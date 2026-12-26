@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — talk/care.js
+// World — talk/care.js
 // A player who writes that they want to die or hurt themselves gets one fixed text, the same from everybody, written by people and never by a model.
 // needsCare(text) looks at the words. The page asks it before anything is sent (index.js, wish.js), so such a message stays on the player's device;
 // the server asks it again (server/voice/voice.mjs) for a page that did not. Nothing is written down, counted or passed on.

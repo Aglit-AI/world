@@ -104,13 +104,16 @@ function crownDetails(parent,material,faceColors,compactGraphics){
   return {quad,finish};
 }
 
-export function campanile(b,{parent,ground,offset,store,stoneFace,box,quad:sharedQuad,material,faceColors,compactGraphics}){
+export function campanile(b,{parent,preview=false,ground,offset,store,stoneFace,box,quad:sharedQuad,material,faceColors,compactGraphics}){
   const crown=material&&faceColors&&crownDetails(parent,material,faceColors,compactGraphics);
   const quad=crown?.quad??sharedQuad;
   const {x,z,w,d,yaw,c,s}=footprint(b.rim[0]),y=b.base;
   const {granite,light}=campanileStone,grey='#c4c0bb',shade='#9c9999';
   const marble='#ecece5',patina='#426463',bronze='#776247',iron='#34383d';
   const deck=61,spire=75,tip=307*.3048;
+  // Use the fitted footprint and foundation, including the stepped hillside.
+  // The hall builder moves finished geometry out of this temporary group.
+  if(parent&&!preview)parent.userData.installedArt={id:'berkeley-campanile',points:[[x,z,Math.hypot(w,d)+1,y]]};
   const point=(u,h,v)=>[x+u*c+v*s,y+h,z+v*c-u*s];
   const band=(h,t,edge,color)=>box(x,y+h,z,(w+edge)*2,t,(d+edge)*2,yaw,color);
   function collision(u,v,hw,hd,bottom,top,kind='wall',extra){

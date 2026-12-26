@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World - anime/line/files.js
+// World - anime/line/files.js
 // The files of the bodies. Each is fetched once and kept. A download counts as stalled when nothing arrives for a while, however large the
 // file and however slow the line is, and starts again by itself.
 //   file(name) -> Promise<ArrayBuffer>      pictures(gltfLoader, name): bodies on the same file share its decoded pictures

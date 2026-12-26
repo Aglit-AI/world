@@ -1,4 +1,4 @@
-// Aglit World — helper.swift
+// World — helper.swift
 // Asks Apple's on-device model (FoundationModels, macOS 26 or later) for one short reply at a time. engine.mjs starts it and talks
 // to it in lines of JSON over stdin and stdout. It has no tools, opens no files, uses no network and writes nothing down.
 //   in   {"id":1,"system":"…","turns":[["said","answered"]],"text":"…","max":110,"temperature":0.7}   {"cancel":1}   {"warm":true}

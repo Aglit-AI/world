@@ -1210,11 +1210,11 @@ const FALLS = { rain: 'rain', snow: 'snow', ash: 'ash', mist: 'motes' };      //
 const PAINT = { hours: 12, mix: daylight.mix, weights: new Float64Array(BIOME_IDS.length), flash: 0, relit: 0, windX: 0.7, windZ: 0.3, focus: null, lightDir, near: [] };
 let paintT = 0;
 function paintedWorld(dt, hours) {
-  const title = G.mode === 'title' || G.mode === 'boot', home = G.sys.home, p = title ? PAINT_TITLE : home && home.tending ? home.focus : G.player.pos;   // while tending, light and shadows follow the view
+  const title = G.mode === 'title' || G.mode === 'boot', home = G.sys.home, p = title ? (G.sys.loginView || PAINT_TITLE) : home && home.tending ? home.focus : G.player.pos;   // while tending, light and shadows follow the view
   paintT -= dt;
   if (paintT <= 0) { paintT = 0.25; biomeWeights(p.x, p.z, PAINT.weights); }
-  PAINT.astronomy = title ? null : G.sys.real?.sky;
-  PAINT.hours = title ? 6.15 : hours; PAINT.flash = flash; PAINT.windX = G.env.windX; PAINT.windZ = G.env.windZ; PAINT.focus = p;
+  PAINT.astronomy = title ? G.sys.loginView?.sky : G.sys.real?.sky;
+  PAINT.hours = title ? (G.sys.loginView?.sky?.paintHour ?? 6.15) : hours; PAINT.flash = flash; PAINT.windX = G.env.windX; PAINT.windZ = G.env.windZ; PAINT.focus = p;
   PAINT.relit = G.quests && G.quests.flags && G.quests.flags.star_relit ? 1 : 0;
   // soft contact shade under whoever stands on the ground nearby
   feet.near(p, PAINT.near, title ? null : G.player.pos, quality !== 'low');
@@ -1234,7 +1234,7 @@ const PAINT_TITLE = { ...WORLD.overlook, y: 63 };
 
 function updateSky(dt) {
   const env = G.env, hours = G.sys.real ? G.time.hours : daylight.hour(shownHours(), dt);      // glides when somebody turned the clock
-  const localSky = G.sys.real?.sky;
+  const localSky = G.sys.real?.sky || G.sys.loginView?.sky;
   sampleSky(localSky?.paintHour ?? hours);
   celestial(hours);
   if (localSky) {
@@ -3607,8 +3607,10 @@ let earthSky = false;
 function tick(dt) {
   // A weather fade belongs to one world only. Clear the last visible
   // particle batch and flash on both entry and exit, including fast travel.
-  if (earthSky !== !!G.sys.real) {
-    earthSky = !!G.sys.real;
+  // A prepared Earth portrait does not need the island's animation or culling.
+  const viewingEarth = !!(G.sys.real || G.sys.loginView);
+  if (earthSky !== viewingEarth) {
+    earthSky = viewingEarth;
     islandScenery.visible = !earthSky;
     cullT = 0;
     daylight.snap(); paintT = 0;

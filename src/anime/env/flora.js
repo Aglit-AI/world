@@ -52,6 +52,27 @@ function coreOf(C, key, lod, pine) {
 }
 function coreMat(region, alt) { const [a, b] = slotPair(alt ? 'foliageAlt' : 'foliage', region).map(lin); return pairMat('foliage', [mix3(a, b, 0.30), b], { vary: true }); }
 
+// The island's plants never move horizontally. A camera disk fits inside
+// four adjacent cells when each is wider than its diameter. Count every
+// such square once at build time, using the same float positions as sort().
+// This bounds the instance capacity without clipping any visible plants.
+function levelCapacity(spheres, radius) {
+  const n = spheres.length / 4;
+  if (n < 128) return n;
+  const width = 2 * radius + 1, squares = new Map();
+  let largest = 0;
+  function include(key) {
+    const count = (squares.get(key) || 0) + 1;
+    squares.set(key, count);
+    if (count > largest) largest = count;
+  }
+  for (let i = 0; i < spheres.length; i += 4) {
+    const key = Math.floor(spheres[i] / width) * 65536 + Math.floor(spheres[i + 2] / width);
+    include(key); include(key + 1); include(key + 65536); include(key + 65537);
+  }
+  return largest;
+}
+
 class Batch {
   constructor(rule, key, region, alt, accent) { Object.assign(this, { rule, key, region, alt, accent }); this.items = []; const M = info(key); this.cy = (M.min[1] + M.max[1]) / 2; this.rad = Math.hypot(Math.max(-M.min[0], M.max[0]), (M.max[1] - M.min[1]) / 2, Math.max(-M.min[2], M.max[2])); }
   add(x, y, z, s, rot) { this.items.push(x, y, z, s, rot); }
@@ -59,8 +80,14 @@ class Batch {
     const n = this.n = this.items.length / 5, R = this.rule, q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(); this.mat = new Float32Array(n * 16); this.sph = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) { const o = i * 5, I = this.items, k = I[o + 3]; m.compose(p.set(I[o], I[o + 1], I[o + 2]), q.setFromAxisAngle(up, I[o + 4]), s.set(k, k, k)); this.mat.set(m.elements, i * 16); this.sph.set([I[o], I[o + 1] + this.cy * k, I[o + 2], this.rad * k], i * 4); }
     const opts = { kind: R.kind, region: this.region, ink: false, ground, alt: this.alt, accent: this.accent }, lods = info(this.key).lods.length; this.levels = []; let reuse = null, blobs = null, trunk = null;
-    for (let l = 0; l < Math.min(lods, 3); l++) {
-      const root = unifyModel(model(this.key, l), { ...opts, reuse }); reuse ||= root.userData.clumps; const attr = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16); attr.setUsage(THREE.DynamicDrawUsage); const meshes = [];
+    const levelCount = Math.min(lods, 3);
+    for (let l = 0; l < levelCount; l++) {
+      // The last available model also draws everything beyond its own band.
+      const reach = l === levelCount - 1 ? R.far : Math.min(R.far, R.lod[l]);
+      const capacity = levelCapacity(this.sph, reach);
+      const root = unifyModel(model(this.key, l), { ...opts, reuse }); reuse ||= root.userData.clumps;
+      const attr = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 16), 16);
+      attr.setUsage(THREE.DynamicDrawUsage); const meshes = [];
       for (const c of root.children) { const im = new THREE.InstancedMesh(c.geometry, c.material, 0); im.instanceMatrix = attr; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; im.matrixAutoUpdate = false; im.visible = false; im.raycast = () => {}; im.userData.noOutline = true; group.add(im); meshes.push(im); if (c.geometry.userData.lkBlobs) blobs ||= c.geometry.userData.lkBlobs; else if (l === Math.min(lods, 3) - 1) trunk = c.geometry; }
       if (reuse && R.kind !== 'rock') { const im = new THREE.InstancedMesh(coreOf(reuse, this.key, l, R.kind === 'pine'), coreMat(this.region, this.alt), 0); im.instanceMatrix = attr; im.frustumCulled = false; im.receiveShadow = true; im.matrixAutoUpdate = false; im.visible = false; im.raycast = () => {}; group.add(im); meshes.push(im); }
       if (R.ink && l === 0) { this.inkFrom = meshes.length; for (const im of meshes.slice()) { const h = addInk(im, 'rock'); im.remove(h); h.instanceMatrix = attr; h.visible = false; h.userData.noOutline = true; group.add(h); meshes.push(h); } }
@@ -111,7 +138,12 @@ export function plantFlora(scene, buckets, h, G, occluder) {
       const y = h.heightAt(x, z); if (y < 0.7 || h.slopeAt(x, z) > 0.55 || h.roadDist(x, z) < 2.7 || Math.hypot(x - h.village.x, z - h.village.z) < 19) continue; if (h.isReserved(x, z, 0)) continue;
       put(id, biome, x, y - 0.02, z, 0.75 + 0.6 * h1(i, j, 9), h1(i, j, 8) * TAU); } }
   for (const b of batches.values()) b.build();
-  scene.add(group); return batches.size;
+  scene.add(group);
+  if (globalThis.location?.hash === '#dev') {
+    const { instances, levelBytes, fullLevelBytes } = floraStats();
+    console.info(`[dream] Flora level matrices for ${instances} plants and rocks: ${levelBytes} bytes allocated, ${fullLevelBytes} bytes at full capacity, ${fullLevelBytes - levelBytes} bytes saved.`);
+  }
+  return batches.size;
 }
 /**
  * Plants follow ground that somebody shaped. rect: { x0, z0, x1, z1 }; at(x, z, kind) -> metres the ground moved there, or null to leave the plant out.
@@ -122,7 +154,7 @@ export function reseat(rect, at) {
     for (let i = 0, o = 0; i < b.n; i++, o += 4) { const x = S[o], z = S[o + 2]; if (x < rect.x0 || x > rect.x1 || z < rect.z0 || z > rect.z1) continue; const d = at(x, z, kind), y = b.y0[i] + (d === null ? -400 : d); M[i * 16 + 13] += y - S[o + 1]; S[o + 1] = y; } }
   last[0] = 1e9;
 }
-export function setFloraDensity(d) { density = d; last[0] = 1e9; }
+export function setFloraDensity(d) { density = Math.min(1, d); last[0] = 1e9; }
 
 const last = new Float32Array(9).fill(1e9), planes = new Float32Array(20), fr = new THREE.Frustum(), pm = new THREE.Matrix4();
 // Earth streams its own trees. Restore the island's batches from the
@@ -169,4 +201,14 @@ export function treeFigure(kind, x, z, scale) {
     },
     free() { for (const im of meshes) { group.remove(im); im.dispose(); } } };
 }
-export const floraStats = () => ({ batches: batches.size, instances: [...batches.values()].reduce((s, b) => s + b.n, 0) });
+export function floraStats() {
+  let instances = 0, levelBytes = 0, fullLevelBytes = 0;
+  for (const b of batches.values()) {
+    instances += b.n;
+    for (const level of b.levels) {
+      levelBytes += level.attr.array.byteLength;
+      fullLevelBytes += b.mat.byteLength;
+    }
+  }
+  return { batches: batches.size, instances, levelBytes, fullLevelBytes };
+}

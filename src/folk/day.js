@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: folk/day.js
+// World: folk/day.js
 // Where somebody should be at an hour of the day. It depends only on the plan, the clock and the weather, so every player in a shared
 // world sees the same person in the same place, and nothing has to be sent.
 //

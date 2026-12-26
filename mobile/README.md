@@ -1,4 +1,4 @@
-# Dwamptopia on phones
+# World on phones
 
 The iOS and Android apps open [World](https://world.aglit.ai/) in one full-screen landscape WebView. The site owns rendering, touch controls, gameplay, audio, guest saves and multiplayer. Updates to the hosted client reach both apps. Each app has its own persistent browser storage.
 

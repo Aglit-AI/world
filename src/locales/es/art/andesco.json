@@ -1,0 +1,202 @@
+{
+  "andesco-cabeza": {
+    "hint": "Busca un retrato sin hombros.",
+    "fact": "En esta cabeza de Botero las mejillas ocupan casi toda la cara. La boca apenas cabe encima del mentón."
+  },
+  "andesco-esfinge": {
+    "hint": "Sigue las patas hasta encontrar un rostro humano.",
+    "fact": "Botero apoya el peso del antiguo enigma en dos patas que se alargan mucho más allá de la erguida cabeza humana."
+  },
+  "andesco-caminante": {
+    "hint": "Busca la zancada más larga.",
+    "fact": "Botero deja pasar una cuña de luz entre las piernas. Tapa ese hueco y el hombre parece detenerse."
+  },
+  "andesco-jinete": {
+    "hint": "Mira por encima de las orejas del caballo.",
+    "fact": "En este monumento ecuestre de Botero el jinete tiene que abrir las rodillas casi tanto como mide el pecho del caballo."
+  },
+  "andesco-mano": {
+    "hint": "Cuenta los dedos a contraluz.",
+    "fact": "Un retrato puede empezar en la muñeca. Botero le da a cada dedo un alcance distinto y hasta los huecos tienen silueta propia."
+  },
+  "andesco-fruta": {
+    "hint": "Busca una forma redonda en la mano.",
+    "fact": "Botero pone entre los dedos una versión diminuta de las curvas de la figura. La fruta nos da la medida de la mano."
+  },
+  "andesco-europa": {
+    "hint": "Busca a la viajera que cabalga sobre un animal con cuernos.",
+    "fact": "El toro que lleva a Europa es Zeus disfrazado. Botero le da tal anchura al dios que la pasajera casi se pierde detrás de su cuello."
+  },
+  "andesco-soldado": {
+    "hint": "Sigue la lanza hasta el casco.",
+    "fact": "Con la recta de una lanza Botero permite medir todas las curvas del soldado romano, desde las pantorrillas hasta la cresta del casco."
+  },
+  "andesco-pensamiento": {
+    "hint": "Fíjate en la coronilla.",
+    "fact": "Botero convierte un pensamiento invisible en una segunda figura diminuta. Vista desde abajo, la cabeza sirve de pedestal."
+  },
+  "andesco-gato": {
+    "hint": "Busca las orejas puntiagudas sobre el lomo redondo.",
+    "fact": "Botero dibuja un gato con curvas casi continuas. Las dos puntas de las orejas lo delatan desde el otro lado de la plaza."
+  },
+  "andesco-sentada": {
+    "hint": "Busca dos rodillas que sobresalen hacia ti.",
+    "fact": "Botero pliega una figura monumental en un asiento compacto. De perfil las rodillas sobresalen casi tanto como los pies."
+  },
+  "andesco-caballo": {
+    "hint": "Busca el caballo sin jinete ni riendas.",
+    "fact": "La curva de la grupa se repite en el pecho. Entre ambas Botero deja un lomo tan corto que cuesta imaginar dónde cabría la silla."
+  },
+  "andesco-vestido": {
+    "hint": "Busca la hilera de botones diminutos.",
+    "fact": "Botero les encarga a unos cuantos botones sostener una enorme extensión de bronce. Dibujan la barriga mejor que cualquier costura."
+  },
+  "andesco-maternidad": {
+    "hint": "Busca la carita junto al hombro.",
+    "fact": "Botero encaja una figura entera dentro del contorno de otra. Los brazos doblados de la madre forman una segunda cuna."
+  },
+  "andesco-reclinada": {
+    "hint": "Sigue la diagonal del codo a los pies.",
+    "fact": "Un codo doblado hace las veces de columna. Botero equilibra una larga curva de bronce sobre un punto de apoyo diminuto."
+  },
+  "andesco-espejo": {
+    "hint": "Busca un segundo óvalo cerca de la cara.",
+    "fact": "Botero funde también el espejo en bronce. Repite el óvalo de la cara sin devolverle a la mujer su reflejo."
+  },
+  "andesco-perro": {
+    "hint": "Busca el hocico bajo y las orejas caídas.",
+    "fact": "Botero contrapone las orejas blandas y caídas a una cabeza casi esférica. Una trufa oscura estira toda la silueta hacia delante."
+  },
+  "andesco-bridas": {
+    "hint": "Sigue las tiras que cruzan la mejilla del caballo.",
+    "fact": "Botero dibuja sobre una superficie de tres dimensiones. La brida estrecha recorre la mejilla y deja ver la anchura de la cabeza."
+  },
+  "andesco-eva": {
+    "hint": "Busca a la compañera de Adán en la plaza.",
+    "fact": "Botero bajó a la primera pareja al nivel de la calle. Mira los pies diminutos de Eva y sigue el contorno que se ensancha hasta las caderas."
+  },
+  "andesco-adan": {
+    "hint": "Busca un pecho ancho al lado de Eva.",
+    "fact": "Botero le da a Adán una cabeza apenas más ancha que un muslo. Desde el suelo los hombros parecen aún más amplios."
+  },
+  "andesco-vestida": {
+    "hint": "Busca el ruedo acampanado.",
+    "fact": "El ruedo traza un círculo amplio alrededor de dos tobillos pequeños. Botero deja que el vestido ocupe más espacio que los pies que asoman debajo."
+  },
+  "andesco-herido": {
+    "hint": "Busca la luz que atraviesa el vientre de un pájaro.",
+    "fact": "Una bomba abrió este pájaro de bronce durante un festival en 1995. Fernando Botero pidió que permaneciera en el parque. Por el hueco donde se unían el ala y el pecho se ve ahora una parte de la plaza."
+  },
+  "andesco-paz": {
+    "hint": "Compara las dos aves de la plaza.",
+    "fact": "En el año 2000 Fernando Botero le regaló a Medellín otra ave con la condición de que la herida siguiera a su lado. Sigue la curva del pecho de este pájaro y busca dónde se interrumpe esa misma línea en el bronce anterior."
+  },
+  "andesco-berrio": {
+    "hint": "Busca el torso en la esquina del parque.",
+    "fact": "Botero se detiene en el cuello y los muslos. En Medellín bautizaron con cariño a esta inconfundible vecina sin cabeza como la Gorda."
+  },
+  "andesco-rio": {
+    "hint": "Sigue el río hasta los bigotes gigantes.",
+    "fact": "Hernando Tejada le regaló a Cali un gato de tres toneladas. Para sacarlo del taller de fundición en Bogotá hubo que desmontar el techo. A orillas del río, sigue la curva de la cola hasta encontrar un pajarito posado en lo alto."
+  },
+  "andesco-isaacs": {
+    "hint": "Busca el perro junto a la pareja de mármol.",
+    "fact": "Luis A. Parera sacó la novela María al aire libre. Efraín y María comparten el mármol blanco con Mayo, el perro del relato."
+  },
+  "andesco-cayzedo": {
+    "hint": "Busca una bandera apretada contra el pecho.",
+    "fact": "Raoul Verlet acercó tanto la bandera colombiana que Cayzedo puede abrazarla. Los pliegues de bronce ocupan el lugar de otra persona."
+  },
+  "andesco-belalcazar": {
+    "hint": "Sigue el índice extendido hacia el oeste.",
+    "fact": "Victorio Macho convirtió al conquistador en brújula. La mano derecha apunta al Pacífico y la izquierda sujeta la espada."
+  },
+  "andesco-gertrudis": {
+    "hint": "Busca una figura recostada a ras de la plaza.",
+    "fact": "Botero extiende a Gertrudis a lo largo del suelo. Puedes recorrer la línea del codo a los pies sin levantar la vista hacia un pedestal."
+  },
+  "andesco-palacios": {
+    "hint": "Busca al jinete en el centro del parque.",
+    "fact": "Eloy Palacios modeló a este Bolívar en Múnich. Bajo el caballo hay otro viajero de tierras lejanas, un pedestal de granito finlandés."
+  },
+  "andesco-domino": {
+    "hint": "Busca una hilera de fichas rectangulares.",
+    "fact": "Edgardo Carmona detiene una partida de dominó entre dos jugadas. Los brazos doblados enmarcan las fichas diminutas sobre la mesa."
+  },
+  "andesco-ajedrez": {
+    "hint": "Busca el tablero entre dos sombreros.",
+    "fact": "Edgardo Carmona alarga todo el día la pausa antes de una jugada de ajedrez. Dos jugadores de hierro se inclinan sobre el cuadrado que los separa."
+  },
+  "andesco-pola": {
+    "hint": "Busca a una mujer sentada con las manos atrás.",
+    "fact": "La Pola sigue erguida en la silla con las manos atadas a la espalda. Dionisio Cortés la representó aquí en 1910. Cuando la figura se deterioró, Gerardo Benítez Bolaños hizo el bronce que se instaló en la plaza en 1969."
+  },
+  "andesco-rebeca": {
+    "hint": "Busca a la aguadora entre dos recipientes.",
+    "fact": "El taller de Tito Ricci le dio a Rebeca dos formas de llevar agua. Busca el cuenco poco profundo sobre la curva abultada del cántaro."
+  },
+  "andesco-santander": {
+    "hint": "Busca un documento en la mano del general.",
+    "fact": "Pietro Costa retrató al general recordado como el Hombre de las Leyes. Un pequeño rollo de papel le disputa la atención al uniforme militar."
+  },
+  "andesco-tenerani": {
+    "hint": "Busca una capa en el centro de la plaza.",
+    "fact": "Pietro Tenerani cubrió a Bolívar con una capa pesada que casi le llega a las botas. Los pliegues trazan una segunda silueta detrás del uniforme."
+  },
+  "andesco-templete": {
+    "hint": "Mira entre las columnas bajo la cúpula.",
+    "fact": "Pietro Cantini diseñó este templete circular para otro parque. Bogotá lo desmontó y trasladó, y por su interior han pasado varios Bolívar."
+  },
+  "andesco-danzarina": {
+    "hint": "Busca la figura que baila sobre la pila.",
+    "fact": "La bailarina de Miguel Sopó Duque llegó primero. El inventario distrital fecha la figura en 1996 y la fuente que la sostiene unos catorce años después."
+  },
+  "andesco-sucre": {
+    "hint": "Busca el uniforme en el paseo peatonal.",
+    "fact": "Raoul Verlet le dio al mariscal de Ayacucho una postura serena. Sigue la línea de la espada hacia las botas y fíjate en la quietud de la figura."
+  },
+  "andesco-caldas": {
+    "hint": "Busca al científico que se alza sobre Las Nieves.",
+    "fact": "Raoul Verlet retrató a un naturalista que medía la altitud con agua hirviendo. A Caldas le bastaba un cambio en el punto de ebullición para calcular la altura de una montaña."
+  },
+  "andesco-mariposa": {
+    "hint": "Busca las alas rojas sobre San Victorino.",
+    "fact": "Edgar Negret deja los pernos a la vista. Sus hileras sujetan los pliegues rojos como pequeñas articulaciones de las alas de un insecto."
+  },
+  "andesco-malabarista": {
+    "hint": "Levanta la vista para encontrar a un artista callejero.",
+    "fact": "Jorge Olave encontró espacio para un número de circo en lo alto de la plazoleta. Además de hacer malabares, el artista tiene que mantener el equilibrio."
+  },
+  "andesco-ave": {
+    "hint": "Busca dos brazos alrededor de un ave.",
+    "fact": "El taller de Tito Ricci reúne dos cuellos muy distintos en una fuente pequeña. Sigue la cabeza del ave que se alza junto a la mejilla del niño."
+  },
+  "andesco-genio": {
+    "hint": "Busca una cabeza gigante cerca del suelo.",
+    "fact": "El modelo de Bolívar de Victorio Macho esperó décadas para esta fundición. El inventario sitúa el estudio hacia 1945 y el bronce hacia 1983."
+  },
+  "andesco-cascada": {
+    "hint": "Busca una caída de agua que conserva su forma.",
+    "fact": "Edgar Negret sugiere el agua que cae con una sucesión de pliegues metálicos. Sigue una curva y la siguiente retoma el movimiento un poco más abajo."
+  },
+  "andesco-gardel": {
+    "hint": "Busca al cantor de tangos en el parque.",
+    "fact": "Juan Carlos Ferraro llevó a Gardel a Bogotá en 1986, más de medio siglo después de que el último vuelo del cantor terminara en Medellín."
+  },
+  "andesco-jacob": {
+    "hint": "Sigue los peldaños que suben al cielo.",
+    "fact": "Augusto Ardila Plata saca a la plaza la escalera del sueño de Jacob. El cielo pone el último tramo de la subida."
+  },
+  "andesco-catedral": {
+    "hint": "Busca una catedral hecha de planos de color.",
+    "fact": "Eduardo Ramírez Villamizar condensa el impulso vertical de una catedral en planos de color. Da un paso al lado y los huecos se abren como ventanas estrechas."
+  },
+  "andesco-gandhi": {
+    "hint": "Busca unas gafas redondas.",
+    "fact": "Gautam Pal da a los aros delgados de las gafas de Gandhi casi tanta expresión como al rostro. Dos círculos bastan para reconocerlo."
+  },
+  "andesco-escalonado": {
+    "hint": "Busca el borde escalonado de una escultura de acero.",
+    "fact": "John Castles hace que la mirada suba por el acero. Cada cambio de nivel se lee como un peldaño aunque la escultura no lleve a ninguna parte."
+  }
+}

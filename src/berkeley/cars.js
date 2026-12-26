@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {signals} from './signals.js';
 import {compactGraphics} from '../quality/index.js';
 
 // Local +Z is the nose. The models share one toon shader and carry a paint
@@ -74,7 +75,12 @@ function model(type){
     face(p(a,roof-.10,pillar-.61),p(a,roof-.10,pillar-.39),p(b,h,pillar-.13),p(b,h,pillar-.35),'#b8dce2','#597394');
     box((w+.022)*side,h+.05,front-.23,.19,.13,.17,ink);
     box((w+.005)*side,h-.16,pillar+.23,.027,.043,.20,chrome);
-    box(.51*side,h-.33,l,.34,.17,.055,'#fff3bd');
+    // Recessed lamps with a continuous running light and amber corner.
+    box(.52*side,h-.315,l,.396,.168,.05,ink);
+    box(.51*side,h-.302,l+.028,.343,.069,.021,'#fff7d8');
+    box(.685*side,h-.333,l+.03,.04,.094,.023,'#ffb250');
+    box((w+.007)*side,.415,0,.026,.062,2*l-2.08,shade);
+    box((w+.022)*side,h+.073,front-.239,.192,.054,.182,chrome);
     box(.54*side,h-.31,-l,.31,.18,.05,'#ed4555');
     if(type===4)box(w*side,h-.19,0,.025,.08,2*l-.34,milk);
     if(type===3)box(.55*side,roof+.033,-.46,.075,.085,2.18,ink);
@@ -89,7 +95,9 @@ function model(type){
       }
     }
   }
-  box(0,.50,l,.58,.11,.044,ink);box(0,.55,-l,.41,.12,.035,milk);
+  box(0,.5,l,.92,.127,.046,ink);
+  box(0,.501,l+.024,.355,.089,.013,milk);
+  box(0,h-.295,-l,.85,.029,.037,'#be4052');box(0,.55,-l,.41,.12,.035,milk);
   if(type===2){box(0,roof+.03,0,.63,.08,.32,ink);box(0,roof+.14,0,.5,.16,.25,milk)}
   if(type===4)box(0,roof+.045,-.58,1.08,.09,1.24,chrome);
   if(type===5){
@@ -180,8 +188,11 @@ function lanes(blocks,x,z,quiet){
 // and blend back onto the terrain at the same rate as renderDeck().
 function station(link,ground){
   const {seg:s,ux,uz}=link,{lanes,oneway,ramp,left}=s.road,w=s[4];
-  const n=Math.max(1,Math.min(4,lanes||Math.round(w/3.6)));
-  const d=(left?-1:1)*(oneway?(ramp?0:w*.5*(1-1/n)):w*.244);
+  // Match the painted outer lane center. Odd two-way totals do not
+  // identify which direction has the extra lane.
+  const count=Math.min(Math.floor(w/2.65),lanes||(oneway?Math.round(w/3.6):2));
+  const n=oneway?Math.max(1,count):count>=4&&!(count%2)&&!(lanes%2)?count:2;
+  const d=(left?-1:1)*(ramp&&n===1?0:w*.5*(1-1/n));
   const x=s[0]-d*uz,z=s[1]+d*ux;
   let y=ground(x,z);
   if(s.deck){
@@ -211,6 +222,7 @@ function sample(path,d,out){
 }
 
 export function cars(scene,ground){
+  const lights=signals(scene,ground);
   const batches=new Map(),moving=[],pose=new T.Object3D(),a=new T.Vector3(),b=new T.Vector3();
   let network,version=-1,cx=0,cz=0,last=0,clock=0,check=0,spawn=0,material;
   function batch(type){
@@ -253,9 +265,11 @@ export function cars(scene,ground){
     clock+=dt;
     if(clock>=check&&(generation!==version||(cx-x)**2+(cz-z)**2>26**2)){
       network=lanes(blocks,x,z,quiet);
+      lights.rebuild(blocks,x,z,radius+60);
       check=clock+.62;version=generation;cx=x;cz=z;
     }
     if(!network)return;
+    lights.update();
     if(clock>=spawn&&moving.length<network.target){spawn=clock+(network.quiet?1.8:.22)+Math.random()**2*(network.quiet?7:2.1);enter(x,z)}
     for(const m of batches.values())m.count=0;
     for(let i=moving.length-1;i>=0;i--){
@@ -263,13 +277,22 @@ export function cars(scene,ground){
       // Headway only concerns other cars on this level. Keep the player,
       // pets and NPCs entirely out of the traffic simulation.
       let pace=car.speed*(.96+.087*Math.sin(car.phase+car.age*.64));
+      const road=path[1].link.seg;
+      let room=road.deck||road[7]||road.road.ramp?Infinity:lights.clearance(car,styles[car.type][0]+.75);
       for(const other of moving){
         if(car===other||Math.abs(car.y-other.y)>2.5)continue;
         const u=other.x-car.x,v=other.z-car.z,ahead=u*car.ux+v*car.uz;
         if(ahead<=0||ahead>18||Math.abs(u*car.uz-v*car.ux)>1.95)continue;
-        if(car.ux*other.ux+car.uz*other.uz>.7)pace=Math.min(pace,Math.max(0,(ahead-5)*1.35));
+        if(car.ux*other.ux+car.uz*other.uz>.7){
+          const gap=Math.max(0,ahead-5);
+          room=Math.min(room,gap);pace=Math.min(pace,gap*1.35);
+        }
       }
+      // Brake at 4 m/s², reserving a frame of travel on slow devices.
+      // Clamp late stops when a newly streamed light appears in front.
+      if(room<Infinity)pace=Math.min(pace,Math.max(0,Math.sqrt(8*room+16*dt*dt)-4*dt));
       car.pace+=Math.max(-7*dt,Math.min(2.4*dt,pace-car.pace));
+      if(dt*car.pace>room)car.pace=room/dt;
       car.age+=dt;car.at+=dt*car.pace;
       while(path.length>2&&path[1].at<car.at-2)path.shift();
       extend(car,network,ground);
@@ -313,6 +336,7 @@ export function cars(scene,ground){
     }
   }
   function reset(){
+    lights.reset();
     for(const m of batches.values()){m.removeFromParent();m.dispose();m.geometry.dispose()}
     material?.dispose();material=network=null;batches.clear();moving.length=0;
     version=-1;last=clock=check=spawn=0;

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — creator/index.js
+// World — creator/index.js
 // The player's own world (CREATOR.md), reachable as G.sys.homemade. One door for every change: run(bundle), used alike by the Bring panel, the
 // Hand, The Creator and the test driver. Land and placed things live in home/plot.js, everything else in the document of doc.js.
 // Every other file here is loaded on its own: a broken one costs one feature and never the game.

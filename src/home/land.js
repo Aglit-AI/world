@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — home/land.js
+// World — home/land.js
 // Everything Lamplea's land looks like: the shaped ground and its painted textures, the lawn, ponds, brooks, waterfalls with foam and mist,
 // rocks on tall banks, the wild growth and the Tending Post. Reads plot.js, never changes it. Untouched land looks exactly like the island's own.
 // =============================================================================

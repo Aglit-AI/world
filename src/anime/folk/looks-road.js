@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: anime/folk/looks-road.js
+// World: anime/folk/looks-road.js
 // The ruins, the south coast and those who are always on the road. How an entry works: folk/looks.js.
 // =============================================================================
 import * as THREE from 'three';

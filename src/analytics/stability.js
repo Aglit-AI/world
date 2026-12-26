@@ -6,7 +6,7 @@ const key='world.activeGame.v1';
 const root=new URL('../',import.meta.url).href;
 const build=new URL(import.meta.url).pathname.match(/^\/r\/([a-f0-9]{12})[a-f0-9]{12}\//)?.[1];
 const sent=new Set();
-let phase='boot', checkpoint=null, previous=null, lastAttempt=0, closing=false;
+let phase='boot', beforeLoss='boot', checkpoint=null, previous=null, lastAttempt=0, closing=false;
 function client(){
   const ua=navigator.userAgent;
   if(/iPhone|iPod/.test(ua))return /CriOS/.test(ua)?'iphone_chrome':/Version\/.*Safari/.test(ua)?'iphone_safari':'iphone_other';
@@ -46,7 +46,9 @@ export function exception(error,fallback='runtime',event){
   }catch{} // reporting must never interrupt a frame
 }
 export function graphicsLost(){
-  try{send('graphics_lost','WebGL','renderer');mark('graphics')}catch{}
+  if(phase!=='graphics')beforeLoss=phase;
+  mark('graphics');
+  try{send('graphics_lost','WebGL','renderer',beforeLoss)}catch{}
 }
 function mark(state){
   phase=state;
@@ -66,6 +68,17 @@ export function saved(savedAt,owner,real,solo){
   mark(real?'earth':'dream');
 }
 export function startDiagnostics(){
+  const canvas=document.getElementById('game-canvas');
+  canvas?.addEventListener('webglcontextcreationerror',()=>{
+    // Three may successfully retry with another context in this same
+    // task. Report a failed startup only if the picker never opened.
+    setTimeout(()=>{
+      if(phase==='boot')try{send('exception','WebGL','renderer')}catch{}
+    },0);
+  },{once:true});
+  canvas?.addEventListener('webglcontextrestored',()=>{
+    if(phase==='graphics')mark(beforeLoss);
+  });
   addEventListener('error',e=>exception(e.error,'runtime',e));
   addEventListener('unhandledrejection',e=>exception(e.reason,'promise'));
   addEventListener('pagehide',()=>{closing=true;clearCheckpoint()});

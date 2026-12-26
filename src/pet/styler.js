@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: pet/styler.js
+// World: pet/styler.js
 // Where a player changes their slime: the real one, standing in the world, with a panel beside it. Every change shows at once; closing
 // keeps it, "Undo" goes back to the look the page was opened with. Mouse and touch: drag to turn, tap to stroke. Keys: arrows or WASD
 // move, Q and E turn, Esc closes. Pad: stick or cross moves, A picks, LB and RB change the page, right stick turns, B closes.
@@ -7,9 +7,10 @@
 import * as THREE from 'three';
 import { G, on, emit, setMode, heightAt } from '../core.js';
 import { buildSlime } from './model.js';
+import { t as label } from '../i18n.js';
 import { CHOICES, PRESETS, SIZE, NAME_MAX, DEFAULT_LOOK, cleanLook, cleanName, sameLook, randomLook, hexToHsl, hslToHex } from './look.js';
 
-const PAGES = [['body', 'Body'], ['face', 'Face'], ['wear', 'Wear']];
+const PAGES = [['body', label('slime.tabBody', 'Body')], ['face', label('slime.face', 'Face')], ['wear', label('slime.wear', 'Wear')]];
 let S = null, root = null, ui = {}, cur = null, before = null, page = 'body', target = 'body', prevMode = 'play', onDone = null, relock = false;
 let turn = 0, turnV = 0, idle = 0, camYaw = 0, at = { x: 0, y: 0, z: 0 }, drag = null, navT = 0, heroModel = null, heroShown = true, hsl = [0, 1, 0.7], since = 0;
 export const isOpen = () => !!S;
@@ -22,14 +23,14 @@ const click = () => { const a = G.sys.audio; if (a && a.play) a.play('ui:click')
 export function init() {
   if (root) return; const css = el('link'); css.rel = 'stylesheet'; css.href = new URL('./pet.css', import.meta.url).href; document.head.append(css);
   root = el('div'); root.id = 'pet'; root.hidden = true; const stage = el('div', 'pet-stage'), panel = el('section', 'pet-panel');
-  const head = el('header'), name = el('input'); name.type = 'text'; name.maxLength = NAME_MAX; name.spellcheck = false; name.autocomplete = 'off'; name.setAttribute('aria-label', 'Name of your slime');
+  const head = el('header'), name = el('input'); name.type = 'text'; name.maxLength = NAME_MAX; name.spellcheck = false; name.autocomplete = 'off'; name.setAttribute('aria-label', label('slime.aria', 'Name of your slime'));
   name.addEventListener('input', () => { const n = cleanName(name.value, ''); if (n) change({ name: n }, false); }); name.addEventListener('blur', () => { name.value = cur ? cur.name : ''; });
   name.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); name.blur(); } });
-  head.append(name, button('pet-x', '\u00d7', () => close())); head.lastChild.setAttribute('aria-label', 'Close');
+  head.append(name, button('pet-x', '\u00d7', () => close())); head.lastChild.setAttribute('aria-label', label('common.close', 'Close'));
   const tabs = el('nav'); ui.tabs = PAGES.map(([id, text]) => { const b = button('', text, () => { click(); show(id); }); b.dataset.page = id; tabs.append(b); return b; });
   const body = el('div', 'pet-body'), foot = el('footer');
-  ui.undo = button('', 'Undo', () => { click(); change(before); show(page); }); ui.keep = button('main', 'Done', () => close());
-  foot.append(button('', 'Surprise me', () => { click(); change(randomLook(cur)); S.pet.wobble(1.2); show(page); }), ui.undo, ui.keep); ui.stay = button('pet-stay', '', () => { click(); change({ stay: !cur.stay }); });
+  ui.undo = button('', label('designer.label.Undo', 'Undo'), () => { click(); change(before); show(page); }); ui.keep = button('main', label('common.done', 'Done'), () => close());
+  foot.append(button('', label('slime.surprise', 'Surprise me'), () => { click(); change(randomLook(cur)); S.pet.wobble(1.2); show(page); }), ui.undo, ui.keep); ui.stay = button('pet-stay', '', () => { click(); change({ stay: !cur.stay }); });
   panel.append(head, tabs, body, foot, ui.stay); root.append(stage, panel); document.body.append(root); Object.assign(ui, { stage, panel, body, name });
   stage.addEventListener('pointerdown', (e) => { drag = { id: e.pointerId, x: e.clientX, far: 0 }; try { stage.setPointerCapture(e.pointerId); } catch (err) { /* turning still works inside the picture */ } if (document.activeElement) document.activeElement.blur(); });
   stage.addEventListener('pointermove', (e) => { if (!drag || drag.id !== e.pointerId) return; const d = e.clientX - drag.x; drag.x = e.clientX; drag.far += Math.abs(d); turn += d * 0.011; turnV = d * 0.3; idle = 0; });
@@ -41,9 +42,9 @@ export function init() {
 function section(title, ...kids) { const s = el('div', 'pet-sec'); if (title) s.append(el('h3', '', title)); s.append(...kids); ui.body.append(s); return s; }
 /** A grid of choices with small pictures of the real thing. */
 function pictures(field, cls = '') {
-  const g = el('div', 'pet-grid ' + cls); for (const c of CHOICES[field]) { const b = button('pic', '', () => { click(); change({ [field]: c.id }); S.pet.wobble(0.6); }), i = el('i'); b.append(i, el('span', '', c.name)); b.dataset.f = field; b.dataset.v = c.id; g.append(b); if (c.id !== 'none') picture(field, c.id, i); } return g;
+  const g = el('div', 'pet-grid ' + cls); for (const c of CHOICES[field]) { const b = button('pic', '', () => { click(); change({ [field]: c.id }); S.pet.wobble(0.6); }), i = el('i'); b.append(i, el('span', '', label('slime.' + field + '.' + c.id, c.name))); b.dataset.f = field; b.dataset.v = c.id; g.append(b); if (c.id !== 'none') picture(field, c.id, i); } return g;
 }
-function words(field) { const g = el('div', 'pet-words'); for (const c of CHOICES[field]) { const b = button('', c.name, () => { click(); change({ [field]: c.id }); }); b.dataset.f = field; b.dataset.v = c.id; g.append(b); } return g; }
+function words(field) { const g = el('div', 'pet-words'); for (const c of CHOICES[field]) { const b = button('', label('slime.' + field + '.' + c.id, c.name), () => { click(); change({ [field]: c.id }); }); b.dataset.f = field; b.dataset.v = c.id; g.append(b); } return g; }
 function slider(label, min, max, step, get, set) {
   const l = el('label', 'pet-slide'), r = el('input'); r.type = 'range'; r.min = min; r.max = max; r.step = step; r.value = get(); r.addEventListener('input', () => { idle = 0; set(+r.value); }); r._get = get; l.append(el('span', '', label), r); ui.sliders.push(r); return l;
 }
@@ -51,21 +52,21 @@ function show(id) {
   page = id; ui.sliders = []; queue.length = 0; const top = ui.body.dataset.page === id ? ui.body.scrollTop : 0; ui.body.dataset.page = id; ui.body.textContent = '';
   if (id === 'body') {
     if (cur.pattern === 'plain' || cur.pattern === undefined) target = 'body';
-    const which = el('div', 'pet-words'), sw = el('div', 'pet-swatches'); for (const [k, t] of [['body', 'Skin'], ['mark', 'Pattern']]) { const b = button('', t, () => { click(); target = k; hsl = hexToHsl(cur[k]); mark(); }); b.dataset.target = k; which.append(b); } ui.which = which;
-    for (const p of PRESETS) { const b = button('', '', () => { click(); change(target === 'mark' ? { mark: p[0] } : { body: p[0], mark: p[1] }); hsl = hexToHsl(cur[target]); mark(); }); b.style.background = 'linear-gradient(135deg, ' + p[0] + ' 72%, ' + p[1] + ' 72%)'; b.title = p[2]; b.setAttribute('aria-label', p[2]); b.dataset.preset = p[0]; sw.append(b); }
+    const which = el('div', 'pet-words'), sw = el('div', 'pet-swatches'); for (const [k, t] of [['body', label('slime.skin', 'Skin')], ['mark', label('slime.pattern', 'Pattern')]]) { const b = button('', t, () => { click(); target = k; hsl = hexToHsl(cur[k]); mark(); }); b.dataset.target = k; which.append(b); } ui.which = which;
+    for (const p of PRESETS) { const b = button('', '', () => { click(); change(target === 'mark' ? { mark: p[0] } : { body: p[0], mark: p[1] }); hsl = hexToHsl(cur[target]); mark(); }); b.style.background = 'linear-gradient(135deg, ' + p[0] + ' 72%, ' + p[1] + ' 72%)'; b.title = label('slime.paint.' + p[0].slice(1), p[2]); b.setAttribute('aria-label', b.title); b.dataset.preset = p[0]; sw.append(b); }
     hsl = hexToHsl(cur[target]); const mix = (i) => (v) => { hsl[i] = v; change({ [target]: hslToHex(...hsl) }); };
-    const hue = slider('Colour', 0, 359, 1, () => Math.round(hsl[0]), mix(0)); hue.lastChild.classList.add('hue');
-    section('Colour', which, sw, hue, slider('Strength', 0, 1, 0.01, () => hsl[1], mix(1)), slider('Light', 0.2, 0.95, 0.01, () => hsl[2], mix(2)));
-    section('Pattern', pictures('pattern')); section('Jelly', words('finish')); section('', slider('Size', SIZE.min, SIZE.max, SIZE.step, () => cur.size, (v) => { change({ size: v }); S.pet.wobble(0.25); }));
-  } else if (id === 'face') { section('Eyes', pictures('eyes', 'three')); section('Mouth', pictures('mouth', 'three')); section('Cheeks', pictures('cheeks')); }
-  else { section('Hat', pictures('hat')); section('Around the neck', pictures('neck')); section('Leaves behind it', words('trail')); }
+    const hue = slider(label('slime.body', 'Colour'), 0, 359, 1, () => Math.round(hsl[0]), mix(0)); hue.lastChild.classList.add('hue');
+    section(label('slime.body', 'Colour'), which, sw, hue, slider(label('slime.strength', 'Strength'), 0, 1, 0.01, () => hsl[1], mix(1)), slider(label('slime.light', 'Light'), 0.2, 0.95, 0.01, () => hsl[2], mix(2)));
+    section(label('slime.pattern', 'Pattern'), pictures('pattern')); section(label('slime.jelly', 'Jelly'), words('finish')); section('', slider(label('slime.size', 'Size'), SIZE.min, SIZE.max, SIZE.step, () => cur.size, (v) => { change({ size: v }); S.pet.wobble(0.25); }));
+  } else if (id === 'face') { section(label('slime.eyes', 'Eyes'), pictures('eyes', 'three')); section(label('slime.mouth', 'Mouth'), pictures('mouth', 'three')); section(label('slime.cheeks', 'Cheeks'), pictures('cheeks')); }
+  else { section(label('slime.hat', 'Hat'), pictures('hat')); section(label('slime.neck', 'Around the neck'), pictures('neck')); section(label('slime.trail', 'Leaves behind it'), words('trail')); }
   ui.body.scrollTop = top; mark();
 }
 /** Show what is chosen now. */
 function mark() {
   for (const b of root.querySelectorAll('[data-f]')) { const v = b.dataset.v === cur[b.dataset.f]; b.classList.toggle('on', v); b.setAttribute('aria-pressed', v); } for (const b of ui.tabs) b.classList.toggle('on', b.dataset.page === page);
   if (page === 'body') { ui.which.hidden = cur.pattern === 'plain'; if (cur.pattern === 'plain' && target === 'mark') { target = 'body'; hsl = hexToHsl(cur.body); } for (const b of ui.which.children) b.classList.toggle('on', b.dataset.target === target); for (const b of root.querySelectorAll('[data-preset]')) b.classList.toggle('on', b.dataset.preset === cur[target]); for (const r of ui.sliders) if (r !== document.activeElement) r.value = r._get(); }
-  if (document.activeElement !== ui.name) ui.name.value = cur.name; ui.undo.disabled = sameLook(cur, before); ui.stay.textContent = cur.stay ? 'Take ' + cur.name + ' along again' : 'Leave ' + cur.name + ' at home';
+  if (document.activeElement !== ui.name) ui.name.value = cur.name; ui.undo.disabled = sameLook(cur, before); ui.stay.textContent = cur.stay ? label('slime.along', 'Take {name} along again', {name:cur.name}) : label('slime.leave', 'Leave {name} at home', {name:cur.name});
 }
 function change(part) { idle = 0; cur = S.setLook(cleanLook(part, cur), { save: false }); mark(); }
 
@@ -77,7 +78,7 @@ export function open(pet, { onDone: done = null, page: first = 'body' } = {}) {
 }
 function shut() {
   const done = onDone, s = S, look = cur; S = null; onDone = null; drag = null; queue.length = 0; root.hidden = true; document.body.classList.remove('pet-open'); if (document.activeElement && root.contains(document.activeElement)) document.activeElement.blur();
-  G.three.camera.clearViewOffset(); if (heroModel) heroModel.visible = heroShown; heroModel = null; s.setLook(look); if (look.stay && !before.stay) emit('toast', { text: look.name + ' stays at home. Bring your slime back from the pause menu.', kind: 'info' }); emit('ui:close', { menu: 'pet' }); if (done) done(look);
+  G.three.camera.clearViewOffset(); if (heroModel) heroModel.visible = heroShown; heroModel = null; s.setLook(look); if (look.stay && !before.stay) emit('toast', { text: label('slime.stays','{name} stays at home. Bring your slime back from the pause menu.', {name:look.name}), kind: 'info' }); emit('ui:close', { menu: 'pet' }); if (done) done(look);
 }
 export function close() { if (!S) return; const mode = prevMode, lock = relock; shut(); if (G.mode === 'menu') { setMode(mode); if (lock && mode === 'play') G.sys.input.requestPointerLock(); } }
 

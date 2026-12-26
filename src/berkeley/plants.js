@@ -5,7 +5,11 @@ import {crownRadius} from './crown.js';
 function plantKind(x,z,n,habitat,flora,mapped,burialGround){
   const has=k=>flora?.has(k),roll=n*29.79%1,accent=n*91.21%1;
   const grove=habitat==='wood'||habitat==='forest',low=habitat==='scrub',garden=habitat==='garden'||habitat==='orchard';
-  if(mapped)return mapped==='palm'?(accent>.63?'fanPalm':'featherPalm'):mapped;
+  mapped=mapped?.kind??mapped;
+  if(mapped==='needleleaf')return 'pine_b';
+  if(mapped==='palm')return accent>.63?'fanPalm':'featherPalm';
+  // Unrecognized species still get the local plant mix and a finite clearance.
+  if(mapped&&Object.hasOwn(reach,mapped))return mapped;
   if(has('coastOak')&&(grove||habitat==='park')&&roll<(grove?.57:.34))return 'coastOak';
   if(has('desert')&&(low||roll<.24))return 'desert';
   if(has('fern')&&roll<(low?.52:grove?.32:.12))return 'fern';
@@ -24,23 +28,38 @@ function plantKind(x,z,n,habitat,flora,mapped,burialGround){
 
 // Maximum horizontal reach of the kit meshes across detail levels and of the
 // procedural fronds. Keep a small additional margin for walls and wind.
-const reach={...crownRadius,coastOak:crownRadius.tree_twisted_b,fanPalm:2.85,featherPalm:4,desert:1.07,fern:1.1,banana:2.5,bamboo:1.61,shrub:crownRadius.bush};
+const reach={...crownRadius,redwood:crownRadius.pine_c,coastOak:crownRadius.tree_twisted_b,fanPalm:2.85,featherPalm:4,desert:1.07,fern:1.1,banana:2.5,bamboo:1.61,shrub:crownRadius.bush};
+// Pivot-to-top metres in assets/anime/world/world.json. Palm tops include
+// the fronds above the trunk hub in palms.js. Match the buried base below.
+const top={tree_round_a:7.02,tree_round_b:9.18,tree_round_c:6.76,coastOak:15.46,
+  redwood:8.49,pine_b:10,shrub:1.35,fanPalm:10.5,featherPalm:9.01};
+function horizontal(size,kind,mapped){
+  if(mapped?.hedge)return 1.04;
+  if(!mapped?.height||!top[kind])return size;
+  // Short saplings need smaller crowns. Don't infer a giant crown from
+  // height alone on mature trees, particularly columnar conifers.
+  return Math.min(size,Math.sqrt(mapped.height/top[kind]));
+}
 export function plantRadius([x,z,habitat,mapped],flora,burialGround){
   const n=Math.abs(Math.sin(x*3.1+z*1.6)),size=.76+.57*n;
   const kind=plantKind(x,z,n,habitat,flora,mapped,burialGround);
-  let width=size;
+  if(mapped?.spread)return reach[kind]*mapped.spread+.45;
+  let width=horizontal(size,kind,mapped);
   if(kind.startsWith('tree_')){
     const grove=habitat==='wood'||habitat==='forest',garden=habitat==='garden'||habitat==='orchard';
     width*=(garden?.71:grove?1.16:1)*(habitat==='street'?.76:.89+.21*(n*91.21%1))*Math.max(1,.86+.21*(n*29.79%1));
   }else if(kind==='coastOak')width*=.77+.18*n;
   else if(kind.startsWith('pine_'))width*=.78+.3*n;
-  else if(kind==='shrub')width*=habitat==='scrub'?1.3:.95;
+  else if(kind==='shrub'&&!mapped?.hedge)width*=habitat==='scrub'?1.3:.95;
   return reach[kind]*width+.45;
 }
 
-export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,palm,burialGround},mapped){
+export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,lowPlant,palm,burialGround},mapped){
   const y=ground(x,z)-.085;
   if(y<=-96)return;
+  const kind=plantKind(x,z,n,habitat,flora,mapped,burialGround);
+  size=horizontal(size,kind,mapped);
+  const vertical=mapped?.height&&top[kind]?(mapped.height+.085)/top[kind]:0;
   const has=k=>flora?.has(k),yaw=n*19.42;
   const roll=(n*29.79)%1,accent=(n*91.21)%1;
   const grove=habitat==='wood'||habitat==='forest',low=habitat==='scrub',garden=habitat==='garden'||habitat==='orchard';
@@ -49,8 +68,12 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,palm,bu
     box(x+u*size,y+h*size/2,z+v*size,width*size,h*size,width*size,yaw,tint);
   }
   function shrub(scale){
+    if(mapped?.hedge){
+      put('bush',x,y,z,yaw,size,vertical||1,size,'#5a914a');
+      return;
+    }
     const bloom=(garden||has('shrub'))&&accent>.53;
-    put(bloom?'bush_flowers':'bush',x,y,z,yaw,scale,scale*(low?.72:1),scale,accent>.5?'#86b74e':'#5a9d56');
+    put(bloom?'bush_flowers':'bush',x,y,z,yaw,scale,kind==='shrub'&&vertical||scale*(low?.72:1),scale,accent>.5?'#86b74e':'#5a9d56');
   }
   // Drooping blades use two tones along a folded central vein.
   function crown(h,r,w,count){
@@ -67,26 +90,33 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,palm,bu
   }
   function addPalm(kind){
     const fan=kind==='fanPalm'||(kind==='palm'&&accent>.63);
-    const h=4.8+accent*3+(fan?1.6:0);
-    trunk?.(x,y,z,.21*size,h*size,fan?'Fan palm':'Feather palm');
+    if(mapped?.spread)size=mapped.spread;
+    const h=vertical?vertical*(fan?7.9:6.3)/size:4.8+accent*3+(fan?1.6:0);
+    trunk?.(x,y,z,.21*size,h*size,mapped?.label||(fan?'Fan palm':'Feather palm'));
     palm(x,y,z,yaw,size,h,fan,accent);
   }
-  const kind=plantKind(x,z,n,habitat,flora,mapped,burialGround);
   if(kind==='fanPalm'||kind==='featherPalm')return addPalm(kind);
+  if(kind==='redwood'){
+    // Reuse the conifer LODs with a taller profile and the same crown clearance.
+    put('pine_c',x,y,z,yaw,size,vertical||size*(1.48+.24*accent),size,accent<.5?'#356b55':'#40785c','Coast redwood');
+    return;
+  }
   if(kind==='coastOak'){
     // Use a broad, lower, evergreen form on already accepted tree points.
     // Keep the largest axis identical to the footprint clearance calculation.
-    const w=size*(.77+.18*n),h=size*(.45+.2*accent);
+    const w=size*(.77+.18*n),h=vertical||size*(.45+.2*accent);
     put('tree_twisted_b',x,y,z,yaw,w,h,w*(.8+.19*accent),
       accent<.33?'#4b8952':accent<.67?'#739347':'#548b5e','Coast live oak');
     return;
   }
   if(kind==='desert'){
+    lowPlant?.(x,y,z,'Desert succulent');
     crown(.12,1.06,.17,10);
     if(accent>.6){stem(0,0,1.7,.053,'#b18e50');stem(0,0,1.84,.025,'#fcac51')}
     return;
   }
   if(kind==='fern'){
+    lowPlant?.(x,y,z,'Fern');
     for(let i=0;i<6;i++){
       const a=yaw+i*2.4,h=.56+.24*Math.sin(i),u=point(a,0,0),v=point(a,.91,h);
       tri(u,point(a,.44,h*.44,.045),v,'#80b847');
@@ -125,12 +155,18 @@ export function plant(x,z,n,size,habitat,flora,{ground,box,tri,put,trunk,palm,bu
   }
   if(kind.startsWith('pine_')){
     const width=size*(.78+.3*n);
-    put(kind,x,y,z,yaw,width,size*(1+.26*accent),width,accent<.5?'#43846c':'#6eaa74');
+    put(kind,x,y,z,yaw,width,vertical||size*(1+.26*accent),width,accent<.5?'#43846c':'#6eaa74',(mapped?.kind??mapped)==='needleleaf'?'Conifer':'Pine');
+    return;
+  }
+  // Inventory silhouettes use fixed proportions independent of the
+  // coordinate frame. Keep the same width on both axes for clearance.
+  if(mapped?.spread){
+    put(kind,x,y,z,yaw,mapped.spread,mapped.rise,mapped.spread,mapped.tint,mapped.label);
     return;
   }
   const scale=size*(garden?.71:grove?1.16:1);
   const tint=garden&&accent<.13?'#f6b4bc':accent<.36?'#64af62':accent<.7?'#87bf49':'#a5ca59';
   const width=scale*(habitat==='street'?.76:.89+.21*accent);
-  put(kind,x,y,z,yaw,width,scale,width*(.86+.21*roll),tint);
-  if(roll>.68)shrub(size*.83);
+  put(kind,x,y,z,yaw,width,vertical||scale,width*(.86+.21*roll),tint,mapped?.label);
+  if(!mapped&&roll>.68)shrub(size*.83);
 }

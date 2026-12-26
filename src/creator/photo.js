@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — creator/photo.js
+// World — creator/photo.js
 // Small pictures of everything one can bring, taken from the real figures: one per frame at most, kept in memory. And the ghosts in the hand.
 // =============================================================================
 import * as THREE from 'three';

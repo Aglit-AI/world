@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — link/check.js
+// World — link/check.js
 // A small, strict checker for the tool schemas in tools.js. Run by the server before a call is relayed, and again in the tab
 // before anything is changed. Pure: no DOM, no node. Supports only what tools.js uses, and refuses anything it does not know.
 // =============================================================================

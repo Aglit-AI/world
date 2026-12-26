@@ -19,8 +19,8 @@ import { LOWLAND_FOES, LOWLAND_CAMPS, LOWLAND_CHESTS, LOWLAND_ITEMS } from './mo
 import { EARTH_CAMPS, EARTH_CHESTS } from './earth/camps.js';
 import { RACHEL, RACHEL_TALK } from './rachel/who.js';
 export const GAME = {
-  title: 'Aglitica',
-  subtitle: '',
+  title: 'Aglit',
+  subtitle: 'The world as we know it',
   version: '1.0.0',
   saveVersion: 1,
   saveKey: 'lumenreach.save.v1',
@@ -240,7 +240,7 @@ export const BIOME_IDS = ['meadow', 'highlands', 'marsh', 'badlands', 'peak', 'c
 
 export const BIOMES = {
   meadow: {
-    id: 'meadow', name: 'Sunmeadow Vale', blurb: 'Rolling gold-green hills around Dwamptopia.',
+    id: 'meadow', name: 'Sunmeadow Vale', blurb: 'Rolling gold-green hills around World.',
     anchors: [{ x: 0, z: 250, r: 300 }, { x: -150, z: 330, r: 220 }, { x: 110, z: 60, r: 150 }],
     surface: 'grass', levels: [1, 5],
     palette: {
@@ -428,7 +428,7 @@ export const WORLD = {
 // Village of Dwampville. Building coords are ABSOLUTE world x,z. w = width (x), d = depth (z), h = wall height.
 // world.js builds meshes + colliders from this list (kind decides the look), free to add fences/lamps/props.
 export const VILLAGE = {
-  id: 'lanternrest', name: 'Dwamptopia', x: -20, z: 300, radius: 62, groundY: 10,
+  id: 'lanternrest', name: 'World', x: -20, z: 300, radius: 62, groundY: 10,
   // Where people walk: [x, z] points and half the paved width. Lamp Lane runs from the south field up to the Warden Hall; the rest leave it.
   // world.js paves these, core.js reads them for footsteps, and the trails outside (world.js ROADS) join their ends.
   lanes: [
@@ -511,7 +511,7 @@ export const UPDRAFTS = [
 
 // Named places: quests.js emits 'area:entered' (banner + jingle) the first time each visit.
 export const AREAS = [
-  { id: 'lanternrest',  name: 'Dwamptopia',            subtitle: 'Village of the Lantern Wardens', x: -20,  z: 300,  r: 70, music: 'village' },
+  { id: 'lanternrest',  name: 'World',            subtitle: 'Village of the Lantern Wardens', x: -20,  z: 300,  r: 70, music: 'village' },
   { id: 'windmill',     name: 'Windmill Rise',          subtitle: 'Sunmeadow Vale',                 x: 92,   z: 186,  r: 45 },
   { id: 'mirror_lake',  name: 'Mirror Lake',            subtitle: 'Sunmeadow Vale',                 x: -165, z: 205,  r: 70 },
   { id: 'pine_gate',    name: 'Pinecrown Gate',         subtitle: 'Pinecrown Highlands',            x: -232, z: 118,  r: 50 },
@@ -583,7 +583,7 @@ export const RARITY = {
 };
 
 export const CURRENCIES = {
-  glint:     { id: 'glint',     name: 'Glint',     icon: 'glint',     desc: 'Chips of skyglass polished by many pockets. Dwamptopia runs on them.' },
+  glint:     { id: 'glint',     name: 'Glint',     icon: 'glint',     desc: 'Chips of skyglass polished by many pockets. World runs on them.' },
   starseeds: { id: 'starseeds', name: 'Starseeds', icon: 'starseed',  desc: 'Warm little lights that fall through the Hollow. The Creator takes them for a new look, a weapon shape or a flourish, never for strength. Found only by adventuring.' },
   shards:    { id: 'shards',    name: 'Hollow Shards', icon: 'shard', desc: 'Splinters of the missing sky. Offer them at the Skyloom.' },
 };
@@ -637,7 +637,7 @@ export const HEROES = {
     id: 'sorrel', name: 'Sorrel', fullName: 'Sorrel Embergale', title: 'Junior Lantern Warden',
     element: 'ember', weaponType: 'sword', startWeapon: 'wardens_brand',
     base: { hp: 980, atk: 24, def: 48 },
-    bio: 'Newest of the Lantern Wardens and the fastest courier Dwamptopia ever had, mostly because he never ' +
+    bio: 'Newest of the Lantern Wardens and the fastest courier World ever had, mostly because he never ' +
          'remembers to stop. Carries a blade that smoulders when he gets excited, which is always.',
     quote: 'If a dwamp has gone out, somebody has to go and light it. Might as well be somebody quick!',
     colors: { primary: '#e8432e', secondary: '#fff1d6', accent: '#ffc83a', ui: '#ff6a3d' },
@@ -969,6 +969,11 @@ export const ITEMS = {
   sunberry:        it('sunberry', 'Sunberry', 'gather', 1, 'berry', 'Sweet, warm and slightly fizzy. Restores a sliver of health raw.', { price: 14, use: { heal: { frac: 0.04, flat: 20 }, target: 'hero' } }),
   meadow_wheat:    it('meadow_wheat', 'Meadow Wheat', 'gather', 1, 'wheat', 'Grows wild on every sunny slope of the Vale.', { price: 10 }),
   wild_egg:        it('wild_egg', 'Speckled Egg', 'gather', 1, 'egg', 'Look for pairs in meadow nests. Hill-quail return every 7 minutes. Resting adult hens lay eggs too.', { price: 16 }),
+  pine_cone:       it('pine_cone', 'Pine Cone', 'gather', 1, 'nut', 'Its scales open on sunny days. A dab of sap still sticks to your thumb.', { sell: 4 }),
+  acorn:           it('acorn', 'Acorn', 'gather', 1, 'nut', 'A glossy oak seed in a tiny cap. A squirrel is watching you closely.', { sell: 4 }),
+  redwood_cone:    it('redwood_cone', 'Redwood Cone', 'gather', 1, 'nut', 'A cone from a towering redwood. It fits inside a closed fist.', { sell: 4 }),
+  palm_frond:      it('palm_frond', 'Palm Frond', 'gather', 1, 'leaf', 'A strip of palm frond, neatly folded by the wind.', { sell: 2 }),
+  fallen_leaf:     it('fallen_leaf', 'Fallen Leaf', 'gather', 1, 'leaf', 'Hold it up to the light and trace the little rivers running through it.', { sell: 1 }),
   pine_nut:        it('pine_nut', 'Bluepine Nut', 'gather', 1, 'nut', 'Resinous and rich. The squirrels of Pinecrown consider this theft.', { price: 16 }),
   honeycomb:       it('honeycomb', 'Ridge Honeycomb', 'gather', 2, 'honey', 'Highland bees make it from pine blossom. Dark and smoky.', { price: 34 }),
   glowcap:         it('glowcap', 'Glowcap', 'gather', 2, 'mushroom', 'A marsh mushroom that glows teal. Safe to eat; alarming to digest.', { price: 30 }),
@@ -991,7 +996,7 @@ export const ITEMS = {
   emberroot_curry: it('emberroot_curry', 'Emberroot Curry', 'food', 3, 'curry', 'Brings a tear to the eye. Crit rate +10% and crit damage +20% for 3 minutes.', { price: 280, use: { buff: { id: 'food_crit', name: 'Fired Up', dur: 180, stats: { crit: 0.10, critDmg: 0.20 } }, target: 'party' } }),
   frostmint_sorbet: it('frostmint_sorbet', 'Frostmint Sorbet', 'food', 3, 'sorbet', 'Numbs the tongue and, apparently, the rest of you. DEF +30% for 3 minutes.', { price: 240, use: { buff: { id: 'food_def', name: 'Cool-Headed', dur: 180, stats: { defPct: 0.30 } }, target: 'party' } }),
   lantern_cake:    it('lantern_cake', 'Lantern Cake', 'food', 3, 'cake', 'A festival cake with a sugar flame. Revives a fallen hero with 35% HP.', { price: 300, use: { revive: 0.35, target: 'hero' } }),
-  lanternrest_feast: it('lanternrest_feast', 'Dwamptopia Feast', 'food', 4, 'feast', 'Everything good on one table. Heals the party for 45% HP and grants ATK +10%, DEF +10% for 5 minutes.', { price: 700, use: { heal: { frac: 0.45, flat: 300 }, buff: { id: 'food_feast', name: 'Well Fed', dur: 300, stats: { atkPct: 0.10, defPct: 0.10 } }, target: 'party' } }),
+  lanternrest_feast: it('lanternrest_feast', 'World Feast', 'food', 4, 'feast', 'Everything good on one table. Heals the party for 45% HP and grants ATK +10%, DEF +10% for 5 minutes.', { price: 700, use: { heal: { frac: 0.45, flat: 300 }, buff: { id: 'food_feast', name: 'Well Fed', dur: 300, stats: { atkPct: 0.10, defPct: 0.10 } }, target: 'party' } }),
   phial_of_dawn:   it('phial_of_dawn', 'Phial of Dawn', 'food', 4, 'phial', 'Bottled first light. Revives a fallen hero with 60% HP.', { price: 520, use: { revive: 0.60, target: 'hero' } }),
   // --- experience
   lore_leaf:       it('lore_leaf', 'Lore Leaf', 'xp', 2, 'leaf', 'A pressed page of field notes. Grants 250 XP to a hero.', { price: 120, xp: 250 }),
@@ -1572,7 +1577,7 @@ D.wick_idle = { lines: [
 ] };
 D.wick_lore = { lines: [
   ['elder_wick', "Look up. See the patch with no stars, like a pane knocked out of a window? That is the Hollow."],
-  ['elder_wick', "Long ago the sky over Dwamptopia cracked and a piece of it fell, temple and all. The Waydwamps were raised to prop up what was left."],
+  ['elder_wick', "Long ago the sky over World cracked and a piece of it fell, temple and all. The Waydwamps were raised to prop up what was left."],
   ['elder_wick', "So we keep them lit. It is not a glamorous job. It is only the one keeping the roof on."],
 ] };
 D.wick_idle_epilogue = { lines: [
@@ -2020,9 +2025,9 @@ export const QUESTS = {
   },
   sq_moths: {
     id: 'sq_moths', type: 'side', name: 'Biscuit and the Runaway Lampmoths', giver: 'juno', requires: { flag: 'windkite' }, offer: 'sq_moths_offer',
-    summary: "Three baby lampmoths have escaped. They will be sitting on something that glows, somewhere around Dwamptopia.",
+    summary: "Three baby lampmoths have escaped. They will be sitting on something that glows, somewhere around World.",
     steps: [
-      { text: 'Find the three lampmoths around Dwamptopia', objectives: [{ type: 'interact', target: 'moth_crumb' }, { type: 'interact', target: 'moth_dumpling' }, { type: 'interact', target: 'moth_flaps' }] },
+      { text: 'Find the three lampmoths around World', objectives: [{ type: 'interact', target: 'moth_crumb' }, { type: 'interact', target: 'moth_dumpling' }, { type: 'interact', target: 'moth_flaps' }] },
       { text: 'Return the lampmoths to Juno', objectives: [{ type: 'talk', npc: 'juno', dialogue: 'sq_moths_end' }] },
     ],
     rewards: { glint: 200, starseeds: 30, items: [['relic:lampwick_charm', 1]] },
@@ -2206,7 +2211,7 @@ export const TIPS = [
   'Frozen foes shatter under heavy hits: a charged attack, a plunge or an ultimate.',
   'Rain soaks everything, friend and foe. Rime freezes soaked enemies solid.',
   'Hollow Shards hum. If you can hear one, look up.',
-  'Offer Hollow Shards at the Skyloom in Dwamptopia to weave more stamina.',
+  'Offer Hollow Shards at the Skyloom in World to weave more stamina.',
   'Cooked food heals far more than raw ingredients. Pella\'s cookpot is always free to use.',
   'Starseeds are found in chests, quests and Warden rounds. They cannot be bought, only earned.',
   'Open the map (M) to travel to any Waydwamp or distant shore, even on your first day.',
@@ -2220,7 +2225,7 @@ export const TIPS = [
 // -----------------------------------------------------------------------------
 // Waylamps (teleport waypoints). start:true = lit in a new game.
 export const WAYPOINTS = [
-  {id: "wl_village", name: "Dwamptopia Waydwamp", x: -10, z: 248, biome: "meadow", start: true},
+  {id: "wl_village", name: "World Waydwamp", x: -10, z: 248, biome: "meadow", start: true},
   {id: "wl_meadow", name: "Windmill Rise Waydwamp", x: 90.4, z: 187, biome: "meadow"},
   {id: "wl_lake", name: "Mirror Lake Waydwamp", x: -211.6, z: 268.2, biome: "meadow"},
   {id: "wl_ridge", name: "Pinecrown Gate Waydwamp", x: -232, z: 122, biome: "highlands"},

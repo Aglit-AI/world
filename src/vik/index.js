@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: vik/index.js
+// World: vik/index.js
 // What moves at The Open Secret besides Vik: steam over the pots and bowls, and his welcome when somebody walks in. He himself walks,
 // talks and sells with the other townsfolk (folk/), the building stands in the land (house.js). init(ctx) once, update(dt) every frame.
 // =============================================================================

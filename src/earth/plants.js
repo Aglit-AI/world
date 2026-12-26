@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: earth/plants.js — what grows and stands on the wide lands.
+// World: earth/plants.js — what grows and stands on the wide lands.
 //   models   our own, built in code (amberbough, umbrella leaf, candle caps, six-sided stone), and the CC0 kit's in the colours of the land
 //   seeds    where each thing stands: worked out per chunk from fixed numbers, the same for everybody, forgotten with the chunk
 //   Crowd    draws them: one buffer per model and detail step, filled again when the view moves

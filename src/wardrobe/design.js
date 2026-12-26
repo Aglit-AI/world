@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — wardrobe/design.js
+// World — wardrobe/design.js
 // A whole new outfit as data: what Lucas (the model behind him) may answer to a wish, what is saved with a hero and what others in the
 // shared world receive. Pure: no three.js, no DOM. The server and the page both run checkDesign; drawing is ours alone (designcut.js).
 //   Everything is a number in a range, a word from a list here, or a colour. There is no free text, no name, no address and no code,

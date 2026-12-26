@@ -1,4 +1,5 @@
 .DS_Store
+._*
 node_modules/
 cloudflare/world-address/.wrangler/
 *.log

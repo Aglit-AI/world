@@ -8,6 +8,7 @@ import { FISH_BY_ID } from './fish.js';
 
 // body, belly and fins of every fish, and how long its body is for its height
 export const LOOK = {
+  fish_crayfish:['#b44132','#ffaf68','#762932',1.2],
   fish_glassback: ['#9ed8d2', '#e8f6ee', '#5fa8a8', 1], fish_moonbelly: ['#6f7fb8', '#fff3c4', '#4d5a94', 0.85], fish_lanternfin: ['#3f5f8a', '#ffd77a', '#ffb347', 1],
   fish_mirrorminnow: ['#c4d2de', '#ffffff', '#8fa4b8', 1.3], fish_combray: ['#8b8f98', '#dcdcd6', '#686c78', 0.8], fish_tidewhistle: ['#3f8fc0', '#d8f0f4', '#2a6a9a', 1.2],
   fish_gullgulp: ['#a8683f', '#f0d8b0', '#7a4428', 0.7], fish_starspine: ['#4a3f86', '#c8b8f4', '#ffe08a', 2.3], fish_mudsnoot: ['#7a6248', '#d8c49a', '#5a4632', 1.7],
@@ -19,16 +20,42 @@ const flat = (pts, m) => { const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[
 export function fishModel(id) {
   const [back, belly, fin, long] = LOOK[id] || LOOK.fish_combray, g = new THREE.Group(), h = 0.2 / Math.sqrt(long);
   const mB = toonMat(back), mW = toonMat(belly), mF = toonMat(fin);
+  if(id==='fish_crayfish'){
+    const shell=new THREE.SphereGeometry(1,10,7), claws=[];
+    function part(x,y,z,w,h,d,mat){
+      const m=new THREE.Mesh(shell,mat);m.position.set(x,y,z);m.scale.set(w,h,d);g.add(m);return m;
+    }
+    part(.035,0,0,.246,.127,.13,mB);
+    for(let i=0;i<5;i++)part(-.153-.061*i,-.004*i,0,.082,.103-.009*i,.116-.008*i,i%2?mF:mB);
+    for(const s of [-1,1]){
+      part(-.435,-.028,.062*s,.103,.023,.075,mW);
+      part(.174,.078,.079*s,.028,.028,.028,toonMat('#241f3d'));
+      for(let i=0;i<4;i++)part(.109-i*.077,-.072,.149*s,.018,.019,.124,mW).rotation.y=s*(i-1)*.22;
+      part(.207,0,.142*s,.141,.036,.033,mF).rotation.y=-s*.55;
+      part(.344,.02,.194*s,.119,.064,.071,mB);
+      claws.push(part(.42,.034,.131*s,.089,.025,.021,mW));
+    }
+    g.userData.swim=t=>claws.forEach((q,i)=>q.rotation.y=(i?1:-1)*(.24+.22*Math.sin(9*t)));
+    return g;
+  }
+  const fins=[];
   const body = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), mB); body.scale.set(0.42, h, h * 0.55); g.add(body);
   const low = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), mW); low.scale.set(0.385, h * 0.8, h * 0.53); low.position.set(0.015, -h * 0.24, 0); g.add(low);
   const tail = flat([[0, 0.02], [-0.22, 0.17], [-0.15, 0], [-0.22, -0.17], [0, -0.02]], mF); tail.position.x = -0.38; g.add(tail);
   const top = flat([[0.12, 0], [0.0, h * 0.75], [-0.16, h * 0.5], [-0.2, 0]], mF); top.position.y = h * 0.86; g.add(top);
   for (const z of [1, -1]) {
-    const f = flat([[0, 0], [-0.14, 0.03], [-0.12, -0.08]], mF); f.position.set(0.12, -h * 0.25, h * 0.52 * z); f.rotation.y = 0.5 * z; g.add(f);
+    const f = flat([[0, 0], [-0.14, 0.03], [-0.12, -0.08]], mF); f.position.set(0.12, -h * 0.25, h * 0.52 * z); f.rotation.y = 0.5 * z; g.add(f); fins.push(f);
     const w = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 10), toonMat('#ffffff')); w.position.set(0.285, h * 0.22, h * 0.36 * z); w.scale.z = 0.6; g.add(w);
     const p = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), toonMat('#241f3d')); p.position.set(0.298, h * 0.22, h * 0.36 * z + 0.017 * z); p.scale.z = 0.6; g.add(p);
   }
   if (id === 'fish_lanternfin') { const l = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), toonMat('#ffe9a0', { emissive: '#ffc84a', emissiveIntensity: 0.7 })); l.position.set(0.4, h + 0.06, 0); g.add(l); }
+  const rate=(long>1.25?17:long<.9?7:11)+(FISH_BY_ID[id]?.pull||1);
+  g.userData.swim=t=>{
+    const vigor=.22+.78*Math.exp(-t*1.2);
+    tail.rotation.y=Math.sin(t*rate)*vigor*.88;
+    top.rotation.x=.18*Math.sin(t*rate-.68)*vigor;
+    fins.forEach((f,i)=>f.rotation.y=(i?-1:1)*(.5+.37*Math.sin(t*rate*.62)*vigor));
+  };
   outlineTree(g, 0.007); return g;
 }
 /** How big a fish is held up: true to its size, within what two hands can hold. */
@@ -81,6 +108,7 @@ export function makeSet(scene) {
       if (id !== fishId) { if (fish) { scene.remove(fish); fish.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); } fish = id ? fishModel(id) : null; fishId = id; if (fish) scene.add(fish); }
       if (!fish) return; const k = heldScale(id, cm), s = Math.sin(yaw), c = Math.cos(yaw), out = 0.36 + k * 0.08, two = handAt(h, 'handL', _l) && handAt(h, 'handR', _r);
       fish.scale.setScalar(k * Math.min(1, 0.3 + t * 4)); fish.position.set(p.x + s * out, p.y + 1.12 + Math.sin(t * 5) * 0.012, p.z + c * out); if (two) { fish.position.copy(_l).add(_r).multiplyScalar(0.5); fish.position.x += s * 0.05; fish.position.z += c * 0.05; fish.position.y += 0.05 + k * 0.1; }
+      fish.userData.swim?.(t);
       fish.rotation.set(Math.sin(t * 13) * 0.07 * Math.max(0, 1.6 - t), yaw, Math.sin(t * 17) * 0.12 * Math.max(0, 1.6 - t), 'YXZ');
     },
     dispose() { set.catch(''); scene.remove(rod, bob, line); for (const g of [rod, bob]) g.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); geo.dispose(); line.material.dispose(); },

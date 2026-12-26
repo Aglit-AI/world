@@ -86,7 +86,7 @@ function crow([head,back,breast,flight,bill]){
 // Adult peregrines around Sather Tower. The pair stays clear of the tower,
 // with no nest marker or trap target. https://visit.berkeley.edu/news/cal-falcons-berkeleys-unofficial-mascots
 // Joint 8 shares the mirrored wing stroke already used for butterflies.
-function peregrine(){
+export function peregrine(){
   const {tube,oval,finish}=sculpt();
   const slate='#546482',hood='#20283d',wing='#33425d',cream='#f7ebd1',gold='#ffc149';
   tube(0,(_,h,i)=>h>0?slate:i===2||i===4||i===6?wing:cream,[

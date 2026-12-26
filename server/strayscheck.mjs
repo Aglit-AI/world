@@ -1,4 +1,4 @@
-// Aglitica server: strayscheck.mjs. Kaya's and Toro's rules with a made-up clock.   node server/strayscheck.mjs
+// World server: strayscheck.mjs. Kaya's and Toro's rules with a made-up clock.   node server/strayscheck.mjs
 import { buildTerrain, heightAt } from '../src/core.js';
 import { Strays, PERCHES, SPOTS, BED, HIDE, DRY, placeAt, route, open, topAt, lasts, NAMES, KAYA, TORO, FOODS } from '../src/strays/rules.js';
 

@@ -11,7 +11,7 @@ export function paintWalls(parent,batches){
       const map=new T.Texture(bitmap);
       map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true;
       const material=new T.MeshToonMaterial({map,side:T.DoubleSide});
-      material.onBeforeCompile=shader=>{
+      if(!bitmap.wtwGrid)material.onBeforeCompile=shader=>{
         // Use only a fine neutral grain on mapped imagery. Keep its actual
         // windows, cladding and ornament in their measured positions.
         shader.uniforms.facadeGrain={value:wallDetail()};
@@ -98,13 +98,13 @@ export function measuredShell(b,{coat,tile,frame,tri,box,quad,batches}){
       }
     }
   }
-  return projectedRoof(roofs,base+height);
+  return projectedRoof(roofs,base+height,b.model.originalShape ? 1e-11 : 1e-7);
 }
 
 // The map polygon only located this building. Its actual walkable outline
 // is the union of the surveyed roof triangles, including separate wings,
 // open courtyards and overlapping eaves at different heights.
-function projectedRoof(roofs,fallback){
+function projectedRoof(roofs,fallback,epsilon){
   if(!roofs.length)return {height:()=>fallback};
   let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
   for(const q of roofs){
@@ -132,7 +132,7 @@ function projectedRoof(roofs,fallback){
     const bin=bins[iz(z)*34+ix(x)];
     if(bin)for(const {a,c,d,ux,uz,vx,vz,det} of bin){
       const dx=x-a[0],dz=z-a[2],u=(dx*vz-dz*vx)/det,v=(dz*ux-dx*uz)/det;
-      if(u>=-1e-7&&v>=-1e-7&&u+v<=1.0000001)
+      if(u>=-epsilon&&v>=-epsilon&&u+v<=1+epsilon)
         lastY=Math.max(lastY,a[1]+u*(c[1]-a[1])+v*(d[1]-a[1]));
     }
     return lastY;
@@ -165,7 +165,12 @@ function projectedRoof(roofs,fallback){
       if((t-s)*len<.001)return;
       const edge=[x+s*dx,z+s*dz,x+t*dx,z+t*dz];
       const id=edge.map(v=>Math.round(v*1000)).join(',');
-      if(!seen.has(id)){seen.add(id);edges.push(edge)}
+      if(!seen.has(id)){
+        // Sampling the highest coincident point at a tier junction would
+        // stretch the lower wall up to the neighbouring tower.
+        edge.y0=p[1]+s*(r[1]-p[1]);edge.y1=p[1]+t*(r[1]-p[1]);
+        seen.add(id);edges.push(edge);
+      }
     }
     let start=0;
     covered.sort((a,b)=>a[0]-b[0]);

@@ -14,7 +14,7 @@
 >   "Play together" belongs in the pause menu and for signed-in players, not as a way round sign-in. Saves will follow the
 >   account; in a local copy without sign-in the buttons open the save in this browser.
 > * SHOWN INSIDE THE AGLIT CONSOLE: the hosted game also runs in a cross-origin iframe there. Once a public https address exists, add
->   `.aglit/surface.json` with exactly {"title": "Dwamptopia", "url": "https://<host>/<path>/"}. The game's host must not send
+>   `.aglit/surface.json` with exactly {"title": "World", "url": "https://<host>/<path>/"}. The game's host must not send
 >   X-Frame-Options or a frame-ancestors rule that excludes the Console. The frame is hidden with display:none, not unloaded, so when hidden
 >   the game must silence its sound and stop rendering but keep the multiplayer connection. A movable message box can cover the bottom
 >   centre on wide screens: keep vital controls out of there. The socket's Origin check compares against the game's own host. Sign-in
@@ -50,7 +50,7 @@
 >   rewards. A hunt must also work alone. Dodging is tap Shift; the timed parry (paused build in tools/_parrywip) belongs to the same fights.
 > * HOSTING IS TAILSCALE ONLY for now: nothing on Cloudflare, no world.aglit.ai, no public address. Never write the Tailscale name into the repo.
 > * HUNTS ARE WIRED IN (main.js, ui.js, index.html; HUNT.md section 13). Single player for now; sharing them through src/net/ is next.
-> * THE GAME IS CALLED "DWAMPTOPIA" (user decision, replaces "Aglit World"): in everything a player reads. Save keys, file names and event
+> * THE GAME IS CALLED "WORLD" (user decision): in everything a player reads. Save keys, file names and event
 >   names that start with `lumenreach` stay, or players lose their saves. The company and its login are still "Aglit".
 > * A PET SLIME FOR EVERYONE (user decision): every player has their own slime from the first minute, old saves too, and can change how it
 >   looks and is called. It is free, never hurt, and is not a fighter. `src/anime/slimes.js` owns slimes.
@@ -65,7 +65,7 @@
 >   click `.btn.local`; Google and Apple no longer open the local save.
 > * THE CREATOR WITHOUT AN ACCOUNT (user, 2026-12-22): a local player can also connect their own AI app over MCP and let it edit the
 >   world open in their tab. LINK.md describes it.
-> * ONE PROJECT, ONE OWNER PER FILE (user, 2026-12-22): all work happens in the shared Dwamptopia project, branch dev-swarm. No copies, no
+> * ONE PROJECT, ONE OWNER PER FILE (user, 2026-12-22): all work happens in the shared World project, branch dev-swarm. No copies, no
 >   second source. A team edits only what it owns; for anything else it asks the owner in TEAMS.md. `src/main.js`, `src/ui.js`,
 >   `src/ui.css`, `src/data.js`, `src/core.js`, `index.html`, `server/index.mjs` and `server/hosted.mjs` are shared: at most a few lines at a
 >   time, re-read right before, committed right after, never left changed while you do something else.

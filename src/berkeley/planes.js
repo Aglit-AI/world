@@ -86,7 +86,7 @@ function paint(month,flush){
 
 // Sweep connected rings around each bent limb. Radius changes are in the
 // profile itself, from flared roots to the swollen ends of the cut stems.
-function plane(seed,flush,distant=false){
+function plane(seed,flush,distant=false,esplanade=false){
   const rng=makeRng(seed),pos=[],uv=[],col=[],idx=[],joins=[];
   function vertex(p,u,t,tone){
     pos.push(p.x,p.y,p.z);uv.push(u,t);col.push(tone,tone,tone);
@@ -142,9 +142,9 @@ function plane(seed,flush,distant=false){
   const arms=seed%2?4:5;
   for(let i=0;i<arms;i++){
     const a=i*tau/arms+rng.range(-.18,.18),c=Math.cos(a),s=Math.sin(a);
-    const length=rng.range(.96,1.51),lean=rng.range(-.34,.34),h=rng.range(.94,1.46);
+    const length=(esplanade?rng.range(1.48,2.05):rng.range(.96,1.51)),lean=rng.range(-.34,.34),h=rng.range(.94,1.46);
     const at=(reach,dy,twist=0)=>v(fork.x+c*reach-s*twist,2+dy,fork.z+s*reach+c*twist);
-    const head=at(length,h,lean),r=rng.range(.206,.276);
+    const head=at(length,h,lean),r=esplanade?rng.range(.23,.31):rng.range(.206,.276);
     tube([[at(.08,-.23),.29,.56],[at(length*.31,.02),.265,.78],
       [at(length*.56,h*.21,-lean*.3),.208,.97],[at(length*.77,h*.42,lean*.18),.155,1.02],
       [at(length*.91,h*.61,lean*.75),.142,1.09],[at(length*.99,h-.18,lean),r*.83,.85,.1],
@@ -188,7 +188,7 @@ export function planeRows(city,trees,ground,store,offset){
   const paintwork=paint(month,flush),rows=new Map(),radii=new Map();
   const obj=new T.Object3D();
   for(const [x,z] of trees){
-    const rng=makeRng(x+','+z),r=rng.range(.315,.43),h=rng.range(1.86,2.24)*(z>200?1.34:1),y=ground(x,z);
+    const rng=makeRng(x+','+z),r=rng.range(.315,.43),h=rng.range(1.86,2.24)*(z>200?1.34:1.17),y=ground(x,z);
     obj.position.set(x,y,z);obj.rotation.y=rng()*tau;
     obj.scale.set(r/radius,h/2,r/radius);obj.updateMatrix();
     // Separate the Campanile and the two Sproul walks for frustum culling.
@@ -201,7 +201,7 @@ export function planeRows(city,trees,ground,store,offset){
   const geometry=[],batches=[];
   for(const [key,parts] of rows){
     const meshes=[0,1].map(level=>{
-      const k=key%3,shape=geometry[k+level*3]??=plane(452+k,flush,level===1);
+      const k=key%3,shape=geometry[k+level*3+(key<3?6:0)]??=plane(452+k,flush,level===1,key<3);
       const mesh=new T.InstancedMesh(shape,paintwork,parts.length);
       mesh.name='London planes · '+['Campanile','Upper Sproul','Bancroft'][Math.floor(key/3)];
       mesh.receiveShadow=level===0;mesh.visible=false;mesh.count=0;

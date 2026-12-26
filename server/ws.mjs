@@ -1,4 +1,4 @@
-// Aglit World server — ws.mjs
+// World server — ws.mjs
 // A small RFC 6455 server on top of node:http's 'upgrade' event. No extensions (so any RSV bit is an error), strict
 // about masking, length encoding, fragmentation, close codes and UTF-8, and it never buffers more than one message.
 import { createHash } from 'node:crypto';

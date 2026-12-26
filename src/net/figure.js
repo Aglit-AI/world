@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — net/figure.js
+// World — net/figure.js
 // Bodies for the other players. Each hero's file is read once (by the game itself, for the playable hero); every further figure is a
 // copy of that body that shares its geometry, materials and textures and is moved by the same animation code.
 // =============================================================================

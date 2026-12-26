@@ -15,6 +15,7 @@ export function signatures(root, portrait) {
   });
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   function show(lane,who,move,color,photo) {
+    if (G.sys.real) return;
     const {box,image,label}=lane;
     label.textContent=who; lane.move.textContent=move;
     box.style.setProperty('--tint',color);
@@ -48,7 +49,7 @@ export function signatures(root, portrait) {
     clockFrame = requestAnimationFrame(countdown);
   }
   function ultimate({heroId,kind,friend}) {
-    if (kind!=='ult' || G.mode!=='play') return;
+    if (G.sys.real || kind!=='ult' || G.mode!=='play') return;
     const hero=HEROES[heroId], lane=lanes[0];
     if (!hero) return;
     const shape=friend ? friend.shape?.s : G.world.shape?.s;
@@ -81,6 +82,7 @@ export function signatures(root, portrait) {
   root.append(warning);
   let frame;
   on('creator:warning',({dur,enemy})=>{
+    if (G.sys.real) return;
     cancelAnimationFrame(frame);
     const meter=warning.lastChild;
     function draw() {

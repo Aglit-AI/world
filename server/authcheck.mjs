@@ -1,4 +1,4 @@
-// Aglitica server — authcheck.mjs:  node server/authcheck.mjs [port]
+// World server — authcheck.mjs:  node server/authcheck.mjs [port]
 // Checks the game's side of signing in against a pretend login service on this computer, including the ways somebody would attack it.
 // Nothing here is a real account, address or secret: every value is made for this run. Prints one line per check, exits 1 if one failed.
 // It uses [port] and the few after it for whole hosted servers (default 8841). Takes under a minute.
@@ -215,10 +215,12 @@ async function attacks() {
   const z = new Browser(g.port, '198.51.100.10'), z1 = await z.begin(); await z.begin();
   check('two tabs: the first one started still works', (await z.back(z1.state, approve(z1.challenge, person('7')))).code === 303);
 
-  const sizes = []; for (const at of ['/auth/name', '/auth/logout', '/auth/login?provider=google']) sizes.push((await z.post(at, 'x'.repeat(200000)).catch(() => ({ code: 413 }))).code);
+  const sizes = []; for (const at of ['/auth/name', '/auth/journey', '/auth/logout', '/auth/login?provider=google']) sizes.push((await z.post(at, 'x'.repeat(200000)).catch(() => ({ code: 413 }))).code);
   check('a body that is too large is refused and changes nothing', sizes.every((c) => c === 413) && (await z.status()).signedIn, sizes);
-  const wrong = []; for (const b of ['', '[]', 'null', '{"main":1}', '{"main":"A","x":1}', '{"__proto__":{"main":"Abc"}}', '{"main":"<b>x</b>"}']) wrong.push((await z.post('/auth/name', b)).code);
-  check('a body that is not the expected one is refused', wrong.every((c) => c === 400), wrong);
+  const prior = (await z.status()).name;
+  check('the retired profile endpoint cannot change a name', (await z.post('/auth/name', { main: 'Sorrel' })).code === 404 && (await z.status()).name === prior);
+  const wrong = []; for (const b of ['', '[]', 'null', '{"main":1}', '{"main":"A","x":1}', '{"__proto__":{"main":"Abc"}}', '{"main":"<b>x</b>"}']) wrong.push((await z.post('/auth/journey', b)).code);
+  check('a malformed request cannot start a new journey', wrong.every((c) => c === 400), wrong);
   svc.exchange = 500; const down = new Browser(g.port, '198.51.100.11'); check('when the login service fails nobody is signed in', (await down.signIn(person('8'))).code === 503 && !(await down.status()).signedIn); svc.exchange = 200;
   g.close();
 }

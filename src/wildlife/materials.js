@@ -1,4 +1,4 @@
-// Aglitica: wildlife/materials.js
+// World: wildlife/materials.js
 // What the native animals leave behind: one common and one rarer material per kind (sea/leaves.js adds the sea's). Pure data, so data.js can take the
 // items (WILD_ITEMS) and the forge the parts (WILD_PARTS). kinds.js reads each kind's `drop` and `rare` from LEAVES.
 // Row: id, name, icon, text, { tint: its colour on the grass, trim, good: what it is good for, part: how the forge uses it }

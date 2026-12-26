@@ -1,4 +1,4 @@
-// Aglitica server: raisecheck.mjs. Pretend players build, break and fall; no socket and no browser.
+// World server: raisecheck.mjs. Pretend players build, break and fall; no socket and no browser.
 // Run: node server/raisecheck.mjs
 import { buildTerrain, heightAt } from '../src/core.js';
 import { Referee, BLOW } from '../src/raise/referee.js';

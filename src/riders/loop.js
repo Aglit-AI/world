@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: riders/loop.js
+// World: riders/loop.js
 // The way a rider goes, and where on it they are at an hour of the day. Pure numbers: no three.js, no DOM (riders/check.mjs runs it in node).
 //
 //   planRide({ from, to, pace, side, way: [[x, z] | [x, z, seconds, yaw?, doing?]] })     a closed round; an entry with seconds is a stop

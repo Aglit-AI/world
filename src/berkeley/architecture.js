@@ -44,12 +44,21 @@ export function characterize(cells,names){
          !h.styleInfo&&!h.design&&!h.outlets?.length&&!h.metadata?.historic&&
          !h.metadata?.architecture&&h.rim.length===1&&h.height<=13&&h.size>=55&&h.size<=350){
         const ring=h.rim[0];
-        let longest=0;
+        let longest=0,c=1,s=0;
         for(let n=0;n<ring.length;n++){
           const a=ring[n],b=ring[(n+1)%ring.length];
-          longest=Math.max(longest,Math.hypot(b[0]-a[0],b[1]-a[1]));
+          const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+          if(length>longest){longest=length;c=dx/length;s=dz/length}
         }
-        if(longest>=12&&h.size/longest<=9&&!h.shape)h.design='rowhouse';
+        // A light well or bay can split both long walls. Use the full spans
+        // along the wall axes, even when the longest edge is the frontage.
+        let u0=Infinity,u1=-Infinity,v0=Infinity,v1=-Infinity;
+        for(const [x,z] of ring){
+          const u=x*c+z*s,v=z*c-x*s;
+          u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);
+        }
+        const depth=Math.max(u1-u0,v1-v0),width=Math.min(u1-u0,v1-v0);
+        if(!h.shape&&depth>=12&&h.size/depth<=9&&width<=10.5&&h.size>=.7*width*depth)h.design='rowhouse';
         continue;
       }
       if(hall||lane)h.design=hall?'hall':japanese?'timber':'court';

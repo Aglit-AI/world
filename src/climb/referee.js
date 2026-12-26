@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica — climb/referee.js
+// World — climb/referee.js
 // The server's side of walls and roofs (CLIMB.md): asked about every position a player sends. Going over things is free, going through a
 // wall is not. The island's own walls come from static.js, things on shared land from the room's own map. Pure: no three.js, no DOM.
 // =============================================================================

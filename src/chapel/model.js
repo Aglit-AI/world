@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: chapel/model.js
+// World: chapel/model.js
 // The Church of the Kept Light out of the same tiles, timber and stone as the houses of Dwampville, but one can walk in: walls with real
 // openings, a boarded ceiling, benches, candles, and the great lamp at the far end. village.js hands over its small builders and merges all of
 // it with the rest of the village. What moves (the bell, the light on the floor) is in index.js. Sizes: plan.js.

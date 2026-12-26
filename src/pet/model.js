@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: pet/model.js
+// World: pet/model.js
 // buildSlime(look): one slime that looks as asked. Shapes are shared by all slimes; colours and the painted pattern are its own.
 // A single jelly silhouette, painted face and shadow. The optional outfit moves with the body.
 // =============================================================================

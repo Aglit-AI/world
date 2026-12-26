@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — talk/index.js
+// World — talk/index.js
 // Open conversations: every talk with somebody has a "Say something" button (mouse, E, the pad's top button, touch). It opens a text field, and
 // the answer comes from the game server (server/voice/), where the character's story lives. quests.js waits while active(); written dialogue
 // is untouched. Without live replies the player can still type. Matching questions have written replies (written.js).
@@ -72,9 +72,10 @@ function button() {
   btn.addEventListener('click', (e) => { e.stopPropagation(); open(person()); });
   box.append(btn);
 }
+export const available=()=>!!G.sys.net?.live && live.ok && navigator.onLine!==false;
 function offer() {
   if (!btn) button(); if (!btn) return;
-  const p = npc ? null : person(), want = !!p && G.mode === 'dialogue';
+  const p = npc ? null : person(), want = !!p && available() && G.mode === 'dialogue';
   if (btn.hidden === want) {
     btn.hidden = !want;
     if (want) { btn.setAttribute('aria-label', 'Say something to ' + speakerInfo(p.id).name); check(true); const i = G.sys.input; if (i && i.wasCaptured && i.wasCaptured()) relock = true; if (i) i.exitPointerLock(); }      // the mouse can reach the button
@@ -93,23 +94,13 @@ function nearby() {
     for (const n of ['pointerdown', 'mousedown', 'touchstart']) near.addEventListener(n, (e) => e.stopPropagation(), { passive: true });
     near.addEventListener('click', (e) => { e.stopPropagation(); near.blur(); approach(); }); p.after(near);
   }
-  const f = G.mode === 'play' && !G.uiHold && !G.combat.inCombat && G.intent.device !== 'gamepad' ? G.focus : null, on_ = !!f && f.enabled && !(f.ref && f.ref.down) && (f.kind === 'npc' || typeof f.talk === 'function');
+  const f = G.mode === 'play' && !G.uiHold && !G.combat.inCombat && G.intent.device !== 'gamepad' ? G.focus : null, on_ = available() && !!f && f.enabled && !(f.ref && f.ref.down) && (f.kind === 'npc' || typeof f.talk === 'function');
   if (near.classList.contains('on') !== on_) near.classList.toggle('on', on_);
   if (!on_) return;
-  near.firstChild.hidden = G.intent.device === 'touch';
-  if (G.intent.confirm && !G.intent.interact && G.time.now - playAt > 0.6) approach();      // not the Enter that has just ended a talk
-}
-// The multiplayer listener runs in capture phase, before the game reads
-// confirm. Give the visible NPC prompt priority over broadcasting a message.
-export function openNearby() {
-  const f=G.focus;
-  if (G.mode !== 'play' || G.combat.inCombat || !f?.enabled || f.ref?.down ||
-      (f.kind!=='npc' && typeof f.talk!=='function')) return false;
-  // This is a fresh keydown. The frame-based repeat guard belongs only to nearby().
-  approach();
-  return true;
+  near.firstChild.hidden = true;
 }
 function approach() {
+  if(!available())return false;
   const f = G.mode === 'play' ? G.focus : null; if (!f) return false;
   if (typeof f.talk === 'function') return meet(f.talk());
   return f.kind === 'npc' && G.sys.quests.interact() && open(person());
@@ -343,11 +334,12 @@ export function update(dt) {
   if (careview.update()) return;
   if (guest && !G.dialogue.active) guest = null;
   if (relock && G.mode !== 'dialogue') { relock = false; if (G.mode === 'play' && !G.uiHold && G.sys.input) G.sys.input.requestPointerLock(); }
+  if(!npc && G.mode==='dialogue' && G.sys.net?.live)check(true);
   offer(); nearby(); wish.offer(() => live.ok);
   // Android Back and gamepad cancel also work before the free-text field is opened.
   if (G.mode === 'dialogue' && G.intent.cancel && person()) { leaveConversation(); return; }
   if (!npc && btn && !btn.hidden && G.intent.skill) { open(person()); return; }
-  if (!npc) { if (G.mode === 'play' && G.focus && (G.focus.kind === 'npc' || G.focus.talk)) check(true); return; }      // walking up to somebody: ask before the talk opens
+  if (!npc) { if (G.sys.net?.live && G.mode === 'play' && G.focus && (G.focus.kind === 'npc' || G.focus.talk)) check(true); return; }      // walking up to somebody: ask before the talk opens
   if (!G.dialogue.active || (G.mode !== 'dialogue' && G.mode !== 'menu')) { close(); return; }
   if (G.mode !== 'dialogue') return;
   if (saying) {

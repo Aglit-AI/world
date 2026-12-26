@@ -1,6 +1,6 @@
 import { atWaypoint } from '../src/loadout.js';
 import { installEdits, editsWelcome } from './edits.mjs';
-// Aglit World server — rooms.mjs
+// World server — rooms.mjs
 // Rooms, seats, monsters and every rule about who may say what. Transport-free: it talks to Peer objects (ws.mjs) and
 // is driven by one timer. PROTOCOL.md describes the messages; rules.mjs holds the limits, taken from the game's data.
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';

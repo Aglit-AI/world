@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — creator/doc.js
+// World — creator/doc.js
 // The `homemade` document (MCP.md 7.1): creatures, own designs, mood, music and looks of the player's own world, with its operations,
 // limits and repair. Land, houses and placed things live in home/plot.js. Pure: no three.js, no DOM, no G; the server can import it.
 // =============================================================================

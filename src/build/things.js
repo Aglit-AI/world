@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglit World — build/things.js
+// World — build/things.js
 // Plants and things on shared land (BUILD.md): draws what the map's tiles hold with the home catalogue's own models, and blocks what is
 // solid. Everything of one kind shares a few meshes, so a planted wood costs little.
 // =============================================================================

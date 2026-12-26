@@ -1,12 +1,12 @@
 import * as T from 'three';
 import {G,grant,makeRng,emit} from '../core.js';
-import {gladeFactory} from './gladeFactory.js';
+import {plantingMasks} from './campusTrees.js';
+import {offerPlant} from '../fieldJournal.js';
 import {COURTS} from './campusRoster.js';
-import {makeCrowd} from '../kevins/crowd.js';
 import {miniature} from './miniatures.js';
 import {compactGraphics} from '../quality/index.js';
 
-function flower(white){
+export function flower(white){
   const art=miniature();
   for(let stem=0;stem<4;stem++){
     const x=Math.sin(stem*2.4)*.44,y=.34+.052*(stem%3),z=Math.cos(stem*2.4)*.43;
@@ -23,7 +23,7 @@ function flower(white){
   }
   return art;
 }
-function bee(){
+export function bee(){
   const art=miniature(),ink='#35253a';
   art.bead('#ffab1e',0,0,0,.048,.052,.09);
   art.bead(ink,0,0,-.024,.05,.055,.024);
@@ -62,8 +62,8 @@ function cannon(){
 const grass=new Set(['grass','woods','field','scrub','grounds','park','garden']);
 export function parks(root,frame,roads,ground,origin,blocked){
   // Share geometry between neighbourhoods. No new meshes when a tile reloads.
-  const used=new Map(),patches=new Map(),launchers=new Map(),kevins=new Map(),scratch={};
-  const batches=[],pose=new T.Object3D();
+  const used=new Map(),patches=new Map(),launchers=new Map(),scratch={};
+  const batches=[],pose=new T.Object3D(),beeTag={name:'Bee'};
   function batch(art,cap){
     const tmp=art.mesh(new T.Group());
     const mesh=new T.InstancedMesh(tmp.geometry,tmp.material,cap);
@@ -72,12 +72,11 @@ export function parks(root,frame,roads,ground,origin,blocked){
   }
   const yellow=batch(flower(false),20),white=batch(flower(true),20),bees=batch(bee(),8);
   const art=cannon(),wheels=batch(art.carriage,3),guns=batch(art.tube,3);
-  const flock=makeCrowd(root),factory=gladeFactory(root,frame,ground,origin,flock);
   function show(mesh,x,y,z,yaw,size=1){
     pose.position.set(x,y,z);pose.rotation.y=yaw;pose.scale.setScalar(size);
     pose.updateMatrix();mesh.setMatrixAt(mesh.count++,pose.matrix);
   }
-  let pulse=0,lastX=Infinity,lastZ=Infinity,version=-1;
+  let pulse=0,lastX=Infinity,lastZ=Infinity,version=-1,cover=-1;
   function clear(x,z,r){
     // Leave the players room to move. No cannons or flower patches under a net.
     if(frame.home){
@@ -100,7 +99,6 @@ export function parks(root,frame,roads,ground,origin,blocked){
   function add(map,key,x,z,yaw,rng){
     const y=ground(x,z),q={key,x,y,z,yaw,phase:rng()*6.28};
     map.set(key,q);
-    if(map===kevins)return;
     const gun=map===launchers;
     q.daisy=rng()<.43;
     q.it={id:'park_'+key,kind:gun?'cannon':'wildflower',x:x+origin.x,y:y+origin.y,z:z+origin.z,
@@ -118,11 +116,27 @@ export function parks(root,frame,roads,ground,origin,blocked){
         }
         return true;
       }};
+    if(!gun)offerPlant(q.it,q.it.use);
     G.interactables.push(q.it);
   }
-  function populate(map,x,z,stride,reach,cap){
+  const soil=plantingMasks.get(roads.campusTreeFits);
+  function flowerSite(x,z,existing=false){
+    if(frame.home&&x>-480&&x<320&&z>-420&&z<340){
+      if(!soil?.(x,z,.9))return false;
+      // Survey paths do not change when a distant block streams in.
+      if(existing)return !blocked(x,z)&&roads.surface(x,z)!=='water';
+    }else if(!grass.has(roads.surface(x,z)))return false;
+    return clear(x,z,.7);
+  }
+  // Use resident art only. A launcher may have appeared before the art tile.
+  // Check existing and new placements when the street generation changes.
+  function blocksArt(sites,x,z){
+    return sites?.some(q=>(q.x-x)**2+(q.z-z)**2<49||(q.u-x)**2+(q.v-z)**2<36);
+  }
+  function populate(map,x,z,stride,reach,cap,sites){
     for(const q of map.values()){
-      if(Math.hypot(x-q.x,z-q.z)>reach+12||blocked(q.x,q.z)||roads.surface(q.x,q.z)==='water')remove(map,q);
+      if(Math.hypot(x-q.x,z-q.z)>reach+12||(map===patches?!flowerSite(q.x,q.z,true):
+        blocked(q.x,q.z)||blocksArt(sites,q.x,q.z)||roads.surface(q.x,q.z)==='water'))remove(map,q);
       else {q.y=ground(q.x,q.z);if(q.it)q.it.y=q.y+origin.y}
     }
     if(map.size>=cap)return;
@@ -134,14 +148,19 @@ export function parks(root,frame,roads,ground,origin,blocked){
         if(map.has(key)||used.get(key)>G.time.playSec)continue;
         const rng=makeRng(key);
         const gun=map===launchers,patch=map===patches;
-        if(!gun&&rng()<(patch?.35:.44))continue;
-        for(let k=0;k<(gun?12:2);k++){
+        if(!gun&&rng()<(patch?.18:.44))continue;
+        for(let k=0;k<(gun?12:patch?4:2);k++){
           const [u,v]=frame.position((i+rng.range(.12,.88))/s,(j+rng.range(.12,.88))/scale);
           if(Math.hypot(x-u,z-v)>reach)continue;
           const campus=frame.home&&u>-480&&u<320&&v>-420&&v<340;
-          if(!campus&&!grass.has(roads.surface(u,v))&&!(gun&&roads.ready))continue;
-          if(!clear(u,v,gun?1.28:patch?.62:1.5))continue;
+          if(patch){
+            if(!flowerSite(u,v))continue;
+          }else{
+            if(!campus&&!grass.has(roads.surface(u,v))&&!(gun&&roads.ready))continue;
+            if(!clear(u,v,gun?1.28:1.5))continue;
+          }
           if(gun){
+            if(blocksArt(sites,u,v))continue;
             let count=0;roads.posts(u,v,105,()=>count++);
             if(!count||[...launchers.values()].some(p=>Math.hypot(p.x-u,p.z-v)<94))continue;
           }
@@ -150,17 +169,16 @@ export function parks(root,frame,roads,ground,origin,blocked){
       }
     }
   }
-  function follow(x,z){
+  function follow(x,z,artSites){
     const now=G.time.playSec;
     if(now>=pulse){
       pulse=now+.85;
       let regrow=false;
       for(const [k,t] of used)if(now>=t){used.delete(k);regrow=true}
-      if(version!==roads.generation||(x-lastX)**2+(z-lastZ)**2>36||regrow){
-        version=roads.generation;lastX=x;lastZ=z;
+      if(version!==roads.generation||cover!==roads.coverVersion||(x-lastX)**2+(z-lastZ)**2>36||regrow){
+        version=roads.generation;cover=roads.coverVersion;lastX=x;lastZ=z;
         populate(patches,x,z,13,33,compactGraphics?9:17);
-        populate(kevins,x,z,38,66,compactGraphics?4:7);
-        populate(launchers,x,z,134,118,compactGraphics?1:3);
+        populate(launchers,x,z,134,118,compactGraphics?1:3,artSites?.());
       }
     }
     for(const m of batches)m.count=0;
@@ -168,7 +186,10 @@ export function parks(root,frame,roads,ground,origin,blocked){
       show(q.daisy?white:yellow,q.x,q.y,q.z,q.yaw);
       if(bees.count>=8||Math.hypot(x-q.x,z-q.z)>13)continue;
       const a=now*1.7+q.phase;
-      show(bees,q.x+.43*Math.sin(a),q.y+.56+.116*Math.cos(3*a),q.z+.41*Math.cos(a),a+Math.PI/2);
+      const bx=q.x+.43*Math.sin(a),by=q.y+.56+.116*Math.cos(3*a),bz=q.z+.41*Math.cos(a);
+      show(bees,bx,by,bz,a+Math.PI/2);
+      beeTag.x=bx+origin.x;beeTag.y=by+origin.y;beeTag.z=bz+origin.z;
+      G.sys.real?.wildlife?.sighting(beeTag);
     }
     for(const q of launchers.values()){
       show(wheels,q.x,q.y,q.z,q.yaw);
@@ -178,26 +199,15 @@ export function parks(root,frame,roads,ground,origin,blocked){
       show(guns,q.x-.6*kick*Math.sin(q.yaw),q.y-.8*kick,q.z-.6*kick*Math.cos(q.yaw),q.yaw);
     }
     for(const m of batches){m.visible=m.count>0;if(m.visible)m.instanceMatrix.needsUpdate=true}
-    flock.begin();
-    factory.follow(x,z,roads.generation);
-    for(const q of kevins.values()){
-      const t=now*(.44+.022*q.phase)+q.phase,u=q.x+Math.sin(t)*1.19,v=q.z+Math.cos(t)*1.19;
-      const y=ground(u,v),hop=Math.max(0,Math.sin(8*t));
-      flock.put({kind:0,x:u,y:y+hop*.32,z:v,ground:y,yaw:t+Math.PI/2,sq:.91+.22*hop,mood:hop>.72?'happy':'calm',size:.82+.04*q.phase});
-    }
-    flock.end(G.env.night);
   }
   function reset(){
-    factory.reset();
-    for(const map of [launchers,patches,kevins])for(const q of map.values())remove(map,q);
+    for(const map of [launchers,patches])for(const q of map.values())remove(map,q);
     pulse=0;lastX=Infinity;version=-1;
     for(const m of batches)m.visible=false;
-    flock.begin();flock.end(0);
   }
   function names(){
     const pins=[...launchers.values()].map(q=>['Slime cannon',q.x,q.z,true]);
-    if(frame.home)pins.push(factory.place);
     return pins;
   }
-  return {follow,reset,names,visit:factory.visit};
+  return {follow,reset,names,visit:()=>false};
 }

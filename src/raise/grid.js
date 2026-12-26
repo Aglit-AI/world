@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: raise/grid.js
+// World: raise/grid.js
 // All pieces of one world: what sits where, what holds what, and what falls when a piece is gone. Pure, for the game and the server.
 // =============================================================================
 import { S, WALL, edgesOf, leavesOf, roomOf, slotOf, solidsOf, centre, LIMIT } from './rules.js';

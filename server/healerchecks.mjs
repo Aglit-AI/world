@@ -1,4 +1,4 @@
-// Aglitica server — healerchecks.mjs: the part of check.mjs that is about "Heal us" (server/healer.mjs). It asks from too far away, too
+// World server — healerchecks.mjs: the part of check.mjs that is about "Heal us" (server/healer.mjs). It asks from too far away, too
 // often, in a fight, while lying down and with made-up fields, and reads who is told that they are healed.
 import { PF, PLAYER_STATES } from '../src/net/protocol.js';
 import { HEAL_US, JICHEN } from '../src/healer/who.js';

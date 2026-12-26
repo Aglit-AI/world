@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {registerCampusArt} from './publicArt.js';
 import {box,round} from '../climb/solids.js';
 import {miniature} from './miniatures.js';
 import {goldenBear} from './goldenBear.js';
@@ -54,11 +55,37 @@ function inscription(group){
   geo.addEventListener('dispose',()=>{material.dispose();map.dispose()});
 }
 
+function satherPanel(kit,x,h,z,half,sign,front,main){
+  kit.box(shadow,x,h,z,half*2+.068,.969,.061);
+  kit.box(granite,x,h,z+front*.03,half*2,.888,.055);
+  // Eight shallow marble figures. Poses approximate the standing
+  // silhouettes. Keep the relief inside each existing stone frame.
+  // https://www.si.edu/object/sather-gate-sculpture%3Asiris_ari_336805
+  const cream='#eee7d7',clay='#d3c9b7',f=z+front*.068;
+  kit.box(clay,x,h,f,half*1.72,.843,.055);
+  const turn=sign*front,shift=(main?.037:-.029)*turn;
+  const limb=(a,b,u,v,width,tint)=>kit.rod(tint,[x+a,h+b,f+front*.046],
+    [x+u,h+v,f+front*.046],width,true);
+  kit.bead(cream,x+shift,h+.287,f+front*.054,.061,.079,.038);
+  kit.bead(cream,x,h+.097,f+front*.044,main?.114:.096,.151,.044);
+  kit.bead(light,x-shift,h-.036,f+front*.054,.092,.088,.036);
+  for(const side of [-1,1]){
+    const knee=side*.054-shift*.4;
+    limb(side*.047-shift,-.062,knee,-.214,.047,cream);
+    limb(knee,-.214,side*.061+shift,-.352,.032,light);
+    const lift=side===turn?(main?.241:.036):-.035;
+    limb(side*.078,.185,side*.147,lift,.031,cream);
+    limb(side*.147,lift,side*(main?.179:.108),lift+(side===turn?.104:.068),.023,light);
+  }
+  kit.box(cream,x,h-.374,f+front*.049,half*1.26,.036,.071);
+}
+
 function satherGate(root,ground,origin,store){
   // Align across the mapped walk toward the next point at (-145.5,214.3).
   const X=-147.6,Z=202,Y=ground(X,Z),yaw=Math.atan2(2.1,12.3);
   const c=Math.cos(yaw),s=Math.sin(yaw),group=new T.Group(),kit=miniature(true);
   group.position.set(X,Y,Z);group.rotation.y=yaw;group.name='Sather Gate';root.add(group);
+  registerCampusArt(group,'berkeley-sather-reliefs',[-7.1,7.1].map(d=>[X+c*d,Z-s*d,1.3]));
   function solid(x,hw,hd,lo,hi,kind='wall',z=0){
     store.add(box(origin.x+X+x*c+z*s,origin.z+Z-x*s+z*c,hw,hd,yaw,origin.y+Y+lo,origin.y+Y+hi,kind));
   }
@@ -83,13 +110,7 @@ function satherGate(root,ground,origin,store){
         kit.box(stone,x,3.54,front*.68,1.361,.595,.061);
         for(const y of [3.226,3.854])kit.box(light,x,y,front*.674,1.423,.05,.095);
       }
-      kit.box(shadow,x,h,z,half*2+.068,.969,.061);
-      kit.box(granite,x,h,z+front*.03,half*2,.888,.055);
-      // Raised palmettes in a framed stone panel.
-      for(let j=-2;j<=2;j++){
-        kit.rod(light,[x,h-.328,z+front*.059],[x+j*half*.43,h+.28-.081*Math.abs(j),z+front*.059],.05,true);
-      }
-      kit.bead(stone,x,h-.306,z+front*.068,.159,.104,.084);
+      satherPanel(kit,x,h,z,half,sign,front,main);
     }
     const lamp=top+.79;
     kit.rod(recess,[x,top+.08,0],[x,top+.313,0],.326,true);
@@ -281,12 +302,13 @@ function ludwigPlaque(group,ground,X,Y,Z){
   geo.addEventListener('dispose',()=>{mat.dispose();texture.dispose()});
 }
 
-function ludwigsFountain(root,ground,origin,store){
+function ludwigsFountain(root,ground,origin,store,preview=false){
   const X=-145.5,Z=276.7,Y=ground(X,Z),group=new T.Group(),kit=miniature();
   group.name="Ludwig's Fountain";group.position.set(X,Y,Z);root.add(group);
   // The broad stone coping is a real low seat. The water stays lower than
   // the rim. Use a small number of colliders, independent of render detail.
   ludwigPlaque(group,ground,X,Y,Z);
+  if(!preview)registerCampusArt(group,'berkeley-ludwig',[[X+.83,Z+4.86,1.3]]);
   const sectors=72;
   for(let i=0;i<sectors;i++){
     const a=i*tau/sectors,x=Math.sin(a),z=Math.cos(a);
@@ -297,13 +319,13 @@ function ludwigsFountain(root,ground,origin,store){
     slab(3.83,.436,.317,.105,shadow);
     slab(3.83,.556,.416,.145,i%4===0?light:'#d6c8b7',.009);
     slab(4.23,.302,.08,.067,i%2?'#957a66':'#aa8a6d');
-    if(i%3===0){
+    if(store&&i%3===0){
       const b=a+tau/sectors;
       store.add(box(origin.x+X+Math.sin(b)*3.83,origin.z+Z+Math.cos(b)*3.83,
         .536,.279,b,origin.y+Y-.23,origin.y+Y+.489,'thing'));
     }
   }
-  store.add(round(origin.x+X,origin.z+Z,3.6,origin.y+Y-.15,origin.y+Y+.252,'thing'));
+  if(store)store.add(round(origin.x+X,origin.z+Z,3.6,origin.y+Y-.15,origin.y+Y+.252,'thing'));
   // Keep water and spray in the original batches.
   const surface=new T.CircleGeometry(3.695,72);
   surface.rotateX(-pi/2);
@@ -366,6 +388,18 @@ function ludwigsFountain(root,ground,origin,store){
       transformed.y+=flight.y*4.0*t*(1.0-t);
     `);
   };
+}
+
+export function sproulFigure(parent,id){
+  if(id==='berkeley-sather-reliefs'){
+    // Show one relief at full size, even on a narrow phone.
+    const kit=miniature(true);
+    satherPanel(kit,0,0,0,1.32*.302,1,1,true);
+    kit.mesh(parent);
+    return;
+  }
+  ludwigsFountain(parent,()=>0,null,null,true);
+  parent.children[0].position.set(0,0,0);
 }
 
 export function sproulLandmarks(root,ground,origin,store){

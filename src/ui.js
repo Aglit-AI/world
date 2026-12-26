@@ -1,11 +1,15 @@
+import { hudActions, menuFrame, menuIcon, mainMenu, menuShortcut, controlsGuide, installMenuStyle } from './worldMenu.js';
+import { portrait as fieldPortrait } from './fieldPortrait.js';
+import { t, htmlText as msg, number } from './i18n.js';
+import { promptLabel, plantLabel, animalLabel } from './fieldLabels.js';
+import { fieldEntries } from './fieldJournal.js';
+import { artworks } from './berkeley/publicArt.js';
+import { artCollection } from './artCollection.js';
 import { passport } from './passport.js';
 import { compactGraphics } from './quality/index.js';
 import { survey } from './survey.js';
 import { loadoutLock } from './loadout.js';
-import { signatures } from './epic/signature.js';
-import { mount as mountAtlas } from './earth/map.js';
-import { preview as previewEarth } from './berkeley/atlas.js';
-import { bossTravel } from './earth/boss-travel.js';
+import { openFittingRoom } from './wardrobe/fittingRoom.js';
 import { navigate } from './menu-keys.js';
 // =============================================================================
 // Lumenreach — ui.js
@@ -19,12 +23,12 @@ import { navigate } from './menu-keys.js';
 //   2  icon + portrait glyphs             7  dialogue, title, death, modal
 //   3  toasts, feed, banners              8  menus (frame + every screen)
 //   4  HUD build                          9  (retired: there is no wishing)
-//   5  HUD per-frame update, minimap     10  touch controls, events, init/update
+//   5  HUD per-frame update     10  touch controls, events, init/update
 // =============================================================================
 import * as core from './core.js';
 import { goHome, atHome, whyNot } from './home/travel.js';
 import { dangerWord, dangerFor } from './gear.js';
-import { G, C, on, emit, setMode, clamp, clamp01, fmtInt, fmtClock } from './core.js';
+import { G, C, on, emit, setMode, clamp, clamp01, fmtInt } from './core.js';
 import {
   GAME, ELEMENTS, PHYSICAL, STATUSES, BIOMES, WEATHER, VILLAGE, LEVELS, LOOM, RARITY, CURRENCIES,
   HERO_IDS, HEROES, WEAPONS, RELICS, ITEMS, RECIPES, SHOPS, BOSSES, NPCS, QUESTS, COMMISSIONS,
@@ -34,7 +38,6 @@ import {
 import { trapIcon } from './trapping/icons.js';
 import { TRAPS, HUSH } from './trapping/rules.js';
 import { faceOf, onFace } from './anime/portraits.js';
-import { canParry, equippedType, kitOf, weaponTypeOf, weaponTypes } from './arms.js';
 import * as login from './account.js';
 import { buildQuestList } from './trybox.js';
 import { titles as earnedLabels } from './title-data.js';
@@ -226,6 +229,8 @@ const GLYPHS = {
   // sky
   clear: 'l:M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7|a@12,12,5',
   moon: 'a:M19 14.5A8 8 0 0 1 9.5 5a8 8 0 1 0 9.5 9.5z',
+  cloudy: CLOUD,
+  showers: CLOUD + '|s:M10 17.5l-1 3M16 17.5l-1 3',
   rain: CLOUD + '|o:M9 17.5l-1 3M13 17.5l-1 3M17 17.5l-1 3|s:M9 17.5l-1 3M13 17.5l-1 3M17 17.5l-1 3',
   storm: CLOUD + '|a:M12.5 13.5l-3 4.5h2.6l-1 3.5 4-5h-2.6l1-3z',
   mist: 'l:M4 8h13M7 12h13M4 16h11M9 20h9',
@@ -319,9 +324,8 @@ function portrait(model, bg, key) {
   return svg;
 }
 /** The hero's picture taken from its real model; the drawn head stands in until there is one. */
-import { cleanShape } from "./shapes/ids.js";
-import { ORDER as rosterOrder, rosterPortrait, chosen as titleChoice, nameError } from './anime/titlepick.js';
-export const heroPortrait = (id) => { const f = (G.mode !== 'title' && id === G.player.heroId && rosterPortrait(G.world.shape?.s)) || faceOf(id); return f ? '<img class="portrait" src="' + f + '" alt="" draggable="false">' : portrait(HEROES[id].model, HEROES[id].colors.primary, 'h_' + id).replace('<svg ', '<svg data-face="' + id + '" '); };
+let customPortrait;
+export const heroPortrait = (id) => { const f = (G.mode !== 'title' && !G.sys.real && id === G.player.heroId && customPortrait?.(G.world.shape?.s)) || faceOf(id); return f ? '<img class="portrait" src="' + f + '" alt="" draggable="false">' : portrait(HEROES[id].model, HEROES[id].colors.primary, 'h_' + id).replace('<svg ', '<svg data-face="' + id + '" '); };
 onFace((id) => { for (const n of document.querySelectorAll('svg[data-face="' + id + '"]')) n.outerHTML = heroPortrait(id); });
 
 // -----------------------------------------------------------------------------
@@ -346,7 +350,7 @@ const toastLive = [];
 let toastBox = null, narrBox = null, narrT = 0;
 
 /** Show a short message. kind: 'info' | 'reward' | 'warn' | 'quest' | 'area' (area = narration ribbon). */
-export function toast(text, kind = 'info', iconKey) {
+export function toast(text, kind = 'info', iconKey, record) {
   if (!text || !HAS_DOM) return;
   text = String(text);
   if (kind === 'area') { showNarration(text); return; }
@@ -356,7 +360,7 @@ export function toast(text, kind = 'info', iconKey) {
   }
   for (let i = 0; i < toastQueue.length; i++) if (toastQueue[i].text === text) return;
   if (toastQueue.length >= 8) toastQueue.shift();
-  toastQueue.push({ text, kind, icon: iconKey || null });
+  toastQueue.push({ text, kind, icon: iconKey || null, record });
 }
 function updateToasts(dt) {
   if (!toastBox) return;
@@ -369,8 +373,12 @@ function updateToasts(dt) {
   const room = areaT > 0 || fanT > 0 ? 1 : 4;   // leave the middle to an area banner or a fanfare
   while (toastLive.length < room && toastQueue.length) {
     const q = toastQueue.shift();
-    const ic = q.kind === 'warn' ? '<span class="toast-bang">!</span>' : icon(q.icon || TOAST_ICON[q.kind] || 'lamp', null, q.icon);
+    const ic = q.record ? '' : q.kind === 'warn' ? '<span class="toast-bang">!</span>' : icon(q.icon || TOAST_ICON[q.kind] || 'lamp', null, q.icon);
     const n = el('div', 'toast k-' + q.kind, ic + '<span>' + esc(q.text) + '</span>');
+    if (q.record) {
+      n.classList.add('record-toast');
+      n.prepend(fieldPortrait(q.record));
+    }
     toastBox.appendChild(n);
     toastLive.push({ el: n, t: TOAST_LIFE[q.kind], text: q.text, out: false });
   }
@@ -481,52 +489,22 @@ const hud = {
   beacon: { has: false, x: 0, y: 0, z: 0, label: '' },
 };
 const RING_SK = 2 * Math.PI * 17, RING_ST = 2 * Math.PI * 15;
-const HUD_BTNS = [['map', 'map', 'M', 'Map'], ['inventory', 'bag', 'B', 'Inventory'],
-  ['pets', 'paw', 'P', 'Your pets'], ['quests', 'questPin', 'L', 'Quests'], ['pause', 'menu', 'I', 'Menu']];
-
-// Light enamel silhouettes for navigation; use the dark ink set inside menus.
-const HUD_ART = {
-  paw: '<g fill="#fff6dc"><ellipse cx="4" cy="10" rx="2.4" ry="3.1" transform="rotate(-24 4 10)"/><ellipse cx="9" cy="5.7" rx="2.4" ry="3.4"/><ellipse cx="15" cy="5.7" rx="2.4" ry="3.4"/><ellipse cx="20" cy="10" rx="2.4" ry="3.1" transform="rotate(24 20 10)"/><path d="M12 10c-4 0-5 4-7 6-3 5 2 7 5 5q2-1 4 0c4 2 8 0 5-5-2-2-3-6-7-6Z"/></g><path fill="#eca84d" d="M12 18l-2-2.1c-1.4-1.8.7-3.2 2-1.7 1.3-1.5 3.4-.1 2 1.7Z"/>',
-  map: '<path fill="#fff6e0" d="M2 6l6-3 8 3 6-3v15l-6 3-8-3-6 3z"/><path stroke="#9b825d" fill="none" d="M8 3v15m8-12v15"/><path d="M6 14q5-5 11-1" stroke="#675545" fill="none" stroke-width="1.3" stroke-dasharray="2 1"/><path d="M16 7l1.4 2.6L20 11l-2.6 1.4L16 15l-1.4-2.6L12 11l2.6-1.4Z" fill="#ffbe47" stroke="#81613c"/>',
-  hero: '<path d="M6 13C2 9 6 1 13 2c3 0 6 2 6 6l1.5 2-1.7 1-.4 3-3.6.6V16l5.5 3.4L21 21H3l1-3 5-2v-2l-2 1-2 1z" fill="#fff8e8"/><path d="M4 5l1.4 2.6L8 9l-2.6 1.4L4 13l-1.4-2.6L0 9l2.6-1.4Z" fill="#ffd370" stroke="#81613c"/><path d="M9 16l3 3 3-3" fill="none" stroke="#b79353" stroke-width="1.5"/>',
-  bag: '<path d="M9 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="#ffdf99" stroke-width="2"/><path fill="#ffedc9" d="M4 8q0-3 3-3h10q3 0 3 3l1 10q0 3-3 3H6q-3 0-3-3z"/><path d="M4 10q8 6 16 0M7 14v4h10v-4" fill="none" stroke="#9e7551" stroke-width="1.3"/><path d="M12 9l2.5 3-2.5 3-2.5-3Z" stroke="#9b6933" fill="#ffc653"/>',
-  questPin: '<path fill="#fff6dc" stroke="#a98246" stroke-width=".7" d="M12 1a9 9 0 0 0-9 9c0 5 5.8 10.1 9 13 3.2-2.9 9-8 9-13a9 9 0 0 0-9-9Z"/><path d="M9 7.3c.6-3.4 6.2-3.1 6.2.3 0 2.6-3.2 2.2-3.2 5" fill="none" stroke="#705132" stroke-linecap="round" stroke-width="2.4"/><circle cx="12" cy="16" r="1.35" fill="#705132"/>',
-  quest: '<path fill="#fff5de" d="M4 3h14q2 0 2 2v15H6q-3 0-3-3V5Q3 3 4 3"/><path d="M20 17H6q-2 0-2 1.5T6 20" fill="none" stroke="#9b825d" stroke-width="1.3"/><path d="M12 2h5v12l-2.5-2-2.5 2Z" fill="#e6aa45"/><path d="M6 5v10" stroke="#b4905b"/>',
-  menu: '<path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="#fff5de" stroke-linecap="round" stroke-width="2.6"/>',
-};
-const hudIcon = key => '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + HUD_ART[key] + '</svg>';
-
-const HOME_ICON = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3.5 11.5 12 4l8.5 7.5"/><path d="M6 10v9.5h12V10"/><path d="M10.2 19.5v-5h3.6v5"/></svg>';
-
 export function itemDenied() {
-  ui.L.hud?.querySelector('[data-menu="inventory"]')?.animate?.(
+  ui.L.hud?.querySelector('[data-menu="pause"]')?.animate?.(
     [{transform:'translateX(-3px)'},{transform:'translateX(3px)'},{transform:'none'}], {duration:120, iterations:2});
 }
 
 function buildHud() {
   const L = ui.L.hud;
-  let btns = '';
-  for (const b of HUD_BTNS) btns += '<button class="hbtn" data-menu="' + b[0] + '" aria-label="' + b[3] + ' (' + b[2] + ')" aria-keyshortcuts="' + b[2] + '" title="' + b[3] + ' (' + b[2] + ')">' + hudIcon(b[1]) + '<kbd>' + b[2] + '</kbd></button>';
-  btns = '<button class="hbtn hbtn-home" data-home="1" title="Go to your house">' + HOME_ICON + '</button>' + btns;
   L.innerHTML =
     '<div class="hud-tl">' +
-      '<div class="hero-vitals">' +
-        '<div class="vital"><div class="vital-top"><span class="vital-el"></span><span class="vital-id"><span class="vital-name"></span><span class="vital-tag"></span></span>' +
-          '<span class="vital-health">' + icon('heart', '#ff897d') + '<span class="vital-num"></span></span></div>' +
-          '<div class="vital-bar"><i class="vital-hp"></i><i class="vital-ward"></i></div>' +
-          '<div class="vital-en"><i></i></div></div>' +
-      '</div><span class="cursor-release" hidden><kbd>Esc</kbd> Free cursor</span><div class="buffs"></div>' +
-      '<div class="tracker"></div>' +
+      '<button type="button" class="mini" aria-label="' + msg('menu.map','Map') + '" aria-keyshortcuts="M">' +
+        '<span class="mini-clip"><span class="mini-map"></span><canvas class="mini-fx"></canvas></span>' +
+        '<span class="mini-n" aria-hidden="true"><b>N</b></span></button>' +
+      '<div class="sky-chip"><span class="sky-ic" role="img"></span><time class="sky-time"></time><span class="sky-wx"></span></div>' +
+      '<div class="buffs"></div><div class="tracker"></div>' +
     '</div>' +
-    '<div class="hud-tr">' +
-      '<div class="hud-btns">' + btns + '</div>' +
-      '<div class="mini" title="Map (M)"><div class="mini-clip"><div class="mini-map"></div><canvas class="mini-fx"></canvas></div>' +
-        '<div class="mini-ring"></div><div class="mini-n"><b>N</b></div></div>' +
-      '<div class="sky-chip"><span class="sky-ic"></span><span class="sky-time"></span><span class="sky-wx"></span></div>' +
-      '<div class="purse"><span class="chip">' + icon('glint', 'var(--gold)') + '<b class="p-glint">0</b></span>' +
-        '<span class="chip">' + icon('starseed', '#c9b8ff') + '<b class="p-seeds">0</b></span>' +
-        '<span class="chip">' + icon('shard', '#7f8fff') + '<b class="p-shards">0</b></span></div>' +
-    '</div>' +
+    '<div class="hud-tr"><nav aria-label="' + msg('hud.actions','World actions') + '" class="hud-btns">' + hudActions() + '</nav></div>' +
     '<div class="hud-tc">' +
       '<div class="boss"><div class="boss-head"><span class="boss-name"></span><span class="boss-title"></span></div>' +
         '<div class="boss-bar"><i class="boss-hp"></i><i class="boss-sh"></i></div><div class="boss-pips"></div><div class="boss-hint" role="status"></div></div>' +
@@ -538,7 +516,6 @@ function buildHud() {
     '<button class="hud-prompt"><kbd>F</kbd><span class="pr-verb"></span><span class="pr-label"></span></button>' +
     '<div class="hud-hints"></div>' +
     '<div class="hud-br">' +
-      '<div class="pet-keys" hidden><button type="button" data-call="mount" aria-keyshortcuts="Z"><kbd>Z</kbd> Summon / ride</button></div>' +
       '<div class="sk-deny"></div>' +
       skillButton('skill', 'E') + skillButton('ult', 'Q') +
       '<button class="tb tb-attack" data-vb="attack">' + icon('sword', '#fff8ea') + '</button>' +
@@ -548,22 +525,25 @@ function buildHud() {
       '<button class="tb tb-drop" data-vb="drop">' + icon('drop', '#fff8ea') + '</button>' +
     '</div>' +
     '<div class="stick-zone"><div class="stick"><i class="stick-knob"></i></div></div>' +
-    '<div class="hud-fps"></div><div class="hud-save">' + icon('save', 'var(--gold)') + '<span>Saved</span></div>';
+    '<div class="hud-fps"></div><div class="hud-save">' + icon('save', 'var(--gold)') + '<span>' + msg('hud.saved','Saved') + '</span></div>';
 
   const q = (s) => L.querySelector(s);
-  hud.vName = q('.vital-name'); hud.vTag = q('.vital-tag'); hud.vEl = q('.vital-el');
-  hud.vHp = q('.vital-hp'); hud.vWard = q('.vital-ward'); hud.vNum = q('.vital-num'); hud.vEn = q('.vital-en i');
-  hud.buffs = q('.buffs'); hud.tracker = q('.tracker');
   hud.mini = q('.mini'); hud.miniMap = q('.mini-map'); hud.miniFx = q('.mini-fx'); hud.miniN = q('.mini-n');
   hud.skyIc = q('.sky-ic'); hud.skyTime = q('.sky-time'); hud.skyWx = q('.sky-wx');
-  hud.pGlint = q('.p-glint'); hud.pSeeds = q('.p-seeds'); hud.pShards = q('.p-shards');
+  hud.mini.onclick = () => {
+    if (G.mode !== 'play' || G.uiHold || justArrived()) return;
+    click(); ACT.launch('map');
+  };
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => { hud.miniS = 0; }).observe(hud.mini);
+  }
+  hud.buffs = q('.buffs'); hud.tracker = q('.tracker');
   hud.boss = q('.boss'); hud.bossHint = q('.boss-hint'); hud.bossName = q('.boss-name'); hud.bossTitle = q('.boss-title');
   hud.bossHp = q('.boss-hp'); hud.bossSh = q('.boss-sh'); hud.bossPips = q('.boss-pips');
   hud.shrine = q('.shrine-chip');
   areaBox = q('.hud-area'); fanBox = q('.hud-fanfare'); feedBox = q('.hud-feed'); narrBox = q('.hud-narr');
   hud.combo = q('.hud-combo'); hud.comboN = q('.hud-combo b');
   hud.prompt = q('.hud-prompt'); hud.prKey = q('.hud-prompt kbd'); hud.prVerb = q('.pr-verb'); hud.prLabel = q('.pr-label');
-  hud.cursorRelease = q('.cursor-release');
   hud.hints = q('.hud-hints'); hud.br = q('.hud-br'); hud.deny = q('.sk-deny');
   hud.skill = skillRefs(q('.sk-skill')); hud.ult = skillRefs(q('.sk-ult'));
   hud.tbDrop = q('.tb-drop');
@@ -571,35 +551,14 @@ function buildHud() {
   hud.fps = q('.hud-fps'); hud.save = q('.hud-save');
   setShow(hud.boss, false);
 
-  // HUD buttons: clicking is a user gesture, so menus open directly (not via the intent queue)
-  L.querySelector('.hud-btns').addEventListener('click', (e) => {
-    if (e.target.closest('[data-home]')) { if (G.mode === 'play') { click(); goHome(); } return; }
-    const b = e.target.closest('[data-menu]');
-    if (b && G.mode === 'play' && !justArrived()) {
-      click();
-      if (b.dataset.menu === 'pets') G.sys.wildlife?.journal?.toggle(true);
-      else openMenu(b.dataset.menu);
-    }
+  q('.hud-btns').addEventListener('click', e => {
+    const button = e.target.closest('[data-menu]');
+    if (!button || G.mode !== 'play' || G.uiHold || justArrived()) return;
+    click();
+    ACT.launch(button.dataset.menu);
   });
-  hud.mini.addEventListener('click', (e) => { if (G.mode === 'play' && !justArrived()) { if (miniTravel(e)) return; click(); openMenu('map'); } });
   // interaction prompt doubles as a button (mouse without pointer lock, touch)
   bindVirtual(hud.prompt, 'interact');
-  hud.petKeys = q('.pet-keys');
-  const paw = q('[data-menu="pets"]');
-  hud.petCount = document.createElement('span');
-  hud.petCount.className = 'pet-total';
-  hud.petCount.setAttribute('aria-hidden','true');
-  paw.append(hud.petCount);
-  hud.refreshPets = () => {
-    const total = G.sys.wildlife?.journal?.petCount?.() ?? 2;
-    if (hud.totalPets === total) return;
-    hud.totalPets = total;
-    hud.petCount.textContent = total;
-    paw.title = 'Your pets (' + total + ') · P';
-    paw.setAttribute('aria-label','Your pets, ' + total + ' companions (P)');
-  };
-  hud.refreshPets();
-  q('[data-call="mount"]').onclick = () => G.sys.mount?.call();
   hud.br.querySelectorAll('[data-vb]').forEach((b) => bindVirtual(b, b.dataset.vb));
   buildWorldLayer();
   bindStick();
@@ -632,7 +591,7 @@ function bindVirtual(node, name) {
 }
 
 // -----------------------------------------------------------------------------
-// 5. HUD: PER-FRAME UPDATE, MINIMAP
+// 5. HUD: PER-FRAME UPDATE
 // -----------------------------------------------------------------------------
 const _cd = { skill: 0, skillMax: 1, ult: 0, ultMax: 1, energy: 0, energyMax: 1 };
 const q200 = (v) => Math.round(clamp01(v) * 200) / 200;
@@ -644,21 +603,21 @@ function objLabel(o) {
     case 'talk': return 'Speak with ' + (NPCS[o.npc] ? NPCS[o.npc].name : 'someone');
     case 'reach': return 'Reach ' + (o.label || 'the marked place');
     case 'clearCamp': return 'Clear ' + (CAMP_MAP[o.camp] ? CAMP_MAP[o.camp].name : 'the camp');
-    case 'clearCamps': return 'Clear enemy camps';
+    case 'clearCamps': return t('story.camps','Clear enemy camps');
     case 'kill': {
       const d = o.def ? core.enemyDef(o.def) : null;
       return 'Defeat ' + (d ? d.name : o.tag ? cap(o.tag) + ' foes' : o.elite ? 'elite foes' : 'foes');
     }
     case 'boss': return 'Defeat ' + (BOSSES[o.boss] ? BOSSES[o.boss].name : 'the boss');
-    case 'collect': return 'Gather ' + (ITEMS[o.item] ? ITEMS[o.item].name : o.item);
+    case 'collect': return t('story.gather','Gather {item}',{item:plantLabel(ITEMS[o.item]?.name || o.item)});
     case 'activate': return 'Light the ' + (WAYPOINT_MAP[o.waypoint] ? WAYPOINT_MAP[o.waypoint].name : 'Waydwamp');
     case 'shrine': return 'Solve the ' + (SHRINE_MAP[o.shrine] ? SHRINE_MAP[o.shrine].name : 'shrine');
     case 'interact': return QUEST_OBJECT_MAP[o.target] ? QUEST_OBJECT_MAP[o.target].prompt + ': ' + QUEST_OBJECT_MAP[o.target].name : 'Investigate';
     case 'cook': return 'Cook ' + (o.recipe && RECIPES[o.recipe] ? ITEMS[RECIPES[o.recipe].result[0]].name : 'dishes');
     case 'upgradeWeapon': return 'Forge a weapon at the anvil';
-    case 'shards': return 'Collect Hollow Shards';
+    case 'shards': return t('story.shards','Collect Hollow Shards');
     case 'loom': return 'Raise the Skyloom to level ' + o.level;
-    case 'chests': return 'Open chests';
+    case 'chests': return t('story.chests','Open chests');
     case 'flag': return o.label;
     default: return 'Objective';
   }
@@ -688,7 +647,7 @@ function updSkill(ref, cd, max, usable) {
   setCls(ref.el, 'ready', cd <= 0 && usable);
 }
 
-// Use the same complete player handle on the health bar and above the rider.
+// Show the complete player handle above the rider.
 function playerHandle() {
   const net=G.sys.net;
   const name=(net?.live && net.name) || login.account.name || G.sys.names?.playerName() || HEROES[G.player.heroId]?.name || 'Traveler';
@@ -700,15 +659,9 @@ function updateHud(dt) {
   const heroId = core.activeHeroId(), hero = G.party.heroes[heroId], def = HEROES[heroId];
   if (!hero || !def) return;
 
-  const vNm = playerHandle();
-  if (hud.vHero !== heroId || hud.vNm !== vNm) {       // active hero changed: swap names, icons, colours (rare)
-    hud.vHero = heroId; hud.vNm = vNm;
+  if (hud.vHero !== heroId) {
+    hud.vHero = heroId;
     const ec = elemColor(def.element);
-    const hash=vNm.lastIndexOf('#');
-    setTxt(hud.vName, vNm.slice(0,hash));
-    setTxt(hud.vTag, vNm.slice(hash));
-    hud.vName.parentElement.title=vNm;
-    hud.vEl.innerHTML = icon(def.element, ec);
     hud.skill.ic.innerHTML = icon(def.weaponType, ec);
     hud.ult.ic.innerHTML = icon(def.element, ec);
     hud.br.style.setProperty('--ec', ec);
@@ -716,17 +669,7 @@ function updateHud(dt) {
     hud.dirty = true;
   }
   hud.slowT -= dt;
-  if (hud.slowT <= 0 || hud.dirty) { hud.slowT = 0.2; hud.dirty = false; refreshSlow(heroId, hero, def); }
-
-  // --- active hero vitals
-  const mh = hud.maxHp || 1, hpFrac = clamp01(hero.hp / mh);
-  setTx(hud.vHp, 'scaleX(' + q200(hpFrac) + ')');
-  setCls(hud.vHp, 'low', hpFrac < 0.3);
-  const hpInt = Math.max(0, Math.ceil(hero.hp));
-  if (hud.hpInt !== hpInt || hud.hpMax !== mh) { hud.hpInt = hpInt; hud.hpMax = mh; setTxt(hud.vNum, fmtInt(hpInt)); }
-  const sh = G.partyFx.shield;
-  if (sh && sh.hp > 0) { setOp(hud.vWard, 1); setTx(hud.vWard, 'scaleX(' + q200(sh.hp / (sh.maxHp || sh.hp)) + ')'); }
-  else setOp(hud.vWard, 0);
+  if (hud.slowT <= 0 || hud.dirty) { hud.slowT = 0.2; hud.dirty = false; refreshSlow(heroId); }
 
   // --- skill / ultimate buttons
   let ci = call('combat', 'cooldownInfo', heroId, _cd);
@@ -735,13 +678,6 @@ function updateHud(dt) {
   updSkill(hud.ult, ci.ult, ci.ultMax, ci.energy >= ci.energyMax);
   setTx(hud.ult.fill, 'scaleY(' + q200(ci.energy / (ci.energyMax || 1)) + ')');
   if (hud.denyT > 0) { hud.denyT -= dt; if (hud.denyT <= 0) hud.deny.classList.remove('on'); }
-
-  setTx(hud.vEn, 'scaleX(' + q200(clamp01(ci.energy / (ci.energyMax || 1))) + ')');
-  setCls(hud.vEn, 'full', ci.energy >= ci.energyMax);
-
-  // --- low-HP vignette + screen flash (opacity only)
-  const low = hero.hp > 0 && hpFrac < 0.3 ? 0.4 + 0.22 * Math.sin(ui.clock * 5.2) : 0;
-  setOp(ui.L.lowhp, Math.round(low * 40) / 40);
 
   // --- combo counter
   const hits = G.combat.hits | 0;
@@ -755,7 +691,10 @@ function updateHud(dt) {
   if (f) {
     if (hud.focusRef !== f || hud.focusSig !== f.prompt + f.label) {
       hud.focusRef = f; hud.focusSig = f.prompt + f.label;
-      setTxt(hud.prVerb, f.prompt || 'Use'); setTxt(hud.prLabel, f.label || '');
+      setTxt(hud.prVerb, promptLabel(f.prompt || 'Use'));
+      const label = f.kind === 'artwork' ? t('art.' + f.ref + '.name', f.label) :
+        f.prompt === 'Pick' || f.prompt === 'Record' ? plantLabel(f.label) : f.label;
+      setTxt(hud.prLabel, label || '');
     }
     setCls(hud.prompt, 'on', true);
   } else setCls(hud.prompt, 'on', false);
@@ -772,8 +711,8 @@ function updateHud(dt) {
     if (hud.bossPhase !== b.phase) setBossPhase(b.phase);
   } else if (hud.bossOn) { hud.bossOn = false; setShow(hud.boss, false); }
 
-  if (hud.shrineT > 0) { hud.shrineT -= dt; if (hud.shrineT <= 0) hud.shrine.classList.remove('on'); }
   updateMinimap();
+  if (hud.shrineT > 0) { hud.shrineT -= dt; if (hud.shrineT <= 0) hud.shrine.classList.remove('on'); }
 }
 
 function setupBossBar() {
@@ -798,26 +737,37 @@ function setBossPhase(phase) {
 }
 
 /** 5 Hz refresh of everything that changes slowly or is costly to compute. */
-function refreshSlow(heroId, hero, def) {
-  hud.maxHp = core.heroStats(heroId).maxHp;
-
-  // purse
-  const inv = G.inv;
-  setTxt(hud.pGlint, fmtInt(inv.glint)); setTxt(hud.pSeeds, fmtInt(inv.starseeds)); setTxt(hud.pShards, fmtInt(inv.shards));
-
-  // clock + weather
-  const wx = WEATHER[G.env.weather] || WEATHER.clear;
+function refreshSlow(heroId) {
+  // Same journey clock and forecast as the scene. No second weather request.
+  const climate = G.sys.real?.climate;
+  const weather = WEATHER[climate?.weather || G.env.weather] || WEATHER.clear;
   const night = G.time.phase === 'night';
-  const wic = wx.id === 'clear' && night ? 'moon' : wx.id;
-  if (hud.skySig !== wic) { hud.skySig = wic; hud.skyIc.innerHTML = icon(wic, wic === 'moon' ? '#e9e2ff' : wic === 'clear' ? 'var(--gold)' : '#7fd8ff'); }
-  setTxt(hud.skyTime, fmtClock(G.time.hours));
-  setTxt(hud.skyWx, G.sys.real?.climate.label || 'Day ' + G.time.day + ' · ' + (wx.id === 'clear' && night ? 'Starlit' : wx.name));
-
+  const sky = climate?.indicator || weather.id;
+  const key = sky === 'clear' && night ? 'moon' : sky;
+  const raw = climate?.label || '';
+  const unavailable = climate && !climate.indicator;
+  const glyph = unavailable ? 'cloud' : key;
+  if (hud.skySig !== glyph) {
+    hud.skySig = glyph;
+    hud.skyIc.innerHTML = unavailable ? '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 19a5 5 0 0 1-1-10 7 7 0 0 1 14-1 5.5 5.5 0 0 1-1 11z"/></svg>' :
+      icon(key, key === 'moon' ? '#eeeaff' : key === 'clear' ? 'var(--gold)' : '#8ce1ff');
+  }
+  setTxt(hud.skyTime, climate?.clockText || core.fmtClock(G.time.hours));
+  const condition = unavailable ? (raw.startsWith('Checking') ? t('weather.loading','Checking…') : t('weather.offline','Unavailable')) :
+    key === 'showers' ? t('weather.showers','Possible showers') :
+    key === 'cloudy' ? t('weather.cloudy','Cloudy') :
+    key === 'mist' && climate ? t('weather.fog','Fog') :
+    t('weather.' + key, key === 'moon' ? 'Starlit' : weather.name);
+  if (hud.skyIc.getAttribute('aria-label') !== condition) hud.skyIc.setAttribute('aria-label',condition);
+  const label = G.sys.real ? G.sys.real.city :
+    t('weather.day','Day {day} · {weather}',{day:G.time.day,weather:condition});
+  setTxt(hud.skyWx,label);
+  if (hud.skyWx.title !== label) hud.skyWx.title = label;
+  if (!G.sys.real && !hud.mapReady) ensureMiniMap();
   refreshBuffs(heroId);
   refreshTracker();
   refreshHints();
   setCls(hud.tbDrop, 'show', G.player.state === 'climb' || G.player.state === 'glide');
-  if (!G.sys.real && !hud.mapReady) ensureMiniMap();
 }
 
 function refreshBuffs(heroId) {
@@ -856,6 +806,11 @@ function refreshBuffs(heroId) {
   }
 }
 
+function questType(q) {
+  if (q.type !== 'main') return msg('story.side','Side Quest');
+  return q.chapter ? msg('story.chapter','Main Quest · Chapter {chapter}',{chapter:q.chapter}) : msg('story.main','Main Quest');
+}
+
 function refreshTracker() {
   const qs = G.quests, id = qs.tracked, a = id ? qs.active[id] : null, q = id ? QUESTS[id] : null;
   const bc = hud.beacon;
@@ -868,7 +823,7 @@ function refreshTracker() {
     const o = step.objectives[i], max = core.objectiveTarget(o), cur = objProgress(a.prog ? a.prog[i] : 0, o);
     const done = cur >= max;
     sig += ',' + cur;
-    if (step.objectives.length > 1 || max > 1) rows += '<div class="tr-obj' + (done ? ' done' : '') + '"><i></i><span>' + esc(objLabel(o)) + '</span>' + (max > 1 ? '<b>' + cur + '/' + max + '</b>' : '') + '</div>';
+    if (step.objectives.length > 1 || max > 1) rows += '<div class="tr-obj' + (done ? ' done' : '') + '"><i></i><span>' + msg('quest.' + id + '.step.' + a.step + '.objective.' + i, objLabel(o)) + '</span>' + (max > 1 ? '<b>' + cur + '/' + max + '</b>' : '') + '</div>';
     if (!done && !bc.has) {
       const m = core.objectiveMarker(o);
       if (m) { bc.has = true; bc.x = m.x; bc.z = m.z; bc.y = Math.max(core.heightAt(m.x, m.z), 0) + 2.4; }
@@ -877,8 +832,8 @@ function refreshTracker() {
   if (sig !== hud.trackSig) {
     hud.trackSig = sig;
     hud.tracker.innerHTML = '<div class="tr-type">' + icon('quest', q.type === 'main' ? 'var(--gold)' : 'var(--teal)') +
-      (q.type === 'main' ? 'Main Quest' + (q.chapter ? ' · Chapter ' + q.chapter : '') : 'Side Quest') + '<span class="tr-dist"></span></div>' +
-      '<div class="tr-name">' + esc(q.name) + '</div><div class="tr-step">' + rich(step.text) + '</div>' + rows;
+      questType(q) + '<span class="tr-dist"></span></div>' +
+      '<div class="tr-name">' + msg('quest.' + id + '.name', q.name) + '</div><div class="tr-step">' + rich(t('quest.' + id + '.step.' + a.step, step.text)) + '</div>' + rows;
     hud.trackDist = hud.tracker.querySelector('.tr-dist');
     retrigger(hud.tracker, 'flash');
   }
@@ -891,7 +846,7 @@ function refreshTracker() {
 
 const HINTS = {
   kbm: {
-    ground: [['WASD / arrows', 'Move'], ['Enter', 'Choose in menus']],   // attack, parry, dodge, jump and the skills show their keys on their own buttons
+    ground: [],   // attack, parry, dodge, jump and the skills show their keys on their own buttons
     climb: [['WASD', 'Climb'], ['Space', 'Leap'], ['X', 'Let go']],
     flight: [['W / ↑', 'Follow view'], ['Hold Space', 'Rise'], ['Tap Space', 'Land']],
     glide: [['WASD', 'Steer'], ['Space', 'Fold the Windkite']],
@@ -917,15 +872,12 @@ function refreshHints() {
   const sig = dev + st + (free ? 'f' : '');
   if (sig === hud.hintSig) return;
   hud.hintSig = sig;
-  hud.cursorRelease.hidden = dev !== 'kbm' || free;
-  hud.refreshPets();
-  hud.petKeys.hidden = dev !== 'kbm' || st !== 'ground';
   const pad = dev === 'gamepad';           // key caps on the buttons follow the device in use
   setTxt(hud.prKey, pad ? 'LB' : 'F'); setTxt(hud.skill.key, pad ? 'Y' : 'E'); setTxt(hud.ult.key, pad ? 'RB' : 'Q');
   const set = HINTS[dev];
   let h = '';
   if (set) {
-    if (free) h += '<span><kbd>Click</kbd>Look around</span>';
+    if (free && st !== 'ground') h += '<span><kbd>Click</kbd>Look around</span>';
     const list = set[st];
     for (let i = 0; i < list.length; i++) if (!(free && list[i][0] === 'Click')) h += '<span><kbd>' + list[i][0] + '</kbd>' + list[i][1] + '</span>';
   }
@@ -945,7 +897,6 @@ function ensureMiniMap() {
   hud.mapPx = src.width;
   hud.miniMap.style.width = hud.miniMap.style.height = src.width + 'px';
   hud.mapReady = true;
-  ui.mapSrc = src;
   return true;
 }
 function measureMini() {
@@ -956,7 +907,7 @@ function measureMini() {
   hud.miniFx.width = hud.miniFx.height = Math.round(S * miniDpr);
   hud.miniCtx = hud.miniFx.getContext('2d');
 }
-const INK = '#2a2440';
+const INK = '#243851';
 function mDot(ctx, x, y, r, fill, stroke) {
   ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832);
   ctx.fillStyle = fill; ctx.fill();
@@ -985,17 +936,10 @@ function mPlace(dx, dz, cy, sy, ppm, half, clampRim) {
   _mx = half + rx; _my = half + ry;
   return _min || clampRim;
 }
-/** A click on a lit lamp or the house on the small map travels there (src/move/teleport.js). True when handled. */
-function miniTravel(e) {
-  const S = hud.miniS, r = hud.mini.getBoundingClientRect(), T = G.sys.travel;
-  if (!S || !T || !r.width) return false;
-  const ppm = S / 2 / MINI_RANGE, k = S / r.width, cy = Math.cos(G.cam.yaw), sy = Math.sin(G.cam.yaw), p = G.player.pos;
-  const rx = ((e.clientX - r.left) * k - S / 2) / ppm, ry = ((e.clientY - r.top) * k - S / 2) / ppm;   // mPlace, undone
-  return T.pickAt(p.x - (rx * cy + ry * sy), p.z + rx * sy - ry * cy, 12 / ppm);
-}
 function updateMinimap() {
+  if (!hud.miniS) measureMini();
   const S = hud.miniS;
-  if (!S) { measureMini(); return; }
+  if (!S) return;
   const p = G.player.pos, yaw = G.cam.yaw, half = S / 2, ppm = half / MINI_RANGE;
   // The geographic canvas owns its backdrop. Avoid painting or moving
   // the offscreen island, including when returning from Dream Land.
@@ -1005,7 +949,9 @@ function updateMinimap() {
     const hx = ((p.x + C.WORLD_HALF) / C.WORLD_SIZE) * hud.mapPx, hy = ((p.z + C.WORLD_HALF) / C.WORLD_SIZE) * hud.mapPx;
     setTx(hud.miniMap, 'translate(' + half + 'px,' + half + 'px) rotate(' + (yaw + Math.PI).toFixed(3) + 'rad) scale(' + k.toFixed(4) + ') translate(' + (-hx).toFixed(1) + 'px,' + (-hy).toFixed(1) + 'px)');
   }
-  setTx(hud.miniN, 'rotate(' + (yaw + Math.PI).toFixed(3) + 'rad)');
+  const north = (yaw + Math.PI).toFixed(3);
+  setTx(hud.miniN, 'rotate(' + north + 'rad)');
+  setTx(hud.miniN.firstElementChild, 'rotate(' + (-north) + 'rad)');
   const ctx = hud.miniCtx;
   if (!ctx) return;
   ctx.setTransform(miniDpr, 0, 0, miniDpr, 0, 0);
@@ -1038,7 +984,7 @@ function updateMinimap() {
     const pulse = 1 + 0.18 * Math.sin(ui.clock * 4);
     mStar(ctx, _mx, _my, (_min ? 7.5 : 5.5) * pulse, '#ffe95e');
   }
-  if (G.sys.net && G.sys.net.live) G.sys.net.eachPin((x, z, color, star) => {
+  if (G.sys.net?.live) G.sys.net.eachPin?.((x, z, color, star) => {
     if (!mPlace(x - p.x, z - p.z, cy, sy, ppm, half, true)) return;
     if (star) mStar(ctx, _mx, _my, 6.5, color); else mDot(ctx, _mx, _my, 4.6, color, INK);
   });
@@ -1127,7 +1073,7 @@ function buildWorldLayer() {
   wl.playerTag = document.createElement('div');
   wl.playerTag.className = 'traveler-tag';
   L.append(wl.playerTag);
-  for(const label of ['animal','tree']){
+  for(const label of ['animal','tree','transit','flight']){
     const tag=wl[label]=document.createElement('span');
     tag.className='ntag ntag-name on';
     tag.style.pointerEvents='none';tag.style.opacity='0';
@@ -1177,18 +1123,10 @@ function updateFloats(dt) {
   }
 }
 
-/** Bars keep below the row of top buttons, and a great foe's bar stays in sight when you stand right under it. */
-const topRow = { left: 1e9, bottom: 0, w: 0, t: 0 };
-function measureTopRow() {
-  if (ui.frame < topRow.t && topRow.w === ui.vw) return; topRow.t = ui.frame + 30; topRow.w = ui.vw;
-  const el = document.querySelector('.hud-btns'), r = el && el.getBoundingClientRect(); topRow.left = r && r.width > 0 ? r.left : 1e9; topRow.bottom = r && r.width > 0 ? r.bottom : 0;
-}
 function barTop(e) {
-  const tall = e.elite ? ui.vh * 0.064 : ui.vh * 0.035, under = _px + ui.vh * 0.09 > topRow.left ? topRow.bottom + ui.vh * 0.012 : 0;
-  if (under ? _py - tall < under : e.elite && _py < tall) _py = under + tall;
+  if (e.elite) _py = Math.max(_py, ui.vh * .064);
 }
 function updateEnemyBars() {
-  measureTopRow();
   const hurt_ = G.sys.townlife ? G.sys.townlife.bars : null, en = hurt_ && hurt_.length ? G.enemies.concat(hurt_) : G.enemies;      // villagers who are hurt (src/townlife)
   const p = G.player.pos, fr = ui.frame, R2 = C.BAR_RANGE * C.BAR_RANGE;
   const target = G.player.targetId, lock = G.player.lockOn;
@@ -1328,13 +1266,13 @@ function updateWorldLayer(dt) {
     setTx(wl.playerTag, 'translate3d(' + r2(_px) + 'px,' + r2(_py) + 'px,0) translate(-50%,-100%)');
   }
   if (G.mode === 'play') { updateEnemyBars(); updateNpcTags(); }
-  for(const label of ['animal','tree']){
+  for(const label of ['animal','tree','transit','flight']){
     const ob=G.mode==='play'&&G.sys.real?.[label],tag=wl[label];
     if(!ob||!project(ob.x,ob.y,ob.z)||_px<0||_px>ui.vw||_py<0||_py>ui.vh){setOp(tag,0);continue}
     const d=Math.hypot(G.player.pos.x-ob.x,G.player.pos.z-ob.z);
-    setTxt(tag,ob.name);
+    setTxt(tag,label==='tree'?plantLabel(ob.name):label==='animal'?animalLabel(ob.name):ob.name);
     setTx(tag,'translate3d('+r2(_px)+'px,'+r2(_py)+'px,0) translate(-50%,-100%)');
-    setOp(tag,Math.max(0,Math.min(label==='tree'?.56:.79,((label==='tree'?6.5:12)-d)*.35)));
+    setOp(tag,label==='flight'?.82:Math.max(0,Math.min(label==='tree'?.56:.79,((label==='tree'?6.5:12)-d)*.35)));
   }
   updateBeacon();
   updateStamina(dt);
@@ -1351,7 +1289,7 @@ export function rich(text) {
     const names = new Set();
     for (const set of [NPCS, HEROES, BOSSES, ITEMS, BIOMES]) for (const id in set) if (set[id].name) names.add(set[id].name);
     for (const w of WAYPOINTS) names.add(w.name);
-    names.add('Dwamptopia').add('Mount Halcyon').add('Skyloom').add('Windkite').add('Warden Hall');
+    names.add('World').add('Mount Halcyon').add('Skyloom').add('Windkite').add('Warden Hall');
     const list = [...names].filter((n) => n.length > 3).sort((a, b) => b.length - a.length).map((n) => esc(n).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     nameRe = new RegExp('(?<![\\w&])(' + list.join('|') + ')(?!\\w)', 'g');
   }
@@ -1424,14 +1362,19 @@ function updateDialogue(dt) {
     const narrator = !d.name;
     dlg.box.classList.toggle('narr', narrator);
     dlg.plate.textContent = d.name || '';
-    dlg.box.querySelector('.local-source')?.remove();
-    const source = d.id === 'real_nearby' && G.sys.real?.locals.source;
-    if (source) {
+    // Credit only the line that quotes a place. Keep the source out of
+    // the dialogue text and clear it when the speaker moves on.
+    dlg.box.querySelector('.dlg-source')?.remove();
+    const source = d.id === 'real_nearby' && d.index === 0 && G.sys.real?.locals.source;
+    if (source && source.text === d.text) {
       const link = document.createElement('a');
-      link.className = 'local-source'; link.href = source.url;
-      link.textContent = source.url.includes('wikipedia.org') ? 'Wikipedia · ' + source.title + ' · CC BY-SA 4.0' : source.title;
+      link.className = 'dlg-source';
+      link.href = source.url;
       link.target = '_blank'; link.rel = 'noopener noreferrer';
-      link.style.cssText = 'display:block;color:#ffdb86;font-size:.83em;margin-top:.6em;pointer-events:auto';
+      const credit = source.url.includes('wikipedia.org') ? 'Wikipedia · ' + source.title + ' · CC BY-SA 4.0' : source.title;
+      link.title = t('dialogue.source','Source · {name}',{name:credit});
+      link.setAttribute('aria-label',link.title);
+      link.innerHTML = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.25"/></svg>';
       link.onclick = e => e.stopPropagation();
       dlg.box.append(link);
     }
@@ -1460,14 +1403,11 @@ function buildTitle() {
   const L = ui.L.title;
   L.innerHTML =
     '<div class="title-card">' +
-      '<svg class="title-stars" viewBox="0 0 320 90" aria-hidden="true"><polyline points="8,70 58,38 112,52 160,14 214,40 262,22 312,48"/>' +
-        '<circle cx="8" cy="70" r="2.5"/><circle cx="58" cy="38" r="3.5"/><circle cx="112" cy="52" r="2.5"/><circle class="big" cx="160" cy="14" r="5"/>' +
-        '<circle cx="214" cy="40" r="2.5"/><circle cx="262" cy="22" r="3.5"/><circle cx="312" cy="48" r="2.5"/></svg>' +
-      '<div class="title-logo">' + esc(GAME.title) + '</div>' +
-      '<div class="title-sub">' + esc(GAME.subtitle) + '</div>' +
+      '<div class="title-logo"><img class="aglit-mark" src="assets/aglit-wordmark.svg" alt="Aglit"></div>' +
+      '<div class="title-sub">' + msg('title.subtitle', GAME.subtitle) + '</div>' +
       '<div class="title-actions"><div class="title-btns"></div></div>' +
     '</div>' +
-    '<div class="title-ver">v' + esc(GAME.version) + ' · keyboard &amp; mouse, gamepad or touch</div>';
+    '<div class="title-ver">v' + esc(GAME.version) + ' · ' + msg('title.devices','keyboard & mouse, gamepad or touch') + '</div>';
   title.btns = L.querySelector('.title-btns');
   title.tip = L.querySelector('.title-tip span');
   title.btns.addEventListener('click', (e) => {
@@ -1484,7 +1424,6 @@ function buildTitle() {
       return;
     }
     if (act !== 'signin') return;
-    login.rememberSignInName(titleChoice().name);
     login.signIn(b.dataset.provider).then((r) => {
       if (G.mode !== 'title' || r === 'leaving') return;
       if (r === 'in') enterWorld();
@@ -1495,14 +1434,6 @@ function buildTitle() {
 /** Open this player's journey: the saved one if there is one, otherwise a fresh start. */
 async function enterWorld() {
   if (title.saving) return;
-  if (login.account.state === 'in') {
-    title.saving = true;
-    const { name, tag } = titleChoice();
-    const ok = await login.saveName(name, tag);
-    title.saving = false;
-    if (!ok) return nameError(login.account.nameTaken ? 'That name and tag are taken. Try a different tag.' : 'Could not reserve that name. Check your connection or try another name.');
-    if (G.mode !== 'title' || titleChoice().name !== name || titleChoice().tag !== tag) return;
-  }
   const start = openingSpot();
   title.saving = true;
   call('audio', 'unlock');
@@ -1516,8 +1447,7 @@ function refreshTitle() {
   try { ui.hasSave = ui.hasSave || !!core.getBootSave(); } catch (err) { /* storage unavailable */ }
   if (login.account.state === 'checking' && !title.asked) { title.asked = true; login.check().then(refreshTitle); }
   if (title.saving) return;
-  title.btns.innerHTML = login.buttons(esc, ui.hasSave) +
-    '<button class="btn big" data-act="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>';
+  title.btns.innerHTML = login.buttons(esc, ui.hasSave);
   title.tipI = Math.floor(Math.random() * TIPS.length);
   title.tipT = 0;
 }
@@ -1555,7 +1485,7 @@ const modal = { open: false, onYes: null };
 function confirmBox(titleText, bodyText, yesLabel, onYes) {
   const L = ui.L.modal;
   L.innerHTML = '<div class="modal-card panel"><h3>' + esc(titleText) + '</h3><p>' + esc(bodyText) + '</p><div class="modal-btns">' +
-    '<button class="btn" data-m="no">Not now</button><button class="btn gold" data-m="yes">' + esc(yesLabel || 'Yes') + '</button></div></div>';
+    '<button class="btn" data-m="no">' + msg('hud.notNow','Not now') + '</button><button class="btn gold" data-m="yes">' + esc(yesLabel || 'Yes') + '</button></div></div>';
   modal.open = true; modal.onYes = onYes;
   L.classList.add('on');
 }
@@ -1583,13 +1513,13 @@ function bindModal() {
 const menu = {
   id: null, arg: null, hadLock: false, overlay: false, returnTo: null, dirty: false, pending: null, saveAsked: false,
   body: null, purse: null,
-  tab: { inv: 'food', shop: 'buy', forge: 'weapons', star: 'rates' },
-  sel: { hero: null, pick: null, inv: null, useHero: null, shop: 0, recipe: null, forge: null, mark: null },
+  tab: { shop: 'buy', forge: 'weapons', star: 'rates' },
+  sel: { inv: null, shop: 0, recipe: null, forge: null, mark: null },
 };
 const MENU_META = {
   friends: ['Friends', 'heart'],
-  passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], roster: ['Your character', 'hero'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Gear & stats', 'hero'], inventory: ['Inventory', 'bag'],
-  quests: ['Quests', 'quest'], journey: ['Account', 'save'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
+  art: ['Art', 'board'], passport: ['Passport', 'quest'], survey: ['Survey', 'board'], explore: ['Explore', 'map'], controls: ['Controls', 'menu'], pause: ['Menu', 'menu'], map: ['Map', 'map'], character: ['Character', 'hero'], inventory: ['Bag', 'bag'],
+  quests: ['Journal', 'quest'], journey: ['Account', 'save'], shop: ['Shop', 'glint'], cooking: ['Cookpot', 'pot'],
   forge: ['Forge', 'anvil'], loom: ['The Skyloom', 'loom'], commissions: ['Warden Board', 'board'], settings: ['Settings', 'gear'],
 };
 const QUICK_MENUS = ['character', 'inventory', 'quests', 'map'];
@@ -1598,10 +1528,10 @@ const ACT = {};                  // action name -> fn(arg, element)
 
 /** Open a menu (ids as in G.menu). From play it pauses the world; from the title only 'settings' opens, as an overlay. */
 export function openMenu(id, arg) {
-  if (!HAS_DOM || !ui.built || !MENU_META[id]) return;
+  if (!HAS_DOM || !ui.built || !MENU_META[id] || (extraPanels.has(id) && G.sys.real)) return;
   if (G.mode === 'title') {
-    if (id !== 'settings') return;
-    menu.overlay = true; menu.returnTo = null;
+    if (id !== 'settings' && !(menu.overlay && id === 'controls')) return;
+    menu.overlay = true; menu.returnTo = id === 'controls' ? {id:'settings', parent:null} : null;
   } else if (G.mode === 'play') {
     menu.overlay = false; menu.returnTo = null;
     // Respect an explicit Esc release when opening and closing a HUD panel.
@@ -1609,16 +1539,13 @@ export function openMenu(id, arg) {
     G.menu = id;
     setMode('menu');
   } else if (G.mode === 'menu') {
-    const child = menu.id === 'pause' && ['friends', 'passport', 'survey', 'settings', 'explore', 'journey', 'quests'].includes(id)
-      || menu.id === 'settings' && (id === 'roster' || id === 'character')
-      || menu.id === 'journey' && (id === 'settings' || id === 'friends');
+    const child = menu.id === 'pause' && id !== 'pause'
+      || menu.id === 'quests' && id === 'map' && arg?.fieldRegion
+      || menu.id === 'settings' && (extraPanels.has(id) || ['controls','character','journey','art','passport','explore','survey'].includes(id));
     menu.returnTo = child ? { id: menu.id, parent: menu.returnTo } : null;
     G.menu = id;
   } else { menu.pending = { id, arg }; return; }       // dialogue is still closing: open on the next play frame
-  if (id === 'character') {
-    menu.sel.hero = core.activeHeroId(); menu.sel.pick = null;
-  }
-  if (id === 'map') mapView.page = 'world';
+  if (id === 'quests' && arg === 'quests') menu.tab.journal = 'quests';
   menu.id = id;
   menu.arg = arg !== undefined ? arg : null;
   menu.pending = null;
@@ -1633,7 +1560,7 @@ export function openMenu(id, arg) {
 export function closeMenu() {
   if (!menu.id) return;
   const id = menu.id;
-  if (menu.returnTo && G.mode === 'menu') {
+  if (menu.returnTo && (G.mode === 'menu' || menu.overlay)) {
     menu.id = menu.returnTo.id; menu.returnTo = menu.returnTo.parent; G.menu = menu.id;
     renderMenuFrame();
     emit('ui:close', { menu: id });
@@ -1648,6 +1575,8 @@ export function closeMenu() {
   }
 }
 function hideMenu() {
+  closeGuide();
+  G.sys.fittingRoom?.leave(G.mode === 'menu');
   menu.id = null; menu.overlay = false; menu.returnTo = null; menu.body = null;
   clearMapView();
   ui.root.classList.remove('menu-open');
@@ -1660,23 +1589,21 @@ function purseHtml() {
     '<span class="chip" title="Starseeds">' + icon('starseed', '#c9b8ff') + fmtInt(inv.starseeds) + '</span>';
 }
 function renderMenuFrame() {
+  closeGuide();
   clearMapView();
-  const id = menu.id, meta = MENU_META[id];
-  let name = meta[0];
-  if (id === 'shop' && SHOPS[menu.arg]) name = SHOPS[menu.arg].name;
-  let tabs = '';
-  if (id === 'map') {
-    for (const [key,label] of [['world','World Map'],['dream','Dream Land']]) {
-      tabs += '<button class="mtab" data-act="mapPage" data-arg="' + key + '" aria-pressed="' + (mapView.page === key) + '">' + label + '</button>';
-    }
+  G.sys.fittingRoom?.leave(true);
+  if (menu.id === 'character') {
+    menu.body = menu.purse = null;
+    openFittingRoom(ui.L.menu, closeMenu);
+    return;
   }
-  const purse = ['inventory', 'shop', 'forge', 'loom'].includes(id) ? '<div class="menu-purse"></div>' : '';
-  ui.L.menu.innerHTML = '<div class="menu-shade"></div><div class="panel menu-panel mp-' + id + '"><header class="menu-head">' +
-    (menu.returnTo ? '<button class="menu-x" data-act="close" aria-label="Back" title="Back">' + icon('back') + '</button>' : '') +
-    (id === 'map' ? '<nav class="map-tabs" aria-label="Maps">' + tabs + '</nav>' :
-      '<div class="menu-title">' + icon(meta[1], 'var(--gold)') + '<span>' + esc(name) + '</span></div>' + purse) +
-    '<button class="menu-x" data-act="dismiss" aria-label="Close" title="' + (menu.returnTo ? 'Close' : id === 'map' ? 'Close (M)' : 'Close (Esc)') + '">' + icon('close') + '</button></header>' +
-    '<div class="menu-body"></div></div>';
+  const id = menu.id, meta = MENU_META[id];
+  let name = t('menu.' + id, meta[0]);
+  if (id === 'shop' && SHOPS[menu.arg]) name = SHOPS[menu.arg].name;
+  if (id === 'map' && G.sys.real) name = menu.arg?.fieldRegion?.taxon ?
+    t('guide.real','Real-world sightings') : t('menu.worldMap','World Map');
+  const purse = ['shop', 'forge', 'loom'].includes(id) ? '<div class="menu-purse"></div>' : '';
+  ui.L.menu.innerHTML = menuFrame(id, '<span>' + esc(name) + '</span>', !!menu.returnTo, purse);
   menu.body = ui.L.menu.querySelector('.menu-body');
   menu.purse = ui.L.menu.querySelector('.menu-purse');
   renderMenuBody(true);
@@ -1699,7 +1626,7 @@ function renderMenuBody(fresh) {
     if (fresh) { const cur = menu.body.querySelector('.row.on, .tile.on'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' }); }
   } catch (err) {
     console.error('[ui] menu "' + menu.id + '" failed to render', err);
-    menu.body.innerHTML = '<div class="empty">This page is still waking up. Close it and try again in a moment.</div>';
+    menu.body.innerHTML = '<div class="empty">' + msg('menu.failed','This page is still waking up. Close it and try again in a moment.') + '</div>';
   }
   if (menu.purse) menu.purse.innerHTML = menu.overlay ? '' : purseHtml();
 }
@@ -1707,6 +1634,14 @@ function bindMenu() {
   const L = ui.L.menu;
   window.addEventListener('keydown', e => {
     if ((!modal.open && !menu.id) || document.querySelector('#craftui,#forgeui') || e.defaultPrevented) return;
+    if (!modal.open && menu.id === 'pause') {
+      const action = menuShortcut(e);
+      if (action) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        click(); ACT.launch(action); return;
+      }
+    }
+    if (!modal.open && menu.id === 'character') return;
     const panel = modal.open ? ui.L.modal : L;
     if (e.key==='Enter' && !e.repeat && panel.contains(e.target) && e.target.matches('[data-act]:not(button):not(input)')) {
       e.preventDefault(); e.stopImmediatePropagation(); e.target.click(); return;
@@ -1727,7 +1662,7 @@ function bindMenu() {
       const v = +t.value;
       setSetting(t.dataset.set, v);
       const lab = t.parentNode.querySelector('.set-val');
-      if (lab) lab.textContent = Math.round(v * 100) + '%';
+      if (lab) lab.textContent = number(v,{style:'percent'});
     }
   });
   L.addEventListener('pointerover', (e) => {
@@ -1785,81 +1720,48 @@ function partyHeroes() { return G.party.members.slice(); }
 // ---- pause ----
 const SLIME_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="a" style="--ic:#6db7f2" d="M6 9Q12 4 18 9L22 4Q23 8 20 11L23 10Q23 14 19 15Q20 21 15 19Q12 20 9 19Q4 21 5 15Q1 14 1 10L4 11Q1 8 2 4Z"/><path fill="#ebfff7" d="M12 11C6 7 4 17 12 18C20 17 18 7 12 11"/><path class="k" d="M8 13a1.4 1.8 0 1 0 2.8 0a1.4 1.8 0 1 0-2.8 0M13.2 13a1.4 1.8 0 1 0 2.8 0a1.4 1.8 0 1 0-2.8 0"/><path stroke="#ffbc43" stroke-width="1.5" fill="none" d="M20 10a1.4 1.4 0 1 0 2.8 0a1.4 1.4 0 1 0-2.8 0"/></svg>';
 SCREENS.friends = { custom:true, build:login.showFriends };
+SCREENS.art = { custom:true, build(host) { artCollection(host,artworks,G.sys.real?.visitArt?(_id,work)=>{
+    if(!G.sys.real||menu.id!=='art')return;
+    resumeGame();
+    G.sys.real.visitArt(work);
+  }:null); } };
 SCREENS.passport = { custom:true, build:passport };
 SCREENS.survey = { custom:true, build(host) { survey(host,G); } };
-SCREENS.pause = { render() {
-  const action = (id, label, symbol, arg = '', style = '') =>
-    '<button type="button" class="btn ' + style + '" data-act="' + id + '"' + (arg ? ' data-arg="' + arg + '"' : '') + '>' +
-    (symbol === 'pet' ? SLIME_IC : icon(symbol, 'var(--gold)')) + '<span>' + label + '</span></button>';
-  const page = (id, label) => action('goto', label || MENU_META[id][0], MENU_META[id][1], id);
-  const group = (title, ...buttons) => '<section><h4>' + title + '</h4><div class="pause-actions">' + buttons.filter(Boolean).join('') + '</div></section>';
-  const keys = [['WASD / arrows', 'Move'], ['Enter', 'Choose in menus'], ['Mouse / right stick', 'Look'], ['I', 'Menu'], ['Esc', 'Back · Close · Free cursor'], ['Shift + I', 'Edit home plot'], ['Enter', 'Chat'], ['Space', 'Jump · Hold to rise · Tap again to land · Leap · Reel in a bite'], ['Shift', 'Dash · hold to sprint'], ['K / click', 'Attack · hold to charge'], ['R · RMB', 'Parry with sword or hammer'],
-    ['E', 'Skill'], ['Q', 'Ultimate'], ['1', 'Next weapon at a waypoint · Shift for previous'], ['2', 'Heal'], ['3', 'Team heal'], ['4', 'Trap or feed'], ['5', 'Next item'], ['G', 'Hunt book'], ['L / J', 'Quests'], ['Tab', 'Use item · hold to choose'], ['X', 'Change weapon at a waypoint · hold X and use arrows · Let go · fold kite'], ['F', 'Interact'], ['T', 'Lock on'], ['M C B', 'Map · Gear & stats · Inventory'], ['7', 'Wardrobe'], ['Z', 'Summon mount · ride or dismount'], ['P', 'Your pets · choose Summon to call a pet']];
-  let kh = '';
-  for (const k of keys) kh += '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
-  return '<div class="pause-layout scroll" data-scroll="pause"><div>' +
-    '<div class="pause-actions">' + action('close', 'Resume', 'lamp', '', 'gold') + page('settings') +
-    action('journey', login.account.state === 'in' ? 'My journey' : 'Sign in &amp; save', 'save') + page('friends') + '</div>' +
-    group('Adventure', page('map'), page('quests'), page('inventory'), G.sys.wildlife && action('pets', 'Your pets', 'pet'),
-      page('passport'), page('explore', 'Explore &amp; build'), G.sys.net && action('together', 'Play together', 'hero'),
-      G.sys.village && action('villages', 'Villages', 'lamp'), G.sys.fishing && action('fishbook', 'Fish journal', 'fish'),
-      G.sys.homemade?.inside && action('myworld', 'Back to the island', 'back')) +
-    group('Game', page('survey'), action('quit', 'Quit to title', 'back', '', 'ghost')) +
-    '<details class="pause-help"><summary>Keyboard &amp; mouse</summary><div class="keys">' + kh + '</div></details></div></div>';
-} };
+SCREENS.pause = { render: mainMenu };
+SCREENS.controls = { render: controlsGuide };
+ACT.launch = action => {
+  if (action === 'pets') {
+    if (G.sys.wildlife?.journal) {
+      const back = G.mode === 'menu' && menu.id === 'pause' ? () => openMenu('pause') : null;
+      menu.hadLock = false;
+      resumeGame();
+      G.sys.wildlife.journal.toggle(true, back);
+    }
+    else toast(t('menu.petsLoading','Pets are still loading.'), 'info');
+  } else if (['chat','emoji','point'].includes(action)) {
+    if (!G.sys.net) return toast(t('menu.chatLoading','Chat is still loading.'), 'info');
+    // Keep the tap synchronous so the phone can focus the input.
+    menu.hadLock = false;
+    resumeGame();
+    emit('net:action', action);
+  } else openMenu(action);
+};
 ACT.close = () => closeMenu();
 // An action that enters play should leave the entire panel stack.
 function resumeGame() { menu.returnTo = null; closeMenu(); }
 ACT.dismiss = resumeGame;
-ACT.together = () => { closeMenu(); emit('net:open', {}); };   // src/net/panel.js
-ACT.myworld = () => { closeMenu(); if (G.sys.homemade?.inside) G.sys.homemade.leave(); };
-ACT.pets = () => { closeMenu(); G.sys.wildlife.journal.toggle(true); };
-SCREENS.roster = { custom:true, build(host) {
-  const active=G.world.shape?.s || G.player.heroId;
-  host.innerHTML='<div class="swap-page"><input type="search" aria-label="Search characters" placeholder="Search heroes, animals, villagers and bosses"><div class="swap-grid scroll"></div></div>';
-  const search=host.querySelector('input'), grid=host.querySelector('.swap-grid');
-  const lock=loadoutLock();
-  if (lock) {
-    const note=document.createElement('small');
-    note.textContent=lock; host.querySelector('.swap-page').prepend(note);
-  }
-  for (const id of rosterOrder) {
-    const human=HEROES[id], entry=human || G.sys.shapes?.KIND[id];
-    if (!entry) continue;
-    const button=document.createElement('button'), picture=human ? faceOf(id) : rosterPortrait(id);
-    button.className='btn'; button.dataset.act='become'; button.dataset.arg=id;
-    button.setAttribute('aria-current',String(id===active));
-    if (picture) { const img=document.createElement('img'); img.src=picture; img.alt=''; button.append(img); }
-    else { const initials=document.createElement('strong'); initials.textContent=entry.name.slice(0,1); button.append(initials); }
-    button.append(document.createTextNode(entry.name)); grid.append(button);
-  }
-  search.oninput=()=>{ const q=search.value.trim().toLowerCase(); for(const b of grid.children) b.hidden=!(b.lastChild.textContent+' '+b.dataset.arg).toLowerCase().includes(q); };
-  search.onkeydown=e=>{ if(e.key==='ArrowDown'||e.key==='Enter') { e.preventDefault(); grid.querySelector('button:not([hidden])')?.focus(); } };
-  grid.querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'});
-} };
-ACT.become = id => {
-  if (!rosterOrder.includes(id)) return;
-  const lock=loadoutLock(); if (lock) return toast(lock,'warn');
-  const p=G.player, prev=p.heroId, shape=HEROES[id] ? null : cleanShape({s:id});
-  if (!HEROES[id] && (!shape || !G.sys.shapes)) return;
-  const target=shape ? (id==='npc_felele' ? 'niv' : 'sorrel') : id;
-  const party=G.party, old=party.heroes[prev], next=party.heroes[target];
-  if (!(old.hp>0) || p.ride || p.seat || p.action) { toast('Finish your action and dismount before switching.', 'warn'); return; }
-  if (prev!==target) {
-    emit('party:changing',{});
-    const ratio=old.hp / Math.max(1,core.heroStats(prev).maxHp);
-    const prior={ hp:next.hp, unlocked:next.unlocked };
-    next.hp=Math.max(1,Math.round(core.heroStats(target).maxHp*Math.min(1,ratio)));
-    next.unlocked=true; party.members[0]=target;
-    if (!G.sys.player.switchTo(0,true)) { party.members[0]=prev; Object.assign(next,prior); return; }
-    if (old.name) next.name=old.name; else delete next.name;
-  }
-  if (prev!==target) emit('party:changed',{});
-  G.world.shape=shape;
-  G.sys.shapes?.wear(shape);
-  G.sys.names?.shareName();
-  hud.dirty=true; menu.returnTo=null; closeMenu(); emit('save:request',{});
-};
+ACT.together = () => { resumeGame(); emit('net:open', {}); };   // src/net/panel.js
+ACT.myworld = () => { resumeGame(); if (G.sys.homemade?.inside) G.sys.homemade.leave(); };
+// Optional destinations install their own panels after they load.
+const extraPanels = new Map();
+export function registerPanel(id, label, extension) {
+  extraPanels.set(id, label);
+  MENU_META[id] = [label, 'hero'];
+  if (extension.portrait) customPortrait = extension.portrait;
+  SCREENS[id] = { custom:true, build(host) {
+    extension.build(host, () => { hud.dirty = true; resumeGame(); });
+  } };
+}
 const fusions={ashpepper:'ember',frostmint:'rime',glowcap:'volt',purple_iris:'bloom',fen_lotus:'tide',skyiron_ore:'ward'};
 SCREENS.explore={ render() {
   const actions=[
@@ -1909,15 +1811,13 @@ ACT.explore=key=>{
   if (key==='creator') G.sys.travel?.pick('at:-3400,1193');
 };
 ACT.goto = (arg) => openMenu(arg);
-ACT.villages = () => { closeMenu(); setTimeout(() => G.sys.village && G.sys.village.open(), 60); };      // src/village/
+ACT.villages = () => { resumeGame(); setTimeout(() => G.sys.village && G.sys.village.open(), 60); };      // src/village/
 ACT.pet = () => { resumeGame(); if (G.sys.pet) G.sys.pet.openStyler(); };              // src/pet/styler.js
-ACT.fishbook = () => { closeMenu(); setTimeout(() => G.sys.fishing && G.sys.fishing.openBook(true), 60); };      // src/fishing/
-ACT.wardrobe = () => { resumeGame(); setTimeout(() => G.sys.wardrobe && G.sys.wardrobe.open(), 60); };      // src/wardrobe/panel.js, also on 7
 ACT.save = () => {
   G.sys.real?.remember();
   menu.saveAsked = true; emit('save:request', {manual:true});
 };
-ACT.quit = () => confirmBox('Return to the title?', 'Your journey is saved before you leave.', 'Quit to title', () => emit('ui:quitToTitle', {}));
+ACT.quit = () => confirmBox(t('settings.return','Return to the title?'), t('settings.saved','Your journey is saved before you leave.'), t('settings.quit','Quit to title'), () => emit('ui:quitToTitle', {}));
 ACT.opening = () => { resumeGame(); call('opening', 'replay'); };   // your journey is saved and kept as it is
 
 // ---- settings ----
@@ -1926,8 +1826,9 @@ const SETTINGS = [
   ['master', 'Master volume', 'range', 0, 1], ['music', 'Music', 'range', 0, 1], ['sfx', 'Sound effects', 'range', 0, 1],
   ['voices', 'Character voices', 'bool'],
   ...(cityStats.available ? [
-    ['shareCities', 'Share in-game cities with Google Analytics', 'bool'],
-    ['shareErrors', 'Share crash and error reports with Google Analytics', 'bool']
+    ['shareVisits', 'Share visits to this site', 'bool'],
+    ['shareCities', 'Share cities visited in game', 'bool'],
+    ['shareErrors', 'Share crash and error reports', 'bool']
   ] : []),
   ['sens', 'Look sensitivity', 'range', 0.3, 2.5], ['invertY', 'Invert vertical look', 'bool'],
   ['quality', 'Graphics quality', 'choice', ['low', 'medium', 'high']],
@@ -1939,6 +1840,7 @@ const SETTINGS = [
   ['friendlyFire', 'Friendly fire', 'bool'],               // src/duel/: players who both have it on can hurt each other in a shared world
 ];
 function setSetting(key, value) {
+  if (key === 'shareVisits') return cityStats.visitConsent(value);
   if (key === 'shareCities') return cityStats.consent(value);
   if (key === 'shareErrors') return cityStats.errorConsent(value);
   G.settings[key] = value;
@@ -1966,15 +1868,15 @@ localAvatar.addEventListener('change', showLocalAvatar);
 
 function avatarSettings(host) {
   const form = el('form', 'set-avatar',
-    '<div class="avatar-heading"><strong>' + icon('hero') + ' Custom avatar</strong>' +
-    '<span class="avatar-current" dir="auto"></span><button class="btn ghost" type="button" data-avatar-reset>Reset</button></div>' +
-    '<p>Self-contained VRM 0.x or 1.0, up to 24 MB. Only you see it.</p>' +
+    '<div class="avatar-heading"><strong>' + icon('hero') + ' ' + msg('settings.avatar','Custom avatar') + '</strong>' +
+    '<span class="avatar-current" dir="auto"></span><button class="btn ghost" type="button" data-avatar-reset>' + msg('settings.reset','Reset') + '</button></div>' +
+    '<p>' + msg('settings.avatarHint','Self-contained VRM 0.x or 1.0, up to 24 MB. Only you see it.') + '</p>' +
     '<div class="avatar-controls"><input type="file" accept=".vrm,model/gltf-binary,application/octet-stream" hidden>' +
-    '<button type="button" class="btn gold" data-avatar-file>Choose file</button>' +
+    '<button type="button" class="btn gold" data-avatar-file>' + msg('settings.file','Choose file') + '</button>' +
     '<div class="avatar-link"><input type="url" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" ' +
-    'aria-label="VRM file URL" placeholder="https://…/avatar.vrm" required><button class="btn" type="submit">Use URL</button></div></div>' +
-    '<p class="fine">Saved in this browser. Links must allow cross-origin access.</p><p role="status" aria-live="polite"></p>');
-  form.setAttribute('aria-label', 'Custom avatar');
+    'aria-label="' + msg('settings.avatarURL','VRM file URL') + '" placeholder="https://…/avatar.vrm" required><button class="btn" type="submit">' + msg('settings.url','Use URL') + '</button></div></div>' +
+    '<p class="fine">' + msg('settings.links','Saved in this browser. Links must allow cross-origin access.') + '</p><p role="status" aria-live="polite"></p>');
+  form.setAttribute('aria-label', t('settings.avatar','Custom avatar'));
   const file = form.querySelector('[type=file]'), url = form.querySelector('[type=url]');
   async function select(source) {
     if (form.isConnected && await chooseLocalAvatar(source)) url.value = '';
@@ -1998,16 +1900,19 @@ function settingRows() {
   const st = G.settings;
   let h = '';
   for (const s of SETTINGS) {
-    const key = s[0], v = key === 'shareCities' ? cityStats.sharing() : key === 'shareErrors' ? cityStats.sharingErrors() : st[key];
-    h += '<div class="set-row"><label>' + s[1] + '</label><div class="set-ctl">';
-    if (s[2] === 'range') h += '<input type="range" data-set="' + key + '" min="' + s[3] + '" max="' + s[4] + '" step="0.05" value="' + v + '"><span class="set-val">' + Math.round(v * 100) + '%</span>';
-    else if (s[2] === 'bool') h += '<button class="seg' + (v ? ' on' : '') + '" data-act="set" data-arg="' + key + '=1">On</button><button class="seg' + (v ? '' : ' on') + '" data-act="set" data-arg="' + key + '=0">Off</button>';
-    else for (const o of s[3]) h += '<button class="seg' + (v === o ? ' on' : '') + '" data-act="set" data-arg="' + key + '=' + o + '">' + cap(o) + '</button>';
+    if (G.sys.real && ['dmgNumbers', 'autoTarget', 'friendlyFire', 'parryWindow'].includes(s[0])) continue;
+    const key = s[0], v = key === 'shareVisits' ? cityStats.sharingVisits() : key === 'shareCities' ? cityStats.sharing() : key === 'shareErrors' ? cityStats.sharingErrors() : st[key];
+    if (key === 'shareVisits') h += '<p class="fine"><strong>' + msg('settings.analytics','Optional Google Analytics') + '</strong><br>' + msg('settings.privacy','Each option allows analytics session cookies. Visit sharing counts this page now and each time you open it. Google receives your IP address. Ads stay off. City reports skip your starting city and require 10 seconds in a new city.') + '</p>';
+    h += '<div class="set-row"><label>' + msg('settings.' + key, s[1]) + '</label><div class="set-ctl">';
+    if (s[2] === 'range') h += '<input type="range" data-set="' + key + '" min="' + s[3] + '" max="' + s[4] + '" step="0.05" value="' + v + '"><span class="set-val">' + number(v,{style:'percent'}) + '</span>';
+    else if (s[2] === 'bool') h += '<button class="seg' + (v ? ' on' : '') + '" data-act="set" data-arg="' + key + '=1">' + msg('option.on','On') + '</button><button class="seg' + (v ? '' : ' on') + '" data-act="set" data-arg="' + key + '=0">' + msg('option.off','Off') + '</button>';
+    else for (const o of s[3]) h += '<button class="seg' + (v === o ? ' on' : '') + '" data-act="set" data-arg="' + key + '=' + o + '">' + msg('option.' + key + '.' + o, t('option.' + o, cap(o))) + '</button>';
     h += '</div></div>';
+    if (key === 'shareErrors') h += '<div class="fine" role="status" id="reporting-status">' + cityStats.reportingStatus() + '</div>';
   }
-  h += '<div class="set-row"><label>Display</label><div class="set-ctl"><button class="seg" data-act="fullscreen">Toggle fullscreen</button></div></div>';
-  if (G.sys.opening) h += '<div class="set-row"><label>Opening</label><div class="set-ctl"><button class="seg" data-act="opening">See the opening again</button></div></div>';
-  return h + '<p class="fine">Settings are kept on this device.</p>';
+  h += '<div class="set-row"><label>' + msg('settings.display','Display') + '</label><div class="set-ctl"><button class="seg" data-act="fullscreen">' + msg('settings.fullscreen','Toggle fullscreen') + '</button></div></div>';
+  if (!G.sys.real && G.sys.opening) h += '<div class="set-row"><label>' + msg('settings.opening','Opening') + '</label><div class="set-ctl"><button class="seg" data-act="opening">' + msg('settings.replay','See the opening again') + '</button></div></div>';
+  return h + '<p class="fine">' + msg('settings.local','Settings are kept on this device.') + '</p>';
 }
 // Preserve the file picker and any unfinished link while game events refresh
 // the other settings. The title overlay has no live hero to dress.
@@ -2018,16 +1923,32 @@ SCREENS.settings = {
     host.append(list);
     if (!menu.overlay) {
       const links = el('div', 'set-player pause-actions',
-        '<button class="btn" data-act="goto" data-arg="roster">' + icon('hero') + 'Switch character</button>' +
-        '<button class="btn" data-act="goto" data-arg="character">' + icon('sword') + 'Gear &amp; stats</button>' +
-        (G.sys.wardrobe ? '<button class="btn" data-act="wardrobe">' + icon('charm') + 'Wardrobe</button>' : '') +
-        (G.sys.pet ? '<button class="btn" data-act="pet">' + SLIME_IC + 'Style your slime</button>' : ''));
-      const mods = el('details', 'set-mods', '<summary>Mods <span>Custom avatar</span></summary>');
-      list.prepend(links, mods);
+        '<button class="btn" data-act="goto" data-arg="character">' + menuIcon('Character') + msg('menu.character','Character') + '</button>' +
+        (G.sys.real ? '' : [...extraPanels].map(([id,label]) =>
+          '<button class="btn" data-act="goto" data-arg="' + esc(id) + '">' + esc(label) + '</button>').join('')) +
+        (G.sys.pet ? '<button class="btn" data-act="pet">' + SLIME_IC + msg('settings.slime','Style your slime') + '</button>' : ''));
+      const mods = el('details', 'set-mods', '<summary>Mods <span>' + msg('settings.avatar','Custom avatar') + '</span></summary>');
+      const more = el('details', 'world-extra',
+        '<summary>' + msg('settings.world','World & account') + '</summary><div class="pause-actions">' +
+        '<button class="btn" data-act="journey">' + msg('menu.journey','Account') + '</button>' +
+        (G.sys.real ? '' : '<button class="btn" data-act="goto" data-arg="explore">' + msg('settings.explore','Explore & build') + '</button>') +
+        (G.sys.net ? '<button class="btn" data-act="together">' + msg('settings.group','Play together') + '</button>' : '') +
+        (!G.sys.real && G.sys.village ? '<button class="btn" data-act="villages">' + msg('settings.villages','Villages') + '</button>' : '') +
+        (G.sys.homemade?.inside ? '<button class="btn" data-act="myworld">' + msg('settings.island','Back to the island') + '</button>' : '') +
+        '<button class="btn" data-act="goto" data-arg="passport">' + msg('menu.passport','Passport') + '</button>' +
+        '<button class="btn" data-act="goto" data-arg="art">' + msg('menu.art','Art') + '</button>' +
+        '<button class="btn" data-act="goto" data-arg="survey">' + msg('menu.survey','Survey') + '</button>' +
+        '<button class="btn" data-act="quit">' + msg('settings.quit','Quit to title') + '</button></div>');
+      if (!G.sys.real) links.insertAdjacentHTML('beforeend',characterTitles());
+      list.prepend(more, links, mods);
       avatarSettings(mods);
-    } else list.prepend(el('p', 'fine', 'After you press Play, open Settings to switch characters or load an avatar mod.'));
+    } else list.prepend(el('p', 'fine', msg('settings.character','Open Character to edit your appearance after you press Play.')));
+    const controls = el('button', 'world-guide-link', menuIcon('Pad') + msg('menu.controls','Controls') + menuIcon('Next'));
+    controls.dataset.act = 'goto';
+    controls.dataset.arg = 'controls';
+    list.prepend(controls);
     if (document.documentElement.dataset.offlineReady)
-      list.append(el('p','fine','Ready for offline play on this browser. New areas and multiplayer need a connection.'));
+      list.append(el('p','fine',msg('settings.offline','Ready for offline play on this browser. New areas and multiplayer need a connection.')));
   },
   refresh() { menu.body.querySelector('.set-options').innerHTML = settingRows(); },
 };
@@ -2045,56 +1966,6 @@ ACT.fullscreen = () => {
   } catch (err) { toast('Fullscreen is not available here.', 'warn'); }
 };
 
-// ---- character ----
-function gearCard(heroId, slot) {
-  const hero = G.party.heroes[heroId];
-  if (slot === 'weapon') {
-    const inst = core.weaponByUid(hero.weapon);
-    if (!inst) return '';
-    const d = WEAPONS[inst.id];
-    return '<div class="card gear" style="--rc:' + rarityColor(d.rarity) + '"><div class="gear-ic">' + icon(d.type, rarityColor(d.rarity)) + '</div><div class="gear-txt"><div class="gear-nm">' + esc(d.name) + pips(d.rarity) + '</div>' +
-      '<div class="gear-st">ATK ' + core.weaponAtk(inst) + (d.sub ? ' · ' + statLine(d.sub, core.weaponSubMul(inst)) : '') + '</div>' +
-      (d.passive ? '<div class="gear-ps"><b>' + esc(d.passive.name) + '</b> ' + esc(d.passive.text) + '</div>' : '') +
-      '<div class="gear-btns"><button class="btn sm" data-act="pick" data-arg="weapon">Change</button></div></div></div>';
-  }
-  const inst = core.relicByUid(hero.relics[slot]);
-  if (!inst) return '<div class="card gear empty-slot"><div class="gear-ic">' + icon(slot, '#d8cfb8') + '</div><div class="gear-txt"><div class="gear-nm">Empty ' + slot + ' slot</div>' +
-    '<div class="gear-st">Relics add steady bonuses.</div><div class="gear-btns"><button class="btn sm" data-act="pick" data-arg="' + slot + '">Equip</button></div></div></div>';
-  const d = RELICS[inst.id];
-  return '<div class="card gear" style="--rc:' + rarityColor(d.rarity) + '"><div class="gear-ic">' + icon(d.slot, rarityColor(d.rarity)) + '</div><div class="gear-txt"><div class="gear-nm">' + esc(d.name) + pips(d.rarity) + '</div>' +
-    '<div class="gear-st">' + cap(slot) + ' · ' + statLine(d.stats, core.relicMul(inst)) + '</div>' +
-    '<div class="gear-btns"><button class="btn sm" data-act="pick" data-arg="' + slot + '">Change</button></div></div></div>';
-}
-function techCard(heroId, which) {
-  const hero = G.party.heroes[heroId], d = HEROES[heroId], t = d[which], lv = which === 'skill' ? hero.skillLv : hero.ultLv;
-  const ec = elemColor(t.element);
-  let cdTxt = '';
-  try { cdTxt = core.cooldownOf(heroId, which).toFixed(1).replace(/\.0$/, '') + ' s cooldown'; } catch (err) { cdTxt = t.cd + ' s cooldown'; }
-  return '<div class="card tech" style="--ec:' + ec + '"><div class="tech-head">' + icon(which === 'skill' ? d.weaponType : t.element, ec) + '<div><div class="tech-nm">' + esc(t.name) + '</div>' +
-    '<div class="tech-meta">' + (which === 'skill' ? 'Skill' : 'Ultimate') + ' · ' + cdTxt + (which === 'ult' ? ' · ' + t.cost + ' energy' : '') + '</div></div></div>' +
-    '<p>' + esc(t.desc) + '</p>' + (lv > 1 ? '<p class="fine">Your weapon makes this hit ×' + core.skillScale(lv).toFixed(2) + ' as hard.</p>' : '') + '</div>';
-}
-function gearPicker(heroId, slot) {
-  const hero = G.party.heroes[heroId];
-  const only = slot === 'weapon' ? menu.sel.wtype || '' : '';                 // any hero, any weapon (arms.js): the filter only shortens the list
-  let h = '<div class="picker-head"><button class="btn sm" data-act="pick" data-arg="">' + icon('back') + 'Back</button><b>Choose a ' + slot + '</b></div>' +
-    (slot === 'weapon' ? '<div class="segs">' + ['', ...weaponTypes()].map((t) => '<button class="seg' + (t === only ? ' on' : '') + '" data-act="wtype" data-arg="' + t + '" aria-pressed="' + (t === only) + '">' + (t ? icon(t) + cap(t) : 'All') + '</button>').join('') + '</div>' : '') + '<div class="rows">';
-  const lock = slot === 'weapon' && loadoutLock();
-  if (lock) h += '<p>' + esc(lock) + '</p>';
-  const list = (slot === 'weapon' ? G.inv.weapons.filter((w) => WEAPONS[w.id] && (!only || WEAPONS[w.id].type === only)) : G.inv.relics.filter((r) => RELICS[r.id] && RELICS[r.id].slot === slot)).slice();
-  const defs = slot === 'weapon' ? WEAPONS : RELICS;
-  list.sort((a, b) => defs[b.id].rarity - defs[a.id].rarity || b.level - a.level);
-  const cur = slot === 'weapon' ? hero.weapon : hero.relics[slot];
-  if (slot !== 'weapon' && cur) h += '<button class="row" data-act="equip" data-arg="none"><span class="row-ic">' + icon('close') + '</span><span class="row-main"><b>Remove the ' + slot + '</b></span></button>';
-  for (const inst of list) {
-    const dd = defs[inst.id], owner = core.equippedBy(inst.uid);
-    h += '<button class="row' + (inst.uid === cur ? ' on' : '') + '" data-act="equip" data-arg="' + esc(inst.uid) + '" style="--rc:' + rarityColor(dd.rarity) + '"><span class="row-ic">' + icon(slot === 'weapon' ? dd.type : dd.slot, rarityColor(dd.rarity)) + '</span>' +
-      '<span class="row-main"><b>' + esc(dd.name) + '</b><small>' + (slot === 'weapon' ? 'ATK ' + core.weaponAtk(inst) + (dd.sub ? ' · ' + statLine(dd.sub, core.weaponSubMul(inst)) : '') : statLine(dd.stats, core.relicMul(inst))) + '</small></span>' +
-      (owner ? '<span class="row-own" title="Held by ' + HEROES[owner].name + '">' + heroPortrait(owner) + '</span>' : '') + '</button>';
-  }
-  if (!list.length) h += '<div class="empty">Nothing of that kind in the satchel yet.</div>';
-  return h + '</div>';
-}
 function characterTitles() {
   const options = titleOptions(), active = options.find(t => t.unlocked && t.id === G.world.title);
   const choices = [{ id: '', name: 'No title', description: 'Show your name alone.', unlocked: true }, ...options];
@@ -2110,51 +1981,20 @@ ACT.wearTitle = id => {
   renderMenuBody(false);
   menu.body.querySelector('.char-titles summary')?.focus({ preventScroll: true });
 };
-SCREENS.character = { render() {
-  let id = menu.sel.hero;
-  if (!id || !G.party.heroes[id] || !G.party.heroes[id].unlocked) id = menu.sel.hero = core.activeHeroId();
-  const hero = G.party.heroes[id], d = HEROES[id], kit = kitOf(id), armed = weaponTypeOf(id), s = core.heroStats(id), el0 = ELEMENTS[d.element];
-  const creature = G.sys.shapes?.KIND[G.world.shape?.s];
-  const rows = [['HP', fmtInt(Math.ceil(hero.hp)) + ' / ' + fmtInt(s.maxHp)], ['ATK', fmtInt(s.atk)], ['DEF', fmtInt(s.def)], ['Crit Rate', pct(s.crit, 1)], ['Crit Damage', '+' + pct(s.critDmg, 1)],
-    [el0.name + ' Damage', '+' + pct(s.elem[d.element], 1)], ['Physical Damage', '+' + pct(s.physBonus, 1)], ['Energy Gain', pct(s.energyRate)], ['Healing', pct(s.healBonus)],
-    ['Stamina Thrift', pct(s.staminaSave)], ['Cooldown Cut', pct(s.skillCdr)], ['Move Speed', pct(s.moveSpd)]];
-  let sr = '';
-  for (const r of rows) sr += '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>';
-  const side = menu.sel.pick ? gearPicker(id, menu.sel.pick)
-    : '<h4>Gear</h4>' + gearCard(id, 'weapon') + gearCard(id, 'charm') + gearCard(id, 'sigil') + '<h4>Techniques</h4>' + techCard(id, 'skill') + techCard(id, 'ult') +
-      '<div class="card tech"><div class="tech-nm">' + esc(kit.charged.name) + '</div><div class="tech-meta">Charged attack · hold Attack · ' + kit.charged.stamina + ' stamina</div><p>' + esc(kit.charged.desc) + '</p></div>';
-  return '<div class="char"><div class="char-main scroll" data-scroll="cm" style="--hc:' + d.colors.ui + '">' +
-    '<div class="char-head"><div class="char-port">' + heroPortrait(id) + '</div><div><div class="char-name">' + esc(creature?.name || d.fullName) + '</div><div class="char-title">' + esc(creature ? d.name + ' · ' + d.title : d.title) + '</div>' +
-    '<div class="char-tags"><span class="chip">' + icon(d.element, el0.color) + el0.name + '</span><span class="chip">' + icon(armed, 'var(--gold)') + cap(armed) + '</span><span class="chip">' + (canParry(equippedType(id)) ? 'Parry or dodge' : 'Dodge') + '</span></div></div></div>' +
-    characterTitles() +
-    '<div class="stats">' + sr + '</div><blockquote>“' + esc(d.quote) + '”</blockquote><p class="bio">' + esc(d.bio) + '</p></div>' +
-    '<div class="char-side scroll" data-scroll="cs">' + side + '</div></div>';
-} };
 ACT.journey = () => openMenu('journey');
 SCREENS.journey = { render: () => '<div class="scroll">' + login.savePanel(esc) + '</div>' };
 ACT.saveAccount = async (_, button) => {
   G.sys.real?.remember();
   if (!core.saveToStorage()) { toast('Could not save in this browser. Free some space before signing in.', 'warn'); return; }
   button.disabled = true;
-  login.rememberSignInName(G.sys.names.playerName());
   const result = await login.signIn(button.dataset.provider);
   button.disabled = false;
   if (result === 'in') { renderMenuBody(menu.id === 'friends'); return; }
   if (result !== 'leaving') toast('Sign-in unavailable. Your journey is saved in this browser.', 'warn');
 };
-ACT.wtype = (arg) => { menu.sel.wtype = arg || ''; renderMenuBody(false); };
-ACT.pick = (arg) => { menu.sel.pick = arg || null; renderMenuBody(false); };
-ACT.equip = (arg) => {
-  const slot = menu.sel.pick, id = menu.sel.hero;
-  if (!slot || !id) return;
-  const res = slot === 'weapon' ? call('quests', 'equipWeapon', id, +arg) : call('quests', 'equipRelic', id, slot, arg === 'none' ? null : +arg);
-  if (result(res)) menu.sel.pick = null;
-  renderMenuBody(false);
-};
-
 // ---- inventory ----
 const trapIds = new Set(Object.values(TRAPS).map(t => t.item));
-const INV_TABS = [['food', 'Provisions', 'stew'], ['weapons', 'Weapons', 'sword'], ['relics', 'Relics', 'charm'], ['materials', 'Materials', 'ore'], ['key', 'Keepsakes', 'kite']];
+// The separate shop and forge still read the underlying journey data.
 function itemTab(it) { return it.type === 'key' ? 'key' : it.type === 'food' || it.type === 'xp' || it.use || trapIds.has(it.id) || it.id === HUSH.item ? 'food' : 'materials'; }
 /** Entries of one satchel tab: { key, kind, id, inst, n, d (def), rarity }. */
 function invEntries(tab) {
@@ -2172,85 +2012,25 @@ function invEntries(tab) {
   }
   return out;
 }
-function invDetail(e) {
-  if (!e) return '<div class="empty">Pick something to look at it more closely.</div>';
-  const d = e.d, rc = rarityColor(e.rarity), ref = e.kind === 'item' ? e.id : e.kind + ':' + e.id;
-  let h = '<div class="det-head" style="--rc:' + rc + '"><div class="det-ic">' + refIcon(ref) + '</div><div><div class="det-nm">' + esc(d.name) + '</div>' + rarityTag(e.rarity) + pips(e.rarity) + '</div></div>';
-  if (e.kind === 'weapon') {
-    const owner = core.equippedBy(e.inst.uid);
-    h += '<div class="det-st">' + cap(d.type) + ' · ATK ' + core.weaponAtk(e.inst) + (d.sub ? '<br>' + statLine(d.sub, core.weaponSubMul(e.inst)) : '') + '</div>' +
-      (d.passive ? '<p><b>' + esc(d.passive.name) + '.</b> ' + esc(d.passive.text) + '</p>' : '') + '<p class="flavour">' + esc(d.desc) + '</p>' + (G.sys.craft ? G.sys.craft.detailHtml(e) : '') +
-      (owner ? '<div class="det-own">' + heroPortrait(owner) + 'Carried by ' + HEROES[owner].name + '</div>' : '<div class="det-btns"><button class="btn sm" data-act="isell" data-arg="one">Sell · ' + icon('glint', 'var(--gold)') + fmtInt(sellValue('weapon', e.id)) + '</button></div>');
-  } else if (e.kind === 'relic') {
-    const owner = core.equippedBy(e.inst.uid);
-    h += '<div class="det-st">' + cap(d.slot) + '<br>' + statLine(d.stats, core.relicMul(e.inst)) + '</div><p class="flavour">' + esc(d.desc) + '</p>' +
-      (owner ? '<div class="det-own">' + heroPortrait(owner) + 'Worn by ' + HEROES[owner].name + '</div>' : '<div class="det-btns"><button class="btn sm" data-act="isell" data-arg="one">Sell · ' + icon('glint', 'var(--gold)') + fmtInt(sellValue('relic', e.id)) + '</button></div>');
-  } else {
-    h += '<div class="det-st">In inventory · ' + fmtInt(e.n) + '</div><p class="flavour">' + esc(d.desc) + '</p>';
-    const trap = trapIds.has(e.id);
-    const usable = !!d.use || trap;
-    if (d.use) h += '<p>' + esc(useText(d.use)) + '</p>';
-    if (usable) {
-      const needsHero = d.use && d.use.target === 'hero';
-      if (needsHero) {
-        let tgt = menu.sel.useHero;
-        const members = partyHeroes();
-        if (!tgt || members.indexOf(tgt) < 0) {
-          tgt = core.activeHeroId();
-          if (d.use && d.use.revive) { for (const m of members) if (G.party.heroes[m].hp <= 0) { tgt = m; break; } }
-          menu.sel.useHero = tgt;
-        }
-        h += '<div class="targets">';
-        for (const m of members) {
-          const hh = G.party.heroes[m], mx = core.heroStats(m).maxHp;
-          h += '<button class="tgt' + (m === tgt ? ' on' : '') + (hh.hp <= 0 ? ' down' : '') + '" data-act="itarget" data-arg="' + m + '" style="--hc:' + HEROES[m].colors.ui + '">' + heroPortrait(m) +
-            '<span class="bar"><i style="transform:scaleX(' + clamp01(hh.hp / mx) + ')"></i></span></button>';
-        }
-        h += '</div>';
-      }
-      const verb = trap ? 'Set trap' : e.id === 'potion_petalflask' ? 'Throw flask' : 'Use';
-      h += '<div class="det-btns"><button class="btn sm gold" data-act="iuse">' + verb + '</button>';
-    } else h += '<div class="det-btns">';
-    const val = sellValue('item', e.id);
-    if (val > 0) h += '<button class="btn sm" data-act="isell" data-arg="one">Sell 1 · ' + icon('glint', 'var(--gold)') + fmtInt(val) + '</button>' + (e.n > 1 ? '<button class="btn sm" data-act="isell" data-arg="all">Sell all · ' + icon('glint', 'var(--gold)') + fmtInt(val * e.n) + '</button>' : '');
-    h += '</div>';
-  }
-  return h;
-}
-function tileHtml(e, on, act) {
-  const ref = e.kind === 'item' ? e.id : e.kind + ':' + e.id, owner = e.inst ? core.equippedBy(e.inst.uid) : null;
-  return '<button class="tile' + (on ? ' on' : '') + '" data-act="' + act + '" data-arg="' + esc(e.key) + '" style="--rc:' + rarityColor(e.rarity) + '" title="' + esc(e.d.name) + '" aria-label="' + esc(e.d.name) + (e.inst ? '' : ', ' + fmtInt(e.n)) + '">' + refIcon(ref) +
-    (e.inst ? (G.sys.craft ? G.sys.craft.tileBar(e) : '') : '<b>×' + fmtInt(e.n) + '</b>') + (owner ? '<i class="tile-own">' + heroPortrait(owner) + '</i>' : '') + '</button>';
-}
 SCREENS.inventory = { render() {
-  const tab = menu.tab.inv, list = invEntries(tab);
-  let sel = list.find((e) => e.key === menu.sel.inv);
-  if (!sel && list.length) { sel = list[0]; menu.sel.inv = sel.key; }
-  let tabs = '', tiles = '';
-  for (const t of INV_TABS) tabs += '<button class="seg' + (t[0] === tab ? ' on' : '') + '" data-act="itab" data-arg="' + t[0] + '">' + icon(t[2], 'var(--gold)') + '<span>' + t[1] + '</span></button>';
-  for (const e of list) tiles += tileHtml(e, sel && e.key === sel.key, 'isel');
-  return '<div class="inv"><div class="inv-left"><div class="segs">' + tabs + '</div>' + (G.sys.craft ? '<div>' + G.sys.craft.button() + '</div>' : '') + '<div class="tiles scroll" data-scroll="inv">' + (tiles || '<div class="empty">Nothing here yet. The island is generous to the curious.</div>') + '</div></div>' +
-    '<div class="detail scroll" data-scroll="invd">' + invDetail(sel) + '</div></div>';
-} };
-function invSelected() { return invEntries(menu.tab.inv).find((e) => e.key === menu.sel.inv) || null; }
-ACT.itab = (arg) => { menu.tab.inv = arg; menu.sel.inv = null; renderMenuBody(false); };
-ACT.isel = (arg) => { menu.sel.inv = arg; renderMenuBody(false); };
-ACT.itarget = (arg) => { menu.sel.useHero = arg; renderMenuBody(false); };
-ACT.iuse = () => {
-  const e = invSelected();
-  if (!e || e.kind !== 'item') return;
-  if (trapIds.has(e.id) || e.id === 'potion_petalflask') {
-    const trap = trapIds.has(e.id);
-    if (trap ? !G.sys.trapping?.placeFromInventory : !G.sys.potions?.remedy) return toast('Still loading. Try again in a moment.', 'info');
-    menu.returnTo = null;
-    closeMenu();
-    if (trap) G.sys.trapping.placeFromInventory(e.id);
-    else G.sys.potions.remedy(true);
-    return;
+  const bike = G.sys.mount?.stableInfo?.().find(item => item.id === 'bike');
+  const ride = '<button class="bag-bike" data-act="bike">' + menuIcon('Bike') +
+    msg('bag.bike','Bike') + '<span>' + (bike?.riding ? msg('bag.dismount','Dismount') : msg('bag.ride','Ride')) + '</span></button>';
+  const flowers = [];
+  for (const id of core.BAG_FLOWERS) {
+    const count = core.pickedCount(id);
+    if (count > 0) flowers.push('<li>' + menuIcon(id) + esc(plantLabel(ITEMS[id].name)) + '<span>×' + number(count) + '</span></li>');
   }
-  const party = e.d.use && e.d.use.target === 'party';
-  result(call('quests', 'useItem', e.id, party ? core.activeHeroId() : menu.sel.useHero || core.activeHeroId()));
-  renderMenuBody(false);
+  return '<div class="world-bag scroll">' + ride +
+    (flowers.length ? '<ul aria-label="' + msg('bag.flowers','Picked flowers') + '">' + flowers.join('') + '</ul>' : '') + '</div>';
+} };
+ACT.bike = () => {
+  const mount = G.sys.mount;
+  if (!mount) return toast(t('bag.loading','Bike is still loading.'), 'info');
+  const bike = mount.stableInfo().find(item => item.id === 'bike');
+  resumeGame();
+  if (bike?.riding) mount.dismount();
+  else mount.manage('bike', 'ride');
 };
 function doSell(e, all) {
   if (!e) return;
@@ -2262,77 +2042,95 @@ function doSell(e, all) {
   if (e.kind !== 'item' && e.rarity >= 4) confirmBox('Sell ' + e.d.name + '?', 'A ' + RARITY[e.rarity].name + ' piece is hard to come by. This cannot be undone.', 'Sell it', go);
   else go();
 }
-ACT.isell = (arg) => doSell(invSelected(), arg === 'all');
 
 // ---- quests ----
 function questDetail(id) {
   const q = QUESTS[id];
-  if (!q) return '<div class="empty">No quest selected.</div>';
+  if (!q) return '<div class="empty">' + msg('story.none','No quest selected.') + '</div>';
   const st = core.questState(id), a = G.quests.active[id], giver = NPCS[q.giver];
-  let h = '<div class="q-type">' + (q.type === 'main' ? 'Main Quest' + (q.chapter ? ' · Chapter ' + q.chapter : '') : 'Side Quest') + '</div><p class="flavour">' + esc(q.summary) + '</p>';
-  if (st === 'available') h += '<div class="q-note">' + icon('lamp', 'var(--teal)') + 'Speak with ' + esc(giver ? giver.name : 'the quest giver') + ' to begin.</div>';
+  let h = '<div class="q-type">' + questType(q) + '</div><p class="flavour">' + msg('quest.' + id + '.desc', q.summary) + '</p>';
+  if (st === 'available') h += '<div class="q-note">' + icon('lamp', 'var(--teal)') + msg('story.giver','Speak with {name} to begin.',{name:giver?.name || t('story.npc','the quest giver')}) + '</div>';
   else {
     h += '<div class="steps">';
     const cur = st === 'done' ? q.steps.length : a.step;
     for (let i = 0; i < q.steps.length && i <= cur; i++) {
       const s = q.steps[i], done = i < cur;
-      h += '<div class="step' + (done ? ' done' : ' now') + '"><i></i><div><span>' + esc(s.text) + '</span>';
+      h += '<div class="step' + (done ? ' done' : ' now') + '"><i></i><div><span>' + msg('quest.' + id + '.step.' + i, s.text) + '</span>';
       if (!done) for (let k = 0; k < s.objectives.length; k++) {
         const o = s.objectives[k], max = core.objectiveTarget(o), c = objProgress(a.prog ? a.prog[k] : 0, o);
-        if (s.objectives.length > 1 || max > 1) h += '<small class="' + (c >= max ? 'ok' : '') + '">' + esc(objLabel(o)) + (max > 1 ? ' — ' + c + ' / ' + max : c >= max ? ' — done' : '') + '</small>';
+        if (s.objectives.length > 1 || max > 1) h += '<small class="' + (c >= max ? 'ok' : '') + '">' + msg('quest.' + id + '.step.' + i + '.objective.' + k, objLabel(o)) + (max > 1 ? ' — ' + c + ' / ' + max : c >= max ? msg('story.check',' — done') : '') + '</small>';
       }
       h += '</div></div>';
     }
-    if (cur < q.steps.length - 1) h += '<div class="step later"><i></i><div><span>The road goes on…</span></div></div>';
+    if (cur < q.steps.length - 1) h += '<div class="step later"><i></i><div><span>' + msg('story.later','The road goes on…') + '</span></div></div>';
     h += '</div>';
   }
-  h += '<h4>Rewards</h4><div class="q-rw">' + rewardChips(q.rewards) + '</div>';
-  if (st === 'done') h += '<div class="q-note">' + icon('check', 'var(--ok)') + 'Completed.</div>';
+  h += '<h4>' + msg('story.rewards','Rewards') + '</h4><div class="q-rw">' + rewardChips(q.rewards) + '</div>';
+  if (st === 'done') h += '<div class="q-note">' + icon('check', 'var(--ok)') + msg('story.done','Completed.') + '</div>';
   return h;
 }
+let releaseGuide;
+function closeGuide() {
+  releaseGuide?.();
+  releaseGuide = null;
+}
+const journalTabs = { quests: 'Quests', animals: 'Animals', plants: 'Plants', art: 'Art' };
+ACT.journalTab = tab => {
+  if (!Object.hasOwn(journalTabs, tab)) return;
+  menu.tab.journal = tab;
+  renderMenuBody(true);
+  menu.body.querySelector('[aria-pressed=true]')?.focus({ preventScroll:true });
+};
 SCREENS.quests = { custom: true, build(host) {
+  closeGuide();
+  const tab = menu.tab.journal || 'quests';
+  host.innerHTML = '<nav class="journal-tabs" aria-label="' + msg('menu.quests','Journal') + '">' +
+    Object.entries(journalTabs).map(([id, label]) =>
+      '<button data-act="journalTab" data-arg="' + id + '" aria-pressed="' + (id === tab) + '">' +
+      msg('journal.' + id, label) + '</button>').join('') + '</nav>';
+  if (tab !== 'quests') {
+    const entries = fieldEntries(tab);
+    if (entries.length) {
+      const panel = host.querySelector('.journal-tabs');
+      import('./animalJournal.js').then(({fieldGuide}) => {
+        if (!panel.isConnected) return;
+        releaseGuide = fieldGuide(host, tab, entries, menu.sel, fieldRegion => openMenu('map', {fieldRegion}), work => {
+          if (!G.sys.real?.visitArt || menu.id !== 'quests' || !panel.isConnected) return;
+          resumeGame();
+          G.sys.real.visitArt(work);
+        });
+      }).catch(err => {
+        if (!panel.isConnected) return;
+        console.warn('Journal viewer unavailable',err);
+        const list = el('ul','field-list scroll');
+        for (const entry of entries) list.append(el('li','',esc(entry.name)));
+        host.append(list);
+      });
+      return;
+    }
+    const list = el('ul','field-list scroll');
+    const hint = tab === 'plants' ? msg('journal.noPlants','Walk up to a plant and choose Record.') :
+      tab === 'art' ? msg('journal.noArt','Walk up to an artwork and choose Record.') : msg('journal.noAnimals','Choose Record near an animal, or catch a fish.');
+    list.append(el('li','empty',hint));
+    host.append(list);
+    return;
+  }
   let cm = '';
   const cl = G.commissions.list || [];
   for (const c of cl) {
     const def = COMMISSIONS.pool.find((p) => p.id === c.id);
     if (!def) continue;
     const max = core.objectiveTarget(def.objective), cur = c.done ? max : Math.min(c.prog | 0, max);
-    cm += '<div class="row flat"><span class="row-ic">' + icon(c.claimed ? 'check' : 'board', c.claimed ? 'var(--ok)' : 'var(--gold)') + '</span><span class="row-main"><b>' + esc(def.name) + '</b><small>' + esc(def.text) + ' ' + cur + ' / ' + max + '</small></span></div>';
+    cm += '<div class="row flat"><span class="row-ic">' + icon(c.claimed ? 'check' : 'board', c.claimed ? 'var(--ok)' : 'var(--gold)') + '</span><span class="row-main"><b>' + msg('commission.' + c.id + '.name',def.name) + '</b><small>' + msg('commission.' + c.id + '.text',def.text) + ' ' + number(cur) + ' / ' + number(max) + '</small></span></div>';
   }
   buildQuestList(host, resumeGame, questDetail, cm);
 } };
 
 // ---- map (custom screen: keeps pan / zoom between refreshes) ----
-const mapView = { page:'world', release:null, landings:new Map(), el:null, marks:null, side:null, chooseBoss:null };
+const mapView = { release:null, landings:new Map(), el:null, marks:null, side:null, chooseBoss:null };
 function clearMapView() {
   mapView.release?.();
   mapView.release = mapView.el = mapView.marks = mapView.side = mapView.chooseBoss = null;
-}
-ACT.mapPage = page => {
-  if (menu.id !== 'map' || page === mapView.page) return;
-  clearMapView();
-  mapView.page = page;
-  for (const b of ui.L.menu.querySelectorAll('.map-tabs button')) b.setAttribute('aria-pressed', String(page === b.dataset.arg));
-  renderMenuBody(true);
-};
-async function returnToDream() {
-  const button = menu.body?.querySelector('.dream-resume button');
-  if (!G.sys.real || menu.id !== 'map' || mapView.page !== 'dream' || !button || button.disabled) return false;
-  button.disabled = true;
-  button.textContent = 'Loading Dream Land…';
-  const ready = await G.sys.prepareDream();
-  // Switching tabs or closing the map during download cancels the trip.
-  if (!button.isConnected || !G.sys.real || menu.id !== 'map' || mapView.page !== 'dream') return false;
-  if (!ready) {
-    button.disabled = false;
-    button.textContent = 'Retry Dream Land';
-    emit('toast', { text: 'Dream Land could not load. Please retry.', kind: 'warn' });
-    return false;
-  }
-  menu.returnTo = null;
-  closeMenu();
-  emit('ui:dwamptopia');
-  return !G.sys.real;
 }
 const mapPct = (v) => (((v + C.WORLD_HALF) / C.WORLD_SIZE) * 100).toFixed(2);
 function mk(x, z, cls, inner, arg, titleText) {
@@ -2423,6 +2221,43 @@ function mapSideHtml() {
     lg('camp', '#e8432e', 'Enemy camps cleared', count(w.campsEver) + ' / ' + CAMPS.length) + lg('chest', '#ffcf5a', 'Chests opened', count(w.chests) + ' / ' + CHESTS.length) +
     lg('shard', '#7f8fff', 'Hollow Shards found', (w.shardsTotal || 0) + ' / ' + SHARDS.length) + lg('boss', '#e8432e', 'Great foes') + lg('lumen', '#ffe95e', 'Tracked objective') + '</div>';
 }
+// The immutable loopback preview hands off one position to exactly one build.
+// Consume first so an invalid record or an interrupted boot cannot replay later.
+function takeWorldResume() {
+  if (!['localhost','127.0.0.1','[::1]'].includes(location.hostname)) return null;
+  try {
+    const key = 'world-hot-resume-v1', raw = sessionStorage.getItem(key);
+    if (!raw) return null;
+    sessionStorage.removeItem(key);
+    const id = new URL(import.meta.url).pathname.match(/^[/]v[/]([a-f0-9]{10})[/]/)?.[1];
+    if (!id || !document.getElementById('dev-version') ||
+        performance.getEntriesByType('navigation')[0]?.type !== 'reload') return null;
+    const h = JSON.parse(raw), now = Date.now();
+    if (h.id !== id || ![h.stamp,h.lat,h.lon,h.altitude,h.yaw,h.pitch,h.dist].every(Number.isFinite) ||
+        h.stamp > now || now-h.stamp > 60000 || Math.abs(h.lat)>85 || Math.abs(h.lon)>180 ||
+        Math.abs(h.yaw)>Math.PI*2 || h.pitch<C.CAM_PITCH_MIN || h.pitch>C.CAM_PITCH_MAX ||
+        h.dist<C.CAM_DIST_MIN || h.dist>C.CAM_DIST_MAX || typeof h.fly !== 'boolean' ||
+        h.altitude<0 || h.altitude>20000 || (!h.fly && h.altitude>0.6) ||
+        (h.mounted !== undefined && typeof h.mounted !== 'boolean')) return null;
+    return h;
+  } catch { return null; }
+}
+let worldResume = login.dreamSelected ? null : takeWorldResume();
+async function resumePreview() {
+  if (!worldResume || !canRecover()) return;
+  const hot = worldResume;
+  worldResume = null;
+  title.saving = true;
+  try {
+    if (login.account.state === 'checking') await login.check();
+    if (login.account.waiting || login.account.closed || G.mode !== 'title' || menu.overlay) return;
+    const button = title.btns.querySelector('[data-act="local"],[data-act="enter"]');
+    await fullWorld(button, [hot.lat,hot.lon], { hot }, () => !login.account.waiting);
+  } finally {
+    title.saving = false;
+    if (G.mode === 'title') refreshTitle();
+  }
+}
 function openingSpot() {
   const start = new URLSearchParams(location.search).get('start')?.split(',').map(s => s.trim() ? Number(s) : NaN);
   return start?.length === 2 && Math.abs(start[0]) <= 85 && Math.abs(start[1]) <= 180 ? start : null;
@@ -2431,10 +2266,10 @@ async function prepareDistrict(start) {
   const [district] = await Promise.all([import('./berkeley/real.js'), G.sys.sceneryReady]);
   // Imports can overlap boot, but an early Play tap should not build two scenes at once.
   if (compactGraphics) await G.sys.playReady;
-  return district.prepare(start);
+  return G.mode === 'title' ? district.prepareLogin(start) : district.prepare(start);
 }
 export function prepareOpeningWorld() {
-  return prepareDistrict(openingSpot());
+  return prepareDistrict(worldResume ? [worldResume.lat,worldResume.lon] : openingSpot());
 }
 export function canRecover() {
   return !title.saving && !G.sys.enteringWorld && G.mode === 'title' && !menu.overlay;
@@ -2451,60 +2286,49 @@ async function fullWorld(button, start, destination, recover = false) {
   const label = button.textContent, fromTitle = G.mode === 'title';
   button.disabled = true; button.textContent = 'Loading…';
   try {
+    if (fromTitle && login.dreamSelected) {
+      G.sys.enteringWorld = true;
+      await G.sys.playReady;
+      if (!await G.sys.prepareDream()) throw Error('Dwamptopia could not load');
+      if (G.mode === 'title' && !menu.overlay) emit('ui:continue');
+      return;
+    }
     let real;
     if (fromTitle) {
       G.sys.enteringWorld = true;
-      const cover = document.createElement('div');
-      cover.className = 'world-departure';
-      cover.setAttribute('role','status');
-      cover.innerHTML = '<img alt=""><div>Entering the World</div><span></span>';
-      cover.firstChild.src = new URL('../assets/aglitica.png',import.meta.url).href;
-      document.body.append(cover);
+      // Keep the live campus visible while Play finishes loading.
       let timeout;
       try {
-        // Let the transition paint before building the district.
-        await new Promise(resolve => setTimeout(resolve, 36));
         [real] = await Promise.race([
           Promise.all([prepareDistrict(start), G.sys.playReady]),
           new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('World entry timed out')),45000)})
         ]);
-        // The title portrait is cosmetic. Start play under the existing
-        // dissolve and let the rig queue finish dressing the moving hero.
-      } finally {
-        clearTimeout(timeout);
-        cover.classList.add('arrived');
-        setTimeout(()=>cover.remove(),400);
+      } finally { clearTimeout(timeout); }
+      if (G.sys.loginView === real.loginView && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const layer = ui.L.title;
+        layer.inert = true;
+        try {
+          await layer.animate([{opacity:1},{opacity:0}], {duration:225,easing:'ease-out'}).finished.catch(()=>{});
+        } finally { layer.inert = false; }
       }
     }
     if (!fromTitle) [real] = await Promise.all([prepareDistrict(start), G.sys.playReady]);
     // Closing this map (including opening another one) cancels the trip.
     if (fromTitle ? G.mode !== 'title' : !button.isConnected || G.mode !== 'menu' || menu.id !== 'map') return;
-    if (!fromTitle) closeMenu();
+    if (!fromTitle) resumeGame();
     if (recover && (menu.overlay || !recover())) return;
     emit('ui:fullWorld', { real, destination, recover:!!recover });
   } catch (err) {
     console.error('[Full World]', err);
-    if (fromTitle) nameError('The World could not load. Please try again.');
+    if (fromTitle) ui.L.title.querySelector('.tp-msg').textContent = 'The World could not load. Please try again.';
     else toast('Full World could not load. Please try again.', 'warn');
   } finally { if (fromTitle) G.sys.enteringWorld = false; button.disabled = false; button.textContent = label; }
 }
 SCREENS.map = {
   custom: true,
   build(body) {
-    if (mapView.page === 'world') {
-      mapView.release = G.sys.real ? G.sys.real.map(body, closeMenu) :
-        previewEarth(body, (button, destination) => fullWorld(button, null, destination));
-      return;
-    }
     if (G.sys.real) {
-      // Show the saved campaign position without allowing live marker handlers
-      // or a boss shortcut to move the player in geographic coordinates.
-      body.innerHTML = '<div class="map"><div class="map-view"><div class="map-marks"></div></div>' +
-        '<div class="map-side dream-resume"><button class="btn gold">Enter Dream Land</button>' +
-        '<p>Resume your adventure where you left off, or choose a destination on the map.</p></div></div>';
-      body.querySelector('.dream-resume button').onclick = returnToDream;
-      body.querySelector('.map-marks').innerHTML = waypointMarkers();
-      mapView.release = mountAtlas(body, closeMenu, returnToDream);
+      mapView.release = G.sys.real.map(body, resumeGame, menu.arg?.fieldRegion);
       return;
     }
     body.innerHTML = '<div class="map"><div class="map-view"><div class="map-marks"></div></div><div class="map-side scroll" data-scroll="map"><div class="boss-travel">' +
@@ -2512,10 +2336,10 @@ SCREENS.map = {
       '<button type="button" class="btn gold" disabled>Teleport to area</button></div><div class="map-info"></div></div></div>';
     const v = mapView;
     v.el = body.querySelector('.map-view'); v.marks = body.querySelector('.map-marks'); v.side = body.querySelector('.map-info');
-    v.chooseBoss = bossTravel(body.querySelector('.boss-travel'), closeMenu);
-    v.chooseBoss(menu.sel.mark);
+    v.chooseBoss = G.sys.bossTravel?.(body.querySelector('.boss-travel'), resumeGame);
+    v.chooseBoss?.(menu.sel.mark);
     this.refresh();
-    mapView.release = mountAtlas(body, closeMenu);
+    mapView.release = G.sys.earth.mount(body, resumeGame);
   },
   refresh() {
     const v = mapView;
@@ -2524,11 +2348,11 @@ SCREENS.map = {
     v.side.innerHTML = mapSideHtml();
   },
 };
-ACT.mark = (arg) => { const go = G.sys.travel ? G.sys.travel.pick(arg) : null; if (go === 'go') { closeMenu(); return; } if (go === 'no') return; menu.sel.mark = arg; SCREENS.map.refresh(); mapView.chooseBoss?.(arg); };
-ACT.gohome = () => { if (goHome()) closeMenu(); };
+ACT.mark = (arg) => { const go = G.sys.travel ? G.sys.travel.pick(arg) : null; if (go === 'go') { resumeGame(); return; } if (go === 'no') return; menu.sel.mark = arg; SCREENS.map.refresh(); mapView.chooseBoss?.(arg); };
+ACT.gohome = () => { if (goHome()) resumeGame(); };
 ACT.travel = (arg) => {
   const res = call('quests', 'teleport', arg);
-  if (res && res.ok) { closeMenu(); toast('Stepped through to the ' + (WAYPOINT_MAP[arg] ? WAYPOINT_MAP[arg].name : 'Waydwamp') + '.', 'info'); }
+  if (res && res.ok) { resumeGame(); toast('Stepped through to the ' + (WAYPOINT_MAP[arg] ? WAYPOINT_MAP[arg].name : 'Waydwamp') + '.', 'info'); }
   else result(res);
 };
 
@@ -2820,7 +2644,7 @@ function applyTouchMode() {
   ui.touchOn = want;
   ui.root.classList.toggle('touch-on', want);
   if (!want) stickReset();
-  hud.hintSig = ''; hud.miniS = 0;          // sizes differ in touch layout: measure again
+  hud.hintSig = '';
 }
 
 // ---- boot screen ----
@@ -2830,8 +2654,11 @@ function bootRefs() {
   boot.el = document.getElementById('boot-screen');
   boot.fill = document.getElementById('boot-bar-fill');
   boot.label = document.getElementById('boot-label');
+  const subtitle = boot.el?.querySelector('.boot-sub');
+  if (subtitle) subtitle.textContent = t('title.subtitle', GAME.subtitle);
 }
-function hideBoot() {
+export function hideBoot() {
+  if (G.mode === 'title' && document.body.classList.contains('preparing-world')) return;
   bootRefs();
   if (boot.gone || !boot.el) { boot.gone = true; return; }
   boot.gone = true;
@@ -2845,7 +2672,7 @@ on('boot:progress', (e) => {
   bootRefs();
   if (!boot.el || !e) return;
   if (boot.fill) { boot.fill.classList.add('live'); boot.fill.style.transform = 'scaleX(' + clamp01(+e.frac || 0).toFixed(3) + ')'; }
-  if (boot.label && e.label) boot.label.textContent = e.label;
+  if (boot.label) boot.label.textContent = number(clamp01(+e.frac || 0),{style:'percent'});
 });
 
 // ---- small helpers for the event handlers ----
@@ -2867,7 +2694,6 @@ function clearTransient() {
   if (hud.shrine) hud.shrine.classList.remove('on');
   hud.shrineT = 0; hud.flash.t = 0;
   if (ui.L.flash) setOp(ui.L.flash, 0);
-  if (ui.L.lowhp) setOp(ui.L.lowhp, 0);
 }
 function releaseVirtuals() {
   stickReset();
@@ -2892,7 +2718,7 @@ function applyMode(mode) {
   ui.lastMode = mode;
   setModeClass(mode);
   if (mode !== 'menu' && menu.id) hideMenu();
-  if (mode !== 'play') { releaseVirtuals(); setOp(ui.L.lowhp, 0); }
+  if (mode !== 'play') { releaseVirtuals(); }
   if (mode !== 'boot') hideBoot();
   if (modal.open && mode !== 'menu') closeModal();
   if (mode === 'title') { menu.pending = null; clearTransient(); refreshTitle(); ui.root.classList.remove('in-combat'); call('input', 'exitPointerLock'); }
@@ -2954,7 +2780,10 @@ function onHit(e) {
 
 function bindEvents() {
   on('account:ready', refreshTitle);
-  on('boot:ready', (e) => { ui.hasSave = !!(e && e.hasSave); refreshTitle(); hideBoot(); });
+  on('boot:ready', (e) => { ui.hasSave = !!(e && e.hasSave); refreshTitle(); hideBoot();
+    // Let boot start its shared district warmup with the same coordinates first.
+    if (worldResume) queueMicrotask(resumePreview);
+  });
   on('mode:changed', (e) => applyMode(e && e.mode ? e.mode : G.mode));
   on('game:start', () => {
     ui.hasSave = true;
@@ -2962,14 +2791,14 @@ function bindEvents() {
     ui.root.classList.remove('in-combat');
     hud.vHero = null;
     hud.trackSig = ''; hud.tracker.innerHTML = ''; hud.trackDist = null;
-    hud.buffSig = '\u0000'; hud.hintSig = ''; hud.skySig = ''; hud.focusRef = null; hud.shrineSig = '';
+    hud.buffSig = '\u0000'; hud.hintSig = ''; hud.focusRef = null; hud.shrineSig = '';
     hud.mapReady = false; hud.miniS = 0; hud.dirty = true;
     hud.beacon.has = false;
-    menu.sel.hero = null; menu.sel.pick = null; menu.sel.inv = null; menu.sel.mark = null; menu.sel.forge = null; menu.sel.recipe = null;
-    menu.pending = null;
+    menu.sel.animals = menu.sel.art = menu.sel.plants = null; menu.sel.inv = null; menu.sel.mark = null; menu.sel.forge = null; menu.sel.recipe = null;
+    menu.pending = null; menu.tab.journal = 'quests';
     dlg.full = null; dlg.force = true;
   });
-  on('toast', (e) => { if (e) toast(e.text, e.kind, e.icon); });
+  on('toast', (e) => { if (e) toast(e.text, e.kind, e.icon, e.record); });
   on('screen:flash', (e) => {
     if (!e || !ui.L.flash) return;
     const f = hud.flash;
@@ -2986,7 +2815,7 @@ function bindEvents() {
   on('quest:travel', () => {
     if (modal.open || G.uiHold) return;
     if (G.mode === 'menu' && menu.id === 'quests') closeMenu();
-    else if (G.mode === 'play' || (G.mode === 'menu' && menu.id === 'pause')) openMenu('quests');
+    else if (G.mode === 'play' || (G.mode === 'menu' && menu.id === 'pause')) openMenu('quests', 'quests');
   });
   on('menu:open', (e) => { if (e && e.menu) openMenu(e.menu, e.arg); });
 
@@ -3006,7 +2835,6 @@ function bindEvents() {
     else if (e.enemy && st && G.mode === 'play') spawnFloat(st.name, e.enemy.x, enemyTop(e.enemy) + 0.2, e.enemy.z, 'lbl', st.color, 0.9, 0.9);
   });
   on('shield:break', (e) => { if (e && G.mode === 'play') spawnFloat('Shield broken!', e.x, e.y + 0.4, e.z, 'react', elemColor(e.element), 1.1, 1.2); });
-  on('shield:gain', () => { if (hud.vWard) retrigger(hud.vWard, 'gain'); });
   on('shield:lost', (e) => { if (e && e.broken && G.mode === 'play') floatAtHero('Ward broken', 'lbl', '#bfefff', 1, 1); });
   on('townlife:hurt', (e) => { if (G.mode === 'play') spawnFloat(fmtInt(e.d), e.x, e.y, e.z, 'dmg' + (e.crit ? ' crit' : ''), elemColor('none'), e.crit ? 1.4 : 1, 0.85); });      // my blow at a villager (src/townlife)
   on('duel:seen', (e) => { if (G.mode === 'play') spawnFloat(e.text, e.x, e.y, e.z, 'lbl', e.color, 1, 1); });      // how my blow on another player ended
@@ -3044,7 +2872,7 @@ function bindEvents() {
   on('quest:completed', (e) => {
     hud.dirty = true; menu.dirty = true;
     const q = e ? QUESTS[e.id] : null;
-    if (q) fanfare('quest', q.name, q.type === 'main' ? 'Main quest complete' : 'Side quest complete', 'quest', q.type === 'main' ? '#ffc83a' : '#3fd0c0', rewardChips(e.rewards || q.rewards));
+    if (q) fanfare('quest', t('quest.' + e.id + '.name', q.name), q.type === 'main' ? t('story.mainDone','Main quest complete') : t('story.sideDone','Side quest complete'), 'quest', q.type === 'main' ? '#ffc83a' : '#3fd0c0', rewardChips(e.rewards || q.rewards));
   });
   on('dialogue:open', () => { dlg.full = null; dlg.force = true; });
   on('dialogue:line', () => { dlg.force = true; });
@@ -3072,7 +2900,7 @@ function bindEvents() {
     let name = '';
     if (e.kind === 'weapon') { const w = core.weaponByUid(e.id); name = w && WEAPONS[w.id] ? WEAPONS[w.id].name : WEAPONS[e.id] ? WEAPONS[e.id].name : 'Weapon'; }
     else if (e.kind === 'relic') { const r = core.relicByUid(e.id); name = r && RELICS[r.id] ? RELICS[r.id].name : RELICS[e.id] ? RELICS[e.id].name : 'Relic'; }
-    else { const d = HEROES[e.id] || HEROES[menu.sel.hero]; name = d && d[e.kind] ? d[e.kind].name : 'Technique'; }
+    else { const d = HEROES[e.id] || HEROES[core.activeHeroId()]; name = d && d[e.kind] ? d[e.kind].name : 'Technique'; }
     toast(name + ' is stronger now.', 'reward', 'anvil');
   });
   on('chest:opened', () => { menu.dirty = true; });
@@ -3110,7 +2938,6 @@ function onCancel() {
   ui.lastCancelAt = now;
   if (modal.open) { closeModal(); return; }
   if (!menu.id) return;
-  if (menu.id === 'character' && menu.sel.pick) { menu.sel.pick = null; renderMenuBody(false); return; }
   closeMenu();
 }
 
@@ -3126,18 +2953,19 @@ export function init(ctx) {
       '<radialGradient id="lr-pg" cx="35%" cy="28%" r="80%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#2a2440" stop-opacity=".28"/></radialGradient>' +
       '<linearGradient id="lr-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e1a3a"/><stop offset=".62" stop-color="#3a3468"/><stop offset="1" stop-color="#7a5a8c"/></linearGradient>' +
     '</defs></svg>' +
-    '<div class="L L-fx"><div class="fx-vig"></div><div class="fx-lowhp"></div><div class="fx-flash"></div></div>' +
+    '<div class="L L-fx"><div class="fx-vig"></div><div class="fx-flash"></div></div>' +
     '<div class="L L-world"></div><div class="L L-hud"></div><div class="L L-dialogue"></div>' +
     '<div class="L L-title"></div><div class="L L-death"></div><div class="L L-menu"></div><div class="L L-modal"></div>' +
     '<div class="L L-top"><div class="toasts"></div></div>';
   const q = (s) => root.querySelector(s);
   const L = ui.L;
-  L.fx = q('.L-fx'); L.lowhp = q('.fx-lowhp'); L.flash = q('.fx-flash');
+  L.fx = q('.L-fx'); L.flash = q('.fx-flash');
   L.world = q('.L-world'); L.hud = q('.L-hud'); L.dialogue = q('.L-dialogue');
   L.title = q('.L-title'); L.death = q('.L-death'); L.menu = q('.L-menu'); L.modal = q('.L-modal'); L.top = q('.L-top');
   toastBox = q('.toasts');
-  setOp(L.lowhp, 0); setOp(L.flash, 0);
+  setOp(L.flash, 0);
 
+  installMenuStyle();
   buildHud();
   buildDialogue();
   buildTitle();
@@ -3148,8 +2976,8 @@ export function init(ctx) {
   ui.built = true;
 
   window.addEventListener('resize', () => {
-    ui.vw = window.innerWidth || ui.vw; ui.vh = window.innerHeight || ui.vh;
     hud.miniS = 0;
+    ui.vw = window.innerWidth || ui.vw; ui.vh = window.innerHeight || ui.vh;
   });
   window.addEventListener('touchstart', markTouch, { passive: true });
   window.addEventListener('keydown', (e) => {
@@ -3160,7 +2988,6 @@ export function init(ctx) {
   root.addEventListener('contextmenu', (e) => { if (!e.target.closest('input,textarea')) e.preventDefault(); });
   bindLook((ctx && ctx.canvas) || document.getElementById('game-canvas'));
   bindEvents();
-  signatures(root,rosterPortrait);
 
   try { ui.hasSave = !!core.getBootSave(); } catch (err) { ui.hasSave = false; }
   ui.touchOn = false;

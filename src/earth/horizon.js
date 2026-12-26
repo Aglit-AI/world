@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: earth/horizon.js — what is seen from far away.
+// World: earth/horizon.js — what is seen from far away.
 //   shapes   every open land as one coarse mesh (24 m steps), so a shore is a shape on the horizon before it is ground under a boat
 //   Mend     the line of sky-stone arches down the middle of the world (WORLD.md): one arch, drawn many times
 //   Hem Fog  the bank of cloud round the open sea. Behind it lie the lands that are not ready.

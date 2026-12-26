@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: anime/folk/looks-riders.js
+// World: anime/folk/looks-riders.js
 // The two on bikes (folk/riders.js). Trousers and nothing long: a skirt or a coat would be in the spokes.
 // =============================================================================
 import * as THREE from 'three';

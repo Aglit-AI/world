@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: carshiv/index.js
+// World: carshiv/index.js
 // Carshiv in the game: joins the townsfolk at load (data.js stays as it is, so the land keeps its shape), runs the rounds of run.js, steps
 // aside for people and bikes, never pushes anybody, and runs on the spot while somebody talks to them (CARSHIV.md).
 // The place comes from the clock, so everybody sees the same. Whoever holds them up makes them late: the others are told by one short

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: sounds/index.js
+// World: sounds/index.js
 // Sounds of the living world, all made in code (WebAudio) into the shared effects bus:
 //   - voices for the eight first monsters (src/monsters/kinds.js); the heights and lowlands monsters and the animals have their own files
 //   - places heard as you walk by: the forge, the stew pot, the well, the star altar, the windmill, the Mirror Lake and the sea

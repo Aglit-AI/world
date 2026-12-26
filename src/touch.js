@@ -1,5 +1,5 @@
 /* =============================================================================
-   Aglitica — touch.js  ·  thumb controls for phones and tablets (team Mobile)
+   World — touch.js  ·  thumb controls for phones and tablets (team Mobile)
    A movement stick under the left thumb, looking by dragging anywhere on the
    right, and a cluster of square thumb buttons under the right thumb.
    Every control feeds the same virtual input as before (G.sys.input), so the
@@ -10,6 +10,8 @@
    Also answers the native app shell: back button, pause/resume, vibration.
    ============================================================================= */
 
+import { htmlText as msg, t } from './i18n.js';
+import { promptLabel } from './fieldLabels.js';
 import { G, on } from './core.js';
 
 const LOOK_RAD_PER_PX = 0.0052;
@@ -27,10 +29,7 @@ const GLYPH = {
   lock: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/>',
   drop: '<path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M6 20h12"/>',
   fly: '<path d="M12 19c0-5 1-8 9-12-1 6-4 9-9 9"/><path d="M12 19c0-5-1-8-9-12 1 6 4 9 9 9"/>',
-  point: '<path d="M5 21V4m0 1c5-6 9 5 15 0v10c-6 5-10-6-15 0"/>',
-  chat: '<path d="M4 5h16v11h-9l-4 4v-4H4Z"/><path d="M8 9h8M8 12h5"/>',
   menu: '<path d="M5 7h14M5 12h14M5 17h14"/>',
-  emoji: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9.6v.6M15 9.6v.6M8.2 14c1.8 2.8 5.8 2.8 7.6 0"/>',
   more: '<path d="m5 15 7-7 7 7"/>',
   parry: '<path d="M6 4v16M18 4v16"/><path d="M12 7.5l1.3 3.2 3.2 1.3-3.2 1.3L12 16.5l-1.3-3.2L7.5 12l3.2-1.3Z"/>',
 };
@@ -54,7 +53,7 @@ const VB = {}; for (const b of PAD) VB[b[0]] = b[1];
 
 const T = {
   root: null, hud: null, zones: null, pad: null, stickZone: null, lookZone: null,
-  stick: null, knob: null, btn: {}, top: {}, visible: false, device: 'none',
+  stick: null, knob: null, btn: {}, visible: false, device: 'none',
   stickId: null, sx: 0, sy: 0, radius: 56, looks: new Map(), downs: new Map(),
   cdSig: '', raf: 0, built: false, busy: false,
 };
@@ -91,7 +90,7 @@ function build() {
   let h = '';
   for (const b of PAD) {
     const timed = b[0] === 'skill' || b[0] === 'ult';
-    h += '<button class="tc-b tc-' + b[0] + '" data-tc="' + b[0] + '" aria-label="' + b[7] + '" style="--lx:' + b[2] + 'px;--ly:' + b[3] + 'px;--px:' + b[4] + 'px;--py:' + b[5] + 'px;--d:' + b[6] + 'px">' +
+    h += '<button class="tc-b tc-' + b[0] + '" data-tc="' + b[0] + '" aria-label="' + msg('touch.' + b[0], b[7]) + '" style="--lx:' + b[2] + 'px;--ly:' + b[3] + 'px;--px:' + b[4] + 'px;--py:' + b[5] + 'px;--d:' + b[6] + 'px">' +
       '<span class="tc-g">' + svg(GLYPH[b[0]]) + '</span>' +
       (timed ? '<span class="tc-key">' + (b[0] === 'skill' ? 'E' : 'Q') + '</span><span class="tc-cd"></span><span class="tc-t"></span>' : '') +
       (b[0] === 'ult' ? '<span class="tc-en"><i></i></span>' : '') +
@@ -102,7 +101,6 @@ function build() {
   for (const n of T.pad.querySelectorAll('.tc-b')) { T.btn[n.dataset.tc] = n; bindButton(n); }
 
   addPadToggle();
-  addTopButtons();
   bindStick();
   bindLook(T.lookZone);
   guardPage();
@@ -120,7 +118,7 @@ function addPadToggle() {
     T.pad.classList.toggle('tc-expanded', visible);
     more.setAttribute('aria-expanded', String(visible));
     more.setAttribute('aria-label', visible ? 'Hide extra controls' : 'Show extra controls');
-    more.lastChild.textContent = visible ? 'Less' : 'More';
+    more.lastChild.textContent = visible ? t('touch.less','Less') : t('touch.more','More');
   };
   expand(false);
   more.addEventListener('pointerdown', e => e.stopPropagation());
@@ -200,26 +198,6 @@ function flyFrame() {
 }
 function flyStop() { wing.phase = 0; wing.up = 0; inp('setVirtualButton', 'jump', false); }
 const canFly = () => !!(G.quests && G.quests.flags);          // everybody has the Windkite from the start
-
-/** Touch actions sit directly under the character card. They press the buttons net/panel.js already has. */
-function addTopButtons() {
-  const card = T.hud.querySelector('.hud-tl .hero-vitals');
-  if (!card) return;
-  const row = document.createElement('div');
-  row.className = 'tc-social';
-  card.after(row);
-  for (const [id, n, label] of [['chat', 0, 'Chat'], ['emoji', 1, 'Gestures'], ['point', 2, 'Point']]) {
-    const b = document.createElement('button');
-    b.className = 'hbtn tc-top tc-' + id; b.setAttribute('aria-label', label); b.innerHTML = svg(GLYPH[id]);
-    b.addEventListener('click', () => {
-      if (id === 'emoji' && G.sys.gestures?.toggle) { G.sys.gestures.toggle(); return; }
-      // Forward chat inside the tap so the phone opens its keyboard.
-      document.querySelectorAll('.hud-tl .net-keys button')[n]?.click();
-    });
-    row.appendChild(b);
-    T.top[id] = b;
-  }
-}
 
 // ---------------------------------------------------------------- stick (floating)
 function bindStick() {
@@ -352,7 +330,7 @@ function frame() {
   const old = T.hud.querySelector('.tb-drop');
   T.btn.drop.classList.toggle('show', !!(old && old.classList.contains('show')));
   T.btn.fly.classList.toggle('off', !canFly());
-  const jumpLabel = G.player.state === 'glide' ? 'Land' : G.player.grounded ? 'Jump' : 'Glide';
+  const jumpLabel = G.player.state === 'glide' ? t('touch.land','Land') : G.player.grounded ? t('touch.jump','Jump') : t('touch.glide','Glide');
   if (T.btn.jump.getAttribute('aria-label') !== jumpLabel) {
     T.btn.jump.setAttribute('aria-label', jumpLabel);
   }
@@ -360,14 +338,9 @@ function frame() {
   // Do not hide a captured button until pointerup releases its virtual input.
   const use = T.btn.use, lock = T.btn.lock, p = G.player;
   use.classList.toggle('off', !G.focus && !use.classList.contains('down'));
-  const label = G.focus?.prompt || 'Use';
+  const label = promptLabel(G.focus?.prompt || 'Use');
   if (use.getAttribute('aria-label') !== label) use.setAttribute('aria-label', label);
   lock.classList.toggle('off', !!G.settings.autoTarget && !p.lockOn && !p.targetId && !G.combat.inCombat && !lock.classList.contains('down'));
-  const talk = !!G.sys.net?.live;
-  // Chat also opens the reconnect path and private guide while offline.
-  T.top.chat?.classList.toggle('off', !G.sys.net);
-  T.top.point?.classList.toggle('off', !talk);
-  T.top.emoji?.classList.toggle('off', !talk && !G.sys.gestures?.toggle);
 }
 
 function updateCooldowns() {

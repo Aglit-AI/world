@@ -1,4 +1,4 @@
-// Aglitica server — earthcheck.mjs: the wide world (WORLD.md) as the server sees it. The island is where it was, the ground is the same
+// World server — earthcheck.mjs: the wide world (WORLD.md) as the server sees it. The island is where it was, the ground is the same
 // however one arrives, the fog holds, and both ways across the sea work: a skiff to Waxwick, a walk on ice to Drumleaf.
 //   node server/earthcheck.mjs          (no port, no connections, a clock of its own)
 import * as core from '../src/core.js';

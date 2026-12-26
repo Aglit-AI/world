@@ -1,4 +1,4 @@
-// Aglitica: wildlife/rules.js
+// World: wildlife/rules.js
 // Fighting and taming wild animals: health, feeding, who wins one, when it comes back. The same rules run on the server in a shared
 // world (server/wilds.mjs) and in this window when playing alone (bond.js). Pure: numbers only, no three.js, no DOM.
 //
@@ -7,7 +7,7 @@
 import { enemyStats } from '../core.js';
 import { KINDS } from './kinds.js';
 
-export const MAX_FOLLOWERS = 3;
+export const MAX_FOLLOWERS = 1;
 
 // level, health, armour; feeds: meals until it is yours; butt: it turns on whoever hurts it with this strength (others run or hide)
 const T = {

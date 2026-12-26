@@ -1,6 +1,13 @@
-import {campusTrees} from './campusTrees.js';
+import {esplanadeWalk} from './esplanadeWalk.js';
+import {physicsAccess,physicsGrounds} from './physicsGrounds.js';
+import {sodaAccess,sodaGrounds} from './sodaGrounds.js';
+import {maskCorySteps,onCorySteps} from './corySteps.js';
+import {campusTrees,plantingMasks} from './campusTrees.js';
 import {groundChunks} from './groundChunks.js';
 import {factoryGround} from './gladeSite.js';
+import {memorialPool} from './memorialPool.js';
+import {previewPool,mountPoolSeats} from './poolPreview.js';
+import {poolSeats} from './poolSeats.js';
 import {unionX,unionZ,unionYaw} from './sproulFootprints.js';
 import {channel,streams} from './creeks.js';
 import * as T from 'three';
@@ -270,6 +277,12 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
       break;
     }
   }
+  let lastX,lastZ,lastRev,lastHeight,nextMask=0,hasGrass=false;
+  const preview=offset&&globalThis.worldPreview;
+  const invalidate=()=>{lastRev=undefined;nextMask=0};
+  mountPoolSeats(preview,poolSeats,city,heightAt,offset,surface,W,colors,invalidate);
+  const pool=preview?previewPool(preview,memorialPool,city,heightAt,surface,W,colors,invalidate)
+    :memorialPool(city,heightAt,surface,W,colors);
   streams(city,creeks,heightAt,2.5);
   const wet=(x,z)=>{
     const i=Math.round((x+510)*2),j=Math.round((z+445)*2);
@@ -292,8 +305,40 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
     const i=Math.round((x+510)*2),j=Math.round((z+445)*2);
     return i<0||i>=W||j<0||j>=H||stones&&surface[j*W+i]>=2?-3:lanes[j*W+i];
   };
-  const flagstones=(x,z)=>inside(x,z,true);
-  const occluders=campusTrees(data,kit,rand,heightAt,inside);
+  const flagstones=(x,z)=>onCorySteps(x,z)?-3:inside(x,z,true);
+  const soil=(x,z,pad=0)=>{
+    // Mining Circle basin and its coping, Alameda County 2021 returns.
+    if((x-75.01)**2+(z+180.55)**2<(9.15+pad)**2)return false;
+    const i=Math.round((x+510)*2),j=Math.round((z+445)*2);
+    if(i<0||i>=W||j<0||j>=H)return true;
+    const k=j*W+i;
+    return !surface[k]&&lanes[k]<-pad&&!factoryGround(x,z)&&!data.onSteps?.(x,z);
+  };
+  if(data.buildings.some(b=>b.name==='Cory Hall'))maskCorySteps(lanes,W);
+  sodaAccess(data,lanes,W);
+  const physics=physicsAccess(data,lanes,W);
+  const esplanade=esplanadeWalk(city,heightAt,lanes,surface,colors,W);
+  plantingMasks.set(data.treeFits,soil);
+  const occluders=campusTrees(data,kit,rand,heightAt,inside,soil);
+  sodaGrounds(data,kit,heightAt,soil,occluders,{surface,colors,W});
+  if(physics)city.userData.physicsGrounds=physicsGrounds(data,kit,heightAt,soil,occluders);
+  // The Memorial Pool walk, its approaches and the Glade paths share the
+  // survey's lane mask. Mark only bare pedestrian samples as hard paving
+  // so pavingRows cannot lay village flagstones over them. Preserve the
+  // pool, seat wall, roads, creek and other explicitly painted surfaces.
+  const gladeWalk=colors.push('#afb0b1')-1;
+  for(let z=-167;z<=-68;z+=.5){
+    const row=(z+445)*2*W;
+    for(let x=-238;x<=-76;x+=.5){
+      const k=row+(x+510)*2;
+      if(!surface[k]&&lanes[k]>=0)surface[k]=gladeWalk;
+    }
+  }
+  // Continue the same bare-path treatment to the north entrance of Doe.
+  for(let z=-67.5;z<=-48;z+=.5)for(let x=-181;x<=-127;x+=.5){
+    const k=(z+445)*2*W+(x+510)*2;
+    if(!surface[k]&&lanes[k]>=0)surface[k]=gladeWalk;
+  }
   const res=offset?768:1024,ground=await bakeGroundAsync({center:[-85,-45],size:[850,800],res,heightAt,
     colorAt:(x,z)=>{
       const d=inside(x,z),kind=surface[Math.round((z+445)*2)*W+Math.round((x+510)*2)];
@@ -350,12 +395,28 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
   const grass=grassField({ground:lawn,density:.94,radius:grassRadius});
   for(const ring of grass.group.children){
     const blade=ring.material.userData.look.u.uBlade.value;
-    blade.x*=1.35;blade.y*=.73;
+    blade.x*=1.52;blade.y*=.79;
   }
   city.add(grass.group);
+  // Memorial Glade and the lawn toward Doe. Trace the surrounding walk
+  // and road centrelines in model.json (© OpenStreetMap contributors).
+  // Keep the interior diagonal paths under the ordinary soil exclusions.
+  const glade=new Path2D();
+  glade.moveTo(-201.2,-80.5);
+  for(const [x,z] of [
+    [-196.3,-95.3],[-193.7,-108.6],[-191.2,-117.2],[-188.3,-126.3],
+    [-186.2,-131.2],[-183,-139.8],[-182.6,-140.9],[-182.2,-144.9],
+    [-177.4,-147.7],[-168.4,-153.7],[-154.4,-159.8],[-138.6,-163.3],
+    [-126,-162.1],[-113.8,-158.5],[-100.3,-149.6],[-90.5,-138.3],
+    [-84.7,-123.7],[-78,-101.2],[-81.3,-100.3],[-82.2,-100.1],
+    [-85,-99.4],[-100.1,-97.2],[-124.8,-89.4],[-138.7,-88.9],
+    [-144,-82.2],[-152.4,-77.4],[-154,-77.4],[-158.7,-77.4],
+    [-164.4,-76.8],[-169,-75],[-174.3,-70.5],[-174.7,-70.1],
+    [-177.5,-69.5],[-184,-70.2],[-190.9,-73]
+  ])glade.lineTo(x,z);
+  glade.closePath();
   const mask=document.createElement('canvas');mask.width=mask.height=128;
   const ctx=mask.getContext('2d',{willReadFrequently:true});
-  let lastX,lastZ,lastRev,lastHeight,nextMask=0,hasGrass=false;
   function moveGrass(x,z){
     const a=Math.round(x/20)*20-50,b=Math.round(z/20)*20-50;
     const {roads,outer}=stream();
@@ -371,13 +432,42 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
       heights[j*41+i]=outer.height(a+i*2.5,b+j*2.5)+(offset?.y||0);
     }
     if(regrade)grid.needsUpdate=true;
-    let cover;
+    ctx.setTransform(1.28,0,0,1.28,-a*1.28,-b*1.28);ctx.clearRect(a,b,100,100);ctx.lineCap='round';
+    // Red marks shorter turf in the existing mask. Black footprints
+    // and roads drawn afterwards still veto blades, including at edges.
+    if(a<=12&&a+100>=-33&&b<=-6&&b+100>=-70){
+      ctx.fillStyle='#f00';ctx.fill(esplanade.plaza);
+      ctx.fillStyle='#000';ctx.fill(esplanade.pads);
+    }
+    if(a<=-78&&a+100>=-201.2&&b<=-69.5&&b+100>=-163.3){
+      ctx.fillStyle='#f00';ctx.fill(glade);ctx.fillStyle='#000';
+    }
+    if(a<=-205&&a+100>=-214&&b<=-108&&b+100>=-117){
+      const path=preview?pool():pool;
+      ctx.fillStyle='#000';
+      ctx.fill(path);ctx.lineWidth=1.2;ctx.stroke(path);
+    }
+    // The streamed road mask excludes the campus. Rasterize the survey
+    // footprints once per patch, retaining courtyard holes and a wall margin.
+    if(a<=340&&a+100>=-510&&b<=355&&b+100>=-445){
+      ctx.lineWidth=1.2;
+      for(const h of data.buildings){
+        if(h.x+h.radius<a-1||h.x-h.radius>a+101||h.z+h.radius<b-1||h.z-h.radius>b+101)continue;
+        ctx.beginPath();
+        for(const ring of h.rim||[]){
+          if(!ring.length)continue;
+          ctx.moveTo(...ring[0]);
+          for(let i=1;i<ring.length;i++)ctx.lineTo(...ring[i]);
+          ctx.closePath();
+        }
+        ctx.fill('evenodd');ctx.stroke();
+      }
+    }
     if(outside){
-      ctx.setTransform(1.28,0,0,1.28,-a*1.28,-b*1.28);ctx.clearRect(a,b,100,100);ctx.lineCap='round';
       roads.draw((points,width,rail,plaza)=>{
         if(plaza){
           ctx.beginPath();
-          for(const ring of plaza){ctx.moveTo(...ring[0]);for(let i=1;i<ring.length;i++)ctx.lineTo(...ring[i]);ctx.closePath()}
+          for(const ring of plaza){if(!ring.length)continue;ctx.moveTo(...ring[0]);for(let i=1;i<ring.length;i++)ctx.lineTo(...ring[i]);ctx.closePath()}
           ctx.fill('evenodd');return;
         }
         const [x,z]=points[0];
@@ -385,22 +475,23 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
         ctx.beginPath();for(const [u,v] of points)ctx.lineTo(u,v);
         if(width){ctx.lineWidth=width+(width>=7?3.4:1.3);ctx.stroke()}else ctx.fill();
       },a-18,b-18,a+118,b+118);
-      cover=ctx.getImageData(0,0,128,128).data;
     }
+    const cover=ctx.getImageData(0,0,128,128).data;
     const rgba=lawn.shade.image.data;
     hasGrass=false;
     for(let k=0;k<16384;k++){
       const u=a+((k%128)+.5)/1.28,v=b+(Math.floor(k/128)+.5)/1.28;
-      const i=Math.round((u+510)*2),j=Math.round((v+445)*2);
-      const streamBed=i>=0&&j>=0&&i<W&&j<H&&surface[j*W+i];
-
-      const h=Math.floor(k/128*40/128)*41+Math.floor(k%128*40/128);
-      if(streamBed||(!outside&&data.onSteps?.(u,v))||factoryGround(u,v)||heights[h]<=(offset?.y||0)-95.9||inside(u,v)>-.3||cover?.[k*4+3]){
+      const h=Math.floor((k>>7)*40/128)*41+Math.floor(k%128*40/128);
+      const shortTurf=cover[k*4]===255;
+      if((cover[k*4+3]&&!shortTurf)||heights[h]<=(offset?.y||0)-95.9||!soil(u,v,.68)){
         rgba[k*4+3]=0;continue;
       }
       const slope=Math.hypot(heights[h]-heights[h+1],heights[h]-heights[h+41])/2.5;
-      const hard=outside?!['grass','woods','scrub','field'].includes(outer.material(u,v,slope)):slope>.47;
-      rgba[k*4+3]=hard?0:255;
+      const surveyed=u>=-510&&u<=340&&v>=-445&&v<=355;
+      const hard=surveyed?slope>.47:!['grass','woods','scrub','field'].includes(outer.material(u,v,slope));
+      // VERT_GRASS reads shade alpha as the blade height mask. Keep
+      // roots above its .35 cutoff while trimming flowering spikes too.
+      rgba[k*4+3]=hard?0:shortTurf?122:255;
       if(!hard)hasGrass=true;
     }
     lawn.shade.needsUpdate=true;
@@ -442,6 +533,7 @@ export async function landscape(city,data,heightAt,kit,rand,offset,stream){
   kit.flush(city);
   let blades=true,stones=true,bricks=false,concrete=false;
   return (cam,walking,altitude=0,otherBuild=false)=>{
+    if(preview?.pendingSeats&&!otherBuild&&!document.hidden)otherBuild=preview.applySeats();
     kit.follow(cam.position);
     if(!otherBuild&&!bricks&&(cam.position.x+137)**2+(cam.position.z-264)**2<195**2){
       sproulBricks(city,heightAt);bricks=true;otherBuild=true;

@@ -1,4 +1,4 @@
-// Aglit World server — hosted.mjs
+// World server — hosted.mjs
 // How a packed release runs behind a proxy: one port on this machine only, one exact public origin, no arguments.
 // server/hosted.json (written by tools/pack-release.mjs): { origin, frame: [origins that may show the game in a frame], preview, forwarded, version }.
 // preview = sign-in is not connected on this server: players may enter, and their progress stays in their own browser.
@@ -179,6 +179,6 @@ export async function start(root, attach) {
     else if (cfg.devLogin === true && !open && cfg.forwarded === true) accountOf = attachAuth(server, { store, origin, ipOf: last, guestOf });
   }
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, '127.0.0.1', ok); });
-  console.log('Dwamptopia (hosted) listens on 127.0.0.1:' + port);
+  console.log('World (hosted) listens on 127.0.0.1:' + port);
   return true;
 }

@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: mikelex/body.js
+// World: mikelex/body.js
 // The body of Mikelex, all made here: a pleated cloth belly that folds like a bellows, a face of frosted glass, a wide wooden lid with a cloth
 // edge, long brass arms, wooden clogs. mikelex/figure.js moves the pieces. Metres; it looks along +z; about 1.55 high.
 // =============================================================================

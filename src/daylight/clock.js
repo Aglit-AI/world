@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: daylight/clock.js
+// World: daylight/clock.js
 // How fast the hours pass. A whole day takes DAY_SECONDS, but not every hour is as long: dawn and dusk linger, the deep night is short.
 // Pure (no three.js, no DOM): the server and every player use the same table, so the hour is the same for everybody.
 //   advance(hours, seconds) -> { h, days }     the clock some real seconds later; days = how often midnight passed

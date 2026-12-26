@@ -1,5 +1,5 @@
 // =============================================================================
-// Aglitica: folk/index.js
+// World: folk/index.js
 // The townsfolk who joined after the first nine: who they are (folk/cast.js), how their day goes (folk/day.js), what they say to the
 // player and to each other. Their bodies come from anime/folk/looks.js, their voices from barks.js, fights and fright from townfight.js.
 //

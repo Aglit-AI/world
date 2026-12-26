@@ -1,0 +1,182 @@
+// One self-contained miniature. The original builders run at a level origin,
+// with no collision store, street cells, Record anchors or live scene meshes.
+import * as T from 'three';
+import { artworks } from './berkeley/publicArt.js';
+import { sculpture } from './berkeley/artGeometry.js';
+
+const ground = () => 0;
+const point = (x,y,z) => [x,y,z];
+
+// Some builders append their own mesh. The rest use the street renderer’s
+// box and face callbacks. Batch those parts together for a single draw.
+function workshop(parent) {
+  const { block, face, vertices, rgb, indices } = sculpture(0,0,ground);
+  function finish() {
+    if (!indices.length) return;
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(vertices,3));
+    geo.setAttribute('color', new T.Float32BufferAttribute(rgb,3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    parent.add(new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})));
+  }
+  return {
+    parent, block, finish,
+    box:(x,y,z,w,h,d,yaw,color) => block(x,y,z,w,h,d,color,yaw),
+    tri:(a,b,c,color) => face([a,b,c],color),
+    quad:(a,b,c,d,color) => face([a,b,c,d],color),
+  };
+}
+
+// Earlier records only saved an ID. Most prefixes match the region name.
+// Allow only the known model packs, including older city-specific aliases.
+const packs = new Set(('andes atlantic austral bayside eastasia eastus euro frisco garden harbour melbourne '+
+  'nile nordic pacific plaza southern straits trail vancouver westus brussels concourse jacaranda fynbos prairie hangang maguey sakura deccan hanse iberia polder sutro savanna fogbelt lusitania maple istanbul formosa vistula carioca italia hibernia bohemia donau andesco helvetia').split(' '));
+const cities = new Map([
+  ['uk','atlantic'],['dub','atlantic'],['dlr','atlantic'],['london','atlantic'],['wlg','atlantic'],
+  ['van','vancouver'],['pld','garden'],['gre','trail'],['uga','trail'],['sf','frisco'],['mel','melbourne'],
+]);
+
+// Labels saved before measurements were added can use their own tile.
+// Load only when one such miniature is actually requested. Never load a
+// full regional catalog or apply a neighbouring sculpture's dimensions.
+async function originalSizes(entry,model) {
+  if (entry.sizes) return entry.sizes;
+  if (model!=='andesco'||!entry.destination?.center) return {};
+  const [{localArtBatches},{projection}]=await Promise.all([
+    import('./berkeley/artLibrary.js'),import('./berkeley/projection.js')
+  ]);
+  const frame=projection();
+  frame.center(...entry.destination.center);
+  for await (const batch of localArtBatches(Math.floor(frame.ox),Math.floor(frame.oz))) {
+    const row=batch.find(([id])=>id===entry.id);
+    if (!row) continue;
+    const {height,estimatedHeight,width,depth,radius}=row[1];
+    return {height,estimatedHeight,width,depth,radius};
+  }
+  return {};
+}
+
+async function regional(entry,kit) {
+  const { id, name, material } = entry;
+  const prefix = id.split('-')[0];
+  const model = packs.has(entry.model) ? entry.model : cities.get(prefix) || prefix;
+  if (!packs.has(model)) return;
+  const [pack,sizes] = await Promise.all([
+    import('./berkeley/'+model+'Models.js'),originalSizes(entry,model)
+  ]);
+  const draw=pack[model];
+  const eye = entry.pose?.[0];
+  const pose = Array.isArray(eye) && eye.length===3 && eye.every(Number.isFinite) ? entry.pose : [[0,0,1]];
+  const yaw = Number.isFinite(entry.yaw) ? entry.yaw : Math.atan2(pose[0][0],pose[0][2]);
+  draw({id,x:0,z:0,work:{...sizes,name,material,pose,yaw}},ground,kit);
+  kit.parent.rotation.y = -Math.atan2(pose[0][0],pose[0][2]);
+}
+
+async function build(entry, kit) {
+  const { id } = entry;
+  if (!Object.hasOwn(artworks,id)) return regional(entry,kit);
+  const work = artworks[id], site = {id,x:0,z:0,work,preview:true};
+  const {parent,quad,block} = kit;
+  if (work.existing) {
+    const { monument } = await import('./berkeley/monument.js');
+    return monument(work.existing,0,0,ground,kit);
+  }
+  if (work.model) {
+    const draw = work.model==='bean' ? (await import('./berkeley/cloudGate.js')).cloudGate
+      : work.model==='liberty' ? (await import('./berkeley/liberty.js')).liberty
+      : work.model==='wall' ? (await import('./berkeley/mutianyu.js')).mutianyu
+      : work.model==='pyramid' ? (await import('./berkeley/giza.js')).giza
+      : (await import('./berkeley/outdoorModels.js')).draw;
+    return draw(site,ground,kit);
+  }
+  switch (id) {
+    case 'berkeley-campanile': {
+      const { campanile } = await import('./berkeley/campanile.js');
+      // Just the seven footprint vertices from the campus survey.
+      const rim=[[[6.5,3.5],[-3.7,6.3],[-6.4,-3.6],[-4.1,-4.2],[-1.5,-4.9],[1.1,-5.6],[3.8,-6.3]]];
+      return campanile({base:0,rim},{...kit,ground,stoneFace:quad,preview:true});
+    }
+    case 'berkeley-ludwig':
+    case 'berkeley-sather-reliefs':
+      return (await import('./berkeley/sproulLandmarks.js')).sproulFigure(parent,id);
+    case 'berkeley-rondo-ii':
+      return (await import('./berkeley/northside.js')).rondoPool(parent);
+    case 'berkeley-glade-seals': {
+      const canvas = (await import('./berkeley/northside.js')).gladeSealCanvas();
+      if (!canvas) return;
+      // Mount one of the original inlays upright in a solid bronze setting.
+      const map = new T.CanvasTexture(canvas);
+      map.colorSpace = T.SRGBColorSpace;
+      const rim = new T.CylinderGeometry(1,1,.14,64).rotateX(Math.PI/2);
+      parent.add(new T.Mesh(rim,new T.MeshStandardMaterial({color:0xae8040})));
+      const front = new T.CircleGeometry(1,64).translate(0,0,.071);
+      parent.add(new T.Mesh(front,new T.MeshLambertMaterial({map,alphaTest:.35})));
+      return;
+    }
+    case 'berkeley-durant-lions': {
+      const { durantCarvings } = await import('./berkeley/durantArt.js');
+      const {guardian} = durantCarvings({...kit,point,grade:ground,contact(){}});
+      return guardian(1);
+    }
+    case 'berkeley-giannini-harvest': {
+      const { harvest } = await import('./berkeley/gianniniArt.js');
+      function stroke(x,y,u,v,z,w,color) {
+        const k=.5*w/Math.hypot(u-x,v-y),dx=(v-y)*k,dy=(x-u)*k;
+        quad([x+dx,y+dy,z],[u+dx,v+dy,z],[u-dx,v-dy,z],[x-dx,y-dy,z],color);
+      }
+      return harvest(0,0,{point,slab:block,quad,stroke});
+    }
+    case 'berkeley-pelican-capitals': {
+      const { pelican } = await import('./berkeley/anthonyArt.js');
+      block(0,-.22,.1,.19,.44,.23,0x573327);
+      block(0,.07,.16,.43,.14,.36,0x573327);
+      return pelican(block,0,0);
+    }
+    case 'sf-pierpoint-orbital':
+      return (await import('./berkeley/anthropicOffice.js')).orbital({...site,ring:[]},ground,kit);
+    case 'sf-pierpoint-ichiren':
+      return (await import('./berkeley/anthropicOffice.js')).ichiren(point,block,(x,z)=>[x,0,z],kit);
+    case 'stanford-memorial-mosaic': {
+      const { churchWall } = await import('./berkeley/stanford.js');
+      // The original tesserae, windows and arches on one section of wall.
+      block(0,12.3,.68,24,8.5,.91,0xe4b881);
+      for (const z of [0,1]) kit.tri([-12,16.5,z],[0,22.1,z],[12,16.5,z],0xe4b881);
+      for (const x of [-12,12]) quad([x,16.5,0],[0,22.1,0],[0,22.1,1],[x,16.5,1],0xba563c);
+      parent.rotation.y = Math.PI;
+      return churchWall({campusArt:{edge:0},doors:[],lift:0},
+        {...kit,x:-12,z:0,u:12,v:0,l:24,i:0,wall:16.5,base:0});
+    }
+  }
+}
+
+export async function artFigure(entry) {
+  const obj = new T.Group(), kit = workshop(obj);
+  function free() {
+    obj.traverse(o => {
+      if (!o.isMesh) return;
+      if (o.isInstancedMesh) o.dispose();
+      o.geometry.dispose();
+      for (const material of Array.isArray(o.material) ? o.material : [o.material]) {
+        material.map?.dispose();
+        material.dispose();
+      }
+    });
+    obj.clear();
+  }
+  try {
+    await build(entry,kit);
+    kit.finish();
+    const bounds = new T.Box3().setFromObject(obj);
+    const size = bounds.getSize(new T.Vector3()).length();
+    if (size > 0 && Number.isFinite(size)) {
+      // The viewer uses one short camera frustum for insects and towers alike.
+      obj.scale.setScalar(3/size);
+      return {obj,free};
+    }
+  } catch (error) {
+    console.warn('Artwork model unavailable',entry.id,error);
+  }
+  free();
+  return null;
+}

@@ -134,14 +134,17 @@ const USES = {
 /** Two feet flat, a little apart: the ground of most gestures. */
 const sitLow = 0.155;
 const GESTURES = {
-  wave: { name: 'Wave', in: 0.28, out: 0.32, dur: 2.5, walk: true,
-    body(c) { c.bend('head', -0.02, 0.05, 0.09); c.bend('chest', 0, 0, -0.03); c.F.happy = 0.8; },
-    hands(c) {
-      const swing = sin(c.t * 7.4) * 0.28;
-      const wrist = sin(c.t * 7.4 - 0.38) * 0.37;
-      c.hand('R', c.at('chest', -0.34 + 0.16 * sin(swing), 0.22 - 0.16 * (1-cos(swing)), 0.18),
-        [sin(wrist), cos(wrist), 0.02], [0.04, 0, 1], 0.04);
-    } },
+  wave: { name: 'Wave', in: 0.42, out: 0.46, dur: 2.5, walk: true,
+    body(c) {
+      const greet = hump(c.t, 0.06, 0.5, 1.78, 2.35);
+      const nod = hump(c.t, 0.22, 0.48, 0.52, 0.86);
+      c.bend('chest', 0.035 * greet, 0.09 * greet, -0.055 * greet);
+      c.bend('head', 0.105 * nod - 0.045 * greet, -0.08 * greet, 0.14 * greet);
+      c.F.happy = 0.82 * greet;
+      c.F.aa = 0.18 * nod;
+    },
+    // vrmhero applies the same joint-space wave as the nearby greeting.
+  },
   bow: { name: 'Bow', in: 0.3, out: 0.3, dur: 2.3,
     body(c) { const k = hump(c.t, 0.2, 0.75, 1.45, 2.1); c.bend('hips', 0.3 * k, 0, 0); c.bend('spine', 0.3 * k, 0, 0); c.bend('neck', 0.12 * k, 0, 0); c.bend('head', 0.12 * k, 0, 0); c.bendLegs(-0.3 * k); c.F.blink = 0.9 * k; c.F.relaxed = 0.5; },
     hands(c) { c.hand('R', c.at('chest', 0.025, -0.1, 0.145), [0.88, 0.45, -0.05], [0, 0, -1], 0.12); c.hand('L', c.at('chest', 0.21, -0.36, -0.03), [-0.05, -1, -0.1], [-1, 0, 0], 0.2); } },

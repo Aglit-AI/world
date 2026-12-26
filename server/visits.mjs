@@ -1,4 +1,4 @@
-// Aglit World server — visits.mjs
+// World server — visits.mjs
 // Visits at home (HOME.md, PROTOCOL.md "Visits"). A player invites others of the same world, or hands out a short code; who accepts
 // stands in the inviter's house and sees everybody who is there. A house is sent as the plain record the save keeps and is checked
 // here by the same rules as in the game (home/plot.js validate): numbers and catalogue entries only, never code, addresses or files.

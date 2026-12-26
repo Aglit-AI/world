@@ -115,7 +115,20 @@ export function closure(root, starts) {
   return seen;
 }
 
-/** Reads index.html and everything under src/ the way the Dev server serves it. */
+// Include the browser modules served directly from assets/vendor alongside
+// the source files. Keep nested third-party packages behind the import map.
+export function includeVendorModules(root, files) {
+  const dir = path.join(root, 'assets', 'vendor');
+  let entries;
+  try { entries = readdirSync(dir, {withFileTypes:true}); }
+  catch (e) { if (e.code === 'ENOENT') return; throw e; }
+  for (const e of entries) {
+    if (e.isFile() && !e.name.startsWith('.') && /\.m?js$/.test(e.name))
+      files.set('assets/vendor/' + e.name, readFileSync(path.join(dir, e.name), 'utf8'));
+  }
+}
+
+/** Read the same module paths that Dev validates. */
 export function readTree(root, { keep = (rel) => /\.(?:js|json|css|html|md|txt)$/i.test(rel) } = {}) {
   const files = new Map();
   try { files.set('index.html', readFileSync(path.join(root, 'index.html'), 'utf8')); } catch { /* reported as missing */ }
@@ -123,7 +136,7 @@ export function readTree(root, { keep = (rel) => /\.(?:js|json|css|html|md|txt)$
     if (e.name.startsWith('.')) continue; const r = rel + '/' + e.name;
     if (e.isDirectory()) walk(r); else if (e.isFile() && keep(r)) files.set(r, readFileSync(path.join(root, ...r.split('/')), 'utf8'));
   } };
-  walk('src'); return files;
+  walk('src'); includeVendorModules(root, files); return files;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

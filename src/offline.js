@@ -1,7 +1,7 @@
 // Published at /offline.js. Only the anonymous game shell and immutable
 // versioned client assets participate. All other traffic bypasses this worker.
 const origin = self.location.origin, home = origin + '/';
-const indexName = 'aglitica-offline-index-v1', bucket = 'aglitica-offline-client-v1:';
+const indexName = 'aglitica-offline-index-v2', bucket = 'aglitica-offline-client-v2:';
 const maxFiles = 1200;
 const publicAsset = /^(\/r\/[a-f0-9]{24})\/(?:src|assets)\/(?:[a-zA-Z0-9-][\w.-]*\/)*[a-zA-Z0-9-][\w.-]*\.(js|css|json|bin|vrm|glb|wasm|woff2|jpg|webp|png|svg)$/;
 const clean = { credentials:'omit', mode:'same-origin', redirect:'error', referrerPolicy:'no-referrer' };
@@ -10,7 +10,13 @@ let existing, queue = Promise.resolve();
 const ignore = () => {};
 
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  // Retire old entry points and their immutable mixer modules, never saves.
+  for (const name of await caches.keys()) {
+    if (name === 'aglitica-offline-index-v1' || name.startsWith('aglitica-offline-client-v1:')) await caches.delete(name);
+  }
+  await self.clients.claim();
+})()));
 
 function shareable(response) {
   return response.status === 200 && response.type === 'basic' && !response.redirected &&
@@ -86,10 +92,16 @@ async function landing() {
 
 self.addEventListener('fetch', event => {
   const req = event.request;
+  // Older open releases must not be served retired recordings, even range reads.
+  if (req.url.startsWith(home) && !/\/assets\/music\/(fight|boss)\.m4a$/.test(new URL(req.url).pathname) &&
+      /^\/(?:r\/[a-f0-9]+\/)?(?:assets\/music|tools\/_songs)\/[^/]+\.m4a$/i.test(new URL(req.url).pathname)) {
+    event.respondWith(new Response(null, {status:410}));
+    return;
+  }
   if (req.method !== 'GET' || !req.url.startsWith(home) || req.headers.has('Authorization') ||
       req.headers.has('Range') || req.headers.has('X-Journey-Owner') || req.cache === 'no-store') return;
   if (req.mode === 'navigate') {
-    if (req.url === home || req.url === home + 'index.html') event.respondWith(landing());
+    if (req.url === home || req.url === home + 'index.html' || req.url === home + '?world=dwamptopia') event.respondWith(landing());
     return;
   }
   const match = publicAsset.exec(req.url.slice(origin.length));
@@ -149,7 +161,7 @@ async function keepPlayed({release, area, paths}, client) {
   // Both version-specific scenery files are declared by preload links below.
   if (area === 'earth') required.push('src/berkeley/real.js','src/berkeley/model.json',
     'src/berkeley/places.json','src/berkeley/campus.json');
-  if (area === 'dream') required.push('src/dream-runtime.js');
+  if (area === 'dream') required.push('src/worlds/dwamptopia/index.js');
   const imports = JSON.parse(html.match(/<script\s+type="importmap">([\s\S]*?)<\/script>/)?.[1] || '{}').imports || {};
   const pending = [], seen = new Set();
   function add(path) {
