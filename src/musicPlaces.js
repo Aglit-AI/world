@@ -110,5 +110,8 @@ const installed = new Set([
   'rowboats-at-noon', 'cut-paper-city', 'under-the-span', 'copper-horizon',
   'charcoal-portrait', 'gilded-wings', 'paste-up', 'rooms-of-stone',
   'laundry-above-the-steps', 'paint-and-wheels', 'courtyard-indigo', 'salt-on-the-strings',
+  'open-air-rehearsal', 'steps-in-color', 'across-the-strait', 'gallery-monsoon',
+  'vermilion-steps', 'courtyard-pines', 'pocket-circuit', 'footsteps-on-wood',
+  'glass-orchard', 'sailcloth-at-dawn',
 ]);
 export const playablePlaces = musicPlaces.filter(p => installed.has(p.trackId));

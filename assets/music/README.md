@@ -1,8 +1,8 @@
 # Music
 
 The recorded songs of World. `src/song.js` chooses one by where the player is and whether a fight is on; `src/audio.js`
-tells it what is wanted. A song loads the first time it is needed (the fight song right after the first place song), so the
-page does not wait for any of them. A missing or broken file leaves the composed score playing, as before the songs existed.
+tells it what is wanted. Songs load on demand. During exploration the player can keep a ready recording or fall back to
+Woodland Serenity. If neither is ready, exploration waits quietly. Combat, boss and victory cues retain their procedural score support.
 
 | File | Title | Where it plays | Made with | Date |
 |---|---|---|---|---|
@@ -16,7 +16,7 @@ page does not wait for any of them. A missing or broken file leaves the composed
 | `boss.m4a` | World Great Beast | Boss fights, and fights during a hunt | Suno | 2026-12-22 |
 | `bell-mother.m4a` | Die Glockenmutter | The fight against the Bell Mother, sung in German (`src/bossong.js`) | Suno, **free plan** | 2026-12-22 |
 
-Not made: a night song. It was generated, but the account had no downloads left, so night keeps the composed night score.
+Night uses the same recorded exploration music as daytime.
 
 ## Songs being tried (not in this folder, not in Git)
 

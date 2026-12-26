@@ -4,8 +4,7 @@
 // without its own song. The other places, the village, fights and great beasts each have a song made to sit with it (see
 // assets/music/README.md). audio.js names what is wanted every tick (a place, 'fight', 'boss' or nothing); this file picks the file,
 // crossfades, and keeps every song where it stopped, so coming back to a place goes on from the same bar.
-// It runs through the same music volume, menu muffling and ducking as the composed score. A song that is missing, still loading or
-// cannot be played leaves the composed score playing, exactly as before.
+// Exploration uses recordings only. Combat can use the composed score while loading.
 // =============================================================================
 import { G, on } from './core.js';
 import { regionTracker } from './musicRegions.js';
@@ -13,6 +12,22 @@ import { bossSongActive, TRYING, TRY_DIR } from './bossong.js';
 
 const DIR = new URL('../assets/music/', import.meta.url), LEVEL = 0.5, FADE = 1.6, FIGHT_IN = 0.3, LINGER = 3.5, HUNT_QUIET = 30, RETRY = 20;
 const MAIN = 'woodland-serenity';
+// Owner-measured silent tails, in seconds. All regional elements keep native looping.
+const repeatAt = {
+  'regions/copper-traces': 57.97,
+  'regions/a-slice-at-midnight': 57.88,
+  'regions/above-the-palms': 57.47,
+  'regions/local-to-somewhere': 58.55,
+  'regions/swans-in-the-rotunda': 56.71,
+  'regions/lantern-workshop': 59.04,
+  'regions/last-light-west': 58.24,
+  'regions/bruin-matinee': 56.86,
+  'regions/copper-horizon': 57.6,
+  'regions/charcoal-portrait': 56.64,
+  'regions/paint-and-wheels': 58.6,
+  'regions/across-the-strait': 58.03,
+  'regions/gallery-monsoon': 57.75,
+};
 const FILES = { title: MAIN, meadow: MAIN, crown: MAIN, village: 'home', highlands: 'highlands', marsh: 'marsh', badlands: 'badlands', peak: 'peak', fight: 'fight', boss: 'boss' };
 const BATTLE = { fight: true, boss: true };
 // Both battle songs open with one blow and then several quiet seconds. A fight should start in full swing, and stay there each time round.
@@ -168,7 +183,7 @@ async function load(ac, out, name) {
     }
     gain.connect(out);
     t.el = el; t.gain = gain; t.state = 'ready';
-  } catch (err) { t.state = 'failed'; t.again = now0 + RETRY; console.warn('[music] ' + name + ' is not available, the composed score plays instead:', err.message); }
+  } catch (err) { t.state = 'failed'; t.again = now0 + RETRY; console.warn('[music] ' + name + ' is not available:', err.message); }
 }
 /** Ready to play now? Starts loading the first time it is asked, and tries again a while after a failure. */
 function ready(ac, out, name) { const t = track(name); if (t.state === 'none' || (t.state === 'failed' && now0 > t.again)) load(ac, out, name); return t.state === 'ready'; }
@@ -216,6 +231,14 @@ export function song(ac, out, want, now) {
 
   if (boss) name = null;
   switchTo(name, now, fast);
+  // Only rewind the current recording. A shared destination keeps the same playhead.
+  const end = repeatAt[cur];
+  if (end && !document.hidden) {
+    const el = tracks[cur].el;
+    if (!el.seeking && el.duration > end && el.currentTime >= end) {
+      try { el.currentTime = 0; } catch { /* Native looping still handles the end. */ }
+    }
+  }
   if (cur && !document.hidden) { const el = tracks[cur].el, from = ENTRY[cur] || 0; if (from && el.currentTime < from - 0.1 && !el.seeking) el.currentTime = from; if (el.paused) { const p = el.play(); if (p && p.catch) p.catch(() => { /* waits for the first key or click */ }); } }
   for (const n in tracks) { const t = tracks[n]; if (n !== cur && t.pauseAt && now > t.pauseAt) { t.pauseAt = 0; t.el.pause(); } }   // goes on from the same bar next time
   return !!cur || boss;

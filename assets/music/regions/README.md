@@ -37,7 +37,15 @@ Market Umbrellas through Copper Horizon are eight owner-supplied originals for p
 
 ## World50 · batch 5 of 7
 
-Charcoal Portrait through Salt on the Strings are eight owner-supplied originals for private Dev. All eight were copied unchanged and decoded before activation. Regional playback currently loops the full recording.
+Charcoal Portrait through Salt on the Strings are eight owner-supplied originals for private Dev. All eight were copied unchanged and decoded before activation. These tracks initially looped in full.
+
+## World50 · batches 6 and 7
+
+Open Air Rehearsal through Sailcloth at Dawn are ten unchanged AAC originals supplied for private Dev. The owner identified their source as ACE Music v1 Flash on an L4 with BF16. The 50 recordings cover 85 circles in addition to the six pilot regions.
+
+All regional players retain native looping. For 13 measured silent tails, `repeatAt` in `src/song.js` gives the first time in seconds to rewind the current element to zero. The mixer checks the playhead each tick. No recording is edited or reloaded.
+
+Press **M**, search by title or place and choose **Travel** when offered. For example, search for Copper Traces and choose Cory Hall. A map pin alone does not trigger music or authorize a landing.
 
 ## Adding circular places
 

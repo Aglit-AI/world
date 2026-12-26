@@ -1,10 +1,8 @@
 // =============================================================================
 // Lumenreach: Shards of the Hollow Sky — audio.js
-// Everything you hear, synthesised with WebAudio at runtime (no samples):
-//   * generative adaptive music: a bar clock per "deck" plays chord progressions,
-//     pads, bass, arpeggios, seeded melodic motifs and drums derived from
-//     BIOMES[b].music / MUSIC_CUES; decks cross-fade when the game state changes
-//     (biome, night, village, combat, boss + phase, title), plus a victory sting;
+// Recorded songs and Web Audio:
+//   * recorded exploration music, with procedural decks reserved for
+//     combat, bosses and victory;
 //   * ambience beds per biome and weather (two shared noise loops + small events);
 //   * one-shot SFX for every event the contract lists for audio.
 // Signal flow:  voices -> music / sfx / ambience buses -> master -> limiter -> out,
@@ -530,11 +528,13 @@ function computeWant() {
     if (!bc && G.boss && G.boss.active && G.boss.id) bc = bossCueFor(G.boss.id);
     const own = !inCombat && G.sys.homemade && G.sys.homemade.musicWant ? G.sys.homemade.musicWant() : null;
     if (bc) { cue = bc; phase = bossPhase; want.song = 'boss'; }
-    else if (own) { cue = own; plain = own !== 'silence'; }             // chosen for the own world (src/creator/mood.js)
+    else if (own) { cue = own; plain = own !== 'silence'; want.song = plain ? own : null; }             // chosen for the own world (src/creator/mood.js)
     else if (env.inVillage && !inCombat && MUSIC_CUES.village) { cue = 'village'; plain = true; want.song = 'village'; }
     else { cue = biome; plain = true; combat = inCombat; want.song = G.boss && G.boss.active && G.boss.enemy ? 'boss' : inCombat ? 'fight' : biome; }   // world bosses and temple guardians have no score of their own
   }
   if (forcedCue === 'combat') combat = true;
+  else if (forcedCue === 'night') want.song = biome;
+  else if (forcedCue && (BIOMES[cue] || cue === 'village' || cue === 'title')) want.song = cue;
   want.cue = cue; want.combat = combat; want.phase = phase;
   want.night = plain && !combat && (forcedCue === 'night' || G.time.phase === 'night');
 }
@@ -808,18 +808,6 @@ function sting(full) {
   dying.push({ bus: out, send, killT: t0 + len + 6, sting: true });   // reuse the deck reaper to release the sting bus
 }
 
-// Dave plays a short travelling phrase through the music mixer, including
-// its volume and mute controls. Never queue the next phrase ahead of time.
-let bardAt = 0;
-function travellingBard(now) {
-  if (G.mode !== 'play' || G.combat.inCombat || (G.world.companion !== 'npc_dave' && G.world.shape?.s !== 'npc_dave')) {
-    bardAt = 0; return;
-  }
-  if (now < bardAt) return;
-  bardAt = now + 26;
-  const tune = [55, 62, 67, 71, 69, 62, 64, 67];
-  for (let i = 0; i < tune.length; i++) iPluck('m', now + 0.05 + i * 0.28, tune[i], 0.6, 0.08, musicIn, 0.45);
-}
 function updateMusic(adt, now) {
   // reap finished tails
   for (let i = dying.length - 1; i >= 0; i--) {
@@ -835,8 +823,11 @@ function updateMusic(adt, now) {
 
   if (still || !(G.settings?.master > 0 && G.settings.music > 0)) { song(ac, musicIn, false, now); return; }
   computeWant();
-  travellingBard(now);
-  if (song(ac, musicIn, want.song, now)) want.cue = 'silence';
+  // During exploration keep the recording, fall back to Woodland Serenity,
+  // or wait quietly. Only battle and victory cues may start a score deck.
+  const recorded = song(ac, musicIn, want.song, now);
+  const allowScore = want.combat || want.song === 'boss' || want.cue === 'victory';
+  if (recorded || !allowScore) want.cue = 'silence';
   if (want.cue === 'silence') { if (deck) { retireDeck(deck, false); deck = null; } return; }
   const d = deck;
   if (d && d.cue === want.cue && d.combat === want.combat && d.night === want.night && d.phase === want.phase) wantT = 0;
