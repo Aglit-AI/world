@@ -60,7 +60,7 @@ const paint={Bark_NormalTree:'#977358',Bark_TwistedTree:'#906249',Flowers:'#ffb7
 const barkRadius={tree_round_a:.41,tree_round_b:.41,tree_round_c:.38,
   tree_twisted_a:1.04,tree_twisted_b:.91,pine_a:.21,pine_b:.33,pine_c:.31};
 export async function roofBuilder(fetchAsset,inside,offset){
-  const [index,bin]=KITDATA.ready?[null,null]:await Promise.all(['world.json','world.bin'].map(f=>offset?scenerySource(f):fetchAsset(root+f)));
+  const [index,bin]=KITDATA.ready?[null,null]:await Promise.all(['world.json','world.bin'].map(f=>scenerySource(f)));
   const parts=new Map(),maps=new Map(),loader=new T.TextureLoader();
   const foliage=canopy();
   // Small furniture repeats over whole districts. Submit just the nearby

@@ -47,7 +47,7 @@ export function hintStartup(kept, prefix) {
     const mod = kept.get(name);
     if (!mod) continue;
     links += '<link rel="modulepreload" href="' + prefix + '/' + name + '">\n';
-    for (const [,ref] of mod.body.toString().matchAll(/^\s*(?:import|export)\s+(?:(?:[^;'"]+?)\s+from\s+)?['"]([.][a-zA-Z0-9_./-]+\.js)['"]/gm)) {
+    for (const [,ref] of mod.body.toString().matchAll(/(?:^|;)\s*(?:import|export)\b\s*(?:[^;'"]*?\bfrom\s*)?['"]([.][a-zA-Z0-9_./-]+\.js)['"]/gm)) {
       const child = path.posix.join(path.posix.dirname(name),ref);
       if (kept.has(child)) pending.add(child);
     }

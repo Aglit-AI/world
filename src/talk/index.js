@@ -375,5 +375,5 @@ export function init() {
   deeds.init(); wish.init(() => live.ok, check);
   document.head.append(h('link', '', '', { rel: 'stylesheet', href: new URL('./talk.css', import.meta.url).href }));
   window.addEventListener('pagehide', () => { if (npc) hush(); });
-  return check();
+  // Check voice availability on interaction, never on boot.
 }

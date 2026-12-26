@@ -145,11 +145,8 @@ async function keepPlayed({release, area, paths}, client) {
     }
   }
   const store = await openRelease(release, true);
-  const required = ['src/main.js','src/offline-client.js','assets/vendor/three/build/three.module.js',
-    'assets/anime/world/world.json'];
-  // The page's geometry preload is also a required asset below. Don't
-  // backfill a second, uncompressed copy on every first play.
-  if (!html.includes(release + '/assets/anime/world/world.bin.gz.bin')) required.push('assets/anime/world/world.bin');
+  const required = ['src/main.js','src/offline-client.js','assets/vendor/three/build/three.module.js'];
+  // Both version-specific scenery files are declared by preload links below.
   if (area === 'earth') required.push('src/berkeley/real.js','src/berkeley/model.json',
     'src/berkeley/places.json','src/berkeley/campus.json');
   if (area === 'dream') required.push('src/dream-runtime.js');

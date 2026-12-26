@@ -11,41 +11,33 @@ const ASSETS = new URL('../../../assets/anime/', import.meta.url).href, QUIET = 
 export const BASES = ['tock.vrm', 'maren.vrm', 'niv.vrm', 'sorrel.vrm'];
 const kept = new Map(), shared = new Map(), rest = (ms) => new Promise((q) => setTimeout(q, ms));
 
-// Only the production packer advertises compressed versions. Stream into
-// one buffer of the original length instead of retaining all chunks and
-// then allocating a second copy on phones. No external avatar URLs here.
-const sizes = JSON.parse(globalThis.document?.documentElement?.dataset?.modelBytes || '{}');
+import { catalog } from './catalog.js';
+import { unpack } from './unpack.js';
+
 export async function modelBytes(url, signal, progress) {
-  const size = sizes[url.slice(url.lastIndexOf('/') + 1)];
-  if (Number.isSafeInteger(size) && size > 0 && size <= 12 * 1024 * 1024 && globalThis.DecompressionStream) {
-    try {
-      const unzip = new DecompressionStream('gzip');
-      const response = await fetch(url + '.gz.bin', { signal });
-      if (!response.ok || !response.body) throw Error('Compressed model unavailable');
-      const reader = response.body.pipeThrough(unzip).getReader();
-      const bytes = new Uint8Array(size);
-      let offset = 0;
-      for (;;) {
-        progress?.();
-        const { value, done } = await reader.read();
-        if (done) break;
-        if (value.length > size - offset) {
-          await reader.cancel();
-          throw Error('Model larger than expected');
-        }
-        bytes.set(value, offset);
-        offset += value.length;
-      }
-      if (offset !== size) throw Error('Incomplete model');
-      return bytes.buffer;
-    } catch (error) {
-      if (signal.aborted) throw error;
-      // A missing sidecar or unsupported decoder must never block Play.
-    }
-  }
+  const entry = url.startsWith(ASSETS) && catalog[url.slice(ASSETS.length)];
+  if (entry) url = ASSETS + entry[0];
   progress?.();
   const response = await fetch(url, { signal });
   if (!response.ok) throw Error('HTTP ' + response.status);
+  if (entry) {
+    const bytes = new Uint8Array(entry[1]);
+    if (!response.body?.getReader) return unpack(new Uint8Array(await response.arrayBuffer()), entry).buffer;
+    const reader = response.body.getReader();
+    let offset = 0;
+    for (;;) {
+      progress?.();
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value.length > bytes.length - offset) {
+        await reader.cancel();
+        throw Error('Oversized model');
+      }
+      bytes.set(value, offset);
+      offset += value.length;
+    }
+    return unpack(bytes.subarray(0, offset), entry).buffer;
+  }
   if (!progress || !response.body?.getReader) return response.arrayBuffer();
   const reader = response.body.getReader(), parts = [];
   let length = 0;
