@@ -26,6 +26,32 @@ export const gianniniWorks={
   }
 };
 
+// At this scale each cast figure reads as a tapered robe, a head,
+// two lifted arms and the bound neck of a grain sack.
+export function harvest(a,base,{slab,point,quad,stroke}){
+  slab(a,base+1.28,.16,.74,2.67,.31,sand);
+  slab(a,base-.08,.25,.9,.16,.53,marble);
+  function form(profile){
+    for(let j=1;j<profile.length;j++){
+      const [y0,w0,d0]=profile[j-1],[y1,w1,d1]=profile[j];
+      for(const s of sides){
+        const p=point(a+s*w0,base+y0,.33),q=point(a+s*w1,base+y1,.33);
+        const r=point(a,base+y1,d1),t=point(a,base+y0,d0);
+        if(s===1)quad(t,p,q,r,stucco);
+        else quad(p,t,r,q,marble);
+      }
+    }
+  }
+  form([[0,.28,.48],[.83,.16,.56],[1.28,.25,.53],[1.37,.08,.48],
+        [1.5,.13,.61],[1.64,.12,.57],[1.71,.06,.41]]);
+  for(const s of sides){
+    stroke(a+s*.18,base+1.25,a+s*.32,base+1.51,.49,.14,marble);
+    stroke(a+s*.32,base+1.51,a+s*.22,base+1.91,.49,.12,marble);
+  }
+  form([[1.81,.21,.52],[1.97,.29,.61],[2.27,.22,.57],[2.41,.09,.46],[2.55,.17,.55]]);
+  slab(a,base+2.398,.46,.25,.05,.13,ochre);
+}
+
 export function gianniniStyle(b,style){
   if(!style||b.name!=='Giannini Hall'||b.model||b.campusArt||b.authored||
      style.spec||style.north||style.west||b.rim.length!==1)return style;
@@ -261,33 +287,6 @@ export function gianniniArt(b,{i,ring,sign,ground,box,tri,quad,signs,store,offse
     railing(0,balcony,1.25,3.04);
   }
 
-  // At this scale each cast figure reads as a tapered robe, a head,
-  // two lifted arms and the bound neck of a grain sack.
-  function harvest(a){
-    const base=low+8.73;
-    slab(a,base+1.28,.16,.74,2.67,.31,sand);
-    slab(a,base-.08,.25,.9,.16,.53,marble);
-    function form(profile){
-      for(let j=1;j<profile.length;j++){
-        const [y0,w0,d0]=profile[j-1],[y1,w1,d1]=profile[j];
-        for(const s of sides){
-          const p=point(a+s*w0,base+y0,.33),q=point(a+s*w1,base+y1,.33);
-          const r=point(a,base+y1,d1),t=point(a,base+y0,d0);
-          if(s===1)quad(t,p,q,r,stucco);
-          else quad(p,t,r,q,marble);
-        }
-      }
-    }
-    form([[0,.28,.48],[.83,.16,.56],[1.28,.25,.53],[1.37,.08,.48],
-          [1.5,.13,.61],[1.64,.12,.57],[1.71,.06,.41]]);
-    for(const s of sides){
-      stroke(a+s*.18,base+1.25,a+s*.32,base+1.51,.49,.14,marble);
-      stroke(a+s*.32,base+1.51,a+s*.22,base+1.91,.49,.12,marble);
-    }
-    form([[1.81,.21,.52],[1.97,.29,.61],[2.27,.22,.57],[2.41,.09,.46],[2.55,.17,.55]]);
-    slab(a,base+2.398,.46,.25,.05,.13,ochre);
-  }
-
   const count=east?15:wing?5:Math.max(1,Math.round(L/3.6));
   const pitch=L/count;
   for(let k=0;k<count;k++){
@@ -298,7 +297,7 @@ export function gianniniArt(b,{i,ring,sign,ground,box,tri,quad,signs,store,offse
     }
     window(a,door?low+4.17:low+4.65,1.75,door?3.02:2.54);
     window(a,low+8.98,1.63,2.17);
-    if(east&&k%3===1)for(const s of sides)harvest(a+s*1.43);
+    if(east&&k%3===1)for(const s of sides)harvest(a+s*1.43,low+8.73,{slab,point,quad,stroke});
   }
   if(east&&parent&&registerCampusArt){
     const [ax,,az]=point(0,0,7);

@@ -2,7 +2,7 @@ import {wallDistance} from './mutianyuPath.js';
 import {box as solid} from '../climb/solids.js';
 
 // Original stylized studies in local metres. Mount and unload with the street.
-export async function placeOutdoor(data,frame,key,works,regional=false,signal){
+export async function placeOutdoor(data,frame,key,works,regional=false,signal,cellSize){
   // Import the detailed model only when its own z14 tile arrives.
   const models=Object.create(null);
   const changed=new Set();
@@ -21,6 +21,17 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal){
   if(works.some(([,w])=>w.model==='pyramid'))models.pyramid=(await import('./giza.js')).giza;
   if(works.some(([,w])=>w.model==='liberty'))models.liberty=(await import('./liberty.js')).liberty;
   if(works.some(([,w])=>w.model==='wall'))models.wall=(await import('./mutianyu.js')).mutianyu;
+  // Generated trees belong to the cell containing their trunk. A small
+  // sculpture need only inspect the few blocks reached by its sightline.
+  function* nearby(x,z,reach){
+    const minX=Math.floor((x-reach)/cellSize),maxX=Math.floor((x+reach)/cellSize);
+    const minZ=Math.floor((z-reach)/cellSize),maxZ=Math.floor((z+reach)/cellSize);
+    for(let i=minX;i<=maxX;i++)for(let j=minZ;j<=maxZ;j++){
+      const k=key((i+.5)*cellSize,(j+.5)*cellSize);
+      const part=data.cells.get(k);
+      if(part)yield [k,part];
+    }
+  }
   for(const [id,work] of works){
     const [x,z]=frame.position(...work.center),k=key(x,z);
     const radius=work.radius||work.width/2||({wall:6,liberty:40,bean:11})[work.model];
@@ -40,19 +51,53 @@ export async function placeOutdoor(data,frame,key,works,regional=false,signal){
       site.art={id,x:site.x,z:site.z,radius:work.radius,view:frame.position(...work.view)};
       continue;
     }
-    for(const [cell,part] of data.cells){
+    // An installation may span two plinths but still has a single record and arrival.
+    const second=work.secondCenter?frame.position(...work.secondCenter):null;
+    // Some monuments are also mapped as one or more building outlines.
+    // Replace those shells only after their actual model has loaded.
+    let covers;
+    if(regional&&work.buildingFootprint){
+      const [width,depth,yaw]=work.buildingFootprint,c=Math.cos(yaw),s=Math.sin(yaw);
+      covers=(a,b)=>Math.abs((a-x)*c-(b-z)*s)<=width/2+.5&&
+        Math.abs((a-x)*s+(b-z)*c)<=depth/2+.5;
+      (data.artFootprints??=[]).push(covers);
+    }
+    // Keep a narrow gap for low inspection shots. Do not thin mapped
+    // trunks or remove a swath of forest for the long aerial views.
+    const [ex,ey,ez]=work.pose?.[0]||[0,0,0];
+    const distance=Math.hypot(ex,ez);
+    const corridor=regional&&ey<13&&distance>radius&&distance<36;
+    const bound=Math.max(radius+1,corridor?distance+3.5:0);
+    const parts=regional&&cellSize&&!second&&!covers&&bound<cellSize*2?
+      nearby(x,z,bound):data.cells;
+    for(const [cell,part] of parts){
+      if(covers&&part.houses.some(h=>covers(h.x,h.z))){
+        const keep=part.houses.filter(h=>h.authored||h.campusArt||h.model||h.residence||!covers(h.x,h.z));
+        if(keep.length!==part.houses.length){
+          part.houses=keep;
+          changed.add(cell);
+        }
+      }
       const before=part.trees.length;
-      part.trees=part.trees.filter(([a,b])=>work.model==='wall'?
-        wallDistance(a-x,b-z)>7:Math.max(Math.abs(a-x),Math.abs(b-z))>radius+1);
+      if(!before)continue;
+      part.trees=part.trees.filter(([a,b,kind])=>{
+        const dx=a-x,dz=b-z;
+        if(work.model==='wall')return wallDistance(dx,dz)>7;
+        if(Math.max(Math.abs(dx),Math.abs(dz))<=radius+1)return false;
+        if(second&&Math.max(Math.abs(a-second[0]),Math.abs(b-second[1]))<=radius+1)return false;
+        if(!corridor||kind==='mapped')return true;
+        const t=Math.max(0,Math.min(1,(dx*ex+dz*ez)/(distance*distance)));
+        return (dx-t*ex)**2+(dz-t*ez)**2>3.5**2;
+      });
       if(part.trees.length!==before)changed.add(cell);
     }
     data.cells.get(k).sites.push({kind:'monument',id,x,z,work,draw:models[work.model]||draw,
-      art:{id,x,z,radius,work,view:frame.position(...work.view),square:['wall','pyramid','obelisk'].includes(work.model),wall:work.model==='wall'}});
+      art:{id,x,z,radius,work,second,view:frame.position(...work.view),square:['wall','pyramid','obelisk'].includes(work.model),wall:work.model==='wall'}});
   }
   return changed;
 }
 
-function draw({id,x,z,work:w},ground,{box,quad,tri},store,offset){
+export function draw({id,x,z,work:w},ground,{box,quad,tri},store,offset){
   const base=ground(x,z);
   const p=(a,h,b)=>[x+a,base+h,z+b];
   const block=(a,h,b,width,height,depth,color,yaw=0)=>box(...p(a,h,b),width,height,depth,yaw,color);

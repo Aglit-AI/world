@@ -27,7 +27,7 @@ function pierpoint(data,frame,key){
     if(cell.trees.length)cell.trees=cell.trees.filter(([u,v,source])=>source==='mapped'||Math.hypot(u-x,v-z)>4.2);
   }
 }
-function orbital({x,z,ring},ground,{tri},store,offset){
+export function orbital({x,z,ring},ground,{tri},store,offset){
   const floor=ground(x,z);
   if(!Number.isFinite(floor))return;
   const steel=['#eaf4fc','#869eae','#cee1e6','#567787','#b2bfbe','#fbf5e5'];
@@ -89,7 +89,7 @@ function pierpointPaving(data,frame){
 }
 
 export function anthropicOffice(data,frame,missionBay=false,key){
-  if(missionBay){pierpoint(data,frame,key);gatehouse(data,frame);pierpointSpans(data,frame);terraceSteps(data,frame);pierpointTower(data,frame);hearstCanopies(data,frame,key)}
+  if(missionBay){pierpoint(data,frame,key);gatehouse(data,frame);pierpointSpans(data,frame);terraceSteps(data,frame);pierpointTower(data,frame);hearstExterior(data,frame);hearstCanopies(data,frame,key)}
   const [cx,cz]=missionBay?frame.position(37.7693366,-122.3888862):frame.position(37.78849,-122.39674);
   const [px,pz]=missionBay?frame.position(37.7697988,-122.3889828):frame.position(37.78857,-122.39625);
   let best=Infinity,house,edge,anchor,reverse;
@@ -673,6 +673,10 @@ function towerWalk({x,z,u,v},ground,kit,store,offset){
     for(const side of [-1,1])band(a+side*1.12,y+.17,.52,.24,.45,.56,'#968d7e');
     for(let j=0;j<6;j++)band(a,y+.42,.26+j*.104,3,.095,.086,j%2?'#bb8354':'#946141');
   }
+  ichiren(p,band,at,kit,store,offset);
+}
+
+export function ichiren(p,band,at,kit,store,offset){
   // Masako Miki, Ichiren-Bozu (2020), Henrik Kam's view from the plaza.
   // https://jessicasilvermangallery.com/wp-content/uploads/2024/07/2021-November_Miki_Art-Plugged.pdf#page=6
   // Stylized estimate. Keep the west door and the centre of the lane free.
@@ -736,4 +740,80 @@ function hearstCanopies(data,frame,key){
       break;
     }
   }
+}
+
+// 1560 Third. Hand-authored street elevation on the eight-corner mapped shell.
+// Keep the full private viewer's reviewed plan when its registry is available.
+// Bay spacing, back elevation, lower glazing and crown thickness are estimates.
+function hearstExterior(data,frame){
+  if(frame.original)return;
+  const [ox,oz]=frame.position(37.7690864,-122.38975525);
+  const scale=frame.span*16384/(40075016.686*Math.cos(37.7690864*Math.PI/180));
+  const corners=[[2.36,-43.43],[11.33,-44.37],[10.86,-47.21],[17.47,-47.68],
+    [21.24,3.30],[14.16,4.25],[14.16,-.47],[5.66,.47]];
+  if(!Number.isFinite(scale)||scale<=0)return;
+  for(const cell of data.cells.values())for(const h of cell.houses){
+    if(h.part||h.lift||h.model||h.authored||h.campusArt||h.rim.length!==1)continue;
+    const r=h.rim[0];
+    if(r.length!==8||!corners.every(([a,b])=>r.some(([x,z])=>
+      Math.hypot(x-ox-a*scale,z-oz-b*scale)<.85)))continue;
+    Object.assign(h,{levels:14,height:44.18,colour:'#adb7c4',tile:'#747e85',
+      shape:'flat',tiered:true,unknown:false,pitched:false,fittings:[],
+      campusArt:{wall:hearstWall,reverse:winding(r)<0}});
+    return;
+  }
+}
+
+function hearstWall(b,kit){
+  const {base,wall,l,quad}=kit;
+  if(kit.courtyard)return;
+  let {x,z,u,v}=kit;
+  if(b.campusArt.reverse){[x,u]=[u,x];[z,v]=[v,z]}
+  const dx=(u-x)/l,dz=(v-z)/l,{p,band}=surface(x,z,dx,dz,kit);
+  const east=dz>.95&&l>45,west=dz<-.95&&l>40;
+  const pale='#d3d4cf',metal='#adb7c4',dark='#364957';
+  const panel=(a,y,w,h,d,c)=>quad(p(a-w/2,y-h/2,d),p(a-w/2,y+h/2,d),
+    p(a+w/2,y+h/2,d),p(a+w/2,y-h/2,d),c);
+  const pane=(a,y,w,h)=>{
+    panel(a,y,w+.14,h+.14,.095,dark);
+    panel(a,y,w,h,.108,'#516376');
+    panel(a,y-h*.32,w,h*.05,.115,'#8394a0');
+  };
+  const H=wall-base;
+  panel(l/2,base+H/2,l,H,.025,east||west?metal:pale);
+  band(l/2,wall-.15,.09,l,.30,.18,pale);
+  if(!east&&!west){
+    if(l>8)for(let j=0;j<5;j++)pane(l*.5,base+9+j*6.1,1.25,1.56);
+    return;
+  }
+  const step=(H-7.56)/12;
+  if(west){
+    for(let j=0;j<12;j++)for(let k=0;k<9;k++)
+      pane((k+.5)*l/9,base+7.4+j*step,1.65,1.55);
+    return;
+  }
+  // Along Third the facade runs from north to south. Station distances
+  // on the artist elevation were taken from the southern end.
+  const at=a=>l*(1-a/51.12);
+  panel(l/2,base+3.2,l,6.4,.052,'#5b6771');
+  for(let k=0;k<16;k++)pane(at(11+2*k),base+3.1,1.8,5.4);
+  for(let j=0;j<13;j++){
+    const y=base+8.66+j*step;
+    pane(at(4.2),y,2.7,1.3);
+    for(const center of [15.25,26.25,37.25])
+      for(const du of [-2.58,-.83,.83,2.58])pane(at(center+du),y,1.5,1.4);
+  }
+  for(const a of [1.15,7.16,44.78,47.52,50.26]){
+    const w=a<8?2.13:Math.min(2.74,(51.12-a)*2);
+    band(at(a),base+H/2,.13,w,H,.25,pale);
+  }
+  for(const a of [9.25,20.4,32.25,43.08])band(at(a),base+H/2,.087,.26,H,.17,'#687886');
+  band(l/2,base+6.38,.19,l,.24,.38,pale);
+  // Six open bays above the roof. Light passes through the frame.
+  for(const a of [9.82,15.37,20.84,26.22,31.81,37.33,42.75]){
+    for(const d of [-.81,-6.88])band(at(a),wall+1.41,d,.62,2.84,.70,pale);
+    band(at(a),wall+3.13,-3.845,.66,.62,6.1,pale);
+  }
+  for(const d of [-.81,-6.88])band(at(25.2),wall+3.13,d,l*.968,.62,.76,pale);
+  for(const a of [4.97,46.55])band(at(a),wall+1.41,-3.78,a<10?9.05:6.9,2.84,6.55,pale);
 }

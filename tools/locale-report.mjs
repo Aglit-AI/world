@@ -1,6 +1,7 @@
 // Translator inventory. Reads the same data and published index as World,
 // without rendering, mutating source data or contacting a translation service.
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
+import { CHOICES, PRESETS } from '../src/pet/look.js';
 import { artworks } from '../src/berkeley/publicArt.js';
 import { FISH, WATERS } from '../src/fishing/fish.js';
 import { QUESTS, COMMISSIONS } from '../src/data.js';
@@ -16,6 +17,38 @@ function field(group, key, source, translated = messages[key]) {
   if (typeof translated === 'string' && translated.trim()) count.translated++;
   else missing.push({group, key, source});
 }
+// Inventory directly quoted UI messages. Computed keys and content records
+// need their own enumerators below. Never import browser-only game modules.
+const seen = new Set();
+async function collectUI(dir) {
+  for (const file of await readdir(dir, {withFileTypes:true})) {
+    if (file.isDirectory()) {
+      if (!['locales','tools'].includes(file.name)) await collectUI(new URL(file.name + '/', dir));
+      continue;
+    }
+    if (!file.isFile() || !file.name.endsWith('.js')) continue;
+    const source = await readFile(new URL(file.name, dir), 'utf8');
+    const bindings = source.match(/import\s*\{([^{}]+)\}\s*from\s*['"][^'"]*\/i18n\.js['"]/);
+    if (!bindings) continue;
+    const names = new Set();
+    for (const binding of bindings[1].split(',')) {
+      const [name, alias] = binding.trim().split(/\s+as\s+/);
+      if (name === 't' || name === 'htmlText') names.add(alias || name);
+    }
+    const calls = /\b(\w+)\(\s*(['"])([\w.-]+)\2\s*,\s*(?:'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)")\s*[,)]/g;
+    for (const [,fn,,key,single,double] of source.matchAll(calls)) {
+      if (!names.has(fn) || seen.has(key)) continue;
+      seen.add(key);
+      const entry = messages[key];
+      field('interface', key, single ?? double, typeof entry === 'object' ? entry?.other ?? null : entry);
+    }
+  }
+}
+await collectUI(new URL('../src/', import.meta.url));
+for (const [group, options] of Object.entries(CHOICES)) {
+  for (const {id, name} of options) field('slime', 'slime.' + group + '.' + id, name);
+}
+for (const [color,, name] of PRESETS) field('slime', 'slime.paint.' + color.slice(1), name);
 for (const fish of FISH) {
   for (const key of ['name','note']) field('fish', 'fish.' + fish.id + '.' + key, fish[key]);
 }

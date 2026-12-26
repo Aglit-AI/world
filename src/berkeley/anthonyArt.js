@@ -20,6 +20,13 @@ export function anthonyStyle(b,s){
      Math.hypot(b.x+33.7,b.z-151.6)>.45)return s;
   return {...s,anthony:true,type:'timber',mode:'scan',coat:'#ba6547',tile:'#a95133',frame:'#51332b'};
 }
+export function pelican(bar,a,hi){
+  const cast=0xd6c9ab;
+  bar(a,hi-.16,.235,.32,.27,.14,cast);
+  bar(a+.08,hi-.06,.32,.13,.17,.12,cast);
+  bar(a-.035,hi-.085,.383,.24,.06,.06,0xb6a587);
+}
+
 export function anthonyArt(b,{i,ring,sign,ground,box,quad,signs,parent,registerCampusArt,store,offset}){
   if(ring!==b.rim[0])return false;
   const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length],L=Math.hypot(u-x,v-z);
@@ -28,7 +35,7 @@ export function anthonyArt(b,{i,ring,sign,ground,box,quad,signs,parent,registerC
   const pt=(a,y,d)=>[(x+u)/2+a*nz+d*nx,y,(z+v)/2-a*nx+d*nz];
   const base=(a,d)=>{const [px,,pz]=pt(a,0,d);return ground(px,pz)};
   const roof=surveyRoof(b).edge(0,i),bottom=base(0,.24),eave=Math.min(roof-.14,bottom+4.05);
-  const cedar=0x573327,ink=0x332c29,blue=0x396277,cast=0xd6c9ab;
+  const cedar=0x573327,ink=0x332c29,blue=0x396277;
   function bar(a,y,d,w,h,t,col,contact=false){
     if(h<=.01||w<=.01)return;
     const [X,,Z]=pt(a,y,d);box(X,y,Z,w,h,t,yaw,col);
@@ -48,9 +55,7 @@ export function anthonyArt(b,{i,ring,sign,ground,box,quad,signs,parent,registerC
     bar(a,eave-.12,.803,.18,.2,.025,blue);
     // Rounded breast, raised neck and long bill in low relief.
     if(door||i===0||i===4){
-      bar(a,hi-.16,.235,.32,.27,.14,cast);
-      bar(a+.08,hi-.06,.32,.13,.17,.12,cast);
-      bar(a-.035,hi-.085,.383,.24,.06,.06,0xb6a587);
+      pelican(bar,a,hi);
     }
     if(j===bays)continue;
     const c=a+span/2,g=base(c,.14),w=span-.36;

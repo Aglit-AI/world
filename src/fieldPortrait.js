@@ -37,8 +37,8 @@ export function portrait(entry) {
   const look = currentLook(id);
   const key = id + ':' + JSON.stringify(look);
   if (cache.has(key)) { show(box, cache.get(key)); return box; }
-  box.innerHTML = fieldSketch(entry);
-  if (kind === 'plant' || kind === 'art') return box;
+  if (kind !== 'pet') box.innerHTML = fieldSketch(entry);
+  if (kind === 'art') return box;
   requests.set(box, { id, kind, key, look });
   observe(box);
   return box;
@@ -61,6 +61,7 @@ async function next() {
       }
       if (cache.has(key)) show(box, cache.get(key));
     } catch (error) { console.warn('Unable to preview', request.id, error); }
+    if (!cache.has(key) && !box.firstChild) box.innerHTML = fieldSketch(request);
     break;
   }
   if (pending.length) requestAnimationFrame(next);
@@ -70,7 +71,10 @@ async function next() {
 function currentLook(id) {
   return id === 'pet_slime' ? G.sys.pet?.getLook() : id === 'cat_horse' ? G.sys.mount?.getLook() : null;
 }
-export async function fieldFigure({ id, kind, look = currentLook(id) }) {
+export async function fieldFigure(entry) {
+  const { id, kind, look = currentLook(id) } = entry;
+  if (kind === 'plant') return (await import('./plantFigure.js')).plantFigure(entry);
+  if (kind === 'art') return (await import('./artFigure.js')).artFigure(entry);
   if (/^stray_[012]$/.test(id)) {
     const { makeFigure } = await import('./strays/figure.js');
     const model = makeFigure(Number(id.slice(-1)));

@@ -98,13 +98,13 @@ export function measuredShell(b,{coat,tile,frame,tri,box,quad,batches}){
       }
     }
   }
-  return projectedRoof(roofs,base+height);
+  return projectedRoof(roofs,base+height,b.model.originalShape ? 1e-11 : 1e-7);
 }
 
 // The map polygon only located this building. Its actual walkable outline
 // is the union of the surveyed roof triangles, including separate wings,
 // open courtyards and overlapping eaves at different heights.
-function projectedRoof(roofs,fallback){
+function projectedRoof(roofs,fallback,epsilon){
   if(!roofs.length)return {height:()=>fallback};
   let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
   for(const q of roofs){
@@ -132,7 +132,7 @@ function projectedRoof(roofs,fallback){
     const bin=bins[iz(z)*34+ix(x)];
     if(bin)for(const {a,c,d,ux,uz,vx,vz,det} of bin){
       const dx=x-a[0],dz=z-a[2],u=(dx*vz-dz*vx)/det,v=(dz*ux-dx*uz)/det;
-      if(u>=-1e-7&&v>=-1e-7&&u+v<=1.0000001)
+      if(u>=-epsilon&&v>=-epsilon&&u+v<=1+epsilon)
         lastY=Math.max(lastY,a[1]+u*(c[1]-a[1])+v*(d[1]-a[1]));
     }
     return lastY;

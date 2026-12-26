@@ -559,12 +559,27 @@ export function garden({id,x,z,work},ground,{parent},store,offset){
       for(let i=0;i<22;i++)for(let k=-1;k<=1;k++){
         const a=(i-10.5)*2.492,b=k*5.93;
         disk(a,b,.245,.087,.235,iron,.189,10);
-        for(let q=0;q<2;q++)hoop(a,.292,b,.483+q*.382,.031,q?'#abd5da':'#e1f2ea',PI/2,0,16);
+        // Two narrow bands at water level. The underside of a torus is
+        // submerged, so a single strip suffices for each ring.
+        for(let q=0;q<2;q++)grid(16,1,(u,v)=>{
+          const r=.452+q*.382+.062*v;
+          return [a+r*cos(u*tau),.292,b+r*sin(u*tau)];
+        },q?'#abd5da':'#e1f2ea');
         const start=vertices.length/3;
         const top=.296+(1-.345*Math.abs(k))*(6.12+8.88*sin(PI*i/21));
         beam([a,.296,b],[a,top,b],.13,'#cdebf0',.049,6);
-        oval(a,top-.211,b,.191,.447,.178,'#f2fcfe',0,0,8);
-        for(let j=0;j<6;j++)oval(a+.281*sin(j*3),top*(.63+.358*random()),b+.254*cos(j*3),.076,.197,.06,'#d8edf0',0,0,6);
+        // Vertical spray keeps the same phase, count and axis lengths.
+        // Use faceted drops instead of hundreds of tiny sphere geometries.
+        const spray=(x,y,z,rx,ry,rz,ink)=>{
+          const ring=[[x+rx,y,z],[x,y,z+rz],[x-rx,y,z],[x,y,z-rz]];
+          const apex=[x,y+ry,z],tip=[x,y-ry,z];
+          for(let n=0;n<4;n++){
+            const p=ring[n],q=ring[(n+1)%4];
+            face([apex,q,p],ink);face([tip,p,q],ink);
+          }
+        };
+        spray(a,top-.211,b,.191,.447,.178,'#f2fcfe');
+        for(let j=0;j<6;j++)spray(a+.281*sin(j*3),top*(.63+.358*random()),b+.254*cos(j*3),.076,.197,.06,'#d8edf0');
         water.push([start,vertices.length/3,i*.422+k*.956]);
       }
       contact(0,0,w+.603,d+.631,.632);break;

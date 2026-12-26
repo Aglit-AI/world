@@ -1,0 +1,700 @@
+import * as T from 'three';
+import {sculpture,reliefFinish} from './artGeometry.js';
+
+// Survey dimensions are in metres. Internal profiles, panel counts and colour
+// are artistic estimates. Local faces look along +Z before site rotation.
+export function adria({id,x,z,work},ground,{box,quad,tri,parent},store,offset){
+  const g=sculpture(x,z,ground,store,offset);
+  const {frame,grade,post,contact,grid,face,block,oval,beam,disk,tube,hoop,path}=g;
+  const {sin,cos,PI,abs,pow}=Math, tau=2*PI, both=[-1,1];
+  const chalk=0xe9dfcc,stone=0xbcb6ab,shade=0x88847f,white=0xf3f1e9,
+    steel=0xc1d3d9,glint=0xeef7fa,iron=0x485862,black=0x262a2c,
+    bronze=0x52635c,edge=0x85917b,rust=0x925138,gold=0xc09651;
+  // Ruled lofts. Each section is an ordered polygon in local coordinates.
+  function loft(rings,c=stone,rim=c){
+    face([...rings[0]].reverse(),rim);
+    for(let j=1;j<rings.length;j++){
+      const a=rings[j-1],b=rings[j];
+      a.forEach((p,i)=>{
+        const k=(i+1)%a.length;
+        face([p,a[k],b[k],b[i]],Array.isArray(c)?c[i%c.length]:c);
+      });
+    }
+    face(rings.at(-1),rim);
+  }
+  const rect=(a,y,b,w,d)=>[[-1,-1],[-1,1],[1,1],[1,-1]].map(([i,j])=>[a+i*w/2,y,b+j*d/2]);
+  const taper=(rows,c,rim)=>loft(rows.map(r=>rect(...r)),c,rim);
+  function slab(w,h,d,c=stone,y=0){
+    block(0,y+h/2,0,w,h,d,c);
+    contact(0,0,w,d,y+h);
+  }
+  switch(id){
+  case 'adria-moslavina':{
+    frame(0,0,3.02);
+    taper([[0,-.35,0,8,4],[0,.7,0,7,3.6],[0,3.6,0,4,3.4]],shade);
+    contact(0,0,7.6,4,3.6);
+    for(const s of both){
+      const n=s<0?2:3;
+      for(let i=0;i<n;i++){
+        const y=2.8+i*4.8/n,k=4.65/n;
+        loft([[1,y,2.9],[4,y+.2,4.2],[9.98-i*.65,y+2.55,2.7]].map(([a,b,d])=>
+          [[0,-1],[k,-1],[k,1],[0,1]].map(([v,t])=>[s*a,b+v,t*d/2])),[stone,chalk,stone,shade],chalk);
+      }
+      block(0,5.12,s*1.6,5.7,5.72,.68,shade);
+      for(let i=-12;i<=12;i++)block(i*.22,5.12,2*s,.14,5.57,.21,stone);
+      hoop(0,5.15,2.08*s,2.3,.19,iron);
+      for(let i=0;i<24;i++)for(let j=0;j<7;j++){
+        grid(2,2,(u,v)=>{
+          const t=tau*(i+.96*u)/24,p=1.57*(j+.95*v)/7;
+          return [2.23*cos(t)*cos(p),5.15+2.23*sin(t)*cos(p),s*(2.04+.58*sin(p))];
+        },[steel,glint,0x849aa6,0xb2b9b9][(i*3+j*j)%4]);
+      }
+    }
+    break;
+  }
+  case 'adria-stone-flower':{
+    for(let i=0;i<6;i++){
+      frame(0,0,i*PI/3+.14);
+      const petal=(u,v,s)=>{
+        const t=u*2-1,q=abs(t),r=2.1+15.2*v*v-.9*q*v;
+        return [t*(1+6.5*v*v),7.8+16.2*v-4.2*q*q*v+s*.42,r-.58*s];
+      };
+      for(const s of [0,1]){
+        grid(14,14,(u,v)=>petal(u,v,s),s?shade:chalk);
+        grid(14,1,(v,t)=>petal(s,v,t),stone);
+      }
+      grid(14,1,(u,t)=>petal(u,1,t),chalk);
+      taper([[0,-.55,6.8,1,10],[0,2.2,5,1.2,7],[0,5,2.9,1.7,3.8],[0,8.4,1.8,2.2,1.6]],stone);
+      contact(0,6.7,1.15,10,2.3);
+      contact(0,2.7,1.9,3.8,7);
+    }
+    break;
+  }
+  case 'adria-gull':{
+    frame(0,0,.68);
+    slab(10,.42,9,chalk);
+    for(const s of both){
+      const rows=s<0?[[0,.4,3,4],[1,7,2.7,5],[2.7,16,2,6],[3.8,26,1.1,4.6],[4.3,32,.13,2]]:
+        [[0,.4,3,4],[1.6,8,2.4,5],[4,13,2,5.7],[7,15,1.5,5.3],[14,16,.25,2.5]];
+      loft(rows.map(([a,y,w,d])=>[[s*a-w/2,y,-d/2],[s*a-w*.7,y,0],[s*a-w/2,y,d/2],[s*a+w/2,y,d/2],[s*a+w*.7,y,0],[s*a+w/2,y,-d/2]]),[white,chalk,stone,chalk,white,stone],white);
+      for(const t of both)tube(rows.map(([a,y,w,d])=>[s*a,y,t*d*.5]),.09,white);
+    }
+    contact(0,0,3.8,4.5,6);
+    break;
+  }
+  case 'adria-dotrscina':{
+    frame(0,0,-1.1);
+    slab(1.12,.21,.83,shade);
+    for(const s of both){
+      const a=[-.14,.16,0],b=[2*s,1.04+s*.18,.17],c=[1.18*s,1.78+s*.22,-.32],d=[.08,1.24,-.77],e=[.45*s,1.12,.74];
+      [[a,b,e],[e,b,c],[c,d,e],[e,d,a],[a,d,b],[b,d,c]].forEach((p,i)=>face(p,[iron,glint,steel,0x83a09b,shade,white][i]));
+    }
+    contact(0,0,3.75,1.42,1.7);
+    break;
+  }
+  case 'adria-podhum':{
+    disk(0,0,-.4,21.95,2.15,shade,1.62,13);
+    post(0,0,3.1,22);
+    for(let i=0;i<13;i++)for(let j=0;j<7;j++){
+      const a=j*tau/7+.21*i,r=2.05-i*.036;
+      frame(sin(a)*r,cos(a)*r,a);
+      const y=1+i*1.65+.15*sin(j*2);
+      oval(0,y,0,.88,1.04,.88+.27*sin(i+j),i%3?stone:chalk,0,.21,7);
+    }
+    break;
+  }
+  case 'adria-vodice':{
+    disk(0,0,-.16,.44,5,stone,4.86);
+    post(0,0,4.95,.28);
+    disk(0,0,.28,5,.97,chalk,.55);
+    post(0,0,1.2,5);
+    for(let i=0;i<8;i++){
+      frame(0,0,i*PI/4);
+      taper([[0,.28,.94,.5,.42],[0,4.6,.57,.44,.38],[0,7,1.15,.88,.7],[0,9,2.22,1.6,.46],[0,10,2.39,.1,.09]],[white,chalk,white,stone],white);
+    }
+    break;
+  }
+  case 'adria-zaostrog':{
+    frame(0,0,-2.25);slab(4,.24,3,stone);slab(2.5,.53,2,chalk,.24);
+    taper([[0,.77,0,1.6,1.4],[0,7,0,.93,.87],[0,9.6,0,.58,.52]],chalk);
+    contact(0,0,1.6,1.4,9);
+    block(0,1.96,.66,.95,1.48,.12,iron,0,0,-.06);
+    for(let i=0;i<11;i++)block(0,2.5-i*.11,.76,.68-i%3*.08,.021,.025,steel);
+    for(let i=0;i<6;i++){
+      frame(0,0,i*PI/3);
+      taper([[0,5.65,.4,.42,.14],[0,8,.76,.78,.57],[0,9.6+i%2*.4,1.66,1.42,.18]],[stone,white,chalk,white],white);
+    }
+    break;
+  }
+  case 'adria-sinj':{
+    disk(0,0,4.55,.45,1.51,chalk,1.51,3);
+    for(let i=0;i<3;i++){
+      frame(0,0,PI+i*tau/3);
+      const y=grade(0,4);
+      taper([[0,y-.3,4,.65,.82],[0,y+.16,4,.74,.88],[0,4.62,.71,2.55,.63]],[shade,stone,chalk,stone],chalk);
+      beam([0,y,4.42],[0,4.64,1.05],.07,chalk);
+      contact(0,3,1.29,3,3.1);
+    }
+    break;
+  }
+  case 'adria-december':{
+    frame(0,0,-.27);
+    slab(8.2,.24,1.9,shade);
+    for(let i=-3;i<=3;i++){
+      const a=i*1.09,b=.35*sin(i),h=4.48+.32*cos(i*2);
+      for(let j=0;j<2;j++){
+        const y=.36+j*(h/2),r=h/2;
+        const pts=[[0,0],[.59,.16],[.51,.79],[.12,1],[-.56,.84],[-.51,.19]].map(([u,v])=>[a+u,y+r*v,b+.17*u]);
+        for(let k=0;k<6;k++)beam(pts[k],pts[(k+1)%6],.17,k%2?stone:shade,.215,5);
+        beam([a,y,b],[a+.12,y+r,b],.019,black);
+      }
+    }
+    contact(0,0,7.9,1.3,4.8);
+    break;
+  }
+  case 'adria-pleso':{
+    for(const s of both){
+      const rings=path(33,t=>{
+        const a=.055+t*PI*1.013,b=sin(a),c=cos(a),r=5.5/Math.max(b,abs(c)),z=s*.8*(1+c)/2;
+        return [[2,-1],[2,1],[r,1],[r,-1]].map(([d,j])=>[s*b*d,5.5+c*d,z+j*(1.1-.38*c)]);
+      });
+      loft(rings,[shade,chalk,stone,chalk],stone);
+    }
+    contact(0,0,10.9,3.1,3.5);
+    break;
+  }
+  case 'adria-elm':{
+    disk(0,0,-.5,14,1.9,stone,1.39,15);
+    post(0,0,2.3,14);
+    for(let i=0;i<19;i++){
+      const a=i*tau/19,r=4.9+cos(3*a),y=grade(r*sin(a),r*cos(a));
+      frame(0,0,a);
+      taper([[0,y-.34,r/2,.56,r],[0,1.65,1.86,.52,3.7],[0,8,1.36,.39,2.7],[0,13+sin(a*4),1.73,.32,3.4]],[stone,white,chalk,shade],white);
+      contact(0,r*.6,.54,r*.78,1.6);
+    }
+    break;
+  }
+  case 'adria-istria':{
+    disk(0,0,-.24,.49,3.9,stone);
+    post(0,0,3.9,.25);
+    for(let i=0;i<3;i++){
+      frame(0,0,i*tau/3);
+      taper([[0,.24,1,3.2,.51],[0,8,1,2.65,.48],[.75,12,1,1.1,.48]],chalk);
+      contact(0,1,3.2,.6,8);
+      block(0,6,1.26,2.5,3.18,.08,iron);
+      for(let j=-6;j<=6;j++)for(let k=0;k<24;k+=2){
+        const u=j+2*sin(i+k*.17),d=abs(u),fig=u*u+(k-19)**2<6||d<2&&k>7&&k<17||abs(d-(16-k)*1.6)<1.5&&k>10&&k<17||k<10&&abs(d-5+k*.43)<1.4;
+        block(j*.18,4.55+k*.127,1.31,.167,.24,.04,fig?[gold,chalk,rust][i]:[0x405c69,0x63848c,iron][abs(j+k)%3]);
+      }
+    }
+    break;
+  }
+  case 'adria-dudik':{
+    for(let i=0;i<5;i++){
+      const a=i*tau/5,r=7.4+.64*sin(a*2),u=r*sin(a),v=r*cos(a),y=grade(u,v);
+      frame(u,v,a);
+      for(let j=0;j<12;j++){
+        const w=3.35-j*.137;
+        disk(0,0,y+j*.75,.74,w,[shade,stone,0xa39a90][j%3],w-.13,15);
+      }
+      disk(0,0,y+8.98,9.02,1.74,0x54867c,.04,16);
+      for(let k=0;k<16;k++)beam([1.74*sin(k*PI/8),y+9,1.74*cos(k*PI/8)],[0,y+18,0],.038,bronze,.02,5);
+      post(0,0,3.35,y+18);
+    }
+    for(let i=0;i<8;i++){frame(0,0,i*PI/4);oval(0,.16,.68,.47,.16,.81,chalk,0,0,8)}
+    post(0,0,1.44,.31);
+    break;
+  }
+  case 'adria-iron-lace':{
+    for(const [x,y,z,w] of [[-2.6,0,0,3],[0,1.33,-.6,3.65],[2.46,0,.6,2.86]]){
+      const p=(i,j,k)=>[x+w*(i-.5),y+w*j,z+w*(k-.5)];
+      for(const f of [0,1])for(let axis=0;axis<3;axis++){
+        const q=(u,v)=>axis===0?p(f,u,v):axis===1?p(v,f,u):p(u,v,f);
+        for(let j=0;j<=4;j++){
+          beam(q(0,j/4),q(1,j/4),.034,iron,.034,5);
+          for(let i=0;i<4&&j<4;i++)for(const t of [0,1])beam(q(i/4,j/4),q((i+t)/4,(j+1)/4),.022,steel,.022,4);
+        }
+      }
+      if(!y)contact(x,z,w,w,w);
+      else contact(x,z,w,w,w+y,0,y);
+    }
+    break;
+  }
+  case 'adria-ciglenica':{
+    slab(2.5,.32,1.78,shade);
+    for(let i=0;i<8;i++){
+      const y=.32+i*.96;
+      block(0,y+.47,0,1.72,.94,.56,bronze);
+      for(const s of both)cameo(s*.37,y+.07,.3,.81,.14*sin(i+s),cos(i+s),i%2?edge:0x9a8a64);
+      block(0,y,.33,1.79,.045,.11,black);
+    }
+    contact(0,0,1.8,.78,8);
+    break;
+  }
+  case 'adria-brigade':{
+    frame(0,0,-.57);slab(5.1,.22,2.5,stone);
+    block(0,1.7,-.68,4.9,3.4,.42,chalk);contact(0,-.68,4.9,.42,3.4);
+    for(const s of both){
+      block(s*1.07,2,-.44,2,2.19,.1,bronze);
+      for(let j=0;j<17;j++)block(s*1.07,2.86-j*.106,-.38,1.4+.18*cos(j),.019,.025,edge);
+    }
+    for(let i=-1;i<=1;i++){
+      let h=1.57-.21*abs(i);
+      taper([[i*.79,.22,.47,.73,.72],[i*.75,h,.52,.53,.42],[i*.72,h+.17,.74,.43,.35]],shade);
+      block(i*.72,h+.13,1,.37,.45,.36,stone,0,i*.16,.63);
+    }
+    contact(0,.65,2.35,1.28,1.84);
+    break;
+  }
+  case 'adria-liberation':{
+    frame(0,0,-.61);slab(3.7,.54,2.3,shade);
+    for(const s of both){
+      for(let j=-3;j<=3;j++)block(j*.47,1.44,s*.81,.22,2.16+.2*cos(j),.31,steel,0,.07*j);
+      block(s*1.56,1.4,0,.29,2.21,1.55,iron);
+    }
+    for(let i=0;i<9;i++){
+      const x=(i%3-1)*.96,y=1.1+Math.floor(i/3)*.81;
+      for(const s of both)beam([x,y,1],[x+s*.45,y+.29+.16*sin(i+s),1.2],.13,glint,.026,5);
+      oval(x,y,1.08,.13,.18,.27,steel,0,-.48,7);
+    }
+    contact(0,0,3.65,2.58,2.8);
+    break;
+  }
+  case 'adria-frieze':{
+    for(let i=-4;i<=4;i++){
+      const a=i/8,t=.59-a;
+      frame(8*(sin(.59)-sin(t)),8*(cos(.59)-cos(t)),t);
+      for(let j=0;j<6;j++)block(0,.217+j*.432,0,1,.427,.63,j%2?stone:chalk);
+      block(0,1.56,.36,.985,1.66,.14,i===3?iron:bronze);
+      cameo(-.22,.79,.46,1.13,.19*sin(i),sin(i),edge);
+      cameo(.15,1.17,.49,1.07,.18*cos(i),-cos(i),0x93846a);
+      contact(0,.08,1,.87,2.6);
+    }
+    break;
+  }
+  case 'adria-slabinja':{
+    frame(0,0,-1.42);
+    for(let i=0;i<15;i++){
+      const r=1.08-i*.065;
+      disk(0,0,i,.994,r,i%2?steel:glint,r-.063,5);
+    }
+    post(0,0,1.17,15);
+    loft(both.map(s=>[[-3.9,.05,.24*s],[-1.38,.05,.24*s],[4.43,11.65,.24*s]]),0x912c24,0xcb3829);
+    contact(-2.13,0,3.6,.51,2.7);
+    break;
+  }
+  case 'adria-lepoglava':{
+    disk(0,0,-.16,.45,2,shade,1.74,8);
+    for(let i=0;i<7;i++){
+      const a=i*tau/7,h=i===0?5:3.35+sin(a*3);
+      frame(0,0,a);
+      loft([[[0,.24,0],[.48,.24,.9],[-.48,.24,.9]],[[0,2,.14],[.84,2.5,1.77],[-.78,1.8,2.42]],[[.32,h,1.26],[.38,h-.05,1.29],[.26,h-.05,1.37]]],[iron,steel,glint],white);
+    }
+    post(0,0,2.46,4.2);
+    break;
+  }
+  case 'adria-danica':{
+    frame(0,0,1.35);
+    for(const s of both)for(const t of both){
+      const x=s*2.54,z=t*2.46,y=grade(x,z);
+      block(x,(6.2+y)/2,z,.87,6.6-y,.87,rust);
+      contact(x,z,.9,.9,6.3);
+      beam([x,3.2,z],[s*1.05,6.5,t*1.05],.42,rust,.42,4);
+      block(x,6.8,0,1.38,1.28,7.97,0xac6148);
+      block(0,7.48,z,7.96,1.04,.98,rust);
+    }
+    hoop(0,6.17,0,1.63,.42,0xb76854,PI/2);
+    break;
+  }
+  case 'adria-freedom':{
+    for(const s of both){
+      frame(0,0,PI-s*.21);
+      taper([[s*.26,-.14,0,.54,.98],[s*1.83,5,0,3.68,.55]],chalk);
+      block(s*1.31,3.72,.36,2.26,1.78,.19,bronze);
+      for(let i=-1;i<=1;i++)cameo(s*1.31+i*.61,2.97,.49,1.39,.16*i,s>0?.95:-.38);
+      if(s<0)beam([-2,3.53,.58],[-.61,3.66,.57],.154,bronze,.09);
+      contact(s*.96,0,1.92,1,2.74);
+    }
+    break;
+  }
+  case 'adria-pomorac':{
+    slab(3,.85,5.1,stone);
+    for(const s of both){
+      for(let j=0;j<37;j++)block(0,j+.5,2.22*s,3,.99,.56,chalk);
+      block(1.33*s,18.75,0,.23,36.3,3.91,0x497068);
+      for(let i=-3;i<=3;i++)for(let j=0;j<67;j++){
+        const y=1.26+j*.533;
+        face(path(8,t=>[1.46*s,y+.191*cos(t*tau),i*.53+.191*sin(t*tau)]),j%4?steel:glint);
+      }
+    }
+    block(0,37.5,0,3,1,5,white);contact(0,0,3,5,38);
+    break;
+  }
+  case 'adria-internees':{
+    slab(3.84,.63,1.63,shade);
+    block(0,1.45,0,.59,2,.5,bronze);
+    oval(0,2.16,0,.92,.83,.4,bronze);
+    for(let i=0;i<43;i++){
+      const t=i*tau/43,r=1.36+.38*cos(t*7);
+      beam([.51*sin(t),2.16+.51*cos(t),.14],[r*sin(t),2.16+r*cos(t),.36*sin(3*t)],.133,i%3?bronze:edge,.035,5);
+    }
+    contact(0,0,3.22,.83,3.41);
+    break;
+  }
+  case 'adria-sea-organ':{
+    frame(0,0,-.985);
+    for(let j=0;j<7;j++){
+      const a=j*10-30;
+      for(let i=0;i<8;i++){
+        const z=3.5-i,h=.045-i*.196;
+        for(let k=-2;k<=2;k++)block(a+2*k,h-.19,z,1.987,.38,1,k%2?chalk:white);
+      }
+      for(let i=-2;i<=2;i++){
+        const u=a+i*1.81;
+        disk(u,3.16,.046,.012,.139,black,.139,12);
+        hoop(u,.06,3.16,.146,.019,shade,PI/2,0,12);
+        block(u,-1.46,-4.012,.34,.15,.05,iron);
+      }
+    }
+    break;
+  }
+  case 'adria-salutation':{
+    disk(0,0,-.07,.105,11,iron,11,80);
+    for(let i=0;i<300;i++){
+      const j=Math.floor(i/30),k=i%30;
+      grid(3,1,(u,v)=>{
+        const a=(k+u*.976)*tau/30,r=.04+1.078*(j+v*.965);
+        return [r*sin(a),.055,r*cos(a)];
+      },[0x123267,0x235eb0,0x22b9d6,0x7fe1e0,0x6853ba,0xce6996][Math.floor(2.98+2.95*sin(k*.42+j*.66))]);
+    }
+    for(let i=0;i<120;i++){
+      const a=i*tau/120;
+      block(10.87*sin(a),.049,10.87*cos(a),.042,.018,i%5?.11:.23,steel,a);
+    }
+    break;
+  }
+  case 'adria-grounded':{
+    oval(0,.99,0,1,1,1,0xbf8b39,0,0,42);
+    disk(0,0,-.08,.108,.27,0x714e2c,.23);
+    for(let i=0;i<32;i++){
+      const t=i*2.4;
+      grid(4,2,(u,v)=>{
+        const a=t+u*.16,b=-.68+.61*sin(i)+.018*v+.026*sin(u*4);
+        return [1.002*cos(b)*sin(a),.99+1.002*sin(b),1.002*cos(b)*cos(a)];
+      },i%2?0x926729:0xd8ad5b);
+    }
+    post(0,0,1,1.99);
+    break;
+  }
+  case 'adria-onofrio':{
+    disk(0,0,-.3,.68,4.45,stone,4.45,16);
+    disk(0,0,.38,.36,4.28,chalk,4.36,16);
+    disk(0,0,.74,.015,4.03,0x638881,4.03,16);
+    disk(0,0,.75,3.47,3.41,stone,3.41,16);
+    for(let i=0;i<16;i++){
+      const t=(i+.5)*PI/8;
+      frame(0,0,t);
+      block(0,2.5,3.37,1.18,2.92,.13,chalk);
+      disk(.654,3.36,.8,3.32,.094,white,.103,8);
+      oval(0,1.88,3.52,.37,.44,.24,stone,0,0,8);
+      for(const s of both){
+        oval(s*.137,1.98,3.72,.074,.046,.027,shade,0,0,6);
+        beam([s*.04,2.04,3.75],[s*.24,2.08,3.65],.055,chalk,.035,6);
+      }
+      beam([0,2.03,3.75],[0,1.83,3.85],.04,chalk,.094,6);
+      beam([0,1.69,3.67],[0,1.69,3.92],.068,iron,.06,7);
+    }
+    disk(0,0,4.1,.33,3.6,chalk,3.84,16);
+    for(let j=0;j<13;j++){
+      const r=i=>3.46*Math.sqrt(1-(i/13)**2);
+      disk(0,0,4.43+j*.197,.197,r(j),j%2?0xa07960:0xb28a70,r(j+1),24);
+    }
+    post(0,0,4.4,7);
+    break;
+  }
+  case 'adria-little-onofrio':{
+    for(const [y,h,r,t] of [[-.12,.32,1.2,1.16],[.2,.49,1,1.17],[.69,.16,1.19,1.21],[.85,.91,.36,.29],[1.76,.29,.29,.82],[2.05,.13,.83,.79],[2.18,.41,.27,.17],[2.59,.25,.19,.41],[2.84,.41,.41,.02]])disk(0,0,y,h,r,chalk,t,10);
+    disk(0,0,.85,.02,1.06,0x739c96);
+    for(let i=0;i<10;i++){
+      frame(0,0,i*PI/5);
+      block(0,.475,1.034,.49,.33,.12,stone,0,0,.3);
+      oval(0,1.84,.46,.15,.18,.145,stone,0,0,8);
+      beam([0,1.79,.5],[0,1.73,.74],.047,iron);
+      for(const s of both)tube([[0,2.13,.73],[s*.12,2.26,.6],[0,2.46,.28]],.042,white);
+    }
+    post(0,0,1.19,2.2);
+    break;
+  }
+  case 'adria-makarska':{
+    for(let j=0;j<11;j++){
+      const x=9-j*1.86,z=j<7?-.7+.63*cos(j):1-(j-7)*1.4,h=10-abs(j-6)*7/6,y=grade(x,z);
+      frame(x,z,.43+j*.092);
+      taper([[0,y-.32,0,.77,2.23],[0,y+h-.48,0,.48,2],[.03,y+h,-.57,.48,.86]],[chalk,white,stone,white],white);
+      contact(0,0,.79,2.23,y+h);
+    }
+    break;
+  }
+  case 'adria-ski':{
+    slab(3.5,.36,1.43,shade);
+    for(let i=0;i<3;i++){
+      const h=.43+i*.57,x=i*.28-3;
+      const ski=(a,b,u,v,w)=>loft([[a,u,.18],[b,v,w]].map(([q,y,d])=>rect(q,y,0,.08,.84).map(([m,n,z])=>[q,n+(m-q)*d*12,z])),[bronze,edge,bronze,iron],edge);
+      ski(x,i===2?.42:2.81,h,h+(i===2?.68:1.09),.09);
+      if(i===2)ski(.68,3.17,2.09,2.74,.044);
+      beam([-.8,.25,0],[-.17,h+.46,0],.22,bronze,.14,6);
+    }
+    contact(0,0,6,.94,2.7);
+    break;
+  }
+  case 'adria-poet':{
+    frame(0,0,-.46);
+    slab(2.23,.23,1.66,shade);
+    loft([[.2,-.3,.46,.5],[.69,.14,.91,.79],[1.36,0,1.16,.91],[2.01,-.12,.96,.73],[2.35,-.28,.48,.32]].map(([y,x,w,d])=>path(7,t=>[x+w*sin(t*tau),y,d*cos(t*tau)])),[stone,chalk,stone,shade,chalk,white,stone],chalk);
+    face([[-.33,1.72,.89],[.1,1.83,.87],[.29,1.1,1.16]],chalk);
+    face([[.1,1.83,.87],[.29,1.1,1.16],[.47,1.16,.76]],shade);
+    for(const s of both)beam([s*.15,1.59,.87],[s*.64,1.71,.64],.065,shade,.022,5);
+    beam([-.19,.9,.82],[.52,.89,.79],.034,shade);
+    contact(0,0,2.2,1.96,2.32);
+    break;
+  }
+  case 'adria-milkmaid':{
+    frame(0,0,2.02);
+    const {arm,head,leg}=carving(.94);
+    for(const s of both){
+      leg([s*.109,.83,-.05],[s*.121,.47,.12+s*.18],[s*.14,.092,s*.24]);
+      tube([[s*.18,1,-.38],[s*.21,1.48,.14],[s*.15,1.21,.29],[s*.21,.94,-.1]],.032,edge);
+    }
+    disk(0,-.04,.22,.64,.36,bronze,.23,14);
+    beam([0,.77,-.1],[0,1.34,.19],.21,bronze,.237);
+    oval(0,1.19,-.242,.31,.43,.245,bronze,0,.32);
+    for(let i=0;i<8;i++)hoop(0,.943+i*.071,-.32+i*.022,.231,.017,edge,1.89,0,15);
+    head([0,1.52,.31],-.13);
+    oval(0,1.6,.24,.143,.15,.151,bronze);
+    arm([-.19,1.36,.19],[-.31,1.06,.34],[-.17,1.22,.39],-1);
+    arm([.19,1.36,.19],[.34,1.07,.24],[.42,.82,.43],1);
+    hoop(.44,.68,.5,.103,.014,edge);
+    disk(.44,.5,.37,.23,.083,0x927445,.082,8);
+    for(const y of [.36,.58])disk(.44,.5,y,.04,.103,black,.09,8);
+    post(0,0,.5,1.75);
+    break;
+  }
+  case 'adria-barica':{
+    frame(0,0,.82);
+    const {head,arm}=carving(.9);
+    for(const s of both)oval(.127*s,.08,.14*s,.101,.077,.173,bronze);
+    disk(0,0,.155,.84,.385,bronze,.19,19);
+    for(let i=0;i<17;i++){
+      const a=i*tau/17;
+      beam([.376*sin(a),.165,.376*cos(a)],[.186*sin(a),.96,.186*cos(a)],.028,edge,.014,6);
+    }
+    oval(0,1.15,0,.252,.354,.198,bronze);
+    head([0,1.53,.069],.08);
+    oval(0,1.58,-.022,.146,.137,.155,bronze);
+    tube([[-.16,1.41,0],[.025,1.31,.205],[.17,1.41,0]],.047,edge);
+    arm([-.18,1.32,0],[-.37,1.56,.055],[-.28,1.79,.18],-1);
+    arm([.18,1.32,0],[.32,1.04,.04],[.32,.75,.12],1);
+    disk(0,0,1.685,.29,.245,bronze,.426,22);
+    for(let j=0;j<6;j++)hoop(0,1.713+.05*j,0,.268+.032*j,.013,edge,PI/2,0,24);
+    for(let j=0;j<11;j++)oval(.27*sin(j*2.4),1.963,.27*cos(j*2.4),.082,.074,.08,edge,0,0,7);
+    post(0,0,.433,2);
+    break;
+  }
+  case 'adria-maiden':{
+    frame(0,0,1.21);
+    const {head,arm,leg}=carving(1.08,0x455953,edge);
+    disk(0,0,-.24,.39,.5,iron,.34,8);
+    leg([-.08,1.08,0],[-.12,.69,.08],[-.14,.247,.13],.082);
+    leg([.09,1.08,0],[.165,.67,-.03],[.19,.247,-.12],.087);
+    oval(0,1.11,0,.196,.213,.149,bronze);
+    loft([[1.05,0,.181],[1.31,-.04,.146],[1.59,.025,.214],[1.72,.049,.174]].map(([y,x,r])=>path(12,t=>[x+r*cos(t*tau),y,.136*sin(t*tau)])),bronze,bronze);
+    head([.056,1.86,.04],-.16);
+    for(let i=-3;i<=3;i++)tube([[.05+i*.028,1.94,-.03],[-.036+i*.027,1.79,-.14],[-.36+i*.034,1.54,-.28],[-.6+i*.041,1.43,-.26]],.036,bronze);
+    arm([-.151,1.64,0],[-.303,1.37,-.074],[-.36,1.11,-.14],-1,.061);
+    arm([.211,1.64,.012],[.49,1.54,.158],[.74,1.619,.32],1,.063);
+    oval(.826,1.775,.35,.185,.089,.087,edge,.12);
+    oval(.689,1.88,.35,.074,.069,.061,bronze);
+    beam([.65,1.882,.35],[.515,1.872,.35],.032,gold,.003);
+    for(const s of both){
+      beam([.81+s*.043,1.74,.35],[.819+s*.035,1.65,.35],.012,edge);
+      face([[.68,1.78,.35],[.863,2.12,.35+s*.31],[1.18,1.98,.35+s*.49],[.93,1.78,.35]],bronze);
+    }
+    post(0,0,.48,2);
+    break;
+  }
+  case 'adria-orlando':{
+    frame(0,0,2.84);
+    slab(1.94,.27,1.66,stone);slab(1.56,.33,1.24,chalk,.27);
+    block(0,2.71,-.18,1.16,4.29,.82,chalk);
+    contact(0,0,1.25,1.26,5);
+    for(const s of both){
+      disk(s*.544,.256,.64,3.99,.093,white,.093,8);
+      beam([s*.54,3.82,.32],[0,4.48,.32],.082,white);
+    }
+    for(let i=0;i<3;i++)slab(1.34+.086*i,.113,1.15+.08*i,i%2?stone:white,4.831+i*.113);
+    const {arm,leg,head}=carving(1.47,chalk,white,shade);
+    for(const s of both)leg([s*.176,2.06,.42],[s*.21,1.36,.48],[s*.22,.777,.41]);
+    disk(0,.436,1.74,.61,.465,stone,.248,10);
+    beam([0,2.14,.45],[0,2.83,.43],.293,chalk,.385);
+    head([0,3.178,.463],.087,stone);
+    for(let i=-3;i<=3;i++)oval(i*.072,3.314-.014*i*i,.532,.06,.095,.088,stone,0,0,7);
+    arm([-.27,2.8,.42],[-.53,2.34,.5],[-.61,2.73,.68],-1);
+    arm([.27,2.8,.42],[.47,2.34,.5],[.08,2.37,.72],1);
+    beam([-.62,2.58,.71],[-.75,4.35,.71],.048,steel,.018,5);
+    beam([-.82,2.94,.71],[-.46,2.96,.71],.044,iron);
+    taper([[.3,1.71,.84,.04,.13],[.3,2.16,.84,.71,.13],[.3,2.7,.84,.79,.13]],stone);
+    for(let i=0;i<3;i++)block(.3,2.1+i*.22,.919,.52,.105,.041,white);
+    break;
+  }
+  case 'adria-gregory':{
+    slab(3.83,.34,3.06,shade);
+    const {head,arm}=carving(4.12,0x34453e,edge);
+    for(const s of both)oval(s*.65,.532,1.01,.45,.27,.88,bronze);
+    for(let i=0;i<5;i++)oval(-.41-i*.152,.581,1.89-i*.05,.134-i*.012,.139,.214,i?edge:0xe1ac4c);
+    loft([[.51,1.8,1.4],[3.95,1.14,.85],[5.54,1.51,1],[6.39,.87,.63]].map(([y,w,d])=>path(26,t=>[w*cos(t*tau),y,d*sin(t*tau)])),0x364b44,bronze);
+    for(let i=0;i<18;i++){
+      const a=i*tau/18;
+      tube([[1.81*sin(a),.59,1.38*cos(a)],[1.37*sin(a+.21),2.56,1.12*cos(a+.21)],[1.15*sin(a),4.27,.87*cos(a)],[1.44*sin(a),5.57,cos(a)]],.112,bronze);
+    }
+    head([0,6.873,.36],.13);
+    for(let i=-3;i<=3;i++)beam([i*.125,6.72,.765],[.09*i,5.49+abs(i)*.2,1.04],.141,edge,.033);
+    disk(0,.33,7.13,1.03,.48,bronze,.61,12);
+    disk(0,.33,8.16,.34,.61,bronze,.035,12);
+    arm([-1.08,5.54,0],[-1.94,5.56,.59],[-1.89,6.92,.91],-1,.497);
+    beam([-1.824,7.16,1],[-1.721,7.99,.969],.092,edge,.073);
+    arm([1.1,5.63,0],[1.81,4.2,.37],[1.051,4.43,1.13],1,.49);
+    block(1,4.87,1.12,1.27,1.69,.34,iron,-.34,.12);
+    block(1,4.87,1.31,1.19,1.59,.067,edge,-.34,.12);
+    contact(0,.1,3.56,3.33,6);
+    break;
+  }
+  case 'adria-matos':{
+    frame(0,0,.16);
+    for(const s of both){
+      const y=grade(s*1.09,0);
+      block(s*1.09,(.449+y)/2,0,.107,.53-y,.5,iron);
+    }
+    for(let j=0;j<4;j++)block(0,.467,j*.13-.19,2.63,.067,.12,steel);
+    for(let j=0;j<3;j++)block(0,.61+j*.126,-.256,2.63,.118,.072,steel);
+    const {head,leg,arm}=carving(.9,steel,glint,iron);
+    oval(-.31,.788,.022,.223,.356,.188,steel,0,-.23);
+    head([-.275,1.223,.021],.19,iron);
+    for(const s of both)leg([-.31+s*.083,.61,0],[-.31+s*.14,.492,.451],[-.32+s*.176,.089,.622]);
+    arm([-.48,1.01,-.09],[-.814,.953,-.19],[-1.1,.958,-.203],-1);
+    arm([-.11,1.01,-.05],[.199,.93,-.191],[.506,.903,-.222],1);
+    tube([[-.343,1.178,.12],[-.265,1.159,.164],[-.213,1.181,.114]],.013,iron);
+    contact(0,0,2.63,.59,.94);contact(-.34,.48,.68,.64,.59);
+    break;
+  }
+  case 'adria-fisherman':{
+    disk(0,0,-.12,.43,2.59,stone);
+    disk(0,0,.31,.03,2.48,0x689490);
+    hoop(0,.34,0,2.51,.099,chalk,PI/2);
+    post(0,0,2.6,.38);
+    oval(0,.45,0,.82,.29,.66,iron);
+    const {head,leg,arm}=carving(.96);
+    leg([0,1.03,0],[-.37,.727,.24],[-.1,.74,-.23]);
+    leg([.115,1,0],[.46,1.14,.27],[.512,.69,.48]);
+    beam([0,1,0],[-.18,1.56,-.19],.154,bronze,.237);
+    head([-.166,1.789,-.087],-.37);
+    arm([-.34,1.56,-.14],[-.554,1.731,.149],[-.297,1.991,.23],-1);
+    arm([.04,1.56,-.13],[.32,1.616,.022],[.29,1.94,.227],1);
+    tube([[.53,.75,0],[.54,1,.46],[-.04,1.18,.32],[-.594,1.09,.09],[-.61,1.687,.24],[-.26,2.054,.235],[.12,2.238,.23],[.28,2.015,.231],[.501,1.859,.39]],.043,edge);
+    oval(.516,1.852,.38,.083,.047,.066,edge);
+    post(0,0,.69,2.28);
+    break;
+  }
+  case 'adria-marulic':{
+    slab(2.32,.39,1.96,stone);slab(1.73,1.68,1.43,chalk,.39);slab(1.87,.164,1.54,stone,2.07);
+    const {head,arm}=carving(1.45);
+    disk(0,0,2.23,1.89,.596,bronze,.38,13);
+    for(let i=-4;i<=4;i++)beam([.124*i,2.269,.59-.016*i*i],[.084*i,3.947,.34-.009*i*i],.057,edge,.038);
+    oval(0,4,0,.411,.395,.299,bronze);
+    head([0,4.577,.093],.07);
+    disk(0,.081,4.691,.135,.24,iron,.182,12);
+    block(.04,3.803,.349,.566,.743,.161,iron,-.21,-.15);
+    block(.04,3.803,.446,.52,.687,.048,edge,-.21,-.15);
+    arm([-.291,4.107,.02],[-.481,3.691,.12],[-.144,3.777,.482],-1,.131);
+    arm([.284,4.113,.02],[.46,3.667,.08],[.22,3.43,.42],1,.127);
+    post(0,0,.68,4.83);
+    break;
+  }
+  case 'adria-preradovic':{
+    frame(0,0,-2.54);
+    slab(3.09,.35,2.87,shade);slab(2.59,.427,2.29,stone,.35);
+    taper([[0,.77,0,2.03,1.93],[0,2.87,0,1.71,1.54]],chalk);
+    slab(2.09,.251,1.95,stone,2.87);
+    const {head,arm,leg}=carving(1.54);
+    for(const s of both)leg([s*.158,4.453,0],[s*.23,3.817,s*.17],[s*.24,3.26,s*.24]);
+    disk(0,0,4.12,1.082,.421,bronze,.291,10);
+    oval(0,5.108,0,.39,.264,.288,bronze);
+    head([0,5.63,.045],-.145,iron);
+    for(const s of both){
+      beam([0,5.576,.247],[s*.119,5.514,.185],.032,iron,.018);
+      for(let j=0;j<6;j++)oval(s*.097,4.65+j*.114,.34,.026,.026,.032,edge,0,0,6);
+    }
+    arm([-.32,5.161,0],[-.482,4.721,.134],[-.152,4.943,.357],-1);
+    arm([.32,5.16,0],[.479,4.723,-.02],[.47,4.332,.132],1);
+    beam([.522,4.59,.179],[.614,3.301,-.19],.048,iron);
+    post(0,0,.7,5.9);
+    break;
+  }
+  default:return;
+  }
+  // Small raised silhouettes in the narrative panels, modelled in local relief.
+  function cameo(a,y,b,h,lean,reach,c=edge){
+    const pt=(u,v,d=0)=>[a+h*(u+lean*v),y+h*v,b+h*d];
+    oval(...pt(0,.88),.082*h,.118*h,.06*h,c,-lean,0,7);
+    beam(pt(0,.39),pt(0,.75),.086*h,c,.138*h,6);
+    for(const s of both){
+      const knee=pt(.127*s,.22,.01),elbow=pt(.2*s,.62+reach*s*.15,.03);
+      beam(pt(.05*s,.43),knee,.068*h,c,.04*h,5);
+      beam(knee,pt(.19*s,0),.046*h,c,.024*h,5);
+      beam(pt(.1*s,.71),elbow,.049*h,c,.033*h,5);
+      beam(elbow,pt(.29*s,.6+reach*s*.36,.05),.038*h,c,.025*h,5);
+    }
+  }
+  // Joint positions in metres, authored separately for each pose. Sizes in
+  // units of a 1.8 m adult. Keep facial relief legible at phone resolution.
+  function carving(s=1,c=bronze,l=edge,d=black){
+    function head([x,y,z],tilt=0,hair=c){
+      const p=(u,v,w)=>[x+s*(u*cos(tilt)-v*sin(tilt)),y+s*(v*cos(tilt)+u*sin(tilt)),z+s*w];
+      oval(x,y,z,.111*s,.147*s,.119*s,c,tilt,0,10);
+      oval(...p(0,.064,-.026),.118*s,.101*s,.119*s,hair,tilt,0,9);
+      oval(...p(0,-.07,.047),.079*s,.071*s,.068*s,c,tilt,0,7);
+      for(const i of both){
+        beam(p(i*.018,.023,.119),p(i*.076,.027,.088),s*.013,l,s*.008,5);
+        beam(p(i*.024,.006,.12),p(i*.066,.007,.1),s*.007,d,s*.004,5);
+        oval(...p(i*.11,-.022,.004),.019*s,.034*s,.019*s,c,tilt,0,6);
+      }
+      beam(p(0,.029,.107),p(0,-.039,.143),s*.012,c,s*.022,5);
+      beam(p(-.038,-.066,.111),p(.038,-.066,.111),s*.007,d,s*.006,5);
+    }
+    function arm(a,b,q,i,r=.082){
+      beam(a,b,s*r,c,s*r*.73,8);
+      beam(b,q,s*r*.77,c,s*.038,8);
+      const dx=q[0]-b[0],dy=q[1]-b[1],dz=q[2]-b[2],k=s/Math.max(.01,Math.hypot(dx,dy,dz));
+      const p=(t,u)=>[q[0]+dx*k*t+i*s*u,q[1]+dy*k*t,q[2]+dz*k*t+s*.02];
+      beam(q,p(.084,0),.042*s,c,.039*s,7);
+      for(let j=0;j<4;j++)beam(p(.065,j*.019-.029),p(.136-.009*abs(j-1),j*.016-.025),s*.011,l,s*.008,5);
+      beam(p(.031,.027),p(.087,.053),s*.017,c,s*.011,5);
+    }
+    function leg(a,b,q,w=.116){
+      beam(a,b,s*w,c,s*w*.77,8);
+      beam(b,q,s*w*.77,c,s*w*.55,8);
+      oval(q[0],q[1]-.027*s,q[2]+.057*s,.084*s,.064*s,.16*s,c,0,0,7);
+    }
+    return {head,arm,leg};
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(g.vertices,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(g.rgb,3));
+  geo.setIndex(g.indices);
+  geo.computeVertexNormals();
+  const mesh=new T.Mesh(geo,reliefFinish(new T.MeshStandardMaterial({
+    vertexColors:true,side:T.DoubleSide,roughness:.59,metalness:.14
+  })));
+  mesh.name=work.name;
+  mesh.position.set(x,g.base,z);
+  mesh.castShadow=mesh.receiveShadow=true;
+  parent.add(mesh);
+}

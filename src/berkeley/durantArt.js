@@ -29,25 +29,7 @@ export function durantStyle(b,style){
   return {...style,durant:true,type:'classical',mode:'scan',coat:'#dedbd2',tile:'#ac5238'};
 }
 
-export function durantHall(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset,parent,registerCampusArt}){
-  if(!matches(b)||ring!==b.rim[0])return false;
-  if(i===1||i===3)return true;
-  const west=i===0,north=i===2,south=i===5,end=north||south;
-  const [x,z]=ring[i],[u,v]=ring[(i+(west||north?2:1))%ring.length];
-  const length=Math.hypot(u-x,v-z),half=length/2;
-  const nx=sign*(v-z)/length,nz=sign*(x-u)/length,yaw=Math.atan2(nx,nz);
-  const mx=(x+u)/2,mz=(z+v)/2;
-  const roof=surveyRoof(b),top=roof.edge(0,i),belt=top-11.15;
-  const point=(a,y,d)=>[mx+nz*a+nx*d,y,mz-nx*a+nz*d];
-  const grade=(a,d=0)=>ground(mx+nz*a+nx*d,mz-nx*a+nz*d);
-  const along=([px,pz])=>(px-mx)*nz-(pz-mz)*nx;
-  const block=(a,y,d,w,h,t,c)=>box(...point(a,y,d),w,h,t,yaw,c);
-  function contact(a,d,w,t,y,lo=-Infinity,kind='thing'){
-    if(!store)return;
-    const [px,,pz]=point(a,0,d);
-    store.add(solid(px+offset.x,pz+offset.z,w/2,t/2,yaw,lo+offset.y,y+offset.y,kind));
-  }
-
+export function durantCarvings({point,grade,contact,block,tri,quad}){
   // Rings in wall coordinates. Vary the depth of successive sections for
   // the hand-cut profiles of the brackets and seated guardians.
   function carve(a,d,sections,color,n=8){
@@ -77,6 +59,64 @@ export function durantHall(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
       y+r*Math.sin(k*Math.PI/8)*(k%2? .62:1),d);
     for(let k=0;k<16;k++)tri(center,ray(k),ray(k+1),k%2?stone:light);
   }
+
+  function guardian(s){
+    const a=s*4.32,d=1.55,y=grade(a,d)+1.02;
+    for(const [lift,w,h,t,c] of [[-.825,2.04,.98,1.86,granite],[-.55,2.12,.18,1.98,light],
+      [-.29,1.86,.37,1.65,stone],[-.065,2.02,.134,1.82,light],[.084,1.45,.169,1.39,granite],
+      [.219,1.54,.1,1.47,light]])block(a,y+lift,d,w,h,t,c);
+    for(let k=-2;k<=2;k++)rose(a+k*.32,y-.27,d+.836,.134);
+    contact(a,d,1.96,1.82,y+.266);
+    contact(a,d,1.04,1.17,y+2.04,y+.26);
+    // Haunches set back on the plinth, chest forward, inside paw raised.
+    const marble=0xd2d6d5,pale=0xe5e7e2;
+    carve(a,d,[[y+.24,.38,.46,-.12],[y+.57,.49,.56,-.086],
+      [y+.94,.352,.404,.01],[y+1.287,.399,.37,.135],[y+1.52,.235,.217,.16]],marble);
+    for(const hand of sides){
+      const inner=hand===-s,h=inner? .225:0;
+      bud(a+hand*.35,y+.585,d-.22,.218,.334,.386,marble);
+      carve(a+hand*.265,d,[[y+.36+h,.137,.14,.511],[y+.724+h,.112,.119,.39],
+        [y+1.13,.157,.18,.22]],marble,6);
+      bud(a+hand*.27,y+.365+h,d+.543,.173,.118,.187,pale);
+      for(let k=-1;k<=1;k++)bud(a+hand*.27+k*.079,y+.343+h,d+.689,.047,.072,.065,marble,4);
+      bud(a+hand*.317,y+1.822,d+.126,.119,.171,.124,marble);
+      for(let k=0;k<3;k++)bud(a+hand*(.31+k*.027),y+1.703-k*.153,d+.184-k*.103,
+        .135,.177,.162,k===1?pale:marble);
+    }
+    bud(a-s*.26,y+.414,d+.528,.194,.18,.19,granite,8);
+    bud(a,y+1.653,d+.21,.452,.461,.402,marble,9);
+    for(const side of sides){
+      bud(a+side*.176,y+1.733,d+.557,.14,.076,.096,pale);
+      bud(a+side*.158,y+1.657,d+.581,.052,.052,.051,0x777879,5);
+      bud(a+side*.116,y+1.559,d+.622,.15,.113,.131,pale);
+    }
+    bud(a,y+1.587,d+.721,.114,.07,.067,shade);
+    bud(a,y+1.445,d+.604,.235,.054,.106,0x77766e);
+    bud(a,y+1.378,d+.56,.234,.083,.145,marble);
+  }
+  return {carve,bud,rose,guardian};
+}
+
+export function durantHall(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset,parent,registerCampusArt}){
+  if(!matches(b)||ring!==b.rim[0])return false;
+  if(i===1||i===3)return true;
+  const west=i===0,north=i===2,south=i===5,end=north||south;
+  const [x,z]=ring[i],[u,v]=ring[(i+(west||north?2:1))%ring.length];
+  const length=Math.hypot(u-x,v-z),half=length/2;
+  const nx=sign*(v-z)/length,nz=sign*(x-u)/length,yaw=Math.atan2(nx,nz);
+  const mx=(x+u)/2,mz=(z+v)/2;
+  const roof=surveyRoof(b),top=roof.edge(0,i),belt=top-11.15;
+  const point=(a,y,d)=>[mx+nz*a+nx*d,y,mz-nx*a+nz*d];
+  const grade=(a,d=0)=>ground(mx+nz*a+nx*d,mz-nx*a+nz*d);
+  const along=([px,pz])=>(px-mx)*nz-(pz-mz)*nx;
+  const block=(a,y,d,w,h,t,c)=>box(...point(a,y,d),w,h,t,yaw,c);
+  function contact(a,d,w,t,y,lo=-Infinity,kind='thing'){
+    if(!store)return;
+    const [px,,pz]=point(a,0,d);
+    store.add(solid(px+offset.x,pz+offset.z,w/2,t/2,yaw,lo+offset.y,y+offset.y,kind));
+  }
+
+  const {carve,bud,rose,guardian}=durantCarvings({point,grade,contact,block,tri,quad});
 
   // A shadow course, square modillions, a projecting drip and a shallow
   // frieze turn all four corners at the scanned eave.
@@ -255,40 +295,6 @@ export function durantHall(b,{i,ring,sign,ground,box,tri,quad,signs,store,offset
     }
   }
 
-  function guardian(s){
-    const a=s*4.32,d=1.55,y=grade(a,d)+1.02;
-    for(const [lift,w,h,t,c] of [[-.825,2.04,.98,1.86,granite],[-.55,2.12,.18,1.98,light],
-      [-.29,1.86,.37,1.65,stone],[-.065,2.02,.134,1.82,light],[.084,1.45,.169,1.39,granite],
-      [.219,1.54,.1,1.47,light]])block(a,y+lift,d,w,h,t,c);
-    for(let k=-2;k<=2;k++)rose(a+k*.32,y-.27,d+.836,.134);
-    contact(a,d,1.96,1.82,y+.266);
-    contact(a,d,1.04,1.17,y+2.04,y+.26);
-    // Haunches set back on the plinth, chest forward, inside paw raised.
-    const marble=0xd2d6d5,pale=0xe5e7e2;
-    carve(a,d,[[y+.24,.38,.46,-.12],[y+.57,.49,.56,-.086],
-      [y+.94,.352,.404,.01],[y+1.287,.399,.37,.135],[y+1.52,.235,.217,.16]],marble);
-    for(const hand of sides){
-      const inner=hand===-s,h=inner? .225:0;
-      bud(a+hand*.35,y+.585,d-.22,.218,.334,.386,marble);
-      carve(a+hand*.265,d,[[y+.36+h,.137,.14,.511],[y+.724+h,.112,.119,.39],
-        [y+1.13,.157,.18,.22]],marble,6);
-      bud(a+hand*.27,y+.365+h,d+.543,.173,.118,.187,pale);
-      for(let k=-1;k<=1;k++)bud(a+hand*.27+k*.079,y+.343+h,d+.689,.047,.072,.065,marble,4);
-      bud(a+hand*.317,y+1.822,d+.126,.119,.171,.124,marble);
-      for(let k=0;k<3;k++)bud(a+hand*(.31+k*.027),y+1.703-k*.153,d+.184-k*.103,
-        .135,.177,.162,k===1?pale:marble);
-    }
-    bud(a-s*.26,y+.414,d+.528,.194,.18,.19,granite,8);
-    bud(a,y+1.653,d+.21,.452,.461,.402,marble,9);
-    for(const side of sides){
-      bud(a+side*.176,y+1.733,d+.557,.14,.076,.096,pale);
-      bud(a+side*.158,y+1.657,d+.581,.052,.052,.051,0x777879,5);
-      bud(a+side*.116,y+1.559,d+.622,.15,.113,.131,pale);
-    }
-    bud(a,y+1.587,d+.721,.114,.07,.067,shade);
-    bud(a,y+1.445,d+.604,.235,.054,.106,0x77766e);
-    bud(a,y+1.378,d+.56,.234,.083,.145,marble);
-  }
 
   function bed(a,d,w,t,lift){
     const y=grade(a,d)+lift;

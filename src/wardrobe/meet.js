@@ -9,26 +9,14 @@
 // on load, so nobody past the first quest is sent back. Personal like every quest: many new players can stand at Lucas
 // at once, each with their own talk.
 // =============================================================================
-import { G, on, emit } from '../core.js';
-import { NPCS, DIALOGUES, QUESTS, QUEST_ORDER } from '../data.js';
+import { G, on } from '../core.js';
+import { DIALOGUES, QUESTS, QUEST_ORDER } from '../data.js';
 import { playerName } from './name.js';
-import { LUCAS } from '../anime/lucas.js';
+export {openLook} from './guide.js';
 
 export const LOOK_PRICE = 16;                   // what one wish cost (CONTRACT.md NO WISHES: a look stays that price)
-const SPOT = { x: -17.2, z: 316.4, yaw: 0.35 }; // Lamp Lane, a few steps up from the new-game spawn, facing it
-
 const me = () => (G.player && G.player.heroId) || 'sorrel';
 const lines = (fn) => ({ get lines() { return fn(); } });     // read when the talk opens, so the name is current
-
-if (!NPCS.lucas_npc) {
-  NPCS.lucas_npc = {
-    id: 'lucas_npc', name: 'Lucas', title: 'The Creator', x: SPOT.x, z: SPOT.z, yaw: SPOT.yaw, showWhen: null,
-    model: LUCAS,                               // his body and clothes: anime/lucas.js, the same boy as at the player's home
-    talk: [{ when: null, dialogue: 'lucas_idle' }],
-    services: [],
-    barks: ['Looks are free to try.', 'Tell me what you picture.', 'Elder Apu is up the lane.'],
-  };
-}
 
 DIALOGUES.mq0_lucas = Object.assign(lines(() => {
   const n = playerName(), h = me();
@@ -51,16 +39,6 @@ DIALOGUES.mq0_offer = {
 DIALOGUES.mq0_bye = lines(() => [
   ['lucas_npc', 'Elder Apu is waiting at the Warden Hall, straight up the lane. Come back whenever you want to change something, ' + playerName() + '.'],
 ]);
-DIALOGUES.lucas_idle = Object.assign(lines(() => [
-  ['lucas_npc', 'Hi, ' + playerName() + '! I’m Lucas, the Creator. Open chat and type @Lucas to ask what’s nearby or tell me what needs fixing. Your message and game location go to the team.'],
-]), {
-  choices: [
-    { text: 'Ask Lucas for a world fix.', reportPlace:true },
-    { text: 'Change my look.', actions: [['flag', 'wardrobe_now']] },
-    { text: 'Just saying hello.' },
-  ],
-});
-
 if (!QUESTS.mq0) {
   QUESTS.mq0 = {
     id: 'mq0', type: 'main', chapter: 0, next: 'mq1', name: 'Meet the Creator', giver: 'lucas_npc', requires: null, autoStart: true,
@@ -80,18 +58,3 @@ on('game:start', () => {
   const begun = Object.keys(qs.done).length || Object.keys(qs.active).length;
   if (begun) qs.done.mq0 = true;                  // an older journey: never sent back to Lucas
 });
-
-// "Show me the wardrobe" / "Change my name" run when the talk closes
-on('dialogue:close', () => {
-  const f = G.quests && G.quests.flags; if (!f) return;
-  if (f.wardrobe_now) { delete f.wardrobe_now; openLook(); }
-  if (f.rename_now) { delete f.rename_now; emit('wardrobe:rename', {}); }
-});
-
-/** Opens the wardrobe for the hero being played: our own panel, or the Creator's hook while ours is loading. */
-export function openLook(heroId) {
-  const id = heroId || me(), W = G.sys && G.sys.wardrobe;
-  if (W && typeof W.open === 'function') return W.open(id);
-  emit('wardrobe:open', { heroId: id });
-  return false;
-}

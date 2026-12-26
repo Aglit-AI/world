@@ -50,7 +50,9 @@ html.world-keyboard #ui-root .hud-tr .hbtn kbd {display:block!important}
   text-shadow:none;font:600 15px/1.1 var(--f-body);max-width:min(235px,50vw);box-sizing:border-box;
 }
 #ui-root .sky-ic .ic {width:18px;height:18px}
-#ui-root .sky-time {font-size:15px}
+#ui-root .sky-time {font-size:15px;white-space:nowrap}
+#ui-root .sky-wx:empty {display:none}
+#ui-root .sky-wx:not(:empty) {border-left:1px solid #ffe2a166;padding-left:6px}
 #ui-root .sky-wx {display:block;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:14px;opacity:.94}
 @media(max-width:480px){
   #ui-root .hud-tl .sky-chip {gap:4px;padding:4px 8px;max-width:51vw}
@@ -291,6 +293,12 @@ html.world-keyboard .guide-touch,html:not(.world-keyboard) .guide-keys {display:
 }
 #ui-root .dlg {background:var(--world-night);border:1px solid var(--world-gold);border-radius:18px;color:#fff9eb;text-shadow:none}
 #ui-root .dlg-plate {padding:.26em .85em;border-radius:20px;background:var(--world-ink);border:1px solid var(--world-gold);color:#fff9eb;text-shadow:none}
+#ui-root .dlg-source {
+  position:absolute;top:-22px;right:12px;width:44px;height:44px;display:grid;place-items:center;
+  color:#fff9eb;pointer-events:auto;touch-action:manipulation;border-radius:50%;
+}
+#ui-root .dlg-source svg {background:var(--world-ink);border:1px solid var(--world-gold);border-radius:50%;padding:5px;box-sizing:content-box}
+#ui-root .dlg-source:hover svg,#ui-root .dlg-source:focus-visible svg {box-shadow:var(--world-focus)}
 #ui-root .dlg-choice {background:#fff9eb!important;color:var(--world-ink);text-shadow:none;min-height:44px;border-radius:14px!important;box-shadow:0 0 0 1px var(--world-gold)}
 #ui-root .dlg-choice:hover {background:var(--world-active)!important;box-shadow:var(--world-focus)}
 html:not(.world-keyboard) .dlg-choice kbd {display:none}
@@ -454,4 +462,36 @@ html.world-keyboard #ui-root .wl-journal .wl-shortcut {display:flex;width:auto;m
   #ui-root .animal-book .animal-page {display:grid;grid-template-columns:42% 1fr;align-items:start}
   .animal-stage {position:sticky;top:0;height:100%}
   #ui-root .animal-stage button {top:auto;bottom:4px;width:39px}
+}
+
+#ui-root .observations .atlas-google {display:none}
+#ui-root .observations .field-sightings {filter:none;opacity:.83}
+#ui-root .observations .map-side {display:flex;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;gap:10px;padding:10px}
+.observations .map-side>b {font:700 23px var(--f-display)}
+.observations .map-side p {margin:0;font:500 17px/1.3 var(--f-body)}
+.observations .map-side a {color:#28605b;text-decoration:underline;font:700 15px var(--f-body)}
+.sighting-regions {display:flex;flex-wrap:wrap;gap:7px}
+#ui-root .sighting-regions button {padding:5px 13px;min-height:44px;border-radius:16px;background:#fffdf0;border:1px solid var(--world-line);font:700 17px var(--f-body);cursor:pointer}
+#ui-root .sighting-regions button:is(:hover,:focus-visible) {box-shadow:var(--world-focus)}
+@media(max-width:620px) and (orientation:portrait){
+  #ui-root .mp-map .menu-body>.observations {grid-template-rows:minmax(0,1fr) minmax(155px,34%)}
+  #ui-root .observations .map-side {gap:5px;padding:6px}
+  .observations .map-side p {font-size:15px}
+}
+
+#ui-root .animal-book .sighting-button {
+  display:inline-flex;align-items:center;gap:8px;padding:8px 14px;margin:0 0 9px;
+  border:1px solid #dec78e;background:var(--world-night);color:#fffaed;border-radius:22px;
+}
+#ui-root .animal-book .sighting-button:is(:hover,:focus-visible) {background:#35566d}
+@media(max-width:620px) {
+  #ui-root .animal-book .animal-choice {max-width:75vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #ui-root .animal-page {scroll-padding-bottom:14px}
+  #ui-root .animal-bio {padding-bottom:24px}
+}
+@media(max-height:480px) and (orientation:landscape) {
+  #ui-root .mp-quests:has(.animal-book) {max-height:95dvh}
+  #ui-root .animal-book .animal-page {display:grid;grid-template-columns:41% 1fr;align-items:start}
+  #ui-root .animal-book .animal-stage {position:sticky;top:0;height:100%;min-height:120px}
+  #ui-root .animal-stage button {top:auto;bottom:3px;width:44px}
 }

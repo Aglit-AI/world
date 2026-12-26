@@ -75,8 +75,9 @@ export function creatureView(stage, entry, failure) {
     const box = new T.Box3(), part = new T.Box3(), center = new T.Vector3();
     figure.obj.traverseVisible(o => {
       if (!o.isMesh || o.userData.isOutline) return;
-      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
-      part.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+      const bounds = o.isInstancedMesh ? o : o.geometry;
+      if (!bounds.boundingBox) bounds.computeBoundingBox();
+      part.copy(bounds.boundingBox).applyMatrix4(o.matrixWorld);
       if (part.max.y-part.min.y > .001) box.union(part);
     });
     if (box.isEmpty()) return failed('Empty model');

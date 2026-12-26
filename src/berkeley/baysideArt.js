@@ -6,6 +6,7 @@ export const baysideArt={
   // https://virtualglobetrotting.com/map/language-of-birds-by-brian-goggin-with-dorka-keehn/
   // SFAC T2009.1
   'bayside-birds':{
+    mapPoint:"https://virtualglobetrotting.com/map/language-of-birds-by-brian-goggin-with-dorka-keehn/",survey:"Location from the site record. Scale, orientation and approach are estimates.",
     name:"Language of the Birds",year:2008,artist:"Brian Goggin · Dorka Keehn",
     type:"sculpture",material:"Frosted polycarbonate, steel cables and LEDs",place:"Broadway and Columbus Avenue, North Beach, San Francisco, California",
     tags:["SF","Bay Area","light art","books","Chinatown","City Lights"],credits:[
@@ -21,6 +22,7 @@ export const baysideArt={
   // https://mapcarta.com/W1458363734
   // https://commissions.sfplanning.org/hpcpackets/2014.1050L_120617.pdf#page=117
   'bayside-peace':{
+    mapPoint:"https://www.openstreetmap.org/way/1458363734",survey:"Location from the site record. Scale, orientation and approach are estimates.",
     name:"Peace Pagoda",year:1968,artist:"Yoshirō Taniguchi",
     type:"monument",material:"Reinforced concrete, copper and bronze",place:"Peace Plaza, Japantown, San Francisco, California",
     tags:["SF","Bay Area","Japan Center","Osaka","日本町","stupa"],credits:[
@@ -36,6 +38,7 @@ export const baysideArt={
   // https://mapcarta.com/26242502
   // https://npgallery.nps.gov/GetAsset/367229c4-c930-48a3-b7e1-70ec78612efc/#page=5
   'bayside-lotta':{
+    mapPoint:"https://mapcarta.com/26242502",survey:"Location from the site record. Scale, orientation and approach are estimates.",
     name:"Lotta’s Fountain",year:1875,
     type:"fountain",material:"Cast iron and bronze",place:"Market, Kearny and Geary streets, San Francisco, California",
     tags:["SF","Bay Area","earthquake","drinking fountain","Lotta Crabtree"],credits:[
@@ -50,6 +53,7 @@ export const baysideArt={
   // https://mapcarta.com/W616479962
   // https://www.si.edu/object/dewey-monument-sculpture%3Asiris_ari_342041
   'bayside-dewey':{
+    mapPoint:"https://www.openstreetmap.org/way/616479962",survey:"Location from the site record. Scale, orientation and approach are estimates.",
     name:"Dewey Monument",year:1901,yearEvent:"SF Arts Commission date",artist:"Robert Ingersoll Aitken · Newton J. Tharp",
     type:"monument",material:"Granite and bronze",place:"Union Square, San Francisco, California",
     tags:["SF","Bay Area","Nike","Admiral George Dewey","Manila Bay","Victory"],credits:[
@@ -73,11 +77,15 @@ export const baysideArt={
     hint:"Look for a low bronze circle in the plaza between the Grand Hyatt and the Apple Store.",
     fact:"To see Ruth Asawa’s San Francisco you have to walk a circle. She and her helpers modeled scenes from the city in baker’s clay before casting them in bronze. Her daughter Aiko worked on City Hall and her mother Haru made birds, giving three generations a hand in the same cityscape.",
     source:"https://ruthasawa.com/san-francisco-fountain-union-square-1970-1973/",
-    center:[37.788875,-122.407025],view:[37.78886153,-122.40708411],pitch:0.179,
+    mapAliases:["Ruth Asawa’s San Francisco Fountain","Ruth Asawa's San Francisco Fountain"],
+    mapPoint:"https://www.openstreetmap.org/way/288512968",approachSource:"https://www.openstreetmap.org/way/481885311",
+    survey:"Center of the mapped 5 m basin. USGS CA_SanFrancisco_1_B23 returns here mix canopy, terrace and adjacent façades, unsuitable for estimating relief height. Approach set on the mapped concrete footpath south of the basin.",
+    estimatedHeight:1.55,center:[37.788880463,-122.4070754],view:[37.78883865,-122.40713299],pitch:0.115,
     model:'bayside',radius:2.48,clearance:0,pose:[[-5.86,3.06,4.22],[0,0.57,0],44]
   },
   // https://virtualglobetrotting.com/map/spire-by-andy-goldsworthy/
   'bayside-spire':{
+    mapPoint:"https://virtualglobetrotting.com/map/spire-by-andy-goldsworthy/",survey:"Location from the site record. Scale, orientation and approach are estimates.",
     name:"Spire",year:2008,artist:"Andy Goldsworthy",
     type:"sculpture",material:"Monterey cypress trunks",place:"Bay Area Ridge Trail, Presidio, San Francisco, California",
     tags:["SF","Bay Area","land art","forest","Goldsworthy in the Presidio"],credits:[
@@ -91,6 +99,7 @@ export const baysideArt={
   },
   // https://mapcarta.com/N590952130
   'bayside-organ':{
+    mapPoint:"https://www.openstreetmap.org/node/590952130",survey:"Location from the site record. Scale, orientation and approach are estimates.",
     name:"The Wave Organ",year:1986,artist:"Peter Richards · George Gonzalez",
     type:"sculpture",material:"PVC, concrete, granite and marble",place:"Marina Green jetty, San Francisco, California",
     tags:["SF","Bay Area","Exploratorium","sound sculpture","Marina District"],credits:[
@@ -105,6 +114,7 @@ export const baysideArt={
   },
   // https://www.atlasobscura.com/places/venus-statue
   'bayside-venus':{
+    mapPoint:"https://www.atlasobscura.com/places/venus-statue",survey:"Location from the site record. Scale, orientation and approach are estimates.",
     name:"Venus",year:2017,artist:"Lawrence Argent",
     type:"sculpture",material:"Stainless steel",place:"Piazza Angelo, Trinity Place, San Francisco, California",
     tags:["SF","Bay Area","C’era Una Volta","Venus de Milo","SoMa"],credits:[
@@ -119,6 +129,7 @@ export const baysideArt={
   // https://en.wikipedia.org/wiki/Abraham_Lincoln_Brigade_Monument
   // https://www.sfgov.org/arts/node/6478
   'bayside-brigade':{
+    mapPoint:"https://en.wikipedia.org/wiki/Abraham_Lincoln_Brigade_Monument",survey:"Location from the site record. Scale, orientation and approach are estimates.",
     name:"Abraham Lincoln Brigade National Monument",year:2008,artist:"Ann Chamberlain · Walter Hood",
     type:"monument",material:"Steel, originally with onyx panels",place:"Embarcadero Plaza, San Francisco, California",
     tags:["SF","Bay Area","Spanish Civil War","Lincoln Battalion","memorial"],credits:[
@@ -133,6 +144,7 @@ export const baysideArt={
   },
   // https://mapcarta.com/23114438
   'bayside-portals':{
+    mapPoint:"https://mapcarta.com/23114438",survey:"Location from the site record. Scale, orientation and approach are estimates.",
     name:"Portals of the Past",year:1909,yearEvent:"installation at Lloyd Lake",artist:"Arthur Page Brown",
     type:"monument",material:"Marble, concrete, brick and plaster",place:"Lloyd Lake, Golden Gate Park, San Francisco, California",
     tags:["SF","Bay Area","Nob Hill","earthquake","portico"],credits:[
@@ -146,6 +158,7 @@ export const baysideArt={
   },
   // https://mapcarta.com/N1736642828
   'bayside-cross':{
+    mapPoint:"https://www.openstreetmap.org/node/1736642828",survey:"Location from the site record. Scale, orientation and approach are estimates.",
     name:"Prayer Book Cross",year:1894,artist:"Ernest Coxhead",
     type:"monument",material:"Sandstone",place:"Rainbow Falls, Golden Gate Park, San Francisco, California",
     tags:["SF","Bay Area","Celtic cross","Drake","Episcopal"],credits:[
@@ -159,6 +172,7 @@ export const baysideArt={
   },
   // https://mapcarta.com/W174999601
   'bayside-gandhi':{
+    mapPoint:"https://www.openstreetmap.org/way/174999601",survey:"Location from the site record. Scale, orientation and approach are estimates.",
     name:"Mohandas K. Gandhi",year:1988,artist:"Zlatko Paunov · Steven Lowe",
     type:"monument",material:"Bronze and concrete",place:"Ferry Building, Embarcadero, San Francisco, California",
     tags:["SF","Bay Area","Mahatma Gandhi","India","nonviolence"],credits:[
@@ -174,6 +188,7 @@ export const baysideArt={
   // https://www.interment.net/united-states/california/san-francisco/west-coast-memorial.php
   // https://www.abmc.gov/history/discover-the-history-of-west-coast-memorial/
   'bayside-west':{
+    mapPoint:"https://www.interment.net/united-states/california/san-francisco/west-coast-memorial.php",survey:"Location from the site record. Scale, orientation and approach are estimates.",
     name:"World War II West Coast Memorial",year:1960,artist:"Hervey Parke Clark · John F. Beuttler · Lawrence Halprin · Jean de Marco",
     type:"monument",material:"California granite and sculpture",place:"Washington Boulevard, Presidio, San Francisco, California",
     tags:["SF","Bay Area","WWII","Columbia","missing in action"],credits:[
@@ -191,6 +206,7 @@ export const baysideArt={
   // https://mapcarta.com/N2496738466
   // https://worldstainless.org/wp-content/uploads/2025/02/ISSF_Stainless_Steel_in_Architectural_Applications_Volume_6.pdf#page=6
   'bayside-sun':{
+    mapPoint:"https://www.openstreetmap.org/node/2496738466",survey:"Location from the site record. Scale, orientation and approach are estimates.",
     name:"Sun Yat-Sen",year:1936,yearEvent:"SF Arts Commission date",artist:"Beniamino Bufano",
     type:"monument",material:"Stainless steel and rose-red granite",place:"St. Mary’s Square, Chinatown, San Francisco, California",
     tags:["SF","Bay Area","Sun Zhongshan","孫中山","Chinese revolution"],credits:[
@@ -204,6 +220,7 @@ export const baysideArt={
   },
   // https://mapcarta.com/N65328703
   'bayside-dragon':{
+    mapPoint:"https://www.openstreetmap.org/node/65328703",survey:"Location from the site record. Scale, orientation and approach are estimates.",
     name:"Dragon Gate",year:1970,artist:"Clayton Lee · Melvin H. Lee · Joseph Yee",
     type:"monument",material:"Stone and glazed ceramic tiles",place:"Grant Avenue at Bush Street, Chinatown, San Francisco, California",
     tags:["SF","Bay Area","Chinatown Gate","Dragon’s Gate","paifang","唐人街"],credits:[
@@ -219,10 +236,11 @@ export const baysideArt={
   },
   // https://mapcarta.com/N1350854605
   'bayside-rideout':{
+    mapPoint:"https://www.openstreetmap.org/node/1350854605",survey:"Location from the site record. Scale, orientation and approach are estimates.",
     name:"Rideout Fountain",year:1923,yearEvent:"SF Arts Commission date",artist:"M. Earl Cummings · Herbert A. Schmidt",
     type:"fountain",material:"Granite and cast stone",place:"Music Concourse, Golden Gate Park, San Francisco, California",
     tags:["SF","Bay Area","Corinne Rideout","mountain lion","snake"],credits:[
-      {id:'m-earl-cummings',name:"M. Earl Cummings",aliases:["Melvin Earl Cummings"],creator:true,role:"sculptor",source:"https://kiosk.sfartscommission.org/objects-1/info/44"},
+      {id:'melvin-earl-cummings',name:"Melvin Earl Cummings",aliases:["M. Earl Cummings","Earl Cummings"],creator:true,role:"sculptor",source:"https://kiosk.sfartscommission.org/objects-1/info/44"},
       {id:'herbert-a-schmidt',name:"Herbert A. Schmidt",aliases:[],creator:true,role:"architect",source:"https://sfplanninggis.org/docs/landmarks_and_districts/LM249.pdf#page=49"}
     ],
     hint:"Go to the broad central pool between the de Young and the Academy of Sciences.",

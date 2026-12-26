@@ -3,6 +3,8 @@ export const nileArt={
   "nile-sphinx": {
     "model": "nile",
     "name": "Great Sphinx of Giza",
+    "mapAliases": ["The Great Sphinx"],
+    "buildingFootprint": [72.55,19.1,0],
     "center": [
       29.97528,
       31.1376
@@ -95,6 +97,7 @@ export const nileArt={
       44
     ],
     "radius": 59,
+    "buildingFootprint": [121,109,-0.069],
     "clearance": 0,
     "place": "Saqqara, Egypt",
     "height": 63,

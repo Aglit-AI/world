@@ -27,10 +27,26 @@ function description(key) {
   }
   return entry && typeof entry.name === 'string' ? entry : null;
 }
+// Small inputs for the offline miniature. Never save the streamed mesh,
+// a whole catalog page, or a region's models in the player's journal.
+function sizes(work) {
+  const out={};
+  for (const name of ['height','estimatedHeight','width','depth','radius']) {
+    const n=work?.[name];
+    if (Number.isFinite(n) && n>0) out[name]=n;
+  }
+  return out;
+}
 function rememberLabel(key, work) {
   const name = work.title || work.name;
   const detail = [work.artist,work.place].filter(Boolean).join(' · ') || work.type || 'Art';
-  const row = {name,detail,type:work.type || ''};
+  const row = {name,detail,type:work.type || '',fact:work.fact};
+  if (work.view && work.center) Object.assign(row,{
+    view:work.view,center:work.center,pitch:work.pitch,yaw:work.yaw
+  });
+  // A few regional sculptures use the original viewing pose to orient their
+  // geometry. Keep only the small builder inputs for revisiting the work.
+  if (work.model) Object.assign(row,{model:work.model,pose:work.pose,material:work.material,sizes:sizes(work)});
   descriptions.set(key,row);
   try { localStorage.setItem(key+'.label', JSON.stringify(row)); } catch {}
   return row;
@@ -82,6 +98,10 @@ export function collectArt(id, work, takePhoto) {
   });
 }
 
+function validPoint(point) {
+  return Array.isArray(point) && point.length === 2 && point.every(Number.isFinite) &&
+    Math.abs(point[0]) <= 85 && Math.abs(point[1]) <= 180;
+}
 export function recordedArt(catalog) {
   const prefix = keyFor(''), keys = new Set(session);
   try {
@@ -95,10 +115,14 @@ export function recordedArt(catalog) {
     if (!key.startsWith(prefix) || !viewed(key)) continue;
     const id = key.slice(prefix.length);
     const work = Object.hasOwn(catalog,id) ? catalog[id] : description(key);
-    const label = localize('art',id,work || {},['title','name']);
+    const label = localize('art',id,work || {},['title','name','fact']);
     const name = label.title || label.name || id.replace(/[-_]+/g,' ');
     const detail = work?.detail || [work?.artist,work?.place].filter(Boolean).join(' · ') || 'Art';
-    entries.push({id, name, detail:detail==='Art'?t('menu.art','Art'):detail, kind:'art', image:artThumbnail(id,work)});
+    const note = typeof label.fact === 'string' ? label.fact : '';
+    const destination = work && validPoint(work.view) && validPoint(work.center)
+      ? {name,view:work.view,center:work.center,pitch:Number.isFinite(work.pitch)?work.pitch:undefined} : null;
+    entries.push({id,name,note,destination,model:work?.model,pose:work?.pose,yaw:work?.yaw,
+      material:work?.material,sizes:work?.sizes?sizes(work.sizes):undefined,detail:note?'':detail==='Art'?t('menu.art','Art'):detail,kind:'art'});
   }
   return entries.sort((a,b) => a.name.localeCompare(b.name,locale));
 }

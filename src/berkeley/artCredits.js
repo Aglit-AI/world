@@ -26,7 +26,7 @@ const contributors={
   'thomas-casey':{name:'Thomas Lincoln Casey',aliases:['Thomas Casey']},
   'alberto-prebisch':{name:'Alberto Prebisch'},
   'albert-bender':{name:'Albert Bender'},
-  'melvin-earl-cummings':{name:'Melvin Earl Cummings',aliases:['Earl Cummings']},
+  'melvin-earl-cummings':{name:'Melvin Earl Cummings',aliases:['Earl Cummings','M. Earl Cummings']},
   'lawrence-halprin':{name:'Lawrence Halprin'},
   'masako-miki':{name:'Masako Miki'},
   'futureforms':{name:'FUTUREFORMS',aliases:['Future Forms']},
@@ -54,5 +54,5 @@ export function credit(id,role,source){
 export function artTerms(work){
   const people=work.credits.flatMap(c=>[c.name,...c.aliases,c.role]);
   return [work.name,work.title,work.place,work.type,work.year,work.material,
-    ...people,...work.tags,'art','artwork'].filter(Boolean).join(' ');
+    ...people,...work.tags,...(work.mapAliases||[]),'art','artwork'].filter(Boolean).join(' ');
 }

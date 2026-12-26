@@ -362,6 +362,9 @@ function drawHall(art,b,parent,signs){
     for(const q of contacts)target.add(q);
   }
   if(staged.children.length)parent.add(...staged.children);
+  // Use the live building layer as the owner, never the discarded staging group.
+  const mounted=staged.userData.installedArt;
+  if(mounted&&!parent.userData.previewHall)registerCampusArt(parent,mounted.id,mounted.points);
   return true;
 }
 function buildings(source=list,parent=architecture){
@@ -1277,7 +1280,21 @@ function drawBlock(parent,houses,segments,trees,sites,rails,key,cell){
  }
  const shells=houses.filter(h=>!frame.surveyCovers?.(h)).map(h=>footprint(h,ground));
  for(const b of shells){
-   if(b.part||b.campusArt){b.outlets=[];continue}
+   if(b.part||b.campusArt){
+     b.outlets=[];
+     // A hand-painted upper storey may leave the retail bays to mapped tenants.
+     // Keep a clear gap on both sides of the shared residential entrance.
+     if(!b.part&&b.campusArt.site?.retainShops&&b.anchor){
+       for(const outlet of fitShops(b,segments)){
+         const f=outlet.front;
+         if(!b.campusArt.streetEdges.has(f.i))continue;
+         const gap=Math.abs((f.a-b.anchor.x)*f.nz-(f.c-b.anchor.z)*f.nx);
+         f.l=Math.min(f.l,2*(gap-1.03)+.6);
+         if(f.l>=4.5)b.outlets.push(outlet);
+       }
+     }
+     continue;
+   }
    b.townsend=townsendFront(b,frame);
    if(!b.lift&&(b.kind||b.height<=32))b.front=frontage(b,segments);
    if(!b.lift&&!b.model&&!['court','hall','timber'].includes(b.design)&&

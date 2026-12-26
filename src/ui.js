@@ -229,6 +229,8 @@ const GLYPHS = {
   // sky
   clear: 'l:M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7|a@12,12,5',
   moon: 'a:M19 14.5A8 8 0 0 1 9.5 5a8 8 0 1 0 9.5 9.5z',
+  cloudy: CLOUD,
+  showers: CLOUD + '|s:M10 17.5l-1 3M16 17.5l-1 3',
   rain: CLOUD + '|o:M9 17.5l-1 3M13 17.5l-1 3M17 17.5l-1 3|s:M9 17.5l-1 3M13 17.5l-1 3M17 17.5l-1 3',
   storm: CLOUD + '|a:M12.5 13.5l-3 4.5h2.6l-1 3.5 4-5h-2.6l1-3z',
   mist: 'l:M4 8h13M7 12h13M4 16h11M9 20h9',
@@ -499,7 +501,7 @@ function buildHud() {
       '<button type="button" class="mini" aria-label="' + msg('menu.map','Map') + '" aria-keyshortcuts="M">' +
         '<span class="mini-clip"><span class="mini-map"></span><canvas class="mini-fx"></canvas></span>' +
         '<span class="mini-n" aria-hidden="true"><b>N</b></span></button>' +
-      '<div class="sky-chip"><span class="sky-ic" aria-hidden="true"></span><time class="sky-time"></time><span class="sky-wx"></span></div>' +
+      '<div class="sky-chip"><span class="sky-ic" role="img"></span><time class="sky-time"></time><span class="sky-wx"></span></div>' +
       '<div class="buffs"></div><div class="tracker"></div>' +
     '</div>' +
     '<div class="hud-tr"><nav aria-label="' + msg('hud.actions','World actions') + '" class="hud-btns">' + hudActions() + '</nav></div>' +
@@ -740,23 +742,27 @@ function refreshSlow(heroId) {
   const climate = G.sys.real?.climate;
   const weather = WEATHER[climate?.weather || G.env.weather] || WEATHER.clear;
   const night = G.time.phase === 'night';
-  const key = weather.id === 'clear' && night ? 'moon' : weather.id;
+  const sky = climate?.indicator || weather.id;
+  const key = sky === 'clear' && night ? 'moon' : sky;
   const raw = climate?.label || '';
-  const unavailable = climate && !raw.includes(' · ');
+  const unavailable = climate && !climate.indicator;
   const glyph = unavailable ? 'cloud' : key;
   if (hud.skySig !== glyph) {
     hud.skySig = glyph;
     hud.skyIc.innerHTML = unavailable ? '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 19a5 5 0 0 1-1-10 7 7 0 0 1 14-1 5.5 5.5 0 0 1-1 11z"/></svg>' :
       icon(key, key === 'moon' ? '#eeeaff' : key === 'clear' ? 'var(--gold)' : '#8ce1ff');
   }
-  setTxt(hud.skyTime, core.fmtClock(G.time.hours));
-  const condition = climate ? raw.split(' · ').slice(1).join(' · ') :
+  setTxt(hud.skyTime, climate?.clockText || core.fmtClock(G.time.hours));
+  const condition = unavailable ? (raw.startsWith('Checking') ? t('weather.loading','Checking…') : t('weather.offline','Unavailable')) :
+    key === 'showers' ? t('weather.showers','Possible showers') :
+    key === 'cloudy' ? t('weather.cloudy','Cloudy') :
+    key === 'mist' && climate ? t('weather.fog','Fog') :
     t('weather.' + key, key === 'moon' ? 'Starlit' : weather.name);
-  const label = unavailable ? (raw.startsWith('Checking') ? t('weather.loading','Checking…') : t('weather.offline','Unavailable')) :
-    climate ? condition.charAt(0).toUpperCase() + condition.slice(1) :
-      t('weather.day','Day {day} · {weather}',{ day:G.time.day, weather:condition });
+  if (hud.skyIc.getAttribute('aria-label') !== condition) hud.skyIc.setAttribute('aria-label',condition);
+  const label = G.sys.real ? G.sys.real.city :
+    t('weather.day','Day {day} · {weather}',{day:G.time.day,weather:condition});
   setTxt(hud.skyWx,label);
-  if (hud.skyWx.title !== (raw || label)) hud.skyWx.title = raw || label;
+  if (hud.skyWx.title !== label) hud.skyWx.title = label;
   if (!G.sys.real && !hud.mapReady) ensureMiniMap();
   refreshBuffs(heroId);
   refreshTracker();
@@ -817,7 +823,7 @@ function refreshTracker() {
     const o = step.objectives[i], max = core.objectiveTarget(o), cur = objProgress(a.prog ? a.prog[i] : 0, o);
     const done = cur >= max;
     sig += ',' + cur;
-    if (step.objectives.length > 1 || max > 1) rows += '<div class="tr-obj' + (done ? ' done' : '') + '"><i></i><span>' + esc(objLabel(o)) + '</span>' + (max > 1 ? '<b>' + cur + '/' + max + '</b>' : '') + '</div>';
+    if (step.objectives.length > 1 || max > 1) rows += '<div class="tr-obj' + (done ? ' done' : '') + '"><i></i><span>' + msg('quest.' + id + '.step.' + a.step + '.objective.' + i, objLabel(o)) + '</span>' + (max > 1 ? '<b>' + cur + '/' + max + '</b>' : '') + '</div>';
     if (!done && !bc.has) {
       const m = core.objectiveMarker(o);
       if (m) { bc.has = true; bc.x = m.x; bc.z = m.z; bc.y = Math.max(core.heightAt(m.x, m.z), 0) + 2.4; }
@@ -1356,14 +1362,19 @@ function updateDialogue(dt) {
     const narrator = !d.name;
     dlg.box.classList.toggle('narr', narrator);
     dlg.plate.textContent = d.name || '';
-    dlg.box.querySelector('.local-source')?.remove();
-    const source = d.id === 'real_nearby' && G.sys.real?.locals.source;
-    if (source) {
+    // Credit only the line that quotes a place. Keep the source out of
+    // the dialogue text and clear it when the speaker moves on.
+    dlg.box.querySelector('.dlg-source')?.remove();
+    const source = d.id === 'real_nearby' && d.index === 0 && G.sys.real?.locals.source;
+    if (source && source.text === d.text) {
       const link = document.createElement('a');
-      link.className = 'local-source'; link.href = source.url;
-      link.textContent = source.url.includes('wikipedia.org') ? 'Wikipedia · ' + source.title + ' · CC BY-SA 4.0' : source.title;
+      link.className = 'dlg-source';
+      link.href = source.url;
       link.target = '_blank'; link.rel = 'noopener noreferrer';
-      link.style.cssText = 'display:block;color:#ffdb86;font-size:.83em;margin-top:.6em;pointer-events:auto';
+      const credit = source.url.includes('wikipedia.org') ? 'Wikipedia · ' + source.title + ' · CC BY-SA 4.0' : source.title;
+      link.title = t('dialogue.source','Source · {name}',{name:credit});
+      link.setAttribute('aria-label',link.title);
+      link.innerHTML = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.25"/></svg>';
       link.onclick = e => e.stopPropagation();
       dlg.box.append(link);
     }
@@ -1589,7 +1600,8 @@ function renderMenuFrame() {
   const id = menu.id, meta = MENU_META[id];
   let name = t('menu.' + id, meta[0]);
   if (id === 'shop' && SHOPS[menu.arg]) name = SHOPS[menu.arg].name;
-  if (id === 'map' && G.sys.real) name = t('menu.worldMap','World Map');
+  if (id === 'map' && G.sys.real) name = menu.arg?.fieldRegion?.taxon ?
+    t('guide.real','Real-world sightings') : t('menu.worldMap','World Map');
   const purse = ['shop', 'forge', 'loom'].includes(id) ? '<div class="menu-purse"></div>' : '';
   ui.L.menu.innerHTML = menuFrame(id, '<span>' + esc(name) + '</span>', !!menu.returnTo, purse);
   menu.body = ui.L.menu.querySelector('.menu-body');
@@ -2046,7 +2058,7 @@ function questDetail(id) {
       h += '<div class="step' + (done ? ' done' : ' now') + '"><i></i><div><span>' + msg('quest.' + id + '.step.' + i, s.text) + '</span>';
       if (!done) for (let k = 0; k < s.objectives.length; k++) {
         const o = s.objectives[k], max = core.objectiveTarget(o), c = objProgress(a.prog ? a.prog[k] : 0, o);
-        if (s.objectives.length > 1 || max > 1) h += '<small class="' + (c >= max ? 'ok' : '') + '">' + esc(objLabel(o)) + (max > 1 ? ' — ' + c + ' / ' + max : c >= max ? msg('story.check',' — done') : '') + '</small>';
+        if (s.objectives.length > 1 || max > 1) h += '<small class="' + (c >= max ? 'ok' : '') + '">' + msg('quest.' + id + '.step.' + i + '.objective.' + k, objLabel(o)) + (max > 1 ? ' — ' + c + ' / ' + max : c >= max ? msg('story.check',' — done') : '') + '</small>';
       }
       h += '</div></div>';
     }
@@ -2078,14 +2090,18 @@ SCREENS.quests = { custom: true, build(host) {
       msg('journal.' + id, label) + '</button>').join('') + '</nav>';
   if (tab !== 'quests') {
     const entries = fieldEntries(tab);
-    if (tab === 'animals' && entries.length) {
+    if (entries.length) {
       const panel = host.querySelector('.journal-tabs');
-      import('./animalJournal.js').then(({animalJournal}) => {
+      import('./animalJournal.js').then(({fieldGuide}) => {
         if (!panel.isConnected) return;
-        releaseGuide = animalJournal(host, entries, menu.sel, fieldRegion => openMenu('map', {fieldRegion}));
+        releaseGuide = fieldGuide(host, tab, entries, menu.sel, fieldRegion => openMenu('map', {fieldRegion}), work => {
+          if (!G.sys.real?.visitArt || menu.id !== 'quests' || !panel.isConnected) return;
+          resumeGame();
+          G.sys.real.visitArt(work);
+        });
       }).catch(err => {
         if (!panel.isConnected) return;
-        console.warn('Animal guide unavailable',err);
+        console.warn('Journal viewer unavailable',err);
         const list = el('ul','field-list scroll');
         for (const entry of entries) list.append(el('li','',esc(entry.name)));
         host.append(list);
@@ -2093,17 +2109,9 @@ SCREENS.quests = { custom: true, build(host) {
       return;
     }
     const list = el('ul','field-list scroll');
-    for (const entry of entries) {
-      const row = el('li','', '<div><b>' + esc(entry.name) + '</b><small>' + esc(entry.detail || '') +
-        (entry.note ? ' · ' + esc(entry.note) : '') + '</small></div>');
-      row.prepend(fieldPortrait(entry));
-      list.append(row);
-    }
-    if (!entries.length) {
-      const hint = tab === 'plants' ? msg('journal.noPlants','Walk up to a plant and choose Record.') :
-        tab === 'art' ? msg('journal.noArt','Walk up to an artwork and choose Record.') : msg('journal.noAnimals','Choose Record near an animal, or catch a fish.');
-      list.append(el('li','empty',hint));
-    }
+    const hint = tab === 'plants' ? msg('journal.noPlants','Walk up to a plant and choose Record.') :
+      tab === 'art' ? msg('journal.noArt','Walk up to an artwork and choose Record.') : msg('journal.noAnimals','Choose Record near an animal, or catch a fish.');
+    list.append(el('li','empty',hint));
     host.append(list);
     return;
   }
@@ -2786,7 +2794,7 @@ function bindEvents() {
     hud.buffSig = '\u0000'; hud.hintSig = ''; hud.focusRef = null; hud.shrineSig = '';
     hud.mapReady = false; hud.miniS = 0; hud.dirty = true;
     hud.beacon.has = false;
-    menu.sel.animal = null; menu.sel.inv = null; menu.sel.mark = null; menu.sel.forge = null; menu.sel.recipe = null;
+    menu.sel.animals = menu.sel.art = menu.sel.plants = null; menu.sel.inv = null; menu.sel.mark = null; menu.sel.forge = null; menu.sel.recipe = null;
     menu.pending = null; menu.tab.journal = 'quests';
     dlg.full = null; dlg.force = true;
   });
@@ -2864,7 +2872,7 @@ function bindEvents() {
   on('quest:completed', (e) => {
     hud.dirty = true; menu.dirty = true;
     const q = e ? QUESTS[e.id] : null;
-    if (q) fanfare('quest', q.name, q.type === 'main' ? 'Main quest complete' : 'Side quest complete', 'quest', q.type === 'main' ? '#ffc83a' : '#3fd0c0', rewardChips(e.rewards || q.rewards));
+    if (q) fanfare('quest', t('quest.' + e.id + '.name', q.name), q.type === 'main' ? t('story.mainDone','Main quest complete') : t('story.sideDone','Side quest complete'), 'quest', q.type === 'main' ? '#ffc83a' : '#3fd0c0', rewardChips(e.rewards || q.rewards));
   });
   on('dialogue:open', () => { dlg.full = null; dlg.force = true; });
   on('dialogue:line', () => { dlg.force = true; });

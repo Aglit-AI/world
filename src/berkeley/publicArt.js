@@ -90,7 +90,7 @@ for(const [id,[,center,view,pitch]] of Object.entries(attachedStops)){
 // of view are relative to the mounted sculpture in local metres. Reserve
 // the lower quarter for the regular dialogue, leaving movement untouched.
 const views={
-  'berkeley-campanile':[[-78,38,34],[0,46,0],74],
+  'berkeley-campanile':[[-97,42,42],[0,49.5,0],74],
   'berkeley-glade-seals':[[.35,3.25,1.4],[0,0,0],44],
   'berkeley-ludwig':[[2.4,5.8,5.2],[-.83,.65,-4.86],55],
   'berkeley-sather-reliefs':[[1,2.5,5.8],[0,2.3,0],53],
@@ -146,7 +146,12 @@ export function artGuide(origin,frame,roads,seals,ground){
     seen=campusRevision;
     version=roads.generation;home=frame.home;
     points=roads.artPoints().filter(q=>q.work||artworks[q.id]);
-    if(home)for(const group of campusArt.values())points.push(...group);
+    if(home)for(const group of campusArt.values())for(const point of group){
+      const work=artworks[point.id];
+      // Offer the same action at the pedestrian overlook as at the base.
+      if(work?.view&&group.length===1)points.push({...point,view:frame.position(...work.view)});
+      else points.push(point);
+    }
     if(home&&seals)for(const [x,z] of seals.centers)points.push({id:'berkeley-glade-seals',x,z,radius:1});
   }
   function hide(){
@@ -168,6 +173,7 @@ export function artGuide(origin,frame,roads,seals,ground){
         const [u,v]=q.view,dx=Math.abs(q.x-x),dz=Math.abs(q.z-z);
         const edge=(q.square?Math.max(dx,dz):Math.hypot(dx,dz))-q.radius;
         let d=Math.min(Math.hypot(u-x,v-z),Math.max(0,edge));
+        if(q.second)d=Math.min(d,Math.max(0,Math.hypot(q.second[0]-x,q.second[1]-z)-q.radius));
         if(q.wall){
           d=Math.min(d,Math.max(0,wallDistance(x-q.x,z-q.z)-3.5));
         }

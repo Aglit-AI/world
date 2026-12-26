@@ -27,7 +27,7 @@ async function decode(tile){
   const points=[],faces=[];
   for(let i=0;i<n;i++){
     const k=4+i*6,x=v.getInt16(k,true)/10,y=v.getInt16(k+2,true)/10,z=v.getInt16(k+4,true)/10;
-    requireShape(Math.abs(x)<=66&&Math.abs(z)<=66&&y>=-1&&y<=120);
+    requireShape(Math.abs(x)<=66&&Math.abs(z)<=66&&y>=-1&&y<600);
     points.push([a*x+b*z,y+base,c*x+d*z]);
   }
   for(let i=0;i<count;i++){
@@ -36,7 +36,7 @@ async function decode(tile){
     requireShape(p&&q&&r);
     // Rebuild ground walls from the clipped perimeter. Keep raised steps.
     if(Math.min(p[1],q[1],r[1])<=base+.05)continue;
-    faces.push({p,q,r,left:Math.min(p[0],q[0],r[0]),right:Math.max(p[0],q[0],r[0]),
+    faces.push({p,q,r,peak:Math.max(p[1],q[1],r[1])-base,left:Math.min(p[0],q[0],r[0]),right:Math.max(p[0],q[0],r[0]),
       near:Math.min(p[2],q[2],r[2]),far:Math.max(p[2],q[2],r[2])});
   }
   return faces;
@@ -78,6 +78,9 @@ function crop(b,faces,ox,oz,scale){
     const z0=Math.min(a[2],l[2],r[2]),z1=Math.max(a[2],l[2],r[2]);
     for(const f of faces){
       if(f.left>x1||f.right<x0||f.near>z1||f.far<z0)continue;
+      // A tall neighbour must not invalidate the whole tile or leak
+      // across a low parcel. Require corroborating mapped height.
+      if(f.peak>120&&(b.height<=120||Math.abs(f.peak-b.height)>Math.max(12,b.height*.2)))continue;
       let poly=clip([f.p,f.q,f.r],a,l);
       if(poly.length<3)continue;
       poly=clip(poly,l,r);
@@ -130,7 +133,9 @@ function crop(b,faces,ox,oz,scale){
 
   }
   if(!lift&&height>Math.max(b.height+18,b.height*2.5)&&internal<cover*.2)return;
-  const partial=!lift&&total-cover>1e-5;
+  // Overlapping projected faces can sum to more than the lot area
+  // while leaving holes. Sweep missing patches in either case.
+  const partial=!lift&&Math.abs(total-cover)>1e-5;
   return {triangles,partial,deck:b.height,coverage:cover/total,
     height:partial?Math.max(height,b.height):height-lift,originalShape:true};
 }
@@ -140,7 +145,7 @@ function crop(b,faces,ox,oz,scale){
 // and the remaining deck have disjoint interiors, even below the eave.
 export function joinRoof(b,roof,tile,coat,tri,inside){
   if(!b.model.partial||!roof.edges?.length)return roof;
-  const y=b.base+b.model.deck;
+  let y=b.base+b.model.deck;
   const rim=[],outer=[],lines=[],sides=new Map();
   for(const ring of b.rim)for(let i=0;i<ring.length;i++){
     const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length];
@@ -171,9 +176,23 @@ export function joinRoof(b,roof,tile,coat,tri,inside){
       outside(x,z,u,v,e.y0,e.y1,false,r.spans);
       continue;
     }
-    // Step between the predicted surface and the untouched roof. Split
-    // at the eave crossing so a sloped edge cannot make a bow tie.
     lines.push(e);
+  }
+  // Small uncovered strips can inherit a generic low map height. Raise
+  // only if every interior seam is at least a storey above it. Preserve
+  // a lower wing whenever even one edge reaches the mapped deck.
+  if(b.model.originalShape && !b.lift && !b.part && !b.authored &&
+     !b.campusArt && !b.tagged && b.model.coverage>=.90 && b.model.coverage<=1){
+    let low=Infinity, length=0;
+    for(const e of lines){
+      low=Math.min(low,e.y0,e.y1);
+      length+=Math.hypot(e[2]-e[0],e[3]-e[1]);
+    }
+    if(length>=2 && low>=y+3 && low<=b.base+b.model.height) y=low;
+  }
+  // One deck datum for the edge walls, deck triangles and landing queries.
+  for(const e of lines){
+    const [x,z,u,v]=e;
     const a=[x,e.y0,z],d=[u,e.y1,v],p=[x,y,z],q=[u,y,v];
     if((e.y0-y)*(e.y1-y)<0){
       const t=(y-e.y0)/(e.y1-e.y0),k=[x+t*(u-x),y,z+t*(v-z)];

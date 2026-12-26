@@ -78,3 +78,22 @@ export function sculpture(x,z,ground,store,offset){
   function path(n,fn){return Array.from({length:n},(_,j)=>fn(j/n,j))}
   return {base,vertices,rgb,indices,frame,point,grade,contact,post,shape,face,grid,block,oval,beam,disk,tube,hoop,path};
 }
+
+
+// Soft fill for deeply shaded relief, with no extra lights or scene pass.
+// Screen-space key helps the viewer read a casting even against the sun.
+// Preserve the scene's direct lighting. The fill follows the ambient level.
+export function reliefFinish(material){
+  material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float skyFill=clamp(.16+1.15*dot(irradiance,vec3(.20,.68,.12)),.18,1.);
+      float faceFill=max(0.,dot(normal,vec3(-.46,.76,.46)));
+      float rimFill=pow(1.-abs(clamp(dot(normal,normalize(vViewPosition)),-1.,1.)),3.);
+      vec3 bounce=diffuseColor.rgb*(.20+.53*faceFill+.19*faceFill*faceFill);
+      bounce+=vec3(.025,.032,.043)*rimFill+vec3(.061,.054,.043)*pow(faceFill,11.);
+      outgoingLight+=skyFill*bounce;
+      #include <opaque_fragment>
+    `);
+  };
+  return material;
+}

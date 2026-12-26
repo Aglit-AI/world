@@ -93,6 +93,27 @@ export function nile({id,x,z,work},ground,{parent},store,offset){
     face([[-.36,16,17.74],[.36,16,17.74],[.56,14.41,18.05],[.1,14.18,18.27],[-.48,14.47,18.01]],ochre);
     oval(.06,13.22,18.04,.97,.14,.16,sand,0,0,10);
     rings([[17.41,.37,.41,17.3],[18.25,.61,.62,16.92],[19.23,.52,.45,16.34],[20.22,.18,.29,15.43]],8,[ochre,sand,ochre],.85);
+    // The monument is carved from a single ledge. The terrain tile can
+    // slope away by several metres between the shoulders and the toes.
+    // Extend a bed of limestone down to the local grade without moving the
+    // surveyed crest or changing the unequal lengths of the two forelegs.
+    const apron=[[8.8,7.45],[13,8.1],[18,7.2],[22.4,6.93],[27.3,6.86],[32,6.8],[35.6,6.68],[36.6,6.05]];
+    const floor=Math.min(...apron.flatMap(([z,w])=>[-w,0,w].map(a=>grade(a,z))));
+    if(floor<-.12){
+      const bed=apron.map(([z,w])=>[z,w,Math.min(-.38,grade(-w,z),grade(0,z),grade(w,z))-.75]);
+      const edge=(i,s,h=0)=>[s*(bed[i][1]+h*.28),-.09+h*(bed[i][2]+.09),bed[i][0]];
+      const strata=[0,.15,.21,.59,1],rock=[honey,clay,buff,sand];
+      for(let i=1;i<bed.length;i++){
+        face([edge(i-1,-1),edge(i,-1),edge(i,1),edge(i-1,1)],sand);
+        const [z,w]=bed[i],[a,r]=bed[i-1];
+        contact(0,(z+a)/2,w+r,z-a,-.09);
+        for(let j=1;j<strata.length;j++){
+          const h=strata[j-1],l=strata[j];
+          for(const s of both)face([edge(i-1,s,h),edge(i,s,h),edge(i,s,l),edge(i-1,s,l)],rock[j-1]);
+          if(i===bed.length-1)face([edge(i,1,h),edge(i,-1,h),edge(i,-1,l),edge(i,1,l)],rock[j-1]);
+        }
+      }
+    }
     // The rose granite Dream Stela has a round head above a field of text.
     block(0,1.28,18.96,2.21,2.65,.61,0x935d49);
     beam([0,2.59,18.66],[0,2.59,19.26],1.1,0x935d49,1.1,22);

@@ -199,7 +199,7 @@ function quadWall(b,{x,z,u,v,l,courtyard,base,wall,box,tri,quad}){
   if(!courtyard)quad(p(0,wall-.78,.9),p(l,wall-.78,.9),p(l,wall,0),p(0,wall,0),clay);
 }
 
-function churchWall(b,{x,z,u,v,l,i,wall,base,box,tri,quad}){
+export function churchWall(b,{x,z,u,v,l,i,wall,base,box,tri,quad}){
   if(l<2.9)return;
   const {p,band,arch}=surface(x,z,(u-x)/l,(v-z)/l,{box,tri,quad});
   if(i!==b.campusArt.edge){

@@ -336,7 +336,7 @@ export function update(dt) {
   together.share(dt, animals);
   bond.update(dt);
   pets.update(dt, t);
-  { const m = pets.mineNow(); if (m && m.fig && m.root.visible) { const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < Math.min(bestD, 2.6) && G.player.speed < 1) best = m; } }
+  { const m = pets.mineNow(); if (m && m.fig && m.root.visible && !journal.seen(m.k.id)) { const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < Math.min(bestD, 2.6) && G.player.speed < 1) best = m; } }
   aimPost(best, t);
   tickHearts(dt);
   tickDrops(dt);
@@ -459,15 +459,20 @@ function aimPost(a, t) {
   post.ref = a; post.enabled = true;
   post.x = a.x; post.z = a.z; post.y = a.y;
   post.radius = 0.5 + 0.4 * a.k.size;
-  if (a === pets.mineNow()) { post.prompt = 'Visit'; post.label = petName(); return; }
   post.prompt = journal.seen(a.k.id) ? 'Pet' : 'Record';
-  post.label = a.name;
+  post.label = a === pets.mineNow() ? petName() : a.name;
 }
 const petName = () => { const q = pets.list()[pets.outNow()]; return q ? q.n : ''; };
 function usePost() {
   const a = post && post.ref; if (!a || !a.fig) return false;
   const t = clock(), k = a.k;
-  if (a === pets.mineNow()) { a.joy = 1.6; hearts(a, 3); sfx('pet', a.x, a.z); call(k, a.x, a.z, a.baby ? 1.5 : 1.2, 0.6); journal.toggle(true); return true; }
+  if (a === pets.mineNow()) {
+    if (journal.seen(k.id)) return false;
+    meet(k);
+    aimPost(null);
+    if (G.focus === post) G.focus = null;
+    return true;
+  }
   a.friend=t+45; a.hop=.6; a.joy=1.6;
   hearts(a,4); sfx('pet',a.x,a.z);
   meet(k);

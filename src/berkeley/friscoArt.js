@@ -1334,7 +1334,7 @@ export const friscoArt={
   "name": "Aurora",
   "artist": "Ruth Asawa",
   "material": "Polished stainless steel",
-  "type": "sculpture",
+  "type": "fountain",
   "place": "Bayside Plaza, San Francisco, California",
   "tags": [
     "SF",
@@ -1354,34 +1354,40 @@ export const friscoArt={
     }
   ],
   "source": "https://oac.cdlib.org/findaid/ark%3A%2F13030%2Fc8s185rz_aspace_ref624_1na",
-  "reference": "https://www.bigartloop.org/map",
+  "reference": "https://ruthasawa.com/wp-content/uploads/2021/10/Aurora.pdf#page=1",
   "center": [
-    37.7925207,
-    -122.3915161
+    37.792516,
+    -122.391503
   ],
   "view": [
-    37.7924938,
-    -122.3914706
+    37.7925009,
+    -122.3914432
   ],
-  "pitch": 0.166,
-  "radius": 2.5,
+  "pitch": -0.143,
+  "radius": 3.33,
   "clearance": 0,
   "pose": [
     [
-      3.13,
-      1.65,
-      4.67
+      10.85,
+      2.99,
+      -2.63
     ],
     [
       0,
-      0.7,
+      2.14,
       0
     ],
-    41
+    42
   ],
   "hint": "Count a few triangular folds around the rim.",
-  "fact": "Ruth Asawa folded the logic of origami into a fountain. A hundred and twenty steel triangles fit inside a circle, each one catching a slightly different piece of the sky.",
-  "estimatedHeight": 1.8
+  "fact": "Fold a strip of paper into a zigzag and try bending it into a ring. Ruth Asawa took that idea to the waterfront, welding 120 triangles of stainless steel together. The opening in Aurora frames a little round view of the bay from the plaza.",
+  "estimatedHeight": 4.1,
+  "year": 1986,
+  "yearEvent": "completed",
+  "mapPoint": "https://www.openstreetmap.org/node/2840131401",
+  "approachSource": "https://www.openstreetmap.org/way/774711630",
+  "survey": "USGS CA_SanFrancisco_1_B23. The principal axis of 16 returns above 5.31 m within 3.1 m of the map pin on its eastern side suggests a ring plane running 0.38 east and 0.92 south. Center estimated 1.4 m east of the pin. Highest nearby return 7.24 m, paving near 3.1–3.3 m. Published ring diameter 13 ft. Pool roughly 6.6 m across from way 1168879938. Fold angles and water streams interpreted.",
+  "dimensionsSource": "https://oac.cdlib.org/findaid/ark%3A%2F13030%2Fc8s185rz_aspace_ref624_1na"
 },
   "sf-buckyball":{
   "model": "frisco",
@@ -1408,34 +1414,38 @@ export const friscoArt={
     }
   ],
   "source": "https://www.exploratorium.edu/exhibits/buckyball",
-  "reference": "https://www.bigartloop.org/map",
+  "reference": "https://www.openstreetmap.org/way/1390720125",
   "center": [
-    37.801257,
-    -122.39878
+    37.80124625,
+    -122.39875936
   ],
   "view": [
-    37.8011941,
-    -122.3988482
+    37.80114459,
+    -122.39883767
   ],
-  "pitch": -0.209,
+  "pitch": -0.17,
   "radius": 3.94,
   "clearance": 0,
   "pose": [
     [
-      -11.11,
-      5.18,
-      12.96
+      -10.4,
+      5.25,
+      14.86
     ],
     [
       0,
-      2.97,
+      4.49,
       0
     ],
     41
   ],
   "hint": "Find a five-sided window among the hexagons.",
   "fact": "Leo Villareal tucked a second luminous sphere inside the first. Pick a pentagon on the outer shell and look through it to see the smaller cage suspended in the same space.",
-  "height": 7.62
+  "height": 7.62,
+  "mapPoint": "https://www.openstreetmap.org/node/6433062291",
+  "approachSource": "https://www.openstreetmap.org/way/405280551",
+  "dimensionsSource": "https://www.exploratorium.edu/exhibits/buckyball",
+  "survey": "USGS CA_SanFrancisco_1_B23. Outer frame sphere fit on 38 returns, around 0.90 m east and 0.35 m south of the pin, radius 3.57 m. Highest return 10.63 m and paving around 3.67 m. Retained museum height 25 ft. A faceted sphere has a smaller measured span than its circumscribed sphere. Plaza apron approximated within mapped Pier 15 outline."
 },
   "sf-skygate":{
   "model": "frisco",

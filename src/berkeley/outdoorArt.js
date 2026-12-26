@@ -11,7 +11,7 @@ export const outdoorArt={
     hint:'Find the clock above the steps east of the library.',
     fact:'John Galen Howard capped the granite tower with a spire of white marble. Below the 61 bells, the cool lower floors hold a very different collection, including fossils from the La Brea Tar Pits.',
     source:'https://visit.berkeley.edu/campus-attractions/campanile-sather-tower/history-campanile/about',
-    center:[37.87206,-122.257832],view:[37.872039,-122.257939],pitch:-.72
+    center:[37.87206,-122.257832],view:[37.871991,-122.258128],pitch:-.31
   },
   'berkeley-rondo-ii':{
     name:'Rondo II',year:2013,artist:'Bruce Beasley',material:'Stainless steel',type:'sculpture',

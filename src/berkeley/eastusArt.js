@@ -172,6 +172,8 @@ export const eastusArt={
     survey:{source:'USGS 3DEP NY_NewYorkCity',radius:18.29,inliers:636,tolerance:.2,
       reference:[40.746411,-73.84512],offset:[4.36,2.19]},
     center:[40.7463913,-73.84506832], view:[40.746348,-73.8457259], pitch:-0.35,
-    height:42.67, width:36.58, radius:48, clearance:0, pose:[[-62,15,40],[0,19.9,0],49]
+    reference:'https://s-media.nyc.gov/agencies/lpc/lp/1925.pdf',
+    dimensionsSource:'https://s-media.nyc.gov/agencies/lpc/lp/1925.pdf',
+    height:42.67, width:36.58, radius:48, clearance:0, pose:[[-74,19,48],[0,27,0],49]
   },
 }

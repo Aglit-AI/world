@@ -16,7 +16,7 @@ import * as soar from './soar.js';
 import * as friends from './friends.js';
 
 export { build as buildSlime, makeCompanion, cleanLook };
-let scene = null, pet = null, post = null, still = 0, checkT = 0, offer = 0, playing = false, fightT = 0;
+let scene = null, pet = null, post = null, still = 0, checkT = 0, playing = false, fightT = 0;
 const _h = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, air: false, still: true, fight: false }, AIR = { glide: 1, climb: 1, swim: 0 };
 
 /** The hero as the pet sees them. */
@@ -44,20 +44,22 @@ export function stroke() {
   pet.mood('happy',2.6); pet.jump(2.6); pet.wobble(.8); pet.burst(6);
   sound('chime',.35); return true;
 }
-const liftWord=()=>G.sys.wildlife?.journal.seen('pet_slime')?'Visit':'Record';
 function use() {
   const journal=G.sys.wildlife?.journal;
-  if(!journal)return false;
-  if(!journal.meet({id:'pet_slime',name:'Slime'})) journal.toggle(true);
-  return stroke();
+  if (!post.enabled || !journal?.meet({id:'pet_slime',name:'Slime'})) return false;
+  post.enabled = false;
+  if (G.focus === post) G.focus = null;
+  return true;
 }
 /** carry/ (TEAMS.md): the companion, to hold it. While pet.s.held is set this module leaves it to carry/. */
 export const companion = () => pet;
 /** Only offered when nothing else is, and only to somebody who turns to the slime. */
 function offered() {
+  const journal = G.sys.wildlife?.journal;
+  if (!journal || journal.seen('pet_slime')) return false;
   if (!pet.fig.root.visible || G.mode !== 'play' || G.combat.inCombat || G.uiHold || _h.air || pet.s.moving) return false;
-  const p = G.player, dx = pet.s.x - p.pos.x, dz = pet.s.z - p.pos.z, d = Math.hypot(dx, dz); if (d > 2.7 || (still < 0.12 && offer <= 0)) return false;
-  const a = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - p.yaw), Math.cos(Math.atan2(dx, dz) - p.yaw))); if (a > (offer > 0 ? 3.2 : d < 1.1 ? 1.6 : 0.95)) return false;
+  const p = G.player, dx = pet.s.x - p.pos.x, dz = pet.s.z - p.pos.z, d = Math.hypot(dx, dz); if (d > 2.7 || still < 0.12) return false;
+  const a = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - p.yaw), Math.cos(Math.atan2(dx, dz) - p.yaw))); if (a > (d < 1.1 ? 1.6 : 0.95)) return false;
   for (const it of G.interactables) if (it !== post && it.enabled && !it.auto && Math.hypot(it.x - p.pos.x, it.z - p.pos.z) < 3.4 + (it.radius || 0)) return false; return true;
 }
 
@@ -73,7 +75,7 @@ function start(event) {
   if(pending&&!event?.returning&&(!saved||!sameLook(saved,l))){
     emit('pet:changed',{look:l});emit('save:request',{});
   }
-  pet.s.born = false; still = 1; offer = 0; fightT = 0;
+  pet.s.born = false; still = 1; fightT = 0;
   post = { id: 'pet', kind: 'pet', x: 0, y: 0, z: 0, radius: 0.1, prompt: 'Record', label: l.name, enabled: false, auto: false, obj: null, ref: null, _m: null, use }; G.interactables.push(post);
 }
 const near = (p, r) => !p || !Number.isFinite(p.x) || Math.hypot(p.x - pet.s.x, p.z - pet.s.z) < r;
@@ -105,7 +107,6 @@ export function update(dt) {
   if (!pet.fig.root.visible) { pet.show(true); pet.s.born = false; }
   pet.update(dt); pet.fig.glow(G.env.night || 0);
   const c = G.cam, close = Math.hypot(c.x - pet.s.x, c.y - pet.s.y - 0.5, c.z - pet.s.z) < 1.25 * look.size; pet.fig.body.visible = !close;          // never fills the picture
-  if (offer > 0) { offer -= dt; if (offer <= 0) post.prompt = liftWord(); } else if (post.prompt !== liftWord()) post.prompt = liftWord();
   post.x = pet.s.x; post.y = p.pos.y; post.z = pet.s.z; checkT -= dt; if (checkT <= 0) { checkT = 0.15; post.enabled = offered(); if (!G.interactables.includes(post)) G.interactables.push(post); } else if (post.enabled && (G.combat.inCombat || v > 0.4)) post.enabled = false;
 }
 /** After the camera of the game: the styler has its own, and its own clock. True while it is open. */

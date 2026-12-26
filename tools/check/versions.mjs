@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { revisionCache } from './revision-cache.mjs';
 import path from 'node:path';
 import { route } from '../../server/static.mjs';
-import { checkFiles } from './modules.mjs';
+import { checkFiles, includeVendorModules } from './modules.mjs';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.md': 'text/markdown; charset=utf-8', '.txt': 'text/plain; charset=utf-8',
@@ -47,6 +47,7 @@ export function createVersions({ root, quietMs = 3000, keep = 80, inUseMs = 6 * 
     }
     if (sign(list()) !== sig) return 'moving';                         // something was saved while we read: wait for quiet again
     const texts = new Map(); for (const [rel, f] of files) texts.set(rel, TEXT.test(rel) ? f.buf.toString('utf8') : '');   // others only need to be there
+    includeVendorModules(root, texts);
     const problems = checkFiles(texts); if (!texts.has('index.html')) problems.unshift({ file: 'index.html', line: 0, msg: 'index.html is missing', key: 'index.html | missing' });
     const known = new Set(before ? before.problems.map((p) => p.key) : []);
     const fresh = before ? problems.filter((p) => !known.has(p.key)) : [];

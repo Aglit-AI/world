@@ -5,6 +5,9 @@ import {box,createStore} from '../../climb/solids.js';
 import {compactGraphics as coarse} from '../../quality/index.js';
 import {retire} from './campus.js';
 const sites=[
+ ['coit',37.802377,-122.405841,370,-8.7,-38,.23,'Coit Tower'],
+ ['louvre',48.861027,2.335859,315,-60,-19,.145,'Pyramide du Louvre'],
+ ['fushimi',34.967131,135.772653,335,-30,1.8,.19,'Fushimi Inari Taisha'],
  ['bridge',37.81975427,-122.47854393,1470,0,0,0,'Golden Gate Bridge'],
  ['tokyo',35.65858,139.745432,740,144,196,.51,'Tokyo Tower'],
  ['beijing',39.9158956,116.3908139,555,10,87,.205,'Hall of Supreme Harmony'],
@@ -18,6 +21,9 @@ const sites=[
  ['shop',37.8723029,-122.268629,277,-11,24,.07,'McDonald’s']
 ];
 const load={
+  coit:()=>import('./coit.js').then(m=>[m,m]),
+  louvre:()=>import('./louvre.js').then(m=>[m,m]),
+  fushimi:()=>import('./fushimi.js').then(m=>[m,m]),
   rotunda:()=>Promise.all([import('./rotundaPlan.js'),import('./rotunda.js')]),
   tokyo:()=>Promise.all([import('./tokyoPlan.js'),import('./tokyo.js')]),
   bridge:()=>Promise.all([import('./bridgePlan.js'),import('./span.js')]),
@@ -40,11 +46,13 @@ function inside(x,z,ring){
 export function reviewedSites(G,root,origin,district){
   const {frame}=district,solids=createStore();
   let site,node,plan,renderer,epoch=0,rev=-1,cx,cz,dx,dz,basis,next=0;
+  // Keep retry delays local to the failed landmark.
+  const retryAfter=new Map();
   function clear(){
     epoch++;
     if(node){retire(node);frame.reviewRevision=(frame.reviewRevision||0)+1}
     site=node=plan=renderer=null;
-    rev=-1;solids.clear();frame.surveyCovers=null;
+    rev=-1;solids.clear();frame.surveyCovers=null;frame.reviewPaving=null;
   }
   function locate(){
     [cx,cz]=frame.position(site[1],site[2]);
@@ -68,6 +76,15 @@ export function reviewedSites(G,root,origin,district){
     if(site[0]==='rotunda'){
       node.position.set(cx-plan.c[0],floor+.135-plan.floor,cz-plan.c[1]);
       renderer.contacts(plan,solids,origin,cx,cz,floor+.135);
+    }else if(site[0]==='coit'){
+      renderer.contacts(plan,solids,origin,cx,cz,floor,node,district);
+    }else if(site[0]==='louvre'){
+      renderer.contacts(plan,solids,origin,cx,cz,floor);
+    }else if(site[0]==='fushimi'){
+      const x=plan.hall.x;
+      const delta=district.ground(cx+x*Math.cos(plan.yaw),cz-x*Math.sin(plan.yaw))-floor;
+      node.getObjectByName('outer-hall').position.y=delta;
+      renderer.contacts(plan,solids,origin,cx,cz,floor,delta);
     }else if(plan.parts){
       for(const part of plan.parts){
         const [x,z,w,d,theta]=part.b,[bottom,top]=part.y;
@@ -90,6 +107,18 @@ export function reviewedSites(G,root,origin,district){
   function covers(b){
     if(!node||b.campusArt||b.authored||b.draw||b.steps||b.colonnade||b.entryId||b.profile)return false;
     const x=b.x-cx,z=b.z-cz;
+    if(site[0]==='coit')return renderer.covers(b,cx,cz);
+    if(site[0]==='louvre')return Math.abs(x)<58&&Math.abs(z)<58&&renderer.covers(b,cx,cz);
+    if(site[0]==='fushimi'){
+      const ring=b.rim?.[0];
+      if(!ring?.length||Math.abs(x)>33||Math.abs(z)>21)return false;
+      let l=Infinity,r=-Infinity,n=Infinity,s=-Infinity;
+      for(const [u,v] of ring){
+        l=Math.min(l,u-cx);r=Math.max(r,u-cx);n=Math.min(n,v-cz);s=Math.max(s,v-cz);
+      }
+      const match=(a,b,c,d)=>Math.max(Math.abs(l-a),Math.abs(r-b),Math.abs(n-c),Math.abs(s-d))<1.6;
+      return match(-6.36,5.88,-14.68,14.68)||match(12.23,25.94,-10.28,7.34);
+    }
     // The dome comes as overlapping raised outlines and eight full-height
     // piers. Keep the theatre and the colonnades outside the drum intact.
     if(site[0]==='rotunda')return x*x+z*z<31**2 &&
@@ -108,6 +137,18 @@ export function reviewedSites(G,root,origin,district){
     node=subject;renderer=art;plan=p;
     if(coarse)node.traverse(m=>{if(m.isMesh)m.castShadow=false});
     node.name=site[7];locate();place();root.add(node);
+    // Limit automatic wildflowers and grass to the edges of hard plazas.
+    if(key==='louvre'||key==='fushimi'){
+      const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
+      frame.reviewPaving=(x,z)=>{
+        const a=x-cx,b=z-cz;
+        if(Math.abs(a)>77||Math.abs(b)>77)return false;
+        const u=a*c-b*s,v=Math.abs(a*s+b*c);
+        if(key==='fushimi')return (u>=-31&&u<12&&v<3.35)||(u>=12&&u<26&&v<7.35);
+        return (Math.abs(u)<=39&&v<=39)||(u>=-65&&u<=-39&&v<=14)||
+          (Math.abs(u)<5&&v<51)||(u>39&&u<51&&v<5);
+      };
+    }
     frame.surveyCovers=covers;frame.reviewRevision=(frame.reviewRevision||0)+1;
     if(location.hash==='#dev')console.info('[world] Reviewed',node.name);
   }
@@ -123,12 +164,15 @@ export function reviewedSites(G,root,origin,district){
     });
     if(chosen!==site){
       if(site)clear();
+      if(!chosen)return;
+      const key=chosen[0];
+      if(!immediate&&now<(retryAfter.get(key)||0))return;
+      retryAfter.delete(key);
       site=chosen;
-      if(!site)return;
       locate();
       const stamp=epoch;
-      build(stamp,site[0]).catch(error=>{
-        if(epoch===stamp){clear();next=performance.now()+30000;console.warn('Keeping map outline',error)}
+      build(stamp,key).catch(error=>{
+        if(epoch===stamp){clear();retryAfter.set(key,performance.now()+30000);console.warn('Keeping map outline',error)}
       });
     }else if(site&&changed)locate();
     if(node&&rev!==district.outer.revision)place();

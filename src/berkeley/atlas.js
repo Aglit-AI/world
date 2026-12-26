@@ -1,3 +1,4 @@
+import { observationLayer } from '../sightingMap.js';
 import {t, htmlText as msg, number as formatNumber} from '../i18n.js';
 import {artDirectory,browseArt,searchArt,asDestination} from './artLibrary.js';
 import {fold,landmarks,worldwide,authored,songMatches} from './search.js';
@@ -158,7 +159,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       <div class="atlas-status" role="status"></div>
       <div class="atlas-list scroll"></div>
       ${readCoverage&&!preview?'<details class="atlas-coverage"><summary>'+msg('map.coverage','Map coverage · {distance} m around you',{distance:180})+'</summary><div></div></details>':''}
-      <small><a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">© Overture Maps Foundation</a> · MLIT PLATEAU (modified) · Photon · <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0) · OpenFreeMap · OpenMapTiles · USGS 3DEP / The National Map · IGN France BD ORTHO · GSI Japan seamless aerial imagery (modified) · Mapzen · Weather adapted from <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) · NWS · GTFS via MobilityData · <a href="https://mvgo.org/developers/" target="_blank" rel="noopener">MVgo</a> (<a href="https://opendatacommons.org/licenses/by/1-0/" target="_blank" rel="noopener">ODC-BY</a>) · Aircraft © <a href="https://www.adsb.lol/" target="_blank" rel="noopener">adsb.lol contributors</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>, delayed, landings inferred) · Signal timing simulated</small>
+      <small><a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">© Overture Maps Foundation</a> · MLIT PLATEAU (modified) · Photon · <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (CC BY 4.0) · OpenFreeMap · OpenMapTiles · USGS 3DEP / The National Map · © IGN France BD ORTHO / RGE ALTI (modified) · GSI Japan seamless aerial imagery (modified) · Mapzen · Weather adapted from <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) · NWS · GTFS via MobilityData · <a href="https://mvgo.org/developers/" target="_blank" rel="noopener">MVgo</a> (<a href="https://opendatacommons.org/licenses/by/1-0/" target="_blank" rel="noopener">ODC-BY</a>) · Aircraft © <a href="https://www.adsb.lol/" target="_blank" rel="noopener">adsb.lol contributors</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>, delayed, landings inferred) · Signal timing simulated</small>
     </div>
   </section>`;
   const $=s=>body.querySelector(s),view=$('.map-view'),tiles=$('.atlas-tiles'),pins=$('.atlas-pins'),status=$('.atlas-status'),list=$('.atlas-list'),input=$('input');
@@ -169,14 +170,30 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     $('.atlas-nav button:last-child').setAttribute('aria-label',t('map.origin','Center on starting point'));
   }
   const me=project(...frame.coords(px,pz)),images=new Map();
+  let observations;
   const drawDetail=detailLayer($('.atlas-detail'));
   // A street can have dozens of labelled segments, and a campus site may
   // be present in both layers. Keep a single nearby result per named place.
   const locations=new Map();
+  // Resolve aliases already present in this street scene synchronously.
+  // Otherwise a duplicate POI appears until the worldwide search catches up.
+  const localAliases=new Map();
+  for(const row of names){
+    const work=row[8];
+    if(row[4]!=='artwork'||!work?.mapAliases)continue;
+    for(const name of work.mapAliases){
+      const key=fold(name),records=localAliases.get(key)||[];
+      records.push([row[7],work]);
+      localAliases.set(key,records);
+    }
+  }
   const near=names.map(([name,x,z,major,type,title,entry,artId,work])=>({name,major,type,title,artId:type==='artwork'?artId:undefined,tags:type==='artwork'?fold(entry):'',entry:type==='entrance'?entry:null,d:Math.hypot(x-px,z-pz),loc:frame.coords(x,z),...(type==='artwork'&&work?asDestination([artId,work]):{})})).sort((a,b)=>a.d-b.d).filter(p=>{
     const key=p.key=fold(p.name);
+    const alias=localAliases.get(key),titleAlias=p.title&&localAliases.get(fold(p.title));
+    if((alias&&sameArtPin(p,alias))||(titleAlias&&sameArtPin(p,titleAlias)))return false;
     const matches=locations.get(key)||[];
-    if(matches.some(q=>Math.hypot(q.loc[0]-p.loc[0],q.loc[1]-p.loc[1])<.0015))return false;
+    // Two named works can be neighbours. Keep distinct art IDs selectable.
+    if(matches.some(q=>p.artId?q.artId===p.artId:Math.hypot(q.loc[0]-p.loc[0],q.loc[1]-p.loc[1])<.0015))return false;
     matches.push(p);locations.set(key,matches);return true;
   });
   const doors=near.filter(p=>p.entry);
@@ -252,10 +269,20 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     artRequest?.abort();artRequest=null;
     request?.abort();request=null;
   }
+  // Local labels on long sites can mark an entrance plaza or viewpoint
+  // well away from the surveyed centre. Only merge declared aliases.
+  function sameArtPin(p,rows){
+    if(p.entry||p.artId||!p.loc)return false;
+    const label=fold(p.title||p.name);
+    return rows.some(([,w])=>w.mapAliases?.some(a=>fold(a)===label||fold(a)===fold(p.name))&&
+      metres(w.center,p.loc)<=Math.min(250,Math.max(80,3*(w.buildingFootprint?.[0]||0))));
+  }
   function mergeArt(items,rows){
     if(!rows.length)return items;
     const ids=new Set(rows.map(([id])=>id));
-    const places=items.filter(p=>!ids.has(p.artId));
+    // Keep an authored approach for the same mapped object. Only explicit
+    // local aliases qualify. Preserve entrances and unrelated namesakes.
+    const places=items.filter(p=>!ids.has(p.artId)&&!sameArtPin(p,rows));
     const exact=places.filter(p=>p.key===fold(input.value.trim()));
     return [...exact,...rows.map(asDestination),...places.filter(p=>!exact.includes(p))];
   }
@@ -485,6 +512,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     }
     for(const [k,img] of images)if(!wanted.has(k)){img.remove();images.delete(k)}
     drawDetail(cx,cy,size(),w,h);
+    if(observations){observations(level,count,tile,ox,oy,w,h);return}
     const placed=[],active=new Set();
     function pin(pos,label,kind,item){
       const x=w/2+(pos[0]-cx-Math.round(pos[0]-cx))*size(),y=h/2+(pos[1]-cy)*size();
@@ -528,7 +556,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   function redraw(){if(!queued){queued=true;requestAnimationFrame(()=>{queued=false;if(view.isConnected)draw()})}}
   function scale(d,x=0,y=0){
     const before=size();
-    zoom=Math.max(2,Math.min(19,zoom+d));
+    zoom=Math.max(2,Math.min(observations?5:19,zoom+d));
     cx+=x*(1/before-1/size());cy=Math.max(0,Math.min(1,cy+y*(1/before-1/size())));
     redraw();
   }
@@ -591,6 +619,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   view.onpointerup=e=>{
     pointers.delete(e.pointerId);
     if(pinch){pinch=drag=null;return}
+    if(observations){drag=null;return}
     if(!drag||!e.isPrimary)return;
     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6){
       if(drag.pin){const pin=drag.pin;drag=null;pin.click();return}
@@ -616,8 +645,20 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       !featured.some(q=>Math.abs(q.loc[0]-p.loc[0])+Math.abs(q.loc[1]-p.loc[1])<.0005));
     // Keep authored entrances and exact matches before the general suggestions.
     const indoor=malls.filter(p=>terms.every(t=>p.key.includes(t)));
-    return [...indoor,...featured,...matches.filter(i=>i.entry||i.key===key),...suggestions,
+    const candidates=[...indoor,...featured,...matches.filter(i=>i.entry||i.key===key),...suggestions,
       ...matches.filter(i=>!i.entry&&i.key!==key),...songMatches(key)];
+    // A campus tower is both a named building and an artwork. Keep the
+    // authored approach, including its camera, when both name the same site.
+    const art=candidates.filter(p=>p.artId),seenArt=new Set();
+    return candidates.filter(p=>{
+      if(p.artId){
+        if(seenArt.has(p.artId))return false;
+        seenArt.add(p.artId);
+        return true;
+      }
+      return p.entry||!p.loc||!art.some(q=>fold(q.name)===fold(p.name)&&
+        Math.hypot(q.loc[0]-p.loc[0],q.loc[1]-p.loc[1])<.0007);
+    });
   }
   function local(){
     cancelSearch();
@@ -684,7 +725,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
         const name=[...new Set([p.name,[p.housenumber,p.street].filter(Boolean).join(' '),p.city,p.state,p.country].filter(Boolean))].join(', ');
         const region=localityRegion(p);
         return {name,loc:[lat,lon],title:p.name||[p.housenumber,p.street].filter(Boolean).join(' ')||region[0],region:region.length?region:undefined};
-      }).filter(i=>i.name&&Math.abs(i.loc[0])<=85&&Math.abs(i.loc[1])<=180);
+      }).filter(i=>i.name&&Math.abs(i.loc[0])<=85&&Math.abs(i.loc[1])<=180&&!sameArtPin(i,regional));
       if(nearby.length||hits.length){
         const first=nearby.filter(p=>p.mall||p===station||p.view||p.entry||p.key===fold(q)).slice(0,6);
         const rest=nearby.filter(p=>!first.includes(p));
@@ -702,7 +743,18 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   };
   const observer=new ResizeObserver(()=>{if(view.isConnected)draw();else {observer.disconnect();request?.abort();stopCoverage?.()}});
   observer.observe(view);
-  if(range?.regions?.length){
+  if(range?.taxon && range.places?.length){
+    function center(place){
+      [cx,cy]=project(place.lat,place.lon);
+      zoom=place.zoom||4;
+      if(view.clientWidth<480 && zoom===3) zoom=2.65;
+      draw();
+    }
+    observations=observationLayer(view,$('.map-side'),range,center);
+    nav[2].setAttribute('aria-label',t('guide.center','Reset sighting map'));
+    nav[2].onclick=()=>center(range.places[0]);
+    center(range.places[0]);
+  }else if(range?.regions?.length){
     const items=range.regions.map(r=>({name:r.name,loc:[r.lat,r.lon],range:true}));
     results(items,'');
     nearby.setAttribute('aria-pressed','false');

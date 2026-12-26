@@ -71,7 +71,7 @@ async function records(d,ids,signal){
   }
   await Promise.all(Array.from({length:Math.min(3,jobs.length)},worker));
   signal?.throwIfAborted();
-  const rows=await translatedRows(ids.map(id=>pages.get(Math.floor(id/d.chunk))[id%d.chunk]));
+  const rows=await translatedRows(ids.map(id=>pages.get(Math.floor(id/d.chunk))[id%d.chunk]),signal);
   signal?.throwIfAborted();
   return rows;
 }
@@ -80,13 +80,33 @@ export async function browseArt(offset,size,signal){
   const length=Math.max(0,Math.min(d.total-offset,size,24));
   return records(d,Array.from({length},(_,i)=>offset+i),signal);
 }
-export async function localArt(i,j,signal){
+// The atlas and dense street tiles share the same paged posting tree.
+// Do not queue subsequent records until the previous area has been installed.
+export async function* localArtBatches(i,j,signal){
   const d=await artDirectory();
   i=((i%N)+N)%N;
   const cell=(i>>7)+128*(j>>7);
-  if(!(d.bits.charCodeAt(cell>>3)&(1<<(cell&7))))return [];
-  const ids=await posting(d,'g'+(i+j*N),0,signal);
-  return records(d,ids,signal);
+  if(!(d.bits.charCodeAt(cell>>3)&(1<<(cell&7))))return;
+  const token='g'+(i+j*N);
+  let cursor=0;
+  while(cursor<d.total){
+    const ids=await posting(d,token,cursor,signal);
+    // A floor lookup beyond the last full block returns that same block.
+    if(!ids.length||ids[0]<cursor)return;
+    const count=3*d.chunk;
+    for(let n=0;n<ids.length;n+=count){
+      signal?.throwIfAborted();
+      yield await records(d,ids.slice(n,n+count),signal);
+    }
+    if(ids.length<1024)return;
+    cursor=ids.at(-1)+1;
+  }
+}
+// Keep the old entry point for clients holding the previous street module.
+export async function localArt(i,j,signal){
+  const rows=[];
+  for await(const group of localArtBatches(i,j,signal))rows.push(...group);
+  return rows;
 }
 export async function searchArt(query,cursor=0,limit=20,signal){
   const words=query.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().split(/[^\p{L}\p{N}]+/u);

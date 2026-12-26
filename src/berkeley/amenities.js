@@ -95,6 +95,16 @@ export function storefront(b,{ground,box,put,quad,sheet}){
   const cafe=type==='coffee',curtain=type==='noodles'||type==='tea'&&b.design==='court';
   const canopy=!curtain&&!['books','pharmacy','bike'].includes(type);
   const reach=Math.max(.98,Math.min(b.front.space-.15,canopy?1.85:1.28));
+  // A level sill projects beyond the wall. Support its downhill end on
+  // the terrain without raising the doorway or blocking the public walk.
+  let low=y;
+  for(const u of [-w/2,0,w/2]){
+    const [x,,z]=point(u,0,.85);
+    const grade=ground(x,z);
+    if(Number.isFinite(grade))low=Math.min(low,grade);
+  }
+  const drop=Math.min(3,y-low)+.08;
+  piece(0,(.12-drop)/2,.4,w-.13,.12+drop,.86,'#8f8277');
   // Deep frames, a recessed warm shop window and a continuous stone sill.
   piece(0,h*.47,.38,w,h*.94,.25,wood);
   piece(0,h*.48,.54,w-.24,h*.82,.13,cafe?'#653343':'#65414b');

@@ -89,16 +89,62 @@ function styleLook(style, vary=false) {
   look.volume=100+offset(3);
   return look;
 }
-function randomLook(gender,previous,unrestricted) {
-  const pool=styles.filter(s=>gender==='any'||s[1]===gender);
-  const different=pool.filter(s=>s[3]!==previous?.cut);
-  const style=pick(different.length?different:pool);
-  const look=styleLook(style,true);
-  // Occasionally mix coordinated hair and clothes across styles.
-  if(Math.random()<.15) {
-    const other=pick((unrestricted?styles:pool).filter(s=>s[3]!==style[3]));
-    if(other && !look.hat && !other[3].includes('twins')){look.cut=other[3];look.fringe=other[4];}
+// Deal without replacement. Each category gets its own deck, so a new
+// hairstyle never implies a fixed costume, skin tone or eye colour.
+const decks=new Map();
+function deal(key,choices,last){
+  let deck=decks.get(key);
+  if(!deck?.length){
+    deck=[...choices];
+    for(let i=deck.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [deck[i],deck[j]]=[deck[j],deck[i]];
+    }
+    decks.set(key,deck);
   }
+  if(deck.length>1&&deck[deck.length-1]===last)deck.unshift(deck.pop());
+  return deck.pop();
+}
+const cuts={
+  male:['sweep','shag','ivy','bramble','spikes','part','wispy','swept','knot','curls','bob'],
+  female:['twins','buns','long','lob','braid','bob','tail','low','fringe','hime','pony','tails','shag','part']
+};
+// Main fabric, lower garment, trim, lining, highlights and footwear.
+const swatches=[
+  'indigo ink sand cream maroon walnut','cream maroon gold white rose walnut',
+  'pine iron sand cream sage walnut','rose slate cream white maroon ink',
+  'slate night ice cream blue iron','walnut ink butter cream clay walnut',
+  'night indigo gold ice sky ink','maroon iron sand cream gold walnut',
+  'sage walnut cream white pine walnut','lilac night ice cream violet iron',
+  'sand maroon gold cream walnut iron','ink slate mint ice teal cream',
+  'sky indigo cream white indigo walnut','clay ink butter cream sand iron',
+  'cream pine gold white sage oak','iron ink rose ice maroon night',
+];
+function randomLook(gender,previous,unrestricted) {
+  const pool=styles.filter(s=>s[1]===gender);
+  const look=styleLook(deal('base'+gender,pool),true);
+  const any=unrestricted||gender==='any',male=look.frame==='male';
+  for(const key of [...Object.keys(EXTRAS),'collar','cape','sleeve','legwear','bits'])delete look[key];
+  look.cut=deal(any?'allCuts':gender,any?Object.keys(SHAPES.cut):cuts[gender],previous?.cut);
+  look.fringe=pick(['wisps','wisps','curtain','side','curl']);
+  look.hair=deal('hair',['ink','oak','walnut','maroon','slate','sand','night','cream','iron','lilac','blush'],previous?.hair);
+  look.coat=deal('jackets',Object.keys(SHAPES.coat),previous?.coat);
+  [look.main,look.legs,look.trim,look.accent,look.scarf,look.shoes]=deal('fabric',swatches).split(' ');
+  const sporty=['field','varsity','puffer','coast','bay','studio'].includes(look.coat);
+  const skirt=Math.random()<(male?(any?.085:0):sporty?.33:.76);
+  look.lower=skirt?pick(['pleats','pleats','tiers']):pick(['tapered','tapered','wide']);
+  look.boot=skirt?pick(['laced','tall','tall','snow']):'laced';
+  if(skirt)look.legwear=pick(['tights','socks','bare']);
+  if(!sporty&&Math.random()<.24)look.sleeve=pick(['bell','puff','cuff']);
+  look.bits=pick([look.scarf,look.main,look.trim]);
+  const long=['twins','tails','knot','buns','tail','low'].includes(look.cut);
+  if(look.coat==='robe'&&!skirt)look.collar='high';
+  if(Math.random()<.72)look.hat=long?deal('clips',['pins','starclip','leaves','ribbon','halo','blossom'],previous?.hat)
+    :deal('hats',Object.keys(EXTRAS.hat),previous?.hat);
+  if(look.hat!=='phones'&&Math.random()<(look.hat?.31:.7))look.face=deal('face',Object.keys(EXTRAS.face),previous?.face);
+  if(Math.random()<.37)look.hip=deal('belt',Object.keys(EXTRAS.hip),previous?.hip);
+  if(Math.random()<.24&&!long)look.back=deal('back',['pack','scrolls','sash'],previous?.back);
+  if(Math.random()<.34)look.aura=deal('aura',Object.keys(EXTRAS.aura),previous?.aura);
   return look;
 }
 
@@ -431,6 +477,7 @@ export function designer(parent, changeBase, tryOn, mirror=false, onBack=null) {
       select('Face accessory','face',EXTRAS.face);
       select('Back','back',EXTRAS.back);
       select('Belt','hip',EXTRAS.hip);
+      select('Effects','aura',EXTRAS.aura);
       colors('Color','bits',trim);
     }
     const views=document.createElement('div');

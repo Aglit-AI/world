@@ -1837,6 +1837,7 @@ function groundMove(dt, vx, vz) {
 }
 
 function doJump() {
+  G.sys.real?.balance?.release();
   const v = P.vel;
   v.y = C.JUMP_SPEED * (P.rideJump || 1);                                 // a Cat Horse jumps higher (mount/)
   P.grounded = false; P.airTime = 0; P.fallStart = P.pos.y;
@@ -1869,6 +1870,7 @@ export function launch(yaw, barrel) {
   return true;
 }
 function leaveGround() {
+  G.sys.real?.balance?.release();
   P.grounded = false; P.airTime = 0; P.fallStart = P.pos.y;
   S.coyoteT = COYOTE; S.jumped = false; S.holdLatch = false; S.fallHoldT = 0;
   setBase('air');
@@ -2076,7 +2078,9 @@ function stepGround(dt, act) {
   const sp0 = Math.hypot(v.x, v.z), dot0 = sp0 > 0.1 ? (v.x * wishX + v.z * wishZ) / sp0 : 1;   // src/move/feel.js
   steer(wishX * wishMag * maxSp, wishZ * wishMag * maxSp, groundAccel(sp0, wishMag * maxSp, dot0, wishMag > 0.01) * dt);
   if (wishMag > 0.05) P.yaw = dampAngle(P.yaw, Math.atan2(wishX, wishZ), turnRate(sp0, C.SPRINT_SPEED, C.WALK_SPEED) * (P.shape ? P.shape.turn : 1), dt);
-  const gh = Math.max(groundMove(dt, v.x + S.knockX, v.z + S.knockZ), deckAt(p.x, p.z, p.y));   // carry/: crate tops (TEAMS.md)
+  let gh = Math.max(groundMove(dt, v.x + S.knockX, v.z + S.knockZ), deckAt(p.x, p.z, p.y));
+  const line=G.sys.real?.balance;
+  if(line?.riding)gh=Math.max(gh,line.touch(P,p.x,p.z,p.y,G.time.playSec,true));   // carry/: crate tops (TEAMS.md)
   if (S.blocked) {
     // pushing into a climbable face grabs it after a brief moment
     const into = wishMag > 0.3 ? wishX * S.wallUX + wishZ * S.wallUZ : 0;
@@ -2169,7 +2173,13 @@ function stepAir(dt, act) {
   if (!plunge && v.y < 0 && G.sys.real?.catchCar(nx,nz,p.y,ny)) {
     setBase('ground'); P.fallStart = p.y; P.airTime = 0; return;
   }
-  const gh = floorOf(nx, nz, p.y);   // carry/: crate tops (TEAMS.md)
+  const gh = floorOf(nx, nz, p.y);
+  const line=G.sys.real?.balance;
+  if(line){
+    const surface=line.touch(P,nx,nz,ny,G.time.playSec,false);
+    if(surface>gh){land(surface,-v.y,plunge);return;}
+  }
+  // carry/: crate tops (TEAMS.md)
   if (gh < -C.SWIM_DEPTH && ny <= FLOAT_Y) {             // into deep water
     const sp = -v.y;
     p.x = nx; p.z = nz; p.y = ny;
@@ -2551,6 +2561,8 @@ export function update(dt) {
   else if (P.deck && name && name !== 'death') name = P.deck.local && P.deck.car ? 'idle' : 'sit';
   else if (P.seat && (name === 'idle' || name === 'walk' || name === 'run' || name === 'land')) name = P.seat.bed ? 'rest' : 'sit';
   if (name === 'idle' && G.sys.net && G.sys.net.posing) name = null;   // a gesture for friends (src/net/)
+  h.onStrap=!!(P.grounded&&G.sys.real?.balance?.riding);
+  if(h.onStrap&&name==='run')name='walk';
   if (P.climb) name = P.climb.late(S, name);
   if (name) setAnim(h, name);
   const yr = angleDelta(yaw0, P.yaw) / dt;
@@ -2750,6 +2762,9 @@ function presentArt(shot, dt, cx, cy, cz, lx, ly, lz) {
     writeCamera(cx, cy, cz, lx, ly, lz);
     return;
   }
+  // A wide artwork can put the inspection camera behind the player.
+  // Normal boom visibility is restored on the return to the walking camera.
+  if (S.active && artTime > .23) S.active.root.visible = false;
   const t = artTime * artTime * (3 - 2 * artTime);
   const r0 = Math.hypot(cx - a, cz - c), r1 = Math.hypot(x - a, z - c);
   const start = Math.atan2(cx - a, cz - c), end = Math.atan2(x - a, z - c);

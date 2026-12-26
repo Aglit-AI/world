@@ -381,7 +381,7 @@ function miningCircle(city,ground,offset,store){
 // Six 3D circles fit to the original Alameda County returns, constrained
 // to meet at the welds and to the published bounds at a 12.5° rotation.
 // https://news.berkeley.edu/2013/07/11/an-illusion-floats-on-mining-circle-pool/
-function rondoPool(parent,r){
+export function rondoPool(parent,r){
   const positions=[],normals=[],indices=[];
   // Centre relative to the pool, unit normal to the ring plane, radius.
   const axis=new T.Vector3(0,0,1),rotation=new T.Quaternion();
@@ -420,6 +420,7 @@ function rondoPool(parent,r){
   };
   const sculpture=new T.Mesh(loops,steel);
   sculpture.name='Rondo II • stainless steel';
+  if(!r){parent.add(sculpture);return}
 
   // One continuous surface uses the same filtered wave swatch as Strawberry Creek.
   const time={value:0};
@@ -473,7 +474,7 @@ function rondoPool(parent,r){
 // Berkeley's self-guided tour confirms three seals, an open book and the
 // Fiat Lux ribbon. Junctions below are estimates on actual model.json paths,
 // including the uphill walkway with Doe on the right. One atlas, one draw.
-function gladeMedallions(city,ground){
+export function gladeSealCanvas(){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
   const g=canvas.getContext('2d');if(!g)return;
   const tau=Math.PI*2;
@@ -526,6 +527,13 @@ function gladeMedallions(city,ground){
   g.fillStyle=relief;g.fillRect(-95,58,190,33);g.fillStyle=inset;
   g.font='bold 28px Georgia,serif';g.fillText('FIAT LUX',0,76);
   g.fillStyle=relief;g.fillText('1868',0,117);
+  return canvas;
+}
+
+function gladeMedallions(city,ground){
+  const canvas=gladeSealCanvas();
+  if(!canvas)return;
+  const tau=Math.PI*2;
   const pos=[],uv=[];
   const seals=[[-201.2,-80.5,1.25],[-138.7,-88.9,1.56],[-193.7,-108.6,.31]];
   for(const [x,z,angle] of seals){

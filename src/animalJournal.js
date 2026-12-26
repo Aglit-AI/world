@@ -3,6 +3,8 @@ import { t } from './i18n.js';
 import { menuIcon } from './worldMenu.js';
 import { creatureView } from './creatureView.js';
 import { creatureGuide } from './creatureGuide.js';
+import { plantGuide } from './plantFigure.js';
+import { sightingsFor } from './sightingMap.js';
 
 function node(tag, cls, text) {
   const n = document.createElement(tag);
@@ -13,10 +15,12 @@ function node(tag, cls, text) {
 }
 
 // One selected model, even in a long collection. Keep the list text only.
-export function animalJournal(host, entries, selection, openRegion) {
+export function fieldGuide(host, tab, entries, selection, openRegion, visitArt) {
   const root = node('section','animal-book');
   const index = node('nav','animal-index scroll');
-  index.setAttribute('aria-label', t('journal.animals','Animals'));
+  const title = tab === 'art' ? t('journal.art','Art') :
+    tab === 'plants' ? t('journal.plants','Plants') : t('journal.animals','Animals');
+  index.setAttribute('aria-label', title);
   const page = node('article','animal-page scroll');
   const buttons = entries.map(entry => {
     const button = node('button','animal-choice',entry.name);
@@ -29,12 +33,12 @@ export function animalJournal(host, entries, selection, openRegion) {
   let model;
   function select(entry) {
     model?.dispose();
-    selection.animal = entry.id;
+    selection[tab] = entry.id;
     for (const [i,button] of buttons.entries()) {
       button.setAttribute('aria-pressed',String(entries[i] === entry));
       if (entries[i] === entry) button.scrollIntoView({block:'nearest',inline:'nearest'});
     }
-    const guide = creatureGuide(entry);
+    const guide = tab === 'plants' ? plantGuide(entry.id) : tab === 'art' ? {} : creatureGuide(entry);
     const stage = node('div','animal-stage');
     const bio = node('div','animal-bio');
     const name = node('h2','',entry.name);
@@ -47,14 +51,32 @@ export function animalJournal(host, entries, selection, openRegion) {
       facts.append(node('dt','',label),node('dd','',value));
     }
     fact(t('guide.habitat','Habitat'),guide.habitat);
-    const owned = G.world?.pets?.list?.find(p => p.k === entry.id)?.n ||
-      G.sys.mount?.stableInfo?.().find(p => p.id === entry.id)?.name;
+    const owned = tab === 'animals' && (G.world?.pets?.list?.find(p => p.k === entry.id)?.n ||
+      (G.world?.stable && G.sys.mount?.stableInfo?.().find(p => p.id === entry.id)?.name));
     if (owned && owned !== entry.name) fact(t('guide.pet','Your pet'),owned);
     if (entry.kind === 'fish') fact(t('guide.catches','Fishing log'),entry.detail);
-    else fact(t('guide.sighting','First recorded'),entry.place);
+    else if (tab === 'art') {
+      if (!entry.note && entry.detail && entry.detail !== title) bio.append(node('p','',entry.detail));
+      if (entry.destination && visitArt && G.sys.real?.visitArt) {
+        const travel = node('button','sighting-button',t('common.teleport','Teleport'));
+        travel.setAttribute('aria-label',t('art.teleport','Teleport to {name}',{name:entry.name}));
+        travel.onclick = () => visitArt(entry.destination);
+        bio.append(travel);
+      }
+    } else fact(t('guide.sighting','First recorded'),entry.place);
     bio.append(facts);
-    if (guide.regions?.length) {
-      bio.append(node('h3','',t('guide.regions','Native range')));
+    const observations = G.sys.real && sightingsFor(entry.name,guide);
+    if (guide.scientific === 'Sciurus niger') {
+      bio.append(node('p','',t('guide.foxRange','Native to the central and eastern United States and parts of Canada and Mexico. Introduced populations also live in California.')));
+    }
+    if (observations) {
+      const view = node('button','sighting-button',t('guide.real','Real-world sightings'));
+      view.insertAdjacentHTML('afterbegin',menuIcon('Map'));
+      view.onclick = () => openRegion(observations);
+      bio.append(view);
+    }
+    if (guide.regions?.length && guide.scientific !== 'Sciurus niger') {
+      bio.append(node('h3','',t('guide.nativeExamples','Examples in the native range')));
       const places = node('div','animal-regions');
       for (const region of guide.regions) {
         const link = node(G.sys.real ? 'button' : 'span','',region.name);
@@ -80,6 +102,6 @@ export function animalJournal(host, entries, selection, openRegion) {
       stage.append(turn);
     }
   }
-  select(entries.find(e => e.id === selection.animal) || entries[0]);
+  select(entries.find(e => e.id === selection[tab]) || entries[0]);
   return () => model?.dispose();
 }

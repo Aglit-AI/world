@@ -29,13 +29,13 @@ export function policy(root, frame = [], campus = false, publicWorld = false) {
     "form-action 'self'",
     // the interface sets element styles from script (and three.js / the watchdog write style attributes)
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob: https://tile.openstreetmap.org",
+    "img-src 'self' data: blob: https://tile.openstreetmap.org https://api.gbif.org/v2/map/occurrence/density/",
     "font-src 'self'",
     "media-src 'self' data: blob:",
     "worker-src 'self' blob:",
     // blob: the model loader fetches the textures packed inside a figure from memory; without it every hero is drawn bare
     // Safari may match HTTPS 'self' without matching the corresponding WebSocket.
-    "connect-src 'self' blob:" + (publicWorld ? ' wss://world.aglit.ai/ws' : '') + " https://overpass-api.de/api/interpreter https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com https://en.wikipedia.org/w/api.php https://api.inaturalist.org/v1/observations/species_counts https://photon.komoot.io/api/ https://photon.komoot.io/reverse https://api.weather.gov/points/ https://api.weather.gov/gridpoints/ https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/export https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/ https://data.geopf.fr/wms-r/wms https://s3.amazonaws.com/elevation-tiles-prod/terrarium/ https://tiles.openfreemap.org/planet https://tiles.openfreemap.org/planet/ https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/ https://assets.cms.plateau.reearth.io/assets/",
+    "connect-src 'self' blob:" + (publicWorld ? ' wss://world.aglit.ai/ws' : '') + " https://overpass-api.de/api/interpreter https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com https://en.wikipedia.org/w/api.php https://api.inaturalist.org/v1/observations/species_counts https://photon.komoot.io/api/ https://photon.komoot.io/reverse https://api.weather.gov/points/ https://api.weather.gov/gridpoints/ https://api.weather.gov/stations/ https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/export https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/ https://data.geopf.fr/wms-r/wms https://s3.amazonaws.com/elevation-tiles-prod/terrarium/ https://tiles.openfreemap.org/planet https://tiles.openfreemap.org/planet/ https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress https://api.plateauview.mlit.go.jp/datacatalog/3dtiles/ https://assets.cms.plateau.reearth.io/assets/",
     "frame-ancestors 'self'" + frame.map((f) => ' ' + f).join(''),
   ].join('; ');
 }

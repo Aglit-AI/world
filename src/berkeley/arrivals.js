@@ -241,5 +241,8 @@ export function arrivals(frame,roads,list,points,show){
     cooldown=streetAfter=next=refreshAfter=0;recent.clear();
     bins.clear();lines.clear();areas.length=0;districts.length=0;version=frontVersion=-1;fronts=[];doors=[];
   }
-  return {musicDistrict,follow,announce,nearbyName,reset};
+  // Read the same locality used by the arrival banner, independent of
+  // short-lived street names and storefronts. No extra geocoder request.
+  function cityAt(x,z){return regionAt(x,z)[0]||''}
+  return {musicDistrict,follow,announce,nearbyName,cityAt,reset};
 }

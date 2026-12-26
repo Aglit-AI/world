@@ -148,6 +148,19 @@ export function terrain(world,survey,invalidate,frame,lighting){
     }
     // Apply at mesh corners so roads, feet and the rendered triangles agree.
     if(i===14549&&j===6452&&tile)y=shibuyaGround(a,b,y);
+    // The coarse Corcovado DEM places the sanctuary on a 530 m slope.
+    // Reconstruct the summit at the mapped chapel and lookout axis, with
+    // one grid cell of support for the 10 m triangulation. The shoulders
+    // are approximate. OSM 105667349, 1447517217 and the 709 m elevation
+    // at https://www.gov.br/g20/pt-br/sobre-o-g20/cidades-sede/rio-de-janeiro-rj
+    if(i===6225&&j===9265&&tile&&a>86&&a<147&&b>146&&b<201){
+      const east=(a-113.16964338)*8.798212,south=(b-173.56013478)*8.798212;
+      const along=.98687*east-.16149*south,across=.16149*east+.98687*south;
+      const run=Math.hypot(across,along-clamp(along,0,49));
+      const shoulder=Math.max(0,run-17.6);
+      const level=709-96-shoulder*(1.31+.88*T.MathUtils.smoothstep(-across,5,34));
+      y=T.MathUtils.lerp(Math.max(y,level),y,T.MathUtils.smoothstep(run,86,212));
+    }
     if(gridX!==ox||gridZ!==oz||gridSpan!==span){
       gridX=ox;gridZ=oz;gridSpan=span;
       plateau=pyramids.map(w=>({w,at:frame.position(...w.center)}))
@@ -179,23 +192,73 @@ export function terrain(world,survey,invalidate,frame,lighting){
     const x=(i-ox)*span,z=(j-oz)*span;
     return x<=cx+radius&&x+span>=cx-radius&&z<=cz+radius&&z+span>=cz-radius;
   }
+  // In the Paris basin the coarse surface includes elevated roofs by the Seine.
+  // Read bare earth in the same Mercator frame, retaining one neighbour sample
+  // on each edge so adjacent tiles interpolate the same boundary.
+  let nextGround=0,groundBatch=0,groundCount=0;
+  async function bareEarth(i,j,signal){
+    i=(i%N+N)%N;
+    const now=performance.now();
+    if(i<8281||i>8317||j<5618||j>5654||now<nextGround||signal.aborted)return;
+    if(now-groundBatch>=1000){groundBatch=now;groundCount=0}
+    if(groundCount>=12)return;
+    groundCount++;
+    const span=40075016.68557849/N,h=1/128;
+    const bbox=[i-N/2-h,N/2-j-1-h,i+1-N/2+h,N/2-j+h].map(v=>(v*span).toFixed(6)).join(',');
+    const url='https://data.geopf.fr/wms-r/wms?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES&STYLES=&FORMAT=image/x-bil%3Bbits%3D32&CRS=EPSG:3857&WIDTH=130&HEIGHT=130&BBOX='+bbox;
+    const ctrl=new AbortController(),stop=()=>ctrl.abort(),timer=setTimeout(stop,4500);
+    signal.addEventListener('abort',stop,{once:true});
+    try{
+      const res=await fetch(url,{signal:ctrl.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+      if(res.status===429)nextGround=performance.now()+Math.max(60000,(Number(res.headers.get('Retry-After'))||0)*1000);
+      if(!res.ok||!res.headers.get('content-type')?.startsWith('image/x-bil')||Number(res.headers.get('content-length'))>67600)throw Error('Elevation unavailable '+res.status+' '+res.headers.get('content-type'));
+      const buf=await res.arrayBuffer();
+      if(signal.aborted)return;
+      if(buf.byteLength!==67600)throw Error('Invalid elevation length');
+      const view=new DataView(buf),grid=new Float32Array(130*130);
+      for(let k=0;k<grid.length;k++){
+        const v=view.getFloat32(4*k,true);
+        if(!(v>0&&v<500))throw Error('Missing elevation values');
+        grid[k]=v-96;
+      }
+      const out=new Float32Array(65536);
+      for(let z=0;z<256;z++){
+        const row=((z+1)>>1)*130,fz=z%2 ? .25 : .75;
+        for(let x=0;x<256;x++){
+          const k=row+((x+1)>>1),fx=x%2 ? .25 : .75;
+          out[z*256+x]=(1-fz)*((1-fx)*grid[k]+fx*grid[k+1])+fz*((1-fx)*grid[k+130]+fx*grid[k+131]);
+        }
+      }
+      return out;
+    }catch(err){
+      if(!signal.aborted&&window.worldPreview?.guestQA)console.warn("IGN ground fallback",err.name,err.message);
+      if(!signal.aborted)nextGround=Math.max(nextGround,performance.now()+15000);
+    }finally{clearTimeout(timer);signal.removeEventListener('abort',stop);stop()}
+  }
+  async function terrarium(i,j,t){
+    const url='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/14/'+((i%N+N)%N)+'/'+j+'.png';
+    const res=await fetch(url,{signal:t.abort.signal});
+    if(!res.ok)throw Error('Terrain '+res.status);
+    const bitmap=await createImageBitmap(await res.blob());
+    const c=document.createElement('canvas');
+    let pixels;
+    try{
+      if(t.abort.signal.aborted)return;
+      c.width=c.height=256;
+      const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,0,0);
+      pixels=ctx.getImageData(0,0,256,256).data;
+    }finally{bitmap.close();c.width=c.height=0}
+    const raw=new Float32Array(65536);
+    for(let k=0;k<65536;k++)raw[k]=Math.max(0,pixels[k*4]*256+pixels[k*4+1]+pixels[k*4+2]/256-32768)-96;
+    return raw;
+  }
   async function load(i,j,key){
     const t={abort:new AbortController(),i,j};tiles.set(key,t);
     try{
-      const url='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/14/'+((i%N+N)%N)+'/'+j+'.png';
-      const res=await fetch(url,{signal:t.abort.signal});
-      if(!res.ok)throw Error('Terrain '+res.status);
-      const bitmap=await createImageBitmap(await res.blob());
-      const c=document.createElement('canvas');
-      let pixels;
-      try{
-        if(t.abort.signal.aborted)return;
-        c.width=c.height=256;
-        const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(bitmap,0,0);
-        pixels=ctx.getImageData(0,0,256,256).data;
-      }finally{bitmap.close();c.width=c.height=0}
-      const raw=new Float32Array(65536);
-      for(let k=0;k<65536;k++)raw[k]=Math.max(0,pixels[k*4]*256+pixels[k*4+1]+pixels[k*4+2]/256-32768)-96;
+      let raw=await bareEarth(i,j,t.abort.signal);
+      if(t.abort.signal.aborted)return;
+      if(!raw)raw=await terrarium(i,j,t);
+      if(!raw||t.abort.signal.aborted)return;
       // Reject small isolated peaks and pits in nearly level terrain once,
       // before roads and collisions sample it. Leave shores and grades alone.
       t.pending=raw.slice();

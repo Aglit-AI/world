@@ -4,6 +4,7 @@ import fish from './fish.js';
 import creatures from './creatures.js';
 import designer from './designer-es.js';
 import quests from './quests-es.js';
+import slime from './slime-es.js';
 
 export default {
   ...atlas,
@@ -12,6 +13,9 @@ export default {
   ...creatures,
   ...designer,
   ...quests,
+  ...slime,
+  "dialogue.source": "Fuente · {name}",
+  "common.done": "Listo",
   "title.name": "Nombre",
   "title.yourName": "Tu nombre",
   "title.playerTag": "Etiqueta de jugador",
@@ -20,6 +24,9 @@ export default {
   "title.chooseName": "Elige otro nombre.",
   "title.validName": "Empieza con una letra y usa hasta 16 caracteres.",
   "hud.actions": "Acciones de World",
+  "weather.showers": "Posibles chubascos",
+  "weather.cloudy": "Nublado",
+  "weather.fog": "Niebla",
   "weather.clear": "Despejado",
   "weather.moon": "Noche estrellada",
   "weather.rain": "Lluvia",
@@ -104,6 +111,7 @@ export default {
   "account.journey": "Mi partida",
   "account.save": "Guardar ahora",
   "account.storage": "Ajustes de almacenamiento",
+  "chat.solo": "Únete a una partida multijugador para chatear o escribe @Lucas para preguntarle al guía.",
   "chat.message": "Mensaje",
   "chat.ask": "Pregúntale a Lucas",
   "pets.call": "Llamar / montar",
@@ -116,6 +124,16 @@ export default {
   "guide.unavailable": "Modelo no disponible",
   "guide.left": "Girar a la izquierda",
   "guide.right": "Girar a la derecha",
+  "guide.usa": "Estados Unidos",
+  "guide.center": "Restablecer el mapa de avistamientos",
+  "guide.legend": "Las zonas de color muestran avistamientos reales. Las zonas en blanco pueden carecer de datos.",
+  "guide.source": "Observaciones de GBIF",
+  "guide.tilesFailed": "No se han podido cargar algunas zonas de avistamiento.",
+  "guide.real": "Avistamientos reales",
+  "guide.nativeExamples": "Ejemplos de distribución nativa",
+  "guide.foxRange": "Es nativa del centro y el este de Estados Unidos y de partes de Canadá y México. También vive en California, donde fue introducida.",
+  "guide.by": "Artista",
+  "guide.where": "Lugar",
   "guide.rangeTitle": "{animal} · Distribución nativa · {region}",
   "journal.quests": "Misiones",
   "journal.animals": "Animales",

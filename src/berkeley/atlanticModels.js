@@ -106,7 +106,7 @@ export function atlantic({id,x,z,work},ground,{parent},store,offset){
           const u=t*tau,r1=r*(1+rand()*.25);
           return [a+cos(angle)*r1*sin(u)+.025*sin(2*u),y+r1*cos(u),b-r1*sin(angle)*sin(u)+.037*cos(3*u)];
         });
-        tube(pts,.014+.01*rand(),copper[Math.floor(4*rand())],true,4,14);
+        tube(pts,.014+.01*rand(),copper[Math.floor(4*rand())],true,3,10);
       }
       for(let i=0;i<245;i++){
         const a=rand()*tau,q=rand()*(1.97-.68*cos(a));
@@ -403,9 +403,9 @@ export function atlantic({id,x,z,work},ground,{parent},store,offset){
         }else for(let k=0;k<11;k++){
           const a=(k-5)*.397,h=y-.421+rand()*.984,b=w+.191;
           const col=fire?'#d7cfbc':'#696c55';
-          oval(a,h,b,.221,.539,.092,col,rand()-.5);
-          oval(a,h+.602,b,.135,.17,.089,col);
-          beam([a,h+.146,b],[a-.276,h+rand(),b],.056,col);
+          oval(a,h,b,.221,.539,.092,col,rand()-.5,0,7);
+          oval(a,h+.602,b,.135,.17,.089,col,0,0,6);
+          beam([a,h+.146,b],[a-.276,h+rand(),b],.056,col,.056,5);
         }
       }
       frame();
@@ -447,7 +447,7 @@ export function atlantic({id,x,z,work},ground,{parent},store,offset){
           for(let j=0;j<2;j++){
             const z=1.608+j*.462,h=head+.19+j*1.296;
             grid(4,8,(u,t)=>[(u-.5)*.794*sin(t*PI)**.6,h+1.765*t,z+.869*t*t+.134*sin(u*PI)],j?'#576451':'#646b55');
-            tube([[0,h,z],[0,h+.678,z+.331],[0,h+1.383,z+.625],[0,h+1.726,z+.879],[0,h+1.565,z+1.042]],.052,edge);
+            tube([[0,h,z],[0,h+.678,z+.331],[0,h+1.383,z+.625],[0,h+1.726,z+.879],[0,h+1.565,z+1.042]],.052,edge,false,4,7);
           }
           if(i%4===2)hoop(0,44.327,2.987,.295,.104,patina);
         }
@@ -481,25 +481,29 @@ export function atlantic({id,x,z,work},ground,{parent},store,offset){
           block(0,.624,0,3.527,1.422,7.331,baseStone);
           block(0,1.43,0,3.596,.196,7.422,trim);
           block(0,1.581,0,3.236,.151,6.994,patina);
-          oval(0,2.477,-.63,1.133,.91,2.396,fur);
-          oval(0,3.084,1.099,1.174,1.484,1.139,dark);
-          oval(0,3.902,1.504,.881,.966,.836,fur);
+          // At this scale the lions' small facial features need fewer
+          // subdivisions than the body. Preserve the modeled mane and paws.
+          const detail=(a,y,b,w,h,d,ink,lean=0,pitch=0)=>
+            oval(a,y,b,w,h,d,ink,lean,pitch,Math.max(w,h,d)>1?11:8);
+          detail(0,2.477,-.63,1.133,.91,2.396,fur);
+          detail(0,3.084,1.099,1.174,1.484,1.139,dark);
+          detail(0,3.902,1.504,.881,.966,.836,fur);
           for(const e of sides){
-            oval(e*.779,2.403,-1.622,.644,.914,1.414,fur);
-            oval(e*.731,1.946,1.829,.431,.376,1.541,fur);
-            oval(e*.749,2.481,1.377,.46,.991,.564,fur,.061*e,.288);
-            for(let k=-1;k<=1;k++)oval(e*.761+k*.232,1.879,3.097,.169,.215,.307,light);
-            oval(e*.646,4.375,1.327,.242,.276,.245,dark);
-            oval(e*.247,3.75,2.231,.378,.294,.295,light);
-            oval(e*.355,4.121,2.248,.135,.069,.043,dark,.218*e);
-            oval(e*.423,4.236,2.111,.298,.122,.151,fur,.262*e);
+            detail(e*.779,2.403,-1.622,.644,.914,1.414,fur);
+            detail(e*.731,1.946,1.829,.431,.376,1.541,fur);
+            detail(e*.749,2.481,1.377,.46,.991,.564,fur,.061*e,.288);
+            for(let k=-1;k<=1;k++)detail(e*.761+k*.232,1.879,3.097,.169,.215,.307,light);
+            detail(e*.646,4.375,1.327,.242,.276,.245,dark);
+            detail(e*.247,3.75,2.231,.378,.294,.295,light);
+            detail(e*.355,4.121,2.248,.135,.069,.043,dark,.218*e);
+            detail(e*.423,4.236,2.111,.298,.122,.151,fur,.262*e);
           }
-          oval(0,3.923,2.451,.271,.137,.129,dark);
-          oval(0,3.523,2.176,.384,.206,.293,fur);
+          detail(0,3.923,2.451,.271,.137,.129,dark);
+          detail(0,3.523,2.176,.384,.206,.293,fur);
           for(let k=0;k<21;k++){
             const a=k*tau/21;
             tube([[.66*sin(a),3.965+.814*cos(a),1.782],[1.05*sin(a),3.747+1.074*cos(a),1.569],
-              [1.165*sin(a+.168),3.335+1.134*cos(a),1.228],[.95*sin(a),3.121+.94*cos(a),.911]],.156,k%3===0?light:fur,false,6,8);
+              [1.165*sin(a+.168),3.335+1.134*cos(a),1.228],[.95*sin(a),3.121+.94*cos(a),.911]],.156,k%3===0?light:fur,false,4,6);
           }
           tube([[0,2.046,-2.721],[.812,1.808,-3.024],[1.421,1.717,-1.743],[1.141,1.745,-.832]],.105,dark);
           contact(0,0,3.59,7.416,1.649);contact(0,-.051,2.515,6.207,3.139,0,1.649);

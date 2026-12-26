@@ -434,8 +434,10 @@ function streetWall(b,kit){
   const dx=(u-x)/l,dz=(v-z)/l;
   const {band,p}=surface(x,z,dx,dz,kit);
   const block=(a,y,d,w,h,depth,c)=>band(a,base+y,d,w,h,depth,c);
-  const door=i===b.entryEdge?site.door*l:null;
-  site.paint({block,l,H:wall-base,face,door,site,p:(a,y,d)=>p(a,base+y,d),quad:kit.quad,tri:kit.tri});
+  // dress() assigns exactly one owner to the first frontage. The generic
+  // shell recomputes entryEdge for each ring and clears it for shops.
+  const door=face===0?site.door*l:null;
+  site.paint({block,l,hasTenant:!!b.outlets?.length,H:wall-base,face,door,site,p:(a,y,d)=>p(a,base+y,d),quad:kit.quad,tri:kit.tri});
   if(door===null)return;
   const trim=site.trim||'#a6a5a0';
   block(door,1.39,.23,1.84,2.78,.12,'#191f26');
@@ -950,9 +952,112 @@ const citeSites=(()=>{
       trim:"#c09b68",doorPaint:"#664033",paint(ctx){elevation(ctx,"cafe",4)},
       rear:[48.8541157,2.3499335],span:[10.84,13.14],
       fronts:[[[48.8540770,2.3496832],[48.8541744,2.3497534]]]},
-    // 129 · Cloître 6 · one roof storey, Paris Forever and post box nearby
-    {way:53657377,levels:5,height:20.2,colour:"#e4c8ac",door:0.705884,
-      trim:"#c1925a",doorPaint:"#3c5367",paint(ctx){elevation(ctx,"shop",4)},
+    // 4 rue du Cloître-Notre-Dame, OSM way 53657376. An eight-level
+    // street elevation. Leave the mapped businesses and their signs intact.
+    // Balcony and roof features: https://www.bercail.com/paris/75004/rue-du-cloitre-notre-dame/4
+    // Dimensions and finishes are artistic estimates, not surveyed entrances.
+    {way:53657376,retainShops:true,levels:8,height:28.4,colour:'#ecdbc3',door:.505704,
+      trim:'#b39161',doorPaint:'#344c43',
+      rear:[48.8529944,2.3518129],span:[13.12,15.42],
+      fronts:[[[48.8528484,2.3517561],[48.8529031,2.3515798]]],
+      paint({block:b,l,H,door,tri,p}){
+        const cream='#f6ebd9',stone='#e7d2b5',zinc='#777985',iron='#38343c';
+        const top=H-3.7,step=(top-3.8)/6,mid=l/2;
+        b(mid,top/2,.043,l,top,.11,stone);
+        b(mid,top+1.85,.055,l,3.7,.12,zinc);
+        b(mid,top,.23,l,.24,.48,cream);
+        b(mid,H-.1,.16,l,.19,.29,'#aaaeb1');
+        for(let j=0;j<6;j++){
+          const foot=3.8+step*j;
+          b(mid,foot,.12,l,.15,.26,cream);
+          if(j>=4){
+            b(mid,foot+.06,.45,l,.17,.92,cream);
+            b(mid,foot+.93,.84,l,.08,.09,iron);
+            for(let k=0;k<36;k++)b(l*(k+.5)/36,foot+.52,.84,.047,.83,.062,iron);
+          }
+        }
+        for(const [i,t] of [.15,.45,.67,.875].entries()){
+          const x=t*l,w=i===0?1.52:i===3?1.08:1.27;
+          b(x,top+1.35,.21,w+.35,2.31,.28,'#a5a29a');
+          b(x,top+1.35,.38,w,1.74,.09,iron);
+          b(x,top+1.35,.45,.07,1.74,.052,cream);
+          b(x,top+2.54,.31,w+.61,.15,.62,cream);
+          tri(p(x-1.45,top,.49),p(x+1.45,top,.49),p(x,top+.77,.49),cream);
+          for(let j=0;j<6;j++){
+            const y=3.8+(j+.46)*step,h=step*.63;
+            b(x,y,.15,w+.29,h+.29,.15,cream);
+            b(x,y,.24,w,h,.068,'#404451');
+            b(x,y,.31,.065,h,.08,cream);
+            b(x,y+.45,.31,w,.072,.08,cream);
+            b(x,y-h/2-.1,.24,w+.4,.16,.48,cream);
+            if(j===2||j===3){
+              b(x,y-.37,.48,w+.28,.09,.1,iron);
+              for(const dx of [-.48,0,.48])b(x+w*dx,y-.7,.47,.055,.67,.08,iron);
+            }
+          }
+        }
+        b(door,3.1,.17,1.86,.6,.12,'#43392e');
+        b(door,3.4,.26,2.1,.16,.42,cream);
+      }},
+    // 6 rue du Cloître-Notre-Dame. Five bays, two continuous balconies
+    // and four dormers. Keep the mapped entrance and ground-floor tenants.
+    // The setback and roof are represented in relief on the collision shell.
+    {way:53657377,retainShops:true,levels:7,height:24.25,colour:'#e0c5a9',door:.705884,
+      trim:'#c4ab83',doorPaint:'#3c5367',
+      paint({block:b,l,H,door,hasTenant}){
+        const trim='#f4e5d1',iron='#403838',mid=l/2,scale=H/24.25;
+        const zinc='#888790';
+        b(mid,10.28*scale,.048,l,13.94*scale,.12,'#e2c8ad');
+        b(mid,18.7*scale,.04,l,2.88*scale,.11,'#ece7da');
+        b(mid,22.175*scale,.051,l,4.15*scale,.12,zinc);
+        for(const level of [3.35,6.74,10.24,13.74,17.24,20.1]){
+          const y=level*scale;
+          b(mid,y,.21,l,.18,.44,trim);
+          if(level===10.24||level===17.24){
+            b(mid,y+.08,.5,l,.17,1.03,trim);
+            b(mid,y+.92,.91,l,.065,.075,iron);
+            for(let n=0;n<41;n++)b(l*(n+.5)/41,y+.52,.91,.044,.78,.055,iron);
+          }
+        }
+        for(let i=0;i<5;i++){
+          const x=(i+.5)*l/5;
+          for(const level of [5.05,8.45,11.89,15.36,18.65]){
+            const y=level*scale,h=level===18.65?1.76:2.07;
+            const shutter=i<2&&(level===8.45||level===11.89);
+            b(x,y,.15,1.52,h+.22,.15,trim);
+            b(x,y,.24,1.24,h,.09,shutter?'#c9bca9':'#49454b');
+            b(x,y,.31,.071,h,.06,trim);
+            b(x,y+.43,.31,1.24,.07,.06,trim);
+            b(x,y-h/2-.12,.2,1.61,.15,.46,trim);
+            if(!shutter&&level!==11.89&&level!==18.65){
+              b(x,y-.48,.42,1.4,.08,.08,iron);
+              for(const off of [-.6,0,.6])b(x+off,y-.77,.42,.06,.58,.06,iron);
+            }
+          }
+          if(i===2)continue;
+          const y=21.18*scale;
+          b(x,y,.24,1.57,2.08,.42,'#bbb8b5');
+          b(x,y,.48,1.1,1.55,.08,'#46444e');
+          b(x,y,.54,.07,1.56,.06,trim);
+          b(x,y+1.11,.31,1.84,.18,.64,'#c9c5bc');
+        }
+        b(door,3.01,.19,1.81,.42,.14,iron);
+        b(door,3.27,.27,2.14,.14,.54,trim);
+        // Unlabelled retail infill only when the tenant renderer leaves
+        // this elevation bare. Both sides stop short of the real door.
+        if(!hasTenant)for(const [a,end,n] of [[.18,door-1.12,3],[door+1.12,l-.18,1]]){
+          const w=(end-a)/n;
+          for(let j=0;j<n;j++){
+            const x=a+(j+.5)*w;
+            b(x,1.62,.12,w-.04,3.19,.16,'#424348');
+            b(x,1.48,.23,w-.27,2.19,.07,'#536472');
+            b(x,1.47,.29,.073,2.21,.08,'#ba9969');
+            b(x,2.68,.26,w-.18,.08,.075,'#c7a976');
+            b(x,.28,.24,w-.19,.13,.09,'#776652');
+          }
+          b((a+end)/2,3.1,.34,end-a,.17,.72,'#42434b');
+        }
+      },
       rear:[48.8531978,2.3516050],span:[13.38,15.68],
       fronts:[[[48.8529031,2.3515798],[48.8529598,2.3514009]]]},
     // 130 · Lagrange 5 · mapped PaleVioletRed, one roof storey, souvenir district

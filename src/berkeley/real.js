@@ -1,3 +1,5 @@
+import '../wardrobe/guide.js';
+import { slacklineSurface } from './slackline.js';
 import {developerMap,recordCost} from '../quality/index.js';
 import {reviewedSites} from './reviewed/sites.js';
 import {detailHistory} from './coverage.js';
@@ -222,6 +224,7 @@ async function build(coordinates){
   const transport=transit(frame,roads,origin,ground,blocked);
   const locals=neighborhood(frame,roads,ground,origin,blocked,false,list,root);
   const tower=list.find(b=>b.name==='The Campanile (Sather Tower)');
+  const balance=slacklineSurface(district.slacklines,origin,frame);
   const bumps=pedestrianBumps();
   const campusCast=students(ground,origin,district.slacklines,root,tower,roads.autos);
   const wildlife=realWildlife(root,origin);
@@ -385,7 +388,7 @@ async function build(coordinates){
     }
   }
   function reset(){
-    bumps.reset();
+    bumps.reset();balance.release();
     clearPlant();
     unavailable.clear();
     if(G.sys.real===api)G.env.wetness=0;
@@ -479,7 +482,7 @@ async function build(coordinates){
   const seals=district.city.userData.gladeSeals;
   const art=artGuide(origin,frame,roads,seals,ground);
   let sealArmed=false,offSeal;
-  function resetSeal(){sealArmed=false}
+  function resetSeal(){sealArmed=false;balance.release()}
   function followSeals(x,z,grade){
     const p=G.player;
     if(!seals||!frame.home||G.mode!=='play'||!p.grounded||p.state!=='ground'||
@@ -577,6 +580,7 @@ async function build(coordinates){
     if(lawn){lawnVisible=lawn.visible;lawn.visible=false}
   }
   function deactivate(){
+    balance.release();
     if(G.sys.real!==api)return;
     try{remember()}finally{
       offSeal?.();offSeal=null;resetSeal();
@@ -623,20 +627,7 @@ async function build(coordinates){
     G.sys.quests.trackQuest(null);
     // Use the game-created NPCs so talk, shops and quest actions stay native.
     roads.campusLanes=lanes;
-    const lucas=G.npcs.find(n=>n.id==='lucas_npc');
-    if(lucas&&district.lucas){
-      const q=district.lucas,x=origin.x+q.x,y=origin.y+q.y,z=origin.z+q.z;
-      Object.assign(lucas,{x,y,z,yaw:q.yaw,marker:null});
-      Object.assign(lucas._it,{x,y,z});
-      lucas.def={...lucas.def,yaw:q.yaw,barks:['Something look wrong? Type @Lucas in chat to tell me what needs fixing.','There goes the band again.','I think that squirrel has been watching us, too.'],
-        routine:{move(){},animate(h,dt){
-          h.root.position.set(x,y,z);h.root.rotation.y=q.yaw;
-          h.seatH=.56/h.root.scale.y;
-          if(h.anim!=='sit')h.setAnim('sit');
-          h.lookYaw=Math.sin(G.time.playSec*.58)*.55;
-          h.update(dt,0);
-        }}};
-    }
+    seatLucas();
     const rachel=G.npcs.find(n=>n.id==='rachel');
     if(rachel){
       const x=origin.x-154.8,z=origin.z-56,y=ground(-154.8,-56)+origin.y;
@@ -774,7 +765,7 @@ async function build(coordinates){
     if(transport.riding||G.player.seat?.bench)landing=null;
     if(altitude<75){
       detail("residents",()=>residentsHere.follow(x,z,art.visitorSites));
-      detail("parks",()=>parkLife.follow(x,z));
+      detail("parks",()=>parkLife.follow(x,z,art.visitorSites));
       detail("students",()=>campusCast.follow(x,z));
     }
     wildlife.end();
@@ -965,16 +956,47 @@ async function build(coordinates){
     const u=x-origin.x,v=z-origin.z,[lat,lon]=frame.coords(u,v);
     return {lat,lon,y:Math.max(0,y-origin.y-ground(u,v,true))};
   }
+  function seatLucas(){
+    const lucas=G.npcs.find(n=>n.id==='lucas_npc');
+    if(lucas&&district.lucas&&lucas.def.lucasSeat!==district.lucas){
+      const q=district.lucas,x=origin.x+q.x,y=origin.y+q.y,z=origin.z+q.z;
+      Object.assign(lucas,{x,y,z,yaw:q.yaw,marker:null});
+      Object.assign(lucas._it,{x,y,z,enabled:true});
+      lucas.visible=true;
+      if(lucas.humanoid){
+        lucas.humanoid.root.position.set(x,y,z);
+        lucas.humanoid.root.visible=true;
+      }
+      lucas.def={...lucas.def,lucasSeat:q,yaw:q.yaw,barks:['Something look wrong? Type @Lucas in chat to tell me what needs fixing.','There goes the band again.','I think that squirrel has been watching us, too.'],
+        routine:{move(){},animate(h,dt){
+          h.root.position.set(x,y,z);h.root.rotation.y=q.yaw;
+          h.seatH=.56/h.root.scale.y;
+          if(h.anim!=='sit')h.setAnim('sit');
+          h.lookYaw=Math.sin(G.time.playSec*.58)*.55;
+          h.update(dt,0);
+        }}};
+    }
+    return lucas;
+  }
   function visitLucas(){
     if(!frame.home){frame.reset();reset()}
+    const lucas=seatLucas();
     go(...frame.coords(-5.2,11.7),'Lucas · Campanile wall');
+    if(lucas){
+      const p=G.player.pos;
+      G.player.yaw=Math.atan2(lucas.x-p.x,lucas.z-p.z);
+      G.cam.yaw=G.player.yaw-.47;
+      G.cam.pitch=.14;
+      lucas.bark={text:'Hey, over here!',t:3.2};
+      lucas._barkCd=6;
+    }
   }
   function visitArt(work){
     const [a,b]=work.view,[c,d]=work.center;
     const yaw=Math.atan2((d-b)*Math.cos(a*Math.PI/180),a-c);
     go(a,b,work.title||work.name,true,yaw,undefined,undefined,{pitch:work.pitch??-.17,art:work.center});
   }
-  const api={visitArt,artView:art.view,loginView,hotSnapshot,bumps,get fieldPlace(){return visits.nearbyName(...toLocal())},get terrainRevision(){return outer.revision},marker,visitLucas,partyTrip:(lat,lon)=>go(lat,lon),surveyPoint,guidePlaces,visitorPosition,placeVisitor,arriveTogether,fishingWater,footHeight:(x,z)=>local(x,z)?(indoorFloor(x,z)??ground(x-origin.x,z-origin.z,true))+origin.y:undefined,
+  const api={balance,seatLucas,visitArt,artView:art.view,loginView,hotSnapshot,bumps,get city(){return visits.cityAt(...toLocal())},get fieldPlace(){return visits.nearbyName(...toLocal())},get terrainRevision(){return outer.revision},marker,visitLucas,partyTrip:(lat,lon)=>go(lat,lon),surveyPoint,guidePlaces,visitorPosition,placeVisitor,arriveTogether,fishingWater,footHeight:(x,z)=>local(x,z)?(indoorFloor(x,z)??ground(x-origin.x,z-origin.z,true))+origin.y:undefined,
     get transit(){return transport.tag},get flight(){return api.aircraft.tag},
     locals,wildlife,catchCar:transport.catchCar,climate:climate(frame),aircraft:aircraft(root,frame,ground),altitude:0,horizon,respawn:()=>restoreSpot(lastSafe||savedPosition(G.world.lastVisit)),activate,deactivate,enter,remember,update,mini,map,get returnPoint(){return returnPoint}};
   api.musicTravel=0;

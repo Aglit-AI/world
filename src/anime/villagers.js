@@ -480,7 +480,7 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
     let variant=0;
     for(const ch of id)variant=(variant*31+ch.charCodeAt(0))>>>0;
     const female=spec.base==='F'||spec.base==='G';
-    const cuts=female?['bob','low','lob','braid','tail','twins','long']:['sweep','curls','knot','bob','sweep'];
+    const cuts=female?['bob','low','lob','braid','tail','twins','long','fringe','hime','pony','tails']:['sweep','curls','knot','bob','part','bramble','spikes','swept','wispy'];
     if(!pattern.cut && ['base','short',undefined].includes(spec.hair)){
       pattern.cut=model.hair?.style==='curly'?'curls':cuts[variant%cuts.length];
     }
@@ -489,7 +489,7 @@ export function figure(id, model, B, { must = false, builder = build } = {}) {
     pattern.eyeTilt??=96+(variant>>>12)%10;
     pattern.eyeSize??=98+(variant>>>16)%6;
     if(!pattern.coat && spec.front==='open'){
-      pattern.coat=(pattern.lower==='pleats'?['club','blazer','varsity','sailor']:['field','blazer','varsity','field'])[(variant>>>20)%4];
+      pattern.coat=(pattern.lower==='pleats'?['club','blazer','varsity','sailor','grove','cove','fieldday']:['field','blazer','varsity','grove','studio','dawn','coast','cove'])[(variant>>>20)%4];
     }
     if(pattern.lower==='pleats') {
       pattern.boot??='tall';pattern.legwear??='socks';

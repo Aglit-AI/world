@@ -6,7 +6,7 @@ import {COURTS} from './campusRoster.js';
 import {miniature} from './miniatures.js';
 import {compactGraphics} from '../quality/index.js';
 
-function flower(white){
+export function flower(white){
   const art=miniature();
   for(let stem=0;stem<4;stem++){
     const x=Math.sin(stem*2.4)*.44,y=.34+.052*(stem%3),z=Math.cos(stem*2.4)*.43;
@@ -128,10 +128,15 @@ export function parks(root,frame,roads,ground,origin,blocked){
     }else if(!grass.has(roads.surface(x,z)))return false;
     return clear(x,z,.7);
   }
-  function populate(map,x,z,stride,reach,cap){
+  // Use resident art only. A launcher may have appeared before the art tile.
+  // Check existing and new placements when the street generation changes.
+  function blocksArt(sites,x,z){
+    return sites?.some(q=>(q.x-x)**2+(q.z-z)**2<49||(q.u-x)**2+(q.v-z)**2<36);
+  }
+  function populate(map,x,z,stride,reach,cap,sites){
     for(const q of map.values()){
       if(Math.hypot(x-q.x,z-q.z)>reach+12||(map===patches?!flowerSite(q.x,q.z,true):
-        blocked(q.x,q.z)||roads.surface(q.x,q.z)==='water'))remove(map,q);
+        blocked(q.x,q.z)||blocksArt(sites,q.x,q.z)||roads.surface(q.x,q.z)==='water'))remove(map,q);
       else {q.y=ground(q.x,q.z);if(q.it)q.it.y=q.y+origin.y}
     }
     if(map.size>=cap)return;
@@ -155,6 +160,7 @@ export function parks(root,frame,roads,ground,origin,blocked){
             if(!clear(u,v,gun?1.28:1.5))continue;
           }
           if(gun){
+            if(blocksArt(sites,u,v))continue;
             let count=0;roads.posts(u,v,105,()=>count++);
             if(!count||[...launchers.values()].some(p=>Math.hypot(p.x-u,p.z-v)<94))continue;
           }
@@ -163,7 +169,7 @@ export function parks(root,frame,roads,ground,origin,blocked){
       }
     }
   }
-  function follow(x,z){
+  function follow(x,z,artSites){
     const now=G.time.playSec;
     if(now>=pulse){
       pulse=now+.85;
@@ -172,7 +178,7 @@ export function parks(root,frame,roads,ground,origin,blocked){
       if(version!==roads.generation||cover!==roads.coverVersion||(x-lastX)**2+(z-lastZ)**2>36||regrow){
         version=roads.generation;cover=roads.coverVersion;lastX=x;lastZ=z;
         populate(patches,x,z,13,33,compactGraphics?9:17);
-        populate(launchers,x,z,134,118,compactGraphics?1:3);
+        populate(launchers,x,z,134,118,compactGraphics?1:3,artSites?.());
       }
     }
     for(const m of batches)m.count=0;

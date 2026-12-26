@@ -1,6 +1,7 @@
 // Only the regular market extras take street posts. Their usual
 // animation budget, dialogue, hit reactions and near/far limits still apply.
 import {C,G,hashStr} from '../core.js';
+import {t} from '../i18n.js';
 import {NPCS,DIALOGUES} from '../data.js';
 import {disposeTree} from '../toon.js';
 import {dressStudent} from './studentLooks.js';
@@ -32,7 +33,7 @@ function artWalk(post,origin,ground){
   const rest=5+seed%5,duration=2.1;
   const talking=()=>G.dialogue.active&&G.dialogue.npcId===post.npc.id;
   return {
-    pedestrian:true,
+    pedestrian:true,artVisitor:true,
     move(n){
       if(n.down)return;
       const dx=G.player.pos.x-n.x,dz=G.player.pos.z-n.z;
@@ -70,6 +71,42 @@ function artWalk(post,origin,ground){
   };
 }
 
+function retireVisitor(id,def){
+  if(NPCS[id]===def)delete NPCS[id];
+  delete DIALOGUES[id];
+  const i=G.npcs.findIndex(n=>n.def===def);
+  if(i<0)return;
+  const [n]=G.npcs.splice(i,1),it=n._it;
+  it.enabled=false;
+  if(G.focus===it)G.focus=null;
+  const j=G.interactables.indexOf(it);
+  if(j>=0)G.interactables.splice(j,1);
+  if(n.humanoid){
+    n.humanoid.releaseVillager?.();
+    n.humanoid.root.removeFromParent();
+    disposeTree(n.humanoid.root);
+  }
+}
+
+function visitorRemark(site,id){
+  const lines={
+    'nile-sphinx':'There’s a stone between the paws. I thought it was a shadow until I saw the curve at the top.',
+    'concourse-pin':'I keep following the needle with my eyes. Imagine trying to fasten that thing.',
+    'sf-crows':'Which one do you think started it?',
+    'berkeley-campanile':'I keep looking up to see which bell is ringing. You can feel the low ones through the soles of your shoes.',
+    'berkeley-rondo-ii':'See the little gap below the rings? I’ve been trying to find what holds them up.',
+    'ny-liberty':'Look at her feet if you can. I always missed the broken chain when I looked straight up at the torch.',
+    'chicago-cloud-gate':'Walk around the edge with me. The skyline bends in a different place with every step.',
+    'van-456':'For once I think the sparrows are watching us.'
+  };
+  const alternatives=['Come stand over here for a second. I like this angle best.',
+    'I came to make a quick sketch. I’ve already filled three pages.',
+    'My friend and I always meet here. We can never agree on which side is the front.',
+    'I walked past this so many times before I stopped to take a proper look.'];
+  const n=hashStr(site.id+id)%alternatives.length;
+  return t("art.visitor."+(lines[site.id]?site.id:n),lines[site.id]||alternatives[n]);
+}
+
 export function residents(frame,roads,ground,origin,blocked,locals){
   const occupied=new Map();
   let lastX=Infinity,lastZ=Infinity,next=0,generation=-1,castSize=-1;
@@ -85,6 +122,11 @@ export function residents(frame,roads,ground,origin,blocked,locals){
   }
   function release(post){
     const {npc,saved}=post;
+    if(post.guest){
+      retireVisitor(npc.id,post.guest);
+      occupied.delete(post.key);
+      return;
+    }
     npc.def=saved.def;npc._it.use=saved.use;
     npc.bark=null;
     position(npc,saved.x,saved.y,saved.z,saved.yaw);
@@ -92,17 +134,7 @@ export function residents(frame,roads,ground,origin,blocked,locals){
   }
   function talk({npc,site,x,z}){
     if(site.art){
-      const lines={
-        'berkeley-campanile':'I keep looking up to see which bell is ringing. You can feel the low ones through the soles of your shoes.',
-        'berkeley-rondo-ii':'See the little gap below the rings? I’ve been trying to find what holds them up.',
-        'ny-liberty':'Look at her feet if you can. I always missed the broken chain when I looked straight up at the torch.',
-        'chicago-cloud-gate':'Walk around the edge with me. The skyline bends in a different place with every step.',
-        'van-456':'For once I think the sparrows are watching us.'
-      };
-      const line=lines[site.id]||['Come stand over here for a second. I like this angle best.',
-        'I came to make a quick sketch. I’ve already filled three pages.',
-        'My friend and I always meet here. We can never agree on which side is the front.',
-        'I walked past this so many times before I stopped to take a proper look.'][hashStr(site.id+npc.id)%4];
+      const line=visitorRemark(site,npc.id);
       DIALOGUES.real_resident={lines:[[npc.id,line]]};
       return G.sys.quests.startDialogue('real_resident',npc.id);
     }
@@ -146,6 +178,32 @@ export function residents(frame,roads,ground,origin,blocked,locals){
     }
     return false;
   }
+  // The market cast is optional in the real world. A visitor whose home
+  // is well outside the active area can stand here instead. Reuse the same
+  // identity and appearance, and let the normal NPC budget build the rig.
+  function visitingArtist(site,seed){
+    if(!visitors?.length)return;
+    for(let i=0;i<visitors.length;i++){
+      const group=visitors[(seed+i)%visitors.length];
+      const [cx,cz]=frame.position(group.lat,group.lon);
+      if(Math.hypot(site.u-cx,site.v-cz)<400)continue;
+      for(let n=0;n<group.people.length;n++){
+        const index=(seed+n)%group.people.length;
+        const person=group.people[index];
+        if(!NPCS[person.id]&&!G.npcs.some(q=>q.id===person.id))return {person,index};
+      }
+    }
+  }
+  function hostGuest(post,guest,wx,wz,yaw){
+    const {person,index}=guest;
+    const {id,name,title,height,skin,style,color,top,extras,base}=person;
+    const model={height,skin,hair:{style,color},extras,outfit:{style:'jacket',top}};
+    dressStudent(id,name,person.walk?'walk':'meet',model,index,{base,color});
+    post.npc=person;
+    const routine=artWalk(post,origin,ground);
+    post.guest=NPCS[id]={id,name,title,x:wx,z:wz,yaw,model,routine,services:[],talk:[{when:null,dialogue:id}]};
+    DIALOGUES[id]={lines:[[id,visitorRemark(post.site,id)]]};
+  }
   function admire(points,x,z,available,used,capacity){
     const limitHere=compactGraphics?2:4;
     let count=0;
@@ -170,21 +228,25 @@ export function residents(frame,roads,ground,origin,blocked,locals){
           const id=roster[(seed+i)%roster.length],n=available.get(id);
           if(n?.visible&&n.def.name===MARKET_NAMES[id]&&n._it&&!n.down&&!used.has(id)&&!n.def.routine){npc=n;break}
         }
-        if(!npc)return;
+        const guest=npc?null:visitingArtist(site,seed);
+        if(!npc&&!guest)return;
         const tx=site.nz*side,tz=-site.nx*side;
-        for(const [across,along] of [[3.6,0],[5,1.8],[3,-1.6],[6.5,-1]]){
+        for(const [across,along] of [[3,-1.85],[3.6,0],[5,1.8],[3,-3.35],[6.5,-1]]){
           const a=site.u+tx*across+site.nx*along,b=site.v+tz*across+site.nz*along;
           if(Math.hypot(x-a,z-b)<2.3||!clear(a,b))continue;
           const wx=a+origin.x,wz=b+origin.z;
           if(G.npcs.some(n=>n!==npc&&n.visible&&Math.hypot(n.x-wx,n.z-wz)<2.9))continue;
           const walk=[.52,1.05,1.57,2.1].every(t=>clear(a+tx*t,b+tz*t));
           const yaw=Math.atan2(site.x-a,site.z-b);
-          const post={site,key,seed,npc,x:a,z:b,du:walk?tx*2.1:0,dv:walk?tz*2.1:0,
-            saved:{x:npc.x,y:npc.y,z:npc.z,yaw:npc.yaw,def:npc.def,use:npc._it.use}};
-          npc.def={...npc.def,yaw,barks:null,routine:artWalk(post,origin,ground)};
-          npc._it.use=()=>talk(post);
-          position(npc,wx,origin.y+ground(a,b),wz,yaw);
-          occupied.set(key,post);used.add(npc.id);count++;break;
+          const post={site,key,seed,npc,x:a,z:b,du:walk?tx*2.1:0,dv:walk?tz*2.1:0};
+          if(guest)hostGuest(post,guest,wx,wz,yaw);
+          else{
+            post.saved={x:npc.x,y:npc.y,z:npc.z,yaw:npc.yaw,def:npc.def,use:npc._it.use};
+            npc.def={...npc.def,yaw,barks:null,routine:artWalk(post,origin,ground)};
+            npc._it.use=()=>talk(post);
+            position(npc,wx,origin.y+ground(a,b),wz,yaw);
+          }
+          occupied.set(key,post);used.add(post.npc.id);count++;break;
         }
       }
     }
@@ -195,20 +257,22 @@ export function residents(frame,roads,ground,origin,blocked,locals){
     next=now+500;
     if(generation===roads.generation&&castSize===G.npcs.length&&Math.hypot(x-lastX,z-lastZ)<14)return;
     generation=roads.generation;castSize=G.npcs.length;lastX=x;lastZ=z;
-    if(!frame.home){
+    const art=visitorSites?.()||[];
+    if(!frame.home||art.length){
       if(visitors===undefined){
         visitors=[];
         import('./visitors.js').then(m=>{visitors=m.visitorGroups;generation=-1}).catch(()=>{visitors=null});
       }
-      if(visitors)hosts.follow(visitors,x,z,limit-occupied.size);
+      if(!frame.home&&visitors)hosts.follow(visitors,x,z,limit-occupied.size);
     }
-    const used=new Set(),art=visitorSites?.()||[];
+    const used=new Set();
     for(const post of occupied.values()){
       // Enter before the ordinary 90 m visibility band, retire well after
       // its 100 m cutoff. Never reassign an actor just because a tile loaded.
       if(Math.hypot(x-post.x,z-post.z)>138||
         (post.site.art&&!art.some(q=>q.id===post.site.id&&q.group===post.site.group))){release(post);continue}
       used.add(post.npc.id);
+      if(post.guest)continue;
       if(!post.npc.down&&Math.hypot(post.npc.x-origin.x-post.x,post.npc.z-origin.z-post.z)<.01){
         const y=ground(post.x,post.z)+origin.y;
         if(Math.abs(y-post.npc.y)>.01)position(post.npc,post.npc.x,y,post.npc.z,post.npc.yaw);
@@ -306,20 +370,7 @@ function campusHosts(frame,roads,ground,origin,blocked,scratch){
   function reset(){
     if(!school)return;
     for(const [id,def] of cast){
-      if(NPCS[id]===def)delete NPCS[id];
-      delete DIALOGUES[id];
-      const i=G.npcs.findIndex(n=>n.def===def);
-      if(i<0)continue;
-      const [n]=G.npcs.splice(i,1),it=n._it;
-      it.enabled=false;
-      if(G.focus===it)G.focus=null;
-      const j=G.interactables.indexOf(it);
-      if(j>=0)G.interactables.splice(j,1);
-      if(n.humanoid){
-        n.humanoid.releaseVillager?.();
-        n.humanoid.root.removeFromParent();
-        disposeTree(n.humanoid.root);
-      }
+      retireVisitor(id,def);
     }
     cast.clear();
     school=null;

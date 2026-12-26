@@ -16,6 +16,10 @@ Read AGENTS.md, CONTRACT.md and src/berkeley/README.md. Select one public route 
 
 ## Add wildlife to the Journal
 
+Animals, Plants and Art all use a rotatable 3D figure in the Journal. Reuse the same builders and preserve recorded variants. Check the selected figure, readable details and reachable controls on small portrait and landscape screens. Keep the tiny confirmation portrait separate from the detailed viewer.
+
+When adding a real animal or plant with an identified taxon, verify the accepted GBIF key before adding it to `src/sightingMap.js`. Show reported areas as coarse, attributed map tiles. Keep the player’s recording, species' native range and actual observations separate. Never infer absence from gaps in sampling or expose exact wildlife coordinates.
+
 Record an animal with a stable species ID, common name and the site's display name. Keep the Record action within reach. Fish enter the Journal on a successful catch. Reuse the creature’s live geometry, palette and proportions in `src/fieldPortrait.js` and the [animal field guide](../world-menu-design/SKILL.md). Check the silhouette from front, side and rear in the rotatable Journal view.
 
 For every new real species, verify the accepted scientific name, a short identifying detail or behavior, habitat, and native distribution using a museum, park, field guide or conservation agency. Document links and uncertainties beside the [creature references](../world-menu-design/references/creatures.md). Supply localized descriptions and representative regions in `src/creatureGuide.js`. Use a regional map center in latitude and longitude, never a precise wildlife site. Distinguish a native range from a personal sighting or an introduced population. A generic bee, domestic companion or invented creature must not acquire a guessed species or false native range. Check Record, the guide and Map → Back in English and Spanish.

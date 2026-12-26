@@ -19,16 +19,17 @@ export const FIELDS = Object.freeze({
 export const COLOURS = Object.freeze(['hair', 'eyes', 'main', 'trim', 'legs', 'shoes', 'accent', 'scarf', 'bits']);
 /** Small things to wear on top. One per place. */
 export const EXTRAS = Object.freeze({
-  hat: { pins:'Twin pins', beret: 'Baker beret', ribbon: 'Big ribbon', leaves: 'Leaf circlet', stars: 'Star pins', feelers: 'Moth feelers', lampcap: 'Lamplighter cap' },
-  face: { drops:'Drop earrings', rounds: 'Round glasses', halfmoon: 'Half-moon glasses', petal: 'Petal on the cheek' },
-  back: { wings: 'Moth wings', sash: 'Festival bow', scrolls: 'Map case' },
-  hip: { pouch: 'Seed pouch', bell: 'Little bell', book: 'Pocket book' },
+  hat: { blossom:'Peach blossom', starclip:'Shooting star', ears:'Cat ears', phones:'Headphones', halo:'Golden halo', crown:'Little crown', beanie:'Pom beanie', pins:'Twin pins', beret: 'Baker beret', ribbon: 'Big ribbon', leaves: 'Leaf circlet', stars: 'Star pins', feelers: 'Moth feelers', lampcap: 'Lamplighter cap' },
+  face: { hoops:'Gold hoops', spark:'Star earrings', pearls:'Pearl studs', drops:'Drop earrings', rounds: 'Round glasses', halfmoon: 'Half-moon glasses', petal: 'Petal on the cheek' },
+  back: { pack:'Daypack', wings: 'Moth wings', sash: 'Festival bow', scrolls: 'Map case' },
+  aura: { petals:'Cherry blossoms', embers:'Flying embers', stars:'Starlight', frost:'Frost crystals', fireflies:'Fireflies', lilac:'Wisteria' },
+  hip: { charm:'Star charm', pouch: 'Seed pouch', bell: 'Little bell', book: 'Pocket book' },
 });
-export const PLACES = Object.freeze(['hat', 'face', 'back', 'hip']);
+export const PLACES = Object.freeze(['hat', 'face', 'back', 'hip', 'aura']);
 /** Another cut for a part of the outfit, or for the hair. One per part, for every hero. */
 export const SHAPES = Object.freeze({
-  cut: { ivy:'Ivy part', shag:'Tousled shag', knot:'High knot', curls:'Soft crop', low:'Low side tails', sweep: 'Side sweep', lob: 'Wavy lob', bob: 'Short bob', tail: 'High ponytail', twins: 'Twin tails', buns: 'High pigtails', long: 'Long and loose', braid: 'Long braid' },
-  coat: { club:'Bow blazer', blazer:'Campus blazer', varsity:'Letter jacket', field:'Field jacket', sailor:'Sailor knit', long: 'Long coat', robe: 'Wrapped robe', puffer: 'Hoodie' },
+  cut: { bramble:'Feathered bob', spikes:'Brushed crop', fringe:'Split bangs', hime:'Hime cut', pony:'Low ponytail', tails:'Twin bunches', wispy:'Wispy layers', swept:'Windswept', part:'Curtain part', ivy:'Ivy part', shag:'Tousled shag', knot:'High knot', curls:'Soft crop', low:'Twin braids', sweep: 'Side sweep', lob: 'Wavy lob', bob: 'Short bob', tail: 'High ponytail', twins: 'Twin tails', buns: 'High pigtails', long: 'Long and loose', braid: 'Long braid' },
+  coat: { cove:'Cove shirt and tie', grove:'Grove uniform', coast:'Coast hoodie', bay:'Bay jacket', dawn:'Dawn knit', fieldday:'Field shirt', studio:'Studio pullover', club:'Bow blazer', blazer:'Campus blazer', varsity:'Letter jacket', field:'Field jacket', sailor:'Sailor knit', long: 'Long coat', robe: 'Wrapped robe', puffer: 'Hoodie' },
   sleeve: { bell: 'Bell sleeves', puff: 'Puff sleeves', cuff: 'Wide cuffs' },
   legwear: { bare:'Bare legs', socks:'Knee socks', tights:'Tights' },
   lower: { tapered:'Tapered trousers', pleats: 'Pleated skirt', tiers: 'Layered skirt', wide: 'Wide trousers' },

@@ -118,15 +118,15 @@ export function straits({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
         const a=s*3.3,b=s*1.28,y=2.88+.24*s,c=s<0?'#148fd3':red;
         L([a,0,b],[a,y,b],.12,dark);R(a,b,.2,y);
         O(a,y,b,.46,.45,.88,steel);
-        repeat(9,i=>O(a,y+.04*i,b-.8-i*.36,.22-i*.012,.2-i*.012,.25,dark));
+        repeat(9,i=>O(a,y+.04*i,b-.8-i*.36,.22-i*.012,.2-i*.012,.25,dark,0,0,8));
         for(const t of S){
           O(a+t*.27,y,b+.91,.32,.35,.32,c);
           O(a+t*.29,y+.14,b+1.18,.09,.08,.07,gold);
           for(const j of S){
             const wing=(u,v)=>[a+t*(.16+2.78*u),y+.44*u+.1*sin(pi*u),b+j*(.16+.74*u)+v*.42*sin(pi*u)];
             G(12,2,(u,v)=>wing(u,2*v-1),j===1?'#85bfc9':'#cfad69');
-            for(const h of S)C(P(13,(_,i)=>wing(i/12,h)),.036,steel);
-            repeat(8,i=>L(wing(.1*i+.1,-1),wing(.1*i+.2,1),.021,dark));
+            for(const h of S)C(P(13,(_,i)=>wing(i/12,h)),.036,steel,false,5,13);
+            repeat(8,i=>L(wing(.1*i+.1,-1),wing(.1*i+.2,1),.021,dark,.021,5));
           }
           limb([a+t*.21,y+.5,b],[a+t*.48,y+.18,b+.26],[a+t*.51,y-.42,b],.16,br);
           limb([a+t*.23,y+1.17,b],[a+t*.39,y+.96,b+.5],[a+t*.24,y+.53,b+.81],.11,br);
@@ -159,11 +159,11 @@ export function straits({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       repeat(12,(i,t)=>{
         const a=3.86*cos(t),b=1.55*sin(t),h=1.5+(i*7%12)*.134;
         C([[a,0,b],[a+.12,h*.48,b+.09],[a,h-.4,b]],.047,dark);
-        repeat(5,(_,v)=>O(a+.19*cos(v),h-.34,b+.19*sin(v),.145,.37,.15,steel,-.54*cos(v),.54*sin(v)));
-        O(a,h-.35,b,.116,.21,.12,glint);R(a,b,.23,h);
+        repeat(5,(_,v)=>O(a+.19*cos(v),h-.34,b+.19*sin(v),.145,.37,.15,steel,-.54*cos(v),.54*sin(v),8));
+        O(a,h-.35,b,.116,.21,.12,glint,0,0,7);R(a,b,.23,h);
         if(i===2||i===7){
           L([a-.32,h+.08,b],[a+.32,h+.08,b],.045,dark);
-          for(const s of S)for(const j of S)O(a+s*.08,h+.1,b+j*.21,.066,.026,.24,glint);
+          for(const s of S)for(const j of S)O(a+s*.08,h+.1,b+j*.21,.066,.026,.24,glint,0,0,7);
         }
       });
       break;
@@ -176,8 +176,8 @@ export function straits({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       repeat(15,(i,t)=>{
         const a=1.56*sin(t),h=3+.89*cos(t),b=.36*sin(3*t);
         C([[0,2,0],[a*.65,2.27,b],[a,h,b]],.054,br);
-        repeat(5,(_,q)=>O(a+.23*cos(q),h+.23*sin(q),b,.24,.111,.052,i%3?rust:hi,q));
-        O(a,h,b+.05,.145,.14,.084,br);
+        repeat(5,(_,q)=>O(a+.23*cos(q),h+.23*sin(q),b,.24,.111,.052,i%3?rust:hi,q,0,7));
+        O(a,h,b+.05,.145,.14,.084,br,0,0,7);
       });K(0,0,1.52,1.24,2.6);K(0,0,3.81,1.1,4.3,0,2.17);
       break;
     }
@@ -229,9 +229,9 @@ export function straits({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
         const c=['#c47142','#49938c','#d8af63','#678484'][i%4];
         const petal=(u,v)=>{const a=t+v*.23*pow(sin(pi*u),.63),r=1.64-.78*u*u;return [r*cos(a),.07+2.92*u,r*sin(a)]};
         G(10,4,(u,v)=>petal(u,2*v-1),c);
-        for(const s of S)C(P(12,(_,j)=>petal(j/11,s)),.026,steel);
-        C(P(10,u=>petal(u,0)),.022,ivory);
-        repeat(4,j=>{for(const s of S)L(petal(.22+j*.14,0),petal(.33+j*.14,s*.81),.021,gold)});
+        for(const s of S)C(P(12,(_,j)=>petal(j/11,s)),.026,steel,false,5,12);
+        C(P(10,u=>petal(u,0)),.022,ivory,false,5,11);
+        repeat(4,j=>{for(const s of S)L(petal(.22+j*.14,0),petal(.33+j*.14,s*.81),.021,gold,.021,5)});
         L([0,.084,0],petal(0,0),.036,c);
         R(1.49*cos(t),1.49*sin(t),.32,2.9);
       });
@@ -239,14 +239,14 @@ export function straits({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
     }
     case 'straits-merlion':{
       D(0,0,-.2,.55,2.38,steel,2.16);
-      repeat(11,(i,t)=>O(1.76*cos(t),.69,1.76*sin(t),.61,.51,.61,glint));
+      repeat(11,(i,t)=>O(1.76*cos(t),.69,1.76*sin(t),.61,.51,.61,glint,0,0,9));
       G(32,16,(u,v)=>{
         const r=1.46-.45*sin(pi*v);
         return [r*cos(u*tau),.55+5.26*v,r*sin(u*tau)+.72*v-.49];
       },ivory);
       repeat(7,i=>repeat(10,(j,t)=>{
         const a=t+i*.31,v=.08+i*.118,r=1.44-.45*sin(pi*v);
-        O(r*cos(a),.55+5.26*v,r*sin(a)+.72*v-.49,.42,.51,.42,glint);
+        O(r*cos(a),.55+5.26*v,r*sin(a)+.72*v-.49,.42,.51,.42,glint,0,0,8);
       }));
       for(const s of S){
         O(s*1.28,1.54,-1.59,.68,1.69,.39,ivory,-s*.69);
@@ -433,14 +433,47 @@ export function straits({id,x,z,work},ground,{box,quad,tri,parent},store,offset)
       break;
     }
     case 'straits-visit':{
-      person(-.61,.65,.98,down,[.46,.86,.09],.12);
-      L([-.91,.03,.96],[-.9,.82,.74],.022,deep);
-      person(.24,.65,.63,[-.61,1.32,.11],[.47,1.98,.04],.36);
-
-      L([.24,.39,.65],[.24,.63,.65],.22,br,.12);
-      person(.99,-1.9,.94,[-.49,1.85,.25],[.21,1.03,.44],0,0,br,4.42);
-      L([.99,4.71,-1.9],[.99,5.29,-1.9],.24,br,.16);
-      R(-.63,.65,.39,1.67);R(.23,.65,.31,1.23);K(.99,-1.9,.75,.59,6.17,0,4.39);
+      // The photograph happens across the forecourt. Keep the model in
+      // the museum frame when the inspection camera moves off axis.
+      frame(0,0,work.yaw??pi/3);
+      person(-.47,.03,.98,[-.33,.84,.09],[.45,.855,.09],.12);
+      L([-.81,.025,.284],[-.795,.855,.118],.022,deep);
+      person(.275,0,.63,[-.475,1.328,.193],[.38,1.99,-.248],.31);
+      L([.275,.28,0],[.275,.61,0],.175,br,.105);
+      O(.275,1.031,-.052,.116,.112,.091,deep);
+      R(-.47,.03,.39,1.67);R(.275,0,.31,1.23);
+      // One bay of balustrade, backed into the footprint of way 127348526.
+      // The public walkway underneath remains open.
+      const u=-2.47,v=-12.17,h=4.91;
+      const trim=0xe3dbcb,railing=0xd6c6af;
+      B(u,h-.139,v-.151,3.98,.28,1.87,trim);
+      B(u,h-.291,v-.151,3.91,.096,1.815,railing);
+      B(u,h+.073,v+.553,3.79,.146,.216,trim);
+      B(u,h+.869,v+.553,3.95,.134,.249,ivory);
+      for(const s of S){
+        B(u+1.874*s,h+.45,v+.553,.242,.91,.25,trim);
+        B(u+1.874*s,h+.94,v+.553,.302,.103,.313,ivory);
+        B(u+1.874*s,h+.876,v-.173,.197,.105,1.51,trim);
+        L([u+1.49*s,h-.293,v+.431],[u+1.49*s,h-1.16,v-.796],.19,trim,.123,6);
+        for(let i=1;i<5;i++)B(u+1.874*s,h+.415,v+.55-.254*i,.106,.848,.103,trim);
+      }
+      for(let i=-7;i<=7;i++){
+        const a=u+i*.225,z=v+.553;
+        D(a,z,h+.126,.185,.079,railing,.054,7);
+        D(a,z,h+.31,.191,.054,trim,.083,7);
+        D(a,z,h+.50,.31,.081,ivory,.046,7);
+      }
+      person(u,v,.94,[-.42,1.92,.24],[.185,1.31,.316],0,0,br,h);
+      L([u,h+.368,v],[u,h+.885,v],.259,br,.165,12);
+      for(let i=0;i<3;i++)for(let j=-3;j<=3;j++){
+        const t=j*.453+(i%2)*.192,r=.246-i*.029;
+        O(u+r*sin(t),h+.467+i*.139,v+r*cos(t),.018,.019,.018,hi,0,0,5);
+      }
+      B(u+.09,h+1.222,v+.326,.223,.143,.11,deep);
+      L([u+.081,h+1.225,v+.35],[u+.081,h+1.218,v+.439],.062,hi,.048,10);
+      K(u,v-.151,3.98,1.87,h,0,h-.34);
+      K(u,v+.553,3.95,.24,h+.953,0,h);
+      K(u,v,.74,.623,h+1.677,0,h);
       break;
     }
     case 'straits-procession':{

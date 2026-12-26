@@ -1,8 +1,10 @@
-# Regional music pilot
+# Regional music
+
+The project owner confirmed public release clearance for all 62 recordings in this directory on December 26, 2026. This covers the six Suno Pro recordings and the 56 ACE Music recordings listed below. It supersedes their original private evaluation scope.
 
 ## Current district overrides
 
-The owner supplied six full Suno Pro recordings for private Dev. The original Opus-in-M4A files match the supplied SHA-256 manifest. No previews or edits were used. Native looping stays enabled. Only the two indicated recordings seek past a silent tail by returning to the start early.
+The owner supplied six full Suno Pro recordings. The original Opus-in-M4A files match the supplied SHA-256 manifest. No previews or edits were used. Native looping stays enabled. Only the two indicated recordings seek past a silent tail by returning to the start early.
 
 | Playback area | Recording | Repeat (s) |
 | --- | --- | --- |
@@ -15,9 +17,9 @@ The owner supplied six full Suno Pro recordings for private Dev. The original Op
 
 These assignments supersede earlier pilot and atlas titles below. Atlas search remains a way to find places, not a playback selector.
 
-## Private Dev recordings · 2026-12-26
+## Original pilot recordings · 2026-12-26
 
-The project owner supplied these six original instrumentals and identified their source as ACE Music v1 Flash running in Google Colab. This attribution comes from the owner. No generation settings or independent rights verification accompanied the files. Scope is private Dev evaluation only. Keep the recordings out of public pushes, builds and releases pending separate clearance.
+The project owner supplied these six original instrumentals and identified their source as ACE Music v1 Flash running in Google Colab. This attribution comes from the owner. No generation settings or independent rights verification accompanied the files.
 
 The six stereo 48 kHz AAC files were copied byte-for-byte from the supplied M4As with no edits, transcoding or use of earlier drafts. The player loops each entire M4A, so check the decoded boundary for silence, clipped attacks and doubled beats. Match the perceived level of the existing exploration music.
 
@@ -32,31 +34,31 @@ The six stereo 48 kHz AAC files were copied byte-for-byte from the supplied M4As
 
 ## World50 · batch 1 of 7
 
-The first eight entries from Office Hours through Used Vinyl are owner-supplied originals, identified as ACE Music v1 Flash on a Colab L4 with BF16 and 16 steps. These private Dev recordings are unchanged from the supplied M4As. They are separate from the original six and require separate clearance before any publication.
+The first eight entries from Office Hours through Used Vinyl are owner-supplied originals, identified as ACE Music v1 Flash on a Colab L4 with BF16 and 16 steps. These recordings are unchanged from the supplied M4As. They are separate from the original six.
 
 ## World50 · batch 2 of 7
 
-A Slice at Midnight through Prism Thrift are eight unchanged owner-supplied ACE Flash BF16 originals for private Dev only. All eight decoded in Dev before activation.
+A Slice at Midnight through Prism Thrift are eight unchanged owner-supplied ACE Flash BF16 originals. All eight decoded in Dev before activation.
 
 Soda Hall, Cory Hall, OpenAI and Anthropic originally shared Copper Traces. OpenAI uses a 145 m radius to cover the existing Third Street arrival. The supplied zone update assigns Office Hours to North Gate Hall, Berkeley, Windows on the Bay to Pier 14, San Francisco, and Paper Constellations to SFMOMA.
 
 ## World50 · batch 3 of 7
 
-Marquee After Rain through Wheel Marks are eight unchanged owner-supplied ACE Flash BF16 originals for private Dev. All eight decoded before activation.
+Marquee After Rain through Wheel Marks are eight unchanged owner-supplied ACE Flash BF16 originals. All eight decoded before activation.
 
 Zones.json defines 85 circles for 50 recordings. The first 50 have visit pins. The other 35 share recordings by trackId and use their centres as search pins. A pin alone never permits travel. The only radius override is OpenAI above. Each verified recording activates all of its zones together.
 
 ## World50 · batch 4 of 7
 
-Market Umbrellas through Copper Horizon are eight owner-supplied originals for private Dev. All eight M4As were copied unchanged and decoded in Dev before activation.
+Market Umbrellas through Copper Horizon are eight owner-supplied originals. All eight M4As were copied unchanged and decoded in Dev before activation.
 
 ## World50 · batch 5 of 7
 
-Charcoal Portrait through Salt on the Strings are eight owner-supplied originals for private Dev. All eight were copied unchanged and decoded before activation. These tracks initially looped in full.
+Charcoal Portrait through Salt on the Strings are eight owner-supplied originals. All eight were copied unchanged and decoded before activation. These tracks initially looped in full.
 
 ## World50 · batches 6 and 7
 
-Open Air Rehearsal through Sailcloth at Dawn are ten unchanged AAC originals supplied for private Dev. The owner identified their source as ACE Music v1 Flash on an L4 with BF16. The 50 recordings cover 85 circles in addition to the six pilot regions.
+Open Air Rehearsal through Sailcloth at Dawn are ten unchanged AAC originals supplied. The owner identified their source as ACE Music v1 Flash on an L4 with BF16. The 50 recordings cover 85 circles in addition to the six pilot regions.
 
 All regional players retain native looping. For 13 measured silent tails, `repeatAt` in `src/song.js` gives the first time in seconds to rewind the current element to zero. The mixer checks the playhead each tick. No recording is edited or reloaded.
 

@@ -7,6 +7,7 @@
 export const gardenArt={
   // OpenStreetMap node/1296639389
   'pld-ikaria':{
+    mapPoint:"https://www.openstreetmap.org/node/1296639389",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Ikaria",year:2000,yearEvent:'installation at La Défense',artist:"Igor Mitoraj",
     type:"sculpture",material:"Patinated bronze",place:"Faubourg de l’Arche, Paris La Défense, France",
     tags:["Icarus","wings","hand"],credits:[
@@ -20,6 +21,7 @@ export const gardenArt={
   },
   // OpenStreetMap node/14108166301
   'pld-oiseau-mecanique':{
+    mapPoint:"https://www.openstreetmap.org/node/14108166301",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"L’Oiseau mécanique",year:1972,yearEvent:'installation at La Défense',artist:"Philolaos Tloupas",
     type:"sculpture",material:"Stainless steel",place:"Esplanade du Général de Gaulle, Paris La Défense, France",
     tags:["Mechanical Bird","wings","Philolaos"],credits:[
@@ -33,6 +35,7 @@ export const gardenArt={
   },
   // OpenStreetMap node/5705436105 and node/5705436106
   'pld-cheminees':{
+    mapPoint:"https://www.openstreetmap.org/node/5705436105",secondMapPoint:"https://www.openstreetmap.org/node/5705436106",survey:"Midpoint of the two mapped flues. Scale and viewing position are estimates.",
     name:"Les Cheminées",year:1973,yearEvent:'installation at La Défense',artist:"Philolaos Tloupas",
     type:"sculpture",material:"Molybdenum-bearing stainless steel",place:"Puteaux, Paris La Défense, France",
     tags:["chimneys","laundry","bakery"],credits:[
@@ -46,6 +49,7 @@ export const gardenArt={
   },
   // OpenStreetMap node/6808297456
   'pld-terre':{
+    mapPoint:"https://www.openstreetmap.org/node/6808297456",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"La Terre",year:1978,yearEvent:'installation at La Défense',artist:"Louis Derbré",
     type:"sculpture",material:"Painted polyester composite",place:"Esplanade du Général de Gaulle, Paris La Défense, France",
     tags:["Earth","Tokyo","Ikebukuro","rotation"],credits:[
@@ -59,6 +63,7 @@ export const gardenArt={
   },
   // OpenStreetMap node/7437390233
   'pld-slat':{
+    mapPoint:"https://www.openstreetmap.org/node/7437390233",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Slat",year:2008,yearEvent:'installation at La Défense',artist:"Richard Serra",
     type:"sculpture",material:"Weathering steel",place:"Grande Arche, Paris La Défense, France",
     tags:["Cor-Ten","passage","plates"],credits:[
@@ -72,6 +77,7 @@ export const gardenArt={
   },
   // OpenStreetMap node/8640934932
   'pld-banc-public':{
+    mapPoint:"https://www.openstreetmap.org/node/8640934932",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Banc public",year:2018,yearEvent:'installation at La Défense',artist:"Lilian Bourgeat",
     type:"sculpture",material:"Painted bench",place:"Esplanade du Général de Gaulle, Paris La Défense, France",
     tags:["giant","green","seat","Takis"],credits:[
@@ -85,6 +91,7 @@ export const gardenArt={
   },
   // OpenStreetMap node/8641700148
   'pld-voiture-sur-lampadaire':{
+    mapPoint:"https://www.openstreetmap.org/node/8641700148",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"La Voiture sur le lampadaire",year:2020,yearEvent:'installation at La Défense',artist:"Benedetto Bufalino",
     type:"sculpture",material:"Peugeot 406 and street lamp",place:"Grande Arche, Paris La Défense, France",
     tags:["upside down","car","streetlight","Les Extatiques"],credits:[
@@ -98,6 +105,7 @@ export const gardenArt={
   },
   // OpenStreetMap way/186981679
   'pld-signaux':{
+    mapPoint:"https://www.openstreetmap.org/way/186981679",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Signaux",year:1991,yearEvent:'installation at La Défense',artist:"Takis",
     type:"sculpture",material:"Painted steel and light",place:"Grande Arche, Paris La Défense, France",
     tags:["Signaux lumineux","signals","lights","railway"],credits:[
@@ -111,6 +119,7 @@ export const gardenArt={
   },
   // OpenStreetMap way/186981680
   'pld-cheminee-vegetalisee':{
+    mapPoint:"https://www.openstreetmap.org/way/186981680",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Cheminée végétalisée",year:2004,yearEvent:'installation at La Défense',artist:"Édouard François",
     type:"sculpture",material:"Stainless steel, copper, chestnut wood and plants",place:"Cœur Défense, Paris La Défense, France",
     tags:["green chimney","garden","ventilation"],credits:[
@@ -124,6 +133,7 @@ export const gardenArt={
   },
   // OpenStreetMap way/186981682
   'pld-personnages-fantastiques':{
+    mapPoint:"https://www.openstreetmap.org/way/186981682",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Personnages fantastiques",year:1976,yearEvent:'installation at La Défense',artist:"Joan Miró",
     type:"sculpture",material:"Steel and painted polyester composite",place:"Les Quatre Temps, Paris La Défense, France",
     tags:["Couple d’amoureux jouant avec des fleurs d’amandier","Deux personnages fantastiques","Lovers","Parvis"],credits:[
@@ -137,6 +147,7 @@ export const gardenArt={
   },
   // OpenStreetMap way/186981691
   'pld-fontaine-boire':{
+    mapPoint:"https://www.openstreetmap.org/way/186981691",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"La Fontaine à boire",year:1987,yearEvent:'installation at La Défense',artist:"Claude Torricini",
     type:"fountain",material:"Patinated bronze and granite",place:"Esplanade du Général de Gaulle, Paris La Défense, France",
     tags:["Frog","La Grenouille","drinking fountain"],credits:[
@@ -150,6 +161,7 @@ export const gardenArt={
   },
   // OpenStreetMap way/186981693
   'pld-pouce':{
+    mapPoint:"https://www.openstreetmap.org/way/186981693",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Le Pouce",year:1994,yearEvent:'installation at La Défense',artist:"César",
     type:"sculpture",material:"Polished, waxed and varnished bronze",place:"Place Carpeaux, Paris La Défense, France",
     tags:["The Thumb","fingerprint","CNIT"],credits:[
@@ -163,6 +175,7 @@ export const gardenArt={
   },
   // OpenStreetMap way/186981695
   'pld-grand-toscano':{
+    mapPoint:"https://www.openstreetmap.org/way/186981695",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Le Grand Toscano",year:1983,yearEvent:'installation at La Défense',artist:"Igor Mitoraj",
     type:"sculpture",material:"Bronze and granite",place:"Tour Areva, Paris La Défense, France",
     tags:["Tuscan","torso","classical"],credits:[
@@ -176,6 +189,7 @@ export const gardenArt={
   },
   // OpenStreetMap way/186981697
   'pld-les-trois-arbres':{
+    mapPoint:"https://www.openstreetmap.org/way/186981697",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Les Trois Arbres",year:1988,yearEvent:'installation at La Défense',artist:"Guy-Rachel Grataloup",
     type:"mosaic",material:"Ceramic mosaic",place:"Esplanade du Général de Gaulle, Paris La Défense, France",
     tags:["Three Trees","tiles","ventilation shaft"],credits:[
@@ -189,6 +203,7 @@ export const gardenArt={
   },
   // OpenStreetMap way/186981700
   'pld-point-growth':{
+    mapPoint:"https://www.openstreetmap.org/way/186981700",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Point Growth",year:2007,yearEvent:'installation at La Défense',artist:"Lim Dong-Lak",
     type:"sculpture",material:"Stainless steel",place:"Tour Opus 12, Paris La Défense, France",
     tags:["Point Croissance","seed","shoot"],credits:[
@@ -202,6 +217,7 @@ export const gardenArt={
   },
   // OpenStreetMap way/186981704
   'pld-araignee-rouge':{
+    mapPoint:"https://www.openstreetmap.org/way/186981704",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"L’Araignée rouge",year:1976,yearEvent:'installation at La Défense',artist:"Alexander Calder",
     type:"sculpture",material:"Painted steel",place:"Place de La Défense, Paris La Défense, France",
     tags:["Red Spider","stabile","Flamingo"],credits:[
@@ -215,6 +231,7 @@ export const gardenArt={
   },
   // OpenStreetMap way/186981705
   'pld-utsurohi':{
+    mapPoint:"https://www.openstreetmap.org/way/186981705",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Utsurohi",year:1989,yearEvent:'installation at La Défense',artist:"Aiko Miyawaki",
     type:"sculpture",material:"Steel, crystallised glass, light and mineral-filled resin",place:"CNIT, Paris La Défense, France",
     tags:["air drawing","Dessin au ciel","pillars","Grande Arche"],credits:[
@@ -228,6 +245,7 @@ export const gardenArt={
   },
   // OpenStreetMap way/19464174
   'pld-fontaine-monumentale':{
+    mapPoint:"https://www.openstreetmap.org/way/19464174",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Fontaine monumentale",year:1988,yearEvent:'installation at La Défense',artist:"Yaacov Agam",
     type:"fountain",material:"Venetian enamel, ceramic, granite, water and light",place:"Esplanade du Général de Gaulle, Paris La Défense, France",
     tags:["Fontaine Agam","Agam Fountain","kinetic","water jets"],credits:[
@@ -241,6 +259,7 @@ export const gardenArt={
   },
   // OpenStreetMap way/644867658
   'pld-doubles-lignes-indeterminees':{
+    mapPoint:"https://www.openstreetmap.org/way/644867658",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Doubles lignes indéterminées",year:1988,yearEvent:'installation at La Défense',artist:"Bernar Venet",
     type:"sculpture",material:"Painted steel",place:"Quartier Michelet, Paris La Défense, France",
     tags:["Two Indeterminate Lines","coils","loops"],credits:[
@@ -254,6 +273,7 @@ export const gardenArt={
   },
   // OpenStreetMap way/82467008
   'pld-moretti':{
+    mapPoint:"https://www.openstreetmap.org/way/82467008",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Le Moretti",year:1992,yearEvent:'installation at La Défense',artist:"Raymond Moretti",
     type:"sculpture",material:"Fibreglass and reinforced plastic",place:"Quartier Michelet, Paris La Défense, France",
     tags:["multicoloured chimney","pipes","ventilation","rainbow"],credits:[

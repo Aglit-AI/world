@@ -174,12 +174,12 @@ function chatLocked() {
 let heldDraft = null, lucasDraft = '';
 function openTalk(guide) {
   if (G.mode !== 'play') return;
-  if (guide === true || net.choice === 'alone') {
+  if (guide === true) {
     if (heldDraft === null) {
       heldDraft = talk.firstChild.value;
       talk.firstChild.value = lucasDraft;
     }
-  } else {
+  } else if (net.choice !== 'alone') {
     if (!net.live) net.reconnect();
     if (net.live && !net.canTalk) return chatLocked();
   }
@@ -205,7 +205,7 @@ function aim() {
   send.title = heldDraft !== null || direct?.guide ? 'Ask Lucas' : direct ? 'Private message' :
     guest ? 'Sign in to post' : 'Send to ' + chatScope();
   if (heldDraft !== null) {
-    if (net.choice !== 'alone') input.placeholder = chatText('chat.ask','Ask Lucas');
+    input.placeholder = chatText('chat.ask','Ask Lucas');
     input.setAttribute('aria-label', input.placeholder);
     send.textContent = askingLucas ? 'Asking…' : 'Lucas';
     talk.lastChild.textContent = 'Only Lucas · The team saves your message and game location. Omit personal details.';
@@ -214,6 +214,7 @@ function aim() {
   send.textContent = direct?.guide ? (askingLucas ? 'Asking…' : 'Lucas') : direct ? 'Private' : !net.ears && !input.value.trim() ? 'Listen' : guest ? 'Sign in' : 'Send';
   talk.lastChild.textContent = direct?.guide ? 'Private AI guide · The team saves your message and game location. Omit personal details.'
     : direct ? direct.error || 'Private to ' + direct.name
+    : net.choice === 'alone' ? ''
     : !live ? 'Reconnecting… You can still ask @Lucas.'
     : (guest ? 'Sign in to post' : chatScope()) + ' · @Name#TAG privately · @Lucas for places or fixes';
 }
@@ -247,7 +248,7 @@ function sendText() {
     if (direct) return line('Only Lucas can reply here. Close this box to message a player.');
     return guideQuestion(input, input.value.trim());
   }
-  if (net.choice === 'alone') return;
+  if (net.choice === 'alone') return line(chatText('chat.solo','Join multiplayer to chat, or type @Lucas to ask the guide.'));
   if (net.live && !net.ears && !input.value.trim()) { net.setEars(true); aim(); input.focus(); return; }
   if (!direct && net.live && !net.canBroadcast) {
     closeTalk(); emit('menu:open', { menu: 'journey' });

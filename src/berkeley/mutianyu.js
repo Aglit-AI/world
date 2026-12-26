@@ -17,7 +17,7 @@ const brick=['#7f7f7c','#88847d','#90908b','#777a7b','#98938b','#817d76','#8c898
 const mortar='#615f5a',slate='#5f6161',shadow='#433f3c',soffit='#655b51';
 const ledge='#c8bdab',cap='#d3c8b5',paving='#afab9e',inner='#756d63';
 
-export function mutianyu({x,z},ground,{box,quad},store,offset){
+export function mutianyu({x,z,preview=false},ground,{box,quad},store,offset){
   const grade=(a,b)=>ground(x+a,z+b);
   const p=(a,h,b)=>[x+a,h,z+b];
   function collider([a,,b],w,d,yaw,lo,hi,extra){
@@ -27,6 +27,7 @@ export function mutianyu({x,z},ground,{box,quad},store,offset){
   // A single level floor at each tower and a stepped or pitched deck
   // between them. DEM and mesh heights share the same grade samples.
   const floors=forts.map(([a,b])=>grade(a,b)+6.3);
+  if(preview)return tower(2); // Tower 14 alone, without the whole ridge.
   for(let i=0;i<forts.length;i++)tower(i);
   for(let i=0;i<paths.length;i++)rampart(i);
 

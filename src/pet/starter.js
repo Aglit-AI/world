@@ -50,7 +50,7 @@ export function createStarter(title){
     const row=el(fields,'label');
     el(row,'span','',t('slime.'+key,label));
     const input=el(row,CHOICES[key]?'select':'input');controls[key]=input;
-    if(CHOICES[key])for(const choice of CHOICES[key])input.add(new Option(choice.name,choice.id));
+    if(CHOICES[key])for(const choice of CHOICES[key])input.add(new Option(t('slime.'+key+'.'+choice.id,choice.name),choice.id));
     else if(key==='name'){input.maxLength=NAME_MAX;input.autocomplete='off';}
     else if(key==='size')Object.assign(input,{type:'range',min:SIZE.min,max:SIZE.max,step:SIZE.step});
     else input.type='color';
@@ -62,7 +62,7 @@ export function createStarter(title){
     if(key==='body'){
       const tray=el(fields,'div','slime-paints');
       for(const [body,mark,name] of PRESETS){
-        const b=el(tray,'button');b.type='button';b.title=name;b.setAttribute('aria-label',name);
+        const b=el(tray,'button');b.type='button';b.title=t('slime.paint.'+body.slice(1),name);b.setAttribute('aria-label',b.title);
         b.style.background='linear-gradient(145deg,'+body+' 62%,'+mark+' 63%)';
         b.onclick=()=>change({body,mark});swatches.push([body,b]);
       }
@@ -123,22 +123,25 @@ export function createStarter(title){
     root.hidden=false;fig.root.visible=true;
     const split=camera.aspect>1.1&&(innerWidth>=850||innerHeight<=600);
     const dx=Math.sin(c.yaw),dz=Math.cos(c.yaw);
-    const scale=Math.min(1,innerWidth/(innerHeight*1.1));
-    const separation=(split?.752:.52+.245*scale)+Math.max(0,chosen.size-1)*.18;
+    // Bound the companion by the visible width at the character's feet.
+    const width=2*Math.tan(camera.fov*Math.PI/360)*camera.aspect*
+      Math.hypot(camera.position.x-hero.x,camera.position.z-hero.z);
+    const size=Math.min(chosen.size*(split?.77:.59),width*(split?.163:.228));
+    const separation=Math.min(.74+.14*Math.max(0,chosen.size-1),width*(split?.183:.278));
     const side=separation*(1-focus);
     const x=hero.x-side*dz+.08*dx,z=hero.z+side*dx+.08*dz;
     const r=fig.root;
     clock+=reduced.matches?0:dt;bounce=Math.max(0,bounce-dt);
     const hop=reduced.matches?0:.113*Math.sin(Math.PI*bounce/.4);
     r.position.set(x,hero.y+.021,z);r.rotation.y=Math.atan2(camera.position.x-x,camera.position.z-z)+.1*Math.sin(clock*1.3);
-    r.scale.setScalar(chosen.size*((split?.8:.68)+.22*focus));
+    r.scale.setScalar(size*(1-focus)+chosen.size*.93*focus);
     fig.body.position.y=hop;fig.squash(1+.024*Math.sin(clock*3.4)-.095*hop);fig.setMood(clock%4.7>4.54?'blink':'calm');
     if(!editing){
       camera.updateMatrixWorld();
       projected.copy(r.position).project(camera);
       const px=Math.max(59,Math.min(innerWidth-59,(projected.x+1)*innerWidth/2));
       const base=(1-projected.y)*innerHeight/2;
-      const py=split?Math.min(innerHeight-58,base+10):Math.max(35,base-.227*innerHeight-26);
+      const py=split?Math.min(innerHeight-58,base+16):Math.max(35,base-.209*innerHeight-26);
       const place='translate3d('+Math.round(px)+'px,'+Math.round(py)+'px,0) translateX(-50%)';
       if(nav.style.transform!==place)nav.style.transform=place;
     }

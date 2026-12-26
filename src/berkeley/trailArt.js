@@ -5,6 +5,7 @@
 export const trailArt={
   // OpenStreetMap node/10612740405
   'gre-287':{
+    mapPoint:"https://www.openstreetmap.org/node/10612740405",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Transformation instable IPB",year:1971,artist:"Francisco Sobrino",
     type:"sculpture",material:"Polished stainless steel",place:"Malherbe, Grenoble, France",
     tags:["Unstable Transformation","mirrors","optical art"],credits:[
@@ -18,6 +19,7 @@ export const trailArt={
   },
   // OpenStreetMap node/11756249699
   'gre-337':{
+    mapPoint:"https://www.openstreetmap.org/node/11756249699",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Atome fleur",year:1968,artist:"Étienne Hajdu",
     type:"fountain",material:"Bronze on a granite fountain",place:"Hôtel de Ville, Grenoble, France",
     tags:["Atom Flower","town hall","fountain"],credits:[
@@ -31,6 +33,7 @@ export const trailArt={
   },
   // OpenStreetMap node/1347299684
   'uga-894417':{
+    mapPoint:"https://www.openstreetmap.org/node/1347299684",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Structure oblique",year:1975,artist:"Jean-Claude Barrère",
     type:"sculpture",material:"White lacquer on weathering steel",place:"PhITEM, Université Grenoble Alpes, Saint-Martin-d’Hères, France",
     tags:["hexagons","geometric","campus","Saint-Martin-d’Hères"],credits:[
@@ -44,6 +47,7 @@ export const trailArt={
   },
   // OpenStreetMap node/13709518728
   'gre-331':{
+    mapPoint:"https://www.openstreetmap.org/node/13709518728",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Trois formes",year:1967,artist:"Miloslav Chlupáč",
     type:"sculpture",material:"Lignet limestone",place:"Grenoble Sud, France",
     tags:["Three Forms","symposium","Olympic city"],credits:[
@@ -57,6 +61,7 @@ export const trailArt={
   },
   // OpenStreetMap node/1499880781
   'gre-269':{
+    mapPoint:"https://www.openstreetmap.org/node/1499880781",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Monsieur Loyal",year:1968,artist:"Alexander Calder",
     type:"sculpture",material:"Black painted steel",place:"Musée de Grenoble, France",
     tags:["Mr Loyal","circus","stabile","André Argouges"],credits:[
@@ -70,6 +75,7 @@ export const trailArt={
   },
   // OpenStreetMap node/1499880785
   'gre-276':{
+    mapPoint:"https://www.openstreetmap.org/node/1499880785",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Étoile polaire",year:1973,artist:"Mark di Suvero",
     type:"sculpture",material:"Steel beams and cables",place:"Musée de Grenoble, France",
     tags:["Polar Star","North Star","La Villeneuve"],credits:[
@@ -83,6 +89,7 @@ export const trailArt={
   },
   // OpenStreetMap node/1645508599
   'gre-296':{
+    mapPoint:"https://www.openstreetmap.org/node/1645508599",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Les Trois Pics",year:1968,yearEvent:"Olympic installation",artist:"Alexander Calder",
     type:"sculpture",material:"Painted sheet steel and bolts",place:"Gare de Grenoble, France",
     tags:["Trois pics","Three Peaks","Winter Olympics","railway station"],credits:[
@@ -96,6 +103,7 @@ export const trailArt={
   },
   // OpenStreetMap node/2304258107
   'gre-277':{
+    mapPoint:"https://www.openstreetmap.org/node/2304258107",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Duna",year:1991,artist:"Marta Pan",
     type:"sculpture",material:"Pink granite",place:"Parc Albert-Michallon, Grenoble, France",
     tags:["Danube","discs","Hungary"],credits:[
@@ -109,6 +117,7 @@ export const trailArt={
   },
   // OpenStreetMap node/2304258111
   'gre-271':{
+    mapPoint:"https://www.openstreetmap.org/node/2304258111",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Trois lignes indéterminées",year:1992,artist:"Bernar Venet",
     type:"sculpture",material:"Rolled steel",place:"Parc Albert-Michallon, Grenoble, France",
     tags:["Three Indeterminate Lines","loops","Vosges"],credits:[
@@ -122,6 +131,7 @@ export const trailArt={
   },
   // OpenStreetMap node/2304258147
   'gre-275':{
+    mapPoint:"https://www.openstreetmap.org/node/2304258147",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Conversation",year:1991,artist:"George Rickey",
     type:"sculpture",material:"Stainless steel and ball bearings",place:"Parc Albert-Michallon, Grenoble, France",
     tags:["kinetic","wind","Isère"],credits:[
@@ -135,6 +145,7 @@ export const trailArt={
   },
   // OpenStreetMap node/2304258151
   'gre-326':{
+    mapPoint:"https://www.openstreetmap.org/node/2304258151",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Monoforme 26",year:1988,artist:"Gottfried Honegger",
     type:"sculpture",material:"Painted metal",place:"Parc Albert-Michallon, Grenoble, France",
     tags:["Monoform 26","Chartreuse","Day of the Tiles","French Revolution"],credits:[
@@ -148,6 +159,7 @@ export const trailArt={
   },
   // OpenStreetMap node/2323001931
   'gre-273':{
+    mapPoint:"https://www.openstreetmap.org/node/2323001931",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Zuhaitz",year:1989,artist:"Eduardo Chillida",
     type:"sculpture",material:"Weathering steel",place:"Parc Albert-Michallon, Grenoble, France",
     tags:["Basque","tree","fraternity"],credits:[
@@ -161,6 +173,7 @@ export const trailArt={
   },
   // OpenStreetMap node/2323001933
   'gre-274':{
+    mapPoint:"https://www.openstreetmap.org/node/2323001933",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Couple",year:1993,artist:"Eugène Dodeigne",
     type:"sculpture",material:"Soignies blue limestone",place:"Parc Albert-Michallon, Grenoble, France",
     tags:["figures","stone","chisel"],credits:[
@@ -174,6 +187,7 @@ export const trailArt={
   },
   // OpenStreetMap node/2323039506
   'gre-364':{
+    mapPoint:"https://www.openstreetmap.org/node/2323039506",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Transit West (for the 36 Albanians)",year:1994,artist:"Richard Nonas",
     type:"sculpture",material:"Weathering steel",place:"Musée de Grenoble, France",
     tags:["Albanians","triangle","moat","sleepers"],credits:[
@@ -187,6 +201,7 @@ export const trailArt={
   },
   // OpenStreetMap node/3227122864
   'gre-267':{
+    mapPoint:"https://www.openstreetmap.org/node/3227122864",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Mutants",year:1967,artist:"Maxime Descombin",
     type:"sculpture",material:"Precast concrete with pink granite aggregate",place:"Parc Paul-Mistral, Grenoble, France",
     tags:["Les Mutants","symposium","concrete grid"],credits:[
@@ -200,6 +215,7 @@ export const trailArt={
   },
   // OpenStreetMap node/3449135389
   'uga-896323':{
+    mapPoint:"https://www.openstreetmap.org/node/3449135389",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Calotte d’une sphère-trame enterrée",year:1975,artist:"François Morellet",
     type:"sculpture",material:"Stainless steel tubing",place:"Bâtiments Stendhal, Université Grenoble Alpes, Gières, France",
     tags:["Sphère enterrée","steel lattice","Gières","campus"],credits:[
@@ -213,6 +229,7 @@ export const trailArt={
   },
   // OpenStreetMap node/4389456976
   'gre-261':{
+    mapPoint:"https://www.openstreetmap.org/node/4389456976",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Père et fils",year:1967,artist:"Grégor Apostu",
     type:"sculpture",material:"Provence limestone",place:"Parc Paul-Mistral, Grenoble, France",
     tags:["Father and Son","guardian","symposium"],credits:[
@@ -226,6 +243,7 @@ export const trailArt={
   },
   // OpenStreetMap node/6395747991
   'gre-363':{
+    mapPoint:"https://www.openstreetmap.org/node/6395747991",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"La Grande Vague",year:1978,artist:"Morice Lipsi",
     type:"sculpture",material:"Haute-Savoie granite",place:"Parc Albert-Michallon, Grenoble, France",
     tags:["The Great Wave","water","granite"],credits:[
@@ -239,6 +257,7 @@ export const trailArt={
   },
   // OpenStreetMap node/6470755887
   'gre-335':{
+    mapPoint:"https://www.openstreetmap.org/node/6470755887",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Les Racines du Mal",year:2006,yearEvent:"creation",artist:"Didier Fiúza Faustino",
     type:"sculpture",material:"Enamelled galvanised steel and electric light",place:"Grenoble Ouest, France",
     tags:["Roots of Evil","lamp","Bouchayer-Viallet"],credits:[
@@ -252,6 +271,7 @@ export const trailArt={
   },
   // OpenStreetMap node/7859566559
   'uga-897927':{
+    mapPoint:"https://www.openstreetmap.org/node/7859566559",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"L’Adret",year:1970,yearEvent:"approximate creation",artist:"Morice Lipsi",
     type:"sculpture",material:"Haute-Savoie granite",place:"Sciences Po Grenoble, Université Grenoble Alpes, Saint-Martin-d’Hères, France",
     tags:["mountain slope","ubac","campus"],credits:[
@@ -265,6 +285,7 @@ export const trailArt={
   },
   // OpenStreetMap node/9634256627
   'gre-334':{
+    mapPoint:"https://www.openstreetmap.org/node/9634256627",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"L’Envol, l’Oiseau",year:1967,artist:"Costas Coulentianos",
     type:"sculpture",material:"Weathering steel",place:"Parc Paul-Mistral, Grenoble, France",
     tags:["Flight","Bird","symposium"],credits:[
@@ -278,6 +299,7 @@ export const trailArt={
   },
   // OpenStreetMap node/9743750098
   'gre-266':{
+    mapPoint:"https://www.openstreetmap.org/node/9743750098",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Petit Plaisir",year:1967,artist:"Joseph Wiss",
     type:"sculpture",material:"Lignet limestone",place:"Parc Paul-Mistral, Grenoble, France",
     tags:["Small Pleasure","temple","symposium"],credits:[
@@ -291,6 +313,7 @@ export const trailArt={
   },
   // OpenStreetMap way/1271468349
   'gre-258':{
+    mapPoint:"https://www.openstreetmap.org/way/1271468349",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Résistance",year:2011,artist:"Alain Kirili",
     type:"sculpture",material:"Pink Corton limestone from Burgundy",place:"Parc Paul-Mistral, Grenoble, France",
     tags:["Resistance","Burgundy","pairs"],credits:[
@@ -304,6 +327,7 @@ export const trailArt={
   },
   // OpenStreetMap way/963664787
   'gre-333':{
+    mapPoint:"https://www.openstreetmap.org/way/963664787",survey:"OpenStreetMap location. Scale and viewing position are estimates.",
     name:"Colonne olympique, ouverture dans l’espace",year:1967,artist:"Morice Lipsi",
     type:"sculpture",material:"Blue Lanhélin granite",place:"Entrée nord de Grenoble, France",
     tags:["Olympic Column","Opening in Space","Winter Olympics","symposium"],credits:[

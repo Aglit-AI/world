@@ -95,7 +95,7 @@ export function esplanade(city,data,ground,offset){
       return pivot;
     }
     bend(.5,.08);
-    lines.push({bend,yaw});
+    lines.push({bend,yaw,ends});
   }
   city.add(bands);
   // Three separated lengths of seat wall leave the approaches open.

@@ -13,6 +13,7 @@
 import { fieldInference } from './field-inference.mjs';
 import { busFeed } from '../server/bus-feed.mjs';
 import { aircraft } from '../server/aircraft.mjs';
+import { weather } from '../server/weather.mjs';
 import { surveys } from '../server/survey.mjs';
 import http from 'node:http';
 import { execFile } from 'node:child_process';
@@ -180,6 +181,7 @@ const server = http.createServer({ maxHeaderSize: 8192, headersTimeout: 10000, r
   if (req.url === '/dev/field-facades'||req.url === '/dev/campus-facades') return fieldFacades(req,res);
   if (req.url === '/dev/field-inference') return fieldFacades(req,res,true);
   if (req.url.startsWith('/aircraft?')) return aircraft(req,res);
+  if (req.url.startsWith('/weather?')) return weather(req,res);
   if (req.url === '/survey') return receiveSurvey(req,res);
   const at = String(req.url).split('?', 1)[0], get = req.method === 'GET';
   if (get && (req.url === '/dev/buses' || req.url === '/buses')) {

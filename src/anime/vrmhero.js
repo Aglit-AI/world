@@ -10,6 +10,7 @@
 //
 // Pose space ("canonical"): the T-pose is the identity, the figure faces +Z, its left is +X, up is +Y.
 // =============================================================================
+import { greeting } from './greeting.js';
 import * as THREE from 'three';
 import { G, C } from '../core.js';
 import { balance, groundFeet } from './footing.js';
@@ -177,7 +178,7 @@ function fk(sk, p) {
   for (let i = 1; i < NB; i++) { const k = PARENT[i]; W[i].copy(W[k]).multiply(p.q[i]); P[i].copy(R[i]).applyQuaternion(W[k]).add(P[k]); }
 }
 /** Two-bone IK of an arm or leg (ui = its upper bone) towards `target` (model units), keeping the elbow / knee on the side it already is. */
-function limbIK(sk, p, ui, target, w, ahead = null) {
+function limbIK(sk, p, ui, target, w, ahead = null, pole = null) {
   if (w <= 0.001) return;
   const li = ui + 1, hi = ui + 2, W = sk.wq, P = sk.wp, S = P[ui], E = P[li], H = P[hi];
   _v6.copy(H).lerp(target, w);
@@ -185,6 +186,10 @@ function limbIK(sk, p, ui, target, w, ahead = null) {
   d = clamp(d, Math.abs(a - b) + 0.01, (a + b) * 0.995); _v1.normalize();
   _v2.subVectors(E, S); _v3.copy(_v2).addScaledVector(_v1, -_v2.dot(_v1));      // elbow direction, perpendicular to the reach
   if (_v3.lengthSq() < 1e-6) { if (ui >= LUL) _v3.set(0, 0, 1).applyQuaternion(W[0]); else _v3.set(0, -1, -0.3); _v3.addScaledVector(_v1, -_v3.dot(_v1)); }
+  if(pole){
+    _v7.copy(pole).addScaledVector(_v1,-pole.dot(_v1));
+    if(_v7.lengthSq()>.0001)_v3.lerp(_v7.normalize().multiplyScalar(a),w);
+  }
   if (ahead) _v3.addScaledVector(_v7.copy(ahead).addScaledVector(_v1, -ahead.dot(_v1)), 0.12 * a);       // a leg that is almost straight has no knee to go by: it would jump from side to side
   _v3.normalize();
   const ca = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1), sa = Math.sqrt(1 - ca * ca);
@@ -294,7 +299,7 @@ function evaluate(sk, dt, move01) {
     const g = sk.gRun * 4, gi = Math.min(3, Math.floor(g));
     h.cycleM = lerp(lerp(sk.cycle[gi], sk.cycle[gi + 1], g - gi), sk.cycle[5], sk.gSprint) * (sk.stature || 1);
     hold = armed ? 1 : 0;
-  } else if (a === 'idle') {
+  } else if (a === 'idle' || a === 'wave') {
     const ready = armed && (!sk.hands || sk.hands.alert); sample(m, ready && wt === 'sword' ? 'idleSword' : 'idle', t, T);
     const alt = G.mode === 'title' ? null : sk.set.idleAlt, want = alt && !armed && t > 5 ? 1 : 0; sk.altW = damp(sk.altW, want, 3, dt);
     if (alt && sk.altW > 0.002) { sample(m, alt, t, _t2); mixPose(T, _t2, sk.altW); }
@@ -378,18 +383,38 @@ function updateSkin(sk, dt, move01) {
     groundFeet(sk, O, dt, support, limbIK);
   }
   arms(sk, O, dt, h.atk && h.anim !== 'skill' && !(h.anim === 'ult' && ownType(h) !== 'bow') ? actionData(sk.id, h.anim, h.wtype) : false);
-  if (h.anim==='climb' && !h.carryHands) {
-    // Wall solver keeps the root .38 m out. Anchor the wrist during
-    // stance, then lift the opposite hand and foot clear for recovery.
+  if(h.anim==='climb'&&!h.carryHands){
+    // Keep a stable bend plane even at the end of a reach. The opposite
+    // foot unweights while a hand advances. Plant toes, not the ankle joint.
+    const k=smooth(0,.24,sk.t),phase=h.phase||0;
+    const wall=clamp(.38/(sk.scale*(sk.stature||1)*Math.sqrt(sk.build||1)),.29,.53);
+    O.hz=lerp(O.hz,-.041,k);
     fk(sk,O);
-    const wall=.38/(sk.scale*(sk.stature||1)*Math.sqrt(sk.build||1));
-    const phase=h.phase||0, weight=clamp01(sk.t*6);
     for(const side of [1,-1]){
-      const stroke=side*Math.sin(phase), release=Math.max(0,side*Math.cos(phase));
-      _v5.set(side*.163,1.49+.155*stroke,wall-.065-.09*release);
-      limbIK(sk,O,side>0?LUA:RUA,_v5,weight);
-      _v5.set(side*.142,.39-.135*stroke,wall-.164-.067*Math.max(0,-side*Math.cos(phase)));
-      limbIK(sk,O,side>0?LUL:RUL,_v5,weight);
+      const step=side*Math.sin(phase),release=side*Math.cos(phase);
+      const arm=side>0?LUA:RUA,leg=side>0?LUL:RUL;
+      const hand=arm+2,foot=leg+2;
+      _v5.set(side*(.209-.022*step),sk.wp[arm].y+.16+.132*step,wall-.031-.085*Math.max(0,release));
+      limbIK(sk,O,arm,_v5,k,null,_ahead.set(side*.64,-.94,-.31));
+      // Fingers along the wall, palm facing it, with a small outward cant.
+      euler(_q1,-HALF_PI,0,side*1.415,'ZXY');
+      _q2.copy(sk.wq[arm+1]).invert().multiply(_q1);
+      O.q[hand].slerp(_q2,k);
+      _v5.set(side*(.137-.021*step),sk.wp[leg].y-.607-.11*step,wall-.172-.076*Math.max(0,-release));
+      limbIK(sk,O,leg,_v5,k,null,_ahead.set(side*.91,.18,.53));
+      euler(_q1,.24,-side*.14,0);
+      _q2.copy(sk.wq[leg+1]).invert().multiply(_q1);
+      O.q[foot].slerp(_q2,k);
+    }
+  }
+  if(h.onStrap&&!h.gest&&!h.atk){
+    const u=sk.t,rock=.088*Math.sin(3.45*u);
+    for(const side of [1,-1]){
+      const i=side>0?LUA:RUA;
+      O.q[i-1].identity();
+      euler(O.q[i],0,-side*.12,-side*.16+rock);
+      euler(O.q[i+1],0,-side*.136,side*.09+rock*.38);
+      O.q[i+2].identity();
     }
   }
   if (h.carryHands) h.carryHands(sk, O, dt);                                        // carry/hands.js: palms on what is carried
@@ -412,13 +437,12 @@ function updateSkin(sk, dt, move01) {
   }
   const p0 = sk.wp[0]; N[0].position.set(p0.x * s, p0.y, p0.z * s);
   hands(sk, O, dt);
+  greeting(sk);
   if(G.mode==='title'&&h.inspectPose){
     for(const f of sk.fingers)f.node.quaternion.identity();
     if(h.inspectPose==='hand')N[LHA].rotation.set(-Math.PI/2,0,0);
   }
   sk.group.rotation.copy(h.rig.rotation); sk.group.scale.copy(h.rig.scale).multiplyScalar(sk.stature || 1);
-  const sky=sk.humanMesh.material.skyNight;
-  if(sky)sky.value=G.mode==='title'&&h.inspectPose?0:G.env.night||0;
   const build = sk.build || 1;
   sk.group.scale.x *= build;
   sk.group.scale.z *= Math.sqrt(build);

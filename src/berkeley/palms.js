@@ -13,7 +13,7 @@ export function mappedPalm(tags){
 
 // One small atlas shared by all instances and levels. Cut the individual
 // splits and pinnae into the leaf edge, keeping the midrib opaque at range.
-function palmPaint(){
+export function palmPaint(){
   const can=document.createElement('canvas'),ctx=can.getContext('2d'),r=makeRng('palm');
   can.width=can.height=512;
   ctx.fillStyle='#997a58';ctx.fillRect(0,0,512,128);
@@ -59,7 +59,7 @@ function palmPaint(){
 
 const tau=Math.PI*2;
 const height=fan=>fan?7.9:6.3;
-function palmShape(fan,level){
+export function palmShape(fan,level){
   const pos=[],uv=[],rgb=[],indices=[];
   const h=height(fan),tint=new T.Color();
   function vertex(x,y,z,u,v,c,light=1){

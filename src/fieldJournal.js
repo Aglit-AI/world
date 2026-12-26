@@ -47,7 +47,7 @@ export function fieldEntries(tab) {
     for (const row of plants()) {
       if (typeof row?.name !== 'string' || !row.name || seen.has(row.name)) continue;
       seen.add(row.name);
-      entries.push({ id: row.name, name: plantLabel(row.name), kind: 'plant', detail: text(row.place) || t('field.plant', 'Plant') });
+      entries.push({ id: row.name, name: plantLabel(row.name), kind: 'plant', place: text(row.place) });
     }
   } else if (tab === 'animals') {
     // Pre-Journal saves have numeric flags only. Preserve the original species IDs.

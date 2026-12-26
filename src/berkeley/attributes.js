@@ -210,7 +210,7 @@ export function attributes(frame,refresh){
     if(!shopCells.size||!houses.length)return houses;
     const hits=new Map();
     for(const h of houses){
-      if(h.part||h.lift||h.model||h.campusArt||h.inferred)continue;
+      if(h.part||h.lift||h.model||(h.campusArt&&!h.campusArt.site?.retainShops)||h.inferred)continue;
       const rim=h.rim[0];
       let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
       for(const [x,z] of rim){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);b=Math.max(b,z)}

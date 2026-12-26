@@ -4,6 +4,7 @@
 export const australArt={
   // Height ~1.1 m
   'austral-nested-arks':{
+    estimatedHeight:1.1,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Ark%20in%20the%20Ark%20and%20Beyond",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Ark in the Ark and Beyond",
     artist:"Wataru Hamasaka",
     year:2009,
@@ -25,6 +26,7 @@ export const australArt={
   },
   // Height ~3 m
   'austral-woden-droplet':{
+    estimatedHeight:3.0,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Droplet",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Droplet",
     artist:"Stuart Green",
     year:2012,
@@ -46,6 +48,7 @@ export const australArt={
   },
   // Height ~4.6 m
   'austral-arboretum-nest':{
+    estimatedHeight:4.6,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Nest%20III",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Nest III",
     artist:"Richard Moffatt",
     year:2009,
@@ -67,6 +70,7 @@ export const australArt={
   },
   // Height ~2.7 m
   'austral-young-eagle':{
+    estimatedHeight:2.7,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Young%20Eagle",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Young Eagle",
     artist:"Qian Jian Hua",
     year:2009,
@@ -88,6 +92,7 @@ export const australArt={
   },
   // Height ~8 m
   'austral-belconnen-owl':{
+    estimatedHeight:8.0,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Owl",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Owl",
     artist:"Bruce Armstrong",
     year:2011,
@@ -109,6 +114,7 @@ export const australArt={
   },
   // Height ~3 m
   'austral-dna-cubes':{
+    estimatedHeight:3.0,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=DNA",survey:"Collection location. Scale and viewing position are estimates.",
     name:"DNA",
     artist:"Jonathon Leahey",
     year:2009,
@@ -130,6 +136,7 @@ export const australArt={
   },
   // Height ~5.5 m
   'austral-times-fountain':{
+    estimatedHeight:5.5,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=The%20Canberra%20Times%20Fountain",survey:"Collection location. Scale and viewing position are estimates.",
     name:"The Canberra Times Fountain",
     artist:"Robert Woodward",
     year:1979,
@@ -151,6 +158,7 @@ export const australArt={
   },
   // Height ~4.8 m
   'austral-two-to-tango':{
+    estimatedHeight:4.8,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Two%20to%20Tango",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Two to Tango",
     artist:"Michael Le Grand",
     year:2011,
@@ -172,6 +180,7 @@ export const australArt={
   },
   // Height ~1.3 m
   'austral-the-parcel':{
+    estimatedHeight:1.3,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Sculpture%20No%2023%20(The%20Parcel)",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Sculpture No 23 (The Parcel)",
     artist:"Alex Seton",
     year:2007,
@@ -193,6 +202,7 @@ export const australArt={
   },
   // Height ~3.4 m
   'austral-eternity':{
+    estimatedHeight:3.4,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Eternity",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Eternity",
     artist:"John Robinson",
     year:1981,
@@ -214,6 +224,7 @@ export const australArt={
   },
   // Height ~2.5 m
   'austral-dream-lens':{
+    estimatedHeight:2.5,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Dream%20Lens%20for%20the%20Future",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Dream Lens for the Future",
     artist:"Keizo Ushio",
     year:2012,
@@ -235,6 +246,7 @@ export const australArt={
   },
   // Height ~2.35 m
   'austral-tumbling-cubes':{
+    estimatedHeight:2.35,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Untitled%20(Bert%20Flugelman%2C%201979)",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Untitled (Bert Flugelman, 1979)",
     artist:"Bert Flugelman",
     year:1979,
@@ -256,6 +268,7 @@ export const australArt={
   },
   // Height ~6 m
   'austral-diminish-and-ascend':{
+    estimatedHeight:6.0,mapPoint:"https://www.scapepublicart.org.nz/artwork/diminish-and-ascend/",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Diminish and Ascend",
     artist:"David McCracken",
     material:"Aluminium",
@@ -277,6 +290,7 @@ export const australArt={
   },
   // Height ~1 m
   'austral-erratic':{
+    estimatedHeight:1.0,mapPoint:"https://www.scapepublicart.org.nz/artwork/erratic/",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Erratic",
     artist:"Brett Graham",
     material:"Norwegian granite",
@@ -298,6 +312,7 @@ export const australArt={
   },
   // Height ~4.5 m
   'austral-he-toki-maitai':{
+    estimatedHeight:4.5,mapPoint:"https://www.scapepublicart.org.nz/artwork/he-toki-maitai/",survey:"Collection location. Scale and viewing position are estimates.",
     name:"He Toki Maitai",
     artist:"Jon Jeet",
     material:"Weathering steel",
@@ -319,6 +334,7 @@ export const australArt={
   },
   // Height ~3.4 m
   'austral-ka-mua-ka-muri':{
+    estimatedHeight:3.4,mapPoint:"https://www.scapepublicart.org.nz/artwork/ka-mua-ka-muri/",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Ka mua Ka muri",
     artist:"Kazu Nakagawa",
     material:"Faceted metal",
@@ -339,6 +355,7 @@ export const australArt={
   },
   // Height ~1.9 m
   'austral-stay-2':{
+    estimatedHeight:1.9,mapPoint:"https://www.scapepublicart.org.nz/artwork/stay-2/",survey:"Collection location. Scale and viewing position are estimates.",
     name:"STAY (Arts Centre)",
     artist:"Antony Gormley",
     material:"Cast iron",
@@ -360,6 +377,7 @@ export const australArt={
   },
   // Height ~6 m
   'austral-te-aika':{
+    estimatedHeight:6.0,mapPoint:"https://www.scapepublicart.org.nz/artwork/te-aika/",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Te Aika",
     artist:"Rachael Rakena and Simon Kaan",
     material:"White finished metal",
@@ -381,6 +399,7 @@ export const australArt={
   },
   // Height ~3.2 m
   'austral-the-pool':{
+    estimatedHeight:3.2,mapPoint:"https://www.scapepublicart.org.nz/artwork/the-pool/",survey:"Collection location. Scale and viewing position are estimates.",
     name:"The Pool",
     artist:"Natalie Guy",
     material:"Painted diving platform",
@@ -402,6 +421,7 @@ export const australArt={
   },
   // Height ~4.2 m
   'austral-tree-houses-for-swamp-dwellers':{
+    estimatedHeight:4.2,mapPoint:"https://www.scapepublicart.org.nz/artwork/tree-houses-for-swamp-dwellers/",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Tree Houses for Swamp Dwellers",
     artist:"Julia Morison",
     material:"Modular structures, lighting and plants",
@@ -423,6 +443,7 @@ export const australArt={
   },
   // Height ~16 m
   'austral-vaka-a-hina':{
+    estimatedHeight:16.0,mapPoint:"https://www.scapepublicart.org.nz/artwork/vaka-a-hina/",survey:"Collection location. Scale and viewing position are estimates.",
     name:"VAKA ‘A HINA",
     artist:"Sēmisi Fetokai Potauaine",
     material:"Weathering steel",
@@ -444,6 +465,7 @@ export const australArt={
   },
   // Height ~2.5 m
   'austral-inukshuk':{
+    estimatedHeight:2.5,mapPoint:"https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/public-art/records?where=index%3D12",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Inukshuk",
     artist:"Alvin Kanak, Jimmy Kanak",
     material:"granite",
@@ -465,6 +487,7 @@ export const australArt={
   },
   // Height ~1.14 m
   'austral-sandgate-pelican':{
+    estimatedHeight:1.14,mapPoint:"https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/public-art/records?where=index%3D42",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Pelican in the Park",
     artist:"Troy Robbins, Carol Roche",
     material:"bronze",
@@ -486,6 +509,7 @@ export const australArt={
   },
   // Height ~0.63 m
   'austral-bronze-canoe':{
+    estimatedHeight:0.63,mapPoint:"https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/public-art/records?where=index%3D50",survey:"Collection location. Scale and viewing position are estimates.",
     name:"The Bronze Canoe",
     artist:"Sean Tapner",
     material:"bronze",
@@ -507,6 +531,7 @@ export const australArt={
   },
   // Height ~1.2 m
   'austral-big-red':{
+    estimatedHeight:1.2,mapPoint:"https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/public-art/records?where=index%3D56",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Big Red (Red Kangaroo)",
     artist:"Bodo Muche",
     material:"bronze",
@@ -528,6 +553,7 @@ export const australArt={
   },
   // Height ~4.7 m
   'austral-whale-tails':{
+    estimatedHeight:4.7,mapPoint:"https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/public-art/records?where=index%3D59",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Whale Tails",
     artist:"Roman Novak",
     material:"timber, metal",
@@ -549,6 +575,7 @@ export const australArt={
   },
   // Height ~0.55 m
   'austral-freshwater-eel':{
+    estimatedHeight:0.55,mapPoint:"https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/public-art/records?where=index%3D105",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Freshwater Eel Seat",
     artist:"Laurie Nilsen",
     material:"concrete",
@@ -570,6 +597,7 @@ export const australArt={
   },
   // Height ~0.62 m
   'austral-stingless-bee':{
+    estimatedHeight:0.62,mapPoint:"https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/public-art/records?where=index%3D117",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Native Stingless Bee",
     artist:"Laurie Nilsen",
     material:"bronze",
@@ -591,6 +619,7 @@ export const australArt={
   },
   // Height ~2.63 m
   'austral-open-door':{
+    estimatedHeight:2.63,mapPoint:"https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/public-art/records?where=index%3D122",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Open door",
     artist:"Hew Chee Fong, L.M. Noonan",
     material:"granite",
@@ -612,6 +641,7 @@ export const australArt={
   },
   // Height ~23 m
   'austral-venus-rising':{
+    estimatedHeight:23.0,mapPoint:"https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/public-art/records?where=index%3D130",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Venus Rising: Out of the Water into the Light",
     artist:"Wolfgang Buttress",
     material:"stainless steel",
@@ -633,6 +663,7 @@ export const australArt={
   },
   // Height ~3.6 m
   'austral-large-arcs':{
+    estimatedHeight:3.6,mapPoint:"https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/public-art/records?where=index%3D162",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Large Arcs",
     artist:"Anna Varendorff",
     material:"brass, organics",
@@ -654,6 +685,7 @@ export const australArt={
   },
   // Height ~1.33 m
   'austral-hibiscus-sundial':{
+    estimatedHeight:1.33,mapPoint:"https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/public-art/records?where=index%3D23",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Sundial - Hibiscus Garden",
     artist:"Rhyl Hinwood",
     material:"bronze, sandstone",
@@ -675,6 +707,7 @@ export const australArt={
   },
   // Height ~1 m
   'austral-platypus-seat':{
+    estimatedHeight:1.0,mapPoint:"https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/public-art/records?where=index%3D33",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Platypus love seat",
     artist:"Bodo Muche",
     material:"bronze",
@@ -696,6 +729,7 @@ export const australArt={
   },
   // Height ~0.82 m
   'austral-west-end-goanna':{
+    estimatedHeight:0.82,mapPoint:"https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/public-art/records?where=index%3D47",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Goanna - West End",
     artist:"Helen Broadhurst, Joyce Watson",
     material:"ceramic, cement",
@@ -717,6 +751,7 @@ export const australArt={
   },
   // Height ~3.4 m
   'austral-oxley-mayfly':{
+    estimatedHeight:3.4,mapPoint:"https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/public-art/records?where=index%3D68",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Stream Life 'The Mayfly'",
     artist:"Christopher Trotter",
     material:"found metals",
@@ -738,6 +773,7 @@ export const australArt={
   },
   // Height ~4.4 m
   'austral-cloudland-arch':{
+    estimatedHeight:4.4,mapPoint:"https://data.brisbane.qld.gov.au/api/explore/v2.1/catalog/datasets/public-art/records?where=index%3D80",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Cloudland Memorial Arch",
     artist:"Jamie Maclean",
     material:"aluminium",
@@ -759,6 +795,7 @@ export const australArt={
   },
   // Height ~11 m
   'austral-dinornis-maximus':{
+    estimatedHeight:11.0,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Dinornis%20Maximus",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Dinornis Maximus",
     artist:"Phil Price",
     material:"Metal mast and wind-driven kinetic elements",
@@ -780,6 +817,7 @@ export const australArt={
   },
   // Height ~3.7 m
   'austral-choice-of-passage':{
+    estimatedHeight:3.7,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Choice%20of%20Passage",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Choice of Passage",
     artist:"Phil Spelman",
     material:"Polyurethane painted fabricated steel",
@@ -801,6 +839,7 @@ export const australArt={
   },
   // Height ~10 m
   'austral-angel-wings':{
+    estimatedHeight:10.0,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Angel%20Wings",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Angel Wings",
     artist:"Phil Price",
     material:"Wind activated kinetic sculpture, heat cured epoxy glass, carbon",
@@ -822,6 +861,7 @@ export const australArt={
   },
   // Height ~3.1 m
   'austral-gravity-circle':{
+    estimatedHeight:3.1,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Gravity%20Circle",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Gravity Circle",
     artist:"Haruyuki Uchida",
     material:"Stainless steel, magnet, paint",
@@ -843,6 +883,7 @@ export const australArt={
   },
   // Height ~0.67 m
   'austral-bogong-moths':{
+    estimatedHeight:0.67,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Bogong%20Moths",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Bogong Moths",
     artist:"Jim Williams and Matthew Harding",
     material:"Cast concrete",
@@ -864,6 +905,7 @@ export const australArt={
   },
   // Height ~2.95 m
   'austral-decollete':{
+    estimatedHeight:2.95,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Decollete",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Decollete",
     artist:"Michael Le Grand",
     material:"Three coated steel elements",
@@ -885,6 +927,7 @@ export const australArt={
   },
   // Height ~4.3 m
   'austral-lakefront-dancers':{
+    estimatedHeight:4.3,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Dancers%20on%20a%20Lakefront",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Dancers on a Lakefront",
     artist:"Konstantin Dimopoulos",
     material:"Composite rods, steel",
@@ -906,6 +949,7 @@ export const australArt={
   },
   // Height ~4.1 m
   'austral-sky-shard':{
+    estimatedHeight:4.1,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Sky%20Shard%20Above%20the%20In%20Between",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Sky Shard Above the In Between",
     artist:"Jon Tarry",
     material:"Steel and paint",
@@ -927,6 +971,7 @@ export const australArt={
   },
   // Height ~2.7 m
   'austral-culture-fragment':{
+    estimatedHeight:2.7,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Culture%20Fragment",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Culture Fragment",
     artist:"David Jensz",
     material:"100mm copper elbows and pipe, filled with cement grout",
@@ -948,6 +993,7 @@ export const australArt={
   },
   // Height ~2.9 m
   'austral-life-cycle':{
+    estimatedHeight:2.9,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Life%20Cycle",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Life Cycle",
     artist:"David Jensz",
     material:"Stainless steel, stone",
@@ -969,6 +1015,7 @@ export const australArt={
   },
   // Height ~3.3 m
   'austral-illumicube':{
+    estimatedHeight:3.3,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Illumicube",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Illumicube",
     artist:"Kerry Simpson",
     material:"Glass and movement activated lighting",
@@ -990,6 +1037,7 @@ export const australArt={
   },
   // Height ~8 m
   'austral-centenary-column':{
+    estimatedHeight:8.0,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Canberra%20Centenary%20Column",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Canberra Centenary Column",
     artist:"Geoff Farquhar-Still",
     material:"Stainless steel, granite, glass tiles",
@@ -1011,6 +1059,7 @@ export const australArt={
   },
   // Height ~1.5 m
   'austral-casuarina-pods':{
+    estimatedHeight:1.5,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Casuarina%20Pods",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Casuarina Pods",
     artist:"Matthew Harding",
     material:"Bronze",
@@ -1032,6 +1081,7 @@ export const australArt={
   },
   // Height ~5.4 m
   'austral-horticultural-plenty':{
+    estimatedHeight:5.4,mapPoint:"https://www.data.act.gov.au/resource/j746-krni.json?title=Vessel%20of%20(Horti)cultural%20Plenty",survey:"Collection location. Scale and viewing position are estimates.",
     name:"Vessel of (Horti)cultural Plenty",
     artist:"Warren Langley",
     material:"Galvanised steel, polycarbonate, LED lights",

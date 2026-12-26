@@ -3,6 +3,8 @@
 import * as T from 'three';
 import {sculpture} from './artGeometry.js';
 
+const seeingCenters=[[-3.03,-7.9],[-8.39,.39],[-2.19,8.15],[6.56,-5.28],[7.05,4.64]];
+
 export function frisco({id,x,z,work},ground,{parent},store,offset){
   const {base,vertices,rgb,indices,frame,grade,shape,contact,post,face,grid,block,oval,beam,disk,tube,hoop,path}=sculpture(x,z,ground,store,offset);
   const {PI,cos,sin,sqrt}=Math,tau=2*PI;
@@ -396,17 +398,58 @@ export function frisco({id,x,z,work},ground,{parent},store,offset){
     break;
   }
   case 'sf-aurora':{
-    baseRing(2.26,.21);disk(0,0,.19,.064,2.17,0x47878e);
-    const p=(j,t)=>[j*.33*sin(t),.24+(6-j)*.27+.205*cos(10*t),j*.33*cos(t)];
-    // Ten radial folds, six nested rings, two facets per sector.
-    around(10,(t,i)=>{for(let j=0;j<6;j++){
-      const a=t+j*PI/10,b=a+PI/5,m=a+PI/10;
-      triangle(p(j,a),p(j,b),p(j+1,m),j%2?silver:bright);
-      triangle(p(j,a),p(j+1,m),p(j+1,a-PI/10),i%2?edge:0x8cb3bd);
-    }});
-    post(0,0,1.89,1.97);break;
+    // A strip of 120 creased triangles closes into an upright wheel.
+    // Its plane follows the high returns over the Bayside Plaza basin.
+    const pool=0x37808b,teal=0x296677;
+    disk(0,0,-.46,.68,3.32,0x64676d,3.33,64);
+    disk(0,0,.22,.11,3.28,teal,3.28,64);
+    disk(0,0,.33,.035,3.1,pool,3.1,64);
+    hoop(0,.318,0,3.19,.095,0xa0a8ad,PI/2,0,64);
+    for(const r of [2.3,2.78])hoop(0,.369,0,r,.006,0x78bcc0,PI/2,0,53);
+    frame(0,0,1.963);
+    const radii=[1.9812,1.414,.827,1.414],depth=[0,.617,0,-.617];
+    const point=(j,i)=>{
+      const t=tau*(i+(j%2)*.5)/15;
+      return [radii[j]*sin(t),2.133+radii[j]*cos(t),depth[j]];
+    };
+    const colors=[bright,0xc1d1d2,0x859499,silver,0x9baeb3,0xcad7de];
+    for(let j=0;j<4;j++)for(let i=0;i<15;i++){
+      const k=(j+1)%4,m=i+j%2;
+      const a=point(j,i),b=point(j,i+1),c=point(k,m),d=point(k,m-1);
+      triangle(a,b,c,colors[(i+2*j)%6]);
+      triangle(a,c,d,colors[(i+2*j+3)%6]);
+      rod(a,c,.008,0x839297);
+    }
+    // Thin falling threads break into rings in the tiled pool.
+    for(const side of pair)for(let i=0;i<5;i++){
+      const a=side*(1.69+i*.066),b=.15*sin(i*1.63);
+      beam([a,.367,b],[a,2.14-.12*i,b],.012,0x9fd3dc,.006,5);
+      if(i%2===0)hoop(a,.37,b,.093+.011*i,.007,0xa0e3ed,PI/2,0,16);
+    }
+    post(0,0,3.27,.39);
+    contact(0,0,3.96,1.18,4.11);
+    break;
   }
   case 'sf-buckyball':{
+    if(store){
+      // The tidal mask runs over the pier. Drape only the plaza apron
+      // within Pier 15 (way 1390720125), outside the rotating miniature.
+      const panel=(u,v)=>{
+        const a=-15.68+u*38+v*12.8,b=-4.49-u*12.48+v*18.44;
+        return [a,grade(a,b)+.088,b];
+      };
+      for(let i=0;i<20;i++)for(let j=0;j<12;j++){
+        const u=i/20,v=j/12,r=(i+1)/20,t=(j+1)/12;
+        const a=panel(u,v),b=panel(u,t),c=panel(r,t),d=panel(r,v);
+        face([a,b,c,d],[0xb4b1a8,0xb9b5ac,0xafaead,0xb4b0a9][(i*3+j*7)%4]);
+        if(j===0){
+          face([a,d,[d[0],d[1]-.76,d[2]],[a[0],a[1]-.76,a[2]]],0x514f48);
+          const above=(p,h)=>[p[0],p[1]+h,p[2]];
+          for(const h of [.54,1.13])rod(above(a,h),above(d,h),.033,edge);
+          rod(a,above(a,1.14),.051,edge);
+        }
+      }
+    }
     const raw=new T.IcosahedronGeometry(1,0),q=raw.attributes.position,pts=[];
     for(let j=0;j<q.count;j++){
       const p=new T.Vector3().fromBufferAttribute(q,j);
@@ -415,8 +458,8 @@ export function frisco({id,x,z,work},ground,{parent},store,offset){
     raw.dispose();
     const cut=[];
     for(const v of pts)for(const w of pts)if(v.distanceTo(w)>0&&v.distanceTo(w)<1.1)cut.push(v.clone().lerp(w,1/3).normalize());
-    for(const r of [2.36,3.74]){
-      const at=p=>[r*p.x,3.81+r*p.y,r*p.z];
+    for(const r of [2.19,3.74]){
+      const at=p=>[r*p.x,3.87+r*p.y,r*p.z];
       cut.forEach((a,i)=>{
         for(let j=0;j<i;j++){
           const b=cut[j];if(a.distanceTo(b)>.43)continue;
@@ -426,7 +469,9 @@ export function frisco({id,x,z,work},ground,{parent},store,offset){
         oval(...at(a),.089,.089,.089,ink,0,0,5);
       });
     }
-    baseRing(1.34,.31);post(0,0,3.29,7.62);break;
+    baseRing(1.34,.386);
+    for(const p of cut)if(p.y<-.925)rod([p.x*3.74,.337,p.z*3.74],[p.x*3.74,3.87+p.y*3.74,p.z*3.74],.09,ink);
+    post(0,0,3.29,7.62);break;
   }
   case 'sf-skygate':
     for(let j=0;j<3;j++){
@@ -439,14 +484,14 @@ export function frisco({id,x,z,work},ground,{parent},store,offset){
     pair.forEach(s=>post(s*5.31,0,.7,3.7));break;
   case 'sf-seeing':
     // Centers fitted to 133 survey returns across the five mirror caps.
-    for(const [east,south] of [[-3.03,-7.9],[-8.39,.39],[-2.19,8.15],[6.56,-5.28],[7.05,4.64]]){
+    for(const [east,south] of seeingCenters){
       frame(east,south,Math.atan2(east,south));
       // Mirror plane faces the center, truncating the inward pole.
-      grid(24,16,(u,v)=>{
+      grid(32,18,(u,v)=>{
         const t=2.08*v,r=2.4*sin(t);
         return [r*cos(tau*u),2.4+r*sin(tau*u),2.4*cos(t)];
       },0x849eae);
-      const p=path(32,u=>[2.1*sin(tau*u),2.4+2.1*cos(tau*u),-1.17]);
+      const p=path(48,u=>[2.1*sin(tau*u),2.4+2.1*cos(tau*u),-1.17]);
       face(p,0xd2e8ef);hoop(0,2.4,-1.18,2.09,.066,bright);
       post(0,0,2.31,4.8);
     }break;
@@ -506,6 +551,50 @@ export function frisco({id,x,z,work},ground,{parent},store,offset){
   g.setIndex(indices);g.computeVertexNormals();
   const metal=['sf-skygate','sf-seeing','sf-aurora','sf-islais','sf-atabey'].includes(id);
   const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:metal?.26:.62,metalness:metal?.49:.14});
+  if(id==='sf-seeing'){
+    // The five mirrors share one draw. Reflect the other surveyed spheres
+    // analytically and approximate the surrounding plaza, avoiding five
+    // secondary cameras. The journal turns the entire group, so use the
+    // object's local axes throughout.
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.plazaCenters={value:seeingCenters.map(([a,b])=>new T.Vector3(a,2.4,b))};
+      const vs='varying vec3 plazaPosition,plazaNormal,plazaEye;\n';
+      shader.vertexShader=vs+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        plazaPosition=position;
+        plazaNormal=normal;
+        vec3 sight=cameraPosition-(modelMatrix*vec4(position,1.)).xyz;
+        plazaEye=sight*mat3(modelMatrix);
+      `);
+      shader.fragmentShader=vs+'uniform vec3 plazaCenters[5];\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 incident=-normalize(plazaEye);
+        vec3 ray=reflect(incident,normalize(plazaNormal));
+        float heading=ray.x*4.5+ray.z*2.7;
+        float roof=0.08+0.19*step(0.2,sin(heading))+0.24*step(0.45,cos(heading*1.7));
+        vec3 glass=mix(vec3(0.106,0.136,0.16),vec3(0.59,0.52,0.46),smoothstep(-0.4,0.47,sin(heading*3.)));
+        vec3 tile=mix(vec3(0.20,0.21,0.24),vec3(0.58,0.52,0.43),smoothstep(-1.,-0.08,ray.y));
+        vec3 reflected=mix(tile,glass,smoothstep(-0.1,0.01,ray.y));
+        vec3 sky=mix(vec3(0.85,0.92,1.),vec3(0.12,0.38,0.70),max(0.,ray.y));
+        reflected=mix(reflected,sky,smoothstep(roof-0.06,roof+0.06,ray.y));
+        // The inward circular panes have a sharper reflection than the shell.
+        float pane=step(0.52,diffuseColor.r);
+        if(pane>0.5){
+          for(int i=0;i<5;i++){
+            vec3 delta=plazaCenters[i]-plazaPosition;
+            float depth=dot(delta,ray);
+            float r2=dot(delta,delta)-depth*depth;
+            float hit=step(2.5,depth)*(1.-smoothstep(5.42,5.9,r2));
+            vec3 shell=mix(vec3(0.13,0.18,0.23),vec3(0.63,0.78,0.86),smoothstep(-0.55,1.2,depth*ray.y-delta.y));
+            reflected=mix(reflected,mix(shell,vec3(.93,.98,1.),smoothstep(4.6,5.42,r2)),hit);
+          }
+        }
+        float light=clamp(.32+dot(outgoingLight,vec3(.57,1.14,.19)),.32,1.);
+        outgoingLight=mix(outgoingLight,reflected*light,.68+.21*pane);
+        if(diffuseColor.r>.83)outgoingLight+=vec3(.75,.82,.88);
+        #include <opaque_fragment>
+      `);
+    };
+  }
   const mesh=new T.Mesh(g,mat);
   mesh.position.set(x,base,z);mesh.name=work.name;
   mesh.castShadow=mesh.receiveShadow=true;

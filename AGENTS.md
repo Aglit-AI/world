@@ -12,9 +12,9 @@ World is an original open-world action RPG in the browser: plain JavaScript modu
 
 ## World interface
 
-For menus, character design, HUD controls, navigation and dialogs, use the [World menu design skill](skills/world-menu-design/SKILL.md). Reuse `src/worldMenu.js` and `src/worldMenu.css`, including the shared typefaces and Back and Close controls. The World mark belongs on Menu. Keep the live minimap at the top left with local weather and time directly below it and actions at the top right. Put the Z shortcut in Pets. Keep web chat stationary on focus. Character and C open the login designer. Load the character roster only with Dream World.
+For menus, character design, HUD controls, navigation and dialogs, use the [World menu design skill](skills/world-menu-design/SKILL.md). Reuse `src/worldMenu.js` and `src/worldMenu.css`, including the shared typefaces and Back and Close controls. The World mark belongs on Menu. Keep the live minimap at the top left with a weather icon, local time and city directly below it and actions at the top right. Put the Z shortcut in Pets. Keep web chat stationary on focus. Character and C open the login designer. Load the character roster only with Dream World.
 
-For wildlife, follow the [World district skill](skills/world-district/SKILL.md) and the [animal field guide](skills/world-menu-design/SKILL.md#animal-field-guide). Reuse the real game model. Document species identification, distinguishing details, habitat and verified native-range regions separately from player sightings.
+For wildlife, follow the [World district skill](skills/world-district/SKILL.md) and the [animal field guide](skills/world-menu-design/SKILL.md#animal-field-guide). Use one rotatable 3D model for the selected animal, plant or artwork. Document species identification, distinguishing details, habitat and native regions. Distinguish the player’s recordings from real-world observations and native range. Show reported areas only for verified GBIF taxa.
 
 ## Localization
 

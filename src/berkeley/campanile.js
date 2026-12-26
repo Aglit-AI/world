@@ -1,5 +1,4 @@
 import * as T from 'three';
-import {registerCampusArt} from './publicArt.js';
 import {box as solid,round} from '../climb/solids.js';
 
 export const campanileStone={granite:'#d6d2c9',light:'#e7e2d8'};
@@ -105,7 +104,7 @@ function crownDetails(parent,material,faceColors,compactGraphics){
   return {quad,finish};
 }
 
-export function campanile(b,{parent,ground,offset,store,stoneFace,box,quad:sharedQuad,material,faceColors,compactGraphics}){
+export function campanile(b,{parent,preview=false,ground,offset,store,stoneFace,box,quad:sharedQuad,material,faceColors,compactGraphics}){
   const crown=material&&faceColors&&crownDetails(parent,material,faceColors,compactGraphics);
   const quad=crown?.quad??sharedQuad;
   const {x,z,w,d,yaw,c,s}=footprint(b.rim[0]),y=b.base;
@@ -113,7 +112,8 @@ export function campanile(b,{parent,ground,offset,store,stoneFace,box,quad:share
   const marble='#ecece5',patina='#426463',bronze='#776247',iron='#34383d';
   const deck=61,spire=75,tip=307*.3048;
   // Use the fitted footprint and foundation, including the stepped hillside.
-  if(parent)registerCampusArt(parent,'berkeley-campanile',[[x,z,Math.hypot(w,d)+1,y]]);
+  // The hall builder moves finished geometry out of this temporary group.
+  if(parent&&!preview)parent.userData.installedArt={id:'berkeley-campanile',points:[[x,z,Math.hypot(w,d)+1,y]]};
   const point=(u,h,v)=>[x+u*c+v*s,y+h,z+v*c-u*s];
   const band=(h,t,edge,color)=>box(x,y+h,z,(w+edge)*2,t,(d+edge)*2,yaw,color);
   function collision(u,v,hw,hd,bottom,top,kind='wall',extra){

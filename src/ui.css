@@ -462,7 +462,7 @@ body.preparing-world { background: radial-gradient(ellipse at 70% 30%,#65649d,#3
 .dlg-choices { display: none; flex-direction: column; align-items: flex-end; gap: .45em; width: min(46em, 94vw); margin-bottom: 1.3em; }
 .dlg-choices.on { display: flex; }
 .dlg-choices:empty { display: none; }
-.dlg-choice { display: flex; align-items: center; gap: .6em; max-width: 100%; text-align: left; background: rgba(28, 22, 48, .9) !important; color: #fbf3e2 !important; border-radius: 3px !important; padding: .42em 1.3em .42em .7em !important; font-size: 1.08em; font-weight: 500 !important; box-shadow: 0 0 0 1px rgba(255, 226, 160, .28); transition: background-color .12s ease; animation: lr-feedin .18s ease both; }
+.dlg-choice { display: flex; align-items: center; gap: .6em; max-width: 100%; text-align: left; background: rgba(28, 22, 48, .9) !important; color: #fbf3e2; border-radius: 3px !important; padding: .42em 1.3em .42em .7em !important; font-size: 1.08em; font-weight: 500 !important; box-shadow: 0 0 0 1px rgba(255, 226, 160, .28); transition: background-color .12s ease; animation: lr-feedin .18s ease both; }
 .dlg-choice:hover { background: #57457c !important; }
 
 /* ---------------------------------------------------------------- title */

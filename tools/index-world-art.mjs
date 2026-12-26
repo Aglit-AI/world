@@ -11,7 +11,7 @@ import {N} from '../src/berkeley/projection.js';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const target=process.argv[2]||join(root,'assets/art-index');
-const sources=['melbourne','vancouver','atlantic','euro','eastasia','westus','eastus','southern','garden','austral','plaza','nordic','frisco','trail','bayside','pacific','nile','andes','straits'];
+const sources=['melbourne','vancouver','atlantic','euro','eastasia','westus','eastus','southern','garden','austral','plaza','nordic','frisco','trail','bayside','pacific','nile','andes','straits','harbour','concourse','brussels','jacaranda','fynbos','prairie','hangang','maguey','sakura','deccan','hanse','iberia','polder','sutro','savanna','fogbelt','lusitania','maple','istanbul','formosa','vistula','carioca','italia','hibernia','bohemia','donau','andesco','helvetia'];
 const chunk=24;
 mkdirSync(target,{recursive:true});
 // Keep the previous directory usable while a new revision is being written.
@@ -34,7 +34,7 @@ for(const region of sources){
  for(const [id,work] of Object.entries(module[region+'Art'])){
    // Metadata may arrive before the corresponding model in a shared project.
    // Leave those records out of the published stations.
-   if(['nordic','austral','plaza','frisco','trail','bayside','pacific','nile','andes','straits'].includes(region)&&!renderer.includes(id)){
+   if(['nordic','austral','plaza','frisco','trail','bayside','pacific','nile','andes','straits','harbour','concourse','brussels','jacaranda','fynbos','prairie','hangang','maguey','sakura','deccan','hanse','iberia','polder','sutro','savanna','fogbelt','lusitania','maple','istanbul','formosa','vistula','carioca','italia','hibernia','bohemia','donau','andesco','helvetia'].includes(region)&&!renderer.includes(id)){
      console.warn('Awaiting mesh:',id);continue;
    }
    if(typeof work.fact!=='string'||work.fact.includes(String.fromCharCode(10))||!work.hint||!work.name||
@@ -84,7 +84,6 @@ function flush(){
 }
 for(const {k,ord} of db.prepare('SELECT k,ord FROM postings ORDER BY k COLLATE BINARY,ord').iterate()){
  if(prior!==k){flush();prior=k}
- if(ids.length===1024&&k[0]==="g")throw Error("Street tile exceeds one posting block: "+k);
  if(ids.length===1024){const next=ids.at(-1)+1;flush();start=next}
  ids.push(ord);
 }

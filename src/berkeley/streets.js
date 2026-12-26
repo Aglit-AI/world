@@ -1,5 +1,5 @@
 import {wallDistance} from './mutianyuPath.js';
-import {localArt} from './artLibrary.js';
+import {localArtBatches} from './artLibrary.js';
 import {outdoorArt,tileArt,maskedArt} from './outdoorArt.js';
 import {lowerSproulBuilding} from './sproulFootprints.js';
 import {channel} from './creeks.js';
@@ -506,6 +506,11 @@ export function streets(scene,ground,inside,build,refresh,frame){
   // windowed shell over the fort or a pyramid after the tile is decorated.
   function buildingMask(){
     const zones=[];
+    // Retain the masks only while these nearby tiles are resident. Apply
+    // them to late supplemental outlines as well as the decoded houses.
+    for(const t of tiles.values())if(t.data?.artFootprints){
+      for(const covers of t.data.artFootprints)zones.push({covers});
+    }
     for(const w of maskedArt){
       const [x,z]=frame.position(...w.center);
       if(Math.abs(x)>12000||Math.abs(z)>12000)continue;
@@ -515,6 +520,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     // A curved wall can have a centroid well outside its own footprint.
     // Check mapped vertices as well, including later outline enrichment.
     return zones.length?(x,z,ring)=>surveyedBuilding(x,z)||zones.some(q=>{
+      if(q.covers)return q.covers(x,z);
       if(!q.wall)return Math.abs(q.x-x)<q.r&&Math.abs(q.z-z)<q.r;
       return wallDistance(x-q.x,z-q.z)<q.r||
         (Array.isArray(ring)&&ring.some(([a,b])=>wallDistance(a-q.x,b-q.z)<4.5));
@@ -577,7 +583,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
     const t=j>=0&&j<N&&tiles.get(tileKey(i,j));
     const mask=(t?.data||t?.preview)?.mask;
     if(!mask)return '';
-    if(mask.paving?.(x,z))return 'hard';
+    if(mask.paving?.(x,z)||frame.reviewPaving?.(x,z))return 'hard';
     const kind=coverAt(mask,u-i,v-j);
     if((kind==='grounds'||kind==='urban'||!kind)&&photo.greenery(x,z))return 'grass';
     if(mask.red&&slope>.23&&(!kind||kind==='scrub'||kind==='sand'))return 'rust';
@@ -769,9 +775,12 @@ export function streets(scene,ground,inside,build,refresh,frame){
     // Start any art download alongside vector data, before taking the
     // compact device decode lock. Unrelated tiles never request it.
     const fronts=storefrontName?import('./streetPilot.js').catch(missingScenery):null;
-    const regional=t.distant?null:localArt(i,j,t.controller.signal).catch(error=>{
+    // Fetch only the first batch alongside the tile. Installation continues
+    // independently of street loading, stopping as soon as the tile retires.
+    const batches=t.distant?null:localArtBatches(i,j,t.controller.signal);
+    const regional=batches?.next().catch(error=>{
       if(!t.controller.signal.aborted)missingScenery(error);
-      return [];
+      return {done:true};
     });
     try{
       let buffer=t.raw,cache,url,response;
@@ -896,19 +905,23 @@ export function streets(scene,ground,inside,build,refresh,frame){
       }
       t.data=result;
       t.raw=t.preview=null;
-      regional?.then(async works=>{
+      regional?.then(async batch=>{
         const {signal}=t.controller;
-        if(!works.length||signal.aborted||t.data!==result)return;
+        if(batch.done||signal.aborted||t.data!==result)return;
         const models=await import('./outdoorModels.js');
-        if(signal.aborted||t.data!==result)return;
         const at=Object.assign(projection(),{ox,oz,span});
-        const changed=await models.placeOutdoor(result,at,key,works,true,signal);
-        if(!changed||signal.aborted||t.data!==result)return;
-        // Refresh by part identity. Only affected blocks enter the usual
-        // frame-budgeted replacement path, retaining their old mesh until ready.
-        for(const k of changed)result.cells.set(k,{...result.cells.get(k)});
-        treeVersion++;coverVersion++;dirty=true;refresh();
-      }).catch(missingScenery);
+        while(!batch.done){
+          if(signal.aborted||t.data!==result)return;
+          const changed=await models.placeOutdoor(result,at,key,batch.value,true,signal,cell);
+          if(!changed||signal.aborted||t.data!==result)return;
+          // Refresh by part identity. Only affected blocks enter the ordinary
+          // frame budget, retaining the old mesh until its replacement is ready.
+          for(const k of changed)result.cells.set(k,{...result.cells.get(k)});
+          treeVersion++;coverVersion++;dirty=true;refresh();
+          batch=await batches.next();
+          if(!batch.done)await new Promise(resolve=>requestAnimationFrame(resolve));
+        }
+      }).catch(error=>{if(!t.controller.signal.aborted)missingScenery(error)});
       if(t.data.mask.water.length)waterVersion++;
       coverVersion++;maskVersion++;treeVersion++;
       dirty=true;refresh();
@@ -1558,7 +1571,7 @@ export function streets(scene,ground,inside,build,refresh,frame){
   }
   const api={artPoints,get builtThisFrame(){return builtThisFrame},mapParts,fishingWater,features,posts,busSigns:busSigns(scene,blocks,ground),clearSite,treeFits,waterWindow,get waterVersion(){return waterVersion},
     coverage:(x,z,list,brief=false)=>coverage(x,z,blocks,details,other,inside,list,
-      dirty||[...tiles.values()].some(t=>t.busy),brief),traffic,autos,facing,get ready(){return blocks.size>=4},surface,get maskVersion(){return maskVersion},get coverVersion(){return coverVersion},get nameVersion(){return coverVersion+previewVersion},get survey(){
+      dirty||[...tiles.values()].some(t=>t.busy),brief),traffic,autos,facing,get ready(){return blocks.size>=4},surface,get maskVersion(){return maskVersion+(frame.reviewRevision||0)},get coverVersion(){return coverVersion+(frame.reviewRevision||0)},get nameVersion(){return coverVersion+previewVersion},get survey(){
     let tagged=0,matched=0,facades=0;
     for(const b of blocks.values())for(const h of b.houses)if(h.tagged)tagged++;else if(h.model){matched++;if(h.model.mapped)facades++}
     const problem=[...tiles.values()].find(t=>t.failed)?.problem;
