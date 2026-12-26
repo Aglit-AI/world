@@ -53,5 +53,8 @@ export const musicPlaces = [
 ].map(([id,title,place,lat,lon,radius,visit]) => ({id,title,place,lat,lon,radius,visit}));
 
 // Add IDs only after their matching M4As are installed and verified.
-const installed = new Set([]);
+const installed = new Set([
+  'office-hours', 'windows-on-the-bay', 'paper-constellations', 'canopy-carousel',
+  'copper-traces', 'margins-in-gold', 'quarter-past-blue', 'used-vinyl',
+]);
 export const playablePlaces = musicPlaces.filter(p => installed.has(p.id));

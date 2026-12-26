@@ -15,6 +15,10 @@ The six stereo 48 kHz AAC files were copied byte-for-byte from the supplied M4As
 | Central Tokyo including Shibuya | neon-fireflies.m4a |
 | Golden Gate Bridge | beyond-the-mist.m4a |
 
+## World50 · batch 1 of 7
+
+The first eight entries from Office Hours through Used Vinyl are owner-supplied originals, identified as ACE Music v1 Flash on a Colab L4 with BF16 and 16 steps. These private Dev recordings are unchanged from the supplied M4As. They are separate from the original six and require separate clearance before any publication.
+
 ## Adding circular places
 
 The 50 entries from World50.json are map metadata in `src/musicPlaces.js`. Each row contains a unique filename stem, title, place, latitude and longitude in degrees, radius in metres and a separate visit point. Search appends local matches without requesting audio. Only matching authored pedestrian viewpoints offer travel. Other results show a pin only.

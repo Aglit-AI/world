@@ -1,4 +1,5 @@
 import {artRoutes} from './outdoorArt.js';
+import {musicPlaces} from '../musicPlaces.js';
 // Global discovery of built landmarks should work even without a geocoder.
 // These are pedestrian viewpoints. Keep the actual coordinates out of labels.
 const routes=[
@@ -72,6 +73,19 @@ export function landmarks(key){
   if(key.length<3)return [];
   const words=key.split(' ');
   return routes.filter(r=>words.every(w=>r.key.split(' ').some(k=>k.startsWith(w)||similar(k,w))));
+}
+// Search only metadata. A visit pin is not proof of walkable ground.
+// Reuse existing pedestrian viewpoints within rounding tolerance (~2 m).
+const songPins = musicPlaces.map(({title,place,visit}) => {
+  const route = routes.find(r => Math.hypot(r.loc[0]-visit[0], r.loc[1]-visit[1]) < .00002);
+  const name = title+' · '+place;
+  return {name, loc:visit, songRoute:route, pinOnly:!route, terms:fold(name)};
+});
+export function songMatches(query) {
+  const key = fold(query);
+  if (key.length < 3) return [];
+  const words = key.split(' ');
+  return songPins.filter(p => words.every(w => p.terms.includes(w)));
 }
 // Focus a qualified query on the named town, even if the map source
 // assigns its streets to another municipality. No device location needed.

@@ -5,7 +5,7 @@ import { regionAt, regionTracker } from '../src/musicRegions.js';
 
 const stops = [
   [37.759, -122.415, 'painted-sunlight'],
-  [37.78857, -122.39625, 'tomorrows-garden'],
+  [37.782, -122.399, 'tomorrows-garden'],
   [40.7308, -73.9973, 'midnight-poetry'],
   [30.25, 120.14, 'moon-over-west-lake'],
   [35.65925, 139.7006, 'neon-fireflies'],
@@ -14,7 +14,10 @@ const stops = [
 for (const [lat, lon, stem] of stops) assert.equal(regionAt(lat, lon), stem);
 assert.equal(regionAt(35.6812,139.7671), 'neon-fireflies');
 assert.equal(regionAt(37.7698,-122.388), null); // Mission Bay
-assert.equal(regionAt(37.872,-122.258), null);
+assert.equal(regionAt(37.872,-122.258), 'quarter-past-blue');
+assert.equal(regionAt(37.78857,-122.39625), 'paper-constellations');
+assert.equal(regionAt(37.875674,-122.258724), 'office-hours');
+assert.equal(regionAt(37.768722,-122.389464), 'windows-on-the-bay');
 assert.equal(regionAt(undefined,0), null);
 const walk = regionTracker();
 const cross = (lat, now) => walk({lat,lon:-122.415}, now);
@@ -74,7 +77,7 @@ tick('title');
 await settle();
 assert.equal(tick('title',2),main);
 assert.equal(media.length,0);
-frame.reset();
+frame.center(37.90,-122.25); // Nature, outside the new campus circles.
 tick();
 await settle();
 assert.equal(songState().tracks.fight, undefined);

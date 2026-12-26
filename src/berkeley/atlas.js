@@ -1,5 +1,4 @@
-import {fold,landmarks,worldwide,authored} from './search.js';
-import {musicPlaces} from '../musicPlaces.js';
+import {fold,landmarks,worldwide,authored,songMatches} from './search.js';
 import {coveragePanel} from './coverage.js';
 import {region as localityRegion} from '../analytics/cities.js';
 import {detailedAreas} from './detailedAreas.js';
@@ -8,18 +7,6 @@ import {projection,gladeStart} from './projection.js';
 import {account} from '../account.js';
 import {station,stationMap} from './stationMap.js';
 
-// Search only metadata. A visit pin is not proof of walkable ground.
-// Reuse existing pedestrian viewpoints within rounding tolerance (~2 m).
-const songPins = musicPlaces.map(({title,place,visit}) => {
-  const route = authored.find(r => Math.hypot(r.loc[0]-visit[0], r.loc[1]-visit[1]) < .00002);
-  const name = title+' · '+place;
-  return {name, loc:visit, songRoute:route, pinOnly:!route, terms:fold(name)};
-});
-function songMatches(key) {
-  if (key.length < 3) return [];
-  const words = key.split(' ');
-  return songPins.filter(p => words.every(w => p.terms.includes(w)));
-}
 // Only visible map tiles are requested. Address lookup is explicit, never per keystroke.
 // Lead with playable campus entrances. Search, Popular and the camera
 // all use the same authored position, even on a cold offline map.
