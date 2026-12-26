@@ -1,4 +1,5 @@
 export default {
+  "chat.welcome": "¡Te damos la bienvenida a {place}!",
   "map.byCampus": "Este lugar está cerca de UC Berkeley.",
   "map.artLocation": "Puedes ver esta obra en {place}.",
   "map.artPin": "Este marcador indica desde dónde se puede ver una obra de arte público.",

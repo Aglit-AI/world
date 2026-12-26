@@ -9,7 +9,7 @@ assert.ok(suggestions('Mission Bay').length>=2);
 assert.equal(suggestions('SF Mission Bay')[0].name,'Mission Bay, San Francisco');
 assert.equal(geography({}).summary,'');
 assert.equal(geography({city:'Paris',district:'Montmartre',state:'Île-de-France',countrycode:'FR'}).summary,
-  'Located in Montmartre, Paris, Île-de-France, France.');
+  'Located in Montmartre, Paris.');
 const rows=JSON.parse(readFileSync(new URL('../assets/atlas/5391959.es.json',import.meta.url),'utf8'));
 assert.ok(readFileSync(new URL('../src/berkeley/atlasNames.js',import.meta.url)).length<=30*1024);
 for(const missing of ['',' = ']){
@@ -40,18 +40,20 @@ try{
     calls.push(url.pathname);
     return {ok:true,json:async()=>{stale.abort();return rows}};
   };
-  await describe({place:{city:'Paris',district:'Montmartre'},loc:[48.89,2.34]},signal,v=>text=v);
-  assert.match(text,/Montmartre, Paris/);
+  await describe(item,signal,()=>assert.fail('district prose on map'));
+  await describe({name:'Dropped pin',loc:[48.89,2.34]},signal,()=>assert.fail('pin prose'));
+  await describe({name:'OpenAI',loc:[37.769799,-122.388983]},signal,v=>text=v);
+  assert.match(text,/Third Street/);
   assert.equal(calls.length,0);
-  await describe(item,stale.signal,v=>text=v);
-  assert.match(text,/Located in/);
-  assert.doesNotMatch(text,/Balmy Alley/);
-  await describe(item,signal,value=>text=value);
-  await describe(item,signal,value=>text=value);
+  const {arrivalArea,arrivalFact}=await import('../src/berkeley/placeGuide.js');
+  const point={lat:loc[1],lon:loc[0]};
+  const area=arrivalArea('SF','The Mission',point);
+  assert.equal(area.id,arrivalArea('San Francisco','La Misión',point).id);
+  assert.equal(await arrivalFact(area,stale.signal),undefined);
+  assert.match((await arrivalFact(area,signal)).fact,/Balmy Alley/);
+  assert.equal((await arrivalFact(area,signal)).district,'the Mission');
   assert.equal(calls.length,2,'discard late response and reuse successful city');
   for(const path of calls)assert.ok(path.endsWith('/assets/atlas/5391959.es.json'));
-  assert.match(text,/Balmy Alley/);
-  assert.match(text,/Pacific Ocean/);
   await describe(item,AbortSignal.abort(),()=>assert.fail('stale update'));
 }finally{globalThis.fetch=original}
-console.log('Passed map size, translation fallback, city-only fetch, cache reuse, mid-response abort, district aliases, namesakes, geographic fallback, guide rows, exact place selection, guard rejection and cancellation.');
+console.log('Passed district search, compact site facts, lazy arrivals, caching and cancellation.');

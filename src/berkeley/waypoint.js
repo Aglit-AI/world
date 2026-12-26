@@ -51,16 +51,7 @@ const sites=[
   [-33.857,151.215,180,'Sydney Opera House',
     'Jørn Utzon’s sail-like roofs shelter concert halls on Bennelong Point.',
     'Los tejados en forma de vela de Jørn Utzon cubren las salas de Bennelong Point.',
-    'https://www.sydneyoperahouse.com/our-story'],
-  [37.759,-122.415,1580,'Mission District|Mission|The Mission|La Misión',
-    'Balmy Alley’s murals tell stories of Latino life in San Francisco.',
-    'Los murales de Balmy Alley cuentan historias de la comunidad latina de San Francisco.',
-    'https://www.sftravel.com/neighborhoods/mission-district',true],
-  [37.758,-122.388,1100,'Dogpatch|Dog Patch',
-    'Former warehouses now house the galleries of Minnesota Street Project.',
-    'Antiguos almacenes albergan las galerías de Minnesota Street Project.',
-    'https://minnesotastreetproject.com/about',true]
-];
+    'https://www.sydneyoperahouse.com/our-story']];
 
 // Keep complete sentences, never a clipped name or a fragment of a longer fact.
 const sentences=Intl.Segmenter&&new Intl.Segmenter(locale,{granularity:'sentence'});
@@ -71,20 +62,17 @@ export function shortFact(text,title){
   return first.length<=85&&/[.!?]$/.test(first)&&fold(first)!==fold(title||'')?first:'';
 }
 
-export function waypoint(item,isDistrict){
+export function waypoint(item){
   const [lat,lon]=item.loc;
   const name=item.songPlace?.split(',')[0]||(item.entry?item.title:item.place?.name||item.name||'').replace(/^UC Berkeley · /,'');
   const label=fold(name);
   if(item.view?.favorite||!label)return '';
-  for(const [a,b,radius,aliases,en,es,source,district] of sites){
+  for(const [a,b,radius,aliases,en,es,source] of sites){
     if(111320*Math.hypot(a-lat,(b-lon)*Math.cos(lat*Math.PI/180))>radius)continue;
-    if(district&&!isDistrict)continue;
     if(item.artId?item.artId===source:aliases.split('|').some(n=>fold(n)===label)){
       return spanish?es:en;
     }
   }
-  // Other districts use the existing city guide, without an extra category label.
-  if(isDistrict)return '';
   if(item.artId){
     const work=outdoorArt[item.artId];
     const fact=t('art.'+item.artId+'.fact',item.artFact||work?.fact||'');
@@ -96,15 +84,12 @@ export function waypoint(item,isDistrict){
       const location=t('map.artLocation','Find this artwork at {place}.',{place});
       if(location.length<=85&&shortFact(location,title)===location)return location;
     }
-    return t('map.artPin','This pin marks the viewing point for a work of public art.');
+    return '';
   }
-  if(item.songPlace)return t('map.songPlace','This location is featured in a song.');
   const intro=introductions.get(name==='Doe Library'?'Doe Memorial Library':name);
   if(intro&&Math.hypot(lat-37.872,(lon+122.26)*.79)<.009){
     const text=intro.title==='Sather Gate'?'A wooden footbridge once crossed Strawberry Creek here.':intro.text;
-    return shortFact(t('map.campus.'+intro.title,text),name)||t('map.byCampus','This landmark is near UC Berkeley.');
+    return shortFact(t('map.campus.'+intro.title,text),name);
   }
-  if(!item.place&&Math.hypot(lat-37.872,(lon+122.26)*.79)<.006)
-    return t('map.byCampus','This landmark is near UC Berkeley.');
-  return item.mall?.city?t('map.location','Located in {place}.',{place:item.mall.city}):'';
+  return '';
 }

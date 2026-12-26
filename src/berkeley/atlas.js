@@ -264,19 +264,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
   }
   function showArea(item){
     picture.hidden=true;
-    // Use local landmarks first. A remote destination can still have a nearby
-    // authored sight, even though its street data has never been streamed.
-    let closest,range=450;
-    for(const group of [waypoints,destinations])for(const p of group){
-      if(!p.name||p.name===item.name||p.entry)continue;
-      const d=metres(item.loc,p.loc);
-      if(d>=10&&d<range){range=d;closest=p.name}
-    }
-    const nearby=closest?t('map.distance','This spot is {distance} m from {name}.',{distance:Math.round(range),name:closest}):'';
-    const region=item.region?.[0];
-    const place=region&&region!==item.name&&region.length<=60?region:item.loc.map(v=>v.toFixed(4)).join(', ');
-    summary.textContent=nearby&&nearby.length<=85?nearby:t('map.location','Located in {place}.',{place});
-    summary.hidden=false;
+    clearGuide();
     caption.textContent=item.pinOnly?t('map.pinOnly','Map pin only · no verified walking entrance'):'';
     if(item.pinOnly)return;
     const ctx=picture.getContext('2d');

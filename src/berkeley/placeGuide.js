@@ -92,28 +92,25 @@ export function geography(p,title=''){
 }
 
 export async function describe(item,signal,show){
-  let p=item.place;
+  const type=item.place?.osm_value||item.poiClass;
+  if(signal.aborted||districtType.test(type)||cityType.test(type)||item.type==='district')return;
+  const {waypoint}=await import('./waypoint.js');
   if(signal.aborted)return;
-  const {waypoint,shortFact}=await import('./waypoint.js');
-  if(signal.aborted)return;
-  const isDistrict=districtType.test(p?.osm_value||item.poiClass);
-  const fact=waypoint(item,isDistrict);
-  if(fact)return show(fact);
-  if(!p||!geography(p).summary){
-    // A mapped route never depends on a reverse lookup. A dropped point
-    // can borrow its surroundings, never the reverse result's identity.
-    const [lat,lon]=item.loc;
-    // Use the same rounded geographic lookup as arrivals. Never send saved labels.
-    const url='https://photon.komoot.io/reverse?lat='+lat.toFixed(3)+'&lon='+lon.toFixed(3)+'&lang=en&limit=1';
-    const response=await fetch(url,{signal,referrerPolicy:'no-referrer'});
-    if(!response.ok)return;
-    p=(await response.json()).features?.[0]?.properties;
-  }
-  if(!p||signal.aborted)return;
-  const {city,district,summary}=geography(p,item.name);
-  if(summary)show(summary);
-  const entry=cities.find(c=>matches([c.city,...c.aliases],city)&&guarded(c,item.loc));
-  if(!entry?.language)return;
+  const fact=waypoint(item);
+  if(fact)show(fact);
+}
+
+// Only a known city near its geographic center can select an atlas file.
+export function arrivalArea(city,name,{lat,lon}){
+  const entry=cities.find(c=>matches([c.city,...c.aliases],city)&&guarded(c,[lat,lon]));
+  city=entry?.city||city.trim();
+  if(!key(city)||/\d/.test(city))return;
+  const district=entry?.language&&name&&entry.areas.find(names=>matches(names,name))?.[0];
+  return {entry,city,district,id:district?city+'/'+district:city};
+}
+
+export async function arrivalFact({entry,district},signal){
+  if(!entry?.language||signal.aborted)return;
   const [id]=musicCities.get(entry.city.toLowerCase());
   const url=new URL('../../assets/atlas/'+id+'.'+entry.language+'.json',import.meta.url);
   let rows=recent?.url===url.href?recent.rows:null;
@@ -124,10 +121,12 @@ export async function describe(item,signal,show){
     if(signal.aborted||!rows.size)return;
     recent={url:url.href,rows};
   }
-  const area=entry.areas.find(names=>matches(names,district));
-  const detail=area&&rows.get(key(area[0]));
-  const districtFact=detail&&shortFact(detail.description,item.name);
-  const cityFact=shortFact(rows.get('*')?.description||'',item.name);
-  const best=districtFact||cityFact;
-  if(best&&!signal.aborted)show(best);
+  const detail=district&&rows.get(key(district));
+  const row=detail||rows.get('*');
+  if(!row)return;
+  const fact=row.description;
+  if(fact.length>85||!/[.!?]$/.test(fact)||/[.!?]\s/.test(fact))return;
+  const name=language===entry.language&&row.local||
+    (district==='Mission District'?'the Mission':district);
+  return {district:detail&&name,fact};
 }

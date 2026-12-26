@@ -1366,7 +1366,7 @@ html { overscroll-behavior: none; }
 @container atlas (max-width:460px) {
   .atlas-trip:not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:8px 9px}
   .atlas-place {grid-column:1/-1}
-  .atlas-trip .atlas-place {padding-right:36px}
+  .atlas-trip .atlas-place {padding-right:40px;min-height:40px}
   .atlas-place .atlas-destination {display:block;overflow:visible;font-size:16px}
   .atlas-trip .atlas-cancel {position:absolute;top:0;right:0}
   .atlas-trip .atlas-travel {grid-column:1/-1;width:100%}

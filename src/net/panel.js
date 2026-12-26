@@ -1,3 +1,4 @@
+import { arrivalChat } from './arrivalChat.js';
 import { t as chatText } from '../i18n.js';
 import { alertControl, clearAlert, incomingInvite, resetAlerts } from './inviteAlerts.js';
 import { cleanMessage } from '../cleanMessage.js';
@@ -559,7 +560,9 @@ function put(node, o, scale) {
   if (node._on !== on_) { node._on = on_; node.style.display = on_ ? '' : 'none'; }
   if (on_) node.style.transform = 'translate(' + q[0].toFixed(1) + 'px,' + q[1].toFixed(1) + 'px) scale(' + scale + ')';
 }
+const updateArrival = arrivalChat(G, line);
 export function update(dt) {
+  updateArrival();
   for (let i = lines.length - 1; i >= 0; i--) { const l = lines[i]; l.t -= dt; l.node.classList.toggle('old', l.t < 0.7); }     // faded lines stay readable while the talk box is open
   const busy = G.mode === 'menu';
   log.style.display = busy ? 'none' : '';
