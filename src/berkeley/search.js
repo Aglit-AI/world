@@ -80,7 +80,7 @@ export function landmarks(key){
 const songPins = musicPlaces.map(({title,place,visit}) => {
   const route = routes.find(r => Math.hypot(r.loc[0]-visit[0], r.loc[1]-visit[1]) < .00002);
   const name = title+' · '+place;
-  return {name, loc:visit, songRoute:route, pinOnly:!route, terms:fold(name)};
+  return {name, songPlace:place, loc:visit, songRoute:route, pinOnly:!route, terms:fold(name)};
 });
 export function songMatches(query) {
   const key = fold(query);

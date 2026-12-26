@@ -92,7 +92,19 @@ export function geography(p){
 export async function describe(item,signal,show){
   let p=item.place;
   if(signal.aborted)return;
+  const {waypoint}=await import('./waypoint.js');
+  if(signal.aborted)return;
+  const isDistrict=districtType.test(p?.osm_value||item.poiClass);
+  const fact=waypoint(item,isDistrict);
+  const present=area=>show([fact,area].filter(Boolean).join(' '));
+  if(fact){
+    show(fact);
+    if(isDistrict)return;
+  }
   if(!p||!geography(p).summary){
+    // A mapped route never depends on a reverse lookup. A dropped point
+    // can borrow its surroundings, never the reverse result's identity.
+    if(fact)return;
     const place=item.region?.length?item.region.join(', '):item.loc.map(v=>v.toFixed(4)).join(', ');
     show(t('map.location','Located in {place}.',{place}));
     const [lat,lon]=item.loc;
@@ -104,7 +116,7 @@ export async function describe(item,signal,show){
   }
   if(!p||signal.aborted)return;
   const {city,district,summary}=geography(p);
-  if(summary)show(summary);
+  if(summary)present(summary);
   const entry=cities.find(c=>matches([c.city,...c.aliases],city)&&guarded(c,item.loc));
   if(!entry?.language)return;
   const [id]=musicCities.get(entry.city.toLowerCase());
@@ -123,6 +135,6 @@ export async function describe(item,signal,show){
   const lines=[];
   if(detail)lines.push((language===entry.language&&detail.local||area[0])+' · '+detail.description);
   else if(district&&summary)lines.push(summary);
-  if(cityRow)lines.push(cityRow.description);
-  if(lines.length&&!signal.aborted)show(lines.join('\n'));
+  if(cityRow&&!detail)lines.push(cityRow.description);
+  if(lines.length&&!signal.aborted)present(lines.join(' '));
 }

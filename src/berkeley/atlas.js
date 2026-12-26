@@ -133,6 +133,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
         <canvas class="atlas-preview" width="216" height="120" role="img" hidden></canvas>
         <div class="atlas-place" role="status">
           <div class="atlas-destination"></div>
+          <div class="atlas-guide" hidden></div>
           <small class="atlas-context"></small>
         </div>
         <button class="btn gold atlas-travel" type="button">${msg('map.travel','Travel')}</button>
@@ -142,7 +143,6 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     </div>
     <div class="map-side">
       <form><input type="search" aria-label="${msg('map.address','Address or place')}" placeholder="${msg('map.searchWorld','Search worldwide')}" maxlength="180"><button type="submit" class="btn gold">${msg('map.search','Search')}</button></form>
-      <div class="atlas-guide" role="status" hidden></div>
       <div class="atlas-browse" role="group" aria-label="${msg('map.browse','Browse destinations')}">
         <button type="button" class="atlas-nearby" aria-pressed="true">${msg('map.nearby','Nearby')}</button>
         <button type="button" class="atlas-popular" aria-label="${msg('map.popularPlaces','Popular places')}" aria-pressed="false">${msg('map.popular','Popular')}</button>
@@ -188,7 +188,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
       localAliases.set(key,records);
     }
   }
-  const near=names.map(([name,x,z,major,type,title,entry,artId,work])=>({name,major,type,title,artId:type==='artwork'?artId:undefined,tags:type==='artwork'?fold(entry):'',entry:type==='entrance'?entry:null,d:Math.hypot(x-px,z-pz),loc:frame.coords(x,z),...(type==='artwork'&&work?asDestination([artId,work]):{})})).sort((a,b)=>a.d-b.d).filter(p=>{
+  const near=names.map(([name,x,z,major,type,title,entry,artId,work])=>({name,major,type,title,poiClass:type==='poi'||type==='shop'||type==='place'?artId:undefined,artId:type==='artwork'?artId:undefined,tags:type==='artwork'?fold(entry):'',entry:type==='entrance'?entry:null,d:Math.hypot(x-px,z-pz),loc:frame.coords(x,z),...(type==='artwork'&&work?asDestination([artId,work]):{})})).sort((a,b)=>a.d-b.d).filter(p=>{
     const key=p.key=fold(p.name);
     const alias=localAliases.get(key),titleAlias=p.title&&localAliases.get(fold(p.title));
     if((alias&&sameArtPin(p,alias))||(titleAlias&&sameArtPin(p,titleAlias)))return false;
@@ -231,8 +231,8 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     guideReady.then(module=>module?.describe(item,signal,text=>{
       if(signal.aborted||!view.isConnected||selected!==item||trip.hidden)return;
       summary.textContent=text;
+      summary.scrollTop=0;
       summary.hidden=false;
-      $('.map-side').scrollTop=0;
     })).catch(()=>{}).finally(()=>clearTimeout(timer));
   }
   function addDistricts(){
@@ -275,6 +275,14 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     }
     const nearby=closest?t('map.distance','{distance} m from {name}',{distance:Math.round(range),name:closest}):'';
     caption.textContent=nearby||item.region?.[0]||item.loc.map(v=>v.toFixed(4)).join(', ');
+    summary.textContent=nearby||caption.textContent;
+    summary.hidden=false;
+    caption.title='';
+    if(item.pinOnly){
+      caption.textContent=t('map.pinOnly','Map pin only · no verified walking entrance');
+      picture.hidden=true;
+      return;
+    }
     caption.title=caption.textContent;
     const ctx=picture.getContext('2d');
     if(!ctx)return;
@@ -406,20 +414,24 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     zoom=Math.max(16,zoom);
     if(status.textContent===t('map.looking','Looking up address…')||status.textContent===t('map.pinOnly','Map pin only · no verified walking entrance'))status.textContent='';
     const label=pinLabel(item);
-    if(item.pinOnly){
-      trip.hidden=true;
-      status.textContent=t('map.pinOnly','Map pin only · no verified walking entrance');
-      draw();
-      return;
-    }
+    travel.hidden=!!item.pinOnly;
+    trip.classList.toggle('pin-only',!!item.pinOnly);
     title.textContent=label;title.title=label;
     travel.setAttribute('aria-label',t('map.to','Travel to {name}',{name:label}));
     trip.hidden=false;draw();showArea(item);showGuide(item);
+    // Leave room above the card for the marker on short maps. Keep the
+    // preview and saved camera centered on their original coordinates.
+    const half=view.clientHeight/2;
+    const lift=Math.min(half-82,235-half);
+    if(lift>0&&!item.view?.favorite){
+      cy+=lift/size();
+      draw();
+    }
   }
   $('.atlas-cancel').onclick=()=>{clearGuide();tilePreview?.abort();selected=null;trip.hidden=true;draw()};
   travel.onclick=()=>{
     const item=artById.get(selected?.artId)||selected;
-    if(!item||item.range||item.pinOnly||travel.disabled)return;
+    if(!item||item.range||selected.pinOnly||item.pinOnly||travel.disabled)return;
     if(preview){preview.launch(travel,item);return}
     close();
     if(item.mall)return go(...item.loc,item.mall.name,true,undefined,undefined,undefined,false,item.mall);
@@ -642,6 +654,7 @@ export function atlas(body,close,frame,[px,pz],names,go,readCoverage,preview,pre
     window.open(url,'_blank','noopener,noreferrer');
   };
   view.onwheel=e=>{
+    if(e.target.closest('.atlas-trip'))return;
     e.preventDefault();e.stopPropagation();
     const pixels=e.deltaY*(e.deltaMode?16:1);
     scale(Math.max(-1,Math.min(1,-pixels/(e.ctrlKey?55:300))),...relative(e));

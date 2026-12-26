@@ -8,7 +8,7 @@ const campus=[
   ['Zellerbach Hall','Bancroft Dance Studio is just next door, between Zellerbach and Haas Pavilion. Look for the wood shingles.','https://tdps.berkeley.edu/about/directions/bancroft'],
   ['Eucalyptus Grove','These blue gums started as a windbreak for a running track. Some grew to nearly 200 feet.','https://www.berkeley.edu/map/eucalyptus-grove/']
 ];
-const introductions=new Map(campus.map(([title,text,url])=>[title,{title,text,url}]));
+export const introductions=new Map(campus.map(([title,text,url])=>[title,{title,text,url}]));
 const normalize=s=>s.toLowerCase().normalize('NFKC').replace(/\s*\([^)]*\)$/,'').trim();
 export function buildingStory(frame,origin,buildings,facts,npc){
   const x=npc.x-origin.x,z=npc.z-origin.z;

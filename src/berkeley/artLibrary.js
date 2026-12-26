@@ -141,6 +141,6 @@ export async function searchArt(query,cursor=0,limit=20,signal){
 
 export function asDestination([artId,w]){
   const [a,b]=w.view,[lat,lon]=w.center;
-  return {name:w.name,title:w.title||w.name,artId,loc:w.view,resume:true,category:'Art',
+  return {name:w.name,title:w.title||w.name,artId,artFact:w.fact,artPlace:w.place,loc:w.view,resume:true,category:'Art',
     yaw:Math.atan2((lon-b)*Math.cos(a*Math.PI/180),a-lat),view:{pitch:w.pitch,art:w.center}};
 }
