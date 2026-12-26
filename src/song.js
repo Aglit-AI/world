@@ -7,7 +7,8 @@
 // It runs through the same music volume, menu muffling and ducking as the composed score. A song that is missing, still loading or
 // cannot be played leaves the composed score playing, exactly as before.
 // =============================================================================
-import { on } from './core.js';
+import { G, on } from './core.js';
+import { regionTracker } from './musicRegions.js';
 import { bossSongActive, TRYING, TRY_DIR } from './bossong.js';
 
 const DIR = new URL('../assets/music/', import.meta.url), LEVEL = 0.5, FADE = 1.6, FIGHT_IN = 0.3, LINGER = 3.5, HUNT_QUIET = 30, RETRY = 20;
@@ -53,6 +54,91 @@ function bufferedTrack(ac, gain, buffer) {
       source.stop(); source.disconnect(); source = null;
     }
   };
+}
+
+const locateRegion = regionTracker();
+const regional = new Set(); // LRU, including pending and failed entries
+let requested = null;
+
+function releaseRegion(name) {
+  const t = tracks[name];
+  regional.delete(name);
+  delete tracks[name];
+  clearTimeout(t.timer);
+  t.el.oncanplay = t.el.onerror = null;
+  t.el.pause();
+  t.el.removeAttribute('src');
+  t.el.load(); // cancel the media request and release decoder resources
+  t.source?.disconnect();
+  t.gain?.disconnect();
+}
+
+function requestRegion(ac, out, name) {
+  if (requested && requested !== name && tracks[requested]?.state === 'loading') releaseRegion(requested);
+  if (requested && requested !== name && requested !== cur && tracks[requested]?.state === 'ready' &&
+      !tracks[requested].pauseAt) tracks[requested].el.pause();
+  requested = name;
+  if (!name) return;
+  if (name === cur && tracks[name].state === 'ready') return;
+  if (tracks[name]?.state === 'failed' && now0 > tracks[name].again && name !== cur) releaseRegion(name);
+  regional.delete(name);
+  regional.add(name);
+  if (tracks[name]) return;
+  // Keep the current track and one recent fade alongside the new request.
+  if (regional.size > 3) releaseRegion([...regional].find(n => n !== cur && n !== name));
+  const t = track(name);
+  t.state = 'loading';
+  const el = t.el = new Audio();
+  const fail = () => {
+    if (tracks[name] !== t) return;
+    clearTimeout(t.timer);
+    el.oncanplay = el.onerror = null;
+    t.state = 'failed';
+    t.again = now0 + RETRY;
+    el.pause();
+    el.removeAttribute('src');
+    el.load();
+  };
+  el.onerror = fail;
+  el.oncanplay = () => {
+    if (tracks[name] !== t || requested !== name || t.state !== 'loading') return;
+    clearTimeout(t.timer);
+    el.oncanplay = null;
+    try {
+      t.gain = ac.createGain();
+      t.gain.gain.value = 0;
+      t.source = ac.createMediaElementSource(el);
+      t.source.connect(t.gain);
+      t.gain.connect(out);
+      t.state = 'ready';
+    } catch { fail(); }
+  };
+  t.timer = setTimeout(fail, 20000);
+  el.loop = true;
+  el.preload = 'auto';
+  el.src = new URL(name + '.m4a', DIR).href;
+  el.load();
+}
+
+function explorationFile(ac, out, k) {
+  if (document.hidden && regional.has(cur) && tracks[cur].state === 'ready') return cur;
+  const t = tracks[requested];
+  if (t?.state === 'ready') {
+    // Start at zero gain before fading out the old track. A browser may
+    // reject play() despite canplay, especially after backgrounding.
+    if (!t.el.paused && !t.starting) return requested;
+    if (!t.starting && now0 >= t.again) {
+      t.starting = true;
+      const name = requested;
+      Promise.resolve(t.el.play()).then(() => {
+        if (requested !== name || document.hidden) t.el.pause();
+      }, () => { t.again = now0 + 1; }).finally(() => { t.starting = false; });
+    }
+  }
+  // Do not extend battle music while waiting for a district.
+  if (t && t.state !== 'failed' && cur && !BATTLE[cur] && tracks[cur].state === 'ready') return cur;
+  const fallback = placeFile(ac, out, k);
+  return fallback || (regional.has(cur) && tracks[cur].state === 'ready' ? cur : null);
 }
 
 async function load(ac, out, name) {
@@ -113,6 +199,11 @@ export function song(ac, out, want, now) {
   if (hunt && now - lastFight > HUNT_QUIET) hunt = false;                                          // a hunt that ended without telling us
   if (key && !BATTLE[key]) place = key;
 
+  const boss = bossSongActive();
+  const point = key && key !== 'title' && !G.sys.enteringWorld ? G.sys.real?.surveyPoint?.() : null;
+  const region = locateRegion(point, now);
+  const eligible = !boss && !BATTLE[key] && !document.hidden && !(battle && now < battleUntil && cur === FILES[battle]);
+  requestRegion(ac, out, eligible && region ? 'regions/' + region : null);
   let name = null, fast = false;
   if (key && BATTLE[key]) {
     battle = key; battleUntil = now + LINGER;
@@ -120,12 +211,11 @@ export function song(ac, out, want, now) {
     else if (key === 'boss' && ready(ac, out, FILES.fight)) { name = FILES.fight; fast = true; }     // while the boss song loads
   } else if (key) {
     if (battle && now < battleUntil && cur === FILES[battle]) name = cur;                           // the fight song stays a few seconds after the fight
-    else { battle = null; name = placeFile(ac, out, key); }
+    else { battle = null; name = key === 'title' || boss ? placeFile(ac, out, key) : explorationFile(ac, out, key); }
     if (name && track('fight').state === 'none') ready(ac, out, 'fight');                           // be ready before the first fight
   }
   if ((hunt || huntSoon) && track('boss').state === 'none') ready(ac, out, 'boss');
 
-  const boss = bossSongActive();                                                                   // a boss song (src/bossong.js) carries the fight
   if (boss) name = null;
   switchTo(name, now, fast);
   if (cur && !document.hidden) { const el = tracks[cur].el, from = ENTRY[cur] || 0; if (from && el.currentTime < from - 0.1 && !el.seeking) el.currentTime = from; if (el.paused) { const p = el.play(); if (p && p.catch) p.catch(() => { /* waits for the first key or click */ }); } }
