@@ -2,7 +2,6 @@
 // same models in their village line-up, without loading another scene.
 import { G, heightAt } from '../core.js';
 import { WORLD } from '../data.js';
-import * as slimes from './slimes.js';
 import * as opening from './opening.js';
 import * as titlepick from './titlepick.js';
 
@@ -13,8 +12,6 @@ const CAST = [
   { id: 'niv', x: 1.83, z: 0.0, yaw: -0.36, start: 2.6 },
   { id: 'sorrel', x: -0.05, z: 0.04, yaw: 0.04, start: 0 },
 ];
-const SLIMES = [{ x: -.05, z: .97, yaw: -2.45, size: .86 }];
-const FILM_SLIMES = [{ x: -2.05, z: 0.95, yaw: 0.5, size: 0.78 }, { x: 2.35, z: 0.55, yaw: -0.45, size: 0.66 }];   // out of the heroes' way while choosing
 const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 let on = false, filmed = false;
 
@@ -49,7 +46,12 @@ function pullBack(dt) {
   camera.updateProjectionMatrix();
   if (t === 1) arrival = null;
 }
-let portraitPose;
+let portraitPose, editBlend=0, faceBlend=0;
+function blend(from,on,dt){
+  if(still?.matches)return on?1:0;
+  const value=from+((on?1:0)-from)*(1-Math.exp(-(on?10:8.8)*dt));
+  return value<.001?0:value>.999?1:value;
+}
 
 /** After the usual title camera: true while the cast is on screen. */
 export function update(dt) {
@@ -77,8 +79,6 @@ export function update(dt) {
   if (!on || film !== filmed) {
     on = true; filmed = film;
     if (film) placeOpening();
-    const view = film ? WORLD.titleCam : WORLD.overlook;
-    slimes.pose((film ? FILM_SLIMES : SLIMES).map((s) => ({ ...s, x: view.x + s.x, z: view.z + s.z })));
   }
   for (const m of CAST) {
     if (!m.h || m.mine) continue;                                                                        // stepping forward in the opening
@@ -88,25 +88,37 @@ export function update(dt) {
 
     m.h.update(dt, 0);
   }
-  slimes.breathe(dt);
   if (film) titlepick.hide();
   if (film && opening.update(dt, CAST)) return true;
   // The camera looks over the valley. Frame the hero beside the controls on
   // landscape displays, and above the login controls on narrow screens.
-  const c = G.sys.loginView || WORLD.overlook, fov = 42, half = Math.tan(fov * Math.PI / 360);
+  const c = G.sys.loginView || WORLD.overlook;
   const split = camera.aspect > 1.1 && (innerWidth >= 850 || innerHeight <= 600);
   const tall = Math.max(1.55, titlepick.previewHeight() || 1.8);
-  const portrait = titlepick.closeUp();
-  const fill = split ? .67 : .39;
-  const dist = Math.max(tall * (portrait ? .44 : 1) / (2 * half * fill), (portrait ? .65 : 1.3) / (2 * half * camera.aspect));
-  const yaw = c.yaw + (still?.matches ? 0 : .035 * Math.sin(G.time.now * .16));
+  const portrait = titlepick.closeUp(), editing=titlepick.editing();
+  // The survey origin is Sather Tower. Aim just to its right on phones
+  // so the spire clears the traveler's silhouette, even at full height.
+  const glade = c === G.sys.loginView && c.glade;
+  editBlend=blend(editBlend,editing,dt);
+  faceBlend=blend(faceBlend,portrait,dt);
+  const mix=(a,b,t=editBlend)=>a+(b-a)*t;
+  const fov = mix(glade ? (split ? 54 : 64) : 42,32);
+  const half = Math.tan(fov * Math.PI / 360);
+  const fill = split ? mix(.66,.758) : mix(glade ? .42 : .39,.35);
+  const dist = Math.max(tall * mix(1,.34,faceBlend) / (2 * half * fill), mix(1.3,.65,faceBlend) / (2 * half * camera.aspect));
+  const startYaw=glade ? c.towerYaw - (split ? .12 : Math.atan(.66 * half * camera.aspect)) : c.yaw;
+  const yaw=startYaw+Math.atan2(Math.sin(c.yaw-startYaw),Math.cos(c.yaw-startYaw))*editBlend;
   const dx = Math.sin(yaw), dz = Math.cos(yaw);
   const x = c.x + .42, z = c.z + .2, g = c.y ?? heightAt(x, z);
-  const side = split ? half * dist * camera.aspect * .39 : 0;
+  const stage=Math.min(.48,Math.max(.33,380/innerWidth));
+  // Change the camera distance independently from the horizontal framing.
+  // Track the actual stature in close-up and leave headroom for hair.
+  const side = split ? half * dist * camera.aspect * mix(.39,-stage) : 0;
   const lx = x - dz * side, lz = z + dx * side;
-  const ly = g + tall * (portrait ? .855 * titlepick.previewScale() : .53) + half * dist * (split ? 0 : -.50);
+  const ly = g + tall * mix(.525*mix(1,titlepick.previewScale()),.858*titlepick.previewScale(),faceBlend) + half * dist * (split ? 0 : mix(glade ? -.31 : -.50,-.495));
   const cx = lx + dx * dist, cz = lz + dz * dist;
-  const cy = Math.max(ly + dist * .065, (c.y ?? heightAt(cx, cz)) + .45);
+  const level=Math.max(ly + dist * .035, (c.y ?? heightAt(cx, cz)) + .45);
+  const cy = glade ? mix(g + (split ? tall*.494 : .23),level) : level;
   camera.position.set(cx, cy, cz); camera.lookAt(lx, ly, lz);
   if (Math.abs(camera.fov - fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const l = Math.hypot(lx - cx, ly - cy, lz - cz) || 1, k = G.cam;

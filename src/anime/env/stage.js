@@ -76,12 +76,30 @@ function updateVisible(node) {
   for (let i = 0; i < node.children.length; i++) updateVisible(node.children[i]);
 }
 let earth = false, waterVisible = true;
-export function render(dt) {
+export function render(dt, afterRender, subject=null) {
   const d = saver.before(dt);
   if (d < 0) return;
   if (!earth) { camera.updateMatrixWorld(); updateFlora(camera, focus); }
   const started = performance.now();
-  look.render(d, earth ? updateVisible : null);
+  // The title's one foreground model is already cel shaded. Render it once
+  // at canvas resolution, after the scenery's adaptive scale, glow and FXAA.
+  // Reuse the same lens, skeleton and drawing buffer, including on phones.
+  const portrait = subject?.visible && renderer.getRenderTarget() === null;
+  if (portrait) subject.visible = false;
+  try {
+    look.render(d, earth ? updateVisible : null);
+  } finally {
+    if (portrait) subject.visible = true;
+  }
+  if (portrait) {
+    const clear = renderer.autoClear;
+    try {
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      subject.updateWorldMatrix(true, true);
+      renderer.render(subject, camera);
+    } finally { renderer.autoClear = clear; }
+  }
   saver.recordCost('draw', started);
 }
 export function setQuality(q) {

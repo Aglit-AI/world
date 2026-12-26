@@ -27,20 +27,26 @@ body { overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highl
 /* ---------------------------------------------------------------- boot screen */
 #boot-screen {
   position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
-  background:linear-gradient(#10223e,#253e60 42%,#976679 64%,#ffb97e 84%,#10223e);
+  background:radial-gradient(ellipse at center,#1b344c,#091629 80%);
   overflow:hidden;
   color: #fff8ea; font-family: var(--f-body); transition: opacity .6s ease;
 }
-#boot-screen.gone { opacity: 0; pointer-events: none; }
+#boot-screen.gone { opacity:0; pointer-events:none }
+@media (prefers-reduced-motion:no-preference) {
+  #boot-screen {clip-path:inset(0);transition:clip-path .57s cubic-bezier(.65,0,.27,1)}
+  #boot-screen.gone {opacity:1;clip-path:inset(50% 0)}
+  #boot-screen.gone .boot-card {opacity:0;transform:scale(1.05);transition:opacity .18s,transform .33s}
+  .boot-bar-fill:after {content:'';display:block;height:100%;background:linear-gradient(90deg,transparent,#fff,transparent);animation:aglit-shine 1.6s ease-in-out infinite}
+  @keyframes aglit-shine {from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+}
 @font-face {font-family:Sora;src:url("../assets/fonts/Sora-Variable.ttf") format("truetype");font-weight:100 800;font-display:swap}
 @font-face {font-family:Manrope;src:url("../assets/fonts/Manrope-Variable.ttf") format("truetype");font-weight:200 800;font-display:swap}
-.campus-dawn {position:absolute;bottom:0;width:100%;height:39%;pointer-events:none}
-.boot-card {position:relative;text-align:center;width:min(320px,78vw);margin-bottom:15dvh;font-family:Manrope,system-ui,sans-serif}
-.boot-sub {font:italic 500 clamp(17px,3vmin,24px)/1.3 Philosopher,serif;color:#ffdfa3;margin:.25em 0 clamp(16px,5dvh,44px)}
-.boot-bar {height:4px;border-radius:6px;background:#ffffff38;overflow:hidden}
-.boot-bar-fill { height: 100%; width: 100%; background:linear-gradient(90deg,#ffbb6e,#fff1c6); border-radius: 99px; transform-origin: left center; transform: scaleX(.3); animation: lr-bootwait 1.5s ease-in-out infinite; }
+.boot-card {position:relative;text-align:center;width:min(320px,78vw);margin:0;font-family:Manrope,system-ui,sans-serif}
+.boot-sub {font:italic 500 clamp(18px,2.8vmin,25px)/1.28 'Alegreya Sans',Georgia,serif;letter-spacing:.018em;color:#e1eafa;margin:.25em 0 clamp(16px,5dvh,44px)}
+.boot-bar {height:3px;border-radius:6px;background:#ffffff38;overflow:hidden}
+.boot-bar-fill { height: 100%; width: 100%; background:linear-gradient(90deg,#ffbb6e,#fff1c6); border-radius: 99px; transform-origin: left center; transform: scaleX(.025); }
 .boot-bar-fill.live { animation: none; transition: transform .25s ease; }
-.boot-label { margin-top: 12px; font-size: 13px; font-weight: 600; opacity: .85; min-height: 1.3em; }
+.boot-label { font-variant-numeric:tabular-nums; color:#ffe5af; margin-top: 12px; font-size: 13px; font-weight: 600; opacity: .85; min-height: 1.3em; }
 
 /* ---------------------------------------------------------------- root + layers */
 #ui-root {
@@ -1491,7 +1497,7 @@ html.tc-on #ui-root .hud-btns { gap: 4px; margin-bottom: 0; }
   text-shadow:0 2px 3px #18213480,0 4px 32px #ffdb9c42;
 }
 .L-title .title-ver {display:none!important}
-.L-title .title-sub {display:block;color:#ffdfa3;font:italic 500 clamp(17px,2.5vh,24px)/1.25 Philosopher,serif;letter-spacing:.035em;text-transform:none;text-shadow:0 1px 6px #061624;margin:.2em 0 .4em}
+.L-title .title-sub {display:block;color:#fff3d8;font:italic 500 clamp(18px,2.8vmin,25px)/1.28 'Alegreya Sans',Georgia,serif;letter-spacing:.018em;text-transform:none;text-shadow:0 1px 6px #061624;margin:.2em 0 .4em}
 .make-look {flex:1 0 100%;min-width:0;margin:5px 0;color:#fff6dc}
 .look-nav {display:grid;grid-template-columns:1fr 1fr 1.2fr 1.65fr;gap:4px}
 .make-look button,.make-look select {box-sizing:border-box;border:1px solid #ffe7ac44;border-radius:6px;background:#102339bd;color:inherit;min-height:39px;padding:0 5px;cursor:pointer;font:600 14px var(--f-body);touch-action:manipulation}
@@ -1512,12 +1518,10 @@ html.tc-on #ui-root .hud-btns { gap: 4px; margin-bottom: 0; }
   .L-title {align-items:flex-end;justify-content:center}
   .L-title .title-card {width:min(460px,96vw);margin:0 auto max(10px,env(safe-area-inset-bottom))}
   .L-title .title-actions {margin-top:6px;max-height:50dvh;overflow-y:auto;touch-action:pan-y}
-  .L-title .title-card:has(.look-nav [aria-expanded=true]) :is(.title-logo,.title-sub,.tp-identity,#tp-reservation,.title-btns) {display:none}
   .look-fields:not([hidden]) {max-height:36dvh}
   .make-look button,.look-fields span {font-size:13px}
 }
 @media (max-height:600px) {
-  .L-title .title-card:has(.look-nav [aria-expanded=true]) :is(.title-logo,.title-sub,.tp-identity,#tp-reservation,.title-btns) {display:none}
   .look-fields:not([hidden]) {max-height:60dvh}
   .make-look button {font-size:12px}
 }
@@ -1536,8 +1540,6 @@ html.tc-on #ui-root .hud-btns { gap: 4px; margin-bottom: 0; }
 .L-title .title-btns .btn {border-radius:5px!important;box-shadow:none}
 .L-title .title-btns .btn.gold {background:linear-gradient(106deg,#ffe6ac,#ffca77)!important;color:#212a3e!important;font:700 21px Philosopher,serif!important;letter-spacing:.06em}
 .L-title .title-btns .btn.gold:hover {filter:brightness(1.1);box-shadow:0 0 20px #ffc77746}
-.L-title .title-btns .btn[data-act=settings] {padding:0!important;font-size:0!important;background:#13263dba!important;color:#fff1d2!important;box-shadow:inset 0 0 0 1px #fff0c961}
-.L-title .title-btns [data-act=settings] svg {width:28px;height:28px}
 .L-title .world-notices {margin-top:5px;color:#e1e9e9}
 .L-title .world-notices a {text-decoration:none}
 .L-title .world-notices a:hover {text-decoration:underline}
@@ -1594,8 +1596,6 @@ html.tc-on .cursor-release { display:none; }
   .L-title .make-look button {padding:0 2px;font-size:12px}
 }
 @media (max-height:480px) {
-  .campus-dawn {height:31%}
-  .boot-card {margin-bottom:18dvh}
   .boot-title {font-size:38px}
 }
 @media (prefers-reduced-motion:reduce) {
@@ -1610,7 +1610,6 @@ html.tc-on .cursor-release { display:none; }
 .login-options summary {list-style:none;cursor:pointer;padding:10px;color:#fff8e7}
 .login-options summary::-webkit-details-marker {display:none}
 .login-options u {color:#ffe1a4;text-underline-offset:3px}
-.L-title .make-look:has(.look-fields[hidden]) {margin:0;height:0;flex-basis:0}
 .L-title .look-nav {position:fixed;z-index:3;display:flex;flex-direction:column;gap:9px;right:max(4vw,env(safe-area-inset-right));top:50%;transform:translateY(-50%)}
 .L-title .look-nav button {background:#0c2038db;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:76px;min-height:64px;border-radius:16px;font:600 11px Manrope,system-ui,sans-serif;box-shadow:0 3px 10px #00163033}
 .L-title .look-nav button:is(:hover,[aria-expanded=true]) {background:#284668;border-color:#ffe5a6;color:#ffe5a6}
@@ -1638,3 +1637,92 @@ html.tc-on .cursor-release { display:none; }
   .L-title .look-nav button {width:44px;min-height:44px}
   .L-title .look-nav button svg {width:21px;height:21px}
 }
+
+.view-angles,.cut-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.L-title .view-angles button,.L-title .cut-grid button {min-height:36px;font:600 12px Manrope,system-ui,sans-serif}
+.L-title .cut-grid [aria-pressed=true] {background:#ffe1ab;color:#172d43}
+.L-title .look-fields span {flex-basis:30%}
+.L-title .view-angles {position:sticky;top:0;background:#11283e;z-index:1}
+
+.gender-pick {display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.L-title .gender-pick [aria-pressed=true] {color:#142639;background:#ffe1ab}
+
+.modal-card,[role=dialog].panel,dialog.angler {color:#19334a;background:linear-gradient(150deg,#fffdf7,#f5eddc);border:1px solid #efdbaf;border-radius:21px;box-shadow:0 20px 68px #06152673;max-height:88dvh;overflow:auto;box-sizing:border-box;font:500 15px/1.45 Manrope,system-ui;text-shadow:none}
+.modal-card h3,dialog.angler h3 {font:650 22px/1.25 Sora,system-ui;letter-spacing:-.025em}
+.modal-btns button,dialog.angler button {min-height:44px;border-radius:12px;padding:9px 18px}
+dialog.angler {width:min(360px,91vw);padding:22px}
+dialog.angler::backdrop {background:#071f38a8}
+dialog.angler h3 {margin:0 0 16px}
+dialog.angler button {display:block;width:100%;background:#1e5859;color:#fff8e6;font:650 16px Manrope,system-ui;border:0;margin-top:8px}
+dialog.angler button:last-child {background:transparent;color:#254254}
+
+/* Full character editor. Leave the moving model and its scene uncovered. */
+.L-title > .make-look {position:fixed;inset:0;margin:0;pointer-events:none;z-index:6;font-family:Manrope,system-ui,sans-serif}
+.L-title .make-look[hidden],.L-title .make-look [hidden] {display:none}
+.L-title:has(>.make-look.editing) {background:linear-gradient(90deg,#0d203219,transparent 43%,#10253b63);overflow:hidden}
+.L-title .title-card[inert] {visibility:hidden;opacity:0;pointer-events:none}
+.L-title .make-look :is(.look-launch,.look-back,.look-studio) {pointer-events:auto}
+.L-title .look-launch {position:absolute;left:calc(69.5% + min(19dvh,19vw));top:50%;transform:translateY(-50%);display:grid;gap:12px}
+.L-title .look-launch button,.L-title .look-back {display:flex;align-items:center;justify-content:center;background:#0c2038ee;color:#fff2ce;border-radius:999px;border:1px solid #ffe6a78a;box-shadow:0 3px 12px #0b1b3266;transition:transform .2s}
+.L-title .look-launch button {width:52px;height:52px}
+.L-title .look-launch svg {display:block;width:24px;height:24px}
+.L-title .look-launch button:first-child {background:#ffdf9f;color:#142a40}
+.L-title .look-launch button:hover,.L-title .look-back:hover {transform:scale(1.07)}
+.L-title .look-back {position:absolute;left:max(18px,env(safe-area-inset-left));top:max(18px,env(safe-area-inset-top));padding:0 18px 0 13px;gap:9px;font:600 14px Manrope,system-ui,sans-serif}
+.L-title .look-studio {position:absolute;right:0;top:0;bottom:0;width:clamp(368px,34vw,500px);display:flex;flex-direction:column;box-sizing:border-box;background:linear-gradient(145deg,#1c3851f7,#0b1d34fc 70%);color:#fff6e8;padding:max(16px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) 22px;box-shadow:-8px 0 48px #041b3338;border-left:1px solid #ffdf9c59;animation:open-studio .42s cubic-bezier(.2,.85,.25,1.08)}
+@keyframes open-studio {from{opacity:0;transform:translateX(100%)}}
+@keyframes lift-studio {from{opacity:0;transform:translateY(100%)}}
+.L-title .studio-head,.L-title .studio-tabs {display:flex;align-items:center;gap:5px;flex:none}
+.L-title .studio-head strong {margin-right:auto;letter-spacing:-.04em;font:600 clamp(21px,2vw,28px) Manrope,system-ui,sans-serif}
+.L-title .look-studio button,.L-title .look-studio select {border-radius:11px;border:1px solid #deebff21;background:#ecf6ff0d;font-family:Manrope,system-ui,sans-serif}
+.L-title .studio-head button,.L-title .studio-tabs button {display:grid;place-items:center;min-width:44px;padding:0}
+.L-title .studio-head button {background:none;border:none}
+.L-title .studio-head button:last-child {color:#ffdf9f;background:#ffdc9514}
+.L-title .studio-head button:disabled {opacity:.37;cursor:default}
+.L-title .studio-tabs {margin:14px 0 6px;gap:8px}
+.L-title .studio-tabs button {flex:1;min-height:49px}
+.L-title .look-studio button:enabled:hover {background:#fff4da22;color:#ffdf9f}
+.L-title .look-studio :is(.studio-tabs,.gender-pick,.cut-grid) button[aria-pressed=true] {background:#ffdf9f;color:#142a40}
+.L-title .look-studio .look-fields:not([hidden]) {display:flex;flex-direction:column;flex:auto;min-height:0;max-height:none;box-shadow:none;background:none;gap:9px;padding:10px 5px 15px;margin:6px -5px 0;scrollbar-width:thin;scrollbar-color:#d7eaff55 transparent;overflow-x:hidden}
+.L-title .look-studio .look-fields>* {flex-shrink:0}
+.L-title .look-studio label,.L-title .look-studio .look-colors {min-height:37px}
+.L-title .look-studio :is(span,output) {font:500 14px Manrope,system-ui,sans-serif}
+.L-title .look-studio output {color:#ffde9c;font-variant-numeric:tabular-nums}
+.L-title .look-studio span {flex:0 0 32%}
+.L-title .look-studio input {margin:0}
+.L-title .look-studio select {min-height:40px;font-size:14px;padding-inline:10px}
+.L-title .look-studio .look-palette button {border:0;padding:0}
+.L-title .look-studio .cut-grid {gap:6px}
+.L-title .look-studio .cut-grid button {min-height:42px}
+.L-title .studio-rotation {padding-top:14px;border-top:1px solid #c3d3eb2b;flex:none}
+.L-title .studio-rotation .view-angles {background:none;gap:6px}
+.L-title .studio-rotation label {display:flex;align-items:center;gap:10px}
+.L-title .studio-rotation input {accent-color:#ffdc98;flex:1;min-width:0}
+.L-title .studio-rotation output {min-width:40px;text-align:right}
+@media (aspect-ratio <= 11/10),(height > 600px) and (width < 850px){
+  .L-title .look-launch {left:auto;right:max(6vw,env(safe-area-inset-right));top:26%}
+  .L-title .look-launch button {width:46px;height:46px}
+  .L-title .look-back {left:10px;top:max(10px,env(safe-area-inset-top));min-height:40px;font-size:12px;padding:0 10px;gap:5px}
+  .L-title .look-studio {inset:auto 0 0;width:100%;height:51dvh;border-radius:22px 22px 0 0;border-left:none;border-top:1px solid #ffdf9c70;animation-name:lift-studio;padding:6px 16px max(6px,env(safe-area-inset-bottom))}
+}
+@media (height <= 600px) and (aspect-ratio > 11/10){
+  .L-title .look-studio {width:clamp(288px,44vw,370px);padding:5px max(12px,env(safe-area-inset-right)) 6px 12px}
+  .L-title .look-launch button {width:44px;height:44px}
+}
+@media (height <= 600px),(aspect-ratio <= 11/10),(width < 850px){
+  .L-title .look-studio .studio-tabs {margin:0;gap:5px}
+  .L-title .studio-tabs button {min-height:42px}
+  .L-title .look-studio .look-fields:not([hidden]) {gap:6px;padding-block:4px}
+  .L-title .studio-rotation {display:flex;align-items:center;gap:10px;padding-top:6px}
+  .L-title .studio-rotation label {flex:1;min-width:0;gap:4px}
+  .L-title .studio-rotation .view-angles {gap:3px}
+  .L-title .view-angles button {min-width:44px}
+  .L-title .studio-rotation span {display:none}
+  .L-title .look-studio :is(span,output) {font-size:12px}
+  .L-title .look-studio select {font-size:16px}
+}
+@media (prefers-reduced-motion:reduce){
+  .L-title .look-studio {animation:none}
+  .L-title .look-launch button,.L-title .look-back {transition:none}
+}
+

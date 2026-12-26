@@ -15,6 +15,8 @@ export const WATERS = {
 };
 
 export const FISH = [
+  { id:'fish_crayfish',name:'Crayfish',water:['stream','lake','fen'],hours:null,weather:null,rarity:2,pull:2,size:[6,18],price:48,
+    note:'A freshwater crustacean. Set a hoop net or cast a line near the bank.' },
   // lake
   { id: 'fish_glassback', name: 'Glassback Perch', water: ['lake'], hours: [7, 18], weather: null, rarity: 2, pull: 2, size: [18, 34], price: 60,
     note: 'You can see what it had for breakfast. Mostly smaller perch.' },

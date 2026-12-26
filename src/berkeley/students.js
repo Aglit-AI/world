@@ -1,4 +1,56 @@
 import * as T from 'three';
+const smallTalk=[
+  "That squirrel knows my lunch schedule.",
+  "The bells always beat me to class.",
+  "I saved you a spot on the grass.",
+  "Did the fog follow you uphill too?",
+  "Doe looks different in the afternoon.",
+  "I came for one book. I left with five.",
+  "There’s a quiet bend in the creek.",
+  "Think the tower can see us?",
+  "Someone’s practicing trumpet again.",
+  "I’m taking the scenic route today.",
+  "The best bench is finally free.",
+  "Race you to the next patch of shade?",
+  "I can hear the creek from here.",
+  "I just saw two squirrels trade places.",
+  "The library steps are warm today.",
+  "I lost a pencil. Found a poem.",
+  "My study break needs a study break.",
+  "Is that music coming from the plaza?",
+  "I could sit here until the bells ring.",
+  "Watch your lunch around that tree.",
+  "I drew this place from memory once.",
+  "I’m one hill away from a nap.",
+  "Meet me by the big clock?",
+  "There’s chalk all over my sleeve.",
+  "I think I took the long shortcut.",
+  "No two sunsets here look alike.",
+  "I’m still learning all the paths.",
+  "Even the birds are in a hurry.",
+  "That cloud looks like a little boat.",
+  "I promised I’d bring the snacks.",
+  "Anyone up for a game of catch?",
+  "I should’ve brought a blanket.",
+  "I’m counting the steps up the hill.",
+  "That breeze smells like eucalyptus.",
+  "I wish I could play the bells.",
+  "I’m trying to learn the birds by ear.",
+  "Somebody left a bookmark in my book.",
+  "There goes the last of my coffee.",
+  "We should have class outside.",
+  "I found a leaf shaped like a heart.",
+  "A walk always helps me think.",
+  "Do you know a good picnic spot?",
+  "I’m waiting for a friend from across the bay.",
+  "I bet the view up there is worth it.",
+  "I finally finished that chapter.",
+  "One more lap around the Glade?",
+  "You can see so far from that hill.",
+  "I’ve been humming that tune all day.",
+  "I’m going to sketch the tower next.",
+  "The squirrels have the right idea."
+];
 import {C,G} from '../core.js';
 import {campusRoster,studentId,DISC_COURT,DISC_PASS,COURTS} from './campusRoster.js';
 import {gladeGame} from './gladeGames.js';
@@ -174,6 +226,10 @@ export function students(ground,origin,slacklines,root,tower,autos){
           pos.x=v.x;pos.z=v.z;height=v.y+.025;
           pos.yaw=lineRig.yaw+Math.PI*T.MathUtils.smoothstep(-Math.cos(phase),-.12,.12);
         }
+        const stepX=pos.x+origin.x-n.x,stepZ=pos.z+origin.z-n.z;
+        const stride=stepX*stepX+stepZ*stepZ;
+        if(route&&!rider&&!timeline.stopped&&stride>1e-7&&stride<1)
+          pos.yaw=Math.atan2(stepX,stepZ);
         n.x=pos.x+origin.x;n.z=pos.z+origin.z;
         const dx=G.player.pos.x-n.x,dz=G.player.pos.z-n.z;
         // Actors keep their place on distant loops without querying terrain
@@ -187,7 +243,8 @@ export function students(ground,origin,slacklines,root,tower,autos){
         }
         const face=talking&&!lineRig&&!rider?Math.atan2(dx,dz):pos.yaw;
         const turn=face-n.yaw;
-        n.yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,G.time.dt*14);
+        const delta=Math.atan2(Math.sin(turn),Math.cos(turn));
+        n.yaw+=delta*(route&&!talking&&Math.abs(delta)>1.45?1:1-Math.exp(-16*G.time.dt));
         n._it.x=n.x;n._it.y=n.y;n._it.z=n.z;
         if(n.humanoid){
           n.humanoid.root.position.set(n.x,n.y+(n.humanoid.cycleLift||0),n.z);
@@ -199,7 +256,7 @@ export function students(ground,origin,slacklines,root,tower,autos){
         const talking=G.dialogue.active&&G.dialogue.npcId===id;
         if(rider){rider.animate(h,dt,pos,speed*t-delay,talking);return}
         const welcome=look.host&&(t+delay)%8<1.45;
-        const anim=talking?'talk':timeline.stopped||pos.browsing?'idle':welcome?'wave':role==='run'?'run':speed?'walk':'idle';
+        const anim=talking?'talk':timeline.stopped||pos.browsing?'idle':welcome?'talk':role==='run'?'run':speed?'walk':'idle';
         if(h.anim!==anim)h.setAnim(anim);
         if(role!=='run'&&role!=='walk'&&role!=='meet'){
           prepareActivity(h,role,delay);
@@ -219,7 +276,7 @@ export function students(ground,origin,slacklines,root,tower,autos){
       }
     };
     cast.push({id,name,title,model,x:x+origin.x,z:z+origin.z,yaw,services:[],routine,
-      talk:[{when:null,dialogue:id}],barks:[line[0]],line});
+      talk:[{when:null,dialogue:id}],barks:[line[0],...smallTalk],line});
   }
   campusRoster(student,circuit,{south,west,glade,green});
   const fair=sproulFair(root,ground,origin,student,stops,searchable);

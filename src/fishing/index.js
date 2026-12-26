@@ -71,7 +71,8 @@ function tell() {
 // the catch, held up for a moment
 let held = null;
 function holdUp(id, cm) {
-  const h = G.player.hum; dropCatch(); held = { id, cm, t: 0, h, arms: (p) => showPose(p) }; held.real = hold(h, 'catch', { things: [handFish(id, cm)] });
+  const h = G.player.hum; dropCatch(); held = { id, cm, t: 0, h, arms: (p) => showPose(p) }; held.catchModel=handFish(id,cm);
+  held.real=hold(h,'catch',{things:[held.catchModel]});
   if (h) { if (!held.real) h.heldArms = held.arms; if (h.setWeaponVisible) h.setWeaponVisible(false); }
 }
 function dropCatch() { if (!held) return; const h = held.h; if (h) { letGo(h); if (h.heldArms === held.arms) delete h.heldArms; if (h.setWeaponVisible) h.setWeaponVisible(true); } held = null; set.catch(''); }
@@ -135,7 +136,7 @@ function hint(f) {
 function renderBook() {
   const L = log(), got = FISH.filter((f) => L[f.id]).length;
   const pic = (f) => { const c = L[f.id] ? LOOK[f.id] || LOOK.fish_combray : ['#3a3550', '#3a3550', '#3a3550'], w = Math.min(17, 11 * Math.sqrt((LOOK[f.id] || [0, 0, 0, 1])[3]) + 4), h = 90 / w; return `<svg viewBox="0 0 52 30" aria-hidden="true"><path d="M${28 - w} 15l-9-8 3 8-3 8z" fill="${c[2]}"/><path d="M28 ${15 - h}l-7-4-3 6z" fill="${c[2]}"/><ellipse cx="28" cy="15" rx="${w}" ry="${h}" fill="${c[0]}"/><path d="M${28 - w} 15a${w} ${h} 0 0 0 ${2 * w} 0q-${w} ${h * 0.7}-${2 * w} 0z" fill="${c[1]}"/>${L[f.id] ? `<circle cx="${28 + w * 0.62}" cy="13" r="1.7" fill="#241f3d"/>` : ''}</svg>`; };
-  let html = `<button class="fj-x">Close · Esc</button><h2>Fish journal</h2><div class="fj-sub">${got} of ${FISH.length} caught. Stand at any water, face it and press F to cast. When a fish bites, press Space once.</div><div class="fj-all">`;
+  let html = `<button class="fj-x">Close · Esc</button><h2>Fish journal</h2><div class="fj-sub">${got} of ${FISH.length} caught. Choose a rod or a hoop net at freshwater shores. Lift the net when it tugs.</div><div class="fj-all">`;
   for (const f of [...FISH].sort((a, b) => !!L[b.id] - !!L[a.id])) {
     const e = L[f.id];
     html += e ? `<div class="fj">${pic(f)}<div><b>${f.name}</b><small>${e.n} caught · biggest ${e.best} cm</small><small>${f.note}</small></div></div>`
@@ -152,12 +153,46 @@ export function openBook(want = !bookOpen) {
 }
 
 // ---------------------------------------------------------------- the fishing itself
-function start() {
+function chooseMethod(){
+  const spot=castSpot();
+  if(!spot||S.on||document.querySelector('dialog.angler'))return false;
+  if(!FISH_BY_ID.fish_crayfish.water.includes(waterKind(spot.x,spot.z,spot.depth)))return start();
+  const panel=document.createElement('dialog');
+  panel.className='angler';panel.setAttribute('aria-label','Choose fishing gear');
+  panel.innerHTML='<h3>At the water’s edge</h3><button value="line">Fish with a rod</button><button value="trap">Crabbing · Set a hoop net</button><button value="cancel">Cancel</button>';
+  const previous=G.uiHold;G.uiHold=true;G.sys.input?.exitPointerLock?.();
+  document.body.append(panel);
+  panel.onclick=e=>{if(e.target.value)panel.close(e.target.value)};
+  panel.onkeydown=e=>e.stopPropagation();
+  panel.onclose=()=>{
+    panel.remove();G.uiHold=previous;
+    if(G.mode==='play'&&['line','trap'].includes(panel.returnValue))start(panel.returnValue==='trap');
+  };
+  panel.showModal();return true;
+}
+let net;
+function hoop(){
+  if(!net){
+    net=new THREE.Group();
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(.33,.018,6,28),new THREE.MeshBasicMaterial({color:0xf5be65}));
+    rim.rotation.x=Math.PI/2;net.add(rim);
+    const mesh=new THREE.Mesh(new THREE.CylinderGeometry(.32,.16,.26,18,3),new THREE.MeshBasicMaterial({wireframe:true,color:0x325461}));
+    mesh.position.y=-.13;net.add(mesh);scene.add(net);
+  }
+  net.visible=true;net.position.set(S.x,S.y+.05,S.z);
+}
+function start(trap=false) {
   const sp = castSpot(); if (!sp || S.on) return false;
-  if (G.sys.craft && !G.sys.craft.canFish()) return false;      // a rod is made, wears and breaks (src/craft/)
+  if (!trap && G.sys.craft && !G.sys.craft.canFish()) return false;      // a rod is made, wears and breaks (src/craft/)
   const P = G.player;
   S.on = true; S.phase = 'cast'; S.t = 0; S.x = sp.x; S.y = sp.y; S.z = sp.z; S.water = waterKind(sp.x, sp.z, sp.depth);
-  S.fish = null; S.atkWas = true;
+  S.fish = null; S.atkWas = true; S.trap=trap;
+  if(trap){
+    if(!FISH_BY_ID.fish_crayfish.water.includes(S.water)){S.on=false;return false;}
+    dropCatch(); S.phase='soak'; S.wait=2.5+Math.random()*2;
+    hoop();puff('splash',S.x,S.y,S.z);post.enabled=false;
+    hudShow('Hoop net set','Wait for a tug');return true;
+  }
   showGear(true); placeRod(); S.fromX = _tip.x; S.fromY = _tip.y; S.fromZ = _tip.z;
   bob.position.set(_tip.x, _tip.y, _tip.z);
   post.enabled = false;
@@ -166,6 +201,7 @@ function start() {
 }
 function stop(text) {
   if (!S.on) return;
+  if(net)net.visible=false;
   S.on = false; S.phase = ''; showGear(false); hudHide(); if (post) post.enabled = false;
   if (text) toast(text, 'fish');
 }
@@ -196,7 +232,8 @@ function caught() {
   sound('item', P.pos.x, P.pos.z, 0.6);
   stop(null); holdUp(f.id, S.size);
   toast(first ? `New fish: ${f.name}, ${S.size} cm. It is in your fish journal.` : best ? `${f.name}, ${S.size} cm. Your biggest yet.` : `${f.name}, ${S.size} cm.`, 'fish');
-  emit('fish:caught', { id: f.id, size: S.size, first });
+  if(f.id==='fish_crayfish')G.sys.wildlife?.journal.meet(f);
+  emit('fish:caught', { id: f.id, size: S.size, first, method:S.trap?'net':'rod' });
   emit('save:request', {});
 }
 
@@ -214,6 +251,19 @@ function step(dt) {
   it.skill = false; it.ult = false; it.dash = false; it.interact = false; it.confirm = false; it.jump = false;
   // with a line out, F is for the line and nothing else that happens to be near
   post.enabled = S.phase !== 'reel'; post.x = P.pos.x; post.y = P.pos.y; post.z = P.pos.z; post.label = ''; post.prompt = S.phase === 'bite' ? 'Reel in' : 'Pull in the line';
+  if(S.trap){
+    const tug=S.t>=S.wait;
+    post.prompt=tug?'Lift net':'Watching the net';
+    net.position.y=S.y+.035+(tug ? .046*Math.sin(S.t*16):0);
+    if(tug){
+      hudShow('A tug!',reelHint());
+      if(reel){
+        S.fish=FISH_BY_ID.fish_crayfish;
+        S.size=6+Math.floor(Math.random()*13);caught();
+      } else if(S.t>S.wait+4)stop('It slipped out of the net.');
+    }
+    return;
+  }
   if (elsewhere(S.hum)) { stop(S.phase === 'reel' ? 'You let it go.' : null); return; }         // a wave or a dance: the rod goes away
   grip(); placeRod();
   if (S.phase === 'cast') {
@@ -250,7 +300,7 @@ let checkT = 0;
 export function input(dt) {
   if (!playing || !post) return;
   friends.update(dt, scene, (x, y, z) => { puff('splash', x, y, z, 10, 0.8); sound('splash', x, z, 0.35); });
-  if (held) { const P = G.player, it = G.intent; held.t += dt; if (held.t > 3.2 || G.mode !== 'play' || P.hum !== held.h || elsewhere(held.h) || (held.t > 0.5 && (it.attack || it.jump || it.dash || it.skill || it.ult || Math.abs(it.moveX || 0) + Math.abs(it.moveZ || 0) > 0.5))) dropCatch(); else if (!held.real) set.catch(held.id, P.pos, P.yaw, held.t, held.cm, held.h); }
+  if (held) { const P = G.player, it = G.intent; held.t += dt; held.catchModel.children[0]?.userData.swim?.(held.t); if (held.t > 3.2 || G.mode !== 'play' || P.hum !== held.h || elsewhere(held.h) || (held.t > 0.5 && (it.attack || it.jump || it.dash || it.skill || it.ult || Math.abs(it.moveX || 0) + Math.abs(it.moveZ || 0) > 0.5))) dropCatch(); else if (!held.real) set.catch(held.id, P.pos, P.yaw, held.t, held.cm, held.h); }
   tell();
   if (S.on) { if (!bookOpen) step(dt); return; }
   checkT -= dt;
@@ -258,9 +308,9 @@ export function input(dt) {
   checkT = 0.2;
   if (!G.interactables.includes(post)) G.interactables.push(post);
   const full = G.sys.carry && G.sys.carry.state && G.sys.carry.state();
-  const guest = G.interactables.some((q) => q.id === 'wildlife' && q.enabled && q.prompt === 'Feed' && Math.hypot(q.x - G.player.pos.x, q.z - G.player.pos.z) < 2.6);   // a hungry animal at the water's edge comes first
+  const guest = G.interactables.some((q) => q.id === 'wildlife' && q.enabled && q.prompt === 'Befriend' && Math.hypot(q.x - G.player.pos.x, q.z - G.player.pos.z) < 2.6);   // a hungry animal at the water's edge comes first
   const sp = G.mode === 'play' && !full && !guest ? castSpot() : null;
-  post.enabled = !!sp; post.prompt = 'Cast a line';
+  post.enabled=!!sp; post.prompt=sp && FISH_BY_ID.fish_crayfish.water.includes(waterKind(sp.x,sp.z,sp.depth)) ? 'Fish or crab' : 'Cast a line';
   if (sp) { const P = G.player; post.x = P.pos.x + Math.sin(P.yaw) * 0.3; post.y = P.pos.y; post.z = P.pos.z + Math.cos(P.yaw) * 0.3; post.label = WATERS[waterKind(sp.x, sp.z, sp.depth)].name; }
 }
 
@@ -280,7 +330,7 @@ export function init(ctx) {
   scene = ctx.scene;
   for (const f of FISH) if (!ITEMS[f.id]) ITEMS[f.id] = fishItem(f);   // runtime items, like temples/ does
   makeGear(); makeHud();
-  post = { id: 'fishing', kind: 'fishing', x: 0, y: 0, z: 0, radius: 1.2, prompt: 'Cast a line', label: '', enabled: false, auto: false, obj: null, ref: null, use: () => start() };
+  post = { id: 'fishing', kind: 'fishing', x: 0, y: 0, z: 0, radius: 1.2, prompt: 'Cast a line', label: '', enabled: false, auto: false, obj: null, ref: null, use: chooseMethod };
   window.addEventListener('keydown', onKey, true); window.addEventListener('keyup', onKey);
   window.addEventListener('blur', () => { S.fHeld = false; });
   on('game:start', () => { playing = true; stop(null); });

@@ -44,13 +44,18 @@ function hear(m) { if (playing) turnOver(); if (playing && typeof m.a === 'strin
 
 // ---------------------------------------------------------------- stroking, feeding
 const food = (i) => FOODS[i].find((f) => ITEMS[f] && itemCount(f) > 0) || null;
-const post = { id: 'strays', kind: 'strays', x: 0, y: -999, z: 0, radius: 0.35, prompt: 'Stroke', label: '', enabled: false, auto: false, obj: null, ref: null, _m: null, use() {
-  const a = post.ref; if (!a) return false; if (a.offer > 0 && a.offer < 5.4) { const f = food(a.i); if (f && !asked) { asked = { i: a.i, f, at: performance.now() }; send('feed', { i: a.i, f }); return true; } } if (performance.now() - a.stroked < 900) return false; a.stroked = performance.now(); send('stroke', { i: a.i }); return true;
+const post = { id: 'strays', kind: 'strays', x: 0, y: -999, z: 0, radius: 0.35, prompt: 'Befriend', label: '', enabled: false, auto: false, obj: null, ref: null, _m: null, use() {
+  const a=post.ref;if(!a)return false;
+  const book=G.sys.wildlife?.journal;
+  if(!book)return false;
+  if(!book.meet({id:'stray_'+a.i,name:NAMES[a.i]}))book.toggle(true);
+  a.fig.happy(1.6);
+  return true;
 } };
 function aim() {
   if (!G.interactables.includes(post)) G.interactables.push(post); let best = null, bd = 2.7;
   if (G.mode === 'play' && !G.combat.inCombat && !G.uiHold) for (const a of pets) { if (!a.shown || a.P.v > 2.6 || a.P.act === 'air' || Math.abs(a.P.y - G.player.pos.y) > 1.7) continue; const d = far(a.P.x, a.P.z); if (d < bd) { bd = d; best = a; } }
-  post.ref = best; post.enabled = !!best; if (!best) return; post.x = best.P.x; post.z = best.P.z; post.y = G.player.pos.y; const f = best.offer > 0 && performance.now() - best.fedAt > 60000 ? food(best.i) : null; post.prompt = f ? 'Give ' + ITEMS[f].name + ' to' : 'Stroke'; post.label = NAMES[best.i]; if (!f && best.offer > 0) best.offer = 0;
+  post.ref = best; post.enabled = !!best; if (!best) return; post.x = best.P.x; post.z = best.P.z; post.y = G.player.pos.y; post.prompt='Befriend'; post.label=NAMES[best.i];
 }
 
 // ---------------------------------------------------------------- a blow goes their way: they are quicker

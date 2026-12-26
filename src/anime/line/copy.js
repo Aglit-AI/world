@@ -1,3 +1,4 @@
+import { cutHuman, expressions } from '../human.js';
 // =============================================================================
 // Aglit World - anime/line/copy.js
 // A second figure with a body that is already there: shares geometry, materials and textures, has its own bones, and is moved by the same
@@ -5,9 +6,9 @@
 // =============================================================================
 import * as THREE from 'three';
 import { updateSkin, gripFor } from '../vrmhero.js';
-import { springSettings } from '../look/fabric.js';
 
-const warned = {};
+
+
 const newPose = (p) => ({ ...p, q: p.q.map(() => new THREE.Quaternion()), wr: new THREE.Quaternion() });
 
 /** Copy a node tree. Returns [copy, Map original -> copy]. Leaves out lights and everything in `skip`. */
@@ -46,72 +47,24 @@ export function copySkin(src, h) {
   const [group, map, skeletons] = copyTree(src.group, skip), at = (o) => (o ? map.get(o) || null : null);
   const each = (o) => { const r = {}; for (const k in o) { const c = at(o[k]); if (c) r[k] = c; } return r; };
 
-  // the standard skeleton -> the body's own bones, as VRMHumanoid.update does it, worked out once
-  const hum = src.vrm.humanoid, rig = hum._normalizedHumanBones, links = [];
-  if (!rig || !rig._parentWorldRotations) throw new Error('this three-vrm keeps its bones elsewhere');
-  let hipsRaw = null, hipsRig = null;
-  for (const b in hum.humanBones) {
-    const raw = at(hum.getRawBoneNode(b)), norm = at(hum.getNormalizedBoneNode(b)), pw = rig._parentWorldRotations[b], br = rig._boneRotations[b];
-    if (!raw || !norm || !pw || !br) continue;
-    links.push({ raw, norm, pre: pw.clone().invert(), post: pw.clone().multiply(br) });
-    if (b === 'hips') { hipsRaw = raw; hipsRig = norm; }
-  }
-  const v = new THREE.Vector3(), m = new THREE.Matrix4();
-  // hair and cloth: start from the shape they have at rest
-  const springs = src.vrm.springBoneManager, joints = [];
-  if (springs) for (const j of springs.joints) { const b = at(j.bone); if (b && j._initialLocalRotation) b.quaternion.copy(j._initialLocalRotation); }
-  let cloth = null;
-  try {
-    const L = src.lib;
-    if (springs && L.VRMSpringBoneManager) {
-      cloth = new L.VRMSpringBoneManager();
-      const groups = new Map();
-      for (const j of springs.joints) {
-        const bone = at(j.bone), child = at(j.child);
-        if (!bone) continue;
-        const cg = (j.colliderGroups || []).map((g) => { if (!groups.has(g)) groups.set(g, { ...g, colliders: g.colliders.map(at).filter(Boolean) }); return groups.get(g); });
-        const settings = { ...springSettings(j) };
-        if (settings.gravityDir) settings.gravityDir = settings.gravityDir.clone();
-        const nj = new L.VRMSpringBoneJoint(bone, child, settings, cg);
-        cloth.addJoint(nj); joints.push(nj);
-      }
-    }
-  } catch (err) { cloth = null; if (!warned.cloth) { warned.cloth = true; console.warn('[net] friends wear still cloth:', err); } }
-
-  // the few expressions the animation code uses, on this copy's own faces
-  const faces = {}, xm = src.vrm.expressionManager;
-  if (xm) for (const e of xm.expressions || []) {
-    const list = [];
-    for (const b of e.binds || e._binds || []) if (b.primitives && b.index !== undefined) for (const p of b.primitives) { const c = at(p); if (c && c.morphTargetInfluences) { c.morphTargetInfluences.fill(0); list.push([c.morphTargetInfluences, b.index, b.weight]); } }
-    if (list.length) faces[e.expressionName] = { list, v: 0 };
-  }
-  const express = xm ? { setValue(k, val) { const f = faces[k]; if (!f || f.v === val) return; f.v = val; for (const [a, i, wt] of f.list) a[i] = val * wt; } } : null;
-
-  const body = {
-    near: true, first: true,
-    // The links below read normalized bones before writing to this copy's raw
-    // eyes. Use the same inputs as a full humanoid without retaining its map.
-    leftEye: at(hum.getNormalizedBoneNode('leftEye')),
-    rightEye: at(hum.getNormalizedBoneNode('rightEye')),
-    update(dt) {
-      for (let i = 0; i < links.length; i++) { const l = links[i]; l.raw.quaternion.copy(l.pre).multiply(l.norm.quaternion).multiply(l.post); }
-      if (hipsRaw) { hipsRig.getWorldPosition(v); hipsRaw.parent.updateWorldMatrix(true, false); hipsRaw.position.copy(v.applyMatrix4(m.copy(hipsRaw.parent.matrixWorld).invert())); }
-      if (!cloth) return;
-      if (body.first) { body.first = false; group.updateMatrixWorld(true); cloth.setInitState(); cloth.reset(); }
-      if (body.near) { try { cloth.update(dt); } catch (err) { cloth = null; if (!warned.cloth) { warned.cloth = true; console.warn('[net] friends wear still cloth:', err); } } }
-    },
-    expressionManager: express,
-    springBoneManager: { joints, reset() { if (cloth && !body.first && body.near) cloth.reset(); } },
-  };
+  // The animation joints are the actual skin joints on native humans.
+  const bones=each(src.bones), mesh=at(src.humanMesh);
+  const model={...src.model,...h.model};
+  mesh.geometry=cutHuman(model,{},!!src.set.small);
+  const body={leftEye:bones.leftEye,rightEye:bones.rightEye,
+    update(){},expressionManager:expressions(bones)};
   const sk = {
-    ...src, h, vrm: body, group, bones: each(src.bones), attach: each(src.attach), mounts: each(src.mounts), nodes: src.nodes.map(at),
+    ...src, h, vrm: body, group, bones, model, humanMesh:mesh,
+    materials:{'Aglit cloth':{mesh,mats:[mesh.material]}},
+    restChest:new THREE.Vector3(1,1,1),restNeck:new THREE.Vector3(1,1,1),
+    build:1,slouch:0,stature:1,headSize:1,chestSize:1,shoulderWidth:1, attach: each(src.attach), mounts: each(src.mounts), nodes: src.nodes.map(at),
     fingers: src.fingers.map((f) => ({ ...f, node: at(f.node) })), gripL: at(src.gripL), gripR: at(src.gripR), bodyMount: at(src.bodyMount),
     wq: src.wq.map(() => new THREE.Quaternion()), wp: src.wp.map(() => new THREE.Vector3()), from: newPose(src.from), target: newPose(src.target), out: newPose(src.out), ...(src.plain ? { plain: newPose(src.plain) } : {}), steps: null, turnS: null,
     face: { happy: 0, sad: 0, angry: 0, aa: 0, blink: 0 }, dirQ: new THREE.Quaternion(), lastPos: new THREE.Vector3(1e6, 0, 0), shown: false,
     seq: -1, anim: '', wasAtk: false, t: 0, bt: 1, bd: 0, flash: 0, flashOn: false, mtoon: [], light: null, string: null, arrow: null, old: null, _still: null,
     copy: true, pp: null,
     update(dt, move01) { updateSkin(sk, dt, move01); },
-    dispose() { for (const s of skeletons.values()) s.dispose(); },
+    dispose() { mesh.geometry.dispose(); for (const s of skeletons.values()) s.dispose(); },
   };
   delete sk.attach.lantern;
   if (sk.nodes.some((n) => !n)) throw new Error('a joint is missing');

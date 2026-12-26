@@ -44,7 +44,7 @@ async function photograph(sk) {
     for (const fn of listeners) fn(id);
   } finally { scene.remove(g); g.rotation.y = rot; if (par) par.add(g); g.updateMatrixWorld(true); rt.dispose(); sun.dispose(); }
 }
-registerCostume(photograph);
+registerCostume(photograph,true);
 
 /** The other party members' bodies load quietly once play has settled, one at a time: their pictures get taken and switching to them is instant. */
 let _next = 0;

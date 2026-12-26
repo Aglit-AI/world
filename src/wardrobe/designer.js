@@ -1,7 +1,7 @@
 // The title edits a local preview. Opening a journey commits its final look.
 import { PALETTE } from '../creator/objects.js';
-import { SKIN, FACES, SHAPES, SETS, cleanLook, features } from './look.js';
-import { tryOn } from './state.js';
+import { BEARDS, DETAILS, FRINGES, EXTRAS, SKIN, FACES, SHAPES, SETS, cleanLook, features, lookKey } from './look.js';
+import { humanDetail, setHumanDetail } from '../anime/human.js';
 
 const pick = values => values[Math.floor(Math.random() * values.length)];
 const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -9,39 +9,200 @@ const hair = ['ink','walnut','oak','maroon','sand','cream','lilac','blush','slat
 const irises = ['walnut','amber','pine','teal','blue','indigo','violet','slate','rose'];
 const fabric = ['ink','indigo','teal','pine','maroon','clay','rose','lilac','cream'];
 const trim = ['night','walnut','gold','sand','butter','cream','ice','mint','rose'];
-function randomLook() {
-  const outfit = pick(SETS.slice(0, 5))[1];
-  return { ...outfit, hair: pick(hair), cut: pick(Object.keys(SHAPES.cut)), eyes: pick(irises),
-    skin: pick(Object.keys(SKIN)), jaw: pick(Object.keys(FACES)), build: 88 + Math.floor(Math.random()*25), chest: 92 + Math.floor(Math.random()*17), stature: 92 + Math.floor(Math.random()*17) };
+const bases={male:['sorrel','tock'],female:['niv','maren']};
+// Each starting point pairs a silhouette with a haircut and a small
+// palette of hair/eye combinations. The editor still exposes every combination.
+const styles = [
+  ['Glade Club','female',15,'twins','wisps','soft','peach','maroon:walnut oak:amber ink:teal'],
+  ['Sather Hall','female',16,'long','curtain','heart','honey','ink:amber walnut:pine maroon:teal'],
+  ['Rose Bowl','female',7,'lob','side','oval','chestnut','walnut:amber ink:walnut oak:pine'],
+  ['Strawberry Creek','female',2,'bob','wisps','round','pearl','oak:pine walnut:blue blush:rose'],
+  ['Golden Hour','female',15,'braid','side','diamond','espresso','ink:amber maroon:walnut sand:teal'],
+  ['Night Class','male',3,'sweep','side','oval','honey','ink:teal walnut:amber slate:blue'],
+  ['Varsity','male',0,'curls','curl','angular','umber','ink:walnut walnut:amber oak:pine'],
+  ['Cedar Walk','male',1,'knot','side','soft','peach','walnut:pine ink:amber oak:walnut'],
+  ['Harbor','male',6,'sweep','wisps','square','amber','oak:walnut walnut:blue ink:teal'],
+  ['Pines','male',5,'bob','curtain','oval','chestnut','ink:amber walnut:pine oak:walnut'],
+];
+function styleLook(style, vary=false) {
+  const [, , set, cut, fringe, jaw, skin, pairs] = style;
+  const palette=pairs.split(' ');
+  const [hair,eyes]=(vary?pick(palette):palette[0]).split(':');
+  const look={...SETS[set][1],frame:style[1],cut,fringe,jaw,skin,hair,eyes,build:style[1]==='male'?94:92};
+  if(style[1]==='male'){
+    Object.assign(look,{shoulders:101,stature:103,lower:'tapered'});
+    if(set===3)Object.assign(look,{coat:'blazer',trim:'sand',accent:'cream',face:'',collar:'',boot:'laced'});
+    if(set===1)Object.assign(look,{coat:'field',accent:'cream',trim:'gold',boot:'laced'});
+    if(set===6)Object.assign(look,{coat:'blazer',accent:'ice',trim:'cream',boot:'laced'});
+    if(set===5)Object.assign(look,{hat:'',accent:'cream'});
+  }else if(set===2)Object.assign(look,{boot:'tall',legwear:'socks',hat:'ribbon',bits:'maroon'});
+  if(!vary)return look;
+  const offset=radius=>Math.round((Math.random()+Math.random()-1)*radius);
+  if(Math.random()<.65)look.skin=pick(Object.keys(SKIN));
+  if(Math.random()<.18)look.detail=pick(['freckles','beauty']);
+  look.build+=offset(6);
+  look.stature=(look.stature||100)+offset(6);
+  look.chest=100+offset(4);
+  look.cheeks=100+offset(5);
+  look.eyeSize=101+offset(3);
+  look.eyeSpace=100+offset(3);
+  look.eyeTilt=100+offset(4);
+  look.hairLength=100+offset(10);
+  look.volume=100+offset(3);
+  return look;
+}
+function randomLook(gender,previous,unrestricted) {
+  const pool=styles.filter(s=>gender==='any'||s[1]===gender);
+  const different=pool.filter(s=>s[3]!==previous?.cut);
+  const style=pick(different.length?different:pool);
+  const look=styleLook(style,true);
+  // Occasionally mix coordinated hair and clothes across styles.
+  if(Math.random()<.15) {
+    const other=pick((unrestricted?styles:pool).filter(s=>s[3]!==style[3]));
+    if(other && !look.hat && !other[3].includes('twins')){look.cut=other[3];look.fringe=other[4];}
+  }
+  return look;
 }
 
-export function designer(parent) {
+export const gladeClub=()=>({...styleLook(styles[0]),gender:'any'});
+export function designer(parent, changeBase, tryOn, mirror=false) {
+  let gender='any', inspect=false, pending=0;
+  function frame(){
+    return look?.frame||(look?.gender!=='any'&&look?.gender)||(bases.female.includes(hero)?'female':'male');
+  }
+  function chooseBase(shuffle,target=gender) {
+    const ids=bases[target] || [...bases.male,...bases.female];
+    if(!shuffle && ids.includes(hero))return;
+    const next=pick(shuffle?ids.filter(id=>id!==hero):ids);
+    if(next!==hero && changeBase(next)){
+      tryOn(hero,null);
+      hero=next;
+    }
+  }
   let hero, look, tab = '', dirty = false, turn = 0;
   const root = document.createElement('div');
   root.className = 'make-look';
-  root.innerHTML = '<div class="look-nav"><button data-tab="Face">Face</button><button data-tab="Body">Body</button><button data-tab="Hair">Hair</button><button data-tab="Clothes">Clothes</button><button class="roll-look" title="Randomize everything"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-4m4-5c1-2 2-3 4-3h3m-3-3 3 3-3 3"/></svg>Randomize</button></div><div class="look-fields" hidden></div>';
+  const title=parent.closest('.L-title');
+  title.append(root);
+  root.hidden=true;
   const icons = {
-    Body:'M9 3a3 3 0 1 0 6 0M9 8l-5 2v6l3-2 1 7h8l1-7 3 2v-6l-5-2q-3 3-6 0Z',
     Face:'M12 3C6 3 4 7 5 13s5 8 7 8 6-2 7-8S18 3 12 3ZM9 11v1m6-1v1m-5 4q2 1 4 0',
+    Body:'M9 4a3 3 0 1 0 6 0 3 3 0 1 0-6 0M9 9l-5 2v5l3-2 1 7h8l1-7 3 2v-5l-5-2q-3 3-6 0Z',
     Hair:'M4 19V10a8 8 0 0 1 16 0v9M4 12c4 0 8-3 9-7 1 4 3 6 7 7M7 15v5m10-5v5',
-    Clothes:'M8 4 2 7l2 5 3-1v9h10v-9l3 1 2-5-6-3a4 4 0 0 1-8 0Z',
+    Outfit:'M8 4 2 7l2 5 3-1v9h10v-9l3 1 2-5-6-3a4 4 0 0 1-8 0Z',
+    Accessories:'M7 4h10l5 6-10 11L2 10zM2 10h20M7 4l5 17 5-17',
+    Edit:'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4M13 20h8',
+    Randomize:'M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 5-4m4-5c1-2 2-3 4-3h3m-3-3 3 3-3 3',
+    Undo:'M8 4 3 9l5 5M3 9h12a5.5 5.5 0 0 1 0 11h-4',
+    Redo:'M16 4l5 5-5 5M21 9H9a5.5 5.5 0 0 0 0 11h4',
+    Back:'M20 12H4m7-7-7 7 7 7',
   };
-  for (const b of root.querySelectorAll('[data-tab]')) {
-    b.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[b.dataset.tab]+'"/></svg>');
+  function element(parent,tag,cls){
+    const el=document.createElement(tag);el.className=cls;parent.append(el);return el;
   }
-  for (const b of root.querySelectorAll('button')) {
-    b.setAttribute('aria-label',b.dataset.tab || 'Randomize');
-    b.title = b.dataset.tab || 'Randomize';
-    b.replaceChildren(b.querySelector('svg'));
+  function button(parent,icon,label=icon){
+    const b=element(parent,'button','');
+    b.type='button';b.title=label;b.setAttribute('aria-label',label);
+    b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[icon]+'"/></svg>';
+    return b;
   }
-  parent.after(root);
-  const fields = root.lastChild;
-  const tabs = root.querySelectorAll('[data-tab]');
-  function update(change, replace = false) {
+  const launch=element(root,'div','look-launch');
+  const roll=button(launch,'Randomize'),edit=button(launch,'Edit');
+  const back=button(root,'Back','Back to login');
+  const backLabel=mirror?'Full view':'Back to login';
+  back.title=backLabel;back.setAttribute('aria-label',backLabel);
+  back.append(backLabel);back.className='look-back';
+  const deck=element(root,'section','look-studio');
+  deck.setAttribute('aria-label','Character editor');
+  const header=element(deck,'header','studio-head');
+  const heading=element(header,'strong','');
+  const undo=button(header,'Undo'),redo=button(header,'Redo'),shuffle=button(header,'Randomize','Randomize appearance');
+  const nav=element(deck,'nav','studio-tabs');
+  nav.setAttribute('aria-label','Character features');
+  const tabs=['Face','Body','Hair','Outfit','Accessories'].map(name=>{
+    const b=button(nav,name);b.dataset.tab=name;return b;
+  });
+  const fields=element(deck,'div','look-fields');
+  const controls=element(deck,'div','studio-rotation');
+  const previous=[], future=[];
+  let current, scrub;
+  const snapshot=()=>({hero,look,gender,dirty});
+  function status(){
+    undo.disabled=!previous.length;redo.disabled=!future.length;
+  }
+  function clearHistory(){
+    previous.length=future.length=0;scrub=null;current=snapshot();status();
+  }
+  function restore(from,to){
+    const next=from.at(-1);
+    if(!next)return;
+    if(hero!==next.hero){
+      if(!changeBase(next.hero))return;
+      tryOn(hero,null);
+    }
+    cancelAnimationFrame(pending);pending=0;scrub=null;
+    to.push(current);current=from.pop();
+    ({hero,look,gender,dirty}=current);
+    tryOn(hero,look);render();status();
+  }
+  undo.onclick=()=>restore(previous,future);
+  redo.onclick=()=>restore(future,previous);
+  const reduce=matchMedia('(prefers-reduced-motion:reduce)');
+  const card=title.querySelector('.title-card');
+  let closing=null;
+  function dismiss(focus=false){
+    if(!tab)return;
+    tab='';turn=0;inspect=false;
+    if(reduce.matches||root.hidden){render();}
+    else{
+      // Keep the current controls painted for the exit. Release input and
+      // reverse the preview camera at once, including from a close-up.
+      const portrait=deck.offsetWidth>innerWidth*.86;
+      const ease='cubic-bezier(.22,.74,.2,1)';
+      root.classList.remove('editing');
+      deck.inert=true;card.inert=false;launch.hidden=false;back.hidden=true;
+      closing=deck.animate([{opacity:1,transform:'none'},
+        {opacity:0,transform:portrait?'translateY(100%)':'translateX(100%)'}],
+        {duration:340,easing:ease,fill:'forwards'});
+      const end=closing;
+      closing.onfinish=()=>{
+        if(closing!==end)return;
+        closing=null;deck.hidden=true;deck.inert=false;end.cancel();render();
+      };
+      card.animate([{opacity:0,transform:portrait?'translateY(30px)':'translateX(-32px)'},
+        {opacity:1,transform:'none'}],{duration:370,delay:120,easing:ease,fill:'backwards'});
+      launch.animate([{opacity:0,scale:'.8'},{opacity:1,scale:'1'}],
+        {duration:280,delay:180,easing:ease,fill:'backwards'});
+    }
+    if(focus)edit.focus({preventScroll:true});
+  }
+  edit.onclick=()=>{
+    if(closing){closing.cancel();closing=null;deck.hidden=true;deck.inert=false;}
+    tab='Face';render();back.focus({preventScroll:true});
+  };
+  back.onclick=()=>dismiss(true);
+  window.addEventListener('keydown',e=>{
+    if(!tab||root.hidden)return;
+    if(e.key==='Escape')dismiss(true);
+    else if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z') {
+      if(e.shiftKey)redo.click();else undo.click();
+    }else return;
+    e.preventDefault();e.stopPropagation();
+  },true);
+  function update(change, replace = false, source = null) {
     const base = replace ? {} : look.design ? features(look) : look;
-    look = cleanLook(hero, { ...base, ...change });
-    dirty = true;
-    tryOn(hero, look);
+    look = cleanLook(hero, { ...base, ...change, gender });
+    if(current && hero===current.hero && current.gender===gender && lookKey(current.look)===lookKey(look))return;
+    if(current && (!source||scrub!==source)){
+      previous.push(current);
+      if(previous.length>60)previous.shift();
+    }
+    future.length=0;scrub=source;dirty=true;current=snapshot();status();
+    // Limit mesh construction to one per frame while scrubbing a slider.
+    if(!pending)pending=requestAnimationFrame(()=>{
+      pending=0;
+      if(hero&&look)tryOn(hero,look);
+    });
     sync();
   }
   function row(title) {
@@ -82,15 +243,18 @@ export function designer(parent) {
     input.type = 'range'; input.min = min; input.max = max;
     input.setAttribute('aria-label', title);
     input.value = key === 'turn' ? turn : look[key] || 100;
-    const show = () => { value.textContent = input.value + suffix; };
+    const show = () => { value.textContent = key==='posture' ? (+input.value-100)+'°' : input.value + suffix; };
     input.oninput = () => {
       if (key === 'turn') turn = +input.value;
-      else update({ [key]: +input.value });
+      else update({ [key]: +input.value },false,input);
       show();
     };
+    input.onchange=()=>{scrub=null;};
     row(title).append(input,value); show();
   }
   function sync() {
+    const hem=fields.querySelector('[aria-label="Skirt width"]');
+    if(hem)hem.closest('label').hidden=!(['pleats','tiers'].includes(look.lower)||look.coat==='robe'||(look.coat==='long'&&look.lower!=='wide'));
     for (const el of fields.querySelectorAll('[data-key]')) {
       const value = look[el.dataset.key] || '';
       if (el.tagName === 'SELECT') el.value = value;
@@ -98,60 +262,165 @@ export function designer(parent) {
     }
   }
   function render() {
-    fields.replaceChildren(); fields.hidden = !tab;
-    for (const b of tabs) b.setAttribute('aria-expanded', String(b.dataset.tab === tab));
+    fields.replaceChildren();controls.replaceChildren();
+    launch.hidden=!!tab;back.hidden=deck.hidden=!tab;
+    title.querySelector('.title-card').inert=!!tab;
+    root.classList.toggle('editing',!!tab);
+    heading.textContent=tab;
+    for(const b of tabs)b.setAttribute('aria-pressed',String(b.dataset.tab===tab));
     if (!tab) return;
     if (tab === 'Face') {
       select('Face shape', 'jaw', Object.fromEntries(Object.keys(FACES).map(k => [k,cap(k)])));
       colors('Skin', 'skin', Object.keys(SKIN), SKIN);
       colors('Eyes', 'eyes', irises);
+      select('Complexion','detail',DETAILS);
+      range('Jaw width','jawWidth',80,120,'%');
+      range('Cheekbones','cheeks',80,120,'%');
+      range('Chin length','chin',80,120,'%');
+      for(const [name,key] of [['Eye size','eyeSize'],['Eye spacing','eyeSpace'],['Eye tilt','eyeTilt'],['Lid height','eyeOpen'],['Brow height','brow'],['Nose','nose'],['Mouth','mouth'],['Smile','smile']])range(name,key,80,120,'%');
+      select('Facial hair','beard',BEARDS);
     } else if (tab === 'Body') {
+      const group=document.createElement('div');
+      group.className='gender-pick';group.setAttribute('role','group');group.setAttribute('aria-label','Gender');
+      for(const id of ['male','female','any']){
+        const b=document.createElement('button');b.type='button';b.textContent=cap(id);
+        b.setAttribute('aria-pressed',String(gender===id));
+        b.onclick=()=>{
+          const target=id==='any'?frame():id;
+          gender=id;chooseBase(false,target);
+          update({frame:target});render();
+        };
+        group.append(b);
+      }
+      fields.append(group);
+      const preset=document.createElement('select');
+      preset.setAttribute('aria-label','Starting look');
+      preset.add(new Option('Choose a look…',''));
+      styles.forEach(([name],i)=>preset.add(new Option(name,i)));
+      preset.onchange=()=>{
+        if(!preset.value)return;
+        const style=styles[+preset.value];chooseBase(false,style[1]);
+        update(styleLook(style),true);render();
+      };
+      row('Starting look').append(preset);
+      const quality=document.createElement('select');
+      quality.setAttribute('aria-label','3D detail');
+      for(const [label,value] of [['Automatic','auto'],['High','high'],['Mobile','mobile']])quality.add(new Option(label,value));
+      quality.value=humanDetail();
+      quality.onchange=()=>{setHumanDetail(quality.value);tryOn(hero,look);};
+      row('3D detail').append(quality);
+      const pose=document.createElement('select');
+      pose.setAttribute('aria-label','Preview pose');
+      pose.add(new Option('Relaxed','idle'));pose.add(new Option('T-pose','t'));pose.add(new Option('Portrait','head'));pose.add(new Option('Hand detail','hand'));
+      pose.value=inspect||'idle';
+      pose.onchange=()=>{inspect=pose.value==='idle'?false:pose.value;};
+      row('Preview pose').append(pose);
       range('Height','stature',90,110,'%');
       range('Build','build',80,125,'%');
+      range('Waist','waist',80,120,'%');
+      range('Hips','hips',80,120,'%');
       range('Chest','chest',85,120,'%');
+      range('Shoulders','shoulders',80,120,'%');
+      range('Head size','headSize',90,110,'%');
+      range('Posture','posture',95,120,'%');
     } else if (tab === 'Hair') {
-      select('Hairstyle','cut',SHAPES.cut);
+      const styles=document.createElement('div');
+      styles.className='cut-grid';
+      for(const [id,name] of Object.entries({'':'Original',...SHAPES.cut})) {
+        const b=document.createElement('button');
+        b.type='button'; b.dataset.key='cut'; b.dataset.value=id; b.textContent=name;
+        b.onclick=()=>{update({cut:id,hat:''}); if(!turn){turnControl.value=42;turnControl.oninput()}};
+        styles.append(b);
+      }
+      fields.append(styles);
+      range('Length','hairLength',80,120,'%');
+      range('Volume','volume',80,120,'%');
+      select('Fringe','fringe',FRINGES);
       colors('Hair color','hair',hair);
-    } else {
+    } else if(tab==='Outfit') {
       const outfits = document.createElement('select');
       outfits.setAttribute('aria-label','Outfit');
       outfits.add(new Option('Choose a set…',''));
       SETS.forEach(([name],i) => outfits.add(new Option(name,i)));
       outfits.onchange = () => {
         if (!outfits.value) return;
-        const {hair,cut,eyes} = look;
-        update({ ...SETS[+outfits.value][1], ...features(look), hair,cut,eyes },true);
+        const {hair,cut,eyes,fringe} = look;
+        update({ ...SETS[+outfits.value][1], ...features(look), hair,cut,eyes,fringe },true);
         outfits.value = '';
       };
       row('Outfit').append(outfits);
-      select('Outerwear','coat',SHAPES.coat);
+      const jackets=document.createElement('div');
+      jackets.className='cut-grid';
+      for (const [value,name] of Object.entries(SHAPES.coat)) {
+        const button=document.createElement('button');
+        button.textContent=name;
+        button.dataset.key='coat'; button.dataset.value=value;
+        button.onclick=()=>{
+          const coat=look.coat===value?'':value;
+          const change={coat,sleeve:'',cape:'',collar:''};
+          if (['long','robe'].includes(coat) && look.lower!=='wide') change.lower='';
+          update(change);
+        };
+        jackets.append(button);
+      }
+      fields.append(jackets);
       select('Sleeves','sleeve',SHAPES.sleeve);
       select('Collar','collar',SHAPES.collar);
       select('Cape','cape',SHAPES.cape);
       select('Bottoms','lower',SHAPES.lower);
+      range('Skirt width','flare',80,120,'%');
+      select('Legwear','legwear',SHAPES.legwear);
       select('Boots','boot',SHAPES.boot);
       colors('Fabric','main',fabric); colors('Trim','trim',trim); colors('Bottoms','legs',fabric);
+      colors('Lining','accent',trim); colors('Footwear','shoes',hair);
+      colors('Cape','scarf',fabric);
+    } else {
+      select('Headwear','hat',EXTRAS.hat);
+      select('Face accessory','face',EXTRAS.face);
+      select('Back','back',EXTRAS.back);
+      select('Belt','hip',EXTRAS.hip);
+      colors('Color','bits',trim);
     }
+    const views=document.createElement('div');
+    views.className='view-angles';
+    for (const [label,angle] of [['Front',0],['Side',90],['Back',180]]) {
+      const btn=document.createElement('button');btn.type='button';btn.textContent=label;
+      btn.onclick=()=>{turn=angle;turnControl.value=angle;turnControl.oninput()};
+      views.append(btn);
+    }
+    controls.append(views);
     range('Rotate','turn',-180,180,'°');
-    const done = document.createElement('button'); done.textContent = 'Done'; done.className = 'look-done';
-    done.onclick = () => { const old = tab; tab = ''; turn = 0; render(); [...tabs].find(b=>b.dataset.tab === old)?.focus(); };
-    fields.append(done); sync();
+    const turnControl=fields.lastChild.querySelector('input');
+    controls.append(fields.lastChild);
+    sync();fields.scrollTop=0;
   }
-  for (const b of tabs) b.onclick = () => {
-    tab = tab === b.dataset.tab ? '' : b.dataset.tab; turn = 0; render();
+  for(const b of tabs)b.onclick=()=>{
+    if(tab===b.dataset.tab)return;
+    tab=b.dataset.tab;turn=0;inspect=false;render();
   };
-  root.querySelector('.roll-look').onclick = () => { update(randomLook(), true); render(); };
+  roll.onclick=shuffle.onclick=()=>{
+    const any=gender==='any',target=any?(frame()==='male'?'female':'male'):gender;
+    chooseBase(true,target);update(randomLook(target,look,any),true);render();
+  };
   return {
+    open(){edit.click();},
     start(id, saved) {
       if (hero === id && look) { tryOn(id,look); return; }
+      gender=saved?.frame && saved?.gender || 'any';
       hero = id; dirty = false; tab = ''; turn = 0;
-      look = cleanLook(id, saved || randomLook());
+      const starters=bases.female.includes(id)?styles.slice(0,3):styles.slice(5,8);
+      look = cleanLook(id, saved && Object.keys(saved).length ? saved : styleLook(pick(starters)));
+      clearHistory();
       tryOn(id,look); render();
     },
-    reset() { hero = null; look = null; },
+    setVisible(show) {if(root.hidden===!show)return;root.hidden=!show;if(!show)dismiss();},
+    reset() { cancelAnimationFrame(pending);pending=0;dismiss();inspect=false;hero = null; look = null;clearHistory(); },
     get look() { return look; },
+    flush() { if(pending){cancelAnimationFrame(pending); pending=0; if(hero&&look)tryOn(hero,look);} },
     get dirty() { return dirty; },
     get angle() { return turn * Math.PI / 180; },
+    get inspection(){return tab==='Body'&&inspect;},
+    get editing(){return !!tab;},
     get closeUp() { return tab === 'Face' || tab === 'Hair'; },
   };
 }

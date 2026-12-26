@@ -621,7 +621,7 @@ function updateNpcs(dt) {
     }else {npc.poseTime=0;npc.poseDue=undefined;}
     try {
       // Keep animating the fall even after the player's recoil separates them.
-      if(campus && (npc===bumped||d2<2) && bumps?.animate(npc,h,dt))continue;
+      if(campus && (npc===bumped||d2<36) && bumps?.animate(npc,h,dt))continue;
       if (routine && !npc.down) routine.animate(h, poseDt); else if (typeof h.update === 'function') h.update(dt, 0); } catch (err) { logErr('humanoid.update', err); }
   }
 }

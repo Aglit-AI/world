@@ -164,10 +164,21 @@ export function poseBumpedStudent(n,h,pose,facing,dt){
   const turn=T.MathUtils.smoothstep(t,0,.22)*(1-T.MathUtils.smoothstep(t,.6,.94));
   const delta=facing-n.yaw;
   const yaw=n.yaw+turn*Math.atan2(Math.sin(delta),Math.cos(delta));
-  const slide=.36*T.MathUtils.smoothstep(t,0,.34)*(1-T.MathUtils.smoothstep(t,.56,.94));
+  // Brief recoil, a low landing on one hip, then lean forward to stand.
+  const ease=T.MathUtils.smoothstep;
+  const down=ease(t,.045,.34)*(1-ease(t,.52,.87));
+  const brace=ease(t,.48,.73)*(1-ease(t,.73,.94));
+  const slide=.43*ease(t,0,.36)*(1-ease(t,.58,.94));
+  const hop=Math.sin(Math.PI*Math.min(1,t/.34));
+  const settle=Math.sin(Math.PI*ease(t,.34,.51));
   const root=h.root;
-  root.position.set(n.x-slide*Math.sin(facing),n.y+pose.lift,n.z-slide*Math.cos(facing));
-  root.rotation.set(pose.pitch,yaw,-pose.roll,'YXZ');
-  if(t>=.6 && h.anim==='hit')h.setAnim('idle');
+  root.position.set(n.x-slide*Math.sin(facing),n.y+.16*hop+.1*down+.05*settle,n.z-slide*Math.cos(facing));
+  root.rotation.set(-1.38*down+.35*brace,yaw,pose.side*(.18*down+.12*hop),'YXZ');
+  if(t>=.52 && h.anim==='hit')h.setAnim('idle');
+  if(t>=.53 && !pose.apologized) {
+    pose.apologized=true;
+    n.bark={text:pose.pet?'Whoa! Sorry, little buddy!':'Oops, sorry! Are you okay?',t:2.6};
+    n._barkCd=5;
+  }
   h.update(dt,0);
 }

@@ -258,7 +258,10 @@ function respawn() {
 // -----------------------------------------------------------------------------
 // 5. FRAME LOOP (order fixed by CONTRACT §8)
 // -----------------------------------------------------------------------------
-const draw = (dt) => stage.render(dt);
+const draw = dt => {
+  if (G.mode==='title' && G.sys.titlepick?.fittingView(renderer)) return;
+  stage.render(dt, null, G.mode==='title' ? G.sys.titlepick?.portraitGroup?.() : null);
+};
 /** The tending view of the homestead. True when it placed the camera this frame. */
 function homeCamera(dt) { let ok = false; guard('home camera', (d) => { ok = G.sys.home.camera(d); }, dt); return ok; }
 
@@ -308,12 +311,11 @@ function frame(rawDt) {
   const stopped = exploring || T.frozenUntil > T.now;
   if (!stopped && (G.mode === 'play' || live)) guard('enemies', enemies.update, live ? dt : sdt);
   if (!stopped && (G.mode === 'play' || live)) guard('veyrhowl', veyrhowl.update, live ? dt : sdt);
-  if (G.mode === 'play' || G.mode === 'dialogue') guard('slimes', slimes.update, dt);
+  if (slimes.all().length && (G.mode === 'play' || G.mode === 'dialogue')) guard('slimes', slimes.update, dt);
   guard('pet', pet.update, dt);
   guard('mount', mount.update, dt);
   if (G.sys.wildlife) guard('wildlife', G.sys.wildlife.update, dt);
   if (G.sys.village) guard('village', G.sys.village.update, dt);
-  if (G.sys.kevins) guard('kevins', G.sys.kevins.update, dt);   // kevins/: the slime factory (KEVINS.md)
   if (G.sys.strays) guard('strays', G.sys.strays.update, dt);   // strays/: Kaya and Toro (STRAYS.md)
   if (G.sys.carry) guard('carry', G.sys.carry.update, dt);
   if (G.sys.potions) guard('potions', G.sys.potions.update, dt);
@@ -376,6 +378,10 @@ let lastT = 0, drivenT = -1e9;     // drivenT: when a test last stepped the game
 function frameLimit(t) {
   const cap = G.settings.fps === 'max' ? 1000 : Number(G.settings.fps) || 60;
   if (t - drivenT < 120000 && !document.hasFocus()) return 2;          // a test tab in the background: it draws its own frames
+  // Visible background windows still receive animation frames on macOS.
+  // Preserve the network simulation cadence when sharing a room.
+  if (!document.hasFocus() && !G.sys.net?.live && !document.pointerLockElement)
+    return Math.min(cap, G.mode === 'title' ? 3 : 8);
   return G.sys.quality ? G.sys.quality.frames(cap, t) : cap;            // fewer in menus, on the title and behind another window (src/quality/)
 }
 let nextFrame = 0, lastLimit = 0;
@@ -543,9 +549,9 @@ async function boot(hot) {
   await progress('Getting everyone ready…', 0.78);
   guard('enemies init', enemies.init, ctx);
   guard('veyrhowl init', veyrhowl.init, ctx);
-  guard('slimes init', slimes.init, ctx);
   guard('quests init', quests.init, ctx);
   guard('audio init', audio.init, ctx);
+  guard('slimes init', slimes.init, ctx);
   guard('pet init', pet.init, ctx);
   guard('mount init', mount.init, ctx);
   guard('gear init', gear.init, ctx);
@@ -638,7 +644,6 @@ async function boot(hot) {
   import('./wood/index.js').then((m) => { m.init(ctx); G.sys.wood = m; }).catch((err) => console.warn('[main] trees cannot be felled', err));   // WOOD.md
   import('./village/index.js').then((m) => { m.init(ctx); G.sys.village = m; }).catch((err) => console.warn('[main] villages are not available', err));
   import('./wildlife/index.js').then((m) => { m.init(ctx); G.sys.wildlife = m; }).catch((err) => console.warn('[main] wild animals are not available', err));
-  import('./kevins/index.js').then((m) => { m.init(ctx); G.sys.kevins = m; }).catch((err) => console.warn('[main] the slime factory is not available', err));   // KEVINS.md
   import('./strays/index.js').then((m) => { m.init(ctx); G.sys.strays = m; }).catch((err) => console.warn('[main] Kaya and Toro are not available', err));   // src/strays/STRAYS.md
   import('./trapping/index.js').then((m) => { m.init(ctx); G.sys.trapping = m; }).catch((err) => console.warn('[main] traps are not available', err));   // TRAPPING.md
   import('./potions/index.js').then((m) => { m.init(ctx); G.sys.potions = m; }).catch((err) => console.warn('[main] potions are not available', err));   // POTIONS.md

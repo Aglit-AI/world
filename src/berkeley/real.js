@@ -467,6 +467,8 @@ async function build(coordinates){
         frame.center(...coords,6000,6000); reset();
       }
       const [x,z] = coords ? frame.position(...coords) : [gladeStart.x,gladeStart.z];
+      this.glade = frame.home && Math.hypot(x-gladeStart.x,z-gladeStart.z)<3;
+      this.towerYaw = Math.atan2(-x,-z) + Math.PI;
       this.x = origin.x + x - .42;
       this.z = origin.z + z - .2;
       this.yaw = (Number.isFinite(saved?.yaw) ? saved.yaw : gladeStart.yaw) + Math.PI;

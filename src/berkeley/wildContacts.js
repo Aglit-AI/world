@@ -1,14 +1,8 @@
 import * as T from 'three';
-import {G,C,emit,itemCount,removeItem} from '../core.js';
-import {ITEMS} from '../data.js';
+import {G,C,emit} from '../core.js';
+
 import {nativeSpecies} from './wildlifeModels.js';
 
-const treats={
-  bird:['meadow_wheat','pine_nut','sunberry','dandelion','hush_bun'],
-  squirrel:['pine_nut','sunberry','dandelion','hush_bun'],
-  rabbit:['dandelion','wild_daisy','sunberry','hush_bun'],
-  butterfly:['wild_daisy','dandelion','hush_bun']
-};
 const toast=(text,kind='info')=>emit('toast',{text,kind});
 const canFeed=()=>G.player.state==='ground'&&!G.player.deck&&!G.player.seat;
 const inReach=(a,p)=>Math.abs(p.y-a.y)<1.65&&(p.x-a.x)**2+(p.z-a.z)**2<=(C.INTERACT_RANGE+.5)**2;
@@ -113,28 +107,22 @@ export function realWildlife(root,origin){
     if(!nearest)return clear();
     const a=chosen=nearest;
     post.x=a.x;post.y=a.y;post.z=a.z;post.enabled=true;
-    post.prompt=a.trapped?'Tame':'Feed';
-    const food=!a.trapped&&treats[a.k.def.kind].find(itemCount);
-    post.label=a.k.name+(a.trapped?'':' · '+(food?ITEMS[food].name:'Needs food'));
-    a.food=food;
+    post.prompt='Befriend';
+    post.label=a.k.name;
   }
   function use(){
     const a=chosen,pets=G.sys.wildlife?.pets;
     if(!a||a.held||!pets||G.mode!=='play'||G.uiHold||!canFeed()||!inReach(a,G.player.pos))return false;
-    if(pets.full()){toast('Your collection is full. Release a pet first.','warn');return true}
-    if(!a.trapped&&(!a.food||!itemCount(a.food))){
-      toast('Offer a dandelion or Hush Bun, or set a '+(a.airborne?'Springnet':'trap')+' from Inventory.');
+    const first=G.sys.wildlife.journal.meet(a.k);
+    if(pets.list().some(p=>p.k===a.k.id)||pets.full()){
+      if(!first)toast(a.k.name+' is in your animal journal.');
       return true;
     }
-    if(pets.add(a.k.id,false)<0)return false;
+    if(pets.add(a.k.id,false)<0)return true;
     a.held=true;a.until=G.time.playSec+240;
     clear();
-    if(!a.trapped){
-      removeItem(a.food,1);
-      emit('wildlife:fed',{id:a.k.id,food:a.food});
-    }
     emit('wildlife:tamed',{id:a.k.id});
-    toast(a.k.name+' joined Your pets.','good');
+    if(!first)toast(a.k.name+' joined Your pets.','good');
     return true;
   }
 

@@ -7,7 +7,7 @@
 //   makeCompanion(look, host, { scene })   a friend's slime that follows a friend's figure (follow.js)
 // =============================================================================
 import { G, on, emit, heightAt } from '../core.js';
-import { cleanLook, sameLook, DEFAULT_LOOK } from './look.js';
+import { cleanLook, sameLook, DEFAULT_LOOK, randomLook } from './look.js';
 import { buildSlime as build, tick } from './model.js';
 import { makeCompanion } from './follow.js';
 import * as styler from './styler.js';
@@ -38,12 +38,19 @@ export function setLook(look, { save = true } = {}) {
 export const isOpen = () => styler.isOpen();
 export function openStyler(opts = {}) { return !!pet && playing && styler.open({ pet, getLook, setLook, hero }, opts); }
 
-/** Stroke it. For a moment afterwards the same button offers to change its look. */
+// The carry module can still play the landing reaction.
 export function stroke() {
-  if (!pet) return false; pet.mood('happy', 2.6); pet.jump(2.6); pet.wobble(0.8); pet.burst(6); sound('chime', 0.35); offer = 4.5; emit('pet:stroked', {}); if (post) post.prompt = 'Change the look of'; return true;
+  if(!pet)return false;
+  pet.mood('happy',2.6); pet.jump(2.6); pet.wobble(.8); pet.burst(6);
+  sound('chime',.35); return true;
 }
-function use() { if (offer > 0 && offer < 4.25) { offer = 0; post.prompt = liftWord(); return openStyler(); } if (offer > 0) return false; if (G.sys.carry && G.sys.carry.lift('pet')) { pet.mood('happy', 2.6); pet.wobble(0.8); return true; } return stroke(); }   // carry/: picks the slime up and strokes it when set down (TEAMS.md)
-const liftWord = () => (G.sys.carry ? 'Pick up' : 'Stroke');
+const liftWord=()=>G.sys.wildlife?.journal.seen('pet_slime')?'Visit':'Befriend';
+function use() {
+  const journal=G.sys.wildlife?.journal;
+  if(!journal)return false;
+  if(!journal.meet({id:'pet_slime',name:'Slime'})) journal.toggle(true);
+  return stroke();
+}
 /** carry/ (TEAMS.md): the companion, to hold it. While pet.s.held is set this module leaves it to carry/. */
 export const companion = () => pet;
 /** Only offered when nothing else is, and only to somebody who turns to the slime. */
@@ -55,8 +62,8 @@ function offered() {
 }
 
 function start() {
-  playing = true; const l = getLook(); G.world.pet = l; pet.setLook(l); pet.s.born = false; still = 1; offer = 0; fightT = 0;
-  post = { id: 'pet', kind: 'pet', x: 0, y: 0, z: 0, radius: 0.1, prompt: 'Stroke', label: l.name, enabled: false, auto: false, obj: null, ref: null, _m: null, use }; G.interactables.push(post);
+  playing = true; const l = G.world.pet ? getLook() : randomLook(); G.world.pet = l; pet.setLook(l); pet.s.born = false; still = 1; offer = 0; fightT = 0;
+  post = { id: 'pet', kind: 'pet', x: 0, y: 0, z: 0, radius: 0.1, prompt: 'Befriend', label: l.name, enabled: false, auto: false, obj: null, ref: null, _m: null, use }; G.interactables.push(post);
 }
 const near = (p, r) => !p || !Number.isFinite(p.x) || Math.hypot(p.x - pet.s.x, p.z - pet.s.z) < r;
 const seen = () => playing && !!pet && pet.fig.root.visible;

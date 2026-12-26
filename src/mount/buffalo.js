@@ -80,6 +80,8 @@ function face(){
     ])),
     ...both(tuft([[.27,.05,0],[.454,.015,.032],[.623,-.078,-.017]],.131,dark,[0,1,0])),
     ...both(tuft([[.349,.055,.087],[.451,.015,.101],[.562,-.046,.04]],.068,'#ea9469',[0,1,0])),
+    ...both(tuft([[.25,.228,.195],[.413,.323,.125],[.566,.427,.086]],.073,honey,[0,1,0])),
+    ...both(tuft([[.25,.202,.195],[.414,.26,.165],[.547,.291,.106]],.052,cream,[0,1,0])),
     ...both(oval([.471,-.064,.06],[.029,.042,.029],gold)),
     ...both(gem(.471,-.15,.06,.061,jade)),
     ...both(oval([.247,-.055,.302],[.049,.019,.019],'#ed996f',5,9)),
@@ -177,9 +179,9 @@ export function buildBuffalo(look){
     run+=(Math.min(1,speed/6)-run)*(1-Math.exp(-9*dt));
     air+=((flying?1:0)-air)*(1-Math.exp(-9*dt));
     const cruise=Math.min(1,speed/15),lift=T.MathUtils.clamp((st.vy||0)*.022,-.1,.22);
-    beat+=dt*(5.2+lift*4-.62*cruise);
+    beat+=dt*(5.2+lift*4-.62*cruise)*(1-.19*Math.cos(beat));
     const wave=Math.sin(beat),stride=run*(1-air),idle=Math.sin(t*2);
-    body.position.y=1+.012*idle+.043*stride*Math.sin(step*2)-.044*air*Math.cos(beat);
+    body.position.y=1+.012*idle+.043*stride*Math.sin(step*2)-.061*air*Math.sin(beat-.58);
     body.rotation.set(-(.062+lift)*air+.04*stride*Math.sin(step),0,.021*stride*Math.cos(step));
     head.rotation.set(-body.rotation.x*.69+.032*idle,.178*Math.sin(t*.89)*(1-run),.038*Math.sin(t*1.27));
     tail.rotation.z=.38*Math.sin(2.45*t)+.093*Math.sin(5.7*t);
@@ -197,7 +199,9 @@ export function buildBuffalo(look){
       arm.rotation.set(-1.27*folded+.061*air*Math.cos(beat),1.46*folded+.065*air,
         -.182*folded+air*(.214+power*wave),'YZX');
       arm.scale.set(.576+.424*air,.91+.09*air,.52+.48*air);
-      fan.rotation.set(.025,.102*folded+.148*air*(1-wave),-.024*folded+.345*air*Math.sin(beat-1.23),'YZX');
+      const recovery=Math.max(0,Math.cos(beat));
+      fan.scale.x=1-.15*air*recovery;
+      fan.rotation.set(.025+.18*air*Math.cos(beat-.41),.102*folded+air*(.106+.196*recovery),-.024*folded+.44*air*Math.sin(beat-.94),'YZX');
     }
     blink-=dt;if(blink<=0)blink=2.7+Math.random()*2.5;
     lids.visible=blink<.125;eyes.visible=!lids.visible;

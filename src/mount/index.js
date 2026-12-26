@@ -270,7 +270,10 @@ function offered() {
   for (const it of G.interactables) if (it !== post && it.enabled && !it.auto && Math.hypot(it.x - p.pos.x, it.z - p.pos.z) < 2.6 + (it.radius || 0)) return false;
   return true;
 }
-function use() { if (s.offer > 0) { s.offer = 0; return openStyler(); } if (!s.riding) { mount(); return true; } return false; }
+function use() {
+  const journal=G.sys.wildlife?.journal;
+  if(journal && !m.look.form && journal.meet({id:'cat_horse',name:'Cat Horse'}))return true;
+  if (s.offer > 0) { s.offer = 0; return openStyler(); } if (!s.riding) { mount(); return true; } return false; }
 
 export function update(dt) {
   if (btn) btn.hidden = !(playing && G.mode === 'play' && !G.uiHold && !isOpen());
@@ -304,7 +307,7 @@ export function update(dt) {
   if (!m.look.form && st.still && near && !st.fight) { s.purrT -= dt; if (s.purrT <= 0) { s.purrT = 18 + Math.random() * 14; if (voices()) (Math.random() < 0.7 ? sfx.purr : sfx.meow)(s.x, s.z, { pitch: pitch() }); } }
   // the prompt
   if (s.offer > 0) s.offer -= dt;
-  post.prompt = s.offer > 0 ? 'Make it yours:' : 'Ride';
+  post.prompt = !m.look.form && !G.sys.wildlife?.journal.seen('cat_horse') ? 'Befriend' : s.offer > 0 ? 'Make it yours:' : 'Ride';
   post.x = s.x; post.y = s.y; post.z = s.z; post.label = m.look.name;
   post.enabled = offered(); if (!G.interactables.includes(post)) G.interactables.push(post);
 }

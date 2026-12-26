@@ -3,7 +3,6 @@ import { G, heightAt, slopeAt, inWorld } from '../core.js';
 import { buildSlime } from '../pet/model.js';
 
 const SIZE = 1.25;                       // the orchard's slime was made for a smaller traveler
-const HERD = [[-34, 392], [-22, 404], [-46, 408], [-8, 396], [-30, 420]];
 const FAR = 95;                          // hidden and at rest beyond this
 const list = [];
 let scene = null, kit = null;
@@ -47,11 +46,10 @@ function hop(s) {
 }
 
 export function init(ctx) {
-  scene = ctx.scene; kit = buildSlime().root;
-  for (const [x, z] of HERD) if (flat(x, z)) add(x, z);
+  scene = ctx.scene;
 }
 /** The own world (src/creator/creatures.js): one more slime at (x, z), and send it away again. */
-export function bring(x, z, { size = 1 } = {}) { if (!kit) return null; const s = add(x, z); s.made = true; s.size = size; s.root.scale.setScalar(SIZE * size); return s; }
+export function bring(x, z, { size = 1 } = {}) { if (!scene) return null; kit ||= buildSlime().root; const s = add(x, z); s.made = true; s.size = size; s.root.scale.setScalar(SIZE * size); return s; }
 export function dismiss(s) { const i = list.indexOf(s); if (i < 0) return; list.splice(i, 1); s.root.removeFromParent(); }
 export const all = () => list;
 /** Title screen: seat slimes at fixed spots, then only let them breathe. */

@@ -96,10 +96,16 @@ export function form(look) {
     const band = []; for (let i = 0; i <= 18; i++) { const a = i / 18 * TAU; band.push([sin(a) * 0.176, 1.672 + Math.cos(a) * 0.118, 1.135 - abs(sin(a)) * 0.05, 0.0125, 0.02]); }
     head.push(...tube(band, tack, { n: 28, m: 7, round: [0, 0], side: [0, 0, 1] }), ...both(mass([0.18, 1.672, 1.088], [0.022, 0.032, 0.032], GOLD, { n: 6, m: 9 })));
   }
+  // Layered temple locks and a pearl brow clasp on dressed mounts.
+  for(const [y,length] of [[1.86,.155],[1.795,.222]]) {
+    head.push(...both(lock([[.194,y,1.04],[.261,y+.012,.956],[.302,y+.034,.94-length]],.038,blend(mane,WHITE,.19),{n:8,m:6})));
+  }
+  if(look.tack!=='bare')head.push(...mass([0,1.859,1.194],[.034,.052,.019],tack,{n:8,m:10}),
+    ...mass([0,1.863,1.211],[.021,.035,.012],eyeHex(look.eyeColor==='odd'?'blue':look.eyeColor),{n:7,m:8}));
   // eyes: set on the skull, looking the way its skin does
   const sh = { round: { tall: 1.24, open: 0.9 }, almond: { tall: 0.92, open: 0.78, slant: 0.34 }, sleepy: { tall: 1.1, open: 0.38, slant: -0.1 }, sparkle: { tall: 1.34, open: 0.98, r: 0.076 } }[look.eyes] || { tall: 1.24, open: 0.9 };
-  const yaw = 0.47, up = 0.05, d = [sin(yaw) * Math.cos(up), sin(up), Math.cos(yaw) * Math.cos(up)], n = norm(d.map((v, i) => v / hr[i])), lid = look.pattern === 'points' ? blend(A, K.B, 0.7) : A;
-  const pairOf = (hex) => eyes({ x: hc[0] + d[0] * hr[0] * 0.985, y: hc[1] + d[1] * hr[1], z: hc[2] + d[2] * hr[2] * 0.985, yaw: Math.atan2(n[0], n[2]) * 0.8, pitch: 0.03, r: 0.069, iris: blend(hex, '#1d2038', 0.3), glow: blend(hex, WHITE, 0.32), lid, lash: '#2b1c33', slit: look.eyes !== 'sparkle', ...sh });
+  const yaw = 0.435, up = 0.035, d = [sin(yaw) * Math.cos(up), sin(up), Math.cos(yaw) * Math.cos(up)], n = norm(d.map((v, i) => v / hr[i])), lid = look.pattern === 'points' ? blend(A, K.B, 0.7) : A;
+  const pairOf = (hex) => eyes({ x: hc[0] + d[0] * hr[0] * 0.985, y: hc[1] + d[1] * hr[1], z: hc[2] + d[2] * hr[2] * 0.985, yaw: Math.atan2(n[0], n[2]) * 0.8, pitch: 0.03, r: 0.077, iris: blend(hex, '#1d2038', 0.3), glow: blend(hex, WHITE, 0.32), lid, lash: '#2b1c33', slit: look.eyes === 'almond', ...sh });
   const side = (l, s) => l.filter((t) => (t[0][0] + t[1][0] + t[2][0]) * s > 0), odd = look.eyeColor === 'odd', E1 = pairOf(eyeHex(odd ? 'blue' : look.eyeColor)), E2 = odd ? pairOf(eyeHex('gold')) : null;
   const face = E2 ? [...side(E1.open, 1), ...side(E2.open, -1)] : E1.open;
   // whiskers and mouth: dropped far away

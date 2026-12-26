@@ -22,7 +22,7 @@ export function keepLook(h, look) {
   if (lookKey(look)) r.look = look; else delete r.look;
   delete trying[h]; tick(); emit('wardrobe:kept', { hero: h, look: { ...look } }); emit('save:request', {}); return true;
 }
-export function tryOn(h, look) { if (look) trying[h] = cleanLook(h, { ...features(rec(h)?.look), ...look }); else delete trying[h]; const sk = getSkin(h); return !!sk && wearLook(sk, trying[h] || lookOf(h)); }
+export function tryOn(h, look) { if (look) trying[h] = cleanLook(h, G.mode==='title' ? look : { ...features(rec(h)?.look), ...look }); else delete trying[h]; const sk = getSkin(h); return !!sk && wearLook(sk, trying[h] || lookOf(h)); }
 
 function moveOld() {
   let s = null; try { s = JSON.parse(localStorage.getItem(OLD) || 'null'); } catch (err) { return; }

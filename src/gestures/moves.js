@@ -148,9 +148,9 @@ const GESTURES = {
       const t = c.t, lift = hump(t, 0.08, 0.47, 1.94, 2.43);
       const beat = (s) => hump(s, 0.31, 0.58, 1.64, 2.03)
         * (1 - 0.36 * sm(0.85, 1.92, s)) * sin((s - 0.4) * TAU * 1.32);
-      const swing = 0.33 * beat(t), wrist = 0.52 * beat(t - 0.075) - 0.12;
-      c.hand('R', c.at('chest', -0.325 + 0.205 * sin(swing), 0.235 * lift - 0.205 * (1 - cos(swing)), 0.19 + 0.055 * (1 - lift)),
-        [sin(wrist), cos(wrist), 0.16 * (1 - lift)], [0.12 + 0.18 * swing, 0, 1], 0.05, 1, 'open');
+      const swing = 0.21 * beat(t), wrist = 0.36 * beat(t - 0.075) - 0.12;
+      c.hand('R', c.at('chest', -0.28 + 0.18 * sin(swing), -0.29 + 0.47 * lift - 0.18 * (1 - cos(swing)), 0.13 + 0.13 * sin(lift * 2.1)),
+        [sin(wrist), cos(wrist)*lift, 1-lift], [0.12 + 0.18 * swing, 0, 1], 0.05, 1, 'open');
     } },
   bow: { name: 'Bow', in: 0.3, out: 0.3, dur: 2.3,
     body(c) { const k = hump(c.t, 0.2, 0.75, 1.45, 2.1); c.bend('hips', 0.3 * k, 0, 0); c.bend('spine', 0.3 * k, 0, 0); c.bend('neck', 0.12 * k, 0, 0); c.bend('head', 0.12 * k, 0, 0); c.bendLegs(-0.3 * k); c.F.blink = 0.9 * k; c.F.relaxed = 0.5; },

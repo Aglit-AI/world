@@ -1,3 +1,4 @@
+import { ledge } from '../pet/follow.js';
 // Only the lead follower supplies a passive bonus. Each active pet has its own
 // lifetime on the wire, so reordering the journal cannot redirect an old hit.
 import { G, C, on, emit, grant, heightAt, waterDepthAt, activeHeroId } from '../core.js';
@@ -151,16 +152,20 @@ function walk(a, p, yaw, dt, t, rank) {
   const row = Math.floor(rank/8), side = rank%2 ? -1 : 1;
   const angle = yaw + Math.PI + side*(.24+.42*Math.floor((rank%8)/2));
   const radius = 2.3 + row*1.15;
-  const tx = p.x + Math.sin(angle)*radius, tz = p.z + Math.cos(angle)*radius;
+  let tx = p.x + Math.sin(angle)*radius, tz = p.z + Math.cos(angle)*radius;
+  const roof=ledge(p.x,p.z,p)!==null;
+  if(roof&&ledge(tx,tz,p)===null){tx=p.x;tz=p.z;}
   if (!(Math.hypot(p.x - a.x, p.z - a.z) < 40)) { a.x = tx; a.z = tz; a.vx = a.vz = 0; a.yaw = yaw; a.still = 0; a.flightY = null; }
   const d = Math.hypot(p.x - a.x, p.z - a.z), ax = tx - a.x, az = tz - a.z, l = Math.hypot(ax, az) || 1;
   const flies = animalPerk(a.k.id).lift && Number.isFinite(p.y);
   const want = flies && d > 6 ? 28 : d > 16 ? 14 : d > 8 ? 9 : l > 1.3 ? 5 : a.moving && l > 0.7 ? 2 : 0; a.moving = want > 0;
   const go = Math.min(want, l * 2.5), k = 1 - Math.exp(-dt * 5); a.vx += (ax / l * go - a.vx) * k; a.vz += (az / l * go - a.vz) * k;
   let x = a.x + a.vx * dt, z = a.z + a.vz * dt;
-  if (a.dist < 30 && !(flies && a.y > heightAt(x,z)+2)) { S.hit = false; H.collide(x, z, 0.3 * a.k.size, S); x = S.x; z = S.z; }
+  if (!roof && a.dist < 30 && !(flies && a.y > heightAt(x,z)+2)) { S.hit = false; H.collide(x, z, 0.3 * a.k.size, S); x = S.x; z = S.z; }
+  if(roof&&ledge(x,z,p)===null){x=tx;z=tz;a.vx=a.vz=0;}
   const v = dt > 0 ? Math.hypot(x - a.x, z - a.z) / dt : 0; a.x = x; a.z = z;
   const deep = waterDepthAt(x, z); a.swim = deep > 0.3; a.y = a.swim ? C.SEA_LEVEL - 0.1 * a.k.size : heightAt(x, z);
+  if(roof){a.swim=false;a.y=ledge(x,z,p)??p.y;}
   if (flies) {
     const high = Math.max(a.y, p.y) + 0.9 + Math.sin(3*t + a.ph)*0.1;
     a.y = Math.max(a.y+0.35, (a.flightY ?? high) + (high-(a.flightY ?? high))*(1-Math.exp(-dt*9)));

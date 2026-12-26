@@ -1,4 +1,6 @@
 // One humanoid per visit. The full roster is available after entering the world.
+import { OrthographicCamera, Color } from 'three';
+import { tryOn } from '../wardrobe/state.js';
 import { designer } from '../wardrobe/designer.js';
 import { randomName } from '../wardrobe/random.js';
 import { G, on, getBootSave, heightAt } from '../core.js';
@@ -54,6 +56,8 @@ export function rosterPortrait(id) {
 }
 
 let studio;
+export const editing = () => studio?.editing;
+export const inspection = () => studio?.inspection;
 export const closeUp = () => studio?.closeUp;
 export const previewScale = () => (studio?.look?.stature || 100) / 100;
 const S = { id: null, edited: false, fresh: true, last: null, checked: false, shown: false, pad: {}, cast: null };
@@ -71,7 +75,14 @@ function build() {
   const identity = document.createElement('div'), nameField = box.querySelector('.tp-name');
   identity.className = 'tp-identity';
   nameField.before(identity); identity.append(nameField);
-  studio = designer(identity);
+  studio = designer(identity, id => {
+    // Existing characters keep their class, gear, and progress. Their
+    // preference still guides styling, and no individual item is locked.
+    if (!S.fresh) return false;
+    S.id=id;
+    prepareHero();
+    return true;
+  },tryOn);
   tagInput = box.querySelector('#tp-tag-input');
   tagInput.addEventListener('input', () => { msg.textContent = ''; });
   tagInput.addEventListener('keydown', e => {
@@ -144,7 +155,7 @@ function go() {
 }
 
 function onKey(e) {
-  if (!visible() || e.target?.closest?.('.channel-pick,.make-look')) return;
+  if (studio?.editing || !visible() || e.target?.closest?.('.channel-pick,.make-look')) return;
   if (!['Enter', 'NumpadEnter'].includes(e.code) || document.activeElement?.closest('button,a,input,select')) return;
   go();
   e.preventDefault(); e.stopPropagation();
@@ -188,9 +199,10 @@ export function update(dt, cast) {
     prepareHero();
   } else if (gainedCast) prepareHero();
   const show = visible();
+  studio.setVisible(show);
   box.style.display = show ? 'flex' : 'none';
   document.body.classList.toggle('tp-on', show);
-  if (show) pollPad(); else S.pad = {};
+  if (show && !studio.editing) pollPad(); else S.pad = {};
   const forward = S.id;
   const c = G.sys.loginView || WORLD.overlook;
   for (const m of cast) {
@@ -198,21 +210,21 @@ export function update(dt, cast) {
     const r = m.h.root;
     m.h.titleSelected = m.id === forward;
     if (m.h.titleSelected) m.h.lookPitch = 0;
-    // If the dressed rig fails, show its animated humanoid fallback.
+    m.h.inspectPose=show&&m.h.titleSelected&&studio.inspection;
     m.wait = (m.wait || 0) + dt;
     r.visible = m.h.titleSelected && (!!m.h.skin || !!m.h.stand || m.wait > 12);
     if (!r.visible) continue;
     if (show && m.h.skin && !m.greeted && !reducedMotion?.matches) {
       m.greeted = true;
-      m.h.setAnim('wave', { once: true });
+      // A quiet smile keeps both shoulders relaxed for the portrait.
       m.h.setFace('happy');
       m.smile = 1.65;
     }
-    if (m.h.anim === 'wave' && m.h.animT >= 1) m.h.setAnim('idle');
     if (m.smile > 0 && (m.smile -= dt) <= 0) m.h.setFace('neutral');
     const x = c.x + 0.42, z = c.z + 0.2;
     r.position.set(x, c.y ?? heightAt(x, z), z);
-    r.rotation.y = c.yaw + studio.angle - (studio.closeUp ? 0 : .18);
+    // Aim at the real lens, including the off-centre framing on desktops.
+    r.rotation.y = Math.atan2(G.cam.x-x,G.cam.z-z) + studio.angle - (studio.editing ? 0 : .13);
   }
   const owner = account.name.split('#')[0];
   if (owner && !S.edited && input.value !== owner) input.value = owner;
@@ -231,11 +243,13 @@ export function update(dt, cast) {
 
 export function hide() {
   if (!box || box.style.display === 'none') return;
+  studio?.setVisible(false);
   box.style.display = 'none'; document.body.classList.remove('tp-on'); S.pad = {};
 }
 
 /** The opening asks: who walks first and under what name. `fresh` is false on a title with a saved journey. */
 export function chosen() {
+  studio?.flush();
   if (!S.checked) readSave();
   const id = S.id;
   const name = cleanName(input?.value) || guestName() || S.last?.name || (S.suggestion ??= randomName());
@@ -243,4 +257,45 @@ export function chosen() {
     look: studio?.look, edited: studio?.dirty, fresh: S.fresh, last: S.last?.id };
 }
 
-G.sys.titlepick = { update, hide, chosen };
+// Orthographic fitting mirror. Draw the real skinned player directly,
+// with the same material as the world and no scenery or post processing.
+const sheet=new OrthographicCamera(-1,1,1,-1,.01,20), clear=new Color();
+function fittingView(renderer){
+  if(!studio?.inspection || !S.shown || box?.style.display==='none')return false;
+  const h=S.cast?.find(m=>m.id===S.id)?.h;
+  if(!h?.skin?.humanMesh||!h.inspectPose||!h.root.visible)return false;
+  const aspect=G.three.camera.aspect,wide=aspect>1.1&&(innerWidth>=850||innerHeight<=600);
+  const hand=h.inspectPose==='hand',head=h.inspectPose==='head';
+  const tall=h.height*previewScale(),half=hand?Math.max(.218,.181/aspect):head?Math.max(wide?.307:.58,.265/aspect):Math.max(tall/(wide?Math.min(1.66,aspect*1.25):.63),tall*(studio.look?.build||100)/100*.59/aspect);
+  const side=wide?Math.min(.48,Math.max(.33,440/innerWidth))*aspect*half:0,lift=wide?0:half*.54;
+  sheet.left=side-aspect*half;sheet.right=side+aspect*half;
+  sheet.bottom=-half-lift;sheet.top=half-lift;
+  sheet.updateProjectionMatrix();
+  sheet.position.copy(h.root.position);
+  const yaw=h.root.rotation.y-studio.angle;
+  if(hand){
+    h.root.updateWorldMatrix(true,true);
+    const wrist=h.skin.bones.leftHand;
+    wrist.localToWorld(sheet.position.set(.062,0,0));
+  }else if(head){
+    h.root.updateWorldMatrix(true,true);
+    h.skin.bones.head.localToWorld(sheet.position.set(0,.097,0));
+  }else sheet.position.y+=tall*.51;
+  sheet.rotation.set(0,yaw,0);
+  sheet.translateZ(5);
+  const alpha=renderer.getClearAlpha(), auto=renderer.autoClear;
+  renderer.getClearColor(clear);
+  try{
+    renderer.setClearColor(0x818181,1);
+    renderer.autoClear=true;
+    h.root.updateWorldMatrix(true,true);
+    renderer.render(h.root,sheet);
+  }finally{renderer.setClearColor(clear,alpha);renderer.autoClear=auto;}
+  return true;
+}
+function portraitGroup(){
+  if(!S.shown||!S.cast||box?.style.display==='none'||studio?.inspection)return null;
+  const h=S.cast.find(m=>m.id===S.id)?.h;
+  return h?.titleSelected&&h.root.visible&&h.skin?.nativeHuman?h.skin.group:null;
+}
+G.sys.titlepick = { update, hide, chosen, fittingView, editing, portraitGroup };

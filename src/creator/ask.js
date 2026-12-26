@@ -56,7 +56,7 @@ function state(s) {
 
 function now(s) {
   body.append(state(s));
-  if (G.sys.talk && talker()) body.append(button('Say something to Lucas', () => { close(); G.sys.talk.meet(talker()); }, { cls: 'say' }));
+  if (G.sys.talk?.available?.() && talker()) body.append(button('Say something to Lucas', () => { close(); G.sys.talk.meet(talker()); }, { cls: 'say' }));
   if (s.busy) {
     body.append(el('h3', '', 'His hands are busy.'), el('p', '', (s.name || 'Your assistant') + ' is making a change in your world right now. When it is done it will be listed under Changes, and you can undo it there.'));
   } else if (s.connected) {

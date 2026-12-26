@@ -1,9 +1,7 @@
 import * as T from 'three';
 import {G,grant,makeRng,emit} from '../core.js';
 import {plantingMasks} from './campusTrees.js';
-import {gladeFactory} from './gladeFactory.js';
 import {COURTS} from './campusRoster.js';
-import {makeCrowd} from '../kevins/crowd.js';
 import {miniature} from './miniatures.js';
 import {compactGraphics} from '../quality/index.js';
 
@@ -63,7 +61,7 @@ function cannon(){
 const grass=new Set(['grass','woods','field','scrub','grounds','park','garden']);
 export function parks(root,frame,roads,ground,origin,blocked){
   // Share geometry between neighbourhoods. No new meshes when a tile reloads.
-  const used=new Map(),patches=new Map(),launchers=new Map(),kevins=new Map(),scratch={};
+  const used=new Map(),patches=new Map(),launchers=new Map(),scratch={};
   const batches=[],pose=new T.Object3D();
   function batch(art,cap){
     const tmp=art.mesh(new T.Group());
@@ -73,7 +71,6 @@ export function parks(root,frame,roads,ground,origin,blocked){
   }
   const yellow=batch(flower(false),20),white=batch(flower(true),20),bees=batch(bee(),8);
   const art=cannon(),wheels=batch(art.carriage,3),guns=batch(art.tube,3);
-  const flock=makeCrowd(root),factory=gladeFactory(root,frame,ground,origin,flock);
   function show(mesh,x,y,z,yaw,size=1){
     pose.position.set(x,y,z);pose.rotation.y=yaw;pose.scale.setScalar(size);
     pose.updateMatrix();mesh.setMatrixAt(mesh.count++,pose.matrix);
@@ -101,7 +98,6 @@ export function parks(root,frame,roads,ground,origin,blocked){
   function add(map,key,x,z,yaw,rng){
     const y=ground(x,z),q={key,x,y,z,yaw,phase:rng()*6.28};
     map.set(key,q);
-    if(map===kevins)return;
     const gun=map===launchers;
     q.daisy=rng()<.43;
     q.it={id:'park_'+key,kind:gun?'cannon':'wildflower',x:x+origin.x,y:y+origin.y,z:z+origin.z,
@@ -174,7 +170,6 @@ export function parks(root,frame,roads,ground,origin,blocked){
       if(version!==roads.generation||cover!==roads.coverVersion||(x-lastX)**2+(z-lastZ)**2>36||regrow){
         version=roads.generation;cover=roads.coverVersion;lastX=x;lastZ=z;
         populate(patches,x,z,13,33,compactGraphics?9:17);
-        populate(kevins,x,z,38,66,compactGraphics?4:7);
         populate(launchers,x,z,134,118,compactGraphics?1:3);
       }
     }
@@ -193,26 +188,15 @@ export function parks(root,frame,roads,ground,origin,blocked){
       show(guns,q.x-.6*kick*Math.sin(q.yaw),q.y-.8*kick,q.z-.6*kick*Math.cos(q.yaw),q.yaw);
     }
     for(const m of batches){m.visible=m.count>0;if(m.visible)m.instanceMatrix.needsUpdate=true}
-    flock.begin();
-    factory.follow(x,z,roads.generation);
-    for(const q of kevins.values()){
-      const t=now*(.44+.022*q.phase)+q.phase,u=q.x+Math.sin(t)*1.19,v=q.z+Math.cos(t)*1.19;
-      const y=ground(u,v),hop=Math.max(0,Math.sin(8*t));
-      flock.put({kind:0,x:u,y:y+hop*.32,z:v,ground:y,yaw:t+Math.PI/2,sq:.91+.22*hop,mood:hop>.72?'happy':'calm',size:.82+.04*q.phase});
-    }
-    flock.end(G.env.night);
   }
   function reset(){
-    factory.reset();
-    for(const map of [launchers,patches,kevins])for(const q of map.values())remove(map,q);
+    for(const map of [launchers,patches])for(const q of map.values())remove(map,q);
     pulse=0;lastX=Infinity;version=-1;
     for(const m of batches)m.visible=false;
-    flock.begin();flock.end(0);
   }
   function names(){
     const pins=[...launchers.values()].map(q=>['Slime cannon',q.x,q.z,true]);
-    if(frame.home)pins.push(factory.place);
     return pins;
   }
-  return {follow,reset,names,visit:factory.visit};
+  return {follow,reset,names,visit:()=>false};
 }

@@ -10,6 +10,15 @@ import { soar, rest as furl } from './soar.js';
 const PI = Math.PI, TAU = PI * 2, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, r, dt) => a + (b - a) * (1 - Math.exp(-r * dt));
 const _r = { x: 0, z: 0, hit: false };
 const waterOn = (x, z) => (G.sys.home && G.sys.home.waterAt ? Math.max(0, G.sys.home.waterAt(x, z) || 0) : 0);
+// Use the same floor providers as the player. Query down from the
+// owner's feet, so a roof overhead cannot pull a street pet upstairs.
+export function ledge(x,z,h){
+  const p=G.player;
+  if(!Number.isFinite(h.y)||h.air||h.y-heightAt(h.x,h.z)<.45)return null;
+  let best=p.floorAt?.(x,z,h.y)??-1e9;
+  for(const floor of p.floors||[])best=Math.max(best,floor(x,z,h.y));
+  return Math.abs(best-h.y)<.55 ? best : null;
+}
 /** Where a slime rests at (x, z): the ground, or a little below the top of water, on which it floats. */
 export function rest(x, z) { const h = heightAt(x, z), w = waterOn(x, z); return w > 0.25 ? h + w - 0.12 : Math.max(h, -0.12); }
 const wet = (x, z) => heightAt(x, z) < -0.3 || waterOn(x, z) > 0.3;
@@ -32,9 +41,12 @@ export function makeCompanion(look, host, { scene, mine = false } = {}) {
   /** Choose where to be: beside the hero as the camera sees it, on the side it is already on, on open ground. */
   function choose(h) {
     const ring = h.fight ? FACTS.fight : (FACTS.near + FACTS.far) / 2 * (0.85 + 0.15 * fig.look.size), cam = mine ? G.cam.yaw : h.yaw, now = Math.atan2(s.x - h.x, s.z - h.z); let best = 1e9, bx = 0, bz = 0;
+    const roof=ledge(h.x,h.z,h)!==null;
+    if(roof){bx=h.x;bz=h.z;best=20;}
     for (let i = 0; i < 16; i++) {
       const a = cam + i / 16 * TAU, r = ring * (i % 2 ? 1 : 0.9), x = h.x + Math.sin(a) * r, z = h.z + Math.cos(a) * r, beside = Math.abs(Math.sin(a - cam)), ahead = Math.cos(a - cam);
-      let cost = (1 - beside) * 2.2 + Math.abs(wrap(a - now)) * 0.55 + (ahead < -0.1 ? 0.6 : 0); if (inWay(x, z, h)) cost += 6; if (!free(x, z)) cost += 8; else if (Math.abs(rest(x, z) - h.y) > 1.6) cost += 4; if (wet(x, z)) cost += 1.5;
+      if(roof&&ledge(x,z,h)===null)continue;
+      let cost = (1 - beside) * 2.2 + Math.abs(wrap(a - now)) * 0.55 + (ahead < -0.1 ? 0.6 : 0); if (inWay(x, z, h)) cost += 6; if (!roof&&!free(x, z)) cost += 8; else if (Math.abs(rest(x, z) - h.y) > 1.6) cost += 4; if (wet(x, z)) cost += 1.5;
       if (cost < best) { best = cost; bx = x; bz = z; }
     }
     s.tx = bx; s.tz = bz; return best < 8;
@@ -43,7 +55,7 @@ export function makeCompanion(look, host, { scene, mine = false } = {}) {
     fig, s, trail, hearts, get look() { return fig.look; },
     setLook(l) { const v = fig.setLook(l); trail.set(v.trail, v.body); return v; },
     /** Be beside the host at once, with a small pop. */
-    join(quiet) { const h = host(); if (!h) return; s.x = h.x; s.z = h.z; choose(h); s.x = s.tx; s.z = s.tz; s.y = h.air ? h.y + 0.4 : rest(s.x, s.z); s.vx = s.vz = 0; s.yaw = h.yaw; s.stuck = 0; s.float = h.air ? 1 : 0; s.pop = quiet ? 1 : 0; s.born = true; s.sit = 0; s.jump = 0; s.jumpV = 0; root.position.set(s.x, s.y, s.z); },
+    join(quiet) { const h = host(); if (!h) return; s.x = h.x; s.z = h.z; choose(h); s.x = s.tx; s.z = s.tz; s.y = h.air ? h.y + 0.4 : (ledge(s.x,s.z,h)??rest(s.x, s.z)); s.vx = s.vz = 0; s.yaw = h.yaw; s.stuck = 0; s.float = h.air ? 1 : 0; s.pop = quiet ? 1 : 0; s.born = true; s.sit = 0; s.jump = 0; s.jumpV = 0; root.position.set(s.x, s.y, s.z); },
     mood(m, t) { s.mood = m; s.moodT = t; s.idle = 0; },
     jump(v = 3.6) { if (s.jump <= 0.01) s.jumpV = v; s.idle = 0; },
     /** A push on the jelly. */
@@ -64,14 +76,19 @@ export function makeCompanion(look, host, { scene, mine = false } = {}) {
         if (up) { s.vx = s.vz = 0; s.moving = hv > 1; s.tx = s.x; s.tz = s.z; s.stuck = 0;
         } else {
           const want = d > ring + 0.25 || hv > 2.5 || block || (h.fight && d < 3.6);
-          if ((want || s.moving) && s.think <= 0) { if (want) { s.moving = true; choose(h); if (hv > 2) { s.tx += h.vx * 0.27; s.tz += h.vz * 0.27; } } s.think = hv > 2 ? 0.12 : 0.35; }
+          const roof=ledge(h.x,h.z,h)!==null;
+          if ((want || s.moving) && s.think <= 0) { if (want) { s.moving = true; choose(h); if (!roof && hv > 2) { s.tx += h.vx * 0.27; s.tz += h.vz * 0.27; } } s.think = hv > 2 ? 0.12 : 0.35; }
           const ex = s.tx - s.x, ez = s.tz - s.z, e = Math.hypot(ex, ez);
           if (s.moving) { speed = Math.min(Math.max(hv * 1.22 + 0.6, 2.4) + Math.max(0, d - 3) * 1.8, e / Math.max(dt, 0.09), 15); if (e < 0.14) { s.moving = false; speed = 0; } }
           const goX = e > 0.01 ? ex / e * speed : 0, goZ = e > 0.01 ? ez / e * speed : 0; s.vx = damp(s.vx, goX, 9, dt); s.vz = damp(s.vz, goZ, 9, dt);
-          const x0 = s.x, z0 = s.z, w = G.sys.world; let nx = s.x + s.vx * dt, nz = s.z + s.vz * dt; if (s.moving && w && w.resolveCircle) { const q = w.resolveCircle(nx, nz, 0.3, _r) || _r; nx = q.x; nz = q.z; } s.x = nx; s.z = nz;
+          const x0 = s.x, z0 = s.z, w = G.sys.world; let nx = s.x + s.vx * dt, nz = s.z + s.vz * dt; if(roof && ledge(nx,nz,h)===null){
+            if(ledge(x0,z0,h)===null){me.join(true);return;}
+            nx=x0;nz=z0;s.vx=s.vz=0;s.tx=h.x;s.tz=h.z;s.think=0;
+          }
+          if (s.moving && w && w.resolveCircle) { const q = w.resolveCircle(nx, nz, 0.3, _r, roof?h.y+.1:undefined) || _r; nx = q.x; nz = q.z; } s.x = nx; s.z = nz;
           // held up by a wall or a cliff: a moment of trying, then it is simply there
           if (s.moving && speed > 1 && Math.hypot(s.x - x0, s.z - z0) < speed * dt * 0.35) s.stuck += dt; else s.stuck = Math.max(0, s.stuck - dt); if (s.stuck > 0.7) { if (d > 4) { me.join(); return; } s.stuck = 0; s.moving = false; }
-          const deck = h.y - heightAt(h.x, h.z) > 0.5 && d < 2.6 ? h.y : -99, ground = Math.max(rest(s.x, s.z), deck); s.y = s.float > 0.02 ? Math.max(ground, damp(s.y, ground, 7, dt)) : damp(s.y, ground, 26, dt);
+          const deck = ledge(s.x,s.z,h) ?? (h.y - heightAt(h.x, h.z) > 0.5 && d < 2.6 ? h.y : -99), ground = Math.max(rest(s.x, s.z), deck); s.y = s.float > 0.02 ? Math.max(ground, damp(s.y, ground, 7, dt)) : damp(s.y, ground, 26, dt);
           const run = Math.hypot(s.vx, s.vz); if (run > 0.5) s.yaw += wrap(Math.atan2(s.vx, s.vz) - s.yaw) * Math.min(1, dt * 11); else if (h.still || h.fight) { const look = mine && s.idle > 5 && s.idle % 14 > 10 ? Math.atan2(G.cam.x - s.x, G.cam.z - s.z) : Math.atan2(dx, dz); s.yaw += wrap(look - s.yaw) * Math.min(1, dt * 3.5); }
         }
         s.idle = up || s.moving || !h.still || h.fight ? 0 : s.idle + dt;

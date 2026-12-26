@@ -1462,7 +1462,7 @@ function buildTitle() {
   const L = ui.L.title;
   L.innerHTML =
     '<div class="title-card">' +
-      '<div class="title-logo"><img class="aglit-mark" src="assets/aglit-wordmark.svg" alt="' + esc(GAME.title) + '"></div>' +
+      '<div class="title-logo"><img class="aglit-mark" src="assets/aglit-wordmark.svg" alt="Aglit"></div>' +
       '<div class="title-sub">' + esc(GAME.subtitle) + '</div>' +
       '<div class="title-actions"><div class="title-btns"></div></div>' +
     '</div>' +
@@ -1515,8 +1515,7 @@ function refreshTitle() {
   try { ui.hasSave = ui.hasSave || !!core.getBootSave(); } catch (err) { /* storage unavailable */ }
   if (login.account.state === 'checking' && !title.asked) { title.asked = true; login.check().then(refreshTitle); }
   if (title.saving) return;
-  title.btns.innerHTML = login.buttons(esc, ui.hasSave) +
-    '<button class="btn big" data-act="settings">' + icon('gear', 'var(--gold)') + 'Settings</button>';
+  title.btns.innerHTML = login.buttons(esc, ui.hasSave);
   title.tipI = Math.floor(Math.random() * TIPS.length);
   title.tipT = 0;
 }
@@ -2883,7 +2882,7 @@ on('boot:progress', (e) => {
   bootRefs();
   if (!boot.el || !e) return;
   if (boot.fill) { boot.fill.classList.add('live'); boot.fill.style.transform = 'scaleX(' + clamp01(+e.frac || 0).toFixed(3) + ')'; }
-  if (boot.label && e.label) boot.label.textContent = e.label;
+  if (boot.label) boot.label.textContent = Math.round(clamp01(+e.frac || 0)*100) + '%';
 });
 
 // ---- small helpers for the event handlers ----

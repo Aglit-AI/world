@@ -1,3 +1,4 @@
+import { nativeSpecies } from './nativeSpecies.js';
 import { animalPerk } from '../mount/perks.js';
 import { navigate } from '../menu-keys.js';
 // Wildlife journal (Wildlife team): one card per native hybrid, filled in the first time you meet it.
@@ -23,7 +24,8 @@ export function count() { let n = 0; for (const k of KINDS) if (seen(k.id)) n++;
 export function meet(k) {
   const f = flags(); if (!f || f[FLAG + k.id]) return false;
   f[FLAG + k.id] = 1;
-  emit('toast', { text: 'New animal: ' + k.name + '! (' + count() + '/' + KINDS.length + ' in your wildlife journal)', kind: 'info' });
+  emit('toast',{text:k.name+' added to your animal journal.',kind:'good'});
+  emit('save:request',{});
   emit('wildlife:met', { id: k.id, count: count() });
   if (open) { fill(); grid.scrollTop=0; }
   return true;
@@ -93,7 +95,21 @@ const CSS = `
 }
 `;
 
-function style() { const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); }
+function style() { const st = document.createElement('style'); st.textContent = CSS+`
+.wl-journal{color:#20364b;background:#faf6ed;border:1px solid #eddbb8;border-radius:23px;box-shadow:0 18px 80px #06152680;font:500 14px/1.45 Manrope,system-ui}
+.wl-journal header{background:linear-gradient(112deg,#132d42,#236166);color:#fff7de;border:0;padding:14px 20px}
+.wl-journal h2,.wl-journal h3{font:650 20px/1.3 Sora,system-ui;letter-spacing:-.025em}
+.wl-journal .wl-pet,.wl-journal .wl-card{border:1px solid #dedacd;background:#fffefa;color:#183348;box-shadow:0 3px 9px #17334409;border-radius:15px;padding:14px}
+.wl-journal .wl-pet.on{background:#effaf3;border-color:#5b9881}
+.wl-journal .wl-pet input{font:650 16px Manrope,system-ui;color:#17334a;background:#f6f4ec;border:1px solid #dcd8ca;border-radius:9px;padding:7px;max-width:100%;box-sizing:border-box}
+.wl-journal button,.wl-journal .wl-pet button{min-height:40px;padding:7px 13px;border:1px solid #c4d8d4;border-radius:11px;background:#e3f2ed;color:#164d49;font:700 13px Manrope,system-ui;box-shadow:none}
+.wl-journal button:active{transform:scale(.97)}
+.wl-journal button:focus-visible{outline:3px solid #d6a04c}
+.wl-journal .wl-book-title{grid-column:1/-1;margin:12px 0 0}
+.wl-journal .wl-card{min-height:60px}
+.wl-journal .wl-card i{color:#236865;font:700 12px Manrope,system-ui;letter-spacing:.05em}
+@media(pointer:coarse){.wl-journal button,.wl-journal .wl-pet button{min-height:44px}}
+`; document.head.appendChild(st); }
 function make() {
   if (root) return;
   root = document.createElement('div'); root.className = 'wl-journal'; root.setAttribute('role','dialog'); root.setAttribute('aria-label','Your pets'); root.style.display = 'none';
@@ -235,10 +251,24 @@ function petRow() {
   return box;
 }
 const likes = (k) => (k.food || []).map((f) => (ITEMS[f] ? ITEMS[f].name : f)).join(', ');
+function collection() {
+  const entries=new Map([['pet_slime','Slime'],['cat_horse','Cat Horse'],['stray_0','Kaya'],['stray_1','Toro'],['fish_crayfish','Crayfish']]);
+  for(const [id,def] of nativeSpecies)entries.set(id,def.taxon);
+  for(const pet of pets.list())entries.set(pet.k,pets.species(pet.k)?.name || pet.n);
+  const discovered=[...entries].filter(([id])=>seen(id)||pets.list().some(p=>p.k===id));
+  const title=el('h3','Animal journal · '+discovered.length,'wl-book-title');
+  const cards=discovered.map(([id,name],i)=>{
+    const card=el('article','','wl-card');
+    card.append(el('i','#'+String(i+1).padStart(3,'0')+' · '+(nativeSpecies.get(id)?.kind||'Friend')),el('b',name));
+    return card;
+  });
+  if(!cards.length)cards.push(el('p','Walk up to an animal and choose Befriend to add your first entry.','wl-book-title'));
+  return [title,...cards];
+}
 function fill() {
   if (G.sys.real) {
     head.textContent = petCount()+' owned';
-    grid.replaceChildren(petRow());
+    grid.replaceChildren(petRow(),...collection());
     clearInterval(eggTimer);
     if(open&&grid.querySelector('[data-egg]')){refreshEggs();eggTimer=setInterval(refreshEggs,1000)}
     return;
@@ -246,15 +276,15 @@ function fill() {
   head.textContent = petCount()+' owned';
   grid.innerHTML = KINDS.map(k => {
     const where = k.where || (BIOMES[k.biome] && BIOMES[k.biome].name) || k.biome;
-    if (!seen(k.id)) return `<div class="wl-card unk"><b>???</b><i>${esc(where)}</i><p>Not met yet. Something rustles in ${esc(k.where || (/^the /i.test(where) ? where.replace(/^The /, 'the ') : 'the ' + where))}.</p></div>`;
+    if (!seen(k.id)) return `<div class="wl-card unk"><b>???</b><i>${esc(where)}</i><p>Not befriended yet. Something rustles in ${esc(k.where || (/^the /i.test(where) ? where.replace(/^The /, 'the ') : 'the ' + where))}.</p></div>`;
     const tags = [k.small ? 'small' : '', k.swims ? 'swims' : '', k.night ? 'awake at night' : '', k.temper].filter(Boolean).join(' · ');
     return `<div class="wl-card"><b>${esc(k.name)}</b><i>${esc(where)} · ${esc(tags)}</i><p>${esc(k.line)}</p><p>Startled: ${esc((k.flee || {}).way || WAY[(k.flee || {}).style] || 'runs')}.</p>` +
-      `<small>Likes: ${esc(likes(k))} · Meals until it is yours: ${DEFS[k.id].feeds}${k.drop ? ' · Gives: ' + esc(k.drop.name) : ''}</small></div>`;
+      `<small>Likes: ${esc(likes(k))} · Choose Befriend to record it${k.drop ? ' · Gives: ' + esc(k.drop.name) : ''}</small></div>`;
   }).join('');
   const hushed = G.sys.trapping && G.sys.trapping.page(); if (hushed) grid.prepend(hushed);      // trapping/: what you have hushed
   const guide=el('section','','wl-mine');
   guide.append(el('h3','Wildlife journal · '+count()+' / '+KINDS.length+' met'));
-  grid.prepend(petRow(),guide);
+  grid.prepend(petRow(),...collection(),guide);
   clearInterval(eggTimer);
   if (open && grid.querySelector('[data-egg]')) {
     refreshEggs();

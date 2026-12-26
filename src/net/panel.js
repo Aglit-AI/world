@@ -128,9 +128,6 @@ function keyDown(e) {
   }
   if (!talk.hidden || typing() || e.isComposing || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || G.mode !== 'play') return;
   const chatKey = e.key === 'Enter' || e.code === 'Enter' || e.code === 'NumpadEnter';
-  if (chatKey && !e.repeat && !G.uiHold && !e.target?.closest?.('button,a,[role=button]') && G.sys.talk?.openNearby?.()) {
-    e.preventDefault(); e.stopImmediatePropagation(); return;
-  }
   if (!net.live) {
     if (chatKey && !e.repeat && !G.uiHold && !e.target?.closest?.('button,a,[role=button]')) {
       e.preventDefault(); e.stopImmediatePropagation();
