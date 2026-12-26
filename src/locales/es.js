@@ -271,6 +271,8 @@ export default {
   "touch.parry": "Bloquear",
   "touch.lock": "Fijar objetivo",
   "touch.drop": "Soltar",
+  "touch.fall": "Caer",
+  "touch.rise": "Subir",
   "touch.more": "Más",
   "touch.less": "Menos",
   "touch.land": "Aterrizar",

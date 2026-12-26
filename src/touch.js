@@ -11,7 +11,6 @@
    ============================================================================= */
 
 import { htmlText as msg, t } from './i18n.js';
-import { promptLabel } from './fieldLabels.js';
 import { G, on } from './core.js';
 
 const LOOK_RAD_PER_PX = 0.0052;
@@ -25,7 +24,6 @@ const GLYPH = {
   ult: '<path d="M12 2.8 14.6 9.4 21.2 12 14.6 14.6 12 21.2 9.4 14.6 2.8 12 9.4 9.4Z"/>',
   jump: '<path d="M12 17V3m-6 6 6-6 6 6M5 19l-2 2m16-2 2 2M9 21h6"/>',
   dash: '<circle cx="16" cy="4" r="2.3" fill="currentColor" stroke="none"/><path d="m5 10 3-3h6l3 5h4m-7-5-4 7 5 2-1 5M10 14l-3 4H2" stroke-width="2.3"/>',
-  use: '<path d="M8 11V5.5a1.6 1.6 0 0 1 3.2 0V10"/><path d="M11.2 9.5a1.6 1.6 0 0 1 3.2 0v1"/><path d="M14.4 10.2a1.6 1.6 0 0 1 3.1.3V15a5.5 5.5 0 0 1-5.5 5.5h-.6a5 5 0 0 1-4-2L5 15.6a1.6 1.6 0 0 1 2.5-2L8 14"/>',
   lock: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/>',
   drop: '<path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M6 20h12"/>',
   fly: '<path d="M12 20C12 10 17 9 22 5l-1 6-4 2h3l-2 3-6 4ZM12 20C12 10 7 9 2 5l1 6 4 2H4l2 3 6 4Z" fill="currentColor" stroke-width="1.1"/>',
@@ -43,7 +41,6 @@ const PAD = [
   ['ult', 'ult', 116, 102, 112, 104, 54, 'Burst'],
   ['jump', 'jump', 40, 124, 40, 124, 52, 'Jump'],
   ['dash', 'sprint', 176, 36, 172, 36, 46, 'Dodge'],
-  ['use', 'interact', 170, 94, 166, 96, 48, 'Use'],
   ['fly', '_fly', 122, 164, 40, 184, 48, 'Fly'],
   ['parry', '_parry', 178, 152, 100, 166, 48, 'Parry'],
   ['lock', 'lockOn', 230, 38, 156, 154, 44, 'Lock on'],
@@ -52,8 +49,8 @@ const PAD = [
 const VB = {}; for (const b of PAD) VB[b[0]] = b[1];
 
 const T = {
-  root: null, hud: null, zones: null, pad: null, stickZone: null, lookZone: null,
-  stick: null, knob: null, btn: {}, visible: false, device: 'none',
+  root: null, hud: null, zones: null, pad: null, lookZone: null,
+  stick: null, knob: null, dismount: null, btn: {}, visible: false, device: 'none',
   stickId: null, sx: 0, sy: 0, radius: 56, looks: new Map(), downs: new Map(),
   cdSig: '', raf: 0, built: false, busy: false,
 };
@@ -81,7 +78,6 @@ function build() {
   T.zones.innerHTML = '<div class="tc-look"></div><div class="tc-stickzone"><div class="tc-stick"><i class="tc-knob"></i></div></div>';
   T.hud.insertBefore(T.zones, T.hud.firstChild);
   T.lookZone = T.zones.querySelector('.tc-look');
-  T.stickZone = T.zones.querySelector('.tc-stickzone');
   T.stick = T.zones.querySelector('.tc-stick');
   T.knob = T.zones.querySelector('.tc-knob');
 
@@ -99,12 +95,7 @@ function build() {
   T.pad.innerHTML = h;
   T.hud.appendChild(T.pad);
   for (const n of T.pad.querySelectorAll('.tc-b')) { T.btn[n.dataset.tc] = n; bindButton(n); }
-  // The HUD already localizes the subject (plant, animal, artwork or person).
-  T.promptSubject = T.hud.querySelector('.hud-prompt .pr-label');
-  T.subject = document.createElement('span');
-  T.subject.id = 'tc-subject';
-  T.btn.use.append(T.subject);
-  T.btn.use.setAttribute('aria-describedby', T.subject.id);
+  bindInteraction();
 
   addPadToggle();
   bindStick();
@@ -135,11 +126,25 @@ function addPadToggle() {
   T.pad.append(more);
 }
 
-function activateUse(button) {
-  if (G.mode !== 'play' || G.uiHold) return;
-  if (button.classList.contains('tc-dismount')) {
-    if (G.sys.mount?.isRiding() && !G.sys.mount.isOpen()) G.sys.mount.dismount();
-  } else if (G.focus?.enabled) inp('setVirtualButton', 'interact', true);
+// The desktop prompt already handles pointerdown/up through bindVirtual.
+// Use that same localized target on touch. A screen reader may send only click.
+function bindInteraction() {
+  const prompt = T.hud.querySelector('.hud-prompt');
+  prompt.addEventListener('click', e => {
+    if (!T.visible || e.detail || prompt.classList.contains('down') || G.mode !== 'play' || G.uiHold || !G.focus || G.focus.enabled === false) return;
+    inp('setVirtualButton', 'interact', true);
+    inp('setVirtualButton', 'interact', false);
+  });
+  // Dismount is not a focus target. Offer it in the same slot only when free.
+  const button = T.dismount = document.createElement('button');
+  button.type = 'button';
+  button.className = 'hud-prompt tc-dismount';
+  button.innerHTML = '<span class="pr-verb">' + msg('pets.dismount', 'Dismount') + '</span>';
+  button.addEventListener('click', () => {
+    const mount = G.sys.mount;
+    if (G.mode === 'play' && !G.focus && !G.uiHold && mount?.isRiding() && !mount.isOpen()) mount.dismount();
+  });
+  prompt.after(button);
 }
 
 function bindButton(n) {
@@ -147,14 +152,13 @@ function bindButton(n) {
   const vb = VB[id];
   // VoiceOver and keyboard activation can produce a click without a pointer.
   // Pointer taps already queued the press, even if a frame took a long time.
-  if (id === 'use') n.addEventListener('click', e => {
-    if (e.detail !== 0 || n.classList.contains('down')) return;
-    activateUse(n);
-    inp('setVirtualButton', 'interact', false);
+  if (id === 'drop') n.addEventListener('click', e => {
+    if (!e.detail && !n.classList.contains('down')) pulse('drop');
   });
   if (id === 'jump') n.addEventListener('click', e => {
     if (e.detail !== 0 || n.classList.contains('down')) return;
     if (wing.phase) flyStop();
+    if (poweredFlight()) { pulse('rise'); return; }
     inp('setVirtualButton', 'jump', true);
     inp('setVirtualButton', 'jump', false);
   });
@@ -167,11 +171,11 @@ function bindButton(n) {
     if (held) return; // two fingers on one button share one press
     n.classList.add('down');
     if (e.pointerType !== 'mouse') markTouch();
-    if (id === 'use') { activateUse(n); return; }
     if (id === 'menu') { inp('setVirtualButton', 'pause', true); return; }
     if (id === 'fly') { fly(true); return; }
     // A tap during the wing sequence needs a fresh edge, even at low fps.
     if (id === 'jump' && wing.phase) flyStop();
+    if (id === 'jump' && poweredFlight()) { inp('setVirtualButton', 'rise', true); return; }
     // Start the jump immediately. Release before takeoff for an ordinary hop.
     if (id === 'jump' && sharedJump() && G.player?.grounded) { fly(true, true); return; }
     if (id === 'parry') { const tm = G.sys && G.sys.timing; if (tm && tm.press) tm.press(); return; }
@@ -226,55 +230,40 @@ function flyStop() {
 const canFly = () => !!G.quests?.flags;
 const sharedJump = () => G.sys.real && canFly() && !document.documentElement.classList.contains('rs-on');
 
-// ---------------------------------------------------------------- stick (floating)
+const poweredFlight = () => sharedJump() && G.player.state === 'glide' && (G.player.ride?.flight || G.quests.flags.flight);
+
+// The ring stays in its CSS position. Capture one thumb and clamp only
+// the knob, even if the thumb slides well beyond the edge of the ring.
 function bindStick() {
-  const z = T.stickZone;
-  z.addEventListener('pointerdown', (e) => {
-    if (T.stickId !== null || e.pointerType === 'mouse') return;
+  const stick = T.stick;
+  stick.addEventListener('pointerdown', e => {
+    if (T.stickId !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
-    try { z.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
     markTouch();
+    const ring = stick.getBoundingClientRect();
+    T.sx = ring.left + ring.width / 2;
+    T.sy = ring.top + ring.height / 2;
+    T.radius = Math.max(1, (ring.width - T.knob.getBoundingClientRect().width) / 2 - 2);
     T.stickId = e.pointerId;
-    T.radius = Math.max(40, Math.min(64, Math.min(innerWidth, innerHeight) * 0.11)) * scale();
-    T.sx = e.clientX; T.sy = e.clientY;
-    placeStick();
-    T.stick.style.setProperty('--r', T.radius + 'px');
-    T.stick.classList.add('on');
+    try { stick.setPointerCapture(e.pointerId); } catch (_) { /* older WebViews */ }
+    stick.classList.add('on');
     moveStick(e);
   });
 }
 
-function placeStick() {
-  const r = T.stickZone.getBoundingClientRect();
-  T.stick.style.left = (T.sx - r.left) + 'px';
-  T.stick.style.top = (T.sy - r.top) + 'px';
-}
-
 function moveStick(e) {
-  let dx = e.clientX - T.sx, dy = e.clientY - T.sy;
-  const R = T.radius, d = Math.hypot(dx, dy);
-  if (d > R) {
-    // the base follows a thumb that slides past the rim, so turning round stays quick
-    const k = (d - R) / d;
-    T.sx += dx * k; T.sy += dy * k;
-    placeStick();
-    dx = e.clientX - T.sx; dy = e.clientY - T.sy;
-  }
-  T.knob.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px)';
-  let nx = dx / R, ny = dy / R;
-  if (Math.hypot(nx, ny) < 0.12) { nx = 0; ny = 0; }
-  inp('setVirtualStick', nx, -ny);
+  const dx = e.clientX - T.sx, dy = e.clientY - T.sy;
+  const distance = Math.hypot(dx, dy);
+  const scale = distance < T.radius * .12 ? 0 : 1 / Math.max(T.radius, distance);
+  const x = dx * scale, y = dy * scale;
+  T.knob.style.transform = 'translate(' + (x * T.radius).toFixed(1) + 'px,' + (y * T.radius).toFixed(1) + 'px)';
+  inp('setVirtualStick', x, -y);
 }
 
 function releaseStick() {
   T.stickId = null;
-  if (T.knob) T.knob.style.transform = '';
-  if (T.stick) {
-    T.stick.classList.remove('on');
-    // Go back to the layout's home position, including after a change of orientation or handedness.
-    T.stick.style.left = T.stick.style.top = '';
-    T.stick.style.removeProperty('--r');
-  }
+  T.knob.style.transform = '';
+  T.stick.classList.remove('on');
   inp('setVirtualStick', 0, 0);
 }
 
@@ -353,33 +342,26 @@ function frame() {
   if (busy || !T.visible || G.mode !== 'play' || document.hidden) return;
   flyFrame();
   if (!G.sys.real) updateCooldowns();
-  // the "let go" button follows the HUD's own decision about when it is useful
-  const old = T.hud.querySelector('.tb-drop');
-  T.btn.drop.classList.toggle('show', !!(old && old.classList.contains('show')));
   const combined = sharedJump();
   T.btn.fly.classList.toggle('off', !canFly() || combined);
   const dashLabel = G.sys.real ? t('controls.sprint','Sprint') : t('touch.dash','Dodge');
   if (T.btn.dash.getAttribute('aria-label') !== dashLabel) T.btn.dash.setAttribute('aria-label', dashLabel);
-  const landing = G.player.state === 'glide';
-  const jumpLabel = landing ? t('touch.land','Land') : G.player.grounded ? t('touch.jump','Jump')
+  const gliding = G.player.state === 'glide', rising = poweredFlight();
+  // Powered flight has two distinct actions, Rise and Fall. A regular
+  // glide has only one, so give it the main button without duplicating it.
+  const glideOnly = combined && gliding && !rising;
+  T.btn.drop.classList.toggle('show', !glideOnly && !!T.hud.querySelector('.tb-drop.show'));
+  const dropLabel = gliding ? t('touch.fall', 'Fall') : t('touch.drop', 'Let go');
+  if (T.btn.drop.getAttribute('aria-label') !== dropLabel) T.btn.drop.setAttribute('aria-label', dropLabel);
+  const jumpLabel = rising ? t('touch.rise', 'Rise') : glideOnly ? dropLabel
+    : gliding ? t('touch.land','Land') : G.player.grounded ? t('touch.jump','Jump')
     : combined ? t('touch.fly','Fly') : t('touch.glide','Glide');
   if (T.btn.jump.getAttribute('aria-label') !== jumpLabel) {
     T.btn.jump.setAttribute('aria-label', jumpLabel);
-    T.btn.jump.querySelector('.tc-g').innerHTML = svg(landing ? GLYPH.drop : G.player.grounded ? GLYPH.jump : GLYPH.fly);
+    T.btn.jump.querySelector('.tc-g').innerHTML = svg(rising || G.player.grounded ? GLYPH.jump : gliding ? GLYPH.drop : GLYPH.fly);
   }
-  // A nearby action gets first priority. Away from it, a rider can hop off.
-  // Keep the pressed button stable until the last finger lifts.
-  const use = T.btn.use, lock = T.btn.lock, p = G.player;
-  if (!use.classList.contains('down')) {
-    const focus = G.focus?.enabled ? G.focus : null;
-    const dismount = !!(G.sys.real && !focus && !G.uiHold && G.sys.mount?.isRiding());
-    use.classList.toggle('off', !focus && !dismount);
-    use.classList.toggle('tc-dismount', dismount);
-    const label = dismount ? t('pets.dismount', 'Dismount') : promptLabel(focus?.prompt || 'Use');
-    if (use.getAttribute('aria-label') !== label) use.setAttribute('aria-label', label);
-    const subject = focus && G.sys.real ? T.promptSubject?.textContent || '' : '';
-    if (T.subject.textContent !== subject) T.subject.textContent = subject;
-  }
+  const lock = T.btn.lock, p = G.player;
+  T.dismount.classList.toggle('on', !!(G.sys.real && !G.focus && !G.uiHold && G.sys.mount?.isRiding()));
   lock.classList.toggle('off', !!G.settings.autoTarget && !p.lockOn && !p.targetId && !G.combat.inCombat && !lock.classList.contains('down'));
 }
 
@@ -504,6 +486,7 @@ export function init() {
   window.addEventListener('pointermove', movePointer, { passive: true, capture: true });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) window.addEventListener(ev, finishPointer, true);
   window.addEventListener('pagehide', releaseAll);
+  window.addEventListener('resize', () => { if (T.stickId !== null) releaseStick(); });
   if (window.screen?.orientation?.addEventListener) screen.orientation.addEventListener('change', releaseAll);
   else window.addEventListener('orientationchange', releaseAll);
   window.addEventListener('touchstart', markTouch, { passive: true, capture: true });
