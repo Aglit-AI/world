@@ -1342,13 +1342,14 @@ function teleportFx(x, y, z, ca, cb) {
   pillarFx(x, y, z, 0.45, 5, 0.45, 'none', ca, cb);
   pAdd(GLOW, 1, x, y + 1, z, 0, 0, 0, 0.22, 2.6, 0.4, WHITE, ca, 0, 0, 0, 0);
 }
-function lightningFx(x, z) {
+function lightningFx(x, z, distant = false) {
   const g = ground(x, z), ca = col('#d9c8ff'), cb = WHITE, sx = x + rr(-8, 8), sz = z + rr(-8, 8), top = g + 72;
   boltFx(sx, top, sz, x, g, z, 0.95, 0.42, ca, cb, 3.2);
   for (let i = 0; i < 2; i++) {                                                   // side forks from part-way down
     const u = rr(0.3, 0.7), bx = lerp(sx, x, u), by = lerp(top, g, u), bz = lerp(sz, z, u);
     boltFx(bx, by, bz, bx + rr(-14, 14), by - rr(8, 20), bz + rr(-14, 14), 0.4, 0.3, ca, cb, 1.6);
   }
+  if (distant) return; // Earth storms light the sky without a combat impact, screen flash or shake.
   shellFx(x, g + 0.5, z, 3, ca, cb, 0.3, 0.6, true);
   ringFx(x, z, 0.4, 5, 0.5, ca, 0, 0.8, 0);
   flavour('volt', x, g + 0.5, z, 2, 8);
@@ -1917,7 +1918,7 @@ function listen() {
     later(0.2, ringLater, pp.x, pp.z, 0.3, 2.4, 0.5, 0, 0.6, g, null);
     pBurst(GLOW, 1, 10, pp.x, pp.y + 1.2, pp.z, 2, 5, 2, 0.5, 0.9, 0.38, 0, WHITE, t, 2.5, 2, 0, 3);
   });
-  on('env:lightning', (p) => { if (okPos(p)) lightningFx(p.x, p.z); });
+  on('env:lightning', (p) => { if (okPos(p) && p.visual !== false) lightningFx(p.x, p.z, !!G.sys.real); });
   on('settings:changed', applyQuality);
   on('game:start', () => { clearAll(); applyQuality(); });
 }
