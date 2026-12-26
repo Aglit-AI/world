@@ -40,7 +40,14 @@ const seen=new Set(), waiting=new Set(), faults=[];
 export const sharing=()=>opted;
 export const sharingErrors=()=>allowed(crashKey);
 export const sharingVisits=()=>allowed(pageKey);
-let pageSent=false;
+let pageSent=false,reviewed=false;
+// An earlier browser preference populates the controls. Wait until entry
+// confirmation before sending a visit on a new tab.
+try{reviewed=sessionStorage.getItem('world.playTerms.20261226.2')==='yes'}catch{}
+export function beginSharing(){
+  reviewed=true;
+  if(needsPage()||waiting.size||faults.length)send();
+}
 function needsPage(){
   return !pageSent&&sharingVisits()&&window.top===window;
 }
@@ -93,6 +100,7 @@ if(available)window.addEventListener('message',e=>{
   }
 });
 function send(){
+  if(!reviewed)return;
   if(!needsPage()&&!(waiting.size&&allowed(key))&&!(faults.length&&sharingErrors()))return;
   if(!frame){
     const target=frame=document.createElement('iframe');
