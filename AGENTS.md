@@ -1,6 +1,6 @@
-# Aglit World agent guide
+# World agent guide
 
-Aglit World is an original open-world action RPG in the browser: plain JavaScript modules, three.js, no build step.
+World is an original open-world action RPG in the browser: plain JavaScript modules, three.js, no build step.
 
 ## Before you change code
 
@@ -9,6 +9,16 @@ Aglit World is an original open-world action RPG in the browser: plain JavaScrip
 - `HUNT.md` and `SYSTEMS.md` describe work in progress (beast hunts, building, parrying, music). `server/` is the multiplayer server, also in progress.
 - Everything must be original. Other games are references for mechanics only: never copy their names, characters, art, music or interface.
 - The title screen offers only Google and Apple sign-in (`src/account.js`). Do not add another login.
+
+## World interface
+
+For menus, character design, HUD controls, navigation and dialogs, use the [World menu design skill](skills/world-menu-design/SKILL.md). Reuse `src/worldMenu.js` and `src/worldMenu.css`, including the shared typefaces and Back and Close controls. The World mark belongs on Menu. Keep the live minimap at the top left with local weather and time directly below it and actions at the top right. Put the Z shortcut in Pets. Keep web chat stationary on focus. Character and C open the login designer. Load the character roster only with Dream World.
+
+For wildlife, follow the [World district skill](skills/world-district/SKILL.md) and the [animal field guide](skills/world-menu-design/SKILL.md#animal-field-guide). Reuse the real game model. Document species identification, distinguishing details, habitat and verified native-range regions separately from player sightings.
+
+## Localization
+
+Follow [Localizing World](LOCALIZATION.md) for every player-facing change, including artwork hints and facts, fish names and notes, Journal entries, touch prompts and accessible labels. Use the shared browser-language lookup in `src/i18n.js`, supply English fallback and update each supported catalog. Keep gameplay IDs and player text unchanged. Check new records with `node tools/locale-report.mjs es` and inspect the affected screen in both languages.
 
 ## Try and check it
 
